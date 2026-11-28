@@ -111,5 +111,7 @@
   "2974001": "Último informe — datos no actualizados",
   "2974101": "Indicador de fallo observado durante la sesión",
   "2974102": "Indicador de fallo memorizado",
-  "2974103": "Indicador históricamente asociado al sensor de temperatura del refrigerante. La asignación no está confirmada en esta ECU. No demuestra que se aplique un valor de sustitución."
+  "2974103": "Indicador históricamente asociado al sensor de temperatura del refrigerante. La asignación no está confirmada en esta ECU. No demuestra que se aplique un valor de sustitución.",
+  "2974301": "Estado de regulación no confirmado para esta trama o calculador",
+  "2974302": "Ningún DTC interpretado en la lectura MEMS 3"
 }

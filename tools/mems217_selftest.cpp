@@ -46,6 +46,14 @@ int main(){
     n.tx({0xd0});n.rx({0xd0,0x90,0,1,1});n.finish();
     n.tx({0xd1});n.rx({0xd1,'K','B','H','B','V','0','0','1',0x90,0,1,1});n.finish();
     assert(!injectionProfile(n)&&!passiveProfile(n));
+    // Field-specific proof for 010; no other decoder selected by this extension.
+    n.tx({0xd0});n.rx({0xd0,0x90,0,0x10,1});n.finish();
+    n.tx({0xd1});n.rx({0xd1,'K','B','H','B','G','0','1','0',0x90,0,0x10,1});n.finish();
+    assert(n.fieldCompatible010()&&n.coolantFaultMappingQualified()&&injectionConversionProfile(n));
+    assert(!injectionProfile(n)&&!passiveProfile(n));
+    n.tx({0xd0});n.rx({0xd0,0x90,0,0x0a,1});n.finish();
+    n.tx({0xd1});n.rx({0xd1,'K','B','H','B','G','0','1','0',0x90,0,0x0a,1});n.finish();
+    assert(!n.fieldCompatible010()&&!n.coolantFaultMappingQualified()&&!injectionConversionProfile(n));
     EcuReconnectPolicy p;using O=EcuReconnectPolicy::Outcome;
     assert(p.startManual()&&p.established());assert(p.cancel());assert(p.closed()==O::None&&p.startManual());
     assert(p.established()&&p.lost()&&p.closed()==O::Retry);

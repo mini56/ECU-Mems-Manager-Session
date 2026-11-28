@@ -15,6 +15,10 @@ inline bool injectionProfile(const Mems16Na::SessionEvidence &s) {
     const bool v001=s.firmwareName()=="KBHBV001"&&id[0]==0xc2&&id[1]==0&&id[2]==1;
     return s.identifiedProfile() || equivalent19(s) || v001;
 }
+// 010 has the same injection row and XF3 scaling, but other fields differ.
+inline bool injectionConversionProfile(const Mems16Na::SessionEvidence &s){
+    return injectionProfile(s)||s.fieldCompatible010();
+}
 inline Mems16Na::Frame frame80(const Mems16Na::SessionEvidence &s) {
     if(s.identifiedProfile())return s.frame80();
     const auto &b=s.extended80(); return {b.data(),b.size()};

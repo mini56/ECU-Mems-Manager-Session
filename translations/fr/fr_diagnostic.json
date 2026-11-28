@@ -111,5 +111,7 @@
   "2974001": "Dernier rapport — données non actualisées",
   "2974101": "Apparition observée d'un indicateur de défaut",
   "2974102": "Indicateur de défaut mémorisé",
-  "2974103": "Indicateur historiquement associé à la sonde de température moteur. Son attribution à ce circuit n'est pas confirmée sur ce calculateur. Il ne prouve pas l'activation de la valeur de remplacement."
+  "2974103": "Indicateur historiquement associé à la sonde de température moteur. Son attribution à ce circuit n'est pas confirmée sur ce calculateur. Il ne prouve pas l'activation de la valeur de remplacement.",
+  "2974301": "État de régulation non confirmé pour cette trame ou ce calculateur",
+  "2974302": "Aucun code DTC interprété dans la lecture MEMS 3"
 }

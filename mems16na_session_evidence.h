@@ -18,8 +18,12 @@ public:
             ((firmware_=="KBHBG009"&&identity_[0]==0x90&&identity_[2]==9)||
              (firmware_=="KBHBV002"&&identity_[0]==0xc2&&identity_[2]==2));
     }
+    bool fieldCompatible010() const {
+        // Independent field-level proof, not whole-ROM equivalence.
+        return haveIdentity_&&firmware_=="KBHBG010"&&identity_[0]==0x90&&identity_[1]==0&&identity_[2]==0x10;
+    }
     bool coolantFaultMappingQualified() const {
-        return (profile_&&(definition(profile_,Group::Dtc0).faultMask&0x01u))||equivalentOrdinary19();
+        return (profile_&&(definition(profile_,Group::Dtc0).faultMask&0x01u))||equivalentOrdinary19()||fieldCompatible010();
     }
     // Existing NA behavior is preserved. For other ordinary-frame families,
     // capture the same historical DTC0 bit, but distinguish unqualified meaning.

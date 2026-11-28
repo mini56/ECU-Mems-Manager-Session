@@ -349,13 +349,18 @@ void DiagnosticPanel::rebuild(const mems_data &d)
     if(tpsFault) ++issues;
 
     const bool lambdaFault = knownDtc2 && (fault2 & 0x04);
+    const auto lambdaFrame=Mems217::frame7d(m_naEvidence);
+    const bool loopQualified=Mems217::passiveProfile(m_naEvidence)&&
+        Mems217::present(lambdaFrame,10)&&lambdaFrame.bytes[10]<=1;
+    if(!loopQualified)incomplete=true;
     addCheck(I18n::text(6838) /* EN: lambda */,
              I18n::text(6839) /* EN: U=%1  freq=%2  duty=%3  status=%4 */
                  .arg(QString::number(Mems219::lambdaMv(d.lambda_voltage))+QStringLiteral(" mV")).arg(d.lambda_sensor_frequency)
                  .arg(d.lambda_sensor_dutycycle).arg(d.lambda_sensor_status),
-             lambdaFault ? I18n::text(6840) /* EN: anomaly */ : knownDtc2?I18n::text(6841):I18n::text(6849),
+             lambdaFault ? I18n::text(6840) /* EN: anomaly */ : loopQualified?I18n::text(6841):I18n::text(6849),
              lambdaFault ? I18n::text(6842) /* EN: Lambda circuit/supply fault: check heater, supply and wiring. */
-                         : (d.closed_loop ? I18n::text(6843) /* EN: Closed loop active: lambda corrections are being applied. */
+                         : !loopQualified?I18n::text(2974301)
+                         : (lambdaFrame.bytes[10] ? I18n::text(6843) /* EN: Closed loop active: lambda corrections are being applied. */
                                           : I18n::text(6844) /* EN: Closed loop is currently inactive; interpret together with temperature and engine conditions. */));
     if (lambdaFault) ++issues;
 
@@ -526,7 +531,7 @@ QString DiagnosticPanel::buildReport() const
         for (auto it=m_mems2jValues.cbegin();it!=m_mems2jValues.cend();++it)
             report << QStringLiteral("%1 : %2").arg(it.key(),it.value().toString());
         if (m_mems2jFaults.isEmpty())
-            report << QStringLiteral("Aucun bit reconnu dans la cartographie Mini MPi.");
+            report << (m_structuredEcuName==QStringLiteral("MEMS 3")?I18n::text(2974302):QStringLiteral("Aucun bit reconnu dans la cartographie Mini MPi."));
         else
             report << m_mems2jFaults;
         if (!m_2jReferenceTime.isEmpty())
@@ -544,7 +549,8 @@ QString DiagnosticPanel::buildReport() const
     text+=QStringLiteral("\nDTC 2 : ")+MemsExtendedDtc::diagnosticDtc2Text(&m_naEvidence,d.dtc2);
     for(int row=0;row<m_checks->rowCount();++row){
         const QString title=m_checks->item(row,0)->text();
-        if(title!=I18n::text(2972901)&&title!=I18n::text(2972903)&&title!=I18n::text(2974101)&&title!=I18n::text(2974102))continue;
+        if(title!=I18n::text(2972901)&&title!=I18n::text(2972903)&&title!=I18n::text(2974101)&&title!=I18n::text(2974102)
+           &&title!=I18n::text(6845)&&title!=I18n::text(6838))continue;
         QStringList fields;
         for(int col=0;col<4;++col)fields<<m_checks->item(row,col)->text();
         text+=QStringLiteral("\n")+fields.join(QStringLiteral(" | "));
@@ -571,7 +577,9 @@ QString DiagnosticPanel::buildReport() const
         .arg(d.engine_rpm).arg(d.map_kpa).arg(d.battery_voltage / 10.0, 0, 'f', 1)
         .arg(d.throttle_pot).arg(d.iac_position).arg(d.idle_error);
     text += I18n::text(6886) /* EN: raw coolant=%1 | raw intake air=%2 | lambda=%3 | closed loop=%4  */
-        .arg(d.coolant_temp).arg(d.intake_air_temp).arg(d.lambda_voltage).arg(d.closed_loop ? I18n::text(6887) /* EN: oui */ : I18n::text(6888) /* EN: non */);
+        .arg(d.coolant_temp).arg(d.intake_air_temp).arg(d.lambda_voltage)
+        .arg(Mems217::passiveProfile(m_naEvidence)&&Mems217::present(Mems217::frame7d(m_naEvidence),10)&&Mems217::frame7d(m_naEvidence).bytes[10]<=1
+            ?I18n::text(Mems217::frame7d(m_naEvidence).bytes[10]?6887:6888):I18n::text(2974301));
     // Include the same passive results in the generic (MEMS 1.9) report.
     if(Mems217::passiveProfile(m_naEvidence)){
         for(int row=0;row<m_checks->rowCount();++row){
@@ -664,7 +672,8 @@ void DiagnosticPanel::rebuildStructured()
                  QStringLiteral("Bit MEMS 2J"),fault,
                  QStringLiteral("Signalé"),QStringLiteral("État et montage capteur à vérifier selon variante"));
     if (faults.isEmpty())
-        addCheck(QStringLiteral("Bits de défaut"),QStringLiteral("Aucun bit reconnu"),
+        addCheck(family==QStringLiteral("MEMS 3")?QStringLiteral("DTC MEMS 3"):QStringLiteral("Bits de défaut"),
+                 family==QStringLiteral("MEMS 3")?I18n::text(2974302):QStringLiteral("Aucun bit reconnu"),
                  QStringLiteral("Information"),QStringLiteral("Cela ne prouve pas qu'aucun défaut n'existe"));
     if (!m_2jReferenceTime.isEmpty())
         addCheck(QStringLiteral("Référence"),m_2jReferenceTime,

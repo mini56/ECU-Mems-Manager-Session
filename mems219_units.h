@@ -15,7 +15,7 @@ inline bool lambdaQualified(const Mems16Na::SessionEvidence &s){
         &&Mems217::present(Mems217::frame7d(s),12);
 }
 inline bool injectionAvailable(const Mems16Na::SessionEvidence &s){
-    return Mems217::injectionProfile(s)&&Mems217::present(Mems217::frame7d(s),11);
+    return Mems217::injectionConversionProfile(s)&&Mems217::present(Mems217::frame7d(s),11);
 }
 // Historic offsets are information only: do not use as physical units or diagnostic thresholds.
 enum class CorrectionKind { Missing, Unqualified, Historical, Qualified };

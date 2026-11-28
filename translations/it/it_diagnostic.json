@@ -111,5 +111,7 @@
   "2974001": "Ultimo rapporto — dati non aggiornati",
   "2974101": "Indicatore di guasto osservato durante la sessione",
   "2974102": "Indicatore di guasto memorizzato",
-  "2974103": "Indicatore storicamente associato al sensore di temperatura del refrigerante. L'associazione non è confermata su questa centralina. Non dimostra la sostituzione attiva."
+  "2974103": "Indicatore storicamente associato al sensore di temperatura del refrigerante. L'associazione non è confermata su questa centralina. Non dimostra la sostituzione attiva.",
+  "2974301": "Stato della regolazione non confermato per questo frame o ECU",
+  "2974302": "Nessun DTC interpretato nella lettura MEMS 3"
 }

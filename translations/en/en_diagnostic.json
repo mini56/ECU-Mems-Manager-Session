@@ -111,5 +111,7 @@
   "2974001": "Last report — data not current",
   "2974101": "Fault indicator observed during session",
   "2974102": "Stored fault indicator",
-  "2974103": "Indicator historically associated with the coolant temperature sensor. Its circuit assignment is not confirmed on this ECU. It does not establish active substitution."
+  "2974103": "Indicator historically associated with the coolant temperature sensor. Its circuit assignment is not confirmed on this ECU. It does not establish active substitution.",
+  "2974301": "Regulation state unconfirmed for this frame or ECU",
+  "2974302": "No DTC interpreted in the MEMS 3 reading"
 }

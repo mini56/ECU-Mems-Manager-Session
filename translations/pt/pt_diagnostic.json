@@ -111,5 +111,7 @@
   "2974001": "Último relatório — dados não atualizados",
   "2974101": "Indicador de avaria observado durante a sessão",
   "2974102": "Indicador de avaria memorizado",
-  "2974103": "Indicador historicamente associado ao sensor de temperatura do líquido de refrigeração. A associação não está confirmada nesta ECU. Não comprova a substituição ativa."
+  "2974103": "Indicador historicamente associado ao sensor de temperatura do líquido de refrigeração. A associação não está confirmada nesta ECU. Não comprova a substituição ativa.",
+  "2974301": "Estado de regulação não confirmado para esta trama ou ECU",
+  "2974302": "Nenhum DTC interpretado na leitura MEMS 3"
 }

@@ -111,5 +111,7 @@
   "2974001": "Letzter Bericht — Daten nicht aktuell",
   "2974101": "Fehleranzeige während der Sitzung beobachtet",
   "2974102": "Gespeicherte Fehleranzeige",
-  "2974103": "Historisch dem Kühlmitteltemperatursensor zugeordnete Anzeige. Die Zuordnung ist bei diesem Steuergerät nicht bestätigt. Eine aktive Ersatzwertbildung ist nicht nachgewiesen."
+  "2974103": "Historisch dem Kühlmitteltemperatursensor zugeordnete Anzeige. Die Zuordnung ist bei diesem Steuergerät nicht bestätigt. Eine aktive Ersatzwertbildung ist nicht nachgewiesen.",
+  "2974301": "Regelungszustand für diesen Datenrahmen oder dieses Steuergerät nicht bestätigt",
+  "2974302": "Kein DTC in der MEMS-3-Lesung interpretiert"
 }
