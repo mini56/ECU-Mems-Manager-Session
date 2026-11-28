@@ -1,4 +1,4 @@
-# Run 247 : compilation Windows et tests cibles, sans Setup ni index.
+# Run 247 après validation séparée du 246 : compilation Windows sans Setup ni index.
 name: SESSION 247 - Compilation et tests
 run-name: SESSION 247 - Compilation et tests cibles - sans Setup ni index - ${{ github.sha }}
 on:
