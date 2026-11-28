@@ -19,3 +19,6 @@ Le signal inter-thread transmettait un pointeur vers quatre octets réutilisable
 
 ## Autorisation de passage au 246
 Run 245 relancé terminé vert (46199789141). Le 246 peut maintenant être compilé séparément sur la branche existante. Aucun autre run actif. Le workflow 246 reste court : compilation et contrôles ciblés, aucun Setup ni index.
+
+## Échec et relance du 246
+Run 46200317045 rouge : C2338/C2660 dans mems19testtab.h:218, consommateur D0 resté en uint8_t* après passage du signal en QByteArray. Correction de la signature et contrôle des quatre octets. Source du 246 seule corrigée : d6fdcb236c028350093c9255e709444e555e8282. Le lot 247 reste exclu et conservé sur la branche. Aucun Setup ni index, aucun nouveau test.

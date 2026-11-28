@@ -1,6 +1,6 @@
-# Run 246 après validation séparée du 245 : compilation Windows, sans Setup ni index.
+# Relance 246 seule : correction du consommateur D0, sans Setup ni index.
 name: SESSION 246 - Compilation et tests
-run-name: SESSION 246 - Compilation et tests cibles - sans Setup ni index - ${{ github.sha }}
+run-name: SESSION 246 - Compilation et tests cibles - sans Setup ni index - d6fdcb236c02
 on:
   workflow_dispatch:
   push:
@@ -24,6 +24,8 @@ jobs:
       ORT_GENAI_WIN_X64_SHA256: '8a303e52dc7be8fb2a5331939af451a25ac59774102d7fd09ef673adc85c5ebf'
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: 'd6fdcb236c028350093c9255e709444e555e8282'
       - name: Installer Python
         uses: actions/setup-python@v5
         with:

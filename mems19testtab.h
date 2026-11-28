@@ -215,9 +215,8 @@ public:
             appendEvent(QStringLiteral("COMMAND"), QStringLiteral("send-error"), true);
         });
 
-        connect(m_mems, &MEMSInterface::gotEcuId, this, [this](uint8_t *id) {
-            if (!id) return;
-            const QByteArray raw(reinterpret_cast<const char*>(id), 4);
+        connect(m_mems, &MEMSInterface::gotEcuId, this, [this](const QByteArray &raw) {
+            if (raw.size()!=4) return;
             const QString hex = QString::fromLatin1(raw.toHex(' ').toUpper());
             m_gotD0 = true;
             setState(m_d0, hex, StateColor::Good);
