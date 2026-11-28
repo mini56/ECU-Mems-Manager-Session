@@ -227,12 +227,55 @@ void AnalysisTab::appendDiagnosticData(const mems_data *data,const Mems16Na::Ses
         appendLiveRow(row.numbers);
         return;
     }
-    if(!m_naLiveIdentity.isEmpty()) {
+    if(m_naLiveReset||!m_naLiveIdentity.isEmpty()) {
         prepareDiagnosticLive();m_fileLabel->setText(I18n::text(7918));
         m_fileLabel->setToolTip(I18n::text(29070));
     }
     // Legacy session remains on its original channel layout.
     appendLiveRow(diagnosticValues(data));
+}
+
+void AnalysisTab::appendStructuredDiagnosticData(const QVariantMap &values,const QString &family)
+{
+    if(m_liveSource!=DiagnosticLiveSource)return;
+    struct Field { const char *key; int label; const char *unit; };
+    static const Field fields2J[]={
+        {"rpm",29120,"tr/min"},{"coolant_c",29121,"°C"},{"intake_c",29122,"°C"},{"oil_c",29123,"°C"},
+        {"map_kpa",29124,"kPa"},{"throttle_deg",29125,"°"},{"battery_v",29126,"V"},
+        {"lambda_feedback_percent",29127,"%"},{"lambda_o2_raw",29128,""},{"fuel_raw",29129,""},
+        {"idle_steps",29130,""},{"idle_target_rpm",29131,"tr/min"},{"idle_offset_raw10",29132,""},
+        {"rpm_error",29133,"tr/min"},{"speed_raw",29134,""},{"coil1_raw",29135,""},{"coil2_raw",29136,""},
+        {"injector1_raw",29137,""},{"injector2_raw",29138,""},{"injector3_raw",29139,""},{"injector4_raw",29140,""},
+        {"ignition_on",29141,""},{"throttle_closed",29142,""},{"ac_requested",29143,""},
+        {"primary_sync",29144,""},{"secondary_sync",29145,""},{"closed_loop",29146,""},{"cam_raw",29147,""}
+    };
+    static const Field fields3[]={
+        {"rpm",29120,"tr/min"},{"coolant_c",29121,"°C"},{"oil_c",29123,"°C"},{"intake_c",29122,"°C"},
+        {"map_kpa",29124,"kPa"},{"throttle_mv",29151,"mV"},{"lambda_feedback_percent",29127,"%"},
+        {"lambda_mv",29152,"mV"},{"coil1_us",29153,"µs"},{"coil2_us",29154,"µs"},{"rpm_deviation_raw",29155,""}
+    };
+    const bool is3=family==QStringLiteral("MEMS 3");
+    const Field *fields=is3?fields3:fields2J;
+    const int count=is3?int(sizeof(fields3)/sizeof(fields3[0])):int(sizeof(fields2J)/sizeof(fields2J[0]));
+    if(m_naLiveReset||m_naLiveIdentity!=family){
+        m_time.clear();m_columns.clear();m_columnNames.clear();m_rawColumnNames.clear();
+        m_originalTimeTexts.clear();m_originalColumnTexts.clear();
+        for(int i=0;i<count;++i){
+            m_rawColumnNames<<QString::fromLatin1(fields[i].key);
+            QString name=I18n::text(fields[i].label);
+            if(*fields[i].unit)name+=QStringLiteral(" (")+QString::fromUtf8(fields[i].unit)+QLatin1Char(')');
+            m_columnNames<<name;
+        }
+        m_columns.resize(count);m_liveClock.restart();m_naLiveIdentity=family;m_naLiveReset=false;
+        rebuildCheckboxes();m_fileLabel->setText(I18n::text(7918)+QStringLiteral(" — ")+family);
+        m_fileLabel->setToolTip(QString());
+    }
+    QVector<double> row;row.reserve(count);
+    for(int i=0;i<count;++i){
+        bool ok=false;const double v=values.value(QString::fromLatin1(fields[i].key)).toDouble(&ok);
+        row<< (ok?v:std::numeric_limits<double>::quiet_NaN());
+    }
+    appendLiveRow(row);
 }
 
 void AnalysisTab::appendInjectionSample(double finalMs,double baseMs,double transientMs,

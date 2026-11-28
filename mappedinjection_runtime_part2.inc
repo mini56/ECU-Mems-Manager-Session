@@ -118,9 +118,16 @@ public:
             m_window->setProperty("ecuReadMode",mode);m_dashboard->setReadMode(mode);updateStatusSoon();
         });
         QObject::connect(m_mems,&MEMSInterface::dataReady,m_window,[this](){
-            Mems16Na::SessionEvidence na;
-            const mems_data *data=m_mems->getData(&na);
-            m_analysis->appendDiagnosticData(data,&na);
+            if(!m_mems->isConnected())return;
+            const auto family=m_mems->ecuFamily();
+            if(family==MemsEcuFamily::Mems2J||family==MemsEcuFamily::Mems3){
+                m_analysis->appendStructuredDiagnosticData(m_mems->mems2jValues(),
+                    family==MemsEcuFamily::Mems3?QStringLiteral("MEMS 3"):QStringLiteral("MEMS 2J"));
+            }else{
+                Mems16Na::SessionEvidence na;
+                const mems_data *data=m_mems->getData(&na);
+                m_analysis->appendDiagnosticData(data,&na);
+            }
             // A dataReady emitted by the normal polling loop is the proof that
             // the first fresh post-Mode-4 diagnostic frame is available.
             if(m_window->property("ecuReadMode").toString()==QStringLiteral("transition")){
@@ -130,7 +137,13 @@ public:
             }
         });
         QObject::connect(m_mems,&MEMSInterface::injectionLiveSample,m_window,[this](double finalMs,double baseMs,double transientMs,quint16 baseRaw,quint16 transientRaw,quint8 counter){
-            m_window->setProperty("lastInjectionMs",finalMs);m_dashboard->appendSample(finalMs,baseMs,transientMs,baseRaw,transientRaw,counter);m_analysis->appendInjectionSample(finalMs,baseMs,transientMs,baseRaw,transientRaw,counter);
+            if(!m_mems->isConnected())return;
+            m_window->setProperty("lastInjectionMs",finalMs);
+            if(auto *source=m_window->findChild<QObject*>(QStringLiteral("m_injector_time"))){
+                source->setProperty("value",finalMs);
+                source->setProperty("session220Unavailable",false);
+            }
+            m_dashboard->appendSample(finalMs,baseMs,transientMs,baseRaw,transientRaw,counter);m_analysis->appendInjectionSample(finalMs,baseMs,transientMs,baseRaw,transientRaw,counter);
         });
         QObject::connect(m_mems,&MEMSInterface::protocolResponse,m_window,[this](quint8 command,const QByteArray &response){
             if(command==quint8(0xD1)){
@@ -160,7 +173,16 @@ public:
 private:
     void updateFirmware(const QString &firmware)
     {
-        m_firmware=firmware.trimmed().toUpper();
+        const QString next=firmware.trimmed().toUpper();
+        if(next!=m_firmware||!m_ecuConnected||next.isEmpty()){
+            m_dashboard->clearValues();
+            m_window->setProperty("lastInjectionMs",QVariant());
+            if(auto *source=m_window->findChild<QObject*>(QStringLiteral("m_injector_time"))){
+                source->setProperty("value",0.0);
+                source->setProperty("session220Unavailable",true);
+            }
+        }
+        m_firmware=next;
         InjectionCalculationProfile profile;
         m_hasKnownInjectionMap=validatedInjectionProfileForFirmware(m_firmware,&profile);
         if(m_hasKnownInjectionMap){

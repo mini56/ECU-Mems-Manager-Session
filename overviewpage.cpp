@@ -524,6 +524,7 @@ static void buildOverviewCards(QMainWindow *w,QWidget *overview)
                 injectorSource->setProperty("minimum",0.0);
                 injectorSource->setProperty("maximum",20.0);
                 injectorSource->setProperty("value",0.0);
+                injectorSource->setProperty("session220Unavailable",true);
                 injectorSource->hide();
                 src=injectorSource;
             }

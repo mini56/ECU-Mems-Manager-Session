@@ -16,6 +16,7 @@
 #include <QPaintEvent>
 #include <QMouseEvent>
 #include <QMap>
+#include <QVariantMap>
 #include <QElapsedTimer>
 #include "rosco.h"
 #include "mems16na_session_evidence.h"
@@ -96,6 +97,7 @@ public:
     void setDiagnosticLiveAvailable(bool available);
     void setInjectionRamReadAvailable(bool available, const QString &reason = QString());
     void appendDiagnosticData(const mems_data *data, const Mems16Na::SessionEvidence *na = nullptr);
+    void appendStructuredDiagnosticData(const QVariantMap &values,const QString &family);
     void appendInjectionSample(double finalMs, double baseMs, double transientMs,
                                quint16 baseRaw, quint16 transientRaw, quint8 transientCounter);
 
