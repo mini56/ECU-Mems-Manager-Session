@@ -1,4 +1,4 @@
-# Preparation uniquement : lancer apres resultat complet de 241.
+# Validation sequentielle : lancement apres succes du run 241 (46184291422).
 name: SESSION 242 - Setup de test
 run-name: SESSION 242 - Validation complete et Setup de test - ${{ github.sha }}
 on:
