@@ -17,3 +17,6 @@ Raccordement des valeurs déjà décodées aux jauges existantes : papillon en d
 
 ## Préparation de la compilation groupée
 Workflow 245 préparé sans lancement (244 encore actif), intitulé exact « Compilation, tests automatisés et Setup ». Remplacement limité aux identifiants de version, contrôle du maintien de la borne historique 2972435. Aucune validation fonctionnelle intégrale revendiquée.
+
+## Consigne utilisateur : aucun Setup dans les runs
+Workflow 245 modifié : compilation et tests automatiques, contrôle des bases, démarrage direct de la distribution de test sur le runner. Suppression de la fabrication, installation, archivage et publication du Setup. Contrôle du langage d'installation non exécuté ; aucun essai utilisateur demandé. Pas de lancement parallèle au 244. Aucun changement du code applicatif ni des tests autonomes dans ce commit.
