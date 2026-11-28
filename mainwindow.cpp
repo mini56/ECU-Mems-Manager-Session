@@ -1156,10 +1156,25 @@ void MainWindow::onDataReady()
     const QVariantMap values=m_mems->mems2jValues();
     const QStringList faults=m_mems->mems2jFaults();
     updateSettingsStateIndicators(this,false,false);
-    m_ui->m_short_term_correction->setProperty("session220Unavailable",true);
-    m_ui->m_short_term_correction->setProperty("sessionCorrectionHistorical",false);
-    m_ui->m_short_term_correction->setProperty("sessionCorrectionValue",QVariant());
-    m_ui->m_short_term_correction->setProperty("session219Unit",QStringLiteral("--"));
+    // The structured protocols already decode a lambda feedback percentage.
+    // Keep its own scale and label: it is not the legacy signed trim offset.
+    const bool feedbackAvailable=values.contains(QStringLiteral("lambda_feedback_percent"));
+    const double feedback=values.value(QStringLiteral("lambda_feedback_percent")).toDouble();
+    for(QObject *g:{static_cast<QObject*>(m_ui->m_short_term_correction),static_cast<QObject*>(m_ui->e_short_term_fuel_trim)}){
+      g->setProperty("session220Unavailable",!feedbackAvailable);
+      g->setProperty("sessionCorrectionHistorical",false);
+      g->setProperty("sessionCorrectionValue",feedbackAvailable?QVariant(feedback):QVariant());
+      g->setProperty("session219Unit",QStringLiteral("%"));
+      g->setProperty("sessionGaugeTitle",I18n::text(29127));
+      g->setProperty("sessionGaugeMin",0.0);
+      g->setProperty("sessionGaugeMax",qMax(200.0,feedback));
+    }
+    m_ui->e_short_term_fuel_trim->setProperty("session217LambdaUnavailable",!feedbackAvailable);
+    m_ui->e_short_term_fuel_trim->setProperty("session217LambdaCorrection",false);
+    m_ui->e_idle_error->setProperty("session220Unavailable",true);
+    m_ui->e_ignition_advance->setProperty("session220Unavailable",true);
+    m_ui->e_lambda->setProperty("session220Unavailable",!values.contains(QStringLiteral("lambda_mv")));
+    m_ui->m_revCounter_exhaust->setProperty("session220Unavailable",!values.contains(QStringLiteral("rpm")));
     m_ui->m_revCounter->setProperty("session220Unavailable",!values.contains(QStringLiteral("rpm")));
     m_ui->m_mapGauge->setProperty("session220Unavailable",!values.contains(QStringLiteral("map_kpa")));
     m_ui->m_battery->setProperty("session220Unavailable",!values.contains(QStringLiteral("battery_v")));
@@ -1228,6 +1243,15 @@ void MainWindow::onDataReady()
                   static_cast<QObject*>(m_ui->m_throttle_pos),static_cast<QObject*>(m_ui->m_idle_position),
                   static_cast<QObject*>(m_ui->m_ignition_advance)})
       g->setProperty("session220Unavailable",false);
+  for(QObject *g:{static_cast<QObject*>(m_ui->e_idle_error),static_cast<QObject*>(m_ui->e_ignition_advance),
+                  static_cast<QObject*>(m_ui->e_lambda),static_cast<QObject*>(m_ui->m_revCounter_exhaust)})
+      g->setProperty("session220Unavailable",false);
+  for(QObject *g:{static_cast<QObject*>(m_ui->m_short_term_correction),static_cast<QObject*>(m_ui->e_short_term_fuel_trim)}){
+      g->setProperty("sessionGaugeTitle",QVariant());
+      g->setProperty("sessionGaugeMin",QVariant());
+      g->setProperty("sessionGaugeMax",QVariant());
+      g->setProperty("session220Unavailable",false);
+  }
   const auto lambdaReading=Mems219::correctionReading(naEvidence,true);
   const bool lambdaAvailable=Mems219::correctionDisplayable(lambdaReading);
   const bool lambdaHistorical=lambdaReading.kind==Mems219::CorrectionKind::Historical;
@@ -2042,6 +2066,9 @@ void MainWindow::onDisconnect()
   for(QObject *g:{static_cast<QObject*>(m_ui->m_short_term_correction),static_cast<QObject*>(m_ui->e_short_term_fuel_trim)}){
       g->setProperty("sessionCorrectionHistorical",false);
       g->setProperty("sessionCorrectionValue",QVariant());
+      g->setProperty("sessionGaugeTitle",QVariant());
+      g->setProperty("sessionGaugeMin",QVariant());
+      g->setProperty("sessionGaugeMax",QVariant());
   }
   m_ui->m_short_term_correction->setProperty("session219Unit",QStringLiteral("%"));
   m_ui->emi_shorttermftrim->setText(I18n::text(2971701));

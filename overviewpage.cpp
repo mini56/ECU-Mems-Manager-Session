@@ -94,6 +94,10 @@ protected:
             maxv=100.0;
         }
 
+        if(m_source&&m_source->property("sessionGaugeMin").isValid()&&m_source->property("sessionGaugeMax").isValid()){
+            minv=m_source->property("sessionGaugeMin").toDouble();
+            maxv=m_source->property("sessionGaugeMax").toDouble();
+        }
         if(historicalCorrection()){minv=-100.0;maxv=156.0;}
         const QString sourceName=m_source?m_source->objectName():QString();
         const bool rpmGauge=(sourceName==QStringLiteral("m_revCounter"));

@@ -110,11 +110,12 @@ protected:
         if(parentWidget())for(auto *g:parentWidget()->findChildren<QWidget*>())
             if(g->objectName().startsWith(QStringLiteral("darkTuneGauge"))&&g->width()>0)
                 titleWidth=qMin(titleWidth,qreal(g->width()-12));
-        const QStringList titles{I18n::text(7139),I18n::text(1011),I18n::text(2972101),I18n::text(7141),I18n::text(7142)};
+        const QString overrideTitle=m_source?m_source->property("sessionGaugeTitle").toString():QString();
+        const QStringList titles{I18n::text(7139),I18n::text(1011),I18n::text(2972101),I18n::text(29127),I18n::text(7141),I18n::text(7142)};
         const qreal headingSize=GaugeHeading::sharedPointSize(font(),titles,titleWidth,m_titleSize);
         p.setFont(GaugeHeading::styledFont(font(),headingSize));
         p.setPen(darkTheme?kText:QColor("#101820"));
-        p.drawText(QRectF(4,(dialHeight-bh*scale)/2,width()-8,20*scale),Qt::AlignCenter,m_title.toUpper());
+        p.drawText(QRectF(4,(dialHeight-bh*scale)/2,width()-8,20*scale),Qt::AlignCenter,(overrideTitle.isEmpty()?m_title:overrideTitle).toUpper());
         p.restore();
         }
 
@@ -141,7 +142,8 @@ protected:
         p.drawEllipse(c,r-12.0,r-12.0);
 
         const bool offline=!window()->property("session221DisplayConnected").toBool();
-        const bool unavailable=!offline&&m_kind==FuelTrim&&(!m_source||m_source->property("session217LambdaUnavailable").toBool());
+        const bool unavailable=!offline&&!schematic&&(!m_source||m_source->property("session220Unavailable").toBool()||
+            (m_kind==FuelTrim&&m_source->property("session217LambdaUnavailable").toBool()));
         const bool historical=m_kind==FuelTrim&&!offline&&!unavailable&&m_source&&m_source->property("sessionCorrectionHistorical").toBool();
         const QVariant received=m_kind==FuelTrim&&m_source?m_source->property("sessionCorrectionValue"):QVariant();
         double value=offline||unavailable?0.0:(received.isValid()?received.toDouble():(m_source?m_source->property("value").toDouble():0.0));
@@ -155,6 +157,10 @@ protected:
             else {minv=0.0;maxv=900.0;}
         }
 
+        if(m_source&&m_source->property("sessionGaugeMin").isValid()&&m_source->property("sessionGaugeMax").isValid()){
+            minv=m_source->property("sessionGaugeMin").toDouble();
+            maxv=m_source->property("sessionGaugeMax").toDouble();
+        }
         if(historical){minv=-100.0;maxv=156.0;}
         auto pointFor=[&](double fraction,qreal radius){
             const qreal angle=qDegreesToRadians(startDeg+sweepDeg*fraction);
