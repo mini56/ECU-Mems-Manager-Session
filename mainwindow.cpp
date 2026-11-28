@@ -1954,6 +1954,7 @@ void MainWindow::closeEvent(QCloseEvent* event)
     return;
   }
   m_closing = true;
+  finishIacMoveUi();
   m_reconnectPolicy.cancel();
   setProperty("ecuConnectInProgress", false);
   if (m_reconnectTimer)

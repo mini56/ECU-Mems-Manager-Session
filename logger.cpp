@@ -42,7 +42,10 @@ bool Logger::EcuIdTransmitted(QString id)
 bool Logger::openLog(QString fileName)
 {
   if(m_recording)return false;
-  m_requestedName=fileName;
+  // A blank or path-like name must not select a file outside the log folder.
+  m_requestedName=QFileInfo(fileName.trimmed()).fileName();
+  if(m_requestedName.isEmpty()||m_requestedName==QStringLiteral(".")||m_requestedName==QStringLiteral(".."))
+    m_requestedName=QStringLiteral("Mesures_")+QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd_HHmmss_zzz"));
   m_forceUnique=false;
   Mems16Na::SessionEvidence na;
   m_mems->getData(&na);
@@ -245,7 +248,7 @@ void Logger::closeLog()
 
 void Logger::endNaSession()
 {
-  if(!m_recording||(m_naFirmware.isEmpty()&&m_structuredFamily.isEmpty()))return;
+  if(!m_recording)return;
   m_logFileStream.flush();
   m_logFile.close();
   m_naFirmware.clear();m_naIdentity.clear();m_structuredFamily.clear();
