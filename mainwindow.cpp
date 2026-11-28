@@ -1072,12 +1072,13 @@ int MainWindow::convertTemperature(int tempF)
 
 void MainWindow::setActuatorTestsEnabled(bool enabled)
 {
+  if(!enabled)finishIacMoveUi();
   m_ui->m_testACRelayButton->setEnabled(enabled);
   m_ui->m_onACRelayButton->setEnabled(enabled);
   m_ui->m_testFuelInjectorButton->setEnabled(enabled);
   m_ui->m_testFuelPumpRelayButton->setEnabled(enabled);
   m_ui->m_testFuelPumpOnButton->setEnabled(enabled);
-  m_ui->m_moveIACButton->setEnabled(enabled);
+  m_ui->m_moveIACButton->setEnabled(enabled&&!m_iacMovePending);
   m_ui->m_testIgnitionCoilButton->setEnabled(enabled);
   m_ui->m_testPTCRelayButton->setEnabled(enabled);
   m_ui->m_onPTCRelayButton->setEnabled(enabled);
@@ -1096,7 +1097,7 @@ void MainWindow::setActuatorTestsEnabled(bool enabled)
   m_ui->m_IACMinusButton->setEnabled(enabled);
   m_ui->m_IACPlusButton->setEnabled(enabled);
   m_ui->m_AllActuatorsOffButton->setEnabled(enabled);
-  m_ui->m_moveIACButton->setEnabled(enabled);
+  m_ui->m_moveIACButton->setEnabled(enabled&&!m_iacMovePending);
   m_ui->m_resetECUButton->setEnabled(enabled);
   m_ui->m_resetAdjustmentsButton->setEnabled(enabled);
   m_actuatorTestsEnabled = enabled;
@@ -2394,6 +2395,7 @@ void MainWindow::onNotConnected()
 
 void MainWindow::onFuelPumpTestComplete()
 {
+  if(!m_actuatorTestsEnabled||!m_reconnectPolicy.connected()||!m_mems->isConnected())return;
   m_ui->m_testFuelPumpRelayButton->setEnabled(true);
   m_ui->m_testFuelPumpOnButton->setEnabled(true);
   m_ui->m_testFuelPumpOffButton->setEnabled(false);
@@ -2401,6 +2403,7 @@ void MainWindow::onFuelPumpTestComplete()
 
 void MainWindow::onACRelayTestComplete()
 {
+  if(!m_actuatorTestsEnabled||!m_reconnectPolicy.connected()||!m_mems->isConnected())return;
   m_ui->m_testACRelayButton->setEnabled(true);
   m_ui->m_onACRelayButton->setEnabled(true);
   m_ui->m_offACRelayButton->setEnabled(false);
@@ -2408,6 +2411,7 @@ void MainWindow::onACRelayTestComplete()
 
 void MainWindow::onPTCRelayTestComplete()
 {
+  if(!m_actuatorTestsEnabled||!m_reconnectPolicy.connected()||!m_mems->isConnected())return;
   m_ui->m_testPTCRelayButton->setEnabled(true);
   m_ui->m_onPTCRelayButton->setEnabled(true);
   m_ui->m_offPTCRelayButton->setEnabled(false);
@@ -2415,6 +2419,7 @@ void MainWindow::onPTCRelayTestComplete()
 
 void MainWindow::onO2HeaterTestComplete()
 {
+  if(!m_actuatorTestsEnabled||!m_reconnectPolicy.connected()||!m_mems->isConnected())return;
   m_ui->m_O2Heater_TestButton->setEnabled(true);
   m_ui->m_O2Heater_OnButton->setEnabled(true);
   m_ui->m_O2Heater_OffButton->setEnabled(false);
@@ -2422,6 +2427,7 @@ void MainWindow::onO2HeaterTestComplete()
 
 void MainWindow::onBoostValveTestComplete()
 {
+  if(!m_actuatorTestsEnabled||!m_reconnectPolicy.connected()||!m_mems->isConnected())return;
   m_ui->m_Boost_Valve_TestButton->setEnabled(true);
   m_ui->m_Boost_Valve_OnButton->setEnabled(true);
   m_ui->m_Boost_Valve_OffButton->setEnabled(false);
@@ -2429,6 +2435,7 @@ void MainWindow::onBoostValveTestComplete()
 
 void MainWindow::onPurgeValveTestComplete()
 {
+  if(!m_actuatorTestsEnabled||!m_reconnectPolicy.connected()||!m_mems->isConnected())return;
   m_ui->m_Purge_Valve_TestButton->setEnabled(true);
   m_ui->m_Purge_Valve_OnButton->setEnabled(true);
   m_ui->m_Purge_Valve_OffButton->setEnabled(false);
@@ -2436,6 +2443,7 @@ void MainWindow::onPurgeValveTestComplete()
 
 void MainWindow::onFan1TestComplete()
 {
+  if(!m_actuatorTestsEnabled||!m_reconnectPolicy.connected()||!m_mems->isConnected())return;
   m_ui->m_Fan1_TestButton->setEnabled(true);
   m_ui->m_Fan1_OnButton->setEnabled(true);
   m_ui->m_Fan1_OffButton->setEnabled(false);
@@ -2443,6 +2451,7 @@ void MainWindow::onFan1TestComplete()
 
 void MainWindow::onFan2TestComplete()
 {
+  if(!m_actuatorTestsEnabled||!m_reconnectPolicy.connected()||!m_mems->isConnected())return;
   m_ui->m_Fan2_TestButton->setEnabled(true);
   m_ui->m_Fan2_OnButton->setEnabled(true);
   m_ui->m_Fan2_OffButton->setEnabled(false);
@@ -2450,6 +2459,7 @@ void MainWindow::onFan2TestComplete()
 
 void MainWindow::onFan3TestComplete()
 {
+  if(!m_actuatorTestsEnabled||!m_reconnectPolicy.connected()||!m_mems->isConnected())return;
   m_ui->m_Fan3_TestButton->setEnabled(true);
   m_ui->m_Fan3_OnButton->setEnabled(true);
   m_ui->m_Fan3_OffButton->setEnabled(false);
@@ -2529,6 +2539,8 @@ void MainWindow::onOffPTCRelayClicked()
 
 void MainWindow::onMoveIACClicked()
 {
+  if(m_iacMovePending)return;
+  m_iacMovePending=true;
   m_ui->m_moveIACButton->setEnabled(false);
   QApplication::setOverrideCursor(Qt::WaitCursor);
   float percent = (float)m_ui->m_iacPositionSlider->value() * 25.0 / 100.0;
@@ -2536,10 +2548,17 @@ void MainWindow::onMoveIACClicked()
   emit moveIAC(desiredPos);
 }
 
+void MainWindow::finishIacMoveUi()
+{
+  if(!m_iacMovePending)return;
+  m_iacMovePending=false;
+  QApplication::restoreOverrideCursor();
+}
+
 void MainWindow::onMoveIACComplete()
 {
-  QApplication::restoreOverrideCursor();
-  m_ui->m_moveIACButton->setEnabled(true);
+  finishIacMoveUi();
+  m_ui->m_moveIACButton->setEnabled(m_actuatorTestsEnabled&&m_reconnectPolicy.connected()&&m_mems->isConnected());
 }
 
 void MainWindow::onCommandError()

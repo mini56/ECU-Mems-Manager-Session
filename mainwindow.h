@@ -210,6 +210,8 @@ private:
     const float mapGaugeMaxKPa = 160.0f;
 
     bool m_actuatorTestsEnabled;
+    bool m_iacMovePending=false;
+    void finishIacMoveUi();
     bool m_actuatorsOffEnabled;
     bool m_adjustmentsEnabled;
 
