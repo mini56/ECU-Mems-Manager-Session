@@ -14,3 +14,6 @@ Les deux pilotes conservaient la liste DTC antérieure même après un effacemen
 
 ## Affichage des mesures disponibles 2J/3
 Raccordement des valeurs déjà décodées aux jauges existantes : papillon en degrés (2J) ou mV (3), position de ralenti en pas (2J), écart signé de régime (2J). Aucune assimilation de degrés, mV ou pas à un pourcentage. Échelles de présentation uniquement, pas de nouveaux seuils de panne ; MEMS 3 écart brut non converti. Retour des libellés, unités et échelles ordinaires après déconnexion ou changement de famille. Historique de jauge réinitialisé aussi au changement de signification, même si l'unité reste identique. Contrôle statique uniquement, aucune DLL ni nouveau test.
+
+## Préparation de la compilation groupée
+Workflow 245 préparé sans lancement (244 encore actif), intitulé exact « Compilation, tests automatisés et Setup ». Remplacement limité aux identifiants de version, contrôle du maintien de la borne historique 2972435. Aucune validation fonctionnelle intégrale revendiquée.
