@@ -850,31 +850,45 @@ QString IaMemsService::lastError() const
     return errors.join(QStringLiteral(" | "));
 }
 
-void IaMemsService::updateContextFromQuestion(const QString &question)
+ExpertContext IaMemsService::questionContext(const QString &question) const
 {
+    ExpertContext context=m_context;
     const QString text = normalized(question);
     const bool versionContext = containsAny(text, {
         QStringLiteral("mems"), QStringLiteral("ecu"), QStringLiteral("obd"), QStringLiteral("rosco")
     });
     if (versionContext && text.contains(QStringLiteral("1.2")))
-        m_context.family = QStringLiteral("1.2");
+        context.family = QStringLiteral("1.2");
     else if (versionContext && text.contains(QStringLiteral("1.3")))
-        m_context.family = QStringLiteral("1.3");
+        context.family = QStringLiteral("1.3");
     else if (versionContext && text.contains(QStringLiteral("1.6")))
-        m_context.family = QStringLiteral("1.6");
+        context.family = QStringLiteral("1.6");
     else if (versionContext && text.contains(QStringLiteral("1.9")))
-        m_context.family = QStringLiteral("1.9");
+        context.family = QStringLiteral("1.9");
+
+    const QString structured=IaMemsConversationRouting::requestedStructuredGeneration(question);
+    if(!structured.isEmpty())context.family=structured;
+    if(context.family!=m_context.family)context.firmware.clear();
 
     static const QRegularExpression firmwareRx(QStringLiteral("\\b([A-Z]{4,}[A-Z0-9]*[0-9]{3,})\\b"));
     QRegularExpressionMatchIterator iterator = firmwareRx.globalMatch(question.toUpper());
     while (iterator.hasNext()) {
         const QString candidate = iterator.next().captured(1);
         if (!candidate.startsWith(QStringLiteral("MNE")) && !candidate.startsWith(QStringLiteral("MKC"))) {
-            m_context.firmware = candidate;
+            context.firmware = candidate;
             break;
         }
     }
 
+    return context;
+}
+
+void IaMemsService::updateContextFromQuestion(const QString &question)
+{
+    // A documentary question cannot relabel acquired ECU observations.
+    if(m_connected||!m_history.isEmpty()||!m_structuredHistory.isEmpty()||
+       !m_naHistory.isEmpty()||!m_injectionHistory.isEmpty())return;
+    m_context=questionContext(question);
     m_engine.setContext(m_context);
     emit statusChanged();
 }
@@ -1175,7 +1189,8 @@ QString IaMemsService::knowledgeAnswer(const QString &question) const
 
     const bool sourceDetails = asksForSourceDetails(question);
     const KnowledgeScopeRequest requestedScope = knowledgeScopeRequest(questionText);
-    const QList<ExpertFact> facts = m_reader.facts(m_context);
+    const ExpertContext searchContext=questionContext(question);
+    const QList<ExpertFact> facts = m_reader.facts(searchContext);
     QVector<RankedFact> ranked;
     ranked.reserve(facts.size());
 
@@ -1231,11 +1246,11 @@ QString IaMemsService::knowledgeAnswer(const QString &question) const
         else if (queryKind == KnowledgeQueryKind::Pinout)
             candidate.score += 16;
 
-        if (!m_context.family.trimmed().isEmpty()
-            && fact.family.compare(m_context.family, Qt::CaseInsensitive) == 0)
+        if (!searchContext.family.trimmed().isEmpty()
+            && fact.family.compare(searchContext.family, Qt::CaseInsensitive) == 0)
             candidate.score += 4;
-        if (!m_context.firmware.trimmed().isEmpty()
-            && fact.firmware.compare(m_context.firmware, Qt::CaseInsensitive) == 0)
+        if (!searchContext.firmware.trimmed().isEmpty()
+            && fact.firmware.compare(searchContext.firmware, Qt::CaseInsensitive) == 0)
             candidate.score += 6;
 
         const QString topic = normalized(fact.topic);

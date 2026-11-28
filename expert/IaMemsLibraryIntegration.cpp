@@ -913,8 +913,9 @@ void IaMemsService::askWithLibrary(const QString &question)
             // families, but accept ONLY statements containing this exact code
             // (or an identical firmware key) and show each source/proof.
             QStringList families;
-            if(!m_context.family.trimmed().isEmpty())
-                families<<m_context.family.trimmed();
+            const ExpertContext queryScope=questionContext(trimmed);
+            if(!queryScope.family.trimmed().isEmpty())
+                families<<queryScope.family.trimmed();
             for(const QString &family:{QStringLiteral("1.2"),
                 QStringLiteral("1.3"),QStringLiteral("1.6"),
                 QStringLiteral("1.9")}){

@@ -48,6 +48,7 @@ private:
     explicit IaMemsService(QObject *parent = nullptr);
 
     void openPackagedKnowledge();
+    ExpertContext questionContext(const QString &question) const;
     void updateContextFromQuestion(const QString &question);
     QString groundingFor(const QString &question);
     QString naAnswer(const QString &question) const;
