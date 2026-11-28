@@ -93,6 +93,21 @@ int main(int argc,char**argv){
     auto a=packet(0x80,28),b=packet(0x7D,32);
     transaction(s,0x80,a);transaction(s,0x7D,b);CHECK(s.ready());
     CHECK(s.dtc(Group::Dtc0).noFault());
+    // Production history must be based on a complete, matching pair, not a padded DLL value.
+    SessionEvidence liveHistory;
+    transaction(liveHistory,0xD0,ident());transaction(liveHistory,0xD1,named());
+    liveHistory.observeOrdinaryCoolantFault(1,100);
+    CHECK(!liveHistory.coolantFaultAtFirstSample());
+    transaction(liveHistory,0x80,a);transaction(liveHistory,0x7D,b);
+    liveHistory.observeOrdinaryCoolantFault(0,200);
+    liveHistory.discardPair();liveHistory.observeOrdinaryCoolantFault(1,300);
+    CHECK(!liveHistory.coolantFaultSeenAt());
+    auto faulty=a;faulty[14]=1;
+    transaction(liveHistory,0x80,faulty);transaction(liveHistory,0x7D,b);
+    liveHistory.observeOrdinaryCoolantFault(0,400);
+    CHECK(!liveHistory.coolantFaultSeenAt());
+    liveHistory.observeOrdinaryCoolantFault(1,500);
+    CHECK(liveHistory.coolantFaultSeenAt()==500);
     transaction(s,0x80,a);transaction(s,0x7D,packet(0x7D,14));CHECK(!s.ready());
     transaction(s,0x80,a);transaction(s,0x7D,packet(0x7D,33));CHECK(!s.ready());
     auto broken=b; broken[1]=14;
@@ -112,7 +127,7 @@ int main(int argc,char**argv){
     // is separate, and invalid, short or mismatching samples never set history.
     const struct Variant {const char *name;unsigned id;bool qualified;} variants[]={
         {"KBHBG009",0x900009,true},{"KBHBV002",0xc20002,true},
-        {"KBHBV001",0xc20001,false},{"KBHBG010",0x90000a,false},
+        {"KBHBV001",0xc20001,false},{"KBHBG010",0x900010,true},{"KBHBG010",0x90000a,false},
         {"KBHBG009",0x990009,false},{"UNKNOWN0",0x123456,false}};
     for(const auto &v:variants){
         SessionEvidence ordinary;

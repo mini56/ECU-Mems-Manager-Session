@@ -194,6 +194,9 @@ void MEMSInterface::onIdleAirControlMovementRequest(int desiredPos)
  */
 bool MEMSInterface::openRoscoTransport()
 {
+  setProperty("injectionRamPhase1Ready",false);
+  setProperty("injectionRamPhase2Requested",false);
+  setProperty("injectionRamPhase1Identity",QByteArray());
   m_naSession.reset();
   { QMutexLocker locker(&m_dataMutex); m_naSnapshot.reset(); }
   if (m_shutdownRequested.loadAcquire() != 0)
@@ -440,6 +443,7 @@ void MEMSInterface::runServiceLoop()
                  a.bytes[14]!=nextData.dtc1 || a.bytes[16]!=nextData.idle_hot ||
                  b.bytes[2]!=nextData.throttle_angle || b.bytes[5]!=nextData.dtc2 ||
                  b.bytes[11]!=nextData.long_term_fuel_trim ||
+                 b.bytes[12]!=nextData.short_term_fuel_trim ||
                  b.bytes[20]!=nextData.idle_error2 || b.bytes[21]!=nextData.uk10 ||
                  b.bytes[31]!=nextData.uk1C)
                 m_naSession.discardPair();
@@ -500,6 +504,9 @@ void MEMSInterface::runServiceLoop()
   m_connectedState.storeRelease(0);
   if (m_shutdownRequested.loadAcquire() == 0)
     m_disconnectRequested.storeRelease(0);
+  setProperty("injectionRamPhase1Ready",false);
+  setProperty("injectionRamPhase2Requested",false);
+  setProperty("injectionRamPhase1Identity",QByteArray());
   m_naSession.reset();
   { QMutexLocker locker(&m_dataMutex); m_naSnapshot.reset(); }
   emit disconnected();

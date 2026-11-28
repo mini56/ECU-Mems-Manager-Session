@@ -293,10 +293,13 @@ void MEMSInterface::onInjectionRamTestRequested()
     }
 
     const QString firmware=QString::fromStdString(m_naSession.firmwareName());
+    const auto &id=m_naSession.identity();
+    const QByteArray phaseIdentity(reinterpret_cast<const char*>(id.data()),int(id.size()));
     InjectionRapidPlan plan;
     if(ecuFamily()!=MemsEcuFamily::Rosco13_16||!m_naSession.identifiedProfile()||
        !injectionRapidPlanForNa(firmware,&plan)||
-       (phase2Requested&&property("injectionRamPhase1Firmware").toString()!=firmware))
+       (phase2Requested&&(property("injectionRamPhase1Firmware").toString()!=firmware||
+                          property("injectionRamPhase1Identity").toByteArray()!=phaseIdentity)))
     {
         setProperty("injectionRamPhase1Ready",false);
         finish(false,0,0,QStringLiteral("TEST REFUSÉ — PROFIL MEMS 1.6 NA NON CONFIRMÉ OU PHASE 1 À REFAIRE"));
@@ -937,6 +940,7 @@ void MEMSInterface::onInjectionRamTestRequested()
                    .arg(finalRpm)
                    .arg(double(finalBattery) / 10.0, 0, 'f', 1);
         setProperty("injectionRamPhase1Firmware",firmware);
+        setProperty("injectionRamPhase1Identity",phaseIdentity);
         setProperty("injectionRamPhase1Ready", true);
         finish(true, 0, 0,
                QStringLiteral("PHASE 1 OK — LANCEZ LA PHASE 2 ET FAITES VARIER LE RÉGIME"));
@@ -1097,7 +1101,7 @@ static bool installButton(MainWindow *window)
         }
 
         InjectionRamTestDialog dialog(window);
-        // Stable dialog title for the AANMP002 test.
+        // Stable dialog title for all qualified rapid-capture NA profiles.
         dialog.setWindowTitle(QStringLiteral("Test dynamique temps injection — MEMS 1.6 NA"));
         dialog.setModal(true);
         dialog.resize(820, 700);

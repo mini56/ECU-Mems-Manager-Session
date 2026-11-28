@@ -25,7 +25,7 @@ static SessionEvidence evidence(const char *name,std::uint8_t p0,std::uint8_t p1
     std::vector<std::uint8_t> a(29,0),b(33,0);
     a[0]=0x80;a[1]=28;a[5]=255;a[7]=255;a[14]=0;a[15]=f1;a[17]=32;
     b[0]=0x7d;b[1]=32;b[6]=f2;b[10]=1;b[12]=129;b[15]=255;b[17]=255;b[18]=255;b[21]=0x7f;b[22]=0xff;b[23]=255;
-    a[16]=8;b[20]=126;b[7]=168;b[11]=4;
+    a[16]=8;b[20]=126;b[7]=168;b[11]=4;b[13]=103;
     tx(s,0x80,a);tx(s,0x7d,b);
     return s;
 }
@@ -63,6 +63,7 @@ int main(int argc,char **argv) {
     CHECK(!report->toPlainText().contains(I18n::text(2972901)));
     const auto ai=IaMemsNa::observation(na,d,1000);
     CHECK(ai.values.value(QStringLiteral("injection_time_us"))==8);
+    CHECK(ai.values.value(QStringLiteral("short_term_trim_pct"))==3);
     CHECK(ai.values.value(QStringLiteral("idle_error_rpm"))==-1);
     CHECK(ai.values.value(QStringLiteral("idle_signed_rpm"))==-50);
     CHECK(ai.values.value(QStringLiteral("na_dtc2_fault"))==0);

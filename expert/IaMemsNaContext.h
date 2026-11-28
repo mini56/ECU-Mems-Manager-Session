@@ -2,6 +2,7 @@
 // Read-only adapter for the exact same qualified decoder and diagnostic table.
 // No serial I/O, profile guessing, duplicate conversion or legacy rule reuse.
 #include "../mems16na_presentation.h"
+#include "../mems219_units.h"
 #include "../rosco.h"
 #include "ExpertTypes.h"
 #include "IaResponseLogic.h"
@@ -31,8 +32,9 @@ inline ExpertObservation observation(const Mems16Na::SessionEvidence &na,
     v.insert(QStringLiteral("coil_time_ms"),data.coil_time*0.002);
     v.insert(QStringLiteral("ignition_advance_deg"),data.ignition_advance*0.5-24.0);
     v.insert(QStringLiteral("iac_position"),data.iac_position);
-    if(!na.identifiedProfile()->alternateTransmission)
-        v.insert(QStringLiteral("short_term_trim_pct"),int(data.short_term_fuel_trim)-100.0);
+    const auto shortTrim=Mems219::correctionReading(na,true);
+    if(shortTrim.kind==Mems219::CorrectionKind::Qualified)
+        v.insert(QStringLiteral("short_term_trim_pct"),shortTrim.value);
     insert("ambient_c",m.ambient);insert("fuel_c",m.fuel);
     insert("pn_active",m.pn);insert("ac_active",m.ac);
     insert("idle_amplitude_rpm",m.idleAmplitude);insert("idle_signed_rpm",qualifiedIdleSigned(m));
