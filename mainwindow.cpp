@@ -1168,7 +1168,8 @@ void MainWindow::onDataReady()
     updateAdditionalErrors(this,true,nullptr);
     m_summaryTab->update2JData(values,family);
     if (m_diagnosticPanel) m_diagnosticPanel->update2JData(values,faults,family);
-    IaMemsService::instance()->clearNaDiagnostic();
+    IaMemsService::instance()->setStructuredDiagnostic(family,values,
+        m_diagnosticPanel?m_diagnosticPanel->structuredDiagnosticReport():QString());
     if (values.contains(QStringLiteral("rpm")))
     {
       m_ui->m_revCounter->setValue(values.value(QStringLiteral("rpm")).toDouble());

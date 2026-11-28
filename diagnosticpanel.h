@@ -31,6 +31,7 @@ public:
     void setEcuId(const QByteArray &id);
     // The IA consumes the same report, not a competing set of diagnostic rules.
     QString naDiagnosticReport() const { return m_coolantFresh.isValid()&&m_coolantFresh.elapsed()<=3000&&m_naEvidence.identifiedProfile()?buildNaReport():QString(); }
+    QString structuredDiagnosticReport() const { return m_coolantFresh.isValid()&&m_coolantFresh.elapsed()<=3000&&m_showing2J?buildReport():QString(); }
 
 private slots:
     void captureReference();

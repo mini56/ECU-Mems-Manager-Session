@@ -467,6 +467,8 @@ void IaMemsService::setConnected(bool connected)
     if(!connected)clearNaDiagnostic();
     else {
         // A new transport session must not reuse the preceding ECU's samples.
+        m_structuredFamily.clear();m_structuredValues.clear();m_structuredReport.clear();
+        m_structuredHistory.clear();m_structuredTimestamp=0;
         m_history.clear();
         m_engine.clearSamples();
         m_lastAnalysis=ExpertAnalysisResult();
@@ -599,6 +601,92 @@ QString IaMemsService::naAnswer(const QString &question) const
     return m_naReport+QStringLiteral("\n\n")+IaMemsNa::measurementDetails(m_naEvidence);
 }
 
+void IaMemsService::setStructuredDiagnostic(const QString &family,const QVariantMap &values,const QString &report)
+{
+    if(family!=QStringLiteral("MEMS 2J")&&family!=QStringLiteral("MEMS 3"))return;
+    clearNaDiagnostic();
+    if(m_structuredFamily!=family){
+        m_structuredHistory.clear();
+        m_history.clear();m_engine.clearSamples();m_lastAnalysis=ExpertAnalysisResult();
+        m_structuredFamily=family;
+        ExpertContext context;
+        context.family=family==QStringLiteral("MEMS 2J")?QStringLiteral("2J"):QStringLiteral("3");
+        setContext(context);
+    }
+    m_structuredValues=values;m_structuredReport=report;
+    m_structuredTimestamp=QDateTime::currentMSecsSinceEpoch();
+    ExpertObservation sample;sample.timestampMs=m_structuredTimestamp;
+    for(auto it=values.cbegin();it!=values.cend();++it){
+        if(it.key().startsWith(QLatin1Char('_'))||it.key().endsWith(QStringLiteral("_raw")))continue;
+        bool ok=false;const double value=it.value().toDouble(&ok);
+        if(ok)sample.values.insert(it.key(),value);
+    }
+    if(!sample.values.isEmpty()){
+        m_structuredHistory.append(sample);
+        if(m_structuredHistory.size()>kMaximumSamples)m_structuredHistory.removeFirst();
+    }
+}
+
+QString IaMemsService::structuredAnswer(const QString &question) const
+{
+    if(m_structuredFamily.isEmpty()||IaMemsConversationRouting::isDocumentationQuestion(question))return QString();
+    const auto intent=IaResponseLogic::classify(question);
+    const QString t=IaResponseLogic::normalize(question);
+    const bool history=IaResponseLogic::hasAny(t,{"historique","history","historico","verlauf","evolution","tendance","trend"});
+    const bool general=IaResponseLogic::hasAny(t,{"valeur","mesure","actuel","diagnostic","panne","defaut","fault","measurement","values"});
+    if(intent==IaResponseLogic::Intent::Captures||(!history&&!general&&intent==IaResponseLogic::Intent::None))return QString();
+    if(!IaMemsConversationRouting::requestedGeneration(question).isEmpty())
+        return QString(); // Explicit legacy-generation requests retain documentary routing.
+    const bool live=m_connected&&m_structuredTimestamp>0&&
+        QDateTime::currentMSecsSinceEpoch()-m_structuredTimestamp<=3000;
+    const QString stamp=QDateTime::fromMSecsSinceEpoch(m_structuredTimestamp).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss"));
+    const QString heading=m_structuredFamily+QStringLiteral(" — ")+IaResponseLogic::availabilityPrefix(live,stamp);
+    QStringList lines{heading};
+    struct Field {const char *key;int label;const char *unit;int decimals;};
+    const Field fields[]={
+        {"rpm",29120,"tr/min",0},{"coolant_c",29121,"°C",1},{"intake_c",29122,"°C",1},
+        {"oil_c",29123,"°C",1},{"map_kpa",29124,"kPa",2},{"battery_v",29126,"V",2},
+        {"throttle_deg",29125,"°",2},{"throttle_mv",29151,"mV",0},
+        {"lambda_feedback_percent",29127,"%",2},{"lambda_mv",29152,"mV",0},
+        {"lambda_o2_raw",29128,"",0},{"coil1_raw",29135,"",0},{"coil2_raw",29136,"",0},
+        {"coil1_us",29153,"µs",0},{"coil2_us",29154,"µs",0},
+        {"idle_steps",29130,"",1},{"idle_target_rpm",29131,"tr/min",0},
+        {"rpm_error",29133,"tr/min",0},{"closed_loop",29146,"0/1",0}};
+    auto append=[&](const Field &field){
+        const QString key=QString::fromLatin1(field.key);
+        if(!m_structuredValues.contains(key))return;
+        bool ok=false;const double value=m_structuredValues.value(key).toDouble(&ok);
+        if(!ok)return;
+        const QString unit=QString::fromUtf8(field.unit);
+        QString line=I18n::text(field.label)+QStringLiteral(" : ")+QString::number(value,'f',field.decimals);
+        if(!unit.isEmpty())line+=QStringLiteral(" ")+unit;
+        if(history){
+            double lo=0,hi=0;int n=0;
+            for(const auto &sample:m_structuredHistory)if(sample.values.contains(key)){
+                const double x=sample.values.value(key);if(!n)lo=hi=x;else {lo=qMin(lo,x);hi=qMax(hi,x);}++n;
+            }
+            if(n)line+=QStringLiteral(" | min %1 / max %2 (n=%3)").arg(lo,0,'f',field.decimals).arg(hi,0,'f',field.decimals).arg(n);
+        }
+        lines<<line;
+    };
+    using Intent=IaResponseLogic::Intent;
+    for(const auto &field:fields){
+        const QString key=QString::fromLatin1(field.key);
+        const bool selected=history||intent==Intent::None||intent==Intent::EngineState||
+            (intent==Intent::Battery&&key=="battery_v")||(intent==Intent::Rpm&&key=="rpm")||
+            (intent==Intent::Coolant&&key=="coolant_c")||(intent==Intent::Map&&key=="map_kpa")||
+            (intent==Intent::Lambda&&key.startsWith(QStringLiteral("lambda_")))||
+            (intent==Intent::Throttle&&key.startsWith(QStringLiteral("throttle_")))||
+            (intent==Intent::Dwell&&key.startsWith(QStringLiteral("coil")))||
+            (intent==Intent::Idle&&(key.startsWith(QStringLiteral("idle_"))||key=="rpm_error"));
+        if(selected)append(field);
+    }
+    if(intent==Intent::Diagnostic&&!m_structuredReport.isEmpty())return heading+QStringLiteral("\n")+m_structuredReport;
+    if(lines.size()==1)lines<<I18n::text(29000);
+    if(intent==Intent::Dwell||intent==Intent::Lambda||intent==Intent::Idle)lines<<I18n::text(29054);
+    return lines.join(QLatin1Char('\n'));
+}
+
 void IaMemsService::addObservation(const ExpertObservation &observation)
 {
     if(m_naEvidence.identifiedProfile())return;
@@ -625,9 +713,10 @@ void IaMemsService::ask(const QString &question)
         return;
 
     const QString na=IaMemsConversationRouting::isDocumentationQuestion(trimmed)?QString():naAnswer(trimmed);
-    if(!na.isEmpty()){
+    const QString direct=na.isEmpty()?structuredAnswer(trimmed):na;
+    if(!direct.isEmpty()){
         m_pendingGrounding.clear();
-        emit responseReady(na);emit statusChanged();return;
+        emit responseReady(direct);emit statusChanged();return;
     }
     updateContextFromQuestion(trimmed);
     m_pendingGrounding = groundingFor(trimmed);

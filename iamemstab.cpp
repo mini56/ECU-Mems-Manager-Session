@@ -792,6 +792,8 @@ void IaMemsTab::captureEcuSample()
     if (!m_mems || !m_service || !m_connected || !m_mems->isConnected())
         return;
 
+    // Structured K-Line samples are published by MainWindow, not the legacy DLL buffer.
+    if(m_mems->ecuFamily()==MemsEcuFamily::Mems2J||m_mems->ecuFamily()==MemsEcuFamily::Mems3)return;
     Mems16Na::SessionEvidence na;
     mems_data *data = m_mems->getData(&na);
     // The MainWindow publishes the exact Diagnostic snapshot for NA.

@@ -4,6 +4,7 @@
 #include <QObject>
 #include <QList>
 #include <QString>
+#include <QVariantMap>
 
 #include "ExpertEngine.h"
 #include "ExpertKnowledgeReader.h"
@@ -26,6 +27,7 @@ public:
     void addObservation(const ExpertObservation &observation);
     void setNaDiagnostic(const Mems16Na::SessionEvidence &na,const mems_data &data,const QString &report);
     void clearNaDiagnostic();
+    void setStructuredDiagnostic(const QString &family,const QVariantMap &values,const QString &report);
     void ask(const QString &question);
     void askWithLibrary(const QString &question);
     void clearConversation();
@@ -47,6 +49,7 @@ private:
     void updateContextFromQuestion(const QString &question);
     QString groundingFor(const QString &question);
     QString naAnswer(const QString &question) const;
+    QString structuredAnswer(const QString &question) const;
     QString softwareAnswer(const QString &question) const;
     QString currentValuesAnswer() const;
     QString historyAnswer() const;
@@ -65,6 +68,11 @@ private:
     Mems16Na::SessionEvidence m_naEvidence;
     QString m_naReport;
     QList<ExpertObservation> m_naHistory;
+    QString m_structuredFamily;
+    QVariantMap m_structuredValues;
+    QString m_structuredReport;
+    QList<ExpertObservation> m_structuredHistory;
+    qint64 m_structuredTimestamp=0;
 
     QString m_databasePath;
     QString m_knowledgeError;
