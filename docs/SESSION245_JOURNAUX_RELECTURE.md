@@ -35,3 +35,6 @@ Run Windows unique : compilation complète IA activée, tests intégrés CMake, 
 
 ## Lancement du 245 court
 Run 244 arrêté (état GitHub : cancelled). Le lot 245 cumulé est soumis à la compilation et aux seuls tests ciblés conservés. Aucun Setup ni index, aucune validation matérielle ou installation.
+
+## Relance du 245 seul
+Run 245 rouge : C2065 settingspage.cpp:201. Run 246 annulé. Le code exact du 245 (98db960b9bf9797d56c6aa84e5841c339c5fbd8b) est corrigé exclusivement pour la portée de overrideTitle, commit 22dff2973d09283110b22a819607a77383565abb. Le workflow 245 compile ce commit explicite. Les corrections du 246 restent sur la branche existante mais ne participent pas à ce run. Aucun Setup ni index, aucun autre run actif au lancement. Aucun nouveau test.
