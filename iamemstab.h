@@ -74,11 +74,6 @@ private:
     QSet<QString> m_offeredDocumentaryImagePaths;
 
     bool m_connected = false;
-    bool m_haveInjection = false;
-    double m_injectionFinalMs = 0.0;
-    double m_injectionBaseMs = 0.0;
-    double m_injectionTransientMs = 0.0;
-    quint8 m_injectionTransientCounter = 0;
 };
 
 #endif // IAMEMSTAB_H

@@ -834,9 +834,10 @@ void IaMemsService::askWithLibrary(const QString &question)
 
     // A qualified NA diagnosis must bypass obsolete rules and model-generated
     // conversions. Explicit workshop documentation keeps its original route.
-    const QString na=(!resolvedDocumentary &&
+    const QString injection=resolvedDocumentary?QString():injectionAnswer(trimmed);
+    const QString na=(injection.isEmpty()&&!resolvedDocumentary &&
         !IaMemsConversationRouting::isDocumentationQuestion(trimmed))?naAnswer(trimmed):QString();
-    const QString direct=na.isEmpty()&&!resolvedDocumentary?structuredAnswer(trimmed):na;
+    const QString direct=!injection.isEmpty()?injection:na.isEmpty()&&!resolvedDocumentary?structuredAnswer(trimmed):na;
     if(!direct.isEmpty()){
         clearStructuredMenuState(this);
         m_pendingGrounding.clear();

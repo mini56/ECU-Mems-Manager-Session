@@ -132,6 +132,7 @@ private:
     void prepareNaLive(const Mems16Na::SessionEvidence &na);
     QString m_naLiveIdentity;
     bool m_naLiveReset = true;
+    QVariantMap m_structuredReceivedAt;
     void prepareInjectionLive();
     void appendLiveRow(const QVector<double> &values);
     void refreshLiveCharts();

@@ -469,6 +469,7 @@ void IaMemsService::setConnected(bool connected)
         // A new transport session must not reuse the preceding ECU's samples.
         m_structuredFamily.clear();m_structuredValues.clear();m_structuredReport.clear();
         m_structuredHistory.clear();m_structuredTimestamp=0;
+        m_injectionHistory.clear();
         m_history.clear();
         m_engine.clearSamples();
         m_lastAnalysis=ExpertAnalysisResult();
@@ -700,6 +701,50 @@ QString IaMemsService::structuredAnswer(const QString &question) const
     return lines.join(QLatin1Char('\n'));
 }
 
+void IaMemsService::addInjectionObservation(double finalMs,double baseMs,double transientMs,quint8 counter)
+{
+    ExpertObservation sample;
+    sample.timestampMs=QDateTime::currentMSecsSinceEpoch();
+    sample.values.insert(QStringLiteral("injection_final_ms"),finalMs);
+    sample.values.insert(QStringLiteral("injection_base_ms"),baseMs);
+    sample.values.insert(QStringLiteral("injection_transient_ms"),transientMs);
+    sample.values.insert(QStringLiteral("injection_transient_state"),counter);
+    m_injectionHistory.append(sample);
+    if(m_injectionHistory.size()>kMaximumSamples)m_injectionHistory.removeFirst();
+}
+
+QString IaMemsService::injectionAnswer(const QString &question) const
+{
+    using namespace IaResponseLogic;
+    if(IaMemsConversationRouting::isDocumentationQuestion(question)||IaMemsNa::otherRoute(question))return QString();
+    const QString t=normalize(question);
+    const bool injection=hasAny(t,{"injection","inyeccion","einspritz","iniezion","injecao"});
+    if(!hasAny(t,{"mode 4","mode4"})&&
+       !(injection&&hasAny(t,{"final","base","transitoire","transient","transitorio","transitoria","endzeit","einspritzzeit"})))return QString();
+    if(hasAny(t,{"apprentissage","learning","reglage","adjustment"}))return QString();
+    if(m_injectionHistory.isEmpty())return I18n::text(29000);
+    const auto &last=m_injectionHistory.constLast();
+    // Mode 4 has its own sampling clock; never present a saved RAM sample as a normal live frame.
+    const qint64 age=QDateTime::currentMSecsSinceEpoch()-last.timestampMs;
+    QStringList lines{QStringLiteral("Mode 4 — ")+availabilityPrefix(m_connected&&age>=0&&age<=3000,
+        QDateTime::fromMSecsSinceEpoch(last.timestampMs).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss")))};
+    const struct {const char *key;int label;} fields[]={{"injection_final_ms",7901},{"injection_base_ms",7902},
+        {"injection_transient_ms",7903},{"injection_transient_state",7904}};
+    const bool history=hasAny(t,{"historique","history","historico","verlauf","evolution","trend","tendance"});
+    for(const auto &field:fields){
+        const QString key=QString::fromLatin1(field.key);
+        const double v=last.values.value(key);
+        QString line=I18n::text(field.label)+QStringLiteral(" : ")+QString::number(v,'f',field.label==7904?0:3);
+        if(history){
+            double lo=v,hi=v;
+            for(const auto &s:m_injectionHistory){lo=qMin(lo,s.values.value(key));hi=qMax(hi,s.values.value(key));}
+            line+=QStringLiteral(" (min %1 / max %2)").arg(lo,0,'f',3).arg(hi,0,'f',3);
+        }
+        lines<<line;
+    }
+    return lines.join(QLatin1Char('\n'));
+}
+
 void IaMemsService::addObservation(const ExpertObservation &observation)
 {
     if(m_naEvidence.identifiedProfile())return;
@@ -725,8 +770,9 @@ void IaMemsService::ask(const QString &question)
     if (trimmed.isEmpty())
         return;
 
-    const QString na=IaMemsConversationRouting::isDocumentationQuestion(trimmed)?QString():naAnswer(trimmed);
-    const QString direct=na.isEmpty()?structuredAnswer(trimmed):na;
+    const QString injection=injectionAnswer(trimmed);
+    const QString na=injection.isEmpty()&&!IaMemsConversationRouting::isDocumentationQuestion(trimmed)?naAnswer(trimmed):QString();
+    const QString direct=!injection.isEmpty()?injection:na.isEmpty()?structuredAnswer(trimmed):na;
     if(!direct.isEmpty()){
         m_pendingGrounding.clear();
         emit responseReady(direct);emit statusChanged();return;
@@ -837,6 +883,8 @@ QString IaMemsService::groundingFor(const QString &question)
     if (!software.isEmpty())
         return software;
     if(!IaMemsConversationRouting::isDocumentationQuestion(question)){
+        const QString injection=injectionAnswer(question);
+        if(!injection.isEmpty())return injection;
         const QString na=naAnswer(question);
         if(!na.isEmpty())return na;
         const QString structured=structuredAnswer(question);
@@ -994,8 +1042,12 @@ QString IaMemsService::currentValuesAnswer() const
           << QStringLiteral("• Lambda : %1 mV").arg(number(v.value(QStringLiteral("lambda_mv")), 0))
           << QStringLiteral("• Avance : %1°").arg(number(v.value(QStringLiteral("ignition_advance_deg")), 1))
           << QStringLiteral("• Dwell bobine : %1 ms").arg(number(v.value(QStringLiteral("coil_time_ms")), 3));
-    if (v.contains(QStringLiteral("injection_final_ms")))
-        lines << QStringLiteral("• Injection finale : %1 ms").arg(number(v.value(QStringLiteral("injection_final_ms")), 2));
+    if(!m_injectionHistory.isEmpty()){
+        const auto &injection=m_injectionHistory.constLast();
+        lines<<QStringLiteral("• ")+I18n::text(7901)+QStringLiteral(" : ")+
+            number(injection.values.value(QStringLiteral("injection_final_ms")),3)+QStringLiteral(" — ")+
+            QDateTime::fromMSecsSinceEpoch(injection.timestampMs).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss"));
+    }
     return lines.join(QLatin1Char('\n'));
 }
 

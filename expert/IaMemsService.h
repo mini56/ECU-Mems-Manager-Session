@@ -25,6 +25,7 @@ public:
     void setConnected(bool connected);
     void setContext(const ExpertContext &context);
     void addObservation(const ExpertObservation &observation);
+    void addInjectionObservation(double finalMs,double baseMs,double transientMs,quint8 counter);
     void setNaDiagnostic(const Mems16Na::SessionEvidence &na,const mems_data &data,const QString &report);
     void clearNaDiagnostic();
     void setStructuredDiagnostic(const QString &family,const QVariantMap &values,const QString &report);
@@ -50,6 +51,7 @@ private:
     QString groundingFor(const QString &question);
     QString naAnswer(const QString &question) const;
     QString structuredAnswer(const QString &question) const;
+    QString injectionAnswer(const QString &question) const;
     QString softwareAnswer(const QString &question) const;
     QString currentValuesAnswer() const;
     QString historyAnswer() const;
@@ -68,6 +70,7 @@ private:
     Mems16Na::SessionEvidence m_naEvidence;
     QString m_naReport;
     QList<ExpertObservation> m_naHistory;
+    QList<ExpertObservation> m_injectionHistory;
     QString m_structuredFamily;
     QVariantMap m_structuredValues;
     QString m_structuredReport;

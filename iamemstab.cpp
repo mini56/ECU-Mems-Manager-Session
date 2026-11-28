@@ -766,8 +766,7 @@ void IaMemsTab::onEcuConnected()
 void IaMemsTab::onEcuDisconnected()
 {
     m_connected = false;
-    m_haveInjection = false;
-    m_detectedFamily.clear();
+     m_detectedFamily.clear();
     m_firmwareIdentifier.clear();
     m_ecuIdHex.clear();
     if (m_service)
@@ -783,11 +782,7 @@ void IaMemsTab::onInjectionSample(double finalMs,
                                   quint8 transientCounter)
 {
     if (!m_connected || !m_mems || !m_mems->isConnected()) return;
-    m_haveInjection = true;
-    m_injectionFinalMs = finalMs;
-    m_injectionBaseMs = baseMs;
-    m_injectionTransientMs = transientMs;
-    m_injectionTransientCounter = transientCounter;
+    if(m_service)m_service->addInjectionObservation(finalMs,baseMs,transientMs,transientCounter);
 }
 
 void IaMemsTab::captureEcuSample()
@@ -866,12 +861,5 @@ void IaMemsTab::captureEcuSample()
     observation.values.insert(QStringLiteral("fault_mask"),double(mask));
     observation.values.insert(QStringLiteral("fault_interpretation_complete"),complete?1.0:0.0);
 
-    if (m_haveInjection) {
-        observation.values.insert(QStringLiteral("injection_final_ms"), m_injectionFinalMs);
-        observation.values.insert(QStringLiteral("injection_base_ms"), m_injectionBaseMs);
-        observation.values.insert(QStringLiteral("injection_transient_ms"), m_injectionTransientMs);
-        observation.values.insert(QStringLiteral("injection_transient_state"), m_injectionTransientCounter);
-    }
-
-    m_service->addObservation(observation);
+     m_service->addObservation(observation);
 }
