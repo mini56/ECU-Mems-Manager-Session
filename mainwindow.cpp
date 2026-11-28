@@ -1217,7 +1217,20 @@ void MainWindow::onDataReady()
       double c=values.value(QStringLiteral("intake_c")).toDouble();
       m_ui->m_airTempGauge->setValue(m_options->getTemperatureUnits()==Fahrenheit ? c*1.8+32.0 : c);
     }
-    m_ui->m_engine_error->setChecked(!faults.isEmpty());
+    if(values.contains(QStringLiteral("faults_raw"))){
+      QSet<QString> current;
+      for(const auto &fault:faults)current.insert(fault);
+      if(m_previousStructuredFaultsValid&&!(current-m_previousStructuredFaults).isEmpty()){
+        QApplication::beep();
+        QApplication::alert(this,3000);
+      }
+      m_previousStructuredFaults=current;
+      m_previousStructuredFaultsValid=true;
+      m_ui->m_engine_error->setChecked(!current.isEmpty());
+    }else{
+      m_previousStructuredFaultsValid=false;
+      m_ui->m_engine_error->setChecked(false);
+    }
     if(!m_logger->logStructuredData(values,family==QStringLiteral("MEMS 3")?QStringLiteral("MEMS3"):QStringLiteral("MEMS2J"))){
       onStopLogging();
       QMessageBox::warning(this,I18n::text(7054),I18n::text(7055).arg(m_logger->getLogPath()),QMessageBox::Ok);
@@ -1996,6 +2009,8 @@ void MainWindow::refreshConnectionHeader()
 void MainWindow::onConnect()
 {
   if(m_closing || !m_reconnectPolicy.established())return;
+  m_previousStructuredFaults.clear();
+  m_previousStructuredFaultsValid=false;
   updateSettingsStateIndicators(this,false,false);
   EcuCommunicationLog::confirmSession();
   setProperty("ecuConnectInProgress", false);

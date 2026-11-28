@@ -319,7 +319,17 @@ public:
         QByteArray command=QByteArray::fromHex("31cb");
         command.append(QByteArray(15,char(0)));
         QByteArray reply;
-        return exchange(command,QByteArray::fromHex("71cb"),1000,cancelled,&reply)==Positive;
+        const bool ok=exchange(command,QByteArray::fromHex("71cb"),1000,cancelled,&reply)==Positive;
+        if(ok){
+            // A clear acknowledgement is not a fresh fault read. Invalidate
+            // only the previous fault data, retaining all other measurements.
+            m_faults.clear();
+            m_values.remove(QStringLiteral("faults_raw"));
+            QVariantMap times=m_values.value(QStringLiteral("_received_at")).toMap();
+            times.remove(QStringLiteral("faults_raw"));
+            m_values.insert(QStringLiteral("_received_at"),times);
+        }
+        return ok;
     }
 
     QVariantMap values() const { return m_values; }

@@ -206,8 +206,18 @@ public:
     {
         if (!isOpen() || cancelled()) return false;
         QByteArray reply;
-        return exchange(QByteArray::fromHex("140000"),QByteArray::fromHex("540000"),
+        const bool ok=exchange(QByteArray::fromHex("140000"),QByteArray::fromHex("540000"),
                         1000,cancelled,&reply)==Positive;
+        if(ok){
+            // A clear acknowledgement is not a fresh fault read. Invalidate
+            // only the previous fault data, retaining all other measurements.
+            m_faults.clear();
+            m_values.remove(QStringLiteral("faults_raw"));
+            QVariantMap times=m_values.value(QStringLiteral("_received_at")).toMap();
+            times.remove(QStringLiteral("faults_raw"));
+            m_values.insert(QStringLiteral("_received_at"),times);
+        }
+        return ok;
     }
 
     bool isOpen() const {return m_ready && m_serial.isOpen();}

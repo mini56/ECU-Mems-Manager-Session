@@ -654,7 +654,8 @@ void DiagnosticPanel::rebuildStructured()
         QDateTime::currentDateTime().toString(QStringLiteral("dd/MM/yyyy hh:mm:ss"))));
     m_score->setText(QStringLiteral("%1 : %2")
          .arg(family==QStringLiteral("MEMS 3")?QStringLiteral("Codes DTC"):
-                  QStringLiteral("Bits interprétés")).arg(faults.size()));
+                  QStringLiteral("Bits interprétés"))
+         .arg(values.contains(QStringLiteral("faults_raw"))?QString::number(faults.size()):QStringLiteral("--")));
 
     addCheck(QStringLiteral("Calculateur"),family,
              QStringLiteral("Connecté"),family==QStringLiteral("MEMS 3")

@@ -1,6 +1,7 @@
 #ifndef MAINWINDOW_H
 #define MAINWINDOW_H
 #include "ecureconnectpolicy.h"
+#include <QSet>
 
 #include <QMainWindow>
 #include <QThread>
@@ -191,6 +192,8 @@ private:
 
     quint32 m_prevFaultMask;
     bool m_prevFaultMaskValid;
+    QSet<QString> m_previousStructuredFaults;
+    bool m_previousStructuredFaultsValid=false;
     QHash<QLabel*, QStringList> m_naOriginalLabels;
     QHash<QLabel*, QMargins> m_naOriginalMargins;
     QHash<QLabel*, QLabel*> m_naExtraValues;
