@@ -2550,6 +2550,16 @@ void MainWindow::onCommandError()
 
 void MainWindow::onFaultCodeClearComplete()
 {
+  if(m_mems->ecuFamily()==MemsEcuFamily::Mems2J||m_mems->ecuFamily()==MemsEcuFamily::Mems3){
+    const QString family=m_mems->ecuFamily()==MemsEcuFamily::Mems3?QStringLiteral("MEMS 3"):QStringLiteral("MEMS 2J");
+    const QVariantMap values=m_mems->mems2jValues();
+    const QStringList faults=m_mems->mems2jFaults();
+    if(m_diagnosticPanel)m_diagnosticPanel->update2JData(values,faults,family);
+    m_summaryTab->update2JData(values,family);
+    IaMemsService::instance()->setStructuredDiagnostic(family,values,
+        m_diagnosticPanel?m_diagnosticPanel->structuredDiagnosticReport():QString());
+    m_previousStructuredFaultsValid=false;
+  }
   QMessageBox::information(this, I18n::text(7064) /* EN: Completed */, "Codes défaut effacés avec succès.", QMessageBox::Ok);
 }
 

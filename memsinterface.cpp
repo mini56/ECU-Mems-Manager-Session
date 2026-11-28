@@ -103,8 +103,10 @@ void MEMSInterface::onSaveAdjustmentsRequested()
 
 #ifdef WIN32
     // Always restore the original serial timings before polling resumes.
-    if (extended && !SetCommTimeouts(port, &previousTimeouts))
+    if (extended && !SetCommTimeouts(port, &previousTimeouts)) {
+        m_stopPolling=true;
         emit adjustmentsSaveDiagnostic(QStringLiteral("SAVE81_RESTAURATION_TIMEOUT_ECHEC"));
+    }
 #endif
 
     if (received && reply == 0x00) {
@@ -1080,7 +1082,8 @@ void MEMSInterface::sendRoscoReadCommand(quint8 command)
   unsigned char tx = command;
   if (!ecu_trace_write_file(h, &tx, 1, &written, NULL) || written != 1)
   {
-    SetCommTimeouts(h, &oldTimeouts);
+    if(!SetCommTimeouts(h, &oldTimeouts))
+      m_stopPolling=true;
     emit errorSendingCommand();
     return;
   }

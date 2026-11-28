@@ -195,6 +195,10 @@ public:
                 m_values.insert(QStringLiteral("faults_raw"),
                     QString::fromLatin1(reply.toHex(' ').toUpper()));
                 Mems2JProtocol::noteReceivedAt(&m_values,QStringLiteral("faults_raw"));
+                // Keep complete records from a partial response, without
+                // treating a truncated 3-byte record as a clean DTC read.
+                m_values.insert(QStringLiteral("_faults_complete"),
+                    reply.size()>=2&&(reply.size()-2)%3==0);
                 m_faults=decodeFaults(reply);++good;
             } else if(decodeMeasurement(id,reply,&m_values)) ++good;
         }
@@ -213,6 +217,7 @@ public:
             // only the previous fault data, retaining all other measurements.
             m_faults.clear();
             m_values.remove(QStringLiteral("faults_raw"));
+            m_values.remove(QStringLiteral("_faults_complete"));
             QVariantMap times=m_values.value(QStringLiteral("_received_at")).toMap();
             times.remove(QStringLiteral("faults_raw"));
             m_values.insert(QStringLiteral("_received_at"),times);

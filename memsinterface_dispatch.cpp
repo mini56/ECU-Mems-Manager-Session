@@ -93,10 +93,18 @@ bool MEMSInterface::guardedClearFaults()
     };
     // KWP-like MEMS 2J and MEMS 3 have their own framed clear-DTC service,
     // never pass them to the one-byte historical ROSCO implementation.
-    if (ecuFamily()==MemsEcuFamily::Mems2J)
-        return m_mems2j && m_mems2j->clearFaults(cancelled);
-    if (ecuFamily()==MemsEcuFamily::Mems3)
-        return m_mems3 && m_mems3->clearFaults(cancelled);
+    const auto family=ecuFamily();
+    if (family==MemsEcuFamily::Mems2J || family==MemsEcuFamily::Mems3) {
+        const bool ok=family==MemsEcuFamily::Mems2J
+            ? (m_mems2j && m_mems2j->clearFaults(cancelled))
+            : (m_mems3 && m_mems3->clearFaults(cancelled));
+        if(ok){
+            QMutexLocker locker(&m_dataMutex);
+            m_mems2jValues=family==MemsEcuFamily::Mems2J?m_mems2j->values():m_mems3->values();
+            m_mems2jFaults=family==MemsEcuFamily::Mems2J?m_mems2j->faults():m_mems3->faults();
+        }
+        return ok;
+    }
     if (!MemsProtocolSafety::allowsMutation(ecuFamily(), diagnosticMode(), 0xCCu))
         return false;
     #ifdef MEMS_NATIVE_KLINE_19
