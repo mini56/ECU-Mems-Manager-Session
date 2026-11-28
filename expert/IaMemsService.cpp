@@ -533,7 +533,8 @@ void IaMemsService::setNaDiagnostic(const Mems16Na::SessionEvidence &na,const me
 QString IaMemsService::naAnswer(const QString &question) const
 {
     using namespace Mems16Na;
-    if(IaMemsNa::otherRoute(question)||!IaMemsNa::relevant(question))return QString();
+    if(IaMemsNa::otherRoute(question)||!IaMemsNa::relevant(question)||
+       !IaMemsConversationRouting::requestedStructuredGeneration(question).isEmpty())return QString();
     const int dtc=IaMemsNa::requestedDtc(question);
     const auto *actual=m_naEvidence.identifiedProfile();
     const auto *requested=IaMemsNa::requestedProfile(question);
@@ -643,7 +644,7 @@ void IaMemsService::setStructuredDiagnostic(const QString &family,const QVariant
 
 QString IaMemsService::structuredAnswer(const QString &question) const
 {
-    if(m_structuredFamily.isEmpty()||IaMemsConversationRouting::isDocumentationQuestion(question))return QString();
+    if(m_structuredFamily.isEmpty()||IaMemsNa::otherRoute(question))return QString();
     const auto intent=IaResponseLogic::classify(question);
     const QString t=IaResponseLogic::normalize(question);
     const bool history=IaResponseLogic::hasAny(t,{"historique","history","historico","verlauf","evolution","tendance","trend"});
@@ -655,8 +656,8 @@ QString IaMemsService::structuredAnswer(const QString &question) const
     const bool asks3=t.contains(QRegularExpression(QStringLiteral("\\bmems\\s*3\\b")));
     if((asks2J&&m_structuredFamily!=QStringLiteral("MEMS 2J"))||
        (asks3&&m_structuredFamily!=QStringLiteral("MEMS 3")))return QString();
-    const bool live=m_connected&&m_structuredTimestamp>0&&
-        QDateTime::currentMSecsSinceEpoch()-m_structuredTimestamp<=3000;
+    const qint64 age=QDateTime::currentMSecsSinceEpoch()-m_structuredTimestamp;
+    const bool live=m_connected&&m_structuredTimestamp>0&&age>=0&&age<=3000;
     const QString stamp=QDateTime::fromMSecsSinceEpoch(m_structuredTimestamp).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss"));
     const QString heading=m_structuredFamily+QStringLiteral(" — ")+IaResponseLogic::availabilityPrefix(live,stamp);
     QStringList lines{heading};
@@ -669,7 +670,14 @@ QString IaMemsService::structuredAnswer(const QString &question) const
         {"lambda_o2_raw",29128,"",0},{"coil1_raw",29135,"",0},{"coil2_raw",29136,"",0},
         {"coil1_us",29153,"µs",0},{"coil2_us",29154,"µs",0},
         {"idle_steps",29130,"",1},{"idle_target_rpm",29131,"tr/min",0},
-        {"rpm_error",29133,"tr/min",0},{"closed_loop",29146,"0/1",0}};
+        {"rpm_error",29133,"tr/min",0},{"closed_loop",29146,"0/1",0},
+        {"fuel_raw",29129,"",0},{"idle_offset_raw10",29132,"",1},{"speed_raw",29134,"",0},
+        {"injector1_raw",29137,"",0},{"injector2_raw",29138,"",0},
+        {"injector3_raw",29139,"",0},{"injector4_raw",29140,"",0},
+        {"ignition_on",29141,"0/1",0},{"throttle_closed",29142,"0/1",0},
+        {"ac_requested",29143,"0/1",0},{"primary_sync",29144,"0/1",0},
+        {"secondary_sync",29145,"0/1",0},{"cam_raw",29147,"",0},
+        {"rpm_deviation_raw",29155,"",0}};
     auto append=[&](const Field &field){
         const QString key=QString::fromLatin1(field.key);
         if(!m_structuredValues.contains(key))return;
@@ -722,7 +730,8 @@ void IaMemsService::addInjectionObservation(double finalMs,double baseMs,double 
 QString IaMemsService::injectionAnswer(const QString &question) const
 {
     using namespace IaResponseLogic;
-    if(IaMemsConversationRouting::isDocumentationQuestion(question)||IaMemsNa::otherRoute(question))return QString();
+    if(IaMemsConversationRouting::isDocumentationQuestion(question)||IaMemsNa::otherRoute(question)||
+       !IaMemsConversationRouting::requestedStructuredGeneration(question).isEmpty())return QString();
     const QString t=normalize(question);
     const bool injection=hasAny(t,{"injection","inyeccion","einspritz","iniezion","injecao"});
     if(!hasAny(t,{"mode 4","mode4"})&&
@@ -1033,21 +1042,26 @@ QString IaMemsService::softwareAnswer(const QString &question) const
 
 QString IaMemsService::currentValuesAnswer() const
 {
-    if (m_history.isEmpty())
+    if (m_history.isEmpty()) {
+        if(!m_injectionHistory.isEmpty())return injectionAnswer(QStringLiteral("Mode 4"));
         return QStringLiteral("Je n'ai encore reçu aucune mesure ECU.");
+    }
 
     const QHash<QString, double> &v = m_history.constLast().values;
+    const auto value=[&v](const QString &key,int decimals){
+        return v.contains(key)?number(v.value(key),decimals):I18n::text(29000);
+    };
     QStringList lines;
     const qint64 age=QDateTime::currentMSecsSinceEpoch()-m_history.constLast().timestampMs;
     lines << IaResponseLogic::availabilityPrefix(m_connected&&age>=0&&age<=3000,
         QDateTime::fromMSecsSinceEpoch(m_history.constLast().timestampMs).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss")))+QStringLiteral(" :")
-          << QStringLiteral("• Régime : %1 tr/min").arg(number(v.value(QStringLiteral("rpm")), 0))
-          << QStringLiteral("• Température liquide : %1 °C").arg(number(v.value(QStringLiteral("coolant_c")), 0))
-          << QStringLiteral("• MAP : %1 kPa").arg(number(v.value(QStringLiteral("map_kpa")), 0))
-          << QStringLiteral("• Batterie : %1 V").arg(number(v.value(QStringLiteral("battery_v")), 1))
-          << QStringLiteral("• Lambda : %1 mV").arg(number(v.value(QStringLiteral("lambda_mv")), 0))
-          << QStringLiteral("• Avance : %1°").arg(number(v.value(QStringLiteral("ignition_advance_deg")), 1))
-          << QStringLiteral("• Dwell bobine : %1 ms").arg(number(v.value(QStringLiteral("coil_time_ms")), 3));
+          << QStringLiteral("• Régime : %1 tr/min").arg(value(QStringLiteral("rpm"), 0))
+          << QStringLiteral("• Température liquide : %1 °C").arg(value(QStringLiteral("coolant_c"), 0))
+          << QStringLiteral("• MAP : %1 kPa").arg(value(QStringLiteral("map_kpa"), 0))
+          << QStringLiteral("• Batterie : %1 V").arg(value(QStringLiteral("battery_v"), 1))
+          << QStringLiteral("• Lambda : %1 mV").arg(value(QStringLiteral("lambda_mv"), 0))
+          << QStringLiteral("• Avance : %1°").arg(value(QStringLiteral("ignition_advance_deg"), 1))
+          << QStringLiteral("• Dwell bobine : %1 ms").arg(value(QStringLiteral("coil_time_ms"), 3));
     if(!m_injectionHistory.isEmpty()){
         const auto &injection=m_injectionHistory.constLast();
         lines<<QStringLiteral("• ")+I18n::text(7901)+QStringLiteral(" : ")+

@@ -144,6 +144,15 @@ inline QString requestedGeneration(const QString &question)
     return QString();
 }
 
+// Explicit structured family, separate from the legacy XML sheet catalogue.
+inline QString requestedStructuredGeneration(const QString &question)
+{
+    const QString t=normalize(question);
+    if(t.contains(QRegularExpression(QStringLiteral("\\bmems\\s*2j\\b"))))return QStringLiteral("2J");
+    if(t.contains(QRegularExpression(QStringLiteral("\\bmems\\s*3\\b"))))return QStringLiteral("3");
+    return QString();
+}
+
 inline bool isReferenceSheetRequest(const QString &question)
 {
     if (requestedGeneration(question).isEmpty())

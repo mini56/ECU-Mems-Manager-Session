@@ -806,8 +806,10 @@ void IaMemsTab::captureEcuSample()
     observation.timestampMs = QDateTime::currentMSecsSinceEpoch();
 
     observation.values.insert(QStringLiteral("rpm"), data->engine_rpm);
-    observation.values.insert(QStringLiteral("coolant_c"), static_cast<int>(data->coolant_temp) - 55.0);
-    observation.values.insert(QStringLiteral("intake_air_c"), static_cast<int>(data->intake_air_temp) - 55.0);
+    if(Mems219::temperatureAvailable(data->coolant_temp))
+        observation.values.insert(QStringLiteral("coolant_c"), static_cast<int>(data->coolant_temp) - 55.0);
+    if(Mems219::temperatureAvailable(data->intake_air_temp))
+        observation.values.insert(QStringLiteral("intake_air_c"), static_cast<int>(data->intake_air_temp) - 55.0);
     observation.values.insert(QStringLiteral("map_kpa"), data->map_kpa);
     observation.values.insert(QStringLiteral("battery_v"), data->battery_voltage / 10.0);
     observation.values.insert(QStringLiteral("lambda_mv"), data->lambda_voltage * 5.0);

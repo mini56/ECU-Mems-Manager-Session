@@ -20,3 +20,6 @@ Workflow 245 préparé sans lancement (244 encore actif), intitulé exact « Com
 
 ## Consigne utilisateur : aucun Setup dans les runs
 Workflow 245 modifié : compilation et tests automatiques, contrôle des bases, démarrage direct de la distribution de test sur le runner. Suppression de la fabrication, installation, archivage et publication du Setup. Contrôle du langage d'installation non exécuté ; aucun essai utilisateur demandé. Pas de lancement parallèle au 244. Aucun changement du code applicatif ni des tests autonomes dans ce commit.
+
+## IA et données disponibles
+Séparation explicite des demandes 2J/3 des réponses NA et Mode 4 ; le catalogue XML historique reste inchangé. Les demandes d'aide logicielle et d'opération atelier ne sont plus interceptées par la réponse structurée. Liste numérique 2J/3 complétée avec tous les champs décodés jusque-là absents, sans inventer d'unités. Mesures générales absentes signalées indisponibles au lieu de zéro par défaut ; accès à l'historique Mode 4 même en absence d'historique normal. Températures invalides exclues de l'observation IA selon le même contrôle que les jauges. Conservation de l'octet original des injecteurs 2J. Contrôles statiques, aucune DLL ni test nouveau. Le 244 relancé sans Setup reste indépendant du lot 245.

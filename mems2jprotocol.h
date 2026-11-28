@@ -186,6 +186,9 @@ inline bool decodeMeasurement(quint8 id, const QByteArray &p, QVariantMap *out)
         for(int i=0;i<4;++i){
             const QString key=QStringLiteral("injector%1_raw").arg(i+1);
             out->insert(key,int(byte(p,i+2)));
+            QVariantMap raw=out->value(QStringLiteral("_received")).toMap();
+            raw.insert(key,int(byte(p,i+2)));
+            out->insert(QStringLiteral("_received"),raw);
             noteReceivedAt(out,key);
         }
         return true;
