@@ -76,8 +76,10 @@ protected:
         p.setBrush(darkTheme?QColor("#0c1217"):QColor("#ffffff"));
         p.drawRoundedRect(card.adjusted(.5,.5,-.5,-.5),5.0,5.0);
 
-        const QString gaugeTitle=m_title.toUpper();
-        const QFont titleFont=GaugeHeading::styledFont(p.font(),m_titleSize);
+        const QString overrideTitle=m_source?m_source->property("sessionGaugeTitle").toString():QString();
+        const QString gaugeTitle=(overrideTitle.isEmpty()?m_title:overrideTitle).toUpper();
+        const QFont titleFont=GaugeHeading::styledFont(p.font(),overrideTitle.isEmpty()?m_titleSize:
+            qMin(m_titleSize,GaugeHeading::sharedPointSize(font(),QStringList{gaugeTitle},164.0)));
         p.setFont(titleFont);
         p.setPen(darkTheme?QColor("#edf2f4"):QColor("#101820"));
         p.drawText(QRectF(6,5,176,18),Qt::AlignCenter,gaugeTitle);

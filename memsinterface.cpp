@@ -339,6 +339,7 @@ void MEMSInterface::runServiceLoop()
   m_connectedState.storeRelease(connected ? 1 : 0);
 
   m_serviceLoopRunning = true;
+  { QMutexLocker locker(&m_dataMutex); m_mems2jValues.clear();m_mems2jFaults.clear(); }
   m_instrumentOtherForced.storeRelease(0);
   // The instrument capabilities depend on the exact firmware, not the
   // vehicle of reference. Obtain D1 once in the normal diagnostic session
@@ -508,7 +509,7 @@ void MEMSInterface::runServiceLoop()
   setProperty("injectionRamPhase2Requested",false);
   setProperty("injectionRamPhase1Identity",QByteArray());
   m_naSession.reset();
-  { QMutexLocker locker(&m_dataMutex); m_naSnapshot.reset(); }
+  { QMutexLocker locker(&m_dataMutex); m_naSnapshot.reset();m_mems2jValues.clear();m_mems2jFaults.clear(); }
   emit disconnected();
 
   if (m_shutdownThread || m_shutdownRequested.loadAcquire() != 0)

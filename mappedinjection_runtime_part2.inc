@@ -139,10 +139,6 @@ public:
         QObject::connect(m_mems,&MEMSInterface::injectionLiveSample,m_window,[this](double finalMs,double baseMs,double transientMs,quint16 baseRaw,quint16 transientRaw,quint8 counter){
             if(!m_mems->isConnected())return;
             m_window->setProperty("lastInjectionMs",finalMs);
-            if(auto *source=m_window->findChild<QObject*>(QStringLiteral("m_injector_time"))){
-                source->setProperty("value",finalMs);
-                source->setProperty("session220Unavailable",false);
-            }
             m_dashboard->appendSample(finalMs,baseMs,transientMs,baseRaw,transientRaw,counter);m_analysis->appendInjectionSample(finalMs,baseMs,transientMs,baseRaw,transientRaw,counter);
         });
         QObject::connect(m_mems,&MEMSInterface::protocolResponse,m_window,[this](quint8 command,const QByteArray &response){
@@ -177,10 +173,6 @@ private:
         if(next!=m_firmware||!m_ecuConnected||next.isEmpty()){
             m_dashboard->clearValues();
             m_window->setProperty("lastInjectionMs",QVariant());
-            if(auto *source=m_window->findChild<QObject*>(QStringLiteral("m_injector_time"))){
-                source->setProperty("value",0.0);
-                source->setProperty("session220Unavailable",true);
-            }
         }
         m_firmware=next;
         InjectionCalculationProfile profile;

@@ -34,23 +34,38 @@ void initializeOverviewLive(MainWindow *window)
     dwellSource->setProperty("minimum",0.0);
     dwellSource->setProperty("maximum",5.0);
     dwellSource->setProperty("value",QStringLiteral("--"));
+    dwellSource->setProperty("session220Unavailable",true);
 
     window->setProperty("ecuExtendedIdentifier",QString());
     MEMSInterface *mems=window->memsInterface();
 
     // Data comes from the normal 0x80 diagnostic frame, never Mode 4.
     QObject::connect(mems,&MEMSInterface::dataReady,window,[mems,dwellSource](){
-        if(!mems||!dwellSource)return;
+        if(!mems||!dwellSource||!mems->isConnected())return;
+        const auto family=mems->ecuFamily();
+        if(family==MemsEcuFamily::Mems2J||family==MemsEcuFamily::Mems3){
+            const auto values=mems->mems2jValues();
+            const bool available=family==MemsEcuFamily::Mems3&&values.contains(QStringLiteral("coil1_us"));
+            dwellSource->setProperty("session220Unavailable",!available);
+            dwellSource->setProperty("sessionGaugeTitle",available?I18n::text(29153):QString());
+            dwellSource->setProperty("value",available?QVariant(values.value(QStringLiteral("coil1_us")).toDouble()/1000.0):QVariant());
+            return;
+        }
         const mems_data *data=mems->getData();
         if(!data)return;
+        dwellSource->setProperty("sessionGaugeTitle",QString());
+        dwellSource->setProperty("session220Unavailable",false);
         dwellSource->setProperty("value",double(data->coil_time)*0.002);
     });
 
     // The extended identifier is read exactly once at connection.
-    QObject::connect(mems,&MEMSInterface::connected,window,[window,dwellSource](){
+    QObject::connect(mems,&MEMSInterface::connected,window,[window,dwellSource,mems](){
         window->setProperty("ecuExtendedIdentifier",QString());
         dwellSource->setProperty("value",QStringLiteral("--"));
-        emit window->requestProtocolCommand(quint8(0xD1));
+        dwellSource->setProperty("session220Unavailable",true);
+        dwellSource->setProperty("sessionGaugeTitle",QString());
+        if(mems->ecuFamily()!=MemsEcuFamily::Mems2J&&mems->ecuFamily()!=MemsEcuFamily::Mems3)
+            emit window->requestProtocolCommand(quint8(0xD1));
     });
 
     QObject::connect(mems,&MEMSInterface::protocolResponse,window,[window](quint8 command,const QByteArray &response){
@@ -74,5 +89,7 @@ void initializeOverviewLive(MainWindow *window)
     QObject::connect(mems,&MEMSInterface::disconnected,window,[window,dwellSource](){
         window->setProperty("ecuExtendedIdentifier",QString());
         dwellSource->setProperty("value",QStringLiteral("--"));
+        dwellSource->setProperty("session220Unavailable",true);
+        dwellSource->setProperty("sessionGaugeTitle",QString());
     });
 }
