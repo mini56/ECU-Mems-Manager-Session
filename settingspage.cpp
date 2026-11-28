@@ -104,13 +104,13 @@ protected:
 
         // A single shared screen-space font for all five headings, including
         // the larger central RPM dial. No isolated font reduction.
+        const QString overrideTitle=m_source?m_source->property("sessionGaugeTitle").toString():QString();
         if(!schematic){
         p.save();p.resetTransform();
         qreal titleWidth=width()-12;
         if(parentWidget())for(auto *g:parentWidget()->findChildren<QWidget*>())
             if(g->objectName().startsWith(QStringLiteral("darkTuneGauge"))&&g->width()>0)
                 titleWidth=qMin(titleWidth,qreal(g->width()-12));
-        const QString overrideTitle=m_source?m_source->property("sessionGaugeTitle").toString():QString();
         const QStringList titles{I18n::text(7139),I18n::text(1011),I18n::text(2972101),I18n::text(29127),I18n::text(7141),I18n::text(7142)};
         const qreal headingSize=GaugeHeading::sharedPointSize(font(),titles,titleWidth,m_titleSize);
         p.setFont(GaugeHeading::styledFont(font(),headingSize));

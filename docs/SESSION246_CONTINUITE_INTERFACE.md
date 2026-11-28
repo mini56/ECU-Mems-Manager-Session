@@ -10,3 +10,6 @@ La fermeture de session interrompait les segments 1.6 NA identifiés et 2J/3, ma
 
 ## Run court
 Workflow 246 préparé sur la branche existante. Aucun Setup, index, publication ni essai utilisateur. 245 non terminé avec succès au moment de la préparation ; aucun lancement parallèle.
+
+## Résultat 245
+Run 46199073674 rouge : erreur C2065 settingspage.cpp:201, overrideTitle déclaré dans un bloc trop étroit. Déclaration déplacée dans la portée commune du rendu, sans changement de logique. Nouvelle compilation dans 246 avec les corrections cumulées ; aucun Setup ni index. Pas de run parallèle.
