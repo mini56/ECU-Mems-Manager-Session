@@ -5,6 +5,7 @@
 #include "mainwindow.h"
 #include "memsinterface.h"
 #include "mems219_units.h"
+#include "memsextendeddtc_presentation.h"
 #include "legacyhotidle.h"
 #include "expert/IaMemsDiagramCatalog.h"
 #include "expert/IaMemsConversationRouting.h"
@@ -839,16 +840,31 @@ void IaMemsTab::captureEcuSample()
     observation.values.insert(QStringLiteral("closed_loop_raw"),data->closed_loop);
     observation.values.insert(QStringLiteral("idle_switch_closed"), data->idle_switch == 0 ? 1.0 : 0.0);
     observation.values.insert(QStringLiteral("throttle_pot_raw"), data->throttle_pot);
-    const auto dtc2=na.extendedDtc(2);
+    const auto dtc2=MemsExtendedDtc::diagnosticDtc2(&na,data->dtc2);
     const char *firmware=na.firmwareName().c_str();
-    if(MemsExtendedDtc::dtc2Known(firmware)&&dtc2.status!=MemsExtendedDtc::Status::Missing)
+    if(MemsExtendedDtc::dtc2Known(firmware)&&MemsExtendedDtc::diagnosticDtc2FrameAvailable(&na))
         observation.values.insert(QStringLiteral("lambda_fault_active"),(dtc2.faults&4)?1.0:0.0);
     observation.values.insert(QStringLiteral("tps_fault_active"),
         ((data->dtc1&0x80)||(MemsExtendedDtc::short13(firmware)&&(dtc2.faults&1)))?1.0:0.0);
-    observation.values.insert(QStringLiteral("fault_mask"),
+    // Keep the historical raw octets, but use the same interpreted bits as Diagnostic.
+    observation.values.insert(QStringLiteral("dtc2_raw"),dtc2.raw);
+    observation.values.insert(QStringLiteral("fault_mask_raw"),
                               static_cast<double>(static_cast<quint32>(data->dtc0)
                               | (static_cast<quint32>(data->dtc1) << 8)
                               | (static_cast<quint32>(data->dtc2) << 16)));
+    quint64 mask=quint64(data->dtc0)|(quint64(data->dtc1)<<8)|(quint64(dtc2.faults)<<16);
+    bool complete=dtc2.status==MemsExtendedDtc::Status::Decoded;
+    for(int group=3;group<=5;++group){
+        const auto dtc=na.extendedDtc(group);
+        observation.values.insert(QStringLiteral("dtc%1_raw").arg(group),
+            dtc.status==MemsExtendedDtc::Status::Missing?
+                (group==3?data->dtc3:group==4?data->dtc4:data->dtc5):dtc.raw);
+        mask|=quint64(dtc.faults)<<(group*8);
+        if(dtc.status==MemsExtendedDtc::Status::Missing||dtc.status==MemsExtendedDtc::Status::Unverified)
+            complete=false;
+    }
+    observation.values.insert(QStringLiteral("fault_mask"),double(mask));
+    observation.values.insert(QStringLiteral("fault_interpretation_complete"),complete?1.0:0.0);
 
     if (m_haveInjection) {
         observation.values.insert(QStringLiteral("injection_final_ms"), m_injectionFinalMs);

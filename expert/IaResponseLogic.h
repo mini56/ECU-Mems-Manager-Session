@@ -331,6 +331,14 @@ inline QString engineStateAnswer(const QHash<QString, double> &values,
                 "• Sono attivi bit guasto nei campi DTC 7D/80 monitorati.",
                 "• Existem bits de falha ativos nos campos DTC 7D/80 monitorados.",
                 "• In den überwachten 7D/80-DTC-Feldern sind Fehlerbits aktiv."));
+    if(values.contains(QStringLiteral("fault_interpretation_complete"))&&
+       values.value(QStringLiteral("fault_interpretation_complete"))==0.0)
+        lines << text6("• Interprétation des DTC partielle : l'absence de bits identifiés ne prouve pas l'absence de défaut.",
+            "• DTC interpretation is partial: no identified bits does not prove no faults.",
+            "• Interpretación DTC parcial: la ausencia de bits identificados no demuestra ausencia de fallos.",
+            "• Interpretazione DTC parziale: l'assenza di bit identificati non dimostra l'assenza di guasti.",
+            "• Interpretação DTC parcial: a ausência de bits identificados não comprova a ausência de falhas.",
+            "• DTC-Auswertung unvollständig: keine identifizierten Bits beweisen keine Fehlerfreiheit.");
     return lines.join(QLatin1Char('\n'));
 }
 
@@ -359,6 +367,15 @@ inline QString diagnosticAnswer(const QHash<QString, double> &values,
         : text6("• Aucun bit défaut actif dans les DTC 7D/80 surveillés.", "• No active fault bit in the monitored 7D/80 DTC fields.",
                 "• Ningún bit de fallo activo en los DTC 7D/80 supervisados.", "• Nessun bit guasto attivo nei DTC 7D/80 monitorati.",
                 "• Nenhum bit de falha ativo nos DTC 7D/80 monitorados.", "• Kein aktives Fehlerbit in den überwachten 7D/80-DTC-Feldern."));
+
+    if(values.contains(QStringLiteral("fault_interpretation_complete"))&&
+       values.value(QStringLiteral("fault_interpretation_complete"))==0.0)
+        findings << text6("• Interprétation des DTC partielle : l'absence de bits identifiés ne prouve pas l'absence de défaut.",
+            "• DTC interpretation is partial: no identified bits does not prove no faults.",
+            "• Interpretación DTC parcial: la ausencia de bits identificados no demuestra ausencia de fallos.",
+            "• Interpretazione DTC parziale: l'assenza di bit identificati non dimostra l'assenza di guasti.",
+            "• Interpretação DTC parcial: a ausência de bits identificados não comprova a ausência de falhas.",
+            "• DTC-Auswertung unvollständig: keine identifizierten Bits beweisen keine Fehlerfreiheit.");
 
     if (battery < 11.5)
         findings << text6("• Batterie basse : %1 V.", "• Low battery: %1 V.", "• Batería baja: %1 V.",

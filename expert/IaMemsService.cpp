@@ -543,13 +543,19 @@ QString IaMemsService::naAnswer(const QString &question) const
         return QString();
     }
     const qint64 age=m_naHistory.isEmpty()? -1:QDateTime::currentMSecsSinceEpoch()-m_naHistory.constLast().timestampMs;
-    if(!m_naEvidence.ready()||age<0||age>3000)return I18n::text(29052)+QStringLiteral("\n")+I18n::text(29048);
-    if(dtc>=0)return IaMemsNa::dtcAnswer(dtc,m_naEvidence,false);
+    const bool fresh=m_naEvidence.ready()&&age>=0&&age<=3000;
     const QString t=IaResponseLogic::normalize(question);
+    if(dtc>=0){
+        if(fresh)return IaMemsNa::dtcAnswer(dtc,m_naEvidence,false);
+        return I18n::text(29048)+QStringLiteral("\n")+IaMemsNa::dtcAnswer(dtc,m_naEvidence,true);
+    }
     if(IaResponseLogic::hasAny(t,{"historique","history","historico","verlauf","evolution","tendance","trend"})){
         QStringList lines;
         lines<<I18n::text(29049)+QStringLiteral(" : ")+QString::fromLatin1(m_naEvidence.identifiedProfile()->firmware);
         lines<<I18n::text(29083).arg(m_naHistory.size());
+        if(!fresh&&!m_naHistory.isEmpty())
+            lines<<IaResponseLogic::availabilityPrefix(false,QDateTime::fromMSecsSinceEpoch(
+                m_naHistory.constLast().timestampMs).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss")));
         // Never run old thresholds or inject zero for an unavailable measurement.
         const struct Metric { const char *key;int label;const char *unit; } metrics[]={
             {"injection_time_us",29029," µs"},{"idle_error_rpm",29031," RPM"},
@@ -570,6 +576,7 @@ QString IaMemsService::naAnswer(const QString &question) const
         }
         return lines.join(QLatin1Char('\n'));
     }
+    if(!fresh)return I18n::text(29052)+QStringLiteral("\n")+I18n::text(29048);
     // Use the same decoder for focused readings and the same live report
     // for all diagnostic questions (including dwell and engine-state checks).
     const auto m=m_naEvidence.measurements();
