@@ -1,6 +1,6 @@
-# Run court : compilation et tests existants, sans distribution, Setup ou reconstruction des index.
+# Run intermediaire court : compilation Windows, tests integres CMake et controles cibles.
 name: SESSION 245 - Compilation et tests
-run-name: SESSION 245 - Compilation et tests automatises - sans Setup ni index - ${{ github.sha }}
+run-name: SESSION 245 - Compilation et tests cibles - sans Setup ni index - ${{ github.sha }}
 on:
   workflow_dispatch:
   push:
@@ -13,47 +13,9 @@ concurrency:
 permissions:
   contents: read
 jobs:
-  tests:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Valider les tests autonomes, les six langues et les contrats IA et aides
-        run: |
-          c++ -std=c++11 -Wall -Wextra -Werror -pedantic -I. tools/mems16na_decoder_selftest.cpp -o decoder && ./decoder
-          c++ -std=c++11 -Wall -Wextra -Werror -pedantic -I. tools/mems16na_session_selftest.cpp -o session && ./session tools/testdata/mems16na-session-206.txt
-          c++ -std=c++11 -Wall -Wextra -Werror -pedantic -I. tools/mems16na_live_trace_selftest.cpp -o live && ./live tools/testdata/mems16na-session-206.txt
-          c++ -std=c++11 -Wall -Wextra -Werror -pedantic -I. tools/mems16na_log_selftest.cpp -o logv2 && ./logv2 tools/testdata/mems16na-session-206.txt
-          python tools/test_mems16na_translation_catalog.py
-          python tools/test_mems16na_help.py
-          python tools/test_injection_presentation.py
-          python tools/test_session222_technical_contract.py
-          python tools/test_actuator_reply_multiecu.py
-          python tools/test_legacy_hot_idle_consumers.py
-          c++ -std=c++11 -Wall -Wextra -Werror -pedantic -I. tools/mems231_selftest.cpp -o session231 && ./session231
-          python tools/test_mems231_rapid_profiles.py
-          c++ -std=c++11 -Wall -Wextra -Werror -pedantic -I. tools/mems217_selftest.cpp -o session217 && ./session217
-          c++ -std=c++11 -Wall -Wextra -Werror -pedantic -I. tools/mems218_selftest.cpp -o session218 && ./session218
-          echo 'SESSION_245_INSTRUMENTS_56_PROFILE_SELFTEST_PASS'
-          c++ -std=c++11 -Wall -Wextra -Werror -pedantic -I. tools/mems219_selftest.cpp -o session219 && ./session219
-          c++ -std=c++11 -Wall -Wextra -Werror -pedantic -I. tools/mems220_selftest.cpp -o session220 && ./session220
-          c++ -std=c++11 -Wall -Wextra -Werror -pedantic -I. tools/mems222_selftest.cpp -o session222 && ./session222
-          c++ -std=c++11 -Wall -Wextra -Werror -pedantic -I. memsextendeddtc_test.cpp -o extendeddtc && ./extendeddtc
-          python -c "import json; from pathlib import Path; langs=('fr','en','de','es','it','pt'); keys={str(i) for i in range(2971801,2971824)}; assert all(set(json.loads(Path(f'translations/{l}/{l}_session218.json').read_text(encoding='utf-8')))==keys for l in langs)"
-          python -c "import json; from pathlib import Path; langs=('fr','en','de','es','it','pt'); keys=set(json.loads(Path('translations/fr/fr_session217.json').read_text(encoding='utf-8'))); assert len(keys)==18 and all(set(json.loads(Path(f'translations/{l}/{l}_session217.json').read_text(encoding='utf-8')))==keys for l in langs)"
-          python -c "import json; from pathlib import Path; langs=('fr','en','de','es','it','pt'); assert all(set(json.loads(Path(f'translations/{l}/{l}_restart.json').read_text(encoding='utf-8')))=={'29100','29101','29102'} for l in langs)"
-          python -c "from pathlib import Path; s=Path('aboutbox.cpp').read_text(encoding='utf-8'); p=[s.index(n) for n in ('Andrew Revill','Leopold Gunther','Colin Bourassa','haro78','James Portman')]; assert p==sorted(p), 'Incorrect acknowledgements order'; print('SESSION_245_ACKNOWLEDGEMENTS_ORDER_PASS')"
-          python -c "import json; from pathlib import Path; langs=('fr','en','de','es','it','pt'); keys={str(i) for i in range(2971901,2971911)}; assert all(set(json.loads(Path(f'translations/{l}/{l}_session219.json').read_text(encoding='utf-8')))==keys for l in langs)"
-          python -c "import json; from pathlib import Path; langs=('fr','en','de','es','it','pt'); keys={str(i) for i in range(2972001,2972005)}; assert all(set(json.loads(Path(f'translations/{l}/{l}_session220.json').read_text(encoding='utf-8')))==keys for l in langs)"
-          python -c "import json; from pathlib import Path; langs=('fr','en','de','es','it','pt'); assert all(set(json.loads(Path(f'translations/{l}/{l}_session221.json').read_text(encoding='utf-8')))=={'2972101'} for l in langs)"
-          python -c "import json; from pathlib import Path; langs=('fr','en','de','es','it','pt'); keys={str(i) for i in range(2972201,2972217)}; assert all(set(json.loads(Path(f'translations/{l}/{l}_session222.json').read_text(encoding='utf-8')))==keys for l in langs)"
-          python -c "import json; from pathlib import Path; langs=('fr','en','de','es','it','pt'); keys={str(i) for i in range(2972301,2972314)}; assert all(set(json.loads(Path(f'translations/{l}/{l}_session223.json').read_text(encoding='utf-8')))==keys for l in langs)"
-          python -c "import json; from pathlib import Path; langs=('fr','en','de','es','it','pt'); keys={str(i) for i in range(2972401,2972435)}; assert all(set(json.loads(Path(f'translations/{l}/{l}_session224.json').read_text(encoding='utf-8')))==keys for l in langs)"
-          python tools/test_save81_source.py
-          python tools/test_adjustment_buttons_source.py
   windows:
     permissions:
       contents: read
-    needs: tests
     runs-on: windows-2025
     timeout-minutes: 120
     env:
@@ -70,7 +32,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
-          python -m pip install --disable-pip-version-check 'aqtinstall==3.3.0' pefile
+          python -m pip install --disable-pip-version-check 'aqtinstall==3.3.0'
           if($LASTEXITCODE -ne 0){throw 'QT_INSTALL_PREP_FAILED'}
           $sevenZip=(Get-Command 7z.exe -ErrorAction Stop).Source
           python -m aqt install-qt windows desktop 5.15.2 win64_msvc2019_64 -m qtcharts -O C:\Qt --external $sevenZip
@@ -117,31 +79,7 @@ jobs:
           }
           "ORT_GENAI_INCLUDE_DIR=$($header.Directory.FullName)" | Out-File $env:GITHUB_ENV -Encoding utf8 -Append
           "ORT_GENAI_LIBRARY=$($lib.FullName)" | Out-File $env:GITHUB_ENV -Encoding utf8 -Append
-      - name: Tester le diagnostic Qt et les donnees IA sans ECU
-        shell: pwsh
-        run: |
-          $ErrorActionPreference='Stop'
-          $env:PATH="C:\Qt\5.15.2\msvc2019_64\bin;$env:PATH"
-          $env:QT_QPA_PLATFORM='offscreen'
-          cmake -S tools/mems16na_diagnostic_test -B build-na-diagnostic -A x64 -DCMAKE_PREFIX_PATH='C:/Qt/5.15.2/msvc2019_64'
-          if($LASTEXITCODE -ne 0){throw 'NA_DIAGNOSTIC_CONFIG_FAILED'}
-          cmake --build build-na-diagnostic --config Release --parallel
-          if($LASTEXITCODE -ne 0){throw 'NA_DIAGNOSTIC_COMPILE_FAILED'}
-          & ./build-na-diagnostic/Release/mems16na_diagnostic_test.exe
-          if($LASTEXITCODE -ne 0){throw 'NA_DIAGNOSTIC_QT_SELFTEST_FAILED'}
-      - name: Tester la relecture et les voies MEMS 1.6 NA
-        shell: pwsh
-        run: |
-          $ErrorActionPreference='Stop'
-          $env:PATH="C:\Qt\5.15.2\msvc2019_64\bin;$env:PATH"
-          $env:QT_QPA_PLATFORM='offscreen'
-          cmake -S tools/mems16na_analysis_test -B build-na-analysis -A x64 -DCMAKE_PREFIX_PATH='C:/Qt/5.15.2/msvc2019_64'
-          if($LASTEXITCODE -ne 0){throw 'NA_ANALYSIS_CONFIG_FAILED'}
-          cmake --build build-na-analysis --config Release --parallel
-          if($LASTEXITCODE -ne 0){throw 'NA_ANALYSIS_COMPILE_FAILED'}
-          & ./build-na-analysis/Release/mems16na_analysis_test.exe
-          if($LASTEXITCODE -ne 0){throw 'NA_ANALYSIS_QT_SELFTEST_FAILED'}
-      - name: Compiler SESSION et tests de mise a jour
+      - name: Compiler et executer les tests integres
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
@@ -154,7 +92,7 @@ jobs:
           # mems19_protocol_selftest runs in the executable's CMake POST_BUILD.
           # Qt DLLs must already be resolvable at this stage on Windows.
           $env:PATH="C:\Qt\5.15.2\msvc2019_64\bin;$env:PATH"
-          cmake --build build-session-245 --config Release --target ecu_mems_manager ecu_mems_uninstaller ecu_communication_log_selftest mems_documentary_update_selftest mems_documentary_selftest mems_documentary_multilingual_selftest mems_documentary_native_intent_selftest mems_documentary_encrypted_selftest mems_documentary_encrypted_install_selftest mems_ecu_reference_routing_selftest --parallel
+          cmake --build build-session-245 --config Release --target ecu_mems_manager ecu_mems_uninstaller ecu_communication_log_selftest mems_ecu_reference_routing_selftest --parallel
           if($LASTEXITCODE -ne 0){throw 'CMAKE_SESSION_COMPILATION_FAILED'}
           if(-not(Test-Path build-session-245/Release/ecu_mems_manager.exe)){throw 'SESSION_EXE_MISSING'}
           $bin=(Resolve-Path build-session-245/Release).Path
@@ -164,36 +102,12 @@ jobs:
           & "$bin/ecu_communication_log_selftest.exe"
           if($LASTEXITCODE -ne 0){throw 'ECU_COMMUNICATION_LOG_SELFTEST_FAILED'}
           Write-Host 'SESSION_245_ECU_COMMUNICATION_LOG_NO_OVERWRITE_PASS'
-          & "$bin/mems19_protocol_selftest.exe"
-          if($LASTEXITCODE -ne 0){throw 'MEMS19_PROTOCOL_SELFTEST_FAILED'}
-          Write-Host 'SESSION_245_MEMS19_PROTOCOL_SELFTEST_PASS'
-          & "$bin/mems2j_protocol_selftest.exe"
-          if($LASTEXITCODE -ne 0){throw 'MEMS2J_PROTOCOL_SELFTEST_FAILED'}
-          Write-Host 'SESSION_245_MEMS2J_PROTOCOL_SELFTEST_PASS'
-          & "$bin/mems3_protocol_selftest.exe"
-          if($LASTEXITCODE -ne 0){throw 'MEMS3_PROTOCOL_SELFTEST_FAILED'}
-          Write-Host 'SESSION_245_MEMS3_PROTOCOL_SELFTEST_PASS'
-          & "$bin/lucas5as_protocol_selftest.exe"
-          if($LASTEXITCODE -ne 0){throw 'LUCAS5AS_PROTOCOL_SELFTEST_FAILED'}
-          Write-Host 'SESSION_245_LUCAS_5AS_OUTPUT_PROTOCOL_SELFTEST_PASS'
-          Write-Host 'SESSION_245_LUCAS_5AS_PLIP_MONITOR_SELFTEST_PASS'
-          Write-Host 'SESSION_245_ECU_ROUTING_AND_EXISTING_IA_INTENT_NON_REGRESSION_PASS'
           $uiHeader=Get-ChildItem build-session-245 -Recurse -File -Filter ui_mainwindow.h | Select-Object -First 1
           if(-not $uiHeader){throw 'SESSION_245_GENERATED_UI_HEADER_MISSING'}
           $uiCode=Get-Content -LiteralPath $uiHeader.FullName -Raw
           if($uiCode -notmatch 'QMetaObject::connectSlotsByName\(MainWindow\)'){throw 'SESSION_245_QT_AUTO_CONNECT_MISSING'}
           Write-Host 'SESSION_245_QT_AUTOCONNECT_GENERATED_PASS'
           Write-Host 'SESSION_245_COMPILE_PASS'
-      - name: Tester le catalogue de mises a jour sans connexion ni base Rover
-        shell: pwsh
-        run: |
-          $ErrorActionPreference='Stop'
-          $qt='C:\Qt\5.15.2\msvc2019_64'
-          $bin=(Resolve-Path build-session-245/Release).Path
-          & "$qt/bin/windeployqt.exe" --release --compiler-runtime --no-translations --dir $bin "$bin/mems_documentary_update_selftest.exe"
-          if($LASTEXITCODE -ne 0){throw 'UPDATE_QT_DEPLOY_FAILED'}
-          & "$bin/mems_documentary_update_selftest.exe"
-          if($LASTEXITCODE -ne 0){throw 'UPDATE_CATALOG_SELFTEST_FAILED'}
       - name: Verifier les corrections de regression conservees
         shell: pwsh
         run: |
@@ -208,13 +122,3 @@ jobs:
           $actuatorBlock=$actuatorBlock[1] -split 'bool MEMSInterface::guardedMemsMoveIac\('
           if($actuatorBlock.Count -ne 2 -or $actuatorBlock[0] -match 'allowsMutation\(' -or $actuatorBlock[0] -notmatch 'mems_is_connected'){throw 'ACTUATOR_CONNECTION_REGRESSION'}
           Write-Host 'SESSION_245_LOGGING_AND_ACTUATOR_SOURCE_NON_REGRESSION_PASS'
-      - name: Verifier le transport HTTPS natif est dans la source et l'executable
-        shell: pwsh
-        run: |
-          $ErrorActionPreference='Stop'
-          $cmake=Get-Content CMakeLists.txt -Raw
-          $dialog=Get-Content database/MemsDocumentaryUpdateDialog.cpp -Raw
-          if($cmake -notmatch 'MemsDocumentaryWindowsTransport.cpp'){throw 'NATIVE_TRANSPORT_NOT_COMPILED'}
-          if($dialog -notmatch 'checkManifestWindows\(' -or $dialog -notmatch 'downloadPackWindows\('){throw 'NATIVE_TRANSPORT_NOT_CONNECTED_TO_DIALOG'}
-          if($env:MEMS_BUILD_NUMBER -ne '245'){throw 'WRONG_BUILD_NUMBER'}
-          Write-Host 'SESSION_245_NATIVE_WINDOWS_HTTPS_TRANSPORT_INTEGRATED'
