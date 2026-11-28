@@ -7,3 +7,6 @@ Correction : les fins de test respectent l'état de connexion et l'autorisation 
 
 ## Journaux et fermeture
 La fermeture de session interrompait les segments 1.6 NA identifiés et 2J/3, mais laissait ouvert le journal ordinaire : une reconnexion pouvait mélanger plusieurs calculateurs dans le même fichier. Étendre la segmentation déjà existante à toutes les familles ; la demande d'enregistrement reste active et ouvre un nouveau fichier à la reprise. Le nom de fichier choisi est limité au nom de base dans le dossier logs ; nom vide remplacé par un horodatage. La fermeture de fenêtre termine également l'attente IAC, même si le worker ne renvoie plus son signal. Contrôles statiques uniquement.
+
+## Run court
+Workflow 246 préparé sur la branche existante. Aucun Setup, index, publication ni essai utilisateur. 245 non terminé avec succès au moment de la préparation ; aucun lancement parallèle.
