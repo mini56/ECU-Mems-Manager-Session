@@ -32,3 +32,6 @@ Suppression du téléchargement et de l'assemblage de la distribution, de la rec
 
 ## Réduction supplémentaire des tests demandée
 Run Windows unique : compilation complète IA activée, tests intégrés CMake, tests ciblés de journalisation et routage, contrôles source de régression. Suppression du job Linux indépendant, des deux builds Qt autonomes, des répétitions de tests de protocole exécutés par CMake et des cibles documentaires additionnelles. Les tests retirés restent dans le dépôt. Aucune modification du logiciel, aucune installation, aucun Setup, aucun index, aucun essai demandé à l'utilisateur. Couverture automatique réduite, pas de validation fonctionnelle revendiquée.
+
+## Lancement du 245 court
+Run 244 arrêté (état GitHub : cancelled). Le lot 245 cumulé est soumis à la compilation et aux seuls tests ciblés conservés. Aucun Setup ni index, aucune validation matérielle ou installation.

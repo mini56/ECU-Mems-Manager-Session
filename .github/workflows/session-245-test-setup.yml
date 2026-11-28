@@ -1,4 +1,4 @@
-# Run intermediaire court : compilation Windows, tests integres CMake et controles cibles.
+# Run court 245 : compilation Windows et tests cibles, sans Setup ni index.
 name: SESSION 245 - Compilation et tests
 run-name: SESSION 245 - Compilation et tests cibles - sans Setup ni index - ${{ github.sha }}
 on:
