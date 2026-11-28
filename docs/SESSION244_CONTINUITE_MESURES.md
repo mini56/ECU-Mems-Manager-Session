@@ -18,3 +18,6 @@ Run 243 terminé success (46193273735), aucun run actif sur la branche lors du d
 
 ## Run 244 initial — échec 46195590880
 Tous les contrôles C++ exécutés ont passé, mais le remplacement global de 243 par 244 dans le workflow a changé par erreur la borne 2972435 du catalogue historique 224 en 2972445. Les six catalogues ont été relus : exactement 34 clés 2972401 à 2972434 dans chacun. Borne originale restaurée, aucun test retiré ni catalogue modifié. Job Windows non exécuté lors du premier run. Relance du même lot complet, aucun autre run actif.
+
+## Relance sans Setup
+Run 46195982614 annulé par l'utilisateur ; état GitHub vérifié completed/cancelled. Relance sur le code exact 244 (243e86edcd92168fe36d01f789d85d5c570720a7), explicitement fixé dans les deux checkouts. Les corrections 245 demeurent sur la même branche mais ne sont pas incluses dans cette relance. Aucune fabrication, installation, publication ou archive de Setup. Compilation, contrôles automatiques et démarrage direct sur runner uniquement. L'installation et le matériel réel ne sont pas vérifiés.
