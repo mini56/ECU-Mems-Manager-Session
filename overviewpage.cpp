@@ -44,7 +44,10 @@ public:
     {
         if(!m_source) return;
         const QString unit=displayUnit();
-        if(unit!=m_historyUnit){m_history.clear();m_historyUnit=unit;}
+        const QString semantic=m_source->property("sessionGaugeTitle").toString();
+        if(unit!=m_historyUnit||semantic!=m_historySemantic){
+            m_history.clear();m_historyUnit=unit;m_historySemantic=semantic;
+        }
         if(offline()||unavailable()){m_history.clear();update();return;}
         const QVariant v=readingValue();
         if(!v.isValid()) return;
@@ -286,7 +289,8 @@ protected:
             p.drawLine(x,tr.top()+3,x,tr.bottom()-3);
         }
 
-        if(!offline()&&!unavailable()&&displayUnit()==m_historyUnit&&m_history.size()>1) {
+        if(!offline()&&!unavailable()&&displayUnit()==m_historyUnit&&
+           overrideTitle==m_historySemantic&&m_history.size()>1) {
             double hmin=m_history.first().second;
             double hmax=hmin;
             for(const auto &pt:m_history) {
@@ -323,7 +327,7 @@ protected:
 private:
     QObject *m_source=nullptr;
     QString m_title;
-    QString m_unit,m_historyUnit;
+    QString m_unit,m_historyUnit,m_historySemantic;
     bool offline() const {return !window()->property("session221DisplayConnected").toBool();}
     bool unavailable() const {return !m_source||m_source->property("session220Unavailable").toBool();}
     bool historicalCorrection() const {return !offline()&&!unavailable()&&m_source&&m_source->property("sessionCorrectionHistorical").toBool();}

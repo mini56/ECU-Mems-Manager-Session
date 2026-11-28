@@ -1171,7 +1171,14 @@ void MainWindow::onDataReady()
     }
     m_ui->e_short_term_fuel_trim->setProperty("session217LambdaUnavailable",!feedbackAvailable);
     m_ui->e_short_term_fuel_trim->setProperty("session217LambdaCorrection",false);
-    m_ui->e_idle_error->setProperty("session220Unavailable",true);
+    // The 2J decoder provides a signed RPM deviation; MEMS 3 only a raw word.
+    const bool rpmErrorAvailable=values.contains(QStringLiteral("rpm_error"));
+    const double rpmError=values.value(QStringLiteral("rpm_error")).toDouble();
+    m_ui->e_idle_error->setProperty("session220Unavailable",!rpmErrorAvailable);
+    m_ui->e_idle_error->setProperty("sessionCorrectionValue",rpmErrorAvailable?QVariant(rpmError):QVariant());
+    m_ui->e_idle_error->setProperty("sessionGaugeTitle",I18n::text(29133));
+    m_ui->e_idle_error->setProperty("sessionGaugeMin",-qMax(200.0,qAbs(rpmError)));
+    m_ui->e_idle_error->setProperty("sessionGaugeMax",qMax(200.0,qAbs(rpmError)));
     m_ui->e_ignition_advance->setProperty("session220Unavailable",true);
     m_ui->e_lambda->setProperty("session220Unavailable",!values.contains(QStringLiteral("lambda_mv")));
     m_ui->m_revCounter_exhaust->setProperty("session220Unavailable",!values.contains(QStringLiteral("rpm")));
@@ -1179,8 +1186,23 @@ void MainWindow::onDataReady()
     m_ui->m_mapGauge->setProperty("session220Unavailable",!values.contains(QStringLiteral("map_kpa")));
     m_ui->m_battery->setProperty("session220Unavailable",!values.contains(QStringLiteral("battery_v")));
     m_ui->m_lambda_voltage->setProperty("session220Unavailable",!values.contains(QStringLiteral("lambda_mv")));
-    m_ui->m_throttle_pos->setProperty("session220Unavailable",true);
-    m_ui->m_idle_position->setProperty("session220Unavailable",true);
+    const bool throttleDegrees=values.contains(QStringLiteral("throttle_deg"));
+    const bool throttleAvailable=throttleDegrees||values.contains(QStringLiteral("throttle_mv"));
+    const double throttle=values.value(throttleDegrees?QStringLiteral("throttle_deg"):QStringLiteral("throttle_mv")).toDouble();
+    m_ui->m_throttle_pos->setProperty("session220Unavailable",!throttleAvailable);
+    m_ui->m_throttle_pos->setProperty("sessionCorrectionValue",throttleAvailable?QVariant(throttle):QVariant());
+    m_ui->m_throttle_pos->setProperty("sessionGaugeTitle",I18n::text(throttleDegrees?29125:29151));
+    m_ui->m_throttle_pos->setProperty("session219Unit",throttleDegrees?QStringLiteral("°"):QStringLiteral("mV"));
+    m_ui->m_throttle_pos->setProperty("sessionGaugeMin",0.0);
+    m_ui->m_throttle_pos->setProperty("sessionGaugeMax",qMax(throttleDegrees?90.0:5000.0,throttle));
+    const bool idleAvailable=values.contains(QStringLiteral("idle_steps"));
+    const double idle=values.value(QStringLiteral("idle_steps")).toDouble();
+    m_ui->m_idle_position->setProperty("session220Unavailable",!idleAvailable);
+    m_ui->m_idle_position->setProperty("sessionCorrectionValue",idleAvailable?QVariant(idle):QVariant());
+    m_ui->m_idle_position->setProperty("sessionGaugeTitle",I18n::text(29130));
+    m_ui->m_idle_position->setProperty("session219Unit",QStringLiteral(" "));
+    m_ui->m_idle_position->setProperty("sessionGaugeMin",0.0);
+    m_ui->m_idle_position->setProperty("sessionGaugeMax",qMax(200.0,idle));
     m_ui->m_ignition_advance->setProperty("session220Unavailable",true);
     m_ui->m_waterTempGauge->setProperty("session220Unavailable",!values.contains(QStringLiteral("coolant_c")));
     m_ui->m_airTempGauge->setProperty("session220Unavailable",!values.contains(QStringLiteral("intake_c")));
@@ -1251,6 +1273,14 @@ void MainWindow::onDataReady()
   }
   const bool measurementValid=!naIdentified||naEvidence.ready();
   // Restore the ordinary-family gauge paths on return from a structured session.
+  for(QObject *g:{static_cast<QObject*>(m_ui->m_throttle_pos),static_cast<QObject*>(m_ui->m_idle_position),
+                  static_cast<QObject*>(m_ui->e_idle_error)}){
+      g->setProperty("sessionCorrectionValue",QVariant());
+      g->setProperty("sessionGaugeTitle",QVariant());
+      g->setProperty("sessionGaugeMin",QVariant());
+      g->setProperty("sessionGaugeMax",QVariant());
+      g->setProperty("session219Unit",QVariant());
+  }
   for(QObject *g:{static_cast<QObject*>(m_ui->m_revCounter),static_cast<QObject*>(m_ui->m_mapGauge),
                   static_cast<QObject*>(m_ui->m_battery),static_cast<QObject*>(m_ui->m_lambda_voltage),
                   static_cast<QObject*>(m_ui->m_throttle_pos),static_cast<QObject*>(m_ui->m_idle_position),
@@ -2071,6 +2101,14 @@ void MainWindow::onDisconnect()
   m_ui->m_revCounter->setValue(0.0);
   m_ui->m_waterTempGauge->setValue(m_ui->m_waterTempGauge->minimum());
   m_ui->m_airTempGauge->setValue(m_ui->m_airTempGauge->minimum());
+  for(QObject *g:{static_cast<QObject*>(m_ui->m_throttle_pos),static_cast<QObject*>(m_ui->m_idle_position),
+                  static_cast<QObject*>(m_ui->e_idle_error)}){
+      g->setProperty("sessionCorrectionValue",QVariant());
+      g->setProperty("sessionGaugeTitle",QVariant());
+      g->setProperty("sessionGaugeMin",QVariant());
+      g->setProperty("sessionGaugeMax",QVariant());
+      g->setProperty("session219Unit",QVariant());
+  }
   m_ui->m_idle_position->setValue(0);
   m_ui->m_throttle_pos->setValue(0); 
   m_ui->m_ignition_advance->setValue(0);

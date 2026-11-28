@@ -145,7 +145,7 @@ protected:
         const bool unavailable=!offline&&!schematic&&(!m_source||m_source->property("session220Unavailable").toBool()||
             (m_kind==FuelTrim&&m_source->property("session217LambdaUnavailable").toBool()));
         const bool historical=m_kind==FuelTrim&&!offline&&!unavailable&&m_source&&m_source->property("sessionCorrectionHistorical").toBool();
-        const QVariant received=m_kind==FuelTrim&&m_source?m_source->property("sessionCorrectionValue"):QVariant();
+        const QVariant received=m_source?m_source->property("sessionCorrectionValue"):QVariant();
         double value=offline||unavailable?0.0:(received.isValid()?received.toDouble():(m_source?m_source->property("value").toDouble():0.0));
         double minv=m_source?m_source->property("minimum").toDouble():0.0;
         double maxv=m_source?m_source->property("maximum").toDouble():100.0;
@@ -198,7 +198,7 @@ protected:
         } else if(m_kind==EngineRpm) {
             const double redStart=(maxv>=1900.0)?1750.0:(minv+(maxv-minv)*.875);
             drawRange(redStart,maxv,kRed,7.0);
-        } else if(m_kind==IdleError) {
+        } else if(m_kind==IdleError && overrideTitle.isEmpty()) {
             const double redStart=(maxv>=180.0)?100.0:(minv+(maxv-minv)*.60);
             drawRange(redStart,maxv,kRed,4.5);
         }
