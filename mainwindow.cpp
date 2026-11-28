@@ -306,6 +306,7 @@ m_mems(0), m_diagnosticPanel(0), m_options(0), m_pleaseWaitBox(0), m_helpViewerD
           [this](const QString &identity) {
               EcuCommunicationLog::identify(identity);
               m_ui->m_ecuIdLabel->setText(QStringLiteral("ECU : ") + identity);
+              if(m_logger)m_logger->EcuIdTransmitted(m_ui->m_ecuIdLabel->text());
               if (m_diagnosticPanel) m_diagnosticPanel->setEcuId(QByteArray());
           });
   connect(m_mems, SIGNAL(errorSendingCommand()), this, SLOT(onCommandError()));
@@ -980,6 +981,7 @@ void MainWindow::onEcuIdReceived(QByteArray id)
 
   sprintf(idString, "ID ECU : %02X %02X %02X %02X", unsigned(quint8(id.at(0))), unsigned(quint8(id.at(1))), unsigned(quint8(id.at(2))), unsigned(quint8(id.at(3))));
   m_ui->m_ecuIdLabel->setText(QString(idString));
+  if(m_logger)m_logger->EcuIdTransmitted(m_ui->m_ecuIdLabel->text());
   {
     const QString hexId=QString::fromLatin1(id.toHex().toUpper());
     // This exact AANM identifier is documented on the tested MEMS 1.6 ECU.
