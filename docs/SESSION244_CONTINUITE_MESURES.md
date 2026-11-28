@@ -15,3 +15,6 @@ D1 identique et conforme dans la même connexion : conservation de l'historique 
 
 ## Validation groupée
 Run 243 terminé success (46193273735), aucun run actif sur la branche lors du déclenchement. Workflow 244 repris du 243 avec le numéro de build et les chemins 244 ; mêmes tests existants, Setup privé uniquement. Résultat 244 non encore connu.
+
+## Run 244 initial — échec 46195590880
+Tous les contrôles C++ exécutés ont passé, mais le remplacement global de 243 par 244 dans le workflow a changé par erreur la borne 2972435 du catalogue historique 224 en 2972445. Les six catalogues ont été relus : exactement 34 clés 2972401 à 2972434 dans chacun. Borne originale restaurée, aucun test retiré ni catalogue modifié. Job Windows non exécuté lors du premier run. Relance du même lot complet, aucun autre run actif.

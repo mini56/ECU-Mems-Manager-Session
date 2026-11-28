@@ -47,7 +47,7 @@ jobs:
           python -c "import json; from pathlib import Path; langs=('fr','en','de','es','it','pt'); assert all(set(json.loads(Path(f'translations/{l}/{l}_session221.json').read_text(encoding='utf-8')))=={'2972101'} for l in langs)"
           python -c "import json; from pathlib import Path; langs=('fr','en','de','es','it','pt'); keys={str(i) for i in range(2972201,2972217)}; assert all(set(json.loads(Path(f'translations/{l}/{l}_session222.json').read_text(encoding='utf-8')))==keys for l in langs)"
           python -c "import json; from pathlib import Path; langs=('fr','en','de','es','it','pt'); keys={str(i) for i in range(2972301,2972314)}; assert all(set(json.loads(Path(f'translations/{l}/{l}_session223.json').read_text(encoding='utf-8')))==keys for l in langs)"
-          python -c "import json; from pathlib import Path; langs=('fr','en','de','es','it','pt'); keys={str(i) for i in range(2972401,2972445)}; assert all(set(json.loads(Path(f'translations/{l}/{l}_session224.json').read_text(encoding='utf-8')))==keys for l in langs)"
+          python -c "import json; from pathlib import Path; langs=('fr','en','de','es','it','pt'); keys={str(i) for i in range(2972401,2972435)}; assert all(set(json.loads(Path(f'translations/{l}/{l}_session224.json').read_text(encoding='utf-8')))==keys for l in langs)"
           python tools/test_save81_source.py
           python tools/test_adjustment_buttons_source.py
   windows:
