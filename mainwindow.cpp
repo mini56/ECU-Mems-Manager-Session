@@ -1250,8 +1250,15 @@ void MainWindow::onDataReady()
         QApplication::beep();
         QApplication::alert(this,3000);
       }
-      m_previousStructuredFaults=current;
-      m_previousStructuredFaultsValid=true;
+      // Only a complete fault read can establish that a fault disappeared.
+      // Preserve a valid baseline across truncated responses, recording new
+      // positively decoded faults only once.
+      if(values.value(QStringLiteral("_faults_complete")).toBool()){
+        m_previousStructuredFaults=current;
+        m_previousStructuredFaultsValid=true;
+      }else if(m_previousStructuredFaultsValid){
+        m_previousStructuredFaults.unite(current);
+      }
       m_ui->m_engine_error->setChecked(!current.isEmpty());
     }else{
       m_previousStructuredFaultsValid=false;

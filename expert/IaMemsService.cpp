@@ -732,7 +732,11 @@ QString IaMemsService::injectionAnswer(const QString &question) const
     using namespace IaResponseLogic;
     if(IaMemsConversationRouting::isDocumentationQuestion(question)||IaMemsNa::otherRoute(question)||
        !IaMemsConversationRouting::requestedStructuredGeneration(question).isEmpty())return QString();
+    // Explicitly requesting another generation must not return this ECU's RAM sample.
+    const QString generation=IaMemsConversationRouting::requestedGeneration(question);
     const QString t=normalize(question);
+    if(hasAny(t,{"mems","rosco","ecu","obd"})&&!generation.isEmpty()&&
+       !m_context.family.isEmpty()&&generation!=m_context.family)return QString();
     const bool injection=hasAny(t,{"injection","inyeccion","einspritz","iniezion","injecao"});
     if(!hasAny(t,{"mode 4","mode4"})&&
        !(injection&&hasAny(t,{"final","base","transitoire","transient","transitorio","transitoria","endzeit","einspritzzeit"})))return QString();
@@ -939,6 +943,15 @@ QString IaMemsService::groundingFor(const QString &question)
     const IaResponseLogic::Intent intent = IaResponseLogic::classify(question);
     if (intent == IaResponseLogic::Intent::Captures)
         return IaResponseLogic::capturesAnswer();
+    const QString structuredGeneration=IaMemsConversationRouting::requestedStructuredGeneration(question);
+    const QString legacyGeneration=containsAny(text,{QStringLiteral("mems"),QStringLiteral("ecu"),QStringLiteral("rosco"),QStringLiteral("obd")})
+        ?IaMemsConversationRouting::requestedGeneration(question):QString();
+    const QString requested=structuredGeneration.isEmpty()?legacyGeneration:structuredGeneration;
+    if(!requested.isEmpty()&&!m_context.family.isEmpty()&&
+       requested.compare(m_context.family,Qt::CaseInsensitive)!=0){
+        const QString documentaryKnowledge=knowledgeAnswer(question);
+        return documentaryKnowledge.isEmpty()?I18n::text(29000):documentaryKnowledge;
+    }
     const qint64 age=m_history.isEmpty()?-1:QDateTime::currentMSecsSinceEpoch()-m_history.constLast().timestampMs;
     const bool fresh=m_connected&&age>=0&&age<=3000;
     if (intent == IaResponseLogic::Intent::EngineState)
