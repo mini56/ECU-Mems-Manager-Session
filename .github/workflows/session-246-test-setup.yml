@@ -1,4 +1,4 @@
-# Compilation 246 après correction de C2065, sans Setup ni index.
+# Run 246 après validation séparée du 245 : compilation Windows, sans Setup ni index.
 name: SESSION 246 - Compilation et tests
 run-name: SESSION 246 - Compilation et tests cibles - sans Setup ni index - ${{ github.sha }}
 on:
