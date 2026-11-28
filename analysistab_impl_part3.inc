@@ -434,6 +434,11 @@ void AnalysisTab::parseCsv(const QString &path)
     QVector<QStringList> originals(count);
     QTime firstTime;
     QDateTime firstStamp;
+    QHash<QString,QString> previousStructuredTimes;
+    QHash<QString,int> structuredTimeColumns;
+    if(structured)for(int i=1;i<headers.size();++i)
+        if(headers.at(i).endsWith(QStringLiteral("_received_at")))
+            structuredTimeColumns.insert(headers.at(i).chopped(12),i);
     int lines=0;
     while(!stream.atEnd()){
         const QString line=stream.readLine();
@@ -466,6 +471,14 @@ void AnalysisTab::parseCsv(const QString &path)
             sec=firstTime.msecsTo(t)/1000.0;
             if(sec<0)sec+=86400.0;
         }
+        if(structured){
+            const QDateTime iso=QDateTime::fromString(first,Qt::ISODateWithMs);
+            if(iso.isValid()){
+                if(!firstStamp.isValid())firstStamp=iso;
+                sec=firstStamp.msecsTo(iso)/1000.0;
+            }else if(!t.isValid())continue;
+            if(!times.isEmpty()&&sec<times.last())continue;
+        }
         times.append(sec);
         timeTexts.append(first);
         for(int col=0;col<count;++col){
@@ -476,6 +489,14 @@ void AnalysisTab::parseCsv(const QString &path)
             if(!numericOk && original.contains(QLatin1Char(','))){
                 QString normalized=original;normalized.replace(QLatin1Char(','),QLatin1Char('.'));
                 numeric=normalized.toDouble(&numericOk);
+            }
+            if(structured&&structuredTimeColumns.contains(originalNames.at(col))){
+                const QString key=originalNames.at(col);
+                const QString stamp=fields.value(structuredTimeColumns.value(key)).trimmed();
+                bool valid=false;const qint64 received=stamp.toLongLong(&valid);
+                if(!valid||received<=0||previousStructuredTimes.value(key)==stamp)
+                    numericOk=false;
+                else previousStructuredTimes.insert(key,stamp);
             }
             values[col].append(numericOk?numeric:((naV2||structured)?std::numeric_limits<double>::quiet_NaN():0.0));
         }

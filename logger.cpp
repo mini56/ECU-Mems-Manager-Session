@@ -106,7 +106,10 @@ bool Logger::openStructuredSegment(const QString &family)
     m_logFileStream.setDevice(&m_logFile);m_logFileStream.resetStatus();
     m_naFirmware.clear();m_naIdentity.clear();m_structuredFamily=family;
     const QStringList keys=structuredLogKeys(family);
-    m_logFileStream<<"# STRUCTURED_SCHEMA=1\n# FAMILY="<<family<<"\n#time,"<<keys.join(QLatin1Char(','));
+    const auto now=QDateTime::currentDateTime();
+    m_logFileStream<<"# STRUCTURED_SCHEMA=1\n# FAMILY="<<family
+        <<"\n# STARTED="<<now.toOffsetFromUtc(now.offsetFromUtc()).toString(Qt::ISODateWithMs)
+        <<"\n#time,"<<keys.join(QLatin1Char(','));
     for(const auto &key:keys)m_logFileStream<<","<<key<<"_received_at";
     m_logFileStream<<endl;
     if(m_logFileStream.status()!=QTextStream::Ok||!m_logFile.flush()){
@@ -123,7 +126,8 @@ bool Logger::logStructuredData(const QVariantMap &values,const QString &family)
     }
     const QStringList keys=structuredLogKeys(family);
     const QVariantMap times=values.value(QStringLiteral("_received_at")).toMap();
-    m_logFileStream<<QDateTime::currentDateTime().toString(QStringLiteral("hh:mm:ss.zzz"));
+    const auto now=QDateTime::currentDateTime();
+    m_logFileStream<<now.toOffsetFromUtc(now.offsetFromUtc()).toString(Qt::ISODateWithMs);
     for(const auto &key:keys)m_logFileStream<<","<<values.value(key).toString();
     for(const auto &key:keys)m_logFileStream<<","<<times.value(key).toString();
     m_logFileStream<<endl;
@@ -138,9 +142,11 @@ bool Logger::openSegment(const Mems16Na::SessionEvidence &na)
   // A manually reused file name must never append legacy rows to a V2 log.
   if(!m_forceUnique) {
     QFile existing(QDir(m_logDir).filePath(m_requestedName+m_logExtension));
-    if(existing.open(QIODevice::ReadOnly) &&
-       existing.readLine(128).trimmed()==Mems16Na::LogV2::marker())
-      m_forceUnique=true;
+    if(existing.open(QIODevice::ReadOnly)){
+      const QByteArray marker=existing.readLine(128).trimmed();
+      if(marker==Mems16Na::LogV2::marker()||marker=="# STRUCTURED_SCHEMA=1")
+        m_forceUnique=true;
+    }
   }
   const QString stem=m_forceUnique?m_requestedName+QStringLiteral("_")+QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd_HHmmss_zzz")):m_requestedName;
   m_lastAttemptedLog = m_forceUnique?uniqueLogPath(stem):QDir(m_logDir).filePath(stem+m_logExtension);
