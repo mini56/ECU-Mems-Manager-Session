@@ -542,8 +542,9 @@ QString IaMemsService::naAnswer(const QString &question) const
         if(IaMemsNa::explicitReference(question))return IaMemsNa::referenceAnswer(question);
         return QString();
     }
+    const qint64 age=m_naHistory.isEmpty()? -1:QDateTime::currentMSecsSinceEpoch()-m_naHistory.constLast().timestampMs;
+    if(!m_naEvidence.ready()||age<0||age>3000)return I18n::text(29052)+QStringLiteral("\n")+I18n::text(29048);
     if(dtc>=0)return IaMemsNa::dtcAnswer(dtc,m_naEvidence,false);
-    if(!m_naEvidence.ready())return I18n::text(29052)+QStringLiteral("\n")+I18n::text(29048);
     const QString t=IaResponseLogic::normalize(question);
     if(IaResponseLogic::hasAny(t,{"historique","history","historico","verlauf","evolution","tendance","trend"})){
         QStringList lines;
@@ -847,16 +848,18 @@ QString IaMemsService::groundingFor(const QString &question)
     const IaResponseLogic::Intent intent = IaResponseLogic::classify(question);
     if (intent == IaResponseLogic::Intent::Captures)
         return IaResponseLogic::capturesAnswer();
+    const qint64 age=m_history.isEmpty()?-1:QDateTime::currentMSecsSinceEpoch()-m_history.constLast().timestampMs;
+    const bool fresh=m_connected&&age>=0&&age<=3000;
     if (intent == IaResponseLogic::Intent::EngineState)
         return IaResponseLogic::engineStateAnswer(m_history.isEmpty() ? QHash<QString, double>() : m_history.constLast().values,
-                                                  m_connected);
+                                                  fresh);
     if (intent == IaResponseLogic::Intent::Diagnostic)
         return IaResponseLogic::diagnosticAnswer(m_history.isEmpty() ? QHash<QString, double>() : m_history.constLast().values,
-                                                 m_connected);
+                                                 fresh);
     if (intent != IaResponseLogic::Intent::None)
         return IaResponseLogic::metricAnswer(intent,
                                              m_history.isEmpty() ? QHash<QString, double>() : m_history.constLast().values,
-                                             m_connected);
+                                             fresh);
 
     if (containsAny(text, {QStringLiteral("historique"), QStringLiteral("evolution"),
                            QStringLiteral("tendance"), QStringLiteral("oscill"),
@@ -967,7 +970,9 @@ QString IaMemsService::currentValuesAnswer() const
 
     const QHash<QString, double> &v = m_history.constLast().values;
     QStringList lines;
-    lines << QStringLiteral("Dernière mesure ECU disponible :")
+    const qint64 age=QDateTime::currentMSecsSinceEpoch()-m_history.constLast().timestampMs;
+    lines << IaResponseLogic::availabilityPrefix(m_connected&&age>=0&&age<=3000,
+        QDateTime::fromMSecsSinceEpoch(m_history.constLast().timestampMs).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss")))+QStringLiteral(" :")
           << QStringLiteral("• Régime : %1 tr/min").arg(number(v.value(QStringLiteral("rpm")), 0))
           << QStringLiteral("• Température liquide : %1 °C").arg(number(v.value(QStringLiteral("coolant_c")), 0))
           << QStringLiteral("• MAP : %1 kPa").arg(number(v.value(QStringLiteral("map_kpa")), 0))

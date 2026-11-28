@@ -11,7 +11,7 @@ inline double ignitionAdjustmentDeg(unsigned raw){return (int(raw)-48)*0.5;}
 inline double legacyThrottleDeg(unsigned raw){return raw*0.6;}
 inline bool temperatureAvailable(unsigned raw){return raw>0&&raw<250;}
 inline bool lambdaQualified(const Mems16Na::SessionEvidence &s){
-    return Mems217::injectionProfile(s)&&(!s.identifiedProfile()||!s.identifiedProfile()->alternateTransmission)
+    return Mems217::passiveProfile(s)&&(!s.identifiedProfile()||!s.identifiedProfile()->alternateTransmission)
         &&Mems217::present(Mems217::frame7d(s),12);
 }
 inline bool injectionAvailable(const Mems16Na::SessionEvidence &s){

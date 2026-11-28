@@ -313,9 +313,11 @@ inline QString engineStateAnswer(const QHash<QString, double> &values,
                    "• Zündwinkel: %1°; Spulen-Dwell: %2 ms; geschlossener Regelkreis: %3.")
                  .arg(number(values.value(QStringLiteral("ignition_advance_deg")), 1),
                       number(values.value(QStringLiteral("coil_time_ms")), 3),
-                      values.value(QStringLiteral("closed_loop")) != 0.0
-                          ? text6("oui", "yes", "sí", "sì", "sim", "ja")
-                          : text6("non", "no", "no", "no", "não", "nein"));
+                      !values.contains(QStringLiteral("closed_loop"))
+                          ? text6("non confirmé","unconfirmed","no confirmado","non confermato","não confirmado","nicht bestätigt")
+                          : values.value(QStringLiteral("closed_loop")) != 0.0
+                              ? text6("oui", "yes", "sí", "sì", "sim", "ja")
+                              : text6("non", "no", "no", "no", "não", "nein"));
     lines << (values.value(QStringLiteral("fault_mask")) == 0.0
         ? text6("• Aucun bit défaut actif dans les champs DTC 7D/80 surveillés.",
                 "• No active fault bit in the monitored 7D/80 DTC fields.",

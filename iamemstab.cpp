@@ -4,6 +4,8 @@
 
 #include "mainwindow.h"
 #include "memsinterface.h"
+#include "mems219_units.h"
+#include "legacyhotidle.h"
 #include "expert/IaMemsDiagramCatalog.h"
 #include "expert/IaMemsConversationRouting.h"
 #include "expert/IaMemsService.h"
@@ -810,28 +812,39 @@ void IaMemsTab::captureEcuSample()
     observation.values.insert(QStringLiteral("map_kpa"), data->map_kpa);
     observation.values.insert(QStringLiteral("battery_v"), data->battery_voltage / 10.0);
     observation.values.insert(QStringLiteral("lambda_mv"), data->lambda_voltage * 5.0);
-    observation.values.insert(QStringLiteral("short_term_trim_pct"), static_cast<int>(data->short_term_fuel_trim) - 100.0);
-    observation.values.insert(QStringLiteral("long_term_trim_raw"), data->long_term_fuel_trim);
-    observation.values.insert(QStringLiteral("long_term_trim_pct"), static_cast<int>(data->long_term_fuel_trim) - 128.0);
+    const auto shortTrim=Mems219::correctionReading(na,true);
+    const auto longTrim=Mems219::correctionReading(na,false);
+    observation.values.insert(QStringLiteral("short_term_trim_raw"),data->short_term_fuel_trim);
+    observation.values.insert(QStringLiteral("long_term_trim_raw"),data->long_term_fuel_trim);
+    if(shortTrim.kind==Mems219::CorrectionKind::Qualified)
+        observation.values.insert(QStringLiteral("short_term_trim_pct"),shortTrim.value);
+    else if(shortTrim.kind==Mems219::CorrectionKind::Historical)
+        observation.values.insert(QStringLiteral("short_term_trim_raw_delta"),shortTrim.value);
+    if(longTrim.kind==Mems219::CorrectionKind::Qualified)
+        observation.values.insert(QStringLiteral("injection_time_us"),longTrim.value);
+    else if(longTrim.kind==Mems219::CorrectionKind::Historical)
+        observation.values.insert(QStringLiteral("long_term_trim_raw_delta"),longTrim.value);
     observation.values.insert(QStringLiteral("ignition_advance_deg"), data->ignition_advance * 0.5 - 24.0);
     observation.values.insert(QStringLiteral("coil_time_ms"), data->coil_time * 0.002);
     observation.values.insert(QStringLiteral("iac_position"), data->iac_position);
     observation.values.insert(QStringLiteral("idle_error_raw"), data->idle_error);
 
-    const int rawHotIdleError = (static_cast<int>(data->idle_error2) << 8)
-                              | static_cast<int>(data->uk10);
-    const int hotIdleCorrection = static_cast<int>(data->idle_hot) - 35;
     observation.values.insert(QStringLiteral("idle_error_hot_corrected"),
-                              rawHotIdleError - 32768 - hotIdleCorrection);
+        LegacyHotIdle::corrected(LegacyHotIdle::raw(data->idle_error2,data->uk10),data->idle_hot));
 
     observation.values.insert(QStringLiteral("uk3_raw"), data->uk3);
-    observation.values.insert(QStringLiteral("closed_loop"), data->closed_loop != 0 ? 1.0 : 0.0);
+    const auto frame=Mems217::frame7d(na);
+    if(Mems217::passiveProfile(na)&&Mems217::present(frame,10)&&frame.bytes[10]<=1)
+        observation.values.insert(QStringLiteral("closed_loop"),frame.bytes[10]);
+    observation.values.insert(QStringLiteral("closed_loop_raw"),data->closed_loop);
     observation.values.insert(QStringLiteral("idle_switch_closed"), data->idle_switch == 0 ? 1.0 : 0.0);
     observation.values.insert(QStringLiteral("throttle_pot_raw"), data->throttle_pot);
-    observation.values.insert(QStringLiteral("lambda_fault_active"),
-                              ((data->dtc2 & 0x04) || (data->dtc2 & 0x08)) ? 1.0 : 0.0);
+    const auto dtc2=na.extendedDtc(2);
+    const char *firmware=na.firmwareName().c_str();
+    if(MemsExtendedDtc::dtc2Known(firmware)&&dtc2.status!=MemsExtendedDtc::Status::Missing)
+        observation.values.insert(QStringLiteral("lambda_fault_active"),(dtc2.faults&4)?1.0:0.0);
     observation.values.insert(QStringLiteral("tps_fault_active"),
-                              ((data->dtc1 & 0x80) || (data->dtc2 & 0x01)) ? 1.0 : 0.0);
+        ((data->dtc1&0x80)||(MemsExtendedDtc::short13(firmware)&&(dtc2.faults&1)))?1.0:0.0);
     observation.values.insert(QStringLiteral("fault_mask"),
                               static_cast<double>(static_cast<quint32>(data->dtc0)
                               | (static_cast<quint32>(data->dtc1) << 8)
