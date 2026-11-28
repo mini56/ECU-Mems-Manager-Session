@@ -58,14 +58,13 @@ void initializeOverviewLive(MainWindow *window)
         dwellSource->setProperty("value",double(data->coil_time)*0.002);
     });
 
-    // The extended identifier is read exactly once at connection.
-    QObject::connect(mems,&MEMSInterface::connected,window,[window,dwellSource,mems](){
+    // The worker already reads the extended identity at session start.
+    // Keep the manual protocol command available without queuing a duplicate here.
+    QObject::connect(mems,&MEMSInterface::connected,window,[window,dwellSource](){
         window->setProperty("ecuExtendedIdentifier",QString());
         dwellSource->setProperty("value",QStringLiteral("--"));
         dwellSource->setProperty("session220Unavailable",true);
         dwellSource->setProperty("sessionGaugeTitle",QString());
-        if(mems->ecuFamily()!=MemsEcuFamily::Mems2J&&mems->ecuFamily()!=MemsEcuFamily::Mems3)
-            emit window->requestProtocolCommand(quint8(0xD1));
     });
 
     QObject::connect(mems,&MEMSInterface::protocolResponse,window,[window](quint8 command,const QByteArray &response){

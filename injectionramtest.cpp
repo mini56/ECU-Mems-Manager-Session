@@ -1207,8 +1207,16 @@ static bool installButton(MainWindow *window)
                 }
                 else
                 {
-                    confirmStopped->setEnabled(false);
-                    confirmVariable->setEnabled(false);
+                    // A completed phase 2 or an inconclusive capture may be repeated
+                    // without closing the dialog, provided normal polling is restored.
+                    const bool retry=mems&&mems->isConnected()&&
+                        (finalStatus.contains(QStringLiteral("SESSION NORMALE CONFIRMÉE"))||
+                         finalStatus==QStringLiteral("PHASE 2 TERMINÉE — AUCUN TRANSITOIRE CAPTURÉ"));
+                    confirmStopped->setChecked(false);
+                    confirmVariable->setChecked(false);
+                    confirmStopped->setEnabled(retry);
+                    confirmVariable->setEnabled(retry);
+                    run->setText(QStringLiteral("Lancer PHASE 1 au ralenti"));
                     run->setEnabled(false);
                 }
             });

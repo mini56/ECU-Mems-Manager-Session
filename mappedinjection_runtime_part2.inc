@@ -170,7 +170,8 @@ private:
     void updateFirmware(const QString &firmware)
     {
         const QString next=firmware.trimmed().toUpper();
-        if(next!=m_firmware||!m_ecuConnected||next.isEmpty()){
+        const bool identityChanged=next!=m_firmware;
+        if(identityChanged||!m_ecuConnected||next.isEmpty()){
             m_dashboard->clearValues();
             m_window->setProperty("lastInjectionMs",QVariant());
         }
@@ -182,6 +183,12 @@ private:
             const InjectionRamMap &map=profile.map;
             m_dashboard->setMapping(m_firmware,true,map.baseAddress,map.transientSourceAddress,map.transientCounterAddress);
             m_analysis->setInjectionRamReadAvailable(m_ecuConnected,QString());
+            // The tab may already be open when identification completes.
+            // Do not require the user to leave and re-enter it after connecting.
+            if(identityChanged&&m_ecuConnected&&m_mems->isConnected()&&
+                (m_tabs->currentWidget()==m_injectionTab||
+                 (m_tabs->currentWidget()==m_analysis&&m_analysis->injectionLiveSelected())))
+                startMappedInjection(m_mems,m_firmware);
         } else {
             m_map={0,0,0};
             m_dashboard->setMapping(m_firmware,false);
