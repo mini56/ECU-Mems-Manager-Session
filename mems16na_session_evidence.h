@@ -45,6 +45,7 @@ public:
 
     void reset() {
         clearCoolantHistory();
+        previousD1Firmware_.clear();
         identity_.fill(0); haveIdentity_=false; profile_=nullptr; firmware_.clear(); extended7d_.clear(); extended80_.clear();
         have80_=false; havePair_=false; extended7d_.clear(); extended80_.clear(); command_=-1; reply_.clear(); overflow_=false;
     }
@@ -55,7 +56,11 @@ public:
         command_=bytes.size()==1 ? int(bytes[0]) : -1;
         reply_.clear(); overflow_=false;
         if(command_!=0x7D) have80_=false;
-        if(command_==0xD0 || command_==0xD1) {clearCoolantHistory(); havePair_=false; firmware_.clear(); extended7d_.clear(); extended80_.clear();}
+        if(command_==0xD0 || command_==0xD1) {
+            previousD1Firmware_=command_==0xD1?firmware_:std::string();
+            if(command_==0xD0||previousD1Firmware_.empty())clearCoolantHistory();
+            havePair_=false; firmware_.clear(); extended7d_.clear(); extended80_.clear();
+        }
         if(command_==0xD0) { haveIdentity_=false; profile_=nullptr; }
         if(command_==0xD1) profile_=nullptr;
     }
@@ -103,6 +108,8 @@ public:
                     }
                 }
             }
+            if(firmware_.empty()||firmware_!=previousD1Firmware_)clearCoolantHistory();
+            previousD1Firmware_.clear();
         } else if(c==0x80) {
             have80_=echo && reply_.size()==29 && reply_[1]==28;
             havePair_=false;
@@ -119,6 +126,7 @@ public:
     }
     // Invalidate the last sample without losing the verified firmware identity.
     void discardPair() {
+        if(command_==0xD1){clearCoolantHistory();previousD1Firmware_.clear();}
         have80_=false; havePair_=false; extended7d_.clear(); extended80_.clear(); command_=-1; reply_.clear(); overflow_=false;
     }
     const std::array<std::uint8_t,4>& identity() const { return identity_; }
@@ -152,7 +160,7 @@ private:
     std::array<std::uint8_t,4> identity_{};
     bool haveIdentity_=false;
     const Profile* profile_=nullptr;
-    std::string firmware_;
+    std::string firmware_,previousD1Firmware_;
     std::vector<std::uint8_t> extended7d_,extended80_;
     std::array<std::uint8_t,28> a_{};
     std::array<std::uint8_t,32> b_{};

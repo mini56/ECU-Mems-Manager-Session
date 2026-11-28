@@ -233,6 +233,9 @@ IaMemsTab::IaMemsTab(MainWindow *mainWindow, QWidget *parent)
                 this, &IaMemsTab::captureEcuSample, Qt::QueuedConnection);
         connect(m_mems, &MEMSInterface::injectionLiveSample,
                 this, &IaMemsTab::onInjectionSample, Qt::QueuedConnection);
+        connect(m_mems, &MEMSInterface::readModeChanged, this, [this](const QString &mode){
+            if(m_service)m_service->setInjectionReadMode(mode==QStringLiteral("injection"));
+        }, Qt::QueuedConnection);
         connect(m_mems, &MEMSInterface::connected,
                 this, &IaMemsTab::onEcuConnected, Qt::QueuedConnection);
         connect(m_mems, &MEMSInterface::disconnected,

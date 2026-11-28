@@ -464,6 +464,7 @@ void IaMemsService::setConnected(bool connected)
     if (m_connected == connected)
         return;
     m_connected = connected;
+    m_injectionActive=false;
     if(!connected)clearNaDiagnostic();
     else {
         // A new transport session must not reuse the preceding ECU's samples.
@@ -616,6 +617,7 @@ void IaMemsService::setStructuredDiagnostic(const QString &family,const QVariant
     clearNaDiagnostic();
     if(m_structuredFamily!=family){
         m_structuredHistory.clear();
+        m_structuredValues.clear();m_structuredReport.clear();m_structuredTimestamp=0;
         m_history.clear();m_engine.clearSamples();m_lastAnalysis=ExpertAnalysisResult();
         m_structuredFamily=family;
         ExpertContext context;
@@ -649,6 +651,10 @@ QString IaMemsService::structuredAnswer(const QString &question) const
     if(intent==IaResponseLogic::Intent::Captures||(!history&&!general&&intent==IaResponseLogic::Intent::None))return QString();
     if(!IaMemsConversationRouting::requestedGeneration(question).isEmpty())
         return QString(); // Explicit legacy-generation requests retain documentary routing.
+    const bool asks2J=t.contains(QRegularExpression(QStringLiteral("\\bmems\\s*2j\\b")));
+    const bool asks3=t.contains(QRegularExpression(QStringLiteral("\\bmems\\s*3\\b")));
+    if((asks2J&&m_structuredFamily!=QStringLiteral("MEMS 2J"))||
+       (asks3&&m_structuredFamily!=QStringLiteral("MEMS 3")))return QString();
     const bool live=m_connected&&m_structuredTimestamp>0&&
         QDateTime::currentMSecsSinceEpoch()-m_structuredTimestamp<=3000;
     const QString stamp=QDateTime::fromMSecsSinceEpoch(m_structuredTimestamp).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss"));
@@ -726,7 +732,7 @@ QString IaMemsService::injectionAnswer(const QString &question) const
     const auto &last=m_injectionHistory.constLast();
     // Mode 4 has its own sampling clock; never present a saved RAM sample as a normal live frame.
     const qint64 age=QDateTime::currentMSecsSinceEpoch()-last.timestampMs;
-    QStringList lines{QStringLiteral("Mode 4 — ")+availabilityPrefix(m_connected&&age>=0&&age<=3000,
+    QStringList lines{QStringLiteral("Mode 4 — ")+availabilityPrefix(m_connected&&m_injectionActive&&age>=0&&age<=3000,
         QDateTime::fromMSecsSinceEpoch(last.timestampMs).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss")))};
     const struct {const char *key;int label;} fields[]={{"injection_final_ms",7901},{"injection_base_ms",7902},
         {"injection_transient_ms",7903},{"injection_transient_state",7904}};

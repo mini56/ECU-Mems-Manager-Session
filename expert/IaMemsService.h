@@ -26,6 +26,7 @@ public:
     void setContext(const ExpertContext &context);
     void addObservation(const ExpertObservation &observation);
     void addInjectionObservation(double finalMs,double baseMs,double transientMs,quint8 counter);
+    void setInjectionReadMode(bool active){m_injectionActive=active;}
     void setNaDiagnostic(const Mems16Na::SessionEvidence &na,const mems_data &data,const QString &report);
     void clearNaDiagnostic();
     void setStructuredDiagnostic(const QString &family,const QVariantMap &values,const QString &report);
@@ -71,6 +72,7 @@ private:
     QString m_naReport;
     QList<ExpertObservation> m_naHistory;
     QList<ExpertObservation> m_injectionHistory;
+    bool m_injectionActive=false;
     QString m_structuredFamily;
     QVariantMap m_structuredValues;
     QString m_structuredReport;
