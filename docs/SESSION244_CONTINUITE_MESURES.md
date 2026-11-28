@@ -12,3 +12,6 @@ Preuve dans c99fe60409c6f6bd79c3716f1fe2b6e5e6981752 : les décodeurs 2J/3 expos
 
 ## Continuité des historiques et état des acquisitions
 D1 identique et conforme dans la même connexion : conservation de l'historique du défaut température. D0, réponse invalide ou différente et reset : effacement maintenu. IA Mode 4 : état actuel uniquement pendant le mode d'acquisition confirmé, dernière lecture datée ensuite. Cache structuré effacé au changement de famille ; les demandes explicites 2J/3 ne peuvent plus utiliser les mesures de l'autre famille dans structuredAnswer. Contrôles statiques, aucun nouveau test ni modification de DLL.
+
+## Validation groupée
+Run 243 terminé success (46193273735), aucun run actif sur la branche lors du déclenchement. Workflow 244 repris du 243 avec le numéro de build et les chemins 244 ; mêmes tests existants, Setup privé uniquement. Résultat 244 non encore connu.
