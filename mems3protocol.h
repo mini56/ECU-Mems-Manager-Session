@@ -49,6 +49,7 @@ inline bool decodeMeasurement(quint8 id, const QByteArray &p, QVariantMap *value
     auto set=[values](const char *name,double value,unsigned received) {
         const QString key=QString::fromLatin1(name);
         values->insert(key,value);
+        Mems2JProtocol::noteReceivedAt(values,key);
         QVariantMap raw=values->value(QStringLiteral("_received")).toMap();
         raw.insert(key,received);
         values->insert(QStringLiteral("_received"),raw);
@@ -193,6 +194,7 @@ public:
             if(id==0xff) {
                 m_values.insert(QStringLiteral("faults_raw"),
                     QString::fromLatin1(reply.toHex(' ').toUpper()));
+                Mems2JProtocol::noteReceivedAt(&m_values,QStringLiteral("faults_raw"));
                 m_faults=decodeFaults(reply);++good;
             } else if(decodeMeasurement(id,reply,&m_values)) ++good;
         }

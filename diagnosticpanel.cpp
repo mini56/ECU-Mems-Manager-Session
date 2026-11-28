@@ -531,9 +531,14 @@ QString DiagnosticPanel::buildReport() const
                << (m_structuredEcuName==QStringLiteral("MEMS 2J")
                   ? QStringLiteral("Defauts : cartographie Mini MPi indicative ; variantes a confirmer")
                   : QStringLiteral("Defauts MEMS 3 : codes 16 bits, references RoverMEMS"));
-        for (auto it=m_mems2jValues.cbegin();it!=m_mems2jValues.cend();++it)
-            report << QStringLiteral("%1 : %2").arg(it.key(),it.value().toString());
-        if (m_mems2jFaults.isEmpty())
+        for(int row=0;row<m_checks->rowCount();++row){
+            QStringList fields;
+            for(int col=0;col<4;++col)if(m_checks->item(row,col))fields<<m_checks->item(row,col)->text();
+            report<<fields.join(QStringLiteral(" | "));
+        }
+        if (!m_mems2jValues.contains(QStringLiteral("faults_raw")))
+            report<<I18n::text(29048);
+        else if (m_mems2jFaults.isEmpty())
             report << (m_structuredEcuName==QStringLiteral("MEMS 3")?I18n::text(2974302):QStringLiteral("Aucun bit reconnu dans la cartographie Mini MPi."));
         else
             report << m_mems2jFaults;
@@ -655,10 +660,15 @@ void DiagnosticPanel::rebuildStructured()
              QStringLiteral("Connecté"),family==QStringLiteral("MEMS 3")
                ? QStringLiteral("Session 9600 8E1, B8/13/F7 et XOR")
                : QStringLiteral("Session 10400 bauds, protocole 21/61"));
+    const QVariantMap timestamps=values.value(QStringLiteral("_received_at")).toMap();
+    auto stamp=[&](const QString &key){
+        const qint64 ms=timestamps.value(key).toLongLong();
+        return ms>0?QDateTime::fromMSecsSinceEpoch(ms).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss")):I18n::text(29048);
+    };
     for (auto it=values.cbegin();it!=values.cend();++it)
     {
-        if(it.key()==QStringLiteral("_received"))continue;
-        addCheck(it.key(),it.value().toString(),QStringLiteral("Lecture ECU"),
+        if(it.key().startsWith(QLatin1Char('_')))continue;
+        addCheck(it.key(),it.value().toString(),stamp(it.key()),
                  it.key().endsWith(QStringLiteral("_raw"))
                     ? QStringLiteral("Valeur brute — unité / interprétation non établie")
                     : QStringLiteral("Conversion documentée RoverMEMS ; à confirmer sur ECU réel"));
@@ -666,7 +676,7 @@ void DiagnosticPanel::rebuildStructured()
     addCheck(family==QStringLiteral("MEMS 3")?QStringLiteral("Defauts 18 00"):
              QStringLiteral("Défauts 21 19"),
              values.value(QStringLiteral("faults_raw"),QStringLiteral("--")).toString(),
-             QStringLiteral("Lecture brute"),
+             stamp(QStringLiteral("faults_raw")),
              family==QStringLiteral("MEMS 3")
                 ? QStringLiteral("Codes DTC source RoverMEMS, variantes a verifier")
                 : QStringLiteral("Cartographie documentée sur Mini MPi uniquement ; pas de codes Pxxxx inventés"));
@@ -674,13 +684,28 @@ void DiagnosticPanel::rebuildStructured()
         addCheck(family==QStringLiteral("MEMS 3")?QStringLiteral("DTC MEMS 3"):
                  QStringLiteral("Bit MEMS 2J"),fault,
                  QStringLiteral("Signalé"),QStringLiteral("État et montage capteur à vérifier selon variante"));
-    if (faults.isEmpty())
+    if(!values.contains(QStringLiteral("faults_raw")))
+        addCheck(QStringLiteral("DTC"),QStringLiteral("--"),I18n::text(6849),I18n::text(29048));
+    else if (faults.isEmpty())
         addCheck(family==QStringLiteral("MEMS 3")?QStringLiteral("DTC MEMS 3"):QStringLiteral("Bits de défaut"),
                  family==QStringLiteral("MEMS 3")?I18n::text(2974302):QStringLiteral("Aucun bit reconnu"),
                  QStringLiteral("Information"),QStringLiteral("Cela ne prouve pas qu'aucun défaut n'existe"));
-    if (!m_2jReferenceTime.isEmpty())
+    if (!m_2jReferenceTime.isEmpty()){
         addCheck(QStringLiteral("Référence"),m_2jReferenceTime,
-                 QStringLiteral("Information"),QStringLiteral("Capture MEMS 2J enregistrée"));
+                 QStringLiteral("Information"),family);
+        const struct {const char *key;int label;const char *unit;} fields[]={
+            {"rpm",29120,"tr/min"},{"coolant_c",29121,"°C"},{"intake_c",29122,"°C"},
+            {"map_kpa",29124,"kPa"},{"battery_v",29126,"V"},{"throttle_deg",29125,"°"},
+            {"throttle_mv",29151,"mV"},{"lambda_mv",29152,"mV"},{"coil1_us",29153,"µs"},{"coil2_us",29154,"µs"}};
+        for(const auto &field:fields){
+            const QString key=QString::fromLatin1(field.key);
+            bool a=false,b=false;
+            const double now=values.value(key).toDouble(&a),before=m_2jReference.value(key).toDouble(&b);
+            if(a&&b)addCheck(QStringLiteral("Δ ")+I18n::text(field.label),
+                QString::number(now-before,'f',2)+QStringLiteral(" ")+QString::fromUtf8(field.unit),
+                stamp(key),I18n::text(6870).arg(m_2jReferenceTime));
+        }
+    }
     m_report->setPlainText(buildReport());
 }
 

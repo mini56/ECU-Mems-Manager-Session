@@ -2,6 +2,7 @@
 #include "summarytab.h"
 #include "applicationvisualstyle.h"
 #include <QApplication>
+#include <QDateTime>
 #include <QHeaderView>
 #include <QFontMetrics>
 #include <QIcon>
@@ -623,7 +624,9 @@ void SummaryTab::update2JData(const QVariantMap &values, const QString &family)
     const QString key=QString::fromLatin1(f.key);
     const bool rawOnly=key.endsWith(QStringLiteral("_raw"),Qt::CaseInsensitive);
     const QString unit=QString::fromUtf8(f.unit);
-    const QString tip=I18n::text(f.label)+QStringLiteral("\n")+(rawOnly?I18n::text(29112):(unit.isEmpty()?I18n::text(29114):unit));
+    QString tip=I18n::text(f.label)+QStringLiteral("\n")+(rawOnly?I18n::text(29112):(unit.isEmpty()?I18n::text(29114):unit));
+    const qint64 ms=values.value(QStringLiteral("_received_at")).toMap().value(key).toLongLong();
+    if(ms>0)tip+=QStringLiteral("\n")+QDateTime::fromMSecsSinceEpoch(ms).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss"));
     setTooltip(globalRow,tip);
     if (!values.contains(key))
     {

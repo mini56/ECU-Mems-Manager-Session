@@ -621,11 +621,14 @@ void IaMemsService::setStructuredDiagnostic(const QString &family,const QVariant
         context.family=family==QStringLiteral("MEMS 2J")?QStringLiteral("2J"):QStringLiteral("3");
         setContext(context);
     }
+    const QVariantMap previousTimes=m_structuredValues.value(QStringLiteral("_received_at")).toMap();
+    const QVariantMap times=values.value(QStringLiteral("_received_at")).toMap();
     m_structuredValues=values;m_structuredReport=report;
     m_structuredTimestamp=QDateTime::currentMSecsSinceEpoch();
     ExpertObservation sample;sample.timestampMs=m_structuredTimestamp;
     for(auto it=values.cbegin();it!=values.cend();++it){
-        if(it.key().startsWith(QLatin1Char('_'))||it.key().endsWith(QStringLiteral("_raw")))continue;
+        if(it.key().startsWith(QLatin1Char('_')))continue;
+        if(!times.contains(it.key())||times.value(it.key())==previousTimes.value(it.key()))continue;
         bool ok=false;const double value=it.value().toDouble(&ok);
         if(ok)sample.values.insert(it.key(),value);
     }
@@ -668,6 +671,8 @@ QString IaMemsService::structuredAnswer(const QString &question) const
         const QString unit=QString::fromUtf8(field.unit);
         QString line=I18n::text(field.label)+QStringLiteral(" : ")+QString::number(value,'f',field.decimals);
         if(!unit.isEmpty())line+=QStringLiteral(" ")+unit;
+        const qint64 ms=m_structuredValues.value(QStringLiteral("_received_at")).toMap().value(key).toLongLong();
+        if(ms>0)line+=QStringLiteral(" — ")+QDateTime::fromMSecsSinceEpoch(ms).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss"));
         if(history){
             double lo=0,hi=0;int n=0;
             for(const auto &sample:m_structuredHistory)if(sample.values.contains(key)){

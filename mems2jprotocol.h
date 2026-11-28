@@ -6,6 +6,7 @@
 // Independent of librosco: do not feed MEMS 2J replies to ROSCO 0x80/0x7D.
 #include <QByteArray>
 #include <QElapsedTimer>
+#include <QDateTime>
 #include <QSerialPort>
 #include "ecucommunicationtraceio.h"
 #include <QStringList>
@@ -135,6 +136,12 @@ inline QStringList decodeFaults(const QByteArray &p)
     return result;
 }
 
+inline void noteReceivedAt(QVariantMap *out,const QString &key)
+{
+    QVariantMap times=out->value(QStringLiteral("_received_at")).toMap();
+    times.insert(key,QDateTime::currentMSecsSinceEpoch());
+    out->insert(QStringLiteral("_received_at"),times);
+}
 inline bool decodeMeasurement(quint8 id, const QByteArray &p, QVariantMap *out)
 {
     if (!out || p.size() < 2 || byte(p,0)!=0x61 || byte(p,1)!=id)
@@ -142,6 +149,7 @@ inline bool decodeMeasurement(quint8 id, const QByteArray &p, QVariantMap *out)
     const auto set = [out](const char *name, double n, unsigned received) {
         const QString key=QString::fromLatin1(name);
         out->insert(key,n);
+        noteReceivedAt(out,key);
         QVariantMap raw=out->value(QStringLiteral("_received")).toMap();
         raw.insert(key,received);
         out->insert(QStringLiteral("_received"),raw);
@@ -153,6 +161,7 @@ inline bool decodeMeasurement(quint8 id, const QByteArray &p, QVariantMap *out)
         // Retain exact bytes instead of inventing sensor conversions.
         out->insert(QStringLiteral("data_%1_raw").arg(id,2,16,QChar('0')).toUpper(),
                     QString::fromLatin1(p.toHex(' ').toUpper()));
+        noteReceivedAt(out,QStringLiteral("data_%1_raw").arg(id,2,16,QChar('0')).toUpper());
         return true;
     case 0x01: case 0x02: case 0x03:
         if (p.size()<4) return false;
@@ -174,8 +183,11 @@ inline bool decodeMeasurement(quint8 id, const QByteArray &p, QVariantMap *out)
         return true;
     case 0x0C:
         if (p.size()<6) return false;
-        for(int i=0;i<4;++i)
-            out->insert(QStringLiteral("injector%1_raw").arg(i+1),int(byte(p,i+2)));
+        for(int i=0;i<4;++i){
+            const QString key=QStringLiteral("injector%1_raw").arg(i+1);
+            out->insert(key,int(byte(p,i+2)));
+            noteReceivedAt(out,key);
+        }
         return true;
     case 0x0D: if (p.size()<3) return false; set("speed_raw",byte(p,2),byte(p,2)); return true;
     case 0x0F:
@@ -289,6 +301,7 @@ public:
             {
                 m_values.insert(QStringLiteral("faults_raw"),
                                 QString::fromLatin1(reply.toHex(' ').toUpper()));
+                noteReceivedAt(&m_values,QStringLiteral("faults_raw"));
                 m_faults=decodeFaults(reply);
                 ++good;
             }
