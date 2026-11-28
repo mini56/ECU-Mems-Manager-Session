@@ -46,7 +46,10 @@ bool Logger::openLog(QString fileName)
   m_forceUnique=false;
   Mems16Na::SessionEvidence na;
   m_mems->getData(&na);
-  m_recording=openSegment(na);
+  const auto family=m_mems->ecuFamily();
+  m_recording=family==MemsEcuFamily::Mems2J||family==MemsEcuFamily::Mems3
+      ?openStructuredSegment(family==MemsEcuFamily::Mems3?QStringLiteral("MEMS3"):QStringLiteral("MEMS2J"))
+      :openSegment(na);
   return m_recording;
 }
 
@@ -85,9 +88,51 @@ bool Logger::openNaSegment(const Mems16Na::SessionEvidence &na)
   return true;
 }
 
+namespace {
+QStringList structuredLogKeys(const QString &family)
+{
+    if(family==QStringLiteral("MEMS3"))
+        return QStringLiteral("rpm,coolant_c,oil_c,intake_c,map_kpa,throttle_mv,lambda_feedback_percent,lambda_mv,coil1_us,coil2_us,rpm_deviation_raw,faults_raw").split(QLatin1Char(','));
+    return QStringLiteral("rpm,coolant_c,intake_c,oil_c,map_kpa,throttle_deg,battery_v,lambda_feedback_percent,lambda_o2_raw,fuel_raw,idle_steps,idle_target_rpm,idle_offset_raw10,rpm_error,speed_raw,coil1_raw,coil2_raw,injector1_raw,injector2_raw,injector3_raw,injector4_raw,ignition_on,throttle_closed,ac_requested,primary_sync,secondary_sync,closed_loop,cam_raw,faults_raw,DATA_00_RAW,DATA_06_RAW").split(QLatin1Char(','));
+}
+}
+bool Logger::openStructuredSegment(const QString &family)
+{
+    if(!QDir().mkpath(m_logDir))return false;
+    m_lastAttemptedLog=uniqueLogPath(m_requestedName+QStringLiteral("_")+family+QStringLiteral("_")+
+        QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd_HHmmss_zzz")));
+    m_logFile.setFileName(m_lastAttemptedLog);
+    if(!m_logFile.open(QIODevice::WriteOnly|QIODevice::NewOnly))return false;
+    m_logFileStream.setDevice(&m_logFile);m_logFileStream.resetStatus();
+    m_naFirmware.clear();m_naIdentity.clear();m_structuredFamily=family;
+    const QStringList keys=structuredLogKeys(family);
+    m_logFileStream<<"# STRUCTURED_SCHEMA=1\n# FAMILY="<<family<<"\n#time,"<<keys.join(QLatin1Char(','));
+    for(const auto &key:keys)m_logFileStream<<","<<key<<"_received_at";
+    m_logFileStream<<endl;
+    if(m_logFileStream.status()!=QTextStream::Ok||!m_logFile.flush()){
+        m_logFile.close();m_structuredFamily.clear();return false;
+    }
+    return true;
+}
+bool Logger::logStructuredData(const QVariantMap &values,const QString &family)
+{
+    if(!m_recording)return true;
+    if(!m_logFile.isOpen()||m_structuredFamily!=family){
+        m_logFileStream.flush();m_logFile.close();m_forceUnique=true;
+        if(!openStructuredSegment(family)){closeLog();return false;}
+    }
+    const QStringList keys=structuredLogKeys(family);
+    const QVariantMap times=values.value(QStringLiteral("_received_at")).toMap();
+    m_logFileStream<<QDateTime::currentDateTime().toString(QStringLiteral("hh:mm:ss.zzz"));
+    for(const auto &key:keys)m_logFileStream<<","<<values.value(key).toString();
+    for(const auto &key:keys)m_logFileStream<<","<<times.value(key).toString();
+    m_logFileStream<<endl;
+    if(m_logFileStream.status()!=QTextStream::Ok||!m_logFile.flush()){closeLog();return false;}
+    return true;
+}
 bool Logger::openSegment(const Mems16Na::SessionEvidence &na)
 {
-  m_naFirmware.clear();m_naIdentity.clear();
+  m_naFirmware.clear();m_naIdentity.clear();m_structuredFamily.clear();
   if(na.identifiedProfile())return openNaSegment(na);
   bool success = false;
   // A manually reused file name must never append legacy rows to a V2 log.
@@ -189,15 +234,15 @@ void Logger::closeLog()
   m_logFileStream.flush();
   m_logFile.close();
   m_recording=false;
-  m_naFirmware.clear();m_naIdentity.clear();
+  m_naFirmware.clear();m_naIdentity.clear();m_structuredFamily.clear();
 }
 
 void Logger::endNaSession()
 {
-  if(!m_recording||m_naFirmware.isEmpty())return;
+  if(!m_recording||(m_naFirmware.isEmpty()&&m_structuredFamily.isEmpty()))return;
   m_logFileStream.flush();
   m_logFile.close();
-  m_naFirmware.clear();m_naIdentity.clear();
+  m_naFirmware.clear();m_naIdentity.clear();m_structuredFamily.clear();
   m_forceUnique=true;
   // Retain the existing recording request; a later session gets a new file.
 }
@@ -239,6 +284,10 @@ void Logger::endNaSession()
 void Logger::logData()
 {
   Mems16Na::SessionEvidence na;
+  const auto family=m_mems->ecuFamily();
+  if(family==MemsEcuFamily::Mems2J||family==MemsEcuFamily::Mems3){
+    logStructuredData(m_mems->mems2jValues(),family==MemsEcuFamily::Mems3?QStringLiteral("MEMS3"):QStringLiteral("MEMS2J"));return;
+  }
   const mems_data *data=m_mems->getData(&na);
   logData(data,na);
 }
@@ -249,7 +298,7 @@ bool Logger::logData(const mems_data *data,const Mems16Na::SessionEvidence &na)
   const auto *profile=na.identifiedProfile();
   const QString firmware=profile?QString::fromLatin1(profile->firmware):QString();
   const QString identity=profile?QString::fromStdString(Mems16Na::LogV2::hex(na.identity().data(),na.identity().size())):QString();
-  if(!m_logFile.isOpen()||firmware!=m_naFirmware||identity!=m_naIdentity) {
+  if(!m_logFile.isOpen()||!m_structuredFamily.isEmpty()||firmware!=m_naFirmware||identity!=m_naIdentity) {
     m_logFileStream.flush();m_logFile.close();m_forceUnique=true;
     if(!openSegment(na)){closeLog();return false;}
   }

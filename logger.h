@@ -16,6 +16,7 @@ public:
     void logData();
     bool logData(const mems_data *data,const Mems16Na::SessionEvidence &na);
     void endNaSession();
+    bool logStructuredData(const QVariantMap &values,const QString &family);
     QString getLogPath();
     void setTemperatureUnits(TemperatureUnits type) { m_tempUnits = type; }
 	bool EcuIdTransmitted(QString id);
@@ -31,6 +32,8 @@ private:
     QString m_requestedName;
     QString m_naFirmware;
     QString m_naIdentity;
+    QString m_structuredFamily;
+    bool openStructuredSegment(const QString &family);
     bool m_recording = false;
     bool m_forceUnique = false;
     bool openSegment(const Mems16Na::SessionEvidence &na);

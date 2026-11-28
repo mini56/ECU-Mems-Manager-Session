@@ -1203,6 +1203,10 @@ void MainWindow::onDataReady()
       m_ui->m_airTempGauge->setValue(m_options->getTemperatureUnits()==Fahrenheit ? c*1.8+32.0 : c);
     }
     m_ui->m_engine_error->setChecked(!faults.isEmpty());
+    if(!m_logger->logStructuredData(values,family==QStringLiteral("MEMS 3")?QStringLiteral("MEMS3"):QStringLiteral("MEMS2J"))){
+      onStopLogging();
+      QMessageBox::warning(this,I18n::text(7054),I18n::text(7055).arg(m_logger->getLogPath()),QMessageBox::Ok);
+    }
     return;
   }
   Mems16Na::SessionEvidence naEvidence;

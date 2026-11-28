@@ -370,7 +370,7 @@ void AnalysisTab::parseCsv(const QString &path)
     }
     QTextStream stream(&file);
     QStringList headers;
-    bool naV2=false;
+    bool naV2=false,structured=false;
     QString firmware,ecuId,started;
     QChar separator=QLatin1Char(',');
     // Ignore optional ECU identifier / comments but never discard the actual
@@ -381,6 +381,7 @@ void AnalysisTab::parseCsv(const QString &path)
             line.remove(0,1);
         if(line.isEmpty())continue;
         if(line==QStringLiteral("# MEMS16NA_SCHEMA=2")){naV2=true;continue;}
+        if(line==QStringLiteral("# STRUCTURED_SCHEMA=1")){structured=true;continue;}
         if(naV2&&line.startsWith(QStringLiteral("# ECU_ID="))){ecuId=line.mid(9);continue;}
         if(naV2&&line.startsWith(QStringLiteral("# FIRMWARE="))){firmware=line.mid(11);continue;}
         if(naV2&&line.startsWith(QStringLiteral("# STARTED="))){started=line.mid(10);continue;}
@@ -467,7 +468,7 @@ void AnalysisTab::parseCsv(const QString &path)
                 QString normalized=original;normalized.replace(QLatin1Char(','),QLatin1Char('.'));
                 numeric=normalized.toDouble(&numericOk);
             }
-            values[col].append(numericOk?numeric:(naV2?std::numeric_limits<double>::quiet_NaN():0.0));
+            values[col].append(numericOk?numeric:((naV2||structured)?std::numeric_limits<double>::quiet_NaN():0.0));
         }
         ++lines;
     }

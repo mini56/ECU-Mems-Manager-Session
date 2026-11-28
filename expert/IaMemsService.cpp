@@ -839,6 +839,8 @@ QString IaMemsService::groundingFor(const QString &question)
     if(!IaMemsConversationRouting::isDocumentationQuestion(question)){
         const QString na=naAnswer(question);
         if(!na.isEmpty())return na;
+        const QString structured=structuredAnswer(question);
+        if(!structured.isEmpty())return structured;
     }
 
     if (containsAny(text, {QStringLiteral("aide"), QStringLiteral("que peux tu"),
