@@ -465,6 +465,12 @@ void IaMemsService::setConnected(bool connected)
         return;
     m_connected = connected;
     if(!connected)clearNaDiagnostic();
+    else {
+        // A new transport session must not reuse the preceding ECU's samples.
+        m_history.clear();
+        m_engine.clearSamples();
+        m_lastAnalysis=ExpertAnalysisResult();
+    }
     emit statusChanged();
 }
 

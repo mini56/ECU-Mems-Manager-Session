@@ -234,6 +234,8 @@ IaMemsTab::IaMemsTab(MainWindow *mainWindow, QWidget *parent)
                 this, &IaMemsTab::onEcuConnected, Qt::QueuedConnection);
         connect(m_mems, &MEMSInterface::disconnected,
                 this, &IaMemsTab::onEcuDisconnected, Qt::QueuedConnection);
+        connect(m_mems, &MEMSInterface::readError,
+                this, &IaMemsTab::onEcuDisconnected, Qt::QueuedConnection);
         connect(m_mems, &MEMSInterface::serialInterfaceDetected,
                 this,
                 [this](const QString &, const QString &, const QString &protocol) {
@@ -761,6 +763,10 @@ void IaMemsTab::onEcuConnected()
 void IaMemsTab::onEcuDisconnected()
 {
     m_connected = false;
+    m_haveInjection = false;
+    m_detectedFamily.clear();
+    m_firmwareIdentifier.clear();
+    m_ecuIdHex.clear();
     if (m_service)
         m_service->setConnected(false);
     updateStatus();
@@ -773,6 +779,7 @@ void IaMemsTab::onInjectionSample(double finalMs,
                                   quint16,
                                   quint8 transientCounter)
 {
+    if (!m_connected || !m_mems || !m_mems->isConnected()) return;
     m_haveInjection = true;
     m_injectionFinalMs = finalMs;
     m_injectionBaseMs = baseMs;
@@ -782,7 +789,7 @@ void IaMemsTab::onInjectionSample(double finalMs,
 
 void IaMemsTab::captureEcuSample()
 {
-    if (!m_mems || !m_service)
+    if (!m_mems || !m_service || !m_connected || !m_mems->isConnected())
         return;
 
     Mems16Na::SessionEvidence na;

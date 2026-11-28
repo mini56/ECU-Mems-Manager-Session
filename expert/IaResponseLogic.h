@@ -368,32 +368,36 @@ inline QString diagnosticAnswer(const QHash<QString, double> &values,
         findings << text6("• Tension batterie cohérente : %1 V.", "• Battery voltage coherent: %1 V.", "• Tensión de batería coherente: %1 V.",
                           "• Tensione batteria coerente: %1 V.", "• Tensão da bateria coerente: %1 V.", "• Batteriespannung plausibel: %1 V.").arg(number(battery, 1));
 
-    if (battery >= 13.5 && battery <= 14.5) {
-        if (dwell > 3.1)
-            findings << text6("• Dwell à surveiller : %1 ms, au-dessus de la plage 1,9–3,1 ms utilisée par MEMS Manager vers 14 V.",
-                              "• Dwell to watch: %1 ms, above the 1.9–3.1 ms range used by MEMS Manager around 14 V.",
-                              "• Dwell a vigilar: %1 ms, por encima del rango 1,9–3,1 ms usado por MEMS Manager cerca de 14 V.",
-                              "• Dwell da controllare: %1 ms, sopra l'intervallo 1,9–3,1 ms usato da MEMS Manager intorno a 14 V.",
-                              "• Dwell a observar: %1 ms, acima da faixa 1,9–3,1 ms usada pelo MEMS Manager perto de 14 V.",
-                              "• Dwell beobachten: %1 ms, über dem von MEMS Manager bei etwa 14 V verwendeten Bereich 1,9–3,1 ms.").arg(number(dwell, 3));
-        else if (dwell < 1.9)
-            findings << text6("• Dwell à surveiller : %1 ms, au-dessous de la plage 1,9–3,1 ms utilisée par MEMS Manager vers 14 V.",
-                              "• Dwell to watch: %1 ms, below the 1.9–3.1 ms range used by MEMS Manager around 14 V.",
-                              "• Dwell a vigilar: %1 ms, por debajo del rango 1,9–3,1 ms usado por MEMS Manager cerca de 14 V.",
-                              "• Dwell da controllare: %1 ms, sotto l'intervallo 1,9–3,1 ms usato da MEMS Manager intorno a 14 V.",
-                              "• Dwell a observar: %1 ms, abaixo da faixa 1,9–3,1 ms usada pelo MEMS Manager perto de 14 V.",
-                              "• Dwell beobachten: %1 ms, unter dem von MEMS Manager bei etwa 14 V verwendeten Bereich 1,9–3,1 ms.").arg(number(dwell, 3));
-        else
-            findings << text6("• Dwell dans la plage surveillée vers 14 V : %1 ms.", "• Dwell within the monitored range around 14 V: %1 ms.",
-                              "• Dwell dentro del rango supervisado cerca de 14 V: %1 ms.", "• Dwell nell'intervallo monitorato intorno a 14 V: %1 ms.",
-                              "• Dwell dentro da faixa monitorada perto de 14 V: %1 ms.", "• Dwell im überwachten Bereich bei etwa 14 V: %1 ms.").arg(number(dwell, 3));
+    // Same indicative limits as the automatic diagnostic panel.
+    if (!values.contains(QStringLiteral("rpm")) || values.value(QStringLiteral("rpm")) <= 0 ||
+        battery < 13.5 || battery > 14.5) {
+        findings << text6("• Temps bobine : %1 ms ; non évalué (moteur tournant et 13,5–14,5 V requis).",
+                          "• Coil dwell: %1 ms; not evaluated (running engine and 13.5–14.5 V required).",
+                          "• Tiempo de bobina: %1 ms; no evaluado (motor en marcha y 13,5–14,5 V requeridos).",
+                          "• Tempo bobina: %1 ms; non valutato (motore in funzione e 13,5–14,5 V richiesti).",
+                          "• Tempo da bobina: %1 ms; não avaliado (motor em funcionamento e 13,5–14,5 V necessários).",
+                          "• Spulenladezeit: %1 ms; nicht bewertet (laufender Motor und 13,5–14,5 V erforderlich).").arg(number(dwell, 3));
+    } else if (dwell > 4.0) {
+        findings << text6("• Temps bobine : %1 ms ; anomalie possible du circuit primaire, à vérifier.",
+                          "• Coil dwell: %1 ms; possible primary circuit anomaly, check required.",
+                          "• Tiempo de bobina: %1 ms; posible anomalía del circuito primario, verificar.",
+                          "• Tempo bobina: %1 ms; possibile anomalia del circuito primario, verificare.",
+                          "• Tempo da bobina: %1 ms; possível anomalia do circuito primário, verificar.",
+                          "• Spulenladezeit: %1 ms; mögliche Störung im Primärkreis, prüfen.").arg(number(dwell, 3));
+    } else if (dwell < 2.0 || dwell > 3.5) {
+        findings << text6("• Temps bobine : %1 ms ; à surveiller, hors plage indicative 2,0–3,5 ms.",
+                          "• Coil dwell: %1 ms; monitor, outside the indicative 2.0–3.5 ms range.",
+                          "• Tiempo de bobina: %1 ms; vigilar, fuera del intervalo indicativo 2,0–3,5 ms.",
+                          "• Tempo bobina: %1 ms; da monitorare, fuori dall'intervallo indicativo 2,0–3,5 ms.",
+                          "• Tempo da bobina: %1 ms; monitorizar, fora da faixa indicativa 2,0–3,5 ms.",
+                          "• Spulenladezeit: %1 ms; beobachten, außerhalb des Richtbereichs 2,0–3,5 ms.").arg(number(dwell, 3));
     } else {
-        findings << text6("• Dwell mesuré : %1 ms ; contrôle automatique 1,9–3,1 ms non appliqué car la batterie n'est pas proche de 14 V.",
-                          "• Measured dwell: %1 ms; the automatic 1.9–3.1 ms check is not applied because battery voltage is not close to 14 V.",
-                          "• Dwell medido: %1 ms; no se aplica el control automático 1,9–3,1 ms porque la batería no está cerca de 14 V.",
-                          "• Dwell misurato: %1 ms; il controllo automatico 1,9–3,1 ms non viene applicato perché la batteria non è vicina a 14 V.",
-                          "• Dwell medido: %1 ms; o controle automático 1,9–3,1 ms não é aplicado porque a bateria não está próxima de 14 V.",
-                          "• Gemessener Dwell: %1 ms; die automatische Prüfung 1,9–3,1 ms wird nicht angewendet, da die Batteriespannung nicht nahe 14 V liegt.").arg(number(dwell, 3));
+        findings << text6("• Temps bobine : %1 ms ; dans la plage indicative 2,0–3,5 ms.",
+                          "• Coil dwell: %1 ms; within the indicative 2.0–3.5 ms range.",
+                          "• Tiempo de bobina: %1 ms; dentro del intervalo indicativo 2,0–3,5 ms.",
+                          "• Tempo bobina: %1 ms; nell'intervallo indicativo 2,0–3,5 ms.",
+                          "• Tempo da bobina: %1 ms; dentro da faixa indicativa 2,0–3,5 ms.",
+                          "• Spulenladezeit: %1 ms; im Richtbereich 2,0–3,5 ms.").arg(number(dwell, 3));
     }
 
     if (values.value(QStringLiteral("lambda_fault_active")) != 0.0)

@@ -235,7 +235,7 @@ int main(int argc, char **argv)
 
     const QString diagnostic = IaResponseLogic::diagnosticAnswer(values, true);
     ok &= require(diagnostic.contains(QStringLiteral("3.252 ms")), "diagnostic dwell value");
-    ok &= require(diagnostic.contains(QStringLiteral("au-dessus")), "diagnostic dwell warning");
+    ok &= require(diagnostic.contains(QStringLiteral("dans la plage indicative 2,0–3,5 ms")), "diagnostic dwell uses user-approved range");
     ok &= require(!diagnostic.contains(QStringLiteral("pas assez d'éléments")), "diagnostic is actionable");
 
     const QDateTime testTime(QDate(2026, 8, 25), QTime(13, 42, 17), Qt::LocalTime);
