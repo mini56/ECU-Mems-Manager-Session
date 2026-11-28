@@ -120,7 +120,7 @@ signals:
     void failedToConnect(QString dev);
     void interfaceThreadReady();
     void notConnected();
-    void gotEcuId(uint8_t* id_buffer);
+    void gotEcuId(QByteArray id);
     void errorSendingCommand();
     void actuatorTestReply(bool coil,bool received,int reply,QString firmware);
     // 1 complete/restored, 2 cancelled/restored, 3 refused, 4 restoration unconfirmed, 5 start failed/restored.

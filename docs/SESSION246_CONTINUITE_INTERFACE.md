@@ -13,3 +13,6 @@ Workflow 246 préparé sur la branche existante. Aucun Setup, index, publication
 
 ## Résultat 245
 Run 46199073674 rouge : erreur C2065 settingspage.cpp:201, overrideTitle déclaré dans un bloc trop étroit. Déclaration déplacée dans la portée commune du rendu, sans changement de logique. Nouvelle compilation dans 246 avec les corrections cumulées ; aucun Setup ni index. Pas de run parallèle.
+
+## Transmission de l'identité ECU
+Le signal inter-thread transmettait un pointeur vers quatre octets réutilisables du worker. Remplacement par QByteArray possédant sa copie, connexion typée Qt et contrôle de longueur avant lecture. Même contenu d'identification, aucune modification de commande ou de DLL. Le lot 245 est isolé sur son commit corrigé et continue sa compilation ; ces changements appartiennent au 246 non lancé.

@@ -61,7 +61,7 @@ public slots:
     void onFailedToConnect(QString dev);
     void onInterfaceThreadReady();
     void onNotConnected();
-    void onEcuIdReceived(uint8_t *id);
+    void onEcuIdReceived(QByteArray id);
     void onProtocolResponse(quint8 command, QByteArray response);
 
     void LambdaMaxOnce();

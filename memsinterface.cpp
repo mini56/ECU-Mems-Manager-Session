@@ -214,7 +214,7 @@ bool MEMSInterface::openRoscoTransport()
     m_naSession.rx({0xD0,m_d0_response_buffer[0],m_d0_response_buffer[1],
                    m_d0_response_buffer[2],m_d0_response_buffer[3]});
     m_naSession.finish();
-    emit gotEcuId(m_d0_response_buffer);
+    emit gotEcuId(QByteArray(reinterpret_cast<const char*>(m_d0_response_buffer),4));
   }
   return status;
 }

@@ -301,7 +301,7 @@ m_mems(0), m_diagnosticPanel(0), m_options(0), m_pleaseWaitBox(0), m_helpViewerD
   connect(m_mems, SIGNAL(failedToConnect(QString)), this, SLOT(onFailedToConnect(QString)));
   connect(m_mems, SIGNAL(interfaceThreadReady()), this, SLOT(onInterfaceThreadReady()));
   connect(m_mems, SIGNAL(notConnected()), this, SLOT(onNotConnected()));
-  connect(m_mems, SIGNAL(gotEcuId(uint8_t *)), this, SLOT(onEcuIdReceived(uint8_t *)));
+  connect(m_mems, &MEMSInterface::gotEcuId, this, &MainWindow::onEcuIdReceived);
   connect(m_mems, &MEMSInterface::ecuIdentityDetected, this,
           [this](const QString &identity) {
               EcuCommunicationLog::identify(identity);
@@ -973,22 +973,23 @@ void MainWindow::onInterfaceThreadReady()
     emit requestToStartPolling();
 }
 
-void MainWindow::onEcuIdReceived(uint8_t* id)
+void MainWindow::onEcuIdReceived(QByteArray id)
 {
+  if(id.size()!=4)return;
   char idString[20];
 
-  sprintf(idString, "ID ECU : %02X %02X %02X %02X", id[0], id[1], id[2], id[3]);
+  sprintf(idString, "ID ECU : %02X %02X %02X %02X", unsigned(quint8(id.at(0))), unsigned(quint8(id.at(1))), unsigned(quint8(id.at(2))), unsigned(quint8(id.at(3))));
   m_ui->m_ecuIdLabel->setText(QString(idString));
-  if(id) {
-    const QString hexId=QString::fromLatin1(QByteArray((const char*)id,4).toHex().toUpper());
+  {
+    const QString hexId=QString::fromLatin1(id.toHex().toUpper());
     // This exact AANM identifier is documented on the tested MEMS 1.6 ECU.
     // Do not invent a subtype for other historical ROSCO IDs.
     EcuCommunicationLog::identify(
         hexId==QStringLiteral("41414E4D")
             ?QStringLiteral("MEMS-1.6"):QStringLiteral("MEMS-1.3-1.6"),hexId);
   }
-  if (m_diagnosticPanel && id)
-    m_diagnosticPanel->setEcuId(QByteArray(reinterpret_cast<const char*>(id), 4));
+  if (m_diagnosticPanel)
+    m_diagnosticPanel->setEcuId(id);
 }
 
 /**
