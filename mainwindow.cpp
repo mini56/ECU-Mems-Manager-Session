@@ -1160,6 +1160,13 @@ void MainWindow::onDataReady()
     m_ui->m_short_term_correction->setProperty("sessionCorrectionHistorical",false);
     m_ui->m_short_term_correction->setProperty("sessionCorrectionValue",QVariant());
     m_ui->m_short_term_correction->setProperty("session219Unit",QStringLiteral("--"));
+    m_ui->m_revCounter->setProperty("session220Unavailable",!values.contains(QStringLiteral("rpm")));
+    m_ui->m_mapGauge->setProperty("session220Unavailable",!values.contains(QStringLiteral("map_kpa")));
+    m_ui->m_battery->setProperty("session220Unavailable",!values.contains(QStringLiteral("battery_v")));
+    m_ui->m_lambda_voltage->setProperty("session220Unavailable",!values.contains(QStringLiteral("lambda_mv")));
+    m_ui->m_throttle_pos->setProperty("session220Unavailable",true);
+    m_ui->m_idle_position->setProperty("session220Unavailable",true);
+    m_ui->m_ignition_advance->setProperty("session220Unavailable",true);
     m_ui->m_waterTempGauge->setProperty("session220Unavailable",!values.contains(QStringLiteral("coolant_c")));
     m_ui->m_airTempGauge->setProperty("session220Unavailable",!values.contains(QStringLiteral("intake_c")));
     restoreNaPages();
@@ -1179,6 +1186,12 @@ void MainWindow::onDataReady()
       m_ui->m_mapGauge->setValue(values.value(QStringLiteral("map_kpa")).toDouble());
     if (values.contains(QStringLiteral("battery_v")))
       m_ui->m_battery->setValue(values.value(QStringLiteral("battery_v")).toDouble());
+    if (values.contains(QStringLiteral("lambda_mv")))
+    {
+      const double mv=values.value(QStringLiteral("lambda_mv")).toDouble();
+      m_ui->m_lambda_voltage->setValue(mv);
+      m_ui->e_lambda->setValue(mv);
+    }
     if (values.contains(QStringLiteral("coolant_c")))
     {
       double c=values.value(QStringLiteral("coolant_c")).toDouble();
@@ -1205,6 +1218,12 @@ void MainWindow::onDataReady()
     m_naFaultHistoryIdentity=naIdentity;
   }
   const bool measurementValid=!naIdentified||naEvidence.ready();
+  // Restore the ordinary-family gauge paths on return from a structured session.
+  for(QObject *g:{static_cast<QObject*>(m_ui->m_revCounter),static_cast<QObject*>(m_ui->m_mapGauge),
+                  static_cast<QObject*>(m_ui->m_battery),static_cast<QObject*>(m_ui->m_lambda_voltage),
+                  static_cast<QObject*>(m_ui->m_throttle_pos),static_cast<QObject*>(m_ui->m_idle_position),
+                  static_cast<QObject*>(m_ui->m_ignition_advance)})
+      g->setProperty("session220Unavailable",false);
   const auto lambdaReading=Mems219::correctionReading(naEvidence,true);
   const bool lambdaAvailable=Mems219::correctionDisplayable(lambdaReading);
   const bool lambdaHistorical=lambdaReading.kind==Mems219::CorrectionKind::Historical;
@@ -1494,7 +1513,7 @@ void MainWindow::onDataReady()
  m_ui->m_idlespeeddev_2->setText(QString::number(data->idle_error));
  m_ui->m_ignadvanceoffset_2->setText(QString::number(data->ignition_advance_offset));
  m_ui->m_ignadvance_2->setText(QString::number(data->ignition_advance));
- m_ui->m_ignition_advance->setValue(data->ignition_advance);
+ // The raw frame field above must not overwrite the degree-valued gauge.
  m_ui->m_coiltime_2->setText(QString::number(data->coil_time));
  m_ui->m_uk6_2->setText(QString::number(data->uk3));
  m_ui->m_uk7_2->setText(QString::number(data->uk4));
