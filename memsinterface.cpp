@@ -1057,7 +1057,10 @@ void MEMSInterface::sendRoscoReadCommand(quint8 command)
   COMMTIMEOUTS oldTimeouts;
   COMMTIMEOUTS timeouts;
   if (!GetCommTimeouts(h, &oldTimeouts))
-    memset(&oldTimeouts, 0, sizeof(oldTimeouts));
+  {
+    emit errorSendingCommand();
+    return;
+  }
 
   memset(&timeouts, 0, sizeof(timeouts));
   timeouts.ReadIntervalTimeout = 20;
@@ -1065,7 +1068,11 @@ void MEMSInterface::sendRoscoReadCommand(quint8 command)
   timeouts.ReadTotalTimeoutMultiplier = 5;
   timeouts.WriteTotalTimeoutConstant = 120;
   timeouts.WriteTotalTimeoutMultiplier = 5;
-  SetCommTimeouts(h, &timeouts);
+  if (!SetCommTimeouts(h, &timeouts))
+  {
+    emit errorSendingCommand();
+    return;
+  }
 
   PurgeComm(h, PURGE_RXCLEAR);
 
@@ -1094,14 +1101,19 @@ void MEMSInterface::sendRoscoReadCommand(quint8 command)
       response.append(char(b));
       timer.restart();
     }
-    else
-    {
-      // Do not dispatch queued serial operations in the middle of D1.
-      if (command != 0xD1u) QCoreApplication::processEvents();
-    }
+    // No nested serial requests during any identification/status read.
+    // Cancellation remains available through the atomic flags above.
+    // The normal service loop dispatches queued requests after this transaction.
   }
 
-  SetCommTimeouts(h, &oldTimeouts);
+  if (!SetCommTimeouts(h, &oldTimeouts))
+  {
+    // The original polling timings could not be restored. Do not continue
+    // silently with the temporary read configuration.
+    m_stopPolling=true;
+    emit errorSendingCommand();
+    return;
+  }
 
   // Remove only the extra cable-local echo. Preserve the ECU response
   // (command echo + payload) for D1, D2 and F0 and the existing test page.
