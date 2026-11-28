@@ -47,9 +47,10 @@ inline QString diagnosticDtc2Text(const Mems16Na::SessionEvidence *s,unsigned le
     return out.join(QStringLiteral(" ; "));
 }
 inline QString text(const Mems16Na::SessionEvidence *s,int group) {
-    if(!s||s->firmwareName().empty())return I18n::text(29002);
+    if(!s)return I18n::text(29048);
     const auto r=s->extendedDtc(group);const auto f=s->firmwareName().c_str();
     if(r.status==Status::Missing)return I18n::text(29048);
+    if(s->firmwareName().empty())return I18n::text(29002);
     if(r.status==Status::NotUsed)return I18n::text(29001);
     QStringList out;
     if(r.status==Status::Decoded&&!r.faults&&!r.indicators)out<<I18n::text(29003);
@@ -62,7 +63,11 @@ inline QString text(const Mems16Na::SessionEvidence *s,int group) {
     return out.join(QStringLiteral(" ; "));
 }
 inline QString raw(const Mems16Na::SessionEvidence *s,int group,unsigned historical) {
-    if(!s||s->firmwareName().empty())return QString::number(historical);
-    return rawText(s->extendedDtc(group));
+    // Prefer actual frame bytes, even when no firmware name was obtained.
+    // Preserve the anonymous historical DLL fallback; text() marks missing evidence.
+    if(!s)return QString::number(historical);
+    const auto r=s->extendedDtc(group);
+    if(r.status==Status::Missing&&s->firmwareName().empty())return QString::number(historical);
+    return rawText(r);
 }
 }

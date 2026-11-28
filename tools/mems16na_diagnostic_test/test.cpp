@@ -257,6 +257,25 @@ int main(int argc,char **argv) {
         if(table->item(row,0)->text()==QStringLiteral("DTC 2"))
             CHECK(table->item(row,1)->text()==QStringLiteral("--"));
     d.dtc2=0;panel.endNaSession();
+    // Anonymous ordinary frames: raw evidence wins over the historical DLL fallback.
+    SessionEvidence anonymous;
+    auto anonFrame=b19;anonFrame[14]=37;
+    anonymous.setExtended80(a19);anonymous.setExtended7d(anonFrame);
+    d.dtc3=99;
+    auto checkDtc3=[&](const QString &raw,int explanation){
+        for(int row=0;row<table->rowCount();++row)
+            if(table->item(row,0)->text()==QStringLiteral("DTC 3"))
+                return table->item(row,1)->text()==raw &&
+                    table->item(row,2)->text()==I18n::text(6849) &&
+                    table->item(row,3)->text()==I18n::text(explanation) &&
+                    report->toPlainText().contains(QStringLiteral("DTC 3 | ")+raw+
+                        QStringLiteral(" | ")+I18n::text(6849)+QStringLiteral(" | ")+I18n::text(explanation));
+        return false;
+    };
+    panel.updateData(&d,&anonymous);CHECK(checkDtc3(QStringLiteral("37"),29002));
+    anonymous.discardPair();
+    panel.updateData(&d,&anonymous);CHECK(checkDtc3(QStringLiteral("99"),29048));
+    d.dtc3=0;panel.endNaSession();
     // Real SummaryTab widget: both themes, all six languages, target widths.
     for(const char *lang:{"fr","en","de","es","it","pt"}) {
         CHECK(I18n::load(QString::fromLatin1(lang)));

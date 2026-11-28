@@ -303,7 +303,10 @@ void DiagnosticPanel::rebuild(const mems_data &d)
         if(r.status==MemsExtendedDtc::Status::Missing||r.status==MemsExtendedDtc::Status::Unverified)incomplete=true;
         const unsigned legacy=group==2?d.dtc2:group==3?d.dtc3:group==4?d.dtc4:d.dtc5;
         addCheck(QStringLiteral("DTC %1").arg(group),MemsExtendedDtc::raw(&m_naEvidence,group,legacy),
-            r.faults?I18n::text(29051):I18n::text(6841),MemsExtendedDtc::text(&m_naEvidence,group));
+            r.faults?I18n::text(29051):
+                (r.status==MemsExtendedDtc::Status::Missing||r.status==MemsExtendedDtc::Status::Unverified)
+                    ?I18n::text(6849):I18n::text(6841),
+            MemsExtendedDtc::text(&m_naEvidence,group));
         // DTC2/10 and DTC3/01 are the same stored synchronization fault on KBHBG009.
         const unsigned duplicate=(group==3&&knownDtc2&&(fault2&0x10))?1u:0u;
         if(group!=2&&(r.faults&~duplicate))++issues;
@@ -546,18 +549,18 @@ QString DiagnosticPanel::buildReport() const
     text += I18n::text(6880) /* EN: Date : %1  */.arg(QDateTime::currentDateTime().toString("dd/MM/yyyy hh:mm:ss"));
     if (!m_ecuId.isEmpty()) text += I18n::text(6881) /* EN: Identification : %1  */.arg(QString::fromLatin1(m_ecuId.toHex(' ').toUpper()));
     text += I18n::text(6882) /* EN: DTC : %1 %2 %3  */.arg(hexByte(d.dtc0), hexByte(d.dtc1), hexByte(d.dtc2));
-    text+=QStringLiteral("\nDTC 2 : ")+MemsExtendedDtc::diagnosticDtc2Text(&m_naEvidence,d.dtc2);
+    // Export the same displayed raw value, availability, and interpretation.
     for(int row=0;row<m_checks->rowCount();++row){
         const QString title=m_checks->item(row,0)->text();
         if(title!=I18n::text(2972901)&&title!=I18n::text(2972903)&&title!=I18n::text(2974101)&&title!=I18n::text(2974102)
-           &&title!=I18n::text(6845)&&title!=I18n::text(6838))continue;
+           &&title!=I18n::text(6845)&&title!=I18n::text(6838)
+           &&title!=QStringLiteral("DTC 2")&&title!=QStringLiteral("DTC 3")
+           &&title!=QStringLiteral("DTC 4")&&title!=QStringLiteral("DTC 5"))continue;
         QStringList fields;
         for(int col=0;col<4;++col)fields<<m_checks->item(row,col)->text();
         text+=QStringLiteral("\n")+fields.join(QStringLiteral(" | "));
     }
-    for(int group=3;group<=5;++group)
-        text+=QStringLiteral("\nDTC %1 : ").arg(group)+MemsExtendedDtc::text(&m_naEvidence,group);
-    const int raw7d1415 = LegacyHotIdle::raw(d.idle_error2,d.uk10);
+     const int raw7d1415 = LegacyHotIdle::raw(d.idle_error2,d.uk10);
     const int hotIdleCorrection = LegacyHotIdle::adjustment(d.idle_hot);
     const int hotIdleErrorCorrected = LegacyHotIdle::corrected(raw7d1415,d.idle_hot);
     text += I18n::text(6883) /* EN: Temps coil=%1 ms  */.arg(static_cast<double>(d.coil_time) * 0.002, 0, 'f', 2);
