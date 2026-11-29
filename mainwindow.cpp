@@ -1184,8 +1184,12 @@ void MainWindow::setAdjustmentsEnabled(bool enabled)
 
 static void setPartialLamp(QLedIndicator *led,MemsPartial::Lamp state);
 static void updateSettingsStateIndicators(QWidget *window,MemsPartial::Lamp iacMinimum=MemsPartial::Lamp::Unknown,
-                                         MemsPartial::Lamp lambdaValid=MemsPartial::Lamp::Unknown)
+                                         MemsPartial::Lamp lambdaValid=MemsPartial::Lamp::Unknown,
+                                         MemsPartial::Lamp idle=MemsPartial::Lamp::Unknown,
+                                         MemsPartial::Lamp closedLoop=MemsPartial::Lamp::Unknown)
 {
+  if(auto *led=window->findChild<QLedIndicator*>(QStringLiteral("idleswitch_led")))setPartialLamp(led,idle);
+  if(auto *led=window->findChild<QLedIndicator*>(QStringLiteral("closedloop_led")))setPartialLamp(led,closedLoop);
   if(auto *led=window->findChild<QLedIndicator*>(QStringLiteral("settingsIacMinimumLed")))setPartialLamp(led,iacMinimum);
   if(auto *led=window->findChild<QLedIndicator*>(QStringLiteral("settingsLambdaValidLed")))setPartialLamp(led,lambdaValid);
 }
@@ -1588,7 +1592,9 @@ void MainWindow::onDataReady()
       Mems217::present(settingsFrame7d,9)&&settingsFrame7d.bytes[9]<=1;
   updateSettingsStateIndicators(this,
       settingsIacKnown?(settingsFrame80.bytes[18]==0?SettingsLamp::On:SettingsLamp::Off):SettingsLamp::Unknown,
-      settingsLambdaKnown?(settingsFrame7d.bytes[9]==1?SettingsLamp::On:SettingsLamp::Off):SettingsLamp::Unknown);
+      settingsLambdaKnown?(settingsFrame7d.bytes[9]==1?SettingsLamp::On:SettingsLamp::Off):SettingsLamp::Unknown,
+      measurementValid?(data->idle_switch==0?SettingsLamp::On:SettingsLamp::Off):SettingsLamp::Unknown,
+      measurementValid?(data->closed_loop!=0?SettingsLamp::On:SettingsLamp::Off):SettingsLamp::Unknown);
   // The header explains the active decoding without sending a new command.
   if(m_mems->ecuFamily()==MemsEcuFamily::Rosco13_16) {
     if(!m_naIdentityTipActive) {
@@ -1769,22 +1775,18 @@ void MainWindow::onDataReady()
     if ((data->idle_switch)!= 0)
     {
       m_ui->m_idleSwitchLed->setChecked(false);
-	  m_ui->idleswitch_led->setChecked(false);
     }
     else
     {
       m_ui->m_idleSwitchLed->setChecked(true);
-	  m_ui->idleswitch_led->setChecked(true);
     }
     if ((data->closed_loop)!= 0)
     {
       m_ui->m_closedLoopLed->setChecked(true);
-      m_ui->closedloop_led->setChecked(true);
     }
     else
     {
       m_ui->m_closedLoopLed->setChecked(false);
-      m_ui->closedloop_led->setChecked(false);
     }
  /* m_ui->rpm_lcd->display(data->engine_rpm);
  m_ui->watertemp_lcd->display(data->coolant_temp);

@@ -488,7 +488,7 @@ static void rebuildAdjustArea(QWidget *page,QFrame *adjust)
     grid->setContentsMargins(0,0,0,0);
     grid->setHorizontalSpacing(10);
     grid->setVerticalSpacing(4);
-    grid->setColumnStretch(0,0);
+    grid->setColumnStretch(0,1);
     grid->setColumnStretch(1,0);
     grid->setColumnStretch(2,0);
     grid->setColumnStretch(3,0);
@@ -513,8 +513,9 @@ static void rebuildAdjustArea(QWidget *page,QFrame *adjust)
             rows[row].label->setProperty("helpBubbleNoIcon",true);
             rows[row].label->setParent(form);
             rows[row].label->setMinimumWidth(210);
-            rows[row].label->setMaximumWidth(240);
-            rows[row].label->setAlignment(Qt::AlignRight|Qt::AlignVCenter);
+            rows[row].label->setMaximumWidth(QWIDGETSIZE_MAX);
+            rows[row].label->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Preferred);
+            rows[row].label->setAlignment(Qt::AlignLeft|Qt::AlignVCenter);
             rows[row].label->setStyleSheet(QStringLiteral("color:#e6ecef;background:transparent;border:0;"));
             rows[row].label->show();
             grid->addWidget(rows[row].label,row,0);
@@ -554,17 +555,14 @@ static void rebuildAdjustArea(QWidget *page,QFrame *adjust)
 
     QHBoxLayout *formCenter=new QHBoxLayout;
     formCenter->setContentsMargins(0,0,0,0);
-    formCenter->addStretch(1);
-    formCenter->addWidget(form,0,Qt::AlignHCenter);
-    formCenter->addStretch(1);
+    formCenter->addWidget(form,1);
     layout->addLayout(formCenter,1);
 
     QHBoxLayout *resets=new QHBoxLayout;
     resets->setContentsMargins(0,0,0,0);
-    resets->addStretch(1);
     if (auto *save = page->findChild<QPushButton*>(QStringLiteral("m_saveAdjustmentsButton"))) {
         save->setParent(adjust);
-        resets->addWidget(save);
+        resets->addWidget(save,1);
         save->show();
     }
     if(resetAdj) {
@@ -572,16 +570,15 @@ static void rebuildAdjustArea(QWidget *page,QFrame *adjust)
         resetAdj->setMinimumHeight(36);
         resetAdj->setMaximumHeight(42);
         resetAdj->show();
-        resets->addWidget(resetAdj);
+        resets->addWidget(resetAdj,1);
     }
     if(resetEcu) {
         resetEcu->setParent(adjust);
         resetEcu->setMinimumHeight(36);
         resetEcu->setMaximumHeight(42);
         resetEcu->show();
-        resets->addWidget(resetEcu);
+        resets->addWidget(resetEcu,1);
     }
-    resets->addStretch(1);
     layout->addLayout(resets);
 
     adjust->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Preferred);
@@ -693,23 +690,23 @@ static void compactAdjustForm(QWidget *page,QFrame *adjust)
         for(QPushButton *button:buttons) {
             button->setMinimumWidth(64);
             button->setMaximumWidth(142);
-            button->setMinimumHeight(36);
-            button->setMaximumHeight(42);
+            button->setMinimumHeight(28);
+            button->setMaximumHeight(32);
         }
 
         const QList<QLCDNumber*> lcds=form->findChildren<QLCDNumber*>();
         for(QLCDNumber *lcd:lcds) {
-            lcd->setMinimumHeight(32);
-            lcd->setMaximumHeight(32);
+            lcd->setMinimumHeight(28);
+            lcd->setMaximumHeight(28);
         }
 
         const QList<QLabel*> labels=form->findChildren<QLabel*>();
         for(QLabel *label:labels) {
-            label->setMinimumHeight(30);
+            label->setMinimumHeight(28);
             label->setMaximumHeight(42);
             if(label->minimumWidth()>=200) {
                 label->setMinimumWidth(120);
-                label->setMaximumWidth(215);
+                label->setMaximumWidth(QWIDGETSIZE_MAX);
                 label->setWordWrap(true);
             }
         }
@@ -717,10 +714,10 @@ static void compactAdjustForm(QWidget *page,QFrame *adjust)
 
     const QList<QPushButton*> resetButtons=adjust->findChildren<QPushButton*>(QString(),Qt::FindDirectChildrenOnly);
     for(QPushButton *button:resetButtons) {
-        button->setMinimumHeight(36);
-        button->setMaximumHeight(42);
-        button->setMinimumWidth(0);
-        button->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Fixed);
+        button->setMinimumHeight(30);
+        button->setMaximumHeight(36);
+        button->setMinimumWidth(1);
+        button->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);
         button->setMaximumWidth(QWIDGETSIZE_MAX);
     }
 
@@ -924,6 +921,7 @@ static void buildSettingsScaffold(QMainWindow *window)
     QGridLayout *sg=new QGridLayout;sg->setHorizontalSpacing(8);sg->setVerticalSpacing(5);
     QLabel *idleTxt=new QLabel(I18n::text(2015),states);QLabel *loopTxt=new QLabel(I18n::text(2014),states);
     for(QLabel *label:{idleTxt,loopTxt}){label->setWordWrap(true);label->setMinimumWidth(1);label->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Preferred);}
+    for(QWidget *led:{idleLed,loopLed})if(led){led->setProperty("session261Unavailable",true);led->setAttribute(Qt::WA_TransparentForMouseEvents,true);led->setFocusPolicy(Qt::NoFocus);}
     if(idleLed){idleLed->setParent(states);idleLed->setFixedSize(26,26);idleLed->show();sg->addWidget(idleLed,0,0);}sg->addWidget(idleTxt,0,1);
     if(loopLed){loopLed->setParent(states);loopLed->setFixedSize(26,26);loopLed->show();sg->addWidget(loopLed,1,0);}sg->addWidget(loopTxt,1,1);sg->setColumnStretch(0,0);sg->setColumnStretch(1,1);
     for(int i=0;i<2;++i){

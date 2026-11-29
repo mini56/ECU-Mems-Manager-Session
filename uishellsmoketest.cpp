@@ -183,11 +183,16 @@ bool verifyInstrumentLayout224(MainWindow &window)
                         QStringLiteral("Settings blocks not centered/symmetric"));
                 require(settings->rect().contains(a)&&settings->rect().contains(b)&&settings->rect().contains(c),
                         QStringLiteral("Settings block clipped"));
+                for(const char *name:{"m_saveAdjustmentsButton","m_resetAdjustmentsButton","m_resetECUButton"}){
+                    auto *button=middle->findChild<QPushButton*>(QString::fromLatin1(name));
+                    require(button&&button->isVisibleTo(&window)&&!button->isEnabled()&&button->width()>0&&button->height()>0&&b.contains(rect(button)),QStringLiteral("Settings reset/save control missing or clipped: ")+QString::fromLatin1(name));
+                    if(button)require(button->fontMetrics().horizontalAdvance(button->text())+8<=button->contentsRect().width(),QStringLiteral("Settings button label clipped: ")+QString::fromLatin1(name));
+                }
                 int lastBottom=-1;
                 for(const char *name:{"idleswitch_led","closedloop_led","settingsIacMinimumLed","settingsLambdaValidLed"}){
                     auto *led=left->findChild<QWidget*>(QString::fromLatin1(name));
                     require(led&&led->isVisibleTo(&window),QStringLiteral("Settings state missing: ")+QString::fromLatin1(name));
-                    if(led&&(QByteArray(name)=="settingsIacMinimumLed"||QByteArray(name)=="settingsLambdaValidLed"))
+                    if(led)
                         require(led->property("session261Unavailable").toBool(),QStringLiteral("Unmeasured offline state marked available: ")+QString::fromLatin1(name));
                     if(led){const QRect lr=rect(led);require(a.contains(lr)&&lr.top()>lastBottom,QStringLiteral("Settings state clipped or overlapping: ")+QString::fromLatin1(name));lastBottom=lr.bottom();}
                 }
