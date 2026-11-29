@@ -18,3 +18,11 @@ for lang in ('fr','en','de','es','it','pt'):
     for id in (7913,7914,7915):
         assert j[str(id)].count('%1')==1 and '%2' not in j[str(id)]
 print('INJECTION_PRESENTATION_CONTRACT_OK')
+
+worker=(root/'mappedinjection_runtime_part4.inc').read_text(encoding='utf-8')
+analysis=(root/'analysistab_impl_part3.inc').read_text(encoding='utf-8')
+assert 'quint16 transientRaw=0,baseRaw=0,stateRaw=0' in worker
+assert 'stateRaw=counter;' in worker
+assert 'profile.counterPolicy!=InjectionCounterPolicy::IncrementEvent||havePreviousCounter' in worker
+assert 'm_counter->setAvailable(stateKnown)' in dashboard
+assert '(stateKnown?double(transientActive):qQNaN())' in analysis

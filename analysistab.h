@@ -99,8 +99,8 @@ public:
     void appendDiagnosticData(const mems_data *data, const Mems16Na::SessionEvidence *na = nullptr);
     void appendStructuredDiagnosticData(const QVariantMap &values,const QString &family);
     void appendInjectionSample(double finalMs, double baseMs, double transientMs,
-                               quint16 baseRaw, quint16 transientRaw, quint8 transientCounter,
-                               bool transientRawReceived,bool stateReceived);
+                               quint16 baseRaw, quint16 transientRaw, bool transientActive,
+                               bool transientRawReceived,bool stateKnown);
 
 signals:
     void liveSourceRequested(bool injectionMode);

@@ -56,20 +56,19 @@
     while(entered&&m_mappedInjectionRequested.loadAcquire()!=0&&!m_stopPolling&&!m_shutdownThread&&mems_is_connected(&m_memsinfo))
     {
         if(rpmCheckClock.elapsed()>=2000){refreshRpm=true;break;}
-        quint8 counter=0;quint16 transientRaw=0,baseRaw=0;quint8 selected=0xFF;
+        quint8 counter=0;quint16 transientRaw=0,baseRaw=0,stateRaw=0;quint8 selected=0xFF;
         const auto ensureBlock=[&](quint8 block)->bool{if(selected==block)return true;if(!selectMode4Block(&m_memsinfo,block))return false;selected=block;return true;};
         bool sampleOk=true;
-        bool transientActive=false;
+        bool transientActive=false,stateKnown=false;
         if(mems13ConditionalRead)
         {
             // KBE6R003/MGE7R002 only: the firmware tests the complete 16-bit
             // state word at 0x0078 against 0x8000 before applying the biased
             // signed correction.  Keep every read inside this same Mode-4
             // sample cycle; no diagnostic 7D/80 value is mixed into it.
-            quint16 stateRaw=0;
             sampleOk=ensureBlock(quint8(map.transientCounterAddress>>8))&&readMappedWordInBlock(&m_memsinfo,map.transientCounterAddress,selected,&stateRaw);
+            stateKnown=sampleOk;
             transientActive=sampleOk&&stateRaw==0x8000u;
-            counter=transientActive?quint8(1):quint8(0);
             if(sampleOk&&transientActive)sampleOk=ensureBlock(quint8(map.transientSourceAddress>>8))&&readMappedWordInBlock(&m_memsinfo,map.transientSourceAddress,selected,&transientRaw);
         }
         else if(mems19ScheduledRead)
@@ -79,6 +78,8 @@
         else if(!directFinalRead)
         {
             sampleOk=ensureBlock(quint8(map.transientCounterAddress>>8))&&readMappedByteInBlock(&m_memsinfo,map.transientCounterAddress,selected,&counter);
+            stateRaw=counter;
+            stateKnown=sampleOk&&(profile.counterPolicy!=InjectionCounterPolicy::IncrementEvent||havePreviousCounter);
             transientActive=sampleOk&&injectionTransientActive(profile,counter,havePreviousCounter,previousCounter);
             if(sampleOk&&transientActive)sampleOk=ensureBlock(quint8(map.transientSourceAddress>>8))&&readMappedWordInBlock(&m_memsinfo,map.transientSourceAddress,selected,&transientRaw);
         }
@@ -138,7 +139,7 @@
         // Conditional source is not read while inactive; do not label its default zero as a measured word.
         const bool stateReceived=!directFinalRead&&!mems19ScheduledRead;
         const bool transientRawReceived=mems19ScheduledRead||(stateReceived&&transientActive);
-        emit injectionLiveSample(finalMs,baseMs,transientMs,baseRaw,transientRaw,counter,transientActive,transientRawReceived,stateReceived);
+        emit injectionLiveSample(finalMs,baseMs,transientMs,baseRaw,transientRaw,stateRaw,transientActive,transientRawReceived,stateReceived,stateKnown);
         QThread::msleep(8);
     }
 

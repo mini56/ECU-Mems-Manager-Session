@@ -298,11 +298,11 @@ void AnalysisTab::appendStructuredDiagnosticData(const QVariantMap &values,const
 }
 
 void AnalysisTab::appendInjectionSample(double finalMs,double baseMs,double transientMs,
-                                        quint16 baseRaw,quint16 transientRaw,quint8 transientCounter,
-                                        bool transientRawReceived,bool stateReceived)
+                                        quint16 baseRaw,quint16 transientRaw,bool transientActive,
+                                        bool transientRawReceived,bool stateKnown)
 {
     if(m_liveSource!=InjectionLiveSource)return;
-    QVector<double> v;v<<finalMs<<baseMs<<transientMs<<(stateReceived?double(transientCounter):qQNaN())<<double(baseRaw)<<(transientRawReceived?double(transientRaw):qQNaN());appendLiveRow(v);
+    QVector<double> v;v<<finalMs<<baseMs<<transientMs<<(stateKnown?double(transientActive):qQNaN())<<double(baseRaw)<<(transientRawReceived?double(transientRaw):qQNaN());appendLiveRow(v);
 }
 
 void AnalysisTab::appendLiveRow(const QVector<double> &values)

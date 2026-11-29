@@ -17,7 +17,7 @@
   "7912": "Disconnected",
   "7913": "Raw injection base: %1 ticks",
   "7914": "Raw transient source: %1 ticks",
-  "7915": "Transient state: %1",
+  "7915": "Raw counter / state: %1",
   "7916": "Firmware: %1",
   "7917": "Injection readings available — read only",
   "7918": "Live — ECU diagnostics",
