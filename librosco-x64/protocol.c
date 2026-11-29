@@ -443,7 +443,7 @@ bool mems_save_adjustments(mems_info* info)
 
 bool mems_reset_ADJ(mems_info* info)
 {
-    return send_command_with_one_byte_reply(info, MEMS_ResetAdj);
+    return send_command_with_one_byte_reply(info, MEMS_ResetECU);
 }
 
 bool mems_reset_EMI(mems_info* info)
@@ -479,7 +479,7 @@ bool mems_reset_adjustments(mems_info* info)
  */
 bool mems_reset_ECU_leopold(mems_info* info)
 {
-    return send_command_with_one_byte_reply(info, MEMS_ResetECU);
+    return send_command_with_one_byte_reply(info, MEMS_ResetECULeopold);
 }
 
 /* Exact legacy wrappers: existing actuator transport transmits the

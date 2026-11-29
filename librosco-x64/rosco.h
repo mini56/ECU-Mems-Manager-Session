@@ -37,8 +37,9 @@ enum mems_data_command
     MEMS_ClearFaults    = 0xCC,
     MEMS_Heartbeat      = 0xF4,
     MEMS_GetIACPosition = 0xFB,
-    MEMS_ResetAdj       = 0xFA, /* LeopoldG original mems_reset_ADJ */
-    MEMS_ResetECU       = 0xAF, /* LeopoldG original mems_reset_ECU */
+    MEMS_ResetAdj       = 0x0F, /* Manager current public contract */
+    MEMS_ResetECU       = 0xFA, /* Manager current public contract */
+    MEMS_ResetECULeopold = 0xAF, /* distinct historical command */
     MEMS_ResetEMI       = 0x0F, /* LeopoldG original mems_reset_EMI */
     MEMS_Save           = 0x81  /* LeopoldG original mems_Save */
 };

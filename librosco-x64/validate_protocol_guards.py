@@ -8,6 +8,33 @@ header = (root / "rosco.h").read_text(encoding="utf-8")
 definition = (root / "mems_manager_x64.def").read_text(encoding="utf-8")
 
 expected_exports = [
+    "mems_cleanup",
+    "mems_clear_faults",
+    "mems_connect",
+    "mems_disconnect",
+    "mems_get_lib_version",
+    "mems_heartbeat",
+    "mems_init",
+    "mems_init_link",
+    "mems_is_connected",
+    "mems_lock",
+    "mems_move_iac",
+    "mems_openserial",
+    "mems_read",
+    "mems_read_iac_position",
+    "mems_read_raw",
+    "mems_read_serial",
+    "mems_reset_ECU",
+    "mems_reset_adjustments",
+    "mems_send_command",
+    "mems_test_actuator",
+    "mems_unlock",
+    "mems_write_serial",
+    "mems_init_link_kline19",
+    "mems_read_kline19",
+    "mems_command_kline19",
+    "mems_move_iac_kline19",
+    "mems_read_frames",
     "mems_Boost_Valve_Off",
     "mems_Boost_Valve_On",
     "mems_CloseIAC",
@@ -20,50 +47,27 @@ expected_exports = [
     "mems_OpenIAC",
     "mems_Purge_Valve_Off",
     "mems_Purge_Valve_On",
-    "mems_Save",
-    "mems_cleanup",
-    "mems_clear_faults",
-    "mems_connect",
-    "mems_disconnect",
     "mems_fuel_trim_minus",
     "mems_fuel_trim_plus",
-    "mems_get_lib_version",
-    "mems_heartbeat",
     "mems_idle_decay_minus",
     "mems_idle_decay_plus",
     "mems_idle_speed_minus",
     "mems_idle_speed_plus",
     "mems_ignition_advance_minus",
     "mems_ignition_advance_plus",
-    "mems_init",
-    "mems_init_link",
-    "mems_is_connected",
-    "mems_lock",
-    "mems_move_iac",
-    "mems_openserial",
-    "mems_read",
-    "mems_read_iac_position",
-    "mems_read_raw",
-    "mems_read_serial",
+    "mems_Save",
     "mems_reset_ADJ",
-    "mems_reset_ECU",
     "mems_reset_EMI",
-    "mems_send_command",
-    "mems_test_actuator",
-    "mems_unlock",
-    "mems_write_serial",
-    "temperature_value_to_degrees_f"
+    "temperature_value_to_degrees_f",
+    "mems_save",
+    "mems_reset_emi",
+    "mems_reset_ECU_rosco45",
 ]
 expected_extensions = [
-    "mems_reset_adjustments",
     "mems_save_adjustments",
-    "mems_init_link_kline19",
-    "mems_read_kline19",
-    "mems_command_kline19",
-    "mems_move_iac_kline19",
     "mems_fuel_trim_2_plus",
     "mems_fuel_trim_2_minus",
-    "mems_reset_ECU_leopold"
+    "mems_reset_ECU_leopold",
 ]
 
 expected_families = [
@@ -194,7 +198,7 @@ for raw in definition.splitlines():
     if in_exports:
         exports.append(line.split()[0])
 
-if exports != expected_exports + expected_extensions + expected_families + expected_injection + expected_protocol_catalogue + expected_lucas5as + expected_mems19_wakeup + expected_mems2j_session + expected_mems3_session + expected_rc5_session + expected_adapters + expected_auto_session + expected_auto_io + expected_timeouts + ["mems_read_frames", "mems_save", "mems_reset_emi", "mems_reset_ECU_rosco45"]:
+if exports != expected_exports + expected_families + expected_injection + expected_protocol_catalogue + expected_lucas5as + expected_mems19_wakeup + expected_mems2j_session + expected_mems3_session + expected_rc5_session + expected_adapters + expected_auto_session + expected_auto_io + expected_timeouts + expected_extensions:
     raise SystemExit(f"FAIL: changed ABI or missing family/injection/codec exports: {exports}")
 if len(set(exports)) != 153:
     raise SystemExit("FAIL: duplicate or missing symbols in ROSCO DLL")
@@ -205,7 +209,7 @@ required_protocol_guards = [
     "source7d->bytes_in_frame < sizeof(*source7d)",
     "return send_command_with_one_byte_reply(info, MEMS_ClearFaults);",
     "return send_command_with_one_byte_reply(info, MEMS_ResetECU);",
-    "return send_command_with_one_byte_reply(info, MEMS_ResetAdj);",
+    "return send_command_with_one_byte_reply(info, MEMS_ResetECULeopold);",
     "return send_command_with_one_byte_reply(info, MEMS_ResetEMI);",
     "return send_command_with_one_byte_reply(info, MEMS_Save);",
     "return mems_reset_ADJ(info); /* Manager legacy reset ECU: 0xFA */",
@@ -225,8 +229,9 @@ required_commands = {
     "MEMS_ClearFaults": "0xCC",
     "MEMS_Heartbeat": "0xF4",
     "MEMS_GetIACPosition": "0xFB",
-    "MEMS_ResetAdj": "0xFA",
-    "MEMS_ResetECU": "0xAF",
+    "MEMS_ResetAdj": "0x0F",
+    "MEMS_ResetECU": "0xFA",
+    "MEMS_ResetECULeopold": "0xAF",
     "MEMS_ResetEMI": "0x0F",
     "MEMS_Save": "0x81",
     "MEMS_FuelTrim2Plus": "0x7B",
@@ -244,7 +249,7 @@ for name, value in required_commands.items():
         raise SystemExit(f"FAIL historical command changed/missing: {name}={value}")
 
 print("OK: 91 original + 9 Lucas 5AS + 5 MEMS1.9 + 9 native MEMS2J + 9 native MEMS3 + 7 native RC5 + 3 native adapter APIs + 5 auto session APIs + 9 auto I/O APIs + 2 timeout APIs + 1 raw packet API + 3 current Manager aliases = 153 exports")
-assert "mems_reset_ECU_leopold @54" in definition
+assert "mems_reset_ECU_leopold @153" in definition
 print("OK: Manager reset ECU=FA and adjustments=0F, explicit LeopoldG ECU=AF")
 assert exports[54:65] == expected_families
 assert exports[65:71] == expected_injection
@@ -427,53 +432,21 @@ print("OK: full 0x80 and 0x7D frame-length guards present")
 print("OK: truncated 0x7D frame is rejected")
 print("OK: clear/reset/heartbeat return real command result")
 print("OK: original AF/FA/0F/81 reset/save constants and second fuel trim")
-# Session 205 is the ABI authority.  dll-manager's parent application files
-# are older and MUST NOT be presented as a Session 205 compatibility check.
-reference200 = (root / "reference-session205" / "rosco.h").read_text(encoding="utf-8")
-manager_header = reference200
-for name, code in {
-    "MEMS_ResetECU": "0xFA",
-    "MEMS_ResetAdj": "0x0F",
-    "MEMS_ClearFaults": "0xCC",
-    "MEMS_ReqData80": "0x80",
-    "MEMS_ReqData7D": "0x7D",
-}.items():
-    if not re.search(rf"\b{re.escape(name)}\s*=\s*{re.escape(code)}\b", manager_header):
-        raise SystemExit(f"FAIL Session 205 public header: {name} must be {code}")
-
-manager_declarations = set(re.findall(
-    r"\b(?:bool|void|librosco_version|uint8_t|int16_t)\s+(mems_\w+)\s*\(",
-    manager_header))
-historical_declared_only = {"mems_interactive_mode"}
-if not historical_declared_only.issubset(manager_declarations):
-    raise SystemExit("FAIL: Session 205 interactive declaration unexpectedly changed")
-missing = (manager_declarations - historical_declared_only) - set(exports)
-if missing:
-    raise SystemExit(f"FAIL: Session 205 declared linked functions absent: {sorted(missing)}")
-print("OK: 38 linked declarations from actual Session 205 header are exported")
-print("TRACKED: mems_interactive_mode is declared, but not linked or implemented")
-
-# Only call the parent worktree 'Session 205' if it actually matches the
-# exact pinned Session 205 header.  A separate Windows smoke script builds
-# the real Session 205 commit in a throwaway worktree.
-parent_header_path = root.parent / "rosco.h"
-same_header = (parent_header_path.exists() and
-               parent_header_path.read_text(encoding="utf-8").replace("\r\n", "\n") ==
-               reference200.replace("\r\n", "\n"))
-if same_header:
-    session_dispatch = (root.parent / "memsinterface_dispatch.cpp").read_text(encoding="utf-8")
-    for guard in (
-        "MemsProtocolSafety::allowsMutation(ecuFamily(), diagnosticMode(), 0x0Fu)",
-        "MemsProtocolSafety::allowsMutation(ecuFamily(), diagnosticMode(), 0xFAu)",
-        "::mems_reset_adjustments(&m_memsinfo)",
-        "::mems_reset_ECU(&m_memsinfo)",
-    ):
-        if guard not in session_dispatch:
-            raise SystemExit(f"FAIL Session 205 reset dispatch differs: {guard}")
-    print("OK: actual Session 205 dispatcher uses 0F=adjustable and FA=learned")
-else:
-    print("NOTE: parent checkout is NOT Session 205; only the pinned Session 205 header was checked")
-    print("NOTE: run verify_session205_windows.ps1 to test the real Session 205 app")
-
-print("NOTE: static ABI/source checks do not prove a compiled DLL or ECU behavior")
-sys.exit(0)
+# Reference copied directly from the pinned Session 264 source.
+reference_definition = (root / "reference-session264" / "mems_manager_x64.def").read_text(encoding="utf-8")
+reference_header = (root / "reference-session264" / "rosco.h").read_text(encoding="utf-8")
+def entries(s):
+    return [(m.group(1), int(m.group(2))) for m in re.finditer(r"^\s*(\w+)\s+@(\d+)\s*$", s, re.M)]
+actual = entries(definition)
+assert actual[:54] == entries(reference_definition), "Manager 264 ordinal contract changed"
+assert [o for _, o in actual] == list(range(1,154))
+def public_signatures(s):
+    def param(p):
+        p = p.strip()
+        return re.sub(r"\s+", "", p if p == "void" else re.sub(r"\b\w+\s*$", "", p))
+    return {m.group(2): (m.group(1), tuple(param(p) for p in m.group(3).split(",")))
+            for m in re.finditer(r"ROSCO_API\s+(\w+)\s+(\w+)\s*\(([^)]*)\)\s*;",s)}
+actual_sigs=public_signatures(header)
+reference_sigs=public_signatures(reference_header)
+assert all(actual_sigs.get(n)==v for n,v in reference_sigs.items()), "Manager public signatures differ"
+print("OK: Manager 264 reference names/ordinals/signatures; source inspection only")

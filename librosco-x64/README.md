@@ -1,3 +1,7 @@
+## Audit en cours — référence Manager Session 264
+
+Ne pas distribuer ni intégrer cette DLL. 153 exports déclarés, 54 premiers alignés sur Manager 264. Ancienne validation 205 historique, non transposable. Température signée corrigée, contrat ordinal expérimental modifié, pas de compilation. [Journal correctif 4](AUDIT_CORRECTIF_DLL_20261129_LOT4.md).
+
 ## Lot traçage legacy et délais — 149 exports sources, CI à confirmer
 
 [Journal technique](JOURNAL_DEVELOPPEMENT_DLL_TRACE_TIMEOUTS_SESSION205_20261124.md). Dernière validation verte : 133 exports, run 45389288786. Manager 205 inchangé.

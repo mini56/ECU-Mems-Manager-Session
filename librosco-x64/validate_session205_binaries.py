@@ -22,6 +22,7 @@ def read_definition(path):
     return declarations
 
 def check(new_path, manager_path, definition_path):
+    raise SystemExit('OBSOLETE: Session 205 is no longer the ABI authority; use validate_session264_binaries.py with the pinned current executable.')
     dll = PE(new_path)
     app = PE(manager_path)
     expected = read_definition(definition_path)
