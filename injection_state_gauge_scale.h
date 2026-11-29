@@ -15,4 +15,11 @@ inline unsigned injectionStateGaugeMaximum(std::uint16_t raw,
     return required>currentMaximum?required:currentMaximum;
 }
 
+// A received incremental counter needs a previous sample to establish activity.
+// Profiles without a counter retain their existing calculated transient value.
+inline bool injectionTransientGaugeAvailable(bool stateReceived,bool stateKnown)
+{
+    return !stateReceived||stateKnown;
+}
+
 #endif

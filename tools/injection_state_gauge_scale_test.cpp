@@ -18,6 +18,10 @@ int main()
     require(injectionStateGaugeMaximum(0x8000)==40000);
     require(injectionStateGaugeMaximum(0xffff)==80000);
     require(injectionStateGaugeMaximum(0,40000)==40000);
+    require(!injectionTransientGaugeAvailable(true,false));
+    require(injectionTransientGaugeAvailable(true,true));
+    require(injectionTransientGaugeAvailable(false,false));
+    require(injectionTransientGaugeAvailable(false,true));
     unsigned previous=40;
     for(unsigned raw=0;raw<=0xffffu;++raw){
         const unsigned maximum=injectionStateGaugeMaximum(static_cast<std::uint16_t>(raw),previous);

@@ -123,6 +123,17 @@ bool verifySettingsLayout(MainWindow &window)
                     require(label&&label->isVisibleTo(&window)&&!label->wordWrap()&&!label->text().contains(QLatin1Char('\n'))&&b.contains(rect(label)),QStringLiteral("Settings adjustment label not on one line: ")+QString::fromLatin1(name));
                     if(label)require(label->fontMetrics().horizontalAdvance(label->text())+2*label->margin()<=label->contentsRect().width(),QStringLiteral("Settings adjustment label clipped: ")+QString::fromLatin1(name));
                 }
+                for(const char *name:{"m_fuel_trim_plusButton","m_fuel_trim_minusButton",
+                                      "m_idle_decay_plusButton","m_idle_decay_minusButton",
+                                      "m_idle_speed_plusButton","m_idle_speed_minusButton",
+                                      "m_ignition_advance_plusButton","m_ignition_advance_minusButton"}){
+                    auto *button=middle->findChild<QPushButton*>(QString::fromLatin1(name));
+                    require(button&&button->isVisibleTo(&window)&&!button->isEnabled()&&b.contains(rect(button)),QStringLiteral("Settings adjustment control missing or clipped: ")+QString::fromLatin1(name));
+                    if(button){
+                        logSmoke(QStringLiteral("Settings adjustment %1 width=%2 text=%3").arg(QString::fromLatin1(name)).arg(button->width()).arg(button->fontMetrics().horizontalAdvance(button->text())));
+                        require(!button->text().trimmed().isEmpty()&&!button->text().contains(QLatin1Char('\n'))&&button->fontMetrics().horizontalAdvance(button->text())+8<=button->contentsRect().width(),QStringLiteral("Settings adjustment button label clipped: ")+QString::fromLatin1(name));
+                    }
+                }
                 for(const char *name:{"m_saveAdjustmentsButton","m_resetAdjustmentsButton","m_resetECUButton"}){
                     auto *button=middle->findChild<QPushButton*>(QString::fromLatin1(name));
                     require(button&&button->isVisibleTo(&window)&&!button->isEnabled()&&button->width()>0&&button->height()>0&&b.contains(rect(button)),QStringLiteral("Settings reset/save control missing or clipped: ")+QString::fromLatin1(name));

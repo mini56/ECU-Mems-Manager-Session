@@ -54,11 +54,12 @@
         clearCurrentValues(false);resetCounterScale();m_time.clear();m_finalHistory.clear();if(m_history)m_history->setData(m_time,m_finalHistory);
     }
 
-    void appendSample(double finalMs,double baseMs,double transientMs,quint16 baseRaw,quint16 transientRaw,quint16 stateRaw,bool transientRawReceived,bool stateReceived)
+    void appendSample(double finalMs,double baseMs,double transientMs,quint16 baseRaw,quint16 transientRaw,quint16 stateRaw,bool transientRawReceived,bool stateReceived,bool stateKnown)
     {
         m_rawSampleReceived=true;m_transientRawReceived=transientRawReceived;m_stateReceived=stateReceived;
         m_finalValue=finalMs;m_baseValue=baseMs;m_transientValue=transientMs;m_counterValue=stateRaw;m_baseRawValue=baseRaw;m_transientRawValue=transientRaw;
-        for(auto *card:{m_final,m_base,m_transient})card->setAvailable(true);
+        m_final->setAvailable(true);m_base->setAvailable(true);
+        m_transient->setAvailable(injectionTransientGaugeAvailable(stateReceived,stateKnown));
         m_final->setValue(finalMs);m_base->setValue(baseMs);m_transient->setValue(transientMs);
         if(stateReceived){
             const unsigned maximum=injectionStateGaugeMaximum(stateRaw,m_counterMaximum);
@@ -200,7 +201,7 @@ public:
         QObject::connect(m_mems,&MEMSInterface::injectionLiveSample,m_window,[this](double finalMs,double baseMs,double transientMs,quint16 baseRaw,quint16 transientRaw,quint16 stateRaw,bool transientActive,bool transientRawReceived,bool stateReceived,bool stateKnown){
             if(!m_mems->isConnected()||!m_engineRunning)return;
             m_window->setProperty("lastInjectionMs",finalMs);
-            m_dashboard->appendSample(finalMs,baseMs,transientMs,baseRaw,transientRaw,stateRaw,transientRawReceived,stateReceived);
+            m_dashboard->appendSample(finalMs,baseMs,transientMs,baseRaw,transientRaw,stateRaw,transientRawReceived,stateReceived,stateKnown);
             m_analysis->appendInjectionSample(finalMs,baseMs,transientMs,baseRaw,transientRaw,transientActive,transientRawReceived,stateKnown);
         });
         QObject::connect(m_mems,&MEMSInterface::protocolResponse,m_window,[this](quint8 command,const QByteArray &response){
