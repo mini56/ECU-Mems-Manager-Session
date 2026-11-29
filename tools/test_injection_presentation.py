@@ -37,4 +37,5 @@ assert 'm_counter->setRange(0,m_counterMaximum)' in dashboard
 assert 'clearCurrentValues(false);resetCounterScale();m_time.clear();' in dashboard
 assert 'm_counterMaximum=40u;' in dashboard
 assert 'm_transient->setAvailable(injectionTransientGaugeAvailable(stateReceived,stateKnown));' in dashboard
-assert 'm_dashboard->appendSample(finalMs,baseMs,transientMs,baseRaw,transientRaw,stateRaw,transientRawReceived,stateReceived,stateKnown);' in dashboard
+controller=(root/'mappedinjection_runtime_part2.inc').read_text(encoding='utf-8').split('static bool responseMode',1)[1]
+assert 'm_dashboard->appendSample(finalMs,baseMs,transientMs,baseRaw,transientRaw,stateRaw,transientRawReceived,stateReceived,stateKnown);' in controller
