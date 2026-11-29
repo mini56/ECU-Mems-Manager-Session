@@ -590,9 +590,15 @@ void SummaryTab::update2JData(const QVariantMap &values, const QString &family)
     {"rpm_deviation_raw",29155,""},
     {"faults_raw",29148,""}
   };
+    static const Field fieldsPartial[]={
+        {"rpm",29120,"tr/min"},{"coolant_c",29121,"°C"},{"intake_c",29122,"°C"},
+        {"map_kpa",29124,"kPa"},{"battery_v",29126,"V"},{"throttle_deg",29125,"°"},
+        {"lambda_mv",29152,"mV"},{"idle_steps",29130,""},{"coil1_us",29153,"µs"}
+    };
+  const bool partial=family.endsWith(QStringLiteral("80/7D"));
   const bool is3=family==QStringLiteral("MEMS 3");
-  const Field *fields=is3?fields3:fields2J;
-  const int count=is3
+  const Field *fields=partial?fieldsPartial:is3?fields3:fields2J;
+  const int count=partial?int(sizeof(fieldsPartial)/sizeof(fieldsPartial[0])):is3
       ? int(sizeof(fields3)/sizeof(fields3[0]))
       : int(sizeof(fields2J)/sizeof(fields2J[0]));
   const bool refreshColumns=!m_showing2J || m_table0->isRowHidden(12)!=is3;

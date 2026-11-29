@@ -652,6 +652,18 @@ void DiagnosticPanel::rebuildStructured()
     m_checks->setRowCount(0);
     m_status->setText(QStringLiteral("%1 — %2").arg(family).arg(
         QDateTime::currentDateTime().toString(QStringLiteral("dd/MM/yyyy hh:mm:ss"))));
+    if(family.endsWith(QStringLiteral("80/7D"))){
+        m_score->setText(QStringLiteral("Trames partielles 80/7D"));
+        addCheck(QStringLiteral("Calculateur"),family,QStringLiteral("Connecté"),
+                 QStringLiteral("Mesures reçues ; les champs absents ne sont pas évalués."));
+        for(auto it=values.cbegin();it!=values.cend();++it)
+            if(!it.key().startsWith(QLatin1Char('_')))
+                addCheck(it.key(),it.value().toString(),QStringLiteral("Reçu"),QStringLiteral("Trame 80/7D"));
+        addCheck(QStringLiteral("DTC"),QStringLiteral("--"),QStringLiteral("Non évalué"),
+                 QStringLiteral("Pas de conclusion automatique à partir d'une paire partielle."));
+        m_report->setPlainText(buildReport());
+        return;
+    }
     m_score->setText(QStringLiteral("%1 : %2")
          .arg(family==QStringLiteral("MEMS 3")?QStringLiteral("Codes DTC"):
                   QStringLiteral("Bits interprétés"))

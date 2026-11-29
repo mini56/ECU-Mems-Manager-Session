@@ -4,6 +4,7 @@
 #include <QStandardPaths>
 #include "logger.h"
 #include "mems16na_log_schema.h"
+#include "mems_partial_values.h"
 #include <QFileInfo>
 
 /**
@@ -50,7 +51,8 @@ bool Logger::openLog(QString fileName)
   Mems16Na::SessionEvidence na;
   m_mems->getData(&na);
   const auto family=m_mems->ecuFamily();
-  m_recording=family==MemsEcuFamily::Mems2J||family==MemsEcuFamily::Mems3
+  m_recording=na.partialPair()?openStructuredSegment(MemsPartial::logName(family==MemsEcuFamily::Mems19)):
+      family==MemsEcuFamily::Mems2J||family==MemsEcuFamily::Mems3
       ?openStructuredSegment(family==MemsEcuFamily::Mems3?QStringLiteral("MEMS3"):QStringLiteral("MEMS2J"))
       :openSegment(na);
   return m_recording;
@@ -94,6 +96,7 @@ bool Logger::openNaSegment(const Mems16Na::SessionEvidence &na)
 namespace {
 QStringList structuredLogKeys(const QString &family)
 {
+    if(family.endsWith(QStringLiteral("_PARTIAL")))return MemsPartial::keys();
     if(family==QStringLiteral("MEMS3"))
         return QStringLiteral("rpm,coolant_c,oil_c,intake_c,map_kpa,throttle_mv,lambda_feedback_percent,lambda_mv,coil1_us,coil2_us,rpm_deviation_raw,faults_raw").split(QLatin1Char(','));
     return QStringLiteral("rpm,coolant_c,intake_c,oil_c,map_kpa,throttle_deg,battery_v,lambda_feedback_percent,lambda_o2_raw,fuel_raw,idle_steps,idle_target_rpm,idle_offset_raw10,rpm_error,speed_raw,coil1_raw,coil2_raw,injector1_raw,injector2_raw,injector3_raw,injector4_raw,ignition_on,throttle_closed,ac_requested,primary_sync,secondary_sync,closed_loop,cam_raw,faults_raw,DATA_00_RAW,DATA_06_RAW").split(QLatin1Char(','));
@@ -300,6 +303,7 @@ void Logger::logData()
 bool Logger::logData(const mems_data *data,const Mems16Na::SessionEvidence &na)
 {
   if(!m_recording||!data)return true;
+  if(na.partialPair())return logStructuredData(MemsPartial::values(na),MemsPartial::logName(m_mems->ecuFamily()==MemsEcuFamily::Mems19));
   const auto *profile=na.identifiedProfile();
   const QString firmware=profile?QString::fromLatin1(profile->firmware):QString();
   const QString identity=profile?QString::fromStdString(Mems16Na::LogV2::hex(na.identity().data(),na.identity().size())):QString();

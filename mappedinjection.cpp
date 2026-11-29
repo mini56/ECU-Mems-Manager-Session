@@ -1,5 +1,6 @@
 #include "mainwindow.h"
 #include "memsinterface.h"
+#include "mems_partial_values.h"
 #include "ecuidentification.h"
 #include "analysistab.h"
 #include "i18n.h"

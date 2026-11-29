@@ -145,6 +145,10 @@ public:
         }
         return true;
     }
+    bool partialPair() const {
+        return !extended80_.empty() && !extended7d_.empty() &&
+            (extended80_.size()<a_.size() || extended7d_.size()<b_.size());
+    }
     const std::array<std::uint8_t,4>& identity() const { return identity_; }
     const Profile* identifiedProfile() const { return profile_; }
     const std::string& firmwareName() const {return firmware_;}

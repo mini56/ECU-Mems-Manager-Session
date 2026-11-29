@@ -126,7 +126,8 @@ public:
             }else{
                 Mems16Na::SessionEvidence na;
                 const mems_data *data=m_mems->getData(&na);
-                m_analysis->appendDiagnosticData(data,&na);
+                if(na.partialPair())m_analysis->appendStructuredDiagnosticData(MemsPartial::values(na),MemsPartial::name(family==MemsEcuFamily::Mems19));
+                else m_analysis->appendDiagnosticData(data,&na);
             }
             // A dataReady emitted by the normal polling loop is the proof that
             // the first fresh post-Mode-4 diagnostic frame is available.

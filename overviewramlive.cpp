@@ -51,7 +51,15 @@ void initializeOverviewLive(MainWindow *window)
             dwellSource->setProperty("value",available?QVariant(values.value(QStringLiteral("coil1_us")).toDouble()/1000.0):QVariant());
             return;
         }
-        const mems_data *data=mems->getData();
+        Mems16Na::SessionEvidence na;
+        const mems_data *data=mems->getData(&na);
+        if(na.partialPair()){
+            const auto &a=na.extended80();const bool available=a.size()>24;
+            dwellSource->setProperty("sessionGaugeTitle",QString());
+            dwellSource->setProperty("session220Unavailable",!available);
+            dwellSource->setProperty("value",available?QVariant((unsigned(a[23])*256u+a[24])*0.002):QVariant());
+            return;
+        }
         if(!data)return;
         dwellSource->setProperty("sessionGaugeTitle",QString());
         dwellSource->setProperty("session220Unavailable",false);

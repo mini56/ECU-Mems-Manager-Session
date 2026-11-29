@@ -19,16 +19,19 @@ int main(){
     raw.frame7d[0]=14;
     CHECK(evidence.observeRawPair(raw.frame80,28,raw.frame7d,14));
     CHECK(evidence.extended7d().size()==14);
+    CHECK(evidence.partialPair());
     CHECK(!mems_decode_raw_pair(&raw,&data));
     CHECK(data.uk1C==0x88); // Failure leaves caller output unchanged.
     CHECK(!evidence.observeRawPair(raw.frame80,28,raw.frame7d,32));
     CHECK(evidence.extended80().empty() && evidence.extended7d().empty());
+    CHECK(!evidence.partialPair());
     raw.frame80[0]=15; raw.frame7d[0]=14;
     CHECK(evidence.observeRawPair(raw.frame80,15,raw.frame7d,14));
     CHECK(!mems_decode_raw_pair(&raw,&data));
     raw.frame80[0]=255; raw.frame7d[0]=255;
     CHECK(evidence.observeRawPair(raw.frame80,255,raw.frame7d,255));
     CHECK(evidence.extended80().size()==255 && evidence.extended7d().size()==255);
+    CHECK(!evidence.partialPair());
     CHECK(mems_decode_raw_pair(&raw,&data));
     std::cout<<"MEMS_RAW_POLL_DIRECT_EVIDENCE_OK\n";
 }

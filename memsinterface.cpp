@@ -419,14 +419,29 @@ void MEMSInterface::runServiceLoop()
     QElapsedTimer instrumentSampleClock;
     instrumentSampleClock.start();
     // One transport transaction, one raw pair, one legacy decoder.
-    // Short pairs cannot yet be represented by the legacy measurement UI.
+    // Short pairs are kept separate from the legacy full sample.
 #ifdef MEMS_NATIVE_KLINE_19
     mems_raw_frames raw{};
     const bool kline=family==MemsEcuFamily::Mems19;
     const bool rawOk=mems_read_frames(&m_memsinfo,kline,kline&&m_kline19LocalEcho,&raw);
-    const bool readOk=rawOk &&
-        m_naSession.observeRawPair(raw.frame80,raw.frame80[0],raw.frame7d,raw.frame7d[0]) &&
-        mems_decode_raw_pair(&raw,&nextData);
+    const bool observed=rawOk &&
+        m_naSession.observeRawPair(raw.frame80,raw.frame80[0],raw.frame7d,raw.frame7d[0]);
+    if(observed && m_naSession.partialPair()){
+        if(m_instrumentRequest.loadAcquire()!=0 && !finishInstrumentTest(2)){
+            emit readError();
+            break;
+        }
+        m_naSession.observeOrdinaryCoolantFault(raw.frame80[13],QDateTime::currentMSecsSinceEpoch());
+        {
+            QMutexLocker locker(&m_dataMutex);
+            m_naSnapshot=m_naSession;
+        }
+        emit readSuccess();
+        emit dataReady();
+        QCoreApplication::processEvents();
+        continue;
+    }
+    const bool readOk=observed && mems_decode_raw_pair(&raw,&nextData);
 #else
     const bool readOk = mems_read(&m_memsinfo, &nextData);
 #endif

@@ -37,6 +37,7 @@
 #include "ecucommunicationlog.h"
 #include "mems217_passive.h"
 #include "mems219_units.h"
+#include "mems_partial_values.h"
 #include "memscorrection_presentation.h"
 #include "mems220_presentation.h"
 #include "ecupages.h"
@@ -1328,6 +1329,72 @@ void MainWindow::onDataReady()
   }
   Mems16Na::SessionEvidence naEvidence;
   mems_data* data = m_mems->getData(&naEvidence);
+  if(naEvidence.partialPair()){
+    const auto values=MemsPartial::values(naEvidence);
+    const bool kline=m_mems->ecuFamily()==MemsEcuFamily::Mems19;
+    const QString family=MemsPartial::name(kline);
+    restoreNaPages();setDefaultFaultLabels();clearNaIdentityStatus();
+    updateSettingsStateIndicators(this,false,false);
+    updateGaugeTestAvailability(this,true,&naEvidence);
+    updateAdditionalErrors(this,false,nullptr);
+    m_prevFaultMaskValid=false;m_previousStructuredFaultsValid=false;
+    for(QObject *g:{static_cast<QObject*>(m_ui->m_throttle_pos),static_cast<QObject*>(m_ui->m_idle_position),
+        static_cast<QObject*>(m_ui->e_idle_error),static_cast<QObject*>(m_ui->m_short_term_correction),
+        static_cast<QObject*>(m_ui->e_short_term_fuel_trim)}){
+      for(const char *p:{"sessionCorrectionValue","sessionGaugeTitle","sessionGaugeMin","sessionGaugeMax"})
+        g->setProperty(p,QVariant());
+    }
+    auto gauge=[&](auto *g,const char *key,double scale){
+      const QString k=QString::fromLatin1(key);
+      g->setProperty("session220Unavailable",!values.contains(k));
+      if(values.contains(k))g->setValue(values.value(k).toDouble()*scale);
+    };
+    gauge(m_ui->m_revCounter,"rpm",1.0);gauge(m_ui->m_revCounter_exhaust,"rpm",1.0);
+    gauge(m_ui->m_mapGauge,"map_kpa",1.0);gauge(m_ui->m_battery,"battery_v",1.0);
+    gauge(m_ui->m_lambda_voltage,"lambda_mv",1.0);gauge(m_ui->e_lambda,"lambda_mv",1.0);
+    const auto &a=naEvidence.extended80(), &b=naEvidence.extended7d();
+    m_ui->m_throttle_pos->setProperty("session220Unavailable",false);
+    m_ui->m_throttle_pos->setValue(round(a[9]/2.0));
+    gauge(m_ui->m_idle_position,"idle_steps",100.0/IAC_MAXIMUM);
+    auto temperature=[&](auto *g,const char *key){
+      const QString k=QString::fromLatin1(key);
+      g->setProperty("session220Unavailable",!values.contains(k));
+      if(values.contains(k)){const double c=values.value(k).toDouble();
+        g->setValue(m_options->getTemperatureUnits()==Fahrenheit?c*1.8+32.0:c);}
+    };
+    temperature(m_ui->m_waterTempGauge,"coolant_c");temperature(m_ui->m_airTempGauge,"intake_c");
+    for(QObject *g:{static_cast<QObject*>(m_ui->m_ignition_advance),static_cast<QObject*>(m_ui->e_ignition_advance),
+        static_cast<QObject*>(m_ui->e_idle_error),static_cast<QObject*>(m_ui->m_short_term_correction),
+        static_cast<QObject*>(m_ui->e_short_term_fuel_trim)})
+      g->setProperty("session220Unavailable",true);
+    m_ui->e_short_term_fuel_trim->setProperty("session217LambdaUnavailable",true);
+    m_ui->e_short_term_fuel_trim->setProperty("session217LambdaCorrection",false);
+    m_ui->m_long_trim->setText(QStringLiteral("--"));
+    m_ui->e_FuelTrim_lcd->display(QStringLiteral("--"));m_ui->e_IdleDecay_lcd->display(QStringLiteral("--"));
+    m_ui->e_IdleSpeed_lcd->display(QStringLiteral("--"));m_ui->e_IgnitionAdvance_lcd->display(QStringLiteral("--"));
+    for(auto *label:findChildren<QLabel*>()){
+      const QString n=label->objectName();
+      if(n.startsWith(QStringLiteral("r_80_"))||n.startsWith(QStringLiteral("r_7D_")))label->setText(QStringLiteral("--"));
+      if(!(n.startsWith(QStringLiteral("m_80_"))||n.startsWith(QStringLiteral("m_7D_")))||n.size()!=7)continue;
+      bool ok=false;const unsigned off=n.right(2).toUInt(&ok,16);
+      const auto &v=n.startsWith(QStringLiteral("m_80_"))?a:b;
+      if(!ok)continue;
+      const bool wide=n==QStringLiteral("m_80_01")||n==QStringLiteral("m_80_13")||n==QStringLiteral("m_80_17");
+      label->setText(off<v.size()&&(!wide||off+1<v.size())?
+        QString::number(wide?unsigned(v[off])*256u+v[off+1]:unsigned(v[off])):QStringLiteral("--"));
+    }
+    const bool testAllowed=a.size()>25&&a[25]==0;
+    if(testAllowed!=m_actuatorTestsEnabled)setActuatorTestsEnabled(testAllowed);
+    setAdjustmentsEnabled(true);
+    m_summaryTab->update2JData(values,family);
+    if(m_diagnosticPanel)m_diagnosticPanel->update2JData(values,QStringList(),family);
+    IaMemsService::instance()->setStructuredDiagnostic(family,values,m_diagnosticPanel?m_diagnosticPanel->structuredDiagnosticReport():QString());
+    if(!m_logger->logStructuredData(values,MemsPartial::logName(kline))){
+      onStopLogging();
+      QMessageBox::warning(this,I18n::text(7054),I18n::text(7055).arg(m_logger->getLogPath()),QMessageBox::Ok);
+    }
+    return;
+  }
   updateGaugeTestAvailability(this,true,&naEvidence);
   const bool naIdentified=naEvidence.identifiedProfile()!=nullptr;
   if(!naIdentified)restoreNaPages();
