@@ -270,7 +270,11 @@ static bool valid_dos_names(const wchar_t *buf,size_t count)
     while(at<count){
         const wchar_t *end=wmemchr(buf+at,L'\0',count-at);
         if(!end)return false;
-        if(end==buf+at)return true;
+        if(end==buf+at){
+            /* A terminator may be followed by NUL padding, not another name. */
+            for(size_t i=at+1;i<count;++i)if(buf[i])return false;
+            return true;
+        }
         at=(size_t)(end-buf)+1;
     }
     /* Accept a count ending exactly on the last string terminator. */
