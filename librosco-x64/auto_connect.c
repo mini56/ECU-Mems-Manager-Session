@@ -303,11 +303,11 @@ bool mems_manager_auto_read_measurement(mems_manager_auto_session *s,uint8_t id,
 bool mems_manager_auto_read_faults(mems_manager_auto_session *s,uint8_t *raw,size_t capacity,size_t *length)
 {
     uint8_t tmp[MEMS_CODEC_MAX_PAYLOAD]={0};size_t n=0;bool ok;ULONGLONG start;
-    if(!begin_operation(s,s&&(s->j2||s->m3),raw&&length&&capacity>=2u))return false;
+    if(!begin_operation(s,s&&(s->j2||s->m3),raw&&length&&capacity>=(s&&s->m3?1u:2u)))return false;
     start=GetTickCount64();
     ok=s->j2?mems_manager_mems2j_read_faults(s->j2,tmp,sizeof(tmp),&n):
         mems_manager_mems3_read_faults(s->m3,tmp,sizeof(tmp),&n);
-    const bool invalid_payload=ok && (n<2 || n>sizeof(tmp) || (s->j2 && (tmp[0]!=0x61 || tmp[1]!=0x19)) ||
+    const bool invalid_payload=ok && (n<1 || n>sizeof(tmp) || (s->j2 && (n<2 || tmp[0]!=0x61 || tmp[1]!=0x19)) ||
               (s->m3 && tmp[0]!=0x58));
     /* Receive into a full-size private buffer. The caller only needs room
      * for the actual reply, not the theoretical maximum. */
