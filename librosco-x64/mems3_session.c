@@ -252,20 +252,19 @@ static bool receive_expected(mems_manager_mems3_session *s,
         }
         /* Read only a limited chunk; with COMMTIMEOUTS it returns within
          * 40 ms when no incoming bytes arrive. Do not spin at 100% CPU. */
-        if (!ReadFile(s->port,s->received+s->received_count,
+        const BOOL read_ok=ReadFile(s->port,s->received+s->received_count,
                       (DWORD)(sizeof(s->received)-s->received_count),
-                      &got,NULL)) {
-            s->ready=false;
-            set_result(s,is_cancelled(s)?MEMS_MANAGER_3_CANCELLED:MEMS_MANAGER_3_PORT_FAILURE,0,elapsed_ms(started));
-            return false;
-        }
-        if (got > sizeof(s->received)-s->received_count) {
+                      &got,NULL);
+        /* Retain bounded driver-reported RX bytes, even on failure.
+         * Failed bytes are never added to the protocol receive queue. */
+        if (got && got <= sizeof(s->received)-s->received_count)
+            report_io(s,2,s->received+s->received_count,got);
+        if (!read_ok || got > sizeof(s->received)-s->received_count) {
             s->ready=false;
             set_result(s,is_cancelled(s)?MEMS_MANAGER_3_CANCELLED:MEMS_MANAGER_3_PORT_FAILURE,0,elapsed_ms(started));
             return false;
         }
         if (got) {
-            report_io(s,2,s->received+s->received_count,got);
             s->received_count+=(size_t)got;
         } else if (!delay_cancelable(s,10u)) {
             set_result(s,MEMS_MANAGER_3_CANCELLED,0,elapsed_ms(started));
