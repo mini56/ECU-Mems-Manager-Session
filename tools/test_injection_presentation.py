@@ -24,5 +24,10 @@ analysis=(root/'analysistab_impl_part3.inc').read_text(encoding='utf-8')
 assert 'quint16 transientRaw=0,baseRaw=0,stateRaw=0' in worker
 assert 'stateRaw=counter;' in worker
 assert 'profile.counterPolicy!=InjectionCounterPolicy::IncrementEvent||havePreviousCounter' in worker
-assert 'm_counter->setAvailable(stateKnown)' in dashboard
+assert 'm_counter->setAvailable(stateReceived);m_counter->setValue(stateRaw);' in dashboard
+assert 'm_counter->setValue(transientActive?1:0)' not in dashboard
+card=(root/'mappedinjection_runtime_part1.inc').read_text(encoding='utf-8')
+assert 'm_counter=new InjectionGaugeCard(I18n::text(7904),QString(),0,40,this);' in card
+assert 'const int majorIntervals=4;' in card
+assert 'QStringLiteral("0 / 1")' not in card
 assert '(stateKnown?double(transientActive):qQNaN())' in analysis

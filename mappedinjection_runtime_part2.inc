@@ -52,12 +52,12 @@
         clearCurrentValues(false);m_time.clear();m_finalHistory.clear();if(m_history)m_history->setData(m_time,m_finalHistory);
     }
 
-    void appendSample(double finalMs,double baseMs,double transientMs,quint16 baseRaw,quint16 transientRaw,quint16 stateRaw,bool transientActive,bool transientRawReceived,bool stateReceived,bool stateKnown)
+    void appendSample(double finalMs,double baseMs,double transientMs,quint16 baseRaw,quint16 transientRaw,quint16 stateRaw,bool transientRawReceived,bool stateReceived)
     {
         m_rawSampleReceived=true;m_transientRawReceived=transientRawReceived;m_stateReceived=stateReceived;
         m_finalValue=finalMs;m_baseValue=baseMs;m_transientValue=transientMs;m_counterValue=stateRaw;m_baseRawValue=baseRaw;m_transientRawValue=transientRaw;
         for(auto *card:{m_final,m_base,m_transient})card->setAvailable(true);
-        m_final->setValue(finalMs);m_base->setValue(baseMs);m_transient->setValue(transientMs);m_counter->setAvailable(stateKnown);m_counter->setValue(transientActive?1:0);
+        m_final->setValue(finalMs);m_base->setValue(baseMs);m_transient->setValue(transientMs);m_counter->setAvailable(stateReceived);m_counter->setValue(stateRaw);
         const double now=m_clock.elapsed()/1000.0;m_time.append(now);m_finalHistory.append(finalMs);const double cutoff=now-120.0;while(!m_time.isEmpty()&&m_time.first()<cutoff){m_time.remove(0);m_finalHistory.remove(0);}m_history->setData(m_time,m_finalHistory);refreshRaw();
     }
 
@@ -186,7 +186,7 @@ public:
         QObject::connect(m_mems,&MEMSInterface::injectionLiveSample,m_window,[this](double finalMs,double baseMs,double transientMs,quint16 baseRaw,quint16 transientRaw,quint16 stateRaw,bool transientActive,bool transientRawReceived,bool stateReceived,bool stateKnown){
             if(!m_mems->isConnected()||!m_engineRunning)return;
             m_window->setProperty("lastInjectionMs",finalMs);
-            m_dashboard->appendSample(finalMs,baseMs,transientMs,baseRaw,transientRaw,stateRaw,transientActive,transientRawReceived,stateReceived,stateKnown);
+            m_dashboard->appendSample(finalMs,baseMs,transientMs,baseRaw,transientRaw,stateRaw,transientRawReceived,stateReceived);
             m_analysis->appendInjectionSample(finalMs,baseMs,transientMs,baseRaw,transientRaw,transientActive,transientRawReceived,stateKnown);
         });
         QObject::connect(m_mems,&MEMSInterface::protocolResponse,m_window,[this](quint8 command,const QByteArray &response){
