@@ -22,6 +22,7 @@ typedef struct {
     bool echo;
     bool no_wake;
     bool no_key;
+    bool zero_seed;
     bool fail_port;
     bool fail_break;
     bool fail_write;
@@ -159,7 +160,8 @@ static BOOL WINAPI FakeWriteFile(HANDLE h,LPCVOID bytes,DWORD n,
         return push_reply(ack,sizeof(ack));
     }
     if (cmd_n>=2 && cmd[0]==0x27 && cmd[1]==0x01) {
-        const uint8_t ack[]={0x67,0x01,0x12,0x34};
+        uint8_t ack[]={0x67,0x01,0x12,0x34};
+        if(g.zero_seed)ack[2]=ack[3]=0;
         g.seed_count++;
         if(g.no_key)return TRUE;
         return push_reply(ack,sizeof(ack));
@@ -169,7 +171,7 @@ static BOOL WINAPI FakeWriteFile(HANDLE h,LPCVOID bytes,DWORD n,
         g.key_count++;
         g.key_hi=cmd[2]; g.key_lo=cmd[3];
         if (g.wrong_key ||
-            ((uint16_t)cmd[2]<<8 | cmd[3])!=0x8247)
+            ((uint16_t)cmd[2]<<8 | cmd[3])!=(g.zero_seed?0:0x8247))
             return TRUE;
         return push_reply(ack,sizeof(ack));
     }
@@ -321,6 +323,11 @@ int main(void)
     mems_manager_mems2j_close(s);s=NULL;
     CHECK(g.closes==1);
 
+    reset_fake();g.zero_seed=true;
+    CHECK(mems_manager_mems2j_connect("COM99",&s,NULL,NULL,NULL,&result));
+    CHECK(g.key_count==1 && g.key_hi==0 && g.key_lo==0);
+    mems_manager_mems2j_close(s);s=NULL;
+
     /* No echo is a legitimate cable mode; sensor 09 may be rejected
      * during optional Connect probe without invalidating the session. */
     reset_fake();
@@ -337,7 +344,16 @@ int main(void)
     g.negative_faults=false;
     g.pending_first=true;
     CHECK(mems_manager_mems2j_read_faults(s,raw,sizeof(raw),&length));
-    CHECK(length==5 && result==MEMS_MANAGER_2J_NEGATIVE_RESPONSE);
+    CHECK(mems_manager_mems2j_last_transaction(s,&result,&neg,&timing));
+    CHECK(length==5 && result==MEMS_MANAGER_2J_OK && neg==0);
+    /* A pre-existing queued positive reply must not hide a new rejection. */
+    {const uint8_t stale[]={0x61,0x19,0x00,0x00,0xEE};CHECK(push_reply(stale,sizeof(stale)));}
+    g.negative_faults=true;length=1984;
+    CHECK(!mems_manager_mems2j_read_faults(s,raw,sizeof(raw),&length));
+    CHECK(length==1984);
+    CHECK(mems_manager_mems2j_last_transaction(s,&result,&neg,NULL));
+    CHECK(result==MEMS_MANAGER_2J_NEGATIVE_RESPONSE&&neg==0x31);
+    g.negative_faults=false;
     g.negative_clear=true;
     CHECK(!mems_manager_mems2j_clear_faults(s));
     CHECK(mems_manager_mems2j_last_transaction(s,&result,&neg,NULL));

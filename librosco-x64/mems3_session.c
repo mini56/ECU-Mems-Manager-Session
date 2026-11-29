@@ -122,6 +122,12 @@ static bool transmit(mems_manager_mems3_session *s,
                    MEMS_MANAGER_3_INVALID_ARGUMENT,0,0);
         return false;
     }
+    /* Bytes already queued BEFORE transmission cannot answer this request.
+     * This does not resolve a late reply arriving AFTER a new command. */
+    s->received_count=0;
+    if(!PurgeComm(s->port,PURGE_RXCLEAR)){
+        s->ready=false;set_result(s,MEMS_MANAGER_3_PORT_FAILURE,0,0);return false;
+    }
     /* Record first: the response may include this command as USB echo. */
     memcpy(s->sent, bytes, size);
     s->sent_count = size;
@@ -238,7 +244,8 @@ static bool receive_expected(mems_manager_mems3_session *s,
             return false;
         }
         if (got > sizeof(s->received)-s->received_count) {
-            set_result(s,MEMS_MANAGER_3_PROTOCOL_FAILURE,0,elapsed_ms(started));
+            s->ready=false;
+            set_result(s,MEMS_MANAGER_3_PORT_FAILURE,0,elapsed_ms(started));
             return false;
         }
         if (got) {
@@ -249,7 +256,7 @@ static bool receive_expected(mems_manager_mems3_session *s,
             return false;
         }
     }
-    set_result(s,MEMS_MANAGER_3_TIMEOUT,0,elapsed_ms(started));
+    set_result(s,is_cancelled(s)?MEMS_MANAGER_3_CANCELLED:MEMS_MANAGER_3_TIMEOUT,0,elapsed_ms(started));
     return false;
 }
 static bool exchange_frame(mems_manager_mems3_session *s,

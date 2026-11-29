@@ -141,6 +141,12 @@ static bool transmit(mems_manager_mems2j_session *s,
                    MEMS_MANAGER_2J_INVALID_ARGUMENT,0,0);
         return false;
     }
+    /* Bytes already queued BEFORE transmission cannot answer this request.
+     * This does not resolve a late reply arriving AFTER a new command. */
+    s->received_count=0;
+    if(!PurgeComm(s->port,PURGE_RXCLEAR)){
+        s->ready=false;set_result(s,MEMS_MANAGER_2J_PORT_FAILURE,0,0);return false;
+    }
     /* Record first: the response may include this command as USB echo. */
     memcpy(s->sent, bytes, size);
     s->sent_count = size;
@@ -255,7 +261,8 @@ static bool receive_expected(mems_manager_mems2j_session *s,
             return false;
         }
         if (got > sizeof(s->received)-s->received_count) {
-            set_result(s,MEMS_MANAGER_2J_PROTOCOL_FAILURE,0,elapsed_ms(started));
+            s->ready=false;
+            set_result(s,MEMS_MANAGER_2J_PORT_FAILURE,0,elapsed_ms(started));
             return false;
         }
         if (got) {
@@ -266,7 +273,7 @@ static bool receive_expected(mems_manager_mems2j_session *s,
             return false;
         }
     }
-    set_result(s,MEMS_MANAGER_2J_TIMEOUT,0,elapsed_ms(started));
+    set_result(s,is_cancelled(s)?MEMS_MANAGER_2J_CANCELLED:MEMS_MANAGER_2J_TIMEOUT,0,elapsed_ms(started));
     return false;
 }
 static bool exchange_frame(mems_manager_mems2j_session *s,
@@ -377,7 +384,9 @@ bool mems_manager_mems2j_connect(
             set_result(s,MEMS_MANAGER_2J_PROTOCOL_FAILURE,0,s->last_duration);
         goto fail;
     }
-    key=mems2j_seed_key((uint16_t)(((uint16_t)response[2]<<8)|response[3]));
+    /* Current Manager 2J sends a zero key when the ECU seed is zero. */
+    key=(uint16_t)(((uint16_t)response[2]<<8)|response[3]);
+    if(key!=0)key=mems2j_seed_key(key);
     key_request[2]=(uint8_t)(key>>8);
     key_request[3]=(uint8_t)key;
     if (!exchange(s,key_request,sizeof(key_request),positive_key,

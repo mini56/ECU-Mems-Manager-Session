@@ -267,7 +267,7 @@ bool mems_move_iac_kline19(mems_info* info, uint8_t desired_pos,
     bool ok = false;
     if (desired_pos > IAC_MAXIMUM || !mems_lock(info))
         return false;
-    if (mems_command_kline19(info, MEMS_GetIACPosition, local_echo, &current)) {
+    if (mems_command_kline19(info, MEMS_GetIACPosition, local_echo, &current) && current<=IAC_MAXIMUM) {
         for (unsigned attempts = 0; attempts < 300; ++attempts) {
             uint8_t previous = current;
             bool opening = desired_pos > current;
@@ -369,7 +369,7 @@ bool mems_move_iac(mems_info* info, uint8_t desired_pos)
     bool ok = false;
     if (desired_pos > IAC_MAXIMUM || !mems_lock(info))
         return false;
-    if (mems_read_iac_position(info, &current)) {
+    if (mems_read_iac_position(info, &current) && current<=IAC_MAXIMUM) {
         for (unsigned attempts = 0; attempts < 300; ++attempts) {
             uint8_t previous = current;
             bool opening = desired_pos > current;

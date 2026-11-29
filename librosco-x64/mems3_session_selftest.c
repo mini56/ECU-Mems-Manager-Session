@@ -341,7 +341,16 @@ int main(void)
     g.negative_faults=false;
     g.pending_first=true;
     CHECK(mems_manager_mems3_read_faults(s,raw,sizeof(raw),&length));
-    CHECK(length==5 && result==MEMS_MANAGER_3_NEGATIVE_RESPONSE);
+    CHECK(mems_manager_mems3_last_transaction(s,&result,&neg,&timing));
+    CHECK(length==5 && result==MEMS_MANAGER_3_OK && neg==0);
+    /* A pre-existing queued positive reply must not hide a new rejection. */
+    {const uint8_t stale[]={0x58,0x01,0x12,0x32,0xEE};CHECK(push_reply(stale,sizeof(stale)));}
+    g.negative_faults=true;length=1984;
+    CHECK(!mems_manager_mems3_read_faults(s,raw,sizeof(raw),&length));
+    CHECK(length==1984);
+    CHECK(mems_manager_mems3_last_transaction(s,&result,&neg,NULL));
+    CHECK(result==MEMS_MANAGER_3_NEGATIVE_RESPONSE&&neg==0x31);
+    g.negative_faults=false;
     g.negative_clear=true;
     CHECK(!mems_manager_mems3_clear_faults(s));
     CHECK(mems_manager_mems3_last_transaction(s,&result,&neg,NULL));
