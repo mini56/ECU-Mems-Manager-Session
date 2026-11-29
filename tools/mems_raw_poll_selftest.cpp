@@ -3,9 +3,19 @@
 #include "mems16na_session_evidence.h"
 #include "mems_partial_state.h"
 #include "mems_sample_availability.h"
+#include "mems_structured_sample.h"
 #include <iostream>
 #define CHECK(c) do { if(!(c)){std::cerr<<"FAIL "<<__LINE__<<": "<<#c<<"\n"; return 1;} } while(0)
 int main(){
+    CHECK(!MemsStructuredSample::fresh(0,10000));
+    CHECK(!MemsStructuredSample::fresh(10001,10000));
+    CHECK(MemsStructuredSample::fresh(7000,10000));
+    CHECK(!MemsStructuredSample::fresh(6999,10000));
+    CHECK(!MemsStructuredSample::plotColumn("frame80_raw"));
+    CHECK(!MemsStructuredSample::plotColumn("frame7d_raw"));
+    CHECK(!MemsStructuredSample::plotColumn("rpm_received_at"));
+    CHECK(MemsStructuredSample::plotColumn("rpm"));
+    CHECK(MemsStructuredSample::plotColumn("dtc2_raw"));
     MemsSampleAvailability validity;
     CHECK(!validity.legacyAvailable(true));
     validity.publishComplete();

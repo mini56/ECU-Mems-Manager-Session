@@ -1,3 +1,4 @@
+#include "mems_structured_sample.h"
     // One left-hand display: original graphs OR the selected-value table.
     // The right-side channel selection panel below is retained as-is.
     m_chartPanel=new QWidget(this);
@@ -504,6 +505,9 @@ void AnalysisTab::parseCsv(const QString &path)
                     numericOk=false;
                 else previousStructuredTimes.insert(key,stamp);
             }
+            // Preserve the original text for the table/export, but never
+            // interpret packet hex or epoch metadata as a measured quantity.
+            if(structured&&!MemsStructuredSample::plotColumn(originalNames.at(col).toStdString()))numericOk=false;
             values[col].append(numericOk&&qIsFinite(numeric)?numeric:std::numeric_limits<double>::quiet_NaN());
         }
         ++lines;

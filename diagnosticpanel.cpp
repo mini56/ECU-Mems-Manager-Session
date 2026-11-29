@@ -24,6 +24,7 @@
 #include "i18n.h"
 #include "mems16na_presentation.h"
 #include "mems219_units.h"
+#include "mems_structured_sample.h"
 #include "memscorrection_presentation.h"
 #include "mems220_presentation.h"
 #include "memsextendeddtc_presentation.h"
@@ -163,7 +164,7 @@ DiagnosticPanel::DiagnosticPanel(QWidget *parent) : QWidget(parent)
     });
     QTimer *freshness=new QTimer(this);freshness->setInterval(500);
     connect(freshness,&QTimer::timeout,this,[this](){
-        if(m_coolantFresh.isValid()&&m_coolantFresh.elapsed()>3000){
+        if(m_coolantFresh.isValid()&&!diagnosticFresh()){
             invalidateCoolantTest(false);
         }
     });
@@ -236,7 +237,10 @@ void DiagnosticPanel::endNaSession()
 
 bool DiagnosticPanel::diagnosticFresh() const
 {
-    return m_haveData&&m_coolantConnected&&m_coolantFresh.isValid()&&m_coolantFresh.elapsed()<=3000;
+    if(!m_haveData||!m_coolantConnected||!m_coolantFresh.isValid()||m_coolantFresh.elapsed()>3000)return false;
+    if(m_showing2J&&m_structuredEcuName.endsWith(QStringLiteral("80/7D")))
+        return MemsStructuredSample::fresh(m_mems2jValues.value(QStringLiteral("_sample_received_at")).toLongLong(),QDateTime::currentMSecsSinceEpoch());
+    return true;
 }
 
 void DiagnosticPanel::refreshReferenceButtons()
@@ -526,9 +530,14 @@ QString DiagnosticPanel::buildReport() const
     if (m_showing2J)
     {
         QStringList report;
-        report << QStringLiteral("ECU MEMS MANAGER — %1, lecture K-Line").arg(m_structuredEcuName)
-               << QStringLiteral("Date : %1").arg(QDateTime::currentDateTime().toString(QStringLiteral("dd/MM/yyyy hh:mm:ss")))
-               << (m_structuredEcuName==QStringLiteral("MEMS 2J")
+        const bool partial=m_structuredEcuName.endsWith(QStringLiteral("80/7D"));
+        const qint64 received=m_mems2jValues.value(QStringLiteral("_sample_received_at")).toLongLong();
+        const QString stamp=partial?(received>0?QDateTime::fromMSecsSinceEpoch(received).toString(QStringLiteral("dd/MM/yyyy hh:mm:ss")):I18n::text(29048)):
+            QDateTime::currentDateTime().toString(QStringLiteral("dd/MM/yyyy hh:mm:ss"));
+        report << QStringLiteral("ECU MEMS MANAGER — %1").arg(m_structuredEcuName)
+               << QStringLiteral("Date : %1").arg(stamp)
+               << (partial?QStringLiteral("Trames 80/7D : diagnostic partiel, seuls les bits qualifiés sont interprétés.")
+                  :m_structuredEcuName==QStringLiteral("MEMS 2J")
                   ? QStringLiteral("Defauts : cartographie Mini MPi indicative ; variantes a confirmer")
                   : QStringLiteral("Defauts MEMS 3 : codes 16 bits, references RoverMEMS"));
         for(int row=0;row<m_checks->rowCount();++row){
@@ -650,8 +659,11 @@ void DiagnosticPanel::rebuildStructured()
     const auto &values=m_mems2jValues;
     const auto &faults=m_mems2jFaults;
     m_checks->setRowCount(0);
-    m_status->setText(QStringLiteral("%1 — %2").arg(family).arg(
-        QDateTime::currentDateTime().toString(QStringLiteral("dd/MM/yyyy hh:mm:ss"))));
+    const bool partial=family.endsWith(QStringLiteral("80/7D"));
+    const qint64 received=values.value(QStringLiteral("_sample_received_at")).toLongLong();
+    const QString stampText=partial?(received>0?QDateTime::fromMSecsSinceEpoch(received).toString(QStringLiteral("dd/MM/yyyy hh:mm:ss")):I18n::text(29048)):
+        QDateTime::currentDateTime().toString(QStringLiteral("dd/MM/yyyy hh:mm:ss"));
+    m_status->setText(QStringLiteral("%1 — %2").arg(family,stampText));
     if(family.endsWith(QStringLiteral("80/7D"))){
         m_score->setText(QStringLiteral("Trames partielles 80/7D"));
         addCheck(QStringLiteral("Calculateur"),family,QStringLiteral("Connecté"),

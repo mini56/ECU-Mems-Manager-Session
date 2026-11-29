@@ -132,7 +132,9 @@ bool Logger::logStructuredData(const QVariantMap &values,const QString &family)
     }
     const QStringList keys=structuredLogKeys(family);
     const QVariantMap times=values.value(QStringLiteral("_received_at")).toMap();
-    const auto now=QDateTime::currentDateTime();
+    const qint64 received=values.value(QStringLiteral("_sample_received_at")).toLongLong();
+    const auto now=family.endsWith(QStringLiteral("_PARTIAL"))&&received>0
+        ?QDateTime::fromMSecsSinceEpoch(received):QDateTime::currentDateTime();
     m_logFileStream<<now.toOffsetFromUtc(now.offsetFromUtc()).toString(Qt::ISODateWithMs);
     for(const auto &key:keys)m_logFileStream<<","<<values.value(key).toString();
     for(const auto &key:keys)m_logFileStream<<","<<times.value(key).toString();
