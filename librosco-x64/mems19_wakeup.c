@@ -90,19 +90,34 @@ static bool receive_address_confirmation(HANDLE handle, uint8_t key_ack,
         if(got>1u)return false;
         if (got == 1u) {
             mems_internal_trace_bytes(handle,2,(uint64_t)GetTickCount64(),&byte,1);
-            /* ACK E9 may be echoed without an ECU confirmation. */
+            /* When ACK and confirmation are both E9, a single byte is
+             * sufficient for a provisional no-echo wake. Check the next
+             * read for a second E9, without waiting out the full window.
+             * Only the subsequent CA/75/F4/D0 exchange proves a link. */
             if (byte == 0xE9u) {
                 if (key_ack == 0xE9u && !ambiguous_e9_seen) {
                     ambiguous_e9_seen=true;continue;
                 }
+                if(cancelled_now(callback,data))return false;
                 *local_echo=echo_seen || ambiguous_e9_seen;
-                return !cancelled_now(callback,data);
+                return true;
             }
             if (byte == key_ack)echo_seen=true;
         } else {
+            if(ambiguous_e9_seen) {
+                if(cancelled_now(callback,data))return false;
+                *local_echo=false;
+                return true;
+            }
             if (!wait_ms(10u, callback, data))
                 return false;
         }
+    }
+    /* One E9 at the end of the existing response window is also a
+     * possible real confirmation from a cable without local echo. */
+    if(ambiguous_e9_seen && !cancelled_now(callback,data)) {
+        *local_echo=false;
+        return true;
     }
     return false;
 }

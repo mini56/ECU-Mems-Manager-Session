@@ -51,8 +51,11 @@ ROSCO_API bool mems_manager_mems19_has_address_confirmation(
  * HANDLE for the subsequent mems_init_link_kline19 call. Never closes/
  * reopens on successful wake, and never calls any ECU tuning command.
  * Requires 9600 8N1, as in current mems_connect.
- * ACK E9 is indistinguishable from address confirmation E9: require
- * a second E9. A single E9 in this case is not accepted.
+ * If ACK is E9, one E9 is a provisional no-echo wake; two E9 indicate
+ * cable echo plus confirmation. One extra serial read may be needed.
+ * A wake alone does not prove ECU presence: the caller MUST complete
+ * mems_init_link_kline19 before treating the session as connected.
+ * An echo-only cable can produce the same single E9 as a real ECU.
  * On failure BREAK is cleared; owning caller manages disconnect.
  */
 ROSCO_API bool mems_manager_mems19_wakeup(

@@ -141,7 +141,7 @@ bool mems_init_link_kline19(mems_info* info,uint8_t* id,bool echo)
     (void)info;
     g.init_calls++;
     g.init_echo=echo;
-    if(g.failed_init)return false;
+    if(g.failed_init || g.no_confirm || echo!=g.echo)return false;
     memcpy(id,ecu,4);
     return true;
 }
@@ -218,10 +218,16 @@ int main(void)
     reset_fake();g.e9_ack=true;g.echo=true;
     CHECK(mems_manager_mems19_wakeup(&info,&echo,&status,NULL,NULL));
     CHECK(echo&&g.nsent==1&&g.sent[0]==0xE9);
+    /* A lone E9 cannot distinguish real confirmation from cable echo.
+     * Wake is provisional; full link verification is tested below. */
     reset_fake();g.e9_ack=true;g.echo=true;g.no_confirm=true;
-    CHECK(!mems_manager_mems19_wakeup(&info,&echo,&status,NULL,NULL));
-    CHECK(status==MEMS_MANAGER_MEMS19_WAKE_NO_ADDRESS_CONFIRMATION&&!echo);
+    CHECK(mems_manager_mems19_wakeup(&info,&echo,&status,NULL,NULL));
+    CHECK(status==MEMS_MANAGER_MEMS19_WAKE_OK&&!echo);
     reset_fake();g.e9_ack=true;g.echo=false;
+    CHECK(mems_manager_mems19_wakeup(&info,&echo,&status,NULL,NULL));
+    CHECK(status==MEMS_MANAGER_MEMS19_WAKE_OK&&!echo);
+    CHECK(g.nsent==1&&g.sent[0]==0xE9);
+    reset_fake();g.e9_ack=true;g.no_confirm=true;g.echo=false;
     CHECK(!mems_manager_mems19_wakeup(&info,&echo,&status,NULL,NULL));
     CHECK(status==MEMS_MANAGER_MEMS19_WAKE_NO_ADDRESS_CONFIRMATION);
     reset_fake();
@@ -271,6 +277,26 @@ int main(void)
     CHECK(g.opens==1 && g.closes==0 && g.init_calls==1 && g.init_echo);
     CHECK(id[0]==0x11 && id[3]==0x44 && g.nsent==1 && g.sent[0]==0x7C);
     mems_disconnect(&info);
+
+    /* Single E9, no echo: preserve real connection and publish D0. */
+    reset_fake();g.connected=false;g.e9_ack=true;g.echo=false;
+    CHECK(mems_manager_mems19_connect_identify(&info,"COM99",id,&echo,&status,NULL,NULL));
+    CHECK(status==MEMS_MANAGER_MEMS19_WAKE_OK&&!echo&&g.init_calls==1&&!g.init_echo);
+    CHECK(g.opens==1&&g.closes==0&&id[0]==0x11&&id[3]==0x44);
+    mems_disconnect(&info);
+
+    /* Double E9: the existing echo path is preserved. */
+    reset_fake();g.connected=false;g.e9_ack=true;g.echo=true;
+    CHECK(mems_manager_mems19_connect_identify(&info,"COM99",id,&echo,&status,NULL,NULL));
+    CHECK(status==MEMS_MANAGER_MEMS19_WAKE_OK&&echo&&g.init_calls==1&&g.init_echo);
+    mems_disconnect(&info);
+
+    /* Echo alone must NOT publish an ECU identity. */
+    reset_fake();g.connected=false;g.e9_ack=true;g.echo=true;g.no_confirm=true;
+    memset(id,0xAA,sizeof(id));
+    CHECK(!mems_manager_mems19_connect_identify(&info,"COM99",id,&echo,&status,NULL,NULL));
+    CHECK(status==MEMS_MANAGER_MEMS19_WAKE_LINK_INIT_FAILED&&!echo);
+    CHECK(g.opens==1&&g.closes==1&&g.init_calls==1&&id[0]==0xAA&&id[3]==0xAA);
 
     reset_fake();
     g.connected=false;
