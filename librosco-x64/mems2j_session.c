@@ -157,7 +157,7 @@ static bool transmit(mems_manager_mems2j_session *s,
      * This does not resolve a late reply arriving AFTER a new command. */
     s->received_count=0;
     if(!PurgeComm(s->port,PURGE_RXCLEAR)){
-        s->ready=false;set_result(s,MEMS_MANAGER_2J_PORT_FAILURE,0,0);return false;
+        s->ready=false;set_result(s,is_cancelled(s)?MEMS_MANAGER_2J_CANCELLED:MEMS_MANAGER_2J_PORT_FAILURE,0,0);return false;
     }
     /* Cancellation can arrive while clearing the receive queue. */
     if(is_cancelled(s)){
@@ -172,7 +172,7 @@ static bool transmit(mems_manager_mems2j_session *s,
      * FlushFileBuffers on a serial port has no write timeout. */
     if (!wrote || written != size) {
         s->ready=false;
-        set_result(s, MEMS_MANAGER_2J_WRITE_FAILURE,0,0);
+        set_result(s,is_cancelled(s)?MEMS_MANAGER_2J_CANCELLED:MEMS_MANAGER_2J_WRITE_FAILURE,0,0);
         return false;
     }
     return true;

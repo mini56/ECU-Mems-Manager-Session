@@ -32,6 +32,8 @@ typedef struct {
     bool fail_read;
     bool fail_purge;
     bool cancel_on_purge;
+    bool cancel_on_failed_write;
+    bool cancelled_by_write;
     bool cancelled_by_purge;
     bool cancel_pulse_on_keepalive;
     bool cancel_pulse_seen;
@@ -132,6 +134,7 @@ static BOOL WINAPI FakeSetCommTimeouts(HANDLE h,LPCOMMTIMEOUTS t)
 static BOOL WINAPI FakePurgeComm(HANDLE h,DWORD mask)
 {
     (void)h;
+    if(g.cancel_on_purge)g.cancelled_by_purge=true;
     if(g.fail_purge)return FALSE;
     if(mask & PURGE_RXCLEAR)g.total=g.cursor=0;
     if(g.cancel_on_purge)g.cancelled_by_purge=true;
@@ -163,6 +166,7 @@ static BOOL WINAPI FakeWriteFile(HANDLE h,LPCVOID bytes,DWORD n,
     uint8_t cmd[96];
     size_t cmd_n=0;
     (void)h;(void)o;
+    if(g.fail_write&&g.cancel_on_failed_write)g.cancelled_by_write=true;
     if (!wire || !written || g.fail_write || g.reject_everything ||
         (g.fail_write_after && g.total_writes>=g.fail_write_after))return FALSE;
     *written=n;
@@ -292,7 +296,7 @@ static bool fake_cancel(void* ctx)
     if(g.cancel_pulse_on_keepalive && g.keepalives && !g.cancel_pulse_seen){
         g.cancel_pulse_seen=true;return true;
     }
-    return g.cancelled_by_purge || (g.cancel_after!=0 && (g.clock_ms>=g.cancel_after || g.total_writes>=g.cancel_after));
+    return g.cancelled_by_write || g.cancelled_by_purge || (g.cancel_after!=0 && (g.clock_ms>=g.cancel_after || g.total_writes>=g.cancel_after));
 }
 static void collect_trace(void* user,int direction,uint64_t at,
                           const uint8_t* bytes,size_t n)
@@ -474,6 +478,24 @@ int main(void)
     CHECK(success==1&&!mems_manager_mems3_is_open(s));
     CHECK(mems_manager_mems3_last_transaction(s,&result,&neg,NULL)&&result==MEMS_MANAGER_3_WRITE_FAILURE);
     mems_manager_mems3_close(s);s=NULL;
+    reset_fake();
+    CHECK(mems_manager_mems3_connect("COM99",&s,fake_cancel,NULL,NULL,&result));
+    g.cancel_on_purge=true;g.fail_purge=true;length=1984;
+    {
+        unsigned before=g.total_writes;
+        CHECK(!mems_manager_mems3_read_faults(s,raw,sizeof(raw),&length));
+        CHECK(g.total_writes==before&&length==1984&&!mems_manager_mems3_is_open(s));
+        CHECK(mems_manager_mems3_last_transaction(s,&result,&neg,NULL)&&result==MEMS_MANAGER_3_CANCELLED);
+    }
+    mems_manager_mems3_close(s);s=NULL;
+    reset_fake();
+    CHECK(mems_manager_mems3_connect("COM99",&s,fake_cancel,NULL,NULL,&result));
+    g.cancel_on_failed_write=true;g.fail_write=true;length=1984;
+    CHECK(!mems_manager_mems3_read_faults(s,raw,sizeof(raw),&length));
+    CHECK(length==1984&&!mems_manager_mems3_is_open(s));
+    CHECK(mems_manager_mems3_last_transaction(s,&result,&neg,NULL)&&result==MEMS_MANAGER_3_CANCELLED);
+    mems_manager_mems3_close(s);s=NULL;
+
     reset_fake();
     CHECK(mems_manager_mems3_connect("COM99",&s,NULL,NULL,NULL,&result));
     g.fail_read=true;length=1984;
