@@ -17,6 +17,7 @@
 #include <QVBoxLayout>
 #include <QWidget>
 #include <QtMath>
+#include <QVariant>
 #include "i18n.h"
 #include "settingspage.h"
 #include "overviewpage.h"
@@ -630,6 +631,46 @@ static void prepareSettingsGauge(QWidget *gauge,bool precision)
     gauge->show();
 }
 
+// Keep the established centered form and its original actions. The
+// translated strings must never impose an unbounded page minimum.
+static void fitSingleLineControl(QWidget *widget,const QString &text,int textWidth)
+{
+    const char *key="settingsOriginalControlFont";
+    if(!widget->property(key).isValid())
+        widget->setProperty(key,widget->font());
+    QFont font=qvariant_cast<QFont>(widget->property(key));
+    if(font.pointSizeF()>0){
+        for(qreal size=font.pointSizeF();size>7.0&&QFontMetrics(font).horizontalAdvance(text)>textWidth;){
+            size=qMax<qreal>(7.0,size-0.25);
+            font.setPointSizeF(size);
+        }
+    }else if(font.pixelSize()>0){
+        while(font.pixelSize()>9&&QFontMetrics(font).horizontalAdvance(text)>textWidth)
+            font.setPixelSize(font.pixelSize()-1);
+    }
+    if(widget->font()!=font)widget->setFont(font);
+}
+
+static void fitSettingsControlText(QWidget *page,QFrame *adjust)
+{
+    if(auto *form=page->findChild<QWidget*>(QStringLiteral("darkSettingsAdjustForm"))){
+        if(auto *grid=qobject_cast<QGridLayout*>(form->layout())){
+            for(int row=0;row<4;++row){
+                if(auto *item=grid->itemAtPosition(row,0))
+                    if(auto *label=qobject_cast<QLabel*>(item->widget()))
+                        fitSingleLineControl(label,label->text(),207);
+                for(int col:{1,4})
+                    if(auto *item=grid->itemAtPosition(row,col))
+                        if(auto *button=qobject_cast<QPushButton*>(item->widget()))
+                            fitSingleLineControl(button,button->text(),76);
+            }
+        }
+    }
+    for(const char *name:{"m_saveAdjustmentsButton","m_resetAdjustmentsButton","m_resetECUButton"})
+        if(auto *button=adjust->findChild<QPushButton*>(QString::fromLatin1(name)))
+            fitSingleLineControl(button,button->text(),button->maximumWidth()-24);
+}
+
 static void applySettingsSizing(QWidget *page,QFrame *metrics,QFrame *adjust)
 {
     if(!page || !metrics || !adjust) return;
@@ -645,6 +686,7 @@ static void applySettingsSizing(QWidget *page,QFrame *metrics,QFrame *adjust)
     metrics->setMaximumHeight(QWIDGETSIZE_MAX);
     metrics->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Expanding);
 
+    fitSettingsControlText(page,adjust);
     // Four control rows remain compact; spare height belongs to the dials.
     int controlsHeight=qMax(210,adjust->minimumSizeHint().height());
     // Four state rows (including the two dynamically created indicators)
@@ -688,12 +730,12 @@ static void compactAdjustForm(QWidget *page,QFrame *adjust)
         if(QGridLayout *grid=qobject_cast<QGridLayout*>(form->layout())) {
             grid->setContentsMargins(0,0,0,0);
             grid->setVerticalSpacing(4);
+            grid->setHorizontalSpacing(8);
         }
 
         const QList<QPushButton*> buttons=form->findChildren<QPushButton*>();
         for(QPushButton *button:buttons) {
-            button->setMinimumWidth(108);
-            button->setMaximumWidth(142);
+            button->setFixedWidth(100);
             button->setMinimumHeight(36);
             button->setMaximumHeight(42);
         }
@@ -709,8 +751,7 @@ static void compactAdjustForm(QWidget *page,QFrame *adjust)
             label->setMinimumHeight(30);
             label->setMaximumHeight(42);
             if(label->minimumWidth()>=200) {
-                label->setMinimumWidth(185);
-                label->setMaximumWidth(215);
+                label->setFixedWidth(215);
             }
         }
     }
@@ -719,9 +760,10 @@ static void compactAdjustForm(QWidget *page,QFrame *adjust)
     for(QPushButton *button:resetButtons) {
         button->setMinimumHeight(36);
         button->setMaximumHeight(42);
-        button->setMinimumWidth(button->fontMetrics().horizontalAdvance(button->text())+56);
-        button->setMaximumWidth(QWIDGETSIZE_MAX);
-        button->setSizePolicy(QSizePolicy::Minimum,QSizePolicy::Fixed);
+        const int width=button->objectName()==QStringLiteral("m_saveAdjustmentsButton")?208:
+            button->objectName()==QStringLiteral("m_resetAdjustmentsButton")?192:150;
+        button->setFixedWidth(width);
+        button->setSizePolicy(QSizePolicy::Fixed,QSizePolicy::Fixed);
     }
 
     if(QLineEdit *note=page->findChild<QLineEdit*>(QStringLiteral("lineEdit_3"))) {
