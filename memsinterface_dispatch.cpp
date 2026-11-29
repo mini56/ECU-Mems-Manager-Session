@@ -40,9 +40,10 @@ void MEMSInterface::resetProtocolContext()
 
 bool MEMSInterface::guardedMemsTestActuator(actuator_cmd cmd, uint8_t *data)
 {
-    // Les commandes historiques d'actionneurs exigent seulement une connexion ECU.
-    // La recherche d'une reference dans une base n'est pas un prerequis.
-    if (!m_initComplete || !mems_is_connected(&m_memsinfo)){
+    // Les commandes historiques utilisent le dialogue normal; aucune liste
+    // de firmwares ni recherche dans une base n'est un prerequis.
+    if (!m_initComplete || !mems_is_connected(&m_memsinfo) ||
+        diagnosticMode()!=MemsDiagnosticMode::Normal){
         emit actuatorExchangeFinished(int(cmd),false,0);
         return false;
     }
@@ -75,7 +76,8 @@ bool MEMSInterface::guardedMemsTestActuator(actuator_cmd cmd, uint8_t *data)
 
 bool MEMSInterface::guardedMemsMoveIac(uint8_t desiredPos)
 {
-    if (!m_initComplete || !mems_is_connected(&m_memsinfo))
+    if (!m_initComplete || !mems_is_connected(&m_memsinfo) ||
+        diagnosticMode()!=MemsDiagnosticMode::Normal)
         return false;
     m_instrumentOtherForced.storeRelease(1);
 #ifdef MEMS_NATIVE_KLINE_19

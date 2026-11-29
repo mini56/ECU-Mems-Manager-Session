@@ -38,23 +38,16 @@ static bool exactEchoReply(const QByteArray &response, quint8 value)
     return false;
 }
 
-static bool parseExactWordReply(const QByteArray &response, quint8 command, quint16 *value)
+struct MappedSerialContext {
+    mems_info *info;
+    bool localEcho;
+    bool timingsOk;
+    MappedSerialContext(mems_info *port,bool echo):info(port),localEcho(echo),timingsOk(true){}
+};
+static bool parseExactWordReply(const QByteArray &response, quint8 command, bool localEcho, quint16 *value)
 {
-    if (!value)
-        return false;
-
-    int payload = -1;
-    if (response.size() == 3 && byteAt(response, 0) == command)
-        payload = 1;
-    else if (response.size() == 4 && byteAt(response, 0) == command &&
-             byteAt(response, 1) == command)
-        payload = 2;
-    else
-        return false;
-
-    *value = quint16(byteAt(response, payload)) |
-             (quint16(byteAt(response, payload + 1)) << 8);
-    return true;
+    return MemsMode4Reply::decode(reinterpret_cast<const std::uint8_t*>(response.constData()),
+        static_cast<std::size_t>(response.size()),command,localEcho,value);
 }
 
 static quint16 highWordC001(quint16 value)
@@ -63,11 +56,12 @@ static quint16 highWordC001(quint16 value)
     return quint16((product >> 16) & 0xFFFFu);
 }
 
-static bool exchangeByte(mems_info *info, quint8 command, QByteArray &response,
+static bool exchangeByte(MappedSerialContext &transport, quint8 command, QByteArray &response,
                          int quietLimitMs = 30)
 {
     response.clear();
-    if (!info || !mems_is_connected(info))
+    auto *info=transport.info;
+    if (!transport.timingsOk || !info || !mems_is_connected(info))
         return false;
 
 #ifdef WIN32
@@ -88,10 +82,17 @@ static bool exchangeByte(mems_info *info, quint8 command, QByteArray &response,
     timeouts.WriteTotalTimeoutMultiplier = 5;
     if (!SetCommTimeouts(h, &timeouts))
         return false;
+    const auto restoreTimings=[&](){
+        if (!SetCommTimeouts(h, &oldTimeouts)) {
+            transport.timingsOk=false;
+            return false;
+        }
+        return true;
+    };
 
     if (!PurgeComm(h, PURGE_RXCLEAR))
     {
-        SetCommTimeouts(h, &oldTimeouts);
+        restoreTimings();
         return false;
     }
 
@@ -99,7 +100,7 @@ static bool exchangeByte(mems_info *info, quint8 command, QByteArray &response,
     DWORD written = 0;
     if (!WriteFile(h, &tx, 1, &written, NULL) || written != 1)
     {
-        SetCommTimeouts(h, &oldTimeouts);
+        restoreTimings();
         return false;
     }
 
@@ -122,8 +123,7 @@ static bool exchangeByte(mems_info *info, quint8 command, QByteArray &response,
         }
     }
 
-    SetCommTimeouts(h, &oldTimeouts);
-    return gotAny;
+    return restoreTimings() && gotAny;
 #else
     const int fd = info->sd;
     if (fd < 0)
@@ -166,9 +166,10 @@ static bool exchangeByte(mems_info *info, quint8 command, QByteArray &response,
 #endif
 }
 
-static bool readMode4Word(mems_info *info, quint8 command, quint16 *value)
+static bool readMode4Word(MappedSerialContext &transport, quint8 command, quint16 *value)
 {
-    if (!info || !value || !mems_is_connected(info))
+    auto *info=transport.info;
+    if (!transport.timingsOk || !info || !value || !mems_is_connected(info))
         return false;
 
     QByteArray response;
@@ -189,10 +190,17 @@ static bool readMode4Word(mems_info *info, quint8 command, quint16 *value)
     timeouts.WriteTotalTimeoutMultiplier = 0;
     if (!SetCommTimeouts(h, &timeouts))
         return false;
+    const auto restoreTimings=[&](){
+        if (!SetCommTimeouts(h, &oldTimeouts)) {
+            transport.timingsOk=false;
+            return false;
+        }
+        return true;
+    };
 
     if (!PurgeComm(h, PURGE_RXCLEAR))
     {
-        SetCommTimeouts(h, &oldTimeouts);
+        restoreTimings();
         return false;
     }
 
@@ -200,14 +208,14 @@ static bool readMode4Word(mems_info *info, quint8 command, quint16 *value)
     DWORD written = 0;
     if (!WriteFile(h, &tx, 1, &written, NULL) || written != 1)
     {
-        SetCommTimeouts(h, &oldTimeouts);
+        restoreTimings();
         return false;
     }
 
-    const int expected = 3;
+    const int expected = transport.localEcho ? 4 : 3;
     QElapsedTimer timer;
     timer.start();
-    while (timer.elapsed() < 120 && response.size() < 4)
+    while (timer.elapsed() < 120 && response.size() < expected)
     {
         unsigned char rx = 0;
         DWORD count = 0;
@@ -217,19 +225,11 @@ static bool readMode4Word(mems_info *info, quint8 command, quint16 *value)
             continue;
 
         response.append(char(rx));
-        if (parseExactWordReply(response, command, value))
-        {
-            SetCommTimeouts(h, &oldTimeouts);
-            return true;
-        }
-        if (response.size() >= expected &&
-            !(response.size() == 3 && byteAt(response, 0) == command &&
-              byteAt(response, 1) == command))
+        if (response.size() == expected)
             break;
     }
 
-    SetCommTimeouts(h, &oldTimeouts);
-    return false;
+    return restoreTimings() && parseExactWordReply(response,command,transport.localEcho,value);
 #else
     const int fd = info->sd;
     if (fd < 0)
@@ -241,7 +241,8 @@ static bool readMode4Word(mems_info *info, quint8 command, quint16 *value)
 
     QElapsedTimer timer;
     timer.start();
-    while (timer.elapsed() < 120 && response.size() < 4)
+    const int expected=transport.localEcho ? 4 : 3;
+    while (timer.elapsed() < 120 && response.size() < expected)
     {
         fd_set set;
         FD_ZERO(&set);
@@ -259,48 +260,44 @@ static bool readMode4Word(mems_info *info, quint8 command, quint16 *value)
             continue;
 
         response.append(char(rx));
-        if (parseExactWordReply(response, command, value))
-            return true;
-        if (response.size() >= 3 &&
-            !(response.size() == 3 && byteAt(response, 0) == command &&
-              byteAt(response, 1) == command))
+        if (response.size() == expected)
             break;
     }
-    return false;
+    return parseExactWordReply(response,command,transport.localEcho,value);
 #endif
 }
 
-static bool selectMode4Block(mems_info *info, quint8 block)
+static bool selectMode4Block(MappedSerialContext &transport, quint8 block)
 {
     QByteArray response;
-    if (!exchangeByte(info, 0xDC, response, 20) || !exactEchoReply(response, 0xDC))
+    if (!exchangeByte(transport, 0xDC, response, 20) || !exactEchoReply(response, 0xDC))
         return false;
-    if (!exchangeByte(info, block, response, 20) || !exactEchoReply(response, block))
+    if (!exchangeByte(transport, block, response, 20) || !exactEchoReply(response, block))
         return false;
     return true;
 }
 
-static bool readMode(mems_info *info, quint8 expectedMode)
+static bool readMode(MappedSerialContext &transport, quint8 expectedMode)
 {
     QByteArray response;
-    return exchangeByte(info, 0xF0, response, 30) && exactModeReply(response, expectedMode);
+    return exchangeByte(transport, 0xF0, response, 30) && exactModeReply(response, expectedMode);
 }
 
-static bool restoreNormalSession(mems_info *info)
+static bool restoreNormalSession(MappedSerialContext &transport)
 {
     QByteArray response;
-    exchangeByte(info, 0xF5, response, 30);
-    if (!readMode(info, 0x14))
+    exchangeByte(transport, 0xF5, response, 30);
+    if (!readMode(transport, 0x14))
         return false;
 
-    exchangeByte(info, 0xF4, response, 30);
-    return readMode(info, 0x50);
+    exchangeByte(transport, 0xF4, response, 30);
+    return readMode(transport, 0x50);
 }
 
-static bool ensureNormalSession(mems_info *info)
+static bool ensureNormalSession(MappedSerialContext &transport)
 {
     QByteArray response;
-    if (!exchangeByte(info, 0xF0, response, 30))
+    if (!exchangeByte(transport, 0xF0, response, 30))
         return false;
 
     quint8 mode = 0;
@@ -308,30 +305,30 @@ static bool ensureNormalSession(mems_info *info)
         return false;
     if (mode == 0x50)
         return true;
-    return restoreNormalSession(info);
+    return restoreNormalSession(transport);
 }
 
-static bool enterMode4(mems_info *info)
+static bool enterMode4(MappedSerialContext &transport)
 {
     QByteArray response;
-    exchangeByte(info, 0xF5, response, 30);
-    if (!readMode(info, 0x14))
+    exchangeByte(transport, 0xF5, response, 30);
+    if (!readMode(transport, 0x14))
         return false;
-    if (!exchangeByte(info, 0xC4, response, 30))
+    if (!exchangeByte(transport, 0xC4, response, 30))
         return false;
-    return readMode(info, 0x1E);
+    return readMode(transport, 0x1E);
 }
 
-static bool readMappedWordInBlock(mems_info *info, quint16 address, quint8 selectedBlock,
+static bool readMappedWordInBlock(MappedSerialContext &transport, quint16 address, quint8 selectedBlock,
                                   quint16 *value)
 {
     if (!value || (address & 0x0001u) != 0 || quint8(address >> 8) != selectedBlock)
         return false;
     const quint8 command = quint8((address & 0x00FFu) >> 1);
-    return readMode4Word(info, command, value);
+    return readMode4Word(transport, command, value);
 }
 
-static bool readMappedByteInBlock(mems_info *info, quint16 address, quint8 selectedBlock,
+static bool readMappedByteInBlock(MappedSerialContext &transport, quint16 address, quint8 selectedBlock,
                                   quint8 *value)
 {
     if (!value || quint8(address >> 8) != selectedBlock)
@@ -339,7 +336,7 @@ static bool readMappedByteInBlock(mems_info *info, quint16 address, quint8 selec
 
     const quint16 alignedAddress = quint16(address & 0xFFFEu);
     quint16 word = 0;
-    if (!readMappedWordInBlock(info, alignedAddress, selectedBlock, &word))
+    if (!readMappedWordInBlock(transport, alignedAddress, selectedBlock, &word))
         return false;
 
     *value = (address & 0x0001u)

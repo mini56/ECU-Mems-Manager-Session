@@ -30,13 +30,14 @@
     setProperty("mappedInjectionModeActive",true);
     setDiagnosticMode(MemsDiagnosticMode::Transition);
     emit readModeChanged(QStringLiteral("transition"));
+    MappedSerialContext transport(&m_memsinfo,ecuFamily()==MemsEcuFamily::Mems19&&m_kline19LocalEcho);
     bool entered=false;
-    bool ok=ensureNormalSession(&m_memsinfo);
+    bool ok=ensureNormalSession(transport);
     if(ok)setDiagnosticMode(MemsDiagnosticMode::Normal);
     if(ok&&m_mappedInjectionRequested.loadAcquire()!=0)
     {
         setDiagnosticMode(MemsDiagnosticMode::Transition);
-        ok=enterMode4(&m_memsinfo);
+        ok=enterMode4(transport);
     }
     if(ok&&m_mappedInjectionRequested.loadAcquire()!=0)
     {
@@ -57,7 +58,7 @@
     {
         if(rpmCheckClock.elapsed()>=2000){refreshRpm=true;break;}
         quint8 counter=0;quint16 transientRaw=0,baseRaw=0,stateRaw=0;quint8 selected=0xFF;
-        const auto ensureBlock=[&](quint8 block)->bool{if(selected==block)return true;if(!selectMode4Block(&m_memsinfo,block))return false;selected=block;return true;};
+        const auto ensureBlock=[&](quint8 block)->bool{if(selected==block)return true;if(!selectMode4Block(transport,block))return false;selected=block;return true;};
         bool sampleOk=true;
         bool transientActive=false,stateKnown=false;
         if(mems13ConditionalRead)
@@ -66,25 +67,25 @@
             // state word at 0x0078 against 0x8000 before applying the biased
             // signed correction.  Keep every read inside this same Mode-4
             // sample cycle; no diagnostic 7D/80 value is mixed into it.
-            sampleOk=ensureBlock(quint8(map.transientCounterAddress>>8))&&readMappedWordInBlock(&m_memsinfo,map.transientCounterAddress,selected,&stateRaw);
+            sampleOk=ensureBlock(quint8(map.transientCounterAddress>>8))&&readMappedWordInBlock(transport,map.transientCounterAddress,selected,&stateRaw);
             stateKnown=sampleOk;
             transientActive=sampleOk&&stateRaw==0x8000u;
-            if(sampleOk&&transientActive)sampleOk=ensureBlock(quint8(map.transientSourceAddress>>8))&&readMappedWordInBlock(&m_memsinfo,map.transientSourceAddress,selected,&transientRaw);
+            if(sampleOk&&transientActive)sampleOk=ensureBlock(quint8(map.transientSourceAddress>>8))&&readMappedWordInBlock(transport,map.transientSourceAddress,selected,&transientRaw);
         }
         else if(mems19ScheduledRead)
         {
-            sampleOk=ensureBlock(quint8(map.transientSourceAddress>>8))&&readMappedWordInBlock(&m_memsinfo,map.transientSourceAddress,selected,&transientRaw);
+            sampleOk=ensureBlock(quint8(map.transientSourceAddress>>8))&&readMappedWordInBlock(transport,map.transientSourceAddress,selected,&transientRaw);
         }
         else if(!directFinalRead)
         {
-            sampleOk=ensureBlock(quint8(map.transientCounterAddress>>8))&&readMappedByteInBlock(&m_memsinfo,map.transientCounterAddress,selected,&counter);
+            sampleOk=ensureBlock(quint8(map.transientCounterAddress>>8))&&readMappedByteInBlock(transport,map.transientCounterAddress,selected,&counter);
             stateRaw=counter;
             stateKnown=sampleOk&&(profile.counterPolicy!=InjectionCounterPolicy::IncrementEvent||havePreviousCounter);
             transientActive=sampleOk&&injectionTransientActive(profile,counter,havePreviousCounter,previousCounter);
-            if(sampleOk&&transientActive)sampleOk=ensureBlock(quint8(map.transientSourceAddress>>8))&&readMappedWordInBlock(&m_memsinfo,map.transientSourceAddress,selected,&transientRaw);
+            if(sampleOk&&transientActive)sampleOk=ensureBlock(quint8(map.transientSourceAddress>>8))&&readMappedWordInBlock(transport,map.transientSourceAddress,selected,&transientRaw);
         }
-        if(sampleOk)sampleOk=ensureBlock(quint8(map.baseAddress>>8))&&readMappedWordInBlock(&m_memsinfo,map.baseAddress,selected,&baseRaw);
-        if(!sampleOk){if(++failures>=3)break;QThread::msleep(20);continue;}failures=0;
+        if(sampleOk)sampleOk=ensureBlock(quint8(map.baseAddress>>8))&&readMappedWordInBlock(transport,map.baseAddress,selected,&baseRaw);
+        if(!sampleOk){if(!transport.timingsOk||++failures>=3)break;QThread::msleep(20);continue;}failures=0;
 
         if(!directFinalRead&&!mems13ConditionalRead&&!mems19ScheduledRead){previousCounter=counter;havePreviousCounter=true;}
         double finalMs=0.0,baseMs=0.0,transientMs=0.0;
@@ -145,7 +146,7 @@
 
     setDiagnosticMode(MemsDiagnosticMode::Transition);
     emit readModeChanged(QStringLiteral("transition"));
-    const bool restored=entered?restoreNormalSession(&m_memsinfo):ensureNormalSession(&m_memsinfo);
+    const bool restored=transport.timingsOk&&(entered?restoreNormalSession(transport):ensureNormalSession(transport));
     const bool resumeAfterRpm=refreshRpm&&m_mappedInjectionRequested.loadAcquire()!=0&&
         m_disconnectRequested.loadAcquire()==0&&m_shutdownRequested.loadAcquire()==0&&!m_stopPolling;
     onMappedInjectionRequestState(false);setProperty("mappedInjectionModeActive",false);
