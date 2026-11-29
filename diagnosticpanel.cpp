@@ -852,6 +852,28 @@ void DiagnosticPanel::invalidateCoolantTest(bool connectionLost)
     refreshReferenceButtons();
 }
 
+void DiagnosticPanel::addPassiveChecks()
+{
+    if(!Mems217::passiveProfile(m_naEvidence))return;
+    const auto &o=m_passive;
+    const QString unavailable=I18n::text(6849);
+    auto add=[&](int title,const QString &value,int result,int advice){
+        addCheck(I18n::text(title),value,result?I18n::text(result):unavailable,I18n::text(advice));
+        const int row=m_checks->rowCount()-1;
+        for(int col=0;col<4;++col) {
+            auto *item=m_checks->item(row,col);
+            item->setData(Qt::ForegroundRole,QVariant());
+            item->setToolTip(I18n::text(advice));
+        }
+    };
+    add(2971710,o.lambdaValid?QStringLiteral("%1 mV | %2").arg(o.mv).arg(o.crossings):QStringLiteral("--"),
+        !o.lambdaValid?0:o.lambdaFault?6802:o.lambdaObserved?2971712:0,
+        !o.lambdaValid?2971713:o.lambdaFault?2971714:!o.closedLoop?2971715:o.lambdaObserved?2971716:2971717);
+    add(2971711,o.coolantValid?QStringLiteral("%1 °C (%2–%3)").arg(int(o.coolantRaw)-55).arg(int(o.low)-55).arg(int(o.high)-55):QStringLiteral("--"),
+        !o.coolantValid?0:o.coolantFault?6802:o.coolantObserved?2971712:0,
+        !o.coolantValid?2971713:o.coolantFault?2971718:o.coolantObserved?2971719:2971720);
+}
+
 void DiagnosticPanel::addSensorObservations()
 {
     if(!m_naEvidence.identifiedProfile()&&!Mems220::profile19(m_naEvidence))return;
