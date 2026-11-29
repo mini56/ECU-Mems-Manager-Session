@@ -488,7 +488,7 @@ static void rebuildAdjustArea(QWidget *page,QFrame *adjust)
     grid->setContentsMargins(0,0,0,0);
     grid->setHorizontalSpacing(10);
     grid->setVerticalSpacing(4);
-    grid->setColumnStretch(0,1);
+    grid->setColumnStretch(0,0);
     grid->setColumnStretch(1,0);
     grid->setColumnStretch(2,0);
     grid->setColumnStretch(3,0);
@@ -513,10 +513,9 @@ static void rebuildAdjustArea(QWidget *page,QFrame *adjust)
             rows[row].label->setProperty("helpBubbleNoIcon",true);
             rows[row].label->setParent(form);
             rows[row].label->setWordWrap(false);
-            rows[row].label->setMinimumWidth(0);
-            rows[row].label->setMaximumWidth(QWIDGETSIZE_MAX);
-            rows[row].label->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Preferred);
-            rows[row].label->setAlignment(Qt::AlignLeft|Qt::AlignVCenter);
+            rows[row].label->setMinimumWidth(210);
+            rows[row].label->setMaximumWidth(240);
+            rows[row].label->setAlignment(Qt::AlignRight|Qt::AlignVCenter);
             rows[row].label->setStyleSheet(QStringLiteral("color:#e6ecef;background:transparent;border:0;"));
             rows[row].label->show();
             grid->addWidget(rows[row].label,row,0);
@@ -556,14 +555,17 @@ static void rebuildAdjustArea(QWidget *page,QFrame *adjust)
 
     QHBoxLayout *formCenter=new QHBoxLayout;
     formCenter->setContentsMargins(0,0,0,0);
-    formCenter->addWidget(form,1);
+    formCenter->addStretch(1);
+    formCenter->addWidget(form,0,Qt::AlignHCenter);
+    formCenter->addStretch(1);
     layout->addLayout(formCenter,1);
 
     QHBoxLayout *resets=new QHBoxLayout;
     resets->setContentsMargins(0,0,0,0);
+    resets->addStretch(1);
     if (auto *save = page->findChild<QPushButton*>(QStringLiteral("m_saveAdjustmentsButton"))) {
         save->setParent(adjust);
-        resets->addWidget(save,1);
+        resets->addWidget(save);
         save->show();
     }
     if(resetAdj) {
@@ -571,15 +573,16 @@ static void rebuildAdjustArea(QWidget *page,QFrame *adjust)
         resetAdj->setMinimumHeight(36);
         resetAdj->setMaximumHeight(42);
         resetAdj->show();
-        resets->addWidget(resetAdj,1);
+        resets->addWidget(resetAdj);
     }
     if(resetEcu) {
         resetEcu->setParent(adjust);
         resetEcu->setMinimumHeight(36);
         resetEcu->setMaximumHeight(42);
         resetEcu->show();
-        resets->addWidget(resetEcu,1);
+        resets->addWidget(resetEcu);
     }
+    resets->addStretch(1);
     layout->addLayout(resets);
 
     adjust->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Preferred);
@@ -642,28 +645,6 @@ static void applySettingsSizing(QWidget *page,QFrame *metrics,QFrame *adjust)
     metrics->setMaximumHeight(QWIDGETSIZE_MAX);
     metrics->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Expanding);
 
-    // Use actual text widths, never inherited button size hints: those hints
-    // can carry obsolete design dimensions into the scroll-area minimum.
-    int labelWidth=0;
-    QList<QLabel*> controlLabels;
-    for(const char *name:{"emi_shorttermftrim","emi_idledecay","emi_rpm","emi_ignadvance"}){
-        if(auto *label=adjust->findChild<QLabel*>(QString::fromLatin1(name))){
-            label->setWordWrap(false);
-            labelWidth=qMax(labelWidth,label->fontMetrics().horizontalAdvance(label->text())+
-                label->contentsMargins().left()+label->contentsMargins().right()+2*label->margin()+8);
-            controlLabels.append(label);
-        }
-    }
-    for(auto *label:controlLabels){
-        label->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);
-        if(label->minimumWidth()!=labelWidth)label->setMinimumWidth(labelWidth);
-    }
-    for(const char *name:{"m_saveAdjustmentsButton","m_resetAdjustmentsButton","m_resetECUButton"}){
-        if(auto *button=adjust->findChild<QPushButton*>(QString::fromLatin1(name))){
-            const int width=button->fontMetrics().horizontalAdvance(button->text())+24;
-            if(button->minimumWidth()!=width)button->setMinimumWidth(width);
-        }
-    }
     // Four control rows remain compact; spare height belongs to the dials.
     int controlsHeight=qMax(210,adjust->minimumSizeHint().height());
     // Four state rows (including the two dynamically created indicators)
@@ -700,7 +681,7 @@ static void compactAdjustForm(QWidget *page,QFrame *adjust)
 
     QWidget *form=page->findChild<QWidget*>(QStringLiteral("darkSettingsAdjustForm"));
     if(form) {
-        form->setMaximumWidth(QWIDGETSIZE_MAX);
+        form->setMaximumWidth(760);
         form->setSizePolicy(QSizePolicy::Preferred,QSizePolicy::Fixed);
         form->setStyleSheet(QStringLiteral("background:transparent;border:0;"));
 
@@ -711,44 +692,36 @@ static void compactAdjustForm(QWidget *page,QFrame *adjust)
 
         const QList<QPushButton*> buttons=form->findChildren<QPushButton*>();
         for(QPushButton *button:buttons) {
-            button->setMinimumWidth(qMax(64,button->fontMetrics().horizontalAdvance(button->text())+24));
+            button->setMinimumWidth(108);
             button->setMaximumWidth(142);
-            button->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Fixed);
-            button->setMinimumHeight(28);
-            button->setMaximumHeight(32);
+            button->setMinimumHeight(36);
+            button->setMaximumHeight(42);
         }
 
         const QList<QLCDNumber*> lcds=form->findChildren<QLCDNumber*>();
         for(QLCDNumber *lcd:lcds) {
-            lcd->setMinimumHeight(28);
-            lcd->setMaximumHeight(28);
+            lcd->setMinimumHeight(32);
+            lcd->setMaximumHeight(32);
         }
 
         const QList<QLabel*> labels=form->findChildren<QLabel*>();
         for(QLabel *label:labels) {
-            label->setMinimumHeight(28);
+            label->setMinimumHeight(30);
             label->setMaximumHeight(42);
-            if(label->objectName()==QStringLiteral("emi_shorttermftrim")||
-               label->objectName()==QStringLiteral("emi_idledecay")||
-               label->objectName()==QStringLiteral("emi_rpm")||
-               label->objectName()==QStringLiteral("emi_ignadvance")) {
-                label->setWordWrap(false);
-                label->setMinimumWidth(0);
-                label->setMaximumWidth(QWIDGETSIZE_MAX);
-                label->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Preferred);
+            if(label->minimumWidth()>=200) {
+                label->setMinimumWidth(185);
+                label->setMaximumWidth(215);
             }
         }
     }
 
     const QList<QPushButton*> resetButtons=adjust->findChildren<QPushButton*>(QString(),Qt::FindDirectChildrenOnly);
     for(QPushButton *button:resetButtons) {
-        button->setMinimumHeight(30);
-        button->setMaximumHeight(36);
-        button->setMinimumWidth(button->fontMetrics().horizontalAdvance(button->text())+24);
-        // A nonzero explicit minimum keeps the full text visible while the
-        // horizontal layout ignores inflated legacy size hints.
-        button->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Fixed);
+        button->setMinimumHeight(36);
+        button->setMaximumHeight(42);
+        button->setMinimumWidth(button->fontMetrics().horizontalAdvance(button->text())+56);
         button->setMaximumWidth(QWIDGETSIZE_MAX);
+        button->setSizePolicy(QSizePolicy::Minimum,QSizePolicy::Fixed);
     }
 
     if(QLineEdit *note=page->findChild<QLineEdit*>(QStringLiteral("lineEdit_3"))) {
@@ -834,14 +807,14 @@ static void arrangeBottomPanels(QWidget *page,QFrame *metrics,QFrame *states,QFr
     body->setVerticalSpacing(4);
 
     for(QFrame *side:{states,system}){
-        side->setMinimumWidth(180);
+        side->setMinimumWidth(150);
         side->setMaximumWidth(QWIDGETSIZE_MAX);
         side->setSizePolicy(QSizePolicy::Preferred,QSizePolicy::Fixed);
     }
     // Preserve the centered controls and give the states column usable text width.
     adjust->setSizePolicy(QSizePolicy::Preferred,QSizePolicy::Fixed);
-    body->setColumnMinimumWidth(0,180);
-    body->setColumnMinimumWidth(2,180);
+    body->setColumnMinimumWidth(0,150);
+    body->setColumnMinimumWidth(2,150);
 }
 
 static void shortenSettingsSeparator(QFrame *adjust)
