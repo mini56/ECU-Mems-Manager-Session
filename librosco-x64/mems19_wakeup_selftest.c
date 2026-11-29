@@ -16,6 +16,9 @@ typedef struct {
     bool bad_key;
     bool no_confirm;
     bool failed_ack;
+    bool failed_ack_reported;
+    bool cancel_on_ack;
+    bool ack_attempted;
     bool failed_break;
     bool no_port;
     bool failed_init;
@@ -104,10 +107,13 @@ static BOOL WINAPI MockWrite(HANDLE h,LPCVOID buffer,DWORD count,
 {
     const uint8_t* bytes=(const uint8_t*)buffer;
     (void)h;(void)ov;
-    if(!bytes||!sent||count!=1||g.nsent+count>sizeof(g.sent)||g.failed_ack)
+    if(!bytes||!sent||count!=1||g.nsent+count>sizeof(g.sent))
         return FALSE;
+    g.ack_attempted=true;
+    if(g.failed_ack&&!g.failed_ack_reported)return FALSE;
     g.sent[g.nsent++]=bytes[0];
     *sent=1;
+    if(g.failed_ack)return FALSE;
     if(g.echo && !enqueue(bytes,1))return FALSE;
     if(!g.no_confirm){
         const uint8_t confirmation=0xE9;
@@ -176,6 +182,7 @@ static bool simulated_cancel(void *ctx)
     if(g.cancel_once_on_keys && g.keys_offered && !g.cancel_seen){g.cancel_seen=true;return true;}
     if(g.cancel_on_failed_open&&g.no_port&&g.cancel_seen)return true;
     if(g.cancel_on_link&&g.init_calls)return true;
+    if(g.cancel_on_ack&&g.ack_attempted)return true;
     return g.cancel_after != 0 && g.tick>=g.cancel_after;
 }
 static void check_bits(void)
@@ -261,6 +268,23 @@ int main(void)
     CHECK(!mems_manager_mems19_wakeup(&info,&echo,&status,NULL,NULL));
     CHECK(status==MEMS_MANAGER_MEMS19_WAKE_ACK_FAILED && g.nsent==0);
 
+    for(unsigned failed=0;failed<2;++failed){
+        for(unsigned reported=0;reported<2;++reported){
+            if(!failed&&!reported)continue;
+            for(unsigned cancel_ack=0;cancel_ack<2;++cancel_ack){
+                mems_internal_trace_scope scope;
+                reset_fake();g.failed_ack=failed!=0;g.failed_ack_reported=reported!=0;
+                g.cancel_on_ack=cancel_ack!=0;wake_tx=wake_rx=0;
+                mems_internal_trace_begin(&scope,&info,observe_wake,NULL);
+                bool ok=mems_manager_mems19_wakeup(&info,&echo,&status,simulated_cancel,NULL);
+                mems_internal_trace_end(&scope);
+                CHECK(ok==(!failed&&!cancel_ack));
+                CHECK(status==(cancel_ack?MEMS_MANAGER_MEMS19_WAKE_CANCELLED:failed?MEMS_MANAGER_MEMS19_WAKE_ACK_FAILED:MEMS_MANAGER_MEMS19_WAKE_OK));
+                CHECK(wake_tx==reported&&g.nsent==reported&&lock_depth==0);
+                if(reported)CHECK(wake_ack==0x7C);
+            }
+        }
+    }
     reset_fake();
     g.failed_break=true;
     CHECK(!mems_manager_mems19_wakeup(&info,&echo,&status,NULL,NULL));
@@ -341,6 +365,11 @@ int main(void)
     CHECK(!mems_manager_mems19_connect_identify(&info,"COM99",id,&echo,&status,
                                                  NULL,NULL));
     CHECK(status==MEMS_MANAGER_MEMS19_WAKE_OPEN_FAILED);
+    reset_fake();g.connected=false;g.failed_ack=true;g.failed_ack_reported=true;g.cancel_on_ack=true;
+    memset(id,0xAA,sizeof(id));
+    CHECK(!mems_manager_mems19_connect_identify(&info,"COM99",id,&echo,&status,simulated_cancel,NULL));
+    CHECK(status==MEMS_MANAGER_MEMS19_WAKE_CANCELLED&&g.opens==1&&g.closes==1&&g.init_calls==0&&lock_depth==0);
+    CHECK(id[0]==0xAA&&id[3]==0xAA&&!echo);
     reset_fake();g.connected=false;g.no_port=true;g.cancel_on_failed_open=true;
     CHECK(!mems_manager_mems19_connect_identify(&info,"COM99",id,&echo,&status,simulated_cancel,NULL));
     CHECK(status==MEMS_MANAGER_MEMS19_WAKE_CANCELLED&&g.init_calls==0&&lock_depth==0);
