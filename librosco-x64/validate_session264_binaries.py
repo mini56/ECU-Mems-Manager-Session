@@ -20,13 +20,16 @@ def check(dll_path,manager_path):
     require(all(expected.get(n)==o for n,o in reference.items()), 'Manager export mapping differs')
     dll,app=PE(dll_path),PE(manager_path)
     require(dll.machine==app.machine==0x8664 and dll.is64 and app.is64, 'Both binaries must be AMD64 PE32+')
+    require(dll.characteristics & 0x2000 and not app.characteristics & 0x2000, 'Expected DLL and executable, not two arbitrary PE files')
     found={n:o for n,(o,_) in dll.exports.items()}
     require(found==expected, 'DLL export mapping differs')
+    require(set(dll.export_slots)==set(expected.values()), 'Missing or additional ordinal slots (including unnamed exports)')
     export_rva=dll.u32(dll.directory)
     export_size=dll.u32(dll.directory+4)
     for name, (_, rva) in dll.exports.items():
         require(rva!=0 and not export_rva<=rva<export_rva+export_size, f'Null or forwarded export: {name}')
         dll.offset(rva)
+        require(dll.executable_rva(rva), f'Export does not point to executable code: {name}')
     require("librosco.dll" not in app.imports, "Obsolete DLL import")
     imports=app.imports.get("mems_manager_x64.dll")
     require(imports, "No imports from native DLL: cannot claim binary substitution")

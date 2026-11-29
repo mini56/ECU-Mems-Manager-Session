@@ -177,6 +177,8 @@ bool mems_manager_rc5_open_transport(const char *device_path,
                         OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,NULL);
     if(!port_ok(s->port)||!configure_port(s->port)||
        !PurgeComm(s->port,PURGE_RXCLEAR|PURGE_TXCLEAR))goto fail;
+    /* Cancellation may arrive during the blocking driver configuration. */
+    if(is_cancelled(s))goto fail;
     *out_session=s;return true;
 fail:
     mems_manager_rc5_close_session(s);return false;

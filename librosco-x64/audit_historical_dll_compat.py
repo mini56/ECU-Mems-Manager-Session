@@ -70,14 +70,21 @@ class PE:
         self.check(magic in (0x10B, 0x20B), "PE32/PE32+")
         self.is64 = magic == 0x20B
         self.directory = opt + (112 if self.is64 else 96)
+        self.characteristics = self.u16(pe + 22)
+        self.check(self.directory + 16 <= opt + sizeopt, "optional header data directories")
+        self.check(self.directory + 16 <= len(self.data), "truncated optional header")
         self.sections = []
+        self.export_slots = {}
+        self.export_sections = {}
         for i in range(nsections):
             x = opt + sizeopt + 40 * i
             virtual_size = self.u32(x + 8)
             virtual_address = self.u32(x + 12)
             raw_size = self.u32(x + 16)
             raw_offset = self.u32(x + 20)
-            self.sections.append((virtual_address, max(raw_size, virtual_size), raw_offset))
+            self.check(raw_size == 0 or raw_offset + raw_size <= len(self.data), "section raw data outside file")
+            self.sections.append((virtual_address, raw_size, raw_offset))
+            self.export_sections[virtual_address] = self.u32(x + 36)
         self.exports = self.read_exports()
         self.imports = self.read_imports()
 
@@ -94,13 +101,19 @@ class PE:
     def u64(self, offset):
         return struct.unpack_from("<Q", self.data, offset)[0]
 
-    def offset(self, rva):
+    def offset(self, rva, length=1):
+        self.check(length > 0, "invalid RVA range size")
         for base, size, raw_offset in self.sections:
-            if base <= rva < base + size:
+            if base <= rva and rva + length <= base + size:
                 result = raw_offset + rva - base
-                self.check(result < len(self.data), f"RVA {rva:x} out of file")
+                self.check(result + length <= len(self.data), f"RVA {rva:x} out of file")
                 return result
-        raise AssertionError(f"{self.path}: missing section for RVA {rva:x}")
+        raise AssertionError(f"{self.path}: RVA {rva:x} not backed by section raw data")
+
+    def executable_rva(self, rva):
+        return any(base <= rva < base + size and
+                   self.export_sections[base] & 0x20000000
+                   for base, size, _ in self.sections)
 
     def string(self, offset):
         end = self.data.index(b"\x00", offset)
@@ -110,17 +123,27 @@ class PE:
         rva = self.u32(self.directory)
         if not rva:
             return {}
-        x = self.offset(rva)
+        x = self.offset(rva, 40)
         base = self.u32(x + 16)
+        function_count = self.u32(x + 20)
         count = self.u32(x + 24)
-        functions = self.offset(self.u32(x + 28))
-        names = self.offset(self.u32(x + 32))
-        ordinals = self.offset(self.u32(x + 36))
+        self.check(function_count <= 65536 and count <= 65536, "unreasonable export table size")
+        if not function_count:
+            self.check(count == 0, "names without export slots")
+            return {}
+        functions = self.offset(self.u32(x + 28), function_count * 4)
+        self.export_slots = {base+i:self.u32(functions+4*i) for i in range(function_count)}
+        if not count:
+            return {}
+        names = self.offset(self.u32(x + 32), count * 4)
+        ordinals = self.offset(self.u32(x + 36), count * 2)
         values = {}
         for i in range(count):
             name = self.string(self.offset(self.u32(names + 4 * i)))
             ordinal_index = self.u16(ordinals + 2 * i)
-            values[name] = (base + ordinal_index, self.u32(functions + 4 * ordinal_index))
+            self.check(ordinal_index < function_count, "export ordinal index outside table")
+            self.check(name not in values, "duplicate export name")
+            values[name] = (base + ordinal_index, self.export_slots[base+ordinal_index])
         return values
 
     def read_imports(self):

@@ -7,6 +7,7 @@ static struct {
     uint8_t q[256];size_t n,pos;
     unsigned opens,closes,levels,tx,rx,pings,reads,clears;
     bool no_wake,no_ping,no_clear,empty,echo,bad_checksum,fail_port,cancel;
+    bool cancel_on_purge;
     bool level_log[16];ULONGLONG time_log[16];
 } g;
 static int failures;
@@ -29,7 +30,7 @@ static BOOL WINAPI FakeGetCommState(HANDLE h,LPDCB p){(void)h;return p&&p->DCBle
 static BOOL WINAPI FakeSetCommState(HANDLE h,LPDCB p){(void)h;return p&&p->BaudRate==2400&&p->ByteSize==8&&p->Parity==NOPARITY&&p->StopBits==ONESTOPBIT&&!p->fParity;}
 static BOOL WINAPI FakeGetCommTimeouts(HANDLE h,LPCOMMTIMEOUTS p){(void)h;memset(p,0,sizeof(*p));return TRUE;}
 static BOOL WINAPI FakeSetCommTimeouts(HANDLE h,LPCOMMTIMEOUTS p){(void)h;return p&&p->ReadTotalTimeoutConstant==40;}
-static BOOL WINAPI FakePurgeComm(HANDLE h,DWORD mask){(void)h;if(mask&PURGE_RXCLEAR)g.n=g.pos=0;return TRUE;}
+static BOOL WINAPI FakePurgeComm(HANDLE h,DWORD mask){(void)h;if(mask&PURGE_RXCLEAR)g.n=g.pos=0;if(g.cancel_on_purge)g.cancel=true;return TRUE;}
 static BOOL record_level(bool b){
     const uint8_t wake[]={0x55,0x06,0x3B};
     if(g.levels<16){g.level_log[g.levels]=b;g.time_log[g.levels]=g.clock;}
@@ -137,6 +138,9 @@ int main(void){
     CHECK(mems_manager_rc5_wakeup(s)&&!mems_manager_rc5_ping(s));
     CHECK(!mems_manager_rc5_read_faults(s,p,sizeof(p),&n)&&g.reads==0);
     mems_manager_rc5_close_session(s);s=NULL;
+    reset();g.cancel_on_purge=true;
+    CHECK(!mems_manager_rc5_open_transport("COM99",&s,cancelled,NULL,NULL)&&s==NULL);
+    CHECK(g.opens==1&&g.closes==1&&g.pings==0&&g.clears==0);
     reset();g.fail_port=true;
     CHECK(!mems_manager_rc5_open_transport("COM99",&s,NULL,NULL,NULL)&&s==NULL);
     mems_manager_rc5_close_session(NULL);
