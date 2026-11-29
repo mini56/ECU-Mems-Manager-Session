@@ -97,18 +97,31 @@ static int hex_value(wchar_t c)
 }
 static bool id_token(const wchar_t *s,const wchar_t *token,uint16_t *value)
 {
-    size_t i,j,n=wcslen(s);
-    for(i=0;i+8<=n;++i){
-        unsigned v=0;
-        if(_wcsnicmp(s+i,token,4)!=0)continue;
-        for(j=0;j<4;++j){
-            int h=hex_value(s[i+4+j]);
-            if(h<0)break;
-            v=(v<<4)|(unsigned)h;
-        }
-        if(j==4 && (i+8==n||hex_value(s[i+8])<0)){*value=(uint16_t)v;return true;}
+    if(!s||!token||!value)return false;
+    /* PnP IDs are enumerator\\device-id[\\instance-id]. Only the device
+     * component carries USB VID/PID. Do not parse arbitrary serial text. */
+    const wchar_t *device=wcschr(s,L'\\');
+    if(!device)return false;
+    ++device;
+    const wchar_t *end=wcschr(device,L'\\');
+    size_t n=end?(size_t)(end-device):wcslen(device);
+    if(n<8||_wcsnicmp(device,L"VID_",4)!=0)return false;
+    unsigned vid=0,pid=0;
+    for(size_t i=4;i<8;++i){
+        int h=hex_value(device[i]);
+        if(h<0)return false;
+        vid=(vid<<4)|(unsigned)h;
     }
-    return false;
+    if(n>8&&device[8]!=L'&'&&device[8]!=L'+')return false;
+    if(_wcsnicmp(token,L"VID_",4)==0){*value=(uint16_t)vid;return true;}
+    if(_wcsnicmp(token,L"PID_",4)!=0||n<17||_wcsnicmp(device+9,L"PID_",4)!=0)return false;
+    for(size_t i=13;i<17;++i){
+        int h=hex_value(device[i]);
+        if(h<0)return false;
+        pid=(pid<<4)|(unsigned)h;
+    }
+    if(n>17&&device[17]!=L'&'&&device[17]!=L'+')return false;
+    *value=(uint16_t)pid;return true;
 }
 static void absorb_ids(mems_manager_serial_adapter *a,const wchar_t *id)
 {

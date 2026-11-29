@@ -29,6 +29,22 @@ int main(void)
     CHECK(mems_manager_detect_adapter_family(0,false,0,false,NULL,"CP2102",&hint)==MEMS_MANAGER_ADAPTER_CP210X);
     CHECK(mems_manager_detect_adapter_family(0x9999,true,0,false,NULL,NULL,NULL)==MEMS_MANAGER_ADAPTER_USB_OTHER);
     CHECK(mems_manager_detect_adapter_family(0,false,0,false,NULL,NULL,NULL)==MEMS_MANAGER_ADAPTER_SERIAL);
+    {
+        uint16_t v=0;
+        CHECK(id_token(L"USB\\VID_1A86&PID_7523\\SERIAL",L"VID_",&v)&&v==0x1a86);
+        CHECK(id_token(L"FTDIBUS\\VID_0403+PID_6001+ABC\\0000",L"PID_",&v)&&v==0x6001);
+        CHECK(id_token(L"usb\\vid_067b&pid_2303&rev_0400",L"VID_",&v)&&v==0x067b);
+        CHECK(!id_token(L"ROOT\\SERIAL\\VID_1A86&PID_7523",L"VID_",&v));
+        CHECK(!id_token(L"USB\\NOTVID_1A86&PID_7523",L"VID_",&v));
+        CHECK(!id_token(L"USB\\VID_1A86Q&PID_7523",L"VID_",&v));
+        CHECK(!id_token(L"USB\\VID_1A86&REV_0100\\PID_7523",L"PID_",&v));
+        CHECK(!id_token(L"FTDIBUS\\VID_0403+PID_6001+SERIAL_PID_7523",L"VID_",NULL));
+        CHECK(!id_token(NULL,L"VID_",&v));
+        CHECK(make_adapter("COM23",true,&a));
+        absorb_ids(&a,L"ROOT\\SERIAL\\VID_1A86&PID_7523");
+        classify(&a);
+        CHECK(!a.has_vendor_id&&!a.has_product_id&&!a.prefers_kline_first);
+    }
     CHECK(make_adapter("COM12",true,&a));CHECK(make_adapter("COM2",true,&b));
     absorb_ids(&a,L"FTDIBUS\\VID_0403+PID_6001+ABC");
     CHECK(a.has_vendor_id&&a.has_product_id&&a.vendor_id==0x0403&&a.product_id==0x6001);
