@@ -273,12 +273,12 @@ static bool receive_expected(mems_manager_mems2j_session *s,
                       (DWORD)(sizeof(s->received)-s->received_count),
                       &got,NULL)) {
             s->ready=false;
-            set_result(s,MEMS_MANAGER_2J_PORT_FAILURE,0,elapsed_ms(started));
+            set_result(s,is_cancelled(s)?MEMS_MANAGER_2J_CANCELLED:MEMS_MANAGER_2J_PORT_FAILURE,0,elapsed_ms(started));
             return false;
         }
         if (got > sizeof(s->received)-s->received_count) {
             s->ready=false;
-            set_result(s,MEMS_MANAGER_2J_PORT_FAILURE,0,elapsed_ms(started));
+            set_result(s,is_cancelled(s)?MEMS_MANAGER_2J_CANCELLED:MEMS_MANAGER_2J_PORT_FAILURE,0,elapsed_ms(started));
             return false;
         }
         if (got) {

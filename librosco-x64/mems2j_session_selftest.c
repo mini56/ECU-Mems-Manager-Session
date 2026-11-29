@@ -28,6 +28,8 @@ typedef struct {
     bool fail_write;
     unsigned fail_write_after;
     bool fail_read;
+    bool cancel_on_failed_read;
+    bool cancelled_by_read;
     bool fail_purge;
     bool cancel_on_purge;
     bool cancel_on_failed_write;
@@ -240,6 +242,7 @@ static BOOL WINAPI FakeReadFile(HANDLE h,LPVOID out,DWORD max,LPDWORD got,
 {
     size_t n;
     (void)h;(void)o;
+    if(g.fail_read&&g.cancel_on_failed_read)g.cancelled_by_read=true;
     if (!out || !got || g.fail_read)return FALSE;
     n=g.total-g.cursor;
     if(n>max)n=max;
@@ -288,7 +291,7 @@ static bool fake_cancel(void* ctx)
     if(g.cancel_pulse_on_keepalive && g.keepalives && !g.cancel_pulse_seen){
         g.cancel_pulse_seen=true;return true;
     }
-    return g.cancelled_by_write || g.cancelled_by_purge || (g.cancel_after!=0 && g.clock_ms>=g.cancel_after);
+    return g.cancelled_by_read || g.cancelled_by_write || g.cancelled_by_purge || (g.cancel_after!=0 && g.clock_ms>=g.cancel_after);
 }
 static void collect_trace(void* user,int direction,uint64_t at,
                           const uint8_t* bytes,size_t n)
@@ -470,6 +473,14 @@ int main(void)
     reset_fake();
     CHECK(mems_manager_mems2j_connect("COM99",&s,fake_cancel,NULL,NULL,&result));
     g.cancel_on_failed_write=true;g.fail_write=true;length=1984;
+    CHECK(!mems_manager_mems2j_read_faults(s,raw,sizeof(raw),&length));
+    CHECK(length==1984&&!mems_manager_mems2j_is_open(s));
+    CHECK(mems_manager_mems2j_last_transaction(s,&result,&neg,NULL)&&result==MEMS_MANAGER_2J_CANCELLED);
+    mems_manager_mems2j_close(s);s=NULL;
+
+    reset_fake();
+    CHECK(mems_manager_mems2j_connect("COM99",&s,fake_cancel,NULL,NULL,&result));
+    g.cancel_on_failed_read=true;g.fail_read=true;length=1984;
     CHECK(!mems_manager_mems2j_read_faults(s,raw,sizeof(raw),&length));
     CHECK(length==1984&&!mems_manager_mems2j_is_open(s));
     CHECK(mems_manager_mems2j_last_transaction(s,&result,&neg,NULL)&&result==MEMS_MANAGER_2J_CANCELLED);
