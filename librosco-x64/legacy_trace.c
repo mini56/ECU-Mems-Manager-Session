@@ -9,12 +9,19 @@ static __thread mems_internal_trace_scope *current_scope;
 #endif
 void mems_internal_trace_begin(mems_internal_trace_scope *scope,mems_info *info,mems_internal_trace_fn cb,void *user)
 {
+    if(!scope)return;
+    for(mems_internal_trace_scope *active=current_scope;active;active=active->previous)
+        if(active==scope)return; /* A duplicate begin must not create a cycle. */
     scope->info=info;scope->callback=cb;scope->user=user;
     scope->previous=current_scope;current_scope=scope;
 }
 void mems_internal_trace_end(mems_internal_trace_scope *scope)
 {
-    if(current_scope==scope)current_scope=scope->previous;
+    if(!scope)return;
+    /* Unlink even an outer scope: its caller-owned storage may expire. */
+    mems_internal_trace_scope **link=&current_scope;
+    while(*link && *link!=scope)link=&(*link)->previous;
+    if(*link){*link=scope->previous;scope->previous=NULL;}
 }
 void mems_internal_trace_bytes(HANDLE handle,int direction,uint64_t tick,const uint8_t *bytes,size_t n)
 {
