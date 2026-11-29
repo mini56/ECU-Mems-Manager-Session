@@ -8,6 +8,7 @@ static struct {
     unsigned opens,closes,levels,tx,rx,pings,reads,clears;
     bool no_wake,no_ping,no_clear,empty,echo,bad_checksum,fail_port,cancel;
     bool cancel_on_purge;
+    bool partial_failed_read;
     bool level_log[16];ULONGLONG time_log[16];
 } g;
 static int failures;
@@ -58,6 +59,7 @@ static BOOL WINAPI FakeWriteFile(HANDLE h,LPCVOID p,DWORD n,LPDWORD done,LPOVERL
 }
 static BOOL WINAPI FakeReadFile(HANDLE h,LPVOID p,DWORD n,LPDWORD got,LPOVERLAPPED o){
     size_t count=g.n-g.pos;(void)h;(void)o;
+    if(g.partial_failed_read&&n>=2){((uint8_t*)p)[0]=0xA5;((uint8_t*)p)[1]=0x5A;*got=2;return FALSE;}
     if(count>n)count=n;if(count>2)count=2;
     if(count)memcpy(p,g.q+g.pos,count);
     g.pos+=count;*got=(DWORD)count;return TRUE;
@@ -93,7 +95,7 @@ static BOOL WINAPI FakeReadFile(HANDLE h,LPVOID p,DWORD n,LPDWORD got,LPOVERLAPP
 #undef ReadFile
 static bool cancelled(void *user){(void)user;return g.cancel;}
 static void trace(void *user,int dir,uint64_t time,const uint8_t *p,size_t n){
-    (void)user;CHECK(time==g.clock&&p&&n);if(dir==1)++g.tx;else if(dir==2)++g.rx;else CHECK(0);
+    (void)user;CHECK(time==g.clock&&p&&n);if(dir==1)++g.tx;else if(dir==2){++g.rx;if(g.partial_failed_read)CHECK(n==2&&p[0]==0xA5&&p[1]==0x5A);}else CHECK(0);
 }
 int main(void){
     mems_manager_rc5_session *s=NULL;uint8_t p[64];size_t n=0;
@@ -129,6 +131,18 @@ int main(void){
     CHECK(g.tx>0&&g.rx>0);g.cancel=true;
     CHECK(!mems_manager_rc5_read_faults(s,p,sizeof(p),&n));
     mems_manager_rc5_close_session(s);s=NULL;CHECK(g.closes==1);
+    reset();
+    CHECK(mems_manager_rc5_open_transport("COM99",&s,cancelled,trace,NULL));
+    CHECK(mems_manager_rc5_wakeup(s)&&mems_manager_rc5_ping(s));
+    g.partial_failed_read=true;
+    {
+        unsigned rx_before=g.rx;
+        n=1234;memset(p,0xCD,sizeof(p));
+        CHECK(!mems_manager_rc5_read_faults(s,p,sizeof(p),&n));
+        CHECK(g.rx==rx_before+1&&n==1234&&p[0]==0xCD);
+        CHECK(!s->awake&&!s->ready&&s->received_count==0);
+    }
+    mems_manager_rc5_close_session(s);s=NULL;
     reset();g.no_wake=true;
     CHECK(mems_manager_rc5_open_transport("COM99",&s,NULL,NULL,NULL));
     CHECK(!mems_manager_rc5_wakeup(s)&&!mems_manager_rc5_ping(s)&&g.pings==0);
