@@ -14,3 +14,15 @@ Cette règle s'applique à la totalité du dépôt, à chaque écran, onglet, di
 - Ne déclencher aucun run, compilation ou Setup sans autorisation préalable de l'utilisateur.
 
 Consigne permanente, applicable à toutes les tâches ultérieures sur Manager. Ne pas supprimer, atténuer ou contourner cette règle sans demande explicite de l'utilisateur.
+
+
+## Règle impérative générale — autorisation préalable de toute modification (29/11/2026)
+
+L'utilisateur interdit formellement toute modification d'ECU MEMS Manager, directe ou indirecte, sans son autorisation explicite préalable. Cette règle étend l'interdiction relative à l'affichage à l'intégralité du projet et prévaut sur toute ancienne autorisation générale.
+
+- Aucun changement du code, DLL, fonctions, calculs, protocoles, données, affichage, traductions, documentation, tests, configurations, workflows, branches ou autres fichiers sans accord préalable.
+- Avant toute modification, présenter précisément les fichiers concernés, les changements envisagés, leurs effets et le périmètre ; demander l'accord et attendre la réponse. Une demande explicite et précise de l'utilisateur autorise uniquement l'action ainsi définie.
+- Exécuter strictement les demandes autorisées, sans initiative, changement supplémentaire, refactorisation, régression ni modification collatérale. Toute nécessité nouvelle doit être soumise à l'utilisateur avant intervention.
+- Contrôler le diff avant enregistrement et signaler tout écart ou limite. Ne pas prétendre avoir exécuté ou validé un travail sans preuve.
+- Aucun run, compilation, Setup, publication ou autre action modificatrice sans autorisation explicite. Une autorisation de compilation ne vaut pas autorisation de modifier le code ou de publier.
+- Les consultations et vérifications en lecture seule n'autorisent aucune écriture. Cette consigne permanente ne peut être supprimée ou contournée sans demande explicite de l'utilisateur.

@@ -16,3 +16,8 @@ Alpha2 base.
 ## Consigne permanente obligatoire — affichage
 
 Aucune modification directe ou indirecte de l'affichage de Manager sans autorisation explicite préalable de l'utilisateur. Respecter strictement le périmètre autorisé ; aucun run sans autorisation. La règle intégrale applicable à tout le dépôt est définie dans [AGENTS.md](AGENTS.md).
+
+
+## Règle générale prioritaire — 29/11/2026
+
+Interdiction de modifier quoi que ce soit dans Manager sans autorisation explicite préalable. Exécuter uniquement les demandes autorisées, sans changement collatéral ; demander l'accord avant toute extension. Aucun run, compilation, Setup ou publication sans autorisation. Voir [AGENTS.md](AGENTS.md).
