@@ -283,7 +283,9 @@ bool mems_manager_mems19_connect_identify(
     }
     if (!mems_connect(info, device_path)) {
         mems_unlock(info);
-        if (result) *result = MEMS_MANAGER_MEMS19_WAKE_OPEN_FAILED;
+        if (result) *result = latched_cancel(&cancel)
+            ? MEMS_MANAGER_MEMS19_WAKE_CANCELLED
+            : MEMS_MANAGER_MEMS19_WAKE_OPEN_FAILED;
         return false;
     }
     if (!wakeup_locked(info, &echo, &status, latched_cancel, &cancel))
@@ -292,12 +294,13 @@ bool mems_manager_mems19_connect_identify(
         status = MEMS_MANAGER_MEMS19_WAKE_CANCELLED;
         goto fail;
     }
-    if (!mems_init_link_kline19(info, id, echo)) {
-        status = MEMS_MANAGER_MEMS19_WAKE_LINK_INIT_FAILED;
-        goto fail;
-    }
+    bool link_ok=mems_init_link_kline19(info, id, echo);
     if (latched_cancel(&cancel)) {
         status = MEMS_MANAGER_MEMS19_WAKE_CANCELLED;
+        goto fail;
+    }
+    if (!link_ok) {
+        status = MEMS_MANAGER_MEMS19_WAKE_LINK_INIT_FAILED;
         goto fail;
     }
     memcpy(four_byte_ecu_id, id, sizeof(id));

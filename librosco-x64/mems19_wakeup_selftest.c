@@ -19,6 +19,8 @@ typedef struct {
     bool failed_break;
     bool no_port;
     bool failed_init;
+    bool cancel_on_failed_open;
+    bool cancel_on_link;
     ULONGLONG cancel_after;
     bool keys_offered;
     bool cancel_once_on_keys;
@@ -125,7 +127,10 @@ bool mems_is_connected(mems_info* info)
 }
 bool mems_connect(mems_info* info,const char* path)
 {
-    if(!info||!path||g.no_port)return false;
+    if(!info||!path||g.no_port){
+        if(g.cancel_on_failed_open)g.cancel_seen=true;
+        return false;
+    }
     g.opens++;
     g.connected=true;
     info->sd=(HANDLE)(uintptr_t)0xCAFE;
@@ -169,6 +174,8 @@ static bool simulated_cancel(void *ctx)
 {
     (void)ctx;
     if(g.cancel_once_on_keys && g.keys_offered && !g.cancel_seen){g.cancel_seen=true;return true;}
+    if(g.cancel_on_failed_open&&g.no_port&&g.cancel_seen)return true;
+    if(g.cancel_on_link&&g.init_calls)return true;
     return g.cancel_after != 0 && g.tick>=g.cancel_after;
 }
 static void check_bits(void)
@@ -320,12 +327,23 @@ int main(void)
     CHECK(g.opens==1 && g.closes==1 && g.init_calls==1);
     CHECK(id[0]==0xAA); /* Do not leak partial D0 on failure. */
 
+    for(int failed=0;failed<2;++failed){
+        reset_fake();g.connected=false;g.failed_init=failed!=0;g.cancel_on_link=true;
+        memset(id,0xAA,sizeof(id));
+        CHECK(!mems_manager_mems19_connect_identify(&info,"COM99",id,&echo,&status,simulated_cancel,NULL));
+        CHECK(status==MEMS_MANAGER_MEMS19_WAKE_CANCELLED&&!echo&&g.init_calls==1);
+        CHECK(g.closes==1&&lock_depth==0&&id[0]==0xAA&&id[3]==0xAA);
+    }
+
     reset_fake();
     g.connected=false;
     g.no_port=true;
     CHECK(!mems_manager_mems19_connect_identify(&info,"COM99",id,&echo,&status,
                                                  NULL,NULL));
     CHECK(status==MEMS_MANAGER_MEMS19_WAKE_OPEN_FAILED);
+    reset_fake();g.connected=false;g.no_port=true;g.cancel_on_failed_open=true;
+    CHECK(!mems_manager_mems19_connect_identify(&info,"COM99",id,&echo,&status,simulated_cancel,NULL));
+    CHECK(status==MEMS_MANAGER_MEMS19_WAKE_CANCELLED&&g.init_calls==0&&lock_depth==0);
 
     reset_fake();
     CHECK(!mems_manager_mems19_connect_identify(&info,"COM99",id,&echo,&status,
