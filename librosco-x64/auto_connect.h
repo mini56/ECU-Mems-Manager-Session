@@ -66,7 +66,9 @@ ROSCO_API void mems_manager_disconnect_auto(mems_manager_auto_session *session);
  * DTC for 1.x/1.9 is carried in mems_data; framed DTC uses raw payload.
  * For 3, partial DTC tails are preserved; a successful read is not proof
  * of a complete list. For 2J, variant-specific completeness is separate.
- * Framed calls require capacity >= MEMS_CODEC_MAX_PAYLOAD (96 bytes).
+ * Framed calls require capacity >= 2; the full reply must fit. A 96-byte
+ * buffer accepts the maximum protocol payload. If a valid reply is larger
+ * than capacity, return false with INVALID status and leave outputs intact.
  */
 ROSCO_API bool mems_manager_auto_read_legacy(mems_manager_auto_session *s,mems_data *data);
 ROSCO_API bool mems_manager_auto_read_measurement(mems_manager_auto_session *s,uint8_t id,
@@ -114,7 +116,8 @@ typedef struct mems_manager_trace_event {
 /* Consume oldest retained TX/RX event. Bounded FIFO drops oldest on overflow;
  * sequence and dropped_total expose gaps. Failed probe events retain their
  * own family/port. All engine protocols through this auto-session API.
- * Caller persists events to file; DLL writes no log files.
+ * Caller persists auto-session events to file. Direct legacy calls outside
+ * the auto-session retain the existing opt-in Manager file trace.
  * Clear discards queued events and resets loss counter, not sequence.
  */
 ROSCO_API bool mems_manager_get_next_trace_event(mems_manager_auto_session *s,

@@ -282,15 +282,20 @@ bool mems_manager_auto_read_measurement(mems_manager_auto_session *s,uint8_t id,
 {
     uint8_t tmp[MEMS_CODEC_MAX_PAYLOAD]={0};size_t n=0;mems_codec_measurements m={0};
     bool ok;ULONGLONG start;
-    if(!begin_operation(s,s&&(s->j2||s->m3),raw&&length&&capacity>=sizeof(tmp)))return false;
+    if(!begin_operation(s,s&&(s->j2||s->m3),raw&&length&&capacity>=2u))return false;
     start=GetTickCount64();
     ok=s->j2?mems_manager_mems2j_read_measurement(s->j2,id,tmp,sizeof(tmp),&n,metrics?&m:NULL):
         mems_manager_mems3_read_measurement(s->m3,id,tmp,sizeof(tmp),&n,metrics?&m:NULL);
     const bool invalid_payload=ok && (n<2 || n>sizeof(tmp) || tmp[0]!=0x61 || tmp[1]!=id ||
               (metrics && (m.id!=id || m.count>MEMS_CODEC_MAX_METRICS)));
-    if(!finish_operation(s,ok&&!invalid_payload,!invalid_payload,start)) {
-        if(invalid_payload && s->last.status!=MEMS_MANAGER_TRANSPORT_CANCELLED)
-            s->last.status=MEMS_MANAGER_TRANSPORT_NATIVE_FAILURE;
+    /* Receive into a full-size private buffer. The caller only needs room
+     * for the actual reply, not the theoretical maximum. */
+    const bool short_output=ok&&!invalid_payload&&n>capacity;
+    if(!finish_operation(s,ok&&!invalid_payload&&!short_output,!invalid_payload&&!short_output,start)) {
+        if(s->last.status!=MEMS_MANAGER_TRANSPORT_CANCELLED){
+            if(invalid_payload)s->last.status=MEMS_MANAGER_TRANSPORT_NATIVE_FAILURE;
+            else if(short_output)s->last.status=MEMS_MANAGER_TRANSPORT_INVALID;
+        }
         return false;
     }
     memcpy(raw,tmp,n);*length=n;if(metrics)*metrics=m;return true;
@@ -298,15 +303,20 @@ bool mems_manager_auto_read_measurement(mems_manager_auto_session *s,uint8_t id,
 bool mems_manager_auto_read_faults(mems_manager_auto_session *s,uint8_t *raw,size_t capacity,size_t *length)
 {
     uint8_t tmp[MEMS_CODEC_MAX_PAYLOAD]={0};size_t n=0;bool ok;ULONGLONG start;
-    if(!begin_operation(s,s&&(s->j2||s->m3),raw&&length&&capacity>=sizeof(tmp)))return false;
+    if(!begin_operation(s,s&&(s->j2||s->m3),raw&&length&&capacity>=2u))return false;
     start=GetTickCount64();
     ok=s->j2?mems_manager_mems2j_read_faults(s->j2,tmp,sizeof(tmp),&n):
         mems_manager_mems3_read_faults(s->m3,tmp,sizeof(tmp),&n);
     const bool invalid_payload=ok && (n<2 || n>sizeof(tmp) || (s->j2 && (tmp[0]!=0x61 || tmp[1]!=0x19)) ||
               (s->m3 && tmp[0]!=0x58));
-    if(!finish_operation(s,ok&&!invalid_payload,!invalid_payload,start)) {
-        if(invalid_payload && s->last.status!=MEMS_MANAGER_TRANSPORT_CANCELLED)
-            s->last.status=MEMS_MANAGER_TRANSPORT_NATIVE_FAILURE;
+    /* Receive into a full-size private buffer. The caller only needs room
+     * for the actual reply, not the theoretical maximum. */
+    const bool short_output=ok&&!invalid_payload&&n>capacity;
+    if(!finish_operation(s,ok&&!invalid_payload&&!short_output,!invalid_payload&&!short_output,start)) {
+        if(s->last.status!=MEMS_MANAGER_TRANSPORT_CANCELLED){
+            if(invalid_payload)s->last.status=MEMS_MANAGER_TRANSPORT_NATIVE_FAILURE;
+            else if(short_output)s->last.status=MEMS_MANAGER_TRANSPORT_INVALID;
+        }
         return false;
     }
     memcpy(raw,tmp,n);*length=n;return true;

@@ -256,6 +256,19 @@ int main(void){
         }
         CHECK(mems_manager_auto_read_measurement(s,9,raw,sizeof(raw),&n,&metrics)&&n==4&&raw[1]==9&&metrics.id==9);
         CHECK(mems_manager_auto_read_faults(s,raw,sizeof(raw),&n)&&raw[1]==0x19);
+        {
+            uint8_t small[4]={0xAA,0xAA,0xAA,0xAA};
+            CHECK(mems_manager_auto_read_measurement(s,9,small,sizeof(small),&n,&metrics)&&n==4&&small[1]==9);
+            CHECK(mems_manager_auto_read_faults(s,small,sizeof(small),&n)&&n==4&&small[1]==0x19);
+            memset(small,0xAA,sizeof(small));n=987;metrics.id=0xEE;
+            CHECK(!mems_manager_auto_read_measurement(s,9,small,3,&n,&metrics));
+            CHECK(n==987&&small[0]==0xAA&&small[3]==0xAA&&metrics.id==0xEE);
+            CHECK(mems_manager_get_transport_error(s,&error)&&error.status==MEMS_MANAGER_TRANSPORT_INVALID&&!error.has_native_status&&error.has_timing);
+            CHECK(!mems_manager_auto_read_faults(s,small,3,&n));
+            CHECK(n==987&&small[0]==0xAA&&small[3]==0xAA);
+            CHECK(mems_manager_get_transport_error(s,&error)&&error.status==MEMS_MANAGER_TRANSPORT_INVALID);
+            CHECK(mems_manager_auto_read_faults(s,small,4,&n)&&n==4);
+        }
         bad_measurement=true;n=987;raw[0]=0xAA;
         CHECK(!mems_manager_auto_read_measurement(s,9,raw,sizeof(raw),&n,&metrics)&&n==987&&raw[0]==0xAA);
         CHECK(mems_manager_get_transport_error(s,&error)&&error.status==MEMS_MANAGER_TRANSPORT_NATIVE_FAILURE&&!error.has_native_status&&error.has_timing);
