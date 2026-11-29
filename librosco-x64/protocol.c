@@ -16,10 +16,13 @@ int16_t mems_read_serial(mems_info* info, uint8_t* buffer, uint16_t quantity)
         while (total < quantity) {
             DWORD got = 0;
             const DWORD remaining = (DWORD)(quantity - total);
-            if (ReadFile(info->sd, buffer + total, remaining, &got, NULL) != TRUE ||
-                got == 0 || got > remaining)
+            const BOOL read_ok = ReadFile(info->sd, buffer + total, remaining, &got, NULL);
+            /* Trace any bounded driver-reported transfer, even on failure.
+             * Failed reads still do not contribute to the successful count. */
+            if (got && got <= remaining)
+                mems_internal_trace_bytes(info->sd,2,(uint64_t)GetTickCount64(),buffer+total,got);
+            if (!read_ok || got == 0 || got > remaining)
                 break;
-            mems_internal_trace_bytes(info->sd,2,(uint64_t)GetTickCount64(),buffer+total,got);
             total = (uint16_t)(total + (uint16_t)got);
         }
     }
