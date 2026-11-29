@@ -4,7 +4,7 @@ run-name: SESSION 262 - Compilation et tests cibles - sans Setup ni index - ${{ 
 on:
   workflow_dispatch:
   push:
-    branches: [fix-documentary-additive-session-161-20262118]
+    branches: [fix-documentary-additive-session-161-20261118]
     paths:
       - '.github/workflows/session-262-test-setup.yml'
 concurrency:
