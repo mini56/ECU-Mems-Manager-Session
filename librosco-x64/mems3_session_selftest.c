@@ -30,6 +30,7 @@ typedef struct {
     bool fail_write;
     unsigned fail_write_after;
     bool fail_read;
+    bool partial_failed_read;
     bool cancel_on_failed_read;
     bool cancelled_by_read;
     bool fail_purge;
@@ -251,7 +252,11 @@ static BOOL WINAPI FakeReadFile(HANDLE h,LPVOID out,DWORD max,LPDWORD got,
     size_t n;
     (void)h;(void)o;
     if(g.fail_read&&g.cancel_on_failed_read)g.cancelled_by_read=true;
-    if (!out || !got || g.fail_read)return FALSE;
+    if (!out || !got)return FALSE;
+    if(g.fail_read && g.partial_failed_read && max>=2){
+        ((uint8_t*)out)[0]=0xA5;((uint8_t*)out)[1]=0x5A;*got=2;return FALSE;
+    }
+    if(g.fail_read)return FALSE;
     n=g.total-g.cursor;
     if(n>max)n=max;
     if(n>3)n=3; /* Split initial command, echo, pending, data packets. */
@@ -307,7 +312,10 @@ static void collect_trace(void* user,int direction,uint64_t at,
     (void)user;
     CHECK(n>0 && bytes!=NULL && at==g.clock_ms);
     if (direction==1)g.trace_tx++;
-    else if(direction==2)g.trace_rx++;
+    else if(direction==2){
+        g.trace_rx++;
+        if(g.fail_read && g.partial_failed_read)CHECK(n==2 && bytes[0]==0xA5 && bytes[1]==0x5A);
+    }
     else CHECK(0);
 }
 static void collect_cycle(void* user,uint8_t id,bool ok,
@@ -513,6 +521,20 @@ int main(void)
     CHECK(!mems_manager_mems3_read_faults(s,raw,sizeof(raw),&length));
     CHECK(length==1984&&!mems_manager_mems3_is_open(s));
     CHECK(mems_manager_mems3_last_transaction(s,&result,&neg,NULL)&&result==MEMS_MANAGER_3_PORT_FAILURE);
+    mems_manager_mems3_close(s);s=NULL;
+
+    /* A failed partial read is traced but must not publish any measurement. */
+    reset_fake();
+    CHECK(mems_manager_mems3_connect("COM99",&s,NULL,collect_trace,NULL,&result));
+    g.fail_read=true;g.partial_failed_read=true;
+    {
+        unsigned prior_rx=g.trace_rx;
+        length=1984;memset(raw,0xCD,sizeof(raw));
+        CHECK(!mems_manager_mems3_read_faults(s,raw,sizeof(raw),&length));
+        CHECK(length==1984 && raw[0]==0xCD && g.trace_rx==prior_rx+1);
+        CHECK(!mems_manager_mems3_is_open(s));
+        CHECK(mems_manager_mems3_last_transaction(s,&result,&neg,NULL)&&result==MEMS_MANAGER_3_PORT_FAILURE);
+    }
     mems_manager_mems3_close(s);s=NULL;
 
     /* Failed initial purge must preserve concurrent cancellation. */
