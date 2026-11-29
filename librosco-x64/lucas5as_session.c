@@ -46,6 +46,10 @@ static bool configure_serial(HANDLE handle)
     dcb.fRtsControl = RTS_CONTROL_DISABLE;
     dcb.fOutX = FALSE;
     dcb.fInX = FALSE;
+    dcb.fNull = FALSE;
+    dcb.fErrorChar = FALSE;
+    dcb.fAbortOnError = FALSE;
+    dcb.fDsrSensitivity = FALSE;
     if (!SetCommState(handle, &dcb) ||
         !GetCommTimeouts(handle, &timeouts))
         return false;
@@ -168,9 +172,9 @@ bool mems_manager_lucas5as_open_normal(
     const char *device_path, mems_manager_lucas5as_session **session)
 {
     mems_manager_lucas5as_session *opened;
-    if (!session || !device_path || !device_path[0])
-        return false;
+    if (!session) return false;
     *session = NULL;
+    if (!device_path || !device_path[0]) return false;
     opened = (mems_manager_lucas5as_session*)calloc(1, sizeof(*opened));
     if (!opened)
         return false;

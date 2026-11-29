@@ -181,7 +181,11 @@ int main(void){
         {
             mems_manager_session_timeouts tm,back;
             CHECK(mems_manager_get_session_timeouts(s,&tm)&&tm.read_constant_ms==100&&tm.response_ms==0);
-            tm.read_constant_ms=150;
+            tm.read_constant_ms=0;tm.read_interval_ms=100;
+            CHECK(!mems_manager_set_session_timeouts(s,&tm));
+            tm.read_constant_ms=150;tm.write_constant_ms=0;
+            CHECK(!mems_manager_set_session_timeouts(s,&tm));
+            tm.write_constant_ms=400;
             CHECK(mems_manager_set_session_timeouts(s,&tm));
             CHECK(mems_manager_get_session_timeouts(s,&back)&&back.read_constant_ms==150);
             tm.response_ms=600;CHECK(!mems_manager_set_session_timeouts(s,&tm));

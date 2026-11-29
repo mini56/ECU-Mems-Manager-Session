@@ -74,6 +74,10 @@ static bool configure_port(HANDLE port)
     dcb.fRtsControl = RTS_CONTROL_DISABLE;
     dcb.fOutX = FALSE;
     dcb.fInX = FALSE;
+    dcb.fNull = FALSE;
+    dcb.fErrorChar = FALSE;
+    dcb.fAbortOnError = FALSE;
+    dcb.fDsrSensitivity = FALSE;
     timeout.ReadIntervalTimeout = 20;
     timeout.ReadTotalTimeoutMultiplier = 0;
     timeout.ReadTotalTimeoutConstant = 40;
@@ -113,9 +117,9 @@ static bool exchange(mems_manager_rc5_session *s,uint8_t command,
     /* Discard stale input before each explicit request. */
     s->received_count=0;
     if (!PurgeComm(s->port,PURGE_RXCLEAR))return false;
-    if (!WriteFile(s->port,sent,sizeof(sent),&written,NULL) || written!=sizeof(sent) ||
-        !FlushFileBuffers(s->port)) {s->awake=s->ready=false;return false;}
-    report_io(s,1,sent,sizeof(sent));
+    BOOL wrote=WriteFile(s->port,sent,sizeof(sent),&written,NULL);
+    if(wrote&&written&&written<=sizeof(sent))report_io(s,1,sent,written);
+    if(!wrote||written!=sizeof(sent)){s->awake=s->ready=false;return false;}
     start=GetTickCount64();
     while (elapsed_ms(start)<timeout && !is_cancelled(s)) {
         while(s->received_count) {

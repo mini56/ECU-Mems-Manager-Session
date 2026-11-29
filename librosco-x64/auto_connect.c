@@ -310,7 +310,12 @@ bool mems_manager_set_session_timeouts(mems_manager_auto_session *s,const mems_m
     if(!s||!in||InterlockedCompareExchange(&s->operation_state,0,0)!=0)return false;
     /* Prevent accidentally configuring indefinitely blocking all-zero Win32
      * read timeouts on the worker. Keep read polling and cancellation bounded. */
-    if(!in->read_constant_ms&&!in->read_multiplier_ms&&!in->read_interval_ms)return false;
+    /* Nonzero total constants prevent indefinite no-data waits. Reject
+     * unreasonable values and multiplier overflow for the largest read. */
+    if(!in->read_constant_ms || !in->write_constant_ms ||
+       in->read_constant_ms>60000u || in->write_constant_ms>60000u ||
+       in->read_multiplier_ms>1000u || in->write_multiplier_ms>1000u ||
+       in->response_ms>60000u)return false;
     if(s->j2)return mems_internal_2j_set_timeouts(s->j2,in);
     if(s->m3)return mems_internal_3_set_timeouts(s->m3,in);
     return s->legacy_initialized&&!in->response_ms&&mems_internal_port_set_timeouts(s->legacy.sd,in);

@@ -118,6 +118,10 @@ static bool configure_port(HANDLE port)
     dcb.fRtsControl = RTS_CONTROL_DISABLE;
     dcb.fOutX = FALSE;
     dcb.fInX = FALSE;
+    dcb.fNull = FALSE;
+    dcb.fErrorChar = FALSE;
+    dcb.fAbortOnError = FALSE;
+    dcb.fDsrSensitivity = FALSE;
     timeout.ReadIntervalTimeout = 20;
     timeout.ReadTotalTimeoutMultiplier = 0;
     timeout.ReadTotalTimeoutConstant = 40;
@@ -138,12 +142,15 @@ static bool transmit(mems_manager_mems2j_session *s,
     /* Record first: the response may include this command as USB echo. */
     memcpy(s->sent, bytes, size);
     s->sent_count = size;
-    if (!WriteFile(s->port, bytes, (DWORD)size, &written, NULL) ||
-        written != size || !FlushFileBuffers(s->port)) {
+    BOOL wrote=WriteFile(s->port, bytes, (DWORD)size, &written, NULL);
+    if (wrote && written && written<=size) report_io(s,1,bytes,written);
+    /* Synchronous WriteFile already waits for completion within the configured timeout.
+     * FlushFileBuffers on a serial port has no write timeout. */
+    if (!wrote || written != size) {
+        s->ready=false;
         set_result(s, MEMS_MANAGER_2J_WRITE_FAILURE,0,0);
         return false;
     }
-    report_io(s,1,bytes,size);
     return true;
 }
 
@@ -211,7 +218,7 @@ static bool receive_expected(mems_manager_mems2j_session *s,
                     set_result(s,MEMS_MANAGER_2J_OK,0,elapsed_ms(started));
                     return true;
                 }
-                if (decoded_n >= 3 && decoded[0] == 0x7F &&
+                if (decoded_n == 3 && decoded[0] == 0x7F &&
                     decoded[1] == requested_service) {
                     if (decoded[2] == 0x78)
                         continue;
@@ -238,6 +245,7 @@ static bool receive_expected(mems_manager_mems2j_session *s,
         if (!ReadFile(s->port,s->received+s->received_count,
                       (DWORD)(sizeof(s->received)-s->received_count),
                       &got,NULL)) {
+            s->ready=false;
             set_result(s,MEMS_MANAGER_2J_PORT_FAILURE,0,elapsed_ms(started));
             return false;
         }
@@ -304,9 +312,9 @@ bool mems_manager_mems2j_connect(
     const uint8_t positive_rpm[]={0x61,0x09};
     uint16_t key;
     if (failure_reason) *failure_reason = MEMS_MANAGER_2J_INVALID_ARGUMENT;
-    if (!out_session || !device_path || !device_path[0])
-        return false;
+    if (!out_session) return false;
     *out_session = NULL;
+    if (!device_path || !device_path[0]) return false;
     s=(mems_manager_mems2j_session*)calloc(1,sizeof(*s));
     if (!s) {
         if (failure_reason) *failure_reason = MEMS_MANAGER_2J_PORT_FAILURE;
@@ -376,14 +384,16 @@ bool mems_manager_mems2j_connect(
      * Such refusal MUST NOT invalidate a real established session. */
     (void)exchange(s,live_service,sizeof(live_service),positive_live,
                    sizeof(positive_live),350,response,sizeof(response),&n);
-    if (is_cancelled(s)) {
-        set_result(s,MEMS_MANAGER_2J_CANCELLED,0,s->last_duration);
+    if (is_cancelled(s) || s->last_result==MEMS_MANAGER_2J_PORT_FAILURE ||
+        s->last_result==MEMS_MANAGER_2J_WRITE_FAILURE) {
+        if (is_cancelled(s)) set_result(s,MEMS_MANAGER_2J_CANCELLED,0,s->last_duration);
         goto fail;
     }
     (void)exchange(s,rpm_service,sizeof(rpm_service),positive_rpm,
                    sizeof(positive_rpm),900,response,sizeof(response),&n);
-    if (is_cancelled(s)) {
-        set_result(s,MEMS_MANAGER_2J_CANCELLED,0,s->last_duration);
+    if (is_cancelled(s) || s->last_result==MEMS_MANAGER_2J_PORT_FAILURE ||
+        s->last_result==MEMS_MANAGER_2J_WRITE_FAILURE) {
+        if (is_cancelled(s)) set_result(s,MEMS_MANAGER_2J_CANCELLED,0,s->last_duration);
         goto fail;
     }
     s->ready=true;
@@ -420,9 +430,12 @@ static bool read_id(mems_manager_mems2j_session *s, uint8_t id,
     uint8_t positive[2]={0x61,id};
     size_t n=0;
     uint8_t response[MEMS_CODEC_MAX_PAYLOAD];
-    if (!s || !mems_manager_mems2j_is_open(s) ||
-        !raw || !written || capacity==0) {
+    if (!s || !mems_manager_mems2j_is_open(s)) {
         set_result(s,MEMS_MANAGER_2J_NOT_CONNECTED,0,0);
+        return false;
+    }
+    if (!raw || !written || capacity<2) {
+        set_result(s,MEMS_MANAGER_2J_INVALID_ARGUMENT,0,0);
         return false;
     }
     if (!exchange(s,request,sizeof(request),positive,sizeof(positive),
