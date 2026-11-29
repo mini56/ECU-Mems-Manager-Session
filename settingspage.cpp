@@ -930,6 +930,7 @@ static void buildSettingsScaffold(QMainWindow *window)
         auto *led=new QLedIndicator(states);
         led->setObjectName(i==0?QStringLiteral("settingsIacMinimumLed"):QStringLiteral("settingsLambdaValidLed"));
         led->setCheckable(true);led->setChecked(false);
+        led->setProperty("session261Unavailable",true);
         led->setFixedSize(26,26);
         led->setAttribute(Qt::WA_TransparentForMouseEvents,true);
         led->setFocusPolicy(Qt::NoFocus);

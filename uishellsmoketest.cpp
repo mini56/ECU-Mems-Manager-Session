@@ -187,6 +187,8 @@ bool verifyInstrumentLayout224(MainWindow &window)
                 for(const char *name:{"idleswitch_led","closedloop_led","settingsIacMinimumLed","settingsLambdaValidLed"}){
                     auto *led=left->findChild<QWidget*>(QString::fromLatin1(name));
                     require(led&&led->isVisibleTo(&window),QStringLiteral("Settings state missing: ")+QString::fromLatin1(name));
+                    if(led&&(QByteArray(name)=="settingsIacMinimumLed"||QByteArray(name)=="settingsLambdaValidLed"))
+                        require(led->property("session261Unavailable").toBool(),QStringLiteral("Unmeasured offline state marked available: ")+QString::fromLatin1(name));
                     if(led){const QRect lr=rect(led);require(a.contains(lr)&&lr.top()>lastBottom,QStringLiteral("Settings state clipped or overlapping: ")+QString::fromLatin1(name));lastBottom=lr.bottom();}
                 }
             }

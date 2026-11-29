@@ -177,21 +177,14 @@ void MEMSInterface::onResetECURequested()
  */
 void MEMSInterface::onIdleAirControlMovementRequest(int desiredPos)
 {
-  if (m_initComplete && mems_is_connected(&m_memsinfo))
-  {
-    const bool valid=desiredPos>=0&&desiredPos<=IAC_MAXIMUM;
-    const bool ok=valid&&guardedMemsMoveIac(static_cast<uint8_t>(desiredPos));
-    if (!ok)
-    {
-      emit errorSendingCommand();
-    }
-  }
-  else
-  {
-    emit notConnected();
-  }
-
+  const bool connected=m_initComplete&&mems_is_connected(&m_memsinfo);
+  const bool valid=desiredPos>=0&&desiredPos<=IAC_MAXIMUM;
+  const bool ok=connected&&valid&&guardedMemsMoveIac(static_cast<uint8_t>(desiredPos));
+  // Release the pending UI and wait cursor before showing any modal error.
+  // Completion of the request is distinct from successful movement.
   emit moveIACComplete();
+  if(!connected)emit notConnected();
+  else if(!ok)emit errorSendingCommand();
 }
 
 /**

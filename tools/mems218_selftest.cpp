@@ -133,6 +133,11 @@ int main(){
         a[25]=0;a[2]=1;setSample();assert(!instrumentSafeSample(action,e));
         a[2]=0;b[1]=0;setSample();assert(!instrumentSafeSample(action,e));
         e.discardPair();assert(!instrumentSafeSample(action,e));
+        b[1]=1;b.resize(14);b[0]=14;
+        assert(e.observeRawPair(a.data(),a.size(),b.data(),b.size(),1));
+        assert(e.partialPair()&&!instrumentSafetyFieldsAvailable(action,e));
+        assert(!instrumentSafeSample(action,e));
+        e.discardPair();
     }
     // A name alone, or a numerical identity alone, never authorizes a test.
     Mems16Na::SessionEvidence wrong;

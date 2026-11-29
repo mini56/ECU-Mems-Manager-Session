@@ -991,11 +991,12 @@ void updateGaugeTestAvailability(QMainWindow *window,bool connected,const Mems16
         bool ready=false;
         if(connected){
             if(!evidence||evidence->firmwareName().empty())key=2971806;
-            else if(!Mems218::instrumentSupported(action,*evidence))key=tach?2972407:2971807;
+            else if(!Mems218::instrumentSupported(action,*evidence)||
+                    !worker||(tach?worker->ecuFamily()!=MemsEcuFamily::Mems19:
+                                   worker->ecuFamily()!=MemsEcuFamily::Rosco13_16))key=tach?2972407:2971807;
             else if(ownRequest)key=2972420;
             else if(request!=0||!normal)key=2972426;
-            else if(!Mems217::present(Mems217::frame80(*evidence),25)||
-                    !Mems217::present(Mems217::frame7d(*evidence),1))key=2971808;
+            else if(!Mems218::instrumentSafetyFieldsAvailable(action,*evidence))key=2971808;
             else if(!Mems218::instrumentSafeSample(action,*evidence))key=2971809;
             else{ready=true;key=dirty?2972427:2972419;}
         }

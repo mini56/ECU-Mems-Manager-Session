@@ -74,10 +74,17 @@ inline bool instrumentSupported(InstrumentAction action,const Mems16Na::SessionE
         if(s.firmwareName()==p.name&&identity==p.identity)return true;
     return false;
 }
-inline bool instrumentSafeSample(InstrumentAction action,const Mems16Na::SessionEvidence &s) {
-    if(!instrumentSupported(action,s))return false;
+// The worker rejects partial diagnostic pairs during an instrument test.
+ // Use that same prerequisite for availability in the GUI and safety checks.
+inline bool instrumentSafetyFieldsAvailable(InstrumentAction action,const Mems16Na::SessionEvidence &s) {
+    if(!instrumentSupported(action,s)||s.partialPair())return false;
     const auto a=Mems217::frame80(s),b=Mems217::frame7d(s);
-    if(!Mems217::present(a,25)||!Mems217::present(b,1))return false;
+    return Mems217::present(a,25)&&Mems217::present(b,1)&&
+           (s.firmwareName()!="AANMP002"||Mems217::present(a,27));
+}
+inline bool instrumentSafeSample(InstrumentAction action,const Mems16Na::SessionEvidence &s) {
+    if(!instrumentSafetyFieldsAvailable(action,s))return false;
+    const auto a=Mems217::frame80(s),b=Mems217::frame7d(s);
     // Use the actual engine speed, not the requested tachometer indication.
     if(Mems16Na::word(a,1)!=0||a.bytes[25]!=0||b.bytes[1]!=1)return false;
     // 80/27 polarity is independently established for AANMP002 only.

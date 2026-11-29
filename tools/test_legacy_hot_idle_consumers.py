@@ -10,3 +10,10 @@ print("LEGACY_HOT_IDLE_CONSUMERS_PASS")
 main=Path("mainwindow.cpp").read_text(encoding="utf-8")
 assert 'm_7D_15->setText(QString::number(raw7d1415))' in main
 assert 'm_7D_15->setText(QString::number(idleErrorHotCorrected))' not in main
+
+worker=Path("memsinterface.cpp").read_text(encoding="utf-8")
+iac=worker.split("void MEMSInterface::onIdleAirControlMovementRequest(int desiredPos)",1)[1].split("\n}",1)[0]
+assert iac.index("emit moveIACComplete()")<iac.index("emit errorSendingCommand()")
+for key in ("lambda_mv","idle_steps","coil1_us"):
+    assert any("labelValue(" in line and '"'+key+'"' in line for line in main.splitlines())
+assert "updateSettingsStateIndicators(this,false,false)" not in main

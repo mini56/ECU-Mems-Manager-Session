@@ -1182,10 +1182,12 @@ void MainWindow::setAdjustmentsEnabled(bool enabled)
 }
 
 
-static void updateSettingsStateIndicators(QWidget *window,bool iacMinimum,bool lambdaValid)
+static void setPartialLamp(QLedIndicator *led,MemsPartial::Lamp state);
+static void updateSettingsStateIndicators(QWidget *window,MemsPartial::Lamp iacMinimum=MemsPartial::Lamp::Unknown,
+                                         MemsPartial::Lamp lambdaValid=MemsPartial::Lamp::Unknown)
 {
-  if(auto *led=window->findChild<QAbstractButton*>(QStringLiteral("settingsIacMinimumLed")))led->setChecked(iacMinimum);
-  if(auto *led=window->findChild<QAbstractButton*>(QStringLiteral("settingsLambdaValidLed")))led->setChecked(lambdaValid);
+  if(auto *led=window->findChild<QLedIndicator*>(QStringLiteral("settingsIacMinimumLed")))setPartialLamp(led,iacMinimum);
+  if(auto *led=window->findChild<QLedIndicator*>(QStringLiteral("settingsLambdaValidLed")))setPartialLamp(led,lambdaValid);
 }
 
 /**
@@ -1277,7 +1279,7 @@ void MainWindow::onDataReady()
     setProperty("session221DisplayConnected",true);
     const qint64 now=QDateTime::currentMSecsSinceEpoch();
     const auto current=[&](const QString &key){return MemsStructuredSample::fieldFresh(values,key,now);};
-    updateSettingsStateIndicators(this,false,false);
+    updateSettingsStateIndicators(this);
     // The structured protocols already decode a lambda feedback percentage.
     // Keep its own scale and label: it is not the legacy signed trim offset.
     const bool feedbackAvailable=current(QStringLiteral("lambda_feedback_percent"));
@@ -1399,7 +1401,7 @@ void MainWindow::onDataReady()
     const bool kline=m_mems->ecuFamily()==MemsEcuFamily::Mems19;
     const QString family=MemsPartial::name(kline);
     restoreNaPages();setDefaultFaultLabels();clearNaIdentityStatus();
-    updateSettingsStateIndicators(this,false,false);
+    updateSettingsStateIndicators(this);
     updateGaugeTestAvailability(this,true,&naEvidence);
     updateAdditionalErrors(this,false,nullptr);
     m_prevFaultMaskValid=false;m_previousStructuredFaultsValid=false;
@@ -1420,6 +1422,11 @@ void MainWindow::onDataReady()
     gauge(m_ui->m_lambda_voltage,"lambda_mv",1.0);gauge(m_ui->e_lambda,"lambda_mv",1.0);
     const auto &a=naEvidence.extended80(), &b=naEvidence.extended7d();
     using MemsPartial::Lamp;
+    // Distinguish an unmeasured state from a measured negative state.
+    updateSettingsStateIndicators(this,
+        Mems217::injectionProfile(naEvidence)?MemsPartial::zeroLamp(a,18):Lamp::Unknown,
+        Mems217::passiveProfile(naEvidence)&&MemsPartial::present(b,9)&&b[9]<=1?
+            (b[9]==1?Lamp::On:Lamp::Off):Lamp::Unknown);
     // Partial samples cannot establish a complete fault diagnosis. Display
     // unknown explicitly rather than retaining an old lamp or showing "OK".
     for(auto *led:findChildren<QLedIndicator*>())
@@ -1491,9 +1498,9 @@ void MainWindow::onDataReady()
     }
     // Restore the same physical-unit labels as the ordinary decoder for
     // the fields that are present in this sample, without reusing old values.
-    const auto labelValue=[&](QLabel *label,const char *key,const QString &unit,int decimals){
+    const auto labelValue=[&](QLabel *label,const char *key,const QString &unit,int decimals,double scale=1.0){
         const QString k=QString::fromLatin1(key);
-        if(values.contains(k))label->setText(QString::number(values.value(k).toDouble(),'f',decimals)+unit);
+        if(values.contains(k))label->setText(QString::number(values.value(k).toDouble()*scale,'f',decimals)+unit);
     };
     labelValue(m_ui->r_80_01,"rpm",QStringLiteral(" RPM"),0);
     labelValue(m_ui->r_80_03,"coolant_c",QStringLiteral(" °C"),0);
@@ -1503,6 +1510,9 @@ void MainWindow::onDataReady()
     labelValue(m_ui->r_80_16,"ignition_advance_deg",QStringLiteral(" °"),1);
     labelValue(m_ui->r_7D_02,"throttle_deg",QStringLiteral(" °"),1);
     labelValue(m_ui->r_7D_12,"ignition_adjustment_deg",QStringLiteral(" °"),1);
+    labelValue(m_ui->r_7D_06,"lambda_mv",QStringLiteral(" mV"),0);
+    labelValue(m_ui->r_80_12,"idle_steps",QStringLiteral(" ")+I18n::text(29065),0);
+    labelValue(m_ui->r_80_17,"coil1_us",QStringLiteral(" ms"),3,0.001);
     const bool testAllowed=a.size()>25&&a[25]==0;
     if(testAllowed!=m_actuatorTestsEnabled)setActuatorTestsEnabled(testAllowed);
     if(!testAllowed)setActuatorsOffEnabled(false);
@@ -1571,11 +1581,14 @@ void MainWindow::onDataReady()
   const auto naMeasurements=naEvidence.measurements();
   const auto settingsFrame80=Mems217::frame80(naEvidence);
   const auto settingsFrame7d=Mems217::frame7d(naEvidence);
-  const bool settingsIacMinimum=measurementValid&&Mems217::injectionProfile(naEvidence)&&
-      Mems217::present(settingsFrame80,18)&&settingsFrame80.bytes[18]==0;
-  const bool settingsLambdaValid=measurementValid&&Mems217::passiveProfile(naEvidence)&&
-      Mems217::present(settingsFrame7d,9)&&settingsFrame7d.bytes[9]==1;
-  updateSettingsStateIndicators(this,settingsIacMinimum,settingsLambdaValid);
+  using SettingsLamp=MemsPartial::Lamp;
+  const bool settingsIacKnown=measurementValid&&Mems217::injectionProfile(naEvidence)&&
+      Mems217::present(settingsFrame80,18);
+  const bool settingsLambdaKnown=measurementValid&&Mems217::passiveProfile(naEvidence)&&
+      Mems217::present(settingsFrame7d,9)&&settingsFrame7d.bytes[9]<=1;
+  updateSettingsStateIndicators(this,
+      settingsIacKnown?(settingsFrame80.bytes[18]==0?SettingsLamp::On:SettingsLamp::Off):SettingsLamp::Unknown,
+      settingsLambdaKnown?(settingsFrame7d.bytes[9]==1?SettingsLamp::On:SettingsLamp::Off):SettingsLamp::Unknown);
   // The header explains the active decoding without sending a new command.
   if(m_mems->ecuFamily()==MemsEcuFamily::Rosco13_16) {
     if(!m_naIdentityTipActive) {
@@ -2313,7 +2326,7 @@ void MainWindow::onConnect()
   if(m_closing || !m_reconnectPolicy.established())return;
   m_previousStructuredFaults.clear();
   m_previousStructuredFaultsValid=false;
-  updateSettingsStateIndicators(this,false,false);
+  updateSettingsStateIndicators(this);
   EcuCommunicationLog::confirmSession();
   setProperty("ecuConnectInProgress", false);
   m_reconnectTimer->stop();
@@ -2350,7 +2363,7 @@ void MainWindow::onDisconnect()
   restorePartialLamps(this);
   IaMemsService::instance()->clearPartialDiagnostic();
   m_ui->m_idleBypassPosBar_2->resetFormat();
-  updateSettingsStateIndicators(this,false,false);
+  updateSettingsStateIndicators(this);
   updateGaugeTestAvailability(this,false,nullptr);
   updateAdditionalErrors(this,false,nullptr);
   for(const char *name:{"injectorTestReply","coilTestReply"})if(auto *label=findChild<QLabel*>(QString::fromLatin1(name))){label->clear();label->setToolTip(QString());}
@@ -2463,7 +2476,7 @@ void MainWindow::onReadError()
   if(m_closing || !m_reconnectPolicy.lost())return;
   restorePartialLamps(this);
   IaMemsService::instance()->clearPartialDiagnostic();
-  updateSettingsStateIndicators(this,false,false);
+  updateSettingsStateIndicators(this);
   updateGaugeTestAvailability(this,false,nullptr);
   updateAdditionalErrors(this,false,nullptr);
   for(const char *name:{"injectorTestReply","coilTestReply"})if(auto *label=findChild<QLabel*>(QString::fromLatin1(name))){label->clear();label->setToolTip(QString());}
