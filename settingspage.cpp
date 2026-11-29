@@ -642,8 +642,8 @@ static void applySettingsSizing(QWidget *page,QFrame *metrics,QFrame *adjust)
     metrics->setMaximumHeight(QWIDGETSIZE_MAX);
     metrics->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Expanding);
 
-    // Reserve the full single-line label width using the current translated
-    // text and font, including after responsive font changes.
+    // Use actual text widths, never inherited button size hints: those hints
+    // can carry obsolete design dimensions into the scroll-area minimum.
     int labelWidth=0;
     QList<QLabel*> controlLabels;
     for(const char *name:{"emi_shorttermftrim","emi_idledecay","emi_rpm","emi_ignadvance"}){
@@ -654,10 +654,13 @@ static void applySettingsSizing(QWidget *page,QFrame *metrics,QFrame *adjust)
             controlLabels.append(label);
         }
     }
-    for(auto *label:controlLabels)if(label->minimumWidth()!=labelWidth)label->setMinimumWidth(labelWidth);
+    for(auto *label:controlLabels){
+        label->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);
+        if(label->minimumWidth()!=labelWidth)label->setMinimumWidth(labelWidth);
+    }
     for(const char *name:{"m_saveAdjustmentsButton","m_resetAdjustmentsButton","m_resetECUButton"}){
         if(auto *button=adjust->findChild<QPushButton*>(QString::fromLatin1(name))){
-            const int width=qMax(button->sizeHint().width(),button->fontMetrics().horizontalAdvance(button->text())+16);
+            const int width=button->fontMetrics().horizontalAdvance(button->text())+24;
             if(button->minimumWidth()!=width)button->setMinimumWidth(width);
         }
     }
@@ -708,8 +711,9 @@ static void compactAdjustForm(QWidget *page,QFrame *adjust)
 
         const QList<QPushButton*> buttons=form->findChildren<QPushButton*>();
         for(QPushButton *button:buttons) {
-            button->setMinimumWidth(64);
+            button->setMinimumWidth(qMax(64,button->fontMetrics().horizontalAdvance(button->text())+24));
             button->setMaximumWidth(142);
+            button->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Fixed);
             button->setMinimumHeight(28);
             button->setMaximumHeight(32);
         }
@@ -740,8 +744,10 @@ static void compactAdjustForm(QWidget *page,QFrame *adjust)
     for(QPushButton *button:resetButtons) {
         button->setMinimumHeight(30);
         button->setMaximumHeight(36);
-        button->setMinimumWidth(qMax(button->sizeHint().width(),button->fontMetrics().horizontalAdvance(button->text())+16));
-        button->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);
+        button->setMinimumWidth(button->fontMetrics().horizontalAdvance(button->text())+24);
+        // A nonzero explicit minimum keeps the full text visible while the
+        // horizontal layout ignores inflated legacy size hints.
+        button->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Fixed);
         button->setMaximumWidth(QWIDGETSIZE_MAX);
     }
 

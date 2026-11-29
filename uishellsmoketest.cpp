@@ -81,6 +81,78 @@ QWidget *actualPage(QWidget *tab)
 }
 
 
+bool verifySettingsLayout(MainWindow &window)
+{
+    auto *tabs=window.findChild<QTabWidget*>(QStringLiteral("Tab_main"));
+    if(!tabs)return false;
+    bool ok=true;
+    auto require=[&](bool value,const QString &description){
+        if(!value){ok=false;logSmoke(QStringLiteral("SESSION_224 FAIL ")+description);}
+    };
+    QDir().mkpath(QStringLiteral("session224-visual"));
+    // Verify the actual Settings page, without modifying any existing ECU button.
+    auto *settings=window.findChild<QWidget*>(QStringLiteral("emission_tab"));
+    int settingsIndex=-1;
+    for(int i=0;i<tabs->count();++i)if(actualPage(tabs->widget(i))==settings){settingsIndex=i;break;}
+    require(settings&&settingsIndex>=0,QStringLiteral("Settings page missing"));
+    if(settings&&settingsIndex>=0){
+        tabs->setCurrentIndex(settingsIndex);
+        for(const QSize size:{QSize(1200,768),QSize(1366,768),QSize(1920,1080)}){
+            window.resize(size);
+            QCoreApplication::processEvents();
+            if(settings->layout())settings->layout()->activate();
+            QCoreApplication::processEvents();
+            auto *left=settings->findChild<QWidget*>(QStringLiteral("settingsStates"));
+            auto *middle=settings->findChild<QWidget*>(QStringLiteral("settingsAdjust"));
+            auto *right=settings->findChild<QWidget*>(QStringLiteral("settingsSystemState"));
+            auto *rpm=settings->findChild<QWidget*>(QStringLiteral("darkTuneGaugeRpm"));
+            require(left&&middle&&right&&rpm,QStringLiteral("Settings three blocks missing"));
+            if(left&&middle&&right&&rpm){
+                auto rect=[&](QWidget *w){return QRect(w->mapTo(settings,QPoint(0,0)),w->size());};
+                const QRect a=rect(left),b=rect(middle),c=rect(right),d=rect(rpm);
+                logSmoke(QStringLiteral("Settings center=%1x%2 minHint=%3x%4").arg(middle->width()).arg(middle->height()).arg(middle->minimumSizeHint().width()).arg(middle->minimumSizeHint().height()));
+                logSmoke(QStringLiteral("SESSION_226 Settings %1: side widths %2/%3 center delta %4")
+                    .arg(size.width()).arg(a.width()).arg(c.width()).arg(b.center().x()-d.center().x()));
+                require(a.right()<b.left()&&b.right()<c.left()&&qAbs(a.width()-c.width())<=2&&
+                        qAbs(a.height()-c.height())<=1&&qAbs(b.center().x()-d.center().x())<=3,
+                        QStringLiteral("Settings blocks not centered/symmetric"));
+                require(settings->rect().contains(a)&&settings->rect().contains(b)&&settings->rect().contains(c),
+                        QStringLiteral("Settings block clipped"));
+                for(const char *name:{"emi_shorttermftrim","emi_idledecay","emi_rpm","emi_ignadvance"}){
+                    auto *label=middle->findChild<QLabel*>(QString::fromLatin1(name));
+                    require(label&&label->isVisibleTo(&window)&&!label->wordWrap()&&!label->text().contains(QLatin1Char('\n'))&&b.contains(rect(label)),QStringLiteral("Settings adjustment label not on one line: ")+QString::fromLatin1(name));
+                    if(label)require(label->fontMetrics().horizontalAdvance(label->text())+2*label->margin()<=label->contentsRect().width(),QStringLiteral("Settings adjustment label clipped: ")+QString::fromLatin1(name));
+                }
+                for(const char *name:{"m_saveAdjustmentsButton","m_resetAdjustmentsButton","m_resetECUButton"}){
+                    auto *button=middle->findChild<QPushButton*>(QString::fromLatin1(name));
+                    require(button&&button->isVisibleTo(&window)&&!button->isEnabled()&&button->width()>0&&button->height()>0&&b.contains(rect(button)),QStringLiteral("Settings reset/save control missing or clipped: ")+QString::fromLatin1(name));
+                    if(button){
+                        logSmoke(QStringLiteral("Settings button %1 actual=%2 minimum=%3 hint=%4 text=%5").arg(QString::fromLatin1(name)).arg(button->width()).arg(button->minimumWidth()).arg(button->sizeHint().width()).arg(button->fontMetrics().horizontalAdvance(button->text())));
+                        require(button->fontMetrics().horizontalAdvance(button->text())+8<=button->contentsRect().width(),QStringLiteral("Settings button label clipped: ")+QString::fromLatin1(name));
+                    }
+                }
+                int lastBottom=-1;
+                for(const char *name:{"idleswitch_led","closedloop_led","settingsIacMinimumLed","settingsLambdaValidLed"}){
+                    auto *led=left->findChild<QWidget*>(QString::fromLatin1(name));
+                    require(led&&led->isVisibleTo(&window),QStringLiteral("Settings state missing: ")+QString::fromLatin1(name));
+                    if(led)
+                        require(led->property("session261Unavailable").toBool(),QStringLiteral("Unmeasured offline state marked available: ")+QString::fromLatin1(name));
+                    if(led){const QRect lr=rect(led);require(a.contains(lr)&&lr.top()>lastBottom,QStringLiteral("Settings state clipped or overlapping: ")+QString::fromLatin1(name));lastBottom=lr.bottom();}
+                }
+            }
+            if(auto *scroll=qobject_cast<QScrollArea*>(tabs->widget(settingsIndex))){
+                logSmoke(QStringLiteral("Settings geometry page=%1x%2 viewport=%3x%4 minHint=%5x%6 scroll=%7/%8").arg(settings->width()).arg(settings->height()).arg(scroll->viewport()->width()).arg(scroll->viewport()->height()).arg(settings->minimumSizeHint().width()).arg(settings->minimumSizeHint().height()).arg(scroll->horizontalScrollBar()->maximum()).arg(scroll->verticalScrollBar()->maximum()));
+                require(scroll->verticalScrollBar()->maximum()==0&&scroll->horizontalScrollBar()->maximum()==0&&
+                        settings->height()<=scroll->viewport()->height()&&settings->width()<=scroll->viewport()->width(),
+                        QStringLiteral("Settings overflow"));
+            }
+            require(settings->grab().save(QStringLiteral("session224-visual/reglages-%1.png").arg(size.width())),
+                    QStringLiteral("Settings capture failed"));
+        }
+    }
+    return ok;
+}
+
 // SESSION 224: targeted, real Qt rendering of the instrument cards, no ECU.
 bool verifyInstrumentLayout224(MainWindow &window)
 {
@@ -156,62 +228,7 @@ bool verifyInstrumentLayout224(MainWindow &window)
         logSmoke(QStringLiteral("SESSION_224 layout %1: actual=%2x%3 dials=%4/%5")
                  .arg(size.width()).arg(window.width()).arg(window.height()).arg(diameter).arg(other));
     }
-    // Verify the actual Settings page, without modifying any existing ECU button.
-    auto *settings=window.findChild<QWidget*>(QStringLiteral("emission_tab"));
-    int settingsIndex=-1;
-    for(int i=0;i<tabs->count();++i)if(actualPage(tabs->widget(i))==settings){settingsIndex=i;break;}
-    require(settings&&settingsIndex>=0,QStringLiteral("Settings page missing"));
-    if(settings&&settingsIndex>=0){
-        tabs->setCurrentIndex(settingsIndex);
-        for(const QSize size:{QSize(1200,768),QSize(1366,768),QSize(1920,1080)}){
-            window.resize(size);
-            QCoreApplication::processEvents();
-            if(settings->layout())settings->layout()->activate();
-            QCoreApplication::processEvents();
-            auto *left=settings->findChild<QWidget*>(QStringLiteral("settingsStates"));
-            auto *middle=settings->findChild<QWidget*>(QStringLiteral("settingsAdjust"));
-            auto *right=settings->findChild<QWidget*>(QStringLiteral("settingsSystemState"));
-            auto *rpm=settings->findChild<QWidget*>(QStringLiteral("darkTuneGaugeRpm"));
-            require(left&&middle&&right&&rpm,QStringLiteral("Settings three blocks missing"));
-            if(left&&middle&&right&&rpm){
-                auto rect=[&](QWidget *w){return QRect(w->mapTo(settings,QPoint(0,0)),w->size());};
-                const QRect a=rect(left),b=rect(middle),c=rect(right),d=rect(rpm);
-                logSmoke(QStringLiteral("SESSION_226 Settings %1: side widths %2/%3 center delta %4")
-                    .arg(size.width()).arg(a.width()).arg(c.width()).arg(b.center().x()-d.center().x()));
-                require(a.right()<b.left()&&b.right()<c.left()&&qAbs(a.width()-c.width())<=2&&
-                        qAbs(a.height()-c.height())<=1&&qAbs(b.center().x()-d.center().x())<=3,
-                        QStringLiteral("Settings blocks not centered/symmetric"));
-                require(settings->rect().contains(a)&&settings->rect().contains(b)&&settings->rect().contains(c),
-                        QStringLiteral("Settings block clipped"));
-                for(const char *name:{"emi_shorttermftrim","emi_idledecay","emi_rpm","emi_ignadvance"}){
-                    auto *label=middle->findChild<QLabel*>(QString::fromLatin1(name));
-                    require(label&&label->isVisibleTo(&window)&&!label->wordWrap()&&!label->text().contains(QLatin1Char('\n'))&&b.contains(rect(label)),QStringLiteral("Settings adjustment label not on one line: ")+QString::fromLatin1(name));
-                    if(label)require(label->fontMetrics().horizontalAdvance(label->text())+2*label->margin()<=label->contentsRect().width(),QStringLiteral("Settings adjustment label clipped: ")+QString::fromLatin1(name));
-                }
-                for(const char *name:{"m_saveAdjustmentsButton","m_resetAdjustmentsButton","m_resetECUButton"}){
-                    auto *button=middle->findChild<QPushButton*>(QString::fromLatin1(name));
-                    require(button&&button->isVisibleTo(&window)&&!button->isEnabled()&&button->width()>0&&button->height()>0&&b.contains(rect(button)),QStringLiteral("Settings reset/save control missing or clipped: ")+QString::fromLatin1(name));
-                    if(button)require(button->fontMetrics().horizontalAdvance(button->text())+8<=button->contentsRect().width(),QStringLiteral("Settings button label clipped: ")+QString::fromLatin1(name));
-                }
-                int lastBottom=-1;
-                for(const char *name:{"idleswitch_led","closedloop_led","settingsIacMinimumLed","settingsLambdaValidLed"}){
-                    auto *led=left->findChild<QWidget*>(QString::fromLatin1(name));
-                    require(led&&led->isVisibleTo(&window),QStringLiteral("Settings state missing: ")+QString::fromLatin1(name));
-                    if(led)
-                        require(led->property("session261Unavailable").toBool(),QStringLiteral("Unmeasured offline state marked available: ")+QString::fromLatin1(name));
-                    if(led){const QRect lr=rect(led);require(a.contains(lr)&&lr.top()>lastBottom,QStringLiteral("Settings state clipped or overlapping: ")+QString::fromLatin1(name));lastBottom=lr.bottom();}
-                }
-            }
-            if(auto *scroll=qobject_cast<QScrollArea*>(tabs->widget(settingsIndex))){
-                logSmoke(QStringLiteral("Settings geometry page=%1x%2 viewport=%3x%4 minHint=%5x%6 scroll=%7/%8").arg(settings->width()).arg(settings->height()).arg(scroll->viewport()->width()).arg(scroll->viewport()->height()).arg(settings->minimumSizeHint().width()).arg(settings->minimumSizeHint().height()).arg(scroll->horizontalScrollBar()->maximum()).arg(scroll->verticalScrollBar()->maximum()));
-                require(scroll->verticalScrollBar()->maximum()==0&&scroll->horizontalScrollBar()->maximum()==0&&
-                        settings->height()<=scroll->viewport()->height()&&settings->width()<=scroll->viewport()->width(),
-                        QStringLiteral("Settings overflow"));
-            }
-            require(settings->grab().save(QStringLiteral("session224-visual/reglages-%1.png").arg(size.width())),
-                    QStringLiteral("Settings capture failed"));
-        }
-    }
+    if(!verifySettingsLayout(window))ok=false;
     for(const char *name:{"HF_table","HF_table_2"}){
         auto *grid=window.findChild<QGridLayout*>(QString::fromLatin1(name));
         require(grid!=nullptr,QStringLiteral("Raw grid missing: ")+QString::fromLatin1(name));
@@ -1977,9 +1994,9 @@ int runUiShellSmokeTest(QApplication &app)
         return 2;
     }
     I18n::install(&app);
-    // Exercise the actual service and library routing, using the same
-    // validated snapshot as Diagnostic. No ECU or model activation.
-    {
+    const bool settingsOnly=app.arguments().contains(QStringLiteral("--settings-only"));
+    // Exercise the actual service and library routing in general smoke tests.
+    if(!settingsOnly){
         using namespace Mems16Na;
         SessionEvidence na;
         auto tx=[&](std::uint8_t command,const std::vector<std::uint8_t> &response){
@@ -2067,12 +2084,12 @@ int runUiShellSmokeTest(QApplication &app)
     logSmoke(QStringLiteral("After show()"));
 
     // Check the first rendered menu before any page navigation.
-    QTimer::singleShot(350,&window,[&app,&window](){
+    QTimer::singleShot(350,&window,[&app,&window,settingsOnly](){
         logSmoke(QStringLiteral("Enter timer / start checks"));
-        const bool startupMenu=uiShellNavigationReady(&window,true);
+        const bool startupMenu=settingsOnly||uiShellNavigationReady(&window,true);
         if(!startupMenu)logSmoke(QStringLiteral("FAIL first rendered startup navigation"));
         const bool instrumentsOnly=app.arguments().contains(QStringLiteral("--session224-instruments"));
-        const bool ok=(instrumentsOnly?verifyInstrumentLayout224(window):verifyUi(window))&&startupMenu;
+        const bool ok=(settingsOnly?verifySettingsLayout(window):(instrumentsOnly?verifyInstrumentLayout224(window):verifyUi(window)))&&startupMenu;
         logSmoke(ok?QStringLiteral("Checks PASS"):QStringLiteral("Checks FAIL"));
         window.close();
         logSmoke(QStringLiteral("After close"));

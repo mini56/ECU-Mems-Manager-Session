@@ -1,0 +1,209 @@
+# SESSION 289 : test de la seule page Reglages, sans Setup ni publication.
+name: SESSION 289 - Reglages uniquement
+run-name: SESSION 289 - Reglages uniquement - ${{ github.sha }}
+on:
+  workflow_dispatch:
+  push:
+    branches: [fix-documentary-additive-session-161-20261118]
+    paths:
+      - '.github/workflows/session-289-settings.yml'
+concurrency:
+  group: session-289-settings
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  windows:
+    permissions:
+      contents: read
+    runs-on: windows-2025
+    timeout-minutes: 120
+    env:
+      MEMS_BUILD_NUMBER: '289'
+      BASE_RELEASE_TAG: 'mems-build117-candidate-39395038798'
+      BASE_ARCHIVE_NAME: 'ECU-MEMS-Manager-x64-BUILD117-CLEAN-V2.tar.gz'
+      BASE_ARCHIVE_SHA256: '4f187bae49bfc134329b53eb4e455c2d125403fe510f2da08a8272b2dcb3cd3b'
+      ORT_GENAI_VERSION: '0.14.0'
+      ORT_GENAI_WIN_X64_SHA256: '8a303e52dc7be8fb2a5331939af451a25ac59774102d7fd09ef673adc85c5ebf'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installer Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Installer Qt 5.15.2 MSVC x64
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          python -m pip install --disable-pip-version-check 'aqtinstall==3.3.0' 'pefile==2024.8.26'
+          if($LASTEXITCODE -ne 0){throw 'QT_INSTALL_PREP_FAILED'}
+          python -c "import pefile, sqlite3, struct; print('SESSION_289_PACKAGING_DEPENDENCIES_OK')"
+          if($LASTEXITCODE -ne 0){throw 'PACKAGING_DEPENDENCY_CHECK_FAILED'}
+          $sevenZip=(Get-Command 7z.exe -ErrorAction Stop).Source
+          python -m aqt install-qt windows desktop 5.15.2 win64_msvc2019_64 -m qtcharts -O C:\Qt --external $sevenZip
+          if($LASTEXITCODE -ne 0){throw 'QT_INSTALL_FAILED'}
+      - name: Recuperer le SDK ONNX GenAI 0.14.0 sans changer l'IA
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $name="onnxruntime-genai-$env:ORT_GENAI_VERSION-win-x64.zip"
+          $archive=Join-Path $env:RUNNER_TEMP $name
+          $folder=Join-Path $env:RUNNER_TEMP 'onnx-genai'
+          $url="https://github.com/microsoft/onnxruntime-genai/releases/download/v$env:ORT_GENAI_VERSION/$name"
+          curl.exe -L --fail --retry 1 --retry-delay 1 -o $archive $url
+          if($LASTEXITCODE -eq 0){
+            if((Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant() -ne $env:ORT_GENAI_WIN_X64_SHA256){throw 'ONNX_GITHUB_SHA256_MISMATCH'}
+            Expand-Archive $archive $folder -Force
+            Write-Host 'ONNX_OFFICIAL_0140_VERIFIED'
+          }else{
+            if(Test-Path $archive){Remove-Item $archive -Force}
+            $stem="microsoft.ml.onnxruntimegenai.$env:ORT_GENAI_VERSION"
+            $root="https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntimegenai/$env:ORT_GENAI_VERSION"
+            $package=Join-Path $env:RUNNER_TEMP "$stem.nupkg"
+            curl.exe -L --fail --retry 2 --retry-delay 2 -o $package "$root/$stem.nupkg"
+            if($LASTEXITCODE -ne 0){throw 'ONNX_NUGET_DOWNLOAD_FAILED'}
+            dotnet nuget verify "$package" --all --verbosity normal
+            if($LASTEXITCODE -ne 0){throw 'ONNX_NUGET_SIGNATURE_CHECK_FAILED'}
+            # Verify Microsoft-signed package instead of the nonexistent NuGet .sha512 endpoint.
+            Write-Host 'ONNX_NUGET_SIGNATURE_VERIFIED'
+            $zip=Join-Path $env:RUNNER_TEMP 'onnx-genai-nuget-0140.zip'
+            Copy-Item $package $zip -Force
+            Expand-Archive $zip $folder -Force
+            Write-Host 'ONNX_NUGET_0140_VERIFIED'
+          }
+          $header=Get-ChildItem $folder -Recurse -File -Filter ort_genai_c.h | Select-Object -First 1
+          # Require x64 import library: the signed NuGet also contains ARM64.
+          $lib=Get-ChildItem $folder -Recurse -File -Filter onnxruntime-genai.lib |
+            Where-Object {$_.FullName.Contains('win-x64') -and -not $_.FullName.Contains('win-arm64')} |
+            Select-Object -First 1
+          if(-not $lib){throw 'ONNX_WIN_X64_IMPORT_LIBRARY_NOT_FOUND'}
+          Write-Host "ONNX_GENAI_X64_LIBRARY=$($lib.FullName)"
+          if(-not $header -or -not $lib){
+            Get-ChildItem $folder -Recurse -File | Where-Object {$_.Name -match '(genai|ort_genai)'} | Select-Object -First 35 FullName | Format-Table
+            throw 'ONNX_CPP_HEADER_OR_LIB_MISSING_DO_NOT_DISABLE_AI'
+          }
+          "ORT_GENAI_INCLUDE_DIR=$($header.Directory.FullName)" | Out-File $env:GITHUB_ENV -Encoding utf8 -Append
+          "ORT_GENAI_LIBRARY=$($lib.FullName)" | Out-File $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Compiler Manager pour le test Reglages
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          cmake -S . -B build-session-289 -A x64 -DCMAKE_PREFIX_PATH='C:/Qt/5.15.2/msvc2019_64' -DMEMS_USE_BUNDLED_LIBROSCO_X64=ON -DMEMS_RUN_REFERENCE_SELFTEST_POST_BUILD=OFF -DMEMS_USE_ONNX_GENAI=ON "-DORT_GENAI_INCLUDE_DIR=$env:ORT_GENAI_INCLUDE_DIR" "-DORT_GENAI_LIBRARY=$env:ORT_GENAI_LIBRARY"
+          if($LASTEXITCODE -ne 0){throw 'CMAKE_SESSION_CONFIG_FAILED'}
+          $helpQrc=Get-Content 'build-session-289/mems-help-illustrations.qrc' -Raw -Encoding utf8
+          if(([regex]::Matches($helpQrc,'<file alias=')).Count -ne 12){throw 'SESSION_289_HELP_QRC_MISSING_IMAGES'}
+          if($helpQrc -match '\(910\)\.png'){throw 'SESSION_289_OLD_INJECTION_IMAGE_EMBEDDED'}
+          Write-Host 'SESSION_289_HELP_IMAGES_EMBEDDED_PASS'
+          # mems19_protocol_selftest runs in the executable's CMake POST_BUILD.
+          # Qt DLLs must already be resolvable at this stage on Windows.
+          $env:PATH="C:\Qt\5.15.2\msvc2019_64\bin;$env:PATH"
+          cmake --build build-session-289 --config Release --target ecu_mems_manager --parallel
+          if($LASTEXITCODE -ne 0){throw 'CMAKE_SESSION_COMPILATION_FAILED'}
+          if(-not(Test-Path build-session-289/Release/ecu_mems_manager.exe)){throw 'SESSION_EXE_MISSING'}
+      - name: Recuperer la distribution existante avec IA et ECU inchanges
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference='Stop'
+          New-Item -ItemType Directory -Force download-base,dist-session-289 | Out-Null
+          gh release download $env:BASE_RELEASE_TAG --pattern $env:BASE_ARCHIVE_NAME --dir download-base
+          if($LASTEXITCODE -ne 0){throw 'RUNTIME_DOWNLOAD_FAILED'}
+          $archive=Join-Path download-base $env:BASE_ARCHIVE_NAME
+          if((Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant() -ne $env:BASE_ARCHIVE_SHA256){throw 'RUNTIME_BASE_SHA_MISMATCH'}
+          tar.exe -xzf $archive -C dist-session-289
+          if($LASTEXITCODE -ne 0){throw 'RUNTIME_EXTRACT_FAILED'}
+          if(-not(Test-Path dist-session-289/ecu_mems_manager.exe)){throw 'RUNTIME_LAYOUT_INVALID'}
+      - name: Assembler sans nouvelle base documentaire, conserver les bases ECU et expertes
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $dist=(Resolve-Path dist-session-289).Path
+          Copy-Item build-session-289/Release/ecu_mems_manager.exe "$dist/ecu_mems_manager.exe" -Force
+          Copy-Item build-session-289/librosco-x64/Release/mems_manager_x64.dll "$dist/mems_manager_x64.dll" -Force
+          Copy-Item -Path 'build-session-289/Release/database/reference/*' -Destination "$dist/database/reference" -Recurse -Force
+          # Do not reuse the obsolete language catalogues from the BUILD117 base distribution.
+          # The final Setup must contain the six freshly built SESSION translation folders.
+          $compiledTranslations=Join-Path (Resolve-Path build-session-289/Release).Path 'translations'
+          if(-not(Test-Path $compiledTranslations)){throw 'SIX_LANGUAGE_BUILD_CATALOGUES_MISSING'}
+          $distTranslations=Join-Path $dist 'translations'
+          New-Item -ItemType Directory -Force $distTranslations | Out-Null
+          Copy-Item -Path "$compiledTranslations/*" -Destination $distTranslations -Recurse -Force
+          foreach($lang in @('fr','en','es','it','pt','de')){
+            $name="${lang}_session162.json"
+            $from=Join-Path $compiledTranslations "$lang/$name"
+            $to=Join-Path $distTranslations "$lang/$name"
+            if(-not(Test-Path $from) -or -not(Test-Path $to)){throw "TRANSLATION_NOT_DISTRIBUTED_$lang"}
+            if((Get-FileHash -LiteralPath $from -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath $to -Algorithm SHA256).Hash){
+              throw "TRANSLATION_DISTRIBUTION_SHA_MISMATCH_$lang"
+            }
+          }
+          foreach($lang in @('fr','en','es','it','pt','de')){
+            $module="${lang}_program_update.json"
+            $a=Join-Path $compiledTranslations "$lang/$module"
+            $b=Join-Path $distTranslations "$lang/$module"
+            if(-not(Test-Path $a) -or -not(Test-Path $b)){throw "PROGRAM_UPDATE_TRANSLATION_MISSING_$lang"}
+            if((Get-FileHash $a -Algorithm SHA256).Hash -ne (Get-FileHash $b -Algorithm SHA256).Hash){throw "PROGRAM_UPDATE_TRANSLATION_MISMATCH_$lang"}
+          }
+          foreach($lang in @('fr','en','es','it','pt','de')){
+            $module="${lang}_analysis_table.json"
+            $from=Join-Path $compiledTranslations "$lang/$module"
+            $dest=Join-Path $distTranslations "$lang/$module"
+            if(-not(Test-Path $from) -or -not(Test-Path $dest)){throw "ANALYSIS_TRANSLATION_NOT_DISTRIBUTED_$lang"}
+            if((Get-FileHash $from -Algorithm SHA256).Hash -ne (Get-FileHash $dest -Algorithm SHA256).Hash){throw "ANALYSIS_TRANSLATION_SHA_MISMATCH_$lang"}
+          }
+          foreach($lang in @('fr','en','es','it','pt','de')){
+            $module="${lang}_mems16na.json"
+            $from=Join-Path $compiledTranslations "$lang/$module"
+            $to=Join-Path $distTranslations "$lang/$module"
+            if(-not(Test-Path $from) -or -not(Test-Path $to)){throw "MEMS16NA_TRANSLATION_NOT_DISTRIBUTED_$lang"}
+            if((Get-FileHash $from -Algorithm SHA256).Hash -ne (Get-FileHash $to -Algorithm SHA256).Hash){throw "MEMS16NA_TRANSLATION_SHA_MISMATCH_$lang"}
+          }
+          Write-Host 'SESSION_289_ALL_SIX_TRANSLATION_PACKAGES_COPIED_AND_SHA_VERIFIED'
+          $documentary=Join-Path $dist 'database/documentary'
+          if(Test-Path $documentary){Remove-Item $documentary -Recurse -Force}
+          foreach($suffix in @('','-wal','-shm','-journal')){
+            $userDb=Join-Path $dist ('database/ecu_mems_manager.sqlite'+$suffix)
+            if(Test-Path $userDb){Remove-Item $userDb -Force}
+          }
+          $qt='C:\Qt\5.15.2\msvc2019_64'
+          & "$qt/bin/windeployqt.exe" --release --compiler-runtime --no-translations --dir $dist "$dist/ecu_mems_manager.exe"
+          if($LASTEXITCODE -ne 0){throw 'QT_SESSION_DEPLOY_FAILED'}
+          # The GitHub Windows runner has no interactive monitor. Include
+          # Qt's authentic offscreen plugin in the SAME installed Setup.
+          $platforms=Join-Path $dist 'platforms'
+          New-Item -ItemType Directory -Force $platforms | Out-Null
+          Copy-Item (Join-Path $qt 'plugins/platforms/qoffscreen.dll') (Join-Path $platforms 'qoffscreen.dll') -Force
+          if(-not(Test-Path (Join-Path $platforms 'qoffscreen.dll'))){throw 'OFFSCREEN_QT_PLUGIN_NOT_DEPLOYED'}
+          foreach($file in @('ecu_mems_manager.exe','MEMSLibrary.dll','MEMSLibrary_Pack_001/knowledge.sqlite','mems_manager_x64.dll','database/reference/runtime_visual_catalog.json')){
+            if(-not(Test-Path (Join-Path $dist $file))){throw "DIAGNOSTIC_DEPENDENCY_MISSING $file"}
+          }
+          if(Test-Path $documentary){throw 'ROVER_SQLITE_SHIPPED'}
+          if(Test-Path (Join-Path $dist 'database/ecu_mems_manager.sqlite')){throw 'USER_DB_SHIPPED'}
+          Write-Host 'SESSION_289_NO_ROVER_DB_DIAGNOSTIC_DATA_PRESERVED'
+      - name: Tester uniquement la page Reglages
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $dist=(Resolve-Path dist-session-289).Path
+          $env:QT_QPA_PLATFORM='offscreen'
+          $env:QT_OPENGL='software'
+          $env:QT_SCALE_FACTOR='1'
+          $env:PATH="$dist;$env:PATH"
+          $p=Start-Process -FilePath "$dist/ecu_mems_manager.exe" -WorkingDirectory $dist -ArgumentList '--session-ui-smoke-test','--settings-only' -PassThru
+          if(-not $p.WaitForExit(600000)){Stop-Process -Id $p.Id -Force;throw 'SETTINGS_LAYOUT_TIMEOUT'}
+          if(Test-Path "$dist/session_ui_smoke_trace.log"){Get-Content "$dist/session_ui_smoke_trace.log"}
+          if($p.ExitCode -ne 0){throw "SETTINGS_LAYOUT_FAILED_$($p.ExitCode)"}
+          foreach($w in 1200,1366,1920){
+            if(-not(Test-Path "$dist/session224-visual/reglages-$w.png")){throw "SETTINGS_CAPTURE_MISSING_$w"}
+          }
+      - name: Sauvegarder les captures réelles et le journal de contrôle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SESSION-289-Visual
+          path: |
+            dist-session-289/session224-visual/reglages-*.png
+            dist-session-289/session_ui_smoke_trace.log
+          if-no-files-found: warn
+
