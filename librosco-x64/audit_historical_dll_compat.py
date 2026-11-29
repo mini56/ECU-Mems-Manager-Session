@@ -170,7 +170,9 @@ class PE:
                     break
                 records.append(("ordinal", value & 0xffff) if value & mask
                                else ("name", self.string(self.offset(value) + 2)))
-            imports[library] = records
+            # Multiple descriptors may refer to the same DLL. Do not hide
+            # earlier imports by overwriting them with the final descriptor.
+            imports.setdefault(library, []).extend(records)
         return imports
 
     def command(self, symbol):

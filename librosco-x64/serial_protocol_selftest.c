@@ -454,8 +454,14 @@ int main(void)
         mock_reset();g.no_reply=true;CHECK(!mems_move_iac(&info,0));
         mock_reset();CHECK(!mems_move_iac(&info,181)&&g.sent_count==0);
         mock_reset();CHECK(!mems_move_iac_kline19(&info,181,false)&&g.sent_count==0);
-        mock_reset();g.iac_position=255;CHECK(!mems_move_iac(&info,11)&&g.sent_count==1);
-        mock_reset();g.iac_position=255;CHECK(!mems_move_iac_kline19(&info,11,false)&&g.sent_count==1);
+        /* Manager constrains the requested target, not the reported
+         * starting byte. Preserve a downward correction from above 180. */
+        mock_reset();g.iac_position=181;
+        CHECK(mems_move_iac(&info,180)&&g.sent_count==2&&g.sent[0]==0xFB&&g.sent[1]==0xFE&&g.iac_position==180);
+        mock_reset();g.iac_position=181;
+        CHECK(mems_move_iac_kline19(&info,180,false)&&g.sent_count==2&&g.sent[0]==0xFB&&g.sent[1]==0xFE&&g.iac_position==180);
+        mock_reset();g.iac_position=181;g.local_echo=true;
+        CHECK(mems_move_iac_kline19(&info,180,true)&&g.sent_count==2&&g.sent[0]==0xFB&&g.sent[1]==0xFE&&g.iac_position==180);
         mock_reset();CHECK(!mems_test_actuator(&info,(actuator_cmd)0x100,&reply)&&g.sent_count==0);
         mock_reset();CHECK(!mems_manager_family_actuator(&info,MEMS_MANAGER_FAMILY_19,(actuator_cmd)0x100,false,&reply)&&g.sent_count==0);
         mock_reset();g.iac_stuck=true;CHECK(!mems_move_iac(&info,11)&&g.sent_count==2);

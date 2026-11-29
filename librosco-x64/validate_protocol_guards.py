@@ -438,8 +438,8 @@ reference_header = (root / "reference-session264" / "rosco.h").read_text(encodin
 def entries(s):
     return [(m.group(1), int(m.group(2))) for m in re.finditer(r"^\s*(\w+)\s+@(\d+)\s*$", s, re.M)]
 actual = entries(definition)
-assert actual[:54] == entries(reference_definition), "Manager 264 ordinal contract changed"
-assert [o for _, o in actual] == list(range(1,154))
+if actual[:54] != entries(reference_definition) or [o for _,o in actual] != list(range(1,154)):
+    raise SystemExit("Manager ordinal contract changed")
 def public_signatures(s):
     def param(p):
         p = p.strip()
@@ -448,7 +448,25 @@ def public_signatures(s):
             for m in re.finditer(r"ROSCO_API\s+(\w+)\s+(\w+)\s*\(([^)]*)\)\s*;",s)}
 actual_sigs=public_signatures(header)
 reference_sigs=public_signatures(reference_header)
-assert all(actual_sigs.get(n)==v for n,v in reference_sigs.items()), "Manager public signatures differ"
+if len(reference_sigs)!=54 or any(actual_sigs.get(n)!=v for n,v in reference_sigs.items()):
+    raise SystemExit("Manager public signatures differ")
+def normalized_public_text(s):
+    return re.sub(r"/\*[\s\S]*?\*/|//[^\n]*", "", s)
+def public_structs(s):
+    return {m.group(2): re.sub(r"\s+", "", m.group(1)) for m in
+            re.finditer(r"typedef struct\s*\{([\s\S]*?)\}\s*(\w+)\s*;", normalized_public_text(s))}
+def command_values(s):
+    return {m.group(1): int(m.group(2),0) for m in
+            re.finditer(r"\b(MEMS_\w+)\s*=\s*(0x[0-9A-Fa-f]+|\d+)\b", normalized_public_text(s))}
+ref_structs=public_structs(reference_header)
+own_structs=public_structs(header)
+if len(ref_structs)!=6 or any(own_structs.get(n)!=v for n,v in ref_structs.items()):
+    raise SystemExit("Manager public structure definitions differ")
+ref_commands=command_values(reference_header)
+own_commands=command_values(header)
+if len(ref_commands)!=41 or any(own_commands.get(n)!=v for n,v in ref_commands.items()):
+    raise SystemExit("Manager command constants differ")
+print("OK: 6 shared structure definitions and 41 common command constants")
 # Every export must have one public declaration and one implementation
 # among the C sources actually listed in the shared target.
 def without_comments(s):
