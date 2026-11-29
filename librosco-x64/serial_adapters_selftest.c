@@ -35,6 +35,18 @@ int main(void)
         CHECK(!normalize_wide_port(NULL,port));
         CHECK(!normalize_wide_port(L"",port));
     }
+    {
+        const wchar_t names[][12]={L"COM3",L"com010",L"COM65535",L"COM0",L"COM65536",L"COM3\0X",L"COM3\0COM4",L"COM3\0\0",L"COM3\u00e9",L"COM3x",L"",L"COM4\0\u00e9"};
+        const size_t counts[]={5,6,8,5,9,6,9,7,6,6,1,6};
+        const bool expected[]={true,true,true,false,false,false,false,true,false,false,false,false};
+        for(size_t i=0;i<sizeof(counts)/sizeof(counts[0]);++i)
+            CHECK(normalize_registry_port(names[i],counts[i],port)==expected[i]);
+        const wchar_t unterminated[]={L'C',L'O',L'M',L'7'};
+        CHECK(normalize_registry_port(unterminated,4,port)&&strcmp(port,"COM7")==0);
+        CHECK(!normalize_registry_port(NULL,4,port));
+        CHECK(!normalize_registry_port(unterminated,0,port));
+        CHECK(!normalize_registry_port(unterminated,64,port));
+    }
     CHECK(!normalize("COM0",port));CHECK(!normalize("COM65536",port));
     CHECK(!normalize("COM4x",port));CHECK(!normalize("LPT1",port));
     CHECK(!normalize("COM",port));CHECK(!normalize(NULL,port));
