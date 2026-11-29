@@ -72,7 +72,13 @@ add_test(NAME rosco_abi_selftest COMMAND rosco_abi_selftest)
 add_executable(manager_dll_contract_selftest manager_dll_contract_selftest.cpp)
 target_compile_definitions(manager_dll_contract_selftest PRIVATE MEMS_NATIVE_KLINE_19=1)
 target_link_libraries(manager_dll_contract_selftest PRIVATE rosco)
+set_target_properties(manager_dll_contract_selftest PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED ON)
 add_test(NAME manager_dll_contract_selftest COMMAND manager_dll_contract_selftest)
+add_executable(dll_own_contract_selftest manager_dll_contract_selftest.cpp)
+target_compile_definitions(dll_own_contract_selftest PRIVATE TEST_DLL_OWN_HEADER=1)
+target_link_libraries(dll_own_contract_selftest PRIVATE rosco)
+set_target_properties(dll_own_contract_selftest PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED ON)
+add_test(NAME dll_own_contract_selftest COMMAND dll_own_contract_selftest)
 
 # Simulated transport regression uses protocol.c unchanged with fake Win32
 # I/O solely inside this offline test executable. No real COM access possible.

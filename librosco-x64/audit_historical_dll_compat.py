@@ -73,6 +73,7 @@ class PE:
         self.characteristics = self.u16(pe + 22)
         self.check(self.directory + 16 <= opt + sizeopt, "optional header data directories")
         self.check(self.directory + 16 <= len(self.data), "truncated optional header")
+        self.check(self.u32(self.directory-4) >= 2, "missing export/import directory entries")
         self.sections = []
         self.export_slots = {}
         self.export_sections = {}
@@ -126,8 +127,12 @@ class PE:
 
     def read_exports(self):
         rva = self.u32(self.directory)
+        size = self.u32(self.directory + 4)
         if not rva:
+            self.check(size == 0, "export size without directory")
             return {}
+        self.check(size >= 40, "short export directory")
+        self.offset(rva, size)
         x = self.offset(rva, 40)
         base = self.u32(x + 16)
         function_count = self.u32(x + 20)
@@ -187,6 +192,7 @@ class PE:
                     records.append(("name", self.string_rva(value, 2)))
             else:
                 raise AssertionError("unterminated import thunk table")
+            self.offset(first_thunk, (len(records)+1)*width)
             imports.setdefault(library, []).extend(records)
         raise AssertionError("unterminated import descriptor table")
 

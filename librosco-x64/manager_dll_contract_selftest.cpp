@@ -1,5 +1,9 @@
 /* Current Manager 264 public header, not obsolete Session 205. */
+#ifdef TEST_DLL_OWN_HEADER
+#include "rosco.h"
+#else
 #include "reference-session264/rosco.h"
+#endif
 #include <cstddef>
 #include <cstdint>
 #include <type_traits>
@@ -20,7 +24,8 @@ static_assert(MEMS_ClearFaults==0xCC, "Manager clear DTC expects CC");
 
 #define VERIFY_CPP_ABI(name,sig) \
     static_assert(std::is_same<decltype(&name),sig>::value, \
-                  #name " Manager-declared function signature changed")
+                  #name " Manager-declared function signature changed"); \
+    static bool link_##name() { sig volatile address = &name; return address != nullptr; }
 using InfoVoid=void (*)(mems_info*);
 using InfoBool=bool (*)(mems_info*);
 using Connect=bool (*)(mems_info*,const char*);
@@ -108,6 +113,61 @@ VERIFY_CPP_ABI(mems_reset_EMI,AdditionalSignature8);
 
 int main()
 {
+    /* Actual linker references to all 54 symbols, no ECU calls. */
+    if(!link_mems_init())return 1;
+    if(!link_mems_init_link())return 1;
+    if(!link_mems_cleanup())return 1;
+    if(!link_mems_connect())return 1;
+    if(!link_mems_disconnect())return 1;
+    if(!link_mems_is_connected())return 1;
+    if(!link_mems_read_raw())return 1;
+    if(!link_mems_read())return 1;
+    if(!link_mems_command_kline19())return 1;
+    if(!link_mems_move_iac_kline19())return 1;
+    if(!link_mems_init_link_kline19())return 1;
+    if(!link_mems_read_kline19())return 1;
+    if(!link_mems_read_iac_position())return 1;
+    if(!link_mems_move_iac())return 1;
+    if(!link_mems_test_actuator())return 1;
+    if(!link_mems_clear_faults())return 1;
+    if(!link_mems_reset_ECU())return 1;
+    if(!link_mems_reset_adjustments())return 1;
+    if(!link_mems_heartbeat())return 1;
+    if(!link_mems_fuel_trim_plus())return 1;
+    if(!link_mems_fuel_trim_minus())return 1;
+    if(!link_mems_idle_decay_plus())return 1;
+    if(!link_mems_idle_decay_minus())return 1;
+    if(!link_mems_idle_speed_plus())return 1;
+    if(!link_mems_idle_speed_minus())return 1;
+    if(!link_mems_ignition_advance_plus())return 1;
+    if(!link_mems_ignition_advance_minus())return 1;
+    if(!link_mems_Purge_Valve_On())return 1;
+    if(!link_mems_Purge_Valve_Off())return 1;
+    if(!link_mems_O2Heater_On())return 1;
+    if(!link_mems_O2Heater_Off())return 1;
+    if(!link_mems_Fan1_On())return 1;
+    if(!link_mems_Fan1_Off())return 1;
+    if(!link_mems_Fan2_On())return 1;
+    if(!link_mems_Fan2_Off())return 1;
+    if(!link_mems_Boost_Valve_On())return 1;
+    if(!link_mems_Boost_Valve_Off())return 1;
+    if(!link_mems_get_lib_version())return 1;
+    if(!link_mems_read_frames())return 1;
+    if(!link_mems_read_serial())return 1;
+    if(!link_mems_write_serial())return 1;
+    if(!link_temperature_value_to_degrees_f())return 1;
+    if(!link_mems_save())return 1;
+    if(!link_mems_reset_emi())return 1;
+    if(!link_mems_reset_ECU_rosco45())return 1;
+    if(!link_mems_lock())return 1;
+    if(!link_mems_unlock())return 1;
+    if(!link_mems_openserial())return 1;
+    if(!link_mems_send_command())return 1;
+    if(!link_mems_CloseIAC())return 1;
+    if(!link_mems_OpenIAC())return 1;
+    if(!link_mems_Save())return 1;
+    if(!link_mems_reset_ADJ())return 1;
+    if(!link_mems_reset_EMI())return 1;
     const librosco_version ver=mems_get_lib_version();
     if(ver.major!=3 || ver.minor!=0 || ver.patch!=0) {
         std::fprintf(stderr,"Manager DLL version mismatch\n");
