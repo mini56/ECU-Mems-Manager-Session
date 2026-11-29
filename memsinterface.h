@@ -136,6 +136,7 @@ signals:
     void Fan2TestComplete();
     void Fan3TestComplete();
     void moveIACComplete();
+    void allActuatorsOffAcknowledged();
     void fuel_trim_plus();
     void fuel_trim_minus();
     void idle_decay_plus();

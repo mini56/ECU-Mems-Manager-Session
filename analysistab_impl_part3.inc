@@ -498,7 +498,7 @@ void AnalysisTab::parseCsv(const QString &path)
                     numericOk=false;
                 else previousStructuredTimes.insert(key,stamp);
             }
-            values[col].append(numericOk?numeric:((naV2||structured)?std::numeric_limits<double>::quiet_NaN():0.0));
+            values[col].append(numericOk&&qIsFinite(numeric)?numeric:std::numeric_limits<double>::quiet_NaN());
         }
         ++lines;
     }

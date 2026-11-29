@@ -335,6 +335,11 @@ m_mems(0), m_diagnosticPanel(0), m_options(0), m_pleaseWaitBox(0), m_helpViewerD
   connect(m_mems, SIGNAL(Fan2TestComplete()), this, SLOT(onFan2TestComplete()));
   connect(m_mems, SIGNAL(Fan3TestComplete()), this, SLOT(onFan3TestComplete()));
   connect(m_mems, SIGNAL(moveIACComplete()), this, SLOT(onMoveIACComplete()));
+  connect(m_mems, &MEMSInterface::allActuatorsOffAcknowledged, this, [this](){
+      if(!m_actuatorTestsEnabled||!m_reconnectPolicy.connected()||!m_mems->isConnected())return;
+      setActuatorTestsEnabled(true);
+      setActuatorsOffEnabled(false);
+  });
   connect(m_mems, SIGNAL(turnO2HeaterOff()), this, SLOT(on_m_O2Heater_OffButton_clicked()));
   connect(this, SIGNAL(moveIAC(int)), m_mems, SLOT(onIdleAirControlMovementRequest(int)));
 
@@ -2840,9 +2845,8 @@ void MainWindow::on_m_IACPlusButton_clicked()
 
 void MainWindow::on_m_AllActuatorsOffButton_clicked()
 {
-    setActuatorTestsEnabled(true);
-	setActuatorsOffEnabled(false);
-	emit AllActuators_Off();
+    // Preserve current buttons until the ECU acknowledges the cancellation.
+    emit AllActuators_Off();
 }
 void MainWindow::makeFixedTabsScrollable()
 {

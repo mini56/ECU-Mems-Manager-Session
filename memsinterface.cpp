@@ -1008,9 +1008,14 @@ void MEMSInterface::on_m_fuel_trim_plusButton_clicked()
     {
      if (m_initComplete && mems_is_connected(&m_memsinfo))
      {
-         if (!guardedMemsTestActuator(MEMS_AllActuatorsOff, NULL))
+         uint8_t reply=0xff;
+         if (!guardedMemsTestActuator(MEMS_AllActuatorsOff, &reply) || reply!=0)
          {
            emit errorSendingCommand();
+         }
+         else
+         {
+           emit allActuatorsOffAcknowledged();
          }
     }
     }
