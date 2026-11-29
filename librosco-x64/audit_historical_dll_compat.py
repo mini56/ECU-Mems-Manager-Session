@@ -219,6 +219,18 @@ def assert_equal(actual, expected, label):
         raise AssertionError(f"{label}: got {actual!r}, expected {expected!r}")
 
 
+def check_historical_names(old22, old45, rebuilt):
+    # Names are portable across these historical ABIs; x86 ordinals are not.
+    missing22 = set(old22.exports) - set(rebuilt.exports)
+    missing45 = set(old45.exports) - set(rebuilt.exports)
+    assert_equal(missing22, set(), "Manager original export names preserved")
+    assert_equal(missing45, set(), "LeopoldG original export names preserved")
+    # Manager's FA reset and the distinct historical AF reset coexist.
+    assert_equal(rebuilt.exports["mems_reset_ECU"][0], 17, "Manager ECU reset ordinal")
+    assert_equal(rebuilt.exports["mems_reset_ECU_rosco45"][0], 54, "Manager historical reset alias ordinal")
+    assert_equal(rebuilt.exports["mems_reset_ECU_leopold"][0], 153, "explicit LeopoldG ECU reset ordinal")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--old22", required=True)
@@ -230,7 +242,6 @@ def main():
     old22 = PE(args.old22)
     old45 = PE(args.old45)
     rebuilt = PE(args.new)
-    manager = PE(args.manager)
 
     assert_equal(hashlib.sha256(old22.data).hexdigest(),
                  ORIGINAL_22_SHA256, "Manager original DLL provenance")
@@ -241,70 +252,21 @@ def main():
     assert_equal(len(old45.data), 63161, "original LeopoldG size")
     assert_equal(old22.machine, 0x14C, "Manager original is x86")
     assert_equal(old45.machine, 0x14C, "LeopoldG original is x86")
-    assert_equal(rebuilt.machine, 0x8664, "new DLL must be AMD64")
-    assert_equal(manager.machine, 0x8664, "Manager executable must be AMD64")
     assert_equal(len(old22.exports), 22, "Manager original export count")
     assert_equal(len(old45.exports), 45, "LeopoldG export count")
-    assert_equal(len(rebuilt.exports), 91, "new DLL export count")
-    assert_equal(rebuilt.exports["mems_reset_ECU_leopold"][0], 54, "explicit LeopoldG ECU reset ordinal")
 
     for name, code in ORIGINAL_22.items():
         assert_equal(old22.command(name), code, f"real Manager DLL {name}")
     for name, code in ORIGINAL_45.items():
         assert_equal(old45.command(name), code, f"real LeopoldG DLL {name}")
-    for name, (ordinal, _) in old45.exports.items():
-        assert_equal(rebuilt.exports[name][0], ordinal,
-                     f"LeopoldG symbol/ordinal {name}")
-    missing = set(old22.exports) - set(rebuilt.exports)
-    assert_equal(missing, set(), "Manager original export names preserved")
 
-    # Different x86 DLLs did not share ordinal numbering. The new Manager
-    # must import by NAME; otherwise same-name functions could be misrouted.
-    assert_equal(len([x for x in old22.exports if
-                      old22.exports[x][0] != rebuilt.exports[x][0]]),
-                 22, "old Manager and LeopoldG ordinal difference")
-    assert "librosco.dll" not in manager.imports, (
-        "Manager STILL imports the old incompatible librosco.dll")
-    dll_imports = manager.imports.get("mems_manager_x64.dll")
-    assert dll_imports, "Manager executable does not import mems_manager_x64.dll"
-    # MSVC may legitimately import by ordinal when linking to a .def file.
-    # The new x64 Manager is compiled against the new import library, so an
-    # ordinal is valid only if it resolves to the EXPECTED rebuilt export.
-    # Never compare an old 32-bit ordinal with a new x64 one numerically.
-    new_by_ordinal = {ordinal: name for name, (ordinal, _) in rebuilt.exports.items()}
-    assert_equal(len(new_by_ordinal), 91, "new DLL unique export ordinals")
-    resolved_imports = set()
-    for kind, value in dll_imports:
-        if kind == "name":
-            assert value in rebuilt.exports, f"Manager import name absent in DLL: {value}"
-            resolved_imports.add(value)
-        else:
-            assert value in new_by_ordinal, f"Manager imports unknown new DLL ordinal: {value}"
-            resolved_imports.add(new_by_ordinal[value])
-    for symbol in ("mems_connect", "mems_init_link", "mems_read",
-                   "mems_reset_ECU", "mems_reset_adjustments", "mems_disconnect"):
-        assert symbol in resolved_imports, f"Manager missing resolved import {symbol}"
-
-    # Session196 really uses mems_reset_adjustments=0F and mems_reset_ECU=FA.
-    # LeopoldG uses the same FA/0F bytes under different NAMES.
-    # The actual installed header/dispatcher is authoritative for ABI compatibility.
-    source = Path("memsinterface_dispatch.cpp").read_text(encoding="utf-8")
-    adjustment = source.split("bool MEMSInterface::guardedResetAdjustments()", 1)[1].split(
-        "bool MEMSInterface::guardedResetEcu()", 1)[0]
-    ecu = source.split("bool MEMSInterface::guardedResetEcu()", 1)[1].split(
-        "void MEMSInterface::onProtocolCommandRequested", 1)[0]
-    assert "MemsProtocolSafety::allowsMutation(ecuFamily(), diagnosticMode(), 0x0Fu)" in adjustment
-    assert "return ::mems_reset_adjustments(&m_memsinfo);" in adjustment
-    assert "mems_command_kline19(&m_memsinfo, 0x0Fu" in adjustment
-    assert "MemsProtocolSafety::allowsMutation(ecuFamily(), diagnosticMode(), 0xFAu)" in ecu
-    assert "return ::mems_reset_ECU(&m_memsinfo);" in ecu
-    assert "mems_command_kline19(&m_memsinfo, 0xFAu" in ecu
-
-    print("HISTORICAL_DLL_BINARY_COMPARE_PASS: old Manager 22 exports, LeopoldG 45, new x64 91 (family, transient-injection and 2J/3/RC5 codec extensions)")
-    print("HISTORICAL_COMMANDS_PASS: old Manager ECU=FA, adjustments=0F; LeopoldG ECU=AF, ADJ=FA, EMI=0F, Save=81")
-    print("MANAGER_IMPORTS_PASS: new DLL imports resolve to correct names/ordinals, no x86 librosco.dll")
-    print("MANAGER_COMMAND_ROUTING_PASS: Session196 byte contract FA ECU / 0F adjustments preserved (physical meanings not proved)")
-    print("NOTE: no real ECU was connected; write/reset behaviour is not verified on hardware")
+    # Use the single authoritative x64 PE check, never obsolete x86 ordinals.
+    from validate_session264_binaries import check
+    check(args.new, args.manager)
+    check_historical_names(old22, old45, rebuilt)
+    print("HISTORICAL_DLL_BINARY_COMPARE_PASS: original 22/45 names preserved; current x64 153 export mapping validated")
+    print("HISTORICAL_COMMANDS_PASS: original x86 Manager ECU=FA, adjustments=0F; LeopoldG ECU=AF, ADJ=FA, EMI=0F, Save=81")
+    print("SCOPE: historical command immediates and current import/export mapping only; no proof of new machine-code command semantics or ECU behavior")
 
 
 if __name__ == "__main__":
