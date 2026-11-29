@@ -17,6 +17,13 @@ int main(void)
         CHECK(!valid_dos_names(bad,sizeof(bad)/sizeof(bad[0])));
         CHECK(!valid_dos_names(valid,4));
         CHECK(valid_dos_names(empty,1));
+        const wchar_t premature[]={L'C',L'O',L'M',L'2',0,0,L'C',L'O',L'M',L'3',0};
+        const wchar_t padded[]={L'C',L'O',L'M',L'2',0,0,0};
+        const wchar_t invalid_empty[]={0,L'C',L'O',L'M',L'2',0};
+        CHECK(!valid_dos_names(premature,sizeof(premature)/sizeof(premature[0])));
+        CHECK(valid_dos_names(padded,sizeof(padded)/sizeof(padded[0])));
+        CHECK(!valid_dos_names(invalid_empty,sizeof(invalid_empty)/sizeof(invalid_empty[0])));
+
         CHECK(!valid_dos_names(NULL,1)&&!valid_dos_names(valid,0));
     }
     {
