@@ -59,6 +59,15 @@ int main(void)
     }
 
 
+    /* A failed initial position read must never report position zero reached. */
+    {
+        mems_info disconnected = {0};
+        CHECK_EQ("IAC position zero without a valid initial read",
+                 mems_move_iac(&disconnected, 0), false);
+        CHECK_EQ("IAC nonzero without a valid initial read",
+                 mems_move_iac(&disconnected, 45), false);
+    }
+
     if (failures)
     {
         fprintf(stderr, "ABI SELFTEST FAILED: %d check(s) failed\n", failures);

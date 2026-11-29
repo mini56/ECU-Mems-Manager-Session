@@ -395,22 +395,24 @@ bool mems_move_iac(mems_info* info, uint8_t desired_pos)
     if (!info)
         return false;
 
-    if (mems_read_iac_position(info, &current_pos))
+    if (!mems_read_iac_position(info, &current_pos))
+        return false;
+    if (desired_pos == current_pos)
+        return true;
+
+    if ((desired_pos < current_pos) ||
+        ((desired_pos > current_pos) && (current_pos < IAC_MAXIMUM)))
     {
-        if ((desired_pos < current_pos) ||
-            ((desired_pos > current_pos) && (current_pos < IAC_MAXIMUM)))
+        cmd = (desired_pos > current_pos) ? MEMS_OpenIAC : MEMS_CloseIAC;
+        do
         {
-            cmd = (desired_pos > current_pos) ? MEMS_OpenIAC : MEMS_CloseIAC;
-            do
-            {
-                status = mems_test_actuator(info, cmd, &current_pos);
-                ++attempts;
-            }
-            while (status && current_pos != desired_pos && attempts < 300);
+            status = mems_test_actuator(info, cmd, &current_pos);
+            ++attempts;
         }
+        while (status && current_pos != desired_pos && attempts < 300);
     }
 
-    return desired_pos == current_pos;
+    return status && desired_pos == current_pos;
 }
 
 bool mems_test_actuator(mems_info* info, actuator_cmd cmd, uint8_t* data)
