@@ -8,7 +8,9 @@
 #include <stdio.h>
 static inline void ecu_trace_bytes(const char *direction,const uint8_t *bytes,size_t size)
 {
-    if(!bytes||!size)return;
+    if(!bytes||!size||!direction)return;
+    /* Only the two actual wire directions are valid record labels. */
+    if(!((direction[0]=='T'||direction[0]=='R')&&direction[1]=='X'&&direction[2]=='\0'))return;
     wchar_t path[4096];
     DWORD n=GetEnvironmentVariableW(L"ECU_MEMS_COMM_TRACE_FILE",path,4096);
     if(!n||n>=4096)return;
@@ -16,17 +18,23 @@ static inline void ecu_trace_bytes(const char *direction,const uint8_t *bytes,si
                          NULL,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,NULL);
     if(f==INVALID_HANDLE_VALUE)return;
     SYSTEMTIME t;GetLocalTime(&t);
-    for(size_t offset=0;offset<size;offset+=96){
+    for(size_t offset=0;offset<size;){
         size_t k=size-offset>96?96:size-offset;
         char line[420];
         int used=snprintf(line,sizeof(line),"%04u-%02u-%02u %02u:%02u:%02u.%03u | %s |",
             (unsigned)t.wYear,(unsigned)t.wMonth,(unsigned)t.wDay,(unsigned)t.wHour,
             (unsigned)t.wMinute,(unsigned)t.wSecond,(unsigned)t.wMilliseconds,direction);
-        if(used<0||used>=400)break;
-        for(size_t i=0;i<k;++i)
-            used+=snprintf(line+used,sizeof(line)-(size_t)used," %02X",(unsigned)bytes[offset+i]);
+        if(used<0||(size_t)used+3*k+2>sizeof(line))break;
+        static const char hex[]="0123456789ABCDEF";
+        for(size_t i=0;i<k;++i){
+            const uint8_t byte=bytes[offset+i];
+            line[used++]=' ';line[used++]=hex[byte>>4];line[used++]=hex[byte&15u];
+        }
         line[used++]='\r';line[used++]='\n';
-        DWORD written=0;WriteFile(f,line,(DWORD)used,&written,NULL);
+        DWORD written=0;
+        /* Do not append later chunks after a failed or truncated record. */
+        if(!WriteFile(f,line,(DWORD)used,&written,NULL)||written!=(DWORD)used)break;
+        offset+=k;
     }
     CloseHandle(f);
 }
