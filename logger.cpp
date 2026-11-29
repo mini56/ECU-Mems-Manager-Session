@@ -141,36 +141,7 @@ bool Logger::openSegment(const Mems16Na::SessionEvidence &na)
 {
   m_naFirmware.clear();m_naIdentity.clear();m_structuredFamily.clear();
   if(na.identifiedProfile())return openNaSegment(na);
-  bool success = false;
-  // A manually reused file name must never append legacy rows to a V2 log.
-  if(!m_forceUnique) {
-    QFile existing(QDir(m_logDir).filePath(m_requestedName+m_logExtension));
-    if(existing.open(QIODevice::ReadOnly)){
-      const QByteArray marker=existing.readLine(128).trimmed();
-      if(marker==Mems16Na::LogV2::marker()||marker=="# STRUCTURED_SCHEMA=1")
-        m_forceUnique=true;
-    }
-  }
-  const QString stem=m_forceUnique?m_requestedName+QStringLiteral("_")+QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd_HHmmss_zzz")):m_requestedName;
-  m_lastAttemptedLog = m_forceUnique?uniqueLogPath(stem):QDir(m_logDir).filePath(stem+m_logExtension);
-
-  // Enregistre dans les Documents utilisateur, sans ecrire dans Program Files.
-  if (!m_logFile.isOpen() && QDir().mkpath(m_logDir))
-  {
-    // set the name of the log file and open it for writing
-    bool alreadyExists = QFileInfo(m_lastAttemptedLog).exists();
-
-    m_logFile.setFileName(m_lastAttemptedLog);
-    if (m_logFile.open(m_forceUnique?(QIODevice::WriteOnly|QIODevice::NewOnly):(QIODevice::WriteOnly|QIODevice::Append)))
-    {
-      m_logFileStream.setDevice(&m_logFile);
-      m_logFileStream.resetStatus();
-
-      if (!alreadyExists)
-      {
-
-       m_logFileStream << ecuid << endl;
-	   m_logFileStream << "#time,"
+  static const char header[] = "#time,"
                           "80x01-02_engine-rpm,"
                           "80x03_coolant_temp,"
                           "80x04_ambient_temp,"
@@ -224,15 +195,40 @@ bool Logger::openSegment(const Mems16Na::SessionEvidence &na)
                           "7dx1C_uk16,"
                           "7dx1D_uk17,"
                           "7dx1E_uk18,"
-                          "7dx1F_uk19" 
-						 /*  "80x0D_dtc0,"
-						  "80x0E_dtc1" */ << endl;
-    }
-      success = true;
+                          "7dx1F_uk19";
+  // Preserve explicit append only for a compatible legacy log.
+  // An unknown identity, different ECU, schema or incomplete last row
+  // requires a new segment rather than modifying the previous recording.
+  if(!m_forceUnique) {
+    QFile existing(QDir(m_logDir).filePath(m_requestedName+m_logExtension));
+    if(existing.exists()){
+      bool compatible=false;
+      if(existing.open(QIODevice::ReadOnly)){
+        const QByteArray previousId=existing.readLine().trimmed();
+        const QByteArray previousHeader=existing.readLine().trimmed();
+        compatible=!ecuid.trimmed().isEmpty() &&
+          previousId==ecuid.trimmed().toUtf8() &&
+          previousHeader==QByteArray(header) &&
+          existing.size()>0 && existing.seek(existing.size()-1) &&
+          existing.read(1)==QByteArray("\n");
+      }
+      if(!compatible)m_forceUnique=true;
     }
   }
-
-  return success;
+  const QString stem=m_forceUnique?m_requestedName+QStringLiteral("_")+QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd_HHmmss_zzz")):m_requestedName;
+  m_lastAttemptedLog=m_forceUnique?uniqueLogPath(stem):QDir(m_logDir).filePath(stem+m_logExtension);
+  if(m_logFile.isOpen()||!QDir().mkpath(m_logDir))return false;
+  const bool alreadyExists=!m_forceUnique&&QFileInfo::exists(m_lastAttemptedLog);
+  m_logFile.setFileName(m_lastAttemptedLog);
+  if(!m_logFile.open(alreadyExists?(QIODevice::WriteOnly|QIODevice::Append):(QIODevice::WriteOnly|QIODevice::NewOnly)))return false;
+  m_logFileStream.setDevice(&m_logFile);
+  m_logFileStream.resetStatus();
+  if(!alreadyExists)m_logFileStream<<ecuid<<"\n"<<header<<endl;
+  m_logFileStream.flush();
+  if(m_logFileStream.status()!=QTextStream::Ok||!m_logFile.flush()){
+    m_logFile.close();return false;
+  }
+  return true;
 }
 
 /**
