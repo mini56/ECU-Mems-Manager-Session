@@ -173,3 +173,8 @@ EXPORTS
 
 ; Complete raw legacy packets, append only.
     mems_read_frames @150
+
+; Current Manager 264 aliases.
+    mems_save @151
+    mems_reset_emi @152
+    mems_reset_ECU_rosco45 @153

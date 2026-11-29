@@ -297,7 +297,10 @@ ROSCO_API bool mems_Fan2_Off(mems_info* info,uint8_t* reply);
 
 /* Historical utility: documented x86 implementation is unsigned
  * ((uint8_t)(raw - 55)) * 1.8 + 32, rounded toward zero, modulo 256. */
-ROSCO_API uint8_t temperature_value_to_degrees_f(uint8_t value);
+ROSCO_API int16_t temperature_value_to_degrees_f(uint8_t value);
+ROSCO_API bool mems_save(mems_info* info);
+ROSCO_API bool mems_reset_emi(mems_info* info);
+ROSCO_API bool mems_reset_ECU_rosco45(mems_info* info);
 
 /* Explicitly ADDITIVE fuel correction channel 2, command 7B/7C.
  * Not equivalent to injector firing/programming. 7C also participates

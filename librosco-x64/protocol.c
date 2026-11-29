@@ -524,17 +524,16 @@ bool mems_fuel_trim_2_minus(mems_info* info,uint8_t* reply)
     return mems_test_actuator(info,MEMS_FuelTrim2Minus,reply);
 }
 
-/* Reconstructed from the old DLL's x87 instructions / constants:
- * raw is first converted by unsigned 8-bit subtraction of 55,
- * then multiplied by 1.8, added to 32 and truncated toward zero.
- * The x86 declaration returned one byte: retain that result exactly.
- */
-uint8_t temperature_value_to_degrees_f(uint8_t value)
+/* Manager Session 264 contract: signed physical Fahrenheit, no 8-bit wrap. */
+int16_t temperature_value_to_degrees_f(uint8_t value)
 {
-    const uint8_t shifted=(uint8_t)(value-55u);
-    const unsigned int rounded=(unsigned int)((double)shifted*1.8+32.0);
-    return (uint8_t)(rounded & 255u);
+    return (int16_t)((9 * ((int)value - 55) + 160) / 5);
 }
+
+/* Current Manager aliases, no extra command or duplicated transport. */
+bool mems_save(mems_info* info) { return mems_Save(info); }
+bool mems_reset_emi(mems_info* info) { return mems_reset_EMI(info); }
+bool mems_reset_ECU_rosco45(mems_info* info) { return mems_reset_ECU_leopold(info); }
 
 bool mems_heartbeat(mems_info* info)
 {

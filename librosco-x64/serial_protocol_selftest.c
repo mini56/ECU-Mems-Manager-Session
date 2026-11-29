@@ -335,7 +335,12 @@ int main(void)
 
     CHECK(temperature_value_to_degrees_f(55) == 32);
     CHECK(temperature_value_to_degrees_f(65) == 50);
-    CHECK(temperature_value_to_degrees_f(0) == 137);
+    CHECK(temperature_value_to_degrees_f(0) == -67);
+    CHECK(temperature_value_to_degrees_f(255) == 392);
+    CHECK(temperature_value_to_degrees_f(54) == 30);
+    mock_reset();CHECK(mems_save(&info)&&g.sent_count==1&&g.sent[0]==0x81);
+    mock_reset();CHECK(mems_reset_emi(&info)&&g.sent_count==1&&g.sent[0]==0x0F);
+    mock_reset();CHECK(mems_reset_ECU_rosco45(&info)&&g.sent_count==1&&g.sent[0]==0xAF);
 
 
     /* Exhaust the historical command wrappers on negative responses,
