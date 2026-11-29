@@ -228,7 +228,7 @@ static bool receive_expected(mems_manager_mems3_session *s,
                     set_result(s,MEMS_MANAGER_3_OK,0,elapsed_ms(started));
                     return true;
                 }
-                if (decoded_n == 3 && decoded[0] == 0x7F &&
+                if (decoded_n >= 3 && decoded[0] == 0x7F &&
                     decoded[1] == requested_service) {
                     if (decoded[2] == 0x78)
                         continue;

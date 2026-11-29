@@ -38,6 +38,7 @@ typedef struct {
     bool pending_first;
     bool pending_used;
     bool negative_faults;
+    bool extended_negative;
     bool partial_faults;
     bool negative_rpm;
     bool negative_clear;
@@ -213,7 +214,10 @@ static BOOL WINAPI FakeWriteFile(HANDLE h,LPCVOID bytes,DWORD n,
             g.pending_used=true;
             if(!push_reply(pending,sizeof(pending)))return FALSE;
         }
-        if(g.negative_faults)return push_reply(denied,sizeof(denied));
+        if(g.negative_faults){
+            const uint8_t extended[]={0x7F,0x18,0x31,0x01};
+            return g.extended_negative?push_reply(extended,sizeof(extended)):push_reply(denied,sizeof(denied));
+        }
         if(g.partial_faults)return push_reply(partial,sizeof(partial));
         return push_reply(raw_faults,sizeof(raw_faults));
     }
@@ -374,6 +378,13 @@ int main(void)
     CHECK(length==1984);
     CHECK(mems_manager_mems3_last_transaction(s,&result,&neg,&timing));
     CHECK(result==MEMS_MANAGER_3_NEGATIVE_RESPONSE && neg==0x31);
+    g.extended_negative=true;
+    length=1984;
+    CHECK(!mems_manager_mems3_read_faults(s,raw,sizeof(raw),&length));
+    CHECK(length==1984&&mems_manager_mems3_is_open(s));
+    CHECK(mems_manager_mems3_last_transaction(s,&result,&neg,&timing));
+    CHECK(result==MEMS_MANAGER_3_NEGATIVE_RESPONSE&&neg==0x31);
+    g.extended_negative=false;
     g.negative_faults=false;
     g.pending_first=true;
     CHECK(mems_manager_mems3_read_faults(s,raw,sizeof(raw),&length));

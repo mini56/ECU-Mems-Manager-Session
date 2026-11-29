@@ -53,6 +53,17 @@ int main(void)
               0x21,0x61,0x09)==MEMS_RESPONSE_PENDING);
         CHECK(mems2j_response_status(negative,sizeof(negative),
               0x21,0x61,0x09)==MEMS_RESPONSE_NEGATIVE);
+        {
+            const uint8_t extended_negative[]={0x7F,0x21,0x31,0x01};
+            const uint8_t extended_pending[]={0x7F,0x21,0x78,0x01};
+            const uint8_t short_negative[]={0x7F,0x21};
+            CHECK(mems2j_response_status(extended_negative,sizeof(extended_negative),0x21,0x61,9)==MEMS_RESPONSE_NEGATIVE);
+            CHECK(mems3_response_status(extended_negative,sizeof(extended_negative),0x21,0x61,9)==MEMS_RESPONSE_NEGATIVE);
+            CHECK(mems2j_response_status(extended_pending,sizeof(extended_pending),0x21,0x61,9)==MEMS_RESPONSE_PENDING);
+            CHECK(mems3_response_status(extended_pending,sizeof(extended_pending),0x21,0x61,9)==MEMS_RESPONSE_PENDING);
+            CHECK(mems2j_response_status(short_negative,sizeof(short_negative),0x21,0x61,9)==MEMS_RESPONSE_INVALID);
+            CHECK(mems3_response_status(short_negative,sizeof(short_negative),0x21,0x61,9)==MEMS_RESPONSE_INVALID);
+        }
         CHECK(mems2j_response_status(wrong_id,sizeof(wrong_id),
               0x21,0x61,0x09)==MEMS_RESPONSE_INVALID);
     }

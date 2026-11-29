@@ -20,7 +20,9 @@ static mems_codec_response response_status(const uint8_t* p, size_t length,
     if (!p || length == 0 || length>MEMS_CODEC_MAX_PAYLOAD)
         return MEMS_RESPONSE_INVALID;
     if (length >= 2 && p[0] == 0x7F && p[1] == requested)
-        return length == 3 ?
+        /* Manager accepts the 7F/service/code prefix with extra data.
+         * Do not convert an extended negative response into a timeout. */
+        return length >= 3 ?
             (p[2] == 0x78 ? MEMS_RESPONSE_PENDING : MEMS_RESPONSE_NEGATIVE) :
             MEMS_RESPONSE_INVALID;
     if (p[0] != positive)
