@@ -115,9 +115,14 @@ class PE:
                    self.export_sections[base] & 0x20000000
                    for base, size, _ in self.sections)
 
-    def string(self, offset):
-        end = self.data.index(b"\x00", offset)
-        return self.data[offset:end].decode("ascii")
+    def string_rva(self, rva, prefix=0):
+        start = self.offset(rva, prefix+1)
+        for base, size, raw_offset in self.sections:
+            if base <= rva < base+size:
+                end = self.data.find(b"\x00", start+prefix, raw_offset+size)
+                self.check(end >= 0, "unterminated PE string")
+                return self.data[start+prefix:end].decode("ascii")
+        raise AssertionError("missing PE string section")
 
     def read_exports(self):
         rva = self.u32(self.directory)
@@ -139,7 +144,7 @@ class PE:
         ordinals = self.offset(self.u32(x + 36), count * 2)
         values = {}
         for i in range(count):
-            name = self.string(self.offset(self.u32(names + 4 * i)))
+            name = self.string_rva(self.u32(names + 4 * i))
             ordinal_index = self.u16(ordinals + 2 * i)
             self.check(ordinal_index < function_count, "export ordinal index outside table")
             self.check(name not in values, "duplicate export name")
@@ -148,32 +153,42 @@ class PE:
 
     def read_imports(self):
         directory_rva = self.u32(self.directory + 8)
+        directory_size = self.u32(self.directory + 12)
         if not directory_rva:
+            self.check(directory_size == 0, "import size without directory")
             return {}
-        start = self.offset(directory_rva)
+        self.check(directory_size >= 20, "short import directory")
+        self.offset(directory_rva, directory_size)
         imports = {}
-        for i in range(512):
-            pos = start + i * 20
-            original_thunk = self.u32(pos)
-            name_rva = self.u32(pos + 12)
-            first_thunk = self.u32(pos + 16)
-            if not (original_thunk or name_rva or first_thunk):
-                break
-            library = self.string(self.offset(name_rva)).lower()
-            thunk = self.offset(original_thunk or first_thunk)
+        for i in range(directory_size // 20):
+            pos = self.offset(directory_rva+i*20, 20)
+            original_thunk, stamp, chain, name_rva, first_thunk = struct.unpack_from("<IIIII", self.data, pos)
+            if not (original_thunk or stamp or chain or name_rva or first_thunk):
+                return imports
+            self.check(name_rva and first_thunk, "incomplete import descriptor")
+            library = self.string_rva(name_rva).lower()
+            self.check(bool(library), "empty import library")
+            thunk_rva = original_thunk or first_thunk
             width = 8 if self.is64 else 4
             mask = 1 << (width * 8 - 1)
             records = []
-            for j in range(4096):
-                value = self.u64(thunk + j * width) if self.is64 else self.u32(thunk + j * width)
-                if value == 0:
+            # Read each entry through the RVA bounds checker. Never silently
+            # accept an unterminated list or truncate at an arbitrary count.
+            for j in range(len(self.data)//width+1):
+                thunk = self.offset(thunk_rva+j*width, width)
+                value = self.u64(thunk) if self.is64 else self.u32(thunk)
+                if not value:
                     break
-                records.append(("ordinal", value & 0xffff) if value & mask
-                               else ("name", self.string(self.offset(value) + 2)))
-            # Multiple descriptors may refer to the same DLL. Do not hide
-            # earlier imports by overwriting them with the final descriptor.
+                if value & mask:
+                    self.check(not (value & ~(mask|0xffff)), "invalid import ordinal bits")
+                    records.append(("ordinal", value & 0xffff))
+                else:
+                    self.check(value <= 0xffffffff, "invalid import name RVA")
+                    records.append(("name", self.string_rva(value, 2)))
+            else:
+                raise AssertionError("unterminated import thunk table")
             imports.setdefault(library, []).extend(records)
-        return imports
+        raise AssertionError("unterminated import descriptor table")
 
     def command(self, symbol):
         ordinal, rva = self.exports[symbol]

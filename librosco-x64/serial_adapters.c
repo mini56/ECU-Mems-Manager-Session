@@ -221,6 +221,22 @@ static bool enumerate_setup(adapter_list *l,bool *success)
     }
     SetupDiDestroyDeviceInfoList(set);return true;
 }
+/* QueryDosDevice returns a bounded MULTI_SZ. Validate every entry before
+ * adding any aliases, so a truncated final string cannot expose memory
+ * beyond the buffer or leave a misleading partial DOS snapshot. */
+static bool valid_dos_names(const wchar_t *buf,size_t count)
+{
+    if(!buf||!count)return false;
+    size_t at=0;
+    while(at<count){
+        const wchar_t *end=wmemchr(buf+at,L'\0',count-at);
+        if(!end)return false;
+        if(end==buf+at)return true;
+        at=(size_t)(end-buf)+1;
+    }
+    /* Accept a count ending exactly on the last string terminator. */
+    return true;
+}
 static bool enumerate_dos(adapter_list *l,bool *success)
 {
     DWORD capacity=4096,got=0;
@@ -234,6 +250,7 @@ static bool enumerate_dos(adapter_list *l,bool *success)
         if(GetLastError()!=ERROR_INSUFFICIENT_BUFFER||capacity>=1048576u){free(buf);return true;}
         capacity*=2;
     }
+    if(got>capacity||!valid_dos_names(buf,got)){free(buf);return true;}
     for(const wchar_t *p=buf;p<buf+got&&*p;p+=wcslen(p)+1){
         char port[64];mems_manager_serial_adapter a;
         if(wcslen(p)>=sizeof(port))continue;

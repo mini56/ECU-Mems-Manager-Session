@@ -8,6 +8,17 @@ int main(void)
     bool hint;char port[16];mems_manager_serial_adapter a,b;
     adapter_list l={0};size_t total=0;
     CHECK(normalize(" \\\\.\\com010 ",port)&&strcmp(port,"COM10")==0);
+    {
+        const wchar_t valid[]={L'C',L'O',L'M',L'2',0,L'C',L'O',L'M',L'3',0,0};
+        const wchar_t bad[]={L'C',L'O',L'M',L'2',0,L'C',L'O',L'M',L'3'};
+        const wchar_t empty[]={0};
+        CHECK(valid_dos_names(valid,sizeof(valid)/sizeof(valid[0])));
+        CHECK(valid_dos_names(valid,10));
+        CHECK(!valid_dos_names(bad,sizeof(bad)/sizeof(bad[0])));
+        CHECK(!valid_dos_names(valid,4));
+        CHECK(valid_dos_names(empty,1));
+        CHECK(!valid_dos_names(NULL,1)&&!valid_dos_names(valid,0));
+    }
     CHECK(!normalize("COM0",port));CHECK(!normalize("COM65536",port));
     CHECK(!normalize("COM4x",port));CHECK(!normalize("LPT1",port));
     CHECK(!normalize("COM",port));CHECK(!normalize(NULL,port));
