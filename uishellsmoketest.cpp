@@ -33,6 +33,7 @@
 #include <QGroupBox>
 #include <QListWidget>
 #include <QLayout>
+#include <QGridLayout>
 #include <QPushButton>
 #include <QToolButton>
 #include <QLabel>
@@ -181,12 +182,30 @@ bool verifyInstrumentLayout224(MainWindow &window)
                         QStringLiteral("Settings blocks not centered/symmetric"));
                 require(settings->rect().contains(a)&&settings->rect().contains(b)&&settings->rect().contains(c),
                         QStringLiteral("Settings block clipped"));
+                int lastBottom=-1;
+                for(const char *name:{"idleswitch_led","closedloop_led","settingsIacMinimumLed","settingsLambdaValidLed"}){
+                    auto *led=left->findChild<QWidget*>(QString::fromLatin1(name));
+                    require(led&&led->isVisibleTo(&window),QStringLiteral("Settings state missing: ")+QString::fromLatin1(name));
+                    if(led){const QRect lr=rect(led);require(a.contains(lr)&&lr.top()>lastBottom,QStringLiteral("Settings state clipped or overlapping: ")+QString::fromLatin1(name));lastBottom=lr.bottom();}
+                }
             }
             if(auto *scroll=qobject_cast<QScrollArea*>(tabs->widget(settingsIndex)))
                 require(scroll->verticalScrollBar()->maximum()==0&&scroll->horizontalScrollBar()->maximum()==0,
                         QStringLiteral("Settings overflow"));
             require(settings->grab().save(QStringLiteral("session224-visual/reglages-%1.png").arg(size.width())),
                     QStringLiteral("Settings capture failed"));
+        }
+    }
+    for(const char *name:{"HF_table","HF_table_2"}){
+        auto *grid=window.findChild<QGridLayout*>(QString::fromLatin1(name));
+        require(grid!=nullptr,QStringLiteral("Raw grid missing: ")+QString::fromLatin1(name));
+        if(!grid)continue;
+        for(int row=1;row<grid->rowCount();++row){
+            auto *raw=grid->itemAtPosition(row,2);
+            if(!raw||!qobject_cast<QLabel*>(raw->widget()))continue;
+            auto *item=grid->itemAtPosition(row,3);
+            auto *value=item?qobject_cast<QLabel*>(item->widget()):nullptr;
+            require(value&&!value->isHidden()&&!value->text().trimmed().isEmpty()&&!value->text().startsWith(QStringLiteral("--")),QStringLiteral("Raw interpretation empty: ")+QString::fromLatin1(name)+QStringLiteral(" row ")+QString::number(row));
         }
     }
     return ok;

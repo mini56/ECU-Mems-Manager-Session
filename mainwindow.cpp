@@ -1225,8 +1225,8 @@ static void restorePartialLamps(QWidget *window)
 static void completeRawCalculatedRows(QGridLayout *grid,QHash<QLabel*,QLabel*> &extras,
                                       bool noFrame=false,Mems16Na::Frame frame={nullptr,0})
 {
-  const QString unknown=I18n::text(29002);
-  const QString missing=I18n::text(29048);
+  const QString unknown=I18n::text(2972741);
+  const QString missing=I18n::text(2972742);
   for(int row=1;row<grid->rowCount();++row){
     auto *rawItem=grid->itemAtPosition(row,2);
     auto *raw=rawItem?qobject_cast<QLabel*>(rawItem->widget()):nullptr;
@@ -1237,11 +1237,12 @@ static void completeRawCalculatedRows(QGridLayout *grid,QHash<QLabel*,QLabel*> &
       result=new QLabel(raw->parentWidget());
       result->setObjectName(raw->objectName()+QStringLiteral("_naCalculated"));
       result->setFont(raw->font());
+      result->setStyleSheet(raw->styleSheet());
       result->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);
       grid->addWidget(result,row,3);
       extras.insert(raw,result);
     }
-    const QString received=raw->text().trimmed();
+    QString received=raw->text().trimmed();
     const QString name=raw->objectName();
     bool validOffset=false;
     const unsigned offset=name.right(2).toUInt(&validOffset,16);
@@ -1250,6 +1251,13 @@ static void completeRawCalculatedRows(QGridLayout *grid,QHash<QLabel*,QLabel*> &
     const bool frameMissing=frame.bytes&&validOffset&&
         (!Mems217::present(frame,offset)||(wide&&!Mems217::present(frame,offset+1))||
          (name==QStringLiteral("m_7D_15")&&!Mems217::present(frame,20)));
+    if(!noFrame&&!frameMissing&&frame.bytes&&validOffset&&
+       (received.isEmpty()||received.startsWith(QStringLiteral("--")))){
+      const unsigned rawValue=wide?unsigned(frame.bytes[offset])*256u+frame.bytes[offset+1]:
+          name==QStringLiteral("m_7D_15")?unsigned(frame.bytes[20])*256u+frame.bytes[21]:frame.bytes[offset];
+      received=QString::number(rawValue);
+      raw->setText(received);
+    }
     const bool absent=noFrame||frameMissing||received.isEmpty()||received.startsWith(QStringLiteral("--"));
     const QString value=result->text().trimmed();
     if(noFrame||frameMissing)raw->setText(QStringLiteral("--"));
@@ -1257,7 +1265,8 @@ static void completeRawCalculatedRows(QGridLayout *grid,QHash<QLabel*,QLabel*> &
     // convert a missing byte into a numeric zero.
     const bool documentedUnused=value==I18n::text(29001)||value==I18n::text(29082);
     if((absent&&!documentedUnused)||result->isHidden()||value.isEmpty()||
-       value.startsWith(QStringLiteral("--"))||value==unknown||value==missing)
+       value.startsWith(QStringLiteral("--"))||value==unknown||value==missing||
+       value==I18n::text(29002)||value==I18n::text(29048))
       result->setText(absent?missing:unknown);
     result->setToolTip(result->text());
     result->show();
@@ -1513,8 +1522,8 @@ void MainWindow::onDataReady()
     m_summaryTab->update2JData(values,family);
     if(m_diagnosticPanel)m_diagnosticPanel->update2JData(values,values.value(QStringLiteral("_confirmed_faults")).toStringList(),family);
     IaMemsService::instance()->setStructuredDiagnostic(family,values,m_diagnosticPanel?m_diagnosticPanel->structuredDiagnosticReport():QString());
-    completeRawCalculatedRows(m_ui->HF_table,m_naExtraValues,false,Mems217::frame7d(naEvidence));
-    completeRawCalculatedRows(m_ui->HF_table_2,m_naExtraValues,false,Mems217::frame80(naEvidence));
+    completeRawCalculatedRows(m_ui->HF_table,m_naExtraValues,false,{b.data(),b.size()});
+    completeRawCalculatedRows(m_ui->HF_table_2,m_naExtraValues,false,{a.data(),a.size()});
     if(!m_logger->logStructuredData(values,MemsPartial::logName(kline))){
       onStopLogging();
       QMessageBox::warning(this,I18n::text(7054),I18n::text(7055).arg(m_logger->getLogPath()),QMessageBox::Ok);
