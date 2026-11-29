@@ -20,6 +20,7 @@ typedef struct {
     bool cancel_on_ack;
     bool ack_attempted;
     bool failed_break;
+    bool cancel_on_failed_break;
     bool no_port;
     bool failed_init;
     bool cancel_on_failed_open;
@@ -183,6 +184,7 @@ static bool simulated_cancel(void *ctx)
     if(g.cancel_on_failed_open&&g.no_port&&g.cancel_seen)return true;
     if(g.cancel_on_link&&g.init_calls)return true;
     if(g.cancel_on_ack&&g.ack_attempted)return true;
+    if(g.cancel_on_failed_break&&g.failed_break&&g.purge_calls)return true;
     return g.cancel_after != 0 && g.tick>=g.cancel_after;
 }
 static void check_bits(void)
@@ -289,6 +291,10 @@ int main(void)
     g.failed_break=true;
     CHECK(!mems_manager_mems19_wakeup(&info,&echo,&status,NULL,NULL));
     CHECK(status==MEMS_MANAGER_MEMS19_WAKE_BREAK_FAILED);
+
+    reset_fake();g.failed_break=true;g.cancel_on_failed_break=true;
+    CHECK(!mems_manager_mems19_wakeup(&info,&echo,&status,simulated_cancel,NULL));
+    CHECK(status==MEMS_MANAGER_MEMS19_WAKE_CANCELLED&&!echo&&g.nsent==0&&lock_depth==0);
 
     reset_fake();
     g.cancel_after=2250;
