@@ -651,7 +651,7 @@ static void applySettingsSizing(QWidget *page,QFrame *metrics,QFrame *adjust)
     if(auto *states=page->findChild<QFrame*>(QStringLiteral("settingsStates"))){
         if(states->layout()){
             states->layout()->invalidate();
-            const int width=qMax(states->width(),states->minimumSizeHint().width());
+            const int width=qMax(180,states->width());
             controlsHeight=qMax(controlsHeight,states->layout()->minimumSize().height());
             if(states->layout()->hasHeightForWidth())
                 controlsHeight=qMax(controlsHeight,states->layout()->heightForWidth(width));
@@ -691,7 +691,7 @@ static void compactAdjustForm(QWidget *page,QFrame *adjust)
 
         const QList<QPushButton*> buttons=form->findChildren<QPushButton*>();
         for(QPushButton *button:buttons) {
-            button->setMinimumWidth(108);
+            button->setMinimumWidth(64);
             button->setMaximumWidth(142);
             button->setMinimumHeight(36);
             button->setMaximumHeight(42);
@@ -708,8 +708,9 @@ static void compactAdjustForm(QWidget *page,QFrame *adjust)
             label->setMinimumHeight(30);
             label->setMaximumHeight(42);
             if(label->minimumWidth()>=200) {
-                label->setMinimumWidth(185);
+                label->setMinimumWidth(120);
                 label->setMaximumWidth(215);
+                label->setWordWrap(true);
             }
         }
     }
@@ -718,9 +719,9 @@ static void compactAdjustForm(QWidget *page,QFrame *adjust)
     for(QPushButton *button:resetButtons) {
         button->setMinimumHeight(36);
         button->setMaximumHeight(42);
-        button->setMinimumWidth(button->fontMetrics().horizontalAdvance(button->text())+56);
+        button->setMinimumWidth(0);
+        button->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Fixed);
         button->setMaximumWidth(QWIDGETSIZE_MAX);
-        button->setSizePolicy(QSizePolicy::Minimum,QSizePolicy::Fixed);
     }
 
     if(QLineEdit *note=page->findChild<QLineEdit*>(QStringLiteral("lineEdit_3"))) {
@@ -806,14 +807,14 @@ static void arrangeBottomPanels(QWidget *page,QFrame *metrics,QFrame *states,QFr
     body->setVerticalSpacing(4);
 
     for(QFrame *side:{states,system}){
-        side->setMinimumWidth(150);
+        side->setMinimumWidth(180);
         side->setMaximumWidth(QWIDGETSIZE_MAX);
         side->setSizePolicy(QSizePolicy::Preferred,QSizePolicy::Fixed);
     }
     // Preserve the centered controls and give the states column usable text width.
     adjust->setSizePolicy(QSizePolicy::Preferred,QSizePolicy::Fixed);
-    body->setColumnMinimumWidth(0,150);
-    body->setColumnMinimumWidth(2,150);
+    body->setColumnMinimumWidth(0,180);
+    body->setColumnMinimumWidth(2,180);
 }
 
 static void shortenSettingsSeparator(QFrame *adjust)

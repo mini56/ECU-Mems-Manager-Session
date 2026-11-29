@@ -1063,6 +1063,19 @@ static void applyResponsive(QMainWindow *window)
     fitSettingsPage(window);
     fitRawDataPage(window->findChild<QWidget*>(QStringLiteral("raw")));
     resizeApplicationVisualStyle(window);
+    // The two native control pages own their layout minimum. Clear obsolete
+    // design-size minima after all style/resize passes, and let QScrollArea
+    // derive the geometry from the rebuilt layout, not the legacy page size.
+    for(const char *name:{"actuators","emission_tab"}){
+        auto *page=window->findChild<QWidget*>(QString::fromLatin1(name));
+        if(!page)continue;
+        if(auto *layout=page->layout()){
+            layout->setSizeConstraint(QLayout::SetDefaultConstraint);
+            layout->invalidate();layout->activate();
+        }
+        page->setMinimumSize(0,0);
+        page->updateGeometry();
+    }
 }
 
     // Typography only. The 14 original BUILD117 page layouts remain intact.
@@ -1130,6 +1143,8 @@ static void applyResponsive(QMainWindow *window)
         // All page owners have finished constructing their widgets here.
         // Apply the validated minimum typography immediately, once.
         applyReadablePageFonts(tabs);
+        // Recompute layout minimums after the final font/style change.
+        applyResponsive(window);
         // Finalize navigation with the fully styled window before returning
         // to the event loop: the first visible page must match later pages.
         applySidebarState(window);

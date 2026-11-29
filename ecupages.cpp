@@ -535,7 +535,7 @@ static void composeActuators(QMainWindow *window)
         if(QGridLayout *grid=qobject_cast<QGridLayout*>(list->layout())){
             grid->setContentsMargins(6,4,6,4);
             grid->setHorizontalSpacing(9);
-            grid->setVerticalSpacing(4);
+            grid->setVerticalSpacing(2);
             if(auto *title=list->findChild<QLabel*>(QStringLiteral("m_testActuatorLabel"))){
                 title->setFixedHeight(title->fontMetrics().height()+10);
                 title->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);
@@ -552,7 +552,7 @@ static void composeActuators(QMainWindow *window)
                 QLabel *label=cell?qobject_cast<QLabel*>(cell->widget()):nullptr;
                 if(!label)continue;
                 label->setAlignment(Qt::AlignLeft|Qt::AlignVCenter);
-                label->setMinimumHeight(26);
+                label->setMinimumHeight(24);
                 label->setSizePolicy(QSizePolicy::Preferred,QSizePolicy::Preferred);
                 longestLabel=qMax(longestLabel,
                     QFontMetrics(label->font()).horizontalAdvance(label->text()));
@@ -562,7 +562,7 @@ static void composeActuators(QMainWindow *window)
             for(int col=1;col<=3;++col)grid->setColumnStretch(col,1);
 
             for(QPushButton *button:list->findChildren<QPushButton*>()){
-                button->setMinimumHeight(30);
+                button->setMinimumHeight(26);
                 button->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Preferred);
             }
 
@@ -578,14 +578,15 @@ static void composeActuators(QMainWindow *window)
                 }
                 // Reserve the help column in addition to the entire text,
                 // not inside its width. Keep the original label on one line.
-                o2Label->setWordWrap(false);
+                o2Label->setWordWrap(true);
                 const QMargins margins=o2Label->contentsMargins();
                 o2Label->setContentsMargins(0,margins.top(),30,margins.bottom());
                 const int completeWidth=QFontMetrics(o2Label->font()).horizontalAdvance(o2Label->text())+30+8;
-                o2Label->setMinimumWidth(completeWidth);
+                o2Label->setMinimumWidth(qMin(completeWidth,180));
                 o2Label->setMaximumWidth(QWIDGETSIZE_MAX);
-                o2Label->setSizePolicy(QSizePolicy::Minimum,QSizePolicy::Preferred);
-                grid->setColumnMinimumWidth(0,qMax(grid->columnMinimumWidth(0),completeWidth));
+                QSizePolicy labelPolicy(QSizePolicy::Preferred,QSizePolicy::Preferred);labelPolicy.setHeightForWidth(true);
+                o2Label->setSizePolicy(labelPolicy);
+                grid->setColumnMinimumWidth(0,qMin(180,qMax(grid->columnMinimumWidth(0),completeWidth)));
                 grid->setAlignment(o2Label,Qt::AlignLeft|Qt::AlignVCenter);
             }
             // Show the actual received result next to each existing test button.
@@ -795,7 +796,7 @@ static void composeActuators(QMainWindow *window)
     SystemStatePreview *state=new SystemStatePreview(
         qobject_cast<MainWindow*>(window),systemSource,right);
     state->setObjectName(QStringLiteral("actuatorSystemState"));
-    state->setMinimumSize(200,76);
+    state->setMinimumSize(200,64);
     state->setMaximumSize(QWIDGETSIZE_MAX,76);
     state->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);
     rv->addWidget(state);
