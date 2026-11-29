@@ -166,6 +166,7 @@ signals:
                              quint16 baseRaw,
                              quint16 transientRaw,
                              quint8 transientCounter,bool transientActive);
+    void injectionRpmRefreshRequested();
     void readModeChanged(QString mode);
 
 private:

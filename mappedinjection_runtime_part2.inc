@@ -125,6 +125,9 @@ public:
             }
             m_window->setProperty("ecuReadMode",mode);m_dashboard->setReadMode(mode);updateStatusSoon();
         });
+        QObject::connect(m_mems,&MEMSInterface::injectionRpmRefreshRequested,m_window,[this](){
+            m_resumeInjectionAfterRpmCheck=true;
+        });
         QObject::connect(m_mems,&MEMSInterface::dataReady,m_window,[this](){
             if(!m_mems->isConnected())return;
             const auto family=m_mems->ecuFamily();
@@ -138,11 +141,17 @@ public:
                 if(na.partialPair()){
                     const auto values=MemsPartial::values(na);
                     m_analysis->appendStructuredDiagnosticData(values,MemsPartial::name(family==MemsEcuFamily::Mems19));
-                    if(!values.contains(QStringLiteral("rpm")))return;
+                    if(!values.contains(QStringLiteral("rpm"))){
+                        m_engineRunning=false;m_resumeInjectionAfterRpmCheck=false;
+                        m_dashboard->clearCurrentValues(false);
+                        m_window->setProperty("lastInjectionMs",QVariant());
+                        return;
+                    }
                     running=values.value(QStringLiteral("rpm")).toDouble()>0;
                 }else if(data){m_analysis->appendDiagnosticData(data,&na);running=data->engine_rpm>0;}
                 else return; // no fresh diagnostic sample after an identity change
-                const bool started=running&&!m_engineRunning;
+                const bool started=running&&(!m_engineRunning||m_resumeInjectionAfterRpmCheck);
+                m_resumeInjectionAfterRpmCheck=false;
                 m_engineRunning=running;
                 if(!running){
                     m_dashboard->clearCurrentValues(m_hasKnownInjectionMap);
@@ -196,7 +205,7 @@ private:
         const QString next=firmware.trimmed().toUpper();
         const bool identityChanged=next!=m_firmware;
         if(identityChanged||!m_ecuConnected||next.isEmpty()){
-            m_engineRunning=false;
+            m_engineRunning=false;m_resumeInjectionAfterRpmCheck=false;
             m_dashboard->clearValues();
             m_window->setProperty("lastInjectionMs",QVariant());
         }

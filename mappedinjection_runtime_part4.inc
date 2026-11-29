@@ -45,11 +45,17 @@
         emit readModeChanged(QStringLiteral("injection"));
     }
 
+    // RAM widths are not proof of continuing rotation. Periodically restore
+    // the ordinary diagnostic protocol to obtain a new measured RPM before
+    // further Mode-4 sampling. No guessed RAM address is used for RPM.
+    QElapsedTimer rpmCheckClock;rpmCheckClock.start();
+    bool refreshRpm=false;
     int failures=0;
     bool havePreviousCounter=false;
     quint8 previousCounter=0;
     while(entered&&m_mappedInjectionRequested.loadAcquire()!=0&&!m_stopPolling&&!m_shutdownThread&&mems_is_connected(&m_memsinfo))
     {
+        if(rpmCheckClock.elapsed()>=2000){refreshRpm=true;break;}
         quint8 counter=0;quint16 transientRaw=0,baseRaw=0;quint8 selected=0xFF;
         const auto ensureBlock=[&](quint8 block)->bool{if(selected==block)return true;if(!selectMode4Block(&m_memsinfo,block))return false;selected=block;return true;};
         bool sampleOk=true;
@@ -136,11 +142,14 @@
     setDiagnosticMode(MemsDiagnosticMode::Transition);
     emit readModeChanged(QStringLiteral("transition"));
     const bool restored=entered?restoreNormalSession(&m_memsinfo):ensureNormalSession(&m_memsinfo);
+    const bool resumeAfterRpm=refreshRpm&&m_mappedInjectionRequested.loadAcquire()!=0&&
+        m_disconnectRequested.loadAcquire()==0&&m_shutdownRequested.loadAcquire()==0&&!m_stopPolling;
     onMappedInjectionRequestState(false);setProperty("mappedInjectionModeActive",false);
     if(restored)
     {
         setDiagnosticMode(MemsDiagnosticMode::Normal);
         emit readModeChanged(QStringLiteral("diagnostic"));
+        if(resumeAfterRpm)emit injectionRpmRefreshRequested();
     }
     else
     {
