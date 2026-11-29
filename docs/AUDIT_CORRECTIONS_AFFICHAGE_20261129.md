@@ -4,3 +4,8 @@
 - Diagnostic : retrait du test manuel redondant de température et de sa courbe ; le cadran Aperçu, le diagnostic automatique, les observations de défaut de sonde et le contrôle de fraîcheur des données sont conservés. Le test de jauge et de compte-tours reste distinct.
 - Tests de régression mis à jour pour les tirets et la suppression du bloc redondant. Aucun run ni compilation ni Setup déclenché. Rendu et tests exécutables non vérifiés.
 - Règle utilisateur : aucune modification de l'affichage sans autorisation explicite préalable ; aucune exécution de run sans autorisation.
+
+
+## Consigne permanente obligatoire — affichage
+
+Aucune modification directe ou indirecte de l'affichage de Manager sans autorisation explicite préalable de l'utilisateur. Respecter strictement le périmètre autorisé ; aucun run sans autorisation. La règle intégrale applicable à tout le dépôt est définie dans [AGENTS.md](../AGENTS.md).

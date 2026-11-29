@@ -140,3 +140,8 @@ Les SVG intégrés sont stockés dans `database/reference/images/` et doivent co
 4. Vérifier que le self-test sémantique reste bloquant et vert après toute modification du moteur/base/XML.
 5. Ne modifier l’architecture de recherche qu’en conservant au minimum tous les comportements validés dans #518.
 6. Continuer les travaux futurs depuis ce socle sans régression.
+
+
+## Consigne permanente obligatoire — affichage
+
+Aucune modification directe ou indirecte de l'affichage de Manager sans autorisation explicite préalable de l'utilisateur. Respecter strictement le périmètre autorisé ; aucun run sans autorisation. La règle intégrale applicable à tout le dépôt est définie dans [AGENTS.md](AGENTS.md).

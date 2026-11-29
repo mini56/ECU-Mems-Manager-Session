@@ -11,3 +11,8 @@ ECU MEMS Manager 1.0.5
 # ECU Mems Manager
 
 Alpha2 base.
+
+
+## Consigne permanente obligatoire — affichage
+
+Aucune modification directe ou indirecte de l'affichage de Manager sans autorisation explicite préalable de l'utilisateur. Respecter strictement le périmètre autorisé ; aucun run sans autorisation. La règle intégrale applicable à tout le dépôt est définie dans [AGENTS.md](AGENTS.md).
