@@ -35,14 +35,14 @@ def require(condition, message):
     if not condition:
         raise AssertionError(message)
 
-def check(dll_path,manager_path):
+def check_dll(dll_path):
     reference=definition(ROOT/"reference-session264/mems_manager_x64.def")
     expected=definition(ROOT/"mems_manager_x64.def")
     require(len(reference)==54 and len(expected)==153, 'Unexpected reference or DLL export count')
     require(all(expected.get(n)==o for n,o in reference.items()), 'Manager export mapping differs')
-    dll,app=PE(dll_path),PE(manager_path)
-    require(dll.machine==app.machine==0x8664 and dll.is64 and app.is64, 'Both binaries must be AMD64 PE32+')
-    require(dll.characteristics & 0x2000 and not app.characteristics & 0x2000, 'Expected DLL and executable, not two arbitrary PE files')
+    dll=PE(dll_path)
+    require(dll.machine==0x8664 and dll.is64, 'DLL must be AMD64 PE32+')
+    require(dll.characteristics & 0x2000, 'Expected a DLL')
     found={n:o for n,(o,_) in dll.exports.items()}
     require(found==expected, 'DLL export mapping differs')
     require(set(dll.export_slots)==set(expected.values()), 'Missing or additional ordinal slots (including unnamed exports)')
@@ -52,6 +52,14 @@ def check(dll_path,manager_path):
         require(rva!=0 and not export_rva<=rva<export_rva+export_size, f'Null or forwarded export: {name}')
         dll.offset(rva)
         require(dll.executable_rva(rva), f'Export does not point to executable code: {name}')
+    print('PE_DLL_EXPORTS_PASS:', len(found), 'exact names and ordinals; AMD64 PE32+')
+    return reference, found
+
+def check(dll_path,manager_path):
+    reference, found = check_dll(dll_path)
+    app=PE(manager_path)
+    require(app.machine==0x8664 and app.is64, 'Executable must be AMD64 PE32+')
+    require(not app.characteristics & 0x2000, 'Expected an executable, not a DLL')
     require("librosco.dll" not in app.imports, "Obsolete DLL import")
     imports=app.imports.get("mems_manager_x64.dll")
     require(imports, "No imports from native DLL: cannot claim binary substitution")
@@ -71,6 +79,9 @@ def check(dll_path,manager_path):
 if __name__=="__main__":
     p=argparse.ArgumentParser()
     p.add_argument("--dll",required=True)
-    p.add_argument("--manager",required=True)
+    p.add_argument("--manager")
     a=p.parse_args()
-    check(a.dll,a.manager)
+    if a.manager:
+        check(a.dll,a.manager)
+    else:
+        check_dll(a.dll)
