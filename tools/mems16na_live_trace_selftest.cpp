@@ -34,7 +34,9 @@ int main(int argc,char **argv) {
     CHECK(!consumeLivePair(s,trace.substr(0,trace.size()-1)));CHECK(!s.ready()&&s.identifiedProfile());
     CHECK(!consumeLivePair(s,trace+"2026-11-24 00:00:00.000 | TX | 91\n"));CHECK(!s.ready());
     CHECK(!consumeLivePair(s,"2026-11-24 00:00:00.000 | TX | 80\n"));CHECK(!s.ready());
-    CHECK(consumeLivePair(s,trace));CHECK(s.ready());
+    CHECK(consumeLivePair(s,trace,123456));CHECK(s.ready());
+    CHECK(s.rawPairReceivedAt()==123456);
+    CHECK(s.extended80().size()==28&&s.extended7d().size()==32);
     s.reset();CHECK(!consumeLivePair(s,trace));CHECK(!s.ready());
     // A matching RPM/DTC byte is insufficient for a valid partial pair.
     const std::string shortTrace=
@@ -44,5 +46,14 @@ int main(int argc,char **argv) {
         "t | RX | 7D 06 00 00 00 00 00\n";
     CHECK(!consumeExtendedPair(s,shortTrace,false,0,0,0,0,0));
     CHECK(!s.partialPair());
+    const std::string partialTrace=
+        "t | TX | 80\n"
+        "t | RX | 80 0F 00 00 00 00 00 00 00 00 00 00 00 00 00\n"
+        "t | TX | 7D\n"
+        "t | RX | 7D 0E 00 00 00 00 00 00 00 00 00 00 00 00 00\n";
+    CHECK(consumeExtendedPair(s,partialTrace,false,0,0,0,0,0,123457));
+    CHECK(s.partialPair()&&s.rawPairReceivedAt()==123457);
+    CHECK(!consumeExtendedPair(s,shortTrace,false,0,0,0,0,0));
+    CHECK(!s.partialPair()&&s.rawPairReceivedAt()==0);
     std::cout<<"MEMS16NA_LIVE_TRACE_OK: 30 bounded real pairs; invalid, stale and unclassified samples rejected\n";
 }

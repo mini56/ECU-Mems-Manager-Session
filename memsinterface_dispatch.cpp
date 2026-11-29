@@ -513,6 +513,14 @@ bool MEMSInterface::connectToECU()
         if (m_initComplete && mems_is_connected(&m_memsinfo))
             mems_disconnect(&m_memsinfo);
         m_connectedState.storeRelease(0);
+        m_naSession.reset();
+        {
+            QMutexLocker locker(&m_dataMutex);
+            m_naSnapshot.reset();
+            m_sampleAvailability.invalidate();
+            m_mems2jValues.clear();
+            m_mems2jFaults.clear();
+        }
         resetProtocolContext();
     };
 
@@ -569,7 +577,7 @@ bool MEMSInterface::connectToECU()
         m_naSession.tx({0xD0});
         m_naSession.rx({0xD0,m_d0_response_buffer[0],m_d0_response_buffer[1],m_d0_response_buffer[2],m_d0_response_buffer[3]});
         m_naSession.finish();
-        { QMutexLocker locker(&m_dataMutex); m_naSnapshot.reset(); }
+        { QMutexLocker locker(&m_dataMutex); m_naSnapshot.reset();m_sampleAvailability.invalidate(); }
         emit gotEcuId(QByteArray(reinterpret_cast<const char*>(m_d0_response_buffer),4));
 #else
         if (!tryRoscoConnect(adapter.devicePath))

@@ -472,6 +472,7 @@ void MEMSInterface::runServiceLoop()
     if (readOk)
     {
 #ifndef MEMS_NATIVE_KLINE_19
+      const qint64 receivedAt=QDateTime::currentMSecsSinceEpoch();
       if (naTraceStart>=0) {
         QFile trace(naTracePath);
         if(trace.open(QIODevice::ReadOnly)) {
@@ -480,9 +481,9 @@ void MEMSInterface::runServiceLoop()
             const QByteArray bytes=trace.read(count);
             if(bytes.size()==count && !m_naSession.identifiedProfile()) {
               Mems16Na::consumeExtendedPair(m_naSession,bytes.toStdString(),family==MemsEcuFamily::Mems19 && m_kline19LocalEcho,
-                  nextData.engine_rpm,nextData.dtc2,nextData.dtc3,nextData.dtc4,nextData.dtc5);
+                  nextData.engine_rpm,nextData.dtc2,nextData.dtc3,nextData.dtc4,nextData.dtc5,receivedAt);
             } else if(bytes.size()==count &&
-               Mems16Na::consumeLivePair(m_naSession,bytes.toStdString())) {
+               Mems16Na::consumeLivePair(m_naSession,bytes.toStdString(),receivedAt)) {
               const auto a=m_naSession.frame80();
               const auto b=m_naSession.frame7d();
               // Verify the raw trace belongs to the same DLL sample.

@@ -1223,7 +1223,6 @@ static void restorePartialLamps(QWidget *window)
 void MainWindow::onDataReady()
 {
   if(m_closing || !m_reconnectPolicy.connected() || !m_mems->isConnected())return;
-  setProperty("session221DisplayConnected",true);
   if (m_mems->ecuFamily()==MemsEcuFamily::Mems2J ||
       m_mems->ecuFamily()==MemsEcuFamily::Mems3)
   {
@@ -1234,6 +1233,8 @@ void MainWindow::onDataReady()
         ? QStringLiteral("MEMS 3") : QStringLiteral("MEMS 2J");
     QStringList faults;
     const QVariantMap values=m_mems->mems2jValues(&faults);
+    if(values.isEmpty())return;
+    setProperty("session221DisplayConnected",true);
     const qint64 now=QDateTime::currentMSecsSinceEpoch();
     const auto current=[&](const QString &key){return MemsStructuredSample::fieldFresh(values,key,now);};
     updateSettingsStateIndicators(this,false,false);
@@ -1350,6 +1351,8 @@ void MainWindow::onDataReady()
   }
   Mems16Na::SessionEvidence naEvidence;
   mems_data* data = m_mems->getData(&naEvidence);
+  if(!data&&!naEvidence.partialPair())return;
+  setProperty("session221DisplayConnected",true);
   if(naEvidence.partialPair()){
     const auto values=MemsPartial::values(naEvidence);
     const bool kline=m_mems->ecuFamily()==MemsEcuFamily::Mems19;
@@ -2517,7 +2520,7 @@ void MainWindow::onViewCapturesClicked()
  */
 void MainWindow::onReadSuccess()
 {
-  if(m_closing || !m_reconnectPolicy.connected())return;
+  if(m_closing || !m_reconnectPolicy.connected() || !m_mems->isConnected())return;
   m_reconnectPolicy.receivedData();
   setProperty("ecuConnectInProgress", false);
   m_ui->m_commsGoodLed->setChecked(true);
@@ -2796,7 +2799,8 @@ void MainWindow::onFaultCodeClearComplete()
         QStringLiteral("Commande d'effacement acceptée. Le résultat doit être confirmé par une nouvelle lecture des défauts."),QMessageBox::Ok);
     return;
   }
-  QMessageBox::information(this, I18n::text(7064) /* EN: Completed */, "Codes défaut effacés avec succès.", QMessageBox::Ok);
+  QMessageBox::information(this,I18n::text(7064),
+      QStringLiteral("Commande d'effacement acceptée. Le résultat doit être confirmé par une nouvelle lecture des défauts."),QMessageBox::Ok);
 }
 
 void MainWindow::onAdjustmentsResetComplete()

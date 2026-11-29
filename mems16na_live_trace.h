@@ -5,7 +5,7 @@
 namespace Mems16Na {
 // Consume exactly the TX/RX records bounded by one successful existing mems_read.
 // A partial/malformed journal never becomes a valid sample.
-inline bool consumeLivePair(SessionEvidence &s,const std::string &trace) {
+inline bool consumeLivePair(SessionEvidence &s,const std::string &trace,std::int64_t receivedAt=0) {
     s.discardPair();
     if(!s.identifiedProfile() || trace.empty() || trace.size()>8192 || trace.back()!='\n') return false;
     SessionEvidence next=s;
@@ -37,8 +37,8 @@ inline bool consumeLivePair(SessionEvidence &s,const std::string &trace) {
     if(phase!=2)return false;
     next.finish();
     if(!next.ready())return false;
-    s=next;
-    return true;
+    const auto a=next.frame80(), b=next.frame7d();
+    return s.observeRawPair(a.bytes,a.size,b.bytes,b.size,receivedAt);
 }
 }
 
@@ -46,8 +46,9 @@ namespace Mems16Na {
 // Separate observer for non-NA frames. Uses the actual announced length, including
 // optional K-line adapter echo; never reads a padded DLL tail as ECU data.
 inline bool consumeExtendedPair(SessionEvidence &s,const std::string &trace,bool localEcho,
-                                unsigned rpm,unsigned dtc2,unsigned dtc3,unsigned dtc4,unsigned dtc5) {
-    s.setExtended7d({}); s.setExtended80({});
+                                unsigned rpm,unsigned dtc2,unsigned dtc3,unsigned dtc4,unsigned dtc5,
+                                std::int64_t receivedAt=0) {
+    s.discardPair();
     // A complete ordinary frame may be observed even when D1 is unavailable.
     // Its raw bytes do not establish a firmware profile or a physical conversion.
     if(s.identifiedProfile()||trace.empty()||trace.size()>8192||trace.back()!='\n')return false;
@@ -80,6 +81,6 @@ inline bool consumeExtendedPair(SessionEvidence &s,const std::string &trace,bool
     const std::pair<unsigned,unsigned> checks[]={{14,dtc3},{17,dtc4},{22,dtc5}};
     for(const auto &v:checks)
         if(v.first<rx[1].size()&&rx[1][v.first]!=v.second)return false;
-    s.setExtended80(rx[0]); s.setExtended7d(rx[1]);return true;
+    return s.observeRawPair(rx[0].data(),rx[0].size(),rx[1].data(),rx[1].size(),receivedAt);
 }
 }
