@@ -179,7 +179,9 @@ void MEMSInterface::onIdleAirControlMovementRequest(int desiredPos)
 {
   if (m_initComplete && mems_is_connected(&m_memsinfo))
   {
-    if (!guardedMemsMoveIac(desiredPos))
+    const bool valid=desiredPos>=0&&desiredPos<=IAC_MAXIMUM;
+    const bool ok=valid&&guardedMemsMoveIac(static_cast<uint8_t>(desiredPos));
+    if (!ok)
     {
       emit errorSendingCommand();
     }

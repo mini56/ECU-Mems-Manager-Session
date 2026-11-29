@@ -47,6 +47,11 @@ int main(void){
  reset();reply(0xfb,10);reply(0xfd,12);reply(0xfd,13);CHECK(!mems_move_iac_kline19(&s,11,false)&&tn==2&&depth==0);PASS("D12_KLINE");
  reset();reply(0xfb,10);reply(0xfd,11);reply(0xfd,12);CHECK(mems_move_iac(&s,12)&&tn==3&&depth==0);PASS("CONTROL_IAC_OPEN");
  reset();reply(0xfb,12);reply(0xfe,11);reply(0xfe,10);CHECK(mems_move_iac_kline19(&s,10,false)&&tn==3&&depth==0);PASS("CONTROL_IAC_CLOSE");
+ reset();reply(0xfb,10);reply(0xfd,10);reply(0xfb,11);CHECK(mems_move_iac(&s,11)&&tn==3&&tx[2]==0xfb&&rn==rp&&depth==0);PASS("IAC_STALE_STEP_REPLY_LEGACY");
+ reset();reply(0xfb,12);reply(0xfe,12);reply(0xfb,11);CHECK(mems_move_iac_kline19(&s,11,false)&&tn==3&&tx[2]==0xfb&&rn==rp&&depth==0);PASS("IAC_STALE_STEP_REPLY_KLINE");
+ reset();reply(0xfb,10);reply(0xfd,10);reply(0xfb,10);CHECK(!mems_move_iac(&s,11)&&tn==3&&depth==0);PASS("IAC_CONFIRMED_STALL");
+ reset();reply(0xfb,10);reply(0xfd,10);put(0xfb);CHECK(!mems_move_iac_kline19(&s,11,false)&&tn==3&&depth==0);PASS("IAC_READBACK_MISSING");
+ reset();reply(0xfb,10);reply(0xfd,10);reply(0xfb,9);CHECK(!mems_move_iac(&s,11)&&tn==3&&depth==0);PASS("IAC_READBACK_REVERSED");
  reset();put(0x80);packet(0x80,28,28);put(0x7d);packet(0x7d,32,32);CHECK(mems_read_kline19(&s,&d,true)&&d.engine_rpm==258);PASS("CONTROL_LOCAL_ECHO");
  reset();put(0x81);CHECK(!mems_send_command(&s,0x80));PASS("CONTROL_BAD_ECHO");
  reset();packet(0x80,28,28);packet(0x7d,32,31);CHECK(!mems_read(&s,&d));PASS("CONTROL_TRUNCATED");
