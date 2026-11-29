@@ -1,6 +1,7 @@
 #include <QCoreApplication>
 #include <QDebug>
 #include "mems2jprotocol.h"
+#include "mems_structured_sample_qt.h"
 
 // No hardware required. These are synthetic vectors, not captured ECU replies.
 int main(int argc, char **argv)
@@ -70,6 +71,14 @@ int main(int argc, char **argv)
     ok &= require(v.value("_faults_current").toBool()&&!v.value("_faults_complete").toBool(),"partial response is current but incomplete");
     noteFaultReadSuccess(&v,faults,true);
     ok &= require(v.value("_faults_current").toBool()&&v.value("_faults_complete").toBool(),"recovery after failed read");
+    QVariantMap historical, times;
+    historical.insert("rpm",1000);historical.insert("coolant_c",80);
+    times.insert("rpm",10000);times.insert("coolant_c",6000);times.insert("absent",20000);
+    historical.insert("_received_at",times);
+    ok &= require(MemsStructuredSample::latestReceived(historical)==10000,"latest actual field not orphan timestamp");
+    ok &= require(MemsStructuredSample::fresh(MemsStructuredSample::receivedAt(historical,"rpm"),11000),"recent rpm");
+    ok &= require(!MemsStructuredSample::fresh(MemsStructuredSample::receivedAt(historical,"coolant_c"),11000),"old temperature not refreshed by rpm");
+    ok &= require(MemsStructuredSample::latestReceived(QVariantMap())==0,"empty sample has no receipt time");
     if(ok) qInfo() << "PASS MEMS 2J frames, authentication, measurements and Mini fault flags";
     return ok?0:1;
 }

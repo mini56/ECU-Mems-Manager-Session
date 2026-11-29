@@ -24,7 +24,7 @@
 #include "i18n.h"
 #include "mems16na_presentation.h"
 #include "mems219_units.h"
-#include "mems_structured_sample.h"
+#include "mems_structured_sample_qt.h"
 #include "memscorrection_presentation.h"
 #include "mems220_presentation.h"
 #include "memsextendeddtc_presentation.h"
@@ -238,8 +238,8 @@ void DiagnosticPanel::endNaSession()
 bool DiagnosticPanel::diagnosticFresh() const
 {
     if(!m_haveData||!m_coolantConnected||!m_coolantFresh.isValid()||m_coolantFresh.elapsed()>3000)return false;
-    if(m_showing2J&&m_structuredEcuName.endsWith(QStringLiteral("80/7D")))
-        return MemsStructuredSample::fresh(m_mems2jValues.value(QStringLiteral("_sample_received_at")).toLongLong(),QDateTime::currentMSecsSinceEpoch());
+    if(m_showing2J)
+        return MemsStructuredSample::fresh(MemsStructuredSample::latestReceived(m_mems2jValues),QDateTime::currentMSecsSinceEpoch());
     return true;
 }
 
@@ -531,9 +531,8 @@ QString DiagnosticPanel::buildReport() const
     {
         QStringList report;
         const bool partial=m_structuredEcuName.endsWith(QStringLiteral("80/7D"));
-        const qint64 received=m_mems2jValues.value(QStringLiteral("_sample_received_at")).toLongLong();
-        const QString stamp=partial?(received>0?QDateTime::fromMSecsSinceEpoch(received).toString(QStringLiteral("dd/MM/yyyy hh:mm:ss")):I18n::text(29048)):
-            QDateTime::currentDateTime().toString(QStringLiteral("dd/MM/yyyy hh:mm:ss"));
+        const qint64 received=MemsStructuredSample::latestReceived(m_mems2jValues);
+        const QString stamp=received>0?QDateTime::fromMSecsSinceEpoch(received).toString(QStringLiteral("dd/MM/yyyy hh:mm:ss")):I18n::text(29048);
         report << QStringLiteral("ECU MEMS MANAGER — %1").arg(m_structuredEcuName)
                << QStringLiteral("Date : %1").arg(stamp)
                << (partial?QStringLiteral("Trames 80/7D : diagnostic partiel, seuls les bits qualifiés sont interprétés.")
@@ -663,9 +662,9 @@ void DiagnosticPanel::rebuildStructured()
     const auto &faults=m_mems2jFaults;
     m_checks->setRowCount(0);
     const bool partial=family.endsWith(QStringLiteral("80/7D"));
-    const qint64 received=values.value(QStringLiteral("_sample_received_at")).toLongLong();
-    const QString stampText=partial?(received>0?QDateTime::fromMSecsSinceEpoch(received).toString(QStringLiteral("dd/MM/yyyy hh:mm:ss")):I18n::text(29048)):
-        QDateTime::currentDateTime().toString(QStringLiteral("dd/MM/yyyy hh:mm:ss"));
+    const qint64 received=MemsStructuredSample::latestReceived(values);
+    const qint64 now=QDateTime::currentMSecsSinceEpoch();
+    const QString stampText=received>0?QDateTime::fromMSecsSinceEpoch(received).toString(QStringLiteral("dd/MM/yyyy hh:mm:ss")):I18n::text(29048);
     m_status->setText(QStringLiteral("%1 — %2").arg(family,stampText));
     if(family.endsWith(QStringLiteral("80/7D"))){
         m_score->setText(QStringLiteral("Trames partielles 80/7D"));
@@ -694,10 +693,11 @@ void DiagnosticPanel::rebuildStructured()
              QStringLiteral("Connecté"),family==QStringLiteral("MEMS 3")
                ? QStringLiteral("Session 9600 8E1, B8/13/F7 et XOR")
                : QStringLiteral("Session 10400 bauds, protocole 21/61"));
-    const QVariantMap timestamps=values.value(QStringLiteral("_received_at")).toMap();
     auto stamp=[&](const QString &key){
-        const qint64 ms=timestamps.value(key).toLongLong();
-        return ms>0?QDateTime::fromMSecsSinceEpoch(ms).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss")):I18n::text(29048);
+        const qint64 ms=MemsStructuredSample::receivedAt(values,key);
+        QString result=ms>0?QDateTime::fromMSecsSinceEpoch(ms).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss")):I18n::text(29048);
+        if(!MemsStructuredSample::fresh(ms,now))result+=QStringLiteral(" — ")+I18n::text(2974001);
+        return result;
     };
     for (auto it=values.cbegin();it!=values.cend();++it)
     {
@@ -735,7 +735,7 @@ void DiagnosticPanel::rebuildStructured()
             const QString key=QString::fromLatin1(field.key);
             bool a=false,b=false;
             const double now=values.value(key).toDouble(&a),before=m_2jReference.value(key).toDouble(&b);
-            if(a&&b)addCheck(QStringLiteral("Δ ")+I18n::text(field.label),
+            if(a&&b&&MemsStructuredSample::fresh(MemsStructuredSample::receivedAt(values,key),now))addCheck(QStringLiteral("Δ ")+I18n::text(field.label),
                 QString::number(now-before,'f',2)+QStringLiteral(" ")+QString::fromUtf8(field.unit),
                 stamp(key),I18n::text(6870).arg(m_2jReferenceTime));
         }

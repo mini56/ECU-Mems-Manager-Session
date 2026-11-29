@@ -12,6 +12,7 @@
 #include "i18n.h"
 #include "mems16na_presentation.h"
 #include "mems219_units.h"
+#include "mems_structured_sample_qt.h"
 #include "memscorrection_presentation.h"
 #include "mems220_presentation.h"
 #include "memsextendeddtc_presentation.h"
@@ -636,6 +637,8 @@ void SummaryTab::update2JData(const QVariantMap &values, const QString &family)
     QString tip=I18n::text(f.label)+QStringLiteral("\n")+(rawOnly?I18n::text(29112):(unit.isEmpty()?I18n::text(29114):unit));
     const qint64 ms=values.value(QStringLiteral("_received_at")).toMap().value(key).toLongLong();
     if(ms>0)tip+=QStringLiteral("\n")+QDateTime::fromMSecsSinceEpoch(ms).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss"));
+    if(values.contains(key)&&!MemsStructuredSample::fresh(ms,QDateTime::currentMSecsSinceEpoch()))
+        tip+=QStringLiteral("\n")+I18n::text(2974001);
     setTooltip(globalRow,tip);
     if (!values.contains(key))
     {

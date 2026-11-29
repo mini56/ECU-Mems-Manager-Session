@@ -1,6 +1,6 @@
 #include "IaMemsService.h"
 #include "../i18n.h"
-#include "../mems_structured_sample.h"
+#include "../mems_structured_sample_qt.h"
 
 #include "IaResponseLogic.h"
 #include "IaMemsNaContext.h"
@@ -641,7 +641,7 @@ void IaMemsService::setStructuredDiagnostic(const QString &family,const QVariant
     const QVariantMap previousTimes=m_structuredValues.value(QStringLiteral("_received_at")).toMap();
     const QVariantMap times=values.value(QStringLiteral("_received_at")).toMap();
     m_structuredValues=values;m_structuredReport=report;
-    m_structuredTimestamp=partial?values.value(QStringLiteral("_sample_received_at")).toLongLong():QDateTime::currentMSecsSinceEpoch();
+    m_structuredTimestamp=MemsStructuredSample::latestReceived(values);
     ExpertObservation sample;sample.timestampMs=m_structuredTimestamp;
     for(auto it=values.cbegin();it!=values.cend();++it){
         if(it.key().startsWith(QLatin1Char('_')))continue;
@@ -671,9 +671,9 @@ QString IaMemsService::structuredAnswer(const QString &question) const
     const bool asks3=t.contains(QRegularExpression(QStringLiteral("\\bmems\\s*3\\b")));
     if((asks2J&&m_structuredFamily!=QStringLiteral("MEMS 2J"))||
        (asks3&&m_structuredFamily!=QStringLiteral("MEMS 3")))return QString();
-    const qint64 age=QDateTime::currentMSecsSinceEpoch()-m_structuredTimestamp;
-    const bool live=m_connected&&m_structuredTimestamp>0&&age>=0&&age<=3000;
-    const QString stamp=QDateTime::fromMSecsSinceEpoch(m_structuredTimestamp).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss"));
+    const qint64 now=QDateTime::currentMSecsSinceEpoch();
+    const bool live=m_connected&&MemsStructuredSample::fresh(m_structuredTimestamp,now);
+    const QString stamp=m_structuredTimestamp>0?QDateTime::fromMSecsSinceEpoch(m_structuredTimestamp).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss")):I18n::text(29048);
     const QString heading=m_structuredFamily+QStringLiteral(" — ")+IaResponseLogic::availabilityPrefix(live,stamp);
     QStringList lines{heading};
     struct Field {const char *key;int label;const char *unit;int decimals;};
@@ -702,8 +702,11 @@ QString IaMemsService::structuredAnswer(const QString &question) const
         const QString unit=QString::fromUtf8(field.unit);
         QString line=I18n::text(field.label)+QStringLiteral(" : ")+QString::number(value,'f',field.decimals);
         if(!unit.isEmpty())line+=QStringLiteral(" ")+unit;
-        const qint64 ms=m_structuredValues.value(QStringLiteral("_received_at")).toMap().value(key).toLongLong();
-        if(ms>0)line+=QStringLiteral(" — ")+QDateTime::fromMSecsSinceEpoch(ms).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss"));
+        const qint64 ms=MemsStructuredSample::receivedAt(m_structuredValues,key);
+        const bool current=m_connected&&MemsStructuredSample::fresh(ms,now);
+        const QString fieldStamp=ms>0?QDateTime::fromMSecsSinceEpoch(ms).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss")):I18n::text(29048);
+        line+=QStringLiteral(" — ")+IaResponseLogic::availabilityPrefix(current,fieldStamp);
+        if(current)line+=QStringLiteral(" — ")+fieldStamp;
         if(history){
             double lo=0,hi=0;int n=0;
             for(const auto &sample:m_structuredHistory)if(sample.values.contains(key)){
