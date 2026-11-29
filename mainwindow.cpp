@@ -1317,7 +1317,7 @@ void MainWindow::onDataReady()
       double c=values.value(QStringLiteral("intake_c")).toDouble();
       m_ui->m_airTempGauge->setValue(m_options->getTemperatureUnits()==Fahrenheit ? c*1.8+32.0 : c);
     }
-    if(values.contains(QStringLiteral("faults_raw"))){
+    if(values.contains(QStringLiteral("faults_raw"))&&values.value(QStringLiteral("_faults_current")).toBool()){
       QSet<QString> current;
       for(const auto &fault:faults)current.insert(fault);
       if(m_previousStructuredFaultsValid&&!(current-m_previousStructuredFaults).isEmpty()){
@@ -2785,7 +2785,7 @@ void MainWindow::onFaultCodeClearComplete()
     m_previousStructuredFaults.clear();
     m_previousStructuredFaultsValid=false;
     setPartialLamp(m_ui->m_engine_error,MemsPartial::structuredFaultLamp(
-        values.contains(QStringLiteral("faults_raw")),
+        values.contains(QStringLiteral("faults_raw"))&&values.value(QStringLiteral("_faults_current")).toBool(),
         values.value(QStringLiteral("_faults_complete")).toBool(),!faults.isEmpty()));
     QMessageBox::information(this,I18n::text(7064),
         QStringLiteral("Commande d'effacement acceptée. Le résultat doit être confirmé par une nouvelle lecture des défauts."),QMessageBox::Ok);

@@ -52,6 +52,12 @@ int main(int argc,char **argv)
     ok&=check(faults.size()==2 && faults[0].contains("1232") &&
               faults[1].contains("0118"),"MEMS3 16-bit DTC codes and state");
     ok&=check(Mems2JProtocol::generateKey(0x1234)==0x8247,"shared seed/key vector");
+    Mems2JProtocol::noteFaultReadSuccess(&values,QByteArray::fromHex("5800"),true);
+    Mems2JProtocol::noteFaultReadFailure(&values);
+    ok&=check(!values.value("_faults_current").toBool()&&!values.value("_faults_complete").toBool()
+       &&values.value("faults_raw").toString()==QStringLiteral("58 00"),"failed DTC read retains previous bytes only");
+    Mems2JProtocol::noteFaultReadSuccess(&values,QByteArray::fromHex("580012"),false);
+    ok&=check(values.value("_faults_current").toBool()&&!values.value("_faults_complete").toBool(),"partial DTC read after failure");
     if(ok)qInfo()<<"PASS MEMS 3 XOR, K-Line responses, measurements and DTC catalog";
     return ok?0:1;
 }

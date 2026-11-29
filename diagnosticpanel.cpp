@@ -549,8 +549,11 @@ QString DiagnosticPanel::buildReport() const
         if (!complete)report<<I18n::text(29048);
         if (complete && m_mems2jFaults.isEmpty())
             report << (m_structuredEcuName==QStringLiteral("MEMS 3")?I18n::text(2974302):QStringLiteral("Aucun bit reconnu dans la cartographie Mini MPi."));
-        else if(!m_mems2jFaults.isEmpty())
+        else if(!m_mems2jFaults.isEmpty()){
+            if(!partial&&!m_mems2jValues.value(QStringLiteral("_faults_current")).toBool())
+                report<<I18n::text(2974001);
             report << m_mems2jFaults;
+        }
         if (!m_2jReferenceTime.isEmpty())
             report << QStringLiteral("Référence enregistrée le : %1").arg(m_2jReferenceTime);
         return report.join(QLatin1Char('\n'));
@@ -679,10 +682,12 @@ void DiagnosticPanel::rebuildStructured()
         m_report->setPlainText(buildReport());
         return;
     }
+    const bool currentFaultRead=values.value(QStringLiteral("_faults_current")).toBool();
     m_score->setText(QStringLiteral("%1 : %2")
          .arg(family==QStringLiteral("MEMS 3")?QStringLiteral("Codes DTC"):
                   QStringLiteral("Bits interprétés"))
-         .arg(values.value(QStringLiteral("_faults_complete")).toBool()?QString::number(faults.size()):
+         .arg(!currentFaultRead?QStringLiteral("--"):
+            values.value(QStringLiteral("_faults_complete")).toBool()?QString::number(faults.size()):
             faults.isEmpty()?QStringLiteral("--"):QString::number(faults.size())+QStringLiteral("+")));
 
     addCheck(QStringLiteral("Calculateur"),family,
@@ -712,7 +717,7 @@ void DiagnosticPanel::rebuildStructured()
     for (const QString &fault : faults)
         addCheck(family==QStringLiteral("MEMS 3")?QStringLiteral("DTC MEMS 3"):
                  QStringLiteral("Bit MEMS 2J"),fault,
-                 QStringLiteral("Signalé"),QStringLiteral("État et montage capteur à vérifier selon variante"));
+                 currentFaultRead?QStringLiteral("Signalé"):I18n::text(2974001),QStringLiteral("État et montage capteur à vérifier selon variante"));
     if(!values.value(QStringLiteral("_faults_complete")).toBool())
         addCheck(QStringLiteral("DTC"),QStringLiteral("--"),I18n::text(6849),I18n::text(29048));
     else if (faults.isEmpty())

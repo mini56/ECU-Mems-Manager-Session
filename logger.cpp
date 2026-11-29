@@ -117,6 +117,7 @@ bool Logger::openStructuredSegment(const QString &family)
         <<"\n# STARTED="<<now.toOffsetFromUtc(now.offsetFromUtc()).toString(Qt::ISODateWithMs)
         <<"\n#time,"<<keys.join(QLatin1Char(','));
     for(const auto &key:keys)m_logFileStream<<","<<key<<"_received_at";
+    if(!family.endsWith(QStringLiteral("_PARTIAL")))m_logFileStream<<",_faults_current,_faults_complete";
     m_logFileStream<<endl;
     if(m_logFileStream.status()!=QTextStream::Ok||!m_logFile.flush()){
         m_logFile.close();m_structuredFamily.clear();return false;
@@ -138,6 +139,9 @@ bool Logger::logStructuredData(const QVariantMap &values,const QString &family)
     m_logFileStream<<now.toOffsetFromUtc(now.offsetFromUtc()).toString(Qt::ISODateWithMs);
     for(const auto &key:keys)m_logFileStream<<","<<values.value(key).toString();
     for(const auto &key:keys)m_logFileStream<<","<<times.value(key).toString();
+    if(!family.endsWith(QStringLiteral("_PARTIAL")))
+        m_logFileStream<<","<<(values.value(QStringLiteral("_faults_current")).toBool()?1:0)
+                      <<","<<(values.value(QStringLiteral("_faults_complete")).toBool()?1:0);
     m_logFileStream<<endl;
     if(m_logFileStream.status()!=QTextStream::Ok||!m_logFile.flush()){closeLog();return false;}
     return true;

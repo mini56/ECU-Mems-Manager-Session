@@ -60,6 +60,16 @@ int main(int argc, char **argv)
                   parsed.at(0).contains(QStringLiteral("ambigu")) &&
                   parsed.at(1).contains(QStringLiteral("historique")),
                   "Mini MPi fault flags and one ambiguous bit");
+    noteFaultReadSuccess(&v,faults,true);
+    const auto oldStamp=v.value("_received_at").toMap().value("faults_raw");
+    const auto oldBytes=v.value("faults_raw");
+    noteFaultReadFailure(&v);
+    ok &= require(!v.value("_faults_current").toBool()&&!v.value("_faults_complete").toBool()
+        &&v.value("faults_raw")==oldBytes&&v.value("_received_at").toMap().value("faults_raw")==oldStamp,"failed read keeps history but invalidates current state");
+    noteFaultReadSuccess(&v,QByteArray::fromHex("6119"),false);
+    ok &= require(v.value("_faults_current").toBool()&&!v.value("_faults_complete").toBool(),"partial response is current but incomplete");
+    noteFaultReadSuccess(&v,faults,true);
+    ok &= require(v.value("_faults_current").toBool()&&v.value("_faults_complete").toBool(),"recovery after failed read");
     if(ok) qInfo() << "PASS MEMS 2J frames, authentication, measurements and Mini fault flags";
     return ok?0:1;
 }

@@ -142,6 +142,17 @@ inline void noteReceivedAt(QVariantMap *out,const QString &key)
     times.insert(key,QDateTime::currentMSecsSinceEpoch());
     out->insert(QStringLiteral("_received_at"),times);
 }
+// A failed request invalidates the current status, not the last received bytes.
+inline void noteFaultReadFailure(QVariantMap *out){
+    out->insert(QStringLiteral("_faults_current"),false);
+    out->insert(QStringLiteral("_faults_complete"),false);
+}
+inline void noteFaultReadSuccess(QVariantMap *out,const QByteArray &reply,bool complete){
+    out->insert(QStringLiteral("faults_raw"),QString::fromLatin1(reply.toHex(' ').toUpper()));
+    noteReceivedAt(out,QStringLiteral("faults_raw"));
+    out->insert(QStringLiteral("_faults_current"),true);
+    out->insert(QStringLiteral("_faults_complete"),complete);
+}
 inline bool decodeMeasurement(quint8 id, const QByteArray &p, QVariantMap *out)
 {
     if (!out || p.size() < 2 || byte(p,0)!=0x61 || byte(p,1)!=id)
@@ -292,6 +303,7 @@ public:
             payload.append(char(0x21)); payload.append(char(id));
             QByteArray reply;
             const Status status = exchange(payload,payloadPrefix(id),400,cancelled,&reply);
+            if(id==0x19&&status!=Positive)noteFaultReadFailure(&m_values);
             if (status == Negative)
             {
                 // Do not blacklist a field for the entire ECU session.
@@ -302,12 +314,8 @@ public:
             if (status != Positive) continue;
             if (id==0x19)
             {
-                m_values.insert(QStringLiteral("faults_raw"),
-                                QString::fromLatin1(reply.toHex(' ').toUpper()));
-                noteReceivedAt(&m_values,QStringLiteral("faults_raw"));
-                // The mapping extends to byte 28. A shorter reply can still
-                // contain recognized faults, but is not evidence of their absence.
-                m_values.insert(QStringLiteral("_faults_complete"),reply.size()>=29);
+                // A shorter reply can still contain recognized faults.
+                noteFaultReadSuccess(&m_values,reply,reply.size()>=29);
                 m_faults=decodeFaults(reply);
                 ++good;
             }
@@ -332,6 +340,7 @@ public:
             m_faults.clear();
             m_values.remove(QStringLiteral("faults_raw"));
             m_values.remove(QStringLiteral("_faults_complete"));
+            m_values.remove(QStringLiteral("_faults_current"));
             QVariantMap times=m_values.value(QStringLiteral("_received_at")).toMap();
             times.remove(QStringLiteral("faults_raw"));
             m_values.insert(QStringLiteral("_received_at"),times);
