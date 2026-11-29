@@ -57,6 +57,8 @@ ROSCO_API mems_manager_auto_family mems_manager_get_session_family(
     const mems_manager_auto_session *session);
 ROSCO_API uint32_t mems_manager_get_session_capabilities(
     const mems_manager_auto_session *session);
+/* Owner thread only. Closing during an active operation is ignored;
+ * the owner must call again after the operation returns. */
 ROSCO_API void mems_manager_disconnect_auto(mems_manager_auto_session *session);
 /* Operations on the same opaque session, without reopening the port.
  * All except cancel_current run on its owner thread. Output is only

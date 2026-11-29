@@ -116,7 +116,7 @@ bool mems_manager_family_actuator(mems_info* info,
                                   actuator_cmd command, bool local_echo,
                                   uint8_t* reply)
 {
-    if (!family_session(info, family))
+    if ((unsigned int)command > UINT8_MAX || !family_session(info, family))
         return false;
     if (mems_manager_family_uses_kline19(family))
         return mems_command_kline19(info, (uint8_t)command, local_echo, reply);

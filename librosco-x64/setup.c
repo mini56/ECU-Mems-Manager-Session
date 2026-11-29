@@ -56,7 +56,7 @@ bool mems_connect(mems_info* info, const char* devPath)
 {
     bool result = false;
 
-    if (!info || !info->mutex || !devPath)
+    if (!info || !info->mutex || !devPath || !devPath[0])
         return false;
 
     if (mems_lock(info))
@@ -68,7 +68,7 @@ bool mems_connect(mems_info* info, const char* devPath)
     return result;
 }
 
-bool mems_openserial(mems_info* info, const char* devPath)
+static bool openserial_locked(mems_info* info, const char* devPath)
 {
     DCB dcb;
     COMMTIMEOUTS commTimeouts;
@@ -85,8 +85,10 @@ bool mems_openserial(mems_info* info, const char* devPath)
                            FILE_ATTRIBUTE_NORMAL,
                            NULL);
 
-    if (info->sd == INVALID_HANDLE_VALUE)
+    if (!mems_is_connected(info)) {
+        info->sd=INVALID_HANDLE_VALUE;
         return false;
+    }
 
     ZeroMemory(&dcb, sizeof(dcb));
     dcb.DCBlength = sizeof(dcb);
@@ -131,6 +133,16 @@ bool mems_openserial(mems_info* info, const char* devPath)
     }
 
     return retVal;
+}
+
+/* Direct callers share the same recursive mutex as mems_connect(). */
+bool mems_openserial(mems_info* info, const char* devPath)
+{
+    bool ok;
+    if(!info||!devPath||!devPath[0]||!mems_lock(info))return false;
+    ok=openserial_locked(info,devPath);
+    mems_unlock(info);
+    return ok;
 }
 
 bool mems_is_connected(mems_info* info)

@@ -25,18 +25,17 @@ bool mems_manager_transient_is_aanmp002(
 {
     static const uint8_t expected[8] =
         {'A', 'A', 'N', 'M', 'P', '0', '0', '2'};
-    uint16_t i;
-    if (!reply || count < 9)
-        return false;
-    for (i = 1; (uint32_t)i + 8u <= count; ++i)
-    {
-        if (memcmp(reply + i, expected, 8) != 0)
-            continue;
-        if (reply[i - 1] == 0xD1 ||
-            (i >= 2 && reply[i - 2] == 0xD1))
-            return true;
-    }
-    return false;
+    uint16_t start=1,i;
+    if(!reply||count<13||reply[0]!=0xD1)return false;
+    if(reply[1]==0xD1)start=2;
+    /* Current Manager evidence: one to three identical 12-byte records.
+     * Name-only fragments and an embedded D1 in unrelated data are not proof.
+     * This API has no D0 argument: it cannot establish a live ECU identity. */
+    if(count<start+12u||count>start+36u||(count-start)%12u!=0)return false;
+    if(memcmp(reply+start,expected,sizeof(expected))!=0)return false;
+    for(i=(uint16_t)(start+12u);i<count;i=(uint16_t)(i+12u))
+        if(memcmp(reply+start,reply+i,12)!=0)return false;
+    return true;
 }
 
 bool mems_manager_transient_parse_data80(

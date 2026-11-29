@@ -432,6 +432,10 @@ int main(void)
         mock_reset();g.no_reply=true;CHECK(!mems_move_iac(&info,0));
         mock_reset();CHECK(!mems_move_iac(&info,181)&&g.sent_count==0);
         mock_reset();CHECK(!mems_move_iac_kline19(&info,181,false)&&g.sent_count==0);
+        mock_reset();g.iac_position=255;CHECK(!mems_move_iac(&info,11)&&g.sent_count==1);
+        mock_reset();g.iac_position=255;CHECK(!mems_move_iac_kline19(&info,11,false)&&g.sent_count==1);
+        mock_reset();CHECK(!mems_test_actuator(&info,(actuator_cmd)0x100,&reply)&&g.sent_count==0);
+        mock_reset();CHECK(!mems_manager_family_actuator(&info,MEMS_MANAGER_FAMILY_19,(actuator_cmd)0x100,false,&reply)&&g.sent_count==0);
         mock_reset();g.iac_stuck=true;CHECK(!mems_move_iac(&info,11)&&g.sent_count==2);
         mock_reset();g.iac_reverse=true;CHECK(!mems_move_iac_kline19(&info,11,false)&&g.sent_count==2);
         mock_reset();CHECK(mems_read_serial(&info,&reply,32768)==0&&g.receive_index==0);
@@ -541,8 +545,9 @@ int main(void)
     /* AANMP002 transient injection: exact parsing only, NO Mode-4 command,
      * serial write, ECU mutation or unverifiable correction claim. */
     {
-        const uint8_t validId[] = {0xD1,'A','A','N','M','P','0','0','2'};
-        const uint8_t doubledId[] = {0xD1,0xD1,'A','A','N','M','P','0','0','2'};
+        const uint8_t validId[] = {0xD1,'A','A','N','M','P','0','0','2',0x11,0x22,0x33,0x44};
+        const uint8_t doubledId[] = {0xD1,0xD1,'A','A','N','M','P','0','0','2',0x11,0x22,0x33,0x44};
+        uint8_t repeated[25];
         const uint8_t goodMode[] = {0xF0,0xF0,0x1E};
         const uint8_t badMode[] = {0xF0,0xF0,0xFE};
         const uint8_t goodWord[] = {0x40,0x40,0x07,0x52};
@@ -558,6 +563,11 @@ int main(void)
         CHECK(mems_manager_transient_is_aanmp002(validId, sizeof(validId)));
         CHECK(mems_manager_transient_is_aanmp002(doubledId, sizeof(doubledId)));
         CHECK(!mems_manager_transient_is_aanmp002(validId, 4));
+        CHECK(!mems_manager_transient_is_aanmp002(validId, 9));
+        memcpy(repeated,validId,sizeof(validId));memcpy(repeated+13,validId+1,12);
+        CHECK(mems_manager_transient_is_aanmp002(repeated,sizeof(repeated)));
+        repeated[24]^=1;CHECK(!mems_manager_transient_is_aanmp002(repeated,sizeof(repeated)));
+        repeated[0]=0;CHECK(!mems_manager_transient_is_aanmp002(repeated,sizeof(repeated)));
         CHECK(mems_manager_transient_parse_mode_reply(
                  goodMode, sizeof(goodMode), &mode) && mode == 0x1E);
         CHECK(!mems_manager_transient_parse_mode_reply(

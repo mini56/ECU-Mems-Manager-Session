@@ -51,9 +51,10 @@ static bool fake3(const char *p,mems_manager_mems3_session **s,
     *s=(mems_manager_mems3_session*)(uintptr_t)4;++g.live;return true;
 }
 static mems_manager_auto_session *active;
-static bool cancel_in_read,fail_read;
+static bool cancel_in_read,fail_read,close_in_read,bad_measurement;
 static bool fake_legacy_read(mems_info *i,mems_data *data){
     (void)i;memset(data,0,sizeof(*data));data->engine_rpm=1234;
+    if(close_in_read)mems_manager_disconnect_auto(active);
     if(cancel_in_read)CHECK(mems_manager_cancel_current(active));
     return !fail_read;
 }
@@ -65,7 +66,7 @@ static bool fake19_cmd(mems_info *i,uint8_t cmd,bool echo,uint8_t *reply){
     (void)i;(void)reply;CHECK(echo&&cmd==MEMS_Heartbeat);return true;
 }
 static bool fake_measure(uint8_t id,uint8_t *raw,size_t cap,size_t *n,mems_codec_measurements *m){
-    CHECK(cap>=4);raw[0]=0x61;raw[1]=id;raw[2]=0x01;raw[3]=0x02;*n=4;
+    CHECK(cap>=4);raw[0]=0x61;raw[1]=bad_measurement?(uint8_t)(id+1):id;raw[2]=0x01;raw[3]=0x02;*n=4;
     if(m){memset(m,0,sizeof(*m));m->id=id;}
     if(cancel_in_read)CHECK(mems_manager_cancel_current(active));
     return !fail_read;
@@ -193,6 +194,9 @@ int main(void){
         CHECK(!mems_manager_get_transport_error(s,&error));
         CHECK(mems_manager_auto_read_legacy(s,&data)&&data.engine_rpm==1234);
         CHECK(mems_manager_get_response_timing(s,&duration));
+        close_in_read=true;
+        CHECK(mems_manager_auto_read_legacy(s,&data)&&g.live==1);
+        close_in_read=false;
         CHECK(mems_manager_auto_keepalive(s));
         CHECK(!mems_manager_auto_read_measurement(s,9,raw,sizeof(raw),&n,&metrics));
         CHECK(mems_manager_get_transport_error(s,&error)&&error.status==MEMS_MANAGER_TRANSPORT_UNSUPPORTED&&!error.has_timing);
@@ -214,6 +218,9 @@ int main(void){
         }
         CHECK(mems_manager_auto_read_measurement(s,9,raw,sizeof(raw),&n,&metrics)&&n==4&&raw[1]==9&&metrics.id==9);
         CHECK(mems_manager_auto_read_faults(s,raw,sizeof(raw),&n)&&raw[1]==0x19);
+        bad_measurement=true;n=987;raw[0]=0xAA;
+        CHECK(!mems_manager_auto_read_measurement(s,9,raw,sizeof(raw),&n,&metrics)&&n==987&&raw[0]==0xAA);
+        bad_measurement=false;
         CHECK(mems_manager_auto_keepalive(s));
         fail_read=true;n=999;
         CHECK(!mems_manager_auto_read_measurement(s,9,raw,sizeof(raw),&n,NULL)&&n==999);

@@ -349,6 +349,7 @@ bool mems_read_kline19(mems_info* info, mems_data* data, bool local_echo)
 bool mems_read_iac_position(mems_info* info, uint8_t* position)
 {
     bool status = false;
+    uint8_t received = 0;
 
     if (!info || !position)
         return false;
@@ -356,7 +357,8 @@ bool mems_read_iac_position(mems_info* info, uint8_t* position)
     if (mems_lock(info))
     {
         status = mems_send_command(info, MEMS_GetIACPosition) &&
-                 mems_read_serial(info, position, 1) == 1;
+                 mems_read_serial(info, &received, 1) == 1;
+        if(status)*position=received;
         mems_unlock(info);
     }
 
@@ -391,7 +393,7 @@ bool mems_test_actuator(mems_info* info, actuator_cmd cmd, uint8_t* data)
     bool status = false;
     uint8_t response = 0x00;
 
-    if (!info)
+    if (!info || (unsigned int)cmd > UINT8_MAX)
         return false;
 
     if (mems_lock(info))

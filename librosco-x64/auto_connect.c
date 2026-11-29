@@ -173,7 +173,13 @@ uint32_t mems_manager_get_session_capabilities(const mems_manager_auto_session *
     }
 }
 void mems_manager_disconnect_auto(mems_manager_auto_session *s)
-{if(s){release_transport(s);free(s);}}
+{
+    /* In particular, a callback must not free the live operation's session.
+     * Owner-thread close only; rejected active close must be retried later. */
+    if(s && InterlockedCompareExchange(&s->operation_state,3,0)==0){
+        release_transport(s);free(s);
+    }
+}
 
 static void record_status(mems_manager_auto_session *s,mems_manager_transport_status status)
 {
@@ -260,25 +266,27 @@ bool mems_manager_auto_read_legacy(mems_manager_auto_session *s,mems_data *data)
 bool mems_manager_auto_read_measurement(mems_manager_auto_session *s,uint8_t id,
     uint8_t *raw,size_t capacity,size_t *length,mems_codec_measurements *metrics)
 {
-    uint8_t tmp[MEMS_CODEC_MAX_PAYLOAD];size_t n=0;mems_codec_measurements m;
+    uint8_t tmp[MEMS_CODEC_MAX_PAYLOAD]={0};size_t n=0;mems_codec_measurements m={0};
     bool ok;ULONGLONG start;
     if(!begin_operation(s,s&&(s->j2||s->m3),raw&&length&&capacity>=sizeof(tmp)))return false;
     start=GetTickCount64();
     ok=s->j2?mems_manager_mems2j_read_measurement(s->j2,id,tmp,sizeof(tmp),&n,metrics?&m:NULL):
         mems_manager_mems3_read_measurement(s->m3,id,tmp,sizeof(tmp),&n,metrics?&m:NULL);
+    if(ok && (n<2 || n>sizeof(tmp) || tmp[0]!=0x61 || tmp[1]!=id ||
+              (metrics && (m.id!=id || m.count>MEMS_CODEC_MAX_METRICS))))ok=false;
     if(!finish_operation(s,ok,true,start))return false;
-    if(n>sizeof(tmp)){record_status(s,MEMS_MANAGER_TRANSPORT_NATIVE_FAILURE);return false;}
     memcpy(raw,tmp,n);*length=n;if(metrics)*metrics=m;return true;
 }
 bool mems_manager_auto_read_faults(mems_manager_auto_session *s,uint8_t *raw,size_t capacity,size_t *length)
 {
-    uint8_t tmp[MEMS_CODEC_MAX_PAYLOAD];size_t n=0;bool ok;ULONGLONG start;
+    uint8_t tmp[MEMS_CODEC_MAX_PAYLOAD]={0};size_t n=0;bool ok;ULONGLONG start;
     if(!begin_operation(s,s&&(s->j2||s->m3),raw&&length&&capacity>=sizeof(tmp)))return false;
     start=GetTickCount64();
     ok=s->j2?mems_manager_mems2j_read_faults(s->j2,tmp,sizeof(tmp),&n):
         mems_manager_mems3_read_faults(s->m3,tmp,sizeof(tmp),&n);
+    if(ok && (n<2 || n>sizeof(tmp) || (s->j2 && (tmp[0]!=0x61 || tmp[1]!=0x19)) ||
+              (s->m3 && (tmp[0]!=0x58 || (n-2)%3!=0))))ok=false;
     if(!finish_operation(s,ok,true,start))return false;
-    if(n>sizeof(tmp)){record_status(s,MEMS_MANAGER_TRANSPORT_NATIVE_FAILURE);return false;}
     memcpy(raw,tmp,n);*length=n;return true;
 }
 bool mems_manager_auto_keepalive(mems_manager_auto_session *s)

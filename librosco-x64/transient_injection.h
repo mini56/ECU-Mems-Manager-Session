@@ -34,8 +34,9 @@ typedef struct mems_manager_transient_comparison
 ROSCO_API bool mems_manager_transient_parse_mode_reply(
     const uint8_t* reply, uint16_t count, uint8_t* mode);
 
-/* Strict identity proof before a Mode-4 session: a D1 frame containing
- * AANMP002 with an optional duplicated leading echo. */
+/* Recognize a complete, internally consistent D1 firmware record, optionally
+ * with cable-local echo. Not a live identity proof: D0 concordance and
+ * current session/mode evidence must be checked separately by the caller. */
 ROSCO_API bool mems_manager_transient_is_aanmp002(
     const uint8_t* reply, uint16_t count);
 
