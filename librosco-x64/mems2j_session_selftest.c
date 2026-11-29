@@ -494,6 +494,14 @@ int main(void)
     CHECK(mems_manager_mems2j_last_transaction(s,&result,&neg,NULL)&&result==MEMS_MANAGER_2J_PORT_FAILURE);
     mems_manager_mems2j_close(s);s=NULL;
 
+    /* Failed initial purge must preserve concurrent cancellation. */
+    reset_fake();g.fail_purge=true;g.cancel_on_purge=true;
+    CHECK(!mems_manager_mems2j_connect("COM99",&s,fake_cancel,NULL,NULL,&result));
+    CHECK(s==NULL&&result==MEMS_MANAGER_2J_CANCELLED&&g.closes==1&&g.total_writes==0);
+    reset_fake();g.fail_purge=true;
+    CHECK(!mems_manager_mems2j_connect("COM99",&s,fake_cancel,NULL,NULL,&result));
+    CHECK(s==NULL&&result==MEMS_MANAGER_2J_PORT_FAILURE&&g.closes==1&&g.total_writes==0);
+
     reset_fake();
     g.fail_port=true;
     CHECK(!mems_manager_mems2j_connect("COM99",&s,NULL,NULL,NULL,&result));
