@@ -1333,10 +1333,11 @@ void MainWindow::onDataReady()
       }else if(m_previousStructuredFaultsValid){
         m_previousStructuredFaults.unite(current);
       }
-      m_ui->m_engine_error->setChecked(!current.isEmpty());
+      setPartialLamp(m_ui->m_engine_error,MemsPartial::structuredFaultLamp(true,
+          values.value(QStringLiteral("_faults_complete")).toBool(),!current.isEmpty()));
     }else{
-      m_previousStructuredFaultsValid=false;
-      m_ui->m_engine_error->setChecked(false);
+      // No reply is not evidence of either a cleared fault or a healthy ECU.
+      setPartialLamp(m_ui->m_engine_error,MemsPartial::Lamp::Unknown);
     }
     if(!m_logger->logStructuredData(values,family==QStringLiteral("MEMS 3")?QStringLiteral("MEMS3"):QStringLiteral("MEMS2J"))){
       onStopLogging();
@@ -2781,7 +2782,14 @@ void MainWindow::onFaultCodeClearComplete()
     m_summaryTab->update2JData(values,family);
     IaMemsService::instance()->setStructuredDiagnostic(family,values,
         m_diagnosticPanel?m_diagnosticPanel->structuredDiagnosticReport():QString());
+    m_previousStructuredFaults.clear();
     m_previousStructuredFaultsValid=false;
+    setPartialLamp(m_ui->m_engine_error,MemsPartial::structuredFaultLamp(
+        values.contains(QStringLiteral("faults_raw")),
+        values.value(QStringLiteral("_faults_complete")).toBool(),!faults.isEmpty()));
+    QMessageBox::information(this,I18n::text(7064),
+        QStringLiteral("Commande d'effacement acceptée. Le résultat doit être confirmé par une nouvelle lecture des défauts."),QMessageBox::Ok);
+    return;
   }
   QMessageBox::information(this, I18n::text(7064) /* EN: Completed */, "Codes défaut effacés avec succès.", QMessageBox::Ok);
 }

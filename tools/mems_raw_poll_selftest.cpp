@@ -118,5 +118,11 @@ int main(){
     CHECK(evidence.observeRawPair(raw.frame80,15,raw.frame7d,14,12349));
     CHECK(MemsPartial::faultGroup(evidence,0).confirmed==0);
     CHECK(MemsPartial::systemLamp(evidence)==Lamp::Unknown);
+    for(int received=0;received<=1;++received)
+        for(int complete=0;complete<=1;++complete)
+            for(int faults=0;faults<=1;++faults){
+                const Lamp expected=!received?Lamp::Unknown:faults?Lamp::On:complete?Lamp::Off:Lamp::Unknown;
+                CHECK(MemsPartial::structuredFaultLamp(received!=0,complete!=0,faults!=0)==expected);
+            }
     std::cout<<"MEMS_RAW_POLL_DIRECT_EVIDENCE_OK: 58322 length combinations, DTC availability and receive timestamp\n";
 }

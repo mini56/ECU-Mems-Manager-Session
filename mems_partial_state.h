@@ -4,6 +4,12 @@
 #include "mems16na_session_evidence.h"
 namespace MemsPartial {
 enum class Lamp { Unknown, Off, On };
+// Only an actual complete fault reply can establish the absence of faults.
+inline Lamp structuredFaultLamp(bool received,bool complete,bool hasFaults){
+    if(!received)return Lamp::Unknown;
+    if(hasFaults)return Lamp::On;
+    return complete?Lamp::Off:Lamp::Unknown;
+}
 inline Lamp lamp(const std::vector<std::uint8_t>& packet,unsigned index,unsigned threshold,bool inverse=false){
     if(packet.empty()||packet[0]!=packet.size()||index>=packet.size())return Lamp::Unknown;
     return ((packet[index]>=threshold)!=inverse)?Lamp::On:Lamp::Off;
