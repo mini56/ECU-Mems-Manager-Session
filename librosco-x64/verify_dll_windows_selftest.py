@@ -1,0 +1,74 @@
+import contextlib, io, sys, tempfile, types, unittest
+from pathlib import Path
+from unittest.mock import patch, Mock
+sys.modules['audit_historical_dll_compat'] = types.SimpleNamespace(PE=Mock())
+import verify_dll_windows as v
+import validate_session264_binaries as pe
+
+class Verify(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.build = Path(self.tmp.name)/'build'
+        self.root = Path(self.tmp.name)/'repo'/'librosco-x64'
+        self.manager=Path(self.tmp.name)/'manager.exe'
+        self.manager.write_bytes(b'fixture only')
+        self.digest=v.sha256(self.manager)
+        self.addCleanup(patch.stopall)
+        patch.object(v,'ROOT',self.root).start()
+        patch.object(v.sys,'platform','win32').start()
+        patch.object(pe,'check_dll').start()
+        patch.object(pe,'check').start()
+        self.commands=[]
+        def fake_run(*args):
+            self.commands.append(args)
+            if args[:2]==('cmake','--build'):
+                (self.build/'Release').mkdir(parents=True)
+                (self.build/'Release'/'mems_manager_x64.dll').write_bytes(b'fixture only')
+        patch.object(v,'run',side_effect=fake_run).start()
+        patch('sys.stdout',new=io.StringIO()).start()
+    def test_dll_only(self):
+        self.assertTrue(v.verify(self.build).is_file())
+        self.assertEqual(len(self.commands),4)
+        self.assertIn('--no-tests=error',self.commands[-1])
+        pe.check_dll.assert_called_once();pe.check.assert_not_called()
+    def test_manager_hash(self):
+        v.verify(self.build,self.manager,self.digest)
+        pe.check.assert_called_once_with(self.build/'Release'/'mems_manager_x64.dll',self.manager)
+    def test_wrong_hash(self):
+        with self.assertRaises(RuntimeError):v.verify(self.build,self.manager,'bad')
+        self.assertEqual(self.commands,[])
+    def test_missing_hash(self):
+        with self.assertRaises(RuntimeError):v.verify(self.build,self.manager)
+        self.assertEqual(self.commands,[])
+    def test_existing_directory(self):
+        self.build.mkdir()
+        with self.assertRaises(RuntimeError):v.verify(self.build)
+        self.assertEqual(self.commands,[])
+    def test_repository_directory(self):
+        with self.assertRaises(RuntimeError):v.verify(self.root/'build')
+        self.assertEqual(self.commands,[])
+    def test_wrong_platform(self):
+        with patch.object(v.sys,'platform','linux'):
+            with self.assertRaises(RuntimeError):v.verify(self.build)
+        self.assertEqual(self.commands,[])
+    def test_failed_ctest(self):
+        def fail(*args):
+            if args[0]=='ctest':raise v.subprocess.CalledProcessError(1,args)
+        v.run.side_effect=fail
+        with self.assertRaises(v.subprocess.CalledProcessError):v.verify(self.build)
+        pe.check_dll.assert_not_called()
+    def test_missing_dll(self):
+        v.run.side_effect=None
+        with self.assertRaises(RuntimeError):v.verify(self.build)
+        pe.check_dll.assert_not_called()
+    def test_manager_changed(self):
+        original=v.run.side_effect
+        def changed(*args):
+            original(*args)
+            if args[0]=='ctest':self.manager.write_bytes(b'changed')
+        v.run.side_effect=changed
+        with self.assertRaises(RuntimeError):v.verify(self.build,self.manager,self.digest)
+        pe.check.assert_not_called()
+
+if __name__=='__main__':unittest.main(verbosity=2)
