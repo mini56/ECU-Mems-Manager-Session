@@ -4,7 +4,7 @@
         m_clock.start();m_modeText=I18n::text(7912);clearValues();
     }
 
-    void setMapping(const QString &firmware,bool mappingKnown,quint16 baseAddr=0,quint16 transientAddr=0,quint16 counterAddr=0)
+    void setMapping(const QString &firmware,bool mappingKnown,bool ecuConnected,quint16 baseAddr=0,quint16 transientAddr=0,quint16 counterAddr=0)
     {
         if(m_firmwareId!=firmware||m_baseAddr!=baseAddr||m_transientAddr!=transientAddr||m_counterAddr!=counterAddr)
             clearCurrentValues(false);
@@ -14,7 +14,9 @@
         m_base->setTitle(I18n::text(7902));
         m_transient->setTitle(I18n::text(7903));
         m_counter->setTitle(I18n::text(7904));
-        if(mappingKnown){
+        if(!ecuConnected||firmware.trimmed().isEmpty()){
+            m_status->clear();
+        } else if(mappingKnown){
             m_status->setText(I18n::text(7917));m_status->setStyleSheet(QStringLiteral("color:#65db79;"));
         } else {
             m_status->setText(I18n::text(7922));m_status->setStyleSheet(QStringLiteral("color:#ff9828;"));
@@ -228,7 +230,7 @@ private:
         if(m_hasKnownInjectionMap){
             m_map=profile.map;
             const InjectionRamMap &map=profile.map;
-            m_dashboard->setMapping(m_firmware,true,map.baseAddress,map.transientSourceAddress,map.transientCounterAddress);
+            m_dashboard->setMapping(m_firmware,true,m_ecuConnected,map.baseAddress,map.transientSourceAddress,map.transientCounterAddress);
             m_analysis->setInjectionRamReadAvailable(m_ecuConnected,QString());
             // The tab may already be open when identification completes.
             // Do not require the user to leave and re-enter it after connecting.
@@ -238,7 +240,7 @@ private:
                 startMappedInjection(m_mems,m_firmware);
         } else {
             m_map={0,0,0};
-            m_dashboard->setMapping(m_firmware,false);
+            m_dashboard->setMapping(m_firmware,false,m_ecuConnected);
             m_analysis->setInjectionRamReadAvailable(false,I18n::text(7922));
         }
     }

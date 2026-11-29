@@ -98,7 +98,7 @@ public:
         QFrame *head=new QFrame(this);head->setObjectName(QStringLiteral("injectionHeading"));head->setStyleSheet(QStringLiteral("#injectionHeading{background:#10161c;border:1px solid #29343e;border-radius:4px;}"));
         QVBoxLayout *hv=new QVBoxLayout(head);hv->setContentsMargins(12,5,12,5);hv->setSpacing(0);
         QLabel *title=new QLabel(I18n::text(7900).toUpper(),head);QFont tf=title->font();tf.setBold(true);tf.setPointSizeF(9.5);title->setFont(tf);title->setStyleSheet(QStringLiteral("color:#ff9828;"));hv->addWidget(title);
-        m_status=new QLabel(I18n::text(7922),head);m_status->setStyleSheet(QStringLiteral("color:#89959e;"));hv->addWidget(m_status);root->addWidget(head);
+        m_status=new QLabel(head);m_status->setStyleSheet(QStringLiteral("color:#89959e;"));hv->addWidget(m_status);root->addWidget(head);
 
         QGridLayout *grid=new QGridLayout;grid->setContentsMargins(0,0,0,0);grid->setSpacing(6);for(int c=0;c<4;++c)grid->setColumnStretch(c,1);
         m_final=new InjectionGaugeCard(I18n::text(7901),QStringLiteral("ms"),0,20,this);
