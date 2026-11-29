@@ -23,5 +23,24 @@ int main(void){
     mems_internal_trace_bytes(a.sd,1,0,data,3); CHECK(ca==6);
     mems_internal_trace_end(&outer);
     mems_internal_trace_bytes(a.sd,1,0,data,1); CHECK(ca==6);
+    /* An outer scope can finish before an inner scope without leaving a
+     * dangling pointer to the outer caller's stack. */
+    ca=cb=0;
+    mems_internal_trace_begin(&outer,&a,observe,&ca);
+    mems_internal_trace_begin(&inner,&b,observe,&cb);
+    mems_internal_trace_end(&outer);
+    mems_internal_trace_bytes(a.sd,1,0,data,1); CHECK(ca==0);
+    mems_internal_trace_bytes(b.sd,2,0,data,2); CHECK(cb==2);
+    mems_internal_trace_end(&inner);
+    mems_internal_trace_bytes(a.sd,1,0,data,1); CHECK(ca==0);
+    mems_internal_trace_end(&outer);
+    mems_internal_trace_begin(&outer,&a,observe,&ca);
+    mems_internal_trace_begin(&outer,&b,observe,&cb);
+    mems_internal_trace_bytes(a.sd,1,0,data,1); CHECK(ca==1&&cb==2);
+    mems_internal_trace_end(&outer);
+    mems_internal_trace_bytes(a.sd,1,0,data,1); CHECK(ca==1);
+    mems_internal_trace_begin(NULL,&a,observe,&ca);
+    mems_internal_trace_end(NULL);
+    mems_internal_trace_bytes(a.sd,1,0,data,1); CHECK(ca==1);
     printf("%u/%u\n",checks-failures,checks);return failures!=0;
 }
