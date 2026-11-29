@@ -239,6 +239,8 @@ static bool wakeup_locked(
     return true;
 
 fail:
+    if (status != MEMS_MANAGER_MEMS19_WAKE_CANCELLED && cancelled_now(callback, data))
+        status = MEMS_MANAGER_MEMS19_WAKE_CANCELLED;
     /* Never close/reopen the serial handle ourselves. The owning caller
      * can choose to disconnect on failure. Always release BREAK. */
     ClearCommBreak(handle);
