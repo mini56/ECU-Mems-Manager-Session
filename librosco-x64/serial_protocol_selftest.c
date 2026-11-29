@@ -16,6 +16,7 @@ typedef struct {
     uint8_t sent[256];
     size_t sent_count;
     uint8_t iac_position;
+    uint8_t d0_id[4];
     bool connected;
     bool local_echo;
     bool bad_echo;
@@ -40,6 +41,7 @@ static void mock_reset(void)
     memset(&g, 0, sizeof(g));
     g.connected = true;
     g.iac_position = 10;
+    {const uint8_t id[]={0x11,0x22,0x33,0x44};memcpy(g.d0_id,id,sizeof(id));}
     g.lock_result = WAIT_OBJECT_0;
 }
 static void append_receive(const void* ptr, size_t length)
@@ -88,7 +90,6 @@ static BOOL WINAPI FakeWriteFile(HANDLE h, LPCVOID data, DWORD length,
     }
     for (i = 0; i < length; ++i) {
         const uint8_t cmd = bytes[i];
-        uint8_t d0[4] = {0x11, 0x22, 0x33, 0x44};
         mems_data_frame_80 frame80;
         mems_data_frame_7d frame7d;
 
@@ -102,7 +103,7 @@ static BOOL WINAPI FakeWriteFile(HANDLE h, LPCVOID data, DWORD length,
         switch (cmd) {
         case 0xCA: case 0x75: break;
         case 0xF4: append_byte(g.init_status); break;
-        case 0xD0: append_receive(d0, sizeof(d0)); break;
+        case 0xD0: append_receive(g.d0_id, sizeof(g.d0_id)); break;
         case 0x80:
             memset(&frame80, 0, sizeof(frame80));
             frame80.bytes_in_frame = (uint8_t)sizeof(frame80);
@@ -506,6 +507,23 @@ int main(void)
                   g.sent[1] == 0x75 && g.sent[2] == 0xF4 &&
                   g.sent[3] == 0xD0);
             CHECK(family_id[0] == 0x11 && family_id[3] == 0x44);
+            /* Distinct synthetic identities; no particular firmware is
+             * required to establish a link and read generic measurements. */
+            {
+                const uint8_t ids[][4]={{0x21,0x32,0x43,0x54},{0xA5,0xC3,0x7E,0x19},{0x90,0x08,0x72,0x01}};
+                for(size_t k=0;k<sizeof(ids)/sizeof(ids[0]);++k){
+                    for(unsigned mode=0;mode<(family==MEMS_MANAGER_FAMILY_19?2u:1u);++mode){
+                        mock_reset();g.local_echo=mode!=0;
+                        memcpy(g.d0_id,ids[k],4);
+                        CHECK(mems_manager_family_init_link(&info,family,family_id,g.local_echo));
+                        CHECK(memcmp(family_id,ids[k],4)==0);
+                        CHECK(mems_manager_family_read(&info,family,&family_data,g.local_echo));
+                        CHECK(family_data.engine_rpm==0x1234);
+                        CHECK(mems_manager_family_read_iac(&info,family,&family_reply,g.local_echo));
+                        CHECK(family_reply==10&&g.lock_depth==0);
+                    }
+                }
+            }
 
             mock_reset();
             g.local_echo = echo;

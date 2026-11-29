@@ -28,17 +28,18 @@ static bool fake_list(const char *preferred,mems_manager_serial_adapter *out,siz
 }
 static void fake_init(mems_info *i){i->mutex=(HANDLE)(uintptr_t)1;i->sd=INVALID_HANDLE_VALUE;}
 static bool legacy_reply;
+static const uint8_t *test_d0_id;
 static bool fake_connect(mems_info *i,const char *p){
     legacy_reply=log_attempt(1,p);i->sd=(HANDLE)(uintptr_t)2;++g.live;return true;
 }
-static bool fake_link(mems_info *i,uint8_t *id){(void)i;memset(id,0x42,4);return legacy_reply;}
+static bool fake_link(mems_info *i,uint8_t *id){(void)i;if(test_d0_id)memcpy(id,test_d0_id,4);else memset(id,0x42,4);return legacy_reply;}
 static void fake_cleanup(mems_info *i){
     if(i->sd!=INVALID_HANDLE_VALUE){--g.live;++g.closed;}i->sd=INVALID_HANDLE_VALUE;i->mutex=NULL;
 }
 static bool fake19(mems_info *i,const char *p,uint8_t *id,bool *echo,
     mems_manager_mems19_wakeup_result *r,mems_manager_mems19_cancel_fn cb,void *user){
     (void)r;(void)cb;(void)user;if(!log_attempt(19,p))return false;
-    i->sd=(HANDLE)(uintptr_t)2;++g.live;memset(id,0x19,4);*echo=true;return true;
+    i->sd=(HANDLE)(uintptr_t)2;++g.live;if(test_d0_id)memcpy(id,test_d0_id,4);else memset(id,0x19,4);*echo=true;return true;
 }
 static bool fake2(const char *p,mems_manager_mems2j_session **s,
     mems_manager_mems2j_cancel_fn cb,mems_manager_mems2j_trace_fn tr,void *u,mems_manager_mems2j_result *r){
@@ -165,6 +166,23 @@ int main(void){
     CHECK(g.n==3&&g.logs[0]==120&&g.logs[1]==130&&g.logs[2]==119);
     CHECK(mems_manager_get_session_identity(s,&id)&&id.has_d0_id&&id.local_echo&&id.d0_id[0]==0x19);
     mems_manager_disconnect_auto(s);s=NULL;CHECK(!g.live);
+    {
+        const unsigned families[]={1,19};
+        const uint8_t ids[][4]={{0x21,0x32,0x43,0x54},{0xA5,0xC3,0x7E,0x19},{0x90,0x08,0x72,0x01}};
+        for(size_t i=0;i<sizeof(families)/sizeof(families[0]);++i){
+            for(size_t j=0;j<sizeof(ids)/sizeof(ids[0]);++j){
+                mems_data data;
+                reset();g.success_family=families[i];g.success_port=1;
+                g.kline=families[i]==19;test_d0_id=ids[j];
+                CHECK(mems_manager_auto_connect(NULL,&s,cancel,NULL,NULL,&r));
+                CHECK(mems_manager_get_session_identity(s,&id)&&id.family==families[i]&&id.has_d0_id);
+                CHECK(memcmp(id.d0_id,ids[j],4)==0);
+                CHECK(mems_manager_auto_read_legacy(s,&data)&&data.engine_rpm==1234);
+                mems_manager_disconnect_auto(s);s=NULL;CHECK(!g.live);
+            }
+        }
+        test_d0_id=NULL;
+    }
     reset();g.count=2;g.success_family=30;g.success_port=2;
     CHECK(mems_manager_auto_connect(NULL,&s,cancel,NULL,NULL,&r));
     CHECK(g.n==7&&g.logs[0]==101&&g.logs[1]==120&&g.logs[2]==130&&g.logs[3]==119&&g.logs[4]==201&&g.logs[5]==220&&g.logs[6]==230);
