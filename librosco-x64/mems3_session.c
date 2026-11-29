@@ -382,6 +382,8 @@ bool mems_manager_mems3_connect(
     if (failure_reason) *failure_reason=MEMS_MANAGER_3_OK;
     return true;
 fail:
+    if (s->last_result != MEMS_MANAGER_3_CANCELLED && is_cancelled(s))
+        set_result(s,MEMS_MANAGER_3_CANCELLED,0,s->last_duration);
     if (failure_reason) *failure_reason=s->last_result;
     mems_manager_mems3_close(s);
     return false;
