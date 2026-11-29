@@ -645,7 +645,18 @@ static void applySettingsSizing(QWidget *page,QFrame *metrics,QFrame *adjust)
     metrics->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Expanding);
 
     // Four control rows remain compact; spare height belongs to the dials.
-    const int controlsHeight=qMax(210,adjust->minimumSizeHint().height());
+    int controlsHeight=qMax(210,adjust->minimumSizeHint().height());
+    // Four state rows (including the two dynamically created indicators)
+    // must fit at the same time, even when translated labels wrap.
+    if(auto *states=page->findChild<QFrame*>(QStringLiteral("settingsStates"))){
+        if(states->layout()){
+            states->layout()->invalidate();
+            const int width=qMax(states->width(),states->minimumSizeHint().width());
+            controlsHeight=qMax(controlsHeight,states->layout()->minimumSize().height());
+            if(states->layout()->hasHeightForWidth())
+                controlsHeight=qMax(controlsHeight,states->layout()->heightForWidth(width));
+        }
+    }
     adjust->setMinimumHeight(controlsHeight);
     adjust->setMaximumHeight(controlsHeight);
     adjust->setSizePolicy(QSizePolicy::Preferred,QSizePolicy::Fixed);
@@ -927,7 +938,12 @@ static void buildSettingsScaffold(QMainWindow *window)
         label->setWordWrap(true);label->setMinimumWidth(1);label->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Preferred);label->setToolTip(I18n::text(2972412+i));
         sg->addWidget(led,2+i,0,Qt::AlignVCenter);
         sg->addWidget(label,2+i,1);
+        led->show();
+        label->show();
     }
+    for(int row=0;row<4;++row)sg->setRowMinimumHeight(row,26);
+    idleTxt->show();
+    loopTxt->show();
     static_cast<QVBoxLayout*>(states->layout())->addLayout(sg);static_cast<QVBoxLayout*>(states->layout())->addStretch(1);
     body->addWidget(states,0,1);
     QFrame *system=settingsScaffoldCard(page,QStringLiteral("settingsSystemState"),I18n::text(7149));
