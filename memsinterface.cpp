@@ -290,7 +290,9 @@ mems_data* MEMSInterface::getData(Mems16Na::SessionEvidence *naEvidence)
       *naEvidence=m_naSnapshot;
     else naEvidence->reset();
   }
-  if(!m_sampleAvailability.legacyAvailable(connected))return nullptr;
+  const auto family=ecuFamily();
+  if((family!=MemsEcuFamily::Rosco13_16&&family!=MemsEcuFamily::Mems19)||
+     !m_sampleAvailability.legacyAvailable(connected))return nullptr;
   snapshot = m_data;
   return &snapshot;
 }
@@ -298,13 +300,20 @@ mems_data* MEMSInterface::getData(Mems16Na::SessionEvidence *naEvidence)
 QVariantMap MEMSInterface::mems2jValues(QStringList *faults) const
 {
   QMutexLocker locker(&m_dataMutex);
+  const auto family=ecuFamily();
+  if(!m_connectedState.loadAcquire()||
+     (family!=MemsEcuFamily::Mems2J&&family!=MemsEcuFamily::Mems3)){
+    if(faults)faults->clear();
+    return {};
+  }
   if(faults)*faults=m_mems2jFaults;
   return m_mems2jValues;
 }
 QStringList MEMSInterface::mems2jFaults() const
 {
-  QMutexLocker locker(&m_dataMutex);
-  return m_mems2jFaults;
+  QStringList faults;
+  mems2jValues(&faults);
+  return faults;
 }
 
 /**

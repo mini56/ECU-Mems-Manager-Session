@@ -36,5 +36,13 @@ int main(int argc,char **argv) {
     CHECK(!consumeLivePair(s,"2026-11-24 00:00:00.000 | TX | 80\n"));CHECK(!s.ready());
     CHECK(consumeLivePair(s,trace));CHECK(s.ready());
     s.reset();CHECK(!consumeLivePair(s,trace));CHECK(!s.ready());
+    // A matching RPM/DTC byte is insufficient for a valid partial pair.
+    const std::string shortTrace=
+        "t | TX | 80\n"
+        "t | RX | 80 03 00 00\n"
+        "t | TX | 7D\n"
+        "t | RX | 7D 06 00 00 00 00 00\n";
+    CHECK(!consumeExtendedPair(s,shortTrace,false,0,0,0,0,0));
+    CHECK(!s.partialPair());
     std::cout<<"MEMS16NA_LIVE_TRACE_OK: 30 bounded real pairs; invalid, stale and unclassified samples rejected\n";
 }
