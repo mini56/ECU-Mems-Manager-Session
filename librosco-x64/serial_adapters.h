@@ -30,6 +30,8 @@ ROSCO_API mems_manager_adapter_family mems_manager_detect_adapter_family(
     const char *manufacturer,const char *description,bool *prefer_kline);
 /* Snapshot ordered preferred port first, then ascending COM number.
  * A syntactically valid saved port absent from Windows is a manual fallback.
+ * If both OS enumerators fail, only a syntactically valid explicitly saved
+ * port is returned as a manual fallback; allocation failures remain errors.
  * out=NULL/capacity=0 queries count. On short capacity writes first entries
  * and returns total count, allowing caller to allocate and retry. False means
  * enumeration failed or invalid args, not "no adapter". No writes to system. */

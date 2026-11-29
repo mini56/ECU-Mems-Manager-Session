@@ -294,7 +294,15 @@ static bool order(adapter_list *l,const char *preferred)
 static bool snapshot(adapter_list *l,const char *preferred)
 {
     bool setup=false,dos=false;
-    return enumerate_setup(l,&setup)&&enumerate_dos(l,&dos)&&(setup||dos)&&order(l,preferred);
+    if(!enumerate_setup(l,&setup)||!enumerate_dos(l,&dos))return false;
+    if(!setup&&!dos){
+        char port[16];
+        /* Both OS enumerators failed. Keep an explicitly configured port
+         * available, without claiming that an incomplete snapshot is valid. */
+        if(!normalize(preferred,port))return false;
+        l->count=0;
+    }
+    return order(l,preferred);
 }
 bool mems_manager_list_serial_adapters(const char *preferred_device,
     mems_manager_serial_adapter *out,size_t capacity,size_t *total)
