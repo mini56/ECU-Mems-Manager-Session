@@ -12,6 +12,9 @@
 #endif
 #include "memsinterface.h"
 #include "mems16na_live_trace.h"
+#ifdef MEMS_NATIVE_KLINE_19
+#include "mems_raw_decode.h"
+#endif
 #include <QFile>
 #include <QFileInfo>
 #include "ecucommunicationtraceio.h"
@@ -396,11 +399,11 @@ void MEMSInterface::runServiceLoop()
       nextData = m_data;
     }
 
-    // Observe only the bytes already written by the existing communication trace.
-    // No additional serial operation and no change to mems_read or its ABI.
+    m_naSession.discardPair();
+#ifndef MEMS_NATIVE_KLINE_19
+    // Legacy binary: retain the original passive journal observer.
     QString naTracePath;
     qint64 naTraceStart=-1;
-    m_naSession.discardPair();
 #ifdef WIN32
     if (family==MemsEcuFamily::Rosco13_16 || family==MemsEcuFamily::Mems19) {
       wchar_t path[4096];
@@ -412,20 +415,25 @@ void MEMSInterface::runServiceLoop()
       }
     }
 #endif
+#endif
     QElapsedTimer instrumentSampleClock;
     instrumentSampleClock.start();
-    // The K-Line path reads the actual announced frame lengths and accounts
-    // for the adapter's optional local echo. Leave legacy ROSCO untouched.
+    // One transport transaction, one raw pair, one legacy decoder.
+    // Short pairs cannot yet be represented by the legacy measurement UI.
 #ifdef MEMS_NATIVE_KLINE_19
-    const bool readOk = (ecuFamily() == MemsEcuFamily::Mems19)
-        ? mems_read_kline19(&m_memsinfo, &nextData, m_kline19LocalEcho)
-        : mems_read(&m_memsinfo, &nextData);
+    mems_raw_frames raw{};
+    const bool kline=family==MemsEcuFamily::Mems19;
+    const bool rawOk=mems_read_frames(&m_memsinfo,kline,kline&&m_kline19LocalEcho,&raw);
+    const bool readOk=rawOk &&
+        m_naSession.observeRawPair(raw.frame80,raw.frame80[0],raw.frame7d,raw.frame7d[0]) &&
+        mems_decode_raw_pair(&raw,&nextData);
 #else
     const bool readOk = mems_read(&m_memsinfo, &nextData);
 #endif
 
     if (readOk)
     {
+#ifndef MEMS_NATIVE_KLINE_19
       if (naTraceStart>=0) {
         QFile trace(naTracePath);
         if(trace.open(QIODevice::ReadOnly)) {
@@ -454,6 +462,7 @@ void MEMSInterface::runServiceLoop()
           }
         }
       }
+#endif
       m_naSession.observeOrdinaryCoolantFault(nextData.dtc0,QDateTime::currentMSecsSinceEpoch());
       const bool instrumentOk=serviceInstrumentTest(nextData,instrumentSampleClock.elapsed());
       {

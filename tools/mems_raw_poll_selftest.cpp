@@ -1,0 +1,34 @@
+#include "rosco.h"
+#include "mems_raw_decode.h"
+#include "mems16na_session_evidence.h"
+#include <iostream>
+#define CHECK(c) do { if(!(c)){std::cerr<<"FAIL "<<__LINE__<<": "<<#c<<"\n"; return 1;} } while(0)
+int main(){
+    mems_raw_frames raw{};
+    raw.frame80[0]=28; raw.frame7d[0]=32;
+    raw.frame80[1]=0x12; raw.frame80[2]=0x34;
+    raw.frame80[13]=1; raw.frame80[14]=0x82;
+    raw.frame7d[5]=0x42; raw.frame7d[31]=0x88;
+    mems_data data{};
+    Mems16Na::SessionEvidence evidence;
+    CHECK(evidence.observeRawPair(raw.frame80,28,raw.frame7d,32));
+    CHECK(!evidence.ready());
+    CHECK(evidence.extended80().size()==28 && evidence.extended7d().size()==32);
+    CHECK(mems_decode_raw_pair(&raw,&data));
+    CHECK(data.engine_rpm==0x1234 && data.dtc2==0x42 && data.uk1C==0x88 && data.fault_codes==13);
+    raw.frame7d[0]=14;
+    CHECK(evidence.observeRawPair(raw.frame80,28,raw.frame7d,14));
+    CHECK(evidence.extended7d().size()==14);
+    CHECK(!mems_decode_raw_pair(&raw,&data));
+    CHECK(data.uk1C==0x88); // Failure leaves caller output unchanged.
+    CHECK(!evidence.observeRawPair(raw.frame80,28,raw.frame7d,32));
+    CHECK(evidence.extended80().empty() && evidence.extended7d().empty());
+    raw.frame80[0]=15; raw.frame7d[0]=14;
+    CHECK(evidence.observeRawPair(raw.frame80,15,raw.frame7d,14));
+    CHECK(!mems_decode_raw_pair(&raw,&data));
+    raw.frame80[0]=255; raw.frame7d[0]=255;
+    CHECK(evidence.observeRawPair(raw.frame80,255,raw.frame7d,255));
+    CHECK(evidence.extended80().size()==255 && evidence.extended7d().size()==255);
+    CHECK(mems_decode_raw_pair(&raw,&data));
+    std::cout<<"MEMS_RAW_POLL_DIRECT_EVIDENCE_OK\n";
+}

@@ -3,7 +3,7 @@ import re
 import sys
 
 root = Path(__file__).resolve().parent
-protocol = (root / "protocol.c").read_text(encoding="utf-8")
+protocol = (root / "protocol.c").read_text(encoding="utf-8") + (root.parent / "mems_raw_decode.h").read_text(encoding="utf-8")
 header = (root / "rosco.h").read_text(encoding="utf-8")
 definition = (root / "mems_manager_x64.def").read_text(encoding="utf-8")
 

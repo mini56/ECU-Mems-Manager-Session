@@ -129,6 +129,22 @@ public:
         if(command_==0xD1){clearCoolantHistory();previousD1Firmware_.clear();}
         have80_=false; havePair_=false; extended7d_.clear(); extended80_.clear(); command_=-1; reply_.clear(); overflow_=false;
     }
+    // Direct observation of the very same validated transport transaction,
+    // independent of the optional communication journal.
+    bool observeRawPair(const std::uint8_t* a, std::size_t na,
+                        const std::uint8_t* b, std::size_t nb) {
+        discardPair();
+        if(!a || !b || na<15 || nb<14 || na>255 || nb>255 ||
+           a[0]!=na || b[0]!=nb)return false;
+        extended80_.assign(a,a+na);
+        extended7d_.assign(b,b+nb);
+        if(profile_ && na==a_.size() && nb==b_.size()) {
+            std::copy(a,a+na,a_.begin());
+            std::copy(b,b+nb,b_.begin());
+            havePair_=true;
+        }
+        return true;
+    }
     const std::array<std::uint8_t,4>& identity() const { return identity_; }
     const Profile* identifiedProfile() const { return profile_; }
     const std::string& firmwareName() const {return firmware_;}
