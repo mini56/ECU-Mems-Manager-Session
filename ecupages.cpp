@@ -13,6 +13,7 @@
 #include <QLCDNumber>
 #include <QLineEdit>
 #include <QMainWindow>
+#include <QMessageBox>
 #include <QSizePolicy>
 #include <QFontMetrics>
 #include <QPainterPath>
@@ -711,7 +712,11 @@ static void composeActuators(QMainWindow *window)
                 QObject::connect(button,&QPushButton::clicked,window,[window,worker,action](){
                     if(action==0)worker->cancelInstrumentTest();
                     else {
-                        const bool accepted=worker->requestInstrumentTest(action);
+                        const bool reset=worker->instrumentOtherForced();
+                        if(reset&&QMessageBox::question(window,I18n::text(4044).trimmed(),
+                            I18n::text(2972427),QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)
+                            return;
+                        const bool accepted=worker->requestInstrumentTest(action,reset);
                         if(auto *result=window->findChild<QLabel*>(QStringLiteral("instrumentTestResult")))
                             result->setText(I18n::text(accepted?2972420:2972423));
                     }
@@ -985,11 +990,10 @@ void updateGaugeTestAvailability(QMainWindow *window,bool connected,const Mems16
             else if(!Mems218::instrumentSupported(action,*evidence))key=tach?2972407:2971807;
             else if(ownRequest)key=2972420;
             else if(request!=0||!normal)key=2972426;
-            else if(dirty)key=2972427;
             else if(!Mems217::present(Mems217::frame80(*evidence),25)||
                     !Mems217::present(Mems217::frame7d(*evidence),1))key=2971808;
             else if(!Mems218::instrumentSafeSample(action,*evidence))key=2971809;
-            else{ready=true;key=2972419;}
+            else{ready=true;key=dirty?2972427:2972419;}
         }
         const QString message=I18n::text(key);
         int shortKey=key;

@@ -541,7 +541,7 @@ void MEMSInterface::runServiceLoop()
     }
     // Do not dispatch queued adjustment/Mode 4/actuator requests while the
     // instrument is forced. Stop and disconnection use direct atomic flags.
-    if(!m_instrumentActive)QCoreApplication::processEvents();
+    if(m_instrumentRequest.loadAcquire()==0)QCoreApplication::processEvents();
   }
   // Refuse a new GUI request before the final cancellation/transport close.
   m_connectedState.storeRelease(0);
@@ -579,12 +579,13 @@ void MEMSInterface::runServiceLoop()
   }
 }
 
-bool MEMSInterface::requestInstrumentTest(int action)
+bool MEMSInterface::requestInstrumentTest(int action,bool resetOtherActuators)
 {
-    if(action<1||action>3||!instrumentNormalMode()||instrumentOtherForced()||
+    if(action<1||action>3||!instrumentNormalMode()||(instrumentOtherForced()&&!resetOtherActuators)||
        m_disconnectRequested.loadAcquire()!=0||m_shutdownRequested.loadAcquire()!=0||
        m_instrumentRequest.loadAcquire()!=0)return false;
     m_instrumentCancel.storeRelease(0);
+    m_instrumentResetAuthorized.storeRelease(resetOtherActuators?1:0);
     return m_instrumentRequest.testAndSetOrdered(0,action);
 }
 
@@ -610,6 +611,7 @@ bool MEMSInterface::finishInstrumentTest(int result)
         if(!restored)result=4;
     }
     m_instrumentActive=false;
+    m_instrumentResetAuthorized.storeRelease(0);
     m_instrumentRequest.storeRelease(0);
     emit instrumentTestResult(action,result);
     // No traffic may refresh the ECU watchdog after an unconfirmed restore.
@@ -623,18 +625,32 @@ bool MEMSInterface::serviceInstrumentTest(const mems_data &sample,qint64 sampleM
     if(!request)return true;
     const auto action=static_cast<Mems218::InstrumentAction>(request);
     const bool safe=instrumentNormalMode()&&instrumentFamilyMatches(action)&&
-        !instrumentOtherForced()&&sampleMs<=Mems218::instrumentMaximumSampleMs&&
+        sampleMs<=Mems218::instrumentMaximumSampleMs&&
         sample.engine_rpm==0&&sample.uk3==0&&sample.ignition_switch==1&&
         Mems218::instrumentSafeSample(action,m_naSession)&&
         m_disconnectRequested.loadAcquire()==0&&m_shutdownRequested.loadAcquire()==0&&
         m_instrumentCancel.loadAcquire()==0;
     if(m_instrumentActive){
-        if(!safe)return finishInstrumentTest(2);
+        if(!safe||instrumentOtherForced())return finishInstrumentTest(2);
         if(m_instrumentTimer.elapsed()>=Mems218::instrumentDurationMs)
             return finishInstrumentTest(1);
         return true;
     }
     if(!safe)return finishInstrumentTest(3);
+    if(instrumentOtherForced()){
+        // The operator explicitly accepted resetting other forced outputs.
+        // Do not start the instrument until a subsequent fresh normal pair.
+        if(m_instrumentResetAuthorized.loadAcquire()==0)return finishInstrumentTest(3);
+        m_instrumentResetAuthorized.storeRelease(0);
+        uint8_t reply=0xff;
+        if(!guardedMemsTestActuator(MEMS_AllActuatorsOff,&reply)||reply!=0||instrumentOtherForced()){
+            finishInstrumentTest(4);
+            m_stopPolling=true;
+            return false;
+        }
+        emit allActuatorsOffAcknowledged();
+        return true;
+    }
     // Start only after a NEW complete pair read by this worker, never after
     // a cached GUI measurement. One start command; no automatic repetition.
     const unsigned command=Mems218::instrumentCommand(action);

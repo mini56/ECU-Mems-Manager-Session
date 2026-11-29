@@ -46,7 +46,7 @@ public:
     MemsEcuFamily ecuFamily() const;
     MemsDiagnosticMode diagnosticMode() const;
     // Thread-safe, GUI may call directly. Only the polling worker sends ECU bytes.
-    bool requestInstrumentTest(int action);
+    bool requestInstrumentTest(int action,bool resetOtherActuators=false);
     void cancelInstrumentTest(){m_instrumentCancel.storeRelease(1);}
     int instrumentRequest() const{return m_instrumentRequest.loadAcquire();}
     bool instrumentOtherForced() const{return m_instrumentOtherForced.loadAcquire()!=0;}
@@ -193,6 +193,7 @@ private:
     QAtomicInteger<int> m_instrumentRequest{0};
     QAtomicInteger<int> m_instrumentCancel{0};
     QAtomicInteger<int> m_instrumentOtherForced{0};
+    QAtomicInteger<int> m_instrumentResetAuthorized{0};
     bool m_instrumentActive=false; // worker only
     QElapsedTimer m_instrumentTimer;
     QAtomicInteger<int> m_ecuFamily{static_cast<int>(MemsEcuFamily::Unknown)};
