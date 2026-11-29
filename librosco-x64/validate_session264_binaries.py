@@ -8,7 +8,29 @@ from pathlib import Path
 from audit_historical_dll_compat import PE
 ROOT=Path(__file__).resolve().parent
 def definition(path):
-    return dict((n,int(o)) for n,o in re.findall(r"^\s*(\w+)\s+@(\d+)\s*$",Path(path).read_text(encoding="utf-8"),re.M))
+    entries = {}
+    ordinals = set()
+    in_exports = False
+    for number, raw in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
+        line = raw.split(";", 1)[0].strip()
+        if not line:
+            continue
+        if not in_exports and re.fullmatch(r"LIBRARY\s+mems_manager_x64", line, re.I):
+            continue
+        if not in_exports and line.upper() == "EXPORTS":
+            in_exports = True
+            continue
+        match = re.fullmatch(r"(\w+)\s+@(\d+)", line, re.ASCII)
+        if not in_exports or not match:
+            raise AssertionError(f"{path}:{number}: unexpected definition line")
+        name, ordinal = match.group(1), int(match.group(2))
+        if name in entries or ordinal in ordinals or not 1 <= ordinal <= 65535:
+            raise AssertionError(f"{path}:{number}: duplicate name/ordinal or invalid ordinal")
+        entries[name] = ordinal
+        ordinals.add(ordinal)
+    if not entries or ordinals != set(range(1, len(entries) + 1)):
+        raise AssertionError(f"{path}: missing or non-contiguous export ordinals")
+    return entries
 def require(condition, message):
     if not condition:
         raise AssertionError(message)
