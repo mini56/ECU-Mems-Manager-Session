@@ -316,6 +316,8 @@ ROSCO_API librosco_version mems_get_lib_version(void);
 ROSCO_API bool mems_lock(mems_info* info);
 ROSCO_API void mems_unlock(mems_info* info);
 ROSCO_API bool mems_openserial(mems_info* info, const char* devPath);
+/* Individual raw calls acquire the recursive mutex. Hold mems_lock across
+ * a full multi-call request/reply. Cleanup requires all users stopped. */
 ROSCO_API int16_t mems_read_serial(mems_info* info, uint8_t* buffer, uint16_t quantity);
 ROSCO_API int16_t mems_write_serial(mems_info* info, uint8_t* buffer, uint16_t quantity);
 ROSCO_API bool mems_send_command(mems_info* info, uint8_t cmd);

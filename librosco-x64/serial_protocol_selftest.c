@@ -26,6 +26,9 @@ typedef struct {
     bool iac_reverse;
     bool extended_frames;
     bool complete_short_frames;
+    DWORD lock_result;
+    unsigned lock_depth;
+    unsigned lock_releases;
 } mock_session;
 
 static mock_session g;
@@ -36,6 +39,7 @@ static void mock_reset(void)
     memset(&g, 0, sizeof(g));
     g.connected = true;
     g.iac_position = 10;
+    g.lock_result = WAIT_OBJECT_0;
 }
 static void append_receive(const void* ptr, size_t length)
 {
@@ -135,11 +139,14 @@ static DWORD WINAPI FakeWaitForSingleObject(HANDLE object, DWORD milliseconds)
 {
     (void)object;
     (void)milliseconds;
-    return WAIT_OBJECT_0;
+    if(g.lock_result==WAIT_OBJECT_0||g.lock_result==WAIT_ABANDONED)++g.lock_depth;
+    return g.lock_result;
 }
 static BOOL WINAPI FakeReleaseMutex(HANDLE object)
 {
     (void)object;
+    if(!g.lock_depth){++failures;return FALSE;}
+    --g.lock_depth;++g.lock_releases;
     return TRUE;
 }
 
@@ -438,6 +445,13 @@ int main(void)
         mock_reset();CHECK(!mems_manager_family_actuator(&info,MEMS_MANAGER_FAMILY_19,(actuator_cmd)0x100,false,&reply)&&g.sent_count==0);
         mock_reset();g.iac_stuck=true;CHECK(!mems_move_iac(&info,11)&&g.sent_count==2);
         mock_reset();g.iac_reverse=true;CHECK(!mems_move_iac_kline19(&info,11,false)&&g.sent_count==2);
+        mock_reset();g.lock_result=WAIT_FAILED;
+        CHECK(!mems_send_command(&info,0xFB)&&g.sent_count==0&&g.lock_depth==0);
+        CHECK(mems_write_serial(&info,&reply,1)==-1&&g.sent_count==0);
+        CHECK(mems_read_serial(&info,&reply,1)==0&&g.receive_index==0);
+        mock_reset();g.lock_result=WAIT_ABANDONED;
+        CHECK(!mems_send_command(&info,0xFB)&&g.sent_count==0&&g.lock_depth==0&&g.lock_releases==1);
+        mock_reset();CHECK(mems_send_command(&info,0xFB)&&g.lock_depth==0&&g.lock_releases==3);
         mock_reset();CHECK(mems_read_serial(&info,&reply,32768)==0&&g.receive_index==0);
         CHECK(mems_write_serial(&info,&reply,32768)==-1&&g.sent_count==0);
     }

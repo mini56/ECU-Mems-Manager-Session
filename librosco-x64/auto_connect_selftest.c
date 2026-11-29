@@ -220,6 +220,7 @@ int main(void){
         CHECK(mems_manager_auto_read_faults(s,raw,sizeof(raw),&n)&&raw[1]==0x19);
         bad_measurement=true;n=987;raw[0]=0xAA;
         CHECK(!mems_manager_auto_read_measurement(s,9,raw,sizeof(raw),&n,&metrics)&&n==987&&raw[0]==0xAA);
+        CHECK(mems_manager_get_transport_error(s,&error)&&error.status==MEMS_MANAGER_TRANSPORT_NATIVE_FAILURE&&!error.has_native_status&&error.has_timing);
         bad_measurement=false;
         CHECK(mems_manager_auto_keepalive(s));
         fail_read=true;n=999;

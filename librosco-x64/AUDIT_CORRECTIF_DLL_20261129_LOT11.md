@@ -1,0 +1,5 @@
+# Audit correctif lot 11 — 29 novembre 2026
+Base 1b2e27b19a6ff57c864e0189cfc4f4b8c9c72314. Aucun run.
+- Les exports historiques de lecture/écriture série contournaient le mutex ; un disconnect ou une autre commande pouvait interrompre leur accès au port. Verrou récursif par appel et verrou continu sur émission+écho dans mems_send_command. Le verrou explicite du client reste obligatoire entre appels distincts (trame complète). Contrat de cleanup inchangé: tous utilisateurs arrêtés. Aucun changement des octets ou des valeurs de retour.
+- Le dispatch automatique pouvait déclarer un échec de validation des données avec un statut natif OK. Correction: l'échec du contrôle local ne prétend pas être une erreur native; durée conservée et annulation prioritaire. Tests source de cohérence et de mutex échoué/abandonné/équilibré ajoutés.
+- Aucune compilation ni exécution de test, aucun changement Manager ou workflow. 153 exports préservés. Reste la qualification réelle, les réponses tardives et les capacités propres aux firmwares.

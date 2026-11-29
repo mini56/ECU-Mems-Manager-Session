@@ -5,71 +5,59 @@
 #include <string.h>
 #include <limits.h>
 
+/* Individual raw calls are serialized; caller must hold mems_lock()
+ * over a multi-call request/reply. Win32 mutexes are recursive. */
 int16_t mems_read_serial(mems_info* info, uint8_t* buffer, uint16_t quantity)
 {
     uint16_t total = 0;
-
-    if (!info || !buffer || quantity == 0 || quantity > INT16_MAX || !mems_is_connected(info))
+    if (!info || !buffer || quantity == 0 || quantity > INT16_MAX || !mems_lock(info))
         return 0;
-
-    while (total < quantity)
-    {
-        DWORD got = 0;
-        const DWORD remaining = (DWORD)(quantity - total);
-        if (ReadFile(info->sd, buffer + total, remaining, &got, NULL) != TRUE || got == 0 || got > remaining)
-            break;
-        mems_internal_trace_bytes(info->sd,2,(uint64_t)GetTickCount64(),buffer+total,got);
-        total = (uint16_t)(total + (uint16_t)got);
+    if (mems_is_connected(info)) {
+        while (total < quantity) {
+            DWORD got = 0;
+            const DWORD remaining = (DWORD)(quantity - total);
+            if (ReadFile(info->sd, buffer + total, remaining, &got, NULL) != TRUE ||
+                got == 0 || got > remaining)
+                break;
+            mems_internal_trace_bytes(info->sd,2,(uint64_t)GetTickCount64(),buffer+total,got);
+            total = (uint16_t)(total + (uint16_t)got);
+        }
     }
-
+    mems_unlock(info);
     if (total < quantity)
         fprintf(stderr, "mems_read_serial(): expected %u, got %u\n", (unsigned)quantity, (unsigned)total);
-
     return (int16_t)total;
 }
 
 int16_t mems_write_serial(mems_info* info, uint8_t* buffer, uint16_t quantity)
 {
     DWORD written = 0;
-
-    if (!info || !buffer || quantity == 0 || quantity > INT16_MAX || !mems_is_connected(info))
+    int16_t result = -1;
+    if (!info || !buffer || quantity == 0 || quantity > INT16_MAX || !mems_lock(info))
         return -1;
-
-    if (WriteFile(info->sd, buffer, (DWORD)quantity, &written, NULL) == TRUE)
-    {
+    if (mems_is_connected(info) && WriteFile(info->sd, buffer, (DWORD)quantity, &written, NULL) == TRUE) {
         if (written && written <= quantity)
             mems_internal_trace_bytes(info->sd,1,(uint64_t)GetTickCount64(),buffer,written);
-        if (written == (DWORD)quantity) return (int16_t)written;
+        if (written == (DWORD)quantity) result=(int16_t)written;
     }
-
-    return -1;
+    mems_unlock(info);
+    return result;
 }
 
 bool mems_send_command(mems_info* info, uint8_t cmd)
 {
     uint8_t response = 0xFF;
-
-    if (mems_write_serial(info, &cmd, 1) != 1)
-    {
+    bool ok=false;
+    if(!mems_lock(info))return false;
+    if (mems_write_serial(info, &cmd, 1) != 1) {
         fprintf(stderr, "mems_send_command(): failed to send command %02X\n", cmd);
-        return false;
-    }
-
-    if (mems_read_serial(info, &response, 1) != 1)
-    {
+    } else if (mems_read_serial(info, &response, 1) != 1) {
         fprintf(stderr, "mems_send_command(): did not receive echo of command %02X\n", cmd);
-        return false;
-    }
-
-    if (response != cmd)
-    {
-        fprintf(stderr,
-                "mems_send_command(): received nonmatching byte %02X for command %02X\n",
-                response, cmd);
-        return false;
-    }
-
-    return true;
+    } else if (response != cmd) {
+        fprintf(stderr, "mems_send_command(): received nonmatching byte %02X for command %02X\n", response, cmd);
+    } else ok=true;
+    mems_unlock(info);
+    return ok;
 }
 
 bool mems_init_link(mems_info* info, uint8_t* d0_response_buffer)
