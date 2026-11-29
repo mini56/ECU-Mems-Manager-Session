@@ -30,7 +30,9 @@ typedef enum mems_manager_mems19_wakeup_result {
 } mems_manager_mems19_wakeup_result;
 
 /* Optional thread-safe cancellation predicate, called synchronously on
- * the same worker thread as wake-up. Return true to abort. */
+ * the same worker thread as wake-up. Return true to abort; a true result
+ * is retained for the remainder of this wake/identify operation. The
+ * predicate must not perform I/O or close the same mems_info. */
 typedef bool (*mems_manager_mems19_cancel_fn)(void* user);
 
 /* 0x16 slow-init address with 10 ISO 9141 bits at 200 ms/bit.

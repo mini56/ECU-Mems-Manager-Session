@@ -21,6 +21,8 @@ typedef struct {
     bool failed_init;
     ULONGLONG cancel_after;
     bool keys_offered;
+    bool cancel_once_on_keys;
+    bool cancel_seen;
     int break_cells;
     bool bit_levels[10];
     int opens;
@@ -166,6 +168,7 @@ bool mems_init_link_kline19(mems_info* info,uint8_t* id,bool echo)
 static bool simulated_cancel(void *ctx)
 {
     (void)ctx;
+    if(g.cancel_once_on_keys && g.keys_offered && !g.cancel_seen){g.cancel_seen=true;return true;}
     return g.cancel_after != 0 && g.tick>=g.cancel_after;
 }
 static void check_bits(void)
@@ -261,6 +264,15 @@ int main(void)
     CHECK(!mems_manager_mems19_wakeup(&info,&echo,&status,
                                      simulated_cancel,NULL));
     CHECK(status==MEMS_MANAGER_MEMS19_WAKE_CANCELLED && g.nsent==0);
+
+    reset_fake();g.cancel_once_on_keys=true;
+    CHECK(!mems_manager_mems19_wakeup(&info,&echo,&status,simulated_cancel,NULL));
+    CHECK(status==MEMS_MANAGER_MEMS19_WAKE_CANCELLED&&g.cancel_seen&&g.nsent==0&&lock_depth==0);
+    reset_fake();g.connected=false;g.cancel_once_on_keys=true;
+    memset(id,0xAA,sizeof(id));
+    CHECK(!mems_manager_mems19_connect_identify(&info,"COM99",id,&echo,&status,simulated_cancel,NULL));
+    CHECK(status==MEMS_MANAGER_MEMS19_WAKE_CANCELLED&&g.cancel_seen&&g.nsent==0);
+    CHECK(g.opens==1&&g.closes==1&&g.init_calls==0&&id[0]==0xAA&&id[3]==0xAA&&lock_depth==0);
 
     reset_fake();
     g.connected=false;

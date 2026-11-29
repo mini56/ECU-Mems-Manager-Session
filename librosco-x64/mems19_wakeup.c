@@ -14,6 +14,22 @@ static bool cancelled_now(mems_manager_mems19_cancel_fn callback, void* data)
     return callback && callback(data);
 }
 
+/* Cancellation is sticky for one wake/identification operation. A
+ * one-shot callback must not turn into a key/confirmation timeout. */
+typedef struct wake_cancel_state {
+    mems_manager_mems19_cancel_fn callback;
+    void *data;
+    bool requested;
+} wake_cancel_state;
+
+static bool latched_cancel(void *context)
+{
+    wake_cancel_state *state=(wake_cancel_state*)context;
+    if(!state->requested && state->callback)
+        state->requested=state->callback(state->data);
+    return state->requested;
+}
+
 /* Single clock and short waits prevent cumulative per-bit drift and
  * allow the caller to cancel while waiting for the ECU. */
 static bool wait_until(ULONGLONG deadline,
@@ -232,7 +248,8 @@ bool mems_manager_mems19_wakeup(mems_info* info,bool* local_echo,
     if(result)*result=MEMS_MANAGER_MEMS19_WAKE_INVALID_ARGUMENT;
     if(local_echo)*local_echo=false;
     if(!info||!local_echo||!mems_lock(info))return false;
-    bool ok=wakeup_locked(info,local_echo,result,callback,data);
+    wake_cancel_state cancel={callback,data,false};
+    bool ok=wakeup_locked(info,local_echo,result,latched_cancel,&cancel);
     mems_unlock(info);
     return ok;
 }
@@ -244,6 +261,7 @@ bool mems_manager_mems19_connect_identify(
 {
     bool echo = false;
     uint8_t id[4] = {0};
+    wake_cancel_state cancel={callback,data,false};
     mems_manager_mems19_wakeup_result status =
         MEMS_MANAGER_MEMS19_WAKE_INVALID_ARGUMENT;
 
@@ -252,7 +270,7 @@ bool mems_manager_mems19_connect_identify(
     if (!info || !device_path || !device_path[0] ||
         !four_byte_ecu_id || !local_echo)
         return false;
-    if (cancelled_now(callback, data)) {
+    if (latched_cancel(&cancel)) {
         if (result) *result = MEMS_MANAGER_MEMS19_WAKE_CANCELLED;
         return false;
     }
@@ -268,9 +286,9 @@ bool mems_manager_mems19_connect_identify(
         if (result) *result = MEMS_MANAGER_MEMS19_WAKE_OPEN_FAILED;
         return false;
     }
-    if (!wakeup_locked(info, &echo, &status, callback, data))
+    if (!wakeup_locked(info, &echo, &status, latched_cancel, &cancel))
         goto fail;
-    if (cancelled_now(callback, data)) {
+    if (latched_cancel(&cancel)) {
         status = MEMS_MANAGER_MEMS19_WAKE_CANCELLED;
         goto fail;
     }
@@ -278,7 +296,7 @@ bool mems_manager_mems19_connect_identify(
         status = MEMS_MANAGER_MEMS19_WAKE_LINK_INIT_FAILED;
         goto fail;
     }
-    if (cancelled_now(callback, data)) {
+    if (latched_cancel(&cancel)) {
         status = MEMS_MANAGER_MEMS19_WAKE_CANCELLED;
         goto fail;
     }
