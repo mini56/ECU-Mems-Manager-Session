@@ -1,0 +1,2 @@
+# Session 285 — validation cumulative et Setup
+Le run 284 (46280906325) est confirmé annulé. Le 285 reprend intégralement ses corrections et tests, ainsi que la chaîne éprouvée de packaging du 273 : compilation, six langues, index, tests visuels, Setup Inno, installation, démarrage, désinstallation et brouillon de préversion avec SHA256. Aucun déploiement public ni modification du code fonctionnel pour ce lancement. Le test matériel des actionneurs reste nécessaire.
