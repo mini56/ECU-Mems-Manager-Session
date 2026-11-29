@@ -30,7 +30,8 @@ inline QVariantMap values(const Mems16Na::SessionEvidence &s){
     };
     word("rpm",a,1,1.0);temp("coolant_c",3);temp("intake_c",5);
     byte("map_kpa",a,7,1.0);byte("battery_v",a,8,0.1);
-    byte("throttle_deg",b,2,0.6);byte("lambda_mv",b,6,5.0);
+    if(present(b,2))add("throttle_deg",b[2],throttleDegrees(b[2],s.identifiedProfile()!=nullptr));
+    byte("lambda_mv",b,6,5.0);
     byte("idle_steps",a,18,1.0);word("coil1_us",a,23,2.0);
     if(present(a,22))add("ignition_advance_deg",a[22],ignitionDegrees(a[22]));
     if(present(b,18))add("ignition_adjustment_deg",b[18],Mems219::ignitionAdjustmentDeg(b[18]));

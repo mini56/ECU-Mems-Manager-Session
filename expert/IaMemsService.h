@@ -77,6 +77,7 @@ private:
     bool m_injectionActive=false;
     QString m_structuredFamily;
     QVariantMap m_structuredValues;
+    QVariantMap m_structuredLastNumericReceipt;
     QString m_structuredReport;
     QList<ExpertObservation> m_structuredHistory;
     qint64 m_structuredTimestamp=0;

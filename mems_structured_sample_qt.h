@@ -8,6 +8,14 @@ inline qint64 receivedAt(const QVariantMap &values,const QString &key){
 inline bool fieldFresh(const QVariantMap &values,const QString &key,qint64 now){
     return values.contains(key)&&fresh(receivedAt(values,key),now);
 }
+inline QVariantMap freshReference(const QVariantMap &values,qint64 now){
+    QVariantMap result;
+    for(auto it=values.cbegin();it!=values.cend();++it){
+        if(it.key().startsWith(QLatin1Char('_'))||!plotColumn(it.key().toStdString()))continue;
+        if(fieldFresh(values,it.key(),now))result.insert(it.key(),it.value());
+    }
+    return result;
+}
 inline qint64 latestReceived(const QVariantMap &values){
     const QVariantMap times=values.value(QStringLiteral("_received_at")).toMap();
     qint64 latest=0;

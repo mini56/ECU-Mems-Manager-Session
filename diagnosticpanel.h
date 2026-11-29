@@ -86,6 +86,7 @@ private:
 
     void rebuild(const mems_data &d);
     void rebuildStructured();
+    void appendStructuredReference(qint64 nowMs);
     bool diagnosticFresh() const;
     void refreshReferenceButtons();
     void addCheck(const QString &name, const QString &value,

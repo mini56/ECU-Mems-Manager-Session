@@ -124,5 +124,31 @@ int main(){
                 const Lamp expected=!received?Lamp::Unknown:faults?Lamp::On:complete?Lamp::Off:Lamp::Unknown;
                 CHECK(MemsPartial::structuredFaultLamp(received!=0,complete!=0,faults!=0)==expected);
             }
+    CHECK(MemsPartial::throttleDegrees(100,true)==50.0);
+    CHECK(MemsPartial::throttleDegrees(100,false)==60.0);
+    // Use the actual catalogue rather than hard-coding a vehicle identity.
+    std::size_t profileCount=0;
+    const auto *profiles=Mems16Na::catalog(profileCount);
+    CHECK(profileCount>0);
+    for(std::size_t n=0;n<profileCount;++n){
+        const auto &profile=profiles[n];
+        if(!(profile.dtc0Mask&1))continue;
+        const auto id=profile.petaId;
+        const std::vector<std::uint8_t> d0={0xD0,std::uint8_t(id>>16),std::uint8_t(id>>8),std::uint8_t(id),0};
+        std::vector<std::uint8_t> d1={0xD1};
+        d1.insert(d1.end(),profile.firmware,profile.firmware+8);
+        d1.insert(d1.end(),d0.begin()+1,d0.end());
+        evidence.reset();evidence.tx({0xD0});evidence.rx(d0);evidence.finish();
+        evidence.tx({0xD1});evidence.rx(d1);evidence.finish();
+        CHECK(evidence.identifiedProfile()==&profile);
+        raw.frame80[0]=28;raw.frame7d[0]=14;raw.frame80[13]=0;
+        CHECK(evidence.observeRawPair(raw.frame80,28,raw.frame7d,14,12400));
+        evidence.observeOrdinaryCoolantFault(0,12400);
+        raw.frame80[13]=1;
+        CHECK(evidence.observeRawPair(raw.frame80,28,raw.frame7d,14,12401));
+        evidence.observeOrdinaryCoolantFault(1,12401);
+        CHECK(evidence.coolantFaultSeenAt()==12401);
+        CHECK(!evidence.coolantFaultAtFirstSample());
+    }
     std::cout<<"MEMS_RAW_POLL_DIRECT_EVIDENCE_OK: 58322 length combinations, DTC availability and receive timestamp\n";
 }

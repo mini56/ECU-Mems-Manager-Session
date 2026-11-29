@@ -488,7 +488,12 @@ void DiagnosticPanel::captureReference()
     if(!diagnosticFresh())return;
     if (m_showing2J)
     {
-        m_2jReference=m_mems2jValues;
+        const auto reference=MemsStructuredSample::freshReference(m_mems2jValues,QDateTime::currentMSecsSinceEpoch());
+        if(reference.isEmpty()){
+            QMessageBox::information(this,I18n::text(6876),I18n::text(29048));
+            return;
+        }
+        m_2jReference=reference;
         m_2jReferenceTime=QDateTime::currentDateTime().toString(QStringLiteral("dd/MM/yyyy hh:mm:ss"));
         rebuildStructured();
         return;
@@ -645,12 +650,16 @@ void DiagnosticPanel::update2JData(const QVariantMap &values, const QStringList 
                                    const QString &family)
 {
     if(!m_showing2J||m_structuredEcuName!=family)endNaSession();
-    m_coolantConnected=true;m_coolantFresh.start();refreshCoolantTest();
     m_showing2J=true;
     m_structuredEcuName=family;
     m_haveData=true;
     m_mems2jValues=values;
     m_mems2jFaults=faults;
+    m_coolantConnected=true;m_coolantFresh.start();refreshCoolantTest();
+    if(!diagnosticFresh()){
+        invalidateCoolantTest(false);
+        return;
+    }
     refreshReferenceButtons();
     rebuildStructured();
 }
@@ -678,6 +687,7 @@ void DiagnosticPanel::rebuildStructured()
                      QStringLiteral("Bit de défaut interprété par le décodeur existant."));
         addCheck(QStringLiteral("DTC"),faults.isEmpty()?QStringLiteral("--"):QString::number(faults.size())+QStringLiteral("+"),
                  I18n::text(29048),QStringLiteral("Diagnostic incomplet : les autres défauts ne sont pas exclus."));
+        appendStructuredReference(now);
         m_report->setPlainText(buildReport());
         return;
     }
@@ -724,25 +734,33 @@ void DiagnosticPanel::rebuildStructured()
         addCheck(family==QStringLiteral("MEMS 3")?QStringLiteral("DTC MEMS 3"):QStringLiteral("Bits de défaut"),
                  family==QStringLiteral("MEMS 3")?I18n::text(2974302):QStringLiteral("Aucun bit reconnu"),
                  QStringLiteral("Information"),QStringLiteral("Cela ne prouve pas qu'aucun défaut n'existe"));
+    appendStructuredReference(now);
+    m_report->setPlainText(buildReport());
+}
+
+void DiagnosticPanel::appendStructuredReference(qint64 nowMs)
+{
+    const auto &values=m_mems2jValues;
+    const auto &family=m_structuredEcuName;
     if (!m_2jReferenceTime.isEmpty()){
         addCheck(QStringLiteral("Référence"),m_2jReferenceTime,
                  QStringLiteral("Information"),family);
         const struct {const char *key;int label;const char *unit;} fields[]={
             {"rpm",29120,"tr/min"},{"coolant_c",29121,"°C"},{"intake_c",29122,"°C"},
             {"map_kpa",29124,"kPa"},{"battery_v",29126,"V"},{"throttle_deg",29125,"°"},
-            {"throttle_mv",29151,"mV"},{"lambda_mv",29152,"mV"},{"coil1_us",29153,"µs"},{"coil2_us",29154,"µs"}};
+            {"throttle_mv",29151,"mV"},{"lambda_mv",29152,"mV"},{"coil1_us",29153,"µs"},{"coil2_us",29154,"µs"},
+            {"ignition_advance_deg",6621,"°"},{"ignition_adjustment_deg",6643,"°"}};
         for(const auto &field:fields){
             const QString key=QString::fromLatin1(field.key);
             bool a=false,b=false;
-            const double now=values.value(key).toDouble(&a),before=m_2jReference.value(key).toDouble(&b);
-            if(a&&b&&MemsStructuredSample::fresh(MemsStructuredSample::receivedAt(values,key),now))addCheck(QStringLiteral("Δ ")+I18n::text(field.label),
-                QString::number(now-before,'f',2)+QStringLiteral(" ")+QString::fromUtf8(field.unit),
-                stamp(key),I18n::text(6870).arg(m_2jReferenceTime));
+            const double measured=values.value(key).toDouble(&a),before=m_2jReference.value(key).toDouble(&b);
+            if(a&&b&&MemsStructuredSample::fieldFresh(values,key,nowMs))addCheck(QStringLiteral("Δ ")+I18n::text(field.label),
+                QString::number(measured-before,'f',2)+QStringLiteral(" ")+QString::fromUtf8(field.unit),
+                QDateTime::fromMSecsSinceEpoch(MemsStructuredSample::receivedAt(values,key)).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss")),I18n::text(6870).arg(m_2jReferenceTime));
         }
     }
-    m_report->setPlainText(buildReport());
 }
-
+ 
 void DiagnosticPanel::restoreNaChecksStyle()
 {
     if(!m_naStyleActive)return;

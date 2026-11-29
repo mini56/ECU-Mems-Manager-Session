@@ -31,6 +31,8 @@ inline bool recordedIacMinimum(const std::vector<std::uint8_t>& a,bool qualified
         (unsigned(a[19])*256u+a[20])>=50&&a[10]==0&&a[25]!=0;
 }
 inline double ignitionDegrees(unsigned raw){return double(raw)*0.5-24.0;}
+// Use the already documented family-specific scale, not a new conversion.
+inline double throttleDegrees(unsigned raw,bool qualifiedNa){return raw*(qualifiedNa?0.5:0.6);}
 struct FaultGroup {
     bool received=false;
     unsigned raw=0, confirmed=0;

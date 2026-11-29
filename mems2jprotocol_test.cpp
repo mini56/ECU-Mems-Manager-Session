@@ -83,6 +83,9 @@ int main(int argc, char **argv)
     ok &= require(!MemsStructuredSample::fieldFresh(historical,"coolant_c",11000),"cached field no longer live");
     ok &= require(!MemsStructuredSample::fieldFresh(historical,"absent",20000),"orphan timestamp not a measurement");
     ok &= require(!MemsStructuredSample::fieldFresh(historical,"rpm",9999),"future timestamp not current");
+    const auto reference=MemsStructuredSample::freshReference(historical,11000);
+    ok &= require(reference.size()==1&&reference.value("rpm").toInt()==1000,"reference excludes stale fields and orphan metadata");
+    ok &= require(MemsStructuredSample::freshReference(historical,20000).isEmpty(),"expired reference cannot be captured");
     if(ok) qInfo() << "PASS MEMS 2J frames, authentication, measurements and Mini fault flags";
     return ok?0:1;
 }

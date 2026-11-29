@@ -470,7 +470,7 @@ void IaMemsService::setConnected(bool connected)
     else {
         // A new transport session must not reuse the preceding ECU's samples.
         m_structuredFamily.clear();m_structuredValues.clear();m_structuredReport.clear();
-        m_structuredHistory.clear();m_structuredTimestamp=0;
+        m_structuredHistory.clear();m_structuredLastNumericReceipt.clear();m_structuredTimestamp=0;
         m_injectionHistory.clear();
         m_history.clear();
         m_engine.clearSamples();
@@ -617,7 +617,7 @@ void IaMemsService::clearPartialDiagnostic()
 {
     if(!m_structuredFamily.endsWith(QStringLiteral("80/7D")))return;
     m_structuredFamily.clear();m_structuredValues.clear();m_structuredReport.clear();
-    m_structuredHistory.clear();m_structuredTimestamp=0;
+    m_structuredHistory.clear();m_structuredLastNumericReceipt.clear();m_structuredTimestamp=0;
     m_history.clear();m_engine.clearSamples();m_lastAnalysis=ExpertAnalysisResult();
     m_context=ExpertContext();m_engine.setContext(m_context);
     emit statusChanged();
@@ -629,7 +629,7 @@ void IaMemsService::setStructuredDiagnostic(const QString &family,const QVariant
     if(!partial&&family!=QStringLiteral("MEMS 2J")&&family!=QStringLiteral("MEMS 3"))return;
     clearNaDiagnostic();
     if(m_structuredFamily!=family){
-        m_structuredHistory.clear();
+        m_structuredHistory.clear();m_structuredLastNumericReceipt.clear();
         m_structuredValues.clear();m_structuredReport.clear();m_structuredTimestamp=0;
         m_history.clear();m_engine.clearSamples();m_lastAnalysis=ExpertAnalysisResult();
         m_structuredFamily=family;
@@ -638,7 +638,6 @@ void IaMemsService::setStructuredDiagnostic(const QString &family,const QVariant
             family==QStringLiteral("MEMS 2J")?QStringLiteral("2J"):QStringLiteral("3");
         setContext(context);
     }
-    const QVariantMap previousTimes=m_structuredValues.value(QStringLiteral("_received_at")).toMap();
     const QVariantMap times=values.value(QStringLiteral("_received_at")).toMap();
     m_structuredValues=values;m_structuredReport=report;
     m_structuredTimestamp=MemsStructuredSample::latestReceived(values);
@@ -647,9 +646,13 @@ void IaMemsService::setStructuredDiagnostic(const QString &family,const QVariant
         if(it.key().startsWith(QLatin1Char('_')))continue;
         // Packet text and reception metadata are not physical measurements.
         if(!MemsStructuredSample::plotColumn(it.key().toStdString()))continue;
-        if(!times.contains(it.key())||times.value(it.key())==previousTimes.value(it.key()))continue;
+        const qint64 received=times.value(it.key()).toLongLong();
+        if(!MemsStructuredSample::newReceipt(received,m_structuredLastNumericReceipt.value(it.key()).toLongLong()))continue;
         bool ok=false;const double value=it.value().toDouble(&ok);
-        if(ok)sample.values.insert(it.key(),value);
+        if(ok&&std::isfinite(value)){
+            sample.values.insert(it.key(),value);
+            m_structuredLastNumericReceipt.insert(it.key(),received);
+        }
     }
     if(!sample.values.isEmpty()){
         m_structuredHistory.append(sample);
