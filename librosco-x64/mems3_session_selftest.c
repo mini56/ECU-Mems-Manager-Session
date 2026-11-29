@@ -36,6 +36,7 @@ typedef struct {
     bool pending_first;
     bool pending_used;
     bool negative_faults;
+    bool partial_faults;
     bool negative_rpm;
     bool negative_clear;
     bool wrong_key;
@@ -204,13 +205,15 @@ static BOOL WINAPI FakeWriteFile(HANDLE h,LPCVOID bytes,DWORD n,
     }
     if (cmd_n==4 && cmd[0]==0x18) {
         const uint8_t raw_faults[]={0x58,0,0x12,0x32,0x61};
+        const uint8_t partial[]={0x58,0,0x12,0x32,0x61,0x06,0x50};
         const uint8_t denied[]={0x7F,0x18,0x31}, pending[]={0x7F,0x18,0x78};
         if(g.pending_first && !g.pending_used) {
             g.pending_used=true;
             if(!push_reply(pending,sizeof(pending)))return FALSE;
         }
-        return g.negative_faults ? push_reply(denied,sizeof(denied)) :
-                                   push_reply(raw_faults,sizeof(raw_faults));
+        if(g.negative_faults)return push_reply(denied,sizeof(denied));
+        if(g.partial_faults)return push_reply(partial,sizeof(partial));
+        return push_reply(raw_faults,sizeof(raw_faults));
     }
     if (cmd_n==2 && cmd[0]==0x21) {
         uint8_t reply[]={0x61,0,0x27,0x10,0,0,0,0,0x01,0xF4,0x0B,0xB8};
@@ -334,6 +337,16 @@ int main(void)
     CHECK(decoded.count==3 && decoded.metrics[2].value==3000);
     CHECK(mems_manager_mems3_read_faults(s,raw,sizeof(raw),&length));
     CHECK(length==5 && raw[0]==0x58 && raw[4]==0x61);
+    g.partial_faults=true;
+    CHECK(mems_manager_mems3_read_faults(s,raw,sizeof(raw),&length));
+    CHECK(length==7&&raw[5]==0x06&&raw[6]==0x50);
+    {
+        uint16_t code=0;uint8_t state=0;
+        CHECK(mems3_fault_count(raw,length)==1);
+        CHECK(mems3_fault_at(raw,length,0,&code,&state)&&code==0x1232&&state==0x61);
+        CHECK(!mems3_fault_at(raw,length,1,&code,&state));
+    }
+    g.partial_faults=false;
     CHECK(mems_manager_mems3_clear_faults(s) && g.clear_count==1);
     CHECK(mems_manager_mems3_keepalive(s));
     CHECK(mems_manager_mems3_last_transaction(s,&result,&neg,&timing));

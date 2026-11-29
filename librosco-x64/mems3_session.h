@@ -59,7 +59,10 @@ ROSCO_API bool mems_manager_mems3_read_measurement(
     uint8_t *raw_payload, size_t capacity, size_t *raw_size,
     mems_codec_measurements *metrics);
 
-/* Read 18 00 00 00 / 58; raw payload for existing DTC codec. */
+/* Read 18 00 00 00 / 58. Preserve the entire positive raw payload,
+ * including any incomplete trailing record. True means a raw response,
+ * NOT that the DTC list is complete. Complete triples start at offset 2;
+ * a nonzero (raw_size-2)%3 means the list must not be called complete. */
 ROSCO_API bool mems_manager_mems3_read_faults(
     mems_manager_mems3_session *session, uint8_t *raw_payload,
     size_t capacity, size_t *raw_size);

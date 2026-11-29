@@ -477,7 +477,10 @@ bool mems_manager_mems3_read_faults(
     }
     uint8_t response[MEMS_CODEC_MAX_PAYLOAD];size_t n=0;
     if (!exchange(s,cmd,sizeof(cmd),positive,sizeof(positive),450u,response,sizeof(response),&n)) return false;
-    if (n<2 || (n-2)%3!=0) {
+    /* Manager retains the raw positive response even if a trailing
+     * incomplete DTC record is present. Preserve it here as well.
+     * A successful read does not establish completeness of the DTC list. */
+    if (n<2) {
         set_result(s,MEMS_MANAGER_3_PROTOCOL_FAILURE,0,s->last_duration);return false;
     }
     if (capacity<n) {set_result(s,MEMS_MANAGER_3_INVALID_ARGUMENT,0,s->last_duration);return false;}

@@ -289,7 +289,7 @@ bool mems_manager_auto_read_faults(mems_manager_auto_session *s,uint8_t *raw,siz
     ok=s->j2?mems_manager_mems2j_read_faults(s->j2,tmp,sizeof(tmp),&n):
         mems_manager_mems3_read_faults(s->m3,tmp,sizeof(tmp),&n);
     const bool invalid_payload=ok && (n<2 || n>sizeof(tmp) || (s->j2 && (tmp[0]!=0x61 || tmp[1]!=0x19)) ||
-              (s->m3 && (tmp[0]!=0x58 || (n-2)%3!=0)));
+              (s->m3 && tmp[0]!=0x58));
     if(!finish_operation(s,ok&&!invalid_payload,!invalid_payload,start)) {
         if(invalid_payload && s->last.status!=MEMS_MANAGER_TRANSPORT_CANCELLED)
             s->last.status=MEMS_MANAGER_TRANSPORT_NATIVE_FAILURE;

@@ -108,7 +108,13 @@ int main(void)
         CHECK(mems3_fault_at(faults,sizeof(faults),1,&code,&state));
         CHECK(code==0x0650 && state==0x20);
         CHECK(!mems3_fault_at(faults,sizeof(faults),2,&code,&state));
-        CHECK(mems3_fault_count(faults,sizeof(faults)-1)==0);
+        /* A partial final record does not erase a complete preceding DTC. */
+        CHECK(mems3_fault_count(faults,sizeof(faults)-1)==1);
+        CHECK(mems3_fault_at(faults,sizeof(faults)-1,0,&code,&state));
+        CHECK(code==0x1232 && state==0x61);
+        CHECK(!mems3_fault_at(faults,sizeof(faults)-1,1,&code,&state));
+        CHECK(mems3_fault_count(faults,4)==0);
+        CHECK(!mems3_fault_at(faults,4,0,&code,&state));
     }
     {
         const uint8_t fault_present[] = {0xC4,0x33,0x15,0x0A,0xE9};

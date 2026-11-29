@@ -51,7 +51,7 @@ static bool fake3(const char *p,mems_manager_mems3_session **s,
     *s=(mems_manager_mems3_session*)(uintptr_t)4;++g.live;return true;
 }
 static mems_manager_auto_session *active;
-static bool cancel_in_read,fail_read,close_in_read,bad_measurement;
+static bool cancel_in_read,fail_read,close_in_read,bad_measurement,partial_faults;
 static bool fake_legacy_read(mems_info *i,mems_data *data){
     (void)i;memset(data,0,sizeof(*data));data->engine_rpm=1234;
     if(close_in_read)mems_manager_disconnect_auto(active);
@@ -81,7 +81,11 @@ static bool fake2_fault(mems_manager_mems2j_session *s,uint8_t *raw,size_t cap,s
     return fake2_measure(s,0x19,raw,cap,n,NULL);
 }
 static bool fake3_fault(mems_manager_mems3_session *s,uint8_t *raw,size_t cap,size_t *n){
-    (void)s;CHECK(cap>=2);raw[0]=0x58;raw[1]=0;*n=2;return !fail_read;
+    (void)s;
+    const uint8_t partial[]={0x58,0,0x12,0x32,0x61,0x06,0x50};
+    size_t count=partial_faults?sizeof(partial):2;
+    if(cap<count)return false;
+    memcpy(raw,partial,count);*n=count;return !fail_read;
 }
 static bool fake2_keep(mems_manager_mems2j_session *s){(void)s;return true;}
 static bool fake3_keep(mems_manager_mems3_session *s){(void)s;return true;}
@@ -159,6 +163,13 @@ int main(void){
     CHECK(mems_manager_auto_connect(NULL,&s,cancel,NULL,NULL,&r));
     CHECK(g.n==7&&g.logs[0]==101&&g.logs[1]==120&&g.logs[2]==130&&g.logs[3]==119&&g.logs[4]==201&&g.logs[5]==220&&g.logs[6]==230);
     CHECK(mems_manager_get_session_identity(s,&id)&&!id.has_d0_id&&id.family==30);
+    {
+        uint8_t raw[96];size_t n=0;
+        partial_faults=true;
+        CHECK(mems_manager_auto_read_faults(s,raw,sizeof(raw),&n));
+        CHECK(n==7&&raw[0]==0x58&&raw[5]==0x06&&raw[6]==0x50);
+        partial_faults=false;
+    }
     CHECK(mems_manager_get_session_capabilities(s)&MEMS_MANAGER_AUTO_CAP_WIRE_TRACE);
     mems_manager_disconnect_auto(s);s=NULL;CHECK(!g.live);
     reset();g.kline=true;g.success_family=20;g.success_port=1;

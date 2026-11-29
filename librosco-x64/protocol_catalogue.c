@@ -290,9 +290,9 @@ bool mems3_decode_measurement(uint8_t id,const uint8_t* p,size_t n,mems_codec_me
 }
 size_t mems3_fault_count(const uint8_t* payload,size_t length)
 {
-    if (!payload || length < 2 || length>MEMS_CODEC_MAX_PAYLOAD || payload[0] != 0x58 ||
-        (length-2)%3 != 0)
+    if (!payload || length < 2 || length>MEMS_CODEC_MAX_PAYLOAD || payload[0] != 0x58)
         return 0;
+    /* Count only complete records, preserving those before a partial tail. */
     return (length-2)/3;
 }
 bool mems3_fault_at(const uint8_t* payload,size_t length,

@@ -87,6 +87,10 @@ MEMS_CODEC_API mems_codec_response mems3_response_status(
     uint8_t positive_service,uint8_t expected_id);
 MEMS_CODEC_API bool mems3_decode_measurement(uint8_t id,const uint8_t* payload,
                                             size_t length,mems_codec_measurements* output);
+/* Number of complete DTC triples in a positive 58 response.
+ * A partial trailing record is not counted; earlier complete records remain
+ * available. Zero alone does not prove a fault-free ECU: the caller must
+ * verify the raw response header, length and (length-2)%3==0 separately. */
 MEMS_CODEC_API size_t mems3_fault_count(const uint8_t* payload,size_t length);
 MEMS_CODEC_API bool mems3_fault_at(const uint8_t* payload,size_t length,
                                  size_t index,uint16_t* code,uint8_t* state);

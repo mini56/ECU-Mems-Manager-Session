@@ -64,6 +64,8 @@ ROSCO_API void mems_manager_disconnect_auto(mems_manager_auto_session *session);
  * All except cancel_current run on its owner thread. Output is only
  * committed on success. Legacy output uses existing ROSCO ABI/units.
  * DTC for 1.x/1.9 is carried in mems_data; framed DTC uses raw payload.
+ * For 3, partial DTC tails are preserved; a successful read is not proof
+ * of a complete list. For 2J, variant-specific completeness is separate.
  * Framed calls require capacity >= MEMS_CODEC_MAX_PAYLOAD (96 bytes).
  */
 ROSCO_API bool mems_manager_auto_read_legacy(mems_manager_auto_session *s,mems_data *data);
