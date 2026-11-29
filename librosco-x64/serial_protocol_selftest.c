@@ -22,6 +22,7 @@ typedef struct {
     bool bad_echo;
     bool no_reply;
     bool fail_partial_write;
+    bool fail_partial_read;
     bool short_frame_7d;
     uint8_t init_status;
     bool iac_stuck;
@@ -75,7 +76,7 @@ static BOOL WINAPI FakeReadFile(HANDLE h, LPVOID dest, DWORD requested,
         memcpy(dest, g.receive + g.receive_index, n);
     g.receive_index += n;
     *actual = (DWORD)n;
-    return TRUE;
+    return g.fail_partial_read ? FALSE : TRUE;
 }
 static BOOL WINAPI FakeWriteFile(HANDLE h, LPCVOID data, DWORD length,
                                  LPDWORD actual, LPOVERLAPPED asynchronous)
@@ -294,6 +295,20 @@ int main(void)
         CHECK(mems_write_serial(&info,bytes,2)==-1);
         mems_internal_trace_end(&scope);
         CHECK(g.sent_count==1&&trace_tx_n==1&&trace_tx[0]==0xCA&&g.lock_depth==0);
+    }
+    mock_reset();
+    {
+        uint8_t bytes[4]={0};
+        const uint8_t incoming[]={0x11,0x22};
+        mems_internal_trace_scope scope;
+        trace_tx_n=trace_rx_n=0;
+        append_receive(incoming,sizeof(incoming));
+        g.fail_partial_read=true;
+        mems_internal_trace_begin(&scope,&info,observe_trace,NULL);
+        CHECK(mems_read_serial(&info,bytes,sizeof(bytes))==0);
+        mems_internal_trace_end(&scope);
+        CHECK(trace_rx_n==sizeof(incoming)&&memcmp(trace_rx,incoming,sizeof(incoming))==0);
+        CHECK(g.receive_index==sizeof(incoming)&&g.lock_depth==0);
     }
     mock_reset();
     CHECK(mems_init_link(&info, id));
