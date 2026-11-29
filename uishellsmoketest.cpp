@@ -221,7 +221,7 @@ bool verifyInstrumentLayout224(MainWindow &window)
             if(!raw||!qobject_cast<QLabel*>(raw->widget()))continue;
             auto *item=grid->itemAtPosition(row,3);
             auto *value=item?qobject_cast<QLabel*>(item->widget()):nullptr;
-            require(value&&!value->isHidden()&&!value->text().trimmed().isEmpty()&&!value->text().startsWith(QStringLiteral("--")),QStringLiteral("Raw interpretation empty: ")+QString::fromLatin1(name)+QStringLiteral(" row ")+QString::number(row));
+            require(value&&!value->isHidden()&&value->text()==QStringLiteral("--"),QStringLiteral("Offline raw interpretation must be --: ")+QString::fromLatin1(name)+QStringLiteral(" row ")+QString::number(row));
         }
     }
     // Offline-only: disconnect just the outgoing ECU command signals while
@@ -349,7 +349,7 @@ bool verifyApprovedVisualRules(MainWindow &window)
     }
     for(const char *name:{"r_7D_0E","r_7D_10","r_7D_11","r_7D_16"}){
         auto *label=window.findChild<QLabel*>(QString::fromLatin1(name));
-        ok=check(label&&label->text()==I18n::text(29082),name)&&ok;
+        ok=check(label&&label->text()==QStringLiteral("--"),name)&&ok;
     }
     if(ok)logSmoke(QStringLiteral("MEMS16NA_RAW_OFFLINE_HELP_AND_LABELS_PASS"));
 
@@ -374,6 +374,13 @@ bool verifyApprovedVisualRules(MainWindow &window)
                     .arg(header->font().weight()).arg(header->font().bold()));
             ok=check(validHeader,"Measurement header typography changed") && ok;
             ok=check(table->columnCount()==4,"Measurement column count changed") && ok;
+            for(int row=0;row<table->rowCount();++row){
+                if(table->isRowHidden(row)||!table->item(row,0)||table->item(row,0)->text().isEmpty())continue;
+                for(int col:{2,3}){
+                    const auto *value=table->item(row,col);
+                    ok=check(value&&value->text()==QStringLiteral("--"),"Offline measurement must be --")&&ok;
+                }
+            }
         }
     }
 

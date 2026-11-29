@@ -1253,10 +1253,17 @@ static void completeRawCalculatedRows(QGridLayout *grid,QHash<QLabel*,QLabel*> &
     }
     const bool absent=noFrame||frameMissing||received.isEmpty()||received.startsWith(QStringLiteral("--"));
     const QString value=result->text().trimmed();
-    if(noFrame||frameMissing)raw->setText(QStringLiteral("--"));
-    // Preserve a decoded value or a documented non-use status; do not
-    // convert a missing byte into a numeric zero.
-    const bool documentedUnused=value==I18n::text(29001)||value==I18n::text(29082);
+    if(noFrame){
+      raw->setText(QStringLiteral("--"));
+      result->setText(QStringLiteral("--"));
+      result->setToolTip(QStringLiteral("--"));
+      result->show();
+      continue;
+    }
+    if(frameMissing)raw->setText(QStringLiteral("--"));
+    // Preserve a decoded value or confirmed firmware-specific non-use.
+    // No reference-only assumption is displayed as a live result.
+    const bool documentedUnused=value==I18n::text(29001);
     if((absent&&!documentedUnused)||result->isHidden()||value.isEmpty()||
        value.startsWith(QStringLiteral("--"))||value==unknown||value==missing||
        value==I18n::text(29002)||value==I18n::text(29048))
@@ -3401,11 +3408,6 @@ void MainWindow::showNaPages(const Mems16Na::SessionEvidence &na,bool documentat
           label->setText(QStringLiteral("--"));
       }
     }
-    // The calculated column can state documentary non-use, but the received
-    // byte remains blank and this is never a live no-fault claim.
-    for(const auto &r:groups)
-      if(Mems16Na::documentedUnusedDtc(r.group)&&r.result)
-        r.result->setText(I18n::text(29082));
     for(QGridLayout *grid:{m_ui->HF_table,m_ui->HF_table_2})completeRawCalculatedRows(grid,m_naExtraValues,true);
     return; // no diagnosis or change of settings while disconnected
   }
