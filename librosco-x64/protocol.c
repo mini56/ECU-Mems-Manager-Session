@@ -265,6 +265,11 @@ bool mems_move_iac_kline19(mems_info* info, uint8_t desired_pos,
             if (current == desired_pos) { ok = true; break; }
             if (!mems_command_kline19(info, opening ? MEMS_OpenIAC : MEMS_CloseIAC, local_echo, &current))
                 break;
+            // A repeated position in the step reply is not proof that the
+            // counted position has stalled. Read FB once before deciding.
+            // Never send another step unless the readback proves progress.
+            if (current == previous && !mems_command_kline19(info, MEMS_GetIACPosition, local_echo, &current))
+                break;
             if (current == desired_pos) { ok = true; break; }
             if ((opening && (current <= previous || current > desired_pos)) ||
                 (!opening && (current >= previous || current < desired_pos)))
@@ -368,6 +373,11 @@ bool mems_move_iac(mems_info* info, uint8_t desired_pos)
             bool opening = desired_pos > current;
             if (current == desired_pos) { ok = true; break; }
             if (!mems_test_actuator(info, opening ? MEMS_OpenIAC : MEMS_CloseIAC, &current))
+                break;
+            // A repeated position in the step reply is not proof that the
+            // counted position has stalled. Read FB once before deciding.
+            // Never send another step unless the readback proves progress.
+            if (current == previous && !mems_read_iac_position(info, &current))
                 break;
             if (current == desired_pos) { ok = true; break; }
             if ((opening && (current <= previous || current > desired_pos)) ||

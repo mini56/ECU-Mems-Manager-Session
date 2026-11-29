@@ -25,6 +25,7 @@ typedef struct {
     bool short_frame_7d;
     uint8_t init_status;
     bool iac_stuck;
+    bool iac_stale_reply;
     bool iac_reverse;
     bool extended_frames;
     bool complete_short_frames;
@@ -129,11 +130,17 @@ static BOOL WINAPI FakeWriteFile(HANDLE h, LPCVOID data, DWORD length,
             if(g.extended_frames)append_byte(0xC3);
             break;
         case 0xFB: append_byte(g.iac_position); break;
-        case 0xFD: if(g.iac_reverse && g.iac_position) --g.iac_position;
-                   else if (!g.iac_stuck && g.iac_position < IAC_MAXIMUM) ++g.iac_position;
-                   append_byte(g.iac_position); break;
-        case 0xFE: if (g.iac_position) --g.iac_position;
-                   append_byte(g.iac_position); break;
+        case 0xFD: {
+            uint8_t previous=g.iac_position;
+            if(g.iac_reverse && g.iac_position) --g.iac_position;
+            else if (!g.iac_stuck && g.iac_position < IAC_MAXIMUM) ++g.iac_position;
+            append_byte(g.iac_stale_reply?previous:g.iac_position); break;
+        }
+        case 0xFE: {
+            uint8_t previous=g.iac_position;
+            if (g.iac_position) --g.iac_position;
+            append_byte(g.iac_stale_reply?previous:g.iac_position); break;
+        }
         default: append_byte(0x55); break;
         }
     }
@@ -465,7 +472,19 @@ int main(void)
         CHECK(mems_move_iac_kline19(&info,180,true)&&g.sent_count==2&&g.sent[0]==0xFB&&g.sent[1]==0xFE&&g.iac_position==180);
         mock_reset();CHECK(!mems_test_actuator(&info,(actuator_cmd)0x100,&reply)&&g.sent_count==0);
         mock_reset();CHECK(!mems_manager_family_actuator(&info,MEMS_MANAGER_FAMILY_19,(actuator_cmd)0x100,false,&reply)&&g.sent_count==0);
-        mock_reset();g.iac_stuck=true;CHECK(!mems_move_iac(&info,11)&&g.sent_count==2);
+        mock_reset();g.iac_stuck=true;
+        CHECK(!mems_move_iac(&info,11)&&g.sent_count==3&&g.sent[2]==0xFB);
+        for(unsigned mode=0;mode<3;++mode){
+            mock_reset();g.iac_stale_reply=true;g.local_echo=mode==2;
+            CHECK(mode?mems_move_iac_kline19(&info,11,g.local_echo):mems_move_iac(&info,11));
+            CHECK(g.iac_position==11&&g.sent_count==3&&g.sent[0]==0xFB&&g.sent[1]==0xFD&&g.sent[2]==0xFB);
+            mock_reset();g.iac_stale_reply=true;g.local_echo=mode==2;
+            CHECK(mode?mems_move_iac_kline19(&info,8,g.local_echo):mems_move_iac(&info,8));
+            CHECK(g.iac_position==8&&g.sent_count==5&&g.sent[1]==0xFE&&g.sent[2]==0xFB&&g.sent[3]==0xFE&&g.sent[4]==0xFB);
+            mock_reset();g.iac_stuck=true;g.local_echo=mode==2;
+            CHECK(!(mode?mems_move_iac_kline19(&info,11,g.local_echo):mems_move_iac(&info,11)));
+            CHECK(g.iac_position==10&&g.sent_count==3&&g.sent[2]==0xFB&&g.lock_depth==0);
+        }
         mock_reset();g.iac_reverse=true;CHECK(!mems_move_iac_kline19(&info,11,false)&&g.sent_count==2);
         mock_reset();g.lock_result=WAIT_FAILED;
         CHECK(!mems_send_command(&info,0xFB)&&g.sent_count==0&&g.lock_depth==0);
