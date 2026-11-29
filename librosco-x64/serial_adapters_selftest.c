@@ -19,6 +19,22 @@ int main(void)
         CHECK(valid_dos_names(empty,1));
         CHECK(!valid_dos_names(NULL,1)&&!valid_dos_names(valid,0));
     }
+    {
+        wchar_t bad_surrogate[]={L'C',L'O',L'M',L'3',0xd800,0};
+        wchar_t long_name[65];
+        for(size_t i=0;i<64;++i)long_name[i]=L' ';
+        wmemcpy(long_name,L"COM3",4);long_name[63]=L'X';long_name[64]=0;
+        CHECK(normalize_wide_port(L" \\\\.\\com010 ",port)&&strcmp(port,"COM10")==0);
+        CHECK(normalize_wide_port(L"COM65535",port)&&strcmp(port,"COM65535")==0);
+        CHECK(!normalize_wide_port(L"COM65536",port));
+        CHECK(!normalize_wide_port(L"COM0",port));
+        CHECK(!normalize_wide_port(L"COM4x",port));
+        CHECK(!normalize_wide_port(L"COM3\u00e9",port));
+        CHECK(!normalize_wide_port(bad_surrogate,port));
+        CHECK(!normalize_wide_port(long_name,port));
+        CHECK(!normalize_wide_port(NULL,port));
+        CHECK(!normalize_wide_port(L"",port));
+    }
     CHECK(!normalize("COM0",port));CHECK(!normalize("COM65536",port));
     CHECK(!normalize("COM4x",port));CHECK(!normalize("LPT1",port));
     CHECK(!normalize("COM",port));CHECK(!normalize(NULL,port));
