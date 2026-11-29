@@ -86,6 +86,17 @@ int main(int argc, char **argv)
     const auto reference=MemsStructuredSample::freshReference(historical,11000);
     ok &= require(reference.size()==1&&reference.value("rpm").toInt()==1000,"reference excludes stale fields and orphan metadata");
     ok &= require(MemsStructuredSample::freshReference(historical,20000).isEmpty(),"expired reference cannot be captured");
+    QVariantMap dtc,dtcTimes;
+    dtc.insert("faults_raw",QStringLiteral("61 19"));
+    dtc.insert("_faults_current",true);
+    dtcTimes.insert("faults_raw",10000);
+    dtc.insert("_received_at",dtcTimes);
+    ok &= require(MemsStructuredSample::currentFaultRead(dtc,13000),"fault read at freshness boundary");
+    ok &= require(!MemsStructuredSample::currentFaultRead(dtc,13001),"expired fault read is not current");
+    dtc.insert("_faults_current",false);
+    ok &= require(!MemsStructuredSample::currentFaultRead(dtc,10001),"failed recent fault request is not current");
+    dtc.remove("faults_raw");dtc.insert("_faults_current",true);
+    ok &= require(!MemsStructuredSample::currentFaultRead(dtc,10001),"fault timestamp alone is not a reply");
     if(ok) qInfo() << "PASS MEMS 2J frames, authentication, measurements and Mini fault flags";
     return ok?0:1;
 }

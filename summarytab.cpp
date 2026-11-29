@@ -648,7 +648,7 @@ void SummaryTab::update2JData(const QVariantMap &values, const QString &family)
     if (key==QStringLiteral("faults_raw"))
     {
       const QString raw=values.value(key).toString();
-      setValue(globalRow,raw,values.value(QStringLiteral("_faults_current")).toBool()?I18n::text(29113):I18n::text(2974001));
+      setValue(globalRow,raw,MemsStructuredSample::currentFaultRead(values,QDateTime::currentMSecsSinceEpoch())?I18n::text(29113):I18n::text(2974001));
       table->item(row,2)->setToolTip(raw);
     }
     else if(rawOnly)

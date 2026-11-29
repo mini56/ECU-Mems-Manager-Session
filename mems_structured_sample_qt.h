@@ -8,6 +8,10 @@ inline qint64 receivedAt(const QVariantMap &values,const QString &key){
 inline bool fieldFresh(const QVariantMap &values,const QString &key,qint64 now){
     return values.contains(key)&&fresh(receivedAt(values,key),now);
 }
+inline bool currentFaultRead(const QVariantMap &values,qint64 now){
+    return values.value(QStringLiteral("_faults_current")).toBool()&&
+        fieldFresh(values,QStringLiteral("faults_raw"),now);
+}
 inline QVariantMap freshReference(const QVariantMap &values,qint64 now){
     QVariantMap result;
     for(auto it=values.cbegin();it!=values.cend();++it){

@@ -549,12 +549,13 @@ QString DiagnosticPanel::buildReport() const
             for(int col=0;col<4;++col)if(m_checks->item(row,col))fields<<m_checks->item(row,col)->text();
             report<<fields.join(QStringLiteral(" | "));
         }
-        const bool complete=m_mems2jValues.value(QStringLiteral("_faults_complete")).toBool();
+        const bool current=MemsStructuredSample::currentFaultRead(m_mems2jValues,QDateTime::currentMSecsSinceEpoch());
+        const bool complete=!partial&&current&&m_mems2jValues.value(QStringLiteral("_faults_complete")).toBool();
         if (!complete)report<<I18n::text(29048);
         if (complete && m_mems2jFaults.isEmpty())
             report << (m_structuredEcuName==QStringLiteral("MEMS 3")?I18n::text(2974302):QStringLiteral("Aucun bit reconnu dans la cartographie Mini MPi."));
         else if(!m_mems2jFaults.isEmpty()){
-            if(!partial&&!m_mems2jValues.value(QStringLiteral("_faults_current")).toBool())
+            if(!partial&&!current)
                 report<<I18n::text(2974001);
             report << m_mems2jFaults;
         }
@@ -691,7 +692,7 @@ void DiagnosticPanel::rebuildStructured()
         m_report->setPlainText(buildReport());
         return;
     }
-    const bool currentFaultRead=values.value(QStringLiteral("_faults_current")).toBool();
+    const bool currentFaultRead=MemsStructuredSample::currentFaultRead(values,now);
     m_score->setText(QStringLiteral("%1 : %2")
          .arg(family==QStringLiteral("MEMS 3")?QStringLiteral("Codes DTC"):
                   QStringLiteral("Bits interprétés"))
@@ -728,7 +729,7 @@ void DiagnosticPanel::rebuildStructured()
         addCheck(family==QStringLiteral("MEMS 3")?QStringLiteral("DTC MEMS 3"):
                  QStringLiteral("Bit MEMS 2J"),fault,
                  currentFaultRead?QStringLiteral("Signalé"):I18n::text(2974001),QStringLiteral("État et montage capteur à vérifier selon variante"));
-    if(!values.value(QStringLiteral("_faults_complete")).toBool())
+    if(!currentFaultRead||!values.value(QStringLiteral("_faults_complete")).toBool())
         addCheck(QStringLiteral("DTC"),QStringLiteral("--"),I18n::text(6849),I18n::text(29048));
     else if (faults.isEmpty())
         addCheck(family==QStringLiteral("MEMS 3")?QStringLiteral("DTC MEMS 3"):QStringLiteral("Bits de défaut"),

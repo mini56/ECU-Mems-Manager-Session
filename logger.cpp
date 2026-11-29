@@ -5,6 +5,7 @@
 #include "logger.h"
 #include "mems16na_log_schema.h"
 #include "mems_partial_values.h"
+#include "mems_structured_sample_qt.h"
 #include <QFileInfo>
 
 /**
@@ -127,15 +128,15 @@ bool Logger::openStructuredSegment(const QString &family)
 bool Logger::logStructuredData(const QVariantMap &values,const QString &family)
 {
     if(!m_recording)return true;
+    const qint64 received=MemsStructuredSample::latestReceived(values);
+    if(received<=0)return true; // No received data: do not invent a log row.
     if(!m_logFile.isOpen()||m_structuredFamily!=family){
         m_logFileStream.flush();m_logFile.close();m_forceUnique=true;
         if(!openStructuredSegment(family)){closeLog();return false;}
     }
     const QStringList keys=structuredLogKeys(family);
     const QVariantMap times=values.value(QStringLiteral("_received_at")).toMap();
-    const qint64 received=values.value(QStringLiteral("_sample_received_at")).toLongLong();
-    const auto now=family.endsWith(QStringLiteral("_PARTIAL"))&&received>0
-        ?QDateTime::fromMSecsSinceEpoch(received):QDateTime::currentDateTime();
+    const auto now=QDateTime::fromMSecsSinceEpoch(received);
     m_logFileStream<<now.toOffsetFromUtc(now.offsetFromUtc()).toString(Qt::ISODateWithMs);
     for(const auto &key:keys)m_logFileStream<<","<<values.value(key).toString();
     for(const auto &key:keys)m_logFileStream<<","<<times.value(key).toString();
@@ -318,21 +319,22 @@ bool Logger::logData(const mems_data *data,const Mems16Na::SessionEvidence &na)
     m_logFileStream.flush();m_logFile.close();m_forceUnique=true;
     if(!openSegment(na)){closeLog();return false;}
   }
+  const qint64 received=na.rawPairReceivedAt();
+  const auto now=received>0?QDateTime::fromMSecsSinceEpoch(received):QDateTime::currentDateTime();
   if(!firmware.isEmpty()) {
-    const auto now=QDateTime::currentDateTime();
     const auto fields=Mems16Na::LogV2::fields(na,now.toOffsetFromUtc(now.offsetFromUtc()).toString(Qt::ISODateWithMs).toStdString());
     m_logFileStream<<now.toString(QStringLiteral("hh:mm:ss.zzz"))
       <<QString::fromStdString(Mems16Na::LogV2::csv(fields,false))<<endl;
-  } else writeLegacyRow(data);
+  } else writeLegacyRow(data,now.toString(QStringLiteral("hh:mm:ss")));
   if(m_logFileStream.status()!=QTextStream::Ok||!m_logFile.flush()) {closeLog();return false;}
   return true;
 }
 
-void Logger::writeLegacyRow(const mems_data *data)
+void Logger::writeLegacyRow(const mems_data *data,const QString &timestamp)
 {
   if (m_logFile.isOpen() && (m_logFileStream.status() == QTextStream::Ok))
       {
-        m_logFileStream << QDateTime::currentDateTime().toString("hh:mm:ss") << "," <<
+        m_logFileStream << timestamp << "," <<
       data->engine_rpm << "," <<
 /*    convertTemp(data->coolant_temp) << "," <<
       convertTemp(data->ambient_temp)<< "," <<

@@ -1320,7 +1320,7 @@ void MainWindow::onDataReady()
       double c=values.value(QStringLiteral("intake_c")).toDouble();
       m_ui->m_airTempGauge->setValue(m_options->getTemperatureUnits()==Fahrenheit ? c*1.8+32.0 : c);
     }
-    if(current(QStringLiteral("faults_raw"))&&values.value(QStringLiteral("_faults_current")).toBool()){
+    if(MemsStructuredSample::currentFaultRead(values,now)){
       QSet<QString> currentFaults;
       for(const auto &fault:faults)currentFaults.insert(fault);
       if(m_previousStructuredFaultsValid&&!(currentFaults-m_previousStructuredFaults).isEmpty()){
@@ -1460,6 +1460,7 @@ void MainWindow::onDataReady()
     labelValue(m_ui->r_7D_12,"ignition_adjustment_deg",QStringLiteral(" °"),1);
     const bool testAllowed=a.size()>25&&a[25]==0;
     if(testAllowed!=m_actuatorTestsEnabled)setActuatorTestsEnabled(testAllowed);
+    if(!testAllowed)setActuatorsOffEnabled(false);
     setAdjustmentsEnabled(true);
     m_summaryTab->update2JData(values,family);
     if(m_diagnosticPanel)m_diagnosticPanel->update2JData(values,values.value(QStringLiteral("_confirmed_faults")).toStringList(),family);
@@ -2789,7 +2790,7 @@ void MainWindow::onFaultCodeClearComplete()
     m_previousStructuredFaults.clear();
     m_previousStructuredFaultsValid=false;
     setPartialLamp(m_ui->m_engine_error,MemsPartial::structuredFaultLamp(
-        values.contains(QStringLiteral("faults_raw"))&&values.value(QStringLiteral("_faults_current")).toBool(),
+        MemsStructuredSample::currentFaultRead(values,QDateTime::currentMSecsSinceEpoch()),
         values.value(QStringLiteral("_faults_complete")).toBool(),!faults.isEmpty()));
     QMessageBox::information(this,I18n::text(7064),
         QStringLiteral("Commande d'effacement acceptée. Le résultat doit être confirmé par une nouvelle lecture des défauts."),QMessageBox::Ok);
