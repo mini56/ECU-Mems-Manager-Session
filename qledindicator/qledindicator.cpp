@@ -86,15 +86,17 @@ void QLedIndicator::paintEvent(QPaintEvent *event)
     painter.drawEllipse(QPointF(0, 0), 382, 382);
 
     const bool unavailable=property("session261Unavailable").toBool();
-    const QColor c1 = unavailable ? QColor(105,105,105) : isChecked() ? onColor1 : offColor1;
-    const QColor c2 = unavailable ? QColor(75,75,75) : isChecked() ? onColor2 : offColor2;
+    // Unavailable data must not replace the configured red/green lamp lens.
+    const bool lit = !unavailable && isChecked();
+    const QColor c1 = lit ? onColor1 : offColor1;
+    const QColor c2 = lit ? onColor2 : offColor2;
 
     // LED lens. Existing configured red/green colours are preserved.
     QRadialGradient lens(QPointF(-130, -155), 560, QPointF(-145, -165));
-    QColor highlight = c1.lighter(isChecked() ? 145 : 112);
+    QColor highlight = c1.lighter(lit ? 145 : 112);
     QColor body = c1;
-    QColor edge = c2.darker(isChecked() ? 112 : 138);
-    if (!isChecked()) {
+    QColor edge = c2.darker(lit ? 112 : 138);
+    if (!lit) {
         body = body.darker(135);
         highlight = highlight.darker(120);
     }
@@ -109,8 +111,8 @@ void QLedIndicator::paintEvent(QPaintEvent *event)
 
     // Soft glass reflection, more visible when the indicator is active.
     QRadialGradient reflection(QPointF(-145, -165), 260);
-    reflection.setColorAt(0.00, QColor(255, 255, 255, isChecked() ? 110 : 48));
-    reflection.setColorAt(0.45, QColor(255, 255, 255, isChecked() ? 28 : 10));
+    reflection.setColorAt(0.00, QColor(255, 255, 255, lit ? 110 : 48));
+    reflection.setColorAt(0.45, QColor(255, 255, 255, lit ? 28 : 10));
     reflection.setColorAt(1.00, QColor(255, 255, 255, 0));
     painter.setPen(Qt::NoPen);
     painter.setBrush(reflection);
@@ -118,9 +120,9 @@ void QLedIndicator::paintEvent(QPaintEvent *event)
 
     // Fine inner contour keeps the lamp readable on the DARK background.
     painter.setBrush(Qt::NoBrush);
-    painter.setPen(QPen(QColor(255, 255, 255, isChecked() ? 34 : 18), 14));
+    painter.setPen(QPen(QColor(255, 255, 255, lit ? 34 : 18), 14));
     painter.drawEllipse(QPointF(0, 0), 330, 330);
-    if(unavailable){
+    if(unavailable && window()->property("session221DisplayConnected").toBool()){
         painter.setPen(QPen(QColor(230,230,230),65,Qt::SolidLine,Qt::RoundCap));
         painter.drawLine(QPointF(-135,0),QPointF(135,0));
     }

@@ -3,3 +3,6 @@ Capture utilisateur : 4 voyants hors connexion, dont deux verts foncés (OFF) et
 
 ## Exigence explicite : intitulés de réglage sur une seule ligne
 Le passage précédent conservait setWordWrap(true) dans compactAdjustForm pour les quatre intitulés. Cette instruction est supprimée ; les quatre libellés réels, sans changement de texte, utilisent une colonne dimensionnée d'après le plus long texte traduit dans la police courante. Le plafond de largeur du formulaire est retiré. Le test de présentation impose absence de retour à la ligne, visibilité et largeur suffisante aux trois résolutions déjà contrôlées. Aucun nouveau run déclenché ; contrôle de rendu après compilation non réalisé.
+
+## Voyants — exigence utilisateur
+Les lentilles grises introduites par session261Unavailable sont supprimées du rendu commun. Le voyant conserve sa couleur rouge/verte configurée, éteinte en l'absence de mesure. L'indisponibilité reste conservée en interne et signalée par un trait seulement si une session fournit des données. Les quatre libellés des réglages sur une seule ligne et leurs tests sont déjà enregistrés dans cf6df36. Aucun nouveau run. Le test de température existant est un observateur passif, pas une preuve de bon fonctionnement électrique ni de valeur de remplacement active ; aucun changement de ce test dans ce commit.
