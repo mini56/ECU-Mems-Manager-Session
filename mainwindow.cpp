@@ -1220,6 +1220,39 @@ static void restorePartialLamps(QWidget *window)
   }
 }
 
+// Every displayed raw row must have a calculated/status cell, even when
+// a firmware-specific interpretation is not established.
+static void completeRawCalculatedRows(QGridLayout *grid,QHash<QLabel*,QLabel*> &extras,
+                                      bool noFrame=false)
+{
+  const QString unknown=I18n::text(29002);
+  const QString missing=I18n::text(29048);
+  for(int row=1;row<grid->rowCount();++row){
+    auto *rawItem=grid->itemAtPosition(row,2);
+    auto *raw=rawItem?qobject_cast<QLabel*>(rawItem->widget()):nullptr;
+    if(!raw)continue;
+    auto *resultItem=grid->itemAtPosition(row,3);
+    auto *result=resultItem?qobject_cast<QLabel*>(resultItem->widget()):nullptr;
+    if(!result){
+      result=new QLabel(raw->parentWidget());
+      result->setObjectName(raw->objectName()+QStringLiteral("_naCalculated"));
+      result->setFont(raw->font());
+      result->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);
+      grid->addWidget(result,row,3);
+      extras.insert(raw,result);
+    }
+    const QString received=raw->text().trimmed();
+    const bool absent=noFrame||received.isEmpty()||received==QStringLiteral("--")||received==QStringLiteral("---");
+    const QString value=result->text().trimmed();
+    // Preserve a decoded value or a documented non-use status; do not
+    // convert a missing byte into a numeric zero.
+    if(result->isHidden()||value.isEmpty()||value.startsWith(QStringLiteral("--"))||
+       value==unknown||value==missing)
+      result->setText(absent?missing:unknown);
+    result->show();
+  }
+}
+
 void MainWindow::onDataReady()
 {
   if(m_closing || !m_reconnectPolicy.connected() || !m_mems->isConnected())return;
@@ -1468,6 +1501,7 @@ void MainWindow::onDataReady()
     m_summaryTab->update2JData(values,family);
     if(m_diagnosticPanel)m_diagnosticPanel->update2JData(values,values.value(QStringLiteral("_confirmed_faults")).toStringList(),family);
     IaMemsService::instance()->setStructuredDiagnostic(family,values,m_diagnosticPanel?m_diagnosticPanel->structuredDiagnosticReport():QString());
+    for(QGridLayout *grid:{m_ui->HF_table,m_ui->HF_table_2})completeRawCalculatedRows(grid,m_naExtraValues);
     if(!m_logger->logStructuredData(values,MemsPartial::logName(kline))){
       onStopLogging();
       QMessageBox::warning(this,I18n::text(7054),I18n::text(7055).arg(m_logger->getLogPath()),QMessageBox::Ok);
@@ -1481,6 +1515,7 @@ void MainWindow::onDataReady()
   updateGaugeTestAvailability(this,true,&naEvidence);
   const bool naIdentified=naEvidence.identifiedProfile()!=nullptr;
   if(!naIdentified)restoreNaPages();
+  else for(QLabel *label:m_naExtraValues){label->clear();label->hide();}
   const QByteArray naIdentity=naIdentified?
       QByteArray(naEvidence.identifiedProfile()->firmware,8)+
       QByteArray(reinterpret_cast<const char*>(naEvidence.identity().data()),4):QByteArray();
@@ -2047,10 +2082,12 @@ void MainWindow::onDataReady()
       names[i]->setToolTip(I18n::text(2972004));lowNames[i]->setToolTip(I18n::text(2972004));
       raws[i]->setText(m.pair?QString::number(b.bytes[23+2*i]):QStringLiteral("--"));
       lows[i]->setText(m.pair?QString::number(b.bytes[24+2*i]):QStringLiteral("--"));
+      if(auto *out=extra(lows[i],m_ui->HF_table))out->setText(i==0?Mems220::reference(m)+QStringLiteral(" (LSB)"):I18n::text(29002));
       if(auto *out=extra(raws[i],m_ui->HF_table))out->setText(i==0?Mems220::reference(m):QStringLiteral("--"));
     }
     field(m_ui->label_0x1F,m_ui->m_7D_1F,extra(m_ui->m_7D_1F,m_ui->HF_table),29033,m.learnCount,Mems220::count(m),29054);
   }
+  for(QGridLayout *grid:{m_ui->HF_table,m_ui->HF_table_2})completeRawCalculatedRows(grid,m_naExtraValues);
   if(!m_logger->logData(data,naEvidence)) {
     onStopLogging();
     QMessageBox::warning(this,I18n::text(7054),I18n::text(7055).arg(m_logger->getLogPath()),QMessageBox::Ok);
@@ -3294,6 +3331,7 @@ void MainWindow::showNaPages(const Mems16Na::SessionEvidence &na,bool documentat
     loNames[i]->setText(I18n::text(29032).arg(i+1)+QStringLiteral(" (LSB)"));
     loNames[i]->setToolTip(documentation(refHelp));
     loRaw[i]->setText(lo);
+    if(auto *out=extra(loRaw[i],m_ui->HF_table))out->setText(numeric(v,2,QStringLiteral(" TPS"))+QStringLiteral(" (LSB)"));
   }
   row(m_ui->label_0x1F,m_ui->m_7D_1F,extra(m_ui->m_7D_1F,m_ui->HF_table),29033,m.learnCount,numeric(m.learnCount,0));
   struct DtcRow {QLabel *name,*raw,*result;Group group;};
@@ -3335,6 +3373,7 @@ void MainWindow::showNaPages(const Mems16Na::SessionEvidence &na,bool documentat
     for(const auto &r:groups)
       if(Mems16Na::documentedUnusedDtc(r.group)&&r.result)
         r.result->setText(I18n::text(29082));
+    for(QGridLayout *grid:{m_ui->HF_table,m_ui->HF_table_2})completeRawCalculatedRows(grid,m_naExtraValues,true);
     return; // no diagnosis or change of settings while disconnected
   }
   // The existing Errors page has one label/LED per bit. Keep its geometry
