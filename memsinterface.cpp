@@ -295,9 +295,10 @@ mems_data* MEMSInterface::getData(Mems16Na::SessionEvidence *naEvidence)
   return &snapshot;
 }
 
-QVariantMap MEMSInterface::mems2jValues() const
+QVariantMap MEMSInterface::mems2jValues(QStringList *faults) const
 {
   QMutexLocker locker(&m_dataMutex);
+  if(faults)*faults=m_mems2jFaults;
   return m_mems2jValues;
 }
 QStringList MEMSInterface::mems2jFaults() const
@@ -373,6 +374,11 @@ void MEMSInterface::runServiceLoop()
           : (m_mems3 && m_mems3->readCycle(cancelled));
       if (!ok)
       {
+        {
+          QMutexLocker locker(&m_dataMutex);
+          m_mems2jValues.clear();
+          m_mems2jFaults.clear();
+        }
         if (m_disconnectRequested.loadAcquire()==0 &&
             m_shutdownRequested.loadAcquire()==0)
           emit readError();
@@ -430,6 +436,11 @@ void MEMSInterface::runServiceLoop()
         m_naSession.observeRawPair(raw.frame80,raw.frame80[0],raw.frame7d,raw.frame7d[0],QDateTime::currentMSecsSinceEpoch());
     if(observed && m_naSession.partialPair()){
         if(m_instrumentRequest.loadAcquire()!=0 && !finishInstrumentTest(2)){
+            {
+                QMutexLocker locker(&m_dataMutex);
+                m_naSnapshot.discardPair();
+                m_sampleAvailability.invalidate();
+            }
             emit readError();
             break;
         }
@@ -483,15 +494,20 @@ void MEMSInterface::runServiceLoop()
 #endif
       m_naSession.observeOrdinaryCoolantFault(nextData.dtc0,QDateTime::currentMSecsSinceEpoch());
       const bool instrumentOk=serviceInstrumentTest(nextData,instrumentSampleClock.elapsed());
+      if(!instrumentOk){
+        {
+          QMutexLocker locker(&m_dataMutex);
+          m_naSnapshot.discardPair();
+          m_sampleAvailability.invalidate();
+        }
+        emit readError();
+        break;
+      }
       {
         QMutexLocker locker(&m_dataMutex);
         m_data = nextData;
         m_naSnapshot=m_naSession;
         m_sampleAvailability.publishComplete();
-      }
-      if(!instrumentOk){
-        emit readError();
-        break;
       }
       emit readSuccess();
       emit dataReady();
@@ -500,6 +516,11 @@ void MEMSInterface::runServiceLoop()
     {
       // No more normal polling after a lost/invalid reply. The independent
       // firmware timeout will remove the force if F4 cannot be acknowledged.
+      {
+        QMutexLocker locker(&m_dataMutex);
+        m_naSnapshot.discardPair();
+        m_sampleAvailability.invalidate();
+      }
       if(m_instrumentRequest.loadAcquire()!=0)finishInstrumentTest(2);
       if(m_disconnectRequested.loadAcquire()==0 && m_shutdownRequested.loadAcquire()==0)
         emit readError();

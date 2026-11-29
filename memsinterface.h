@@ -39,7 +39,7 @@ public:
     // The evidence overload can still return an observed partial packet.
     mems_data* getData();
     mems_data* getData(Mems16Na::SessionEvidence *naEvidence);
-    QVariantMap mems2jValues() const;
+    QVariantMap mems2jValues(QStringList *faults = nullptr) const;
     QStringList mems2jFaults() const;
     librosco_version getVersion() { return mems_get_lib_version(); }
     void cancelRead();

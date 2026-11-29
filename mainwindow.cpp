@@ -1231,8 +1231,8 @@ void MainWindow::onDataReady()
     // 0x80/0x7D, and legacy adjustments must never be sent to these ECUs.
     const QString family=m_mems->ecuFamily()==MemsEcuFamily::Mems3
         ? QStringLiteral("MEMS 3") : QStringLiteral("MEMS 2J");
-    const QVariantMap values=m_mems->mems2jValues();
-    const QStringList faults=m_mems->mems2jFaults();
+    QStringList faults;
+    const QVariantMap values=m_mems->mems2jValues(&faults);
     updateSettingsStateIndicators(this,false,false);
     // The structured protocols already decode a lambda feedback percentage.
     // Keep its own scale and label: it is not the legacy signed trim offset.
@@ -2775,8 +2775,8 @@ void MainWindow::onFaultCodeClearComplete()
 {
   if(m_mems->ecuFamily()==MemsEcuFamily::Mems2J||m_mems->ecuFamily()==MemsEcuFamily::Mems3){
     const QString family=m_mems->ecuFamily()==MemsEcuFamily::Mems3?QStringLiteral("MEMS 3"):QStringLiteral("MEMS 2J");
-    const QVariantMap values=m_mems->mems2jValues();
-    const QStringList faults=m_mems->mems2jFaults();
+    QStringList faults;
+    const QVariantMap values=m_mems->mems2jValues(&faults);
     if(m_diagnosticPanel)m_diagnosticPanel->update2JData(values,faults,family);
     m_summaryTab->update2JData(values,family);
     IaMemsService::instance()->setStructuredDiagnostic(family,values,
