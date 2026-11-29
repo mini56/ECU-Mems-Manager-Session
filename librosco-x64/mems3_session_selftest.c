@@ -28,6 +28,11 @@ typedef struct {
     bool fail_port;
     bool fail_break;
     bool fail_write;
+    unsigned fail_write_after;
+    bool fail_read;
+    bool fail_purge;
+    bool cancel_on_purge;
+    bool cancelled_by_purge;
     bool pending_first;
     bool pending_used;
     bool negative_faults;
@@ -122,7 +127,9 @@ static BOOL WINAPI FakeSetCommTimeouts(HANDLE h,LPCOMMTIMEOUTS t)
 static BOOL WINAPI FakePurgeComm(HANDLE h,DWORD mask)
 {
     (void)h;
+    if(g.fail_purge)return FALSE;
     if(mask & PURGE_RXCLEAR)g.total=g.cursor=0;
+    if(g.cancel_on_purge)g.cancelled_by_purge=true;
     return TRUE;
 }
 static BOOL WINAPI FakeSetCommBreak(HANDLE h)
@@ -151,11 +158,15 @@ static BOOL WINAPI FakeWriteFile(HANDLE h,LPCVOID bytes,DWORD n,
     uint8_t cmd[96];
     size_t cmd_n=0;
     (void)h;(void)o;
-    if (!wire || !written || g.fail_write || g.reject_everything)return FALSE;
+    if (!wire || !written || g.fail_write || g.reject_everything ||
+        (g.fail_write_after && g.total_writes>=g.fail_write_after))return FALSE;
     *written=n;
     g.total_writes++;
-    if(!mems3_frame_decode(wire,n,cmd,sizeof(cmd),&cmd_n)) return FALSE;
-    CHECK(wire[0]==0xB8 && wire[1]==0x13 && wire[2]==0xF7);
+    /* Independent ECU request decoder. */
+    if(n<6||wire[0]!=0xB8||wire[1]!=0x13||wire[2]!=0xF7||
+       wire[3]<1||wire[3]>sizeof(cmd)||n!=(DWORD)wire[3]+5u)return FALSE;
+    {uint8_t sum=0;for(DWORD i=0;i<n;++i)sum^=wire[i];if(sum)return FALSE;}
+    cmd_n=wire[3];memcpy(cmd,wire+4,cmd_n);
     if (cmd_n==2 && cmd[0]==0x1A && cmd[1]==0x9A && g.raw_echo) {
         if(!push_bytes(cmd,cmd_n)) return FALSE;
     } else if(g.echo && !push_bytes(wire,n)) return FALSE;
@@ -222,7 +233,7 @@ static BOOL WINAPI FakeReadFile(HANDLE h,LPVOID out,DWORD max,LPDWORD got,
 {
     size_t n;
     (void)h;(void)o;
-    if (!out || !got)return FALSE;
+    if (!out || !got || g.fail_read)return FALSE;
     n=g.total-g.cursor;
     if(n>max)n=max;
     if(n>3)n=3; /* Split initial command, echo, pending, data packets. */
@@ -267,7 +278,7 @@ static BOOL WINAPI FakeReadFile(HANDLE h,LPVOID out,DWORD max,LPDWORD got,
 static bool fake_cancel(void* ctx)
 {
     (void)ctx;
-    return g.cancel_after!=0 && (g.clock_ms>=g.cancel_after || g.total_writes>=g.cancel_after);
+    return g.cancelled_by_purge || (g.cancel_after!=0 && (g.clock_ms>=g.cancel_after || g.total_writes>=g.cancel_after));
 }
 static void collect_trace(void* user,int direction,uint64_t at,
                           const uint8_t* bytes,size_t n)
@@ -386,6 +397,43 @@ int main(void)
     CHECK(!mems_manager_mems3_connect("COM99",&s,NULL,NULL,NULL,&result));
     CHECK(s==NULL && result==MEMS_MANAGER_3_TIMEOUT && g.closes==1);
     CHECK(g.clear_count==0);
+
+    /* Hardware failures during optional post-authentication probes must
+     * never be reported as a successful connection. */
+    reset_fake();g.fail_write_after=4;
+    CHECK(!mems_manager_mems3_connect("COM99",&s,NULL,NULL,NULL,&result));
+    CHECK(s==NULL&&result==MEMS_MANAGER_3_WRITE_FAILURE&&g.closes==1);
+
+    reset_fake();
+    CHECK(mems_manager_mems3_connect("COM99",&s,fake_cancel,NULL,NULL,&result));
+    {
+        unsigned before=g.total_writes;
+        g.cancel_on_purge=true;
+        length=1984;
+        CHECK(!mems_manager_mems3_read_faults(s,raw,sizeof(raw),&length));
+        CHECK(g.total_writes==before&&length==1984);
+        CHECK(mems_manager_mems3_last_transaction(s,&result,&neg,NULL)&&result==MEMS_MANAGER_3_CANCELLED);
+        g.cancel_on_purge=false;g.cancelled_by_purge=false;
+        g.fail_purge=true;
+        CHECK(!mems_manager_mems3_read_faults(s,raw,sizeof(raw),&length));
+        CHECK(g.total_writes==before&&length==1984&&!mems_manager_mems3_is_open(s));
+        CHECK(mems_manager_mems3_last_transaction(s,&result,&neg,NULL)&&result==MEMS_MANAGER_3_PORT_FAILURE);
+    }
+    mems_manager_mems3_close(s);s=NULL;
+    reset_fake();
+    CHECK(mems_manager_mems3_connect("COM99",&s,NULL,NULL,NULL,&result));
+    g.fail_write_after=g.total_writes+1;
+    CHECK(!mems_manager_mems3_read_cycle(s,collect_cycle,NULL,&success));
+    CHECK(success==1&&!mems_manager_mems3_is_open(s));
+    CHECK(mems_manager_mems3_last_transaction(s,&result,&neg,NULL)&&result==MEMS_MANAGER_3_WRITE_FAILURE);
+    mems_manager_mems3_close(s);s=NULL;
+    reset_fake();
+    CHECK(mems_manager_mems3_connect("COM99",&s,NULL,NULL,NULL,&result));
+    g.fail_read=true;length=1984;
+    CHECK(!mems_manager_mems3_read_faults(s,raw,sizeof(raw),&length));
+    CHECK(length==1984&&!mems_manager_mems3_is_open(s));
+    CHECK(mems_manager_mems3_last_transaction(s,&result,&neg,NULL)&&result==MEMS_MANAGER_3_PORT_FAILURE);
+    mems_manager_mems3_close(s);s=NULL;
 
     reset_fake();
     g.fail_port=true;

@@ -146,16 +146,22 @@ static bool transmit(mems_manager_mems2j_session *s,
 {
     DWORD written = 0;
     if (!s || !port_ok(s->port) || !bytes ||
-        size == 0 || size > sizeof(s->sent) || is_cancelled(s)) {
-        set_result(s, is_cancelled(s) ? MEMS_MANAGER_2J_CANCELLED :
-                   MEMS_MANAGER_2J_INVALID_ARGUMENT,0,0);
+        size == 0 || size > sizeof(s->sent)) {
+        set_result(s,MEMS_MANAGER_2J_INVALID_ARGUMENT,0,0);
         return false;
+    }
+    if(is_cancelled(s)){
+        set_result(s,MEMS_MANAGER_2J_CANCELLED,0,0);return false;
     }
     /* Bytes already queued BEFORE transmission cannot answer this request.
      * This does not resolve a late reply arriving AFTER a new command. */
     s->received_count=0;
     if(!PurgeComm(s->port,PURGE_RXCLEAR)){
         s->ready=false;set_result(s,MEMS_MANAGER_2J_PORT_FAILURE,0,0);return false;
+    }
+    /* Cancellation can arrive while clearing the receive queue. */
+    if(is_cancelled(s)){
+        set_result(s,MEMS_MANAGER_2J_CANCELLED,0,0);return false;
     }
     /* Record first: the response may include this command as USB echo. */
     memcpy(s->sent, bytes, size);
