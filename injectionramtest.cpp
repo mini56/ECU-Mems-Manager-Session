@@ -2,6 +2,7 @@
 #include "injectionramtestui.h"
 #include "injectionramtestlogger.h"
 #include "injectionrapidplan.h"
+#include "mems_mode4_word_reply.h"
 #include "memsinterface.h"
 #include "i18n.h"
 
@@ -155,28 +156,9 @@ static bool exactEchoReply(const QByteArray &response, quint8 value)
 
 static bool parseExactWordReply(const QByteArray &response, quint8 command, quint16 *value)
 {
-    if (!value)
-        return false;
-
-    int payload = -1;
-    if (response.size() == 3 && byteAt(response, 0) == command)
-    {
-        payload = 1;
-    }
-    else if (response.size() == 4 &&
-             byteAt(response, 0) == command &&
-             byteAt(response, 1) == command)
-    {
-        payload = 2;
-    }
-    else
-    {
-        return false;
-    }
-
-    *value = quint16(byteAt(response, payload))
-           | (quint16(byteAt(response, payload + 1)) << 8);
-    return true;
+    // This diagnostic capture is restricted to the legacy ROSCO transport.
+    return MemsMode4Reply::decode(reinterpret_cast<const std::uint8_t*>(response.constData()),
+        static_cast<std::size_t>(response.size()),command,false,value);
 }
 
 static QWidget *realTabPage(QWidget *tab)
@@ -274,12 +256,23 @@ void MEMSInterface::onInjectionRamTestRequested()
     bool mode3Confirmed = false;
     bool mode4Confirmed = false;
     bool mode4Attempted = false;
+    bool timingsOk = true;
+    bool sessionTouched = false;
 
-    auto finish = [this, &log](bool success,
+    auto finish = [this, &log, &timingsOk, &sessionTouched, &normalSessionConfirmed](bool success,
                                quint16 primaryValue,
                                quint16 correctionValue,
                                const QString &status)
     {
+        if(sessionTouched){
+            if(!timingsOk||!normalSessionConfirmed||m_stopPolling){
+                success=false;
+                m_stopPolling=true;
+                setDiagnosticMode(MemsDiagnosticMode::Unknown);
+                setProperty("injectionRamPhase1Ready",false);
+                log+=QStringLiteral("Transport non confirmé : reprise des commandes normales interdite.\n");
+            }else setDiagnosticMode(MemsDiagnosticMode::Normal);
+        }
         setProperty("injectionRamTestRunning", false);
         emit injectionRamTestFinished(success, primaryValue, correctionValue, status, log);
     };
@@ -309,10 +302,10 @@ void MEMSInterface::onInjectionRamTestRequested()
         return isAllowedTestRequest(request)||
             (mode4Confirmed&&request.size()==1&&plan.permitsBlock(byteAt(request,0)));
     };
-    auto exchange = [this,&allowedRequest](const QByteArray &request, QByteArray &response, int quietLimitMs = 150) -> bool
+    auto exchange = [this,&allowedRequest,&timingsOk](const QByteArray &request, QByteArray &response, int quietLimitMs = 150) -> bool
     {
         response.clear();
-        if (request.isEmpty() || !allowedRequest(request) ||
+        if (!timingsOk || request.isEmpty() || !allowedRequest(request) ||
             !(m_initComplete && mems_is_connected(&m_memsinfo)))
         {
             return false;
@@ -337,10 +330,17 @@ void MEMSInterface::onInjectionRamTestRequested()
 
         if (!SetCommTimeouts(h, &timeouts))
             return false;
+        const auto restoreTimings=[&](){
+            if(!SetCommTimeouts(h,&oldTimeouts)){
+                timingsOk=false;
+                return false;
+            }
+            return true;
+        };
 
         if (!PurgeComm(h, PURGE_RXCLEAR))
         {
-            SetCommTimeouts(h, &oldTimeouts);
+            restoreTimings();
             return false;
         }
 
@@ -349,7 +349,7 @@ void MEMSInterface::onInjectionRamTestRequested()
         const BOOL writeOk = WriteFile(h, request.constData(), requested, &written, NULL);
         if (!writeOk || written != requested)
         {
-            SetCommTimeouts(h, &oldTimeouts);
+            restoreTimings();
             return false;
         }
 
@@ -374,8 +374,7 @@ void MEMSInterface::onInjectionRamTestRequested()
             }
         }
 
-        SetCommTimeouts(h, &oldTimeouts);
-        return gotAny;
+        return restoreTimings() && gotAny;
 #else
         const int fd = m_memsinfo.sd;
         if (fd < 0)
@@ -493,9 +492,9 @@ void MEMSInterface::onInjectionRamTestRequested()
 
     // Fast one-word Mode-4 read. There is no artificial quiet period: as soon as
     // the exact 3-byte or doubled-echo 4-byte reply is complete, the call returns.
-    auto fastReadMode4Word = [this, &mode4Confirmed, &plan, &selectedBlock](quint16 address, quint16 *value) -> bool
+    auto fastReadMode4Word = [this, &mode4Confirmed, &plan, &selectedBlock, &timingsOk](quint16 address, quint16 *value) -> bool
     {
-        if (!value || !mode4Confirmed || (address&1u) || !plan.permitsWord(address) ||
+        if (!timingsOk || !value || !mode4Confirmed || (address&1u) || !plan.permitsWord(address) ||
             selectedBlock!=int(address>>8) ||
             !(m_initComplete && mems_is_connected(&m_memsinfo)))
         {
@@ -522,10 +521,17 @@ void MEMSInterface::onInjectionRamTestRequested()
 
         if (!SetCommTimeouts(h, &timeouts))
             return false;
+        const auto restoreTimings=[&](){
+            if(!SetCommTimeouts(h,&oldTimeouts)){
+                timingsOk=false;
+                return false;
+            }
+            return true;
+        };
 
         if (!PurgeComm(h, PURGE_RXCLEAR))
         {
-            SetCommTimeouts(h, &oldTimeouts);
+            restoreTimings();
             return false;
         }
 
@@ -533,13 +539,13 @@ void MEMSInterface::onInjectionRamTestRequested()
         DWORD written = 0;
         if (!WriteFile(h, &tx, 1, &written, NULL) || written != 1)
         {
-            SetCommTimeouts(h, &oldTimeouts);
+            restoreTimings();
             return false;
         }
 
         QElapsedTimer timer;
         timer.start();
-        while (timer.elapsed() < 120 && response.size() < 4)
+        while (timer.elapsed() < 120 && response.size() < 3)
         {
             unsigned char rx = 0;
             DWORD count = 0;
@@ -549,21 +555,8 @@ void MEMSInterface::onInjectionRamTestRequested()
                 continue;
 
             response.append(char(rx));
-            if (parseExactWordReply(response, command, value))
-            {
-                SetCommTimeouts(h, &oldTimeouts);
-                return true;
-            }
-
-            if (response.size() >= 3 &&
-                !(response.size() == 3 && byteAt(response, 0) == command && byteAt(response, 1) == command))
-            {
-                break;
-            }
         }
-
-        SetCommTimeouts(h, &oldTimeouts);
-        return false;
+        return restoreTimings() && parseExactWordReply(response,command,value);
 #else
         const int fd = m_memsinfo.sd;
         if (fd < 0)
@@ -575,7 +568,7 @@ void MEMSInterface::onInjectionRamTestRequested()
 
         QElapsedTimer timer;
         timer.start();
-        while (timer.elapsed() < 120 && response.size() < 4)
+        while (timer.elapsed() < 120 && response.size() < 3)
         {
             fd_set set;
             FD_ZERO(&set);
@@ -593,17 +586,8 @@ void MEMSInterface::onInjectionRamTestRequested()
                 continue;
 
             response.append(char(rx));
-            if (parseExactWordReply(response, command, value))
-                return true;
-
-            if (response.size() >= 3 &&
-                !(response.size() == 3 && byteAt(response, 0) == command && byteAt(response, 1) == command))
-            {
-                break;
-            }
         }
-
-        return false;
+        return parseExactWordReply(response,command,value);
 #endif
     };
 
@@ -682,6 +666,8 @@ void MEMSInterface::onInjectionRamTestRequested()
     QByteArray response;
 
     // CHECK 1 — Prove or restore a known normal diagnostic session.
+    sessionTouched=true;
+    setDiagnosticMode(MemsDiagnosticMode::Transition);
     if (!send(testBytes({0xF0}), response))
     {
         setProperty("injectionRamPhase1Ready", false);

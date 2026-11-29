@@ -726,27 +726,16 @@ void MEMSInterface::bindProtocolContextTracking()
 {
     QObject::connect(this, &MEMSInterface::protocolResponse, this,
                      [this](quint8 command, const QByteArray &response) {
-        if (command != quint8(0xF0) || response.isEmpty())
-            return;
-        for (int i = response.size() - 1; i >= 0; --i)
-        {
-            const quint8 value = quint8(static_cast<unsigned char>(response.at(i)));
-            if (value == 0x50u)
-            {
-                setDiagnosticMode(MemsDiagnosticMode::Normal);
-                return;
-            }
-            if (value == 0x14u)
-            {
-                setDiagnosticMode(MemsDiagnosticMode::Mode3);
-                return;
-            }
-            if (value == 0x1Eu)
-            {
-                setDiagnosticMode(MemsDiagnosticMode::Mode4);
-                return;
-            }
-        }
+        if(command!=quint8(0xF0))return;
+        const auto family=ecuFamily();
+        if(family!=MemsEcuFamily::Rosco13_16&&family!=MemsEcuFamily::Mems19)return;
+        const auto mode=MemsProtocolSafety::modeFromNormalizedReply(
+            reinterpret_cast<const std::uint8_t*>(response.constData()),
+            static_cast<std::size_t>(response.size()));
+        setDiagnosticMode(mode);
+        // A generic query is not a mode-restoration transaction. Never
+        // resume the normal polling loop with an unconfirmed normal mode.
+        if(m_serviceLoopRunning&&mode!=MemsDiagnosticMode::Normal)m_stopPolling=true;
     }, Qt::DirectConnection);
     QObject::connect(this, &MEMSInterface::readModeChanged, this,
                      [this](const QString &mode) {

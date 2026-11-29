@@ -2,6 +2,7 @@
 #define PROTOCOLCONTEXT_H
 
 #include <cstdint>
+#include <cstddef>
 
 enum class MemsEcuFamily : int
 {
@@ -23,6 +24,18 @@ enum class MemsDiagnosticMode : int
 
 namespace MemsProtocolSafety
 {
+// F0 responses reach the dispatcher after removal of the known local echo.
+inline MemsDiagnosticMode modeFromNormalizedReply(const std::uint8_t *bytes,std::size_t size)
+{
+    if(!bytes||size!=2||bytes[0]!=0xF0u)return MemsDiagnosticMode::Unknown;
+    switch(bytes[1]){
+    case 0x50u:return MemsDiagnosticMode::Normal;
+    case 0x14u:return MemsDiagnosticMode::Mode3;
+    case 0x1Eu:return MemsDiagnosticMode::Mode4;
+    default:return MemsDiagnosticMode::Unknown;
+    }
+}
+
 inline bool familyKnown(MemsEcuFamily family)
 {
     return family != MemsEcuFamily::Unknown;

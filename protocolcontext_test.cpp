@@ -74,6 +74,16 @@ int main()
     require(!allowsMutation(MemsEcuFamily::Rosco13_16, MemsDiagnosticMode::Transition, 0x11),
             "transition state actuator command must fail closed");
 
+    const std::uint8_t normal[]={0xf0,0x50},mode3[]={0xf0,0x14},mode4[]={0xf0,0x1e};
+    const std::uint8_t badPrefix[]={0x80,0x50},trailing[]={0xf0,0x14,0x50},single[]={0x50};
+    require(modeFromNormalizedReply(normal,2)==MemsDiagnosticMode::Normal,"complete normal mode");
+    require(modeFromNormalizedReply(mode3,2)==MemsDiagnosticMode::Mode3,"complete mode3");
+    require(modeFromNormalizedReply(mode4,2)==MemsDiagnosticMode::Mode4,"complete mode4");
+    require(modeFromNormalizedReply(badPrefix,2)==MemsDiagnosticMode::Unknown,"reject wrong echo");
+    require(modeFromNormalizedReply(trailing,3)==MemsDiagnosticMode::Unknown,"reject trailing byte");
+    require(modeFromNormalizedReply(single,1)==MemsDiagnosticMode::Unknown,"reject incomplete mode");
+    require(modeFromNormalizedReply(nullptr,0)==MemsDiagnosticMode::Unknown,"reject absent mode");
+
     std::cout << "PASS protocol context safety policy\n";
     return 0;
 }

@@ -536,7 +536,7 @@ void MEMSInterface::runServiceLoop()
     }
     // Do not dispatch queued adjustment/Mode 4/actuator requests while the
     // instrument is forced. Stop and disconnection use direct atomic flags.
-    if(m_instrumentRequest.loadAcquire()==0)QCoreApplication::processEvents();
+    if(!m_stopPolling&&m_instrumentRequest.loadAcquire()==0)QCoreApplication::processEvents();
   }
   // Refuse a new GUI request before the final cancellation/transport close.
   m_connectedState.storeRelease(0);
