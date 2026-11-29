@@ -15,6 +15,7 @@
 #include "commonunits.h"
 #include "protocolcontext.h"
 #include "mems16na_session_evidence.h"
+#include "mems_sample_availability.h"
 
 namespace Mems2JProtocol { class Session; }
 namespace Mems3Protocol { class Session; }
@@ -34,6 +35,8 @@ public:
     void prepareConnectionRequest() { m_disconnectRequested.storeRelease(0); }
     void disconnectFromECU();
     void requestShutdown();
+    // Null if no complete legacy sample is available in the current session.
+    // The evidence overload can still return an observed partial packet.
     mems_data* getData();
     mems_data* getData(Mems16Na::SessionEvidence *naEvidence);
     QVariantMap mems2jValues() const;
@@ -167,6 +170,7 @@ signals:
 
 private:
     mems_data m_data;
+    MemsSampleAvailability m_sampleAvailability; // protected by m_dataMutex
     Mems16Na::SessionEvidence m_naSession; // worker-thread only
     Mems16Na::SessionEvidence m_naSnapshot; // protected by m_dataMutex
     mutable QMutex m_dataMutex;

@@ -302,8 +302,9 @@ void Logger::logData()
 
 bool Logger::logData(const mems_data *data,const Mems16Na::SessionEvidence &na)
 {
-  if(!m_recording||!data)return true;
+  if(!m_recording)return true;
   if(na.partialPair())return logStructuredData(MemsPartial::values(na),MemsPartial::logName(m_mems->ecuFamily()==MemsEcuFamily::Mems19));
+  if(!data)return true;
   const auto *profile=na.identifiedProfile();
   const QString firmware=profile?QString::fromLatin1(profile->firmware):QString();
   const QString identity=profile?QString::fromStdString(Mems16Na::LogV2::hex(na.identity().data(),na.identity().size())):QString();

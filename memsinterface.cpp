@@ -203,7 +203,7 @@ bool MEMSInterface::openRoscoTransport()
   setProperty("injectionRamPhase2Requested",false);
   setProperty("injectionRamPhase1Identity",QByteArray());
   m_naSession.reset();
-  { QMutexLocker locker(&m_dataMutex); m_naSnapshot.reset(); }
+  { QMutexLocker locker(&m_dataMutex); m_naSnapshot.reset();m_sampleAvailability.invalidate(); }
   if (m_shutdownRequested.loadAcquire() != 0)
     return false;
 
@@ -284,12 +284,14 @@ mems_data* MEMSInterface::getData(Mems16Na::SessionEvidence *naEvidence)
 {
   static thread_local mems_data snapshot;
   QMutexLocker locker(&m_dataMutex);
-  snapshot = m_data;
+  const bool connected=isConnected();
   if (naEvidence) {
-    if ((ecuFamily()==MemsEcuFamily::Rosco13_16 || ecuFamily()==MemsEcuFamily::Mems19) && isConnected())
+    if ((ecuFamily()==MemsEcuFamily::Rosco13_16 || ecuFamily()==MemsEcuFamily::Mems19) && connected)
       *naEvidence=m_naSnapshot;
     else naEvidence->reset();
   }
+  if(!m_sampleAvailability.legacyAvailable(connected))return nullptr;
+  snapshot = m_data;
   return &snapshot;
 }
 
@@ -435,6 +437,7 @@ void MEMSInterface::runServiceLoop()
         {
             QMutexLocker locker(&m_dataMutex);
             m_naSnapshot=m_naSession;
+            m_sampleAvailability.invalidate();
         }
         emit readSuccess();
         emit dataReady();
@@ -484,6 +487,7 @@ void MEMSInterface::runServiceLoop()
         QMutexLocker locker(&m_dataMutex);
         m_data = nextData;
         m_naSnapshot=m_naSession;
+        m_sampleAvailability.publishComplete();
       }
       if(!instrumentOk){
         emit readError();
@@ -535,7 +539,7 @@ void MEMSInterface::runServiceLoop()
   setProperty("injectionRamPhase2Requested",false);
   setProperty("injectionRamPhase1Identity",QByteArray());
   m_naSession.reset();
-  { QMutexLocker locker(&m_dataMutex); m_naSnapshot.reset();m_mems2jValues.clear();m_mems2jFaults.clear(); }
+  { QMutexLocker locker(&m_dataMutex); m_naSnapshot.reset();m_sampleAvailability.invalidate();m_mems2jValues.clear();m_mems2jFaults.clear(); }
   emit disconnected();
 
   if (m_shutdownThread || m_shutdownRequested.loadAcquire() != 0)
@@ -1179,6 +1183,7 @@ void MEMSInterface::sendRoscoReadCommand(quint8 command)
       // The next successful poll publishes a consistent new snapshot.
       QMutexLocker locker(&m_dataMutex);
       m_naSnapshot=m_naSession;
+      m_sampleAvailability.invalidate();
     }
     emit protocolResponse(command, response);
   }

@@ -2,9 +2,21 @@
 #include "mems_raw_decode.h"
 #include "mems16na_session_evidence.h"
 #include "mems_partial_state.h"
+#include "mems_sample_availability.h"
 #include <iostream>
 #define CHECK(c) do { if(!(c)){std::cerr<<"FAIL "<<__LINE__<<": "<<#c<<"\n"; return 1;} } while(0)
 int main(){
+    MemsSampleAvailability validity;
+    CHECK(!validity.legacyAvailable(true));
+    validity.publishComplete();
+    CHECK(validity.legacyAvailable(true));
+    CHECK(!validity.legacyAvailable(false));
+    validity.invalidate();
+    CHECK(!validity.legacyAvailable(true));
+    validity.publishComplete();
+    CHECK(validity.legacyAvailable(true));
+    validity.invalidate();
+    CHECK(!validity.legacyAvailable(true));
     mems_raw_frames raw{};
     raw.frame80[0]=28; raw.frame7d[0]=32;
     raw.frame80[1]=0x12; raw.frame80[2]=0x34;
