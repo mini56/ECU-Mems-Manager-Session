@@ -12,6 +12,7 @@ typedef struct {
     bool connected;
     bool echo;
     bool no_keys;
+    bool e9_ack;
     bool bad_key;
     bool no_confirm;
     bool failed_ack;
@@ -81,7 +82,7 @@ static BOOL WINAPI MockRead(HANDLE h,LPVOID buffer,DWORD count,
     (void)h;(void)ov;
     if(!got||!buffer||count!=1)return FALSE;
     if(!g.keys_offered && g.tick>=4000 && !g.no_keys) {
-        const uint8_t key_ok[]={0x55,0x76,0x83};
+        const uint8_t key_ok[]={0x55,0x76,g.e9_ack?0x16:0x83};
         const uint8_t key_wrong[]={0x00,0x76,0x83};
         if(!enqueue(g.bad_key?key_wrong:key_ok,3))return FALSE;
         g.keys_offered=true;
@@ -103,10 +104,10 @@ static BOOL WINAPI MockWrite(HANDLE h,LPCVOID buffer,DWORD count,
         return FALSE;
     g.sent[g.nsent++]=bytes[0];
     *sent=1;
+    if(g.echo && !enqueue(bytes,1))return FALSE;
     if(!g.no_confirm){
-        uint8_t response[]={0x7C,0xE9};
-        if(g.echo && !enqueue(response,2))return FALSE;
-        if(!g.echo && !enqueue(response+1,1))return FALSE;
+        const uint8_t confirmation=0xE9;
+        if(!enqueue(&confirmation,1))return FALSE;
     }
     return TRUE;
 }
@@ -214,6 +215,15 @@ int main(void)
     CHECK(g.nsent==1 && g.sent[0]==0x7C);
     check_bits();
 
+    reset_fake();g.e9_ack=true;g.echo=true;
+    CHECK(mems_manager_mems19_wakeup(&info,&echo,&status,NULL,NULL));
+    CHECK(echo&&g.nsent==1&&g.sent[0]==0xE9);
+    reset_fake();g.e9_ack=true;g.echo=true;g.no_confirm=true;
+    CHECK(!mems_manager_mems19_wakeup(&info,&echo,&status,NULL,NULL));
+    CHECK(status==MEMS_MANAGER_MEMS19_WAKE_NO_ADDRESS_CONFIRMATION&&!echo);
+    reset_fake();g.e9_ack=true;g.echo=false;
+    CHECK(!mems_manager_mems19_wakeup(&info,&echo,&status,NULL,NULL));
+    CHECK(status==MEMS_MANAGER_MEMS19_WAKE_NO_ADDRESS_CONFIRMATION);
     reset_fake();
     g.no_keys=true;
     echo=true;

@@ -87,6 +87,25 @@ VERIFY_CPP_ABI(mems_reset_emi,InfoBool);
 VERIFY_CPP_ABI(mems_reset_ECU_rosco45,InfoBool);
 static_assert(sizeof(mems_raw_frames)==510,"Raw frame ABI mismatch");
 
+using AdditionalSignature0=bool (*)(mems_info*);
+VERIFY_CPP_ABI(mems_lock,AdditionalSignature0);
+using AdditionalSignature1=void (*)(mems_info*);
+VERIFY_CPP_ABI(mems_unlock,AdditionalSignature1);
+using AdditionalSignature2=bool (*)(mems_info*,const char*);
+VERIFY_CPP_ABI(mems_openserial,AdditionalSignature2);
+using AdditionalSignature3=bool (*)(mems_info*,uint8_t);
+VERIFY_CPP_ABI(mems_send_command,AdditionalSignature3);
+using AdditionalSignature4=bool (*)(mems_info*,uint8_t*);
+VERIFY_CPP_ABI(mems_CloseIAC,AdditionalSignature4);
+using AdditionalSignature5=bool (*)(mems_info*,uint8_t*);
+VERIFY_CPP_ABI(mems_OpenIAC,AdditionalSignature5);
+using AdditionalSignature6=bool (*)(mems_info*);
+VERIFY_CPP_ABI(mems_Save,AdditionalSignature6);
+using AdditionalSignature7=bool (*)(mems_info*);
+VERIFY_CPP_ABI(mems_reset_ADJ,AdditionalSignature7);
+using AdditionalSignature8=bool (*)(mems_info*);
+VERIFY_CPP_ABI(mems_reset_EMI,AdditionalSignature8);
+
 int main()
 {
     const librosco_version ver=mems_get_lib_version();

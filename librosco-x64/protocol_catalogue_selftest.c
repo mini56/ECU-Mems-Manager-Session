@@ -69,6 +69,10 @@ int main(void)
         CHECK(values.count==1 && values.metrics[0].value==20);
         CHECK(mems2j_decode_measurement(0x21,error,sizeof(error),&values));
         CHECK(values.count==1 && values.metrics[0].value==-1);
+        {const uint8_t min[]={0x61,0x21,0x80,0};
+         const uint8_t max[]={0x61,0x21,0x7F,0xFF};
+         CHECK(mems2j_decode_measurement(0x21,min,sizeof(min),&values)&&values.metrics[0].value==-32768);
+         CHECK(mems2j_decode_measurement(0x21,max,sizeof(max),&values)&&values.metrics[0].value==32767);}
         CHECK(mems2j_decode_measurement(0x0C,injector,sizeof(injector),&values));
         CHECK(values.count==4 && values.metrics[3].value==5);
         CHECK(!mems2j_decode_measurement(0x09,rpm,3,&values));

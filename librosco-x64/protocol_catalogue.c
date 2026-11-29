@@ -166,9 +166,12 @@ static bool mems2j_decode_measurement_impl(uint8_t id, const uint8_t* p, size_t 
         return n >= 4 && add_metric(output, MEMS_FIELD_IDLE_STEPS, read_be16(p+2)/2.0);
     case 0x13:
         return n >= 3 && add_metric(output, MEMS_FIELD_CLOSED_LOOP, (p[2]&1u) ? 1:0);
-    case 0x21:
-        return n >= 4 && add_metric(output, MEMS_FIELD_RPM_ERROR_SIGNED,
-            (int16_t)read_be16(p+2));
+    case 0x21: {
+        if(n<4)return false;
+        const uint16_t raw=read_be16(p+2);
+        const int32_t signed_value=raw>=0x8000u?(int32_t)raw-65536:(int32_t)raw;
+        return add_metric(output,MEMS_FIELD_RPM_ERROR_SIGNED,signed_value);
+    }
     case 0x25:
         return n >= 4 && add_metric(output, MEMS_FIELD_CAM_RAW, read_be16(p+2));
     case 0x3A:

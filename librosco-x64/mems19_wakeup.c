@@ -78,9 +78,8 @@ static bool receive_address_confirmation(HANDLE handle, uint8_t key_ack,
                                          mems_manager_mems19_cancel_fn callback,
                                          void* data)
 {
-    uint8_t stream[64] = {0};
-    size_t length = 0;
     bool echo_seen = false;
+    bool ambiguous_e9_seen = false;
     ULONGLONG start = GetTickCount64();
     while (GetTickCount64() - start < 1600u &&
            !cancelled_now(callback, data)) {
@@ -91,17 +90,15 @@ static bool receive_address_confirmation(HANDLE handle, uint8_t key_ack,
         if(got>1u)return false;
         if (got == 1u) {
             mems_internal_trace_bytes(handle,2,(uint64_t)GetTickCount64(),&byte,1);
-            if (length == sizeof(stream)) {
-                memmove(stream, stream + 1, sizeof(stream) - 1u);
-                --length;
+            /* ACK E9 may be echoed without an ECU confirmation. */
+            if (byte == 0xE9u) {
+                if (key_ack == 0xE9u && !ambiguous_e9_seen) {
+                    ambiguous_e9_seen=true;continue;
+                }
+                *local_echo=echo_seen || ambiguous_e9_seen;
+                return !cancelled_now(callback,data);
             }
-            stream[length++] = byte;
-            if (byte == key_ack)
-                echo_seen = true;
-            if (mems_manager_mems19_has_address_confirmation(stream, length)) {
-                *local_echo = echo_seen;
-                return true;
-            }
+            if (byte == key_ack)echo_seen=true;
         } else {
             if (!wait_ms(10u, callback, data))
                 return false;
