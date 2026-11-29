@@ -44,6 +44,8 @@ jobs:
         run: |
           g++ -std=c++17 -Wall -Wextra -I. tools/mems_raw_poll_selftest.cpp -o /tmp/mems-raw-poll
           /tmp/mems-raw-poll
+          g++ -std=c++11 -Wall -Wextra -pedantic-errors -I. tools/mems_structured_sample_compat_test.cpp -o /tmp/mems-structured-compat
+          /tmp/mems-structured-compat
           gcc -std=c11 -Wall -Wextra -DWIN32 -DLIBROSCO_VER_MAJOR=0 -DLIBROSCO_VER_MINOR=1 -DLIBROSCO_VER_PATCH=12 -Itools/dll_audit_20261129 -Ilibrosco-x64 librosco-x64/protocol.c librosco-x64/setup.c tools/dll_audit_20261129/correction_test.c -o /tmp/dll-audit
           /tmp/dll-audit
           python librosco-x64/validate_protocol_guards.py
@@ -129,7 +131,7 @@ jobs:
           # mems19_protocol_selftest runs in the executable's CMake POST_BUILD.
           # Qt DLLs must already be resolvable at this stage on Windows.
           $env:PATH="C:\Qt\5.15.2\msvc2019_64\bin;$env:PATH"
-          cmake --build build-session-264 --config Release --target ecu_mems_manager ecu_mems_uninstaller ecu_communication_log_selftest mems_ecu_reference_routing_selftest --parallel
+          cmake --build build-session-264 --config Release --target ecu_mems_manager ecu_communication_log_selftest mems_ecu_reference_routing_selftest --parallel
           if($LASTEXITCODE -ne 0){throw 'CMAKE_SESSION_COMPILATION_FAILED'}
           if(-not(Test-Path build-session-264/Release/ecu_mems_manager.exe)){throw 'SESSION_EXE_MISSING'}
           $bin=(Resolve-Path build-session-264/Release).Path

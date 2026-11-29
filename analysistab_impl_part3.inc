@@ -1,4 +1,3 @@
-#include "mems_structured_sample.h"
     // One left-hand display: original graphs OR the selected-value table.
     // The right-side channel selection panel below is retained as-is.
     m_chartPanel=new QWidget(this);
