@@ -4,8 +4,10 @@ root=Path(__file__).resolve().parents[1]
 dashboard=(root/'mappedinjection_runtime_part2.inc').read_text(encoding='utf-8').split('static bool responseMode')[0]
 status=(root/'mappedinjection_runtime_part3.inc').read_text(encoding='utf-8')
 assert 'hexAddress(' not in dashboard
-for id, value in ((7913,'m_baseRawValue'),(7914,'m_transientRawValue'),(7915,'m_counterValue')):
-    assert f'I18n::text({id}).arg({value})' in dashboard
+for id, value, flag in ((7913,'m_baseRawValue','m_rawSampleReceived'),(7914,'m_transientRawValue','m_transientRawReceived'),(7915,'m_counterValue','m_stateReceived')):
+    assert f'I18n::text({id}).arg({flag}?QString::number({value}):QStringLiteral("--"))' in dashboard
+assert 'm_rawSampleReceived=false;' in dashboard
+assert 'm_counter->setAvailable(false);' in dashboard
 assert 'QStringLiteral("statusFile")' not in status
 assert 'findChild<QLineEdit*>(QStringLiteral("m_logFileNameBox"))' in status
 assert 'statusRefreshTimer' in status

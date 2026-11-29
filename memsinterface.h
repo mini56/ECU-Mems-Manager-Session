@@ -166,7 +166,8 @@ signals:
                              double transientMs,
                              quint16 baseRaw,
                              quint16 transientRaw,
-                             quint8 transientCounter,bool transientActive);
+                             quint8 transientCounter,bool transientActive,
+                             bool transientRawReceived,bool stateReceived);
     void injectionRpmRefreshRequested();
     void readModeChanged(QString mode);
 

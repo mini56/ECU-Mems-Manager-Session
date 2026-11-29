@@ -13,6 +13,7 @@
         m_transient->setTitle(I18n::text(7903));
         m_counter->setTitle(I18n::text(7904));
         m_counter->setAvailable(false);
+        m_rawSampleReceived=false;
         if(mappingKnown){
             m_status->setText(I18n::text(7917));m_status->setStyleSheet(QStringLiteral("color:#65db79;"));
         } else {
@@ -35,9 +36,13 @@
 
     void clearCurrentValues(bool available)
     {
+        m_rawSampleReceived=false;
+        m_transientRawReceived=false;
+        m_stateReceived=false;
         m_finalValue=m_baseValue=m_transientValue=0.0;m_counterValue=0;m_baseRawValue=m_transientRawValue=0;
         for(auto *card:{m_final,m_base,m_transient,m_counter}){card->setValue(0);card->setAvailable(available);}
-        m_counter->setAvailable(available&&m_counterAddr!=0);
+        // Engine stopped establishes zero injection, not a RAM counter value.
+        m_counter->setAvailable(false);
         refreshRaw();
     }
     void clearValues()
@@ -45,11 +50,12 @@
         clearCurrentValues(false);m_time.clear();m_finalHistory.clear();if(m_history)m_history->setData(m_time,m_finalHistory);
     }
 
-    void appendSample(double finalMs,double baseMs,double transientMs,quint16 baseRaw,quint16 transientRaw,quint8 counter,bool transientActive)
+    void appendSample(double finalMs,double baseMs,double transientMs,quint16 baseRaw,quint16 transientRaw,quint8 counter,bool transientActive,bool transientRawReceived,bool stateReceived)
     {
+        m_rawSampleReceived=true;m_transientRawReceived=transientRawReceived;m_stateReceived=stateReceived;
         m_finalValue=finalMs;m_baseValue=baseMs;m_transientValue=transientMs;m_counterValue=counter;m_baseRawValue=baseRaw;m_transientRawValue=transientRaw;
         for(auto *card:{m_final,m_base,m_transient})card->setAvailable(true);
-        m_final->setValue(finalMs);m_base->setValue(baseMs);m_transient->setValue(transientMs);m_counter->setAvailable(m_counterAddr!=0);m_counter->setValue(transientActive?1:0);
+        m_final->setValue(finalMs);m_base->setValue(baseMs);m_transient->setValue(transientMs);m_counter->setAvailable(stateReceived);m_counter->setValue(transientActive?1:0);
         const double now=m_clock.elapsed()/1000.0;m_time.append(now);m_finalHistory.append(finalMs);const double cutoff=now-120.0;while(!m_time.isEmpty()&&m_time.first()<cutoff){m_time.remove(0);m_finalHistory.remove(0);}m_history->setData(m_time,m_finalHistory);refreshRaw();
     }
 
@@ -69,13 +75,14 @@ private:
     {
         if(!m_firmware)return;
         m_firmware->setText(I18n::text(7916).arg(m_firmwareId.isEmpty()?QStringLiteral("--"):m_firmwareId));
-        m_baseRaw->setText(I18n::text(7913).arg(m_baseRawValue));
-        m_transientRaw->setText(I18n::text(7914).arg(m_transientRawValue));
-        m_counterRaw->setText(I18n::text(7915).arg(m_counterValue));
+        m_baseRaw->setText(I18n::text(7913).arg(m_rawSampleReceived?QString::number(m_baseRawValue):QStringLiteral("--")));
+        m_transientRaw->setText(I18n::text(7914).arg(m_transientRawReceived?QString::number(m_transientRawValue):QStringLiteral("--")));
+        m_counterRaw->setText(I18n::text(7915).arg(m_stateReceived?QString::number(m_counterValue):QStringLiteral("--")));
         m_mode->setText(I18n::text(7909).arg(m_modeText.isEmpty()?I18n::text(7912):m_modeText));
     }
     QLabel *m_status=nullptr,*m_firmware=nullptr,*m_baseRaw=nullptr,*m_transientRaw=nullptr,*m_counterRaw=nullptr,*m_mode=nullptr;
     InjectionGaugeCard *m_final=nullptr,*m_base=nullptr,*m_transient=nullptr,*m_counter=nullptr;InjectionHistoryWidget *m_history=nullptr;
+    bool m_rawSampleReceived=false,m_transientRawReceived=false,m_stateReceived=false;
     QElapsedTimer m_clock;QVector<double> m_time,m_finalHistory;QString m_firmwareId,m_modeText;quint16 m_baseAddr=0,m_transientAddr=0,m_counterAddr=0,m_baseRawValue=0,m_transientRawValue=0;quint8 m_counterValue=0;double m_finalValue=0,m_baseValue=0,m_transientValue=0;
 };
 
@@ -123,6 +130,10 @@ public:
             if(mode==QStringLiteral("diagnostic")&&m_window->property("ecuReadMode").toString()==QStringLiteral("transition")){
                 m_dashboard->setReadMode(QStringLiteral("transition"));updateStatusSoon();return;
             }
+            if(mode==QStringLiteral("transition")){
+                m_dashboard->clearCurrentValues(false);
+                m_window->setProperty("lastInjectionMs",QVariant());
+            }
             m_window->setProperty("ecuReadMode",mode);m_dashboard->setReadMode(mode);updateStatusSoon();
         });
         QObject::connect(m_mems,&MEMSInterface::injectionRpmRefreshRequested,m_window,[this](){
@@ -154,6 +165,7 @@ public:
                 m_resumeInjectionAfterRpmCheck=false;
                 m_engineRunning=running;
                 if(!running){
+                    stopMappedInjectionDirect(m_mems);
                     m_dashboard->clearCurrentValues(m_hasKnownInjectionMap);
                     m_window->setProperty("lastInjectionMs",QVariant());
                 }
@@ -169,10 +181,11 @@ public:
                 updateStatusSoon();
             }
         });
-        QObject::connect(m_mems,&MEMSInterface::injectionLiveSample,m_window,[this](double finalMs,double baseMs,double transientMs,quint16 baseRaw,quint16 transientRaw,quint8 counter,bool transientActive){
-            if(!m_mems->isConnected())return;
+        QObject::connect(m_mems,&MEMSInterface::injectionLiveSample,m_window,[this](double finalMs,double baseMs,double transientMs,quint16 baseRaw,quint16 transientRaw,quint8 counter,bool transientActive,bool transientRawReceived,bool stateReceived){
+            if(!m_mems->isConnected()||!m_engineRunning)return;
             m_window->setProperty("lastInjectionMs",finalMs);
-            m_dashboard->appendSample(finalMs,baseMs,transientMs,baseRaw,transientRaw,counter,transientActive);m_analysis->appendInjectionSample(finalMs,baseMs,transientMs,baseRaw,transientRaw,counter);
+            m_dashboard->appendSample(finalMs,baseMs,transientMs,baseRaw,transientRaw,counter,transientActive,transientRawReceived,stateReceived);
+            m_analysis->appendInjectionSample(finalMs,baseMs,transientMs,baseRaw,transientRaw,counter,transientRawReceived,stateReceived);
         });
         QObject::connect(m_mems,&MEMSInterface::protocolResponse,m_window,[this](quint8 command,const QByteArray &response){
             if(command==quint8(0xD1)){

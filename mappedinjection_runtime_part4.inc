@@ -135,7 +135,10 @@
             transientMs=0.0;
         }
         else if(!calculateValidatedInjectionSample(profile,baseRaw,transientRaw,transientActive,&finalMs,&baseMs,&transientMs))break;
-        emit injectionLiveSample(finalMs,baseMs,transientMs,baseRaw,transientRaw,counter,transientActive);
+        // Conditional source is not read while inactive; do not label its default zero as a measured word.
+        const bool stateReceived=!directFinalRead&&!mems19ScheduledRead;
+        const bool transientRawReceived=mems19ScheduledRead||(stateReceived&&transientActive);
+        emit injectionLiveSample(finalMs,baseMs,transientMs,baseRaw,transientRaw,counter,transientActive,transientRawReceived,stateReceived);
         QThread::msleep(8);
     }
 
