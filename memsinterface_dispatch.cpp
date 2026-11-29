@@ -42,8 +42,10 @@ bool MEMSInterface::guardedMemsTestActuator(actuator_cmd cmd, uint8_t *data)
 {
     // Les commandes historiques d'actionneurs exigent seulement une connexion ECU.
     // La recherche d'une reference dans une base n'est pas un prerequis.
-    if (!m_initComplete || !mems_is_connected(&m_memsinfo))
+    if (!m_initComplete || !mems_is_connected(&m_memsinfo)){
+        emit actuatorExchangeFinished(int(cmd),false,0);
         return false;
+    }
     // An earlier actuator command might have left a forced output active.
     // Be conservative even on a missing acknowledgement; only an acknowledged
     // general cancellation clears the marker. Adjustment commands are excluded.
@@ -55,8 +57,8 @@ bool MEMSInterface::guardedMemsTestActuator(actuator_cmd cmd, uint8_t *data)
         m_instrumentOtherForced.storeRelease(1);break;
     default:break;
     }
-    uint8_t resetReply=0xff;
-    uint8_t *reply=(quint8(cmd)==0xf4&&!data)?&resetReply:data;
+    uint8_t observedReply=0xff;
+    uint8_t *reply=&observedReply;
     bool ok;
 #ifdef MEMS_NATIVE_KLINE_19
     if (ecuFamily() == MemsEcuFamily::Mems19)
@@ -64,8 +66,10 @@ bool MEMSInterface::guardedMemsTestActuator(actuator_cmd cmd, uint8_t *data)
     else
 #endif
         ok=::mems_test_actuator(&m_memsinfo,cmd,reply);
-    if(quint8(cmd)==0xf4&&ok&&reply&&*reply==0&&diagnosticMode()==MemsDiagnosticMode::Normal)
+    if(ok&&data)*data=observedReply;
+    if(quint8(cmd)==0xf4&&ok&&observedReply==0&&diagnosticMode()==MemsDiagnosticMode::Normal)
         m_instrumentOtherForced.storeRelease(0);
+    emit actuatorExchangeFinished(int(cmd),ok,int(observedReply));
     return ok;
 }
 

@@ -126,6 +126,7 @@ signals:
     void gotEcuId(QByteArray id);
     void errorSendingCommand();
     void actuatorTestReply(bool coil,bool received,int reply,QString firmware);
+    void actuatorExchangeFinished(int command,bool received,int reply);
     // 1 complete/restored, 2 cancelled/restored, 3 refused, 4 restoration unconfirmed, 5 start failed/restored.
     void instrumentTestResult(int action,int result);
     void turnO2HeaterOff();

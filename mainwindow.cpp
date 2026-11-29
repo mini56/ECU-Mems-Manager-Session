@@ -313,6 +313,12 @@ m_mems(0), m_diagnosticPanel(0), m_options(0), m_pleaseWaitBox(0), m_helpViewerD
               if (m_diagnosticPanel) m_diagnosticPanel->setEcuId(QByteArray());
           });
   connect(m_mems, SIGNAL(errorSendingCommand()), this, SLOT(onCommandError()));
+  connect(m_mems,&MEMSInterface::actuatorExchangeFinished,this,[this](int command,bool received,int reply){
+      Q_UNUSED(this);
+      const QString hex=QStringLiteral("%1").arg(command,2,16,QLatin1Char('0')).toUpper();
+      const QString result=received?QStringLiteral("%1").arg(reply,2,16,QLatin1Char('0')).toUpper():QStringLiteral("ABSENTE");
+      EcuCommunicationLog::note(QStringLiteral("COMMANDE_ACTIONNEUR %1 REPONSE=%2").arg(hex,result));
+  });
   connect(m_mems,&MEMSInterface::actuatorTestReply,this,[this](bool coil,bool received,int reply,QString){
     if(m_closing||!m_reconnectPolicy.connected())return;
     auto *label=findChild<QLabel*>(coil?QStringLiteral("coilTestReply"):QStringLiteral("injectorTestReply"));
@@ -1497,9 +1503,10 @@ void MainWindow::onDataReady()
       bool ok=false;const unsigned off=n.right(2).toUInt(&ok,16);
       const auto &v=n.startsWith(QStringLiteral("m_80_"))?a:b;
       if(!ok)continue;
-      const bool wide=n==QStringLiteral("m_80_01")||n==QStringLiteral("m_80_13")||n==QStringLiteral("m_80_17");
-      label->setText(off<v.size()&&(!wide||off+1<v.size())?
-        QString::number(wide?unsigned(v[off])*256u+v[off+1]:unsigned(v[off])):QStringLiteral("--"));
+      const bool wide=n==QStringLiteral("m_80_01")||n==QStringLiteral("m_80_13")||n==QStringLiteral("m_80_17")||n==QStringLiteral("m_7D_15");
+      const unsigned start=n==QStringLiteral("m_7D_15")?20u:off;
+      label->setText(start<v.size()&&(!wide||start+1<v.size())?
+        QString::number(wide?unsigned(v[start])*256u+v[start+1]:unsigned(v[start])):QStringLiteral("--"));
     }
     // Restore the same physical-unit labels as the ordinary decoder for
     // the fields that are present in this sample, without reusing old values.
@@ -1987,8 +1994,14 @@ void MainWindow::onDataReady()
  // m_ui->m_7D_14->setText(QString::number(data->idle_error2));
  const int raw7d1415 = LegacyHotIdle::raw(data->idle_error2,data->uk10);
  const int idleErrorHotCorrected = LegacyHotIdle::corrected(raw7d1415,data->idle_hot);
- m_ui->m_7D_15->setText(QString::number(idleErrorHotCorrected));
+ m_ui->m_7D_15->setText(QString::number(raw7d1415));
  m_ui->m_7D_15->setToolTip(I18n::text(7033));
+ // Keep the historical calculated convention out of the received column.
+ // Qualified NA/1.9 presentation below may replace this interpretation.
+ if(auto *out=m_naExtraValues.value(m_ui->m_7D_15,nullptr)){
+   out->setText(QString::number(idleErrorHotCorrected)+QStringLiteral(" RPM"));
+   out->show();
+ }
  m_ui->m_7D_16->setText(MemsExtendedDtc::raw(&naEvidence,5,data->dtc5));
  m_ui->r_7D_16->setText(MemsExtendedDtc::text(&naEvidence,5)); 
  m_ui->m_7D_17->setText(QString::number(data->uk11));
