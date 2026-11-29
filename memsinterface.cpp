@@ -607,10 +607,13 @@ bool MEMSInterface::actuatorOnOffDelayTest(actuator_cmd onCmd, actuator_cmd offC
     const bool offOk = guardedMemsTestActuator( offCmd, NULL);
     status = onOk && offOk;
 
+    if (!offOk)emit actuatorOffUnconfirmed(int(offCmd));
     if (!status)
     {
       emit errorSendingCommand();
     }
+    // The UI may restore the stopped state only if OFF succeeded.
+    return offOk;
   }
   else
   {
@@ -622,56 +625,56 @@ bool MEMSInterface::actuatorOnOffDelayTest(actuator_cmd onCmd, actuator_cmd offC
 
 void MEMSInterface::onFuelPumpTest()
 {
-  actuatorOnOffDelayTest(MEMS_FuelPumpOn, MEMS_FuelPumpOff);
-  emit fuelPumpTestComplete();
+  if(actuatorOnOffDelayTest(MEMS_FuelPumpOn, MEMS_FuelPumpOff))
+    emit fuelPumpTestComplete();
 }
 
 void MEMSInterface::on_m_Purge_Valve_TestButton_clicked()
 {
-  actuatorOnOffDelayTest(MEMS_PurgeValveOn, MEMS_PurgeValveOff);
-  emit PurgeValveTestComplete();
+  if(actuatorOnOffDelayTest(MEMS_PurgeValveOn, MEMS_PurgeValveOff))
+    emit PurgeValveTestComplete();
 }
 
 void MEMSInterface::onPTCRelayTest()
 {
-  actuatorOnOffDelayTest(MEMS_PTCRelayOn, MEMS_PTCRelayOff);
-  emit ptcRelayTestComplete();
+  if(actuatorOnOffDelayTest(MEMS_PTCRelayOn, MEMS_PTCRelayOff))
+    emit ptcRelayTestComplete();
 }
 
 void MEMSInterface::onACRelayTest()
 {
-  actuatorOnOffDelayTest(MEMS_ACRelayOn, MEMS_ACRelayOff);
-  emit acRelayTestComplete();
+  if(actuatorOnOffDelayTest(MEMS_ACRelayOn, MEMS_ACRelayOff))
+    emit acRelayTestComplete();
 }
 
 void MEMSInterface::on_m_O2Heater_TestButton_clicked()
 {
-  actuatorOnOffDelayTest(MEMS_O2HeaterOn, MEMS_O2HeaterOff);
-  emit O2HeaterTestComplete();
+  if(actuatorOnOffDelayTest(MEMS_O2HeaterOn, MEMS_O2HeaterOff))
+    emit O2HeaterTestComplete();
 }
 
 void MEMSInterface::on_m_Boost_Valve_TestButton_clicked()
 {
-  actuatorOnOffDelayTest(MEMS_BoostValveOn, MEMS_BoostValveOff);
-  emit BoostValveTestComplete();
+  if(actuatorOnOffDelayTest(MEMS_BoostValveOn, MEMS_BoostValveOff))
+    emit BoostValveTestComplete();
 }
 
 void MEMSInterface::on_m_Fan1_TestButton_clicked()
 {
-  actuatorOnOffDelayTest(MEMS_Fan1On, MEMS_Fan1Off);
-  emit Fan1TestComplete();
+  if(actuatorOnOffDelayTest(MEMS_Fan1On, MEMS_Fan1Off))
+    emit Fan1TestComplete();
 }
 
 void MEMSInterface::on_m_Fan2_TestButton_clicked()
 {
-  actuatorOnOffDelayTest(MEMS_Fan2On, MEMS_Fan2Off);
-  emit Fan2TestComplete();
+  if(actuatorOnOffDelayTest(MEMS_Fan2On, MEMS_Fan2Off))
+    emit Fan2TestComplete();
 }
 
 void MEMSInterface::on_m_Fan3_TestButton_clicked()
 {
-  actuatorOnOffDelayTest(MEMS_Fan3On, MEMS_Fan3Off);
-  emit Fan3TestComplete();
+  if(actuatorOnOffDelayTest(MEMS_Fan3On, MEMS_Fan3Off))
+    emit Fan3TestComplete();
 }
 
 void MEMSInterface::onFuelPumpOn()
@@ -687,13 +690,10 @@ void MEMSInterface::onFuelPumpOn()
 
 void MEMSInterface::onFuelPumpOff()
 {
-  if (m_initComplete && mems_is_connected(&m_memsinfo))
-  {
-    if (!guardedMemsTestActuator( MEMS_FuelPumpOff, NULL))
-    {
-      emit errorSendingCommand();
-    }
-  }
+    if(m_initComplete && mems_is_connected(&m_memsinfo)){
+      if(guardedMemsTestActuator(MEMS_FuelPumpOff, nullptr))emit fuelPumpTestComplete();
+      else {emit actuatorOffUnconfirmed(int(MEMS_FuelPumpOff));emit errorSendingCommand();}
+    }else emit notConnected();
 }
 
 void MEMSInterface::onPTCRelayOn()
@@ -709,13 +709,10 @@ void MEMSInterface::onPTCRelayOn()
 
 void MEMSInterface::onPTCRelayOff()
 {
-  if (m_initComplete && mems_is_connected(&m_memsinfo))
-  {
-    if (!guardedMemsTestActuator( MEMS_PTCRelayOff, NULL))
-    {
-      emit errorSendingCommand();
-    }
-  }
+    if(m_initComplete && mems_is_connected(&m_memsinfo)){
+      if(guardedMemsTestActuator(MEMS_PTCRelayOff, nullptr))emit ptcRelayTestComplete();
+      else {emit actuatorOffUnconfirmed(int(MEMS_PTCRelayOff));emit errorSendingCommand();}
+    }else emit notConnected();
 }
 
 void MEMSInterface::onACRelayOn()
@@ -731,13 +728,10 @@ void MEMSInterface::onACRelayOn()
 
 void MEMSInterface::onACRelayOff()
 {
-  if (m_initComplete && mems_is_connected(&m_memsinfo))
-  {
-    if (!guardedMemsTestActuator( MEMS_ACRelayOff, NULL))
-    {
-      emit errorSendingCommand();
-    }
-  }
+    if(m_initComplete && mems_is_connected(&m_memsinfo)){
+      if(guardedMemsTestActuator(MEMS_ACRelayOff, nullptr))emit acRelayTestComplete();
+      else {emit actuatorOffUnconfirmed(int(MEMS_ACRelayOff));emit errorSendingCommand();}
+    }else emit notConnected();
 }
 
 void MEMSInterface::onIgnitionCoilTest()
@@ -861,14 +855,11 @@ void MEMSInterface::on_m_fuel_trim_plusButton_clicked()
     }
     void MEMSInterface::on_m_Purge_Valve_OffButton_clicked()
     {
-     if (m_initComplete && mems_is_connected(&m_memsinfo))
-     {
-         if (!guardedMemsTestActuator(MEMS_PurgeValveOff, NULL))
-         {
-           emit errorSendingCommand();
-         }
-    }
-    }
+    if(m_initComplete && mems_is_connected(&m_memsinfo)){
+      if(guardedMemsTestActuator(MEMS_PurgeValveOff, nullptr))emit PurgeValveTestComplete();
+      else {emit actuatorOffUnconfirmed(int(MEMS_PurgeValveOff));emit errorSendingCommand();}
+    }else emit notConnected();
+}
     void MEMSInterface::on_m_O2Heater_OnButton_clicked()
     {
 		// void sleep();
@@ -893,14 +884,11 @@ void MEMSInterface::on_m_fuel_trim_plusButton_clicked()
     }
     void MEMSInterface::on_m_O2Heater_OffButton_clicked()
     {
-     if (m_initComplete && mems_is_connected(&m_memsinfo))
-     {
-         if (!guardedMemsTestActuator(MEMS_O2HeaterOff, NULL))
-         {
-           emit errorSendingCommand();
-         }
-    }
-    }
+    if(m_initComplete && mems_is_connected(&m_memsinfo)){
+      if(guardedMemsTestActuator(MEMS_O2HeaterOff, nullptr))emit O2HeaterTestComplete();
+      else {emit actuatorOffUnconfirmed(int(MEMS_O2HeaterOff));emit errorSendingCommand();}
+    }else emit notConnected();
+}
     void MEMSInterface::on_m_Boost_Valve_OnButton_clicked()
     {
      if (m_initComplete && mems_is_connected(&m_memsinfo))
@@ -913,14 +901,11 @@ void MEMSInterface::on_m_fuel_trim_plusButton_clicked()
     }
 	void MEMSInterface::on_m_Boost_Valve_OffButton_clicked()
     {
-     if (m_initComplete && mems_is_connected(&m_memsinfo))
-     {
-         if (!guardedMemsTestActuator(MEMS_BoostValveOff, NULL))
-         {
-           emit errorSendingCommand();
-         }
-    }
-    }
+    if(m_initComplete && mems_is_connected(&m_memsinfo)){
+      if(guardedMemsTestActuator(MEMS_BoostValveOff, nullptr))emit BoostValveTestComplete();
+      else {emit actuatorOffUnconfirmed(int(MEMS_BoostValveOff));emit errorSendingCommand();}
+    }else emit notConnected();
+}
     void MEMSInterface::on_m_Fan1_OnButton_clicked()
     {
      if (m_initComplete && mems_is_connected(&m_memsinfo))
@@ -954,34 +939,25 @@ void MEMSInterface::on_m_fuel_trim_plusButton_clicked()
 
     void MEMSInterface::on_m_Fan1_OffButton_clicked()
     {
-     if (m_initComplete && mems_is_connected(&m_memsinfo))
-     {
-         if (!guardedMemsTestActuator(MEMS_Fan1Off, NULL))
-         {
-           emit errorSendingCommand();
-         }
-    }
-    }
+    if(m_initComplete && mems_is_connected(&m_memsinfo)){
+      if(guardedMemsTestActuator(MEMS_Fan1Off, nullptr))emit Fan1TestComplete();
+      else {emit actuatorOffUnconfirmed(int(MEMS_Fan1Off));emit errorSendingCommand();}
+    }else emit notConnected();
+}
     void MEMSInterface::on_m_Fan2_OffButton_clicked()
     {
-     if (m_initComplete && mems_is_connected(&m_memsinfo))
-     {
-         if (!guardedMemsTestActuator(MEMS_Fan2Off, NULL))
-         {
-           emit errorSendingCommand();
-         }
-    }
-    }
+    if(m_initComplete && mems_is_connected(&m_memsinfo)){
+      if(guardedMemsTestActuator(MEMS_Fan2Off, nullptr))emit Fan2TestComplete();
+      else {emit actuatorOffUnconfirmed(int(MEMS_Fan2Off));emit errorSendingCommand();}
+    }else emit notConnected();
+}
 	void MEMSInterface::on_m_Fan3_OffButton_clicked()
     {
-     if (m_initComplete && mems_is_connected(&m_memsinfo))
-     {
-         if (!guardedMemsTestActuator(MEMS_Fan3Off, NULL))
-         {
-           emit errorSendingCommand();
-         }
-    }
-    }
+    if(m_initComplete && mems_is_connected(&m_memsinfo)){
+      if(guardedMemsTestActuator(MEMS_Fan3Off, nullptr))emit Fan3TestComplete();
+      else {emit actuatorOffUnconfirmed(int(MEMS_Fan3Off));emit errorSendingCommand();}
+    }else emit notConnected();
+}
 	
 	void MEMSInterface::on_m_IACMinusButton_clicked()
     {

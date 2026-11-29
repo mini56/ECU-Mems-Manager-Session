@@ -335,6 +335,57 @@ m_mems(0), m_diagnosticPanel(0), m_options(0), m_pleaseWaitBox(0), m_helpViewerD
   connect(m_mems, SIGNAL(Fan2TestComplete()), this, SLOT(onFan2TestComplete()));
   connect(m_mems, SIGNAL(Fan3TestComplete()), this, SLOT(onFan3TestComplete()));
   connect(m_mems, SIGNAL(moveIACComplete()), this, SLOT(onMoveIACComplete()));
+  connect(m_mems, &MEMSInterface::actuatorOffUnconfirmed, this, [this](int command){
+      if(!m_actuatorTestsEnabled||!m_reconnectPolicy.connected()||!m_mems->isConnected())return;
+      switch(command){
+      case int(MEMS_FuelPumpOff):
+          m_ui->m_testFuelPumpRelayButton->setEnabled(false);
+          m_ui->m_testFuelPumpOnButton->setEnabled(false);
+          m_ui->m_testFuelPumpOffButton->setEnabled(true);
+          break;
+      case int(MEMS_PTCRelayOff):
+          m_ui->m_testPTCRelayButton->setEnabled(false);
+          m_ui->m_onPTCRelayButton->setEnabled(false);
+          m_ui->m_offPTCRelayButton->setEnabled(true);
+          break;
+      case int(MEMS_ACRelayOff):
+          m_ui->m_testACRelayButton->setEnabled(false);
+          m_ui->m_onACRelayButton->setEnabled(false);
+          m_ui->m_offACRelayButton->setEnabled(true);
+          break;
+      case int(MEMS_PurgeValveOff):
+          m_ui->m_Purge_Valve_TestButton->setEnabled(false);
+          m_ui->m_Purge_Valve_OnButton->setEnabled(false);
+          m_ui->m_Purge_Valve_OffButton->setEnabled(true);
+          break;
+      case int(MEMS_O2HeaterOff):
+          m_ui->m_O2Heater_TestButton->setEnabled(false);
+          m_ui->m_O2Heater_OnButton->setEnabled(false);
+          m_ui->m_O2Heater_OffButton->setEnabled(true);
+          break;
+      case int(MEMS_BoostValveOff):
+          m_ui->m_Boost_Valve_TestButton->setEnabled(false);
+          m_ui->m_Boost_Valve_OnButton->setEnabled(false);
+          m_ui->m_Boost_Valve_OffButton->setEnabled(true);
+          break;
+      case int(MEMS_Fan1Off):
+          m_ui->m_Fan1_TestButton->setEnabled(false);
+          m_ui->m_Fan1_OnButton->setEnabled(false);
+          m_ui->m_Fan1_OffButton->setEnabled(true);
+          break;
+      case int(MEMS_Fan2Off):
+          m_ui->m_Fan2_TestButton->setEnabled(false);
+          m_ui->m_Fan2_OnButton->setEnabled(false);
+          m_ui->m_Fan2_OffButton->setEnabled(true);
+          break;
+      case int(MEMS_Fan3Off):
+          m_ui->m_Fan3_TestButton->setEnabled(false);
+          m_ui->m_Fan3_OnButton->setEnabled(false);
+          m_ui->m_Fan3_OffButton->setEnabled(true);
+          break;
+      default: break;
+      }
+  });
   connect(m_mems, &MEMSInterface::allActuatorsOffAcknowledged, this, [this](){
       if(!m_actuatorTestsEnabled||!m_reconnectPolicy.connected()||!m_mems->isConnected())return;
       setActuatorTestsEnabled(true);
@@ -2499,10 +2550,7 @@ void MainWindow::onTestFuelPumpOnClicked()
 
 void MainWindow::onTestFuelPumpOffClicked()
 {
-  m_ui->m_testFuelPumpRelayButton->setEnabled(true);
-  m_ui->m_testFuelPumpOnButton->setEnabled(true);
-  m_ui->m_testFuelPumpOffButton->setEnabled(false);
-  emit fuelPumpOff();
+    emit fuelPumpOff();
 }
 
 void MainWindow::onTestACRelayClicked()
@@ -2523,10 +2571,7 @@ void MainWindow::onOnACRelayClicked()
 
 void MainWindow::onOffACRelayClicked()
 {
-  m_ui->m_testACRelayButton->setEnabled(true);
-  m_ui->m_onACRelayButton->setEnabled(true);
-  m_ui->m_offACRelayButton->setEnabled(false);
-  emit acRelayOff();
+    emit acRelayOff();
 }
 
 void MainWindow::onTestPTCRelayClicked()
@@ -2547,10 +2592,7 @@ void MainWindow::onOnPTCRelayClicked()
 
 void MainWindow::onOffPTCRelayClicked()
 {
-  m_ui->m_testPTCRelayButton->setEnabled(true);
-  m_ui->m_onPTCRelayButton->setEnabled(true);
-  m_ui->m_offPTCRelayButton->setEnabled(false);
-  emit ptcRelayOff();
+    emit ptcRelayOff();
 }
 
 void MainWindow::onMoveIACClicked()
@@ -2703,10 +2745,7 @@ void MainWindow::on_m_Purge_Valve_OnButton_clicked()
 
 void MainWindow::on_m_Purge_Valve_OffButton_clicked()
 {
-    m_ui->m_Purge_Valve_TestButton->setEnabled(true);
-	m_ui->m_Purge_Valve_OnButton->setEnabled(true);
-	m_ui->m_Purge_Valve_OffButton->setEnabled(false);
-	emit Purge_Valve_Off();
+    emit Purge_Valve_Off();
 }
 
 void MainWindow::on_m_O2Heater_TestButton_clicked()
@@ -2730,10 +2769,7 @@ void MainWindow::on_m_O2Heater_OnButton_clicked()
 
 void MainWindow::on_m_O2Heater_OffButton_clicked()
 {
-    m_ui->m_O2Heater_TestButton->setEnabled(true);
-	m_ui->m_O2Heater_OnButton->setEnabled(true);
-	m_ui->m_O2Heater_OffButton->setEnabled(false);
-	emit O2Heater_Off();
+    emit O2Heater_Off();
 }
 
 void MainWindow::on_m_Boost_Valve_TestButton_clicked()
@@ -2754,10 +2790,7 @@ void MainWindow::on_m_Boost_Valve_OnButton_clicked()
 
 void MainWindow::on_m_Boost_Valve_OffButton_clicked()
 {
-    m_ui->m_Boost_Valve_TestButton->setEnabled(true);
-	m_ui->m_Boost_Valve_OnButton->setEnabled(true);
-	m_ui->m_Boost_Valve_OffButton->setEnabled(false);
-	emit Boost_Valve_Off();
+    emit Boost_Valve_Off();
 }
 
 void MainWindow::on_m_Fan1_TestButton_clicked()
@@ -2811,26 +2844,17 @@ void MainWindow::on_m_Fan3_OnButton_clicked()
 
 void MainWindow::on_m_Fan1_OffButton_clicked()
 {
-    m_ui->m_Fan1_TestButton->setEnabled(true);
-	m_ui->m_Fan1_OnButton->setEnabled(true);
-	m_ui->m_Fan1_OffButton->setEnabled(false);
-	emit Fan1_Off();
+    emit Fan1_Off();
 }
 
 void MainWindow::on_m_Fan2_OffButton_clicked()
 {
-	m_ui->m_Fan2_TestButton->setEnabled(true);
-	m_ui->m_Fan2_OnButton->setEnabled(true);
-	m_ui->m_Fan2_OffButton->setEnabled(false);
     emit Fan2_Off();
 }
 
 void MainWindow::on_m_Fan3_OffButton_clicked()
 {
-    m_ui->m_Fan3_TestButton->setEnabled(true);
-	m_ui->m_Fan3_OnButton->setEnabled(true);
-	m_ui->m_Fan3_OffButton->setEnabled(false);
-	emit Fan3_Off();
+    emit Fan3_Off();
 }
 
 void MainWindow::on_m_IACMinusButton_clicked()
