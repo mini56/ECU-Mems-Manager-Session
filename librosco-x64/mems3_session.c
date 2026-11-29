@@ -55,8 +55,10 @@ static uint32_t elapsed_ms(ULONGLONG started)
 static bool delay_cancelable(mems_manager_mems3_session *s, DWORD ms)
 {
     const ULONGLONG begin = GetTickCount64();
-    while (GetTickCount64() - begin < ms) {
-        ULONGLONG left = ms - (GetTickCount64() - begin);
+    for (;;) {
+        ULONGLONG elapsed=GetTickCount64()-begin;
+        if(elapsed>=ms)break;
+        ULONGLONG left=ms-elapsed;
         if (is_cancelled(s)) return false;
         Sleep((DWORD)(left < 20u ? left : 20u));
     }
@@ -159,6 +161,9 @@ static bool receive_expected(mems_manager_mems3_session *s,
             return false;
         }
         while (s->received_count) {
+            if (is_cancelled(s)) {
+                set_result(s,MEMS_MANAGER_3_CANCELLED,0,elapsed_ms(started));return false;
+            }
             /* Incomplete echo prefix: do not consume as a fake frame. */
             size_t n = s->received_count < s->sent_count
                 ? s->received_count : s->sent_count;
@@ -506,9 +511,10 @@ bool mems_manager_mems3_read_cycle(
             set_result(s,MEMS_MANAGER_3_CANCELLED,0,0);
             break;
         }
+        if(!s->ready)break;
     }
     if (success_count) *success_count=good;
-    return good>0 && !is_cancelled(s);
+    return good>0 && s->ready && !is_cancelled(s);
 }
 void mems_manager_mems3_close(mems_manager_mems3_session *s)
 {

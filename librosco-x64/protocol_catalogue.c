@@ -17,7 +17,7 @@ static bool add_metric(mems_codec_measurements* output, uint16_t field, double v
 static mems_codec_response response_status(const uint8_t* p, size_t length,
     uint8_t requested, uint8_t positive, uint8_t id)
 {
-    if (!p || length == 0)
+    if (!p || length == 0 || length>MEMS_CODEC_MAX_PAYLOAD)
         return MEMS_RESPONSE_INVALID;
     if (length >= 2 && p[0] == 0x7F && p[1] == requested)
         return length == 3 ?
@@ -40,13 +40,10 @@ bool mems2j_frame_encode(const uint8_t* payload, size_t length,
     if (!payload || !output || !written || length < 1 ||
         length > MEMS_CODEC_MAX_PAYLOAD || capacity < length + 2)
         return false;
+    memmove(output+1,payload,length);
     output[0] = (uint8_t)length;
     sum = (uint32_t)length;
-    for (i = 0; i < length; ++i)
-    {
-        output[1+i] = payload[i];
-        sum += payload[i];
-    }
+    for (i = 0; i < length; ++i) sum += output[1+i];
     output[length+1] = (uint8_t)sum;
     *written = length + 2;
     return true;
@@ -67,7 +64,7 @@ bool mems2j_frame_decode(const uint8_t* frame, size_t length,
         sum += frame[i];
     if ((uint8_t)sum != frame[count+1])
         return false;
-    memcpy(output, frame + 1, count);
+    memmove(output, frame + 1, count);
     *written = count;
     return true;
 }
@@ -116,10 +113,10 @@ mems_codec_response mems2j_response_status(
 {
     return response_status(p, length, requested, positive, id);
 }
-bool mems2j_decode_measurement(uint8_t id, const uint8_t* p, size_t n,
+static bool mems2j_decode_measurement_impl(uint8_t id, const uint8_t* p, size_t n,
     mems_codec_measurements* output)
 {
-    if (!p || !output || n < 2 || p[0] != 0x61 || p[1] != id)
+    if (!p || !output || n < 2 || n>MEMS_CODEC_MAX_PAYLOAD || p[0] != 0x61 || p[1] != id)
         return false;
     memset(output, 0, sizeof(*output));
     output->id = id;
@@ -183,10 +180,16 @@ bool mems2j_decode_measurement(uint8_t id, const uint8_t* p, size_t n,
         return false;
     }
 }
+bool mems2j_decode_measurement(uint8_t id,const uint8_t* p,size_t n,mems_codec_measurements* output)
+{
+    mems_codec_measurements decoded;
+    if(!output || !mems2j_decode_measurement_impl(id,p,n,&decoded))return false;
+    *output=decoded;return true;
+}
 bool mems2j_fault_bit(const uint8_t* payload,size_t length,
     size_t index,uint8_t mask,bool* active)
 {
-    if (!payload || !active || length < 2 ||
+    if (!payload || !active || length < 2 || length>MEMS_CODEC_MAX_PAYLOAD ||
         payload[0] != 0x61 || payload[1] != 0x19 ||
         index < 2 || index >= length || mask == 0)
         return false;
@@ -204,9 +207,9 @@ bool mems3_frame_encode(const uint8_t* payload,size_t length,
     if (!payload || !output || !written || length < 1 ||
         length > MEMS_CODEC_MAX_PAYLOAD || capacity < length + 5)
         return false;
+    memmove(output+4,payload,length);
     output[0] = 0xB8; output[1] = 0x13; output[2] = 0xF7;
     output[3] = (uint8_t)length;
-    memcpy(output + 4, payload, length);
     for (i = 0; i < length + 4; ++i)
         checksum ^= output[i];
     output[4+length] = checksum;
@@ -229,7 +232,7 @@ bool mems3_frame_decode(const uint8_t* frame,size_t length,
         checksum ^= frame[i];
     if (checksum != 0)
         return false;
-    memcpy(output, frame + 4, count);
+    memmove(output, frame + 4, count);
     *written = count;
     return true;
 }
@@ -243,10 +246,10 @@ mems_codec_response mems3_response_status(const uint8_t* p,size_t length,
 {
     return response_status(p, length, requested, positive, id);
 }
-bool mems3_decode_measurement(uint8_t id,const uint8_t* p,size_t n,
+static bool mems3_decode_measurement_impl(uint8_t id,const uint8_t* p,size_t n,
     mems_codec_measurements* output)
 {
-    if (!p || !output || n < 2 || p[0] != 0x61 || p[1] != id)
+    if (!p || !output || n < 2 || n>MEMS_CODEC_MAX_PAYLOAD || p[0] != 0x61 || p[1] != id)
         return false;
     memset(output,0,sizeof(*output));
     output->id=id;
@@ -276,9 +279,15 @@ bool mems3_decode_measurement(uint8_t id,const uint8_t* p,size_t n,
         return false;
     }
 }
+bool mems3_decode_measurement(uint8_t id,const uint8_t* p,size_t n,mems_codec_measurements* output)
+{
+    mems_codec_measurements decoded;
+    if(!output || !mems3_decode_measurement_impl(id,p,n,&decoded))return false;
+    *output=decoded;return true;
+}
 size_t mems3_fault_count(const uint8_t* payload,size_t length)
 {
-    if (!payload || length < 2 || payload[0] != 0x58 ||
+    if (!payload || length < 2 || length>MEMS_CODEC_MAX_PAYLOAD || payload[0] != 0x58 ||
         (length-2)%3 != 0)
         return 0;
     return (length-2)/3;

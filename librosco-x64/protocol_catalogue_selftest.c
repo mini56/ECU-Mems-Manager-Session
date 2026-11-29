@@ -124,6 +124,24 @@ int main(void)
         CHECK(!mems_rc5_validate_frame(fault_present,sizeof(fault_present)-1));
         CHECK(!mems_rc5_make_request(0x33,packet,2));
     }
+    {
+        const uint8_t req[]={0x21,0x09};
+        memcpy(packet,req,sizeof(req));
+        CHECK(mems2j_frame_encode(packet,2,packet,sizeof(packet),&n));
+        CHECK(n==4&&packet[1]==0x21&&packet[2]==0x09&&packet[3]==0x2C);
+        CHECK(mems2j_frame_decode(packet,n,packet,sizeof(packet),&decoded)&&decoded==2&&memcmp(packet,req,2)==0);
+        memcpy(packet,req,sizeof(req));
+        CHECK(mems3_frame_encode(packet,2,packet,sizeof(packet),&n));
+        CHECK(mems3_frame_decode(packet,n,packet,sizeof(packet),&decoded)&&decoded==2&&memcmp(packet,req,2)==0);
+        const uint8_t short_reply[]={0x61,0x09,0x01};
+        unsigned char before[sizeof(values)];
+        memset(&values,0xA5,sizeof(values));memcpy(before,&values,sizeof(values));
+        CHECK(!mems2j_decode_measurement(9,short_reply,sizeof(short_reply),&values));
+        CHECK(memcmp(before,&values,sizeof(values))==0);
+        const uint8_t short3[]={0x61,0x06,0};
+        CHECK(!mems3_decode_measurement(6,short3,sizeof(short3),&values));
+        CHECK(memcmp(before,&values,sizeof(values))==0);
+    }
     if (failures)
     {
         fprintf(stderr,"PROTOCOL_CATALOGUE_FAIL: %d failed checks\n",failures);

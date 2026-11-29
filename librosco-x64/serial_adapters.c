@@ -34,7 +34,17 @@ mems_manager_adapter_family mems_manager_detect_adapter_family(
     const char *manufacturer,const char *description,bool *prefer_kline)
 {
     if(prefer_kline)*prefer_kline=has_vid&&has_pid&&vid==0x1A86u&&pid==0x7523u;
-    if((has_vid&&vid==0x0403u)||labelled(manufacturer,description,"FTDI")||labelled(manufacturer,description,"FT232"))
+    /* USB numeric identity takes precedence over a conflicting label. */
+    if(has_vid){
+        switch(vid){
+        case 0x0403u:return MEMS_MANAGER_ADAPTER_FTDI;
+        case 0x067Bu:return MEMS_MANAGER_ADAPTER_PROLIFIC;
+        case 0x1A86u:return MEMS_MANAGER_ADAPTER_WCH;
+        case 0x10C4u:return MEMS_MANAGER_ADAPTER_CP210X;
+        default:return MEMS_MANAGER_ADAPTER_USB_OTHER;
+        }
+    }
+    if(labelled(manufacturer,description,"FTDI")||labelled(manufacturer,description,"FT232"))
         return MEMS_MANAGER_ADAPTER_FTDI;
     if((has_vid&&vid==0x067Bu)||labelled(manufacturer,description,"PROLIFIC")||labelled(manufacturer,description,"PL2303"))
         return MEMS_MANAGER_ADAPTER_PROLIFIC;
@@ -123,7 +133,16 @@ static bool append(adapter_list *l,const mems_manager_serial_adapter *a)
     size_t i;
     for(i=0;i<l->count;++i)if(strcmp(l->items[i].port,a->port)==0){
         /* SetupAPI metadata takes precedence over a generic DOS alias. */
-        if(!l->items[i].description[0]&&a->description[0])l->items[i]=*a;
+        mems_manager_serial_adapter *old=&l->items[i];
+        if(!old->description[0]&&a->description[0])memcpy(old->description,a->description,sizeof(old->description));
+        if(!old->manufacturer[0]&&a->manufacturer[0])memcpy(old->manufacturer,a->manufacturer,sizeof(old->manufacturer));
+        if(a->has_vendor_id && (!old->has_vendor_id ||
+            (!old->has_product_id && a->has_product_id && old->vendor_id==a->vendor_id))){
+            old->vendor_id=a->vendor_id;old->has_vendor_id=1;
+            old->product_id=a->product_id;old->has_product_id=a->has_product_id;
+        }
+        if(a->detected_by_system)old->detected_by_system=1;
+        classify(old);
         return true;
     }
     if(l->count==l->capacity){

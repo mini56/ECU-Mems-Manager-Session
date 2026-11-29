@@ -23,6 +23,15 @@ int main(void)
     CHECK(a.has_vendor_id&&a.has_product_id&&a.vendor_id==0x0403&&a.product_id==0x6001);
     classify(&a);CHECK(a.family==MEMS_MANAGER_ADAPTER_FTDI);
     CHECK(append(&l,&a)&&append(&l,&b)&&append(&l,&a)&&l.count==2);
+    {
+        mems_manager_serial_adapter duplicate;
+        CHECK(make_adapter("COM12",true,&duplicate));
+        strcpy(duplicate.description,"USB serial");
+        CHECK(append(&l,&duplicate)&&l.count==2);
+        CHECK(l.items[0].has_vendor_id&&l.items[0].has_product_id&&l.items[0].vendor_id==0x0403);
+        CHECK(strcmp(l.items[0].description,"USB serial")==0);
+        CHECK(mems_manager_detect_adapter_family(0x1A86,true,0x7523,true,"FTDI",NULL,&hint)==MEMS_MANAGER_ADAPTER_WCH&&hint);
+    }
     CHECK(order(&l,NULL)&&strcmp(l.items[0].port,"COM2")==0);
     CHECK(order(&l,"\\\\.\\COM12")&&strcmp(l.items[0].port,"COM12")==0);
     CHECK(order(&l,"COM99")&&l.count==3&&!l.items[0].detected_by_system&&l.items[0].family==MEMS_MANAGER_ADAPTER_CONFIGURED);

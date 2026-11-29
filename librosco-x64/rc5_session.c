@@ -30,8 +30,10 @@ static uint32_t elapsed_ms(ULONGLONG started)
 static bool delay_cancelable(mems_manager_rc5_session *s, DWORD ms)
 {
     const ULONGLONG begin = GetTickCount64();
-    while (GetTickCount64() - begin < ms) {
-        ULONGLONG left = ms - (GetTickCount64() - begin);
+    for (;;) {
+        ULONGLONG elapsed=GetTickCount64()-begin;
+        if(elapsed>=ms)break;
+        ULONGLONG left=ms-elapsed;
         if (is_cancelled(s)) return false;
         Sleep((DWORD)(left < 20u ? left : 20u));
     }
