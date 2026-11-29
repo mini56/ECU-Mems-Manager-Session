@@ -194,14 +194,15 @@ for raw in definition.splitlines():
     if in_exports:
         exports.append(line.split()[0])
 
-if exports != expected_exports + expected_extensions + expected_families + expected_injection + expected_protocol_catalogue + expected_lucas5as + expected_mems19_wakeup + expected_mems2j_session + expected_mems3_session + expected_rc5_session + expected_adapters + expected_auto_session + expected_auto_io + expected_timeouts:
+if exports != expected_exports + expected_extensions + expected_families + expected_injection + expected_protocol_catalogue + expected_lucas5as + expected_mems19_wakeup + expected_mems2j_session + expected_mems3_session + expected_rc5_session + expected_adapters + expected_auto_session + expected_auto_io + expected_timeouts + ["mems_read_frames"]:
     raise SystemExit(f"FAIL: changed ABI or missing family/injection/codec exports: {exports}")
-if len(set(exports)) != 149:
+if len(set(exports)) != 150:
     raise SystemExit("FAIL: duplicate or missing symbols in ROSCO DLL")
 
 required_protocol_guards = [
-    "mems_read_serial(info, (uint8_t*)frame80, (uint16_t)sizeof(*frame80)) == (int16_t)sizeof(*frame80)",
-    "mems_read_serial(info, (uint8_t*)frame7d, (uint16_t)sizeof(*frame7d)) != (int16_t)sizeof(*frame7d)",
+    "mems_read_serial(info, output + 1, (uint16_t)(n - 1))",
+    "source80->bytes_in_frame < sizeof(*source80)",
+    "source7d->bytes_in_frame < sizeof(*source7d)",
     "return send_command_with_one_byte_reply(info, MEMS_ClearFaults);",
     "return send_command_with_one_byte_reply(info, MEMS_ResetECU);",
     "return send_command_with_one_byte_reply(info, MEMS_ResetAdj);",
@@ -242,7 +243,7 @@ for name, value in required_commands.items():
     if not re.search(pattern, header):
         raise SystemExit(f"FAIL historical command changed/missing: {name}={value}")
 
-print("OK: 91 original + 9 Lucas 5AS + 5 MEMS1.9 + 9 native MEMS2J + 9 native MEMS3 + 7 native RC5 + 3 native adapter APIs + 5 auto session APIs + 9 auto I/O APIs + 2 timeout APIs = 149 exports")
+print("OK: 91 original + 9 Lucas 5AS + 5 MEMS1.9 + 9 native MEMS2J + 9 native MEMS3 + 7 native RC5 + 3 native adapter APIs + 5 auto session APIs + 9 auto I/O APIs + 2 timeout APIs + 1 raw packet API = 150 exports")
 assert "mems_reset_ECU_leopold @54" in definition
 print("OK: Manager reset ECU=FA and adjustments=0F, explicit LeopoldG ECU=AF")
 assert exports[54:65] == expected_families

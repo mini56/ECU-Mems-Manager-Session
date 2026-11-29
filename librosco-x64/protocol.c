@@ -3,19 +3,20 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <limits.h>
 
 int16_t mems_read_serial(mems_info* info, uint8_t* buffer, uint16_t quantity)
 {
     uint16_t total = 0;
 
-    if (!info || !buffer || quantity == 0 || !mems_is_connected(info))
+    if (!info || !buffer || quantity == 0 || quantity > INT16_MAX || !mems_is_connected(info))
         return 0;
 
     while (total < quantity)
     {
         DWORD got = 0;
         const DWORD remaining = (DWORD)(quantity - total);
-        if (ReadFile(info->sd, buffer + total, remaining, &got, NULL) != TRUE || got == 0)
+        if (ReadFile(info->sd, buffer + total, remaining, &got, NULL) != TRUE || got == 0 || got > remaining)
             break;
         mems_internal_trace_bytes(info->sd,2,(uint64_t)GetTickCount64(),buffer+total,got);
         total = (uint16_t)(total + (uint16_t)got);
@@ -31,7 +32,7 @@ int16_t mems_write_serial(mems_info* info, uint8_t* buffer, uint16_t quantity)
 {
     DWORD written = 0;
 
-    if (!info || !buffer || quantity == 0 || !mems_is_connected(info))
+    if (!info || !buffer || quantity == 0 || quantity > INT16_MAX || !mems_is_connected(info))
         return -1;
 
     if (WriteFile(info->sd, buffer, (DWORD)quantity, &written, NULL) == TRUE)
@@ -73,36 +74,33 @@ bool mems_send_command(mems_info* info, uint8_t cmd)
 
 bool mems_init_link(mems_info* info, uint8_t* d0_response_buffer)
 {
-    const uint8_t command_a = 0xCA;
-    const uint8_t command_b = 0x75;
-    const uint8_t command_c = MEMS_Heartbeat;
-    const uint8_t command_d = 0xD0;
-    uint8_t terminator = 0xFF;
-
-    if (!info || !d0_response_buffer)
+    uint8_t terminator = 0xFF, id[4];
+    bool ok;
+    if (!info || !d0_response_buffer || !mems_lock(info))
         return false;
-
-    if (!mems_send_command(info, command_a))
-        return false;
-    if (!mems_send_command(info, command_b))
-        return false;
-    if (!mems_send_command(info, command_c))
-        return false;
-
-    if (mems_read_serial(info, &terminator, 1) != 1)
-        return false;
-
-    if (!mems_send_command(info, command_d))
-        return false;
-
-    return mems_read_serial(info, d0_response_buffer, 4) == 4;
+    ok = mems_send_command(info, 0xCA) &&
+         mems_send_command(info, 0x75) &&
+         mems_send_command(info, MEMS_Heartbeat) &&
+         mems_read_serial(info, &terminator, 1) == 1 && terminator == 0 &&
+         mems_send_command(info, 0xD0) &&
+         mems_read_serial(info, id, 4) == 4;
+    if (ok) memcpy(d0_response_buffer, id, sizeof(id));
+    mems_unlock(info);
+    return ok;
 }
 
 bool mems_lock(mems_info* info)
 {
+    DWORD status;
     if (!info || !info->mutex)
         return false;
-    return WaitForSingleObject(info->mutex, INFINITE) == WAIT_OBJECT_0;
+    status = WaitForSingleObject(info->mutex, INFINITE);
+    if (status == WAIT_ABANDONED) {
+        /* Ownership was acquired, but the previous transaction is suspect. */
+        ReleaseMutex(info->mutex);
+        return false;
+    }
+    return status == WAIT_OBJECT_0;
 }
 
 void mems_unlock(mems_info* info)
@@ -115,35 +113,15 @@ bool mems_read_raw(mems_info* info,
                    mems_data_frame_80* frame80,
                    mems_data_frame_7d* frame7d)
 {
-    bool status = false;
-
-    if (!info || !frame80 || !frame7d)
+    mems_raw_frames frames;
+    if (!frame80 || !frame7d || !mems_read_frames(info, false, false, &frames))
         return false;
-
-    if (!mems_lock(info))
-        return false;
-
-    if (mems_send_command(info, MEMS_ReqData80) &&
-        mems_read_serial(info, (uint8_t*)frame80, (uint16_t)sizeof(*frame80)) == (int16_t)sizeof(*frame80))
-    {
-        status = true;
-    }
-
-    if (status)
-    {
-        /* The 32-bit Haro binary reads exactly 32 bytes here.  Unlike the
-         * historical precedence bug, this x64 source verifies the length;
-         * successful ECU traffic remains byte-for-byte compatible while a
-         * truncated frame is no longer accepted as valid. */
-        if (!mems_send_command(info, MEMS_ReqData7D) ||
-            mems_read_serial(info, (uint8_t*)frame7d, (uint16_t)sizeof(*frame7d)) != (int16_t)sizeof(*frame7d))
-        {
-            status = false;
-        }
-    }
-
-    mems_unlock(info);
-    return status;
+    memset(frame80, 0, sizeof(*frame80));
+    memset(frame7d, 0, sizeof(*frame7d));
+    memcpy(frame80, frames.frame80, frames.frame80[0] < sizeof(*frame80) ? frames.frame80[0] : sizeof(*frame80));
+    memcpy(frame7d, frames.frame7d, frames.frame7d[0] < sizeof(*frame7d) ? frames.frame7d[0] : sizeof(*frame7d));
+    /* bytes_in_frame is authoritative; absent suffix bytes are not measurements. */
+    return true;
 }
 
 /* Decode both the historical 1.x frames and independently received K-Line
@@ -152,7 +130,8 @@ static bool mems_decode_frames(const mems_data_frame_80* source80,
                                const mems_data_frame_7d* source7d,
                                mems_data* data)
 {
-    if (!source80 || !source7d || !data)
+    if (!source80 || !source7d || !data ||
+        source80->bytes_in_frame < sizeof(*source80) || source7d->bytes_in_frame < sizeof(*source7d))
         return false;
 
     const mems_data_frame_80 dframe80 = *source80;
@@ -286,86 +265,85 @@ bool mems_move_iac_kline19(mems_info* info, uint8_t desired_pos,
 {
     uint8_t current = 0;
     bool ok = false;
-    uint16_t attempts = 0;
-    actuator_cmd cmd;
-
-    if (!mems_command_kline19(info, MEMS_GetIACPosition, local_echo, &current))
+    if (desired_pos > IAC_MAXIMUM || !mems_lock(info))
         return false;
-    if (desired_pos == current)
-        return true;
-    if (desired_pos > current && current >= IAC_MAXIMUM)
-        return false;
-
-    cmd = desired_pos > current ? MEMS_OpenIAC : MEMS_CloseIAC;
-    do
-    {
-        ok = mems_command_kline19(info, (uint8_t)cmd, local_echo, &current);
-        ++attempts;
+    if (mems_command_kline19(info, MEMS_GetIACPosition, local_echo, &current)) {
+        for (unsigned attempts = 0; attempts < 300; ++attempts) {
+            uint8_t previous = current;
+            bool opening = desired_pos > current;
+            if (current == desired_pos) { ok = true; break; }
+            if (!mems_command_kline19(info, opening ? MEMS_OpenIAC : MEMS_CloseIAC, local_echo, &current))
+                break;
+            if (current == desired_pos) { ok = true; break; }
+            if ((opening && (current <= previous || current > desired_pos)) ||
+                (!opening && (current >= previous || current < desired_pos)))
+                break;
+        }
     }
-    while (ok && current != desired_pos && attempts < 300);
-    return ok && current == desired_pos;
+    mems_unlock(info);
+    return ok;
 }
 
 bool mems_init_link_kline19(mems_info* info, uint8_t* ecu_id, bool local_echo)
 {
-    uint8_t status = 0xFF;
-    if (!info || !ecu_id || !mems_is_connected(info))
+    uint8_t status = 0xFF, id[4];
+    bool ok;
+    if (!info || !ecu_id || !mems_is_connected(info) || !mems_lock(info))
         return false;
-    if (!mems19_send(info, 0xCA, local_echo) ||
-        !mems19_send(info, 0x75, local_echo) ||
-        !mems19_send(info, MEMS_Heartbeat, local_echo))
-        return false;
-    if (mems_read_serial(info, &status, 1) != 1 || status != 0x00)
-        return false;
-    if (!mems19_send(info, 0xD0, local_echo))
-        return false;
-    return mems_read_serial(info, ecu_id, 4) == 4;
+    ok = mems19_send(info, 0xCA, local_echo) &&
+         mems19_send(info, 0x75, local_echo) &&
+         mems19_send(info, MEMS_Heartbeat, local_echo) &&
+         mems_read_serial(info, &status, 1) == 1 && status == 0 &&
+         mems19_send(info, 0xD0, local_echo) &&
+         mems_read_serial(info, id, 4) == 4;
+    if (ok) memcpy(ecu_id, id, sizeof(id));
+    mems_unlock(info);
+    return ok;
 }
 
 /* First payload byte is its announced length, including that byte.
  * Consume the actual announced length, never a hard-coded 28/32-byte read.
  * Keep original frame structures zero-initialized for optional tail fields. */
-static bool mems19_packet(mems_info* info, uint8_t command,
-                          bool local_echo, void* output, size_t output_size,
-                          uint8_t minimum_length)
+static bool mems_packet(mems_info* info, uint8_t command, bool kline,
+                        bool local_echo, uint8_t output[255], uint8_t minimum_length)
 {
-    uint8_t bytes[255];
-    uint8_t packet_length = 0;
-    if (!output || !mems19_send(info, command, local_echo) ||
-        mems_read_serial(info, &packet_length, 1) != 1 ||
-        packet_length < minimum_length)
+    uint8_t n = 0;
+    if (!(kline ? mems19_send(info, command, local_echo) : mems_send_command(info, command)) ||
+        mems_read_serial(info, &n, 1) != 1)
         return false;
-
-    memset(bytes, 0, sizeof(bytes));
-    bytes[0] = packet_length;
-    if (packet_length > 1 &&
-        mems_read_serial(info, bytes + 1, (uint16_t)(packet_length - 1)) !=
-            (int16_t)(packet_length - 1))
+    memset(output, 0, 255);
+    output[0] = n;
+    /* Drain the announced body even if the minimum is not met. */
+    if (n > 1 && mems_read_serial(info, output + 1, (uint16_t)(n - 1)) != (int16_t)(n - 1))
         return false;
+    return n >= minimum_length;
+}
 
-    memset(output, 0, output_size);
-    memcpy(output, bytes, packet_length < output_size ?
-           packet_length : output_size);
-    return true;
+bool mems_read_frames(mems_info* info, bool kline, bool local_echo, mems_raw_frames* output)
+{
+    mems_raw_frames frames;
+    bool ok;
+    if (!info || !output || (!kline && local_echo) || !mems_lock(info))
+        return false;
+    ok = mems_packet(info, MEMS_ReqData80, kline, local_echo, frames.frame80, 15) &&
+         mems_packet(info, MEMS_ReqData7D, kline, local_echo, frames.frame7d, 14);
+    if (ok) *output = frames;
+    mems_unlock(info);
+    return ok;
 }
 
 bool mems_read_kline19(mems_info* info, mems_data* data, bool local_echo)
 {
+    mems_raw_frames frames;
     mems_data_frame_80 frame80;
     mems_data_frame_7d frame7d;
-    bool result = false;
-    if (!info || !data || !mems_is_connected(info) || !mems_lock(info))
+    if (!data || !mems_read_frames(info, true, local_echo, &frames))
         return false;
-
-    /* 0x80 requires the two-byte RPM and basic fault fields. 0x7D requires
-     * at least the core sensor and fault fields. Shorter packets cannot be
-     * interpreted as valid measurements. Tail data is ECU-version-dependent. */
-    result = mems19_packet(info, MEMS_ReqData80, local_echo,
-                           &frame80, sizeof(frame80), 15) &&
-             mems19_packet(info, MEMS_ReqData7D, local_echo,
-                           &frame7d, sizeof(frame7d), 15);
-    mems_unlock(info);
-    return result && mems_decode_frames(&frame80, &frame7d, data);
+    if (frames.frame80[0] < sizeof(frame80) || frames.frame7d[0] < sizeof(frame7d))
+        return false;
+    memcpy(&frame80, frames.frame80, sizeof(frame80));
+    memcpy(&frame7d, frames.frame7d, sizeof(frame7d));
+    return mems_decode_frames(&frame80, &frame7d, data);
 }
 
 bool mems_read_iac_position(mems_info* info, uint8_t* position)
@@ -387,30 +365,25 @@ bool mems_read_iac_position(mems_info* info, uint8_t* position)
 
 bool mems_move_iac(mems_info* info, uint8_t desired_pos)
 {
-    bool status = false;
-    uint16_t attempts = 0;
-    uint8_t current_pos = 0;
-    actuator_cmd cmd;
-
-    if (!info)
+    uint8_t current = 0;
+    bool ok = false;
+    if (desired_pos > IAC_MAXIMUM || !mems_lock(info))
         return false;
-
-    if (mems_read_iac_position(info, &current_pos))
-    {
-        if ((desired_pos < current_pos) ||
-            ((desired_pos > current_pos) && (current_pos < IAC_MAXIMUM)))
-        {
-            cmd = (desired_pos > current_pos) ? MEMS_OpenIAC : MEMS_CloseIAC;
-            do
-            {
-                status = mems_test_actuator(info, cmd, &current_pos);
-                ++attempts;
-            }
-            while (status && current_pos != desired_pos && attempts < 300);
+    if (mems_read_iac_position(info, &current)) {
+        for (unsigned attempts = 0; attempts < 300; ++attempts) {
+            uint8_t previous = current;
+            bool opening = desired_pos > current;
+            if (current == desired_pos) { ok = true; break; }
+            if (!mems_test_actuator(info, opening ? MEMS_OpenIAC : MEMS_CloseIAC, &current))
+                break;
+            if (current == desired_pos) { ok = true; break; }
+            if ((opening && (current <= previous || current > desired_pos)) ||
+                (!opening && (current >= previous || current < desired_pos)))
+                break;
         }
     }
-
-    return desired_pos == current_pos;
+    mems_unlock(info);
+    return ok;
 }
 
 bool mems_test_actuator(mems_info* info, actuator_cmd cmd, uint8_t* data)

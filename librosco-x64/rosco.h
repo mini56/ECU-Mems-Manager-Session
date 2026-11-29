@@ -242,6 +242,9 @@ ROSCO_API void mems_cleanup(mems_info* info);
 ROSCO_API bool mems_connect(mems_info* info, const char* devPath);
 ROSCO_API void mems_disconnect(mems_info* info);
 ROSCO_API bool mems_is_connected(mems_info* info);
+/* Raw packets include the length byte; only bytes below frame[0] exist. */
+typedef struct { uint8_t frame80[255]; uint8_t frame7d[255]; } mems_raw_frames;
+ROSCO_API bool mems_read_frames(mems_info* info, bool kline, bool local_echo, mems_raw_frames* output);
 ROSCO_API bool mems_read_raw(mems_info* info, mems_data_frame_80* frame80, mems_data_frame_7d* frame7d);
 ROSCO_API bool mems_read(mems_info* info, mems_data* data);
 /* MEMS 1.9 K-Line only. Never invoked on legacy MEMS 1.2/1.3/1.6. */

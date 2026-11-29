@@ -1,0 +1,6 @@
+# Audit correctif indépendant — lot 1 — 29 novembre 2026
+Base 372499fdba633ebc3438620e1ccd0e3328179c3d. Branche dll-manager exclusivement. Aucun run. Corrections source non compilées.
+- ROSCO/1.9 : refus des longueurs hors int16, contrôle du statut init et ID atomique, mutex initial libre et refus d'abandon, verrouillage de l'initialisation et du déplacement IAC, refus cible >180, échec initial, stagnation, inversion et dépassement. Reprise sélective des corrections SESSION255 avec conservation du traceur.
+- Lecture des longueurs annoncées, conservation des suffixes via mems_read_frames @150. Les anciennes fonctions décodées refusent une paire courte au lieu de produire des mesures absentes à zéro. Ce changement doit être qualifié avec les consommateurs. Port NULL exclu, réouverture directe refusée, neutralisation des flags série hérités et délais d'écriture finis.
+- Tests source ajoutés; aucun test exécuté. Les 149 premiers noms/ordinaux conservés à l'identique. Les commandes existantes inchangées.
+- Audit restant : transports 2J/3/RC5/5AS, réveil 1.9, codecs, conversions, erreurs/annulation, découverte série, compatibilité Manager actuel et tests matériels. Aucun résultat global annoncé. Ne pas intégrer cette DLL sans qualification.

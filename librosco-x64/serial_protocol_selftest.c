@@ -21,6 +21,11 @@ typedef struct {
     bool bad_echo;
     bool no_reply;
     bool short_frame_7d;
+    uint8_t init_status;
+    bool iac_stuck;
+    bool iac_reverse;
+    bool extended_frames;
+    bool complete_short_frames;
 } mock_session;
 
 static mock_session g;
@@ -88,7 +93,7 @@ static BOOL WINAPI FakeWriteFile(HANDLE h, LPCVOID data, DWORD length,
             continue;
         switch (cmd) {
         case 0xCA: case 0x75: break;
-        case 0xF4: append_byte(0); break;
+        case 0xF4: append_byte(g.init_status); break;
         case 0xD0: append_receive(d0, sizeof(d0)); break;
         case 0x80:
             memset(&frame80, 0, sizeof(frame80));
@@ -99,17 +104,24 @@ static BOOL WINAPI FakeWriteFile(HANDLE h, LPCVOID data, DWORD length,
             frame80.dtc0 = 0x03;
             frame80.dtc1 = 0x82;
             frame80.iac_position = g.iac_position;
-            append_receive(&frame80, sizeof(frame80));
+            if(g.extended_frames)frame80.bytes_in_frame+=2;
+            if(g.complete_short_frames)frame80.bytes_in_frame=15;
+            append_receive(&frame80, g.complete_short_frames?15:sizeof(frame80));
+            if(g.extended_frames){append_byte(0xA5);append_byte(0x5A);}
             break;
         case 0x7D:
             memset(&frame7d, 0, sizeof(frame7d));
             frame7d.bytes_in_frame = (uint8_t)sizeof(frame7d);
             frame7d.lambda_voltage = 47;
             frame7d.long_term_fuel_trim = 135;
-            append_receive(&frame7d, g.short_frame_7d ? 6 : sizeof(frame7d));
+            if(g.extended_frames)frame7d.bytes_in_frame+=1;
+            if(g.complete_short_frames)frame7d.bytes_in_frame=14;
+            append_receive(&frame7d, g.short_frame_7d ? 6 : g.complete_short_frames?14:sizeof(frame7d));
+            if(g.extended_frames)append_byte(0xC3);
             break;
         case 0xFB: append_byte(g.iac_position); break;
-        case 0xFD: if (g.iac_position < IAC_MAXIMUM) ++g.iac_position;
+        case 0xFD: if(g.iac_reverse && g.iac_position) --g.iac_position;
+                   else if (!g.iac_stuck && g.iac_position < IAC_MAXIMUM) ++g.iac_position;
                    append_byte(g.iac_position); break;
         case 0xFE: if (g.iac_position) --g.iac_position;
                    append_byte(g.iac_position); break;
@@ -393,6 +405,33 @@ int main(void)
     CHECK(!mems_read(NULL, &data));
     CHECK(!mems_read(&info, NULL));
 
+
+    /* Regression cases discovered after the previous green CI. */
+    {
+        mems_raw_frames frames;
+        mems_data before;
+        memset(&data,0xA5,sizeof(data));memcpy(&before,&data,sizeof(data));
+        mock_reset();g.complete_short_frames=true;
+        CHECK(mems_read_frames(&info,false,false,&frames));
+        CHECK(frames.frame80[0]==15&&frames.frame7d[0]==14);
+        CHECK(g.receive_count==g.receive_index);
+        mock_reset();g.complete_short_frames=true;g.local_echo=true;
+        CHECK(!mems_read_kline19(&info,&data,true));
+        CHECK(memcmp(&data,&before,sizeof(data))==0);
+        mock_reset();g.extended_frames=true;
+        CHECK(mems_read_frames(&info,false,false,&frames));
+        CHECK(frames.frame80[0]==30&&frames.frame80[28]==0xA5&&frames.frame80[29]==0x5A);
+        CHECK(frames.frame7d[0]==33&&frames.frame7d[32]==0xC3);
+        mock_reset();g.init_status=1;memset(id,0xA5,sizeof(id));
+        CHECK(!mems_init_link(&info,id)&&id[0]==0xA5&&g.sent_count==3);
+        mock_reset();g.no_reply=true;CHECK(!mems_move_iac(&info,0));
+        mock_reset();CHECK(!mems_move_iac(&info,181)&&g.sent_count==0);
+        mock_reset();CHECK(!mems_move_iac_kline19(&info,181,false)&&g.sent_count==0);
+        mock_reset();g.iac_stuck=true;CHECK(!mems_move_iac(&info,11)&&g.sent_count==2);
+        mock_reset();g.iac_reverse=true;CHECK(!mems_move_iac_kline19(&info,11,false)&&g.sent_count==2);
+        mock_reset();CHECK(mems_read_serial(&info,&reply,32768)==0&&g.receive_index==0);
+        CHECK(mems_write_serial(&info,&reply,32768)==-1&&g.sent_count==0);
+    }
 
     /* Family routes preserve the working three-pin ROSCO 1.x byte sequences;
      * MEMS 1.9 has its already-open K-Line connection and optional cable echo.

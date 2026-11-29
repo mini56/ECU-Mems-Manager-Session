@@ -170,3 +170,6 @@ EXPORTS
 ; Session timeout configuration, additive only.
     mems_manager_set_session_timeouts @148
     mems_manager_get_session_timeouts @149
+
+; Complete raw legacy packets, append only.
+    mems_read_frames @150
