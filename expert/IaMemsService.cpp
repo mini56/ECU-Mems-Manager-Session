@@ -612,9 +612,20 @@ QString IaMemsService::naAnswer(const QString &question) const
     return m_naReport+QStringLiteral("\n\n")+IaMemsNa::measurementDetails(m_naEvidence);
 }
 
+void IaMemsService::clearPartialDiagnostic()
+{
+    if(!m_structuredFamily.endsWith(QStringLiteral("80/7D")))return;
+    m_structuredFamily.clear();m_structuredValues.clear();m_structuredReport.clear();
+    m_structuredHistory.clear();m_structuredTimestamp=0;
+    m_history.clear();m_engine.clearSamples();m_lastAnalysis=ExpertAnalysisResult();
+    m_context=ExpertContext();m_engine.setContext(m_context);
+    emit statusChanged();
+}
+
 void IaMemsService::setStructuredDiagnostic(const QString &family,const QVariantMap &values,const QString &report)
 {
-    if(family!=QStringLiteral("MEMS 2J")&&family!=QStringLiteral("MEMS 3"))return;
+    const bool partial=family==QStringLiteral("ROSCO 80/7D")||family==QStringLiteral("MEMS 1.9 80/7D");
+    if(!partial&&family!=QStringLiteral("MEMS 2J")&&family!=QStringLiteral("MEMS 3"))return;
     clearNaDiagnostic();
     if(m_structuredFamily!=family){
         m_structuredHistory.clear();
@@ -622,7 +633,8 @@ void IaMemsService::setStructuredDiagnostic(const QString &family,const QVariant
         m_history.clear();m_engine.clearSamples();m_lastAnalysis=ExpertAnalysisResult();
         m_structuredFamily=family;
         ExpertContext context;
-        context.family=family==QStringLiteral("MEMS 2J")?QStringLiteral("2J"):QStringLiteral("3");
+        context.family=partial?(family==QStringLiteral("MEMS 1.9 80/7D")?QStringLiteral("1.9"):QString()):
+            family==QStringLiteral("MEMS 2J")?QStringLiteral("2J"):QStringLiteral("3");
         setContext(context);
     }
     const QVariantMap previousTimes=m_structuredValues.value(QStringLiteral("_received_at")).toMap();

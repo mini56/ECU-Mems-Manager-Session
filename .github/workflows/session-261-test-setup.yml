@@ -1,0 +1,161 @@
+# SESSION 261 : compilation uniquement apres le succes du 260 exact.
+name: SESSION 261 - Compilation et tests
+run-name: SESSION 261 - Compilation et tests cibles - sans Setup ni index - ${{ github.sha }}
+on:
+  workflow_dispatch:
+  push:
+    branches: [fix-documentary-additive-session-161-20261118]
+    paths:
+      - '.github/workflows/session-261-test-setup.yml'
+concurrency:
+  group: session-261-prerequisite
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  prerequisite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      actions: read
+    steps:
+      - name: Attendre le resultat du 260 exact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          while true; do
+            read -r sha status conclusion < <(gh api repos/$GH_REPO/actions/runs/46252711154 --jq '[.head_sha,.status,(.conclusion // "pending")] | @tsv')
+            if [[ "$sha" != "30c6ba9a4e270daa96d9a71f1abc95c48cde185b" ]]; then echo "Source 260 inattendue"; exit 1; fi
+            if [[ "$status" == "completed" ]]; then
+              echo "Prerequis 260: $conclusion"
+              [[ "$conclusion" == "success" ]]
+              exit $?
+            fi
+            sleep 20
+          done
+  raw-audit:
+    needs: prerequisite
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tester la lecture directe et les regressions DLL
+        run: |
+          g++ -std=c++17 -Wall -Wextra -I. tools/mems_raw_poll_selftest.cpp -o /tmp/mems-raw-poll
+          /tmp/mems-raw-poll
+          gcc -std=c11 -Wall -Wextra -DWIN32 -DLIBROSCO_VER_MAJOR=0 -DLIBROSCO_VER_MINOR=1 -DLIBROSCO_VER_PATCH=12 -Itools/dll_audit_20261129 -Ilibrosco-x64 librosco-x64/protocol.c librosco-x64/setup.c tools/dll_audit_20261129/correction_test.c -o /tmp/dll-audit
+          /tmp/dll-audit
+          python librosco-x64/validate_protocol_guards.py
+          python tools/dll_audit_20261129/compare_original.py
+          python tools/dll_audit_20261129/compare_rosco_complete.py
+  windows:
+    needs: [prerequisite, raw-audit]
+    permissions:
+      contents: read
+    runs-on: windows-2025
+    timeout-minutes: 120
+    env:
+      MEMS_BUILD_NUMBER: '261'
+      ORT_GENAI_VERSION: '0.14.0'
+      ORT_GENAI_WIN_X64_SHA256: '8a303e52dc7be8fb2a5331939af451a25ac59774102d7fd09ef673adc85c5ebf'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installer Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Installer Qt 5.15.2 MSVC x64
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          python -m pip install --disable-pip-version-check 'aqtinstall==3.3.0'
+          if($LASTEXITCODE -ne 0){throw 'QT_INSTALL_PREP_FAILED'}
+          $sevenZip=(Get-Command 7z.exe -ErrorAction Stop).Source
+          python -m aqt install-qt windows desktop 5.15.2 win64_msvc2019_64 -m qtcharts -O C:\Qt --external $sevenZip
+          if($LASTEXITCODE -ne 0){throw 'QT_INSTALL_FAILED'}
+      - name: Recuperer le SDK ONNX GenAI 0.14.0 sans changer l'IA
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $name="onnxruntime-genai-$env:ORT_GENAI_VERSION-win-x64.zip"
+          $archive=Join-Path $env:RUNNER_TEMP $name
+          $folder=Join-Path $env:RUNNER_TEMP 'onnx-genai'
+          $url="https://github.com/microsoft/onnxruntime-genai/releases/download/v$env:ORT_GENAI_VERSION/$name"
+          curl.exe -L --fail --retry 1 --retry-delay 1 -o $archive $url
+          if($LASTEXITCODE -eq 0){
+            if((Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant() -ne $env:ORT_GENAI_WIN_X64_SHA256){throw 'ONNX_GITHUB_SHA256_MISMATCH'}
+            Expand-Archive $archive $folder -Force
+            Write-Host 'ONNX_OFFICIAL_0140_VERIFIED'
+          }else{
+            if(Test-Path $archive){Remove-Item $archive -Force}
+            $stem="microsoft.ml.onnxruntimegenai.$env:ORT_GENAI_VERSION"
+            $root="https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntimegenai/$env:ORT_GENAI_VERSION"
+            $package=Join-Path $env:RUNNER_TEMP "$stem.nupkg"
+            curl.exe -L --fail --retry 2 --retry-delay 2 -o $package "$root/$stem.nupkg"
+            if($LASTEXITCODE -ne 0){throw 'ONNX_NUGET_DOWNLOAD_FAILED'}
+            dotnet nuget verify "$package" --all --verbosity normal
+            if($LASTEXITCODE -ne 0){throw 'ONNX_NUGET_SIGNATURE_CHECK_FAILED'}
+            # Verify Microsoft-signed package instead of the nonexistent NuGet .sha512 endpoint.
+            Write-Host 'ONNX_NUGET_SIGNATURE_VERIFIED'
+            $zip=Join-Path $env:RUNNER_TEMP 'onnx-genai-nuget-0140.zip'
+            Copy-Item $package $zip -Force
+            Expand-Archive $zip $folder -Force
+            Write-Host 'ONNX_NUGET_0140_VERIFIED'
+          }
+          $header=Get-ChildItem $folder -Recurse -File -Filter ort_genai_c.h | Select-Object -First 1
+          # Require x64 import library: the signed NuGet also contains ARM64.
+          $lib=Get-ChildItem $folder -Recurse -File -Filter onnxruntime-genai.lib |
+            Where-Object {$_.FullName.Contains('win-x64') -and -not $_.FullName.Contains('win-arm64')} |
+            Select-Object -First 1
+          if(-not $lib){throw 'ONNX_WIN_X64_IMPORT_LIBRARY_NOT_FOUND'}
+          Write-Host "ONNX_GENAI_X64_LIBRARY=$($lib.FullName)"
+          if(-not $header -or -not $lib){
+            Get-ChildItem $folder -Recurse -File | Where-Object {$_.Name -match '(genai|ort_genai)'} | Select-Object -First 35 FullName | Format-Table
+            throw 'ONNX_CPP_HEADER_OR_LIB_MISSING_DO_NOT_DISABLE_AI'
+          }
+          "ORT_GENAI_INCLUDE_DIR=$($header.Directory.FullName)" | Out-File $env:GITHUB_ENV -Encoding utf8 -Append
+          "ORT_GENAI_LIBRARY=$($lib.FullName)" | Out-File $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Compiler et executer les tests integres
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          cmake -S . -B build-session-261 -A x64 -DCMAKE_PREFIX_PATH='C:/Qt/5.15.2/msvc2019_64' -DMEMS_USE_BUNDLED_LIBROSCO_X64=ON -DMEMS_RUN_REFERENCE_SELFTEST_POST_BUILD=OFF -DMEMS_USE_ONNX_GENAI=ON "-DORT_GENAI_INCLUDE_DIR=$env:ORT_GENAI_INCLUDE_DIR" "-DORT_GENAI_LIBRARY=$env:ORT_GENAI_LIBRARY"
+          if($LASTEXITCODE -ne 0){throw 'CMAKE_SESSION_CONFIG_FAILED'}
+          $helpQrc=Get-Content 'build-session-261/mems-help-illustrations.qrc' -Raw -Encoding utf8
+          if(([regex]::Matches($helpQrc,'<file alias=')).Count -ne 12){throw 'SESSION_261_HELP_QRC_MISSING_IMAGES'}
+          if($helpQrc -match '\(910\)\.png'){throw 'SESSION_261_OLD_INJECTION_IMAGE_EMBEDDED'}
+          Write-Host 'SESSION_261_HELP_IMAGES_EMBEDDED_PASS'
+          # mems19_protocol_selftest runs in the executable's CMake POST_BUILD.
+          # Qt DLLs must already be resolvable at this stage on Windows.
+          $env:PATH="C:\Qt\5.15.2\msvc2019_64\bin;$env:PATH"
+          cmake --build build-session-261 --config Release --target ecu_mems_manager ecu_mems_uninstaller ecu_communication_log_selftest mems_ecu_reference_routing_selftest --parallel
+          if($LASTEXITCODE -ne 0){throw 'CMAKE_SESSION_COMPILATION_FAILED'}
+          if(-not(Test-Path build-session-261/Release/ecu_mems_manager.exe)){throw 'SESSION_EXE_MISSING'}
+          $bin=(Resolve-Path build-session-261/Release).Path
+          $env:PATH="C:\Qt\5.15.2\msvc2019_64\bin;$bin;$env:PATH"
+          & "$bin/mems_ecu_reference_routing_selftest.exe"
+          if($LASTEXITCODE -ne 0){throw 'ECU_REFERENCE_ROUTING_NON_REGRESSION_FAILED'}
+          & "$bin/ecu_communication_log_selftest.exe"
+          if($LASTEXITCODE -ne 0){throw 'ECU_COMMUNICATION_LOG_SELFTEST_FAILED'}
+          Write-Host 'SESSION_261_ECU_COMMUNICATION_LOG_NO_OVERWRITE_PASS'
+          $uiHeader=Get-ChildItem build-session-261 -Recurse -File -Filter ui_mainwindow.h | Select-Object -First 1
+          if(-not $uiHeader){throw 'SESSION_261_GENERATED_UI_HEADER_MISSING'}
+          $uiCode=Get-Content -LiteralPath $uiHeader.FullName -Raw
+          if($uiCode -notmatch 'QMetaObject::connectSlotsByName\(MainWindow\)'){throw 'SESSION_261_QT_AUTO_CONNECT_MISSING'}
+          Write-Host 'SESSION_261_QT_AUTOCONNECT_GENERATED_PASS'
+          Write-Host 'SESSION_261_COMPILE_PASS'
+      - name: Verifier les corrections de regression conservees
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $logger=Get-Content logger.cpp -Raw
+          $actuators=Get-Content memsinterface_dispatch.cpp -Raw
+          $analysis=Get-Content analysistab_impl_part3.inc -Raw
+          if($logger -notmatch 'QStandardPaths::DocumentsLocation' -or $logger -notmatch 'QDir\(\)\.mkpath\(m_logDir\)'){throw 'LOGGER_NOT_WRITABLE_USER_DOCUMENTS'}
+          if($analysis -notmatch 'ECU MEMS Manager/logs'){throw 'ANALYSIS_LOG_DIRECTORY_MISMATCH'}
+          $actuatorBlock=$actuators -split 'bool MEMSInterface::guardedMemsTestActuator\('
+          if($actuatorBlock.Count -ne 2){throw 'ACTUATOR_FUNCTION_NOT_FOUND'}
+          $actuatorBlock=$actuatorBlock[1] -split 'bool MEMSInterface::guardedMemsMoveIac\('
+          if($actuatorBlock.Count -ne 2 -or $actuatorBlock[0] -match 'allowsMutation\(' -or $actuatorBlock[0] -notmatch 'mems_is_connected'){throw 'ACTUATOR_CONNECTION_REGRESSION'}
+          Write-Host 'SESSION_261_LOGGING_AND_ACTUATOR_SOURCE_NON_REGRESSION_PASS'

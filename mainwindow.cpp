@@ -38,6 +38,7 @@
 #include "mems217_passive.h"
 #include "mems219_units.h"
 #include "mems_partial_values.h"
+#include "mems_partial_state.h"
 #include "memscorrection_presentation.h"
 #include "mems220_presentation.h"
 #include "ecupages.h"
@@ -1203,6 +1204,21 @@ static void updateSettingsStateIndicators(QWidget *window,bool iacMinimum,bool l
  * Updates the gauges and indicators with the latest data available from
  * the ECU.
  */
+static void setPartialLamp(QLedIndicator *led,MemsPartial::Lamp state)
+{
+  led->setProperty("session261Unavailable",state==MemsPartial::Lamp::Unknown);
+  led->setChecked(state==MemsPartial::Lamp::On);
+  led->update();
+}
+static void restorePartialLamps(QWidget *window)
+{
+  for(auto *led:window->findChildren<QLedIndicator*>()){
+    if(!led->property("session261Unavailable").toBool())continue;
+    led->setProperty("session261Unavailable",false);
+    led->update();
+  }
+}
+
 void MainWindow::onDataReady()
 {
   if(m_closing || !m_reconnectPolicy.connected())return;
@@ -1210,6 +1226,7 @@ void MainWindow::onDataReady()
   if (m_mems->ecuFamily()==MemsEcuFamily::Mems2J ||
       m_mems->ecuFamily()==MemsEcuFamily::Mems3)
   {
+    restorePartialLamps(this);
     // Each K-Line ECU has its own frame and decoder: neither uses ROSCO
     // 0x80/0x7D, and legacy adjustments must never be sent to these ECUs.
     const QString family=m_mems->ecuFamily()==MemsEcuFamily::Mems3
@@ -1353,9 +1370,39 @@ void MainWindow::onDataReady()
     gauge(m_ui->m_mapGauge,"map_kpa",1.0);gauge(m_ui->m_battery,"battery_v",1.0);
     gauge(m_ui->m_lambda_voltage,"lambda_mv",1.0);gauge(m_ui->e_lambda,"lambda_mv",1.0);
     const auto &a=naEvidence.extended80(), &b=naEvidence.extended7d();
+    using MemsPartial::Lamp;
+    // Partial samples cannot establish a complete fault diagnosis. Display
+    // unknown explicitly rather than retaining an old lamp or showing "OK".
+    for(auto *led:findChildren<QLedIndicator*>())
+      if(led->objectName().startsWith(QStringLiteral("m_faultLed")))
+        setPartialLamp(led,Lamp::Unknown);
+    setPartialLamp(m_ui->m_engine_error,Lamp::Unknown);
+    setPartialLamp(m_ui->m_RPMSensor,MemsPartial::lamp(a,25,1));
+    setPartialLamp(m_ui->m_idleSwitchLed,MemsPartial::zeroLamp(a,10));
+    setPartialLamp(m_ui->idleswitch_led,MemsPartial::zeroLamp(a,10));
+    setPartialLamp(m_ui->m_closedLoopLed,MemsPartial::lamp(b,10,1));
+    setPartialLamp(m_ui->closedloop_led,MemsPartial::lamp(b,10,1));
+    setPartialLamp(m_ui->m_LambdaSensor,Lamp::Unknown);
+    setPartialLamp(m_ui->m_LambdaMax,MemsPartial::lamp(b,6,200));
+    setPartialLamp(m_ui->m_LambdaMin,MemsPartial::zeroLamp(b,6));
+    setPartialLamp(m_ui->m_IACMin,MemsPartial::zeroLamp(a,18));
+    setPartialLamp(m_ui->m_JackCount,Lamp::Unknown);
+    if(MemsPartial::lamp(b,6,200)==Lamp::On)emit LambdaMaxOnce();
+    if(MemsPartial::zeroLamp(b,6)==Lamp::On)emit LambdaMinOnce();
     m_ui->m_throttle_pos->setProperty("session220Unavailable",false);
-    m_ui->m_throttle_pos->setValue(round(a[9]/2.0));
-    gauge(m_ui->m_idle_position,"idle_steps",100.0/IAC_MAXIMUM);
+    m_ui->m_throttle_pos->setValue(round(a[9]/2));
+    if(a.size()>18){
+      const int iac=qMin(int(a[18]),IAC_MAXIMUM);
+      const double percent=100.0*iac/IAC_MAXIMUM;
+      m_ui->m_idle_position->setProperty("session220Unavailable",false);
+      m_ui->m_idle_position->setValue(round(percent));
+      m_ui->m_idleBypassPosBar_2->resetFormat();
+      m_ui->m_idleBypassPosBar_2->setValue(int(percent));
+    }else{
+      m_ui->m_idle_position->setProperty("session220Unavailable",true);
+      m_ui->m_idleBypassPosBar_2->setValue(0);
+      m_ui->m_idleBypassPosBar_2->setFormat(QStringLiteral("--"));
+    }
     auto temperature=[&](auto *g,const char *key){
       const QString k=QString::fromLatin1(key);
       g->setProperty("session220Unavailable",!values.contains(k));
@@ -1395,6 +1442,9 @@ void MainWindow::onDataReady()
     }
     return;
   }
+  restorePartialLamps(this);
+  IaMemsService::instance()->clearPartialDiagnostic();
+  m_ui->m_idleBypassPosBar_2->resetFormat();
   updateGaugeTestAvailability(this,true,&naEvidence);
   const bool naIdentified=naEvidence.identifiedProfile()!=nullptr;
   if(!naIdentified)restoreNaPages();
@@ -2210,6 +2260,9 @@ void MainWindow::onConnect()
  */
 void MainWindow::onDisconnect()
 {
+  restorePartialLamps(this);
+  IaMemsService::instance()->clearPartialDiagnostic();
+  m_ui->m_idleBypassPosBar_2->resetFormat();
   updateSettingsStateIndicators(this,false,false);
   updateGaugeTestAvailability(this,false,nullptr);
   updateAdditionalErrors(this,false,nullptr);
@@ -2321,6 +2374,8 @@ void MainWindow::onDisconnect()
 void MainWindow::onReadError()
 {
   if(m_closing || !m_reconnectPolicy.lost())return;
+  restorePartialLamps(this);
+  IaMemsService::instance()->clearPartialDiagnostic();
   updateSettingsStateIndicators(this,false,false);
   updateGaugeTestAvailability(this,false,nullptr);
   updateAdditionalErrors(this,false,nullptr);

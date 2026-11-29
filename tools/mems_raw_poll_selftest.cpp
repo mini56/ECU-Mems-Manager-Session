@@ -1,6 +1,7 @@
 #include "rosco.h"
 #include "mems_raw_decode.h"
 #include "mems16na_session_evidence.h"
+#include "mems_partial_state.h"
 #include <iostream>
 #define CHECK(c) do { if(!(c)){std::cerr<<"FAIL "<<__LINE__<<": "<<#c<<"\n"; return 1;} } while(0)
 int main(){
@@ -20,6 +21,11 @@ int main(){
     CHECK(evidence.observeRawPair(raw.frame80,28,raw.frame7d,14));
     CHECK(evidence.extended7d().size()==14);
     CHECK(evidence.partialPair());
+    using MemsPartial::Lamp;
+    CHECK(MemsPartial::lamp(evidence.extended80(),25,1)==Lamp::Off);
+    CHECK(MemsPartial::lamp(evidence.extended7d(),6,200)==Lamp::Off);
+    CHECK(MemsPartial::zeroLamp(evidence.extended7d(),6)==Lamp::On);
+    CHECK(MemsPartial::lamp(evidence.extended7d(),14,1)==Lamp::Unknown);
     CHECK(!mems_decode_raw_pair(&raw,&data));
     CHECK(data.uk1C==0x88); // Failure leaves caller output unchanged.
     CHECK(!evidence.observeRawPair(raw.frame80,28,raw.frame7d,32));
@@ -27,6 +33,10 @@ int main(){
     CHECK(!evidence.partialPair());
     raw.frame80[0]=15; raw.frame7d[0]=14;
     CHECK(evidence.observeRawPair(raw.frame80,15,raw.frame7d,14));
+    CHECK(MemsPartial::lamp(evidence.extended80(),25,1)==Lamp::Unknown);
+    CHECK(MemsPartial::zeroLamp(evidence.extended80(),18)==Lamp::Unknown);
+    CHECK(MemsPartial::zeroLamp(evidence.extended80(),10)==Lamp::On);
+    CHECK(MemsPartial::lamp({3,1},1,1)==Lamp::Unknown);
     CHECK(!mems_decode_raw_pair(&raw,&data));
     raw.frame80[0]=255; raw.frame7d[0]=255;
     CHECK(evidence.observeRawPair(raw.frame80,255,raw.frame7d,255));

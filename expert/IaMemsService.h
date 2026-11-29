@@ -29,6 +29,7 @@ public:
     void setInjectionReadMode(bool active){m_injectionActive=active;}
     void setNaDiagnostic(const Mems16Na::SessionEvidence &na,const mems_data &data,const QString &report);
     void clearNaDiagnostic();
+    void clearPartialDiagnostic();
     void setStructuredDiagnostic(const QString &family,const QVariantMap &values,const QString &report);
     void ask(const QString &question);
     void askWithLibrary(const QString &question);

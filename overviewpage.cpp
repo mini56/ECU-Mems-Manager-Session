@@ -386,6 +386,7 @@ protected:
 
         const bool fault=m_source?m_source->property("checked").toBool():false;
         const bool disconnected=m_window&&m_window->isEcuDisconnected();
+        const bool unavailable=m_source&&m_source->property("session261Unavailable").toBool();
         const QPointF c(94,97);
         const qreal rr=45;
         QPainterPath shield;
@@ -396,12 +397,12 @@ protected:
         shield.lineTo(c.x()-rr*.75,c.y()-rr*.65);
         shield.closeSubpath();
 
-        const QColor state=disconnected?QColor("#ff9828"):(fault?QColor("#ff4b3b"):QColor("#6bdd45"));
+        const QColor state=(disconnected||unavailable)?QColor("#ff9828"):(fault?QColor("#ff4b3b"):QColor("#6bdd45"));
         p.setPen(QPen(state,2.6));
         p.setBrush(Qt::NoBrush);
         p.drawPath(shield);
         p.setPen(QPen(state,3.3,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));
-        if(!fault||disconnected) {
+        if(!unavailable&&(!fault||disconnected)) {
             p.drawLine(QPointF(c.x()-18,c.y()+2),QPointF(c.x()-5,c.y()+15));
             p.drawLine(QPointF(c.x()-5,c.y()+15),QPointF(c.x()+23,c.y()-18));
         }
@@ -411,7 +412,7 @@ protected:
         st.setPointSizeF(9.2);
         p.setFont(st);
         p.setPen(state);
-        p.drawText(QRectF(10,157,168,28),Qt::AlignCenter,disconnected?I18n::disconnectedStatus():(fault?I18n::text(7144):I18n::text(7143)));
+        p.drawText(QRectF(10,157,168,28),Qt::AlignCenter,disconnected?I18n::disconnectedStatus():unavailable?I18n::text(29048):(fault?I18n::text(7144):I18n::text(7143)));
 
         QFont sub=p.font();
         sub.setBold(false);

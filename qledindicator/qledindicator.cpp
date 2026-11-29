@@ -85,8 +85,9 @@ void QLedIndicator::paintEvent(QPaintEvent *event)
     painter.setPen(QPen(QColor(35, 44, 50), 22));
     painter.drawEllipse(QPointF(0, 0), 382, 382);
 
-    const QColor c1 = isChecked() ? onColor1 : offColor1;
-    const QColor c2 = isChecked() ? onColor2 : offColor2;
+    const bool unavailable=property("session261Unavailable").toBool();
+    const QColor c1 = unavailable ? QColor(105,105,105) : isChecked() ? onColor1 : offColor1;
+    const QColor c2 = unavailable ? QColor(75,75,75) : isChecked() ? onColor2 : offColor2;
 
     // LED lens. Existing configured red/green colours are preserved.
     QRadialGradient lens(QPointF(-130, -155), 560, QPointF(-145, -165));
@@ -119,4 +120,8 @@ void QLedIndicator::paintEvent(QPaintEvent *event)
     painter.setBrush(Qt::NoBrush);
     painter.setPen(QPen(QColor(255, 255, 255, isChecked() ? 34 : 18), 14));
     painter.drawEllipse(QPointF(0, 0), 330, 330);
+    if(unavailable){
+        painter.setPen(QPen(QColor(230,230,230),65,Qt::SolidLine,Qt::RoundCap));
+        painter.drawLine(QPointF(-135,0),QPointF(135,0));
+    }
 }

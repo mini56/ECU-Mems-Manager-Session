@@ -209,7 +209,8 @@ protected:
         // Same source, rule, colours and translated states as the Overview card.
         const bool fault=m_source?m_source->property("checked").toBool():false;
         const bool disconnected=m_window&&m_window->isEcuDisconnected();
-        const QColor state=disconnected?QColor("#ff9828"):(fault?QColor("#ff4b3b"):QColor("#6bdd45"));
+        const bool unavailable=m_source&&m_source->property("session261Unavailable").toBool();
+        const QColor state=(disconnected||unavailable)?QColor("#ff9828"):(fault?QColor("#ff4b3b"):QColor("#6bdd45"));
 
         const bool compact=objectName()==QStringLiteral("actuatorSystemState");
         const QPointF c(compact?width()*0.22:width()/2.0,compact?height()*0.64:height()*0.48);
@@ -225,7 +226,7 @@ protected:
         p.setBrush(Qt::NoBrush);
         p.drawPath(shield);
 
-        if(!fault||disconnected) {
+        if(!unavailable&&(!fault||disconnected)) {
             p.setPen(QPen(state,2.8,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));
             p.drawLine(QPointF(c.x()-rr*.40,c.y()+rr*.04),
                        QPointF(c.x()-rr*.12,c.y()+rr*.32));
@@ -239,7 +240,7 @@ protected:
         p.setFont(stateFont);
         p.setPen(state);
         p.drawText(compact?QRectF(width()*0.39,27,width()*0.59-8,19):QRectF(8,height()*0.67,qMax(0,width()-16),24),
-                   Qt::AlignCenter,disconnected?I18n::disconnectedStatus():(fault?I18n::text(7144):I18n::text(7143)));
+                   Qt::AlignCenter,disconnected?I18n::disconnectedStatus():unavailable?I18n::text(29048):(fault?I18n::text(7144):I18n::text(7143)));
 
         QFont sub=p.font();
         sub.setBold(false);
