@@ -44,7 +44,11 @@ int main(void){
  reset();fresh.sd=INVALID_HANDLE_VALUE;fresh.mutex=&mutex;state.fNull=1;state.fErrorChar=1;state.fAbortOnError=1;state.fDsrSensitivity=1;CHECK(mems_openserial(&fresh,"mock")&&state.fNull&&state.fErrorChar&&state.fAbortOnError&&state.fDsrSensitivity);PASS("D10_INHERITED_DCB");
  reset();fresh.sd=INVALID_HANDLE_VALUE;timeouts.WriteTotalTimeoutConstant=0;timeouts.WriteTotalTimeoutMultiplier=0;CHECK(mems_openserial(&fresh,"mock")&&!timeouts.WriteTotalTimeoutConstant&&!timeouts.WriteTotalTimeoutMultiplier);PASS("R01_WRITE_TIMEOUT_NOT_CONFIGURED");
  reset();packet(0x80,14,14);CHECK(!mems_read_kline19(&s,&d,false)&&rn-rp==13);PASS("D11_REJECTED_PACKET_RESIDUE");
- reset();reply(0xfb,10);reply(0xfd,12);reply(0xfd,13);CHECK(!mems_move_iac(&s,11)&&tn==4&&tx[2]==0xfd);PASS("R02_IAC_OVERSHOOT_CONTINUES");
+ reset();reply(0xfb,10);reply(0xfd,12);reply(0xfd,13);CHECK(!mems_move_iac(&s,11)&&tn==4&&tx[2]==0xfd);PASS("D12_LEGACY_IAC_OVERSHOOT_CONTINUES");
+ reset();reply(0xfb,10);reply(0xfd,12);reply(0xfd,13);CHECK(!mems_move_iac_kline19(&s,11,false)&&tn==4&&tx[2]==0xfd);PASS("D12_KLINE_IAC_OVERSHOOT_CONTINUES");
+ reset();put(0x80);packet(0x80,28,28);put(0x7d);packet(0x7d,32,32);CHECK(mems_read_kline19(&s,&d,true)&&d.engine_rpm==258);puts("AUDIT_CONTROL_KLINE_LOCAL_ECHO_OK");
+ reset();put(0x81);CHECK(!mems_send_command(&s,0x80));puts("AUDIT_CONTROL_BAD_ECHO_REJECTED");
+ reset();packet(0x80,28,28);packet(0x7d,32,31);CHECK(!mems_read(&s,&d));puts("AUDIT_CONTROL_TRUNCATED_32_REJECTED");
  reset();reply(0xcc,0xff);CHECK(mems_clear_faults(&s));PASS("R03_REPLY_VALUE_NOT_CHECKED");
  reset();reply(0xfa,0xff);CHECK(mems_reset_ECU(&s));reply(0x0f,0xff);CHECK(mems_reset_adjustments(&s));reply(0xf4,0xff);CHECK(mems_heartbeat(&s));PASS("R03_OTHER_REPLY_VALUES_NOT_CHECKED");
  reset();reply(0xf7,0x55);CHECK(mems_test_actuator(&s,MEMS_TestInjectors,&one)&&one==0x55);reply(0x79,42);CHECK(mems_command_kline19(&s,0x79,false,&one)&&one==42);

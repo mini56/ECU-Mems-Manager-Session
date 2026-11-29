@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <string.h>
 typedef void *HANDLE;
-typedef unsigned long DWORD;
+typedef uint32_t DWORD;
 typedef int BOOL;
 #define TRUE 1
 #define FALSE 0

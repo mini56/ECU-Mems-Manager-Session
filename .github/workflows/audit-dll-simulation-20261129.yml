@@ -24,3 +24,24 @@ jobs:
           else
             echo "AUDIT_REPRODUCED V01"
           fi
+  native:
+    needs: audit
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compiler uniquement la DLL native Windows et tester ABI
+        shell: pwsh
+        run: |
+          cmake -S librosco-x64 -B build-audit-dll -A x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build build-audit-dll --config Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ctest --test-dir build-audit-dll -C Release --output-on-failure
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tools/dll_audit_20261129/pe_audit.py build-audit-dll/Release/mems_manager_x64.dll
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DLL-native-audit-uniquement
+          path: build-audit-dll/Release/mems_manager_x64.dll
+          retention-days: 7
