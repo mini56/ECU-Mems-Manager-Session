@@ -90,6 +90,8 @@ add_executable(protocol_catalogue_selftest protocol_catalogue_selftest.c protoco
 add_test(NAME protocol_catalogue_selftest COMMAND protocol_catalogue_selftest)
 add_executable(codec_bounds_selftest codec_bounds_selftest.c protocol_catalogue.c)
 add_test(NAME codec_bounds_selftest COMMAND codec_bounds_selftest)
+add_executable(codec_exact_buffer_selftest codec_exact_buffer_selftest.c protocol_catalogue.c)
+add_test(NAME codec_exact_buffer_selftest COMMAND codec_exact_buffer_selftest)
 
 # Additional independent Lucas 5AS C ABI. The protocol vector test links
 # the real DLL; the transport selftest compiles the real source against
