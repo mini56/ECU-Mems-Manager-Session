@@ -167,7 +167,7 @@ static bool transmit(mems_manager_mems2j_session *s,
     memcpy(s->sent, bytes, size);
     s->sent_count = size;
     BOOL wrote=WriteFile(s->port, bytes, (DWORD)size, &written, NULL);
-    if (wrote && written && written<=size) report_io(s,1,bytes,written);
+    if (written && written<=size) report_io(s,1,bytes,written);
     /* Synchronous WriteFile already waits for completion within the configured timeout.
      * FlushFileBuffers on a serial port has no write timeout. */
     if (!wrote || written != size) {
@@ -560,6 +560,7 @@ bool mems_manager_mems2j_read_cycle(
     if(s&&s->in_callback)return false;
     uint8_t ids[7];
     unsigned int good=0;
+    bool cycle_cancelled=false;
     size_t i;
     if (success_count) *success_count=0;
     if (!mems_manager_mems2j_is_open(s)) {
@@ -578,23 +579,24 @@ bool mems_manager_mems2j_read_cycle(
         size_t n=0;
         bool ok;
         if(is_cancelled(s)){
-            set_result(s,MEMS_MANAGER_2J_CANCELLED,0,0);break;
+            cycle_cancelled=true;set_result(s,MEMS_MANAGER_2J_CANCELLED,0,0);break;
         }
         ok=read_id(s,ids[i],raw,sizeof(raw),&n,400u);
+        if (!ok && s->last_result==MEMS_MANAGER_2J_CANCELLED)cycle_cancelled=true;
         if (ok) ++good;
         if (on_result) {
             s->in_callback=true;
             on_result(user,ids[i],ok,ok?raw:NULL,ok?n:0);
             s->in_callback=false;
         }
-        if (is_cancelled(s)) {
-            set_result(s,MEMS_MANAGER_2J_CANCELLED,0,0);
+        if (cycle_cancelled || is_cancelled(s)) {
+            cycle_cancelled=true;set_result(s,MEMS_MANAGER_2J_CANCELLED,0,0);
             break;
         }
         if(!s->ready)break;
     }
     if (success_count) *success_count=good;
-    return good>0 && s->ready && !is_cancelled(s);
+    return good>0 && s->ready && !cycle_cancelled;
 }
 void mems_manager_mems2j_close(mems_manager_mems2j_session *s)
 {

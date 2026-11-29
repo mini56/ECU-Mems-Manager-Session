@@ -20,6 +20,7 @@ typedef struct {
     bool local_echo;
     bool bad_echo;
     bool no_reply;
+    bool fail_partial_write;
     bool short_frame_7d;
     uint8_t init_status;
     bool iac_stuck;
@@ -82,6 +83,9 @@ static BOOL WINAPI FakeWriteFile(HANDLE h, LPCVOID data, DWORD length,
     (void)asynchronous;
     if (!actual || !bytes || g.sent_count + length > sizeof(g.sent))
         return FALSE;
+    if(g.fail_partial_write){
+        g.sent[g.sent_count++]=bytes[0];*actual=1;return FALSE;
+    }
     for (i = 0; i < length; ++i) {
         const uint8_t cmd = bytes[i];
         uint8_t d0[4] = {0x11, 0x22, 0x33, 0x44};
@@ -271,6 +275,17 @@ int main(void)
         mems_internal_trace_end(&scope);
         size_t old=trace_tx_n;
         CHECK(mems_heartbeat(&info));CHECK(trace_tx_n==old);
+    }
+    mock_reset();
+    {
+        uint8_t bytes[]={0xCA,0x75};
+        mems_internal_trace_scope scope;
+        trace_tx_n=trace_rx_n=0;
+        g.fail_partial_write=true;
+        mems_internal_trace_begin(&scope,&info,observe_trace,NULL);
+        CHECK(mems_write_serial(&info,bytes,2)==-1);
+        mems_internal_trace_end(&scope);
+        CHECK(g.sent_count==1&&trace_tx_n==1&&trace_tx[0]==0xCA&&g.lock_depth==0);
     }
     mock_reset();
     CHECK(mems_init_link(&info, id));

@@ -35,10 +35,13 @@ int16_t mems_write_serial(mems_info* info, uint8_t* buffer, uint16_t quantity)
     int16_t result = -1;
     if (!info || !buffer || quantity == 0 || quantity > INT16_MAX || !mems_lock(info))
         return -1;
-    if (mems_is_connected(info) && WriteFile(info->sd, buffer, (DWORD)quantity, &written, NULL) == TRUE) {
+    if (mems_is_connected(info)) {
+        BOOL wrote=WriteFile(info->sd, buffer, (DWORD)quantity, &written, NULL);
+        /* Retain a driver-reported partial transfer even on failure, as
+         * Manager does. Never trace beyond the supplied buffer. */
         if (written && written <= quantity)
             mems_internal_trace_bytes(info->sd,1,(uint64_t)GetTickCount64(),buffer,written);
-        if (written == (DWORD)quantity) result=(int16_t)written;
+        if (wrote && written == (DWORD)quantity) result=(int16_t)written;
     }
     mems_unlock(info);
     return result;

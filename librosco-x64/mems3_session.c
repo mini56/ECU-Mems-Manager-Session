@@ -148,7 +148,7 @@ static bool transmit(mems_manager_mems3_session *s,
     memcpy(s->sent, bytes, size);
     s->sent_count = size;
     BOOL wrote=WriteFile(s->port, bytes, (DWORD)size, &written, NULL);
-    if (wrote && written && written<=size) report_io(s,1,bytes,written);
+    if (written && written<=size) report_io(s,1,bytes,written);
     /* Synchronous WriteFile already waits for completion within the configured timeout.
      * FlushFileBuffers on a serial port has no write timeout. */
     if (!wrote || written != size) {
@@ -519,6 +519,7 @@ bool mems_manager_mems3_read_cycle(
 {
     if(s&&s->in_callback)return false;
     unsigned int good=0;
+    bool cycle_cancelled=false;
     size_t i;
     if (success_count) *success_count=0;
     if (!mems_manager_mems3_is_open(s)) {
@@ -529,12 +530,13 @@ bool mems_manager_mems3_read_cycle(
         uint8_t raw[MEMS_CODEC_MAX_PAYLOAD];
         size_t n=0;
         bool ok;
-        if (is_cancelled(s)) {
-            set_result(s,MEMS_MANAGER_3_CANCELLED,0,0);
+        if (cycle_cancelled || is_cancelled(s)) {
+            cycle_cancelled=true;set_result(s,MEMS_MANAGER_3_CANCELLED,0,0);
             break;
         }
         ok=g_ids[i]==0xff ? mems_manager_mems3_read_faults(s,raw,sizeof(raw),&n)
                           : read_id(s,g_ids[i],raw,sizeof(raw),&n,450u);
+        if (!ok && s->last_result==MEMS_MANAGER_3_CANCELLED)cycle_cancelled=true;
         if (ok) ++good;
         if (on_result) {
             s->in_callback=true;
@@ -542,13 +544,13 @@ bool mems_manager_mems3_read_cycle(
             s->in_callback=false;
         }
         if (is_cancelled(s)) {
-            set_result(s,MEMS_MANAGER_3_CANCELLED,0,0);
+            cycle_cancelled=true;set_result(s,MEMS_MANAGER_3_CANCELLED,0,0);
             break;
         }
         if(!s->ready)break;
     }
     if (success_count) *success_count=good;
-    return good>0 && s->ready && !is_cancelled(s);
+    return good>0 && s->ready && !cycle_cancelled;
 }
 void mems_manager_mems3_close(mems_manager_mems3_session *s)
 {

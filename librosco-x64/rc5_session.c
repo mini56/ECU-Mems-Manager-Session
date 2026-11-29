@@ -129,8 +129,9 @@ static bool exchange(mems_manager_rc5_session *s,uint8_t command,
     /* Discard stale input before each explicit request. */
     s->received_count=0;
     if (!PurgeComm(s->port,PURGE_RXCLEAR)){s->awake=s->ready=false;return false;}
+    if(is_cancelled(s))return false;
     BOOL wrote=WriteFile(s->port,sent,sizeof(sent),&written,NULL);
-    if(wrote&&written&&written<=sizeof(sent))report_io(s,1,sent,written);
+    if(written&&written<=sizeof(sent))report_io(s,1,sent,written);
     if(!wrote||written!=sizeof(sent)){s->awake=s->ready=false;return false;}
     start=GetTickCount64();
     while (elapsed_ms(start)<timeout && !is_cancelled(s)) {

@@ -449,4 +449,25 @@ def public_signatures(s):
 actual_sigs=public_signatures(header)
 reference_sigs=public_signatures(reference_header)
 assert all(actual_sigs.get(n)==v for n,v in reference_sigs.items()), "Manager public signatures differ"
+# Every export must have one public declaration and one implementation
+# among the C sources actually listed in the shared target.
+def without_comments(s):
+    return re.sub(r"/\*[\s\S]*?\*/|//[^\n]*", "", s)
+target = re.search(r"add_library\(rosco SHARED\s+([\s\S]*?)\)", cmake)
+if not target:
+    raise SystemExit("Shared target missing")
+sources = [without_comments((root / p).read_text(encoding="utf-8"))
+           for p in re.findall(r"\b\w+\.c\b", target.group(1))]
+headers = [without_comments((root / p).read_text(encoding="utf-8")) for p in (
+    "rosco.h","family.h","transient_injection.h","protocol_catalogue.h",
+    "lucas5as.h","mems19_wakeup.h","mems2j_session.h","mems3_session.h",
+    "rc5_session.h","serial_adapters.h","auto_connect.h")]
+for name, ordinal in actual:
+    n = re.escape(name)
+    decl = sum(len(re.findall(rf"\b(?:ROSCO_API|\w+_API)\s+\w+\s+{n}\s*\([^;{{}}]*\)\s*;", h)) for h in headers)
+    impl = sum(len(re.findall(rf"^\s*(?:bool|void|int16_t|uint16_t|size_t|uint32_t|librosco_version|mems_codec_response|mems_manager_auto_family|mems_manager_adapter_family)\s+{n}\s*\([^;{{}}]*\)\s*\{{", s, re.M))
+               + len(re.findall(rf"^ROSCO_LEGACY_WRAPPER\({n}\s*,", s, re.M)) for s in sources)
+    if decl != 1 or impl != 1:
+        raise SystemExit(f"Export {ordinal} {name}: {decl} declarations, {impl} implementations")
+print("OK: all 153 exports have a unique declaration and implementation in the shared target")
 print("OK: Manager 264 reference names/ordinals/signatures; source inspection only")
