@@ -220,6 +220,11 @@ int main(void)
     g.truncated_status=true;
     CHECK(!mems_manager_lucas5as_read_status(session,packet,sizeof(packet),&got));
     CHECK(got==867);
+    g.fail_write=true;
+    CHECK(!mems_manager_lucas5as_read_status(session,packet,sizeof(packet),&got));
+    CHECK(!mems_manager_lucas5as_initial_status(session,packet,sizeof(packet),&got));
+    g.fail_write=false;
+    CHECK(!mems_manager_lucas5as_read_status(session,packet,sizeof(packet),&got));
     mems_manager_lucas5as_close(session);
     session=NULL;
     CHECK(g.closes==1);

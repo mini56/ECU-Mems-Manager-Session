@@ -111,6 +111,11 @@ static BOOL WINAPI MockWrite(HANDLE h,LPCVOID buffer,DWORD count,
     return TRUE;
 }
 
+static unsigned lock_depth;
+static bool refuse_lock;
+bool mems_lock(mems_info* info){if(!info||!info->mutex||refuse_lock)return false;++lock_depth;return true;}
+void mems_unlock(mems_info* info){(void)info;CHECK(lock_depth>0);if(lock_depth)--lock_depth;}
+
 bool mems_is_connected(mems_info* info)
 {
     return info!=NULL && g.connected;
@@ -280,6 +285,13 @@ int main(void)
     CHECK(status==MEMS_MANAGER_MEMS19_WAKE_NO_OPEN_PORT);
     CHECK(g.opens==0); /* No implicit takeover of live ECU session. */
 
+    CHECK(lock_depth==0);
+    reset_fake();refuse_lock=true;
+    CHECK(!mems_manager_mems19_wakeup(&info,&echo,&status,NULL,NULL));
+    CHECK(g.purge_calls==0&&lock_depth==0);
+    CHECK(!mems_manager_mems19_connect_identify(&info,"COM99",id,&echo,&status,NULL,NULL));
+    CHECK(g.opens==0&&lock_depth==0);
+    refuse_lock=false;
     if(failures)return 1;
     puts("MEMS19_WAKE_SELFTEST_PASS: full same-handle 5baud, keys, echo, D0, cancellation and errors");
     return 0;

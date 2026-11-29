@@ -54,6 +54,7 @@ static bool receive_sync_keys(HANDLE handle, uint8_t* inverted_key,
         DWORD got = 0;
         if (!ReadFile(handle, &byte, 1u, &got, NULL))
             return false;
+        if(got>1u)return false;
         if (got == 1u) {
             mems_internal_trace_bytes(handle,2,(uint64_t)GetTickCount64(),&byte,1);
             if (length == sizeof(stream)) {
@@ -87,6 +88,7 @@ static bool receive_address_confirmation(HANDLE handle, uint8_t key_ack,
         DWORD got = 0;
         if (!ReadFile(handle, &byte, 1u, &got, NULL))
             return false;
+        if(got>1u)return false;
         if (got == 1u) {
             mems_internal_trace_bytes(handle,2,(uint64_t)GetTickCount64(),&byte,1);
             if (length == sizeof(stream)) {
@@ -108,7 +110,7 @@ static bool receive_address_confirmation(HANDLE handle, uint8_t key_ack,
     return false;
 }
 
-bool mems_manager_mems19_wakeup(
+static bool wakeup_locked(
     mems_info* info, bool* local_echo,
     mems_manager_mems19_wakeup_result* result,
     mems_manager_mems19_cancel_fn callback, void* data)
@@ -210,6 +212,19 @@ fail:
     return false;
 }
 
+/* Serialize the whole BREAK/key exchange on the same mutex as normal I/O. */
+bool mems_manager_mems19_wakeup(mems_info* info,bool* local_echo,
+    mems_manager_mems19_wakeup_result* result,
+    mems_manager_mems19_cancel_fn callback,void* data)
+{
+    if(result)*result=MEMS_MANAGER_MEMS19_WAKE_INVALID_ARGUMENT;
+    if(local_echo)*local_echo=false;
+    if(!info||!local_echo||!mems_lock(info))return false;
+    bool ok=wakeup_locked(info,local_echo,result,callback,data);
+    mems_unlock(info);
+    return ok;
+}
+
 bool mems_manager_mems19_connect_identify(
     mems_info* info, const char* device_path, uint8_t* four_byte_ecu_id,
     bool* local_echo, mems_manager_mems19_wakeup_result* result,
@@ -229,16 +244,19 @@ bool mems_manager_mems19_connect_identify(
         if (result) *result = MEMS_MANAGER_MEMS19_WAKE_CANCELLED;
         return false;
     }
-    /* Do not seize a port already owned by another ECU session. */
+    /* Hold the recursive Win32 mutex across open, wake and D0; no interleave. */
+    if(!mems_lock(info))return false;
     if (mems_is_connected(info)) {
+        mems_unlock(info);
         if (result) *result = MEMS_MANAGER_MEMS19_WAKE_NO_OPEN_PORT;
         return false;
     }
     if (!mems_connect(info, device_path)) {
+        mems_unlock(info);
         if (result) *result = MEMS_MANAGER_MEMS19_WAKE_OPEN_FAILED;
         return false;
     }
-    if (!mems_manager_mems19_wakeup(info, &echo, &status, callback, data))
+    if (!wakeup_locked(info, &echo, &status, callback, data))
         goto fail;
     if (cancelled_now(callback, data)) {
         status = MEMS_MANAGER_MEMS19_WAKE_CANCELLED;
@@ -254,11 +272,13 @@ bool mems_manager_mems19_connect_identify(
     }
     memcpy(four_byte_ecu_id, id, sizeof(id));
     *local_echo = echo;
+    mems_unlock(info);
     if (result) *result = MEMS_MANAGER_MEMS19_WAKE_OK;
     return true;
 
 fail:
     mems_disconnect(info);
+    mems_unlock(info);
     if (result) *result = status;
     return false;
 }

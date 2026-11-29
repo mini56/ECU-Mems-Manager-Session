@@ -1,11 +1,5 @@
-/* ABI contract compiled against the EXACT immutable source header used by
- * MEMS Manager Session 205, SHA dd8d88048ce4e879ef728b6bcd72837730bec654.
- * This avoids mistakenly testing the older Manager sources in dll-manager.
- * New DLL-only exports are tested separately by abi_selftest.c.
- * These assertions intentionally use Manager's 0xFA/0x0F constants,
- * never the different names/semantics from the LeopoldG DLL.
- */
-#include "reference-session205/rosco.h"
+/* Current Manager 264 public header, not obsolete Session 205. */
+#include "reference-session264/rosco.h"
 #include <cstddef>
 #include <cstdint>
 #include <type_traits>
@@ -81,12 +75,17 @@ VERIFY_CPP_ABI(mems_Boost_Valve_On,NameReply);
 VERIFY_CPP_ABI(mems_Boost_Valve_Off,NameReply);
 VERIFY_CPP_ABI(mems_get_lib_version,Version);
 
-/* 'mems_interactive_mode' is declared in the Session 205 Manager header,
- * but the Session 196 interactive button does not invoke it, and it was not
- * among the candidate DLL's first 91 exports. Keep it tracked separately;
- * never claim it is already exported or tested.
- */
-VERIFY_CPP_ABI(mems_interactive_mode,NameReply);
+using RawFrames=bool (*)(mems_info*,bool,bool,mems_raw_frames*);
+using Serial= int16_t (*)(mems_info*,uint8_t*,uint16_t);
+using Temperature=int16_t (*)(uint8_t);
+VERIFY_CPP_ABI(mems_read_frames,RawFrames);
+VERIFY_CPP_ABI(mems_read_serial,Serial);
+VERIFY_CPP_ABI(mems_write_serial,Serial);
+VERIFY_CPP_ABI(temperature_value_to_degrees_f,Temperature);
+VERIFY_CPP_ABI(mems_save,InfoBool);
+VERIFY_CPP_ABI(mems_reset_emi,InfoBool);
+VERIFY_CPP_ABI(mems_reset_ECU_rosco45,InfoBool);
+static_assert(sizeof(mems_raw_frames)==510,"Raw frame ABI mismatch");
 
 int main()
 {
@@ -95,6 +94,11 @@ int main()
         std::fprintf(stderr,"Manager DLL version mismatch\n");
         return 1;
     }
-    std::puts("MANAGER_205_DLL_HEADER_PASS: structs, reset byte mapping, declared signatures");
+    /* Actual linked calls, no serial hardware. */
+    if(temperature_value_to_degrees_f(0)!=-67 ||
+       mems_read_frames(nullptr,false,false,nullptr) ||
+       mems_save(nullptr) || mems_reset_emi(nullptr) ||
+       mems_reset_ECU_rosco45(nullptr))return 1;
+    std::puts("MANAGER_264_DLL_HEADER_PASS: structs, reset byte mapping, signatures and selected linked calls");
     return 0;
 }

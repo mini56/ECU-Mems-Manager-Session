@@ -136,11 +136,10 @@ static bool request_status(mems_manager_lucas5as_session *session,
         return false;
     /* Like the existing Qt Session205 reader, do not accept stale
      * bytes left in the buffer from the preceding wake or request. */
-    if (!PurgeComm(session->serial, PURGE_RXCLEAR))
-        return false;
-    if (!WriteFile(session->serial, &request, 1, &sent, NULL) ||
-        sent != 1)
-        return false;
+    if (!PurgeComm(session->serial, PURGE_RXCLEAR) ||
+        !WriteFile(session->serial, &request, 1, &sent, NULL) || sent != 1) {
+        session->connected=false;return false;
+    }
 
     start = GetTickCount64();
     while (GetTickCount64() - start < 2000u) {
@@ -148,10 +147,10 @@ static bool request_status(mems_manager_lucas5as_session *session,
         if (count >= sizeof(received))
             return false;
         if (!ReadFile(session->serial, received + count,
-                      (DWORD)(sizeof(received) - count), &got, NULL))
-            return false;
-        if (got > sizeof(received) - count)
-            return false;
+                      (DWORD)(sizeof(received) - count), &got, NULL) ||
+            got > sizeof(received) - count) {
+            session->connected=false;return false;
+        }
         count += (size_t)got;
         if (mems_manager_lucas5as_extract_status(
                 received, count, full, sizeof(full), &output,

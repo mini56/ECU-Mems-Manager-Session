@@ -107,7 +107,7 @@ bool mems_manager_lucas5as_extract_status(
     if (!mems_manager_lucas5as_decode_status(received + offset, n, &decoded))
         return false;
     /* On success only, publish output and preserve all raw bytes. */
-    memcpy(frame, received + offset, n);
+    memmove(frame, received + offset, n);
     *frame_length = n;
     *frame_offset = offset;
     *status = decoded;

@@ -118,13 +118,14 @@ static bool exchange(mems_manager_rc5_session *s,uint8_t command,
         !mems_rc5_make_request(command,sent,sizeof(sent)))return false;
     /* Discard stale input before each explicit request. */
     s->received_count=0;
-    if (!PurgeComm(s->port,PURGE_RXCLEAR))return false;
+    if (!PurgeComm(s->port,PURGE_RXCLEAR)){s->awake=s->ready=false;return false;}
     BOOL wrote=WriteFile(s->port,sent,sizeof(sent),&written,NULL);
     if(wrote&&written&&written<=sizeof(sent))report_io(s,1,sent,written);
     if(!wrote||written!=sizeof(sent)){s->awake=s->ready=false;return false;}
     start=GetTickCount64();
     while (elapsed_ms(start)<timeout && !is_cancelled(s)) {
         while(s->received_count) {
+            if(is_cancelled(s))return false;
             size_t n=s->received_count<sizeof(sent)?s->received_count:sizeof(sent);
             if (memcmp(s->received,sent,n)==0) {
                 if(s->received_count<sizeof(sent))break;

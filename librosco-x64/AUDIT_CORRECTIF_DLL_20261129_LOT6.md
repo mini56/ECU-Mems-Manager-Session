@@ -1,0 +1,8 @@
+# Audit correctif lot 6 — 29 novembre 2026
+
+Base 6612f48557903cc95659c57f36f69acf3ba69288, Manager consulté d53c8e2e6c560a3ebdad9c399f3665bf685a0932. Aucun run.
+- Journal legacy : la DLL expérimentale envoyait les octets uniquement à un callback de session automatique, alors que Manager utilise la variable ECU_MEMS_COMM_TRACE_FILE. Reprise exacte du recorder du Manager actuel dans manager_trace_io.h, activé pour la DLL réelle, pas pour les simulations ; les sessions automatiques conservent leur trace par callback. Aucun changement hors DLL.
+- Test de contrat : remplace la référence 205 par 264, vérifie aussi la paire brute, température signée et nouveaux alias, appels liés sans ECU. Test écrit non exécuté.
+- MEMS 1.9 : mutex sur tout le réveil physique et sur open/wake/D0 ; libération en cas d'échec ; refus d'un nombre d'octets incohérent. Simulations adaptées. Cas ambigu ACK E9 identique à la confirmation : reste à qualifier sur captures, pas de correction spéculative.
+- Lucas 5AS : copie chevauchante sécurisée ; invalide la session après échec physique de lecture/écriture/purge, pas sur un simple timeout. Tests source adaptés. RC5 : invalide session sur échec purge et annulation vérifiée avant publication du paquet. Table RC5 (24 IDs/keys), trame, wake et commandes comparés à rc5protocol.h actuel, concordance source, pas d'essai matériel.
+- Reste à vérifier : resynchronisation tardive, conventions de réponse et champs qualifiés par firmware, mode 4 et catalogue courant, réentrance, limites des appels bruts, toutes les commandes non universelles. Pas de validation globale, 153 exports inchangés.
