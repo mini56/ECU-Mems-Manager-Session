@@ -44,11 +44,11 @@ jobs:
         run: |
           g++ -std=c++17 -Wall -Wextra -I. tools/mems_raw_poll_selftest.cpp -o /tmp/mems-raw-poll
           /tmp/mems-raw-poll
-          gcc -std=c11 -Wall -Wextra -DWIN32 -DLIBROSCO_VER_MAJOR=0 -DLIBROSCO_VER_MINOR=1 -DLIBROSCO_VER_PATCH=12 -Itools/dll_audit_20262129 -Ilibrosco-x64 librosco-x64/protocol.c librosco-x64/setup.c tools/dll_audit_20262129/correction_test.c -o /tmp/dll-audit
+          gcc -std=c11 -Wall -Wextra -DWIN32 -DLIBROSCO_VER_MAJOR=0 -DLIBROSCO_VER_MINOR=1 -DLIBROSCO_VER_PATCH=12 -Itools/dll_audit_20261129 -Ilibrosco-x64 librosco-x64/protocol.c librosco-x64/setup.c tools/dll_audit_20261129/correction_test.c -o /tmp/dll-audit
           /tmp/dll-audit
           python librosco-x64/validate_protocol_guards.py
-          python tools/dll_audit_20262129/compare_original.py
-          python tools/dll_audit_20262129/compare_rosco_complete.py
+          python tools/dll_audit_20261129/compare_original.py
+          python tools/dll_audit_20261129/compare_rosco_complete.py
   windows:
     needs: [prerequisite, raw-audit]
     permissions:
