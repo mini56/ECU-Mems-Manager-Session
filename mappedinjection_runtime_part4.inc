@@ -121,7 +121,7 @@
             transientMs=0.0;
         }
         else if(!calculateValidatedInjectionSample(profile,baseRaw,transientRaw,transientActive,&finalMs,&baseMs,&transientMs))break;
-        emit injectionLiveSample(finalMs,baseMs,transientMs,baseRaw,transientRaw,counter);
+        emit injectionLiveSample(finalMs,baseMs,transientMs,baseRaw,transientRaw,counter,transientActive);
         QThread::msleep(8);
     }
 

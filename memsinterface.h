@@ -165,7 +165,7 @@ signals:
                              double transientMs,
                              quint16 baseRaw,
                              quint16 transientRaw,
-                             quint8 transientCounter);
+                             quint8 transientCounter,bool transientActive);
     void readModeChanged(QString mode);
 
 private:

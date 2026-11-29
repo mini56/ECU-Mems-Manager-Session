@@ -17,6 +17,7 @@ public:
     QString title() const{return m_title;}
     void setTitlePointSize(qreal pointSize){m_titlePointSize=pointSize;update();}
     void setValue(double value){m_value=value;update();}
+    void setAvailable(bool available){m_available=available;update();}
     void setRange(double minimum,double maximum){m_min=minimum;m_max=maximum;update();}
 protected:
     void paintEvent(QPaintEvent*) override
@@ -39,18 +40,20 @@ protected:
         p.setPen(QPen(darkTheme?QColor("#38434a"):QColor("#a4afb9"),2));p.setBrush(Qt::NoBrush);p.drawArc(QRectF(c.x()-58,c.y()-58,116,116),(-45)*16,270*16);
         const int ticks=40;for(int i=0;i<=ticks;++i){const bool major=i%10==0;const qreal a=qDegreesToRadians(startDeg+sweepDeg*i/qreal(ticks));const QPointF o=c+QPointF(qCos(a)*(r-8),qSin(a)*(r-8));const QPointF in=c+QPointF(qCos(a)*(r-(major?20:14)),qSin(a)*(r-(major?20:14)));p.setPen(QPen(darkTheme?(major?QColor("#f1f4f6"):QColor("#74818a")):(major?QColor("#101820"):QColor("#56636e")),major?1.4:.7));p.drawLine(in,o);}
         QFont sf=p.font();sf.setBold(true);sf.setPointSizeF(6.1);p.setFont(sf);p.setPen(darkTheme?QColor("#eef2f4"):QColor("#101820"));
-        for(int i=0;i<=4;++i){const double value=m_min+(m_max-m_min)*i/4.0;const qreal la=qDegreesToRadians(startDeg+sweepDeg*i/4.0);const QPointF pos=c+QPointF(qCos(la)*(r-31),qSin(la)*(r-31));QString txt;if(m_max<=6.0)txt=QString::number(value,'f',(qAbs(value-qRound(value))<.01)?0:1);else txt=QString::number(value,'f',0);p.drawText(QRectF(pos.x()-18,pos.y()-6,36,12),Qt::AlignCenter,txt);}
+        const int majorIntervals=m_unit==QStringLiteral("0 / 1")?1:4;
+        for(int i=0;i<=majorIntervals;++i){const double value=m_min+(m_max-m_min)*i/majorIntervals;const qreal la=qDegreesToRadians(startDeg+sweepDeg*i/double(majorIntervals));const QPointF pos=c+QPointF(qCos(la)*(r-31),qSin(la)*(r-31));QString txt;if(m_max<=6.0)txt=QString::number(value,'f',(qAbs(value-qRound(value))<.01)?0:1);else txt=QString::number(value,'f',0);p.drawText(QRectF(pos.x()-18,pos.y()-6,36,12),Qt::AlignCenter,txt);}
         const double span=qMax(0.0001,m_max-m_min);const double n=qBound(0.0,(m_value-m_min)/span,1.0);const qreal a=qDegreesToRadians(startDeg+sweepDeg*n);const QPointF d(qCos(a),qSin(a));const QPointF normal(-d.y(),d.x());
         QPainterPath needle;needle.moveTo(c+d*(r-14));needle.lineTo(c+normal*3.2);needle.lineTo(c-d*10);needle.lineTo(c-normal*3.2);needle.closeSubpath();p.setPen(Qt::NoPen);p.setBrush(QColor("#ff7417"));p.drawPath(needle);
         p.setBrush(QColor("#293239"));p.drawEllipse(c,6,6);
         QFont vf=p.font();vf.setBold(true);vf.setPointSizeF(18);p.setFont(vf);p.setPen(darkTheme?QColor(Qt::white):QColor("#101820"));
-        p.drawText(QRectF(40,130,108,28),Qt::AlignCenter,QString::number(m_value,'f',m_unit==QStringLiteral("ms")?2:0));
+        p.drawText(QRectF(40,130,108,28),Qt::AlignCenter,m_available?QString::number(m_value,'f',m_unit==QStringLiteral("ms")?2:0):QStringLiteral("--"));
         QFont uf=p.font();uf.setBold(true);uf.setPointSizeF(8);p.setFont(uf);p.setPen(darkTheme?QColor("#d0d8dc"):QColor("#101820"));p.drawText(QRectF(45,157,98,16),Qt::AlignCenter,m_unit);
     }
 private:
     QString m_title,m_unit;
     qreal m_titlePointSize=7.3;
     double m_min,m_max,m_value;
+    bool m_available=true;
 };
 
 class InjectionHistoryWidget : public QWidget
@@ -101,7 +104,7 @@ public:
         m_final=new InjectionGaugeCard(I18n::text(7901),QStringLiteral("ms"),0,20,this);
         m_base=new InjectionGaugeCard(I18n::text(7902),QStringLiteral("ms"),0,20,this);
         m_transient=new InjectionGaugeCard(I18n::text(7903),QStringLiteral("ms"),0,5,this);
-        m_counter=new InjectionGaugeCard(I18n::text(7904),QString(),0,255,this);
+        m_counter=new InjectionGaugeCard(I18n::text(7904),QStringLiteral("0 / 1"),0,1,this);
         synchronizeGaugeTitles();
         grid->addWidget(m_final,0,0);grid->addWidget(m_base,0,1);grid->addWidget(m_transient,0,2);grid->addWidget(m_counter,0,3);root->addLayout(grid,1);
 
