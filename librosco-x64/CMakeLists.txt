@@ -84,6 +84,8 @@ add_test(NAME dll_own_contract_selftest COMMAND dll_own_contract_selftest)
 # I/O solely inside this offline test executable. No real COM access possible.
 add_executable(serial_protocol_selftest serial_protocol_selftest.c legacy_trace.c)
 add_test(NAME serial_protocol_selftest COMMAND serial_protocol_selftest)
+add_executable(legacy_trace_selftest legacy_trace_selftest.c legacy_trace.c)
+add_test(NAME legacy_trace_selftest COMMAND legacy_trace_selftest)
 
 # Protocol-only C tests never open COM ports or talk to real ECUs.
 add_executable(protocol_catalogue_selftest protocol_catalogue_selftest.c protocol_catalogue.c)
