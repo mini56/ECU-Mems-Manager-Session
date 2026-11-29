@@ -1,0 +1,48 @@
+name: SESSION 290 - Controle court boutons Reglages
+run-name: SESSION 290 - Boutons Reglages uniquement - ${{ github.sha }}
+on:
+  push:
+    branches: [fix-documentary-additive-session-161-20261118]
+    paths: ['.github/workflows/session-290-settings-buttons.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  buttons:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Installer Qt Widgets uniquement
+        shell: pwsh
+        run: |
+          python -m pip install --disable-pip-version-check aqtinstall==3.3.0
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+          python -m aqt install-qt windows desktop 5.15.2 win64_msvc2019_64 -O C:\Qt --external (Get-Command 7z.exe).Source
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+      - name: Compiler uniquement le module Reglages et son banc Qt
+        shell: pwsh
+        run: |
+          cmake -S tools/settings_buttons_test -B build-buttons -A x64 -DCMAKE_PREFIX_PATH=C:/Qt/5.15.2/msvc2019_64
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+          cmake --build build-buttons --config Release --parallel
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+      - name: Controler uniquement les boutons et intitules
+        shell: pwsh
+        run: |
+          $env:PATH="C:\Qt\5.15.2\msvc2019_64\bin;$env:PATH"
+          $env:QT_QPA_PLATFORM='offscreen'
+          $env:QT_SCALE_FACTOR='1'
+          & ./build-buttons/Release/settings_buttons_only.exe 2>&1 | Tee-Object -FilePath settings-buttons.log
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Reglages-boutons
+          path: |
+            captures/*.png
+            settings-buttons.log
+          if-no-files-found: warn
