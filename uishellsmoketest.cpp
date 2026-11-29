@@ -208,6 +208,52 @@ bool verifyInstrumentLayout224(MainWindow &window)
             require(value&&!value->isHidden()&&!value->text().trimmed().isEmpty()&&!value->text().startsWith(QStringLiteral("--")),QStringLiteral("Raw interpretation empty: ")+QString::fromLatin1(name)+QStringLiteral(" row ")+QString::number(row));
         }
     }
+    // Offline-only: disconnect just the outgoing ECU command signals while
+    // preserving the shutdown/connection signals needed by window.close().
+    if(!window.isEcuDisconnected()||!window.memsInterface()){
+        require(false,QStringLiteral("Actuator signal count requires disconnected ECU"));
+        return false;
+    }
+    struct ClickCase { const char *name; void (MainWindow::*signal)(); };
+    const ClickCase clicks[]={
+        {"m_Purge_Valve_TestButton", &MainWindow::Purge_Valve_Test},
+        {"m_Purge_Valve_OnButton", &MainWindow::Purge_Valve_On},
+        {"m_Purge_Valve_OffButton", &MainWindow::Purge_Valve_Off},
+        {"m_O2Heater_TestButton", &MainWindow::O2Heater_Test},
+        {"m_O2Heater_OnButton", &MainWindow::O2Heater_On},
+        {"m_O2Heater_OffButton", &MainWindow::O2Heater_Off},
+        {"m_Boost_Valve_TestButton", &MainWindow::Boost_Valve_Test},
+        {"m_Boost_Valve_OnButton", &MainWindow::Boost_Valve_On},
+        {"m_Boost_Valve_OffButton", &MainWindow::Boost_Valve_Off},
+        {"m_Fan1_TestButton", &MainWindow::Fan1_Test},
+        {"m_Fan2_TestButton", &MainWindow::Fan2_Test},
+        {"m_Fan3_TestButton", &MainWindow::Fan3_Test},
+        {"m_Fan1_OnButton", &MainWindow::Fan1_On},
+        {"m_Fan2_OnButton", &MainWindow::Fan2_On},
+        {"m_Fan3_OnButton", &MainWindow::Fan3_On},
+        {"m_Fan1_OffButton", &MainWindow::Fan1_Off},
+        {"m_Fan2_OffButton", &MainWindow::Fan2_Off},
+        {"m_Fan3_OffButton", &MainWindow::Fan3_Off},
+        {"m_IACMinusButton", &MainWindow::CloseIAC},
+        {"m_IACPlusButton", &MainWindow::OpenIAC},
+        {"m_AllActuatorsOffButton", &MainWindow::AllActuators_Off},
+    };
+    for(const auto &test:clicks){
+        auto *button=window.findChild<QPushButton*>(QString::fromLatin1(test.name));
+        require(button!=nullptr,QStringLiteral("Missing actuator button: ")+QString::fromLatin1(test.name));
+        if(!button)continue;
+        // Remove ONLY the actual hardware receiver for this test signal.
+        QObject::disconnect(&window,test.signal,window.memsInterface(),nullptr);
+        int count=0;
+        const auto observer=QObject::connect(&window,test.signal,&window,[&count](){++count;},Qt::DirectConnection);
+        // The O2 continuous ON button has a modal safety confirmation.
+        // Leave it uninvoked rather than approving that dialog in a smoke test.
+        if(QByteArray(test.name)!="m_O2Heater_OnButton"){
+            const bool invoked=QMetaObject::invokeMethod(button,"clicked",Qt::DirectConnection,Q_ARG(bool,false));
+            require(invoked&&count==1,QStringLiteral("Actuator click signal count: ")+QString::fromLatin1(test.name)+QStringLiteral(" = ")+QString::number(count));
+        }
+        QObject::disconnect(observer);
+    }
     return ok;
 }
 

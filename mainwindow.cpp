@@ -700,28 +700,9 @@ void MainWindow::setupWidgets()
   connect(m_ui->m_testIgnitionCoilButton, SIGNAL(clicked()), m_mems, SLOT(onIgnitionCoilTest()));
   connect(m_ui->m_testFuelInjectorButton, SIGNAL(clicked()), m_mems, SLOT(onFuelInjectorTest()));
   connect(m_ui->m_moveIACButton, SIGNAL(clicked()), this, SLOT(onMoveIACClicked()));
+  // The 21 on_<objectName>_clicked slots are connected by setupUi/connectSlotsByName.
+  // Do not connect them again: a single physical click must emit one ECU request.
 
-  connect(m_ui->m_Purge_Valve_TestButton, SIGNAL(clicked()), this, SLOT(on_m_Purge_Valve_TestButton_clicked()));
-  connect(m_ui->m_Purge_Valve_OnButton, SIGNAL(clicked()), this, SLOT(on_m_Purge_Valve_OnButton_clicked()));
-  connect(m_ui->m_Purge_Valve_OffButton, SIGNAL(clicked()), this, SLOT(on_m_Purge_Valve_OffButton_clicked()));
-  connect(m_ui->m_O2Heater_TestButton, SIGNAL(clicked()), this, SLOT(on_m_O2Heater_TestButton_clicked()));
-  connect(m_ui->m_O2Heater_OnButton, SIGNAL(clicked()), this, SLOT(on_m_O2Heater_OnButton_clicked()));
-  connect(m_ui->m_O2Heater_OffButton, SIGNAL(clicked()), this, SLOT(on_m_O2Heater_OffButton_clicked()));
-  connect(m_ui->m_Boost_Valve_TestButton, SIGNAL(clicked()), this, SLOT(on_m_Boost_Valve_TestButton_clicked()));
-  connect(m_ui->m_Boost_Valve_OnButton, SIGNAL(clicked()), this, SLOT(on_m_Boost_Valve_OnButton_clicked()));
-  connect(m_ui->m_Boost_Valve_OffButton, SIGNAL(clicked()), this, SLOT(on_m_Boost_Valve_OffButton_clicked()));
-  connect(m_ui->m_Fan1_TestButton, SIGNAL(clicked()), this, SLOT(on_m_Fan1_TestButton_clicked()));
-  connect(m_ui->m_Fan2_TestButton, SIGNAL(clicked()), this, SLOT(on_m_Fan2_TestButton_clicked()));
-  connect(m_ui->m_Fan3_TestButton, SIGNAL(clicked()), this, SLOT(on_m_Fan3_TestButton_clicked()));
-  connect(m_ui->m_Fan1_OnButton, SIGNAL(clicked()), this, SLOT(on_m_Fan1_OnButton_clicked()));
-  connect(m_ui->m_Fan2_OnButton, SIGNAL(clicked()), this, SLOT(on_m_Fan2_OnButton_clicked()));
-  connect(m_ui->m_Fan3_OnButton, SIGNAL(clicked()), this, SLOT(on_m_Fan3_OnButton_clicked()));
-  connect(m_ui->m_Fan1_OffButton, SIGNAL(clicked()), this, SLOT(on_m_Fan1_OffButton_clicked()));
-  connect(m_ui->m_Fan2_OffButton, SIGNAL(clicked()), this, SLOT(on_m_Fan2_OffButton_clicked()));
-  connect(m_ui->m_Fan3_OffButton, SIGNAL(clicked()), this, SLOT(on_m_Fan3_OffButton_clicked()));
-  connect(m_ui->m_IACMinusButton, SIGNAL(clicked()), this, SLOT(on_m_IACMinusButton_clicked()));
-  connect(m_ui->m_IACPlusButton, SIGNAL(clicked()), this, SLOT(on_m_IACPlusButton_clicked()));
-  connect(m_ui->m_AllActuatorsOffButton, SIGNAL(clicked()), this, SLOT(on_m_AllActuatorsOffButton_clicked()));
 
 
   // set the LED colors
