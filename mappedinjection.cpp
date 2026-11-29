@@ -6,6 +6,7 @@
 #include "i18n.h"
 #include "applicationvisualstyle.h"
 #include "injectionrapidplan.h"
+#include "injection_state_gauge_scale.h"
 #include "mems_mode4_word_reply.h"
 
 #include <QApplication>

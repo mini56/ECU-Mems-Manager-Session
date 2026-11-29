@@ -6,8 +6,10 @@
 
     void setMapping(const QString &firmware,bool mappingKnown,bool ecuConnected,quint16 baseAddr=0,quint16 transientAddr=0,quint16 counterAddr=0)
     {
-        if(m_firmwareId!=firmware||m_baseAddr!=baseAddr||m_transientAddr!=transientAddr||m_counterAddr!=counterAddr)
+        if(m_firmwareId!=firmware||m_baseAddr!=baseAddr||m_transientAddr!=transientAddr||m_counterAddr!=counterAddr){
             clearCurrentValues(false);
+            resetCounterScale();
+        }
         m_firmwareId=firmware;m_baseAddr=baseAddr;m_transientAddr=transientAddr;m_counterAddr=counterAddr;
         m_firmware->setText(I18n::text(7916).arg(firmware.isEmpty()?QStringLiteral("--"):firmware));
         // Titles describe the measurements, not the internal addressing.
@@ -49,7 +51,7 @@
     }
     void clearValues()
     {
-        clearCurrentValues(false);m_time.clear();m_finalHistory.clear();if(m_history)m_history->setData(m_time,m_finalHistory);
+        clearCurrentValues(false);resetCounterScale();m_time.clear();m_finalHistory.clear();if(m_history)m_history->setData(m_time,m_finalHistory);
     }
 
     void appendSample(double finalMs,double baseMs,double transientMs,quint16 baseRaw,quint16 transientRaw,quint16 stateRaw,bool transientRawReceived,bool stateReceived)
@@ -57,11 +59,22 @@
         m_rawSampleReceived=true;m_transientRawReceived=transientRawReceived;m_stateReceived=stateReceived;
         m_finalValue=finalMs;m_baseValue=baseMs;m_transientValue=transientMs;m_counterValue=stateRaw;m_baseRawValue=baseRaw;m_transientRawValue=transientRaw;
         for(auto *card:{m_final,m_base,m_transient})card->setAvailable(true);
-        m_final->setValue(finalMs);m_base->setValue(baseMs);m_transient->setValue(transientMs);m_counter->setAvailable(stateReceived);m_counter->setValue(stateRaw);
+        m_final->setValue(finalMs);m_base->setValue(baseMs);m_transient->setValue(transientMs);
+        if(stateReceived){
+            const unsigned maximum=injectionStateGaugeMaximum(stateRaw,m_counterMaximum);
+            if(maximum!=m_counterMaximum){m_counterMaximum=maximum;m_counter->setRange(0,m_counterMaximum);}
+        }
+        m_counter->setAvailable(stateReceived);m_counter->setValue(stateRaw);
         const double now=m_clock.elapsed()/1000.0;m_time.append(now);m_finalHistory.append(finalMs);const double cutoff=now-120.0;while(!m_time.isEmpty()&&m_time.first()<cutoff){m_time.remove(0);m_finalHistory.remove(0);}m_history->setData(m_time,m_finalHistory);refreshRaw();
     }
 
 private:
+    void resetCounterScale()
+    {
+        m_counterMaximum=40u;
+        m_counter->setRange(0,m_counterMaximum);
+    }
+
     void synchronizeGaugeTitles()
     {
         // The longest of the four visible titles sets one shared font size.
@@ -84,6 +97,7 @@ private:
     }
     QLabel *m_status=nullptr,*m_firmware=nullptr,*m_baseRaw=nullptr,*m_transientRaw=nullptr,*m_counterRaw=nullptr,*m_mode=nullptr;
     InjectionGaugeCard *m_final=nullptr,*m_base=nullptr,*m_transient=nullptr,*m_counter=nullptr;InjectionHistoryWidget *m_history=nullptr;
+    unsigned m_counterMaximum=40u;
     bool m_rawSampleReceived=false,m_transientRawReceived=false,m_stateReceived=false;
     QElapsedTimer m_clock;QVector<double> m_time,m_finalHistory;QString m_firmwareId,m_modeText;quint16 m_baseAddr=0,m_transientAddr=0,m_counterAddr=0,m_baseRawValue=0,m_transientRawValue=0;quint16 m_counterValue=0;double m_finalValue=0,m_baseValue=0,m_transientValue=0;
 };

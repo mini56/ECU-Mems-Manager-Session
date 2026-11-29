@@ -31,3 +31,8 @@ assert 'm_counter=new InjectionGaugeCard(I18n::text(7904),QString(),0,40,this);'
 assert 'const int majorIntervals=4;' in card
 assert 'QStringLiteral("0 / 1")' not in card
 assert '(stateKnown?double(transientActive):qQNaN())' in analysis
+assert 'injectionStateGaugeMaximum(stateRaw,m_counterMaximum)' in dashboard
+assert 'if(stateReceived){' in dashboard
+assert 'm_counter->setRange(0,m_counterMaximum)' in dashboard
+assert 'clearCurrentValues(false);resetCounterScale();m_time.clear();' in dashboard
+assert 'm_counterMaximum=40u;' in dashboard
