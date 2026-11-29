@@ -523,6 +523,8 @@ static void composeActuators(QMainWindow *window)
 
     QFrame *left=card(page,QStringLiteral("actuatorListCard"),I18n::text(4001).toUpper());
     left->setMinimumWidth(410);
+    left->layout()->setContentsMargins(8,6,8,6);
+    left->layout()->setSpacing(4);
     if(list){
         prepWidget(list);
         list->setParent(left);
@@ -577,7 +579,7 @@ static void composeActuators(QMainWindow *window)
                     o2Label->setToolTip(tip);
                 }
                 // Reserve the help column in addition to the entire text,
-                // not inside its width. Keep the original label on one line.
+                // not inside its width. Wrap the translated label if necessary.
                 o2Label->setWordWrap(true);
                 const QMargins margins=o2Label->contentsMargins();
                 o2Label->setContentsMargins(0,margins.top(),30,margins.bottom());
@@ -614,8 +616,9 @@ static void composeActuators(QMainWindow *window)
     right->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Expanding);
     right->setMinimumWidth(490);
     QVBoxLayout *rv=static_cast<QVBoxLayout*>(right->layout());
-    rv->setContentsMargins(8,4,8,4);
-    rv->setSpacing(6);
+    // Recover vertical space from layout gaps, not the dial or safety text.
+    rv->setContentsMargins(8,3,8,3);
+    rv->setSpacing(2);
     if(auto *title=cardTitle(right)){
         title->setObjectName(QStringLiteral("actuatorStepperTitle"));
         title->setFixedHeight(22);title->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);
@@ -626,7 +629,7 @@ static void composeActuators(QMainWindow *window)
     iacSection->setObjectName(QStringLiteral("actuatorStepperControls"));
     iacSection->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Preferred);
     auto *iacLayout=new QVBoxLayout(iacSection);
-    iacLayout->setContentsMargins(0,0,0,0);iacLayout->setSpacing(4);
+    iacLayout->setContentsMargins(0,0,0,0);iacLayout->setSpacing(2);
     if(info){
         info->setParent(iacSection);
         info->setWordWrap(true);
@@ -688,7 +691,7 @@ static void composeActuators(QMainWindow *window)
         QFrame *panel=card(right,tachometer?QStringLiteral("actuatorRevCounterTestCard"):
             QStringLiteral("actuatorGaugeTestCard"),I18n::text(tachometer?2972404:2972409));
         auto *v=static_cast<QVBoxLayout*>(panel->layout());
-        v->setContentsMargins(6,3,6,3);v->setSpacing(2);
+        v->setContentsMargins(6,2,6,2);v->setSpacing(1);
         panel->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Expanding);
         if(auto *title=cardTitle(panel)){
             title->setWordWrap(true);

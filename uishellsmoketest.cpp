@@ -135,6 +135,7 @@ bool verifyInstrumentLayout224(MainWindow &window)
                 .arg(page->minimumSizeHint().width()).arg(page->minimumSizeHint().height())
                 .arg(scroll->verticalScrollBar()->maximum()));
             require(scroll->verticalScrollBar()->maximum()==0,QStringLiteral("vertical scrolling"));
+            require(page->height()<=scroll->viewport()->height(),QStringLiteral("actuator content exceeds viewport"));
             require(scroll->horizontalScrollBar()->maximum()==0&&page->width()<=scroll->viewport()->width(),
                     QStringLiteral("horizontal overflow"));
         }
@@ -191,7 +192,8 @@ bool verifyInstrumentLayout224(MainWindow &window)
             }
             if(auto *scroll=qobject_cast<QScrollArea*>(tabs->widget(settingsIndex))){
                 logSmoke(QStringLiteral("Settings geometry page=%1x%2 viewport=%3x%4 minHint=%5x%6 scroll=%7/%8").arg(settings->width()).arg(settings->height()).arg(scroll->viewport()->width()).arg(scroll->viewport()->height()).arg(settings->minimumSizeHint().width()).arg(settings->minimumSizeHint().height()).arg(scroll->horizontalScrollBar()->maximum()).arg(scroll->verticalScrollBar()->maximum()));
-                require(scroll->verticalScrollBar()->maximum()==0&&scroll->horizontalScrollBar()->maximum()==0,
+                require(scroll->verticalScrollBar()->maximum()==0&&scroll->horizontalScrollBar()->maximum()==0&&
+                        settings->height()<=scroll->viewport()->height()&&settings->width()<=scroll->viewport()->width(),
                         QStringLiteral("Settings overflow"));
             }
             require(settings->grab().save(QStringLiteral("session224-visual/reglages-%1.png").arg(size.width())),
