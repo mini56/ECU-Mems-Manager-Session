@@ -87,6 +87,18 @@ static bool normalize_wide_port(const wchar_t *in,char port[16])
     ascii[n]=0;
     return normalize(ascii,port);
 }
+/* REG_SZ may lack a terminator; reject any nonzero suffix after an embedded NUL. */
+static bool normalize_registry_port(const wchar_t *in,size_t count,char port[16])
+{
+    wchar_t name[64];
+    size_t end=0;
+    if(!in||!count||count>=sizeof(name)/sizeof(name[0]))return false;
+    while(end<count&&in[end])++end;
+    for(size_t i=end;i<count;++i)if(in[i])return false;
+    memcpy(name,in,end*sizeof(*in));
+    name[end]=0;
+    return normalize_wide_port(name,port);
+}
 static void utf8(const wchar_t *w,char *dst,size_t capacity)
 {
     size_t n;
@@ -220,7 +232,7 @@ static bool enumerate_setup(adapter_list *l,bool *success)
         LONG rc=RegQueryValueExW(key,L"PortName",NULL,&type,(LPBYTE)port_w,&bytes);
         RegCloseKey(key);
         if(rc!=ERROR_SUCCESS||type!=REG_SZ||bytes>sizeof(port_w)-sizeof(wchar_t)||bytes%sizeof(wchar_t))continue;
-        if(!normalize_wide_port(port_w,port))continue;
+        if(!normalize_registry_port(port_w,bytes/sizeof(wchar_t),port))continue;
         if(!make_adapter(port,true,&a))continue;
         if(property(set,&dev,SPDRP_FRIENDLYNAME,buf,2048,&type)&&type==REG_SZ)
             utf8(buf,a.description,sizeof(a.description));
