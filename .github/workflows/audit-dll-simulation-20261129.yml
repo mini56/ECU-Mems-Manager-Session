@@ -1,0 +1,26 @@
+name: Audit DLL simulation hors materiel
+on:
+  push:
+    branches: [fix-documentary-additive-session-161-20261118]
+    paths: ['.github/workflows/audit-dll-simulation-20261129.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compiler les sources DLL intactes avec doubles Win32
+        run: |
+          gcc -std=c11 -Wall -Wextra -DWIN32 -DLIBROSCO_VER_MAJOR=0 -DLIBROSCO_VER_MINOR=1 -DLIBROSCO_VER_PATCH=12 -Itools/dll_audit_20261129 -Ilibrosco-x64 librosco-x64/protocol.c librosco-x64/setup.c tools/dll_audit_20261129/test.c -o /tmp/dll-audit
+          /tmp/dll-audit
+      - name: Reproduire le validateur obsolete sans modifier les sources
+        run: |
+          if python librosco-x64/validate_protocol_guards.py; then
+            echo "Validateur desormais correct ou anomalie non reproduite"
+            exit 1
+          else
+            echo "AUDIT_REPRODUCED V01"
+          fi
