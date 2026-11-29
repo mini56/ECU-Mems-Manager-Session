@@ -27,3 +27,30 @@ EXPORTS
     mems_command_kline19 @25
     mems_move_iac_kline19 @26
     mems_read_frames @27
+    mems_Boost_Valve_Off @28
+    mems_Boost_Valve_On @29
+    mems_CloseIAC @30
+    mems_Fan1_Off @31
+    mems_Fan1_On @32
+    mems_Fan2_Off @33
+    mems_Fan2_On @34
+    mems_O2Heater_Off @35
+    mems_O2Heater_On @36
+    mems_OpenIAC @37
+    mems_Purge_Valve_Off @38
+    mems_Purge_Valve_On @39
+    mems_fuel_trim_minus @40
+    mems_fuel_trim_plus @41
+    mems_idle_decay_minus @42
+    mems_idle_decay_plus @43
+    mems_idle_speed_minus @44
+    mems_idle_speed_plus @45
+    mems_ignition_advance_minus @46
+    mems_ignition_advance_plus @47
+    mems_Save @48
+    mems_reset_ADJ @49
+    mems_reset_EMI @50
+    temperature_value_to_degrees_f @51
+    mems_save @52
+    mems_reset_emi @53
+    mems_reset_ECU_rosco45 @54

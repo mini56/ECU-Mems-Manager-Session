@@ -315,6 +315,15 @@ bool mems_Fan2_On(mems_info* info,uint8_t* data);
 bool mems_Fan2_Off(mems_info* info,uint8_t* data);
 bool mems_Boost_Valve_On(mems_info* info,uint8_t* data);
 bool mems_Boost_Valve_Off(mems_info* info,uint8_t* data);
+bool mems_CloseIAC(mems_info* info, uint8_t* data);
+bool mems_OpenIAC(mems_info* info, uint8_t* data);
+bool mems_Save(mems_info* info);
+bool mems_reset_ADJ(mems_info* info);
+bool mems_reset_EMI(mems_info* info);
+bool mems_save(mems_info* info);
+bool mems_reset_emi(mems_info* info);
+bool mems_reset_ECU_rosco45(mems_info* info);
+int16_t temperature_value_to_degrees_f(uint8_t value);
 librosco_version mems_get_lib_version();
 
 /* Closing brace for 'extern "C"' */

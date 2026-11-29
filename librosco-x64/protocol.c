@@ -449,3 +449,135 @@ bool mems_heartbeat(mems_info* info)
 {
     return send_command_with_one_byte_reply(info, MEMS_Heartbeat);
 }
+
+/* Named ROSCO exports, reconstructed from the reference x86 PE.
+ * The original functions read one reply byte into a local temporary. The
+ * documented pointer is honored here; no new serial command is added. */
+bool mems_Boost_Valve_Off(mems_info* info, uint8_t* data)
+{
+    return mems_test_actuator(info, (actuator_cmd)0xB, data);
+}
+
+bool mems_Boost_Valve_On(mems_info* info, uint8_t* data)
+{
+    return mems_test_actuator(info, (actuator_cmd)0x1B, data);
+}
+
+bool mems_CloseIAC(mems_info* info, uint8_t* data)
+{
+    return mems_test_actuator(info, (actuator_cmd)0xFE, data);
+}
+
+bool mems_Fan1_Off(mems_info* info, uint8_t* data)
+{
+    return mems_test_actuator(info, (actuator_cmd)0xD, data);
+}
+
+bool mems_Fan1_On(mems_info* info, uint8_t* data)
+{
+    return mems_test_actuator(info, (actuator_cmd)0x1D, data);
+}
+
+bool mems_Fan2_Off(mems_info* info, uint8_t* data)
+{
+    return mems_test_actuator(info, (actuator_cmd)0xE, data);
+}
+
+bool mems_Fan2_On(mems_info* info, uint8_t* data)
+{
+    return mems_test_actuator(info, (actuator_cmd)0x1E, data);
+}
+
+bool mems_O2Heater_Off(mems_info* info, uint8_t* data)
+{
+    return mems_test_actuator(info, (actuator_cmd)0x9, data);
+}
+
+bool mems_O2Heater_On(mems_info* info, uint8_t* data)
+{
+    return mems_test_actuator(info, (actuator_cmd)0x19, data);
+}
+
+bool mems_OpenIAC(mems_info* info, uint8_t* data)
+{
+    return mems_test_actuator(info, (actuator_cmd)0xFD, data);
+}
+
+bool mems_Purge_Valve_Off(mems_info* info, uint8_t* data)
+{
+    return mems_test_actuator(info, (actuator_cmd)0x8, data);
+}
+
+bool mems_Purge_Valve_On(mems_info* info, uint8_t* data)
+{
+    return mems_test_actuator(info, (actuator_cmd)0x18, data);
+}
+
+bool mems_fuel_trim_minus(mems_info* info, uint8_t* data)
+{
+    return mems_test_actuator(info, (actuator_cmd)0x7A, data);
+}
+
+bool mems_fuel_trim_plus(mems_info* info, uint8_t* data)
+{
+    return mems_test_actuator(info, (actuator_cmd)0x79, data);
+}
+
+bool mems_idle_decay_minus(mems_info* info, uint8_t* data)
+{
+    return mems_test_actuator(info, (actuator_cmd)0x8A, data);
+}
+
+bool mems_idle_decay_plus(mems_info* info, uint8_t* data)
+{
+    return mems_test_actuator(info, (actuator_cmd)0x89, data);
+}
+
+bool mems_idle_speed_minus(mems_info* info, uint8_t* data)
+{
+    return mems_test_actuator(info, (actuator_cmd)0x92, data);
+}
+
+bool mems_idle_speed_plus(mems_info* info, uint8_t* data)
+{
+    return mems_test_actuator(info, (actuator_cmd)0x91, data);
+}
+
+bool mems_ignition_advance_minus(mems_info* info, uint8_t* data)
+{
+    return mems_test_actuator(info, (actuator_cmd)0x94, data);
+}
+
+bool mems_ignition_advance_plus(mems_info* info, uint8_t* data)
+{
+    return mems_test_actuator(info, (actuator_cmd)0x93, data);
+}
+
+bool mems_Save(mems_info* info)
+{
+    return send_command_with_one_byte_reply(info, 0x81);
+}
+
+bool mems_reset_ADJ(mems_info* info)
+{
+    return send_command_with_one_byte_reply(info, 0xFA);
+}
+
+bool mems_reset_EMI(mems_info* info)
+{
+    return send_command_with_one_byte_reply(info, 0xF);
+}
+
+bool mems_save(mems_info* info) { return mems_Save(info); }
+bool mems_reset_emi(mems_info* info) { return mems_reset_EMI(info); }
+/* Distinct from Haro's mems_reset_ECU (FA); never change existing callers. */
+bool mems_reset_ECU_rosco45(mems_info* info)
+{
+    return send_command_with_one_byte_reply(info, 0xAF);
+}
+/* Historical x86 used uint8 subtraction wrap for values below 55.
+ * Preserve the signed physical temperature, truncating towards zero. */
+int16_t temperature_value_to_degrees_f(uint8_t value)
+{
+    return (int16_t)((9 * ((int)value - 55) + 160) / 5);
+}

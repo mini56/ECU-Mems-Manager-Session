@@ -1,0 +1,46 @@
+name: SESSION 258 - Restauration des fonctions ROSCO manquantes
+on:
+  push:
+    branches: [fix-documentary-additive-session-161-20261118]
+    paths: ['.github/workflows/session-258-dll-validation.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compiler les sources DLL intactes avec doubles Win32
+        run: |
+          gcc -std=c11 -Wall -Wextra -DWIN32 -DLIBROSCO_VER_MAJOR=0 -DLIBROSCO_VER_MINOR=1 -DLIBROSCO_VER_PATCH=12 -Itools/dll_audit_20261129 -Ilibrosco-x64 librosco-x64/protocol.c librosco-x64/setup.c tools/dll_audit_20261129/correction_test.c -o /tmp/dll-audit
+          /tmp/dll-audit
+      - name: Valider le contrat des exports
+        run: |
+          python librosco-x64/validate_protocol_guards.py
+          objdump -p prebuilt-librosco/librosco.dll > /tmp/rosco-original-pe.txt
+          objdump -d prebuilt-librosco/librosco.dll > /tmp/rosco-original-asm.txt
+          python tools/dll_audit_20261129/compare_original.py
+          python tools/dll_audit_20261129/compare_rosco_complete.py
+  native:
+    needs: audit
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compiler uniquement la DLL native Windows et tester ABI
+        shell: pwsh
+        run: |
+          cmake -S librosco-x64 -B build-audit-dll -A x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build build-audit-dll --config Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ctest --test-dir build-audit-dll -C Release --output-on-failure
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tools/dll_audit_20261129/pe_audit.py build-audit-dll/Release/mems_manager_x64.dll
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DLL-native-session-258
+          path: build-audit-dll/Release/mems_manager_x64.dll
+          retention-days: 7

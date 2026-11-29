@@ -78,5 +78,57 @@ int main(void){
    CHECK(mems_read_kline19(&s,&d,true)&&!memcmp(&d,expected,60)&&rn==rp);
  }
  puts("ORIGINAL_MAPPING_512_PAIRS_60_BYTES_OK");
+ /* All restored named exports: correct request, complete echo and reply,
+  * untouched output on failure, mutex released, no repeated command. */
+ struct {bool (*fn)(mems_info*,uint8_t*);uint8_t cmd;} named[]={
+   {mems_Boost_Valve_Off,0xB},
+   {mems_Boost_Valve_On,0x1B},
+   {mems_CloseIAC,0xFE},
+   {mems_Fan1_Off,0xD},
+   {mems_Fan1_On,0x1D},
+   {mems_Fan2_Off,0xE},
+   {mems_Fan2_On,0x1E},
+   {mems_O2Heater_Off,0x9},
+   {mems_O2Heater_On,0x19},
+   {mems_OpenIAC,0xFD},
+   {mems_Purge_Valve_Off,0x8},
+   {mems_Purge_Valve_On,0x18},
+   {mems_fuel_trim_minus,0x7A},
+   {mems_fuel_trim_plus,0x79},
+   {mems_idle_decay_minus,0x8A},
+   {mems_idle_decay_plus,0x89},
+   {mems_idle_speed_minus,0x92},
+   {mems_idle_speed_plus,0x91},
+   {mems_ignition_advance_minus,0x94},
+   {mems_ignition_advance_plus,0x93},
+ };
+ for(unsigned i=0;i<sizeof(named)/sizeof(named[0]);++i){
+   reset();reply(named[i].cmd,0xA5);one=0;
+   CHECK(named[i].fn(&s,&one)&&one==0xA5&&tn==1&&tx[0]==named[i].cmd&&rn==rp&&depth==0);
+   reset();put(named[i].cmd);one=0x5A;
+   CHECK(!named[i].fn(&s,&one)&&one==0x5A&&depth==0);
+   reset();put(named[i].cmd^1);one=0x5A;
+   CHECK(!named[i].fn(&s,&one)&&one==0x5A&&depth==0);
+ }
+ struct {bool (*fn)(mems_info*);uint8_t cmd;} single[]={
+   {mems_Save,0x81},
+   {mems_reset_ADJ,0xFA},
+   {mems_reset_EMI,0xF},
+   {mems_save,0x81},
+   {mems_reset_emi,0xF},
+   {mems_reset_ECU_rosco45,0xAF},
+   {mems_reset_ECU,0xFA},
+   {mems_reset_adjustments,0xF},
+ };
+ for(unsigned i=0;i<sizeof(single)/sizeof(single[0]);++i){
+   reset();reply(single[i].cmd,0);CHECK(single[i].fn(&s)&&tn==1&&tx[0]==single[i].cmd&&rn==rp&&depth==0);
+   reset();put(single[i].cmd);CHECK(!single[i].fn(&s)&&depth==0);
+ }
+ CHECK(temperature_value_to_degrees_f(0)==-67);
+ CHECK(temperature_value_to_degrees_f(54)==30);
+ CHECK(temperature_value_to_degrees_f(55)==32);
+ CHECK(temperature_value_to_degrees_f(155)==212);
+ CHECK(temperature_value_to_degrees_f(255)==392);
+ puts("ROSCO_NAMED_EXPORTS_27_TESTED");
  puts("DLL_CORRECTION_TESTS_OK");return 0;
 }

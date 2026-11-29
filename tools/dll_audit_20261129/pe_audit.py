@@ -20,8 +20,8 @@ exports={}
 for j in range(u32(e+24)):
     pos=off(u32(names+4*j))
     exports[b[pos:b.index(b"\0",pos)].decode("ascii")]=base+u16(ords+2*j)
-expected={s.split()[0]:int(s.split()[1][1:]) for s in pathlib.Path("librosco-x64/mems_manager_x64.def").read_text().splitlines() if s.strip().startswith("mems_")}
-assert len(exports)==27 and exports==expected, (exports,expected)
+expected={s.split()[0]:int(s.split()[1][1:]) for s in pathlib.Path("librosco-x64/mems_manager_x64.def").read_text().splitlines() if s.strip().startswith(("mems_", "temperature_"))}
+assert len(exports)==54 and exports==expected, (exports,expected)
 print("AUDIT_NATIVE_PE32PLUS_AMD64_OK")
 print("AUDIT_NATIVE_SIZE",len(b))
 print("AUDIT_NATIVE_SHA256",hashlib.sha256(b).hexdigest())

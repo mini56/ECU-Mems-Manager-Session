@@ -261,6 +261,35 @@ ROSCO_API int16_t mems_read_serial(mems_info* info, uint8_t* buffer, uint16_t qu
 ROSCO_API int16_t mems_write_serial(mems_info* info, uint8_t* buffer, uint16_t quantity);
 ROSCO_API bool mems_send_command(mems_info* info, uint8_t cmd);
 
+/* Named ROSCO compatibility functions (legacy serial transport only). */
+ROSCO_API bool mems_Boost_Valve_Off(mems_info* info, uint8_t* data);
+ROSCO_API bool mems_Boost_Valve_On(mems_info* info, uint8_t* data);
+ROSCO_API bool mems_CloseIAC(mems_info* info, uint8_t* data);
+ROSCO_API bool mems_Fan1_Off(mems_info* info, uint8_t* data);
+ROSCO_API bool mems_Fan1_On(mems_info* info, uint8_t* data);
+ROSCO_API bool mems_Fan2_Off(mems_info* info, uint8_t* data);
+ROSCO_API bool mems_Fan2_On(mems_info* info, uint8_t* data);
+ROSCO_API bool mems_O2Heater_Off(mems_info* info, uint8_t* data);
+ROSCO_API bool mems_O2Heater_On(mems_info* info, uint8_t* data);
+ROSCO_API bool mems_OpenIAC(mems_info* info, uint8_t* data);
+ROSCO_API bool mems_Purge_Valve_Off(mems_info* info, uint8_t* data);
+ROSCO_API bool mems_Purge_Valve_On(mems_info* info, uint8_t* data);
+ROSCO_API bool mems_fuel_trim_minus(mems_info* info, uint8_t* data);
+ROSCO_API bool mems_fuel_trim_plus(mems_info* info, uint8_t* data);
+ROSCO_API bool mems_idle_decay_minus(mems_info* info, uint8_t* data);
+ROSCO_API bool mems_idle_decay_plus(mems_info* info, uint8_t* data);
+ROSCO_API bool mems_idle_speed_minus(mems_info* info, uint8_t* data);
+ROSCO_API bool mems_idle_speed_plus(mems_info* info, uint8_t* data);
+ROSCO_API bool mems_ignition_advance_minus(mems_info* info, uint8_t* data);
+ROSCO_API bool mems_ignition_advance_plus(mems_info* info, uint8_t* data);
+ROSCO_API bool mems_Save(mems_info* info);
+ROSCO_API bool mems_reset_ADJ(mems_info* info);
+ROSCO_API bool mems_reset_EMI(mems_info* info);
+ROSCO_API bool mems_save(mems_info* info);
+ROSCO_API bool mems_reset_emi(mems_info* info);
+ROSCO_API bool mems_reset_ECU_rosco45(mems_info* info);
+ROSCO_API int16_t temperature_value_to_degrees_f(uint8_t value);
+
 #ifdef __cplusplus
 }
 #endif

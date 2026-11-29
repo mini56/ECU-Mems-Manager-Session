@@ -34,8 +34,9 @@ for raw in definition.splitlines():
         ordinals[parts[0]] = int(parts[1][1:])
 
 expected_exports += ["mems_init_link_kline19", "mems_read_kline19", "mems_command_kline19", "mems_move_iac_kline19", "mems_read_frames"]
+expected_exports += ["mems_Boost_Valve_Off","mems_Boost_Valve_On","mems_CloseIAC","mems_Fan1_Off","mems_Fan1_On","mems_Fan2_Off","mems_Fan2_On","mems_O2Heater_Off","mems_O2Heater_On","mems_OpenIAC","mems_Purge_Valve_Off","mems_Purge_Valve_On","mems_fuel_trim_minus","mems_fuel_trim_plus","mems_idle_decay_minus","mems_idle_decay_plus","mems_idle_speed_minus","mems_idle_speed_plus","mems_ignition_advance_minus","mems_ignition_advance_plus","mems_Save","mems_reset_ADJ","mems_reset_EMI","temperature_value_to_degrees_f","mems_save","mems_reset_emi","mems_reset_ECU_rosco45"]
 if len(exports) != len(expected_exports) or set(exports) != set(expected_exports) or ordinals != {n:i+1 for i,n in enumerate(expected_exports)}:
-    raise SystemExit(f"FAIL exports: expected 27 unique symbols, got {exports}")
+    raise SystemExit(f"FAIL exports: expected 54 unique symbols, got {exports}")
 
 required_protocol_guards = [
     "mems_read_serial(info, output + 1, (uint16_t)(n - 1))",
@@ -71,7 +72,7 @@ for name, value in required_commands.items():
     if not re.search(pattern, header):
         raise SystemExit(f"FAIL historical command changed/missing: {name}={value}")
 
-print("OK: 22 historical and 5 additive exports, ordinals preserved")
+print("OK: 54 unique exports, ordinals 1-27 preserved")
 print("OK: full 0x80 and 0x7D frame-length guards present")
 print("OK: truncated 0x7D frame is rejected")
 print("OK: clear/reset/heartbeat return real command result")
