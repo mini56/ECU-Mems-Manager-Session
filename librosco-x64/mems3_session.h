@@ -16,6 +16,9 @@
 extern "C" {
 #endif
 
+/* Owner-thread-only sessions. During synchronous callbacks, I/O and close
+ * are rejected on the same session; close must be retried after return.
+ * The caller must not use a pointer after a successful close. */
 typedef struct mems_manager_mems3_session mems_manager_mems3_session;
 
 typedef enum mems_manager_mems3_result {

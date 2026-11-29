@@ -7,6 +7,7 @@
 #include <string.h>
 struct mems_manager_rc5_session {
     HANDLE port;
+    bool in_callback;
     bool awake,ready;
     mems_manager_rc5_cancel_fn cancelled;
     mems_manager_rc5_trace_fn trace;
@@ -18,9 +19,15 @@ static bool port_ok(HANDLE port)
 {
     return port != NULL && port != INVALID_HANDLE_VALUE;
 }
-static bool is_cancelled(const mems_manager_rc5_session *s)
+static bool is_cancelled(mems_manager_rc5_session *s)
 {
-    return s && s->cancelled && s->cancelled(s->user);
+    bool cancelled;
+    if(!s||!s->cancelled)return false;
+    if(s->in_callback)return true;
+    s->in_callback=true;
+    cancelled=s->cancelled(s->user);
+    s->in_callback=false;
+    return cancelled;
 }
 static uint32_t elapsed_ms(ULONGLONG started)
 {
@@ -42,8 +49,11 @@ static bool delay_cancelable(mems_manager_rc5_session *s, DWORD ms)
 static void report_io(mems_manager_rc5_session *s, int direction,
                       const uint8_t *bytes, size_t size)
 {
-    if (s && s->trace && bytes && size)
+    if (s && !s->in_callback && s->trace && bytes && size) {
+        s->in_callback=true;
         s->trace(s->user, direction, (uint64_t)GetTickCount64(), bytes, size);
+        s->in_callback=false;
+    }
 }
 static void consume(mems_manager_rc5_session *s, size_t n)
 {
@@ -172,6 +182,7 @@ fail:
 }
 bool mems_manager_rc5_wakeup(mems_manager_rc5_session *s)
 {
+    if(s&&s->in_callback)return false;
     static const bool levels[]={false,true,false,true,false,true,false};
     static const DWORD times[]={2000,200,400,400,400,400,200};
     static const uint8_t wake[]={0x55,0x06,0x3B};
@@ -200,6 +211,7 @@ fail:
 }
 bool mems_manager_rc5_ping(mems_manager_rc5_session *s)
 {
+    if(s&&s->in_callback)return false;
     const uint8_t expected[]={0xC2,0x00,0x3D};
     if(!s||!s->awake)return false;
     s->ready=exchange(s,0x00,expected,false,1100,NULL,0,NULL);
@@ -208,6 +220,7 @@ bool mems_manager_rc5_ping(mems_manager_rc5_session *s)
 bool mems_manager_rc5_read_faults(mems_manager_rc5_session *s,
     uint8_t *packet,size_t capacity,size_t *length)
 {
+    if(s&&s->in_callback)return false;
     if(!s||!s->ready||!packet||!length||capacity<3)return false;
     return exchange(s,0x33,NULL,true,1300,packet,capacity,length);
 }
@@ -228,6 +241,7 @@ bool mems_manager_rc5_decode_fault_detail(const uint8_t *packet,
 }
 bool mems_manager_rc5_clear_faults(mems_manager_rc5_session *s,bool explicitly_confirmed)
 {
+    if(s&&s->in_callback)return false;
     const uint8_t expected[]={0xC2,0xC3,0x7A};
     if(!s||!s->ready||!explicitly_confirmed)return false;
     /* Only standard diagnostic DTC clear, never crash-data programming. */
@@ -235,6 +249,7 @@ bool mems_manager_rc5_clear_faults(mems_manager_rc5_session *s,bool explicitly_c
 }
 void mems_manager_rc5_close_session(mems_manager_rc5_session *s)
 {
+    if(s&&s->in_callback)return;
     if(!s)return;
     s->awake=s->ready=false;
     if(port_ok(s->port)){ClearCommBreak(s->port);CloseHandle(s->port);}

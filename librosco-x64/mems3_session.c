@@ -13,6 +13,7 @@
 
 struct mems_manager_mems3_session {
     HANDLE port;
+    bool in_callback;
     uint32_t response_override_ms;
     bool ready;
     mems_manager_mems3_cancel_fn cancelled;
@@ -33,9 +34,15 @@ static bool port_ok(HANDLE port)
 {
     return port != NULL && port != INVALID_HANDLE_VALUE;
 }
-static bool is_cancelled(const mems_manager_mems3_session *s)
+static bool is_cancelled(mems_manager_mems3_session *s)
 {
-    return s && s->cancelled && s->cancelled(s->user);
+    bool cancelled;
+    if(!s||!s->cancelled)return false;
+    if(s->in_callback)return true;
+    s->in_callback=true;
+    cancelled=s->cancelled(s->user);
+    s->in_callback=false;
+    return cancelled;
 }
 static void set_result(mems_manager_mems3_session *s,
                        mems_manager_mems3_result status,
@@ -67,8 +74,11 @@ static bool delay_cancelable(mems_manager_mems3_session *s, DWORD ms)
 static void report_io(mems_manager_mems3_session *s, int direction,
                       const uint8_t *bytes, size_t size)
 {
-    if (s && s->trace && bytes && size)
+    if (s && !s->in_callback && s->trace && bytes && size) {
+        s->in_callback=true;
         s->trace(s->user, direction, (uint64_t)GetTickCount64(), bytes, size);
+        s->in_callback=false;
+    }
 }
 static void consume(mems_manager_mems3_session *s, size_t n)
 {
@@ -418,6 +428,7 @@ bool mems_manager_mems3_read_measurement(
     uint8_t *raw,size_t capacity,size_t *written,
     mems_codec_measurements *measurements)
 {
+    if(s&&s->in_callback)return false;
     mems_codec_measurements decoded;
     size_t n=0;
     uint8_t response[MEMS_CODEC_MAX_PAYLOAD];
@@ -448,6 +459,7 @@ bool mems_manager_mems3_read_faults(
     mems_manager_mems3_session *s,uint8_t *raw,
     size_t capacity,size_t *written)
 {
+    if(s&&s->in_callback)return false;
     const uint8_t cmd[]={0x18,0,0,0}, positive[]={0x58};
     if (!mems_manager_mems3_is_open(s)) {
         set_result(s,MEMS_MANAGER_3_NOT_CONNECTED,0,0);
@@ -467,6 +479,7 @@ bool mems_manager_mems3_read_faults(
 }
 bool mems_manager_mems3_keepalive(mems_manager_mems3_session *s)
 {
+    if(s&&s->in_callback)return false;
     const uint8_t cmd[]={0x3E};
     const uint8_t positive[]={0x7E};
     uint8_t received[MEMS_CODEC_MAX_PAYLOAD];
@@ -480,6 +493,7 @@ bool mems_manager_mems3_keepalive(mems_manager_mems3_session *s)
 }
 bool mems_manager_mems3_clear_faults(mems_manager_mems3_session *s)
 {
+    if(s&&s->in_callback)return false;
     const uint8_t cmd[]={0x14,0,0}, positive[]={0x54,0,0};
     uint8_t response[MEMS_CODEC_MAX_PAYLOAD];
     size_t n=0;
@@ -494,6 +508,7 @@ bool mems_manager_mems3_read_cycle(
     mems_manager_mems3_cycle_fn on_result,void *user,
     unsigned int *success_count)
 {
+    if(s&&s->in_callback)return false;
     unsigned int good=0;
     size_t i;
     if (success_count) *success_count=0;
@@ -512,8 +527,11 @@ bool mems_manager_mems3_read_cycle(
         ok=g_ids[i]==0xff ? mems_manager_mems3_read_faults(s,raw,sizeof(raw),&n)
                           : read_id(s,g_ids[i],raw,sizeof(raw),&n,450u);
         if (ok) ++good;
-        if (on_result)
+        if (on_result) {
+            s->in_callback=true;
             on_result(user,g_ids[i],ok,ok?raw:NULL,ok?n:0);
+            s->in_callback=false;
+        }
         if (is_cancelled(s)) {
             set_result(s,MEMS_MANAGER_3_CANCELLED,0,0);
             break;
@@ -525,6 +543,7 @@ bool mems_manager_mems3_read_cycle(
 }
 void mems_manager_mems3_close(mems_manager_mems3_session *s)
 {
+    if(s&&s->in_callback)return;
     if (!s) return;
     s->ready=false;
     if (port_ok(s->port)) {
@@ -542,6 +561,6 @@ bool mems_internal_3_get_timeouts(const mems_manager_mems3_session *s,mems_manag
 }
 bool mems_internal_3_set_timeouts(mems_manager_mems3_session *s,const mems_manager_session_timeouts *in)
 {
-    if(!s||!s->ready||!in||!mems_internal_port_set_timeouts(s->port,in))return false;
+    if(!s||s->in_callback||!s->ready||!in||!mems_internal_port_set_timeouts(s->port,in))return false;
     s->response_override_ms=in->response_ms;return true;
 }

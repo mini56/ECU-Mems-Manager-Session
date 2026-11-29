@@ -276,7 +276,14 @@ static void collect_trace(void* user,int direction,uint64_t at,
 static void collect_cycle(void* user,uint8_t id,bool ok,
                           const uint8_t* bytes,size_t n)
 {
-    (void)user;(void)id;
+    (void)id;
+    if(user){
+        mems_manager_mems2j_session *active=(mems_manager_mems2j_session*)user;
+        unsigned writes=g.total_writes;
+        CHECK(!mems_manager_mems2j_keepalive(active));
+        mems_manager_mems2j_close(active);
+        CHECK(g.total_writes==writes&&g.closes==0);
+    }
     g.callback_results++;
     if(ok) {
         CHECK(bytes!=NULL && n>=2 && bytes[0]==0x61 && bytes[1]==id);
@@ -315,7 +322,7 @@ int main(void)
     CHECK(mems_manager_mems2j_keepalive(s));
     CHECK(mems_manager_mems2j_last_transaction(s,&result,&neg,&timing));
     CHECK(result==MEMS_MANAGER_2J_OK && neg==0 && timing<=350);
-    CHECK(mems_manager_mems2j_read_cycle(s,collect_cycle,NULL,&success));
+    CHECK(mems_manager_mems2j_read_cycle(s,collect_cycle,s,&success));
     CHECK(success==7 && g.callback_results==7 && g.callback_positive==7);
     CHECK(g.reading_count>=7 && g.readings[g.reading_count-7]==0x09);
     CHECK(g.readings[g.reading_count-6]==0x19);

@@ -281,7 +281,14 @@ static void collect_trace(void* user,int direction,uint64_t at,
 static void collect_cycle(void* user,uint8_t id,bool ok,
                           const uint8_t* bytes,size_t n)
 {
-    (void)user;(void)id;
+    (void)id;
+    if(user){
+        mems_manager_mems3_session *active=(mems_manager_mems3_session*)user;
+        unsigned writes=g.total_writes;
+        CHECK(!mems_manager_mems3_keepalive(active));
+        mems_manager_mems3_close(active);
+        CHECK(g.total_writes==writes&&g.closes==0);
+    }
     g.callback_results++;
     if(ok) {
         CHECK(bytes!=NULL && n>=2 && (id==0xff ? bytes[0]==0x58 : (bytes[0]==0x61 && bytes[1]==id)));
@@ -320,7 +327,7 @@ int main(void)
     CHECK(mems_manager_mems3_keepalive(s));
     CHECK(mems_manager_mems3_last_transaction(s,&result,&neg,&timing));
     CHECK(result==MEMS_MANAGER_3_OK && neg==0 && timing<=350);
-    CHECK(mems_manager_mems3_read_cycle(s,collect_cycle,NULL,&success));
+    CHECK(mems_manager_mems3_read_cycle(s,collect_cycle,s,&success));
     CHECK(success==6 && g.callback_results==6 && g.callback_positive==6);
     CHECK(g.callback_raw_only==1); /* measurement ID 0x00 */
     mems_manager_mems3_close(s);s=NULL;
