@@ -512,7 +512,8 @@ static void rebuildAdjustArea(QWidget *page,QFrame *adjust)
         if(rows[row].label) {
             rows[row].label->setProperty("helpBubbleNoIcon",true);
             rows[row].label->setParent(form);
-            rows[row].label->setMinimumWidth(210);
+            rows[row].label->setWordWrap(false);
+            rows[row].label->setMinimumWidth(0);
             rows[row].label->setMaximumWidth(QWIDGETSIZE_MAX);
             rows[row].label->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Preferred);
             rows[row].label->setAlignment(Qt::AlignLeft|Qt::AlignVCenter);
@@ -641,6 +642,19 @@ static void applySettingsSizing(QWidget *page,QFrame *metrics,QFrame *adjust)
     metrics->setMaximumHeight(QWIDGETSIZE_MAX);
     metrics->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Expanding);
 
+    // Reserve the full single-line label width using the current translated
+    // text and font, including after responsive font changes.
+    int labelWidth=0;
+    QList<QLabel*> controlLabels;
+    for(const char *name:{"emi_shorttermftrim","emi_idledecay","emi_rpm","emi_ignadvance"}){
+        if(auto *label=adjust->findChild<QLabel*>(QString::fromLatin1(name))){
+            label->setWordWrap(false);
+            labelWidth=qMax(labelWidth,label->fontMetrics().horizontalAdvance(label->text())+
+                label->contentsMargins().left()+label->contentsMargins().right()+2*label->margin()+8);
+            controlLabels.append(label);
+        }
+    }
+    for(auto *label:controlLabels)if(label->minimumWidth()!=labelWidth)label->setMinimumWidth(labelWidth);
     // Four control rows remain compact; spare height belongs to the dials.
     int controlsHeight=qMax(210,adjust->minimumSizeHint().height());
     // Four state rows (including the two dynamically created indicators)
@@ -677,7 +691,7 @@ static void compactAdjustForm(QWidget *page,QFrame *adjust)
 
     QWidget *form=page->findChild<QWidget*>(QStringLiteral("darkSettingsAdjustForm"));
     if(form) {
-        form->setMaximumWidth(760);
+        form->setMaximumWidth(QWIDGETSIZE_MAX);
         form->setSizePolicy(QSizePolicy::Preferred,QSizePolicy::Fixed);
         form->setStyleSheet(QStringLiteral("background:transparent;border:0;"));
 
@@ -704,10 +718,14 @@ static void compactAdjustForm(QWidget *page,QFrame *adjust)
         for(QLabel *label:labels) {
             label->setMinimumHeight(28);
             label->setMaximumHeight(42);
-            if(label->minimumWidth()>=200) {
-                label->setMinimumWidth(120);
+            if(label->objectName()==QStringLiteral("emi_shorttermftrim")||
+               label->objectName()==QStringLiteral("emi_idledecay")||
+               label->objectName()==QStringLiteral("emi_rpm")||
+               label->objectName()==QStringLiteral("emi_ignadvance")) {
+                label->setWordWrap(false);
+                label->setMinimumWidth(0);
                 label->setMaximumWidth(QWIDGETSIZE_MAX);
-                label->setWordWrap(true);
+                label->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Preferred);
             }
         }
     }
