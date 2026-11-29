@@ -214,12 +214,18 @@ static bool wakeup_locked(
         status = MEMS_MANAGER_MEMS19_WAKE_CANCELLED;
         goto fail;
     }
-    if (!WriteFile(handle, &complemented_key, 1u, &written, NULL) ||
-        written != 1u) {
+    const BOOL ack_ok = WriteFile(handle, &complemented_key, 1u, &written, NULL);
+    /* Preserve the byte reported by the driver even when WriteFile fails. */
+    if (written == 1u)
+        mems_internal_trace_bytes(handle,1,(uint64_t)GetTickCount64(),&complemented_key,1);
+    if (cancelled_now(callback, data)) {
+        status = MEMS_MANAGER_MEMS19_WAKE_CANCELLED;
+        goto fail;
+    }
+    if (!ack_ok || written != 1u) {
         status = MEMS_MANAGER_MEMS19_WAKE_ACK_FAILED;
         goto fail;
     }
-    mems_internal_trace_bytes(handle,1,(uint64_t)GetTickCount64(),&complemented_key,1);
     if (!receive_address_confirmation(handle, complemented_key, &echo,
                                       callback, data)) {
         status = cancelled_now(callback, data)
