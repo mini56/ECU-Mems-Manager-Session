@@ -260,7 +260,8 @@ void AnalysisTab::appendStructuredDiagnosticData(const QVariantMap &values,const
     static const Field fieldsPartial[]={
         {"rpm",29120,"tr/min"},{"coolant_c",29121,"°C"},{"intake_c",29122,"°C"},
         {"map_kpa",29124,"kPa"},{"battery_v",29126,"V"},{"throttle_deg",29125,"°"},
-        {"lambda_mv",29152,"mV"},{"idle_steps",29130,""},{"coil1_us",29153,"µs"}
+        {"lambda_mv",29152,"mV"},{"idle_steps",29130,""},{"coil1_us",29153,"µs"},
+        {"ignition_advance_deg",6621,"°"},{"ignition_adjustment_deg",6643,"°"}
     };
     const bool partial=family.endsWith(QStringLiteral("80/7D"));
     const bool is3=family==QStringLiteral("MEMS 3");

@@ -90,5 +90,19 @@ int main(){
     raw.frame7d[5]=0;
     CHECK(evidence.observeRawPair(raw.frame80,15,raw.frame7d,14,12347));
     CHECK(MemsPartial::systemLamp(evidence)==Lamp::Unknown);
+    CHECK(MemsPartial::lambdaFault({10,0,0,0,0,0,0,0,0,1},true)==Lamp::Off);
+    CHECK(MemsPartial::lambdaFault({10,0,0,0,0,0,0,0,0,0},true)==Lamp::On);
+    CHECK(MemsPartial::lambdaFault({10,0,0,0,0,0,0,0,0,255},true)==Lamp::Unknown);
+    CHECK(MemsPartial::lambdaFault({10,0,0,0,0,0,0,0,0,255},false)==Lamp::On);
+    CHECK(MemsPartial::lambdaFault({2,1},false)==Lamp::Unknown);
+    std::vector<std::uint8_t> idle(26,0);idle[0]=26;idle[20]=50;idle[25]=16;
+    CHECK(MemsPartial::recordedIacMinimum(idle,false));
+    CHECK(!MemsPartial::recordedIacMinimum(idle,true));
+    idle[20]=49;CHECK(!MemsPartial::recordedIacMinimum(idle,false));
+    idle[20]=50;idle[10]=1;CHECK(!MemsPartial::recordedIacMinimum(idle,false));
+    idle.resize(25);idle[0]=25;CHECK(!MemsPartial::recordedIacMinimum(idle,false));
+    CHECK(MemsPartial::ignitionDegrees(48)==0.0);
+    CHECK(MemsPartial::ignitionDegrees(0)==-24.0);
+    CHECK(MemsPartial::ignitionDegrees(49)==0.5);
     std::cout<<"MEMS_RAW_POLL_DIRECT_EVIDENCE_OK: 58322 length combinations, DTC availability and receive timestamp\n";
 }

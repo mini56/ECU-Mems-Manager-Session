@@ -11,6 +11,20 @@ inline Lamp lamp(const std::vector<std::uint8_t>& packet,unsigned index,unsigned
 inline Lamp zeroLamp(const std::vector<std::uint8_t>& packet,unsigned index){
     return lamp(packet,index,1,true);
 }
+// Ordinary frame conversions already used by the complete legacy decoder.
+// Presence is independent of the numerical value, including a legitimate zero.
+inline bool present(const std::vector<std::uint8_t>& p,unsigned i){
+    return !p.empty()&&p[0]==p.size()&&i<p.size();
+}
+inline Lamp lambdaFault(const std::vector<std::uint8_t>& b,bool qualifiedNa){
+    if(!present(b,9)||(qualifiedNa&&b[9]>1))return Lamp::Unknown;
+    return b[9]==1?Lamp::Off:Lamp::On;
+}
+inline bool recordedIacMinimum(const std::vector<std::uint8_t>& a,bool qualifiedNa){
+    return !qualifiedNa&&present(a,25)&&a[18]==0&&
+        (unsigned(a[19])*256u+a[20])>=50&&a[10]==0&&a[25]!=0;
+}
+inline double ignitionDegrees(unsigned raw){return double(raw)*0.5-24.0;}
 struct FaultGroup {
     bool received=false;
     unsigned raw=0, confirmed=0;

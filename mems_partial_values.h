@@ -32,6 +32,8 @@ inline QVariantMap values(const Mems16Na::SessionEvidence &s){
     byte("map_kpa",a,7,1.0);byte("battery_v",a,8,0.1);
     byte("throttle_deg",b,2,0.6);byte("lambda_mv",b,6,5.0);
     byte("idle_steps",a,18,1.0);word("coil1_us",a,23,2.0);
+    if(present(a,22))add("ignition_advance_deg",a[22],ignitionDegrees(a[22]));
+    if(present(b,18))add("ignition_adjustment_deg",b[18],Mems219::ignitionAdjustmentDeg(b[18]));
     auto packet=[&](const char *key,const std::vector<std::uint8_t> &v){
         const QString k=QString::fromLatin1(key);
         out.insert(k,QString::fromLatin1(QByteArray(reinterpret_cast<const char*>(v.data()),int(v.size())).toHex().toUpper()));
@@ -57,6 +59,6 @@ inline QVariantMap values(const Mems16Na::SessionEvidence &s){
     return out;
 }
 inline QStringList keys(){
-    return QStringLiteral("rpm,coolant_c,intake_c,map_kpa,battery_v,throttle_deg,lambda_mv,idle_steps,coil1_us,frame80_raw,frame7d_raw,dtc0_raw,dtc1_raw,dtc2_raw,dtc3_raw,dtc4_raw,dtc5_raw").split(QLatin1Char(','));
+    return QStringLiteral("rpm,coolant_c,intake_c,map_kpa,battery_v,throttle_deg,lambda_mv,idle_steps,coil1_us,ignition_advance_deg,ignition_adjustment_deg,frame80_raw,frame7d_raw,dtc0_raw,dtc1_raw,dtc2_raw,dtc3_raw,dtc4_raw,dtc5_raw").split(QLatin1Char(','));
 }
 }

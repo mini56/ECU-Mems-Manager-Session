@@ -1387,13 +1387,14 @@ void MainWindow::onDataReady()
     setPartialLamp(m_ui->idleswitch_led,MemsPartial::zeroLamp(a,10));
     setPartialLamp(m_ui->m_closedLoopLed,MemsPartial::lamp(b,10,1));
     setPartialLamp(m_ui->closedloop_led,MemsPartial::lamp(b,10,1));
-    setPartialLamp(m_ui->m_LambdaSensor,Lamp::Unknown);
+    setPartialLamp(m_ui->m_LambdaSensor,MemsPartial::lambdaFault(b,naEvidence.identifiedProfile()!=nullptr));
     setPartialLamp(m_ui->m_LambdaMax,MemsPartial::lamp(b,6,200));
     setPartialLamp(m_ui->m_LambdaMin,MemsPartial::zeroLamp(b,6));
     setPartialLamp(m_ui->m_IACMin,MemsPartial::zeroLamp(a,18));
     setPartialLamp(m_ui->m_JackCount,Lamp::Unknown);
     if(MemsPartial::lamp(b,6,200)==Lamp::On)emit LambdaMaxOnce();
     if(MemsPartial::zeroLamp(b,6)==Lamp::On)emit LambdaMinOnce();
+    if(MemsPartial::recordedIacMinimum(a,naEvidence.identifiedProfile()!=nullptr))emit IACMinOnce();
     m_ui->m_throttle_pos->setProperty("session220Unavailable",false);
     m_ui->m_throttle_pos->setValue(round(a[9]/2));
     if(a.size()>18){
@@ -1415,15 +1416,18 @@ void MainWindow::onDataReady()
         g->setValue(m_options->getTemperatureUnits()==Fahrenheit?c*1.8+32.0:c);}
     };
     temperature(m_ui->m_waterTempGauge,"coolant_c");temperature(m_ui->m_airTempGauge,"intake_c");
-    for(QObject *g:{static_cast<QObject*>(m_ui->m_ignition_advance),static_cast<QObject*>(m_ui->e_ignition_advance),
-        static_cast<QObject*>(m_ui->e_idle_error),static_cast<QObject*>(m_ui->m_short_term_correction),
+    gauge(m_ui->m_ignition_advance,"ignition_advance_deg",1.0);
+    gauge(m_ui->e_ignition_advance,"ignition_advance_deg",1.0);
+    for(QObject *g:{static_cast<QObject*>(m_ui->e_idle_error),static_cast<QObject*>(m_ui->m_short_term_correction),
         static_cast<QObject*>(m_ui->e_short_term_fuel_trim)})
       g->setProperty("session220Unavailable",true);
     m_ui->e_short_term_fuel_trim->setProperty("session217LambdaUnavailable",true);
     m_ui->e_short_term_fuel_trim->setProperty("session217LambdaCorrection",false);
     m_ui->m_long_trim->setText(QStringLiteral("--"));
     m_ui->e_FuelTrim_lcd->display(QStringLiteral("--"));m_ui->e_IdleDecay_lcd->display(QStringLiteral("--"));
-    m_ui->e_IdleSpeed_lcd->display(QStringLiteral("--"));m_ui->e_IgnitionAdvance_lcd->display(QStringLiteral("--"));
+    m_ui->e_IdleSpeed_lcd->display(QStringLiteral("--"));
+    m_ui->e_IgnitionAdvance_lcd->display(values.contains(QStringLiteral("ignition_adjustment_deg"))?
+        QString::number(values.value(QStringLiteral("ignition_adjustment_deg")).toDouble(),'f',1):QStringLiteral("--"));
     for(auto *label:findChildren<QLabel*>()){
       const QString n=label->objectName();
       if(n.startsWith(QStringLiteral("r_80_"))||n.startsWith(QStringLiteral("r_7D_")))label->setText(QStringLiteral("--"));
@@ -1435,6 +1439,20 @@ void MainWindow::onDataReady()
       label->setText(off<v.size()&&(!wide||off+1<v.size())?
         QString::number(wide?unsigned(v[off])*256u+v[off+1]:unsigned(v[off])):QStringLiteral("--"));
     }
+    // Restore the same physical-unit labels as the ordinary decoder for
+    // the fields that are present in this sample, without reusing old values.
+    const auto labelValue=[&](QLabel *label,const char *key,const QString &unit,int decimals){
+        const QString k=QString::fromLatin1(key);
+        if(values.contains(k))label->setText(QString::number(values.value(k).toDouble(),'f',decimals)+unit);
+    };
+    labelValue(m_ui->r_80_01,"rpm",QStringLiteral(" RPM"),0);
+    labelValue(m_ui->r_80_03,"coolant_c",QStringLiteral(" °C"),0);
+    labelValue(m_ui->r_80_05,"intake_c",QStringLiteral(" °C"),0);
+    labelValue(m_ui->r_80_07,"map_kpa",QStringLiteral(" kPa"),0);
+    labelValue(m_ui->r_80_08,"battery_v",QStringLiteral(" V"),1);
+    labelValue(m_ui->r_80_16,"ignition_advance_deg",QStringLiteral(" °"),1);
+    labelValue(m_ui->r_7D_02,"throttle_deg",QStringLiteral(" °"),1);
+    labelValue(m_ui->r_7D_12,"ignition_adjustment_deg",QStringLiteral(" °"),1);
     const bool testAllowed=a.size()>25&&a[25]==0;
     if(testAllowed!=m_actuatorTestsEnabled)setActuatorTestsEnabled(testAllowed);
     setAdjustmentsEnabled(true);
