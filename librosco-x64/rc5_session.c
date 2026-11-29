@@ -102,14 +102,16 @@ static bool read_more(mems_manager_rc5_session *s)
 {
     DWORD got=0;
     if (s->received_count>=sizeof(s->received) || is_cancelled(s))return false;
-    if (!ReadFile(s->port,s->received+s->received_count,
-                  (DWORD)(sizeof(s->received)-s->received_count),&got,NULL) ||
-        got>sizeof(s->received)-s->received_count) {
+    const BOOL read_ok=ReadFile(s->port,s->received+s->received_count,
+                  (DWORD)(sizeof(s->received)-s->received_count),&got,NULL);
+    /* Preserve bounded RX evidence without accepting failed data as a frame. */
+    if(got && got<=sizeof(s->received)-s->received_count)
+        report_io(s,2,s->received+s->received_count,got);
+    if (!read_ok || got>sizeof(s->received)-s->received_count) {
         s->awake=s->ready=false;
         return false;
     }
     if (got) {
-        report_io(s,2,s->received+s->received_count,got);
         s->received_count+=got;
     } else if (!delay_cancelable(s,10))return false;
     return true;
