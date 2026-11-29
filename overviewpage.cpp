@@ -182,7 +182,10 @@ protected:
             drawArcRange(15.0,maxv,QColor("#ff3d32"),4.2);
         }
 
-        double n=(value-minv)/(maxv-minv);
+        // Park the air-temperature needle on its lower stop when no reading exists.
+        // Keep the numeric offline value and the centered lambda zero unchanged.
+        const double needleValue=airGauge&&(offline()||unavailable())?minv:value;
+        double n=(needleValue-minv)/(maxv-minv);
         n=qBound(0.0,n,1.0);
         const qreal currentDeg=startDeg+sweepDeg*n;
 
