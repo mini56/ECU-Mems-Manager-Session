@@ -5,6 +5,7 @@
 #include <QPushButton>
 #include "i18n.h"
 #include <QApplication>
+#include <QDateTime>
 #include <QPlainTextEdit>
 #include <QTableWidget>
 #include <QLabel>
@@ -192,34 +193,51 @@ int main(int argc,char **argv) {
     panel.updateData(&d,&generic19);CHECK(!report->toPlainText().contains(referencePrefix));
     panel.updateData(&d);capture();CHECK(report->toPlainText().contains(referencePrefix));
     panel.endNaSession();panel.updateData(&d);CHECK(!report->toPlainText().contains(referencePrefix));
-    QVariantMap structured;structured.insert(QStringLiteral("rpm"),900);
-    panel.update2JData(structured,QStringList(),QStringLiteral("MEMS 2J"));capture();
+    auto structured=[](){
+        QVariantMap values,times;
+        values.insert(QStringLiteral("rpm"),900);
+        times.insert(QStringLiteral("rpm"),QDateTime::currentMSecsSinceEpoch());
+        values.insert(QStringLiteral("_received_at"),times);
+        return values;
+    };
+    panel.update2JData(structured(),QStringList(),QStringLiteral("MEMS 2J"));capture();
     CHECK(report->toPlainText().contains(QStringLiteral("Référence enregistrée le")));
-    panel.update2JData(structured,QStringList(),QStringLiteral("MEMS 2J"));
+    panel.update2JData(structured(),QStringList(),QStringLiteral("MEMS 2J"));
     CHECK(report->toPlainText().contains(QStringLiteral("Référence enregistrée le")));
-    panel.update2JData(structured,QStringList(),QStringLiteral("MEMS 3"));
+    panel.update2JData(structured(),QStringList(),QStringLiteral("MEMS 3"));
     CHECK(!report->toPlainText().contains(QStringLiteral("Référence enregistrée le")));
     capture();panel.endNaSession();
-    panel.update2JData(structured,QStringList(),QStringLiteral("MEMS 3"));
+    panel.update2JData(structured(),QStringList(),QStringLiteral("MEMS 3"));
     CHECK(!report->toPlainText().contains(QStringLiteral("Référence enregistrée le")));
     panel.endNaSession();
     // The last report is not a live diagnosis after loss of communications.
     auto captureButton=[&]()->QPushButton*{for(auto *button:buttons)if(button->text()==I18n::text(6805))return button;return nullptr;};
     auto *cap=captureButton();CHECK(cap&&!cap->isEnabled());
+    // Undated and expired data cannot be captured as a live reference.
+    QVariantMap undated;undated.insert(QStringLiteral("rpm"),900);
+    panel.update2JData(undated,QStringList(),QStringLiteral("MEMS 2J"));
+    CHECK(!cap->isEnabled());
+    panel.endNaSession();
+    QVariantMap expired=structured(),expiredTimes;
+    expiredTimes.insert(QStringLiteral("rpm"),QDateTime::currentMSecsSinceEpoch()-4000);
+    expired.insert(QStringLiteral("_received_at"),expiredTimes);
+    panel.update2JData(expired,QStringList(),QStringLiteral("MEMS 2J"));
+    CHECK(!cap->isEnabled());
+    panel.endNaSession();
     for(const QString &family:{QStringLiteral("MEMS 2J"),QStringLiteral("MEMS 3")}){
-        panel.update2JData(structured,QStringList(),family);CHECK(cap->isEnabled());
+        panel.update2JData(structured(),QStringList(),family);CHECK(cap->isEnabled());
         capture();
         CHECK(report->toPlainText().contains(QStringLiteral("Référence enregistrée le")));
         panel.invalidateCoolantTest(false);
         CHECK(!cap->isEnabled()&&table->rowCount()==0);
-        panel.update2JData(structured,QStringList(),family);
+        panel.update2JData(structured(),QStringList(),family);
         CHECK(report->toPlainText().contains(QStringLiteral("Référence enregistrée le")));
         panel.invalidateCoolantTest();
         CHECK(!cap->isEnabled()&&table->rowCount()==0);
         CHECK(report->toPlainText().startsWith(I18n::text(2974001)));
         const auto staleReport=report->toPlainText();
         panel.invalidateCoolantTest();CHECK(report->toPlainText()==staleReport);
-        panel.update2JData(structured,QStringList(),family);CHECK(cap->isEnabled());
+        panel.update2JData(structured(),QStringList(),family);CHECK(cap->isEnabled());
         CHECK(!report->toPlainText().startsWith(I18n::text(2974001)));
         CHECK(!report->toPlainText().contains(QStringLiteral("Référence enregistrée le")));
         panel.endNaSession();

@@ -1,4 +1,4 @@
-# Validation complete du lot 272 valide par le run 46262551818.
+# Relance 273 : correction du jeu de test Qt de reference, sans modification fonctionnelle.
 name: SESSION 273 - Setup de test
 run-name: SESSION 273 - Validation complete et Setup de test - ${{ github.sha }}
 on:
