@@ -77,7 +77,7 @@ bool mems_openserial(mems_info* info, const char* devPath)
     COMMTIMEOUTS commTimeouts;
     bool retVal = false;
 
-    if (!info || !devPath)
+    if (!info || !devPath || mems_is_connected(info))
         return false;
 
     info->sd = CreateFileA(devPath,
@@ -132,5 +132,5 @@ bool mems_openserial(mems_info* info, const char* devPath)
 
 bool mems_is_connected(mems_info* info)
 {
-    return info && info->sd != INVALID_HANDLE_VALUE;
+    return info && info->sd != NULL && info->sd != INVALID_HANDLE_VALUE;
 }

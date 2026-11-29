@@ -68,6 +68,47 @@ int main(void)
                  mems_move_iac(&disconnected, 45), false);
     }
 
+    /* NULL and INVALID_HANDLE_VALUE are both disconnected states. */
+    {
+        mems_info session = {0};
+        CHECK_EQ("NULL session disconnected", mems_is_connected(NULL), false);
+        CHECK_EQ("zero initialized session disconnected", mems_is_connected(&session), false);
+        session.sd = INVALID_HANDLE_VALUE;
+        CHECK_EQ("invalid handle disconnected", mems_is_connected(&session), false);
+
+        mems_init(&session);
+        if (!session.mutex)
+        {
+            fprintf(stderr, "FAIL: could not create test mutex\n");
+            ++failures;
+        }
+        else
+        {
+            session.sd = NULL;
+            CHECK_EQ("connect cannot succeed on NULL handle and empty path",
+                     mems_connect(&session, ""), false);
+            mems_cleanup(&session);
+        }
+
+        /* An event is a harmless stand-in for an already owned handle.
+         * No serial device is opened by this test. */
+        session.sd = CreateEventA(NULL, FALSE, FALSE, NULL);
+        if (session.sd)
+        {
+            HANDLE original = session.sd;
+            CHECK_EQ("reopen rejected", mems_openserial(&session, ""), false);
+            CHECK_EQ("reopen preserves owned handle", session.sd == original, true);
+            CloseHandle(original);
+            if (session.sd != original && mems_is_connected(&session))
+                CloseHandle(session.sd);
+        }
+        else
+        {
+            fprintf(stderr, "FAIL: could not create test event\n");
+            ++failures;
+        }
+    }
+
     if (failures)
     {
         fprintf(stderr, "ABI SELFTEST FAILED: %d check(s) failed\n", failures);
