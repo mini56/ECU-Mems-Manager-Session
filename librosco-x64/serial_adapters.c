@@ -73,6 +73,20 @@ static bool normalize(const char *in,char port[16])
     snprintf(port,16,"COM%lu",n);
     return true;
 }
+/* Port identifiers must be lossless ASCII; unlike descriptions, never
+ * truncate or discard an invalid suffix and accidentally select a port. */
+static bool normalize_wide_port(const wchar_t *in,char port[16])
+{
+    char ascii[64];
+    size_t n=0;
+    if(!in)return false;
+    while(in[n]){
+        if(n>=sizeof(ascii)-1 || (unsigned long)in[n]>0x7fu)return false;
+        ascii[n]=(char)in[n];++n;
+    }
+    ascii[n]=0;
+    return normalize(ascii,port);
+}
 static void utf8(const wchar_t *w,char *dst,size_t capacity)
 {
     size_t n;
@@ -193,7 +207,7 @@ static bool enumerate_setup(adapter_list *l,bool *success)
         HKEY key;
         DWORD type=0,bytes;
         wchar_t port_w[64],buf[2048];
-        char port[64];
+        char port[16];
         mems_manager_serial_adapter a;
         memset(&dev,0,sizeof(dev));dev.cbSize=sizeof(dev);
         if(!SetupDiEnumDeviceInfo(set,i,&dev)){
@@ -205,8 +219,8 @@ static bool enumerate_setup(adapter_list *l,bool *success)
         memset(port_w,0,sizeof(port_w));bytes=sizeof(port_w)-sizeof(wchar_t);
         LONG rc=RegQueryValueExW(key,L"PortName",NULL,&type,(LPBYTE)port_w,&bytes);
         RegCloseKey(key);
-        if(rc!=ERROR_SUCCESS||type!=REG_SZ)continue;
-        utf8(port_w,port,sizeof(port));
+        if(rc!=ERROR_SUCCESS||type!=REG_SZ||bytes>sizeof(port_w)-sizeof(wchar_t)||bytes%sizeof(wchar_t))continue;
+        if(!normalize_wide_port(port_w,port))continue;
         if(!make_adapter(port,true,&a))continue;
         if(property(set,&dev,SPDRP_FRIENDLYNAME,buf,2048,&type)&&type==REG_SZ)
             utf8(buf,a.description,sizeof(a.description));
@@ -265,9 +279,8 @@ static bool enumerate_dos(adapter_list *l,bool *success)
     }
     if(got>capacity||!valid_dos_names(buf,got)){free(buf);return true;}
     for(const wchar_t *p=buf;p<buf+got&&*p;p+=wcslen(p)+1){
-        char port[64];mems_manager_serial_adapter a;
-        if(wcslen(p)>=sizeof(port))continue;
-        utf8(p,port,sizeof(port));
+        char port[16];mems_manager_serial_adapter a;
+        if(!normalize_wide_port(p,port))continue;
         if(make_adapter(port,true,&a)&&!append(l,&a)){free(buf);return false;}
     }
     free(buf);*success=true;return true;
