@@ -414,18 +414,20 @@ bool mems_manager_mems2j_connect(
      * Such refusal MUST NOT invalidate a real established session. */
     (void)exchange(s,live_service,sizeof(live_service),positive_live,
                    sizeof(positive_live),350,response,sizeof(response),&n);
-    if (is_cancelled(s) || s->last_result==MEMS_MANAGER_2J_PORT_FAILURE ||
-        s->last_result==MEMS_MANAGER_2J_WRITE_FAILURE) {
-        if (is_cancelled(s)) set_result(s,MEMS_MANAGER_2J_CANCELLED,0,s->last_duration);
+    if (s->last_result==MEMS_MANAGER_2J_CANCELLED || is_cancelled(s)) {
+        set_result(s,MEMS_MANAGER_2J_CANCELLED,0,s->last_duration);
         goto fail;
     }
+    if (s->last_result==MEMS_MANAGER_2J_PORT_FAILURE ||
+        s->last_result==MEMS_MANAGER_2J_WRITE_FAILURE)goto fail;
     (void)exchange(s,rpm_service,sizeof(rpm_service),positive_rpm,
                    sizeof(positive_rpm),900,response,sizeof(response),&n);
-    if (is_cancelled(s) || s->last_result==MEMS_MANAGER_2J_PORT_FAILURE ||
-        s->last_result==MEMS_MANAGER_2J_WRITE_FAILURE) {
-        if (is_cancelled(s)) set_result(s,MEMS_MANAGER_2J_CANCELLED,0,s->last_duration);
+    if (s->last_result==MEMS_MANAGER_2J_CANCELLED || is_cancelled(s)) {
+        set_result(s,MEMS_MANAGER_2J_CANCELLED,0,s->last_duration);
         goto fail;
     }
+    if (s->last_result==MEMS_MANAGER_2J_PORT_FAILURE ||
+        s->last_result==MEMS_MANAGER_2J_WRITE_FAILURE)goto fail;
     s->ready=true;
     *out_session=s;
     if (failure_reason) *failure_reason=MEMS_MANAGER_2J_OK;

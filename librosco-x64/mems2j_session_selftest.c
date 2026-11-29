@@ -31,6 +31,8 @@ typedef struct {
     bool fail_purge;
     bool cancel_on_purge;
     bool cancelled_by_purge;
+    bool cancel_pulse_on_keepalive;
+    bool cancel_pulse_seen;
     bool pending_first;
     bool pending_used;
     bool negative_faults;
@@ -275,6 +277,9 @@ static BOOL WINAPI FakeReadFile(HANDLE h,LPVOID out,DWORD max,LPDWORD got,
 static bool fake_cancel(void* ctx)
 {
     (void)ctx;
+    if(g.cancel_pulse_on_keepalive && g.keepalives && !g.cancel_pulse_seen){
+        g.cancel_pulse_seen=true;return true;
+    }
     return g.cancelled_by_purge || (g.cancel_after!=0 && g.clock_ms>=g.cancel_after);
 }
 static void collect_trace(void* user,int direction,uint64_t at,
@@ -397,6 +402,13 @@ int main(void)
     CHECK(!mems_manager_mems2j_connect("COM99",&s,NULL,NULL,NULL,&result));
     CHECK(s==NULL && result==MEMS_MANAGER_2J_TIMEOUT && g.closes==1);
     CHECK(g.clear_count==0);
+
+    /* Cancellation during an optional probe remains a failure even
+     * if the predicate is true for only one invocation. */
+    reset_fake();g.cancel_pulse_on_keepalive=true;
+    CHECK(!mems_manager_mems2j_connect("COM99",&s,fake_cancel,NULL,NULL,&result));
+    CHECK(s==NULL&&result==MEMS_MANAGER_2J_CANCELLED&&g.cancel_pulse_seen&&g.closes==1);
+    CHECK(g.keepalives==1&&g.clear_count==0&&g.read_count==0);
 
     /* Hardware failures during optional post-authentication probes must
      * never be reported as a successful connection. */

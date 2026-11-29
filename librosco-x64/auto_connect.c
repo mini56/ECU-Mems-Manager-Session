@@ -27,11 +27,19 @@ struct mems_manager_auto_session {
     size_t trace_head,trace_count;
     uint64_t trace_sequence,trace_dropped;
 };
-static bool cancelled_now(const mems_manager_auto_session *s)
-{return InterlockedCompareExchange((volatile LONG*)&s->operation_state,0,0)==2 ||
-    (s->cancelled&&s->cancelled(s->user));}
+static bool cancelled_now(mems_manager_auto_session *s)
+{
+    if(InterlockedCompareExchange(&s->operation_state,0,0)==2)return true;
+    if(s->cancelled&&s->cancelled(s->user)){
+        /* Remember a cancellation even if a one-shot predicate resets.
+         * The session remains cancelled until this operation finishes. */
+        InterlockedCompareExchange(&s->operation_state,2,1);
+        return true;
+    }
+    return InterlockedCompareExchange(&s->operation_state,0,0)==2;
+}
 static bool native_cancel(void *user)
-{return cancelled_now((const mems_manager_auto_session*)user);}
+{return cancelled_now((mems_manager_auto_session*)user);}
 static void native_trace(void *user,int direction,uint64_t tick,
     const uint8_t *bytes,size_t length)
 {
@@ -131,17 +139,23 @@ bool mems_manager_auto_connect(const char *preferred_device,
             status=MEMS_MANAGER_AUTO_ENUMERATION_FAILED;goto done;
         }
     }
+    if(cancelled&&cancelled(user)){status=MEMS_MANAGER_AUTO_CANCELLED;goto done;}
     if(count>capacity){status=MEMS_MANAGER_AUTO_ENUMERATION_FAILED;goto done;}
     if(!count){status=MEMS_MANAGER_AUTO_NO_PORT;goto done;}
     s=(mems_manager_auto_session*)calloc(1,sizeof(*s));
     if(!s){status=MEMS_MANAGER_AUTO_RESOURCE_FAILED;goto done;}
     s->cancelled=cancelled;s->trace=trace;s->user=user;
+    /* Connection is one operation covering every attempted transport. */
+    s->operation_state=1;
     status=MEMS_MANAGER_AUTO_NO_ECU;
     for(i=0;i<count;++i){
         const mems_manager_auto_family *order=adapters[i].prefers_kline_first?kline_first:rosco_first;
         for(j=0;j<4;++j){
             if(cancelled_now(s)){status=MEMS_MANAGER_AUTO_CANCELLED;goto done;}
             if(try_protocol(s,&adapters[i],order[j])){
+                if(InterlockedExchange(&s->operation_state,0)==2){
+                    status=MEMS_MANAGER_AUTO_CANCELLED;goto done;
+                }
                 *out_session=s;s=NULL;status=MEMS_MANAGER_AUTO_OK;goto done;
             }
         }

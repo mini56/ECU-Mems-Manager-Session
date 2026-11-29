@@ -371,11 +371,12 @@ bool mems_manager_mems3_connect(
     }
     (void)exchange(s,live_service,sizeof(live_service),positive_live,
                    sizeof(positive_live),350,response,sizeof(response),&n);
-    if (is_cancelled(s) || s->last_result==MEMS_MANAGER_3_PORT_FAILURE ||
-        s->last_result==MEMS_MANAGER_3_WRITE_FAILURE) {
-        if (is_cancelled(s)) set_result(s,MEMS_MANAGER_3_CANCELLED,0,s->last_duration);
+    if (s->last_result==MEMS_MANAGER_3_CANCELLED || is_cancelled(s)) {
+        set_result(s,MEMS_MANAGER_3_CANCELLED,0,s->last_duration);
         goto fail;
     }
+    if (s->last_result==MEMS_MANAGER_3_PORT_FAILURE ||
+        s->last_result==MEMS_MANAGER_3_WRITE_FAILURE)goto fail;
     s->ready=true;
     *out_session=s;
     if (failure_reason) *failure_reason=MEMS_MANAGER_3_OK;

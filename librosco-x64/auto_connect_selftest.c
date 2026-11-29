@@ -10,7 +10,7 @@ static int failures;
 static struct {
     unsigned count,logs[32],n,live,closed,cancel_after;
     unsigned success_family,success_port;
-    bool kline,enumeration_error;
+    bool kline,enumeration_error,pulse_native,pulse_observed;
 } g;
 static void reset(void){memset(&g,0,sizeof(g));g.count=1;}
 static unsigned port_no(const char *p){return strstr(p,"COM2")?2:1;}
@@ -42,7 +42,9 @@ static bool fake19(mems_info *i,const char *p,uint8_t *id,bool *echo,
 }
 static bool fake2(const char *p,mems_manager_mems2j_session **s,
     mems_manager_mems2j_cancel_fn cb,mems_manager_mems2j_trace_fn tr,void *u,mems_manager_mems2j_result *r){
-    (void)cb;(void)tr;(void)u;(void)r;if(!log_attempt(20,p))return false;
+    (void)tr;(void)r;bool ok=log_attempt(20,p);
+    if(g.pulse_native&&cb&&cb(u))return false;
+    if(!ok)return false;
     *s=(mems_manager_mems2j_session*)(uintptr_t)3;++g.live;return true;
 }
 static bool fake3(const char *p,mems_manager_mems3_session **s,
@@ -97,7 +99,11 @@ static bool fake3_last(const mems_manager_mems3_session *s,mems_manager_mems3_re
 }
 static void close2(mems_manager_mems2j_session *s){CHECK(s!=NULL);--g.live;++g.closed;}
 static void close3(mems_manager_mems3_session *s){CHECK(s!=NULL);--g.live;++g.closed;}
-static bool cancel(void *user){(void)user;return g.cancel_after&&g.n>=g.cancel_after;}
+static bool cancel(void *user){
+    (void)user;
+    if(g.pulse_native&&g.n&&!g.pulse_observed){g.pulse_observed=true;return true;}
+    return g.cancel_after&&g.n>=g.cancel_after;
+}
 #define mems_manager_list_serial_adapters fake_list
 #define mems_init fake_init
 #define mems_connect fake_connect
@@ -178,6 +184,9 @@ int main(void){
     reset();CHECK(!mems_manager_auto_connect(NULL,&s,cancel,NULL,NULL,&r)&&r==MEMS_MANAGER_AUTO_NO_ECU&&g.n==4&&!g.live&&!s);
     reset();g.cancel_after=1;
     CHECK(!mems_manager_auto_connect(NULL,&s,cancel,NULL,NULL,&r)&&r==MEMS_MANAGER_AUTO_CANCELLED&&g.n==1&&!g.live&&!s);
+    reset();g.kline=true;g.pulse_native=true;g.success_family=20;g.success_port=1;
+    CHECK(!mems_manager_auto_connect(NULL,&s,cancel,NULL,NULL,&r));
+    CHECK(r==MEMS_MANAGER_AUTO_CANCELLED&&g.pulse_observed&&g.n==1&&!g.live&&!s);
     reset();g.count=0;CHECK(!mems_manager_auto_connect(NULL,&s,cancel,NULL,NULL,&r)&&r==MEMS_MANAGER_AUTO_NO_PORT);
     reset();g.enumeration_error=true;CHECK(!mems_manager_auto_connect(NULL,&s,cancel,NULL,NULL,&r)&&r==MEMS_MANAGER_AUTO_ENUMERATION_FAILED);
     CHECK(!mems_manager_auto_connect(NULL,NULL,NULL,NULL,NULL,&r)&&r==MEMS_MANAGER_AUTO_INVALID);

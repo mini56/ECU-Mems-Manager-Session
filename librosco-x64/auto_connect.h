@@ -78,6 +78,8 @@ ROSCO_API bool mems_manager_auto_keepalive(mems_manager_auto_session *s);
  * keep s alive. No forced COM close. Legacy operations finish their blocking
  * call, then report cancellation; native framed calls check the predicate.
  * Connect uses the predicate supplied to auto_connect (s not yet published).
+ * Once observed, predicate cancellation remains active for the current
+ * operation, including all connection probes; the next operation may proceed.
  */
 ROSCO_API bool mems_manager_cancel_current(mems_manager_auto_session *s);
 typedef enum mems_manager_transport_status {

@@ -1,0 +1,6 @@
+# Audit correctif lot 16 — 29 novembre 2026
+Base 50b7132ed0f6fbd1ca6b54a5597787869d2b3238. Manager actuel consulté ae4339bdeb72d3523e052c59f9569810163a2f16.
+- Défaut reproductible par lecture du code : lors des sondes facultatives après authentification 2J/3, une annulation déjà retournée par le transport pouvait être oubliée si la fonction de rappel ne renvoyait vrai qu'une fois. Le connecteur pouvait publier une session malgré cette annulation. Le statut CANCELLED est désormais vérifié avant de réinterroger le callback ; la fermeture est obligatoire en cas d'annulation.
+- Même défaut dans la connexion automatique : une demande ponctuelle pouvait être perdue et le programme poursuivre les autres sondes. L'état d'opération mémorise désormais l'annulation pendant la connexion complète et chaque opération. Contrôle supplémentaire après énumération des ports. La prochaine opération peut repartir normalement.
+- Cas de régression ajoutés pour un callback qui renvoie vrai une seule fois durant la sonde de maintien de session 2J/3 et durant le premier protocole automatique. Tests écrits, non exécutés.
+- Aucun octet de commande, délai, plage IAC, filtre de firmware, export ou ordinal modifié. Aucun fichier Manager ni workflow modifié. Aucun run lancé. Pas de validation fonctionnelle globale.
