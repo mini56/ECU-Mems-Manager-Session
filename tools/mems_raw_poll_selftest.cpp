@@ -43,5 +43,30 @@ int main(){
     CHECK(evidence.extended80().size()==255 && evidence.extended7d().size()==255);
     CHECK(!evidence.partialPair());
     CHECK(mems_decode_raw_pair(&raw,&data));
-    std::cout<<"MEMS_RAW_POLL_DIRECT_EVIDENCE_OK\n";
+    for(unsigned na=15;na<=255;++na)for(unsigned nb=14;nb<=255;++nb){
+        raw.frame80[0]=static_cast<uint8_t>(na);
+        raw.frame7d[0]=static_cast<uint8_t>(nb);
+        CHECK(evidence.observeRawPair(raw.frame80,na,raw.frame7d,nb,12345));
+        CHECK(evidence.rawPairReceivedAt()==12345);
+        CHECK(evidence.partialPair()==(na<28||nb<32));
+        if(evidence.partialPair()){
+            CHECK(MemsPartial::faultGroup(evidence,0).received);
+            CHECK(MemsPartial::faultGroup(evidence,2).received);
+            CHECK(MemsPartial::faultGroup(evidence,3).received==(nb>14));
+            CHECK(MemsPartial::faultGroup(evidence,4).received==(nb>17));
+            CHECK(MemsPartial::faultGroup(evidence,5).received==(nb>22));
+            CHECK(MemsPartial::systemLamp(evidence)==Lamp::Unknown);
+        }
+    }
+    evidence.discardPair();CHECK(evidence.rawPairReceivedAt()==0);
+    evidence.tx({0xD0});evidence.rx({0xD0,1,2,3,4});evidence.finish();
+    evidence.tx({0xD1});evidence.rx({0xD1,'K','B','E','6','R','0','0','3',1,2,3,4});evidence.finish();
+    raw.frame80[0]=15;raw.frame7d[0]=14;raw.frame7d[5]=3;
+    CHECK(evidence.observeRawPair(raw.frame80,15,raw.frame7d,14,12346));
+    CHECK(MemsPartial::faultGroup(evidence,2).confirmed==3);
+    CHECK(MemsPartial::systemLamp(evidence)==Lamp::On);
+    raw.frame7d[5]=0;
+    CHECK(evidence.observeRawPair(raw.frame80,15,raw.frame7d,14,12347));
+    CHECK(MemsPartial::systemLamp(evidence)==Lamp::Unknown);
+    std::cout<<"MEMS_RAW_POLL_DIRECT_EVIDENCE_OK: 58322 length combinations, DTC availability and receive timestamp\n";
 }

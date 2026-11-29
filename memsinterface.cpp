@@ -425,7 +425,7 @@ void MEMSInterface::runServiceLoop()
     const bool kline=family==MemsEcuFamily::Mems19;
     const bool rawOk=mems_read_frames(&m_memsinfo,kline,kline&&m_kline19LocalEcho,&raw);
     const bool observed=rawOk &&
-        m_naSession.observeRawPair(raw.frame80,raw.frame80[0],raw.frame7d,raw.frame7d[0]);
+        m_naSession.observeRawPair(raw.frame80,raw.frame80[0],raw.frame7d,raw.frame7d[0],QDateTime::currentMSecsSinceEpoch());
     if(observed && m_naSession.partialPair()){
         if(m_instrumentRequest.loadAcquire()!=0 && !finishInstrumentTest(2)){
             emit readError();

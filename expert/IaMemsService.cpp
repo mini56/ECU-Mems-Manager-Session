@@ -640,7 +640,7 @@ void IaMemsService::setStructuredDiagnostic(const QString &family,const QVariant
     const QVariantMap previousTimes=m_structuredValues.value(QStringLiteral("_received_at")).toMap();
     const QVariantMap times=values.value(QStringLiteral("_received_at")).toMap();
     m_structuredValues=values;m_structuredReport=report;
-    m_structuredTimestamp=QDateTime::currentMSecsSinceEpoch();
+    m_structuredTimestamp=partial?values.value(QStringLiteral("_sample_received_at")).toLongLong():QDateTime::currentMSecsSinceEpoch();
     ExpertObservation sample;sample.timestampMs=m_structuredTimestamp;
     for(auto it=values.cbegin();it!=values.cend();++it){
         if(it.key().startsWith(QLatin1Char('_')))continue;

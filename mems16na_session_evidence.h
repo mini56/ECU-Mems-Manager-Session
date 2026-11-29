@@ -47,7 +47,7 @@ public:
         clearCoolantHistory();
         previousD1Firmware_.clear();
         identity_.fill(0); haveIdentity_=false; profile_=nullptr; firmware_.clear(); extended7d_.clear(); extended80_.clear();
-        have80_=false; havePair_=false; extended7d_.clear(); extended80_.clear(); command_=-1; reply_.clear(); overflow_=false;
+        have80_=false; havePair_=false; extended7d_.clear(); extended80_.clear(); rawPairReceivedAt_=0; command_=-1; reply_.clear(); overflow_=false;
     }
     // Only feed records from the current connection, with the original TX/RX direction.
     // A new TX closes the previous transaction. No serial command is generated.
@@ -59,7 +59,7 @@ public:
         if(command_==0xD0 || command_==0xD1) {
             previousD1Firmware_=command_==0xD1?firmware_:std::string();
             if(command_==0xD0||previousD1Firmware_.empty())clearCoolantHistory();
-            havePair_=false; firmware_.clear(); extended7d_.clear(); extended80_.clear();
+            havePair_=false; firmware_.clear(); extended7d_.clear(); extended80_.clear(); rawPairReceivedAt_=0;
         }
         if(command_==0xD0) { haveIdentity_=false; profile_=nullptr; }
         if(command_==0xD1) profile_=nullptr;
@@ -127,17 +127,18 @@ public:
     // Invalidate the last sample without losing the verified firmware identity.
     void discardPair() {
         if(command_==0xD1){clearCoolantHistory();previousD1Firmware_.clear();}
-        have80_=false; havePair_=false; extended7d_.clear(); extended80_.clear(); command_=-1; reply_.clear(); overflow_=false;
+        have80_=false; havePair_=false; extended7d_.clear(); extended80_.clear(); rawPairReceivedAt_=0; command_=-1; reply_.clear(); overflow_=false;
     }
     // Direct observation of the very same validated transport transaction,
     // independent of the optional communication journal.
     bool observeRawPair(const std::uint8_t* a, std::size_t na,
-                        const std::uint8_t* b, std::size_t nb) {
+                        const std::uint8_t* b, std::size_t nb, std::int64_t receivedAt=0) {
         discardPair();
         if(!a || !b || na<15 || nb<14 || na>255 || nb>255 ||
            a[0]!=na || b[0]!=nb)return false;
         extended80_.assign(a,a+na);
         extended7d_.assign(b,b+nb);
+        rawPairReceivedAt_=receivedAt;
         if(profile_ && na==a_.size() && nb==b_.size()) {
             std::copy(a,a+na,a_.begin());
             std::copy(b,b+nb,b_.begin());
@@ -145,6 +146,7 @@ public:
         }
         return true;
     }
+    std::int64_t rawPairReceivedAt() const {return rawPairReceivedAt_;}
     bool partialPair() const {
         return !extended80_.empty() && !extended7d_.empty() &&
             (extended80_.size()<a_.size() || extended7d_.size()<b_.size());
@@ -167,6 +169,7 @@ public:
 private:
     bool haveCoolantBaseline_=false, firstCoolantFault_=false, lastCoolantFault_=false;
     std::int64_t coolantFaultSeenAt_=0;
+    std::int64_t rawPairReceivedAt_=0;
     void recordCoolantFault(bool stored,std::int64_t timeMs) {
         if(!haveCoolantBaseline_) firstCoolantFault_=stored;
         else if(stored&&!lastCoolantFault_&&!coolantFaultSeenAt_)coolantFaultSeenAt_=timeMs;

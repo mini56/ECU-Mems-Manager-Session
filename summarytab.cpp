@@ -601,7 +601,9 @@ void SummaryTab::update2JData(const QVariantMap &values, const QString &family)
   const int count=partial?int(sizeof(fieldsPartial)/sizeof(fieldsPartial[0])):is3
       ? int(sizeof(fields3)/sizeof(fields3[0]))
       : int(sizeof(fields2J)/sizeof(fields2J[0]));
-  const bool refreshColumns=!m_showing2J || m_table0->isRowHidden(12)!=is3;
+  const bool refreshColumns=!m_showing2J ||
+      m_table0->isRowHidden(9)!=(count<=9) ||
+      m_table0->isRowHidden(12)!=(count<=12);
   if (!m_showing2J)
   {
     m_savedRowLabels.clear(); m_savedRowTooltips.clear();

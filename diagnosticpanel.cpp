@@ -659,8 +659,11 @@ void DiagnosticPanel::rebuildStructured()
         for(auto it=values.cbegin();it!=values.cend();++it)
             if(!it.key().startsWith(QLatin1Char('_')))
                 addCheck(it.key(),it.value().toString(),QStringLiteral("Reçu"),QStringLiteral("Trame 80/7D"));
-        addCheck(QStringLiteral("DTC"),QStringLiteral("--"),QStringLiteral("Non évalué"),
-                 QStringLiteral("Pas de conclusion automatique à partir d'une paire partielle."));
+        for(const auto &fault:faults)
+            addCheck(QStringLiteral("DTC"),fault,QStringLiteral("Signalé"),
+                     QStringLiteral("Bit de défaut interprété par le décodeur existant."));
+        addCheck(QStringLiteral("DTC"),faults.isEmpty()?QStringLiteral("--"):QString::number(faults.size())+QStringLiteral("+"),
+                 I18n::text(29048),QStringLiteral("Diagnostic incomplet : les autres défauts ne sont pas exclus."));
         m_report->setPlainText(buildReport());
         return;
     }

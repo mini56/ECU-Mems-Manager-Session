@@ -1376,7 +1376,12 @@ void MainWindow::onDataReady()
     for(auto *led:findChildren<QLedIndicator*>())
       if(led->objectName().startsWith(QStringLiteral("m_faultLed")))
         setPartialLamp(led,Lamp::Unknown);
-    setPartialLamp(m_ui->m_engine_error,Lamp::Unknown);
+    setPartialLamp(m_ui->m_engine_error,MemsPartial::systemLamp(naEvidence));
+    if(!naEvidence.identifiedProfile()&&MemsExtendedDtc::short13(naEvidence.firmwareName().c_str())&&b.size()==14){
+        const auto dtc=MemsPartial::faultGroup(naEvidence,2);
+        if(dtc.confirmed&1)setPartialLamp(m_ui->m_faultLedTpsSupply,Lamp::On);
+        if(dtc.confirmed&2)setPartialLamp(m_ui->m_faultLed18,Lamp::On);
+    }
     setPartialLamp(m_ui->m_RPMSensor,MemsPartial::lamp(a,25,1));
     setPartialLamp(m_ui->m_idleSwitchLed,MemsPartial::zeroLamp(a,10));
     setPartialLamp(m_ui->idleswitch_led,MemsPartial::zeroLamp(a,10));
@@ -1434,7 +1439,7 @@ void MainWindow::onDataReady()
     if(testAllowed!=m_actuatorTestsEnabled)setActuatorTestsEnabled(testAllowed);
     setAdjustmentsEnabled(true);
     m_summaryTab->update2JData(values,family);
-    if(m_diagnosticPanel)m_diagnosticPanel->update2JData(values,QStringList(),family);
+    if(m_diagnosticPanel)m_diagnosticPanel->update2JData(values,values.value(QStringLiteral("_confirmed_faults")).toStringList(),family);
     IaMemsService::instance()->setStructuredDiagnostic(family,values,m_diagnosticPanel?m_diagnosticPanel->structuredDiagnosticReport():QString());
     if(!m_logger->logStructuredData(values,MemsPartial::logName(kline))){
       onStopLogging();

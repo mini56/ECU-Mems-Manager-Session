@@ -1,6 +1,8 @@
 #pragma once
 #include "mems16na_session_evidence.h"
 #include "mems219_units.h"
+#include "mems_partial_state.h"
+#include "memsextendeddtc_presentation.h"
 #include <QVariantMap>
 #include <QStringList>
 #include <QDateTime>
@@ -12,7 +14,8 @@ inline QVariantMap values(const Mems16Na::SessionEvidence &s){
     QVariantMap out,raw,times;
     if(!s.partialPair())return out;
     const auto &a=s.extended80(), &b=s.extended7d();
-    const qint64 now=QDateTime::currentMSecsSinceEpoch();
+    const qint64 now=s.rawPairReceivedAt();
+    out.insert(QStringLiteral("_sample_received_at"),now);
     auto add=[&](const char *key,unsigned r,double v){
         const QString k=QString::fromLatin1(key);raw.insert(k,r);out.insert(k,v);times.insert(k,now);
     };
@@ -35,10 +38,25 @@ inline QVariantMap values(const Mems16Na::SessionEvidence &s){
         times.insert(k,now);
     };
     packet("frame80_raw",a);packet("frame7d_raw",b);
+    QStringList confirmed;
+    for(unsigned g=0;g<6;++g){
+        const auto f=faultGroup(s,g);
+        if(!f.received)continue;
+        const QString key=QStringLiteral("dtc%1_raw").arg(g);
+        out.insert(key,f.raw);times.insert(key,now);
+        for(unsigned bit=1;bit<=128;bit<<=1)if(f.confirmed&bit){
+            QString name=QStringLiteral("DTC%1 %2").arg(g).arg(MemsExtendedDtc::mask(bit));
+            if(!s.identifiedProfile()&&g>=2)
+                name+=QStringLiteral(" — ")+I18n::text(MemsExtendedDtc::labelKey(s.firmwareName().c_str(),int(g),bit));
+            confirmed<<name;
+        }
+    }
+    out.insert(QStringLiteral("_confirmed_faults"),confirmed);
+    out.insert(QStringLiteral("_faults_complete"),false);
     out.insert(QStringLiteral("_received"),raw);out.insert(QStringLiteral("_received_at"),times);
     return out;
 }
 inline QStringList keys(){
-    return QStringLiteral("rpm,coolant_c,intake_c,map_kpa,battery_v,throttle_deg,lambda_mv,idle_steps,coil1_us,frame80_raw,frame7d_raw").split(QLatin1Char(','));
+    return QStringLiteral("rpm,coolant_c,intake_c,map_kpa,battery_v,throttle_deg,lambda_mv,idle_steps,coil1_us,frame80_raw,frame7d_raw,dtc0_raw,dtc1_raw,dtc2_raw,dtc3_raw,dtc4_raw,dtc5_raw").split(QLatin1Char(','));
 }
 }
