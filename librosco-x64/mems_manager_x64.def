@@ -1,29 +1,29 @@
 LIBRARY mems_manager_x64
 EXPORTS
-    mems_cleanup
-    mems_clear_faults
-    mems_connect
-    mems_disconnect
-    mems_get_lib_version
-    mems_heartbeat
-    mems_init
-    mems_init_link
-    mems_is_connected
-    mems_lock
-    mems_move_iac
-    mems_openserial
-    mems_read
-    mems_read_iac_position
-    mems_read_raw
-    mems_init_link_kline19
-    mems_read_kline19
-    mems_command_kline19
-    mems_move_iac_kline19
-    mems_read_serial
-    mems_reset_ECU
-    mems_reset_adjustments
-    mems_send_command
-    mems_test_actuator
-    mems_unlock
-    mems_write_serial
-    mems_read_frames
+    mems_cleanup @1
+    mems_clear_faults @2
+    mems_connect @3
+    mems_disconnect @4
+    mems_get_lib_version @5
+    mems_heartbeat @6
+    mems_init @7
+    mems_init_link @8
+    mems_is_connected @9
+    mems_lock @10
+    mems_move_iac @11
+    mems_openserial @12
+    mems_read @13
+    mems_read_iac_position @14
+    mems_read_raw @15
+    mems_read_serial @16
+    mems_reset_ECU @17
+    mems_reset_adjustments @18
+    mems_send_command @19
+    mems_test_actuator @20
+    mems_unlock @21
+    mems_write_serial @22
+    mems_init_link_kline19 @23
+    mems_read_kline19 @24
+    mems_command_kline19 @25
+    mems_move_iac_kline19 @26
+    mems_read_frames @27

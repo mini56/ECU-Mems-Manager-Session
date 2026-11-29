@@ -17,6 +17,7 @@ expected_exports = [
 ]
 
 exports = []
+ordinals = {}
 in_exports = False
 for raw in definition.splitlines():
     line = raw.strip()
@@ -26,10 +27,14 @@ for raw in definition.splitlines():
         in_exports = True
         continue
     if in_exports:
-        exports.append(line.split()[0])
+        parts = line.split()
+        exports.append(parts[0])
+        if len(parts) != 2 or not parts[1].startswith('@'):
+            raise SystemExit(f'Missing explicit ordinal: {line}')
+        ordinals[parts[0]] = int(parts[1][1:])
 
 expected_exports += ["mems_init_link_kline19", "mems_read_kline19", "mems_command_kline19", "mems_move_iac_kline19", "mems_read_frames"]
-if len(exports) != len(expected_exports) or set(exports) != set(expected_exports):
+if len(exports) != len(expected_exports) or set(exports) != set(expected_exports) or ordinals != {n:i+1 for i,n in enumerate(expected_exports)}:
     raise SystemExit(f"FAIL exports: expected 27 unique symbols, got {exports}")
 
 required_protocol_guards = [
@@ -66,7 +71,7 @@ for name, value in required_commands.items():
     if not re.search(pattern, header):
         raise SystemExit(f"FAIL historical command changed/missing: {name}={value}")
 
-print("OK: 22 historical and 5 additive exports")
+print("OK: 22 historical and 5 additive exports, ordinals preserved")
 print("OK: full 0x80 and 0x7D frame-length guards present")
 print("OK: truncated 0x7D frame is rejected")
 print("OK: clear/reset/heartbeat return real command result")

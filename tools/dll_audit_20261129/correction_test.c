@@ -56,5 +56,27 @@ int main(void){
  reset();put(0xca);put(0x75);reply(0xf4,0);put(0xd0);for(int i=0;i<4;i++)put(i+1);CHECK(mems_init_link(&s,id)&&id[3]==4&&depth==0);
  reset();put(0xca);put(0x75);reply(0xf4,0);put(0xd0);for(int i=0;i<4;i++)put(i+1);CHECK(mems_init_link_kline19(&s,id,false)&&depth==0);CHECK(mems_get_lib_version().patch==12);
  reset();fresh.sd=&port;fresh.mutex=&mutex;mems_disconnect(&fresh);CHECK(!mems_is_connected(&fresh)&&closed==1);mems_cleanup(&fresh);CHECK(!fresh.mutex&&closed==2);
+ /* Reference layout extracted from x86 mems_read (RVA 0x1D17).
+  * Exercise every byte of the historical 60-byte output, including padding. */
+ for(unsigned seed=0;seed<256;++seed){
+   unsigned char fa[28],fb[32],expected[60]={0};
+   fa[0]=28;fb[0]=32;
+   for(unsigned i=1;i<28;++i)fa[i]=(unsigned char)(seed+i*17u);
+   for(unsigned i=1;i<32;++i)fb[i]=(unsigned char)(seed*3u+i*29u);
+   expected[0]=fa[2];expected[1]=fa[1];
+   for(unsigned i=3;i<=12;++i)expected[i-1]=fa[i];
+   expected[12]=(fa[13]&3u)|((fa[14]&2u)?4u:0u)|((fa[14]&128u)?8u:0u);
+   for(unsigned i=15;i<=18;++i)expected[i-2]=fa[i];
+   expected[18]=fa[20];expected[19]=fa[19];expected[20]=fa[21];expected[21]=fa[22];
+   expected[22]=fa[24];expected[23]=fa[23];
+   for(unsigned i=25;i<=27;++i)expected[i-1]=fa[i];
+   for(unsigned i=1;i<=31;++i)expected[i+26]=fb[i];
+   expected[58]=fa[13];expected[59]=fa[14];
+   reset();put(0x80);for(unsigned i=0;i<28;++i)put(fa[i]);put(0x7d);for(unsigned i=0;i<32;++i)put(fb[i]);
+   CHECK(mems_read(&s,&d)&&sizeof(d)==60&&!memcmp(&d,expected,60)&&rn==rp);
+   reset();put(0x80);put(0x80);for(unsigned i=0;i<28;++i)put(fa[i]);put(0x7d);put(0x7d);for(unsigned i=0;i<32;++i)put(fb[i]);
+   CHECK(mems_read_kline19(&s,&d,true)&&!memcmp(&d,expected,60)&&rn==rp);
+ }
+ puts("ORIGINAL_MAPPING_512_PAIRS_60_BYTES_OK");
  puts("DLL_CORRECTION_TESTS_OK");return 0;
 }
