@@ -40,6 +40,10 @@ inline FaultGroup faultGroup(const Mems16Na::SessionEvidence &s,unsigned group){
         const auto r=Mems16Na::decodeDtc(profile,static_cast<Mems16Na::Group>(group),
             {a.data(),a.size()},{b.data(),b.size()});
         if(r.availability==Mems16Na::Availability::Available)out.confirmed=r.faultBits;
+    }else if(group==0&&s.coolantFaultMappingQualified()){
+        // Preserve the existing field-level proof for the coolant DTC bit.
+        // Never promote the other raw bits to confirmed faults.
+        out.confirmed=out.raw&1u;
     }else if(group>=2){
         out.confirmed=s.extendedDtc(int(group)).faults;
     }

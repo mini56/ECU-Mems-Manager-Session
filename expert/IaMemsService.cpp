@@ -1,5 +1,6 @@
 #include "IaMemsService.h"
 #include "../i18n.h"
+#include "../mems_structured_sample.h"
 
 #include "IaResponseLogic.h"
 #include "IaMemsNaContext.h"
@@ -644,6 +645,8 @@ void IaMemsService::setStructuredDiagnostic(const QString &family,const QVariant
     ExpertObservation sample;sample.timestampMs=m_structuredTimestamp;
     for(auto it=values.cbegin();it!=values.cend();++it){
         if(it.key().startsWith(QLatin1Char('_')))continue;
+        // Packet text and reception metadata are not physical measurements.
+        if(!MemsStructuredSample::plotColumn(it.key().toStdString()))continue;
         if(!times.contains(it.key())||times.value(it.key())==previousTimes.value(it.key()))continue;
         bool ok=false;const double value=it.value().toDouble(&ok);
         if(ok)sample.values.insert(it.key(),value);
@@ -689,7 +692,8 @@ QString IaMemsService::structuredAnswer(const QString &question) const
         {"ignition_on",29141,"0/1",0},{"throttle_closed",29142,"0/1",0},
         {"ac_requested",29143,"0/1",0},{"primary_sync",29144,"0/1",0},
         {"secondary_sync",29145,"0/1",0},{"cam_raw",29147,"",0},
-        {"rpm_deviation_raw",29155,"",0}};
+        {"rpm_deviation_raw",29155,"",0},
+        {"ignition_advance_deg",6621,"°",1},{"ignition_adjustment_deg",6643,"°",1}};
     auto append=[&](const Field &field){
         const QString key=QString::fromLatin1(field.key);
         if(!m_structuredValues.contains(key))return;
@@ -718,6 +722,7 @@ QString IaMemsService::structuredAnswer(const QString &question) const
             (intent==Intent::Lambda&&key.startsWith(QStringLiteral("lambda_")))||
             (intent==Intent::Throttle&&key.startsWith(QStringLiteral("throttle_")))||
             (intent==Intent::Dwell&&key.startsWith(QStringLiteral("coil")))||
+            (intent==Intent::Advance&&(key==QStringLiteral("ignition_advance_deg")||key==QStringLiteral("ignition_adjustment_deg")))||
             (intent==Intent::Idle&&(key.startsWith(QStringLiteral("idle_"))||key=="rpm_error"));
         if(selected)append(field);
     }

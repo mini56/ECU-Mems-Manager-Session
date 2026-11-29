@@ -104,5 +104,19 @@ int main(){
     CHECK(MemsPartial::ignitionDegrees(48)==0.0);
     CHECK(MemsPartial::ignitionDegrees(0)==-24.0);
     CHECK(MemsPartial::ignitionDegrees(49)==0.5);
+    // Synthetic replay of an already documented 1.9 field-level mapping.
+    evidence.reset();
+    evidence.tx({0xD0});evidence.rx({0xD0,0x90,0,9,0});evidence.finish();
+    evidence.tx({0xD1});evidence.rx({0xD1,'K','B','H','B','G','0','0','9',0x90,0,9,0});evidence.finish();
+    CHECK(evidence.coolantFaultMappingQualified());
+    raw.frame80[0]=15;raw.frame7d[0]=14;raw.frame80[13]=0x81;
+    CHECK(evidence.observeRawPair(raw.frame80,15,raw.frame7d,14,12348));
+    CHECK(MemsPartial::faultGroup(evidence,0).raw==0x81);
+    CHECK(MemsPartial::faultGroup(evidence,0).confirmed==1);
+    CHECK(MemsPartial::systemLamp(evidence)==Lamp::On);
+    raw.frame80[13]=0x80;
+    CHECK(evidence.observeRawPair(raw.frame80,15,raw.frame7d,14,12349));
+    CHECK(MemsPartial::faultGroup(evidence,0).confirmed==0);
+    CHECK(MemsPartial::systemLamp(evidence)==Lamp::Unknown);
     std::cout<<"MEMS_RAW_POLL_DIRECT_EVIDENCE_OK: 58322 length combinations, DTC availability and receive timestamp\n";
 }
