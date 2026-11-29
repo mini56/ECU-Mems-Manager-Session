@@ -28,12 +28,15 @@ for raw in definition.splitlines():
     if in_exports:
         exports.append(line.split()[0])
 
-if exports != expected_exports:
-    raise SystemExit(f"FAIL exports: expected 22 historical symbols, got {exports}")
+expected_exports += ["mems_init_link_kline19", "mems_read_kline19", "mems_command_kline19", "mems_move_iac_kline19", "mems_read_frames"]
+if len(exports) != len(expected_exports) or set(exports) != set(expected_exports):
+    raise SystemExit(f"FAIL exports: expected 27 unique symbols, got {exports}")
 
 required_protocol_guards = [
-    "mems_read_serial(info, (uint8_t*)frame80, (uint16_t)sizeof(*frame80)) == (int16_t)sizeof(*frame80)",
-    "mems_read_serial(info, (uint8_t*)frame7d, (uint16_t)sizeof(*frame7d)) != (int16_t)sizeof(*frame7d)",
+    "mems_read_serial(info, output + 1, (uint16_t)(n - 1))",
+    "return n >= minimum_length;",
+    "source80->bytes_in_frame < sizeof(*source80)",
+    "source7d->bytes_in_frame < sizeof(*source7d)",
     "return send_command_with_one_byte_reply(info, MEMS_ClearFaults);",
     "return send_command_with_one_byte_reply(info, MEMS_ResetECU);",
     "return send_command_with_one_byte_reply(info, MEMS_ResetAdj);",
@@ -63,7 +66,7 @@ for name, value in required_commands.items():
     if not re.search(pattern, header):
         raise SystemExit(f"FAIL historical command changed/missing: {name}={value}")
 
-print("OK: 22 historical exports")
+print("OK: 22 historical and 5 additive exports")
 print("OK: full 0x80 and 0x7D frame-length guards present")
 print("OK: truncated 0x7D frame is rejected")
 print("OK: clear/reset/heartbeat return real command result")

@@ -73,3 +73,6 @@ Le workflow `build-librosco-x64.yml` doit vérifier :
 - publication du marqueur `MEMS_MANAGER_X64_DLL_VALIDATION.txt`.
 
 Le workflow `build-ecu-mems-x64-link-smoke.yml` doit ensuite vérifier que l’exécutable x64 d’ECU MEMS Manager importe **`mems_manager_x64.dll`** et n’importe plus l’ancienne `librosco.dll` 32 bits.
+
+## Correction du 29/11/2026
+Les 22 exports historiques et quatre exports K-Line restent présents ; un export additif mems_read_frames rend disponibles les deux trames intégrales (255 octets maximum chacune, longueur dans le premier octet). Les deux API mems_read/mems_read_kline19 ne peuvent pas représenter une mesure absente dans leur structure historique de 60 octets : elles refusent une paire trop courte sans altérer le résultat de l'appelant. Le chemin brut permet de lire les variantes courtes sans inventer de valeurs. L'intégration applicative des données partielles doit utiliser cette API et distinguer les champs absents ; ne pas prétendre que les affichages partiels sont déjà restaurés. Les trames longues sont consommées intégralement. Les appels série historiques de plus de INT16_MAX octets sont refusés avant E/S (ABI conservée). Les comportements erronés historiques ne sont pas réintroduits.

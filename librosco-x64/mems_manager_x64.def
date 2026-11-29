@@ -26,3 +26,4 @@ EXPORTS
     mems_test_actuator
     mems_unlock
     mems_write_serial
+    mems_read_frames

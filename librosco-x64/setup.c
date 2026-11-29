@@ -6,10 +6,8 @@ void mems_init(mems_info* info)
         return;
 
     info->sd = INVALID_HANDLE_VALUE;
-    /* Keep the historical initialization semantics for the compatibility
-     * baseline. ECU MEMS Manager initializes and uses librosco from its worker
-     * thread, as the old 32-bit build did. */
-    info->mutex = CreateMutexA(NULL, TRUE, NULL);
+    /* The initial owner must not retain a recursive lock for the session. */
+    info->mutex = CreateMutexA(NULL, FALSE, NULL);
 }
 
 void mems_cleanup(mems_info* info)
@@ -44,14 +42,14 @@ void mems_disconnect(mems_info* info)
     if (!info || !info->mutex)
         return;
 
-    if (WaitForSingleObject(info->mutex, INFINITE) == WAIT_OBJECT_0)
+    if (mems_lock(info))
     {
         if (mems_is_connected(info))
         {
             CloseHandle(info->sd);
             info->sd = INVALID_HANDLE_VALUE;
         }
-        ReleaseMutex(info->mutex);
+        mems_unlock(info);
     }
 }
 
@@ -62,10 +60,10 @@ bool mems_connect(mems_info* info, const char* devPath)
     if (!info || !info->mutex || !devPath)
         return false;
 
-    if (WaitForSingleObject(info->mutex, INFINITE) == WAIT_OBJECT_0)
+    if (mems_lock(info))
     {
         result = mems_is_connected(info) || mems_openserial(info, devPath);
-        ReleaseMutex(info->mutex);
+        mems_unlock(info);
     }
 
     return result;
@@ -105,6 +103,10 @@ bool mems_openserial(mems_info* info, const char* devPath)
         dcb.fRtsControl = RTS_CONTROL_DISABLE;
         dcb.fOutX = FALSE;
         dcb.fInX = FALSE;
+        dcb.fNull = FALSE;
+        dcb.fErrorChar = FALSE;
+        dcb.fAbortOnError = FALSE;
+        dcb.fDsrSensitivity = FALSE;
         dcb.ByteSize = 8;
         dcb.Parity = NOPARITY;
         dcb.StopBits = ONESTOPBIT;
@@ -115,6 +117,8 @@ bool mems_openserial(mems_info* info, const char* devPath)
             commTimeouts.ReadIntervalTimeout = 100;
             commTimeouts.ReadTotalTimeoutMultiplier = 0;
             commTimeouts.ReadTotalTimeoutConstant = 100;
+            commTimeouts.WriteTotalTimeoutConstant = 100;
+            commTimeouts.WriteTotalTimeoutMultiplier = 2;
 
             if (SetCommTimeouts(info->sd, &commTimeouts) == TRUE)
                 retVal = true;

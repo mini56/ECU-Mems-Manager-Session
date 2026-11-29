@@ -164,6 +164,10 @@ typedef struct
     uint8_t uk5;
 } mems_data_frame_80;
 
+/* Complete raw packets, including length. Only bytes below frame[0] exist. */
+typedef struct { uint8_t frame80[255]; uint8_t frame7d[255]; } mems_raw_frames;
+
+
 /**
  * Compact structure containing only the relevant data from the ECU.
  */
@@ -282,6 +286,7 @@ bool mems_command_kline19(mems_info* info, uint8_t command, bool local_echo, uin
 bool mems_move_iac_kline19(mems_info* info, uint8_t desired_pos, bool local_echo);
 bool mems_init_link_kline19(mems_info* info, uint8_t* ecu_id, bool local_echo);
 bool mems_read_kline19(mems_info* info, mems_data* data, bool local_echo);
+bool mems_read_frames(mems_info* info, bool kline, bool local_echo, mems_raw_frames* output);
 #endif
 bool mems_read_iac_position(mems_info* info, uint8_t* position);
 bool mems_move_iac(mems_info* info, uint8_t desired_pos);

@@ -153,6 +153,10 @@ typedef struct
     uint8_t uk5;
 } mems_data_frame_80;
 
+/* Complete raw packets, including length. Only bytes below frame[0] exist. */
+typedef struct { uint8_t frame80[255]; uint8_t frame7d[255]; } mems_raw_frames;
+
+
 typedef struct
 {
     uint16_t engine_rpm;
@@ -240,6 +244,7 @@ ROSCO_API bool mems_command_kline19(mems_info* info, uint8_t command, bool local
 ROSCO_API bool mems_move_iac_kline19(mems_info* info, uint8_t desired_pos, bool local_echo);
 ROSCO_API bool mems_init_link_kline19(mems_info* info, uint8_t* ecu_id, bool local_echo);
 ROSCO_API bool mems_read_kline19(mems_info* info, mems_data* data, bool local_echo);
+ROSCO_API bool mems_read_frames(mems_info* info, bool kline, bool local_echo, mems_raw_frames* output);
 ROSCO_API bool mems_read_iac_position(mems_info* info, uint8_t* position);
 ROSCO_API bool mems_move_iac(mems_info* info, uint8_t desired_pos);
 ROSCO_API bool mems_test_actuator(mems_info* info, actuator_cmd cmd, uint8_t* data);

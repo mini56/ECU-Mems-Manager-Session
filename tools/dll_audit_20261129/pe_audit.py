@@ -22,7 +22,7 @@ for j in range(u32(e+24)):
     pos=off(u32(names+4*j))
     exports.append(b[pos:b.index(b"\0",pos)].decode("ascii"))
 expected=[x.strip() for x in pathlib.Path("librosco-x64/mems_manager_x64.def").read_text().splitlines() if x.strip().startswith("mems_")]
-assert len(exports)==26 and set(exports)==set(expected)
+assert len(exports)==27 and set(exports)==set(expected)
 print("AUDIT_NATIVE_PE32PLUS_AMD64_OK")
 print("AUDIT_NATIVE_SIZE",len(b))
 print("AUDIT_NATIVE_SHA256",hashlib.sha256(b).hexdigest())
