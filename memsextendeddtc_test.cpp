@@ -85,7 +85,11 @@ int main(){
     session.tx({0xD0});session.rx({0xD0,1,2,3,4});session.finish();
     session.tx({0xD1});session.rx({0xD1,'K','B','H','B','G','0','0','9',1,2,3,4});session.finish();
     require(session.firmwareName()=="KBHBG009");
-    const std::string trace="x | TX | 80\nx | RX | 80 03 00 64\nx | TX | 7D\nx | RX | 7D 06 00 00 00 00 04\n";
+    // Valid short pair: retain the RPM and DTC bytes from the historical test.
+    const std::string trace="x | TX | 80\nx | RX | 80 0F 00 64 00 00 00 00 00 00 00 00 00 00 00 00\nx | TX | 7D\nx | RX | 7D 0E 00 00 00 00 04 00 00 00 00 00 00 00 00\n";
+    const std::string invalidTrace="x | TX | 80\nx | RX | 80 03 00 64\nx | TX | 7D\nx | RX | 7D 06 00 00 00 00 04\n";
+    require(!Mems16Na::consumeExtendedPair(session,invalidTrace,false,100,4,0,0,0));
+    require(!session.partialPair());
     require(Mems16Na::consumeExtendedPair(session,trace,false,100,4,0,0,0));
     require(session.extendedDtc(2).faults==4);
     require(session.extendedDtc(3).status==Status::Missing);

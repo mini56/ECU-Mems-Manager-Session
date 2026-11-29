@@ -49,6 +49,8 @@ jobs:
           /tmp/mems-structured-compat
           g++ -std=c++11 -Wall -Wextra -Werror -pedantic -I. tools/mems16na_live_trace_selftest.cpp -o /tmp/mems-live-trace
           /tmp/mems-live-trace tools/testdata/mems16na-session-206.txt
+          g++ -std=c++11 -Wall -Wextra -Werror -pedantic -I. memsextendeddtc_test.cpp -o /tmp/mems-dtc
+          /tmp/mems-dtc
           g++ -std=c++11 -Wall -Wextra -Werror -pedantic -I. tools/mems16na_session_selftest.cpp -o /tmp/mems-session
           /tmp/mems-session tools/testdata/mems16na-session-206.txt
           gcc -std=c11 -Wall -Wextra -DWIN32 -DLIBROSCO_VER_MAJOR=0 -DLIBROSCO_VER_MINOR=1 -DLIBROSCO_VER_PATCH=12 -Itools/dll_audit_20261129 -Ilibrosco-x64 librosco-x64/protocol.c librosco-x64/setup.c tools/dll_audit_20261129/correction_test.c -o /tmp/dll-audit
