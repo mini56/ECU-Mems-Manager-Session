@@ -26,3 +26,15 @@ L'utilisateur interdit formellement toute modification d'ECU MEMS Manager, direc
 - Contrôler le diff avant enregistrement et signaler tout écart ou limite. Ne pas prétendre avoir exécuté ou validé un travail sans preuve.
 - Aucun run, compilation, Setup, publication ou autre action modificatrice sans autorisation explicite. Une autorisation de compilation ne vaut pas autorisation de modifier le code ou de publier.
 - Les consultations et vérifications en lecture seule n'autorisent aucune écriture. Cette consigne permanente ne peut être supprimée ou contournée sans demande explicite de l'utilisateur.
+
+
+## Exigence permanente — rigueur et vérification systématiques (29/11/2026)
+
+L'utilisateur exige un travail rigoureux et vérifié à chaque intervention, sans exception.
+
+- Avant toute correction autorisée, établir le défaut à partir du code réel, des preuves disponibles et des versions de référence ; examiner les dépendances et effets sur les générations et variantes concernées, sans extrapolation.
+- Vérifier chaque modification avant enregistrement : conformité exacte à la demande, diff intégral, cohérence des données et fonctions, absence de changements collatéraux et recherche de régressions.
+- Préparer des contrôles ciblés qui vérifient réellement le défaut et les comportements à préserver. Ne pas multiplier les runs à l'aveugle ni affaiblir les assertions pour obtenir un résultat vert. Respecter l'autorisation préalable de tout run.
+- Distinguer strictement inspection du code, compilation, tests automatisés, contrôle visuel et validation matérielle. Un run vert ne prouve que les contrôles effectivement exécutés.
+- Fournir des résultats vérifiables, les références des preuves, les défauts résiduels et les limites. Ne jamais inventer de preuve ni annoncer une correction terminée sans validation suffisante.
+- Cette exigence s'applique à chaque tâche, y compris aux corrections de régressions introduites par l'IA. Elle complète les interdictions précédentes et ne confère aucune autorisation supplémentaire.
