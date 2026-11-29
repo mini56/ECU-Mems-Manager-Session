@@ -1,0 +1,3 @@
+# SESSION 281 — validation unique
+
+Le 278 (46275815553) est vert : tests autonomes, compilation Windows et contrôles visuels. Les corrections 279 et 280 sont cumulatives dans le même arbre source ; les deux compilations séparées sont redondantes. Cette session reprend l'intégralité des tests autonomes, la compilation Windows, les contrôles intégrés et les contrôles visuels sur le dernier arbre, sans attendre le succès des anciens runs. Elle demande l'annulation des runs 280 et 279 (identités exactes vérifiées) et exige la confirmation de leur fin avant compilation. Aucune modification fonctionnelle supplémentaire ; aucun Setup ni publication. La validation matérielle reste à faire. Aucun test retiré.
