@@ -1223,7 +1223,7 @@ static void restorePartialLamps(QWidget *window)
 // Every displayed raw row must have a calculated/status cell, even when
 // a firmware-specific interpretation is not established.
 static void completeRawCalculatedRows(QGridLayout *grid,QHash<QLabel*,QLabel*> &extras,
-                                      bool noFrame=false)
+                                      bool noFrame=false,Mems16Na::Frame frame={nullptr,0})
 {
   const QString unknown=I18n::text(29002);
   const QString missing=I18n::text(29048);
@@ -1242,13 +1242,24 @@ static void completeRawCalculatedRows(QGridLayout *grid,QHash<QLabel*,QLabel*> &
       extras.insert(raw,result);
     }
     const QString received=raw->text().trimmed();
-    const bool absent=noFrame||received.isEmpty()||received==QStringLiteral("--")||received==QStringLiteral("---");
+    const QString name=raw->objectName();
+    bool validOffset=false;
+    const unsigned offset=name.right(2).toUInt(&validOffset,16);
+    const bool wide=name==QStringLiteral("m_80_01")||name==QStringLiteral("m_80_13")||
+        name==QStringLiteral("m_80_17");
+    const bool frameMissing=frame.bytes&&validOffset&&
+        (!Mems217::present(frame,offset)||(wide&&!Mems217::present(frame,offset+1))||
+         (name==QStringLiteral("m_7D_15")&&!Mems217::present(frame,20)));
+    const bool absent=noFrame||frameMissing||received.isEmpty()||received.startsWith(QStringLiteral("--"));
     const QString value=result->text().trimmed();
+    if(noFrame||frameMissing)raw->setText(QStringLiteral("--"));
     // Preserve a decoded value or a documented non-use status; do not
     // convert a missing byte into a numeric zero.
-    if(result->isHidden()||value.isEmpty()||value.startsWith(QStringLiteral("--"))||
-       value==unknown||value==missing)
+    const bool documentedUnused=value==I18n::text(29001)||value==I18n::text(29082);
+    if((absent&&!documentedUnused)||result->isHidden()||value.isEmpty()||
+       value.startsWith(QStringLiteral("--"))||value==unknown||value==missing)
       result->setText(absent?missing:unknown);
+    result->setToolTip(result->text());
     result->show();
   }
 }
@@ -1323,6 +1334,7 @@ void MainWindow::onDataReady()
     m_ui->m_airTempGauge->setProperty("session220Unavailable",!current(QStringLiteral("intake_c")));
     restoreNaPages();
     clearNaIdentityStatus();
+    for(QGridLayout *grid:{m_ui->HF_table,m_ui->HF_table_2})completeRawCalculatedRows(grid,m_naExtraValues,true);
     updateGaugeTestAvailability(this,true,nullptr);
     updateAdditionalErrors(this,true,nullptr);
     m_summaryTab->update2JData(values,family);
@@ -1501,7 +1513,8 @@ void MainWindow::onDataReady()
     m_summaryTab->update2JData(values,family);
     if(m_diagnosticPanel)m_diagnosticPanel->update2JData(values,values.value(QStringLiteral("_confirmed_faults")).toStringList(),family);
     IaMemsService::instance()->setStructuredDiagnostic(family,values,m_diagnosticPanel?m_diagnosticPanel->structuredDiagnosticReport():QString());
-    for(QGridLayout *grid:{m_ui->HF_table,m_ui->HF_table_2})completeRawCalculatedRows(grid,m_naExtraValues);
+    completeRawCalculatedRows(m_ui->HF_table,m_naExtraValues,false,Mems217::frame7d(naEvidence));
+    completeRawCalculatedRows(m_ui->HF_table_2,m_naExtraValues,false,Mems217::frame80(naEvidence));
     if(!m_logger->logStructuredData(values,MemsPartial::logName(kline))){
       onStopLogging();
       QMessageBox::warning(this,I18n::text(7054),I18n::text(7055).arg(m_logger->getLogPath()),QMessageBox::Ok);
@@ -2087,7 +2100,8 @@ void MainWindow::onDataReady()
     }
     field(m_ui->label_0x1F,m_ui->m_7D_1F,extra(m_ui->m_7D_1F,m_ui->HF_table),29033,m.learnCount,Mems220::count(m),29054);
   }
-  for(QGridLayout *grid:{m_ui->HF_table,m_ui->HF_table_2})completeRawCalculatedRows(grid,m_naExtraValues);
+  completeRawCalculatedRows(m_ui->HF_table,m_naExtraValues,false,Mems217::frame7d(naEvidence));
+    completeRawCalculatedRows(m_ui->HF_table_2,m_naExtraValues,false,Mems217::frame80(naEvidence));
   if(!m_logger->logData(data,naEvidence)) {
     onStopLogging();
     QMessageBox::warning(this,I18n::text(7054),I18n::text(7055).arg(m_logger->getLogPath()),QMessageBox::Ok);
@@ -2451,6 +2465,7 @@ void MainWindow::onReadError()
   updateAdditionalErrors(this,false,nullptr);
   for(const char *name:{"injectorTestReply","coilTestReply"})if(auto *label=findChild<QLabel*>(QString::fromLatin1(name))){label->clear();label->setToolTip(QString());}
   restoreNaPages();
+  for(QGridLayout *grid:{m_ui->HF_table,m_ui->HF_table_2})completeRawCalculatedRows(grid,m_naExtraValues,true);
   setDefaultFaultLabels();
   if(m_diagnosticPanel)m_diagnosticPanel->invalidateCoolantTest();
   IaMemsService::instance()->clearNaDiagnostic();
