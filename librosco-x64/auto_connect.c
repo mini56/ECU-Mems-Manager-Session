@@ -126,7 +126,9 @@ bool mems_manager_auto_connect(const char *preferred_device,
     if(!out_session)return false;
     *out_session=NULL;
     if(cancelled&&cancelled(user)){status=MEMS_MANAGER_AUTO_CANCELLED;goto done;}
-    if(!mems_manager_list_serial_adapters(preferred_device,NULL,0,&count)){
+    bool enumerated=mems_manager_list_serial_adapters(preferred_device,NULL,0,&count);
+    if(cancelled&&cancelled(user)){status=MEMS_MANAGER_AUTO_CANCELLED;goto done;}
+    if(!enumerated){
         status=MEMS_MANAGER_AUTO_ENUMERATION_FAILED;goto done;
     }
     for(retry=0;retry<3&&count>capacity;++retry){
@@ -135,7 +137,9 @@ bool mems_manager_auto_connect(const char *preferred_device,
         next=(mems_manager_serial_adapter*)realloc(adapters,count*sizeof(*next));
         if(!next){status=MEMS_MANAGER_AUTO_RESOURCE_FAILED;goto done;}
         adapters=next;capacity=count;
-        if(!mems_manager_list_serial_adapters(preferred_device,adapters,capacity,&count)){
+        enumerated=mems_manager_list_serial_adapters(preferred_device,adapters,capacity,&count);
+        if(cancelled&&cancelled(user)){status=MEMS_MANAGER_AUTO_CANCELLED;goto done;}
+        if(!enumerated){
             status=MEMS_MANAGER_AUTO_ENUMERATION_FAILED;goto done;
         }
     }

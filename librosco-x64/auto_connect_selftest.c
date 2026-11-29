@@ -10,6 +10,8 @@ static int failures;
 static struct {
     unsigned count,logs[32],n,live,closed,cancel_after;
     unsigned success_family,success_port;
+    unsigned enumeration_calls,fail_enumeration_at,cancel_enumeration_at;
+    bool enumeration_grows,enumeration_cancel_seen;
     bool kline,enumeration_error,pulse_native,pulse_observed;
 } g;
 static void reset(void){memset(&g,0,sizeof(g));g.count=1;}
@@ -19,8 +21,10 @@ static bool log_attempt(unsigned f,const char *p){
     return g.success_family==f&&g.success_port==port;
 }
 static bool fake_list(const char *preferred,mems_manager_serial_adapter *out,size_t cap,size_t *total){
-    (void)preferred;if(g.enumeration_error)return false;*total=g.count;
-    for(size_t i=0;i<g.count&&i<cap;++i){
+    (void)preferred;++g.enumeration_calls;
+    if(g.enumeration_error||g.fail_enumeration_at==g.enumeration_calls)return false;
+    *total=g.count+(g.enumeration_grows?g.enumeration_calls-1:0);
+    for(size_t i=0;i<*total&&i<cap;++i){
         memset(out+i,0,sizeof(*out));snprintf(out[i].port,sizeof(out[i].port),"COM%u",(unsigned)i+1);
         snprintf(out[i].device_path,sizeof(out[i].device_path),"\\\\.\\COM%u",(unsigned)i+1);
         out[i].prefers_kline_first=(uint8_t)g.kline;
@@ -102,6 +106,7 @@ static void close2(mems_manager_mems2j_session *s){CHECK(s!=NULL);--g.live;++g.c
 static void close3(mems_manager_mems3_session *s){CHECK(s!=NULL);--g.live;++g.closed;}
 static bool cancel(void *user){
     (void)user;
+    if(g.cancel_enumeration_at&&g.enumeration_calls>=g.cancel_enumeration_at&&!g.enumeration_cancel_seen){g.enumeration_cancel_seen=true;return true;}
     if(g.pulse_native&&g.n&&!g.pulse_observed){g.pulse_observed=true;return true;}
     return g.cancel_after&&g.n>=g.cancel_after;
 }
@@ -154,6 +159,15 @@ static bool fake3_set(mems_manager_mems3_session *s,const mems_manager_session_t
 #include "auto_connect.c"
 int main(void){
     mems_manager_auto_session *s=NULL;mems_manager_auto_identity id;mems_manager_auto_result r;
+    for(unsigned call=1;call<=3;++call){
+        for(unsigned fail=0;fail<=1;++fail){
+            reset();g.enumeration_grows=true;g.cancel_enumeration_at=call;
+            if(fail)g.fail_enumeration_at=call;
+            CHECK(!mems_manager_auto_connect(NULL,&s,cancel,NULL,NULL,&r));
+            CHECK(r==MEMS_MANAGER_AUTO_CANCELLED&&!s&&!g.n&&!g.live);
+            CHECK(g.enumeration_calls==call&&g.enumeration_cancel_seen);
+        }
+    }
     reset();g.success_family=1;g.success_port=1;
     CHECK(mems_manager_auto_connect(NULL,&s,cancel,NULL,NULL,&r)&&r==MEMS_MANAGER_AUTO_OK);
     CHECK(g.n==1&&g.logs[0]==101&&g.live==1);
