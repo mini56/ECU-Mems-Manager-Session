@@ -402,7 +402,7 @@ bool verifyApprovedVisualRules(MainWindow &window)
     QWidget *gauge=window.findChild<QWidget*>(QStringLiteral("actuatorGaugeTestCard"));
     QWidget *move=window.findChild<QWidget*>(QStringLiteral("m_moveIACButton"));
     QLabel *reason=window.findChild<QLabel*>(QStringLiteral("gaugeTestReason"));
-    ok=check(state && gauge && move && reason,"Actuator temperature test sections absent") && ok;
+    ok=check(state && gauge && move && reason,"Actuator instrument test sections absent") && ok;
     if(state && gauge && move){
         QWidget *right=state->parentWidget();
         ok=check(state->minimumWidth()>=200 && state->minimumHeight()>=96 &&

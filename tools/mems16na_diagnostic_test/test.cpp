@@ -113,28 +113,9 @@ int main(int argc,char **argv) {
     CHECK(!report->toPlainText().contains(QStringLiteral("-1 RPM")));
     panel.endNaSession();CHECK(table->rowCount()==0&&report->toPlainText().isEmpty());
     panel.updateData(&d);CHECK(table->item(0,0)->text()==I18n::text(6813));
-    // The manually started coolant observation is independent of lambda validity.
-    auto coolantFrame=[&](unsigned raw,unsigned rpm,unsigned fault){
-        auto sample=evidence("AANMP002",0x98,0,2,0,0,false);
-        std::vector<std::uint8_t> a(29,0),b(33,0);
-        a[0]=0x80;a[1]=28;a[2]=rpm>>8;a[3]=rpm&255;a[4]=raw;a[14]=fault;
-        b[0]=0x7d;b[1]=32;b[10]=255;b[11]=255;
-        tx(sample,0x80,a);tx(sample,0x7d,b);return sample;
-    };
-    auto *start=panel.findChild<QPushButton*>(QStringLiteral("coolantTestStart"));
-    auto *stop=panel.findChild<QPushButton*>(QStringLiteral("coolantTestStop"));
-    auto *values=panel.findChild<QLabel*>(QStringLiteral("coolantTestValues"));
-    auto *status=panel.findChild<QLabel*>(QStringLiteral("coolantTestStatus"));
-    CHECK(start&&stop&&values&&status);
-    auto cold=coolantFrame(75,900,0);
-    panel.updateData(&d,&cold);CHECK(start->isEnabled()&&!stop->isEnabled());start->click();
-    CHECK(!start->isEnabled()&&stop->isEnabled()&&values->text().contains(QStringLiteral("20 °C")));
-    auto warmer=coolantFrame(80,900,0);panel.updateData(&d,&warmer);stop->click();
-    CHECK(status->text().contains(I18n::text(2971820))&&values->text().contains(QStringLiteral("5 °C")));
-    CHECK(report->toPlainText().contains(I18n::text(2971820)));
-    start->click();auto stopped=coolantFrame(80,0,0);panel.updateData(&d,&stopped);
-    CHECK(!start->isEnabled()&&!stop->isEnabled()&&status->text().contains(I18n::text(2971822)));
-    panel.endNaSession();CHECK(!start->isEnabled()&&!stop->isEnabled());
+    CHECK(!panel.findChild<QWidget*>(QStringLiteral("coolantTestCard")));
+    CHECK(!panel.findChild<QPushButton*>(QStringLiteral("coolantTestStart")));
+    CHECK(!panel.findChild<QPushButton*>(QStringLiteral("coolantTestStop")));
     auto extended=evidence("KBHBG009",0x90,0,9,0,0,false);
     std::vector<std::uint8_t> a19(28),b19(33);
     a19[0]=28;a19[16]=32;a19[17]=143;
@@ -329,7 +310,7 @@ int main(int argc,char **argv) {
                 if(bubble->icon().isNull()||bubble->toolTip().isEmpty())return false;
             }
             for(int id:{6639,6642,6647,29081})
-                if(value(id,2)!=QStringLiteral("--")||value(id,3)!=I18n::text(29082))return false;
+                if(value(id,2)!=QStringLiteral("--")||value(id,3)!=QStringLiteral("--"))return false;
             auto *dtc=find(6658);
             return dtc&&dtc->toolTip().contains(I18n::text(29010))&&dtc->toolTip().contains(I18n::text(29012))
                 &&dtc->toolTip().contains(I18n::text(29013))&&dtc->toolTip().contains(I18n::text(29015));
@@ -345,11 +326,11 @@ int main(int argc,char **argv) {
         CHECK(value(6637,3).contains(QStringLiteral("3"))&&value(6637,3).contains(I18n::text(2973901)));
         CHECK(!value(6637,3).contains(QStringLiteral("%")));
         historical.discardPair();summary.updateData(&d,&historical);
-        CHECK(value(2971701,2)==QStringLiteral("--")&&value(2971701,3)==I18n::text(29048));
+        CHECK(value(2971701,2)==QStringLiteral("--")&&value(2971701,3)==QStringLiteral("--"));
         auto lost19=extended;lost19.discardPair();
         summary.updateData(&d,&lost19);
         CHECK(value(6630,2)==QStringLiteral("--"));
-        CHECK(value(6630,3).contains(I18n::text(29048)));
+        CHECK(value(6630,3)==QStringLiteral("--"));
         summary.updateData(&d,&extended);
         CHECK(value(29026,3)==QStringLiteral("14.3 V"));
         CHECK(value(29031,3)==QStringLiteral("-1 RPM"));
@@ -384,12 +365,13 @@ int main(int argc,char **argv) {
                 auto none=evidence("AANMP002",0x98,0,2,0,0);
                 summary.updateData(&d,&none);
                 CHECK(value(6658,3)==I18n::text(29003));
+                for(int id:{6639,6642,6647,29081})CHECK(value(id,3)==QStringLiteral("--"));
                 summary.updateData(&d,&good);
                 for(int id:{5198,29079,29080,6632,6633,6639,29081,6642,6647})CHECK(find(id));
                 auto missing=good;missing.discardPair();summary.updateData(&d,&missing);
-                CHECK(value(6603,2)==QStringLiteral("--")&&value(6603,3)==I18n::text(29048));
-                CHECK(value(6631,3)==I18n::text(29048)&&value(6644,3)==I18n::text(29048));
-                CHECK(value(6657,3)==I18n::text(29048));
+                CHECK(value(6603,2)==QStringLiteral("--")&&value(6603,3)==QStringLiteral("--"));
+                CHECK(value(6631,3)==QStringLiteral("--")&&value(6644,3)==QStringLiteral("--"));
+                CHECK(value(6657,3)==QStringLiteral("--"));
                 summary.updateData(&d);CHECK(value(6603,2)==QStringLiteral("900"));
                 summary.showNaDocumentation();CHECK(checkOffline());
             }

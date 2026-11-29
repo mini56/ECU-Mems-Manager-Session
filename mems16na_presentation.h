@@ -107,6 +107,17 @@ inline QString statusText(const Value &v) {
     if(v.availability==Availability::Missing)return I18n::text(29048);
     return I18n::text(29002);
 }
+// Display only: keep detailed availability in the decoder, diagnostics and help.
+inline QString measurementCellText(const QString &value) {
+    const QString trimmed=value.trimmed();
+    if(trimmed.isEmpty()||trimmed==QStringLiteral("--"))return QStringLiteral("--");
+    for(int key:{29000,29001,29002,29048,29082,2972741,2972742}) {
+        const QString status=I18n::text(key);
+        if(!status.isEmpty()&&(trimmed==status||trimmed==status+QStringLiteral(" (LSB)")))
+            return QStringLiteral("--");
+    }
+    return value;
+}
 inline QString rawText(const Value &v) {
     return v.availability==Availability::Missing?QStringLiteral("--"):QString::number(v.raw);
 }

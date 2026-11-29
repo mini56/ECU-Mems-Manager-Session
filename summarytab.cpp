@@ -305,8 +305,8 @@ void SummaryTab::setValue(int globalRow, const QString &rawText, const QString &
   QTableWidget *table = (tableIdx == 0) ? m_table0 : (tableIdx == 1) ? m_table1 : m_table2;
   if (localRow >= 0 && localRow < table->rowCount())
   {
-    table->item(localRow, 2)->setText(rawText);
-    table->item(localRow, 3)->setText(interpretedText);
+    table->item(localRow, 2)->setText(Mems16Na::measurementCellText(rawText));
+    table->item(localRow, 3)->setText(Mems16Na::measurementCellText(interpretedText));
   }
 }
 

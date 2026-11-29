@@ -1218,8 +1218,6 @@ static void restorePartialLamps(QWidget *window)
 static void completeRawCalculatedRows(QGridLayout *grid,QHash<QLabel*,QLabel*> &extras,
                                       bool noFrame=false,Mems16Na::Frame frame={nullptr,0})
 {
-  const QString unknown=I18n::text(2972741);
-  const QString missing=I18n::text(2972742);
   for(int row=1;row<grid->rowCount();++row){
     auto *rawItem=grid->itemAtPosition(row,2);
     auto *raw=rawItem?qobject_cast<QLabel*>(rawItem->widget()):nullptr;
@@ -1260,15 +1258,11 @@ static void completeRawCalculatedRows(QGridLayout *grid,QHash<QLabel*,QLabel*> &
       result->show();
       continue;
     }
-    if(frameMissing)raw->setText(QStringLiteral("--"));
-    // Preserve a decoded value or confirmed firmware-specific non-use.
-    // No reference-only assumption is displayed as a live result.
-    const bool documentedUnused=value==I18n::text(29001);
-    if((absent&&!documentedUnused)||result->isHidden()||value.isEmpty()||
-       value.startsWith(QStringLiteral("--"))||value==unknown||value==missing||
-       value==I18n::text(29002)||value==I18n::text(29048))
-      result->setText(absent?missing:unknown);
-    result->setToolTip(result->text());
+    if(absent)raw->setText(QStringLiteral("--"));
+    else raw->setText(Mems16Na::measurementCellText(received));
+    // Keep the explanation in help, never in place of an unavailable measurement.
+    result->setToolTip(value);
+    result->setText(absent||result->isHidden()?QStringLiteral("--"):Mems16Na::measurementCellText(value));
     result->show();
   }
 }

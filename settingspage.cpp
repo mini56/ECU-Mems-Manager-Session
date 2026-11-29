@@ -655,6 +655,12 @@ static void applySettingsSizing(QWidget *page,QFrame *metrics,QFrame *adjust)
         }
     }
     for(auto *label:controlLabels)if(label->minimumWidth()!=labelWidth)label->setMinimumWidth(labelWidth);
+    for(const char *name:{"m_saveAdjustmentsButton","m_resetAdjustmentsButton","m_resetECUButton"}){
+        if(auto *button=adjust->findChild<QPushButton*>(QString::fromLatin1(name))){
+            const int width=qMax(button->sizeHint().width(),button->fontMetrics().horizontalAdvance(button->text())+16);
+            if(button->minimumWidth()!=width)button->setMinimumWidth(width);
+        }
+    }
     // Four control rows remain compact; spare height belongs to the dials.
     int controlsHeight=qMax(210,adjust->minimumSizeHint().height());
     // Four state rows (including the two dynamically created indicators)
@@ -734,7 +740,7 @@ static void compactAdjustForm(QWidget *page,QFrame *adjust)
     for(QPushButton *button:resetButtons) {
         button->setMinimumHeight(30);
         button->setMaximumHeight(36);
-        button->setMinimumWidth(1);
+        button->setMinimumWidth(qMax(button->sizeHint().width(),button->fontMetrics().horizontalAdvance(button->text())+16));
         button->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);
         button->setMaximumWidth(QWIDGETSIZE_MAX);
     }
