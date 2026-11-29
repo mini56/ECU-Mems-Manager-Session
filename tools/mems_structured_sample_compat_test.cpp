@@ -3,5 +3,8 @@ int main(){
     using namespace MemsStructuredSample;
     return fresh(7000,10000)&&!fresh(6999,10000)&&
         !plotColumn("frame80_raw")&&!plotColumn("frame7d_raw")&&
-        !plotColumn("rpm_received_at")&&plotColumn("rpm") ? 0 : 1;
+        !plotColumn("rpm_received_at")&&plotColumn("rpm")&&
+        newReceipt(1000,0)&&newReceipt(1001,1000)&&
+        !newReceipt(1000,1000)&&!newReceipt(999,1000)&&!newReceipt(0,0)&&
+        !plotColumn("faults_raw")&&!plotColumn("DATA_00_RAW")&&!plotColumn("_faults_current") ? 0 : 1;
 }

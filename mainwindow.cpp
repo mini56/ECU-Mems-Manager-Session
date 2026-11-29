@@ -1362,8 +1362,9 @@ void MainWindow::onDataReady()
     for(QObject *g:{static_cast<QObject*>(m_ui->m_throttle_pos),static_cast<QObject*>(m_ui->m_idle_position),
         static_cast<QObject*>(m_ui->e_idle_error),static_cast<QObject*>(m_ui->m_short_term_correction),
         static_cast<QObject*>(m_ui->e_short_term_fuel_trim)}){
-      for(const char *p:{"sessionCorrectionValue","sessionGaugeTitle","sessionGaugeMin","sessionGaugeMax"})
+      for(const char *p:{"sessionCorrectionValue","sessionGaugeTitle","sessionGaugeMin","sessionGaugeMax","session219Unit"})
         g->setProperty(p,QVariant());
+      g->setProperty("sessionCorrectionHistorical",false);
     }
     auto gauge=[&](auto *g,const char *key,double scale){
       const QString k=QString::fromLatin1(key);

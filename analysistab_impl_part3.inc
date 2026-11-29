@@ -283,15 +283,18 @@ void AnalysisTab::appendStructuredDiagnosticData(const QVariantMap &values,const
     }
     const QVariantMap times=values.value(QStringLiteral("_received_at")).toMap();
     QVector<double> row;row.reserve(count);
+    bool anyMeasurement=false;
     for(int i=0;i<count;++i){
         const QString key=QString::fromLatin1(fields[i].key);
         bool ok=false;const double v=values.value(key).toDouble(&ok);
-        // Do not draw a repeated cached measurement as an independently received value.
-        const bool received=times.contains(key)&&times.value(key)!=m_structuredReceivedAt.value(key);
-        row<< (ok&&received?v:std::numeric_limits<double>::quiet_NaN());
+        const qint64 stamp=times.value(key).toLongLong();
+        const bool received=MemsStructuredSample::newReceipt(stamp,m_structuredReceivedAt.value(key).toLongLong());
+        if(ok&&qIsFinite(v)&&received){
+            row<<v;anyMeasurement=true;
+            m_structuredReceivedAt.insert(key,stamp);
+        }else row<<std::numeric_limits<double>::quiet_NaN();
     }
-    m_structuredReceivedAt=times;
-    appendLiveRow(row);
+    if(anyMeasurement)appendLiveRow(row);
 }
 
 void AnalysisTab::appendInjectionSample(double finalMs,double baseMs,double transientMs,
@@ -441,7 +444,7 @@ void AnalysisTab::parseCsv(const QString &path)
     QVector<QStringList> originals(count);
     QTime firstTime;
     QDateTime firstStamp;
-    QHash<QString,QString> previousStructuredTimes;
+    QHash<QString,qint64> previousStructuredTimes;
     QHash<QString,int> structuredTimeColumns;
     if(structured)for(int i=1;i<headers.size();++i)
         if(headers.at(i).endsWith(QStringLiteral("_received_at")))
@@ -501,9 +504,10 @@ void AnalysisTab::parseCsv(const QString &path)
                 const QString key=originalNames.at(col);
                 const QString stamp=fields.value(structuredTimeColumns.value(key)).trimmed();
                 bool valid=false;const qint64 received=stamp.toLongLong(&valid);
-                if(!valid||received<=0||previousStructuredTimes.value(key)==stamp)
+                if(!valid||!MemsStructuredSample::newReceipt(received,previousStructuredTimes.value(key)))
                     numericOk=false;
-                else previousStructuredTimes.insert(key,stamp);
+                else if(numericOk&&qIsFinite(numeric)&&MemsStructuredSample::plotColumn(key.toStdString()))
+                    previousStructuredTimes.insert(key,received);
             }
             // Preserve the original text for the table/export, but never
             // interpret packet hex or epoch metadata as a measured quantity.

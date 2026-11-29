@@ -5,6 +5,9 @@ namespace MemsStructuredSample {
 inline bool fresh(std::int64_t received,std::int64_t now){
     return received>0&&now>=received&&now-received<=3000;
 }
+inline bool newReceipt(std::int64_t received,std::int64_t previous){
+    return received>0&&received>previous;
+}
 inline bool plotColumn(const std::string &key){
     const std::string suffix="_received_at";
     return key!="frame80_raw"&&key!="frame7d_raw"&&key!="faults_raw"&&
