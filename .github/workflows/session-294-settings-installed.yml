@@ -1,0 +1,59 @@
+name: SESSION 294 - Reglages natifs sur executable 292
+run-name: SESSION 294 - Verification native du Setup existant 1.2.92
+on:
+  push:
+    branches: [fix-documentary-additive-session-161-20261118]
+    paths: ['.github/workflows/session-294-settings-installed.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  settings:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - name: Recuperer le Setup 292 deja produit (aucune compilation)
+        uses: actions/download-artifact@v4
+        with:
+          name: SESSION-292-Setup
+          run-id: 46298237867
+          github-token: ${{ github.token }}
+          path: existing-setup
+      - name: Tester exclusivement les Reglages en rendu Windows natif
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $out=Join-Path $env:GITHUB_WORKSPACE 'visual'
+          New-Item -ItemType Directory -Force $out | Out-Null
+          $setup=Get-ChildItem existing-setup -File -Filter '*.exe' | Select-Object -First 1
+          if(-not $setup){throw 'SETUP_292_MISSING'}
+          $folder=Join-Path $env:RUNNER_TEMP 'SESSION_294_INSTALLED'
+          $install=Start-Process -FilePath $setup.FullName -ArgumentList '/LANG=french','/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=$folder" -Wait -PassThru
+          if($install.ExitCode -ne 0){throw "INSTALL_EXIT_$($install.ExitCode)"}
+          $env:QT_QPA_PLATFORM='windows'
+          $env:QT_SCALE_FACTOR='1'
+          $env:PATH="$folder;$env:PATH"
+          $p=Start-Process -FilePath "$folder/ecu_mems_manager.exe" -WorkingDirectory $folder -ArgumentList '--session-ui-smoke-test','--settings-only' -PassThru
+          try {
+            if(-not $p.WaitForExit(120000)){Stop-Process -Id $p.Id -Force;throw 'SETTINGS_TIMEOUT'}
+            $code=$p.ExitCode
+          } finally {
+            if(Test-Path "$folder/session_ui_smoke_trace.log"){
+              Copy-Item "$folder/session_ui_smoke_trace.log" $out
+              Get-Content "$folder/session_ui_smoke_trace.log"
+            }
+            if(Test-Path "$folder/session224-visual"){
+              Copy-Item "$folder/session224-visual/*.png" $out
+            }
+          }
+          if($code -ne 0){throw "SETTINGS_NATIVE_FAILED_$code"}
+          foreach($width in 1200,1366,1920){
+            if(-not(Test-Path "$out/reglages-$width.png")){throw "CAPTURE_MISSING_$width"}
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SESSION-294-Reglages-natifs
+          path: visual/
+          if-no-files-found: warn
