@@ -433,6 +433,8 @@ bool mems_manager_mems2j_connect(
     if (failure_reason) *failure_reason=MEMS_MANAGER_2J_OK;
     return true;
 fail:
+    if (s->last_result != MEMS_MANAGER_2J_CANCELLED && is_cancelled(s))
+        set_result(s,MEMS_MANAGER_2J_CANCELLED,0,s->last_duration);
     if (failure_reason) *failure_reason=s->last_result;
     mems_manager_mems2j_close(s);
     return false;
