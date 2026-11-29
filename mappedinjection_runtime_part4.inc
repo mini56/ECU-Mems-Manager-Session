@@ -1,3 +1,11 @@
+    // A stored scheduler width at standstill is not an actual injection.
+    // Do not enter Mode 4 without a normal diagnostic RPM sample.
+    Mems16Na::SessionEvidence rpmEvidence;
+    const mems_data *normalData=getData(&rpmEvidence);
+    const auto partialValues=MemsPartial::values(rpmEvidence);
+    const bool engineRunning=normalData?normalData->engine_rpm>0:
+        (rpmEvidence.partialPair()&&partialValues.contains(QStringLiteral("rpm"))&&partialValues.value(QStringLiteral("rpm")).toDouble()>0);
+    if(!engineRunning){onMappedInjectionRequestState(false);return;}
     // Safety check for the address-specific Injection RAM reader only.
     // A correlated RAM address is not sufficient: the calculation semantics
     // and scaling for this exact firmware must also have been validated.
