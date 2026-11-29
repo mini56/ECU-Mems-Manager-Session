@@ -48,7 +48,7 @@ int main(int argc,char **argv) {
     CHECK(!s.partialPair());
     const std::string partialTrace=
         "t | TX | 80\n"
-        "t | RX | 80 0F 00 00 00 00 00 00 00 00 00 00 00 00 00\n"
+        "t | RX | 80 0F 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n"
         "t | TX | 7D\n"
         "t | RX | 7D 0E 00 00 00 00 00 00 00 00 00 00 00 00 00\n";
     CHECK(consumeExtendedPair(s,partialTrace,false,0,0,0,0,0,123457));
