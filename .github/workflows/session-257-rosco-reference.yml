@@ -1,0 +1,13 @@
+name: SESSION 257 - Analyse reference ROSCO complete
+on:
+  push:
+    branches: [fix-documentary-additive-session-161-20261118]
+    paths: ['.github/workflows/session-257-rosco-reference.yml']
+permissions:
+  contents: read
+jobs:
+  reference:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python tools/dll_audit_20261129/disassemble_rosco45.py
