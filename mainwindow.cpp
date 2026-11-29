@@ -39,6 +39,7 @@
 #include "mems219_units.h"
 #include "mems_partial_values.h"
 #include "mems_partial_state.h"
+#include "mems_structured_sample_qt.h"
 #include "memscorrection_presentation.h"
 #include "mems220_presentation.h"
 #include "ecupages.h"
@@ -1221,7 +1222,7 @@ static void restorePartialLamps(QWidget *window)
 
 void MainWindow::onDataReady()
 {
-  if(m_closing || !m_reconnectPolicy.connected())return;
+  if(m_closing || !m_reconnectPolicy.connected() || !m_mems->isConnected())return;
   setProperty("session221DisplayConnected",true);
   if (m_mems->ecuFamily()==MemsEcuFamily::Mems2J ||
       m_mems->ecuFamily()==MemsEcuFamily::Mems3)
@@ -1233,10 +1234,12 @@ void MainWindow::onDataReady()
         ? QStringLiteral("MEMS 3") : QStringLiteral("MEMS 2J");
     QStringList faults;
     const QVariantMap values=m_mems->mems2jValues(&faults);
+    const qint64 now=QDateTime::currentMSecsSinceEpoch();
+    const auto current=[&](const QString &key){return MemsStructuredSample::fieldFresh(values,key,now);};
     updateSettingsStateIndicators(this,false,false);
     // The structured protocols already decode a lambda feedback percentage.
     // Keep its own scale and label: it is not the legacy signed trim offset.
-    const bool feedbackAvailable=values.contains(QStringLiteral("lambda_feedback_percent"));
+    const bool feedbackAvailable=current(QStringLiteral("lambda_feedback_percent"));
     const double feedback=values.value(QStringLiteral("lambda_feedback_percent")).toDouble();
     for(QObject *g:{static_cast<QObject*>(m_ui->m_short_term_correction),static_cast<QObject*>(m_ui->e_short_term_fuel_trim)}){
       g->setProperty("session220Unavailable",!feedbackAvailable);
@@ -1250,7 +1253,7 @@ void MainWindow::onDataReady()
     m_ui->e_short_term_fuel_trim->setProperty("session217LambdaUnavailable",!feedbackAvailable);
     m_ui->e_short_term_fuel_trim->setProperty("session217LambdaCorrection",false);
     // The 2J decoder provides a signed RPM deviation; MEMS 3 only a raw word.
-    const bool rpmErrorAvailable=values.contains(QStringLiteral("rpm_error"));
+    const bool rpmErrorAvailable=current(QStringLiteral("rpm_error"));
     const double rpmError=values.value(QStringLiteral("rpm_error")).toDouble();
     m_ui->e_idle_error->setProperty("session220Unavailable",!rpmErrorAvailable);
     m_ui->e_idle_error->setProperty("sessionCorrectionValue",rpmErrorAvailable?QVariant(rpmError):QVariant());
@@ -1258,14 +1261,14 @@ void MainWindow::onDataReady()
     m_ui->e_idle_error->setProperty("sessionGaugeMin",-qMax(200.0,qAbs(rpmError)));
     m_ui->e_idle_error->setProperty("sessionGaugeMax",qMax(200.0,qAbs(rpmError)));
     m_ui->e_ignition_advance->setProperty("session220Unavailable",true);
-    m_ui->e_lambda->setProperty("session220Unavailable",!values.contains(QStringLiteral("lambda_mv")));
-    m_ui->m_revCounter_exhaust->setProperty("session220Unavailable",!values.contains(QStringLiteral("rpm")));
-    m_ui->m_revCounter->setProperty("session220Unavailable",!values.contains(QStringLiteral("rpm")));
-    m_ui->m_mapGauge->setProperty("session220Unavailable",!values.contains(QStringLiteral("map_kpa")));
-    m_ui->m_battery->setProperty("session220Unavailable",!values.contains(QStringLiteral("battery_v")));
-    m_ui->m_lambda_voltage->setProperty("session220Unavailable",!values.contains(QStringLiteral("lambda_mv")));
+    m_ui->e_lambda->setProperty("session220Unavailable",!current(QStringLiteral("lambda_mv")));
+    m_ui->m_revCounter_exhaust->setProperty("session220Unavailable",!current(QStringLiteral("rpm")));
+    m_ui->m_revCounter->setProperty("session220Unavailable",!current(QStringLiteral("rpm")));
+    m_ui->m_mapGauge->setProperty("session220Unavailable",!current(QStringLiteral("map_kpa")));
+    m_ui->m_battery->setProperty("session220Unavailable",!current(QStringLiteral("battery_v")));
+    m_ui->m_lambda_voltage->setProperty("session220Unavailable",!current(QStringLiteral("lambda_mv")));
     const bool throttleDegrees=values.contains(QStringLiteral("throttle_deg"));
-    const bool throttleAvailable=throttleDegrees||values.contains(QStringLiteral("throttle_mv"));
+    const bool throttleAvailable=current(throttleDegrees?QStringLiteral("throttle_deg"):QStringLiteral("throttle_mv"));
     const double throttle=values.value(throttleDegrees?QStringLiteral("throttle_deg"):QStringLiteral("throttle_mv")).toDouble();
     m_ui->m_throttle_pos->setProperty("session220Unavailable",!throttleAvailable);
     m_ui->m_throttle_pos->setProperty("sessionCorrectionValue",throttleAvailable?QVariant(throttle):QVariant());
@@ -1273,7 +1276,7 @@ void MainWindow::onDataReady()
     m_ui->m_throttle_pos->setProperty("session219Unit",throttleDegrees?QStringLiteral("°"):QStringLiteral("mV"));
     m_ui->m_throttle_pos->setProperty("sessionGaugeMin",0.0);
     m_ui->m_throttle_pos->setProperty("sessionGaugeMax",qMax(throttleDegrees?90.0:5000.0,throttle));
-    const bool idleAvailable=values.contains(QStringLiteral("idle_steps"));
+    const bool idleAvailable=current(QStringLiteral("idle_steps"));
     const double idle=values.value(QStringLiteral("idle_steps")).toDouble();
     m_ui->m_idle_position->setProperty("session220Unavailable",!idleAvailable);
     m_ui->m_idle_position->setProperty("sessionCorrectionValue",idleAvailable?QVariant(idle):QVariant());
@@ -1282,8 +1285,8 @@ void MainWindow::onDataReady()
     m_ui->m_idle_position->setProperty("sessionGaugeMin",0.0);
     m_ui->m_idle_position->setProperty("sessionGaugeMax",qMax(200.0,idle));
     m_ui->m_ignition_advance->setProperty("session220Unavailable",true);
-    m_ui->m_waterTempGauge->setProperty("session220Unavailable",!values.contains(QStringLiteral("coolant_c")));
-    m_ui->m_airTempGauge->setProperty("session220Unavailable",!values.contains(QStringLiteral("intake_c")));
+    m_ui->m_waterTempGauge->setProperty("session220Unavailable",!current(QStringLiteral("coolant_c")));
+    m_ui->m_airTempGauge->setProperty("session220Unavailable",!current(QStringLiteral("intake_c")));
     restoreNaPages();
     clearNaIdentityStatus();
     updateGaugeTestAvailability(this,true,nullptr);
@@ -1292,35 +1295,35 @@ void MainWindow::onDataReady()
     if (m_diagnosticPanel) m_diagnosticPanel->update2JData(values,faults,family);
     IaMemsService::instance()->setStructuredDiagnostic(family,values,
         m_diagnosticPanel?m_diagnosticPanel->structuredDiagnosticReport():QString());
-    if (values.contains(QStringLiteral("rpm")))
+    if (current(QStringLiteral("rpm")))
     {
       m_ui->m_revCounter->setValue(values.value(QStringLiteral("rpm")).toDouble());
       m_ui->m_revCounter_exhaust->setValue(values.value(QStringLiteral("rpm")).toDouble());
     }
-    if (values.contains(QStringLiteral("map_kpa")))
+    if (current(QStringLiteral("map_kpa")))
       m_ui->m_mapGauge->setValue(values.value(QStringLiteral("map_kpa")).toDouble());
-    if (values.contains(QStringLiteral("battery_v")))
+    if (current(QStringLiteral("battery_v")))
       m_ui->m_battery->setValue(values.value(QStringLiteral("battery_v")).toDouble());
-    if (values.contains(QStringLiteral("lambda_mv")))
+    if (current(QStringLiteral("lambda_mv")))
     {
       const double mv=values.value(QStringLiteral("lambda_mv")).toDouble();
       m_ui->m_lambda_voltage->setValue(mv);
       m_ui->e_lambda->setValue(mv);
     }
-    if (values.contains(QStringLiteral("coolant_c")))
+    if (current(QStringLiteral("coolant_c")))
     {
       double c=values.value(QStringLiteral("coolant_c")).toDouble();
       m_ui->m_waterTempGauge->setValue(m_options->getTemperatureUnits()==Fahrenheit ? c*1.8+32.0 : c);
     }
-    if (values.contains(QStringLiteral("intake_c")))
+    if (current(QStringLiteral("intake_c")))
     {
       double c=values.value(QStringLiteral("intake_c")).toDouble();
       m_ui->m_airTempGauge->setValue(m_options->getTemperatureUnits()==Fahrenheit ? c*1.8+32.0 : c);
     }
-    if(values.contains(QStringLiteral("faults_raw"))&&values.value(QStringLiteral("_faults_current")).toBool()){
-      QSet<QString> current;
-      for(const auto &fault:faults)current.insert(fault);
-      if(m_previousStructuredFaultsValid&&!(current-m_previousStructuredFaults).isEmpty()){
+    if(current(QStringLiteral("faults_raw"))&&values.value(QStringLiteral("_faults_current")).toBool()){
+      QSet<QString> currentFaults;
+      for(const auto &fault:faults)currentFaults.insert(fault);
+      if(m_previousStructuredFaultsValid&&!(currentFaults-m_previousStructuredFaults).isEmpty()){
         QApplication::beep();
         QApplication::alert(this,3000);
       }
@@ -1328,13 +1331,13 @@ void MainWindow::onDataReady()
       // Preserve a valid baseline across truncated responses, recording new
       // positively decoded faults only once.
       if(values.value(QStringLiteral("_faults_complete")).toBool()){
-        m_previousStructuredFaults=current;
+        m_previousStructuredFaults=currentFaults;
         m_previousStructuredFaultsValid=true;
       }else if(m_previousStructuredFaultsValid){
-        m_previousStructuredFaults.unite(current);
+        m_previousStructuredFaults.unite(currentFaults);
       }
       setPartialLamp(m_ui->m_engine_error,MemsPartial::structuredFaultLamp(true,
-          values.value(QStringLiteral("_faults_complete")).toBool(),!current.isEmpty()));
+          values.value(QStringLiteral("_faults_complete")).toBool(),!currentFaults.isEmpty()));
     }else{
       // No reply is not evidence of either a cleared fault or a healthy ECU.
       setPartialLamp(m_ui->m_engine_error,MemsPartial::Lamp::Unknown);

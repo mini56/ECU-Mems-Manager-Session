@@ -3,6 +3,8 @@
 #include "memsinterface.h"
 #include "ecuidentification.h"
 #include "i18n.h"
+#include "mems_structured_sample_qt.h"
+#include <QDateTime>
 
 #include <QApplication>
 #include <QCoreApplication>
@@ -45,7 +47,8 @@ void initializeOverviewLive(MainWindow *window)
         const auto family=mems->ecuFamily();
         if(family==MemsEcuFamily::Mems2J||family==MemsEcuFamily::Mems3){
             const auto values=mems->mems2jValues();
-            const bool available=family==MemsEcuFamily::Mems3&&values.contains(QStringLiteral("coil1_us"));
+            const bool available=family==MemsEcuFamily::Mems3&&
+                MemsStructuredSample::fieldFresh(values,QStringLiteral("coil1_us"),QDateTime::currentMSecsSinceEpoch());
             dwellSource->setProperty("session220Unavailable",!available);
             dwellSource->setProperty("sessionGaugeTitle",available?I18n::text(29153):QString());
             dwellSource->setProperty("value",available?QVariant(values.value(QStringLiteral("coil1_us")).toDouble()/1000.0):QVariant());
@@ -60,7 +63,11 @@ void initializeOverviewLive(MainWindow *window)
             dwellSource->setProperty("value",available?QVariant((unsigned(a[23])*256u+a[24])*0.002):QVariant());
             return;
         }
-        if(!data)return;
+        if(!data){
+            dwellSource->setProperty("session220Unavailable",true);
+            dwellSource->setProperty("value",QVariant());
+            return;
+        }
         dwellSource->setProperty("sessionGaugeTitle",QString());
         dwellSource->setProperty("session220Unavailable",false);
         dwellSource->setProperty("value",double(data->coil_time)*0.002);

@@ -79,6 +79,10 @@ int main(int argc, char **argv)
     ok &= require(MemsStructuredSample::fresh(MemsStructuredSample::receivedAt(historical,"rpm"),11000),"recent rpm");
     ok &= require(!MemsStructuredSample::fresh(MemsStructuredSample::receivedAt(historical,"coolant_c"),11000),"old temperature not refreshed by rpm");
     ok &= require(MemsStructuredSample::latestReceived(QVariantMap())==0,"empty sample has no receipt time");
+    ok &= require(MemsStructuredSample::fieldFresh(historical,"rpm",11000),"fresh field visible");
+    ok &= require(!MemsStructuredSample::fieldFresh(historical,"coolant_c",11000),"cached field no longer live");
+    ok &= require(!MemsStructuredSample::fieldFresh(historical,"absent",20000),"orphan timestamp not a measurement");
+    ok &= require(!MemsStructuredSample::fieldFresh(historical,"rpm",9999),"future timestamp not current");
     if(ok) qInfo() << "PASS MEMS 2J frames, authentication, measurements and Mini fault flags";
     return ok?0:1;
 }
