@@ -167,3 +167,4 @@ EXPORTS
     mems_manager_rosco_timed_actuator @163
     mems_manager_injection_read_firmware_profile @164
     mems_manager_injection_calculate_sample @165
+    mems_manager_injection_acquire_sample @166

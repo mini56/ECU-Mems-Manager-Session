@@ -29,6 +29,6 @@ with tempfile.TemporaryDirectory() as tmp:
         raise SystemExit(1)
 reference = definition(ROOT / 'reference-session264/mems_manager_x64.def')
 actual = definition(ROOT / 'mems_manager_x64.def', RETIRED_ORDINALS)
-if len(reference) != 54 or len(actual) != 162 or any(actual.get(n) != o for n,o in reference.items()):
+if len(reference) != 54 or len(actual) != 163 or any(actual.get(n) != o for n,o in reference.items()):
     raise AssertionError('Current export contract differs')
-print('Current .def tables: 54/162')
+print('Current .def tables: 54/163')

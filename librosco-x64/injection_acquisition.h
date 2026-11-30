@@ -1,0 +1,26 @@
+#ifndef MEMS_MANAGER_INJECTION_ACQUISITION_H
+#define MEMS_MANAGER_INJECTION_ACQUISITION_H
+#include "mode4_memory.h"
+#include "injection_profiles.h"
+#ifdef __cplusplus
+extern "C" {
+#endif
+/* One bounded sample, not a continuous acquisition. Caller establishes the
+ * identity/profile, support for Mode 4 and exclusive ownership of the session.
+ * No settings writes. A fresh normal-mode RPM sample must be nonzero.
+ * Raw source is read even when inactive, but source_used distinguishes whether
+ * it contributes to the calculation. Readings are sequential, not atomic.
+ * No output on failure. RESTORE_FAILED requires discarding the session. */
+typedef struct mems_injection_acquired {
+    mems_injection_sample calculated;
+    uint16_t rpm_before, base_raw, source_raw, state_raw;
+    uint8_t source_received, state_received, source_used;
+} mems_injection_acquired;
+ROSCO_API mems_diagnostic_result mems_manager_injection_acquire_sample(
+    mems_info* info,bool kline,bool local_echo,const mems_injection_profile* profile,
+    bool have_previous,uint8_t previous,mems_injection_acquired* output,
+    mems_diagnostic_cancel_fn cancel,void* user);
+#ifdef __cplusplus
+}
+#endif
+#endif
