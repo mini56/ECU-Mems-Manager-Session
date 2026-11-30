@@ -1,0 +1,26 @@
+#ifndef MEMS_MANAGER_INJECTION_SERIES_H
+#define MEMS_MANAGER_INJECTION_SERIES_H
+#include "injection_acquisition.h"
+#ifdef __cplusplus
+extern "C" {
+#endif
+#define MEMS_INJECTION_MAX_SERIES 4096u
+/* Synchronous repeated samples. Each sample checks fresh RPM and restores
+ * normal mode before invoking on_sample. Not a fixed-rate or uninterrupted
+ * Mode 4 stream. Caller owns the session exclusively for the whole series.
+ * Callbacks must not reenter, close or modify the session. A false callback
+ * requests cancellation after delivering that sample. sample is temporary.
+ * pause_ms (0..1000) is an inter-sample pause, excluding acquisition time.
+ * delivered counts completed callbacks, even on failure/cancellation.
+ * Invalid structural arguments leave delivered unchanged. Stop immediately
+ * on any failed acquisition; do not retry an uncertain serial session. */
+typedef bool (*mems_injection_series_fn)(void* user,uint32_t index,uint64_t tick_ms,
+    const mems_injection_acquired* sample);
+ROSCO_API mems_diagnostic_result mems_manager_injection_acquire_series(
+    mems_info* info,bool kline,bool local_echo,const mems_injection_profile* profile,
+    uint32_t samples,uint32_t pause_ms,mems_injection_series_fn on_sample,
+    mems_diagnostic_cancel_fn cancel,void* user,uint32_t* delivered);
+#ifdef __cplusplus
+}
+#endif
+#endif
