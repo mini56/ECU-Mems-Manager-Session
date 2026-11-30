@@ -26,6 +26,7 @@ add_library(rosco SHARED
     adjustment_snapshot.c
     fault_states.c
     timed_actuator.c
+    instrument_test.c
     injection_profiles.c
     injection_acquisition.c
     injection_series.c
@@ -183,3 +184,6 @@ add_test(NAME lucas5as_output_selftest COMMAND lucas5as_output_selftest)
 
 add_executable(lucas5as_learning_selftest lucas5as_learning_selftest.c)
 add_test(NAME lucas5as_learning_selftest COMMAND lucas5as_learning_selftest)
+
+add_executable(instrument_test_selftest instrument_test_selftest.c)
+add_test(NAME instrument_test_selftest COMMAND instrument_test_selftest)
