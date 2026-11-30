@@ -554,6 +554,18 @@ int main(void)
     CHECK(!mems_manager_mems2j_clear_faults(NULL));
     mems_manager_mems2j_close(NULL);
 
+    reset_fake();
+    CHECK(mems_manager_mems2j_connect("COM99",&s,NULL,NULL,NULL,&result));
+    {
+        const uint8_t request[]={0x21,0x09},prefix[]={0x61,0x09};
+        mems_2j_transaction_report report;
+        CHECK(mems_manager_mems2j_transaction(s,request,2,prefix,2,500,raw,sizeof(raw),&length,&report));
+        CHECK(length==4&&raw[2]==0x0B&&raw[3]==0xB8&&report.result==MEMS_MANAGER_2J_OK);
+        g.negative_rpm=true;length=999;
+        CHECK(!mems_manager_mems2j_transaction(s,request,2,prefix,2,500,raw,sizeof(raw),&length,&report));
+        CHECK(length==999&&report.result==MEMS_MANAGER_2J_NEGATIVE_RESPONSE&&report.negative_response_code==0x31);
+    }
+    mems_manager_mems2j_close(s);s=NULL;
     if(failures){
         fprintf(stderr,"MEMS2J_SESSION_SELFTEST_FAIL %d\n",failures);
         return 1;

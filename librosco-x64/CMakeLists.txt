@@ -187,3 +187,6 @@ add_test(NAME lucas5as_learning_selftest COMMAND lucas5as_learning_selftest)
 
 add_executable(instrument_test_selftest instrument_test_selftest.c)
 add_test(NAME instrument_test_selftest COMMAND instrument_test_selftest)
+
+add_executable(mems2j_transaction_selftest mems2j_transaction_selftest.c)
+add_test(NAME mems2j_transaction_selftest COMMAND mems2j_transaction_selftest)

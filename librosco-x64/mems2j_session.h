@@ -120,6 +120,23 @@ ROSCO_API bool mems_manager_mems2j_is_open(
 ROSCO_API void mems_manager_mems2j_close(
     mems_manager_mems2j_session *session);
 
+/* Contextual raw read exchange. Only 21 xx, 3E and explicitly qualified
+ * 23 address/count requests. The latter is documentary, not a validated
+ * ROM reader; the caller establishes address safety and expected reply.
+ * A matching positive prefix is NOT proof of semantic completeness.
+ * Caller owns non-overlapping outputs, as for the other session APIs.
+ * Session response timeout override, if set, takes precedence.
+ * Report is returned on failure; response and written only on success. */
+typedef struct mems_2j_transaction_report {
+    uint32_t result;
+    uint8_t negative_response_code;
+    uint32_t duration_ms;
+} mems_2j_transaction_report;
+ROSCO_API bool mems_manager_mems2j_transaction(mems_manager_mems2j_session* s,
+    const uint8_t* request,size_t request_length,const uint8_t* prefix,size_t prefix_length,
+    uint32_t timeout_ms,uint8_t* response,size_t capacity,size_t* written,
+    mems_2j_transaction_report* report);
+
 #ifdef __cplusplus
 }
 #endif

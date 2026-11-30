@@ -317,6 +317,8 @@ static bool exchange(mems_manager_mems2j_session *s,
     return exchange_frame(s,wire,n,positive,positive_n,service_payload[0],
                           timeout_ms,response,capacity,got);
 }
+#include "mems2j_transaction.inc"
+
 bool mems_manager_mems2j_connect(
     const char *device_path, mems_manager_mems2j_session **out_session,
     mems_manager_mems2j_cancel_fn cancel,

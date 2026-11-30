@@ -174,3 +174,4 @@ EXPORTS
     mems_manager_lucas5as_stop_fob_learning @170
     mems_manager_lucas5as_get_learning_state @171
     mems_manager_rosco_test_rpm_gauge @172
+    mems_manager_mems2j_transaction @173
