@@ -237,6 +237,7 @@ void MEMSInterface::disconnectFromECU()
   m_disconnectRequested.storeRelease(1);
   cancelInstrumentTest();
   m_mappedInjectionRequested.storeRelease(0);
+  m_mode4BenchRequest.storeRelease(0);
 }
 
 /**
@@ -249,6 +250,7 @@ void MEMSInterface::requestShutdown()
   cancelInstrumentTest();
   m_disconnectRequested.storeRelease(1);
   m_mappedInjectionRequested.storeRelease(0);
+  m_mode4BenchRequest.storeRelease(0);
 }
 
 /**
@@ -551,6 +553,7 @@ void MEMSInterface::runServiceLoop()
   }
   // Refuse a new GUI request before the final cancellation/transport close.
   m_connectedState.storeRelease(0);
+  m_mode4BenchRequest.storeRelease(0);
   if(m_instrumentRequest.loadAcquire()!=0)finishInstrumentTest(2);
   m_serviceLoopRunning = false;
 

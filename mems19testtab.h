@@ -136,11 +136,9 @@ public:
             appendEvent(QStringLiteral("ENGINE"), QStringLiteral("engine-step-skipped"), true);
             m_skipEngineButton->setEnabled(false);
             m_skipEngineButton->setVisible(false);
-            // No rotating engine: Mode 4 is intentionally unavailable in the live reader.
-            setState(m_injection, I18n::text(19044), StateColor::Warning);
-            setState(m_restore, I18n::text(19061), m_readMode == QStringLiteral("diagnostic") ? StateColor::Good : StateColor::Warning);
-            appendEvent(QStringLiteral("INJECTION"), QStringLiteral("mode4-skipped-engine-not-running"), true);
-            beginReconnect();
+            // Standstill is not an injection measurement, but the Mode 4
+            // protocol and mapped RAM reads can be tested independently.
+            beginBenchMode4();
         });
         connect(m_openFolderButton, &QPushButton::clicked, this, [this]() {
             if (m_eventPath.isEmpty()) ensureSessionFiles();
@@ -247,6 +245,33 @@ public:
             }
         });
 
+        connect(m_mems, &MEMSInterface::mode4BenchFinished, this,
+                [this](quint64 token,bool entered,bool restored,bool allMappedReads,QVariantMap raw,QString detail){
+            if(!m_running||m_step!=Step::BenchMode4||token!=m_benchToken)return;
+            m_benchToken=0;
+            appendEvent(QStringLiteral("MODE4_STOPPED"),detail,true);
+            appendEvent(QStringLiteral("MODE4_STOPPED"),QStringLiteral("entered=%1 restored=%2 ram=%3")
+                .arg(entered?1:0).arg(restored?1:0).arg(allMappedReads?1:0),true);
+            QString result=entered?QStringLiteral("F0 1E"):I18n::text(19062);
+            for(const auto &key:{QStringLiteral("base"),QStringLiteral("source"),QStringLiteral("state")}){
+                if(raw.contains(key))result+=QStringLiteral(" | 0x%1 = 0x%2")
+                    .arg(raw.value(key+QStringLiteral("_address")).toUInt(),4,16,QLatin1Char('0'))
+                    .arg(raw.value(key).toUInt(),4,16,QLatin1Char('0'));
+            }
+            setState(m_injection,result,entered&&allMappedReads?StateColor::Good:StateColor::Warning);
+            if(detail==QStringLiteral("bench-request-unavailable")||
+               detail==QStringLiteral("bench-rpm-not-confirmed-zero")){
+                // No mode command was issued, so no return-mode proof exists.
+                setState(m_restore,I18n::text(19061),StateColor::Warning);
+                beginReconnect();return;
+            }
+            if(!restored){setState(m_restore,I18n::text(19067),StateColor::Bad);failTest(I18n::text(19067));return;}
+            // Confirm the protocol restoration with fresh ordinary frames.
+            m_step=Step::BenchRestoreReads;m_normalReadStart=m_readCount;
+            setState(m_restore,I18n::text(19059),StateColor::Warning);
+            armTimeout(Step::BenchRestoreReads,12000);
+        });
+
         connect(m_mems, &MEMSInterface::injectionLiveSample, this,
                 [this](double finalMs, double baseMs, double transientMs, quint16 baseRaw, quint16 transientRaw, quint8 counter) {
             if (!m_captureActive) return;
@@ -282,7 +307,7 @@ protected:
     }
 
 private:
-    enum class Step { Idle, PreparingDisconnect, Connecting, D1, D2, F0, NormalReads, WaitEngine, Injection, Restore, DisconnectForReconnect, Reconnecting, ReconnectReads, Finished };
+    enum class Step { Idle, PreparingDisconnect, Connecting, D1, D2, F0, NormalReads, WaitEngine, Injection, Restore, BenchMode4, BenchRestoreReads, DisconnectForReconnect, Reconnecting, ReconnectReads, Finished };
     enum class StateColor { Neutral, Good, Warning, Bad };
 
     static QString colorFor(StateColor state)
@@ -365,6 +390,8 @@ private:
     void resetRunState()
     {
         ++m_runGeneration;
+        if(m_benchToken&&m_mems)m_mems->cancelMode4BenchProbe(m_benchToken);
+        m_benchToken=0;
         m_step = Step::Idle; m_partial = false; m_gotD0 = false; m_mems19Detected = false; m_reconnectMems19Detected = false;
         m_injectionEntered = false; m_injectionSampleCount = 0; m_readCount = 0; m_normalReadStart = 0; m_dataRowsSinceFlush = 0;
         m_lastRpm = 0; m_firmware.clear(); m_initialConnectionDetail.clear(); m_readMode = QStringLiteral("disconnected");
@@ -394,7 +421,11 @@ private:
     void stopTest()
     {
         if (!m_running) return;
-        if (m_mems) m_mems->onMappedInjectionRequestState(false);
+        if (m_mems) {
+            m_mems->onMappedInjectionRequestState(false);
+            if(m_benchToken)m_mems->cancelMode4BenchProbe(m_benchToken);
+        }
+        m_benchToken=0;
         appendEvent(QStringLiteral("TEST"), QStringLiteral("stopped-by-user"), true);
         m_running = false; m_captureActive = false; m_step = Step::Finished;
         m_startButton->setEnabled(true); m_stopButton->setEnabled(false); m_skipEngineButton->setEnabled(false); m_skipEngineButton->setVisible(false);
@@ -444,6 +475,22 @@ private:
         m_step = Step::NormalReads; m_normalReadStart = m_readCount;
         setState(m_reads, I18n::text(19059), StateColor::Warning); setInstruction(I18n::text(19005).arg(I18n::text(19035)));
         appendEvent(QStringLiteral("STEP"), QStringLiteral("normal-polling-validation"), true); armTimeout(Step::NormalReads, 12000);
+    }
+
+    void beginBenchMode4()
+    {
+        if(!m_running||!m_mems)return;
+        m_step=Step::BenchMode4;
+        setState(m_injection,I18n::text(19059),StateColor::Warning);
+        appendEvent(QStringLiteral("STEP"),QStringLiteral("mode4-stopped-request"),true);
+        m_benchToken=m_mems->requestMode4BenchProbe();
+        if(!m_benchToken){
+            appendEvent(QStringLiteral("MODE4_STOPPED"),QStringLiteral("request-unavailable"),true);
+            setState(m_injection,I18n::text(19062),StateColor::Warning);
+            setState(m_restore,I18n::text(19061),StateColor::Warning);
+            beginReconnect();return;
+        }
+        armTimeout(Step::BenchMode4,25000);
     }
 
     void beginInjection()
@@ -530,7 +577,11 @@ private:
     void failTest(const QString &reason)
     {
         if (!m_running) return;
-        if (m_mems) m_mems->onMappedInjectionRequestState(false);
+        if (m_mems) {
+            m_mems->onMappedInjectionRequestState(false);
+            if(m_benchToken)m_mems->cancelMode4BenchProbe(m_benchToken);
+        }
+        m_benchToken=0;
         appendEvent(QStringLiteral("TEST"), QStringLiteral("failed reason=%1").arg(reason), true);
         m_running = false; m_captureActive = false; m_step = Step::Finished;
         m_startButton->setEnabled(true); m_stopButton->setEnabled(false); m_skipEngineButton->setEnabled(false); m_skipEngineButton->setVisible(false);
@@ -553,6 +604,8 @@ private:
             else if (expected == Step::D2) { m_partial = true; setState(m_d2, I18n::text(19051), StateColor::Warning); requestF0(); }
             else if (expected == Step::F0) { m_partial = true; setState(m_f0, I18n::text(19051), StateColor::Warning); beginNormalReads(); }
             else if (expected == Step::Injection) injectionTimeout();
+            else if (expected == Step::BenchMode4) failTest(I18n::text(19062));
+            else if (expected == Step::BenchRestoreReads) failTest(I18n::text(19067));
             else if (expected == Step::Connecting) failTest(I18n::text(19050));
             else if (expected == Step::Reconnecting || expected == Step::ReconnectReads) failTest(I18n::text(19063));
             else if (expected == Step::NormalReads) failTest(I18n::text(19066));
@@ -638,7 +691,13 @@ private:
             m_uiRefresh.restart();
         }
         if (!m_running) return;
-        if (m_step == Step::ReconnectReads && (m_readCount - m_normalReadStart) >= 3)
+        if(m_step==Step::BenchRestoreReads&&(m_readCount-m_normalReadStart)>=3)
+        {
+            appendEvent(QStringLiteral("MODE4_STOPPED"),QStringLiteral("normal-f0-50-samples=%1").arg(m_readCount-m_normalReadStart),true);
+            setState(m_restore,I18n::text(19045),StateColor::Good);
+            beginReconnect();
+        }
+        else if (m_step == Step::ReconnectReads && (m_readCount - m_normalReadStart) >= 3)
         {
             captureOverviewEvidence();
             appendEvent(QStringLiteral("READ"), QStringLiteral("reconnect-normal-samples=%1").arg(m_readCount - m_normalReadStart), true);
@@ -726,6 +785,7 @@ private:
     QFile m_eventFile, m_dataFile, m_injectionFile; QTextStream m_eventStream, m_dataStream, m_injectionStream;
     QString m_eventPath, m_dataPath, m_injectionPath, m_firmware, m_readMode, m_initialConnectionDetail;
     quint64 m_runGeneration = 0;
+    quint64 m_benchToken = 0;
     quint64 m_readCount = 0, m_normalReadStart = 0; int m_dataRowsSinceFlush = 0, m_lastRpm = 0, m_injectionSampleCount = 0;
     bool m_connected = false, m_running = false, m_captureActive = false, m_partial = false, m_gotD0 = false;
     bool m_mems19Detected = false, m_reconnectMems19Detected = false, m_injectionEntered = false;

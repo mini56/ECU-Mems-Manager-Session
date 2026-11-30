@@ -42,7 +42,8 @@ struct MappedSerialContext {
     mems_info *info;
     bool localEcho;
     bool timingsOk;
-    MappedSerialContext(mems_info *port,bool echo):info(port),localEcho(echo),timingsOk(true){}
+    bool benchTrace;
+    MappedSerialContext(mems_info *port,bool echo,bool trace=false):info(port),localEcho(echo),timingsOk(true),benchTrace(trace){}
 };
 static bool parseExactWordReply(const QByteArray &response, quint8 command, bool localEcho, quint16 *value)
 {
@@ -98,7 +99,7 @@ static bool exchangeByte(MappedSerialContext &transport, quint8 command, QByteAr
 
     const unsigned char tx = command;
     DWORD written = 0;
-    if (!WriteFile(h, &tx, 1, &written, NULL) || written != 1)
+    if (!(transport.benchTrace ? ecu_trace_write_file(h,&tx,1,&written,NULL) : WriteFile(h,&tx,1,&written,NULL)) || written != 1)
     {
         restoreTimings();
         return false;
@@ -113,7 +114,7 @@ static bool exchangeByte(MappedSerialContext &transport, quint8 command, QByteAr
     {
         unsigned char buffer[64];
         DWORD count = 0;
-        if (!ReadFile(h, buffer, sizeof(buffer), &count, NULL))
+        if (!(transport.benchTrace ? ecu_trace_read_file(h,buffer,sizeof(buffer),&count,NULL) : ReadFile(h,buffer,sizeof(buffer),&count,NULL)))
             break;
         if (count > 0)
         {
@@ -206,7 +207,7 @@ static bool readMode4Word(MappedSerialContext &transport, quint8 command, quint1
 
     const unsigned char tx = command;
     DWORD written = 0;
-    if (!WriteFile(h, &tx, 1, &written, NULL) || written != 1)
+    if (!(transport.benchTrace ? ecu_trace_write_file(h,&tx,1,&written,NULL) : WriteFile(h,&tx,1,&written,NULL)) || written != 1)
     {
         restoreTimings();
         return false;
@@ -219,7 +220,7 @@ static bool readMode4Word(MappedSerialContext &transport, quint8 command, quint1
     {
         unsigned char rx = 0;
         DWORD count = 0;
-        if (!ReadFile(h, &rx, 1, &count, NULL))
+        if (!(transport.benchTrace ? ecu_trace_read_file(h,&rx,1,&count,NULL) : ReadFile(h,&rx,1,&count,NULL)))
             break;
         if (count == 0)
             continue;
@@ -270,9 +271,14 @@ static bool readMode4Word(MappedSerialContext &transport, quint8 command, quint1
 static bool selectMode4Block(MappedSerialContext &transport, quint8 block)
 {
     QByteArray response;
-    if (!exchangeByte(transport, 0xDC, response, 20) || !exactEchoReply(response, 0xDC))
+    // A KKL cable's own echo cannot by itself acknowledge a block selection.
+    const auto acknowledged=[&](quint8 value){
+        return exactEchoReply(response,value) &&
+            (!transport.benchTrace || response.size()==(transport.localEcho?2:1));
+    };
+    if (!exchangeByte(transport, 0xDC, response, 20) || !acknowledged(0xDC))
         return false;
-    if (!exchangeByte(transport, block, response, 20) || !exactEchoReply(response, block))
+    if (!exchangeByte(transport, block, response, 20) || !acknowledged(block))
         return false;
     return true;
 }
@@ -280,7 +286,8 @@ static bool selectMode4Block(MappedSerialContext &transport, quint8 block)
 static bool readMode(MappedSerialContext &transport, quint8 expectedMode)
 {
     QByteArray response;
-    return exchangeByte(transport, 0xF0, response, 30) && exactModeReply(response, expectedMode);
+    return exchangeByte(transport, 0xF0, response, 30) && exactModeReply(response, expectedMode) &&
+        (!transport.benchTrace || response.size()==(transport.localEcho?3:2));
 }
 
 static bool restoreNormalSession(MappedSerialContext &transport)

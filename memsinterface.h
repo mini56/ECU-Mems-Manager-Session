@@ -50,6 +50,10 @@ public:
     void cancelInstrumentTest(){m_instrumentCancel.storeRelease(1);}
     int instrumentRequest() const{return m_instrumentRequest.loadAcquire();}
     bool instrumentOtherForced() const{return m_instrumentOtherForced.loadAcquire()!=0;}
+    // One finite read-only Mode 4 bench probe. A request token prevents stale
+    // starts/results from another tab, run or connection.
+    quint64 requestMode4BenchProbe();
+    void cancelMode4BenchProbe(quint64 token);
     bool instrumentNormalMode() const{return m_connectedState.loadAcquire()!=0 && diagnosticMode()==MemsDiagnosticMode::Normal && m_mappedInjectionRequested.loadAcquire()==0;}
 
 public slots:
@@ -171,6 +175,8 @@ signals:
                              quint16 stateRaw,bool transientActive,
                              bool transientRawReceived,bool stateReceived,bool stateKnown);
     void injectionRpmRefreshRequested();
+    void mode4BenchFinished(quint64 token,bool entered,bool normalConfirmed,bool allMappedReads,
+                            QVariantMap raw,QString detail);
     void readModeChanged(QString mode);
 
 private:
@@ -195,6 +201,8 @@ private:
     QAtomicInteger<int> m_shutdownRequested{0};
     QAtomicInteger<int> m_connectedState{0};
     QAtomicInteger<int> m_mappedInjectionRequested{0};
+    QAtomicInteger<quint64> m_mode4BenchSequence{0};
+    QAtomicInteger<quint64> m_mode4BenchRequest{0};
     QAtomicInteger<int> m_instrumentRequest{0};
     QAtomicInteger<int> m_instrumentCancel{0};
     QAtomicInteger<int> m_instrumentOtherForced{0};
@@ -206,6 +214,7 @@ private:
     uint8_t m_d0_response_buffer[4];
 
     void runServiceLoop();
+    void runMode4BenchProbe(quint64 token);
     bool connectToECU();
     bool openRoscoTransport();
     void sendRoscoReadCommand(quint8 command);

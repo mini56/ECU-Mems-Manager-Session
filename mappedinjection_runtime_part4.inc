@@ -164,3 +164,148 @@
 }
 
 
+quint64 MEMSInterface::requestMode4BenchProbe()
+{
+    const auto family=ecuFamily();
+    if(!isConnected()||diagnosticMode()!=MemsDiagnosticMode::Normal||
+       (family!=MemsEcuFamily::Rosco13_16&&family!=MemsEcuFamily::Mems19)||
+       m_disconnectRequested.loadAcquire()!=0||m_shutdownRequested.loadAcquire()!=0||
+       m_mappedInjectionRequested.loadAcquire()!=0||m_instrumentRequest.loadAcquire()!=0||
+       m_instrumentOtherForced.loadAcquire()!=0)return 0;
+    const quint64 token=m_mode4BenchSequence.fetchAndAddOrdered(1)+1;
+    if(!token||!m_mode4BenchRequest.testAndSetOrdered(0,token))return 0;
+    if(!QMetaObject::invokeMethod(this,[this,token](){runMode4BenchProbe(token);},Qt::QueuedConnection)){
+        cancelMode4BenchProbe(token);return 0;
+    }
+    return token;
+}
+
+void MEMSInterface::cancelMode4BenchProbe(quint64 token)
+{
+    if(token)m_mode4BenchRequest.testAndSetOrdered(token,0);
+}
+
+void MEMSInterface::runMode4BenchProbe(quint64 token)
+{
+    if(m_mode4BenchRequest.loadAcquire()!=token)return;
+    QVariantMap raw;
+    bool entered=false,normalConfirmed=false,allMappedReads=false;
+    QString detail;
+    const auto cancelled=[&](){
+        return m_mode4BenchRequest.loadAcquire()!=token||
+            m_disconnectRequested.loadAcquire()!=0||m_shutdownRequested.loadAcquire()!=0||
+            m_stopPolling||m_shutdownThread;
+    };
+    const auto finish=[&](){
+        cancelMode4BenchProbe(token);
+        emit mode4BenchFinished(token,entered,normalConfirmed,allMappedReads,raw,detail);
+    };
+    const auto family=ecuFamily();
+    if(cancelled()||!m_serviceLoopRunning||!m_initComplete||!isConnected()||
+       diagnosticMode()!=MemsDiagnosticMode::Normal||!mems_is_connected(&m_memsinfo)||
+       (family!=MemsEcuFamily::Rosco13_16&&family!=MemsEcuFamily::Mems19)||
+       m_mappedInjectionRequested.loadAcquire()!=0||m_instrumentRequest.loadAcquire()!=0||
+       m_instrumentOtherForced.loadAcquire()!=0){
+        detail=QStringLiteral("bench-request-unavailable");finish();return;
+    }
+
+    // This is an explicitly requested stationary-engine test, not detection
+    // of a bench or a vehicle. Unknown RPM is not zero. The worker executes
+    // between ordinary polling transactions and uses the actual session D1.
+    Mems16Na::SessionEvidence evidence;
+    const mems_data *data=getData(&evidence);
+    const auto partial=MemsPartial::values(evidence);
+    const bool stopped=evidence.partialPair()
+        ? partial.contains(QStringLiteral("rpm"))&&partial.value(QStringLiteral("rpm")).toDouble()==0.0
+        : data&&data->engine_rpm==0;
+    if(!stopped){detail=QStringLiteral("bench-rpm-not-confirmed-zero");finish();return;}
+    const QString firmware=QString::fromStdString(m_naSession.firmwareName()).trimmed().toUpper();
+    InjectionCalculationProfile profile;
+    const bool mapped=!firmware.isEmpty()&&validatedInjectionProfileForFirmware(firmware,&profile);
+    MappedSerialContext transport(&m_memsinfo,family==MemsEcuFamily::Mems19&&m_kline19LocalEcho,true);
+
+    // From here no event processing or ordinary commands until restoration.
+    setProperty("mappedInjectionModeActive",true);
+    setDiagnosticMode(MemsDiagnosticMode::Transition);
+    emit readModeChanged(QStringLiteral("transition"));
+    normalConfirmed=readMode(transport,0x50);
+    const bool initialConfirmed=normalConfirmed;
+    bool modeAttempted=false;
+    if(!initialConfirmed)detail=QStringLiteral("initial-f0-50-unconfirmed");
+    else if(cancelled())detail=QStringLiteral("bench-cancelled");
+    else{
+        QByteArray response;
+        modeAttempted=true;
+        exchangeByte(transport,0xF5,response,30);
+        if(!readMode(transport,0x14))detail=QStringLiteral("mode3-f0-14-unconfirmed");
+        else if(cancelled())detail=QStringLiteral("bench-cancelled");
+        else{
+            exchangeByte(transport,0xC4,response,30);
+            entered=readMode(transport,0x1E);
+            if(!entered)detail=QStringLiteral("mode4-f0-1e-unconfirmed");
+            else{
+                setDiagnosticMode(MemsDiagnosticMode::Mode4);
+                emit readModeChanged(QStringLiteral("injection"));
+                detail=QStringLiteral("mode4-confirmed-no-validated-ram-map");
+                if(mapped&&!cancelled()){
+                    int selected=-1;
+                    const auto readField=[&](const QString &key,quint16 address,bool byteValue){
+                        if(cancelled())return false;
+                        const quint8 block=quint8(address>>8);
+                        if(selected!=int(block)){
+                            if(!selectMode4Block(transport,block))return false;
+                            selected=int(block);
+                        }
+                        if(cancelled())return false;
+                        quint16 value=0;
+                        if(byteValue){
+                            quint8 byte=0;
+                            if(!readMappedByteInBlock(transport,address,block,&byte))return false;
+                            value=byte;
+                        }else if(!readMappedWordInBlock(transport,address,block,&value))return false;
+                        raw.insert(key,int(value));
+                        raw.insert(key+QStringLiteral("_address"),int(address));
+                        return true;
+                    };
+                    const auto &map=profile.map;
+                    const bool stateWord=firmware==QStringLiteral("KBE6R003")||firmware==QStringLiteral("MGE7R002");
+                    // Independent raw reads of already validated locations only.
+                    // No arithmetic or injection sample is emitted at standstill.
+                    bool ok=readField(QStringLiteral("base"),map.baseAddress,false);
+                    if(ok&&map.transientSourceAddress)
+                        ok=readField(QStringLiteral("source"),map.transientSourceAddress,false);
+                    if(ok&&map.transientCounterAddress)
+                        ok=readField(QStringLiteral("state"),map.transientCounterAddress,!stateWord);
+                    allMappedReads=ok;
+                    detail=ok?QStringLiteral("mode4-ram-read-ok"):
+                              cancelled()?QStringLiteral("bench-cancelled"):QStringLiteral("mode4-ram-read-failed");
+                }else if(cancelled())detail=QStringLiteral("bench-cancelled");
+            }
+        }
+    }
+
+    // Never claim normal mode after a failed or partial transition without
+    // a real F0 50 reply. Recovery also runs after cancellation.
+    setDiagnosticMode(MemsDiagnosticMode::Transition);
+    emit readModeChanged(QStringLiteral("transition"));
+    if(modeAttempted)
+        normalConfirmed=transport.timingsOk&&(readMode(transport,0x50)||restoreNormalSession(transport));
+    else normalConfirmed=initialConfirmed&&transport.timingsOk;
+    setProperty("mappedInjectionModeActive",false);
+    if(normalConfirmed){
+        setDiagnosticMode(MemsDiagnosticMode::Normal);
+        emit readModeChanged(QStringLiteral("diagnostic"));
+    }else{
+        detail+=QStringLiteral(" restore-f0-50-unconfirmed");
+        setDiagnosticMode(MemsDiagnosticMode::Unknown);
+        m_stopPolling=true;
+    }
+    detail=QStringLiteral("rpm=0 firmware=%1 %2").arg(firmware.isEmpty()?QStringLiteral("--"):firmware,detail);
+    for(const auto &key:{QStringLiteral("base"),QStringLiteral("source"),QStringLiteral("state")}){
+        if(raw.contains(key))detail+=QStringLiteral(" %1[0x%2]=0x%3").arg(key)
+            .arg(raw.value(key+QStringLiteral("_address")).toUInt(),4,16,QLatin1Char('0'))
+            .arg(raw.value(key).toUInt(),4,16,QLatin1Char('0'));
+    }
+    finish();
+    if(!normalConfirmed)emit readError();
+}
