@@ -389,7 +389,6 @@ static void addDtcGroupBlock(QWidget *signalPanel,QGridLayout *grid)
     rows->setColumnStretch(1,1);
     grid->addWidget(block,0,3,8,1);
     grid->setColumnStretch(3,1);
-    grid->setColumnStretch(2,3);
 }
 
 static void rebuildLivePanel(QMainWindow *w,QFrame *bottom)
