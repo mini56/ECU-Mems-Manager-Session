@@ -15,6 +15,8 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QMetaObject>
+#include <QMainWindow>
+#include <QPointer>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QRegularExpression>
@@ -28,6 +30,7 @@
 
 #include "i18n.h"
 #include "memsinterface.h"
+#include "overviewpage.h"
 
 class Mems19TestTab final : public QWidget
 {
@@ -133,7 +136,11 @@ public:
             appendEvent(QStringLiteral("ENGINE"), QStringLiteral("engine-step-skipped"), true);
             m_skipEngineButton->setEnabled(false);
             m_skipEngineButton->setVisible(false);
-            QTimer::singleShot(150, this, [this]() { beginInjection(); });
+            // No rotating engine: Mode 4 is intentionally unavailable in the live reader.
+            setState(m_injection, I18n::text(19044), StateColor::Warning);
+            setState(m_restore, I18n::text(19061), m_readMode == QStringLiteral("diagnostic") ? StateColor::Good : StateColor::Warning);
+            appendEvent(QStringLiteral("INJECTION"), QStringLiteral("mode4-skipped-engine-not-running"), true);
+            beginReconnect();
         });
         connect(m_openFolderButton, &QPushButton::clicked, this, [this]() {
             if (m_eventPath.isEmpty()) ensureSessionFiles();
@@ -180,9 +187,9 @@ public:
             appendEvent(QStringLiteral("CONNECTION"), QStringLiteral("connected"), true);
             if (!m_running) return;
             if (m_step == Step::Connecting)
-                QTimer::singleShot(120, this, [this]() { validateInitialConnection(); });
+                afterStep(Step::Connecting, 120, [this]() { validateInitialConnection(); });
             else if (m_step == Step::Reconnecting)
-                QTimer::singleShot(120, this, [this]() { validateReconnect(); });
+                afterStep(Step::Reconnecting, 120, [this]() { validateReconnect(); });
         });
 
         connect(m_mems, &MEMSInterface::disconnected, this, [this]() {
@@ -192,9 +199,9 @@ public:
             flushAll();
             if (!m_running) return;
             if (m_step == Step::PreparingDisconnect)
-                QTimer::singleShot(450, this, [this]() { beginInitialConnection(); });
+                afterStep(Step::PreparingDisconnect, 450, [this]() { beginInitialConnection(); });
             else if (m_step == Step::DisconnectForReconnect)
-                QTimer::singleShot(450, this, [this]() { beginReconnectConnection(); });
+                afterStep(Step::DisconnectForReconnect, 450, [this]() { beginReconnectConnection(); });
             else if (m_step != Step::Connecting && m_step != Step::Reconnecting)
                 failTest(I18n::text(19053));
         });
@@ -236,7 +243,7 @@ public:
             else if (m_step == Step::Restore && mode == QStringLiteral("diagnostic"))
             {
                 setState(m_restore, I18n::text(19045), StateColor::Good);
-                QTimer::singleShot(200, this, [this]() { beginReconnect(); });
+                afterStep(Step::Restore, 200, [this]() { beginReconnect(); });
             }
         });
 
@@ -275,7 +282,7 @@ protected:
     }
 
 private:
-    enum class Step { Idle, PreparingDisconnect, Connecting, D1, D2, F0, NormalReads, WaitEngine, Injection, Restore, DisconnectForReconnect, Reconnecting, Finished };
+    enum class Step { Idle, PreparingDisconnect, Connecting, D1, D2, F0, NormalReads, WaitEngine, Injection, Restore, DisconnectForReconnect, Reconnecting, ReconnectReads, Finished };
     enum class StateColor { Neutral, Good, Warning, Bad };
 
     static QString colorFor(StateColor state)
@@ -357,6 +364,7 @@ private:
 
     void resetRunState()
     {
+        ++m_runGeneration;
         m_step = Step::Idle; m_partial = false; m_gotD0 = false; m_mems19Detected = false; m_reconnectMems19Detected = false;
         m_injectionEntered = false; m_injectionSampleCount = 0; m_readCount = 0; m_normalReadStart = 0; m_dataRowsSinceFlush = 0;
         m_lastRpm = 0; m_firmware.clear(); m_initialConnectionDetail.clear(); m_readMode = QStringLiteral("disconnected");
@@ -397,7 +405,8 @@ private:
     {
         QWidget *w = window(); if (!w) return false;
         QPushButton *button = w->findChild<QPushButton*>(objectName); if (!button || !button->isEnabled()) return false;
-        QTimer::singleShot(0, button, [button]() { button->click(); }); return true;
+        const QPointer<QPushButton> guarded(button);
+        afterStep(m_step, 0, [guarded]() { if (guarded && guarded->isEnabled()) guarded->click(); }); return true;
     }
 
     void beginInitialConnection()
@@ -443,7 +452,7 @@ private:
         if (m_firmware.isEmpty())
         {
             m_partial = true; setState(m_injection, I18n::text(19060), StateColor::Warning); setState(m_restore, I18n::text(19061), StateColor::Good);
-            QTimer::singleShot(200, this, [this]() { beginReconnect(); }); return;
+            afterStep(m_step, 200, [this]() { beginReconnect(); }); return;
         }
         m_step = Step::Injection; m_injectionEntered = false; m_injectionSampleCount = 0;
         setState(m_injection, I18n::text(19059), StateColor::Warning); setInstruction(I18n::text(19005).arg(I18n::text(19037)));
@@ -474,7 +483,7 @@ private:
         }
         else
         {
-            setState(m_restore, I18n::text(19061), StateColor::Good); QTimer::singleShot(250, this, [this]() { beginReconnect(); });
+            setState(m_restore, I18n::text(19061), StateColor::Good); afterStep(Step::Injection, 250, [this]() { beginReconnect(); });
         }
     }
 
@@ -483,7 +492,7 @@ private:
         if (!m_running) return;
         m_step = Step::DisconnectForReconnect; setState(m_reconnect, I18n::text(19059), StateColor::Warning);
         setInstruction(I18n::text(19005).arg(I18n::text(19039))); appendEvent(QStringLiteral("STEP"), QStringLiteral("disconnect-for-reconnect"), true);
-        if (!m_mems->isConnected()) { QTimer::singleShot(250, this, [this]() { beginReconnectConnection(); }); return; }
+        if (!m_mems->isConnected()) { afterStep(Step::DisconnectForReconnect, 250, [this]() { beginReconnectConnection(); }); return; }
         if (!clickTopButton(QStringLiteral("m_disconnectButton"))) { failTest(I18n::text(19057)); return; }
         armTimeout(Step::DisconnectForReconnect, 7000);
     }
@@ -501,7 +510,11 @@ private:
     {
         if (!m_running || m_step != Step::Reconnecting) return;
         if (!m_reconnectMems19Detected) { failTest(I18n::text(19063)); return; }
-        setState(m_reconnect, I18n::text(19046), StateColor::Good); finishTest();
+        // A successful handshake alone does not demonstrate resumed acquisition.
+        m_step = Step::ReconnectReads;
+        m_normalReadStart = m_readCount;
+        appendEvent(QStringLiteral("STEP"), QStringLiteral("reconnect-normal-polling-validation"), true);
+        armTimeout(Step::ReconnectReads, 12000);
     }
 
     void finishTest()
@@ -524,16 +537,24 @@ private:
         setOverall(I18n::text(19042).arg(reason), QStringLiteral("#ff5b55")); setInstruction(I18n::text(19005).arg(I18n::text(19065))); flushAll();
     }
 
+    template <typename Callback>
+    void afterStep(Step expected, int milliseconds, Callback callback)
+    {
+        const quint64 generation = m_runGeneration;
+        QTimer::singleShot(milliseconds, this, [this, expected, generation, callback]() {
+            if (m_running && m_runGeneration == generation && m_step == expected) callback();
+        });
+    }
+
     void armTimeout(Step expected, int milliseconds)
     {
-        QTimer::singleShot(milliseconds, this, [this, expected]() {
-            if (!m_running || m_step != expected) return;
+        afterStep(expected, milliseconds, [this, expected]() {
             if (expected == Step::D1) { m_partial = true; setState(m_d1, I18n::text(19051), StateColor::Warning); requestD2(); }
             else if (expected == Step::D2) { m_partial = true; setState(m_d2, I18n::text(19051), StateColor::Warning); requestF0(); }
             else if (expected == Step::F0) { m_partial = true; setState(m_f0, I18n::text(19051), StateColor::Warning); beginNormalReads(); }
             else if (expected == Step::Injection) injectionTimeout();
             else if (expected == Step::Connecting) failTest(I18n::text(19050));
-            else if (expected == Step::Reconnecting) failTest(I18n::text(19063));
+            else if (expected == Step::Reconnecting || expected == Step::ReconnectReads) failTest(I18n::text(19063));
             else if (expected == Step::NormalReads) failTest(I18n::text(19066));
             else if (expected == Step::Restore) failTest(I18n::text(19067));
             else if (expected == Step::PreparingDisconnect || expected == Step::DisconnectForReconnect) failTest(I18n::text(19068));
@@ -590,6 +611,13 @@ private:
         if (m_events) m_events->appendPlainText(line);
     }
 
+    void captureOverviewEvidence()
+    {
+        QWidget *owner = this;
+        while (owner && !qobject_cast<QMainWindow *>(owner)) owner = owner->parentWidget();
+        appendEvent(QStringLiteral("OVERVIEW"), overviewDataSnapshot(qobject_cast<QMainWindow *>(owner)), true);
+    }
+
     void captureDataSample()
     {
         if (!m_mems || !m_captureActive) return;
@@ -610,12 +638,20 @@ private:
             m_uiRefresh.restart();
         }
         if (!m_running) return;
-        if (m_step == Step::NormalReads && (m_readCount - m_normalReadStart) >= 12)
+        if (m_step == Step::ReconnectReads && (m_readCount - m_normalReadStart) >= 3)
         {
+            captureOverviewEvidence();
+            appendEvent(QStringLiteral("READ"), QStringLiteral("reconnect-normal-samples=%1").arg(m_readCount - m_normalReadStart), true);
+            setState(m_reconnect, I18n::text(19046), StateColor::Good);
+            finishTest();
+        }
+        else if (m_step == Step::NormalReads && (m_readCount - m_normalReadStart) >= 12)
+        {
+            captureOverviewEvidence();
             setState(m_reads, I18n::text(19025).arg(m_readCount).arg(d->engine_rpm).arg(d->battery_voltage / 10.0, 0, 'f', 1).arg(int(d->map_kpa)), StateColor::Good);
             if (d->engine_rpm > 0)
             {
-                setState(m_engine, I18n::text(19043).arg(d->engine_rpm), StateColor::Good); QTimer::singleShot(150, this, [this]() { beginInjection(); });
+                setState(m_engine, I18n::text(19043).arg(d->engine_rpm), StateColor::Good); afterStep(Step::NormalReads, 150, [this]() { beginInjection(); });
             }
             else
             {
@@ -626,7 +662,7 @@ private:
         else if (m_step == Step::WaitEngine && d->engine_rpm > 0)
         {
             setState(m_engine, I18n::text(19043).arg(d->engine_rpm), StateColor::Good); m_skipEngineButton->setEnabled(false); m_skipEngineButton->setVisible(false);
-            QTimer::singleShot(150, this, [this]() { beginInjection(); });
+            afterStep(Step::WaitEngine, 150, [this]() { beginInjection(); });
         }
     }
 
@@ -689,6 +725,7 @@ private:
     QPlainTextEdit *m_events = nullptr;
     QFile m_eventFile, m_dataFile, m_injectionFile; QTextStream m_eventStream, m_dataStream, m_injectionStream;
     QString m_eventPath, m_dataPath, m_injectionPath, m_firmware, m_readMode, m_initialConnectionDetail;
+    quint64 m_runGeneration = 0;
     quint64 m_readCount = 0, m_normalReadStart = 0; int m_dataRowsSinceFlush = 0, m_lastRpm = 0, m_injectionSampleCount = 0;
     bool m_connected = false, m_running = false, m_captureActive = false, m_partial = false, m_gotD0 = false;
     bool m_mems19Detected = false, m_reconnectMems19Detected = false, m_injectionEntered = false;

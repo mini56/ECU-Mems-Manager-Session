@@ -564,19 +564,35 @@ bool MEMSInterface::connectToECU()
             return false;
         }
         emit mems19WakeupDiagnostic(adapter.portName, detail);
-        if (cancelled())
-            return false;
-#ifdef MEMS_NATIVE_KLINE_19
-        // K-Line uses the same ECU command family but has a second (local)
-        // echo on some adapters. Keep the port opened by the slow wake-up.
-        if (!mems_init_link_kline19(&m_memsinfo, m_d0_response_buffer,
-                                     m_kline19LocalEcho))
-        {
-            emit mems19WakeupDiagnostic(adapter.portName,
-                                       QStringLiteral("kline-ecu-init-failed"));
+        if (cancelled()) {
             resetFailedTransport();
             return false;
         }
+#ifdef MEMS_NATIVE_KLINE_19
+        // K-Line uses the same ECU command family but has a second (local)
+        // echo on some adapters. Keep the port opened by the slow wake-up.
+        bool linked = false;
+        // Retry only after a confirmed ISO9141 wake-up and a failed ECU link.
+        // Restart the entire handshake on a clean port; never replay bytes in
+        // an unknown session. One retry, independent of ECU ID or firmware.
+        for (int attempt = 0; attempt < 2 && !cancelled(); ++attempt) {
+            if (attempt != 0) {
+                emit mems19WakeupDiagnostic(adapter.portName, QStringLiteral("kline-ecu-init-retry"));
+                if (!performMems19Wakeup(adapter.devicePath, &detail)) {
+                    emit mems19WakeupDiagnostic(adapter.portName, detail);
+                    return false;
+                }
+                emit mems19WakeupDiagnostic(adapter.portName, detail);
+                if (cancelled()) { resetFailedTransport(); return false; }
+            }
+            if (mems_init_link_kline19(&m_memsinfo, m_d0_response_buffer, m_kline19LocalEcho)) {
+                linked = true;
+                break;
+            }
+            emit mems19WakeupDiagnostic(adapter.portName, QStringLiteral("kline-ecu-init-failed"));
+            resetFailedTransport();
+        }
+        if (!linked) { resetFailedTransport(); return false; }
         m_connectedState.storeRelease(1);
         m_deviceName = adapter.devicePath;
         m_naSession.reset();

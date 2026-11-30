@@ -9,6 +9,8 @@
 #include <QMainWindow>
 #include <QPainter>
 #include <QPainterPath>
+#include <QPointer>
+#include <QStringList>
 #include <QRadialGradient>
 #include <QSizePolicy>
 #include <QTimer>
@@ -29,9 +31,9 @@ namespace {
 class RebuildGaugeCard : public QWidget
 {
 public:
-    RebuildGaugeCard(QObject *source,const QString &title,const QString &unit,
+    RebuildGaugeCard(QMainWindow *owner,QObject *source,const QString &title,const QString &unit,
                      qreal titleSize,QWidget *parent=nullptr)
-        : QWidget(parent),m_source(source),m_title(title),m_unit(unit),m_titleSize(titleSize)
+        : QWidget(parent),m_owner(owner),m_source(source),m_title(title),m_unit(unit),m_titleSize(titleSize)
     {
         setMinimumSize(64,88);
         setMaximumSize(QWIDGETSIZE_MAX,QWIDGETSIZE_MAX);
@@ -42,7 +44,7 @@ public:
 
     void sample()
     {
-        if(!m_source) return;
+        if(!m_source) {m_history.clear();update();return;}
         const QString unit=displayUnit();
         const QString semantic=m_source->property("sessionGaugeTitle").toString();
         if(unit!=m_historyUnit||semantic!=m_historySemantic){
@@ -58,6 +60,14 @@ public:
         while(!m_history.isEmpty() && m_history.first().first<cutoff) m_history.removeFirst();
         if(m_history.size()>600) m_history.remove(0,m_history.size()-600);
         update();
+    }
+
+    QString dataSnapshot() const {
+        const QVariant value = readingValue();
+        return QStringLiteral("%1:value=%2,offline=%3,unavailable=%4")
+            .arg(m_source ? m_source->objectName() : QStringLiteral("<missing>"))
+            .arg(value.isValid() ? value.toString() : QStringLiteral("<invalid>"))
+            .arg(offline() ? 1 : 0).arg(unavailable() ? 1 : 0);
     }
 
 protected:
@@ -328,10 +338,11 @@ protected:
     }
 
 private:
-    QObject *m_source=nullptr;
+    QPointer<QMainWindow> m_owner;
+    QPointer<QObject> m_source;
     QString m_title;
     QString m_unit,m_historyUnit,m_historySemantic;
-    bool offline() const {return !window()->property("session221DisplayConnected").toBool();}
+    bool offline() const {return !m_owner || !m_owner->property("session221DisplayConnected").toBool();}
     bool unavailable() const {return !m_source||m_source->property("session220Unavailable").toBool();}
     bool historicalCorrection() const {return !offline()&&!unavailable()&&m_source&&m_source->property("sessionCorrectionHistorical").toBool();}
     QVariant readingValue() const {
@@ -531,7 +542,9 @@ static void buildOverviewCards(QMainWindow *w,QWidget *overview)
         const qreal titleSize=GaugeHeading::sharedPointSize(w->font(),titles,164.0);
         QVector<RebuildGaugeCard*> cards;
         for(const G &g:gauges) {
-            QObject *src=w->findChild<QObject*>(QString::fromLatin1(g.name));
+            // Bind to the original gauge on the page before a shell-wide lookup.
+            QObject *src=overview->findChild<QObject*>(QString::fromLatin1(g.name));
+            if(!src) src=w->findChild<QObject*>(QString::fromLatin1(g.name));
             if(!src && QString::fromLatin1(g.name)==QStringLiteral("m_injector_time")) {
                 QWidget *injectorSource=new QWidget(overview);
                 injectorSource->setObjectName(QStringLiteral("m_injector_time"));
@@ -542,7 +555,7 @@ static void buildOverviewCards(QMainWindow *w,QWidget *overview)
                 injectorSource->hide();
                 src=injectorSource;
             }
-            RebuildGaugeCard *gaugeCard=new RebuildGaugeCard(src,I18n::text(g.titleKey),QString::fromUtf8(g.unit),titleSize,overview);
+            RebuildGaugeCard *gaugeCard=new RebuildGaugeCard(w,src,I18n::text(g.titleKey),QString::fromUtf8(g.unit),titleSize,overview);
             grid->addWidget(gaugeCard,g.row,g.col);
             cards.append(gaugeCard);
         }
@@ -570,6 +583,19 @@ void buildOverviewPage(QMainWindow *window)
     QWidget *overview = window->findChild<QWidget*>(QStringLiteral("overview_tab"));
     if (overview)
         buildOverviewCards(window, overview);
+}
+
+QString overviewDataSnapshot(QMainWindow *window)
+{
+    if (!window) return QStringLiteral("main-window-unavailable");
+    QWidget *page = window->findChild<QWidget *>(QStringLiteral("overview_tab"));
+    if (!page) return QStringLiteral("overview-page-unavailable");
+    QStringList fields;
+    for (QWidget *child : page->findChildren<QWidget *>())
+        if (auto *card = dynamic_cast<RebuildGaugeCard *>(child)) fields.append(card->dataSnapshot());
+    return QStringLiteral("display-connected=%1 cards=%2 %3")
+        .arg(window->property("session221DisplayConnected").toBool() ? 1 : 0)
+        .arg(fields.size()).arg(fields.join(QStringLiteral("; ")));
 }
 
 void fitOverviewPage(QWidget *page)
