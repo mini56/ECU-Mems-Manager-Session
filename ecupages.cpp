@@ -32,6 +32,8 @@
 #include "ecupages.h"
 #include "mems218_tests.h"
 #include "memsextendeddtc_presentation.h"
+#include "mems16na_presentation.h"
+#include "mems_partial_state.h"
 #include <qledindicator/qledindicator.h>
 
 namespace {
@@ -349,6 +351,47 @@ static void addLeftHelpLabel(QGridLayout *grid,QLabel *label,QWidget *parent,int
     grid->addWidget(label,row,col);
 }
 
+// The five group indicators are additional, read-only views of existing DTC
+// evidence. They never alter the individual fault lamps or the system state.
+static QString dtcGroupHelp(unsigned group)
+{
+    if(group<=2)return Mems16Na::dtcDocumentation(static_cast<Mems16Na::Group>(group));
+    QStringList lines;
+    if(group==3)lines<<I18n::text(29018)<<I18n::text(29240)<<I18n::text(29241);
+    if(group==4)lines<<I18n::text(29242)<<I18n::text(29243)<<I18n::text(29244);
+    if(group==5)for(int key=29245;key<=29250;++key)lines<<I18n::text(key);
+    lines<<I18n::text(29021);
+    return lines.join(QLatin1Char('\n'));
+}
+
+static void addDtcGroupBlock(QWidget *signalPanel,QGridLayout *grid)
+{
+    auto *block=new QFrame(signalPanel);
+    block->setObjectName(QStringLiteral("errorsDtcGroups"));
+    block->setFrameShape(QFrame::StyledPanel);
+    block->setMinimumWidth(180);
+    block->setMaximumWidth(340);
+    block->setSizePolicy(QSizePolicy::Preferred,QSizePolicy::Expanding);
+    auto *rows=new QGridLayout(block);
+    rows->setContentsMargins(10,4,10,4);
+    rows->setHorizontalSpacing(8);rows->setVerticalSpacing(3);
+    const int keys[]={6658,6630,6639,6642,6647};
+    for(unsigned group=1;group<=5;++group){
+        auto *led=additionalLed(block,QStringLiteral("errorsDtcGroupLed%1").arg(group));
+        led->setProperty("session261Unavailable",true);
+        auto *label=new QLabel(I18n::text(keys[group-1]),block);
+        label->setObjectName(QStringLiteral("errorsDtcGroupLabel%1").arg(group));
+        label->setToolTip(dtcGroupHelp(group)+QStringLiteral("\n")+I18n::text(29048));
+        addLed(rows,led,block,int(group)-1,0);
+        addLeftHelpLabel(rows,label,block,int(group)-1,1);
+        rows->setRowStretch(int(group)-1,1);
+    }
+    rows->setColumnStretch(1,1);
+    grid->addWidget(block,0,3,8,1);
+    grid->setColumnStretch(3,1);
+    grid->setColumnStretch(2,3);
+}
+
 static void rebuildLivePanel(QMainWindow *w,QFrame *bottom)
 {
     if(!w || !bottom) return;
@@ -434,6 +477,7 @@ static void rebuildLivePanel(QMainWindow *w,QFrame *bottom)
     addLeftHelpLabel(grid,syncLabel,signalPanel,7,2);
     // Preserve the original counter indicator and its position. A confirmed
     // alert condition is required before activating it.
+    addDtcGroupBlock(signalPanel,grid);
     sv->addLayout(grid,1);
 
     // The lower signal panel must not contain a separator below the RPM row.
@@ -935,9 +979,51 @@ static void composeInteractive(QMainWindow *window)
     layout->addWidget(notesBox,2);
 }
 
+void updateDtcGroupErrors(QMainWindow *window,bool connected,const Mems16Na::SessionEvidence *evidence)
+{
+    if(!window)return;
+    for(unsigned group=1;group<=5;++group){
+        bool fault=false,known=false;
+        QString detail=I18n::text(29048);
+        if(connected&&evidence){
+            const auto g=static_cast<Mems16Na::Group>(group);
+            if(evidence->identifiedProfile()){
+                const auto d=evidence->partialPair()
+                    ?Mems16Na::decodeDtc(evidence->identifiedProfile(),g,
+                       {evidence->extended80().data(),evidence->extended80().size()},
+                       {evidence->extended7d().data(),evidence->extended7d().size()})
+                    :evidence->dtc(g);
+                fault=d.availability==Mems16Na::Availability::Available&&d.faultBits!=0;
+                known=fault||d.noFault();
+                detail=Mems16Na::dtcText(evidence->identifiedProfile(),g,d);
+            }else if(group>=2){
+                const auto d=evidence->extendedDtc(int(group));
+                fault=d.faults!=0;
+                known=fault||(d.status==MemsExtendedDtc::Status::Decoded&&!d.indicators);
+                detail=MemsExtendedDtc::text(evidence,int(group));
+            }else{
+                // No qualified DTC1 mask for this variant: do not infer a
+                // confirmed fault or a healthy group from the raw octet.
+                if(MemsPartial::present(evidence->extended80(),14))
+                    detail=I18n::text(29002);
+            }
+        }
+        if(auto *led=window->findChild<QLedIndicator*>(QStringLiteral("errorsDtcGroupLed%1").arg(group))){
+            led->setProperty("session261Unavailable",!known);
+            led->setChecked(fault);
+            led->update();
+        }
+        if(auto *label=window->findChild<QLabel*>(QStringLiteral("errorsDtcGroupLabel%1").arg(group))){
+            const QString help=dtcGroupHelp(group)+QStringLiteral("\n")+detail;
+            if(label->toolTip()!=help)label->setToolTip(help);
+        }
+    }
+}
+
 unsigned updateAdditionalErrors(QMainWindow *window,bool connected,const Mems16Na::SessionEvidence *evidence)
 {
     if(!window)return 0;
+    updateDtcGroupErrors(window,connected,evidence);
     const char *f=evidence?evidence->firmwareName().c_str():"";
     const auto d5=evidence?evidence->extendedDtc(5):MemsExtendedDtc::Result{MemsExtendedDtc::Status::Missing,0,0,0,0};
     const auto d3=evidence?evidence->extendedDtc(3):MemsExtendedDtc::Result{MemsExtendedDtc::Status::Missing,0,0,0,0};

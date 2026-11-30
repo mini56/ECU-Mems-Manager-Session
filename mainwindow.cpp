@@ -1409,6 +1409,7 @@ void MainWindow::onDataReady()
     updateSettingsStateIndicators(this);
     updateGaugeTestAvailability(this,true,&naEvidence);
     updateAdditionalErrors(this,false,nullptr);
+    updateDtcGroupErrors(this,true,&naEvidence);
     m_prevFaultMaskValid=false;m_previousStructuredFaultsValid=false;
     for(QObject *g:{static_cast<QObject*>(m_ui->m_throttle_pos),static_cast<QObject*>(m_ui->m_idle_position),
         static_cast<QObject*>(m_ui->e_idle_error),static_cast<QObject*>(m_ui->m_short_term_correction),
