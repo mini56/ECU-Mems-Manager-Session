@@ -245,7 +245,7 @@ for name, value in required_commands.items():
     if not re.search(pattern, header):
         raise SystemExit(f"FAIL historical command changed/missing: {name}={value}")
 
-print("OK: 171 exports, three retired experimental ordinal slots, native diagnostic reads")
+print(f"OK: {len(exports)} exports, three retired experimental ordinal slots, native diagnostic reads")
 assert "mems_reset_ECU_leopold @153" in definition
 print("OK: Manager reset ECU=FA and adjustments=0F, explicit LeopoldG ECU=AF")
 assert exports[54:65] == expected_families
