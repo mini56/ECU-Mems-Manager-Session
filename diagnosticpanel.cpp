@@ -800,7 +800,7 @@ QString DiagnosticPanel::receivedSensorRange(int index) const
 {
     const auto &r=m_receivedSensors[index];
     if(!r.count)return QStringLiteral("--");
-    return QStringLiteral("%1 | %2 – %3").arg(r.last).arg(r.low).arg(r.high);
+    return I18n::text(29063).arg(QStringLiteral("%1 | %2 – %3").arg(r.last).arg(r.low).arg(r.high));
 }
 
 void DiagnosticPanel::addPassiveChecks()

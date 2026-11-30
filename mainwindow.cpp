@@ -1684,7 +1684,10 @@ void MainWindow::onDataReady()
   if (m_diagnosticPanel) m_diagnosticPanel->updateData(data,&naEvidence);
   if(naIdentified && m_diagnosticPanel)
     IaMemsService::instance()->setNaDiagnostic(naEvidence,*data,m_diagnosticPanel->naDiagnosticReport());
-  else IaMemsService::instance()->clearNaDiagnostic();
+  else {
+    IaMemsService::instance()->clearNaDiagnostic();
+    if(m_diagnosticPanel)IaMemsService::instance()->setOrdinaryDiagnosticReport(m_diagnosticPanel->receivedDiagnosticReport());
+  }
   int corrected_iac = (data->iac_position > IAC_MAXIMUM) ? IAC_MAXIMUM : data->iac_position;
   const double ignitionAdvanceDeg = static_cast<double>(data->ignition_advance) * 0.5 - 24.0;
   const double ignitionAdjustmentDeg = (static_cast<int>(data->ignition_advance2) - 48) * 0.5;

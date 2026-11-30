@@ -466,6 +466,7 @@ void IaMemsService::setConnected(bool connected)
         return;
     m_connected = connected;
     m_injectionActive=false;
+    m_ordinaryReport.clear();m_ordinaryReportAt=0;
     if(!connected)clearNaDiagnostic();
     else {
         // A new transport session must not reuse the preceding ECU's samples.
@@ -490,8 +491,15 @@ void IaMemsService::setContext(const ExpertContext &context)
     emit statusChanged();
 }
 
+void IaMemsService::setOrdinaryDiagnosticReport(const QString &report)
+{
+    m_ordinaryReport=report;
+    m_ordinaryReportAt=report.isEmpty()?0:QDateTime::currentMSecsSinceEpoch();
+}
+
 void IaMemsService::clearNaDiagnostic()
 {
+    m_ordinaryReport.clear();m_ordinaryReportAt=0;
     if(!m_naEvidence.identifiedProfile())return;
     m_naEvidence.reset();
     m_naReport.clear();
@@ -506,6 +514,7 @@ void IaMemsService::clearNaDiagnostic()
 
 void IaMemsService::setNaDiagnostic(const Mems16Na::SessionEvidence &na,const mems_data &data,const QString &report)
 {
+    m_ordinaryReport.clear();m_ordinaryReportAt=0;
     const auto *profile=na.identifiedProfile();
     if(!profile){clearNaDiagnostic();return;}
     const bool changed=m_naEvidence.identifiedProfile()!=profile || m_naEvidence.identity()!=na.identity();
@@ -731,6 +740,17 @@ QString IaMemsService::structuredAnswer(const QString &question) const
             (intent==Intent::Advance&&(key==QStringLiteral("ignition_advance_deg")||key==QStringLiteral("ignition_adjustment_deg")))||
             (intent==Intent::Idle&&(key.startsWith(QStringLiteral("idle_"))||key=="rpm_error"));
         if(selected)append(field);
+    }
+    if(history||intent==Intent::None||intent==Intent::EngineState){
+        for(auto it=m_structuredValues.cbegin();it!=m_structuredValues.cend();++it){
+            if(it.key().startsWith(QLatin1Char('_'))||!it.key().endsWith(QStringLiteral("_raw"),Qt::CaseInsensitive))continue;
+            bool listed=false;for(const auto &field:fields)if(it.key()==QString::fromLatin1(field.key)){listed=true;break;}
+            if(listed)continue;
+            const qint64 ms=MemsStructuredSample::receivedAt(m_structuredValues,it.key());
+            const QString fieldStamp=ms>0?QDateTime::fromMSecsSinceEpoch(ms).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss")):I18n::text(29048);
+            lines<<it.key()+QStringLiteral(" : ")+it.value().toString()+QStringLiteral(" — ")+
+                IaResponseLogic::availabilityPrefix(m_connected&&MemsStructuredSample::fresh(ms,now),fieldStamp);
+        }
     }
     if(intent==Intent::Diagnostic&&!m_structuredReport.isEmpty())return heading+QStringLiteral("\n")+m_structuredReport;
     if(lines.size()==1)lines<<I18n::text(29000);
@@ -980,9 +1000,12 @@ QString IaMemsService::groundingFor(const QString &question)
     if (intent == IaResponseLogic::Intent::EngineState)
         return IaResponseLogic::engineStateAnswer(m_history.isEmpty() ? QHash<QString, double>() : m_history.constLast().values,
                                                   fresh);
-    if (intent == IaResponseLogic::Intent::Diagnostic)
+    if (intent == IaResponseLogic::Intent::Diagnostic){
+        if(m_connected&&!m_ordinaryReport.isEmpty()&&MemsStructuredSample::fresh(m_ordinaryReportAt,QDateTime::currentMSecsSinceEpoch()))
+            return m_ordinaryReport;
         return IaResponseLogic::diagnosticAnswer(m_history.isEmpty() ? QHash<QString, double>() : m_history.constLast().values,
                                                  fresh);
+    }
     if (intent != IaResponseLogic::Intent::None)
         return IaResponseLogic::metricAnswer(intent,
                                              m_history.isEmpty() ? QHash<QString, double>() : m_history.constLast().values,
