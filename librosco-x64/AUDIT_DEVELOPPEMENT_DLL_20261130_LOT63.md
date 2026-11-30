@@ -1,0 +1,7 @@
+# Lot 63 — essai réel de sortie Lucas 5AS (S07)
+
+Source : Session 298 143e12f23c5ff203303914676ab8a838b909b18b, lucas5asreader.h lignes 113–138 et lucas5as_codec.c. Ajout de mems_manager_lucas5as_pulse_output @168 : trois sorties documentées (klaxon, LED, feux de détresse), commande de début puis arrêt systématique après toute tentative, attente nominale 900 ms, annulation par callback, rapport de chaque émission. Une écriture incomplète ou échouée invalide la session ; l'arrêt n'est jamais présenté comme confirmé par l'ECU. Protection contre réentrée pendant callback, propriété exclusive de session requise. Pas de modification des procédures de connexion ni de commande de programmation, apprentissage ou EEPROM.
+
+Test local réellement exécuté : GCC et Clang C11 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -fno-pie -no-pie, LUCAS5AS_OUTPUT 81896/81896 chacun, aucun diagnostic ASan/UBSan. Banc /tmp/dll63, module exact, types et transport simulés et fonction de sélection des paires recopiée du codec existant. Tests des 258 indices, des 48 scénarios d'écriture, de chaque milliseconde d'annulation et de la réentrée dans pulse. La compilation du module complet et les gardes read/close intégrés au fichier session restent à vérifier sous Windows. Blobs locaux : ef5fe3d43938f51aa4e2d859bb2320c4ac544261, 502b2b1226218617219ebd00943a6b6de3ed5202, 8e280c78c5691f77c467ac9d88998610a3e1638a. Aucun essai physique.
+
+165 exports actifs déclarés, les 164 précédents et les 54 Manager identiques. 28 CTests déclarés. Aucun run ni changement Manager.

@@ -169,3 +169,4 @@ EXPORTS
     mems_manager_injection_calculate_sample @165
     mems_manager_injection_acquire_sample @166
     mems_manager_injection_acquire_series @167
+    mems_manager_lucas5as_pulse_output @168

@@ -1,0 +1,12 @@
+#ifndef MEMS_MANAGER_LUCAS5AS_INTERNAL_H
+#define MEMS_MANAGER_LUCAS5AS_INTERNAL_H
+#include "lucas5as.h"
+/* Owner-thread-only. Busy protects synchronous callbacks from reentry. */
+struct mems_manager_lucas5as_session {
+    HANDLE serial;
+    uint8_t initial_packet[MEMS_MANAGER_LUCAS5AS_MAX_PACKET];
+    size_t initial_length;
+    bool connected;
+    bool busy;
+};
+#endif

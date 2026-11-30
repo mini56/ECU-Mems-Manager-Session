@@ -1,4 +1,4 @@
-#include "lucas5as.h"
+#include "lucas5as_internal.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -12,12 +12,6 @@
  * Real ECU verification is outstanding; return connected only after a
  * physical 55 83 76 wake AND a complete documented 83 response.
  */
-struct mems_manager_lucas5as_session {
-    HANDLE serial;
-    uint8_t initial_packet[MEMS_MANAGER_LUCAS5AS_MAX_PACKET];
-    size_t initial_length;
-    bool connected;
-};
 
 static bool serial_usable(HANDLE handle)
 {
@@ -209,7 +203,7 @@ bool mems_manager_lucas5as_initial_status(
     const mems_manager_lucas5as_session *session,
     uint8_t *frame, size_t capacity, size_t *written)
 {
-    if (!session || !session->connected || !frame || !written ||
+    if (!session || session->busy || !session->connected || !frame || !written ||
         !session->initial_length || capacity < session->initial_length)
         return false;
     memcpy(frame, session->initial_packet, session->initial_length);
@@ -221,7 +215,7 @@ bool mems_manager_lucas5as_read_status(
     mems_manager_lucas5as_session *session,
     uint8_t *frame, size_t capacity, size_t *written)
 {
-    if (!session || !session->connected)
+    if (!session || session->busy || !session->connected)
         return false;
     return request_status(session, frame, capacity, written);
 }
@@ -229,7 +223,7 @@ bool mems_manager_lucas5as_read_status(
 void mems_manager_lucas5as_close(
     mems_manager_lucas5as_session *session)
 {
-    if (!session)
+    if (!session || session->busy)
         return;
     session->connected = false;
     if (serial_usable(session->serial)) {

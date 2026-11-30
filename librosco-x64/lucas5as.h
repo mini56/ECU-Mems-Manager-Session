@@ -82,6 +82,20 @@ ROSCO_API bool mems_manager_lucas5as_read_status(
 ROSCO_API void mems_manager_lucas5as_close(
     mems_manager_lucas5as_session *session);
 
+/* Explicit stationary-vehicle output test, 900 ms nominal hold.
+ * Only horn 8, LED 9 and hazards 13. Owner-thread-only session.
+ * Callback is synchronous; read, pulse and close on this session are
+ * refused during the callback (retry close after return).
+ * True means both bytes transmitted and not cancelled, NOT ECU acceptance
+ * or physical motion. Any failed write invalidates the session.
+ * Report unchanged on invalid arguments. */
+typedef bool (*mems_manager_lucas5as_cancel_fn)(void*);
+typedef struct mems_manager_lucas5as_pulse_result {
+    uint8_t start_attempted,start_sent,stop_attempted,stop_sent,cancelled;
+} mems_manager_lucas5as_pulse_result;
+ROSCO_API bool mems_manager_lucas5as_pulse_output(mems_manager_lucas5as_session* s,int output,
+    mems_manager_lucas5as_cancel_fn cancel,void* user,mems_manager_lucas5as_pulse_result* report);
+
 #ifdef __cplusplus
 }
 #endif
