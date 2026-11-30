@@ -118,10 +118,20 @@ bool verifySettingsLayout(MainWindow &window)
                         QStringLiteral("Settings blocks not centered/symmetric"));
                 require(settings->rect().contains(a)&&settings->rect().contains(b)&&settings->rect().contains(c),
                         QStringLiteral("Settings block clipped"));
+                auto verifyHelpBubble=[&](QLabel *label,const QString &name){
+                    auto *bubble=label?label->findChild<QLabel*>(QStringLiteral("_ecuHelpBubble"),Qt::FindDirectChildrenOnly):nullptr;
+                    require(label&&!label->toolTip().trimmed().isEmpty()&&bubble&&bubble->isVisibleTo(&window)&&label->rect().contains(bubble->geometry())&&bubble->geometry().left()>=label->contentsRect().right(),
+                            QStringLiteral("Settings help bubble missing or overlapping text: ")+name);
+                };
+                for(const char *name:{"settingsIdleContactLabel","settingsClosedLoopLabel"}){
+                    auto *label=left->findChild<QLabel*>(QString::fromLatin1(name));
+                    verifyHelpBubble(label,QString::fromLatin1(name));
+                }
                 for(const char *name:{"emi_shorttermftrim","emi_idledecay","emi_rpm","emi_ignadvance"}){
                     auto *label=middle->findChild<QLabel*>(QString::fromLatin1(name));
                     require(label&&label->isVisibleTo(&window)&&!label->wordWrap()&&!label->text().contains(QLatin1Char('\n'))&&b.contains(rect(label)),QStringLiteral("Settings adjustment label not on one line: ")+QString::fromLatin1(name));
                     if(label)require(label->fontMetrics().horizontalAdvance(label->text())+2*label->margin()<=label->contentsRect().width(),QStringLiteral("Settings adjustment label clipped: ")+QString::fromLatin1(name));
+                    verifyHelpBubble(label,QString::fromLatin1(name));
                 }
                 for(const char *name:{"m_fuel_trim_plusButton","m_fuel_trim_minusButton",
                                       "m_idle_decay_plusButton","m_idle_decay_minusButton",

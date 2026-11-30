@@ -511,7 +511,10 @@ static void rebuildAdjustArea(QWidget *page,QFrame *adjust)
 
     for(int row=0;row<4;row++) {
         if(rows[row].label) {
-            rows[row].label->setProperty("helpBubbleNoIcon",true);
+            // Keep the shared help bubble immediately before the adjustment button.
+            rows[row].label->setProperty("helpBubbleNoIcon",false);
+            const QMargins margins=rows[row].label->contentsMargins();
+            rows[row].label->setContentsMargins(margins.left(),margins.top(),qMax(30,margins.right()),margins.bottom());
             rows[row].label->setParent(form);
             rows[row].label->setWordWrap(false);
             rows[row].label->setMinimumWidth(210);
@@ -658,7 +661,7 @@ static void fitSettingsControlText(QWidget *page,QFrame *adjust)
             for(int row=0;row<4;++row){
                 if(auto *item=grid->itemAtPosition(row,0))
                     if(auto *label=qobject_cast<QLabel*>(item->widget()))
-                        fitSingleLineControl(label,label->text(),207);
+                        fitSingleLineControl(label,label->text(),207-label->contentsMargins().right());
                 for(int col:{1,4})
                     if(auto *item=grid->itemAtPosition(row,col))
                         if(auto *button=qobject_cast<QPushButton*>(item->widget()))
@@ -746,7 +749,7 @@ static void compactAdjustForm(QWidget *page,QFrame *adjust)
             lcd->setMaximumHeight(32);
         }
 
-        const QList<QLabel*> labels=form->findChildren<QLabel*>();
+        const QList<QLabel*> labels=form->findChildren<QLabel*>(QString(),Qt::FindDirectChildrenOnly);
         for(QLabel *label:labels) {
             label->setMinimumHeight(30);
             label->setMaximumHeight(42);
@@ -965,6 +968,10 @@ static void buildSettingsScaffold(QMainWindow *window)
     QFrame *states=settingsScaffoldCard(page,QStringLiteral("settingsStates"),I18n::text(7134));
     QGridLayout *sg=new QGridLayout;sg->setHorizontalSpacing(8);sg->setVerticalSpacing(5);
     QLabel *idleTxt=new QLabel(I18n::text(2015),states);QLabel *loopTxt=new QLabel(I18n::text(2014),states);
+    idleTxt->setObjectName(QStringLiteral("settingsIdleContactLabel"));
+    idleTxt->setToolTip(I18n::text(6693));
+    loopTxt->setObjectName(QStringLiteral("settingsClosedLoopLabel"));
+    loopTxt->setToolTip(I18n::text(6704));
     for(QLabel *label:{idleTxt,loopTxt}){label->setWordWrap(true);label->setMinimumWidth(1);label->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Preferred);}
     for(QWidget *led:{idleLed,loopLed})if(led){led->setProperty("session261Unavailable",true);led->setAttribute(Qt::WA_TransparentForMouseEvents,true);led->setFocusPolicy(Qt::NoFocus);}
     if(idleLed){idleLed->setParent(states);idleLed->setFixedSize(26,26);idleLed->show();sg->addWidget(idleLed,0,0);}sg->addWidget(idleTxt,0,1);
