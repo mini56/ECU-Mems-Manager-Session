@@ -209,7 +209,7 @@ bool Logger::openSegment(const Mems16Na::SessionEvidence &na)
                           "7dx1C_uk16,"
                           "7dx1D_uk17,"
                           "7dx1E_uk18,"
-                          "7dx1F_uk19";
+                          "7dx1F_uk19,frame80_raw,frame7d_raw";
   // Preserve explicit append only for a compatible legacy log.
   // An unknown identity, different ECU, schema or incomplete last row
   // requires a new segment rather than modifying the previous recording.
@@ -329,12 +329,12 @@ bool Logger::logData(const mems_data *data,const Mems16Na::SessionEvidence &na)
     const auto fields=Mems16Na::LogV2::fields(na,now.toOffsetFromUtc(now.offsetFromUtc()).toString(Qt::ISODateWithMs).toStdString());
     m_logFileStream<<now.toString(QStringLiteral("hh:mm:ss.zzz"))
       <<QString::fromStdString(Mems16Na::LogV2::csv(fields,false))<<endl;
-  } else writeLegacyRow(data,now.toString(QStringLiteral("hh:mm:ss")));
+  } else writeLegacyRow(data,now.toString(QStringLiteral("hh:mm:ss")),na);
   if(m_logFileStream.status()!=QTextStream::Ok||!m_logFile.flush()) {closeLog();return false;}
   return true;
 }
 
-void Logger::writeLegacyRow(const mems_data *data,const QString &timestamp)
+void Logger::writeLegacyRow(const mems_data *data,const QString &timestamp,const Mems16Na::SessionEvidence &evidence)
 {
   if (m_logFile.isOpen() && (m_logFileStream.status() == QTextStream::Ok))
       {
@@ -400,9 +400,10 @@ void Logger::writeLegacyRow(const mems_data *data,const QString &timestamp)
       data->uk16<< "," <<
       data->uk1A<< "," <<
       data->uk1B<< "," <<
-      data->uk1C<</*  "," <<
-	  data->dtc0<< "," <<
-	  data->dtc1<< */ endl;
+      data->uk1C;
+       const auto &a=evidence.extended80(),&b=evidence.extended7d();
+       m_logFileStream<<","<<QString::fromStdString(Mems16Na::LogV2::hex(a.data(),a.size()))
+                      <<","<<QString::fromStdString(Mems16Na::LogV2::hex(b.data(),b.size()))<<endl;
     }
 }
 /**

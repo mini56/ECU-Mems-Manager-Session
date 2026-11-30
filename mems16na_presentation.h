@@ -31,51 +31,48 @@ inline QString maskText(unsigned mask) {
 inline QString describe(Circuit c,unsigned) {
     return I18n::text(circuitKey(c));
 }
-inline QString dtcHelp(const Profile *p,Group g) {
-    if(!p)return I18n::text(29002);
-    const auto d=definition(p,g);
-    if(d.constant)return I18n::text(29001);
-    QStringList names;
-    bool auxiliary=false;
-    for(unsigned mask=1;mask<=128;mask<<=1)
-        if((d.faultMask|d.stateMask)&mask){
-            const auto c=circuit(p,g,mask);
-            names<<describe(c,mask);
-            auxiliary|=c==Circuit::AuxiliaryPtc;
-        }
-    names.removeDuplicates();
-    names.sort(Qt::CaseInsensitive);
-    if(auxiliary)names<<I18n::text(29020);
-    names<<I18n::text(29021);
-    return names.join(QLatin1Char('\n'));
-}
-// A reference is not a selected ECU profile. List all documented circuits,
-// without exposing the mapping or the order of its underlying fields.
-inline QString dtcDocumentation(Group g) {
-    QStringList lines{I18n::text(29074)};
-    std::size_t n=0;const auto *profiles=catalog(n);
-    if(n&&definition(profiles,g).constant) {
-        lines<<I18n::text(29075);
-        return lines.join(QLatin1Char('\n'));
+inline QString dtcDocumentation(Group g)
+{
+    // One complete cross-family reference, independent of the connected ECU.
+    // Include both the original 24 fault indicators and the extended catalog.
+    QStringList lines;
+    auto append=[&](int key){
+        QString name=I18n::text(key).trimmed();
+        // Historical fault labels have a two-digit row prefix; the group
+        // reference lists circuit names rather than UI row numbers.
+        if(((key>=3003&&key<=3026)||key==29253)&&name.size()>=4&&name.at(2)==QLatin1Char(' ')&&name.at(3)==QLatin1Char('-'))
+            name=name.mid(4).trimmed();
+        if(!name.isEmpty()&&!lines.contains(name))lines<<name;
+    };
+    switch(static_cast<unsigned>(g)){
+    case 0:
+        for(int key:{29006,29007,29253,3006,3007,29008,3009})append(key);
+        break;
+    case 1:
+        for(int key:{3011,29009,29010,29011,29012,29013,29014,29015,3017,29016})append(key);
+        break;
+    case 2:
+        for(int key:{2972401,2972402,29017,3022,29018,29251,29252,3025,29019})append(key);
+        break;
+    case 3:
+        for(int key:{29018,29240,29241})append(key);
+        break;
+    case 4:
+        for(int key:{29242,29243,29244})append(key);
+        break;
+    case 5:
+        for(int key=29245;key<=29250;++key)append(key);
+        break;
+    case 6:append(5063);append(29004);break;
+    default:break;
     }
-    QStringList names;
-    bool auxiliary=false;
-    for(std::size_t i=0;i<n;++i){
-        const auto def=definition(&profiles[i],g);
-        for(unsigned mask=1;mask<=128;mask<<=1){
-            if(!((def.faultMask|def.stateMask)&mask))continue;
-            const auto c=circuit(&profiles[i],g,mask);
-            names<<describe(c,mask);
-            auxiliary|=c==Circuit::AuxiliaryPtc;
-        }
-    }
-    names.removeDuplicates();
-    names.sort(Qt::CaseInsensitive);
-    lines<<names;
-    if(auxiliary)lines<<I18n::text(29020);
     lines<<I18n::text(29021);
     return lines.join(QLatin1Char('\n'));
 }
+
+// The live interpretation is supplied separately by dtcText(). The help is
+// the same cross-family reference even when an ECU is identified.
+inline QString dtcHelp(const Profile *,Group g) { return dtcDocumentation(g); }
 inline bool documentedUnusedDtc(Group g) {
     std::size_t n=0;const auto *profiles=catalog(n);
     if(!n)return false;

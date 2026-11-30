@@ -533,7 +533,7 @@ void AnalysisTab::parseCsv(const QString &path)
             }
             // Preserve the original text for the table/export, but never
             // interpret packet hex or epoch metadata as a measured quantity.
-            if(structured&&!MemsStructuredSample::plotColumn(originalNames.at(col).toStdString()))numericOk=false;
+            if(!MemsStructuredSample::plotColumn(originalNames.at(col).toStdString()))numericOk=false;
             values[col].append(numericOk&&qIsFinite(numeric)?numeric:std::numeric_limits<double>::quiet_NaN());
         }
         ++lines;

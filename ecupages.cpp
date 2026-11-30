@@ -356,40 +356,7 @@ static void addLeftHelpLabel(QGridLayout *grid,QLabel *label,QWidget *parent,int
 // Six permanent group indicators: received byte and existing fault interpretation.
 static QString dtcGroupHelp(unsigned group)
 {
-    // One complete cross-family reference, independent of the connected ECU.
-    // Include both the original 24 fault indicators and the extended catalog.
-    QStringList lines;
-    auto append=[&](int key){
-        QString name=I18n::text(key).trimmed();
-        // Historical fault labels have a two-digit row prefix; the group
-        // reference lists circuit names rather than UI row numbers.
-        if(key>=3003&&key<=3026&&name.size()>=4&&name.at(2)==QLatin1Char(' ')&&name.at(3)==QLatin1Char('-'))
-            name=name.mid(4).trimmed();
-        if(!name.isEmpty()&&!lines.contains(name))lines<<name;
-    };
-    switch(group){
-    case 0:
-        for(int key:{29006,29007,29253,3006,3007,29008,3009})append(key);
-        break;
-    case 1:
-        for(int key:{3011,29009,29010,29011,29012,29013,29014,29015,3017,29016})append(key);
-        break;
-    case 2:
-        for(int key:{2972401,2972402,29017,3022,29018,29251,29252,3025,29019})append(key);
-        break;
-    case 3:
-        for(int key:{29018,29240,29241})append(key);
-        break;
-    case 4:
-        for(int key:{29242,29243,29244})append(key);
-        break;
-    case 5:
-        for(int key=29245;key<=29250;++key)append(key);
-        break;
-    default:break;
-    }
-    lines<<I18n::text(29021);
-    return lines.join(QLatin1Char('\n'));
+    return Mems16Na::dtcDocumentation(static_cast<Mems16Na::Group>(group));
 }
 
 static void addDtcGroupBlock(QWidget *signalPanel,QGridLayout *grid)
