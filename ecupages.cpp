@@ -1010,10 +1010,11 @@ static void composeInteractive(QMainWindow *window)
     layout->addWidget(notesBox,2);
 }
 
-void updateDtcGroupErrors(QMainWindow *window,bool connected,const Mems16Na::SessionEvidence *evidence,int legacy0,int legacy1,int legacy2)
+void updateDtcGroupErrors(QMainWindow *window,bool connected,const Mems16Na::SessionEvidence *evidence,int legacy0,int legacy1,int legacy2,int raw0,int raw1,int raw2)
 {
     if(!window)return;
     const int legacy[]={legacy0,legacy1,legacy2};
+    const int rawLegacy[]={raw0,raw1,raw2};
     const int keys[]={5161,5165,5022,5056,5067,5082};
     for(unsigned group=0;group<=5;++group){
         bool fault=false,known=false;
@@ -1046,7 +1047,7 @@ void updateDtcGroupErrors(QMainWindow *window,bool connected,const Mems16Na::Ses
             // Reuse the complete legacy path's existing individual fault masks.
             if(!evidence->identifiedProfile()&&group<3&&legacy[group]>=0){
                 fault=legacy[group]!=0;known=true;
-                if(raw<0)raw=legacy[group];
+                if(raw<0)raw=rawLegacy[group];
             }
         }
         if(auto *led=window->findChild<QLedIndicator*>(QStringLiteral("errorsDtcGroupLed%1").arg(group))){
@@ -1069,68 +1070,78 @@ void updateErrorDetails(QMainWindow *window,bool connected,const Mems16Na::Sessi
     if(auto *list=window->findChild<QPlainTextEdit*>(QStringLiteral("errorsStructuredFaultList"))){
         if(!connected||s){list->clear();list->hide();}
     }
+    const QString missing=QStringLiteral("--");
+    QString values[12],helps[12];int titles[12]={};
+    bool lampKnown[2]={},lampFault[2]={};
+    for(auto &value:values)value=missing;
     auto set=[&](int i,const QString &value,const QString &help=QString(),int key=0){
-        if(auto *label=window->findChild<QLabel*>(QStringLiteral("errorsDetail%1").arg(i))){
-            const QString title=I18n::text(key?key:kErrorDetailKeys[i]);
-            const QString shown=title+QStringLiteral(" : ")+value;
-            if(label->text()!=shown)label->setText(shown);
-            const QString tip=title+QStringLiteral("\n")+(help.isEmpty()?I18n::text(29048):help);
-            if(label->toolTip()!=tip)label->setToolTip(tip);
-        }
+        values[i]=value;helps[i]=help;titles[i]=key;
     };
     auto lamp=[&](int i,bool known,bool fault){
+        lampKnown[i-3]=known;lampFault[i-3]=fault;
+    };
+    if(connected&&s){
+        const auto &a=s->extended80(),&b=s->extended7d();
+        const auto f=s->firmwareName().c_str();
+        auto raw=[&](const std::vector<std::uint8_t> &p,unsigned offset){
+            return MemsPartial::present(p,offset)?QString::number(p[offset]):missing;
+        };
+        set(0,raw(b,16),MemsExtendedDtc::text(s,6));
+        const auto d3=s->extendedDtc(3),d4=s->extendedDtc(4);
+        if(MemsExtendedDtc::turbo(f)&&d3.status!=MemsExtendedDtc::Status::Missing&&d3.raw!=255)
+            set(1,QString::number(int(bool(d3.raw&2))),MemsExtendedDtc::text(s,3));
+        if(MemsExtendedDtc::da19(f)&&d4.status!=MemsExtendedDtc::Status::Missing&&d4.raw!=255)
+            set(2,QString::number(int(bool(d4.raw&0x40))),MemsExtendedDtc::text(s,4));
+        if(MemsExtendedDtc::turbo(f)&&d4.status!=MemsExtendedDtc::Status::Missing&&d4.raw!=255){
+            for(int i=3;i<=4;++i){
+                const bool fault=(d4.faults&(1u<<(i-3)))!=0;
+                const bool known=fault||d4.status==MemsExtendedDtc::Status::Decoded;
+                lamp(i,known,fault);
+                set(i,known?QString::number(int(fault)):missing,MemsExtendedDtc::text(s,4));
+            }
+        }
+        set(5,raw(a,10),I18n::text(5149)+QStringLiteral(" (80/0A)"));
+        set(6,raw(b,10),I18n::text(5040)+QStringLiteral(" (7D/0A)"));
+        set(7,raw(a,12),I18n::text(29045));
+        set(8,raw(a,11),I18n::text(29045));
+        set(9,raw(a,27),I18n::text(29045));
+        if(s->identifiedProfile()){
+            const auto m=s->measurements();
+            using namespace Mems16Na;
+            if(m.ac.availability==Availability::Available)set(7,state(m.ac,29036,29037),I18n::text(29045));
+            if(m.pn.availability==Availability::Available)set(8,m.pn.calculated?QStringLiteral("P/N"):I18n::text(29035),I18n::text(29045));
+            if(m.ignitionOff.availability==Availability::Available)set(9,state(m.ignitionOff,29038,29039),I18n::text(29045));
+        }else if(Mems220::profile19(*s)){
+            const auto m=Mems220::decode(*s);
+            if(m.pair){
+                if(m.ac.availability==Mems16Na::Availability::Available)set(7,Mems220::inputState(m.ac),I18n::text(2972307),2972302);
+                if(m.dn.availability==Mems16Na::Availability::Available)set(8,Mems220::inputState(m.dn),I18n::text(2972307),2972301);
+                if(m.ignition80.availability==Mems16Na::Availability::Available)set(9,Mems220::inputState(m.ignition80),I18n::text(2972307),2972303);
+            }
+        }
+        const bool q=s->coolantFaultMappingQualified();
+        const bool history=s->coolantFaultObserved();
+        set(10,s->coolantFaultSeenAt()?QDateTime::fromMSecsSinceEpoch(s->coolantFaultSeenAt()).toString(QStringLiteral("hh:mm:ss")):
+            history?QStringLiteral("0"):missing,I18n::text(q?2972902:2974103),q?2972901:2974101);
+        set(11,s->coolantFaultAtFirstSample()?I18n::text(2972904):history?QStringLiteral("0"):missing,
+            I18n::text(q?2972905:2974103),q?2972903:2974102);
+    }
+    for(int i=0;i<12;++i){
+        if(auto *label=window->findChild<QLabel*>(QStringLiteral("errorsDetail%1").arg(i))){
+            const QString title=i==0?QStringLiteral("7D/10 — ")+I18n::text(kErrorDetailKeys[i]):I18n::text(titles[i]?titles[i]:kErrorDetailKeys[i]);
+            const QString shown=title+QStringLiteral(" : ")+values[i];
+            if(label->text()!=shown)label->setText(shown);
+            const QString tip=title+QStringLiteral("\n")+(helps[i].isEmpty()?I18n::text(29048):helps[i]);
+            if(label->toolTip()!=tip)label->setToolTip(tip);
+        }
+    }
+    for(int i=3;i<=4;++i){
         if(auto *led=window->findChild<QLedIndicator*>(QStringLiteral("errorsDetailLed%1").arg(i))){
-            led->setProperty("session261Unavailable",!known);led->setChecked(known&&fault);led->update();
-        }
-    };
-    const QString missing=QStringLiteral("--");
-    for(int i=0;i<12;++i)set(i,missing);
-    lamp(3,false,false);lamp(4,false,false);
-    if(!connected||!s)return;
-    const auto &a=s->extended80(),&b=s->extended7d();
-    const auto f=s->firmwareName().c_str();
-    auto raw=[&](const std::vector<std::uint8_t> &p,unsigned offset){
-        return MemsPartial::present(p,offset)?QString::number(p[offset]):missing;
-    };
-    set(0,raw(b,16),MemsExtendedDtc::text(s,6));
-    const auto d3=s->extendedDtc(3),d4=s->extendedDtc(4);
-    if(MemsExtendedDtc::turbo(f)&&d3.status!=MemsExtendedDtc::Status::Missing&&d3.raw!=255)
-        set(1,QString::number(int(bool(d3.raw&2))),MemsExtendedDtc::text(s,3));
-    if(MemsExtendedDtc::da19(f)&&d4.status!=MemsExtendedDtc::Status::Missing&&d4.raw!=255)
-        set(2,QString::number(int(bool(d4.raw&0x40))),MemsExtendedDtc::text(s,4));
-    if(MemsExtendedDtc::turbo(f)&&d4.status!=MemsExtendedDtc::Status::Missing&&d4.raw!=255){
-        for(int i=3;i<=4;++i){
-            const bool fault=(d4.faults&(1u<<(i-3)))!=0;
-            const bool known=fault||d4.status==MemsExtendedDtc::Status::Decoded;
-            lamp(i,known,fault);
-            set(i,known?QString::number(int(fault)):missing,MemsExtendedDtc::text(s,4));
+            const bool known=lampKnown[i-3],fault=known&&lampFault[i-3];
+            if(led->property("session261Unavailable").toBool()!=!known){led->setProperty("session261Unavailable",!known);led->update();}
+            if(led->isChecked()!=fault)led->setChecked(fault);
         }
     }
-    set(5,raw(a,10),I18n::text(5149)+QStringLiteral(" (80/0A)"));
-    set(6,raw(b,10),I18n::text(5040)+QStringLiteral(" (7D/0A)"));
-    set(7,raw(a,12),I18n::text(29045));
-    set(8,raw(a,11),I18n::text(29045));
-    set(9,raw(a,27),I18n::text(29045));
-    if(s->identifiedProfile()){
-        const auto m=s->measurements();
-        using namespace Mems16Na;
-        if(m.ac.availability==Availability::Available)set(7,state(m.ac,29036,29037),I18n::text(29045));
-        if(m.pn.availability==Availability::Available)set(8,m.pn.calculated?QStringLiteral("P/N"):I18n::text(29035),I18n::text(29045));
-        if(m.ignitionOff.availability==Availability::Available)set(9,state(m.ignitionOff,29038,29039),I18n::text(29045));
-    }else if(Mems220::profile19(*s)){
-        const auto m=Mems220::decode(*s);
-        if(m.pair){
-            if(m.ac.availability==Mems16Na::Availability::Available)set(7,Mems220::inputState(m.ac),I18n::text(2972307),2972302);
-            if(m.dn.availability==Mems16Na::Availability::Available)set(8,Mems220::inputState(m.dn),I18n::text(2972307),2972301);
-            if(m.ignition80.availability==Mems16Na::Availability::Available)set(9,Mems220::inputState(m.ignition80),I18n::text(2972307),2972303);
-        }
-    }
-    const bool q=s->coolantFaultMappingQualified();
-    const bool history=MemsPartial::present(a,13)||s->coolantFaultSeenAt()||s->coolantFaultAtFirstSample();
-    set(10,s->coolantFaultSeenAt()?QDateTime::fromMSecsSinceEpoch(s->coolantFaultSeenAt()).toString(QStringLiteral("hh:mm:ss")):
-        history?I18n::text(29039):missing,I18n::text(q?2972902:2974103),q?2972901:2974101);
-    set(11,s->coolantFaultAtFirstSample()?I18n::text(2972904):history?I18n::text(29039):missing,
-        I18n::text(q?2972905:2974103),q?2972903:2974102);
 }
 
 void updateErrorStructuredFaults(QMainWindow *window,const QString &family,const QStringList &faults,bool received,bool complete)
@@ -1147,10 +1158,10 @@ void updateErrorStructuredFaults(QMainWindow *window,const QString &family,const
     }
 }
 
-unsigned updateAdditionalErrors(QMainWindow *window,bool connected,const Mems16Na::SessionEvidence *evidence)
+unsigned updateAdditionalErrors(QMainWindow *window,bool connected,const Mems16Na::SessionEvidence *evidence,int legacy0,int legacy1,int legacy2,int raw0,int raw1,int raw2)
 {
     if(!window)return 0;
-    updateDtcGroupErrors(window,connected,evidence);
+    updateDtcGroupErrors(window,connected,evidence,legacy0,legacy1,legacy2,raw0,raw1,raw2);
     updateErrorDetails(window,connected,evidence);
     const char *f=evidence?evidence->firmwareName().c_str():"";
     const auto d5=evidence?evidence->extendedDtc(5):MemsExtendedDtc::Result{MemsExtendedDtc::Status::Missing,0,0,0,0};
