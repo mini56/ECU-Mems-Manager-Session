@@ -173,6 +173,7 @@ static BOOL WINAPI MockWriteFile(HANDLE h,LPCVOID src,DWORD count,LPDWORD sent,
 #define ReadFile MockReadFile
 #define WriteFile MockWriteFile
 #include "lucas5as_session.c"
+#include "lucas5as_learning.c"
 #undef CreateFileA
 #undef CloseHandle
 #undef GetCommState
@@ -256,6 +257,17 @@ int main(void)
     CHECK(!mems_manager_lucas5as_open_normal(NULL,&session));
     CHECK(!mems_manager_lucas5as_open_normal("COM99",NULL));
 
+    /* Learning is a host transmission state, not an ECU acknowledgement. */
+    reset_fake();
+    CHECK(mems_manager_lucas5as_open_normal("COM99",&session));
+    CHECK(mems_manager_lucas5as_start_fob_learning(session));
+    CHECK(!mems_manager_lucas5as_read_status(session,packet,sizeof(packet),&got));
+    CHECK(!mems_manager_lucas5as_start_fob_learning(session));
+    g.fail_write=true;
+    CHECK(!mems_manager_lucas5as_stop_fob_learning(session));
+    g.fail_write=false;
+    mems_manager_lucas5as_close(session);session=NULL;
+    CHECK(g.output_size==3&&g.output[1]==0x5F&&g.output[2]==0x6F&&g.closes==1);
     if(failures){
         fprintf(stderr,"LUCAS5AS_SESSION_SELFTEST_FAIL %d\n",failures);
         return 1;

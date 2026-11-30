@@ -215,7 +215,7 @@ bool mems_manager_lucas5as_read_status(
     mems_manager_lucas5as_session *session,
     uint8_t *frame, size_t capacity, size_t *written)
 {
-    if (!session || session->busy || !session->connected)
+    if (!session || session->busy || session->learning_phase!=MEMS_5AS_LEARNING_IDLE || !session->connected)
         return false;
     return request_status(session, frame, capacity, written);
 }
@@ -225,6 +225,8 @@ void mems_manager_lucas5as_close(
 {
     if (!session || session->busy)
         return;
+    if(session->learning_phase!=MEMS_5AS_LEARNING_IDLE)
+        (void)mems_manager_lucas5as_stop_fob_learning(session);
     session->connected = false;
     if (serial_usable(session->serial)) {
         ClearCommBreak(session->serial);

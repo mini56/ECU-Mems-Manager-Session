@@ -96,6 +96,16 @@ typedef struct mems_manager_lucas5as_pulse_result {
 ROSCO_API bool mems_manager_lucas5as_pulse_output(mems_manager_lucas5as_session* s,int output,
     mems_manager_lucas5as_cancel_fn cancel,void* user,mems_manager_lucas5as_pulse_result* report);
 
+/* Local host state only, not confirmation of learned keys. Explicit
+ * authorized service operation on an established normal session only.
+ * While possibly active, status reads and output tests are refused.
+ * STOP remains available after uncertain START or STOP; close retries STOP.
+ * Close cannot report restoration because its historical ABI returns void. */
+enum { MEMS_5AS_LEARNING_IDLE=0, MEMS_5AS_LEARNING_START_SENT=1, MEMS_5AS_LEARNING_UNCERTAIN=2 };
+ROSCO_API bool mems_manager_lucas5as_start_fob_learning(mems_manager_lucas5as_session* s);
+ROSCO_API bool mems_manager_lucas5as_stop_fob_learning(mems_manager_lucas5as_session* s);
+ROSCO_API bool mems_manager_lucas5as_get_learning_state(const mems_manager_lucas5as_session* s,uint8_t* phase);
+
 #ifdef __cplusplus
 }
 #endif

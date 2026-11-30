@@ -8,5 +8,6 @@ struct mems_manager_lucas5as_session {
     size_t initial_length;
     bool connected;
     bool busy;
+    uint8_t learning_phase;
 };
 #endif

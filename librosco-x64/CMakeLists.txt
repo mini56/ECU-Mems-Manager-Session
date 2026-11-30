@@ -33,6 +33,7 @@ add_library(rosco SHARED
     lucas5as_codec.c
     lucas5as_session.c
     lucas5as_output.c
+    lucas5as_learning.c
     mems19_wakeup_codec.c
     mems19_wakeup.c
     mems2j_session.c
@@ -179,3 +180,6 @@ add_test(NAME injection_series_selftest COMMAND injection_series_selftest)
 
 add_executable(lucas5as_output_selftest lucas5as_output_selftest.c lucas5as_codec.c)
 add_test(NAME lucas5as_output_selftest COMMAND lucas5as_output_selftest)
+
+add_executable(lucas5as_learning_selftest lucas5as_learning_selftest.c)
+add_test(NAME lucas5as_learning_selftest COMMAND lucas5as_learning_selftest)
