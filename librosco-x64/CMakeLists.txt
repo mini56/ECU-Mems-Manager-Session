@@ -164,3 +164,6 @@ add_test(NAME timed_actuator_selftest COMMAND timed_actuator_selftest)
 
 add_executable(injection_profiles_selftest injection_profiles_selftest.c injection_profiles.c)
 add_test(NAME injection_profiles_selftest COMMAND injection_profiles_selftest)
+
+add_executable(profile_catalogue_selftest profile_catalogue_selftest.c injection_profiles.c)
+add_test(NAME profile_catalogue_selftest COMMAND profile_catalogue_selftest)
