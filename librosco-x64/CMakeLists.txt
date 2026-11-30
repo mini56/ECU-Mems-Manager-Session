@@ -25,6 +25,7 @@ add_library(rosco SHARED
     mode4_memory.c
     adjustment_snapshot.c
     fault_states.c
+    dtc_profiles.c
     timed_actuator.c
     instrument_test.c
     injection_profiles.c
@@ -194,3 +195,6 @@ add_test(NAME mems2j_transaction_selftest COMMAND mems2j_transaction_selftest)
 
 add_executable(injection_burst_selftest injection_burst_selftest.c injection_profiles.c)
 add_test(NAME injection_burst_selftest COMMAND injection_burst_selftest)
+
+add_executable(dtc_profiles_selftest dtc_profiles_selftest.c dtc_profiles.c)
+add_test(NAME dtc_profiles_selftest COMMAND dtc_profiles_selftest)

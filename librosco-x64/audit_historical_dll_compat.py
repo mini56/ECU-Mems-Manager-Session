@@ -264,7 +264,7 @@ def main():
     from validate_session264_binaries import check
     check(args.new, args.manager)
     check_historical_names(old22, old45, rebuilt)
-    print("HISTORICAL_DLL_BINARY_COMPARE_PASS: original 22/45 names preserved; current x64 171 export mapping validated")
+    print("HISTORICAL_DLL_BINARY_COMPARE_PASS: original 22/45 names preserved; current x64 172 export mapping validated")
     print("HISTORICAL_COMMANDS_PASS: original x86 Manager ECU=FA, adjustments=0F; LeopoldG ECU=AF, ADJ=FA, EMI=0F, Save=81")
     print("SCOPE: historical command immediates and current import/export mapping only; no proof of new machine-code command semantics or ECU behavior")
 

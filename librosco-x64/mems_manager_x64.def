@@ -176,3 +176,4 @@ EXPORTS
     mems_manager_rosco_test_rpm_gauge @172
     mems_manager_mems2j_transaction @173
     mems_manager_injection_acquire_burst @174
+    mems_manager_rosco_get_dtc_profile @175

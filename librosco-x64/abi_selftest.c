@@ -238,6 +238,7 @@ int main(void)
             "mems_manager_rosco_test_rpm_gauge",
             "mems_manager_mems2j_transaction",
             "mems_manager_injection_acquire_burst",
+            "mems_manager_rosco_get_dtc_profile",
         };
         HMODULE module=GetModuleHandleA("mems_manager_x64.dll");
         size_t i=0;
@@ -246,7 +247,7 @@ int main(void)
             ++failures;
         }else{
             CHECK_EQ("historical and additive export total",
-                     sizeof(exports)/sizeof(exports[0]),174);
+                     sizeof(exports)/sizeof(exports[0]),175);
             for(i=0;i<sizeof(exports)/sizeof(exports[0]);++i){
                 if(!exports[i])continue; /* PE checker verifies zero RVA slots. */
                 if(!GetProcAddress(module,exports[i]) ||

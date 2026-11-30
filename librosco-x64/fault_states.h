@@ -21,12 +21,17 @@ enum mems_dtc_circuit { MEMS_DTC_UNKNOWN=0, MEMS_DTC_COOLANT=1,
     MEMS_DTC_SYSTEM=18, MEMS_DTC_BATTERY=19, MEMS_DTC_LAMBDA=20,
     MEMS_DTC_SPEED=21, MEMS_DTC_GEARBOX=22, MEMS_DTC_TRIM1=23,
     MEMS_DTC_TRIM2=24, MEMS_DTC_TRIM=25 };
-/* Caller supplies the independently validated NA profile. No firmware-name
- * matching in the DLL. NULL profile preserves raw bytes without decoding.
+/* Caller supplies the independently validated NA profile or selects it using
+ * the catalogue below. NULL profile preserves raw bytes without decoding.
  * The exact 28/32-byte format is required for a qualified NA interpretation. */
 typedef struct mems_rosco_dtc_profile {
     uint8_t dtc0_mask, dtc1_bit04, dtc1_bit08, dtc2_bit04;
 } mems_rosco_dtc_profile;
+/* Selection requires an independently confirmed NA family and exact 8-byte
+ * firmware name. If provided, the 24-bit identity must also match. Failure
+ * leaves output unchanged. No I/O and no effect on connection eligibility. */
+ROSCO_API bool mems_manager_rosco_get_dtc_profile(bool confirmed_na,const char* firmware,size_t length,
+    bool has_identity,uint32_t identity,mems_rosco_dtc_profile* output);
 typedef struct mems_rosco_dtc_group {
     uint8_t availability, raw, fault_bits, state_bits, unknown_bits;
     uint8_t circuit[8]; /* indexed by bit position; zero = unidentified */
