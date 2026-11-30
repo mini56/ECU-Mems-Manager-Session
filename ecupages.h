@@ -1,9 +1,12 @@
 #ifndef ECUPAGES_H
 #define ECUPAGES_H
+#include <QStringList>
 class QMainWindow;
 namespace Mems16Na { class SessionEvidence; }
 unsigned updateAdditionalErrors(QMainWindow *window,bool connected,const Mems16Na::SessionEvidence *evidence);
-void updateDtcGroupErrors(QMainWindow *window,bool connected,const Mems16Na::SessionEvidence *evidence);
+void updateDtcGroupErrors(QMainWindow *window,bool connected,const Mems16Na::SessionEvidence *evidence,int legacy0=-1,int legacy1=-1,int legacy2=-1);
+void updateErrorDetails(QMainWindow *window,bool connected,const Mems16Na::SessionEvidence *evidence);
+void updateErrorStructuredFaults(QMainWindow *window,const QString &family,const QStringList &faults,bool received,bool complete);
 void updateGaugeTestAvailability(QMainWindow *window,bool connected,const Mems16Na::SessionEvidence *evidence);
 // Native Errors and Actuators pages; retains the original ECU controls.
 void buildEcuControlPages(QMainWindow *window);
