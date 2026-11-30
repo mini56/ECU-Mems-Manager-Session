@@ -34,6 +34,8 @@
 #include "memsextendeddtc_presentation.h"
 #include "mems16na_presentation.h"
 #include "mems_partial_state.h"
+#include "mems220_presentation.h"
+#include <QDateTime>
 #include <qledindicator/qledindicator.h>
 
 namespace {
@@ -351,8 +353,7 @@ static void addLeftHelpLabel(QGridLayout *grid,QLabel *label,QWidget *parent,int
     grid->addWidget(label,row,col);
 }
 
-// The five group indicators are additional, read-only views of existing DTC
-// evidence. They never alter the individual fault lamps or the system state.
+// Six permanent group indicators: received byte and existing fault interpretation.
 static QString dtcGroupHelp(unsigned group)
 {
     if(group<=2)return Mems16Na::dtcDocumentation(static_cast<Mems16Na::Group>(group));
@@ -375,20 +376,50 @@ static void addDtcGroupBlock(QWidget *signalPanel,QGridLayout *grid)
     auto *rows=new QGridLayout(block);
     rows->setContentsMargins(10,4,10,4);
     rows->setHorizontalSpacing(8);rows->setVerticalSpacing(3);
-    const int keys[]={6658,6630,6639,6642,6647};
-    for(unsigned group=1;group<=5;++group){
+    const int keys[]={5161,5165,5022,5056,5067,5082};
+    for(unsigned group=0;group<=5;++group){
         auto *led=additionalLed(block,QStringLiteral("errorsDtcGroupLed%1").arg(group));
         led->setProperty("session261Unavailable",true);
-        auto *label=new QLabel(I18n::text(keys[group-1]),block);
+        auto *label=new QLabel(I18n::text(keys[group])+QStringLiteral(" : --"),block);
         label->setObjectName(QStringLiteral("errorsDtcGroupLabel%1").arg(group));
         label->setToolTip(dtcGroupHelp(group)+QStringLiteral("\n")+I18n::text(29048));
-        addLed(rows,led,block,int(group)-1,0);
-        addLeftHelpLabel(rows,label,block,int(group)-1,1);
-        rows->setRowStretch(int(group)-1,1);
+        addLed(rows,led,block,int(group),0);
+        addLeftHelpLabel(rows,label,block,int(group),1);
+        rows->setRowStretch(int(group),1);
     }
     rows->setColumnStretch(1,1);
     grid->addWidget(block,0,3,8,1);
     grid->setColumnStretch(3,1);
+}
+
+// Additional observations, leaving the original live and stored grids intact.
+static const int kErrorDetailKeys[]={5063,29241,29244,29242,29243,5149,5040,29023,29022,29028,2972901,2972903};
+static void addErrorDetails(QFrame *bottom,QVBoxLayout *layout)
+{
+    auto *panel=new QFrame(bottom);
+    panel->setObjectName(QStringLiteral("errorsReceivedDetails"));
+    auto *g=new QGridLayout(panel);
+    g->setContentsMargins(0,2,0,2);g->setHorizontalSpacing(8);g->setVerticalSpacing(2);
+    for(int i=0;i<12;++i){
+        auto *cell=new QWidget(panel);
+        auto *row=new QHBoxLayout(cell);row->setContentsMargins(0,0,0,0);row->setSpacing(4);
+        if(i==3||i==4){
+            auto *led=additionalLed(cell,QStringLiteral("errorsDetailLed%1").arg(i));
+            led->setProperty("session261Unavailable",true);row->addWidget(led);
+        }
+        auto *label=new QLabel(I18n::text(kErrorDetailKeys[i])+QStringLiteral(" : --"),cell);
+        label->setObjectName(QStringLiteral("errorsDetail%1").arg(i));
+        label->setWordWrap(true);label->setProperty("helpBubbleLeft",true);
+        label->setToolTip(I18n::text(kErrorDetailKeys[i])+QStringLiteral("\n")+I18n::text(29048));
+        row->addWidget(label,1);
+        g->addWidget(cell,i/3,i%3);
+    }
+    for(int c=0;c<3;++c)g->setColumnStretch(c,1);
+    layout->addWidget(panel);
+    auto *faultList=new QPlainTextEdit(bottom);
+    faultList->setObjectName(QStringLiteral("errorsStructuredFaultList"));
+    faultList->setReadOnly(true);faultList->setMinimumHeight(60);faultList->setMaximumHeight(100);
+    layout->addWidget(faultList);faultList->hide();
 }
 
 static void rebuildLivePanel(QMainWindow *w,QFrame *bottom)
@@ -497,6 +528,7 @@ static void rebuildLivePanel(QMainWindow *w,QFrame *bottom)
     body->addWidget(signalPanel,1);
     body->addWidget(preview,0);
     bv->addLayout(body,1);
+    addErrorDetails(bottom,bv);
 }
 
 static void rebalanceErrorsHeight(QFrame *top,QFrame *bottom)
@@ -978,13 +1010,19 @@ static void composeInteractive(QMainWindow *window)
     layout->addWidget(notesBox,2);
 }
 
-void updateDtcGroupErrors(QMainWindow *window,bool connected,const Mems16Na::SessionEvidence *evidence)
+void updateDtcGroupErrors(QMainWindow *window,bool connected,const Mems16Na::SessionEvidence *evidence,int legacy0,int legacy1,int legacy2)
 {
     if(!window)return;
-    for(unsigned group=1;group<=5;++group){
+    const int legacy[]={legacy0,legacy1,legacy2};
+    const int keys[]={5161,5165,5022,5056,5067,5082};
+    for(unsigned group=0;group<=5;++group){
         bool fault=false,known=false;
+        int raw=-1;
         QString detail=I18n::text(29048);
         if(connected&&evidence){
+            const auto &packet=group<2?evidence->extended80():evidence->extended7d();
+            const unsigned offset=group<2?13+group:MemsExtendedDtc::offset(int(group));
+            if(MemsPartial::present(packet,offset))raw=packet[offset];
             const auto g=static_cast<Mems16Na::Group>(group);
             if(evidence->identifiedProfile()){
                 const auto d=evidence->partialPair()
@@ -993,29 +1031,119 @@ void updateDtcGroupErrors(QMainWindow *window,bool connected,const Mems16Na::Ses
                        {evidence->extended7d().data(),evidence->extended7d().size()})
                     :evidence->dtc(g);
                 fault=d.availability==Mems16Na::Availability::Available&&d.faultBits!=0;
-                known=fault||d.noFault();
+                known=fault||d.noFault()||d.availability==Mems16Na::Availability::NotUsed;
                 detail=Mems16Na::dtcText(evidence->identifiedProfile(),g,d);
+                if(d.availability!=Mems16Na::Availability::Missing)raw=d.raw;
             }else if(group>=2){
                 const auto d=evidence->extendedDtc(int(group));
                 fault=d.faults!=0;
-                known=fault||(d.status==MemsExtendedDtc::Status::Decoded&&!d.indicators);
+                known=fault||(d.status==MemsExtendedDtc::Status::Decoded&&!d.indicators)||d.status==MemsExtendedDtc::Status::NotUsed;
                 detail=MemsExtendedDtc::text(evidence,int(group));
-            }else{
-                // No qualified DTC1 mask for this variant: do not infer a
-                // confirmed fault or a healthy group from the raw octet.
-                if(MemsPartial::present(evidence->extended80(),14))
-                    detail=I18n::text(29002);
+            }else if(raw>=0){
+                detail=I18n::text(29002);
+                if(group==0&&evidence->coolantFaultMappingQualified()&&(raw&1))fault=known=true;
+            }
+            // Reuse the complete legacy path's existing individual fault masks.
+            if(!evidence->identifiedProfile()&&group<3&&legacy[group]>=0){
+                fault=legacy[group]!=0;known=true;
+                if(raw<0)raw=legacy[group];
             }
         }
         if(auto *led=window->findChild<QLedIndicator*>(QStringLiteral("errorsDtcGroupLed%1").arg(group))){
             led->setProperty("session261Unavailable",!known);
-            led->setChecked(fault);
-            led->update();
+            led->setChecked(fault);led->update();
         }
         if(auto *label=window->findChild<QLabel*>(QStringLiteral("errorsDtcGroupLabel%1").arg(group))){
+            const QString value=raw<0?QStringLiteral("--"):MemsExtendedDtc::mask(unsigned(raw));
+            const QString title=I18n::text(keys[group])+QStringLiteral(" : ")+value;
+            if(label->text()!=title)label->setText(title);
             const QString help=dtcGroupHelp(group)+QStringLiteral("\n")+detail;
             if(label->toolTip()!=help)label->setToolTip(help);
         }
+    }
+}
+
+void updateErrorDetails(QMainWindow *window,bool connected,const Mems16Na::SessionEvidence *s)
+{
+    if(!window)return;
+    if(auto *list=window->findChild<QPlainTextEdit*>(QStringLiteral("errorsStructuredFaultList"))){
+        if(!connected||s){list->clear();list->hide();}
+    }
+    auto set=[&](int i,const QString &value,const QString &help=QString(),int key=0){
+        if(auto *label=window->findChild<QLabel*>(QStringLiteral("errorsDetail%1").arg(i))){
+            const QString title=I18n::text(key?key:kErrorDetailKeys[i]);
+            const QString shown=title+QStringLiteral(" : ")+value;
+            if(label->text()!=shown)label->setText(shown);
+            const QString tip=title+QStringLiteral("\n")+(help.isEmpty()?I18n::text(29048):help);
+            if(label->toolTip()!=tip)label->setToolTip(tip);
+        }
+    };
+    auto lamp=[&](int i,bool known,bool fault){
+        if(auto *led=window->findChild<QLedIndicator*>(QStringLiteral("errorsDetailLed%1").arg(i))){
+            led->setProperty("session261Unavailable",!known);led->setChecked(known&&fault);led->update();
+        }
+    };
+    const QString missing=QStringLiteral("--");
+    for(int i=0;i<12;++i)set(i,missing);
+    lamp(3,false,false);lamp(4,false,false);
+    if(!connected||!s)return;
+    const auto &a=s->extended80(),&b=s->extended7d();
+    const auto f=s->firmwareName().c_str();
+    auto raw=[&](const std::vector<std::uint8_t> &p,unsigned offset){
+        return MemsPartial::present(p,offset)?QString::number(p[offset]):missing;
+    };
+    set(0,raw(b,16),MemsExtendedDtc::text(s,6));
+    const auto d3=s->extendedDtc(3),d4=s->extendedDtc(4);
+    if(MemsExtendedDtc::turbo(f)&&d3.status!=MemsExtendedDtc::Status::Missing&&d3.raw!=255)
+        set(1,QString::number(int(bool(d3.raw&2))),MemsExtendedDtc::text(s,3));
+    if(MemsExtendedDtc::da19(f)&&d4.status!=MemsExtendedDtc::Status::Missing&&d4.raw!=255)
+        set(2,QString::number(int(bool(d4.raw&0x40))),MemsExtendedDtc::text(s,4));
+    if(MemsExtendedDtc::turbo(f)&&d4.status!=MemsExtendedDtc::Status::Missing&&d4.raw!=255){
+        for(int i=3;i<=4;++i){
+            const bool fault=(d4.faults&(1u<<(i-3)))!=0;
+            const bool known=fault||d4.status==MemsExtendedDtc::Status::Decoded;
+            lamp(i,known,fault);
+            set(i,known?QString::number(int(fault)):missing,MemsExtendedDtc::text(s,4));
+        }
+    }
+    set(5,raw(a,10),I18n::text(5149)+QStringLiteral(" (80/0A)"));
+    set(6,raw(b,10),I18n::text(5040)+QStringLiteral(" (7D/0A)"));
+    set(7,raw(a,12),I18n::text(29045));
+    set(8,raw(a,11),I18n::text(29045));
+    set(9,raw(a,27),I18n::text(29045));
+    if(s->identifiedProfile()){
+        const auto m=s->measurements();
+        using namespace Mems16Na;
+        if(m.ac.availability==Availability::Available)set(7,state(m.ac,29036,29037),I18n::text(29045));
+        if(m.pn.availability==Availability::Available)set(8,m.pn.calculated?QStringLiteral("P/N"):I18n::text(29035),I18n::text(29045));
+        if(m.ignitionOff.availability==Availability::Available)set(9,state(m.ignitionOff,29038,29039),I18n::text(29045));
+    }else if(Mems220::profile19(*s)){
+        const auto m=Mems220::decode(*s);
+        if(m.pair){
+            if(m.ac.availability==Mems16Na::Availability::Available)set(7,Mems220::inputState(m.ac),I18n::text(2972307),2972302);
+            if(m.dn.availability==Mems16Na::Availability::Available)set(8,Mems220::inputState(m.dn),I18n::text(2972307),2972301);
+            if(m.ignition80.availability==Mems16Na::Availability::Available)set(9,Mems220::inputState(m.ignition80),I18n::text(2972307),2972303);
+        }
+    }
+    const bool q=s->coolantFaultMappingQualified();
+    const bool history=MemsPartial::present(a,13)||s->coolantFaultSeenAt()||s->coolantFaultAtFirstSample();
+    set(10,s->coolantFaultSeenAt()?QDateTime::fromMSecsSinceEpoch(s->coolantFaultSeenAt()).toString(QStringLiteral("hh:mm:ss")):
+        history?I18n::text(29039):missing,I18n::text(q?2972902:2974103),q?2972901:2974101);
+    set(11,s->coolantFaultAtFirstSample()?I18n::text(2972904):history?I18n::text(29039):missing,
+        I18n::text(q?2972905:2974103),q?2972903:2974102);
+}
+
+void updateErrorStructuredFaults(QMainWindow *window,const QString &family,const QStringList &faults,bool received,bool complete)
+{
+    if(!window)return;
+    if(auto *list=window->findChild<QPlainTextEdit*>(QStringLiteral("errorsStructuredFaultList"))){
+        QStringList lines{family+QStringLiteral(" — DTC")};
+        if(received)lines<<faults;
+        if(!received||!complete)lines<<I18n::text(29048);
+        else if(faults.isEmpty())lines<<I18n::text(29003);
+        const QString content=lines.join(QLatin1Char('\n'));
+        if(list->toPlainText()!=content)list->setPlainText(content);
+        list->show();
     }
 }
 
@@ -1023,6 +1151,7 @@ unsigned updateAdditionalErrors(QMainWindow *window,bool connected,const Mems16N
 {
     if(!window)return 0;
     updateDtcGroupErrors(window,connected,evidence);
+    updateErrorDetails(window,connected,evidence);
     const char *f=evidence?evidence->firmwareName().c_str():"";
     const auto d5=evidence?evidence->extendedDtc(5):MemsExtendedDtc::Result{MemsExtendedDtc::Status::Missing,0,0,0,0};
     const auto d3=evidence?evidence->extendedDtc(3):MemsExtendedDtc::Result{MemsExtendedDtc::Status::Missing,0,0,0,0};
