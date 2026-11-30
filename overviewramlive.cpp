@@ -90,14 +90,7 @@ void initializeOverviewLive(MainWindow *window)
             return;
         }
         window->setProperty("ecuExtendedIdentifier",identifier);
-        if(QLabel *label=window->findChild<QLabel*>(QStringLiteral("m_ecuIdLabel"))){
-            QString text=I18n::text(7050);
-            if(!text.endsWith(QLatin1Char(' ')))text+=QLatin1Char(' ');
-            text+=identifier;
-            const QString reference=EcuIdentification::referenceForExtendedIdentifier(identifier);
-            if(!reference.isEmpty())text+=QString::fromUtf8(" — ")+reference;
-            label->setText(text);
-        }
+        // D1 is the firmware, not the D0 ECU identity. MainWindow owns the header.
     });
 
     QObject::connect(mems,&MEMSInterface::disconnected,window,[window,dwellSource](){

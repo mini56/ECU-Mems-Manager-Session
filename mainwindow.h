@@ -188,6 +188,8 @@ private:
     QTimer *m_reconnectTimer;
     EcuReconnectPolicy m_reconnectPolicy;
     QString m_activeSerialPort; // GUI-thread copy of the confirmed transport port.
+    QString m_rawEcuIdText; // D0 identity, independent of the D1 firmware.
+    QString m_recordingEcuIdentity; // Preserve the existing legacy recording metadata.
     void startConnectionAttempt();
     void handleConnectionOutcome(EcuReconnectPolicy::Outcome outcome,const QString &device=QString());
     bool m_closing = false;

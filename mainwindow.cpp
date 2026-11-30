@@ -35,6 +35,7 @@
 #include "analogwidgets/widgetwithbackground.h"
 #include "analysistab.h"
 #include "ecucommunicationlog.h"
+#include "ecuidentification.h"
 #include "mems217_passive.h"
 #include "mems219_units.h"
 #include "mems_partial_values.h"
@@ -314,8 +315,10 @@ m_mems(0), m_diagnosticPanel(0), m_options(0), m_pleaseWaitBox(0), m_helpViewerD
   connect(m_mems, &MEMSInterface::ecuIdentityDetected, this,
           [this](const QString &identity) {
               EcuCommunicationLog::identify(identity);
-              m_ui->m_ecuIdLabel->setText(QStringLiteral("ECU : ") + identity);
-              if(m_logger)m_logger->EcuIdTransmitted(m_ui->m_ecuIdLabel->text());
+              m_rawEcuIdText.clear();
+              m_recordingEcuIdentity = QStringLiteral("ECU : ") + identity;
+              m_ui->m_ecuIdLabel->setText(m_recordingEcuIdentity);
+              if(m_logger)m_logger->EcuIdTransmitted(m_recordingEcuIdentity);
               if (m_diagnosticPanel) m_diagnosticPanel->setEcuId(QByteArray());
           });
   connect(m_mems, SIGNAL(errorSendingCommand()), this, SLOT(onCommandError()));
@@ -993,6 +996,8 @@ void MainWindow::onConnectClicked()
 void MainWindow::startConnectionAttempt()
 {
   m_activeSerialPort.clear();
+  m_rawEcuIdText.clear();
+  m_recordingEcuIdentity.clear();
   EcuCommunicationLog::beginAttempt(); // Provisional trace before the handshake.
   m_mems->prepareConnectionRequest();
   setProperty("ecuConnectInProgress", true);
@@ -1030,11 +1035,10 @@ void MainWindow::onInterfaceThreadReady()
 void MainWindow::onEcuIdReceived(QByteArray id)
 {
   if(id.size()!=4)return;
-  char idString[20];
-
-  sprintf(idString, "ID ECU : %02X %02X %02X %02X", unsigned(quint8(id.at(0))), unsigned(quint8(id.at(1))), unsigned(quint8(id.at(2))), unsigned(quint8(id.at(3))));
-  m_ui->m_ecuIdLabel->setText(QString(idString));
-  if(m_logger)m_logger->EcuIdTransmitted(m_ui->m_ecuIdLabel->text());
+  m_rawEcuIdText = QStringLiteral("ID ECU : %1").arg(QString::fromLatin1(id.toHex(' ').toUpper()));
+  m_recordingEcuIdentity = m_rawEcuIdText;
+  m_ui->m_ecuIdLabel->setText(m_rawEcuIdText);
+  if(m_logger)m_logger->EcuIdTransmitted(m_recordingEcuIdentity);
   {
     const QString hexId=QString::fromLatin1(id.toHex().toUpper());
     // This exact AANM identifier is documented on the tested MEMS 1.6 ECU.
@@ -2406,6 +2410,8 @@ void MainWindow::onConnect()
 void MainWindow::onDisconnect()
 {
   m_activeSerialPort.clear();
+  m_rawEcuIdText.clear();
+  m_recordingEcuIdentity.clear();
   restorePartialLamps(this);
   IaMemsService::instance()->clearPartialDiagnostic();
   m_ui->m_idleBypassPosBar_2->resetFormat();
@@ -2649,7 +2655,7 @@ void MainWindow::onReadSuccess()
  */
 void MainWindow::onStartLogging()
 {
-  m_logger->EcuIdTransmitted(m_ui->m_ecuIdLabel->text());
+  m_logger->EcuIdTransmitted(m_recordingEcuIdentity.isEmpty() ? m_ui->m_ecuIdLabel->text() : m_recordingEcuIdentity);
   if (m_logger->openLog(m_ui->m_logFileNameBox->text()))
   {
 	m_ui->m_startLoggingButton->setEnabled(false);
@@ -3199,6 +3205,23 @@ void MainWindow::makeFixedTabsScrollable()
 
 void MainWindow::onProtocolResponse(quint8 command, QByteArray response)
 {
+  if (command == quint8(0xD1) && m_reconnectPolicy.connected() && !m_rawEcuIdText.isEmpty())
+  {
+    const QString firmware = EcuIdentification::extendedIdentifierFromReply(response);
+    if (!firmware.isEmpty())
+    {
+      const QString reference = EcuIdentification::referenceForExtendedIdentifier(firmware);
+      const QString suffix = reference.isEmpty() ? QString() : QString::fromUtf8(" — ") + reference;
+      // Preserve the D0 identity in the header; the existing firmware field displays D1.
+      m_ui->m_ecuIdLabel->setText(m_rawEcuIdText + suffix);
+
+      // Keep the legacy log identity format independent of the corrected header.
+      QString legacyText = I18n::text(7050);
+      if (!legacyText.endsWith(QLatin1Char(' '))) legacyText += QLatin1Char(' ');
+      m_recordingEcuIdentity = legacyText + firmware + suffix;
+    }
+  }
+
   // Réponse ROSCO reçue depuis MEMSInterface.
   // Cette méthode doit rester exactement compatible avec la déclaration
   // du slot dans mainwindow.h : QByteArray est passé par valeur.
