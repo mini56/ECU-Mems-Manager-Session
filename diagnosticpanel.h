@@ -43,6 +43,10 @@ private:
     Mems16Na::SessionEvidence m_naEvidence;
     Mems217::Observation m_passive;
     Mems222::Observation m_sensorObservation;
+    // Raw observations remain available without a firmware-specific interpretation.
+    Mems222::Range m_receivedSensors[6];
+    void resetReceivedSensors();
+    QString receivedSensorRange(int index) const;
     void addSensorObservations();
     QString sensorObservationsReport() const;
     QElapsedTimer m_coolantFresh;

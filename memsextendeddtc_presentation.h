@@ -27,10 +27,9 @@ inline bool diagnosticDtc2FrameAvailable(const Mems16Na::SessionEvidence *s){
     return s&&s->extendedDtc(2).status!=Status::Missing;
 }
 inline QString diagnosticDtc2Raw(const Mems16Na::SessionEvidence *s,unsigned legacy){
-    // Restore the original missing-data display on identified, qualified profiles.
-    // Keep historical DLL raw readings on other profiles, explicitly labelled below.
-    if(s&&(dtc2Known(s->firmwareName().c_str())||short13(s->firmwareName().c_str()))
-       &&!diagnosticDtc2FrameAvailable(s))return QStringLiteral("--");
+    // A complete DLL sample already contains this byte; lack of an additional
+    // captured frame affects interpretation, not the received value.
+    if(s&&s->partialPair()&&!diagnosticDtc2FrameAvailable(s))return QStringLiteral("--");
     return QString::number(diagnosticDtc2(s,legacy).raw);
 }
 inline QString diagnosticDtc2Text(const Mems16Na::SessionEvidence *s,unsigned legacy) {
@@ -67,7 +66,7 @@ inline QString raw(const Mems16Na::SessionEvidence *s,int group,unsigned histori
     // Preserve the anonymous historical DLL fallback; text() marks missing evidence.
     if(!s)return QString::number(historical);
     const auto r=s->extendedDtc(group);
-    if(r.status==Status::Missing&&s->firmwareName().empty())return QString::number(historical);
+    if(r.status==Status::Missing&&!s->partialPair())return QString::number(historical);
     return rawText(r);
 }
 }

@@ -162,12 +162,16 @@ void DiagnosticPanel::updateData(const mems_data *data,const Mems16Na::SessionEv
         ? m_naEvidence.firmwareName()!=na->firmwareName() || m_naEvidence.identity()!=na->identity()
         : !m_naEvidence.firmwareName().empty();
     if(!na || identityChanged){
-        m_passive.reset();m_sensorObservation.reset();resetCoolantTest();
+        m_passive.reset();m_sensorObservation.reset();resetReceivedSensors();resetCoolantTest();
     }
     if(na)m_naEvidence=*na;
     else m_naEvidence.reset();
     m_passive.sample(m_naEvidence);
     m_sensorObservation.observe(Mems222::sample(m_naEvidence));
+    // These are received fields of the complete DLL sample, not new physical conversions.
+    const int received[]={data->lambda_voltage,data->coolant_temp,data->intake_air_temp,
+        data->throttle_pot,data->idle_switch,data->map_kpa};
+    for(int i=0;i<6;++i)m_receivedSensors[i].add(received[i],false);
     m_coolantConnected=true;m_coolantFresh.start();
     m_showing2J=false;
     m_last = *data;
@@ -179,7 +183,7 @@ void DiagnosticPanel::updateData(const mems_data *data,const Mems16Na::SessionEv
 void DiagnosticPanel::endNaSession()
 {
     restoreNaChecksStyle();
-    m_passive.reset();m_sensorObservation.reset();resetCoolantTest();m_coolantConnected=false;
+    m_passive.reset();m_sensorObservation.reset();resetReceivedSensors();resetCoolantTest();m_coolantConnected=false;
     m_naEvidence.reset();
     m_mems2jValues.clear();
     m_mems2jFaults.clear();
@@ -503,7 +507,7 @@ QString DiagnosticPanel::buildReport() const
         .arg(Mems217::passiveProfile(m_naEvidence)&&Mems217::present(Mems217::frame7d(m_naEvidence),10)&&Mems217::frame7d(m_naEvidence).bytes[10]<=1
             ?I18n::text(Mems217::frame7d(m_naEvidence).bytes[10]?6887:6888):I18n::text(2974301));
     // Include the same passive results in the generic (MEMS 1.9) report.
-    if(Mems217::passiveProfile(m_naEvidence)){
+    {
         for(int row=0;row<m_checks->rowCount();++row){
             const QString title=m_checks->item(row,0)->text();
             if(title!=I18n::text(2971710)&&title!=I18n::text(2971711))continue;
@@ -771,7 +775,7 @@ void DiagnosticPanel::resetCoolantTest()
 void DiagnosticPanel::invalidateCoolantTest(bool /*connectionLost*/)
 {
     m_coolantConnected=false;m_coolantFresh.invalidate();
-    m_sensorObservation.reset();m_passive.reset();m_naEvidence.discardPair();
+    m_sensorObservation.reset();m_passive.reset();resetReceivedSensors();m_naEvidence.discardPair();
     if(m_haveData){
         const QString stale=I18n::text(2974001);
         QString previous=m_report->toPlainText();
@@ -787,9 +791,20 @@ void DiagnosticPanel::invalidateCoolantTest(bool /*connectionLost*/)
     refreshExportButton();
 }
 
+void DiagnosticPanel::resetReceivedSensors()
+{
+    for(auto &range:m_receivedSensors)range.clear();
+}
+
+QString DiagnosticPanel::receivedSensorRange(int index) const
+{
+    const auto &r=m_receivedSensors[index];
+    if(!r.count)return QStringLiteral("--");
+    return QStringLiteral("%1 | %2 – %3").arg(r.last).arg(r.low).arg(r.high);
+}
+
 void DiagnosticPanel::addPassiveChecks()
 {
-    if(!Mems217::passiveProfile(m_naEvidence))return;
     const auto &o=m_passive;
     const QString unavailable=I18n::text(6849);
     auto add=[&](int title,const QString &value,int result,int advice){
@@ -801,17 +816,21 @@ void DiagnosticPanel::addPassiveChecks()
             item->setToolTip(I18n::text(advice));
         }
     };
-    add(2971710,o.lambdaValid?QStringLiteral("%1 mV | %2").arg(o.mv).arg(o.crossings):QStringLiteral("--"),
-        !o.lambdaValid?0:o.lambdaFault?6802:o.lambdaObserved?2971712:0,
-        !o.lambdaValid?2971713:o.lambdaFault?2971714:!o.closedLoop?2971715:o.lambdaObserved?2971716:2971717);
-    add(2971711,o.coolantValid?QStringLiteral("%1 °C (%2–%3)").arg(int(o.coolantRaw)-55).arg(int(o.low)-55).arg(int(o.high)-55):QStringLiteral("--"),
-        !o.coolantValid?0:o.coolantFault?6802:o.coolantObserved?2971712:0,
-        !o.coolantValid?2971713:o.coolantFault?2971718:o.coolantObserved?2971719:2971720);
+    // Qualified readings add a conclusion; otherwise retain raw current/min/max.
+    if(o.lambdaValid)
+        add(2971710,QStringLiteral("%1 mV | %2").arg(o.mv).arg(o.crossings),
+            o.lambdaFault?6802:o.lambdaObserved?2971712:0,
+            o.lambdaFault?2971714:!o.closedLoop?2971715:o.lambdaObserved?2971716:2971717);
+    else add(2971710,receivedSensorRange(0),0,29112);
+    if(o.coolantValid)
+        add(2971711,QStringLiteral("%1 °C (%2–%3)").arg(int(o.coolantRaw)-55).arg(int(o.low)-55).arg(int(o.high)-55),
+            o.coolantFault?6802:o.coolantObserved?2971712:0,
+            o.coolantFault?2971718:o.coolantObserved?2971719:2971720);
+    else add(2971711,receivedSensorRange(1),0,29112);
 }
 
 void DiagnosticPanel::addSensorObservations()
 {
-    if(!m_naEvidence.identifiedProfile()&&!Mems220::profile19(m_naEvidence))return;
     const auto &o=m_sensorObservation;
     auto row=[&](int title,const QString &value,bool stored,bool observed,int advice){
         addCheck(I18n::text(title),value,stored?I18n::text(29051):observed?I18n::text(2971712):I18n::text(6849),I18n::text(advice));
@@ -821,10 +840,14 @@ void DiagnosticPanel::addSensorObservations()
         return QStringLiteral("%1 %2 | %3 – %4 %2").arg(r.last*factor,0,'f',decimals).arg(unit)
             .arg(r.low*factor,0,'f',decimals).arg(r.high*factor,0,'f',decimals);
     };
-    row(2972206,range(o.air,QStringLiteral("°C"),1,0),o.air.stored,o.air.changed()&&!o.air.stored,o.air.stored?2972210:2972211);
-    row(2972207,range(o.tps,QStringLiteral("V"),5.0/255.0,2),o.tps.stored,o.tps.changed()&&!o.tps.stored,o.tps.stored?2972210:2972212);
-    row(2972208,o.switchKnown?I18n::text(2972213).arg(o.transitions):QStringLiteral("--"),false,o.switchResponse(),2972214);
-    row(2972209,range(o.map,QStringLiteral("kPa"),1,0),o.map.stored,o.map.changed()&&!o.map.stored,o.map.stored?2972215:2972216);
+    row(2972206,o.air.count?range(o.air,QStringLiteral("°C"),1,0):receivedSensorRange(2),
+        o.air.stored,o.air.changed()&&!o.air.stored,o.air.count?(o.air.stored?2972210:2972211):29112);
+    row(2972207,o.tps.count?range(o.tps,QStringLiteral("V"),5.0/255.0,2):receivedSensorRange(3),
+        o.tps.stored,o.tps.changed()&&!o.tps.stored,o.tps.count?(o.tps.stored?2972210:2972212):29112);
+    row(2972208,o.switchKnown?I18n::text(2972213).arg(o.transitions):receivedSensorRange(4),
+        false,o.switchResponse(),o.switchKnown?2972214:29112);
+    row(2972209,o.map.count?range(o.map,QStringLiteral("kPa"),1,0):receivedSensorRange(5),
+        o.map.stored,o.map.changed()&&!o.map.stored,o.map.count?(o.map.stored?2972215:2972216):29112);
 }
 QString DiagnosticPanel::sensorObservationsReport() const
 {

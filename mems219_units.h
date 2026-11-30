@@ -24,11 +24,17 @@ struct CorrectionReading {
     int value;
 };
 inline CorrectionReading correctionReading(const Mems16Na::SessionEvidence &s,bool lambda){
-    const auto b=Mems217::frame7d(s);
-    if(!Mems217::present(b,lambda?12:11))return {CorrectionKind::Missing,0};
+    auto b=Mems217::frame7d(s);
+    const unsigned offset=lambda?12u:11u;
+    if(!Mems217::present(b,offset)){
+        const auto &packet=s.extended7d();
+        b={packet.data(),packet.size()};
+        if(!Mems217::present(b,offset))return {CorrectionKind::Missing,0};
+        return {CorrectionKind::Unqualified,int(b.bytes[offset])};
+    }
+    const unsigned raw=b.bytes[offset];
     if(lambda&&s.identifiedProfile()&&s.identifiedProfile()->alternateTransmission)
-        return {CorrectionKind::Unqualified,0};
-    const unsigned raw=b.bytes[lambda?12:11];
+        return {CorrectionKind::Unqualified,int(raw)};
     if(lambda?lambdaQualified(s):injectionAvailable(s))
         return {CorrectionKind::Qualified,lambda?int(raw)-100:Mems217::injectionUs(raw)};
     return {CorrectionKind::Historical,int(raw)-(lambda?100:128)};
