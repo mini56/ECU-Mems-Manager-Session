@@ -1369,6 +1369,7 @@ void MainWindow::onDataReady()
       double c=values.value(QStringLiteral("intake_c")).toDouble();
       m_ui->m_airTempGauge->setValue(m_options->getTemperatureUnits()==Fahrenheit ? c*1.8+32.0 : c);
     }
+    updateErrorStructuredFaults(this,family,faults,MemsStructuredSample::currentFaultRead(values,now),values.value(QStringLiteral("_faults_complete")).toBool());
     if(MemsStructuredSample::currentFaultRead(values,now)){
       QSet<QString> currentFaults;
       for(const auto &fault:faults)currentFaults.insert(fault);
@@ -1408,8 +1409,7 @@ void MainWindow::onDataReady()
     restoreNaPages();setDefaultFaultLabels();clearNaIdentityStatus();
     updateSettingsStateIndicators(this);
     updateGaugeTestAvailability(this,true,&naEvidence);
-    updateAdditionalErrors(this,false,nullptr);
-    updateDtcGroupErrors(this,true,&naEvidence);
+    updateAdditionalErrors(this,true,&naEvidence);
     m_prevFaultMaskValid=false;m_previousStructuredFaultsValid=false;
     for(QObject *g:{static_cast<QObject*>(m_ui->m_throttle_pos),static_cast<QObject*>(m_ui->m_idle_position),
         static_cast<QObject*>(m_ui->e_idle_error),static_cast<QObject*>(m_ui->m_short_term_correction),
@@ -1453,7 +1453,10 @@ void MainWindow::onDataReady()
     setPartialLamp(m_ui->m_LambdaMax,MemsPartial::lamp(b,6,200));
     setPartialLamp(m_ui->m_LambdaMin,MemsPartial::zeroLamp(b,6));
     setPartialLamp(m_ui->m_IACMin,MemsPartial::zeroLamp(a,18));
-    setPartialLamp(m_ui->m_JackCount,Lamp::Unknown);
+    if((naEvidence.identifiedProfile()||Mems220::profile19(naEvidence))&&MemsPartial::present(b,31)){
+      setPartialLamp(m_ui->m_JackCount,b[31]==255?Lamp::On:Lamp::Off);
+      m_ui->m_JackCountLabel->setText(I18n::text(29033)+QStringLiteral(" : ")+QString::number(b[31]));
+    }else setPartialLamp(m_ui->m_JackCount,Lamp::Unknown);
     if(MemsPartial::lamp(b,6,200)==Lamp::On)emit LambdaMaxOnce();
     if(MemsPartial::zeroLamp(b,6)==Lamp::On)emit LambdaMinOnce();
     if(MemsPartial::recordedIacMinimum(a,naEvidence.identifiedProfile()!=nullptr))emit IACMinOnce();
@@ -1619,6 +1622,8 @@ void MainWindow::onDataReady()
   quint8 fault2=naIdentified?naEvidence.dtc(Mems16Na::Group::Dtc2).faultBits:
       knownDtc2?genericDtc2.faults:genericDtc2.raw;
   const auto d3=naEvidence.extendedDtc(3);
+  const auto d4=naEvidence.extendedDtc(4);
+  const quint8 receivedFault2=fault2;
   const bool syncProfile=MemsExtendedDtc::sync19(naEvidence.firmwareName().c_str());
   // DTC3 synchronization shares existing row 21: no duplicate warning.
   if(syncProfile){
@@ -1626,6 +1631,7 @@ void MainWindow::onDataReady()
     if(d3.faults&1)fault2|=0x10;
   }
   const unsigned extraFaults=updateAdditionalErrors(this,true,&naEvidence);
+  updateDtcGroupErrors(this,true,&naEvidence,fault0,fault1,receivedFault2);
   if(!naIdentified){
     rememberNaLabel(m_ui->m_faultCode03Label);
     m_ui->m_faultCode03Label->setText(I18n::text(MemsExtendedDtc::pressurePipeLabelKey(naEvidence.firmwareName().c_str(),false)));
@@ -1731,7 +1737,9 @@ void MainWindow::onDataReady()
  m_ui->m_faultLed24->setChecked((fault2 & 0x80) != 0);
 
   // Alerte (son + clignotement) si un NOUVEAU code défaut apparaît en direct
-  quint32 currentFaultMask = (quint32)fault0 | ((quint32)fault1 << 8) | ((quint32)fault2 << 16) | (quint32(extraFaults) << 24);
+  // DTC5 uses upper-byte bits 1..6; the two DTC4 faults occupy the free bits 0 and 7.
+  const quint32 dtc4Flags=((d4.faults&1u)?0x01000000u:0u)|((d4.faults&2u)?0x80000000u:0u);
+  quint32 currentFaultMask = (quint32)fault0 | ((quint32)fault1 << 8) | ((quint32)fault2 << 16) | (quint32(extraFaults) << 24) | dtc4Flags;
   if ((!naIdentified || naEvidence.ready()) && m_prevFaultMaskValid && (currentFaultMask & ~m_prevFaultMask) != 0)
   {
     QApplication::beep();
@@ -1744,8 +1752,10 @@ void MainWindow::onDataReady()
  m_ui->m_LambdaSensor->setChecked(naIdentified?
     naMeasurements.lambdaFault.availability==Mems16Na::Availability::Available&&naMeasurements.lambdaFault.calculated:
     (data->lambda_sensor_status)!=1);
- // 7D/1F is the throttle learning count on NA, not a proven reset fault.
- m_ui->m_JackCount->setChecked(false);
+ // 7D/1F: indicate the maximum received learning count, not a reset fault.
+ const auto &learnFrame=naEvidence.extended7d();
+ const bool learnKnown=(naIdentified||Mems220::profile19(naEvidence))&&MemsPartial::present(learnFrame,31);
+ setPartialLamp(m_ui->m_JackCount,!learnKnown?MemsPartial::Lamp::Unknown:learnFrame[31]==255?MemsPartial::Lamp::On:MemsPartial::Lamp::Off);
  if(!naIdentified&&!Mems220::profile19(naEvidence)){
    m_ui->m_JackCountLabel->setText(I18n::text(2972201));
    m_ui->m_JackCountLabel->setToolTip(I18n::text(2972308));
@@ -2864,6 +2874,7 @@ void MainWindow::onFaultCodeClearComplete()
         m_diagnosticPanel?m_diagnosticPanel->structuredDiagnosticReport():QString());
     m_previousStructuredFaults.clear();
     m_previousStructuredFaultsValid=false;
+    updateErrorStructuredFaults(this,family,faults,MemsStructuredSample::currentFaultRead(values,QDateTime::currentMSecsSinceEpoch()),values.value(QStringLiteral("_faults_complete")).toBool());
     setPartialLamp(m_ui->m_engine_error,MemsPartial::structuredFaultLamp(
         MemsStructuredSample::currentFaultRead(values,QDateTime::currentMSecsSinceEpoch()),
         values.value(QStringLiteral("_faults_complete")).toBool(),!faults.isEmpty()));
