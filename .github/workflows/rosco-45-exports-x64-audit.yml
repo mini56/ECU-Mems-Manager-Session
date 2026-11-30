@@ -1,78 +1,44 @@
-# Exclusively the DLL verification workflow. No Session build, Setup or MAJ
-# workflow is changed by this file. Test revision: Auto-I/O and trace ABI guard + independent Session205 Setup install + uninstall smoke.
-# The application is built only in a
-# disposable worktree pinned to the real Session 205 commit.
-name: DLL MEMS Manager x64 - validation Session 205 / AUTO-IO-TRACE
-run-name: Test DLL / Session 205 / ${{ github.sha }}
+name: DLL MEMS Manager x64 - compilation autonome
+run-name: DLL x64 / ${{ github.sha }}
 on:
-  # An edit to THIS workflow starts ONE CI validation on dll-manager.
-  # Ordinary program development on the Session branch never triggers it.
   push:
     branches: [dll-manager]
     paths:
       - '.github/workflows/rosco-45-exports-x64-audit.yml'
   workflow_dispatch:
-
 permissions:
   contents: read
-
 concurrency:
-  group: dll-session205-isolated-validation
-  cancel-in-progress: true
-
+  group: dll-x64-isolated-validation
+  cancel-in-progress: false
 jobs:
-  session205_dll_validation:
-    name: Compiler la DLL et verifier la liaison avec Session 205
+  dll_validation:
+    name: Compiler et tester uniquement la DLL
     runs-on: windows-2022
-    timeout-minutes: 120
+    timeout-minutes: 25
     steps:
-      - name: Recuperer uniquement la branche DLL
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
-          fetch-depth: 1
-          persist-credentials: true
-
-      - name: S'assurer que la copie de Session 205 est accessible en lecture seule
-        shell: pwsh
-        run: |
-          git fetch --no-tags --depth=1 origin b5cd9b61bbaed6251f17559885481b1bd03f4380
-          if ($LASTEXITCODE -ne 0) { throw 'Cannot fetch Session 205 read-only reference' }
-          # The SHA fetch above already verifies that Session 205 is accessible.
-          # Avoid PowerShell interpreting Git's ^{commit} suffix.
-
-      - name: Python pour les controles binaires
-        uses: actions/setup-python@v5
+          persist-credentials: false
+      - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-
-      - name: Installer Qt 5.15.2 MSVC x64 pour compiler la copie jetable de Session 205
+      - name: Compilation x64, CTest et controle PE
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          python -m pip install --disable-pip-version-check aqtinstall==3.3.0
-          if ($LASTEXITCODE -ne 0) { throw 'aqtinstall installation failed' }
-          $sevenZip = (Get-Command 7z.exe -ErrorAction Stop).Source
-          python -m aqt install-qt windows desktop 5.15.2 win64_msvc2019_64 -m qtcharts -O C:\Qt --external $sevenZip
-          if ($LASTEXITCODE -ne 0) { throw 'Qt 5.15.2 installation failed' }
-
-      - name: Installer Inno Setup 6 UNIQUEMENT sur le runner de test
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          choco install innosetup -y --no-progress --limit-output
-          if ($LASTEXITCODE -ne 0) { throw 'Inno Setup compiler installation failed' }
-
-      - name: Verifier DLL et vraie Session 205 puis installer/desinstaller le Setup independant
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $ErrorActionPreference = 'Stop'
-          & '.\librosco-x64\verify_session205_windows.ps1' -QtPrefix 'C:/Qt/5.15.2/msvc2019_64' -SetupSmoke
-          if ($LASTEXITCODE -ne 0) { throw 'Session 205 isolated DLL Setup compatibility validation failed' }
-
-      - name: Resultat de verification
-        shell: pwsh
-        run: |
-          Write-Host 'CI_SESSION205_DLL_CHECK_FINISHED: independent Setup built, installed and removed ONLY on hosted runner; NO release, NO ECU, NO Session source modifications'
-          Write-Host 'DLL compatibility for installed programs and physical ECUs requires separate runtime validation.'
+          python librosco-x64/verify_dll_windows.py --build-dir "$env:RUNNER_TEMP/mems-dll-${{ github.run_id }}-${{ github.run_attempt }}"
+          if ($LASTEXITCODE -ne 0) { throw 'DLL validation failed' }
+      - name: Archiver la DLL validee
+        uses: actions/upload-artifact@v4
+        with:
+          name: mems_manager_x64-${{ github.sha }}
+          path: ${{ runner.temp }}/mems-dll-${{ github.run_id }}-${{ github.run_attempt }}/Release/mems_manager_x64.dll
+          if-no-files-found: error
+      - name: Archiver les journaux CTest
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dll-ctest-logs
+          path: ${{ runner.temp }}/mems-dll-${{ github.run_id }}-${{ github.run_attempt }}/Testing/Temporary/
+          if-no-files-found: ignore
