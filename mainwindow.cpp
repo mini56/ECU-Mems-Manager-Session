@@ -3212,13 +3212,12 @@ void MainWindow::onProtocolResponse(quint8 command, QByteArray response)
     {
       const QString reference = EcuIdentification::referenceForExtendedIdentifier(firmware);
       const QString suffix = reference.isEmpty() ? QString() : QString::fromUtf8(" — ") + reference;
-      // Preserve the D0 identity in the header; the existing firmware field displays D1.
-      m_ui->m_ecuIdLabel->setText(m_rawEcuIdText + suffix);
-
-      // Keep the legacy log identity format independent of the corrected header.
+      // Preserve the historical header: D1 firmware and verified reference.
+      // D0 remains separate for identification, diagnostics and the initial display.
       QString legacyText = I18n::text(7050);
       if (!legacyText.endsWith(QLatin1Char(' '))) legacyText += QLatin1Char(' ');
       m_recordingEcuIdentity = legacyText + firmware + suffix;
+      m_ui->m_ecuIdLabel->setText(m_recordingEcuIdentity);
     }
   }
 
