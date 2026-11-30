@@ -8,6 +8,8 @@
 #include <QFileDialog>
 #include <QFont>
 #include <QGroupBox>
+#include <QEvent>
+#include <QStyleOptionGroupBox>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QLabel>
@@ -28,6 +30,56 @@
 #define tr I18n::text
 
 namespace {
+// Keep the native group-box title and its existing theme styling.
+// The export button alone is positioned on the right of the title bar.
+class ReportGroupBox final : public QGroupBox
+{
+public:
+    ReportGroupBox(const QString &title,QWidget *parent):QGroupBox(title,parent){}
+    void setExportButton(QPushButton *button)
+    {
+        m_button=button;
+        button->installEventFilter(this);
+        positionExportButton();
+    }
+protected:
+    bool event(QEvent *e) override
+    {
+        const bool handled=QGroupBox::event(e);
+        switch(e->type()){
+        case QEvent::Resize:case QEvent::Show:case QEvent::StyleChange:
+        case QEvent::FontChange:case QEvent::LayoutRequest:
+            positionExportButton();break;
+        default:break;
+        }
+        return handled;
+    }
+    bool eventFilter(QObject *object,QEvent *e) override
+    {
+        if(object==m_button&&(e->type()==QEvent::StyleChange||e->type()==QEvent::FontChange||e->type()==QEvent::Show))
+            QTimer::singleShot(0,this,[this](){positionExportButton();});
+        return QGroupBox::eventFilter(object,e);
+    }
+private:
+    void positionExportButton()
+    {
+        if(!m_button||!layout())return;
+        QStyleOptionGroupBox option;initStyleOption(&option);
+        const QRect titleRect=style()->subControlRect(QStyle::CC_GroupBox,&option,QStyle::SC_GroupBoxLabel,this);
+        const QSize size=m_button->sizeHint().expandedTo(m_button->minimumSize());
+        const int y=qMax(0,titleRect.center().y()-size.height()/2);
+        const QRect content=contentsRect();
+        const QMargins margins=layout()->contentsMargins();
+        // Reserve only the extra space, if any, needed to keep the report
+        // clear of the button; the native title position is not changed.
+        const int top=qMax(margins.top(),y+size.height()-content.top());
+        if(top!=margins.top())layout()->setContentsMargins(margins.left(),top,margins.right(),margins.bottom());
+        m_button->setGeometry(content.right()-margins.right()-size.width()+1,y,size.width(),size.height());
+        m_button->raise();
+    }
+    QPushButton *m_button=nullptr;
+};
+
 QString stateFor(bool ok, bool warn = false)
 {
     return ok ? I18n::text(6800) /* EN: OK */ : (warn ? I18n::text(6801) /* EN: SURVEILLER */ : I18n::text(6802) /* EN: anomaly */);
@@ -70,21 +122,13 @@ DiagnosticPanel::DiagnosticPanel(QWidget *parent) : QWidget(parent)
         "QTableWidget::item:disabled{color:#ffffff;}"));
     root->addWidget(m_checks, 3);
 
-    QGroupBox *reportBox = new QGroupBox(this);
+    auto *reportBox = new ReportGroupBox(I18n::text(6812) /* EN: Automatic report */, this);
     QVBoxLayout *reportLayout = new QVBoxLayout(reportBox);
-    QHBoxLayout *reportHeader = new QHBoxLayout;
-    QLabel *reportTitle = new QLabel(I18n::text(6812) /* EN: Automatic report */, reportBox);
-    QFont reportTitleFont = reportTitle->font();
-    reportTitleFont.setBold(true);
-    reportTitle->setFont(reportTitleFont);
-    m_export = new QPushButton(I18n::text(6807) /* EN: Export report */, reportBox);
-    reportHeader->addWidget(reportTitle);
-    reportHeader->addStretch();
-    reportHeader->addWidget(m_export);
-    reportLayout->addLayout(reportHeader);
     m_report = new QPlainTextEdit(reportBox);
     m_report->setReadOnly(true);
     reportLayout->addWidget(m_report);
+    m_export = new QPushButton(I18n::text(6807) /* EN: Export report */, reportBox);
+    reportBox->setExportButton(m_export);
     root->addWidget(reportBox, 2);
 
     connect(m_export, &QPushButton::clicked, this, &DiagnosticPanel::exportReport);

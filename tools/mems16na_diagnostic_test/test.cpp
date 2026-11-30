@@ -11,7 +11,7 @@
 #include <QLabel>
 #include <QGroupBox>
 #include <QVBoxLayout>
-#include <QHBoxLayout>
+#include <QStyleOptionGroupBox>
 #include <iostream>
 using namespace Mems16Na;
 #define CHECK(x) do{if(!(x)){std::cerr<<"FAIL "<<__LINE__<<" "<<#x<<"\n";return 1;}}while(0)
@@ -97,11 +97,33 @@ int main(int argc,char **argv) {
     auto *reportBox=qobject_cast<QGroupBox*>(report->parentWidget());
     CHECK(reportBox&&exportButton->parentWidget()==reportBox);
     auto *reportLayout=qobject_cast<QVBoxLayout*>(reportBox->layout());
-    CHECK(reportLayout&&reportLayout->count()==2&&reportLayout->itemAt(1)->widget()==report);
-    auto *reportHeader=qobject_cast<QHBoxLayout*>(reportLayout->itemAt(0)->layout());
-    CHECK(reportHeader&&reportHeader->count()==3&&reportHeader->itemAt(2)->widget()==exportButton);
-    auto *reportTitle=qobject_cast<QLabel*>(reportHeader->itemAt(0)->widget());
-    CHECK(reportTitle&&reportTitle->text()==I18n::text(6812));
+    CHECK(reportLayout&&reportLayout->count()==1&&reportLayout->itemAt(0)->widget()==report);
+    CHECK(reportBox->title()==I18n::text(6812));
+    // Exercise the native title and button placement with the production
+    // group-box title styling in both themes, without changing the live UI.
+    for(bool dark:{true,false}){
+        reportBox->setStyleSheet(dark
+            ?QStringLiteral("QGroupBox{background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #141d24,stop:1 #0a1116);color:#e7edf0;border:1px solid #2d3943;border-radius:7px;margin-top:15px;font-weight:700;}QGroupBox::title{subcontrol-origin:margin;left:12px;padding:0 6px;color:#ffa149;}")
+            :QStringLiteral("QGroupBox{background:#f7f9fb;color:#202936;border:1px solid #d9e1e9;border-radius:6px;margin-top:15px;font-weight:700;}QGroupBox::title{subcontrol-origin:margin;left:12px;padding:0 6px;color:#a95800;}"));
+        exportButton->setStyleSheet(QStringLiteral("QPushButton{padding:5px 10px;font-weight:650;}"));
+        exportButton->setMinimumHeight(qMax(27,exportButton->fontMetrics().height()+12));
+        for(int width:{960,1128,1682}){
+            panel.resize(width,650);panel.show();app.processEvents();
+            QStyleOptionGroupBox option;option.initFrom(reportBox);
+            option.text=reportBox->title();option.textAlignment=reportBox->alignment();
+            option.subControls=QStyle::SC_GroupBoxLabel|QStyle::SC_GroupBoxFrame;
+            const QRect titleRect=reportBox->style()->subControlRect(QStyle::CC_GroupBox,&option,QStyle::SC_GroupBoxLabel,reportBox);
+            CHECK(reportBox->title()==I18n::text(6812));
+            CHECK(!titleRect.isEmpty()&&exportButton->isVisibleTo(&panel));
+            CHECK(reportBox->rect().contains(exportButton->geometry()));
+            CHECK(exportButton->geometry().left()>titleRect.right());
+            CHECK(exportButton->geometry().top()<=titleRect.bottom());
+            CHECK(exportButton->geometry().bottom()<report->geometry().top());
+            CHECK(qAbs(exportButton->geometry().right()-report->geometry().right())<=1);
+        }
+    }
+    panel.hide();
+    reportBox->setStyleSheet(QString());exportButton->setStyleSheet(QString());
     const QString referencePrefix=I18n::text(6889).section('%',0,0).trimmed();
     CHECK(!referencePrefix.isEmpty()&&!report->toPlainText().contains(referencePrefix));
     panel.setEcuId(sameId);
