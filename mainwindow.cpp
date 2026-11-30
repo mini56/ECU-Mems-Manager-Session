@@ -1588,7 +1588,7 @@ void MainWindow::onDataReady()
       g->setProperty("sessionGaugeMax",QVariant());
       g->setProperty("session220Unavailable",false);
   }
-  const auto lambdaReading=Mems219::correctionReading(naEvidence,true);
+  const auto lambdaReading=Mems219::correctionReading(naEvidence,true,data->short_term_fuel_trim);
   const bool lambdaAvailable=Mems219::correctionDisplayable(lambdaReading);
   const bool lambdaHistorical=lambdaReading.kind==Mems219::CorrectionKind::Historical;
   for(QObject *g:{static_cast<QObject*>(m_ui->m_short_term_correction),static_cast<QObject*>(m_ui->e_short_term_fuel_trim)}){
@@ -1931,7 +1931,7 @@ void MainWindow::onDataReady()
  const bool injectionProfile=Mems217::injectionProfile(naEvidence);
  const auto frame7d=Mems217::frame7d(naEvidence);
  const auto frame80=Mems217::frame80(naEvidence);
- const auto injectionReading=Mems219::correctionReading(naEvidence,false);
+ const auto injectionReading=Mems219::correctionReading(naEvidence,false,data->long_term_fuel_trim);
  m_ui->emi_shorttermftrim->setText(I18n::text(2971701));
  if(auto *unit=findChild<QLabel*>(QStringLiteral("session217InjectionUnit")))
      unit->setText(MemsCorrection::unit(injectionReading,false));
@@ -1996,10 +1996,10 @@ void MainWindow::onDataReady()
     {m_ui->r_7D_0A->setText(I18n::text(7025) /* EN: Closed loop */);}
     else
     {m_ui->r_7D_0A->setText(I18n::text(7026) /* EN: Open loop */);} 
- m_ui->m_7D_0B->setText(Mems217::present(frame7d,11)?QString::number(frame7d.bytes[11]):QStringLiteral("--"));
+ m_ui->m_7D_0B->setText(Mems217::present(frame7d,11)?QString::number(frame7d.bytes[11]):QString::number(data->long_term_fuel_trim));
  m_ui->r_7D_0B->setText(MemsCorrection::detail(injectionReading,false));
- m_ui->m_7D_0C->setText(Mems217::present(frame7d,12)?QString::number(frame7d.bytes[12]):QStringLiteral("--"));
- m_ui->r_7D_0C->setText(MemsCorrection::detail(Mems219::correctionReading(naEvidence,true),true));
+ m_ui->m_7D_0C->setText(Mems217::present(frame7d,12)?QString::number(frame7d.bytes[12]):QString::number(data->short_term_fuel_trim));
+ m_ui->r_7D_0C->setText(MemsCorrection::detail(lambdaReading,true));
  m_ui->m_7D_0D->setText(QString::number(data->carbon_canister_dutycycle));
  m_ui->r_7D_0D->setText(QString::number(data->carbon_canister_dutycycle) + "%");
  m_ui->m_7D_0E->setText(MemsExtendedDtc::raw(&naEvidence,3,data->dtc3));
@@ -3286,9 +3286,9 @@ void MainWindow::showNaPages(const Mems16Na::SessionEvidence &na,bool documentat
   const Profile *p=na.identifiedProfile();
   if(!p&&!documentationOnly)return;
   const auto m=na.measurements();
-  if(!na.ready()) {
-    // Clear every received/calculated cell before the qualified NA rendering.
-    // Leave position and parameter labels intact.
+  if(documentationOnly) {
+    // Only the offline reference has no received sample. A live DLL sample
+    // must keep its raw cells even without the independent NA frame capture.
     for(QGridLayout *grid:{m_ui->HF_table,m_ui->HF_table_2}) {
       for(int i=0;i<grid->count();++i) {
         int row=0,col=0,rs=0,cs=0;
@@ -3324,7 +3324,7 @@ void MainWindow::showNaPages(const Mems16Na::SessionEvidence &na,bool documentat
     // Raw/result text is restored by the historical poll; save the original
     // raw label tooltip for the one legacy combined word.
     if(!title.isEmpty())name->setText(title);
-    raw->setText(received);
+    if(documentationOnly||received!=QStringLiteral("--"))raw->setText(received);
     if(result)result->setText(calculated);
     // Full text remains accessible through the existing permanent bubble.
     // No extra row or global scroll for multiple simultaneous faults.
@@ -3362,10 +3362,11 @@ void MainWindow::showNaPages(const Mems16Na::SessionEvidence &na,bool documentat
   rememberNaLabel(m_ui->m_long_trim_label);
   m_ui->m_long_trim_label->setText(I18n::text(29073));
   m_ui->m_long_trim_label->setToolTip(I18n::text(29029)+QStringLiteral("\n")+numeric(m.injectionTime,0,QStringLiteral(" µs")));
-  m_ui->m_long_trim->setText(m.injectionTime.availability==Availability::Available?
-      QString::number(m.injectionTime.calculated,'f',0)+QStringLiteral(" µs"):QStringLiteral("--"));
+  if(m.injectionTime.availability==Availability::Available)
+      m_ui->m_long_trim->setText(QString::number(m.injectionTime.calculated,'f',0)+QStringLiteral(" µs"));
   rememberNaLabel(m_ui->m_JackCountLabel);
-  m_ui->m_JackCountLabel->setText(I18n::text(29033)+QStringLiteral(" : ")+numeric(m.learnCount,0));
+  m_ui->m_JackCountLabel->setText(I18n::text(29033)+QStringLiteral(" : ")+
+      (m.learnCount.availability==Availability::Available?numeric(m.learnCount,0):m_ui->m_7D_1F->text()));
   m_ui->m_JackCountLabel->setToolTip(I18n::text(2972308));
   rememberNaLabel(m_ui->m_LambdaSensorLabel);
   m_ui->m_LambdaSensorLabel->setToolTip(I18n::text(29053).arg(state(m.lambdaFault,29038,29039)));
@@ -3391,7 +3392,7 @@ void MainWindow::showNaPages(const Mems16Na::SessionEvidence &na,bool documentat
     rememberNaLabel(loNames[i]);
     loNames[i]->setText(I18n::text(29032).arg(i+1)+QStringLiteral(" (LSB)"));
     loNames[i]->setToolTip(documentation(refHelp));
-    loRaw[i]->setText(lo);
+    if(documentationOnly||lo!=QStringLiteral("--"))loRaw[i]->setText(lo);
     if(auto *out=extra(loRaw[i],m_ui->HF_table))out->setText(numeric(v,2,QStringLiteral(" TPS"))+QStringLiteral(" (LSB)"));
   }
   row(m_ui->label_0x1F,m_ui->m_7D_1F,extra(m_ui->m_7D_1F,m_ui->HF_table),29033,m.learnCount,numeric(m.learnCount,0));

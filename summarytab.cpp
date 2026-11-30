@@ -335,10 +335,6 @@ void SummaryTab::updateData(mems_data *data,const Mems16Na::SessionEvidence *na)
     }
     m_showing2J=false;
   }
-  if(na&&na->identifiedProfile()&&!na->ready()) {
-    applyNaPresentation(*na);
-    return;
-  }
 
   // Colonne 1 : valeur reçue directement de l'ECU.
   // Colonne 2 : valeur interprétée selon les mêmes conversions que l'onglet
@@ -474,10 +470,10 @@ void SummaryTab::updateData(mems_data *data,const Mems16Na::SessionEvidence *na)
   const Mems16Na::SessionEvidence emptyCorrection;
   const auto &correctionEvidence=na?*na:emptyCorrection;
   const auto correctionFrame=Mems217::frame7d(correctionEvidence);
-  setValue(m_rowLongTermFuelTrim,Mems217::present(correctionFrame,11)?QString::number(correctionFrame.bytes[11]):QStringLiteral("--"),
-           MemsCorrection::detail(Mems219::correctionReading(correctionEvidence,false),false));
-  setValue(m_rowShortTermFuelTrim,Mems217::present(correctionFrame,12)?QString::number(correctionFrame.bytes[12]):QStringLiteral("--"),
-           MemsCorrection::detail(Mems219::correctionReading(correctionEvidence,true),true));
+  setValue(m_rowLongTermFuelTrim,Mems217::present(correctionFrame,11)?QString::number(correctionFrame.bytes[11]):QString::number(data->long_term_fuel_trim),
+           MemsCorrection::detail(Mems219::correctionReading(correctionEvidence,false,data->long_term_fuel_trim),false));
+  setValue(m_rowShortTermFuelTrim,Mems217::present(correctionFrame,12)?QString::number(correctionFrame.bytes[12]):QString::number(data->short_term_fuel_trim),
+           MemsCorrection::detail(Mems219::correctionReading(correctionEvidence,true,data->short_term_fuel_trim),true));
 
   setValue(m_rowCarbonCanisterDutycycle,
            QString::number(data->carbon_canister_dutycycle),
@@ -811,14 +807,14 @@ void SummaryTab::applyNaPresentation(const Mems16Na::SessionEvidence &na,bool do
     m_showingNa=true;
   }
   for(int i=0;i<m_rowCount;++i) {
-    if(!na.ready()) {
+    if(documentationOnly) {
       setValue(i,QStringLiteral("--"),I18n::text(29048));
       item(i,3)->setToolTip(I18n::text(29048));
     } else item(i,3)->setToolTip(m_naSavedTooltips.value(i));
   }
   auto row=[&](int i,int key,const Value &v,const QString &out,const QString &tip=QString()){
     item(i,0)->setText(I18n::text(key));
-    setValue(i,rawText(v),out);
+    setValue(i,!documentationOnly&&v.availability==Availability::Missing?item(i,2)->text():rawText(v),out);
     const QString detail=tip.isEmpty()?I18n::text(key):tip;
     setTooltip(i,documentationOnly?documentation(detail):detail);
     item(i,3)->setToolTip(documentationOnly?documentation(detail):out+QStringLiteral("\n")+detail);
@@ -851,17 +847,17 @@ void SummaryTab::applyNaPresentation(const Mems16Na::SessionEvidence &na,bool do
   if(documentationOnly)refHelp=documentation(refHelp);
   for(int i=0;i<4;++i) {
     item(hi[i],0)->setText(I18n::text(29032).arg(i+1));
-    setValue(hi[i],rawText(m.throttleReference[i]),numeric(m.throttleReference[i],2,QStringLiteral(" TPS")));
+    setValue(hi[i],!documentationOnly&&m.throttleReference[i].availability==Availability::Missing?item(hi[i],2)->text():rawText(m.throttleReference[i]),numeric(m.throttleReference[i],2,QStringLiteral(" TPS")));
     setTooltip(hi[i],refHelp);
     // Retain the original low byte as a separate received value.
     const Value &v=m.throttleReference[i];
     item(lo[i],0)->setText(I18n::text(29032).arg(i+1)+QStringLiteral(" (LSB)"));
-    setValue(lo[i],v.availability==Availability::Missing?QStringLiteral("--"):QString::number(v.raw&255),QStringLiteral("--"));
+    setValue(lo[i],v.availability==Availability::Missing?(documentationOnly?QStringLiteral("--"):item(lo[i],2)->text()):QString::number(v.raw&255),QStringLiteral("--"));
     setTooltip(lo[i],refHelp);
     table(lo[i])->setRowHidden(lo[i]%m_rowsPerTable,false);
   }
   item(m_rowUk10,0)->setText(I18n::text(29111));
-  setValue(m_rowUk10,rawText(m.idleError),QStringLiteral("--"));
+  setValue(m_rowUk10,!documentationOnly&&m.idleError.availability==Availability::Missing?item(m_rowUk10,2)->text():rawText(m.idleError),QStringLiteral("--"));
   setTooltip(m_rowUk10,I18n::text(29112));
   table(m_rowUk10)->setRowHidden(m_rowUk10%m_rowsPerTable,false);
   row(m_rowUk1C,29033,m.learnCount,numeric(m.learnCount,0));
@@ -871,7 +867,7 @@ void SummaryTab::applyNaPresentation(const Mems16Na::SessionEvidence &na,bool do
     const auto d=na.dtc(groups[i]);
     const QString help=documentationOnly?dtcDocumentation(groups[i]):dtcHelp(p,groups[i]);
     const QString result=documentationOnly?QStringLiteral("--"):dtcText(p,groups[i],d);
-    setValue(rows[i],rawDtc(d),result);
+    setValue(rows[i],!documentationOnly&&d.availability==Availability::Missing?item(rows[i],2)->text():rawDtc(d),result);
     setTooltip(rows[i],documentationOnly?help:result+QStringLiteral("\n\n")+help);
   }
   // Keep the established readable descriptions, replacing only generic

@@ -23,13 +23,14 @@ struct CorrectionReading {
     CorrectionKind kind;
     int value;
 };
-inline CorrectionReading correctionReading(const Mems16Na::SessionEvidence &s,bool lambda){
+inline CorrectionReading correctionReading(const Mems16Na::SessionEvidence &s,bool lambda,int received=-1){
     auto b=Mems217::frame7d(s);
     const unsigned offset=lambda?12u:11u;
     if(!Mems217::present(b,offset)){
         const auto &packet=s.extended7d();
         b={packet.data(),packet.size()};
-        if(!Mems217::present(b,offset))return {CorrectionKind::Missing,0};
+        if(!Mems217::present(b,offset))return received>=0&&received<=255?
+            CorrectionReading{CorrectionKind::Unqualified,received}:CorrectionReading{CorrectionKind::Missing,0};
         return {CorrectionKind::Unqualified,int(b.bytes[offset])};
     }
     const unsigned raw=b.bytes[offset];

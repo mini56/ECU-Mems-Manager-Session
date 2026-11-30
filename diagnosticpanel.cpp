@@ -679,6 +679,7 @@ void DiagnosticPanel::rebuildNa(const mems_data &d)
         add(I18n::text(2972903),I18n::text(2972904),info,I18n::text(2972905));
     }
     const Group groups[]={Group::Dtc0,Group::Dtc1,Group::Dtc2,Group::Dtc3,Group::Dtc4,Group::Dtc5,Group::Indirect7D10};
+    const unsigned receivedDtc[]={d.dtc0,d.dtc1,d.dtc2,d.dtc3,d.dtc4,d.dtc5,d.uk7};
     for(int i=0;i<7;++i) {
         const auto r=m_naEvidence.dtc(groups[i]);
         if(r.availability==Availability::Missing||r.availability==Availability::Unverified||r.unknownBits)incomplete=true;
@@ -690,9 +691,11 @@ void DiagnosticPanel::rebuildNa(const mems_data &d)
         const QString state=r.availability==Availability::Missing?notEvaluated:
             r.faultBits?I18n::text(29051):r.unknownBits||r.availability==Availability::Unverified?I18n::text(29002):
             r.availability==Availability::NotUsed?info:r.stateBits?info:I18n::text(6816);
-        add(name,rawDtc(r),state,dtcText(p,groups[i],r)+QStringLiteral("\n")+dtcHelp(p,groups[i]));
+        add(name,r.availability==Availability::Missing?QString::number(receivedDtc[i]):rawDtc(r),state,
+            dtcText(p,groups[i],r)+QStringLiteral("\n")+dtcHelp(p,groups[i]));
     }
     if(!m_naEvidence.ready()) {
+        addPassiveChecks();addSensorObservations();
         m_score->setText(I18n::text(29052));
         m_status->setText(I18n::text(29048));
         m_report->setPlainText(buildNaReport());
