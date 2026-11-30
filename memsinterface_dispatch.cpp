@@ -697,41 +697,35 @@ bool MEMSInterface::connectToECU()
             break;
 
         const bool preferKLine = SerialAdapterDetector::prefersKLineFirst(adapter);
-
-        if (preferKLine)
-        {
-            if (connectMems2J(adapter))
-                return true;
-            if (cancelled())
+        // Prefer a previously acknowledged protocol on this physical port.
+        // On any failure still try every other existing family in its
+        // original order. No ECU ID, firmware or fixed COM-port restriction.
+        const QList<MemsEcuFamily> order=preferKLine
+            ? QList<MemsEcuFamily>{MemsEcuFamily::Mems2J,MemsEcuFamily::Mems3,MemsEcuFamily::Mems19,MemsEcuFamily::Rosco13_16}
+            : QList<MemsEcuFamily>{MemsEcuFamily::Rosco13_16,MemsEcuFamily::Mems2J,MemsEcuFamily::Mems3,MemsEcuFamily::Mems19};
+        const auto tryFamily=[&](MemsEcuFamily family) {
+            switch(family){
+            case MemsEcuFamily::Rosco13_16: return connectRosco(adapter);
+            case MemsEcuFamily::Mems19: return connectMems19(adapter);
+            case MemsEcuFamily::Mems2J: return connectMems2J(adapter);
+            case MemsEcuFamily::Mems3: return connectMems3(adapter);
+            default: return false;
+            }
+        };
+        const auto previous=m_confirmedProtocolByDevice.value(adapter.devicePath,MemsEcuFamily::Unknown);
+        QList<MemsEcuFamily> attempts=order;
+        if(attempts.removeAll(previous)>0)attempts.prepend(previous);
+        bool linked=false;
+        for(const auto family:attempts){
+            if(cancelled())break;
+            if(tryFamily(family)){
+                m_confirmedProtocolByDevice.insert(adapter.devicePath,family);
+                linked=true;
                 break;
-            if (connectMems3(adapter))
-                return true;
-            if (cancelled())
-                break;
-            if (connectMems19(adapter))
-                return true;
-            if (cancelled())
-                break;
-            if (connectRosco(adapter))
-                return true;
+            }
         }
-        else
-        {
-            if (connectRosco(adapter))
-                return true;
-            if (cancelled())
-                break;
-            if (connectMems2J(adapter))
-                return true;
-            if (cancelled())
-                break;
-            if (connectMems3(adapter))
-                return true;
-            if (cancelled())
-                break;
-            if (connectMems19(adapter))
-                return true;
-        }
+        if(linked)return true;
+        m_confirmedProtocolByDevice.remove(adapter.devicePath);
     }
 
     m_deviceName = configuredDevice;

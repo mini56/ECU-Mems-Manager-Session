@@ -47,6 +47,17 @@ MEMSInterface::~MEMSInterface()
 /**
  * Clears the block of fault codes.
  */
+void MEMSInterface::clearLocalRecordedAnomalies()
+{
+    // Executed on the worker thread between complete serial transactions.
+    const bool hadHistory=m_naSession.clearRecordedCoolantAnomaly();
+    {
+        QMutexLocker locker(&m_dataMutex);
+        m_naSnapshot.clearRecordedCoolantAnomaly();
+    }
+    emit recordedAnomaliesCleared(hadHistory);
+}
+
 void MEMSInterface::onFaultCodesClearRequested()
 {
   // A live 2J/3 QSerialPort session is not a librosco handle.

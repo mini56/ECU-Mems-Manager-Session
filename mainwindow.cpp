@@ -685,6 +685,7 @@ void MainWindow::setupWidgets()
   connect(m_ui->m_stopLoggingButton, SIGNAL(clicked()), this, SLOT(onStopLogging()));
   connect(m_ui->m_clearFaultsButton, SIGNAL(clicked()), m_mems, SLOT(onFaultCodesClearRequested()));
   connect(m_ui->m_clearRecordedAnomalies, SIGNAL(clicked()), this, SLOT(clearRecordedAnomalies()));
+  connect(m_mems, &MEMSInterface::recordedAnomaliesCleared, this, &MainWindow::onRecordedAnomaliesCleared);
   connect(m_ui->m_saveAdjustmentsButton, &QPushButton::clicked,
           m_mems, &MEMSInterface::onSaveAdjustmentsRequested);
   // Record the outcome and elapsed time on the GUI thread, where the
@@ -997,6 +998,7 @@ void MainWindow::startConnectionAttempt()
 {
   m_activeSerialPort.clear();
   m_rawEcuIdText.clear();
+  m_rawEcuId.clear();
   m_recordingEcuIdentity.clear();
   EcuCommunicationLog::beginAttempt(); // Provisional trace before the handshake.
   m_mems->prepareConnectionRequest();
@@ -1035,18 +1037,12 @@ void MainWindow::onInterfaceThreadReady()
 void MainWindow::onEcuIdReceived(QByteArray id)
 {
   if(id.size()!=4)return;
+  m_rawEcuId=id;
   m_rawEcuIdText = QStringLiteral("ID ECU : %1").arg(QString::fromLatin1(id.toHex(' ').toUpper()));
   m_recordingEcuIdentity = m_rawEcuIdText;
   m_ui->m_ecuIdLabel->setText(m_rawEcuIdText);
   if(m_logger)m_logger->EcuIdTransmitted(m_recordingEcuIdentity);
-  {
-    const QString hexId=QString::fromLatin1(id.toHex().toUpper());
-    // This exact AANM identifier is documented on the tested MEMS 1.6 ECU.
-    // Do not invent a subtype for other historical ROSCO IDs.
-    EcuCommunicationLog::identify(
-        hexId==QStringLiteral("41414E4D")
-            ?QStringLiteral("MEMS-1.6"):QStringLiteral("MEMS-1.3-1.6"),hexId);
-  }
+  // Log the family only after the transport has confirmed it in onConnect().
   if (m_diagnosticPanel)
     m_diagnosticPanel->setEcuId(id);
 }
@@ -2312,9 +2308,37 @@ void MainWindow::IACMinOnce()
 
 void MainWindow::clearRecordedAnomalies()
 {
-	m_ui->m_LambdaMaxOnce->setChecked(false);
-	m_ui->m_LambdaMinOnce->setChecked(false);
-	m_ui->m_IACMinOnce->setChecked(false);
+    if(m_recordedAnomalyClearPending || !m_reconnectPolicy.connected() || !m_mems->isConnected())return;
+    m_recordedAnomalyClearPending=true;
+    // The worker owns the session evidence. Clear it on its own thread, not
+    // by modifying the GUI snapshot or sending an ECU clear/reset command.
+    if(!QMetaObject::invokeMethod(m_mems,"clearLocalRecordedAnomalies",Qt::QueuedConnection))
+        m_recordedAnomalyClearPending=false;
+}
+
+void MainWindow::onRecordedAnomaliesCleared(bool workerHadHistory)
+{
+    if(!m_recordedAnomalyClearPending)return;
+    m_recordedAnomalyClearPending=false;
+    const bool lampsHadHistory=m_ui->m_LambdaMaxOnce->isChecked() ||
+        m_ui->m_LambdaMinOnce->isChecked() || m_ui->m_IACMinOnce->isChecked();
+    m_ui->m_LambdaMaxOnce->setChecked(false);
+    m_ui->m_LambdaMinOnce->setChecked(false);
+    m_ui->m_IACMinOnce->setChecked(false);
+    const bool panelHadHistory=m_diagnosticPanel && m_diagnosticPanel->clearRecordedAnomalies();
+    const bool hadHistory=workerHadHistory||lampsHadHistory||panelHadHistory;
+    // Do not reset the current DTC comparison baseline, live lamps, or logs.
+    EcuCommunicationLog::note(hadHistory?QStringLiteral("ANOMALIES_LOCALES_EFFACEES"):
+                                        QStringLiteral("ANOMALIES_LOCALES_AUCUNE_A_EFFACER"));
+    const QString lang=I18n::language().toLower();
+    QString message;
+    if(lang==QStringLiteral("en"))message=hadHistory?QStringLiteral("Stored anomalies cleared."):QStringLiteral("No stored anomalies to clear.");
+    else if(lang==QStringLiteral("de"))message=hadHistory?QStringLiteral("Gespeicherte Auffälligkeiten gelöscht."):QStringLiteral("Keine gespeicherten Auffälligkeiten zum Löschen.");
+    else if(lang==QStringLiteral("es"))message=hadHistory?QStringLiteral("Anomalías registradas borradas."):QStringLiteral("No hay anomalías registradas que borrar.");
+    else if(lang==QStringLiteral("it"))message=hadHistory?QStringLiteral("Anomalie registrate cancellate."):QStringLiteral("Nessuna anomalia registrata da cancellare.");
+    else if(lang==QStringLiteral("pt"))message=hadHistory?QStringLiteral("Anomalias registadas apagadas."):QStringLiteral("Nenhuma anomalia registada para apagar.");
+    else message=hadHistory?QStringLiteral("Anomalies enregistrées effacées."):QStringLiteral("Aucune anomalie enregistrée à effacer.");
+    QMessageBox::information(this,I18n::text(7064),message,QMessageBox::Ok);
 }
 
 /**
@@ -2388,8 +2412,12 @@ void MainWindow::onConnect()
   // Explicit clear-fault is available for every *connected* family.
   // MEMS 2J/3 have their own service; ROSCO reset/adjustment is not theirs.
   const MemsEcuFamily family=m_mems->ecuFamily();
+  const QString hexId=QString::fromLatin1(m_rawEcuId.toHex().toUpper());
   if(family==MemsEcuFamily::Mems19)
-    EcuCommunicationLog::identify(QStringLiteral("MEMS-1.9"));
+    EcuCommunicationLog::identify(QStringLiteral("MEMS-1.9"),hexId);
+  else if(family==MemsEcuFamily::Rosco13_16)
+    EcuCommunicationLog::identify(hexId==QStringLiteral("41414E4D")
+        ?QStringLiteral("MEMS-1.6"):QStringLiteral("MEMS-1.3-1.6"),hexId);
   else if(family==MemsEcuFamily::Mems2J)
     EcuCommunicationLog::identify(QStringLiteral("MEMS-2J"));
   else if(family==MemsEcuFamily::Mems3)
@@ -2397,6 +2425,7 @@ void MainWindow::onConnect()
   const bool roscoCommands=family==MemsEcuFamily::Rosco13_16 ||
                            family==MemsEcuFamily::Mems19;
   m_ui->m_clearFaultsButton->setEnabled(true);
+  m_ui->m_clearRecordedAnomalies->setEnabled(true);
   m_ui->m_saveAdjustmentsButton->setEnabled(roscoCommands);
   m_ui->m_resetAdjustmentsButton->setEnabled(roscoCommands);
   m_ui->m_resetECUButton->setEnabled(roscoCommands);
@@ -2411,6 +2440,8 @@ void MainWindow::onDisconnect()
 {
   m_activeSerialPort.clear();
   m_rawEcuIdText.clear();
+  m_rawEcuId.clear();
+  m_recordedAnomalyClearPending=false;
   m_recordingEcuIdentity.clear();
   restorePartialLamps(this);
   IaMemsService::instance()->clearPartialDiagnostic();

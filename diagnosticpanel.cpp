@@ -180,6 +180,20 @@ void DiagnosticPanel::updateData(const mems_data *data,const Mems16Na::SessionEv
     rebuild(m_last);
 }
 
+bool DiagnosticPanel::clearRecordedAnomalies()
+{
+    const bool coolant=m_naEvidence.clearRecordedCoolantAnomaly();
+    const bool stored=m_sensorObservation.air.stored||m_sensorObservation.tps.stored||
+                      m_sensorObservation.map.stored;
+    // Reset local sticky fault observations only. Keep the samples, min/max,
+    // transitions and the ECU's actual DTC values. The next fresh sample may
+    // legitimately record a still-present fault again.
+    m_sensorObservation.air.stored=false;
+    m_sensorObservation.tps.stored=false;
+    m_sensorObservation.map.stored=false;
+    return coolant||stored;
+}
+
 void DiagnosticPanel::endNaSession()
 {
     restoreNaChecksStyle();

@@ -69,6 +69,7 @@ public slots:
     void LambdaMinOnce();
     void IACMinOnce();
     void clearRecordedAnomalies();
+    void onRecordedAnomaliesCleared(bool workerHadHistory);
 
     void onFuelPumpTestComplete();
     void onO2HeaterTestComplete();
@@ -189,6 +190,8 @@ private:
     EcuReconnectPolicy m_reconnectPolicy;
     QString m_activeSerialPort; // GUI-thread copy of the confirmed transport port.
     QString m_rawEcuIdText; // D0 identity, independent of the D1 firmware.
+    QByteArray m_rawEcuId; // Raw D0 for the confirmed communications log.
+    bool m_recordedAnomalyClearPending=false;
     QString m_recordingEcuIdentity; // Preserve the existing legacy recording metadata.
     void startConnectionAttempt();
     void handleConnectionOutcome(EcuReconnectPolicy::Outcome outcome,const QString &device=QString());

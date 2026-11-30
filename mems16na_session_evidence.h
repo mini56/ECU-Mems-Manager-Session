@@ -45,6 +45,13 @@ public:
     bool coolantFaultObserved() const { return haveCoolantBaseline_; }
     bool coolantFaultAtFirstSample() const { return firstCoolantFault_; }
     std::int64_t coolantFaultSeenAt() const { return coolantFaultSeenAt_; }
+    // Clear only the locally recorded appearance, retaining the current bit,
+    // first-read evidence, raw frames, firmware and numerical identity.
+    bool clearRecordedCoolantAnomaly() {
+        const bool hadHistory=coolantFaultSeenAt_!=0;
+        coolantFaultSeenAt_=0;
+        return hadHistory;
+    }
 
     void reset() {
         clearCoolantHistory();

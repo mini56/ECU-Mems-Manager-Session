@@ -55,6 +55,7 @@ public:
 public slots:
     void onParentThreadStarted();
     void onFaultCodesClearRequested();
+    void clearLocalRecordedAnomalies();
     void onSaveAdjustmentsRequested();
     void onResetAdjustmentsRequested();
     void onResetECURequested();
@@ -116,6 +117,7 @@ signals:
     void readError();
     void readSuccess();
     void faultCodesClearSuccess();
+    void recordedAnomaliesCleared(bool hadHistory);
     void adjustmentsSaveAcknowledged();
     void adjustmentsSaveDiagnostic(QString detail);
     void adjustmentsResetSuccess();
@@ -178,6 +180,7 @@ private:
     Mems16Na::SessionEvidence m_naSnapshot; // protected by m_dataMutex
     mutable QMutex m_dataMutex;
     QString m_deviceName;
+    QHash<QString,MemsEcuFamily> m_confirmedProtocolByDevice; // Worker only; preference, never a filter.
     mems_info m_memsinfo;
     bool m_stopPolling;
     bool m_shutdownThread;
