@@ -195,9 +195,9 @@ for raw in definition.splitlines():
     if in_exports:
         exports.append(line.split()[0])
 
-if exports != expected_exports + expected_families + expected_injection + expected_protocol_catalogue + expected_lucas5as + expected_mems19_wakeup + expected_mems2j_session + expected_mems3_session + expected_rc5_session + expected_adapters + expected_auto_session + expected_auto_io + expected_timeouts + expected_extensions + ["mems_manager_parse_d1_record"]:
+if exports != expected_exports + expected_families + expected_injection + expected_protocol_catalogue + expected_lucas5as + expected_mems19_wakeup + expected_mems2j_session + expected_mems3_session + expected_rc5_session + expected_adapters + expected_auto_session + expected_auto_io + expected_timeouts + expected_extensions + ["mems_manager_parse_d1_record", "mems_manager_rosco_read_f0", "mems_manager_rosco_read_d1", "mems_manager_rosco_read_d2"]:
     raise SystemExit(f"FAIL: changed ABI or missing family/injection/codec exports: {exports}")
-if len(set(exports)) != 151:
+if len(set(exports)) != 154:
     raise SystemExit("FAIL: duplicate or missing symbols in ROSCO DLL")
 
 required_protocol_guards = [
@@ -245,7 +245,7 @@ for name, value in required_commands.items():
     if not re.search(pattern, header):
         raise SystemExit(f"FAIL historical command changed/missing: {name}={value}")
 
-print("OK: 151 exports, three retired experimental ordinal slots, new generic D1 parser")
+print("OK: 154 exports, three retired experimental ordinal slots, native diagnostic reads")
 assert "mems_reset_ECU_leopold @153" in definition
 print("OK: Manager reset ECU=FA and adjustments=0F, explicit LeopoldG ECU=AF")
 assert exports[54:65] == expected_families
@@ -435,7 +435,7 @@ reference_header = (root / "reference-session264" / "rosco.h").read_text(encodin
 def entries(s):
     return [(m.group(1), int(m.group(2))) for m in re.finditer(r"^\s*(\w+)\s+@(\d+)\s*$", s, re.M)]
 actual = entries(definition)
-if actual[:54] != entries(reference_definition) or [o for _,o in actual] != [o for o in range(1,155) if o not in (67,70,71)]:
+if actual[:54] != entries(reference_definition) or [o for _,o in actual] != [o for o in range(1,158) if o not in (67,70,71)]:
     raise SystemExit("Manager ordinal contract changed")
 def public_signatures(s):
     def param(p):
@@ -476,13 +476,13 @@ sources = [without_comments((root / p).read_text(encoding="utf-8"))
 headers = [without_comments((root / p).read_text(encoding="utf-8")) for p in (
     "rosco.h","family.h","transient_injection.h","protocol_catalogue.h",
     "lucas5as.h","mems19_wakeup.h","mems2j_session.h","mems3_session.h",
-    "rc5_session.h","serial_adapters.h","auto_connect.h")]
+    "rc5_session.h","serial_adapters.h","auto_connect.h","diagnostic_reads.h")]
 for name, ordinal in actual:
     n = re.escape(name)
     decl = sum(len(re.findall(rf"\b(?:ROSCO_API|\w+_API)\s+\w+\s+{n}\s*\([^;{{}}]*\)\s*;", h)) for h in headers)
-    impl = sum(len(re.findall(rf"^\s*(?:bool|void|int16_t|uint16_t|size_t|uint32_t|librosco_version|mems_codec_response|mems_manager_auto_family|mems_manager_adapter_family)\s+{n}\s*\([^;{{}}]*\)\s*\{{", s, re.M))
+    impl = sum(len(re.findall(rf"^\s*(?:bool|void|int16_t|uint16_t|size_t|uint32_t|librosco_version|mems_codec_response|mems_manager_auto_family|mems_manager_adapter_family|mems_diagnostic_result)\s+{n}\s*\([^;{{}}]*\)\s*\{{", s, re.M))
                + len(re.findall(rf"^ROSCO_LEGACY_WRAPPER\({n}\s*,", s, re.M)) for s in sources)
     if decl != 1 or impl != 1:
         raise SystemExit(f"Export {ordinal} {name}: {decl} declarations, {impl} implementations")
-print("OK: all 151 exports have a unique declaration and implementation in the shared target")
+print("OK: all 154 exports have a unique declaration and implementation in the shared target")
 print("OK: Manager 264 reference names/ordinals/signatures; source inspection only")

@@ -156,3 +156,6 @@ EXPORTS
     mems_fuel_trim_2_minus @152
     mems_reset_ECU_leopold @153
     mems_manager_parse_d1_record @154
+    mems_manager_rosco_read_f0 @155
+    mems_manager_rosco_read_d1 @156
+    mems_manager_rosco_read_d2 @157

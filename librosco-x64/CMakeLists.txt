@@ -21,6 +21,7 @@ add_library(rosco SHARED
     legacy_trace.c
     family.c
     transient_injection.c
+    diagnostic_reads.c
     protocol_catalogue.c
     lucas5as_codec.c
     lucas5as_session.c
@@ -139,3 +140,7 @@ add_test(NAME dll_serial_adapters_selftest COMMAND dll_serial_adapters_selftest)
 # Engine auto-dispatch regression; all protocol and enumeration calls mocked.
 add_executable(dll_auto_connect_selftest auto_connect_selftest.c legacy_trace.c)
 add_test(NAME dll_auto_connect_selftest COMMAND dll_auto_connect_selftest)
+
+# Offline serial simulation of the native D1/D2/F0 read transactions.
+add_executable(diagnostic_reads_selftest diagnostic_reads_selftest.c)
+add_test(NAME diagnostic_reads_selftest COMMAND diagnostic_reads_selftest)
