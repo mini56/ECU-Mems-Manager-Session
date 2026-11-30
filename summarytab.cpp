@@ -529,7 +529,10 @@ void SummaryTab::updateData(mems_data *data,const Mems16Na::SessionEvidence *na)
   if(na && na->identifiedProfile())applyNaPresentation(*na);
   else {
     const QString raw=MemsExtendedDtc::diagnosticDtc2Raw(na,data->dtc2);
-    setValue(m_rowDtc2,raw,raw==QStringLiteral("--")?QStringLiteral("--"):MemsExtendedDtc::diagnosticDtc2Text(na,data->dtc2));
+    // Keep received raw bytes; an absent independent frame cannot establish
+    // an interpreted fault or healthy state. Keep the existing empty-cell convention.
+    const bool interpreted=MemsExtendedDtc::diagnosticDtc2FrameAvailable(na);
+    setValue(m_rowDtc2,raw,interpreted?MemsExtendedDtc::diagnosticDtc2Text(na,data->dtc2):QStringLiteral("--"));
   }
   if(na&&Mems220::profile19(*na))apply220Presentation(*na);
 }
