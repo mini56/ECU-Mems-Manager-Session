@@ -30,6 +30,7 @@ add_library(rosco SHARED
     injection_profiles.c
     injection_acquisition.c
     injection_series.c
+    injection_burst.c
     protocol_catalogue.c
     lucas5as_codec.c
     lucas5as_session.c
@@ -190,3 +191,6 @@ add_test(NAME instrument_test_selftest COMMAND instrument_test_selftest)
 
 add_executable(mems2j_transaction_selftest mems2j_transaction_selftest.c)
 add_test(NAME mems2j_transaction_selftest COMMAND mems2j_transaction_selftest)
+
+add_executable(injection_burst_selftest injection_burst_selftest.c injection_profiles.c)
+add_test(NAME injection_burst_selftest COMMAND injection_burst_selftest)
