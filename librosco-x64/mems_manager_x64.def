@@ -162,3 +162,5 @@ EXPORTS
     mems_manager_mode4_read_ram @158
     mems_manager_rosco_decode_adjustments @159
     mems_manager_rosco_read_adjustments @160
+    mems_manager_rosco_decode_variant_dtc @161
+    mems_manager_mems2j_decode_fault_states @162

@@ -24,6 +24,7 @@ add_library(rosco SHARED
     diagnostic_reads.c
     mode4_memory.c
     adjustment_snapshot.c
+    fault_states.c
     protocol_catalogue.c
     lucas5as_codec.c
     lucas5as_session.c
@@ -152,3 +153,6 @@ add_test(NAME mode4_memory_selftest COMMAND mode4_memory_selftest)
 
 add_executable(adjustment_snapshot_selftest adjustment_snapshot_selftest.c)
 add_test(NAME adjustment_snapshot_selftest COMMAND adjustment_snapshot_selftest)
+
+add_executable(fault_states_selftest fault_states_selftest.c fault_states.c)
+add_test(NAME fault_states_selftest COMMAND fault_states_selftest)
