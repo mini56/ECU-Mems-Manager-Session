@@ -3,8 +3,8 @@
 #include <QStringList>
 class QMainWindow;
 namespace Mems16Na { class SessionEvidence; }
-unsigned updateAdditionalErrors(QMainWindow *window,bool connected,const Mems16Na::SessionEvidence *evidence,int legacy0=-1,int legacy1=-1,int legacy2=-1,int raw0=-1,int raw1=-1,int raw2=-1);
-void updateDtcGroupErrors(QMainWindow *window,bool connected,const Mems16Na::SessionEvidence *evidence,int legacy0=-1,int legacy1=-1,int legacy2=-1,int raw0=-1,int raw1=-1,int raw2=-1);
+unsigned updateAdditionalErrors(QMainWindow *window,bool connected,const Mems16Na::SessionEvidence *evidence,int legacy0=-1,int legacy1=-1,int legacy2=-1,int raw0=-1,int raw1=-1,int raw2=-1,int raw3=-1,int raw4=-1,int raw5=-1);
+void updateDtcGroupErrors(QMainWindow *window,bool connected,const Mems16Na::SessionEvidence *evidence,int legacy0=-1,int legacy1=-1,int legacy2=-1,int raw0=-1,int raw1=-1,int raw2=-1,int raw3=-1,int raw4=-1,int raw5=-1);
 void updateErrorDetails(QMainWindow *window,bool connected,const Mems16Na::SessionEvidence *evidence);
 void updateErrorStructuredFaults(QMainWindow *window,const QString &family,const QStringList &faults,bool received,bool complete);
 void updateGaugeTestAvailability(QMainWindow *window,bool connected,const Mems16Na::SessionEvidence *evidence);

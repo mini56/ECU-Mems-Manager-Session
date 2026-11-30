@@ -1037,11 +1037,11 @@ static void composeInteractive(QMainWindow *window)
     layout->addWidget(notesBox,2);
 }
 
-void updateDtcGroupErrors(QMainWindow *window,bool connected,const Mems16Na::SessionEvidence *evidence,int legacy0,int legacy1,int legacy2,int raw0,int raw1,int raw2)
+void updateDtcGroupErrors(QMainWindow *window,bool connected,const Mems16Na::SessionEvidence *evidence,int legacy0,int legacy1,int legacy2,int raw0,int raw1,int raw2,int raw3,int raw4,int raw5)
 {
     if(!window)return;
     const int legacy[]={legacy0,legacy1,legacy2};
-    const int rawLegacy[]={raw0,raw1,raw2};
+    const int rawLegacy[]={raw0,raw1,raw2,raw3,raw4,raw5};
     const int keys[]={5161,5165,5022,5056,5067,5082};
     for(unsigned group=0;group<=5;++group){
         bool fault=false,known=false;
@@ -1074,8 +1074,9 @@ void updateDtcGroupErrors(QMainWindow *window,bool connected,const Mems16Na::Ses
             // Reuse the complete legacy path's existing individual fault masks.
             if(!evidence->identifiedProfile()&&group<3&&legacy[group]>=0){
                 fault=legacy[group]!=0;known=true;
-                if(raw<0)raw=rawLegacy[group];
             }
+            // Every complete DLL field stays visible, irrespective of D1 or decoder coverage.
+            if(raw<0&&rawLegacy[group]>=0)raw=rawLegacy[group];
         }
         if(auto *led=window->findChild<QLedIndicator*>(QStringLiteral("errorsDtcGroupLed%1").arg(group))){
             led->setProperty("session261Unavailable",!known);
@@ -1185,10 +1186,10 @@ void updateErrorStructuredFaults(QMainWindow *window,const QString &family,const
     }
 }
 
-unsigned updateAdditionalErrors(QMainWindow *window,bool connected,const Mems16Na::SessionEvidence *evidence,int legacy0,int legacy1,int legacy2,int raw0,int raw1,int raw2)
+unsigned updateAdditionalErrors(QMainWindow *window,bool connected,const Mems16Na::SessionEvidence *evidence,int legacy0,int legacy1,int legacy2,int raw0,int raw1,int raw2,int raw3,int raw4,int raw5)
 {
     if(!window)return 0;
-    updateDtcGroupErrors(window,connected,evidence,legacy0,legacy1,legacy2,raw0,raw1,raw2);
+    updateDtcGroupErrors(window,connected,evidence,legacy0,legacy1,legacy2,raw0,raw1,raw2,raw3,raw4,raw5);
     updateErrorDetails(window,connected,evidence);
     const char *f=evidence?evidence->firmwareName().c_str():"";
     const auto d5=evidence?evidence->extendedDtc(5):MemsExtendedDtc::Result{MemsExtendedDtc::Status::Missing,0,0,0,0};
@@ -1200,7 +1201,7 @@ unsigned updateAdditionalErrors(QMainWindow *window,bool connected,const Mems16N
         if(auto *led=window->findChild<QLedIndicator*>(QStringLiteral("extraDtc5Led%1").arg(bit)))led->setChecked(available&&(d5.faults&bit));
         if(auto *label=window->findChild<QLabel*>(QStringLiteral("extraDtc5Label%1").arg(bit))){
             const QString name=I18n::text(29245+i);
-            const QString display=QStringLiteral("%1 - ").arg(25+i)+(!connected||(supported&bit)?name:I18n::text(2972201));
+            const QString display=QStringLiteral("%1 - ").arg(25+i)+name;
             if(label->text()!=display)label->setText(display);
             const QString detail=!connected?QString():(supported&bit)?(available?I18n::text(29021):I18n::text(29048)):name;
             if(label->toolTip()!=detail)label->setToolTip(detail);
@@ -1217,7 +1218,7 @@ unsigned updateAdditionalErrors(QMainWindow *window,bool connected,const Mems16N
         led->update();
     }
     if(auto *label=window->findChild<QLabel*>(QStringLiteral("extraDtc3TeethLabel"))){
-        label->setText(!connected||stateSupported?I18n::text(29240):I18n::text(2972201));
+        label->setText(I18n::text(29240));
         label->setToolTip(connected&&stateSupported&&!stateAvailable?I18n::text(29048):QString());
     }
     return connected?d5.faults&supported:0u;

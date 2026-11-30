@@ -1284,7 +1284,12 @@ void MainWindow::onDataReady()
     setProperty("session221DisplayConnected",true);
     const qint64 now=QDateTime::currentMSecsSinceEpoch();
     const auto current=[&](const QString &key){return MemsStructuredSample::fieldFresh(values,key,now);};
-    updateSettingsStateIndicators(this);
+    const auto structuredLamp=[&](const char *name){
+        const QString key=QString::fromLatin1(name);
+        return current(key)?(values.value(key).toBool()?MemsPartial::Lamp::On:MemsPartial::Lamp::Off):MemsPartial::Lamp::Unknown;
+    };
+    updateSettingsStateIndicators(this,MemsPartial::Lamp::Unknown,MemsPartial::Lamp::Unknown,
+        structuredLamp("throttle_closed"),structuredLamp("closed_loop"));
     // The structured protocols already decode a lambda feedback percentage.
     // Keep its own scale and label: it is not the legacy signed trim offset.
     const bool feedbackAvailable=current(QStringLiteral("lambda_feedback_percent"));
@@ -1430,9 +1435,9 @@ void MainWindow::onDataReady()
     using MemsPartial::Lamp;
     // Distinguish an unmeasured state from a measured negative state.
     updateSettingsStateIndicators(this,
-        Mems217::injectionProfile(naEvidence)?MemsPartial::zeroLamp(a,18):Lamp::Unknown,
-        Mems217::passiveProfile(naEvidence)&&MemsPartial::present(b,9)&&b[9]<=1?
-            (b[9]==1?Lamp::On:Lamp::Off):Lamp::Unknown);
+        MemsPartial::zeroLamp(a,18),
+        MemsPartial::present(b,9)&&b[9]<=1?(b[9]==1?Lamp::On:Lamp::Off):Lamp::Unknown,
+        MemsPartial::zeroLamp(a,10),MemsPartial::lamp(b,10,1));
     // Partial samples cannot establish a complete fault diagnosis. Display
     // unknown explicitly rather than retaining an old lamp or showing "OK".
     for(auto *led:findChildren<QLedIndicator*>())
@@ -1491,8 +1496,12 @@ void MainWindow::onDataReady()
       g->setProperty("session220Unavailable",true);
     m_ui->e_short_term_fuel_trim->setProperty("session217LambdaUnavailable",true);
     m_ui->e_short_term_fuel_trim->setProperty("session217LambdaCorrection",false);
-    m_ui->m_long_trim->setText(QStringLiteral("--"));
-    m_ui->e_FuelTrim_lcd->display(QStringLiteral("--"));m_ui->e_IdleDecay_lcd->display(QStringLiteral("--"));
+    const auto partialInjection=Mems219::correctionReading(naEvidence,false);
+    m_ui->m_long_trim->setText(MemsCorrection::compact(partialInjection,false));
+    m_ui->e_FuelTrim_lcd->display(MemsCorrection::number(partialInjection));
+    if(auto *unit=findChild<QLabel*>(QStringLiteral("session217InjectionUnit")))
+        unit->setText(partialInjection.kind==Mems219::CorrectionKind::Unqualified?I18n::text(29112):MemsCorrection::unit(partialInjection,false));
+    m_ui->e_IdleDecay_lcd->display(QStringLiteral("--"));
     m_ui->e_IdleSpeed_lcd->display(QStringLiteral("--"));
     m_ui->e_IgnitionAdvance_lcd->display(values.contains(QStringLiteral("ignition_adjustment_deg"))?
         QString::number(values.value(QStringLiteral("ignition_adjustment_deg")).toDouble(),'f',1):QStringLiteral("--"));
@@ -1594,13 +1603,14 @@ void MainWindow::onDataReady()
   const auto settingsFrame80=Mems217::frame80(naEvidence);
   const auto settingsFrame7d=Mems217::frame7d(naEvidence);
   using SettingsLamp=MemsPartial::Lamp;
-  const bool settingsIacKnown=measurementValid&&Mems217::injectionProfile(naEvidence)&&
-      Mems217::present(settingsFrame80,18);
-  const bool settingsLambdaKnown=measurementValid&&Mems217::passiveProfile(naEvidence)&&
-      Mems217::present(settingsFrame7d,9)&&settingsFrame7d.bytes[9]<=1;
+  const bool settingsIacKnown=Mems217::present(settingsFrame80,18)||measurementValid;
+  const bool settingsLambdaKnown=Mems217::present(settingsFrame7d,9)?
+      settingsFrame7d.bytes[9]<=1:measurementValid&&data->lambda_sensor_status<=1;
+  const unsigned settingsIac=Mems217::present(settingsFrame80,18)?settingsFrame80.bytes[18]:data->iac_position;
+  const unsigned settingsLambda=Mems217::present(settingsFrame7d,9)?settingsFrame7d.bytes[9]:data->lambda_sensor_status;
   updateSettingsStateIndicators(this,
-      settingsIacKnown?(settingsFrame80.bytes[18]==0?SettingsLamp::On:SettingsLamp::Off):SettingsLamp::Unknown,
-      settingsLambdaKnown?(settingsFrame7d.bytes[9]==1?SettingsLamp::On:SettingsLamp::Off):SettingsLamp::Unknown,
+      settingsIacKnown?(settingsIac==0?SettingsLamp::On:SettingsLamp::Off):SettingsLamp::Unknown,
+      settingsLambdaKnown?(settingsLambda==1?SettingsLamp::On:SettingsLamp::Off):SettingsLamp::Unknown,
       measurementValid?(data->idle_switch==0?SettingsLamp::On:SettingsLamp::Off):SettingsLamp::Unknown,
       measurementValid?(data->closed_loop!=0?SettingsLamp::On:SettingsLamp::Off):SettingsLamp::Unknown);
   // The header explains the active decoding without sending a new command.
@@ -1633,7 +1643,7 @@ void MainWindow::onDataReady()
     if(!knownDtc2)fault2&=quint8(~0x10);
     if(d3.faults&1)fault2|=0x10;
   }
-  const unsigned extraFaults=updateAdditionalErrors(this,true,&naEvidence,fault0,fault1,receivedFault2,data->dtc0,data->dtc1,data->dtc2);
+  const unsigned extraFaults=updateAdditionalErrors(this,true,&naEvidence,fault0,fault1,receivedFault2,data->dtc0,data->dtc1,data->dtc2,data->dtc3,data->dtc4,data->dtc5);
   if(!naIdentified){
     rememberNaLabel(m_ui->m_faultCode03Label);
     m_ui->m_faultCode03Label->setText(I18n::text(MemsExtendedDtc::pressurePipeLabelKey(naEvidence.firmwareName().c_str(),false)));
@@ -1959,7 +1969,7 @@ void MainWindow::onDataReady()
     m_ui->label_0x03->setText(I18n::text(2972312));
     m_ui->label_0x03->setToolTip(I18n::text(2972313));
     const auto &b=naEvidence.extended7d();
-    m_ui->m_7D_03->setText(MemsExtendedDtc::analogue13Available(naEvidence.firmwareName().c_str(),b.data(),b.size())&&b[3]==data->uk6?QString::number(b[3]):QStringLiteral("--"));
+    m_ui->m_7D_03->setText(MemsPartial::present(b,3)?QString::number(b[3]):QString::number(data->uk6));
  }
  m_ui->m_7D_04->setText(QString::number(data->air_fuel_ratio));
  m_ui->r_7D_04->setText(QString::number(data->air_fuel_ratio / 10.0) + " AFR");
