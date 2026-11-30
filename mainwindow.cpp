@@ -1456,7 +1456,10 @@ void MainWindow::onDataReady()
     if((naEvidence.identifiedProfile()||Mems220::profile19(naEvidence))&&MemsPartial::present(b,31)){
       setPartialLamp(m_ui->m_JackCount,b[31]==255?Lamp::On:Lamp::Off);
       m_ui->m_JackCountLabel->setText(I18n::text(29033)+QStringLiteral(" : ")+QString::number(b[31]));
-    }else setPartialLamp(m_ui->m_JackCount,Lamp::Unknown);
+    }else{
+      setPartialLamp(m_ui->m_JackCount,Lamp::Unknown);
+      if(MemsPartial::present(b,31))m_ui->m_JackCountLabel->setText(QStringLiteral("7D/1F : ")+QString::number(b[31]));
+    }
     if(MemsPartial::lamp(b,6,200)==Lamp::On)emit LambdaMaxOnce();
     if(MemsPartial::zeroLamp(b,6)==Lamp::On)emit LambdaMinOnce();
     if(MemsPartial::recordedIacMinimum(a,naEvidence.identifiedProfile()!=nullptr))emit IACMinOnce();
@@ -1630,8 +1633,7 @@ void MainWindow::onDataReady()
     if(!knownDtc2)fault2&=quint8(~0x10);
     if(d3.faults&1)fault2|=0x10;
   }
-  const unsigned extraFaults=updateAdditionalErrors(this,true,&naEvidence);
-  updateDtcGroupErrors(this,true,&naEvidence,fault0,fault1,receivedFault2);
+  const unsigned extraFaults=updateAdditionalErrors(this,true,&naEvidence,fault0,fault1,receivedFault2,data->dtc0,data->dtc1,data->dtc2);
   if(!naIdentified){
     rememberNaLabel(m_ui->m_faultCode03Label);
     m_ui->m_faultCode03Label->setText(I18n::text(MemsExtendedDtc::pressurePipeLabelKey(naEvidence.firmwareName().c_str(),false)));
@@ -1757,7 +1759,7 @@ void MainWindow::onDataReady()
  const bool learnKnown=(naIdentified||Mems220::profile19(naEvidence))&&MemsPartial::present(learnFrame,31);
  setPartialLamp(m_ui->m_JackCount,!learnKnown?MemsPartial::Lamp::Unknown:learnFrame[31]==255?MemsPartial::Lamp::On:MemsPartial::Lamp::Off);
  if(!naIdentified&&!Mems220::profile19(naEvidence)){
-   m_ui->m_JackCountLabel->setText(I18n::text(2972201));
+   m_ui->m_JackCountLabel->setText(QStringLiteral("7D/1F : ")+(MemsPartial::present(learnFrame,31)?QString::number(learnFrame[31]):QStringLiteral("--")));
    m_ui->m_JackCountLabel->setToolTip(I18n::text(2972308));
  }
  m_ui->m_LambdaMax->setChecked(measurementValid && (data->lambda_voltage)>=200);
