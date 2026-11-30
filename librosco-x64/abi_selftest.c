@@ -130,11 +130,11 @@ int main(void)
             "mems_manager_family_save_adjustments",
             "mems_manager_family_actuator",
             "mems_manager_transient_parse_mode_reply",
-            "mems_manager_transient_is_aanmp002",
+            NULL, /* retired ordinal */
             "mems_manager_transient_parse_data80",
             "mems_manager_transient_parse_word_reply",
-            "mems_manager_transient_decode_pair",
-            "mems_manager_transient_compare_ticks",
+            NULL, /* retired ordinal */
+            NULL, /* retired ordinal */
             "mems2j_frame_encode",
             "mems2j_frame_decode",
             "mems2j_make_read_request",
@@ -217,6 +217,7 @@ int main(void)
             "mems_fuel_trim_2_plus",
             "mems_fuel_trim_2_minus",
             "mems_reset_ECU_leopold",
+            "mems_manager_parse_d1_record",
         };
         HMODULE module=GetModuleHandleA("mems_manager_x64.dll");
         size_t i=0;
@@ -225,8 +226,9 @@ int main(void)
             ++failures;
         }else{
             CHECK_EQ("historical and additive export total",
-                     sizeof(exports)/sizeof(exports[0]),153);
+                     sizeof(exports)/sizeof(exports[0]),154);
             for(i=0;i<sizeof(exports)/sizeof(exports[0]);++i){
+                if(!exports[i])continue; /* PE checker verifies zero RVA slots. */
                 if(!GetProcAddress(module,exports[i]) ||
                    GetProcAddress(module,exports[i]) != GetProcAddress(module,MAKEINTRESOURCEA((WORD)(i+1)))){
                     fprintf(stderr,"FAIL: missing original/additive export %s\n",exports[i]);

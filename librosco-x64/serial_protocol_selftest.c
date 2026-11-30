@@ -629,12 +629,11 @@ int main(void)
             CHECK(!mems_manager_family_clear_faults(&info, family, echo));
         }
     }
-    /* AANMP002 transient injection: exact parsing only, NO Mode-4 command,
-     * serial write, ECU mutation or unverifiable correction claim. */
+    /* Wire-format parsing only, without firmware selection or RAM interpretation. */
     {
-        const uint8_t validId[] = {0xD1,'A','A','N','M','P','0','0','2',0x11,0x22,0x33,0x44};
-        const uint8_t doubledId[] = {0xD1,0xD1,'A','A','N','M','P','0','0','2',0x11,0x22,0x33,0x44};
-        uint8_t repeated[25];
+        const uint8_t validId[] = {0xD1,0xD1,1,2,3,4,5,6,7,8,9,10,11};
+        const uint8_t doubledId[] = {0xD1,0xD1,0xD1,1,2,3,4,5,6,7,8,9,10,11};
+        uint8_t repeated[25],record[12];
         const uint8_t goodMode[] = {0xF0,0xF0,0x1E};
         const uint8_t badMode[] = {0xF0,0xF0,0xFE};
         const uint8_t goodWord[] = {0x40,0x40,0x07,0x52};
@@ -644,17 +643,17 @@ int main(void)
         uint8_t battery = 0;
         uint16_t rpm = 0;
         uint16_t word = 0;
-        mems_manager_transient_sample sample;
-        mems_manager_transient_comparison comparison;
-
-        CHECK(mems_manager_transient_is_aanmp002(validId, sizeof(validId)));
-        CHECK(mems_manager_transient_is_aanmp002(doubledId, sizeof(doubledId)));
-        CHECK(!mems_manager_transient_is_aanmp002(validId, 4));
-        CHECK(!mems_manager_transient_is_aanmp002(validId, 9));
+        CHECK(mems_manager_parse_d1_record(validId, sizeof(validId),record,sizeof(record)));
+        CHECK(memcmp(record,validId+1,12)==0);
+        CHECK(mems_manager_parse_d1_record(doubledId, sizeof(doubledId),record,sizeof(record)));
+        CHECK(memcmp(record,doubledId+2,12)==0);
+        CHECK(!mems_manager_parse_d1_record(validId, 4,record,sizeof(record)));
+        CHECK(!mems_manager_parse_d1_record(validId, 9,record,sizeof(record)));
+        CHECK(!mems_manager_parse_d1_record(validId,sizeof(validId),record,11));
         memcpy(repeated,validId,sizeof(validId));memcpy(repeated+13,validId+1,12);
-        CHECK(mems_manager_transient_is_aanmp002(repeated,sizeof(repeated)));
-        repeated[24]^=1;CHECK(!mems_manager_transient_is_aanmp002(repeated,sizeof(repeated)));
-        repeated[0]=0;CHECK(!mems_manager_transient_is_aanmp002(repeated,sizeof(repeated)));
+        CHECK(mems_manager_parse_d1_record(repeated,sizeof(repeated),record,sizeof(record)));
+        repeated[24]^=1;CHECK(!mems_manager_parse_d1_record(repeated,sizeof(repeated),record,sizeof(record)));
+        repeated[0]=0;CHECK(!mems_manager_parse_d1_record(repeated,sizeof(repeated),record,sizeof(record)));
         CHECK(mems_manager_transient_parse_mode_reply(
                  goodMode, sizeof(goodMode), &mode) && mode == 0x1E);
         CHECK(!mems_manager_transient_parse_mode_reply(
@@ -676,20 +675,6 @@ int main(void)
               word == 0x5207);
         CHECK(!mems_manager_transient_parse_word_reply(
                    badWord, sizeof(badWord), 0x40, &word));
-        CHECK(mems_manager_transient_decode_pair(word, &sample));
-        CHECK(sample.counter_0280 == 7 && sample.previous_x_0281 == 82 &&
-              sample.transient_seen);
-        CHECK(mems_manager_transient_decode_pair(0x1200, &sample));
-        CHECK(!sample.transient_seen && sample.previous_x_0281 == 18);
-        CHECK(mems_manager_transient_compare_ticks(0, 1000, &comparison));
-        CHECK(comparison.conditional_ticks_026e == 0 &&
-              comparison.ticks_03c8 == 1000 &&
-              comparison.candidate_ticks == 1000 &&
-              comparison.milliseconds_03c8 > 1.999 &&
-              comparison.milliseconds_03c8 < 2.001);
-        CHECK(mems_manager_transient_compare_ticks(65535, 65535, &comparison));
-        CHECK(comparison.candidate_ticks == 65535);
-        CHECK(!mems_manager_transient_compare_ticks(0, 10, NULL));
         /* Pure parsing cannot send any commands. */
     }
 
@@ -699,6 +684,6 @@ int main(void)
     }
     printf("SIMULATED_SERIAL_CONTRACT_PASS: 20 historical setting/actuator commands + 2 additive; "
            "9 clear/reset/save/heartbeat commands; normal & K-Line handshake, frame lengths, "
-           "partial reads, IAC, family routing, AANMP002 read-only decoding and negative responses\n");
+           "partial reads, IAC, family routing, firmware-neutral frame parsing and negative responses\n");
     return 0;
 }

@@ -68,11 +68,11 @@ EXPORTS
     mems_manager_family_save_adjustments @64
     mems_manager_family_actuator @65
     mems_manager_transient_parse_mode_reply @66
-    mems_manager_transient_is_aanmp002 @67
+    ; @67 retired - never reuse
     mems_manager_transient_parse_data80 @68
     mems_manager_transient_parse_word_reply @69
-    mems_manager_transient_decode_pair @70
-    mems_manager_transient_compare_ticks @71
+    ; @70 retired - never reuse
+    ; @71 retired - never reuse
     mems2j_frame_encode @72
     mems2j_frame_decode @73
     mems2j_make_read_request @74
@@ -155,3 +155,4 @@ EXPORTS
     mems_fuel_trim_2_plus @151
     mems_fuel_trim_2_minus @152
     mems_reset_ECU_leopold @153
+    mems_manager_parse_d1_record @154

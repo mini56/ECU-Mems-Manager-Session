@@ -82,11 +82,8 @@ expected_families = [
 ]
 expected_injection = [
     "mems_manager_transient_parse_mode_reply",
-    "mems_manager_transient_is_aanmp002",
     "mems_manager_transient_parse_data80",
     "mems_manager_transient_parse_word_reply",
-    "mems_manager_transient_decode_pair",
-    "mems_manager_transient_compare_ticks"
 ]
 
 expected_protocol_catalogue = [
@@ -198,9 +195,9 @@ for raw in definition.splitlines():
     if in_exports:
         exports.append(line.split()[0])
 
-if exports != expected_exports + expected_families + expected_injection + expected_protocol_catalogue + expected_lucas5as + expected_mems19_wakeup + expected_mems2j_session + expected_mems3_session + expected_rc5_session + expected_adapters + expected_auto_session + expected_auto_io + expected_timeouts + expected_extensions:
+if exports != expected_exports + expected_families + expected_injection + expected_protocol_catalogue + expected_lucas5as + expected_mems19_wakeup + expected_mems2j_session + expected_mems3_session + expected_rc5_session + expected_adapters + expected_auto_session + expected_auto_io + expected_timeouts + expected_extensions + ["mems_manager_parse_d1_record"]:
     raise SystemExit(f"FAIL: changed ABI or missing family/injection/codec exports: {exports}")
-if len(set(exports)) != 153:
+if len(set(exports)) != 151:
     raise SystemExit("FAIL: duplicate or missing symbols in ROSCO DLL")
 
 required_protocol_guards = [
@@ -248,21 +245,21 @@ for name, value in required_commands.items():
     if not re.search(pattern, header):
         raise SystemExit(f"FAIL historical command changed/missing: {name}={value}")
 
-print("OK: 91 original + 9 Lucas 5AS + 5 MEMS1.9 + 9 native MEMS2J + 9 native MEMS3 + 7 native RC5 + 3 native adapter APIs + 5 auto session APIs + 9 auto I/O APIs + 2 timeout APIs + 1 raw packet API + 3 current Manager aliases = 153 exports")
+print("OK: 151 exports, three retired experimental ordinal slots, new generic D1 parser")
 assert "mems_reset_ECU_leopold @153" in definition
 print("OK: Manager reset ECU=FA and adjustments=0F, explicit LeopoldG ECU=AF")
 assert exports[54:65] == expected_families
-assert exports[65:71] == expected_injection
-assert exports[71:91] == expected_protocol_catalogue
-assert exports[91:100] == expected_lucas5as
-assert exports[100:105] == expected_mems19_wakeup
-assert exports[105:114] == expected_mems2j_session
-assert exports[114:123] == expected_mems3_session
-assert exports[123:130] == expected_rc5_session
-assert exports[130:133] == expected_adapters
-assert exports[133:138] == expected_auto_session
-assert exports[138:147] == expected_auto_io
-assert exports[147:149] == expected_timeouts
+assert exports[65:68] == expected_injection
+assert exports[68:88] == expected_protocol_catalogue
+assert exports[88:97] == expected_lucas5as
+assert exports[97:102] == expected_mems19_wakeup
+assert exports[102:111] == expected_mems2j_session
+assert exports[111:120] == expected_mems3_session
+assert exports[120:127] == expected_rc5_session
+assert exports[127:130] == expected_adapters
+assert exports[130:135] == expected_auto_session
+assert exports[135:144] == expected_auto_io
+assert exports[144:146] == expected_timeouts
 catalogue_header = (root / "protocol_catalogue.h").read_text(encoding="utf-8")
 catalogue_source = (root / "protocol_catalogue.c").read_text(encoding="utf-8")
 for name in expected_protocol_catalogue:
@@ -277,7 +274,7 @@ for name in expected_families:
     if not re.search(rf"\b{re.escape(name)}\s*\(", family_header) or \
        not re.search(rf"\b{re.escape(name)}\s*\(", family_source):
         raise SystemExit(f"FAIL: missing family function: {name}")
-for name in expected_injection:
+for name in expected_injection + ["mems_manager_parse_d1_record"]:
     if not re.search(rf"\b{re.escape(name)}\s*\(", injection_header) or \
        not re.search(rf"\b{re.escape(name)}\s*\(", injection_source):
         raise SystemExit(f"FAIL: missing transient function: {name}")
@@ -427,7 +424,7 @@ print("OK: native automatic engine dispatch, legacy wire trace and per-session t
 
 
 
-print("OK: family and AANMP002 modules exported and compiled within DLL only")
+print("OK: family and firmware-neutral wire-format modules compiled within DLL only")
 print("OK: full 0x80 and 0x7D frame-length guards present")
 print("OK: truncated 0x7D frame is rejected")
 print("OK: clear/reset/heartbeat return real command result")
@@ -438,7 +435,7 @@ reference_header = (root / "reference-session264" / "rosco.h").read_text(encodin
 def entries(s):
     return [(m.group(1), int(m.group(2))) for m in re.finditer(r"^\s*(\w+)\s+@(\d+)\s*$", s, re.M)]
 actual = entries(definition)
-if actual[:54] != entries(reference_definition) or [o for _,o in actual] != list(range(1,154)):
+if actual[:54] != entries(reference_definition) or [o for _,o in actual] != [o for o in range(1,155) if o not in (67,70,71)]:
     raise SystemExit("Manager ordinal contract changed")
 def public_signatures(s):
     def param(p):
@@ -487,5 +484,5 @@ for name, ordinal in actual:
                + len(re.findall(rf"^ROSCO_LEGACY_WRAPPER\({n}\s*,", s, re.M)) for s in sources)
     if decl != 1 or impl != 1:
         raise SystemExit(f"Export {ordinal} {name}: {decl} declarations, {impl} implementations")
-print("OK: all 153 exports have a unique declaration and implementation in the shared target")
+print("OK: all 151 exports have a unique declaration and implementation in the shared target")
 print("OK: Manager 264 reference names/ordinals/signatures; source inspection only")

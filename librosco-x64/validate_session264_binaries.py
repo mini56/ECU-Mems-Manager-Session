@@ -7,7 +7,8 @@ import re
 from pathlib import Path
 from audit_historical_dll_compat import PE
 ROOT=Path(__file__).resolve().parent
-def definition(path):
+RETIRED_ORDINALS = frozenset((67,70,71))
+def definition(path, retired=()):
     entries = {}
     ordinals = set()
     in_exports = False
@@ -28,7 +29,7 @@ def definition(path):
             raise AssertionError(f"{path}:{number}: duplicate name/ordinal or invalid ordinal")
         entries[name] = ordinal
         ordinals.add(ordinal)
-    if not entries or ordinals != set(range(1, len(entries) + 1)):
+    if not entries or ordinals != set(range(1, max(ordinals) + 1)) - set(retired) or ordinals & set(retired):
         raise AssertionError(f"{path}: missing or non-contiguous export ordinals")
     return entries
 def require(condition, message):
@@ -37,15 +38,18 @@ def require(condition, message):
 
 def check_dll(dll_path):
     reference=definition(ROOT/"reference-session264/mems_manager_x64.def")
-    expected=definition(ROOT/"mems_manager_x64.def")
-    require(len(reference)==54 and len(expected)==153, 'Unexpected reference or DLL export count')
+    expected=definition(ROOT/"mems_manager_x64.def", RETIRED_ORDINALS)
+    require(len(reference)==54 and len(expected)==151, 'Unexpected reference or DLL export count')
     require(all(expected.get(n)==o for n,o in reference.items()), 'Manager export mapping differs')
     dll=PE(dll_path)
     require(dll.machine==0x8664 and dll.is64, 'DLL must be AMD64 PE32+')
     require(dll.characteristics & 0x2000, 'Expected a DLL')
     found={n:o for n,(o,_) in dll.exports.items()}
     require(found==expected, 'DLL export mapping differs')
-    require(set(dll.export_slots)==set(expected.values()), 'Missing or additional ordinal slots (including unnamed exports)')
+    require(set(dll.export_slots)==set(range(1,155)), 'Unexpected ordinal span')
+    require({o for o,rva in dll.export_slots.items() if rva}==set(expected.values()),
+            'Missing or additional callable slots (including unnamed exports)')
+    require(all(dll.export_slots[o]==0 for o in RETIRED_ORDINALS), 'Retired ordinal is callable')
     export_rva=dll.u32(dll.directory)
     export_size=dll.u32(dll.directory+4)
     for name, (_, rva) in dll.exports.items():

@@ -1,7 +1,7 @@
 """Test the actual .def parser, even with Python -O."""
 from pathlib import Path
 import tempfile
-from validate_session264_binaries import definition, ROOT
+from validate_session264_binaries import definition, ROOT, RETIRED_ORDINALS
 
 valid = 'LIBRARY mems_manager_x64\n; comment\nEXPORTS\n mems_init @1\n mems_connect @2\n'
 cases = [(valid, True), (valid+' mems_init @1\n', False),
@@ -28,7 +28,7 @@ with tempfile.TemporaryDirectory() as tmp:
     if passed != len(cases):
         raise SystemExit(1)
 reference = definition(ROOT / 'reference-session264/mems_manager_x64.def')
-actual = definition(ROOT / 'mems_manager_x64.def')
-if len(reference) != 54 or len(actual) != 153 or any(actual.get(n) != o for n,o in reference.items()):
+actual = definition(ROOT / 'mems_manager_x64.def', RETIRED_ORDINALS)
+if len(reference) != 54 or len(actual) != 151 or any(actual.get(n) != o for n,o in reference.items()):
     raise AssertionError('Current export contract differs')
-print('Current .def tables: 54/153')
+print('Current .def tables: 54/151')
