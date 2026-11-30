@@ -32,26 +32,14 @@ public:
     QString structuredDiagnosticReport() const { return m_showing2J&&diagnosticFresh()?buildReport():QString(); }
 
 private slots:
-    void captureReference();
-    void clearReference();
     void exportReport();
 
 private:
-    struct Snapshot {
-        bool valid = false;
-        mems_data data{};
-        QString timestamp;
-    };
-
     QLabel *m_status;
     QLabel *m_score;
     QTableWidget *m_checks;
     QPlainTextEdit *m_report;
-    QPushButton *m_capture;
-    QPushButton *m_clear;
     QPushButton *m_export;
-    Snapshot m_reference;
-    Snapshot m_naReference;
     Mems16Na::SessionEvidence m_naEvidence;
     Mems217::Observation m_passive;
     Mems222::Observation m_sensorObservation;
@@ -72,15 +60,12 @@ private:
     QString m_structuredEcuName = QStringLiteral("MEMS 2J");
     QVariantMap m_mems2jValues;
     QStringList m_mems2jFaults;
-    QVariantMap m_2jReference;
-    QString m_2jReferenceTime;
     QByteArray m_ecuId;
 
     void rebuild(const mems_data &d);
     void rebuildStructured();
-    void appendStructuredReference(qint64 nowMs);
     bool diagnosticFresh() const;
-    void refreshReferenceButtons();
+    void refreshExportButton();
     void addCheck(const QString &name, const QString &value,
                   const QString &state, const QString &advice);
     QString buildReport() const;

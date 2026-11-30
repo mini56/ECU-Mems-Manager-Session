@@ -9,6 +9,9 @@
 #include <QPlainTextEdit>
 #include <QTableWidget>
 #include <QLabel>
+#include <QGroupBox>
+#include <QVBoxLayout>
+#include <QHBoxLayout>
 #include <iostream>
 using namespace Mems16Na;
 #define CHECK(x) do{if(!(x)){std::cerr<<"FAIL "<<__LINE__<<" "<<#x<<"\n";return 1;}}while(0)
@@ -87,12 +90,22 @@ int main(int argc,char **argv) {
     CHECK(documentation(dtcDocumentation(Group::Dtc1))==dtcDocumentation(Group::Dtc1));
     const QByteArray sameId=QByteArray::fromHex("98000202");
     panel.setEcuId(sameId);panel.updateData(&d,&na);
-    auto buttons=panel.findChildren<QPushButton*>();
-    for(auto *button:buttons)if(button->text()==I18n::text(6805))button->click();
+    const auto buttons=panel.findChildren<QPushButton*>();
+    CHECK(buttons.size()==1);
+    auto *exportButton=buttons.first();
+    CHECK(exportButton->text()==I18n::text(6807)&&exportButton->isEnabled());
+    auto *reportBox=qobject_cast<QGroupBox*>(report->parentWidget());
+    CHECK(reportBox&&exportButton->parentWidget()==reportBox);
+    auto *reportLayout=qobject_cast<QVBoxLayout*>(reportBox->layout());
+    CHECK(reportLayout&&reportLayout->count()==2&&reportLayout->itemAt(1)->widget()==report);
+    auto *reportHeader=qobject_cast<QHBoxLayout*>(reportLayout->itemAt(0)->layout());
+    CHECK(reportHeader&&reportHeader->count()==3&&reportHeader->itemAt(2)->widget()==exportButton);
+    auto *reportTitle=qobject_cast<QLabel*>(reportHeader->itemAt(0)->widget());
+    CHECK(reportTitle&&reportTitle->text()==I18n::text(6812));
     const QString referencePrefix=I18n::text(6889).section('%',0,0).trimmed();
-    CHECK(!referencePrefix.isEmpty()&&report->toPlainText().contains(referencePrefix));
+    CHECK(!referencePrefix.isEmpty()&&!report->toPlainText().contains(referencePrefix));
     panel.setEcuId(sameId);
-    CHECK(table->rowCount()>8&&report->toPlainText().contains(referencePrefix));
+    CHECK(table->rowCount()>8&&!report->toPlainText().contains(referencePrefix));
     auto different=evidence("AANMP002",0x98,0,2,0,0x40,true,3);
     panel.updateData(&d,&different);
     CHECK(!report->toPlainText().contains(referencePrefix));
@@ -131,8 +144,7 @@ int main(int argc,char **argv) {
     CHECK(!report->toPlainText().contains(QStringLiteral("42.50 ")+I18n::text(2972003)));
     extended.setExtended80(a19);extended.setExtended7d(b19);
     panel.endNaSession();
-    // Multi-ECU: a generic reference belongs to this identity and connection.
-    auto capture=[&](){for(auto *button:buttons)if(button->text()==I18n::text(6805))button->click();};
+    // Multi-ECU: retain diagnostic, identity and freshness checks without manual references.
     auto generic19=evidence("KBHBG009",0x90,0,9,0,0,false);
     generic19.setExtended80(a19);generic19.setExtended7d(b19);
     auto other19=evidence("KBHBV001",0xc2,0,1,0,0,false);
@@ -150,29 +162,29 @@ int main(int argc,char **argv) {
         panel.endNaSession();
     }
     panel.setEcuId(QByteArray::fromHex("90000902"));
-    panel.updateData(&d,&generic19);capture();
-    CHECK(report->toPlainText().contains(referencePrefix));
+    panel.updateData(&d,&generic19);
+    CHECK(!report->toPlainText().contains(referencePrefix));
     CHECK(report->toPlainText().contains(I18n::text(2973301)));
     panel.updateData(&d,&generic19);
-    CHECK(report->toPlainText().contains(referencePrefix));
+    CHECK(!report->toPlainText().contains(referencePrefix));
     panel.invalidateCoolantTest(false);
     CHECK(report->toPlainText().startsWith(I18n::text(2974001))&&table->rowCount()==0);
     const QString expiredSameId=report->toPlainText();
     panel.setEcuId(QByteArray::fromHex("90000902"));
     CHECK(report->toPlainText()==expiredSameId&&table->rowCount()==0);
     panel.updateData(&d,&generic19);
-    CHECK(report->toPlainText().contains(referencePrefix));
+    CHECK(!report->toPlainText().contains(referencePrefix));
     panel.updateData(&d,&other19);
     CHECK(!report->toPlainText().contains(referencePrefix));
-    capture();CHECK(report->toPlainText().contains(referencePrefix));
+    CHECK(!report->toPlainText().contains(referencePrefix));
     panel.endNaSession();CHECK(report->toPlainText().isEmpty());
     panel.updateData(&d,&other19);CHECK(!report->toPlainText().contains(referencePrefix));
     panel.setEcuId(QByteArray::fromHex("90000102"));
-    panel.updateData(&d,&other19);capture();
+    panel.updateData(&d,&other19);
     panel.setEcuId(QByteArray::fromHex("90000902"));
     CHECK(report->toPlainText().isEmpty());
     panel.updateData(&d,&generic19);CHECK(!report->toPlainText().contains(referencePrefix));
-    panel.updateData(&d);capture();CHECK(report->toPlainText().contains(referencePrefix));
+    panel.updateData(&d);CHECK(!report->toPlainText().contains(referencePrefix));
     panel.endNaSession();panel.updateData(&d);CHECK(!report->toPlainText().contains(referencePrefix));
     auto structured=[](){
         QVariantMap values,times;
@@ -181,52 +193,50 @@ int main(int argc,char **argv) {
         values.insert(QStringLiteral("_received_at"),times);
         return values;
     };
-    panel.update2JData(structured(),QStringList(),QStringLiteral("MEMS 2J"));capture();
-    CHECK(report->toPlainText().contains(QStringLiteral("Référence enregistrée le")));
     panel.update2JData(structured(),QStringList(),QStringLiteral("MEMS 2J"));
-    CHECK(report->toPlainText().contains(QStringLiteral("Référence enregistrée le")));
+    CHECK(!report->toPlainText().contains(QStringLiteral("Référence enregistrée le")));
+    panel.update2JData(structured(),QStringList(),QStringLiteral("MEMS 2J"));
+    CHECK(!report->toPlainText().contains(QStringLiteral("Référence enregistrée le")));
     panel.update2JData(structured(),QStringList(),QStringLiteral("MEMS 3"));
     CHECK(!report->toPlainText().contains(QStringLiteral("Référence enregistrée le")));
-    capture();panel.endNaSession();
+    panel.endNaSession();
     panel.update2JData(structured(),QStringList(),QStringLiteral("MEMS 3"));
     CHECK(!report->toPlainText().contains(QStringLiteral("Référence enregistrée le")));
     panel.endNaSession();
     // The last report is not a live diagnosis after loss of communications.
-    auto captureButton=[&]()->QPushButton*{for(auto *button:buttons)if(button->text()==I18n::text(6805))return button;return nullptr;};
-    auto *cap=captureButton();CHECK(cap&&!cap->isEnabled());
-    // Undated and expired data cannot be captured as a live reference.
+    CHECK(!exportButton->isEnabled());
+    // Undated and expired data must not appear as a live diagnosis.
     QVariantMap undated;undated.insert(QStringLiteral("rpm"),900);
     panel.update2JData(undated,QStringList(),QStringLiteral("MEMS 2J"));
-    CHECK(!cap->isEnabled());
+    CHECK(table->rowCount()==0&&report->toPlainText().startsWith(I18n::text(2974001)));
     panel.endNaSession();
     QVariantMap expired=structured(),expiredTimes;
     expiredTimes.insert(QStringLiteral("rpm"),QDateTime::currentMSecsSinceEpoch()-4000);
     expired.insert(QStringLiteral("_received_at"),expiredTimes);
     panel.update2JData(expired,QStringList(),QStringLiteral("MEMS 2J"));
-    CHECK(!cap->isEnabled());
+    CHECK(table->rowCount()==0&&report->toPlainText().startsWith(I18n::text(2974001)));
     panel.endNaSession();
     for(const QString &family:{QStringLiteral("MEMS 2J"),QStringLiteral("MEMS 3")}){
-        panel.update2JData(structured(),QStringList(),family);CHECK(cap->isEnabled());
-        capture();
-        CHECK(report->toPlainText().contains(QStringLiteral("Référence enregistrée le")));
+        panel.update2JData(structured(),QStringList(),family);CHECK(exportButton->isEnabled()&&table->rowCount()>0);
+        CHECK(!report->toPlainText().contains(QStringLiteral("Référence enregistrée le")));
         panel.invalidateCoolantTest(false);
-        CHECK(!cap->isEnabled()&&table->rowCount()==0);
+        CHECK(exportButton->isEnabled()&&table->rowCount()==0);
         panel.update2JData(structured(),QStringList(),family);
-        CHECK(report->toPlainText().contains(QStringLiteral("Référence enregistrée le")));
+        CHECK(!report->toPlainText().contains(QStringLiteral("Référence enregistrée le")));
         panel.invalidateCoolantTest();
-        CHECK(!cap->isEnabled()&&table->rowCount()==0);
+        CHECK(exportButton->isEnabled()&&table->rowCount()==0);
         CHECK(report->toPlainText().startsWith(I18n::text(2974001)));
         const auto staleReport=report->toPlainText();
         panel.invalidateCoolantTest();CHECK(report->toPlainText()==staleReport);
-        panel.update2JData(structured(),QStringList(),family);CHECK(cap->isEnabled());
+        panel.update2JData(structured(),QStringList(),family);CHECK(exportButton->isEnabled()&&table->rowCount()>0);
         CHECK(!report->toPlainText().startsWith(I18n::text(2974001)));
         CHECK(!report->toPlainText().contains(QStringLiteral("Référence enregistrée le")));
         panel.endNaSession();
     }
-    panel.updateData(&d,&generic19);CHECK(cap->isEnabled());
-    panel.invalidateCoolantTest();CHECK(!cap->isEnabled()&&table->rowCount()==0);
+    panel.updateData(&d,&generic19);CHECK(exportButton->isEnabled()&&table->rowCount()>0);
+    panel.invalidateCoolantTest();CHECK(exportButton->isEnabled()&&table->rowCount()==0);
     CHECK(report->toPlainText().startsWith(I18n::text(2974001)));
-    panel.updateData(&d,&generic19);CHECK(cap->isEnabled());
+    panel.updateData(&d,&generic19);CHECK(exportButton->isEnabled()&&table->rowCount()>0);
     panel.endNaSession();
     // Non-NA unknown DTC2 must not be presented as a proven TPS or lambda fault.
     auto unknown=evidence("KBHBV001",0xc2,0,1,0,0,false);

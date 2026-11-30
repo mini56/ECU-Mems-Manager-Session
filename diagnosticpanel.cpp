@@ -49,16 +49,6 @@ DiagnosticPanel::DiagnosticPanel(QWidget *parent) : QWidget(parent)
     top->addWidget(m_score);
     root->addLayout(top);
 
-    QHBoxLayout *buttons = new QHBoxLayout;
-    m_capture = new QPushButton(I18n::text(6805) /* EN: Capture as reference */, this);
-    m_clear = new QPushButton(I18n::text(6806) /* EN: Clear reference */, this);
-    m_export = new QPushButton(I18n::text(6807) /* EN: Export report */, this);
-    buttons->addWidget(m_capture);
-    buttons->addWidget(m_clear);
-    buttons->addStretch();
-    buttons->addWidget(m_export);
-    root->addLayout(buttons);
-
     m_checks = new QTableWidget(0, 4, this);
     m_checks->setHorizontalHeaderLabels(QStringList()
         << I18n::text(6808) /* EN: Check */ << I18n::text(6809) /* EN: Value */
@@ -80,15 +70,23 @@ DiagnosticPanel::DiagnosticPanel(QWidget *parent) : QWidget(parent)
         "QTableWidget::item:disabled{color:#ffffff;}"));
     root->addWidget(m_checks, 3);
 
-    QGroupBox *reportBox = new QGroupBox(I18n::text(6812) /* EN: Automatic report */, this);
+    QGroupBox *reportBox = new QGroupBox(this);
     QVBoxLayout *reportLayout = new QVBoxLayout(reportBox);
+    QHBoxLayout *reportHeader = new QHBoxLayout;
+    QLabel *reportTitle = new QLabel(I18n::text(6812) /* EN: Automatic report */, reportBox);
+    QFont reportTitleFont = reportTitle->font();
+    reportTitleFont.setBold(true);
+    reportTitle->setFont(reportTitleFont);
+    m_export = new QPushButton(I18n::text(6807) /* EN: Export report */, reportBox);
+    reportHeader->addWidget(reportTitle);
+    reportHeader->addStretch();
+    reportHeader->addWidget(m_export);
+    reportLayout->addLayout(reportHeader);
     m_report = new QPlainTextEdit(reportBox);
     m_report->setReadOnly(true);
     reportLayout->addWidget(m_report);
     root->addWidget(reportBox, 2);
 
-    connect(m_capture, &QPushButton::clicked, this, &DiagnosticPanel::captureReference);
-    connect(m_clear, &QPushButton::clicked, this, &DiagnosticPanel::clearReference);
     connect(m_export, &QPushButton::clicked, this, &DiagnosticPanel::exportReport);
     QTimer *freshness=new QTimer(this);freshness->setInterval(500);
     connect(freshness,&QTimer::timeout,this,[this](){
@@ -96,7 +94,7 @@ DiagnosticPanel::DiagnosticPanel(QWidget *parent) : QWidget(parent)
             invalidateCoolantTest(false);
         }
     });
-    freshness->start();refreshReferenceButtons();
+    freshness->start();refreshExportButton();
 }
 
 QString DiagnosticPanel::hexByte(quint8 v)
@@ -116,14 +114,9 @@ void DiagnosticPanel::updateData(const mems_data *data,const Mems16Na::SessionEv
 {
     if (!data)return;
     if(m_showing2J)endNaSession();
-    const auto *profile=na?na->identifiedProfile():nullptr;
     const bool identityChanged=na
         ? m_naEvidence.firmwareName()!=na->firmwareName() || m_naEvidence.identity()!=na->identity()
         : !m_naEvidence.firmwareName().empty();
-    if(identityChanged||m_naEvidence.identifiedProfile()!=profile){
-        m_reference=Snapshot();
-        m_naReference=Snapshot();
-    }
     if(!na || identityChanged){
         m_passive.reset();m_sensorObservation.reset();resetCoolantTest();
     }
@@ -135,7 +128,7 @@ void DiagnosticPanel::updateData(const mems_data *data,const Mems16Na::SessionEv
     m_showing2J=false;
     m_last = *data;
     m_haveData = true;
-    refreshReferenceButtons();
+    refreshExportButton();
     rebuild(m_last);
 }
 
@@ -144,10 +137,6 @@ void DiagnosticPanel::endNaSession()
     restoreNaChecksStyle();
     m_passive.reset();m_sensorObservation.reset();resetCoolantTest();m_coolantConnected=false;
     m_naEvidence.reset();
-    m_naReference=Snapshot();
-    m_reference=Snapshot();
-    m_2jReference.clear();
-    m_2jReferenceTime.clear();
     m_mems2jValues.clear();
     m_mems2jFaults.clear();
     m_showing2J=false;
@@ -156,7 +145,7 @@ void DiagnosticPanel::endNaSession()
     m_status->setText(I18n::text(6803));
     m_score->setText(I18n::text(6804));
     m_report->clear();
-    refreshReferenceButtons();
+    refreshExportButton();
 }
 
 bool DiagnosticPanel::diagnosticFresh() const
@@ -167,11 +156,8 @@ bool DiagnosticPanel::diagnosticFresh() const
     return true;
 }
 
-void DiagnosticPanel::refreshReferenceButtons()
+void DiagnosticPanel::refreshExportButton()
 {
-    const bool fresh=diagnosticFresh();
-    m_capture->setEnabled(fresh&&(!m_naEvidence.identifiedProfile()||m_naEvidence.ready()));
-    m_clear->setEnabled(fresh);
     // A previously received report can still be exported, visibly marked as historical.
     m_export->setEnabled(m_haveData);
 }
@@ -382,16 +368,6 @@ void DiagnosticPanel::rebuild(const mems_data &d)
                            : I18n::text(6866) /* EN: No critical IAC/error combination detected. */);
     if (iacSuspicious) ++issues;
 
-    if (m_reference.valid) {
-        const int rpmDelta = int(d.engine_rpm) - int(m_reference.data.engine_rpm);
-        const int mapDelta = int(d.map_kpa) - int(m_reference.data.map_kpa);
-        const int tpsDelta = int(d.throttle_pot) - int(m_reference.data.throttle_pot);
-        addCheck(I18n::text(6867) /* EN: Comparaison reference */,
-                 I18n::text(6868) /* EN: ΔRPM=%1  ΔMAP=%2 kPa  ΔTPS=%3 */.arg(rpmDelta).arg(mapDelta).arg(tpsDelta),
-                 I18n::text(6869) /* EN: INFO */,
-                 I18n::text(6870) /* EN: Reference captured on %1. This comparison helps identify drift; it is not a manufacturer specification. */.arg(m_reference.timestamp));
-    }
-
     addPassiveChecks();
     addSensorObservations();
     const int total = issues * 2 + warnings;
@@ -405,51 +381,6 @@ void DiagnosticPanel::rebuild(const mems_data &d)
     m_status->setText(I18n::text(6875) /* EN: Last analysis : %1  |  score interne=%2 */
                       .arg(QDateTime::currentDateTime().toString("dd/MM/yyyy hh:mm:ss")).arg(total));
     m_report->setPlainText(buildReport());
-}
-
-void DiagnosticPanel::captureReference()
-{
-    if(!diagnosticFresh())return;
-    if (m_showing2J)
-    {
-        const auto reference=MemsStructuredSample::freshReference(m_mems2jValues,QDateTime::currentMSecsSinceEpoch());
-        if(reference.isEmpty()){
-            QMessageBox::information(this,I18n::text(6876),I18n::text(29048));
-            return;
-        }
-        m_2jReference=reference;
-        m_2jReferenceTime=QDateTime::currentDateTime().toString(QStringLiteral("dd/MM/yyyy hh:mm:ss"));
-        rebuildStructured();
-        return;
-    }
-    if (!m_haveData) {
-        QMessageBox::information(this, I18n::text(6876) /* EN: Diagnostics */, I18n::text(6877) /* EN: No ECU data available. */);
-        return;
-    }
-    if(m_naEvidence.identifiedProfile() && !m_naEvidence.ready()) {
-        QMessageBox::information(this,I18n::text(6876),I18n::text(29048));
-        return;
-    }
-    Snapshot &reference=m_naEvidence.identifiedProfile()?m_naReference:m_reference;
-    reference.valid = true;
-    reference.data = m_last;
-    reference.timestamp = QDateTime::currentDateTime().toString("dd/MM/yyyy hh:mm:ss");
-    rebuild(m_last);
-}
-
-void DiagnosticPanel::clearReference()
-{
-    if(!diagnosticFresh())return;
-    if (m_showing2J)
-    {
-        m_2jReference.clear();
-        m_2jReferenceTime.clear();
-        rebuildStructured();
-        return;
-    }
-    if(m_naEvidence.identifiedProfile())m_naReference=Snapshot();
-    else m_reference = Snapshot();
-    if (m_haveData) rebuild(m_last);
 }
 
 QString DiagnosticPanel::buildReport() const
@@ -483,8 +414,6 @@ QString DiagnosticPanel::buildReport() const
                 report<<I18n::text(2974001);
             report << m_mems2jFaults;
         }
-        if (!m_2jReferenceTime.isEmpty())
-            report << QStringLiteral("Référence enregistrée le : %1").arg(m_2jReferenceTime);
         return report.join(QLatin1Char('\n'));
     }
 
@@ -540,8 +469,6 @@ QString DiagnosticPanel::buildReport() const
         }
     }
     text+=sensorObservationsReport();
-    if (m_reference.valid)
-        text += I18n::text(6889) /* EN: Reference: %1  */.arg(m_reference.timestamp);
     text+=QStringLiteral("\n")+m_score->text()+QStringLiteral("\n");
     text += I18n::text(6890) /* EN:  The statuses and guidance in this report are consistency checks and do not replace manufacturer specifications.  */;
     return text;
@@ -583,7 +510,7 @@ void DiagnosticPanel::update2JData(const QVariantMap &values, const QStringList 
         invalidateCoolantTest(false);
         return;
     }
-    refreshReferenceButtons();
+    refreshExportButton();
     rebuildStructured();
 }
 
@@ -610,7 +537,6 @@ void DiagnosticPanel::rebuildStructured()
                      QStringLiteral("Bit de défaut interprété par le décodeur existant."));
         addCheck(QStringLiteral("DTC"),faults.isEmpty()?QStringLiteral("--"):QString::number(faults.size())+QStringLiteral("+"),
                  I18n::text(29048),QStringLiteral("Diagnostic incomplet : les autres défauts ne sont pas exclus."));
-        appendStructuredReference(now);
         m_report->setPlainText(buildReport());
         return;
     }
@@ -657,33 +583,9 @@ void DiagnosticPanel::rebuildStructured()
         addCheck(family==QStringLiteral("MEMS 3")?QStringLiteral("DTC MEMS 3"):QStringLiteral("Bits de défaut"),
                  family==QStringLiteral("MEMS 3")?I18n::text(2974302):QStringLiteral("Aucun bit reconnu"),
                  QStringLiteral("Information"),QStringLiteral("Cela ne prouve pas qu'aucun défaut n'existe"));
-    appendStructuredReference(now);
     m_report->setPlainText(buildReport());
 }
 
-void DiagnosticPanel::appendStructuredReference(qint64 nowMs)
-{
-    const auto &values=m_mems2jValues;
-    const auto &family=m_structuredEcuName;
-    if (!m_2jReferenceTime.isEmpty()){
-        addCheck(QStringLiteral("Référence"),m_2jReferenceTime,
-                 QStringLiteral("Information"),family);
-        const struct {const char *key;int label;const char *unit;} fields[]={
-            {"rpm",29120,"tr/min"},{"coolant_c",29121,"°C"},{"intake_c",29122,"°C"},
-            {"map_kpa",29124,"kPa"},{"battery_v",29126,"V"},{"throttle_deg",29125,"°"},
-            {"throttle_mv",29151,"mV"},{"lambda_mv",29152,"mV"},{"coil1_us",29153,"µs"},{"coil2_us",29154,"µs"},
-            {"ignition_advance_deg",6621,"°"},{"ignition_adjustment_deg",6643,"°"}};
-        for(const auto &field:fields){
-            const QString key=QString::fromLatin1(field.key);
-            bool a=false,b=false;
-            const double measured=values.value(key).toDouble(&a),before=m_2jReference.value(key).toDouble(&b);
-            if(a&&b&&MemsStructuredSample::fieldFresh(values,key,nowMs))addCheck(QStringLiteral("Δ ")+I18n::text(field.label),
-                QString::number(measured-before,'f',2)+QStringLiteral(" ")+QString::fromUtf8(field.unit),
-                QDateTime::fromMSecsSinceEpoch(MemsStructuredSample::receivedAt(values,key)).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss")),I18n::text(6870).arg(m_2jReferenceTime));
-        }
-    }
-}
- 
 void DiagnosticPanel::restoreNaChecksStyle()
 {
     if(!m_naStyleActive)return;
@@ -804,11 +706,6 @@ void DiagnosticPanel::rebuildNa(const mems_data &d)
             I18n::text(watch?6847:6848));
         if(watch)++warnings;
     } else add(I18n::text(29055),MemsCorrection::detail(shortReading,true),notEvaluated,I18n::text(29002));
-    if(m_naReference.valid) {
-        add(I18n::text(6867),I18n::text(6868).arg(int(d.engine_rpm)-int(m_naReference.data.engine_rpm))
-            .arg(int(d.map_kpa)-int(m_naReference.data.map_kpa))
-            .arg(int(d.throttle_pot)-int(m_naReference.data.throttle_pot)),info,I18n::text(6870).arg(m_naReference.timestamp));
-    }
     addPassiveChecks();
     addSensorObservations();
     for(int row=0;row<m_checks->rowCount();++row){
@@ -827,14 +724,8 @@ void DiagnosticPanel::resetCoolantTest()
     m_coolantFresh.invalidate();
 }
 
-void DiagnosticPanel::invalidateCoolantTest(bool connectionLost)
+void DiagnosticPanel::invalidateCoolantTest(bool /*connectionLost*/)
 {
-    // Expiration alone does not prove that the ECU or connection changed.
-    // Preserve a captured reference in the same session; explicit loss clears it.
-    if(connectionLost){
-        m_reference=Snapshot();m_naReference=Snapshot();
-        m_2jReference.clear();m_2jReferenceTime.clear();
-    }
     m_coolantConnected=false;m_coolantFresh.invalidate();
     m_sensorObservation.reset();m_passive.reset();m_naEvidence.discardPair();
     if(m_haveData){
@@ -849,7 +740,7 @@ void DiagnosticPanel::invalidateCoolantTest(bool connectionLost)
         m_status->setText(stale);
         m_score->setText(I18n::text(6804));
     }
-    refreshReferenceButtons();
+    refreshExportButton();
 }
 
 void DiagnosticPanel::addPassiveChecks()
@@ -916,7 +807,6 @@ QString DiagnosticPanel::buildNaReport() const
         for(int col=0;col<4;++col)fields<<m_checks->item(row,col)->text();
         lines<<fields.join(QStringLiteral(" | "));
     }
-    if(m_naReference.valid)lines<<I18n::text(6889).arg(m_naReference.timestamp).trimmed();
     lines<<m_score->text();
     lines<<I18n::text(6890).trimmed();
     return lines.join(QLatin1Char('\n'));
