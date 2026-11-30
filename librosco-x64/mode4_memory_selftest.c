@@ -1,0 +1,93 @@
+#include "mode4_memory.h"
+#include <stdio.h>
+#include <string.h>
+static struct {
+    bool echo, pending, fail_restore, fail_timeout_restore;
+    uint8_t mode, block, wire[16], tx[64];
+    unsigned writes, reads, locks, unlocks, sets, pos, n, bad;
+    unsigned fail_write_at, bad_reply_at, fail_read_at, cancel_at;
+    ULONGLONG clock;
+} g;
+static unsigned checks, failures;
+#define CHECK(x) do{++checks;if(!(x)){++failures;fprintf(stderr,"FAIL %d: %s\n",__LINE__,#x);}}while(0)
+static bool fake_lock(mems_info* p){(void)p;++g.locks;return true;}
+static void fake_unlock(mems_info* p){(void)p;++g.unlocks;}
+static bool fake_connected(mems_info* p){return p&&p->sd!=NULL;}
+static BOOL fake_get(HANDLE h,COMMTIMEOUTS* t){(void)h;memset(t,0,sizeof(*t));t->ReadIntervalTimeout=99;return 1;}
+static BOOL fake_set(HANDLE h,COMMTIMEOUTS* t){(void)h;++g.sets;return t->ReadIntervalTimeout!=99||!g.fail_timeout_restore;}
+static BOOL fake_purge(HANDLE h,DWORD flags){(void)h;(void)flags;g.n=g.pos=0;return 1;}
+static uint16_t sample(uint8_t block,uint8_t cmd){return (uint16_t)(((uint16_t)block<<8)|(uint16_t)(cmd^0xA5u));}
+static BOOL fake_write(HANDLE h,const void* data,DWORD n,DWORD* got,void* ov){
+    (void)h;(void)ov;CHECK(n==1);uint8_t c=*(const uint8_t*)data;
+    CHECK(g.writes<sizeof(g.tx));if(g.writes<sizeof(g.tx))g.tx[g.writes]=c;
+    ++g.writes;*got=1;g.pos=g.n=0;
+    if(g.fail_write_at==g.writes){*got=0;return 0;}
+    if(g.echo)g.wire[g.n++]=c;
+    g.wire[g.n++]=c;
+    if(g.pending){g.block=c;g.pending=false;}
+    else if(c==0xF0u)g.wire[g.n++]=g.mode;
+    else if(c==0xF5u&&(g.mode==0x50u||g.mode==0x1Eu))g.mode=0x14u;
+    else if(c==0xC4u&&g.mode==0x14u)g.mode=0x1Eu;
+    else if(c==0xF4u&&g.mode==0x14u){if(!g.fail_restore)g.mode=0x50u;}
+    else if(c==0xDCu&&g.mode==0x1Eu)g.pending=true;
+    else if(c<=0x7Fu&&g.mode==0x1Eu){uint16_t v=sample(g.block,c);g.wire[g.n++]=(uint8_t)v;g.wire[g.n++]=(uint8_t)(v>>8);}
+    else ++g.bad;
+    if(g.bad_reply_at==g.writes)g.wire[0]^=1;
+    return 1;
+}
+static BOOL fake_read(HANDLE h,void* data,DWORD n,DWORD* got,void* ov){
+    (void)h;(void)ov;CHECK(n==1);++g.reads;
+    if(g.pos<g.n){*(uint8_t*)data=g.wire[g.pos++];*got=1;++g.clock;}
+    else {*got=0;g.clock+=12;}
+    return g.fail_read_at!=g.writes;
+}
+static ULONGLONG fake_clock(void){return g.clock;}
+static void fake_sleep(DWORD n){g.clock+=n;}
+static bool fake_cancel(void* p){(void)p;return g.cancel_at&&g.writes>=g.cancel_at;}
+static void fake_trace(HANDLE h,int dir,uint64_t tick,const uint8_t* p,size_t n){(void)h;(void)tick;CHECK((dir==1||dir==2)&&p&&n==1);}
+#define mems_lock fake_lock
+#define mems_unlock fake_unlock
+#define mems_is_connected fake_connected
+#define GetCommTimeouts fake_get
+#define SetCommTimeouts fake_set
+#define PurgeComm fake_purge
+#define WriteFile fake_write
+#define ReadFile fake_read
+#define GetTickCount64 fake_clock
+#define Sleep fake_sleep
+#define mems_internal_trace_bytes fake_trace
+#include "mode4_memory.c"
+static void reset(bool echo){memset(&g,0,sizeof(g));g.mode=0x50;g.echo=echo;}
+int main(void){
+    mems_info info={(HANDLE)1,(HANDLE)1};uint16_t out[8];
+    for(unsigned echo=0;echo<2;++echo){
+        for(unsigned addr=0;addr<=65535u;++addr){
+            mems_mode4_read_request req={(uint16_t)addr,1};reset(echo!=0);out[0]=0xFFFFu;
+            CHECK(mems_manager_mode4_read_ram(&info,g.echo,&req,1,out,1,NULL,NULL)==MEMS_DIAG_OK);
+            const uint16_t v=sample((uint8_t)(addr>>8),(uint8_t)((addr&255u)>>1));
+            CHECK(out[0]==((v>>((addr&1u)*8u))&255u));CHECK(g.mode==0x50u&&!g.pending&&g.bad==0&&g.locks==g.unlocks&&g.sets==2);
+        }
+        for(unsigned addr=0;addr<=65535u;addr+=2){
+            mems_mode4_read_request req={(uint16_t)addr,2};reset(echo!=0);
+            CHECK(mems_manager_mode4_read_ram(&info,g.echo,&req,1,out,1,NULL,NULL)==MEMS_DIAG_OK);
+            CHECK(out[0]==sample((uint8_t)(addr>>8),(uint8_t)((addr&255u)>>1)));CHECK(g.mode==0x50u&&g.bad==0);
+        }
+        mems_mode4_read_request reqs[]={{0x101,1},{0x100,2},{0x102,2},{0xFEFE,2}};
+        reset(echo!=0);CHECK(mems_manager_mode4_read_ram(&info,g.echo,reqs,4,out,8,NULL,NULL)==MEMS_DIAG_OK);
+        CHECK(out[0]==1&&out[1]==sample(1,0)&&out[2]==sample(1,1)&&out[3]==sample(0xFE,0x7F));
+        unsigned total=g.writes;CHECK(total==18); /* 5 entry, 8 data, 5 recovery */
+        for(unsigned k=1;k<=total;++k)for(unsigned failure=0;failure<4;++failure){
+            reset(echo!=0);for(unsigned i=0;i<8;++i)out[i]=0xDEADu;
+            if(failure==0)g.fail_write_at=k;else if(failure==1)g.bad_reply_at=k;else if(failure==2)g.fail_read_at=k;else g.cancel_at=k;
+            mems_diagnostic_result r=mems_manager_mode4_read_ram(&info,g.echo,reqs,4,out,8,fake_cancel,NULL);
+            CHECK(g.locks==g.unlocks&&g.sets==2&&g.bad==0);
+            if(r==MEMS_DIAG_OK){CHECK(g.mode==0x50&&!g.pending&&out[0]==1&&out[3]==sample(0xFE,0x7F));}
+            else {for(unsigned i=0;i<8;++i)CHECK(out[i]==0xDEADu);CHECK(r==MEMS_DIAG_RESTORE_FAILED||g.mode==0x50);}
+        }
+        reset(echo!=0);g.fail_restore=true;out[0]=0xDEADu;CHECK(mems_manager_mode4_read_ram(&info,g.echo,reqs,1,out,1,NULL,NULL)==MEMS_DIAG_RESTORE_FAILED&&out[0]==0xDEADu);
+        reset(echo!=0);g.fail_timeout_restore=true;CHECK(mems_manager_mode4_read_ram(&info,g.echo,reqs,1,out,1,NULL,NULL)==MEMS_DIAG_RESTORE_FAILED&&out[0]==0xDEADu);
+        reset(echo!=0);g.mode=0x1E;CHECK(mems_manager_mode4_read_ram(&info,g.echo,reqs,1,out,1,NULL,NULL)==MEMS_DIAG_WRONG_MODE&&g.writes==1);
+        reset(echo!=0);reqs[0].width=2;CHECK(mems_manager_mode4_read_ram(&info,g.echo,reqs,1,out,1,NULL,NULL)==MEMS_DIAG_INVALID&&g.writes==0);
+    }
+    printf("MODE4_MEMORY %u/%u\n",checks-failures,checks);return failures?1:0;
+}

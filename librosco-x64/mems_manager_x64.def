@@ -159,3 +159,4 @@ EXPORTS
     mems_manager_rosco_read_f0 @155
     mems_manager_rosco_read_d1 @156
     mems_manager_rosco_read_d2 @157
+    mems_manager_mode4_read_ram @158
