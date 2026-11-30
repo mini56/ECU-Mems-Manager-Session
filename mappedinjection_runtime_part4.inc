@@ -3,9 +3,9 @@
     Mems16Na::SessionEvidence rpmEvidence;
     const mems_data *normalData=getData(&rpmEvidence);
     const auto partialValues=MemsPartial::values(rpmEvidence);
-    const bool rpmKnown=normalData!=nullptr||
+    bool rpmKnown=normalData!=nullptr||
         (rpmEvidence.partialPair()&&partialValues.contains(QStringLiteral("rpm")));
-    const bool engineRunning=normalData?normalData->engine_rpm>0:
+    bool engineRunning=normalData?normalData->engine_rpm>0:
         (rpmEvidence.partialPair()&&partialValues.contains(QStringLiteral("rpm"))&&partialValues.value(QStringLiteral("rpm")).toDouble()>0);
     // Safety check for the address-specific Injection RAM reader only.
     // A correlated RAM address is not sufficient: the calculation semantics
@@ -14,6 +14,9 @@
     if(!validatedInjectionProfileForFirmware(firmwareIdentifier,&profile)){onMappedInjectionRequestState(false);return;}
     const InjectionRamMap &map=profile.map;
     const QString firmwareId=firmwareIdentifier.trimmed().toUpper();
+    const QString sessionFirmware=QString::fromStdString(m_naSession.firmwareName()).trimmed().toUpper();
+    const quint16 rpmAddress=InjectionMode4Rpm::address(family,firmwareId.toLatin1().constData(),
+                                                       sessionFirmware.toLatin1().constData());
     const bool mems13ConditionalRead=(firmwareId==QStringLiteral("KBE6R003")||firmwareId==QStringLiteral("MGE7R002"));
     // MEMS 1.9 correlated profiles use one x8 scheduler contribution plus one
     // 0x8000-biased injector compensation word. The normal families keep the
@@ -50,18 +53,28 @@
         emit readModeChanged(QStringLiteral("injection"));
     }
 
-    // RPM is refreshed in a separate, confirmed normal session. It selects
-    // raw-only versus calculated samples; it never gates Mode-4 acquisition.
-    // No guessed RAM address is used for RPM.
+    // A documented RPM word allows the session to remain in Mode 4.
+    // Otherwise retain the original normal-session refresh. RPM only selects
+    // raw-only versus calculated samples, never permission to acquire RAM.
     QElapsedTimer rpmCheckClock;rpmCheckClock.start();
     bool refreshRpm=false;
     int failures=0;
     bool blockSelectionFailed=false;
     bool havePreviousCounter=false;
     quint8 previousCounter=0;
-    while(entered&&m_mappedInjectionRequested.loadAcquire()!=0&&!m_stopPolling&&!m_shutdownThread&&mems_is_connected(&m_memsinfo))
+    const auto cancelled=[&](){
+        return m_mappedInjectionRequested.loadAcquire()==0||
+            m_disconnectRequested.loadAcquire()!=0||m_shutdownRequested.loadAcquire()!=0||
+            m_stopPolling||m_shutdownThread;
+    };
+    while(entered&&!cancelled()&&mems_is_connected(&m_memsinfo))
     {
-        if(rpmCheckClock.elapsed()>=2000){refreshRpm=true;break;}
+        const auto refresh=InjectionMode4Rpm::refreshAction(rpmAddress,rpmCheckClock.elapsed());
+        if(refresh==InjectionMode4Rpm::Refresh::ReturnToDiagnostic){refreshRpm=true;break;}
+        if(refresh==InjectionMode4Rpm::Refresh::CheckMode4){
+            if(!readMode(transport,0x1E))break;
+            rpmCheckClock.restart();
+        }
         quint8 counter=0;quint16 transientRaw=0,baseRaw=0,stateRaw=0;quint8 selected=0xFF;
         const auto ensureBlock=[&](quint8 block)->bool{if(selected==block)return true;if(!selectMode4Block(transport,block)){blockSelectionFailed=true;return false;}selected=block;return true;};
         bool sampleOk=true;
@@ -90,7 +103,23 @@
             if(sampleOk&&transientActive)sampleOk=ensureBlock(quint8(map.transientSourceAddress>>8))&&readMappedWordInBlock(transport,map.transientSourceAddress,selected,&transientRaw);
         }
         if(sampleOk)sampleOk=ensureBlock(quint8(map.baseAddress>>8))&&readMappedWordInBlock(transport,map.baseAddress,selected,&baseRaw);
-        if(!sampleOk){if(blockSelectionFailed||!transport.timingsOk||++failures>=3)break;QThread::msleep(20);continue;}failures=0;
+        // Read RPM in the same Mode-4 cycle, after the injection fields.
+        // Never publish an injection sample using a stale RPM after a failure.
+        if(sampleOk&&rpmAddress){
+            if(cancelled())break;
+            quint16 rpmRaw=0;
+            sampleOk=ensureBlock(quint8(rpmAddress>>8))&&
+                     readMappedWordInBlock(transport,rpmAddress,selected,&rpmRaw);
+            if(sampleOk){rpmKnown=true;engineRunning=rpmRaw!=0;}
+        }
+        if(!sampleOk){
+            // On the continuous path, stop immediately and confirm restoration
+            // rather than retrying RAM commands in a potentially lost mode.
+            if(rpmAddress||blockSelectionFailed||!transport.timingsOk||++failures>=3)break;
+            QThread::msleep(20);continue;
+        }
+        failures=0;
+        if(cancelled())break;
 
         if(!directFinalRead&&!mems13ConditionalRead&&!mems19ScheduledRead){previousCounter=counter;havePreviousCounter=true;}
         // A conditional source not read in this cycle is not a measured zero.
