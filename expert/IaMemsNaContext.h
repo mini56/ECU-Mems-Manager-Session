@@ -143,7 +143,12 @@ inline QString referenceAnswer(const QString &question)
     QStringList lines{I18n::text(29074)};
     if(p)lines<<QString::fromLatin1(p->firmware);
     if(dtc>=0){
-        lines<<groupName(dtc)<<(p?dtcHelp(p,static_cast<Group>(dtc)):dtcDocumentation(static_cast<Group>(dtc)));
+        const auto group=static_cast<Group>(dtc);
+        lines<<groupName(dtc)<<dtcDocumentation(group);
+        // An explicitly requested firmware may have a documented constant field.
+        // Add that fact separately, never filter the cross-family reference.
+        if(p&&definition(p,group).constant)
+            lines<<QString::fromLatin1(p->firmware)+QStringLiteral(" : ")+I18n::text(29001);
         lines.removeDuplicates();
         return lines.join(QLatin1Char('\n'));
     }

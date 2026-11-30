@@ -82,7 +82,11 @@ int main(int argc,char **argv) {
     CHECK(IaMemsNa::requestedDtc(QStringLiteral("7D/10"))==6);
     CHECK(IaMemsNa::otherRoute(QStringLiteral("dépose du papillon")));
     CHECK(IaMemsNa::requestedProfile(QStringLiteral("AANMP002 DTC 1"))==na.identifiedProfile());
-    CHECK(IaMemsNa::referenceAnswer(QStringLiteral("AANMP002 DTC 4")).contains(I18n::text(29001)));
+    const auto specificDtc4=IaMemsNa::referenceAnswer(QStringLiteral("AANMP002 DTC 4"));
+    CHECK(specificDtc4.contains(I18n::text(29001)));
+    CHECK(specificDtc4.contains(dtcDocumentation(Group::Dtc4)));
+    CHECK(dtcHelp(na.identifiedProfile(),Group::Dtc4)==dtcDocumentation(Group::Dtc4));
+    CHECK(dtcDocumentation(Group::Dtc4).contains(I18n::text(29242)));
     CHECK(IaMemsNa::measurementDetails(na).contains(QStringLiteral("8 µs")));
     CHECK(!IaMemsNa::measurementDetails(na).contains(QStringLiteral("255 °C")));
     CHECK(documentedUnusedDtc(Group::Dtc3)&&documentedUnusedDtc(Group::Dtc4)&&documentedUnusedDtc(Group::Dtc5)&&documentedUnusedDtc(Group::Indirect7D10));
@@ -143,7 +147,7 @@ int main(int argc,char **argv) {
     CHECK(table->item(2,2)->text()==I18n::text(29051));
     na.discardPair();panel.updateData(&d,&na);
     CHECK(IaMemsNa::observation(na,d,1001).values.isEmpty());
-    CHECK(table->rowCount()==8);
+    CHECK(table->rowCount()==14); // eight identity/DTC rows plus six raw sensor observations
     CHECK(report->toPlainText().contains(I18n::text(29048)));
     CHECK(!report->toPlainText().contains(QStringLiteral("-1 RPM")));
     panel.endNaSession();CHECK(table->rowCount()==0&&report->toPlainText().isEmpty());
@@ -286,7 +290,7 @@ int main(int argc,char **argv) {
     CHECK(report->toPlainText().contains(I18n::text(29048)));
     for(int row=0;row<table->rowCount();++row)
         if(table->item(row,0)->text()==QStringLiteral("DTC 2"))
-            CHECK(table->item(row,1)->text()==QStringLiteral("--"));
+            CHECK(table->item(row,1)->text()==QString::number(d.dtc2)); // full DLL sample still supplied
     d.dtc2=0;panel.endNaSession();
     // Anonymous ordinary frames: raw evidence wins over the historical DLL fallback.
     SessionEvidence anonymous;
@@ -358,10 +362,12 @@ int main(int argc,char **argv) {
         CHECK(value(6637,3).contains(QStringLiteral("3"))&&value(6637,3).contains(I18n::text(2973901)));
         CHECK(!value(6637,3).contains(QStringLiteral("%")));
         historical.discardPair();summary.updateData(&d,&historical);
-        CHECK(value(2971701,2)==QStringLiteral("--")&&value(2971701,3)==QStringLiteral("--"));
+        CHECK(value(2971701,2)==QString::number(d.long_term_fuel_trim));
+        CHECK(value(2971701,3).contains(I18n::text(29002)));
+        CHECK(!value(2971701,3).contains(QStringLiteral("µs")));
         auto lost19=extended;lost19.discardPair();
         summary.updateData(&d,&lost19);
-        CHECK(value(6630,2)==QStringLiteral("--"));
+        CHECK(value(6630,2)==QString::number(d.dtc2));
         CHECK(value(6630,3)==QStringLiteral("--"));
         summary.updateData(&d,&extended);
         CHECK(value(29026,3)==QStringLiteral("14.3 V"));
@@ -401,7 +407,7 @@ int main(int argc,char **argv) {
                 summary.updateData(&d,&good);
                 for(int id:{5198,29079,29080,6632,6633,6639,29081,6642,6647})CHECK(find(id));
                 auto missing=good;missing.discardPair();summary.updateData(&d,&missing);
-                CHECK(value(6603,2)==QStringLiteral("--")&&value(6603,3)==QStringLiteral("--"));
+                CHECK(value(6603,2)==QString::number(d.engine_rpm)&&value(6603,3)==QString::number(d.engine_rpm)+QStringLiteral(" RPM"));
                 CHECK(value(6631,3)==QStringLiteral("--")&&value(6644,3)==QStringLiteral("--"));
                 CHECK(value(6657,3)==QStringLiteral("--"));
                 summary.updateData(&d);CHECK(value(6603,2)==QStringLiteral("900"));

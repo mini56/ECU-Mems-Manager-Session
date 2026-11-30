@@ -80,6 +80,9 @@ inline bool documentedUnusedDtc(Group g) {
     return true;
 }
 inline QString documentation(const QString &detail) {
+    // The DTC reference is already complete and not scoped to MEMS 1.6 NA.
+    for(unsigned group=0;group<=6;++group)
+        if(detail==dtcDocumentation(static_cast<Group>(group)))return detail;
     const QString scope=I18n::text(29074);
     return detail.startsWith(scope)?detail:scope+QStringLiteral("\n")+detail;
 }
