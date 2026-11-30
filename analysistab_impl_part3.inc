@@ -261,7 +261,28 @@ void AnalysisTab::appendStructuredDiagnosticData(const QVariantMap &values,const
         {"rpm",29120,"tr/min"},{"coolant_c",29121,"°C"},{"intake_c",29122,"°C"},
         {"map_kpa",29124,"kPa"},{"battery_v",29126,"V"},{"throttle_deg",29125,"°"},
         {"lambda_mv",29152,"mV"},{"idle_steps",29130,""},{"coil1_us",29153,"µs"},
-        {"ignition_advance_deg",6621,"°"},{"ignition_adjustment_deg",6643,"°"}
+        {"ignition_advance_deg",6621,"°"},{"ignition_adjustment_deg",6643,"°"},
+        {"coolant_raw",29006,""},
+        {"intake_raw",29007,""},
+        {"throttle_pot_raw",29027,""},
+        {"idle_switch_raw",5149,""},
+        {"input_80_0B_raw",0,""},
+        {"input_80_0C_raw",0,""},
+        {"input_80_1B_raw",0,""},
+        {"lambda_status_raw",6634,""},
+        {"loop_status_raw",5040,""},
+        {"injection_correction_raw",0,""},
+        {"lambda_correction_raw",0,""},
+        {"hot_idle_raw",0,""},
+        {"idle_correction_raw",0,""},
+        {"learn_count_raw",0,""},
+        {"dtc_indirect_raw",0,""},
+        {"dtc0_raw",5161,""},
+        {"dtc1_raw",5165,""},
+        {"dtc2_raw",5022,""},
+        {"dtc3_raw",5056,""},
+        {"dtc4_raw",5067,""},
+        {"dtc5_raw",5082,""}
     };
     const bool partial=family.endsWith(QStringLiteral("80/7D"));
     const bool is3=family==QStringLiteral("MEMS 3");
@@ -272,7 +293,7 @@ void AnalysisTab::appendStructuredDiagnosticData(const QVariantMap &values,const
         m_originalTimeTexts.clear();m_originalColumnTexts.clear();
         for(int i=0;i<count;++i){
             m_rawColumnNames<<QString::fromLatin1(fields[i].key);
-            QString name=I18n::text(fields[i].label);
+            QString name=fields[i].label?I18n::text(fields[i].label):QString::fromLatin1(fields[i].key);
             if(*fields[i].unit)name+=QStringLiteral(" (")+QString::fromUtf8(fields[i].unit)+QLatin1Char(')');
             m_columnNames<<name;
         }

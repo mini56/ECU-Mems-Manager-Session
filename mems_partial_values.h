@@ -33,6 +33,15 @@ inline QVariantMap values(const Mems16Na::SessionEvidence &s){
     if(present(b,2))add("throttle_deg",b[2],throttleDegrees(b[2],s.identifiedProfile()!=nullptr));
     byte("lambda_mv",b,6,5.0);
     byte("idle_steps",a,18,1.0);word("coil1_us",a,23,2.0);
+    // Retain received octets even if their physical meaning varies by ECU.
+    byte("coolant_raw",a,3,1.0);byte("intake_raw",a,5,1.0);
+    byte("throttle_pot_raw",a,9,1.0);byte("idle_switch_raw",a,10,1.0);
+    byte("input_80_0B_raw",a,11,1.0);byte("input_80_0C_raw",a,12,1.0);
+    byte("input_80_1B_raw",a,27,1.0);
+    byte("lambda_status_raw",b,9,1.0);byte("loop_status_raw",b,10,1.0);
+    byte("injection_correction_raw",b,11,1.0);byte("lambda_correction_raw",b,12,1.0);
+    byte("hot_idle_raw",a,16,1.0);byte("idle_correction_raw",b,19,1.0);
+    byte("learn_count_raw",b,31,1.0);byte("dtc_indirect_raw",b,16,1.0);
     if(present(a,22))add("ignition_advance_deg",a[22],ignitionDegrees(a[22]));
     if(present(b,18))add("ignition_adjustment_deg",b[18],Mems219::ignitionAdjustmentDeg(b[18]));
     auto packet=[&](const char *key,const std::vector<std::uint8_t> &v){
@@ -60,6 +69,6 @@ inline QVariantMap values(const Mems16Na::SessionEvidence &s){
     return out;
 }
 inline QStringList keys(){
-    return QStringLiteral("rpm,coolant_c,intake_c,map_kpa,battery_v,throttle_deg,lambda_mv,idle_steps,coil1_us,ignition_advance_deg,ignition_adjustment_deg,frame80_raw,frame7d_raw,dtc0_raw,dtc1_raw,dtc2_raw,dtc3_raw,dtc4_raw,dtc5_raw").split(QLatin1Char(','));
+    return QStringLiteral("rpm,coolant_c,intake_c,map_kpa,battery_v,throttle_deg,lambda_mv,idle_steps,coil1_us,ignition_advance_deg,ignition_adjustment_deg,frame80_raw,frame7d_raw,dtc0_raw,dtc1_raw,dtc2_raw,dtc3_raw,dtc4_raw,dtc5_raw,coolant_raw,intake_raw,throttle_pot_raw,idle_switch_raw,input_80_0B_raw,input_80_0C_raw,input_80_1B_raw,lambda_status_raw,loop_status_raw,injection_correction_raw,lambda_correction_raw,hot_idle_raw,idle_correction_raw,learn_count_raw,dtc_indirect_raw").split(QLatin1Char(','));
 }
 }
