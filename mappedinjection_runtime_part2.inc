@@ -54,6 +54,23 @@
         clearCurrentValues(false);resetCounterScale();m_time.clear();m_finalHistory.clear();if(m_history)m_history->setData(m_time,m_finalHistory);
     }
 
+    // RAM remains readable at standstill or with no measured RPM. Keep raw
+    // measurements separate from the calculated running-engine time series.
+    void appendRawSample(quint16 baseRaw,quint16 transientRaw,quint16 stateRaw,
+                         bool transientRawReceived,bool stateReceived,bool rpmKnown)
+    {
+        m_rawSampleReceived=true;m_transientRawReceived=transientRawReceived;m_stateReceived=stateReceived;
+        m_baseRawValue=baseRaw;m_transientRawValue=transientRaw;m_counterValue=stateRaw;
+        m_finalValue=m_baseValue=m_transientValue=0.0;
+        for(auto *card:{m_final,m_base,m_transient}){card->setValue(0);card->setAvailable(rpmKnown);}
+        if(stateReceived){
+            const unsigned maximum=injectionStateGaugeMaximum(stateRaw,m_counterMaximum);
+            if(maximum!=m_counterMaximum){m_counterMaximum=maximum;m_counter->setRange(0,m_counterMaximum);}
+        }
+        m_counter->setAvailable(stateReceived);m_counter->setValue(stateRaw);
+        refreshRaw();
+    }
+
     void appendSample(double finalMs,double baseMs,double transientMs,quint16 baseRaw,quint16 transientRaw,quint16 stateRaw,bool transientRawReceived,bool stateReceived,bool stateKnown)
     {
         m_rawSampleReceived=true;m_transientRawReceived=transientRawReceived;m_stateReceived=stateReceived;
@@ -169,25 +186,21 @@ public:
                 if(na.partialPair()){
                     const auto values=MemsPartial::values(na);
                     m_analysis->appendStructuredDiagnosticData(values,MemsPartial::name(family==MemsEcuFamily::Mems19));
-                    if(!values.contains(QStringLiteral("rpm"))){
-                        m_engineRunning=false;m_resumeInjectionAfterRpmCheck=false;
-                        m_dashboard->clearCurrentValues(false);
-                        m_window->setProperty("lastInjectionMs",QVariant());
-                        return;
-                    }
-                    running=values.value(QStringLiteral("rpm")).toDouble()>0;
+                    running=values.contains(QStringLiteral("rpm"))&&values.value(QStringLiteral("rpm")).toDouble()>0;
                 }else if(data){m_analysis->appendDiagnosticData(data,&na);running=data->engine_rpm>0;}
                 else return; // no fresh diagnostic sample after an identity change
-                const bool started=running&&(!m_engineRunning||m_resumeInjectionAfterRpmCheck);
+                const bool started=!m_haveDiagnosticSample||m_resumeInjectionAfterRpmCheck;
+                m_haveDiagnosticSample=true;
                 m_resumeInjectionAfterRpmCheck=false;
                 m_engineRunning=running;
-                if(!running){
-                    stopMappedInjectionDirect(m_mems);
-                    m_dashboard->clearCurrentValues(m_hasKnownInjectionMap);
+                const bool selected=m_tabs->currentWidget()==m_injectionTab||
+                    (m_tabs->currentWidget()==m_analysis&&m_analysis->injectionLiveSelected());
+                if(!running&&!selected){
+                    const bool rpmKnown=na.partialPair()?MemsPartial::values(na).contains(QStringLiteral("rpm")):data!=nullptr;
+                    m_dashboard->clearCurrentValues(rpmKnown&&m_hasKnownInjectionMap);
                     m_window->setProperty("lastInjectionMs",QVariant());
                 }
-                if(started&&m_hasKnownInjectionMap&&
-                    (m_tabs->currentWidget()==m_injectionTab||(m_tabs->currentWidget()==m_analysis&&m_analysis->injectionLiveSelected())))
+                if(started&&m_hasKnownInjectionMap&&selected)
                     startMappedInjection(m_mems,m_firmware);
             }
             // A dataReady emitted by the normal polling loop is the proof that
@@ -199,10 +212,17 @@ public:
             }
         });
         QObject::connect(m_mems,&MEMSInterface::injectionLiveSample,m_window,[this](double finalMs,double baseMs,double transientMs,quint16 baseRaw,quint16 transientRaw,quint16 stateRaw,bool transientActive,bool transientRawReceived,bool stateReceived,bool stateKnown){
-            if(!m_mems->isConnected()||!m_engineRunning)return;
+            if(!m_mems->isConnected()||m_window->property("ecuReadMode").toString()!=QStringLiteral("injection"))return;
             m_window->setProperty("lastInjectionMs",finalMs);
             m_dashboard->appendSample(finalMs,baseMs,transientMs,baseRaw,transientRaw,stateRaw,transientRawReceived,stateReceived,stateKnown);
             m_analysis->appendInjectionSample(finalMs,baseMs,transientMs,baseRaw,transientRaw,transientActive,transientRawReceived,stateKnown);
+        });
+        QObject::connect(m_mems,&MEMSInterface::injectionRawSample,m_window,[this](quint16 baseRaw,quint16 transientRaw,quint16 stateRaw,bool transientRawReceived,bool stateReceived,bool rpmKnown){
+            if(!m_mems->isConnected()||m_window->property("ecuReadMode").toString()!=QStringLiteral("injection"))return;
+            if(m_tabs->currentWidget()!=m_injectionTab&&
+               !(m_tabs->currentWidget()==m_analysis&&m_analysis->injectionLiveSelected()))return;
+            m_window->setProperty("lastInjectionMs",QVariant());
+            m_dashboard->appendRawSample(baseRaw,transientRaw,stateRaw,transientRawReceived,stateReceived,rpmKnown);
         });
         QObject::connect(m_mems,&MEMSInterface::protocolResponse,m_window,[this](quint8 command,const QByteArray &response){
             if(command==quint8(0xD1)){
@@ -220,7 +240,7 @@ public:
             // Only a calculation profile validated for this exact firmware may
             // authorize the address-specific RAM reader. Address correlation
             // alone is deliberately insufficient.
-            if(injection){if(m_ecuConnected&&m_hasKnownInjectionMap&&m_engineRunning)startMappedInjection(m_mems,m_firmware);}else stopMappedInjectionDirect(m_mems);
+            if(injection){if(m_ecuConnected&&m_hasKnownInjectionMap)startMappedInjection(m_mems,m_firmware);}else stopMappedInjectionDirect(m_mems);
         });
         QObject::connect(m_tabs,&QTabWidget::currentChanged,m_window,[this](int index){onTabChanged(index);});
 
@@ -235,7 +255,7 @@ private:
         const QString next=firmware.trimmed().toUpper();
         const bool identityChanged=next!=m_firmware;
         if(identityChanged||!m_ecuConnected||next.isEmpty()){
-            m_engineRunning=false;m_resumeInjectionAfterRpmCheck=false;
+            m_engineRunning=false;m_haveDiagnosticSample=false;m_resumeInjectionAfterRpmCheck=false;
             m_dashboard->clearValues();
             m_window->setProperty("lastInjectionMs",QVariant());
         }
@@ -249,7 +269,7 @@ private:
             m_analysis->setInjectionRamReadAvailable(m_ecuConnected,QString());
             // The tab may already be open when identification completes.
             // Do not require the user to leave and re-enter it after connecting.
-            if(identityChanged&&m_ecuConnected&&m_mems->isConnected()&&m_engineRunning&&
+            if(identityChanged&&m_ecuConnected&&m_mems->isConnected()&&
                 (m_tabs->currentWidget()==m_injectionTab||
                  (m_tabs->currentWidget()==m_analysis&&m_analysis->injectionLiveSelected())))
                 startMappedInjection(m_mems,m_firmware);

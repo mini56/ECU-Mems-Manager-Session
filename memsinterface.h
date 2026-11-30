@@ -174,6 +174,8 @@ signals:
                              quint16 transientRaw,
                              quint16 stateRaw,bool transientActive,
                              bool transientRawReceived,bool stateReceived,bool stateKnown);
+    void injectionRawSample(quint16 baseRaw,quint16 transientRaw,quint16 stateRaw,
+                            bool transientRawReceived,bool stateReceived,bool rpmKnown);
     void injectionRpmRefreshRequested();
     void mode4BenchFinished(quint64 token,bool entered,bool normalConfirmed,bool allMappedReads,
                             QVariantMap raw,QString detail);

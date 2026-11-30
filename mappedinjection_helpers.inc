@@ -308,7 +308,8 @@ static bool ensureNormalSession(MappedSerialContext &transport)
         return false;
 
     quint8 mode = 0;
-    if (!decodeKnownModeReply(response, &mode))
+    if (!decodeKnownModeReply(response, &mode) ||
+        (transport.benchTrace && response.size()!=(transport.localEcho?3:2)))
         return false;
     if (mode == 0x50)
         return true;

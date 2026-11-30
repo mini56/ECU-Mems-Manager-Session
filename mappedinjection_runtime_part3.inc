@@ -1,11 +1,11 @@
         if(index<0||index>=m_tabs->count())return;QWidget *target=m_tabs->widget(index);
         const bool wasInjection=(m_previous==m_injectionTab)||(m_previous==m_analysis&&m_analysis->injectionLiveSelected());
         if(target==m_injectionTab){
-            if(m_ecuConnected&&m_hasKnownInjectionMap&&m_engineRunning)startMappedInjection(m_mems,m_firmware);
+            if(m_ecuConnected&&m_hasKnownInjectionMap)startMappedInjection(m_mems,m_firmware);
         } else if(target==m_analysis){
             if(wasInjection&&m_ecuConnected&&m_hasKnownInjectionMap)m_analysis->selectInjectionLive(false);
             else if(!m_analysis->fileSourceSelected())m_analysis->selectDiagnosticLive(false);
-            if(m_analysis->injectionLiveSelected()&&m_ecuConnected&&m_hasKnownInjectionMap&&m_engineRunning)startMappedInjection(m_mems,m_firmware);else stopMappedInjectionDirect(m_mems);
+            if(m_analysis->injectionLiveSelected()&&m_ecuConnected&&m_hasKnownInjectionMap)startMappedInjection(m_mems,m_firmware);else stopMappedInjectionDirect(m_mems);
         } else {
             if(wasInjection||m_window->property("ecuReadMode").toString()==QStringLiteral("injection")||m_window->property("ecuReadMode").toString()==QStringLiteral("transition"))stopMappedInjectionDirect(m_mems);
         }
@@ -65,7 +65,7 @@
         mode->setStyleSheet(QStringLiteral("color:%1;background:transparent;border-right:1px solid #25313a;padding:0 10px;font-weight:700;").arg(color));
     }
 
-    MainWindow *m_window=nullptr;MEMSInterface *m_mems=nullptr;QTabWidget *m_tabs=nullptr;AnalysisTab *m_analysis=nullptr;InjectionDashboard *m_dashboard=nullptr;QWidget *m_injectionTab=nullptr,*m_previous=nullptr;QString m_firmware;InjectionRamMap m_map{0,0,0};bool m_ecuConnected=false,m_hasKnownInjectionMap=false,m_statusBound=false,m_engineRunning=false,m_resumeInjectionAfterRpmCheck=false;
+    MainWindow *m_window=nullptr;MEMSInterface *m_mems=nullptr;QTabWidget *m_tabs=nullptr;AnalysisTab *m_analysis=nullptr;InjectionDashboard *m_dashboard=nullptr;QWidget *m_injectionTab=nullptr,*m_previous=nullptr;QString m_firmware;InjectionRamMap m_map{0,0,0};bool m_ecuConnected=false,m_hasKnownInjectionMap=false,m_statusBound=false,m_engineRunning=false,m_haveDiagnosticSample=false,m_resumeInjectionAfterRpmCheck=false;
 };
 
 } // namespace
@@ -105,4 +105,13 @@ void MEMSInterface::onMappedInjectionModeRequested(bool enabled,QString firmware
     // request is ignored before any ECU mode command is sent.
     if(m_mappedInjectionRequested.loadAcquire()==0)return;
     if(property("mappedInjectionModeActive").toBool())return;
-    if(!(m_initComplete&&mems_is_connected(&m_memsinfo))||m_stopPolling||m_shutdownThread){onMappedInjectionRequestState(false);return;}
+    const auto family=ecuFamily();
+    if(!(m_initComplete&&mems_is_connected(&m_memsinfo))||!isConnected()||!m_serviceLoopRunning||
+       (family!=MemsEcuFamily::Rosco13_16&&family!=MemsEcuFamily::Mems19)||
+       diagnosticMode()!=MemsDiagnosticMode::Normal||m_stopPolling||m_shutdownThread||
+       m_disconnectRequested.loadAcquire()!=0||m_shutdownRequested.loadAcquire()!=0||
+       m_mode4BenchRequest.loadAcquire()!=0||m_instrumentRequest.loadAcquire()!=0||
+       m_instrumentOtherForced.loadAcquire()!=0||
+       property("injectionRamTestRunning").toBool()){
+        onMappedInjectionRequestState(false);return;
+    }

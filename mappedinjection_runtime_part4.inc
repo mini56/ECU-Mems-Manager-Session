@@ -1,11 +1,12 @@
-    // A stored scheduler width at standstill is not an actual injection.
-    // Do not enter Mode 4 without a normal diagnostic RPM sample.
+    // RPM qualifies the interpretation of a RAM sample, not the right to
+    // read it. At zero or unknown RPM, publish raw measurements only.
     Mems16Na::SessionEvidence rpmEvidence;
     const mems_data *normalData=getData(&rpmEvidence);
     const auto partialValues=MemsPartial::values(rpmEvidence);
+    const bool rpmKnown=normalData!=nullptr||
+        (rpmEvidence.partialPair()&&partialValues.contains(QStringLiteral("rpm")));
     const bool engineRunning=normalData?normalData->engine_rpm>0:
         (rpmEvidence.partialPair()&&partialValues.contains(QStringLiteral("rpm"))&&partialValues.value(QStringLiteral("rpm")).toDouble()>0);
-    if(!engineRunning){onMappedInjectionRequestState(false);return;}
     // Safety check for the address-specific Injection RAM reader only.
     // A correlated RAM address is not sufficient: the calculation semantics
     // and scaling for this exact firmware must also have been validated.
@@ -30,7 +31,10 @@
     setProperty("mappedInjectionModeActive",true);
     setDiagnosticMode(MemsDiagnosticMode::Transition);
     emit readModeChanged(QStringLiteral("transition"));
-    MappedSerialContext transport(&m_memsinfo,ecuFamily()==MemsEcuFamily::Mems19&&m_kline19LocalEcho);
+    // MEMS 1.9 uses the same traced, echo-qualified transport as the
+    // stationary test. Preserve the legacy ROSCO echo handling.
+    MappedSerialContext transport(&m_memsinfo,family==MemsEcuFamily::Mems19&&m_kline19LocalEcho,
+                                  family==MemsEcuFamily::Mems19);
     bool entered=false;
     bool ok=ensureNormalSession(transport);
     if(ok)setDiagnosticMode(MemsDiagnosticMode::Normal);
@@ -46,19 +50,20 @@
         emit readModeChanged(QStringLiteral("injection"));
     }
 
-    // RAM widths are not proof of continuing rotation. Periodically restore
-    // the ordinary diagnostic protocol to obtain a new measured RPM before
-    // further Mode-4 sampling. No guessed RAM address is used for RPM.
+    // RPM is refreshed in a separate, confirmed normal session. It selects
+    // raw-only versus calculated samples; it never gates Mode-4 acquisition.
+    // No guessed RAM address is used for RPM.
     QElapsedTimer rpmCheckClock;rpmCheckClock.start();
     bool refreshRpm=false;
     int failures=0;
+    bool blockSelectionFailed=false;
     bool havePreviousCounter=false;
     quint8 previousCounter=0;
     while(entered&&m_mappedInjectionRequested.loadAcquire()!=0&&!m_stopPolling&&!m_shutdownThread&&mems_is_connected(&m_memsinfo))
     {
         if(rpmCheckClock.elapsed()>=2000){refreshRpm=true;break;}
         quint8 counter=0;quint16 transientRaw=0,baseRaw=0,stateRaw=0;quint8 selected=0xFF;
-        const auto ensureBlock=[&](quint8 block)->bool{if(selected==block)return true;if(!selectMode4Block(transport,block))return false;selected=block;return true;};
+        const auto ensureBlock=[&](quint8 block)->bool{if(selected==block)return true;if(!selectMode4Block(transport,block)){blockSelectionFailed=true;return false;}selected=block;return true;};
         bool sampleOk=true;
         bool transientActive=false,stateKnown=false;
         if(mems13ConditionalRead)
@@ -85,9 +90,17 @@
             if(sampleOk&&transientActive)sampleOk=ensureBlock(quint8(map.transientSourceAddress>>8))&&readMappedWordInBlock(transport,map.transientSourceAddress,selected,&transientRaw);
         }
         if(sampleOk)sampleOk=ensureBlock(quint8(map.baseAddress>>8))&&readMappedWordInBlock(transport,map.baseAddress,selected,&baseRaw);
-        if(!sampleOk){if(!transport.timingsOk||++failures>=3)break;QThread::msleep(20);continue;}failures=0;
+        if(!sampleOk){if(blockSelectionFailed||!transport.timingsOk||++failures>=3)break;QThread::msleep(20);continue;}failures=0;
 
         if(!directFinalRead&&!mems13ConditionalRead&&!mems19ScheduledRead){previousCounter=counter;havePreviousCounter=true;}
+        // A conditional source not read in this cycle is not a measured zero.
+        const bool stateReceived=!directFinalRead&&!mems19ScheduledRead;
+        const bool transientRawReceived=mems19ScheduledRead||(stateReceived&&transientActive);
+        if(!engineRunning){
+            emit injectionRawSample(baseRaw,transientRaw,stateRaw,transientRawReceived,stateReceived,rpmKnown);
+            QThread::msleep(8);
+            continue;
+        }
         double finalMs=0.0,baseMs=0.0,transientMs=0.0;
         if(mems13ConditionalRead)
         {
@@ -137,16 +150,15 @@
             transientMs=0.0;
         }
         else if(!calculateValidatedInjectionSample(profile,baseRaw,transientRaw,transientActive,&finalMs,&baseMs,&transientMs))break;
-        // Conditional source is not read while inactive; do not label its default zero as a measured word.
-        const bool stateReceived=!directFinalRead&&!mems19ScheduledRead;
-        const bool transientRawReceived=mems19ScheduledRead||(stateReceived&&transientActive);
         emit injectionLiveSample(finalMs,baseMs,transientMs,baseRaw,transientRaw,stateRaw,transientActive,transientRawReceived,stateReceived,stateKnown);
         QThread::msleep(8);
     }
 
     setDiagnosticMode(MemsDiagnosticMode::Transition);
     emit readModeChanged(QStringLiteral("transition"));
-    const bool restored=transport.timingsOk&&(entered?restoreNormalSession(transport):ensureNormalSession(transport));
+    // Query the actual mode before sending a restoration command, especially
+    // after a failed block selection. No further command if F0 is ambiguous.
+    const bool restored=transport.timingsOk&&ensureNormalSession(transport);
     const bool resumeAfterRpm=refreshRpm&&m_mappedInjectionRequested.loadAcquire()!=0&&
         m_disconnectRequested.loadAcquire()==0&&m_shutdownRequested.loadAcquire()==0&&!m_stopPolling;
     onMappedInjectionRequestState(false);setProperty("mappedInjectionModeActive",false);
