@@ -297,6 +297,12 @@ m_mems(0), m_diagnosticPanel(0), m_options(0), m_pleaseWaitBox(0), m_helpViewerD
   m_prevFaultMaskValid = false;
 
   connect(m_mems, SIGNAL(dataReady()), this, SLOT(onDataReady()));
+  connect(m_mems, &MEMSInterface::serialInterfaceDetected, this,
+          [this](const QString &portName, const QString &, const QString &) {
+              // This signal precedes connected() for every supported transport.
+              if (!m_closing && m_reconnectPolicy.starting())
+                  m_activeSerialPort = portName;
+          });
   connect(m_mems, SIGNAL(connected()), this, SLOT(onConnect()));
   connect(m_mems, SIGNAL(disconnected()), this, SLOT(onDisconnect()));
   connect(m_mems, SIGNAL(readError()), this, SLOT(onReadError()));
@@ -986,6 +992,7 @@ void MainWindow::onConnectClicked()
 
 void MainWindow::startConnectionAttempt()
 {
+  m_activeSerialPort.clear();
   EcuCommunicationLog::beginAttempt(); // Provisional trace before the handshake.
   m_mems->prepareConnectionRequest();
   setProperty("ecuConnectInProgress", true);
@@ -2316,11 +2323,12 @@ bool MainWindow::isEcuDisconnected() const
          !m_ui->m_disconnectButton->isEnabled();
 }
 
-void MainWindow::refreshConnectionHeader()
+QString MainWindow::communicationPortForDisplay() const
 {
-  // ECU signals and user settings own connection-state updates.
-  // No periodic UI patch is needed to overwrite the header widgets.
-  QString port = m_options ? m_options->getSerialDeviceName().trimmed() : QString();
+  // Read only GUI-owned state, not the serial worker's mutable device name.
+  QString port = m_reconnectPolicy.connected()
+      ? m_activeSerialPort.trimmed()
+      : (m_options ? m_options->getSerialDeviceName().trimmed() : QString());
 #ifdef Q_OS_WIN
   const QString windowsPrefix = QStringLiteral("\\\\.\\");
   if (port.startsWith(windowsPrefix, Qt::CaseInsensitive))
@@ -2328,6 +2336,14 @@ void MainWindow::refreshConnectionHeader()
 #endif
   if (port.isEmpty())
     port = QStringLiteral("--");
+
+  return port;
+}
+
+void MainWindow::refreshConnectionHeader()
+{
+  // Single owner of the port labels after the shell is constructed.
+  const QString port = communicationPortForDisplay();
 
   if (QLabel *portLabel = findChild<QLabel*>(QStringLiteral("uiRebuildPortLabel")))
     portLabel->setText(I18n::text(7114) + QStringLiteral("\n") + port);
@@ -2389,6 +2405,7 @@ void MainWindow::onConnect()
  */
 void MainWindow::onDisconnect()
 {
+  m_activeSerialPort.clear();
   restorePartialLamps(this);
   IaMemsService::instance()->clearPartialDiagnostic();
   m_ui->m_idleBypassPosBar_2->resetFormat();
@@ -2686,6 +2703,7 @@ void MainWindow::onFailedToConnect(QString dev)
   EcuCommunicationLog::note(QStringLiteral("ECHEC_CONNEXION %1").arg(dev));
   EcuCommunicationLog::finish();
   const auto outcome=m_reconnectPolicy.failed();
+  if (!m_reconnectPolicy.connected()) m_activeSerialPort.clear();
   setProperty("ecuConnectInProgress", false);
   m_ui->m_connectButton->setEnabled(!m_closing && m_reconnectPolicy.idle());
   m_ui->m_disconnectButton->setEnabled(!m_closing && m_reconnectPolicy.waiting());

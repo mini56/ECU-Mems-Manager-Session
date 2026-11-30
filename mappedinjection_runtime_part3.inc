@@ -34,22 +34,14 @@
     void refreshStatusBar()
     {
         QLabel *mode=m_window->findChild<QLabel*>(QStringLiteral("statusReadMode"));
-        QLabel *port=m_window->findChild<QLabel*>(QStringLiteral("statusPort"));
         QLabel *firmware=m_window->findChild<QLabel*>(QStringLiteral("statusFirmware"));
-        if(!mode||!port||!firmware)return;
+        if(!mode||!firmware)return;
 
         // Never overwrite the user's editable recording name. Analysis
         // already displays the selected source file on its own page.
         const bool analysisFile=(m_tabs->currentWidget()==m_analysis)&&m_analysis->fileSourceSelected();
 
-        QString portName;
-        if(m_mems&&m_mems->isConnected()){
-            portName=m_mems->getSerialDevice().trimmed();
-            const QString windowsPrefix=QStringLiteral("\\\\.\\");
-            if(portName.startsWith(windowsPrefix,Qt::CaseInsensitive))portName.remove(0,windowsPrefix.size());
-        }
-        if(portName.isEmpty())portName=QStringLiteral("--");
-        port->setText(QStringLiteral("%1 : %2").arg(I18n::text(7114),portName));
+        // The port label is owned by MainWindow; this timer updates only mode and firmware.
         firmware->setText(I18n::text(7916).arg(m_firmware.isEmpty()?QStringLiteral("--"):m_firmware));
 
         const QString state=m_window->property("ecuReadMode").toString();

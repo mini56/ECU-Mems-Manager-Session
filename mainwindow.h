@@ -51,6 +51,7 @@ public:
     ~MainWindow();
     MEMSInterface *memsInterface() const { return m_mems; }
     bool isEcuDisconnected() const;
+    QString communicationPortForDisplay() const;
 
 public slots:
     void onDataReady();
@@ -186,6 +187,7 @@ private:
 
     QTimer *m_reconnectTimer;
     EcuReconnectPolicy m_reconnectPolicy;
+    QString m_activeSerialPort; // GUI-thread copy of the confirmed transport port.
     void startConnectionAttempt();
     void handleConnectionOutcome(EcuReconnectPolicy::Outcome outcome,const QString &device=QString());
     bool m_closing = false;

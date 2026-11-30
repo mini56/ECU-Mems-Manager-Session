@@ -951,11 +951,8 @@ static QFrame *buildBottomStatus(QMainWindow *window)
 
     QLineEdit *file=window->findChild<QLineEdit*>(QStringLiteral("m_logFileNameBox"));
 
-    QSettings settings(QSettings::IniFormat,QSettings::UserScope,PROJECTNAME);
-    settings.beginGroup(QStringLiteral("Settings"));
-    QString portName=settings.value(QStringLiteral("SerialDevice"),QString()).toString().trimmed();
-    settings.endGroup();
-    if(portName.isEmpty())portName=QStringLiteral("--");
+    const auto *mainWindow=qobject_cast<MainWindow*>(window);
+    const QString portName=mainWindow ? mainWindow->communicationPortForDisplay() : QStringLiteral("--");
 
     auto *fileGroup=new QWidget(bar);
     fileGroup->setObjectName(QStringLiteral("statusFileEditor"));

@@ -558,41 +558,44 @@ bool MEMSInterface::connectToECU()
     const auto connectMems19=[this, &cancelled, &resetFailedTransport](
         const DetectedSerialAdapter &adapter) -> bool {
         QString detail;
-        if (!performMems19Wakeup(adapter.devicePath, &detail))
-        {
-            emit mems19WakeupDiagnostic(adapter.portName, detail);
-            return false;
-        }
-        emit mems19WakeupDiagnostic(adapter.portName, detail);
-        if (cancelled()) {
-            resetFailedTransport();
-            return false;
-        }
-#ifdef MEMS_NATIVE_KLINE_19
-        // K-Line uses the same ECU command family but has a second (local)
-        // echo on some adapters. Keep the port opened by the slow wake-up.
         bool linked = false;
-        // Retry only after a confirmed ISO9141 wake-up and a failed ECU link.
-        // Restart the entire handshake on a clean port; never replay bytes in
-        // an unknown session. One retry, independent of ECU ID or firmware.
-        for (int attempt = 0; attempt < 2 && !cancelled(); ++attempt) {
-            if (attempt != 0) {
-                emit mems19WakeupDiagnostic(adapter.portName, QStringLiteral("kline-ecu-init-retry"));
-                if (!performMems19Wakeup(adapter.devicePath, &detail)) {
-                    emit mems19WakeupDiagnostic(adapter.portName, detail);
-                    return false;
+        // One shared retry budget for the complete handshake on this adapter.
+        // Retry the observed missing-key or ECU-link failure, not cancellation,
+        // port-open errors or hardware-control failures. No firmware filter.
+        for (int attempt = 0; attempt < 2 && !cancelled(); ++attempt)
+        {
+            const bool awake = performMems19Wakeup(adapter.devicePath, &detail);
+            emit mems19WakeupDiagnostic(adapter.portName, detail);
+            if (cancelled()) { resetFailedTransport(); return false; }
+            if (!awake)
+            {
+                resetFailedTransport();
+                if (attempt == 0 && detail == QStringLiteral("no-iso9141-key-bytes"))
+                {
+                    emit mems19WakeupDiagnostic(adapter.portName, QStringLiteral("iso9141-wakeup-retry"));
+                    continue;
                 }
-                emit mems19WakeupDiagnostic(adapter.portName, detail);
-                if (cancelled()) { resetFailedTransport(); return false; }
+                return false;
             }
-            if (mems_init_link_kline19(&m_memsinfo, m_d0_response_buffer, m_kline19LocalEcho)) {
-                linked = true;
-                break;
+#ifdef MEMS_NATIVE_KLINE_19
+            // Retain the same handle between the successful wake-up and CA.
+            if (!mems_init_link_kline19(&m_memsinfo, m_d0_response_buffer, m_kline19LocalEcho))
+            {
+                emit mems19WakeupDiagnostic(adapter.portName, QStringLiteral("kline-ecu-init-failed"));
+                resetFailedTransport();
+                if (attempt == 0 && !cancelled())
+                {
+                    emit mems19WakeupDiagnostic(adapter.portName, QStringLiteral("kline-ecu-init-retry"));
+                    continue;
+                }
+                return false;
             }
-            emit mems19WakeupDiagnostic(adapter.portName, QStringLiteral("kline-ecu-init-failed"));
-            resetFailedTransport();
+#endif
+            linked = true;
+            break;
         }
-        if (!linked) { resetFailedTransport(); return false; }
+        if (!linked || cancelled()) { resetFailedTransport(); return false; }
+#ifdef MEMS_NATIVE_KLINE_19
         m_connectedState.storeRelease(1);
         m_deviceName = adapter.devicePath;
         m_naSession.reset();
