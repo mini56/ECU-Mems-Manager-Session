@@ -23,6 +23,7 @@ add_library(rosco SHARED
     transient_injection.c
     diagnostic_reads.c
     mode4_memory.c
+    adjustment_snapshot.c
     protocol_catalogue.c
     lucas5as_codec.c
     lucas5as_session.c
@@ -148,3 +149,6 @@ add_test(NAME diagnostic_reads_selftest COMMAND diagnostic_reads_selftest)
 
 add_executable(mode4_memory_selftest mode4_memory_selftest.c)
 add_test(NAME mode4_memory_selftest COMMAND mode4_memory_selftest)
+
+add_executable(adjustment_snapshot_selftest adjustment_snapshot_selftest.c)
+add_test(NAME adjustment_snapshot_selftest COMMAND adjustment_snapshot_selftest)
