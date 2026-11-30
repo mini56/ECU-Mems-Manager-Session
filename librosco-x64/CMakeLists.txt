@@ -26,6 +26,7 @@ add_library(rosco SHARED
     adjustment_snapshot.c
     fault_states.c
     timed_actuator.c
+    injection_profiles.c
     protocol_catalogue.c
     lucas5as_codec.c
     lucas5as_session.c
@@ -160,3 +161,6 @@ add_test(NAME fault_states_selftest COMMAND fault_states_selftest)
 
 add_executable(timed_actuator_selftest timed_actuator_selftest.c)
 add_test(NAME timed_actuator_selftest COMMAND timed_actuator_selftest)
+
+add_executable(injection_profiles_selftest injection_profiles_selftest.c injection_profiles.c)
+add_test(NAME injection_profiles_selftest COMMAND injection_profiles_selftest)
