@@ -3,7 +3,7 @@
 **Ordre impératif et permanent de l'utilisateur : supprimer tous les bridages par firmware dans l'ensemble du programme et interdire leur réintroduction.**
 
 Interdiction de tout bridage fonctionnel, quel qu'en soit le type : firmware, famille d'ECU, version, longueur de trame, liste de références, liste de commandes ou de conditions arbitraires. Une fonction compatible avec les données reçues ne doit jamais être refusée ou masquée à cause d'une liste. Seules les protections de sécurité matérielle dont la nécessité est démontrée peuvent subsister, et elles doivent être listées et justifiées dans le dépôt.
-
+Exécution complète et sans contournement. Chaque ordre de l'utilisateur est exécuté en entier, tel qu'il est formulé, sans détour, sans substitution et sans version allégée. Il est interdit de remplacer l'ordre demandé par une autre solution, de le traiter partiellement, de réinterpréter la demande à la baisse ou de contourner la difficulté. Avant de déclarer un travail terminé, l'IA recherche dans l'ensemble du dépôt toutes les occurrences concernées et indique les fichiers et lignes traités, le résultat du run et ce qui reste. Si un ordre ne peut pas être exécuté entièrement, l'IA le dit explicitement, en précisant la raison et ce qui manque, au lieu de livrer un résultat partiel.
 Ne pas envoyer de commandes matériellement dangereuses ou incompatibles, ni inventer de données. Les autres ordres de l'utilisateur restent applicables, notamment l'interdiction de modifier la DLL, la présentation ou de lancer un run sans autorisation.
 
 ---
