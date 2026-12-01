@@ -115,15 +115,16 @@ public:
                 }
                 if(consistent) {
                     const std::string name(reply_.begin()+1,reply_.begin()+9);
-                    // Reject embedded NUL and non-ASCII catalogue names.
+                    // Printable identification is retained exactly, including lower
+                    // case, spaces and punctuation. It is not a catalogue permit.
                     bool ascii=true;
-                    for(char x:name) if(!((x>='A'&&x<='Z')||(x>='0'&&x<='9'))) ascii=false;
+                    for(unsigned char x:name) if(x<0x20||x>0x7e) ascii=false;
                     if(ascii) {
                         const std::uint32_t id=(std::uint32_t(identity_[0])<<16)|
                             (std::uint32_t(identity_[1])<<8)|identity_[2];
                         // Full exact name in the NA-only catalogue establishes family.
                         firmware_=name;
-                        profile_=select(true,name.c_str(),true,id);
+                        profile_=selectReadingProfile(true,name.c_str(),true,id).documented;
                     }
                 }
             }
@@ -179,7 +180,9 @@ public:
             (extended80_.size()<28u || extended7d_.size()<32u);
     }
     const std::array<std::uint8_t,4>& identity() const { return identity_; }
+    bool hasIdentity() const { return haveIdentity_; }
     const Profile* identifiedProfile() const { return profile_; }
+    ReadingProfile readingProfile() const { return {profile_}; }
     const std::string& firmwareName() const {return firmware_;}
     void setExtended7d(const std::vector<std::uint8_t>& b) {extended7d_=b;}
     void setExtended80(const std::vector<std::uint8_t>& b) {extended80_=b;}
@@ -200,8 +203,8 @@ public:
     // of the availability of the specialised decoder.
     Frame frame80() const { return receivedFrame(extended80_); }
     Frame frame7d() const { return receivedFrame(extended7d_); }
-    Measurements measurements() const { return decode(profile_,frame80(),frame7d()); }
-    DtcResult dtc(Group g) const { return decodeDtc(profile_,g,frame80(),frame7d()); }
+    Measurements measurements() const { return decode(readingProfile().documented,frame80(),frame7d()); }
+    DtcResult dtc(Group g) const { return decodeDtc(readingProfile().documented,g,frame80(),frame7d()); }
 private:
     static Frame receivedFrame(const std::vector<std::uint8_t> &bytes) {
         return !bytes.empty() && bytes.size()<=255 && bytes[0]==bytes.size()

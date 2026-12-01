@@ -79,9 +79,9 @@ inline QString status(const QString &v) {
     if(v==QStringLiteral("unverified"))return I18n::text(29002);
     return I18n::text(29048);
 }
-inline QStringList keys() {
+inline QStringList keys(bool legacyChannels=false) {
     QStringList result;
-    for(const auto &f:LogV2::fields(SessionEvidence{}, ""))result<<QString::fromStdString(f.name);
+    for(const auto &f:LogV2::fields(SessionEvidence{}, "",nullptr,legacyChannels))result<<QString::fromStdString(f.name);
     return result;
 }
 inline double gap(){return std::numeric_limits<double>::quiet_NaN();}
@@ -122,14 +122,14 @@ inline Row rowFromFields(const SessionEvidence &s,const std::vector<LogV2::Field
     }
     return out;
 }
-inline Row row(const SessionEvidence &s,const QString &timestamp,const mems_data *complete=nullptr) {
-    return rowFromFields(s,LogV2::fields(s,timestamp.toStdString(),complete));
+inline Row row(const SessionEvidence &s,const QString &timestamp,const mems_data *complete=nullptr,bool legacyChannels=false) {
+    return rowFromFields(s,LogV2::fields(s,timestamp.toStdString(),complete,legacyChannels));
 }
 // Replay a complete DLL measurement logged without the auxiliary raw capture.
 // Accept recorded raw and ordinary numeric columns only, never inferred faults
 // or profile-specific conversions when the original frames are absent.
-inline Row rowFromRecordedComplete(const SessionEvidence &s,const QString &timestamp,const QStringList &stored) {
-    auto fields=LogV2::fields(s,timestamp.toStdString());
+inline Row rowFromRecordedComplete(const SessionEvidence &s,const QString &timestamp,const QStringList &stored,bool legacyChannels=false) {
+    auto fields=LogV2::fields(s,timestamp.toStdString(),nullptr,legacyChannels);
     if(stored.size()!=int(fields.size())||stored.value(1)!=QStringLiteral("0")||
        !stored.value(2).isEmpty()||!stored.value(3).isEmpty())return rowFromFields(s,fields);
     QMap<QString,QString> raw;
@@ -208,10 +208,10 @@ inline void observe(SessionEvidence &s,std::uint8_t cmd,const QByteArray &payloa
 inline SessionEvidence identity(const QString &firmware,const QString &ecuId) {
     SessionEvidence s;
     const QByteArray id=exactHex(ecuId,4),name=firmware.toLatin1();
-    if(id.size()!=4||name.size()!=8)return s;
+    if(id.size()!=4)return s;
     // Header stores the verified D0 identity and D1 name from the original
     // logger. This reconstructs local evidence, not an ECU transaction.
-    observe(s,0xd0,id);observe(s,0xd1,name+id);
+    observe(s,0xd0,id);if(name.size()==8)observe(s,0xd1,name+id);
     return s;
 }
 inline SessionEvidence replay(const SessionEvidence &identified,const QString &sampleValid,

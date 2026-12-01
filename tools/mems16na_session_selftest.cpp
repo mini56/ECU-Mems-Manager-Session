@@ -158,6 +158,7 @@ int main(int argc,char**argv){
     SessionEvidence anonymousAccess;
     transaction(anonymousAccess,0x80,a);transaction(anonymousAccess,0x7D,b);
     CHECK(anonymousAccess.ready()&&anonymousAccess.rawPairValid()&&!anonymousAccess.qualifiedPair());
+    CHECK(anonymousAccess.readingProfile().generic());
     CHECK(anonymousAccess.frame80().size==28&&anonymousAccess.frame7d().size==32);
     CHECK(anonymousAccess.frame80().bytes[0]==28&&anonymousAccess.frame7d().bytes[0]==32);
     CHECK(anonymousAccess.measurements().idleHot.availability==Availability::Unverified);
@@ -174,6 +175,10 @@ int main(int argc,char**argv){
     auto corrupt=named();corrupt.back()=3;transaction(s,0xD1,corrupt);CHECK(!s.identifiedProfile());
     transaction(s,0xD1,named("AANMP000"));CHECK(!s.identifiedProfile());
     transaction(s,0xD1,named("TCF7X005"));CHECK(!s.identifiedProfile());
+    transaction(s,0xD1,named("abc-1_ 2"));CHECK(s.firmwareName()=="abc-1_ 2"&&s.readingProfile().generic());
+    CHECK(s.hasIdentity());
+    transaction(s,0x80,a);transaction(s,0x7D,b);CHECK(s.ready());
+    CHECK(s.measurements().idleHot.availability==Availability::Unverified);
     auto nul=named();nul[3]=0;transaction(s,0xD1,nul);CHECK(!s.identifiedProfile());
     auto extra=named();extra.push_back(0);transaction(s,0xD1,extra);CHECK(!s.identifiedProfile());
     transaction(s,0xD1,named());CHECK(s.identifiedProfile());

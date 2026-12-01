@@ -89,6 +89,20 @@ int main(int argc,char **argv) {
     const auto historical=rowFromRecordedComplete(noCapture,stamp,stored);
     CHECK(historical.numbers.at(col("na_dtc2_raw"))==64);
     CHECK(qIsNaN(historical.numbers.at(col("na_dtc2_fault_bits"))));
+    // Ordinary schema preserves every existing V2 column and adds legacy channels.
+    const auto genericKeys=keys(true);CHECK(genericKeys.mid(0,k.size())==k);
+    CHECK(genericKeys.indexOf(QStringLiteral("7dx1F_uk1C"))>=0);
+    CHECK(genericKeys.indexOf(QStringLiteral("80x09_throttle_pot"))>=0);
+    const auto genericRow=row(anonymous,stamp,nullptr,true);
+    CHECK(genericRow.numbers.size()==genericKeys.size());
+    CHECK(genericRow.numbers.at(genericKeys.indexOf(QStringLiteral("7dx06_lambda_voltage")))==840);
+    QStringList ordinaryStored;
+    for(const auto &f:LogV2::fields(SessionEvidence{},stamp.toStdString(),&complete,true))
+        ordinaryStored<<QString::fromStdString(f.value);
+    const auto ordinaryReplay=rowFromRecordedComplete(SessionEvidence{},stamp,ordinaryStored,true);
+    CHECK(ordinaryReplay.numbers.at(genericKeys.indexOf(QStringLiteral("80x01-02_engine-rpm")))==900);
+    CHECK(ordinaryReplay.numbers.at(genericKeys.indexOf(QStringLiteral("7dx06_lambda_voltage")))==840);
+    CHECK(qIsNaN(ordinaryReplay.numbers.at(genericKeys.indexOf(QStringLiteral("na_dtc2_fault_bits")))));
     for(const QString &key:k)if(key.startsWith(QStringLiteral("na_")))CHECK(!label(key).isEmpty());
     CHECK(label(QStringLiteral("na_tps_ref4_tps_value")).contains(QStringLiteral("TPS")));
     // A localized label already containing its unit must not duplicate it.

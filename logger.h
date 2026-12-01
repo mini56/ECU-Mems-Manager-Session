@@ -33,6 +33,7 @@ private:
     QString m_naFirmware;
     QString m_naIdentity;
     QString m_structuredFamily;
+    bool m_ordinarySchema=false;
     bool openStructuredSegment(const QString &family);
     bool m_recording = false;
     bool m_forceUnique = false;

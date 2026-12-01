@@ -203,27 +203,29 @@ void AnalysisTab::prepareNaLive(const Mems16Na::SessionEvidence &na)
 {
     m_time.clear();m_columns.clear();m_columnNames.clear();
     m_originalTimeTexts.clear();m_originalColumnTexts.clear();
-    m_rawColumnNames=Mems16Na::Analysis::keys();
+    const bool ordinary=!na.identifiedProfile();
+    m_rawColumnNames=Mems16Na::Analysis::keys(ordinary);
     for(const QString &s:m_rawColumnNames)m_columnNames<<friendlyColumnName(s);
     m_columns.resize(m_columnNames.size());
     m_originalColumnTexts.resize(m_columnNames.size());
-    m_naLiveIdentity=QString::fromLatin1(na.identifiedProfile()->firmware)+QStringLiteral(" / ")+
-        QString::fromStdString(Mems16Na::LogV2::hex(na.identity().data(),na.identity().size()));
+    m_naLiveIdentity=QString::fromStdString(na.firmwareName())+QStringLiteral(" / ")+
+        (na.hasIdentity()?QString::fromStdString(Mems16Na::LogV2::hex(na.identity().data(),na.identity().size())):QString());
     m_naLiveReset=false;m_liveClock.restart();rebuildCheckboxes();
     m_fileLabel->setText(I18n::text(7918)+QStringLiteral(" — ")+m_naLiveIdentity);
-    m_fileLabel->setToolTip(I18n::text(29050));
+    m_fileLabel->setToolTip(I18n::text(ordinary?29070:29050));
 }
 
 void AnalysisTab::appendDiagnosticData(const mems_data *data,const Mems16Na::SessionEvidence *na)
 {
     if(m_liveSource!=DiagnosticLiveSource||!data)return;
-    if(na&&na->identifiedProfile()) {
-        const QString id=QString::fromLatin1(na->identifiedProfile()->firmware)+QStringLiteral(" / ")+
-            QString::fromStdString(Mems16Na::LogV2::hex(na->identity().data(),na->identity().size()));
+    if(na) {
+        const bool ordinary=!na->identifiedProfile();
+        const QString id=QString::fromStdString(na->firmwareName())+QStringLiteral(" / ")+
+            (na->hasIdentity()?QString::fromStdString(Mems16Na::LogV2::hex(na->identity().data(),na->identity().size())):QString());
         if(m_naLiveReset||id!=m_naLiveIdentity)prepareNaLive(*na);
         const QDateTime now=QDateTime::currentDateTime();
         const QString stamp=now.toOffsetFromUtc(now.offsetFromUtc()).toString(Qt::ISODateWithMs);
-        const auto row=Mems16Na::Analysis::row(*na,stamp,data);
+        const auto row=Mems16Na::Analysis::row(*na,stamp,data,ordinary);
         if(row.numbers.size()!=m_columns.size())return;
         m_originalTimeTexts<<stamp;
         for(int i=0;i<row.texts.size();++i)m_originalColumnTexts[i]<<row.texts[i];
@@ -411,7 +413,7 @@ void AnalysisTab::parseCsv(const QString &path)
     }
     QTextStream stream(&file);
     QStringList headers;
-    bool naV2=false,structured=false;
+    bool naV2=false,ordinaryV3=false,structured=false;
     QString firmware,ecuId,started;
     QChar separator=QLatin1Char(',');
     // Ignore optional ECU identifier / comments but never discard the actual
@@ -422,6 +424,10 @@ void AnalysisTab::parseCsv(const QString &path)
             line.remove(0,1);
         if(line.isEmpty())continue;
         if(line==QStringLiteral("# MEMS16NA_SCHEMA=2")){naV2=true;continue;}
+        if(line==QStringLiteral("# MEMS80_7D_SCHEMA=3")){naV2=true;ordinaryV3=true;continue;}
+        if(ordinaryV3&&line.startsWith(QStringLiteral("# FIRMWARE_HEX="))){
+            firmware=QString::fromLatin1(Mems16Na::Analysis::exactHex(line.mid(15),8));continue;
+        }
         if(line==QStringLiteral("# STRUCTURED_SCHEMA=1")){structured=true;continue;}
         if(naV2&&line.startsWith(QStringLiteral("# ECU_ID="))){ecuId=line.mid(9);continue;}
         if(naV2&&line.startsWith(QStringLiteral("# FIRMWARE="))){firmware=line.mid(11);continue;}
@@ -446,7 +452,7 @@ void AnalysisTab::parseCsv(const QString &path)
         headers[0].remove(0,1);
     const auto identity=Mems16Na::Analysis::identity(firmware,ecuId);
     if(naV2) {
-        const QStringList expected=QStringList()<<QStringLiteral("time")<<Mems16Na::Analysis::keys();
+        const QStringList expected=QStringList()<<QStringLiteral("time")<<Mems16Na::Analysis::keys(ordinaryV3);
         bool same=headers.size()==expected.size();
         for(int i=0;same&&i<headers.size();++i)same=headers.at(i)==expected.at(i);
         if(!same) {
@@ -492,8 +498,8 @@ void AnalysisTab::parseCsv(const QString &path)
             // Never multiply a value that was already stored in volts or mV.
             const auto row=fields.size()==headers.size()&&fields.value(2)==QStringLiteral("0")&&
                 fields.value(3).isEmpty()&&fields.value(4).isEmpty()
-                ?Mems16Na::Analysis::rowFromRecordedComplete(evidence,stamp,fields.mid(1))
-                :Mems16Na::Analysis::row(evidence,stamp);
+                ?Mems16Na::Analysis::rowFromRecordedComplete(evidence,stamp,fields.mid(1),ordinaryV3)
+                :Mems16Na::Analysis::row(evidence,stamp,nullptr,ordinaryV3);
             times<<sec;timeTexts<<stamp;
             for(int col=0;col<count;++col){values[col]<<row.numbers.at(col);originals[col]<<row.texts.at(col);}
             ++lines;continue;

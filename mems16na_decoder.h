@@ -55,6 +55,17 @@ inline const Profile *select(bool confirmedNa, const char *name,
     const Profile *p=byFirmware(name);
     return p && (!hasPetaId || p->petaId==id) ? p : nullptr;
 }
+// Reading is never authorized by catalogue membership. A generic reading
+// profile has no specialised mapping; it retains all present raw fields and
+// the shared conversions, without masquerading as a documented NA firmware.
+struct ReadingProfile {
+    const Profile *documented;
+    bool generic() const { return documented==nullptr; }
+};
+inline ReadingProfile selectReadingProfile(bool confirmedNa,const char *name,
+                                           bool hasPetaId=false,std::uint32_t id=0) {
+    return {select(confirmedNa,name,hasPetaId,id)};
+}
 struct Frame {
     const std::uint8_t *bytes;
     std::size_t size;

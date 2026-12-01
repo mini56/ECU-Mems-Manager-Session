@@ -71,23 +71,27 @@ QString Logger::uniqueLogPath(const QString &stem) const
 bool Logger::openNaSegment(const Mems16Na::SessionEvidence &na)
 {
   const auto *profile=na.identifiedProfile();
-  if(!profile || !QDir().mkpath(m_logDir))return false;
-  const QString firmware=QString::fromLatin1(profile->firmware);
-  const QString identity=QString::fromStdString(Mems16Na::LogV2::hex(na.identity().data(),na.identity().size()));
+  if(!QDir().mkpath(m_logDir))return false;
+  const bool ordinary=!profile;
+  const QString firmware=QString::fromStdString(na.firmwareName());
+  const QString identity=na.hasIdentity()?QString::fromStdString(Mems16Na::LogV2::hex(na.identity().data(),na.identity().size())):QString();
   const QDateTime now=QDateTime::currentDateTime();
-  m_lastAttemptedLog=uniqueLogPath(m_requestedName+QStringLiteral("_MEMS16NA_")+firmware+
+  // Generic firmware names may contain punctuation: only safe hexadecimal
+  // identity is used in their filename. The name itself remains in metadata.
+  m_lastAttemptedLog=uniqueLogPath(m_requestedName+(ordinary?QStringLiteral("_MEMS80_7D_")+identity:QStringLiteral("_MEMS16NA_")+firmware)+
       QStringLiteral("_")+now.toString(QStringLiteral("yyyyMMdd_HHmmss_zzz")));
   m_logFile.setFileName(m_lastAttemptedLog);
   // Exclusive creation: even another process cannot cause an old file to be appended.
   if(!m_logFile.open(QIODevice::WriteOnly|QIODevice::NewOnly))return false;
   m_logFileStream.setDevice(&m_logFile);
   m_logFileStream.resetStatus();
-  m_naFirmware=firmware;m_naIdentity=identity;
-  m_logFileStream<<QString::fromLatin1(Mems16Na::LogV2::marker())<<"\n"
+  m_naFirmware=firmware;m_naIdentity=identity;m_ordinarySchema=ordinary;
+  m_logFileStream<<QString::fromLatin1(Mems16Na::LogV2::marker(ordinary))<<"\n"
     <<"# ECU_ID="<<identity<<"\n"
-    <<"# FIRMWARE="<<firmware<<"\n"
-    <<"# STARTED="<<now.toOffsetFromUtc(now.offsetFromUtc()).toString(Qt::ISODateWithMs)<<"\n"
-    <<QString::fromStdString(Mems16Na::LogV2::header())<<endl;
+    <<"# FIRMWARE="<<firmware<<"\n";
+  if(ordinary)m_logFileStream<<"# FIRMWARE_HEX="<<firmware.toLatin1().toHex().toUpper()<<"\n";
+  m_logFileStream<<"# STARTED="<<now.toOffsetFromUtc(now.offsetFromUtc()).toString(Qt::ISODateWithMs)<<"\n"
+    <<QString::fromStdString(Mems16Na::LogV2::header(ordinary))<<endl;
   if(m_logFileStream.status()!=QTextStream::Ok || !m_logFile.flush()) {
     m_logFile.close();m_naFirmware.clear();m_naIdentity.clear();return false;
   }
@@ -154,7 +158,9 @@ bool Logger::logStructuredData(const QVariantMap &values,const QString &family)
 bool Logger::openSegment(const Mems16Na::SessionEvidence &na)
 {
   m_naFirmware.clear();m_naIdentity.clear();m_structuredFamily.clear();
-  if(na.identifiedProfile())return openNaSegment(na);
+  const auto family=m_mems->ecuFamily();
+  m_ordinarySchema=false;
+  if(na.identifiedProfile()||family==MemsEcuFamily::Rosco13_16||family==MemsEcuFamily::Mems19)return openNaSegment(na);
   static const char header[] = "#time,"
                           "80x01-02_engine-rpm,"
                           "80x03_coolant_temp,"
@@ -317,16 +323,19 @@ bool Logger::logData(const mems_data *data,const Mems16Na::SessionEvidence &na)
   if(na.partialPair())return logStructuredData(MemsPartial::values(na),MemsPartial::logName(m_mems->ecuFamily()==MemsEcuFamily::Mems19));
   if(!data)return true;
   const auto *profile=na.identifiedProfile();
-  const QString firmware=profile?QString::fromLatin1(profile->firmware):QString();
-  const QString identity=profile?QString::fromStdString(Mems16Na::LogV2::hex(na.identity().data(),na.identity().size())):QString();
-  if(!m_logFile.isOpen()||!m_structuredFamily.isEmpty()||firmware!=m_naFirmware||identity!=m_naIdentity) {
+  const auto family=m_mems->ecuFamily();
+  const bool ordinary=!profile&&(family==MemsEcuFamily::Rosco13_16||family==MemsEcuFamily::Mems19);
+  const bool enriched=profile||ordinary;
+  const QString firmware=enriched?QString::fromStdString(na.firmwareName()):QString();
+  const QString identity=enriched&&na.hasIdentity()?QString::fromStdString(Mems16Na::LogV2::hex(na.identity().data(),na.identity().size())):QString();
+  if(!m_logFile.isOpen()||!m_structuredFamily.isEmpty()||ordinary!=m_ordinarySchema||firmware!=m_naFirmware||identity!=m_naIdentity) {
     m_logFileStream.flush();m_logFile.close();m_forceUnique=true;
     if(!openSegment(na)){closeLog();return false;}
   }
   const qint64 received=na.rawPairReceivedAt();
   const auto now=received>0?QDateTime::fromMSecsSinceEpoch(received):QDateTime::currentDateTime();
-  if(!firmware.isEmpty()) {
-    const auto fields=Mems16Na::LogV2::fields(na,now.toOffsetFromUtc(now.offsetFromUtc()).toString(Qt::ISODateWithMs).toStdString(),data);
+  if(enriched) {
+    const auto fields=Mems16Na::LogV2::fields(na,now.toOffsetFromUtc(now.offsetFromUtc()).toString(Qt::ISODateWithMs).toStdString(),data,ordinary);
     m_logFileStream<<now.toString(QStringLiteral("hh:mm:ss.zzz"))
       <<QString::fromStdString(Mems16Na::LogV2::csv(fields,false))<<endl;
   } else writeLegacyRow(data,now.toString(QStringLiteral("hh:mm:ss")),na);
