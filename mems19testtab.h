@@ -253,7 +253,7 @@ public:
             appendEvent(QStringLiteral("MODE4_STOPPED"),QStringLiteral("entered=%1 restored=%2 ram=%3")
                 .arg(entered?1:0).arg(restored?1:0).arg(allMappedReads?1:0),true);
             QString result=entered?QStringLiteral("F0 1E"):I18n::text(19062);
-            for(const auto &key:{QStringLiteral("base"),QStringLiteral("source"),QStringLiteral("state")}){
+            for(const auto &key:{QStringLiteral("base"),QStringLiteral("source"),QStringLiteral("state"),QStringLiteral("raw_word")}){
                 if(raw.contains(key))result+=QStringLiteral(" | 0x%1 = 0x%2")
                     .arg(raw.value(key+QStringLiteral("_address")).toUInt(),4,16,QLatin1Char('0'))
                     .arg(raw.value(key).toUInt(),4,16,QLatin1Char('0'));
@@ -290,6 +290,25 @@ public:
                 ++m_injectionSampleCount;
                 if (m_injectionSampleCount >= 20) requestInjectionStop();
             }
+        });
+        connect(m_mems,&MEMSInterface::injectionRawSample,this,
+                [this](quint16 base,quint16 transient,quint16 state,bool transientReceived,bool stateReceived,bool){
+            if(!m_captureActive||!m_running||m_step!=Step::Injection)return;
+            QString detail=QStringLiteral("base_raw=%1").arg(base);
+            if(transientReceived)detail+=QStringLiteral(" transient_raw=%1").arg(transient);
+            if(stateReceived)detail+=QStringLiteral(" state_raw=%1").arg(state);
+            appendEvent(QStringLiteral("MODE4_RAW"),detail,true);
+            m_partial=true;
+            setState(m_injection,QStringLiteral("F0 1E | ")+detail,StateColor::Warning);
+            if(++m_injectionSampleCount>=3)requestInjectionStop();
+        });
+        connect(m_mems,&MEMSInterface::mode4RawProbeSample,this,[this](quint16 address,quint16 value){
+            if(!m_captureActive||!m_running||m_step!=Step::Injection)return;
+            const QString detail=QStringLiteral("0x%1 = 0x%2").arg(address,4,16,QLatin1Char('0')).arg(value,4,16,QLatin1Char('0'));
+            appendEvent(QStringLiteral("MODE4_RAW"),detail,true);
+            m_partial=true;
+            setState(m_injection,QStringLiteral("F0 1E | ")+detail,StateColor::Warning);
+            if(++m_injectionSampleCount>=3)requestInjectionStop();
         });
     }
 
@@ -503,11 +522,8 @@ private:
     void beginInjection()
     {
         if (!m_running) return;
-        if (m_firmware.isEmpty())
-        {
-            m_partial = true; setState(m_injection, I18n::text(19060), StateColor::Warning); setState(m_restore, I18n::text(19061), StateColor::Good);
-            afterStep(m_step, 200, [this]() { beginReconnect(); }); return;
-        }
+        // A missing firmware name limits interpretation, not the Mode 4 read test.
+        if (m_firmware.isEmpty())m_partial=true;
         m_step = Step::Injection; m_injectionEntered = false; m_injectionSampleCount = 0;
         setState(m_injection, I18n::text(19059), StateColor::Warning); setInstruction(I18n::text(19005).arg(I18n::text(19037)));
         appendEvent(QStringLiteral("STEP"), QStringLiteral("mode4-injection-start firmware=%1").arg(m_firmware), true);

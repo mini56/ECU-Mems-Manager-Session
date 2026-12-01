@@ -17,6 +17,10 @@ int main(){
     assert(gaugeState(true,nullptr)==GaugeState::Unidentified);
     assert(gaugeState(true,&cold)==GaugeState::EngineRunning);
     assert(gaugeState(true,&stopped)==GaugeState::AwaitBench);
+    Mems16Na::SessionEvidence anonymous;
+    const auto stopped80=Mems217::frame80(stopped),stopped7d=Mems217::frame7d(stopped);
+    assert(anonymous.observeRawPair(stopped80.bytes,stopped80.size,stopped7d.bytes,stopped7d.size));
+    assert(gaugeState(true,&anonymous)==GaugeState::AwaitBench);
     auto crank=sample(80,0,0,1);assert(gaugeState(true,&crank)==GaugeState::EngineRunning);
     auto invalid=stopped;invalid.discardPair();assert(gaugeState(true,&invalid)==GaugeState::AwaitData);
     for(const char *f:{"AANMP002","AANMP000","ABNMF032","ABNMP005","ACNMF024","ACNMF026"})assert(gaugePathDocumented(f));

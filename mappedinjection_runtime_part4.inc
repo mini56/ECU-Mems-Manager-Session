@@ -83,7 +83,8 @@
             // Do not publish this word as an injection measurement.
             quint16 rawWord=0;
             if(!selectMode4Block(transport,0)||!readMappedWordInBlock(transport,0,0,&rawWord))break;
-            // The serial trace contains the actual address selection and word reply.
+            // Keep the generic read distinct from a mapped injection sample.
+            emit mode4RawProbeSample(0,rawWord);
             QThread::msleep(100);
             continue;
         }

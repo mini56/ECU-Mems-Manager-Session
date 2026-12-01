@@ -14,10 +14,10 @@ inline bool gaugePathDocumented(const std::string &f) {
 }
 inline GaugeState gaugeState(bool connected,const Mems16Na::SessionEvidence *s) {
     if(!connected)return GaugeState::Disconnected;
-    if(!s||s->firmwareName().empty())return GaugeState::Unidentified;
+    if(!s)return GaugeState::Unidentified;
     const auto a=Mems217::frame80(*s);
     if(Mems217::present(a,2)&&Mems16Na::word(a,1)>0)return GaugeState::EngineRunning;
-    if(!s->identifiedProfile()||!gaugePathDocumented(s->firmwareName()))return GaugeState::Unsupported;
+    // Documentary path qualification is separate from received safety fields.
     if(!Mems217::present(a,25))return GaugeState::AwaitData;
     if(a.bytes[25]!=0)return GaugeState::EngineRunning;
     // The active test also checks the worker interlock and fresh measurements.
