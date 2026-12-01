@@ -1928,13 +1928,27 @@ void MainWindow::onDataReady()
   // DTC5 uses upper-byte bits 1..6; the two DTC4 faults occupy the free bits 0 and 7.
   const quint32 dtc4Flags=((d4.faults&1u)?0x01000000u:0u)|((d4.faults&2u)?0x80000000u:0u);
   quint32 currentFaultMask = (quint32)fault0 | ((quint32)fault1 << 8) | ((quint32)fault2 << 16) | (quint32(extraFaults) << 24) | dtc4Flags;
-  if ((!naIdentified || naEvidence.ready()) && m_prevFaultMaskValid && (currentFaultMask & ~m_prevFaultMask) != 0)
+  // Compare only groups observed at both samples. A missing unrelated
+  // group must not prevent alerts for a received and decoded group.
+  quint32 currentFaultKnown=0xffffffffu;
+  if(naIdentified){
+    currentFaultKnown=0;
+    for(unsigned group=0;group<3;++group){
+      const auto dtc=naEvidence.dtc(static_cast<Mems16Na::Group>(group));
+      if(dtc.availability==Mems16Na::Availability::Available)
+        currentFaultKnown|=0xffu<<(group*8);
+    }
+    if(d4.status!=MemsExtendedDtc::Status::Missing&&naEvidence.extendedDtc(5).status!=MemsExtendedDtc::Status::Missing)
+      currentFaultKnown|=0xff000000u;
+  }
+  if (m_prevFaultMaskValid && (currentFaultMask & ~m_prevFaultMask & currentFaultKnown & m_prevFaultKnownMask) != 0)
   {
     QApplication::beep();
     QApplication::alert(this, 3000);
   }
   m_prevFaultMask = currentFaultMask;
-  m_prevFaultMaskValid = !naIdentified || naEvidence.ready();
+  m_prevFaultKnownMask = currentFaultKnown;
+  m_prevFaultMaskValid = currentFaultKnown!=0;
 
  m_ui->m_RPMSensor->setChecked(measurementValid && (data->uk3) != 0);
  m_ui->m_LambdaSensor->setChecked(naIdentified?
@@ -2280,8 +2294,8 @@ void MainWindow::onDataReady()
  m_ui->m_80_1B->setText(QString::number(data->uk5));
 
   if(naIdentified)showNaPages(naEvidence,false,data);
-  else if(Mems220::hasReceivedFields(naEvidence)){
-    const auto m=Mems220::decode(naEvidence);
+  else if(Mems220::hasReceivedFields(naEvidence,data)){
+    const auto m=Mems220::decode(naEvidence,data);
     using namespace Mems16Na;
     rememberNaLabel(m_ui->m_JackCountLabel);
     m_ui->m_JackCountLabel->setText(I18n::text(29033)+QStringLiteral(" : ")+Mems220::displayed(m.learnCount,Mems220::count(m)));

@@ -56,7 +56,7 @@ private:
     void clear13Analogue();
     QStringList m_220Labels,m_220Tips;
     void clear220Presentation();
-    void apply220Presentation(const Mems16Na::SessionEvidence &s);
+    void apply220Presentation(const Mems16Na::SessionEvidence &s,const mems_data *complete);
     QStringList m_naSavedLabels, m_naSavedTooltips;
     void applyNaPresentation(const Mems16Na::SessionEvidence &na,bool documentationOnly=false,const mems_data *received=nullptr);
     QStringList m_savedRowLabels;

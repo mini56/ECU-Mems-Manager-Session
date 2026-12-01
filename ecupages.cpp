@@ -1112,7 +1112,7 @@ void updateErrorDetails(QMainWindow *window,bool connected,const Mems16Na::Sessi
         }else{
             // The raw values above remain available for every firmware.
             // A qualified field can be decoded without requiring its entire pair.
-            const auto m=Mems220::decode(*s);
+            const auto m=Mems220::decode(*s,received);
             if(m.ac.availability==Mems16Na::Availability::Available)set(7,Mems220::inputState(m.ac),I18n::text(2972307),2972302);
             if(m.dn.availability==Mems16Na::Availability::Available)set(8,Mems220::inputState(m.dn),I18n::text(2972307),2972301);
             if(m.ignition80.availability==Mems16Na::Availability::Available)set(9,Mems220::inputState(m.ignition80),I18n::text(2972307),2972303);

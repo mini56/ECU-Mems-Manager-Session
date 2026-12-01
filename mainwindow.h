@@ -198,6 +198,7 @@ private:
     bool m_closing = false;
 
     quint32 m_prevFaultMask;
+    quint32 m_prevFaultKnownMask=0;
     bool m_prevFaultMaskValid;
     QSet<QString> m_previousStructuredFaults;
     bool m_previousStructuredFaultsValid=false;

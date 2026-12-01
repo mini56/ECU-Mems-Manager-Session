@@ -16,10 +16,11 @@ struct Measurements {
         dn=Mems16Na::missing(), ac=Mems16Na::missing(), ignition80=Mems16Na::missing(),
         ignition7d=Mems16Na::missing(), fanRequest=Mems16Na::missing();
 };
-inline bool hasReceivedFields(const Mems16Na::SessionEvidence &s){
-    return Mems217::present(Mems217::frame80(s),11)||Mems217::present(Mems217::frame7d(s),1);
+inline bool hasReceivedFields(const Mems16Na::SessionEvidence &s,const mems_data *complete=nullptr){
+    return Mems217::present(Mems217::frame80(s),11)||Mems217::present(Mems217::frame7d(s),1)||
+        (complete&&!s.partialPair()&&profile19(s));
 }
-inline Measurements decode(const Mems16Na::SessionEvidence &s){
+inline Measurements decode(const Mems16Na::SessionEvidence &s,const mems_data *complete=nullptr){
     using namespace Mems16Na;
     Measurements m;
     m.profile=profile19(s);
@@ -34,6 +35,22 @@ inline Measurements decode(const Mems16Na::SessionEvidence &s){
     m.throttleReference=raw(b,23,true);m.learnCount=raw(b,31,false);
     m.dn=raw(a,11,false);m.ac=raw(a,12,false);m.ignition80=raw(a,27,false);
     m.ignition7d=raw(b,1,false);m.fanRequest=raw(b,32,false);
+    if(s.partialPair())complete=nullptr;
+    if(complete){
+        // Use the received legacy fields; never synthesize the extra 7D/20
+        // byte, which is not part of the complete legacy structure.
+        auto retain=[](Value &v,unsigned n){if(v.availability==Availability::Missing)v=unverified(n);};
+        retain(m.hotPosition,complete->idle_hot);
+        retain(m.learnVoltage,complete->uk2);
+        retain(m.idleCorrection,complete->idle_speed_offset);
+        retain(m.idleError,unsigned(complete->idle_error2)*256u+complete->uk10);
+        retain(m.throttleReference,unsigned(complete->uk11)*256u+complete->uk12);
+        retain(m.learnCount,complete->uk1C);
+        retain(m.dn,complete->uk1);
+        retain(m.ac,complete->park_neutral_switch);
+        retain(m.ignition80,complete->uk5);
+        retain(m.ignition7d,complete->ignition_switch);
+    }
     // The profile establishes a physical mapping, not permission to read.
     // Qualify each present field independently, including shorter replies.
     if(!m.profile)return m;
@@ -43,10 +60,16 @@ inline Measurements decode(const Mems16Na::SessionEvidence &s){
     if(has(m.learnVoltage))m.learnVoltage=available(m.learnVoltage.raw,m.learnVoltage.raw*0.1);
     if(has(m.idleCorrection))m.idleCorrection=available(m.idleCorrection.raw,Mems217::idleRpm(m.idleCorrection.raw));
     if(has(m.idleError))m.idleError=available(m.idleError.raw,int(m.idleError.raw)-32768);
-    if(has(m.throttleReference)&&Mems217::present(b,30)){
+    if(has(m.throttleReference)&&(Mems217::present(b,30)||complete)){
         const unsigned ref=m.throttleReference.raw;
         bool repeated=true;
-        for(unsigned i=1;i<4;++i)repeated=repeated&&word(b,23+2*i)==ref;
+        if(Mems217::present(b,30)){
+            for(unsigned i=1;i<4;++i)repeated=repeated&&word(b,23+2*i)==ref;
+        }else{
+            const unsigned refs[]={unsigned(complete->uk13)*256u+complete->uk14,
+                unsigned(complete->uk15)*256u+complete->uk16,unsigned(complete->uk1A)*256u+complete->uk1B};
+            for(unsigned v:refs)repeated=repeated&&v==ref;
+        }
         if(repeated)m.throttleReference=available(ref,ref/256.0);
     }
     if(has(m.learnCount))m.learnCount=available(m.learnCount.raw,m.learnCount.raw);

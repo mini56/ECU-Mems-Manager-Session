@@ -397,8 +397,8 @@ void DiagnosticPanel::rebuild(const mems_data &d)
     const int raw7d1415 = LegacyHotIdle::raw(d.idle_error2,d.uk10);
     const int hotIdleCorrection = LegacyHotIdle::adjustment(d.idle_hot);
     const int hotIdleErrorCorrected = LegacyHotIdle::corrected(raw7d1415,d.idle_hot);
-    const auto extended=Mems220::decode(m_naEvidence);
-    if(Mems220::hasReceivedFields(m_naEvidence)){
+    const auto extended=Mems220::decode(m_naEvidence,&d);
+    if(Mems220::hasReceivedFields(m_naEvidence,&d)){
         using Mems16Na::Availability;
         auto add=[&](int title,const Mems16Na::Value &field,const QString &value,int help,bool fresh=true){
             const bool qualified=fresh&&field.availability==Availability::Available;
@@ -506,7 +506,7 @@ QString DiagnosticPanel::buildReport() const
     const int hotIdleCorrection = LegacyHotIdle::adjustment(d.idle_hot);
     const int hotIdleErrorCorrected = LegacyHotIdle::corrected(raw7d1415,d.idle_hot);
     text += I18n::text(6883) /* EN: Temps coil=%1 ms  */.arg(static_cast<double>(d.coil_time) * 0.002, 0, 'f', 2);
-    if(Mems220::hasReceivedFields(m_naEvidence)){
+    if(Mems220::hasReceivedFields(m_naEvidence,&d)){
         for(int key:{29031,29026,29025,29024,2972001,29033,2972301,2972302,2972303,2972304})
             for(int row=0;row<m_checks->rowCount();++row){
                 if(m_checks->item(row,0)->text()!=I18n::text(key))continue;

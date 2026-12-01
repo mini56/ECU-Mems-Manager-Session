@@ -317,7 +317,7 @@ void SummaryTab::updateData(mems_data *data,const Mems16Na::SessionEvidence *na)
 {
   if (!data) return;
   if(!na||!MemsExtendedDtc::short13(na->firmwareName().c_str()))clear13Analogue();
-  if(!na||na->identifiedProfile()||!Mems220::hasReceivedFields(*na))clear220Presentation();
+  if(!na||na->identifiedProfile()||!Mems220::hasReceivedFields(*na,data))clear220Presentation();
   if (!na || !na->identifiedProfile())clearNaPresentation();
   if (m_showing2J)
   {
@@ -536,7 +536,7 @@ void SummaryTab::updateData(mems_data *data,const Mems16Na::SessionEvidence *na)
     const bool interpreted=MemsExtendedDtc::diagnosticDtc2FrameAvailable(na);
     setValue(m_rowDtc2,raw,interpreted?MemsExtendedDtc::diagnosticDtc2Text(na,data->dtc2):QStringLiteral("--"));
   }
-  if(na&&!na->identifiedProfile()&&Mems220::hasReceivedFields(*na))apply220Presentation(*na);
+  if(na&&!na->identifiedProfile()&&Mems220::hasReceivedFields(*na,data))apply220Presentation(*na,data);
   // Retain reference descriptions independently of numeric decoding.
   bool titlesChanged=false;
   for(int i=0;i<m_rowCount;++i){
@@ -748,10 +748,10 @@ void SummaryTab::clear220Presentation()
   m_showing220=false;
   for(QTableWidget *t:{m_table0,m_table1,m_table2})sizeSummaryTable(t);
 }
-void SummaryTab::apply220Presentation(const Mems16Na::SessionEvidence &s)
+void SummaryTab::apply220Presentation(const Mems16Na::SessionEvidence &s,const mems_data *complete)
 {
   using namespace Mems16Na;
-  const auto m=Mems220::decode(s);
+  const auto m=Mems220::decode(s,complete);
   auto table=[&](int i){return i/m_rowsPerTable==0?m_table0:i/m_rowsPerTable==1?m_table1:m_table2;};
   auto item=[&](int i,int col){return table(i)->item(i%m_rowsPerTable,col);};
   const int rows[]={m_rowIdleHot,m_rowUk2,m_rowIdleSpeedOffset,m_rowIdleErrorHotCorrected,
@@ -784,11 +784,16 @@ void SummaryTab::apply220Presentation(const Mems16Na::SessionEvidence &s)
     item(hi[j],0)->setText(label);item(lo[j],0)->setText(label+QStringLiteral(" (LSB)"));
     const unsigned high=23+2*j,low=high+1;
     const QString converted=m.throttleReference.availability==Availability::Available?Mems220::reference(m):QStringLiteral("--");
-    if(Mems217::present(b,high)){
-      const QString raw=QString::number(b.bytes[high]);setValue(hi[j],raw,Mems16Na::receivedResult(raw,converted));
+    const unsigned fallbackHigh[]={complete?unsigned(complete->uk11):0,complete?unsigned(complete->uk13):0,
+        complete?unsigned(complete->uk15):0,complete?unsigned(complete->uk1A):0};
+    const unsigned fallbackLow[]={complete?unsigned(complete->uk12):0,complete?unsigned(complete->uk14):0,
+        complete?unsigned(complete->uk16):0,complete?unsigned(complete->uk1B):0};
+    const bool full=complete&&!s.partialPair();
+    if(Mems217::present(b,high)||full){
+      const QString raw=QString::number(Mems217::present(b,high)?b.bytes[high]:fallbackHigh[j]);setValue(hi[j],raw,Mems16Na::receivedResult(raw,converted));
     }
-    if(Mems217::present(b,low)){
-      const QString raw=QString::number(b.bytes[low]);setValue(lo[j],raw,Mems16Na::receivedResult(raw,converted));
+    if(Mems217::present(b,low)||full){
+      const QString raw=QString::number(Mems217::present(b,low)?b.bytes[low]:fallbackLow[j]);setValue(lo[j],raw,Mems16Na::receivedResult(raw,converted));
     }
     setTooltip(hi[j],I18n::text(2972004));setTooltip(lo[j],I18n::text(2972004));
   }

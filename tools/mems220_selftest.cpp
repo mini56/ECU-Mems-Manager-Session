@@ -40,6 +40,17 @@ int main(){
     assert(shortSample.idleError.availability==Availability::Missing);
     assert(Mems220::hasReceivedFields(wrong));
     s.discardPair();m=Mems220::decode(s);assert(m.profile&&!m.pair&&m.idleError.availability==Availability::Missing);
+    mems_data complete{};complete.idle_hot=32;complete.uk2=143;complete.idle_speed_offset=126;
+    complete.idle_error2=0x7f;complete.uk10=0xff;complete.uk1C=7;
+    complete.uk11=complete.uk13=complete.uk15=complete.uk1A=42;
+    complete.uk12=complete.uk14=complete.uk16=complete.uk1B=128;
+    assert(Mems220::hasReceivedFields(s,&complete));
+    m=Mems220::decode(s,&complete);
+    assert(m.profile&&!m.pair&&m.idleError.calculated==-1&&m.idleCorrection.calculated==-50);
+    assert(m.throttleReference.calculated==42.5&&m.learnCount.calculated==7);
+    assert(m.fanRequest.availability==Availability::Missing);
+    complete.uk1B=0;
+    assert(Mems220::decode(s,&complete).throttleReference.availability==Availability::Unverified);
     s.reset();assert(!Mems220::decode(s).profile);
     // Exact independent identity of the equivalent firmware.
     auto v=fixture();
