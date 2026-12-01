@@ -60,7 +60,7 @@ inline ExpertObservation observation(const Mems16Na::SessionEvidence &na,
         if(d.availability!=Availability::Missing)v.insert(k+QStringLiteral("_raw"),d.raw);
         if(d.availability==Availability::Available||d.faultBits)
             v.insert(k+QStringLiteral("_fault"),d.faultBits);
-        if(d.availability==Availability::Available)
+        if(d.availability==Availability::Available||d.stateBits)
             v.insert(k+QStringLiteral("_state"),d.stateBits);
         if(d.availability==Availability::Available||d.availability==Availability::Unverified)
             v.insert(k+QStringLiteral("_unknown"),d.unknownBits);

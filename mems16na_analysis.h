@@ -2,6 +2,7 @@
 // Read-only presentation of the V2 measurement schema, shared by live and replay.
 #include "mems16na_log_schema.h"
 #include "mems16na_presentation.h"
+#include "memsextendeddtc_presentation.h"
 #include <QByteArray>
 #include <QDateTime>
 #include <QMap>
@@ -37,6 +38,13 @@ inline QString channelLabel(const Channel &c) {
     QString t=I18n::text(c.label);
     if(c.label==29032)t=t.arg(QString::fromLatin1(c.stem).right(1));
     return t;
+}
+inline DtcResult recordedDtc(const SessionEvidence &s,Group group,std::uint8_t raw,const QString &recorded) {
+    // Never promote historical unverified specialised NA data to a qualified
+    // interpretation. Ordinary extended decoding already has per-bit evidence.
+    if(s.identifiedProfile()&&recorded==QStringLiteral("unverified"))
+        return decodeDtcByte(nullptr,group,raw);
+    return s.receivedDtcByte(group,raw);
 }
 inline QString dtcName(int i) {return i<6?QStringLiteral("DTC %1").arg(i):QStringLiteral("7D/10");}
 inline QString dtcStem(int i) {return i<6?QStringLiteral("na_dtc%1").arg(i):QStringLiteral("na_7d10");}
@@ -112,11 +120,12 @@ inline Row rowFromFields(const SessionEvidence &s,const std::vector<LogV2::Field
                 if(rawOk&&raw<=255){
                     const auto r=static_cast<std::uint8_t>(raw);
                     const auto stored=data.value(dtcStem(i)+QStringLiteral("_availability"));
-                    d=decodeDtcByte(stored==QStringLiteral("available")||stored==QStringLiteral("not_used")
-                        ?s.identifiedProfile():nullptr,dtcGroup(i),r);
+                    d=recordedDtc(s,dtcGroup(i),r,stored);
                 }
             }
-            text=(value.isEmpty()?QString():value+QStringLiteral(" — "))+dtcText(s.identifiedProfile(),dtcGroup(i),d);
+            const auto detail=!s.identifiedProfile()&&i>=2&&d.availability!=Availability::Missing?
+                MemsExtendedDtc::text(&s,i,d.raw):dtcText(s.identifiedProfile(),dtcGroup(i),d);
+            text=(value.isEmpty()?QString():value+QStringLiteral(" — "))+detail;
         }
         out.texts<<text;
     }
@@ -224,14 +233,14 @@ inline Row rowFromRecordedComplete(const SessionEvidence &s,const QString &times
         if(availabilityIndex<0)continue;
         const QString recorded=stored.at(availabilityIndex);
         if(recorded!=QStringLiteral("available")&&recorded!=QStringLiteral("not_used")&&recorded!=QStringLiteral("unverified"))continue;
-        const auto d=decodeDtcByte(recorded==QStringLiteral("unverified")?nullptr:s.identifiedProfile(),dtcGroup(group),static_cast<std::uint8_t>(v));
+        const auto d=recordedDtc(s,dtcGroup(group),static_cast<std::uint8_t>(v),recorded);
         if(QString::fromLatin1(LogV2::availability(d.availability))!=recorded)continue;
         for(auto &field:fields){
             const auto key=QString::fromStdString(field.name);
             if(key==stem+QStringLiteral("_availability"))field.value=LogV2::availability(d.availability);
             else if(key==stem+QStringLiteral("_fault_bits")&&(d.availability==Availability::Available||d.faultBits))
                 field.value=LogV2::number(d.faultBits);
-            else if(key==stem+QStringLiteral("_state_bits")&&d.availability==Availability::Available)
+            else if(key==stem+QStringLiteral("_state_bits")&&(d.availability==Availability::Available||d.stateBits))
                 field.value=LogV2::number(d.stateBits);
             else if(key==stem+QStringLiteral("_unknown_bits"))
                 field.value=d.availability==Availability::NotUsed?"":LogV2::number(d.unknownBits);

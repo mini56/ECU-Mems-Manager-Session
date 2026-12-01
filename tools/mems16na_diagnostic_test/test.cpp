@@ -127,6 +127,14 @@ int main(int argc,char **argv) {
     CHECK(commonObs.values.value(QStringLiteral("na_dtc0_fault"))==3);
     CHECK(commonObs.values.value(QStringLiteral("na_dtc1_fault"))==0xA2);
     CHECK(commonObs.values.value(QStringLiteral("na_dtc1_unknown"))==4);
+    auto identified19=evidence("KBHBG009",0x90,0,9,0,0,false);
+    commonData.dtc2=4;commonData.dtc3=5;commonData.dtc5=6;
+    ExpertObservation ordinary19;ordinary19.timestampMs=1004;
+    IaMemsNa::appendOrdinaryReceivedEvidence(ordinary19,identified19,commonData);
+    CHECK(ordinary19.values.value(QStringLiteral("na_dtc2_fault"))==4);
+    CHECK(ordinary19.values.value(QStringLiteral("na_dtc3_fault"))==1);
+    CHECK(ordinary19.values.value(QStringLiteral("na_dtc3_state"))==4);
+    CHECK(ordinary19.values.value(QStringLiteral("na_dtc5_fault"))==6);
     CHECK(IaMemsNa::dtcAnswer(4,na,false).contains(I18n::text(29001)));
     CHECK(IaMemsNa::dtcAnswer(2,na,false).contains(I18n::text(29019)));
     CHECK(IaMemsNa::requestedDtc(QStringLiteral("DTC 4"))==4);

@@ -35,3 +35,7 @@ DTC0 01/02 et DTC1 02/20/80 : exploitation des bits communs (lecture historique 
 ### Lecture complète sans journal auxiliaire
 
 Les conversions documentées du décodeur NA utilisent désormais une seule fonction de qualification des champs présents, alimentée aussi par la structure complète réellement reçue. Aucune trame n'est reconstruite. La relecture CSV recalcule les champs qualifiés enregistrés à partir de leurs octets bruts, sans transformer rétroactivement les champs non qualifiés en mesures physiques. Les valeurs et unités existantes restent celles du décodeur. Tests sources adaptés, non exécutés.
+
+### DTC étendus : continuité entre décodeurs
+
+Les chemins enrichis (journal, relecture et IA) utilisent maintenant le décodeur étendu ordinaire déjà présent pour les groupes 2 à 6 hors NA. Les bits qualifiés positifs et les états sont conservés sans exiger la qualification de la totalité du groupe. Les données brutes et les bits non interprétés restent conservés. Une qualification complète non établie n'est pas assimilée à zéro défaut. Aucun nouveau circuit, adresse ou seuil inventé. Tests de source pour lecture et relecture 1.9, non exécutés.

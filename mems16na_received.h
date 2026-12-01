@@ -36,6 +36,6 @@ inline DtcResult receivedDtc(const SessionEvidence &s,Group g,const mems_data *d
     // A successful complete sample contains the actual DTC octet at the
     // documented legacy offset. No supplementary wire trace is needed.
     // Unknown identities still retain the byte without claiming a circuit.
-    return decodeDtcByte(s.identifiedProfile(),g,r);
+    return s.receivedDtcByte(g,r);
 }
 }

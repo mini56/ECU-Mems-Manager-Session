@@ -111,6 +111,21 @@ int main(int argc,char **argv) {
     CHECK(ordinaryReplay.numbers.at(genericKeys.indexOf(QStringLiteral("na_dtc0_fault_bits")))==3);
     CHECK(ordinaryReplay.numbers.at(genericKeys.indexOf(QStringLiteral("na_dtc1_fault_bits")))==0xA2);
     CHECK(ordinaryReplay.numbers.at(genericKeys.indexOf(QStringLiteral("na_dtc1_unknown_bits")))==4);
+    const auto ordinary19=identity(QStringLiteral("KBHBG009"),QStringLiteral("90000901"));
+    complete.dtc2=4;complete.dtc3=5;complete.dtc4=0;complete.dtc5=6;
+    const auto live19=row(ordinary19,stamp,&complete,true);
+    auto col19=[&](const char *name){return genericKeys.indexOf(QString::fromLatin1(name));};
+    CHECK(live19.numbers.at(col19("na_dtc2_fault_bits"))==4);
+    CHECK(live19.numbers.at(col19("na_dtc3_fault_bits"))==1);
+    CHECK(live19.numbers.at(col19("na_dtc3_state_bits"))==4);
+    CHECK(live19.numbers.at(col19("na_dtc5_fault_bits"))==6);
+    QStringList stored19;
+    for(const auto &f:LogV2::fields(ordinary19,stamp.toStdString(),&complete,true))
+        stored19<<QString::fromStdString(f.value);
+    const auto replay19=rowFromRecordedComplete(ordinary19,stamp,stored19,true);
+    CHECK(replay19.numbers.at(col19("na_dtc2_fault_bits"))==4);
+    CHECK(replay19.numbers.at(col19("na_dtc3_state_bits"))==4);
+    CHECK(replay19.numbers.at(col19("na_dtc5_fault_bits"))==6);
     for(const QString &key:k)if(key.startsWith(QStringLiteral("na_")))CHECK(!label(key).isEmpty());
     CHECK(label(QStringLiteral("na_tps_ref4_tps_value")).contains(QStringLiteral("TPS")));
     // A localized label already containing its unit must not duplicate it.

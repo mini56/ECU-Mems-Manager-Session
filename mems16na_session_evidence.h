@@ -208,8 +208,27 @@ public:
     Frame frame80() const { return receivedFrame(extended80_); }
     Frame frame7d() const { return receivedFrame(extended7d_); }
     Measurements measurements() const { return decode(readingProfile().documented,frame80(),frame7d()); }
-    DtcResult dtc(Group g) const { return decodeDtc(readingProfile().documented,g,frame80(),frame7d()); }
+    // The enriched journal and IA must use the same extended decoder as the
+    // ordinary diagnostic screen, not silently discard its positive bits.
+    DtcResult dtc(Group g) const {
+        const auto group=static_cast<unsigned>(g);
+        if(profile_||group<2||group>6)return decodeDtc(profile_,g,frame80(),frame7d());
+        return fromExtendedDtc(extendedDtc(int(group)));
+    }
+    DtcResult receivedDtcByte(Group g,std::uint8_t raw) const {
+        const auto group=static_cast<unsigned>(g);
+        if(profile_||group<2||group>6)return decodeDtcByte(profile_,g,raw);
+        return fromExtendedDtc(MemsExtendedDtc::decodeByte(firmware_.c_str(),int(group),raw));
+    }
 private:
+    static DtcResult fromExtendedDtc(const MemsExtendedDtc::Result &d) {
+        using Status=MemsExtendedDtc::Status;
+        const auto a=d.status==Status::Missing?Availability::Missing:
+            d.status==Status::NotUsed?Availability::NotUsed:
+            d.status==Status::Decoded?Availability::Available:Availability::Unverified;
+        return {a,static_cast<std::uint8_t>(d.raw),static_cast<std::uint8_t>(d.faults),
+            static_cast<std::uint8_t>(d.states),static_cast<std::uint8_t>(d.indicators)};
+    }
     static Frame receivedFrame(const std::vector<std::uint8_t> &bytes) {
         return !bytes.empty() && bytes.size()<=255 && bytes[0]==bytes.size()
             ? Frame{bytes.data(),bytes.size()} : Frame{nullptr,0};
