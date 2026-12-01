@@ -21,13 +21,13 @@ int main(){
     auto invalid=stopped;invalid.discardPair();assert(gaugeState(true,&invalid)==GaugeState::AwaitData);
     for(const char *f:{"AANMP002","AANMP000","ABNMF032","ABNMP005","ACNMF024","ACNMF026"})assert(gaugePathDocumented(f));
     assert(!gaugePathDocumented("KBHBG009")&&!gaugePathDocumented("EKDMF008"));
-    assert(instrumentSupported(InstrumentAction::GaugeMin,stopped));
-    assert(instrumentSafeSample(InstrumentAction::GaugeMin,stopped));
-    assert(instrumentSafeSample(InstrumentAction::GaugeMax,stopped));
-    assert(!instrumentSafeSample(InstrumentAction::GaugeMax,cold));
-    assert(!instrumentSafeSample(InstrumentAction::GaugeMin,crank));
-    assert(!instrumentSafeSample(InstrumentAction::GaugeMin,invalid));
-    assert(!instrumentSupported(InstrumentAction::Tachometer,stopped));
+    assert(instrumentDocumented(InstrumentAction::GaugeMin,stopped));
+    assert(instrumentSafeSample(InstrumentAction::GaugeMin,stopped,MemsEcuFamily::Rosco13_16));
+    assert(instrumentSafeSample(InstrumentAction::GaugeMax,stopped,MemsEcuFamily::Rosco13_16));
+    assert(!instrumentSafeSample(InstrumentAction::GaugeMax,cold,MemsEcuFamily::Rosco13_16));
+    assert(!instrumentSafeSample(InstrumentAction::GaugeMin,crank,MemsEcuFamily::Rosco13_16));
+    assert(!instrumentSafeSample(InstrumentAction::GaugeMin,invalid,MemsEcuFamily::Rosco13_16));
+    assert(!instrumentDocumented(InstrumentAction::Tachometer,stopped));
     assert(instrumentCommand(InstrumentAction::GaugeMin)==0);
     assert(instrumentCommand(InstrumentAction::GaugeMax)==0x10);
     assert(instrumentCommand(InstrumentAction::Tachometer)==0x6b);
@@ -38,13 +38,13 @@ int main(){
     std::vector<std::uint8_t> a19(28,0),b19(33,0);
     a19[0]=28;b19[0]=33;b19[1]=1;
     tach.setExtended80(a19);tach.setExtended7d(b19);
-    assert(instrumentSafeSample(InstrumentAction::Tachometer,tach));
-    assert(!instrumentSupported(InstrumentAction::GaugeMin,tach));
+    assert(instrumentSafeSample(InstrumentAction::Tachometer,tach,MemsEcuFamily::Mems19));
+    assert(!instrumentDocumented(InstrumentAction::GaugeMin,tach));
     b19[1]=0;tach.setExtended7d(b19);
-    assert(!instrumentSafeSample(InstrumentAction::Tachometer,tach));
+    assert(!instrumentSafeSample(InstrumentAction::Tachometer,tach,MemsEcuFamily::Mems19));
     b19[1]=1;a19[2]=1;tach.setExtended80(a19);tach.setExtended7d(b19);
-    assert(!instrumentSafeSample(InstrumentAction::Tachometer,tach));
-    tach.discardPair();assert(!instrumentSafeSample(InstrumentAction::Tachometer,tach));
+    assert(!instrumentSafeSample(InstrumentAction::Tachometer,tach,MemsEcuFamily::Mems19));
+    tach.discardPair();assert(!instrumentSafeSample(InstrumentAction::Tachometer,tach,MemsEcuFamily::Mems19));
     struct ProfileCase {const char *name; unsigned id; bool gauge;};
     const ProfileCase compatible[]={
         {"AANMP000",0x980000u,true},
@@ -116,9 +116,9 @@ int main(){
         identity.insert(identity.end(),{hi,mid,lo,1});
         e.tx({0xd1});e.rx(identity);e.finish();
         const auto action=p.gauge?InstrumentAction::GaugeMax:InstrumentAction::Tachometer;
-        assert(instrumentSupported(action,e));
-        assert(!instrumentSupported(p.gauge?InstrumentAction::Tachometer:InstrumentAction::GaugeMin,e));
-        assert(!instrumentSafeSample(action,e));
+        assert(instrumentDocumented(action,e));
+        assert(!instrumentDocumented(p.gauge?InstrumentAction::Tachometer:InstrumentAction::GaugeMin,e));
+        assert(!instrumentSafeSample(action,e,p.gauge?MemsEcuFamily::Rosco13_16:MemsEcuFamily::Mems19));
         std::vector<std::uint8_t> a(28,0),b(32,0);
         a[0]=28;b[0]=32;b[1]=1;
         const auto setSample=[&](){
@@ -128,22 +128,28 @@ int main(){
                 e.tx({0x80});e.rx(aa);e.finish();e.tx({0x7d});e.rx(bb);e.finish();
             }else{e.setExtended80(a);e.setExtended7d(b);}
         };
-        setSample();assert(instrumentSafeSample(action,e));
-        a[25]=1;setSample();assert(!instrumentSafeSample(action,e));
-        a[25]=0;a[2]=1;setSample();assert(!instrumentSafeSample(action,e));
-        a[2]=0;b[1]=0;setSample();assert(!instrumentSafeSample(action,e));
-        e.discardPair();assert(!instrumentSafeSample(action,e));
+        setSample();assert(instrumentSafeSample(action,e,p.gauge?MemsEcuFamily::Rosco13_16:MemsEcuFamily::Mems19));
+        a[25]=1;setSample();assert(!instrumentSafeSample(action,e,p.gauge?MemsEcuFamily::Rosco13_16:MemsEcuFamily::Mems19));
+        a[25]=0;a[2]=1;setSample();assert(!instrumentSafeSample(action,e,p.gauge?MemsEcuFamily::Rosco13_16:MemsEcuFamily::Mems19));
+        a[2]=0;b[1]=0;setSample();assert(!instrumentSafeSample(action,e,p.gauge?MemsEcuFamily::Rosco13_16:MemsEcuFamily::Mems19));
+        e.discardPair();assert(!instrumentSafeSample(action,e,p.gauge?MemsEcuFamily::Rosco13_16:MemsEcuFamily::Mems19));
         b[1]=1;b.resize(14);b[0]=14;
         assert(e.observeRawPair(a.data(),a.size(),b.data(),b.size(),1));
-        assert(e.partialPair()&&!instrumentSafetyFieldsAvailable(action,e));
-        assert(!instrumentSafeSample(action,e));
+        assert(e.partialPair()&&!instrumentSafetyFieldsAvailable(action,e,p.gauge?MemsEcuFamily::Rosco13_16:MemsEcuFamily::Mems19));
+        assert(!instrumentSafeSample(action,e,p.gauge?MemsEcuFamily::Rosco13_16:MemsEcuFamily::Mems19));
         e.discardPair();
     }
     // A name alone, or a numerical identity alone, never authorizes a test.
     Mems16Na::SessionEvidence wrong;
     wrong.tx({0xd0});wrong.rx({0xd0,0x90,0,0x28,1});wrong.finish();
     wrong.tx({0xd1});wrong.rx({0xd1,'T','F','H','7','G','0','2','9',0x90,0,0x28,1});wrong.finish();
-    assert(!instrumentSupported(InstrumentAction::Tachometer,wrong));
+    assert(!instrumentDocumented(InstrumentAction::Tachometer,wrong));
+    assert(instrumentSupported(InstrumentAction::Tachometer,MemsEcuFamily::Mems19));
+    assert(instrumentSupported(InstrumentAction::GaugeMin,MemsEcuFamily::Rosco13_16));
+    assert(!instrumentSupported(InstrumentAction::Tachometer,MemsEcuFamily::Mems3));
+    assert(!instrumentSupported(InstrumentAction::GaugeMin,MemsEcuFamily::Unknown));
+    a19[2]=0;b19[1]=1;wrong.setExtended80(a19);wrong.setExtended7d(b19);
+    assert(instrumentSafeSample(InstrumentAction::Tachometer,wrong,MemsEcuFamily::Mems19));
     Mems16Na::SessionEvidence anonymous;
     auto a=cold.extended80();anonymous.setExtended80(a);
     assert(coolantSample(true,anonymous).availability==CoolantAvailability::Ready);

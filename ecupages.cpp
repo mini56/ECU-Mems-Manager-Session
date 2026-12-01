@@ -1210,14 +1210,12 @@ void updateGaugeTestAvailability(QMainWindow *window,bool connected,const Mems16
         int key=2971805;
         bool ready=false;
         if(connected){
-            if(!evidence||evidence->firmwareName().empty())key=2971806;
-            else if(!Mems218::instrumentSupported(action,*evidence)||
-                    !worker||(tach?worker->ecuFamily()!=MemsEcuFamily::Mems19:
-                                   worker->ecuFamily()!=MemsEcuFamily::Rosco13_16))key=tach?2972407:2971807;
+            if(!evidence)key=2971808;
+            else if(!worker||!Mems218::instrumentSupported(action,worker->ecuFamily()))key=tach?2972407:2971807;
             else if(ownRequest)key=2972420;
             else if(request!=0||!normal)key=2972426;
-            else if(!Mems218::instrumentSafetyFieldsAvailable(action,*evidence))key=2971808;
-            else if(!Mems218::instrumentSafeSample(action,*evidence))key=2971809;
+            else if(!Mems218::instrumentSafetyFieldsAvailable(action,*evidence,worker->ecuFamily()))key=2971808;
+            else if(!Mems218::instrumentSafeSample(action,*evidence,worker->ecuFamily()))key=2971809;
             else{ready=true;key=dirty?2972427:2972419;}
         }
         const QString message=I18n::text(key);

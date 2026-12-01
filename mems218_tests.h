@@ -1,6 +1,7 @@
 #pragma once
 // Read-only qualification and observation, independent of serial transport.
 #include "mems217_passive.h"
+#include "protocolcontext.h"
 namespace Mems218 {
 enum class GaugeState { Disconnected, Unidentified, Unsupported, AwaitData, EngineRunning, AwaitBench };
 inline bool gaugePathDocumented(const std::string &f) {
@@ -27,7 +28,7 @@ inline GaugeState gaugeState(bool connected,const Mems16Na::SessionEvidence *s) 
 // simulation only (not the different logical-output-only 6B/63 variant).
 enum class InstrumentAction : int { None=0, GaugeMin=1, GaugeMax=2, Tachometer=3 };
 struct InstrumentProfile { const char *name; std::uint32_t identity; };
-inline bool instrumentSupported(InstrumentAction action,const Mems16Na::SessionEvidence &s) {
+inline bool instrumentDocumented(InstrumentAction action,const Mems16Na::SessionEvidence &s) {
     if(action==InstrumentAction::GaugeMin||action==InstrumentAction::GaugeMax)
         return s.identifiedProfile()!=nullptr && gaugePathDocumented(s.firmwareName());
     if(action!=InstrumentAction::Tachometer||s.identifiedProfile()!=nullptr)return false;
@@ -74,16 +75,22 @@ inline bool instrumentSupported(InstrumentAction action,const Mems16Na::SessionE
         if(s.firmwareName()==p.name&&identity==p.identity)return true;
     return false;
 }
+// Eligibility depends on the negotiated transport, not a firmware whitelist.
+// Documentary evidence is retained separately; an eligible bench test is not a proof of physical output.
+inline bool instrumentSupported(InstrumentAction action,MemsEcuFamily family) {
+    return action==InstrumentAction::Tachometer ? family==MemsEcuFamily::Mems19 :
+        (action==InstrumentAction::GaugeMin||action==InstrumentAction::GaugeMax)&&family==MemsEcuFamily::Rosco13_16;
+}
 // The worker rejects partial diagnostic pairs during an instrument test.
  // Use that same prerequisite for availability in the GUI and safety checks.
-inline bool instrumentSafetyFieldsAvailable(InstrumentAction action,const Mems16Na::SessionEvidence &s) {
-    if(!instrumentSupported(action,s)||s.partialPair())return false;
+inline bool instrumentSafetyFieldsAvailable(InstrumentAction action,const Mems16Na::SessionEvidence &s,MemsEcuFamily family) {
+    if(!instrumentSupported(action,family)||s.partialPair())return false;
     const auto a=Mems217::frame80(s),b=Mems217::frame7d(s);
     return Mems217::present(a,25)&&Mems217::present(b,1)&&
            (s.firmwareName()!="AANMP002"||Mems217::present(a,27));
 }
-inline bool instrumentSafeSample(InstrumentAction action,const Mems16Na::SessionEvidence &s) {
-    if(!instrumentSafetyFieldsAvailable(action,s))return false;
+inline bool instrumentSafeSample(InstrumentAction action,const Mems16Na::SessionEvidence &s,MemsEcuFamily family) {
+    if(!instrumentSafetyFieldsAvailable(action,s,family))return false;
     const auto a=Mems217::frame80(s),b=Mems217::frame7d(s);
     // Use the actual engine speed, not the requested tachometer indication.
     if(Mems16Na::word(a,1)!=0||a.bytes[25]!=0||b.bytes[1]!=1)return false;

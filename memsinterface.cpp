@@ -636,7 +636,7 @@ bool MEMSInterface::serviceInstrumentTest(const mems_data &sample,qint64 sampleM
     const bool safe=instrumentNormalMode()&&instrumentFamilyMatches(action)&&
         sampleMs<=Mems218::instrumentMaximumSampleMs&&
         sample.engine_rpm==0&&sample.uk3==0&&sample.ignition_switch==1&&
-        Mems218::instrumentSafeSample(action,m_naSession)&&
+        Mems218::instrumentSafeSample(action,m_naSession,ecuFamily())&&
         m_disconnectRequested.loadAcquire()==0&&m_shutdownRequested.loadAcquire()==0&&
         m_instrumentCancel.loadAcquire()==0;
     if(m_instrumentActive){
