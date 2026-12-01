@@ -98,7 +98,7 @@ static bool decodeKnownModeReply(const QByteArray &response, quint8 *modeValue)
 
 static bool exactNaReply(const QByteArray &response,const Mems16Na::SessionEvidence &session)
 {
-    if(!session.identifiedProfile())return false;
+    if(session.firmwareName().empty())return false;
     Mems16Na::SessionEvidence fresh;
     const auto &id=session.identity();
     fresh.tx({0xD0});fresh.rx({0xD0,id[0],id[1],id[2],id[3]});fresh.finish();
@@ -106,7 +106,7 @@ static bool exactNaReply(const QByteArray &response,const Mems16Na::SessionEvide
     const int start=response.size()>1&&byteAt(response,0)==0xD1&&byteAt(response,1)==0xD1?1:0;
     for(int i=start;i<response.size();++i)bytes.push_back(byteAt(response,i));
     fresh.tx({0xD1});fresh.rx(bytes);fresh.finish();
-    return fresh.identifiedProfile()==session.identifiedProfile();
+    return !fresh.firmwareName().empty()&&fresh.firmwareName()==session.firmwareName()&&fresh.identity()==session.identity();
 }
 
 static bool parseExactData80(const QByteArray &response,
@@ -289,13 +289,13 @@ void MEMSInterface::onInjectionRamTestRequested()
     const auto &id=m_naSession.identity();
     const QByteArray phaseIdentity(reinterpret_cast<const char*>(id.data()),int(id.size()));
     InjectionRapidPlan plan;
-    if(ecuFamily()!=MemsEcuFamily::Rosco13_16||!m_naSession.identifiedProfile()||
+    if(ecuFamily()!=MemsEcuFamily::Rosco13_16||
        !injectionRapidPlanForNa(firmware,&plan)||
        (phase2Requested&&(property("injectionRamPhase1Firmware").toString()!=firmware||
                           property("injectionRamPhase1Identity").toByteArray()!=phaseIdentity)))
     {
         setProperty("injectionRamPhase1Ready",false);
-        finish(false,0,0,QStringLiteral("TEST REFUSÉ — PROFIL MEMS 1.6 NA NON CONFIRMÉ OU PHASE 1 À REFAIRE"));
+        finish(false,0,0,QStringLiteral("TEST REFUSÉ — ADRESSES RAM DU TEST NON ÉTABLIES, PROTOCOLE INCOMPATIBLE OU PHASE 1 À REFAIRE"));
         return;
     }
     const auto allowedRequest=[&](const QByteArray &request){

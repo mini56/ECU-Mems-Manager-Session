@@ -78,9 +78,8 @@ bool injectionRapidPlanForNa(const QString &firmware,InjectionRapidPlan *out)
 {
     if(!out)return false;
     *out=InjectionRapidPlan();
-    if(!Mems16Na::byFirmware(firmware.toLatin1().constData()))return false;
     InjectionCalculationProfile p;
-    if(!validatedInjectionProfileForFirmwareNa(firmware,&p))return false;
+    if(!validatedInjectionProfileForFirmware(firmware,&p))return false;
     if(!p.map.baseAddress||!p.map.transientSourceAddress||!p.map.transientCounterAddress||
        (p.map.baseAddress&1u)||(p.map.transientSourceAddress&1u)||
        p.kind==InjectionCalculationKind::Unverified)return false;
