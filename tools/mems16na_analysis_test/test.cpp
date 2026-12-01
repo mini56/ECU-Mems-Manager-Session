@@ -46,7 +46,7 @@ int main(int argc,char **argv) {
     CHECK(coherent.numbers.at(col("na_idle_signed_rpm_value"))==-50);
     signedA[15]=9;
     auto inconsistent=row(replay(id,QStringLiteral("1"),QString::fromLatin1(signedA.toHex()),QString::fromLatin1(signedB.toHex())),stamp);
-    CHECK(qIsNaN(inconsistent.numbers.at(col("na_idle_signed_rpm_value"))));
+    CHECK(inconsistent.numbers.at(col("na_idle_signed_rpm_value"))==-50);
     CHECK(inconsistent.numbers.at(col("na_idle_signed_raw"))==126);
     CHECK(qIsNaN(r.numbers.at(col("na_ambient_c_value"))));
     CHECK(r.texts.at(col("na_ambient_c_value"))==I18n::text(29001));

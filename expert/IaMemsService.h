@@ -72,6 +72,7 @@ private:
     QList<ExpertObservation> m_history;
     ExpertAnalysisResult m_lastAnalysis;
     Mems16Na::SessionEvidence m_naEvidence;
+    mems_data m_naData{};
     QString m_naReport;
     QString m_ordinaryReport;
     qint64 m_ordinaryReportAt=0;

@@ -67,10 +67,10 @@ inline ExpertObservation observation(const Mems16Na::SessionEvidence &na,
     }
     return out;
 }
-inline QString measurementDetails(const Mems16Na::SessionEvidence &na)
+inline QString measurementDetails(const Mems16Na::SessionEvidence &na,const mems_data *received=nullptr)
 {
     using namespace Mems16Na;
-    const auto m=na.measurements();
+    const auto m=receivedMeasurements(na,received);
     QStringList out;
     auto add=[&](int key,const QString &value){out<<I18n::text(key)+QStringLiteral(" : ")+value;};
     add(29046,numeric(m.ambient,0,QStringLiteral(" °C")));

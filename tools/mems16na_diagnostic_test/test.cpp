@@ -104,6 +104,8 @@ int main(int argc,char **argv) {
     CHECK(dllOnly.values.contains(QStringLiteral("na_dtc2_fault")));
     CHECK(dllOnly.values.value(QStringLiteral("na_dtc2_fault"))==0);
     CHECK(dllOnly.values.value(QStringLiteral("na_dtc2_state"))==64);
+    CHECK(IaMemsNa::measurementDetails(extendedShape,&d).contains(I18n::text(29063).arg(d.lambda_voltage)));
+    CHECK(!IaMemsNa::measurementDetails(extendedShape,&d).contains(QStringLiteral("840 mV")));
     const auto unknownDll=IaMemsNa::observation(Mems16Na::SessionEvidence{},d,1002);
     CHECK(unknownDll.values.value(QStringLiteral("na_dtc2_raw"))==64);
     CHECK(!unknownDll.values.contains(QStringLiteral("na_dtc2_fault")));
@@ -321,7 +323,7 @@ int main(int argc,char **argv) {
     CHECK(report->toPlainText().contains(I18n::text(2972310))&&report->toPlainText().contains(QStringLiteral("0xFF")));
     auto known=generic19;auto rawKnown=b19;rawKnown[5]=4;known.setExtended80(a19);known.setExtended7d(rawKnown);
     d.dtc2=4;panel.updateData(&d,&known);CHECK(stateOf(6838)==I18n::text(6840));
-    known.discardPair();panel.updateData(&d,&known);CHECK(stateOf(6838)!=I18n::text(6840));
+    known.discardPair();panel.updateData(&d,&known);CHECK(stateOf(6838)==I18n::text(6840));
     CHECK(report->toPlainText().contains(I18n::text(29048)));
     for(int row=0;row<table->rowCount();++row)
         if(table->item(row,0)->text()==QStringLiteral("DTC 2"))
@@ -344,7 +346,7 @@ int main(int argc,char **argv) {
     };
     panel.updateData(&d,&anonymous);CHECK(checkDtc3(QStringLiteral("37"),29002));
     anonymous.discardPair();
-    panel.updateData(&d,&anonymous);CHECK(checkDtc3(QStringLiteral("99"),29048));
+    panel.updateData(&d,&anonymous);CHECK(checkDtc3(QStringLiteral("99"),29002));
     d.dtc3=0;panel.endNaSession();
     // Real SummaryTab widget: both themes, all six languages, target widths.
     for(const char *lang:{"fr","en","de","es","it","pt"}) {
@@ -409,12 +411,12 @@ int main(int argc,char **argv) {
         CHECK(!value(6637,3).contains(QStringLiteral("%")));
         historical.discardPair();summary.updateData(&d,&historical);
         CHECK(value(2971701,2)==QString::number(d.long_term_fuel_trim));
-        CHECK(value(2971701,3).contains(I18n::text(29002)));
+        CHECK(value(2971701,3).contains(I18n::text(2973901)));
         CHECK(!value(2971701,3).contains(QStringLiteral("µs")));
         auto lost19=extended;lost19.discardPair();
         summary.updateData(&d,&lost19);
         CHECK(value(6630,2)==QString::number(d.dtc2));
-        CHECK(value(6630,3)==QStringLiteral("--"));
+        CHECK(value(6630,3).contains(I18n::text(29063).arg(d.dtc2)));
         summary.updateData(&d,&extended);
         CHECK(value(29026,3)==QStringLiteral("14.3 V"));
         CHECK(value(29031,3)==QStringLiteral("-1 RPM"));

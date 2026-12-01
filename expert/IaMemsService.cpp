@@ -502,6 +502,7 @@ void IaMemsService::clearNaDiagnostic()
     m_ordinaryReport.clear();m_ordinaryReportAt=0;
     if(!m_naEvidence.identifiedProfile())return;
     m_naEvidence.reset();
+    m_naData={};
     m_naReport.clear();
     m_naHistory.clear();
     m_history.clear();
@@ -525,6 +526,7 @@ void IaMemsService::setNaDiagnostic(const Mems16Na::SessionEvidence &na,const me
         m_lastAnalysis=ExpertAnalysisResult();
     }
     m_naEvidence=na;
+    m_naData=data;
     m_naReport=report;
     m_connected=true;
     if(changed){
@@ -589,22 +591,28 @@ QString IaMemsService::naAnswer(const QString &question) const
             }
             if(count)lines<<I18n::text(metric.label)+QStringLiteral(" : min %1 / max %2 / %3 %4")
                 .arg(lo,0,'f',2).arg(hi,0,'f',2).arg(last,0,'f',2).arg(QString::fromUtf8(metric.unit));
+            // Preserve a separate raw series where physical interpretation
+            // was unavailable. Never mix raw octets with converted units.
+            const QString rawKey=key+QStringLiteral("_raw");
+            count=0;
+            for(const auto &sample:m_naHistory){
+                if(sample.values.contains(key)||!sample.values.contains(rawKey))continue;
+                const double value=sample.values.value(rawKey);
+                if(!count)lo=hi=value;else {lo=qMin(lo,value);hi=qMax(hi,value);}
+                last=value;++count;
+            }
+            if(count)lines<<I18n::text(29063).arg(I18n::text(metric.label))+QStringLiteral(" : min %1 / max %2 / %3")
+                .arg(lo,0,'f',0).arg(hi,0,'f',0).arg(last,0,'f',0);
         }
         return lines.join(QLatin1Char('\n'));
     }
     if(!fresh)return I18n::text(29052)+QStringLiteral("\n")+I18n::text(29048);
     // Use the same decoder for focused readings and the same live report
     // for all diagnostic questions (including dwell and engine-state checks).
-    const auto m=m_naEvidence.measurements();
+    const auto m=receivedMeasurements(m_naEvidence,&m_naData);
     const auto intent=IaResponseLogic::classify(question);
     const QString heading=I18n::text(29049)+QStringLiteral(" : ")+QString::fromLatin1(actual->firmware)+QStringLiteral("\n");
     auto reading=[&](int key,const QString &value){return I18n::text(key)+QStringLiteral(" : ")+value;};
-    if(!m_naEvidence.rawPairValid()){
-        if(!m_naHistory.isEmpty()&&(intent==IaResponseLogic::Intent::Battery||intent==IaResponseLogic::Intent::Rpm||
-           intent==IaResponseLogic::Intent::Coolant||intent==IaResponseLogic::Intent::Map||intent==IaResponseLogic::Intent::Advance))
-            return heading+IaResponseLogic::metricAnswer(intent,m_naHistory.constLast().values,true);
-        return m_naReport;
-    }
     if(intent==IaResponseLogic::Intent::Throttle){
         QStringList rows{heading.trimmed(),reading(29027,numeric(m.throttleVoltage,2,QStringLiteral(" V"))),
                          reading(6627,numeric(m.throttleAngle,1,QStringLiteral(" °")))};
@@ -620,7 +628,7 @@ QString IaMemsService::naAnswer(const QString &question) const
     if(intent==IaResponseLogic::Intent::Lambda){
         return heading+reading(29057,numeric(m.lambdaMv,0,QStringLiteral(" mV")))+QStringLiteral("\n")+
             reading(29058,state(m.lambdaFault,29038,29039))+QStringLiteral("\n")+
-            reading(29059,state(m.closedLoop,29038,29039))+QStringLiteral("\n")+IaMemsNa::dtcAnswer(2,m_naEvidence,false);
+            reading(29059,state(m.closedLoop,29038,29039))+QStringLiteral("\n")+IaMemsNa::dtcAnswer(2,m_naEvidence,false,m_naData.dtc2);
     }
     if(intent==IaResponseLogic::Intent::None&&IaResponseLogic::hasAny(t,{"injection","injectie","inyeccion","einspritz","iniezion","injecao"})&&
        IaResponseLogic::hasAny(t,{"correction","corrige","trim","correccion","correcao","korrektur","correzion"}))
@@ -628,7 +636,7 @@ QString IaMemsService::naAnswer(const QString &question) const
     if(!m_naHistory.isEmpty()&&(intent==IaResponseLogic::Intent::Battery||intent==IaResponseLogic::Intent::Rpm||
        intent==IaResponseLogic::Intent::Coolant||intent==IaResponseLogic::Intent::Map||intent==IaResponseLogic::Intent::Advance))
         return heading+IaResponseLogic::metricAnswer(intent,m_naHistory.constLast().values,true);
-    return m_naReport+QStringLiteral("\n\n")+IaMemsNa::measurementDetails(m_naEvidence);
+    return m_naReport+QStringLiteral("\n\n")+IaMemsNa::measurementDetails(m_naEvidence,&m_naData);
 }
 
 void IaMemsService::clearPartialDiagnostic()

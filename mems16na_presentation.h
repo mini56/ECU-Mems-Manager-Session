@@ -142,9 +142,11 @@ inline QString state(const Value &v,int yes,int no) {
     return v.availability==Availability::Available?I18n::text(v.calculated?yes:no):statusText(v);
 }
 inline QString idleCorrection(const Measurements &m) {
-    if(m.idleAmplitude.availability!=Availability::Available)return statusText(m.idleAmplitude);
-    if(m.signedIdleConsistent)return numeric(qualifiedIdleSigned(m),2,QStringLiteral(" RPM"));
-    return I18n::text(29040).arg(QString::number(m.idleAmplitude.calculated,'f',2));
+    if(m.idleSigned.availability==Availability::Available)
+        return numeric(m.idleSigned,2,QStringLiteral(" RPM"));
+    if(m.idleAmplitude.availability==Availability::Available)
+        return I18n::text(29040).arg(QString::number(m.idleAmplitude.calculated,'f',2));
+    return statusText(m.idleSigned.availability!=Availability::Missing?m.idleSigned:m.idleAmplitude);
 }
 inline QString rawDtc(const DtcResult &d) {
     return d.availability==Availability::Missing?QStringLiteral("--"):QString::number(d.raw);

@@ -51,8 +51,11 @@ int main() {
     CHECK(m.idleAmplitude.calculated==50 && m.idleSigned.calculated==-50 && m.signedIdleConsistent);
     CHECK(qualifiedIdleSigned(m).calculated==-50);
     a[15]=9;
-    auto mismatch=qualifiedIdleSigned(decode(p,A,B));
-    CHECK(mismatch.availability==Availability::Unverified && mismatch.raw==126);
+    const auto inconsistent=decode(p,A,B);
+    auto mismatch=qualifiedIdleSigned(inconsistent);
+    CHECK(!inconsistent.signedIdleConsistent);
+    CHECK(mismatch.availability==Availability::Available && mismatch.raw==126 && mismatch.calculated==-50);
+    CHECK(qualifiedIdleSigned(decode(p,{nullptr,0},B)).calculated==-50);
     a[15]=8;
     CHECK(qualifiedIdleSigned(decode(p,A,{nullptr,0})).availability==Availability::Missing);
     CHECK(m.idleHot.calculated==32 && std::abs(m.learnVoltage.calculated-13.4)<1e-9);
