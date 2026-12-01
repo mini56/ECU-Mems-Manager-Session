@@ -31,3 +31,7 @@ La qualification complète NA ne requiert plus une longueur exacte : les champs 
 ### DTC communs hors catalogue
 
 DTC0 01/02 et DTC1 02/20/80 : exploitation des bits communs (lecture historique mems_raw_decode.h, observation MAP mems222_sensor_observation.h et référence ecu-1x-shared.go). Les autres bits restent distincts et non attribués. Un groupe générique incomplet à zéro ne prouve pas l'absence de défaut. Les défauts communs positifs traversent le décodeur, les trames partielles, les groupes DTC existants, le journal, sa relecture et l'IA. Aucun changement de libellé, de disposition ou de commande. Tests sources ajoutés, non exécutés.
+
+### Lecture complète sans journal auxiliaire
+
+Les conversions documentées du décodeur NA utilisent désormais une seule fonction de qualification des champs présents, alimentée aussi par la structure complète réellement reçue. Aucune trame n'est reconstruite. La relecture CSV recalcule les champs qualifiés enregistrés à partir de leurs octets bruts, sans transformer rétroactivement les champs non qualifiés en mesures physiques. Les valeurs et unités existantes restent celles du décodeur. Tests sources adaptés, non exécutés.

@@ -100,6 +100,38 @@ struct Measurements {
     Value lambdaMv, lambdaFault, closedLoop;
     bool signedIdleConsistent;
 };
+// Interpret only values actually supplied by a validated frame or full sample.
+// No packet is fabricated and no missing field is inferred from its neighbours.
+inline Measurements qualifyMeasurements(const Profile *p,Measurements m) {
+    auto has=[](const Value &v){return v.availability!=Availability::Missing;};
+    if(has(m.idleSigned))m.idleSigned=ordinaryIdleSigned(m.idleSigned.raw);
+    if(has(m.lambdaMv))m.lambdaMv=ordinaryLambdaMv(m.lambdaMv.raw);
+    m.signedIdleConsistent=false;
+    if(!p)return m;
+    if(has(m.ambient))m.ambient=constantFF(m.ambient.raw);
+    if(has(m.fuel))m.fuel=p->fuelTemperature?available(m.fuel.raw,int(m.fuel.raw)-55):constantFF(m.fuel.raw);
+    if(has(m.pn)&&p->pnSourceMask&&(m.pn.raw==0||m.pn.raw==p->pnSourceMask))
+        m.pn=available(m.pn.raw,m.pn.raw==0);
+    if(has(m.ac)&&m.ac.raw<=1)m.ac=available(m.ac.raw,m.ac.raw==0);
+    if(has(m.idleAmplitude))m.idleAmplitude=available(m.idleAmplitude.raw,m.idleAmplitude.raw*6.25);
+    if(has(m.idleHot))m.idleHot=available(m.idleHot.raw,m.idleHot.raw);
+    if(has(m.learnVoltage))m.learnVoltage=available(m.learnVoltage.raw,m.learnVoltage.raw*0.1);
+    if(has(m.throttleVoltage))m.throttleVoltage=available(m.throttleVoltage.raw,m.throttleVoltage.raw*5.0/255.0);
+    if(has(m.ignitionOff)&&m.ignitionOff.raw<=1)m.ignitionOff=available(m.ignitionOff.raw,m.ignitionOff.raw);
+    if(has(m.throttleAngle))m.throttleAngle=available(m.throttleAngle.raw,m.throttleAngle.raw*0.5);
+    if(has(m.injectionTime))m.injectionTime=available(m.injectionTime.raw,(int(m.injectionTime.raw)-128)*8);
+    if(has(m.idleBase))m.idleBase=available(m.idleBase.raw,m.idleBase.raw);
+    if(has(m.idleError))m.idleError=available(m.idleError.raw,int(m.idleError.raw)-32768);
+    for(auto &v:m.throttleReference)if(has(v))v=available(v.raw,v.raw/256.0);
+    if(has(m.learnCount))m.learnCount=available(m.learnCount.raw,m.learnCount.raw);
+    if(has(m.lambdaFault)&&m.lambdaFault.raw<=1)m.lambdaFault=available(m.lambdaFault.raw,m.lambdaFault.raw==0);
+    if(has(m.closedLoop))m.closedLoop=available(m.closedLoop.raw,m.closedLoop.raw!=0);
+    if(m.idleAmplitude.availability==Availability::Available&&m.idleSigned.availability==Availability::Available){
+        const double s=m.idleSigned.calculated;
+        m.signedIdleConsistent=m.idleAmplitude.calculated==(s<0?-s:s);
+    }
+    return m;
+}
 inline Measurements decode(const Profile *p, Frame a, Frame b) {
     Measurements m{};
     // Raw evidence is independent of a decoder profile. Never drop an
@@ -117,50 +149,7 @@ inline Measurements decode(const Profile *p, Frame a, Frame b) {
     m.idleSigned=present(b,19)?ordinaryIdleSigned(b.bytes[19]):missing();
     m.lambdaMv=present(b,6)?ordinaryLambdaMv(b.bytes[6]):missing();
     m.lambdaFault=byte(b,9);m.closedLoop=byte(b,10);
-    if (!p) return m;
-    // Apply the documented mapping to present fields, not total packet size.
-    if (present(a,0)) {
-        const auto r=a.bytes;
-        if(present(a,4))m.ambient=constantFF(r[4]);
-        // Existing temperature conversion maintained for confirmed FRT.
-        if(present(a,6))m.fuel=p->fuelTemperature ? available(r[6],int(r[6])-55) : constantFF(r[6]);
-        // 80/0B retains the profile-specific source bit; 80/0C and 80/1B are normalized inverted bits.
-        if(present(a,11))m.pn=p->pnSourceMask && (r[11]==0 || r[11]==p->pnSourceMask)
-            ? available(r[11],r[11]==0) : unverified(r[11]);
-        if(present(a,12))m.ac=r[12]<=1
-            ? available(r[12],r[12]==0) : unverified(r[12]);
-        if(present(a,15))m.idleAmplitude=available(r[15],r[15]*6.25);
-        if(present(a,16))m.idleHot=available(r[16],r[16]);
-        if(present(a,17))m.learnVoltage=available(r[17],r[17]*0.1);
-        if(present(a,9))m.throttleVoltage=available(r[9],r[9]*5.0/255.0);
-        if(present(a,27))m.ignitionOff=r[27]<=1
-            ? available(r[27],r[27]) : unverified(r[27]);
-    }
-    if (present(b,0)) {
-        const auto r=b.bytes;
-        if(present(b,2))m.throttleAngle=available(r[2],r[2]*0.5);
-        if(present(b,11))m.injectionTime=available(r[11],(int(r[11])-128)*8);
-        if(present(b,15))m.idleBase=available(r[15],r[15]);
-        if(present(b,21)) {
-            const unsigned err=word(b,20);
-            m.idleError=available(err,int(err)-32768);
-        }
-        for (unsigned i=0;i<4;++i) {
-            if(!present(b,24+2*i))continue;
-            const unsigned w=word(b,23+2*i);
-            m.throttleReference[i]=available(w,w/256.0);
-        }
-        if(present(b,31))m.learnCount=available(r[31],r[31]);
-        if(present(b,9))m.lambdaFault=r[9]<=1 ? available(r[9],r[9]==0) : unverified(r[9]);
-        if(present(b,10))m.closedLoop=available(r[10],r[10]!=0);
-    }
-    // Caller must also establish temporal coherence before displaying the
-    // signed correction as a combined 80/0F and 7D/13 interpretation.
-    if (m.idleAmplitude.availability==Availability::Available && m.idleSigned.availability==Availability::Available) {
-        const double s=m.idleSigned.calculated;
-        m.signedIdleConsistent=m.idleAmplitude.calculated==(s<0 ? -s : s);
-    }
-    return m;
+    return qualifyMeasurements(p,m);
 }
 // The signed octet is an independently decoded measurement. Coherence with
 // the amplitude is a separate observation, not a condition for retaining it.

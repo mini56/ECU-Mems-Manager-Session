@@ -101,7 +101,8 @@ int main(int argc,char **argv) {
     CHECK(dllOnly.values.value(QStringLiteral("rpm"))==d.engine_rpm);
     CHECK(dllOnly.values.value(QStringLiteral("na_dtc2_raw"))==d.dtc2);
     CHECK(dllOnly.values.contains(QStringLiteral("idle_error_rpm_raw")));
-    CHECK(!dllOnly.values.contains(QStringLiteral("idle_error_rpm")));
+    CHECK(dllOnly.values.contains(QStringLiteral("idle_error_rpm")));
+    CHECK(dllOnly.values.value(QStringLiteral("idle_error_rpm"))==int(unsigned(d.idle_error2)*256u+d.uk10)-32768);
     CHECK(dllOnly.values.contains(QStringLiteral("na_dtc2_fault")));
     CHECK(dllOnly.values.value(QStringLiteral("na_dtc2_fault"))==0);
     CHECK(dllOnly.values.value(QStringLiteral("na_dtc2_state"))==64);

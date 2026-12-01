@@ -71,7 +71,7 @@ int main(int argc,char **argv) {
     CHECK(fallback.numbers.at(col("na_dtc2_raw"))==64);
     CHECK(fallback.numbers.at(col("na_dtc2_fault_bits"))==0);
     CHECK(fallback.numbers.at(col("na_dtc2_state_bits"))==64);
-    CHECK(qIsNaN(fallback.numbers.at(col("na_throttle_voltage_v_value"))));
+    CHECK(qAbs(fallback.numbers.at(col("na_throttle_voltage_v_value"))-128*5.0/255.0)<1e-9);
     CHECK(fallback.numbers.at(col("na_lambda_mv_value"))==840);
     CHECK(fallback.numbers.at(col("na_idle_signed_rpm_value"))==-50);
     QStringList stored;
@@ -85,6 +85,10 @@ int main(int argc,char **argv) {
     CHECK(reread.numbers.at(col("na_dtc2_state_bits"))==64);
     CHECK(reread.numbers.at(col("na_lambda_mv_value"))==840);
     CHECK(reread.numbers.at(col("na_idle_signed_rpm_value"))==-50);
+    CHECK(qAbs(reread.numbers.at(col("na_throttle_voltage_v_value"))-128*5.0/255.0)<1e-9);
+    CHECK(reread.numbers.at(col("na_idle_error_rpm_value"))==-32768);
+    stored[col("na_throttle_voltage_availability")]=QStringLiteral("unverified");
+    CHECK(qIsNaN(rowFromRecordedComplete(noCapture,stamp,stored).numbers.at(col("na_throttle_voltage_v_value"))));
     stored[col("na_dtc2_availability")]=QStringLiteral("unverified");
     const auto historical=rowFromRecordedComplete(noCapture,stamp,stored);
     CHECK(historical.numbers.at(col("na_dtc2_raw"))==64);

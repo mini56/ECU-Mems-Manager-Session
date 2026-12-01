@@ -126,8 +126,8 @@ inline Row row(const SessionEvidence &s,const QString &timestamp,const mems_data
     return rowFromFields(s,LogV2::fields(s,timestamp.toStdString(),complete,legacyChannels));
 }
 // Replay a complete DLL measurement logged without the auxiliary raw capture.
-// Accept recorded raw and ordinary numeric columns only, never inferred faults
-// or profile-specific conversions when the original frames are absent.
+// Recompute documented conversions from recorded raw fields and availability.
+// Never invent the original packet or treat an unverified field as qualified.
 inline Row rowFromRecordedComplete(const SessionEvidence &s,const QString &timestamp,const QStringList &stored,bool legacyChannels=false) {
     auto fields=LogV2::fields(s,timestamp.toStdString(),nullptr,legacyChannels);
     if(stored.size()!=int(fields.size())||stored.value(1)!=QStringLiteral("0")||
@@ -164,6 +164,51 @@ inline Row rowFromRecordedComplete(const SessionEvidence &s,const QString &times
             if(key==stem+QStringLiteral("_availability"))field.value=LogV2::availability(decoded.availability);
             else if(key==QString::fromLatin1(spec.second))field.value=LogV2::number(decoded.calculated);
         }
+    }
+    // Restore only recorded, qualified physical channels, recomputing from
+    // raw values with the same decoder as live data. Old unverified fields
+    // remain unverified; no synthetic packet or trust in recorded arithmetic.
+    Measurements rm{};
+    auto load=[&](const char *stem,Value &v,unsigned max=255u){
+        bool ok=false;const unsigned r=raw.value(QStringLiteral("na_")+QString::fromLatin1(stem)).toUInt(&ok);
+        if(ok&&r<=max)v=unverified(r);
+    };
+    load("ambient",rm.ambient);
+    load("fuel",rm.fuel);
+    load("pn",rm.pn);
+    load("ac",rm.ac);
+    load("idle_amplitude",rm.idleAmplitude);
+    load("idle_signed",rm.idleSigned);
+    load("idle_hot",rm.idleHot);
+    load("learn_voltage",rm.learnVoltage);
+    load("throttle_voltage",rm.throttleVoltage);
+    load("ignition_off",rm.ignitionOff);
+    load("injection_time",rm.injectionTime);
+    load("idle_base",rm.idleBase);
+    load("idle_error",rm.idleError,65535u);
+    load("tps_ref1",rm.throttleReference[0],65535u);
+    load("tps_ref2",rm.throttleReference[1],65535u);
+    load("tps_ref3",rm.throttleReference[2],65535u);
+    load("tps_ref4",rm.throttleReference[3],65535u);
+    load("learn_count",rm.learnCount);
+    load("throttle_angle",rm.throttleAngle);
+    load("lambda",rm.lambdaMv);
+    load("lambda_fault",rm.lambdaFault);
+    load("closed_loop",rm.closedLoop);
+    const auto qm=qualifyMeasurements(s.identifiedProfile(),rm);
+    const Value decoded[]={qm.ambient,qm.fuel,qm.pn,qm.ac,qm.idleAmplitude,qm.idleSigned,qm.idleHot,qm.learnVoltage,qm.throttleVoltage,qm.ignitionOff,qm.injectionTime,qm.idleBase,qm.idleError,qm.throttleReference[0],qm.throttleReference[1],qm.throttleReference[2],qm.throttleReference[3],qm.learnCount,qm.throttleAngle,qm.lambdaMv,qm.lambdaFault,qm.closedLoop};
+    std::size_t channelCount=0;const auto *channelList=channels(channelCount);
+    for(std::size_t i=0;i<channelCount&&i<sizeof(decoded)/sizeof(decoded[0]);++i){
+        const QString ak=QStringLiteral("na_")+QString::fromLatin1(channelList[i].stem)+QStringLiteral("_availability");
+        const QString vk=QStringLiteral("na_")+QString::fromLatin1(channelList[i].value)+QStringLiteral("_value");
+        int index=-1;
+        for(int j=0;j<int(fields.size());++j)if(QString::fromStdString(fields[std::size_t(j)].name)==ak)index=j;
+        if(index<0)continue;
+        const auto &v=decoded[i];
+        if(v.availability==Availability::Missing||stored.at(index)!=QString::fromLatin1(LogV2::availability(v.availability)))continue;
+        fields[std::size_t(index)].value=LogV2::availability(v.availability);
+        if(v.availability==Availability::Available)for(auto &f:fields)
+            if(QString::fromStdString(f.name)==vk)f.value=LogV2::number(v.calculated);
     }
     // Preserve an interpretation already established and recorded from the
     // complete sample, rechecking it against the current decoder. Older

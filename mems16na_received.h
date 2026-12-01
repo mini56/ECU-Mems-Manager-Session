@@ -24,7 +24,7 @@ inline Measurements receivedMeasurements(const SessionEvidence &s,const mems_dat
     if(m.idleSigned.availability==Availability::Missing)m.idleSigned=ordinaryIdleSigned(d->idle_speed_offset);
     if(m.lambdaMv.availability==Availability::Missing)m.lambdaMv=ordinaryLambdaMv(d->lambda_voltage);
     raw(m.lambdaFault,d->lambda_sensor_status);raw(m.closedLoop,d->closed_loop);
-    return m;
+    return qualifyMeasurements(s.identifiedProfile(),m);
 }
 inline DtcResult receivedDtc(const SessionEvidence &s,Group g,const mems_data *d) {
     const auto result=s.dtc(g);
