@@ -11,6 +11,7 @@
 #include <QSize>
 #include "i18n.h"
 #include "mems16na_presentation.h"
+#include "mems16na_received.h"
 #include "mems219_units.h"
 #include "mems_structured_sample_qt.h"
 #include "mems_structured_display.h"
@@ -527,7 +528,7 @@ void SummaryTab::updateData(mems_data *data,const Mems16Na::SessionEvidence *na)
   setValue(m_rowDtc1,
            QString::number(data->dtc1),
            data->dtc1 != 0 ? I18n::text(6685) /* EN: FAULTS */ : I18n::text(6686) /* EN: no fault */);
-  if(na && na->identifiedProfile())applyNaPresentation(*na);
+  if(na && na->identifiedProfile())applyNaPresentation(*na,false,data);
   else {
     const QString raw=MemsExtendedDtc::diagnosticDtc2Raw(na,data->dtc2);
     // Keep received raw bytes; an absent independent frame cannot establish
@@ -857,7 +858,7 @@ void SummaryTab::showNaDocumentation(bool retainPresentation)
   }
 }
 
-void SummaryTab::applyNaPresentation(const Mems16Na::SessionEvidence &na,bool documentationOnly)
+void SummaryTab::applyNaPresentation(const Mems16Na::SessionEvidence &na,bool documentationOnly,const mems_data *received)
 {
   using namespace Mems16Na;
   const auto *p=na.identifiedProfile();
@@ -886,7 +887,7 @@ void SummaryTab::applyNaPresentation(const Mems16Na::SessionEvidence &na,bool do
     setTooltip(i,documentationOnly?documentation(detail):detail);
     item(i,3)->setToolTip(documentationOnly?documentation(detail):out+QStringLiteral("\n")+detail);
   };
-  const auto m=na.measurements();
+  const auto m=receivedMeasurements(na,documentationOnly?nullptr:received);
   row(m_rowAmbientTemp,29046,m.ambient,numeric(m.ambient,0,QStringLiteral(" °C")));
   row(m_rowFuelTemp,29047,m.fuel,numeric(m.fuel,0,QStringLiteral(" °C")));
   row(m_rowThrottlePot,29027,m.throttleVoltage,numeric(m.throttleVoltage,2,QStringLiteral(" V")));
@@ -931,7 +932,7 @@ void SummaryTab::applyNaPresentation(const Mems16Na::SessionEvidence &na,bool do
   const int rows[]={m_rowDtc0,m_rowDtc1,m_rowDtc2,m_rowDtc3,m_rowDtc4,m_rowDtc5,m_rowUk7};
   const Group groups[]={Group::Dtc0,Group::Dtc1,Group::Dtc2,Group::Dtc3,Group::Dtc4,Group::Dtc5,Group::Indirect7D10};
   for(int i=0;i<7;++i) {
-    const auto d=na.dtc(groups[i]);
+    const auto d=receivedDtc(na,groups[i],documentationOnly?nullptr:received);
     const QString help=documentationOnly?dtcDocumentation(groups[i]):dtcHelp(p,groups[i]);
     const QString result=documentationOnly?QStringLiteral("--"):dtcText(p,groups[i],d);
     setValue(rows[i],!documentationOnly&&d.availability==Availability::Missing?item(rows[i],2)->text():rawDtc(d),result);

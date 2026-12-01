@@ -461,7 +461,10 @@ int main(int argc,char **argv) {
                 for(int id:{5198,29079,29080,6632,6633,6639,29081,6642,6647})CHECK(find(id));
                 auto missing=good;missing.discardPair();summary.updateData(&d,&missing);
                 CHECK(value(6603,2)==QString::number(d.engine_rpm)&&value(6603,3)==QString::number(d.engine_rpm)+QStringLiteral(" RPM"));
-                CHECK(value(6631,3)==QStringLiteral("--")&&value(6644,3)==QStringLiteral("--"));
+                CHECK(value(6631,2)==QString::number(d.lambda_voltage));
+                CHECK(value(6631,3)==I18n::text(29063).arg(d.lambda_voltage));
+                CHECK(value(6644,2)==QString::number(d.idle_speed_offset));
+                CHECK(value(6644,3)==I18n::text(29063).arg(d.idle_speed_offset));
                 CHECK(value(6657,3)==QStringLiteral("--"));
                 summary.updateData(&d);CHECK(value(6603,2)==QStringLiteral("900"));
                 summary.showNaDocumentation();CHECK(checkOffline());

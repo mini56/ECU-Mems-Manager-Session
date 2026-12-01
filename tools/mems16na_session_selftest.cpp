@@ -117,6 +117,20 @@ int main(int argc,char**argv){
     CHECK(liveHistory.observeRawPair(shortA.data(),shortA.size(),shortB.data(),shortB.size()));
     liveHistory.observeOrdinaryCoolantFault(1,700);
     CHECK(liveHistory.coolantFaultSeenAt()==700);
+    // A long but valid frame is raw evidence, with or without a known name.
+    for(const bool identified:{false,true}){
+        SessionEvidence longFrames=identified?s:SessionEvidence{};
+        auto longA=packet(0x80,80),longB=packet(0x7D,255);
+        longA[10]=37;longB[32]=0;
+        transaction(longFrames,0x80,longA);transaction(longFrames,0x7D,longB);
+        CHECK(longFrames.rawPairValid()&&!longFrames.ready());
+        CHECK(longFrames.extended80().size()==80&&longFrames.extended7d().size()==255);
+        CHECK(longFrames.measurements().throttleVoltage.raw==37);
+        CHECK(longFrames.measurements().learnCount.raw==0);
+        longB.push_back(0);
+        transaction(longFrames,0x80,longA);transaction(longFrames,0x7D,longB);
+        CHECK(!longFrames.rawPairValid());
+    }
     transaction(s,0x80,a);transaction(s,0x7D,packet(0x7D,14));CHECK(!s.ready());
     transaction(s,0x80,a);transaction(s,0x7D,packet(0x7D,33));CHECK(!s.ready());
     auto broken=b; broken[1]=14;

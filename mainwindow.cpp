@@ -19,6 +19,7 @@
 #include <QGraphicsOpacityEffect>
 #include "mainwindow.h"
 #include "mems16na_presentation.h"
+#include "mems16na_received.h"
 #include "mems_structured_display.h"
 #include "memsextendeddtc_presentation.h"
 #include "expert/IaMemsService.h"
@@ -1652,8 +1653,14 @@ void MainWindow::onDataReady()
     m_ui->e_FuelTrim_lcd->display(MemsCorrection::number(partialInjection));
     if(auto *unit=findChild<QLabel*>(QStringLiteral("session217InjectionUnit")))
         unit->setText(partialInjection.kind==Mems219::CorrectionKind::Unqualified?I18n::text(29112):MemsCorrection::unit(partialInjection,false));
-    m_ui->e_IdleDecay_lcd->display(QStringLiteral("--"));
-    m_ui->e_IdleSpeed_lcd->display(QStringLiteral("--"));
+    // Short frames can still carry either adjustment independently.
+    const bool partialInjectionProfile=Mems217::injectionProfile(naEvidence);
+    if(MemsPartial::present(a,16))
+        m_ui->e_IdleDecay_lcd->display(partialInjectionProfile?int(a[16]):int(a[16])-35);
+    else m_ui->e_IdleDecay_lcd->display(QStringLiteral("--"));
+    if(MemsPartial::present(b,19))
+        m_ui->e_IdleSpeed_lcd->display(Mems217::idleRpm(b[19]));
+    else m_ui->e_IdleSpeed_lcd->display(QStringLiteral("--"));
     m_ui->e_IgnitionAdvance_lcd->display(values.contains(QStringLiteral("ignition_adjustment_deg"))?
         QString::number(values.value(QStringLiteral("ignition_adjustment_deg")).toDouble(),'f',1):QStringLiteral("--"));
     for(auto *label:findChildren<QLabel*>()){
@@ -2108,9 +2115,11 @@ void MainWindow::onDataReady()
  if(injectionProfile) {
      m_ui->e_FuelTrim_lcd->display(MemsCorrection::number(injectionReading));
      m_ui->emi_idledecay->setText(I18n::text(2971704));
-     m_ui->e_IdleDecay_lcd->display(Mems217::present(frame80,16)?QString::number(frame80.bytes[16]):QStringLiteral("--"));
-     const bool signedIdleOk=!naIdentified||Mems16Na::qualifiedIdleSigned(naEvidence.measurements()).availability==Mems16Na::Availability::Available;
-     m_ui->e_IdleSpeed_lcd->display(signedIdleOk&&Mems217::present(frame7d,19)?QString::number(Mems217::idleRpm(frame7d.bytes[19])):QStringLiteral("--"));
+     // The complete sample contains the same received bytes even without
+     // a secondary frame capture. Combined idle-amplitude consistency is
+     // not a prerequisite for the independent signed adjustment reading.
+     m_ui->e_IdleDecay_lcd->display(Mems217::present(frame80,16)?int(frame80.bytes[16]):int(data->idle_hot));
+     m_ui->e_IdleSpeed_lcd->display(Mems217::idleRpm(Mems217::present(frame7d,19)?frame7d.bytes[19]:data->idle_speed_offset));
  } else {
      m_ui->emi_idledecay->setText(I18n::text(2022));
      m_ui->e_FuelTrim_lcd->display(MemsCorrection::number(injectionReading));
@@ -2269,7 +2278,7 @@ void MainWindow::onDataReady()
  m_ui->m_80_1A->setText(QString::number(data->uk4));
  m_ui->m_80_1B->setText(QString::number(data->uk5));
 
-  if(naIdentified)showNaPages(naEvidence);
+  if(naIdentified)showNaPages(naEvidence,false,data);
   else if(Mems220::hasReceivedFields(naEvidence)){
     const auto m=Mems220::decode(naEvidence);
     using namespace Mems16Na;
@@ -3549,12 +3558,12 @@ void MainWindow::clearNaIdentityStatus()
   m_naIdentityTipActive=false;
 }
 
-void MainWindow::showNaPages(const Mems16Na::SessionEvidence &na,bool documentationOnly)
+void MainWindow::showNaPages(const Mems16Na::SessionEvidence &na,bool documentationOnly,const mems_data *received)
 {
   using namespace Mems16Na;
   const Profile *p=na.identifiedProfile();
   if(!p&&!documentationOnly)return;
-  const auto m=na.measurements();
+  const auto m=receivedMeasurements(na,documentationOnly?nullptr:received);
   if(documentationOnly) {
     // Only the offline reference has no received sample. A live DLL sample
     // must keep its raw cells even without the independent NA frame capture.
@@ -3676,7 +3685,7 @@ void MainWindow::showNaPages(const Mems16Na::SessionEvidence &na,bool documentat
     {m_ui->label_0x16,m_ui->m_7D_16,m_ui->r_7D_16,Group::Dtc5},
     {m_ui->label_0x10,m_ui->m_7D_10,m_ui->r_7D_10,Group::Indirect7D10}};
   for(const auto &r:groups) {
-    const auto d=na.dtc(r.group);
+    const auto d=receivedDtc(na,r.group,documentationOnly?nullptr:received);
     cell(r.name,r.raw,r.result,QString(),rawDtc(d),dtcText(p,r.group,d),
          documentationOnly?dtcDocumentation(r.group):dtcHelp(p,r.group));
   }

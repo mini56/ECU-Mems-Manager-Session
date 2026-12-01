@@ -58,7 +58,7 @@ private:
     void clear220Presentation();
     void apply220Presentation(const Mems16Na::SessionEvidence &s);
     QStringList m_naSavedLabels, m_naSavedTooltips;
-    void applyNaPresentation(const Mems16Na::SessionEvidence &na,bool documentationOnly=false);
+    void applyNaPresentation(const Mems16Na::SessionEvidence &na,bool documentationOnly=false,const mems_data *received=nullptr);
     QStringList m_savedRowLabels;
     QStringList m_savedRowTooltips;
     int m_rowsPerTable;

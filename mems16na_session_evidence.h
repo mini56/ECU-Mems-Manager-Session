@@ -71,7 +71,11 @@ public:
     }
     void rx(const std::vector<std::uint8_t>& bytes) {
         if(command_<0 || overflow_) return;
-        if(bytes.size()>64 || reply_.size()+bytes.size()>64) {
+        // Ordinary replies carry an unsigned one-byte length plus the echo.
+        // Do not discard a valid long reply merely because it exceeds the
+        // identification response buffer size.
+        const std::size_t limit=(command_==0x80||command_==0x7D)?256u:64u;
+        if(bytes.size()>limit || reply_.size()>limit-bytes.size()) {
             overflow_=true; reply_.clear(); return;
         }
         reply_.insert(reply_.end(),bytes.begin(),bytes.end());
