@@ -2,6 +2,7 @@
 // Read-only qualification and observation, independent of serial transport.
 #include "mems217_passive.h"
 #include "protocolcontext.h"
+#include "rosco.h"
 namespace Mems218 {
 enum class GaugeState { Disconnected, Unidentified, Unsupported, AwaitData, EngineRunning, AwaitBench };
 inline bool gaugePathDocumented(const std::string &f) {
@@ -83,25 +84,33 @@ inline bool instrumentSupported(InstrumentAction action,MemsEcuFamily family) {
 }
 // The worker rejects partial diagnostic pairs during an instrument test.
  // Use that same prerequisite for availability in the GUI and safety checks.
-inline bool instrumentSafetyFieldsAvailable(InstrumentAction action,const Mems16Na::SessionEvidence &s,MemsEcuFamily family) {
+inline bool instrumentSafetyFieldsAvailable(InstrumentAction action,const Mems16Na::SessionEvidence &s,MemsEcuFamily family,const mems_data *complete=nullptr) {
     if(!instrumentSupported(action,family)||s.partialPair())return false;
     const auto a=Mems217::frame80(s),b=Mems217::frame7d(s);
+    // A successful complete normal read contains the same safety fields.
+    // The worker still requires a new sample and checks all interlocks.
+    if(complete&&!s.rawPairValid())return true;
     if(!Mems217::present(a,25)||!Mems217::present(b,1))return false;
     return (!(family==MemsEcuFamily::Mems19&&b.bytes[1]==64)&&!s.identifiedProfile())||
         Mems217::present(a,27);
 }
-inline bool instrumentSafeSample(InstrumentAction action,const Mems16Na::SessionEvidence &s,MemsEcuFamily family) {
-    if(!instrumentSafetyFieldsAvailable(action,s,family))return false;
+inline bool instrumentSafeSample(InstrumentAction action,const Mems16Na::SessionEvidence &s,MemsEcuFamily family,const mems_data *complete=nullptr) {
+    if(!instrumentSafetyFieldsAvailable(action,s,family,complete))return false;
     const auto a=Mems217::frame80(s),b=Mems217::frame7d(s);
-    // Use the actual engine speed, not the requested tachometer indication.
-    if(Mems16Na::word(a,1)!=0||a.bytes[25]!=0)return false;
-    // The alternate MEMS 1.9 ignition encoding is coherent with 80/1B.
-    const bool ignitionOn=b.bytes[1]==1||
-        (family==MemsEcuFamily::Mems19&&b.bytes[1]==64&&
-         Mems217::present(a,27)&&a.bytes[27]==0);
+    const bool captured=s.rawPairValid()||!complete;
+    const unsigned rpm=captured?Mems16Na::word(a,1):complete->engine_rpm;
+    const unsigned crank=captured?a.bytes[25]:complete->uk3;
+    const unsigned ignition=captured?b.bytes[1]:complete->ignition_switch;
+    const bool haveOff=captured?Mems217::present(a,27):true;
+    const unsigned ignitionOff=captured?(haveOff?a.bytes[27]:0):complete->uk5;
+    // Keep consistency checks whenever both independent representations exist.
+    if(complete&&captured&&(rpm!=complete->engine_rpm||crank!=complete->uk3||
+       ignition!=complete->ignition_switch||(haveOff&&ignitionOff!=complete->uk5)))return false;
+    if(rpm!=0||crank!=0)return false;
+    const bool ignitionOn=ignition==1||
+        (family==MemsEcuFamily::Mems19&&ignition==64&&haveOff&&ignitionOff==0);
     if(!ignitionOn)return false;
-    // Apply the normalized NA ignition-off interlock to all decoded NA profiles.
-    if(s.identifiedProfile()&&(!Mems217::present(a,27)||a.bytes[27]!=0))return false;
+    if(s.identifiedProfile()&&(!haveOff||ignitionOff!=0))return false;
     return true;
 }
 inline unsigned instrumentCommand(InstrumentAction action) {

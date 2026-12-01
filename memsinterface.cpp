@@ -638,8 +638,7 @@ bool MEMSInterface::serviceInstrumentTest(const mems_data &sample,qint64 sampleM
     const bool safe=instrumentNormalMode()&&instrumentFamilyMatches(action)&&
         sampleMs<=Mems218::instrumentMaximumSampleMs&&
         sample.engine_rpm==0&&sample.uk3==0&&
-        Mems218::instrumentSafeSample(action,m_naSession,ecuFamily())&&
-        sample.ignition_switch==Mems217::frame7d(m_naSession).bytes[1]&&
+        Mems218::instrumentSafeSample(action,m_naSession,ecuFamily(),&sample)&&
         m_disconnectRequested.loadAcquire()==0&&m_shutdownRequested.loadAcquire()==0&&
         m_instrumentCancel.loadAcquire()==0;
     if(m_instrumentActive){

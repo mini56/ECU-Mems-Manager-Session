@@ -52,7 +52,7 @@ inline QString text(const Mems16Na::SessionEvidence *s,int group) {
     if(r.status==Status::Missing)return I18n::text(29048);
     if(r.status==Status::NotUsed)return I18n::text(29001);
     if(group>=3&&group<=5&&r.raw==0)return I18n::text(29003);
-    if(s->firmwareName().empty())return I18n::text(29063).arg(r.raw);
+    if(s->firmwareName().empty())return I18n::text(29002);
     QStringList out;
     if(r.status==Status::Decoded&&!r.faults&&!r.indicators)out<<I18n::text(29003);
     if(r.status==Status::Unverified)out<<I18n::text(29002);

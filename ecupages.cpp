@@ -794,8 +794,8 @@ static void composeActuators(QMainWindow *window)
                             result->setText(I18n::text(accepted?2972420:2972423));
                     }
                     Mems16Na::SessionEvidence snapshot;
-                    worker->getData(&snapshot);
-                    updateGaugeTestAvailability(window,worker->isConnected(),&snapshot);
+                    const auto *received=worker->getData(&snapshot);
+                    updateGaugeTestAvailability(window,worker->isConnected(),&snapshot,received);
                 });
             }
             destination->addWidget(button);
@@ -853,8 +853,8 @@ static void composeActuators(QMainWindow *window)
                 label->setToolTip(label->text());
             }
             Mems16Na::SessionEvidence snapshot;
-            worker->getData(&snapshot);
-            updateGaugeTestAvailability(window,worker->isConnected(),&snapshot);
+            const auto *received=worker->getData(&snapshot);
+            updateGaugeTestAvailability(window,worker->isConnected(),&snapshot,received);
         });
         if(auto *tabs=window->findChild<QTabWidget*>(QStringLiteral("Tab_main")))
             QObject::connect(tabs,&QTabWidget::currentChanged,window,[tabs,page,worker](int index){
@@ -1194,7 +1194,7 @@ unsigned updateAdditionalErrors(QMainWindow *window,bool connected,const Mems16N
     return connected?d5.faults&supported:0u;
 }
 
-void updateGaugeTestAvailability(QMainWindow *window,bool connected,const Mems16Na::SessionEvidence *evidence)
+void updateGaugeTestAvailability(QMainWindow *window,bool connected,const Mems16Na::SessionEvidence *evidence,const mems_data *received)
 {
     if(!window)return;
     auto *main=qobject_cast<MainWindow*>(window);
@@ -1217,8 +1217,8 @@ void updateGaugeTestAvailability(QMainWindow *window,bool connected,const Mems16
             else if(!worker||!Mems218::instrumentSupported(action,worker->ecuFamily()))key=tach?2972407:2971807;
             else if(ownRequest)key=2972420;
             else if(request!=0||!normal)key=2972426;
-            else if(!Mems218::instrumentSafetyFieldsAvailable(action,*evidence,worker->ecuFamily()))key=2971808;
-            else if(!Mems218::instrumentSafeSample(action,*evidence,worker->ecuFamily()))key=2971809;
+            else if(!Mems218::instrumentSafetyFieldsAvailable(action,*evidence,worker->ecuFamily(),received))key=2971808;
+            else if(!Mems218::instrumentSafeSample(action,*evidence,worker->ecuFamily(),received))key=2971809;
             else{ready=true;key=dirty?2972427:2972419;}
         }
         const QString message=I18n::text(key);

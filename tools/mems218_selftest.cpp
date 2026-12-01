@@ -31,6 +31,25 @@ int main(){
     assert(!instrumentSafeSample(InstrumentAction::GaugeMax,cold,MemsEcuFamily::Rosco13_16));
     assert(!instrumentSafeSample(InstrumentAction::GaugeMin,crank,MemsEcuFamily::Rosco13_16));
     assert(!instrumentSafeSample(InstrumentAction::GaugeMin,invalid,MemsEcuFamily::Rosco13_16));
+    // Complete ordinary sample without an optional captured packet: same
+    // stationary and ignition checks, independently of catalogue membership.
+    mems_data complete{};complete.ignition_switch=1;
+    Mems16Na::SessionEvidence noCapture;
+    assert(instrumentSafeSample(InstrumentAction::GaugeMin,noCapture,MemsEcuFamily::Rosco13_16,&complete));
+    assert(instrumentSafeSample(InstrumentAction::Tachometer,noCapture,MemsEcuFamily::Mems19,&complete));
+    complete.engine_rpm=1;
+    assert(!instrumentSafeSample(InstrumentAction::GaugeMin,noCapture,MemsEcuFamily::Rosco13_16,&complete));
+    complete.engine_rpm=0;complete.uk3=1;
+    assert(!instrumentSafeSample(InstrumentAction::GaugeMin,noCapture,MemsEcuFamily::Rosco13_16,&complete));
+    complete.uk3=0;complete.ignition_switch=0;
+    assert(!instrumentSafeSample(InstrumentAction::GaugeMin,noCapture,MemsEcuFamily::Rosco13_16,&complete));
+    complete.ignition_switch=64;complete.uk5=0;
+    assert(instrumentSafeSample(InstrumentAction::Tachometer,noCapture,MemsEcuFamily::Mems19,&complete));
+    complete.uk5=1;
+    assert(!instrumentSafeSample(InstrumentAction::Tachometer,noCapture,MemsEcuFamily::Mems19,&complete));
+    complete.ignition_switch=1;complete.uk5=0;
+    assert(instrumentSafeSample(InstrumentAction::GaugeMin,invalid,MemsEcuFamily::Rosco13_16,&complete));
+    assert(!instrumentSafeSample(InstrumentAction::Tachometer,noCapture,MemsEcuFamily::Mems3,&complete));
     assert(!instrumentDocumented(InstrumentAction::Tachometer,stopped));
     assert(instrumentCommand(InstrumentAction::GaugeMin)==0);
     assert(instrumentCommand(InstrumentAction::GaugeMax)==0x10);

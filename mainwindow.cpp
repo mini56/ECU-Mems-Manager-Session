@@ -1716,7 +1716,7 @@ void MainWindow::onDataReady()
   restorePartialLamps(this);
   IaMemsService::instance()->clearPartialDiagnostic();
   m_ui->m_idleBypassPosBar_2->resetFormat();
-  updateGaugeTestAvailability(this,true,&naEvidence);
+  updateGaugeTestAvailability(this,true,&naEvidence,data);
   const bool naIdentified=naEvidence.identifiedProfile()!=nullptr;
   if(!naIdentified||m_ui->raw->property("sessionRawOfflineSnapshot").toBool())restoreNaPages();
   m_ui->raw->setProperty("sessionRawOfflineSnapshot",false);
