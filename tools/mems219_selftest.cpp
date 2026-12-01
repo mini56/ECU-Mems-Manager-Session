@@ -46,6 +46,10 @@ int main(){
     assert(correctionReading(s,false).kind==CorrectionKind::Qualified&&correctionReading(s,false).value==8);
     assert(correctionReading(s,true).kind==CorrectionKind::Qualified&&correctionReading(s,true).value==3);
     s.discardPair();assert(correctionReading(s,false).kind==CorrectionKind::Missing);
+    assert(correctionReading(s,false,129).kind==CorrectionKind::Qualified&&correctionReading(s,false,129).value==8);
+    assert(correctionReading(s,true,103).kind==CorrectionKind::Qualified&&correctionReading(s,true,103).value==3);
+    Mems16Na::SessionEvidence anonymous;
+    assert(correctionReading(anonymous,true,0).kind==CorrectionKind::Historical&&correctionReading(anonymous,true,0).value==-100);
     GaugeSimulation g;
     assert(g.request(GaugeIntent::Minimum,false)==-1);
     assert(g.request(GaugeIntent::Minimum,true)==0x00);

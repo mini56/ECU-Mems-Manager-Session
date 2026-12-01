@@ -9,24 +9,30 @@ struct Sample {
     unsigned tps=0, map=0;
     int air=0;
 };
-inline Sample sample(const Mems16Na::SessionEvidence &s){
+inline Sample sample(const Mems16Na::SessionEvidence &s,const mems_data *complete=nullptr){
     using namespace Mems16Na;
     Sample r;
     const bool na=s.identifiedProfile()!=nullptr;
     const bool nineteen=Mems220::profile19(s);
     const auto a=Mems217::frame80(s);
-    if(!Mems217::present(a,10))return r;
-    r.valid=true;r.stationary=word(a,1)==0;
-    r.airValid=Mems219::temperatureAvailable(a.bytes[5]);
-    r.air=Mems219::temperatureC(a.bytes[5]);
-    r.tps=a.bytes[9];r.map=a.bytes[7];
+    if(s.partialPair())complete=nullptr;
+    const bool captured=Mems217::present(a,10);
+    if(!captured&&!complete)return r;
+    r.valid=true;r.stationary=(captured?word(a,1):complete->engine_rpm)==0;
+    const unsigned air=captured?a.bytes[5]:complete->intake_air_temp;
+    r.airValid=Mems219::temperatureAvailable(air);
+    r.air=Mems219::temperatureC(air);
+    r.tps=captured?a.bytes[9]:complete->throttle_pot;
+    r.map=captured?a.bytes[7]:complete->map_kpa;
     // NA table returns a masked bit, not necessarily the normalized value 1.
-    const unsigned sw=a.bytes[10];
+    const unsigned sw=captured?a.bytes[10]:complete->idle_switch;
     r.switchValid=na?(sw==0||(sw&(sw-1u))==0):nineteen&&sw<=1;
     r.idle=sw==0;
-    r.airStored=(na||nineteen)&&Mems217::present(a,13)&&(a.bytes[13]&2)!=0;
-    r.tpsStored=(na||nineteen)&&Mems217::present(a,14)&&(a.bytes[14]&0x80)!=0;
-    r.mapStored=(na||nineteen)&&Mems217::present(a,14)&&(a.bytes[14]&0x20)!=0;
+    const unsigned dtc0=Mems217::present(a,13)?a.bytes[13]:complete?complete->dtc0:0;
+    const unsigned dtc1=Mems217::present(a,14)?a.bytes[14]:complete?complete->dtc1:0;
+    r.airStored=(na||nineteen)&&(dtc0&2)!=0;
+    r.tpsStored=(na||nineteen)&&(dtc1&0x80)!=0;
+    r.mapStored=(na||nineteen)&&(dtc1&0x20)!=0;
     return r;
 }
 struct Range {

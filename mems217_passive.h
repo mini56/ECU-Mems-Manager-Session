@@ -2,6 +2,7 @@
 #include <string>
 #include <cstdint>
 #include "mems16na_session_evidence.h"
+#include "rosco.h"
 namespace Mems217 {
 // SESSION 234: ROM/XF3 equivalence KBHBG009 / KBHBV002.
 // No inference from an identifier alone, nor from a similar firmware name.
@@ -39,27 +40,37 @@ struct Observation {
     unsigned mv=0, crossings=0, coolantRaw=0, low=0, high=0;
     int side=0;
     void reset(){*this=Observation();}
-    void sample(const Mems16Na::SessionEvidence &s) {
-        auto a=frame80(s), b=frame7d(s);
-        if(!present(a,3)||Mems16Na::word(a,1)==0){reset();return;}
-        coolantFaultQualified=s.coolantFaultMappingQualified()&&present(a,13);
-        lambdaStateQualified=passiveProfile(s)&&present(b,10);
-        const unsigned t=a.bytes[3];
+    void sample(const Mems16Na::SessionEvidence &s,const mems_data *complete=nullptr) {
+        const auto a=frame80(s),b=frame7d(s);
+        // The successful ordinary read already contains these octets.
+        // Never use a padded legacy sample for a short frame.
+        if(s.partialPair())complete=nullptr;
+        const bool rpmPresent=present(a,2)||complete;
+        const unsigned rpm=present(a,2)?Mems16Na::word(a,1):complete?complete->engine_rpm:0;
+        if(!rpmPresent||rpm==0){reset();return;}
+        const bool temperaturePresent=present(a,3)||complete;
+        coolantFaultQualified=s.coolantFaultMappingQualified()&&(present(a,13)||complete);
+        const unsigned fault0=present(a,13)?a.bytes[13]:complete?complete->dtc0:0;
+        const bool haveLambdaState=present(b,10)||complete;
+        const unsigned lambdaStatus=present(b,9)?b.bytes[9]:complete?complete->lambda_sensor_status:0;
+        const unsigned loop=present(b,10)?b.bytes[10]:complete?complete->closed_loop:0;
+        lambdaStateQualified=passiveProfile(s)&&haveLambdaState;
+        const unsigned t=present(a,3)?a.bytes[3]:complete?complete->coolant_temp:0;
         const bool first=!coolantValid;
-        coolantValid=t>0&&t<250;
+        coolantValid=temperaturePresent&&t>0&&t<250;
         if(coolantValid){
             coolantRaw=t;
-            coolantFault=coolantFaultQualified&&(a.bytes[13]&1)!=0;
+            coolantFault=coolantFaultQualified&&(fault0&1)!=0;
             if(first||coolantFault){low=high=t;coolantObserved=false;}
             else {if(t<low)low=t;if(t>high)high=t;coolantObserved=high-low>=3;}
         } else {coolantFault=false;coolantObserved=false;low=high=0;}
-        lambdaStateQualified=lambdaStateQualified&&b.bytes[9]<=1&&(s.identifiedProfile()||b.bytes[10]<=1);
-        lambdaValid=present(b,6);
+        lambdaStateQualified=lambdaStateQualified&&lambdaStatus<=1&&(s.identifiedProfile()||loop<=1);
+        lambdaValid=present(b,6)||complete;
         valid=coolantValid&&lambdaValid;
         if(!lambdaValid){mv=0;crossings=0;side=0;lambdaObserved=false;lambdaFault=false;closedLoop=false;return;}
-        mv=unsigned(b.bytes[6])*5;
-        closedLoop=lambdaStateQualified&&b.bytes[10]!=0;
-        lambdaFault=lambdaStateQualified&&b.bytes[9]==0;
+        mv=unsigned(present(b,6)?b.bytes[6]:complete->lambda_voltage)*5;
+        closedLoop=lambdaStateQualified&&loop!=0;
+        lambdaFault=lambdaStateQualified&&lambdaStatus==0;
         // Count actual voltage transitions for every received ordinary sample.
         // Qualification controls only the diagnostic conclusion, not observation.
         if(lambdaStateQualified&&(lambdaFault||!closedLoop)){crossings=0;side=0;lambdaObserved=false;return;}

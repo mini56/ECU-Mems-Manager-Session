@@ -31,14 +31,16 @@ inline CorrectionReading correctionReading(const Mems16Na::SessionEvidence &s,bo
     if(!Mems217::present(b,offset)){
         const auto &packet=s.extended7d();
         b={packet.data(),packet.size()};
-        if(!Mems217::present(b,offset))return received>=0&&received<=255?
-            CorrectionReading{CorrectionKind::Unqualified,received}:CorrectionReading{CorrectionKind::Missing,0};
-        return {CorrectionKind::Unqualified,int(b.bytes[offset])};
+        if(!Mems217::present(b,offset)&&
+           (received<0||received>255||s.partialPair()))
+            return {CorrectionKind::Missing,0};
     }
-    const unsigned raw=b.bytes[offset];
+    const unsigned raw=Mems217::present(b,offset)?b.bytes[offset]:unsigned(received);
     if(lambda&&s.identifiedProfile()&&s.identifiedProfile()->alternateTransmission)
         return {CorrectionKind::Unqualified,int(raw)};
-    if(lambda?lambdaQualified(s):injectionAvailable(s))
+    // The existing conversion applies to the received octet, regardless
+    // of whether the optional wire trace is available.
+    if(lambda?Mems217::injectionProfile(s):Mems217::injectionConversionProfile(s))
         return {CorrectionKind::Qualified,lambda?int(raw)-100:Mems217::injectionUs(raw)};
     return {CorrectionKind::Historical,int(raw)-(lambda?100:128)};
 }

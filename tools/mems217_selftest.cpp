@@ -61,6 +61,12 @@ int main(){
     b19[6]=160;anonymous.setExtended7d(b19);o.sample(anonymous);
     assert(o.crossings>=2&&o.lambdaObserved&&!o.lambdaStateQualified);
     anonymous.discardPair();o.sample(anonymous);assert(!o.valid);
+    mems_data complete{};complete.engine_rpm=900;complete.coolant_temp=80;complete.lambda_voltage=20;
+    o.sample(anonymous,&complete);assert(o.valid&&o.mv==100&&!o.lambdaStateQualified);
+    complete.lambda_voltage=160;complete.coolant_temp=84;o.sample(anonymous,&complete);
+    complete.lambda_voltage=20;o.sample(anonymous,&complete);
+    assert(o.lambdaObserved&&o.coolantObserved&&o.crossings==2);
+    complete.engine_rpm=0;o.sample(anonymous,&complete);assert(!o.valid);
     EcuReconnectPolicy p;using O=EcuReconnectPolicy::Outcome;
     assert(p.startManual()&&p.established());assert(p.cancel());assert(p.closed()==O::None&&p.startManual());
     assert(p.established()&&p.lost()&&p.closed()==O::Retry);

@@ -162,13 +162,13 @@ void DiagnosticPanel::updateData(const mems_data *data,const Mems16Na::SessionEv
     const bool identityChanged=na
         ? m_naEvidence.firmwareName()!=na->firmwareName() || m_naEvidence.identity()!=na->identity()
         : !m_naEvidence.firmwareName().empty();
-    if(!na || identityChanged){
+    if(identityChanged){
         m_passive.reset();m_sensorObservation.reset();resetReceivedSensors();resetCoolantTest();
     }
     if(na)m_naEvidence=*na;
     else m_naEvidence.reset();
-    m_passive.sample(m_naEvidence);
-    m_sensorObservation.observe(Mems222::sample(m_naEvidence));
+    m_passive.sample(m_naEvidence,data);
+    m_sensorObservation.observe(Mems222::sample(m_naEvidence,data));
     // These are received fields of the complete DLL sample, not new physical conversions.
     const int received[]={data->lambda_voltage,data->coolant_temp,data->intake_air_temp,
         data->throttle_pot,data->idle_switch,data->map_kpa};
