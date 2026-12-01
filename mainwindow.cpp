@@ -1573,7 +1573,7 @@ void MainWindow::onDataReady()
     if(MemsPartial::zeroLamp(b,6)==Lamp::On)emit LambdaMinOnce();
     if(MemsPartial::recordedIacMinimum(a,naEvidence.identifiedProfile()!=nullptr))emit IACMinOnce();
     m_ui->m_throttle_pos->setProperty("session220Unavailable",false);
-    m_ui->m_throttle_pos->setValue(round(a[9]/2));
+    m_ui->m_throttle_pos->setValue(round(Mems219::throttleVoltagePercent(a[9],naEvidence.identifiedProfile()!=nullptr)));
     if(a.size()>18){
       const int iac=qMin(int(a[18]),IAC_MAXIMUM);
       const double percent=100.0*iac/IAC_MAXIMUM;
@@ -1644,6 +1644,7 @@ void MainWindow::onDataReady()
     labelValue(m_ui->r_80_08,"battery_v",QStringLiteral(" V"),1);
     labelValue(m_ui->r_80_16,"ignition_advance_deg",QStringLiteral(" °"),1);
     labelValue(m_ui->r_7D_02,"throttle_deg",QStringLiteral(" °"),1);
+    if(MemsPartial::present(a,9))m_ui->r_80_09->setText(QString::number(Mems219::throttleVoltage(a[9],naEvidence.identifiedProfile()!=nullptr),'f',2)+QStringLiteral(" V"));
     labelValue(m_ui->r_7D_12,"ignition_adjustment_deg",QStringLiteral(" °"),1);
     labelValue(m_ui->r_7D_06,"lambda_mv",QStringLiteral(" mV"),0);
     labelValue(m_ui->r_80_12,"idle_steps",QStringLiteral(" ")+I18n::text(29065),0);
@@ -1652,7 +1653,9 @@ void MainWindow::onDataReady()
     if(testAllowed!=m_actuatorTestsEnabled)setActuatorTestsEnabled(testAllowed);
     if(!testAllowed)setActuatorsOffEnabled(false);
     setAdjustmentsEnabled(true);
-    m_summaryTab->update2JData(values,family);
+    auto summaryValues=values;
+    if(MemsPartial::present(a,9))summaryValues.insert(QStringLiteral("throttle_voltage_v"),Mems219::throttleVoltage(a[9],naEvidence.identifiedProfile()!=nullptr));
+    m_summaryTab->update2JData(summaryValues,family);
     if(m_diagnosticPanel)m_diagnosticPanel->update2JData(values,values.value(QStringLiteral("_confirmed_faults")).toStringList(),family);
     IaMemsService::instance()->setStructuredDiagnostic(family,values,m_diagnosticPanel?m_diagnosticPanel->structuredDiagnosticReport():QString());
     completeRawCalculatedRows(m_ui->HF_table,m_naExtraValues,false,{b.data(),b.size()});
@@ -1841,7 +1844,7 @@ void MainWindow::onDataReady()
  m_ui->e_ignition_advance->setValue(ignitionAdvanceDeg);
  m_ui->e_short_term_fuel_trim->setValue(lambdaAvailable?lambdaReading.value:0);
  m_ui->e_lambda->setValue(data->lambda_voltage * 5);
- m_ui->m_throttle_pos->setValue(round(data->throttle_pot / 2));
+ m_ui->m_throttle_pos->setValue(round(Mems219::throttleVoltagePercent(data->throttle_pot,naIdentified)));
  m_ui->m_idle_position->setValue(round((float)corrected_iac / (float)IAC_MAXIMUM * 100));
  m_ui->m_battery->setValue(data->battery_voltage / 10.0);
  m_ui->m_mapGauge->setValue(data->map_kpa);
@@ -2176,7 +2179,7 @@ void MainWindow::onDataReady()
  m_ui->m_80_08->setText(QString::number(data->battery_voltage));
  m_ui->r_80_08->setText(QString::number(data->battery_voltage / 10.0) + " V");
  m_ui->m_80_09->setText(QString::number(data->throttle_pot));
- m_ui->r_80_09->setText(QString::number(data->throttle_pot * 0.02) + " V");
+ m_ui->r_80_09->setText(QString::number(Mems219::throttleVoltage(data->throttle_pot,naIdentified),'f',2) + " V");
  m_ui->m_80_0A->setText(QString::number(data->idle_switch));
   if ((data->idle_switch)!= 0)
     {m_ui->r_80_0A->setText(I18n::text(7036) /* EN: Off */);}

@@ -368,7 +368,7 @@ void SummaryTab::updateData(mems_data *data,const Mems16Na::SessionEvidence *na)
 
   setValue(m_rowThrottlePot,
            QString::number(data->throttle_pot),
-           QString::number(data->throttle_pot * 0.02, 'f', 2) + " V");
+           QString::number(Mems219::throttleVoltage(data->throttle_pot,na&&na->identifiedProfile()), 'f', 2) + " V");
 
   setValue(m_rowIdleSwitch,
            QString::number(data->idle_switch),
@@ -631,7 +631,8 @@ void SummaryTab::update2JData(const QVariantMap &values, const QString &family)
     else if(rawOnly)
     {
       const QString raw=values.value(key).toString();
-      setValue(globalRow,raw,QStringLiteral("--"));
+      const QString interpreted=key==QStringLiteral("throttle_pot_raw")&&values.contains(QStringLiteral("throttle_voltage_v"))?QString::number(values.value(QStringLiteral("throttle_voltage_v")).toDouble(),'f',2)+QStringLiteral(" V"):QStringLiteral("--");
+      setValue(globalRow,raw,interpreted);
       table->item(row,2)->setToolTip(raw);
     }
     else

@@ -9,6 +9,8 @@ inline unsigned lambdaMv(unsigned raw){return raw*5u;}
 inline double coilMs(unsigned raw){return raw*0.002;}
 inline double ignitionAdjustmentDeg(unsigned raw){return (int(raw)-48)*0.5;}
 inline double legacyThrottleDeg(unsigned raw){return raw*0.6;}
+inline double throttleVoltage(unsigned raw,bool na){return na?raw*5.0/255.0:raw*0.02;}
+inline double throttleVoltagePercent(unsigned raw,bool na){const double v=throttleVoltage(raw,na);return v>=5.0?100.0:v*20.0;}
 inline bool temperatureAvailable(unsigned raw){return raw>0&&raw<250;}
 inline bool lambdaQualified(const Mems16Na::SessionEvidence &s){
     return Mems217::injectionProfile(s)&&(!s.identifiedProfile()||!s.identifiedProfile()->alternateTransmission)
