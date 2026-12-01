@@ -25,6 +25,22 @@ int main(int argc,char **argv)
               "truncated reply rejected");
     ok&=check(!unpack(QByteArray::fromHex("000000ff"),&payload),
               "absurd frame length rejected");
+    for(int n=1;n<=255;++n){
+        const QByteArray source(n,char(0x61));
+        const auto packet=frame(source);
+        ok&=check(packet.size()==n+5&&unpack(packet,&payload)&&payload==source,"all valid unsigned payload lengths");
+    }
+    ok&=check(frame(QByteArray(256,char(0))).isEmpty(),"length overflow rejected");
+    QVariantMap partial;
+    ok&=check(decodeMeasurement(0x00,QByteArray::fromHex("61000b72"),&partial)&&
+        partial.value("coolant_c").toDouble()==20&&!partial.contains("oil_c")&&!partial.contains("intake_c"),"partial temperature block");
+    ok&=check(decodeMeasurement(0x06,QByteArray::fromHex("61062710000000001388"),&partial)&&
+        partial.value("map_kpa").toDouble()==100&&partial.value("throttle_mv").toInt()==5000&&!partial.contains("rpm"),"partial MAP/TPS block");
+    ok&=check(decodeMeasurement(0x0A,QByteArray::fromHex("610a2710"),&partial)&&
+        partial.value("lambda_feedback_percent").toDouble()==100&&!partial.contains("lambda_mv"),"partial lambda block");
+    ok&=check(decodeMeasurement(0x0B,QByteArray::fromHex("610b00fa"),&partial)&&
+        partial.value("coil1_us").toInt()==250&&!partial.contains("coil2_us"),"partial coil block");
+    ok&=check(!decodeMeasurement(0x06,QByteArray::fromHex("610627"),&partial),"incomplete word never decoded");
     QVariantMap values;
     ok&=check(decodeMeasurement(0x00,QByteArray::fromHex("61000b7200000b7200000b72"),&values)
               && values.value("coolant_c").toDouble()==20 &&
@@ -46,8 +62,15 @@ int main(int argc,char **argv)
     ok&=check(decodeMeasurement(0x21,QByteArray::fromHex("6121ffff"),&values)
               && values.value("rpm_deviation_raw").toInt()==65535,
               "unknown sign preserves raw RPM deviation");
-    ok&=check(!decodeMeasurement(0x06,QByteArray::fromHex("61062710"),&values),
-              "short measurement rejected");
+    // A shorter block refreshes MAP only, not the previously received TPS/RPM.
+    auto stamps=values.value("_received_at").toMap();
+    stamps.insert("rpm",12345);stamps.insert("throttle_mv",12345);
+    values.insert("_received_at",stamps);
+    ok&=check(decodeMeasurement(0x06,QByteArray::fromHex("61061388"),&values)&&
+        values.value("map_kpa").toDouble()==50&&values.value("rpm").toInt()==3000&&
+        values.value("_received_at").toMap().value("rpm").toLongLong()==12345&&
+        values.value("_received_at").toMap().value("throttle_mv").toLongLong()==12345,
+        "short MAP refresh does not refresh absent fields");
     QStringList faults=decodeFaults(QByteArray::fromHex("5800123261011820"));
     ok&=check(faults.size()==2 && faults[0].contains("1232") &&
               faults[1].contains("0118"),"MEMS3 16-bit DTC codes and state");

@@ -47,8 +47,7 @@ void initializeOverviewLive(MainWindow *window)
         const auto family=mems->ecuFamily();
         if(family==MemsEcuFamily::Mems2J||family==MemsEcuFamily::Mems3){
             const auto values=mems->mems2jValues();
-            const bool available=family==MemsEcuFamily::Mems3&&
-                MemsStructuredSample::fieldFresh(values,QStringLiteral("coil1_us"),QDateTime::currentMSecsSinceEpoch());
+            const bool available=MemsStructuredSample::fieldFresh(values,QStringLiteral("coil1_us"),QDateTime::currentMSecsSinceEpoch());
             dwellSource->setProperty("session220Unavailable",!available);
             dwellSource->setProperty("sessionGaugeTitle",available?I18n::text(29153):QString());
             dwellSource->setProperty("value",available?QVariant(values.value(QStringLiteral("coil1_us")).toDouble()/1000.0):QVariant());

@@ -733,9 +733,9 @@ void DiagnosticPanel::rebuildNa(const mems_data &d)
     // updateData() already received a complete current DLL sample.
     // Missing auxiliary packet capture must not hide these measurements.
     const auto m=receivedMeasurements(m_naEvidence,&d);
-    // An unexpected length limits the qualified conclusions, not independent
-    // measurements already received in a complete legacy sample.
-    if(!m_naEvidence.qualifiedPair())incomplete=true;
+    // The complete current sample supplies the independent fields. Missing
+    // auxiliary trace alone does not make the diagnostic incomplete; the
+    // per-field and per-DTC checks determine that below.
     // Retain the existing independent consistency checks. No threshold from
     // the old dimensionless correction or the old idle-error formula is reused.
     const double battery=d.battery_voltage/10.0;

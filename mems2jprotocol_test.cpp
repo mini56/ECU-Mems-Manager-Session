@@ -23,6 +23,23 @@ int main(int argc, char **argv)
     ok &= require(!unpack(QByteArray::fromHex("0461090b"),&reply),"truncated frame");
     ok &= require(unpack(QByteArray::fromHex("037f2131d4"),&reply) &&
                   reply==QByteArray::fromHex("7f2131"),"negative response");
+    for(int n=1;n<=255;++n){
+        const QByteArray source(n,char(0x61));
+        const auto packet=frame(source);
+        ok &= require(packet.size()==n+2&&unpack(packet,&reply)&&reply==source,"all valid unsigned payload lengths");
+    }
+    ok &= require(frame(QByteArray(256,char(0))).isEmpty(),"length overflow rejected");
+    QVariantMap partial;
+    ok &= require(decodeMeasurement(0x0A,QByteArray::fromHex("610a2710"),&partial)&&
+        partial.value("lambda_feedback_percent").toDouble()==100&&!partial.contains("lambda_o2_raw"),"partial lambda block");
+    ok &= require(decodeMeasurement(0x0B,QByteArray::fromHex("610bfa"),&partial)&&
+        partial.value("coil1_raw").toInt()==250&&!partial.contains("coil2_raw"),"partial coil block");
+    ok &= require(decodeMeasurement(0x0C,QByteArray::fromHex("610c0102"),&partial)&&
+        partial.value("injector1_raw").toInt()==1&&partial.value("injector2_raw").toInt()==2&&
+        !partial.contains("injector3_raw")&&!partial.contains("injector4_raw"),"partial injector block");
+    ok &= require(decodeMeasurement(0x3A,QByteArray::fromHex("613a0064"),&partial)&&
+        partial.value("idle_offset_raw10").toDouble()==10&&!partial.contains("idle_target_rpm"),"partial idle block");
+    ok &= require(!decodeMeasurement(0x0A,QByteArray::fromHex("610a27"),&partial),"incomplete word never decoded");
     QVariantMap v;
     ok &= require(decodeMeasurement(0x09,QByteArray::fromHex("61090bb8"),&v) &&
                   v.value("rpm").toDouble()==3000.0,"RPM 3000");

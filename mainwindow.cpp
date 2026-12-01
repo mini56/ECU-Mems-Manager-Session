@@ -1772,7 +1772,7 @@ void MainWindow::onDataReady()
   m_ui->m_short_term_correction->setProperty("session219Unit",MemsCorrection::unit(lambdaReading,true));
   m_ui->m_waterTempGauge->setProperty("session220Unavailable",!measurementValid||!Mems219::temperatureAvailable(data->coolant_temp));
   m_ui->m_airTempGauge->setProperty("session220Unavailable",!measurementValid||!Mems219::temperatureAvailable(data->intake_air_temp));
-  const auto naMeasurements=naEvidence.measurements();
+  const auto naMeasurements=Mems16Na::receivedMeasurements(naEvidence,data);
   const auto settingsFrame80=Mems217::frame80(naEvidence);
   const auto settingsFrame7d=Mems217::frame7d(naEvidence);
   using SettingsLamp=MemsPartial::Lamp;

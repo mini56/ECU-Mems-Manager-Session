@@ -23,7 +23,8 @@ inline quint16 word(const QByteArray &data, int index)
 // The header identifies requests; ECU responses may have a different header.
 inline QByteArray frame(const QByteArray &payload)
 {
-    if (payload.isEmpty() || payload.size()>96) return QByteArray();
+    // The protocol carries an unsigned one-byte payload length.
+    if (payload.isEmpty() || payload.size()>255) return QByteArray();
     QByteArray result=QByteArray::fromHex("b813f7");
     result.append(char(payload.size()));
     result.append(payload);
@@ -36,7 +37,7 @@ inline bool unpack(const QByteArray &packet, QByteArray *payload)
 {
     if (packet.size()<6) return false;
     const int count=byte(packet,3);
-    if (count<1 || count>96 || packet.size()!=count+5) return false;
+    if (count<1 || packet.size()!=count+5) return false;
     quint8 checksum=0;
     for (char value:packet) checksum ^= quint8(static_cast<unsigned char>(value));
     if (checksum!=0) return false;
@@ -57,25 +58,26 @@ inline bool decodeMeasurement(quint8 id, const QByteArray &p, QVariantMap *value
     switch(id)
     {
     case 0x00:
-        if (p.size()<12) return false;
+        if (p.size()<4) return false;
         set("coolant_c",(double(word(p,2))-2730.0)/10.0,word(p,2));
-        set("oil_c",(double(word(p,6))-2730.0)/10.0,word(p,6));
-        set("intake_c",(double(word(p,10))-2730.0)/10.0,word(p,10));
+        if(p.size()>=8)set("oil_c",(double(word(p,6))-2730.0)/10.0,word(p,6));
+        if(p.size()>=12)set("intake_c",(double(word(p,10))-2730.0)/10.0,word(p,10));
         break;
     case 0x06:
-        if (p.size()<12) return false;
+        if (p.size()<4) return false;
         set("map_kpa",double(word(p,2))/100.0,word(p,2));
-        set("throttle_mv",word(p,8),word(p,8)); // Millivolts per archived source.
-        set("rpm",word(p,10),word(p,10));
+        if(p.size()>=10)set("throttle_mv",word(p,8),word(p,8)); // Millivolts per archived source.
+        if(p.size()>=12)set("rpm",word(p,10),word(p,10));
         break;
     case 0x0A:
-        if (p.size()<6) return false;
+        if (p.size()<4) return false;
         set("lambda_feedback_percent",double(word(p,2))/100.0,word(p,2));
-        set("lambda_mv",word(p,4),word(p,4));
+        if(p.size()>=6)set("lambda_mv",word(p,4),word(p,4));
         break;
     case 0x0B:
-        if (p.size()<6) return false;
-        set("coil1_us",word(p,2),word(p,2)); set("coil2_us",word(p,4),word(p,4));
+        if (p.size()<4) return false;
+        set("coil1_us",word(p,2),word(p,2));
+        if(p.size()>=6)set("coil2_us",word(p,4),word(p,4));
         break;
     case 0x21:
         if (p.size()<4) return false;
@@ -198,7 +200,12 @@ public:
                 Mems2JProtocol::noteFaultReadSuccess(&m_values,reply,
                     reply.size()>=2&&(reply.size()-2)%3==0);
                 m_faults=decodeFaults(reply);++good;
-            } else if(decodeMeasurement(id,reply,&m_values)) ++good;
+            } else {
+                // A positive reply remains communication evidence even if
+                // this block has no complete documented measurement.
+                decodeMeasurement(id,reply,&m_values);
+                ++good;
+            }
         }
         return good>0;
     }
@@ -272,7 +279,7 @@ private:
                     break; // Fragmented local echo.
                 if(m_receive.size()<5)break;
                 const int count=byte(m_receive,3);
-                if(count<1 || count>96){m_receive.remove(0,1);continue;}
+                if(count<1){m_receive.remove(0,1);continue;}
                 if(m_receive.size()<count+5)break;
                 const QByteArray packet=m_receive.left(count+5);
                 QByteArray payload;

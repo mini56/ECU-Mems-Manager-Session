@@ -27,7 +27,8 @@ inline quint16 u16(const QByteArray &s, int i)
 }
 inline QByteArray frame(const QByteArray &payload)
 {
-    if (payload.isEmpty() || payload.size() > 96)
+    // The protocol carries an unsigned one-byte payload length.
+    if (payload.isEmpty() || payload.size() > 255)
         return QByteArray();
     QByteArray result;
     result.append(char(payload.size()));
@@ -43,7 +44,7 @@ inline bool unpack(const QByteArray &packet, QByteArray *payload)
     if (packet.size() < 3)
         return false;
     const int size = byte(packet, 0);
-    if (size < 1 || size > 96 || packet.size() != size + 2)
+    if (size < 1 || packet.size() != size + 2)
         return false;
     unsigned int checksum = 0;
     for (int i = 0; i <= size; ++i)
@@ -184,17 +185,18 @@ inline bool decodeMeasurement(quint8 id, const QByteArray &p, QVariantMap *out)
     case 0x08: if (p.size()<4) return false; set("throttle_deg",u16(p,2)/100.0,u16(p,2)); return true;
     case 0x09: if (p.size()<4) return false; set("rpm",u16(p,2),u16(p,2)); return true;
     case 0x0A:
-        if (p.size()<6) return false;
+        if (p.size()<4) return false;
         set("lambda_feedback_percent",u16(p,2)/100.0,u16(p,2));
-        set("lambda_o2_raw",u16(p,4),u16(p,4)); // source Go: unit not independently established
+        if(p.size()>=6)set("lambda_o2_raw",u16(p,4),u16(p,4)); // source Go: unit not independently established
         return true;
     case 0x0B:
-        if (p.size()<4) return false;
-        set("coil1_raw",byte(p,2),byte(p,2)); set("coil2_raw",byte(p,3),byte(p,3));
+        if (p.size()<3) return false;
+        set("coil1_raw",byte(p,2),byte(p,2));
+        if(p.size()>=4)set("coil2_raw",byte(p,3),byte(p,3));
         return true;
     case 0x0C:
-        if (p.size()<6) return false;
-        for(int i=0;i<4;++i){
+        if (p.size()<3) return false;
+        for(int i=0;i<4&&i+2<p.size();++i){
             const QString key=QStringLiteral("injector%1_raw").arg(i+1);
             out->insert(key,int(byte(p,i+2)));
             QVariantMap raw=out->value(QStringLiteral("_received")).toMap();
@@ -224,9 +226,9 @@ inline bool decodeMeasurement(quint8 id, const QByteArray &p, QVariantMap *out)
         return true;
     case 0x25: if (p.size()<4) return false; set("cam_raw",u16(p,2),u16(p,2)); return true;
     case 0x3A:
-        if (p.size()<6) return false;
+        if (p.size()<4) return false;
         set("idle_offset_raw10",u16(p,2)/10.0,u16(p,2));
-        set("idle_target_rpm",u16(p,4),u16(p,4));
+        if(p.size()>=6)set("idle_target_rpm",u16(p,4),u16(p,4));
         return true;
     default:
         return false;
@@ -319,8 +321,13 @@ public:
                 m_faults=decodeFaults(reply);
                 ++good;
             }
-            else if (decodeMeasurement(id,reply,&m_values))
+            else {
+                // A positive, framed response proves communication even if
+                // this variant has no complete documented field in the block.
+                // Only fields actually decoded receive measurement timestamps.
+                decodeMeasurement(id,reply,&m_values);
                 ++good;
+            }
         }
         return good>0;
     }
@@ -406,7 +413,7 @@ private:
                 if (!m_lastSent.isEmpty() && m_lastSent.startsWith(m_receive))
                     break;
                 const int n=byte(m_receive,0);
-                if (n<1 || n>96) { m_receive.remove(0,1); continue; }
+                if (n<1) { m_receive.remove(0,1); continue; }
                 if (m_receive.size()<n+2) break;
                 const QByteArray candidate=m_receive.left(n+2);
                 QByteArray payload;

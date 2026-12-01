@@ -1018,6 +1018,7 @@ void updateDtcGroupErrors(QMainWindow *window,bool connected,const Mems16Na::Ses
             const auto &packet=group<2?evidence->extended80():evidence->extended7d();
             const unsigned offset=group<2?13+group:MemsExtendedDtc::offset(int(group));
             if(MemsPartial::present(packet,offset))raw=packet[offset];
+            else if(!evidence->partialPair()&&rawLegacy[group]>=0&&rawLegacy[group]<=255)raw=rawLegacy[group];
             const auto g=static_cast<Mems16Na::Group>(group);
             if(evidence->identifiedProfile()){
                 auto d=evidence->dtc(g);

@@ -13,3 +13,7 @@ Révision de base : 5966445014002049eba21d22ac853881eef58f08. AGENTS.md : suppri
 | injectionramtest.cpp / phase 1 | Régime de 500–1500 tr/min | Condition de mesure au ralenti, pas une limite constructeur de sécurité prouvée. A auditer, ne pas présenter comme protection matérielle démontrée. |
 
 Les listes de décodage de mems219_units.h, mems220_measurements.h et memsextendeddtc.h ne constituent pas une protection matérielle ; il faut établir les correspondances physiques des champs variant réellement selon ROM, sans bloquer la réception ou le traitement des champs communs. Les conditions non examinées et les variantes non vérifiées ne sont pas certifiées. Aucune commande, DLL, présentation ou configuration de CI modifiée par cet inventaire. Aucun test compilé ou matériel exécuté.
+
+### Contrôles de réception structurée conservés
+
+mems2jprotocol.h et mems3protocol.h : longueur annoncée exacte, somme de contrôle / XOR, préfixe de réponse et écho, délai maximal et annulation. Le plafond 96 n'était pas requis par le format d'un octet ; il est remplacé par la capacité 255. Les positions des champs ne changent pas. Une réponse positive n'établit aucune nouvelle mesure si les octets nécessaires sont absents. Aucune nouvelle commande ECU ni modification de DLL.
