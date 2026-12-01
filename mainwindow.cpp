@@ -1722,9 +1722,10 @@ void MainWindow::onDataReady()
     m_prevFaultMaskValid=false;
     m_naFaultHistoryIdentity=naIdentity;
   }
-  // The complete legacy sample is available here; an independently valid raw
-  // pair must not be rejected solely because its length differs from the profile.
-  const bool measurementValid=!naIdentified||naEvidence.rawPairValid();
+  // A complete current sample has already passed getData() and the partial
+  // frame branch above. Its ordinary measurements do not depend on D1,
+  // profile recognition or an additional raw-frame capture.
+  const bool measurementValid=data!=nullptr;
   // Restore the ordinary-family gauge paths on return from a structured session.
   for(QObject *g:{static_cast<QObject*>(m_ui->m_throttle_pos),static_cast<QObject*>(m_ui->m_idle_position),
                   static_cast<QObject*>(m_ui->e_idle_error)}){
