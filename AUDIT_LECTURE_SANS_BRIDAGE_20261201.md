@@ -17,3 +17,7 @@ Vérification statique : ecupages.cpp:1219 appelle instrumentSupported, non inst
 ### Profil générique et journal ordinaire enrichi
 
 Le profil générique est un mode de lecture distinct du profil spécialisé NA. Un désaccord PETA empêche uniquement l'attribution d'une cartographie spécialisée. Les noms ASCII imprimables (minuscules, espaces, ponctuation) sont conservés sans normalisation. Les tailles 15–255 (80) et 14–255 (7D) étaient déjà acceptées ; 28/32 ne qualifie que le décodeur NA. Le DTC non qualifié à zéro ne doit pas produire automatiquement une conclusion « aucun défaut ». Le journal enrichi V3 des sessions ordinaires 1.3/1.6/1.9 sans profil NA conserve les champs V2 et les canaux numériques historiques. Les fichiers V2 et les journaux antérieurs restent lisibles ; les sessions structurées et partielles gardent leur chemin existant. Tests sources ajoutés, non exécutés. Les conversions ROM spécifiques et commandes matérielles ne sont pas généralisées sans preuve.
+
+### Contexte IA ordinaire
+
+Le chemin ordinaire de capture IA transmet également les champs bruts enrichis, la disponibilité des DTC et les conversions communes de correction de ralenti et tension lambda. Il conserve les valeurs historiques déjà présentes et ne force pas l'identification NA. Vérifications de source : cas anonyme, préservation d'une valeur existante, absence de conclusion DTC/injection inventée. Tests ajoutés, non exécutés. Ce correctif concerne les données transmises au moteur ; il ne valide pas toutes les réponses du service IA.

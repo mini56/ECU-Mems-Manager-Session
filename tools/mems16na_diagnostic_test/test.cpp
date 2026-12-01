@@ -110,6 +110,15 @@ int main(int argc,char **argv) {
     const auto unknownDll=IaMemsNa::observation(Mems16Na::SessionEvidence{},d,1002);
     CHECK(unknownDll.values.value(QStringLiteral("na_dtc2_raw"))==64);
     CHECK(!unknownDll.values.contains(QStringLiteral("na_dtc2_fault")));
+    ExpertObservation ordinary;ordinary.timestampMs=1002;
+    ordinary.values.insert(QStringLiteral("lambda_mv"),123.0);
+    IaMemsNa::appendOrdinaryReceivedEvidence(ordinary,SessionEvidence{},d);
+    CHECK(ordinary.values.value(QStringLiteral("lambda_mv"))==123.0);
+    CHECK(ordinary.values.contains(QStringLiteral("idle_signed_rpm")));
+    CHECK(ordinary.values.value(QStringLiteral("na_dtc2_raw"))==64);
+    CHECK(!ordinary.values.contains(QStringLiteral("na_dtc2_fault")));
+    CHECK(!ordinary.values.contains(QStringLiteral("coolant_c")));
+    CHECK(!ordinary.values.contains(QStringLiteral("injection_time_us")));
     CHECK(IaMemsNa::dtcAnswer(4,na,false).contains(I18n::text(29001)));
     CHECK(IaMemsNa::dtcAnswer(2,na,false).contains(I18n::text(29019)));
     CHECK(IaMemsNa::requestedDtc(QStringLiteral("DTC 4"))==4);

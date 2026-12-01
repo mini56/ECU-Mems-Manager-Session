@@ -67,6 +67,20 @@ inline ExpertObservation observation(const Mems16Na::SessionEvidence &na,
     }
     return out;
 }
+// The ordinary diagnostic engine keeps its existing inputs. Append the
+// additional actual bytes and independently qualified readings from the
+// shared decoder, without replacing an existing historical value or routing
+// an ordinary ECU through the specialised NA diagnostic rules.
+inline void appendOrdinaryReceivedEvidence(ExpertObservation &target,const Mems16Na::SessionEvidence &s,const mems_data &data) {
+    if(s.partialPair())return;
+    const auto extra=observation(s,data,target.timestampMs);
+    for(auto it=extra.values.constBegin();it!=extra.values.constEnd();++it){
+        const QString &key=it.key();
+        const bool received=key.endsWith(QStringLiteral("_raw"))||key.startsWith(QStringLiteral("na_"));
+        const bool shared=key==QStringLiteral("idle_signed_rpm")||key==QStringLiteral("lambda_mv");
+        if((received||shared)&&!target.values.contains(key))target.values.insert(key,it.value());
+    }
+}
 inline QString measurementDetails(const Mems16Na::SessionEvidence &na,const mems_data *received=nullptr)
 {
     using namespace Mems16Na;

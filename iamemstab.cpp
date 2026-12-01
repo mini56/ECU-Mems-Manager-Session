@@ -10,6 +10,7 @@
 #include "expert/IaMemsDiagramCatalog.h"
 #include "expert/IaMemsConversationRouting.h"
 #include "expert/IaMemsService.h"
+#include "expert/IaMemsNaContext.h"
 #include "expert/IaMemsDocumentaryPipeline.h"
 #include "database/MemsDocumentaryRepository.h"
 #include "database/MemsDocumentaryPackCatalog.h"
@@ -871,6 +872,7 @@ void IaMemsTab::captureEcuSample()
     }
     observation.values.insert(QStringLiteral("fault_mask"),double(mask));
     observation.values.insert(QStringLiteral("fault_interpretation_complete"),complete?1.0:0.0);
+    IaMemsNa::appendOrdinaryReceivedEvidence(observation,na,*data);
 
      m_service->addObservation(observation);
 }
