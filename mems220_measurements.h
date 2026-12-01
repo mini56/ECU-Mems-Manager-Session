@@ -8,6 +8,21 @@ namespace Mems220 {
 inline bool profile19(const Mems16Na::SessionEvidence &s){
     return Mems217::equivalent19(s);
 }
+// The same already documented physical conversions are used by the
+// ordinary display, enriched journal, replay and expert observation.
+inline void qualifyCommonFields(Mems16Na::Value &hot,Mems16Na::Value &learn,
+                                Mems16Na::Value &idle,Mems16Na::Value &count,
+                                Mems16Na::Value (&refs)[4]){
+    using namespace Mems16Na;
+    auto has=[](const Value &v){return v.availability!=Availability::Missing;};
+    if(has(hot))hot=available(hot.raw,hot.raw);
+    if(has(learn))learn=available(learn.raw,learn.raw*0.1);
+    if(has(idle))idle=available(idle.raw,int(idle.raw)-32768);
+    if(has(count))count=available(count.raw,count.raw);
+    bool repeated=true;
+    for(const auto &v:refs)repeated=repeated&&has(v)&&v.raw==refs[0].raw;
+    if(repeated)for(auto &v:refs)v=available(v.raw,v.raw/256.0);
+}
 struct Measurements {
     bool profile=false, pair=false;
     Mems16Na::Value hotPosition=Mems16Na::missing(), learnVoltage=Mems16Na::missing(),
@@ -59,22 +74,14 @@ inline Measurements decode(const Mems16Na::SessionEvidence &s,const mems_data *c
     if(!m.profile)return m;
     m.pair=Mems217::present(a,27)&&Mems217::present(b,32);
     auto has=[](const Value &v){return v.availability!=Availability::Missing;};
-    if(has(m.hotPosition))m.hotPosition=available(m.hotPosition.raw,m.hotPosition.raw);
-    if(has(m.learnVoltage))m.learnVoltage=available(m.learnVoltage.raw,m.learnVoltage.raw*0.1);
-    if(has(m.idleError))m.idleError=available(m.idleError.raw,int(m.idleError.raw)-32768);
-    if(has(m.throttleReference)&&(Mems217::present(b,30)||complete)){
-        const unsigned ref=m.throttleReference.raw;
-        bool repeated=true;
-        if(Mems217::present(b,30)){
-            for(unsigned i=1;i<4;++i)repeated=repeated&&word(b,23+2*i)==ref;
-        }else{
-            const unsigned refs[]={unsigned(complete->uk13)*256u+complete->uk14,
-                unsigned(complete->uk15)*256u+complete->uk16,unsigned(complete->uk1A)*256u+complete->uk1B};
-            for(unsigned v:refs)repeated=repeated&&v==ref;
-        }
-        if(repeated)m.throttleReference=available(ref,ref/256.0);
+    Value refs[]={m.throttleReference,raw(b,25,true),raw(b,27,true),raw(b,29,true)};
+    if(complete){
+        const unsigned fallback[]={unsigned(complete->uk13)*256u+complete->uk14,
+            unsigned(complete->uk15)*256u+complete->uk16,unsigned(complete->uk1A)*256u+complete->uk1B};
+        for(unsigned i=1;i<4;++i)if(!has(refs[i]))refs[i]=unverified(fallback[i-1]);
     }
-    if(has(m.learnCount))m.learnCount=available(m.learnCount.raw,m.learnCount.raw);
+    qualifyCommonFields(m.hotPosition,m.learnVoltage,m.idleError,m.learnCount,refs);
+    m.throttleReference=refs[0];
     // V1.43 ch137: internal bit states, not physical switch polarity.
     const unsigned dn=m.dn.raw,ac=m.ac.raw,i80=m.ignition80.raw,i7=m.ignition7d.raw,fan=m.fanRequest.raw;
     if(has(m.dn)&&(dn==0||dn==128))m.dn=available(dn,dn!=0);

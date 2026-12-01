@@ -3,10 +3,29 @@
 // The raw member layout follows mems_raw_decode.h. No serial I/O.
 #include "mems16na_session_evidence.h"
 #include "rosco.h"
+#include "mems220_measurements.h"
 namespace Mems16Na {
+// Do not lose a documented ordinary conversion merely because it was
+// implemented in the later 1.9 decoder rather than in the NA catalogue.
+// Fields with different meanings (DN/P-N, ignition polarity) remain raw.
+inline Measurements qualifyReceivedMeasurements(const SessionEvidence &s,Measurements m) {
+    m=qualifyMeasurements(s.identifiedProfile(),m);
+    if(s.identifiedProfile())return m;
+    auto has=[](const Value &v){return v.availability!=Availability::Missing;};
+    if(has(m.lambdaFault)&&m.lambdaFault.raw<=1)m.lambdaFault=available(m.lambdaFault.raw,m.lambdaFault.raw==0);
+    if(has(m.closedLoop)&&Mems217::ordinaryLoopKnown(s,m.closedLoop.raw))
+        m.closedLoop=available(m.closedLoop.raw,m.closedLoop.raw!=0);
+    if(has(m.injectionTime)&&Mems217::injectionConversionProfile(s))
+        m.injectionTime=available(m.injectionTime.raw,Mems217::injectionUs(m.injectionTime.raw));
+    if(Mems220::profile19(s)){
+        Mems220::qualifyCommonFields(m.idleHot,m.learnVoltage,m.idleError,m.learnCount,m.throttleReference);
+        if(has(m.ac)&&m.ac.raw<=1)m.ac=available(m.ac.raw,m.ac.raw==0);
+    }
+    return m;
+}
 inline Measurements receivedMeasurements(const SessionEvidence &s,const mems_data *d) {
     auto m=s.measurements();
-    if(!d||s.partialPair())return m;
+    if(!d||s.partialPair())return qualifyReceivedMeasurements(s,m);
     auto raw=[](Value &v,unsigned r){if(v.availability==Availability::Missing)v=unverified(r);};
     raw(m.ambient,d->ambient_temp);raw(m.fuel,d->fuel_temp);
     raw(m.pn,d->uk1);raw(m.ac,d->park_neutral_switch);
@@ -24,7 +43,7 @@ inline Measurements receivedMeasurements(const SessionEvidence &s,const mems_dat
     if(m.idleSigned.availability==Availability::Missing)m.idleSigned=ordinaryIdleSigned(d->idle_speed_offset);
     if(m.lambdaMv.availability==Availability::Missing)m.lambdaMv=ordinaryLambdaMv(d->lambda_voltage);
     raw(m.lambdaFault,d->lambda_sensor_status);raw(m.closedLoop,d->closed_loop);
-    return qualifyMeasurements(s.identifiedProfile(),m);
+    return qualifyReceivedMeasurements(s,m);
 }
 inline DtcResult receivedDtc(const SessionEvidence &s,Group g,const mems_data *d) {
     const auto result=s.dtc(g);

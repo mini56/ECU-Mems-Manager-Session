@@ -204,7 +204,7 @@ inline Row rowFromRecordedComplete(const SessionEvidence &s,const QString &times
     load("lambda",rm.lambdaMv);
     load("lambda_fault",rm.lambdaFault);
     load("closed_loop",rm.closedLoop);
-    const auto qm=qualifyMeasurements(s.identifiedProfile(),rm);
+    const auto qm=qualifyReceivedMeasurements(s,rm);
     const Value decoded[]={qm.ambient,qm.fuel,qm.pn,qm.ac,qm.idleAmplitude,qm.idleSigned,qm.idleHot,qm.learnVoltage,qm.throttleVoltage,qm.ignitionOff,qm.injectionTime,qm.idleBase,qm.idleError,qm.throttleReference[0],qm.throttleReference[1],qm.throttleReference[2],qm.throttleReference[3],qm.learnCount,qm.throttleAngle,qm.lambdaMv,qm.lambdaFault,qm.closedLoop};
     std::size_t channelCount=0;const auto *channelList=channels(channelCount);
     for(std::size_t i=0;i<channelCount&&i<sizeof(decoded)/sizeof(decoded[0]);++i){

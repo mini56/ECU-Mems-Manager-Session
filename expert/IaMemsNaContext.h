@@ -77,7 +77,16 @@ inline void appendOrdinaryReceivedEvidence(ExpertObservation &target,const Mems1
     for(auto it=extra.values.constBegin();it!=extra.values.constEnd();++it){
         const QString &key=it.key();
         const bool received=key.endsWith(QStringLiteral("_raw"))||key.startsWith(QStringLiteral("na_"));
-        const bool shared=key==QStringLiteral("idle_signed_rpm")||key==QStringLiteral("lambda_mv");
+        // Only keys for which the shared observation actually produced a
+        // physical value can be appended. Preserve the existing engine inputs.
+        const bool shared=key==QStringLiteral("idle_signed_rpm")||key==QStringLiteral("lambda_mv")||
+            key==QStringLiteral("lambda_fault_active")||key==QStringLiteral("closed_loop")||
+            key==QStringLiteral("injection_time_us")||key==QStringLiteral("short_term_trim_pct")||
+            key==QStringLiteral("idle_hot_steps")||key==QStringLiteral("learn_voltage_v")||
+            key==QStringLiteral("idle_error_rpm")||key==QStringLiteral("learn_count")||
+            key==QStringLiteral("ac_active")||key==QStringLiteral("tps_ref1_tps")||
+            key==QStringLiteral("tps_ref2_tps")||key==QStringLiteral("tps_ref3_tps")||
+            key==QStringLiteral("tps_ref4_tps");
         if((received||shared)&&!target.values.contains(key))target.values.insert(key,it.value());
     }
 }

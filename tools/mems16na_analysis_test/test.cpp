@@ -113,12 +113,20 @@ int main(int argc,char **argv) {
     CHECK(ordinaryReplay.numbers.at(genericKeys.indexOf(QStringLiteral("na_dtc1_unknown_bits")))==4);
     const auto ordinary19=identity(QStringLiteral("KBHBG009"),QStringLiteral("90000901"));
     complete.dtc2=4;complete.dtc3=5;complete.dtc4=0;complete.dtc5=6;
+    complete.long_term_fuel_trim=129;complete.uk2=143;complete.idle_hot=32;
+    complete.idle_error2=0x7f;complete.uk10=0xff;complete.uk1C=7;
+    complete.uk11=complete.uk13=complete.uk15=complete.uk1A=42;
+    complete.uk12=complete.uk14=complete.uk16=complete.uk1B=128;
     const auto live19=row(ordinary19,stamp,&complete,true);
     auto col19=[&](const char *name){return genericKeys.indexOf(QString::fromLatin1(name));};
     CHECK(live19.numbers.at(col19("na_dtc2_fault_bits"))==4);
     CHECK(live19.numbers.at(col19("na_dtc3_fault_bits"))==1);
     CHECK(live19.numbers.at(col19("na_dtc3_state_bits"))==4);
     CHECK(live19.numbers.at(col19("na_dtc5_fault_bits"))==6);
+    CHECK(live19.numbers.at(col19("na_injection_time_us_value"))==8);
+    CHECK(live19.numbers.at(col19("na_idle_error_rpm_value"))==-1);
+    CHECK(qAbs(live19.numbers.at(col19("na_learn_voltage_v_value"))-14.3)<1e-9);
+    CHECK(live19.numbers.at(col19("na_tps_ref4_tps_value"))==42.5);
     QStringList stored19;
     for(const auto &f:LogV2::fields(ordinary19,stamp.toStdString(),&complete,true))
         stored19<<QString::fromStdString(f.value);
@@ -126,6 +134,16 @@ int main(int argc,char **argv) {
     CHECK(replay19.numbers.at(col19("na_dtc2_fault_bits"))==4);
     CHECK(replay19.numbers.at(col19("na_dtc3_state_bits"))==4);
     CHECK(replay19.numbers.at(col19("na_dtc5_fault_bits"))==6);
+    CHECK(replay19.numbers.at(col19("na_injection_time_us_value"))==8);
+    CHECK(replay19.numbers.at(col19("na_idle_error_rpm_value"))==-1);
+    CHECK(replay19.numbers.at(col19("na_tps_ref4_tps_value"))==42.5);
+    complete.uk1B=0;
+    CHECK(qIsNaN(row(ordinary19,stamp,&complete,true).numbers.at(col19("na_tps_ref4_tps_value"))));
+    const auto fieldOnly=identity(QStringLiteral("KBHBG010"),QStringLiteral("90001001"));
+    const auto fieldRow=row(fieldOnly,stamp,&complete,true);
+    CHECK(fieldRow.numbers.at(col19("na_injection_time_us_value"))==8);
+    CHECK(qIsNaN(fieldRow.numbers.at(col19("na_idle_error_rpm_value"))));
+    CHECK(qIsNaN(row(SessionEvidence{},stamp,&complete,true).numbers.at(col19("na_injection_time_us_value"))));
     for(const QString &key:k)if(key.startsWith(QStringLiteral("na_")))CHECK(!label(key).isEmpty());
     CHECK(label(QStringLiteral("na_tps_ref4_tps_value")).contains(QStringLiteral("TPS")));
     // A localized label already containing its unit must not duplicate it.
