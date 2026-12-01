@@ -237,9 +237,7 @@ public:
             }
         });
         QObject::connect(m_analysis,&AnalysisTab::liveSourceRequested,m_window,[this](bool injection){
-            // Only a calculation profile validated for this exact firmware may
-            // authorize the address-specific RAM reader. Address correlation
-            // alone is deliberately insufficient.
+            // A correlated address permits raw reading; a separate calculation profile permits conversion.
             if(injection){if(m_ecuConnected&&m_hasKnownInjectionMap&&m_haveDiagnosticSample)startMappedInjection(m_mems,m_firmware);}else stopMappedInjectionDirect(m_mems);
         });
         QObject::connect(m_tabs,&QTabWidget::currentChanged,m_window,[this](int index){onTabChanged(index);});
@@ -261,10 +259,12 @@ private:
         }
         m_firmware=next;
         InjectionCalculationProfile profile;
-        m_hasKnownInjectionMap=validatedInjectionProfileForFirmware(m_firmware,&profile);
+        const bool calculationKnown=validatedInjectionProfileForFirmware(m_firmware,&profile);
+        InjectionRamMap rawMap{0,0,0};
+        m_hasKnownInjectionMap=calculationKnown||injectionRamMapForFirmware(m_firmware,&rawMap);
         if(m_hasKnownInjectionMap){
-            m_map=profile.map;
-            const InjectionRamMap &map=profile.map;
+            m_map=calculationKnown?profile.map:rawMap;
+            const InjectionRamMap &map=m_map;
             m_dashboard->setMapping(m_firmware,true,m_ecuConnected,map.baseAddress,map.transientSourceAddress,map.transientCounterAddress);
             m_analysis->setInjectionRamReadAvailable(m_ecuConnected,QString());
             // Identification alone is not a validated diagnostic acquisition.

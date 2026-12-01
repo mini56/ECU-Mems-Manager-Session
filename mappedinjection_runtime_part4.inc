@@ -10,12 +10,12 @@
         (rpmEvidence.partialPair()&&partialValues.contains(QStringLiteral("rpm")));
     bool engineRunning=normalData?normalData->engine_rpm>0:
         (rpmEvidence.partialPair()&&partialValues.contains(QStringLiteral("rpm"))&&partialValues.value(QStringLiteral("rpm")).toDouble()>0);
-    // Safety check for the address-specific Injection RAM reader only.
-    // A correlated RAM address is not sufficient: the calculation semantics
-    // and scaling for this exact firmware must also have been validated.
+    // Resolve addresses independently of conversion semantics.
     InjectionCalculationProfile profile;
-    if(!validatedInjectionProfileForFirmware(firmwareIdentifier,&profile)){onMappedInjectionRequestState(false);return;}
-    const InjectionRamMap &map=profile.map;
+    const bool calculationKnown=validatedInjectionProfileForFirmware(firmwareIdentifier,&profile);
+    InjectionRamMap rawMap{0,0,0};
+    if(!calculationKnown&&!injectionRamMapForFirmware(firmwareIdentifier,&rawMap)){onMappedInjectionRequestState(false);return;}
+    const InjectionRamMap &map=calculationKnown?profile.map:rawMap;
     const QString firmwareId=firmwareIdentifier.trimmed().toUpper();
     const QString sessionFirmware=QString::fromStdString(m_naSession.firmwareName()).trimmed().toUpper();
     const quint16 rpmAddress=InjectionMode4Rpm::address(family,firmwareId.toLatin1().constData(),
@@ -82,7 +82,14 @@
         const auto ensureBlock=[&](quint8 block)->bool{if(selected==block)return true;if(!selectMode4Block(transport,block)){blockSelectionFailed=true;return false;}selected=block;return true;};
         bool sampleOk=true;
         bool transientActive=false,stateKnown=false;
-        if(mems13ConditionalRead)
+        if(!calculationKnown)
+        {
+            // Correlated addresses are readable without assuming a calculation or counter policy.
+            if(map.transientCounterAddress)sampleOk=ensureBlock(quint8(map.transientCounterAddress>>8))&&readMappedByteInBlock(transport,map.transientCounterAddress,selected,&counter);
+            stateRaw=counter;
+            if(sampleOk&&map.transientSourceAddress)sampleOk=ensureBlock(quint8(map.transientSourceAddress>>8))&&readMappedWordInBlock(transport,map.transientSourceAddress,selected,&transientRaw);
+        }
+        else if(mems13ConditionalRead)
         {
             // KBE6R003/MGE7R002 only: the firmware tests the complete 16-bit
             // state word at 0x0078 against 0x8000 before applying the biased
@@ -124,6 +131,11 @@
         failures=0;
         if(cancelled())break;
 
+        if(!calculationKnown){
+            emit injectionRawSample(baseRaw,transientRaw,stateRaw,map.transientSourceAddress!=0,map.transientCounterAddress!=0,false);
+            QThread::msleep(8);
+            continue;
+        }
         if(!directFinalRead&&!mems13ConditionalRead&&!mems19ScheduledRead){previousCounter=counter;havePreviousCounter=true;}
         // A conditional source not read in this cycle is not a measured zero.
         const bool stateReceived=!directFinalRead&&!mems19ScheduledRead;
@@ -265,7 +277,9 @@ void MEMSInterface::runMode4BenchProbe(quint64 token)
     if(!stopped){detail=QStringLiteral("bench-rpm-not-confirmed-zero");finish();return;}
     const QString firmware=QString::fromStdString(m_naSession.firmwareName()).trimmed().toUpper();
     InjectionCalculationProfile profile;
-    const bool mapped=!firmware.isEmpty()&&validatedInjectionProfileForFirmware(firmware,&profile);
+    const bool calculationKnown=validatedInjectionProfileForFirmware(firmware,&profile);
+    InjectionRamMap rawMap{0,0,0};
+    const bool mapped=calculationKnown||injectionRamMapForFirmware(firmware,&rawMap);
     MappedSerialContext transport(&m_memsinfo,family==MemsEcuFamily::Mems19&&m_kline19LocalEcho,true);
 
     // From here no event processing or ordinary commands until restoration.
@@ -311,7 +325,7 @@ void MEMSInterface::runMode4BenchProbe(quint64 token)
                         raw.insert(key+QStringLiteral("_address"),int(address));
                         return true;
                     };
-                    const auto &map=profile.map;
+                    const auto &map=calculationKnown?profile.map:rawMap;
                     const bool stateWord=firmware==QStringLiteral("KBE6R003")||firmware==QStringLiteral("MGE7R002");
                     // Independent raw reads of already validated locations only.
                     // No arithmetic or injection sample is emitted at standstill.
