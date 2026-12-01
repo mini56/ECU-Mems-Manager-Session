@@ -133,7 +133,7 @@ static void stopMappedInjectionDirect(MEMSInterface *mems)
 
 static void startMappedInjection(MEMSInterface *mems,const QString &firmware)
 {
-    if(!mems||firmware.trimmed().isEmpty())return;
+    if(!mems)return;
     // Arm the desired state immediately in a thread-safe atomic before the
     // worker receives the queued start. A rapid tab change can then cancel a
     // not-yet-processed start and cannot leave a stale Mode-4 request queued.
@@ -200,7 +200,7 @@ public:
                     m_dashboard->clearCurrentValues(rpmKnown&&m_hasKnownInjectionMap);
                     m_window->setProperty("lastInjectionMs",QVariant());
                 }
-                if(started&&m_hasKnownInjectionMap&&selected)
+                if(started&&selected)
                     startMappedInjection(m_mems,m_firmware);
             }
             // A dataReady emitted by the normal polling loop is the proof that
@@ -238,7 +238,7 @@ public:
         });
         QObject::connect(m_analysis,&AnalysisTab::liveSourceRequested,m_window,[this](bool injection){
             // A correlated address permits raw reading; a separate calculation profile permits conversion.
-            if(injection){if(m_ecuConnected&&m_hasKnownInjectionMap&&m_haveDiagnosticSample)startMappedInjection(m_mems,m_firmware);}else stopMappedInjectionDirect(m_mems);
+            if(injection){if(m_ecuConnected&&m_haveDiagnosticSample)startMappedInjection(m_mems,m_firmware);}else stopMappedInjectionDirect(m_mems);
         });
         QObject::connect(m_tabs,&QTabWidget::currentChanged,m_window,[this](int index){onTabChanged(index);});
 
@@ -272,7 +272,8 @@ private:
         } else {
             m_map={0,0,0};
             m_dashboard->setMapping(m_firmware,false,m_ecuConnected);
-            m_analysis->setInjectionRamReadAvailable(false,I18n::text(7922));
+            const auto family=m_mems->ecuFamily();
+            m_analysis->setInjectionRamReadAvailable(m_ecuConnected&&(family==MemsEcuFamily::Rosco13_16||family==MemsEcuFamily::Mems19),QString());
         }
     }
 

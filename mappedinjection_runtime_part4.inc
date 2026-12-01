@@ -14,7 +14,7 @@
     InjectionCalculationProfile profile;
     const bool calculationKnown=validatedInjectionProfileForFirmware(firmwareIdentifier,&profile);
     InjectionRamMap rawMap{0,0,0};
-    if(!calculationKnown&&!injectionRamMapForFirmware(firmwareIdentifier,&rawMap)){onMappedInjectionRequestState(false);return;}
+    const bool addressKnown=calculationKnown||injectionRamMapForFirmware(firmwareIdentifier,&rawMap);
     const InjectionRamMap &map=calculationKnown?profile.map:rawMap;
     const QString firmwareId=firmwareIdentifier.trimmed().toUpper();
     const QString sessionFirmware=QString::fromStdString(m_naSession.firmwareName()).trimmed().toUpper();
@@ -77,6 +77,15 @@
         if(refresh==InjectionMode4Rpm::Refresh::CheckMode4){
             if(!readMode(transport,0x1E))break;
             rpmCheckClock.restart();
+        }
+        if(!addressKnown){
+            // No semantic map: verify read access at an aligned raw address only.
+            // Do not publish this word as an injection measurement.
+            quint16 rawWord=0;
+            if(!selectMode4Block(transport,0)||!readMappedWordInBlock(transport,0,0,&rawWord))break;
+            // The serial trace contains the actual address selection and word reply.
+            QThread::msleep(100);
+            continue;
         }
         quint8 counter=0;quint16 transientRaw=0,baseRaw=0,stateRaw=0;quint8 selected=0xFF;
         const auto ensureBlock=[&](quint8 block)->bool{if(selected==block)return true;if(!selectMode4Block(transport,block)){blockSelectionFailed=true;return false;}selected=block;return true;};
@@ -338,6 +347,12 @@ void MEMSInterface::runMode4BenchProbe(quint64 token)
                     detail=ok?QStringLiteral("mode4-ram-read-ok"):
                               cancelled()?QStringLiteral("bench-cancelled"):QStringLiteral("mode4-ram-read-failed");
                 }else if(cancelled())detail=QStringLiteral("bench-cancelled");
+                else {
+                    quint16 value=0;
+                    const bool ok=selectMode4Block(transport,0)&&readMappedWordInBlock(transport,0,0,&value);
+                    if(ok){raw.insert(QStringLiteral("raw_word"),int(value));raw.insert(QStringLiteral("raw_word_address"),0);}
+                    detail=ok?QStringLiteral("mode4-raw-read-ok"):QStringLiteral("mode4-raw-read-failed");
+                }
             }
         }
     }
@@ -359,7 +374,7 @@ void MEMSInterface::runMode4BenchProbe(quint64 token)
         m_stopPolling=true;
     }
     detail=QStringLiteral("rpm=0 firmware=%1 %2").arg(firmware.isEmpty()?QStringLiteral("--"):firmware,detail);
-    for(const auto &key:{QStringLiteral("base"),QStringLiteral("source"),QStringLiteral("state")}){
+    for(const auto &key:{QStringLiteral("base"),QStringLiteral("source"),QStringLiteral("state"),QStringLiteral("raw_word")}){
         if(raw.contains(key))detail+=QStringLiteral(" %1[0x%2]=0x%3").arg(key)
             .arg(raw.value(key+QStringLiteral("_address")).toUInt(),4,16,QLatin1Char('0'))
             .arg(raw.value(key).toUInt(),4,16,QLatin1Char('0'));

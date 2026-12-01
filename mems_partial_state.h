@@ -38,7 +38,7 @@ struct FaultGroup {
     unsigned raw=0, confirmed=0;
 };
 inline FaultGroup faultGroup(const Mems16Na::SessionEvidence &s,unsigned group){
-    if(!s.partialPair()||group>5)return {};
+    if(group>5)return {};
     const auto &a=s.extended80(), &b=s.extended7d();
     const auto &p=group<2?a:b;
     const unsigned off=group<2?13+group:MemsExtendedDtc::offset(int(group));

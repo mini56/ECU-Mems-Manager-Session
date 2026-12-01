@@ -151,7 +151,8 @@ int main(){
     a19[2]=0;b19[1]=1;wrong.setExtended80(a19);wrong.setExtended7d(b19);
     assert(instrumentSafeSample(InstrumentAction::Tachometer,wrong,MemsEcuFamily::Mems19));
     Mems16Na::SessionEvidence anonymous;
-    auto a=cold.extended80();anonymous.setExtended80(a);
+    const auto frame=Mems217::frame80(cold);
+    std::vector<std::uint8_t> a(frame.bytes,frame.bytes+frame.size);anonymous.setExtended80(a);
     assert(coolantSample(true,anonymous).availability==CoolantAvailability::Ready);
     assert(coolantSample(true,anonymous).celsius==20);
     CoolantTest t;

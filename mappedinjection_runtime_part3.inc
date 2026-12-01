@@ -1,11 +1,11 @@
         if(index<0||index>=m_tabs->count())return;QWidget *target=m_tabs->widget(index);
         const bool wasInjection=(m_previous==m_injectionTab)||(m_previous==m_analysis&&m_analysis->injectionLiveSelected());
         if(target==m_injectionTab){
-            if(m_ecuConnected&&m_hasKnownInjectionMap&&m_haveDiagnosticSample)startMappedInjection(m_mems,m_firmware);
+            if(m_ecuConnected&&m_haveDiagnosticSample)startMappedInjection(m_mems,m_firmware);
         } else if(target==m_analysis){
-            if(wasInjection&&m_ecuConnected&&m_hasKnownInjectionMap)m_analysis->selectInjectionLive(false);
+            if(wasInjection&&m_ecuConnected)m_analysis->selectInjectionLive(false);
             else if(!m_analysis->fileSourceSelected())m_analysis->selectDiagnosticLive(false);
-            if(m_analysis->injectionLiveSelected()&&m_ecuConnected&&m_hasKnownInjectionMap&&m_haveDiagnosticSample)startMappedInjection(m_mems,m_firmware);else stopMappedInjectionDirect(m_mems);
+            if(m_analysis->injectionLiveSelected()&&m_ecuConnected&&m_haveDiagnosticSample)startMappedInjection(m_mems,m_firmware);else stopMappedInjectionDirect(m_mems);
         } else {
             if(wasInjection||m_window->property("ecuReadMode").toString()==QStringLiteral("injection")||m_window->property("ecuReadMode").toString()==QStringLiteral("transition"))stopMappedInjectionDirect(m_mems);
         }
