@@ -1,3 +1,11 @@
+// PRIORITE NUMERO 1 DU DEVELOPPEMENT (01/12/2026) — voir AGENTS.md.
+// Interdiction des bridages injustifies par firmware, pour tous les ECU compatibles.
+// Une donnee valide recue ne doit jamais etre masquee faute de profil reconnu.
+// Distinguer presence de la donnee, interpretation prouvee et securite des commandes.
+// Toute restriction conservee doit avoir une justification technique documentee.
+// Regle permanente pour toutes les couches et tous les developpements futurs.
+// Aucun run ni modification hors perimetre autorise par l'utilisateur.
+
 #ifndef MEMSINTERFACE_H
 #define MEMSINTERFACE_H
 

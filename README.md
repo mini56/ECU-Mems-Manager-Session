@@ -1,3 +1,9 @@
+## PRIORITÉ NUMÉRO 1 DU DÉVELOPPEMENT — règle impérative permanente
+
+Interdiction de tout bridage injustifié lié aux firmwares, dans les sources existantes comme dans chaque développement futur. Toutes les générations et variantes essence compatibles sont concernées. Une donnée valide reçue ne doit jamais être masquée au seul motif que le firmware est inconnu. Conserver les protections techniquement nécessaires. Contrôler systématiquement les restrictions avant chaque modification et enregistrement autorisés. Voir la règle intégrale en tête de [AGENTS.md](AGENTS.md) et les [consignes des agents](.github/copilot-instructions.md). Aucun run sans autorisation explicite.
+
+---
+
 ECU MEMS Manager 1.0.5
 
 - Barres de défilement automatiques sur les pages fixes pour s'adapter aux différentes résolutions.

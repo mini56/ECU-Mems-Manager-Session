@@ -1,3 +1,20 @@
+# PRIORITÉ NUMÉRO 1 — RÈGLE IMPÉRATIVE PERMANENTE DE L'UTILISATEUR (01/12/2026)
+
+**SUPPRESSION ET INTERDICTION DES BRIDAGES INJUSTIFIÉS LIÉS AUX FIRMWARES.** C'est la priorité numéro un du développement du logiciel. Elle s'applique à l'intégralité des sources existantes et à chaque développement futur. Elle n'est ni facultative ni limitée à un chantier, à une page ou à un calculateur.
+
+- Tous les calculateurs essence compatibles (MEMS 1.3, 1.6, 1.9, 2J et 3), toutes générations et variantes, doivent bénéficier des fonctionnalités compatibles. Aucune référence ne doit être privilégiée ni pénalisée du seul fait de son identité ou de son absence du catalogue.
+- Ne jamais masquer, écarter, neutraliser ou remplacer une donnée réellement reçue et valide au seul motif que le firmware est inconnu ou non qualifié. Conserver les données brutes, y compris zéro, et les rendre accessibles aux fonctions concernées.
+- Séparer la réception et la validité des données, leur interprétation physique démontrée, leur présentation et l'autorisation des commandes actives. Un profil de décodage peut déterminer une conversion ou un sens prouvé, mais ne doit pas servir de permission de lecture, d'affichage, de journalisation, d'analyse ou d'observation des données reçues. Ne jamais inventer d'unité, d'interprétation, de défaut ou d'adresse RAM. Ne pas assimiler une donnée non qualifiée à une donnée absente ou à un paramètre non utilisé.
+- Conserver les restrictions techniquement nécessaires et justifiées : intégrité des trames, présence et fraîcheur des données, compatibilité du protocole et de la commande, sécurité matérielle, adresses RAM non établies et interprétations non démontrées. Ne pas supprimer une protection de commande pour contourner un bridage de lecture ou d'affichage. Une référence de firmware seule ne suffit pas à justifier une restriction.
+- Contrôler systématiquement toutes les couches et tous les chemins concernés : transport, sélection du protocole, décodeurs, acquisition, affichage, cadrans, tableaux, voyants, aides, actionneurs, tests, réglages, DTC, diagnostic automatique, rapports, enregistrements et analyses.
+- Avant chaque modification autorisée, rechercher dans le code concerné les conditions liées à l'identité, aux listes de références et aux profils. Corriger dans le périmètre autorisé toutes celles qui bloquent sans justification technique une fonctionnalité compatible ou une donnée reçue. Pour chaque restriction conservée, consigner le fichier, la condition, la justification technique et les preuves. Signaler toute restriction découverte hors périmètre autorisé, sans la dissimuler ni étendre unilatéralement les modifications.
+- Avant chaque enregistrement, contrôler le diff et rechercher les bridages existants ou nouvellement introduits dans le périmètre. Prévoir des contrôles de non-régression couvrant firmwares connus et inconnus, trames valides de longueurs différentes, données absentes et commandes incompatibles.
+- Ne jamais déclarer la suppression globale des bridages terminée tant que l'ensemble des sources et chemins concernés n'a pas été contrôlé. Distinguer corrections enregistrées, contrôle statique, compilation, tests et validation matérielle. Fournir les preuves et les restrictions résiduelles.
+
+Cette priorité numéro un est obligatoire pour tout agent et toute intervention future. Elle doit être appliquée simultanément avec les autres consignes permanentes ci-dessous : respect strict du périmètre autorisé, protection de l'affichage, préservation des fonctionnalités, sécurité matérielle et rigueur. Elle n'autorise aucun changement collatéral, aucune modification de DLL, aucun run, compilation, Setup ou publication sans autorisation explicite. Ne pas supprimer, atténuer ou contourner cette règle sans demande explicite de l'utilisateur.
+
+---
+
 # Consigne permanente de l'utilisateur — protection intégrale de l'affichage
 
 **INTERDICTION FORMELLE : aucune IA ni aucun agent ne doit modifier l'affichage d'ECU MEMS Manager sans l'autorisation explicite préalable de l'utilisateur.**
