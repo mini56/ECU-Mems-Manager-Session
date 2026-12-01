@@ -54,6 +54,10 @@ int main(){
     n.tx({0xd0});n.rx({0xd0,0x90,0,0x0a,1});n.finish();
     n.tx({0xd1});n.rx({0xd1,'K','B','H','B','G','0','1','0',0x90,0,0x0a,1});n.finish();
     assert(!n.fieldCompatible010()&&!n.coolantFaultMappingQualified()&&!injectionConversionProfile(n));
+    Mems16Na::SessionEvidence anonymous;
+    anonymous.setExtended80(a19);anonymous.setExtended7d(b19);o.sample(anonymous);
+    assert(o.coolantValid&&o.lambdaValid&&o.mv==800&&!o.lambdaStateQualified&&!o.coolantFaultQualified);
+    anonymous.discardPair();o.sample(anonymous);assert(!o.valid);
     EcuReconnectPolicy p;using O=EcuReconnectPolicy::Outcome;
     assert(p.startManual()&&p.established());assert(p.cancel());assert(p.closed()==O::None&&p.startManual());
     assert(p.established()&&p.lost()&&p.closed()==O::Retry);

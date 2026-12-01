@@ -36,5 +36,10 @@ int main(){
     x7d[0]=0x7d;x7d[1]=32;
     na.tx({0x80});na.rx(x80);na.finish();na.tx({0x7d});na.rx(x7d);na.finish();
     assert(sample(na).valid&&sample(na).air==30&&sample(na).tps==32);
+    Mems16Na::SessionEvidence anonymous;
+    anonymous.setExtended80(a);
+    auto received=sample(anonymous);
+    assert(received.valid&&received.airValid&&received.tps==20&&!received.switchValid);
+    anonymous.discardPair();assert(!sample(anonymous).valid);
     std::cout<<"SESSION_222_PASSIVE_SENSOR_OBSERVATIONS_OK\n";
 }

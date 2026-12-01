@@ -27,7 +27,7 @@ int main(){
     Mems16Na::SessionEvidence s;assert(!injectionAvailable(s)&&!lambdaQualified(s));
     assert(correctionReading(s,false).kind==CorrectionKind::Missing);
     assert(!correctionDisplayable(correctionReading(s,false)));
-    assert(!correctionDisplayable({CorrectionKind::Unqualified,0}));
+    for(int raw=0;raw<256;++raw)assert(correctionDisplayable({CorrectionKind::Unqualified,raw}));
     for(unsigned v=0;v<256;++v){
         std::vector<std::uint8_t> b(14);b[0]=14;b[11]=static_cast<std::uint8_t>(v);b[12]=static_cast<std::uint8_t>(v);
         s.setExtended7d(b);

@@ -144,6 +144,10 @@ int main(){
     wrong.tx({0xd0});wrong.rx({0xd0,0x90,0,0x28,1});wrong.finish();
     wrong.tx({0xd1});wrong.rx({0xd1,'T','F','H','7','G','0','2','9',0x90,0,0x28,1});wrong.finish();
     assert(!instrumentSupported(InstrumentAction::Tachometer,wrong));
+    Mems16Na::SessionEvidence anonymous;
+    auto a=cold.extended80();anonymous.setExtended80(a);
+    assert(coolantSample(true,anonymous).availability==CoolantAvailability::Ready);
+    assert(coolantSample(true,anonymous).celsius==20);
     CoolantTest t;
     assert(!t.start(coolantSample(true,stopped)));
     assert(t.start(coolantSample(true,cold))&&t.initial==20);
