@@ -1,4 +1,5 @@
 #include "mems16na_session_evidence.h"
+#include "mems80_reply.h"
 #include <fstream>
 #include <sstream>
 #include <iostream>
@@ -19,6 +20,20 @@ static Bytes packet(unsigned c,unsigned length){
     Bytes b(length+1,0); b[0]=static_cast<std::uint8_t>(c); b[1]=static_cast<std::uint8_t>(length);return b;
 }
 int main(int argc,char**argv){
+    // Independent ordinary reply fields are available at any valid length.
+    for(const unsigned length:{15u,28u,80u,128u,255u}){
+        auto response=packet(0x80,length);
+        response[2]=3;response[3]=0x84;response[9]=138;
+        for(const bool adapterEcho:{false,true}){
+            auto wire=response;
+            if(adapterEcho)wire.insert(wire.begin(),0x80);
+            std::uint16_t rpm=0;std::uint8_t battery=0;
+            CHECK(Mems80Reply::decode(wire.data(),wire.size(),&rpm,&battery));
+            CHECK(rpm==900&&battery==138);
+            wire[adapterEcho?2:1]=0;
+            CHECK(!Mems80Reply::decode(wire.data(),wire.size(),&rpm,&battery));
+        }
+    }
     // SESSION 230: every known NA firmware, including duplicate PETA IDs.
     std::size_t profileCount=0;
     const auto *profiles=catalog(profileCount);

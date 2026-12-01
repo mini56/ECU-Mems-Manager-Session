@@ -3,6 +3,7 @@
 #include "injectionramtestlogger.h"
 #include "injectionrapidplan.h"
 #include "mems_mode4_word_reply.h"
+#include "mems80_reply.h"
 #include "memsinterface.h"
 #include "i18n.h"
 
@@ -113,34 +114,8 @@ static bool parseExactData80(const QByteArray &response,
                              quint16 *rpm,
                              quint8 *batteryDecivolts = nullptr)
 {
-    if (!rpm)
-        return false;
-
-    int start = -1;
-    if (response.size() == 29 &&
-        byteAt(response, 0) == 0x80 && byteAt(response, 1) == 0x1C)
-    {
-        start = 0;
-    }
-    else if (response.size() == 30 &&
-             byteAt(response, 0) == 0x80 &&
-             byteAt(response, 1) == 0x80 &&
-             byteAt(response, 2) == 0x1C)
-    {
-        start = 1;
-    }
-    else
-    {
-        return false;
-    }
-
-    *rpm = (quint16(byteAt(response, start + 2)) << 8)
-         | quint16(byteAt(response, start + 3));
-
-    if (batteryDecivolts)
-        *batteryDecivolts = byteAt(response, start + 9);
-
-    return true;
+    return Mems80Reply::decode(reinterpret_cast<const std::uint8_t*>(response.constData()),
+                              std::size_t(response.size()),rpm,batteryDecivolts);
 }
 
 static bool exactEchoReply(const QByteArray &response, quint8 value)

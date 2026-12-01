@@ -344,8 +344,8 @@ void DiagnosticPanel::rebuild(const mems_data &d)
                                           : I18n::text(6844) /* EN: Closed loop is currently inactive; interpret together with temperature and engine conditions. */));
     if (lambdaFault) ++issues;
 
-    const auto shortReading=Mems219::correctionReading(m_naEvidence,true);
-    const auto longReading=Mems219::correctionReading(m_naEvidence,false);
+    const auto shortReading=Mems219::correctionReading(m_naEvidence,true,d.short_term_fuel_trim);
+    const auto longReading=Mems219::correctionReading(m_naEvidence,false,d.long_term_fuel_trim);
     const int shortFuelTrim=shortReading.value;
     const bool shortQualified=shortReading.kind==Mems219::CorrectionKind::Qualified;
     const bool longQualified=longReading.kind==Mems219::CorrectionKind::Qualified;
@@ -523,7 +523,7 @@ QString DiagnosticPanel::buildReport() const
     text += I18n::text(6886) /* EN: raw coolant=%1 | raw intake air=%2 | lambda=%3 | closed loop=%4  */
         .arg(d.coolant_temp).arg(d.intake_air_temp).arg(d.lambda_voltage)
         .arg(Mems217::passiveProfile(m_naEvidence)&&Mems217::present(Mems217::frame7d(m_naEvidence),10)&&Mems217::frame7d(m_naEvidence).bytes[10]<=1
-            ?I18n::text(Mems217::frame7d(m_naEvidence).bytes[10]?6887:6888):I18n::text(2974301));
+            ?I18n::text(Mems217::frame7d(m_naEvidence).bytes[10]?6887:6888):I18n::text(29063).arg(d.closed_loop));
     // Include the same passive results in the generic (MEMS 1.9) report.
     {
         for(int row=0;row<m_checks->rowCount();++row){
