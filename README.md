@@ -1,6 +1,6 @@
-## PRIORITÉ NUMÉRO 1 DU DÉVELOPPEMENT — règle impérative permanente
+## PRIORITÉ NUMÉRO 1 — interdiction de brider le logiciel multicalculateurs
 
-Interdiction de tout bridage injustifié lié aux firmwares, dans les sources existantes comme dans chaque développement futur. Toutes les générations et variantes essence compatibles sont concernées. Une donnée valide reçue ne doit jamais être masquée au seul motif que le firmware est inconnu. Conserver les protections techniquement nécessaires. Contrôler systématiquement les restrictions avant chaque modification et enregistrement autorisés. Voir la règle intégrale en tête de [AGENTS.md](AGENTS.md) et les [consignes des agents](.github/copilot-instructions.md). Aucun run sans autorisation explicite.
+Le catalogue des firmwares est une bibliothèque de connaissances, jamais une liste d'autorisations. Aucune fonctionnalité compatible et aucune donnée valide reçue ne doivent être bloquées au seul motif qu'un firmware est inconnu, non répertorié ou non étudié. Toutes les générations et variantes essence compatibles sont concernées. Supprimer les bridages injustifiés dans l'ensemble des sources existantes et interdire leur réintroduction. Seules les incompatibilités techniques réelles et protections matérielles nécessaires justifient une restriction ciblée. Cet ordre global autorise les corrections correspondantes sans autorisation intermédiaire. Voir [AGENTS.md](AGENTS.md) et les [consignes des agents](.github/copilot-instructions.md). Aucun run sans autorisation explicite.
 
 ---
 

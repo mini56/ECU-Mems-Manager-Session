@@ -1,10 +1,11 @@
-// PRIORITE NUMERO 1 DU DEVELOPPEMENT (01/12/2026) — voir AGENTS.md.
-// Interdiction des bridages injustifies par firmware, pour tous les ECU compatibles.
-// Une donnee valide recue ne doit jamais etre masquee faute de profil reconnu.
-// Distinguer presence de la donnee, interpretation prouvee et securite des commandes.
-// Toute restriction conservee doit avoir une justification technique documentee.
-// Regle permanente pour toutes les couches et tous les developpements futurs.
-// Aucun run ni modification hors perimetre autorise par l'utilisateur.
+// PRIORITE NUMERO 1 — INTERDICTION DE BRIDER LE LOGICIEL MULTICALCULATEURS.
+// Le catalogue des firmwares est une bibliotheque de connaissances, jamais une liste d'autorisations.
+// Aucun firmware inconnu ou non repertorie ne doit bloquer une fonction compatible.
+// Toute donnee valide recue doit etre conservee et exploitee, sans filtre par firmware.
+// Seules les incompatibilites techniques reelles et protections materielles necessaires
+// justifient une restriction ciblee. Ne pas inventer d'adresse RAM ni d'interpretation.
+// L'ordre global autorise la suppression des bridages injustifies dans toutes les sources.
+// Aucun changement collateral, aucune modification DLL ni run sans autorisation. Voir AGENTS.md.
 
 #ifndef MEMSINTERFACE_H
 #define MEMSINTERFACE_H
