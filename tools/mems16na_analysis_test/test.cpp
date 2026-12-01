@@ -66,7 +66,8 @@ int main(int argc,char **argv) {
     CHECK(fallback.numbers.at(col("80x01-02_engine-rpm"))==900);
     CHECK(fallback.numbers.at(col("na_throttle_voltage_raw"))==128);
     CHECK(fallback.numbers.at(col("na_dtc2_raw"))==64);
-    CHECK(qIsNaN(fallback.numbers.at(col("na_dtc2_fault_bits"))));
+    CHECK(fallback.numbers.at(col("na_dtc2_fault_bits"))==0);
+    CHECK(fallback.numbers.at(col("na_dtc2_state_bits"))==64);
     CHECK(qIsNaN(fallback.numbers.at(col("na_throttle_voltage_v_value"))));
     QStringList stored;
     for(const auto &f:LogV2::fields(noCapture,stamp.toStdString(),&complete))
@@ -74,8 +75,13 @@ int main(int argc,char **argv) {
     const auto reread=rowFromRecordedComplete(noCapture,stamp,stored);
     CHECK(reread.numbers.at(col("80x01-02_engine-rpm"))==900);
     CHECK(reread.numbers.at(col("na_dtc2_raw"))==64);
-    CHECK(reread.texts.at(col("na_dtc2_availability"))==I18n::text(29002));
-    CHECK(qIsNaN(reread.numbers.at(col("na_dtc2_fault_bits"))));
+    CHECK(reread.texts.at(col("na_dtc2_availability"))==I18n::text(29069));
+    CHECK(reread.numbers.at(col("na_dtc2_fault_bits"))==0);
+    CHECK(reread.numbers.at(col("na_dtc2_state_bits"))==64);
+    stored[col("na_dtc2_availability")]=QStringLiteral("unverified");
+    const auto historical=rowFromRecordedComplete(noCapture,stamp,stored);
+    CHECK(historical.numbers.at(col("na_dtc2_raw"))==64);
+    CHECK(qIsNaN(historical.numbers.at(col("na_dtc2_fault_bits"))));
     for(const QString &key:k)if(key.startsWith(QStringLiteral("na_")))CHECK(!label(key).isEmpty());
     CHECK(label(QStringLiteral("na_tps_ref4_tps_value")).contains(QStringLiteral("TPS")));
     // A localized label already containing its unit must not duplicate it.

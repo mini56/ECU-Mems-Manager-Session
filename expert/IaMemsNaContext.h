@@ -116,8 +116,7 @@ inline QString dtcAnswer(int i,const Mems16Na::SessionEvidence &na,bool referenc
     const auto *p=na.identifiedProfile();
     auto d=na.dtc(g);
     if(d.availability==Availability::Missing&&received>=0&&received<=255){
-        const auto r=static_cast<std::uint8_t>(received);
-        d={Availability::Unverified,r,0,0,r};
+        d=decodeDtcByte(p,g,static_cast<std::uint8_t>(received));
     }
     const QString raw=d.availability==Availability::Unverified
         ?I18n::text(29063).arg(d.raw)+QStringLiteral("\n"):QString();

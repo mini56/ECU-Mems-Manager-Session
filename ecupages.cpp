@@ -1020,11 +1020,13 @@ void updateDtcGroupErrors(QMainWindow *window,bool connected,const Mems16Na::Ses
             if(MemsPartial::present(packet,offset))raw=packet[offset];
             const auto g=static_cast<Mems16Na::Group>(group);
             if(evidence->identifiedProfile()){
-                const auto d=evidence->partialPair()
-                    ?Mems16Na::decodeDtc(evidence->identifiedProfile(),g,
-                       {evidence->extended80().data(),evidence->extended80().size()},
-                       {evidence->extended7d().data(),evidence->extended7d().size()})
-                    :evidence->dtc(g);
+                auto d=evidence->dtc(g);
+                // Only complete-sample callers supply rawLegacy values.
+                // Keep the same known DTC interpretation without a trace.
+                if(d.availability==Mems16Na::Availability::Missing&&!evidence->partialPair()
+                   &&rawLegacy[group]>=0&&rawLegacy[group]<=255)
+                    d=Mems16Na::decodeDtcByte(evidence->identifiedProfile(),g,
+                         static_cast<std::uint8_t>(rawLegacy[group]));
                 fault=d.availability==Mems16Na::Availability::Available&&d.faultBits!=0;
                 known=fault||d.noFault()||d.availability==Mems16Na::Availability::NotUsed;
                 detail=Mems16Na::dtcText(evidence->identifiedProfile(),g,d);

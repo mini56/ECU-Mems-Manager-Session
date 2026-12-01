@@ -108,7 +108,12 @@ inline Row rowFromFields(const SessionEvidence &s,const std::vector<LogV2::Field
             auto d=s.dtc(dtcGroup(i));
             if(d.availability==Availability::Missing&&!value.isEmpty()){
                 bool rawOk=false;const unsigned raw=value.toUInt(&rawOk);
-                if(rawOk&&raw<=255){const auto r=static_cast<std::uint8_t>(raw);d={Availability::Unverified,r,0,0,r};}
+                if(rawOk&&raw<=255){
+                    const auto r=static_cast<std::uint8_t>(raw);
+                    const auto stored=data.value(dtcStem(i)+QStringLiteral("_availability"));
+                    d=decodeDtcByte(stored==QStringLiteral("available")||stored==QStringLiteral("not_used")
+                        ?s.identifiedProfile():nullptr,dtcGroup(i),r);
+                }
             }
             text=(value.isEmpty()?QString():value+QStringLiteral(" — "))+dtcText(s.identifiedProfile(),dtcGroup(i),d);
         }
@@ -144,6 +149,33 @@ inline Row rowFromRecordedComplete(const SessionEvidence &s,const QString &times
             f.value="unverified";
         else if(key.endsWith(QStringLiteral("_unknown_bits"))&&raw.contains(key.chopped(13)))
             f.value=raw.value(key.chopped(13)).toStdString();
+    }
+    // Preserve an interpretation already established and recorded from the
+    // complete sample, rechecking it against the current decoder. Older
+    // logs that marked the same byte unverified remain unverified.
+    for(int group=0;group<7;++group){
+        const auto stem=dtcStem(group);
+        bool ok=false;const unsigned v=raw.value(stem).toUInt(&ok);
+        if(!ok||v>255)continue;
+        int availabilityIndex=-1;
+        for(int i=0;i<int(fields.size());++i)
+            if(QString::fromStdString(fields[std::size_t(i)].name)==stem+QStringLiteral("_availability"))
+                availabilityIndex=i;
+        if(availabilityIndex<0)continue;
+        const QString recorded=stored.at(availabilityIndex);
+        if(recorded!=QStringLiteral("available")&&recorded!=QStringLiteral("not_used"))continue;
+        const auto d=decodeDtcByte(s.identifiedProfile(),dtcGroup(group),static_cast<std::uint8_t>(v));
+        if(QString::fromLatin1(LogV2::availability(d.availability))!=recorded)continue;
+        for(auto &field:fields){
+            const auto key=QString::fromStdString(field.name);
+            if(key==stem+QStringLiteral("_availability"))field.value=LogV2::availability(d.availability);
+            else if(key==stem+QStringLiteral("_fault_bits")&&d.availability==Availability::Available)
+                field.value=LogV2::number(d.faultBits);
+            else if(key==stem+QStringLiteral("_state_bits")&&d.availability==Availability::Available)
+                field.value=LogV2::number(d.stateBits);
+            else if(key==stem+QStringLiteral("_unknown_bits"))
+                field.value=d.availability==Availability::NotUsed?"":LogV2::number(d.unknownBits);
+        }
     }
     return rowFromFields(s,fields);
 }

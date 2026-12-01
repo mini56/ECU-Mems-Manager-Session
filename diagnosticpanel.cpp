@@ -751,7 +751,7 @@ void DiagnosticPanel::rebuildNa(const mems_data &d)
     const bool mapOk=d.map_kpa<=160;
     add(I18n::text(6831),I18n::text(6832).arg(d.map_kpa),stateFor(mapOk,true),I18n::text(mapOk?6833:6834));
     if(!mapOk)++issues;
-    const auto dtc1=m_naEvidence.dtc(Group::Dtc1),dtc2=m_naEvidence.dtc(Group::Dtc2);
+    const auto dtc1=receivedDtc(m_naEvidence,Group::Dtc1,&d),dtc2=receivedDtc(m_naEvidence,Group::Dtc2,&d);
     add(I18n::text(29027),numeric(m.throttleVoltage,2,QStringLiteral(" V")),
         (dtc1.faultBits&0x80)?I18n::text(29051):info,
         (dtc1.faultBits&0x80)?describe(Circuit::ThrottlePot,0x80):I18n::text(6837));

@@ -101,7 +101,12 @@ int main(int argc,char **argv) {
     CHECK(dllOnly.values.value(QStringLiteral("na_dtc2_raw"))==d.dtc2);
     CHECK(dllOnly.values.contains(QStringLiteral("idle_error_rpm_raw")));
     CHECK(!dllOnly.values.contains(QStringLiteral("idle_error_rpm")));
-    CHECK(!dllOnly.values.contains(QStringLiteral("na_dtc2_fault")));
+    CHECK(dllOnly.values.contains(QStringLiteral("na_dtc2_fault")));
+    CHECK(dllOnly.values.value(QStringLiteral("na_dtc2_fault"))==0);
+    CHECK(dllOnly.values.value(QStringLiteral("na_dtc2_state"))==64);
+    const auto unknownDll=IaMemsNa::observation(Mems16Na::SessionEvidence{},d,1002);
+    CHECK(unknownDll.values.value(QStringLiteral("na_dtc2_raw"))==64);
+    CHECK(!unknownDll.values.contains(QStringLiteral("na_dtc2_fault")));
     CHECK(IaMemsNa::dtcAnswer(4,na,false).contains(I18n::text(29001)));
     CHECK(IaMemsNa::dtcAnswer(2,na,false).contains(I18n::text(29019)));
     CHECK(IaMemsNa::requestedDtc(QStringLiteral("DTC 4"))==4);
@@ -174,7 +179,8 @@ int main(int argc,char **argv) {
     na.discardPair();panel.updateData(&d,&na);
     const auto dllObservation=IaMemsNa::observation(na,d,1001);
     CHECK(dllObservation.values.value(QStringLiteral("battery_v"))==13.8);
-    CHECK(!dllObservation.values.contains(QStringLiteral("na_dtc2_fault")));
+    CHECK(dllObservation.values.contains(QStringLiteral("na_dtc2_fault")));
+    CHECK(dllObservation.values.value(QStringLiteral("na_dtc2_fault"))==0);
     CHECK(table->rowCount()>14);
     CHECK(report->toPlainText().contains(I18n::text(6820).arg(13.8,0,'f',1)));
     CHECK(report->toPlainText().contains(I18n::text(29002)));

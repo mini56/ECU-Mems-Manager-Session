@@ -1798,14 +1798,14 @@ void MainWindow::onDataReady()
     if(!measurementValid)tip+=QStringLiteral("\n")+I18n::text(29048);
     if(m_ui->m_ecuIdLabel->toolTip()!=tip)m_ui->m_ecuIdLabel->setToolTip(tip);
   } else clearNaIdentityStatus();
-  const quint8 fault0=naIdentified?naEvidence.dtc(Mems16Na::Group::Dtc0).faultBits:data->dtc0;
-  const quint8 fault1=naIdentified?naEvidence.dtc(Mems16Na::Group::Dtc1).faultBits:data->dtc1;
+  const quint8 fault0=naIdentified?Mems16Na::receivedDtc(naEvidence,Mems16Na::Group::Dtc0,data).faultBits:data->dtc0;
+  const quint8 fault1=naIdentified?Mems16Na::receivedDtc(naEvidence,Mems16Na::Group::Dtc1,data).faultBits:data->dtc1;
   const bool knownDtc2=!naIdentified&&MemsExtendedDtc::dtc2Known(naEvidence.firmwareName().c_str());
   const auto genericDtc2=MemsExtendedDtc::diagnosticDtc2(&naEvidence,data->dtc2);
   const bool short13Dtc2=!naIdentified&&MemsExtendedDtc::short13(naEvidence.firmwareName().c_str());
   // Keep raw-bit alerts on previously unqualified profiles, with neutral labels.
   // Confirmed profiles retain their existing fault mask and raw data display.
-  quint8 fault2=naIdentified?naEvidence.dtc(Mems16Na::Group::Dtc2).faultBits:
+  quint8 fault2=naIdentified?Mems16Na::receivedDtc(naEvidence,Mems16Na::Group::Dtc2,data).faultBits:
       knownDtc2?genericDtc2.faults:genericDtc2.raw;
   const auto d3=naEvidence.extendedDtc(3);
   const auto d4=naEvidence.extendedDtc(4);
@@ -1934,7 +1934,7 @@ void MainWindow::onDataReady()
   if(naIdentified){
     currentFaultKnown=0;
     for(unsigned group=0;group<3;++group){
-      const auto dtc=naEvidence.dtc(static_cast<Mems16Na::Group>(group));
+      const auto dtc=Mems16Na::receivedDtc(naEvidence,static_cast<Mems16Na::Group>(group),data);
       if(dtc.availability==Mems16Na::Availability::Available)
         currentFaultKnown|=0xffu<<(group*8);
     }
@@ -3747,7 +3747,7 @@ void MainWindow::showNaPages(const Mems16Na::SessionEvidence &na,bool documentat
   for(int g=0;g<3;++g) {
     const auto group=faultGroups[g];
     const auto def=definition(p,group);
-    const auto d=na.dtc(group);
+    const auto d=receivedDtc(na,group,documentationOnly?nullptr:received);
     for(int i=0;i<8;++i) {
       const unsigned mask=1u<<i;
       QLabel *label=faultLabels[g*8+i];
@@ -3760,6 +3760,7 @@ void MainWindow::showNaPages(const Mems16Na::SessionEvidence &na,bool documentat
       if(supported && circuit(p,group,mask)==Circuit::AuxiliaryPtc)
         detail+=QStringLiteral("\n")+I18n::text(29020);
       if(d.availability==Availability::Missing)detail+=QStringLiteral("\n")+I18n::text(29048);
+      else if(d.availability==Availability::Unverified)detail+=QStringLiteral("\n")+I18n::text(29063).arg(d.raw);
       else if(def.stateMask&mask)detail+=QStringLiteral("\n")+I18n::text((d.stateBits&mask)?29038:29039);
       else if(def.faultMask&mask)detail+=QStringLiteral("\n")+I18n::text((d.faultBits&mask)?circuitKey(circuit(p,group,mask)):29003);
       label->setText(QStringLiteral("%1 - ").arg(g*8+i+1,2,10,QLatin1Char('0'))+name);

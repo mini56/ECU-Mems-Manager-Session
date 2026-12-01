@@ -30,6 +30,9 @@ inline DtcResult receivedDtc(const SessionEvidence &s,Group g,const mems_data *d
     const auto index=static_cast<unsigned>(g);
     if(index>=sizeof(received)/sizeof(received[0]))return result;
     const auto r=received[index];
-    return {Availability::Unverified,r,0,0,r};
+    // A successful complete sample contains the actual DTC octet at the
+    // documented legacy offset. No supplementary wire trace is needed.
+    // Unknown identities still retain the byte without claiming a circuit.
+    return decodeDtcByte(s.identifiedProfile(),g,r);
 }
 }

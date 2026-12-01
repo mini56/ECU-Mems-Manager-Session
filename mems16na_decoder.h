@@ -199,6 +199,19 @@ struct DtcResult {
         return availability==Availability::Available && !faultBits && !unknownBits;
     }
 };
+// Interpret an actual received DTC octet independently of its container.
+inline DtcResult decodeDtcByte(const Profile *p,Group g,std::uint8_t r) {
+    if(static_cast<unsigned>(g)>static_cast<unsigned>(Group::Indirect7D10))
+        return {Availability::Missing,0,0,0,0};
+    if(!p)return {Availability::Unverified,r,0,0,r};
+    const auto d=definition(p,g);
+    if (d.constant) return {r==255?Availability::NotUsed:Availability::Unverified,
+        r,0,0,static_cast<std::uint8_t>(r==255?0:r)};
+    return {Availability::Available,r,
+        static_cast<std::uint8_t>(r&d.faultMask),
+        static_cast<std::uint8_t>(r&d.stateMask),
+        static_cast<std::uint8_t>(r&~(d.faultMask|d.stateMask))};
+}
 inline DtcResult decodeDtc(const Profile *p,Group g,Frame a,Frame b) {
     Frame f=b;
     unsigned offset=0;
@@ -217,12 +230,6 @@ inline DtcResult decodeDtc(const Profile *p,Group g,Frame a,Frame b) {
     const std::uint8_t r=f.bytes[offset];
     if(!p||!valid(f,(g==Group::Dtc0||g==Group::Dtc1)?28:32))
         return {Availability::Unverified,r,0,0,r};
-    const auto d=definition(p,g);
-    if (d.constant) return {r==255?Availability::NotUsed:Availability::Unverified,
-        r,0,0,static_cast<std::uint8_t>(r==255?0:r)};
-    return {Availability::Available,r,
-        static_cast<std::uint8_t>(r&d.faultMask),
-        static_cast<std::uint8_t>(r&d.stateMask),
-        static_cast<std::uint8_t>(r&~(d.faultMask|d.stateMask))};
+    return decodeDtcByte(p,g,r);
 }
 } // namespace Mems16Na
