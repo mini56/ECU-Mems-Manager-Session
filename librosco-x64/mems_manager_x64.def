@@ -187,3 +187,9 @@ EXPORTS
     mems_manager_firmware_file_at @183
     mems_manager_firmware_find_reference @184
     mems_manager_firmware_find_sha256 @185
+    mems_manager_firmware_read_file @186
+    mems_manager_firmware_sha256 @187
+    mems_manager_firmware_identify_bytes @188
+    mems_manager_firmware_compare_bytes @189
+    mems_manager_firmware_parse_xf1 @190
+    mems_manager_firmware_parse_xf3 @191

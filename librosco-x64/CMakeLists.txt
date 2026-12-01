@@ -27,6 +27,7 @@ add_library(rosco SHARED
     fault_states.c
     dtc_profiles.c
     firmware_library.c
+    firmware_io.c
     timed_actuator.c
     instrument_test.c
     injection_profiles.c
@@ -48,7 +49,7 @@ add_library(rosco SHARED
     mems_manager_x64.def
 )
 
-target_link_libraries(rosco PRIVATE setupapi cfgmgr32 advapi32)
+target_link_libraries(rosco PRIVATE setupapi cfgmgr32 advapi32 bcrypt)
 
 target_include_directories(rosco PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_definitions(rosco PRIVATE
@@ -202,3 +203,7 @@ add_test(NAME dtc_profiles_selftest COMMAND dtc_profiles_selftest)
 
 add_executable(firmware_library_selftest firmware_library_selftest.c firmware_library.c injection_profiles.c dtc_profiles.c)
 add_test(NAME firmware_library_selftest COMMAND firmware_library_selftest)
+
+add_executable(firmware_io_selftest firmware_io_selftest.c)
+target_link_libraries(firmware_io_selftest PRIVATE rosco)
+add_test(NAME firmware_io_selftest COMMAND firmware_io_selftest)

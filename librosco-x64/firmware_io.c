@@ -1,0 +1,261 @@
+#include "firmware_io.h"
+#include <bcrypt.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+bool mems_manager_firmware_read_file(const wchar_t* path,uint8_t* out,size_t capacity,size_t* length)
+{
+    FILE* fp;long end;size_t n;uint8_t* temporary=NULL;bool ok=false;
+    if(!path||!*path||!length||(!out&&capacity))return false;
+    fp=_wfopen(path,L"rb");
+    if(!fp)return false;
+    if(fseek(fp,0,SEEK_END)!=0||(end=ftell(fp))<0||
+       (uint64_t)end>MEMS_FW_MAX_FILE_BYTES||fseek(fp,0,SEEK_SET)!=0)goto done;
+    n=(size_t)end;
+    if(!out){ok=true;goto done;}
+    if(n>capacity)goto done;
+    if(n){
+        temporary=(uint8_t*)malloc(n);
+        if(!temporary||fread(temporary,1,n,fp)!=n)goto done;
+    }
+    if(fgetc(fp)!=EOF||ferror(fp))goto done;
+    ok=true;
+done:
+    if(fclose(fp)!=0)ok=false;
+    if(ok){if(out&&n)memcpy(out,temporary,n);*length=n;}
+    free(temporary);return ok;
+}
+
+bool mems_manager_firmware_sha256(const uint8_t* data,size_t length,char out[65])
+{
+    static const char digits[]="0123456789abcdef";
+    BCRYPT_ALG_HANDLE alg=NULL;BCRYPT_HASH_HANDLE hash=NULL;
+    uint8_t digest[32];char result[65];bool ok=false;
+    DWORD object_length=0,actual=0,hash_length=0;
+    uint8_t* object=NULL;
+    if(!out||(!data&&length))return false;
+    if(BCryptOpenAlgorithmProvider(&alg,BCRYPT_SHA256_ALGORITHM,NULL,0)<0)goto done;
+    if(BCryptGetProperty(alg,BCRYPT_OBJECT_LENGTH,(PUCHAR)&object_length,sizeof(object_length),&actual,0)<0||
+       actual!=sizeof(object_length)||!object_length)goto done;
+    if(BCryptGetProperty(alg,BCRYPT_HASH_LENGTH,(PUCHAR)&hash_length,sizeof(hash_length),&actual,0)<0||
+       actual!=sizeof(hash_length)||hash_length!=sizeof(digest))goto done;
+    object=(uint8_t*)malloc(object_length);
+    if(!object)goto done;
+    if(BCryptCreateHash(alg,&hash,object,object_length,NULL,0,0)<0)goto done;
+    while(length){
+        const ULONG chunk=(ULONG)(length>1048576u?1048576u:length);
+        if(BCryptHashData(hash,(PUCHAR)data,chunk,0)<0)goto done;
+        data+=chunk;length-=chunk;
+    }
+    if(BCryptFinishHash(hash,digest,sizeof(digest),0)<0)goto done;
+    for(size_t i=0;i<sizeof(digest);++i){
+        result[2*i]=digits[digest[i]>>4];result[2*i+1]=digits[digest[i]&15u];}
+    result[64]='\0';ok=true;
+done:
+    if(hash)BCryptDestroyHash(hash);
+    free(object);
+    if(alg)BCryptCloseAlgorithmProvider(alg,0);
+    if(ok)memcpy(out,result,sizeof(result));
+    return ok;
+}
+
+bool mems_manager_firmware_identify_bytes(const uint8_t* data,size_t length,
+    size_t start,size_t* found,mems_firmware_file* out)
+{
+    char digest[65];mems_firmware_file file;size_t index;
+    if(!found||!out||(!data&&length)||start>=mems_manager_firmware_file_count())return false;
+    if(!mems_manager_firmware_sha256(data,length,digest))return false;
+    while(mems_manager_firmware_find_sha256(digest,64,start,&index,&file)){
+        if(file.bytes==(uint64_t)length){*found=index;*out=file;return true;}
+        start=index+1u;
+    }
+    return false;
+}
+
+bool mems_manager_firmware_compare_bytes(const uint8_t* a,size_t na,const uint8_t* b,size_t nb,
+    mems_firmware_difference* out)
+{
+    mems_firmware_difference r={0};
+    const size_t common=na<nb?na:nb,extent=na>nb?na:nb;
+    if(!out||(!a&&na)||(!b&&nb))return false;
+    r.size_a=na;r.size_b=nb;r.first_difference=UINT64_MAX;r.last_difference=UINT64_MAX;
+    for(size_t i=0;i<common;++i)if(a[i]!=b[i]){
+        if(!r.different_bytes)r.first_difference=i;
+        r.last_difference=i;++r.different_bytes;
+    }
+    if(na!=nb){
+        if(!r.different_bytes)r.first_difference=common;
+        r.last_difference=extent-1u;r.different_bytes+=extent-common;
+    }
+    r.identical=r.different_bytes==0;
+    r.common_prefix=r.identical?common:r.first_difference;
+    if(!r.identical&&na==nb)r.common_suffix=common-1u-r.last_difference;
+    *out=r;return true;
+}
+
+typedef struct span {const uint8_t* p;size_t n;} span;
+static unsigned char up(unsigned char c)
+{return c>='a'&&c<='z'?(unsigned char)(c-'a'+'A'):c;}
+static bool space(unsigned char c){return c==' '||c=='\t';}
+static span trim(span s)
+{
+    while(s.n&&space(s.p[0])){++s.p;--s.n;}
+    while(s.n&&space(s.p[s.n-1]))--s.n;
+    return s;
+}
+static bool starts(span s,const char* key)
+{
+    size_t n=strlen(key);if(s.n<n)return false;
+    for(size_t i=0;i<n;++i)if(up(s.p[i])!=up((unsigned char)key[i]))return false;
+    return true;
+}
+static bool equal(span s,const char* key){return s.n==strlen(key)&&starts(s,key);}
+static bool contains(span s,const char* key)
+{
+    const size_t n=strlen(key);
+    for(size_t i=0;n<=s.n&&i<=s.n-n;++i)
+        if(starts((span){s.p+i,s.n-i},key))return true;
+    return false;
+}
+static bool missing(span s)
+{return !s.n||equal(s,"NULL")||(s.n>=2u&&s.p[0]=='<'&&s.p[s.n-1]=='>');}
+static bool number(span s,unsigned base,uint32_t* out)
+{
+    uint32_t v=0;s=trim(s);
+    if(base==16u&&s.n>2u&&s.p[0]=='0'&&up(s.p[1])=='X'){s.p+=2;s.n-=2;}
+    if(!s.n)return false;
+    for(size_t i=0;i<s.n;++i){unsigned c=up(s.p[i]);unsigned d;
+        if(c>='0'&&c<='9')d=c-'0';
+        else if(c>='A'&&c<='F')d=c-'A'+10u;else return false;
+        if(d>=base||v>(UINT32_MAX-d)/base)return false;
+        v=v*base+d;
+    }
+    *out=v;return true;
+}
+static bool set_number(mems_firmware_header* h,uint32_t flag,uint32_t* dest,span s,unsigned base)
+{
+    uint32_t v;s=trim(s);
+    if(missing(s))return true;
+    if((h->present&flag)||!number(s,base,&v))return false;
+    *dest=v;h->present|=flag;return true;
+}
+static bool set_reference(mems_firmware_header* h,span s)
+{
+    s=trim(s);if(missing(s))return true;
+    if((h->present&MEMS_FW_HDR_REFERENCE)||s.n>8u)return false;
+    for(size_t i=0;i<s.n;++i){unsigned char c=up(s.p[i]);
+        if(!((c>='A'&&c<='Z')||(c>='0'&&c<='9')))return false;
+        h->reference[i]=(char)c;}
+    h->present|=MEMS_FW_HDR_REFERENCE;return true;
+}
+static bool identity(mems_firmware_header* h,span s,bool comma)
+{
+    uint32_t value=0;
+    if(h->present&MEMS_FW_HDR_ID)return false;
+    for(unsigned i=0;i<3u;++i){
+        uint32_t byte;s=trim(s);
+        if(s.n<2u||!number((span){s.p,2},16u,&byte))return false;
+        value=(value<<8)|byte;s.p+=2;s.n-=2;
+        if(i<2u){
+            if(comma){s=trim(s);if(!s.n||s.p[0]!=',')return false;++s.p;--s.n;}
+            else if(!s.n||!space(s.p[0]))return false;
+        }
+    }
+    if(trim(s).n)return false;
+    h->identity=value;h->present|=MEMS_FW_HDR_ID;return true;
+}
+static bool copy_field(mems_firmware_header* h,uint32_t flag,char* dest,size_t capacity,span s)
+{
+    s=trim(s);if(missing(s))return true;
+    if((h->present&flag)||s.n>=capacity)return false;
+    memcpy(dest,s.p,s.n);dest[s.n]='\0';h->present|=flag;return true;
+}
+static bool xf3_field(mems_firmware_header* h,span line)
+{
+    size_t p=0;while(p<line.n&&line.p[p]!='=')++p;
+    if(p==line.n)return true;
+    span k=trim((span){line.p,p}),v=trim((span){line.p+p+1,line.n-p-1});
+    if(equal(k,"CODE SIZE"))return set_number(h,MEMS_FW_HDR_CODE_SIZE,&h->code_size,v,16);
+    if(equal(k,"TUNE AREA START ADDRESS"))return set_number(h,MEMS_FW_HDR_TUNE_START,&h->tune_start,v,16);
+    if(equal(k,"TUNE AREA SIZE"))return set_number(h,MEMS_FW_HDR_TUNE_SIZE,&h->tune_size,v,16);
+    if(equal(k,"DOWNLOAD ADDRESS"))return set_number(h,MEMS_FW_HDR_DOWNLOAD,&h->download_address,v,16);
+    if(equal(k,"PHYSICAL LAYER"))return copy_field(h,MEMS_FW_HDR_PHYSICAL,h->physical_layer,sizeof(h->physical_layer),v);
+    if(equal(k,"ECU TYPE"))return copy_field(h,MEMS_FW_HDR_ECU_TYPE,h->ecu_type,sizeof(h->ecu_type),v);
+    if(equal(k,"ENDIAN")){
+        if(missing(v))return true;
+        if(h->present&MEMS_FW_HDR_ENDIAN)return false;
+        if(equal(v,"LITTLE"))h->endian=1;
+        else if(equal(v,"BIG"))h->endian=2;else return false;
+        h->present|=MEMS_FW_HDR_ENDIAN;return true;
+    }
+    if(equal(k,"ECU IDENTIFICATION")){
+        size_t i=0;while(i<v.n&&v.p[i]!=',')++i;
+        if(!set_reference(h,(span){v.p,i}))return false;
+        return i==v.n||identity(h,(span){v.p+i+1,v.n-i-1},true);
+    }
+    return true; /* unknown header keys intentionally ignored */
+}
+static bool source_reference(mems_firmware_header* h,span line)
+{
+    const char* marker="from file ";const size_t n=strlen(marker);
+    for(size_t i=0;n<=line.n&&i<=line.n-n;++i)if(starts((span){line.p+i,line.n-i},marker)){
+        span tail=trim((span){line.p+i+n,line.n-i-n});
+        size_t j=0;while(j<tail.n&&tail.p[j]!='.'&&!space(tail.p[j]))++j;
+        if(j&&j<tail.n&&starts((span){tail.p+j,tail.n-j},".rcp"))
+            return set_reference(h,(span){tail.p,j});
+        break;
+    }
+    return true;
+}
+static bool parse_header(const uint8_t* data,size_t length,uint32_t format,mems_firmware_header* out)
+{
+    mems_firmware_header h={0};size_t p=0;unsigned pending=0;
+    bool marker=false,section=false;
+    const size_t limit=length<65536u?length:65536u;
+    if(!data||!length||!out)return false;
+    h.format=format;
+    if(limit>=3u&&data[0]==0xEFu&&data[1]==0xBBu&&data[2]==0xBFu)p=3;
+    while(p<limit){
+        size_t start=p;
+        while(p<limit&&data[p]!='\r'&&data[p]!='\n'){
+            if((data[p]<32u&&data[p]!='\t')||data[p]>126u)return false;
+            ++p;
+        }
+        if(p==limit&&limit<length)return false;
+        span line=trim((span){data+start,p-start});
+        while(p<limit&&(data[p]=='\r'||data[p]=='\n'))++p;
+        if(!line.n)continue;
+        if(!marker){
+            if(!starts(line,";*"))return false;
+            if(format==MEMS_FW_XF1){if(!contains(line,"PETA transfer file"))return false;
+                if(!source_reference(&h,line))return false;}
+            else if(!contains(line,"PETA3 TRANSFER FILE HEADER"))return false;
+            marker=true;continue;
+        }
+        if(contains(line,"TUNE CONSTANT INDEX")&&starts(line,";*")){section=true;break;}
+        if(format==MEMS_FW_XF3){if(!xf3_field(&h,line))return false;continue;}
+        if(pending){
+            if(line.p[0]==';'){++line.p;--line.n;}
+            bool ok=pending==MEMS_FW_HDR_CODE_SIZE?set_number(&h,pending,&h.code_size,line,16):
+                pending==MEMS_FW_HDR_TUNE_START?set_number(&h,pending,&h.tune_start,line,16):
+                set_number(&h,pending,&h.tune_size,line,10);
+            if(!ok)return false;
+            pending=0;continue;
+        }
+        if(starts(line,";*")){
+            if(contains(line,"Code Size"))pending=MEMS_FW_HDR_CODE_SIZE;
+            else if(contains(line,"Tune Area Start"))pending=MEMS_FW_HDR_TUNE_START;
+            else if(contains(line,"Tune Area Size"))pending=MEMS_FW_HDR_TUNE_SIZE;
+        }else if(starts(line,"IDENT ")||starts(line,"IDENT\t")){
+            if(!identity(&h,(span){line.p+5,line.n-5},false))return false;
+        }
+    }
+    if(!marker||!section||pending||
+       !(h.present&(MEMS_FW_HDR_REFERENCE|MEMS_FW_HDR_ID|MEMS_FW_HDR_CODE_SIZE)))return false;
+    *out=h;return true;
+}
+bool mems_manager_firmware_parse_xf1(const uint8_t* data,size_t length,mems_firmware_header* out)
+{return parse_header(data,length,MEMS_FW_XF1,out);}
+bool mems_manager_firmware_parse_xf3(const uint8_t* data,size_t length,mems_firmware_header* out)
+{return parse_header(data,length,MEMS_FW_XF3,out);}
