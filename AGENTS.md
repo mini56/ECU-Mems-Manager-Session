@@ -2,10 +2,7 @@
 
 **Ordre impératif et permanent de l'utilisateur : supprimer tous les bridages par firmware dans l'ensemble du programme et interdire leur réintroduction.**
 
-- Toutes les générations et variantes essence compatibles doivent bénéficier de toutes les fonctionnalités compatibles.
-- Aucun firmware inconnu ou absent du catalogue ne doit bloquer une fonctionnalité compatible. Toute donnée valide reçue doit être exploitée.
-- Le catalogue des firmwares est une bibliothèque de connaissances, jamais une liste d'autorisations.
-- L'ordre s'applique à toutes les sources existantes et à tous les développements futurs. Exécuter les corrections nécessaires sans autorisation intermédiaire.
+Interdiction de tout bridage fonctionnel, quel qu'en soit le type : firmware, famille d'ECU, version, longueur de trame, liste de références, liste de commandes ou de conditions arbitraires. Une fonction compatible avec les données reçues ne doit jamais être refusée ou masquée à cause d'une liste. Seules les protections de sécurité matérielle dont la nécessité est démontrée peuvent subsister, et elles doivent être listées et justifiées dans le dépôt.
 
 Ne pas envoyer de commandes matériellement dangereuses ou incompatibles, ni inventer de données. Les autres ordres de l'utilisateur restent applicables, notamment l'interdiction de modifier la DLL, la présentation ou de lancer un run sans autorisation.
 
