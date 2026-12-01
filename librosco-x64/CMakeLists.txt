@@ -28,6 +28,7 @@ add_library(rosco SHARED
     dtc_profiles.c
     firmware_library.c
     firmware_io.c
+    peta_tables.c
     timed_actuator.c
     instrument_test.c
     injection_profiles.c
@@ -207,3 +208,7 @@ add_test(NAME firmware_library_selftest COMMAND firmware_library_selftest)
 add_executable(firmware_io_selftest firmware_io_selftest.c)
 target_link_libraries(firmware_io_selftest PRIVATE rosco)
 add_test(NAME firmware_io_selftest COMMAND firmware_io_selftest)
+
+add_executable(peta_tables_selftest peta_tables_selftest.c)
+target_link_libraries(peta_tables_selftest PRIVATE rosco)
+add_test(NAME peta_tables_selftest COMMAND peta_tables_selftest)

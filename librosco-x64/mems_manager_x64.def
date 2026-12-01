@@ -193,3 +193,8 @@ EXPORTS
     mems_manager_firmware_compare_bytes @189
     mems_manager_firmware_parse_xf1 @190
     mems_manager_firmware_parse_xf3 @191
+    mems_manager_peta_next_record @192
+    mems_manager_peta_find_symbol @193
+    mems_manager_peta_scalar_fields @194
+    mems_manager_peta_map_fields @195
+    mems_manager_peta_flag_fields @196

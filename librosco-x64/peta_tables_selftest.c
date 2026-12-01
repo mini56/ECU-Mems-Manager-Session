@@ -1,0 +1,62 @@
+#include "peta_tables.h"
+#include <stdio.h>
+#include <string.h>
+static unsigned checks,failures;
+#define CHECK(x) do{++checks;if(!(x)){++failures;fprintf(stderr,"FAIL %d %s\n",__LINE__,#x);}}while(0)
+#define NEXT(s,f,p,r) mems_manager_peta_next_record((const uint8_t*)s,strlen(s),f,p,r)
+#define FIND(s,f,p,k,n,r) mems_manager_peta_find_symbol((const uint8_t*)s,strlen(s),f,p,k,n,strlen(n),r)
+int main(void)
+{
+    const char xf1[]=";* PETA transfer file created today\r\n;*<<< TUNE CONSTANT INDEX >>>*\r\n"
+      "Tune ptr offset     0   ;2,0,1,%\r\n"
+      "asap_inj_ovrd_v[1]   318 ;-4,0,0.001,mS\r\n"
+      ";*<<< TUNE MAP INDEX >>>*\r\n"
+      "max_ign_ct_id       0   ;0,0.1,a_filt_bat,,,,0,0.1,ms\r\n"
+      ";*<<< VOLATILE STORAGE >>>*\r\n"
+      "a_filt_clnt         01;F8;W;DEAD;-40,0.002757,degC\r\n"
+      ";*<<< flagbyte4 >>>*\r\n%\r\n"
+      "a_clnt_cur_flt,Coolant sensor ok,Coolant sensor fault\r\n";
+    const char xf3[]=";* PETA3 TRANSFER FILE HEADER\n;*<<< TUNE CONSTANT INDEX >>>*\n"
+      "a_bat_backup          ,00BC,B,0,0.1,0,255,volts,V\n"
+      ";*<<< TUNE MAP INDEX >>>*\n"
+      "vvt_outer_db         ,35,-273.2,0.1,ms_oil_temp,,,,,SW,0,0.1,0,720,deg,V\n"
+      ";*<<< VOLATILE STORAGE >>>*\n"
+      "flag_byte_28        ,0231,SB,0,1,0,255,NULL,H\n"
+      "pg_elapsed_flow_tim? ,01e0,SB,0,1,0,6,(Not running,Decreasing,Invalid),V\n"
+      "flag_byte_28        ,0231\nNULL\n"
+      "pd_ram_size_warning,non vol ram area not too large,non vol ram area too large\n"
+      "ma_link_conflict,No ISO 9141 conflicts detected,ISO 9141 link has conflicted,%\n";
+    mems_peta_record row,old;mems_peta_scalar s;mems_peta_map m;mems_peta_flag g;
+    size_t p=0,count=0;
+    while(NEXT(xf1,MEMS_FW_XF1,p,&row)){CHECK(row.next_offset>p);p=row.next_offset;++count;}
+    CHECK(count==6);
+    CHECK(FIND(xf1,MEMS_FW_XF1,0,MEMS_PETA_CONSTANT,"Tune ptr offset",&row));
+    CHECK(mems_manager_peta_scalar_fields((const uint8_t*)xf1,strlen(xf1),MEMS_FW_XF1,&row,&s));
+    CHECK(!strcmp(s.location,"0")&&!strcmp(s.type,"2")&&!strcmp(s.unit,"%"));
+    CHECK(FIND(xf1,MEMS_FW_XF1,0,MEMS_PETA_CONSTANT,"asap_inj_ovrd_v[1]",&row));
+    CHECK(mems_manager_peta_scalar_fields((const uint8_t*)xf1,strlen(xf1),MEMS_FW_XF1,&row,&s)&&!strcmp(s.type,"-4"));
+    CHECK(FIND(xf1,MEMS_FW_XF1,0,MEMS_PETA_VOLATILE,"a_filt_clnt",&row));
+    CHECK(mems_manager_peta_scalar_fields((const uint8_t*)xf1,strlen(xf1),MEMS_FW_XF1,&row,&s));
+    CHECK(!strcmp(s.location,"01;F8")&&!strcmp(s.auxiliary,"DEAD")&&!strcmp(s.offset,"-40"));
+    CHECK(FIND(xf1,MEMS_FW_XF1,0,MEMS_PETA_MAP,"max_ign_ct_id",&row));
+    CHECK(mems_manager_peta_map_fields((const uint8_t*)xf1,strlen(xf1),MEMS_FW_XF1,&row,&m));
+    CHECK(!strcmp(m.index,"0")&&m.count==9&&!strcmp(m.fields[2],"a_filt_bat"));
+    CHECK(FIND(xf1,MEMS_FW_XF1,0,MEMS_PETA_FLAG,"a_clnt_cur_flt",&row)&&row.slot==1);
+    CHECK(mems_manager_peta_flag_fields((const uint8_t*)xf1,strlen(xf1),&row,&g)&&!strcmp(g.group,"flagbyte4"));
+    CHECK(FIND(xf3,MEMS_FW_XF3,0,MEMS_PETA_VOLATILE,"pg_elapsed_flow_tim?",&row));
+    CHECK(mems_manager_peta_scalar_fields((const uint8_t*)xf3,strlen(xf3),MEMS_FW_XF3,&row,&s));
+    CHECK(!strcmp(s.unit,"(Not running,Decreasing,Invalid)")&&!strcmp(s.visibility,"V"));
+    CHECK(FIND(xf3,MEMS_FW_XF3,0,MEMS_PETA_MAP,"vvt_outer_db",&row));
+    CHECK(mems_manager_peta_map_fields((const uint8_t*)xf3,strlen(xf3),MEMS_FW_XF3,&row,&m)&&!strcmp(m.index,"35"));
+    CHECK(FIND(xf3,MEMS_FW_XF3,0,MEMS_PETA_FLAG_GROUP,"flag_byte_28",&row));
+    CHECK(FIND(xf3,MEMS_FW_XF3,row.next_offset,MEMS_PETA_FLAG,"pd_ram_size_warning",&row)&&row.slot==1);
+    CHECK(FIND(xf3,MEMS_FW_XF3,row.next_offset,MEMS_PETA_FLAG,"ma_link_conflict",&row)&&row.slot==2);
+    CHECK(mems_manager_peta_flag_fields((const uint8_t*)xf3,strlen(xf3),&row,&g)&&!strcmp(g.trailing,"%"));
+    old=row;
+    CHECK(!FIND(xf3,MEMS_FW_XF3,0,0,"absent",&row)&&!memcmp(&row,&old,sizeof(row)));
+    CHECK(!NEXT(xf3,MEMS_FW_XF1,0,&row));
+    CHECK(!NEXT(xf3,MEMS_FW_XF3,SIZE_MAX,&row));
+    row.offset=SIZE_MAX;CHECK(!mems_manager_peta_flag_fields((const uint8_t*)xf3,strlen(xf3),&row,&g));
+    printf("PETA_TABLES %u/%u\n",checks-failures,checks);
+    return failures?1:0;
+}
