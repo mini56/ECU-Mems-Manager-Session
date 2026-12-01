@@ -533,7 +533,6 @@ void IaMemsService::setNaDiagnostic(const Mems16Na::SessionEvidence &na,const me
         context.firmware=QString::fromLatin1(profile->firmware);
         setContext(context);
     }
-    if(!na.rawPairValid())return;
     const auto sample=IaMemsNa::observation(na,data,QDateTime::currentMSecsSinceEpoch());
     m_naHistory.append(sample);
     if(m_naHistory.size()>kMaximumSamples)m_naHistory.removeFirst();
@@ -556,10 +555,14 @@ QString IaMemsService::naAnswer(const QString &question) const
         return QString();
     }
     const qint64 age=m_naHistory.isEmpty()? -1:QDateTime::currentMSecsSinceEpoch()-m_naHistory.constLast().timestampMs;
-    const bool fresh=m_naEvidence.rawPairValid()&&age>=0&&age<=3000;
+    const bool fresh=age>=0&&age<=3000;
     const QString t=IaResponseLogic::normalize(question);
     if(dtc>=0){
-        if(fresh)return IaMemsNa::dtcAnswer(dtc,m_naEvidence,false);
+        if(fresh){
+            const auto key=dtc<6?QStringLiteral("na_dtc%1_raw").arg(dtc):QStringLiteral("na_7d10_raw");
+            const auto &values=m_naHistory.constLast().values;
+            return IaMemsNa::dtcAnswer(dtc,m_naEvidence,false,values.contains(key)?int(values.value(key)):-1);
+        }
         return I18n::text(29048)+QStringLiteral("\n")+IaMemsNa::dtcAnswer(dtc,m_naEvidence,true);
     }
     if(IaResponseLogic::hasAny(t,{"historique","history","historico","verlauf","evolution","tendance","trend"})){
@@ -596,6 +599,12 @@ QString IaMemsService::naAnswer(const QString &question) const
     const auto intent=IaResponseLogic::classify(question);
     const QString heading=I18n::text(29049)+QStringLiteral(" : ")+QString::fromLatin1(actual->firmware)+QStringLiteral("\n");
     auto reading=[&](int key,const QString &value){return I18n::text(key)+QStringLiteral(" : ")+value;};
+    if(!m_naEvidence.rawPairValid()){
+        if(!m_naHistory.isEmpty()&&(intent==IaResponseLogic::Intent::Battery||intent==IaResponseLogic::Intent::Rpm||
+           intent==IaResponseLogic::Intent::Coolant||intent==IaResponseLogic::Intent::Map||intent==IaResponseLogic::Intent::Advance))
+            return heading+IaResponseLogic::metricAnswer(intent,m_naHistory.constLast().values,true);
+        return m_naReport;
+    }
     if(intent==IaResponseLogic::Intent::Throttle){
         QStringList rows{heading.trimmed(),reading(29027,numeric(m.throttleVoltage,2,QStringLiteral(" V"))),
                          reading(6627,numeric(m.throttleAngle,1,QStringLiteral(" °")))};

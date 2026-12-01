@@ -85,9 +85,8 @@ inline QStringList keys() {
 }
 inline double gap(){return std::numeric_limits<double>::quiet_NaN();}
 struct Row { QVector<double> numbers; QStringList texts; };
-inline Row row(const SessionEvidence &s,const QString &timestamp) {
+inline Row rowFromFields(const SessionEvidence &s,const std::vector<LogV2::Field> &fields) {
     Row out;
-    const auto fields=LogV2::fields(s,timestamp.toStdString());
     QMap<QString,QString> data;
     for(const auto &f:fields)data.insert(QString::fromStdString(f.name),QString::fromStdString(f.value));
     for(const auto &f:fields) {
@@ -105,11 +104,48 @@ inline Row row(const SessionEvidence &s,const QString &timestamp) {
                 text=status(data.value(QStringLiteral("na_")+QString::fromLatin1(c[i].stem)+QStringLiteral("_availability")));
         }
         // Keep the raw byte/mask as the plotted value and show all circuits in Columns.
-        for(int i=0;i<7;++i)if(key==dtcStem(i)+QStringLiteral("_raw"))
-            text=(value.isEmpty()?QString():value+QStringLiteral(" — "))+dtcText(s.identifiedProfile(),dtcGroup(i),s.dtc(dtcGroup(i)));
+        for(int i=0;i<7;++i)if(key==dtcStem(i)+QStringLiteral("_raw")){
+            auto d=s.dtc(dtcGroup(i));
+            if(d.availability==Availability::Missing&&!value.isEmpty()){
+                bool rawOk=false;const unsigned raw=value.toUInt(&rawOk);
+                if(rawOk&&raw<=255){const auto r=static_cast<std::uint8_t>(raw);d={Availability::Unverified,r,0,0,r};}
+            }
+            text=(value.isEmpty()?QString():value+QStringLiteral(" — "))+dtcText(s.identifiedProfile(),dtcGroup(i),d);
+        }
         out.texts<<text;
     }
     return out;
+}
+inline Row row(const SessionEvidence &s,const QString &timestamp,const mems_data *complete=nullptr) {
+    return rowFromFields(s,LogV2::fields(s,timestamp.toStdString(),complete));
+}
+// Replay a complete DLL measurement logged without the auxiliary raw capture.
+// Accept recorded raw and ordinary numeric columns only, never inferred faults
+// or profile-specific conversions when the original frames are absent.
+inline Row rowFromRecordedComplete(const SessionEvidence &s,const QString &timestamp,const QStringList &stored) {
+    auto fields=LogV2::fields(s,timestamp.toStdString());
+    if(stored.size()!=int(fields.size())||stored.value(1)!=QStringLiteral("0")||
+       !stored.value(2).isEmpty()||!stored.value(3).isEmpty())return rowFromFields(s,fields);
+    QMap<QString,QString> raw;
+    for(int i=0;i<int(fields.size());++i){
+        auto &f=fields[std::size_t(i)];
+        const QString key=QString::fromStdString(f.name),value=stored.at(i);
+        if(key.startsWith(QStringLiteral("80x"))||key.startsWith(QStringLiteral("7dx"))){
+            bool ok=false;const double v=value.toDouble(&ok);
+            if(ok&&qIsFinite(v))f.value=value.toStdString();
+        }else if(key.startsWith(QStringLiteral("na_"))&&key.endsWith(QStringLiteral("_raw"))){
+            bool ok=false;const unsigned v=value.toUInt(&ok);
+            if(ok&&v<=65535){f.value=value.toStdString();raw.insert(key.chopped(4),value);}
+        }
+    }
+    for(auto &f:fields){
+        const QString key=QString::fromStdString(f.name);
+        if(key.endsWith(QStringLiteral("_availability"))&&raw.contains(key.chopped(13)))
+            f.value="unverified";
+        else if(key.endsWith(QStringLiteral("_unknown_bits"))&&raw.contains(key.chopped(13)))
+            f.value=raw.value(key.chopped(13)).toStdString();
+    }
+    return rowFromFields(s,fields);
 }
 inline QByteArray exactHex(const QString &text,int bytes) {
     if(text.size()!=bytes*2)return {};

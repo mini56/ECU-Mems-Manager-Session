@@ -95,7 +95,13 @@ int main(int argc,char **argv) {
     CHECK(!numeric(unverified(0),0).isEmpty());
     CHECK(numeric(missing(),0)==I18n::text(29048));
     extendedShape.discardPair();
-    CHECK(!extendedShape.rawPairValid()&&IaMemsNa::observation(extendedShape,d,1002).values.isEmpty());
+    CHECK(!extendedShape.rawPairValid());
+    const auto dllOnly=IaMemsNa::observation(extendedShape,d,1002);
+    CHECK(dllOnly.values.value(QStringLiteral("rpm"))==d.engine_rpm);
+    CHECK(dllOnly.values.value(QStringLiteral("na_dtc2_raw"))==d.dtc2);
+    CHECK(dllOnly.values.contains(QStringLiteral("idle_error_rpm_raw")));
+    CHECK(!dllOnly.values.contains(QStringLiteral("idle_error_rpm")));
+    CHECK(!dllOnly.values.contains(QStringLiteral("na_dtc2_fault")));
     CHECK(IaMemsNa::dtcAnswer(4,na,false).contains(I18n::text(29001)));
     CHECK(IaMemsNa::dtcAnswer(2,na,false).contains(I18n::text(29019)));
     CHECK(IaMemsNa::requestedDtc(QStringLiteral("DTC 4"))==4);
@@ -166,9 +172,12 @@ int main(int argc,char **argv) {
     CHECK(table->item(2,3)->text().contains(I18n::text(29011)));
     CHECK(table->item(2,2)->text()==I18n::text(29051));
     na.discardPair();panel.updateData(&d,&na);
-    CHECK(IaMemsNa::observation(na,d,1001).values.isEmpty());
-    CHECK(table->rowCount()==14); // eight identity/DTC rows plus six raw sensor observations
-    CHECK(report->toPlainText().contains(I18n::text(29048)));
+    const auto dllObservation=IaMemsNa::observation(na,d,1001);
+    CHECK(dllObservation.values.value(QStringLiteral("battery_v"))==13.8);
+    CHECK(!dllObservation.values.contains(QStringLiteral("na_dtc2_fault")));
+    CHECK(table->rowCount()>14);
+    CHECK(report->toPlainText().contains(I18n::text(6820).arg(13.8,0,'f',1)));
+    CHECK(report->toPlainText().contains(I18n::text(29002)));
     CHECK(!report->toPlainText().contains(QStringLiteral("-1 RPM")));
     panel.endNaSession();CHECK(table->rowCount()==0&&report->toPlainText().isEmpty());
     panel.updateData(&d);CHECK(table->item(0,0)->text()==I18n::text(6813));

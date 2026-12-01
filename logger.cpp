@@ -326,7 +326,7 @@ bool Logger::logData(const mems_data *data,const Mems16Na::SessionEvidence &na)
   const qint64 received=na.rawPairReceivedAt();
   const auto now=received>0?QDateTime::fromMSecsSinceEpoch(received):QDateTime::currentDateTime();
   if(!firmware.isEmpty()) {
-    const auto fields=Mems16Na::LogV2::fields(na,now.toOffsetFromUtc(now.offsetFromUtc()).toString(Qt::ISODateWithMs).toStdString());
+    const auto fields=Mems16Na::LogV2::fields(na,now.toOffsetFromUtc(now.offsetFromUtc()).toString(Qt::ISODateWithMs).toStdString(),data);
     m_logFileStream<<now.toString(QStringLiteral("hh:mm:ss.zzz"))
       <<QString::fromStdString(Mems16Na::LogV2::csv(fields,false))<<endl;
   } else writeLegacyRow(data,now.toString(QStringLiteral("hh:mm:ss")),na);

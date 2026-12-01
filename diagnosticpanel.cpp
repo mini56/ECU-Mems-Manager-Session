@@ -22,6 +22,7 @@
 #include <QVBoxLayout>
 #include "i18n.h"
 #include "mems16na_presentation.h"
+#include "mems16na_received.h"
 #include "mems219_units.h"
 #include "mems_structured_sample_qt.h"
 #include "memscorrection_presentation.h"
@@ -714,9 +715,8 @@ void DiagnosticPanel::rebuildNa(const mems_data &d)
             I18n::text(coolantMapping?2972905:2974103));
     }
     const Group groups[]={Group::Dtc0,Group::Dtc1,Group::Dtc2,Group::Dtc3,Group::Dtc4,Group::Dtc5,Group::Indirect7D10};
-    const unsigned receivedDtc[]={d.dtc0,d.dtc1,d.dtc2,d.dtc3,d.dtc4,d.dtc5,d.uk7};
     for(int i=0;i<7;++i) {
-        const auto r=m_naEvidence.dtc(groups[i]);
+        const auto r=Mems16Na::receivedDtc(m_naEvidence,groups[i],&d);
         if(r.availability==Availability::Missing||r.availability==Availability::Unverified||r.unknownBits)incomplete=true;
         for(unsigned bit=1;bit<=128;bit<<=1) {
             if(r.faultBits&bit)++issues;
@@ -726,17 +726,12 @@ void DiagnosticPanel::rebuildNa(const mems_data &d)
         const QString state=r.availability==Availability::Missing?notEvaluated:
             r.faultBits?I18n::text(29051):r.unknownBits||r.availability==Availability::Unverified?I18n::text(29002):
             r.availability==Availability::NotUsed?info:r.stateBits?info:I18n::text(6816);
-        add(name,r.availability==Availability::Missing?QString::number(receivedDtc[i]):rawDtc(r),state,
+        add(name,rawDtc(r),state,
             dtcText(p,groups[i],r)+QStringLiteral("\n")+dtcHelp(p,groups[i]));
     }
-    if(!m_naEvidence.rawPairValid()) {
-        addPassiveChecks();addSensorObservations();
-        m_score->setText(I18n::text(29052));
-        m_status->setText(I18n::text(29048));
-        m_report->setPlainText(buildNaReport());
-        return;
-    }
-    const auto m=m_naEvidence.measurements();
+    // updateData() already received a complete current DLL sample.
+    // Missing auxiliary packet capture must not hide these measurements.
+    const auto m=receivedMeasurements(m_naEvidence,&d);
     // An unexpected length limits the qualified conclusions, not independent
     // measurements already received in a complete legacy sample.
     if(!m_naEvidence.ready())incomplete=true;
@@ -787,7 +782,7 @@ void DiagnosticPanel::rebuildNa(const mems_data &d)
     // Existing short-term correction retained as an indicative check only on
     // standard transmission profiles; the three alternate encodings are not
     // generalized. No new long-term µs threshold is invented.
-    const auto shortReading=Mems219::correctionReading(m_naEvidence,true);
+    const auto shortReading=Mems219::correctionReading(m_naEvidence,true,d.short_term_fuel_trim);
     if(shortReading.kind==Mems219::CorrectionKind::Qualified) {
         const int shortTrim=shortReading.value;
         const bool watch=qAbs(shortTrim)>20;

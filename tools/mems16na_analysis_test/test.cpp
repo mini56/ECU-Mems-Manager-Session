@@ -57,6 +57,25 @@ int main(int argc,char **argv) {
     auto invalid=row(replay(id,QStringLiteral("1"),QStringLiteral("1C"),QString::fromLatin1(b.toHex())),stamp);
     CHECK(invalid.numbers.at(col("na_sample_valid"))==0);
     CHECK(qIsNaN(invalid.numbers.at(col("na_lambda_mv_value"))));
+    // Complete sample without the optional trace: retain values and raw DTC,
+    // without synthesizing packet hex or a confirmed interpretation.
+    mems_data complete{};complete.engine_rpm=900;complete.battery_voltage=138;
+    complete.dtc2=64;complete.throttle_pot=128;complete.lambda_voltage=168;
+    auto noCapture=id;noCapture.discardPair();
+    const auto fallback=row(noCapture,stamp,&complete);
+    CHECK(fallback.numbers.at(col("80x01-02_engine-rpm"))==900);
+    CHECK(fallback.numbers.at(col("na_throttle_voltage_raw"))==128);
+    CHECK(fallback.numbers.at(col("na_dtc2_raw"))==64);
+    CHECK(qIsNaN(fallback.numbers.at(col("na_dtc2_fault_bits"))));
+    CHECK(qIsNaN(fallback.numbers.at(col("na_throttle_voltage_v_value"))));
+    QStringList stored;
+    for(const auto &f:LogV2::fields(noCapture,stamp.toStdString(),&complete))
+        stored<<QString::fromStdString(f.value);
+    const auto reread=rowFromRecordedComplete(noCapture,stamp,stored);
+    CHECK(reread.numbers.at(col("80x01-02_engine-rpm"))==900);
+    CHECK(reread.numbers.at(col("na_dtc2_raw"))==64);
+    CHECK(reread.texts.at(col("na_dtc2_availability"))==I18n::text(29002));
+    CHECK(qIsNaN(reread.numbers.at(col("na_dtc2_fault_bits"))));
     for(const QString &key:k)if(key.startsWith(QStringLiteral("na_")))CHECK(!label(key).isEmpty());
     CHECK(label(QStringLiteral("na_tps_ref4_tps_value")).contains(QStringLiteral("TPS")));
     // A localized label already containing its unit must not duplicate it.

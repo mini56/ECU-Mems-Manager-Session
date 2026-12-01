@@ -223,7 +223,7 @@ void AnalysisTab::appendDiagnosticData(const mems_data *data,const Mems16Na::Ses
         if(m_naLiveReset||id!=m_naLiveIdentity)prepareNaLive(*na);
         const QDateTime now=QDateTime::currentDateTime();
         const QString stamp=now.toOffsetFromUtc(now.offsetFromUtc()).toString(Qt::ISODateWithMs);
-        const auto row=Mems16Na::Analysis::row(*na,stamp);
+        const auto row=Mems16Na::Analysis::row(*na,stamp,data);
         if(row.numbers.size()!=m_columns.size())return;
         m_originalTimeTexts<<stamp;
         for(int i=0;i<row.texts.size();++i)m_originalColumnTexts[i]<<row.texts[i];
@@ -490,7 +490,10 @@ void AnalysisTab::parseCsv(const QString &path)
             const auto evidence=fields.size()==headers.size()?Mems16Na::Analysis::replay(identity,fields.value(2),fields.value(3),fields.value(4)):Mems16Na::Analysis::replay(identity,QString(),QString(),QString());
             // All physical values are derived once from the complete original frames.
             // Never multiply a value that was already stored in volts or mV.
-            const auto row=Mems16Na::Analysis::row(evidence,stamp);
+            const auto row=fields.size()==headers.size()&&fields.value(2)==QStringLiteral("0")&&
+                fields.value(3).isEmpty()&&fields.value(4).isEmpty()
+                ?Mems16Na::Analysis::rowFromRecordedComplete(evidence,stamp,fields.mid(1))
+                :Mems16Na::Analysis::row(evidence,stamp);
             times<<sec;timeTexts<<stamp;
             for(int col=0;col<count;++col){values[col]<<row.numbers.at(col);originals[col]<<row.texts.at(col);}
             ++lines;continue;

@@ -2,6 +2,7 @@
 // Read-only adapter for the exact same qualified decoder and diagnostic table.
 // No serial I/O, profile guessing, duplicate conversion or legacy rule reuse.
 #include "../mems16na_presentation.h"
+#include "../mems16na_received.h"
 #include "../mems219_units.h"
 #include "../rosco.h"
 #include "ExpertTypes.h"
@@ -16,8 +17,7 @@ inline ExpertObservation observation(const Mems16Na::SessionEvidence &na,
     using namespace Mems16Na;
     ExpertObservation out;
     out.timestampMs=timestamp;
-    if(!na.rawPairValid())return out;
-    const auto m=na.measurements();
+    const auto m=receivedMeasurements(na,&data);
     auto &v=out.values;
     auto insert=[&](const char *key,const Value &value) {
         const QString name=QString::fromLatin1(key);
@@ -35,7 +35,8 @@ inline ExpertObservation observation(const Mems16Na::SessionEvidence &na,
     v.insert(QStringLiteral("coil_time_ms"),data.coil_time*0.002);
     v.insert(QStringLiteral("ignition_advance_deg"),data.ignition_advance*0.5-24.0);
     v.insert(QStringLiteral("iac_position"),data.iac_position);
-    const auto shortTrim=Mems219::correctionReading(na,true);
+    const auto shortTrim=Mems219::correctionReading(na,true,data.short_term_fuel_trim);
+    v.insert(QStringLiteral("short_term_trim_raw"),data.short_term_fuel_trim);
     if(shortTrim.kind==Mems219::CorrectionKind::Qualified)
         v.insert(QStringLiteral("short_term_trim_pct"),shortTrim.value);
     insert("ambient_c",m.ambient);insert("fuel_c",m.fuel);
@@ -53,7 +54,7 @@ inline ExpertObservation observation(const Mems16Na::SessionEvidence &na,
     }
     const Group groups[]={Group::Dtc0,Group::Dtc1,Group::Dtc2,Group::Dtc3,Group::Dtc4,Group::Dtc5,Group::Indirect7D10};
     for(int i=0;i<7;++i){
-        const auto d=na.dtc(groups[i]);
+        const auto d=receivedDtc(na,groups[i],&data);
         const QString k=i<6?QStringLiteral("na_dtc%1").arg(i):QStringLiteral("na_7d10");
         v.insert(k+QStringLiteral("_availability"),int(d.availability));
         if(d.availability!=Availability::Missing)v.insert(k+QStringLiteral("_raw"),d.raw);
@@ -107,13 +108,17 @@ inline int requestedDtc(const QString &question)
     return -1;
 }
 inline QString groupName(int i){return i<6?QStringLiteral("DTC %1").arg(i):QStringLiteral("7D/10");}
-inline QString dtcAnswer(int i,const Mems16Na::SessionEvidence &na,bool referenceOnly)
+inline QString dtcAnswer(int i,const Mems16Na::SessionEvidence &na,bool referenceOnly,int received=-1)
 {
     using namespace Mems16Na;
     const Group g=static_cast<Group>(i);
     if(referenceOnly)return groupName(i)+QStringLiteral("\n")+dtcDocumentation(g);
     const auto *p=na.identifiedProfile();
-    const auto d=na.dtc(g);
+    auto d=na.dtc(g);
+    if(d.availability==Availability::Missing&&received>=0&&received<=255){
+        const auto r=static_cast<std::uint8_t>(received);
+        d={Availability::Unverified,r,0,0,r};
+    }
     const QString raw=d.availability==Availability::Unverified
         ?I18n::text(29063).arg(d.raw)+QStringLiteral("\n"):QString();
     return groupName(i)+QStringLiteral("\n")+I18n::text(29049)+QStringLiteral(" : ")+
