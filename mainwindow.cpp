@@ -1317,6 +1317,23 @@ static QHash<QLabel*,QStringList> rawLayoutSnapshot(QGridLayout *first,QGridLayo
   return snapshot;
 }
 
+// The ordinary 80/7D reference descriptions must not depend on firmware identity.
+static void retainOrdinaryReferenceTitles(QGridLayout *first,QGridLayout *second)
+{
+  for(QGridLayout *grid:{first,second}){
+    for(int row=1;row<grid->rowCount();++row){
+      auto *item=grid->itemAtPosition(row,1);
+      auto *label=item?qobject_cast<QLabel*>(item->widget()):nullptr;
+      if(!label)continue;
+      const QString title=label->property("sessionRawReferenceTitle").toString();
+      if(title.isEmpty())continue;
+      label->setText(title);
+      const QString help=label->property("sessionRawReferenceHelp").toString();
+      if(!help.isEmpty())label->setToolTip(help);
+    }
+  }
+}
+
 void MainWindow::onDataReady()
 {
   if(m_closing || !m_reconnectPolicy.connected() || !m_mems->isConnected())return;
@@ -1658,6 +1675,7 @@ void MainWindow::onDataReady()
     m_summaryTab->update2JData(summaryValues,family);
     if(m_diagnosticPanel)m_diagnosticPanel->update2JData(values,values.value(QStringLiteral("_confirmed_faults")).toStringList(),family);
     IaMemsService::instance()->setStructuredDiagnostic(family,values,m_diagnosticPanel?m_diagnosticPanel->structuredDiagnosticReport():QString());
+    retainOrdinaryReferenceTitles(m_ui->HF_table,m_ui->HF_table_2);
     completeRawCalculatedRows(m_ui->HF_table,m_naExtraValues,false,{b.data(),b.size()});
     completeRawCalculatedRows(m_ui->HF_table_2,m_naExtraValues,false,{a.data(),a.size()});
     m_ui->raw->setProperty("sessionRawHasLayout",true);
@@ -2275,6 +2293,7 @@ void MainWindow::onDataReady()
     }
     field(m_ui->label_0x1F,m_ui->m_7D_1F,extra(m_ui->m_7D_1F,m_ui->HF_table),29033,m.learnCount,Mems220::count(m),29054);
   }
+  retainOrdinaryReferenceTitles(m_ui->HF_table,m_ui->HF_table_2);
   const auto &raw7d=naEvidence.extended7d();
   const auto &raw80=naEvidence.extended80();
   completeRawCalculatedRows(m_ui->HF_table,m_naExtraValues,false,
@@ -3642,6 +3661,13 @@ void MainWindow::showNaPages(const Mems16Na::SessionEvidence &na,bool documentat
   m_ui->label_0x10->setText(I18n::text(29081));
   if(documentationOnly) {
     for(QGridLayout *grid:{m_ui->HF_table,m_ui->HF_table_2}) {
+      for(int row=1;row<grid->rowCount();++row){
+        auto *item=grid->itemAtPosition(row,1);
+        if(auto *label=item?qobject_cast<QLabel*>(item->widget()):nullptr){
+          label->setProperty("sessionRawReferenceTitle",label->text());
+          label->setProperty("sessionRawReferenceHelp",label->toolTip());
+        }
+      }
       for(int i=0;i<grid->count();++i) {
         int row=0,col=0,rs=0,cs=0;
         grid->getItemPosition(i,&row,&col,&rs,&cs);
