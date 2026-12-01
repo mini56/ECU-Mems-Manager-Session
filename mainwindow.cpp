@@ -1670,14 +1670,23 @@ void MainWindow::onDataReady()
     if(testAllowed!=m_actuatorTestsEnabled)setActuatorTestsEnabled(testAllowed);
     if(!testAllowed)setActuatorsOffEnabled(false);
     setAdjustmentsEnabled(true);
-    auto summaryValues=values;
-    if(MemsPartial::present(a,9))summaryValues.insert(QStringLiteral("throttle_voltage_v"),Mems219::throttleVoltage(a[9],naEvidence.identifiedProfile()!=nullptr));
-    m_summaryTab->update2JData(summaryValues,family);
+    // The ordinary summary must keep its full reference layout for partial 80/7D frames.
     if(m_diagnosticPanel)m_diagnosticPanel->update2JData(values,values.value(QStringLiteral("_confirmed_faults")).toStringList(),family);
     IaMemsService::instance()->setStructuredDiagnostic(family,values,m_diagnosticPanel?m_diagnosticPanel->structuredDiagnosticReport():QString());
     retainOrdinaryReferenceTitles(m_ui->HF_table,m_ui->HF_table_2);
     completeRawCalculatedRows(m_ui->HF_table,m_naExtraValues,false,{b.data(),b.size()});
     completeRawCalculatedRows(m_ui->HF_table_2,m_naExtraValues,false,{a.data(),a.size()});
+    QVariantMap summaryRows;
+    for(QGridLayout *grid:{m_ui->HF_table,m_ui->HF_table_2}){
+      for(int row=1;row<grid->rowCount();++row){
+        auto *rawItem=grid->itemAtPosition(row,2);
+        auto *calcItem=grid->itemAtPosition(row,3);
+        auto *raw=rawItem?qobject_cast<QLabel*>(rawItem->widget()):nullptr;
+        auto *calc=calcItem?qobject_cast<QLabel*>(calcItem->widget()):nullptr;
+        if(raw&&calc)summaryRows.insert(raw->objectName(),QStringList()<<raw->text()<<calc->text());
+      }
+    }
+    m_summaryTab->updatePartialOrdinaryRows(summaryRows);
     m_ui->raw->setProperty("sessionRawHasLayout",true);
     if(!m_logger->logStructuredData(values,MemsPartial::logName(kline))){
       onStopLogging();

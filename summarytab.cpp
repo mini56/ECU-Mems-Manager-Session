@@ -551,6 +551,66 @@ void SummaryTab::updateData(mems_data *data,const Mems16Na::SessionEvidence *na)
 }
 
 
+// Short ordinary frames keep the ordinary table, including every reference
+// label and help bubble. Missing bytes are never replaced with padded zeros.
+void SummaryTab::updatePartialOrdinaryRows(const QVariantMap &rows)
+{
+  if(m_showing2J||!m_showingNa||m_showing220||m_showing13Analogue)
+    showNaDocumentation(false);
+  for(int i=0;i<m_rowCount;++i){
+    auto *table=i/m_rowsPerTable==0?m_table0:i/m_rowsPerTable==1?m_table1:m_table2;
+    const int row=i%m_rowsPerTable;
+    table->setRowHidden(row,false);
+    auto *label=table->item(row,0);
+    const QString title=label->data(Qt::UserRole+32).toString();
+    if(!title.isEmpty())label->setText(title);
+    const QString help=label->data(Qt::UserRole+31).toString();
+    if(!help.isEmpty())setTooltip(i,help);
+    setValue(i,QStringLiteral("--"),QStringLiteral("--"));
+  }
+  const struct {int row;const char *key;} fields[]={
+    {m_rowEngineRpm,"m_80_01"},{m_rowCoolantTemp,"m_80_03"},
+    {m_rowAmbientTemp,"m_80_04"},{m_rowIntakeAirTemp,"m_80_05"},
+    {m_rowFuelTemp,"m_80_06"},{m_rowMapKpa,"m_80_07"},
+    {m_rowBatteryVoltage,"m_80_08"},{m_rowThrottlePot,"m_80_09"},
+    {m_rowIdleSwitch,"m_80_0A"},{m_rowUk1,"m_80_0B"},
+    {m_rowParkNeutralSwitch,"m_80_0C"},{m_rowIdleSetPoint,"m_80_0F"},
+    {m_rowIdleHot,"m_80_10"},{m_rowUk2,"m_80_11"},
+    {m_rowIacPosition,"m_80_12"},{m_rowIdleError,"m_80_13"},
+    {m_rowIgnitionAdvanceOffset,"m_80_15"},{m_rowIgnitionAdvance,"m_80_16"},
+    {m_rowCoilTime,"m_80_17"},{m_rowUk3,"m_80_19"},
+    {m_rowUk4,"m_80_1A"},{m_rowUk5,"m_80_1B"},
+    {m_rowIgnitionSwitch,"m_7D_01"},{m_rowThrottleAngle,"m_7D_02"},
+    {m_rowUk6,"m_7D_03"},{m_rowAirFuelRatio,"m_7D_04"},
+    {m_rowDtc2,"m_7D_05"},{m_rowLambdaVoltage,"m_7D_06"},
+    {m_rowLambdaFrequency,"m_7D_07"},{m_rowLambdaDutycycle,"m_7D_08"},
+    {m_rowLambdaStatus,"m_7D_09"},{m_rowClosedLoop,"m_7D_0A"},
+    {m_rowLongTermFuelTrim,"m_7D_0B"},{m_rowShortTermFuelTrim,"m_7D_0C"},
+    {m_rowCarbonCanisterDutycycle,"m_7D_0D"},{m_rowDtc3,"m_7D_0E"},
+    {m_rowIdleBasePos,"m_7D_0F"},{m_rowUk7,"m_7D_10"},
+    {m_rowDtc4,"m_7D_11"},{m_rowIgnitionAdvance2,"m_7D_12"},
+    {m_rowIdleSpeedOffset,"m_7D_13"},{m_rowIdleErrorHotCorrected,"m_7D_15"},
+    {m_rowUk10,"m_7D_15"},{m_rowDtc5,"m_7D_16"},
+    {m_rowUk11,"m_7D_17"},{m_rowUk12,"m_7D_18"},
+    {m_rowUk13,"m_7D_19"},{m_rowUk14,"m_7D_1A"},
+    {m_rowUk15,"m_7D_1B"},{m_rowUk16,"m_7D_1C"},
+    {m_rowUk1A,"m_7D_1D"},{m_rowUk1B,"m_7D_1E"},
+    {m_rowUk1C,"m_7D_1F"},{m_rowDtc0,"m_80_0D"},{m_rowDtc1,"m_80_0E"}
+  };
+  for(const auto &field:fields){
+    const QStringList pair=rows.value(QString::fromLatin1(field.key)).toStringList();
+    if(pair.size()==2)setValue(field.row,pair[0],pair[1]);
+  }
+  // Aggregate uses the same historical bit mapping as mems_decode_raw_pair.
+  bool ok0=false,ok1=false;
+  const unsigned d0=rows.value(QStringLiteral("m_80_0D")).toStringList().value(0).toUInt(&ok0);
+  const unsigned d1=rows.value(QStringLiteral("m_80_0E")).toStringList().value(0).toUInt(&ok1);
+  if(ok0&&ok1){
+    const unsigned faults=((d0&1)?1u:0u)|((d0&2)?2u:0u)|((d1&2)?4u:0u)|((d1&128)?8u:0u);
+    setValue(m_rowFaultCodes,QString::number(faults),QString::number(faults));
+  }
+}
+
 void SummaryTab::update2JData(const QVariantMap &values, const QString &family)
 {
   clear13Analogue();
