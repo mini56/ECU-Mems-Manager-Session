@@ -113,18 +113,15 @@ struct CoolantSample {
 inline CoolantSample coolantSample(bool connected,const Mems16Na::SessionEvidence &s) {
     CoolantSample out;
     if(!connected){out.availability=CoolantAvailability::Disconnected;return out;}
-    if(!Mems217::passiveProfile(s)){
-        out.availability=CoolantAvailability::Unsupported;return out;
-    }
     const auto a=Mems217::frame80(s);
     // Unlike the SESSION 217 joint observer, coolant does not depend on
     // valid lambda flags, loop state or the measured lambda voltage.
-    if(!Mems217::present(a,14)||!Mems217::present(Mems217::frame7d(s),5))return out;
+    if(!Mems217::present(a,3))return out;
     if(Mems16Na::word(a,1)==0){out.availability=CoolantAvailability::EngineStopped;return out;}
     if(a.bytes[3]==0||a.bytes[3]>=250)return out;
     out.availability=CoolantAvailability::Ready;
     out.celsius=int(a.bytes[3])-55;
-    out.storedFault=(a.bytes[13]&1)!=0;
+    out.storedFault=s.coolantFaultMappingQualified()&&Mems217::present(a,13)&&(a.bytes[13]&1)!=0;
     return out;
 }
 enum class TestState { Idle, Running, Finished, Interrupted };

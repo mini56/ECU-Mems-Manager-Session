@@ -20,8 +20,18 @@ inline Measurements decode(const Mems16Na::SessionEvidence &s){
     using namespace Mems16Na;
     Measurements m;
     m.profile=profile19(s);
-    if(!m.profile)return m;
     const auto a=Mems217::frame80(s),b=Mems217::frame7d(s);
+    // Retain every available raw field even if the physical mapping is unknown.
+    auto raw=[](Frame f,unsigned i,bool wide)->Value{
+        if(!Mems217::present(f,i)||(wide&&!Mems217::present(f,i+1)))return missing();
+        return unverified(wide?word(f,i):f.bytes[i]);
+    };
+    m.hotPosition=raw(a,16,false);m.learnVoltage=raw(a,17,false);
+    m.idleCorrection=raw(b,19,false);m.idleError=raw(b,20,true);
+    m.throttleReference=raw(b,23,true);m.learnCount=raw(b,31,false);
+    m.dn=raw(a,11,false);m.ac=raw(a,12,false);m.ignition80=raw(a,27,false);
+    m.ignition7d=raw(b,1,false);m.fanRequest=raw(b,32,false);
+    if(!m.profile)return m;
     if(!valid(a,28)||!valid(b,33))return m;
     m.pair=true;
     m.hotPosition=available(a.bytes[16],a.bytes[16]);
