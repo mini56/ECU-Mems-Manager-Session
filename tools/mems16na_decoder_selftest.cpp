@@ -72,7 +72,17 @@ int main() {
     CHECK(decode(p,A,{b,14}).throttleAngle.availability==Availability::Missing);
     CHECK(decode(p,A,{b,33}).throttleAngle.availability==Availability::Missing);
     b[0]=14; CHECK(decode(p,A,B).throttleAngle.availability==Availability::Missing); b[0]=32;
-    CHECK(decode(nullptr,A,B).idleHot.availability==Availability::Missing);
+    const auto rawOnly=decode(nullptr,A,B);
+    CHECK(rawOnly.idleHot.availability==Availability::Unverified&&rawOnly.idleHot.raw==a[16]);
+    CHECK(rawOnly.throttleAngle.availability==Availability::Unverified&&rawOnly.throttleAngle.raw==b[2]);
+    CHECK(rawOnly.throttleReference[0].availability==Availability::Unverified&&rawOnly.throttleReference[0].raw==word(B,23));
+    // A genuinely shorter frame is distinct from a truncated/malformed one.
+    b[0]=14;
+    const auto shortRaw=decode(p,A,{b,14});
+    CHECK(shortRaw.throttleAngle.availability==Availability::Unverified&&shortRaw.throttleAngle.raw==b[2]);
+    CHECK(shortRaw.learnCount.availability==Availability::Missing);
+    CHECK(decodeDtc(p,Group::Dtc2,A,{b,14}).availability==Availability::Unverified);
+    b[0]=32;
     CHECK(decodeDtc(p,Group::Dtc0,A,B).noFault());
     a[13]=3; CHECK(decodeDtc(p,Group::Dtc0,A,B).faultBits==3);
     a[13]=0x20; CHECK(decodeDtc(p,Group::Dtc0,A,B).unknownBits==0x20 && !decodeDtc(p,Group::Dtc0,A,B).noFault());

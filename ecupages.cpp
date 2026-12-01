@@ -1106,13 +1106,13 @@ void updateErrorDetails(QMainWindow *window,bool connected,const Mems16Na::Sessi
             if(m.ac.availability==Availability::Available)set(7,state(m.ac,29036,29037),I18n::text(29045));
             if(m.pn.availability==Availability::Available)set(8,m.pn.calculated?QStringLiteral("P/N"):I18n::text(29035),I18n::text(29045));
             if(m.ignitionOff.availability==Availability::Available)set(9,state(m.ignitionOff,29038,29039),I18n::text(29045));
-        }else if(Mems220::profile19(*s)){
+        }else{
+            // The raw values above remain available for every firmware.
+            // A qualified field can be decoded without requiring its entire pair.
             const auto m=Mems220::decode(*s);
-            if(m.pair){
-                if(m.ac.availability==Mems16Na::Availability::Available)set(7,Mems220::inputState(m.ac),I18n::text(2972307),2972302);
-                if(m.dn.availability==Mems16Na::Availability::Available)set(8,Mems220::inputState(m.dn),I18n::text(2972307),2972301);
-                if(m.ignition80.availability==Mems16Na::Availability::Available)set(9,Mems220::inputState(m.ignition80),I18n::text(2972307),2972303);
-            }
+            if(m.ac.availability==Mems16Na::Availability::Available)set(7,Mems220::inputState(m.ac),I18n::text(2972307),2972302);
+            if(m.dn.availability==Mems16Na::Availability::Available)set(8,Mems220::inputState(m.dn),I18n::text(2972307),2972301);
+            if(m.ignition80.availability==Mems16Na::Availability::Available)set(9,Mems220::inputState(m.ignition80),I18n::text(2972307),2972303);
         }
         const bool q=s->coolantFaultMappingQualified();
         const bool history=s->coolantFaultObserved();

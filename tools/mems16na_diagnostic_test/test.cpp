@@ -383,7 +383,15 @@ int main(int argc,char **argv) {
         summary.updateData(&d,&extended);
         CHECK(value(29026,3)==QStringLiteral("14.3 V"));
         CHECK(value(29031,3)==QStringLiteral("-1 RPM"));
-        CHECK(value(2972001,3)==QStringLiteral("42.50 ")+I18n::text(2972003));
+        bool referenceFound=false;
+        for(auto *table:summary.findChildren<QTableWidget*>())
+            for(int row=0;row<table->rowCount();++row)
+                if(table->item(row,0)->text()==I18n::text(29032).arg(1)){
+                    CHECK(table->item(row,2)->text()==QStringLiteral("42"));
+                    CHECK(table->item(row,3)->text()==QStringLiteral("42.50 ")+I18n::text(2972003));
+                    referenceFound=true;
+                }
+        CHECK(referenceFound);
         CHECK(value(29033,3)==QStringLiteral("7"));
         summary.updateData(&d,&good);
         CHECK(!find(2972001));

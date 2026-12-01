@@ -41,22 +41,7 @@ inline std::vector<Field> fields(const SessionEvidence& s,const std::string& tim
     // Complete raw transport evidence does not require catalogue membership.
     const auto has=[](Frame frame,unsigned i){return frame.bytes&&frame.size>i&&frame.bytes[0]==frame.size;};
     const bool ready=has(a,14)&&has(b,13);
-    auto m=s.measurements();
-    if(ready&&!s.ready()){
-        auto rawByte=[&](Frame frame,unsigned i){return has(frame,i)?unverified(frame.bytes[i]):missing();};
-        auto rawWord=[&](Frame frame,unsigned i){return has(frame,i+1)?unverified(word(frame,i)):missing();};
-        m.ambient=rawByte(a,4);m.fuel=rawByte(a,6);
-        m.pn=rawByte(a,11);m.ac=rawByte(a,12);
-        m.idleAmplitude=rawByte(a,15);m.idleSigned=rawByte(b,19);
-        m.idleHot=rawByte(a,16);m.learnVoltage=rawByte(a,17);
-        m.throttleVoltage=rawByte(a,9);m.ignitionOff=rawByte(a,27);
-        m.injectionTime=rawByte(b,11);m.idleBase=rawByte(b,15);
-        m.idleError=rawWord(b,20);
-        for(unsigned i=0;i<4;++i)m.throttleReference[i]=rawWord(b,23+2*i);
-        m.learnCount=rawByte(b,31);m.throttleAngle=rawByte(b,2);
-        m.lambdaMv=rawByte(b,6);m.lambdaFault=rawByte(b,9);
-        m.closedLoop=rawByte(b,10);
-    }
+    const auto m=s.measurements();
     std::vector<Field> out{
         {"na_timestamp",timestamp},
         {"na_sample_valid",ready?"1":"0"},
@@ -90,7 +75,7 @@ inline std::vector<Field> fields(const SessionEvidence& s,const std::string& tim
     value(out,"pn","pn_active",m.pn);
     value(out,"ac","ac_request",m.ac);
     value(out,"idle_amplitude","idle_amplitude_rpm",m.idleAmplitude);
-    value(out,"idle_signed","idle_signed_rpm",s.ready()?qualifiedIdleSigned(m):m.idleSigned);
+    value(out,"idle_signed","idle_signed_rpm",qualifiedIdleSigned(m));
     value(out,"idle_hot","idle_hot_steps",m.idleHot);
     value(out,"learn_voltage","learn_voltage_v",m.learnVoltage);
     value(out,"throttle_voltage","throttle_voltage_v",m.throttleVoltage);
@@ -109,16 +94,7 @@ inline std::vector<Field> fields(const SessionEvidence& s,const std::string& tim
     value(out,"closed_loop","closed_loop",m.closedLoop);
     const Group groups[]={Group::Dtc0,Group::Dtc1,Group::Dtc2,Group::Dtc3,Group::Dtc4,Group::Dtc5,Group::Indirect7D10};
     for(int i=0;i<7;++i) {
-        auto d=s.dtc(groups[i]);
-        if(ready&&!s.ready()){
-            const unsigned offsets[]={13,14,5,14,17,22,16};
-            const auto frame=i<2?a:b;
-            if(has(frame,offsets[i])){
-                d.availability=Availability::Unverified;
-                d.raw=frame.bytes[offsets[i]];
-                d.unknownBits=d.raw;
-            }
-        }
+        const auto d=s.dtc(groups[i]);
         const std::string prefix=i<6?"na_dtc"+number(i):"na_7d10";
         const bool received=d.availability!=Availability::Missing;
         out.push_back({prefix+"_raw",received?number(d.raw):""});

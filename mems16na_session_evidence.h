@@ -184,8 +184,14 @@ public:
     bool ready() const { return profile_ && havePair_; }
     Frame frame80() const { return ready()?Frame{a_.data(),a_.size()}:Frame{nullptr,0}; }
     Frame frame7d() const { return ready()?Frame{b_.data(),b_.size()}:Frame{nullptr,0}; }
-    Measurements measurements() const { return decode(ready()?profile_:nullptr,frame80(),frame7d()); }
-    DtcResult dtc(Group g) const { return decodeDtc(ready()?profile_:nullptr,g,frame80(),frame7d()); }
+    Measurements measurements() const {
+        return decode(profile_,ready()?frame80():Frame{extended80_.data(),extended80_.size()},
+                               ready()?frame7d():Frame{extended7d_.data(),extended7d_.size()});
+    }
+    DtcResult dtc(Group g) const {
+        return decodeDtc(profile_,g,ready()?frame80():Frame{extended80_.data(),extended80_.size()},
+                                    ready()?frame7d():Frame{extended7d_.data(),extended7d_.size()});
+    }
 private:
     bool haveCoolantBaseline_=false, firstCoolantFault_=false, lastCoolantFault_=false;
     std::int64_t coolantFaultSeenAt_=0;

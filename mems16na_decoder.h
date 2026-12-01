@@ -87,6 +87,20 @@ struct Measurements {
 };
 inline Measurements decode(const Profile *p, Frame a, Frame b) {
     Measurements m{};
+    // Raw evidence is independent of a decoder profile. Never drop an
+    // octet solely because the ECU identity is not in the catalogue.
+    auto present=[](Frame f,unsigned i){return f.bytes&&f.size>i&&f.bytes[0]==f.size;};
+    auto byte=[&](Frame f,unsigned i){return present(f,i)?unverified(f.bytes[i]):missing();};
+    auto wide=[&](Frame f,unsigned i){return present(f,i+1)?unverified(word(f,i)):missing();};
+    m.ambient=byte(a,4);m.fuel=byte(a,6);
+    m.pn=byte(a,11);m.ac=byte(a,12);m.idleAmplitude=byte(a,15);
+    m.idleHot=byte(a,16);m.learnVoltage=byte(a,17);
+    m.throttleVoltage=byte(a,9);m.ignitionOff=byte(a,27);
+    m.injectionTime=byte(b,11);m.idleBase=byte(b,15);m.idleError=wide(b,20);
+    for(unsigned i=0;i<4;++i)m.throttleReference[i]=wide(b,23+2*i);
+    m.learnCount=byte(b,31);m.throttleAngle=byte(b,2);
+    m.idleSigned=byte(b,19);m.lambdaMv=byte(b,6);
+    m.lambdaFault=byte(b,9);m.closedLoop=byte(b,10);
     if (!p) return m;
     const bool aok=valid(a,28), bok=valid(b,32);
     if (aok) {
@@ -198,10 +212,11 @@ inline DtcResult decodeDtc(const Profile *p,Group g,Frame a,Frame b) {
     case Group::Indirect7D10: offset=16; break;
     default: return {Availability::Missing,0,0,0,0};
     }
-    if (!valid(f,(g==Group::Dtc0||g==Group::Dtc1)?28:32))
+    if(!f.bytes||f.size<=offset||f.bytes[0]!=f.size)
         return {Availability::Missing,0,0,0,0};
     const std::uint8_t r=f.bytes[offset];
-    if (!p) return {Availability::Unverified,r,0,0,r};
+    if(!p||!valid(f,(g==Group::Dtc0||g==Group::Dtc1)?28:32))
+        return {Availability::Unverified,r,0,0,r};
     const auto d=definition(p,g);
     if (d.constant) return {r==255?Availability::NotUsed:Availability::Unverified,
         r,0,0,static_cast<std::uint8_t>(r==255?0:r)};
