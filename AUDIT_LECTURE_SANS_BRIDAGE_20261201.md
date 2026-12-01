@@ -21,3 +21,7 @@ Le profil générique est un mode de lecture distinct du profil spécialisé NA.
 ### Contexte IA ordinaire
 
 Le chemin ordinaire de capture IA transmet également les champs bruts enrichis, la disponibilité des DTC et les conversions communes de correction de ralenti et tension lambda. Il conserve les valeurs historiques déjà présentes et ne force pas l'identification NA. Vérifications de source : cas anonyme, préservation d'une valeur existante, absence de conclusion DTC/injection inventée. Tests ajoutés, non exécutés. Ce correctif concerne les données transmises au moteur ; il ne valide pas toutes les réponses du service IA.
+
+### Reprise après AGENTS.md 7a892666
+
+Mesures et DTC du décodeur NA : appliquer les correspondances documentées aux champs effectivement présents, indépendamment de la longueur totale cohérente du paquet. Ne pas déduire un champ absent. Les bits ordinaires de défaut de température liquide et air, TPS et MAP sont lus sans liste de firmwares (références historiques mems_raw_decode.h et ecu-1x-shared.go). Les tests sources sont adaptés, non exécutés. Pas de modification des commandes, DLL, interface graphique ou workflow. Qualification du profil spécialisé et cartographies mémoire distinctes : audit restant, certification globale non acquise.

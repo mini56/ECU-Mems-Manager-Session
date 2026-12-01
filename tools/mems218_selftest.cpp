@@ -183,6 +183,8 @@ int main(){
     std::vector<std::uint8_t> a(frame.bytes,frame.bytes+frame.size);anonymous.setExtended80(a);
     assert(coolantSample(true,anonymous).availability==CoolantAvailability::Ready);
     assert(coolantSample(true,anonymous).celsius==20);
+    a[13]=1;anonymous.setExtended80(a);
+    assert(coolantSample(true,anonymous).storedFault);
     CoolantTest t;
     assert(!t.start(coolantSample(true,stopped)));
     assert(t.start(coolantSample(true,cold))&&t.initial==20);

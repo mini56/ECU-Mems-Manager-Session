@@ -142,7 +142,7 @@ inline CoolantSample coolantSample(bool connected,const Mems16Na::SessionEvidenc
     if(a.bytes[3]==0||a.bytes[3]>=250)return out;
     out.availability=CoolantAvailability::Ready;
     out.celsius=int(a.bytes[3])-55;
-    out.storedFault=s.coolantFaultMappingQualified()&&Mems217::present(a,13)&&(a.bytes[13]&1)!=0;
+    out.storedFault=Mems217::present(a,13)&&(a.bytes[13]&1)!=0;
     return out;
 }
 enum class TestState { Idle, Running, Finished, Interrupted };

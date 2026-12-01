@@ -87,10 +87,11 @@ int main(int argc,char **argv) {
     const auto extendedAi=IaMemsNa::observation(extendedShape,d,1001);
     CHECK(extendedAi.values.contains(QStringLiteral("rpm")));
     CHECK(extendedAi.values.contains(QStringLiteral("idle_error_rpm_raw")));
-    CHECK(!extendedAi.values.contains(QStringLiteral("idle_error_rpm")));
+    CHECK(extendedAi.values.contains(QStringLiteral("idle_error_rpm")));
+    CHECK(extendedAi.values.value(QStringLiteral("idle_error_rpm"))==int(extendedShape.measurements().idleError.raw)-32768);
     CHECK(extendedAi.values.contains(QStringLiteral("na_dtc2_raw")));
     CHECK(numeric(extendedShape.measurements().idleError,0,QStringLiteral(" RPM"))==
-        I18n::text(29063).arg(extendedShape.measurements().idleError.raw));
+        QString::number(int(extendedShape.measurements().idleError.raw)-32768)+QStringLiteral(" RPM"));
     CHECK(numeric(unverified(0),0)==I18n::text(29063).arg(0));
     CHECK(!numeric(unverified(0),0).isEmpty());
     CHECK(numeric(missing(),0)==I18n::text(29048));
@@ -224,10 +225,11 @@ int main(int argc,char **argv) {
     other19.setExtended80(a19);other19.setExtended7d(b19);
     d.dtc0=0;d.dtc1=0;d.dtc2=0;
     for(auto observed19:{generic19,other19}){
-        const bool qualified=observed19.coolantFaultMappingQualified();
         auto frame=a19;frame[13]=0;observed19.setExtended80(frame);observed19.observeOrdinaryCoolantFault(0,1000);
         frame[13]=1;observed19.setExtended80(frame);observed19.observeOrdinaryCoolantFault(1,2000);
         panel.updateData(&d,&observed19);
+        const bool qualified=observed19.coolantFaultMappingQualified();
+        CHECK(qualified);
         const int key=qualified?2972901:2974101;
         CHECK(report->toPlainText().contains(I18n::text(key)));
         CHECK(!table->findItems(I18n::text(key),Qt::MatchExactly).isEmpty());

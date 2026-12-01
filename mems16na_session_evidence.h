@@ -23,7 +23,10 @@ public:
         return haveIdentity_&&firmware_=="KBHBG010"&&identity_[0]==0x90&&identity_[1]==0&&identity_[2]==0x10;
     }
     bool coolantFaultMappingQualified() const {
-        return (profile_&&(definition(profile_,Group::Dtc0).faultMask&0x01u))||equivalentOrdinary19()||fieldCompatible010();
+        // Common DTC0/01 is decoded by the historical ordinary-frame reader.
+        // A received byte or recorded baseline must not be hidden by a catalogue.
+        return haveCoolantBaseline_||(frame80().bytes&&frame80().size>13)||
+            (profile_&&(definition(profile_,Group::Dtc0).faultMask&0x01u))||equivalentOrdinary19()||fieldCompatible010();
     }
     // Existing NA behavior is preserved. For other ordinary-frame families,
     // capture the same historical DTC0 bit, but distinguish unqualified meaning.

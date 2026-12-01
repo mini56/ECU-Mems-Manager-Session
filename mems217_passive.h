@@ -48,7 +48,7 @@ struct Observation {
         const unsigned rpm=present(a,2)?Mems16Na::word(a,1):complete?complete->engine_rpm:0;
         if(!rpmPresent||rpm==0){reset();return;}
         const bool temperaturePresent=present(a,3)||complete;
-        coolantFaultQualified=s.coolantFaultMappingQualified()&&(present(a,13)||complete);
+        coolantFaultQualified=present(a,13)||complete;
         const unsigned fault0=present(a,13)?a.bytes[13]:complete?complete->dtc0:0;
         const bool haveLambdaState=present(b,10)||complete;
         const unsigned lambdaStatus=present(b,9)?b.bytes[9]:complete?complete->lambda_sensor_status:0;

@@ -118,42 +118,45 @@ inline Measurements decode(const Profile *p, Frame a, Frame b) {
     m.lambdaMv=present(b,6)?ordinaryLambdaMv(b.bytes[6]):missing();
     m.lambdaFault=byte(b,9);m.closedLoop=byte(b,10);
     if (!p) return m;
-    const bool aok=valid(a,28), bok=valid(b,32);
-    if (aok) {
+    // Apply the documented mapping to present fields, not total packet size.
+    if (present(a,0)) {
         const auto r=a.bytes;
-        m.ambient=constantFF(r[4]);
+        if(present(a,4))m.ambient=constantFF(r[4]);
         // Existing temperature conversion maintained for confirmed FRT.
-        m.fuel=p->fuelTemperature ? available(r[6],int(r[6])-55) : constantFF(r[6]);
+        if(present(a,6))m.fuel=p->fuelTemperature ? available(r[6],int(r[6])-55) : constantFF(r[6]);
         // 80/0B retains the profile-specific source bit; 80/0C and 80/1B are normalized inverted bits.
-        m.pn=p->pnSourceMask && (r[11]==0 || r[11]==p->pnSourceMask)
+        if(present(a,11))m.pn=p->pnSourceMask && (r[11]==0 || r[11]==p->pnSourceMask)
             ? available(r[11],r[11]==0) : unverified(r[11]);
-        m.ac=r[12]<=1
+        if(present(a,12))m.ac=r[12]<=1
             ? available(r[12],r[12]==0) : unverified(r[12]);
-        m.idleAmplitude=available(r[15],r[15]*6.25);
-        m.idleHot=available(r[16],r[16]);
-        m.learnVoltage=available(r[17],r[17]*0.1);
-        m.throttleVoltage=available(r[9],r[9]*5.0/255.0);
-        m.ignitionOff=r[27]<=1
+        if(present(a,15))m.idleAmplitude=available(r[15],r[15]*6.25);
+        if(present(a,16))m.idleHot=available(r[16],r[16]);
+        if(present(a,17))m.learnVoltage=available(r[17],r[17]*0.1);
+        if(present(a,9))m.throttleVoltage=available(r[9],r[9]*5.0/255.0);
+        if(present(a,27))m.ignitionOff=r[27]<=1
             ? available(r[27],r[27]) : unverified(r[27]);
     }
-    if (bok) {
+    if (present(b,0)) {
         const auto r=b.bytes;
-        m.throttleAngle=available(r[2],r[2]*0.5);
-        m.injectionTime=available(r[11],(int(r[11])-128)*8);
-        m.idleBase=available(r[15],r[15]);
-        const unsigned err=word(b,20);
-        m.idleError=available(err,int(err)-32768);
+        if(present(b,2))m.throttleAngle=available(r[2],r[2]*0.5);
+        if(present(b,11))m.injectionTime=available(r[11],(int(r[11])-128)*8);
+        if(present(b,15))m.idleBase=available(r[15],r[15]);
+        if(present(b,21)) {
+            const unsigned err=word(b,20);
+            m.idleError=available(err,int(err)-32768);
+        }
         for (unsigned i=0;i<4;++i) {
+            if(!present(b,24+2*i))continue;
             const unsigned w=word(b,23+2*i);
             m.throttleReference[i]=available(w,w/256.0);
         }
-        m.learnCount=available(r[31],r[31]);
-        m.lambdaFault=r[9]<=1 ? available(r[9],r[9]==0) : unverified(r[9]);
-        m.closedLoop=available(r[10],r[10]!=0);
+        if(present(b,31))m.learnCount=available(r[31],r[31]);
+        if(present(b,9))m.lambdaFault=r[9]<=1 ? available(r[9],r[9]==0) : unverified(r[9]);
+        if(present(b,10))m.closedLoop=available(r[10],r[10]!=0);
     }
     // Caller must also establish temporal coherence before displaying the
     // signed correction as a combined 80/0F and 7D/13 interpretation.
-    if (aok && bok) {
+    if (m.idleAmplitude.availability==Availability::Available && m.idleSigned.availability==Availability::Available) {
         const double s=m.idleSigned.calculated;
         m.signedIdleConsistent=m.idleAmplitude.calculated==(s<0 ? -s : s);
     }
@@ -240,7 +243,7 @@ inline DtcResult decodeDtc(const Profile *p,Group g,Frame a,Frame b) {
     if(!f.bytes||f.size<=offset||f.bytes[0]!=f.size)
         return {Availability::Missing,0,0,0,0};
     const std::uint8_t r=f.bytes[offset];
-    if(!p||!valid(f,(g==Group::Dtc0||g==Group::Dtc1)?28:32))
+    if(!p)
         return {Availability::Unverified,r,0,0,r};
     return decodeDtcByte(p,g,r);
 }

@@ -40,6 +40,8 @@ int main(){
     anonymous.setExtended80(a);
     auto received=sample(anonymous);
     assert(received.valid&&received.airValid&&received.tps==20&&received.switchValid);
+    a[13]=2;a[14]=0xA0;anonymous.setExtended80(a);
+    const auto faults=sample(anonymous);assert(faults.airStored&&faults.tpsStored&&faults.mapStored);
     a[10]=3;anonymous.setExtended80(a);assert(!sample(anonymous).switchValid);
     anonymous.discardPair();assert(!sample(anonymous).valid);
     mems_data complete{};complete.intake_air_temp=75;complete.throttle_pot=20;complete.map_kpa=100;

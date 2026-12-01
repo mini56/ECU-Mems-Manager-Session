@@ -56,7 +56,7 @@ int main(){
     assert(!n.fieldCompatible010()&&!n.coolantFaultMappingQualified()&&!injectionConversionProfile(n));
     Mems16Na::SessionEvidence anonymous;
     anonymous.setExtended80(a19);anonymous.setExtended7d(b19);o.sample(anonymous);
-    assert(o.coolantValid&&o.lambdaValid&&o.mv==800&&o.lambdaStateQualified&&!o.coolantFaultQualified);
+    assert(o.coolantValid&&o.lambdaValid&&o.mv==800&&o.lambdaStateQualified&&o.coolantFaultQualified);
     b19[6]=20;anonymous.setExtended7d(b19);o.sample(anonymous);
     b19[6]=160;anonymous.setExtended7d(b19);o.sample(anonymous);
     assert(o.crossings>=2&&o.lambdaObserved&&o.lambdaStateQualified);

@@ -84,12 +84,20 @@ int main() {
     // A genuinely shorter frame is distinct from a truncated/malformed one.
     b[0]=14;
     const auto shortRaw=decode(p,A,{b,14});
-    CHECK(shortRaw.throttleAngle.availability==Availability::Unverified&&shortRaw.throttleAngle.raw==b[2]);
+    CHECK(shortRaw.throttleAngle.availability==Availability::Available&&shortRaw.throttleAngle.calculated==b[2]*0.5);
+    CHECK(shortRaw.injectionTime.availability==Availability::Available&&shortRaw.injectionTime.calculated==8);
+    CHECK(shortRaw.idleBase.availability==Availability::Missing);
     CHECK(shortRaw.learnCount.availability==Availability::Missing);
     CHECK(shortRaw.lambdaMv.availability==Availability::Available&&shortRaw.lambdaMv.calculated==435);
     CHECK(shortRaw.idleSigned.availability==Availability::Missing);
-    CHECK(decodeDtc(p,Group::Dtc2,A,{b,14}).availability==Availability::Unverified);
+    CHECK(decodeDtc(p,Group::Dtc2,A,{b,14}).availability==Availability::Available);
+    CHECK(decodeDtc(p,Group::Dtc3,A,{b,14}).availability==Availability::Missing);
     b[0]=32;
+    std::uint8_t longer[33]={};for(unsigned i=0;i<32;++i)longer[i]=b[i];longer[0]=33;
+    const auto longRead=decode(p,A,{longer,33});
+    CHECK(longRead.idleError.availability==Availability::Available&&longRead.idleError.calculated==1);
+    CHECK(longRead.learnCount.availability==Availability::Available&&longRead.learnCount.calculated==1);
+    CHECK(decodeDtc(p,Group::Dtc2,A,{longer,33}).availability==Availability::Available);
     CHECK(decodeDtc(p,Group::Dtc0,A,B).noFault());
     a[13]=3; CHECK(decodeDtc(p,Group::Dtc0,A,B).faultBits==3);
     a[13]=0x20; CHECK(decodeDtc(p,Group::Dtc0,A,B).unknownBits==0x20 && !decodeDtc(p,Group::Dtc0,A,B).noFault());

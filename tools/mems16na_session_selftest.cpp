@@ -203,7 +203,7 @@ int main(int argc,char**argv){
         Bytes f(28,0);f[0]=28;f[13]=0;ordinary.setExtended80(f);
         ordinary.observeOrdinaryCoolantFault(0,200);
         ordinary.observeOrdinaryCoolantFault(1,300);CHECK(!ordinary.coolantFaultSeenAt());
-        f[13]=1;ordinary.setExtended80(f);ordinary.observeOrdinaryCoolantFault(1,400);CHECK(ordinary.coolantFaultSeenAt()==400);
+        f[13]=1;ordinary.setExtended80(f);ordinary.observeOrdinaryCoolantFault(1,400);CHECK(ordinary.coolantFaultSeenAt()==400&&ordinary.coolantFaultMappingQualified());
         ordinary.discardPair();ordinary.observeOrdinaryCoolantFault(0,500);CHECK(ordinary.coolantFaultSeenAt()==400);
         ordinary.reset();CHECK(!ordinary.coolantFaultSeenAt()&&!ordinary.coolantFaultAtFirstSample());
         // First observed stored bit, including unnamed ECU, is not a new fault.

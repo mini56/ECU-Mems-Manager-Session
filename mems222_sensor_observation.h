@@ -13,7 +13,6 @@ inline Sample sample(const Mems16Na::SessionEvidence &s,const mems_data *complet
     using namespace Mems16Na;
     Sample r;
     const bool na=s.identifiedProfile()!=nullptr;
-    const bool nineteen=Mems220::profile19(s);
     const auto a=Mems217::frame80(s);
     if(s.partialPair())complete=nullptr;
     const bool captured=Mems217::present(a,10);
@@ -32,9 +31,10 @@ inline Sample sample(const Mems16Na::SessionEvidence &s,const mems_data *complet
     r.idle=sw==0;
     const unsigned dtc0=Mems217::present(a,13)?a.bytes[13]:complete?complete->dtc0:0;
     const unsigned dtc1=Mems217::present(a,14)?a.bytes[14]:complete?complete->dtc1:0;
-    r.airStored=(na||nineteen)&&(dtc0&2)!=0;
-    r.tpsStored=(na||nineteen)&&(dtc1&0x80)!=0;
-    r.mapStored=(na||nineteen)&&(dtc1&0x20)!=0;
+    // Common ordinary-frame fault bits also used by the legacy diagnostic.
+    r.airStored=(dtc0&2)!=0;
+    r.tpsStored=(dtc1&0x80)!=0;
+    r.mapStored=(dtc1&0x20)!=0;
     return r;
 }
 struct Range {
