@@ -74,6 +74,10 @@ struct Value {
 inline Value missing() { return {Availability::Missing,0,0}; }
 inline Value available(unsigned r,double v) { return {Availability::Available,r,v}; }
 inline Value unverified(unsigned r) { return {Availability::Unverified,r,0}; }
+// These two scales are also used by the ordinary legacy decoder and do
+// not depend on the NA catalogue, D0/D1 identity, or total frame length.
+inline Value ordinaryLambdaMv(unsigned r) { return r<=255?available(r,r*5.0):missing(); }
+inline Value ordinaryIdleSigned(unsigned r) { return r<=255?available(r,(int(r)-128)*25.0):missing(); }
 inline Value constantFF(unsigned r) {
     return {r==255 ? Availability::NotUsed : Availability::Unverified,r,0};
 }
@@ -99,7 +103,8 @@ inline Measurements decode(const Profile *p, Frame a, Frame b) {
     m.injectionTime=byte(b,11);m.idleBase=byte(b,15);m.idleError=wide(b,20);
     for(unsigned i=0;i<4;++i)m.throttleReference[i]=wide(b,23+2*i);
     m.learnCount=byte(b,31);m.throttleAngle=byte(b,2);
-    m.idleSigned=byte(b,19);m.lambdaMv=byte(b,6);
+    m.idleSigned=present(b,19)?ordinaryIdleSigned(b.bytes[19]):missing();
+    m.lambdaMv=present(b,6)?ordinaryLambdaMv(b.bytes[6]):missing();
     m.lambdaFault=byte(b,9);m.closedLoop=byte(b,10);
     if (!p) return m;
     const bool aok=valid(a,28), bok=valid(b,32);
@@ -132,8 +137,6 @@ inline Measurements decode(const Profile *p, Frame a, Frame b) {
             m.throttleReference[i]=available(w,w/256.0);
         }
         m.learnCount=available(r[31],r[31]);
-        m.idleSigned=available(r[19],(int(r[19])-128)*25);
-        m.lambdaMv=available(r[6],r[6]*5);
         m.lambdaFault=r[9]<=1 ? available(r[9],r[9]==0) : unverified(r[9]);
         m.closedLoop=available(r[10],r[10]!=0);
     }

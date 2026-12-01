@@ -30,6 +30,7 @@ int main(){
     const auto unqualified=Mems220::decode(wrong);
     assert(unqualified.hotPosition.availability==Availability::Unverified&&unqualified.hotPosition.raw==32);
     assert(unqualified.learnCount.availability==Availability::Unverified&&unqualified.learnCount.raw==7);
+    assert(unqualified.idleCorrection.availability==Availability::Available&&unqualified.idleCorrection.calculated==-50);
     assert(!Mems217::injectionProfile(wrong)&&!Mems217::passiveProfile(wrong));
     assert(!Mems219::injectionAvailable(wrong)&&!Mems219::lambdaQualified(wrong));
     auto b=s.extended7d();b[29]++;s.setExtended7d(b);

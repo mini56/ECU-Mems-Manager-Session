@@ -19,7 +19,10 @@ inline Measurements receivedMeasurements(const SessionEvidence &s,const mems_dat
     raw(m.throttleReference[2],unsigned(d->uk15)*256u+d->uk16);
     raw(m.throttleReference[3],unsigned(d->uk1A)*256u+d->uk1B);
     raw(m.learnCount,d->uk1C);raw(m.throttleAngle,d->throttle_angle);
-    raw(m.idleSigned,d->idle_speed_offset);raw(m.lambdaMv,d->lambda_voltage);
+    // A validated complete legacy read already contains these octets.
+    // Do not require an optional second capture to restore their ordinary units.
+    if(m.idleSigned.availability==Availability::Missing)m.idleSigned=ordinaryIdleSigned(d->idle_speed_offset);
+    if(m.lambdaMv.availability==Availability::Missing)m.lambdaMv=ordinaryLambdaMv(d->lambda_voltage);
     raw(m.lambdaFault,d->lambda_sensor_status);raw(m.closedLoop,d->closed_loop);
     return m;
 }

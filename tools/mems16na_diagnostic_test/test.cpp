@@ -104,8 +104,9 @@ int main(int argc,char **argv) {
     CHECK(dllOnly.values.contains(QStringLiteral("na_dtc2_fault")));
     CHECK(dllOnly.values.value(QStringLiteral("na_dtc2_fault"))==0);
     CHECK(dllOnly.values.value(QStringLiteral("na_dtc2_state"))==64);
-    CHECK(IaMemsNa::measurementDetails(extendedShape,&d).contains(I18n::text(29063).arg(d.lambda_voltage)));
-    CHECK(!IaMemsNa::measurementDetails(extendedShape,&d).contains(QStringLiteral("840 mV")));
+    CHECK(dllOnly.values.value(QStringLiteral("lambda_mv"))==d.lambda_voltage*5);
+    CHECK(dllOnly.values.value(QStringLiteral("idle_signed_rpm"))==(int(d.idle_speed_offset)-128)*25);
+    CHECK(IaMemsNa::measurementDetails(extendedShape,&d).contains(QString::number(d.lambda_voltage*5)+QStringLiteral(" mV")));
     const auto unknownDll=IaMemsNa::observation(Mems16Na::SessionEvidence{},d,1002);
     CHECK(unknownDll.values.value(QStringLiteral("na_dtc2_raw"))==64);
     CHECK(!unknownDll.values.contains(QStringLiteral("na_dtc2_fault")));
@@ -470,9 +471,9 @@ int main(int argc,char **argv) {
                 auto missing=good;missing.discardPair();summary.updateData(&d,&missing);
                 CHECK(value(6603,2)==QString::number(d.engine_rpm)&&value(6603,3)==QString::number(d.engine_rpm)+QStringLiteral(" RPM"));
                 CHECK(value(6631,2)==QString::number(d.lambda_voltage));
-                CHECK(value(6631,3)==I18n::text(29063).arg(d.lambda_voltage));
+                CHECK(value(6631,3)==QString::number(d.lambda_voltage*5)+QStringLiteral(" mV"));
                 CHECK(value(6644,2)==QString::number(d.idle_speed_offset));
-                CHECK(value(6644,3)==I18n::text(29063).arg(d.idle_speed_offset));
+                CHECK(value(6644,3)==QString::number((int(d.idle_speed_offset)-128)*25)+QStringLiteral(" RPM"));
                 CHECK(value(6657,3)==QStringLiteral("--"));
                 summary.updateData(&d);CHECK(value(6603,2)==QStringLiteral("900"));
                 summary.showNaDocumentation();CHECK(checkOffline());

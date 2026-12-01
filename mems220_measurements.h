@@ -51,14 +51,16 @@ inline Measurements decode(const Mems16Na::SessionEvidence &s,const mems_data *c
         retain(m.ignition80,complete->uk5);
         retain(m.ignition7d,complete->ignition_switch);
     }
-    // The profile establishes a physical mapping, not permission to read.
-    // Qualify each present field independently, including shorter replies.
+    // The signed idle adjustment uses the same legacy scale on ordinary
+    // frames; it is independent of the two-ROM equivalence catalogue.
+    if(m.idleCorrection.availability!=Availability::Missing)
+        m.idleCorrection=ordinaryIdleSigned(m.idleCorrection.raw);
+    // Qualify the remaining profile-specific fields only with their evidence.
     if(!m.profile)return m;
     m.pair=valid(a,28)&&valid(b,33);
     auto has=[](const Value &v){return v.availability!=Availability::Missing;};
     if(has(m.hotPosition))m.hotPosition=available(m.hotPosition.raw,m.hotPosition.raw);
     if(has(m.learnVoltage))m.learnVoltage=available(m.learnVoltage.raw,m.learnVoltage.raw*0.1);
-    if(has(m.idleCorrection))m.idleCorrection=available(m.idleCorrection.raw,Mems217::idleRpm(m.idleCorrection.raw));
     if(has(m.idleError))m.idleError=available(m.idleError.raw,int(m.idleError.raw)-32768);
     if(has(m.throttleReference)&&(Mems217::present(b,30)||complete)){
         const unsigned ref=m.throttleReference.raw;

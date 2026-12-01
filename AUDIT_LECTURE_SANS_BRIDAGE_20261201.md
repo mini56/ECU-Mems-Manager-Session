@@ -1,0 +1,9 @@
+## Suppression de restrictions de lecture — 1er décembre 2026
+
+Base : `0e37a29447ddd18e23a4f49525d58961c06cab99` (branche de travail existante).
+
+Constat : les conversions historiques de 7D/06 (5 mV/octet) et 7D/13 ((octet-128)*25 RPM) étaient conditionnées par le catalogue NA et/ou la taille exacte de la trame dans le décodeur NA, et par deux références ROM dans le chemin 220. Les mêmes conversions existent indépendamment du catalogue dans mainwindow.cpp et mems217_passive.h. La structure complète est alimentée par mems_raw_decode.h (lambda_voltage et idle_speed_offset).
+
+Correction : appliquer ces deux conversions uniquement aux octets présents et valides, y compris les trames courtes/longues et la structure complète reçue sans capture auxiliaire. La relecture des CSV restitue les mêmes valeurs à partir des octets enregistrés. Conserver les protections des commandes actives et les qualifications des autres champs spécifiques. Ne pas inventer d'octets absents.
+
+Tests source : cas anonyme, trame courte, capture absente, relecture CSV, firmware hors profil 220. Tests modifiés, non exécutés ; pas de compilation ni de validation matérielle. Ce correctif n'est pas une certification générale de toutes les restrictions du logiciel. Aucun changement de DLL, de fichier de workflow ni de disposition graphique.

@@ -29,6 +29,7 @@ int main(int argc,char **argv) {
     CHECK(rawOnly.numbers.at(col("na_throttle_voltage_raw"))==128);
     CHECK(qIsNaN(rawOnly.numbers.at(col("na_throttle_voltage_v_value"))));
     CHECK(rawOnly.numbers.at(col("na_dtc2_raw"))==64);
+    CHECK(rawOnly.numbers.at(col("na_lambda_mv_value"))==840);
     QByteArray shortA=a.left(15),shortB=b.left(14);shortA[0]=15;shortB[0]=14;
     const auto shortSample=replay(SessionEvidence(),QStringLiteral("1"),QString::fromLatin1(shortA.toHex()),QString::fromLatin1(shortB.toHex()));
     const auto shortRow=row(shortSample,stamp);
@@ -37,6 +38,8 @@ int main(int argc,char **argv) {
     CHECK(shortRow.numbers.at(col("na_throttle_voltage_raw"))==128);
     CHECK(qIsNaN(shortRow.numbers.at(col("na_idle_hot_raw"))));
     CHECK(qIsNaN(shortRow.numbers.at(col("na_dtc5_raw"))));
+    CHECK(shortRow.numbers.at(col("na_lambda_mv_value"))==840);
+    CHECK(qIsNaN(shortRow.numbers.at(col("na_idle_signed_rpm_value"))));
     CHECK(r.numbers.at(col("na_lambda_mv_value"))==840);
     CHECK(r.numbers.at(col("na_idle_error_rpm_value"))==-1);
     CHECK(r.numbers.at(col("na_injection_time_us_value"))==8);
@@ -60,7 +63,7 @@ int main(int argc,char **argv) {
     // Complete sample without the optional trace: retain values and raw DTC,
     // without synthesizing packet hex or a confirmed interpretation.
     mems_data complete{};complete.engine_rpm=900;complete.battery_voltage=138;
-    complete.dtc2=64;complete.throttle_pot=128;complete.lambda_voltage=168;
+    complete.dtc2=64;complete.throttle_pot=128;complete.lambda_voltage=168;complete.idle_speed_offset=126;
     auto noCapture=id;noCapture.discardPair();
     const auto fallback=row(noCapture,stamp,&complete);
     CHECK(fallback.numbers.at(col("80x01-02_engine-rpm"))==900);
@@ -69,6 +72,8 @@ int main(int argc,char **argv) {
     CHECK(fallback.numbers.at(col("na_dtc2_fault_bits"))==0);
     CHECK(fallback.numbers.at(col("na_dtc2_state_bits"))==64);
     CHECK(qIsNaN(fallback.numbers.at(col("na_throttle_voltage_v_value"))));
+    CHECK(fallback.numbers.at(col("na_lambda_mv_value"))==840);
+    CHECK(fallback.numbers.at(col("na_idle_signed_rpm_value"))==-50);
     QStringList stored;
     for(const auto &f:LogV2::fields(noCapture,stamp.toStdString(),&complete))
         stored<<QString::fromStdString(f.value);
@@ -78,6 +83,8 @@ int main(int argc,char **argv) {
     CHECK(reread.texts.at(col("na_dtc2_availability"))==I18n::text(29069));
     CHECK(reread.numbers.at(col("na_dtc2_fault_bits"))==0);
     CHECK(reread.numbers.at(col("na_dtc2_state_bits"))==64);
+    CHECK(reread.numbers.at(col("na_lambda_mv_value"))==840);
+    CHECK(reread.numbers.at(col("na_idle_signed_rpm_value"))==-50);
     stored[col("na_dtc2_availability")]=QStringLiteral("unverified");
     const auto historical=rowFromRecordedComplete(noCapture,stamp,stored);
     CHECK(historical.numbers.at(col("na_dtc2_raw"))==64);

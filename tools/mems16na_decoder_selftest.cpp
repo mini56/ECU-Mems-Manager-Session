@@ -77,6 +77,8 @@ int main() {
     b[0]=14; CHECK(decode(p,A,B).throttleAngle.availability==Availability::Missing); b[0]=32;
     const auto rawOnly=decode(nullptr,A,B);
     CHECK(rawOnly.idleHot.availability==Availability::Unverified&&rawOnly.idleHot.raw==a[16]);
+    CHECK(rawOnly.lambdaMv.availability==Availability::Available&&rawOnly.lambdaMv.calculated==435);
+    CHECK(rawOnly.idleSigned.availability==Availability::Available&&rawOnly.idleSigned.calculated==-50);
     CHECK(rawOnly.throttleAngle.availability==Availability::Unverified&&rawOnly.throttleAngle.raw==b[2]);
     CHECK(rawOnly.throttleReference[0].availability==Availability::Unverified&&rawOnly.throttleReference[0].raw==word(B,23));
     // A genuinely shorter frame is distinct from a truncated/malformed one.
@@ -84,6 +86,8 @@ int main() {
     const auto shortRaw=decode(p,A,{b,14});
     CHECK(shortRaw.throttleAngle.availability==Availability::Unverified&&shortRaw.throttleAngle.raw==b[2]);
     CHECK(shortRaw.learnCount.availability==Availability::Missing);
+    CHECK(shortRaw.lambdaMv.availability==Availability::Available&&shortRaw.lambdaMv.calculated==435);
+    CHECK(shortRaw.idleSigned.availability==Availability::Missing);
     CHECK(decodeDtc(p,Group::Dtc2,A,{b,14}).availability==Availability::Unverified);
     b[0]=32;
     CHECK(decodeDtc(p,Group::Dtc0,A,B).noFault());
