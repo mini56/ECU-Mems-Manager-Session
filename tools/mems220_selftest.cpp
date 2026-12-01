@@ -33,7 +33,12 @@ int main(){
     assert(unqualified.idleCorrection.availability==Availability::Available&&unqualified.idleCorrection.calculated==-50);
     assert(!Mems217::injectionProfile(wrong)&&!Mems217::passiveProfile(wrong));
     assert(!Mems219::injectionAvailable(wrong)&&!Mems219::lambdaQualified(wrong));
-    auto b=s.extended7d();b[29]++;s.setExtended7d(b);
+    auto b=s.extended7d();
+    auto longA=s.extended80(),longB=b;longA.push_back(0);longA[0]=29;longB.push_back(0);longB[0]=34;
+    s.setExtended80(longA);s.setExtended7d(longB);
+    m=Mems220::decode(s);assert(m.pair&&m.idleError.calculated==-1&&m.learnCount.calculated==7);
+    longA.pop_back();longA[0]=28;s.setExtended80(longA);
+    b[29]++;s.setExtended7d(b);
     m=Mems220::decode(s);assert(m.pair&&m.throttleReference.availability==Availability::Unverified);
     b.resize(14);b[0]=14;s.setExtended7d(b);
     const auto shortSample=Mems220::decode(s);

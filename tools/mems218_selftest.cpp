@@ -21,6 +21,17 @@ int main(){
     const auto stopped80=Mems217::frame80(stopped),stopped7d=Mems217::frame7d(stopped);
     assert(anonymousStopped.observeRawPair(stopped80.bytes,stopped80.size,stopped7d.bytes,stopped7d.size));
     assert(gaugeState(true,&anonymousStopped)==GaugeState::AwaitBench);
+    // Unknown identity, length 26/14: actual RPM, crank and ignition are present.
+    std::vector<std::uint8_t> short80(stopped80.bytes,stopped80.bytes+26),short7d(stopped7d.bytes,stopped7d.bytes+14);
+    short80[0]=26;short7d[0]=14;
+    assert(anonymousStopped.observeRawPair(short80.data(),short80.size(),short7d.data(),short7d.size()));
+    assert(instrumentSafeSample(InstrumentAction::GaugeMin,anonymousStopped,MemsEcuFamily::Rosco13_16));
+    short80[25]=1;
+    assert(anonymousStopped.observeRawPair(short80.data(),short80.size(),short7d.data(),short7d.size()));
+    assert(!instrumentSafeSample(InstrumentAction::GaugeMin,anonymousStopped,MemsEcuFamily::Rosco13_16));
+    short80[25]=0;short7d[1]=0;
+    assert(anonymousStopped.observeRawPair(short80.data(),short80.size(),short7d.data(),short7d.size()));
+    assert(!instrumentSafeSample(InstrumentAction::GaugeMin,anonymousStopped,MemsEcuFamily::Rosco13_16));
     auto crank=sample(80,0,0,1);assert(gaugeState(true,&crank)==GaugeState::EngineRunning);
     auto invalid=stopped;invalid.discardPair();assert(gaugeState(true,&invalid)==GaugeState::AwaitData);
     for(const char *f:{"AANMP002","AANMP000","ABNMF032","ABNMP005","ACNMF024","ACNMF026"})assert(gaugePathDocumented(f));
@@ -163,8 +174,16 @@ int main(){
         e.discardPair();assert(!instrumentSafeSample(action,e,p.gauge?MemsEcuFamily::Rosco13_16:MemsEcuFamily::Mems19));
         b[1]=1;b.resize(14);b[0]=14;
         assert(e.observeRawPair(a.data(),a.size(),b.data(),b.size(),1));
-        assert(e.partialPair()&&!instrumentSafetyFieldsAvailable(action,e,p.gauge?MemsEcuFamily::Rosco13_16:MemsEcuFamily::Mems19));
-        assert(!instrumentSafeSample(action,e,p.gauge?MemsEcuFamily::Rosco13_16:MemsEcuFamily::Mems19));
+        const auto family=p.gauge?MemsEcuFamily::Rosco13_16:MemsEcuFamily::Mems19;
+        assert(e.partialPair()&&instrumentSafetyFieldsAvailable(action,e,family));
+        assert(instrumentSafeSample(action,e,family));
+        // A short packet never authorizes a force without the actual crank field.
+        a.resize(25);a[0]=25;
+        assert(e.observeRawPair(a.data(),a.size(),b.data(),b.size(),2));
+        assert(!instrumentSafetyFieldsAvailable(action,e,family));
+        assert(!instrumentSafeSample(action,e,family));
+        // A complete fallback must not fill a missing safety field in a short packet.
+        assert(!instrumentSafeSample(action,e,family,&complete));
         e.discardPair();
     }
     // A name alone, or a numerical identity alone, never authorizes a test.

@@ -39,3 +39,7 @@ Les conversions documentées du décodeur NA utilisent désormais une seule fonc
 ### DTC étendus : continuité entre décodeurs
 
 Les chemins enrichis (journal, relecture et IA) utilisent maintenant le décodeur étendu ordinaire déjà présent pour les groupes 2 à 6 hors NA. Les bits qualifiés positifs et les états sont conservés sans exiger la qualification de la totalité du groupe. Les données brutes et les bits non interprétés restent conservés. Une qualification complète non établie n'est pas assimilée à zéro défaut. Aucun nouveau circuit, adresse ou seuil inventé. Tests de source pour lecture et relecture 1.9, non exécutés.
+
+### Tests instruments : longueur de trame et sécurité effective
+
+Suppression du rejet systématique des paires partielles dans mems218_tests.h et le worker memsinterface.cpp. La même vérification de régime nul, vilebrequin arrêté, contact cohérent, fraîcheur, mode, exclusivité, arrêt manuel et restauration est appliquée aux champs effectivement reçus. Une trame courte contenant les champs requis est recevable ; absence de champ de sécurité ou état moteur non sûr interdit toujours la commande. Aucun changement de commande, texte, format ou disposition. mems220_measurements.h : longueur minimale des champs documentés au lieu d'une égalité exacte 28/33. Tests sources adaptés, non exécutés. Compatibilité physique de chaque sortie et chaque variante non démontrée par cette correction.

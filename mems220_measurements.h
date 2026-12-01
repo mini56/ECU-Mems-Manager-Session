@@ -57,7 +57,7 @@ inline Measurements decode(const Mems16Na::SessionEvidence &s,const mems_data *c
         m.idleCorrection=ordinaryIdleSigned(m.idleCorrection.raw);
     // Qualify the remaining profile-specific fields only with their evidence.
     if(!m.profile)return m;
-    m.pair=valid(a,28)&&valid(b,33);
+    m.pair=Mems217::present(a,27)&&Mems217::present(b,32);
     auto has=[](const Value &v){return v.availability!=Availability::Missing;};
     if(has(m.hotPosition))m.hotPosition=available(m.hotPosition.raw,m.hotPosition.raw);
     if(has(m.learnVoltage))m.learnVoltage=available(m.learnVoltage.raw,m.learnVoltage.raw*0.1);

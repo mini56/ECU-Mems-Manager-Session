@@ -82,19 +82,21 @@ inline bool instrumentSupported(InstrumentAction action,MemsEcuFamily family) {
     return action==InstrumentAction::Tachometer ? family==MemsEcuFamily::Mems19 :
         (action==InstrumentAction::GaugeMin||action==InstrumentAction::GaugeMax)&&family==MemsEcuFamily::Rosco13_16;
 }
-// The worker rejects partial diagnostic pairs during an instrument test.
- // Use that same prerequisite for availability in the GUI and safety checks.
+// Only the safety fields are required; a shorter, coherent ordinary pair
+// can contain all of them. Never use a padded sample for absent fields.
 inline bool instrumentSafetyFieldsAvailable(InstrumentAction action,const Mems16Na::SessionEvidence &s,MemsEcuFamily family,const mems_data *complete=nullptr) {
-    if(!instrumentSupported(action,family)||s.partialPair())return false;
+    if(!instrumentSupported(action,family))return false;
+    if(s.partialPair())complete=nullptr;
     const auto a=Mems217::frame80(s),b=Mems217::frame7d(s);
     // A successful complete normal read contains the same safety fields.
     // The worker still requires a new sample and checks all interlocks.
     if(complete&&!s.rawPairValid())return true;
-    if(!Mems217::present(a,25)||!Mems217::present(b,1))return false;
+    if(!s.rawPairValid()||!Mems217::present(a,2)||!Mems217::present(a,25)||!Mems217::present(b,1))return false;
     return (!(family==MemsEcuFamily::Mems19&&b.bytes[1]==64)&&!s.identifiedProfile())||
         Mems217::present(a,27);
 }
 inline bool instrumentSafeSample(InstrumentAction action,const Mems16Na::SessionEvidence &s,MemsEcuFamily family,const mems_data *complete=nullptr) {
+    if(s.partialPair())complete=nullptr;
     if(!instrumentSafetyFieldsAvailable(action,s,family,complete))return false;
     const auto a=Mems217::frame80(s),b=Mems217::frame7d(s);
     const bool captured=s.rawPairValid()||!complete;

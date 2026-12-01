@@ -230,7 +230,7 @@ private:
     bool tryRoscoConnect(const QString &devicePath);
     bool performMems19Wakeup(const QString &devicePath, QString *detail = nullptr);
     bool actuatorOnOffDelayTest(actuator_cmd onCmd, actuator_cmd offCmd);
-    bool serviceInstrumentTest(const mems_data &sample,qint64 sampleMs);
+    bool serviceInstrumentTest(const mems_data *sample,qint64 sampleMs);
     bool finishInstrumentTest(int result);
     bool instrumentFamilyMatches(Mems218::InstrumentAction action) const;
 

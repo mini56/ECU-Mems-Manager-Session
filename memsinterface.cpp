@@ -452,7 +452,9 @@ void MEMSInterface::runServiceLoop()
     const bool observed=rawOk &&
         m_naSession.observeRawPair(raw.frame80,raw.frame80[0],raw.frame7d,raw.frame7d[0],QDateTime::currentMSecsSinceEpoch());
     if(observed && m_naSession.partialPair()){
-        if(m_instrumentRequest.loadAcquire()!=0 && !finishInstrumentTest(2)){
+        // A short coherent pair can include every instrument safety field.
+        // Evaluate the same fresh-sample interlock without a padded mems_data.
+        if(!serviceInstrumentTest(nullptr,instrumentSampleClock.elapsed())){
             {
                 QMutexLocker locker(&m_dataMutex);
                 m_naSnapshot.discardPair();
@@ -513,7 +515,7 @@ void MEMSInterface::runServiceLoop()
       }
 #endif
       m_naSession.observeCompleteCoolantFault(nextData.dtc0,QDateTime::currentMSecsSinceEpoch());
-      const bool instrumentOk=serviceInstrumentTest(nextData,instrumentSampleClock.elapsed());
+      const bool instrumentOk=serviceInstrumentTest(&nextData,instrumentSampleClock.elapsed());
       if(!instrumentOk){
         {
           QMutexLocker locker(&m_dataMutex);
@@ -630,15 +632,15 @@ bool MEMSInterface::finishInstrumentTest(int result)
     return restored;
 }
 
-bool MEMSInterface::serviceInstrumentTest(const mems_data &sample,qint64 sampleMs)
+bool MEMSInterface::serviceInstrumentTest(const mems_data *sample,qint64 sampleMs)
 {
     const int request=m_instrumentRequest.loadAcquire();
     if(!request)return true;
     const auto action=static_cast<Mems218::InstrumentAction>(request);
     const bool safe=instrumentNormalMode()&&instrumentFamilyMatches(action)&&
         sampleMs<=Mems218::instrumentMaximumSampleMs&&
-        sample.engine_rpm==0&&sample.uk3==0&&
-        Mems218::instrumentSafeSample(action,m_naSession,ecuFamily(),&sample)&&
+        (!sample||(sample->engine_rpm==0&&sample->uk3==0))&&
+        Mems218::instrumentSafeSample(action,m_naSession,ecuFamily(),sample)&&
         m_disconnectRequested.loadAcquire()==0&&m_shutdownRequested.loadAcquire()==0&&
         m_instrumentCancel.loadAcquire()==0;
     if(m_instrumentActive){
@@ -662,8 +664,8 @@ bool MEMSInterface::serviceInstrumentTest(const mems_data &sample,qint64 sampleM
         emit allActuatorsOffAcknowledged();
         return true;
     }
-    // Start only after a NEW complete pair read by this worker, never after
-    // a cached GUI measurement. One start command; no automatic repetition.
+    // Start only after a NEW pair containing every safety field, read by
+    // this worker. Never use a cached GUI sample. One start, no repetition.
     const unsigned command=Mems218::instrumentCommand(action);
     if(command>255)return finishInstrumentTest(3);
     uint8_t reply=0xff;
