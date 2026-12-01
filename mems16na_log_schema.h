@@ -35,9 +35,8 @@ inline void value(std::vector<Field>& out,const std::string& stem,const std::str
     out.push_back({"na_"+stem+"_availability",availability(v.availability)});
 }
 inline std::vector<Field> fields(const SessionEvidence& s,const std::string& timestamp,const mems_data *complete=nullptr) {
-    const auto &rawA=s.extended80(),&rawB=s.extended7d();
-    const auto a=s.ready()?s.frame80():Frame{rawA.data(),rawA.size()};
-    const auto b=s.ready()?s.frame7d():Frame{rawB.data(),rawB.size()};
+    const auto a=s.frame80();
+    const auto b=s.frame7d();
     // Complete raw transport evidence does not require catalogue membership.
     const auto has=[](Frame frame,unsigned i){return frame.bytes&&frame.size>i&&frame.bytes[0]==frame.size;};
     const bool ready=has(a,14)&&has(b,13);

@@ -196,18 +196,21 @@ public:
     MemsExtendedDtc::Result extendedDtc(int group) const {
         return MemsExtendedDtc::decode(firmware_.c_str(),group,extended7d_.data(),extended7d_.size());
     }
-    bool ready() const { return profile_ && havePair_; }
-    Frame frame80() const { return ready()?Frame{a_.data(),a_.size()}:Frame{nullptr,0}; }
-    Frame frame7d() const { return ready()?Frame{b_.data(),b_.size()}:Frame{nullptr,0}; }
-    Measurements measurements() const {
-        return decode(profile_,ready()?frame80():Frame{extended80_.data(),extended80_.size()},
-                               ready()?frame7d():Frame{extended7d_.data(),extended7d_.size()});
+    // Exact profile qualification is a decoder property only.
+    bool ready() const {
+        return profile_ && havePair_ && valid(frame80(),a_.size()) && valid(frame7d(),b_.size());
     }
-    DtcResult dtc(Group g) const {
-        return decodeDtc(profile_,g,ready()?frame80():Frame{extended80_.data(),extended80_.size()},
-                                    ready()?frame7d():Frame{extended7d_.data(),extended7d_.size()});
-    }
+    // Access to actually received frames is independent of identity and
+    // of the availability of the specialised decoder.
+    Frame frame80() const { return receivedFrame(extended80_); }
+    Frame frame7d() const { return receivedFrame(extended7d_); }
+    Measurements measurements() const { return decode(profile_,frame80(),frame7d()); }
+    DtcResult dtc(Group g) const { return decodeDtc(profile_,g,frame80(),frame7d()); }
 private:
+    static Frame receivedFrame(const std::vector<std::uint8_t> &bytes) {
+        return !bytes.empty() && bytes.size()<=255 && bytes[0]==bytes.size()
+            ? Frame{bytes.data(),bytes.size()} : Frame{nullptr,0};
+    }
     bool haveCoolantBaseline_=false, firstCoolantFault_=false, lastCoolantFault_=false;
     std::int64_t coolantFaultSeenAt_=0;
     std::int64_t rawPairReceivedAt_=0;

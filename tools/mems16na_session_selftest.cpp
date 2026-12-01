@@ -146,12 +146,22 @@ int main(int argc,char**argv){
         transaction(longFrames,0x80,longA);transaction(longFrames,0x7D,longB);
         CHECK(longFrames.rawPairValid()&&!longFrames.ready());
         CHECK(longFrames.extended80().size()==80&&longFrames.extended7d().size()==255);
+        CHECK(longFrames.frame80().size==80&&longFrames.frame7d().size==255);
+        CHECK(longFrames.frame80().bytes[9]==37&&longFrames.frame7d().bytes[31]==0);
         CHECK(longFrames.measurements().throttleVoltage.raw==37);
         CHECK(longFrames.measurements().learnCount.raw==0);
         longB.push_back(0);
         transaction(longFrames,0x80,longA);transaction(longFrames,0x7D,longB);
         CHECK(!longFrames.rawPairValid());
+        CHECK(!longFrames.frame80().bytes&&!longFrames.frame7d().bytes);
     }
+    SessionEvidence anonymousAccess;
+    transaction(anonymousAccess,0x80,a);transaction(anonymousAccess,0x7D,b);
+    CHECK(!anonymousAccess.ready()&&anonymousAccess.rawPairValid());
+    CHECK(anonymousAccess.frame80().size==28&&anonymousAccess.frame7d().size==32);
+    CHECK(anonymousAccess.frame80().bytes[0]==28&&anonymousAccess.frame7d().bytes[0]==32);
+    anonymousAccess.discardPair();
+    CHECK(!anonymousAccess.frame80().bytes&&!anonymousAccess.frame7d().bytes);
     transaction(s,0x80,a);transaction(s,0x7D,packet(0x7D,14));CHECK(!s.ready());
     transaction(s,0x80,a);transaction(s,0x7D,packet(0x7D,33));CHECK(!s.ready());
     auto broken=b; broken[1]=14;

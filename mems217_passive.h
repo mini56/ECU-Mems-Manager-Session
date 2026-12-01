@@ -20,14 +20,8 @@ inline bool injectionProfile(const Mems16Na::SessionEvidence &s) {
 inline bool injectionConversionProfile(const Mems16Na::SessionEvidence &s){
     return injectionProfile(s)||s.fieldCompatible010();
 }
-inline Mems16Na::Frame frame80(const Mems16Na::SessionEvidence &s) {
-    if(s.ready())return s.frame80();
-    const auto &b=s.extended80(); return {b.data(),b.size()};
-}
-inline Mems16Na::Frame frame7d(const Mems16Na::SessionEvidence &s) {
-    if(s.ready())return s.frame7d();
-    const auto &b=s.extended7d(); return {b.data(),b.size()};
-}
+inline Mems16Na::Frame frame80(const Mems16Na::SessionEvidence &s) { return s.frame80(); }
+inline Mems16Na::Frame frame7d(const Mems16Na::SessionEvidence &s) { return s.frame7d(); }
 inline bool present(Mems16Na::Frame f,unsigned i) {
     return f.bytes && f.size>i && f.bytes[0]==f.size;
 }
