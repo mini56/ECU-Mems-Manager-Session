@@ -26,7 +26,9 @@ inline Sample sample(const Mems16Na::SessionEvidence &s,const mems_data *complet
     r.map=captured?a.bytes[7]:complete->map_kpa;
     // NA table returns a masked bit, not necessarily the normalized value 1.
     const unsigned sw=captured?a.bytes[10]:complete->idle_switch;
-    r.switchValid=na?(sw==0||(sw&(sw-1u))==0):nineteen&&sw<=1;
+    // Ordinary 0/1 contact states are already interpreted by the legacy
+    // poll; only a non-binary masked value needs the NA-specific mapping.
+    r.switchValid=sw<=1||(na&&(sw&(sw-1u))==0);
     r.idle=sw==0;
     const unsigned dtc0=Mems217::present(a,13)?a.bytes[13]:complete?complete->dtc0:0;
     const unsigned dtc1=Mems217::present(a,14)?a.bytes[14]:complete?complete->dtc1:0;

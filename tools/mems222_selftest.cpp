@@ -39,13 +39,17 @@ int main(){
     Mems16Na::SessionEvidence anonymous;
     anonymous.setExtended80(a);
     auto received=sample(anonymous);
-    assert(received.valid&&received.airValid&&received.tps==20&&!received.switchValid);
+    assert(received.valid&&received.airValid&&received.tps==20&&received.switchValid);
+    a[10]=3;anonymous.setExtended80(a);assert(!sample(anonymous).switchValid);
     anonymous.discardPair();assert(!sample(anonymous).valid);
     mems_data complete{};complete.intake_air_temp=75;complete.throttle_pot=20;complete.map_kpa=100;
     Observation completeObs;completeObs.observe(sample(anonymous,&complete));
     complete.intake_air_temp=80;complete.throttle_pot=120;complete.map_kpa=90;
     completeObs.observe(sample(anonymous,&complete));
     assert(completeObs.air.changed()&&completeObs.tps.changed()&&completeObs.map.changed());
-    assert(!completeObs.switchKnown);
+    assert(completeObs.switchKnown);
+    complete.idle_switch=1;completeObs.observe(sample(anonymous,&complete));
+    complete.idle_switch=0;completeObs.observe(sample(anonymous,&complete));
+    assert(completeObs.switchResponse());
     std::cout<<"SESSION_222_PASSIVE_SENSOR_OBSERVATIONS_OK\n";
 }

@@ -841,7 +841,7 @@ void IaMemsTab::captureEcuSample()
     observation.values.insert(QStringLiteral("uk3_raw"), data->uk3);
     const auto frame=Mems217::frame7d(na);
     const unsigned loop=Mems217::present(frame,10)?frame.bytes[10]:data->closed_loop;
-    if(Mems217::passiveProfile(na)&&loop<=1)
+    if(Mems217::ordinaryLoopKnown(na,loop))
         observation.values.insert(QStringLiteral("closed_loop"),loop);
     observation.values.insert(QStringLiteral("closed_loop_raw"),data->closed_loop);
     observation.values.insert(QStringLiteral("idle_switch_closed"), data->idle_switch == 0 ? 1.0 : 0.0);

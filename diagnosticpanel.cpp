@@ -330,8 +330,8 @@ void DiagnosticPanel::rebuild(const mems_data &d)
 
     const bool lambdaFault = knownDtc2 && (fault2 & 0x04);
     const auto lambdaFrame=Mems217::frame7d(m_naEvidence);
-    const bool loopQualified=Mems217::passiveProfile(m_naEvidence)&&
-        Mems217::present(lambdaFrame,10)&&lambdaFrame.bytes[10]<=1;
+    const unsigned loop=Mems217::present(lambdaFrame,10)?lambdaFrame.bytes[10]:d.closed_loop;
+    const bool loopQualified=Mems217::ordinaryLoopKnown(m_naEvidence,loop);
     if(!loopQualified)incomplete=true;
     addCheck(I18n::text(6838) /* EN: lambda */,
              I18n::text(6839) /* EN: U=%1  freq=%2  duty=%3  status=%4 */
@@ -340,7 +340,7 @@ void DiagnosticPanel::rebuild(const mems_data &d)
              lambdaFault ? I18n::text(6840) /* EN: anomaly */ : loopQualified?I18n::text(6841):I18n::text(6849),
              lambdaFault ? I18n::text(6842) /* EN: Lambda circuit/supply fault: check heater, supply and wiring. */
                          : !loopQualified?I18n::text(2974301)
-                         : (lambdaFrame.bytes[10] ? I18n::text(6843) /* EN: Closed loop active: lambda corrections are being applied. */
+                         : (loop ? I18n::text(6843) /* EN: Closed loop active: lambda corrections are being applied. */
                                           : I18n::text(6844) /* EN: Closed loop is currently inactive; interpret together with temperature and engine conditions. */));
     if (lambdaFault) ++issues;
 
@@ -522,8 +522,9 @@ QString DiagnosticPanel::buildReport() const
         .arg(d.throttle_pot).arg(d.iac_position).arg(d.idle_error);
     text += I18n::text(6886) /* EN: raw coolant=%1 | raw intake air=%2 | lambda=%3 | closed loop=%4  */
         .arg(d.coolant_temp).arg(d.intake_air_temp).arg(d.lambda_voltage)
-        .arg(Mems217::passiveProfile(m_naEvidence)&&Mems217::present(Mems217::frame7d(m_naEvidence),10)&&Mems217::frame7d(m_naEvidence).bytes[10]<=1
-            ?I18n::text(Mems217::frame7d(m_naEvidence).bytes[10]?6887:6888):I18n::text(29063).arg(d.closed_loop));
+        .arg([&]{const auto frame=Mems217::frame7d(m_naEvidence);
+            const unsigned loop=Mems217::present(frame,10)?frame.bytes[10]:d.closed_loop;
+            return Mems217::ordinaryLoopKnown(m_naEvidence,loop)?I18n::text(loop?6887:6888):I18n::text(29063).arg(loop);}());
     // Include the same passive results in the generic (MEMS 1.9) report.
     {
         for(int row=0;row<m_checks->rowCount();++row){

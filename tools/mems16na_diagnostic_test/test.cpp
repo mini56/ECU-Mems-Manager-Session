@@ -312,11 +312,11 @@ int main(int argc,char **argv) {
             if(table->item(row,0)->text()==I18n::text(id))return table->item(row,2)->text();
         return QString();
     };
-    CHECK(stateOf(6835)==I18n::text(6849)&&stateOf(6838)==I18n::text(6849));
-    CHECK(report->toPlainText().contains(I18n::text(2974301)));
+    CHECK(stateOf(6835)==I18n::text(6849)&&stateOf(6838)==I18n::text(6841));
+    CHECK(!report->toPlainText().contains(I18n::text(2974301)));
     CHECK(report->toPlainText().contains(I18n::text(6845)));
     auto field010=evidence("KBHBG010",0x90,0,0x10,0,0,false);
-    auto f010=b19;f010[11]=129;field010.setExtended80(a19);field010.setExtended7d(f010);
+    auto f010=b19;f010[11]=129;f010[10]=2;field010.setExtended80(a19);field010.setExtended7d(f010);
     panel.updateData(&d,&field010);
     CHECK(report->toPlainText().contains(QStringLiteral("8 µs")));
     CHECK(report->toPlainText().contains(I18n::text(2974301)));

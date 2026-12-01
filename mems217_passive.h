@@ -27,7 +27,12 @@ inline bool present(Mems16Na::Frame f,unsigned i) {
 }
 inline int injectionUs(unsigned raw){return (int(raw)-128)*8;}
 inline int idleRpm(unsigned raw){return (int(raw)-128)*25;}
+// Documentary equivalence only; never use as a prerequisite to observe an
+// ordinary binary input or a received voltage.
 inline bool passiveProfile(const Mems16Na::SessionEvidence &s){return s.identifiedProfile()!=nullptr || equivalent19(s);}
+inline bool ordinaryLoopKnown(const Mems16Na::SessionEvidence &s,unsigned raw){
+    return raw<=1 || (s.identifiedProfile() && raw<=255);
+}
 struct Observation {
     bool valid=false, lambdaValid=false, coolantValid=false, lambdaFault=false, lambdaObserved=false, coolantFault=false, coolantObserved=false, closedLoop=false;
     bool coolantFaultQualified=false, lambdaStateQualified=false;
@@ -48,7 +53,7 @@ struct Observation {
         const bool haveLambdaState=present(b,10)||complete;
         const unsigned lambdaStatus=present(b,9)?b.bytes[9]:complete?complete->lambda_sensor_status:0;
         const unsigned loop=present(b,10)?b.bytes[10]:complete?complete->closed_loop:0;
-        lambdaStateQualified=passiveProfile(s)&&haveLambdaState;
+        lambdaStateQualified=haveLambdaState&&lambdaStatus<=1&&ordinaryLoopKnown(s,loop);
         const unsigned t=present(a,3)?a.bytes[3]:complete?complete->coolant_temp:0;
         const bool first=!coolantValid;
         coolantValid=temperaturePresent&&t>0&&t<250;
@@ -58,7 +63,6 @@ struct Observation {
             if(first||coolantFault){low=high=t;coolantObserved=false;}
             else {if(t<low)low=t;if(t>high)high=t;coolantObserved=high-low>=3;}
         } else {coolantFault=false;coolantObserved=false;low=high=0;}
-        lambdaStateQualified=lambdaStateQualified&&lambdaStatus<=1&&(s.identifiedProfile()||loop<=1);
         lambdaValid=present(b,6)||complete;
         valid=coolantValid&&lambdaValid;
         if(!lambdaValid){mv=0;crossings=0;side=0;lambdaObserved=false;lambdaFault=false;closedLoop=false;return;}

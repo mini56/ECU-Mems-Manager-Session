@@ -7,3 +7,9 @@ Constat : les conversions historiques de 7D/06 (5 mV/octet) et 7D/13 ((octet-128
 Correction : appliquer ces deux conversions uniquement aux octets présents et valides, y compris les trames courtes/longues et la structure complète reçue sans capture auxiliaire. La relecture des CSV restitue les mêmes valeurs à partir des octets enregistrés. Conserver les protections des commandes actives et les qualifications des autres champs spécifiques. Ne pas inventer d'octets absents.
 
 Tests source : cas anonyme, trame courte, capture absente, relecture CSV, firmware hors profil 220. Tests modifiés, non exécutés ; pas de compilation ni de validation matérielle. Ce correctif n'est pas une certification générale de toutes les restrictions du logiciel. Aucun changement de DLL, de fichier de workflow ni de disposition graphique.
+
+### Suite : états reçus et contrôle des listes
+
+Suppression des critères de catalogue pour l'état de boucle fermée ordinaire 0/1 et le contact de ralenti 0/1 (diagnostic, rapport, historique IA, observation passive). Les valeurs non binaires restent soumises à une interprétation documentée. Tests sources adaptés, non exécutés.
+
+Vérification statique : ecupages.cpp:1219 appelle instrumentSupported, non instrumentDocumented. memsinterface.cpp:633-680 exige une mesure fraîche et les interverrouillages, non la liste documentaire. memsextendeddtc.h:47-75 conserve les octets hors catalogue sous Status::Unverified ; ne pas assimiler un bit inconnu à un défaut confirmé. mainwindow.cpp:1858-1863 transmet le rapport ordinaire à l'IA même sans profil NA ; diagnosticpanel.h:35 fournit le rapport générique. Les conversions injection spécifiques et cartes RAM n'ont pas été généralisées sans preuve. Aucun workflow ni DLL modifié. Certification exhaustive non acquise.
