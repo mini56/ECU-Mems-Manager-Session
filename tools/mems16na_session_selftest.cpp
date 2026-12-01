@@ -144,7 +144,7 @@ int main(int argc,char**argv){
         auto longA=packet(0x80,80),longB=packet(0x7D,255);
         longA[10]=37;longB[32]=0;
         transaction(longFrames,0x80,longA);transaction(longFrames,0x7D,longB);
-        CHECK(longFrames.rawPairValid()&&longFrames.ready()&&!longFrames.qualifiedPair());
+        CHECK(longFrames.rawPairValid()&&longFrames.ready()&&longFrames.qualifiedPair()==identified);
         CHECK(longFrames.extended80().size()==80&&longFrames.extended7d().size()==255);
         CHECK(longFrames.frame80().size==80&&longFrames.frame7d().size==255);
         CHECK(longFrames.frame80().bytes[9]==37&&longFrames.frame7d().bytes[31]==0);
@@ -168,7 +168,7 @@ int main(int argc,char**argv){
     anonymousAccess.discardPair();
     CHECK(!anonymousAccess.frame80().bytes&&!anonymousAccess.frame7d().bytes);
     transaction(s,0x80,a);transaction(s,0x7D,packet(0x7D,14));CHECK(s.ready()&&s.partialPair()&&!s.qualifiedPair());
-    transaction(s,0x80,a);transaction(s,0x7D,packet(0x7D,33));CHECK(s.ready()&&!s.qualifiedPair());
+    transaction(s,0x80,a);transaction(s,0x7D,packet(0x7D,33));CHECK(s.ready()&&s.qualifiedPair());
     auto broken=b; broken[1]=14;
     transaction(s,0x80,a);transaction(s,0x7D,broken);CHECK(!s.ready());
     transaction(s,0x80,a);transaction(s,0x91,{0x91,1});transaction(s,0x7D,b);CHECK(!s.ready());

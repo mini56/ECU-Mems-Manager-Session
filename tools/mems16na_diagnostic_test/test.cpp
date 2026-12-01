@@ -83,7 +83,7 @@ int main(int argc,char **argv) {
     frameA.push_back(0);frameA[0]=static_cast<std::uint8_t>(frameA.size());
     frameB.push_back(0);frameB[0]=static_cast<std::uint8_t>(frameB.size());
     CHECK(extendedShape.observeRawPair(frameA.data(),frameA.size(),frameB.data(),frameB.size()));
-    CHECK(extendedShape.rawPairValid()&&extendedShape.ready()&&!extendedShape.qualifiedPair());
+    CHECK(extendedShape.rawPairValid()&&extendedShape.ready()&&extendedShape.qualifiedPair());
     const auto extendedAi=IaMemsNa::observation(extendedShape,d,1001);
     CHECK(extendedAi.values.contains(QStringLiteral("rpm")));
     CHECK(extendedAi.values.contains(QStringLiteral("idle_error_rpm_raw")));

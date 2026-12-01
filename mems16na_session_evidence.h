@@ -198,9 +198,10 @@ public:
     }
     // A coherent received pair is ready regardless of firmware identity or variant.
     bool ready() const { return havePair_ && rawPairValid(); }
-    // Exact NA interpretation is a separate decoder property, not permission to read.
+    // A documented complete set of fields may have additional trailing bytes.
+    // Short valid pairs remain ready, with individual field availability.
     bool qualifiedPair() const {
-        return ready() && profile_ && valid(frame80(),28) && valid(frame7d(),32);
+        return ready() && profile_ && frame80().size>=28 && frame7d().size>=32;
     }
     // Access to actually received frames is independent of identity and
     // of the availability of the specialised decoder.

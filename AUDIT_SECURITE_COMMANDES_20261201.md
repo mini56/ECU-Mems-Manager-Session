@@ -1,0 +1,15 @@
+# Protections de commandes examinées — 01/12/2026
+
+Révision de base : 5966445014002049eba21d22ac853881eef58f08. AGENTS.md : supprimer les bridages injustifiés, ne pas inventer d'adresses ni envoyer de commandes matériellement incompatibles. Ce relevé est limité aux chemins effectivement examinés.
+
+| Fichier / fonction | Condition conservée | Justification |
+|---|---|---|
+| protocolcontext.h / allowsGenericCommand, allowsMutation | Mode normal confirmé pour les commandes historiques ; F0 autorisé en récupération | D1 en mode 4 a une autre signification et peut programmer la calibration. |
+| memsinterface_dispatch.cpp / guardedClearFaults | Service structuré propre aux 2J/3, échange normal et réponse selon transport | Ne pas envoyer un octet ROSCO dans un dialogue structuré. |
+| memsinterface.cpp / serviceInstrumentTest, finishInstrumentTest | Régime et signal vilebrequin nuls, contact, fraîcheur, exclusion des autres sorties forcées, temporisation et restauration | Eviter une sortie forcée en fonctionnement moteur, ou laissée active après interruption. La nécessité de chaque champ du contrôle reste à examiner. |
+| mems218_tests.h / instrumentDocumented, instrumentSupported | Catalogue documentaire distinct de l'éligibilité par protocole | Les listes ROM ne sont pas un permis de commande. La compatibilité physique des sorties sur toutes les variantes reste à démontrer. |
+| injectionramtest.cpp / exactNaReply, sendNormal, sendMode3, sendMode4, fastReadMode4Word | Identité stable, mode confirmé, lectures limitées aux adresses établies, retour au mode normal | Les adresses de mesure et les commandes changent selon mode et ROM. La lecture d'un autre emplacement ne prouve pas une valeur d'injection ; certaines commandes peuvent écrire. |
+| mappedinjection.cpp / injectionRapidPlanForNa ; mappedinjection_maps.inc ; injection_mode4_rpm_profile.h | Carte et échelles associées ; retour à la lecture RPM normale lorsqu'aucune adresse RPM n'est établie | Ne pas inventer une adresse ou appliquer la carte d'un autre calculateur. |
+| injectionramtest.cpp / phase 1 | Régime de 500–1500 tr/min | Condition de mesure au ralenti, pas une limite constructeur de sécurité prouvée. A auditer, ne pas présenter comme protection matérielle démontrée. |
+
+Les listes de décodage de mems219_units.h, mems220_measurements.h et memsextendeddtc.h ne constituent pas une protection matérielle ; il faut établir les correspondances physiques des champs variant réellement selon ROM, sans bloquer la réception ou le traitement des champs communs. Les conditions non examinées et les variantes non vérifiées ne sont pas certifiées. Aucune commande, DLL, présentation ou configuration de CI modifiée par cet inventaire. Aucun test compilé ou matériel exécuté.
