@@ -449,7 +449,7 @@ void AnalysisTab::parseCsv(const QString &path)
         const QStringList expected=QStringList()<<QStringLiteral("time")<<Mems16Na::Analysis::keys();
         bool same=headers.size()==expected.size();
         for(int i=0;same&&i<headers.size();++i)same=headers.at(i)==expected.at(i);
-        if(!same||!identity.identifiedProfile()) {
+        if(!same) {
             QMessageBox::warning(this,I18n::text(6454),I18n::text(29071));return;
         }
     }

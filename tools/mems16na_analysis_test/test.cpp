@@ -19,10 +19,16 @@ int main(int argc,char **argv) {
     const QString stamp=QStringLiteral("2026-11-24T21:00:00.123+01:00");
     auto s=replay(id,QStringLiteral("1"),QString::fromLatin1(a.toHex()),QString::fromLatin1(b.toHex()));
     CHECK(s.ready());
+    auto anonymous=replay(SessionEvidence(),QStringLiteral("1"),QString::fromLatin1(a.toHex()),QString::fromLatin1(b.toHex()));
+    CHECK(!anonymous.ready()&&anonymous.extended80().size()==28&&anonymous.extended7d().size()==32);
     auto r=row(s,stamp);auto k=keys();
     CHECK(r.numbers.size()==k.size()&&r.texts.size()==k.size());
     auto col=[&](const char *name){return k.indexOf(QString::fromLatin1(name));};
     CHECK(r.numbers.at(col("80x08_battery_voltage"))==13.8);
+    const auto rawOnly=row(anonymous,stamp);
+    CHECK(rawOnly.numbers.at(col("na_throttle_voltage_raw"))==128);
+    CHECK(qIsNaN(rawOnly.numbers.at(col("na_throttle_voltage_v_value"))));
+    CHECK(rawOnly.numbers.at(col("na_dtc2_raw"))==64);
     CHECK(r.numbers.at(col("na_lambda_mv_value"))==840);
     CHECK(r.numbers.at(col("na_idle_error_rpm_value"))==-1);
     CHECK(r.numbers.at(col("na_injection_time_us_value"))==8);

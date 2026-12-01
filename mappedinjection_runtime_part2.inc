@@ -16,7 +16,7 @@
         m_base->setTitle(I18n::text(7902));
         m_transient->setTitle(I18n::text(7903));
         m_counter->setTitle(I18n::text(7904));
-        if(!ecuConnected||firmware.trimmed().isEmpty()){
+        if(!ecuConnected){
             m_status->clear();
         } else if(mappingKnown){
             m_status->setText(I18n::text(7917));m_status->setStyleSheet(QStringLiteral("color:#65db79;"));
@@ -252,7 +252,7 @@ private:
     {
         const QString next=firmware.trimmed().toUpper();
         const bool identityChanged=next!=m_firmware;
-        if(identityChanged||!m_ecuConnected||next.isEmpty()){
+        if(identityChanged||!m_ecuConnected){
             m_engineRunning=false;m_haveDiagnosticSample=false;m_resumeInjectionAfterRpmCheck=false;
             m_dashboard->clearValues();
             m_window->setProperty("lastInjectionMs",QVariant());

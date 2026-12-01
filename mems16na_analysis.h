@@ -134,10 +134,11 @@ inline SessionEvidence identity(const QString &firmware,const QString &ecuId) {
 inline SessionEvidence replay(const SessionEvidence &identified,const QString &sampleValid,
                               const QString &frame80,const QString &frame7d) {
     SessionEvidence s=identified;s.discardPair();
-    if(!s.identifiedProfile()||sampleValid!=QStringLiteral("1"))return s;
+    if(sampleValid!=QStringLiteral("1"))return s;
     const QByteArray a=exactHex(frame80,28),b=exactHex(frame7d,32);
     if(a.size()!=28||b.size()!=32)return s;
-    observe(s,0x80,a);observe(s,0x7d,b);
+    s.observeRawPair(reinterpret_cast<const std::uint8_t*>(a.constData()),std::size_t(a.size()),
+                     reinterpret_cast<const std::uint8_t*>(b.constData()),std::size_t(b.size()));
     return s;
 }
 } }

@@ -51,7 +51,7 @@ inline bool consumeExtendedPair(SessionEvidence &s,const std::string &trace,bool
     s.discardPair();
     // A complete ordinary frame may be observed even when D1 is unavailable.
     // Its raw bytes do not establish a firmware profile or a physical conversion.
-    if(s.identifiedProfile()||trace.empty()||trace.size()>8192||trace.back()!='\n')return false;
+    if(trace.empty()||trace.size()>8192||trace.back()!='\n')return false;
     std::istringstream in(trace);std::string line;
     std::vector<std::uint8_t> rx[2];unsigned phase=0;
     while(std::getline(in,line)){

@@ -487,11 +487,9 @@ void MEMSInterface::runServiceLoop()
           const qint64 count=trace.size()-naTraceStart;
           if(count>0 && count<=8192 && trace.seek(naTraceStart)) {
             const QByteArray bytes=trace.read(count);
-            if(bytes.size()==count && !m_naSession.identifiedProfile()) {
-              Mems16Na::consumeExtendedPair(m_naSession,bytes.toStdString(),family==MemsEcuFamily::Mems19 && m_kline19LocalEcho,
-                  nextData.engine_rpm,nextData.dtc2,nextData.dtc3,nextData.dtc4,nextData.dtc5,receivedAt);
-            } else if(bytes.size()==count &&
-               Mems16Na::consumeLivePair(m_naSession,bytes.toStdString(),receivedAt)) {
+            if(bytes.size()==count &&
+               Mems16Na::consumeExtendedPair(m_naSession,bytes.toStdString(),family==MemsEcuFamily::Mems19 && m_kline19LocalEcho,
+                  nextData.engine_rpm,nextData.dtc2,nextData.dtc3,nextData.dtc4,nextData.dtc5,receivedAt) && m_naSession.ready()) {
               const auto a=m_naSession.frame80();
               const auto b=m_naSession.frame7d();
               // Verify the raw trace belongs to the same DLL sample.

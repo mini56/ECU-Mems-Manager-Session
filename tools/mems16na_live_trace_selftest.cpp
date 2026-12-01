@@ -53,6 +53,12 @@ int main(int argc,char **argv) {
         "t | RX | 7D 0E 00 00 00 00 00 00 00 00 00 00 00 00 00\n";
     CHECK(consumeExtendedPair(s,partialTrace,false,0,0,0,0,0,123457));
     CHECK(s.partialPair()&&s.rawPairReceivedAt()==123457);
+    SessionEvidence known;
+    known.tx({0xD0});known.rx({0xD0,0x98,0,2,2});known.finish();
+    known.tx({0xD1});known.rx({0xD1,'A','A','N','M','P','0','0','2',0x98,0,2,2});known.finish();
+    CHECK(known.identifiedProfile());
+    CHECK(consumeExtendedPair(known,partialTrace,false,0,0,0,0,0));
+    CHECK(known.partialPair()&&!known.ready());
     CHECK(!consumeExtendedPair(s,shortTrace,false,0,0,0,0,0));
     CHECK(!s.partialPair()&&s.rawPairReceivedAt()==0);
     std::cout<<"MEMS16NA_LIVE_TRACE_OK: 30 bounded real pairs; invalid, stale and unclassified samples rejected\n";
