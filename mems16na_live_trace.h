@@ -7,7 +7,7 @@ namespace Mems16Na {
 // A partial/malformed journal never becomes a valid sample.
 inline bool consumeLivePair(SessionEvidence &s,const std::string &trace,std::int64_t receivedAt=0) {
     s.discardPair();
-    if(!s.identifiedProfile() || trace.empty() || trace.size()>8192 || trace.back()!='\n') return false;
+    if(trace.empty() || trace.size()>8192 || trace.back()!='\n') return false;
     SessionEvidence next=s;
     std::istringstream in(trace);
     std::string line;
@@ -36,9 +36,8 @@ inline bool consumeLivePair(SessionEvidence &s,const std::string &trace,std::int
     }
     if(phase!=2)return false;
     next.finish();
-    if(!next.ready())return false;
-    const auto a=next.frame80(), b=next.frame7d();
-    return s.observeRawPair(a.bytes,a.size,b.bytes,b.size,receivedAt);
+    const auto &a=next.extended80(),&b=next.extended7d();
+    return s.observeRawPair(a.data(),a.size(),b.data(),b.size(),receivedAt);
 }
 }
 

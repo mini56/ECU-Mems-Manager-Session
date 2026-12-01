@@ -39,11 +39,12 @@ inline std::vector<Field> fields(const SessionEvidence& s,const std::string& tim
     const auto a=s.ready()?s.frame80():Frame{rawA.data(),rawA.size()};
     const auto b=s.ready()?s.frame7d():Frame{rawB.data(),rawB.size()};
     // Complete raw transport evidence does not require catalogue membership.
-    const bool ready=valid(a,28)&&b.bytes&&b.size>=32&&b.bytes[0]==b.size;
+    const auto has=[](Frame frame,unsigned i){return frame.bytes&&frame.size>i&&frame.bytes[0]==frame.size;};
+    const bool ready=has(a,14)&&has(b,13);
     auto m=s.measurements();
     if(ready&&!s.ready()){
-        auto rawByte=[](Frame frame,unsigned i){return unverified(frame.bytes[i]);};
-        auto rawWord=[](Frame frame,unsigned i){return unverified(word(frame,i));};
+        auto rawByte=[&](Frame frame,unsigned i){return has(frame,i)?unverified(frame.bytes[i]):missing();};
+        auto rawWord=[&](Frame frame,unsigned i){return has(frame,i+1)?unverified(word(frame,i)):missing();};
         m.ambient=rawByte(a,4);m.fuel=rawByte(a,6);
         m.pn=rawByte(a,11);m.ac=rawByte(a,12);
         m.idleAmplitude=rawByte(a,15);m.idleSigned=rawByte(b,19);
@@ -63,27 +64,27 @@ inline std::vector<Field> fields(const SessionEvidence& s,const std::string& tim
         {"na_frame7d_hex",hex(b.bytes,b.size)}
     };
     // Unchanged channels retain the previous log units and identifiers.
-    out.push_back({"80x01-02_engine-rpm",ready?number(word(a,1)):""});
-    out.push_back({"80x03_coolant_temp",ready?number(int(a.bytes[3])-55):""});
-    out.push_back({"80x05_intake_air_temp",ready?number(int(a.bytes[5])-55):""});
-    out.push_back({"80x07_map_kpa",ready?number(a.bytes[7]):""});
-    out.push_back({"80x08_battery_voltage",ready?number(a.bytes[8]/10.0):""});
-    out.push_back({"80x0A_idle_switch",ready?number(a.bytes[10]):""});
-    out.push_back({"80x12_iac_position",ready?number(a.bytes[18]):""});
-    out.push_back({"80x13-14_idle_error",ready?number(word(a,19)):""});
-    out.push_back({"80x15_ignition_advance_offset",ready?number(a.bytes[21]):""});
-    out.push_back({"80x16_ignition_advance",ready?number(a.bytes[22]*0.5-24.0):""});
-    out.push_back({"80x17-18_coil_time",ready?number(word(a,23)*0.002):""});
-    out.push_back({"80x19_crankshaft_position_sensor",ready?number(a.bytes[25]):""});
-    out.push_back({"80x1A_uk4",ready?number(a.bytes[26]):""});
-    out.push_back({"7dx01_ignition_switch",ready?number(b.bytes[1]):""});
-    out.push_back({"7dx03_uk6",ready?number(b.bytes[3]):""});
-    out.push_back({"7dx04_air_fuel_ratio",ready?number(b.bytes[4]):""});
-    out.push_back({"7dx07_lambda_sensor_frequency",ready?number(b.bytes[7]):""});
-    out.push_back({"7dx08_lambda_sensor_dutycycle",ready?number(b.bytes[8]):""});
-    out.push_back({"7dx0C_short_term_fuel_trim",ready?number(b.bytes[12]):""});
-    out.push_back({"7dx0D_carbon_canister_dutycycle",ready?number(b.bytes[13]):""});
-    out.push_back({"7dx12_ignition_advance2",ready?number(b.bytes[18]):""});
+    out.push_back({"80x01-02_engine-rpm",ready&&has(a,2)?number(word(a,1)):""});
+    out.push_back({"80x03_coolant_temp",ready&&has(a,3)?number(int(a.bytes[3])-55):""});
+    out.push_back({"80x05_intake_air_temp",ready&&has(a,5)?number(int(a.bytes[5])-55):""});
+    out.push_back({"80x07_map_kpa",ready&&has(a,7)?number(a.bytes[7]):""});
+    out.push_back({"80x08_battery_voltage",ready&&has(a,8)?number(a.bytes[8]/10.0):""});
+    out.push_back({"80x0A_idle_switch",ready&&has(a,10)?number(a.bytes[10]):""});
+    out.push_back({"80x12_iac_position",ready&&has(a,18)?number(a.bytes[18]):""});
+    out.push_back({"80x13-14_idle_error",ready&&has(a,20)?number(word(a,19)):""});
+    out.push_back({"80x15_ignition_advance_offset",ready&&has(a,21)?number(a.bytes[21]):""});
+    out.push_back({"80x16_ignition_advance",ready&&has(a,22)?number(a.bytes[22]*0.5-24.0):""});
+    out.push_back({"80x17-18_coil_time",ready&&has(a,24)?number(word(a,23)*0.002):""});
+    out.push_back({"80x19_crankshaft_position_sensor",ready&&has(a,25)?number(a.bytes[25]):""});
+    out.push_back({"80x1A_uk4",ready&&has(a,26)?number(a.bytes[26]):""});
+    out.push_back({"7dx01_ignition_switch",ready&&has(b,1)?number(b.bytes[1]):""});
+    out.push_back({"7dx03_uk6",ready&&has(b,3)?number(b.bytes[3]):""});
+    out.push_back({"7dx04_air_fuel_ratio",ready&&has(b,4)?number(b.bytes[4]):""});
+    out.push_back({"7dx07_lambda_sensor_frequency",ready&&has(b,7)?number(b.bytes[7]):""});
+    out.push_back({"7dx08_lambda_sensor_dutycycle",ready&&has(b,8)?number(b.bytes[8]):""});
+    out.push_back({"7dx0C_short_term_fuel_trim",ready&&has(b,12)?number(b.bytes[12]):""});
+    out.push_back({"7dx0D_carbon_canister_dutycycle",ready&&has(b,13)?number(b.bytes[13]):""});
+    out.push_back({"7dx12_ignition_advance2",ready&&has(b,18)?number(b.bytes[18]):""});
     value(out,"ambient","ambient_c",m.ambient);
     value(out,"fuel","fuel_c",m.fuel);
     value(out,"pn","pn_active",m.pn);
@@ -111,9 +112,12 @@ inline std::vector<Field> fields(const SessionEvidence& s,const std::string& tim
         auto d=s.dtc(groups[i]);
         if(ready&&!s.ready()){
             const unsigned offsets[]={13,14,5,14,17,22,16};
-            d.availability=Availability::Unverified;
-            d.raw=(i<2?a:b).bytes[offsets[i]];
-            d.unknownBits=d.raw;
+            const auto frame=i<2?a:b;
+            if(has(frame,offsets[i])){
+                d.availability=Availability::Unverified;
+                d.raw=frame.bytes[offsets[i]];
+                d.unknownBits=d.raw;
+            }
         }
         const std::string prefix=i<6?"na_dtc"+number(i):"na_7d10";
         const bool received=d.availability!=Availability::Missing;

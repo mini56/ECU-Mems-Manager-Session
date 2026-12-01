@@ -29,6 +29,14 @@ int main(int argc,char **argv) {
     CHECK(rawOnly.numbers.at(col("na_throttle_voltage_raw"))==128);
     CHECK(qIsNaN(rawOnly.numbers.at(col("na_throttle_voltage_v_value"))));
     CHECK(rawOnly.numbers.at(col("na_dtc2_raw"))==64);
+    QByteArray shortA=a.left(15),shortB=b.left(14);shortA[0]=15;shortB[0]=14;
+    const auto shortSample=replay(SessionEvidence(),QStringLiteral("1"),QString::fromLatin1(shortA.toHex()),QString::fromLatin1(shortB.toHex()));
+    const auto shortRow=row(shortSample,stamp);
+    CHECK(shortSample.partialPair());
+    CHECK(shortRow.numbers.at(col("na_sample_valid"))==1);
+    CHECK(shortRow.numbers.at(col("na_throttle_voltage_raw"))==128);
+    CHECK(qIsNaN(shortRow.numbers.at(col("na_idle_hot_raw"))));
+    CHECK(qIsNaN(shortRow.numbers.at(col("na_dtc5_raw"))));
     CHECK(r.numbers.at(col("na_lambda_mv_value"))==840);
     CHECK(r.numbers.at(col("na_idle_error_rpm_value"))==-1);
     CHECK(r.numbers.at(col("na_injection_time_us_value"))==8);

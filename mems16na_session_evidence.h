@@ -121,14 +121,24 @@ public:
             if(firmware_.empty()||firmware_!=previousD1Firmware_)clearCoolantHistory();
             previousD1Firmware_.clear();
         } else if(c==0x80) {
-            have80_=echo && reply_.size()==29 && reply_[1]==28;
+            have80_=echo && reply_.size()>=16 && reply_.size()<=256 && reply_[1]==reply_.size()-1;
             havePair_=false;
-            if(have80_) std::copy(reply_.begin()+1,reply_.end(),a_.begin());
+            extended80_.clear();extended7d_.clear();rawPairReceivedAt_=0;
+            if(have80_)extended80_.assign(reply_.begin()+1,reply_.end());
         } else if(c==0x7D) {
-            const bool ok=echo && reply_.size()==33 && reply_[1]==32;
-            havePair_=profile_ && have80_ && ok;
+            const bool ok=echo && reply_.size()>=15 && reply_.size()<=256 && reply_[1]==reply_.size()-1;
+            havePair_=false;
+            if(have80_&&ok){
+                extended7d_.assign(reply_.begin()+1,reply_.end());
+                if(profile_&&extended80_.size()==a_.size()&&extended7d_.size()==b_.size()){
+                    std::copy(extended80_.begin(),extended80_.end(),a_.begin());
+                    std::copy(extended7d_.begin(),extended7d_.end(),b_.begin());
+                    havePair_=true;
+                }
+            }else{
+                extended80_.clear();extended7d_.clear();rawPairReceivedAt_=0;
+            }
             have80_=false;
-            if(havePair_) std::copy(reply_.begin()+1,reply_.end(),b_.begin());
         } else {
             have80_=false; havePair_=false;
         }

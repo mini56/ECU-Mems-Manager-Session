@@ -37,7 +37,8 @@ int main(int argc,char **argv) {
     CHECK(consumeLivePair(s,trace,123456));CHECK(s.ready());
     CHECK(s.rawPairReceivedAt()==123456);
     CHECK(s.extended80().size()==28&&s.extended7d().size()==32);
-    s.reset();CHECK(!consumeLivePair(s,trace));CHECK(!s.ready());
+    s.reset();CHECK(consumeLivePair(s,trace));CHECK(!s.ready());
+    CHECK(s.extended80().size()==28&&s.extended7d().size()==32);
     // A matching RPM/DTC byte is insufficient for a valid partial pair.
     const std::string shortTrace=
         "t | TX | 80\n"
