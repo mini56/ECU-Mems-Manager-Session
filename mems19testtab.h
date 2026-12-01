@@ -437,7 +437,14 @@ private:
         QWidget *w = window(); if (!w) return false;
         QPushButton *button = w->findChild<QPushButton*>(objectName); if (!button || !button->isEnabled()) return false;
         const QPointer<QPushButton> guarded(button);
-        afterStep(m_step, 0, [guarded]() { if (guarded && guarded->isEnabled()) guarded->click(); }); return true;
+        const QString origin=m_step==Step::Reconnecting?QStringLiteral("test19_reconnexion"):QStringLiteral("test19_demarrer");
+        afterStep(m_step, 0, [guarded,objectName,origin]() {
+            if(!guarded||!guarded->isEnabled())return;
+            const bool connecting=objectName==QStringLiteral("m_connectButton");
+            if(connecting)guarded->setProperty("connectionRequestOrigin",origin);
+            guarded->click();
+            if(connecting&&guarded)guarded->setProperty("connectionRequestOrigin",QVariant());
+        }); return true;
     }
 
     void beginInitialConnection()

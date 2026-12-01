@@ -1,7 +1,7 @@
 #ifndef ECU_COMMUNICATION_LOG_H
 #define ECU_COMMUNICATION_LOG_H
 #include <QString>
-/* GUI-thread lifecycle: provisional handshake trace, durable file only for an established session. */
+/* GUI-thread lifecycle: provisional handshake trace, durable established and unestablished traces. */
 class EcuCommunicationLog
 {
 public:

@@ -2,6 +2,9 @@
     // read it. At zero or unknown RPM, publish raw measurements only.
     Mems16Na::SessionEvidence rpmEvidence;
     const mems_data *normalData=getData(&rpmEvidence);
+    // A normal acquisition must precede entry. A valid partial pair is
+    // sufficient; neither a known RPM nor a running engine is required.
+    if(!normalData&&!rpmEvidence.partialPair()){onMappedInjectionRequestState(false);return;}
     const auto partialValues=MemsPartial::values(rpmEvidence);
     bool rpmKnown=normalData!=nullptr||
         (rpmEvidence.partialPair()&&partialValues.contains(QStringLiteral("rpm")));

@@ -64,6 +64,7 @@
 #include <QScrollArea>
 #include <QStyle>
 #include <QFrame>
+#include <QTabWidget>
 #include "i18n.h"
 #define tr I18n::text
 
@@ -309,6 +310,10 @@ m_mems(0), m_diagnosticPanel(0), m_options(0), m_pleaseWaitBox(0), m_helpViewerD
   connect(m_mems, SIGNAL(readError()), this, SLOT(onReadError()));
   connect(m_mems, SIGNAL(readSuccess()), this, SLOT(onReadSuccess()));
   connect(m_mems, SIGNAL(failedToConnect(QString)), this, SLOT(onFailedToConnect(QString)));
+  connect(m_mems,&MEMSInterface::mems19WakeupDiagnostic,this,
+          [](const QString &port,const QString &detail){
+              EcuCommunicationLog::note(QStringLiteral("WAKEUP port=%1 status=%2").arg(port,detail));
+          });
   connect(m_mems, SIGNAL(interfaceThreadReady()), this, SLOT(onInterfaceThreadReady()));
   connect(m_mems, SIGNAL(notConnected()), this, SLOT(onNotConnected()));
   connect(m_mems, &MEMSInterface::gotEcuId, this, &MainWindow::onEcuIdReceived);
@@ -989,18 +994,24 @@ void MainWindow::setupWidgets()
  */
 void MainWindow::onConnectClicked()
 {
+  const QString origin=m_ui->m_connectButton->property("connectionRequestOrigin").toString();
   if (m_closing || !m_reconnectPolicy.startManual())
     return;
-  startConnectionAttempt();
+  startConnectionAttempt(origin.isEmpty()?QStringLiteral("barre_superieure"):origin);
 }
 
-void MainWindow::startConnectionAttempt()
+void MainWindow::startConnectionAttempt(const QString &origin)
 {
   m_activeSerialPort.clear();
   m_rawEcuIdText.clear();
   m_rawEcuId.clear();
   m_recordingEcuIdentity.clear();
   EcuCommunicationLog::beginAttempt(); // Provisional trace before the handshake.
+  const auto *tabs=findChild<QTabWidget*>(QStringLiteral("Tab_main"));
+  const auto *page=tabs?tabs->currentWidget():nullptr;
+  EcuCommunicationLog::note(QStringLiteral("CONNEXION_ORIGINE=%1 ONGLET=%2 INDEX=%3")
+      .arg(origin,page?page->objectName():QStringLiteral("inconnu"))
+      .arg(tabs?tabs->currentIndex():-1));
   m_mems->prepareConnectionRequest();
   setProperty("ecuConnectInProgress", true);
   m_ui->m_connectButton->setEnabled(false);
@@ -2589,7 +2600,7 @@ void MainWindow::onReadError()
 void MainWindow::onReconnectAttempt()
 {
   if(m_closing || !m_reconnectPolicy.startRetry())return;
-  startConnectionAttempt();
+  startConnectionAttempt(QStringLiteral("reconnexion_automatique"));
 }
 
 void MainWindow::handleConnectionOutcome(EcuReconnectPolicy::Outcome outcome,const QString &device)

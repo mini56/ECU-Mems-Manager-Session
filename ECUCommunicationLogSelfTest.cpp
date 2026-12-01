@@ -46,7 +46,25 @@ int main(int argc,char **argv)
     if(!EcuCommunicationLog::beginAttempt())return fail(7,QStringLiteral("Second beginAttempt failed"));
     const QString secondTemp=EcuCommunicationLog::currentPath();
     if(firstPath==secondTemp)return fail(8,firstPath);
+    const QStringList failedBefore=directory.entryList(QStringList()<<QStringLiteral("*_Connexion_non_etablie*.txt"),QDir::Files);
+    EcuCommunicationLog::note(QStringLiteral("CONNEXION_ORIGINE=barre_superieure ONGLET=injection_tab"));
+    ecu_trace_bytes("TX",tx,sizeof(tx));
+    ecu_trace_bytes("RX",rx,sizeof(rx));
+    EcuCommunicationLog::note(QStringLiteral("ECHEC_CONNEXION COM3"));
     EcuCommunicationLog::finish();
+    const QStringList failedAfter=directory.entryList(QStringList()<<QStringLiteral("*_Connexion_non_etablie*.txt"),QDir::Files);
+    if(failedAfter.size()!=failedBefore.size()+1)return fail(29,QStringLiteral("Unestablished trace not preserved"));
+    QString failedName;
+    for(const QString &name:failedAfter)if(!failedBefore.contains(name))failedName=name;
+    QFile failedFile(directory.filePath(failedName));
+    if(failedName.isEmpty()||!failedFile.open(QIODevice::ReadOnly|QIODevice::Text))
+        return fail(30,QStringLiteral("Unestablished trace unreadable"));
+    const QByteArray failedText=failedFile.readAll();
+    failedFile.close();
+    if(!failedText.contains("ONGLET=injection_tab")||!failedText.contains("TX | 81 A5")||
+       !failedText.contains("RX | 81 00")||!failedText.contains("ECHEC_CONNEXION COM3")||
+       failedText.contains("CONNEXION_ETABLIE"))
+        return fail(31,QString::fromUtf8(failedText));
     QFile b(firstPath);
     if(!b.open(QIODevice::ReadOnly|QIODevice::Text))return fail(9,b.errorString());
     if(b.readAll()!=firstText)return fail(10,firstPath);
@@ -60,6 +78,11 @@ int main(int argc,char **argv)
         EcuCommunicationLog::finish();
         if(QFileInfo::exists(pending))return fail(13,pending);
     }
+    if(directory.entryList(QStringList()<<QStringLiteral("*_Connexion_non_etablie*.txt"),QDir::Files).size()!=failedAfter.size()+44)
+        return fail(32,QStringLiteral("Unestablished retry traces missing"));
+    QFile unchangedFailed(directory.filePath(failedName));
+    if(!unchangedFailed.open(QIODevice::ReadOnly|QIODevice::Text)||unchangedFailed.readAll()!=failedText)
+        return fail(33,QStringLiteral("Previous unestablished trace changed"));
     // Qt 5.15.2's QList equality instantiates a removed MSVC stdext iterator.
     // Compare the same ordered file names individually, not only the count.
     const QStringList after=directory.entryList(QStringList()<<QStringLiteral("*Communications_ECU.txt"),QDir::Files);
@@ -119,6 +142,7 @@ int main(int argc,char **argv)
     if(!unchanged.open(QIODevice::ReadOnly|QIODevice::Text) || unchanged.readAll()!=firstText)
         return fail(28,QStringLiteral("Previous successful session changed"));
     std::puts("ECU_RECONNECT_POLICY_THREE_RETRIES_CANCEL_NO_FILE_FLOOD_PASS");
+    std::puts("ECU_UNESTABLISHED_TRACE_PRESERVED_SEPARATELY_NO_OVERWRITE_PASS");
     std::puts("ECU_COMMUNICATION_LOG_CREATE_APPEND_IDENTIFY_NO_OVERWRITE_PASS");
     return 0;
 }

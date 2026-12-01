@@ -42,9 +42,8 @@ bool EcuCommunicationLog::beginAttempt(){
     startStamp=QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd_HH-mm-ss-zzz"));
     familyName=QStringLiteral("ECU-Non-Identifie");ecuIdentifier.clear();
     sessionConfirmed=false;
-    // The DLL needs a real trace file before the handshake (including NA
-    // frame validation). A provisional name keeps failed attempts out of
-    // the user's saved TXT recordings.
+    // Keep a provisional name during the handshake. On closure preserve both
+    // established and unestablished traces under distinct final names.
     activePath=unique(dir,startStamp+QStringLiteral("_ECU-Non-Identifie_Communications_ECU"),QStringLiteral(".txt.part"));
     QFile f(activePath);
     if(!f.open(QIODevice::WriteOnly|QIODevice::NewOnly|QIODevice::Text)){
@@ -80,16 +79,13 @@ void EcuCommunicationLog::finish(){
     if(activePath.isEmpty()){setTrace(QString());return;}
     note(QStringLiteral("SESSION_TERMINEE"));
     setTrace(QString());
-    if(!sessionConfirmed){
-        QFile::remove(activePath);
-        activePath.clear();familyName.clear();ecuIdentifier.clear();
-        return;
-    }
     const QDir dir=QFileInfo(activePath).absoluteDir();
     const QString base=startStamp+QLatin1Char('_')+safe(familyName)
         +(ecuIdentifier.isEmpty()?QString():QStringLiteral("_")+safe(ecuIdentifier))
-        +QStringLiteral("_Communications_ECU");
-    // Promote the completed confirmed trace without overwriting older recordings.
+        +(sessionConfirmed?QStringLiteral("_Communications_ECU"):
+                           QStringLiteral("_Connexion_non_etablie"));
+    // Preserve failed/cancelled attempts separately from established sessions.
+    // If renaming fails, leave the original .part trace intact.
     const QString natural=dir.filePath(base+QStringLiteral(".txt"));
     const QString target=natural==activePath?activePath:unique(dir,base);
     if(activePath!=target)QFile::rename(activePath,target);

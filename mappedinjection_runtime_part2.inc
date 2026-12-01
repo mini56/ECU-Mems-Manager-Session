@@ -240,7 +240,7 @@ public:
             // Only a calculation profile validated for this exact firmware may
             // authorize the address-specific RAM reader. Address correlation
             // alone is deliberately insufficient.
-            if(injection){if(m_ecuConnected&&m_hasKnownInjectionMap)startMappedInjection(m_mems,m_firmware);}else stopMappedInjectionDirect(m_mems);
+            if(injection){if(m_ecuConnected&&m_hasKnownInjectionMap&&m_haveDiagnosticSample)startMappedInjection(m_mems,m_firmware);}else stopMappedInjectionDirect(m_mems);
         });
         QObject::connect(m_tabs,&QTabWidget::currentChanged,m_window,[this](int index){onTabChanged(index);});
 
@@ -267,12 +267,8 @@ private:
             const InjectionRamMap &map=profile.map;
             m_dashboard->setMapping(m_firmware,true,m_ecuConnected,map.baseAddress,map.transientSourceAddress,map.transientCounterAddress);
             m_analysis->setInjectionRamReadAvailable(m_ecuConnected,QString());
-            // The tab may already be open when identification completes.
-            // Do not require the user to leave and re-enter it after connecting.
-            if(identityChanged&&m_ecuConnected&&m_mems->isConnected()&&
-                (m_tabs->currentWidget()==m_injectionTab||
-                 (m_tabs->currentWidget()==m_analysis&&m_analysis->injectionLiveSelected())))
-                startMappedInjection(m_mems,m_firmware);
+            // Identification alone is not a validated diagnostic acquisition.
+            // The first dataReady for this identity starts a selected reader.
         } else {
             m_map={0,0,0};
             m_dashboard->setMapping(m_firmware,false,m_ecuConnected);
