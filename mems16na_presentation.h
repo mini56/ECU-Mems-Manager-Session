@@ -105,7 +105,9 @@ inline QString dtcText(const Profile *p,Group g,const DtcResult &d) {
 inline QString statusText(const Value &v) {
     if(v.availability==Availability::NotUsed)return I18n::text(29001);
     if(v.availability==Availability::Missing)return I18n::text(29048);
-    return I18n::text(29002);
+    // Keep an actual received value in reports and other consumers that do
+    // not have a separate raw column. No unit or physical meaning is guessed.
+    return I18n::text(29063).arg(v.raw);
 }
 // Display only: keep detailed availability in the decoder, diagnostics and help.
 inline QString measurementCellText(const QString &value) {

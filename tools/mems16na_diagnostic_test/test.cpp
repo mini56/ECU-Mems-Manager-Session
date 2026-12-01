@@ -78,19 +78,24 @@ int main(int argc,char **argv) {
     CHECK(!ai.values.contains(QStringLiteral("fuel_c")));
     // Valid extended frame of a known identity: preserve raw values and
     // independent channels without claiming the exact NA layout is verified.
-    auto extended=na;
+    auto extendedShape=na;
     auto frameA=na.extended80(),frameB=na.extended7d();
     frameA.push_back(0);frameA[0]=static_cast<std::uint8_t>(frameA.size());
     frameB.push_back(0);frameB[0]=static_cast<std::uint8_t>(frameB.size());
-    CHECK(extended.observeRawPair(frameA.data(),frameA.size(),frameB.data(),frameB.size()));
-    CHECK(extended.rawPairValid()&&!extended.ready());
-    const auto extendedAi=IaMemsNa::observation(extended,d,1001);
+    CHECK(extendedShape.observeRawPair(frameA.data(),frameA.size(),frameB.data(),frameB.size()));
+    CHECK(extendedShape.rawPairValid()&&!extendedShape.ready());
+    const auto extendedAi=IaMemsNa::observation(extendedShape,d,1001);
     CHECK(extendedAi.values.contains(QStringLiteral("rpm")));
     CHECK(extendedAi.values.contains(QStringLiteral("idle_error_rpm_raw")));
     CHECK(!extendedAi.values.contains(QStringLiteral("idle_error_rpm")));
     CHECK(extendedAi.values.contains(QStringLiteral("na_dtc2_raw")));
-    extended.discardPair();
-    CHECK(!extended.rawPairValid()&&IaMemsNa::observation(extended,d,1002).values.isEmpty());
+    CHECK(numeric(extendedShape.measurements().idleError,0,QStringLiteral(" RPM"))==
+        I18n::text(29063).arg(extendedShape.measurements().idleError.raw));
+    CHECK(numeric(unverified(0),0)==I18n::text(29063).arg(0));
+    CHECK(!numeric(unverified(0),0).isEmpty());
+    CHECK(numeric(missing(),0)==I18n::text(29048));
+    extendedShape.discardPair();
+    CHECK(!extendedShape.rawPairValid()&&IaMemsNa::observation(extendedShape,d,1002).values.isEmpty());
     CHECK(IaMemsNa::dtcAnswer(4,na,false).contains(I18n::text(29001)));
     CHECK(IaMemsNa::dtcAnswer(2,na,false).contains(I18n::text(29019)));
     CHECK(IaMemsNa::requestedDtc(QStringLiteral("DTC 4"))==4);

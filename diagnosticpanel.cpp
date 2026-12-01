@@ -704,11 +704,14 @@ void DiagnosticPanel::rebuildNa(const mems_data &d)
         }
     };
     add(I18n::text(29049),QString::fromLatin1(p->firmware),info,I18n::text(29050));
+    const bool coolantMapping=m_naEvidence.coolantFaultMappingQualified();
     if(m_naEvidence.coolantFaultSeenAt()) {
         const QString observed=QDateTime::fromMSecsSinceEpoch(m_naEvidence.coolantFaultSeenAt()).toString(QStringLiteral("hh:mm:ss"));
-        add(I18n::text(2972901),observed,info,I18n::text(2972902));
+        add(I18n::text(coolantMapping?2972901:2974101),observed,coolantMapping?info:notEvaluated,
+            I18n::text(coolantMapping?2972902:2974103));
     } else if(m_naEvidence.coolantFaultAtFirstSample()) {
-        add(I18n::text(2972903),I18n::text(2972904),info,I18n::text(2972905));
+        add(I18n::text(coolantMapping?2972903:2974102),I18n::text(2972904),coolantMapping?info:notEvaluated,
+            I18n::text(coolantMapping?2972905:2974103));
     }
     const Group groups[]={Group::Dtc0,Group::Dtc1,Group::Dtc2,Group::Dtc3,Group::Dtc4,Group::Dtc5,Group::Indirect7D10};
     const unsigned receivedDtc[]={d.dtc0,d.dtc1,d.dtc2,d.dtc3,d.dtc4,d.dtc5,d.uk7};
@@ -760,7 +763,7 @@ void DiagnosticPanel::rebuildNa(const mems_data &d)
     QString lambda=state(m.closedLoop,6843,6844);
     if(m.lambdaFault.availability==Availability::Available)
         lambda+=QStringLiteral(" ; ")+I18n::text(29053).arg(I18n::text(m.lambdaFault.calculated?29038:29039));
-    else lambda+=QStringLiteral(" ; ")+I18n::text(29002);
+    else lambda+=QStringLiteral(" ; ")+statusText(m.lambdaFault);
     if(((dtc2.faultBits&4)&&circuit(p,Group::Dtc2,4)==Circuit::LambdaHeater)||
        ((dtc1.faultBits&4)&&circuit(p,Group::Dtc1,4)==Circuit::LambdaHeater))
         lambda+=QStringLiteral(" ; ")+describe(Circuit::LambdaHeater,4);

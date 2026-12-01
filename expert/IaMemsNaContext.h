@@ -114,8 +114,10 @@ inline QString dtcAnswer(int i,const Mems16Na::SessionEvidence &na,bool referenc
     if(referenceOnly)return groupName(i)+QStringLiteral("\n")+dtcDocumentation(g);
     const auto *p=na.identifiedProfile();
     const auto d=na.dtc(g);
+    const QString raw=d.availability==Availability::Unverified
+        ?I18n::text(29063).arg(d.raw)+QStringLiteral("\n"):QString();
     return groupName(i)+QStringLiteral("\n")+I18n::text(29049)+QStringLiteral(" : ")+
-        QString::fromLatin1(p->firmware)+QStringLiteral("\n")+dtcText(p,g,d)+
+        QString::fromLatin1(p->firmware)+QStringLiteral("\n")+raw+dtcText(p,g,d)+
         QStringLiteral("\n")+dtcHelp(p,g);
 }
 inline const Mems16Na::Profile *requestedProfile(const QString &question)
