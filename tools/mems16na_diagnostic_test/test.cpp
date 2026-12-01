@@ -403,7 +403,12 @@ int main(int argc,char **argv) {
                 auto none=evidence("AANMP002",0x98,0,2,0,0);
                 summary.updateData(&d,&none);
                 CHECK(value(6658,3)==I18n::text(29003));
-                for(int id:{6639,6642,6647,29081})CHECK(value(id,3)==QStringLiteral("--"));
+                // The four received 0xFF fields are documented constants for this profile.
+                // They are not missing samples; preserve the explicit NotUsed presentation.
+                for(int id:{6639,6642,6647,29081}) {
+                    CHECK(value(id,2)==QStringLiteral("255"));
+                    CHECK(value(id,3)==I18n::text(29001));
+                }
                 summary.updateData(&d,&good);
                 for(int id:{5198,29079,29080,6632,6633,6639,29081,6642,6647})CHECK(find(id));
                 auto missing=good;missing.discardPair();summary.updateData(&d,&missing);
