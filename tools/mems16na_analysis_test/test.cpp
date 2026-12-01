@@ -96,6 +96,7 @@ int main(int argc,char **argv) {
     const auto genericRow=row(anonymous,stamp,nullptr,true);
     CHECK(genericRow.numbers.size()==genericKeys.size());
     CHECK(genericRow.numbers.at(genericKeys.indexOf(QStringLiteral("7dx06_lambda_voltage")))==840);
+    complete.dtc0=0x23;complete.dtc1=0xA6;
     QStringList ordinaryStored;
     for(const auto &f:LogV2::fields(SessionEvidence{},stamp.toStdString(),&complete,true))
         ordinaryStored<<QString::fromStdString(f.value);
@@ -103,6 +104,9 @@ int main(int argc,char **argv) {
     CHECK(ordinaryReplay.numbers.at(genericKeys.indexOf(QStringLiteral("80x01-02_engine-rpm")))==900);
     CHECK(ordinaryReplay.numbers.at(genericKeys.indexOf(QStringLiteral("7dx06_lambda_voltage")))==840);
     CHECK(qIsNaN(ordinaryReplay.numbers.at(genericKeys.indexOf(QStringLiteral("na_dtc2_fault_bits")))));
+    CHECK(ordinaryReplay.numbers.at(genericKeys.indexOf(QStringLiteral("na_dtc0_fault_bits")))==3);
+    CHECK(ordinaryReplay.numbers.at(genericKeys.indexOf(QStringLiteral("na_dtc1_fault_bits")))==0xA2);
+    CHECK(ordinaryReplay.numbers.at(genericKeys.indexOf(QStringLiteral("na_dtc1_unknown_bits")))==4);
     for(const QString &key:k)if(key.startsWith(QStringLiteral("na_")))CHECK(!label(key).isEmpty());
     CHECK(label(QStringLiteral("na_tps_ref4_tps_value")).contains(QStringLiteral("TPS")));
     // A localized label already containing its unit must not duplicate it.

@@ -179,19 +179,24 @@ inline DtcDefinition definition(const Profile *p, Group g) {
     default: return {0,0,true};
     }
 }
+// Common ordinary-frame masks from the historical reader and shared 1.x reference.
+// A positive common bit is usable without a catalogue; the other bits remain raw.
+inline unsigned ordinaryFaultMask(Group g) {
+    return g==Group::Dtc0?0x03u:g==Group::Dtc1?0xA2u:0u;
+}
 inline Circuit circuit(const Profile *p, Group g, unsigned mask) {
-    if (!p) return Circuit::UnidentifiedIndicator;
+    if (!p && !(ordinaryFaultMask(g)&mask)) return Circuit::UnidentifiedIndicator;
     switch(g) {
     case Group::Dtc0:
         if(mask==1) return Circuit::CoolantSensor;
         if(mask==2) return Circuit::IntakeSensor;
-        if(mask==0x20 && p->fuelTemperature) return Circuit::FuelTemperatureSensor;
+        if(mask==0x20 && p && p->fuelTemperature) return Circuit::FuelTemperatureSensor;
         break;
     case Group::Dtc1:
         switch(mask) {
         case 2: return Circuit::FuelPump;
-        case 4: return p->dtc1Bit04;
-        case 8: return p->dtc1Bit08;
+        case 4: return p?p->dtc1Bit04:Circuit::UnidentifiedIndicator;
+        case 8: return p?p->dtc1Bit08:Circuit::UnidentifiedIndicator;
         case 0x10: return Circuit::Canister;
         case 0x20: return Circuit::MapSensor;
         case 0x80: return Circuit::ThrottlePot;
@@ -199,7 +204,7 @@ inline Circuit circuit(const Profile *p, Group g, unsigned mask) {
         }
         break;
     case Group::Dtc2:
-        if(mask==4) return p->dtc2Bit04;
+        if(mask==4) return p?p->dtc2Bit04:Circuit::UnidentifiedIndicator;
         if(mask==0x10) return Circuit::EngineSync;
         if(mask==0x40) return Circuit::ThrottleSwitch;
         break;
@@ -218,7 +223,11 @@ struct DtcResult {
 inline DtcResult decodeDtcByte(const Profile *p,Group g,std::uint8_t r) {
     if(static_cast<unsigned>(g)>static_cast<unsigned>(Group::Indirect7D10))
         return {Availability::Missing,0,0,0,0};
-    if(!p)return {Availability::Unverified,r,0,0,r};
+    if(!p){
+        const unsigned common=ordinaryFaultMask(g);
+        return {Availability::Unverified,r,static_cast<std::uint8_t>(r&common),0,
+            static_cast<std::uint8_t>(r&~common)};
+    }
     const auto d=definition(p,g);
     if (d.constant) return {r==255?Availability::NotUsed:Availability::Unverified,
         r,0,0,static_cast<std::uint8_t>(r==255?0:r)};
@@ -243,8 +252,6 @@ inline DtcResult decodeDtc(const Profile *p,Group g,Frame a,Frame b) {
     if(!f.bytes||f.size<=offset||f.bytes[0]!=f.size)
         return {Availability::Missing,0,0,0,0};
     const std::uint8_t r=f.bytes[offset];
-    if(!p)
-        return {Availability::Unverified,r,0,0,r};
     return decodeDtcByte(p,g,r);
 }
 } // namespace Mems16Na

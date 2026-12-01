@@ -101,7 +101,7 @@ inline std::vector<Field> fields(const SessionEvidence& s,const std::string& tim
         out.push_back({prefix+"_raw",received?number(d.raw):""});
         out.push_back({prefix+"_availability",availability(d.availability)});
         // Unused or invalid groups cannot assert a zero fault count.
-        out.push_back({prefix+"_fault_bits",d.availability==Availability::Available?number(d.faultBits):""});
+        out.push_back({prefix+"_fault_bits",(d.availability==Availability::Available||d.faultBits)?number(d.faultBits):""});
         out.push_back({prefix+"_state_bits",d.availability==Availability::Available?number(d.stateBits):""});
         out.push_back({prefix+"_unknown_bits",received&&d.availability!=Availability::NotUsed?number(d.unknownBits):""});
     }

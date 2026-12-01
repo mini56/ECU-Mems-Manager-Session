@@ -178,13 +178,13 @@ inline Row rowFromRecordedComplete(const SessionEvidence &s,const QString &times
                 availabilityIndex=i;
         if(availabilityIndex<0)continue;
         const QString recorded=stored.at(availabilityIndex);
-        if(recorded!=QStringLiteral("available")&&recorded!=QStringLiteral("not_used"))continue;
-        const auto d=decodeDtcByte(s.identifiedProfile(),dtcGroup(group),static_cast<std::uint8_t>(v));
+        if(recorded!=QStringLiteral("available")&&recorded!=QStringLiteral("not_used")&&recorded!=QStringLiteral("unverified"))continue;
+        const auto d=decodeDtcByte(recorded==QStringLiteral("unverified")?nullptr:s.identifiedProfile(),dtcGroup(group),static_cast<std::uint8_t>(v));
         if(QString::fromLatin1(LogV2::availability(d.availability))!=recorded)continue;
         for(auto &field:fields){
             const auto key=QString::fromStdString(field.name);
             if(key==stem+QStringLiteral("_availability"))field.value=LogV2::availability(d.availability);
-            else if(key==stem+QStringLiteral("_fault_bits")&&d.availability==Availability::Available)
+            else if(key==stem+QStringLiteral("_fault_bits")&&(d.availability==Availability::Available||d.faultBits))
                 field.value=LogV2::number(d.faultBits);
             else if(key==stem+QStringLiteral("_state_bits")&&d.availability==Availability::Available)
                 field.value=LogV2::number(d.stateBits);

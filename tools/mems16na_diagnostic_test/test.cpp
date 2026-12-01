@@ -120,6 +120,12 @@ int main(int argc,char **argv) {
     CHECK(!ordinary.values.contains(QStringLiteral("na_dtc2_fault")));
     CHECK(!ordinary.values.contains(QStringLiteral("coolant_c")));
     CHECK(!ordinary.values.contains(QStringLiteral("injection_time_us")));
+    auto commonData=d;commonData.dtc0=3;commonData.dtc1=0xA6;
+    ExpertObservation commonObs;commonObs.timestampMs=1003;
+    IaMemsNa::appendOrdinaryReceivedEvidence(commonObs,SessionEvidence{},commonData);
+    CHECK(commonObs.values.value(QStringLiteral("na_dtc0_fault"))==3);
+    CHECK(commonObs.values.value(QStringLiteral("na_dtc1_fault"))==0xA2);
+    CHECK(commonObs.values.value(QStringLiteral("na_dtc1_unknown"))==4);
     CHECK(IaMemsNa::dtcAnswer(4,na,false).contains(I18n::text(29001)));
     CHECK(IaMemsNa::dtcAnswer(2,na,false).contains(I18n::text(29019)));
     CHECK(IaMemsNa::requestedDtc(QStringLiteral("DTC 4"))==4);

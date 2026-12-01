@@ -1037,8 +1037,9 @@ void updateDtcGroupErrors(QMainWindow *window,bool connected,const Mems16Na::Ses
                 known=fault||(d.status==MemsExtendedDtc::Status::Decoded&&!d.indicators)||d.status==MemsExtendedDtc::Status::NotUsed;
                 detail=MemsExtendedDtc::text(evidence,int(group),rawLegacy[group]);
             }else if(raw>=0){
-                detail=I18n::text(29002);
-                if(group==0&&evidence->coolantFaultMappingQualified()&&(raw&1))fault=known=true;
+                const auto d=Mems16Na::decodeDtcByte(nullptr,g,static_cast<std::uint8_t>(raw));
+                detail=Mems16Na::dtcText(nullptr,g,d);
+                fault=d.faultBits!=0;known=fault;
             }
             // Reuse the complete legacy path's existing individual fault masks.
             if(!evidence->identifiedProfile()&&group<3&&legacy[group]>=0){

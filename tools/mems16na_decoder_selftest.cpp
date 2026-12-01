@@ -127,6 +127,13 @@ int main() {
     }
     b[14]=0; CHECK(decodeDtc(p,Group::Dtc3,A,B).availability==Availability::Unverified);
     CHECK(!decodeDtc(nullptr,Group::Dtc1,A,B).noFault());
+    const auto common0=decodeDtcByte(nullptr,Group::Dtc0,0x23);
+    const auto common1=decodeDtcByte(nullptr,Group::Dtc1,0xA6);
+    CHECK(common0.availability==Availability::Unverified&&common0.faultBits==3&&common0.unknownBits==0x20&&!common0.noFault());
+    CHECK(common1.faultBits==0xA2&&common1.unknownBits==4&&!common1.noFault());
+    CHECK(circuit(nullptr,Group::Dtc0,1)==Circuit::CoolantSensor&&circuit(nullptr,Group::Dtc1,0x80)==Circuit::ThrottlePot);
+    CHECK(!decodeDtcByte(nullptr,Group::Dtc0,0).noFault());
+    a[13]=3;CHECK(decodeDtc(nullptr,Group::Dtc0,A,B).faultBits==3);
     CHECK(decodeDtc(p,Group::Dtc2,A,{b,14}).availability==Availability::Missing);
     auto repeated=byFirmware("EKDMF008"); CHECK(repeated && repeated->repeatedThrottleReference);
     for(unsigned i=0;i<4;++i) {b[23+2*i]=0x1B;b[24+2*i]=0;}
