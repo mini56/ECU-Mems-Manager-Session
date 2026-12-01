@@ -536,6 +536,18 @@ void SummaryTab::updateData(mems_data *data,const Mems16Na::SessionEvidence *na)
     setValue(m_rowDtc2,raw,interpreted?MemsExtendedDtc::diagnosticDtc2Text(na,data->dtc2):QStringLiteral("--"));
   }
   if(na&&Mems220::profile19(*na))apply220Presentation(*na);
+  // Retain reference descriptions independently of numeric decoding.
+  bool titlesChanged=false;
+  for(int i=0;i<m_rowCount;++i){
+    auto *table=i/m_rowsPerTable==0?m_table0:i/m_rowsPerTable==1?m_table1:m_table2;
+    auto *label=table->item(i%m_rowsPerTable,0);
+    const QString title=label->data(Qt::UserRole+32).toString();
+    if(title.isEmpty())continue;
+    if(label->text()!=title){label->setText(title);titlesChanged=true;}
+    const QString help=label->data(Qt::UserRole+31).toString();
+    if(!help.isEmpty())setTooltip(i,help);
+  }
+  if(titlesChanged)for(QTableWidget *table:{m_table0,m_table1,m_table2})sizeSummaryTable(table);
 }
 
 
@@ -770,7 +782,7 @@ void SummaryTab::showNaDocumentation(bool retainPresentation)
   for(int i=0;i<m_rowCount;++i){
     auto *table=i/m_rowsPerTable==0?m_table0:i/m_rowsPerTable==1?m_table1:m_table2;
     auto *item=table->item(i%m_rowsPerTable,0);
-    if(item)item->setData(Qt::UserRole+31,item->toolTip());
+    if(item){item->setData(Qt::UserRole+31,item->toolTip());item->setData(Qt::UserRole+32,item->text());}
   }
 }
 
