@@ -111,7 +111,7 @@ SummaryTab::SummaryTab(QWidget *parent) : QWidget(parent)
   m_rowFuelTemp              = addRow(I18n::text(6607) /* EN: Fuel temperature (°C) */);
   m_rowMapKpa                = addRow(I18n::text(6608) /* EN: Manifold pressure (kPa) */);
   m_rowBatteryVoltage        = addRow(I18n::text(6609) /* EN: Battery voltage (V) */);
-  m_rowThrottlePot           = addRow(I18n::text(6610) /* EN: Throttle position (%) */);
+  m_rowThrottlePot           = addRow(I18n::text(29027));
   m_rowIdleSwitch            = addRow(I18n::text(6611) /* EN: Idle switch */);
   m_rowUk1                   = addRow(I18n::text(6612) /* EN: Undocumented 1 */);
   m_rowParkNeutralSwitch     = addRow(I18n::text(6613) /* EN: Park/neutral switch */);
@@ -119,7 +119,7 @@ SummaryTab::SummaryTab(QWidget *parent) : QWidget(parent)
   m_rowIdleSetPoint          = addRow(I18n::text(6615) /* EN: Idle set point */);
   m_rowIdleHot               = addRow(I18n::text(6616) /* EN: Hot idle */);
   m_rowUk2                   = addRow(I18n::text(6617) /* EN: Undocumented 2 */);
-  m_rowIacPosition           = addRow(I18n::text(6618) /* EN: Stepper motor position (%) */);
+  m_rowIacPosition           = addRow(I18n::text(6618).replace(QStringLiteral("%"),I18n::text(29065)));
   m_rowIdleError             = addRow(I18n::text(6619) /* EN: Idle error */);
   m_rowIgnitionAdvanceOffset = addRow(I18n::text(6620) /* EN: Ignition advance offset */);
   m_rowIgnitionAdvance       = addRow(I18n::text(6621) /* EN: Ignition advance (°) */);
@@ -458,7 +458,7 @@ void SummaryTab::updateData(mems_data *data,const Mems16Na::SessionEvidence *na)
 
   setValue(m_rowLambdaDutycycle,
            QString::number(data->lambda_sensor_dutycycle),
-           QString::number(data->lambda_sensor_dutycycle) + " %");
+           data->lambda_sensor_dutycycle<=100?QString::number(data->lambda_sensor_dutycycle)+QStringLiteral(" %"):QStringLiteral("--"));
 
   setValue(m_rowLambdaStatus,
            QString::number(data->lambda_sensor_status),
@@ -503,7 +503,7 @@ void SummaryTab::updateData(mems_data *data,const Mems16Na::SessionEvidence *na)
 
   setValue(m_rowIdleErrorHotCorrected,
            QString::number(raw7d1415),
-           QString::number(idleErrorHotCorrected));
+           QString::number(idleErrorHotCorrected)+QStringLiteral(" RPM"));
 
   setValue(m_rowUk10,
            QString::number(raw7d1415),

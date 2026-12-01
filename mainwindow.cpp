@@ -2108,6 +2108,7 @@ void MainWindow::onDataReady()
  m_ui->r_7D_06->setText(QString::number(data->lambda_voltage * 5) + " mV" );
  m_ui->m_7D_07->setText(QString::number(data->lambda_sensor_frequency));
  m_ui->m_7D_08->setText(QString::number(data->lambda_sensor_dutycycle));
+ if(auto *out=m_naExtraValues.value(m_ui->m_7D_08,nullptr))out->setText(data->lambda_sensor_dutycycle<=100?QString::number(data->lambda_sensor_dutycycle)+QStringLiteral(" %"):QStringLiteral("--"));
  m_ui->m_7D_09->setText(QString::number(data->lambda_sensor_status));
  if ((data->lambda_sensor_status)!= 1)
     {m_ui->r_7D_09->setText(I18n::text(7023) /* EN: SENSOR FAULT */);}
@@ -2202,7 +2203,7 @@ void MainWindow::onDataReady()
     else
     {m_ui->r_80_0E->setText(I18n::text(7045) /* EN: no fault */);}  
  m_ui->m_80_0F->setText(QString::number(data->idle_set_point));
- // The raw byte is available above; its physical scaling is not universal.
+ if(auto *out=m_naExtraValues.value(m_ui->m_80_0F,nullptr))out->setText(QString::number(data->idle_set_point)+QStringLiteral(" RPM"));
  m_ui->m_80_10->setText(QString::number(data->idle_hot));
  m_ui->r_80_10->setText(injectionProfile&&Mems217::present(frame80,16)?QString::number(frame80.bytes[16])+QStringLiteral(" ")+I18n::text(29065):QString::number(data->idle_hot - 35)+QStringLiteral(" ")+I18n::text(29065));
  m_ui->m_80_11->setText(QString::number(data->uk2));
