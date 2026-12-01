@@ -16,12 +16,15 @@ inline ExpertObservation observation(const Mems16Na::SessionEvidence &na,
     using namespace Mems16Na;
     ExpertObservation out;
     out.timestampMs=timestamp;
-    if(!na.ready())return out;
+    if(!na.rawPairValid())return out;
     const auto m=na.measurements();
     auto &v=out.values;
     auto insert=[&](const char *key,const Value &value) {
+        const QString name=QString::fromLatin1(key);
+        if(value.availability!=Availability::Missing)
+            v.insert(name+QStringLiteral("_raw"),value.raw);
         if(value.availability==Availability::Available)
-            v.insert(QString::fromLatin1(key),value.calculated);
+            v.insert(name,value.calculated);
     };
     // Independent measurements retained in the Diagnostic page.
     v.insert(QStringLiteral("rpm"),data.engine_rpm);
@@ -44,8 +47,10 @@ inline ExpertObservation observation(const Mems16Na::SessionEvidence &na,
     insert("idle_error_rpm",m.idleError);insert("learn_count",m.learnCount);
     insert("throttle_angle_deg",m.throttleAngle);insert("lambda_mv",m.lambdaMv);
     insert("lambda_fault_active",m.lambdaFault);insert("closed_loop",m.closedLoop);
-    for(int i=0;i<4;++i)if(m.throttleReference[i].availability==Availability::Available)
-        v.insert(QStringLiteral("tps_ref%1_tps").arg(i+1),m.throttleReference[i].calculated);
+    for(int i=0;i<4;++i){
+        const QByteArray key=QStringLiteral("tps_ref%1_tps").arg(i+1).toLatin1();
+        insert(key.constData(),m.throttleReference[i]);
+    }
     const Group groups[]={Group::Dtc0,Group::Dtc1,Group::Dtc2,Group::Dtc3,Group::Dtc4,Group::Dtc5,Group::Indirect7D10};
     for(int i=0;i<7;++i){
         const auto d=na.dtc(groups[i]);

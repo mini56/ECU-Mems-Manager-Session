@@ -533,7 +533,7 @@ void IaMemsService::setNaDiagnostic(const Mems16Na::SessionEvidence &na,const me
         context.firmware=QString::fromLatin1(profile->firmware);
         setContext(context);
     }
-    if(!na.ready())return;
+    if(!na.rawPairValid())return;
     const auto sample=IaMemsNa::observation(na,data,QDateTime::currentMSecsSinceEpoch());
     m_naHistory.append(sample);
     if(m_naHistory.size()>kMaximumSamples)m_naHistory.removeFirst();
@@ -556,7 +556,7 @@ QString IaMemsService::naAnswer(const QString &question) const
         return QString();
     }
     const qint64 age=m_naHistory.isEmpty()? -1:QDateTime::currentMSecsSinceEpoch()-m_naHistory.constLast().timestampMs;
-    const bool fresh=m_naEvidence.ready()&&age>=0&&age<=3000;
+    const bool fresh=m_naEvidence.rawPairValid()&&age>=0&&age<=3000;
     const QString t=IaResponseLogic::normalize(question);
     if(dtc>=0){
         if(fresh)return IaMemsNa::dtcAnswer(dtc,m_naEvidence,false);

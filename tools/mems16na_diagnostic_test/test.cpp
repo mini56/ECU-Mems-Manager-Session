@@ -76,6 +76,21 @@ int main(int argc,char **argv) {
     CHECK(!ai.values.contains(QStringLiteral("idle_error_hot_corrected")));
     CHECK(!ai.values.contains(QStringLiteral("ambient_c")));
     CHECK(!ai.values.contains(QStringLiteral("fuel_c")));
+    // Valid extended frame of a known identity: preserve raw values and
+    // independent channels without claiming the exact NA layout is verified.
+    auto extended=na;
+    auto frameA=na.extended80(),frameB=na.extended7d();
+    frameA.push_back(0);frameA[0]=static_cast<std::uint8_t>(frameA.size());
+    frameB.push_back(0);frameB[0]=static_cast<std::uint8_t>(frameB.size());
+    CHECK(extended.observeRawPair(frameA.data(),frameA.size(),frameB.data(),frameB.size()));
+    CHECK(extended.rawPairValid()&&!extended.ready());
+    const auto extendedAi=IaMemsNa::observation(extended,d,1001);
+    CHECK(extendedAi.values.contains(QStringLiteral("rpm")));
+    CHECK(extendedAi.values.contains(QStringLiteral("idle_error_rpm_raw")));
+    CHECK(!extendedAi.values.contains(QStringLiteral("idle_error_rpm")));
+    CHECK(extendedAi.values.contains(QStringLiteral("na_dtc2_raw")));
+    extended.discardPair();
+    CHECK(!extended.rawPairValid()&&IaMemsNa::observation(extended,d,1002).values.isEmpty());
     CHECK(IaMemsNa::dtcAnswer(4,na,false).contains(I18n::text(29001)));
     CHECK(IaMemsNa::dtcAnswer(2,na,false).contains(I18n::text(29019)));
     CHECK(IaMemsNa::requestedDtc(QStringLiteral("DTC 4"))==4);

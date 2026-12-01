@@ -726,7 +726,7 @@ void DiagnosticPanel::rebuildNa(const mems_data &d)
         add(name,r.availability==Availability::Missing?QString::number(receivedDtc[i]):rawDtc(r),state,
             dtcText(p,groups[i],r)+QStringLiteral("\n")+dtcHelp(p,groups[i]));
     }
-    if(!m_naEvidence.ready()) {
+    if(!m_naEvidence.rawPairValid()) {
         addPassiveChecks();addSensorObservations();
         m_score->setText(I18n::text(29052));
         m_status->setText(I18n::text(29048));
@@ -734,6 +734,9 @@ void DiagnosticPanel::rebuildNa(const mems_data &d)
         return;
     }
     const auto m=m_naEvidence.measurements();
+    // An unexpected length limits the qualified conclusions, not independent
+    // measurements already received in a complete legacy sample.
+    if(!m_naEvidence.ready())incomplete=true;
     // Retain the existing independent consistency checks. No threshold from
     // the old dimensionless correction or the old idle-error formula is reused.
     const double battery=d.battery_voltage/10.0;

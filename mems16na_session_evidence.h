@@ -162,8 +162,14 @@ public:
         return true;
     }
     std::int64_t rawPairReceivedAt() const {return rawPairReceivedAt_;}
+    // Transport validity is independent of the catalogue and exact profile size.
+    bool rawPairValid() const {
+        return extended80_.size()>=15 && extended80_.size()<=255 &&
+               extended7d_.size()>=14 && extended7d_.size()<=255 &&
+               extended80_[0]==extended80_.size() && extended7d_[0]==extended7d_.size();
+    }
     bool partialPair() const {
-        return !extended80_.empty() && !extended7d_.empty() &&
+        return rawPairValid() &&
             (extended80_.size()<a_.size() || extended7d_.size()<b_.size());
     }
     const std::array<std::uint8_t,4>& identity() const { return identity_; }
