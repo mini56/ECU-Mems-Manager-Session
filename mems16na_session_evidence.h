@@ -37,6 +37,16 @@ public:
         if(extended80_.size()<=13||extended80_[0]!=extended80_.size()||extended80_[13]!=dllDtc0)return;
         recordCoolantFault((extended80_[13]&1)!=0,timeMs);
     }
+    // The full decoded sample is itself a receipt; a supplementary trace
+    // must not be required to record the historical raw DTC0 bit.
+    void observeCompleteCoolantFault(unsigned dllDtc0,std::int64_t timeMs) {
+        if(dllDtc0>255)return;
+        if(!extended80_.empty()){
+            observeOrdinaryCoolantFault(dllDtc0,timeMs);
+            return;
+        }
+        recordCoolantFault((dllDtc0&1)!=0,timeMs);
+    }
     bool coolantFaultObserved() const { return haveCoolantBaseline_; }
     bool coolantFaultAtFirstSample() const { return firstCoolantFault_; }
     std::int64_t coolantFaultSeenAt() const { return coolantFaultSeenAt_; }

@@ -806,6 +806,11 @@ void IaMemsTab::captureEcuSample()
     observation.timestampMs = QDateTime::currentMSecsSinceEpoch();
 
     observation.values.insert(QStringLiteral("rpm"), data->engine_rpm);
+    observation.values.insert(QStringLiteral("coolant_raw"),data->coolant_temp);
+    observation.values.insert(QStringLiteral("intake_raw"),data->intake_air_temp);
+    observation.values.insert(QStringLiteral("idle_switch_raw"),data->idle_switch);
+    observation.values.insert(QStringLiteral("dtc0_raw"),data->dtc0);
+    observation.values.insert(QStringLiteral("dtc1_raw"),data->dtc1);
     if(Mems219::temperatureAvailable(data->coolant_temp))
         observation.values.insert(QStringLiteral("coolant_c"), static_cast<int>(data->coolant_temp) - 55.0);
     if(Mems219::temperatureAvailable(data->intake_air_temp))
@@ -813,8 +818,8 @@ void IaMemsTab::captureEcuSample()
     observation.values.insert(QStringLiteral("map_kpa"), data->map_kpa);
     observation.values.insert(QStringLiteral("battery_v"), data->battery_voltage / 10.0);
     observation.values.insert(QStringLiteral("lambda_mv"), data->lambda_voltage * 5.0);
-    const auto shortTrim=Mems219::correctionReading(na,true);
-    const auto longTrim=Mems219::correctionReading(na,false);
+    const auto shortTrim=Mems219::correctionReading(na,true,data->short_term_fuel_trim);
+    const auto longTrim=Mems219::correctionReading(na,false,data->long_term_fuel_trim);
     observation.values.insert(QStringLiteral("short_term_trim_raw"),data->short_term_fuel_trim);
     observation.values.insert(QStringLiteral("long_term_trim_raw"),data->long_term_fuel_trim);
     if(shortTrim.kind==Mems219::CorrectionKind::Qualified)

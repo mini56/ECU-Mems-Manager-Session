@@ -512,7 +512,7 @@ void MEMSInterface::runServiceLoop()
         }
       }
 #endif
-      m_naSession.observeOrdinaryCoolantFault(nextData.dtc0,QDateTime::currentMSecsSinceEpoch());
+      m_naSession.observeCompleteCoolantFault(nextData.dtc0,QDateTime::currentMSecsSinceEpoch());
       const bool instrumentOk=serviceInstrumentTest(nextData,instrumentSampleClock.elapsed());
       if(!instrumentOk){
         {

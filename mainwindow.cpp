@@ -1816,7 +1816,7 @@ void MainWindow::onDataReady()
     if(!knownDtc2)fault2&=quint8(~0x10);
     if(d3.faults&1)fault2|=0x10;
   }
-  const unsigned extraFaults=updateAdditionalErrors(this,true,&naEvidence,fault0,fault1,receivedFault2,data->dtc0,data->dtc1,data->dtc2,data->dtc3,data->dtc4,data->dtc5);
+  const unsigned extraFaults=updateAdditionalErrors(this,true,&naEvidence,fault0,fault1,receivedFault2,data->dtc0,data->dtc1,data->dtc2,data->dtc3,data->dtc4,data->dtc5,data);
   if(!naIdentified){
     rememberNaLabel(m_ui->m_faultCode03Label);
     m_ui->m_faultCode03Label->setText(I18n::text(MemsExtendedDtc::pressurePipeLabelKey(naEvidence.firmwareName().c_str(),false)));
@@ -1942,11 +1942,12 @@ void MainWindow::onDataReady()
     (data->lambda_sensor_status)!=1);
  // 7D/1F: indicate the maximum received learning count, not a reset fault.
  const auto &learnFrame=naEvidence.extended7d();
- const bool learnKnown=(naIdentified||Mems220::profile19(naEvidence))&&MemsPartial::present(learnFrame,31);
- setPartialLamp(m_ui->m_JackCount,!learnKnown?MemsPartial::Lamp::Unknown:learnFrame[31]==255?MemsPartial::Lamp::On:MemsPartial::Lamp::Off);
+ const bool learnKnown=naIdentified||Mems220::profile19(naEvidence);
+ const unsigned learnCount=MemsPartial::present(learnFrame,31)?learnFrame[31]:data->uk1C;
+ setPartialLamp(m_ui->m_JackCount,!learnKnown?MemsPartial::Lamp::Unknown:learnCount==255?MemsPartial::Lamp::On:MemsPartial::Lamp::Off);
  if(!naIdentified&&!Mems220::profile19(naEvidence)){
    m_ui->m_JackCountLabel->setText(I18n::text(29033)+QStringLiteral(" : ")+
-     (MemsPartial::present(learnFrame,31)?I18n::text(29063).arg(learnFrame[31]):QStringLiteral("--")));
+     I18n::text(29063).arg(learnCount));
    m_ui->m_JackCountLabel->setToolTip(I18n::text(2972308));
  }
  m_ui->m_LambdaMax->setChecked(measurementValid && (data->lambda_voltage)>=200);

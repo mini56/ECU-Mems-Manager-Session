@@ -108,7 +108,13 @@ int main(int argc,char**argv){
     auto a=packet(0x80,28),b=packet(0x7D,32);
     transaction(s,0x80,a);transaction(s,0x7D,b);CHECK(s.ready());
     CHECK(s.dtc(Group::Dtc0).noFault());
-    // Production history must be based on a complete, matching pair, not a padded DLL value.
+    // A current complete decoded sample is sufficient even without a trace.
+    SessionEvidence completeOnly;
+    completeOnly.observeCompleteCoolantFault(0,100);
+    CHECK(completeOnly.coolantFaultObserved()&&!completeOnly.coolantFaultAtFirstSample());
+    completeOnly.observeCompleteCoolantFault(1,200);
+    CHECK(completeOnly.coolantFaultSeenAt()==200);
+    // Raw-only callers must still supply an actual matching frame.
     SessionEvidence liveHistory;
     transaction(liveHistory,0xD0,ident());transaction(liveHistory,0xD1,named());
     liveHistory.observeOrdinaryCoolantFault(1,100);

@@ -1043,7 +1043,7 @@ void updateDtcGroupErrors(QMainWindow *window,bool connected,const Mems16Na::Ses
                 fault=legacy[group]!=0;known=true;
             }
             // Every complete DLL field stays visible, irrespective of D1 or decoder coverage.
-            if(raw<0&&rawLegacy[group]>=0)raw=rawLegacy[group];
+            if(raw<0&&rawLegacy[group]>=0){raw=rawLegacy[group];detail=I18n::text(29063).arg(raw);}
         }
         if(auto *led=window->findChild<QLedIndicator*>(QStringLiteral("errorsDtcGroupLed%1").arg(group))){
             led->setProperty("session261Unavailable",!known);
@@ -1059,7 +1059,7 @@ void updateDtcGroupErrors(QMainWindow *window,bool connected,const Mems16Na::Ses
     }
 }
 
-void updateErrorDetails(QMainWindow *window,bool connected,const Mems16Na::SessionEvidence *s)
+void updateErrorDetails(QMainWindow *window,bool connected,const Mems16Na::SessionEvidence *s,const mems_data *received)
 {
     if(!window)return;
     if(auto *list=window->findChild<QPlainTextEdit*>(QStringLiteral("errorsStructuredFaultList"))){
@@ -1078,10 +1078,13 @@ void updateErrorDetails(QMainWindow *window,bool connected,const Mems16Na::Sessi
     if(connected&&s){
         const auto &a=s->extended80(),&b=s->extended7d();
         const auto f=s->firmwareName().c_str();
-        auto raw=[&](const std::vector<std::uint8_t> &p,unsigned offset){
-            return MemsPartial::present(p,offset)?QString::number(p[offset]):missing;
+        auto raw=[&](const std::vector<std::uint8_t> &p,unsigned offset,int fallback){
+            if(MemsPartial::present(p,offset))return QString::number(p[offset]);
+            return received&&!s->partialPair()&&fallback>=0?QString::number(fallback):missing;
         };
-        set(0,raw(b,16),MemsExtendedDtc::text(s,6));
+        const QString indirect=raw(b,16,received?received->uk7:-1);
+        set(0,indirect,s->extendedDtc(6).status==MemsExtendedDtc::Status::Missing&&indirect!=missing
+            ?I18n::text(29063).arg(indirect):MemsExtendedDtc::text(s,6));
         const auto d3=s->extendedDtc(3),d4=s->extendedDtc(4);
         if(MemsExtendedDtc::turbo(f)&&d3.status!=MemsExtendedDtc::Status::Missing&&d3.raw!=255)
             set(1,QString::number(int(bool(d3.raw&2))),MemsExtendedDtc::text(s,3));
@@ -1095,11 +1098,11 @@ void updateErrorDetails(QMainWindow *window,bool connected,const Mems16Na::Sessi
                 set(i,known?QString::number(int(fault)):missing,MemsExtendedDtc::text(s,4));
             }
         }
-        set(5,raw(a,10),I18n::text(5149)+QStringLiteral(" (80/0A)"));
-        set(6,raw(b,10),I18n::text(5040)+QStringLiteral(" (7D/0A)"));
-        set(7,raw(a,12),I18n::text(29045));
-        set(8,raw(a,11),I18n::text(29045));
-        set(9,raw(a,27),I18n::text(29045));
+        set(5,raw(a,10,received?received->idle_switch:-1),I18n::text(5149)+QStringLiteral(" (80/0A)"));
+        set(6,raw(b,10,received?received->closed_loop:-1),I18n::text(5040)+QStringLiteral(" (7D/0A)"));
+        set(7,raw(a,12,received?received->park_neutral_switch:-1),I18n::text(29045));
+        set(8,raw(a,11,received?received->uk1:-1),I18n::text(29045));
+        set(9,raw(a,27,received?received->uk5:-1),I18n::text(29045));
         if(s->identifiedProfile()){
             const auto m=s->measurements();
             using namespace Mems16Na;
@@ -1153,11 +1156,11 @@ void updateErrorStructuredFaults(QMainWindow *window,const QString &family,const
     }
 }
 
-unsigned updateAdditionalErrors(QMainWindow *window,bool connected,const Mems16Na::SessionEvidence *evidence,int legacy0,int legacy1,int legacy2,int raw0,int raw1,int raw2,int raw3,int raw4,int raw5)
+unsigned updateAdditionalErrors(QMainWindow *window,bool connected,const Mems16Na::SessionEvidence *evidence,int legacy0,int legacy1,int legacy2,int raw0,int raw1,int raw2,int raw3,int raw4,int raw5,const mems_data *received)
 {
     if(!window)return 0;
     updateDtcGroupErrors(window,connected,evidence,legacy0,legacy1,legacy2,raw0,raw1,raw2,raw3,raw4,raw5);
-    updateErrorDetails(window,connected,evidence);
+    updateErrorDetails(window,connected,evidence,received);
     const char *f=evidence?evidence->firmwareName().c_str():"";
     const auto d5=evidence?evidence->extendedDtc(5):MemsExtendedDtc::Result{MemsExtendedDtc::Status::Missing,0,0,0,0};
     const auto d3=evidence?evidence->extendedDtc(3):MemsExtendedDtc::Result{MemsExtendedDtc::Status::Missing,0,0,0,0};
