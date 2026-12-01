@@ -223,6 +223,11 @@ public:
                !(m_tabs->currentWidget()==m_analysis&&m_analysis->injectionLiveSelected()))return;
             m_window->setProperty("lastInjectionMs",QVariant());
             m_dashboard->appendRawSample(baseRaw,transientRaw,stateRaw,transientRawReceived,stateReceived,rpmKnown);
+            // Retain actual raw RAM samples in the existing analysis channels.
+            // Unknown calculation/engine state is a gap, never a fabricated
+            // zero injection time or a claimed transient state.
+            m_analysis->appendInjectionSample(qQNaN(),qQNaN(),qQNaN(),
+                baseRaw,transientRaw,false,transientRawReceived,false);
         });
         QObject::connect(m_mems,&MEMSInterface::protocolResponse,m_window,[this](quint8 command,const QByteArray &response){
             if(command==quint8(0xD1)){

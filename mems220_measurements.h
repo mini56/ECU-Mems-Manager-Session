@@ -18,7 +18,7 @@ struct Measurements {
 };
 inline bool hasReceivedFields(const Mems16Na::SessionEvidence &s,const mems_data *complete=nullptr){
     return Mems217::present(Mems217::frame80(s),11)||Mems217::present(Mems217::frame7d(s),1)||
-        (complete&&!s.partialPair()&&profile19(s));
+        (complete&&!s.partialPair());
 }
 inline Measurements decode(const Mems16Na::SessionEvidence &s,const mems_data *complete=nullptr){
     using namespace Mems16Na;

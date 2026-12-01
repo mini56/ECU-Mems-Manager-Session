@@ -45,6 +45,17 @@ int main(){
     complete.uk11=complete.uk13=complete.uk15=complete.uk1A=42;
     complete.uk12=complete.uk14=complete.uk16=complete.uk1B=128;
     assert(Mems220::hasReceivedFields(s,&complete));
+    SessionEvidence anonymous;
+    assert(Mems220::hasReceivedFields(anonymous,&complete));
+    const auto anonymousComplete=Mems220::decode(anonymous,&complete);
+    assert(!anonymousComplete.profile&&anonymousComplete.hotPosition.raw==32);
+    assert(anonymousComplete.hotPosition.availability==Availability::Unverified);
+    assert(anonymousComplete.learnCount.raw==7&&anonymousComplete.idleError.raw==32767);
+    assert(anonymousComplete.fanRequest.availability==Availability::Missing);
+    assert(!Mems220::hasReceivedFields(anonymous));
+    complete.uk1C=0;
+    assert(Mems220::decode(anonymous,&complete).learnCount.raw==0);
+    complete.uk1C=7;
     m=Mems220::decode(s,&complete);
     assert(m.profile&&!m.pair&&m.idleError.calculated==-1&&m.idleCorrection.calculated==-50);
     assert(m.throttleReference.calculated==42.5&&m.learnCount.calculated==7);
