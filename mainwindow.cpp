@@ -1288,7 +1288,8 @@ static void completeRawCalculatedRows(QGridLayout *grid,QHash<QLabel*,QLabel*> &
     const QString value=result->text().trimmed();
     raw->setText(absent?QStringLiteral("--"):received);
     result->setToolTip(absent?QString():value);
-    result->setText(absent?QStringLiteral("--"):Mems16Na::measurementCellText(value));
+    result->setText(absent?QStringLiteral("--"):
+      haveFrame&&validOffset?Mems16Na::receivedResult(received,value):Mems16Na::measurementCellText(value));
     result->show();
   }
 }
@@ -1579,13 +1580,12 @@ void MainWindow::onDataReady()
     setPartialLamp(m_ui->m_LambdaMax,MemsPartial::lamp(b,6,200));
     setPartialLamp(m_ui->m_LambdaMin,MemsPartial::zeroLamp(b,6));
     setPartialLamp(m_ui->m_IACMin,MemsPartial::zeroLamp(a,18));
-    if((naEvidence.identifiedProfile()||Mems220::profile19(naEvidence))&&MemsPartial::present(b,31)){
-      setPartialLamp(m_ui->m_JackCount,b[31]==255?Lamp::On:Lamp::Off);
-      m_ui->m_JackCountLabel->setText(I18n::text(29033)+QStringLiteral(" : ")+QString::number(b[31]));
-    }else{
-      setPartialLamp(m_ui->m_JackCount,Lamp::Unknown);
-      if(MemsPartial::present(b,31))m_ui->m_JackCountLabel->setText(QStringLiteral("7D/1F : ")+QString::number(b[31]));
-    }
+    const bool learnReceived=MemsPartial::present(b,31);
+    const bool learnQualified=naEvidence.identifiedProfile()||Mems220::profile19(naEvidence);
+    setPartialLamp(m_ui->m_JackCount,!learnReceived||!learnQualified?Lamp::Unknown:b[31]==255?Lamp::On:Lamp::Off);
+    m_ui->m_JackCountLabel->setText(I18n::text(29033)+QStringLiteral(" : ")+
+        (learnReceived?(learnQualified?QString::number(b[31]):I18n::text(29063).arg(b[31])):QStringLiteral("--")));
+    m_ui->m_JackCountLabel->setToolTip(I18n::text(2972308));
     if(MemsPartial::lamp(b,6,200)==Lamp::On)emit LambdaMaxOnce();
     if(MemsPartial::zeroLamp(b,6)==Lamp::On)emit LambdaMinOnce();
     if(MemsPartial::recordedIacMinimum(a,naEvidence.identifiedProfile()!=nullptr))emit IACMinOnce();
@@ -1924,7 +1924,8 @@ void MainWindow::onDataReady()
  const bool learnKnown=(naIdentified||Mems220::profile19(naEvidence))&&MemsPartial::present(learnFrame,31);
  setPartialLamp(m_ui->m_JackCount,!learnKnown?MemsPartial::Lamp::Unknown:learnFrame[31]==255?MemsPartial::Lamp::On:MemsPartial::Lamp::Off);
  if(!naIdentified&&!Mems220::profile19(naEvidence)){
-   m_ui->m_JackCountLabel->setText(QStringLiteral("7D/1F : ")+(MemsPartial::present(learnFrame,31)?QString::number(learnFrame[31]):QStringLiteral("--")));
+   m_ui->m_JackCountLabel->setText(I18n::text(29033)+QStringLiteral(" : ")+
+     (MemsPartial::present(learnFrame,31)?I18n::text(29063).arg(learnFrame[31]):QStringLiteral("--")));
    m_ui->m_JackCountLabel->setToolTip(I18n::text(2972308));
  }
  m_ui->m_LambdaMax->setChecked(measurementValid && (data->lambda_voltage)>=200);
@@ -2255,11 +2256,11 @@ void MainWindow::onDataReady()
  m_ui->m_80_1B->setText(QString::number(data->uk5));
 
   if(naIdentified)showNaPages(naEvidence);
-  else if(Mems220::profile19(naEvidence)){
+  else if(Mems220::hasReceivedFields(naEvidence)){
     const auto m=Mems220::decode(naEvidence);
     using namespace Mems16Na;
     rememberNaLabel(m_ui->m_JackCountLabel);
-    m_ui->m_JackCountLabel->setText(I18n::text(29033)+QStringLiteral(" : ")+Mems220::count(m));
+    m_ui->m_JackCountLabel->setText(I18n::text(29033)+QStringLiteral(" : ")+Mems220::displayed(m.learnCount,Mems220::count(m)));
     m_ui->m_JackCountLabel->setToolTip(I18n::text(2972308));
     auto extra=[&](QLabel *raw,QGridLayout *grid)->QLabel*{
       if(m_naExtraValues.contains(raw)){auto *label=m_naExtraValues.value(raw);label->show();return label;}
@@ -2273,8 +2274,10 @@ void MainWindow::onDataReady()
     auto field=[&](QLabel *name,QLabel *raw,QLabel *out,int title,const Value &v,const QString &value,int help){
       rememberNaLabel(name);name->setText(I18n::text(title));name->setToolTip(I18n::text(help));
       name->setProperty("sessionRawStaticHelp",I18n::text(help));
-      if(v.availability!=Availability::Missing)raw->setText(rawText(v));
-      if(out)out->setText(value);
+      if(v.availability!=Availability::Missing){
+        raw->setText(rawText(v));
+        if(out)out->setText(Mems220::displayed(v,value));
+      }
     };
     field(m_ui->label_80x0B,m_ui->m_80_0B,m_ui->r_80_0B,2972301,m.dn,Mems220::inputState(m.dn),2972307);
     field(m_ui->label_80x0C,m_ui->m_80_0C,m_ui->r_80_0C,2972302,m.ac,Mems220::inputState(m.ac),2972307);
@@ -2295,10 +2298,12 @@ void MainWindow::onDataReady()
       names[i]->setText(i==0?I18n::text(2972001):I18n::text(2972002).arg(i+1));
       lowNames[i]->setText(names[i]->text()+QStringLiteral(" (LSB)"));
       names[i]->setToolTip(I18n::text(2972004));lowNames[i]->setToolTip(I18n::text(2972004));
-      raws[i]->setText(m.pair?QString::number(b.bytes[23+2*i]):QStringLiteral("--"));
-      lows[i]->setText(m.pair?QString::number(b.bytes[24+2*i]):QStringLiteral("--"));
-      if(auto *out=extra(lows[i],m_ui->HF_table))out->setText(i==0?Mems220::reference(m)+QStringLiteral(" (LSB)"):I18n::text(29002));
-      if(auto *out=extra(raws[i],m_ui->HF_table))out->setText(i==0?Mems220::reference(m):QStringLiteral("--"));
+      const unsigned hi=23+2*i,lo=hi+1;
+      if(Mems217::present(b,hi))raws[i]->setText(QString::number(b.bytes[hi]));
+      if(Mems217::present(b,lo))lows[i]->setText(QString::number(b.bytes[lo]));
+      const QString converted=m.throttleReference.availability==Availability::Available?Mems220::reference(m):QStringLiteral("--");
+      if(auto *out=extra(lows[i],m_ui->HF_table))out->setText(converted);
+      if(auto *out=extra(raws[i],m_ui->HF_table))out->setText(converted);
     }
     field(m_ui->label_0x1F,m_ui->m_7D_1F,extra(m_ui->m_7D_1F,m_ui->HF_table),29033,m.learnCount,Mems220::count(m),29054);
   }

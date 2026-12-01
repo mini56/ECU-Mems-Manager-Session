@@ -60,7 +60,9 @@ struct Observation {
         mv=unsigned(b.bytes[6])*5;
         closedLoop=lambdaStateQualified&&b.bytes[10]!=0;
         lambdaFault=lambdaStateQualified&&b.bytes[9]==0;
-        if(!lambdaStateQualified||lambdaFault||!closedLoop){crossings=0;side=0;lambdaObserved=false;return;}
+        // Count actual voltage transitions for every received ordinary sample.
+        // Qualification controls only the diagnostic conclusion, not observation.
+        if(lambdaStateQualified&&(lambdaFault||!closedLoop)){crossings=0;side=0;lambdaObserved=false;return;}
         // Deliberately conservative observation bands, not a Rover pass/fail spec.
         const int next=mv<=300?-1:mv>=600?1:0;
         if(next){if(side&&side!=next&&crossings<1000000)++crossings;side=next;}

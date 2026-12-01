@@ -16,6 +16,9 @@ struct Measurements {
         dn=Mems16Na::missing(), ac=Mems16Na::missing(), ignition80=Mems16Na::missing(),
         ignition7d=Mems16Na::missing(), fanRequest=Mems16Na::missing();
 };
+inline bool hasReceivedFields(const Mems16Na::SessionEvidence &s){
+    return Mems217::present(Mems217::frame80(s),11)||Mems217::present(Mems217::frame7d(s),1);
+}
 inline Measurements decode(const Mems16Na::SessionEvidence &s){
     using namespace Mems16Na;
     Measurements m;
@@ -31,27 +34,31 @@ inline Measurements decode(const Mems16Na::SessionEvidence &s){
     m.throttleReference=raw(b,23,true);m.learnCount=raw(b,31,false);
     m.dn=raw(a,11,false);m.ac=raw(a,12,false);m.ignition80=raw(a,27,false);
     m.ignition7d=raw(b,1,false);m.fanRequest=raw(b,32,false);
+    // The profile establishes a physical mapping, not permission to read.
+    // Qualify each present field independently, including shorter replies.
     if(!m.profile)return m;
-    if(!valid(a,28)||!valid(b,33))return m;
-    m.pair=true;
-    m.hotPosition=available(a.bytes[16],a.bytes[16]);
-    m.learnVoltage=available(a.bytes[17],a.bytes[17]*0.1);
-    m.idleCorrection=available(b.bytes[19],Mems217::idleRpm(b.bytes[19]));
-    const unsigned error=word(b,20);
-    m.idleError=available(error,int(error)-32768);
-    const unsigned ref=word(b,23);
-    bool repeated=true;
-    for(unsigned i=1;i<4;++i)repeated=repeated&&word(b,23+2*i)==ref;
-    m.throttleReference=repeated?available(ref,ref/256.0):unverified(ref);
-    m.learnCount=available(b.bytes[31],b.bytes[31]);
+    m.pair=valid(a,28)&&valid(b,33);
+    auto has=[](const Value &v){return v.availability!=Availability::Missing;};
+    if(has(m.hotPosition))m.hotPosition=available(m.hotPosition.raw,m.hotPosition.raw);
+    if(has(m.learnVoltage))m.learnVoltage=available(m.learnVoltage.raw,m.learnVoltage.raw*0.1);
+    if(has(m.idleCorrection))m.idleCorrection=available(m.idleCorrection.raw,Mems217::idleRpm(m.idleCorrection.raw));
+    if(has(m.idleError))m.idleError=available(m.idleError.raw,int(m.idleError.raw)-32768);
+    if(has(m.throttleReference)&&Mems217::present(b,30)){
+        const unsigned ref=m.throttleReference.raw;
+        bool repeated=true;
+        for(unsigned i=1;i<4;++i)repeated=repeated&&word(b,23+2*i)==ref;
+        if(repeated)m.throttleReference=available(ref,ref/256.0);
+    }
+    if(has(m.learnCount))m.learnCount=available(m.learnCount.raw,m.learnCount.raw);
     // V1.43 ch137: internal bit states, not physical switch polarity.
-    const unsigned dn=a.bytes[11],ac=a.bytes[12],i80=a.bytes[27],i7=b.bytes[1],fan=b.bytes[32];
-    m.dn=(dn==0||dn==128)?available(dn,dn!=0):unverified(dn);
-    m.ac=ac<=1?available(ac,ac==0):unverified(ac);
-    const bool coherent=(i80==1&&i7==0)||(i80==0&&i7==64);
-    m.ignition80=coherent?available(i80,i7!=0):unverified(i80);
-    m.ignition7d=coherent?available(i7,i7!=0):unverified(i7);
-    m.fanRequest=(fan==0||fan==8)?available(fan,fan!=0):unverified(fan);
+    const unsigned dn=m.dn.raw,ac=m.ac.raw,i80=m.ignition80.raw,i7=m.ignition7d.raw,fan=m.fanRequest.raw;
+    if(has(m.dn)&&(dn==0||dn==128))m.dn=available(dn,dn!=0);
+    if(has(m.ac)&&ac<=1)m.ac=available(ac,ac==0);
+    if(has(m.ignition80)&&has(m.ignition7d)&&((i80==1&&i7==0)||(i80==0&&i7==64))){
+        m.ignition80=available(i80,i7!=0);
+        m.ignition7d=available(i7,i7!=0);
+    }
+    if(has(m.fanRequest)&&(fan==0||fan==8))m.fanRequest=available(fan,fan!=0);
     return m;
 }
 }

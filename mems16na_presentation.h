@@ -118,6 +118,14 @@ inline QString measurementCellText(const QString &value) {
     }
     return value;
 }
+// A received octet remains displayable even when its physical unit is not
+// established. Keep the existing localized raw-value convention.
+inline QString receivedResult(const QString &raw,const QString &interpreted) {
+    const QString result=measurementCellText(interpreted);
+    if(result!=QStringLiteral("--"))return result;
+    bool ok=false;raw.toUInt(&ok);
+    return ok?I18n::text(29063).arg(raw):result;
+}
 inline QString rawText(const Value &v) {
     return v.availability==Availability::Missing?QStringLiteral("--"):QString::number(v.raw);
 }

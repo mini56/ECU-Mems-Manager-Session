@@ -34,7 +34,11 @@ int main(){
     assert(!Mems219::injectionAvailable(wrong)&&!Mems219::lambdaQualified(wrong));
     auto b=s.extended7d();b[29]++;s.setExtended7d(b);
     m=Mems220::decode(s);assert(m.pair&&m.throttleReference.availability==Availability::Unverified);
-    b.pop_back();s.setExtended7d(b);assert(!Mems220::decode(s).pair);
+    b.resize(14);b[0]=14;s.setExtended7d(b);
+    const auto shortSample=Mems220::decode(s);
+    assert(!shortSample.pair&&shortSample.learnVoltage.availability==Availability::Available);
+    assert(shortSample.idleError.availability==Availability::Missing);
+    assert(Mems220::hasReceivedFields(wrong));
     s.discardPair();m=Mems220::decode(s);assert(m.profile&&!m.pair&&m.idleError.availability==Availability::Missing);
     s.reset();assert(!Mems220::decode(s).profile);
     // Exact independent identity of the equivalent firmware.

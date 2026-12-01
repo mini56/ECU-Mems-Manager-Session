@@ -316,7 +316,7 @@ void SummaryTab::updateData(mems_data *data,const Mems16Na::SessionEvidence *na)
 {
   if (!data) return;
   if(!na||!MemsExtendedDtc::short13(na->firmwareName().c_str()))clear13Analogue();
-  if(!na||!Mems220::profile19(*na))clear220Presentation();
+  if(!na||na->identifiedProfile()||!Mems220::hasReceivedFields(*na))clear220Presentation();
   if (!na || !na->identifiedProfile())clearNaPresentation();
   if (m_showing2J)
   {
@@ -535,7 +535,7 @@ void SummaryTab::updateData(mems_data *data,const Mems16Na::SessionEvidence *na)
     const bool interpreted=MemsExtendedDtc::diagnosticDtc2FrameAvailable(na);
     setValue(m_rowDtc2,raw,interpreted?MemsExtendedDtc::diagnosticDtc2Text(na,data->dtc2):QStringLiteral("--"));
   }
-  if(na&&Mems220::profile19(*na))apply220Presentation(*na);
+  if(na&&!na->identifiedProfile()&&Mems220::hasReceivedFields(*na))apply220Presentation(*na);
   // Retain reference descriptions independently of numeric decoding.
   bool titlesChanged=false;
   for(int i=0;i<m_rowCount;++i){
@@ -759,7 +759,7 @@ void SummaryTab::apply220Presentation(const Mems16Na::SessionEvidence &s)
   }
   auto field=[&](int i,int title,const Value &v,const QString &value,int help){
     item(i,0)->setText(I18n::text(title));
-    setValue(i,v.availability==Availability::Missing?item(i,2)->text():rawText(v),value);
+    if(v.availability!=Availability::Missing)setValue(i,rawText(v),Mems220::displayed(v,value));
     setTooltip(i,I18n::text(help));
   };
   field(m_rowUk1,2972301,m.dn,Mems220::inputState(m.dn),2972307);
@@ -776,8 +776,14 @@ void SummaryTab::apply220Presentation(const Mems16Na::SessionEvidence &s)
   for(int j=0;j<4;++j){
     const QString label=j==0?I18n::text(2972001):I18n::text(2972002).arg(j+1);
     item(hi[j],0)->setText(label);item(lo[j],0)->setText(label+QStringLiteral(" (LSB)"));
-    setValue(hi[j],Mems217::present(b,23+2*j)?QString::number(b.bytes[23+2*j]):item(hi[j],2)->text(),j==0?Mems220::reference(m):QStringLiteral("--"));
-    setValue(lo[j],Mems217::present(b,24+2*j)?QString::number(b.bytes[24+2*j]):item(lo[j],2)->text(),QStringLiteral("--"));
+    const unsigned high=23+2*j,low=high+1;
+    const QString converted=m.throttleReference.availability==Availability::Available?Mems220::reference(m):QStringLiteral("--");
+    if(Mems217::present(b,high)){
+      const QString raw=QString::number(b.bytes[high]);setValue(hi[j],raw,Mems16Na::receivedResult(raw,converted));
+    }
+    if(Mems217::present(b,low)){
+      const QString raw=QString::number(b.bytes[low]);setValue(lo[j],raw,Mems16Na::receivedResult(raw,converted));
+    }
     setTooltip(hi[j],I18n::text(2972004));setTooltip(lo[j],I18n::text(2972004));
   }
   field(m_rowUk1C,29033,m.learnCount,Mems220::count(m),29054);
@@ -903,7 +909,7 @@ void SummaryTab::applyNaPresentation(const Mems16Na::SessionEvidence &na,bool do
   if(documentationOnly)refHelp=documentation(refHelp);
   for(int i=0;i<4;++i) {
     item(hi[i],0)->setText(I18n::text(29032).arg(i+1));
-    setValue(hi[i],!documentationOnly&&m.throttleReference[i].availability==Availability::Missing?item(hi[i],2)->text():rawText(m.throttleReference[i]),numeric(m.throttleReference[i],2,QStringLiteral(" TPS")));
+    setValue(hi[i],!documentationOnly&&m.throttleReference[i].availability==Availability::Missing?item(hi[i],2)->text():m.throttleReference[i].availability==Availability::Missing?QStringLiteral("--"):QString::number(m.throttleReference[i].raw>>8),numeric(m.throttleReference[i],2,QStringLiteral(" TPS")));
     setTooltip(hi[i],refHelp);
     // Retain the original low byte as a separate received value.
     const Value &v=m.throttleReference[i];

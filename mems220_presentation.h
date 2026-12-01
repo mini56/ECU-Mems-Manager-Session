@@ -2,6 +2,10 @@
 #include "mems220_measurements.h"
 #include "mems16na_presentation.h"
 namespace Mems220 {
+inline QString displayed(const Mems16Na::Value &v,const QString &interpreted){
+    return v.availability==Mems16Na::Availability::Unverified
+        ?Mems16Na::receivedResult(Mems16Na::rawText(v),interpreted):interpreted;
+}
 inline QString voltage(const Measurements &m){return Mems16Na::numeric(m.learnVoltage,1,QStringLiteral(" V"));}
 inline QString idleError(const Measurements &m){return Mems16Na::numeric(m.idleError,0,QStringLiteral(" RPM"));}
 inline QString reference(const Measurements &m){return Mems16Na::numeric(m.throttleReference,2,QStringLiteral(" ")+I18n::text(2972003));}

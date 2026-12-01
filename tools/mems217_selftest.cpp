@@ -57,6 +57,9 @@ int main(){
     Mems16Na::SessionEvidence anonymous;
     anonymous.setExtended80(a19);anonymous.setExtended7d(b19);o.sample(anonymous);
     assert(o.coolantValid&&o.lambdaValid&&o.mv==800&&!o.lambdaStateQualified&&!o.coolantFaultQualified);
+    b19[6]=20;anonymous.setExtended7d(b19);o.sample(anonymous);
+    b19[6]=160;anonymous.setExtended7d(b19);o.sample(anonymous);
+    assert(o.crossings>=2&&o.lambdaObserved&&!o.lambdaStateQualified);
     anonymous.discardPair();o.sample(anonymous);assert(!o.valid);
     EcuReconnectPolicy p;using O=EcuReconnectPolicy::Outcome;
     assert(p.startManual()&&p.established());assert(p.cancel());assert(p.closed()==O::None&&p.startManual());
