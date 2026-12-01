@@ -700,15 +700,15 @@ bool MEMSInterface::connectToECU()
 
         if (preferKLine)
         {
+            if (connectMems19(adapter))
+                return true;
+            if (cancelled())
+                break;
             if (connectMems2J(adapter))
                 return true;
             if (cancelled())
                 break;
             if (connectMems3(adapter))
-                return true;
-            if (cancelled())
-                break;
-            if (connectMems19(adapter))
                 return true;
             if (cancelled())
                 break;
@@ -721,15 +721,15 @@ bool MEMSInterface::connectToECU()
                 return true;
             if (cancelled())
                 break;
+            if (connectMems19(adapter))
+                return true;
+            if (cancelled())
+                break;
             if (connectMems2J(adapter))
                 return true;
             if (cancelled())
                 break;
             if (connectMems3(adapter))
-                return true;
-            if (cancelled())
-                break;
-            if (connectMems19(adapter))
                 return true;
         }
     }
