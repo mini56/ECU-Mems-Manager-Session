@@ -1032,10 +1032,10 @@ void updateDtcGroupErrors(QMainWindow *window,bool connected,const Mems16Na::Ses
                 detail=Mems16Na::dtcText(evidence->identifiedProfile(),g,d);
                 if(d.availability!=Mems16Na::Availability::Missing)raw=d.raw;
             }else if(group>=2){
-                const auto d=evidence->extendedDtc(int(group));
+                const auto d=evidence->extendedDtc(int(group),rawLegacy[group]);
                 fault=d.faults!=0;
                 known=fault||(d.status==MemsExtendedDtc::Status::Decoded&&!d.indicators)||d.status==MemsExtendedDtc::Status::NotUsed;
-                detail=MemsExtendedDtc::text(evidence,int(group));
+                detail=MemsExtendedDtc::text(evidence,int(group),rawLegacy[group]);
             }else if(raw>=0){
                 detail=I18n::text(29002);
                 if(group==0&&evidence->coolantFaultMappingQualified()&&(raw&1))fault=known=true;
@@ -1085,19 +1085,19 @@ void updateErrorDetails(QMainWindow *window,bool connected,const Mems16Na::Sessi
             return received&&!s->partialPair()&&fallback>=0?QString::number(fallback):missing;
         };
         const QString indirect=raw(b,16,received?received->uk7:-1);
-        set(0,indirect,s->extendedDtc(6).status==MemsExtendedDtc::Status::Missing&&indirect!=missing
-            ?I18n::text(29063).arg(indirect):MemsExtendedDtc::text(s,6));
-        const auto d3=s->extendedDtc(3),d4=s->extendedDtc(4);
+        set(0,indirect,MemsExtendedDtc::text(s,6,received?received->uk7:-1));
+        const auto d3=s->extendedDtc(3,received?received->dtc3:-1),
+                   d4=s->extendedDtc(4,received?received->dtc4:-1);
         if(MemsExtendedDtc::turbo(f)&&d3.status!=MemsExtendedDtc::Status::Missing&&d3.raw!=255)
-            set(1,QString::number(int(bool(d3.raw&2))),MemsExtendedDtc::text(s,3));
+            set(1,QString::number(int(bool(d3.raw&2))),MemsExtendedDtc::text(s,3,received?received->dtc3:-1));
         if(MemsExtendedDtc::da19(f)&&d4.status!=MemsExtendedDtc::Status::Missing&&d4.raw!=255)
-            set(2,QString::number(int(bool(d4.raw&0x40))),MemsExtendedDtc::text(s,4));
+            set(2,QString::number(int(bool(d4.raw&0x40))),MemsExtendedDtc::text(s,4,received?received->dtc4:-1));
         if(MemsExtendedDtc::turbo(f)&&d4.status!=MemsExtendedDtc::Status::Missing&&d4.raw!=255){
             for(int i=3;i<=4;++i){
                 const bool fault=(d4.faults&(1u<<(i-3)))!=0;
                 const bool known=fault||d4.status==MemsExtendedDtc::Status::Decoded;
                 lamp(i,known,fault);
-                set(i,known?QString::number(int(fault)):missing,MemsExtendedDtc::text(s,4));
+                set(i,known?QString::number(int(fault)):missing,MemsExtendedDtc::text(s,4,received?received->dtc4:-1));
             }
         }
         set(5,raw(a,10,received?received->idle_switch:-1),I18n::text(5149)+QStringLiteral(" (80/0A)"));
@@ -1164,8 +1164,8 @@ unsigned updateAdditionalErrors(QMainWindow *window,bool connected,const Mems16N
     updateDtcGroupErrors(window,connected,evidence,legacy0,legacy1,legacy2,raw0,raw1,raw2,raw3,raw4,raw5);
     updateErrorDetails(window,connected,evidence,received);
     const char *f=evidence?evidence->firmwareName().c_str():"";
-    const auto d5=evidence?evidence->extendedDtc(5):MemsExtendedDtc::Result{MemsExtendedDtc::Status::Missing,0,0,0,0};
-    const auto d3=evidence?evidence->extendedDtc(3):MemsExtendedDtc::Result{MemsExtendedDtc::Status::Missing,0,0,0,0};
+    const auto d5=evidence?evidence->extendedDtc(5,raw5):MemsExtendedDtc::Result{MemsExtendedDtc::Status::Missing,0,0,0,0};
+    const auto d3=evidence?evidence->extendedDtc(3,raw3):MemsExtendedDtc::Result{MemsExtendedDtc::Status::Missing,0,0,0,0};
     const unsigned supported=MemsExtendedDtc::extraFaultMask(f);
     for(int i=0;i<6;++i){
         const unsigned bit=2u<<i;

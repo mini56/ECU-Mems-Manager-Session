@@ -840,14 +840,15 @@ void IaMemsTab::captureEcuSample()
 
     observation.values.insert(QStringLiteral("uk3_raw"), data->uk3);
     const auto frame=Mems217::frame7d(na);
-    if(Mems217::passiveProfile(na)&&Mems217::present(frame,10)&&frame.bytes[10]<=1)
-        observation.values.insert(QStringLiteral("closed_loop"),frame.bytes[10]);
+    const unsigned loop=Mems217::present(frame,10)?frame.bytes[10]:data->closed_loop;
+    if(Mems217::passiveProfile(na)&&loop<=1)
+        observation.values.insert(QStringLiteral("closed_loop"),loop);
     observation.values.insert(QStringLiteral("closed_loop_raw"),data->closed_loop);
     observation.values.insert(QStringLiteral("idle_switch_closed"), data->idle_switch == 0 ? 1.0 : 0.0);
     observation.values.insert(QStringLiteral("throttle_pot_raw"), data->throttle_pot);
     const auto dtc2=MemsExtendedDtc::diagnosticDtc2(&na,data->dtc2);
     const char *firmware=na.firmwareName().c_str();
-    if(MemsExtendedDtc::dtc2Known(firmware)&&MemsExtendedDtc::diagnosticDtc2FrameAvailable(&na))
+    if(MemsExtendedDtc::dtc2Known(firmware)&&dtc2.status!=MemsExtendedDtc::Status::Missing&&dtc2.raw!=255)
         observation.values.insert(QStringLiteral("lambda_fault_active"),(dtc2.faults&4)?1.0:0.0);
     observation.values.insert(QStringLiteral("tps_fault_active"),
         ((data->dtc1&0x80)||(MemsExtendedDtc::short13(firmware)&&(dtc2.faults&1)))?1.0:0.0);
@@ -860,7 +861,7 @@ void IaMemsTab::captureEcuSample()
     quint64 mask=quint64(data->dtc0)|(quint64(data->dtc1)<<8)|(quint64(dtc2.faults)<<16);
     bool complete=dtc2.status==MemsExtendedDtc::Status::Decoded;
     for(int group=3;group<=5;++group){
-        const auto dtc=na.extendedDtc(group);
+        const auto dtc=na.extendedDtc(group,group==3?data->dtc3:group==4?data->dtc4:data->dtc5);
         observation.values.insert(QStringLiteral("dtc%1_raw").arg(group),
             dtc.status==MemsExtendedDtc::Status::Missing?
                 (group==3?data->dtc3:group==4?data->dtc4:data->dtc5):dtc.raw);

@@ -1807,8 +1807,8 @@ void MainWindow::onDataReady()
   // Confirmed profiles retain their existing fault mask and raw data display.
   quint8 fault2=naIdentified?Mems16Na::receivedDtc(naEvidence,Mems16Na::Group::Dtc2,data).faultBits:
       knownDtc2?genericDtc2.faults:genericDtc2.raw;
-  const auto d3=naEvidence.extendedDtc(3);
-  const auto d4=naEvidence.extendedDtc(4);
+  const auto d3=naEvidence.extendedDtc(3,data->dtc3);
+  const auto d4=naEvidence.extendedDtc(4,data->dtc4);
   const quint8 receivedFault2=fault2;
   const bool syncProfile=MemsExtendedDtc::sync19(naEvidence.firmwareName().c_str());
   // DTC3 synchronization shares existing row 21: no duplicate warning.
@@ -1938,7 +1938,7 @@ void MainWindow::onDataReady()
       if(dtc.availability==Mems16Na::Availability::Available)
         currentFaultKnown|=0xffu<<(group*8);
     }
-    if(d4.status!=MemsExtendedDtc::Status::Missing&&naEvidence.extendedDtc(5).status!=MemsExtendedDtc::Status::Missing)
+    if(d4.status!=MemsExtendedDtc::Status::Missing&&naEvidence.extendedDtc(5,data->dtc5).status!=MemsExtendedDtc::Status::Missing)
       currentFaultKnown|=0xff000000u;
   }
   if (m_prevFaultMaskValid && (currentFaultMask & ~m_prevFaultMask & currentFaultKnown & m_prevFaultKnownMask) != 0)
@@ -2195,14 +2195,14 @@ void MainWindow::onDataReady()
  m_ui->m_7D_0D->setText(QString::number(data->carbon_canister_dutycycle));
  m_ui->r_7D_0D->setText(QString::number(data->carbon_canister_dutycycle) + "%");
  m_ui->m_7D_0E->setText(MemsExtendedDtc::raw(&naEvidence,3,data->dtc3));
- m_ui->r_7D_0E->setText(MemsExtendedDtc::text(&naEvidence,3));  
+ m_ui->r_7D_0E->setText(MemsExtendedDtc::text(&naEvidence,3,data->dtc3));  
  m_ui->m_7D_0F->setText(QString::number(data->idle_base_pos));
  // Preserve the historical value; only the qualified decoder assigns a physical unit.
  m_ui->r_7D_0F->setText(QString::number(data->idle_base_pos));
  m_ui->m_7D_10->setText(MemsExtendedDtc::raw(&naEvidence,6,data->uk7));
- m_ui->r_7D_10->setText(MemsExtendedDtc::text(&naEvidence,6)); 
+ m_ui->r_7D_10->setText(MemsExtendedDtc::text(&naEvidence,6,data->uk7)); 
  m_ui->m_7D_11->setText(MemsExtendedDtc::raw(&naEvidence,4,data->dtc4));
- m_ui->r_7D_11->setText(MemsExtendedDtc::text(&naEvidence,4)); 
+ m_ui->r_7D_11->setText(MemsExtendedDtc::text(&naEvidence,4,data->dtc4)); 
  m_ui->m_7D_12->setText(QString::number(data->ignition_advance2));
  m_ui->r_7D_12->setText(QString::number(Mems219::ignitionAdjustmentDeg(data->ignition_advance2),'f',1)+QStringLiteral(" °"));
  m_ui->m_7D_13->setText(QString::number(data->idle_speed_offset));
@@ -2219,7 +2219,7 @@ void MainWindow::onDataReady()
    out->show();
  }
  m_ui->m_7D_16->setText(MemsExtendedDtc::raw(&naEvidence,5,data->dtc5));
- m_ui->r_7D_16->setText(MemsExtendedDtc::text(&naEvidence,5)); 
+ m_ui->r_7D_16->setText(MemsExtendedDtc::text(&naEvidence,5,data->dtc5)); 
  m_ui->m_7D_17->setText(QString::number(data->uk11));
  m_ui->m_7D_18->setText(QString::number(data->uk12));
  m_ui->m_7D_19->setText(QString::number(data->uk13));

@@ -43,10 +43,11 @@ inline unsigned extraFaultMask(const char *f) {
 inline unsigned offset(int group) {
     switch(group){case 2:return 5;case 3:return 14;case 4:return 17;case 5:return 22;case 6:return 16;default:return 256;}
 }
-inline Result decode(const char *f,int group,const std::uint8_t *b,std::size_t n) {
-    const unsigned pos=offset(group);
-    if(!b||!n||b[0]!=n||pos>=n)return {Status::Missing,0,0,0,0};
-    const unsigned r=b[pos];
+// The received octet, rather than its storage container, determines the
+// established bit interpretation. A length-dependent mapping still needs
+// the actual length (zero means no separate packet capture).
+inline Result decodeByte(const char *f,int group,unsigned r,std::size_t n=0) {
+    if(offset(group)==256||r>255)return {Status::Missing,0,0,0,0};
     if(!f||!*f)return {Status::Unverified,r,0,0,r};
     if(group==4&&equivalent009(f))return {r==0?Status::NotUsed:Status::Unverified,r,0,0,r};
     if((group>=3&&group<=5&&eq(f,"TBP7F015"))||(group==3&&eq(f,"SELFG007"))||(group==5&&turbo(f))||
@@ -70,10 +71,14 @@ inline Result decode(const char *f,int group,const std::uint8_t *b,std::size_t n
     const unsigned unknown=r&~(faults|states);
     return {complete&&!(r&~possible)?Status::Decoded:Status::Unverified,r,r&faults,r&states,unknown|(r&technical)};
 }
-// Retain the historical DLL octet when no independently captured frame exists,
-// but never turn an unqualified fallback into a confirmed component fault.
+inline Result decode(const char *f,int group,const std::uint8_t *b,std::size_t n) {
+    const unsigned pos=offset(group);
+    if(!b||!n||b[0]!=n||pos>=n)return {Status::Missing,0,0,0,0};
+    return decodeByte(f,group,b[pos],n);
+}
+// The caller supplies an actual complete legacy sample, not a padded tail.
 inline Result diagnosticDtc2(const char *f,const std::uint8_t *b,std::size_t n,unsigned legacy) {
     const auto r=decode(f,2,b,n);
-    return r.status==Status::Missing ? Result{Status::Unverified,legacy&255u,0,0,legacy&255u}:r;
+    return r.status==Status::Missing ? decodeByte(f,2,legacy):r;
 }
 }

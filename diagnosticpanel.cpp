@@ -276,14 +276,14 @@ void DiagnosticPanel::rebuild(const mems_data &d)
         fault2?I18n::text(29051):dtc2.indicators?I18n::text(6801):I18n::text(6849),
         MemsExtendedDtc::diagnosticDtc2Text(&m_naEvidence,d.dtc2));
     for(int group=3;group<=5;++group){
-        const auto r=m_naEvidence.extendedDtc(group);
+        const unsigned legacy=group==3?d.dtc3:group==4?d.dtc4:d.dtc5;
+        const auto r=m_naEvidence.extendedDtc(group,int(legacy));
         if(r.status==MemsExtendedDtc::Status::Missing||r.status==MemsExtendedDtc::Status::Unverified)incomplete=true;
-        const unsigned legacy=group==2?d.dtc2:group==3?d.dtc3:group==4?d.dtc4:d.dtc5;
         addCheck(QStringLiteral("DTC %1").arg(group),MemsExtendedDtc::raw(&m_naEvidence,group,legacy),
             r.faults?I18n::text(29051):
                 (r.status==MemsExtendedDtc::Status::Missing||r.status==MemsExtendedDtc::Status::Unverified)
                     ?I18n::text(6849):I18n::text(6841),
-            MemsExtendedDtc::text(&m_naEvidence,group));
+            MemsExtendedDtc::text(&m_naEvidence,group,int(legacy)));
         // DTC2/10 and DTC3/01 are the same stored synchronization fault on KBHBG009.
         const unsigned duplicate=(group==3&&knownDtc2&&(fault2&0x10))?1u:0u;
         if(group!=2&&(r.faults&~duplicate))++issues;

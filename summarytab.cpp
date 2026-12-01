@@ -481,15 +481,15 @@ void SummaryTab::updateData(mems_data *data,const Mems16Na::SessionEvidence *na)
            QString::number(data->carbon_canister_dutycycle),
            QString::number(data->carbon_canister_dutycycle) + " %");
 
-  setValue(m_rowDtc3,MemsExtendedDtc::raw(na,3,data->dtc3),MemsExtendedDtc::text(na,3));
+  setValue(m_rowDtc3,MemsExtendedDtc::raw(na,3,data->dtc3),MemsExtendedDtc::text(na,3,data->dtc3));
 
   setValue(m_rowIdleBasePos,
            QString::number(data->idle_base_pos),
            QString::number(data->idle_base_pos));
 
-  setValue(m_rowUk7,MemsExtendedDtc::raw(na,6,data->uk7),MemsExtendedDtc::text(na,6));
+  setValue(m_rowUk7,MemsExtendedDtc::raw(na,6,data->uk7),MemsExtendedDtc::text(na,6,data->uk7));
 
-  setValue(m_rowDtc4,MemsExtendedDtc::raw(na,4,data->dtc4),MemsExtendedDtc::text(na,4));
+  setValue(m_rowDtc4,MemsExtendedDtc::raw(na,4,data->dtc4),MemsExtendedDtc::text(na,4,data->dtc4));
 
   setValue(m_rowIgnitionAdvance2,
            QString::number(data->ignition_advance2),
@@ -510,7 +510,7 @@ void SummaryTab::updateData(mems_data *data,const Mems16Na::SessionEvidence *na)
            QString::number(raw7d1415),
            QString::number(raw7d1415));
 
-  setValue(m_rowDtc5,MemsExtendedDtc::raw(na,5,data->dtc5),MemsExtendedDtc::text(na,5));
+  setValue(m_rowDtc5,MemsExtendedDtc::raw(na,5,data->dtc5),MemsExtendedDtc::text(na,5,data->dtc5));
 
   setValue(m_rowUk11, QString::number(data->uk11), QString::number(data->uk11));
   setValue(m_rowUk12, QString::number(data->uk12), QString::number(data->uk12));
@@ -531,10 +531,8 @@ void SummaryTab::updateData(mems_data *data,const Mems16Na::SessionEvidence *na)
   if(na && na->identifiedProfile())applyNaPresentation(*na,false,data);
   else {
     const QString raw=MemsExtendedDtc::diagnosticDtc2Raw(na,data->dtc2);
-    // Keep received raw bytes; an absent independent frame cannot establish
-    // an interpreted fault or healthy state. Keep the existing empty-cell convention.
-    const bool interpreted=MemsExtendedDtc::diagnosticDtc2FrameAvailable(na);
-    setValue(m_rowDtc2,raw,interpreted?MemsExtendedDtc::diagnosticDtc2Text(na,data->dtc2):QStringLiteral("--"));
+    // A complete received DTC remains available without the optional trace.
+    setValue(m_rowDtc2,raw,MemsExtendedDtc::diagnosticDtc2Text(na,data->dtc2));
   }
   if(na&&!na->identifiedProfile()&&Mems220::hasReceivedFields(*na,data))apply220Presentation(*na,data);
   // Retain reference descriptions independently of numeric decoding.

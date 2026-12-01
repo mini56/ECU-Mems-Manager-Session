@@ -19,9 +19,8 @@ inline int labelKey(const char *f,int g,unsigned bit) {
     return 29004;
 }
 inline Result diagnosticDtc2(const Mems16Na::SessionEvidence *s,unsigned legacy) {
-    if(!s)return diagnosticDtc2(nullptr,nullptr,0,legacy);
-    const auto &b=s->extended7d();
-    return diagnosticDtc2(s->firmwareName().c_str(),b.data(),b.size(),legacy);
+    if(!s)return decodeByte(nullptr,2,legacy);
+    return s->extendedDtc(2,int(legacy));
 }
 inline bool diagnosticDtc2FrameAvailable(const Mems16Na::SessionEvidence *s){
     return s&&s->extendedDtc(2).status!=Status::Missing;
@@ -35,6 +34,7 @@ inline QString diagnosticDtc2Raw(const Mems16Na::SessionEvidence *s,unsigned leg
 inline QString diagnosticDtc2Text(const Mems16Na::SessionEvidence *s,unsigned legacy) {
     const auto r=diagnosticDtc2(s,legacy);
     QStringList out;
+    if(r.status==Status::Missing)return I18n::text(29048);
     if(diagnosticDtc2FrameAvailable(s)&&r.raw==0)return I18n::text(29003);
     if(!diagnosticDtc2FrameAvailable(s))out<<I18n::text(29063).arg(r.raw);
     if(r.status==Status::Unverified)out<<I18n::text(29002);
@@ -46,13 +46,14 @@ inline QString diagnosticDtc2Text(const Mems16Na::SessionEvidence *s,unsigned le
     if(r.indicators&&diagnosticDtc2FrameAvailable(s))out<<I18n::text(2972310)+QStringLiteral(" (")+mask(r.indicators)+QStringLiteral(")");
     return out.join(QStringLiteral(" ; "));
 }
-inline QString text(const Mems16Na::SessionEvidence *s,int group) {
-    if(!s)return I18n::text(29048);
-    const auto r=s->extendedDtc(group);const auto f=s->firmwareName().c_str();
+inline QString text(const Mems16Na::SessionEvidence *s,int group,int received=-1) {
+    const auto r=s?s->extendedDtc(group,received):received>=0?decodeByte(nullptr,group,unsigned(received)):Result{Status::Missing,0,0,0,0};
+    const char *f=s?s->firmwareName().c_str():nullptr;
     if(r.status==Status::Missing)return I18n::text(29048);
     if(r.status==Status::NotUsed)return I18n::text(29001);
-    if(group>=3&&group<=5&&r.raw==0)return I18n::text(29003);
-    if(s->firmwareName().empty())return I18n::text(29002);
+    if(group>=3&&group<=5&&r.raw==0&&(r.status==Status::Decoded||(s&&s->extendedDtc(group).status!=Status::Missing)))
+        return I18n::text(29003);
+    if(!f||!*f)return I18n::text(29002);
     QStringList out;
     if(r.status==Status::Decoded&&!r.faults&&!r.indicators)out<<I18n::text(29003);
     if(r.status==Status::Unverified)out<<I18n::text(29002);
@@ -67,8 +68,6 @@ inline QString raw(const Mems16Na::SessionEvidence *s,int group,unsigned histori
     // Prefer actual frame bytes, even when no firmware name was obtained.
     // Preserve the anonymous historical DLL fallback; text() marks missing evidence.
     if(!s)return QString::number(historical);
-    const auto r=s->extendedDtc(group);
-    if(r.status==Status::Missing&&!s->partialPair())return QString::number(historical);
-    return rawText(r);
+    return rawText(s->extendedDtc(group,int(historical)));
 }
 }

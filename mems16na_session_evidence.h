@@ -193,8 +193,10 @@ public:
     void setExtended80(const std::vector<std::uint8_t>& b) {extended80_=b;}
     const std::vector<std::uint8_t>& extended80() const {return extended80_;}
     const std::vector<std::uint8_t>& extended7d() const {return extended7d_;}
-    MemsExtendedDtc::Result extendedDtc(int group) const {
-        return MemsExtendedDtc::decode(firmware_.c_str(),group,extended7d_.data(),extended7d_.size());
+    MemsExtendedDtc::Result extendedDtc(int group,int received=-1) const {
+        const auto d=MemsExtendedDtc::decode(firmware_.c_str(),group,extended7d_.data(),extended7d_.size());
+        if(d.status!=MemsExtendedDtc::Status::Missing||partialPair()||received<0||received>255)return d;
+        return MemsExtendedDtc::decodeByte(firmware_.c_str(),group,unsigned(received));
     }
     // Exact profile qualification is a decoder property only.
     bool ready() const {

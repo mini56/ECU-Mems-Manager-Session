@@ -53,7 +53,11 @@ int main(){
         const auto unknown=diagnosticDtc2("UNKNOWN",shortFrame,14,r);
         require(unknown.raw==r&&unknown.faults==0&&unknown.indicators==r);
         const auto fallback=diagnosticDtc2("KBHBG009",nullptr,0,r);
-        require(fallback.raw==r&&fallback.faults==0&&fallback.indicators==r);
+        require(fallback.raw==r&&fallback.faults==(r==255?0:r&0xB4));
+        const auto anonymous=diagnosticDtc2("UNKNOWN",nullptr,0,r);
+        require(anonymous.raw==r&&anonymous.faults==0&&anonymous.indicators==r);
+        const auto lengthUnknown=diagnosticDtc2("ABEMR002",nullptr,0,r);
+        require(lengthUnknown.raw==r&&lengthUnknown.faults==0&&lengthUnknown.indicators==r);
     }
     shortFrame[5]=0;
     for(const char *f:{"ABEMR002","KBE6R003","MGE7R002"}){
@@ -93,7 +97,10 @@ int main(){
     require(Mems16Na::consumeExtendedPair(session,trace,false,100,4,0,0,0));
     require(session.extendedDtc(2).faults==4);
     require(session.extendedDtc(3).status==Status::Missing);
+    require(session.extendedDtc(3,1).status==Status::Missing);
     session.discardPair();require(session.extendedDtc(2).status==Status::Missing);
+    require(session.extendedDtc(2,4).raw==4&&session.extendedDtc(2,4).faults==4);
+    require(session.extendedDtc(3,1).faults==1);
     require(!Mems16Na::consumeExtendedPair(session,trace,false,101,4,0,0,0));
     session.reset();
     require(Mems16Na::consumeExtendedPair(session,trace,false,100,4,0,0,0));
