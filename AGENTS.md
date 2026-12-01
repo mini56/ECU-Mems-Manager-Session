@@ -1,16 +1,13 @@
-# PRIORITÉ NUMÉRO 1 — INTERDICTION DE BRIDER LE LOGICIEL MULTICALCULATEURS (01/12/2026)
+# PRIORITÉ NUMÉRO 1 — INTERDICTION DE BRIDER LE LOGICIEL MULTICALCULATEURS
 
-**ORDRE IMPÉRATIF ET PERMANENT DE L'UTILISATEUR : supprimer les bridages par firmware existants et interdire leur introduction dans tout développement futur.**
+**Ordre impératif et permanent de l'utilisateur : supprimer tous les bridages par firmware dans l'ensemble du programme et interdire leur réintroduction.**
 
-- Le logiciel est multicalculateurs : toutes les générations et variantes essence compatibles (MEMS 1.3, 1.6, 1.9, 2J et 3) doivent bénéficier de toutes les fonctionnalités techniquement compatibles, sans privilégier une référence.
-- **Le catalogue des firmwares est une bibliothèque de connaissances, jamais une liste d'autorisations.** Il enrichit l'identification, le décodage et le diagnostic ; il ne conditionne jamais l'accès aux fonctions compatibles. L'absence d'une référence dans le catalogue ne constitue pas un motif de blocage. Interdiction de créer ou de maintenir des listes de firmwares autorisés pour ouvrir une fonctionnalité.
-- Un firmware inconnu, non répertorié, non étudié ou non qualifié ne doit jamais, par ce seul motif, empêcher la connexion, la lecture, l'affichage, les mesures, l'analyse, le diagnostic, les rapports, les enregistrements ou l'accès aux commandes compatibles. Toute donnée valide reçue, y compris zéro, doit être conservée et exploitée. Ne jamais la masquer, l'écarter, la remplacer artificiellement ou la déclarer absente ou inutilisée faute d'identification.
-- Utiliser les capacités du protocole et les données effectivement reçues, indépendamment de la présence du firmware au catalogue. Une connaissance spécifique peut préciser une conversion, une unité, un sens ou une adresse RAM, mais ne doit pas servir de verrou global. Si une interprétation n'est pas établie, conserver la donnée brute sans inventer sa signification. L'ajout d'une référence au catalogue doit enrichir les connaissances, non débloquer artificiellement des fonctions.
-- Seule une incompatibilité technique réelle ou une nécessité de sécurité matérielle justifie de ne pas exécuter une commande particulière. Préserver la validité et la fraîcheur des données, les protections matérielles et les limites des accès mémoire ; ne pas envoyer une commande incompatible ou inventer une adresse RAM. Ne pas confondre ces protections ciblées avec un bridage par firmware. L'absence de documentation ou de reconnaissance d'un firmware n'est pas en elle-même une incompatibilité.
-- Cet ordre s'applique à l'intégralité du programme existant et futur : transport, protocoles, décodeurs, acquisition, affichage, cadrans, tableaux, voyants, aides, actionneurs, tests, réglages, DTC, diagnostic, rapports, enregistrements et analyses. Supprimer directement dans les sources tous les bridages par firmware injustifiés. Ne pas fractionner cet ordre par calculateur, fichier, page ou chantier et ne pas exiger d'autorisations intermédiaires pour son exécution.
-- Les contrôles et les preuves servent à vérifier les corrections et à prévenir les régressions ; ils ne constituent jamais des conditions d'accès aux données ni des autorisations par firmware.
+- Toutes les générations et variantes essence compatibles doivent bénéficier de toutes les fonctionnalités compatibles.
+- Aucun firmware inconnu ou absent du catalogue ne doit bloquer une fonctionnalité compatible. Toute donnée valide reçue doit être exploitée.
+- Le catalogue des firmwares est une bibliothèque de connaissances, jamais une liste d'autorisations.
+- L'ordre s'applique à toutes les sources existantes et à tous les développements futurs. Exécuter les corrections nécessaires sans autorisation intermédiaire.
 
-Cet ordre global autorise les corrections nécessaires à la suppression des bridages injustifiés dans toutes les sources concernées. Les autres consignes permanentes restent applicables : pas de modification collatérale, de changement de présentation non demandé, de modification de DLL, de run, de compilation, de Setup ou de publication sans autorisation explicite. Ne pas supprimer, atténuer ou contourner cette priorité sans demande explicite de l'utilisateur.
+Ne pas envoyer de commandes matériellement dangereuses ou incompatibles, ni inventer de données. Les autres ordres de l'utilisateur restent applicables, notamment l'interdiction de modifier la DLL, la présentation ou de lancer un run sans autorisation.
 
 ---
 
@@ -54,11 +51,3 @@ L'utilisateur exige un travail rigoureux et vérifié à chaque intervention, sa
 - Distinguer strictement inspection du code, compilation, tests automatisés, contrôle visuel et validation matérielle. Un run vert ne prouve que les contrôles effectivement exécutés.
 - Fournir des résultats vérifiables, les références des preuves, les défauts résiduels et les limites. Ne jamais inventer de preuve ni annoncer une correction terminée sans validation suffisante.
 - Cette exigence s'applique à chaque tâche, y compris aux corrections de régressions introduites par l'IA. Elle complète les interdictions précédentes et ne confère aucune autorisation supplémentaire.
-
-
-## Exigence permanente multicalculateurs — données reçues (01/12/2026)
-
-- Toutes les générations et variantes essence compatibles (MEMS 1.3, 1.6, 1.9, 2J et 3) doivent bénéficier des fonctionnalités et de l'affichage des données réellement reçues. Aucun verrou arbitraire par référence de calculateur ou de firmware n'est autorisé.
-- Distinguer strictement transport, présence de la donnée brute, interprétation qualifiée du paramètre, présentation et autorisation d'une commande active. Un profil de décodage non reconnu ne doit jamais masquer une donnée reçue ni supprimer une aide disponible. Ne jamais présenter comme non utilisé un paramètre simplement non qualifié ; ne pas inventer d'unité ni de défaut.
-- Conserver les protections techniquement justifiées contre les commandes incompatibles ; aucune extrapolation d'un protocole ou d'un décodage à une famille différente sans preuve.
-- Contrôler le périmètre multicalculateurs et les régressions avant enregistrement, en respectant les autorisations préalables déjà définies ci-dessus. Aucun run ni Setup sans autorisation explicite.

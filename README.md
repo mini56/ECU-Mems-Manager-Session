@@ -1,6 +1,6 @@
 ## PRIORITÉ NUMÉRO 1 — interdiction de brider le logiciel multicalculateurs
 
-Le catalogue des firmwares est une bibliothèque de connaissances, jamais une liste d'autorisations. Aucune fonctionnalité compatible et aucune donnée valide reçue ne doivent être bloquées au seul motif qu'un firmware est inconnu, non répertorié ou non étudié. Toutes les générations et variantes essence compatibles sont concernées. Supprimer les bridages injustifiés dans l'ensemble des sources existantes et interdire leur réintroduction. Seules les incompatibilités techniques réelles et protections matérielles nécessaires justifient une restriction ciblée. Cet ordre global autorise les corrections correspondantes sans autorisation intermédiaire. Voir [AGENTS.md](AGENTS.md) et les [consignes des agents](.github/copilot-instructions.md). Aucun run sans autorisation explicite.
+Supprimer tous les bridages par firmware dans l'ensemble du programme et interdire leur réintroduction. Le catalogue des firmwares est une bibliothèque de connaissances, jamais une liste d'autorisations. Toute donnée valide reçue doit être exploitée et aucune fonctionnalité compatible ne doit être bloquée parce qu'un firmware est inconnu. Ordre permanent applicable à toutes les sources, sans autorisation intermédiaire. Voir [AGENTS.md](AGENTS.md). Aucun run sans autorisation explicite.
 
 ---
 

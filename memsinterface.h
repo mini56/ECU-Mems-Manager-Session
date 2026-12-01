@@ -1,11 +1,8 @@
-// PRIORITE NUMERO 1 — INTERDICTION DE BRIDER LE LOGICIEL MULTICALCULATEURS.
-// Le catalogue des firmwares est une bibliotheque de connaissances, jamais une liste d'autorisations.
-// Aucun firmware inconnu ou non repertorie ne doit bloquer une fonction compatible.
-// Toute donnee valide recue doit etre conservee et exploitee, sans filtre par firmware.
-// Seules les incompatibilites techniques reelles et protections materielles necessaires
-// justifient une restriction ciblee. Ne pas inventer d'adresse RAM ni d'interpretation.
-// L'ordre global autorise la suppression des bridages injustifies dans toutes les sources.
-// Aucun changement collateral, aucune modification DLL ni run sans autorisation. Voir AGENTS.md.
+// PRIORITE NUMERO 1 : INTERDICTION DE BRIDER LE LOGICIEL MULTICALCULATEURS.
+// Supprimer les bridages par firmware et interdire leur reintroduction.
+// Toute donnee valide recue doit etre exploitee.
+// Le catalogue est une bibliotheque de connaissances, jamais une liste d'autorisations.
+// Ordre global permanent, sans autorisation intermediaire. Voir AGENTS.md.
 
 #ifndef MEMSINTERFACE_H
 #define MEMSINTERFACE_H
