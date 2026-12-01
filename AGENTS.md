@@ -38,3 +38,11 @@ L'utilisateur exige un travail rigoureux et vérifié à chaque intervention, sa
 - Distinguer strictement inspection du code, compilation, tests automatisés, contrôle visuel et validation matérielle. Un run vert ne prouve que les contrôles effectivement exécutés.
 - Fournir des résultats vérifiables, les références des preuves, les défauts résiduels et les limites. Ne jamais inventer de preuve ni annoncer une correction terminée sans validation suffisante.
 - Cette exigence s'applique à chaque tâche, y compris aux corrections de régressions introduites par l'IA. Elle complète les interdictions précédentes et ne confère aucune autorisation supplémentaire.
+
+
+## Exigence permanente multicalculateurs — données reçues (01/12/2026)
+
+- Toutes les générations et variantes essence compatibles (MEMS 1.3, 1.6, 1.9, 2J et 3) doivent bénéficier des fonctionnalités et de l'affichage des données réellement reçues. Aucun verrou arbitraire par référence de calculateur ou de firmware n'est autorisé.
+- Distinguer strictement transport, présence de la donnée brute, interprétation qualifiée du paramètre, présentation et autorisation d'une commande active. Un profil de décodage non reconnu ne doit jamais masquer une donnée reçue ni supprimer une aide disponible. Ne jamais présenter comme non utilisé un paramètre simplement non qualifié ; ne pas inventer d'unité ni de défaut.
+- Conserver les protections techniquement justifiées contre les commandes incompatibles ; aucune extrapolation d'un protocole ou d'un décodage à une famille différente sans preuve.
+- Contrôler le périmètre multicalculateurs et les régressions avant enregistrement, en respectant les autorisations préalables déjà définies ci-dessus. Aucun run ni Setup sans autorisation explicite.

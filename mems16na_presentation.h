@@ -103,7 +103,7 @@ inline QString dtcText(const Profile *p,Group g,const DtcResult &d) {
     return lines.join(QStringLiteral(" ; "));
 }
 inline QString statusText(const Value &v) {
-    if(v.availability==Availability::NotUsed)return I18n::text(29000);
+    if(v.availability==Availability::NotUsed)return I18n::text(29001);
     if(v.availability==Availability::Missing)return I18n::text(29048);
     return I18n::text(29002);
 }
@@ -111,7 +111,7 @@ inline QString statusText(const Value &v) {
 inline QString measurementCellText(const QString &value) {
     const QString trimmed=value.trimmed();
     if(trimmed.isEmpty()||trimmed==QStringLiteral("--"))return QStringLiteral("--");
-    for(int key:{29000,29001,29002,29048,29082,2972741,2972742}) {
+    for(int key:{29000,29002,29048,29082,2972741,2972742}) {
         const QString status=I18n::text(key);
         if(!status.isEmpty()&&(trimmed==status||trimmed==status+QStringLiteral(" (LSB)")))
             return QStringLiteral("--");

@@ -1,0 +1,63 @@
+#pragma once
+// Shared display metadata for decoded MEMS 2J and 3 packets.
+// The actual values and their raw words remain in the protocol decoder.
+namespace MemsStructuredDisplay {
+struct Field {
+  const char *key; int label; const char *unit; const char *packet;
+  constexpr Field(const char *k,int l,const char *u,const char *p=nullptr)
+    :key(k),label(l),unit(u),packet(p){}
+};
+struct List { const Field *rows; int count; };
+inline List fields(bool is3)
+{
+  static const Field fields2J[]={
+    {"rpm",29120,"tr/min","61/09"},
+    {"coolant_c",29121,"°C","61/01"},
+    {"intake_c",29122,"°C","61/03"},
+    {"oil_c",29123,"°C","61/02"},
+    {"map_kpa",29124,"kPa","61/07"},
+    {"throttle_deg",29125,"°","61/08"},
+    {"battery_v",29126,"V","61/10"},
+    {"lambda_feedback_percent",29127,"%","61/0A"},
+    {"lambda_o2_raw",29128,"","61/0A"},
+    {"fuel_raw",29129,"","61/05"},
+    {"idle_steps",29130,"","61/12"},
+    {"idle_target_rpm",29131,"tr/min","61/3A"},
+    {"idle_offset_raw10",29132,"","61/3A"},
+    {"rpm_error",29133,"tr/min","61/21"},
+    {"speed_raw",29134,"","61/0D"},
+    {"coil1_raw",29135,"","61/0B"},
+    {"coil2_raw",29136,"","61/0B"},
+    {"injector1_raw",29137,"","61/0C"},
+    {"injector2_raw",29138,"","61/0C"},
+    {"injector3_raw",29139,"","61/0C"},
+    {"injector4_raw",29140,"","61/0C"},
+    {"ignition_on",29141,"0/1","61/0F"},
+    {"throttle_closed",29142,"0/1","61/0F"},
+    {"ac_requested",29143,"0/1","61/0F"},
+    {"primary_sync",29144,"0/1","61/11"},
+    {"secondary_sync",29145,"0/1","61/11"},
+    {"closed_loop",29146,"0/1","61/13"},
+    {"cam_raw",29147,"","61/25"},
+    {"faults_raw",29148,"","61/19"},
+    {"DATA_00_RAW",29149,"","61/00"},
+    {"DATA_06_RAW",29150,"","61/06"}
+  };
+  static const Field fields3[]={
+    {"rpm",29120,"tr/min","61/06"},
+    {"coolant_c",29121,"°C","61/00"},
+    {"oil_c",29123,"°C","61/00"},
+    {"intake_c",29122,"°C","61/00"},
+    {"map_kpa",29124,"kPa","61/06"},
+    {"throttle_mv",29151,"mV","61/06"},
+    {"lambda_feedback_percent",29127,"%","61/0A"},
+    {"lambda_mv",29152,"mV","61/0A"},
+    {"coil1_us",29153,"µs","61/0B"},
+    {"coil2_us",29154,"µs","61/0B"},
+    {"rpm_deviation_raw",29155,"","61/21"},
+    {"faults_raw",29148,"","58"}
+  };
+  return is3?List{fields3,int(sizeof(fields3)/sizeof(fields3[0]))}:
+             List{fields2J,int(sizeof(fields2J)/sizeof(fields2J[0]))};
+}
+}

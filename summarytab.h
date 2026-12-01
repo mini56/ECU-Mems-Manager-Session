@@ -30,7 +30,7 @@ public:
     explicit SummaryTab(QWidget *parent = 0);
     void updateData(mems_data *data, const Mems16Na::SessionEvidence *na = nullptr);
     void clearNaPresentation();
-    void showNaDocumentation();
+    void showNaDocumentation(bool retainPresentation=false);
     void update2JData(const QVariantMap &values,
                       const QString &family = QStringLiteral("MEMS 2J"));
     void applyVisualTheme(bool dark);

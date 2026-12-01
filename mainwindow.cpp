@@ -19,6 +19,7 @@
 #include <QGraphicsOpacityEffect>
 #include "mainwindow.h"
 #include "mems16na_presentation.h"
+#include "mems_structured_display.h"
 #include "memsextendeddtc_presentation.h"
 #include "expert/IaMemsService.h"
 #include <QSizePolicy>
@@ -561,6 +562,15 @@ m_mems(0), m_diagnosticPanel(0), m_options(0), m_pleaseWaitBox(0), m_helpViewerD
   I18n::apply(this); // save translated baseline before showing offline reference
   setDefaultFaultLabels();
   showNaPages(Mems16Na::SessionEvidence(),true);
+  // Keep the scoped reference help independently of the live decoder profile.
+  for(QGridLayout *grid:{m_ui->HF_table,m_ui->HF_table_2}){
+    for(int row=1;row<grid->rowCount();++row){
+      auto *item=grid->itemAtPosition(row,1);
+      auto *name=item?qobject_cast<QLabel*>(item->widget()):nullptr;
+      if(name&&!name->toolTip().isEmpty())
+        name->setProperty("sessionRawReferenceHelp",name->toolTip());
+    }
+  }
   TooltipBubbleManager::install(this);
   initializeOverviewLive(this);
   refreshConnectionHeader();
@@ -1251,38 +1261,60 @@ static void completeRawCalculatedRows(QGridLayout *grid,QHash<QLabel*,QLabel*> &
       grid->addWidget(result,row,3);
       extras.insert(raw,result);
     }
+    auto *descriptionItem=grid->itemAtPosition(row,1);
+    auto *description=descriptionItem?qobject_cast<QLabel*>(descriptionItem->widget()):nullptr;
+    if(description&&description->toolTip().isEmpty()){
+      const QString help=description->property("sessionRawReferenceHelp").toString();
+      if(!help.isEmpty())description->setToolTip(help);
+    }
     QString received=raw->text().trimmed();
     const QString name=raw->objectName();
     bool validOffset=false;
     const unsigned offset=name.right(2).toUInt(&validOffset,16);
-    const bool wide=name==QStringLiteral("m_80_01")||name==QStringLiteral("m_80_13")||
-        name==QStringLiteral("m_80_17");
-    const bool frameMissing=frame.bytes&&validOffset&&
-        (!Mems217::present(frame,offset)||(wide&&!Mems217::present(frame,offset+1))||
-         (name==QStringLiteral("m_7D_15")&&!Mems217::present(frame,20)));
-    if(!noFrame&&!frameMissing&&frame.bytes&&validOffset&&
-       (received.isEmpty()||received.startsWith(QStringLiteral("--")))){
-      const unsigned rawValue=wide?unsigned(frame.bytes[offset])*256u+frame.bytes[offset+1]:
-          name==QStringLiteral("m_7D_15")?unsigned(frame.bytes[20])*256u+frame.bytes[21]:frame.bytes[offset];
-      received=QString::number(rawValue);
-      raw->setText(received);
+    const bool combined7d=name==QStringLiteral("m_7D_15");
+    const unsigned start=combined7d?20u:offset;
+    const bool wide=combined7d||name==QStringLiteral("m_80_01")||
+        name==QStringLiteral("m_80_13")||name==QStringLiteral("m_80_17");
+    const bool haveFrame=frame.bytes&&frame.size>0;
+    const bool frameMissing=haveFrame&&validOffset&&
+        (!Mems217::present(frame,start)||(wide&&!Mems217::present(frame,start+1)));
+    // Raw transport bytes, including zero, are independent of firmware
+    // recognition and of the availability of a physical conversion.
+    if(!noFrame&&haveFrame&&validOffset&&!frameMissing){
+      const unsigned value=wide?unsigned(frame.bytes[start])*256u+frame.bytes[start+1]:frame.bytes[start];
+      received=QString::number(value);
     }
     const bool absent=noFrame||frameMissing||received.isEmpty()||received.startsWith(QStringLiteral("--"));
     const QString value=result->text().trimmed();
-    if(noFrame){
-      raw->setText(QStringLiteral("--"));
-      result->setText(QStringLiteral("--"));
-      result->setToolTip(QStringLiteral("--"));
-      result->show();
-      continue;
-    }
-    if(absent)raw->setText(QStringLiteral("--"));
-    else raw->setText(Mems16Na::measurementCellText(received));
-    // Keep the explanation in help, never in place of an unavailable measurement.
-    result->setToolTip(value);
-    result->setText(absent||result->isHidden()?QStringLiteral("--"):Mems16Na::measurementCellText(value));
+    raw->setText(absent?QStringLiteral("--"):received);
+    result->setToolTip(absent?QString():value);
+    result->setText(absent?QStringLiteral("--"):Mems16Na::measurementCellText(value));
     result->show();
   }
+}
+
+// Preserve the last actual protocol's descriptions while disconnected,
+// never its measured values. References remain scoped to their source.
+static QHash<QLabel*,QStringList> rawLayoutSnapshot(QGridLayout *first,QGridLayout *second)
+{
+  QHash<QLabel*,QStringList> snapshot;
+  for(QGridLayout *grid:{first,second}){
+    for(int row=0;row<grid->rowCount();++row){
+      for(int col=0;col<(row==0?1:2);++col){
+        auto *item=grid->itemAtPosition(row,col);
+        auto *label=item?qobject_cast<QLabel*>(item->widget()):nullptr;
+        if(!label)continue;
+        QString help;
+        if(col==1&&label->text()!=QStringLiteral("--")){
+          help=label->property("sessionRawStaticHelp").toString();
+          if(help.isEmpty())help=label->property("sessionRawReferenceHelp").toString();
+          if(help.isEmpty())help=label->toolTip();
+        }
+        snapshot.insert(label,QStringList()<<label->text()<<help);
+      }
+    }
+  }
+  return snapshot;
 }
 
 void MainWindow::onDataReady()
@@ -1359,8 +1391,60 @@ void MainWindow::onDataReady()
     m_ui->m_waterTempGauge->setProperty("session220Unavailable",!current(QStringLiteral("coolant_c")));
     m_ui->m_airTempGauge->setProperty("session220Unavailable",!current(QStringLiteral("intake_c")));
     restoreNaPages();
+    m_ui->raw->setProperty("sessionRawOfflineSnapshot",false);
     clearNaIdentityStatus();
-    for(QGridLayout *grid:{m_ui->HF_table,m_ui->HF_table_2})completeRawCalculatedRows(grid,m_naExtraValues,true);
+    // Structured MEMS 2J/3 data have their own packet identifiers.
+    // Reuse the existing grids, not the legacy 80/7D byte positions.
+    const auto fields=MemsStructuredDisplay::fields(m_mems->ecuFamily()==MemsEcuFamily::Mems3);
+    const QVariantMap received=values.value(QStringLiteral("_received")).toMap();
+    int index=0;
+    int gridIndex=0;
+    for(QGridLayout *grid:{m_ui->HF_table,m_ui->HF_table_2}){
+      completeRawCalculatedRows(grid,m_naExtraValues,true);
+      auto cell=[&](int row,int column)->QLabel*{
+        auto *item=grid->itemAtPosition(row,column);
+        return item?qobject_cast<QLabel*>(item->widget()):nullptr;
+      };
+      if(auto *header=cell(0,0)){rememberNaLabel(header);header->setText(family);}
+      const int limit=gridIndex++==0?(fields.count+1)/2:fields.count;
+      for(int row=1;row<grid->rowCount();++row){
+        auto *position=cell(row,0),*name=cell(row,1),*raw=cell(row,2),*result=cell(row,3);
+        if(!position||!name||!raw||!result)continue;
+        rememberNaLabel(position);rememberNaLabel(name);
+        if(index>=limit){
+          position->setText(QStringLiteral("--"));name->setText(QStringLiteral("--"));
+          name->setToolTip(QString());name->setProperty("sessionRawStaticHelp",QVariant());
+          continue;
+        }
+        const auto &f=fields.rows[index++];
+        const QString key=QString::fromLatin1(f.key);
+        const bool rawOnly=key.endsWith(QStringLiteral("_raw"),Qt::CaseInsensitive);
+        const bool state=QString::fromLatin1(f.unit)==QStringLiteral("0/1");
+        const QString unit=key==QStringLiteral("idle_steps")?I18n::text(29065):
+          state?QString():QString::fromUtf8(f.unit);
+        const QString title=I18n::text(f.label);
+        const QString help=title+QStringLiteral("\n")+(rawOnly?I18n::text(29112):unit.isEmpty()?I18n::text(29114):unit);
+        position->setText(QString::fromLatin1(f.packet));name->setText(title);
+        name->setProperty("sessionRawStaticHelp",help);
+        QString tip=help;
+        if(values.contains(key)&&!current(key))tip+=QStringLiteral("\n")+I18n::text(2974001);
+        if(values.contains(key)){
+          const QString rawValue=rawOnly?values.value(key).toString():
+            received.contains(key)?received.value(key).toString():QStringLiteral("--");
+          raw->setText(rawValue);
+          if(rawOnly&&!rawValue.isEmpty())tip+=QStringLiteral("\n")+rawValue;
+          if(key==QStringLiteral("faults_raw"))
+            result->setText(MemsStructuredSample::currentFaultRead(values,now)?I18n::text(29113):I18n::text(2974001));
+          else if(!rawOnly){
+            const QString value=state?I18n::text(values.value(key).toBool()?29038:29039):
+              QString::number(values.value(key).toDouble(),'f',key==QStringLiteral("battery_v")?3:2);
+            result->setText(unit.isEmpty()?value:value+QStringLiteral(" ")+unit);
+          }
+        }
+        name->setToolTip(tip);
+      }
+    }
+    m_ui->raw->setProperty("sessionRawHasLayout",true);
     updateGaugeTestAvailability(this,true,nullptr);
     updateAdditionalErrors(this,true,nullptr);
     m_summaryTab->update2JData(values,family);
@@ -1430,6 +1514,8 @@ void MainWindow::onDataReady()
     const bool kline=m_mems->ecuFamily()==MemsEcuFamily::Mems19;
     const QString family=MemsPartial::name(kline);
     restoreNaPages();setDefaultFaultLabels();clearNaIdentityStatus();
+    m_ui->raw->setProperty("sessionRawOfflineSnapshot",false);
+    for(QGridLayout *grid:{m_ui->HF_table,m_ui->HF_table_2})completeRawCalculatedRows(grid,m_naExtraValues,true);
     updateSettingsStateIndicators(this);
     updateGaugeTestAvailability(this,true,&naEvidence);
     updateAdditionalErrors(this,true,&naEvidence);
@@ -1561,6 +1647,7 @@ void MainWindow::onDataReady()
     IaMemsService::instance()->setStructuredDiagnostic(family,values,m_diagnosticPanel?m_diagnosticPanel->structuredDiagnosticReport():QString());
     completeRawCalculatedRows(m_ui->HF_table,m_naExtraValues,false,{b.data(),b.size()});
     completeRawCalculatedRows(m_ui->HF_table_2,m_naExtraValues,false,{a.data(),a.size()});
+    m_ui->raw->setProperty("sessionRawHasLayout",true);
     if(!m_logger->logStructuredData(values,MemsPartial::logName(kline))){
       onStopLogging();
       QMessageBox::warning(this,I18n::text(7054),I18n::text(7055).arg(m_logger->getLogPath()),QMessageBox::Ok);
@@ -1573,8 +1660,10 @@ void MainWindow::onDataReady()
   m_ui->m_idleBypassPosBar_2->resetFormat();
   updateGaugeTestAvailability(this,true,&naEvidence);
   const bool naIdentified=naEvidence.identifiedProfile()!=nullptr;
-  if(!naIdentified)restoreNaPages();
-  else for(QLabel *label:m_naExtraValues){label->clear();label->hide();}
+  if(!naIdentified||m_ui->raw->property("sessionRawOfflineSnapshot").toBool())restoreNaPages();
+  m_ui->raw->setProperty("sessionRawOfflineSnapshot",false);
+  // Reset the previous sample, without hiding any result cell.
+  for(QGridLayout *grid:{m_ui->HF_table,m_ui->HF_table_2})completeRawCalculatedRows(grid,m_naExtraValues,true);
   const QByteArray naIdentity=naIdentified?
       QByteArray(naEvidence.identifiedProfile()->firmware,8)+
       QByteArray(reinterpret_cast<const char*>(naEvidence.identity().data()),4):QByteArray();
@@ -2023,7 +2112,8 @@ void MainWindow::onDataReady()
  m_ui->m_7D_0E->setText(MemsExtendedDtc::raw(&naEvidence,3,data->dtc3));
  m_ui->r_7D_0E->setText(MemsExtendedDtc::text(&naEvidence,3));  
  m_ui->m_7D_0F->setText(QString::number(data->idle_base_pos));
- m_ui->r_7D_0F->setText("");
+ // Preserve the historical value; only the qualified decoder assigns a physical unit.
+ m_ui->r_7D_0F->setText(QString::number(data->idle_base_pos));
  m_ui->m_7D_10->setText(MemsExtendedDtc::raw(&naEvidence,6,data->uk7));
  m_ui->r_7D_10->setText(MemsExtendedDtc::text(&naEvidence,6)); 
  m_ui->m_7D_11->setText(MemsExtendedDtc::raw(&naEvidence,4,data->dtc4));
@@ -2097,6 +2187,7 @@ void MainWindow::onDataReady()
     else
     {m_ui->r_80_0E->setText(I18n::text(7045) /* EN: no fault */);}  
  m_ui->m_80_0F->setText(QString::number(data->idle_set_point));
+ // The raw byte is available above; its physical scaling is not universal.
  m_ui->m_80_10->setText(QString::number(data->idle_hot));
  m_ui->r_80_10->setText(injectionProfile&&Mems217::present(frame80,16)?QString::number(frame80.bytes[16])+QStringLiteral(" ")+I18n::text(29065):QString::number(data->idle_hot - 35)+QStringLiteral(" ")+I18n::text(29065));
  m_ui->m_80_11->setText(QString::number(data->uk2));
@@ -2135,7 +2226,9 @@ void MainWindow::onDataReady()
     };
     auto field=[&](QLabel *name,QLabel *raw,QLabel *out,int title,const Value &v,const QString &value,int help){
       rememberNaLabel(name);name->setText(I18n::text(title));name->setToolTip(I18n::text(help));
-      raw->setText(rawText(v));if(out)out->setText(value);
+      name->setProperty("sessionRawStaticHelp",I18n::text(help));
+      if(v.availability!=Availability::Missing)raw->setText(rawText(v));
+      if(out)out->setText(value);
     };
     field(m_ui->label_80x0B,m_ui->m_80_0B,m_ui->r_80_0B,2972301,m.dn,Mems220::inputState(m.dn),2972307);
     field(m_ui->label_80x0C,m_ui->m_80_0C,m_ui->r_80_0C,2972302,m.ac,Mems220::inputState(m.ac),2972307);
@@ -2163,8 +2256,13 @@ void MainWindow::onDataReady()
     }
     field(m_ui->label_0x1F,m_ui->m_7D_1F,extra(m_ui->m_7D_1F,m_ui->HF_table),29033,m.learnCount,Mems220::count(m),29054);
   }
-  completeRawCalculatedRows(m_ui->HF_table,m_naExtraValues,false,Mems217::frame7d(naEvidence));
-    completeRawCalculatedRows(m_ui->HF_table_2,m_naExtraValues,false,Mems217::frame80(naEvidence));
+  const auto &raw7d=naEvidence.extended7d();
+  const auto &raw80=naEvidence.extended80();
+  completeRawCalculatedRows(m_ui->HF_table,m_naExtraValues,false,
+    raw7d.empty()?Mems217::frame7d(naEvidence):Mems16Na::Frame{raw7d.data(),raw7d.size()});
+  completeRawCalculatedRows(m_ui->HF_table_2,m_naExtraValues,false,
+    raw80.empty()?Mems217::frame80(naEvidence):Mems16Na::Frame{raw80.data(),raw80.size()});
+  m_ui->raw->setProperty("sessionRawHasLayout",true);
   if(!m_logger->logData(data,naEvidence)) {
     onStopLogging();
     QMessageBox::warning(this,I18n::text(7054),I18n::text(7055).arg(m_logger->getLogPath()),QMessageBox::Ok);
@@ -2449,6 +2547,8 @@ void MainWindow::onConnect()
  */
 void MainWindow::onDisconnect()
 {
+  const auto rawSnapshot=m_ui->raw->property("sessionRawHasLayout").toBool()?
+      rawLayoutSnapshot(m_ui->HF_table,m_ui->HF_table_2):QHash<QLabel*,QStringList>();
   m_activeSerialPort.clear();
   m_rawEcuIdText.clear();
   m_rawEcuId.clear();
@@ -2465,8 +2565,15 @@ void MainWindow::onDisconnect()
   setDefaultFaultLabels();
   clearNaIdentityStatus();
   if(m_logger)m_logger->endNaSession();
-  if(m_summaryTab)m_summaryTab->showNaDocumentation();
+  if(m_summaryTab)m_summaryTab->showNaDocumentation(true);
   showNaPages(Mems16Na::SessionEvidence(),true);
+  for(auto it=rawSnapshot.constBegin();it!=rawSnapshot.constEnd();++it){
+    rememberNaLabel(it.key());
+    it.key()->setText(it.value().value(0));
+    it.key()->setToolTip(it.value().value(1));
+    it.key()->setProperty("sessionRawStaticHelp",it.value().value(1));
+  }
+  m_ui->raw->setProperty("sessionRawOfflineSnapshot",!rawSnapshot.isEmpty());
   if(m_diagnosticPanel)m_diagnosticPanel->endNaSession();
   IaMemsService::instance()->clearNaDiagnostic();
   EcuCommunicationLog::finish();
@@ -2568,6 +2675,8 @@ void MainWindow::onDisconnect()
 void MainWindow::onReadError()
 {
   if(m_closing || !m_reconnectPolicy.lost())return;
+  const auto rawSnapshot=m_ui->raw->property("sessionRawHasLayout").toBool()?
+      rawLayoutSnapshot(m_ui->HF_table,m_ui->HF_table_2):QHash<QLabel*,QStringList>();
   restorePartialLamps(this);
   IaMemsService::instance()->clearPartialDiagnostic();
   updateSettingsStateIndicators(this);
@@ -2576,6 +2685,14 @@ void MainWindow::onReadError()
   for(const char *name:{"injectorTestReply","coilTestReply"})if(auto *label=findChild<QLabel*>(QString::fromLatin1(name))){label->clear();label->setToolTip(QString());}
   restoreNaPages();
   for(QGridLayout *grid:{m_ui->HF_table,m_ui->HF_table_2})completeRawCalculatedRows(grid,m_naExtraValues,true);
+  for(auto it=rawSnapshot.constBegin();it!=rawSnapshot.constEnd();++it){
+    rememberNaLabel(it.key());
+    it.key()->setText(it.value().value(0));
+    it.key()->setToolTip(it.value().value(1));
+    it.key()->setProperty("sessionRawStaticHelp",it.value().value(1));
+  }
+  m_ui->raw->setProperty("sessionRawOfflineSnapshot",!rawSnapshot.isEmpty());
+  if(m_summaryTab)m_summaryTab->showNaDocumentation(true);
   setDefaultFaultLabels();
   if(m_diagnosticPanel)m_diagnosticPanel->invalidateCoolantTest();
   IaMemsService::instance()->clearNaDiagnostic();
@@ -3346,10 +3463,11 @@ void MainWindow::restoreNaPages()
     label->setText(it.value().value(0));
     label->setToolTip(it.value().value(1));
     label->setContentsMargins(m_naOriginalMargins.value(label));
+    label->setProperty("sessionRawStaticHelp",QVariant());
   }
   m_naOriginalLabels.clear();
   m_naOriginalMargins.clear();
-  for(QLabel *label:m_naExtraValues) { label->clear(); label->hide(); }
+  for(QLabel *label:m_naExtraValues) { label->setText(QStringLiteral("--")); label->show(); }
   if(!m_naFaultHistoryIdentity.isEmpty())m_prevFaultMaskValid=false;
   m_naFaultHistoryIdentity.clear();
 }
@@ -3412,6 +3530,7 @@ void MainWindow::showNaPages(const Mems16Na::SessionEvidence &na,bool documentat
     // No extra row or global scroll for multiple simultaneous faults.
     if(documentationOnly) {
       name->setToolTip(help.isEmpty()?documentation(title.isEmpty()?name->text():title):documentation(help));
+      name->setProperty("sessionRawReferenceHelp",name->toolTip());
     } else if(!help.isEmpty() || !result)
       name->setToolTip(calculated+(help.isEmpty()?QString():QStringLiteral("\n\n")+help));
   };

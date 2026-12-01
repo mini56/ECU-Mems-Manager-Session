@@ -13,6 +13,7 @@
 #include "mems16na_presentation.h"
 #include "mems219_units.h"
 #include "mems_structured_sample_qt.h"
+#include "mems_structured_display.h"
 #include "memscorrection_presentation.h"
 #include "mems220_presentation.h"
 #include "memsextendeddtc_presentation.h"
@@ -545,54 +546,7 @@ void SummaryTab::update2JData(const QVariantMap &values, const QString &family)
   clearNaPresentation();
   // MEMS 2J sends 0x21/0x61 measurements, not ROSCO 0x80/0x7D.
   // Reuse the existing three measurement tables without mixing the units.
-  struct Field { const char *key; int label; const char *unit; };
-  static const Field fields2J[] = {
-    {"rpm",29120,"tr/min"},
-    {"coolant_c",29121,"°C"},
-    {"intake_c",29122,"°C"},
-    {"oil_c",29123,"°C"},
-    {"map_kpa",29124,"kPa"},
-    {"throttle_deg",29125,"°"},
-    {"battery_v",29126,"V"},
-    {"lambda_feedback_percent",29127,"%"},
-    {"lambda_o2_raw",29128,""},
-    {"fuel_raw",29129,""},
-    {"idle_steps",29130,""},
-    {"idle_target_rpm",29131,"tr/min"},
-    {"idle_offset_raw10",29132,""},
-    {"rpm_error",29133,"tr/min"},
-    {"speed_raw",29134,""},
-    {"coil1_raw",29135,""},
-    {"coil2_raw",29136,""},
-    {"injector1_raw",29137,""},
-    {"injector2_raw",29138,""},
-    {"injector3_raw",29139,""},
-    {"injector4_raw",29140,""},
-    {"ignition_on",29141,"0/1"},
-    {"throttle_closed",29142,"0/1"},
-    {"ac_requested",29143,"0/1"},
-    {"primary_sync",29144,"0/1"},
-    {"secondary_sync",29145,"0/1"},
-    {"closed_loop",29146,"0/1"},
-    {"cam_raw",29147,""},
-    {"faults_raw",29148,""},
-    {"DATA_00_RAW",29149,""},
-    {"DATA_06_RAW",29150,""}
-  };
-  static const Field fields3[] = {
-    {"rpm",29120,"tr/min"},
-    {"coolant_c",29121,"°C"},
-    {"oil_c",29123,"°C"},
-    {"intake_c",29122,"°C"},
-    {"map_kpa",29124,"kPa"},
-    {"throttle_mv",29151,"mV"},
-    {"lambda_feedback_percent",29127,"%"},
-    {"lambda_mv",29152,"mV"},
-    {"coil1_us",29153,"µs"},
-    {"coil2_us",29154,"µs"},
-    {"rpm_deviation_raw",29155,""},
-    {"faults_raw",29148,""}
-  };
+  using Field=MemsStructuredDisplay::Field;
     static const Field fieldsPartial[]={
         {"rpm",29120,"tr/min"},{"coolant_c",29121,"°C"},{"intake_c",29122,"°C"},
         {"map_kpa",29124,"kPa"},{"battery_v",29126,"V"},{"throttle_deg",29125,"°"},
@@ -623,10 +577,9 @@ void SummaryTab::update2JData(const QVariantMap &values, const QString &family)
     };
   const bool partial=family.endsWith(QStringLiteral("80/7D"));
   const bool is3=family==QStringLiteral("MEMS 3");
-  const Field *fields=partial?fieldsPartial:is3?fields3:fields2J;
-  const int count=partial?int(sizeof(fieldsPartial)/sizeof(fieldsPartial[0])):is3
-      ? int(sizeof(fields3)/sizeof(fields3[0]))
-      : int(sizeof(fields2J)/sizeof(fields2J[0]));
+  const auto protocolFields=MemsStructuredDisplay::fields(is3);
+  const Field *fields=partial?fieldsPartial:protocolFields.rows;
+  const int count=partial?int(sizeof(fieldsPartial)/sizeof(fieldsPartial[0])):protocolFields.count;
   const bool refreshColumns=!m_showing2J ||
       m_table0->isRowHidden(9)!=(count<=9) ||
       m_table0->isRowHidden(12)!=(count<=12);
@@ -732,7 +685,9 @@ void SummaryTab::apply220Presentation(const Mems16Na::SessionEvidence &s)
     m_showing220=true;
   }
   auto field=[&](int i,int title,const Value &v,const QString &value,int help){
-    item(i,0)->setText(I18n::text(title));setValue(i,rawText(v),value);setTooltip(i,I18n::text(help));
+    item(i,0)->setText(I18n::text(title));
+    setValue(i,v.availability==Availability::Missing?item(i,2)->text():rawText(v),value);
+    setTooltip(i,I18n::text(help));
   };
   field(m_rowUk1,2972301,m.dn,Mems220::inputState(m.dn),2972307);
   field(m_rowParkNeutralSwitch,2972302,m.ac,Mems220::inputState(m.ac),2972307);
@@ -748,8 +703,8 @@ void SummaryTab::apply220Presentation(const Mems16Na::SessionEvidence &s)
   for(int j=0;j<4;++j){
     const QString label=j==0?I18n::text(2972001):I18n::text(2972002).arg(j+1);
     item(hi[j],0)->setText(label);item(lo[j],0)->setText(label+QStringLiteral(" (LSB)"));
-    setValue(hi[j],m.pair?QString::number(b.bytes[23+2*j]):QStringLiteral("--"),j==0?Mems220::reference(m):QStringLiteral("--"));
-    setValue(lo[j],m.pair?QString::number(b.bytes[24+2*j]):QStringLiteral("--"),QStringLiteral("--"));
+    setValue(hi[j],Mems217::present(b,23+2*j)?QString::number(b.bytes[23+2*j]):item(hi[j],2)->text(),j==0?Mems220::reference(m):QStringLiteral("--"));
+    setValue(lo[j],Mems217::present(b,24+2*j)?QString::number(b.bytes[24+2*j]):item(lo[j],2)->text(),QStringLiteral("--"));
     setTooltip(hi[j],I18n::text(2972004));setTooltip(lo[j],I18n::text(2972004));
   }
   field(m_rowUk1C,29033,m.learnCount,Mems220::count(m),29054);
@@ -764,7 +719,8 @@ void SummaryTab::clearNaPresentation()
     const int row=i%m_rowsPerTable;
     t->setRowHidden(row,false);
     t->item(row,0)->setText(m_naSavedLabels.value(i));
-    const QString tip=m_naSavedTooltips.value(i);
+    QString tip=m_naSavedTooltips.value(i);
+    if(tip.isEmpty())tip=t->item(row,0)->data(Qt::UserRole+31).toString();
     for(int col=0;col<4;++col)t->item(row,col)->setToolTip(tip);
     t->item(row,1)->setIcon(tip.isEmpty()?QIcon():QIcon(":/icons/helpbubble.png"));
     setValue(i,QStringLiteral("--"),QStringLiteral("--"));
@@ -773,8 +729,27 @@ void SummaryTab::clearNaPresentation()
   for(QTableWidget *t:{m_table0,m_table1,m_table2})sizeSummaryTable(t);
 }
 
-void SummaryTab::showNaDocumentation()
+void SummaryTab::showNaDocumentation(bool retainPresentation)
 {
+  if(retainPresentation){
+    const int dtcRows[]={m_rowDtc0,m_rowDtc1,m_rowDtc2,m_rowDtc3,m_rowDtc4,m_rowDtc5,m_rowUk7};
+    const Mems16Na::Group groups[]={Mems16Na::Group::Dtc0,Mems16Na::Group::Dtc1,Mems16Na::Group::Dtc2,
+      Mems16Na::Group::Dtc3,Mems16Na::Group::Dtc4,Mems16Na::Group::Dtc5,Mems16Na::Group::Indirect7D10};
+    for(int i=0;i<m_rowCount;++i){
+      auto *table=i/m_rowsPerTable==0?m_table0:i/m_rowsPerTable==1?m_table1:m_table2;
+      const int row=i%m_rowsPerTable;
+      setValue(i,QStringLiteral("--"),QStringLiteral("--"));
+      QString tip=table->item(row,0)->toolTip();
+      if(m_showing2J)tip=tip.section(QLatin1Char('\n'),0,1);
+      else {
+        for(int j=0;j<7;++j)if(i==dtcRows[j])tip=Mems16Na::dtcDocumentation(groups[j]);
+        if(m_showingNa&&i==m_rowLambdaStatus)tip=table->item(row,0)->data(Qt::UserRole+31).toString();
+      }
+      if(!tip.isEmpty())setTooltip(i,tip);
+      else for(int col=0;col<4;++col)table->item(row,col)->setToolTip(QString());
+    }
+    return;
+  }
   clear13Analogue();
   clear220Presentation();
   if(m_showing2J) {
@@ -791,6 +766,11 @@ void SummaryTab::showNaDocumentation()
   }
   clearNaPresentation();
   applyNaPresentation(Mems16Na::SessionEvidence(),true);
+  for(int i=0;i<m_rowCount;++i){
+    auto *table=i/m_rowsPerTable==0?m_table0:i/m_rowsPerTable==1?m_table1:m_table2;
+    auto *item=table->item(i%m_rowsPerTable,0);
+    if(item)item->setData(Qt::UserRole+31,item->toolTip());
+  }
 }
 
 void SummaryTab::applyNaPresentation(const Mems16Na::SessionEvidence &na,bool documentationOnly)
