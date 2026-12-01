@@ -489,19 +489,23 @@ void MEMSInterface::runServiceLoop()
             const QByteArray bytes=trace.read(count);
             if(bytes.size()==count &&
                Mems16Na::consumeExtendedPair(m_naSession,bytes.toStdString(),family==MemsEcuFamily::Mems19 && m_kline19LocalEcho,
-                  nextData.engine_rpm,nextData.dtc2,nextData.dtc3,nextData.dtc4,nextData.dtc5,receivedAt) && m_naSession.ready()) {
-              const auto a=m_naSession.frame80();
-              const auto b=m_naSession.frame7d();
+                  nextData.engine_rpm,nextData.dtc2,nextData.dtc3,nextData.dtc4,nextData.dtc5,receivedAt)) {
+              const auto &rawA=m_naSession.extended80();
+              const auto &rawB=m_naSession.extended7d();
+              const Mems16Na::Frame a{rawA.data(),rawA.size()}, b{rawB.data(),rawB.size()};
               // Verify the raw trace belongs to the same DLL sample.
+              const auto differs=[](Mems16Na::Frame f,unsigned offset,unsigned value){
+                  return offset<f.size&&f.bytes[offset]!=value;
+              };
               if(Mems16Na::word(a,1)!=nextData.engine_rpm ||
-                 a.bytes[4]!=nextData.ambient_temp || a.bytes[6]!=nextData.fuel_temp ||
-                 a.bytes[9]!=nextData.throttle_pot || a.bytes[13]!=nextData.dtc0 ||
-                 a.bytes[14]!=nextData.dtc1 || a.bytes[16]!=nextData.idle_hot ||
-                 b.bytes[2]!=nextData.throttle_angle || b.bytes[5]!=nextData.dtc2 ||
-                 b.bytes[11]!=nextData.long_term_fuel_trim ||
-                 b.bytes[12]!=nextData.short_term_fuel_trim ||
-                 b.bytes[20]!=nextData.idle_error2 || b.bytes[21]!=nextData.uk10 ||
-                 b.bytes[31]!=nextData.uk1C)
+                 differs(a,4,nextData.ambient_temp) || differs(a,6,nextData.fuel_temp) ||
+                 differs(a,9,nextData.throttle_pot) || differs(a,13,nextData.dtc0) ||
+                 differs(a,14,nextData.dtc1) || differs(a,16,nextData.idle_hot) ||
+                 differs(b,2,nextData.throttle_angle) || differs(b,5,nextData.dtc2) ||
+                 differs(b,11,nextData.long_term_fuel_trim) ||
+                 differs(b,12,nextData.short_term_fuel_trim) ||
+                 differs(b,20,nextData.idle_error2) || differs(b,21,nextData.uk10) ||
+                 differs(b,31,nextData.uk1C))
                 m_naSession.discardPair();
             }
           }

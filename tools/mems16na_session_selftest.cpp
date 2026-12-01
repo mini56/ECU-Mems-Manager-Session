@@ -108,6 +108,15 @@ int main(int argc,char**argv){
     CHECK(!liveHistory.coolantFaultSeenAt());
     liveHistory.observeOrdinaryCoolantFault(1,500);
     CHECK(liveHistory.coolantFaultSeenAt()==500);
+    // A valid short 80 frame still carries DTC0; no full-length profile gate.
+    liveHistory.clearRecordedCoolantAnomaly();
+    Bytes shortA(15,0),shortB(14,0);shortA[0]=15;shortB[0]=14;
+    CHECK(liveHistory.observeRawPair(shortA.data(),shortA.size(),shortB.data(),shortB.size()));
+    liveHistory.observeOrdinaryCoolantFault(0,600);
+    shortA[13]=1;
+    CHECK(liveHistory.observeRawPair(shortA.data(),shortA.size(),shortB.data(),shortB.size()));
+    liveHistory.observeOrdinaryCoolantFault(1,700);
+    CHECK(liveHistory.coolantFaultSeenAt()==700);
     transaction(s,0x80,a);transaction(s,0x7D,packet(0x7D,14));CHECK(!s.ready());
     transaction(s,0x80,a);transaction(s,0x7D,packet(0x7D,33));CHECK(!s.ready());
     auto broken=b; broken[1]=14;

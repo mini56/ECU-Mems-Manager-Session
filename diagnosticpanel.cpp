@@ -562,9 +562,23 @@ void DiagnosticPanel::exportReport()
 
 
 void DiagnosticPanel::update2JData(const QVariantMap &values, const QStringList &faults,
-                                   const QString &family)
+                                   const QString &family, const Mems16Na::SessionEvidence *ordinaryEvidence)
 {
     if(!m_showing2J||m_structuredEcuName!=family)endNaSession();
+    if(ordinaryEvidence){
+        if(m_naEvidence.firmwareName()!=ordinaryEvidence->firmwareName()||m_naEvidence.identity()!=ordinaryEvidence->identity()){
+            m_passive.reset();m_sensorObservation.reset();resetReceivedSensors();
+        }
+        m_naEvidence=*ordinaryEvidence;
+        m_passive.sample(m_naEvidence);
+        m_sensorObservation.observe(Mems222::sample(m_naEvidence));
+        const auto a=Mems217::frame80(m_naEvidence), b=Mems217::frame7d(m_naEvidence);
+        const unsigned offsets[]={6,3,5,9,10,7};
+        for(int i=0;i<6;++i){
+            const auto frame=i==0?b:a;
+            if(Mems217::present(frame,offsets[i]))m_receivedSensors[i].add(frame.bytes[offsets[i]],false);
+        }
+    }
     m_showing2J=true;
     m_structuredEcuName=family;
     m_haveData=true;
@@ -602,6 +616,7 @@ void DiagnosticPanel::rebuildStructured()
                      QStringLiteral("Bit de défaut interprété par le décodeur existant."));
         addCheck(QStringLiteral("DTC"),faults.isEmpty()?QStringLiteral("--"):QString::number(faults.size())+QStringLiteral("+"),
                  I18n::text(29048),QStringLiteral("Diagnostic incomplet : les autres défauts ne sont pas exclus."));
+        addPassiveChecks();addSensorObservations();
         m_report->setPlainText(buildReport());
         return;
     }

@@ -26,7 +26,8 @@ public:
     bool clearRecordedAnomalies();
     void invalidateCoolantTest(bool connectionLost=true);
     void update2JData(const QVariantMap &values, const QStringList &faults,
-                      const QString &family = QStringLiteral("MEMS 2J"));
+                      const QString &family = QStringLiteral("MEMS 2J"),
+                      const Mems16Na::SessionEvidence *ordinaryEvidence = nullptr);
     void setEcuId(const QByteArray &id);
     // The IA consumes the same report, not a competing set of diagnostic rules.
     QString naDiagnosticReport() const { return m_coolantFresh.isValid()&&m_coolantFresh.elapsed()<=3000&&m_naEvidence.identifiedProfile()?buildNaReport():QString(); }
