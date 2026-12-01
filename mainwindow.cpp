@@ -1598,8 +1598,18 @@ void MainWindow::onDataReady()
     for(QObject *g:{static_cast<QObject*>(m_ui->e_idle_error),static_cast<QObject*>(m_ui->m_short_term_correction),
         static_cast<QObject*>(m_ui->e_short_term_fuel_trim)})
       g->setProperty("session220Unavailable",true);
-    m_ui->e_short_term_fuel_trim->setProperty("session217LambdaUnavailable",true);
-    m_ui->e_short_term_fuel_trim->setProperty("session217LambdaCorrection",false);
+    const auto partialLambda=Mems219::correctionReading(naEvidence,true);
+    const bool partialLambdaAvailable=Mems219::correctionDisplayable(partialLambda);
+    for(QObject *g:{static_cast<QObject*>(m_ui->m_short_term_correction),static_cast<QObject*>(m_ui->e_short_term_fuel_trim)}){
+      g->setProperty("session220Unavailable",!partialLambdaAvailable);
+      g->setProperty("sessionCorrectionValue",partialLambdaAvailable?QVariant(partialLambda.value):QVariant());
+      g->setProperty("sessionCorrectionHistorical",partialLambda.kind==Mems219::CorrectionKind::Historical);
+      g->setProperty("session219Unit",MemsCorrection::unit(partialLambda,true));
+      if(partialLambda.kind==Mems219::CorrectionKind::Unqualified){g->setProperty("sessionGaugeMin",0);g->setProperty("sessionGaugeMax",255);}
+    }
+    if(partialLambdaAvailable){m_ui->m_short_term_correction->setValue(partialLambda.value);m_ui->e_short_term_fuel_trim->setValue(partialLambda.value);}
+    m_ui->e_short_term_fuel_trim->setProperty("session217LambdaUnavailable",!partialLambdaAvailable);
+    m_ui->e_short_term_fuel_trim->setProperty("session217LambdaCorrection",partialLambda.kind==Mems219::CorrectionKind::Qualified);
     const auto partialInjection=Mems219::correctionReading(naEvidence,false);
     m_ui->m_long_trim->setText(MemsCorrection::compact(partialInjection,false));
     m_ui->e_FuelTrim_lcd->display(MemsCorrection::number(partialInjection));
@@ -1698,9 +1708,14 @@ void MainWindow::onDataReady()
   const auto lambdaReading=Mems219::correctionReading(naEvidence,true,data->short_term_fuel_trim);
   const bool lambdaAvailable=Mems219::correctionDisplayable(lambdaReading);
   const bool lambdaHistorical=lambdaReading.kind==Mems219::CorrectionKind::Historical;
+  const bool lambdaRaw=lambdaReading.kind==Mems219::CorrectionKind::Unqualified;
   for(QObject *g:{static_cast<QObject*>(m_ui->m_short_term_correction),static_cast<QObject*>(m_ui->e_short_term_fuel_trim)}){
       g->setProperty("sessionCorrectionHistorical",lambdaHistorical);
-      g->setProperty("sessionCorrectionValue",lambdaReading.value);
+      g->setProperty("sessionCorrectionValue",lambdaAvailable?QVariant(lambdaReading.value):QVariant());
+      if(lambdaRaw){
+          g->setProperty("sessionGaugeMin",0);
+          g->setProperty("sessionGaugeMax",255);
+      }
   }
   m_ui->m_short_term_correction->setProperty("session220Unavailable",!lambdaAvailable);
   m_ui->m_short_term_correction->setProperty("session219Unit",MemsCorrection::unit(lambdaReading,true));

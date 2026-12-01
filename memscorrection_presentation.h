@@ -11,6 +11,7 @@ inline QString number(const CorrectionReading &r){
 inline QString unit(const CorrectionReading &r,bool lambda){
     if(r.kind==CorrectionKind::Qualified)return lambda?QStringLiteral("%"):QStringLiteral("µs");
     if(r.kind==CorrectionKind::Historical)return I18n::text(2973901);
+    if(r.kind==CorrectionKind::Unqualified)return I18n::text(29112);
     return QStringLiteral("--");
 }
 inline QString compact(const CorrectionReading &r,bool lambda){

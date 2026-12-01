@@ -41,7 +41,7 @@ inline CorrectionReading correctionReading(const Mems16Na::SessionEvidence &s,bo
     return {CorrectionKind::Historical,int(raw)-(lambda?100:128)};
 }
 inline bool correctionDisplayable(const CorrectionReading &r){
-    return r.kind==CorrectionKind::Qualified||r.kind==CorrectionKind::Historical;
+    return r.kind!=CorrectionKind::Missing;
 }
 // Offline test plan only: no serial transport or physical qualification.
 enum class GaugeIntent { Minimum, Maximum, Stop, MotorStarted, LostLink };
