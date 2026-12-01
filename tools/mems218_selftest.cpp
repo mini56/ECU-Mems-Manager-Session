@@ -17,10 +17,10 @@ int main(){
     assert(gaugeState(true,nullptr)==GaugeState::Unidentified);
     assert(gaugeState(true,&cold)==GaugeState::EngineRunning);
     assert(gaugeState(true,&stopped)==GaugeState::AwaitBench);
-    Mems16Na::SessionEvidence anonymous;
+    Mems16Na::SessionEvidence anonymousStopped;
     const auto stopped80=Mems217::frame80(stopped),stopped7d=Mems217::frame7d(stopped);
-    assert(anonymous.observeRawPair(stopped80.bytes,stopped80.size,stopped7d.bytes,stopped7d.size));
-    assert(gaugeState(true,&anonymous)==GaugeState::AwaitBench);
+    assert(anonymousStopped.observeRawPair(stopped80.bytes,stopped80.size,stopped7d.bytes,stopped7d.size));
+    assert(gaugeState(true,&anonymousStopped)==GaugeState::AwaitBench);
     auto crank=sample(80,0,0,1);assert(gaugeState(true,&crank)==GaugeState::EngineRunning);
     auto invalid=stopped;invalid.discardPair();assert(gaugeState(true,&invalid)==GaugeState::AwaitData);
     for(const char *f:{"AANMP002","AANMP000","ABNMF032","ABNMP005","ACNMF024","ACNMF026"})assert(gaugePathDocumented(f));
@@ -43,6 +43,11 @@ int main(){
     a19[0]=28;b19[0]=33;b19[1]=1;
     tach.setExtended80(a19);tach.setExtended7d(b19);
     assert(instrumentSafeSample(InstrumentAction::Tachometer,tach,MemsEcuFamily::Mems19));
+    b19[1]=64;tach.setExtended7d(b19);
+    assert(instrumentSafeSample(InstrumentAction::Tachometer,tach,MemsEcuFamily::Mems19));
+    a19[27]=1;tach.setExtended80(a19);
+    assert(!instrumentSafeSample(InstrumentAction::Tachometer,tach,MemsEcuFamily::Mems19));
+    a19[27]=0;tach.setExtended80(a19);b19[1]=1;tach.setExtended7d(b19);
     assert(!instrumentDocumented(InstrumentAction::GaugeMin,tach));
     b19[1]=0;tach.setExtended7d(b19);
     assert(!instrumentSafeSample(InstrumentAction::Tachometer,tach,MemsEcuFamily::Mems19));

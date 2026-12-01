@@ -31,6 +31,8 @@
 #include "i18n.h"
 #include "memsinterface.h"
 #include "overviewpage.h"
+#include "mems217_passive.h"
+#include "mems219_units.h"
 
 class Mems19TestTab final : public QWidget
 {
@@ -697,8 +699,39 @@ private:
     void captureDataSample()
     {
         if (!m_mems || !m_captureActive) return;
-        mems_data *d = m_mems->getData(); if (!d) return; ensureSessionFiles(); ++m_readCount; m_lastRpm = d->engine_rpm;
-        if (m_dataFile.isOpen())
+        Mems16Na::SessionEvidence evidence;
+        mems_data *d=m_mems->getData(&evidence);
+        const auto a=Mems217::frame80(evidence),b=Mems217::frame7d(evidence);
+        const bool partial=!d&&evidence.partialPair()&&Mems217::present(a,8);
+        if(!d&&!partial)return;
+        const int rpm=d?d->engine_rpm:Mems16Na::word(a,1);
+        const int battery=d?d->battery_voltage:a.bytes[8];
+        const int map=d?d->map_kpa:a.bytes[7];
+        ensureSessionFiles();++m_readCount;m_lastRpm=rpm;
+        if(partial){
+            m_partial=true;
+            auto byte=[](Mems16Na::Frame frame,unsigned i){
+                return Mems217::present(frame,i)?QString::number(frame.bytes[i]):QString();
+            };
+            auto word=[](Mems16Na::Frame frame,unsigned i){
+                return Mems217::present(frame,i+1)?QString::number(Mems16Na::word(frame,i)):QString();
+            };
+            auto temp=[&](unsigned i){
+                return Mems217::present(a,i)&&Mems219::temperatureAvailable(a.bytes[i])
+                    ?QString::number(Mems219::temperatureC(a.bytes[i])):QString();
+            };
+            if(m_dataFile.isOpen()){
+                const QStringList row={now(),QString::number(rpm),byte(a,3),byte(a,5),byte(a,7),byte(a,8),
+                    byte(a,9),byte(a,10),byte(a,18),word(a,19),byte(a,22),word(a,23),
+                    byte(b,6),byte(b,10),byte(b,11),byte(b,12),byte(a,13),byte(a,14),
+                    byte(b,5),byte(b,14),byte(b,17),byte(b,22),
+                    QString::number(battery/10.0,'f',2),temp(3),temp(5),
+                    Mems217::present(a,24)?QString::number(Mems219::coilMs(Mems16Na::word(a,23)),'f',3):QString(),
+                    Mems217::present(a,22)?QString::number(a.bytes[22]*0.5-24.0,'f',2):QString()};
+                m_dataStream<<row.join(QLatin1Char(','))<<'\n';
+                if(++m_dataRowsSinceFlush>=16){m_dataStream.flush();m_dataRowsSinceFlush=0;}
+            }
+        }else if (m_dataFile.isOpen())
         {
             m_dataStream << now() << ',' << d->engine_rpm << ',' << int(d->coolant_temp) << ',' << int(d->intake_air_temp) << ',' << int(d->map_kpa) << ','
                 << int(d->battery_voltage) << ',' << int(d->throttle_pot) << ',' << int(d->idle_switch) << ',' << int(d->iac_position) << ',' << d->idle_error << ','
@@ -710,7 +743,7 @@ private:
         }
         if (m_uiRefresh.elapsed() >= 250)
         {
-            setState(m_reads, I18n::text(19025).arg(m_readCount).arg(d->engine_rpm).arg(d->battery_voltage / 10.0, 0, 'f', 1).arg(int(d->map_kpa)), StateColor::Good);
+            setState(m_reads, I18n::text(19025).arg(m_readCount).arg(rpm).arg(battery / 10.0, 0, 'f', 1).arg(map), StateColor::Good);
             m_uiRefresh.restart();
         }
         if (!m_running) return;
@@ -730,10 +763,10 @@ private:
         else if (m_step == Step::NormalReads && (m_readCount - m_normalReadStart) >= 12)
         {
             captureOverviewEvidence();
-            setState(m_reads, I18n::text(19025).arg(m_readCount).arg(d->engine_rpm).arg(d->battery_voltage / 10.0, 0, 'f', 1).arg(int(d->map_kpa)), StateColor::Good);
-            if (d->engine_rpm > 0)
+            setState(m_reads, I18n::text(19025).arg(m_readCount).arg(rpm).arg(battery / 10.0, 0, 'f', 1).arg(map), StateColor::Good);
+            if (rpm > 0)
             {
-                setState(m_engine, I18n::text(19043).arg(d->engine_rpm), StateColor::Good); afterStep(Step::NormalReads, 150, [this]() { beginInjection(); });
+                setState(m_engine, I18n::text(19043).arg(rpm), StateColor::Good); afterStep(Step::NormalReads, 150, [this]() { beginInjection(); });
             }
             else
             {
@@ -741,9 +774,9 @@ private:
                 m_skipEngineButton->setVisible(true); m_skipEngineButton->setEnabled(true);
             }
         }
-        else if (m_step == Step::WaitEngine && d->engine_rpm > 0)
+        else if (m_step == Step::WaitEngine && rpm > 0)
         {
-            setState(m_engine, I18n::text(19043).arg(d->engine_rpm), StateColor::Good); m_skipEngineButton->setEnabled(false); m_skipEngineButton->setVisible(false);
+            setState(m_engine, I18n::text(19043).arg(rpm), StateColor::Good); m_skipEngineButton->setEnabled(false); m_skipEngineButton->setVisible(false);
             afterStep(Step::WaitEngine, 150, [this]() { beginInjection(); });
         }
     }

@@ -86,17 +86,22 @@ inline bool instrumentSupported(InstrumentAction action,MemsEcuFamily family) {
 inline bool instrumentSafetyFieldsAvailable(InstrumentAction action,const Mems16Na::SessionEvidence &s,MemsEcuFamily family) {
     if(!instrumentSupported(action,family)||s.partialPair())return false;
     const auto a=Mems217::frame80(s),b=Mems217::frame7d(s);
-    return Mems217::present(a,25)&&Mems217::present(b,1)&&
-           (s.firmwareName()!="AANMP002"||Mems217::present(a,27));
+    if(!Mems217::present(a,25)||!Mems217::present(b,1))return false;
+    return (!(family==MemsEcuFamily::Mems19&&b.bytes[1]==64)&&!s.identifiedProfile())||
+        Mems217::present(a,27);
 }
 inline bool instrumentSafeSample(InstrumentAction action,const Mems16Na::SessionEvidence &s,MemsEcuFamily family) {
     if(!instrumentSafetyFieldsAvailable(action,s,family))return false;
     const auto a=Mems217::frame80(s),b=Mems217::frame7d(s);
     // Use the actual engine speed, not the requested tachometer indication.
-    if(Mems16Na::word(a,1)!=0||a.bytes[25]!=0||b.bytes[1]!=1)return false;
-    // 80/27 polarity is independently established for AANMP002 only.
-    if(s.firmwareName()=="AANMP002" &&
-       (!Mems217::present(a,27)||a.bytes[27]!=0))return false;
+    if(Mems16Na::word(a,1)!=0||a.bytes[25]!=0)return false;
+    // The alternate MEMS 1.9 ignition encoding is coherent with 80/1B.
+    const bool ignitionOn=b.bytes[1]==1||
+        (family==MemsEcuFamily::Mems19&&b.bytes[1]==64&&
+         Mems217::present(a,27)&&a.bytes[27]==0);
+    if(!ignitionOn)return false;
+    // Apply the normalized NA ignition-off interlock to all decoded NA profiles.
+    if(s.identifiedProfile()&&(!Mems217::present(a,27)||a.bytes[27]!=0))return false;
     return true;
 }
 inline unsigned instrumentCommand(InstrumentAction action) {
