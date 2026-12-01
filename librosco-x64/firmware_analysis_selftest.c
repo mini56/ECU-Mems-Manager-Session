@@ -1,0 +1,39 @@
+#include "firmware_analysis.h"
+#include <stdio.h>
+#include <string.h>
+#include <float.h>
+static unsigned checks,failures;
+#define CHECK(x) do{++checks;if(!(x)){++failures;fprintf(stderr,"FAIL %d %s\n",__LINE__,#x);}}while(0)
+int main(void)
+{
+    uint8_t b[]={0x80,0,0,0,0,0,0,0};uint64_t u;int64_t s;double v;
+    CHECK(mems_manager_decode_unsigned(b,2,2,&u)&&u==32768);
+    CHECK(mems_manager_decode_unsigned(b,2,1,&u)&&u==128);
+    CHECK(mems_manager_decode_signed(b,8,2,&s)&&s==INT64_MIN);
+    CHECK(mems_manager_decode_signed(b,1,1,&s)&&s==-128);
+    CHECK(!mems_manager_decode_signed(b,0,1,&s)&&s==-128);
+    CHECK(mems_manager_scale_value(100,0.5,-40,&v)&&v==10);
+    CHECK(!mems_manager_scale_value(DBL_MAX,2,0,&v)&&v==10);
+    const char hex[]=":020000040001F9\r\n:03000200010203F5\n:00000001FF\n";
+    uint8_t image[8],present[8];mems_hex_image m;
+    CHECK(mems_manager_intel_hex_decode((const uint8_t*)hex,strlen(hex),0x10000,image,present,8,&m));
+    CHECK(m.first_address==0x10002&&m.last_address==0x10004&&m.data_bytes==3);
+    CHECK(image[0]==255&&image[2]==1&&image[4]==3&&present[0]==0&&present[2]==1&&present[5]==0);
+    uint8_t saved[8];memcpy(saved,image,8);
+    CHECK(!mems_manager_intel_hex_decode((const uint8_t*)hex,strlen(hex)-13,0x10000,image,present,8,&m));
+    CHECK(!memcmp(saved,image,8));
+    const char bad[]=":0100000001FF\n:00000001FF\n";
+    CHECK(!mems_manager_intel_hex_decode((const uint8_t*)bad,strlen(bad),0,image,present,8,&m));
+    const char overlap[]=":0100000001FE\n:0100000001FE\n:00000001FF\n";
+    CHECK(!mems_manager_intel_hex_decode((const uint8_t*)overlap,strlen(overlap),0,image,present,8,&m));
+    mems_firmware_header h={0};mems_fw_range range;h.format=MEMS_FW_XF1;h.present=MEMS_FW_HDR_TUNE_START|MEMS_FW_HDR_TUNE_SIZE;h.tune_start=0x8700;h.tune_size=2304;
+    CHECK(mems_manager_firmware_tune_range(&h,&range)&&range.start==0x8700&&range.end_exclusive==0x9000);
+    h.tune_start=UINT32_MAX;CHECK(!mems_manager_firmware_tune_range(&h,&range));
+    uint8_t a[]={1,2,3,4,5},z[]={1,8,9,4};mems_fw_diff_run run;
+    CHECK(mems_manager_firmware_next_difference(a,5,z,4,0,&run)&&run.start==1&&run.end_exclusive==3);
+    CHECK(mems_manager_firmware_next_difference(a,5,z,4,3,&run)&&run.start==4&&run.end_exclusive==5);
+    CHECK(!mems_manager_firmware_next_difference(a,5,z,4,5,&run));
+    CHECK(!mems_manager_firmware_verify_reference(SIZE_MAX,a,5));
+    CHECK(!mems_manager_firmware_verify_reference(0,a,5));
+    printf("FIRMWARE_ANALYSIS %u/%u\n",checks-failures,checks);return failures?1:0;
+}

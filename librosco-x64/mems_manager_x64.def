@@ -198,3 +198,10 @@ EXPORTS
     mems_manager_peta_scalar_fields @194
     mems_manager_peta_map_fields @195
     mems_manager_peta_flag_fields @196
+    mems_manager_decode_unsigned @197
+    mems_manager_decode_signed @198
+    mems_manager_scale_value @199
+    mems_manager_intel_hex_decode @200
+    mems_manager_firmware_tune_range @201
+    mems_manager_firmware_next_difference @202
+    mems_manager_firmware_verify_reference @203
