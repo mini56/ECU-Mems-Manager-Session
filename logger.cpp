@@ -73,7 +73,7 @@ bool Logger::openNaSegment(const Mems16Na::SessionEvidence &na)
   const auto *profile=na.identifiedProfile();
   if(!QDir().mkpath(m_logDir))return false;
   const bool ordinary=!profile;
-  const QString firmware=QString::fromStdString(na.firmwareName());
+  const QString firmware=QString::fromLatin1(na.firmwareName().data(),int(na.firmwareName().size()));
   const QString identity=na.hasIdentity()?QString::fromStdString(Mems16Na::LogV2::hex(na.identity().data(),na.identity().size())):QString();
   const QDateTime now=QDateTime::currentDateTime();
   // Generic firmware names may contain punctuation: only safe hexadecimal
@@ -86,9 +86,11 @@ bool Logger::openNaSegment(const Mems16Na::SessionEvidence &na)
   m_logFileStream.setDevice(&m_logFile);
   m_logFileStream.resetStatus();
   m_naFirmware=firmware;m_naIdentity=identity;m_ordinarySchema=ordinary;
+  bool printable=true;
+  for(unsigned char byte:na.firmwareName())if(byte<0x20||byte>0x7e)printable=false;
   m_logFileStream<<QString::fromLatin1(Mems16Na::LogV2::marker(ordinary))<<"\n"
     <<"# ECU_ID="<<identity<<"\n"
-    <<"# FIRMWARE="<<firmware<<"\n";
+    <<"# FIRMWARE="<<(printable?firmware:QString())<<"\n";
   if(ordinary)m_logFileStream<<"# FIRMWARE_HEX="<<firmware.toLatin1().toHex().toUpper()<<"\n";
   m_logFileStream<<"# STARTED="<<now.toOffsetFromUtc(now.offsetFromUtc()).toString(Qt::ISODateWithMs)<<"\n"
     <<QString::fromStdString(Mems16Na::LogV2::header(ordinary))<<endl;
@@ -326,7 +328,7 @@ bool Logger::logData(const mems_data *data,const Mems16Na::SessionEvidence &na)
   const auto family=m_mems->ecuFamily();
   const bool ordinary=!profile&&(family==MemsEcuFamily::Rosco13_16||family==MemsEcuFamily::Mems19);
   const bool enriched=profile||ordinary;
-  const QString firmware=enriched?QString::fromStdString(na.firmwareName()):QString();
+  const QString firmware=enriched?QString::fromLatin1(na.firmwareName().data(),int(na.firmwareName().size())):QString();
   const QString identity=enriched&&na.hasIdentity()?QString::fromStdString(Mems16Na::LogV2::hex(na.identity().data(),na.identity().size())):QString();
   if(!m_logFile.isOpen()||!m_structuredFamily.isEmpty()||ordinary!=m_ordinarySchema||firmware!=m_naFirmware||identity!=m_naIdentity) {
     m_logFileStream.flush();m_logFile.close();m_forceUnique=true;

@@ -179,7 +179,14 @@ int main(int argc,char**argv){
     CHECK(s.hasIdentity());
     transaction(s,0x80,a);transaction(s,0x7D,b);CHECK(s.ready());
     CHECK(s.measurements().idleHot.availability==Availability::Unverified);
-    auto nul=named();nul[3]=0;transaction(s,0xD1,nul);CHECK(!s.identifiedProfile());
+    // All eight bytes, including NUL and non-ASCII, survive coherent D1.
+    const std::string opaqueName{'a','-',char(0),char(0xE9),'\r','\n',' ','?'};
+    for(unsigned repeats:{1u,2u,3u}){
+        transaction(s,0xD1,named(opaqueName,repeats));
+        CHECK(s.firmwareName()==opaqueName&&!s.identifiedProfile());
+        transaction(s,0x80,a);transaction(s,0x7D,b);CHECK(s.ready());
+    }
+    auto nul=named();nul[3]=0;transaction(s,0xD1,nul);CHECK(!s.identifiedProfile()&&s.firmwareName().empty());
     auto extra=named();extra.push_back(0);transaction(s,0xD1,extra);CHECK(!s.identifiedProfile());
     transaction(s,0xD1,named());CHECK(s.identifiedProfile());
     s.reset();CHECK(!s.identifiedProfile()&&!s.ready());

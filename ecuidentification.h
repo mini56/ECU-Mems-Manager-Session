@@ -3,7 +3,6 @@
 
 #include <QByteArray>
 #include <QHash>
-#include <QRegularExpression>
 #include <QString>
 
 namespace EcuIdentification
@@ -168,18 +167,16 @@ inline QString referenceForExtendedIdentifier(const QString &identifier)
 
 inline QString extendedIdentifierFromReply(const QByteArray &response)
 {
-    QByteArray printable;
-    printable.reserve(response.size());
-    for (char c : response)
-    {
-        const unsigned char value = static_cast<unsigned char>(c);
-        printable.append((value >= 0x20 && value <= 0x7E) ? char(value) : ' ');
-    }
-
-    const QString ascii = QString::fromLatin1(printable).toUpper();
-    static const QRegularExpression pattern(QStringLiteral("([A-Z0-9]{8})"));
-    const QRegularExpressionMatch match = pattern.match(ascii);
-    return match.hasMatch() ? match.captured(1) : QString();
+    // D1: optional echoed command, followed by complete repeated records.
+    // The eight name bytes are opaque; character classes are not validation.
+    int offset=0;
+    if(response.size()%12==1 && static_cast<unsigned char>(response.at(0))==0xD1)offset=1;
+    const int size=response.size()-offset;
+    if(size<12 || size>36 || size%12!=0)return QString();
+    const QByteArray record=response.mid(offset,12);
+    for(int pos=offset+12;pos<response.size();pos+=12)
+        if(response.mid(pos,12)!=record)return QString();
+    return QString::fromLatin1(record.constData(),8);
 }
 }
 

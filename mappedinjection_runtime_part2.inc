@@ -231,7 +231,11 @@ public:
         });
         QObject::connect(m_mems,&MEMSInterface::protocolResponse,m_window,[this](quint8 command,const QByteArray &response){
             if(command==quint8(0xD1)){
-                const QString id=EcuIdentification::extendedIdentifierFromReply(response);if(!id.isEmpty()){m_window->setProperty("ecuExtendedIdentifier",id);updateFirmware(id);}
+                Mems16Na::SessionEvidence evidence;
+                m_mems->getData(&evidence);
+                const auto &name=evidence.firmwareName();
+                const QString id=QString::fromLatin1(name.data(),int(name.size()));
+                m_window->setProperty("ecuExtendedIdentifier",id);updateFirmware(id);
             } else if(command==quint8(0xF0)){
                 quint8 mode=0;if(responseMode(response,&mode)){
                     if(mode==0x50)m_window->setProperty("ecuReadMode",QStringLiteral("diagnostic"));
@@ -255,7 +259,7 @@ public:
 private:
     void updateFirmware(const QString &firmware)
     {
-        const QString next=firmware.trimmed().toUpper();
+        const QString next=firmware;
         const bool identityChanged=next!=m_firmware;
         if(identityChanged||!m_ecuConnected){
             m_engineRunning=false;m_haveDiagnosticSample=false;m_resumeInjectionAfterRpmCheck=false;
@@ -264,9 +268,10 @@ private:
         }
         m_firmware=next;
         InjectionCalculationProfile profile;
-        const bool calculationKnown=validatedInjectionProfileForFirmware(m_firmware,&profile);
+        const bool exactName=m_firmware==m_firmware.trimmed().toUpper();
+        const bool calculationKnown=exactName&&validatedInjectionProfileForFirmware(m_firmware,&profile);
         InjectionRamMap rawMap{0,0,0};
-        m_hasKnownInjectionMap=calculationKnown||injectionRamMapForFirmware(m_firmware,&rawMap);
+        m_hasKnownInjectionMap=calculationKnown||(exactName&&injectionRamMapForFirmware(m_firmware,&rawMap));
         if(m_hasKnownInjectionMap){
             m_map=calculationKnown?profile.map:rawMap;
             const InjectionRamMap &map=m_map;

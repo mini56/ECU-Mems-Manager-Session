@@ -828,7 +828,7 @@ void MEMSInterface::onIgnitionCoilTest()
   {
     uint8_t reply=0;
     const bool received=guardedMemsTestActuator(MEMS_FireCoil, &reply);
-    emit actuatorTestReply(true,received,int(reply),QString::fromStdString(m_naSession.firmwareName()));
+    emit actuatorTestReply(true,received,int(reply),QString::fromLatin1(m_naSession.firmwareName().data(),int(m_naSession.firmwareName().size())));
     if(!received)emit errorSendingCommand();
   }
 }
@@ -839,7 +839,7 @@ void MEMSInterface::onFuelInjectorTest()
   {
     uint8_t reply=0;
     const bool received=guardedMemsTestActuator(MEMS_TestInjectors, &reply);
-    emit actuatorTestReply(false,received,int(reply),QString::fromStdString(m_naSession.firmwareName()));
+    emit actuatorTestReply(false,received,int(reply),QString::fromLatin1(m_naSession.firmwareName().data(),int(m_naSession.firmwareName().size())));
     if(!received)emit errorSendingCommand();
   }
 }

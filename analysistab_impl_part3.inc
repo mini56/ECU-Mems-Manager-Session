@@ -208,7 +208,7 @@ void AnalysisTab::prepareNaLive(const Mems16Na::SessionEvidence &na)
     for(const QString &s:m_rawColumnNames)m_columnNames<<friendlyColumnName(s);
     m_columns.resize(m_columnNames.size());
     m_originalColumnTexts.resize(m_columnNames.size());
-    m_naLiveIdentity=QString::fromStdString(na.firmwareName())+QStringLiteral(" / ")+
+    m_naLiveIdentity=QString::fromLatin1(na.firmwareName().data(),int(na.firmwareName().size()))+QStringLiteral(" / ")+
         (na.hasIdentity()?QString::fromStdString(Mems16Na::LogV2::hex(na.identity().data(),na.identity().size())):QString());
     m_naLiveReset=false;m_liveClock.restart();rebuildCheckboxes();
     m_fileLabel->setText(I18n::text(7918)+QStringLiteral(" — ")+m_naLiveIdentity);
@@ -220,7 +220,7 @@ void AnalysisTab::appendDiagnosticData(const mems_data *data,const Mems16Na::Ses
     if(m_liveSource!=DiagnosticLiveSource||!data)return;
     if(na) {
         const bool ordinary=!na->identifiedProfile();
-        const QString id=QString::fromStdString(na->firmwareName())+QStringLiteral(" / ")+
+        const QString id=QString::fromLatin1(na->firmwareName().data(),int(na->firmwareName().size()))+QStringLiteral(" / ")+
             (na->hasIdentity()?QString::fromStdString(Mems16Na::LogV2::hex(na->identity().data(),na->identity().size())):QString());
         if(m_naLiveReset||id!=m_naLiveIdentity)prepareNaLive(*na);
         const QDateTime now=QDateTime::currentDateTime();
@@ -426,7 +426,8 @@ void AnalysisTab::parseCsv(const QString &path)
         if(line==QStringLiteral("# MEMS16NA_SCHEMA=2")){naV2=true;continue;}
         if(line==QStringLiteral("# MEMS80_7D_SCHEMA=3")){naV2=true;ordinaryV3=true;continue;}
         if(ordinaryV3&&line.startsWith(QStringLiteral("# FIRMWARE_HEX="))){
-            firmware=QString::fromLatin1(Mems16Na::Analysis::exactHex(line.mid(15),8));continue;
+            const QByteArray bytes=Mems16Na::Analysis::exactHex(line.mid(15),8);
+            firmware=QString::fromLatin1(bytes.constData(),bytes.size());continue;
         }
         if(line==QStringLiteral("# STRUCTURED_SCHEMA=1")){structured=true;continue;}
         if(naV2&&line.startsWith(QStringLiteral("# ECU_ID="))){ecuId=line.mid(9);continue;}

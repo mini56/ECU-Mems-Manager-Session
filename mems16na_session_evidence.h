@@ -105,7 +105,7 @@ public:
         } else if(c==0xD1) {
             profile_=nullptr;
             // Real SESSION 206 capture: echoed D1, then three identical 12-byte
-            // records (8 ASCII firmware bytes and 4 binary D0 identity bytes).
+            // records (8 firmware bytes and 4 binary D0 identity bytes).
             // Accept 1..3 complete identical records; reject extra or conflicting bytes.
             if(echo && haveIdentity_ && reply_.size()>=13 && reply_.size()<=37 &&
                (reply_.size()-1)%12==0) {
@@ -118,17 +118,12 @@ public:
                 }
                 if(consistent) {
                     const std::string name(reply_.begin()+1,reply_.begin()+9);
-                    // Printable identification is retained exactly, including lower
-                    // case, spaces and punctuation. It is not a catalogue permit.
-                    bool ascii=true;
-                    for(unsigned char x:name) if(x<0x20||x>0x7e) ascii=false;
-                    if(ascii) {
-                        const std::uint32_t id=(std::uint32_t(identity_[0])<<16)|
-                            (std::uint32_t(identity_[1])<<8)|identity_[2];
-                        // Full exact name in the NA-only catalogue establishes family.
-                        firmware_=name;
-                        profile_=selectReadingProfile(true,name.c_str(),true,id).documented;
-                    }
+                    // Preserve all eight received bytes. Only an exact documented
+                    // identity selects a specialised interpretation, never access.
+                    const std::uint32_t id=(std::uint32_t(identity_[0])<<16)|
+                        (std::uint32_t(identity_[1])<<8)|identity_[2];
+                    firmware_=name;
+                    profile_=selectReadingProfile(true,name.c_str(),true,id).documented;
                 }
             }
             if(firmware_.empty()||firmware_!=previousD1Firmware_)clearCoolantHistory();

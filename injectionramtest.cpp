@@ -260,11 +260,12 @@ void MEMSInterface::onInjectionRamTestRequested()
         return;
     }
 
-    const QString firmware=QString::fromStdString(m_naSession.firmwareName());
+    const QString firmware=QString::fromLatin1(m_naSession.firmwareName().data(),int(m_naSession.firmwareName().size()));
     const auto &id=m_naSession.identity();
     const QByteArray phaseIdentity(reinterpret_cast<const char*>(id.data()),int(id.size()));
     InjectionRapidPlan plan;
     if(ecuFamily()!=MemsEcuFamily::Rosco13_16||
+       !m_naSession.hasIdentity()||firmware!=firmware.trimmed().toUpper()||
        !injectionRapidPlanForNa(firmware,&plan)||
        (phase2Requested&&(property("injectionRamPhase1Firmware").toString()!=firmware||
                           property("injectionRamPhase1Identity").toByteArray()!=phaseIdentity)))

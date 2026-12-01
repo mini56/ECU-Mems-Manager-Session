@@ -11,15 +11,18 @@
     bool engineRunning=normalData?normalData->engine_rpm>0:
         (rpmEvidence.partialPair()&&partialValues.contains(QStringLiteral("rpm"))&&partialValues.value(QStringLiteral("rpm")).toDouble()>0);
     // Resolve addresses independently of conversion semantics.
+    // RAM locations must come from this worker's actual session, not a queued
+    // display label. Unknown identities retain the generic read path.
+    Q_UNUSED(firmwareIdentifier);
+    const QString firmwareId=QString::fromLatin1(m_naSession.firmwareName().data(),int(m_naSession.firmwareName().size()));
+    const bool exactIdentity=m_naSession.hasIdentity()&&firmwareId==firmwareId.trimmed().toUpper();
     InjectionCalculationProfile profile;
-    const bool calculationKnown=validatedInjectionProfileForFirmware(firmwareIdentifier,&profile);
+    const bool calculationKnown=exactIdentity&&validatedInjectionProfileForFirmware(firmwareId,&profile);
     InjectionRamMap rawMap{0,0,0};
-    const bool addressKnown=calculationKnown||injectionRamMapForFirmware(firmwareIdentifier,&rawMap);
+    const bool addressKnown=calculationKnown||(exactIdentity&&injectionRamMapForFirmware(firmwareId,&rawMap));
     const InjectionRamMap &map=calculationKnown?profile.map:rawMap;
-    const QString firmwareId=firmwareIdentifier.trimmed().toUpper();
-    const QString sessionFirmware=QString::fromStdString(m_naSession.firmwareName()).trimmed().toUpper();
-    const quint16 rpmAddress=InjectionMode4Rpm::address(family,firmwareId.toLatin1().constData(),
-                                                       sessionFirmware.toLatin1().constData());
+    const quint16 rpmAddress=exactIdentity?InjectionMode4Rpm::address(family,firmwareId.toLatin1().constData(),
+                                                       firmwareId.toLatin1().constData()):0;
     const bool mems13ConditionalRead=(firmwareId==QStringLiteral("KBE6R003")||firmwareId==QStringLiteral("MGE7R002"));
     // MEMS 1.9 correlated profiles use one x8 scheduler contribution plus one
     // 0x8000-biased injector compensation word. The normal families keep the
@@ -285,11 +288,12 @@ void MEMSInterface::runMode4BenchProbe(quint64 token)
         ? partial.contains(QStringLiteral("rpm"))&&partial.value(QStringLiteral("rpm")).toDouble()==0.0
         : data&&data->engine_rpm==0;
     if(!stopped){detail=QStringLiteral("bench-rpm-not-confirmed-zero");finish();return;}
-    const QString firmware=QString::fromStdString(m_naSession.firmwareName()).trimmed().toUpper();
+    const QString firmware=QString::fromLatin1(m_naSession.firmwareName().data(),int(m_naSession.firmwareName().size()));
+    const bool exactIdentity=m_naSession.hasIdentity()&&firmware==firmware.trimmed().toUpper();
     InjectionCalculationProfile profile;
-    const bool calculationKnown=validatedInjectionProfileForFirmware(firmware,&profile);
+    const bool calculationKnown=exactIdentity&&validatedInjectionProfileForFirmware(firmware,&profile);
     InjectionRamMap rawMap{0,0,0};
-    const bool mapped=calculationKnown||injectionRamMapForFirmware(firmware,&rawMap);
+    const bool mapped=calculationKnown||(exactIdentity&&injectionRamMapForFirmware(firmware,&rawMap));
     MappedSerialContext transport(&m_memsinfo,family==MemsEcuFamily::Mems19&&m_kline19LocalEcho,true);
 
     // From here no event processing or ordinary commands until restoration.

@@ -17,3 +17,7 @@ Les listes de décodage de mems219_units.h, mems220_measurements.h et memsextend
 ### Contrôles de réception structurée conservés
 
 mems2jprotocol.h et mems3protocol.h : longueur annoncée exacte, somme de contrôle / XOR, préfixe de réponse et écho, délai maximal et annulation. Le plafond 96 n'était pas requis par le format d'un octet ; il est remplacé par la capacité 255. Les positions des champs ne changent pas. Une réponse positive n'établit aucune nouvelle mesure si les octets nécessaires sont absents. Aucune nouvelle commande ECU ni modification de DLL.
+
+### Identité et cartographie RAM
+
+Le nom D1 est opaque pour la lecture ordinaire. Une adresse RAM spécifique n'est sélectionnée que depuis l'identité réelle de la session et une cartographie établie, jamais depuis un libellé GUI différé ou normalisé. L'identité incohérente ne peut donc pas autoriser l'utilisation des adresses d'un autre firmware. Le chemin générique et les vérifications de mode existants restent en place. Aucun nouvel accès mémoire ni aucune nouvelle commande introduits.
