@@ -352,6 +352,17 @@ int main(int argc,char **argv) {
                 &&dtc->toolTip().contains(I18n::text(29013))&&dtc->toolTip().contains(I18n::text(29015));
         };
         CHECK(checkOffline());
+        // Every ordinary row stays visible even on a short or unknown frame.
+        QVariantMap partialRows;
+        partialRows.insert(QStringLiteral("m_80_11"),QStringList()<<QStringLiteral("135")<<QStringLiteral("--"));
+        partialRows.insert(QStringLiteral("m_7D_1F"),QStringList()<<QStringLiteral("0")<<QStringLiteral("--"));
+        summary.updatePartialOrdinaryRows(partialRows);
+        CHECK(value(29026,2)==QStringLiteral("135")&&value(29026,3)==I18n::text(29063).arg(135));
+        CHECK(value(29033,2)==QStringLiteral("0")&&value(29033,3)==I18n::text(29063).arg(0));
+        CHECK(value(29031,2)==QStringLiteral("--")&&value(29031,3)==QStringLiteral("--"));
+        for(auto *table:summary.findChildren<QTableWidget*>())
+            for(int row=0;row<table->rowCount();++row)CHECK(!table->isRowHidden(row));
+        summary.showNaDocumentation();CHECK(checkOffline());
         auto historical=evidence("UNKNOWN0",0x90,0,1,0,0,false);
         auto rawHistorical=b19;rawHistorical[11]=129;rawHistorical[12]=103;
         historical.setExtended80(a19);historical.setExtended7d(rawHistorical);

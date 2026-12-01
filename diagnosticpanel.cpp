@@ -397,21 +397,25 @@ void DiagnosticPanel::rebuild(const mems_data &d)
     const int hotIdleCorrection = LegacyHotIdle::adjustment(d.idle_hot);
     const int hotIdleErrorCorrected = LegacyHotIdle::corrected(raw7d1415,d.idle_hot);
     const auto extended=Mems220::decode(m_naEvidence);
-    if(extended.profile){
-        auto add=[&](int title,const QString &value,int help){
-            addCheck(I18n::text(title),value,I18n::text(6841),I18n::text(help));
+    if(Mems220::hasReceivedFields(m_naEvidence)){
+        using Mems16Na::Availability;
+        auto add=[&](int title,const Mems16Na::Value &field,const QString &value,int help,bool fresh=true){
+            const bool qualified=fresh&&field.availability==Availability::Available;
+            if(!qualified)incomplete=true;
+            addCheck(I18n::text(title),fresh?Mems220::displayed(field,value):QStringLiteral("--"),
+                I18n::text(qualified?6841:6849),I18n::text(help));
         };
-        add(29031,Mems220::idleError(extended),29043);
-        add(29026,Mems220::voltage(extended),29054);
-        add(29025,Mems16Na::steps(extended.hotPosition),29054);
-        add(29024,Mems16Na::numeric(extended.idleCorrection,0,QStringLiteral(" RPM")),29054);
-        add(2972001,Mems220::reference(extended),2972004);
-        add(29033,Mems220::count(extended),29054);
+        add(29031,extended.idleError,Mems220::idleError(extended),29043);
+        add(29026,extended.learnVoltage,Mems220::voltage(extended),29054);
+        add(29025,extended.hotPosition,Mems16Na::steps(extended.hotPosition),29054);
+        add(29024,extended.idleCorrection,Mems16Na::numeric(extended.idleCorrection,0,QStringLiteral(" RPM")),29054);
+        add(2972001,extended.throttleReference,Mems220::reference(extended),2972004);
+        add(29033,extended.learnCount,Mems220::count(extended),29054);
         const bool fresh=m_coolantConnected&&m_coolantFresh.isValid()&&m_coolantFresh.elapsed()<=3000;
-        add(2972301,fresh?Mems220::inputState(extended.dn):QStringLiteral("--"),2972307);
-        add(2972302,fresh?Mems220::inputState(extended.ac):QStringLiteral("--"),2972307);
-        add(2972303,fresh?Mems220::inputState(extended.ignition7d):QStringLiteral("--"),2972307);
-        add(2972304,fresh?Mems220::inputState(extended.fanRequest):QStringLiteral("--"),2972307);
+        add(2972301,extended.dn,Mems220::inputState(extended.dn),2972307,fresh);
+        add(2972302,extended.ac,Mems220::inputState(extended.ac),2972307,fresh);
+        add(2972303,extended.ignition7d,Mems220::inputState(extended.ignition7d),2972307,fresh);
+        add(2972304,extended.fanRequest,Mems220::inputState(extended.fanRequest),2972307,fresh);
     } else {
     const bool hotIdleErrorOk = qAbs(hotIdleErrorCorrected) <= 15;
     addCheck(I18n::text(6859) /* EN: Hot idle error */,
@@ -501,9 +505,8 @@ QString DiagnosticPanel::buildReport() const
     const int hotIdleCorrection = LegacyHotIdle::adjustment(d.idle_hot);
     const int hotIdleErrorCorrected = LegacyHotIdle::corrected(raw7d1415,d.idle_hot);
     text += I18n::text(6883) /* EN: Temps coil=%1 ms  */.arg(static_cast<double>(d.coil_time) * 0.002, 0, 'f', 2);
-    const auto extended=Mems220::decode(m_naEvidence);
-    if(extended.profile){
-        for(int key:{29031,29026,29025,29024,2972001,29033})
+    if(Mems220::hasReceivedFields(m_naEvidence)){
+        for(int key:{29031,29026,29025,29024,2972001,29033,2972301,2972302,2972303,2972304})
             for(int row=0;row<m_checks->rowCount();++row){
                 if(m_checks->item(row,0)->text()!=I18n::text(key))continue;
                 QStringList fields;

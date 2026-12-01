@@ -29,7 +29,7 @@ class SummaryTab : public QWidget
 public:
     explicit SummaryTab(QWidget *parent = 0);
     void updateData(mems_data *data, const Mems16Na::SessionEvidence *na = nullptr);
-    void updatePartialOrdinaryRows(const QVariantMap &rows);
+    void updatePartialOrdinaryRows(const QVariantMap &rows,bool partial=true);
     void clearNaPresentation();
     void showNaDocumentation(bool retainPresentation=false);
     void update2JData(const QVariantMap &values,

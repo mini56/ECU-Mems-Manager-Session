@@ -1294,6 +1294,26 @@ static void completeRawCalculatedRows(QGridLayout *grid,QHash<QLabel*,QLabel*> &
   }
 }
 
+// Mirror received ordinary rows into both views, with the same conversion
+// and reference help. Do not copy padded or missing fields as measurements.
+static QVariantMap ordinaryReceivedRows(QGridLayout *first,QGridLayout *second,
+                                        Mems16Na::Frame b,Mems16Na::Frame a)
+{
+  QVariantMap rows;
+  for(QGridLayout *grid:{first,second}){
+    const auto frame=grid==first?b:a;
+    if(!frame.bytes||!frame.size||frame.bytes[0]!=frame.size)continue;
+    for(int row=1;row<grid->rowCount();++row){
+      auto *rawItem=grid->itemAtPosition(row,2);
+      auto *calcItem=grid->itemAtPosition(row,3);
+      auto *raw=rawItem?qobject_cast<QLabel*>(rawItem->widget()):nullptr;
+      auto *calc=calcItem?qobject_cast<QLabel*>(calcItem->widget()):nullptr;
+      if(raw&&calc)rows.insert(raw->objectName(),QStringList()<<raw->text()<<calc->text());
+    }
+  }
+  return rows;
+}
+
 // Preserve the last actual protocol's descriptions while disconnected,
 // never its measured values. References remain scoped to their source.
 static QHash<QLabel*,QStringList> rawLayoutSnapshot(QGridLayout *first,QGridLayout *second)
@@ -1676,17 +1696,8 @@ void MainWindow::onDataReady()
     retainOrdinaryReferenceTitles(m_ui->HF_table,m_ui->HF_table_2);
     completeRawCalculatedRows(m_ui->HF_table,m_naExtraValues,false,{b.data(),b.size()});
     completeRawCalculatedRows(m_ui->HF_table_2,m_naExtraValues,false,{a.data(),a.size()});
-    QVariantMap summaryRows;
-    for(QGridLayout *grid:{m_ui->HF_table,m_ui->HF_table_2}){
-      for(int row=1;row<grid->rowCount();++row){
-        auto *rawItem=grid->itemAtPosition(row,2);
-        auto *calcItem=grid->itemAtPosition(row,3);
-        auto *raw=rawItem?qobject_cast<QLabel*>(rawItem->widget()):nullptr;
-        auto *calc=calcItem?qobject_cast<QLabel*>(calcItem->widget()):nullptr;
-        if(raw&&calc)summaryRows.insert(raw->objectName(),QStringList()<<raw->text()<<calc->text());
-      }
-    }
-    m_summaryTab->updatePartialOrdinaryRows(summaryRows);
+    m_summaryTab->updatePartialOrdinaryRows(ordinaryReceivedRows(m_ui->HF_table,m_ui->HF_table_2,
+      {b.data(),b.size()},{a.data(),a.size()}));
     m_ui->raw->setProperty("sessionRawHasLayout",true);
     if(!m_logger->logStructuredData(values,MemsPartial::logName(kline))){
       onStopLogging();
@@ -2314,6 +2325,9 @@ void MainWindow::onDataReady()
     raw7d.empty()?Mems217::frame7d(naEvidence):Mems16Na::Frame{raw7d.data(),raw7d.size()});
   completeRawCalculatedRows(m_ui->HF_table_2,m_naExtraValues,false,
     raw80.empty()?Mems217::frame80(naEvidence):Mems16Na::Frame{raw80.data(),raw80.size()});
+  m_summaryTab->updatePartialOrdinaryRows(ordinaryReceivedRows(m_ui->HF_table,m_ui->HF_table_2,
+    raw7d.empty()?Mems217::frame7d(naEvidence):Mems16Na::Frame{raw7d.data(),raw7d.size()},
+    raw80.empty()?Mems217::frame80(naEvidence):Mems16Na::Frame{raw80.data(),raw80.size()}),false);
   m_ui->raw->setProperty("sessionRawHasLayout",true);
   if(!m_logger->logData(data,naEvidence)) {
     onStopLogging();

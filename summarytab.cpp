@@ -553,9 +553,9 @@ void SummaryTab::updateData(mems_data *data,const Mems16Na::SessionEvidence *na)
 
 // Short ordinary frames keep the ordinary table, including every reference
 // label and help bubble. Missing bytes are never replaced with padded zeros.
-void SummaryTab::updatePartialOrdinaryRows(const QVariantMap &rows)
+void SummaryTab::updatePartialOrdinaryRows(const QVariantMap &rows,bool partial)
 {
-  if(m_showing2J||!m_showingNa||m_showing220||m_showing13Analogue)
+  if(partial&&(m_showing2J||!m_showingNa||m_showing220||m_showing13Analogue))
     showNaDocumentation(false);
   for(int i=0;i<m_rowCount;++i){
     auto *table=i/m_rowsPerTable==0?m_table0:i/m_rowsPerTable==1?m_table1:m_table2;
@@ -566,7 +566,7 @@ void SummaryTab::updatePartialOrdinaryRows(const QVariantMap &rows)
     if(!title.isEmpty())label->setText(title);
     const QString help=label->data(Qt::UserRole+31).toString();
     if(!help.isEmpty())setTooltip(i,help);
-    setValue(i,QStringLiteral("--"),QStringLiteral("--"));
+    if(partial)setValue(i,QStringLiteral("--"),QStringLiteral("--"));
   }
   const struct {int row;const char *key;} fields[]={
     {m_rowEngineRpm,"m_80_01"},{m_rowCoolantTemp,"m_80_03"},
@@ -599,13 +599,18 @@ void SummaryTab::updatePartialOrdinaryRows(const QVariantMap &rows)
   };
   for(const auto &field:fields){
     const QStringList pair=rows.value(QString::fromLatin1(field.key)).toStringList();
-    if(pair.size()==2)setValue(field.row,pair[0],pair[1]);
+    if(pair.size()==2){
+      // For a full DLL sample keep fallback fields when the separate trace
+      // is absent. Otherwise the received frame is authoritative.
+      if(partial||pair[0]!=QStringLiteral("--"))
+        setValue(field.row,pair[0],field.row==m_rowUk10?pair[0]:Mems16Na::receivedResult(pair[0],pair[1]));
+    }
   }
   // Aggregate uses the same historical bit mapping as mems_decode_raw_pair.
   bool ok0=false,ok1=false;
   const unsigned d0=rows.value(QStringLiteral("m_80_0D")).toStringList().value(0).toUInt(&ok0);
   const unsigned d1=rows.value(QStringLiteral("m_80_0E")).toStringList().value(0).toUInt(&ok1);
-  if(ok0&&ok1){
+  if(partial&&ok0&&ok1){
     const unsigned faults=((d0&1)?1u:0u)|((d0&2)?2u:0u)|((d1&2)?4u:0u)|((d1&128)?8u:0u);
     setValue(m_rowFaultCodes,QString::number(faults),QString::number(faults));
   }
