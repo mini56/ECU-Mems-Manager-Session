@@ -59,7 +59,7 @@ int main(void)
     CHECK_EQ("MEMS_ReqData80", MEMS_ReqData80, 0x80);
     CHECK_EQ("MEMS_ReqData7D", MEMS_ReqData7D, 0x7D);
 
-    /* Runtime test: all 171 active names must resolve to their declared ordinal.
+    /* Runtime test: all 182 active names must resolve to their declared ordinal.
      * Current Manager 264 is the ordinal authority for the first 54.
      */
     {
@@ -239,6 +239,16 @@ int main(void)
             "mems_manager_mems2j_transaction",
             "mems_manager_injection_acquire_burst",
             "mems_manager_rosco_get_dtc_profile",
+            "mems_manager_injection_profile_count",
+            "mems_manager_injection_profile_at",
+            "mems_manager_dtc_profile_count",
+            "mems_manager_dtc_profile_at",
+            "mems_manager_dtc_find_identity",
+            "mems_manager_firmware_documented_capabilities",
+            "mems_manager_firmware_file_count",
+            "mems_manager_firmware_file_at",
+            "mems_manager_firmware_find_reference",
+            "mems_manager_firmware_find_sha256",
         };
         HMODULE module=GetModuleHandleA("mems_manager_x64.dll");
         size_t i=0;
@@ -247,7 +257,7 @@ int main(void)
             ++failures;
         }else{
             CHECK_EQ("historical and additive export total",
-                     sizeof(exports)/sizeof(exports[0]),175);
+                     sizeof(exports)/sizeof(exports[0]),185);
             for(i=0;i<sizeof(exports)/sizeof(exports[0]);++i){
                 if(!exports[i])continue; /* PE checker verifies zero RVA slots. */
                 if(!GetProcAddress(module,exports[i]) ||

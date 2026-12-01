@@ -1,0 +1,52 @@
+#include "firmware_library.h"
+#include <stdio.h>
+#include <string.h>
+static unsigned checks,failures;
+#define CHECK(x) do{++checks;if(!(x)){++failures;if(failures<20)fprintf(stderr,"FAIL %d %s\n",__LINE__,#x);}}while(0)
+int main(void)
+{
+    size_t n=mems_manager_firmware_file_count(), idx;
+    unsigned formats[7]={0},families[35]={0};
+    mems_firmware_file r,q;
+    CHECK(n==1326u);
+    for(size_t i=0;i<n;++i){
+        CHECK(mems_manager_firmware_file_at(i,&r));
+        CHECK(r.bytes>0&&strlen(r.sha256)==64u&&strlen(r.reference)<=8u);
+        CHECK(r.format>=1u&&r.format<=6u&&r.family<35u);
+        if(r.format<=6u)++formats[r.format];
+        if(r.family<35u)++families[r.family];
+        CHECK(mems_manager_firmware_find_reference(r.reference,strlen(r.reference),r.family,r.format,i,&idx,&q));
+        CHECK(idx==i&&!strcmp(r.relative_path,q.relative_path));
+        CHECK(mems_manager_firmware_find_sha256(r.sha256,64u,i,&idx,&q));
+        CHECK(idx==i&&!strcmp(r.relative_path,q.relative_path));
+        CHECK(mems_manager_firmware_documented_capabilities(r.family,r.reference,strlen(r.reference),false,0)&MEMS_FW_EVIDENCE_ARCHIVE);
+    }
+    const unsigned expect[]={0,177,251,7,104,338,449};
+    for(size_t i=1;i<=6;++i)CHECK(formats[i]==expect[i]);
+    CHECK(families[13]==6&&families[16]==371&&families[17]==4&&families[19]==647&&families[20]==25&&families[33]==241&&families[34]==32);
+    memset(&r,0xA5,sizeof(r));q=r;idx=9999u;
+    CHECK(!mems_manager_firmware_file_at(n,&r));
+    CHECK(!mems_manager_firmware_find_reference("?",1,0,0,0,&idx,&r));
+    CHECK(!mems_manager_firmware_find_reference("ABCDEFGH",8,99,0,0,&idx,&r));
+    CHECK(!mems_manager_firmware_find_sha256("0",1,0,&idx,&r));
+    CHECK(!memcmp(&r,&q,sizeof(r))&&idx==9999u);
+    CHECK(mems_manager_injection_profile_count()==296u);
+    for(size_t i=0;i<296u;++i){mems_injection_catalogue_row p;mems_injection_profile v;
+        CHECK(mems_manager_injection_profile_at(i,&p));
+        CHECK(mems_manager_injection_read_firmware_profile(p.reference,8,&v));
+        CHECK(p.profile.base_address==v.base_address&&p.profile.source_address==v.source_address&&p.profile.state_address==v.state_address&&p.profile.kind==v.kind&&p.profile.incremental==v.incremental&&p.profile.base_ns==v.base_ns&&p.profile.source_ns==v.source_ns);}
+    CHECK(!mems_manager_injection_profile_at(296u,NULL));
+    CHECK(mems_manager_dtc_profile_count()==123u);
+    for(size_t i=0;i<123u;++i){mems_dtc_catalogue_row p,v;mems_rosco_dtc_profile d;
+        CHECK(mems_manager_dtc_profile_at(i,&p));
+        CHECK(mems_manager_rosco_get_dtc_profile(true,p.reference,8,true,p.identity,&d));
+        CHECK(!memcmp(&p.profile,&d,sizeof(d)));
+        CHECK(mems_manager_dtc_find_identity(p.identity,i,&idx,&v)&&idx==i&&!strcmp(p.reference,v.reference));
+        CHECK(mems_manager_firmware_documented_capabilities(MEMS_FW_16_NA,p.reference,8,true,p.identity)&MEMS_FW_EVIDENCE_DTC_NA_ID);
+        CHECK(mems_manager_firmware_documented_capabilities(MEMS_FW_16_NA,p.reference,8,true,p.identity^1u)&MEMS_FW_EVIDENCE_DTC_ID_MISMATCH);
+        CHECK(!(mems_manager_firmware_documented_capabilities(MEMS_FW_19,p.reference,8,true,p.identity)&MEMS_FW_EVIDENCE_DTC_NA_ID));}
+    CHECK(!mems_manager_dtc_profile_at(123u,NULL));
+    CHECK(!mems_manager_firmware_documented_capabilities(99,"ABCDEFGH",8,false,0));
+    printf("FIRMWARE_LIBRARY %u/%u\n",checks-failures,checks);
+    return failures?1:0;
+}

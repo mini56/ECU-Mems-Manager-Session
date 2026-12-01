@@ -26,6 +26,7 @@ add_library(rosco SHARED
     adjustment_snapshot.c
     fault_states.c
     dtc_profiles.c
+    firmware_library.c
     timed_actuator.c
     instrument_test.c
     injection_profiles.c
@@ -198,3 +199,6 @@ add_test(NAME injection_burst_selftest COMMAND injection_burst_selftest)
 
 add_executable(dtc_profiles_selftest dtc_profiles_selftest.c dtc_profiles.c)
 add_test(NAME dtc_profiles_selftest COMMAND dtc_profiles_selftest)
+
+add_executable(firmware_library_selftest firmware_library_selftest.c firmware_library.c injection_profiles.c dtc_profiles.c)
+add_test(NAME firmware_library_selftest COMMAND firmware_library_selftest)

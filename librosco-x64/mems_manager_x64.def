@@ -177,3 +177,13 @@ EXPORTS
     mems_manager_mems2j_transaction @173
     mems_manager_injection_acquire_burst @174
     mems_manager_rosco_get_dtc_profile @175
+    mems_manager_injection_profile_count @176
+    mems_manager_injection_profile_at @177
+    mems_manager_dtc_profile_count @178
+    mems_manager_dtc_profile_at @179
+    mems_manager_dtc_find_identity @180
+    mems_manager_firmware_documented_capabilities @181
+    mems_manager_firmware_file_count @182
+    mems_manager_firmware_file_at @183
+    mems_manager_firmware_find_reference @184
+    mems_manager_firmware_find_sha256 @185
