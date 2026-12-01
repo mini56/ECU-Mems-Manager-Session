@@ -734,7 +734,7 @@ void DiagnosticPanel::rebuildNa(const mems_data &d)
     const auto m=receivedMeasurements(m_naEvidence,&d);
     // An unexpected length limits the qualified conclusions, not independent
     // measurements already received in a complete legacy sample.
-    if(!m_naEvidence.ready())incomplete=true;
+    if(!m_naEvidence.qualifiedPair())incomplete=true;
     // Retain the existing independent consistency checks. No threshold from
     // the old dimensionless correction or the old idle-error formula is reused.
     const double battery=d.battery_voltage/10.0;

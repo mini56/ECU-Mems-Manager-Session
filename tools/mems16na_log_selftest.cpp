@@ -14,6 +14,9 @@ int main(int argc,char**argv){
         auto get=[&](const std::string& key){for(const auto &x:row)if(x.name==key)return x.value;return std::string("ABSENT");};
         std::set<std::string> keys;for(const auto& x:row)keys.insert(x.name);
         if(keys.size()!=row.size() || LogV2::header()!="#time"+LogV2::csv(row,true))return false;
+        if(!s.qualifiedPair())return get("na_sample_valid")=="1"&&
+            get("na_frame80_hex").size()==56&&get("na_frame7d_hex").size()==64&&
+            get("na_ambient_availability")=="unverified";
         if(get("na_frame80_hex").size()!=56 || get("na_frame7d_hex").size()!=64 ||
            get("na_ambient_raw")!="255"||get("na_ambient_c_value")!=""||get("na_ambient_availability")!="not_used"||
            get("na_idle_hot_steps_value")!="32"||get("na_learn_voltage_v_value")!="13.4"||

@@ -3665,7 +3665,7 @@ void MainWindow::showNaPages(const Mems16Na::SessionEvidence &na,bool documentat
   rememberNaLabel(m_ui->m_LambdaSensorLabel);
   m_ui->m_LambdaSensorLabel->setToolTip(I18n::text(29053).arg(state(m.lambdaFault,29038,29039)));
   rememberNaLabel(m_ui->m_engineerrorLabel);
-  m_ui->m_engineerrorLabel->setToolTip(na.ready()?I18n::text(29021):I18n::text(29048));
+  m_ui->m_engineerrorLabel->setToolTip(na.qualifiedPair()?I18n::text(29021):I18n::text(29048));
   }
   row(m_ui->label_0x0B,m_ui->m_7D_0B,m_ui->r_7D_0B,29029,m.injectionTime,numeric(m.injectionTime,0,QStringLiteral(" µs")),I18n::text(29044));
   row(m_ui->label_0x0F,m_ui->m_7D_0F,m_ui->r_7D_0F,29030,m.idleBase,steps(m.idleBase));

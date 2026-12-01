@@ -144,7 +144,7 @@ int main(int argc,char**argv){
         auto longA=packet(0x80,80),longB=packet(0x7D,255);
         longA[10]=37;longB[32]=0;
         transaction(longFrames,0x80,longA);transaction(longFrames,0x7D,longB);
-        CHECK(longFrames.rawPairValid()&&!longFrames.ready());
+        CHECK(longFrames.rawPairValid()&&longFrames.ready()&&!longFrames.qualifiedPair());
         CHECK(longFrames.extended80().size()==80&&longFrames.extended7d().size()==255);
         CHECK(longFrames.frame80().size==80&&longFrames.frame7d().size==255);
         CHECK(longFrames.frame80().bytes[9]==37&&longFrames.frame7d().bytes[31]==0);
@@ -157,13 +157,17 @@ int main(int argc,char**argv){
     }
     SessionEvidence anonymousAccess;
     transaction(anonymousAccess,0x80,a);transaction(anonymousAccess,0x7D,b);
-    CHECK(!anonymousAccess.ready()&&anonymousAccess.rawPairValid());
+    CHECK(anonymousAccess.ready()&&anonymousAccess.rawPairValid()&&!anonymousAccess.qualifiedPair());
     CHECK(anonymousAccess.frame80().size==28&&anonymousAccess.frame7d().size==32);
     CHECK(anonymousAccess.frame80().bytes[0]==28&&anonymousAccess.frame7d().bytes[0]==32);
+    CHECK(anonymousAccess.measurements().idleHot.availability==Availability::Unverified);
+    CHECK(anonymousAccess.dtc(Group::Dtc0).availability==Availability::Unverified);
+    CHECK(anonymousAccess.observeRawPair(a.data()+1,a.size()-1,b.data()+1,b.size()-1));
+    CHECK(anonymousAccess.ready()&&!anonymousAccess.qualifiedPair());
     anonymousAccess.discardPair();
     CHECK(!anonymousAccess.frame80().bytes&&!anonymousAccess.frame7d().bytes);
-    transaction(s,0x80,a);transaction(s,0x7D,packet(0x7D,14));CHECK(!s.ready());
-    transaction(s,0x80,a);transaction(s,0x7D,packet(0x7D,33));CHECK(!s.ready());
+    transaction(s,0x80,a);transaction(s,0x7D,packet(0x7D,14));CHECK(s.ready()&&s.partialPair()&&!s.qualifiedPair());
+    transaction(s,0x80,a);transaction(s,0x7D,packet(0x7D,33));CHECK(s.ready()&&!s.qualifiedPair());
     auto broken=b; broken[1]=14;
     transaction(s,0x80,a);transaction(s,0x7D,broken);CHECK(!s.ready());
     transaction(s,0x80,a);transaction(s,0x91,{0x91,1});transaction(s,0x7D,b);CHECK(!s.ready());
@@ -209,8 +213,8 @@ int main(int argc,char**argv){
         if(command<0)return true;
         s.finish();
         if(command==0x7D){
-            if(!s.identifiedProfile()){++unidentified;return !s.ready();}
-            if(!s.ready())return false;
+            if(!s.identifiedProfile()){++unidentified;return s.ready()&&!s.qualifiedPair();}
+            if(!s.qualifiedPair())return false;
             ++pairs;const auto m=s.measurements();
             if(m.ambient.availability!=Availability::NotUsed || m.fuel.availability!=Availability::NotUsed ||
                m.idleHot.calculated!=32 || std::abs(m.learnVoltage.calculated-13.4)>1e-9 ||

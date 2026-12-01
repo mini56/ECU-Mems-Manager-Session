@@ -139,11 +139,7 @@ public:
             havePair_=false;
             if(have80_&&ok){
                 extended7d_.assign(reply_.begin()+1,reply_.end());
-                if(profile_&&extended80_.size()==a_.size()&&extended7d_.size()==b_.size()){
-                    std::copy(extended80_.begin(),extended80_.end(),a_.begin());
-                    std::copy(extended7d_.begin(),extended7d_.end(),b_.begin());
-                    havePair_=true;
-                }
+                havePair_=true; // Transport receipt, independent of catalogue or frame variant.
             }else{
                 extended80_.clear();extended7d_.clear();rawPairReceivedAt_=0;
             }
@@ -168,11 +164,7 @@ public:
         extended80_.assign(a,a+na);
         extended7d_.assign(b,b+nb);
         rawPairReceivedAt_=receivedAt;
-        if(profile_ && na==a_.size() && nb==b_.size()) {
-            std::copy(a,a+na,a_.begin());
-            std::copy(b,b+nb,b_.begin());
-            havePair_=true;
-        }
+        havePair_=true; // Validated raw receipt, not a decoder qualification.
         return true;
     }
     std::int64_t rawPairReceivedAt() const {return rawPairReceivedAt_;}
@@ -184,7 +176,7 @@ public:
     }
     bool partialPair() const {
         return rawPairValid() &&
-            (extended80_.size()<a_.size() || extended7d_.size()<b_.size());
+            (extended80_.size()<28u || extended7d_.size()<32u);
     }
     const std::array<std::uint8_t,4>& identity() const { return identity_; }
     const Profile* identifiedProfile() const { return profile_; }
@@ -198,9 +190,11 @@ public:
         if(d.status!=MemsExtendedDtc::Status::Missing||partialPair()||received<0||received>255)return d;
         return MemsExtendedDtc::decodeByte(firmware_.c_str(),group,unsigned(received));
     }
-    // Exact profile qualification is a decoder property only.
-    bool ready() const {
-        return profile_ && havePair_ && valid(frame80(),a_.size()) && valid(frame7d(),b_.size());
+    // A coherent received pair is ready regardless of firmware identity or variant.
+    bool ready() const { return havePair_ && rawPairValid(); }
+    // Exact NA interpretation is a separate decoder property, not permission to read.
+    bool qualifiedPair() const {
+        return ready() && profile_ && valid(frame80(),28) && valid(frame7d(),32);
     }
     // Access to actually received frames is independent of identity and
     // of the availability of the specialised decoder.
@@ -231,8 +225,6 @@ private:
     const Profile* profile_=nullptr;
     std::string firmware_,previousD1Firmware_;
     std::vector<std::uint8_t> extended7d_,extended80_;
-    std::array<std::uint8_t,28> a_{};
-    std::array<std::uint8_t,32> b_{};
     bool have80_=false,havePair_=false;
     int command_=-1;
     std::vector<std::uint8_t> reply_;

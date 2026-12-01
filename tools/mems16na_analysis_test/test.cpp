@@ -20,7 +20,7 @@ int main(int argc,char **argv) {
     auto s=replay(id,QStringLiteral("1"),QString::fromLatin1(a.toHex()),QString::fromLatin1(b.toHex()));
     CHECK(s.ready());
     auto anonymous=replay(SessionEvidence(),QStringLiteral("1"),QString::fromLatin1(a.toHex()),QString::fromLatin1(b.toHex()));
-    CHECK(!anonymous.ready()&&anonymous.extended80().size()==28&&anonymous.extended7d().size()==32);
+    CHECK(anonymous.ready()&&!anonymous.qualifiedPair()&&anonymous.extended80().size()==28&&anonymous.extended7d().size()==32);
     auto r=row(s,stamp);auto k=keys();
     CHECK(r.numbers.size()==k.size()&&r.texts.size()==k.size());
     auto col=[&](const char *name){return k.indexOf(QString::fromLatin1(name));};

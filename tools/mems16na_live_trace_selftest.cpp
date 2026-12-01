@@ -37,7 +37,7 @@ int main(int argc,char **argv) {
     CHECK(consumeLivePair(s,trace,123456));CHECK(s.ready());
     CHECK(s.rawPairReceivedAt()==123456);
     CHECK(s.extended80().size()==28&&s.extended7d().size()==32);
-    s.reset();CHECK(consumeLivePair(s,trace));CHECK(!s.ready());
+    s.reset();CHECK(consumeLivePair(s,trace));CHECK(s.ready()&&!s.qualifiedPair());
     CHECK(s.extended80().size()==28&&s.extended7d().size()==32);
     // A matching RPM/DTC byte is insufficient for a valid partial pair.
     const std::string shortTrace=
@@ -59,8 +59,8 @@ int main(int argc,char **argv) {
     known.tx({0xD1});known.rx({0xD1,'A','A','N','M','P','0','0','2',0x98,0,2,2});known.finish();
     CHECK(known.identifiedProfile());
     CHECK(consumeExtendedPair(known,partialTrace,false,0,0,0,0,0));
-    CHECK(known.partialPair()&&!known.ready());
+    CHECK(known.partialPair()&&known.ready()&&!known.qualifiedPair());
     CHECK(!consumeExtendedPair(s,shortTrace,false,0,0,0,0,0));
     CHECK(!s.partialPair()&&s.rawPairReceivedAt()==0);
-    std::cout<<"MEMS16NA_LIVE_TRACE_OK: 30 bounded real pairs; invalid, stale and unclassified samples rejected\n";
+    std::cout<<"MEMS16NA_LIVE_TRACE_OK: 30 bounded real pairs; invalid and stale samples rejected; unclassified samples retained\n";
 }
