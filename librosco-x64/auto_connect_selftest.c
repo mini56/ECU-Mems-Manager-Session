@@ -68,6 +68,18 @@ static bool fake_legacy_read(mems_info *i,mems_data *data){
 static bool fake19_read(mems_info *i,mems_data *data,bool echo){
     CHECK(echo);return fake_legacy_read(i,data);
 }
+static unsigned raw_calls;
+static uint8_t raw_length,raw_command;
+static bool fake_raw_frame(mems_info* i,bool kline,bool echo,uint8_t command,
+    uint8_t* raw,size_t capacity,size_t* length)
+{
+    (void)i;CHECK(kline==(g.success_family==19)&&echo==kline&&capacity==255);
+    ++raw_calls;raw_command=command;raw[0]=raw_length;
+    for(unsigned k=1;k<raw_length;++k)raw[k]=(uint8_t)(k^command);
+    *length=raw_length;
+    if(cancel_in_read)CHECK(mems_manager_cancel_current(active));
+    return !fail_read;
+}
 static bool fake_heartbeat(mems_info *i){(void)i;return true;}
 static bool fake19_cmd(mems_info *i,uint8_t cmd,bool echo,uint8_t *reply){
     (void)i;(void)reply;CHECK(echo&&cmd==MEMS_Heartbeat);return true;
@@ -122,6 +134,7 @@ static bool cancel(void *user){
 #define mems_manager_mems3_close close3
 #define mems_read fake_legacy_read
 #define mems_read_kline19 fake19_read
+#define mems_manager_rosco_read_frame fake_raw_frame
 #define mems_heartbeat fake_heartbeat
 #define mems_command_kline19 fake19_cmd
 #define mems_manager_mems2j_read_measurement fake2_measure
@@ -336,6 +349,41 @@ int main(void){
         CHECK(!begin_operation(s,false,true,MEMS_MANAGER_AUTO_CAP_FRAMED_READ));
         CHECK(!mems_manager_get_wire_timing(s,&w));
         CHECK(mems_manager_get_session_observations(s,&obs)&&!obs.last_success);
+        mems_manager_disconnect_auto(s);s=NULL;
+    }
+    {
+        uint8_t raw[255],before[255];size_t length;mems_manager_transport_error err;
+        mems_manager_session_observations obs;
+        for(unsigned mode=0;mode<2;++mode){
+            reset();g.success_family=mode?19:1;g.success_port=1;g.kline=mode!=0;
+            CHECK(mems_manager_auto_connect(NULL,&s,cancel,NULL,NULL,&r));active=s;raw_calls=0;
+            for(unsigned n=1;n<=255;++n){
+                raw_length=(uint8_t)n;
+                for(unsigned which=0;which<2;++which){
+                    uint8_t cmd=which?0x7D:0x80;
+                    memset(raw,0xCC,sizeof(raw));length=0;
+                    CHECK(mems_manager_auto_read_legacy_frame(s,cmd,raw,n,&length));
+                    CHECK(length==n&&raw[0]==n&&raw_command==cmd);
+                    for(unsigned k=1;k<n;++k)CHECK(raw[k]==(uint8_t)(k^cmd));
+                    CHECK(mems_manager_get_session_observations(s,&obs)&&obs.last_success==MEMS_MANAGER_AUTO_CAP_LEGACY_READ);
+                    CHECK(!(obs.observed&MEMS_MANAGER_AUTO_CAP_DTC));
+                }
+            }
+            CHECK(raw_calls==510);
+            memset(raw,0xCC,sizeof(raw));memcpy(before,raw,sizeof(raw));length=777;
+            CHECK(!mems_manager_auto_read_legacy_frame(s,0xCC,raw,sizeof(raw),&length)&&raw_calls==510);
+            CHECK(!mems_manager_auto_read_legacy_frame(s,0x80,raw,254,&length));
+            CHECK(mems_manager_get_transport_error(s,&err)&&err.status==MEMS_MANAGER_TRANSPORT_INVALID);
+            fail_read=true;CHECK(!mems_manager_auto_read_legacy_frame(s,0x80,raw,sizeof(raw),&length));fail_read=false;
+            cancel_in_read=true;CHECK(!mems_manager_auto_read_legacy_frame(s,0x7D,raw,sizeof(raw),&length));cancel_in_read=false;
+            CHECK(mems_manager_get_transport_error(s,&err)&&err.status==MEMS_MANAGER_TRANSPORT_CANCELLED);
+            CHECK(length==777&&!memcmp(raw,before,sizeof(raw)));
+            mems_manager_disconnect_auto(s);s=NULL;active=NULL;
+        }
+        reset();g.success_family=20;g.success_port=1;
+        CHECK(mems_manager_auto_connect(NULL,&s,cancel,NULL,NULL,&r));raw_calls=0;
+        CHECK(!mems_manager_auto_read_legacy_frame(s,0x80,raw,sizeof(raw),&length)&&!raw_calls);
+        CHECK(mems_manager_get_transport_error(s,&err)&&err.status==MEMS_MANAGER_TRANSPORT_UNSUPPORTED);
         mems_manager_disconnect_auto(s);s=NULL;
     }
     if(failures)return 1;

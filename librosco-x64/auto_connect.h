@@ -73,6 +73,13 @@ ROSCO_API void mems_manager_disconnect_auto(mems_manager_auto_session *session);
  * than capacity, return false with INVALID status and leave outputs intact.
  */
 ROSCO_API bool mems_manager_auto_read_legacy(mems_manager_auto_session *s,mems_data *data);
+/* Same normal-mode legacy session, one 80 or 7D packet, with no identity
+ * catalogue or paired-frame requirement. Capacity >= 1; full announced
+ * payload must fit. Other families are unsupported. Cancellation and
+ * transport failure leave output and length unchanged. A successful raw
+ * read does not prove a specific measurement or DTC interpretation. */
+ROSCO_API bool mems_manager_auto_read_legacy_frame(mems_manager_auto_session *s,uint8_t command,
+    uint8_t* raw,size_t capacity,size_t* length);
 ROSCO_API bool mems_manager_auto_read_measurement(mems_manager_auto_session *s,uint8_t id,
     uint8_t *raw,size_t capacity,size_t *length,mems_codec_measurements *metrics);
 ROSCO_API bool mems_manager_auto_read_faults(mems_manager_auto_session *s,

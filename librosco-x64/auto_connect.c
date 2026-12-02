@@ -327,6 +327,26 @@ bool mems_manager_auto_read_legacy(mems_manager_auto_session *s,mems_data *data)
     if(!finish_operation(s,ok,false,start))return false;
     *data=tmp;return true;
 }
+bool mems_manager_auto_read_legacy_frame(mems_manager_auto_session *s,uint8_t command,
+    uint8_t* raw,size_t capacity,size_t* length)
+{
+    uint8_t tmp[255];size_t n=0;bool ok;ULONGLONG start;mems_internal_trace_scope scope;
+    if(!begin_operation(s,s&&s->legacy_initialized,raw&&length&&capacity&&
+        (command==MEMS_ReqData80||command==MEMS_ReqData7D),MEMS_MANAGER_AUTO_CAP_LEGACY_READ))return false;
+    start=GetTickCount64();
+    mems_internal_trace_begin(&scope,&s->legacy,native_trace,s);
+    ok=mems_manager_rosco_read_frame(&s->legacy,s->identity.family==MEMS_MANAGER_AUTO_19,
+        s->identity.local_echo!=0,command,tmp,sizeof(tmp),&n);
+    mems_internal_trace_end(&scope);
+    const bool malformed=ok&&(!n||n>sizeof(tmp)||tmp[0]!=n);
+    const bool short_output=ok&&!malformed&&n>capacity;
+    if(!finish_operation(s,ok&&!malformed&&!short_output,false,start)){
+        if(short_output&&s->last.status!=MEMS_MANAGER_TRANSPORT_CANCELLED)
+            s->last.status=MEMS_MANAGER_TRANSPORT_INVALID;
+        return false;
+    }
+    memcpy(raw,tmp,n);*length=n;return true;
+}
 bool mems_manager_auto_read_measurement(mems_manager_auto_session *s,uint8_t id,
     uint8_t *raw,size_t capacity,size_t *length,mems_codec_measurements *metrics)
 {

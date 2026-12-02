@@ -246,6 +246,14 @@ ROSCO_API bool mems_is_connected(mems_info* info);
 /* Raw packets include the length byte; only bytes below frame[0] exist. */
 typedef struct { uint8_t frame80[255]; uint8_t frame7d[255]; } mems_raw_frames;
 ROSCO_API bool mems_read_frames(mems_info* info, bool kline, bool local_echo, mems_raw_frames* output);
+/* Independently qualified normal-mode legacy session only. Command 80/7D.
+ * Returns the complete announced packet (1..255 bytes including its length
+ * byte), without firmware or minimum measurement-layout assumptions.
+ * A short destination still consumes the entire packet; on failure both
+ * outputs remain unchanged. No second request or automatic mode transition.
+ * A transport/framing failure may require session recovery before retry. */
+ROSCO_API bool mems_manager_rosco_read_frame(mems_info* info,bool kline,bool local_echo,uint8_t command,
+    uint8_t* output,size_t capacity,size_t* length);
 ROSCO_API bool mems_read_raw(mems_info* info, mems_data_frame_80* frame80, mems_data_frame_7d* frame7d);
 ROSCO_API bool mems_read(mems_info* info, mems_data* data);
 /* MEMS 1.9 K-Line only. Never invoked on legacy MEMS 1.2/1.3/1.6. */

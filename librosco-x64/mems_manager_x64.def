@@ -217,3 +217,5 @@ EXPORTS
     mems_manager_lucas5as_get_fob_state @213
     mems_manager_rosco_decode_qualified_dtc @214
     mems_manager_rosco_decode_catalogued_dtc @215
+    mems_manager_rosco_read_frame @216
+    mems_manager_auto_read_legacy_frame @217

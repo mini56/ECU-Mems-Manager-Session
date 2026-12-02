@@ -318,6 +318,22 @@ static bool mems_packet(mems_info* info, uint8_t command, bool kline,
     return n >= minimum_length;
 }
 
+/* Independently receive one complete length-prefixed normal-mode packet.
+ * No assumed measurement layout and no compulsory second request. */
+bool mems_manager_rosco_read_frame(mems_info* info,bool kline,bool local_echo,uint8_t command,
+    uint8_t* output,size_t capacity,size_t* length)
+{
+    uint8_t packet[255];
+    bool ok;
+    if(!info||!output||!length||!capacity||(!kline&&local_echo)||
+       (command!=MEMS_ReqData80&&command!=MEMS_ReqData7D)||!mems_lock(info))return false;
+    ok=mems_packet(info,command,kline,local_echo,packet,1);
+    if(ok&&packet[0]>capacity)ok=false;
+    if(ok){memcpy(output,packet,packet[0]);*length=packet[0];}
+    mems_unlock(info);
+    return ok;
+}
+
 bool mems_read_frames(mems_info* info, bool kline, bool local_echo, mems_raw_frames* output)
 {
     mems_raw_frames frames;

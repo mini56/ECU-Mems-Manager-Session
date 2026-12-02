@@ -25,6 +25,9 @@ typedef struct {
     bool fail_partial_read;
     bool short_frame_7d;
     uint8_t init_status;
+    bool custom_frame;
+    uint8_t custom_length;
+    bool custom_truncated;
     bool iac_stuck;
     bool iac_stale_reply;
     bool iac_reverse;
@@ -102,6 +105,12 @@ static BOOL WINAPI FakeWriteFile(HANDLE h, LPCVOID data, DWORD length,
 
         if (g.no_reply)
             continue;
+        if(g.custom_frame&&(cmd==0x80u||cmd==0x7Du)){
+            append_byte(g.custom_length);
+            for(unsigned k=1;k<g.custom_length;++k)
+                if(!g.custom_truncated||k+1u<g.custom_length)append_byte((uint8_t)(k^cmd));
+            continue;
+        }
         switch (cmd) {
         case 0xCA: case 0x75: break;
         case 0xF4: append_byte(g.init_status); break;
@@ -456,6 +465,38 @@ int main(void)
     CHECK(!mems_read(&info, NULL));
 
 
+    {
+        uint8_t raw[256],before[256];size_t length;
+        for(unsigned mode=0;mode<3;++mode)for(unsigned which=0;which<2;++which)
+        for(unsigned n=1;n<=255;++n){
+            const uint8_t command=which?0x7Du:0x80u;
+            mock_reset();g.custom_frame=true;g.custom_length=(uint8_t)n;g.local_echo=mode==2;
+            memset(raw,0xCC,sizeof(raw));length=0;
+            CHECK(mems_manager_rosco_read_frame(&info,mode!=0,mode==2,command,raw,n,&length));
+            CHECK(length==n&&raw[0]==n&&raw[n]==0xCC&&g.sent_count==1&&g.sent[0]==command);
+            for(unsigned k=1;k<n;++k)CHECK(raw[k]==(uint8_t)(k^command));
+            CHECK(g.receive_index==g.receive_count&&!g.lock_depth);
+            if(n>1){
+                mock_reset();g.custom_frame=true;g.custom_length=(uint8_t)n;g.local_echo=mode==2;
+                memset(raw,0xCC,sizeof(raw));memcpy(before,raw,sizeof(raw));length=777;
+                CHECK(!mems_manager_rosco_read_frame(&info,mode!=0,mode==2,command,raw,n-1,&length));
+                CHECK(length==777&&!memcmp(raw,before,sizeof(raw))&&g.receive_index==g.receive_count&&g.sent_count==1&&!g.lock_depth);
+                mock_reset();g.custom_frame=true;g.custom_length=(uint8_t)n;g.custom_truncated=true;g.local_echo=mode==2;
+                CHECK(!mems_manager_rosco_read_frame(&info,mode!=0,mode==2,command,raw,sizeof(raw),&length));
+                CHECK(length==777&&!memcmp(raw,before,sizeof(raw))&&g.sent_count==1&&!g.lock_depth);
+            }
+        }
+        mock_reset();memset(raw,0xCC,sizeof(raw));memcpy(before,raw,sizeof(raw));length=777;
+        CHECK(!mems_manager_rosco_read_frame(&info,false,false,0xCC,raw,sizeof(raw),&length)&&!g.sent_count);
+        CHECK(!mems_manager_rosco_read_frame(&info,false,true,0x80,raw,sizeof(raw),&length)&&!g.sent_count);
+        CHECK(!mems_manager_rosco_read_frame(&info,false,false,0x80,raw,0,&length)&&!g.sent_count);
+        mock_reset();g.custom_frame=true;g.custom_length=0;
+        CHECK(!mems_manager_rosco_read_frame(&info,false,false,0x80,raw,sizeof(raw),&length));
+        CHECK(length==777&&!memcmp(raw,before,sizeof(raw))&&!g.lock_depth);
+        mock_reset();g.bad_echo=true;
+        CHECK(!mems_manager_rosco_read_frame(&info,false,false,0x80,raw,sizeof(raw),&length));
+        CHECK(length==777&&!memcmp(raw,before,sizeof(raw))&&!g.lock_depth);
+    }
     /* Regression cases discovered after the previous green CI. */
     {
         mems_raw_frames frames;
