@@ -40,6 +40,24 @@ ROSCO_API bool mems_manager_firmware_verify_reference(size_t index,const uint8_t
 #define MEMS_FW_2J_ROM_BYTES 0x20000u
 ROSCO_API bool mems_manager_mems2j_rom_checksum(const uint8_t* image,size_t length,
     uint16_t* checksum,bool* matches);
+/* Stock petrol MEMS3 region layout; no full-flash/coding checksum implied.
+ * Caller selects independently established generation and supplies exactly
+ * the complete region in natural byte order. No guessed padding, no writes,
+ * no extended/custom layout inference. Return true = calculation completed.
+ * matches requires a supported verification marker and the expected sum.
+ * marked_verified reports only the stored marker, not actual integrity.
+ * The normalized sum treats the marker as FFFF without changing the image.
+ * Output unchanged on invalid arguments. */
+typedef enum mems_mems3_checksum_region {
+    MEMS_FW_MEMS3_EU3_FIRMWARE=1, MEMS_FW_MEMS3_EU4_FIRMWARE=2,
+    MEMS_FW_MEMS3_EU3_MAP=3, MEMS_FW_MEMS3_EU4_MAP=4
+} mems_mems3_checksum_region;
+typedef struct mems_mems3_checksum_report {
+    uint16_t raw_sum,normalized_sum,expected_sum,verification_word;
+    bool marker_valid,matches,marked_verified;
+} mems_mems3_checksum_report;
+ROSCO_API bool mems_manager_mems3_region_checksum(uint8_t region,const uint8_t* image,size_t length,
+    mems_mems3_checksum_report* out);
 #ifdef __cplusplus
 }
 #endif

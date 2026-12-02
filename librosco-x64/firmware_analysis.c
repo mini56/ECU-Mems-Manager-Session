@@ -111,3 +111,31 @@ bool mems_manager_mems2j_rom_checksum(const uint8_t* image,size_t length,
     *checksum=sum;*matches=sum==0xAA55u;
     return true;
 }
+
+bool mems_manager_mems3_region_checksum(uint8_t region,const uint8_t* image,size_t length,
+    mems_mems3_checksum_report* out)
+{
+    size_t size,marker;
+    uint16_t expected;
+    mems_mems3_checksum_report r={0};
+    switch(region){
+    case MEMS_FW_MEMS3_EU3_FIRMWARE: size=0x2A000u;marker=0x410u;expected=0xAA55u;break;
+    case MEMS_FW_MEMS3_EU4_FIRMWARE: size=0x60000u;marker=0x410u;expected=0xAA55u;break;
+    case MEMS_FW_MEMS3_EU3_MAP: size=0x4000u;marker=0x12u;expected=0xA5A5u;break;
+    case MEMS_FW_MEMS3_EU4_MAP: size=0x8000u;marker=0x12u;expected=0xC5A5u;break;
+    default:return false;
+    }
+    if(!image||!out||length!=size)return false;
+    for(size_t i=0;i<size;i+=2u){
+        const uint16_t word=(uint16_t)(((uint16_t)image[i]<<8)|image[i+1]);
+        r.raw_sum=(uint16_t)(r.raw_sum+word);
+    }
+    r.verification_word=(uint16_t)(((uint16_t)image[marker]<<8)|image[marker+1]);
+    r.expected_sum=expected;
+    r.normalized_sum=(uint16_t)((uint32_t)r.raw_sum+0xFFFFu-r.verification_word);
+    r.marker_valid=r.verification_word==0xFFFFu||r.verification_word==0x5AA5u;
+    r.matches=r.marker_valid&&r.normalized_sum==expected;
+    r.marked_verified=r.verification_word==0x5AA5u;
+    *out=r;
+    return true;
+}

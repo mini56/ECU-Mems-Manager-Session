@@ -55,5 +55,34 @@ int main(void)
         memset(rom,0,sizeof(rom));rom[sizeof(rom)-2]=0x55;rom[sizeof(rom)-1]=0xAA;
         CHECK(mems_manager_mems2j_rom_checksum(rom,sizeof(rom),&sum,&match)&&sum==0x55AA&&!match);
     }
+    {
+        static uint8_t region[0x60000u];
+        const size_t sizes[]={0x2A000u,0x60000u,0x4000u,0x8000u};
+        const size_t markers[]={0x410u,0x410u,0x12u,0x12u};
+        const uint16_t expected[]={0xAA55u,0xAA55u,0xA5A5u,0xC5A5u};
+        for(unsigned j=0;j<4;++j){
+            const uint8_t kind=(uint8_t)(j+1);
+            const size_t n=sizes[j],m=markers[j];
+            const uint16_t correction=(uint16_t)(expected[j]+1u);
+            mems_mems3_checksum_report q={0};
+            memset(region,0,n);
+            region[n-2]=(uint8_t)(correction>>8);region[n-1]=(uint8_t)correction;
+            region[m]=region[m+1]=0xFFu;
+            CHECK(mems_manager_mems3_region_checksum(kind,region,n,&q)&&q.matches&&q.marker_valid&&!q.marked_verified&&q.verification_word==0xFFFFu&&q.raw_sum==expected[j]&&q.normalized_sum==expected[j]&&q.expected_sum==expected[j]);
+            region[m]=0x5Au;region[m+1]=0xA5u;
+            CHECK(mems_manager_mems3_region_checksum(kind,region,n,&q)&&q.matches&&q.marker_valid&&q.marked_verified&&q.verification_word==0x5AA5u&&q.raw_sum==(uint16_t)(expected[j]+0x5AA6u)&&q.normalized_sum==expected[j]);
+            region[n-1]^=1u;
+            CHECK(mems_manager_mems3_region_checksum(kind,region,n,&q)&&!q.matches&&q.marker_valid&&q.marked_verified);
+            region[n-1]^=1u;region[m]=0;region[m+1]=0;
+            CHECK(mems_manager_mems3_region_checksum(kind,region,n,&q)&&q.normalized_sum==expected[j]&&!q.marker_valid&&!q.matches&&!q.marked_verified);
+            q.expected_sum=0x1234;
+            CHECK(!mems_manager_mems3_region_checksum(kind,region,n-1,&q)&&q.expected_sum==0x1234);
+            CHECK(!mems_manager_mems3_region_checksum(kind,region,n+1,&q)&&q.expected_sum==0x1234);
+            CHECK(!mems_manager_mems3_region_checksum(kind,NULL,n,&q)&&q.expected_sum==0x1234);
+            CHECK(!mems_manager_mems3_region_checksum(kind,region,n,NULL));
+            CHECK(!mems_manager_mems3_region_checksum(0,region,n,&q)&&q.expected_sum==0x1234);
+            CHECK(!mems_manager_mems3_region_checksum(255,region,n,&q)&&q.expected_sum==0x1234);
+        }
+    }
     printf("FIRMWARE_ANALYSIS %u/%u\n",checks-failures,checks);return failures?1:0;
 }
