@@ -72,8 +72,14 @@ static bool scan(const uint8_t* data,size_t length,uint32_t format,size_t start,
                 }else{if(section==MEMS_PETA_FLAG){section=0;group[0]=0;}continue;}
             }else continue;
         }else if(v.p[0]==';')continue;
-        else if(format==MEMS_FW_XF3&&first_split(v,',',&a,&b)&&flag_group(a)&&hex_token(b)&&
-                (section==MEMS_PETA_VOLATILE||section==MEMS_PETA_FLAG)){
+        /* XF3 flag group names need not begin with flag_byte: the archive
+         * also contains kp_deduced_flt_log and ai_fault_high_log/low_log.
+         * Before a flag section is established, only the observed flag_byte
+         * group form can end VOLATILE STORAGE implicitly. After that, a
+         * two-field symbol,address record establishes the next group. */
+        else if(format==MEMS_FW_XF3&&first_split(v,',',&a,&b)&&valid_symbol(a)&&hex_token(b)&&
+                (section==MEMS_PETA_FLAG||(section==MEMS_PETA_VOLATILE&&flag_group(a)))){
+            memset(group,0,sizeof(group));
             if(!copy(group,sizeof(group),a))return false;
             section=MEMS_PETA_FLAG;slot=0;kind=MEMS_PETA_FLAG_GROUP;name=a;
         }else if(section==MEMS_PETA_FLAG){

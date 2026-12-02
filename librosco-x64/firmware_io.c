@@ -6,7 +6,7 @@
 
 bool mems_manager_firmware_read_file(const wchar_t* path,uint8_t* out,size_t capacity,size_t* length)
 {
-    FILE* fp;long end;size_t n;uint8_t* temporary=NULL;bool ok=false;
+    FILE* fp;long end;size_t n=0;uint8_t* temporary=NULL;bool ok=false;
     if(!path||!*path||!length||(!out&&capacity))return false;
     fp=_wfopen(path,L"rb");
     if(!fp)return false;

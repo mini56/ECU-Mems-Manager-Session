@@ -18,7 +18,7 @@ typedef struct mems_peta_record {
     char symbol[64],group[64];
 } mems_peta_record;
 /* Enumerate recognized rows in file order. Replays preceding lines to
- * recover section/group context. Empty/NULL/% flag rows advance slot.
+ * recover section/group context. NULL/% flag rows advance slot; blank lines are ignored.
  * Returns false at end or invalid input, leaving output unchanged.
  * format must be MEMS_FW_XF1 or MEMS_FW_XF3. */
 ROSCO_API bool mems_manager_peta_next_record(const uint8_t* data,size_t length,

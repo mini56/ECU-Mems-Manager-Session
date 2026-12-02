@@ -25,7 +25,12 @@ int main(void)
       "pg_elapsed_flow_tim? ,01e0,SB,0,1,0,6,(Not running,Decreasing,Invalid),V\n"
       "flag_byte_28        ,0231\nNULL\n"
       "pd_ram_size_warning,non vol ram area not too large,non vol ram area too large\n"
-      "ma_link_conflict,No ISO 9141 conflicts detected,ISO 9141 link has conflicted,%\n";
+      "ma_link_conflict,No ISO 9141 conflicts detected,ISO 9141 link has conflicted,%\n"
+      "kp_deduced_flt_log   ,05b8\n"
+      "vs_sensor_fault_log,Road speed sensor ok,Road speed input has been faulty\n"
+      "jl_link_failure_log,Jatco link OK,Jatco link failure logged\nNULL\n"
+      "ai_fault_high_log   ,0590\n"
+      "ai_fault_high_log[0],Bit clear,Bit set\n";
     mems_peta_record row,old;mems_peta_scalar s;mems_peta_map m;mems_peta_flag g;
     size_t p=0,count=0;
     while(NEXT(xf1,MEMS_FW_XF1,p,&row)){CHECK(row.next_offset>p);p=row.next_offset;++count;}
@@ -52,7 +57,15 @@ int main(void)
     CHECK(FIND(xf3,MEMS_FW_XF3,row.next_offset,MEMS_PETA_FLAG,"pd_ram_size_warning",&row)&&row.slot==1);
     CHECK(FIND(xf3,MEMS_FW_XF3,row.next_offset,MEMS_PETA_FLAG,"ma_link_conflict",&row)&&row.slot==2);
     CHECK(mems_manager_peta_flag_fields((const uint8_t*)xf3,strlen(xf3),&row,&g)&&!strcmp(g.trailing,"%"));
-    old=row;
+    CHECK(FIND(xf3,MEMS_FW_XF3,0,MEMS_PETA_FLAG_GROUP,"kp_deduced_flt_log",&row));
+    CHECK(!strcmp(row.group,"kp_deduced_flt_log"));
+    CHECK(FIND(xf3,MEMS_FW_XF3,row.next_offset,MEMS_PETA_FLAG,"vs_sensor_fault_log",&row)&&row.slot==0);
+    CHECK(mems_manager_peta_flag_fields((const uint8_t*)xf3,strlen(xf3),&row,&g)&&!strcmp(g.group,"kp_deduced_flt_log"));
+    CHECK(FIND(xf3,MEMS_FW_XF3,row.next_offset,MEMS_PETA_FLAG,"jl_link_failure_log",&row)&&row.slot==1);
+    CHECK(FIND(xf3,MEMS_FW_XF3,row.next_offset,MEMS_PETA_FLAG_GROUP,"ai_fault_high_log",&row));
+    CHECK(FIND(xf3,MEMS_FW_XF3,row.next_offset,MEMS_PETA_FLAG,"ai_fault_high_log[0]",&row)&&row.slot==0);
+    CHECK(!strcmp(row.group,"ai_fault_high_log"));
+    memcpy(&old,&row,sizeof(row));
     CHECK(!FIND(xf3,MEMS_FW_XF3,0,0,"absent",&row)&&!memcmp(&row,&old,sizeof(row)));
     CHECK(!NEXT(xf3,MEMS_FW_XF1,0,&row));
     CHECK(!NEXT(xf3,MEMS_FW_XF3,SIZE_MAX,&row));
