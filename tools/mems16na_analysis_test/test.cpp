@@ -94,7 +94,12 @@ int main(int argc,char **argv) {
     CHECK(historical.numbers.at(col("na_dtc2_raw"))==64);
     CHECK(qIsNaN(historical.numbers.at(col("na_dtc2_fault_bits"))));
     // Ordinary schema preserves every existing V2 column and adds legacy channels.
-    const auto genericKeys=keys(true);CHECK(genericKeys.mid(0,k.size())==k);
+    const auto genericKeys=keys(true);
+    // Qt 5.15.2 QList::operator== instantiates the removed MSVC stdext
+    // checked iterator on newer toolsets. Compare every prefix entry
+    // directly, preserving the original size, order and equality contract.
+    CHECK(genericKeys.size()>=k.size());
+    for(int i=0;i<k.size();++i)CHECK(genericKeys.at(i)==k.at(i));
     const auto minimal=replay(SessionEvidence{},QStringLiteral("1"),QStringLiteral("030384"),QStringLiteral("060000000004"));
     CHECK(minimal.ready()&&minimal.partialPair()&&!minimal.qualifiedPair());
     const auto minimalRow=row(minimal,stamp,nullptr,true);
