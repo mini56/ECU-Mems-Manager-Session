@@ -415,6 +415,72 @@ int main(void){
             mems_manager_disconnect_auto(s);s=NULL;
         }
     }
+    {
+        const unsigned families[]={19,20,30};
+        for(unsigned j=0;j<3;++j)for(unsigned hint=0;hint<2;++hint){
+            reset();g.count=3;g.success_port=2;g.success_family=families[j];g.kline=hint!=0;
+            CHECK(mems_manager_auto_connect_on_port("COM2",MEMS_MANAGER_CABLE_KLINE,&s,cancel,NULL,NULL,&r));
+            CHECK(g.n==j+1&&g.logs[0]==219);
+            if(j>=1)CHECK(g.logs[1]==220);
+            if(j>=2)CHECK(g.logs[2]==230);
+            CHECK(mems_manager_get_session_identity(s,&id)&&!strcmp(id.adapter.port,"COM2")&&id.family==families[j]);
+            mems_manager_disconnect_auto(s);s=NULL;CHECK(!g.live);
+        }
+        reset();g.count=3;g.success_port=1;g.success_family=19;
+        CHECK(!mems_manager_auto_connect_on_port("COM2",MEMS_MANAGER_CABLE_KLINE,&s,cancel,NULL,NULL,&r));
+        CHECK(r==MEMS_MANAGER_AUTO_NO_ECU&&!s&&g.n==3&&g.logs[0]==219&&g.logs[1]==220&&g.logs[2]==230);
+        reset();g.count=3;g.success_port=2;g.success_family=1;
+        CHECK(mems_manager_auto_connect_on_port("COM2",MEMS_MANAGER_CABLE_ROSCO,&s,cancel,NULL,NULL,&r)&&g.n==1&&g.logs[0]==201);
+        mems_manager_disconnect_auto(s);s=NULL;
+        reset();g.count=2;g.success_port=2;g.success_family=20;g.cancel_after=1;
+        CHECK(!mems_manager_auto_connect_on_port("COM2",MEMS_MANAGER_CABLE_KLINE,&s,cancel,NULL,NULL,&r)&&r==MEMS_MANAGER_AUTO_CANCELLED&&g.n==1&&!s&&!g.live);
+        reset();
+        const char *invalid[]={NULL,"","COM","COM0","COM01","com2","COM65536","COM2 ","COM2X","COM99999999999"};
+        for(unsigned j=0;j<sizeof(invalid)/sizeof(invalid[0]);++j)
+            CHECK(!mems_manager_auto_connect_on_port(invalid[j],MEMS_MANAGER_CABLE_KLINE,&s,cancel,NULL,NULL,&r)&&r==MEMS_MANAGER_AUTO_INVALID&&!s&&!g.n&&!g.enumeration_calls);
+        CHECK(!mems_manager_auto_connect_on_port("COM2",0,&s,cancel,NULL,NULL,&r)&&!g.enumeration_calls);
+    }
+    {
+        mems_manager_read_observation o;
+        uint8_t raw[255];size_t n=0;
+        for(unsigned family=20;family<=30;family+=10){
+            reset();g.success_family=family;g.success_port=1;
+            CHECK(mems_manager_auto_connect(NULL,&s,cancel,NULL,NULL,&r));active=s;
+            for(unsigned id=0;id<256u;++id){
+                CHECK(mems_manager_auto_get_read_observation(s,0x21,(uint8_t)id,&o)&&!o.attempts);
+                CHECK(mems_manager_auto_read_measurement(s,(uint8_t)id,raw,sizeof(raw),&n,NULL));
+                CHECK(mems_manager_auto_get_read_observation(s,0x21,(uint8_t)id,&o)&&o.attempts==1&&o.positive==1&&!o.negative&&!o.other&&o.last_payload_length==4);
+            }
+            fail_read=true;CHECK(!mems_manager_auto_read_measurement(s,9,raw,sizeof(raw),&n,NULL));fail_read=false;
+            CHECK(mems_manager_auto_get_read_observation(s,0x21,9,&o)&&o.attempts==2&&o.positive==1&&o.negative==1&&o.negative_code==0x31&&!o.last_payload_length);
+            CHECK(!mems_manager_auto_read_measurement(s,9,raw,2,&n,NULL));
+            CHECK(mems_manager_auto_get_read_observation(s,0x21,9,&o)&&o.attempts==3&&o.positive==2&&o.last_status==MEMS_MANAGER_TRANSPORT_INVALID&&o.last_payload_length==4);
+            CHECK(!mems_manager_auto_read_measurement(s,9,raw,1,&n,NULL));
+            CHECK(mems_manager_auto_get_read_observation(s,0x21,9,&o)&&o.attempts==3);
+            cancel_in_read=true;CHECK(!mems_manager_auto_read_measurement(s,9,raw,sizeof(raw),&n,NULL));cancel_in_read=false;
+            CHECK(mems_manager_auto_get_read_observation(s,0x21,9,&o)&&o.attempts==4&&o.positive==3&&o.last_status==MEMS_MANAGER_TRANSPORT_CANCELLED);
+            bad_measurement=true;CHECK(!mems_manager_auto_read_measurement(s,9,raw,sizeof(raw),&n,NULL));bad_measurement=false;
+            CHECK(mems_manager_auto_get_read_observation(s,0x21,9,&o)&&o.attempts==5&&o.other==1);
+            CHECK(mems_manager_auto_read_faults(s,raw,sizeof(raw),&n));
+            CHECK(mems_manager_auto_get_read_observation(s,family==20?0x21:0x18,family==20?0x19:0,&o)&&o.positive==(family==20?2u:1u));
+            CHECK(!mems_manager_auto_get_read_observation(s,0x80,0,&o));
+            mems_manager_disconnect_auto(s);s=NULL;active=NULL;
+        }
+        for(unsigned family=1;family<=19;family+=18){
+            reset();g.success_family=family;g.success_port=1;raw_length=15;
+            CHECK(mems_manager_auto_connect(NULL,&s,cancel,NULL,NULL,&r));active=s;
+            CHECK(mems_manager_auto_get_read_observation(s,0x80,0,&o)&&!o.attempts);
+            CHECK(mems_manager_auto_read_legacy_frame(s,0x80,raw,sizeof(raw),&n));
+            CHECK(mems_manager_auto_get_read_observation(s,0x80,0,&o)&&o.positive==1&&o.last_payload_length==15);
+            CHECK(!mems_manager_auto_read_legacy_frame(s,0x80,raw,14,&n));
+            CHECK(mems_manager_auto_get_read_observation(s,0x80,0,&o)&&o.positive==2&&o.last_status==MEMS_MANAGER_TRANSPORT_INVALID);
+            fail_read=true;CHECK(!mems_manager_auto_read_legacy_frame(s,0x80,raw,sizeof(raw),&n));fail_read=false;
+            CHECK(mems_manager_auto_get_read_observation(s,0x80,0,&o)&&o.attempts==3&&o.other==1&&!o.negative);
+            CHECK(mems_manager_auto_get_read_observation(s,0x7D,0,&o)&&!o.attempts);
+            CHECK(!mems_manager_auto_get_read_observation(s,0x80,1,&o)&&!mems_manager_auto_get_read_observation(s,0x21,0,&o));
+            mems_manager_disconnect_auto(s);s=NULL;active=NULL;
+        }
+    }
     if(failures)return 1;
     puts("AUTO_CONNECT_SELFTEST_PASS: protocol order, ECU confirmation, fallback, cleanup, cancellation, identity and capabilities");
     return 0;

@@ -28,6 +28,7 @@ struct mems_manager_auto_session {
     uint64_t native_before;
     bool has_exchange_timing;
     mems_manager_exchange_timing exchange_timing;
+    mems_manager_read_observation legacy_read[2],framed_read[256],mems3_fault_read;
     uint32_t probe_family;
     char probe_port[16];
     mems_manager_trace_event events[MEMS_MANAGER_TRACE_EVENTS];
@@ -142,7 +143,7 @@ static bool try_protocol(mems_manager_auto_session *s,
     }
     return true;
 }
-bool mems_manager_auto_connect(const char *preferred_device,
+static bool connect_impl(const char *preferred_device,uint8_t cable,
     mems_manager_auto_session **out_session,mems_manager_auto_cancel_fn cancelled,
     mems_manager_auto_trace_fn trace,void *user,mems_manager_auto_result *result)
 {
@@ -150,6 +151,9 @@ bool mems_manager_auto_connect(const char *preferred_device,
         MEMS_MANAGER_AUTO_2J,MEMS_MANAGER_AUTO_3,MEMS_MANAGER_AUTO_19};
     static const mems_manager_auto_family kline_first[]={MEMS_MANAGER_AUTO_2J,
         MEMS_MANAGER_AUTO_3,MEMS_MANAGER_AUTO_19,MEMS_MANAGER_AUTO_ROSCO_1X};
+    static const mems_manager_auto_family only_kline[]={MEMS_MANAGER_AUTO_19,
+        MEMS_MANAGER_AUTO_2J,MEMS_MANAGER_AUTO_3};
+    static const mems_manager_auto_family only_rosco[]={MEMS_MANAGER_AUTO_ROSCO_1X};
     mems_manager_serial_adapter *adapters=NULL;size_t count=0,capacity=0;
     mems_manager_auto_session *s=NULL;
     mems_manager_auto_result status=MEMS_MANAGER_AUTO_INVALID;
@@ -186,7 +190,15 @@ bool mems_manager_auto_connect(const char *preferred_device,
     status=MEMS_MANAGER_AUTO_NO_ECU;
     for(i=0;i<count;++i){
         const mems_manager_auto_family *order=adapters[i].prefers_kline_first?kline_first:rosco_first;
-        for(j=0;j<4;++j){
+        size_t protocols=4;
+        if(cable){
+            /* Canonical port is validated by the public entry point.
+             * Ignore all other entries, even if preferred order changes. */
+            if(strcmp(adapters[i].port,preferred_device)!=0)continue;
+            order=cable==MEMS_MANAGER_CABLE_KLINE?only_kline:only_rosco;
+            protocols=cable==MEMS_MANAGER_CABLE_KLINE?3u:1u;
+        }
+        for(j=0;j<protocols;++j){
             if(cancelled_now(s)){status=MEMS_MANAGER_AUTO_CANCELLED;goto done;}
             if(try_protocol(s,&adapters[i],order[j])){
                 if(InterlockedExchange(&s->operation_state,0)==2){
@@ -202,6 +214,35 @@ done:
     free(adapters);
     if(result)*result=status;
     return status==MEMS_MANAGER_AUTO_OK;
+}
+bool mems_manager_auto_connect(const char *preferred_device,
+    mems_manager_auto_session **out_session,mems_manager_auto_cancel_fn cancelled,
+    mems_manager_auto_trace_fn trace,void *user,mems_manager_auto_result *result)
+{
+    return connect_impl(preferred_device,0,out_session,cancelled,trace,user,result);
+}
+static bool canonical_port(const char *port)
+{
+    unsigned n=0;
+    if(!port||strncmp(port,"COM",3)!=0||port[3]<'1'||port[3]>'9')return false;
+    for(const char *p=port+3;*p;++p){
+        if(*p<'0'||*p>'9'||n>6553u)return false;
+        n=n*10u+(unsigned)(*p-'0');
+        if(n>65535u)return false;
+    }
+    return n!=0;
+}
+bool mems_manager_auto_connect_on_port(const char *port,uint8_t cable,
+    mems_manager_auto_session **out_session,mems_manager_auto_cancel_fn cancelled,
+    mems_manager_auto_trace_fn trace,void *user,mems_manager_auto_result *result)
+{
+    if(!out_session||!canonical_port(port)||
+       (cable!=MEMS_MANAGER_CABLE_ROSCO&&cable!=MEMS_MANAGER_CABLE_KLINE)){
+        if(out_session)*out_session=NULL;
+        if(result)*result=MEMS_MANAGER_AUTO_INVALID;
+        return false;
+    }
+    return connect_impl(port,cable,out_session,cancelled,trace,user,result);
 }
 mems_manager_auto_family mems_manager_get_session_family(const mems_manager_auto_session *s)
 {return s?(mems_manager_auto_family)s->identity.family:MEMS_MANAGER_AUTO_UNKNOWN;}
@@ -334,6 +375,32 @@ bool mems_manager_get_next_trace_event(mems_manager_auto_session *s,mems_manager
 }
 void mems_manager_clear_trace(mems_manager_auto_session *s)
 {if(s){s->trace_head=s->trace_count=0;s->trace_dropped=0;}}
+static void record_read(mems_manager_auto_session *s,mems_manager_read_observation *o,
+    bool valid_reply,size_t length)
+{
+    o->attempts=saturating_add(o->attempts,1);
+    o->last_status=s->last.status;o->last_native_status=s->last.native_status;
+    o->has_native_status=s->last.has_native_status;o->negative_code=s->last.negative_response_code;
+    o->last_payload_length=valid_reply?(uint16_t)length:0;
+    if(valid_reply)o->positive=saturating_add(o->positive,1);
+    else if(s->last.has_native_status&&
+        ((s->identity.family==MEMS_MANAGER_AUTO_2J&&s->last.native_status==MEMS_MANAGER_2J_NEGATIVE_RESPONSE)||
+         (s->identity.family==MEMS_MANAGER_AUTO_3&&s->last.native_status==MEMS_MANAGER_3_NEGATIVE_RESPONSE)))
+        o->negative=saturating_add(o->negative,1);
+    else o->other=saturating_add(o->other,1);
+}
+bool mems_manager_auto_get_read_observation(const mems_manager_auto_session *s,
+    uint8_t service,uint8_t id,mems_manager_read_observation *out)
+{
+    if(!s||!out||s->operation_state!=0)return false;
+    const mems_manager_read_observation *o=NULL;
+    if(s->legacy_initialized&&!id&&(service==0x80u||service==0x7Du))
+        o=&s->legacy_read[service==0x7Du];
+    else if((s->j2||s->m3)&&service==0x21u)o=&s->framed_read[id];
+    else if(s->m3&&service==0x18u&&!id)o=&s->mems3_fault_read;
+    if(!o)return false;
+    *out=*o;return true;
+}
 bool mems_manager_auto_read_legacy(mems_manager_auto_session *s,mems_data *data)
 {
     mems_data tmp;bool ok;ULONGLONG start;mems_internal_trace_scope scope;
@@ -360,11 +427,11 @@ bool mems_manager_auto_read_legacy_frame(mems_manager_auto_session *s,uint8_t co
     mems_internal_trace_end(&scope);
     const bool malformed=ok&&(!n||n>sizeof(tmp)||tmp[0]!=n);
     const bool short_output=ok&&!malformed&&n>capacity;
-    if(!finish_operation(s,ok&&!malformed&&!short_output,false,start)){
-        if(short_output&&s->last.status!=MEMS_MANAGER_TRANSPORT_CANCELLED)
-            s->last.status=MEMS_MANAGER_TRANSPORT_INVALID;
-        return false;
-    }
+    bool published=finish_operation(s,ok&&!malformed&&!short_output,false,start);
+    if(short_output&&s->last.status!=MEMS_MANAGER_TRANSPORT_CANCELLED)
+        s->last.status=MEMS_MANAGER_TRANSPORT_INVALID;
+    record_read(s,&s->legacy_read[command==0x7Du],ok&&!malformed,n);
+    if(!published)return false;
     memcpy(raw,tmp,n);*length=n;return true;
 }
 bool mems_manager_auto_read_measurement(mems_manager_auto_session *s,uint8_t id,
@@ -381,13 +448,13 @@ bool mems_manager_auto_read_measurement(mems_manager_auto_session *s,uint8_t id,
     /* Receive into a full-size private buffer. The caller only needs room
      * for the actual reply, not the theoretical maximum. */
     const bool short_output=ok&&!invalid_payload&&n>capacity;
-    if(!finish_operation(s,ok&&!invalid_payload&&!short_output,!invalid_payload&&!short_output,start)) {
-        if(s->last.status!=MEMS_MANAGER_TRANSPORT_CANCELLED){
-            if(invalid_payload)s->last.status=MEMS_MANAGER_TRANSPORT_NATIVE_FAILURE;
-            else if(short_output)s->last.status=MEMS_MANAGER_TRANSPORT_INVALID;
-        }
-        return false;
+    bool published=finish_operation(s,ok&&!invalid_payload&&!short_output,!invalid_payload&&!short_output,start);
+    if(!published&&s->last.status!=MEMS_MANAGER_TRANSPORT_CANCELLED){
+        if(invalid_payload)s->last.status=MEMS_MANAGER_TRANSPORT_NATIVE_FAILURE;
+        else if(short_output)s->last.status=MEMS_MANAGER_TRANSPORT_INVALID;
     }
+    record_read(s,&s->framed_read[id],ok&&!invalid_payload,n);
+    if(!published)return false;
     memcpy(raw,tmp,n);*length=n;if(metrics)*metrics=m;return true;
 }
 bool mems_manager_auto_read_faults(mems_manager_auto_session *s,uint8_t *raw,size_t capacity,size_t *length)
@@ -402,13 +469,13 @@ bool mems_manager_auto_read_faults(mems_manager_auto_session *s,uint8_t *raw,siz
     /* Receive into a full-size private buffer. The caller only needs room
      * for the actual reply, not the theoretical maximum. */
     const bool short_output=ok&&!invalid_payload&&n>capacity;
-    if(!finish_operation(s,ok&&!invalid_payload&&!short_output,!invalid_payload&&!short_output,start)) {
-        if(s->last.status!=MEMS_MANAGER_TRANSPORT_CANCELLED){
-            if(invalid_payload)s->last.status=MEMS_MANAGER_TRANSPORT_NATIVE_FAILURE;
-            else if(short_output)s->last.status=MEMS_MANAGER_TRANSPORT_INVALID;
-        }
-        return false;
+    bool published=finish_operation(s,ok&&!invalid_payload&&!short_output,!invalid_payload&&!short_output,start);
+    if(!published&&s->last.status!=MEMS_MANAGER_TRANSPORT_CANCELLED){
+        if(invalid_payload)s->last.status=MEMS_MANAGER_TRANSPORT_NATIVE_FAILURE;
+        else if(short_output)s->last.status=MEMS_MANAGER_TRANSPORT_INVALID;
     }
+    record_read(s,s->j2?&s->framed_read[0x19u]:&s->mems3_fault_read,ok&&!invalid_payload,n);
+    if(!published)return false;
     memcpy(raw,tmp,n);*length=n;return true;
 }
 bool mems_manager_auto_keepalive(mems_manager_auto_session *s)

@@ -110,6 +110,22 @@ typedef struct mems_fw_covered_checksum {
 ROSCO_API bool mems_manager_firmware_check_covered_region(uint8_t kind,uint32_t base,
     const uint8_t* image,const uint8_t* present,size_t length,
     uint16_t qualified_seed,mems_fw_covered_checksum* out);
+/* Offline structural recognition of the direct Mode 4 word-read
+ * implementation in the supplied legacy 80196 image mapped at 0x2000.
+ * Style 1: MEMS1.3 conditional dispatch; style 2: 1.6NA/1.9 table
+ * dispatch. Requires the DC selector path and word-read path to use the
+ * same block storage. No reference allowlist. Length may represent a
+ * partial contiguous raw image; no padding or inferred ROM extent.
+ * Returned addresses are evidence in the image, NOT a command permit,
+ * proof of ECU identity, physical bank mapping or live mode transitions.
+ * The reported minimum is the handler's lower guard, NOT a safe RAM range.
+ * False for unsupported or ambiguous layouts; output unchanged. */
+typedef struct mems_mode4_word_read_contract {
+    uint16_t word_handler,selector_handler,selector_store,block_storage;
+    uint16_t command_row,state_row,minimum_word_address,block_bytes;
+    uint8_t style,selector_command,last_word_command,reserved;
+} mems_mode4_word_read_contract;
+ROSCO_API bool mems_manager_mode4_find_word_read_contract(const uint8_t* image,size_t length,mems_mode4_word_read_contract* out);
 #ifdef __cplusplus
 }
 #endif

@@ -182,5 +182,60 @@ int main(void)
             CHECK(!mems_manager_firmware_check_covered_region(kind,UINT32_MAX,bytes,NULL,n,0x4B42,&q));
         }
     }
+    {
+        /* Actual code excerpts and table operands from two 80196 variants;
+         * only the named fixture bytes are real, the surrounding image
+         * is deliberately synthetic. This test never accesses an ECU. */
+        static uint8_t rom[0xA000u];
+        static const uint8_t early_selector[]={
+            0x99,0xDC,0x47,0xD7,0x0C,0x71,0xF7,0x9A,0xA0,0x48,0x3C,0xB0,0x46,0x4E,
+            0xB1,0x31,0x46,0xF0,0x51,8,0x9A,0,0xDF,0x0E,0xC7,1,0x8B,0xC0,0x47,
+            0xB0,0x4E,0x46,0xA0,0x48,0x3C,0x71,0xF7,0x9A,0xF0,0x51,8,0x9A};
+        static const uint8_t early_word[]={
+            0x99,0x7F,0x47,0xD9,0x2C,0xA0,0x48,0x3C,0x71,0xF7,0x9A,0x19,1,0x47,
+            0xAC,0x47,0x4C,0xB3,1,0x8B,0xC0,0x3A,9,8,0x3A,0x64,0x4C,0x3A,
+            0x89,0x20,0,0x3A,0xD3,0x0F,0xA2,0x3A,0x3A,0xB0,0x3A,0x1C,0xEF,
+            0xCE,0,0x91,4,0x9A,0xB0,0x3B,0x4B,0xF0,0x51,8};
+        const size_t se=0x2EE2u-0x2000u,we=0x2FBBu-0x2000u;
+        mems_mode4_word_read_contract q,old;
+        memset(rom,0,sizeof(rom));
+        memcpy(rom+se,early_selector,sizeof(early_selector));memcpy(rom+we,early_word,sizeof(early_word));
+        CHECK(mems_manager_mode4_find_word_read_contract(rom,sizeof(rom),&q)&&q.style==1&&q.selector_handler==0x2EE2&&q.selector_store==0x2EFA&&q.word_handler==0x2FBB&&q.block_storage==0xC08B&&q.minimum_word_address==0x20&&q.block_bytes==256&&q.selector_command==0xDC&&q.last_word_command==0x7F&&!q.command_row&&!q.state_row);
+        old=q;
+        for(size_t i=0;i<sizeof(early_selector);++i){
+            rom[se+i]^=1;CHECK(!mems_manager_mode4_find_word_read_contract(rom,sizeof(rom),&q)&&!memcmp(&q,&old,sizeof(q)));rom[se+i]^=1;
+        }
+        for(size_t i=0;i<sizeof(early_word);++i){
+            rom[we+i]^=1;CHECK(!mems_manager_mode4_find_word_read_contract(rom,sizeof(rom),&q));rom[we+i]^=1;
+        }
+        CHECK(!mems_manager_mode4_find_word_read_contract(rom,we+sizeof(early_word)-1,&q));
+        memcpy(rom+se+0x1000u,early_selector,sizeof(early_selector));memcpy(rom+we+0x1000u,early_word,sizeof(early_word));
+        CHECK(!mems_manager_mode4_find_word_read_contract(rom,sizeof(rom),&q));
+        memset(rom,0,sizeof(rom));
+        static const uint8_t word[]={1,2,0x81,0x82,0x40,0xC0,
+            0x19,1,0x69,0xAC,0x69,0xFA,0xB3,1,0x63,1,0xFC,9,8,0xFC,0x64,0xFA,0xFC,
+            0x89,0x1A,0,0xFC,0xD3,0x0C,0xA2,0xFC,0xF8,0x91,0x10,0x7A,0xB0,0xF9,
+            0xE7,0xE7,0xB0,0xE9,0xF0};
+        static const uint8_t selector[]={0xB1,8,0x67,0xB1,0x0D,0x9F,0xF0};
+        static const uint8_t store[]={0x30,0x7D,0x0A,0x71,0xFE,0x7D,0xC7,1,0x63,1,0xE9};
+        static const uint8_t state[]={8,8,0xBE,0x54,10,10,0xD5,0x54};
+        static const uint8_t dispatch[]={0x7F,0,0x73,0x50,0xC7,0xC7,0x97,0x50,0xF2,0xF2,0xA3,0x50,0xDC,0xDC,0xB1,0x50};
+        const size_t w=0x506Du-0x2000u,d=0x50B1u-0x2000u,s=0x54BEu-0x2000u,
+            st=0x577Cu-0x2000u,dt=0x57A0u-0x2000u;
+        memcpy(rom+w,word,sizeof(word));memcpy(rom+d,selector,sizeof(selector));
+        memcpy(rom+s,store,sizeof(store));memcpy(rom+st,state,sizeof(state));memcpy(rom+dt,dispatch,sizeof(dispatch));
+        CHECK(mems_manager_mode4_find_word_read_contract(rom,0x8000,&q)&&q.style==2&&q.word_handler==0x5073&&q.selector_handler==0x50B1&&q.selector_store==0x54BE&&q.block_storage==0x163&&q.command_row==0x57A0&&q.state_row==0x577C&&q.minimum_word_address==0x1A&&q.block_bytes==256);
+        CHECK(mems_manager_mode4_find_word_read_contract(rom,0x7FFE,&q));
+        old=q;
+        const size_t corrupt[]={w,w+6,w+9,w+14,w+18,w+23,w+24,w+29,w+41,d,d+1,d+4,s+4,s+6,s+8,st,st+4,dt,dt+1,dt+8,dt+12};
+        for(size_t i=0;i<sizeof(corrupt)/sizeof(corrupt[0]);++i){
+            rom[corrupt[i]]^=1;CHECK(!mems_manager_mode4_find_word_read_contract(rom,0x8000,&q)&&!memcmp(&q,&old,sizeof(q)));rom[corrupt[i]]^=1;
+        }
+        CHECK(!mems_manager_mode4_find_word_read_contract(rom,dt+sizeof(dispatch)-1,&q));
+        memcpy(rom+st-8,state,sizeof(state));CHECK(!mems_manager_mode4_find_word_read_contract(rom,0x8000,&q));memset(rom+st-8,0,sizeof(state));
+        CHECK(mems_manager_mode4_find_word_read_contract(rom,0x8000,&q));
+        CHECK(!mems_manager_mode4_find_word_read_contract(rom,0xE001,&q));
+        CHECK(!mems_manager_mode4_find_word_read_contract(NULL,0x8000,&q));
+    }
     printf("FIRMWARE_ANALYSIS %u/%u\n",checks-failures,checks);return failures?1:0;
 }

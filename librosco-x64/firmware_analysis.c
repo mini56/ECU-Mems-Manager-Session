@@ -281,3 +281,86 @@ bool mems_manager_firmware_check_covered_region(uint8_t kind,uint32_t base,
     }
     r.calculated=1;*out=r;return true;
 }
+
+/* Check address operands before using them as image offsets. The supplied
+ * image must be independently mapped at 0x2000, not Intel HEX text. */
+static const uint8_t* mapped_80196(const uint8_t* image,size_t length,uint16_t address,size_t need)
+{
+    if(address<0x2000u)return NULL;
+    const size_t offset=(size_t)(address-0x2000u);
+    return offset<=length&&need<=length-offset?image+offset:NULL;
+}
+static bool mode4_table_word(const uint8_t* p)
+{
+    /* Register relationships are checked rather than fixing the register
+     * numbers of a particular variant. */
+    return p[0]==0x19&&p[1]==1&&p[3]==0xAC&&p[4]==p[2]&&
+        p[6]==0xB3&&p[7]==1&&p[11]==9&&p[12]==8&&p[13]==p[10]&&
+        p[14]==0x64&&p[15]==p[5]&&p[16]==p[10]&&p[17]==0x89&&
+        p[18]==0x1A&&p[19]==0&&p[20]==p[10]&&p[21]==0xD3&&
+        p[22]==0x0C&&p[23]==0xA2&&p[24]==p[10]&&p[26]==0x91&&
+        p[27]&&!(p[27]&(p[27]-1u))&&p[29]==0xB0&&
+        p[30]==(unsigned)p[25]+1u&&p[32]==0xE7&&p[35]==0xF0;
+}
+static bool mode4_table_store(const uint8_t* p,uint16_t block)
+{
+    return p[0]>=0x30&&p[0]<=0x37&&p[2]==0x0A&&p[3]==0x71&&
+        p[4]==(uint8_t)~(1u<<(p[0]&7u))&&p[5]==p[1]&&
+        p[6]==0xC7&&p[7]==1&&crc_le16(p+8)==block;
+}
+bool mems_manager_mode4_find_word_read_contract(const uint8_t* image,size_t length,mems_mode4_word_read_contract* out)
+{
+    static const uint8_t early_selector[]={
+        0x99,0xDC,0x47,0xD7,0x0C,0x71,0xF7,0x9A,0xA0,0x48,0x3C,0xB0,0x46,0x4E,
+        0xB1,0x31,0x46,0xF0,0x51,8,0x9A,0,0xDF,0x0E,0xC7,1,0x8B,0xC0,0x47,
+        0xB0,0x4E,0x46,0xA0,0x48,0x3C,0x71,0xF7,0x9A,0xF0,0x51,8,0x9A};
+    static const uint8_t early_word[]={
+        0x99,0x7F,0x47,0xD9,0x2C,0xA0,0x48,0x3C,0x71,0xF7,0x9A,0x19,1,0x47,
+        0xAC,0x47,0x4C,0xB3,1,0x8B,0xC0,0x3A,9,8,0x3A,0x64,0x4C,0x3A,
+        0x89,0x20,0,0x3A,0xD3,0x0F,0xA2,0x3A,0x3A,0xB0,0x3A,0x1C,0xEF,
+        0xCE,0,0x91,4,0x9A,0xB0,0x3B,0x4B,0xF0,0x51,8};
+    static const uint8_t table_prefix[]={1,2,0x81,0x82,0x40,0xC0};
+    mems_mode4_word_read_contract r={0};
+    bool found=false;
+    if(!image||!out||!length||length>0xE000u)return false;
+    for(size_t i=0;i+0xD9u+sizeof(early_word)<=length;++i){
+        if(memcmp(image+i,early_selector,sizeof(early_selector))||
+           memcmp(image+i+0xD9u,early_word,sizeof(early_word)))continue;
+        if(found)return false;
+        found=true;r.style=1;r.selector_handler=(uint16_t)(0x2000u+i);
+        r.selector_store=(uint16_t)(r.selector_handler+24u);
+        r.word_handler=(uint16_t)(r.selector_handler+0xD9u);
+        r.block_storage=0xC08Bu;r.minimum_word_address=0x20u;
+    }
+    for(size_t i=0;i+12u<=length;++i){
+        if(image[i]!=0x7Fu||image[i+1]!=0)continue;
+        const uint16_t word=crc_le16(image+i+2);
+        const uint8_t* p=mapped_80196(image,length,word,36);
+        if(!p||word<0x2006u||memcmp(p-6,table_prefix,sizeof(table_prefix))||!mode4_table_word(p))continue;
+        size_t j=i+4u;
+        if(image[j]==0xC7u&&image[j+1]==0xC7u)j+=4u;
+        if(j+8u>length||image[j]!=0xF2u||image[j+1]!=0xF2u||
+           image[j+4]!=0xDCu||image[j+5]!=0xDCu)continue;
+        const uint16_t selector=crc_le16(image+j+6);
+        const uint8_t* d=mapped_80196(image,length,selector,7);
+        if(!d||d[0]!=0xB1u||d[1]!=8u||d[3]!=0xB1u||d[4]!=0x0Du||d[6]!=0xF0u)continue;
+        const uint16_t block=crc_le16(p+8);
+        /* Internal state 08 stores the block argument. Require an
+         * aligned preceding state row from the same table neighborhood. */
+        for(size_t distance=4;distance<=128u&&distance<=i;distance+=4u){
+            const size_t k=i-distance;
+            if(image[k]!=8u||image[k+1]!=8u||image[k+4]!=10u||image[k+5]!=10u)continue;
+            const uint16_t store=crc_le16(image+k+2);
+            const uint8_t* q=mapped_80196(image,length,store,11);
+            if(!q||!mode4_table_store(q,block))continue;
+            if(found)return false;
+            found=true;r.style=2;r.word_handler=word;r.selector_handler=selector;
+            r.selector_store=store;r.block_storage=block;
+            r.command_row=(uint16_t)(0x2000u+i);r.state_row=(uint16_t)(0x2000u+k);
+            r.minimum_word_address=0x1Au;
+        }
+    }
+    if(!found)return false;
+    r.block_bytes=256u;r.selector_command=0xDCu;r.last_word_command=0x7Fu;
+    *out=r;return true;
+}

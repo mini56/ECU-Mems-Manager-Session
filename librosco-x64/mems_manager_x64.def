@@ -224,3 +224,6 @@ EXPORTS
     mems_manager_auto_get_exchange_timing @220
     mems_manager_mems19_find_checksum_contract @221
     mems_manager_firmware_check_covered_region @222
+    mems_manager_auto_connect_on_port @223
+    mems_manager_auto_get_read_observation @224
+    mems_manager_mode4_find_word_read_contract @225

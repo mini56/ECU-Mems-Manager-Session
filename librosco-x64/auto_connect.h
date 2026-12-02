@@ -51,6 +51,16 @@ typedef struct mems_manager_auto_identity {
 ROSCO_API bool mems_manager_auto_connect(const char *preferred_device,
     mems_manager_auto_session **out_session,mems_manager_auto_cancel_fn cancelled,
     mems_manager_auto_trace_fn trace,void *user,mems_manager_auto_result *result);
+/* Explicit physical cable selection, restricted to one canonical COM port
+ * returned by adapter enumeration (COM1..COM65535). Unlike automatic
+ * historical discovery, never probes a different port or incompatible
+ * cable family. K-Line order: 1.9, 2J, 3. ROSCO cable: only legacy 1.x.
+ * USB chipset is not proof of the physical cable. The caller must select
+ * the correct cable; the actual ECU handshake still establishes family. */
+enum { MEMS_MANAGER_CABLE_ROSCO=1u,MEMS_MANAGER_CABLE_KLINE=2u };
+ROSCO_API bool mems_manager_auto_connect_on_port(const char *port,uint8_t cable,
+    mems_manager_auto_session **out_session,mems_manager_auto_cancel_fn cancelled,
+    mems_manager_auto_trace_fn trace,void *user,mems_manager_auto_result *result);
 ROSCO_API bool mems_manager_get_session_identity(
     const mems_manager_auto_session *session,mems_manager_auto_identity *identity);
 ROSCO_API mems_manager_auto_family mems_manager_get_session_family(
@@ -144,6 +154,28 @@ ROSCO_API bool mems_manager_get_wire_timing(const mems_manager_auto_session *s,
  * False for legacy, pre-I/O rejection, or no new native exchange. The
  * sample reports wire result, separately from generic operation result. */
 ROSCO_API bool mems_manager_auto_get_exchange_timing(const mems_manager_auto_session *s,mems_manager_exchange_timing *out);
+/* Per-command observations of explicitly requested raw reads. These are
+ * evidence from this session, not a model allowlist or command permission.
+ * service/id: legacy 80/0 or 7D/0; framed 21/id; MEMS3 18/0.
+ * A 2J dedicated DTC read and 21/19 share the same record.
+ * Attempts count accepted calls to the underlying read, not guaranteed TX.
+ * Positive counts a valid raw response even when the caller's output
+ * buffer is too small or publication was cancelled. A terminal native
+ * negative is distinct from transport/other failures. Neither a positive
+ * raw payload nor a negative response proves semantic support/absence.
+ * The last status describes the whole call; last_payload_length is zero
+ * unless the last attempt produced a valid raw reply.
+ * A supported but unattempted command returns an all-zero observation.
+ * No acquisition, retry or blacklist is performed by this query.
+ * Historical paired mems_data reads are not individual raw acquisitions. */
+typedef struct mems_manager_read_observation {
+    uint64_t attempts,positive,negative,other;
+    uint32_t last_status,last_native_status;
+    uint16_t last_payload_length;
+    uint8_t has_native_status,negative_code;
+} mems_manager_read_observation;
+ROSCO_API bool mems_manager_auto_get_read_observation(const mems_manager_auto_session *s,
+    uint8_t service,uint8_t id,mems_manager_read_observation *out);
 #define MEMS_MANAGER_TRACE_BYTES 512u
 #define MEMS_MANAGER_TRACE_EVENTS 256u
 typedef struct mems_manager_trace_event {
