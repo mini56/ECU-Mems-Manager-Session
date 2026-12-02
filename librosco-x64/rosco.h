@@ -15,7 +15,9 @@ extern "C" {
 #endif
 
 #if defined(_WIN32) || defined(WIN32)
-  #if defined(ROSCO_BUILD_DLL)
+  #if defined(ROSCO_BUILD_DLL) && defined(ROSCO_EXPORTS_BY_DEF)
+    #define ROSCO_API
+  #elif defined(ROSCO_BUILD_DLL)
     #define ROSCO_API __declspec(dllexport)
   #elif defined(ROSCO_USE_DLL)
     #define ROSCO_API __declspec(dllimport)

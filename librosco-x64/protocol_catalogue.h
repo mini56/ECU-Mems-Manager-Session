@@ -7,7 +7,9 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-#if defined(_WIN32) && defined(ROSCO_BUILD_DLL)
+#if defined(_WIN32) && defined(ROSCO_BUILD_DLL) && defined(ROSCO_EXPORTS_BY_DEF)
+# define MEMS_CODEC_API
+#elif defined(_WIN32) && defined(ROSCO_BUILD_DLL)
 # define MEMS_CODEC_API __declspec(dllexport)
 #elif defined(_WIN32) && defined(ROSCO_USE_DLL)
 # define MEMS_CODEC_API __declspec(dllimport)

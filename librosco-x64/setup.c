@@ -1,7 +1,7 @@
 #include "rosco.h"
 
-#if defined(ROSCO_BUILD_DLL) && !defined(_M_X64) && !defined(__x86_64__)
-#error "mems_manager_x64.dll requires AMD64 (not x86 or ARM64)."
+#if defined(ROSCO_BUILD_DLL) && !defined(_M_X64) && !defined(__x86_64__) && !defined(_M_IX86) && !defined(__i386__)
+#error "The native DLL requires AMD64 or x86 (not ARM)."
 #endif
 
 void mems_init(mems_info* info)

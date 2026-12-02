@@ -36,13 +36,15 @@ def require(condition, message):
     if not condition:
         raise AssertionError(message)
 
-def check_dll(dll_path):
+def check_dll(dll_path, arch="x64"):
+    require(arch in ("x64", "x86"), "Unsupported DLL architecture")
     reference=definition(ROOT/"reference-session264/mems_manager_x64.def")
     expected=definition(ROOT/"mems_manager_x64.def", RETIRED_ORDINALS)
     require(len(reference)==54 and len(expected)==224, 'Unexpected reference or DLL export count')
     require(all(expected.get(n)==o for n,o in reference.items()), 'Manager export mapping differs')
     dll=PE(dll_path)
-    require(dll.machine==0x8664 and dll.is64, 'DLL must be AMD64 PE32+')
+    machine, is64, label = (0x8664, True, "AMD64 PE32+") if arch == "x64" else (0x14C, False, "I386 PE32")
+    require(dll.machine==machine and dll.is64==is64, "DLL must be "+label)
     require(dll.characteristics & 0x2000, 'Expected a DLL')
     found={n:o for n,(o,_) in dll.exports.items()}
     require(found==expected, 'DLL export mapping differs')
@@ -56,7 +58,7 @@ def check_dll(dll_path):
         require(rva!=0 and not export_rva<=rva<export_rva+export_size, f'Null or forwarded export: {name}')
         dll.offset(rva)
         require(dll.executable_rva(rva), f'Export does not point to executable code: {name}')
-    print('PE_DLL_EXPORTS_PASS:', len(found), 'exact names and ordinals; AMD64 PE32+')
+    print('PE_DLL_EXPORTS_PASS:', len(found), 'exact names and ordinals; '+label)
     return reference, found
 
 def check(dll_path,manager_path):
@@ -84,8 +86,11 @@ if __name__=="__main__":
     p=argparse.ArgumentParser()
     p.add_argument("--dll",required=True)
     p.add_argument("--manager")
+    p.add_argument("--arch", choices=("x64","x86"), default="x64")
     a=p.parse_args()
     if a.manager:
+        if a.arch != "x64":
+            p.error("Session 264 executable import check is x64 only")
         check(a.dll,a.manager)
     else:
-        check_dll(a.dll)
+        check_dll(a.dll,a.arch)

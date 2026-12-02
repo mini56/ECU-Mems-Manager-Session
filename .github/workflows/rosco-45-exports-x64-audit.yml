@@ -1,5 +1,5 @@
-name: DLL MEMS Manager x64 - compilation autonome
-run-name: DLL x64 / validation autonome 224 exports - ouverture Unicode securisee / ${{ github.sha }}
+name: DLL MEMS - compilation autonome x86 et x64
+run-name: DLL x86 + x64 / 224 exports / ${{ github.sha }}
 on:
   push:
     branches: [dll-manager]
@@ -13,7 +13,11 @@ concurrency:
   cancel-in-progress: false
 jobs:
   dll_validation:
-    name: Compiler et tester uniquement la DLL
+    name: Compiler et tester DLL ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86, x64]
     runs-on: windows-2022
     timeout-minutes: 25
     steps:
@@ -23,22 +27,30 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Compilation x64, CTest et controle PE
+      - name: Tester le pilote de compilation et le contrat DEF
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          python librosco-x64/verify_dll_windows.py --build-dir "$env:RUNNER_TEMP/mems-dll-${{ github.run_id }}-${{ github.run_attempt }}"
+          python librosco-x64/verify_dll_windows_selftest.py
+          if ($LASTEXITCODE -ne 0) { throw 'Build driver tests failed' }
+          python librosco-x64/definition_selftest.py
+          if ($LASTEXITCODE -ne 0) { throw 'DEF tests failed' }
+      - name: Compilation ${{ matrix.arch }}, CTest et controle PE
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python librosco-x64/verify_dll_windows.py --arch "${{ matrix.arch }}" --build-dir "$env:RUNNER_TEMP/mems-dll-${{ matrix.arch }}-${{ github.run_id }}-${{ github.run_attempt }}"
           if ($LASTEXITCODE -ne 0) { throw 'DLL validation failed' }
       - name: Archiver la DLL validee
         uses: actions/upload-artifact@v4
         with:
-          name: mems_manager_x64-${{ github.sha }}
-          path: ${{ runner.temp }}/mems-dll-${{ github.run_id }}-${{ github.run_attempt }}/Release/mems_manager_x64.dll
+          name: mems_manager_${{ matrix.arch }}-${{ github.sha }}
+          path: ${{ runner.temp }}/mems-dll-${{ matrix.arch }}-${{ github.run_id }}-${{ github.run_attempt }}/Release/mems_manager_${{ matrix.arch }}.dll
           if-no-files-found: error
       - name: Archiver les journaux CTest
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: dll-ctest-logs
-          path: ${{ runner.temp }}/mems-dll-${{ github.run_id }}-${{ github.run_attempt }}/Testing/Temporary/
+          name: dll-ctest-logs-${{ matrix.arch }}
+          path: ${{ runner.temp }}/mems-dll-${{ matrix.arch }}-${{ github.run_id }}-${{ github.run_attempt }}/Testing/Temporary/
           if-no-files-found: ignore

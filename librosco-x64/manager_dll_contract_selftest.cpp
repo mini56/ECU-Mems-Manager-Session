@@ -12,7 +12,12 @@
 static_assert(sizeof(mems_data_frame_80)==28, "Manager frame80 ABI mismatch");
 static_assert(sizeof(mems_data_frame_7d)==32, "Manager frame7d ABI mismatch");
 static_assert(sizeof(mems_data)==60, "Manager data ABI mismatch");
+#if defined(_WIN64)
 static_assert(sizeof(mems_info)==16, "Manager 64-bit handles ABI mismatch");
+#else
+static_assert(sizeof(mems_info)==8, "32-bit handles ABI mismatch");
+#endif
+static_assert(offsetof(mems_info,mutex)==sizeof(HANDLE), "Session mutex offset mismatch");
 static_assert(offsetof(mems_data, engine_rpm)==0, "RPM offset mismatch");
 static_assert(offsetof(mems_data, fault_codes)==12, "DTC bits offset mismatch");
 static_assert(offsetof(mems_data, iac_position)==16, "IAC offset mismatch");
@@ -178,6 +183,10 @@ int main()
        mems_read_frames(nullptr,false,false,nullptr) ||
        mems_save(nullptr) || mems_reset_emi(nullptr) ||
        mems_reset_ECU_rosco45(nullptr))return 1;
+#if defined(_WIN64)
     std::puts("MANAGER_264_DLL_HEADER_PASS: structs, reset byte mapping, signatures and selected linked calls");
+#else
+    std::puts("X86_CURRENT_HEADER_PASS: structs, reset byte mapping, signatures and selected linked calls; not historical binary qualification");
+#endif
     return 0;
 }

@@ -36,10 +36,13 @@ int main(void)
 
 #if defined(_WIN64)
     CHECK_EQ("sizeof(mems_info) on Win64", sizeof(mems_info), 16);
+#elif defined(_M_IX86) || defined(__i386__)
+    CHECK_EQ("sizeof(mems_info) on Win32", sizeof(mems_info), 8);
 #else
-    fprintf(stderr, "FAIL: self-test was not compiled for _WIN64\n");
+    fprintf(stderr, "FAIL: unsupported processor architecture\n");
     ++failures;
 #endif
+    CHECK_EQ("offset of session mutex", offsetof(mems_info, mutex), sizeof(HANDLE));
 
     CHECK_EQ("librosco major", version.major, 3);
     CHECK_EQ("librosco minor", version.minor, 0);
@@ -292,10 +295,15 @@ int main(void)
             "mems_manager_legacy_rom_checksum_inspect",
             "mems_manager_legacy_startup_inspect",
         };
-        HMODULE module=GetModuleHandleA("mems_manager_x64.dll");
+#if defined(_WIN64)
+        const char* dll_name="mems_manager_x64.dll";
+#else
+        const char* dll_name="mems_manager_x86.dll";
+#endif
+        HMODULE module=GetModuleHandleA(dll_name);
         size_t i=0;
         if(!module){
-            fprintf(stderr,"FAIL: native mems_manager_x64.dll not loaded\n");
+            fprintf(stderr,"FAIL: native %s not loaded\n",dll_name);
             ++failures;
         }else{
             CHECK_EQ("historical and additive export total",

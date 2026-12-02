@@ -5,16 +5,29 @@ if(NOT WIN32)
     message(FATAL_ERROR "This compatibility target currently validates the Windows MEMS Manager protocol DLL ABI only.")
 endif()
 
-if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
-    message(FATAL_ERROR "mems_manager_x64.dll requires a 64-bit Windows toolchain.")
+# One canonical ordinal table, one implementation, two isolated build trees.
+# The historical librosco.dll is not overwritten or claimed as binary-compatible.
+if(CMAKE_SIZEOF_VOID_P EQUAL 8)
+    set(MEMS_DLL_ARCH x64)
+    set(MEMS_DLL_DEFINITION "${CMAKE_CURRENT_SOURCE_DIR}/mems_manager_x64.def")
+elseif(CMAKE_SIZEOF_VOID_P EQUAL 4)
+    set(MEMS_DLL_ARCH x86)
+    file(READ "${CMAKE_CURRENT_SOURCE_DIR}/mems_manager_x64.def" MEMS_DLL_DEF_TEXT)
+    string(REPLACE "LIBRARY mems_manager_x64" "LIBRARY mems_manager_x86" MEMS_DLL_DEF_TEXT "${MEMS_DLL_DEF_TEXT}")
+    set(MEMS_DLL_DEFINITION "${CMAKE_CURRENT_BINARY_DIR}/mems_manager_x86.def")
+    file(WRITE "${MEMS_DLL_DEFINITION}" "${MEMS_DLL_DEF_TEXT}")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/mems_manager_x64.def")
+else()
+    message(FATAL_ERROR "An x86 or AMD64 Windows toolchain is required.")
 endif()
+set(MEMS_DLL_NAME "mems_manager_${MEMS_DLL_ARCH}")
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 
 # Keep the internal CMake target name 'rosco' for source/API compatibility with
-# the existing application while giving the new native x64 binary its own clear
-# product identity. The historical 32-bit binary remains librosco.dll.
+# the existing application while giving both native architectures distinct
+# product identities. The historical 32-bit binary remains librosco.dll.
 add_library(rosco SHARED
     setup.c
     protocol.c
@@ -48,7 +61,7 @@ add_library(rosco SHARED
     rc5_session.c
     serial_adapters.c
     auto_connect.c
-    mems_manager_x64.def
+    "${MEMS_DLL_DEFINITION}"
 )
 
 target_link_libraries(rosco PRIVATE setupapi cfgmgr32 advapi32 bcrypt)
@@ -61,6 +74,15 @@ target_compile_definitions(rosco PRIVATE
     LIBROSCO_VER_PATCH=0
 )
 
+if(MEMS_DLL_ARCH STREQUAL "x86")
+    # Keep ROSCO_BUILD_DLL for real trace behavior. Let DEF alone publish
+    # undecorated x86 C names at explicit ordinals, not extra decorated exports.
+    target_compile_definitions(rosco PRIVATE ROSCO_EXPORTS_BY_DEF=1)
+    if(MSVC)
+        target_compile_options(rosco PRIVATE /Gd)
+    endif()
+endif()
+
 if(MSVC)
     target_compile_options(rosco PRIVATE /W4)
 else()
@@ -68,7 +90,7 @@ else()
 endif()
 
 set_target_properties(rosco PROPERTIES
-    OUTPUT_NAME "mems_manager_x64"
+    OUTPUT_NAME "${MEMS_DLL_NAME}"
     PREFIX ""
 )
 
