@@ -28,10 +28,9 @@ public:
         return haveCoolantBaseline_||(frame80().bytes&&frame80().size>13)||
             (profile_&&(definition(profile_,Group::Dtc0).faultMask&0x01u))||equivalentOrdinary19()||fieldCompatible010();
     }
-    // Existing NA behavior is preserved. For other ordinary-frame families,
-    // capture the same historical DTC0 bit, but distinguish unqualified meaning.
+    // A qualified received coolant bit does not require the NA catalogue.
     void observeCoolantFault(bool stored, std::int64_t timeMs) {
-        if(!profile_ || !coolantFaultMappingQualified())return;
+        if(!coolantFaultMappingQualified())return;
         recordCoolantFault(stored,timeMs);
     }
     void observeOrdinaryCoolantFault(unsigned dllDtc0,std::int64_t timeMs) {
@@ -145,6 +144,7 @@ public:
             have80_=false;
         } else {
             have80_=false; havePair_=false;
+            extended80_.clear();extended7d_.clear();rawPairReceivedAt_=0;
         }
         reply_.clear(); overflow_=false;
     }

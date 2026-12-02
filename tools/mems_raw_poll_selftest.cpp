@@ -35,7 +35,7 @@ int main(){
     mems_data data{};
     Mems16Na::SessionEvidence evidence;
     CHECK(evidence.observeRawPair(raw.frame80,28,raw.frame7d,32));
-    CHECK(!evidence.ready());
+    CHECK(evidence.ready()&&!evidence.qualifiedPair());
     CHECK(evidence.extended80().size()==28 && evidence.extended7d().size()==32);
     CHECK(mems_decode_raw_pair(&raw,&data));
     CHECK(data.engine_rpm==0x1234 && data.dtc2==0x42 && data.uk1C==0x88 && data.fault_codes==13);
@@ -77,9 +77,14 @@ int main(){
             CHECK(MemsPartial::faultGroup(evidence,3).received==(nb>14));
             CHECK(MemsPartial::faultGroup(evidence,4).received==(nb>17));
             CHECK(MemsPartial::faultGroup(evidence,5).received==(nb>22));
-            CHECK(MemsPartial::systemLamp(evidence)==Lamp::Unknown);
+            // The fixture contains actual common DTC0/01 and DTC1/82 faults.
+            CHECK(MemsPartial::systemLamp(evidence)==Lamp::On);
         }
     }
+    // A partial sample with no recognized fault never claims a full no-fault result.
+    raw.frame80[0]=15;raw.frame7d[0]=14;raw.frame80[13]=0;raw.frame80[14]=0;raw.frame7d[5]=0;
+    CHECK(evidence.observeRawPair(raw.frame80,15,raw.frame7d,14));
+    CHECK(MemsPartial::systemLamp(evidence)==Lamp::Unknown);
     evidence.discardPair();CHECK(evidence.rawPairReceivedAt()==0);
     evidence.tx({0xD0});evidence.rx({0xD0,1,2,3,4});evidence.finish();
     evidence.tx({0xD1});evidence.rx({0xD1,'K','B','E','6','R','0','0','3',1,2,3,4});evidence.finish();

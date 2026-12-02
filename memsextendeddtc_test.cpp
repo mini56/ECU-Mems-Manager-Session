@@ -57,7 +57,8 @@ int main(){
         const auto anonymous=diagnosticDtc2("UNKNOWN",nullptr,0,r);
         require(anonymous.raw==r&&anonymous.faults==0&&anonymous.indicators==r);
         const auto lengthUnknown=diagnosticDtc2("ABEMR002",nullptr,0,r);
-        require(lengthUnknown.raw==r&&lengthUnknown.faults==0&&lengthUnknown.indicators==r);
+        require(lengthUnknown.raw==r&&lengthUnknown.faults==(r==255?0:r&3));
+        require(lengthUnknown.indicators==(r==255?255:r&~3u));
     }
     shortFrame[5]=0;
     for(const char *f:{"ABEMR002","KBE6R003","MGE7R002"}){
@@ -65,6 +66,16 @@ int main(){
             shortFrame[3]=static_cast<std::uint8_t>(value);
             require(analogue13Available(f,shortFrame,14)==(value<=159));
         }
+    }
+    // Same documented field offsets at every coherent container length.
+    for(unsigned n=6;n<=255;++n){
+        std::vector<std::uint8_t> extended(n,0);extended[0]=static_cast<std::uint8_t>(n);
+        extended[3]=42;extended[5]=3;
+        for(const char *f:{"ABEMR002","KBE6R003","MGE7R002"}){
+            require(analogue13Available(f,extended.data(),n));
+            require(decode(f,2,extended.data(),n).faults==3);
+        }
+        require(decode("UNKNOWN",2,extended.data(),n).faults==0);
     }
     shortFrame[3]=42;
     require(!analogue13Available("UNKNOWN",shortFrame,14));

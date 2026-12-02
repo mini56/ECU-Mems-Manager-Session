@@ -1587,7 +1587,7 @@ void MainWindow::onDataReady()
       if(led->objectName().startsWith(QStringLiteral("m_faultLed")))
         setPartialLamp(led,Lamp::Unknown);
     setPartialLamp(m_ui->m_engine_error,MemsPartial::systemLamp(naEvidence));
-    if(!naEvidence.identifiedProfile()&&MemsExtendedDtc::short13(naEvidence.firmwareName().c_str())&&b.size()==14){
+    if(!naEvidence.identifiedProfile()&&MemsExtendedDtc::short13(naEvidence.firmwareName().c_str())&&MemsPartial::present(b,5)){
         const auto dtc=MemsPartial::faultGroup(naEvidence,2);
         if(dtc.confirmed&1)setPartialLamp(m_ui->m_faultLedTpsSupply,Lamp::On);
         if(dtc.confirmed&2)setPartialLamp(m_ui->m_faultLed18,Lamp::On);

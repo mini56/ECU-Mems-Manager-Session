@@ -106,6 +106,10 @@ inline Measurements qualifyMeasurements(const Profile *p,Measurements m) {
     auto has=[](const Value &v){return v.availability!=Availability::Missing;};
     if(has(m.idleSigned))m.idleSigned=ordinaryIdleSigned(m.idleSigned.raw);
     if(has(m.lambdaMv))m.lambdaMv=ordinaryLambdaMv(m.lambdaMv.raw);
+    // These binary states are shared by the ordinary decoder. A catalogue
+    // is only needed to interpret other encodings, not a received 0 or 1.
+    if(has(m.lambdaFault)&&m.lambdaFault.raw<=1)m.lambdaFault=available(m.lambdaFault.raw,m.lambdaFault.raw==0);
+    if(has(m.closedLoop)&&m.closedLoop.raw<=1)m.closedLoop=available(m.closedLoop.raw,m.closedLoop.raw!=0);
     m.signedIdleConsistent=false;
     if(!p)return m;
     if(has(m.ambient))m.ambient=constantFF(m.ambient.raw);

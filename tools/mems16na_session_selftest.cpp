@@ -34,6 +34,18 @@ int main(int argc,char**argv){
             CHECK(!Mems80Reply::decode(wire.data(),wire.size(),&rpm,&battery));
         }
     }
+    // Minimum length is the last requested field, not the legacy full block.
+    for(unsigned length=3;length<=255;++length){
+        auto response=packet(0x80,length);response[2]=3;response[3]=0x84;
+        if(length>=9)response[9]=138;
+        for(bool adapterEcho:{false,true}){
+            auto wire=response;if(adapterEcho)wire.insert(wire.begin(),0x80);
+            std::uint16_t rpm=0;std::uint8_t battery=0;
+            CHECK(Mems80Reply::decode(wire.data(),wire.size(),&rpm)&&rpm==900);
+            CHECK(Mems80Reply::decode(wire.data(),wire.size(),&rpm,&battery)==(length>=9));
+            if(length>=9)CHECK(battery==138);
+        }
+    }
     // SESSION 230: every known NA firmware, including duplicate PETA IDs.
     std::size_t profileCount=0;
     const auto *profiles=catalog(profileCount);
@@ -162,9 +174,14 @@ int main(int argc,char**argv){
     CHECK(anonymousAccess.frame80().size==28&&anonymousAccess.frame7d().size==32);
     CHECK(anonymousAccess.frame80().bytes[0]==28&&anonymousAccess.frame7d().bytes[0]==32);
     CHECK(anonymousAccess.measurements().idleHot.availability==Availability::Unverified);
+    CHECK(anonymousAccess.measurements().lambdaFault.availability==Availability::Available);
+    CHECK(anonymousAccess.measurements().closedLoop.availability==Availability::Available);
     CHECK(anonymousAccess.dtc(Group::Dtc0).availability==Availability::Unverified);
     CHECK(anonymousAccess.observeRawPair(a.data()+1,a.size()-1,b.data()+1,b.size()-1));
     CHECK(anonymousAccess.ready()&&!anonymousAccess.qualifiedPair());
+    transaction(anonymousAccess,0x91,{0x91,1});
+    CHECK(!anonymousAccess.ready()&&!anonymousAccess.rawPairValid());
+    CHECK(!anonymousAccess.frame80().bytes&&!anonymousAccess.frame7d().bytes);
     anonymousAccess.discardPair();
     CHECK(!anonymousAccess.frame80().bytes&&!anonymousAccess.frame7d().bytes);
     transaction(s,0x80,a);transaction(s,0x7D,packet(0x7D,14));CHECK(s.ready()&&s.partialPair()&&!s.qualifiedPair());

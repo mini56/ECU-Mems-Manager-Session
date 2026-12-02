@@ -12,9 +12,6 @@ inline Measurements qualifyReceivedMeasurements(const SessionEvidence &s,Measure
     m=qualifyMeasurements(s.identifiedProfile(),m);
     if(s.identifiedProfile())return m;
     auto has=[](const Value &v){return v.availability!=Availability::Missing;};
-    if(has(m.lambdaFault)&&m.lambdaFault.raw<=1)m.lambdaFault=available(m.lambdaFault.raw,m.lambdaFault.raw==0);
-    if(has(m.closedLoop)&&Mems217::ordinaryLoopKnown(s,m.closedLoop.raw))
-        m.closedLoop=available(m.closedLoop.raw,m.closedLoop.raw!=0);
     if(has(m.injectionTime)&&Mems217::injectionConversionProfile(s))
         m.injectionTime=available(m.injectionTime.raw,Mems217::injectionUs(m.injectionTime.raw));
     if(Mems220::profile19(s)){

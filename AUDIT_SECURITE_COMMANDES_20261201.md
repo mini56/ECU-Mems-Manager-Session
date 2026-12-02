@@ -21,3 +21,5 @@ mems2jprotocol.h et mems3protocol.h : longueur annoncée exacte, somme de contr�
 ### Identité et cartographie RAM
 
 Le nom D1 est opaque pour la lecture ordinaire. Une adresse RAM spécifique n'est sélectionnée que depuis l'identité réelle de la session et une cartographie établie, jamais depuis un libellé GUI différé ou normalisé. L'identité incohérente ne peut donc pas autoriser l'utilisation des adresses d'un autre firmware. Le chemin générique et les vérifications de mode existants restent en place. Aucun nouvel accès mémoire ni aucune nouvelle commande introduits.
+
+02/12/2026 : mems80_reply.h exige la présence de chaque champ demandé, pas celle des octets sans rapport. Le contrôle réel de régime et de tension utilisé par le test RAM, la cohérence de la longueur et de l'écho demeurent ; aucune modification des commandes. Le seuil interne de réception natif dans librosco-x64/protocol.c reste en dehors de la modification autorisée de l'application.

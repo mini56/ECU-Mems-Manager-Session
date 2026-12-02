@@ -17,7 +17,7 @@ inline bool turbo(const char *f) {return eq(f,"TCF7X005")||eq(f,"TCF8X005")||eq(
 inline bool short13(const char *f) {return eq(f,"ABEMR002")||eq(f,"KBE6R003")||eq(f,"MGE7R002");}
 // V1.43 ch14–16: transmitted analogue value, not a physical unit.
 inline bool analogue13Available(const char *f,const std::uint8_t *b,std::size_t n) {
-    return short13(f)&&b&&n==14&&b[0]==14&&b[3]<=159;
+    return short13(f)&&b&&n>3&&n<=255&&b[0]==n&&b[3]<=159;
 }
 inline bool fan(const char *f) {return eq(f,"REGI1224")||eq(f,"KLH3G015")||eq(f,"KLH3G018")||eq(f,"KLHCG002")||eq(f,"REGI1360")||eq(f,"REGI1365")||eq(f,"REGI1374")||eq(f,"REGI1384")||eq(f,"KLH3G020");}
 inline bool hdc(const char *f) {return eq(f,"REGI1297")||eq(f,"REGI1330")||eq(f,"REGI1341")||eq(f,"KLH4G020")||eq(f,"KLQ4G007");}
@@ -44,8 +44,8 @@ inline unsigned offset(int group) {
     switch(group){case 2:return 5;case 3:return 14;case 4:return 17;case 5:return 22;case 6:return 16;default:return 256;}
 }
 // The received octet, rather than its storage container, determines the
-// established bit interpretation. A length-dependent mapping still needs
-// the actual length (zero means no separate packet capture).
+// established bit interpretation. Zero length means a received complete
+// legacy octet without separate capture, not a missing value.
 inline Result decodeByte(const char *f,int group,unsigned r,std::size_t n=0) {
     if(offset(group)==256||r>255)return {Status::Missing,0,0,0,0};
     if(!f||!*f)return {Status::Unverified,r,0,0,r};
@@ -57,8 +57,9 @@ inline Result decodeByte(const char *f,int group,unsigned r,std::size_t n=0) {
     unsigned faults=0,states=0,technical=0,possible=0;
     bool complete=false;
     if(group==2&&dtc2Known(f)){faults=0xB4;possible=0xF4;}
-    // Existing SESSION 224 qualification: supply and analogue input on the three short-frame 1.3 profiles.
-    if(group==2&&short13(f)&&n==14){faults=3;possible=3;}
+    // SESSION 224 documents the 7D/05 masks, not a dependency on later bytes.
+    // The complete legacy fallback already contains the same received octet.
+    if(group==2&&short13(f)&&(n==0||n>offset(group))){faults=3;possible=3;}
     if(group==3&&sync19(f)){faults=1;states=4;possible=5;complete=true;}
     if(group==3&&turbo(f)){technical=3;possible=3;}
     if(group==4&&turbo(f)){faults=3;possible=3;complete=true;}
