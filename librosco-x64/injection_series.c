@@ -16,7 +16,7 @@ static mems_diagnostic_result acquire_series_impl(
     bool have_previous=false;
     mems_diagnostic_result status=MEMS_DIAG_OK;
     if(!info||!profile||(!on_sample&&!on_sample_ex)||!delivered||(!kline&&local_echo)||
-       !samples||(!on_sample_ex&&(samples>MEMS_INJECTION_MAX_SERIES||pause_ms>1000u)))
+       !samples)
         return MEMS_DIAG_INVALID;
     p=*profile;
     while(count<samples){

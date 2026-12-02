@@ -73,11 +73,14 @@ int main(void){
     }
     reset(false);p.incremental=0;CHECK(mems_manager_injection_acquire_series(&info,false,false,&p,MEMS_INJECTION_MAX_SERIES,0,receive,fake_cancel,&g,&n)==MEMS_DIAG_OK);CHECK(n==MEMS_INJECTION_MAX_SERIES);
     reset(false);n=42;CHECK(mems_manager_injection_acquire_series(&info,false,false,&p,0,0,receive,fake_cancel,&g,&n)==MEMS_DIAG_INVALID);
-    CHECK(mems_manager_injection_acquire_series(&info,false,false,&p,4097,0,receive,fake_cancel,&g,&n)==MEMS_DIAG_INVALID);
-    CHECK(mems_manager_injection_acquire_series(&info,false,false,&p,1,1001,receive,fake_cancel,&g,&n)==MEMS_DIAG_INVALID);
     CHECK(mems_manager_injection_acquire_series(&info,false,true,&p,1,0,receive,fake_cancel,&g,&n)==MEMS_DIAG_INVALID);
     CHECK(mems_manager_injection_acquire_series(&info,false,false,&p,1,0,NULL,fake_cancel,&g,&n)==MEMS_DIAG_INVALID);
     CHECK(n==42&&!g.calls&&!g.callbacks);
+    reset(false);CHECK(mems_manager_injection_acquire_series(&info,false,false,&p,4097,0,receive,fake_cancel,&g,&n)==MEMS_DIAG_OK&&n==4097);
+    reset(false);g.pause=1001;
+    CHECK(mems_manager_injection_acquire_series(&info,false,false,&p,2,1001,receive,fake_cancel,&g,&n)==MEMS_DIAG_OK&&n==2);
+    reset(false);g.cancel_at=30;
+    CHECK(mems_manager_injection_acquire_series(&info,false,false,&p,2,UINT32_MAX,receive,fake_cancel,&g,&n)==MEMS_DIAG_CANCELLED&&n==1);
     reset(false);p.incremental=0;g.pause=1001;
     CHECK(mems_manager_injection_acquire_series_ex(&info,false,false,&p,2,1001,receive_ex,fake_cancel,&g,&n)==MEMS_DIAG_OK&&n==2);
     reset(false);CHECK(mems_manager_injection_acquire_series_ex(&info,false,false,&p,4097,0,receive_ex,fake_cancel,&g,&n)==MEMS_DIAG_OK&&n==4097);

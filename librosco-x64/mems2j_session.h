@@ -194,6 +194,13 @@ typedef struct mems_2j_rom_read_report {
 ROSCO_API bool mems_manager_mems2j_read_rom_range(mems_manager_mems2j_session* s,
     uint32_t qualified_start,uint32_t qualified_end,uint32_t address,size_t length,
     uint32_t timeout_ms,uint8_t* output,size_t capacity,mems_2j_rom_read_report* report);
+/* Same qualified interval and settled-response rules. On failure, publish
+ * exactly report.completed previously validated bytes; leave remaining
+ * output untouched. False still denotes failure; the report retains the
+ * actual error. An uncertain reply never becomes valid evidence. */
+ROSCO_API bool mems_manager_mems2j_read_rom_partial(mems_manager_mems2j_session* s,
+    uint32_t qualified_start,uint32_t qualified_end,uint32_t address,size_t length,
+    uint32_t timeout_ms,uint8_t* output,size_t capacity,mems_2j_rom_read_report* report);
 #ifdef __cplusplus
 }
 #endif

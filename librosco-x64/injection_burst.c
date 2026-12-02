@@ -1,5 +1,6 @@
 #include "injection_burst.h"
 #include "mode4_transport_internal.h"
+#include <stdlib.h>
 
 static mems_diagnostic_result read_value(memory_transport* t,uint16_t address,bool byte,
     bool* selected,uint8_t* block,uint16_t* value)
@@ -26,7 +27,8 @@ static mems_diagnostic_result acquire_burst_impl(
     bool* rpm_present,mems_diagnostic_cancel_fn cancel,void* user)
 {
     mems_injection_profile p;
-    mems_injection_burst_sample batch[MEMS_INJECTION_MAX_BURST];
+    mems_injection_burst_sample* batch=NULL;
+    size_t allocated=0;
     mems_injection_sample probe;
     uint8_t frame80[255];size_t length80=0;
     COMMTIMEOUTS saved,temporary={0};
@@ -37,7 +39,7 @@ static mems_diagnostic_result acquire_burst_impl(
     uint8_t previous=0;
     uint16_t rpm=0;bool rpm_known=false;
     uint8_t current=0;
-    if(!info||!profile||!samples||!written||!capacity||capacity>MEMS_INJECTION_MAX_BURST||(!kline&&local_echo))return r;
+    if(!info||!profile||!samples||!written||!capacity||capacity>SIZE_MAX/sizeof(*batch)||(!kline&&local_echo))return r;
     p=*profile;
     if(!mems_manager_injection_calculate_sample(&p,0,0,0,false,0,&probe))return r;
     has_state=p.kind==MEMS_INJ_ADDITIVE||p.kind==MEMS_INJ_ASYNC||p.kind==MEMS_INJ_CONDITIONAL;
@@ -47,7 +49,11 @@ static mems_diagnostic_result acquire_burst_impl(
        (has_state?!p.state_address:p.state_address!=0)||
        (p.kind==MEMS_INJ_CONDITIONAL&&(p.state_address&1u)))return r;
     if(cancelled(&t))return MEMS_DIAG_CANCELLED;
-    if(!mems_lock(info))return MEMS_DIAG_IO_FAILED;
+    /* Allocate before I/O, then grow only for actually acquired samples. */
+    allocated=capacity<64u?capacity:64u;
+    batch=(mems_injection_burst_sample*)malloc(allocated*sizeof(*batch));
+    if(!batch)return MEMS_DIAG_IO_FAILED;
+    if(!mems_lock(info)){free(batch);return MEMS_DIAG_IO_FAILED;}
     r=mems_manager_rosco_read_f0(info,local_echo,&current,cancel,user);
     if(r!=MEMS_DIAG_OK)goto done;
     if(current!=0x50u){r=MEMS_DIAG_WRONG_MODE;goto done;}
@@ -74,6 +80,13 @@ static mems_diagnostic_result acquire_burst_impl(
         }
         const ULONGLONG start=GetTickCount64();
         while(r==MEMS_DIAG_OK&&count<capacity&&GetTickCount64()-start<2000u){
+            if(count==allocated){
+                const size_t next=capacity-allocated<allocated?capacity:allocated*2u;
+                mems_injection_burst_sample* expanded=(mems_injection_burst_sample*)realloc(batch,next*sizeof(*batch));
+                if(!expanded){r=MEMS_DIAG_IO_FAILED;break;}
+                batch=expanded;allocated=next;
+                if(GetTickCount64()-start>=2000u)break;
+            }
             mems_injection_burst_sample item={0};
             mems_injection_acquired* s=&item.sample;
             bool selected=false;
@@ -113,6 +126,7 @@ static mems_diagnostic_result acquire_burst_impl(
     }
 done:
     mems_unlock(info);
+    free(batch);
     return r;
 }
 

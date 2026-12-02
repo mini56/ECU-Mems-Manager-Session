@@ -174,7 +174,24 @@ int main(void){
         CHECK(!mems_manager_mems2j_read_rom_range(&s,MEMS_2J_ROM_FIRST,MEMS_2J_ROM_END,MEMS_2J_ROM_FIRST,2,500,image,1,&rr)&&!calls);
         s.in_callback=true;rr.result=99;
         CHECK(!mems_manager_mems2j_read_rom_range(&s,MEMS_2J_ROM_FIRST,MEMS_2J_ROM_END,MEMS_2J_ROM_FIRST,1,500,image,1,&rr)&&!calls&&rr.result==99);
-        s.in_callback=false;s.ready=false;
+        s.in_callback=false;
+        for(unsigned mode=1;mode<=5;++mode){
+            s.rom_reply_uncertain=false;calls=0;rom_next=MEMS_2J_ROM_FIRST;
+            rom_end=rom_next+65;rom_fail_at=2;rom_fault_mode=mode;rom_cancel_at=0;
+            memset(image,0xCD,65);
+            CHECK(!mems_manager_mems2j_read_rom_partial(&s,MEMS_2J_ROM_FIRST,MEMS_2J_ROM_END,MEMS_2J_ROM_FIRST,65,500,image,65,&rr));
+            CHECK(rr.completed==32&&rr.failed_address==MEMS_2J_ROM_FIRST+32&&calls==2);
+            for(unsigned j=0;j<65;++j){
+                uint32_t addr=MEMS_2J_ROM_FIRST+j;
+                CHECK(image[j]==(j<32?(uint8_t)(addr^(addr>>8)^(addr>>16)):0xCD));
+            }
+            CHECK(s.rom_reply_uncertain==(mode!=2));
+        }
+        s.rom_reply_uncertain=false;calls=0;rom_next=MEMS_2J_ROM_FIRST;
+        rom_end=rom_next+65;rom_fail_at=rom_fault_mode=0;rom_cancel_at=1;
+        CHECK(!mems_manager_mems2j_read_rom_partial(&s,MEMS_2J_ROM_FIRST,MEMS_2J_ROM_END,MEMS_2J_ROM_FIRST,65,500,image,65,&rr));
+        CHECK(rr.completed==32&&rr.result==MEMS_MANAGER_2J_CANCELLED&&image[0]==0x10&&image[32]==0xCD);
+        calls=0;s.ready=false;
         CHECK(!mems_manager_mems2j_read_rom_range(&s,MEMS_2J_ROM_FIRST,MEMS_2J_ROM_END,MEMS_2J_ROM_FIRST,1,500,image,1,&rr)&&!calls&&rr.result==MEMS_MANAGER_2J_NOT_CONNECTED);
         rom_mode=false;
     }

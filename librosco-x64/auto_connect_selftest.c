@@ -435,7 +435,15 @@ int main(void){
         reset();g.count=2;g.success_port=2;g.success_family=20;g.cancel_after=1;
         CHECK(!mems_manager_auto_connect_on_port("COM2",MEMS_MANAGER_CABLE_KLINE,&s,cancel,NULL,NULL,&r)&&r==MEMS_MANAGER_AUTO_CANCELLED&&g.n==1&&!s&&!g.live);
         reset();
-        const char *invalid[]={NULL,"","COM","COM0","COM01","com2","COM65536","COM2 ","COM2X","COM99999999999"};
+        const char *aliases[]={"com2","COM02"," COM2 ","\\\\.\\com2"};
+        for(unsigned j=0;j<sizeof(aliases)/sizeof(aliases[0]);++j){
+            reset();g.count=3;g.success_port=2;g.success_family=19;
+            CHECK(mems_manager_auto_connect_on_port(aliases[j],MEMS_MANAGER_CABLE_KLINE,&s,cancel,NULL,NULL,&r));
+            CHECK(g.n==1&&g.logs[0]==219);
+            mems_manager_disconnect_auto(s);s=NULL;
+        }
+        reset();
+        const char *invalid[]={NULL,"","COM","COM0","COM65536","COM2X","COM99999999999"};
         for(unsigned j=0;j<sizeof(invalid)/sizeof(invalid[0]);++j)
             CHECK(!mems_manager_auto_connect_on_port(invalid[j],MEMS_MANAGER_CABLE_KLINE,&s,cancel,NULL,NULL,&r)&&r==MEMS_MANAGER_AUTO_INVALID&&!s&&!g.n&&!g.enumeration_calls);
         CHECK(!mems_manager_auto_connect_on_port("COM2",0,&s,cancel,NULL,NULL,&r)&&!g.enumeration_calls);

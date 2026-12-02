@@ -55,3 +55,11 @@ Aucune modification de source C, DEF, programme ou workflow dans cette recherche
 - Aucune compilation ou exécution de test, aucun run, aucun changement de programme ou de workflow. Vérification statique uniquement; les chemins d'erreur, les architectures et la communication réelle restent à valider.
 
 Contrôle statique avant enregistrement : 231 noms et ordinaux uniques, les 224 anciens préservés exactement, 54/54 exports programme préservés, 40 tests déclarés dans CMake. Les 40 tests ne sont pas exécutés. Le nom descriptif de l'ancien workflow contient encore 224 ; aucune modification du workflow n'est effectuée pour ne pas déclencher de compilation.
+
+## Lot complémentaire — base 4d8fad5b1f7bd03b393923ce2245b6d705ab2f43
+
+- MEMS 2J ROM : nouvelle variante partielle publiant uniquement les blocs effectivement validés avant un échec. Contrat atomique historique conservé. Ne jamais associer une réponse 63 tardive à une adresse différente ; la protection d'incertitude et l'intervalle qualifié sont maintenus.
+- Injection : suppression des plafonds 4096 et 1000 ms dans la série historique également ; suppression du refus d'une capacité de rafale supérieure à 64 dans les deux interfaces. Allocation proportionnée aux échantillons, limite temporelle Mode 4, annulation et restauration conservées.
+- Connexion sur port explicite : normalisation des alias COM en cohérence avec le détecteur, sans changer le port demandé ni les familles autorisées par le câble choisi.
+- Les interfaces historiques dont la structure ne permet pas de représenter les champs absents restent atomiques ; utiliser les interfaces brutes/partielles existantes ou ajoutées. Les tailles de buffers et les limites de lecture de champs sont nécessaires à l'intégrité, les adresses et commandes restent qualifiées. Aucune hypothèse nouvelle sur la disposition DTC 2J au-delà des réponses documentées.
+- 232 exports attendus, nouvel ordinal 235. Tests adaptés et ajoutés aux suites existantes, non compilés et non exécutés. Aucun run, aucune modification du programme ou du workflow. Pas de certification exhaustive.

@@ -4,13 +4,15 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+/* Historical recommendation, not an acquisition cap. */
 #define MEMS_INJECTION_MAX_SERIES 4096u
 /* Synchronous repeated samples. Each sample reads fresh RPM (zero valid) and restores
  * normal mode before invoking on_sample. Not a fixed-rate or uninterrupted
  * Mode 4 stream. Caller owns the session exclusively for the whole series.
  * Callbacks must not reenter, close or modify the session. A false callback
  * requests cancellation after delivering that sample. sample is temporary.
- * pause_ms (0..1000) is an inter-sample pause, excluding acquisition time.
+ * pause_ms is an inter-sample pause, excluding acquisition time. The full
+ * uint32_t range is accepted; waits remain cancellable.
  * delivered counts completed callbacks, even on failure/cancellation.
  * Invalid structural arguments leave delivered unchanged. Stop immediately
  * on any failed acquisition; do not retry an uncertain serial session. */

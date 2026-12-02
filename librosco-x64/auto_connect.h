@@ -51,8 +51,9 @@ typedef struct mems_manager_auto_identity {
 ROSCO_API bool mems_manager_auto_connect(const char *preferred_device,
     mems_manager_auto_session **out_session,mems_manager_auto_cancel_fn cancelled,
     mems_manager_auto_trace_fn trace,void *user,mems_manager_auto_result *result);
-/* Explicit physical cable selection, restricted to one canonical COM port
- * returned by adapter enumeration (COM1..COM65535). Unlike automatic
+/* Explicit physical cable selection, restricted to one normalized COM port
+ * (COM1..COM65535); accepts the same lossless aliases as enumeration.
+ * Unlike automatic
  * historical discovery, never probes a different port or incompatible
  * cable family. K-Line order: 1.9, 2J, 3. ROSCO cable: only legacy 1.x.
  * USB chipset is not proof of the physical cable. The caller must select

@@ -236,3 +236,4 @@ EXPORTS
     mems_manager_injection_acquire_burst_ex @232
     mems_manager_firmware_parse_header_partial @233
     mems_manager_injection_acquire_series_ex @234
+    mems_manager_mems2j_read_rom_partial @235

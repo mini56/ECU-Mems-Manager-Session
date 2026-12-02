@@ -9,6 +9,7 @@
 #include "session_timeouts_internal.h"
 #include <stdlib.h>
 #include <string.h>
+#include <stdio.h>
 struct mems_manager_auto_session {
     mems_manager_auto_identity identity;
     mems_info legacy;
@@ -223,28 +224,41 @@ bool mems_manager_auto_connect(const char *preferred_device,
 {
     return connect_impl(preferred_device,0,out_session,cancelled,trace,user,result);
 }
-static bool canonical_port(const char *port)
+/* Normalize the same lossless COM aliases accepted by serial_adapters.
+ * Never redirect to another port or infer the physical cable. */
+static bool canonical_port(const char *port,char out[16])
 {
     unsigned n=0;
-    if(!port||strncmp(port,"COM",3)!=0||port[3]<'1'||port[3]>'9')return false;
-    for(const char *p=port+3;*p;++p){
-        if(*p<'0'||*p>'9'||n>6553u)return false;
-        n=n*10u+(unsigned)(*p-'0');
+    if(!port)return false;
+    while(*port==' '||*port=='\t')++port;
+    if(strncmp(port,"\\\\.\\",4)==0)port+=4;
+    if(strlen(port)<4||
+       (port[0]!='C'&&port[0]!='c')||(port[1]!='O'&&port[1]!='o')||
+       (port[2]!='M'&&port[2]!='m'))return false;
+    port+=3;
+    if(*port<'0'||*port>'9')return false;
+    while(*port>='0'&&*port<='9'){
+        if(n>6553u)return false;
+        n=n*10u+(unsigned)(*port++-'0');
         if(n>65535u)return false;
     }
-    return n!=0;
+    while(*port==' '||*port=='\t')++port;
+    if(*port||!n)return false;
+    snprintf(out,16,"COM%u",n);
+    return true;
 }
 bool mems_manager_auto_connect_on_port(const char *port,uint8_t cable,
     mems_manager_auto_session **out_session,mems_manager_auto_cancel_fn cancelled,
     mems_manager_auto_trace_fn trace,void *user,mems_manager_auto_result *result)
 {
-    if(!out_session||!canonical_port(port)||
+    char normalized[16];
+    if(!out_session||!canonical_port(port,normalized)||
        (cable!=MEMS_MANAGER_CABLE_ROSCO&&cable!=MEMS_MANAGER_CABLE_KLINE)){
         if(out_session)*out_session=NULL;
         if(result)*result=MEMS_MANAGER_AUTO_INVALID;
         return false;
     }
-    return connect_impl(port,cable,out_session,cancelled,trace,user,result);
+    return connect_impl(normalized,cable,out_session,cancelled,trace,user,result);
 }
 mems_manager_auto_family mems_manager_get_session_family(const mems_manager_auto_session *s)
 {return s?(mems_manager_auto_family)s->identity.family:MEMS_MANAGER_AUTO_UNKNOWN;}

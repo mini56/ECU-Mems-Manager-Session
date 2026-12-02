@@ -79,9 +79,9 @@ bool mems_manager_mems2j_transaction_checked(mems_manager_mems2j_session* s,
         response,capacity,written,report,minimum_reply,maximum_reply);
 }
 
-bool mems_manager_mems2j_read_rom_range(mems_manager_mems2j_session* s,
+static bool read_rom_range_impl(mems_manager_mems2j_session* s,
     uint32_t qualified_start,uint32_t qualified_end,uint32_t address,size_t length,
-    uint32_t timeout_ms,uint8_t* output,size_t capacity,mems_2j_rom_read_report* report)
+    uint32_t timeout_ms,uint8_t* output,size_t capacity,mems_2j_rom_read_report* report,bool publish_partial)
 {
     mems_2j_rom_read_report r={0};
     uint8_t* staged=NULL;
@@ -122,5 +122,19 @@ bool mems_manager_mems2j_read_rom_range(mems_manager_mems2j_session* s,
     if(is_cancelled(s)){r.result=MEMS_MANAGER_2J_CANCELLED;goto done;}
     memcpy(output,staged,length);r.result=MEMS_MANAGER_2J_OK;ok=true;
 done:
+    if(!ok&&publish_partial&&r.completed)memcpy(output,staged,r.completed);
     free(staged);*report=r;return ok;
+}
+
+bool mems_manager_mems2j_read_rom_range(mems_manager_mems2j_session* s,
+    uint32_t qualified_start,uint32_t qualified_end,uint32_t address,size_t length,
+    uint32_t timeout_ms,uint8_t* output,size_t capacity,mems_2j_rom_read_report* report)
+{
+    return read_rom_range_impl(s,qualified_start,qualified_end,address,length,timeout_ms,output,capacity,report,false);
+}
+bool mems_manager_mems2j_read_rom_partial(mems_manager_mems2j_session* s,
+    uint32_t qualified_start,uint32_t qualified_end,uint32_t address,size_t length,
+    uint32_t timeout_ms,uint8_t* output,size_t capacity,mems_2j_rom_read_report* report)
+{
+    return read_rom_range_impl(s,qualified_start,qualified_end,address,length,timeout_ms,output,capacity,report,true);
 }
