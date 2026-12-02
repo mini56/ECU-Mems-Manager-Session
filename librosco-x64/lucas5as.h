@@ -106,6 +106,22 @@ ROSCO_API bool mems_manager_lucas5as_start_fob_learning(mems_manager_lucas5as_se
 ROSCO_API bool mems_manager_lucas5as_stop_fob_learning(mems_manager_lucas5as_session* s);
 ROSCO_API bool mems_manager_lucas5as_get_learning_state(const mems_manager_lucas5as_session* s,uint8_t* phase);
 
+/* Passive 0x83 fob-counter observation. Four documented slots are at
+ * byte offsets 16..19 (length byte included). They are multiplexed:
+ * interpret as press counts ONLY when the caller independently confirms
+ * that this packet was acquired immediately after a physical fob press.
+ * This API does not determine the time window, key identity, learned
+ * status, authentication, synchronization, or count rollover.
+ * Short complete packets preserve each available raw byte independently.
+ * Malformed input leaves output unchanged. No I/O. */
+typedef struct mems_manager_lucas5as_fob_state {
+    uint8_t raw[4];
+    uint8_t present_mask;
+    uint8_t press_count_valid_mask;
+} mems_manager_lucas5as_fob_state;
+ROSCO_API bool mems_manager_lucas5as_get_fob_state(const uint8_t* frame,size_t length,
+    bool confirmed_immediate_post_press,mems_manager_lucas5as_fob_state* out);
+
 #ifdef __cplusplus
 }
 #endif

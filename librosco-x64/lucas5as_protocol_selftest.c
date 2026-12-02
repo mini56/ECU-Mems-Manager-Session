@@ -124,6 +124,30 @@ int main(void)
             received,sizeof(received),output,sizeof(output),
             &produced,&offset,&status));
     }
+    {
+        uint8_t packet[127]={0};
+        mems_manager_lucas5as_fob_state fobs,copy;
+        for(size_t n=2;n<=sizeof(packet);++n)for(unsigned context=0;context<2;++context)
+            for(unsigned value=0;value<=255u;++value){
+                packet[0]=(uint8_t)n;
+                for(unsigned j=0;j<4u;++j)packet[16u+j]=(uint8_t)(value+j);
+                CHECK(mems_manager_lucas5as_get_fob_state(packet,n,context!=0,&fobs));
+                unsigned mask=0;
+                for(unsigned j=0;j<4u;++j){
+                    if(16u+j<n)mask|=1u<<j;
+                    CHECK(fobs.raw[j]==(16u+j<n?(uint8_t)(value+j):0u));
+                }
+                CHECK(fobs.present_mask==mask);
+                CHECK(fobs.press_count_valid_mask==(context?mask:0u));
+            }
+        copy=fobs;
+        CHECK(!mems_manager_lucas5as_get_fob_state(packet,126,true,&fobs));
+        CHECK(!mems_manager_lucas5as_get_fob_state(packet,1,true,&fobs));
+        CHECK(!mems_manager_lucas5as_get_fob_state(packet,128,true,&fobs));
+        CHECK(!mems_manager_lucas5as_get_fob_state(NULL,127,true,&fobs));
+        CHECK(!mems_manager_lucas5as_get_fob_state(packet,127,true,NULL));
+        CHECK(memcmp(&copy,&fobs,sizeof(fobs))==0);
+    }
     if (failures) {
         fprintf(stderr,"LUCAS5AS_PROTOCOL_SELFTEST_FAIL (%d)\n",failures);
         return 1;

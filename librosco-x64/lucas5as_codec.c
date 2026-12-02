@@ -123,3 +123,19 @@ bool mems_manager_lucas5as_output_test_commands(
     *stop = (uint8_t)(0x20u | (unsigned)output);
     return true;
 }
+
+bool mems_manager_lucas5as_get_fob_state(const uint8_t* frame,size_t length,
+    bool confirmed_immediate_post_press,mems_manager_lucas5as_fob_state* out)
+{
+    mems_manager_lucas5as_fob_state r={0};
+    if(!frame||!out||length<2u||length>MEMS_MANAGER_LUCAS5AS_MAX_PACKET||
+       frame[0]!=length)return false;
+    for(unsigned i=0;i<4u;++i){
+        if(16u+i>=length)break;
+        r.raw[i]=frame[16u+i];
+        r.present_mask|=(uint8_t)(1u<<i);
+    }
+    if(confirmed_immediate_post_press)r.press_count_valid_mask=r.present_mask;
+    *out=r;
+    return true;
+}
