@@ -12,6 +12,34 @@ constexpr quint8 kAddress = 0x16u;
 constexpr int kSlowBitCount = 10;
 constexpr int kSlowBitDurationMs = 200;
 
+// Keep the requested first-pass order 1.9, 2J, 3. If the slow wake-up
+// receives no keys, defer the second attempt until after the other two
+// probes: session 303 succeeded with those probes preceding the slow init.
+// This is a bounded recovery sequence, not a firmware or port preference.
+enum class ConnectResult { Connected, NoKeys, LinkFailed, Failed };
+template<class Try19,class Try2J,class Try3,class Cancelled>
+bool connectKLine(Try19 try19,Try2J try2J,Try3 try3,Cancelled cancelled)
+{
+    if(cancelled())return false;
+    auto first=try19();
+    if(cancelled())return false;
+    if(first==ConnectResult::Connected)return true;
+    const bool deferred=first==ConnectResult::NoKeys;
+    // Retain the existing immediate clean retry for a confirmed wake-up
+    // followed by a failed ECU link. It uses the same two-attempt budget.
+    if(first==ConnectResult::LinkFailed){
+        const auto second=try19();
+        if(cancelled())return false;
+        if(second==ConnectResult::Connected)return true;
+    }
+    if(cancelled())return false;
+    if(try2J())return !cancelled();
+    if(cancelled())return false;
+    if(try3())return !cancelled();
+    if(cancelled())return false;
+    return deferred&&try19()==ConnectResult::Connected&&!cancelled();
+}
+
 // Start bit (0), eight LSB-first data bits, and stop bit (1).
 inline bool slowBitHigh(int index)
 {

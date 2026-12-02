@@ -556,45 +556,24 @@ bool MEMSInterface::connectToECU()
     };
 
     const auto connectMems19=[this, &cancelled, &resetFailedTransport](
-        const DetectedSerialAdapter &adapter) -> bool {
+        const DetectedSerialAdapter &adapter) -> Mems19Protocol::ConnectResult {
+        using Result=Mems19Protocol::ConnectResult;
         QString detail;
-        bool linked = false;
-        // One shared retry budget for the complete handshake on this adapter.
-        // Retry the observed missing-key or ECU-link failure, not cancellation,
-        // port-open errors or hardware-control failures. No firmware filter.
-        for (int attempt = 0; attempt < 2 && !cancelled(); ++attempt)
-        {
-            const bool awake = performMems19Wakeup(adapter.devicePath, &detail);
-            emit mems19WakeupDiagnostic(adapter.portName, detail);
-            if (cancelled()) { resetFailedTransport(); return false; }
-            if (!awake)
-            {
-                resetFailedTransport();
-                if (attempt == 0 && detail == QStringLiteral("no-iso9141-key-bytes"))
-                {
-                    emit mems19WakeupDiagnostic(adapter.portName, QStringLiteral("iso9141-wakeup-retry"));
-                    continue;
-                }
-                return false;
-            }
-#ifdef MEMS_NATIVE_KLINE_19
-            // Retain the same handle between the successful wake-up and CA.
-            if (!mems_init_link_kline19(&m_memsinfo, m_d0_response_buffer, m_kline19LocalEcho))
-            {
-                emit mems19WakeupDiagnostic(adapter.portName, QStringLiteral("kline-ecu-init-failed"));
-                resetFailedTransport();
-                if (attempt == 0 && !cancelled())
-                {
-                    emit mems19WakeupDiagnostic(adapter.portName, QStringLiteral("kline-ecu-init-retry"));
-                    continue;
-                }
-                return false;
-            }
-#endif
-            linked = true;
-            break;
+        const bool awake=performMems19Wakeup(adapter.devicePath,&detail);
+        emit mems19WakeupDiagnostic(adapter.portName,detail);
+        if(cancelled()){resetFailedTransport();return Result::Failed;}
+        if(!awake){
+            resetFailedTransport();
+            return detail==QStringLiteral("no-iso9141-key-bytes")?Result::NoKeys:Result::Failed;
         }
-        if (!linked || cancelled()) { resetFailedTransport(); return false; }
+#ifdef MEMS_NATIVE_KLINE_19
+        // Do not reopen the port between confirmed ISO9141 and CA.
+        if(!mems_init_link_kline19(&m_memsinfo,m_d0_response_buffer,m_kline19LocalEcho)){
+            emit mems19WakeupDiagnostic(adapter.portName,QStringLiteral("kline-ecu-init-failed"));
+            resetFailedTransport();
+            return Result::LinkFailed;
+        }
+#endif
 #ifdef MEMS_NATIVE_KLINE_19
         m_connectedState.storeRelease(1);
         m_deviceName = adapter.devicePath;
@@ -610,13 +589,13 @@ bool MEMSInterface::connectToECU()
             emit mems19WakeupDiagnostic(adapter.portName,
                                        QStringLiteral("rosco-init-after-wakeup-failed"));
             resetFailedTransport();
-            return false;
+            return Result::Failed;
         }
 #endif
         if (cancelled())
         {
             resetFailedTransport();
-            return false;
+            return Result::Failed;
         }
         emit mems19WakeupDiagnostic(adapter.portName,
                                    QStringLiteral("iso9141-and-ecu-1x-link-ok"));
@@ -626,7 +605,7 @@ bool MEMSInterface::connectToECU()
         emit serialInterfaceDetected(adapter.portName,
                                      adapter.adapterFamily,
                                      QStringLiteral("MEMS 1.9 K-Line"));
-        return true;
+        return Result::Connected;
     };
 
     // 2J is an independent K-Line/KWP2000 session, identified by a real ECU
@@ -698,40 +677,29 @@ bool MEMSInterface::connectToECU()
 
         const bool preferKLine = SerialAdapterDetector::prefersKLineFirst(adapter);
 
-        if (preferKLine)
-        {
-            if (connectMems19(adapter))
-                return true;
-            if (cancelled())
-                break;
-            if (connectMems2J(adapter))
-                return true;
-            if (cancelled())
-                break;
-            if (connectMems3(adapter))
-                return true;
-            if (cancelled())
-                break;
-            if (connectRosco(adapter))
-                return true;
+        if(!preferKLine){
+            if(connectRosco(adapter))return true;
+            if(cancelled())break;
         }
-        else
-        {
-            if (connectRosco(adapter))
-                return true;
-            if (cancelled())
-                break;
-            if (connectMems19(adapter))
-                return true;
-            if (cancelled())
-                break;
-            if (connectMems2J(adapter))
-                return true;
-            if (cancelled())
-                break;
-            if (connectMems3(adapter))
-                return true;
-        }
+        auto previous19=Mems19Protocol::ConnectResult::Failed;
+        bool attempted19=false;
+        const auto try19=[&](){
+            if(attempted19)
+                emit mems19WakeupDiagnostic(adapter.portName,
+                    previous19==Mems19Protocol::ConnectResult::NoKeys
+                        ?QStringLiteral("iso9141-wakeup-retry")
+                        :QStringLiteral("kline-ecu-init-retry"));
+            attempted19=true;
+            previous19=connectMems19(adapter);
+            return previous19;
+        };
+        if(Mems19Protocol::connectKLine(try19,
+            [&](){return connectMems2J(adapter);},
+            [&](){return connectMems3(adapter);},cancelled))
+            return true;
+        if(cancelled())break;
+        // USB chipset is only a priority hint. Preserve legacy fallback.
+        if(preferKLine&&connectRosco(adapter))return true;
     }
 
     m_deviceName = configuredDevice;

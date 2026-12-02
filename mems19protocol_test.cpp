@@ -89,6 +89,32 @@ int main()
                 QByteArray::fromHex("D1"),
             "incomplete reply must remain unchanged");
 
+    // Exercise the same recovery scheduler used by the serial worker.
+    using R=Mems19Protocol::ConnectResult;
+    auto run=[](R first,R second,bool two,bool three,int cancelAt,const QByteArray &expected,bool success){
+        QByteArray attempts;
+        int n19=0;
+        const auto cancelled=[&](){return cancelAt>=0&&attempts.size()>=cancelAt;};
+        const bool result=Mems19Protocol::connectKLine(
+            [&](){attempts.append('1');return n19++==0?first:second;},
+            [&](){attempts.append('2');return two;},
+            [&](){attempts.append('3');return three;},cancelled);
+        require(attempts==expected,"connection probe order/retry budget");
+        require(result==success,"connection probe outcome");
+    };
+    run(R::Connected,R::Failed,false,false,-1,"1",true);
+    run(R::NoKeys,R::Connected,false,false,-1,"1231",true);
+    run(R::NoKeys,R::NoKeys,false,false,-1,"1231",false);
+    run(R::NoKeys,R::Connected,true,false,-1,"12",true);
+    run(R::NoKeys,R::Connected,false,true,-1,"123",true);
+    run(R::LinkFailed,R::Connected,false,false,-1,"11",true);
+    run(R::LinkFailed,R::NoKeys,false,false,-1,"1123",false);
+    run(R::Failed,R::Connected,false,false,-1,"123",false);
+    run(R::NoKeys,R::Connected,false,false,0,"",false);
+    run(R::NoKeys,R::Connected,false,false,1,"1",false);
+    run(R::NoKeys,R::Connected,false,false,2,"12",false);
+    run(R::NoKeys,R::Connected,false,false,3,"123",false);
+
     std::cout << "PASS MEMS 1.9 slow init, fragmented ISO9141, cable preference\n";
     return 0;
 }
