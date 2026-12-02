@@ -147,9 +147,9 @@ bool Logger::logStructuredData(const QVariantMap &values,const QString &family)
     // A partial 80/7D pair, by contrast, has one shared receipt time.
     const auto now=family.endsWith(QStringLiteral("_PARTIAL"))
         ?QDateTime::fromMSecsSinceEpoch(received):QDateTime::currentDateTime();
-    // The existing analysis reader skips '#' records. Store the complete
-    // receipt separately from the fixed display schema, including any
-    // fields outside the legacy columns and packets without decoded words.
+    // Store the complete receipt independently of the fixed display schema.
+    // The reader can recover existing missing cells from this same record;
+    // additional fields and original packets also remain in the source log.
     m_logFileStream<<"# RECEIVED_JSON="<<QString::fromUtf8(MemsStructuredSample::receivedEvidenceJson(values))<<"\n";
     m_logFileStream<<now.toOffsetFromUtc(now.offsetFromUtc()).toString(Qt::ISODateWithMs);
     for(const auto &key:keys)m_logFileStream<<","<<values.value(key).toString();

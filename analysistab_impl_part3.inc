@@ -497,6 +497,16 @@ void AnalysisTab::parseCsv(const QString &path)
         if(naV2&&line.startsWith(QStringLiteral("# ECU_ID="))){ecuId=line.mid(9);continue;}
         if(naV2&&line.startsWith(QStringLiteral("# FIRMWARE="))){firmware=line.mid(11);continue;}
         if(naV2&&line.startsWith(QStringLiteral("# STARTED="))){started=line.mid(10);continue;}
+        if(naV2&&line.startsWith(QLatin1Char('#'))){
+            const QString candidate=line.mid(1).trimmed();
+            const QChar delimiter=analysisCsvSeparator(candidate);
+            const QStringList named=analysisCsvFields(candidate,delimiter);
+            // The schema header may itself be a comment, with time in a
+            // different position. Do not confuse it with metadata comments.
+            if(named.contains(QStringLiteral("time"))&&named.contains(QStringLiteral("na_timestamp"))){
+                headers=named;separator=delimiter;break;
+            }
+        }
         if(line.startsWith(QLatin1Char('#'))){
             const QString prefix=line.mid(1).trimmed().toLower();
             if(!prefix.startsWith(QStringLiteral("time")) &&
@@ -514,15 +524,18 @@ void AnalysisTab::parseCsv(const QString &path)
         QMessageBox::warning(this,I18n::text(6454),I18n::text(6455));return;
     }
     if(!headers.isEmpty() && headers[0].startsWith(QLatin1Char('#')))
-        headers[0].remove(0,1);
+        headers[0]=headers[0].mid(1).trimmed();
     const auto identity=Mems16Na::Analysis::identity(firmware,ecuId);
+    QVector<int> replayOrder;
+    QStringList inputHeaders=headers;
     if(naV2) {
-        const QStringList expected=QStringList()<<QStringLiteral("time")<<Mems16Na::Analysis::keys(ordinaryV3);
-        bool same=headers.size()==expected.size();
-        for(int i=0;same&&i<headers.size();++i)same=headers.at(i)==expected.at(i);
-        if(!same) {
+        replayOrder=Mems16Na::Analysis::replayColumnOrder(inputHeaders,ordinaryV3);
+        if(replayOrder.isEmpty()){
             QMessageBox::warning(this,I18n::text(6454),I18n::text(29071));return;
         }
+        // Keep the existing canonical display schema. Missing optional
+        // columns produce gaps; an intact raw pair is still decoded.
+        headers=QStringList()<<QStringLiteral("time")<<Mems16Na::Analysis::keys(ordinaryV3);
     }
     const int count=headers.size()-1;
     QStringList names,originalNames,timeTexts;
@@ -543,11 +556,26 @@ void AnalysisTab::parseCsv(const QString &path)
         if(headers.at(i).endsWith(QStringLiteral("_received_at")))
             structuredTimeColumns.insert(headers.at(i).chopped(12),i);
     int lines=0;
+    QVariantMap pendingEvidence;
     while(!stream.atEnd()){
         const QString line=stream.readLine();
-        if(line.trimmed().isEmpty() || line.trimmed().startsWith(QLatin1Char('#')))
+        const QString trimmed=line.trimmed();
+        if(structured&&trimmed.startsWith(QStringLiteral("# RECEIVED_JSON="))){
+            pendingEvidence=MemsStructuredSample::readReceivedEvidenceJson(trimmed.mid(16).toUtf8());
             continue;
-        const QStringList fields=analysisCsvFields(line,separator);
+        }
+        if(trimmed.isEmpty()||trimmed.startsWith(QLatin1Char('#')))continue;
+        QStringList fields=analysisCsvFields(line,separator);
+        if(structured){
+            // A comment belongs to exactly the following CSV record, not
+            // any later row. Only recover already existing schema columns.
+            fields=MemsStructuredSample::restoreRecordedFields(headers,fields,pendingEvidence);
+            pendingEvidence.clear();
+        }
+        if(naV2){
+            if(fields.size()>inputHeaders.size())continue;
+            fields=Mems16Na::Analysis::replayOrderedFields(fields,replayOrder);
+        }
         if(fields.size()<2)continue;
         const QString first=fields.at(0).trimmed();
         if(naV2) {

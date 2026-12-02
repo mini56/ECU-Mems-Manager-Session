@@ -109,6 +109,27 @@ int main(int argc,char **argv) {
     CHECK(qIsNaN(minimalRow.numbers.at(genericKeys.indexOf(QStringLiteral("na_dtc3_raw")))));
     CHECK(genericKeys.indexOf(QStringLiteral("7dx1F_uk1C"))>=0);
     CHECK(genericKeys.indexOf(QStringLiteral("80x09_throttle_pot"))>=0);
+    // The known decoder schema is not an exact header-order requirement.
+    // Reordered metadata, omitted optional fields and additive columns do
+    // not hide an intact original packet. Duplicate identities are rejected.
+    for(bool legacy:{false,true}){
+        const QStringList header{QStringLiteral("extra"),QStringLiteral("na_frame7d_hex"),
+            QStringLiteral("na_timestamp"),QStringLiteral("time"),QStringLiteral("na_sample_valid"),
+            QStringLiteral("na_frame80_hex")};
+        const auto order=replayColumnOrder(header,legacy);
+        CHECK(order.size()==keys(legacy).size()+1);
+        const auto ordered=replayOrderedFields({QStringLiteral("42"),QStringLiteral("060000000004"),
+            stamp,stamp,QStringLiteral("1"),QStringLiteral("030384")},order);
+        CHECK(ordered.size()==order.size()&&ordered.at(2)==QStringLiteral("1"));
+        const auto restored=row(replay(SessionEvidence{},ordered.at(2),ordered.at(3),ordered.at(4)),stamp,nullptr,legacy);
+        CHECK(restored.numbers.at(keys(legacy).indexOf(QStringLiteral("80x01-02_engine-rpm")))==900);
+        CHECK(restored.numbers.at(keys(legacy).indexOf(QStringLiteral("na_dtc2_raw")))==4);
+        QStringList duplicate=header;duplicate<<QStringLiteral("na_timestamp");
+        CHECK(replayColumnOrder(duplicate,legacy).isEmpty());
+        QStringList missing=header;missing.removeLast();
+        CHECK(replayColumnOrder(missing,legacy).isEmpty());
+        CHECK(replayOrderedFields({QStringLiteral("42"),QStringLiteral("060000000004"),stamp,stamp,QStringLiteral("1")},order).isEmpty());
+    }
     const auto genericRow=row(anonymous,stamp,nullptr,true);
     CHECK(genericRow.numbers.size()==genericKeys.size());
     CHECK(genericRow.numbers.at(genericKeys.indexOf(QStringLiteral("7dx06_lambda_voltage")))==840);

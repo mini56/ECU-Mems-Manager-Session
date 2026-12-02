@@ -65,6 +65,18 @@ int main(int argc,char **argv)
     ok&=check(stored.contains("additional_received_value")&&stored.value("additional_received_value").toInt()==0&&
         stored.value("_received_at").toMap().value("additional_received_value").toLongLong()==1234,
         "unlisted received zero preserved with receipt");
+    // Same-row fallback restores an existing column and its actual receipt,
+    // including zero, without changing conflicting CSV data or adding columns.
+    {
+        const QStringList header{QStringLiteral("time"),QStringLiteral("additional_received_value"),
+            QStringLiteral("additional_received_value_received_at")};
+        const auto evidence=MemsStructuredSample::readReceivedEvidenceJson(MemsStructuredSample::receivedEvidenceJson(unlisted));
+        const auto restored=MemsStructuredSample::restoreRecordedFields(header,{QStringLiteral("12:00:00"),QString(),QString()},evidence);
+        ok&=check(restored.size()==3&&restored.at(1)==QStringLiteral("0")&&restored.at(2)==QStringLiteral("1234"),"restore actual recorded zero and timestamp");
+        const auto conflict=MemsStructuredSample::restoreRecordedFields(header,{QStringLiteral("12:00:00"),QStringLiteral("9"),QString()},evidence);
+        ok&=check(conflict.at(1)==QStringLiteral("9")&&conflict.at(2).isEmpty(),"conflicting original value preserved");
+        ok&=check(MemsStructuredSample::readReceivedEvidenceJson(QByteArray("{invalid")).isEmpty(),"invalid evidence not replayed");
+    }
     QVariantMap partial;
     ok&=check(decodeMeasurement(0x00,QByteArray::fromHex("61000b72"),&partial)&&
         partial.value("coolant_c").toDouble()==20&&!partial.contains("oil_c")&&!partial.contains("intake_c"),"partial temperature block");

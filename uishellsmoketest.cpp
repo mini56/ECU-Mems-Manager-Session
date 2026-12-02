@@ -15,6 +15,7 @@
 #include "mems_raw_decode.h"
 #include "mems16na_received.h"
 #include "mems16na_presentation.h"
+#include "mems_structured_sample_qt.h"
 #include "memscorrection_presentation.h"
 #include <algorithm>
 #include "mems_partial_values.h"
@@ -1989,6 +1990,35 @@ bool verifyUi(MainWindow &window)
                                           dataTable->model()->index(0,2)).toString()==QStringLiteral("82,5"),
                                      "Standard CSV headings, time and exact decimal values not displayed") && ok;
                         }
+                        // Load a real structured log with a sparse row and
+                        // its complete evidence comment. The next row must
+                        // not inherit this receipt.
+                        QTemporaryFile structuredCsv(QDir::tempPath()+QStringLiteral("/session-structured-csv-XXXXXX.csv"));
+                        if(structuredCsv.open()){
+                            const QVariantMap evidence{{QStringLiteral("rpm"),0},
+                                {QStringLiteral("_received_at"),QVariantMap{{QStringLiteral("rpm"),qint64(1234)}}}};
+                            structuredCsv.write("# STRUCTURED_SCHEMA=1\n#time,rpm,rpm_received_at\n# RECEIVED_JSON=");
+                            structuredCsv.write(MemsStructuredSample::receivedEvidenceJson(evidence));
+                            structuredCsv.write("\n2026-12-02T10:00:00.000Z,,\n2026-12-02T10:00:01.000Z,,\n");
+                            structuredCsv.close();analysis->loadFile(structuredCsv.fileName());
+                            for(auto *cb:analysis->findChildren<QCheckBox*>())cb->setChecked(true);
+                            if(dataTable->model())ok=check(dataTable->model()->rowCount()==2&&
+                                dataTable->model()->data(dataTable->model()->index(0,1)).toString()==QStringLiteral("0")&&
+                                dataTable->model()->data(dataTable->model()->index(1,1)).toString()!=QStringLiteral("0"),
+                                "Structured CSV must recover the recorded zero only in its own row")&&ok;
+                        }else ok=check(false,"Structured CSV test file unavailable")&&ok;
+                        QTemporaryFile reorderedCsv(QDir::tempPath()+QStringLiteral("/session-reordered-csv-XXXXXX.csv"));
+                        if(reorderedCsv.open()){
+                            reorderedCsv.write("# MEMS80_7D_SCHEMA=3\n#na_frame7d_hex,na_timestamp,time,na_sample_valid,na_frame80_hex\n");
+                            reorderedCsv.write("060000000004,2026-12-02T10:00:00.000Z,10:00:00,1,030384\n");
+                            reorderedCsv.close();analysis->loadFile(reorderedCsv.fileName());
+                            for(auto *cb:analysis->findChildren<QCheckBox*>())
+                                cb->setChecked(cb->toolTip().contains(QStringLiteral("80x01-02_engine-rpm")));
+                            if(dataTable->model())ok=check(dataTable->model()->rowCount()==1&&
+                                dataTable->model()->columnCount()==2&&
+                                dataTable->model()->data(dataTable->model()->index(0,1)).toString()==QStringLiteral("900"),
+                                "Reordered V3 header must replay intact RPM frame")&&ok;
+                        }else ok=check(false,"Reordered CSV test file unavailable")&&ok;
                         ok=check(rightPanel->isVisibleTo(&window),
                                  "Right-side channel selection changed in columns mode") && ok;
                         curvesMode->setChecked(true);

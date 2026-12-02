@@ -92,6 +92,34 @@ inline QStringList keys(bool legacyChannels=false) {
     for(const auto &f:LogV2::fields(SessionEvidence{}, "",nullptr,legacyChannels))result<<QString::fromStdString(f.name);
     return result;
 }
+// Match recorded columns by their actual identifiers. The schema version
+// identifies the decoder, not a compulsory order or exact field count.
+inline QVector<int> replayColumnOrder(const QStringList &headers,bool legacyChannels)
+{
+    QMap<QString,int> positions;
+    for(int i=0;i<headers.size();++i){
+        const QString key=headers.at(i);
+        if(key.isEmpty()||positions.contains(key))return {};
+        positions.insert(key,i);
+    }
+    const QStringList expected=QStringList()<<QStringLiteral("time")<<keys(legacyChannels);
+    // These are the integrity/receipt metadata needed to distinguish a
+    // valid raw pair from a recorded complete DLL sample without capture.
+    for(int i=0;i<5;++i)if(!positions.contains(expected.at(i)))return {};
+    QVector<int> order;order.reserve(expected.size());
+    for(const auto &key:expected)order<<positions.value(key,-1);
+    return order;
+}
+inline QStringList replayOrderedFields(const QStringList &fields,const QVector<int> &order)
+{
+    QStringList result;
+    for(int i=0;i<order.size();++i){
+        const int position=order.at(i);
+        if(i<5&&(position<0||position>=fields.size()))return {};
+        result<<fields.value(position);
+    }
+    return result;
+}
 inline double gap(){return std::numeric_limits<double>::quiet_NaN();}
 struct Row { QVector<double> numbers; QStringList texts; };
 inline Row rowFromFields(const SessionEvidence &s,const std::vector<LogV2::Field> &fields) {

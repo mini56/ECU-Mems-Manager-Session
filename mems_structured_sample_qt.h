@@ -1,6 +1,7 @@
 #pragma once
 #include "mems_structured_sample.h"
 #include <QVariantMap>
+#include <QStringList>
 #include <QJsonDocument>
 namespace MemsStructuredSample {
 inline qint64 receivedAt(const QVariantMap &values,const QString &key){
@@ -57,5 +58,37 @@ inline QByteArray receivedEvidenceJson(const QVariantMap &values){
         it.value()=QString::fromLatin1(it.value().toByteArray().toHex().toUpper());
     if(!packets.isEmpty())evidence.insert(QStringLiteral("_measurement_packets"),packets);
     return QJsonDocument::fromVariant(evidence).toJson(QJsonDocument::Compact);
+}
+inline QVariantMap readReceivedEvidenceJson(const QByteArray &json){
+    QJsonParseError error;
+    const auto doc=QJsonDocument::fromJson(json,&error);
+    return error.error==QJsonParseError::NoError&&doc.isObject()?doc.toVariant().toMap():QVariantMap{};
+}
+// Restore a missing CSV cell from its own recorded evidence, not from a
+// previous measurement. Never overwrite conflicting original values or
+// timestamps, and never create a column or a physical interpretation.
+inline QStringList restoreRecordedFields(const QStringList &headers,const QStringList &fields,
+                                         const QVariantMap &evidence){
+    if(evidence.isEmpty()||fields.size()<2||fields.size()>headers.size())return fields;
+    const auto times=evidence.value(QStringLiteral("_received_at")).toMap();
+    QStringList result=fields;
+    while(result.size()<headers.size())result<<QString();
+    for(int i=1;i<headers.size();++i){
+        const QString key=headers.at(i);
+        if(!evidence.contains(key)||key.startsWith(QLatin1Char('_'))||
+           key.endsWith(QStringLiteral("_received_at")))continue;
+        const int timeIndex=headers.indexOf(key+QStringLiteral("_received_at"));
+        if(timeIndex<1||headers.lastIndexOf(key)!=i||
+           headers.lastIndexOf(key+QStringLiteral("_received_at"))!=timeIndex)continue;
+        bool ok=false;const qint64 received=times.value(key).toLongLong(&ok);
+        if(!ok||received<=0)continue;
+        const QString value=evidence.value(key).toString();
+        if(value.isEmpty())continue;
+        if(!result.at(i).isEmpty()&&result.at(i)!=value)continue;
+        if(!result.at(timeIndex).isEmpty()&&result.at(timeIndex)!=QString::number(received))continue;
+        if(result.at(i).isEmpty())result[i]=value;
+        if(result.at(timeIndex).isEmpty())result[timeIndex]=QString::number(received);
+    }
+    return result;
 }
 }
