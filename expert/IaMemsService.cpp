@@ -723,10 +723,12 @@ void IaMemsService::clearPartialDiagnostic()
     emit statusChanged();
 }
 
-void IaMemsService::setStructuredDiagnostic(const QString &family,const QVariantMap &values,const QString &report)
+void IaMemsService::setStructuredDiagnostic(const QString &family,const QVariantMap &received,const QString &report,
+                                           const Mems16Na::SessionEvidence *ordinary)
 {
     const bool partial=family==QStringLiteral("ROSCO 80/7D")||family==QStringLiteral("MEMS 1.9 80/7D");
     if(!partial&&family!=QStringLiteral("MEMS 2J")&&family!=QStringLiteral("MEMS 3"))return;
+    const QVariantMap values=partial&&ordinary?IaMemsNa::partialObservationValues(received,*ordinary):received;
     clearNaDiagnostic();
     if(m_structuredFamily!=family){
         m_structuredHistory.clear();m_structuredLastNumericReceipt.clear();
@@ -792,7 +794,20 @@ QString IaMemsService::structuredAnswer(const QString &question) const
         {"ac_requested",29143,"0/1",0},{"primary_sync",29144,"0/1",0},
         {"secondary_sync",29145,"0/1",0},{"cam_raw",29147,"",0},
         {"rpm_deviation_raw",29155,"",0},
-        {"ignition_advance_deg",6621,"°",1},{"ignition_adjustment_deg",6643,"°",1}};
+        {"ignition_advance_deg",6621,"°",1},{"ignition_adjustment_deg",6643,"°",1},
+        {"ambient_c",29046,"°C",0},{"fuel_c",29047,"°C",0},
+        {"idle_amplitude_rpm",29056,"RPM",0},{"idle_signed_rpm",29024,"RPM",0},
+        {"idle_hot_steps",29025,"",0},{"learn_voltage_v",29026,"V",1},
+        {"throttle_voltage_v",29027,"V",2},{"injection_time_us",29029,"µs",0},
+        {"idle_base_steps",29030,"",0},{"idle_error_rpm",29031,"RPM",0},
+        {"learn_count",29033,"",0},{"throttle_angle_deg",6627,"°",1},
+        {"tps_ref1_tps",29032,"TPS",2},{"tps_ref2_tps",29032,"TPS",2},
+        {"tps_ref3_tps",29032,"TPS",2},{"tps_ref4_tps",29032,"TPS",2}};
+    const auto fieldLabel=[](const Field &field){
+        QString label=I18n::text(field.label);
+        if(field.label==29032)label=label.arg(QString::fromLatin1(field.key).mid(7,1));
+        return label;
+    };
     const bool structuredProtocol=m_structuredFamily==QStringLiteral("MEMS 2J")||m_structuredFamily==QStringLiteral("MEMS 3");
     const QString packetId=structuredProtocol?IaResponseLogic::structuredPacketId(question):QString();
     if(!packetId.isEmpty()){
@@ -811,7 +826,7 @@ QString IaMemsService::structuredAnswer(const QString &question) const
     // existing fields on the measurement route, not documentary fallback.
     bool named=false;
     for(const auto &field:fields)
-        if(IaResponseLogic::structuredFieldMentioned(question,QString::fromLatin1(field.key),I18n::text(field.label)))named=true;
+        if(IaResponseLogic::structuredFieldMentioned(question,QString::fromLatin1(field.key),fieldLabel(field)))named=true;
     for(auto it=m_structuredValues.cbegin();it!=m_structuredValues.cend();++it)
         if(!it.key().startsWith(QLatin1Char('_'))&&it.key().endsWith(QStringLiteral("_raw"),Qt::CaseInsensitive)&&
            IaResponseLogic::structuredFieldMentioned(question,it.key(),QString()))named=true;
@@ -823,7 +838,7 @@ QString IaMemsService::structuredAnswer(const QString &question) const
         bool ok=false;const double value=m_structuredValues.value(key).toDouble(&ok);
         if(!ok)return;
         const QString unit=QString::fromUtf8(field.unit);
-        QString line=I18n::text(field.label)+QStringLiteral(" : ")+QString::number(value,'f',field.decimals);
+        QString line=fieldLabel(field)+QStringLiteral(" : ")+QString::number(value,'f',field.decimals);
         if(!unit.isEmpty())line+=QStringLiteral(" ")+unit;
         const qint64 ms=MemsStructuredSample::receivedAt(m_structuredValues,key);
         const bool current=m_connected&&MemsStructuredSample::fresh(ms,now);
@@ -842,14 +857,14 @@ QString IaMemsService::structuredAnswer(const QString &question) const
     using Intent=IaResponseLogic::Intent;
     for(const auto &field:fields){
         const QString key=QString::fromLatin1(field.key);
-        if(targeted?IaResponseLogic::structuredFieldMentioned(question,key,I18n::text(field.label)):
-           IaResponseLogic::structuredFieldSelected(intent,key,history))append(field);
+        if(IaResponseLogic::structuredFieldMentioned(question,key,fieldLabel(field))||
+           (!targeted&&IaResponseLogic::structuredFieldSelected(intent,key,history)))append(field);
     }
     {
         for(auto it=m_structuredValues.cbegin();it!=m_structuredValues.cend();++it){
             if(it.key().startsWith(QLatin1Char('_'))||!it.key().endsWith(QStringLiteral("_raw"),Qt::CaseInsensitive))continue;
-            if(targeted?!IaResponseLogic::structuredFieldMentioned(question,it.key(),QString()):
-               !IaResponseLogic::structuredFieldSelected(intent,it.key(),history))continue;
+            if(!IaResponseLogic::structuredFieldMentioned(question,it.key(),QString())&&
+               (targeted||!IaResponseLogic::structuredFieldSelected(intent,it.key(),history)))continue;
             bool listed=false;for(const auto &field:fields)if(it.key()==QString::fromLatin1(field.key)){listed=true;break;}
             if(listed)continue;
             const qint64 ms=MemsStructuredSample::receivedAt(m_structuredValues,it.key());

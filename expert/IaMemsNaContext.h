@@ -9,15 +9,17 @@
 #include "IaResponseLogic.h"
 #include <QRegularExpression>
 #include <QDateTime>
+#include <QVariantMap>
 
 namespace IaMemsNa {
 inline ExpertObservation additionalObservation(const Mems16Na::SessionEvidence &na,
-                                                const mems_data &data,qint64 timestamp)
+                                                const mems_data *data,qint64 timestamp)
 {
     using namespace Mems16Na;
+    if(na.partialPair())data=nullptr;
     ExpertObservation out;
     out.timestampMs=timestamp;
-    const auto m=receivedMeasurements(na,&data);
+    const auto m=receivedMeasurements(na,data);
     auto &v=out.values;
     auto insert=[&](const char *key,const Value &value) {
         const QString name=QString::fromLatin1(key);
@@ -26,8 +28,10 @@ inline ExpertObservation additionalObservation(const Mems16Na::SessionEvidence &
         if(value.availability==Availability::Available)
             v.insert(name,value.calculated);
     };
-    const auto shortTrim=Mems219::correctionReading(na,true,data.short_term_fuel_trim);
-    v.insert(QStringLiteral("short_term_trim_raw"),data.short_term_fuel_trim);
+    const auto b=Mems217::frame7d(na);
+    const int shortRaw=Mems217::present(b,12)?int(b.bytes[12]):data?int(data->short_term_fuel_trim):-1;
+    const auto shortTrim=Mems219::correctionReading(na,true,shortRaw);
+    if(shortRaw>=0)v.insert(QStringLiteral("short_term_trim_raw"),shortRaw);
     if(shortTrim.kind==Mems219::CorrectionKind::Qualified)
         v.insert(QStringLiteral("short_term_trim_pct"),shortTrim.value);
     insert("ambient_c",m.ambient);insert("fuel_c",m.fuel);
@@ -45,7 +49,7 @@ inline ExpertObservation additionalObservation(const Mems16Na::SessionEvidence &
     }
     const Group groups[]={Group::Dtc0,Group::Dtc1,Group::Dtc2,Group::Dtc3,Group::Dtc4,Group::Dtc5,Group::Indirect7D10};
     for(int i=0;i<7;++i){
-        const auto d=receivedDtc(na,groups[i],&data);
+        const auto d=receivedDtc(na,groups[i],data);
         const QString k=i<6?QStringLiteral("na_dtc%1").arg(i):QStringLiteral("na_7d10");
         v.insert(k+QStringLiteral("_availability"),int(d.availability));
         if(d.availability!=Availability::Missing)v.insert(k+QStringLiteral("_raw"),d.raw);
@@ -57,6 +61,26 @@ inline ExpertObservation additionalObservation(const Mems16Na::SessionEvidence &
             v.insert(k+QStringLiteral("_unknown"),d.unknownBits);
     }
     return out;
+}
+inline ExpertObservation additionalObservation(const Mems16Na::SessionEvidence &na,
+                                                const mems_data &data,qint64 timestamp)
+{
+    return additionalObservation(na,&data,timestamp);
+}
+// Enrich the IA's own partial sample, not the existing CSV or GUI schema.
+// The separate DTC route already retains every DTC group.
+inline QVariantMap partialObservationValues(const QVariantMap &base,const Mems16Na::SessionEvidence &na)
+{
+    if(!na.partialPair())return base;
+    QVariantMap result=base;
+    QVariantMap times=result.value(QStringLiteral("_received_at")).toMap();
+    const auto extra=additionalObservation(na,nullptr,na.rawPairReceivedAt());
+    for(auto it=extra.values.cbegin();it!=extra.values.cend();++it){
+        if(it.key().startsWith(QStringLiteral("na_"))||result.contains(it.key()))continue;
+        result.insert(it.key(),it.value());times.insert(it.key(),extra.timestampMs);
+    }
+    result.insert(QStringLiteral("_received_at"),times);
+    return result;
 }
 inline ExpertObservation observation(const Mems16Na::SessionEvidence &na,
                                       const mems_data &data,qint64 timestamp)

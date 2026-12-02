@@ -1700,7 +1700,7 @@ void MainWindow::onDataReady()
     setAdjustmentsEnabled(true);
     // The ordinary summary must keep its full reference layout for partial 80/7D frames.
     if(m_diagnosticPanel)m_diagnosticPanel->update2JData(values,values.value(QStringLiteral("_confirmed_faults")).toStringList(),family,&naEvidence);
-    IaMemsService::instance()->setStructuredDiagnostic(family,values,m_diagnosticPanel?m_diagnosticPanel->structuredDiagnosticReport():QString());
+    IaMemsService::instance()->setStructuredDiagnostic(family,values,m_diagnosticPanel?m_diagnosticPanel->structuredDiagnosticReport():QString(),&naEvidence);
     IaMemsService::instance()->setOrdinaryDtcEvidence(naEvidence,nullptr,family);
     retainOrdinaryReferenceTitles(m_ui->HF_table,m_ui->HF_table_2);
     completeRawCalculatedRows(m_ui->HF_table,m_naExtraValues,false,{b.data(),b.size()});

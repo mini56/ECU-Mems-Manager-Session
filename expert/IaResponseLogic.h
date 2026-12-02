@@ -44,11 +44,12 @@ inline bool structuredFieldSelected(Intent intent,const QString &key,bool histor
     case Intent::Map:return key==QStringLiteral("map_kpa");
     case Intent::Lambda:return key.startsWith(QStringLiteral("lambda_"))||
         key==QStringLiteral("closed_loop")||key==QStringLiteral("loop_status_raw");
-    case Intent::Throttle:return key.startsWith(QStringLiteral("throttle_"))||key==QStringLiteral("idle_switch_raw");
+    case Intent::Throttle:return key.startsWith(QStringLiteral("throttle_"))||key.startsWith(QStringLiteral("tps_ref"))||
+        key==QStringLiteral("learn_count")||key==QStringLiteral("learn_count_raw")||key==QStringLiteral("idle_switch_raw");
     case Intent::Dwell:return key.startsWith(QStringLiteral("coil"));
     case Intent::Advance:return key==QStringLiteral("ignition_advance_deg")||key==QStringLiteral("ignition_adjustment_deg");
     case Intent::Idle:return key.startsWith(QStringLiteral("idle_"))||key==QStringLiteral("rpm_error")||
-        key==QStringLiteral("hot_idle_raw");
+        key==QStringLiteral("hot_idle_raw")||key==QStringLiteral("learn_voltage_v")||key==QStringLiteral("learn_voltage_v_raw");
     default:return false;
     }
 }

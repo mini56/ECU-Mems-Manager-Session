@@ -32,7 +32,8 @@ public:
     void setOrdinaryDiagnosticReport(const QString &report);
     void setOrdinaryDtcEvidence(const Mems16Na::SessionEvidence &evidence,const mems_data *complete,const QString &family);
     void clearPartialDiagnostic();
-    void setStructuredDiagnostic(const QString &family,const QVariantMap &values,const QString &report);
+    void setStructuredDiagnostic(const QString &family,const QVariantMap &values,const QString &report,
+                                 const Mems16Na::SessionEvidence *ordinary=nullptr);
     void ask(const QString &question);
     void askWithLibrary(const QString &question);
     void clearConversation();

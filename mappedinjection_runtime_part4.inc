@@ -40,10 +40,10 @@
     setProperty("mappedInjectionModeActive",true);
     setDiagnosticMode(MemsDiagnosticMode::Transition);
     emit readModeChanged(QStringLiteral("transition"));
-    // MEMS 1.9 uses the same traced, echo-qualified transport as the
-    // stationary test. Preserve the legacy ROSCO echo handling.
+    // K-Line already established its echo at connection. ROSCO learns
+    // it from the exact first F0 response, not from RAM data.
     MappedSerialContext transport(&m_memsinfo,family==MemsEcuFamily::Mems19&&m_kline19LocalEcho,
-                                  family==MemsEcuFamily::Mems19);
+                                  family==MemsEcuFamily::Mems19,family==MemsEcuFamily::Mems19);
     bool entered=false;
     bool ok=ensureNormalSession(transport);
     if(ok)setDiagnosticMode(MemsDiagnosticMode::Normal);
@@ -294,7 +294,8 @@ void MEMSInterface::runMode4BenchProbe(quint64 token)
     const bool calculationKnown=exactIdentity&&validatedInjectionProfileForFirmware(firmware,&profile);
     InjectionRamMap rawMap{0,0,0};
     const bool mapped=calculationKnown||(exactIdentity&&injectionRamMapForFirmware(firmware,&rawMap));
-    MappedSerialContext transport(&m_memsinfo,family==MemsEcuFamily::Mems19&&m_kline19LocalEcho,true);
+    MappedSerialContext transport(&m_memsinfo,family==MemsEcuFamily::Mems19&&m_kline19LocalEcho,true,
+                                  family==MemsEcuFamily::Mems19);
 
     // From here no event processing or ordinary commands until restoration.
     setProperty("mappedInjectionModeActive",true);

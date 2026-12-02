@@ -43,7 +43,8 @@ struct MappedSerialContext {
     bool localEcho;
     bool timingsOk;
     bool benchTrace;
-    MappedSerialContext(mems_info *port,bool echo,bool trace=false):info(port),localEcho(echo),timingsOk(true),benchTrace(trace){}
+    bool echoKnown;
+    MappedSerialContext(mems_info *port,bool echo,bool trace,bool known):info(port),localEcho(echo),timingsOk(true),benchTrace(trace),echoKnown(known){}
 };
 static bool parseExactWordReply(const QByteArray &response, quint8 command, bool localEcho, quint16 *value)
 {
@@ -213,7 +214,7 @@ static bool readMode4Word(MappedSerialContext &transport, quint8 command, quint1
         return false;
     }
 
-    const int expected = transport.localEcho ? 4 : 3;
+    const int expected = int(MemsMode4Reply::wireSize(transport.localEcho));
     QElapsedTimer timer;
     timer.start();
     while (timer.elapsed() < 120 && response.size() < expected)
@@ -242,7 +243,7 @@ static bool readMode4Word(MappedSerialContext &transport, quint8 command, quint1
 
     QElapsedTimer timer;
     timer.start();
-    const int expected=transport.localEcho ? 4 : 3;
+    const int expected=int(MemsMode4Reply::wireSize(transport.localEcho));
     while (timer.elapsed() < 120 && response.size() < expected)
     {
         fd_set set;
@@ -274,7 +275,7 @@ static bool selectMode4Block(MappedSerialContext &transport, quint8 block)
     // A KKL cable's own echo cannot by itself acknowledge a block selection.
     const auto acknowledged=[&](quint8 value){
         return exactEchoReply(response,value) &&
-            (!transport.benchTrace || response.size()==(transport.localEcho?2:1));
+            transport.echoKnown && response.size()==(transport.localEcho?2:1);
     };
     if (!exchangeByte(transport, 0xDC, response, 20) || !acknowledged(0xDC))
         return false;
@@ -283,11 +284,15 @@ static bool selectMode4Block(MappedSerialContext &transport, quint8 block)
     return true;
 }
 
+static bool confirmMappedMode(MappedSerialContext &transport,const QByteArray &response,quint8 mode)
+{
+    return MemsMode4Reply::confirmModeEcho(reinterpret_cast<const std::uint8_t*>(response.constData()),
+        std::size_t(response.size()),mode,transport.echoKnown,transport.localEcho);
+}
 static bool readMode(MappedSerialContext &transport, quint8 expectedMode)
 {
     QByteArray response;
-    return exchangeByte(transport, 0xF0, response, 30) && exactModeReply(response, expectedMode) &&
-        (!transport.benchTrace || response.size()==(transport.localEcho?3:2));
+    return exchangeByte(transport, 0xF0, response, 30) && confirmMappedMode(transport,response,expectedMode);
 }
 
 static bool restoreNormalSession(MappedSerialContext &transport)
@@ -309,7 +314,7 @@ static bool ensureNormalSession(MappedSerialContext &transport)
 
     quint8 mode = 0;
     if (!decodeKnownModeReply(response, &mode) ||
-        (transport.benchTrace && response.size()!=(transport.localEcho?3:2)))
+        !confirmMappedMode(transport,response,mode))
         return false;
     if (mode == 0x50)
         return true;

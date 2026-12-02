@@ -181,6 +181,24 @@ int main(int argc,char **argv) {
     CHECK(extraQualified.values.contains(QStringLiteral("idle_amplitude_rpm")));
     CHECK(extraQualified.values.contains(QStringLiteral("idle_base_steps")));
     CHECK(extraQualified.values.contains(QStringLiteral("throttle_angle_deg")));
+    // Short valid frames must carry the same qualified supplementary fields
+    // into the IA, without using a padded structure or extending CSV columns.
+    auto shortEvidence=na;
+    auto shortA=na.extended80(),shortB=na.extended7d();
+    shortA.resize(18);shortA[0]=18;shortB.resize(12);shortB[0]=12;
+    CHECK(shortEvidence.observeRawPair(shortA.data(),shortA.size(),shortB.data(),shortB.size(),12345));
+    const auto partialBase=MemsPartial::values(shortEvidence);
+    const auto enriched=IaMemsNa::partialObservationValues(partialBase,shortEvidence);
+    CHECK(enriched.value(QStringLiteral("injection_time_us")).toInt()==8);
+    CHECK(enriched.contains(QStringLiteral("idle_hot_steps"))&&enriched.contains(QStringLiteral("learn_voltage_v")));
+    CHECK(!enriched.contains(QStringLiteral("short_term_trim_raw"))&&!enriched.contains(QStringLiteral("idle_error_rpm")));
+    CHECK(enriched.value(QStringLiteral("_received_at")).toMap().value(QStringLiteral("injection_time_us")).toLongLong()==12345);
+    CHECK(!partialBase.contains(QStringLiteral("injection_time_us")));
+    SessionEvidence unlisted;
+    CHECK(unlisted.observeRawPair(shortA.data(),shortA.size(),shortB.data(),shortB.size(),12345));
+    const auto rawExtra=IaMemsNa::partialObservationValues(MemsPartial::values(unlisted),unlisted);
+    CHECK(rawExtra.value(QStringLiteral("injection_time_us_raw")).toInt()==129);
+    CHECK(!rawExtra.contains(QStringLiteral("injection_time_us")));
     auto commonData=d;commonData.dtc0=3;commonData.dtc1=0xA6;
     ExpertObservation commonObs;commonObs.timestampMs=1003;
     IaMemsNa::appendOrdinaryReceivedEvidence(commonObs,SessionEvidence{},commonData);
