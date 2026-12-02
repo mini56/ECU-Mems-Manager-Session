@@ -7,7 +7,7 @@ namespace Mems16Na {
 // ECU echo and optional adapter echo. ecucommunicationtraceio.h may log
 // each byte on its own timestamped CRLF line. Bound the text by that
 // worst-case actual recorder representation, not by an arbitrary 8 KiB.
-inline constexpr std::size_t maxLiveTraceBytes=
+static constexpr std::size_t maxLiveTraceBytes=
     (2u+2u*(255u+2u))*(sizeof("2000-01-01 00:00:00.000 | RX | FF\r\n")-1u);
 // Consume exactly the TX/RX records bounded by one successful existing mems_read.
 // A partial/malformed journal never becomes a valid sample.
