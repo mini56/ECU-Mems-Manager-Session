@@ -41,6 +41,13 @@ inline void qualifyIgnition(Mems16Na::Value &off,Mems16Na::Value &on,unsigned so
         off=unverified(off.raw);on=unverified(on.raw);
     }
 }
+// Shared electrical mask state. Documentary circuit naming is separate;
+// a received one-bit mask can be displayed without knowing the vehicle trim.
+inline Mems16Na::Value ordinaryPnInput(Mems16Na::Value v){
+    using namespace Mems16Na;
+    if(v.availability==Availability::Missing)return v;
+    return v.raw<=255u&&(v.raw&(v.raw-1u))==0u?available(v.raw,v.raw!=0):unverified(v.raw);
+}
 struct Measurements {
     bool profile=false, pair=false;
     Mems16Na::Value hotPosition=Mems16Na::missing(), learnVoltage=Mems16Na::missing(),
@@ -108,7 +115,7 @@ inline Measurements decode(const Mems16Na::SessionEvidence &s,const mems_data *c
         auto bit=[](unsigned n){return n<=255u&&(n&(n-1u))==0u;};
         const unsigned dn=m.dn.raw,ac=m.ac.raw,fan=m.fanRequest.raw;
         if(has(m.dn)&&bit(dn)){
-            if(m.profile)m.dn=available(dn,dn!=0);
+            if(m.profile)m.dn=ordinaryPnInput(m.dn);
             else if(naProfile->pnSourceMask&&(dn==0||dn==naProfile->pnSourceMask))
                 m.dn=available(dn,dn==0);
         }

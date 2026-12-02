@@ -101,6 +101,15 @@ inline double ordinaryThrottleDeg(const Mems16Na::SessionEvidence &s,unsigned ra
 inline double throttleVoltage(unsigned raw,bool na){return na?raw*5.0/255.0:raw*0.02;}
 inline double throttleVoltagePercent(unsigned raw,bool na){const double v=throttleVoltage(raw,na);return v>=5.0?100.0:v*20.0;}
 inline bool temperatureAvailable(unsigned raw){return raw>0&&raw<250;}
+// Retain the actual byte separately; a placeholder or an out-of-range
+// reading must never become a fabricated physical temperature.
+inline Mems16Na::Value optionalTemperature(const Mems16Na::SessionEvidence &s,unsigned raw,unsigned offset){
+    using namespace Mems16Na;
+    if(raw>255)return missing();
+    if(Mems19FieldFacts::constantFF(s.firmwareName().c_str(),0x80,offset))
+        return raw==255?constantFF(raw):unverified(raw);
+    return temperatureAvailable(raw)?available(raw,temperatureC(raw)):unverified(raw);
+}
 inline bool lambdaQualified(const Mems16Na::SessionEvidence &s){
     return Mems217::lambdaConversionProfile(s)&&Mems217::present(Mems217::frame7d(s),12);
 }
@@ -124,7 +133,8 @@ inline CorrectionReading correctionReading(const Mems16Na::SessionEvidence &s,bo
             return {CorrectionKind::Missing,0};
     }
     const unsigned raw=Mems217::present(b,offset)?b.bytes[offset]:unsigned(received);
-    if(lambda&&s.identifiedProfile()&&s.identifiedProfile()->alternateTransmission)
+    const auto *reading=s.readingProfile().documented;
+    if(lambda&&!Mems217::ordinary19(s)&&reading&&reading->alternateTransmission)
         return {CorrectionKind::Unqualified,int(raw)};
     // The existing conversion applies to the received octet, regardless
     // of whether the optional wire trace is available.

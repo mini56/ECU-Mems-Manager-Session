@@ -120,8 +120,10 @@ inline std::vector<Field> fields(const SessionEvidence& s,const std::string& tim
             else if(complete)out.push_back({key,number(convert(fallback))});
             else out.push_back({key,""});
         };
-        byte("80x04_ambient_temp",a,4,complete?complete->ambient_temp:0,[](unsigned r){return int(r)-55;});
-        byte("80x06_fuel_temp",a,6,complete?complete->fuel_temp:0,[](unsigned r){return int(r)-55;});
+        // Legacy physical columns must agree with the enriched decoder.
+        // The raw bytes are preserved in na_ambient_raw and na_fuel_raw.
+        out.push_back({"80x04_ambient_temp",m.ambient.availability==Availability::Available?number(m.ambient.calculated):""});
+        out.push_back({"80x06_fuel_temp",m.fuel.availability==Availability::Available?number(m.fuel.calculated):""});
         byte("80x09_throttle_pot",a,9,complete?complete->throttle_pot:0,[](unsigned r){return r*0.02;});
         byte("80x0B_uk1",a,11,complete?complete->uk1:0,[](unsigned r){return r;});
         byte("80x0C_park_neutral_switch",a,12,complete?complete->park_neutral_switch:0,[](unsigned r){return r;});
@@ -160,6 +162,23 @@ inline std::vector<Field> fields(const SessionEvidence& s,const std::string& tim
         const auto input=Mems220::decode(s,complete);
         const auto adjustment=Mems219::ordinaryIgnitionAdjustment(s,complete);
         value(out,"ignition_on","ignition_on",input.ignition7d);
+        // Keep the historical raw throttle-angle column intact; its physical
+        // value is already provided by na_throttle_angle_deg_value.
+        const auto idleRaw=has(a,10)?unverified(a.bytes[10]):complete?unverified(complete->idle_switch):missing();
+        auto idle=idleRaw;
+        if(idleRaw.availability!=Availability::Missing&&Mems217::ordinaryIdleSwitchKnown(s,idleRaw.raw))
+            idle=available(idleRaw.raw,idleRaw.raw==0);
+        value(out,"idle_contact","idle_contact",idle);
+        value(out,"pn_input","pn_input",input.dn);
+        const auto correction=[&](bool lambda){
+            const unsigned offset=lambda?12u:11u;
+            if(!has(b,offset)&&!complete)return missing();
+            const auto v=Mems219::correctionReading(s,lambda,complete?
+                int(lambda?complete->short_term_fuel_trim:complete->long_term_fuel_trim):-1);
+            const unsigned raw=has(b,offset)?b.bytes[offset]:unsigned(lambda?complete->short_term_fuel_trim:complete->long_term_fuel_trim);
+            return v.kind==Mems219::CorrectionKind::Qualified?available(raw,v.value):unverified(raw);
+        };
+        value(out,"lambda_correction","lambda_correction_percent",correction(true));
         value(out,"fan_request","fan_request",input.fanRequest);
         value(out,"ignition_adjustment","ignition_adjustment_deg",adjustmentValue(adjustment));
         value(out,"ignition_adjustment_min","ignition_adjustment_min_deg",adjustmentValue(adjustment,-1));

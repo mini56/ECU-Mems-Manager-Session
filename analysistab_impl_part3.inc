@@ -330,6 +330,8 @@ void AnalysisTab::appendStructuredDiagnosticData(const QVariantMap &values,const
         {"tps_ref1",0,"TPS"},{"tps_ref2",0,"TPS"},{"tps_ref3",0,"TPS"},{"tps_ref4",0,"TPS"},
         {"coolant_raw",29006,""},
         {"intake_raw",29007,""},
+        {"ambient_raw",0,""},{"fuel_temp_raw",0,""},{"throttle_angle_raw",2971907,""},
+        {"ambient_c",29046,"°C"},{"fuel_temp_c",29047,"°C"},
         {"throttle_pot_raw",29027,""},
         {"idle_switch_raw",5149,""},
         {"input_80_0B_raw",0,""},
@@ -337,6 +339,9 @@ void AnalysisTab::appendStructuredDiagnosticData(const QVariantMap &values,const
         {"input_80_1B_raw",0,""},
         {"lambda_status_raw",6634,""},
         {"loop_status_raw",5040,""},
+        {"closed_loop",29146,""},{"throttle_closed",29142,""},
+        {"lambda_fault",29058,""},{"injection_time_us",29029,"µs"},
+        {"lambda_correction_percent",6429,"%"},{"pn_input",2972301,""},
         {"injection_correction_raw",0,""},
         {"lambda_correction_raw",0,""},
         {"hot_idle_raw",0,""},
@@ -482,7 +487,7 @@ void AnalysisTab::parseCsv(const QString &path)
     QTextStream stream(&file);
     QStringList headers;
     bool naV2=false,ordinaryV3=false,structured=false,ordinary19Transport=false;
-    QString firmware,ecuId,started;
+    QString firmware,ecuId,started,structuredFamily;
     QChar separator=QLatin1Char(',');
     // Ignore optional ECU identifier / comments but never discard the actual
     // first CSV header. The old reader unconditionally skipped one line.
@@ -499,6 +504,7 @@ void AnalysisTab::parseCsv(const QString &path)
         }
         if(ordinaryV3&&line==QStringLiteral("# FAMILY=MEMS19")){ordinary19Transport=true;continue;}
         if(line==QStringLiteral("# STRUCTURED_SCHEMA=1")){structured=true;continue;}
+        if(structured&&line.startsWith(QStringLiteral("# FAMILY="))){structuredFamily=line.mid(9);continue;}
         if(naV2&&line.startsWith(QStringLiteral("# ECU_ID="))){ecuId=line.mid(9);continue;}
         if(naV2&&line.startsWith(QStringLiteral("# FIRMWARE="))){firmware=line.mid(11);continue;}
         if(naV2&&line.startsWith(QStringLiteral("# STARTED="))){started=line.mid(10);continue;}
@@ -543,6 +549,17 @@ void AnalysisTab::parseCsv(const QString &path)
         // columns produce gaps; an intact raw pair is still decoded.
         headers=QStringList()<<QStringLiteral("time")<<Mems16Na::Analysis::keys(ordinaryV3);
     }
+    // Older partial CSVs did not list all independently received fields.
+    // Append only the affected channels; original columns and their order
+    // are preserved. Reconstruct them from the saved frames, not rounded data.
+    const bool partialReplay=structured&&(structuredFamily==QStringLiteral("MEMS19_PARTIAL")||
+        structuredFamily==QStringLiteral("ROSCO_PARTIAL"))&&
+        headers.contains(QStringLiteral("frame80_raw"))&&headers.contains(QStringLiteral("frame7d_raw"));
+    const QStringList partialDerived=QStringLiteral("closed_loop,throttle_closed,lambda_fault,injection_time_us,lambda_correction_percent,pn_input,throttle_deg,throttle_angle_raw,ambient_raw,fuel_temp_raw").split(QLatin1Char(','));
+    if(partialReplay)for(const auto &key:partialDerived){
+        if(!headers.contains(key))headers<<key;
+        if(!headers.contains(key+QStringLiteral("_received_at")))headers<<key+QStringLiteral("_received_at");
+    }
     const int count=headers.size()-1;
     QStringList names,originalNames,timeTexts;
     for(int i=1;i<headers.size();++i){
@@ -575,8 +592,39 @@ void AnalysisTab::parseCsv(const QString &path)
         if(structured){
             // A comment belongs to exactly the following CSV record, not
             // any later row. Only recover already existing schema columns.
-            fields=MemsStructuredSample::restoreRecordedFields(headers,fields,pendingEvidence);
+            fields=MemsStructuredSample::restoreRecordedFields(inputHeaders,fields,pendingEvidence);
             pendingEvidence.clear();
+            if(partialReplay&&fields.size()<=inputHeaders.size()){
+                while(fields.size()<headers.size())fields<<QString();
+                const QString ahex=fields.value(inputHeaders.indexOf(QStringLiteral("frame80_raw")));
+                const QString bhex=fields.value(inputHeaders.indexOf(QStringLiteral("frame7d_raw")));
+                bool aTimeOk=false,bTimeOk=false;
+                const qint64 aTime=fields.value(inputHeaders.indexOf(QStringLiteral("frame80_raw_received_at"))).toLongLong(&aTimeOk);
+                const qint64 bTime=fields.value(inputHeaders.indexOf(QStringLiteral("frame7d_raw_received_at"))).toLongLong(&bTimeOk);
+                if(ahex.size()>=2&&ahex.size()<=510&&ahex.size()%2==0&&
+                   bhex.size()>=2&&bhex.size()<=510&&bhex.size()%2==0&&
+                   aTimeOk&&bTimeOk&&aTime>0&&aTime==bTime){
+                    const auto a=Mems16Na::Analysis::exactHex(ahex,ahex.size()/2);
+                    const auto b=Mems16Na::Analysis::exactHex(bhex,bhex.size()/2);
+                    Mems16Na::SessionEvidence e;
+                    e.setOrdinary19Transport(structuredFamily==QStringLiteral("MEMS19_PARTIAL"));
+                    if(e.observeRawPair(reinterpret_cast<const std::uint8_t*>(a.constData()),std::size_t(a.size()),
+                                        reinterpret_cast<const std::uint8_t*>(b.constData()),std::size_t(b.size()),aTime)&&e.partialPair()){
+                        const auto decoded=MemsPartial::values(e);
+                        for(const auto &key:partialDerived){
+                            if(!decoded.contains(key))continue;
+                            // ROSCO can contain a specialised NA layout, but
+                            // old partial files do not record its D1 identity.
+                            // Preserve existing qualified values and never
+                            // replace an NA angle by a generic legacy scale.
+                            if(structuredFamily==QStringLiteral("ROSCO_PARTIAL")&&
+                               (!fields.value(headers.indexOf(key)).isEmpty()||key==QStringLiteral("throttle_deg")))continue;
+                            fields[headers.indexOf(key)]=decoded.value(key).toString();
+                            fields[headers.indexOf(key+QStringLiteral("_received_at"))]=QString::number(aTime);
+                        }
+                    }
+                }
+            }
         }
         if(naV2){
             if(fields.size()>inputHeaders.size())continue;

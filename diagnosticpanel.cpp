@@ -381,13 +381,15 @@ void DiagnosticPanel::rebuild(const mems_data &d)
         return raw==255&&Mems19FieldFacts::constantFF(m_naEvidence.firmwareName().c_str(),0x7d,offset)
             ?I18n::text(29001):QString::number(raw);
     };
+    const unsigned lambdaStatus=lambdaByte(9,d.lambda_sensor_status);
+    const auto lambdaState=lambdaStatus<=1?Mems16Na::available(lambdaStatus,lambdaStatus==0):Mems16Na::unverified(lambdaStatus);
     const unsigned loop=lambdaByte(10,d.closed_loop);
     const bool loopQualified=Mems217::ordinaryLoopKnown(m_naEvidence,loop);
     if(!loopQualified)incomplete=true;
     addCheck(I18n::text(6838) /* EN: lambda */,
              I18n::text(6839) /* EN: U=%1  freq=%2  duty=%3  status=%4 */
                  .arg(QString::number(Mems219::lambdaMv(lambdaByte(6,d.lambda_voltage)))+QStringLiteral(" mV")).arg(lambdaAux(7,d.lambda_sensor_frequency))
-                 .arg(lambdaAux(8,d.lambda_sensor_dutycycle)).arg(lambdaByte(9,d.lambda_sensor_status)),
+                 .arg(lambdaAux(8,d.lambda_sensor_dutycycle)).arg(Mems16Na::state(lambdaState,6672,6671)+QStringLiteral(" (%1)").arg(lambdaStatus)),
              lambdaFault ? I18n::text(6840) /* EN: anomaly */ : loopQualified?I18n::text(6841):I18n::text(6849),
              lambdaFault ? I18n::text(6842) /* EN: Lambda circuit/supply fault: check heater, supply and wiring. */
                          : !loopQualified?I18n::text(2974301)

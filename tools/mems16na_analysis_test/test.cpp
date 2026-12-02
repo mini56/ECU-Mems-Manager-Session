@@ -1,4 +1,5 @@
 #include "mems16na_analysis.h"
+#include "mems_partial_values.h"
 #include <QApplication>
 #include <iostream>
 using namespace Mems16Na;
@@ -146,6 +147,9 @@ int main(int argc,char **argv) {
     CHECK(ordinaryReplay.numbers.at(genericKeys.indexOf(QStringLiteral("na_dtc1_unknown_bits")))==4);
     const auto ordinary19=identity(QStringLiteral("KBHBG009"),QStringLiteral("90000901"));
     complete.dtc2=4;complete.dtc3=5;complete.dtc4=0;complete.dtc5=6;
+    complete.ambient_temp=255;complete.fuel_temp=255;
+    complete.throttle_angle=10;complete.uk1=128;complete.idle_switch=16;
+    complete.closed_loop=2;complete.short_term_fuel_trim=103;
     complete.long_term_fuel_trim=129;complete.uk2=143;complete.idle_hot=32;
     complete.ignition_advance2=48;complete.ignition_advance_offset=0;
     complete.uk5=0;complete.ignition_switch=64;
@@ -179,6 +183,34 @@ int main(int argc,char **argv) {
     CHECK(replay19.numbers.at(col19("na_ignition_adjustment_deg_value"))==0);
     CHECK(replay19.numbers.at(col19("na_ignition_on_value"))==1);
     CHECK(replay19.numbers.at(col19("na_idle_amplitude_rpm_value"))==1600);
+    for(const auto *key:{"80x04_ambient_temp","80x06_fuel_temp"}){
+        CHECK(qIsNaN(live19.numbers.at(col19(key))));
+        CHECK(qIsNaN(replay19.numbers.at(col19(key))));
+    }
+    CHECK(replay19.numbers.at(col19("na_ambient_raw"))==255);
+    CHECK(replay19.numbers.at(col19("na_fuel_raw"))==255);
+    CHECK(replay19.numbers.at(col19("7dx02_throttle_angle"))==10); // raw channel
+    CHECK(replay19.numbers.at(col19("na_throttle_angle_deg_value"))==5);
+    CHECK(replay19.numbers.at(col19("na_pn_input_value"))==1);
+    CHECK(replay19.numbers.at(col19("na_idle_contact_value"))==0);
+    CHECK(replay19.numbers.at(col19("na_closed_loop_value"))==1);
+    CHECK(replay19.numbers.at(col19("na_lambda_correction_percent_value"))==3);
+    SessionEvidence partial19;partial19.setOrdinary19Transport(true);
+    std::uint8_t partial80[12]={12,0,0,74,255,76,255,101,120,10,16,128};
+    std::uint8_t partial7d[13]={13,64,10,255,145,0,87,255,255,1,2,129,103};
+    CHECK(partial19.observeRawPair(partial80,12,partial7d,13,1));
+    const auto partialValues=MemsPartial::values(partial19);
+    CHECK(partialValues.value(QStringLiteral("ambient_raw")).toUInt()==255);
+    CHECK(partialValues.value(QStringLiteral("fuel_temp_raw")).toUInt()==255);
+    CHECK(!partialValues.contains(QStringLiteral("ambient_c"))&&!partialValues.contains(QStringLiteral("fuel_temp_c")));
+    CHECK(partialValues.value(QStringLiteral("throttle_deg")).toDouble()==5);
+    CHECK(partialValues.value(QStringLiteral("closed_loop")).toBool());
+    CHECK(partialValues.contains(QStringLiteral("throttle_closed"))&&!partialValues.value(QStringLiteral("throttle_closed")).toBool());
+    CHECK(partialValues.value(QStringLiteral("pn_input")).toBool());
+    CHECK(partialValues.value(QStringLiteral("injection_time_us")).toInt()==8);
+    CHECK(partialValues.value(QStringLiteral("lambda_correction_percent")).toInt()==3);
+    for(const auto &key:{"ambient_raw","fuel_temp_raw","throttle_angle_raw","closed_loop","throttle_closed","pn_input","injection_time_us","lambda_correction_percent"})
+        CHECK(MemsPartial::keys().contains(QString::fromLatin1(key)));
     CHECK(replay19.numbers.at(col19("7dx14-15_idle_error_hot_corrected"))==-1);
     CHECK(qIsNaN(replay19.numbers.at(col19("na_fan_request_raw"))));
     // Older files may not have the additive columns. Rebuild them from
@@ -188,9 +220,13 @@ int main(int argc,char **argv) {
         if(genericKeys[i].startsWith(QStringLiteral("na_ignition_adjustment"))||genericKeys[i].startsWith(QStringLiteral("na_ignition_on"))||
            genericKeys[i].startsWith(QStringLiteral("na_fan_request")))old19[i].clear();
     old19[col19("7dx14-15_idle_error_hot_corrected")]=QStringLiteral("999");
+    old19[col19("80x04_ambient_temp")]=QStringLiteral("200");
+    old19[col19("80x06_fuel_temp")]=QStringLiteral("200");
     const auto oldReplay=rowFromRecordedComplete(ordinary19,stamp,old19,true);
     CHECK(oldReplay.numbers.at(col19("na_ignition_adjustment_deg_value"))==0);
     CHECK(oldReplay.numbers.at(col19("7dx14-15_idle_error_hot_corrected"))==-1);
+    CHECK(qIsNaN(oldReplay.numbers.at(col19("80x04_ambient_temp"))));
+    CHECK(qIsNaN(oldReplay.numbers.at(col19("80x06_fuel_temp"))));
     CHECK(qIsNaN(oldReplay.numbers.at(col19("na_fan_request_raw"))));
     complete.uk1B=0;
     CHECK(row(ordinary19,stamp,&complete,true).numbers.at(col19("na_tps_ref4_tps_value"))==42.0);

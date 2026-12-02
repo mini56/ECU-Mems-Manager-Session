@@ -1793,6 +1793,7 @@ void MainWindow::onDataReady()
     if(auto *unit=findChild<QLabel*>(QStringLiteral("session217InjectionUnit")))
         unit->setText(partialInjection.kind==Mems219::CorrectionKind::Unqualified?I18n::text(29112):MemsCorrection::unit(partialInjection,false));
     // Short frames can still carry either adjustment independently.
+    // A field-specific injection proof does not establish the hot-idle scale.
     const bool partialInjectionProfile=Mems217::ordinary19(naEvidence)||Mems217::injectionProfile(naEvidence);
     if(MemsPartial::present(a,16))
         m_ui->e_IdleDecay_lcd->display(partialInjectionProfile?int(a[16]):int(a[16])-35);
@@ -2238,6 +2239,8 @@ void MainWindow::onDataReady()
  m_ui->m_uk30_2->setText(QString::number(data->uk1C)); */
 
  // m_ui->e_lambdavoltage_lcd->display(data->lambda_voltage * 4) ;
+ // Both paths display the shared injection reading; this flag concerns the
+ // historical hot-idle scale and must not be extended by injection-only proof.
  const bool injectionProfile=Mems217::ordinary19(naEvidence)||Mems217::injectionProfile(naEvidence);
  const auto frame7d=Mems217::frame7d(naEvidence);
  const auto frame80=Mems217::frame80(naEvidence);
@@ -2246,7 +2249,7 @@ void MainWindow::onDataReady()
  if(auto *unit=findChild<QLabel*>(QStringLiteral("session217InjectionUnit")))
      unit->setText(MemsCorrection::unit(injectionReading,false));
  m_ui->e_short_term_fuel_trim->setProperty("session217LambdaCorrection",
-     injectionProfile && (!naIdentified || !naEvidence.identifiedProfile()->alternateTransmission));
+     Mems217::lambdaConversionProfile(naEvidence));
  m_ui->e_short_term_fuel_trim->setProperty("session217LambdaUnavailable",!lambdaAvailable);
  if(injectionProfile) {
      m_ui->e_FuelTrim_lcd->display(MemsCorrection::number(injectionReading));

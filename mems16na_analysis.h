@@ -35,7 +35,10 @@ inline const Channel *channels(std::size_t &n) {
         {"fan_request","fan_request",2972304,""},
         {"ignition_adjustment","ignition_adjustment_deg",6643,"°"},
         {"ignition_adjustment_min","ignition_adjustment_min_deg",6643,"°"},
-        {"ignition_adjustment_max","ignition_adjustment_max_deg",6643,"°"}
+        {"ignition_adjustment_max","ignition_adjustment_max_deg",6643,"°"},
+        {"idle_contact","idle_contact",6408,""},
+        {"lambda_correction","lambda_correction_percent",6429,"%"},
+        {"pn_input","pn_input",2972301,""}
     };
     n=sizeof(c)/sizeof(c[0]);return c;
 }
@@ -266,7 +269,8 @@ inline Row rowFromRecordedComplete(const SessionEvidence &s,const QString &times
         if(v.availability==Availability::Missing)continue;
         // A proven ordinary 1.9 wire mapping may be reapplied to older raw
         // samples; specialized historical NA qualification stays unchanged.
-        if(!Mems217::ordinary19(s)&&stored.at(index)!=QString::fromLatin1(LogV2::availability(v.availability)))continue;
+        const bool shared=legacyChannels&&(i==0||i==1||i==18); // ordinary physical channels
+        if(!shared&&!Mems217::ordinary19(s)&&stored.at(index)!=QString::fromLatin1(LogV2::availability(v.availability)))continue;
         fields[std::size_t(index)].value=LogV2::availability(v.availability);
         if(v.availability==Availability::Available)for(auto &f:fields)
             if(QString::fromStdString(f.name)==vk)f.value=LogV2::number(v.calculated);
@@ -281,6 +285,32 @@ inline Row rowFromRecordedComplete(const SessionEvidence &s,const QString &times
                 if(field.name==replacement.name)field.value=replacement.value;
         };
         update("ignition_on","ignition_on",on);
+        auto idle=wire("80x0A_idle_switch");
+        if(idle.availability!=Availability::Missing&&Mems217::ordinaryIdleSwitchKnown(s,idle.raw))
+            idle=available(idle.raw,idle.raw==0);
+        update("idle_contact","idle_contact",idle);
+        auto pn=qm.pn;
+        if(Mems217::ordinary19(s))pn=Mems220::ordinaryPnInput(pn);
+        update("pn_input","pn_input",pn);
+        const auto lambdaRaw=wire("7dx0C_short_term_fuel_trim");
+        auto lambda=lambdaRaw;
+        if(lambdaRaw.availability!=Availability::Missing){
+            const auto v=Mems219::correctionReading(s,true,int(lambdaRaw.raw));
+            if(v.kind==Mems219::CorrectionKind::Qualified)lambda=available(lambdaRaw.raw,v.value);
+        }
+        update("lambda_correction","lambda_correction_percent",lambda);
+        // Recompute physical legacy temperatures from recorded raw bytes.
+        // Do not preserve an erroneous 200 C from an old CSV.
+        for(auto &f:fields){
+            const Value *v=f.name=="80x04_ambient_temp"?&qm.ambient:f.name=="80x06_fuel_temp"?&qm.fuel:nullptr;
+            if(v&&v->availability!=Availability::Missing)
+                f.value=v->availability==Availability::Available?LogV2::number(v->calculated):"";
+        }
+        // Old raw angle column remains readable. The physical channel is
+        // re-established even when a historical file did not qualify it.
+        const auto angle=wire("7dx02_throttle_angle");
+        if(angle.availability!=Availability::Missing&&qm.throttleAngle.availability==Availability::Missing)
+            update("throttle_angle","throttle_angle_deg",available(angle.raw,Mems219::ordinaryThrottleDeg(s,angle.raw)));
         // A DLL-only sample cannot provide an unrecorded extension byte.
         // If a later recorder supplied its raw value, decode only that receipt.
         const auto fanRaw=wire("na_fan_request_raw");

@@ -10,6 +10,15 @@ int main(){
     s.tx({0xD0});s.rx({0xD0,0x98,0,2,2});s.finish();
     s.tx({0xD1});s.rx({0xD1,'A','A','N','M','P','0','0','2',0x98,0,2,2});s.finish();
     assert(injectionProfile(s));
+    // An alternate NA profile is a separate documented interpretation;
+    // it must not override a negotiated ordinary 1.9 transport.
+    Mems16Na::SessionEvidence alternate;
+    alternate.tx({0xd0});alternate.rx({0xd0,0x90,0,0,1});alternate.finish();
+    alternate.tx({0xd1});alternate.rx({0xd1,'E','K','D','M','F','0','0','0',0x90,0,0,1});alternate.finish();
+    assert(alternate.identifiedProfile()&&alternate.identifiedProfile()->alternateTransmission);
+    assert(!lambdaConversionProfile(alternate));
+    alternate.setOrdinary19Transport(true);
+    assert(lambdaConversionProfile(alternate)&&injectionConversionProfile(alternate));
     Observation o;
     auto sample=[&](unsigned t,unsigned mv,unsigned fault,unsigned loop,unsigned dtc){
         std::vector<std::uint8_t> a(29,0),b(33,0);
@@ -61,7 +70,7 @@ int main(){
     b19[6]=160;anonymous.setExtended7d(b19);o.sample(anonymous);
     assert(o.crossings>=2&&o.lambdaObserved&&o.lambdaStateQualified);
     b19[10]=2;anonymous.setExtended7d(b19);o.sample(anonymous);
-    assert(!o.lambdaStateQualified&&o.lambdaValid);
+    assert(o.lambdaStateQualified&&o.lambdaValid&&o.closedLoop);
     anonymous.discardPair();o.sample(anonymous);assert(!o.valid);
     // A confirmed fault at 7D/09 does not depend on receiving 7D/0A.
     // Test every possible response length, including absent status and loop.

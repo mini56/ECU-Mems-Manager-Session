@@ -35,6 +35,8 @@ inline QVariantMap values(const Mems16Na::SessionEvidence &s){
     byte("idle_steps",a,18,1.0);word("coil1_us",a,23,2.0);
     // Retain received octets even if their physical meaning varies by ECU.
     byte("coolant_raw",a,3,1.0);byte("intake_raw",a,5,1.0);
+    byte("ambient_raw",a,4,1.0);byte("fuel_temp_raw",a,6,1.0);
+    byte("throttle_angle_raw",b,2,1.0);
     byte("throttle_pot_raw",a,9,1.0);byte("idle_switch_raw",a,10,1.0);
     byte("input_80_0B_raw",a,11,1.0);byte("input_80_0C_raw",a,12,1.0);
     byte("input_80_1B_raw",a,27,1.0);
@@ -60,6 +62,16 @@ inline QVariantMap values(const Mems16Na::SessionEvidence &s){
         if(v.availability==Mems16Na::Availability::Available)add(key,v.raw,v.calculated);
     };
     physical("ignition_on",input.ignition7d);
+    physical("pn_input",input.dn);
+    physical("ambient_c",measured.ambient);
+    physical("fuel_temp_c",measured.fuel);
+    physical("lambda_fault",measured.lambdaFault);
+    physical("injection_time_us",measured.injectionTime);
+    if(present(b,12)){
+        const auto correction=Mems219::correctionReading(s,true);
+        if(correction.kind==Mems219::CorrectionKind::Qualified)
+            add("lambda_correction_percent",b[12],correction.value);
+    }
     physical("fan_request",input.fanRequest);
     physical("idle_amplitude_rpm",measured.idleAmplitude);
     physical("idle_signed_rpm",measured.idleSigned);
@@ -91,6 +103,6 @@ inline QVariantMap values(const Mems16Na::SessionEvidence &s){
     return out;
 }
 inline QStringList keys(){
-    return QStringLiteral("rpm,coolant_c,intake_c,map_kpa,battery_v,throttle_deg,lambda_mv,idle_steps,coil1_us,ignition_advance_deg,ignition_adjustment_deg,frame80_raw,frame7d_raw,dtc0_raw,dtc1_raw,dtc2_raw,dtc3_raw,dtc4_raw,dtc5_raw,coolant_raw,intake_raw,throttle_pot_raw,idle_switch_raw,input_80_0B_raw,input_80_0C_raw,input_80_1B_raw,lambda_status_raw,loop_status_raw,injection_correction_raw,lambda_correction_raw,hot_idle_raw,idle_correction_raw,learn_count_raw,dtc_indirect_raw,ignition_adjustment_raw,fan_request_raw,closed_loop,throttle_closed,ignition_on,fan_request,idle_amplitude_rpm,idle_signed_rpm,idle_error_rpm,tps_ref1,tps_ref2,tps_ref3,tps_ref4").split(QLatin1Char(','));
+    return QStringLiteral("rpm,coolant_c,intake_c,map_kpa,battery_v,throttle_deg,lambda_mv,idle_steps,coil1_us,ignition_advance_deg,ignition_adjustment_deg,frame80_raw,frame7d_raw,dtc0_raw,dtc1_raw,dtc2_raw,dtc3_raw,dtc4_raw,dtc5_raw,coolant_raw,intake_raw,throttle_pot_raw,idle_switch_raw,input_80_0B_raw,input_80_0C_raw,input_80_1B_raw,lambda_status_raw,loop_status_raw,injection_correction_raw,lambda_correction_raw,hot_idle_raw,idle_correction_raw,learn_count_raw,dtc_indirect_raw,ignition_adjustment_raw,fan_request_raw,closed_loop,throttle_closed,ignition_on,fan_request,idle_amplitude_rpm,idle_signed_rpm,idle_error_rpm,tps_ref1,tps_ref2,tps_ref3,tps_ref4,pn_input,lambda_fault,injection_time_us,lambda_correction_percent,ambient_raw,fuel_temp_raw,throttle_angle_raw,ambient_c,fuel_temp_c").split(QLatin1Char(','));
 }
 }

@@ -26,8 +26,10 @@ inline bool injectionConversionProfile(const Mems16Na::SessionEvidence &s){
     return ordinary19(s)||injectionProfile(s)||s.fieldCompatible010();
 }
 inline bool lambdaConversionProfile(const Mems16Na::SessionEvidence &s){
-    return (ordinary19(s)||injectionProfile(s))&&
-        (!s.identifiedProfile()||!s.identifiedProfile()->alternateTransmission);
+    // A documented alternate NA transmission is not an override of a
+    // negotiated ordinary MEMS 1.9 connection.
+    const auto *reading=s.readingProfile().documented;
+    return ordinary19(s)||(injectionProfile(s)&&(!reading||!reading->alternateTransmission));
 }
 inline Mems16Na::Frame frame80(const Mems16Na::SessionEvidence &s) { return s.frame80(); }
 inline Mems16Na::Frame frame7d(const Mems16Na::SessionEvidence &s) { return s.frame7d(); }
