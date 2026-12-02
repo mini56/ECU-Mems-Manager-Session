@@ -42,7 +42,7 @@ typedef struct mems_manager_auto_identity {
     uint8_t local_echo;
     uint8_t reserved[2];
 } mems_manager_auto_identity;
-/* Enumerate and try the four engine protocols in Session 205 order.
+/* Enumerate and try the four engine protocols in build 322 order.
  * On failure *out_session is NULL and every attempted port is released.
  * Never auto-probes RC5 or Lucas 5AS, never clears DTC, never tunes ECU.
  * Byte trace covers auto-session engine protocols, including legacy wake bytes.
@@ -78,7 +78,7 @@ ROSCO_API void mems_manager_disconnect_auto(mems_manager_auto_session *session);
  * is not proof of a complete list (require n>=2 and (n-2)%3==0).
  * For 2J, variant-specific completeness is separate.
  * Framed calls require capacity >= 2 (>=1 for MEMS 3 DTC only);
- * the full reply must fit. A 96-byte
+ * the full reply must fit. A 255-byte
  * buffer accepts the maximum protocol payload. If a valid reply is larger
  * than capacity, return false with INVALID status and leave outputs intact.
  */

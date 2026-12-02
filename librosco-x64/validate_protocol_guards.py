@@ -429,13 +429,14 @@ print("OK: full 0x80 and 0x7D frame-length guards present")
 print("OK: truncated 0x7D frame is rejected")
 print("OK: clear/reset/heartbeat return real command result")
 print("OK: original AF/FA/0F/81 reset/save constants and second fuel trim")
-# Reference copied directly from the pinned Session 264 source.
-reference_definition = (root / "reference-session264" / "mems_manager_x64.def").read_text(encoding="utf-8")
-reference_header = (root / "reference-session264" / "rosco.h").read_text(encoding="utf-8")
+# Exact build 322 reference from the active program branch.
+reference_definition = (root / "reference-session322" / "mems_manager_x64.def").read_text(encoding="utf-8")
+reference_header = (root / "reference-session322" / "rosco.h").read_text(encoding="utf-8")
+historical_definition = (root / "reference-session264" / "mems_manager_x64.def").read_text(encoding="utf-8")
 def entries(s):
     return [(m.group(1), int(m.group(2))) for m in re.finditer(r"^\s*(\w+)\s+@(\d+)\s*$", s, re.M)]
 actual = entries(definition)
-if actual[:54] != entries(reference_definition) or [o for _,o in actual] != [o for o in range(1, len(exports)+4) if o not in (67,70,71)]:
+if actual[:54] != entries(reference_definition) or actual[:54] != entries(historical_definition) or [o for _,o in actual] != [o for o in range(1, len(exports)+4) if o not in (67,70,71)]:
     raise SystemExit("Manager ordinal contract changed")
 def public_signatures(s):
     def param(p):
@@ -488,4 +489,7 @@ for name, ordinal in actual:
     if decl != 1 or impl != 1:
         raise SystemExit(f"Export {ordinal} {name}: {decl} declarations, {impl} implementations")
 print(f"OK: all {len(actual)} exports have a unique declaration and implementation in the shared target")
-print("OK: Manager 264 reference names/ordinals/signatures; source inspection only")
+assert "return n != 0;" in protocol and "minimum_length" not in protocol
+assert "#define MEMS_CODEC_MAX_PAYLOAD 255u" in catalogue_header
+assert "manager_program_header_selftest" in cmake
+print("OK: build 322 and historical 264 names/ordinals; current signatures; raw lengths 1..255; source inspection only")

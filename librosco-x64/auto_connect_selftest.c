@@ -202,7 +202,7 @@ int main(void){
     mems_manager_disconnect_auto(s);s=NULL;CHECK(!g.live&&g.closed==1);
     reset();g.kline=true;g.success_family=19;g.success_port=1;
     CHECK(mems_manager_auto_connect(NULL,&s,cancel,NULL,NULL,&r));
-    CHECK(g.n==3&&g.logs[0]==120&&g.logs[1]==130&&g.logs[2]==119);
+    CHECK(g.n==1&&g.logs[0]==119);
     CHECK(mems_manager_get_session_identity(s,&id)&&id.has_d0_id&&id.local_echo&&id.d0_id[0]==0x19);
     mems_manager_disconnect_auto(s);s=NULL;CHECK(!g.live);
     {
@@ -224,7 +224,7 @@ int main(void){
     }
     reset();g.count=2;g.success_family=30;g.success_port=2;
     CHECK(mems_manager_auto_connect(NULL,&s,cancel,NULL,NULL,&r));
-    CHECK(g.n==7&&g.logs[0]==101&&g.logs[1]==120&&g.logs[2]==130&&g.logs[3]==119&&g.logs[4]==201&&g.logs[5]==220&&g.logs[6]==230);
+    CHECK(g.n==8&&g.logs[0]==101&&g.logs[1]==119&&g.logs[2]==120&&g.logs[3]==130&&g.logs[4]==201&&g.logs[5]==219&&g.logs[6]==220&&g.logs[7]==230);
     CHECK(mems_manager_get_session_identity(s,&id)&&!id.has_d0_id&&id.family==30);
     {
         uint8_t raw[96];size_t n=0;
@@ -240,14 +240,14 @@ int main(void){
     CHECK(mems_manager_get_session_capabilities(s)&MEMS_MANAGER_AUTO_CAP_WIRE_TRACE);
     mems_manager_disconnect_auto(s);s=NULL;CHECK(!g.live);
     reset();g.kline=true;g.success_family=20;g.success_port=1;
-    CHECK(mems_manager_auto_connect(NULL,&s,cancel,NULL,NULL,&r)&&g.n==1&&g.logs[0]==120);
+    CHECK(mems_manager_auto_connect(NULL,&s,cancel,NULL,NULL,&r)&&g.n==2&&g.logs[0]==119&&g.logs[1]==120);
     mems_manager_disconnect_auto(s);s=NULL;CHECK(!g.live);
     reset();CHECK(!mems_manager_auto_connect(NULL,&s,cancel,NULL,NULL,&r)&&r==MEMS_MANAGER_AUTO_NO_ECU&&g.n==4&&!g.live&&!s);
     reset();g.cancel_after=1;
     CHECK(!mems_manager_auto_connect(NULL,&s,cancel,NULL,NULL,&r)&&r==MEMS_MANAGER_AUTO_CANCELLED&&g.n==1&&!g.live&&!s);
     reset();g.kline=true;g.pulse_native=true;g.success_family=20;g.success_port=1;
     CHECK(!mems_manager_auto_connect(NULL,&s,cancel,NULL,NULL,&r));
-    CHECK(r==MEMS_MANAGER_AUTO_CANCELLED&&g.pulse_observed&&g.n==1&&!g.live&&!s);
+    CHECK(r==MEMS_MANAGER_AUTO_CANCELLED&&g.pulse_observed&&g.n==2&&!g.live&&!s);
     reset();g.count=0;CHECK(!mems_manager_auto_connect(NULL,&s,cancel,NULL,NULL,&r)&&r==MEMS_MANAGER_AUTO_NO_PORT);
     reset();g.enumeration_error=true;CHECK(!mems_manager_auto_connect(NULL,&s,cancel,NULL,NULL,&r)&&r==MEMS_MANAGER_AUTO_ENUMERATION_FAILED);
     CHECK(!mems_manager_auto_connect(NULL,NULL,NULL,NULL,NULL,&r)&&r==MEMS_MANAGER_AUTO_INVALID);

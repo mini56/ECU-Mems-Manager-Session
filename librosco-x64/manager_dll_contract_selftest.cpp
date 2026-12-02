@@ -1,8 +1,10 @@
-/* Current Manager 264 public header, not obsolete Session 205. */
+/* Exact build 322 headers pinned from the current program revision. */
 #ifdef TEST_DLL_OWN_HEADER
 #include "rosco.h"
+#elif defined(TEST_PROGRAM_HEADER)
+#include "reference-session322/program_rosco.h"
 #else
-#include "reference-session264/rosco.h"
+#include "reference-session322/rosco.h"
 #endif
 #include <cstddef>
 #include <cstdint>
@@ -89,8 +91,12 @@ using RawFrames=bool (*)(mems_info*,bool,bool,mems_raw_frames*);
 using Serial= int16_t (*)(mems_info*,uint8_t*,uint16_t);
 using Temperature=int16_t (*)(uint8_t);
 VERIFY_CPP_ABI(mems_read_frames,RawFrames);
+#ifndef TEST_PROGRAM_HEADER
 VERIFY_CPP_ABI(mems_read_serial,Serial);
+#endif
+#ifndef TEST_PROGRAM_HEADER
 VERIFY_CPP_ABI(mems_write_serial,Serial);
+#endif
 VERIFY_CPP_ABI(temperature_value_to_degrees_f,Temperature);
 VERIFY_CPP_ABI(mems_save,InfoBool);
 VERIFY_CPP_ABI(mems_reset_emi,InfoBool);
@@ -98,13 +104,21 @@ VERIFY_CPP_ABI(mems_reset_ECU_rosco45,InfoBool);
 static_assert(sizeof(mems_raw_frames)==510,"Raw frame ABI mismatch");
 
 using AdditionalSignature0=bool (*)(mems_info*);
+#ifndef TEST_PROGRAM_HEADER
 VERIFY_CPP_ABI(mems_lock,AdditionalSignature0);
+#endif
 using AdditionalSignature1=void (*)(mems_info*);
+#ifndef TEST_PROGRAM_HEADER
 VERIFY_CPP_ABI(mems_unlock,AdditionalSignature1);
+#endif
 using AdditionalSignature2=bool (*)(mems_info*,const char*);
+#ifndef TEST_PROGRAM_HEADER
 VERIFY_CPP_ABI(mems_openserial,AdditionalSignature2);
+#endif
 using AdditionalSignature3=bool (*)(mems_info*,uint8_t);
+#ifndef TEST_PROGRAM_HEADER
 VERIFY_CPP_ABI(mems_send_command,AdditionalSignature3);
+#endif
 using AdditionalSignature4=bool (*)(mems_info*,uint8_t*);
 VERIFY_CPP_ABI(mems_CloseIAC,AdditionalSignature4);
 using AdditionalSignature5=bool (*)(mems_info*,uint8_t*);
@@ -118,7 +132,7 @@ VERIFY_CPP_ABI(mems_reset_EMI,AdditionalSignature8);
 
 int main()
 {
-    /* Actual linker references to all 54 symbols, no ECU calls. */
+    /* Actual linker references: 54 internal ABI or 48 program-header exports. No ECU calls. */
     if(!link_mems_init())return 1;
     if(!link_mems_init_link())return 1;
     if(!link_mems_cleanup())return 1;
@@ -158,16 +172,28 @@ int main()
     if(!link_mems_Boost_Valve_Off())return 1;
     if(!link_mems_get_lib_version())return 1;
     if(!link_mems_read_frames())return 1;
+#ifndef TEST_PROGRAM_HEADER
     if(!link_mems_read_serial())return 1;
+#endif
+#ifndef TEST_PROGRAM_HEADER
     if(!link_mems_write_serial())return 1;
+#endif
     if(!link_temperature_value_to_degrees_f())return 1;
     if(!link_mems_save())return 1;
     if(!link_mems_reset_emi())return 1;
     if(!link_mems_reset_ECU_rosco45())return 1;
+#ifndef TEST_PROGRAM_HEADER
     if(!link_mems_lock())return 1;
+#endif
+#ifndef TEST_PROGRAM_HEADER
     if(!link_mems_unlock())return 1;
+#endif
+#ifndef TEST_PROGRAM_HEADER
     if(!link_mems_openserial())return 1;
+#endif
+#ifndef TEST_PROGRAM_HEADER
     if(!link_mems_send_command())return 1;
+#endif
     if(!link_mems_CloseIAC())return 1;
     if(!link_mems_OpenIAC())return 1;
     if(!link_mems_Save())return 1;
@@ -184,7 +210,7 @@ int main()
        mems_save(nullptr) || mems_reset_emi(nullptr) ||
        mems_reset_ECU_rosco45(nullptr))return 1;
 #if defined(_WIN64)
-    std::puts("MANAGER_264_DLL_HEADER_PASS: structs, reset byte mapping, signatures and selected linked calls");
+    std::puts("BUILD_322_DLL_HEADER_PASS: structs, reset byte mapping, signatures and selected linked calls");
 #else
     std::puts("X86_CURRENT_HEADER_PASS: structs, reset byte mapping, signatures and selected linked calls; not historical binary qualification");
 #endif

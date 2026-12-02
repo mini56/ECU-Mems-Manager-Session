@@ -147,10 +147,12 @@ static bool connect_impl(const char *preferred_device,uint8_t cable,
     mems_manager_auto_session **out_session,mems_manager_auto_cancel_fn cancelled,
     mems_manager_auto_trace_fn trace,void *user,mems_manager_auto_result *result)
 {
+    /* Build 322 order. A chipset hint is not proof of the physical cable;
+     * explicit on-port selection below never attempts an incompatible cable. */
     static const mems_manager_auto_family rosco_first[]={MEMS_MANAGER_AUTO_ROSCO_1X,
-        MEMS_MANAGER_AUTO_2J,MEMS_MANAGER_AUTO_3,MEMS_MANAGER_AUTO_19};
-    static const mems_manager_auto_family kline_first[]={MEMS_MANAGER_AUTO_2J,
-        MEMS_MANAGER_AUTO_3,MEMS_MANAGER_AUTO_19,MEMS_MANAGER_AUTO_ROSCO_1X};
+        MEMS_MANAGER_AUTO_19,MEMS_MANAGER_AUTO_2J,MEMS_MANAGER_AUTO_3};
+    static const mems_manager_auto_family kline_first[]={MEMS_MANAGER_AUTO_19,
+        MEMS_MANAGER_AUTO_2J,MEMS_MANAGER_AUTO_3,MEMS_MANAGER_AUTO_ROSCO_1X};
     static const mems_manager_auto_family only_kline[]={MEMS_MANAGER_AUTO_19,
         MEMS_MANAGER_AUTO_2J,MEMS_MANAGER_AUTO_3};
     static const mems_manager_auto_family only_rosco[]={MEMS_MANAGER_AUTO_ROSCO_1X};
