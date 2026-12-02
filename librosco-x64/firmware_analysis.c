@@ -550,9 +550,14 @@ bool mems_manager_legacy_startup_inspect(uint32_t base,const uint8_t* image,cons
         uint16_t dispatcher=startup_target((uint32_t)target+4u,first);
         const uint8_t* d=crc_span(&v,dispatcher,3);
         if(d&&d[0]==0xEFu){
-            uint16_t check=startup_target(dispatcher,d);
-            if(startup_bytes(&v,check,registers_turbo,sizeof(registers_turbo))){
-                r.register_test_address=check;r.flags|=MEMS_START_REGISTER_TEST_CODE;
+            /* The call enters a six-byte interrupt-mask guard before
+             * the actual register test (both Turbo code variants). */
+            static const uint8_t guard[]={0x99,0,8,0xDF,1,0xF0};
+            uint16_t entry=startup_target(dispatcher,d);
+            uint32_t check=(uint32_t)entry+sizeof(guard);
+            if(startup_bytes(&v,entry,guard,sizeof(guard))&&
+               check<=UINT16_MAX&&startup_bytes(&v,check,registers_turbo,sizeof(registers_turbo))){
+                r.register_test_address=(uint16_t)check;r.flags|=MEMS_START_REGISTER_TEST_CODE;
                 uint32_t at=(uint32_t)check+sizeof(registers_turbo);
                 if(startup_bytes(&v,at,ram_turbo,sizeof(ram_turbo))){
                     r.ram_test_address=(uint16_t)at;r.ram_first=0x1E;
