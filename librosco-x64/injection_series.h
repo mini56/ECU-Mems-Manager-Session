@@ -14,7 +14,9 @@ extern "C" {
  * pause_ms is an inter-sample pause, excluding acquisition time. The full
  * uint32_t range is accepted; waits remain cancellable.
  * delivered counts completed callbacks, even on failure/cancellation.
- * Invalid structural arguments leave delivered unchanged. Stop immediately
+ * A completed, successfully restored sample is delivered even if cancelled
+ * after acquisition; no further sample is requested. Invalid structural
+ * arguments leave delivered unchanged. Stop immediately
  * on any failed acquisition; do not retry an uncertain serial session. */
 typedef bool (*mems_injection_series_fn)(void* user,uint32_t index,uint64_t tick_ms,
     const mems_injection_acquired* sample);

@@ -111,6 +111,29 @@ int main(void)
         for(size_t j=0;j<4;++j)CHECK(mems_manager_peta_next_token(text,sizeof(text)-1,range,&cursor,',',true,&token)&&token.length==sizes[j]);
         CHECK(cursor==SIZE_MAX&&!mems_manager_peta_next_token(text,sizeof(text)-1,range,&cursor,',',true,&token));
     }
+    {
+        /* A unit with many comma-separated elements still fits its actual
+         * 512-byte output field. Both XF1 scalar paths must retain it. */
+        char unit[513],doc[1024];
+        for(unsigned section=0;section<2u;++section)
+        for(unsigned length=1;length<=512u;++length){
+            for(unsigned k=0;k<length;++k)unit[k]=(k%2u)?',':'x';
+            unit[length]=0;
+            const int n=snprintf(doc,sizeof(doc),";* PETA transfer file\n;* %s\n%s%s\n",
+                section?"VOLATILE STORAGE":"TUNE CONSTANT INDEX",
+                section?"item 01;F8;W;DEAD;0,1,":"item 0 ;2,0,1,",unit);
+            CHECK(n>0&&(size_t)n<sizeof(doc));
+            CHECK(NEXT(doc,MEMS_FW_XF1,0,&row));
+            memset(&s,0xCD,sizeof(s));mems_peta_scalar saved=s;
+            const bool ok=mems_manager_peta_scalar_fields((const uint8_t*)doc,(size_t)n,MEMS_FW_XF1,&row,&s);
+            CHECK(ok==(length<sizeof(s.unit)));
+            if(ok)CHECK(!strcmp(s.unit,unit)&&!strcmp(s.symbol,"item"));
+            else CHECK(!memcmp(&s,&saved,sizeof(s)));
+        }
+        const char invalid[]=";* PETA transfer file\n;* TUNE CONSTANT INDEX\nitem 0 ;2,0,1,(a,b\n";
+        CHECK(NEXT(invalid,MEMS_FW_XF1,0,&row));
+        CHECK(!mems_manager_peta_scalar_fields((const uint8_t*)invalid,sizeof(invalid)-1,MEMS_FW_XF1,&row,&s));
+    }
     printf("PETA_TABLES %u/%u\n",checks-failures,checks);
     return failures?1:0;
 }

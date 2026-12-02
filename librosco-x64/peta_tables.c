@@ -19,6 +19,23 @@ static bool split(view v,uint8_t delimiter,view* fields,size_t cap,size_t* count
     if(depth||n==cap)return false;
     fields[n++]=trim((view){v.p+start,v.n-start});*count=n;return true;
 }
+/* XF1 scalar units own the complete remaining suffix, not a bounded
+ * array of comma tokens. Validate nesting throughout, but split only the
+ * required leading fields. The fixed output field's byte size is the
+ * only storage bound on the resulting unit. */
+static bool split_scalar_prefix(view v,view* fields,size_t leading,view* unit)
+{
+    size_t n=0,start=0,depth=0;
+    for(size_t i=0;i<v.n;++i){
+        if(v.p[i]=='('){++depth;}
+        else if(v.p[i]==')'){if(!depth)return false;--depth;}
+        else if(v.p[i]==','&&!depth&&n<leading){
+            fields[n++]=trim((view){v.p+start,i-start});start=i+1u;
+        }
+    }
+    if(depth||n!=leading)return false;
+    *unit=trim((view){v.p+start,v.n-start});return true;
+}
 static bool first_split(view v,uint8_t c,view* a,view* b)
 {for(size_t i=0;i<v.n;++i)if(v.p[i]==c){*a=trim((view){v.p,i});*b=trim((view){v.p+i+1,v.n-i-1});return true;}return false;}
 static bool last_word(view v,view* name,view* location)
@@ -171,21 +188,22 @@ bool mems_manager_peta_scalar_fields(const uint8_t* data,size_t length,uint32_t 
         if(!first_split(v,';',&a,&b)||!last_word(a,&name,&loc)||
            !copy(r.symbol,sizeof(r.symbol),name))return false;
         if(row->section==MEMS_PETA_VOLATILE){
-            view second,type,aux,rest;
+            view second,type,aux,rest,unit;
             if(!first_split(b,';',&second,&rest)||!first_split(rest,';',&type,&b)||
                !first_split(b,';',&aux,&rest)||loc.n+second.n+1>=sizeof(r.location))return false;
             memcpy(r.location,loc.p,loc.n);r.location[loc.n]=';';
             memcpy(r.location+loc.n+1,second.p,second.n);
             if(!copy(r.type,sizeof(r.type),type)||!copy(r.auxiliary,sizeof(r.auxiliary),aux)||
-               !split(rest,',',t,16,&n,true)||n<3)return false;
+               !split_scalar_prefix(rest,t,2u,&unit))return false;
             if(!copy(r.offset,sizeof(r.offset),t[0])||!copy(r.scale,sizeof(r.scale),t[1]))return false;
             /* Preserve everything after second comma, including extra unit tokens. */
-            if(!copy(r.unit,sizeof(r.unit),(view){t[2].p,(size_t)(rest.p+rest.n-t[2].p)}))return false;
+            if(!copy(r.unit,sizeof(r.unit),unit))return false;
         }else{
-            if(!copy(r.location,sizeof(r.location),loc)||!split(b,',',t,16,&n,true)||n<4||
+            view unit;
+            if(!copy(r.location,sizeof(r.location),loc)||!split_scalar_prefix(b,t,3u,&unit)||
                !copy(r.type,sizeof(r.type),t[0])||!copy(r.offset,sizeof(r.offset),t[1])||
                !copy(r.scale,sizeof(r.scale),t[2])||
-               !copy(r.unit,sizeof(r.unit),(view){t[3].p,(size_t)(b.p+b.n-t[3].p)}))return false;
+               !copy(r.unit,sizeof(r.unit),unit))return false;
         }
     }
     if(!r.symbol[0]||!r.location[0]||!r.type[0]||!r.offset[0]||!r.scale[0])return false;

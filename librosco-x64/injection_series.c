@@ -40,13 +40,17 @@ static mems_diagnostic_result acquire_series_impl(
                 have_previous,previous,&sample,cancel,user);
             if(status!=MEMS_DIAG_OK)break;
         }
-        if(!on_sample_ex&&!on_evidence&&series_cancelled(cancel,user)){status=MEMS_DIAG_CANCELLED;break;}
+        /* Acquisition already succeeded and restored normal mode. Even a
+         * transient cancellation must not erase the completed sample or
+         * permit a further acquisition. Preserve the observed stop across
+         * the callback, for all three interfaces. */
+        const bool stop_after_sample=series_cancelled(cancel,user);
         have_previous=p.incremental&&sample.state_received&&sample.state_raw<=255u;
         previous=have_previous?(uint8_t)sample.state_raw:0;
         const uint64_t tick=GetTickCount64();
         const bool keep=on_evidence?on_evidence(user,count,tick,&evidence,status):on_sample_ex?on_sample_ex(user,count,tick,&sample,rpm_present):on_sample(user,count,tick,&sample);
         ++count;
-        if(!keep||series_cancelled(cancel,user)){status=MEMS_DIAG_CANCELLED;break;}
+        if(stop_after_sample||!keep||series_cancelled(cancel,user)){status=MEMS_DIAG_CANCELLED;break;}
         if(count==samples)break;
         const uint64_t began=GetTickCount64();
         while(GetTickCount64()-began<pause_ms){

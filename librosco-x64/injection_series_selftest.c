@@ -6,13 +6,19 @@ static unsigned checks,failures;
 static struct {
     uint32_t calls,callbacks,pause,fail_at,stop_at,cancel_at,cancel_call;
     uint64_t clock,last_tick;
-    bool kline,echo,incremental;
+    bool kline,echo,incremental,pulse_cancel,pulse_seen;
     mems_diagnostic_result fault;
     mems_injection_profile* external;
 } g;
 static uint64_t fake_clock(void){return g.clock;}
 static void fake_sleep(uint32_t n){CHECK(n>0&&n<=10);g.clock+=n;}
-static bool fake_cancel(void* user){CHECK(user==&g);return (g.cancel_at&&g.clock>=g.cancel_at)||(g.cancel_call&&g.calls>=g.cancel_call);}
+static bool fake_cancel(void* user){
+    CHECK(user==&g);
+    const bool stop=(g.cancel_at&&g.clock>=g.cancel_at)||(g.cancel_call&&g.calls>=g.cancel_call);
+    if(!g.pulse_cancel)return stop;
+    if(stop&&!g.pulse_seen){g.pulse_seen=true;return true;}
+    return false;
+}
 static bool receive(void* user,uint32_t index,uint64_t tick,const mems_injection_acquired* sample){
     CHECK(user==&g&&index==g.callbacks&&sample&&sample->rpm_before==1000u&&sample->base_raw==index);
     CHECK(tick==g.clock&&(!index||tick==g.last_tick+17u+g.pause));
@@ -80,7 +86,7 @@ int main(void){
     }
     for(unsigned stop=1;stop<=10;++stop){
         reset(true);g.stop_at=stop;CHECK(mems_manager_injection_acquire_series(&info,false,false,&p,10,0,receive,fake_cancel,&g,&n)==MEMS_DIAG_CANCELLED);CHECK(n==stop&&g.calls==stop);
-        reset(true);g.cancel_call=stop;CHECK(mems_manager_injection_acquire_series(&info,false,false,&p,10,0,receive,fake_cancel,&g,&n)==MEMS_DIAG_CANCELLED);CHECK(n==stop-1&&g.calls==stop);
+        reset(true);g.cancel_call=stop;CHECK(mems_manager_injection_acquire_series(&info,false,false,&p,10,0,receive,fake_cancel,&g,&n)==MEMS_DIAG_CANCELLED);CHECK(n==stop&&g.callbacks==stop&&g.calls==stop);
     }
     for(unsigned t=18;t<=117;++t){
         reset(true);g.pause=100;g.cancel_at=t;CHECK(mems_manager_injection_acquire_series(&info,false,false,&p,10,100,receive,fake_cancel,&g,&n)==MEMS_DIAG_CANCELLED);CHECK(n==1&&g.calls==1&&g.clock>=t&&g.clock<=t+9);
@@ -105,5 +111,19 @@ int main(void){
     CHECK(n==3&&g.callbacks==3&&g.calls==3);
     reset(false);g.cancel_call=1;
     CHECK(mems_manager_injection_acquire_series_evidence(&info,false,false,&p,10,0,receive_evidence,fake_cancel,&g,&n)==MEMS_DIAG_CANCELLED&&n==1);
+    /* A cancellation pulse after a successful acquisition must be
+     * remembered even when the callback subsequently returns true. */
+    for(unsigned transport=0;transport<3u;++transport)
+    for(unsigned api=0;api<3u;++api)
+    for(unsigned stop=1;stop<=3u;++stop){
+        reset(true);g.kline=transport!=0;g.echo=transport==2;
+        g.pulse_cancel=true;g.cancel_call=stop;
+        p.base_address=0x200;p.incremental=1;n=999;
+        const mems_diagnostic_result r=api==0?
+            mems_manager_injection_acquire_series(&info,g.kline,g.echo,&p,5,0,receive,fake_cancel,&g,&n):
+            api==1?mems_manager_injection_acquire_series_ex(&info,g.kline,g.echo,&p,5,0,receive_ex,fake_cancel,&g,&n):
+            mems_manager_injection_acquire_series_evidence(&info,g.kline,g.echo,&p,5,0,receive_evidence,fake_cancel,&g,&n);
+        CHECK(r==MEMS_DIAG_CANCELLED&&g.pulse_seen&&n==stop&&g.callbacks==stop&&g.calls==stop);
+    }
     printf("INJECTION_SERIES %u/%u\n",checks-failures,checks);return failures?1:0;
 }

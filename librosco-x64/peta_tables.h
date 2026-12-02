@@ -57,8 +57,11 @@ typedef struct mems_peta_scalar {
 } mems_peta_scalar;
 /* Extract textual tokens exactly (outer spaces trimmed). XF1 volatile
  * location retains both semicolon-separated address components; auxiliary
- * retains the next token, e.g. DEAD. XF3 units may contain parenthesized
- * comma-separated enumerations. No numeric conversions or guesses. */
+ * retains the next token, e.g. DEAD. XF1 units retain the entire suffix
+ * after the required leading fields, regardless of comma count, subject
+ * to the output's byte capacity and balanced parentheses. XF3 units may
+ * contain parenthesized comma-separated enumerations. No numeric conversions
+ * or guesses. */
 ROSCO_API bool mems_manager_peta_scalar_fields(const uint8_t* data,size_t length,
     uint32_t format,const mems_peta_record* row,mems_peta_scalar* out);
 #define MEMS_PETA_MAP_MAX_FIELDS 24u
