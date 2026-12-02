@@ -592,7 +592,7 @@ bool mems_manager_auto_read_measurement(mems_manager_auto_session *s,uint8_t id,
     /* Receive into a full-size private buffer. The caller only needs room
      * for the actual reply, not the theoretical maximum. */
     const bool short_output=ok&&!invalid_payload&&n>capacity;
-    bool published=finish_operation(s,ok&&!invalid_payload&&!short_output,!invalid_payload&&!short_output,start);
+    bool published=finish_operation(s,ok&&!invalid_payload&&!short_output,true,start);
     if(!published&&s->last.status!=MEMS_MANAGER_TRANSPORT_CANCELLED){
         if(invalid_payload)s->last.status=MEMS_MANAGER_TRANSPORT_NATIVE_FAILURE;
         else if(short_output)s->last.status=MEMS_MANAGER_TRANSPORT_INVALID;
@@ -615,7 +615,7 @@ bool mems_manager_auto_read_faults(mems_manager_auto_session *s,uint8_t *raw,siz
     /* Receive into a full-size private buffer. The caller only needs room
      * for the actual reply, not the theoretical maximum. */
     const bool short_output=ok&&!invalid_payload&&n>capacity;
-    bool published=finish_operation(s,ok&&!invalid_payload&&!short_output,!invalid_payload&&!short_output,start);
+    bool published=finish_operation(s,ok&&!invalid_payload&&!short_output,true,start);
     if(!published&&s->last.status!=MEMS_MANAGER_TRANSPORT_CANCELLED){
         if(invalid_payload)s->last.status=MEMS_MANAGER_TRANSPORT_NATIVE_FAILURE;
         else if(short_output)s->last.status=MEMS_MANAGER_TRANSPORT_INVALID;

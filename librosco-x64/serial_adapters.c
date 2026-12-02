@@ -260,24 +260,37 @@ static bool enumerate_setup(adapter_list *l,bool *success)
     }
     SetupDiDestroyDeviceInfoList(set);return true;
 }
-/* QueryDosDevice returns a bounded MULTI_SZ. Validate every entry before
- * adding any aliases, so a truncated final string cannot expose memory
- * beyond the buffer or leave a misleading partial DOS snapshot. */
-static bool valid_dos_names(const wchar_t *buf,size_t count)
+/* Validate the bounded MULTI_SZ and separately return the complete
+ * prefix. An incomplete final name cannot erase independently terminated
+ * names. Never interpret bytes after the first empty terminator. */
+static bool dos_names_prefix(const wchar_t *buf,size_t count,size_t* prefix)
 {
-    if(!buf||!count)return false;
     size_t at=0;
+    *prefix=0;
+    if(!buf||!count)return false;
     while(at<count){
         const wchar_t *end=wmemchr(buf+at,L'\0',count-at);
         if(!end)return false;
         if(end==buf+at){
-            /* A terminator may be followed by NUL padding, not another name. */
             for(size_t i=at+1;i<count;++i)if(buf[i])return false;
             return true;
         }
         at=(size_t)(end-buf)+1;
+        *prefix=at;
     }
-    /* Accept a count ending exactly on the last string terminator. */
+    return true;
+}
+static bool absorb_dos_names(adapter_list* l,const wchar_t* buf,size_t count,bool* complete)
+{
+    size_t prefix=0;
+    *complete=dos_names_prefix(buf,count,&prefix);
+    for(size_t at=0;at<prefix;){
+        /* dos_names_prefix proved a terminator inside this range. */
+        const wchar_t* p=buf+at;
+        char port[16];mems_manager_serial_adapter a;
+        if(normalize_wide_port(p,port)&&make_adapter(port,true,&a)&&!append(l,&a))return false;
+        at+=wcslen(p)+1u;
+    }
     return true;
 }
 /* QueryDosDevice takes a DWORD count of wchar_t. Grow only up to the
@@ -306,13 +319,9 @@ static bool enumerate_dos(adapter_list *l,bool *success)
         if(!grow_dos_capacity(capacity,&next)){free(buf);return false;}
         capacity=next;
     }
-    if(got>capacity||!valid_dos_names(buf,got)){free(buf);return true;}
-    for(const wchar_t *p=buf;p<buf+got&&*p;p+=wcslen(p)+1){
-        char port[16];mems_manager_serial_adapter a;
-        if(!normalize_wide_port(p,port))continue;
-        if(make_adapter(port,true,&a)&&!append(l,&a)){free(buf);return false;}
-    }
-    free(buf);*success=true;return true;
+    if(got>capacity){free(buf);return true;}
+    const bool ok=absorb_dos_names(l,buf,got,success);
+    free(buf);return ok;
 }
 static int port_compare(const void *p,const void *q)
 {

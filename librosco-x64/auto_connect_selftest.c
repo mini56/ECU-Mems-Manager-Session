@@ -385,7 +385,7 @@ int main(void){
             CHECK(n==987&&short_buffer[0]==0xAA&&short_buffer[3]==0xAA&&metrics.id==0xEE);
             mems_manager_raw_reply retained;
             CHECK(mems_manager_auto_get_last_raw_reply(s,&retained)&&retained.family==20&&retained.length==4&&retained.service==0x21&&retained.id==9&&retained.bytes[3]==2&&retained.operation_status==MEMS_MANAGER_TRANSPORT_INVALID);
-            CHECK(mems_manager_get_transport_error(s,&error)&&error.status==MEMS_MANAGER_TRANSPORT_INVALID&&!error.has_native_status&&error.has_timing);
+            CHECK(mems_manager_get_transport_error(s,&error)&&error.status==MEMS_MANAGER_TRANSPORT_INVALID&&error.has_native_status&&error.native_status==MEMS_MANAGER_2J_OK&&error.has_timing);
             CHECK(!mems_manager_auto_read_faults(s,short_buffer,3,&n));
             CHECK(n==987&&short_buffer[0]==0xAA&&short_buffer[3]==0xAA);
             CHECK(mems_manager_get_transport_error(s,&error)&&error.status==MEMS_MANAGER_TRANSPORT_INVALID);
@@ -393,7 +393,7 @@ int main(void){
         }
         bad_measurement=true;n=987;raw[0]=0xAA;
         CHECK(!mems_manager_auto_read_measurement(s,9,raw,sizeof(raw),&n,&metrics)&&n==987&&raw[0]==0xAA);
-        CHECK(mems_manager_get_transport_error(s,&error)&&error.status==MEMS_MANAGER_TRANSPORT_NATIVE_FAILURE&&!error.has_native_status&&error.has_timing);
+        CHECK(mems_manager_get_transport_error(s,&error)&&error.status==MEMS_MANAGER_TRANSPORT_NATIVE_FAILURE&&error.has_native_status&&error.native_status==MEMS_MANAGER_2J_OK&&error.has_timing);
         bad_measurement=false;
         mems_manager_raw_reply retained;
         CHECK(!mems_manager_auto_get_last_raw_reply(s,&retained));
@@ -627,7 +627,7 @@ int main(void){
             fail_read=true;CHECK(!mems_manager_auto_read_measurement(s,9,raw,sizeof(raw),&n,NULL));fail_read=false;
             CHECK(mems_manager_auto_get_read_observation(s,0x21,9,&o)&&o.attempts==2&&o.positive==1&&o.negative==1&&o.negative_code==0x31&&!o.last_payload_length);
             CHECK(!mems_manager_auto_read_measurement(s,9,raw,2,&n,NULL));
-            CHECK(mems_manager_auto_get_read_observation(s,0x21,9,&o)&&o.attempts==3&&o.positive==2&&o.last_status==MEMS_MANAGER_TRANSPORT_INVALID&&o.last_payload_length==4);
+            CHECK(mems_manager_auto_get_read_observation(s,0x21,9,&o)&&o.attempts==3&&o.positive==2&&o.last_status==MEMS_MANAGER_TRANSPORT_INVALID&&o.last_payload_length==4&&o.has_native_status&&o.last_native_status==0);
             CHECK(!mems_manager_auto_read_measurement(s,9,raw,1,&n,NULL));
             CHECK(mems_manager_auto_get_read_observation(s,0x21,9,&o)&&o.attempts==3);
             cancel_in_read=true;CHECK(!mems_manager_auto_read_measurement(s,9,raw,sizeof(raw),&n,NULL));cancel_in_read=false;
@@ -636,6 +636,15 @@ int main(void){
             CHECK(mems_manager_auto_get_read_observation(s,0x21,9,&o)&&o.attempts==5&&o.other==1);
             CHECK(mems_manager_auto_read_faults(s,raw,sizeof(raw),&n));
             CHECK(mems_manager_auto_get_read_observation(s,family==20?0x21:0x18,family==20?0x19:0,&o)&&o.positive==(family==20?2u:1u));
+            /* The native result is independent of the output capacity.
+             * Exercise both dedicated fault-read protocols. */
+            size_t prior_length=n;
+            uint8_t prior_byte=raw[0];
+            CHECK(!mems_manager_auto_read_faults(s,raw,family==20?2u:1u,&n));
+            CHECK(n==prior_length&&raw[0]==prior_byte);
+            CHECK(mems_manager_auto_get_read_observation(s,family==20?0x21:0x18,family==20?0x19:0,&o)&&
+                  o.has_native_status&&o.last_native_status==0&&o.last_status==MEMS_MANAGER_TRANSPORT_INVALID&&
+                  o.last_payload_length==(family==20?4u:2u));
             CHECK(!mems_manager_auto_get_read_observation(s,0x80,0,&o));
             mems_manager_disconnect_auto(s);s=NULL;active=NULL;
         }

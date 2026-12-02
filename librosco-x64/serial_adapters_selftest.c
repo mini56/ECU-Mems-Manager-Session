@@ -21,19 +21,34 @@ int main(void)
         const wchar_t valid[]={L'C',L'O',L'M',L'2',0,L'C',L'O',L'M',L'3',0,0};
         const wchar_t bad[]={L'C',L'O',L'M',L'2',0,L'C',L'O',L'M',L'3'};
         const wchar_t empty[]={0};
-        CHECK(valid_dos_names(valid,sizeof(valid)/sizeof(valid[0])));
-        CHECK(valid_dos_names(valid,10));
-        CHECK(!valid_dos_names(bad,sizeof(bad)/sizeof(bad[0])));
-        CHECK(!valid_dos_names(valid,4));
-        CHECK(valid_dos_names(empty,1));
+        size_t prefix=0;
+        CHECK(dos_names_prefix(valid,sizeof(valid)/sizeof(valid[0]),&prefix)&&prefix==10);
+        CHECK(dos_names_prefix(valid,10,&prefix)&&prefix==10);
+        CHECK(!dos_names_prefix(bad,sizeof(bad)/sizeof(bad[0]),&prefix)&&prefix==5);
+        CHECK(!dos_names_prefix(valid,4,&prefix)&&prefix==0);
+        CHECK(dos_names_prefix(empty,1,&prefix)&&prefix==0);
         const wchar_t premature[]={L'C',L'O',L'M',L'2',0,0,L'C',L'O',L'M',L'3',0};
         const wchar_t padded[]={L'C',L'O',L'M',L'2',0,0,0};
         const wchar_t invalid_empty[]={0,L'C',L'O',L'M',L'2',0};
-        CHECK(!valid_dos_names(premature,sizeof(premature)/sizeof(premature[0])));
-        CHECK(valid_dos_names(padded,sizeof(padded)/sizeof(padded[0])));
-        CHECK(!valid_dos_names(invalid_empty,sizeof(invalid_empty)/sizeof(invalid_empty[0])));
+        CHECK(!dos_names_prefix(premature,sizeof(premature)/sizeof(premature[0]),&prefix)&&prefix==5);
+        CHECK(dos_names_prefix(padded,sizeof(padded)/sizeof(padded[0]),&prefix)&&prefix==5);
+        CHECK(!dos_names_prefix(invalid_empty,sizeof(invalid_empty)/sizeof(invalid_empty[0]),&prefix)&&prefix==0);
 
-        CHECK(!valid_dos_names(NULL,1)&&!valid_dos_names(valid,0));
+        CHECK(!dos_names_prefix(NULL,1,&prefix)&&!dos_names_prefix(valid,0,&prefix));
+        for(size_t n=1;n<=sizeof(valid)/sizeof(valid[0]);++n){
+            adapter_list partial={0};bool complete=false;
+            CHECK(absorb_dos_names(&partial,valid,n,&complete));
+            CHECK(partial.count==(n>=10?2u:n>=5?1u:0u));
+            CHECK(complete==(n==5||n>=10));
+            if(partial.count)CHECK(!strcmp(partial.items[0].port,"COM2")&&partial.items[0].detected_by_system);
+            if(partial.count==2)CHECK(!strcmp(partial.items[1].port,"COM3"));
+            free(partial.items);
+        }
+        adapter_list partial={0};bool complete=true;
+        CHECK(absorb_dos_names(&partial,premature,sizeof(premature)/sizeof(premature[0]),&complete)&&!complete);
+        CHECK(partial.count==1&&!strcmp(partial.items[0].port,"COM2"));
+        CHECK(finish_snapshot(&partial,NULL,false,false)&&partial.count==1);
+        free(partial.items);
     }
     {
         wchar_t bad_surrogate[]={L'C',L'O',L'M',L'3',0xd800,0};

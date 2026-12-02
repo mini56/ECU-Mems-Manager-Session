@@ -30,8 +30,9 @@ ROSCO_API mems_manager_adapter_family mems_manager_detect_adapter_family(
     const char *manufacturer,const char *description,bool *prefer_kline);
 /* Snapshot ordered preferred port first, then ascending COM number.
  * A syntactically valid saved port absent from Windows is a manual fallback.
- * Independently valid devices already returned by SetupAPI survive a later
- * enumeration error. If both enumerators fail without any valid entries,
+ * Independently valid devices already returned by SetupAPI or complete
+ * DOS names preceding a malformed suffix survive a later enumeration error.
+ * If both enumerators fail without any valid entries,
  * only a syntactically valid explicitly saved port is returned as fallback.
  * A successful list is not proof of exhaustive OS enumeration; allocation
  * failures remain errors.
