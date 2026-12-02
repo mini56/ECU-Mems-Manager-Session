@@ -4,7 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 static unsigned char rx[70000],tx[70000];
-static size_t rn,rp,tn;
+static size_t rn,rp,tn,readLimit;
 static unsigned depth,closed,opens;
 static DWORD nextWait;
 static BOOL initialOwner;
@@ -13,11 +13,11 @@ static COMMTIMEOUTS timeouts;
 static int port,mutex;
 #define CHECK(x) do {if(!(x)){fprintf(stderr,"FAIL line %d: %s\n",__LINE__,#x);return 1;}}while(0)
 #define PASS(id) puts("DLL_FIXED " id)
-static void reset(void){rn=rp=tn=0;depth=closed=opens=0;nextWait=WAIT_OBJECT_0;initialOwner=0;memset(&state,0,sizeof(state));memset(&timeouts,0,sizeof(timeouts));}
+static void reset(void){rn=rp=tn=readLimit=0;depth=closed=opens=0;nextWait=WAIT_OBJECT_0;initialOwner=0;memset(&state,0,sizeof(state));memset(&timeouts,0,sizeof(timeouts));}
 static void put(unsigned v){rx[rn++]=(unsigned char)v;}
 static void packet(unsigned c,unsigned announced,unsigned count){put(c);put(announced);for(unsigned i=1;i<count;++i)put(i);}
 static void reply(unsigned c,unsigned value){put(c);put(value);}
-BOOL ReadFile(HANDLE h,void *out,DWORD n,DWORD *got,void *o){(void)o;if(h!=&port){*got=0;return FALSE;}size_t k=rn-rp;if(k>n)k=n;memcpy(out,rx+rp,k);rp+=k;*got=k;return TRUE;}
+BOOL ReadFile(HANDLE h,void *out,DWORD n,DWORD *got,void *o){(void)o;if(h!=&port){*got=0;return FALSE;}size_t k=rn-rp;if(k>n)k=n;if(readLimit&&k>readLimit)k=readLimit;memcpy(out,rx+rp,k);rp+=k;*got=k;return TRUE;}
 BOOL WriteFile(HANDLE h,const void *in,DWORD n,DWORD *got,void *o){(void)o;if(h!=&port||tn+n>sizeof(tx)){*got=0;return FALSE;}memcpy(tx+tn,in,n);tn+=n;*got=n;return TRUE;}
 HANDLE CreateMutexA(void*a,BOOL owner,const char*b){(void)a;(void)b;initialOwner=owner;depth=owner?1:0;return &mutex;}
 DWORD WaitForSingleObject(HANDLE h,DWORD ms){(void)ms;if(h!=&mutex)return 0xffffffffUL;if(nextWait==WAIT_OBJECT_0||nextWait==WAIT_ABANDONED)++depth;return nextWait;}
@@ -43,6 +43,60 @@ int main(void){
  reset();mems_info fresh={0};mems_init(&fresh);CHECK(!initialOwner&&depth==0);CHECK(mems_connect(&fresh,"mock")&&depth==0);PASS("D09");
  reset();fresh.sd=INVALID_HANDLE_VALUE;fresh.mutex=&mutex;state.fNull=1;state.fErrorChar=1;state.fAbortOnError=1;state.fDsrSensitivity=1;CHECK(mems_openserial(&fresh,"mock")&&!state.fNull&&!state.fErrorChar&&!state.fAbortOnError&&!state.fDsrSensitivity);CHECK(timeouts.WriteTotalTimeoutConstant>0&&timeouts.WriteTotalTimeoutMultiplier>0);PASS("D10");
  reset();packet(0x80,14,14);CHECK(!mems_read_kline19(&s,&d,false)&&rn==rp);PASS("D11");
+ /* Exercise the real transport entry point with every pair of nonzero
+  * announced lengths, on ROSCO and both K-Line echo modes. */
+ for(unsigned mode=0;mode<3;++mode){
+   const bool kline=mode!=0, local=mode==2;
+   for(unsigned na=1;na<=255;++na){
+     for(unsigned nb=1;nb<=255;++nb){
+       reset();
+       if(local)put(0x80);
+       packet(0x80,na,na);
+       if(local)put(0x7d);
+       packet(0x7d,nb,nb);
+       memset(&raw,0xa5,sizeof(raw));
+       CHECK(mems_read_frames(&s,kline,local,&raw));
+       CHECK(raw.frame80[0]==na&&raw.frame7d[0]==nb);
+       CHECK(rn==rp&&tn==2&&tx[0]==0x80&&tx[1]==0x7d&&depth==0);
+       for(unsigned i=1;i<255;++i){
+         CHECK(raw.frame80[i]==(i<na?i:0));
+         CHECK(raw.frame7d[i]==(i<nb?i:0));
+       }
+     }
+   }
+   reset();readLimit=1;
+   if(local)put(0x80);
+   packet(0x80,255,255);
+   if(local)put(0x7d);
+   packet(0x7d,255,255);
+   CHECK(mems_read_frames(&s,kline,local,&raw)&&raw.frame80[254]==254&&raw.frame7d[254]==254&&rn==rp&&depth==0);
+   /* Failure must leave the caller's raw buffer unchanged. */
+   for(unsigned bad=0;bad<6;++bad){
+     mems_raw_frames previous;
+     reset();memset(&raw,0xa5,sizeof(raw));previous=raw;
+     if(local)put(0x80);
+     if(bad==0){put(0x80);put(0);}
+     else if(bad==1){packet(0x80,5,4);}
+     else if(bad==2){put(0x81);}
+     else {
+       packet(0x80,1,1);
+       if(local)put(0x7d);
+       if(bad==3){put(0x7d);put(0);}
+       else if(bad==4){packet(0x7d,5,4);}
+       else {put(0x7c);}
+     }
+     CHECK(!mems_read_frames(&s,kline,local,&raw)&&!memcmp(&raw,&previous,sizeof(raw))&&depth==0);
+     CHECK(tn==(bad<3?1:2));
+   }
+ }
+ puts("RAW_TRANSPORT_ALL_195075_LENGTH_PAIRS_AND_INTEGRITY_CASES_OK");
+ reset();packet(0x80,1,1);packet(0x7d,1,1);
+ CHECK(mems_read_raw(&s,&a,&b)&&a.bytes_in_frame==1&&b.bytes_in_frame==1&&rn==rp);
+ reset();packet(0x80,1,1);packet(0x7d,1,1);
+ memset(&d,0xa5,sizeof(d));old=d;
+ CHECK(!mems_read(&s,&d)&&!memcmp(&d,&old,sizeof(d))&&rn==rp);
+ reset();packet(0x80,1,1);packet(0x7d,1,1);
+ CHECK(!mems_read_kline19(&s,&d,false)&&!memcmp(&d,&old,sizeof(d))&&rn==rp);
  reset();reply(0xfb,10);reply(0xfd,12);reply(0xfd,13);CHECK(!mems_move_iac(&s,11)&&tn==2&&depth==0);PASS("D12_LEGACY");
  reset();reply(0xfb,10);reply(0xfd,12);reply(0xfd,13);CHECK(!mems_move_iac_kline19(&s,11,false)&&tn==2&&depth==0);PASS("D12_KLINE");
  reset();reply(0xfb,10);reply(0xfd,11);reply(0xfd,12);CHECK(mems_move_iac(&s,12)&&tn==3&&depth==0);PASS("CONTROL_IAC_OPEN");

@@ -40,7 +40,9 @@ if len(exports) != len(expected_exports) or set(exports) != set(expected_exports
 
 required_protocol_guards = [
     "mems_read_serial(info, output + 1, (uint16_t)(n - 1))",
-    "return n >= minimum_length;",
+    "return n != 0;",
+    "mems_packet(info, MEMS_ReqData80, kline, local_echo, frames.frame80)",
+    "mems_packet(info, MEMS_ReqData7D, kline, local_echo, frames.frame7d)",
     "source80->bytes_in_frame < sizeof(*source80)",
     "source7d->bytes_in_frame < sizeof(*source7d)",
     "return send_command_with_one_byte_reply(info, MEMS_ClearFaults);",
@@ -51,6 +53,9 @@ required_protocol_guards = [
 for guard in required_protocol_guards:
     if guard not in protocol:
         raise SystemExit(f"FAIL protocol guard missing: {guard}")
+
+if "minimum_length" in protocol:
+    raise SystemExit("FAIL arbitrary minimum reintroduced into raw transport")
 
 required_commands = {
     "MEMS_ReqData7D": "0x7D",
@@ -73,7 +78,7 @@ for name, value in required_commands.items():
         raise SystemExit(f"FAIL historical command changed/missing: {name}={value}")
 
 print("OK: 54 unique exports, ordinals 1-27 preserved")
-print("OK: full 0x80 and 0x7D frame-length guards present")
+print("OK: raw packets accept announced lengths 1-255; full decoder guards retained")
 print("OK: truncated 0x7D frame is rejected")
 print("OK: clear/reset/heartbeat return real command result")
 print("OK: historical command constants preserved")

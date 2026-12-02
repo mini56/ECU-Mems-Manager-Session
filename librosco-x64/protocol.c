@@ -222,7 +222,7 @@ bool mems_init_link_kline19(mems_info* info, uint8_t* ecu_id, bool local_echo)
  * Consume the actual announced length, never a hard-coded 28/32-byte read.
  * Keep original frame structures zero-initialized for optional tail fields. */
 static bool mems_packet(mems_info* info, uint8_t command, bool kline,
-                        bool local_echo, uint8_t output[255], uint8_t minimum_length)
+                        bool local_echo, uint8_t output[255])
 {
     uint8_t n = 0;
     if (!(kline ? mems19_send(info, command, local_echo) : mems_send_command(info, command)) ||
@@ -230,10 +230,10 @@ static bool mems_packet(mems_info* info, uint8_t command, bool kline,
         return false;
     memset(output, 0, 255);
     output[0] = n;
-    /* Drain the announced body even if the minimum is not met. */
+    /* A nonzero announced length is the only packet-size requirement. */
     if (n > 1 && mems_read_serial(info, output + 1, (uint16_t)(n - 1)) != (int16_t)(n - 1))
         return false;
-    return n >= minimum_length;
+    return n != 0;
 }
 
 bool mems_read_frames(mems_info* info, bool kline, bool local_echo, mems_raw_frames* output)
@@ -242,8 +242,8 @@ bool mems_read_frames(mems_info* info, bool kline, bool local_echo, mems_raw_fra
     bool ok;
     if (!info || !output || (!kline && local_echo) || !mems_lock(info))
         return false;
-    ok = mems_packet(info, MEMS_ReqData80, kline, local_echo, frames.frame80, 15) &&
-         mems_packet(info, MEMS_ReqData7D, kline, local_echo, frames.frame7d, 14);
+    ok = mems_packet(info, MEMS_ReqData80, kline, local_echo, frames.frame80) &&
+         mems_packet(info, MEMS_ReqData7D, kline, local_echo, frames.frame7d);
     if (ok) *output = frames;
     mems_unlock(info);
     return ok;
