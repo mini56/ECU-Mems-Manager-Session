@@ -621,7 +621,8 @@ QString IaMemsService::naAnswer(const QString &question) const
     const auto *actual=m_naEvidence.identifiedProfile();
     const auto *requested=IaMemsNa::requestedProfile(question);
     if(!actual){
-        const QString ordinary=dtc>=0?ordinaryDtcAnswer(question,dtc):ordinaryCorrectionAnswer(question);
+        const QString ordinary=dtc>=0&&!IaMemsNa::historyRequested(question)?
+            ordinaryDtcAnswer(question,dtc):ordinaryCorrectionAnswer(question);
         if(!ordinary.isEmpty())return ordinary;
     }
     if(!IaMemsConversationRouting::liveGenerationCompatible(question,{QStringLiteral("1.6")}))return QString();
@@ -631,9 +632,9 @@ QString IaMemsService::naAnswer(const QString &question) const
         return QString();
     }
     const qint64 age=m_naHistory.isEmpty()? -1:QDateTime::currentMSecsSinceEpoch()-m_naHistory.constLast().timestampMs;
-    const bool fresh=age>=0&&age<=3000;
+    const bool fresh=!m_injectionActive&&age>=0&&age<=3000;
     const QString t=IaResponseLogic::normalize(question);
-    if(dtc>=0){
+    if(dtc>=0&&!IaMemsNa::historyRequested(question)){
         if(fresh){
             const auto key=dtc<6?QStringLiteral("na_dtc%1_raw").arg(dtc):QStringLiteral("na_7d10_raw");
             const auto &values=m_naHistory.constLast().values;
@@ -792,7 +793,7 @@ QString IaMemsService::structuredAnswer(const QString &question) const
             IaResponseLogic::availabilityPrefix(m_connected&&!m_injectionActive&&MemsStructuredSample::fresh(ms,now),packetStamp);
     }
     const bool dtcRequest=structuredProtocol&&t.contains(QRegularExpression(QStringLiteral("\\bdtc\\b")));
-    if(dtcRequest&&!m_structuredReport.isEmpty())return heading+QStringLiteral("\n")+m_structuredReport;
+    if(dtcRequest&&!history&&!m_structuredReport.isEmpty())return heading+QStringLiteral("\n")+m_structuredReport;
     // Keep targeted questions about oil, air, cam, injector and other
     // existing fields on the measurement route, not documentary fallback.
     bool named=false;
@@ -840,7 +841,23 @@ QString IaMemsService::structuredAnswer(const QString &question) const
             lines<<line;
         }
     }
-    if(intent==Intent::Diagnostic&&!m_structuredReport.isEmpty()){
+    if(history){
+        // A shorter subsequent packet may omit a previously received field.
+        // Keep its historical series without manufacturing a new measurement.
+        const QStringList retained=m_structuredLastNumericReceipt.keys();
+        for(const QString &key:retained){
+            if(m_structuredValues.contains(key))continue;
+            const auto suffix=IaMemsNa::structuredHistorySuffix(m_structuredHistory,key,-1);
+            if(suffix.isEmpty())continue;
+            const qint64 ms=m_structuredLastNumericReceipt.value(key).toLongLong();
+            if(ms<=0)continue;
+            QString label=key;
+            for(const auto &field:fields)if(key==QString::fromLatin1(field.key)){label=fieldLabel(field);break;}
+            lines<<label+QStringLiteral(" — ")+IaResponseLogic::availabilityPrefix(false,
+                QDateTime::fromMSecsSinceEpoch(ms).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss")))+suffix;
+        }
+    }
+    if((intent==Intent::Diagnostic||(dtcRequest&&history))&&!m_structuredReport.isEmpty()){
         // Preserve the established diagnostic report, but do not discard
         // explicitly requested fields or historical series already assembled.
         if(!named&&!history)return heading+QStringLiteral("\n")+m_structuredReport;
@@ -1245,12 +1262,14 @@ QString IaMemsService::currentValuesAnswer() const
 
 QString IaMemsService::historyAnswer() const
 {
-    if (m_history.size() < 2)
+    if (m_history.isEmpty())
         return QStringLiteral("Je n'ai pas encore assez d'historique pour décrire une évolution.");
 
     const ExpertAnalysisResult analysis = m_engine.analyze();
     const qint64 elapsedMs = m_history.constLast().timestampMs - m_history.constFirst().timestampMs;
     QStringList lines;
+    if(m_history.size()==1)
+        lines<<QStringLiteral("Je n'ai pas encore assez d'historique pour décrire une évolution.");
     lines << QStringLiteral("Historique analysé : %1 échantillons sur environ %2 s.")
              .arg(m_history.size())
              .arg(number(elapsedMs / 1000.0, 0));
@@ -1270,6 +1289,11 @@ QString IaMemsService::historyAnswer() const
         if (!analysis.statistics.contains(key))
             continue;
         const ExpertSeriesStats stats = analysis.statistics.value(key);
+        if(stats.count==1){
+            lines<<QStringLiteral("• %1 : %2 %3").arg(QString::fromUtf8(metric.label),
+                number(stats.last,metric.decimals),QString::fromUtf8(metric.unit));
+            continue;
+        }
         lines << QStringLiteral("• %1 : moyenne %2 %3, min %4, max %5, tendance %6 %3/s")
                  .arg(QString::fromUtf8(metric.label),
                       number(stats.mean, metric.decimals),

@@ -141,6 +141,24 @@ int main(int argc,char **argv) {
     CHECK(!all.contains(I18n::text(29046)));
     CHECK(!IaMemsNa::supplementaryHistory(series,true).join(QLatin1Char('\n')).contains(I18n::text(29057)));
     CHECK(IaMemsNa::historyRequested(QStringLiteral("historique lambda MEMS 1.9")));
+    ExpertObservation extraHistory;
+    extraHistory.values.insert(QStringLiteral("rpm"),900);
+    extraHistory.values.insert(QStringLiteral("short_term_trim_pct"),0);
+    extraHistory.values.insert(QStringLiteral("short_term_trim_raw"),100);
+    extraHistory.values.insert(QStringLiteral("na_dtc2_raw"),64);
+    extraHistory.values.insert(QStringLiteral("na_dtc2_availability"),1);
+    extraHistory.values.insert(QStringLiteral("lambda_mv_raw"),160);
+    extraHistory.values.insert(QStringLiteral("intake_air_c"),20);
+    const auto fullHistory=IaMemsNa::supplementaryHistory({extraHistory}).join(QLatin1Char('\n'));
+    CHECK(fullHistory.contains(QStringLiteral("rpm : min 900")));
+    CHECK(fullHistory.contains(QStringLiteral("short_term_trim_pct : min 0")));
+    CHECK(fullHistory.contains(QStringLiteral("short_term_trim_raw : min 100")));
+    CHECK(fullHistory.contains(QStringLiteral("na_dtc2_raw : min 64")));
+    CHECK(!fullHistory.contains(QStringLiteral("na_dtc2_availability")));
+    CHECK(fullHistory.contains(QStringLiteral("intake_air_c : min 20")));
+    const auto ordinaryHistory=IaMemsNa::supplementaryHistory({extraHistory},true).join(QLatin1Char('\n'));
+    CHECK(!ordinaryHistory.contains(QStringLiteral("rpm : min 900")));
+    CHECK(ordinaryHistory.contains(I18n::text(29063).arg(I18n::text(29057))+QStringLiteral(" : min 160")));
     // Unlisted received numeric values must not disappear behind the label
     // catalogue, and raw series must retain their own statistics.
     CHECK(IaMemsNa::structuredExtraField(QStringLiteral("short_term_trim_pct"),QVariant(0.0),100));

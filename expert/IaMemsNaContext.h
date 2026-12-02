@@ -156,8 +156,8 @@ inline QStringList supplementaryHistory(const QList<ExpertObservation> &history,
     const auto append=[&](const QString &key,const QString &label,const QString &unit){
         if(seen.contains(key))return;
         seen<<key;
-        if(ordinary&&key==QStringLiteral("lambda_mv"))return; // already in ordinary history
         for(bool raw:{false,true}){
+            if(ordinary&&!raw&&key==QStringLiteral("lambda_mv"))continue; // already in ordinary history
             double lo=0,hi=0,last=0;
             int count=0;
             const QString selected=raw?key+QStringLiteral("_raw"):key;
@@ -194,6 +194,32 @@ inline QStringList supplementaryHistory(const QList<ExpertObservation> &history,
         if(unit==QStringLiteral("steps"))unit=I18n::text(29065);
         if(!unit.isEmpty())unit.prepend(QLatin1Char(' '));
         append(key,Mems16Na::Analysis::channelLabel(c),unit);
+    }
+    // Base metrics already have their own presentation in the ordinary route.
+    // Other received series must not be discarded by the label catalogue.
+    if(ordinary)for(const char *key:{"rpm","map_kpa","coolant_c","battery_v","lambda_mv",
+                                    "ignition_advance_deg","coil_time_ms"})
+        if(!seen.contains(QString::fromLatin1(key)))seen<<QString::fromLatin1(key);
+    QStringList extra;
+    for(const auto &sample:history)for(auto it=sample.values.cbegin();it!=sample.values.cend();++it){
+        const QString key=it.key();
+        if(key.startsWith(QLatin1Char('_'))||key.endsWith(QStringLiteral("_availability"))||
+           key==QStringLiteral("fault_interpretation_complete")||!std::isfinite(it.value()))continue;
+        if(seen.contains(key)||(key.endsWith(QStringLiteral("_raw"))&&seen.contains(key.chopped(4))))continue;
+        if(!extra.contains(key))extra<<key;
+    }
+    extra.sort();
+    for(const QString &key:extra){
+        double lo=0,hi=0,last=0;int count=0;
+        for(const auto &sample:history){
+            if(!sample.values.contains(key))continue;
+            const double n=sample.values.value(key);
+            if(!std::isfinite(n))continue;
+            if(!count)lo=hi=n;else {lo=qMin(lo,n);hi=qMax(hi,n);}
+            last=n;++count;
+        }
+        if(count)lines<<key+QStringLiteral(" : min %1 / max %2 / %3")
+            .arg(QString::number(lo,'g',15),QString::number(hi,'g',15),QString::number(last,'g',15));
     }
     return lines;
 }

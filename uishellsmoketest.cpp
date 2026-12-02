@@ -2071,6 +2071,8 @@ int runUiShellSmokeTest(QApplication &app)
         require(ask(QStringLiteral("DTC 2")).contains(I18n::text(29019)),QStringLiteral("live DTC2"));
         require(ask(QStringLiteral("correction temps injection")).contains(QStringLiteral("8 µs")),QStringLiteral("focused injection"));
         require(ask(QStringLiteral("historique")).contains(I18n::text(29083).arg(1)),QStringLiteral("first history sample"));
+        require(ask(QStringLiteral("historique")).contains(QStringLiteral("rpm : min 900")),QStringLiteral("NA base measurement history"));
+        require(ask(QStringLiteral("historique DTC 2")).contains(QStringLiteral("na_dtc2_raw : min 64")),QStringLiteral("NA historical DTC not current substitution"));
         // Loss of an optional capture does not invalidate a newly received
         // complete DLL structure. The very same values and DTCs must survive.
         na.discardPair();panel.updateData(&d,&na);
