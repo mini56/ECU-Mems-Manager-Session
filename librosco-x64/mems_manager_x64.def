@@ -242,3 +242,6 @@ EXPORTS
     mems_manager_rosco_read_diagnostic_wire @238
     mems_manager_mems2j_get_last_reply @239
     mems_manager_mems3_get_last_reply @240
+    mems_manager_injection_acquire_evidence @241
+    mems_manager_injection_acquire_burst_evidence @242
+    mems_manager_injection_acquire_series_evidence @243

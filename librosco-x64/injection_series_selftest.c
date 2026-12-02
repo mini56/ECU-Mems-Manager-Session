@@ -42,6 +42,20 @@ mems_diagnostic_result mems_manager_injection_acquire_sample_ex(mems_info* info,
     if(r==MEMS_DIAG_OK)*rpm_present=false;
     return r;
 }
+mems_diagnostic_result mems_manager_injection_acquire_evidence(mems_info* info,bool kline,bool echo,
+    const mems_injection_profile* p,bool have_previous,uint8_t previous,mems_injection_evidence* ev,
+    mems_diagnostic_cancel_fn cancel,void* user){
+    memset(ev,0,sizeof(*ev));
+    mems_diagnostic_result r=mems_manager_injection_acquire_sample(info,kline,echo,p,have_previous,previous,&ev->sample,cancel,user);
+    ev->present=r==MEMS_DIAG_OK?(MEMS_INJ_EVIDENCE_RPM|MEMS_INJ_EVIDENCE_BASE|MEMS_INJ_EVIDENCE_CALCULATED):MEMS_INJ_EVIDENCE_RPM;
+    if(r!=MEMS_DIAG_OK)ev->sample.rpm_before=1000;
+    return r;
+}
+static bool receive_evidence(void* user,uint32_t index,uint64_t tick,const mems_injection_evidence* ev,mems_diagnostic_result status){
+    if(status==MEMS_DIAG_OK)return receive(user,index,tick,&ev->sample);
+    CHECK(user==&g&&index==g.callbacks&&ev->present==MEMS_INJ_EVIDENCE_RPM&&ev->sample.rpm_before==1000);
+    CHECK(status==g.fault);++g.callbacks;return true;
+}
 static bool receive_ex(void* user,uint32_t index,uint64_t tick,const mems_injection_acquired* sample,bool rpm_present){
     CHECK(!rpm_present);
     return receive(user,index,tick,sample);
@@ -86,5 +100,10 @@ int main(void){
     reset(false);CHECK(mems_manager_injection_acquire_series_ex(&info,false,false,&p,4097,0,receive_ex,fake_cancel,&g,&n)==MEMS_DIAG_OK&&n==4097);
     reset(false);g.cancel_call=1;
     CHECK(mems_manager_injection_acquire_series_ex(&info,false,false,&p,2,0,receive_ex,fake_cancel,&g,&n)==MEMS_DIAG_CANCELLED&&n==1);
+    reset(false);g.fail_at=3;g.fault=MEMS_DIAG_RESTORE_FAILED;
+    CHECK(mems_manager_injection_acquire_series_evidence(&info,false,false,&p,10,0,receive_evidence,fake_cancel,&g,&n)==MEMS_DIAG_RESTORE_FAILED);
+    CHECK(n==3&&g.callbacks==3&&g.calls==3);
+    reset(false);g.cancel_call=1;
+    CHECK(mems_manager_injection_acquire_series_evidence(&info,false,false,&p,10,0,receive_evidence,fake_cancel,&g,&n)==MEMS_DIAG_CANCELLED&&n==1);
     printf("INJECTION_SERIES %u/%u\n",checks-failures,checks);return failures?1:0;
 }

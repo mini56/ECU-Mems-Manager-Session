@@ -35,6 +35,15 @@ ROSCO_API mems_diagnostic_result mems_manager_injection_acquire_burst_ex(
     mems_info* info,bool kline,bool local_echo,const mems_injection_profile* profile,
     mems_injection_burst_sample* samples,size_t capacity,size_t* written,bool* rpm_present,
     mems_diagnostic_cancel_fn cancel,void* user);
+/* Same burst engine, with separate evidence for the last incomplete
+ * sample (or RPM preflight alone). Complete samples retain their order.
+ * tail is initialized even on error; present=0 means no extra evidence.
+ * Ignore fields without a presence bit. rpm_present describes all
+ * completed samples. Outputs must not overlap. */
+ROSCO_API mems_diagnostic_result mems_manager_injection_acquire_burst_evidence(
+    mems_info* info,bool kline,bool local_echo,const mems_injection_profile* profile,
+    mems_injection_burst_sample* samples,size_t capacity,size_t* written,bool* rpm_present,
+    mems_injection_evidence* tail,mems_diagnostic_cancel_fn cancel,void* user);
 #ifdef __cplusplus
 }
 #endif

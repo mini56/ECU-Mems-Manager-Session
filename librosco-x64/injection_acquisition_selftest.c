@@ -5,6 +5,7 @@ static unsigned checks,failures;
 #define CHECK(x) do{++checks;if(!(x)){++failures;if(failures<10)fprintf(stderr,"FAIL %d: %s\n",__LINE__,#x);}}while(0)
 static struct {
     unsigned locks,unlocks,stage,cancel_stage;
+    size_t partial_count;
     bool lock_ok,frames_ok,kline,echo;
     uint8_t mode,len80,len7d;
     uint16_t rpm,base,source,state;
@@ -29,6 +30,13 @@ mems_diagnostic_result mems_manager_mode4_read_ram(mems_info* info,bool echo,con
     if(g.profile.source_address){CHECK(i<n&&r[i].address==g.profile.source_address&&r[i].width==2);v[i++]=g.source;}
     CHECK(i<n&&r[i].address==g.profile.base_address&&r[i].width==2);v[i++]=g.base;CHECK(i==n);
     return g.ram_status;
+}
+mems_diagnostic_result mems_manager_mode4_read_ram_partial(mems_info* info,bool echo,const mems_mode4_read_request* r,size_t n,uint16_t* v,size_t cap,size_t* completed,mems_diagnostic_cancel_fn cancel,void* user){
+    uint16_t all[3];
+    mems_diagnostic_result status=mems_manager_mode4_read_ram(info,echo,r,n,all,cap,cancel,user);
+    *completed=g.partial_count<n?g.partial_count:n;
+    memcpy(v,all,*completed*sizeof(*v));
+    return status;
 }
 static void reset(unsigned kind){
     memset(&g,0,sizeof(g));g.cancel_stage=99;g.lock_ok=g.frames_ok=true;g.mode=0x50;g.len80=28;g.len7d=32;g.rpm=1234;g.base=123;g.source=0x8123;g.state=1;
@@ -69,5 +77,20 @@ int main(void){
         CHECK(mems_manager_injection_acquire_sample(&info,false,false,&g.profile,true,0,&out,fake_cancel,NULL)==expected);
         CHECK(g.stage==stage&&g.locks==g.unlocks&&!memcmp(&out,&old,sizeof(out)));
     }
+    for(unsigned transport=0;transport<3;++transport)for(size_t n=0;n<=3;++n){
+        reset(MEMS_INJ_ADDITIVE);g.kline=transport!=0;g.echo=transport==2;
+        g.len80=1;g.partial_count=n;g.ram_status=MEMS_DIAG_RESTORE_FAILED;
+        mems_injection_evidence ev;
+        CHECK(mems_manager_injection_acquire_evidence(&info,g.kline,g.echo,&g.profile,false,0,&ev,NULL,NULL)==MEMS_DIAG_RESTORE_FAILED);
+        uint32_t expected=(n>=1?MEMS_INJ_EVIDENCE_STATE:0)|(n>=2?MEMS_INJ_EVIDENCE_SOURCE:0)|(n==3?(MEMS_INJ_EVIDENCE_BASE|MEMS_INJ_EVIDENCE_CALCULATED):0);
+        CHECK(ev.present==expected&&g.locks==g.unlocks);
+        if(n>=1)CHECK(ev.sample.state_raw==g.state);
+        if(n>=2)CHECK(ev.sample.source_raw==g.source);
+        if(n==3)CHECK(ev.sample.base_raw==g.base);
+    }
+    {mems_injection_evidence ev;
+     reset(MEMS_INJ_ADDITIVE);g.partial_count=3;g.state=256;
+     CHECK(mems_manager_injection_acquire_evidence(&info,false,false,&g.profile,false,0,&ev,NULL,NULL)==MEMS_DIAG_BAD_REPLY);
+     CHECK(ev.present==(MEMS_INJ_EVIDENCE_RPM|MEMS_INJ_EVIDENCE_STATE|MEMS_INJ_EVIDENCE_SOURCE|MEMS_INJ_EVIDENCE_BASE)&&ev.sample.state_raw==256);}
     printf("INJECTION_ACQUISITION %u/%u\n",checks-failures,checks);return failures?1:0;
 }

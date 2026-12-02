@@ -137,5 +137,19 @@ int main(void){
             if(mode)CHECK(present);
         }
     }
+    for(unsigned echo=0;echo<2;++echo){
+        /* Fail after the state and source reads, during the base selector.
+         * Verify the retained prefix rather than inventing a base value. */
+        reset(MEMS_INJ_ADDITIVE,true,echo!=0);
+        mems_injection_evidence tail;bool present=false;
+        g.fail_at=12;
+        mems_diagnostic_result status=mems_manager_injection_acquire_burst_evidence(&info,true,g.echo,&g.profile,out,1,&n,&present,&tail,NULL,NULL);
+        CHECK(status!=MEMS_DIAG_OK&&n==0&&present);
+        CHECK(tail.present==(MEMS_INJ_EVIDENCE_RPM|MEMS_INJ_EVIDENCE_STATE|MEMS_INJ_EVIDENCE_SOURCE));
+        CHECK(tail.sample.state_raw==g.state&&tail.sample.source_raw==g.source&&g.locks==g.unlocks);
+        reset(MEMS_INJ_DIRECT,true,echo!=0);g.fail_restore=true;
+        CHECK(mems_manager_injection_acquire_burst_evidence(&info,true,g.echo,&g.profile,out,1,&n,&present,&tail,NULL,NULL)==MEMS_DIAG_RESTORE_FAILED);
+        CHECK(n==1&&present&&!tail.present&&out[0].sample.base_raw==g.base);
+    }
     printf("INJECTION_BURST %u/%u\n",checks-failures,checks);return failures?1:0;
 }

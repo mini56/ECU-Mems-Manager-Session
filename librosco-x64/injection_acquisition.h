@@ -29,6 +29,27 @@ ROSCO_API mems_diagnostic_result mems_manager_injection_acquire_sample_ex(
     mems_info* info,bool kline,bool local_echo,const mems_injection_profile* profile,
     bool have_previous,uint8_t previous,mems_injection_acquired* output,bool* rpm_present,
     mems_diagnostic_cancel_fn cancel,void* user);
+/* Availability is independent of acquisition status. Never interpret
+ * absent fields as zero. CALCULATED means the documented calculation
+ * accepted all required inputs, not that physical injection was verified.
+ * A failed restoration does not invalidate already acquired raw fields.
+ * The caller must discard the session on RESTORE_FAILED. */
+enum {
+    MEMS_INJ_EVIDENCE_RPM=1u,MEMS_INJ_EVIDENCE_BASE=2u,
+    MEMS_INJ_EVIDENCE_SOURCE=4u,MEMS_INJ_EVIDENCE_STATE=8u,
+    MEMS_INJ_EVIDENCE_CALCULATED=16u
+};
+typedef struct mems_injection_evidence {
+    mems_injection_acquired sample;
+    uint32_t present;
+} mems_injection_evidence;
+/* Same qualified-address/normal-mode requirements. Output is initialized
+ * even on error; already completed reads are retained. The result remains
+ * the actual transport/calculation/restoration status. */
+ROSCO_API mems_diagnostic_result mems_manager_injection_acquire_evidence(
+    mems_info* info,bool kline,bool local_echo,const mems_injection_profile* profile,
+    bool have_previous,uint8_t previous,mems_injection_evidence* evidence,
+    mems_diagnostic_cancel_fn cancel,void* user);
 #ifdef __cplusplus
 }
 #endif
