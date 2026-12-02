@@ -42,5 +42,13 @@ int main(void){
     mems_internal_trace_begin(NULL,&a,observe,&ca);
     mems_internal_trace_end(NULL);
     mems_internal_trace_bytes(a.sd,1,0,data,1); CHECK(ca==1);
+    ca=cb=0;
+    mems_internal_trace_begin(&outer,&a,observe,&ca);
+    mems_internal_trace_begin(&shadow,&a,NULL,NULL);
+    mems_internal_trace_begin(&inner,&b,observe,&cb);
+    mems_internal_trace_bytes(a.sd,2,0,data,3);CHECK(ca==3&&cb==0);
+    mems_internal_trace_bytes(b.sd,2,0,data,2);CHECK(cb==2);
+    mems_internal_trace_end(&inner);mems_internal_trace_end(&shadow);
+    mems_internal_trace_end(&outer);
     printf("%u/%u\n",checks-failures,checks);return failures!=0;
 }

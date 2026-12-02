@@ -27,12 +27,13 @@ void mems_internal_trace_bytes(HANDLE handle,int direction,uint64_t tick,const u
 {
     mems_internal_trace_scope *scope=current_scope;
     if(!bytes||!n)return;
-    /* Nested scopes may belong to different serial handles. The nearest
-     * matching scope owns the event, even when it is not the top scope. */
+    /* A scope without a consumer must not suppress a matching outer
+     * consumer or the configured direct file trace. The nearest matching
+     * scope with a callback owns the event (no duplicate records). */
     for(;scope;scope=scope->previous) {
-        if(scope->info&&scope->info->sd==handle) {
-            if(scope->callback)scope->callback(scope->user,direction,tick,bytes,n);
-            return; /* auto-session owns its trace; no duplicate file records */
+        if(scope->info&&scope->info->sd==handle&&scope->callback) {
+            scope->callback(scope->user,direction,tick,bytes,n);
+            return;
         }
     }
 #ifdef ROSCO_BUILD_DLL

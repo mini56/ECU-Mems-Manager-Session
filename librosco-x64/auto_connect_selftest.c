@@ -71,6 +71,20 @@ static bool fake_legacy_read(mems_info *i,mems_data *data){
 static bool fake19_read(mems_info *i,mems_data *data,bool echo){
     CHECK(echo);return fake_legacy_read(i,data);
 }
+static unsigned pair_calls,pair_missing;
+static bool fake_partial(mems_info* i,bool kline,bool echo,mems_raw_frames* raw,mems_legacy_measurements* out)
+{
+    (void)i;CHECK(kline==(g.success_family==19)&&echo==kline);++pair_calls;
+    memset(raw,0,sizeof(*raw));memset(out,0,sizeof(*out));
+    if(pair_missing!=2){
+        raw->frame80[0]=3;raw->frame80[1]=0x12;raw->frame80[2]=0x34;
+        out->data.engine_rpm=0x1234;
+        memset(out->present+offsetof(mems_data,engine_rpm),1,sizeof(out->data.engine_rpm));
+        if(!pair_missing)raw->frame7d[0]=1;
+    }
+    if(cancel_in_read)CHECK(mems_manager_cancel_current(active));
+    return pair_missing==0;
+}
 static unsigned raw_calls;
 static uint8_t raw_length,raw_command;
 static bool fake_raw_frame(mems_info* i,bool kline,bool echo,uint8_t command,
@@ -148,6 +162,7 @@ static bool cancel(void *user){
 #define mems_read fake_legacy_read
 #define mems_read_kline19 fake19_read
 #define mems_manager_rosco_read_frame fake_raw_frame
+#define mems_manager_rosco_read_partial fake_partial
 #define mems_heartbeat fake_heartbeat
 #define mems_command_kline19 fake19_cmd
 #define mems_manager_mems2j_read_measurement fake2_measure
@@ -430,6 +445,24 @@ int main(void){
                     CHECK(mems_manager_get_session_observations(s,&obs)&&obs.last_success==MEMS_MANAGER_AUTO_CAP_LEGACY_READ);
                     CHECK(!(obs.observed&MEMS_MANAGER_AUTO_CAP_DTC));
                 }
+            }
+            {
+                mems_raw_frames pair;
+                mems_legacy_measurements evidence;
+                pair_calls=0;
+                for(pair_missing=0;pair_missing<3;++pair_missing){
+                    memset(&pair,0xCC,sizeof(pair));memset(&evidence,0xCC,sizeof(evidence));
+                    CHECK(mems_manager_auto_read_legacy_partial(s,&pair,&evidence)==(pair_missing==0));
+                    CHECK(pair.frame80[0]==(pair_missing==2?0:3)&&pair.frame7d[0]==(pair_missing==0?1:0));
+                    CHECK(evidence.present[offsetof(mems_data,engine_rpm)]==(pair_missing!=2));
+                    CHECK(mems_manager_get_transport_error(s,&err)&&err.status==(pair_missing?MEMS_MANAGER_TRANSPORT_LEGACY_FAILURE:MEMS_MANAGER_TRANSPORT_OK));
+                }
+                pair_missing=0;cancel_in_read=true;
+                CHECK(!mems_manager_auto_read_legacy_partial(s,&pair,&evidence)&&pair.frame80[0]==3&&pair.frame7d[0]==1);
+                CHECK(mems_manager_get_transport_error(s,&err)&&err.status==MEMS_MANAGER_TRANSPORT_CANCELLED);
+                cancel_in_read=false;
+                CHECK(!mems_manager_auto_read_legacy_partial(s,NULL,&evidence)&&pair_calls==4);
+                CHECK(evidence.data.engine_rpm==0x1234);
             }
             CHECK(raw_calls==510);
             memset(raw,0xCC,sizeof(raw));memcpy(before,raw,sizeof(raw));length=777;

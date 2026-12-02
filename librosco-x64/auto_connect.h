@@ -84,6 +84,14 @@ ROSCO_API void mems_manager_disconnect_auto(mems_manager_auto_session *session);
  * than capacity, return false with INVALID status and leave outputs intact.
  */
 ROSCO_API bool mems_manager_auto_read_legacy(mems_manager_auto_session *s,mems_data *data);
+/* Paired raw and field-presence read on the same legacy auto-session.
+ * On an accepted operation, both outputs contain its evidence even on
+ * partial failure or cancellation. Return true only on complete success.
+ * Pre-I/O rejection leaves outputs unchanged. Buffers must not overlap.
+ * No extra requests beyond the existing paired read; no profile gate.
+ * This paired operation does not replace individual-read counters/cache. */
+ROSCO_API bool mems_manager_auto_read_legacy_partial(mems_manager_auto_session *s,
+    mems_raw_frames* raw,mems_legacy_measurements* out);
 /* Same normal-mode legacy session, one 80 or 7D packet, with no identity
  * catalogue or paired-frame requirement. Capacity >= 1; full announced
  * payload must fit. Other families are unsupported. Cancellation and

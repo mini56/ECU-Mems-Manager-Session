@@ -465,6 +465,24 @@ bool mems_manager_auto_read_legacy(mems_manager_auto_session *s,mems_data *data)
     if(!finish_operation(s,ok,false,start))return false;
     *data=tmp;return true;
 }
+bool mems_manager_auto_read_legacy_partial(mems_manager_auto_session *s,
+    mems_raw_frames* raw,mems_legacy_measurements* out)
+{
+    mems_raw_frames frames={0};
+    mems_legacy_measurements decoded={0};
+    mems_internal_trace_scope scope;
+    if(!begin_operation(s,s&&s->legacy_initialized,raw&&out,MEMS_MANAGER_AUTO_CAP_LEGACY_READ))return false;
+    const ULONGLONG start=GetTickCount64();
+    mems_internal_trace_begin(&scope,&s->legacy,native_trace,s);
+    const bool complete=mems_manager_rosco_read_partial(&s->legacy,
+        s->identity.family==MEMS_MANAGER_AUTO_19,s->identity.local_echo!=0,&frames,&decoded);
+    mems_internal_trace_end(&scope);
+    const bool ok=finish_operation(s,complete,false,start);
+    /* Preserve the returned evidence even if the pair is incomplete or
+     * the generic operation was cancelled after the exchange. */
+    memcpy(raw,&frames,sizeof(*raw));memcpy(out,&decoded,sizeof(*out));
+    return ok;
+}
 bool mems_manager_auto_read_legacy_frame(mems_manager_auto_session *s,uint8_t command,
     uint8_t* raw,size_t capacity,size_t* length)
 {

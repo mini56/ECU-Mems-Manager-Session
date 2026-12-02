@@ -10,7 +10,8 @@ typedef struct mems_internal_trace_scope {
     struct mems_internal_trace_scope *previous;
 } mems_internal_trace_scope;
 /* Internal only; no public export or modification of mems_info layout.
- * Scope lives on caller's stack; matching handle only, thread-local. */
+ * Scope lives on caller's stack; matching handle only, thread-local.
+ * NULL callback is transparent and does not suppress an outer consumer. */
 void mems_internal_trace_begin(mems_internal_trace_scope*,mems_info*,mems_internal_trace_fn,void*);
 void mems_internal_trace_end(mems_internal_trace_scope*);
 void mems_internal_trace_bytes(HANDLE,int,uint64_t,const uint8_t*,size_t);

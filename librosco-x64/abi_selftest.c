@@ -62,7 +62,7 @@ int main(void)
     CHECK_EQ("MEMS_ReqData80", MEMS_ReqData80, 0x80);
     CHECK_EQ("MEMS_ReqData7D", MEMS_ReqData7D, 0x7D);
 
-    /* Runtime test: all 246 active names must resolve to their declared ordinal.
+    /* Runtime test: all 247 active names must resolve to their declared ordinal.
      * Current Manager 264 is the ordinal authority for the first 54.
      */
     {
@@ -316,6 +316,7 @@ int main(void)
             "mems_manager_peta_next_record_view",
             "mems_manager_peta_find_symbol_view",
             "mems_manager_peta_next_token",
+            "mems_manager_auto_read_legacy_partial",
         };
 #if defined(_WIN64)
         const char* dll_name="mems_manager_x64.dll";
@@ -329,7 +330,7 @@ int main(void)
             ++failures;
         }else{
             CHECK_EQ("historical and additive export total",
-                     sizeof(exports)/sizeof(exports[0]),249);
+                     sizeof(exports)/sizeof(exports[0]),250);
             for(i=0;i<sizeof(exports)/sizeof(exports[0]);++i){
                 if(!exports[i])continue; /* PE checker verifies zero RVA slots. */
                 if(!GetProcAddress(module,exports[i]) ||

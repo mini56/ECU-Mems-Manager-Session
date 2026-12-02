@@ -251,3 +251,4 @@ EXPORTS
     mems_manager_peta_next_record_view @247
     mems_manager_peta_find_symbol_view @248
     mems_manager_peta_next_token @249
+    mems_manager_auto_read_legacy_partial @250
