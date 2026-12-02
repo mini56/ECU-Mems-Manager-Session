@@ -22,6 +22,7 @@
 #include <QPushButton>
 #include <QScrollArea>
 #include <QStringList>
+#include <QRegularExpression>
 #include <QTabWidget>
 #include <QVBoxLayout>
 
@@ -1029,10 +1030,85 @@ static QString localizedRamResultLine(const QString &line)
         {"ECU non connecté.", 2981041},
         {"Aucune commande de test n'a été envoyée.", 2981042},
         {"Transport non confirmé : reprise des commandes normales interdite.", 2981043}
+,
+        {"BLOCAGE INTERNE : commande hors liste blanche refusée.", 2981044},
+        {"BLOCAGE INTERNE : commande session normale refusée sans confirmation F0 50.", 2981045},
+        {"BLOCAGE INTERNE : commande mode 3 refusée sans confirmation F0 14.", 2981046},
+        {"BLOCAGE INTERNE : lecture mode 4 refusée sans confirmation F0 1E.", 2981047},
+        {"BLOCAGE INTERNE : bloc mode 4 hors liste blanche refusé.", 2981048},
+        {"--- Retour contrôlé à la session normale ---", 2981049},
+        {"MODE 3 NON CONFIRMÉ après F5.", 2981050},
+        {"MODE 3 CONFIRMÉ (F0 14).", 2981051},
+        {"Retour session normale refusé : mode 3 non confirmé.", 2981052},
+        {"SESSION NORMALE NON CONFIRMÉE après F4.", 2981053},
+        {"SESSION NORMALE CONFIRMÉE (F0 50).", 2981054},
+        {"ARRÊT DU TEST : %1", 2981055},
+        {"Polling normal arrêté et connexion fermée par sécurité.", 2981056},
+        {"TEST DYNAMIQUE RAM TEMPS INJECTION — %1", 2981057},
+        {"BUILD #671 — PHASE 2 : capture rapide à régime variable.", 2981058},
+        {"BUILD #671 — PHASE 1 : contrôle rapide au ralenti.", 2981059},
+        {"Véhicule immobilisé. Lecture seule. Aucun contrôle logiciel 2000 tr/min pendant la capture.", 2981060},
+        {"Lecture rapide adaptée au profil identifié ; chaque réponse doit être complète.", 2981061},
+        {"Impossible de lire le mode initial. D1/80/C4 non envoyés.", 2981062},
+        {"Réponse F0 initiale non reconnue. D1/80/C4 non envoyés.", 2981063},
+        {"Session normale déjà confirmée (F0 50).", 2981064},
+        {"Mode 4 détecté au départ. Retour F5 demandé avant toute identification.", 2981065},
+        {"Session normale confirmée après F4 (F0 50).", 2981066},
+        {"Identité ECU incohérente. C4 n’a pas été envoyé.", 2981067},
+        {"ECU %1 confirmé.", 2981068},
+        {"Régime avant entrée Mode 4 : %1 tr/min.", 2981069},
+        {"Tension batterie : %1 V.", 2981070},
+        {"Phase 1 demandée au ralenti : régime initial hors fenêtre 500–1500 tr/min.", 2981071},
+        {"Mode 3 confirmé (F0 14).", 2981072},
+        {"Mode 4 confirmé (F0 1E).", 2981073},
+        {"Bloc compteur sélectionné. Début de la boucle rapide.", 2981074},
+        {"Lecture rapide interrompue après %1 lectures à %2 ms : réponse absente ou invalide.", 2981075},
+        {"--- STATISTIQUES BOUCLE RAPIDE ---", 2981076},
+        {"Durée : %1 ms ; lectures complètes : %2 ; moyenne : %3 ms/lecture ; cadence : %4 lectures/s.", 2981077},
+        {"Compteur max=%1 ; octet voisin=%2..%3 ; dernière paire=0x%4.", 2981078},
+        {"NOTE PHASE 1 : Événement compteur (%1) à %2 ms ; octet voisin=%3.", 2981079},
+        {"Régime après phase 1 : %1 tr/min ; batterie %2 V.", 2981080},
+        {"*** TRANSITOIRE CAPTURÉ à %1 ms : compteur=%2 ; octet voisin=%3. ***", 2981081},
+        {"Temps de base : %1 (%2 ms) ; transitoire : %3 (%4 ms).", 2981082},
+        {"Candidat additif : %1 ms.", 2981083},
+        {"Impulsion asynchrone distincte : ne pas additionner au temps synchrone.", 2981084},
+        {"Valeur de comparaison ; validation physique non déduite automatiquement.", 2981085},
+        {"AUCUN TRANSITOIRE CAPTURÉ pendant la phase 2 rapide.", 2981086},
+        {"Régime après retour normal : %1 tr/min ; batterie %2 V.", 2981087},
+        {"aucune réponse après C4", 2981088},
+        {"mode 4 non confirmé par réponse exacte F0 1E", 2981089},
+        {"sélection du bloc compteur impossible", 2981090},
+        {"communication rapide perdue", 2981091},
+        {"lecture source transitoire impossible", 2981092},
+        {"lecture temps de base impossible", 2981093},
+        {"<aucune réponse>", 2981094},
+        {"TX : %1", 2981095},
+        {"RX : %1", 2981096}
     };
     for (const auto &message : messages)
         if (line == QString::fromUtf8(message.source))
             return I18n::text(message.key);
+    // Match only complete known templates and retain received numbers and bytes.
+    for (const auto &message : messages) {
+        const QString source = QString::fromUtf8(message.source);
+        if (!source.contains(QStringLiteral("%1"))) continue;
+        QString pattern = QRegularExpression::escape(source);
+        int count = 0;
+        for (int n = 1; n <= 4; ++n) {
+            const QString marker = QRegularExpression::escape(QStringLiteral("%")+QString::number(n));
+            if (!pattern.contains(marker)) break;
+            pattern.replace(marker,QStringLiteral("(.*?)"));
+            ++count;
+        }
+        const auto match = QRegularExpression(QStringLiteral("\\A")+pattern+QStringLiteral("\\z")).match(line);
+        if (!match.hasMatch()) continue;
+        QString translated = I18n::text(message.key);
+        for (int n = 1; n <= count; ++n) {
+            const QString marker = QStringLiteral("%")+QString::number(n);
+            if (translated.contains(marker)) translated.replace(marker,localizedRamResultLine(match.captured(n)));
+        }
+        return translated;
+    }
     return line;
 }
 
