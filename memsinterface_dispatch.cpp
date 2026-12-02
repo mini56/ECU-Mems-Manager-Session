@@ -4,6 +4,7 @@
 #include "ecucommunicationtraceio.h"
 
 #include <QElapsedTimer>
+#include <QDebug>
 #include <QThread>
 #include <QVariant>
 #include <QSerialPort>
@@ -220,6 +221,34 @@ static QString mems19RecoveryPortKey(const QString &path)
     return port;
 #endif
 }
+// Worker thread only, after polling/Mode 4 transactions have returned.
+// F6 closes the normal MEMS 1.9 diagnostic session. No firmware catalogue,
+// D1 identity, ECU reference or cable model is a prerequisite.
+void MEMSInterface::closeRoscoSession(bool orderly)
+{
+    const bool mems19=ecuFamily()==MemsEcuFamily::Mems19;
+    if (mems19 && orderly && m_initComplete && mems_is_connected(&m_memsinfo) &&
+        diagnosticMode()==MemsDiagnosticMode::Normal)
+    {
+        uint8_t reply=0xff;
+        constexpr uint8_t command=0xF6u;
+#ifdef MEMS_NATIVE_KLINE_19
+        const bool received=::mems_command_kline19(&m_memsinfo,command,m_kline19LocalEcho,&reply);
+#else
+        const bool received=::mems_test_actuator(&m_memsinfo,static_cast<actuator_cmd>(command),&reply);
+#endif
+        // The native exchange verifies the ECU echo (and consumes any local
+        // cable echo); only the additional 00 byte acknowledges closure.
+        const bool acknowledged=received && reply==0x00u;
+        qInfo("MEMS 1.9 F6 close: %s",acknowledged ? "acknowledged" : "not acknowledged");
+        // No further commands or retries, even when the acknowledgement is lost.
+        setDiagnosticMode(MemsDiagnosticMode::Unknown);
+    }
+    mems_disconnect(&m_memsinfo);
+    if (mems19)
+        noteMems19Closure(m_deviceName);
+}
+
 void MEMSInterface::noteMems19Closure(const QString &devicePath)
 {
     m_mems19ClosedAt[mems19RecoveryPortKey(devicePath)].start();
@@ -850,9 +879,8 @@ void MEMSInterface::onStartPollingRequest()
                 m_mems3=nullptr;
             }
             if (m_initComplete && mems_is_connected(&m_memsinfo)){
-                const bool wasMems19=ecuFamily()==MemsEcuFamily::Mems19;
-                mems_disconnect(&m_memsinfo);
-                if(wasMems19)noteMems19Closure(m_deviceName);
+                // The handshake completed; the service loop has not started.
+                closeRoscoSession(true);
             }
             m_connectedState.storeRelease(0);
             resetProtocolContext();

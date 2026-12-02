@@ -209,6 +209,7 @@ private:
     // Worker-owned monotonic closure times, by physical port only. Never
     // use this evidence to select a protocol, ECU identity or firmware.
     QHash<QString,QElapsedTimer> m_mems19ClosedAt;
+    void closeRoscoSession(bool orderly);
     void noteMems19Closure(const QString &devicePath);
     bool waitMems19QuietLine(const QString &devicePath);
     QAtomicInteger<int> m_disconnectRequested{0};

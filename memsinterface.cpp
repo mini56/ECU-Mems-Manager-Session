@@ -364,6 +364,7 @@ void MEMSInterface::runServiceLoop()
   m_connectedState.storeRelease(connected ? 1 : 0);
 
   m_serviceLoopRunning = true;
+  bool transportHealthy = true;
   { QMutexLocker locker(&m_dataMutex); m_mems2jValues.clear();m_mems2jFaults.clear(); }
   m_instrumentOtherForced.storeRelease(0);
   // The instrument capabilities depend on the exact firmware, not the
@@ -519,6 +520,7 @@ void MEMSInterface::runServiceLoop()
       m_naSession.observeCompleteCoolantFault(nextData.dtc0,QDateTime::currentMSecsSinceEpoch());
       const bool instrumentOk=serviceInstrumentTest(&nextData,instrumentSampleClock.elapsed());
       if(!instrumentOk){
+        transportHealthy = false;
         {
           QMutexLocker locker(&m_dataMutex);
           m_naSnapshot.discardPair();
@@ -538,6 +540,7 @@ void MEMSInterface::runServiceLoop()
     }
     else
     {
+      transportHealthy = false;
       // No more normal polling after a lost/invalid reply. The independent
       // firmware timeout will remove the force if F4 cannot be acknowledged.
       {
@@ -560,7 +563,8 @@ void MEMSInterface::runServiceLoop()
   // Refuse a new GUI request before the final cancellation/transport close.
   m_connectedState.storeRelease(0);
   m_mode4BenchRequest.storeRelease(0);
-  if(m_instrumentRequest.loadAcquire()!=0)finishInstrumentTest(2);
+  if(m_instrumentRequest.loadAcquire()!=0 && !finishInstrumentTest(2))
+    transportHealthy = false;
   m_serviceLoopRunning = false;
 
   if (m_mems2j)
@@ -577,9 +581,10 @@ void MEMSInterface::runServiceLoop()
   }
   if (connected && (family==MemsEcuFamily::Rosco13_16 ||
                     family==MemsEcuFamily::Mems19)){
-    mems_disconnect(&m_memsinfo);
-    if(family==MemsEcuFamily::Mems19)
-      noteMems19Closure(m_deviceName);
+    // Only a requested, orderly closure may send a final diagnostic byte.
+    // Never refresh a failed actuator restore or a lost serial dialogue.
+    closeRoscoSession(transportHealthy && !m_stopPolling &&
+        (m_disconnectRequested.loadAcquire()!=0 || m_shutdownRequested.loadAcquire()!=0));
   }
   m_connectedState.storeRelease(0);
   if (m_shutdownRequested.loadAcquire() == 0)
