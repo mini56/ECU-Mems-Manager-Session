@@ -226,3 +226,55 @@ bool mems_manager_mems2j_decode_firmware_faults(const uint8_t* payload,size_t le
     }
     *out=r;return true;
 }
+
+bool mems_manager_rosco_decode_qualified_dtc(const uint8_t* frame80,size_t length80,
+    const uint8_t* frame7d,size_t length7d,const mems_rosco_dtc_layout* layouts,
+    size_t layout_count,mems_rosco_dtc_evidence* out)
+{
+    static const uint8_t offsets[]={13,14,5,14,17,22,16};
+    mems_rosco_dtc_evidence r={0};
+    if(!out||(!length80&&!length7d)||!valid_frame(frame80,length80)||
+       !valid_frame(frame7d,length7d)||
+       (layouts?layout_count!=MEMS_ROSCO_DTC_GROUPS:layout_count!=0u))return false;
+    r.length80=(uint8_t)length80;r.length7d=(uint8_t)length7d;
+    if(length80)memcpy(r.raw80,frame80,length80);
+    if(length7d)memcpy(r.raw7d,frame7d,length7d);
+    for(size_t i=0;i<MEMS_ROSCO_DTC_GROUPS;++i){
+        const mems_rosco_dtc_layout* p=layouts?&layouts[i]:NULL;
+        mems_rosco_dtc_group* g=&r.groups[i];
+        uint8_t frame=i<2u?0x80u:0x7Du,offset=offsets[i];
+        bool qualified=p&&p->frame;
+        if(p){
+            const uint8_t known=(uint8_t)(p->fault_mask|p->state_mask);
+            if(!qualified){
+                if(p->exact_length||p->offset||known||p->active_low_mask||p->not_used)return false;
+            }else{
+                if((p->frame!=0x80u&&p->frame!=0x7Du)||!p->offset||
+                   p->offset>=p->exact_length||(p->fault_mask&p->state_mask)||
+                   (p->active_low_mask&(uint8_t)~p->fault_mask)||p->not_used>1u||
+                   (p->not_used&&known))return false;
+                frame=p->frame;offset=p->offset;
+            }
+            for(unsigned bit=0;bit<8u;++bit){
+                bool classified=(known&(1u<<bit))!=0;
+                if(classified?(!p->circuit[bit]||p->circuit[bit]>MEMS_DTC_TRIM):p->circuit[bit]!=0)return false;
+            }
+        }
+        const size_t n=frame==0x80u?length80:length7d;
+        const uint8_t* raw=frame==0x80u?r.raw80:r.raw7d;
+        if(offset>=n)continue;
+        g->raw=raw[offset];g->unknown_bits=g->raw;
+        g->availability=MEMS_DTC_UNVERIFIED;
+        if(!qualified||n!=p->exact_length)continue;
+        if(p->not_used){
+            g->availability=MEMS_DTC_NOT_USED;g->unknown_bits=0;
+        }else if(p->fault_mask||p->state_mask){
+            g->availability=MEMS_DTC_AVAILABLE;
+            g->fault_bits=(uint8_t)((g->raw^p->active_low_mask)&p->fault_mask);
+            g->state_bits=(uint8_t)(g->raw&p->state_mask);
+            g->unknown_bits=(uint8_t)(g->raw&~(p->fault_mask|p->state_mask));
+            memcpy(g->circuit,p->circuit,sizeof(g->circuit));
+        }
+    }
+    *out=r;return true;
+}

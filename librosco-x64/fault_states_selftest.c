@@ -84,5 +84,47 @@ int main(void)
         CHECK(!mems_manager_mems2j_decode_firmware_faults(p,28,NULL,8,&v)&&!memcmp(&copy,&v,sizeof(v)));
         p[0]=0x62;CHECK(!mems_manager_mems2j_decode_firmware_faults(p,28,NULL,0,&v)&&!memcmp(&copy,&v,sizeof(v)));
     }
+    {
+        uint8_t x[255]={0},y[255]={0};
+        mems_rosco_dtc_layout rules[7]={0};
+        mems_rosco_dtc_evidence e,copy;
+        rules[0]=(mems_rosco_dtc_layout){0x80,28,13,3,4,2,0,{MEMS_DTC_COOLANT,MEMS_DTC_INTAKE,MEMS_DTC_THROTTLE_SWITCH}};
+        rules[3]=(mems_rosco_dtc_layout){0x7D,32,14,0,0,0,1,{0}};
+        for(unsigned v=0;v<256;++v){
+            x[0]=28;y[0]=32;x[13]=(uint8_t)v;y[14]=(uint8_t)v;
+            CHECK(mems_manager_rosco_decode_qualified_dtc(x,28,y,32,rules,7,&e));
+            CHECK(e.length80==28&&e.length7d==32&&!memcmp(x,e.raw80,28)&&!memcmp(y,e.raw7d,32));
+            CHECK(e.groups[0].availability==MEMS_DTC_AVAILABLE&&e.groups[0].raw==v);
+            CHECK(e.groups[0].fault_bits==((v^2u)&3u)&&e.groups[0].state_bits==(v&4u)&&e.groups[0].unknown_bits==(v&248u));
+            CHECK(e.groups[3].availability==MEMS_DTC_NOT_USED&&e.groups[3].raw==v);
+            CHECK(mems_manager_rosco_decode_qualified_dtc(x,28,y,32,NULL,0,&e));
+            CHECK(e.groups[0].availability==MEMS_DTC_UNVERIFIED&&e.groups[0].unknown_bits==v);
+            CHECK(e.groups[3].availability==MEMS_DTC_UNVERIFIED&&e.groups[3].raw==v);
+        }
+        /* Different lengths/offsets: only the independently qualified layout
+         * is interpreted. These are synthetic rules, not ECU assignments. */
+        for(unsigned n=2;n<=255;++n){
+            x[0]=(uint8_t)n;x[n-1]=0xA5;
+            rules[0]=(mems_rosco_dtc_layout){0x80,(uint8_t)n,(uint8_t)(n-1),1,0,0,0,{MEMS_DTC_COOLANT}};
+            CHECK(mems_manager_rosco_decode_qualified_dtc(x,n,NULL,0,rules,7,&e));
+            CHECK(e.groups[0].raw==0xA5&&e.groups[0].fault_bits==1&&e.groups[0].unknown_bits==0xA4&&e.groups[3].availability==MEMS_DTC_MISSING);
+            if(n<255){
+                x[0]=(uint8_t)(n+1);
+                CHECK(mems_manager_rosco_decode_qualified_dtc(x,n+1,NULL,0,rules,7,&e));
+                CHECK(e.groups[0].availability==MEMS_DTC_UNVERIFIED&&e.groups[0].raw==0xA5&&e.groups[0].unknown_bits==0xA5);
+            }
+        }
+        copy=e;
+        CHECK(!mems_manager_rosco_decode_qualified_dtc(x,255,NULL,0,rules,6,&e));
+        rules[0].state_mask=1;
+        CHECK(!mems_manager_rosco_decode_qualified_dtc(x,255,NULL,0,rules,7,&e));
+        rules[0].state_mask=0;rules[0].active_low_mask=2;
+        CHECK(!mems_manager_rosco_decode_qualified_dtc(x,255,NULL,0,rules,7,&e));
+        rules[0].active_low_mask=0;rules[0].not_used=1;
+        CHECK(!mems_manager_rosco_decode_qualified_dtc(x,255,NULL,0,rules,7,&e));
+        rules[0].not_used=0;rules[0].circuit[0]=0;
+        CHECK(!mems_manager_rosco_decode_qualified_dtc(x,255,NULL,0,rules,7,&e));
+        CHECK(!memcmp(&e,&copy,sizeof(e)));
+    }
     printf("FAULT_STATES %u/%u\n",checks-failures,checks);return failures?1:0;
 }

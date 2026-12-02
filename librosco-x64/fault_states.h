@@ -90,6 +90,33 @@ typedef struct mems_2j_firmware_dtc {
 } mems_2j_firmware_dtc;
 ROSCO_API bool mems_manager_mems2j_decode_firmware_faults(const uint8_t* payload,size_t length,
     const char* reference,size_t reference_length,mems_2j_firmware_dtc* out);
+/* Independently qualified passive layouts, for all legacy families and
+ * variants. Each rule describes one group, not a firmware identity.
+ * frame=0 selects no interpretation, retaining the historical raw group
+ * location; all other fields must then be zero. Otherwise frame=80h/7Dh,
+ * exact_length includes the length byte, offset is nonzero and within it.
+ * fault_mask and state_mask must be disjoint; active_low_mask is a subset
+ * of fault_mask. Circuit IDs for classified bits must be nonzero.
+ * Unclassified bits always remain raw. A length mismatch never decodes.
+ * not_used is an explicit qualified statement about a group, not inferred
+ * from FF or any other value; cannot coexist with classified bits.
+ * No I/O, automatic profile selection or ECU command permissions. */
+typedef struct mems_rosco_dtc_layout {
+    uint8_t frame,exact_length,offset,fault_mask,state_mask,active_low_mask,not_used;
+    uint8_t circuit[8];
+} mems_rosco_dtc_layout;
+typedef struct mems_rosco_dtc_evidence {
+    uint8_t length80,length7d;
+    uint8_t raw80[255],raw7d[255];
+    mems_rosco_dtc_group groups[MEMS_ROSCO_DTC_GROUPS];
+} mems_rosco_dtc_evidence;
+/* layouts=NULL/count=0 preserves raw frames and historical candidate group
+ * bytes without asserting their meaning. Otherwise supply exactly seven
+ * rules in DTC0..5, indirect-group order. Invalid arguments leave output
+ * intact. An absent frame is NULL/0. Inputs may overlap output. */
+ROSCO_API bool mems_manager_rosco_decode_qualified_dtc(const uint8_t* frame80,size_t length80,
+    const uint8_t* frame7d,size_t length7d,const mems_rosco_dtc_layout* layouts,
+    size_t layout_count,mems_rosco_dtc_evidence* out);
 #ifdef __cplusplus
 }
 #endif
