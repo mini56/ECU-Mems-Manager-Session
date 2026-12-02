@@ -53,5 +53,54 @@ int main(){
     complete.idle_switch=1;completeObs.observe(sample(anonymous,&complete));
     complete.idle_switch=0;completeObs.observe(sample(anonymous,&complete));
     assert(completeObs.switchResponse());
+    // Anonymous valid packets: each sensor becomes observable at its own
+    // offset, including a zero MAP or TPS. No missing field becomes zero.
+    Mems16Na::SessionEvidence shortSession;
+    Observation partialObs;
+    for(unsigned n=1;n<=255;++n){
+        std::vector<std::uint8_t> p(n,0),q(1,1);
+        p[0]=static_cast<std::uint8_t>(n);
+        if(n>5)p[5]=75;
+        if(n>7)p[7]=0;
+        if(n>9)p[9]=0;
+        if(n>10)p[10]=0;
+        assert(shortSession.observeRawPair(p.data(),p.size(),q.data(),q.size()));
+        auto received=sample(shortSession,&complete); // no padded fallback
+        assert(received.valid==(n>5));
+        assert(received.airValid==(n>5));
+        assert(received.mapValid==(n>7));
+        assert(received.tpsValid==(n>9));
+        assert(received.switchValid==(n>10));
+        assert(received.stationary==(n>2));
+        Observation fresh;fresh.observe(received);
+        assert(fresh.air.count==unsigned(n>5));
+        assert(fresh.map.count==unsigned(n>7));
+        assert(fresh.tps.count==unsigned(n>9));
+        if(n>7)assert(fresh.map.last==0);
+        if(n>9)assert(fresh.tps.last==0);
+    }
+    // Changing packet sizes cannot reuse an absent sensor or switch state.
+    std::vector<std::uint8_t> p(11,0),q(1,1);
+    p[0]=11;p[5]=75;p[7]=100;p[9]=20;
+    assert(shortSession.observeRawPair(p.data(),p.size(),q.data(),q.size()));
+    partialObs.observe(sample(shortSession));
+    p[5]=76;p[7]=90;p[9]=120;p[10]=1;
+    assert(shortSession.observeRawPair(p.data(),p.size(),q.data(),q.size()));
+    partialObs.observe(sample(shortSession));
+    assert(partialObs.air.changed()&&partialObs.map.changed()&&partialObs.tps.changed());
+    p.resize(8);p[0]=8;p[5]=77;
+    assert(shortSession.observeRawPair(p.data(),p.size(),q.data(),q.size()));
+    partialObs.observe(sample(shortSession));
+    assert(partialObs.air.changed()&&partialObs.map.changed());
+    assert(!partialObs.tps.count&&!partialObs.switchKnown&&!partialObs.switchResponse());
+    p.resize(6);p[0]=6;
+    assert(shortSession.observeRawPair(p.data(),p.size(),q.data(),q.size()));
+    partialObs.observe(sample(shortSession));
+    assert(partialObs.air.changed()&&!partialObs.map.count);
+    // A real running engine must not qualify the stationary throttle test.
+    p.resize(11,0);p[0]=11;p[1]=3;p[2]=132;p[5]=78;p[7]=99;p[9]=25;
+    assert(shortSession.observeRawPair(p.data(),p.size(),q.data(),q.size()));
+    partialObs.observe(sample(shortSession));
+    assert(partialObs.air.count&&partialObs.map.count&&!partialObs.tps.count&&!partialObs.switchKnown);
     std::cout<<"SESSION_222_PASSIVE_SENSOR_OBSERVATIONS_OK\n";
 }

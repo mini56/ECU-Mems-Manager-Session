@@ -5,6 +5,7 @@
 namespace Mems222 {
 struct Sample {
     bool valid=false, stationary=false, airValid=false, switchValid=false;
+    bool tpsValid=false, mapValid=false;
     bool tpsStored=false, airStored=false, mapStored=false, idle=false;
     unsigned tps=0, map=0;
     int air=0;
@@ -15,20 +16,29 @@ inline Sample sample(const Mems16Na::SessionEvidence &s,const mems_data *complet
     const bool na=s.identifiedProfile()!=nullptr;
     const auto a=Mems217::frame80(s);
     if(s.partialPair())complete=nullptr;
-    const bool captured=Mems217::present(a,10);
-    if(!captured&&!complete)return r;
-    r.valid=true;r.stationary=(captured?word(a,1):complete->engine_rpm)==0;
-    const unsigned air=captured?a.bytes[5]:complete->intake_air_temp;
-    r.airValid=Mems219::temperatureAvailable(air);
-    r.air=Mems219::temperatureC(air);
-    r.tps=captured?a.bytes[9]:complete->throttle_pot;
-    r.map=captured?a.bytes[7]:complete->map_kpa;
+    // Each observation depends only on the received bytes it actually uses.
+    // The throttle/switch check still requires a positively received zero RPM.
+    const bool haveRpm=Mems217::present(a,2)||complete;
+    r.stationary=haveRpm&&(Mems217::present(a,2)?word(a,1):complete->engine_rpm)==0;
+    const bool haveAir=Mems217::present(a,5)||complete;
+    const bool haveSwitch=Mems217::present(a,10)||complete;
+    r.tpsValid=Mems217::present(a,9)||complete;
+    r.mapValid=Mems217::present(a,7)||complete;
+    r.valid=haveAir||r.tpsValid||r.mapValid||haveSwitch;
+    if(haveAir){
+        const unsigned air=Mems217::present(a,5)?a.bytes[5]:complete->intake_air_temp;
+        r.airValid=Mems219::temperatureAvailable(air);
+        r.air=Mems219::temperatureC(air);
+    }
+    if(r.tpsValid)r.tps=Mems217::present(a,9)?a.bytes[9]:complete->throttle_pot;
+    if(r.mapValid)r.map=Mems217::present(a,7)?a.bytes[7]:complete->map_kpa;
     // NA table returns a masked bit, not necessarily the normalized value 1.
-    const unsigned sw=captured?a.bytes[10]:complete->idle_switch;
-    // Ordinary 0/1 contact states are already interpreted by the legacy
-    // poll; only a non-binary masked value needs the NA-specific mapping.
-    r.switchValid=sw<=1||(na&&(sw&(sw-1u))==0);
-    r.idle=sw==0;
+    // Ordinary binary states do not require a catalogue.
+    if(haveSwitch){
+        const unsigned sw=Mems217::present(a,10)?a.bytes[10]:complete->idle_switch;
+        r.switchValid=sw<=1||(na&&(sw&(sw-1u))==0);
+        r.idle=sw==0;
+    }
     const unsigned dtc0=Mems217::present(a,13)?a.bytes[13]:complete?complete->dtc0:0;
     const unsigned dtc1=Mems217::present(a,14)?a.bytes[14]:complete?complete->dtc1:0;
     // Common ordinary-frame fault bits also used by the legacy diagnostic.
@@ -62,13 +72,13 @@ struct Observation {
         // the engine stopped. Restarting the engine discards this observation.
         if(!s.stationary){tps.clear();switchKnown=false;transitions=0;}
         else {
-            tps.add(int(s.tps),s.tpsStored);
+            if(s.tpsValid)tps.add(int(s.tps),s.tpsStored);else tps.clear();
             if(s.switchValid){
                 if(switchKnown&&lastIdle!=s.idle&&transitions<1000000u)++transitions;
                 lastIdle=s.idle;switchKnown=true;
             }else {switchKnown=false;transitions=0;}
         }
-        map.add(int(s.map),s.mapStored);
+        if(s.mapValid)map.add(int(s.map),s.mapStored);else map.clear();
     }
     bool switchResponse()const{return switchKnown&&transitions>=2&&tps.changed()&&!tps.stored;}
 };
