@@ -63,6 +63,9 @@ int main(void)
         size_t issues=0;bool section=false;
         CHECK(mems_manager_firmware_parse_header_partial((const uint8_t*)partial,sizeof(partial)-1,MEMS_FW_XF3,&h,&issues,&section));
         CHECK(issues==1&&section&&h.identity==0x900015u&&!strcmp(h.reference,"AB-12_X")&&h.tune_size==0xB00u&&!(h.present&MEMS_FW_HDR_CODE_SIZE));
+        static const char extended[]=";* PETA3 TRANSFER FILE HEADER \xE9\nECU IDENTIFICATION = \xE9,90,00,15\nCODE SIZE = 8000\n;* TUNE CONSTANT INDEX \xE9\n";
+        CHECK(mems_manager_firmware_parse_header_partial((const uint8_t*)extended,sizeof(extended)-1,MEMS_FW_XF3,&h,&issues,&section));
+        CHECK(section&&h.identity==0x900015u&&h.code_size==0x8000u&&!(h.present&MEMS_FW_HDR_REFERENCE)&&issues>=3);
         const char prefix[]=";* PETA3 TRANSFER FILE HEADER\n";
         const char suffix[]="CODE SIZE = 7000\n;* TUNE CONSTANT INDEX\n";
         static uint8_t long_header[70000];

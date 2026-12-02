@@ -248,3 +248,6 @@ EXPORTS
     mems_manager_rc5_get_last_fault_packet @244
     mems_manager_rosco_decode_partial @245
     mems_manager_rosco_read_partial @246
+    mems_manager_peta_next_record_view @247
+    mems_manager_peta_find_symbol_view @248
+    mems_manager_peta_next_token @249

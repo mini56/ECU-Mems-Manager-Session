@@ -36,22 +36,23 @@ static bool flag_group(view v){return prefix(v,"flagbyte")||prefix(v,"flag_byte"
 static bool valid_format(uint32_t f){return f==MEMS_FW_XF1||f==MEMS_FW_XF3;}
 static bool valid_symbol(view v)
 {
-    if(!v.n||v.n>=64)return false;
-    for(size_t i=0;i<v.n;++i){uint8_t c=v.p[i];if(c<32||c>126||c==','||c==';')return false;}
+    if(!v.n)return false;
+    for(size_t i=0;i<v.n;++i){uint8_t c=v.p[i];if(c<32||c==127||c==','||c==';')return false;}
     return true;
 }
 static bool scan(const uint8_t* data,size_t length,uint32_t format,size_t start,
-    uint32_t filter,const char* wanted,size_t wanted_n,mems_peta_record* out)
+    uint32_t filter,const char* wanted,size_t wanted_n,mems_peta_record* out,
+    mems_peta_record_view* raw)
 {
-    size_t p=0;uint32_t section=0,slot=0;char group[64]={0};bool marker=false;
-    if(!data||!length||!out||!valid_format(format)||start>length||filter>MEMS_PETA_FLAG)return false;
+    size_t p=0;uint32_t section=0;size_t slot=0;view group={0};bool marker=false;
+    if(!data||!length||(!out&&!raw)||!valid_format(format)||start>length||filter>MEMS_PETA_FLAG)return false;
     if(length>=3&&data[0]==0xEF&&data[1]==0xBB&&data[2]==0xBF)p=3;
     while(p<length){
         size_t offset=p;while(p<length&&data[p]!='\r'&&data[p]!='\n')++p;
         size_t rawlen=p-offset;
         if(p<length&&data[p]=='\r')++p;
         if(p<length&&data[p]=='\n')++p;
-        view v=trim((view){data+offset,rawlen}),a,b,name={0};uint32_t kind=0,row_slot=UINT32_MAX;
+        view v=trim((view){data+offset,rawlen}),a,b,name={0};uint32_t kind=0;size_t row_slot=SIZE_MAX;
         if(!marker){
             if(!v.n)continue;
             if(!prefix(v,";*")||!contains(v,format==MEMS_FW_XF1?"PETA transfer file":"PETA3 TRANSFER FILE HEADER"))return false;
@@ -62,14 +63,14 @@ static bool scan(const uint8_t* data,size_t length,uint32_t format,size_t start,
             if(contains(v,"TUNE CONSTANT INDEX")){section=MEMS_PETA_CONSTANT;continue;}
             if(contains(v,"TUNE MAP INDEX")){section=MEMS_PETA_MAP;continue;}
             if(contains(v,"VOLATILE STORAGE")){section=MEMS_PETA_VOLATILE;continue;}
-            if(contains(v,"FLAG INDEX")){section=MEMS_PETA_FLAG;group[0]=0;slot=0;continue;}
+            if(contains(v,"FLAG INDEX")){section=MEMS_PETA_FLAG;group=(view){0};slot=0;continue;}
             if(format==MEMS_FW_XF1){
                 size_t i=2;while(i<v.n&&(v.p[i]=='<'||ws(v.p[i])))++i;
                 size_t j=i;while(j<v.n&&v.p[j]!='>'&&!ws(v.p[j]))++j;
                 view g={v.p+i,j-i};
-                if(flag_group(g)&&copy(group,sizeof(group),g)){
-                    section=MEMS_PETA_FLAG;slot=0;kind=MEMS_PETA_FLAG_GROUP;name=g;
-                }else{if(section==MEMS_PETA_FLAG){section=0;group[0]=0;}continue;}
+                if(flag_group(g)&&valid_symbol(g)){
+                    group=g;section=MEMS_PETA_FLAG;slot=0;kind=MEMS_PETA_FLAG_GROUP;name=g;
+                }else{if(section==MEMS_PETA_FLAG){section=0;group=(view){0};}continue;}
             }else continue;
         }else if(v.p[0]==';')continue;
         /* XF3 flag group names need not begin with flag_byte: the archive
@@ -79,12 +80,11 @@ static bool scan(const uint8_t* data,size_t length,uint32_t format,size_t start,
          * two-field symbol,address record establishes the next group. */
         else if(format==MEMS_FW_XF3&&first_split(v,',',&a,&b)&&valid_symbol(a)&&hex_token(b)&&
                 (section==MEMS_PETA_FLAG||(section==MEMS_PETA_VOLATILE&&flag_group(a)))){
-            memset(group,0,sizeof(group));
-            if(!copy(group,sizeof(group),a))return false;
+            group=a;
             section=MEMS_PETA_FLAG;slot=0;kind=MEMS_PETA_FLAG_GROUP;name=a;
         }else if(section==MEMS_PETA_FLAG){
-            if(!group[0])continue;
-            if(slot==UINT32_MAX)return false;
+            if(!group.n)continue;
+            if(slot==SIZE_MAX)return false;
             row_slot=slot++;
             if(equals(v,"NULL")||equals(v,"%"))continue;
             if(!first_split(v,',',&name,&b))continue;
@@ -96,17 +96,56 @@ static bool scan(const uint8_t* data,size_t length,uint32_t format,size_t start,
         }
         if(!kind||!valid_symbol(name)||offset<start||(filter&&filter!=kind))continue;
         if(wanted&&(name.n!=wanted_n||memcmp(name.p,wanted,wanted_n)))continue;
-        mems_peta_record r={0};r.offset=offset;r.length=rawlen;r.next_offset=p;r.section=kind;r.slot=row_slot;
-        if(!copy(r.symbol,sizeof(r.symbol),name))return false;
-        if(kind==MEMS_PETA_FLAG||kind==MEMS_PETA_FLAG_GROUP)memcpy(r.group,group,sizeof(r.group));
+        if(raw){
+            mems_peta_record_view r={0};
+            r.offset=offset;r.length=rawlen;r.next_offset=p;r.section=kind;r.slot=row_slot;
+            r.symbol=(mems_peta_span){(size_t)(name.p-data),name.n};
+            if((kind==MEMS_PETA_FLAG||kind==MEMS_PETA_FLAG_GROUP)&&group.n)
+                r.group=(mems_peta_span){(size_t)(group.p-data),group.n};
+            *raw=r;return true;
+        }
+        /* Fixed historical structure cannot represent all symbols. Skip
+         * only its unrepresentable row, not subsequent records. The span
+         * interface retains the entire row without truncation. */
+        mems_peta_record r={0};r.offset=offset;r.length=rawlen;r.next_offset=p;r.section=kind;
+        if(row_slot!=SIZE_MAX&&row_slot>=UINT32_MAX)continue;
+        r.slot=row_slot==SIZE_MAX?UINT32_MAX:(uint32_t)row_slot;
+        if(!copy(r.symbol,sizeof(r.symbol),name))continue;
+        if((kind==MEMS_PETA_FLAG||kind==MEMS_PETA_FLAG_GROUP)&&!copy(r.group,sizeof(r.group),group))continue;
         *out=r;return true;
     }
     return false;
 }
 bool mems_manager_peta_next_record(const uint8_t* data,size_t length,uint32_t format,size_t start,mems_peta_record* out)
-{return scan(data,length,format,start,0,NULL,0,out);}
+{return scan(data,length,format,start,0,NULL,0,out,NULL);}
 bool mems_manager_peta_find_symbol(const uint8_t* data,size_t length,uint32_t format,size_t start,uint32_t section,const char* symbol,size_t symbol_length,mems_peta_record* out)
-{if(!symbol||!valid_symbol((view){(const uint8_t*)symbol,symbol_length}))return false;return scan(data,length,format,start,section,symbol,symbol_length,out);}
+{if(!symbol||!valid_symbol((view){(const uint8_t*)symbol,symbol_length}))return false;return scan(data,length,format,start,section,symbol,symbol_length,out,NULL);}
+bool mems_manager_peta_next_record_view(const uint8_t* data,size_t length,uint32_t format,size_t start,mems_peta_record_view* out)
+{return scan(data,length,format,start,0,NULL,0,NULL,out);}
+bool mems_manager_peta_find_symbol_view(const uint8_t* data,size_t length,uint32_t format,size_t start,uint32_t section,const char* symbol,size_t symbol_length,mems_peta_record_view* out)
+{if(!symbol||!valid_symbol((view){(const uint8_t*)symbol,symbol_length}))return false;return scan(data,length,format,start,section,symbol,symbol_length,NULL,out);}
+
+/* Generic token view, including empty tokens and arbitrary-size fields.
+ * Validate the selected range and balanced parentheses before publishing
+ * a span. No interpretation or implicit field limit. */
+bool mems_manager_peta_next_token(const uint8_t* data,size_t length,mems_peta_span range,
+    size_t* cursor,uint8_t delimiter,bool parentheses,mems_peta_span* out)
+{
+    if(!data||!cursor||!out||range.offset>length||range.length>length-range.offset||
+       *cursor==SIZE_MAX||*cursor>range.length)return false;
+    size_t begin=*cursor,depth=0,end=range.length;
+    bool separator=false;
+    for(size_t i=begin;i<range.length;++i){
+        uint8_t c=data[range.offset+i];
+        if(parentheses&&c=='(')++depth;
+        else if(parentheses&&c==')'){if(!depth)return false;--depth;}
+        else if(c==delimiter&&!depth){end=i;separator=true;break;}
+    }
+    if(depth)return false;
+    view token=trim((view){data+range.offset+begin,end-begin});
+    mems_peta_span result={(size_t)(token.p-data),token.n};
+    *out=result;*cursor=separator?end+1:SIZE_MAX;return true;
+}
 static bool row_view(const uint8_t* data,size_t length,const mems_peta_record* row,view* v)
 {
     if(!data||!row||row->offset>length||row->length>length-row->offset||!row->length)return false;

@@ -228,8 +228,15 @@ static bool parse_header(const uint8_t* data,size_t length,uint32_t format,
         span line=trim((span){data+start,p-start});
         while(p<length&&(data[p]=='\r'||data[p]=='\n'))++p;
         if(!ascii){
-            if(!marker||!partial)return false;
-            ++issues;pending=0;continue;
+            if(!partial)return false;
+            ++issues;
+            /* Recognize ASCII marker/section tokens even if the same
+             * line contains non-ASCII documentary text. An XF3 identity
+             * can still be valid independently of its reference. */
+            if(marker&&!starts(line,";*")&&
+                !(format==MEMS_FW_XF3&&starts(line,"ECU IDENTIFICATION"))){
+                pending=0;continue;
+            }
         }
         if(!line.n)continue;
         if(!marker){

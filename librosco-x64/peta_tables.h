@@ -26,6 +26,29 @@ ROSCO_API bool mems_manager_peta_next_record(const uint8_t* data,size_t length,
 ROSCO_API bool mems_manager_peta_find_symbol(const uint8_t* data,size_t length,
     uint32_t format,size_t start,uint32_t section,const char* symbol,size_t symbol_length,
     mems_peta_record* out);
+/* Lossless recognized-record views: no fixed string or slot quota.
+ * Names and groups are slices of the caller's immutable file, including
+ * non-ASCII bytes without guessing their encoding.
+ * Unrecognized lines remain in that original file, not guessed as rows.
+ * slot=SIZE_MAX for non-flag records. Historical fixed structures remain
+ * available; an oversized symbol is accessible via the view interface. */
+typedef struct mems_peta_span {size_t offset,length;} mems_peta_span;
+typedef struct mems_peta_record_view {
+    size_t offset,length,next_offset,slot;
+    uint32_t section;
+    mems_peta_span symbol,group;
+} mems_peta_record_view;
+ROSCO_API bool mems_manager_peta_next_record_view(const uint8_t* data,size_t length,
+    uint32_t format,size_t start,mems_peta_record_view* out);
+ROSCO_API bool mems_manager_peta_find_symbol_view(const uint8_t* data,size_t length,
+    uint32_t format,size_t start,uint32_t section,const char* symbol,size_t symbol_length,mems_peta_record_view* out);
+/* Start cursor=0 for any caller-supplied slice (e.g. original row).
+ * SIZE_MAX denotes end. Empty tokens retained, including trailing empty.
+ * Only outer spaces/tabs trimmed. When parentheses=true, delimiters
+ * inside parentheses stay in the token; invalid nesting fails without
+ * modifying outputs. Cursor and out must not overlap. */
+ROSCO_API bool mems_manager_peta_next_token(const uint8_t* data,size_t length,
+    mems_peta_span range,size_t* cursor,uint8_t delimiter,bool parentheses,mems_peta_span* out);
 typedef struct mems_peta_scalar {
     char symbol[64],location[32],type[16],offset[48],scale[48],minimum[48],maximum[48],
         unit[512],visibility[16],auxiliary[48];

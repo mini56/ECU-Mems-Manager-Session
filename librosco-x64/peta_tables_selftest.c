@@ -70,6 +70,36 @@ int main(void)
     CHECK(!NEXT(xf3,MEMS_FW_XF1,0,&row));
     CHECK(!NEXT(xf3,MEMS_FW_XF3,SIZE_MAX,&row));
     row.offset=SIZE_MAX;CHECK(!mems_manager_peta_flag_fields((const uint8_t*)xf3,strlen(xf3),&row,&g));
+    {
+        char doc[4096],name[161],group[161];memset(name,'A',160);name[160]=0;
+        memset(group,'G',160);group[160]=0;
+        int n=snprintf(doc,sizeof(doc),";* PETA3 TRANSFER FILE HEADER\n;* TUNE MAP INDEX\n%s,00",name);
+        CHECK(n>0&&(size_t)n<sizeof(doc));
+        size_t used=(size_t)n;
+        for(unsigned j=0;j<40;++j){memcpy(doc+used,",x",2);used+=2;}
+        n=snprintf(doc+used,sizeof(doc)-used,"\nshort,1,x\n;* FLAG INDEX\n%s,1234\nNULL\nflag,off,on\nnormal,1234\nnext,off,on\n",group);
+        CHECK(n>0&&(size_t)n<sizeof(doc)-used);used+=(size_t)n;
+        mems_peta_record_view v;
+        CHECK(mems_manager_peta_next_record_view((const uint8_t*)doc,used,MEMS_FW_XF3,0,&v));
+        CHECK(v.symbol.length==160&&!memcmp(doc+v.symbol.offset,name,160));
+        CHECK(mems_manager_peta_find_symbol_view((const uint8_t*)doc,used,MEMS_FW_XF3,0,MEMS_PETA_MAP,name,160,&v));
+        size_t cursor=0,tokens=0;mems_peta_span range={v.offset,v.length},token;
+        while(mems_manager_peta_next_token((const uint8_t*)doc,used,range,&cursor,',',true,&token))++tokens;
+        CHECK(tokens==42&&cursor==SIZE_MAX);
+        CHECK(mems_manager_peta_next_record((const uint8_t*)doc,used,MEMS_FW_XF3,0,&row)&&!strcmp(row.symbol,"short"));
+        CHECK(mems_manager_peta_find_symbol_view((const uint8_t*)doc,used,MEMS_FW_XF3,0,MEMS_PETA_FLAG,"flag",4,&v));
+        CHECK(v.slot==1&&v.group.length==160&&!memcmp(doc+v.group.offset,group,160));
+        CHECK(FIND(doc,MEMS_FW_XF3,0,MEMS_PETA_FLAG,"next",&row)&&row.slot==0&&!strcmp(row.group,"normal"));
+        const char nonascii[]=";* PETA3 TRANSFER FILE HEADER\n;* TUNE MAP INDEX\ncaf\xE9,1,x\n";
+        const char symbol[]="caf\xE9";
+        CHECK(mems_manager_peta_find_symbol_view((const uint8_t*)nonascii,sizeof(nonascii)-1,MEMS_FW_XF3,0,MEMS_PETA_MAP,symbol,sizeof(symbol)-1,&v));
+        CHECK(v.symbol.length==sizeof(symbol)-1&&!memcmp(nonascii+v.symbol.offset,symbol,sizeof(symbol)-1));
+        const uint8_t text[]="a,(b,c),,";
+        range=(mems_peta_span){0,sizeof(text)-1};cursor=0;
+        const size_t sizes[]={1,5,0,0};
+        for(size_t j=0;j<4;++j)CHECK(mems_manager_peta_next_token(text,sizeof(text)-1,range,&cursor,',',true,&token)&&token.length==sizes[j]);
+        CHECK(cursor==SIZE_MAX&&!mems_manager_peta_next_token(text,sizeof(text)-1,range,&cursor,',',true,&token));
+    }
     printf("PETA_TABLES %u/%u\n",checks-failures,checks);
     return failures?1:0;
 }
