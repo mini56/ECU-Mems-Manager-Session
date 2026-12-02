@@ -16,7 +16,7 @@ extern "C" {
 #endif
 
 enum {
-    MEMS_MANAGER_LUCAS5AS_MAX_PACKET = 127,
+    MEMS_MANAGER_LUCAS5AS_MAX_PACKET = 255, /* full one-byte length domain */
     MEMS_MANAGER_LUCAS5AS_FIELD_BONNET = 1u << 0,
     MEMS_MANAGER_LUCAS5AS_FIELD_IGNITION = 1u << 1,
     MEMS_MANAGER_LUCAS5AS_FIELD_DOORS = 1u << 2,
@@ -54,13 +54,17 @@ ROSCO_API bool mems_manager_lucas5as_slow_bit_high(int bit_index,
 ROSCO_API bool mems_manager_lucas5as_has_normal_wake(
     const uint8_t *bytes, size_t length);
 
-/* Normal 0x83 status with first byte = full packet length, 2..127.
- * A complete return frame is required; checksum is not invented.
+/* Normal 0x83 status with first byte = full packet length, 1..255.
+ * A length-only frame has no available fields. No checksum is invented.
+ * Acceptance is framing evidence, not proof of a documented ECU layout.
  */
 ROSCO_API bool mems_manager_lucas5as_decode_status(
     const uint8_t *frame, size_t length,
     mems_manager_lucas5as_status *status);
-/* Only 0x00 or local echo 0x83 are legitimate prefix bytes. */
+/* Only 0x00 or local echo 0x83 are legitimate prefix bytes. 0x83 can
+ * also be length 131. For a settled input prefer a unique candidate ending
+ * exactly at the input boundary; otherwise accept only a unique complete
+ * candidate. Ambiguous framing is not decoded. Input remains with caller. */
 ROSCO_API bool mems_manager_lucas5as_extract_status(
     const uint8_t *received, size_t received_length,
     uint8_t *frame, size_t frame_capacity, size_t *frame_length,
@@ -126,6 +130,15 @@ typedef struct mems_manager_lucas5as_fob_state {
 ROSCO_API bool mems_manager_lucas5as_get_fob_state(const uint8_t* frame,size_t length,
     bool confirmed_immediate_post_press,mems_manager_lucas5as_fob_state* out);
 
+/* Retrieve all bytes actually received during the latest status request,
+ * including echo, ambiguous framing and truncated replies. No I/O.
+ * out=NULL/capacity=0 queries size; short buffer leaves outputs unchanged.
+ * frame_valid says whether the request yielded an unambiguous complete
+ * frame, independently of the caller's original buffer capacity.
+ * Owner thread only; no requirement for a still-connected session. */
+ROSCO_API bool mems_manager_lucas5as_last_wire_status(
+    const mems_manager_lucas5as_session* s,uint8_t* out,size_t capacity,
+    size_t* written,bool* frame_valid);
 #ifdef __cplusplus
 }
 #endif

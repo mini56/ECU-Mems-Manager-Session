@@ -40,7 +40,7 @@ def check_dll(dll_path, arch="x64"):
     require(arch in ("x64", "x86"), "Unsupported DLL architecture")
     reference=definition(ROOT/"reference-session264/mems_manager_x64.def")
     expected=definition(ROOT/"mems_manager_x64.def", RETIRED_ORDINALS)
-    require(len(reference)==54 and len(expected)==233, 'Unexpected reference or DLL export count')
+    require(len(reference)==54 and len(expected)==234, 'Unexpected reference or DLL export count')
     require(all(expected.get(n)==o for n,o in reference.items()), 'Manager export mapping differs')
     dll=PE(dll_path)
     machine, is64, label = (0x8664, True, "AMD64 PE32+") if arch == "x64" else (0x14C, False, "I386 PE32")

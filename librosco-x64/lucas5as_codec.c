@@ -38,13 +38,15 @@ bool mems_manager_lucas5as_decode_status(
     mems_manager_lucas5as_status decoded;
     size_t i;
     if (!frame || !status ||
-        length < 2 || length > MEMS_MANAGER_LUCAS5AS_MAX_PACKET ||
+        length < 1 || length > MEMS_MANAGER_LUCAS5AS_MAX_PACKET ||
         frame[0] != length)
         return false;
     memset(&decoded, 0, sizeof(decoded));
     decoded.packet_length = (uint8_t)length;
-    decoded.available_fields |= MEMS_MANAGER_LUCAS5AS_FIELD_BONNET;
-    decoded.switch_bit7[0] = frame[1] & 0x80u;
+    if(length>1){
+        decoded.available_fields |= MEMS_MANAGER_LUCAS5AS_FIELD_BONNET;
+        decoded.switch_bit7[0] = frame[1] & 0x80u;
+    }
     if (length > 6) {
         decoded.available_fields |= MEMS_MANAGER_LUCAS5AS_FIELD_IGNITION;
         decoded.switch_bit7[1] = frame[6] & 0x80u;
@@ -97,17 +99,24 @@ bool mems_manager_lucas5as_extract_status(
     mems_manager_lucas5as_status decoded;
     if (!received || !frame || !frame_length || !frame_offset || !status)
         return false;
-    /* The source does not permit scanning arbitrary bytes for an
-     * apparent tiny length. Only skip known 0x00/0x83 local echo. */
-    while (offset < received_length &&
-           (received[offset] == 0x00u || received[offset] == 0x83u))
-        ++offset;
-    if (offset >= received_length)
-        return false;
-    n = received[offset];
-    if (n < 2 || n > MEMS_MANAGER_LUCAS5AS_MAX_PACKET ||
-        received_length - offset < n || frame_capacity < n)
-        return false;
+    /* A 0x83 byte is both a possible echo and a possible length (131).
+     * Enumerate candidates only across legitimate prefix bytes. The
+     * caller supplies a settled input; don't scan arbitrary payload. */
+    size_t complete=0,exact=0,first=0,last_exact=0;
+    for(size_t i=0;i<received_length;++i){
+        const size_t candidate=received[i],remaining=received_length-i;
+        if(candidate&&candidate<=remaining){
+            if(!complete)first=i;
+            ++complete;
+            if(candidate==remaining){++exact;last_exact=i;}
+        }
+        if(received[i]!=0x00u&&received[i]!=0x83u)break;
+    }
+    if(exact==1)offset=last_exact;
+    else if(!exact&&complete==1)offset=first;
+    else return false;
+    n=received[offset];
+    if(frame_capacity<n)return false;
     if (!mems_manager_lucas5as_decode_status(received + offset, n, &decoded))
         return false;
     /* On success only, publish output and preserve all raw bytes. */
@@ -132,7 +141,7 @@ bool mems_manager_lucas5as_get_fob_state(const uint8_t* frame,size_t length,
     bool confirmed_immediate_post_press,mems_manager_lucas5as_fob_state* out)
 {
     mems_manager_lucas5as_fob_state r={0};
-    if(!frame||!out||length<2u||length>MEMS_MANAGER_LUCAS5AS_MAX_PACKET||
+    if(!frame||!out||length<1u||length>MEMS_MANAGER_LUCAS5AS_MAX_PACKET||
        frame[0]!=length)return false;
     for(unsigned i=0;i<4u;++i){
         if(16u+i>=length)break;

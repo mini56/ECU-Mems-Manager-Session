@@ -130,3 +130,11 @@ Limites restantes : les lectures historiques à structure fixe (mems_data, RPM s
 - Catalogues injection et DTC : comparaison ASCII insensible à la casse comme les recherches documentaires; 296 et 123 références respectivement vérifiées sans doublons de nom. Famille non reconnue ne masque plus les preuves de nom indépendantes; aucune permission active déduite.
 - Lucas 5AS : octets de série partiels conservés avec masque de présence dans des bits libres, structure inchangée. Limite 127 et ambiguïté 0x83 longueur/écho non résolues par ce lot; pas de modification spéculative du transport.
 - Aucun export/ordinal ajouté ou modifié. Tests écrits, non exécutés. Aucun run ni compilation ni modification du programme. La démonstration intégrale reste incomplète.
+
+## Lot Lucas 5AS — base 2e4a66d1ba5ef8f307bc4d3340907718c7894063
+
+- Supprime le plafond documentaire 127; longueur annoncée sur un octet, domaine 1..255. Le paquet de longueur 1 ne présente aucun champ. Aucun décodage supplémentaire arbitraire.
+- 0x83 est soit écho, soit longueur 131. Extraction sur flux stabilisé, préférence pour un candidat unique finissant à la frontière; sinon candidat complet unique. Ambiguïté non tranchée par invention. Réception avec stockage extensible et délai absolu préexistant; accès au flux reçu, y compris écho, réponse tronquée, ambiguïté ou capacité insuffisante, via ordinal 237. En cas d'échec de l'ouverture initiale la session n'est pas publiée et son stockage est libéré (contrat historique).
+- 234 exports, les 233 précédents conservés; contrôles et tests synthétiques 1..255 préparés. Aucune commande active ajoutée, aucune compilation, aucun run, aucun changement de programme. La validation matérielle et la démonstration globale restent à faire.
+
+Cas limite explicite : écho 83 suivi d'une trame de 130 octets et trame directe de 131 octets peuvent avoir exactement le même flux. Les tests exigent alors conservation du flux et absence de qualification automatique, non la suppression des octets. L'appelant ayant établi le début exact peut décoder directement la tranche cohérente. Aucun test exécuté.

@@ -116,49 +116,70 @@ static bool wait_normal_wake(HANDLE handle)
 static bool request_status(mems_manager_lucas5as_session *session,
                            uint8_t *frame, size_t capacity, size_t *written)
 {
-    uint8_t received[256];
     uint8_t full[MEMS_MANAGER_LUCAS5AS_MAX_PACKET];
     mems_manager_lucas5as_status decoded;
-    size_t count = 0;
-    size_t output = 0;
-    size_t offset = 0;
-    DWORD sent = 0;
-    const uint8_t request = 0x83u;
-    ULONGLONG start;
-    if (!session || !serial_usable(session->serial) ||
-        !frame || !written || capacity < 2)
-        return false;
-    /* Like the existing Qt Session205 reader, do not accept stale
-     * bytes left in the buffer from the preceding wake or request. */
-    if (!PurgeComm(session->serial, PURGE_RXCLEAR) ||
-        !WriteFile(session->serial, &request, 1, &sent, NULL) || sent != 1) {
+    size_t output=0,offset=0;
+    DWORD sent=0;
+    const uint8_t request=0x83u;
+    if(!session||!serial_usable(session->serial)||!frame||!written||!capacity)return false;
+    session->last_wire_length=0;session->last_wire_valid=false;
+    if(!PurgeComm(session->serial,PURGE_RXCLEAR)||
+       !WriteFile(session->serial,&request,1,&sent,NULL)||sent!=1){
         session->connected=false;return false;
     }
-
-    start = GetTickCount64();
-    while (GetTickCount64() - start < 2000u) {
-        DWORD got = 0;
-        if (count >= sizeof(received))
-            return false;
-        if (!ReadFile(session->serial, received + count,
-                      (DWORD)(sizeof(received) - count), &got, NULL) ||
-            got > sizeof(received) - count) {
+    const ULONGLONG start=GetTickCount64();
+    ULONGLONG last=start;
+    while(GetTickCount64()-start<2000u){
+        DWORD got=0;
+        /* Grow before reading so every received byte has storage. No
+         * prefix-size quota. Read in bounded chunks (not a packet cap). */
+        if(session->last_wire_capacity-session->last_wire_length<256u){
+            if(session->last_wire_length>SIZE_MAX-256u){session->connected=false;return false;}
+            const size_t needed=session->last_wire_length+256u;
+            size_t next=session->last_wire_capacity;
+            if(next<=SIZE_MAX/2u)next*=2u;
+            if(next<needed)next=needed;
+            uint8_t* expanded=(uint8_t*)realloc(session->last_wire,next);
+            if(!expanded){session->connected=false;return false;}
+            session->last_wire=expanded;session->last_wire_capacity=next;
+        }
+        if(!ReadFile(session->serial,session->last_wire+session->last_wire_length,256u,&got,NULL)||got>256u){
+            if(got<=256u)session->last_wire_length+=got;
             session->connected=false;return false;
         }
-        count += (size_t)got;
-        if (mems_manager_lucas5as_extract_status(
-                received, count, full, sizeof(full), &output,
-                &offset, &decoded)) {
-            if (capacity < output)
-                return false;
-            memcpy(frame, full, output);
-            *written = output;
-            return true;
-        }
-        if (got == 0)
+        session->last_wire_length+=got;
+        if(got)last=GetTickCount64();
+        else{
+            /* Settle echo/length ambiguity after the same configured
+             * 40 ms idle receive interval; no premature short projection.
+             * The absolute request deadline remains 2000 ms. */
+            if(session->last_wire_length&&GetTickCount64()-last>=40u){
+                if(mems_manager_lucas5as_extract_status(session->last_wire,
+                    session->last_wire_length,full,sizeof(full),&output,&offset,&decoded)){
+                    session->last_wire_valid=true;
+                    if(capacity<output)return false;
+                    memcpy(frame,full,output);*written=output;return true;
+                }
+            }
             Sleep(10);
+        }
+    }
+    /* Even an unresolved or truncated stream remains accessible. */
+    if(mems_manager_lucas5as_extract_status(session->last_wire,
+        session->last_wire_length,full,sizeof(full),&output,&offset,&decoded)){
+        session->last_wire_valid=true;
+        if(capacity<output)return false;
+        memcpy(frame,full,output);*written=output;return true;
     }
     return false;
+}
+bool mems_manager_lucas5as_last_wire_status(const mems_manager_lucas5as_session* s,
+    uint8_t* out,size_t capacity,size_t* written,bool* frame_valid)
+{
+    if(!s||s->busy||!written||!frame_valid||(!out&&capacity)||
+       (out&&capacity<s->last_wire_length))return false;
+    if(out&&s->last_wire_length)memcpy(out,s->last_wire,s->last_wire_length);
+    *written=s->last_wire_length;*frame_valid=s->last_wire_valid;return true;
 }
 
 bool mems_manager_lucas5as_open_normal(
@@ -233,5 +254,6 @@ void mems_manager_lucas5as_close(
         CloseHandle(session->serial);
         session->serial = INVALID_HANDLE_VALUE;
     }
+    free(session->last_wire);
     free(session);
 }

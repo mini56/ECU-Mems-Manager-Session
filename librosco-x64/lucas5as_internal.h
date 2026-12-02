@@ -6,6 +6,9 @@ struct mems_manager_lucas5as_session {
     HANDLE serial;
     uint8_t initial_packet[MEMS_MANAGER_LUCAS5AS_MAX_PACKET];
     size_t initial_length;
+    uint8_t* last_wire;
+    size_t last_wire_length,last_wire_capacity;
+    bool last_wire_valid;
     bool connected;
     bool busy;
     uint8_t learning_phase;

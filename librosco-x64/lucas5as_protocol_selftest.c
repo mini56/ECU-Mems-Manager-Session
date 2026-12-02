@@ -21,7 +21,7 @@ int main(void)
     const uint8_t wrong_wake[] = { 0x55,0x83,0xF7 };
     uint8_t original[49] = {0};
     uint8_t shortened[19] = {0};
-    uint8_t output[128] = {0};
+    uint8_t output[255] = {0};
     uint8_t start = 0, stop = 0;
     size_t produced = 999, offset = 999;
     mems_manager_lucas5as_status status;
@@ -125,7 +125,7 @@ int main(void)
             &produced,&offset,&status));
     }
     {
-        uint8_t packet[127]={0};
+        uint8_t packet[255]={0};
         mems_manager_lucas5as_fob_state fobs,copy;
         for(unsigned n=16;n<=20;++n){
             uint8_t short_packet[20]={0};short_packet[0]=(uint8_t)n;
@@ -143,7 +143,7 @@ int main(void)
             CHECK(!!(status.available_fields&MEMS_MANAGER_LUCAS5AS_FIELD_SERIAL)==(n==23));
             for(unsigned j=0;j<3;++j)CHECK(status.serial_little_endian[j]==(j+20<n?j+21:0));
         }
-        for(size_t n=2;n<=sizeof(packet);++n)for(unsigned context=0;context<2;++context)
+        for(size_t n=1;n<=sizeof(packet);++n)for(unsigned context=0;context<2;++context)
             for(unsigned value=0;value<=255u;++value){
                 packet[0]=(uint8_t)n;
                 for(unsigned j=0;j<4u;++j)packet[16u+j]=(uint8_t)(value+j);
@@ -157,12 +157,32 @@ int main(void)
                 CHECK(fobs.press_count_valid_mask==(context?mask:0u));
             }
         copy=fobs;
-        CHECK(!mems_manager_lucas5as_get_fob_state(packet,126,true,&fobs));
+        CHECK(!mems_manager_lucas5as_get_fob_state(packet,254,true,&fobs));
         CHECK(!mems_manager_lucas5as_get_fob_state(packet,1,true,&fobs));
-        CHECK(!mems_manager_lucas5as_get_fob_state(packet,128,true,&fobs));
+        CHECK(!mems_manager_lucas5as_get_fob_state(packet,256,true,&fobs));
         CHECK(!mems_manager_lucas5as_get_fob_state(NULL,127,true,&fobs));
         CHECK(!mems_manager_lucas5as_get_fob_state(packet,127,true,NULL));
         CHECK(memcmp(&copy,&fobs,sizeof(fobs))==0);
+    }
+    {
+        uint8_t wire[257],packet[255];
+        for(unsigned n=1;n<=255;++n){
+            memset(packet,0xF0,sizeof(packet));packet[0]=(uint8_t)n;
+            /* Length 131 is indistinguishable from echo until enough
+             * data are available. Here the payload gives a unique end. */
+            CHECK(mems_manager_lucas5as_decode_status(packet,n,&status)&&status.packet_length==n);
+            if(n==1)CHECK(!status.available_fields);
+            CHECK(mems_manager_lucas5as_extract_status(packet,n,output,sizeof(output),&produced,&offset,&status));
+            CHECK(produced==n&&offset==0&&!memcmp(packet,output,n));
+            wire[0]=0;wire[1]=0x83;memcpy(wire+2,packet,n);
+            const bool ok=mems_manager_lucas5as_extract_status(wire,n+2,output,sizeof(output),&produced,&offset,&status);
+            /* Echo plus a 130-byte frame is also a 131-byte candidate.
+             * The exact raw bytes are identical under both explanations. */
+            CHECK(ok==(n!=130u));
+            if(ok)CHECK(produced==n&&offset==2&&!memcmp(packet,output,n));
+        }
+        memset(wire,0xF0,131);wire[0]=131;wire[1]=130;
+        CHECK(!mems_manager_lucas5as_extract_status(wire,131,output,sizeof(output),&produced,&offset,&status));
     }
     if (failures) {
         fprintf(stderr,"LUCAS5AS_PROTOCOL_SELFTEST_FAIL (%d)\n",failures);

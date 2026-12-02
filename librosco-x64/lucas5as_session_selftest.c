@@ -19,6 +19,8 @@ typedef struct {
     bool bad_wake;
     bool no_status;
     bool truncated_status;
+    unsigned packet_size;
+    bool no_echo,ambiguous;
     bool fail_write;
     int opens;
     int closes;
@@ -46,9 +48,10 @@ static bool queue_in(const uint8_t *bytes, size_t n)
 }
 static void status_reply(void)
 {
-    uint8_t frame[49]={0};
+    uint8_t frame[255]={0};
+    const size_t length=g.packet_size?g.packet_size:49u;
     uint8_t prefix[]={0x00,0x83};
-    frame[0]=(uint8_t)sizeof(frame);
+    frame[0]=(uint8_t)length;
     frame[1]=0x80;
     frame[6]=0x80;
     frame[9]=0;
@@ -56,8 +59,9 @@ static void status_reply(void)
     frame[16]=1;frame[17]=3;frame[18]=5;frame[19]=7;
     frame[20]=0x12;frame[21]=0x34;frame[22]=0x56;
     memcpy(frame+35,"AP3.005AS-98MY",14);
-    if (!queue_in(prefix,sizeof(prefix))) failures++;
-    if (!queue_in(frame,g.truncated_status ? 20 : sizeof(frame))) failures++;
+    if(g.ambiguous)frame[1]=130;
+    if (!g.no_echo&&!queue_in(prefix,sizeof(prefix))) failures++;
+    if (!queue_in(frame,g.truncated_status ? 20 : length)) failures++;
 }
 static HANDLE WINAPI MockCreateFileA(LPCSTR name,DWORD access,DWORD share,
                                       LPSECURITY_ATTRIBUTES sec,DWORD creation,
@@ -191,7 +195,7 @@ static BOOL WINAPI MockWriteFile(HANDLE h,LPCVOID src,DWORD count,LPDWORD sent,
 int main(void)
 {
     mems_manager_lucas5as_session *session=NULL;
-    uint8_t packet[128]={0};
+    uint8_t packet[255]={0};
     size_t got=0;
     mems_manager_lucas5as_status status;
 
@@ -213,6 +217,25 @@ int main(void)
     CHECK(got==49 && g.status_reads==2);
     CHECK(g.output_size==2 && g.output[1]==0x83);
 
+    {
+        uint8_t wire[257];size_t n=0;bool valid=false;
+        for(unsigned echo=0;echo<2;++echo)for(unsigned length=128;length<=255;++length){
+            g.no_echo=echo==0;g.packet_size=length;g.output_size=0;
+            const bool unique=!(echo&&length==130u);
+            const bool ok=mems_manager_lucas5as_read_status(session,packet,sizeof(packet),&got);
+            CHECK(ok==unique);
+            CHECK(mems_manager_lucas5as_last_wire_status(session,NULL,0,&n,&valid)&&valid==unique&&n==length+(echo?2u:0u));
+            CHECK(mems_manager_lucas5as_last_wire_status(session,wire,sizeof(wire),&n,&valid)&&wire[echo?2:0]==length);
+            if(ok)CHECK(got==length&&!memcmp(wire+(echo?2:0),packet,length));
+        }
+        g.no_echo=true;g.packet_size=131;g.ambiguous=true;g.output_size=0;
+        CHECK(!mems_manager_lucas5as_read_status(session,packet,sizeof(packet),&got));
+        CHECK(mems_manager_lucas5as_last_wire_status(session,wire,sizeof(wire),&n,&valid)&&n==131&&!valid&&wire[0]==131&&wire[1]==130);
+        g.ambiguous=false;g.packet_size=255;g.output_size=0;
+        CHECK(!mems_manager_lucas5as_read_status(session,packet,127,&got));
+        CHECK(mems_manager_lucas5as_last_wire_status(session,wire,sizeof(wire),&n,&valid)&&n==255&&valid);
+        g.no_echo=false;g.packet_size=0;g.output_size=0;
+    }
     g.no_status=true;
     got=867;
     CHECK(!mems_manager_lucas5as_read_status(session,packet,sizeof(packet),&got));
@@ -221,6 +244,8 @@ int main(void)
     g.truncated_status=true;
     CHECK(!mems_manager_lucas5as_read_status(session,packet,sizeof(packet),&got));
     CHECK(got==867);
+    {size_t n=0;bool valid=true;uint8_t wire[22];
+     CHECK(mems_manager_lucas5as_last_wire_status(session,wire,sizeof(wire),&n,&valid)&&n==22&&!valid);}
     g.fail_write=true;
     CHECK(!mems_manager_lucas5as_read_status(session,packet,sizeof(packet),&got));
     CHECK(!mems_manager_lucas5as_initial_status(session,packet,sizeof(packet),&got));
