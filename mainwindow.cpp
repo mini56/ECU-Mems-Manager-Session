@@ -1294,6 +1294,70 @@ static void completeRawCalculatedRows(QGridLayout *grid,QHash<QLabel*,QLabel*> &
   }
 }
 
+// Apply the same passive decode to complete and short frames, without
+// changing table geometry, descriptions or received bytes. Only real fields
+// are considered. The optional constant metadata never authorizes decoding.
+static void applyOrdinaryCalculatedRows(QGridLayout *first,QGridLayout *second,
+                                        const Mems16Na::SessionEvidence &s,const mems_data *data)
+{
+  using namespace Mems16Na;
+  const auto a=s.frame80(),b=s.frame7d();
+  const auto m=Mems220::decode(s,data);
+  const auto field=[&](QGridLayout *grid,const char *id,const QString &value){
+    for(int row=1;row<grid->rowCount();++row){
+      auto *ri=grid->itemAtPosition(row,2),*ci=grid->itemAtPosition(row,3);
+      auto *raw=ri?qobject_cast<QLabel*>(ri->widget()):nullptr;
+      auto *calc=ci?qobject_cast<QLabel*>(ci->widget()):nullptr;
+      if(raw&&calc&&raw->objectName()==QString::fromLatin1(id)&&raw->text()!=QStringLiteral("--")){
+        calc->setText(value);calc->setToolTip(value);break;
+      }
+    }
+  };
+  const auto numericField=[&](QGridLayout *grid,const char *id,const Value &v,const QString &value){
+    if(v.availability==Availability::Available||v.availability==Availability::NotUsed)field(grid,id,value);
+  };
+  // DTC0/1 use the known common bit interpretation even without a D1 name.
+  const auto dtc0=receivedDtc(s,Group::Dtc0,data),dtc1=receivedDtc(s,Group::Dtc1,data);
+  if(dtc0.availability!=Availability::Missing)field(second,"m_80_0D",dtcText(s.identifiedProfile(),Group::Dtc0,dtc0));
+  if(dtc1.availability!=Availability::Missing)field(second,"m_80_0E",dtcText(s.identifiedProfile(),Group::Dtc1,dtc1));
+  const char *dtcNames[]={"m_7D_05","m_7D_0E","m_7D_11","m_7D_16","m_7D_10"};
+  for(int g=2;g<=6;++g){
+    const auto d=receivedDtc(s,static_cast<Group>(g),data);
+    if(d.availability==Availability::Missing)continue;
+    const QString value=s.identifiedProfile()?dtcText(s.identifiedProfile(),static_cast<Group>(g),d):
+        g==2?MemsExtendedDtc::diagnosticDtc2Text(&s,d.raw):MemsExtendedDtc::text(&s,g,d.raw);
+    field(first,dtcNames[g-2],receivedResult(QString::number(d.raw),value));
+  }
+  if(!s.identifiedProfile()){
+    numericField(second,"m_80_10",m.hotPosition,steps(m.hotPosition));
+    numericField(second,"m_80_11",m.learnVoltage,Mems220::voltage(m));
+    numericField(second,"m_80_0B",m.dn,Mems220::inputState(m.dn));
+    numericField(second,"m_80_0C",m.ac,Mems220::inputState(m.ac));
+    numericField(second,"m_80_1B",m.ignition80,Mems220::inputState(m.ignition80));
+    numericField(first,"m_7D_01",m.ignition7d,Mems220::inputState(m.ignition7d));
+    numericField(first,"m_7D_13",m.idleCorrection,numeric(m.idleCorrection,0,QStringLiteral(" RPM")));
+    numericField(first,"m_7D_15",m.idleError,Mems220::idleError(m));
+    numericField(first,"m_7D_1F",m.learnCount,Mems220::count(m));
+    const char *hi[]={"m_7D_17","m_7D_19","m_7D_1B","m_7D_1D"};
+    const char *lo[]={"m_7D_18","m_7D_1A","m_7D_1C","m_7D_1E"};
+    for(unsigned i=0;i<4;++i){
+      numericField(first,hi[i],m.references[i],Mems220::reference(m,i));
+      numericField(first,lo[i],m.references[i],Mems220::reference(m,i));
+    }
+  }
+  if(Mems217::present(b,11))field(first,"m_7D_0B",MemsCorrection::detail(Mems219::correctionReading(s,false),false));
+  if(Mems217::present(b,12))field(first,"m_7D_0C",MemsCorrection::detail(Mems219::correctionReading(s,true),true));
+  if(Mems217::ordinary19(s)&&Mems217::present(b,15))field(first,"m_7D_0F",steps(available(b.bytes[15],b.bytes[15])));
+  if(Mems217::ordinary19(s)&&Mems217::present(b,2))field(first,"m_7D_02",QString::number(Mems219::ordinaryThrottleDeg(s,b.bytes[2]),'f',1)+QStringLiteral(" °"));
+  const auto constant=[&](QGridLayout *grid,Frame f,unsigned command,unsigned offset,const char *id){
+    if(Mems217::present(f,offset)&&f.bytes[offset]==255&&Mems19FieldFacts::constantFF(s.firmwareName().c_str(),command,offset))
+      field(grid,id,I18n::text(29001));
+  };
+  constant(second,a,0x80,4,"m_80_04");constant(second,a,0x80,6,"m_80_06");
+  constant(first,b,0x7d,3,"m_7D_03");constant(first,b,0x7d,7,"m_7D_07");
+  constant(first,b,0x7d,8,"m_7D_08");constant(first,b,0x7d,16,"m_7D_10");
+}
+
 // Mirror received ordinary rows into both views, with the same conversion
 // and reference help. Do not copy padded or missing fields as measurements.
 static QVariantMap ordinaryReceivedRows(QGridLayout *first,QGridLayout *second,
@@ -1658,7 +1722,7 @@ void MainWindow::onDataReady()
     if(auto *unit=findChild<QLabel*>(QStringLiteral("session217InjectionUnit")))
         unit->setText(partialInjection.kind==Mems219::CorrectionKind::Unqualified?I18n::text(29112):MemsCorrection::unit(partialInjection,false));
     // Short frames can still carry either adjustment independently.
-    const bool partialInjectionProfile=Mems217::injectionProfile(naEvidence);
+    const bool partialInjectionProfile=Mems217::ordinary19(naEvidence)||Mems217::injectionProfile(naEvidence);
     if(MemsPartial::present(a,16))
         m_ui->e_IdleDecay_lcd->display(partialInjectionProfile?int(a[16]):int(a[16])-35);
     else m_ui->e_IdleDecay_lcd->display(QStringLiteral("--"));
@@ -1708,6 +1772,7 @@ void MainWindow::onDataReady()
     retainOrdinaryReferenceTitles(m_ui->HF_table,m_ui->HF_table_2);
     completeRawCalculatedRows(m_ui->HF_table,m_naExtraValues,false,{b.data(),b.size()});
     completeRawCalculatedRows(m_ui->HF_table_2,m_naExtraValues,false,{a.data(),a.size()});
+    applyOrdinaryCalculatedRows(m_ui->HF_table,m_ui->HF_table_2,naEvidence,nullptr);
     m_summaryTab->updatePartialOrdinaryRows(ordinaryReceivedRows(m_ui->HF_table,m_ui->HF_table_2,
       {b.data(),b.size()},{a.data(),a.size()}));
     m_ui->raw->setProperty("sessionRawHasLayout",true);
@@ -2101,7 +2166,7 @@ void MainWindow::onDataReady()
  m_ui->m_uk30_2->setText(QString::number(data->uk1C)); */
 
  // m_ui->e_lambdavoltage_lcd->display(data->lambda_voltage * 4) ;
- const bool injectionProfile=Mems217::injectionProfile(naEvidence);
+ const bool injectionProfile=Mems217::ordinary19(naEvidence)||Mems217::injectionProfile(naEvidence);
  const auto frame7d=Mems217::frame7d(naEvidence);
  const auto frame80=Mems217::frame80(naEvidence);
  const auto injectionReading=Mems219::correctionReading(naEvidence,false,data->long_term_fuel_trim);
@@ -2140,7 +2205,7 @@ void MainWindow::onDataReady()
     else
     {m_ui->r_7D_01->setText(I18n::text(7020) /* EN: Off */);}
  m_ui->m_7D_02->setText(QString::number(data->throttle_angle));
- m_ui->r_7D_02->setText(QString::number(Mems219::legacyThrottleDeg(data->throttle_angle),'f',1)+QStringLiteral(" °"));
+ m_ui->r_7D_02->setText(QString::number(Mems219::ordinaryThrottleDeg(naEvidence,data->throttle_angle),'f',1)+QStringLiteral(" °"));
  m_ui->m_7D_03->setText(QString::number(data->uk6));
  if(MemsExtendedDtc::short13(naEvidence.firmwareName().c_str())){
     rememberNaLabel(m_ui->label_0x03);
@@ -2246,15 +2311,11 @@ void MainWindow::onDataReady()
     else
     {m_ui->r_80_0C->setText(I18n::text(7041) /* EN: Off */);} 
  m_ui->m_80_0D->setText(QString::number(data->dtc0));
-  if ((data->dtc0)!= 0)
-    {m_ui->r_80_0D->setText(I18n::text(7042) /* EN: FAULTS */);}
-    else
-    {m_ui->r_80_0D->setText(I18n::text(7043) /* EN: no fault */);}  
+  m_ui->r_80_0D->setText(Mems16Na::dtcText(naEvidence.identifiedProfile(),Mems16Na::Group::Dtc0,
+      Mems16Na::receivedDtc(naEvidence,Mems16Na::Group::Dtc0,data)));
  m_ui->m_80_0E->setText(QString::number(data->dtc1));
-  if ((data->dtc1)!= 0)
-    {m_ui->r_80_0E->setText(I18n::text(7044) /* EN: FAULTS */);}
-    else
-    {m_ui->r_80_0E->setText(I18n::text(7045) /* EN: no fault */);}  
+  m_ui->r_80_0E->setText(Mems16Na::dtcText(naEvidence.identifiedProfile(),Mems16Na::Group::Dtc1,
+      Mems16Na::receivedDtc(naEvidence,Mems16Na::Group::Dtc1,data)));
  m_ui->m_80_0F->setText(QString::number(data->idle_set_point));
  if(auto *out=m_naExtraValues.value(m_ui->m_80_0F,nullptr))out->setText(QString::number(data->idle_set_point)+QStringLiteral(" RPM"));
  m_ui->m_80_10->setText(QString::number(data->idle_hot));
@@ -2323,7 +2384,7 @@ void MainWindow::onDataReady()
       const unsigned hi=23+2*i,lo=hi+1;
       if(Mems217::present(b,hi))raws[i]->setText(QString::number(b.bytes[hi]));
       if(Mems217::present(b,lo))lows[i]->setText(QString::number(b.bytes[lo]));
-      const QString converted=m.throttleReference.availability==Availability::Available?Mems220::reference(m):QStringLiteral("--");
+      const QString converted=m.references[i].availability==Availability::Available?Mems220::reference(m,unsigned(i)):QStringLiteral("--");
       if(auto *out=extra(lows[i],m_ui->HF_table))out->setText(converted);
       if(auto *out=extra(raws[i],m_ui->HF_table))out->setText(converted);
     }
@@ -2336,6 +2397,7 @@ void MainWindow::onDataReady()
     raw7d.empty()?Mems217::frame7d(naEvidence):Mems16Na::Frame{raw7d.data(),raw7d.size()});
   completeRawCalculatedRows(m_ui->HF_table_2,m_naExtraValues,false,
     raw80.empty()?Mems217::frame80(naEvidence):Mems16Na::Frame{raw80.data(),raw80.size()});
+  applyOrdinaryCalculatedRows(m_ui->HF_table,m_ui->HF_table_2,naEvidence,data);
   m_summaryTab->updatePartialOrdinaryRows(ordinaryReceivedRows(m_ui->HF_table,m_ui->HF_table_2,
     raw7d.empty()?Mems217::frame7d(naEvidence):Mems16Na::Frame{raw7d.data(),raw7d.size()},
     raw80.empty()?Mems217::frame80(naEvidence):Mems16Na::Frame{raw80.data(),raw80.size()}),false);

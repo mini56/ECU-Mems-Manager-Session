@@ -30,7 +30,7 @@ inline QVariantMap values(const Mems16Na::SessionEvidence &s){
     };
     word("rpm",a,1,1.0);temp("coolant_c",3);temp("intake_c",5);
     byte("map_kpa",a,7,1.0);byte("battery_v",a,8,0.1);
-    if(present(b,2))add("throttle_deg",b[2],throttleDegrees(b[2],s.identifiedProfile()!=nullptr));
+    if(present(b,2))add("throttle_deg",b[2],Mems219::ordinaryThrottleDeg(s,b[2]));
     byte("lambda_mv",b,6,5.0);
     byte("idle_steps",a,18,1.0);word("coil1_us",a,23,2.0);
     // Retain received octets even if their physical meaning varies by ECU.

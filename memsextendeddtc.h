@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <cstddef>
 #include <cstring>
+#include "mems19_field_facts.h"
 namespace MemsExtendedDtc {
 enum class Status { Missing, NotUsed, Unverified, Decoded };
 struct Result {
@@ -48,12 +49,17 @@ inline unsigned offset(int group) {
 // legacy octet without separate capture, not a missing value.
 inline Result decodeByte(const char *f,int group,unsigned r,std::size_t n=0) {
     if(offset(group)==256||r>255)return {Status::Missing,0,0,0,0};
-    if(!f||!*f)return {Status::Unverified,r,0,0,r};
+    // Zero in a received DTC group has no asserted bit, irrespective of D1.
+    // Known constant/reserved groups are handled below before this conclusion.
+    if(Mems19FieldFacts::constantFF(f,0x7d,offset(group)))
+        return {r==255?Status::NotUsed:Status::Unverified,r,0,0,r==255?0u:r};
     if(group==4&&equivalent009(f))return {r==0?Status::NotUsed:Status::Unverified,r,0,0,r};
     if((group>=3&&group<=5&&eq(f,"TBP7F015"))||(group==3&&eq(f,"SELFG007"))||(group==5&&turbo(f))||
        (group==6&&equivalent009(f)))
         return {r==255?Status::NotUsed:Status::Unverified,r,0,0,r==255?0u:r};
     if(group>=3&&group<=5&&short13(f))return {Status::Unverified,r,0,0,r};
+    if(group>=2&&group<=5&&r==0)return {Status::Decoded,0,0,0,0};
+    if(!f||!*f)return {Status::Unverified,r,0,0,r};
     unsigned faults=0,states=0,technical=0,possible=0;
     bool complete=false;
     if(group==2&&dtc2Known(f)){faults=0xB4;possible=0xF4;}

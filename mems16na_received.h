@@ -17,7 +17,21 @@ inline Measurements qualifyReceivedMeasurements(const SessionEvidence &s,Measure
     if(Mems220::profile19(s)){
         Mems220::qualifyCommonFields(m.idleHot,m.learnVoltage,m.idleError,m.learnCount,m.throttleReference);
         if(has(m.ac)&&m.ac.raw<=1)m.ac=available(m.ac.raw,m.ac.raw==0);
+        if(has(m.pn)&&m.pn.raw<=255u&&(m.pn.raw&(m.pn.raw-1u))==0u)m.pn=available(m.pn.raw,m.pn.raw==0);
+        if(has(m.ignitionOff)&&m.ignitionOff.raw<=1)m.ignitionOff=available(m.ignitionOff.raw,m.ignitionOff.raw!=0);
+        if(has(m.idleBase))m.idleBase=available(m.idleBase.raw,m.idleBase.raw);
+        if(has(m.throttleAngle))m.throttleAngle=available(m.throttleAngle.raw,Mems219::ordinaryThrottleDeg(s,m.throttleAngle.raw));
+        if(has(m.throttleVoltage))m.throttleVoltage=available(m.throttleVoltage.raw,Mems219::throttleVoltage(m.throttleVoltage.raw,false));
     }
+    // Optional constant fields are a documentary fact, not a permission.
+    // A different received value remains raw rather than being overwritten.
+    const auto optionalTemp=[&](Value &v,unsigned offset){
+        if(!has(v))return;
+        if(Mems19FieldFacts::constantFF(s.firmwareName().c_str(),0x80,offset)){
+            if(v.raw==255)v=constantFF(v.raw);
+        }else if(Mems219::temperatureAvailable(v.raw))v=available(v.raw,Mems219::temperatureC(v.raw));
+    };
+    if(Mems220::profile19(s)){optionalTemp(m.ambient,4);optionalTemp(m.fuel,6);}
     return m;
 }
 inline Measurements receivedMeasurements(const SessionEvidence &s,const mems_data *d) {

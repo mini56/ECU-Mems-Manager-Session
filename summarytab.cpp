@@ -392,7 +392,7 @@ void SummaryTab::updateData(mems_data *data,const Mems16Na::SessionEvidence *na)
 
   setValue(m_rowIdleHot,
            QString::number(data->idle_hot),
-           na&&Mems217::injectionProfile(*na)&&Mems217::present(Mems217::frame80(*na),16)?QString::number(Mems217::frame80(*na).bytes[16])+QStringLiteral(" ")+I18n::text(29065):QString::number(data->idle_hot - 35)+QStringLiteral(" ")+I18n::text(29065));
+           na&&(Mems217::ordinary19(*na)||Mems217::injectionProfile(*na))&&Mems217::present(Mems217::frame80(*na),16)?QString::number(Mems217::frame80(*na).bytes[16])+QStringLiteral(" ")+I18n::text(29065):QString::number(data->idle_hot - 35)+QStringLiteral(" ")+I18n::text(29065));
 
   setValue(m_rowUk2, QString::number(data->uk2), QString::number(data->uk2));
 
@@ -427,7 +427,7 @@ void SummaryTab::updateData(mems_data *data,const Mems16Na::SessionEvidence *na)
 
   setValue(m_rowThrottleAngle,
            QString::number(data->throttle_angle),
-           QString::number(data->throttle_angle * 0.6, 'f', 1) + " °");
+           QString::number(na?Mems219::ordinaryThrottleDeg(*na,data->throttle_angle):Mems219::legacyThrottleDeg(data->throttle_angle), 'f', 1) + " °");
 
   setValue(m_rowUk6, QString::number(data->uk6), QString::number(data->uk6));
   if(na&&MemsExtendedDtc::short13(na->firmwareName().c_str())){
@@ -524,10 +524,12 @@ void SummaryTab::updateData(mems_data *data,const Mems16Na::SessionEvidence *na)
 
   setValue(m_rowDtc0,
            QString::number(data->dtc0),
-           data->dtc0 != 0 ? I18n::text(6683) /* EN: FAULTS */ : I18n::text(6684) /* EN: no fault */);
+           Mems16Na::dtcText(na?na->identifiedProfile():nullptr,Mems16Na::Group::Dtc0,
+               na?Mems16Na::receivedDtc(*na,Mems16Na::Group::Dtc0,data):Mems16Na::decodeDtcByte(nullptr,Mems16Na::Group::Dtc0,data->dtc0)));
   setValue(m_rowDtc1,
            QString::number(data->dtc1),
-           data->dtc1 != 0 ? I18n::text(6685) /* EN: FAULTS */ : I18n::text(6686) /* EN: no fault */);
+           Mems16Na::dtcText(na?na->identifiedProfile():nullptr,Mems16Na::Group::Dtc1,
+               na?Mems16Na::receivedDtc(*na,Mems16Na::Group::Dtc1,data):Mems16Na::decodeDtcByte(nullptr,Mems16Na::Group::Dtc1,data->dtc1)));
   if(na && na->identifiedProfile())applyNaPresentation(*na,false,data);
   else {
     const QString raw=MemsExtendedDtc::diagnosticDtc2Raw(na,data->dtc2);
@@ -781,7 +783,7 @@ void SummaryTab::apply220Presentation(const Mems16Na::SessionEvidence &s,const m
     const QString label=j==0?I18n::text(2972001):I18n::text(2972002).arg(j+1);
     item(hi[j],0)->setText(label);item(lo[j],0)->setText(label+QStringLiteral(" (LSB)"));
     const unsigned high=23+2*j,low=high+1;
-    const QString converted=m.throttleReference.availability==Availability::Available?Mems220::reference(m):QStringLiteral("--");
+    const QString converted=m.references[j].availability==Availability::Available?Mems220::reference(m,unsigned(j)):QStringLiteral("--");
     const unsigned fallbackHigh[]={complete?unsigned(complete->uk11):0,complete?unsigned(complete->uk13):0,
         complete?unsigned(complete->uk15):0,complete?unsigned(complete->uk1A):0};
     const unsigned fallbackLow[]={complete?unsigned(complete->uk12):0,complete?unsigned(complete->uk14):0,

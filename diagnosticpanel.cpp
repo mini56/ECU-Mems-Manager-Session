@@ -265,7 +265,7 @@ void DiagnosticPanel::rebuild(const mems_data &d)
     const auto dtc2=MemsExtendedDtc::diagnosticDtc2(&m_naEvidence,d.dtc2);
     const unsigned fault2=dtc2.faults;
     const bool hasDtc = (d.dtc0 != 0 || d.dtc1 != 0 || fault2 != 0);
-    const bool incompleteDtc2=dtc2.status!=MemsExtendedDtc::Status::Decoded;
+    const bool incompleteDtc2=dtc2.status==MemsExtendedDtc::Status::Missing||dtc2.status==MemsExtendedDtc::Status::Unverified;
     incomplete=incompleteDtc2;
     if(dtc2.indicators)++warnings;
     addCheck(I18n::text(6813) /* EN: ECU faults */,
@@ -286,7 +286,8 @@ void DiagnosticPanel::rebuild(const mems_data &d)
             I18n::text(qualifiedCoolant?6841:6849),I18n::text(qualifiedCoolant?2972905:2974103));
     }
     addCheck(QStringLiteral("DTC 2"),MemsExtendedDtc::diagnosticDtc2Raw(&m_naEvidence,d.dtc2),
-        fault2?I18n::text(29051):dtc2.indicators?I18n::text(6801):I18n::text(6849),
+        fault2?I18n::text(29051):dtc2.indicators?I18n::text(6801):
+        (dtc2.status==MemsExtendedDtc::Status::Decoded||dtc2.status==MemsExtendedDtc::Status::NotUsed)?I18n::text(6841):I18n::text(6849),
         MemsExtendedDtc::diagnosticDtc2Text(&m_naEvidence,d.dtc2));
     for(int group=3;group<=5;++group){
         const unsigned legacy=group==3?d.dtc3:group==4?d.dtc4:d.dtc5;

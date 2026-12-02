@@ -33,6 +33,18 @@ int main(){
         require(decode("REGI1297",5,b,32).faults==(r==255?0:r&0x20));
         b[5]=static_cast<std::uint8_t>(r);require(decode("KBHBG009",2,b,32).faults==(r==255?0:r&0xB4));
     }
+    // A received zero has no asserted bit; absence and FF stay distinct.
+    for(const char *f:{"UNKNOWN","KLH4V010",""})for(int g=2;g<=5;++g){
+        require(decodeByte(f,g,0).status==Status::Decoded);
+        require(decodeByte(f,g,0).faults==0);
+    }
+    require(decodeByte(nullptr,2,0).status==Status::Decoded);
+    require(decodeByte("UNKNOWN",2,0x80).status==Status::Unverified);
+    require(decodeByte("KLH4V010",6,255).status==Status::NotUsed);
+    require(decodeByte("UNKNOWN",6,255).status==Status::Unverified);
+    require(Mems19FieldFacts::constantFF("KLH4V010",0x80,4));
+    require(!Mems19FieldFacts::constantFF("KLH3G015",0x80,4));
+    require(!Mems19FieldFacts::constantFF("TAH7G018",0x80,6));
     // Exhaustive raw-byte parity for the independently proven equivalent ROM.
     require(dtc2Known("KBHBV002")&&sync19("KBHBV002")&&extraFaultMask("KBHBV002")==6);
     for(int group=2;group<=6;++group){
@@ -48,7 +60,7 @@ int main(){
         shortFrame[5]=static_cast<std::uint8_t>(r);
         for(const char *f:{"ABEMR002","KBE6R003","MGE7R002"}){
             const auto d=diagnosticDtc2(f,shortFrame,14,r);
-            require(d.raw==r&&d.faults==(r==255?0:r&3)&&d.status==Status::Unverified);
+            require(d.raw==r&&d.faults==(r==255?0:r&3)&&d.status==(r==0?Status::Decoded:Status::Unverified));
         }
         const auto unknown=diagnosticDtc2("UNKNOWN",shortFrame,14,r);
         require(unknown.raw==r&&unknown.faults==0&&unknown.indicators==r);

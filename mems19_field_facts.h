@@ -1,0 +1,26 @@
+#pragma once
+// Documentary constant fields, not an ECU eligibility list. Unknown variants
+// retain their received values; a constant is never inferred from FF alone.
+// Source: ROM diagnostic rows 30 00 FF 00 (research/mems-firmwares-20261126).
+#include <cstdint>
+#include <cstring>
+namespace Mems19FieldFacts {
+struct ConstantFields { const char *name; std::uint32_t ff80,ff7d; };
+constexpr std::uint32_t bit(unsigned n){return std::uint32_t(1)<<n;}
+inline bool constantFF(const char *firmware,unsigned command,unsigned offset){
+    if(!firmware||offset>=32)return false;
+    constexpr std::uint32_t common7d=bit(3)|bit(7)|bit(8)|bit(16);
+    static const ConstantFields verified[]={
+        {"KBHBG009",bit(4)|bit(6),common7d},
+        {"KLH4V010",bit(4)|bit(6),common7d},
+        {"KLH3G015",bit(6),common7d},
+        {"TAH7G018",bit(4),common7d},
+        {"TFHSV006",bit(4),common7d},
+        {"TBP7F015",bit(4),common7d|bit(14)|bit(17)|bit(22)},
+        {"SELFG007",bit(4),common7d|bit(14)}
+    };
+    for(const auto &v:verified)if(std::strcmp(v.name,firmware)==0)
+        return ((command==0x80?v.ff80:command==0x7d?v.ff7d:0u)&bit(offset))!=0;
+    return false;
+}
+}

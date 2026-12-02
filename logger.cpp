@@ -91,7 +91,11 @@ bool Logger::openNaSegment(const Mems16Na::SessionEvidence &na)
   m_logFileStream<<QString::fromLatin1(Mems16Na::LogV2::marker(ordinary))<<"\n"
     <<"# ECU_ID="<<identity<<"\n"
     <<"# FIRMWARE="<<(printable?firmware:QString())<<"\n";
-  if(ordinary)m_logFileStream<<"# FIRMWARE_HEX="<<firmware.toLatin1().toHex().toUpper()<<"\n";
+  if(ordinary){
+    m_logFileStream<<"# FIRMWARE_HEX="<<firmware.toLatin1().toHex().toUpper()<<"\n";
+    // Additive metadata, not a change to the historical CSV columns.
+    if(m_mems->ecuFamily()==MemsEcuFamily::Mems19)m_logFileStream<<"# FAMILY=MEMS19\n";
+  }
   m_logFileStream<<"# STARTED="<<now.toOffsetFromUtc(now.offsetFromUtc()).toString(Qt::ISODateWithMs)<<"\n"
     <<QString::fromStdString(Mems16Na::LogV2::header(ordinary))<<endl;
   if(m_logFileStream.status()!=QTextStream::Ok || !m_logFile.flush()) {

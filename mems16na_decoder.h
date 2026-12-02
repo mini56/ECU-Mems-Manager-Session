@@ -218,8 +218,8 @@ inline DtcResult decodeDtcByte(const Profile *p,Group g,std::uint8_t r) {
         return {Availability::Missing,0,0,0,0};
     if(!p){
         const unsigned common=ordinaryFaultMask(g);
-        return {Availability::Unverified,r,static_cast<std::uint8_t>(r&common),0,
-            static_cast<std::uint8_t>(r&~common)};
+        return {(g==Group::Dtc0||g==Group::Dtc1)&&!(r&~common)?Availability::Available:Availability::Unverified,
+            r,static_cast<std::uint8_t>(r&common),0,static_cast<std::uint8_t>(r&~common)};
     }
     const auto d=definition(p,g);
     if (d.constant) return {r==255?Availability::NotUsed:Availability::Unverified,

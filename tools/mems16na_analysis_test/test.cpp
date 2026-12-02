@@ -171,7 +171,12 @@ int main(int argc,char **argv) {
     CHECK(replay19.numbers.at(col19("na_idle_error_rpm_value"))==-1);
     CHECK(replay19.numbers.at(col19("na_tps_ref4_tps_value"))==42.5);
     complete.uk1B=0;
-    CHECK(qIsNaN(row(ordinary19,stamp,&complete,true).numbers.at(col19("na_tps_ref4_tps_value"))));
+    CHECK(row(ordinary19,stamp,&complete,true).numbers.at(col19("na_tps_ref4_tps_value"))==42.0);
+    SessionEvidence live19Anonymous;live19Anonymous.setOrdinary19Transport(true);
+    const auto anonymousLive=row(live19Anonymous,stamp,&complete,true);
+    CHECK(anonymousLive.numbers.at(col19("na_injection_time_us_value"))==8);
+    CHECK(anonymousLive.numbers.at(col19("na_idle_error_rpm_value"))==-1);
+    CHECK(anonymousLive.numbers.at(col19("na_tps_ref4_tps_value"))==42.0);
     const auto fieldOnly=identity(QStringLiteral("KBHBG010"),QStringLiteral("90001001"));
     const auto fieldRow=row(fieldOnly,stamp,&complete,true);
     CHECK(fieldRow.numbers.at(col19("na_injection_time_us_value"))==8);

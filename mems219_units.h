@@ -9,12 +9,14 @@ inline unsigned lambdaMv(unsigned raw){return raw*5u;}
 inline double coilMs(unsigned raw){return raw*0.002;}
 inline double ignitionAdjustmentDeg(unsigned raw){return (int(raw)-48)*0.5;}
 inline double legacyThrottleDeg(unsigned raw){return raw*0.6;}
+inline double ordinaryThrottleDeg(const Mems16Na::SessionEvidence &s,unsigned raw){
+    return raw*((s.identifiedProfile()||Mems217::ordinary19(s))?0.5:0.6);
+}
 inline double throttleVoltage(unsigned raw,bool na){return na?raw*5.0/255.0:raw*0.02;}
 inline double throttleVoltagePercent(unsigned raw,bool na){const double v=throttleVoltage(raw,na);return v>=5.0?100.0:v*20.0;}
 inline bool temperatureAvailable(unsigned raw){return raw>0&&raw<250;}
 inline bool lambdaQualified(const Mems16Na::SessionEvidence &s){
-    return Mems217::injectionProfile(s)&&(!s.identifiedProfile()||!s.identifiedProfile()->alternateTransmission)
-        &&Mems217::present(Mems217::frame7d(s),12);
+    return Mems217::lambdaConversionProfile(s)&&Mems217::present(Mems217::frame7d(s),12);
 }
 inline bool injectionAvailable(const Mems16Na::SessionEvidence &s){
     return Mems217::injectionConversionProfile(s)&&Mems217::present(Mems217::frame7d(s),11);
@@ -40,7 +42,7 @@ inline CorrectionReading correctionReading(const Mems16Na::SessionEvidence &s,bo
         return {CorrectionKind::Unqualified,int(raw)};
     // The existing conversion applies to the received octet, regardless
     // of whether the optional wire trace is available.
-    if(lambda?Mems217::injectionProfile(s):Mems217::injectionConversionProfile(s))
+    if(lambda?Mems217::lambdaConversionProfile(s):Mems217::injectionConversionProfile(s))
         return {CorrectionKind::Qualified,lambda?int(raw)-100:Mems217::injectionUs(raw)};
     return {CorrectionKind::Historical,int(raw)-(lambda?100:128)};
 }

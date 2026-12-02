@@ -364,6 +364,9 @@ void MEMSInterface::runServiceLoop()
   m_connectedState.storeRelease(connected ? 1 : 0);
 
   m_serviceLoopRunning = true;
+  // Use the actually negotiated transport; D1/catalogue membership is not
+  // a prerequisite for ordinary MEMS 1.9 passive decoding.
+  m_naSession.setOrdinary19Transport(family==MemsEcuFamily::Mems19);
   bool transportHealthy = true;
   { QMutexLocker locker(&m_dataMutex); m_mems2jValues.clear();m_mems2jFaults.clear(); }
   m_instrumentOtherForced.storeRelease(0);

@@ -477,7 +477,7 @@ void AnalysisTab::parseCsv(const QString &path)
     }
     QTextStream stream(&file);
     QStringList headers;
-    bool naV2=false,ordinaryV3=false,structured=false;
+    bool naV2=false,ordinaryV3=false,structured=false,ordinary19Transport=false;
     QString firmware,ecuId,started;
     QChar separator=QLatin1Char(',');
     // Ignore optional ECU identifier / comments but never discard the actual
@@ -493,6 +493,7 @@ void AnalysisTab::parseCsv(const QString &path)
             const QByteArray bytes=Mems16Na::Analysis::exactHex(line.mid(15),8);
             firmware=QString::fromLatin1(bytes.constData(),bytes.size());continue;
         }
+        if(ordinaryV3&&line==QStringLiteral("# FAMILY=MEMS19")){ordinary19Transport=true;continue;}
         if(line==QStringLiteral("# STRUCTURED_SCHEMA=1")){structured=true;continue;}
         if(naV2&&line.startsWith(QStringLiteral("# ECU_ID="))){ecuId=line.mid(9);continue;}
         if(naV2&&line.startsWith(QStringLiteral("# FIRMWARE="))){firmware=line.mid(11);continue;}
@@ -525,7 +526,8 @@ void AnalysisTab::parseCsv(const QString &path)
     }
     if(!headers.isEmpty() && headers[0].startsWith(QLatin1Char('#')))
         headers[0]=headers[0].mid(1).trimmed();
-    const auto identity=Mems16Na::Analysis::identity(firmware,ecuId);
+    auto identity=Mems16Na::Analysis::identity(firmware,ecuId);
+    identity.setOrdinary19Transport(ordinary19Transport);
     QVector<int> replayOrder;
     QStringList inputHeaders=headers;
     if(naV2) {

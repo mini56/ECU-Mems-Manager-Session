@@ -244,7 +244,8 @@ int main(int argc,char**argv){
     CHECK(anonymousAccess.measurements().idleHot.availability==Availability::Unverified);
     CHECK(anonymousAccess.measurements().lambdaFault.availability==Availability::Available);
     CHECK(anonymousAccess.measurements().closedLoop.availability==Availability::Available);
-    CHECK(anonymousAccess.dtc(Group::Dtc0).availability==Availability::Unverified);
+    const auto anonDtc0=anonymousAccess.dtc(Group::Dtc0);
+    CHECK(anonDtc0.availability==((anonDtc0.raw&~ordinaryFaultMask(Group::Dtc0))?Availability::Unverified:Availability::Available));
     CHECK(anonymousAccess.observeRawPair(a.data()+1,a.size()-1,b.data()+1,b.size()-1));
     CHECK(anonymousAccess.ready()&&!anonymousAccess.qualifiedPair());
     transaction(anonymousAccess,0x91,{0x91,1});

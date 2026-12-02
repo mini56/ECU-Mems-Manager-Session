@@ -1,12 +1,12 @@
 #pragma once
 // Read-only decode of ordinary, coherent 80/7D frames. No serial I/O.
-// KBHBG009: XF3 ID 90 00 09; ROM table 3C54/58, 3CFE, 3D02,
-// 3D0A/0E/12/16 and 3D1A. KBHBV002: identical code/data except ID/checksum.
- // No extrapolation to other 1.9 variants.
+// Ordinary MEMS 1.9 wire fields: no identity/catalogue prerequisite.
+// ROM/XF3 examples include KBHBG009, KLH4V010, TBP7F015, TAH7G018;
+// some variants use four independent learned reference words.
 #include "mems219_units.h"
 namespace Mems220 {
 inline bool profile19(const Mems16Na::SessionEvidence &s){
-    return Mems217::equivalent19(s);
+    return Mems217::ordinary19(s);
 }
 // The same already documented physical conversions are used by the
 // ordinary display, enriched journal, replay and expert observation.
@@ -19,16 +19,9 @@ inline void qualifyCommonFields(Mems16Na::Value &hot,Mems16Na::Value &learn,
     if(has(learn))learn=available(learn.raw,learn.raw*0.1);
     if(has(idle))idle=available(idle.raw,int(idle.raw)-32768);
     if(has(count))count=available(count.raw,count.raw);
-    // The documented ROM reads the same RAM word for each of the four
-    // references (table 3D0A/0E/12/16). Compare every complete received
-    // copy, but do not require bytes that were never transmitted.
-    const Value *first=nullptr;
-    bool consistent=true;
-    for(const auto &v:refs)if(has(v)){
-        if(!first)first=&v;
-        else if(v.raw!=first->raw)consistent=false;
-    }
-    if(consistent)for(auto &v:refs)if(has(v))v=available(v.raw,v.raw/256.0);
+    // Four actual words, independently decoded. Repeated-source ROMs are
+    // not a reason to reject independent reference words in other variants.
+    for(auto &v:refs)if(has(v))v=available(v.raw,v.raw/256.0);
 }
 struct Measurements {
     bool profile=false, pair=false;
@@ -37,6 +30,7 @@ struct Measurements {
         throttleReference=Mems16Na::missing(), learnCount=Mems16Na::missing(),
         dn=Mems16Na::missing(), ac=Mems16Na::missing(), ignition80=Mems16Na::missing(),
         ignition7d=Mems16Na::missing(), fanRequest=Mems16Na::missing();
+    Mems16Na::Value references[4]={Mems16Na::missing(),Mems16Na::missing(),Mems16Na::missing(),Mems16Na::missing()};
 };
 inline bool hasReceivedFields(const Mems16Na::SessionEvidence &s,const mems_data *complete=nullptr){
     return Mems217::present(Mems217::frame80(s),11)||Mems217::present(Mems217::frame7d(s),1)||
@@ -77,27 +71,30 @@ inline Measurements decode(const Mems16Na::SessionEvidence &s,const mems_data *c
     // frames; it is independent of the two-ROM equivalence catalogue.
     if(m.idleCorrection.availability!=Availability::Missing)
         m.idleCorrection=ordinaryIdleSigned(m.idleCorrection.raw);
-    // Qualify the remaining profile-specific fields only with their evidence.
-    if(!m.profile)return m;
+    // Preserve each word even for a shorter/unknown ordinary frame.
     m.pair=Mems217::present(a,27)&&Mems217::present(b,32);
     auto has=[](const Value &v){return v.availability!=Availability::Missing;};
-    Value refs[]={m.throttleReference,raw(b,25,true),raw(b,27,true),raw(b,29,true)};
+    Value (&refs)[4]=m.references;
+    refs[0]=m.throttleReference;refs[1]=raw(b,25,true);refs[2]=raw(b,27,true);refs[3]=raw(b,29,true);
     if(complete){
         const unsigned fallback[]={unsigned(complete->uk13)*256u+complete->uk14,
             unsigned(complete->uk15)*256u+complete->uk16,unsigned(complete->uk1A)*256u+complete->uk1B};
         for(unsigned i=1;i<4;++i)if(!has(refs[i]))refs[i]=unverified(fallback[i-1]);
     }
-    qualifyCommonFields(m.hotPosition,m.learnVoltage,m.idleError,m.learnCount,refs);
-    m.throttleReference=refs[0];
-    // V1.43 ch137: internal bit states, not physical switch polarity.
-    const unsigned dn=m.dn.raw,ac=m.ac.raw,i80=m.ignition80.raw,i7=m.ignition7d.raw,fan=m.fanRequest.raw;
-    if(has(m.dn)&&(dn==0||dn==128))m.dn=available(dn,dn!=0);
-    if(has(m.ac)&&ac<=1)m.ac=available(ac,ac==0);
-    if(has(m.ignition80)&&has(m.ignition7d)&&((i80==1&&i7==0)||(i80==0&&i7==64))){
-        m.ignition80=available(i80,i7!=0);
-        m.ignition7d=available(i7,i7!=0);
+    // The actual 1.9 protocol establishes the ordinary layout. Older
+    // transports retain their historical/variant-specific decoders.
+    if(m.profile){
+        qualifyCommonFields(m.hotPosition,m.learnVoltage,m.idleError,m.learnCount,refs);
+        // 80/0B and 7D/01 are masked bits; their masks vary by ROM.
+        auto bit=[](unsigned n){return n<=255u&&(n&(n-1u))==0u;};
+        const unsigned dn=m.dn.raw,ac=m.ac.raw,i80=m.ignition80.raw,i7=m.ignition7d.raw,fan=m.fanRequest.raw;
+        if(has(m.dn)&&bit(dn))m.dn=available(dn,dn!=0);
+        if(has(m.ac)&&ac<=1)m.ac=available(ac,ac==0);
+        if(has(m.ignition80)&&i80<=1)m.ignition80=available(i80,i80!=0);
+        if(has(m.ignition7d)&&bit(i7))m.ignition7d=available(i7,i7!=0);
+        if(has(m.fanRequest)&&(fan==0||fan==8))m.fanRequest=available(fan,fan!=0);
     }
-    if(has(m.fanRequest)&&(fan==0||fan==8))m.fanRequest=available(fan,fan!=0);
+    m.throttleReference=refs[0];
     return m;
 }
 }

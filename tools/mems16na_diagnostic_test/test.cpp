@@ -685,9 +685,10 @@ int main(int argc,char **argv) {
         CHECK(value(29029,3)==QString::number(int(d.long_term_fuel_trim)-128)+QStringLiteral(" ")+I18n::text(2973901));
         CHECK(!value(29029,3).contains(QStringLiteral("µs")));
         auto lost19=extended;lost19.discardPair();
+        d.dtc2=0;
         summary.updateData(&d,&lost19);
-        CHECK(value(6630,2)==QString::number(d.dtc2));
-        CHECK(value(6630,3).contains(I18n::text(29063).arg(d.dtc2)));
+        CHECK(value(6630,2)==QStringLiteral("0"));
+        CHECK(value(6630,3)==I18n::text(29003));
         summary.updateData(&d,&extended);
         CHECK(value(29026,3)==QStringLiteral("14.3 V"));
         CHECK(value(29031,3)==QStringLiteral("-1 RPM"));

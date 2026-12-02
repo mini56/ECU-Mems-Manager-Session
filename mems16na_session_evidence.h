@@ -12,6 +12,10 @@
 namespace Mems16Na {
 class SessionEvidence {
 public:
+    // The verified live transport is independent of D0/D1 identity and is
+    // used only for passive ordinary-frame interpretation, never commands.
+    void setOrdinary19Transport(bool value) { ordinary19Transport_=value; }
+    bool ordinary19Transport() const { return ordinary19Transport_; }
     // Match the same proven 1.9 identities used for the ordinary-frame decoder.
     bool equivalentOrdinary19() const {
         return haveIdentity_&&identity_[1]==0&&
@@ -65,6 +69,7 @@ public:
     }
 
     void reset() {
+        ordinary19Transport_=false;
         clearCoolantHistory();
         previousD1Firmware_.clear();
         identity_.fill(0); haveIdentity_=false; profile_=nullptr; firmware_.clear(); extended7d_.clear(); extended80_.clear();
@@ -250,6 +255,7 @@ private:
     }
     std::array<std::uint8_t,4> identity_{};
     bool haveIdentity_=false;
+    bool ordinary19Transport_=false;
     const Profile* profile_=nullptr;
     std::string firmware_,previousD1Firmware_;
     std::vector<std::uint8_t> extended7d_,extended80_;

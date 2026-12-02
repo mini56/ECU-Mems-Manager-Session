@@ -16,9 +16,18 @@ inline bool injectionProfile(const Mems16Na::SessionEvidence &s) {
     const bool v001=s.firmwareName()=="KBHBV001"&&id[0]==0xc2&&id[1]==0&&id[2]==1;
     return s.identifiedProfile() || equivalent19(s) || v001;
 }
-// 010 has the same injection row and XF3 scaling, but other fields differ.
+// Passive protocol decoding must not use the historical ROM equivalence
+// catalogue as an authorization list. The live handshake establishes 1.9;
+// documentary matches remain useful for older offline captures.
+inline bool ordinary19(const Mems16Na::SessionEvidence &s){
+    return s.ordinary19Transport()||equivalent19(s);
+}
 inline bool injectionConversionProfile(const Mems16Na::SessionEvidence &s){
-    return injectionProfile(s)||s.fieldCompatible010();
+    return ordinary19(s)||injectionProfile(s)||s.fieldCompatible010();
+}
+inline bool lambdaConversionProfile(const Mems16Na::SessionEvidence &s){
+    return (ordinary19(s)||injectionProfile(s))&&
+        (!s.identifiedProfile()||!s.identifiedProfile()->alternateTransmission);
 }
 inline Mems16Na::Frame frame80(const Mems16Na::SessionEvidence &s) { return s.frame80(); }
 inline Mems16Na::Frame frame7d(const Mems16Na::SessionEvidence &s) { return s.frame7d(); }
@@ -36,7 +45,7 @@ inline bool ordinaryLoopKnown(const Mems16Na::SessionEvidence &s,unsigned raw){
 // The existing NA observer accepts a single masked bit as well as a
 // normalized ordinary 0/1 input. Share that rule with partial-frame consumers.
 inline bool ordinaryIdleSwitchKnown(const Mems16Na::SessionEvidence &s,unsigned raw){
-    return raw<=1u||(s.identifiedProfile()&&raw<=255u&&(raw&(raw-1u))==0);
+    return raw<=1u||((s.identifiedProfile()||ordinary19(s))&&raw<=255u&&(raw&(raw-1u))==0);
 }
 struct Observation {
     bool valid=false, lambdaValid=false, coolantValid=false, lambdaFault=false, lambdaObserved=false, coolantFault=false, coolantObserved=false, closedLoop=false;
