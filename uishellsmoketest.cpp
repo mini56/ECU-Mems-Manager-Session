@@ -12,6 +12,8 @@
 #include "tooltipbubblemanager.h"
 #include "expert/IaMemsService.h"
 #include "diagnosticpanel.h"
+#include "mems_raw_decode.h"
+#include "mems16na_received.h"
 #include <QHelpEvent>
 #include <QToolTip>
 #include <QVBoxLayout>
@@ -2027,11 +2029,22 @@ int runUiShellSmokeTest(QApplication &app)
         tx(0xd1,{0xd1,'A','A','N','M','P','0','0','2',0x98,0,2,2});
         std::vector<std::uint8_t> a(29,0),b(33,0);
         a[0]=0x80;a[1]=28;a[5]=255;a[7]=255;a[16]=8;a[17]=32;
+        // The raw pair and complete DLL structure must be the same sample.
+        a[2]=0x03;a[3]=0x84;a[4]=100;a[8]=40;a[9]=138;
+        a[24]=0x04;a[25]=0xe2;
         b[0]=0x7d;b[1]=32;b[6]=0x40;b[10]=1;b[12]=129;
         b[15]=255;b[17]=255;b[18]=255;b[20]=126;b[21]=0x7f;b[22]=0xff;b[23]=255;
         tx(0x80,a);tx(0x7d,b);
-        if(!na.ready()){logSmoke(QStringLiteral("FAIL IA NA test identity"));return 8;}
-        mems_data d{};d.engine_rpm=900;d.battery_voltage=138;d.coolant_temp=100;d.map_kpa=40;d.coil_time=1250;
+        if(!na.ready()||!na.identifiedProfile()){logSmoke(QStringLiteral("FAIL IA NA test identity"));return 8;}
+        mems_raw_frames raw{};
+        std::copy(a.begin()+1,a.end(),raw.frame80);
+        std::copy(b.begin()+1,b.end(),raw.frame7d);
+        mems_data d{};
+        if(!mems_decode_raw_pair(&raw,&d)||d.engine_rpm!=900||d.battery_voltage!=138||
+           d.coolant_temp!=100||d.map_kpa!=40||d.coil_time!=1250||
+           d.long_term_fuel_trim!=129||d.idle_error2!=0x7f||d.uk10!=0xff||d.dtc2!=0x40||d.dtc4!=255){
+            logSmoke(QStringLiteral("FAIL IA NA coherent raw/DLL fixture"));return 8;
+        }
         DiagnosticPanel panel;panel.updateData(&d,&na);
         auto *service=IaMemsService::instance();
         QString answer;
@@ -2040,19 +2053,44 @@ int runUiShellSmokeTest(QApplication &app)
             answer.clear();service->askWithLibrary(question);return answer;
         };
         service->setNaDiagnostic(na,d,panel.naDiagnosticReport());
+        bool passed=true;
+        const auto require=[&](bool result,const QString &label){
+            if(!result){passed=false;logSmoke(QStringLiteral("FAIL IA NA ")+label);}
+        };
         const QString diagnostic=ask(QStringLiteral("diagnostic moteur"));
-        bool passed=diagnostic.contains(panel.naDiagnosticReport().section(QLatin1Char('\n'),0,0))
-            &&diagnostic.contains(I18n::text(29019))&&diagnostic.contains(QStringLiteral("8 µs"))
-            &&diagnostic.contains(QStringLiteral("-1 RPM"));
-        passed=ask(QStringLiteral("DTC 4")).contains(I18n::text(29001))&&passed;
-        passed=ask(QStringLiteral("DTC 2")).contains(I18n::text(29019))&&passed;
-        passed=ask(QStringLiteral("correction temps injection")).contains(QStringLiteral("8 µs"))&&passed;
-        passed=ask(QStringLiteral("historique")).contains(I18n::text(29083).arg(1))&&passed;
+        const QString title=panel.naDiagnosticReport().section(QLatin1Char('\n'),0,0);
+        require(!title.isEmpty()&&diagnostic.contains(title),QStringLiteral("live diagnostic report"));
+        require(diagnostic.contains(I18n::text(29019)),QStringLiteral("live diagnostic DTC2 state"));
+        require(diagnostic.contains(QStringLiteral("8 µs")),QStringLiteral("live diagnostic injection"));
+        require(diagnostic.contains(QStringLiteral("-1 RPM")),QStringLiteral("live diagnostic idle error"));
+        require(ask(QStringLiteral("DTC 4")).contains(I18n::text(29001)),QStringLiteral("live DTC4"));
+        require(ask(QStringLiteral("DTC 2")).contains(I18n::text(29019)),QStringLiteral("live DTC2"));
+        require(ask(QStringLiteral("correction temps injection")).contains(QStringLiteral("8 µs")),QStringLiteral("focused injection"));
+        require(ask(QStringLiteral("historique")).contains(I18n::text(29083).arg(1)),QStringLiteral("first history sample"));
+        // Loss of an optional capture does not invalidate a newly received
+        // complete DLL structure. The very same values and DTCs must survive.
         na.discardPair();panel.updateData(&d,&na);
+        require(!na.rawPairValid(),QStringLiteral("no auxiliary capture fixture"));
         service->setNaDiagnostic(na,d,panel.naDiagnosticReport());
-        passed=ask(QStringLiteral("diagnostic moteur")).contains(I18n::text(29048))&&passed;
+        const QString withoutTrace=ask(QStringLiteral("diagnostic moteur"));
+        require(withoutTrace.contains(QStringLiteral("8 µs")),QStringLiteral("DLL-only injection"));
+        require(withoutTrace.contains(QStringLiteral("-1 RPM")),QStringLiteral("DLL-only idle error"));
+        require(withoutTrace.contains(I18n::text(29019)),QStringLiteral("DLL-only DTC2 state"));
+        require(ask(QStringLiteral("DTC 4")).contains(I18n::text(29001)),QStringLiteral("DLL-only DTC4"));
+        require(ask(QStringLiteral("DTC 2")).contains(I18n::text(29019)),QStringLiteral("DLL-only DTC2"));
+        require(ask(QStringLiteral("historique")).contains(I18n::text(29083).arg(2)),QStringLiteral("second history sample"));
+        // Without either receipt, no physical field or DTC is available.
+        const auto absent=receivedMeasurements(na,nullptr);
+        require(absent.injectionTime.availability==Availability::Missing&&
+                absent.idleError.availability==Availability::Missing&&
+                receivedDtc(na,Group::Dtc2,nullptr).availability==Availability::Missing,
+                QStringLiteral("missing sample is not a DLL receipt"));
+        require(numeric(absent.injectionTime,0,QStringLiteral(" µs"))==I18n::text(29048),
+                QStringLiteral("missing sample unavailable"));
         service->setConnected(false);service->clearNaDiagnostic();
-        passed=ask(QStringLiteral("AANMP002 DTC 4")).contains(I18n::text(29001))&&passed;
+        const QString reference=ask(QStringLiteral("AANMP002 DTC 4"));
+        require(reference.contains(I18n::text(29001))&&reference.contains(I18n::text(29074)),
+                QStringLiteral("offline DTC4 documentary reference"));
         QObject::disconnect(connection);
         service->clearConversation();
         service->setProperty("iaMemsActiveDocumentaryComponent",QVariant());
