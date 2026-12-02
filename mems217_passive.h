@@ -51,7 +51,10 @@ struct Observation {
         if(s.partialPair())complete=nullptr;
         const bool rpmPresent=present(a,2)||complete;
         const unsigned rpm=present(a,2)?Mems16Na::word(a,1):complete?complete->engine_rpm:0;
-        if(!rpmPresent||rpm==0){reset();return;}
+        // Running RPM is required for a dynamic warming/crossing test,
+        // not to retain an independently received fault status.
+        const bool running=rpmPresent&&rpm>0;
+        if(!running)reset();
         const bool temperaturePresent=present(a,3)||complete;
         coolantFaultQualified=present(a,13)||complete;
         const unsigned fault0=present(a,13)?a.bytes[13]:complete?complete->dtc0:0;
@@ -63,22 +66,23 @@ struct Observation {
         // Missing loop state must not hide a positively received lambda fault.
         const bool lambdaStatusKnown=haveLambdaStatus&&lambdaStatus<=1;
         const bool loopKnown=haveLoop&&ordinaryLoopKnown(s,loop);
+        lambdaFault=lambdaStatusKnown&&lambdaStatus==0;
+        coolantFault=coolantFaultQualified&&(fault0&1)!=0;
+        if(!running)return; // no dynamic conclusion while stopped or RPM absent
         lambdaStateQualified=lambdaStatusKnown&&loopKnown;
         const unsigned t=present(a,3)?a.bytes[3]:complete?complete->coolant_temp:0;
         const bool first=!coolantValid;
         coolantValid=temperaturePresent&&t>0&&t<250;
         if(coolantValid){
             coolantRaw=t;
-            coolantFault=coolantFaultQualified&&(fault0&1)!=0;
             if(first||coolantFault){low=high=t;coolantObserved=false;}
             else {if(t<low)low=t;if(t>high)high=t;coolantObserved=high-low>=3;}
-        } else {coolantFault=false;coolantObserved=false;low=high=0;}
+        } else {coolantObserved=false;low=high=0;}
         lambdaValid=present(b,6)||complete;
         valid=coolantValid&&lambdaValid;
-        if(!lambdaValid){mv=0;crossings=0;side=0;lambdaObserved=false;lambdaFault=false;closedLoop=false;return;}
+        if(!lambdaValid){mv=0;crossings=0;side=0;lambdaObserved=false;closedLoop=false;return;}
         mv=unsigned(present(b,6)?b.bytes[6]:complete->lambda_voltage)*5;
         closedLoop=loopKnown&&loop!=0;
-        lambdaFault=lambdaStatusKnown&&lambdaStatus==0;
         // Count actual voltage transitions for every received ordinary sample.
         // Qualification controls only the diagnostic conclusion, not observation.
         if(lambdaFault||(lambdaStateQualified&&!closedLoop)){crossings=0;side=0;lambdaObserved=false;return;}

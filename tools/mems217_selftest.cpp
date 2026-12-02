@@ -94,6 +94,23 @@ int main(){
     complete.lambda_voltage=20;o.sample(anonymous,&complete);
     assert(o.lambdaObserved&&o.coolantObserved&&o.crossings==2);
     complete.engine_rpm=0;o.sample(anonymous,&complete);assert(!o.valid);
+    complete.dtc0=1;complete.lambda_sensor_status=0;
+    o.sample(anonymous,&complete);
+    assert(!o.valid&&!o.lambdaObserved&&!o.coolantObserved&&o.lambdaFault&&o.coolantFault);
+    complete.engine_rpm=900;complete.coolant_temp=255;
+    o.sample(anonymous,&complete);
+    assert(!o.coolantValid&&o.coolantFault);
+    // Independent fault status with missing RPM in the other packet.
+    const std::uint8_t shortA[]={1};
+    const std::uint8_t statusB[]={10,0,0,0,0,0,0,0,0,0};
+    assert(anonymous.observeRawPair(shortA,1,statusB,10));
+    o.sample(anonymous);
+    assert(!o.valid&&!o.lambdaObserved&&o.lambdaFault&&!o.coolantFault);
+    // Missing current status must not retain an old positive fault.
+    const std::uint8_t shortB[]={1};
+    assert(anonymous.observeRawPair(shortA,1,shortB,1));
+    o.sample(anonymous);
+    assert(!o.lambdaFault&&!o.coolantFault&&!o.valid);
     EcuReconnectPolicy p;using O=EcuReconnectPolicy::Outcome;
     assert(p.startManual()&&p.established());assert(p.cancel());assert(p.closed()==O::None&&p.startManual());
     assert(p.established()&&p.lost()&&p.closed()==O::Retry);

@@ -858,12 +858,12 @@ void DiagnosticPanel::addPassiveChecks()
         add(2971710,QStringLiteral("%1 mV | %2").arg(o.mv).arg(o.crossings),
             o.lambdaFault?6802:o.lambdaObserved&&o.lambdaStateQualified?2971712:0,
             o.lambdaFault?2971714:!o.lambdaStateQualified?29112:!o.closedLoop?2971715:o.lambdaObserved?2971716:2971717);
-    else add(2971710,receivedSensorRange(0),0,29112);
+    else add(2971710,receivedSensorRange(0),o.lambdaFault?6802:0,o.lambdaFault?2971714:29112);
     if(o.coolantValid)
         add(2971711,QStringLiteral("%1 °C (%2–%3)").arg(int(o.coolantRaw)-55).arg(int(o.low)-55).arg(int(o.high)-55),
             o.coolantFault?6802:o.coolantObserved&&o.coolantFaultQualified?2971712:0,
             !o.coolantFaultQualified?29112:o.coolantFault?2971718:o.coolantObserved?2971719:2971720);
-    else add(2971711,receivedSensorRange(1),0,29112);
+    else add(2971711,receivedSensorRange(1),o.coolantFault?6802:0,o.coolantFault?2971718:29112);
 }
 
 void DiagnosticPanel::addSensorObservations()
