@@ -1,5 +1,6 @@
 #include "diagnosticpanel.h"
 #include "summarytab.h"
+#include "ecuidentification.h"
 #include "mems16na_presentation.h"
 #include "expert/IaMemsNaContext.h"
 #include <QPushButton>
@@ -36,6 +37,20 @@ static SessionEvidence evidence(const char *name,std::uint8_t p0,std::uint8_t p1
 int main(int argc,char **argv) {
     QApplication app(argc,argv);
     CHECK(I18n::load(QStringLiteral("fr")));
+    // Same D1 repetition acceptance in the Qt identification adapter.
+    const QByteArray idRecord=QByteArray::fromHex("D14142434445464798000202");
+    for(int count:{1,2,3,4,6,32,1024}){
+        const QByteArray records=idRecord.repeated(count);
+        const QString expected=QString::fromLatin1(idRecord.constData(),8);
+        CHECK(EcuIdentification::extendedIdentifierFromReply(records)==expected);
+        CHECK(EcuIdentification::extendedIdentifierFromReply(QByteArray(1,char(0xD1))+records)==expected);
+        QByteArray truncated=records;truncated.chop(1);
+        CHECK(EcuIdentification::extendedIdentifierFromReply(truncated).isEmpty());
+        if(count>1){
+            QByteArray conflicting=records;conflicting[conflicting.size()-1]=char(3);
+            CHECK(EcuIdentification::extendedIdentifierFromReply(conflicting).isEmpty());
+        }
+    }
     DiagnosticPanel panel;
     auto *table=panel.findChild<QTableWidget*>();
     auto *report=panel.findChild<QPlainTextEdit*>();

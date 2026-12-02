@@ -64,14 +64,14 @@ public:
         clearCoolantHistory();
         previousD1Firmware_.clear();
         identity_.fill(0); haveIdentity_=false; profile_=nullptr; firmware_.clear(); extended7d_.clear(); extended80_.clear();
-        have80_=false; havePair_=false; extended7d_.clear(); extended80_.clear(); rawPairReceivedAt_=0; command_=-1; reply_.clear(); overflow_=false;
+        have80_=false; havePair_=false; extended7d_.clear(); extended80_.clear(); rawPairReceivedAt_=0; command_=-1; reply_.clear(); overflow_=false; d1RepeatOffset_=0;
     }
     // Only feed records from the current connection, with the original TX/RX direction.
     // A new TX closes the previous transaction. No serial command is generated.
     void tx(const std::vector<std::uint8_t>& bytes) {
         finish();
         command_=bytes.size()==1 ? int(bytes[0]) : -1;
-        reply_.clear(); overflow_=false;
+        reply_.clear(); overflow_=false; d1RepeatOffset_=0;
         if(command_!=0x7D) have80_=false;
         if(command_==0xD0 || command_==0xD1) {
             previousD1Firmware_=command_==0xD1?firmware_:std::string();
@@ -83,6 +83,19 @@ public:
     }
     void rx(const std::vector<std::uint8_t>& bytes) {
         if(command_<0 || overflow_) return;
+        // D1 is a sequence of identical 12-byte records after its echo.
+        // Validate repeated bytes incrementally: storage stays bounded at
+        // 13 bytes regardless of how many complete identical records arrive.
+        if(command_==0xD1){
+            for(const auto byte:bytes){
+                if(reply_.size()<13u){reply_.push_back(byte);continue;}
+                if(byte!=reply_[1u+d1RepeatOffset_]){
+                    overflow_=true;reply_.clear();return;
+                }
+                d1RepeatOffset_=(d1RepeatOffset_+1u)%12u;
+            }
+            return;
+        }
         // Ordinary replies carry an unsigned one-byte length plus the echo.
         // Do not discard a valid long reply merely because it exceeds the
         // identification response buffer size.
@@ -103,27 +116,17 @@ public:
             if(haveIdentity_) std::copy(reply_.begin()+1,reply_.end(),identity_.begin());
         } else if(c==0xD1) {
             profile_=nullptr;
-            // Real SESSION 206 capture: echoed D1, then three identical 12-byte
-            // records (8 firmware bytes and 4 binary D0 identity bytes).
-            // Accept 1..3 complete identical records; reject extra or conflicting bytes.
-            if(echo && haveIdentity_ && reply_.size()>=13 && reply_.size()<=37 &&
-               (reply_.size()-1)%12==0) {
-                bool consistent=true;
-                for(std::size_t i=1;i<reply_.size();i+=12) {
-                    if(!std::equal(reply_.begin()+1,reply_.begin()+13,reply_.begin()+i) ||
-                       !std::equal(identity_.begin(),identity_.end(),reply_.begin()+i+8)) {
-                        consistent=false; break;
-                    }
-                }
-                if(consistent) {
-                    const std::string name(reply_.begin()+1,reply_.begin()+9);
-                    // Preserve all eight received bytes. Only an exact documented
-                    // identity selects a specialised interpretation, never access.
-                    const std::uint32_t id=(std::uint32_t(identity_[0])<<16)|
-                        (std::uint32_t(identity_[1])<<8)|identity_[2];
-                    firmware_=name;
-                    profile_=selectReadingProfile(true,name.c_str(),true,id).documented;
-                }
+            // SESSION 206 demonstrates identical repeated D1 records.
+            // A complete first record and zero remainder are required.
+            // All repetitions have already been compared in rx().
+            if(echo && haveIdentity_ && reply_.size()==13u && d1RepeatOffset_==0u &&
+               std::equal(identity_.begin(),identity_.end(),reply_.begin()+9)){
+                const std::string name(reply_.begin()+1,reply_.begin()+9);
+                // Only an exact documented identity selects specialised interpretation.
+                const std::uint32_t id=(std::uint32_t(identity_[0])<<16)|
+                    (std::uint32_t(identity_[1])<<8)|identity_[2];
+                firmware_=name;
+                profile_=selectReadingProfile(true,name.c_str(),true,id).documented;
             }
             if(firmware_.empty()||firmware_!=previousD1Firmware_)clearCoolantHistory();
             previousD1Firmware_.clear();
@@ -146,12 +149,12 @@ public:
             have80_=false; havePair_=false;
             extended80_.clear();extended7d_.clear();rawPairReceivedAt_=0;
         }
-        reply_.clear(); overflow_=false;
+        reply_.clear(); overflow_=false; d1RepeatOffset_=0;
     }
     // Invalidate the last sample without losing the verified firmware identity.
     void discardPair() {
         if(command_==0xD1){clearCoolantHistory();previousD1Firmware_.clear();}
-        have80_=false; havePair_=false; extended7d_.clear(); extended80_.clear(); rawPairReceivedAt_=0; command_=-1; reply_.clear(); overflow_=false;
+        have80_=false; havePair_=false; extended7d_.clear(); extended80_.clear(); rawPairReceivedAt_=0; command_=-1; reply_.clear(); overflow_=false; d1RepeatOffset_=0;
     }
     // Direct observation of the very same validated transport transaction,
     // independent of the optional communication journal.
@@ -250,5 +253,6 @@ private:
     int command_=-1;
     std::vector<std::uint8_t> reply_;
     bool overflow_=false;
+    std::size_t d1RepeatOffset_=0;
 };
 }

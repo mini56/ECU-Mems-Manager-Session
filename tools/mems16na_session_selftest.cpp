@@ -211,11 +211,24 @@ int main(int argc,char**argv){
     CHECK(s.measurements().idleHot.availability==Availability::Unverified);
     // All eight bytes, including NUL and non-ASCII, survive coherent D1.
     const std::string opaqueName{'a','-',char(0),char(0xE9),'\r','\n',' ','?'};
-    for(unsigned repeats:{1u,2u,3u}){
+    for(unsigned repeats:{1u,2u,3u,4u,5u,6u,32u,1024u}){
         transaction(s,0xD1,named(opaqueName,repeats));
         CHECK(s.firmwareName()==opaqueName&&!s.identifiedProfile());
         transaction(s,0x80,a);transaction(s,0x7D,b);CHECK(s.ready());
     }
+    // Fragmented repeats beyond both former 37/64-byte ceilings.
+    const auto longReply=named(opaqueName,1024);
+    s.tx({0xD1});
+    for(const auto byte:longReply)s.rx({byte});
+    s.finish();CHECK(s.firmwareName()==opaqueName);
+    auto lateMismatch=longReply;lateMismatch.back()^=1;
+    transaction(s,0xD1,lateMismatch);CHECK(s.firmwareName().empty()&&!s.identifiedProfile());
+    auto incomplete=longReply;incomplete.pop_back();
+    transaction(s,0xD1,incomplete);CHECK(s.firmwareName().empty()&&!s.identifiedProfile());
+    transaction(s,0xD1,named());CHECK(s.identifiedProfile());
+    // Opaque first byte equal to the ECU echo must remain firmware data.
+    std::string echoName=opaqueName;echoName[0]=char(0xD1);
+    transaction(s,0xD1,named(echoName,6));CHECK(s.firmwareName()==echoName&&!s.identifiedProfile());
     auto nul=named();nul[3]=0;transaction(s,0xD1,nul);CHECK(!s.identifiedProfile()&&s.firmwareName().empty());
     auto extra=named();extra.push_back(0);transaction(s,0xD1,extra);CHECK(!s.identifiedProfile());
     transaction(s,0xD1,named());CHECK(s.identifiedProfile());

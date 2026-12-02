@@ -97,14 +97,16 @@ static bool decodeKnownModeReply(const QByteArray &response, quint8 *modeValue)
     return false;
 }
 
-static bool exactNaReply(const QByteArray &response,const Mems16Na::SessionEvidence &session)
+static bool exactNaReply(const QByteArray &response,const Mems16Na::SessionEvidence &session,bool localEcho)
 {
-    if(session.firmwareName().empty())return false;
+    if(!session.hasIdentity()||session.firmwareName().empty())return false;
     Mems16Na::SessionEvidence fresh;
     const auto &id=session.identity();
     fresh.tx({0xD0});fresh.rx({0xD0,id[0],id[1],id[2],id[3]});fresh.finish();
     std::vector<std::uint8_t> bytes;
-    const int start=response.size()>1&&byteAt(response,0)==0xD1&&byteAt(response,1)==0xD1?1:0;
+    if(response.isEmpty()||byteAt(response,0)!=0xD1||
+       (localEcho&&(response.size()<2||byteAt(response,1)!=0xD1)))return false;
+    const int start=localEcho?1:0;
     for(int i=start;i<response.size();++i)bytes.push_back(byteAt(response,i));
     fresh.tx({0xD1});fresh.rx(bytes);fresh.finish();
     return !fresh.firmwareName().empty()&&fresh.firmwareName()==session.firmwareName()&&fresh.identity()==session.identity();
@@ -718,7 +720,7 @@ void MEMSInterface::onInjectionRamTestRequested()
 
     // CHECK 2 — Exact ECU identity.
     response.clear();
-    if (!sendNormal(testBytes({0xD1}), response) || !exactNaReply(response,m_naSession))
+    if (!sendNormal(testBytes({0xD1}), response) || !exactNaReply(response,m_naSession,normalLocalEcho))
     {
         setProperty("injectionRamPhase1Ready", false);
         log += QStringLiteral("Identité ECU incohérente. C4 n’a pas été envoyé.\n");
