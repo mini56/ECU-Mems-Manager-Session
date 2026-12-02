@@ -1,5 +1,5 @@
 name: DLL MEMS Manager x64 - compilation autonome
-run-name: DLL x64 / validation autonome 224 exports / ${{ github.sha }}
+run-name: DLL x64 / validation autonome 224 exports - controle ABI synchronise / ${{ github.sha }}
 on:
   push:
     branches: [dll-manager]
