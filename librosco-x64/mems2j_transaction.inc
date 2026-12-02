@@ -43,7 +43,7 @@ static bool transaction_impl(mems_manager_mems2j_session* s,
      * Raw API still accepts every matching reply from prefix length upwards.
      * Checked API uses only the explicit caller-provided reply bounds. */
     if(ok&&(n<minimum_reply||n>maximum_reply||memcmp(raw,expected,prefix_length)!=0)){
-        set_result(s,MEMS_MANAGER_2J_PROTOCOL_FAILURE,0,s->last_duration);ok=false;
+        set_result(s,MEMS_MANAGER_2J_PROTOCOL_FAILURE,0,s->last_duration);s->last_reply.call_result=MEMS_MANAGER_2J_PROTOCOL_FAILURE;ok=false;
     }
     /* A terminal negative response or a positive reply satisfying the
      * caller's contract settles this request. A capacity error after a
@@ -51,7 +51,7 @@ static bool transaction_impl(mems_manager_mems2j_session* s,
     if(command[0]==0x23u&&((ok&&n==(size_t)command[4]+1u)||
         s->last_result==MEMS_MANAGER_2J_NEGATIVE_RESPONSE))
         s->rom_reply_uncertain=false;
-    if(ok&&n>capacity){set_result(s,MEMS_MANAGER_2J_INVALID_ARGUMENT,0,s->last_duration);ok=false;}
+    if(ok&&n>capacity){set_result(s,MEMS_MANAGER_2J_INVALID_ARGUMENT,0,s->last_duration);s->last_reply.call_result=MEMS_MANAGER_2J_INVALID_ARGUMENT;ok=false;}
     if(ok){memcpy(response,raw,n);*written=n;}
     r.result=s->last_result;r.negative_response_code=s->last_negative;r.duration_ms=s->last_duration;
     goto finish;

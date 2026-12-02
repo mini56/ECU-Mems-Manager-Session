@@ -13,6 +13,7 @@ typedef struct {
     bool connected;
     bool echo;
     bool no_keys;
+    unsigned fail_read_at,read_calls;
     bool e9_ack;
     bool bad_key;
     bool no_confirm;
@@ -99,6 +100,7 @@ static BOOL WINAPI MockRead(HANDLE h,LPVOID buffer,DWORD count,
     if(g.ri<g.rsize) {
         ((uint8_t*)buffer)[0]=g.received[g.ri++];
         *got=1;
+        if(++g.read_calls==g.fail_read_at)return FALSE;
         return TRUE;
     }
     *got=0;
@@ -254,6 +256,16 @@ int main(void)
     reset_fake();g.e9_ack=true;g.no_confirm=true;g.echo=false;
     CHECK(!mems_manager_mems19_wakeup(&info,&echo,&status,NULL,NULL));
     CHECK(status==MEMS_MANAGER_MEMS19_WAKE_NO_ADDRESS_CONFIRMATION);
+    for(unsigned fail=1;fail<=4;++fail){
+        reset_fake();g.fail_read_at=fail;wake_rx=wake_tx=0;
+        mems_internal_trace_scope scope;
+        mems_internal_trace_begin(&scope,&info,observe_wake,NULL);
+        CHECK(!mems_manager_mems19_wakeup(&info,&echo,&status,NULL,NULL));
+        mems_internal_trace_end(&scope);
+        CHECK(wake_rx==fail&&!echo&&lock_depth==0);
+        CHECK(status==(fail<=3?MEMS_MANAGER_MEMS19_WAKE_NO_KEY_BYTES:MEMS_MANAGER_MEMS19_WAKE_NO_ADDRESS_CONFIRMATION));
+        CHECK(wake_tx==(fail<=3?0u:1u));
+    }
     reset_fake();
     g.no_keys=true;
     echo=true;

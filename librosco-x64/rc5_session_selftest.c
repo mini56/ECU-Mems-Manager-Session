@@ -113,6 +113,16 @@ int main(void){
     CHECK(mems_manager_rc5_ping(s)&&g.pings==1&&g.clears==0);
     CHECK(mems_manager_rc5_read_faults(s,p,sizeof(p),&n)&&n==9);
     CHECK(mems_rc5_fault_count(p,n)==3);
+    {
+        uint8_t saved[64],small[3]={0xCD,0xCD,0xCD};size_t len=999;
+        memcpy(saved,p,n);
+        CHECK(!mems_manager_rc5_read_faults(s,small,sizeof(small),&len)&&len==999&&small[0]==0xCD);
+        CHECK(mems_manager_rc5_get_last_fault_packet(s,NULL,0,&len)&&len==9);
+        len=999;CHECK(!mems_manager_rc5_get_last_fault_packet(s,small,sizeof(small),&len)&&len==999);
+        CHECK(mems_manager_rc5_get_last_fault_packet(s,p,sizeof(p),&n)&&n==9&&!memcmp(p,saved,9));
+        CHECK(mems_manager_rc5_ping(s));
+        CHECK(mems_manager_rc5_get_last_fault_packet(s,p,sizeof(p),&n)&&n==9&&!memcmp(p,saved,9));
+    }
     CHECK(mems_manager_rc5_decode_fault_detail(p,n,0,&code,&historical,&known,&key));
     CHECK(code==0x150A&&!historical&&known&&key==16840);
     CHECK(mems_manager_rc5_decode_fault_detail(p,n,1,&code,&historical,&known,&key));
@@ -129,6 +139,7 @@ int main(void){
     g.empty=true;CHECK(mems_manager_rc5_read_faults(s,p,sizeof(p),&n)&&n==3);
     CHECK(mems_rc5_fault_count(p,n)==0);
     g.bad_checksum=true;CHECK(!mems_manager_rc5_read_faults(s,p,sizeof(p),&n));
+    CHECK(!mems_manager_rc5_get_last_fault_packet(s,NULL,0,&n));
     g.bad_checksum=false;g.echo=false;
     CHECK(mems_manager_rc5_read_faults(s,p,sizeof(p),&n));
     CHECK(g.tx>0&&g.rx>0);g.cancel=true;

@@ -8,6 +8,7 @@ struct mems_manager_mems2j_session {
     uint8_t last_negative;
     uint32_t last_duration;
     bool rom_reply_uncertain;
+    mems_manager_framed_reply last_reply;
 };
 static unsigned checks,failures,calls;
 static mems_manager_mems2j_result injected;

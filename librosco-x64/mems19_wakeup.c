@@ -69,11 +69,12 @@ static bool receive_sync_keys(HANDLE handle, uint8_t* inverted_key,
            !cancelled_now(callback, data)) {
         uint8_t byte = 0;
         DWORD got = 0;
-        if (!ReadFile(handle, &byte, 1u, &got, NULL))
-            return false;
-        if(got>1u)return false;
+        const BOOL read_ok=ReadFile(handle, &byte, 1u, &got, NULL);
+        /* A byte reported by the driver is evidence even on failure,
+         * but must not be used to qualify the wake or link. */
+        if(got==1u)mems_internal_trace_bytes(handle,2,(uint64_t)GetTickCount64(),&byte,1);
+        if(!read_ok||got>1u)return false;
         if (got == 1u) {
-            mems_internal_trace_bytes(handle,2,(uint64_t)GetTickCount64(),&byte,1);
             if (length == sizeof(stream)) {
                 memmove(stream, stream + 1, sizeof(stream) - 1u);
                 --length;
@@ -102,11 +103,12 @@ static bool receive_address_confirmation(HANDLE handle, uint8_t key_ack,
            !cancelled_now(callback, data)) {
         uint8_t byte = 0;
         DWORD got = 0;
-        if (!ReadFile(handle, &byte, 1u, &got, NULL))
-            return false;
-        if(got>1u)return false;
+        const BOOL read_ok=ReadFile(handle, &byte, 1u, &got, NULL);
+        /* A byte reported by the driver is evidence even on failure,
+         * but must not be used to qualify the wake or link. */
+        if(got==1u)mems_internal_trace_bytes(handle,2,(uint64_t)GetTickCount64(),&byte,1);
+        if(!read_ok||got>1u)return false;
         if (got == 1u) {
-            mems_internal_trace_bytes(handle,2,(uint64_t)GetTickCount64(),&byte,1);
             /* When ACK and confirmation are both E9, a single byte is
              * sufficient for a provisional no-echo wake. Check the next
              * read for a second E9, without waiting out the full window.

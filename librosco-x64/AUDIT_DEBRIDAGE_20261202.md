@@ -164,3 +164,12 @@ AGENT.md relu, condition préalable à toute compilation appliquée.
 - Rafale : conservation des échantillons complets et des champs validés du dernier échantillon incomplet, séparément. Préflight RPM conservé même si annulation après réception. Aucune valeur absente présentée comme une mesure. Pas de modification des commandes ou adresses qualifiées.
 - Série : livraison du dernier enregistrement partiel avant arrêt en erreur ; statut distinct du contenu. Aucun nouvel essai sur liaison incertaine.
 - Trois exports additifs 241–243, 240 attendus. Tests préparés sur préfixes RAM de longueur 0–3, échec de calcul, restauration, interruption entre lectures, trois transports legacy et série partielle. Aucun test compilé ni exécuté. Les autres chemins de réception et de conservation doivent encore être vérifiés. Interdiction de compiler maintenue selon AGENT.md. Aucun run ni intégration.
+
+## Lot regroupé conservation et cohérence des preuves — base eba0629e1c0fc50582afc25375cff8393eb40aca
+
+AGENT.md relu. Aucune compilation autorisée.
+
+- RC5 : la réponse DTC validée par checksum est désormais accessible indépendamment de la capacité du premier buffer de sortie ; accès au dernier paquet sans nouvelle lecture ECU. Un nouvel échange DTC invalide le cache, mais une autre opération ou un argument rejeté avant échange ne l'efface pas. Aucune commande nouvelle. Limite de 64 octets du cache déterminée par les six bits de longueur du format RC5 (longueur = champ + 1).
+- MEMS 1.9 : les deux chemins de réception du réveil (clés et confirmation d'adresse) transmettent au journal les octets effectivement signalés par le pilote, y compris si ReadFile échoue. Ces octets en erreur ne sont pas utilisés pour qualifier une connexion. Tests de défaillance après chaque octet du réveil sans écho.
+- MEMS 2J et 3 : le statut d'appel associé au dernier paquet est mémorisé au moment de son échange, et mis à jour lors du rejet de capacité ou de contrat qui concerne ce paquet. Une opération ultérieure rejetée sans échange ne réécrit plus ce statut. Le dernier statut général reste disponible via last_transaction. Tests de conservation après appels invalides, positifs et réponses négatives. Pas de modification des commandes ou des délais.
+- 241 exports attendus, ordinal additif 244 ; anciens noms/ordinaux conservés. Contrôles de sources seulement, tests préparés non exécutés. Aucun run, aucune compilation, aucun changement de programme. La démonstration exhaustive exigée par AGENT.md reste incomplète.

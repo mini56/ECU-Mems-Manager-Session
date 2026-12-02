@@ -324,6 +324,7 @@ static bool exchange_frame(mems_manager_mems3_session *s,
     }
     s->timing.finish_ms=GetTickCount64();s->timing.wire_result=(uint32_t)s->last_result;
     s->last_reply.wire_result=s->timing.wire_result;
+    s->last_reply.call_result=s->timing.wire_result;
     return ok;
 }
 static bool exchange(mems_manager_mems3_session *s,
@@ -470,7 +471,7 @@ static bool read_id(mems_manager_mems3_session *s, uint8_t id,
                   timeout,response,sizeof(response),&n))
         return false;
     if (capacity<n) {
-        set_result(s,MEMS_MANAGER_3_INVALID_ARGUMENT,0,s->last_duration);
+        set_result(s,MEMS_MANAGER_3_INVALID_ARGUMENT,0,s->last_duration);s->last_reply.call_result=MEMS_MANAGER_3_INVALID_ARGUMENT;
         return false;
     }
     memcpy(raw,response,n);
@@ -493,7 +494,7 @@ bool mems_manager_mems3_read_measurement(
     if (!read_id(s,id,response,sizeof(response),&n,450u))
         return false;
     if (capacity<n) {
-        set_result(s,MEMS_MANAGER_3_INVALID_ARGUMENT,0,s->last_duration);
+        set_result(s,MEMS_MANAGER_3_INVALID_ARGUMENT,0,s->last_duration);s->last_reply.call_result=MEMS_MANAGER_3_INVALID_ARGUMENT;
         return false;
     }
     /* Preserve raw replies even if a conversion is not established. */
@@ -528,9 +529,9 @@ bool mems_manager_mems3_read_faults(
     /* Manager retains even a bare 58 positive response as incomplete
      * raw evidence. It is NOT proof that the ECU has no faults. */
     if (n<1) {
-        set_result(s,MEMS_MANAGER_3_PROTOCOL_FAILURE,0,s->last_duration);return false;
+        set_result(s,MEMS_MANAGER_3_PROTOCOL_FAILURE,0,s->last_duration);s->last_reply.call_result=MEMS_MANAGER_3_PROTOCOL_FAILURE;return false;
     }
-    if (capacity<n) {set_result(s,MEMS_MANAGER_3_INVALID_ARGUMENT,0,s->last_duration);return false;}
+    if (capacity<n) {set_result(s,MEMS_MANAGER_3_INVALID_ARGUMENT,0,s->last_duration);s->last_reply.call_result=MEMS_MANAGER_3_INVALID_ARGUMENT;return false;}
     memcpy(raw,response,n);*written=n;return true;
 }
 bool mems_manager_mems3_keepalive(mems_manager_mems3_session *s)
@@ -627,6 +628,5 @@ bool mems_manager_mems3_get_last_reply(const mems_manager_mems3_session* s,mems_
 {
     if(!s||s->in_callback||!out||!s->last_reply.length)return false;
     *out=s->last_reply;
-    out->call_result=(uint32_t)s->last_result;
     return true;
 }

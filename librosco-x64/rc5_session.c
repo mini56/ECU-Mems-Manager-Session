@@ -14,6 +14,8 @@ struct mems_manager_rc5_session {
     void *user;
     uint8_t received[256];
     size_t received_count;
+    uint8_t last_fault_packet[64];
+    size_t last_fault_length;
 };
 static bool port_ok(HANDLE port)
 {
@@ -130,6 +132,7 @@ static bool exchange(mems_manager_rc5_session *s,uint8_t command,
         !mems_rc5_make_request(command,sent,sizeof(sent)))return false;
     /* Discard stale input before each explicit request. */
     s->received_count=0;
+    if(faults)s->last_fault_length=0;
     if (!PurgeComm(s->port,PURGE_RXCLEAR)){s->awake=s->ready=false;return false;}
     if(is_cancelled(s))return false;
     BOOL wrote=WriteFile(s->port,sent,sizeof(sent),&written,NULL);
@@ -152,6 +155,10 @@ static bool exchange(mems_manager_rc5_session *s,uint8_t command,
             if(!mems_rc5_validate_frame(s->received,n)){consume(s,1);continue;}
             if ((faults && valid_fault_packet(s->received,n)) ||
                 (!faults && expected && n==3 && memcmp(s->received,expected,3)==0)) {
+                if(faults){
+                    memcpy(s->last_fault_packet,s->received,n);
+                    s->last_fault_length=n;
+                }
                 if(packet && length && capacity>=n) {
                     memcpy(packet,s->received,n);*length=n;
                 } else if(faults) {consume(s,n);return false;}
@@ -228,6 +235,15 @@ bool mems_manager_rc5_read_faults(mems_manager_rc5_session *s,
     if(s&&s->in_callback)return false;
     if(!s||!s->ready||!packet||!length||capacity<3)return false;
     return exchange(s,0x33,NULL,true,1300,packet,capacity,length);
+}
+bool mems_manager_rc5_get_last_fault_packet(const mems_manager_rc5_session* s,
+    uint8_t* packet,size_t capacity,size_t* length)
+{
+    if(!s||s->in_callback||!length||!s->last_fault_length||
+       (!packet&&capacity)||(packet&&capacity<s->last_fault_length))return false;
+    if(packet)memcpy(packet,s->last_fault_packet,s->last_fault_length);
+    *length=s->last_fault_length;
+    return true;
 }
 bool mems_manager_rc5_decode_fault_detail(const uint8_t *packet,
     size_t length,size_t index,uint16_t *code,bool *historical,bool *known,int *key)

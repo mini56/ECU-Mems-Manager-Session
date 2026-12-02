@@ -414,7 +414,11 @@ int main(void)
         for(size_t j=2;j<255;++j)CHECK(evidence.bytes[j]==(uint8_t)(j^0xA5u));
         CHECK(!mems_manager_mems3_read_measurement(s,0xE7,NULL,0,&short_length,NULL));
         mems_manager_framed_reply copy;
-        CHECK(mems_manager_mems3_get_last_reply(s,&copy)&&copy.sequence==evidence.sequence&&copy.length==evidence.length&&!memcmp(copy.bytes,evidence.bytes,255));
+        CHECK(mems_manager_mems3_get_last_reply(s,&copy)&&copy.sequence==evidence.sequence&&copy.length==evidence.length&&copy.call_result==evidence.call_result&&!memcmp(copy.bytes,evidence.bytes,255));
+        CHECK(mems_manager_mems3_read_measurement(s,0xE7,raw,sizeof(raw),&length,NULL));
+        CHECK(mems_manager_mems3_get_last_reply(s,&evidence)&&evidence.call_result==MEMS_MANAGER_3_OK);
+        CHECK(!mems_manager_mems3_read_measurement(s,0xE7,NULL,0,&short_length,NULL));
+        CHECK(mems_manager_mems3_get_last_reply(s,&copy)&&copy.sequence==evidence.sequence&&copy.call_result==MEMS_MANAGER_3_OK);
     }
     g.long_reply=false;
     mems_manager_mems3_close(s);s=NULL;
