@@ -1,10 +1,11 @@
 #include "diagnostic_reads.h"
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
 static struct {
     bool echo,connected,lock_ok,fail_get,fail_set,fail_restore,fail_purge,fail_write,fail_read,bad_echo,no_reply;
     unsigned locks,unlocks,sets,writes,reads,purges,rx_trace,tx_trace;
-    size_t pos,n,payload;
+    size_t pos,n,payload,max_allocation,allocation_limit;
     uint8_t mode,tx[2],wire[512];
     ULONGLONG clock,cancel_at;
 } g;
@@ -36,6 +37,12 @@ static ULONGLONG fake_clock(void){return g.clock;}
 static void fake_sleep(DWORD n){g.clock+=n;}
 static bool fake_cancel(void* p){(void)p;return g.cancel_at && g.clock>=g.cancel_at;}
 static void fake_trace(HANDLE h,int dir,uint64_t tick,const uint8_t* p,size_t n){(void)h;(void)tick;CHECK(p&&n==1);if(dir==1)++g.tx_trace;else if(dir==2)++g.rx_trace;else CHECK(false);}
+static void* fake_realloc(void* ptr,size_t n){
+    if(n>g.max_allocation)g.max_allocation=n;
+    if(g.allocation_limit&&n>g.allocation_limit)return NULL;
+    return realloc(ptr,n);
+}
+#define realloc fake_realloc
 #define mems_lock fake_lock
 #define mems_unlock fake_unlock
 #define mems_is_connected fake_connected
@@ -48,6 +55,7 @@ static void fake_trace(HANDLE h,int dir,uint64_t tick,const uint8_t* p,size_t n)
 #define Sleep fake_sleep
 #define mems_internal_trace_bytes fake_trace
 #include "diagnostic_reads.c"
+#undef realloc
 static void reset(void){memset(&g,0,sizeof(g));g.connected=g.lock_ok=true;g.mode=0x50;g.payload=12;}
 typedef struct captured_wire {uint8_t command[520],bytes[520];size_t n;} captured_wire;
 static void capture(void* user,uint8_t command,uint8_t byte){
@@ -106,6 +114,24 @@ int main(void){
         reset();memset(&w,0,sizeof(w));g.mode=0x14;
         CHECK(mems_manager_rosco_read_diagnostic_wire(&info,false,command,capture,NULL,&w)==MEMS_DIAG_WRONG_MODE&&w.n==2&&g.writes==1);
         reset();memset(&w,0,sizeof(w));CHECK(mems_manager_rosco_read_diagnostic_wire(&info,false,0xFF,capture,NULL,&w)==MEMS_DIAG_INVALID&&!g.writes);
+    }
+    /* A caller buffer with substantial unused capacity requires staging
+     * only the actual response. Allocation failure drains the reply and
+     * does not modify caller output. Both commands, both echo variants. */
+    for(unsigned echo=0;echo<2u;++echo)for(unsigned cmd=0;cmd<2u;++cmd){
+        uint8_t large[8192];
+        reset();g.echo=echo!=0;g.allocation_limit=32;memset(large,0xCD,sizeof(large));n=999;
+        mems_diagnostic_result result=cmd?mems_manager_rosco_read_d2(&info,g.echo,large,sizeof(large),&n,NULL,NULL):
+            mems_manager_rosco_read_d1(&info,g.echo,large,sizeof(large),&n,NULL,NULL);
+        CHECK(result==MEMS_DIAG_OK&&n==13&&large[0]==(cmd?0xD2:0xD1)&&large[13]==0xCD&&g.max_allocation==32);
+        reset();g.echo=echo!=0;g.allocation_limit=32;g.payload=80;memset(large,0xCD,sizeof(large));n=999;
+        result=cmd?mems_manager_rosco_read_d2(&info,g.echo,large,sizeof(large),&n,NULL,NULL):
+            mems_manager_rosco_read_d1(&info,g.echo,large,sizeof(large),&n,NULL,NULL);
+        CHECK(result==MEMS_DIAG_IO_FAILED&&n==999&&g.pos==g.n&&g.max_allocation==64&&g.sets==2&&g.locks==g.unlocks);
+        for(size_t i=0;i<sizeof(large);++i)CHECK(large[i]==0xCD);
+        captured_wire w={0};reset();g.echo=echo!=0;g.payload=80;g.allocation_limit=1;
+        CHECK(mems_manager_rosco_read_diagnostic_wire(&info,g.echo,cmd?0xD2:0xD1,capture,NULL,&w)==MEMS_DIAG_OK&&
+              g.max_allocation==0&&w.n==83u+2u*echo);
     }
     reset();CHECK(mems_manager_rosco_read_d2(NULL,false,out,sizeof(out),&n,NULL,NULL)==MEMS_DIAG_INVALID&&g.writes==0);
     printf("DIAGNOSTIC_READS %u/%u\n",checks-failures,checks);return failures?1:0;

@@ -19,8 +19,29 @@ static const char* port_key(const char* path)
     return path;
 }
 static unsigned char fold(unsigned char c){return c>='a'&&c<='z'?(unsigned char)(c-'a'+'A'):c;}
+/* Explicit COM aliases accept leading zeroes in the auto-session path.
+ * Use that same identity for recovery history, without changing the
+ * actual path supplied to CreateFile or normalizing arbitrary devices. */
+static const char* com_number(const char* s)
+{
+    if(fold((unsigned char)s[0])!='C'||fold((unsigned char)s[1])!='O'||
+       fold((unsigned char)s[2])!='M')return NULL;
+    const char* p=s+3;
+    unsigned n=0;
+    if(*p<'0'||*p>'9')return NULL;
+    while(*p>='0'&&*p<='9'){
+        if(n>6553u)return NULL;
+        n=n*10u+(unsigned)(*p++-'0');
+        if(n>65535u)return NULL;
+    }
+    if(*p||!n)return NULL;
+    p=s+3;while(*p=='0')++p;
+    return p;
+}
 static bool equal_port(const char* a,const char* b)
 {
+    const char* na=com_number(a),*nb=com_number(b);
+    if(na&&nb)return strcmp(na,nb)==0;
     while(*a&&*b)if(fold((unsigned char)*a++)!=fold((unsigned char)*b++))return false;
     return *a==*b;
 }
