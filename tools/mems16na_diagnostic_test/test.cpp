@@ -251,12 +251,37 @@ int main(int argc,char **argv) {
     CHECK(enriched.contains(QStringLiteral("idle_hot_steps"))&&enriched.contains(QStringLiteral("learn_voltage_v")));
     CHECK(!enriched.contains(QStringLiteral("short_term_trim_raw"))&&!enriched.contains(QStringLiteral("idle_error_rpm")));
     CHECK(enriched.value(QStringLiteral("_received_at")).toMap().value(QStringLiteral("injection_time_us")).toLongLong()==12345);
-    CHECK(!partialBase.contains(QStringLiteral("injection_time_us")));
+    // The ordinary partial reader now carries the qualified physical value
+    // itself; IA enrichment must preserve its value, raw octet and timestamp.
+    CHECK(partialBase.contains(QStringLiteral("injection_time_us")));
+    CHECK(partialBase.value(QStringLiteral("injection_time_us")).toInt()==8);
+    CHECK(partialBase.value(QStringLiteral("_received")).toMap().value(QStringLiteral("injection_time_us")).toUInt()==129);
+    CHECK(partialBase.value(QStringLiteral("_received_at")).toMap().value(QStringLiteral("injection_time_us")).toLongLong()==12345);
+    CHECK(enriched.value(QStringLiteral("injection_time_us_raw")).toUInt()==129);
     SessionEvidence unlisted;
     CHECK(unlisted.observeRawPair(shortA.data(),shortA.size(),shortB.data(),shortB.size(),12345));
     const auto rawExtra=IaMemsNa::partialObservationValues(MemsPartial::values(unlisted),unlisted);
     CHECK(rawExtra.value(QStringLiteral("injection_time_us_raw")).toInt()==129);
     CHECK(!rawExtra.contains(QStringLiteral("injection_time_us")));
+    // A negotiated 1.9 transport is sufficient even with no firmware identity.
+    SessionEvidence transport19;
+    transport19.setOrdinary19Transport(true);
+    CHECK(transport19.observeRawPair(shortA.data(),shortA.size(),shortB.data(),shortB.size(),12346));
+    const auto transportBase=MemsPartial::values(transport19);
+    CHECK(transportBase.contains(QStringLiteral("injection_time_us")));
+    CHECK(transportBase.value(QStringLiteral("injection_time_us")).toInt()==8);
+    const auto transportExtra=IaMemsNa::partialObservationValues(transportBase,transport19);
+    CHECK(transportExtra.value(QStringLiteral("injection_time_us")).toInt()==8);
+    CHECK(transportExtra.value(QStringLiteral("injection_time_us_raw")).toUInt()==129);
+    CHECK(transportExtra.value(QStringLiteral("_received_at")).toMap().value(QStringLiteral("injection_time_us")).toLongLong()==12346);
+    // Removing the actual 7D/0B byte must remove both raw and physical readings.
+    auto missingInjection=shortB;missingInjection.resize(11);missingInjection[0]=11;
+    CHECK(transport19.observeRawPair(shortA.data(),shortA.size(),missingInjection.data(),missingInjection.size(),12347));
+    const auto missingBase=MemsPartial::values(transport19);
+    const auto missingExtra=IaMemsNa::partialObservationValues(missingBase,transport19);
+    CHECK(!missingBase.contains(QStringLiteral("injection_time_us")));
+    CHECK(!missingExtra.contains(QStringLiteral("injection_time_us")));
+    CHECK(!missingExtra.contains(QStringLiteral("injection_time_us_raw")));
     auto commonData=d;commonData.dtc0=3;commonData.dtc1=0xA6;
     ExpertObservation commonObs;commonObs.timestampMs=1003;
     IaMemsNa::appendOrdinaryReceivedEvidence(commonObs,SessionEvidence{},commonData);
