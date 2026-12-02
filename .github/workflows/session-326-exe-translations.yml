@@ -1,3 +1,4 @@
+# Relance SESSION 326 sur les assertions Qt corrigees (07e5d642).
 # SESSION 326 : executable x64 et traductions modifiees, sans Setup ni publication.
 name: SESSION 326 - EXE et traductions
 run-name: SESSION 326 - EXE x64, traductions et tests - ${{ github.sha }}
