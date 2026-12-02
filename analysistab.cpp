@@ -1,4 +1,4 @@
-#include "mems_structured_sample.h"
+#include "mems_structured_sample_qt.h"
 #include "analysistab_impl_part1.inc"
 #include "analysistab_impl_part2.inc"
 #include "analysistab_impl_part3.inc"
