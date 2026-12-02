@@ -193,6 +193,8 @@ small{color:#aebcc5}
 
 <h2 id="chapter-21">21. Dokumentationsdatenbank</h2>
 <p>Die Datenbankseite durchsucht ECU-Referenzen, Fahrzeuge, Befehle und technische Unterlagen. Filter und Ergebnisse führen zu Datenblättern und Herstellerseiten. Dokumentationspakete werden unabhängig vom SESSION-Programm installiert.</p>
+<p>Ein Paket kann mehrere PDF-Dokumente und deren Suchindizes enthalten; für neue Dokumentationsupdates muss das SESSION-Setup nicht neu erstellt werden. Steuergerätedaten und ECU-Datenbanken bleiben getrennt.</p>
+<div class="tip"><b>Wichtig:</b> Ein in der installierten Datenbank fehlendes Dokument darf nicht erfunden werden. IA MEMS zeigt nur die gefundenen relevanten Quellen an und weist auf Grenzen der Transkription hin.</div>
 
 
 <p>Geben Sie einen Suchbegriff ein, wählen Sie bei Bedarf eine Generation und öffnen Sie einen Treffer. Die Detailansicht zeigt Dokument, Sprache, Quellseite und Abbildungen mit eigenem Bildlauf.</p><p><b>Datenbank und Herstellerdokument</b></p>
@@ -200,7 +202,16 @@ small{color:#aebcc5}
 
 
 <h2 id="chapter-22">22. Dokumentationsupdates</h2>
-<p>Öffnen Sie Datenbank und wählen Sie Nach Datenbankupdates suchen. Der Manager prüft den Online-Katalog, lädt verfügbare verschlüsselte Pakete herunter und kontrolliert SHA-256. Für die Installation sind das Paketpasswort und Prüfungen von SQLite, Bildern und Herkunft erforderlich. Lokale verschlüsselte Pakete können ebenfalls installiert werden. Bei Fehlern bleibt die alte Datenbank erhalten.</p>
+<p>Öffnen Sie <b>Datenbank</b>. Klicken Sie in der unteren Leiste neben der Online-Aktualisierung auf <b>Nach Updates suchen</b>. Das Fenster für Dokumentationspakete wird geöffnet.</p>
+<table><tr><th>Schritt</th><th>Aktion</th></tr>
+<tr><td>1. Prüfung</td><td>Das Programm prüft den Online-Updatekatalog. Zur Prüfung neuer Angebote ist eine Internetverbindung erforderlich.</td></tr>
+<tr><td>2. Auswahl</td><td>Das Angebot gilt für die Sprache des Dokumentationspakets. Der Katalog bietet möglicherweise keine neue Version an.</td></tr>
+<tr><td>3. Download</td><td>Wenn ein Paket verfügbar ist, wird beim sicheren Download seine Integrität mit SHA-256 vor der Installation geprüft.</td></tr>
+<tr><td>4. Installation</td><td>Geben Sie das Paketpasswort ein, wenn das Fenster dazu auffordert. Das Installationsprogramm prüft SQLite-Struktur, Herkunft und Seitenreferenzen.</td></tr>
+<tr><td>5. Verwendung</td><td>Nach erfolgreicher Prüfung sind die Inhalte in der Datenbank und in IA MEMS verfügbar, ohne Befehle an das Steuergerät zu senden.</td></tr>
+</table>
+<p>Ein bereits heruntergeladenes verschlüsseltes Paket kann auch über die Schaltfläche zur lokalen Paketinstallation in diesem Fenster installiert werden. Bei Netzwerk-, Passwort- oder Integritätsfehlern wird die Installation abgelehnt und die bisherige Datenbank bleibt erhalten.</p>
+<div class="warn"><b>Wichtig:</b> Eine Updateprüfung garantiert nicht, dass sofort ein neues Paket verfügbar ist. Verwenden Sie kein PDF einer anderen Motorvariante oder Sprache als Beleg für die Anwendbarkeit.</div>
 
 <h2 id="chapter-program-update">SESSION-Programmaktualisierungen</h2>
 <p>Beim Start prüft SESSION unauffällig das öffentliche Update-Repository. Ist eine neuere <b>Programmversion</b> verfügbar, erscheint oben neben der installierten Version eine orangefarbene Schaltfläche. Sie öffnet den offiziellen Windows-Setup-Download im Browser; die Installation wird vom Benutzer gestartet.</p>

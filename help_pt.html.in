@@ -193,6 +193,8 @@ small{color:#aebcc5}
 
 <h2 id="chapter-21">21. Base documental</h2>
 <p>A página Base de dados pesquisa referências ECU, veículos, comandos e documentação técnica. Os filtros permitem localizar fichas e páginas do fabricante. Os pacotes documentais são independentes do executável SESSION.</p>
+<p>Um pacote pode conter vários documentos PDF e os respetivos índices de pesquisa; as futuras atualizações documentais não exigem reconstruir o instalador do SESSION. Os dados da ECU e as bases ECU permanecem separados.</p>
+<div class="tip"><b>A recordar:</b> um documento ausente da base instalada não deve ser inventado. A IA MEMS apresenta apenas as fontes pertinentes encontradas e indica os limites das transcrições.</div>
 
 
 <p>Introduza uma palavra na pesquisa, escolha uma geração se necessário e selecione um resultado. A ficha lateral mostra documento, idioma, página e ilustrações, com deslocamento próprio.</p><p><b>Base documental e página original</b></p>
@@ -200,7 +202,16 @@ small{color:#aebcc5}
 
 
 <h2 id="chapter-22">22. Atualizações documentais</h2>
-<p>Na Base de dados, prima Procurar atualizações. O gestor consulta o catálogo online, transfere pacotes disponíveis e verifica SHA-256. A instalação exige a palavra-passe do pacote cifrado e verifica SQLite, imagens e origem. Também é possível instalar um pacote cifrado local. Se houver falha, a base anterior é mantida.</p>
+<p>Abra <b>Base de dados</b>. Na barra inferior, junto à indicação de atualização online, prima <b>Procurar atualizações</b>. Abre-se a janela dos pacotes documentais.</p>
+<table><tr><th>Etapa</th><th>Ação</th></tr>
+<tr><td>1. Verificação</td><td>O programa consulta o catálogo de atualizações online. É necessária uma ligação à Internet para verificar novas ofertas.</td></tr>
+<tr><td>2. Escolha</td><td>A proposta refere-se ao idioma do pacote documental. O catálogo pode não apresentar uma nova versão.</td></tr>
+<tr><td>3. Transferência</td><td>Se houver um pacote disponível, a transferência segura verifica a integridade SHA-256 antes da instalação.</td></tr>
+<tr><td>4. Instalação</td><td>Introduza a palavra-passe do pacote seguro quando a janela a solicitar. O instalador verifica a estrutura SQLite, a proveniência e as referências das páginas.</td></tr>
+<tr><td>5. Utilização</td><td>Após validação, o conteúdo fica disponível na Base de dados e na IA MEMS, sem enviar comandos à ECU.</td></tr>
+</table>
+<p>Um pacote cifrado já transferido também pode ser instalado pelo botão de instalação local dessa janela. Em caso de erro de rede, palavra-passe ou integridade, a instalação é recusada e a base anterior é conservada.</p>
+<div class="warn"><b>Importante:</b> verificar atualizações não garante a disponibilidade imediata de um novo pacote. Não utilize um PDF de outra motorização ou idioma como prova de aplicabilidade.</div>
 
 <h2 id="chapter-program-update">Atualizações do programa SESSION</h2>
 <p>No arranque, SESSION consulta discretamente o repositório público. Se estiver disponível uma versão mais recente do <b>programa</b>, surge um botão laranja junto da versão instalada no cabeçalho. Este botão abre no navegador a transferência oficial do Setup Windows; cabe ao utilizador decidir quando o instalar.</p>

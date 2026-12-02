@@ -195,6 +195,8 @@ small{color:#aebcc5}
 
 <h2 id="chapter-21">21. Database documentale</h2>
 <p>La pagina Database ricerca riferimenti ECU, veicoli, comandi e documenti tecnici. Filtri e risultati permettono di consultare schede e pagine del costruttore. I pacchetti documentali sono indipendenti dall'eseguibile SESSION.</p>
+<p>Un pacchetto può contenere più documenti PDF e i relativi indici di ricerca; i futuri aggiornamenti documentali non richiedono di ricostruire il Setup di SESSION. I dati della centralina e i database ECU restano separati.</p>
+<div class="tip"><b>Da ricordare:</b> un documento assente dal database installato non deve essere inventato. IA MEMS mostra solo le fonti pertinenti trovate e segnala i limiti delle trascrizioni.</div>
 
 
 <p>Cercare una parola chiave, scegliere eventualmente una generazione e selezionare un risultato. La scheda laterale mostra documento, lingua, pagina e immagini, con scorrimento indipendente.</p><p><b>Database e pagina del costruttore</b></p>
@@ -202,7 +204,16 @@ small{color:#aebcc5}
 
 
 <h2 id="chapter-22">22. Aggiornamenti documentali</h2>
-<p>Da Database selezionare Controlla aggiornamenti database. Il gestore consulta il catalogo online, scarica i pacchetti disponibili e verifica SHA-256. L'installazione richiede la password del pacchetto cifrato e controlla SQLite, immagini e provenienza. È possibile installare anche un pacchetto cifrato locale. Se la verifica fallisce, il database precedente è conservato.</p>
+<p>Aprire <b>Database</b>. Nella barra inferiore, accanto all'indicazione di aggiornamento online, premere <b>Cerca aggiornamenti</b>. Si apre la finestra dei pacchetti documentali.</p>
+<table><tr><th>Fase</th><th>Azione</th></tr>
+<tr><td>1. Verifica</td><td>Il programma consulta il catalogo online degli aggiornamenti. Per verificare le nuove offerte è necessaria una connessione a Internet.</td></tr>
+<tr><td>2. Scelta</td><td>L'offerta riguarda la lingua del pacchetto documentale. Il catalogo potrebbe non proporre una nuova versione.</td></tr>
+<tr><td>3. Download</td><td>Se è disponibile un pacchetto, il download sicuro ne verifica l'integrità SHA-256 prima dell'installazione.</td></tr>
+<tr><td>4. Installazione</td><td>Inserire la password del pacchetto sicuro quando la finestra la richiede. Il programma di installazione controlla struttura SQLite, provenienza e riferimenti delle pagine.</td></tr>
+<tr><td>5. Utilizzo</td><td>Dopo la verifica, il contenuto è consultabile in Database e IA MEMS senza inviare comandi alla centralina.</td></tr>
+</table>
+<p>Un pacchetto cifrato già scaricato può essere installato anche tramite il pulsante di installazione locale della stessa finestra. In caso di errore di rete, password o integrità, l'installazione viene rifiutata e il database precedente viene conservato.</p>
+<div class="warn"><b>Importante:</b> la verifica degli aggiornamenti non garantisce la disponibilità immediata di un nuovo pacchetto. Non usare un PDF di un'altra motorizzazione o lingua come prova di applicabilità.</div>
 
 <h2 id="chapter-program-update">Aggiornamenti del programma SESSION</h2>
 <p>All'avvio SESSION controlla discretamente il repository pubblico. Se esiste una versione più recente del <b>programma</b>, appare un pulsante arancione accanto alla versione installata nell'intestazione. Premendolo si apre nel browser il download ufficiale del Setup Windows; l'utente decide quando installarlo.</p>

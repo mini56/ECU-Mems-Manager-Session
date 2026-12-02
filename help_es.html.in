@@ -198,6 +198,8 @@ small{color:#aebcc5}
 
 <h2 id="chapter-21">21. Base documental</h2>
 <p>Busca referencias ECU, vehículos, comandos y documentación técnica. Filtros y resultados permiten localizar fichas y páginas del fabricante. Los paquetes documentales se instalan independientemente del ejecutable SESSION.</p>
+<p>Un paquete puede contener varios documentos PDF y sus índices de búsqueda; las futuras actualizaciones documentales no requieren reconstruir el instalador de SESSION. Los datos de la ECU y sus bases se mantienen separados.</p>
+<div class="tip"><b>Recuerde:</b> no se debe inventar un documento ausente de la base instalada. IA MEMS muestra únicamente las fuentes pertinentes encontradas e indica los límites de las transcripciones.</div>
 
 
 <p>Escriba una palabra en la búsqueda, seleccione una generación y abra un resultado. El panel de ficha muestra el documento, el idioma, la página de origen y las ilustraciones con desplazamiento propio.</p><p><b>Base de datos y documento de origen</b></p>
@@ -205,7 +207,16 @@ small{color:#aebcc5}
 
 
 <h2 id="chapter-22">22. Actualizaciones documentales</h2>
-<p>Desde Base de datos, pulse Buscar actualizaciones de bases. El gestor consulta el catálogo en línea, descarga paquetes publicados y verifica SHA-256. La instalación exige la contraseña del paquete cifrado y valida SQLite, imágenes y procedencia. También puede instalar un paquete cifrado local. Ante un error, se conserva la base anterior.</p>
+<p>Abra <b>Base de datos</b>. En la barra inferior, junto a la indicación de actualización en línea, pulse <b>Buscar actualizaciones</b>. Se abre la ventana de paquetes documentales.</p>
+<table><tr><th>Etapa</th><th>Acción</th></tr>
+<tr><td>1. Comprobación</td><td>El programa consulta el catálogo de actualizaciones en línea. Se necesita conexión a Internet para comprobar las nuevas ofertas.</td></tr>
+<tr><td>2. Selección</td><td>La oferta corresponde al idioma del paquete documental. Es posible que el catálogo no ofrezca una versión nueva.</td></tr>
+<tr><td>3. Descarga</td><td>Si hay un paquete disponible, la descarga segura verifica su integridad SHA-256 antes de la instalación.</td></tr>
+<tr><td>4. Instalación</td><td>Introduzca la contraseña del paquete seguro cuando la ventana la solicite. El instalador comprueba la estructura SQLite, la procedencia y las referencias de las páginas.</td></tr>
+<tr><td>5. Uso</td><td>Tras la validación, el contenido está disponible en Base de datos e IA MEMS sin enviar comandos a la ECU.</td></tr>
+</table>
+<p>También se puede instalar un paquete cifrado ya descargado mediante el botón de instalación de paquetes locales de esa ventana. Ante un error de red, contraseña o integridad, se rechaza la instalación y se conserva la base anterior.</p>
+<div class="warn"><b>Importante:</b> comprobar las actualizaciones no garantiza la disponibilidad inmediata de un paquete nuevo. No utilice un PDF de otra motorización o idioma como prueba de aplicabilidad.</div>
 
 <h2 id="chapter-program-update">Actualizaciones del programa SESSION</h2>
 <p>Al iniciar, SESSION consulta discretamente el repositorio público. Si existe una nueva versión del <b>programa</b>, aparece un botón naranja junto a la versión instalada en la barra superior. El botón abre la descarga oficial del instalador Windows en el navegador; el usuario decide cuándo instalarla.</p>

@@ -224,6 +224,8 @@ small{color:#aebcc5}
 <h2 id="chapter-21">21. Documentary database</h2>
 <p>The <b>Database</b> page searches ECU references, vehicles, commands and available technical documents. Search and generation filters appear above the results; selected manufacturer pages and evidence are displayed in the right-hand detail pane.</p>
 <p>Documentary packs are <b>independent of the installed program</b>. New PDFs and searchable indexes can be installed without rebuilding the SESSION executable.</p>
+<p>A pack may contain several PDF documents and their search indexes. ECU data and ECU databases remain separate.</p>
+<div class="tip"><b>Remember:</b> a document missing from the installed database must not be invented. IA MEMS displays the relevant sources it finds and indicates the limits of transcriptions.</div>
 
 
 <p>Enter a keyword in <b>Search database</b>, then optionally choose a generation and select a result. The <b>ECU detail</b> pane shows its source document, language, page reference and image; it has independent scrolling. The Generation column helps identify relevant documentation; the All filter retains the complete result list.</p>
@@ -235,10 +237,13 @@ small{color:#aebcc5}
 <p>Open <b>Database</b> and click <b>Check for database updates</b> in the bottom status bar, next to the online-update label. This opens the documentary pack manager.</p>
 <table><tr><th>Stage</th><th>What happens</th></tr>
 <tr><td>Check</td><td>The update catalogue is checked online; a network connection is required.</td></tr>
+<tr><td>2. Selection</td><td>The offer applies to the language of the documentary pack. The catalogue may offer no new version.</td></tr>
 <tr><td>Download</td><td>If an eligible pack is published for the language, the download is verified with SHA-256.</td></tr>
 <tr><td>Install</td><td>Enter the secure pack password. The installer verifies the database, indexed pages and source provenance.</td></tr>
 <tr><td>Use</td><td>Approved sources become available in Database and IA MEMS, independently of ECU commands.</td></tr></table>
-<p>Use <b>Install local encrypted pack</b> to load an already downloaded pack. If verification fails, the previously installed database is preserved. Not every catalogue check will find an available update.</p>
+<p>Use <b>Install local encrypted pack</b> to load an already downloaded pack. In the event of a network, password or integrity error, installation is refused and the previous database is preserved.</p>
+
+<div class="warn"><b>Important:</b> checking for updates does not guarantee immediate availability of a new pack. Do not use a PDF for another engine variant or in another language as proof of applicability.</div>
 
 <h2 id="chapter-program-update">SESSION program updates</h2>
 <p>At startup, SESSION unobtrusively checks the public update repository for a newer <b>program version</b>. When one is available, an orange button appears next to the installed version in the top header. It opens the official Windows Setup download in your browser; installation remains under your control.</p>
