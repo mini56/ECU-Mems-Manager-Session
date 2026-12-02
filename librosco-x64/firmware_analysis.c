@@ -160,3 +160,124 @@ bool mems_manager_mems19_rom_checksum(const uint8_t* image,size_t length,uint16_
     *out=r;
     return true;
 }
+
+/* The exact 97-byte code shape is grounded in the archived 80196 ASM and
+ * binaries. Only operands with independently observed variation are masked.
+ * The loop uses a 512-byte little-endian CRC table at the embedded address. */
+static bool crc_shape(const uint8_t* p,const int16_t* pattern,size_t n)
+{
+    for(size_t i=0;i<n;++i)if(pattern[i]>=0&&p[i]!=(uint8_t)pattern[i])return false;
+    return true;
+}
+static uint16_t crc_le16(const uint8_t* p)
+{return (uint16_t)(p[0]|((uint16_t)p[1]<<8));}
+static bool crc_table_matches(const uint8_t* image,uint16_t address)
+{
+    if(address<0x2000u||address>0x9DFEu)return false;
+    const uint8_t* table=image+(address-0x2000u);
+    for(unsigned i=0;i<256u;++i){
+        uint16_t crc=(uint16_t)i;
+        for(unsigned j=0;j<8u;++j)crc=(uint16_t)((crc>>1)^((crc&1u)?0xA001u:0u));
+        if(crc_le16(table+2u*i)!=crc)return false;
+    }
+    return true;
+}
+bool mems_manager_mems19_find_checksum_contract(const uint8_t* image,size_t length,
+    mems_mems19_checksum_contract* out)
+{
+    static const int16_t loop[]={
+        0xae,0xfd,0xf8,0xc3,1,0xc8,3,0xf8,0x94,0xfa,0xf8,0xac,0xfb,0xfa,0x11,0xf9,
+        9,1,0xf8,0x87,0xf9,-1,-1,0xfa,0x88,0xf6,0xfc,0xd3,0xe3,0x8b,0x41,-1,
+        0,0xfc,0xd3,0x22,0xc3,1,0xc6,3,0xfa,0x8b,1,0xfe,0x9f,0xfa,0xd7,5,
+        0x71,-1,-1,0x20,3,0x91,-1,-1,0x91,-1,-1,0xb1,-1,0xfb,0xb1,-1,0xfa,0xa3,0x41,-1,0,0xfc};
+    static const int16_t before[]={
+        0x8b,0x41,-1,0,0,0xdf,0x64,0x47,0x41,-1,0,0xfc,0xf6,0xdb,7,
+        0x8b,0x41,-1,0,0xf6,0xd1,5,0xa3,0x41,-1,0,0xf6};
+    mems_mems19_checksum_contract r={0};
+    bool found=false;
+    if(!image||!out||(length!=0x7FFEu&&length!=0x8000u))return false;
+    /* Do not inspect the stored CRC as if it were code or parameters. */
+    const size_t n=0x7FFEu;
+    for(size_t i=sizeof(before)/sizeof(before[0]);i+sizeof(loop)/sizeof(loop[0])<=n;++i){
+        const uint8_t* p=image+i,*b=p-(sizeof(before)/sizeof(before[0]));
+        if(!crc_shape(p,loop,sizeof(loop)/sizeof(loop[0]))||
+           !crc_shape(b,before,sizeof(before)/sizeof(before[0])))continue;
+        const unsigned end=p[31];
+        if(end<4u||b[2]!=end-4u||b[9]!=end-4u||b[17]!=end||b[24]!=end||p[67]!=end-2u)continue;
+        const uint16_t table=crc_le16(p+21);
+        if(!crc_table_matches(image,table))continue;
+        uint16_t qualified_base=0;
+        /* Match LD R40,#base in the supplied image. Require a consistent
+         * parameter pair at that base and reject distinct candidates.
+         * This is structural recognition, not control-flow emulation. */
+        for(size_t j=0;j+4u<=n;++j){
+            if(image[j]!=0xA1u||image[j+3]!=0x40u)continue;
+            const uint16_t base=crc_le16(image+j+1);
+            const uint32_t parameter=(uint32_t)base+end-2u;
+            if(base<0x2000u||base>=0xA000u||parameter<0x2002u||parameter+4u>0x9FFEu)continue;
+            const uint8_t* q=image+(parameter-0x2000u);
+            if(crc_le16(q)!=0x2000u||crc_le16(q+2)!=0x9FFEu)continue;
+            if(qualified_base&&qualified_base!=base)return false;
+            qualified_base=base;
+        }
+        if(!qualified_base)continue;
+        if(found)return false;
+        found=true;r.routine_address=(uint16_t)(0x2000u+i);r.table_address=table;
+        r.parameter_base=qualified_base;r.seed=(uint16_t)(((uint16_t)p[60]<<8)|p[63]);
+        r.first_address=0x2000u;r.stored_address=0x9FFEu;
+    }
+    if(!found)return false;
+    *out=r;return true;
+}
+bool mems_manager_firmware_check_covered_region(uint8_t kind,uint32_t base,
+    const uint8_t* image,const uint8_t* present,size_t length,
+    uint16_t qualified_seed,mems_fw_covered_checksum* out)
+{
+    mems_fw_covered_checksum r={0};
+    uint8_t native_region=0;
+    switch(kind){
+    case MEMS_FW_CHECK_19:r.region_start=0x2000u;r.region_bytes=0x8000u;r.required_bytes=0x7FFEu;break;
+    case MEMS_FW_CHECK_2J:r.region_start=0x100000u;r.region_bytes=0x20000u;break;
+    case MEMS_FW_CHECK_3_EU3_FIRMWARE:r.region_start=0x110000u;r.region_bytes=0x2A000u;native_region=MEMS_FW_MEMS3_EU3_FIRMWARE;break;
+    case MEMS_FW_CHECK_3_EU4_FIRMWARE:r.region_start=0x110000u;r.region_bytes=0x60000u;native_region=MEMS_FW_MEMS3_EU4_FIRMWARE;break;
+    case MEMS_FW_CHECK_3_EU3_MAP:r.region_start=0x13C000u;r.region_bytes=0x4000u;native_region=MEMS_FW_MEMS3_EU3_MAP;break;
+    case MEMS_FW_CHECK_3_EU4_MAP:r.region_start=0x170000u;r.region_bytes=0x8000u;native_region=MEMS_FW_MEMS3_EU4_MAP;break;
+    default:return false;
+    }
+    if(!out||!image||!length||length>MEMS_FW_MAX_FILE_BYTES||
+       (uint64_t)base+length>UINT64_C(0x100000000))return false;
+    if(present)for(size_t i=0;i<length;++i)if(present[i]>1u)return false;
+    if(!r.required_bytes)r.required_bytes=r.region_bytes;
+    r.first_missing=UINT32_MAX;
+    uint32_t required_present=0;
+    for(uint32_t i=0;i<r.region_bytes;++i){
+        uint32_t addr=r.region_start+i;
+        bool available=addr>=base&&(uint64_t)addr-base<length&&
+            (!present||present[addr-base]==1u);
+        if(available){++r.present_bytes;if(i<r.required_bytes)++required_present;}
+        else if(r.first_missing==UINT32_MAX)r.first_missing=addr;
+    }
+    if(required_present!=r.required_bytes){*out=r;return true;}
+    /* All required bytes were individually proven present, so the complete
+     * contiguous range is now safe to pass to the existing algorithms. */
+    const uint8_t* bytes=image+(r.region_start-base);
+    if(kind==MEMS_FW_CHECK_19){
+        mems_mems19_checksum_report q;
+        bool full=r.present_bytes==r.region_bytes;
+        if(!mems_manager_mems19_rom_checksum(bytes,full?r.region_bytes:r.required_bytes,qualified_seed,&q))return false;
+        r.calculated_value=q.calculated;r.raw_sum=q.calculated;
+        r.expected_or_stored=q.stored;r.comparison_available=(uint8_t)q.stored_present;r.matches=(uint8_t)q.matches;
+    }else if(kind==MEMS_FW_CHECK_2J){
+        uint16_t sum;bool match;
+        if(!mems_manager_mems2j_rom_checksum(bytes,r.region_bytes,&sum,&match))return false;
+        r.calculated_value=sum;r.raw_sum=sum;r.expected_or_stored=0xAA55u;
+        r.comparison_available=1;r.matches=(uint8_t)match;
+    }else{
+        mems_mems3_checksum_report q;
+        if(!mems_manager_mems3_region_checksum(native_region,bytes,r.region_bytes,&q))return false;
+        r.calculated_value=q.normalized_sum;r.raw_sum=q.raw_sum;r.expected_or_stored=q.expected_sum;
+        r.verification_word=q.verification_word;r.marker_valid=(uint8_t)q.marker_valid;
+        r.comparison_available=1;r.matches=(uint8_t)q.matches;
+    }
+    r.calculated=1;*out=r;return true;
+}

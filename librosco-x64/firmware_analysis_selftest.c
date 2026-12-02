@@ -105,5 +105,82 @@ int main(void)
         CHECK(!mems_manager_mems19_rom_checksum(NULL,0x8000u,0,&q)&&q.calculated==0x1234u);
         CHECK(!mems_manager_mems19_rom_checksum(image,0x8000u,0,NULL));
     }
+    {
+        /* Actual KBHBG009 code excerpt, table and parameter layout; rest
+         * synthetic, not a purported executable ECU image. */
+        static uint8_t rom[0x8000];
+        static const uint8_t code[]={
+            0x8b,0x41,0x20,0,0,0xdf,0x64,0x47,0x41,0x20,0,0xfc,0xf6,0xdb,7,
+            0x8b,0x41,0x24,0,0xf6,0xd1,5,0xa3,0x41,0x24,0,0xf6,
+            0xae,0xfd,0xf8,0xc3,1,0xc8,3,0xf8,0x94,0xfa,0xf8,0xac,0xfb,0xfa,0x11,0xf9,
+            9,1,0xf8,0x87,0xf9,0x28,0x3e,0xfa,0x88,0xf6,0xfc,0xd3,0xe3,0x8b,0x41,0x24,
+            0,0xfc,0xd3,0x22,0xc3,1,0xc6,3,0xfa,0x8b,1,0xfe,0x9f,0xfa,0xd7,5,
+            0x71,0xbf,0x82,0x20,3,0x91,0x40,0x82,0x91,0x80,0x82,0xb1,0x4b,0xfb,0xb1,0x42,0xfa,0xa3,0x41,0x22,0,0xfc};
+        const size_t off=0x8266u-0x2000u-27u,table=0x3e28u-0x2000u;
+        const uint8_t load[]={0xA1,0,0x94,0x40},params[]={6,0,0,0x20,0xFE,0x9F};
+        mems_mems19_checksum_contract q,old;
+        memset(rom,0,sizeof(rom));
+        memcpy(rom+off,code,sizeof(code));memcpy(rom+0x10B9u,load,sizeof(load));
+        memcpy(rom+0x7420u,params,sizeof(params));
+        for(unsigned i=0;i<256u;++i){
+            uint16_t crc=(uint16_t)i;
+            for(unsigned j=0;j<8u;++j)crc=(uint16_t)((crc>>1)^((crc&1u)?0xA001u:0u));
+            rom[table+2*i]=(uint8_t)crc;rom[table+2*i+1]=(uint8_t)(crc>>8);
+        }
+        CHECK(mems_manager_mems19_find_checksum_contract(rom,sizeof(rom),&q)&&q.routine_address==0x8266&&q.table_address==0x3e28&&q.parameter_base==0x9400&&q.seed==0x4b42&&q.first_address==0x2000&&q.stored_address==0x9ffe);
+        CHECK(mems_manager_mems19_find_checksum_contract(rom,sizeof(rom)-2,&q));
+        old=q;
+        for(unsigned i=0;i<512u;++i){
+            rom[table+i]^=1;
+            CHECK(!mems_manager_mems19_find_checksum_contract(rom,sizeof(rom),&q)&&!memcmp(&q,&old,sizeof(q)));
+            rom[table+i]^=1;
+        }
+        rom[0x7422u]^=1;
+        CHECK(!mems_manager_mems19_find_checksum_contract(rom,sizeof(rom),&q));rom[0x7422u]^=1;
+        memcpy(rom+0x5000u,code,sizeof(code));
+        CHECK(!mems_manager_mems19_find_checksum_contract(rom,sizeof(rom),&q));memset(rom+0x5000u,0,sizeof(code));
+        const uint8_t extra[]={0xA1,0,0x95,0x40};
+        memcpy(rom+0x1000u,extra,sizeof(extra));memcpy(rom+0x7520u,params,sizeof(params));
+        CHECK(!mems_manager_mems19_find_checksum_contract(rom,sizeof(rom),&q));memset(rom+0x1000u,0,sizeof(extra));
+        rom[off+27u+60u]=0x52;rom[off+27u+63u]=0x45;
+        CHECK(mems_manager_mems19_find_checksum_contract(rom,sizeof(rom),&q)&&q.seed==0x5245);
+        CHECK(!mems_manager_mems19_find_checksum_contract(rom,32765,&q));
+    }
+    {
+        static uint8_t bytes[0x60010],mask[sizeof(bytes)];
+        const uint32_t bases[]={0x2000,0x100000,0x110000,0x110000,0x13c000,0x170000};
+        const size_t sizes[]={0x8000,0x20000,0x2a000,0x60000,0x4000,0x8000};
+        const uint16_t expected[]={0,0xAA55,0xAA55,0xAA55,0xA5A5,0xC5A5};
+        mems_fw_covered_checksum q,old;
+        for(unsigned j=0;j<6u;++j){
+            uint8_t kind=(uint8_t)(j+1);size_t n=sizes[j];uint32_t base=bases[j];
+            memset(bytes,0,n+8);memset(mask,1,n+8);
+            if(j==0){
+                mems_mems19_checksum_report c;
+                CHECK(mems_manager_mems19_rom_checksum(bytes,n,0x4B42,&c));
+                bytes[n-2]=(uint8_t)c.calculated;bytes[n-1]=(uint8_t)(c.calculated>>8);
+            }else if(j==1){
+                bytes[n-2]=0xAA;bytes[n-1]=0x55;
+            }else{
+                size_t m=j<4?0x410:0x12;uint16_t word=(uint16_t)(expected[j]+1u);
+                bytes[m]=bytes[m+1]=0xFF;bytes[n-2]=(uint8_t)(word>>8);bytes[n-1]=(uint8_t)word;
+            }
+            CHECK(mems_manager_firmware_check_covered_region(kind,base,bytes,mask,n,0x4B42,&q)&&q.calculated&&q.comparison_available&&q.matches&&q.first_missing==UINT32_MAX&&q.present_bytes==n);
+            CHECK(mems_manager_firmware_check_covered_region(kind,base,bytes,NULL,n,0x4B42,&q)&&q.matches);
+            mask[0]=0;
+            CHECK(mems_manager_firmware_check_covered_region(kind,base,bytes,mask,n,0x4B42,&q)&&!q.calculated&&!q.matches&&q.first_missing==base&&q.present_bytes==n-1);
+            mask[0]=1;mask[n-1]=0;
+            CHECK(mems_manager_firmware_check_covered_region(kind,base,bytes,mask,n,0x4B42,&q)&&q.calculated==(j==0)&&!q.comparison_available&&!q.matches&&q.first_missing==base+n-1);
+            CHECK(mems_manager_firmware_check_covered_region(kind,base,bytes,NULL,n-2,0x4B42,&q)&&q.calculated==(j==0)&&!q.comparison_available&&!q.matches);
+            CHECK(mems_manager_firmware_check_covered_region(kind,base+1,bytes+1,NULL,n-1,0x4B42,&q)&&!q.calculated&&q.first_missing==base);
+            memmove(bytes+4,bytes,n);memset(mask,1,n+4);
+            CHECK(mems_manager_firmware_check_covered_region(kind,base-4,bytes,mask,n+4,0x4B42,&q)&&q.matches);
+            bytes[4]^=1;
+            CHECK(mems_manager_firmware_check_covered_region(kind,base-4,bytes,mask,n+4,0x4B42,&q)&&q.calculated&&!q.matches);
+            old=q;mask[0]=2;
+            CHECK(!mems_manager_firmware_check_covered_region(kind,base-4,bytes,mask,n+4,0x4B42,&q)&&!memcmp(&q,&old,sizeof(q)));
+            CHECK(!mems_manager_firmware_check_covered_region(kind,UINT32_MAX,bytes,NULL,n,0x4B42,&q));
+        }
+    }
     printf("FIRMWARE_ANALYSIS %u/%u\n",checks-failures,checks);return failures?1:0;
 }

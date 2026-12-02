@@ -222,3 +222,5 @@ EXPORTS
     mems_manager_mems2j_get_exchange_timing @218
     mems_manager_mems3_get_exchange_timing @219
     mems_manager_auto_get_exchange_timing @220
+    mems_manager_mems19_find_checksum_contract @221
+    mems_manager_firmware_check_covered_region @222

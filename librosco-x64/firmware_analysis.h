@@ -72,6 +72,44 @@ typedef struct mems_mems19_checksum_report {
 } mems_mems19_checksum_report;
 ROSCO_API bool mems_manager_mems19_rom_checksum(const uint8_t* image,size_t length,
     uint16_t qualified_seed,mems_mems19_checksum_report* out);
+/* Offline recognition of the known 80196 MEMS1.9 CRC routine shape:
+ * loop, comparison at 9FFE, seed reset, all 256 table words and one
+ * consistent parameter-base/range candidate. Caller independently knows
+ * the image is MEMS1.9 mapped at 0x2000. No filename or ECU allowlist.
+ * False for unsupported/ambiguous code; not evidence of absent CRC.
+ * Neither recognition nor a matching CRC proves execution or authenticity.
+ * Complete 32766 or 32768 bytes required, no holes. */
+typedef struct mems_mems19_checksum_contract {
+    uint16_t routine_address,table_address,parameter_base,seed;
+    uint16_t first_address,stored_address;
+} mems_mems19_checksum_contract;
+ROSCO_API bool mems_manager_mems19_find_checksum_contract(const uint8_t* image,size_t length,
+    mems_mems19_checksum_contract* out);
+/* Verify known stock petrol regions against actual byte coverage.
+ * image starts at base, mask is one byte per image byte (0 absent, 1
+ * present), NULL asserts all supplied bytes are present. No invented
+ * filling of sparse HEX/dumps. A valid request with missing required
+ * bytes returns true with calculated=false, not a bad checksum.
+ * For 1.9 the 32766 CRC data bytes suffice for calculation; the final
+ * stored word must have both bytes present for matches. Explicit seed
+ * must be independently qualified (e.g. by the routine recognizer).
+ * Other regions require the complete image including marker. Caller
+ * independently establishes the stock family/layout. Output unchanged
+ * on invalid args, mask values other than 0/1, or address overflow. */
+enum {
+    MEMS_FW_CHECK_19=1,MEMS_FW_CHECK_2J=2,
+    MEMS_FW_CHECK_3_EU3_FIRMWARE=3,MEMS_FW_CHECK_3_EU4_FIRMWARE=4,
+    MEMS_FW_CHECK_3_EU3_MAP=5,MEMS_FW_CHECK_3_EU4_MAP=6
+};
+typedef struct mems_fw_covered_checksum {
+    uint32_t region_start,region_bytes,required_bytes,present_bytes;
+    uint32_t first_missing; /* UINT32_MAX if no missing bytes in whole region */
+    uint16_t calculated_value,raw_sum,expected_or_stored,verification_word;
+    uint8_t calculated,comparison_available,matches,marker_valid;
+} mems_fw_covered_checksum;
+ROSCO_API bool mems_manager_firmware_check_covered_region(uint8_t kind,uint32_t base,
+    const uint8_t* image,const uint8_t* present,size_t length,
+    uint16_t qualified_seed,mems_fw_covered_checksum* out);
 #ifdef __cplusplus
 }
 #endif
