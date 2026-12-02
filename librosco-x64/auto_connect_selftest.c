@@ -410,7 +410,7 @@ int main(void){
             CHECK(mems_manager_get_transport_error(s,&err)&&err.status==MEMS_MANAGER_TRANSPORT_CANCELLED);
             CHECK(length==777&&!memcmp(raw,before,sizeof(raw)));
             mems_manager_raw_reply retained;
-            CHECK(mems_manager_auto_get_last_raw_reply(s,&retained)&&retained.family==family&&retained.length==255&&retained.service==0x7D&&retained.operation_status==MEMS_MANAGER_TRANSPORT_CANCELLED);
+            CHECK(mems_manager_auto_get_last_raw_reply(s,&retained)&&retained.family==(mode?19u:1u)&&retained.length==255&&retained.service==0x7D&&retained.operation_status==MEMS_MANAGER_TRANSPORT_CANCELLED);
             mems_manager_disconnect_auto(s);s=NULL;active=NULL;
         }
         reset();g.success_family=20;g.success_port=1;

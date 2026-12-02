@@ -9,6 +9,15 @@ int main(void)
     adapter_list l={0};size_t total=0;
     CHECK(normalize(" \\\\.\\com010 ",port)&&strcmp(port,"COM10")==0);
     {
+        DWORD next=0;
+        CHECK(grow_dos_capacity(1048576u,&next)&&next==2097152u);
+        CHECK(!grow_dos_capacity(0,&next));
+        const uint64_t address_limit=(uint64_t)(SIZE_MAX/sizeof(wchar_t));
+        const DWORD limit=(DWORD)(address_limit<UINT32_MAX?address_limit:UINT32_MAX);
+        CHECK(grow_dos_capacity(limit-1u,&next)&&next==limit);
+        CHECK(!grow_dos_capacity(limit,&next));
+    }
+    {
         const wchar_t valid[]={L'C',L'O',L'M',L'2',0,L'C',L'O',L'M',L'3',0,0};
         const wchar_t bad[]={L'C',L'O',L'M',L'2',0,L'C',L'O',L'M',L'3'};
         const wchar_t empty[]={0};

@@ -280,6 +280,17 @@ static bool valid_dos_names(const wchar_t *buf,size_t count)
     /* Accept a count ending exactly on the last string terminator. */
     return true;
 }
+/* QueryDosDevice takes a DWORD count of wchar_t. Grow only up to the
+ * actual API and address-space limits, not a fixed metadata quota. */
+static bool grow_dos_capacity(DWORD capacity,DWORD *next)
+{
+    const uint64_t address_limit=(uint64_t)(SIZE_MAX/sizeof(wchar_t));
+    const uint64_t limit=address_limit<UINT32_MAX?address_limit:UINT32_MAX;
+    if(!next||!capacity||(uint64_t)capacity>=limit)return false;
+    const uint64_t doubled=(uint64_t)capacity*2u;
+    *next=(DWORD)(doubled<limit?doubled:limit);
+    return true;
+}
 static bool enumerate_dos(adapter_list *l,bool *success)
 {
     DWORD capacity=4096,got=0;
@@ -290,8 +301,10 @@ static bool enumerate_dos(adapter_list *l,bool *success)
         if(!tmp){free(buf);return false;}buf=tmp;
         got=QueryDosDeviceW(NULL,buf,capacity);
         if(got)break;
-        if(GetLastError()!=ERROR_INSUFFICIENT_BUFFER||capacity>=1048576u){free(buf);return true;}
-        capacity*=2;
+        if(GetLastError()!=ERROR_INSUFFICIENT_BUFFER){free(buf);return true;}
+        DWORD next;
+        if(!grow_dos_capacity(capacity,&next)){free(buf);return false;}
+        capacity=next;
     }
     if(got>capacity||!valid_dos_names(buf,got)){free(buf);return true;}
     for(const wchar_t *p=buf;p<buf+got&&*p;p+=wcslen(p)+1){

@@ -77,3 +77,48 @@ Contrôle statique avant enregistrement : 231 noms et ordinaux uniques, les 224 
 - Lecture auto-session : une projection facultative incohérente ne peut plus invalider un paquet brut cohérent. Nouvel accès au dernier paquet brut valide de l'opération individuelle même si buffer consommateur insuffisant ou annulation tardive, avec statut de l'opération distinct. Aucun changement de retour des fonctions historiques en cas d'échec. Pas de nouvelle requête ECU pour cet accès.
 - Fichiers et images : plafond arbitraire 64 Mio supprimé de la lecture de fichiers et des analyses d'images génériques. Tailles fichier 64 bits, capacité size_t, espace d'adresses 32 bits vérifié sans débordement ; allocation réelle, bornes du format et checksums conservés.
 - Un export additif ordinal 236, 233 noms attendus ; les 232 antérieurs inchangés. Tests préparés sur dépassement de FIFO, trames découpées, projection invalide, preuves brutes après échec et fichier supérieur à 64 Mio. Aucun test exécuté, aucune compilation, aucun run, aucun changement de programme. La suppression exhaustive n'est pas certifiée.
+
+## Vérification statique des exports — base 2366172d1a1d41ecdaca5dc26bfad98c6974200f
+
+AGENT.md relu. Les 33 unités C de add_library(rosco SHARED) ont été relues par groupes, avec recherche de conditions de filtrage et repérage des définitions. Quatre dépendances internes inspectées : mems2j_transaction.inc, mode4_transport_internal.h, session_timeouts_internal.h, manager_trace_io.h. Vérification des noms/ordinaux à partir de la table DEF : 213 définitions explicites et 20 wrappers par macro; union de 233 ordinaux distincts, aucun export absent de la recherche, aucun doublon. Ce repérage n'est pas une preuve de correction de chaque chemin. Programme actuel : build 324, 9f9592ab085f4ac6577b92ab39d212316e85d9cb ; 54/54 noms et ordinaux de son DEF conservés. CMake : une source commune x86/x64, 40 tests déclarés, non exécutés.
+
+| Unité d'implémentation | Ordinaux repérés |
+|---|---|
+| setup.c | 1,3,4,5,7,9,12 |
+| protocol.c | 2,6,8,10,11,13–27,28–47 (20 macros),48–54,150–153,216 |
+| family.c | 55–65 |
+| transient_injection.c | 66,68,69,154 |
+| diagnostic_reads.c | 155–157 |
+| mode4_memory.c | 158,212,229,230 |
+| adjustment_snapshot.c | 159,160,228 |
+| fault_states.c | 161,162,207,214,215 |
+| dtc_profiles.c | 175 |
+| firmware_library.c | 176–185 |
+| firmware_io.c | 186–191,233 |
+| peta_tables.c | 192–196 |
+| firmware_analysis.c | 197–203,209–211,221,222,225–227 |
+| timed_actuator.c | 163 |
+| instrument_test.c | 172 |
+| injection_profiles.c | 164,165 |
+| injection_acquisition.c | 166,231 |
+| injection_series.c | 167,234 |
+| injection_burst.c | 174,232 |
+| protocol_catalogue.c | 72–91 |
+| lucas5as_codec.c | 92–96,213 |
+| lucas5as_session.c | 97–100 |
+| lucas5as_output.c | 168 |
+| lucas5as_learning.c | 169–171 |
+| mems19_wakeup_codec.c | 101–103 |
+| mems19_wakeup.c | 104,105 |
+| mems2j_session.c | 106–114,218 |
+| mems3_session.c | 115–123,219 |
+| rc5_session.c | 124–130 |
+| serial_adapters.c | 131–133 |
+| auto_connect.c | 134–149,204,205,217,220,223,224,236 |
+| mems2j_transaction.inc | 173,206,208,235 |
+
+Les deux unités sans export direct sont legacy_trace.c et mems19_recovery.c ; les trois en-têtes internes hors transaction n'exportent pas directement de fonction.
+
+Corrections de ce lot : plafond QueryDosDevice de 1 048 576 caractères supprimé, croissance limitée par DWORD, size_t et allocation réelle. Le test auto_connect introduit au lot précédent utilisait family non déclaré dans la boucle mode : corrigé. Nouveaux contrôles de croissance écrits, non exécutés.
+
+Limites restantes : les lectures historiques à structure fixe (mems_data, RPM sans présence, résultats atomiques) ne peuvent représenter les champs absents ; interfaces brutes/partielles disponibles, mais intégration non faite. Lucas 5AS 127 octets correspond à kMaxDocumentedPacketBytes du programme 324 (lucas5asprotocol.h:76) : ce plafond documentaire n'est pas une preuve de limite physique pour toutes les variantes. DTC 2J 28 octets : disposition ROM exacte connue, brut accessible au-delà. Les commandes actives et adresses qualifiées gardent leurs conditions de sécurité. Les plafonds temporels et les autres chemins d'erreur nécessitent encore une justification complète. La compatibilité de la dernière version, les checksums anciens et le contrôle exhaustif des chemins ne sont pas démontrés. Aucun run ni compilation ni modification du programme. Ne pas certifier l'absence de bridage sur la seule couverture des définitions.
