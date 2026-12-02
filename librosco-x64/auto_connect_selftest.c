@@ -306,6 +306,38 @@ int main(void){
         mems_manager_clear_trace(s);CHECK(!mems_manager_get_next_trace_event(s,&ev));
         mems_manager_disconnect_auto(s);s=NULL;CHECK(!g.live);
     }
+    {
+        mems_manager_wire_timing w;mems_manager_session_observations obs;
+        uint8_t bytes[]={0x61,0x09};
+        reset();g.success_family=1;g.success_port=1;
+        CHECK(mems_manager_auto_connect(NULL,&s,cancel,NULL,NULL,&r));
+        CHECK(mems_manager_get_session_observations(s,&obs)&&!obs.observed&&!obs.last_attempted);
+        CHECK(!mems_manager_get_wire_timing(s,&w));
+        CHECK(begin_operation(s,true,true,MEMS_MANAGER_AUTO_CAP_LEGACY_READ));
+        native_trace(s,2,0,bytes,1);
+        native_trace(s,1,1,bytes,2);
+        native_trace(s,2,4,bytes,2);
+        native_trace(s,1,6,bytes,1);
+        native_trace(s,2,9,bytes,1);
+        CHECK(!mems_manager_get_wire_timing(s,&w));
+        CHECK(!mems_manager_get_session_observations(s,&obs));
+        CHECK(finish_operation(s,true,false,GetTickCount64()));
+        CHECK(mems_manager_get_wire_timing(s,&w)&&w.first_rx_ms==0&&w.first_tx_ms==1&&w.last_tx_ms==6&&w.first_rx_after_tx_ms==4&&w.last_rx_ms==9);
+        CHECK(w.tx_events==2&&w.rx_events==3&&w.tx_bytes==3&&w.rx_bytes==4);
+        CHECK(w.flags==(MEMS_WIRE_HAS_TX|MEMS_WIRE_HAS_RX|MEMS_WIRE_HAS_RX_AFTER_TX));
+        CHECK(mems_manager_get_session_observations(s,&obs)&&obs.observed==(MEMS_MANAGER_AUTO_CAP_LEGACY_READ|MEMS_MANAGER_AUTO_CAP_WIRE_TRACE));
+        CHECK(obs.last_success==MEMS_MANAGER_AUTO_CAP_LEGACY_READ);
+        mems_manager_clear_trace(s);CHECK(mems_manager_get_wire_timing(s,&w)&&w.rx_events==3);
+        CHECK(begin_operation(s,true,true,MEMS_MANAGER_AUTO_CAP_KEEPALIVE));
+        native_trace(s,1,9,bytes,1);native_trace(s,2,8,bytes,1);
+        CHECK(!finish_operation(s,false,false,GetTickCount64()));
+        CHECK(mems_manager_get_wire_timing(s,&w)&&(w.flags&MEMS_WIRE_NON_MONOTONIC)&&w.operation_status==MEMS_MANAGER_TRANSPORT_LEGACY_FAILURE);
+        CHECK(mems_manager_get_session_observations(s,&obs)&&!obs.last_success&&!(obs.observed&MEMS_MANAGER_AUTO_CAP_KEEPALIVE));
+        CHECK(!begin_operation(s,false,true,MEMS_MANAGER_AUTO_CAP_FRAMED_READ));
+        CHECK(!mems_manager_get_wire_timing(s,&w));
+        CHECK(mems_manager_get_session_observations(s,&obs)&&!obs.last_success);
+        mems_manager_disconnect_auto(s);s=NULL;
+    }
     if(failures)return 1;
     puts("AUTO_CONNECT_SELFTEST_PASS: protocol order, ECU confirmation, fallback, cleanup, cancellation, identity and capabilities");
     return 0;

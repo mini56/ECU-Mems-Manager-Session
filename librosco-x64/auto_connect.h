@@ -105,6 +105,34 @@ ROSCO_API bool mems_manager_get_transport_error(const mems_manager_auto_session 
     mems_manager_transport_error *out);
 ROSCO_API bool mems_manager_get_response_timing(const mems_manager_auto_session *s,
     uint32_t *duration_ms);
+/* Observations from successful operations on this connected session only.
+ * These are not command permissions, sensor availability or proof of a
+ * complete DTC list. Legacy reads do not independently confirm DTC support.
+ * observed is cumulative; attempted/last_success describe the latest
+ * accepted operation (zero before any operation). Unknown remains unknown.
+ * Existing get_session_capabilities retains its original meaning and ABI. */
+typedef struct mems_manager_session_observations {
+    uint32_t available,observed,last_attempted,last_success;
+} mems_manager_session_observations;
+ROSCO_API bool mems_manager_get_session_observations(const mems_manager_auto_session *s,
+    mems_manager_session_observations *out);
+/* Monotonic host timestamps of actual serial trace callbacks, not ECU
+ * internal latency or electrical start/end times. Echo bytes are included.
+ * first_rx_after_tx is the first RX callback after the first TX callback.
+ * Multiple requests can occur in one operation; no request/reply association
+ * is inferred. Event counts are callbacks, not frames. Timestamp zero is valid.
+ * Independent of trace FIFO retention and draining. No active-operation read.
+ * Complete means an operation finished, not that its ECU response succeeded. */
+enum { MEMS_WIRE_HAS_TX=1u,MEMS_WIRE_HAS_RX=2u,MEMS_WIRE_HAS_RX_AFTER_TX=4u,
+       MEMS_WIRE_NON_MONOTONIC=8u };
+typedef struct mems_manager_wire_timing {
+    uint64_t first_tx_ms,last_tx_ms,first_rx_ms,last_rx_ms,first_rx_after_tx_ms;
+    uint64_t tx_bytes,rx_bytes,tx_events,rx_events;
+    uint32_t flags,operation_status,host_duration_ms;
+    uint32_t reserved;
+} mems_manager_wire_timing;
+ROSCO_API bool mems_manager_get_wire_timing(const mems_manager_auto_session *s,
+    mems_manager_wire_timing *out);
 #define MEMS_MANAGER_TRACE_BYTES 512u
 #define MEMS_MANAGER_TRACE_EVENTS 256u
 typedef struct mems_manager_trace_event {

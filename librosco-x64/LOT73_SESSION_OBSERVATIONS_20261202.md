@@ -1,0 +1,6 @@
+# Lot 73 — observations et chronométrage de session
+Base 44dc24b5b932e9e15536c7dbf790ac39c0c0d035. AGENT.md relu.
+
+Deux exports @204 et @205 : mems_manager_get_session_observations, mems_manager_get_wire_timing. Conservation de l'ABI des 200 exports antérieurs. Observations cumulées de lectures et keepalive réussis, et des événements série réellement capturés ; dernière tentative et dernier succès distincts. Aucune permission de commande ni identification firmware déduite. Mesures TX/RX de la dernière opération, horodatage monotone hôte, premier/dernier TX/RX, premier RX après TX, compteurs, détection de désordre, durée et statut. Mesure indépendante de la FIFO. Écho inclus ; pas de latence interne ECU isolée ni association individuelle commande/réponse. Une lecture DTC positive ne garantit pas une liste complète.
+
+T07 et T15 enrichis, restent partiels quant aux preuves spécifiques ECU et à la latence interne. Aucun autre des onze points déclaré clos. Tests déterministes ajoutés à auto_connect_selftest.c, non exécutés. Contrôle statique : 200 anciennes entrées identiques, 202 noms uniques ; gardes et ABI mis à jour. Pas de modification de l'ordre de connexion, du logiciel principal, des workflows ni de lancement manuel de run. Compilation et validation restent à faire après autorisation.

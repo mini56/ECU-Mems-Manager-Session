@@ -21,6 +21,10 @@ struct mems_manager_auto_session {
     volatile LONG operation_state;
     mems_manager_transport_error last;
     bool has_last;
+    uint32_t observed,last_attempted,last_success;
+    bool capture_wire,has_wire,has_wire_tick;
+    uint64_t last_wire_tick;
+    mems_manager_wire_timing wire;
     uint32_t probe_family;
     char probe_port[16];
     mems_manager_trace_event events[MEMS_MANAGER_TRACE_EVENTS];
@@ -40,12 +44,37 @@ static bool cancelled_now(mems_manager_auto_session *s)
 }
 static bool native_cancel(void *user)
 {return cancelled_now((mems_manager_auto_session*)user);}
+static uint64_t saturating_add(uint64_t a,uint64_t b)
+{return b>UINT64_MAX-a?UINT64_MAX:a+b;}
+static void capture_wire_event(mems_manager_auto_session *s,int direction,uint64_t tick,size_t length)
+{
+    mems_manager_wire_timing *w=&s->wire;
+    if(!s->capture_wire||!length||(direction!=1&&direction!=2))return;
+    if(s->has_wire_tick&&tick<s->last_wire_tick)w->flags|=MEMS_WIRE_NON_MONOTONIC;
+    s->last_wire_tick=tick;s->has_wire_tick=true;
+    s->observed|=MEMS_MANAGER_AUTO_CAP_WIRE_TRACE;
+    if(direction==1){
+        if(!(w->flags&MEMS_WIRE_HAS_TX))w->first_tx_ms=tick;
+        w->last_tx_ms=tick;w->flags|=MEMS_WIRE_HAS_TX;
+        w->tx_bytes=saturating_add(w->tx_bytes,(uint64_t)length);
+        w->tx_events=saturating_add(w->tx_events,1);
+    }else{
+        if(!(w->flags&MEMS_WIRE_HAS_RX))w->first_rx_ms=tick;
+        w->last_rx_ms=tick;w->flags|=MEMS_WIRE_HAS_RX;
+        if((w->flags&MEMS_WIRE_HAS_TX)&&!(w->flags&MEMS_WIRE_HAS_RX_AFTER_TX)){
+            w->first_rx_after_tx_ms=tick;w->flags|=MEMS_WIRE_HAS_RX_AFTER_TX;
+        }
+        w->rx_bytes=saturating_add(w->rx_bytes,(uint64_t)length);
+        w->rx_events=saturating_add(w->rx_events,1);
+    }
+}
 static void native_trace(void *user,int direction,uint64_t tick,
     const uint8_t *bytes,size_t length)
 {
     mems_manager_auto_session *s=(mems_manager_auto_session*)user;
     size_t offset=0;
     if(!bytes||!length)return;
+    capture_wire_event(s,direction,tick,length);
     while(offset<length){
         size_t n=length-offset,index;
         mems_manager_trace_event *event;
@@ -204,16 +233,18 @@ static void record_status(mems_manager_auto_session *s,mems_manager_transport_st
     memset(&s->last,0,sizeof(s->last));
     s->last.family=s->identity.family;s->last.status=(uint32_t)status;s->has_last=true;
 }
-static bool begin_operation(mems_manager_auto_session *s,bool supported,bool valid)
+static bool begin_operation(mems_manager_auto_session *s,bool supported,bool valid,uint32_t capability)
 {
     if(!s)return false;
     if(InterlockedCompareExchange(&s->operation_state,1,0)!=0)return false;
+    s->has_wire=false;s->capture_wire=false;s->has_wire_tick=false;
+    memset(&s->wire,0,sizeof(s->wire));s->last_attempted=capability;s->last_success=0;
     if(!valid||!supported||cancelled_now(s)){
         record_status(s,!valid?MEMS_MANAGER_TRANSPORT_INVALID:
             !supported?MEMS_MANAGER_TRANSPORT_UNSUPPORTED:MEMS_MANAGER_TRANSPORT_CANCELLED);
         InterlockedExchange(&s->operation_state,0);return false;
     }
-    return true;
+    s->capture_wire=true;return true;
 }
 static bool finish_operation(mems_manager_auto_session *s,bool ok,bool native,ULONGLONG start)
 {
@@ -238,6 +269,9 @@ static bool finish_operation(mems_manager_auto_session *s,bool ok,bool native,UL
         s->last.has_native_status=(uint8_t)got;
         s->last.negative_response_code=got?neg:0;
     }
+    s->capture_wire=false;s->has_wire=true;
+    s->wire.host_duration_ms=s->last.duration_ms;
+    if(ok&&!was_cancelled){s->last_success=s->last_attempted;s->observed|=s->last_success;}
     return ok&&!was_cancelled;
 }
 bool mems_manager_cancel_current(mems_manager_auto_session *s)
@@ -257,6 +291,18 @@ bool mems_manager_get_response_timing(const mems_manager_auto_session *s,uint32_
     if(!s||!ms||!s->has_last||!s->last.has_timing)return false;
     *ms=s->last.duration_ms;return true;
 }
+bool mems_manager_get_session_observations(const mems_manager_auto_session *s,mems_manager_session_observations *out)
+{
+    if(!s||!out||s->operation_state!=0||s->identity.family==MEMS_MANAGER_AUTO_UNKNOWN)return false;
+    mems_manager_session_observations result={mems_manager_get_session_capabilities(s),s->observed,s->last_attempted,s->last_success};
+    *out=result;return true;
+}
+bool mems_manager_get_wire_timing(const mems_manager_auto_session *s,mems_manager_wire_timing *out)
+{
+    if(!s||!out||s->operation_state!=0||!s->has_wire)return false;
+    mems_manager_wire_timing result=s->wire;
+    result.operation_status=s->last.status;*out=result;return true;
+}
 bool mems_manager_get_next_trace_event(mems_manager_auto_session *s,mems_manager_trace_event *out)
 {
     if(!s||!out||!s->trace_count)return false;
@@ -271,7 +317,7 @@ void mems_manager_clear_trace(mems_manager_auto_session *s)
 bool mems_manager_auto_read_legacy(mems_manager_auto_session *s,mems_data *data)
 {
     mems_data tmp;bool ok;ULONGLONG start;mems_internal_trace_scope scope;
-    if(!begin_operation(s,s&&s->legacy_initialized,data!=NULL))return false;
+    if(!begin_operation(s,s&&s->legacy_initialized,data!=NULL,MEMS_MANAGER_AUTO_CAP_LEGACY_READ))return false;
     start=GetTickCount64();
     mems_internal_trace_begin(&scope,&s->legacy,native_trace,s);
     ok=s->identity.family==MEMS_MANAGER_AUTO_19?
@@ -286,7 +332,7 @@ bool mems_manager_auto_read_measurement(mems_manager_auto_session *s,uint8_t id,
 {
     uint8_t tmp[MEMS_CODEC_MAX_PAYLOAD]={0};size_t n=0;mems_codec_measurements m={0};
     bool ok;ULONGLONG start;
-    if(!begin_operation(s,s&&(s->j2||s->m3),raw&&length&&capacity>=2u))return false;
+    if(!begin_operation(s,s&&(s->j2||s->m3),raw&&length&&capacity>=2u,MEMS_MANAGER_AUTO_CAP_FRAMED_READ))return false;
     start=GetTickCount64();
     ok=s->j2?mems_manager_mems2j_read_measurement(s->j2,id,tmp,sizeof(tmp),&n,metrics?&m:NULL):
         mems_manager_mems3_read_measurement(s->m3,id,tmp,sizeof(tmp),&n,metrics?&m:NULL);
@@ -307,7 +353,7 @@ bool mems_manager_auto_read_measurement(mems_manager_auto_session *s,uint8_t id,
 bool mems_manager_auto_read_faults(mems_manager_auto_session *s,uint8_t *raw,size_t capacity,size_t *length)
 {
     uint8_t tmp[MEMS_CODEC_MAX_PAYLOAD]={0};size_t n=0;bool ok;ULONGLONG start;
-    if(!begin_operation(s,s&&(s->j2||s->m3),raw&&length&&capacity>=(s&&s->m3?1u:2u)))return false;
+    if(!begin_operation(s,s&&(s->j2||s->m3),raw&&length&&capacity>=(s&&s->m3?1u:2u),MEMS_MANAGER_AUTO_CAP_DTC))return false;
     start=GetTickCount64();
     ok=s->j2?mems_manager_mems2j_read_faults(s->j2,tmp,sizeof(tmp),&n):
         mems_manager_mems3_read_faults(s->m3,tmp,sizeof(tmp),&n);
@@ -328,7 +374,7 @@ bool mems_manager_auto_read_faults(mems_manager_auto_session *s,uint8_t *raw,siz
 bool mems_manager_auto_keepalive(mems_manager_auto_session *s)
 {
     bool ok,native;ULONGLONG start;mems_internal_trace_scope scope;
-    if(!begin_operation(s,s&&(s->legacy_initialized||s->j2||s->m3),true))return false;
+    if(!begin_operation(s,s&&(s->legacy_initialized||s->j2||s->m3),true,MEMS_MANAGER_AUTO_CAP_KEEPALIVE))return false;
     start=GetTickCount64();native=s->j2||s->m3;
     if(s->j2)ok=mems_manager_mems2j_keepalive(s->j2);
     else if(s->m3)ok=mems_manager_mems3_keepalive(s->m3);

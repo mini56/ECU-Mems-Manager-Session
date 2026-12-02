@@ -205,3 +205,5 @@ EXPORTS
     mems_manager_firmware_tune_range @201
     mems_manager_firmware_next_difference @202
     mems_manager_firmware_verify_reference @203
+    mems_manager_get_session_observations @204
+    mems_manager_get_wire_timing @205
