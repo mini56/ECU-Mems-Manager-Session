@@ -62,7 +62,7 @@ int main(void){
         else CHECK(n==999&&out[0]==0xCD);
     }
     for(unsigned echo=0;echo<2;++echo)for(unsigned m=0;m<256;++m){reset();g.echo=echo!=0;g.mode=(uint8_t)m;mode=0xCC;
-        bool valid=m==0x50||m==0x14||m==0x1E;CHECK(mems_manager_rosco_read_f0(&info,g.echo,&mode,NULL,NULL)==(valid?MEMS_DIAG_OK:MEMS_DIAG_BAD_REPLY));CHECK(mode==(valid?m:0xCC));CHECK(g.writes==1&&g.sets==2);}
+        CHECK(mems_manager_rosco_read_f0(&info,g.echo,&mode,NULL,NULL)==MEMS_DIAG_OK);CHECK(mode==m);CHECK(g.writes==1&&g.sets==2);}
     for(unsigned fault=0;fault<11;++fault){reset();mode=0xCC;mems_diagnostic_result expected=MEMS_DIAG_IO_FAILED;
         switch(fault){case 0:g.lock_ok=false;break;case 1:g.connected=false;break;case 2:g.fail_get=true;break;case 3:g.fail_set=true;break;case 4:g.fail_purge=true;break;case 5:g.fail_write=true;break;case 6:g.fail_read=true;break;case 7:g.fail_restore=true;expected=MEMS_DIAG_RESTORE_FAILED;break;case 8:g.bad_echo=true;expected=MEMS_DIAG_BAD_REPLY;break;case 9:g.no_reply=true;expected=MEMS_DIAG_TIMEOUT;break;case 10:g.cancel_at=1;expected=MEMS_DIAG_CANCELLED;break;}
         CHECK(mems_manager_rosco_read_f0(&info,false,&mode,fake_cancel,NULL)==expected);CHECK(mode==0xCC);CHECK(g.locks==g.unlocks);if(fault==6)CHECK(g.rx_trace==1);if(fault==3)CHECK(g.sets==2);

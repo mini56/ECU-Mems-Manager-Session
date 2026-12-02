@@ -1,12 +1,9 @@
 #include "instrument_test.h"
-#include <string.h>
+#include "fault_states.h"
 
-typedef struct instrument_path {
-    char firmware[9];uint32_t identity;uint8_t kline,check_ignition_off;
-} instrument_path;
-static const instrument_path paths[]={
-#include "instrument_profiles.inc"
-};
+/* Firmware documentation is not an eligibility list. The calling program
+ * has already established the transport family. NA catalogue evidence
+ * qualifies the additional ignition-off interlock, not the command access. */
 
 static bool cancelled(mems_diagnostic_cancel_fn cancel,void* user)
 {
@@ -25,9 +22,12 @@ static mems_diagnostic_result safe_sample(mems_info* info,bool kline,bool echo,b
     const ULONGLONG start=GetTickCount64();
     if(!mems_read_frames(info,kline,echo,&raw))return MEMS_DIAG_IO_FAILED;
     if(GetTickCount64()-start>400u)return MEMS_DIAG_TIMEOUT;
-    if(raw.frame80[0]<26u||raw.frame7d[0]<2u||(extra&&raw.frame80[0]<28u))return MEMS_DIAG_BAD_REPLY;
-    if(raw.frame80[1]||raw.frame80[2]||raw.frame80[25]||raw.frame7d[1]!=1u||
-       (extra&&raw.frame80[27]))return MEMS_DIAG_INVALID;
+    if(raw.frame80[0]<26u||raw.frame7d[0]<2u)return MEMS_DIAG_BAD_REPLY;
+    const bool alternate_ignition=kline&&raw.frame7d[1]==64u;
+    if((extra||alternate_ignition)&&raw.frame80[0]<28u)return MEMS_DIAG_BAD_REPLY;
+    if(raw.frame80[1]||raw.frame80[2]||raw.frame80[25]||
+       (raw.frame7d[1]!=1u&&!alternate_ignition)||
+       ((extra||alternate_ignition)&&raw.frame80[27]))return MEMS_DIAG_INVALID;
     return MEMS_DIAG_OK;
 }
 mems_diagnostic_result mems_manager_rosco_test_rpm_gauge(
@@ -37,21 +37,20 @@ mems_diagnostic_result mems_manager_rosco_test_rpm_gauge(
 {
     mems_instrument_report r={0};
     mems_diagnostic_result status=MEMS_DIAG_INVALID;
-    const instrument_path* path=NULL;
+    mems_rosco_dtc_profile na_profile;
+    bool extra;
     bool close_link=false;
     uint8_t mode=0;
-    if(!info||!report||!firmware||length!=8u||!no_other_forced||(!kline&&local_echo)||
+    if(!info||!report||(!firmware&&length)||!no_other_forced||(!kline&&local_echo)||
        action<1u||action>3u||kline!=(action==MEMS_INSTRUMENT_TACHOMETER))return status;
-    for(size_t i=0;i<sizeof(paths)/sizeof(paths[0]);++i)
-        if(paths[i].identity==identity&&paths[i].kline==kline&&memcmp(paths[i].firmware,firmware,8u)==0){path=&paths[i];break;}
-    if(!path)return status;
+    extra=mems_manager_rosco_get_dtc_profile(!kline,firmware,length,true,identity,&na_profile);
     if(cancelled(cancel,user)){*report=r;return MEMS_DIAG_CANCELLED;}
     if(!mems_lock(info)){*report=r;return MEMS_DIAG_IO_FAILED;}
     status=mems_manager_rosco_read_f0(info,local_echo,&mode,cancel,user);
     if(status!=MEMS_DIAG_OK){close_link=status==MEMS_DIAG_RESTORE_FAILED;goto done;}
     if(mode!=0x50u){status=MEMS_DIAG_WRONG_MODE;goto done;}
     if(cancelled(cancel,user)){status=MEMS_DIAG_CANCELLED;goto done;}
-    status=safe_sample(info,kline,local_echo,path->check_ignition_off!=0);
+    status=safe_sample(info,kline,local_echo,extra);
     if(status!=MEMS_DIAG_OK)goto done;
     ++r.safe_samples;
     if(cancelled(cancel,user)){status=MEMS_DIAG_CANCELLED;goto done;}
@@ -69,7 +68,7 @@ mems_diagnostic_result mems_manager_rosco_test_rpm_gauge(
         Sleep(delay>50u?50u:delay);
         if(cancelled(cancel,user)){status=MEMS_DIAG_CANCELLED;break;}
         if(GetTickCount64()-start>=1500u)break;
-        status=safe_sample(info,kline,local_echo,path->check_ignition_off!=0);
+        status=safe_sample(info,kline,local_echo,extra);
         if(status!=MEMS_DIAG_OK){close_link=status!=MEMS_DIAG_INVALID;break;}
         ++r.safe_samples;
     }

@@ -8,7 +8,9 @@ extern "C" {
 /* Existing, exclusively owned legacy ROSCO or MEMS 1.9 session only.
  * Caller supplies observed adapter echo. No firmware identity is required.
  * D1/D2 return raw ECU replies including command, not inferred fields.
- * F0 is queried under the same lock before D1/D2; no D1/D2 in Mode 4.
+ * Direct F0 preserves any coherent returned mode byte; this is not mode
+ * qualification. F0 is queried under the same lock before D1/D2; only
+ * established normal mode permits D1/D2.
  * Outputs are unchanged on failure. Stop using the session on RESTORE_FAILED.
  * Cancellation callback is synchronous and must not call into this session. */
 typedef enum mems_diagnostic_result {

@@ -54,7 +54,8 @@ mems_diagnostic_result mems_manager_injection_acquire_burst(
     if(cancelled(&t)){r=MEMS_DIAG_CANCELLED;goto done;}
     if(!mems_read_frames(info,kline,local_echo,&frames)){r=MEMS_DIAG_IO_FAILED;goto done;}
     if(cancelled(&t)){r=MEMS_DIAG_CANCELLED;goto done;}
-    if(frames.frame80[0]<15u||frames.frame7d[0]<14u){r=MEMS_DIAG_BAD_REPLY;goto done;}
+    /* RPM is the only preflight field consumed; the raw pair is already coherent. */
+    if(frames.frame80[0]<3u||!frames.frame7d[0]){r=MEMS_DIAG_BAD_REPLY;goto done;}
     rpm=(uint16_t)(((uint16_t)frames.frame80[1]<<8)|frames.frame80[2]);
     if(!rpm){r=MEMS_DIAG_INVALID;goto done;}
     r=MEMS_DIAG_IO_FAILED;

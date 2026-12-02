@@ -7,7 +7,7 @@ static struct {
     uint64_t clock;
     unsigned locks,unlocks,reads,writes,disconnects,cancel_at,unsafe_at,fail_at,short_at,slow_at;
     bool connected,kline,echo,lock_ok,start_ok,stop_ok,extra;
-    uint8_t mode,expected_cmd,unsafe_field,bytes[2];
+    uint8_t mode,expected_cmd,unsafe_field,bytes[2],ignition,len80;
 } g;
 static bool fake_cancel(void* user){(void)user;return g.cancel_at&&g.clock>=g.cancel_at;}
 static uint64_t fake_clock(void){return g.clock;}
@@ -20,7 +20,7 @@ mems_diagnostic_result mems_manager_rosco_read_f0(mems_info* i,bool e,uint8_t* m
 bool mems_read_frames(mems_info* i,bool k,bool e,mems_raw_frames* f){
     CHECK(i&&f&&k==g.kline&&e==g.echo&&g.locks==g.unlocks+1);++g.reads;g.clock+=g.reads==g.slow_at?401u:10u;
     if(g.reads==g.fail_at)return false;
-    memset(f,0,sizeof(*f));f->frame80[0]=g.reads==g.short_at?25u:28u;f->frame7d[0]=32;f->frame7d[1]=1;
+    memset(f,0,sizeof(*f));f->frame80[0]=g.reads==g.short_at?25u:g.len80;f->frame7d[0]=32;f->frame7d[1]=g.ignition;
     if(g.reads==g.unsafe_at){if(g.unsafe_field==3)f->frame7d[1]=0;else f->frame80[g.unsafe_field==0?1:g.unsafe_field==1?2:g.unsafe_field==2?25:27]=1;}
     return true;
 }
@@ -35,7 +35,14 @@ bool mems_test_actuator(mems_info* i,actuator_cmd c,uint8_t* r){return act(i,fal
 #define GetTickCount64 fake_clock
 #define Sleep fake_sleep
 #include "instrument_test.c"
-static void reset(bool k,bool e,uint8_t a){memset(&g,0,sizeof(g));g.connected=g.lock_ok=g.start_ok=g.stop_ok=true;g.kline=k;g.echo=e;g.mode=0x50;g.expected_cmd=a==1?0:a==2?0x10:0x6B;}
+/* Historical documentary vectors remain test fixtures, not a runtime gate. */
+typedef struct instrument_path {
+    char firmware[9];uint32_t identity;uint8_t kline,check_ignition_off;
+} instrument_path;
+static const instrument_path paths[]={
+#include "instrument_profiles.inc"
+};
+static void reset(bool k,bool e,uint8_t a){memset(&g,0,sizeof(g));g.connected=g.lock_ok=g.start_ok=g.stop_ok=true;g.kline=k;g.echo=e;g.mode=0x50;g.ignition=1;g.len80=28;g.expected_cmd=a==1?0:a==2?0x10:0x6B;}
 int main(void){
     mems_info info={0};mems_instrument_report r,old;memset(&old,0xCD,sizeof(old));
     CHECK(sizeof(paths)/sizeof(paths[0])==56u);
@@ -45,8 +52,27 @@ int main(void){
         CHECK(mems_manager_rosco_test_rpm_gauge(&info,k,e!=0,x->firmware,8,x->identity,a,true,&r,fake_cancel,NULL)==(valid?MEMS_DIAG_OK:MEMS_DIAG_INVALID));
         if(valid){CHECK(g.writes==2&&r.start_ack&&r.stop_ack&&!r.disconnected&&r.safe_samples==g.reads&&g.locks==g.unlocks);CHECK(g.clock>=1510&&g.clock<=1570);}
         else CHECK(!g.writes&&!g.reads&&!memcmp(&r,&old,sizeof(r)));
-        reset(k,false,a);r=old;CHECK(mems_manager_rosco_test_rpm_gauge(&info,k,false,x->firmware,8,x->identity^1u,a,true,&r,NULL,NULL)==MEMS_DIAG_INVALID);CHECK(!g.writes&&!g.reads&&!memcmp(&r,&old,sizeof(r)));
+        reset(k,false,a);r=old;
+        const bool compatible=k==(a==3);
+        CHECK(mems_manager_rosco_test_rpm_gauge(&info,k,false,x->firmware,8,x->identity^1u,a,true,&r,NULL,NULL)==(compatible?MEMS_DIAG_OK:MEMS_DIAG_INVALID));
+        if(compatible)CHECK(g.writes==2&&r.start_ack&&r.stop_ack);else CHECK(!g.writes&&!g.reads&&!memcmp(&r,&old,sizeof(r)));
     }
+    /* Unknown/absent firmware cannot block compatible bench commands.
+     * Alternate 1.9 ignition byte is only accepted with present off field. */
+    for(unsigned k=0;k<2;++k)for(unsigned missing=0;missing<2;++missing){
+        const uint8_t a=k?3:1;
+        reset(k!=0,false,a);g.len80=26;
+        CHECK(mems_manager_rosco_test_rpm_gauge(&info,k!=0,false,missing?NULL:"UNKNOWN!",missing?0:8,0,a,true,&r,NULL,NULL)==MEMS_DIAG_OK);
+        CHECK(g.writes==2&&r.stop_ack);
+    }
+    reset(true,false,3);g.ignition=64;
+    CHECK(mems_manager_rosco_test_rpm_gauge(&info,true,false,NULL,0,0,3,true,&r,NULL,NULL)==MEMS_DIAG_OK&&g.writes==2);
+    reset(true,false,3);g.ignition=64;g.len80=26;
+    CHECK(mems_manager_rosco_test_rpm_gauge(&info,true,false,NULL,0,0,3,true,&r,NULL,NULL)==MEMS_DIAG_BAD_REPLY&&!g.writes);
+    reset(true,false,3);g.ignition=64;g.unsafe_at=1;g.unsafe_field=4;
+    CHECK(mems_manager_rosco_test_rpm_gauge(&info,true,false,NULL,0,0,3,true,&r,NULL,NULL)==MEMS_DIAG_INVALID&&!g.writes);
+    reset(false,false,1);g.ignition=64;
+    CHECK(mems_manager_rosco_test_rpm_gauge(&info,false,false,NULL,0,0,1,true,&r,NULL,NULL)==MEMS_DIAG_INVALID&&!g.writes);
     const instrument_path* x=&paths[2];CHECK(x->check_ignition_off==1);
     for(unsigned field=0;field<5;++field)for(unsigned at=1;at<=10;++at){
         reset(false,false,1);g.unsafe_field=(uint8_t)field;g.unsafe_at=at;

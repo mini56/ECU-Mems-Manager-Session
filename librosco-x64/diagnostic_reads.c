@@ -74,10 +74,14 @@ static mems_diagnostic_result diagnostic_read(mems_info* info,bool echo,uint8_t 
         if(SetCommTimeouts(info->sd,&temporary)){
             result=exchange_read(info,0xF0u,echo,raw,&n,cancel,user);
             if(result==MEMS_DIAG_OK){
-                if(n!=2u || (raw[1]!=0x50u && raw[1]!=0x14u && raw[1]!=0x1Eu))
+                if(n!=2u)
                     result=MEMS_DIAG_BAD_REPLY;
                 else if(command!=0xF0u){
-                    if(raw[1]!=0x50u)result=MEMS_DIAG_WRONG_MODE;
+                    /* Preserve direct F0 evidence even for unknown modes.
+                     * D1/D2 still require the established normal mode. */
+                    if(raw[1]!=0x50u && raw[1]!=0x14u && raw[1]!=0x1Eu)
+                        result=MEMS_DIAG_BAD_REPLY;
+                    else if(raw[1]!=0x50u)result=MEMS_DIAG_WRONG_MODE;
                     else result=exchange_read(info,command,echo,raw,&n,cancel,user);
                 }
             }

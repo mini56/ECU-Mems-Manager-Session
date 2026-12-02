@@ -25,11 +25,14 @@ int main(void)
             if(echo)reply[1]=0x80;
             reply[start]=(uint8_t)n; reply[start+1]=0x12; reply[start+2]=0x34; reply[start+8]=123;
             rpm=0xEEEE;battery=0xDD;
-            CHECK(mems_manager_transient_parse_data80(reply,(uint16_t)(start+n),&rpm,NULL)==(n>=3u));
-            CHECK(rpm==(n>=3u?0x1234:0xEEEE));
+            const bool unambiguous=!(echo&&n==127u);
+            const bool have_rpm=n>=3u&&unambiguous;
+            const bool have_battery=n>=9u&&unambiguous;
+            CHECK(mems_manager_transient_parse_data80(reply,(uint16_t)(start+n),&rpm,NULL)==have_rpm);
+            CHECK(rpm==(have_rpm?0x1234:0xEEEE));
             rpm=0xEEEE;
-            CHECK(mems_manager_transient_parse_data80(reply,(uint16_t)(start+n),&rpm,&battery)==(n>=9u));
-            CHECK(rpm==(n>=9u?0x1234:0xEEEE)&&battery==(n>=9u?123:0xDD));
+            CHECK(mems_manager_transient_parse_data80(reply,(uint16_t)(start+n),&rpm,&battery)==have_battery);
+            CHECK(rpm==(have_battery?0x1234:0xEEEE)&&battery==(have_battery?123:0xDD));
         }
     }
     /* 129 bytes could be either a length-128 direct packet or a length-127

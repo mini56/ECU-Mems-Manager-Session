@@ -4,10 +4,13 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-/* Current-session D0/D1 identity, already verified by caller. Only documented
- * instrument paths are selected; an absent profile does not restrict any other
- * diagnostic operation. Caller guarantees exclusive session ownership,
- * stationary vehicle, and absence of other forced outputs. No auto reset.
+/* Caller has established the compatible transport family: ROSCO 1.3/1.6
+ * for gauge or MEMS 1.9 K-Line for tachometer, matching build 322.
+ * Firmware identity is optional documentary evidence; when known NA it
+ * selects the additional ignition-off safety interlock, never eligibility.
+ * Caller guarantees exclusive session ownership, stationary vehicle,
+ * compatible diagnostic command family and absence of other forced outputs.
+ * Eligibility is not proof of physical output on every variant. No auto reset.
  * Monitor a fresh 80/7D pair before START and repeatedly during the test.
  * A completed exchange is not a measurement of the instrument movement.
  * Any unconfirmed restoration or ambiguous start closes the serial link.
