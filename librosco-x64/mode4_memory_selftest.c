@@ -124,7 +124,19 @@ int main(void){
             }
             reset(echo!=0);
             CHECK(mems_manager_mode4_read_rom_range(&info,g.echo,0x2001u,0xC000u,0x2001u,1,image,1,NULL,NULL)==MEMS_DIAG_INVALID&&!g.writes);
-            CHECK(mems_manager_mode4_read_rom_range(&info,g.echo,0x2000u,0xBFFFu,0x2000u,1,image,1,NULL,NULL)==MEMS_DIAG_INVALID&&!g.writes);
+            CHECK(mems_manager_mode4_read_rom_range(&info,g.echo,0x2000u,0xBFFFu,0xBFFEu,1,image,1,NULL,NULL)==MEMS_DIAG_INVALID&&!g.writes);
+            /* Odd unused boundaries do not exclude an interior aligned
+             * word. Neither byte may cross the qualified interval. */
+            for(unsigned partial=0;partial<2u;++partial){
+                reset(echo!=0);memset(image,0xCD,4);size_t completed=999;
+                const mems_diagnostic_result r=partial?
+                    mems_manager_mode4_read_rom_partial(&info,g.echo,0x2001u,0xBFFFu,0x2002u,3,image,4,&completed,NULL,NULL):
+                    mems_manager_mode4_read_rom_range(&info,g.echo,0x2001u,0xBFFFu,0x2002u,3,image,4,NULL,NULL);
+                CHECK(r==MEMS_DIAG_OK&&g.mode==0x50u&&g.locks==g.unlocks&&!g.bad);
+                CHECK(image[0]==(uint8_t)sample(0x20,1)&&image[1]==0x20&&image[2]==(uint8_t)sample(0x20,2)&&image[3]==0xCD);
+                if(partial)CHECK(completed==3);
+            }
+            reset(echo!=0);memset(image,0xCD,4);
             CHECK(mems_manager_mode4_read_rom_range(&info,g.echo,0x2000u,0x10002u,0x2000u,1,image,1,NULL,NULL)==MEMS_DIAG_INVALID&&!g.writes);
             CHECK(mems_manager_mode4_read_rom_range(&info,g.echo,0x2000u,0xC000u,0xBFFFu,2,image,2,NULL,NULL)==MEMS_DIAG_INVALID&&!g.writes);
             CHECK(mems_manager_mode4_read_rom_range(&info,g.echo,0x2000u,0xC000u,0x2000u,2,image,1,NULL,NULL)==MEMS_DIAG_INVALID&&!g.writes);

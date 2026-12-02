@@ -103,9 +103,14 @@ static mems_diagnostic_result read_rom_impl(mems_info* info,bool local_echo,
      * single requested byte. Both bytes must be inside the qualified ROM. */
     if(!info||!output||!length||capacity<length||
        qualified_start>=qualified_end||qualified_end>0x10000u||
-       (qualified_start&1u)||(qualified_end&1u)||
        address<qualified_start||address>=qualified_end||
        length>(size_t)(qualified_end-address))return MEMS_DIAG_INVALID;
+    /* Only the aligned words actually requested must fit the independently
+     * qualified interval. An odd boundary elsewhere cannot invalidate them.
+     * Arithmetic is bounded by the validated 16-bit address space above. */
+    const uint32_t first_word=address&~UINT32_C(1);
+    const uint32_t last_word=(address+(uint32_t)length-1u)&~UINT32_C(1);
+    if(first_word<qualified_start||last_word+2u>qualified_end)return MEMS_DIAG_INVALID;
     if(completed_out)*completed_out=0;
     if(cancelled(&t))return MEMS_DIAG_CANCELLED;
     staged=(uint8_t*)malloc(length);

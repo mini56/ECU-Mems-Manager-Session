@@ -106,6 +106,8 @@ ROSCO_API bool mems_manager_mems19_find_checksum_contract(const uint8_t* image,s
  * match. A known layout can be recognized even with holes elsewhere.
  * base is the independently established address of image[0]; a mask
  * byte is 0 for absent or 1 for observed; NULL asserts all bytes present.
+ * Mask values are validated within the recognized 0x2000..0x9FFF
+ * region only; unrelated image bytes cannot invalidate this inspection.
  * Unknown/ambiguous does not mean no checksum, nor mismatch. Missing
  * code or table evidence can prevent recognition. The remaining fields
  * are meaningful only after a unique contract is established. A stored
@@ -142,7 +144,8 @@ ROSCO_API bool mems_manager_legacy_rom_checksum_inspect(uint32_t base,const uint
  * consult the supplied coverage mask. comparison_available still means
  * the complete checksum comparison can be performed. Caller
  * independently establishes the stock family/layout. Output unchanged
- * on invalid args, mask values other than 0/1, or address overflow. */
+ * on invalid args, mask values other than 0/1 within the selected region,
+ * or address overflow. Mask values outside the region are irrelevant. */
 enum {
     MEMS_FW_CHECK_19=1,MEMS_FW_CHECK_2J=2,
     MEMS_FW_CHECK_3_EU3_FIRMWARE=3,MEMS_FW_CHECK_3_EU4_FIRMWARE=4,
@@ -179,7 +182,10 @@ ROSCO_API bool mems_manager_mode4_find_word_read_contract(const uint8_t* image,s
  * Flags describe observed instructions/data, not executed tests, ECU identity,
  * bank permissions, or a manufacturer checksum. Zero flags = no evidence.
  * Missing bytes do not imply failure; no padding or inferred mapping.
- * Invalid arguments leave output unchanged. */
+ * For this independent observation API only, a non-1 coverage byte is
+ * unobserved, never valid instruction/data evidence. Unrelated mask entries
+ * cannot suppress the independently observed signature or reset code.
+ * Invalid structural arguments leave output unchanged. */
 enum {
     MEMS_START_RESET_VECTOR=1u,MEMS_START_SIGNATURE_PRESENT=2u,
     MEMS_START_SIGNATURE_MATCH=4u,MEMS_START_SIGNATURE_CHECK_CODE=8u,

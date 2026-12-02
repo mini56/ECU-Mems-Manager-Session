@@ -294,8 +294,11 @@ int main(void)
             CHECK(mems_manager_firmware_check_covered_region(kind,base-4,bytes,mask,n+4,0x4B42,&q)&&q.matches);
             bytes[4]^=1;
             CHECK(mems_manager_firmware_check_covered_region(kind,base-4,bytes,mask,n+4,0x4B42,&q)&&q.calculated&&!q.matches);
-            old=q;mask[0]=2;
-            CHECK(!mems_manager_firmware_check_covered_region(kind,base-4,bytes,mask,n+4,0x4B42,&q)&&!memcmp(&q,&old,sizeof(q)));
+            old=q;mask[0]=2;mask[n+4]=3;
+            CHECK(mems_manager_firmware_check_covered_region(kind,base-4,bytes,mask,n+5,0x4B42,&q)&&!memcmp(&q,&old,sizeof(q)));
+            mask[4]=2;
+            CHECK(!mems_manager_firmware_check_covered_region(kind,base-4,bytes,mask,n+5,0x4B42,&q)&&!memcmp(&q,&old,sizeof(q)));
+            mask[4]=1;
             CHECK(!mems_manager_firmware_check_covered_region(kind,UINT32_MAX,bytes,NULL,n,0x4B42,&q));
         }
     }
@@ -380,7 +383,13 @@ int main(void)
         mask[0x2002]=0;
         CHECK(mems_manager_legacy_startup_inspect(0x2000,rom,mask,sizeof(rom),&q)&&q.flags==0);
         old=q;mask[0]=2;
-        CHECK(!mems_manager_legacy_startup_inspect(0x2000,rom,mask,sizeof(rom),&q)&&!memcmp(&q,&old,sizeof(q)));
+        CHECK(mems_manager_legacy_startup_inspect(0x2000,rom,mask,sizeof(rom),&q)&&!memcmp(&q,&old,sizeof(q)));
+        mask[0x2002]=1;
+        CHECK(mems_manager_legacy_startup_inspect(0x2000,rom,mask,sizeof(rom),&q)&&q.flags==(MEMS_START_SIGNATURE_PRESENT|MEMS_START_SIGNATURE_MATCH));
+        mask[0x80]=2;
+        CHECK(mems_manager_legacy_startup_inspect(0x2000,rom,mask,sizeof(rom),&q)&&q.flags==(MEMS_START_SIGNATURE_PRESENT|MEMS_START_SIGNATURE_MATCH));
+        mask[0x2002]=2;
+        CHECK(mems_manager_legacy_startup_inspect(0x2000,rom,mask,sizeof(rom),&q)&&q.flags==0);
         CHECK(!mems_manager_legacy_startup_inspect(UINT32_MAX,rom,NULL,sizeof(rom),&q));
     }
     {

@@ -27,8 +27,9 @@ ROSCO_API mems_diagnostic_result mems_manager_mode4_read_ram(
 /* Directly mapped ROM, established legacy session and word-read wire
  * contract as above. Caller independently qualifies the ROM interval,
  * including its family, physical mapping and mode/reply conventions.
- * Bounds are even, end exclusive, <= 0x10000; request may be odd.
- * Reads only words wholly inside this interval, no bank switch, no writes,
+ * Bounds are end exclusive, <= 0x10000; request may be odd.
+ * Both bytes of every aligned word actually requested must be inside
+ * this interval, even if an unused boundary is odd. No bank switch, no writes,
  * no inferred address map or firmware-name restriction. Holds one lock
  * throughout, restores and verifies normal mode between bounded sampling
  * windows (2 s to start reads), and restores original timeouts on exit.
