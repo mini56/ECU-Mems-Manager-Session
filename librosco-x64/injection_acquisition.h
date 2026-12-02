@@ -7,7 +7,9 @@ extern "C" {
 #endif
 /* One bounded sample, not a continuous acquisition. Caller establishes the
  * identity/profile, support for Mode 4 and exclusive ownership of the session.
- * No settings writes. A fresh normal-mode RPM sample must be nonzero.
+ * No settings writes. A fresh normal-mode RPM sample is metadata; zero
+ * is a valid stopped-engine reading, never an access restriction.
+ * Raw RAM values at standstill are not proof of actual injector actuation.
  * Raw source is read even when inactive, but source_used distinguishes whether
  * it contributes to the calculation. Readings are sequential, not atomic.
  * No output on failure. RESTORE_FAILED requires discarding the session. */

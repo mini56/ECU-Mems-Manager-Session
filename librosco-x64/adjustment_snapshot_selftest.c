@@ -8,7 +8,8 @@ static mems_raw_frames mock_frames;
 static bool fake_read(mems_info* info,bool kline,bool echo,mems_raw_frames* out)
 {
     CHECK(info&&out);++calls;seen_kline=kline;seen_echo=echo;
-    *out=mock_frames;return mock_ok;
+    if(mock_ok||mock_frames.frame80[0])*out=mock_frames;
+    return mock_ok;
 }
 #define mems_read_frames fake_read
 #include "adjustment_snapshot.c"
@@ -58,8 +59,11 @@ int main(void)
         if(k||!e){CHECK(calls==previous+1&&seen_kline==(k!=0)&&seen_echo==(e!=0));CHECK(memcmp(&out,&expected,sizeof(out))==0);}
         else {CHECK(calls==previous&&memcmp(&out,&old,sizeof(out))==0);out=expected;}
     }
-    out=old;mock_ok=false;CHECK(!mems_manager_rosco_read_adjustments(&info,true,true,&out));CHECK(memcmp(&out,&old,sizeof(out))==0);
-    mock_ok=true;mock_frames.frame7d[0]=0;CHECK(!mems_manager_rosco_read_adjustments(&info,true,true,&out));CHECK(memcmp(&out,&old,sizeof(out))==0);
+    out=old;mock_ok=false;mock_frames.frame7d[0]=0;
+    CHECK(mems_manager_rosco_read_adjustments(&info,true,true,&out));
+    CHECK(out.length80==28&&out.length7d==0&&out.slots[0].present&&!out.slots[12].present);
+    out=old;mock_frames.frame80[0]=0;
+    CHECK(!mems_manager_rosco_read_adjustments(&info,true,true,&out));CHECK(memcmp(&out,&old,sizeof(out))==0);
     unsigned before=calls;CHECK(!mems_manager_rosco_read_adjustments(NULL,false,false,&out));CHECK(!mems_manager_rosco_read_adjustments(&info,false,false,NULL));CHECK(calls==before);
     printf("ADJUSTMENT_SNAPSHOT %u/%u\n",checks-failures,checks);return failures?1:0;
 }

@@ -28,7 +28,7 @@ mems_diagnostic_result mems_manager_injection_acquire_burst(
     mems_injection_profile p;
     mems_injection_burst_sample batch[MEMS_INJECTION_MAX_BURST];
     mems_injection_sample probe;
-    mems_raw_frames frames;
+    uint8_t frame80[255];size_t length80=0;
     COMMTIMEOUTS saved,temporary={0};
     memory_transport t={info,local_echo,cancel,user};
     mems_diagnostic_result r=MEMS_DIAG_INVALID;
@@ -52,12 +52,12 @@ mems_diagnostic_result mems_manager_injection_acquire_burst(
     if(r!=MEMS_DIAG_OK)goto done;
     if(current!=0x50u){r=MEMS_DIAG_WRONG_MODE;goto done;}
     if(cancelled(&t)){r=MEMS_DIAG_CANCELLED;goto done;}
-    if(!mems_read_frames(info,kline,local_echo,&frames)){r=MEMS_DIAG_IO_FAILED;goto done;}
+    /* RPM is metadata, including a real zero at standstill. Only 80 is
+     * needed; never require an unrelated 7D or poll either during Mode 4. */
+    if(!mems_manager_rosco_read_frame(info,kline,local_echo,0x80u,frame80,sizeof(frame80),&length80)){r=MEMS_DIAG_IO_FAILED;goto done;}
     if(cancelled(&t)){r=MEMS_DIAG_CANCELLED;goto done;}
-    /* RPM is the only preflight field consumed; the raw pair is already coherent. */
-    if(frames.frame80[0]<3u||!frames.frame7d[0]){r=MEMS_DIAG_BAD_REPLY;goto done;}
-    rpm=(uint16_t)(((uint16_t)frames.frame80[1]<<8)|frames.frame80[2]);
-    if(!rpm){r=MEMS_DIAG_INVALID;goto done;}
+    if(length80<3u||length80>sizeof(frame80)||frame80[0]!=length80){r=MEMS_DIAG_BAD_REPLY;goto done;}
+    rpm=(uint16_t)(((uint16_t)frame80[1]<<8)|frame80[2]);
     r=MEMS_DIAG_IO_FAILED;
     if(!mems_is_connected(info)||!GetCommTimeouts(info->sd,&saved))goto done;
     temporary.ReadIntervalTimeout=1;temporary.ReadTotalTimeoutConstant=12;temporary.WriteTotalTimeoutConstant=60;
@@ -74,24 +74,24 @@ mems_diagnostic_result mems_manager_injection_acquire_burst(
         while(r==MEMS_DIAG_OK&&count<capacity&&GetTickCount64()-start<2000u){
             mems_injection_burst_sample item={0};
             mems_injection_acquired* s=&item.sample;
-            bool selected=false,source_needed=scheduled;
+            bool selected=false;
             uint8_t block=0;
             s->rpm_before=rpm;
             if(has_state){
                 r=read_value(&t,p.state_address,p.kind!=MEMS_INJ_CONDITIONAL,&selected,&block,&s->state_raw);
                 if(r!=MEMS_DIAG_OK)break;
                 s->state_received=1u;
-                if(!mems_manager_injection_calculate_sample(&p,0,0,s->state_raw,have_previous,previous,&probe)){r=MEMS_DIAG_BAD_REPLY;break;}
-                source_needed=probe.transient_active!=0;
             }
-            if(source_needed){
+            /* A documented source is raw evidence even when inactive. */
+            if(has_state||scheduled){
                 r=read_value(&t,p.source_address,false,&selected,&block,&s->source_raw);
                 if(r!=MEMS_DIAG_OK)break;
-                s->source_received=1u;s->source_used=1u;
+                s->source_received=1u;
             }
             r=read_value(&t,p.base_address,false,&selected,&block,&s->base_raw);
             if(r!=MEMS_DIAG_OK)break;
             if(!mems_manager_injection_calculate_sample(&p,s->base_raw,s->source_raw,s->state_raw,have_previous,previous,&s->calculated)){r=MEMS_DIAG_BAD_REPLY;break;}
+            s->source_used=s->source_received&&(scheduled||s->calculated.transient_active);
             if(p.incremental&&has_state){previous=(uint8_t)s->state_raw;have_previous=true;}
             if(cancelled(&t)){r=MEMS_DIAG_CANCELLED;break;}
             item.tick_ms=GetTickCount64();batch[count++]=item;

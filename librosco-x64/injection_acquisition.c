@@ -15,7 +15,7 @@ mems_diagnostic_result mems_manager_injection_acquire_sample(
     mems_injection_acquired result={0};
     mems_mode4_read_request requests[3];
     uint16_t raw[3]={0};
-    mems_raw_frames frames;
+    uint8_t frame80[255];size_t length80=0;
     mems_diagnostic_result status=MEMS_DIAG_IO_FAILED;
     size_t count=0,source_index=0,state_index=0;
     bool has_source,has_state;
@@ -40,12 +40,12 @@ mems_diagnostic_result mems_manager_injection_acquire_sample(
     if(status!=MEMS_DIAG_OK)goto done;
     if(mode!=0x50u){status=MEMS_DIAG_WRONG_MODE;goto done;}
     if(cancelled(cancel,user)){status=MEMS_DIAG_CANCELLED;goto done;}
-    if(!mems_read_frames(info,kline,local_echo,&frames)){status=MEMS_DIAG_IO_FAILED;goto done;}
+    /* RPM is metadata, including a real zero at standstill. Only 80 is
+     * needed; never require an unrelated 7D or poll either during Mode 4. */
+    if(!mems_manager_rosco_read_frame(info,kline,local_echo,0x80u,frame80,sizeof(frame80),&length80)){status=MEMS_DIAG_IO_FAILED;goto done;}
     if(cancelled(cancel,user)){status=MEMS_DIAG_CANCELLED;goto done;}
-    /* RPM is the only preflight field consumed; the raw pair is already coherent. */
-    if(frames.frame80[0]<3u||!frames.frame7d[0]){status=MEMS_DIAG_BAD_REPLY;goto done;}
-    result.rpm_before=(uint16_t)(((uint16_t)frames.frame80[1]<<8)|frames.frame80[2]);
-    if(!result.rpm_before){status=MEMS_DIAG_INVALID;goto done;}
+    if(length80<3u||length80>sizeof(frame80)||frame80[0]!=length80){status=MEMS_DIAG_BAD_REPLY;goto done;}
+    result.rpm_before=(uint16_t)(((uint16_t)frame80[1]<<8)|frame80[2]);
     status=mems_manager_mode4_read_ram(info,local_echo,requests,count,raw,count,cancel,user);
     if(status!=MEMS_DIAG_OK)goto done;
     if(cancelled(cancel,user)){status=MEMS_DIAG_CANCELLED;goto done;}

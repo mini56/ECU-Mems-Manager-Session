@@ -5,7 +5,10 @@
 extern "C" {
 #endif
 #define MEMS_INJECTION_MAX_BURST 64u
-/* One Mode 4 window following a fresh nonzero RPM measurement. Up to 64
+/* One Mode 4 window following a fresh RPM measurement (zero is valid).
+ * At standstill, raw/calculated values are not proof of injector actuation.
+ * The documented source address is read even when the source is inactive;
+ * source_used indicates its actual contribution. Up to 64
  * samples; stop starting samples after 2000 ms in Mode 4. A sample already
  * started and the mandatory restoration can extend the overall duration.
  * If the window ends normally, fewer samples than requested may be returned.

@@ -5,7 +5,7 @@
 extern "C" {
 #endif
 #define MEMS_INJECTION_MAX_SERIES 4096u
-/* Synchronous repeated samples. Each sample checks fresh RPM and restores
+/* Synchronous repeated samples. Each sample reads fresh RPM (zero valid) and restores
  * normal mode before invoking on_sample. Not a fixed-rate or uninterrupted
  * Mode 4 stream. Caller owns the session exclusively for the whole series.
  * Callbacks must not reenter, close or modify the session. A false callback

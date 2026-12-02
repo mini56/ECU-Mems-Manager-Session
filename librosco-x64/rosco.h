@@ -245,7 +245,11 @@ ROSCO_API void mems_cleanup(mems_info* info);
 ROSCO_API bool mems_connect(mems_info* info, const char* devPath);
 ROSCO_API void mems_disconnect(mems_info* info);
 ROSCO_API bool mems_is_connected(mems_info* info);
-/* Raw packets include the length byte; only bytes below frame[0] exist. */
+/* Raw packets include the length byte; only bytes below frame[0] exist.
+ * mems_read_frames returns true only for a complete pair. If 80 succeeds
+ * but 7D fails, returns false and publishes valid 80 plus zero-length 7D.
+ * If 80 fails, outputs stay unchanged. Initialize output to zero if using
+ * partial evidence; recover an uncertain transport before new requests. */
 typedef struct { uint8_t frame80[255]; uint8_t frame7d[255]; } mems_raw_frames;
 ROSCO_API bool mems_read_frames(mems_info* info, bool kline, bool local_echo, mems_raw_frames* output);
 /* Independently qualified normal-mode legacy session only. Command 80/7D.

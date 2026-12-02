@@ -65,7 +65,10 @@ ROSCO_API bool mems_manager_mems2j_decode_fault_states(const uint8_t* payload,si
  * 28 bytes in these nine binaries (26 data bytes, excluding wire checksum).
  * Firmware reference is independently established by caller; this API
  * does not identify a live ECU, send commands or grant access.
- * Unknown/absent firmware or conflicting payload length still returns raw.
+ * Unknown/absent firmware or conflicting payload length still returns every
+ * raw byte (2..255), accessible independently of this exact ROM table.
+ * An oversized packet is not proof of the same block offsets; do not attach
+ * these firmware-specific labels without matching layout evidence.
  * A short reply projects only the available prefix, with presence flags.
  * Flag symbols and bit positions are documentary (XF3 row positions,
  * corroborated in part by code and existing descriptions), not a physical

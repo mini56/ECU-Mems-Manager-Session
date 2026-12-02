@@ -10,8 +10,9 @@ extern "C" {
 /* Read-only wire-format helpers. No firmware identity gate, memory
  * address interpretation, mode switching or serial I/O. A supported frame
  * shape is not evidence that every ECU implements the corresponding command. */
-/* Exactly F0 14 (mode 3), F0 1E (mode 4), or F0 50 (normal);
- * one optional duplicated 0xF0 from a local-echo adapter is accepted. */
+/* Exactly F0 plus any returned mode byte; one optional duplicated F0
+ * from a local-echo adapter is accepted. Unknown modes remain raw evidence.
+ * Active operations must independently require their established mode. */
 ROSCO_API bool mems_manager_transient_parse_mode_reply(
     const uint8_t* reply, uint16_t count, uint8_t* mode);
 

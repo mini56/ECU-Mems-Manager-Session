@@ -22,10 +22,12 @@ typedef struct mems_rosco_adjustment_snapshot {
 ROSCO_API bool mems_manager_rosco_decode_adjustments(
     const uint8_t* frame80,size_t length80,const uint8_t* frame7d,size_t length7d,
     mems_rosco_adjustment_snapshot* output);
-/* Acquire a complete raw pair from an established normal-mode ROSCO or
- * MEMS 1.9 session. Caller establishes mode and adapter echo. No writes to
- * ECU settings. On a failed acquisition, output is unchanged. This retains
- * the existing paired-read requirement of mems_read_frames. */
+/* Acquire raw evidence from an established normal-mode ROSCO or MEMS 1.9
+ * session. A complete first packet remains available if the second fails;
+ * length7d==0 denotes an incomplete acquisition, not zero measurements.
+ * In this case recover an uncertain transport before retry. With no valid
+ * evidence output is unchanged. Caller establishes mode and adapter echo.
+ * No writes to ECU settings. */
 ROSCO_API bool mems_manager_rosco_read_adjustments(mems_info* info,bool kline,
     bool local_echo,mems_rosco_adjustment_snapshot* output);
 #ifdef __cplusplus

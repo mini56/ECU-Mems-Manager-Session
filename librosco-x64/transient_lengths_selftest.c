@@ -8,6 +8,15 @@ int main(void)
     static uint8_t reply[65535];
     uint8_t record[12],out[12],battery; uint16_t rpm;
     for(unsigned i=0;i<12;++i)record[i]=(uint8_t)(i+0xD1u);
+    for(unsigned value=0;value<256;++value){
+        const uint8_t direct[]={0xF0,(uint8_t)value};
+        const uint8_t echoed[]={0xF0,0xF0,(uint8_t)value};
+        const uint8_t malformed[]={0xF0,0xEF,(uint8_t)value};
+        uint8_t mode=0;
+        CHECK(mems_manager_transient_parse_mode_reply(direct,2,&mode)&&mode==value);
+        CHECK(mems_manager_transient_parse_mode_reply(echoed,3,&mode)&&mode==value);
+        CHECK(!mems_manager_transient_parse_mode_reply(malformed,3,&mode)&&mode==value);
+    }
     for(unsigned echo=0;echo<2;++echo){
         size_t start=echo+1u; reply[0]=reply[1]=0xD1;
         for(size_t n=1;start+n*12u<=sizeof(reply);++n){

@@ -518,6 +518,15 @@ int main(void)
                 CHECK(!memcmp(&frames,&before,sizeof(frames))&&!g.lock_depth);
             }
         }
+        /* A complete first frame remains accessible on second-frame failure. */
+        for(unsigned mode=0;mode<3;++mode){
+            mock_reset();g.short_frame_7d=true;g.local_echo=mode==2;
+            memset(&frames,0xCC,sizeof(frames));
+            CHECK(!mems_read_frames(&info,mode!=0,mode==2,&frames));
+            CHECK(frames.frame80[0]==28&&frames.frame80[1]==0x12&&frames.frame80[2]==0x34);
+            for(unsigned k=0;k<255;++k)CHECK(frames.frame7d[k]==0);
+            CHECK(g.sent_count==2&&!g.lock_depth);
+        }
         mock_reset();g.custom_frame=true;g.custom_length=0;
         memcpy(&before,&frames,sizeof(before));
         CHECK(!mems_read_frames(&info,false,false,&frames));
@@ -723,8 +732,8 @@ int main(void)
         repeated[0]=0;CHECK(!mems_manager_parse_d1_record(repeated,sizeof(repeated),record,sizeof(record)));
         CHECK(mems_manager_transient_parse_mode_reply(
                  goodMode, sizeof(goodMode), &mode) && mode == 0x1E);
-        CHECK(!mems_manager_transient_parse_mode_reply(
-                 badMode, sizeof(badMode), &mode));
+        CHECK(mems_manager_transient_parse_mode_reply(
+                 badMode, sizeof(badMode), &mode)&&mode==0xFE);
 
         frame[0] = 0x80;
         frame[1] = 0x1C;

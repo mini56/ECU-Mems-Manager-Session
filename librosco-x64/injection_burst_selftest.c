@@ -50,12 +50,12 @@ static BOOL fake_read(HANDLE h,void* out,DWORD n,DWORD* got,void* ov){
     return 1;
 }
 static mems_diagnostic_result fake_f0(mems_info* i,bool e,uint8_t* m,mems_diagnostic_cancel_fn c,void* u){CHECK(i&&e==g.echo&&g.locks==1);if(c&&c(u))return MEMS_DIAG_CANCELLED;*m=g.mode;return MEMS_DIAG_OK;}
-static bool fake_frames(mems_info* i,bool k,bool e,mems_raw_frames* f){CHECK(i&&k==g.kline&&e==g.echo&&g.mode==0x50u&&g.locks==1);memset(f,0,sizeof(*f));f->frame80[0]=g.len80;f->frame80[1]=(uint8_t)(g.rpm>>8);f->frame80[2]=(uint8_t)g.rpm;f->frame7d[0]=g.len7d;return g.frames_ok;}
+static bool fake_frame(mems_info* i,bool k,bool e,uint8_t command,uint8_t* f,size_t cap,size_t* n){CHECK(i&&k==g.kline&&e==g.echo&&g.mode==0x50u&&g.locks==1&&command==0x80&&cap==255);if(!g.frames_ok)return false;memset(f,0,cap);f[0]=g.len80;f[1]=(uint8_t)(g.rpm>>8);f[2]=(uint8_t)g.rpm;*n=g.len80;return true;}
 #define mems_lock fake_lock
 #define mems_unlock fake_unlock
 #define mems_is_connected fake_connected
 #define mems_manager_rosco_read_f0 fake_f0
-#define mems_read_frames fake_frames
+#define mems_manager_rosco_read_frame fake_frame
 #define GetCommTimeouts fake_get
 #define SetCommTimeouts fake_set
 #define PurgeComm fake_purge
@@ -79,8 +79,8 @@ int main(void){
         CHECK(mems_manager_injection_acquire_burst(&info,g.kline,g.echo,&g.profile,out,cap,&n,fake_cancel,NULL)==MEMS_DIAG_OK);
         CHECK(n>0&&n<=cap&&g.mode==0x50&&g.entries==1&&g.exits==1&&g.locks==g.unlocks&&g.sets==2&&g.base_reads==n);
         unsigned sources=0;
-        for(size_t i=0;i<n;++i){const mems_injection_acquired* s=&out[i].sample;bool active=kind==2||kind==4||(kind==3&&i>0);bool source=active||kind>=5;mems_injection_sample expected;
-            CHECK(s->rpm_before==1200&&s->base_raw==g.base&&s->source_received==source&&s->source_used==source&&s->source_raw==(source?g.source:0));
+        for(size_t i=0;i<n;++i){const mems_injection_acquired* s=&out[i].sample;bool active=kind==2||kind==4||(kind==3&&i>0);bool source=kind!=1;bool used=active||kind>=5;mems_injection_sample expected;
+            CHECK(s->rpm_before==1200&&s->base_raw==g.base&&s->source_received==source&&s->source_used==used&&s->source_raw==(source?g.source:0));
             CHECK(s->state_received==(kind>=2&&kind<=4));CHECK(mems_manager_injection_calculate_sample(&g.profile,s->base_raw,s->source_raw,s->state_raw,i>0,(uint8_t)i,&expected));
             CHECK(s->calculated.final_ns==expected.final_ns&&s->calculated.transient_active==expected.transient_active);
             CHECK(!i||out[i].tick_ms>out[i-1].tick_ms);sources+=source;
@@ -98,14 +98,14 @@ int main(void){
         }
     }
     for(unsigned k=0;k<3;++k){
-        reset(1,k!=0,k==2);g.len80=3;g.len7d=1;n=999;
+        reset(1,k!=0,k==2);g.len80=3;g.len7d=0;g.rpm=0;n=999;
         CHECK(mems_manager_injection_acquire_burst(&info,g.kline,g.echo,&g.profile,out,1,&n,NULL,NULL)==MEMS_DIAG_OK);
         CHECK(n==1&&out[0].sample.rpm_before==g.rpm&&g.mode==0x50u);
         reset(1,k!=0,k==2);g.len80=2;g.len7d=1;n=999;
         CHECK(mems_manager_injection_acquire_burst(&info,g.kline,g.echo,&g.profile,out,1,&n,NULL,NULL)==MEMS_DIAG_BAD_REPLY);
         CHECK(n==999&&!g.writes);
     }
-    reset(1,false,false);g.rpm=0;n=999;memcpy(out,old,sizeof(out));CHECK(mems_manager_injection_acquire_burst(&info,false,false,&g.profile,out,1,&n,NULL,NULL)==MEMS_DIAG_INVALID);CHECK(n==999&&!g.writes&&!memcmp(out,old,sizeof(out)));
+    reset(1,false,false);g.rpm=0;n=999;memcpy(out,old,sizeof(out));CHECK(mems_manager_injection_acquire_burst(&info,false,false,&g.profile,out,1,&n,NULL,NULL)==MEMS_DIAG_OK);CHECK(n==1&&out[0].sample.rpm_before==0&&out[0].sample.base_raw==g.base&&g.mode==0x50u);
     for(unsigned echo=0;echo<2;++echo)for(unsigned at=6;at<=7;++at){
         reset(1,true,echo!=0);memcpy(out,old,sizeof(out));n=999;g.fail_at=at;
         CHECK(mems_manager_injection_acquire_burst(&info,true,g.echo,&g.profile,out,1,&n,NULL,NULL)==MEMS_DIAG_RESTORE_FAILED);

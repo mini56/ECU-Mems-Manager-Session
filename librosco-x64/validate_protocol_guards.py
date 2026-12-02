@@ -426,7 +426,7 @@ print("OK: native automatic engine dispatch, legacy wire trace and per-session t
 
 print("OK: family and firmware-neutral wire-format modules compiled within DLL only")
 print("OK: full 0x80 and 0x7D frame-length guards present")
-print("OK: truncated 0x7D frame is rejected")
+print("OK: truncated 0x7D is not published as valid; complete 80 remains accessible")
 print("OK: clear/reset/heartbeat return real command result")
 print("OK: original AF/FA/0F/81 reset/save constants and second fuel trim")
 # Exact build 322 reference from the active program branch.

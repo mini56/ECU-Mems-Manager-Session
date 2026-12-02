@@ -336,13 +336,18 @@ bool mems_manager_rosco_read_frame(mems_info* info,bool kline,bool local_echo,ui
 
 bool mems_read_frames(mems_info* info, bool kline, bool local_echo, mems_raw_frames* output)
 {
-    mems_raw_frames frames;
-    bool ok;
+    mems_raw_frames frames = {0};
+    bool ok = false;
     if (!info || !output || (!kline && local_echo) || !mems_lock(info))
         return false;
-    ok = mems_packet(info, MEMS_ReqData80, kline, local_echo, frames.frame80) &&
-         mems_packet(info, MEMS_ReqData7D, kline, local_echo, frames.frame7d);
-    if (ok) *output = frames;
+    if (mems_packet(info, MEMS_ReqData80, kline, local_echo, frames.frame80)) {
+        ok = mems_packet(info, MEMS_ReqData7D, kline, local_echo, frames.frame7d);
+        /* Retain complete 80 even when 7D fails. Never publish a truncated
+         * packet; zero length denotes absence. False still means incomplete. */
+        if (!ok) memset(frames.frame7d, 0, sizeof(frames.frame7d));
+        *output = frames;
+    }
+    /* A failed first exchange may leave the wire out of sync. Do not send 7D. */
     mems_unlock(info);
     return ok;
 }

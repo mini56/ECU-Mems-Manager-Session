@@ -56,7 +56,7 @@ int main(void)
         static const unsigned sizes[]={4,4,4,4,4,2,2,1,1};
         static const uint8_t masks[28]={[3]=1,[4]=0xFC,[5]=0xFF,[7]=1,[8]=0xFC,[9]=0xFF,[13]=0x87,[24]=2,[26]=3,[27]=3};
         mems_2j_firmware_dtc v;
-        for(unsigned i=0;i<9;++i)for(unsigned n=2;n<=30;++n)for(unsigned bit=0;bit<8;++bit){
+        for(unsigned i=0;i<9;++i)for(unsigned n=2;n<=255;++n)for(unsigned bit=0;bit<8;++bit){
             bool described=i!=4&&i!=5;
             memset(p+2,1u<<bit,n-2);p[0]=0x61;p[1]=0x19;
             CHECK(mems_manager_mems2j_decode_firmware_faults(p,n,refs[i],8,&v));
@@ -68,7 +68,7 @@ int main(void)
                 CHECK(v.ram_address[pos]==(n<=28?starts[i][k]+j:0u));
                 CHECK(v.present[pos]==(n<=28&&pos+2<n));
             }
-            for(unsigned j=0;j<28;++j)CHECK(v.described_mask[j]==(described&&n<=28&&j<n?masks[j]:0));
+            for(unsigned j=0;j<255;++j)CHECK(v.described_mask[j]==(described&&n<=28&&j<n&&j<28?masks[j]:0));
             for(unsigned j=0;j<v.flag_count;++j){
                 const mems_2j_table_flag* flag=&v.flags[j];
                 CHECK(flag->ram_address==v.ram_address[flag->offset-2]);

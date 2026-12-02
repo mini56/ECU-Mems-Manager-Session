@@ -42,10 +42,11 @@ bool mems_manager_rosco_decode_adjustments(
 bool mems_manager_rosco_read_adjustments(mems_info* info,bool kline,
     bool local_echo,mems_rosco_adjustment_snapshot* output)
 {
-    mems_raw_frames frames;
+    mems_raw_frames frames={0};
     if(!info||!output||(!kline&&local_echo))return false;
-    if(!mems_read_frames(info,kline,local_echo,&frames))return false;
-    if(!frames.frame80[0]||!frames.frame7d[0])return false;
-    return mems_manager_rosco_decode_adjustments(frames.frame80,frames.frame80[0],
-        frames.frame7d,frames.frame7d[0],output);
+    const bool complete=mems_read_frames(info,kline,local_echo,&frames);
+    if(!complete)frames.frame7d[0]=0;
+    if(!frames.frame80[0]&&!frames.frame7d[0])return false;
+    return mems_manager_rosco_decode_adjustments(frames.frame80[0]?frames.frame80:NULL,frames.frame80[0],
+        frames.frame7d[0]?frames.frame7d:NULL,frames.frame7d[0],output);
 }

@@ -15,8 +15,7 @@ bool mems_manager_transient_parse_mode_reply(
         candidate = reply[2];
     else
         return false;
-    if (candidate != 0x14 && candidate != 0x1E && candidate != 0x50)
-        return false;
+    /* A received mode byte is evidence, not permission to send commands. */
     *mode = candidate;
     return true;
 }
