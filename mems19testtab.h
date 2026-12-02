@@ -160,6 +160,7 @@ public:
                 [this](const QString &portName, const QString &adapterFamily, const QString &protocolName) {
             const bool mems19 = protocolName.contains(QStringLiteral("MEMS 1.9"), Qt::CaseInsensitive);
             const QString detail = I18n::text(19029).arg(portName, adapterFamily, protocolName);
+            m_confirmedConnectionDetail=detail;
             setState(m_connection, detail, mems19 ? StateColor::Good : StateColor::Warning);
             appendEvent(QStringLiteral("INTERFACE"), QStringLiteral("port=%1 adapter=%2 protocol=%3").arg(portName, adapterFamily, protocolName), true);
             if (m_step == Step::Connecting)
@@ -194,6 +195,8 @@ public:
 
         connect(m_mems, &MEMSInterface::disconnected, this, [this]() {
             m_connected = false;
+            m_confirmedConnectionDetail.clear();
+            m_confirmedD0.clear();
             m_readMode = QStringLiteral("disconnected");
             appendEvent(QStringLiteral("CONNECTION"), QStringLiteral("disconnected"), true);
             flushAll();
@@ -224,6 +227,7 @@ public:
 
         connect(m_mems, &MEMSInterface::gotEcuId, this, [this](const QByteArray &raw) {
             if (raw.size()!=4) return;
+            m_confirmedD0=raw;
             const QString hex = QString::fromLatin1(raw.toHex(' ').toUpper());
             m_gotD0 = true;
             setState(m_d0, hex, StateColor::Good);
@@ -433,6 +437,29 @@ private:
         appendEvent(QStringLiteral("TEST"), QStringLiteral("guided-test-start"), true);
         if (m_mems->isConnected())
         {
+            // The normal Connect button has already established the actual
+            // MEMS 1.9 link. Do not destroy that proven link merely to start
+            // the guided read test. The final explicit reconnect stage is
+            // unchanged and will still require new normal ECU samples.
+            if(m_mems->ecuFamily()==MemsEcuFamily::Mems19&&m_mems->instrumentNormalMode()){
+                m_step=Step::Connecting;
+                m_mems19Detected=true;
+                m_initialConnectionDetail=m_confirmedConnectionDetail;
+                Mems16Na::SessionEvidence evidence;
+                m_mems->getData(&evidence);
+                QByteArray raw=m_confirmedD0;
+                if(evidence.hasIdentity())
+                    raw=QByteArray(reinterpret_cast<const char*>(evidence.identity().data()),4);
+                if(raw.size()==4){
+                    m_gotD0=true;
+                    const QString hex=QString::fromLatin1(raw.toHex(' ').toUpper());
+                    setState(m_d0,hex,StateColor::Good);
+                    appendEvent(QStringLiteral("D0"),QStringLiteral("ecu-id=%1").arg(hex),true);
+                }
+                // Validate the actual active transport before queuing D1.
+                validateInitialConnection();
+                return;
+            }
             m_step = Step::PreparingDisconnect; setInstruction(I18n::text(19005).arg(I18n::text(19056)));
             if (!clickTopButton(QStringLiteral("m_disconnectButton"))) failTest(I18n::text(19057)); else armTimeout(Step::PreparingDisconnect, 7000);
         }
@@ -481,7 +508,10 @@ private:
     void validateInitialConnection()
     {
         if (!m_running || m_step != Step::Connecting) return;
-        if (!m_mems19Detected) { failTest(I18n::text(19048)); return; }
+        if (!m_mems19Detected||!m_mems||!m_mems->isConnected()||
+            m_mems->ecuFamily()!=MemsEcuFamily::Mems19||!m_mems->instrumentNormalMode()) {
+            failTest(I18n::text(19048)); return;
+        }
         setState(m_connection, m_initialConnectionDetail.isEmpty() ? I18n::text(19019) : m_initialConnectionDetail, StateColor::Good);
         if (!m_gotD0) { m_partial = true; setState(m_d0, I18n::text(19051), StateColor::Warning); }
         requestD1();
@@ -840,6 +870,9 @@ private:
     QPlainTextEdit *m_events = nullptr;
     QFile m_eventFile, m_dataFile, m_injectionFile; QTextStream m_eventStream, m_dataStream, m_injectionStream;
     QString m_eventPath, m_dataPath, m_injectionPath, m_firmware, m_readMode, m_initialConnectionDetail;
+    // Actual connection evidence, independent of the guided test's reset.
+    QString m_confirmedConnectionDetail;
+    QByteArray m_confirmedD0;
     quint64 m_runGeneration = 0;
     quint64 m_benchToken = 0;
     quint64 m_readCount = 0, m_normalReadStart = 0; int m_dataRowsSinceFlush = 0, m_lastRpm = 0, m_injectionSampleCount = 0;
