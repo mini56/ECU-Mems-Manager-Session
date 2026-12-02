@@ -2,6 +2,7 @@
 #include "../i18n.h"
 #include "../mems_structured_sample_qt.h"
 #include "../memsextendeddtc_presentation.h"
+#include "../memscorrection_presentation.h"
 
 #include "IaResponseLogic.h"
 #include "IaMemsNaContext.h"
@@ -514,16 +515,42 @@ void IaMemsService::setOrdinaryDtcEvidence(const Mems16Na::SessionEvidence &evid
         m_ordinaryDtcAt=QDateTime::currentMSecsSinceEpoch();
 }
 
+bool IaMemsService::ordinaryEvidenceMatches(const QString &question) const
+{
+    if(!m_connected||m_ordinaryDtcAt<=0||m_ordinaryDtcFamily.isEmpty()||
+       !IaMemsConversationRouting::structuredGenerationCompatible(question,m_ordinaryDtcFamily))return false;
+    const auto *p=m_ordinaryDtcEvidence.identifiedProfile();
+    const auto *requested=IaMemsNa::requestedProfile(question);
+    if(requested&&requested!=p)return false;
+    const QString generation=IaMemsConversationRouting::requestedGeneration(question);
+    return !p||generation.isEmpty()||generation==QStringLiteral("1.6");
+}
+
+QString IaMemsService::ordinaryCorrectionAnswer(const QString &question) const
+{
+    if(!ordinaryEvidenceMatches(question)||!IaMemsNa::asksInjectionCorrection(question))return QString();
+    const QString t=IaResponseLogic::normalize(question);
+    // A current-sample answer must not impersonate an historical series.
+    if(IaResponseLogic::hasAny(t,{"historique","history","historico","verlauf","evolution","tendance","trend"}))return QString();
+    const auto *complete=m_ordinaryDtcComplete?&m_ordinaryDtcData:nullptr;
+    const auto shortReading=Mems219::correctionReading(m_ordinaryDtcEvidence,true,
+        complete?int(complete->short_term_fuel_trim):-1);
+    const auto longReading=Mems219::correctionReading(m_ordinaryDtcEvidence,false,
+        complete?int(complete->long_term_fuel_trim):-1);
+    const QString stamp=QDateTime::fromMSecsSinceEpoch(m_ordinaryDtcAt).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss"));
+    const bool fresh=!m_injectionActive&&MemsStructuredSample::fresh(m_ordinaryDtcAt,QDateTime::currentMSecsSinceEpoch());
+    // Reuse the ordinary diagnostic's existing labels, interpretation and
+    // units. Historical offsets stay historical, and absent bytes stay absent.
+    return m_ordinaryDtcFamily+QStringLiteral(" — ")+IaResponseLogic::availabilityPrefix(fresh,stamp)+
+        QStringLiteral("\n")+I18n::text(6845)+QStringLiteral(" : ")+I18n::text(6846)
+            .arg(MemsCorrection::detail(shortReading,true),MemsCorrection::detail(longReading,false));
+}
+
 QString IaMemsService::ordinaryDtcAnswer(const QString &question,int group) const
 {
     using namespace Mems16Na;
-    if(group<0||group>6||!m_connected||m_ordinaryDtcAt<=0||m_ordinaryDtcFamily.isEmpty()||
-       !IaMemsConversationRouting::structuredGenerationCompatible(question,m_ordinaryDtcFamily))return QString();
+    if(group<0||group>6||!ordinaryEvidenceMatches(question))return QString();
     const auto *p=m_ordinaryDtcEvidence.identifiedProfile();
-    const auto *requested=IaMemsNa::requestedProfile(question);
-    if(requested&&requested!=p)return QString();
-    const QString generation=IaMemsConversationRouting::requestedGeneration(question);
-    if(p&&!generation.isEmpty()&&generation!=QStringLiteral("1.6"))return QString();
     const auto *complete=m_ordinaryDtcComplete?&m_ordinaryDtcData:nullptr;
     const auto d=receivedDtc(m_ordinaryDtcEvidence,static_cast<Group>(group),complete);
     const qint64 now=QDateTime::currentMSecsSinceEpoch();
@@ -595,8 +622,8 @@ QString IaMemsService::naAnswer(const QString &question) const
     const int dtc=IaMemsNa::requestedDtc(question);
     const auto *actual=m_naEvidence.identifiedProfile();
     const auto *requested=IaMemsNa::requestedProfile(question);
-    if(!actual&&dtc>=0){
-        const QString ordinary=ordinaryDtcAnswer(question,dtc);
+    if(!actual){
+        const QString ordinary=dtc>=0?ordinaryDtcAnswer(question,dtc):ordinaryCorrectionAnswer(question);
         if(!ordinary.isEmpty())return ordinary;
     }
     const QString generation=IaMemsConversationRouting::requestedGeneration(question);
@@ -680,8 +707,7 @@ QString IaMemsService::naAnswer(const QString &question) const
             reading(29058,state(m.lambdaFault,29038,29039))+QStringLiteral("\n")+
             reading(29059,state(m.closedLoop,29038,29039))+QStringLiteral("\n")+IaMemsNa::dtcAnswer(2,m_naEvidence,false,m_naData.dtc2);
     }
-    if(intent==IaResponseLogic::Intent::None&&IaResponseLogic::hasAny(t,{"injection","injectie","inyeccion","einspritz","iniezion","injecao"})&&
-       IaResponseLogic::hasAny(t,{"correction","corrige","trim","correccion","correcao","korrektur","correzion"}))
+    if(IaMemsNa::asksInjectionCorrection(question))
         return heading+reading(29029,numeric(m.injectionTime,0,QStringLiteral(" µs")))+QStringLiteral("\n")+I18n::text(29044)+QStringLiteral("\n")+I18n::text(29054);
     if(!m_naHistory.isEmpty()&&(intent==IaResponseLogic::Intent::Battery||intent==IaResponseLogic::Intent::Rpm||
        intent==IaResponseLogic::Intent::Coolant||intent==IaResponseLogic::Intent::Map||intent==IaResponseLogic::Intent::Advance))

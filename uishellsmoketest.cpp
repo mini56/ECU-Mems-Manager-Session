@@ -14,6 +14,9 @@
 #include "diagnosticpanel.h"
 #include "mems_raw_decode.h"
 #include "mems16na_received.h"
+#include "mems16na_presentation.h"
+#include "memscorrection_presentation.h"
+#include <algorithm>
 #include "mems_partial_values.h"
 #include <QHelpEvent>
 #include <QToolTip>
@@ -2109,6 +2112,14 @@ int runUiShellSmokeTest(QApplication &app)
         const QString anonymous=ask(QStringLiteral("DTC 2"));
         require(anonymous.contains(kline)&&anonymous.contains(I18n::text(29063).arg(66))&&anonymous.contains(I18n::text(29002)),
                 QStringLiteral("anonymous complete DTC2 raw"));
+        const QString correctionQuestion=QStringLiteral("correction temps injection MEMS 1.9");
+        const QString anonymousCorrection=ask(correctionQuestion);
+        require(anonymousCorrection.contains(kline)&&
+                anonymousCorrection.contains(I18n::text(6846).arg(
+                    QString::number(int(ordinaryData.short_term_fuel_trim)-100)+QStringLiteral(" ")+I18n::text(2973901),
+                    QStringLiteral("1 ")+I18n::text(2973901)))&&
+                !anonymousCorrection.contains(QStringLiteral("8 µs")),
+                QStringLiteral("anonymous complete injection historical value"));
         raw.frame80[0]=1;raw.frame7d[0]=6;
         require(ordinary.observeRawPair(raw.frame80,1,raw.frame7d,6,QDateTime::currentMSecsSinceEpoch()),
                 QStringLiteral("partial DTC fixture"));
@@ -2129,7 +2140,25 @@ int runUiShellSmokeTest(QApplication &app)
         const QString known=ask(QStringLiteral("DTC 2"));
         require(known.contains(I18n::text(29063).arg(4))&&known.contains(I18n::text(29017)),
                 QStringLiteral("documented partial DTC2 interpretation"));
-        raw.frame7d[5]=0;
+        const QString absentCorrection=ask(correctionQuestion);
+        require(absentCorrection.contains(I18n::text(6846).arg(I18n::text(29048),I18n::text(29048)))&&
+                !absentCorrection.contains(QStringLiteral("0 µs")),
+                QStringLiteral("both correction bytes absent"));
+        raw.frame7d[0]=12;raw.frame7d[11]=129;
+        require(ordinary.observeRawPair(raw.frame80,1,raw.frame7d,12,QDateTime::currentMSecsSinceEpoch()),
+                QStringLiteral("partial injection correction only"));
+        service->setStructuredDiagnostic(kline,MemsPartial::values(ordinary),QString());
+        service->setOrdinaryDtcEvidence(ordinary,nullptr,kline);
+        require(ask(correctionQuestion).contains(I18n::text(6846).arg(I18n::text(29048),QStringLiteral("8 µs"))),
+                QStringLiteral("long correction survives missing short correction"));
+        raw.frame7d[0]=13;raw.frame7d[12]=103;
+        require(ordinary.observeRawPair(raw.frame80,1,raw.frame7d,13,QDateTime::currentMSecsSinceEpoch()),
+                QStringLiteral("partial both injection corrections"));
+        service->setStructuredDiagnostic(kline,MemsPartial::values(ordinary),QString());
+        service->setOrdinaryDtcEvidence(ordinary,nullptr,kline);
+        require(ask(correctionQuestion).contains(I18n::text(6846).arg(QStringLiteral("3 %"),QStringLiteral("8 µs"))),
+                QStringLiteral("qualified partial corrections"));
+        raw.frame7d[0]=6;raw.frame7d[5]=0;
         require(ordinary.observeRawPair(raw.frame80,1,raw.frame7d,6,QDateTime::currentMSecsSinceEpoch()),
                 QStringLiteral("received zero DTC fixture"));
         service->setStructuredDiagnostic(kline,MemsPartial::values(ordinary),QString());

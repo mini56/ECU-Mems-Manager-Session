@@ -55,7 +55,9 @@ private:
     void updateContextFromQuestion(const QString &question);
     QString groundingFor(const QString &question);
     QString naAnswer(const QString &question) const;
+    bool ordinaryEvidenceMatches(const QString &question) const;
     QString ordinaryDtcAnswer(const QString &question,int group) const;
+    QString ordinaryCorrectionAnswer(const QString &question) const;
     QString structuredAnswer(const QString &question) const;
     QString injectionAnswer(const QString &question) const;
     QString softwareAnswer(const QString &question) const;

@@ -122,6 +122,15 @@ inline QString measurementDetails(const Mems16Na::SessionEvidence &na,const mems
     out<<I18n::text(29054);
     return out.join(QLatin1Char('\n'));
 }
+// Match the existing focused injection-correction request independently
+// of the identity or transport of the acquired ordinary sample.
+inline bool asksInjectionCorrection(const QString &question)
+{
+    const QString t=IaResponseLogic::normalize(question);
+    return IaResponseLogic::classify(question)==IaResponseLogic::Intent::None&&
+        IaResponseLogic::hasAny(t,{"injection","injectie","inyeccion","einspritz","iniezion","injecao"})&&
+        IaResponseLogic::hasAny(t,{"correction","corrige","trim","correccion","correcao","korrektur","correzion"});
+}
 inline int requestedDtc(const QString &question)
 {
     const QRegularExpression re(QStringLiteral("\\bdtc\\s*([0-5])\\b"),QRegularExpression::CaseInsensitiveOption);
