@@ -144,6 +144,23 @@ int main(int argc,char **argv) {
     CHECK(IaMemsNa::requestedDtc(QStringLiteral("DTC 4"))==4);
     CHECK(IaMemsNa::requestedDtc(QStringLiteral("7D/10"))==6);
     CHECK(IaMemsNa::otherRoute(QStringLiteral("dépose du papillon")));
+    // A partial ordinary transport supplies the same received values even
+    // when the question explicitly mentions its generation.
+    using IaMemsConversationRouting::structuredGenerationCompatible;
+    const QString rosco=QStringLiteral("ROSCO 80/7D"),kline=QStringLiteral("MEMS 1.9 80/7D");
+    CHECK(structuredGenerationCompatible(QStringLiteral("Valeur MAP MEMS 1.9"),kline));
+    CHECK(structuredGenerationCompatible(QStringLiteral("Valeur MAP MEMS 1.3"),rosco));
+    CHECK(structuredGenerationCompatible(QStringLiteral("Valeur MAP MEMS 1.6"),rosco));
+    CHECK(structuredGenerationCompatible(QStringLiteral("Valeur MAP"),rosco));
+    CHECK(!structuredGenerationCompatible(QStringLiteral("Valeur MAP MEMS 1.9"),rosco));
+    CHECK(!structuredGenerationCompatible(QStringLiteral("Valeur MAP MEMS 1.3"),kline));
+    CHECK(!structuredGenerationCompatible(QStringLiteral("Valeur MAP MEMS 1.2"),rosco));
+    CHECK(!structuredGenerationCompatible(QStringLiteral("Brochage MAP MEMS 1.9"),kline));
+    CHECK(!structuredGenerationCompatible(QStringLiteral("Valeur MAP MEMS 1.9 et MEMS 2J"),kline));
+    CHECK(structuredGenerationCompatible(QStringLiteral("Valeur MAP MEMS 2J"),QStringLiteral("MEMS 2J")));
+    CHECK(structuredGenerationCompatible(QStringLiteral("Valeur MAP MEMS 3"),QStringLiteral("MEMS 3")));
+    CHECK(!structuredGenerationCompatible(QStringLiteral("Valeur MAP MEMS 3"),QStringLiteral("MEMS 2J")));
+    CHECK(!structuredGenerationCompatible(QStringLiteral("Valeur MAP MEMS 1.9"),QStringLiteral("MEMS 3")));
     CHECK(IaMemsNa::requestedProfile(QStringLiteral("AANMP002 DTC 1"))==na.identifiedProfile());
     const auto specificDtc4=IaMemsNa::referenceAnswer(QStringLiteral("AANMP002 DTC 4"));
     CHECK(specificDtc4.contains(I18n::text(29001)));

@@ -153,6 +153,24 @@ inline QString requestedStructuredGeneration(const QString &question)
     return QString();
 }
 
+// Match the actual acquired transport, never require a complete legacy
+// structure for a question about a received field. ROSCO 80/7D is shared
+// by 1.3 and 1.6; this permits common data, not attribution of an exact ROM.
+inline bool structuredGenerationCompatible(const QString &question,const QString &family)
+{
+    if(isDocumentationQuestion(question))return false;
+    const QString legacy=requestedGeneration(question);
+    const QString structured=requestedStructuredGeneration(question);
+    if(!legacy.isEmpty()){
+        if(!structured.isEmpty())return false;
+        if(family==QStringLiteral("MEMS 1.9 80/7D"))return legacy==QStringLiteral("1.9");
+        if(family==QStringLiteral("ROSCO 80/7D"))
+            return legacy==QStringLiteral("1.3")||legacy==QStringLiteral("1.6");
+        return false;
+    }
+    return structured.isEmpty()||family==QStringLiteral("MEMS ")+structured;
+}
+
 inline bool isReferenceSheetRequest(const QString &question)
 {
     if (requestedGeneration(question).isEmpty())

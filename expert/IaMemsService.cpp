@@ -694,12 +694,8 @@ QString IaMemsService::structuredAnswer(const QString &question) const
     const bool history=IaResponseLogic::hasAny(t,{"historique","history","historico","verlauf","evolution","tendance","trend"});
     const bool general=IaResponseLogic::hasAny(t,{"valeur","mesure","actuel","diagnostic","panne","defaut","fault","measurement","values"});
     if(intent==IaResponseLogic::Intent::Captures||(!history&&!general&&intent==IaResponseLogic::Intent::None))return QString();
-    if(!IaMemsConversationRouting::requestedGeneration(question).isEmpty())
-        return QString(); // Explicit legacy-generation requests retain documentary routing.
-    const bool asks2J=t.contains(QRegularExpression(QStringLiteral("\\bmems\\s*2j\\b")));
-    const bool asks3=t.contains(QRegularExpression(QStringLiteral("\\bmems\\s*3\\b")));
-    if((asks2J&&m_structuredFamily!=QStringLiteral("MEMS 2J"))||
-       (asks3&&m_structuredFamily!=QStringLiteral("MEMS 3")))return QString();
+    if(!IaMemsConversationRouting::structuredGenerationCompatible(question,m_structuredFamily))
+        return QString();
     const qint64 now=QDateTime::currentMSecsSinceEpoch();
     const bool live=m_connected&&MemsStructuredSample::fresh(m_structuredTimestamp,now);
     const QString stamp=m_structuredTimestamp>0?QDateTime::fromMSecsSinceEpoch(m_structuredTimestamp).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss")):I18n::text(29048);
