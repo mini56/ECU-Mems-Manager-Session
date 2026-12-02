@@ -39,7 +39,7 @@ struct mems_manager_auto_session {
     trace_node *trace_head,*trace_tail;
     bool has_raw_reply;
     mems_manager_raw_reply raw_reply;
-    uint64_t trace_sequence,trace_dropped;
+    uint64_t trace_sequence,trace_dropped,trace_queued;
 };
 static bool cancelled_now(mems_manager_auto_session *s)
 {
@@ -104,7 +104,7 @@ static void native_trace(void *user,int direction,uint64_t tick,
         event->direction=(uint8_t)direction;event->length=(uint16_t)n;
         memcpy(event->bytes,bytes+offset,n);
         if(s->trace_tail)s->trace_tail->next=node;else s->trace_head=node;
-        s->trace_tail=node;offset+=n;
+        s->trace_tail=node;s->trace_queued=saturating_add(s->trace_queued,1);offset+=n;
     }
     if(s->trace)s->trace(s->user,direction,tick,bytes,length);
 }
@@ -398,7 +398,7 @@ bool mems_manager_get_next_trace_event(mems_manager_auto_session *s,mems_manager
     out->dropped_total=s->trace_dropped;
     s->trace_head=node->next;
     if(!s->trace_head)s->trace_tail=NULL;
-    free(node);return true;
+    free(node);if(s->trace_queued)--s->trace_queued;return true;
 }
 void mems_manager_clear_trace(mems_manager_auto_session *s)
 {
@@ -406,7 +406,25 @@ void mems_manager_clear_trace(mems_manager_auto_session *s)
     while(s->trace_head){
         trace_node *node=s->trace_head;s->trace_head=node->next;free(node);
     }
-    s->trace_tail=NULL;s->trace_dropped=0;
+    s->trace_tail=NULL;s->trace_dropped=0;s->trace_queued=0;
+}
+bool mems_manager_auto_get_trace_counts(const mems_manager_auto_session* s,
+    uint64_t* sequence,uint64_t* queued,uint64_t* dropped)
+{
+    if(!s||s->operation_state!=0||!sequence||!queued||!dropped)return false;
+    *sequence=s->trace_sequence;*queued=s->trace_queued;*dropped=s->trace_dropped;
+    return true;
+}
+bool mems_manager_auto_get_framed_reply(const mems_manager_auto_session* s,
+    mems_manager_framed_reply* out)
+{
+    mems_manager_framed_reply reply;
+    if(!s||!out||s->operation_state!=0||!s->has_exchange_timing)return false;
+    const bool got=s->j2?mems_manager_mems2j_get_last_reply(s->j2,&reply):
+        s->m3?mems_manager_mems3_get_last_reply(s->m3,&reply):false;
+    if(!got||reply.sequence!=s->exchange_timing.sequence||!reply.length||
+       reply.length>sizeof(reply.bytes))return false;
+    *out=reply;return true;
 }
 static void retain_raw_reply(mems_manager_auto_session *s,uint8_t service,uint8_t id,
     bool valid,const uint8_t *raw,size_t length)

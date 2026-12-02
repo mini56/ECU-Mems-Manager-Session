@@ -139,6 +139,16 @@ static bool fake_exchange_timing(mems_manager_exchange_timing *out){
     out->flags=MEMS_EXCHANGE_TX_COMPLETE|MEMS_EXCHANGE_FIRST_MATCH|MEMS_EXCHANGE_TERMINAL|MEMS_EXCHANGE_POSITIVE;
     return true;
 }
+static bool fake_reply(mems_manager_framed_reply* out){
+    memset(out,0,sizeof(*out));
+    out->sequence=fake_exchange_sequence;out->requested_service=0x21;out->terminal=1;
+    out->length=fail_read?3:4;
+    out->bytes[0]=fail_read?0x7F:0x61;out->bytes[1]=fail_read?0x21:9;
+    out->bytes[2]=fail_read?0x31:1;out->bytes[3]=2;
+    return true;
+}
+static bool fake2_reply(const mems_manager_mems2j_session* s,mems_manager_framed_reply* out){(void)s;return fake_reply(out);}
+static bool fake3_reply(const mems_manager_mems3_session* s,mems_manager_framed_reply* out){(void)s;return fake_reply(out);}
 static bool fake2_timing(const mems_manager_mems2j_session *s,mems_manager_exchange_timing *out){(void)s;return fake_exchange_timing(out);}
 static bool fake3_timing(const mems_manager_mems3_session *s,mems_manager_exchange_timing *out){(void)s;return fake_exchange_timing(out);}
 static void close2(mems_manager_mems2j_session *s){CHECK(s!=NULL);--g.live;++g.closed;}
@@ -174,6 +184,8 @@ static bool cancel(void *user){
 #define mems_manager_mems2j_last_transaction fake2_last
 #define mems_manager_mems3_last_transaction fake3_last
 #define mems_manager_mems2j_get_exchange_timing fake2_timing
+#define mems_manager_mems2j_get_last_reply fake2_reply
+#define mems_manager_mems3_get_last_reply fake3_reply
 #define mems_manager_mems3_get_exchange_timing fake3_timing
 static COMMTIMEOUTS fake_timeouts={100,0,100,0,400};
 static uint32_t fake_response_timeout;
@@ -493,10 +505,17 @@ int main(void){
             CHECK(mems_manager_auto_get_exchange_timing(s,&t)&&t.sequence==11);
             CHECK(!mems_manager_auto_read_measurement(s,9,raw,2,&n,NULL));
             CHECK(mems_manager_auto_get_exchange_timing(s,&t)&&t.sequence==12);
+            mems_manager_framed_reply evidence;
+            CHECK(mems_manager_auto_get_framed_reply(s,&evidence)&&evidence.sequence==12&&evidence.length==4);
+            ++fake_exchange_sequence;
+            CHECK(!mems_manager_auto_get_framed_reply(s,&evidence)&&evidence.sequence==12);
+            --fake_exchange_sequence;
             CHECK(!mems_manager_auto_read_measurement(s,9,raw,1,&n,NULL));
             CHECK(!mems_manager_auto_get_exchange_timing(s,&t));
             CHECK(mems_manager_auto_keepalive(s));
             CHECK(mems_manager_auto_get_exchange_timing(s,&t)&&t.sequence==13);
+            fail_read=true;CHECK(!mems_manager_auto_read_measurement(s,9,raw,sizeof(raw),&n,NULL));
+            CHECK(mems_manager_auto_get_framed_reply(s,&evidence)&&evidence.sequence==14&&evidence.length==3&&evidence.bytes[0]==0x7F&&evidence.bytes[2]==0x31);fail_read=false;
             mems_manager_disconnect_auto(s);s=NULL;
         }
     }
@@ -573,6 +592,24 @@ int main(void){
             CHECK(!mems_manager_auto_get_read_observation(s,0x80,1,&o)&&!mems_manager_auto_get_read_observation(s,0x21,0,&o));
             mems_manager_disconnect_auto(s);s=NULL;active=NULL;
         }
+    }
+    {
+        reset();g.success_family=1;g.success_port=1;
+        CHECK(mems_manager_auto_connect(NULL,&s,cancel,NULL,NULL,&r));
+        mems_manager_clear_trace(s);
+        uint64_t seq=0,queued=0,dropped=0,base=0;
+        CHECK(mems_manager_auto_get_trace_counts(s,&base,&queued,&dropped)&&!queued&&!dropped);
+        const uint8_t bytes[]={1,2};
+        native_trace(s,2,1,bytes,sizeof(bytes));
+        CHECK(mems_manager_auto_get_trace_counts(s,&seq,&queued,&dropped)&&seq==base+1&&queued==1&&!dropped);
+        mems_manager_trace_event event;
+        CHECK(mems_manager_get_next_trace_event(s,&event));
+        /* Simulate a resource-loss counter with no queued record. */
+        s->trace_dropped=3;
+        CHECK(mems_manager_auto_get_trace_counts(s,&seq,&queued,&dropped)&&!queued&&dropped==3);
+        mems_manager_clear_trace(s);
+        CHECK(mems_manager_auto_get_trace_counts(s,&seq,&queued,&dropped)&&seq==base+1&&!queued&&!dropped);
+        mems_manager_disconnect_auto(s);s=NULL;
     }
     if(failures)return 1;
     puts("AUTO_CONNECT_SELFTEST_PASS: protocol order, ECU confirmation, fallback, cleanup, cancellation, identity and capabilities");

@@ -252,3 +252,5 @@ EXPORTS
     mems_manager_peta_find_symbol_view @248
     mems_manager_peta_next_token @249
     mems_manager_auto_read_legacy_partial @250
+    mems_manager_auto_get_trace_counts @251
+    mems_manager_auto_get_framed_reply @252

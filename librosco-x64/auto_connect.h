@@ -209,6 +209,18 @@ typedef struct mems_manager_trace_event {
 ROSCO_API bool mems_manager_get_next_trace_event(mems_manager_auto_session *s,
     mems_manager_trace_event *out);
 ROSCO_API void mems_manager_clear_trace(mems_manager_auto_session *s);
+/* Independently report lost chunks even if the FIFO is empty, including
+ * allocation failure on every chunk. Owner thread, between operations.
+ * All outputs required and distinct. Clear resets queued/dropped, not sequence. */
+ROSCO_API bool mems_manager_auto_get_trace_counts(const mems_manager_auto_session* s,
+    uint64_t* sequence,uint64_t* queued,uint64_t* dropped);
+/* Last native matching checksum-valid payload of the most recent generic
+ * operation, including negative and pending responses, even on failure.
+ * Sequence must match the exchange timing of that operation. Native
+ * wire/call results are distinct from the generic transport status.
+ * No I/O. False leaves output unchanged. Legacy sessions use raw APIs. */
+ROSCO_API bool mems_manager_auto_get_framed_reply(const mems_manager_auto_session* s,
+    mems_manager_framed_reply* out);
 /* Configures only the already-connected port/session, owner thread only.
  * No handshake timing changes and no changes to legacy Manager APIs.
  * No fixed millisecond quota. Ordinary total timeouts must be nonzero
