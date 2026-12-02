@@ -54,4 +54,42 @@ inline DtcResult receivedDtc(const SessionEvidence &s,Group g,const mems_data *d
     // Unknown identities still retain the byte without claiming a circuit.
     return s.receivedDtcByte(g,r);
 }
+// Keep each DTC group's observation independent. No synthetic absent byte,
+// shared DTC4/DTC5 gate, or reset on a change of packet length.
+struct FaultAlertHistory {
+    std::uint64_t known=0,previous=0;
+    SessionEvidence identity;
+    void reset(){known=previous=0;identity.reset();}
+    bool observe(const SessionEvidence &s,const mems_data *complete=nullptr){
+        if((s.hasIdentity()&&identity.hasIdentity()&&s.identity()!=identity.identity())||
+           (!s.firmwareName().empty()&&!identity.firmwareName().empty()&&s.firmwareName()!=identity.firmwareName()))
+            reset();
+        if(s.hasIdentity()&&(!identity.hasIdentity()||!s.firmwareName().empty()))identity=s;
+        std::uint64_t current=0,received=0;
+        for(unsigned group=0;group<6;++group){
+            const auto g=static_cast<Group>(group);
+            const auto d=receivedDtc(s,g,complete);
+            if(d.availability==Availability::Missing||d.availability==Availability::NotUsed)continue;
+            unsigned mask=0,bits=d.faultBits;
+            // Documented mapping per bit, even if another bit is unverified.
+            if(s.identifiedProfile())mask=definition(s.identifiedProfile(),g).faultMask;
+            else{
+                for(unsigned bit=1;bit<=128;bit<<=1)
+                    if(s.receivedDtcByte(g,static_cast<std::uint8_t>(bit)).faultBits&bit)mask|=bit;
+                // Keep the historical complete legacy raw alerts. Partial
+                // frames do not invent a complete legacy sample.
+                if(complete&&!s.partialPair()&&(group<2||(group==2&&!MemsExtendedDtc::dtc2Known(s.firmwareName().c_str())&&!MemsExtendedDtc::short13(s.firmwareName().c_str())))){
+                    mask=255;bits=d.raw;
+                }else if(d.raw==255&&d.availability==Availability::Unverified&&group>=2)
+                    mask=bits;
+            }
+            received|=std::uint64_t(mask)<<(group*8);
+            current|=std::uint64_t(bits&mask)<<(group*8);
+        }
+        const bool appeared=(current&~previous&known&received)!=0;
+        previous=(previous&~received)|current;
+        known|=received;
+        return appeared;
+    }
+};
 }

@@ -43,10 +43,14 @@ public:
     // must not be required to record the historical raw DTC0 bit.
     void observeCompleteCoolantFault(unsigned dllDtc0,std::int64_t timeMs) {
         if(dllDtc0>255)return;
-        if(!extended80_.empty()){
+        // A genuine complete legacy receipt may have only a short optional
+        // trace. Missing trace bytes do not invalidate its independent DTC.
+        // A present contradictory byte remains an integrity failure.
+        if(extended80_.size()>13){
             observeOrdinaryCoolantFault(dllDtc0,timeMs);
             return;
         }
+        if(!extended80_.empty()&&extended80_[0]!=extended80_.size())return;
         recordCoolantFault((dllDtc0&1)!=0,timeMs);
     }
     bool coolantFaultObserved() const { return haveCoolantBaseline_; }

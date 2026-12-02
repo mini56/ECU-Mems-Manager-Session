@@ -1,4 +1,5 @@
 #include "mems16na_session_evidence.h"
+#include "mems16na_received.h"
 #include "mems80_reply.h"
 #include <fstream>
 #include <sstream>
@@ -140,6 +141,17 @@ int main(int argc,char**argv){
     CHECK(completeOnly.coolantFaultObserved()&&!completeOnly.coolantFaultAtFirstSample());
     completeOnly.observeCompleteCoolantFault(1,200);
     CHECK(completeOnly.coolantFaultSeenAt()==200);
+    SessionEvidence shortCapture;
+    shortCapture.observeCompleteCoolantFault(0,100);
+    shortCapture.setExtended80(Bytes{1});
+    shortCapture.observeCompleteCoolantFault(1,200);
+    CHECK(shortCapture.coolantFaultSeenAt()==200);
+    SessionEvidence conflicting;
+    conflicting.observeCompleteCoolantFault(0,100);
+    Bytes conflict(14,0);conflict[0]=14;
+    conflicting.setExtended80(conflict);
+    conflicting.observeCompleteCoolantFault(1,200);
+    CHECK(!conflicting.coolantFaultSeenAt());
     // Raw-only callers must still supply an actual matching frame.
     SessionEvidence liveHistory;
     transaction(liveHistory,0xD0,ident());transaction(liveHistory,0xD1,named());
@@ -164,6 +176,48 @@ int main(int argc,char**argv){
     CHECK(liveHistory.observeRawPair(shortA.data(),shortA.size(),shortB.data(),shortB.size()));
     liveHistory.observeOrdinaryCoolantFault(1,700);
     CHECK(liveHistory.coolantFaultSeenAt()==700);
+    // Alert independently across valid changes in size.
+    {
+        FaultAlertHistory history;
+        SessionEvidence same;
+        Bytes aa(15,0),bb(6,0);aa[0]=15;bb[0]=6;
+        CHECK(same.observeRawPair(aa.data(),aa.size(),bb.data(),bb.size()));
+        CHECK(!history.observe(same));
+        aa[13]=1;
+        CHECK(same.observeRawPair(aa.data(),aa.size(),bb.data(),bb.size()));
+        CHECK(history.observe(same));
+        CHECK(!history.observe(same));
+        aa.resize(1);aa[0]=1;
+        CHECK(same.observeRawPair(aa.data(),aa.size(),bb.data(),bb.size()));
+        CHECK(!history.observe(same));
+        aa.resize(15,0);aa[0]=15;aa[13]=1;
+        CHECK(same.observeRawPair(aa.data(),aa.size(),bb.data(),bb.size()));
+        CHECK(!history.observe(same));
+        aa[13]=0;
+        CHECK(same.observeRawPair(aa.data(),aa.size(),bb.data(),bb.size()));
+        CHECK(!history.observe(same));
+        aa[13]=1;
+        CHECK(same.observeRawPair(aa.data(),aa.size(),bb.data(),bb.size()));
+        CHECK(history.observe(same));
+        history.reset();CHECK(!history.observe(same));
+        SessionEvidence known19;
+        transaction(known19,0xd0,{0xd0,0x90,0,9,1});
+        Bytes name{0xd1,'K','B','H','B','G','0','0','9',0x90,0,9,1};
+        transaction(known19,0xd1,name);
+        bb.resize(15,0);bb[0]=15;
+        CHECK(known19.observeRawPair(aa.data(),aa.size(),bb.data(),bb.size()));
+        CHECK(!history.observe(known19));
+        bb[14]=1;
+        CHECK(known19.observeRawPair(aa.data(),aa.size(),bb.data(),bb.size()));
+        CHECK(history.observe(known19));
+        history.reset();
+        bb.resize(23,0);bb[0]=23;bb[14]=0;
+        CHECK(known19.observeRawPair(aa.data(),aa.size(),bb.data(),bb.size()));
+        CHECK(!history.observe(known19));
+        bb[22]=4;
+        CHECK(known19.observeRawPair(aa.data(),aa.size(),bb.data(),bb.size()));
+        CHECK(history.observe(known19));
+    }
     // A long but valid frame is raw evidence, with or without a known name.
     for(const bool identified:{false,true}){
         SessionEvidence longFrames=identified?s:SessionEvidence{};

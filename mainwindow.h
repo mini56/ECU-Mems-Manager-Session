@@ -25,6 +25,7 @@
 #include "diagnosticpanel.h"
 #include "optionsdialog.h"
 #include "memsinterface.h"
+#include "mems16na_received.h"
 #include "memslogic.h"
 #include "aboutbox.h"
 #include "logger.h"
@@ -197,15 +198,13 @@ private:
     void handleConnectionOutcome(EcuReconnectPolicy::Outcome outcome,const QString &device=QString());
     bool m_closing = false;
 
-    quint32 m_prevFaultMask;
-    quint32 m_prevFaultKnownMask=0;
-    bool m_prevFaultMaskValid;
+    Mems16Na::FaultAlertHistory m_faultAlertHistory;
     QSet<QString> m_previousStructuredFaults;
     bool m_previousStructuredFaultsValid=false;
     QHash<QLabel*, QStringList> m_naOriginalLabels;
     QHash<QLabel*, QMargins> m_naOriginalMargins;
     QHash<QLabel*, QLabel*> m_naExtraValues;
-    QByteArray m_naFaultHistoryIdentity;
+
     bool m_naIdentityTipActive = false;
     QString m_naIdentityTipOriginal;
     void clearNaIdentityStatus();

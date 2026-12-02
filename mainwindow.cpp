@@ -297,8 +297,7 @@ m_mems(0), m_diagnosticPanel(0), m_options(0), m_pleaseWaitBox(0), m_helpViewerD
   m_reconnectTimer->setSingleShot(true);
   connect(m_reconnectTimer, SIGNAL(timeout()), this, SLOT(onReconnectAttempt()));
 
-  m_prevFaultMask = 0;
-  m_prevFaultMaskValid = false;
+  m_faultAlertHistory.reset();
 
   connect(m_mems, SIGNAL(dataReady()), this, SLOT(onDataReady()));
   connect(m_mems, &MEMSInterface::serialInterfaceDetected, this,
@@ -1558,7 +1557,11 @@ void MainWindow::onDataReady()
     updateSettingsStateIndicators(this);
     updateGaugeTestAvailability(this,true,&naEvidence);
     updateAdditionalErrors(this,true,&naEvidence);
-    m_prevFaultMaskValid=false;m_previousStructuredFaultsValid=false;
+    m_previousStructuredFaultsValid=false;
+    if(m_faultAlertHistory.observe(naEvidence)){
+      QApplication::beep();
+      QApplication::alert(this,3000);
+    }
     for(QObject *g:{static_cast<QObject*>(m_ui->m_throttle_pos),static_cast<QObject*>(m_ui->m_idle_position),
         static_cast<QObject*>(m_ui->e_idle_error),static_cast<QObject*>(m_ui->m_short_term_correction),
         static_cast<QObject*>(m_ui->e_short_term_fuel_trim)}){
@@ -1724,13 +1727,6 @@ void MainWindow::onDataReady()
   m_ui->raw->setProperty("sessionRawOfflineSnapshot",false);
   // Reset the previous sample, without hiding any result cell.
   for(QGridLayout *grid:{m_ui->HF_table,m_ui->HF_table_2})completeRawCalculatedRows(grid,m_naExtraValues,true);
-  const QByteArray naIdentity=naIdentified?
-      QByteArray(naEvidence.identifiedProfile()->firmware,8)+
-      QByteArray(reinterpret_cast<const char*>(naEvidence.identity().data()),4):QByteArray();
-  if(naIdentity!=m_naFaultHistoryIdentity) {
-    m_prevFaultMaskValid=false;
-    m_naFaultHistoryIdentity=naIdentity;
-  }
   // A complete current sample has already passed getData() and the partial
   // frame branch above. Its ordinary measurements do not depend on D1,
   // profile recognition or an additional raw-frame capture.
@@ -1928,31 +1924,15 @@ void MainWindow::onDataReady()
  m_ui->m_faultLed23->setChecked((fault2 & 0x40) != 0);
  m_ui->m_faultLed24->setChecked((fault2 & 0x80) != 0);
 
-  // Alerte (son + clignotement) si un NOUVEAU code défaut apparaît en direct
-  // DTC5 uses upper-byte bits 1..6; the two DTC4 faults occupy the free bits 0 and 7.
+  // Preserve the existing engine lamp mask. Alert independently on all
+  // received DTC groups, including partial pairs and newly received DTC3.
   const quint32 dtc4Flags=((d4.faults&1u)?0x01000000u:0u)|((d4.faults&2u)?0x80000000u:0u);
-  quint32 currentFaultMask = (quint32)fault0 | ((quint32)fault1 << 8) | ((quint32)fault2 << 16) | (quint32(extraFaults) << 24) | dtc4Flags;
-  // Compare only groups observed at both samples. A missing unrelated
-  // group must not prevent alerts for a received and decoded group.
-  quint32 currentFaultKnown=0xffffffffu;
-  if(naIdentified){
-    currentFaultKnown=0;
-    for(unsigned group=0;group<3;++group){
-      const auto dtc=Mems16Na::receivedDtc(naEvidence,static_cast<Mems16Na::Group>(group),data);
-      if(dtc.availability==Mems16Na::Availability::Available)
-        currentFaultKnown|=0xffu<<(group*8);
-    }
-    if(d4.status!=MemsExtendedDtc::Status::Missing&&naEvidence.extendedDtc(5,data->dtc5).status!=MemsExtendedDtc::Status::Missing)
-      currentFaultKnown|=0xff000000u;
-  }
-  if (m_prevFaultMaskValid && (currentFaultMask & ~m_prevFaultMask & currentFaultKnown & m_prevFaultKnownMask) != 0)
-  {
+  const quint32 currentFaultMask=(quint32)fault0|((quint32)fault1<<8)|
+      ((quint32)fault2<<16)|(quint32(extraFaults)<<24)|dtc4Flags;
+  if(m_faultAlertHistory.observe(naEvidence,data)){
     QApplication::beep();
-    QApplication::alert(this, 3000);
+    QApplication::alert(this,3000);
   }
-  m_prevFaultMask = currentFaultMask;
-  m_prevFaultKnownMask = currentFaultKnown;
-  m_prevFaultMaskValid = currentFaultKnown!=0;
 
  m_ui->m_RPMSensor->setChecked(measurementValid && (data->uk3) != 0);
  m_ui->m_LambdaSensor->setChecked(naIdentified?
@@ -2603,6 +2583,7 @@ void MainWindow::refreshConnectionHeader()
 void MainWindow::onConnect()
 {
   if(m_closing || !m_reconnectPolicy.established())return;
+  m_faultAlertHistory.reset();
   m_previousStructuredFaults.clear();
   m_previousStructuredFaultsValid=false;
   updateSettingsStateIndicators(this);
@@ -2760,7 +2741,7 @@ void MainWindow::onDisconnect()
   setActuatorTestsEnabled(false);
   setAdjustmentsEnabled(false);
   setActuatorsOffEnabled(false);
-  m_prevFaultMaskValid = false;
+  m_faultAlertHistory.reset();
   refreshConnectionHeader();
   handleConnectionOutcome(outcome);
 }
@@ -2772,6 +2753,7 @@ void MainWindow::onDisconnect()
 void MainWindow::onReadError()
 {
   if(m_closing || !m_reconnectPolicy.lost())return;
+  m_faultAlertHistory.reset();
   const auto rawSnapshot=m_ui->raw->property("sessionRawHasLayout").toBool()?
       rawLayoutSnapshot(m_ui->HF_table,m_ui->HF_table_2):QHash<QLabel*,QStringList>();
   restorePartialLamps(this);
@@ -3565,8 +3547,7 @@ void MainWindow::restoreNaPages()
   m_naOriginalLabels.clear();
   m_naOriginalMargins.clear();
   for(QLabel *label:m_naExtraValues) { label->setText(QStringLiteral("--")); label->show(); }
-  if(!m_naFaultHistoryIdentity.isEmpty())m_prevFaultMaskValid=false;
-  m_naFaultHistoryIdentity.clear();
+  // Presentation restoration does not end the ECU fault observation session.
 }
 
 void MainWindow::clearNaIdentityStatus()
