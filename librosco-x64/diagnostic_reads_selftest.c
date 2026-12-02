@@ -5,7 +5,7 @@ static struct {
     bool echo,connected,lock_ok,fail_get,fail_set,fail_restore,fail_purge,fail_write,fail_read,bad_echo,no_reply;
     unsigned locks,unlocks,sets,writes,reads,purges,rx_trace,tx_trace;
     size_t pos,n,payload;
-    uint8_t mode,tx[2],wire[300];
+    uint8_t mode,tx[2],wire[512];
     ULONGLONG clock,cancel_at;
 } g;
 static unsigned checks,failures;
@@ -68,6 +68,22 @@ int main(void){
         CHECK(mems_manager_rosco_read_f0(&info,false,&mode,fake_cancel,NULL)==expected);CHECK(mode==0xCC);CHECK(g.locks==g.unlocks);if(fault==6)CHECK(g.rx_trace==1);if(fault==3)CHECK(g.sets==2);
     }
     reset();g.payload=256;n=999;memset(out,0xCD,sizeof(out));CHECK(mems_manager_rosco_read_d1(&info,false,out,sizeof(out),&n,NULL,NULL)==MEMS_DIAG_BUFFER_TOO_SMALL);CHECK(n==999&&out[0]==0xCD);
+    /* D1 and D2 can return more than 256 bytes without losing any byte.
+     * Small buffers leave output intact, but the reply is fully drained. */
+    for(unsigned echo=0;echo<2;++echo)for(unsigned cmd=0;cmd<2;++cmd){
+        uint8_t large[384];size_t count=999;
+        reset();g.echo=echo!=0;g.payload=300;memset(large,0xCD,sizeof(large));
+        mems_diagnostic_result result=cmd?mems_manager_rosco_read_d2(&info,g.echo,large,sizeof(large),&count,NULL,NULL):
+            mems_manager_rosco_read_d1(&info,g.echo,large,sizeof(large),&count,NULL,NULL);
+        CHECK(result==MEMS_DIAG_OK&&count==301&&large[0]==(cmd?0xD2:0xD1)&&g.pos==g.n);
+        for(unsigned j=0;j<300;++j)CHECK(large[j+1]==(uint8_t)j);
+        CHECK(large[301]==0xCD);
+        reset();g.echo=echo!=0;g.payload=300;count=999;memset(large,0xCD,sizeof(large));
+        result=cmd?mems_manager_rosco_read_d2(&info,g.echo,large,256,&count,NULL,NULL):
+            mems_manager_rosco_read_d1(&info,g.echo,large,256,&count,NULL,NULL);
+        CHECK(result==MEMS_DIAG_BUFFER_TOO_SMALL&&count==999&&g.pos==g.n);
+        for(unsigned j=0;j<sizeof(large);++j)CHECK(large[j]==0xCD);
+    }
     reset();CHECK(mems_manager_rosco_read_d2(NULL,false,out,sizeof(out),&n,NULL,NULL)==MEMS_DIAG_INVALID&&g.writes==0);
     printf("DIAGNOSTIC_READS %u/%u\n",checks-failures,checks);return failures?1:0;
 }

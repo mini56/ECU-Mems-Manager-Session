@@ -34,6 +34,9 @@ int main(void)
     for(size_t i=0;i<296u;++i){mems_injection_catalogue_row p;mems_injection_profile v;
         CHECK(mems_manager_injection_profile_at(i,&p));
         CHECK(mems_manager_injection_read_firmware_profile(p.reference,8,&v));
+        const uint32_t families_to_check[]={0,13,16,17,19,20,33,34};
+        for(size_t j=0;j<sizeof(families_to_check)/sizeof(families_to_check[0]);++j)
+            CHECK(mems_manager_firmware_documented_capabilities(families_to_check[j],p.reference,8,true,UINT32_MAX)&MEMS_FW_EVIDENCE_INJECTION_NAME);
         CHECK(p.profile.base_address==v.base_address&&p.profile.source_address==v.source_address&&p.profile.state_address==v.state_address&&p.profile.kind==v.kind&&p.profile.incremental==v.incremental&&p.profile.base_ns==v.base_ns&&p.profile.source_ns==v.source_ns);}
     CHECK(!mems_manager_injection_profile_at(296u,NULL));
     CHECK(mems_manager_dtc_profile_count()==123u);
@@ -44,7 +47,11 @@ int main(void)
         CHECK(mems_manager_dtc_find_identity(p.identity,i,&idx,&v)&&idx==i&&!strcmp(p.reference,v.reference));
         CHECK(mems_manager_firmware_documented_capabilities(MEMS_FW_16_NA,p.reference,8,true,p.identity)&MEMS_FW_EVIDENCE_DTC_NA_ID);
         CHECK(mems_manager_firmware_documented_capabilities(MEMS_FW_16_NA,p.reference,8,true,p.identity^1u)&MEMS_FW_EVIDENCE_DTC_ID_MISMATCH);
-        CHECK(!(mems_manager_firmware_documented_capabilities(MEMS_FW_19,p.reference,8,true,p.identity)&MEMS_FW_EVIDENCE_DTC_NA_ID));}
+        CHECK(!(mems_manager_firmware_documented_capabilities(MEMS_FW_19,p.reference,8,true,p.identity)&MEMS_FW_EVIDENCE_DTC_NA_ID));
+        CHECK(mems_manager_firmware_documented_capabilities(MEMS_FW_19,p.reference,8,true,p.identity)&MEMS_FW_EVIDENCE_DTC_NA_NAME);
+        CHECK(mems_manager_firmware_documented_capabilities(0,p.reference,8,false,0)&MEMS_FW_EVIDENCE_DTC_NA_NAME);
+        uint32_t bad=mems_manager_firmware_documented_capabilities(MEMS_FW_16_NA,p.reference,8,true,UINT32_MAX);
+        CHECK((bad&MEMS_FW_EVIDENCE_DTC_NA_NAME)&&!(bad&(MEMS_FW_EVIDENCE_DTC_NA_ID|MEMS_FW_EVIDENCE_DTC_ID_MISMATCH)));}
     CHECK(!mems_manager_dtc_profile_at(123u,NULL));
     CHECK(!mems_manager_firmware_documented_capabilities(99,"ABCDEFGH",8,false,0));
     printf("FIRMWARE_LIBRARY %u/%u\n",checks-failures,checks);

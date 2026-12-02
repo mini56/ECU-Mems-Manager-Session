@@ -1,6 +1,7 @@
 #include "diagnostic_reads.h"
 #include "legacy_trace.h"
 #include <string.h>
+#include <stdlib.h>
 
 static bool stopped(mems_diagnostic_cancel_fn cancel,void* user)
 {
@@ -11,10 +12,14 @@ static bool stopped(mems_diagnostic_cancel_fn cancel,void* user)
  * overall receive windows. A blocking single-byte read may finish after
  * the deadline; such a response is not published. Lock held by caller. */
 static mems_diagnostic_result exchange_read(mems_info* info,uint8_t command,bool echo,
-    uint8_t* response,size_t* length,mems_diagnostic_cancel_fn cancel,void* user)
+    uint8_t* response,size_t capacity,size_t* length,mems_diagnostic_cancel_fn cancel,void* user)
 {
-    uint8_t wire[257];
+    /* D1/D2 are not length-prefixed 80/7D packets. The caller's actual
+     * buffer capacity and the established receive window are the bounds.
+     * Drain an oversized response within that window rather than leaving
+     * its remaining bytes to contaminate the next transaction. */
     size_t n=0,offset=echo?1u:0u;
+    bool bad_echo=false,overflow=false;
     DWORD transferred=0;
     ULONGLONG start,last;
     if(stopped(cancel,user))return MEMS_DIAG_CANCELLED;
@@ -39,16 +44,19 @@ static mems_diagnostic_result exchange_read(mems_info* info,uint8_t command,bool
         if(!read_ok || transferred>1)return MEMS_DIAG_IO_FAILED;
         if(now-start>=750u)return MEMS_DIAG_TIMEOUT;
         if(transferred){
-            if(n==sizeof(wire))return MEMS_DIAG_BUFFER_TOO_SMALL;
-            wire[n++]=byte;last=now;
+            if(n<=offset&&byte!=command)bad_echo=true;
+            if(n>=offset){
+                if(n-offset<capacity)response[n-offset]=byte;
+                else overflow=true;
+            }
+            if(n==SIZE_MAX)return MEMS_DIAG_BUFFER_TOO_SMALL;
+            ++n;last=now;
         }else if(now-last>=350u)break;
         else Sleep(1);
     }
     if(n==0)return MEMS_DIAG_TIMEOUT;
-    if(n<offset+2u || wire[0]!=command || wire[offset]!=command)
-        return MEMS_DIAG_BAD_REPLY;
-    if(n-offset>256u)return MEMS_DIAG_BUFFER_TOO_SMALL;
-    memcpy(response,wire+offset,n-offset);
+    if(n<offset+2u || bad_echo)return MEMS_DIAG_BAD_REPLY;
+    if(overflow)return command==0xF0u?MEMS_DIAG_BAD_REPLY:MEMS_DIAG_BUFFER_TOO_SMALL;
     *length=n-offset;
     return MEMS_DIAG_OK;
 }
@@ -58,12 +66,17 @@ static mems_diagnostic_result diagnostic_read(mems_info* info,bool echo,uint8_t 
     mems_diagnostic_cancel_fn cancel,void* user)
 {
     COMMTIMEOUTS saved,temporary={0};
-    uint8_t raw[256];size_t n=0;
+    uint8_t mode_raw[2],*raw=NULL;size_t n=0;
     mems_diagnostic_result result=MEMS_DIAG_IO_FAILED;
     if(!info || (command==0xF0u ? !mode : (!reply || !length || capacity<2u)))
         return MEMS_DIAG_INVALID;
     if(stopped(cancel,user))return MEMS_DIAG_CANCELLED;
-    if(!mems_lock(info))return MEMS_DIAG_IO_FAILED;
+    /* Stage data to preserve the established unchanged-on-error contract. */
+    if(command!=0xF0u){
+        raw=(uint8_t*)malloc(capacity);
+        if(!raw)return MEMS_DIAG_IO_FAILED;
+    }
+    if(!mems_lock(info)){free(raw);return MEMS_DIAG_IO_FAILED;}
     if(!mems_is_connected(info) || !GetCommTimeouts(info->sd,&saved))goto done;
     temporary.ReadIntervalTimeout=20;
     temporary.ReadTotalTimeoutConstant=120;
@@ -72,17 +85,17 @@ static mems_diagnostic_result diagnostic_read(mems_info* info,bool echo,uint8_t 
     temporary.WriteTotalTimeoutMultiplier=5;
     if(!stopped(cancel,user)){
         if(SetCommTimeouts(info->sd,&temporary)){
-            result=exchange_read(info,0xF0u,echo,raw,&n,cancel,user);
+            result=exchange_read(info,0xF0u,echo,mode_raw,sizeof(mode_raw),&n,cancel,user);
             if(result==MEMS_DIAG_OK){
                 if(n!=2u)
                     result=MEMS_DIAG_BAD_REPLY;
                 else if(command!=0xF0u){
                     /* Preserve direct F0 evidence even for unknown modes.
                      * D1/D2 still require the established normal mode. */
-                    if(raw[1]!=0x50u && raw[1]!=0x14u && raw[1]!=0x1Eu)
+                    if(mode_raw[1]!=0x50u && mode_raw[1]!=0x14u && mode_raw[1]!=0x1Eu)
                         result=MEMS_DIAG_BAD_REPLY;
-                    else if(raw[1]!=0x50u)result=MEMS_DIAG_WRONG_MODE;
-                    else result=exchange_read(info,command,echo,raw,&n,cancel,user);
+                    else if(mode_raw[1]!=0x50u)result=MEMS_DIAG_WRONG_MODE;
+                    else result=exchange_read(info,command,echo,raw,capacity,&n,cancel,user);
                 }
             }
         }
@@ -90,12 +103,13 @@ static mems_diagnostic_result diagnostic_read(mems_info* info,bool echo,uint8_t 
     }else result=MEMS_DIAG_CANCELLED;
     if(result!=MEMS_DIAG_RESTORE_FAILED && stopped(cancel,user))result=MEMS_DIAG_CANCELLED;
     if(result==MEMS_DIAG_OK){
-        if(command==0xF0u)*mode=raw[1];
+        if(command==0xF0u)*mode=mode_raw[1];
         else if(n>capacity)result=MEMS_DIAG_BUFFER_TOO_SMALL;
         else {memcpy(reply,raw,n);*length=n;}
     }
 done:
     mems_unlock(info);
+    free(raw);
     return result;
 }
 

@@ -43,21 +43,24 @@ uint32_t mems_manager_firmware_documented_capabilities(uint32_t family,
     const char* reference,size_t length,bool has_identity,uint32_t identity)
 {
     uint32_t result=0;
-    if(!valid_family(family)||!valid_ref(reference,length)||(has_identity&&identity>0xFFFFFFu))return 0;
+    if(!valid_family(family)||!valid_ref(reference,length))return 0;
+    /* An out-of-range identity does not invalidate independent file/name evidence. */
     for(size_t i=0;i<COUNT(files);++i)
         if((!family||files[i].family==family)&&strlen(files[i].reference)==length&&equal_ascii(reference,files[i].reference,length)){
             result|=MEMS_FW_EVIDENCE_ARCHIVE;break;}
     if(length!=8u)return result;
-    /* Injection table has no independent ECU identity/family field. Report
-     * only name evidence, and suppress when a specified family has no archive match. */
-    if(!family||(result&MEMS_FW_EVIDENCE_ARCHIVE))
-        for(size_t i=0;i<COUNT(injection_rows);++i)if(equal_ascii(reference,injection_rows[i].reference,8u)){
-            result|=MEMS_FW_EVIDENCE_INJECTION_NAME;break;}
-    if(family==MEMS_FW_16_NA)
-        for(size_t i=0;i<COUNT(dtc_rows);++i)if(equal_ascii(reference,dtc_rows[i].reference,8u)){
-            result|=MEMS_FW_EVIDENCE_DTC_NA_NAME;
-            if(has_identity)result|=identity==dtc_rows[i].identity?MEMS_FW_EVIDENCE_DTC_NA_ID:MEMS_FW_EVIDENCE_DTC_ID_MISMATCH;
-            break;}
+    /* Each source is independent: a name hit remains documentary evidence,
+     * even if another archive/family/identity source does not match.
+     * Only the identity-confirmed flag requires independently confirmed NA. */
+    for(size_t i=0;i<COUNT(injection_rows);++i)if(equal_ascii(reference,injection_rows[i].reference,8u)){
+        result|=MEMS_FW_EVIDENCE_INJECTION_NAME;break;}
+    for(size_t i=0;i<COUNT(dtc_rows);++i)if(equal_ascii(reference,dtc_rows[i].reference,8u)){
+        result|=MEMS_FW_EVIDENCE_DTC_NA_NAME;
+        if(family==MEMS_FW_16_NA&&has_identity&&identity<=0xFFFFFFu)
+            result|=identity==dtc_rows[i].identity?MEMS_FW_EVIDENCE_DTC_NA_ID:MEMS_FW_EVIDENCE_DTC_ID_MISMATCH;
+        /* Multiple rows may share a name; examine every row. */
+    }
+    if(result&MEMS_FW_EVIDENCE_DTC_NA_ID)result&=~MEMS_FW_EVIDENCE_DTC_ID_MISMATCH;
     return result;
 }
 size_t mems_manager_firmware_file_count(void){return COUNT(files);}

@@ -16,7 +16,7 @@ bool mems_manager_rosco_decode_variant_dtc(const uint8_t* frame80,size_t length8
        !valid_frame(frame80,length80)||!valid_frame(frame7d,length7d))return false;
     if(profile&&((profile->dtc0_mask!=0x03u&&profile->dtc0_mask!=0x23u)||
        profile->dtc1_bit04>MEMS_DTC_THROTTLE_SWITCH||profile->dtc1_bit08>MEMS_DTC_THROTTLE_SWITCH||
-       profile->dtc2_bit04>MEMS_DTC_THROTTLE_SWITCH))return false;
+       profile->dtc2_bit04>MEMS_DTC_THROTTLE_SWITCH))profile=NULL; /* invalid optional interpretation cannot erase raw evidence */
     for(size_t i=0;i<MEMS_ROSCO_DTC_GROUPS;++i){
         const bool a=i<2u;
         const uint8_t* frame=a?frame80:frame7d;

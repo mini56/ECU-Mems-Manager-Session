@@ -8,6 +8,8 @@ extern "C" {
 /* Existing, exclusively owned legacy ROSCO or MEMS 1.9 session only.
  * Caller supplies observed adapter echo. No firmware identity is required.
  * D1/D2 return raw ECU replies including command, not inferred fields.
+ * No fixed 256-byte cap: caller capacity and established receive window
+ * bound reception. An oversized response is drained within that window.
  * Direct F0 preserves any coherent returned mode byte; this is not mode
  * qualification. F0 is queried under the same lock before D1/D2; only
  * established normal mode permits D1/D2.

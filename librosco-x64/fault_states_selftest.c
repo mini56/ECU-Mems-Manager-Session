@@ -27,6 +27,13 @@ int main(void)
         }
         if(mode){CHECK(g[1].circuit[2]==MEMS_DTC_PTC&&g[1].circuit[3]==MEMS_DTC_AC);CHECK(g[2].circuit[6]==MEMS_DTC_THROTTLE_SWITCH);}
     }
+    {
+        mems_rosco_dtc_group fallback[MEMS_ROSCO_DTC_GROUPS];
+        mems_rosco_dtc_profile invalid={0xFF,0xFF,0xFF,0xFF};
+        CHECK(mems_manager_rosco_decode_variant_dtc(a,28,b,32,NULL,fallback,7));
+        CHECK(mems_manager_rosco_decode_variant_dtc(a,28,b,32,&invalid,g,7));
+        CHECK(!memcmp(g,fallback,sizeof(fallback)));
+    }
     CHECK(mems_manager_rosco_decode_variant_dtc(NULL,0,b,32,&profile,g,7));CHECK(g[0].availability==MEMS_DTC_MISSING);
     a[0]=15;CHECK(mems_manager_rosco_decode_variant_dtc(a,15,NULL,0,&profile,g,7));CHECK(g[0].availability==MEMS_DTC_AVAILABLE&&g[1].availability==MEMS_DTC_AVAILABLE&&g[2].availability==MEMS_DTC_MISSING);
     memcpy(saved,g,sizeof(g));CHECK(!mems_manager_rosco_decode_variant_dtc(a,28,b,32,&profile,g,7));CHECK(!memcmp(g,saved,sizeof(g)));

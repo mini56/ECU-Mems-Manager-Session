@@ -39,7 +39,9 @@ typedef struct mems_rosco_dtc_group {
     uint8_t circuit[8]; /* indexed by bit position; zero = unidentified */
 } mems_rosco_dtc_group;
 /* Order: DTC0..DTC5, indirect 7D/10. Missing frame = NULL, length 0.
- * Frame starts with its length byte. Malformed input leaves output unchanged. */
+ * Frame starts with its length byte. Malformed frames leave output unchanged.
+ * An invalid optional profile is ignored, with raw and common unverified
+ * indicators preserved; it never qualifies an interpretation. */
 ROSCO_API bool mems_manager_rosco_decode_variant_dtc(const uint8_t* frame80,size_t length80,
     const uint8_t* frame7d,size_t length7d,const mems_rosco_dtc_profile* profile,
     mems_rosco_dtc_group* output,size_t capacity);
