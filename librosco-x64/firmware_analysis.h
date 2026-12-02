@@ -30,6 +30,16 @@ ROSCO_API bool mems_manager_firmware_next_difference(const uint8_t* a,size_t na,
 /* Compare supplied bytes to the immutable catalogue row (size and SHA256).
  * Not a manufacturer checksum or ECU identity confirmation. */
 ROSCO_API bool mems_manager_firmware_verify_reference(size_t index,const uint8_t* bytes,size_t length);
+/* Offline MEMS 2J full-ROM integrity calculation. Image must contain exactly
+ * 0x20000 consecutive bytes from physical 0x100000 through 0x11FFFF.
+ * Big-endian 16-bit words, sum modulo 65536, expected 0xAA55.
+ * Caller independently establishes family and coverage; no padding or
+ * address inference for partial files. True means calculated, not valid:
+ * matches reports equality separately. Distinct outputs; unchanged on
+ * invalid arguments. No ECU command, flash write or image modification. */
+#define MEMS_FW_2J_ROM_BYTES 0x20000u
+ROSCO_API bool mems_manager_mems2j_rom_checksum(const uint8_t* image,size_t length,
+    uint16_t* checksum,bool* matches);
 #ifdef __cplusplus
 }
 #endif

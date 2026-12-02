@@ -39,7 +39,7 @@ def require(condition, message):
 def check_dll(dll_path):
     reference=definition(ROOT/"reference-session264/mems_manager_x64.def")
     expected=definition(ROOT/"mems_manager_x64.def", RETIRED_ORDINALS)
-    require(len(reference)==54 and len(expected)==205, 'Unexpected reference or DLL export count')
+    require(len(reference)==54 and len(expected)==206, 'Unexpected reference or DLL export count')
     require(all(expected.get(n)==o for n,o in reference.items()), 'Manager export mapping differs')
     dll=PE(dll_path)
     require(dll.machine==0x8664 and dll.is64, 'DLL must be AMD64 PE32+')

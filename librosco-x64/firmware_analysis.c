@@ -98,3 +98,16 @@ bool mems_manager_firmware_verify_reference(size_t index,const uint8_t* bytes,si
     return mems_manager_firmware_file_at(index,&r)&&r.bytes==(uint64_t)length&&
         mems_manager_firmware_sha256(bytes,length,digest)&&!memcmp(digest,r.sha256,65);
 }
+
+bool mems_manager_mems2j_rom_checksum(const uint8_t* image,size_t length,
+    uint16_t* checksum,bool* matches)
+{
+    uint16_t sum=0;
+    if(!image||!checksum||!matches||length!=MEMS_FW_2J_ROM_BYTES)return false;
+    for(size_t i=0;i<length;i+=2u){
+        const uint16_t word=(uint16_t)(((uint16_t)image[i]<<8)|image[i+1]);
+        sum=(uint16_t)(sum+word);
+    }
+    *checksum=sum;*matches=sum==0xAA55u;
+    return true;
+}

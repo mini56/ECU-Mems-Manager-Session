@@ -35,5 +35,25 @@ int main(void)
     CHECK(!mems_manager_firmware_next_difference(a,5,z,4,5,&run));
     CHECK(!mems_manager_firmware_verify_reference(SIZE_MAX,a,5));
     CHECK(!mems_manager_firmware_verify_reference(0,a,5));
+    {
+        static uint8_t rom[MEMS_FW_2J_ROM_BYTES];
+        uint16_t sum=0x1234;bool match=true;
+        CHECK(!mems_manager_mems2j_rom_checksum(rom,sizeof(rom)-1,&sum,&match)&&sum==0x1234&&match);
+        CHECK(!mems_manager_mems2j_rom_checksum(rom,sizeof(rom)+1,&sum,&match)&&sum==0x1234&&match);
+        CHECK(!mems_manager_mems2j_rom_checksum(NULL,sizeof(rom),&sum,&match)&&sum==0x1234&&match);
+        CHECK(!mems_manager_mems2j_rom_checksum(rom,sizeof(rom),NULL,&match)&&match);
+        CHECK(!mems_manager_mems2j_rom_checksum(rom,sizeof(rom),&sum,NULL)&&sum==0x1234);
+        CHECK(mems_manager_mems2j_rom_checksum(rom,sizeof(rom),&sum,&match)&&sum==0&&!match);
+        rom[0]=0xAA;rom[1]=0x55;
+        CHECK(mems_manager_mems2j_rom_checksum(rom,sizeof(rom),&sum,&match)&&sum==0xAA55&&match);
+        rom[2]=0xFF;rom[3]=0xFF;rom[sizeof(rom)-1]=1;
+        CHECK(mems_manager_mems2j_rom_checksum(rom,sizeof(rom),&sum,&match)&&sum==0xAA55&&match);
+        rom[sizeof(rom)-2]=1;
+        CHECK(mems_manager_mems2j_rom_checksum(rom,sizeof(rom),&sum,&match)&&sum==0xAB55&&!match);
+        memset(rom,0xFF,sizeof(rom));
+        CHECK(mems_manager_mems2j_rom_checksum(rom,sizeof(rom),&sum,&match)&&sum==0&&!match);
+        memset(rom,0,sizeof(rom));rom[sizeof(rom)-2]=0x55;rom[sizeof(rom)-1]=0xAA;
+        CHECK(mems_manager_mems2j_rom_checksum(rom,sizeof(rom),&sum,&match)&&sum==0x55AA&&!match);
+    }
     printf("FIRMWARE_ANALYSIS %u/%u\n",checks-failures,checks);return failures?1:0;
 }
