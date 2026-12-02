@@ -126,7 +126,12 @@ ROSCO_API void mems_manager_mems2j_close(
  * A matching positive prefix is NOT proof of semantic completeness.
  * Caller owns non-overlapping outputs, as for the other session APIs.
  * Session response timeout override, if set, takes precedence.
- * Report is returned on failure; response and written only on success. */
+ * Report is returned on failure; response and written only on success.
+ * Service 23 replies do not echo the address. If a transmitted 23 has no
+ * definitive reply (timeout, cancellation or invalid reply contract),
+ * subsequent 23 requests on that session fail with PROTOCOL_FAILURE
+ * without I/O. Close/re-establish the session before reading by address
+ * again. Other diagnostic services are not blocked by this condition. */
 typedef struct mems_2j_transaction_report {
     uint32_t result;
     uint8_t negative_response_code;
@@ -167,6 +172,9 @@ ROSCO_API bool mems_manager_mems2j_transaction_checked(mems_manager_mems2j_sessi
  * number of attempted transactions (not guaranteed transmissions).
  * failed_address=UINT32_MAX when no particular block failed.
  * Buffers, report and session must not overlap. Owner thread only.
+ * An uncertain transmitted 23 reply requires closing/re-establishing the
+ * session before any subsequent 23 read, as described above; no retry
+ * can safely associate an address with a delayed 63 reply.
  * A successful software result is not manufacturer checksum validation.
  * Resource failure (10) is specific to this report, not the old enum. */
 #define MEMS_2J_ROM_FIRST UINT32_C(0x100000)

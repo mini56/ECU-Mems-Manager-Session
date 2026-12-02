@@ -203,6 +203,7 @@ static BOOL WINAPI FakeWriteFile(HANDLE h,LPCVOID bytes,DWORD n,
         g.keepalives++;
         return push_reply(ack,sizeof(ack));
     }
+    if(cmd_n==5&&cmd[0]==0x23) return TRUE; /* intentionally no reply */
     if (cmd_n>=2 && cmd[0]==0x21) {
         uint8_t reply[]={0x61,0,0x0B,0xB8};
         const uint8_t pending[]={0x7F,0x21,0x78};
@@ -564,6 +565,27 @@ int main(void)
         g.negative_rpm=true;length=999;
         CHECK(!mems_manager_mems2j_transaction(s,request,2,prefix,2,500,raw,sizeof(raw),&length,&report));
         CHECK(length==999&&report.result==MEMS_MANAGER_2J_NEGATIVE_RESPONSE&&report.negative_response_code==0x31);
+    }
+    mems_manager_mems2j_close(s);s=NULL;
+    /* A cancelled request before transmission must not poison ROM reads;
+     * a transmitted 23 with no terminal reply must never be retried on
+     * the same session, even while ordinary diagnostic reads still work. */
+    reset_fake();
+    CHECK(mems_manager_mems2j_connect("COM99",&s,fake_cancel,NULL,NULL,&result));
+    {
+        const uint8_t request[]={0x23,0x10,0,0,1},prefix[]={0x63};
+        mems_2j_transaction_report tr;
+        unsigned before=g.total_writes;
+        g.cancel_on_purge=true;length=999;
+        CHECK(!mems_manager_mems2j_transaction_checked(s,request,5,prefix,1,100,2,2,raw,sizeof(raw),&length,&tr));
+        CHECK(tr.result==MEMS_MANAGER_2J_CANCELLED&&g.total_writes==before&&!s->rom_reply_uncertain);
+        g.cancel_on_purge=false;g.cancelled_by_purge=false;
+        CHECK(!mems_manager_mems2j_transaction_checked(s,request,5,prefix,1,100,2,2,raw,sizeof(raw),&length,&tr));
+        CHECK(tr.result==MEMS_MANAGER_2J_TIMEOUT&&g.total_writes==before+1&&s->rom_reply_uncertain&&length==999);
+        before=g.total_writes;
+        CHECK(!mems_manager_mems2j_transaction_checked(s,request,5,prefix,1,100,2,2,raw,sizeof(raw),&length,&tr));
+        CHECK(tr.result==MEMS_MANAGER_2J_PROTOCOL_FAILURE&&g.total_writes==before&&length==999);
+        CHECK(mems_manager_mems2j_read_measurement(s,0x09,raw,sizeof(raw),&length,NULL)&&s->rom_reply_uncertain);
     }
     mems_manager_mems2j_close(s);s=NULL;
     if(failures){

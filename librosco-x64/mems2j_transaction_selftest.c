@@ -7,6 +7,7 @@ struct mems_manager_mems2j_session {
     mems_manager_mems2j_result last_result;
     uint8_t last_negative;
     uint32_t last_duration;
+    bool rom_reply_uncertain;
 };
 static unsigned checks,failures,calls;
 static mems_manager_mems2j_result injected;
@@ -24,6 +25,7 @@ bool mems_manager_mems2j_is_open(const mems_manager_mems2j_session* s){return s&
 static void set_result(mems_manager_mems2j_session* s,mems_manager_mems2j_result result,uint8_t negative,uint32_t duration){if(s){s->last_result=result;s->last_negative=negative;s->last_duration=duration;}}
 static bool exchange(mems_manager_mems2j_session* s,const uint8_t* cmd,size_t n,const uint8_t* p,size_t pn,uint32_t timeout,uint8_t* out,size_t cap,size_t* written){
     ++calls;CHECK(s&&cmd&&p&&out&&written&&timeout>=50u&&timeout<=3000u&&cap==MEMS_CODEC_MAX_PAYLOAD);
+    if(cmd[0]==0x23u)s->rom_reply_uncertain=true;
     if(rom_mode){
         uint32_t addr=((uint32_t)cmd[1]<<16)|((uint32_t)cmd[2]<<8)|cmd[3];
         unsigned count=cmd[4];
@@ -31,6 +33,7 @@ static bool exchange(mems_manager_mems2j_session* s,const uint8_t* cmd,size_t n,
         CHECK(count==(rom_end-rom_next>32u?32u:rom_end-rom_next)&&count&&addr+count<=rom_end);
         if(rom_fail_at==calls&&rom_fault_mode==1){set_result(s,MEMS_MANAGER_2J_TIMEOUT,0,17);return false;}
         if(rom_fail_at==calls&&rom_fault_mode==2){set_result(s,MEMS_MANAGER_2J_NEGATIVE_RESPONSE,0x31,17);return false;}
+        if(rom_fail_at==calls&&rom_fault_mode==5){set_result(s,MEMS_MANAGER_2J_CANCELLED,0,17);return false;}
         set_result(s,MEMS_MANAGER_2J_OK,0,17);out[0]=0x63;
         for(unsigned i=0;i<count;++i)out[i+1]=(uint8_t)((addr+i)^((addr+i)>>8)^((addr+i)>>16));
         *written=count+1u;
@@ -46,7 +49,7 @@ static bool exchange(mems_manager_mems2j_session* s,const uint8_t* cmd,size_t n,
 #include "mems2j_transaction.inc"
 static void prepare(const uint8_t* req,size_t n,const uint8_t* p,size_t pn){calls=0;corrupt_prefix=false;injected=MEMS_MANAGER_2J_OK;want_n=n;want_p=pn;memcpy(want,req,n);memcpy(want_prefix,p,pn);reply_size=pn+1;}
 int main(void){
-    mems_manager_mems2j_session s={true,false,MEMS_MANAGER_2J_OK,0,0};
+    mems_manager_mems2j_session s={true,false,MEMS_MANAGER_2J_OK,0,0,false};
     mems_2j_transaction_report r;uint8_t req[5]={0},p[96]={0},out[96];size_t n;
     for(unsigned service=0;service<256;++service)for(unsigned len=1;len<=5;++len){
         req[0]=(uint8_t)service;req[1]=0x19;req[2]=0;req[3]=0;req[4]=1;
@@ -109,22 +112,36 @@ int main(void){
             for(size_t j=0;j<len;++j){uint32_t a=addr+(uint32_t)j;CHECK(image[j]==(uint8_t)(a^(a>>8)^(a>>16)));}
             if(len<sizeof(image))CHECK(image[len]==0xCD);
         }
-        for(unsigned mode=1;mode<=4;++mode){
+        for(unsigned mode=1;mode<=5;++mode){
+            s.rom_reply_uncertain=false; /* new diagnostic session */
             calls=0;rom_next=MEMS_2J_ROM_FIRST;rom_end=rom_next+65;rom_fail_at=2;rom_fault_mode=mode;rom_cancel_at=0;
             memset(image,0xCD,65);
             CHECK(!mems_manager_mems2j_read_rom_range(&s,MEMS_2J_ROM_FIRST,MEMS_2J_ROM_END,MEMS_2J_ROM_FIRST,65,500,image,65,&rr));
             CHECK(calls==2&&rr.completed==32&&rr.transactions==2&&rr.failed_address==MEMS_2J_ROM_FIRST+32);
-            CHECK(rr.result==(mode==1?MEMS_MANAGER_2J_TIMEOUT:mode==2?MEMS_MANAGER_2J_NEGATIVE_RESPONSE:MEMS_MANAGER_2J_PROTOCOL_FAILURE));
+            CHECK(rr.result==(mode==1?MEMS_MANAGER_2J_TIMEOUT:mode==2?MEMS_MANAGER_2J_NEGATIVE_RESPONSE:mode==5?MEMS_MANAGER_2J_CANCELLED:MEMS_MANAGER_2J_PROTOCOL_FAILURE));
             CHECK(rr.negative_response_code==(mode==2?0x31:0));
             for(unsigned j=0;j<65;++j)CHECK(image[j]==0xCD);
+            CHECK(s.rom_reply_uncertain==(mode!=2));
+            if(mode!=2){
+                unsigned prior=calls;
+                CHECK(!mems_manager_mems2j_read_rom_range(&s,MEMS_2J_ROM_FIRST,MEMS_2J_ROM_END,MEMS_2J_ROM_FIRST,65,500,image,65,&rr));
+                CHECK(calls==prior&&rr.completed==0&&rr.result==MEMS_MANAGER_2J_PROTOCOL_FAILURE&&image[0]==0xCD);
+                /* A different service is still usable, but cannot clear the
+                 * uncertainty of the address-less ROM reply. */
+                rom_mode=false;req[0]=0x21;req[1]=0x19;p[0]=0x61;p[1]=0x19;
+                prepare(req,2,p,2);n=999;
+                CHECK(mems_manager_mems2j_transaction(&s,req,2,p,2,500,out,sizeof(out),&n,&r)&&s.rom_reply_uncertain);
+                rom_mode=true;
+            }
         }
+        s.rom_reply_uncertain=false; /* new diagnostic session */
         calls=0;rom_next=MEMS_2J_ROM_FIRST;rom_end=rom_next+65;rom_fail_at=rom_fault_mode=0;rom_cancel_at=1;
         CHECK(!mems_manager_mems2j_read_rom_range(&s,MEMS_2J_ROM_FIRST,MEMS_2J_ROM_END,MEMS_2J_ROM_FIRST,65,500,image,65,&rr));
-        CHECK(rr.result==MEMS_MANAGER_2J_CANCELLED&&rr.completed==32&&calls==1);
+        CHECK(rr.result==MEMS_MANAGER_2J_CANCELLED&&rr.completed==32&&calls==1&&!s.rom_reply_uncertain);
         for(unsigned j=0;j<65;++j)CHECK(image[j]==0xCD);
         calls=0;rom_next=MEMS_2J_ROM_FIRST;rom_end=rom_next+1;rom_cancel_at=1;
         CHECK(!mems_manager_mems2j_read_rom_range(&s,MEMS_2J_ROM_FIRST,MEMS_2J_ROM_END,MEMS_2J_ROM_FIRST,1,500,image,1,&rr));
-        CHECK(rr.result==MEMS_MANAGER_2J_CANCELLED&&rr.completed==1&&image[0]==0xCD);
+        CHECK(rr.result==MEMS_MANAGER_2J_CANCELLED&&rr.completed==1&&image[0]==0xCD&&!s.rom_reply_uncertain);
         calls=0;rom_cancel_at=0;rom_next=MEMS_2J_ROM_END-1;rom_end=MEMS_2J_ROM_END;
         CHECK(mems_manager_mems2j_read_rom_range(&s,MEMS_2J_ROM_FIRST,MEMS_2J_ROM_END,MEMS_2J_ROM_END-1,1,500,image,1,&rr)&&calls==1);
         calls=0;

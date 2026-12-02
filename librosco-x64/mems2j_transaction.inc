@@ -31,6 +31,13 @@ static bool transaction_impl(mems_manager_mems2j_session* s,
     }
     if(!allowed||capacity<prefix_length||minimum_reply<prefix_length||
        maximum_reply<minimum_reply||maximum_reply>sizeof(raw)||capacity<minimum_reply)goto invalid;
+    if(command[0]==0x23u&&s->rom_reply_uncertain){
+        /* No retry or guessed drain interval can establish the address of
+         * a delayed 63 payload. Re-establish the session for further 23 reads;
+         * unrelated diagnostic services remain available. */
+        set_result(s,MEMS_MANAGER_2J_PROTOCOL_FAILURE,0,0);
+        r.result=MEMS_MANAGER_2J_PROTOCOL_FAILURE;goto finish;
+    }
     ok=exchange(s,command,request_length,expected,prefix_length,timeout_ms,raw,sizeof(raw),&n);
     /* Independently check the exchange result before publishing bytes.
      * Raw API still accepts every matching reply from prefix length upwards.
@@ -38,6 +45,11 @@ static bool transaction_impl(mems_manager_mems2j_session* s,
     if(ok&&(n<minimum_reply||n>maximum_reply||memcmp(raw,expected,prefix_length)!=0)){
         set_result(s,MEMS_MANAGER_2J_PROTOCOL_FAILURE,0,s->last_duration);ok=false;
     }
+    /* A terminal negative response or a positive reply satisfying the
+     * caller's contract settles this request. A capacity error after a
+     * valid reply does not make the wire state uncertain. */
+    if(command[0]==0x23u&&(ok||s->last_result==MEMS_MANAGER_2J_NEGATIVE_RESPONSE))
+        s->rom_reply_uncertain=false;
     if(ok&&n>capacity){set_result(s,MEMS_MANAGER_2J_INVALID_ARGUMENT,0,s->last_duration);ok=false;}
     if(ok){memcpy(response,raw,n);*written=n;}
     r.result=s->last_result;r.negative_response_code=s->last_negative;r.duration_ms=s->last_duration;

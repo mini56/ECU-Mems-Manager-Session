@@ -29,6 +29,7 @@ struct mems_manager_mems2j_session {
     bool in_callback;
     uint32_t response_override_ms;
     bool ready;
+    bool rom_reply_uncertain; /* service 63 does not echo the requested address */
     mems_manager_mems2j_cancel_fn cancelled;
     mems_manager_mems2j_trace_fn trace;
     void *user;
@@ -299,6 +300,10 @@ static bool exchange_frame(mems_manager_mems2j_session *s,
 {
     if (!transmit(s,frame,frame_n))
         return false;
+    /* A late 63 reply cannot be distinguished by address from a reply
+     * to a subsequent read. Mark it pending at the actual transmission
+     * boundary, before receiving; pre-transmit cancellation leaves it clear. */
+    if(service==0x23u)s->rom_reply_uncertain=true;
     return receive_expected(s,positive,positive_n,service,
                             s->response_override_ms?s->response_override_ms:timeout_ms,payload,capacity,got);
 }
