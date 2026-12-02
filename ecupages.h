@@ -9,6 +9,7 @@ void updateDtcGroupErrors(QMainWindow *window,bool connected,const Mems16Na::Ses
 void updateErrorDetails(QMainWindow *window,bool connected,const Mems16Na::SessionEvidence *evidence,const mems_data *received=nullptr);
 void updateErrorStructuredFaults(QMainWindow *window,const QString &family,const QStringList &faults,bool received,bool complete);
 void updateGaugeTestAvailability(QMainWindow *window,bool connected,const Mems16Na::SessionEvidence *evidence,const mems_data *received=nullptr);
+void refreshErrorTextColors(QMainWindow *window);
 // Native Errors and Actuators pages; retains the original ECU controls.
 void buildEcuControlPages(QMainWindow *window);
 #endif

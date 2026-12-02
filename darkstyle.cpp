@@ -5,6 +5,7 @@
 #include "uishell.h"
 #include "summarytab.h"
 #include "rawpage.h"
+#include "ecupages.h"
 #include "settingspage.h"
 #include "styles.h"
 #include <QComboBox>
@@ -432,6 +433,7 @@ void applyApplicationVisualStyle(QMainWindow *window)
     if(SummaryTab *summary=window->findChild<SummaryTab*>())
         summary->applyVisualTheme(dark);
     applyRawDataVisualTheme(window->findChild<QWidget*>(QStringLiteral("raw")),dark);
+    refreshErrorTextColors(window);
     // Custom QPainter dials and graphs read ecuDarkTheme when they repaint.
     // Refresh their existing widgets; do not rebuild pages or interrupt ECU I/O.
     for(QWidget *widget:window->findChildren<QWidget*>())widget->update();
