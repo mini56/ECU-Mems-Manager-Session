@@ -295,7 +295,10 @@ static bool receive_expected(mems_manager_mems2j_session *s,
         stopped_cancel=stopped_cancel||is_cancelled(s);
         stopped_timeout=stopped_timeout||elapsed_ms(started)>=timeout_ms;
         if(stopped_cancel||stopped_timeout){
-            set_result(s,stopped_cancel?MEMS_MANAGER_2J_CANCELLED:MEMS_MANAGER_2J_TIMEOUT,0,elapsed_ms(started));
+            /* The host stop and a received terminal ECU refusal are
+             * independent facts. Keep the actual NRC, never pending 78. */
+            set_result(s,stopped_cancel?MEMS_MANAGER_2J_CANCELLED:MEMS_MANAGER_2J_TIMEOUT,
+                       received_negative?negative_code:0,elapsed_ms(started));
             return false;
         }
         if (received_negative) {
@@ -672,7 +675,10 @@ bool mems_manager_mems2j_read_cycle(
             s->in_callback=false;
         }
         if (cycle_cancelled || is_cancelled(s)) {
-            cycle_cancelled=true;set_result(s,MEMS_MANAGER_2J_CANCELLED,0,0);
+            cycle_cancelled=true;
+            /* Preserve the completed exchange's diagnostics. A cycle
+             * cancellation does not erase its real response or duration. */
+            set_result(s,MEMS_MANAGER_2J_CANCELLED,s->last_negative,s->last_duration);
             break;
         }
         if(!s->ready)break;

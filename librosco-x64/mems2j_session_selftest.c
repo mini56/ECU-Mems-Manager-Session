@@ -574,7 +574,8 @@ int main(void)
         CHECK(!mems_manager_mems2j_read_faults(s,raw,sizeof(raw),&length));
         CHECK(length==1984&&raw[0]==0xCD&&g.cursor==g.total);
         CHECK(g.read_calls-prior_reads==(unsigned)((g.total+2u)/3u));
-        CHECK(mems_manager_mems2j_last_transaction(s,&result,&neg,NULL)&&result==(stop?MEMS_MANAGER_2J_TIMEOUT:MEMS_MANAGER_2J_CANCELLED));
+        CHECK(mems_manager_mems2j_last_transaction(s,&result,&neg,&timing)&&result==(stop?MEMS_MANAGER_2J_TIMEOUT:MEMS_MANAGER_2J_CANCELLED));
+        CHECK(neg==(negative?0x31u:0u)&&timing>0);
         mems_manager_framed_reply ev;
         CHECK(mems_manager_mems2j_get_last_reply(s,&ev)&&ev.terminal&&ev.length==(negative?3u:5u));
         CHECK(ev.bytes[0]==(negative?0x7Fu:0x61u)&&ev.wire_result==(uint32_t)result);
@@ -596,7 +597,8 @@ int main(void)
         CHECK(success==g.callback_positive);
         CHECK(g.callback_positive==(stop?7u-negative:1u-negative));
         CHECK(g.total_writes-prior_writes==(stop?7u:1u));
-        CHECK(mems_manager_mems2j_last_transaction(s,&result,&neg,NULL)&&result==(stop?MEMS_MANAGER_2J_TIMEOUT:MEMS_MANAGER_2J_CANCELLED));
+        CHECK(mems_manager_mems2j_last_transaction(s,&result,&neg,&timing)&&result==(stop?MEMS_MANAGER_2J_TIMEOUT:MEMS_MANAGER_2J_CANCELLED));
+        CHECK(neg==(!stop&&negative?0x31u:0u)&&timing>0);
         mems_manager_mems2j_close(s);s=NULL;
     }
 

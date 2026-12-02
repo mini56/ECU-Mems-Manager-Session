@@ -113,7 +113,10 @@ ROSCO_API bool mems_manager_mems2j_read_cycle(
     unsigned int *success_count);
 
 /* Returns last ECU transaction result; for a real ECU negative response,
- * response_code is the third byte of 7F service code. 0 if unavailable.
+ * response_code is the third byte of a terminal 7F service code, even
+ * when the host timed out or cancelled after receiving it. Pending 78
+ * does not supply a terminal code. 0 if unavailable. Cycle cancellation
+ * after a completed exchange preserves its code and measured duration.
  * The monotonic response time in milliseconds is retained for diagnostics.
  * Every parameter except 'session' may be NULL.
  */

@@ -58,7 +58,8 @@ static bool exchange(mems_manager_mems2j_session* s,const uint8_t* cmd,size_t n,
             if(rom_fault_mode==10u)--s->last_reply.sequence;
             if(rom_fault_mode==11u)--s->last_reply.length;
             if(rom_fault_mode==12u)s->last_reply.bytes[0]=0x62;
-            set_result(s,rom_fault_mode==7u?MEMS_MANAGER_2J_CANCELLED:MEMS_MANAGER_2J_TIMEOUT,0,17);
+            set_result(s,rom_fault_mode==7u?MEMS_MANAGER_2J_CANCELLED:MEMS_MANAGER_2J_TIMEOUT,
+                rom_fault_mode==8u?0x31u:0u,17);
             return false;
         }
         rom_next+=count;return true;
@@ -230,6 +231,7 @@ int main(void){
             const unsigned completed=mode<=7u?64u:32u;
             CHECK(!ok&&calls==2u&&rr.transactions==2u&&rr.completed==completed&&rr.failed_address==MEMS_2J_ROM_FIRST+32u);
             CHECK(rr.result==(mode==7u?MEMS_MANAGER_2J_CANCELLED:MEMS_MANAGER_2J_TIMEOUT));
+            CHECK(rr.negative_response_code==(mode==8u?0x31u:0u)&&rr.last_duration_ms==17);
             CHECK(s.rom_reply_uncertain==(mode>=9u));
             for(unsigned k=0;k<65u;++k){const uint32_t addr=MEMS_2J_ROM_FIRST+k;
                 CHECK(image[k]==(partial&&k<completed?(uint8_t)(addr^(addr>>8)^(addr>>16)):0xCD));}
