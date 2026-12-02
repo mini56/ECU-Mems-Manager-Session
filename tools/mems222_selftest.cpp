@@ -36,6 +36,14 @@ int main(){
     x7d[0]=0x7d;x7d[1]=32;
     na.tx({0x80});na.rx(x80);na.finish();na.tx({0x7d});na.rx(x7d);na.finish();
     assert(sample(na).valid&&sample(na).air==30&&sample(na).tps==32);
+    // Keep the existing observer semantics for every received byte.
+    for(unsigned raw=0;raw<=255;++raw){
+        x80[11]=static_cast<std::uint8_t>(raw);
+        na.tx({0x80});na.rx(x80);na.finish();na.tx({0x7d});na.rx(x7d);na.finish();
+        const auto observed=sample(na);
+        assert(observed.switchValid==(raw<=1||(raw&(raw-1u))==0));
+        assert(observed.idle==(raw==0));
+    }
     Mems16Na::SessionEvidence anonymous;
     anonymous.setExtended80(a);
     auto received=sample(anonymous);

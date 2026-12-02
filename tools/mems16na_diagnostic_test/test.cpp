@@ -1,6 +1,7 @@
 #include "diagnosticpanel.h"
 #include "summarytab.h"
 #include "ecuidentification.h"
+#include "mems_partial_values.h"
 #include "mems16na_presentation.h"
 #include "expert/IaMemsNaContext.h"
 #include <QPushButton>
@@ -59,6 +60,31 @@ int main(int argc,char **argv) {
     d.map_kpa=40;d.short_term_fuel_trim=100;d.coil_time=1250;d.dtc2=0x40;
     auto na=evidence("AANMP002",0x98,0,2,0,0x40);
     CHECK(na.ready());
+    // The existing ordinary idle-switch interpretation must survive short
+    // packets, without interpreting a masked state for an unknown profile.
+    for(const bool documented:{false,true}){
+        auto switchEvidence=documented?na:SessionEvidence{};
+        std::vector<std::uint8_t> switchFrame(11,0),otherFrame(1,1);
+        switchFrame[0]=11;
+        for(unsigned raw=0;raw<=255;++raw){
+            switchFrame[10]=static_cast<std::uint8_t>(raw);
+            CHECK(switchEvidence.observeRawPair(switchFrame.data(),switchFrame.size(),otherFrame.data(),otherFrame.size(),12345));
+            const auto v=MemsPartial::values(switchEvidence);
+            const bool known=raw<=1||(documented&&(raw&(raw-1u))==0);
+            CHECK(v.contains(QStringLiteral("idle_switch_raw")));
+            CHECK(v.value(QStringLiteral("idle_switch_raw")).toUInt()==raw);
+            CHECK(v.contains(QStringLiteral("throttle_closed"))==known);
+            if(known){
+                CHECK(v.value(QStringLiteral("throttle_closed")).toInt()==int(raw==0));
+                CHECK(v.value(QStringLiteral("_received_at")).toMap().value(QStringLiteral("throttle_closed")).toLongLong()==12345);
+            }
+        }
+        switchFrame.resize(10);switchFrame[0]=10;
+        CHECK(switchEvidence.observeRawPair(switchFrame.data(),switchFrame.size(),otherFrame.data(),otherFrame.size(),12346));
+        const auto missingSwitch=MemsPartial::values(switchEvidence);
+        CHECK(!missingSwitch.contains(QStringLiteral("idle_switch_raw")));
+        CHECK(!missingSwitch.contains(QStringLiteral("throttle_closed")));
+    }
     panel.updateData(&d,&na);
     QString t=report->toPlainText();
     CHECK(t.contains(QStringLiteral("AANMP002")));

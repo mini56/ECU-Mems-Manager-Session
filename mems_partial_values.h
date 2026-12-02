@@ -42,7 +42,7 @@ inline QVariantMap values(const Mems16Na::SessionEvidence &s){
     // Feed the existing structured diagnostic/IA keys from actual ordinary
     // fields. Do not require a complete legacy structure to report them.
     if(present(b,10)&&Mems217::ordinaryLoopKnown(s,b[10]))add("closed_loop",b[10],b[10]!=0);
-    if(present(a,10)&&a[10]<=1)add("throttle_closed",a[10],a[10]==0);
+    if(present(a,10)&&Mems217::ordinaryIdleSwitchKnown(s,a[10]))add("throttle_closed",a[10],a[10]==0);
     byte("injection_correction_raw",b,11,1.0);byte("lambda_correction_raw",b,12,1.0);
     byte("hot_idle_raw",a,16,1.0);byte("idle_correction_raw",b,19,1.0);
     byte("learn_count_raw",b,31,1.0);byte("dtc_indirect_raw",b,16,1.0);

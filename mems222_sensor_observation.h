@@ -13,7 +13,6 @@ struct Sample {
 inline Sample sample(const Mems16Na::SessionEvidence &s,const mems_data *complete=nullptr){
     using namespace Mems16Na;
     Sample r;
-    const bool na=s.identifiedProfile()!=nullptr;
     const auto a=Mems217::frame80(s);
     if(s.partialPair())complete=nullptr;
     // Each observation depends only on the received bytes it actually uses.
@@ -36,7 +35,7 @@ inline Sample sample(const Mems16Na::SessionEvidence &s,const mems_data *complet
     // Ordinary binary states do not require a catalogue.
     if(haveSwitch){
         const unsigned sw=Mems217::present(a,10)?a.bytes[10]:complete->idle_switch;
-        r.switchValid=sw<=1||(na&&(sw&(sw-1u))==0);
+        r.switchValid=Mems217::ordinaryIdleSwitchKnown(s,sw);
         r.idle=sw==0;
     }
     const unsigned dtc0=Mems217::present(a,13)?a.bytes[13]:complete?complete->dtc0:0;

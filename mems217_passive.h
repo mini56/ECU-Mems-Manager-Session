@@ -33,6 +33,11 @@ inline bool passiveProfile(const Mems16Na::SessionEvidence &s){return s.identifi
 inline bool ordinaryLoopKnown(const Mems16Na::SessionEvidence &s,unsigned raw){
     return raw<=1 || (s.identifiedProfile() && raw<=255);
 }
+// The existing NA observer accepts a single masked bit as well as a
+// normalized ordinary 0/1 input. Share that rule with partial-frame consumers.
+inline bool ordinaryIdleSwitchKnown(const Mems16Na::SessionEvidence &s,unsigned raw){
+    return raw<=1u||(s.identifiedProfile()&&raw<=255u&&(raw&(raw-1u))==0);
+}
 struct Observation {
     bool valid=false, lambdaValid=false, coolantValid=false, lambdaFault=false, lambdaObserved=false, coolantFault=false, coolantObserved=false, closedLoop=false;
     bool coolantFaultQualified=false, lambdaStateQualified=false;
