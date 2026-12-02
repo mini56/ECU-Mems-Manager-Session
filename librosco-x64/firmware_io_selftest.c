@@ -61,13 +61,17 @@ int main(void)
     wchar_t directory[MAX_PATH],path[MAX_PATH];
     DWORD n=GetTempPathW(MAX_PATH,directory);
     if(n&&n<MAX_PATH&&GetTempFileNameW(directory,L"mfw",0,path)){
-        FILE* fp=_wfopen(path,L"wb");CHECK(fp!=NULL);
+        FILE* fp=NULL;CHECK(_wfopen_s(&fp,path,L"wb")==0&&fp!=NULL);
         if(fp){CHECK(fwrite(abc,1,3,fp)==3);CHECK(fclose(fp)==0);}
         uint8_t buffer[4]={0xAA,0xAA,0xAA,0xAA};size_t len=999;
         CHECK(mems_manager_firmware_read_file(path,NULL,0,&len)&&len==3);
         len=999;CHECK(!mems_manager_firmware_read_file(path,buffer,2,&len)&&len==999&&buffer[0]==0xAA);
         CHECK(mems_manager_firmware_read_file(path,buffer,sizeof(buffer),&len)&&len==3&&!memcmp(buffer,abc,3)&&buffer[3]==0xAA);
         CHECK(DeleteFileW(path));
+        memset(buffer,0xAA,sizeof(buffer));len=999;
+        CHECK(!mems_manager_firmware_read_file(path,buffer,sizeof(buffer),&len)&&len==999&&
+            buffer[0]==0xAA&&buffer[1]==0xAA&&buffer[2]==0xAA&&buffer[3]==0xAA);
+        CHECK(!mems_manager_firmware_read_file(path,NULL,0,&len)&&len==999);
     }else CHECK(false);
     printf("FIRMWARE_IO %u/%u\n",checks-failures,checks);
     return failures?1:0;

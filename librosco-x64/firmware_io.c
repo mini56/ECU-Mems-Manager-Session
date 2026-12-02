@@ -6,10 +6,9 @@
 
 bool mems_manager_firmware_read_file(const wchar_t* path,uint8_t* out,size_t capacity,size_t* length)
 {
-    FILE* fp;long end;size_t n=0;uint8_t* temporary=NULL;bool ok=false;
+    FILE* fp=NULL;long end;size_t n=0;uint8_t* temporary=NULL;bool ok=false;
     if(!path||!*path||!length||(!out&&capacity))return false;
-    fp=_wfopen(path,L"rb");
-    if(!fp)return false;
+    if(_wfopen_s(&fp,path,L"rb")!=0||!fp)return false;
     if(fseek(fp,0,SEEK_END)!=0||(end=ftell(fp))<0||
        (uint64_t)end>MEMS_FW_MAX_FILE_BYTES||fseek(fp,0,SEEK_SET)!=0)goto done;
     n=(size_t)end;
