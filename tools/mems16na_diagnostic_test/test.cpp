@@ -435,15 +435,19 @@ int main(int argc,char **argv) {
         auto rawHistorical=b19;rawHistorical[11]=129;rawHistorical[12]=103;
         historical.setExtended80(a19);historical.setExtended7d(rawHistorical);
         summary.updateData(&d,&historical);
-        CHECK(value(2971701,2)==QStringLiteral("129"));
-        CHECK(value(2971701,3).contains(QStringLiteral("1"))&&value(2971701,3).contains(I18n::text(2973901)));
+        // The permanent reference title is 29029 (showNaDocumentation stores
+        // it in UserRole+32). The older ordinary title 2971701 is not the
+        // displayed row identifier; retain the exact raw and historical values.
+        CHECK(find(29029)&&!find(2971701));
+        CHECK(value(29029,2)==QStringLiteral("129"));
+        CHECK(value(29029,3)==QStringLiteral("1 ")+I18n::text(2973901));
         CHECK(value(6637,2)==QStringLiteral("103"));
-        CHECK(value(6637,3).contains(QStringLiteral("3"))&&value(6637,3).contains(I18n::text(2973901)));
+        CHECK(value(6637,3)==QStringLiteral("3 ")+I18n::text(2973901));
         CHECK(!value(6637,3).contains(QStringLiteral("%")));
         historical.discardPair();summary.updateData(&d,&historical);
-        CHECK(value(2971701,2)==QString::number(d.long_term_fuel_trim));
-        CHECK(value(2971701,3).contains(I18n::text(2973901)));
-        CHECK(!value(2971701,3).contains(QStringLiteral("µs")));
+        CHECK(value(29029,2)==QString::number(d.long_term_fuel_trim));
+        CHECK(value(29029,3)==QString::number(int(d.long_term_fuel_trim)-128)+QStringLiteral(" ")+I18n::text(2973901));
+        CHECK(!value(29029,3).contains(QStringLiteral("µs")));
         auto lost19=extended;lost19.discardPair();
         summary.updateData(&d,&lost19);
         CHECK(value(6630,2)==QString::number(d.dtc2));
@@ -504,7 +508,15 @@ int main(int argc,char **argv) {
                 CHECK(value(6631,3)==QString::number(d.lambda_voltage*5)+QStringLiteral(" mV"));
                 CHECK(value(6644,2)==QString::number(d.idle_speed_offset));
                 CHECK(value(6644,3)==QString::number((int(d.idle_speed_offset)-128)*25)+QStringLiteral(" RPM"));
-                CHECK(value(6657,3)==QStringLiteral("--"));
+                // The complete DLL sample contains DTC0 even without a trace.
+                // A known profile qualifies zero; a real positive bit must
+                // also survive the fallback, while an offline view is empty.
+                CHECK(value(6657,2)==QString::number(d.dtc0));
+                CHECK(value(6657,3)==I18n::text(29003));
+                auto receivedFault=d;receivedFault.dtc0=1;
+                summary.updateData(&receivedFault,&missing);
+                CHECK(value(6657,2)==QStringLiteral("1"));
+                CHECK(value(6657,3)==I18n::text(29006));
                 summary.updateData(&d);CHECK(value(6603,2)==QStringLiteral("900"));
                 summary.showNaDocumentation();CHECK(checkOffline());
             }
