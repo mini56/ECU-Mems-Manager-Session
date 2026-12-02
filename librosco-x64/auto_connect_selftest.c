@@ -129,7 +129,7 @@ static void close3(mems_manager_mems3_session *s){CHECK(s!=NULL);--g.live;++g.cl
 static bool cancel(void *user){
     (void)user;
     if(g.cancel_enumeration_at&&g.enumeration_calls>=g.cancel_enumeration_at&&!g.enumeration_cancel_seen){g.enumeration_cancel_seen=true;return true;}
-    if(g.pulse_native&&g.n&&!g.pulse_observed){g.pulse_observed=true;return true;}
+    if(g.pulse_native&&g.n>=2&&!g.pulse_observed){g.pulse_observed=true;return true;}
     return g.cancel_after&&g.n>=g.cancel_after;
 }
 #define mems_manager_list_serial_adapters fake_list
