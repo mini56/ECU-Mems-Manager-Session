@@ -6,14 +6,20 @@ static struct {
     uint8_t mode, commands[2];
     unsigned locks, unlocks, queries, calls;
     ULONGLONG clock, cancel_at;
-    bool cancel_after_start;
+    bool cancel_after_start,pulse_cancel,pulse_seen;
     mems_diagnostic_result query_status;
 } g;
 static unsigned checks,failures;
 #define CHECK(x) do{++checks;if(!(x)){++failures;if(failures<15)fprintf(stderr,"FAIL %d: %s\n",__LINE__,#x);}}while(0)
 static bool fake_lock(mems_info* p){(void)p;if(!g.lock_ok)return false;++g.locks;return true;}
 static void fake_unlock(mems_info* p){(void)p;++g.unlocks;}
-static bool fake_cancel(void* p){(void)p;return (g.cancel_after_start&&g.calls>0)||(g.cancel_at&&g.clock>=g.cancel_at);}
+static bool fake_cancel(void* p){
+    (void)p;
+    const bool stop=(g.cancel_after_start&&g.calls>0)||(g.cancel_at&&g.clock>=g.cancel_at);
+    if(!g.pulse_cancel)return stop;
+    if(stop&&!g.pulse_seen){g.pulse_seen=true;return true;}
+    return false;
+}
 static mems_diagnostic_result fake_f0(mems_info* p,bool echo,uint8_t* m,mems_diagnostic_cancel_fn c,void* user)
 {
     CHECK(p&&g.locks==g.unlocks+1&&echo==g.echo);++g.queries;
@@ -68,6 +74,18 @@ int main(void)
     for(unsigned at=1;at<=1000;++at){reset();g.cancel_at=at;CHECK(mems_manager_rosco_timed_actuator(&info,false,false,on[0],1000,&out,fake_cancel,NULL)==MEMS_DIAG_CANCELLED);CHECK(g.calls==2&&g.clock>=at&&g.clock<at+10);}
     reset();g.cancel_after_start=true;CHECK(mems_manager_rosco_timed_actuator(&info,false,false,on[0],1000,&out,fake_cancel,NULL)==MEMS_DIAG_CANCELLED);CHECK(g.calls==2&&g.clock==0);
     reset();g.cancel_after_start=true;g.stop_ok=false;CHECK(mems_manager_rosco_timed_actuator(&info,false,false,on[0],1000,&out,fake_cancel,NULL)==MEMS_DIAG_RESTORE_FAILED);CHECK(g.calls==2);
+    for(unsigned transport=0;transport<3u;++transport)
+    for(unsigned i=0;i<sizeof(on);++i)
+    for(unsigned failure=0;failure<2u;++failure)
+    for(unsigned delay=0;delay<3u;++delay){
+        reset();g.kline=transport!=0;g.echo=transport==2;g.pulse_cancel=true;
+        g.cancel_after_start=delay==0;g.cancel_at=delay==1?50u:delay==2?100u:0;
+        g.stop_ok=!failure;
+        CHECK(mems_manager_rosco_timed_actuator(&info,g.kline,g.echo,on[i],100,&out,fake_cancel,NULL)==
+            (failure?MEMS_DIAG_RESTORE_FAILED:MEMS_DIAG_CANCELLED));
+        CHECK(g.pulse_seen&&g.calls==2&&g.commands[0]==on[i]&&g.commands[1]==off[i]&&g.clock==delay*50u);
+        CHECK(out.start_received&&out.stop_attempted&&out.stop_received==!failure&&g.locks==g.unlocks);
+    }
     reset();g.query_status=MEMS_DIAG_RESTORE_FAILED;CHECK(mems_manager_rosco_timed_actuator(&info,false,false,on[0],1,&out,NULL,NULL)==MEMS_DIAG_RESTORE_FAILED);CHECK(!g.calls);
     reset();g.lock_ok=false;CHECK(mems_manager_rosco_timed_actuator(&info,false,false,on[0],1,&out,NULL,NULL)==MEMS_DIAG_IO_FAILED);CHECK(!g.calls&&!g.queries);
     reset();CHECK(mems_manager_rosco_timed_actuator(&info,false,true,on[0],1,&out,NULL,NULL)==MEMS_DIAG_INVALID);CHECK(mems_manager_rosco_timed_actuator(&info,false,false,on[0],1001,&out,NULL,NULL)==MEMS_DIAG_INVALID);CHECK(mems_manager_rosco_timed_actuator(&info,false,false,on[0],0,&out,NULL,NULL)==MEMS_DIAG_INVALID);CHECK(!g.calls&&!g.queries);

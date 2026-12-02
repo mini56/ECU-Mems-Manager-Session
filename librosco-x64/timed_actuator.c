@@ -46,13 +46,16 @@ mems_diagnostic_result mems_manager_rosco_timed_actuator(
     if(actuator(info,kline,local_echo,on_command,&reply)){
         result.start_received=1u;result.start_reply=reply;
         const ULONGLONG began=GetTickCount64();
-        while(!stopped(cancel,user)){
+        status=MEMS_DIAG_OK;
+        for(;;){
+            /* Remember cancellation once observed. A pulse from the caller
+             * must not disappear during the mandatory OFF exchange. */
+            if(stopped(cancel,user)){status=MEMS_DIAG_CANCELLED;break;}
             const ULONGLONG elapsed=GetTickCount64()-began;
             if(elapsed>=duration_ms)break;
             const DWORD left=(DWORD)(duration_ms-elapsed);
             Sleep(left<10u?left:10u);
         }
-        status=MEMS_DIAG_OK;
     }else status=MEMS_DIAG_IO_FAILED;
     /* A failed start response may mean the ECU has already activated it.
      * Always request the matched OFF, even on cancellation or I/O failure. */

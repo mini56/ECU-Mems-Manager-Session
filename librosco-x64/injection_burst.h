@@ -30,6 +30,8 @@ ROSCO_API mems_diagnostic_result mems_manager_injection_acquire_burst(
  * when rpm_present=false. Publishes completed samples even on later errors,
  * with written=0 if none. The result remains the transport/restore status.
  * RESTORE_FAILED requires discarding the session, not the acquired evidence.
+ * rpm_present also reports a coherent RPM preflight if acquisition stops
+ * before Mode 4 and written is zero; the evidence-tail API exposes its value.
  * Same bounded Mode 4 window and qualified addresses. Outputs nonoverlap. */
 ROSCO_API mems_diagnostic_result mems_manager_injection_acquire_burst_ex(
     mems_info* info,bool kline,bool local_echo,const mems_injection_profile* profile,

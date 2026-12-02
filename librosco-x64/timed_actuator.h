@@ -10,7 +10,9 @@ extern "C" {
  * duration_ms: 1..1000; the wait is bounded, excluding serial I/O latency.
  * A successful exchange is not proof of mechanical movement. If OFF is not
  * confirmed by a completed exchange, discard the session (RESTORE_FAILED).
- * Cancellation never suppresses OFF after a start attempt. Callback must not
+ * Cancellation is retained once observed during the timed wait, even if
+ * the callback later returns false. It never suppresses OFF after a start
+ * attempt; restoration failure takes precedence. Callback must not
  * reenter the session. Reply bytes are returned only when received. */
 typedef struct mems_timed_actuator_result {
     uint8_t start_attempted, start_received, stop_attempted, stop_received;

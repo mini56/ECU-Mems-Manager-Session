@@ -144,7 +144,10 @@ static mems_diagnostic_result acquire_burst_impl(
         if(rpm_present)*rpm_present=rpm_known;
     }
 done:
-    if(tail&&rpm_present)*rpm_present=rpm_known;
+    /* A valid RPM preflight remains evidence even when cancellation or
+     * timeout configuration prevents entering Mode 4. Both extended
+     * interfaces expose the independent presence, not a fabricated zero. */
+    if(rpm_present)*rpm_present=rpm_known;
     mems_unlock(info);
     free(batch);
     return r;

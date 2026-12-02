@@ -5,18 +5,18 @@ static unsigned checks,failures;
 #define CHECK(x) do{++checks;if(!(x)){++failures;if(failures<15)fprintf(stderr,"FAIL %d: %s\n",__LINE__,#x);}}while(0)
 static struct {
     ULONGLONG clock;
-    bool echo,kline,pending,fail_restore,fail_timeouts,frames_ok;
+    bool echo,kline,pending,fail_restore,fail_timeouts,frames_ok,fail_get,cancel_after_frame,frame_received;
     uint8_t mode,block,wire[16],len80,len7d;
     unsigned n,pos,writes,reads,locks,unlocks,sets,base_reads,source_reads,state_reads,entries,exits;
     unsigned fail_at,cancel_at;
     uint16_t rpm,base,source,state;
     mems_injection_profile profile;
 } g;
-static bool fake_cancel(void* user){(void)user;return g.cancel_at&&g.writes>=g.cancel_at;}
+static bool fake_cancel(void* user){(void)user;return (g.cancel_after_frame&&g.frame_received)||(g.cancel_at&&g.writes>=g.cancel_at);}
 static bool fake_lock(mems_info* i){CHECK(i);++g.locks;return true;}
 static void fake_unlock(mems_info* i){CHECK(i&&g.locks==g.unlocks+1);++g.unlocks;}
 static bool fake_connected(mems_info* i){return i&&i->sd!=NULL;}
-static BOOL fake_get(HANDLE h,COMMTIMEOUTS* t){(void)h;memset(t,0,sizeof(*t));t->ReadIntervalTimeout=99;return 1;}
+static BOOL fake_get(HANDLE h,COMMTIMEOUTS* t){(void)h;memset(t,0,sizeof(*t));t->ReadIntervalTimeout=99;return !g.fail_get;}
 static BOOL fake_set(HANDLE h,COMMTIMEOUTS* t){(void)h;++g.sets;return t->ReadIntervalTimeout!=99||!g.fail_timeouts;}
 static BOOL fake_purge(HANDLE h,DWORD flags){(void)h;(void)flags;g.n=g.pos=0;return 1;}
 static ULONGLONG fake_clock(void){return g.clock;}
@@ -50,7 +50,7 @@ static BOOL fake_read(HANDLE h,void* out,DWORD n,DWORD* got,void* ov){
     return 1;
 }
 static mems_diagnostic_result fake_f0(mems_info* i,bool e,uint8_t* m,mems_diagnostic_cancel_fn c,void* u){CHECK(i&&e==g.echo&&g.locks==1);if(c&&c(u))return MEMS_DIAG_CANCELLED;*m=g.mode;return MEMS_DIAG_OK;}
-static bool fake_frame(mems_info* i,bool k,bool e,uint8_t command,uint8_t* f,size_t cap,size_t* n){CHECK(i&&k==g.kline&&e==g.echo&&g.mode==0x50u&&g.locks==1&&command==0x80&&cap==255);if(!g.frames_ok)return false;memset(f,0,cap);f[0]=g.len80;f[1]=(uint8_t)(g.rpm>>8);f[2]=(uint8_t)g.rpm;*n=g.len80;return true;}
+static bool fake_frame(mems_info* i,bool k,bool e,uint8_t command,uint8_t* f,size_t cap,size_t* n){CHECK(i&&k==g.kline&&e==g.echo&&g.mode==0x50u&&g.locks==1&&command==0x80&&cap==255);if(!g.frames_ok)return false;memset(f,0,cap);f[0]=g.len80;f[1]=(uint8_t)(g.rpm>>8);f[2]=(uint8_t)g.rpm;*n=g.len80;g.frame_received=true;return true;}
 #define mems_lock fake_lock
 #define mems_unlock fake_unlock
 #define mems_is_connected fake_connected
@@ -162,6 +162,22 @@ int main(void){
         reset(MEMS_INJ_DIRECT,true,echo!=0);g.cancel_at=8;
         CHECK(mems_manager_injection_acquire_burst_evidence(&info,true,g.echo,&g.profile,out,2,&n,&present,&tail,fake_cancel,NULL)==MEMS_DIAG_CANCELLED);
         CHECK(n==1&&present&&!tail.present&&out[0].sample.base_raw==g.base&&g.base_reads==1&&g.mode==0x50);
+    }
+    for(unsigned transport=0;transport<3u;++transport)
+    for(unsigned len=1;len<=3u;++len)
+    for(unsigned fault=0;fault<2u;++fault)
+    for(unsigned evidence=0;evidence<2u;++evidence){
+        reset(MEMS_INJ_DIRECT,transport!=0,transport==2);
+        g.len80=(uint8_t)len;g.rpm=0;
+        g.fail_get=fault==0;g.cancel_after_frame=fault==1;
+        bool present=true;mems_injection_evidence tail;
+        memcpy(out,old,sizeof(out));n=999;
+        const mems_diagnostic_result status=evidence?
+            mems_manager_injection_acquire_burst_evidence(&info,g.kline,g.echo,&g.profile,out,1,&n,&present,&tail,fake_cancel,NULL):
+            mems_manager_injection_acquire_burst_ex(&info,g.kline,g.echo,&g.profile,out,1,&n,&present,fake_cancel,NULL);
+        CHECK(status==(fault?MEMS_DIAG_CANCELLED:MEMS_DIAG_IO_FAILED));
+        CHECK(n==0&&present==(len>=3)&&!g.writes&&!g.sets&&g.locks==g.unlocks&&!memcmp(out,old,sizeof(out)));
+        if(evidence)CHECK(tail.present==(len>=3?MEMS_INJ_EVIDENCE_RPM:0)&&tail.sample.rpm_before==0);
     }
     printf("INJECTION_BURST %u/%u\n",checks-failures,checks);return failures?1:0;
 }
