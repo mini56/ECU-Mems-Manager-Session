@@ -1,7 +1,7 @@
 # SESSION 327 : correction SAVE81 sur les deux transports, regression ciblee.
-# SESSION 327 : executable x64 et traductions completes, sans Setup ni publication.
-name: SESSION 327 - EXE et traductions
-run-name: SESSION 327 - EXE x64, traductions et tests - ${{ github.sha }}
+# SESSION 327 : EXE x64 seul; controle des traductions existantes; aucun Setup ni publication.
+name: SESSION 327 - EXE x64 seul
+run-name: SESSION 327 - EXE x64 seul et tests - ${{ github.sha }}
 on:
   workflow_dispatch:
   push:
