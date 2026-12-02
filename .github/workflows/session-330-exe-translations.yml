@@ -189,7 +189,7 @@ jobs:
       BASE_ARCHIVE_NAME: 'ECU-MEMS-Manager-x64-BUILD117-CLEAN-V2.tar.gz'
       BASE_ARCHIVE_SHA256: '4f187bae49bfc134329b53eb4e455c2d125403fe510f2da08a8272b2dcb3cd3b'
       ORT_GENAI_VERSION: '0.14.0'
-      ORT_GENAI_WIN_X64_SHA256: '8a303e52dc7be8fb2a5333039af451a25ac59774102d7fd09ef673adc85c5ebf'
+      ORT_GENAI_WIN_X64_SHA256: '8a303e52dc7be8fb2a5332939af451a25ac59774102d7fd09ef673adc85c5ebf'
     steps:
       - uses: actions/checkout@v4
       - name: Installer Python
