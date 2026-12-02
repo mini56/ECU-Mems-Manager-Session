@@ -623,7 +623,7 @@ bool mems_manager_mems2j_read_cycle(
 {
     if(s&&s->in_callback)return false;
     uint8_t ids[7];
-    unsigned int good=0;
+    unsigned int good=0,positive_count=0;
     bool cycle_cancelled=false;
     size_t i;
     if (success_count) *success_count=0;
@@ -645,12 +645,27 @@ bool mems_manager_mems2j_read_cycle(
         if(is_cancelled(s)){
             cycle_cancelled=true;set_result(s,MEMS_MANAGER_2J_CANCELLED,0,0);break;
         }
+        const uint64_t before=s->timing.sequence;
         ok=read_id(s,ids[i],raw,sizeof(raw),&n,400u);
         if (!ok && s->last_result==MEMS_MANAGER_2J_CANCELLED)cycle_cancelled=true;
         if (ok) ++good;
+        /* A complete terminal positive reply can survive a stopped call.
+         * Deliver that exact exchange's raw evidence before it is replaced
+         * by the next request. Never promote the overall call result. */
+        const mems_manager_framed_reply* r=&s->last_reply;
+        const uint8_t service=0x21u;
+        bool positive=ok;
+        if(!ok&&s->timing.sequence!=before&&r->sequence==s->timing.sequence&&
+           (s->timing.flags&MEMS_EXCHANGE_POSITIVE)&&r->terminal&&
+           r->requested_service==service&&r->length<=sizeof(raw)&&
+           (service==0x21u?(r->length>=2u&&r->bytes[0]==0x61u&&r->bytes[1]==ids[i]):
+                            (r->length>=1u&&r->bytes[0]==0x58u))){
+            n=r->length;memcpy(raw,r->bytes,n);positive=true;
+        }
+        if(positive)++positive_count;
         if (on_result) {
             s->in_callback=true;
-            on_result(user,ids[i],ok,ok?raw:NULL,ok?n:0);
+            on_result(user,ids[i],positive,positive?raw:NULL,positive?n:0);
             s->in_callback=false;
         }
         if (cycle_cancelled || is_cancelled(s)) {
@@ -659,7 +674,7 @@ bool mems_manager_mems2j_read_cycle(
         }
         if(!s->ready)break;
     }
-    if (success_count) *success_count=good;
+    if (success_count) *success_count=positive_count;
     return good>0 && s->ready && !cycle_cancelled;
 }
 void mems_manager_mems2j_close(mems_manager_mems2j_session *s)

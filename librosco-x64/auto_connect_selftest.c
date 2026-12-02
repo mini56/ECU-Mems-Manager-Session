@@ -102,7 +102,7 @@ static bool fake19_cmd(mems_info *i,uint8_t cmd,bool echo,uint8_t *reply){
     (void)i;(void)reply;CHECK(echo&&cmd==MEMS_Heartbeat);return true;
 }
 static uint64_t fake_exchange_sequence;
-static bool native_abort_after_reply,native_stale_reply,native_wrong_reply;
+static bool native_abort_after_reply,native_stale_reply,native_wrong_reply,native_negative_after_reply;
 static uint8_t native_cached_raw[255],native_cached_service;
 static size_t native_cached_length;
 static bool fake_measure(uint8_t id,uint8_t *raw,size_t cap,size_t *n,mems_codec_measurements *m){
@@ -156,6 +156,9 @@ static bool fake_reply(mems_manager_framed_reply* out){
         memcpy(out->bytes,native_cached_raw,native_cached_length);
         if(native_stale_reply)--out->sequence;
         if(native_wrong_reply)out->bytes[0]^=1;
+        if(native_negative_after_reply){
+            out->length=3;out->bytes[0]=0x7F;out->bytes[1]=out->requested_service;out->bytes[2]=0x31;
+        }
         return true;
     }
     out->length=fail_read?3:4;
@@ -555,7 +558,10 @@ int main(void){
             CHECK(!mems_manager_auto_read_measurement(s,9,raw,sizeof(raw),&n,NULL)&&!mems_manager_auto_get_last_raw_reply(s,&cached));
             native_stale_reply=false;native_wrong_reply=true;
             CHECK(!mems_manager_auto_read_measurement(s,9,raw,sizeof(raw),&n,NULL)&&!mems_manager_auto_get_last_raw_reply(s,&cached));
-            native_wrong_reply=false;native_abort_after_reply=false;active=NULL;
+            native_wrong_reply=false;native_negative_after_reply=true;
+            CHECK(!mems_manager_auto_read_measurement(s,9,raw,sizeof(raw),&n,NULL)&&!mems_manager_auto_get_last_raw_reply(s,&cached));
+            CHECK(mems_manager_auto_get_read_observation(s,0x21,9,&observation)&&observation.negative==2&&observation.negative_code==0x31&&observation.last_status==MEMS_MANAGER_TRANSPORT_NATIVE_FAILURE);
+            native_negative_after_reply=false;native_abort_after_reply=false;active=NULL;
             mems_manager_disconnect_auto(s);s=NULL;
         }
     }

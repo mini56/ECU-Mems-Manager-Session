@@ -582,6 +582,24 @@ int main(void)
         mems_manager_mems2j_close(s);s=NULL;
     }
 
+    /* A cycle must deliver the same terminal raw evidence as a direct read,
+     * but must not claim a successful cycle after cancellation or all timeouts. */
+    for(unsigned stop=0;stop<2u;++stop)for(unsigned negative=0;negative<2u;++negative){
+        reset_fake();
+        CHECK(mems_manager_mems2j_connect("COM99",&s,fake_cancel,NULL,NULL,&result));
+        g.negative_rpm=negative!=0;
+        g.cancel_on_complete_read=stop==0;g.expire_on_complete_read=stop==1;
+        const unsigned prior_writes=g.total_writes;
+        success=999;
+        CHECK(!mems_manager_mems2j_read_cycle(s,collect_cycle,s,&success));
+        CHECK(g.callback_results==(stop?7u:1u));
+        CHECK(success==g.callback_positive);
+        CHECK(g.callback_positive==(stop?7u-negative:1u-negative));
+        CHECK(g.total_writes-prior_writes==(stop?7u:1u));
+        CHECK(mems_manager_mems2j_last_transaction(s,&result,&neg,NULL)&&result==(stop?MEMS_MANAGER_2J_TIMEOUT:MEMS_MANAGER_2J_CANCELLED));
+        mems_manager_mems2j_close(s);s=NULL;
+    }
+
     /* Failed initial purge must preserve concurrent cancellation. */
     reset_fake();g.fail_purge=true;g.cancel_on_purge=true;
     CHECK(!mems_manager_mems2j_connect("COM99",&s,fake_cancel,NULL,NULL,&result));

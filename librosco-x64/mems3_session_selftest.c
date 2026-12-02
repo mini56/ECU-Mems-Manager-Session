@@ -346,7 +346,7 @@ static void collect_cycle(void* user,uint8_t id,bool ok,
     }
     g.callback_results++;
     if(ok) {
-        CHECK(bytes!=NULL && n>=2 && (id==0xff ? bytes[0]==0x58 : (bytes[0]==0x61 && bytes[1]==id)));
+        CHECK(bytes!=NULL && (id==0xff ? (n>=1 && bytes[0]==0x58) : (n>=2 && bytes[0]==0x61 && bytes[1]==id)));
         g.callback_positive++;
         if(id==0x00)g.callback_raw_only++;
     }else CHECK(n==0 && bytes==NULL);
@@ -599,6 +599,24 @@ int main(void)
         CHECK(mems_manager_mems3_get_last_reply(s,&ev)&&ev.terminal&&ev.length==(negative?3u:5u));
         CHECK(ev.bytes[0]==(negative?0x7Fu:0x58u)&&ev.wire_result==(uint32_t)result);
         if(negative)CHECK(ev.bytes[2]==0x31);
+        mems_manager_mems3_close(s);s=NULL;
+    }
+
+    /* A cycle must deliver the same terminal raw evidence as a direct read,
+     * but must not claim a successful cycle after cancellation or all timeouts. */
+    for(unsigned stop=0;stop<2u;++stop)for(unsigned negative=0;negative<2u;++negative){
+        reset_fake();
+        CHECK(mems_manager_mems3_connect("COM99",&s,fake_cancel,NULL,NULL,&result));
+        g.negative_faults=negative!=0;
+        g.cancel_on_complete_read=stop==0;g.expire_on_complete_read=stop==1;
+        const unsigned prior_writes=g.total_writes;
+        success=999;
+        CHECK(!mems_manager_mems3_read_cycle(s,collect_cycle,s,&success));
+        CHECK(g.callback_results==(stop?6u:1u));
+        CHECK(success==g.callback_positive);
+        CHECK(g.callback_positive==(stop?6u-negative:1u-negative));
+        CHECK(g.total_writes-prior_writes==(stop?6u:1u));
+        CHECK(mems_manager_mems3_last_transaction(s,&result,&neg,NULL)&&result==(stop?MEMS_MANAGER_3_TIMEOUT:MEMS_MANAGER_3_CANCELLED));
         mems_manager_mems3_close(s);s=NULL;
     }
 

@@ -96,7 +96,11 @@ ROSCO_API bool mems_manager_mems2j_keepalive(
  * + 1 rotating from 11 'extra' IDs. Calls to this function are explicit;
  * rejected sensor IDs do not blacklist a whole ECU session. The caller
  * supplies per-response callback for raw bytes (or NULL to skip results).
- * 'success_count' counts valid positive replies, including raw-only.
+ * 'success_count' counts valid positive replies, including raw-only
+ * terminal replies received before cancellation/deadline processing.
+ * Callback success describes the raw reply, not the call status. The
+ * cycle's bool still requires at least one successful read call, an open
+ * session and no cancellation. No additional read is made to recover evidence.
  */
 typedef void (*mems_manager_mems2j_cycle_fn)(
     void *user, uint8_t id, bool success,

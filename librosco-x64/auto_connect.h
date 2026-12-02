@@ -170,7 +170,8 @@ ROSCO_API bool mems_manager_auto_get_exchange_timing(const mems_manager_auto_ses
  * Attempts count accepted calls to the underlying read, not guaranteed TX.
  * Positive counts a valid raw response even when the caller's output
  * buffer is too small or publication was cancelled. A terminal native
- * negative is distinct from transport/other failures. Neither a positive
+ * negative is distinct from transport/other failures, even when the call
+ * timed out or was cancelled after receiving the negative reply. Neither a positive
  * raw payload nor a negative response proves semantic support/absence.
  * The last status describes the whole call; last_payload_length is zero
  * unless the last attempt produced a valid raw reply.

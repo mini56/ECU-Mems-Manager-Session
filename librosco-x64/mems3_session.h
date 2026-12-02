@@ -78,7 +78,10 @@ ROSCO_API bool mems_manager_mems3_keepalive(
     mems_manager_mems3_session *session);
 
 /* Fixed cycle: DTC (callback ID FF), measurements 00,06,0A,0B,21.
- * Callback success refers to a valid positive raw reply; conversion is separate. */
+ * Callback success and success_count describe valid positive raw replies,
+ * including terminal replies retained on cancellation/deadline. Conversion
+ * is separate. The cycle bool still requires at least one successful read
+ * call, an open session and no cancellation. No extra I/O for evidence. */
 typedef void (*mems_manager_mems3_cycle_fn)(
     void *user, uint8_t id, bool success,
     const uint8_t *payload, size_t payload_length);

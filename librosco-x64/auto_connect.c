@@ -470,11 +470,23 @@ static void record_read(mems_manager_auto_session *s,mems_manager_read_observati
     o->has_native_status=s->last.has_native_status;o->negative_code=s->last.negative_response_code;
     o->last_payload_length=valid_reply?(uint16_t)length:0;
     if(valid_reply)o->positive=saturating_add(o->positive,1);
-    else if(s->last.has_native_status&&
-        ((s->identity.family==MEMS_MANAGER_AUTO_2J&&s->last.native_status==MEMS_MANAGER_2J_NEGATIVE_RESPONSE)||
-         (s->identity.family==MEMS_MANAGER_AUTO_3&&s->last.native_status==MEMS_MANAGER_3_NEGATIVE_RESPONSE)))
-        o->negative=saturating_add(o->negative,1);
-    else o->other=saturating_add(o->other,1);
+    else {
+        /* Native TIMEOUT/CANCELLED can coexist with a terminal negative
+         * that was already received. Keep the actual operation status and
+         * count the negative evidence independently; pending is not final. */
+        mems_manager_framed_reply reply;
+        const bool terminal_negative=mems_manager_auto_get_framed_reply(s,&reply)&&
+            reply.terminal&&reply.length>=3u&&reply.bytes[0]==0x7Fu&&
+            reply.bytes[1]==reply.requested_service&&reply.bytes[2]!=0x78u;
+        if(terminal_negative){
+            o->negative_code=reply.bytes[2];
+            o->negative=saturating_add(o->negative,1);
+        }else if(s->last.has_native_status&&
+            ((s->identity.family==MEMS_MANAGER_AUTO_2J&&s->last.native_status==MEMS_MANAGER_2J_NEGATIVE_RESPONSE)||
+             (s->identity.family==MEMS_MANAGER_AUTO_3&&s->last.native_status==MEMS_MANAGER_3_NEGATIVE_RESPONSE)))
+            o->negative=saturating_add(o->negative,1);
+        else o->other=saturating_add(o->other,1);
+    }
 }
 bool mems_manager_auto_get_read_observation(const mems_manager_auto_session *s,
     uint8_t service,uint8_t id,mems_manager_read_observation *out)
