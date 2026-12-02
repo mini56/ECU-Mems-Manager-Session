@@ -151,5 +151,17 @@ int main(void){
         CHECK(mems_manager_injection_acquire_burst_evidence(&info,true,g.echo,&g.profile,out,1,&n,&present,&tail,NULL,NULL)==MEMS_DIAG_RESTORE_FAILED);
         CHECK(n==1&&present&&!tail.present&&out[0].sample.base_raw==g.base);
     }
+    for(unsigned echo=0;echo<2;++echo){
+        mems_injection_evidence tail;bool present=false;
+        reset(MEMS_INJ_ADDITIVE,true,echo!=0);g.cancel_at=8;
+        CHECK(mems_manager_injection_acquire_burst_evidence(&info,true,g.echo,&g.profile,out,1,&n,&present,&tail,fake_cancel,NULL)==MEMS_DIAG_CANCELLED);
+        CHECK(n==0&&present&&tail.present==(MEMS_INJ_EVIDENCE_RPM|MEMS_INJ_EVIDENCE_STATE)&&tail.sample.state_raw==g.state&&g.source_reads==0&&g.base_reads==0&&g.mode==0x50);
+        reset(MEMS_INJ_ADDITIVE,true,echo!=0);g.cancel_at=11;
+        CHECK(mems_manager_injection_acquire_burst_evidence(&info,true,g.echo,&g.profile,out,1,&n,&present,&tail,fake_cancel,NULL)==MEMS_DIAG_CANCELLED);
+        CHECK(n==0&&tail.present==(MEMS_INJ_EVIDENCE_RPM|MEMS_INJ_EVIDENCE_STATE|MEMS_INJ_EVIDENCE_SOURCE)&&tail.sample.source_raw==g.source&&g.base_reads==0&&g.mode==0x50);
+        reset(MEMS_INJ_DIRECT,true,echo!=0);g.cancel_at=8;
+        CHECK(mems_manager_injection_acquire_burst_evidence(&info,true,g.echo,&g.profile,out,2,&n,&present,&tail,fake_cancel,NULL)==MEMS_DIAG_CANCELLED);
+        CHECK(n==1&&present&&!tail.present&&out[0].sample.base_raw==g.base&&g.base_reads==1&&g.mode==0x50);
+    }
     printf("INJECTION_BURST %u/%u\n",checks-failures,checks);return failures?1:0;
 }

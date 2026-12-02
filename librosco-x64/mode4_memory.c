@@ -54,8 +54,9 @@ static mems_diagnostic_result read_ram_impl(mems_info* info,bool local_echo,
                     if(r!=MEMS_DIAG_OK)break;
                     block=wanted;selected=true;
                 }
-                r=exchange(&t,(uint8_t)((req->address&255u)>>1),raw,2,false,true);
-                if(r==MEMS_DIAG_OK){
+                bool received=false;
+                r=exchange_word(&t,(uint8_t)((req->address&255u)>>1),raw,&received);
+                if(received){
                     const uint16_t word=(uint16_t)(raw[0]|((uint16_t)raw[1]<<8));
                     output[completed++]=req->width==2u?word:(uint16_t)((word>>((req->address&1u)*8u))&255u);
                 }
@@ -139,8 +140,9 @@ static mems_diagnostic_result read_rom_impl(mems_info* info,bool local_echo,
                     if(r!=MEMS_DIAG_OK)break;
                     block=wanted;selected=true;
                 }
-                r=exchange(&t,(uint8_t)((current&0xFFu)>>1),raw,2,false,true);
-                if(r!=MEMS_DIAG_OK)break;
+                bool received=false;
+                r=exchange_word(&t,(uint8_t)((current&0xFFu)>>1),raw,&received);
+                if(!received)break;
                 if(current&1u)staged[completed++]=raw[1];
                 else{
                     staged[completed++]=raw[0];

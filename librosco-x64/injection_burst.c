@@ -3,8 +3,9 @@
 #include <stdlib.h>
 
 static mems_diagnostic_result read_value(memory_transport* t,uint16_t address,bool byte,
-    bool* selected,uint8_t* block,uint16_t* value)
+    bool* selected,uint8_t* block,uint16_t* value,bool* received)
 {
+    *received=false;
     const uint8_t wanted=(uint8_t)(address>>8);
     uint8_t raw[2];
     mems_diagnostic_result r;
@@ -13,8 +14,8 @@ static mems_diagnostic_result read_value(memory_transport* t,uint16_t address,bo
         if(r!=MEMS_DIAG_OK)return r;
         *selected=true;*block=wanted;
     }
-    r=exchange(t,(uint8_t)((address&255u)>>1),raw,2,false,true);
-    if(r==MEMS_DIAG_OK){
+    r=exchange_word(t,(uint8_t)((address&255u)>>1),raw,received);
+    if(*received){
         const uint16_t word=(uint16_t)(raw[0]|((uint16_t)raw[1]<<8));
         *value=byte?(uint16_t)((word>>((address&1u)*8u))&255u):word;
     }
@@ -94,28 +95,37 @@ static mems_diagnostic_result acquire_burst_impl(
             uint8_t block=0;
             s->rpm_before=rpm;
             if(tail){memset(tail,0,sizeof(*tail));tail->sample.rpm_before=rpm;tail->present=rpm_known?MEMS_INJ_EVIDENCE_RPM:0;}
+            bool received=false;
             if(has_state){
-                r=read_value(&t,p.state_address,p.kind!=MEMS_INJ_CONDITIONAL,&selected,&block,&s->state_raw);
+                r=read_value(&t,p.state_address,p.kind!=MEMS_INJ_CONDITIONAL,&selected,&block,&s->state_raw,&received);
+                if(received){
+                    s->state_received=1u;
+                    if(tail){tail->sample=*s;tail->present|=MEMS_INJ_EVIDENCE_STATE;}
+                }
                 if(r!=MEMS_DIAG_OK)break;
-                s->state_received=1u;
-                if(tail){tail->sample=*s;tail->present|=MEMS_INJ_EVIDENCE_STATE;}
             }
             /* A documented source is raw evidence even when inactive. */
             if(has_state||scheduled){
-                r=read_value(&t,p.source_address,false,&selected,&block,&s->source_raw);
+                r=read_value(&t,p.source_address,false,&selected,&block,&s->source_raw,&received);
+                if(received){
+                    s->source_received=1u;
+                    if(tail){tail->sample=*s;tail->present|=MEMS_INJ_EVIDENCE_SOURCE;}
+                }
                 if(r!=MEMS_DIAG_OK)break;
-                s->source_received=1u;
-                if(tail){tail->sample=*s;tail->present|=MEMS_INJ_EVIDENCE_SOURCE;}
             }
-            r=read_value(&t,p.base_address,false,&selected,&block,&s->base_raw);
-            if(r!=MEMS_DIAG_OK)break;
+            r=read_value(&t,p.base_address,false,&selected,&block,&s->base_raw,&received);
+            if(!received)break;
             if(tail){tail->sample=*s;tail->present|=MEMS_INJ_EVIDENCE_BASE;}
-            if(!mems_manager_injection_calculate_sample(&p,s->base_raw,s->source_raw,s->state_raw,have_previous,previous,&s->calculated)){r=MEMS_DIAG_BAD_REPLY;break;}
+            if(!mems_manager_injection_calculate_sample(&p,s->base_raw,s->source_raw,s->state_raw,have_previous,previous,&s->calculated)){
+                if(r==MEMS_DIAG_OK)r=MEMS_DIAG_BAD_REPLY;
+                break;
+            }
             s->source_used=s->source_received&&(scheduled||s->calculated.transient_active);
             if(p.incremental&&has_state){previous=(uint8_t)s->state_raw;have_previous=true;}
-            if(!rpm_present&&cancelled(&t)){r=MEMS_DIAG_CANCELLED;break;}
+            if(!rpm_present&&(r!=MEMS_DIAG_OK||cancelled(&t))){r=MEMS_DIAG_CANCELLED;break;}
             item.tick_ms=GetTickCount64();batch[count++]=item;
             if(tail)memset(tail,0,sizeof(*tail));
+            if(r!=MEMS_DIAG_OK)break;
             if(rpm_present&&cancelled(&t)){r=MEMS_DIAG_CANCELLED;break;}
             if(count<capacity&&GetTickCount64()-start<2000u)Sleep(8u);
         }

@@ -42,7 +42,11 @@ ROSCO_API mems_diagnostic_result mems_manager_mode4_read_rom_range(mems_info* in
  * bytes), even when a later transfer or restoration fails. Only that prefix
  * is published; remaining destination is untouched. Result still reports
  * error/cancellation; RESTORE_FAILED requires discarding the session.
- * Buffers and completed must not overlap. Same qualified-address contract. */
+ * A word request already transmitted may finish receiving within its original
+ * deadline after cancellation; only a fully qualified quiet-delimited reply
+ * counts as received. No further word request starts after cancellation.
+ * Mandatory restoration remains. Buffers and completed must not overlap.
+ * Same qualified-address contract. */
 ROSCO_API mems_diagnostic_result mems_manager_mode4_read_ram_partial(
     mems_info* info,bool local_echo,const mems_mode4_read_request* requests,
     size_t count,uint16_t* values,size_t capacity,size_t* completed,

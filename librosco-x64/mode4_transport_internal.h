@@ -19,43 +19,64 @@ static bool cancelled(const memory_transport* t)
 /* Read-only Mode 4 wire exchange derived from mappedinjection_helpers.inc.
  * For transition commands, the subsequent F0 reply proves the mode, not the
  * transition reply. No other command may be sent on an unconfirmed mode. */
-static mems_diagnostic_result exchange(memory_transport* t,uint8_t command,
-    uint8_t* payload,size_t expected,bool transition,bool word)
+static mems_diagnostic_result exchange_impl(memory_transport* t,uint8_t command,
+    uint8_t* payload,size_t expected,bool transition,bool word,bool* qualified)
 {
     uint8_t bytes[8];size_t n=0,echoes=t->echo?2u:1u;
     DWORD transferred=0;
     ULONGLONG start,last;
     const DWORD limit=word?120u:900u,quiet=word?12u:30u;
+    /* Only the word evidence path may settle an already transmitted
+     * request after cancellation. No additional command is sent here.
+     * The same absolute deadline, echo and quiet checks still apply. */
+    bool stopped=false;
+    if(qualified)*qualified=false;
     if(cancelled(t))return MEMS_DIAG_CANCELLED;
     if(!PurgeComm(t->info->sd,PURGE_RXCLEAR))return MEMS_DIAG_IO_FAILED;
     if(cancelled(t))return MEMS_DIAG_CANCELLED;
     const BOOL wrote=WriteFile(t->info->sd,&command,1,&transferred,NULL);
     if(transferred==1)mems_internal_trace_bytes(t->info->sd,1,GetTickCount64(),&command,1);
-    if(cancelled(t))return MEMS_DIAG_CANCELLED;
-    if(!wrote||transferred!=1)return MEMS_DIAG_IO_FAILED;
+    stopped=cancelled(t);
+    if(stopped&&!qualified)return MEMS_DIAG_CANCELLED;
+    if(!wrote||transferred!=1)return stopped?MEMS_DIAG_CANCELLED:MEMS_DIAG_IO_FAILED;
     start=last=GetTickCount64();
     for(;;){
         uint8_t byte=0;ULONGLONG now=GetTickCount64();
-        if(cancelled(t))return MEMS_DIAG_CANCELLED;
+        stopped=stopped||cancelled(t);
+        if(stopped&&!qualified)return MEMS_DIAG_CANCELLED;
         if(n && now-last>=quiet)break;
-        if(now-start>=limit)return transition&&n==0?MEMS_DIAG_OK:MEMS_DIAG_TIMEOUT;
+        if(now-start>=limit)return stopped?MEMS_DIAG_CANCELLED:
+            transition&&n==0?MEMS_DIAG_OK:MEMS_DIAG_TIMEOUT;
         transferred=0;
         const BOOL ok=ReadFile(t->info->sd,&byte,1,&transferred,NULL);
         now=GetTickCount64();
         if(transferred==1)mems_internal_trace_bytes(t->info->sd,2,now,&byte,1);
-        if(cancelled(t))return MEMS_DIAG_CANCELLED;
-        if(!ok||transferred>1)return MEMS_DIAG_IO_FAILED;
-        if(now-start>=limit)return transition&&n==0&&!transferred?MEMS_DIAG_OK:MEMS_DIAG_TIMEOUT;
+        stopped=stopped||cancelled(t);
+        if(stopped&&!qualified)return MEMS_DIAG_CANCELLED;
+        if(!ok||transferred>1)return stopped?MEMS_DIAG_CANCELLED:MEMS_DIAG_IO_FAILED;
+        if(now-start>=limit)return stopped?MEMS_DIAG_CANCELLED:
+            transition&&n==0&&!transferred?MEMS_DIAG_OK:MEMS_DIAG_TIMEOUT;
         if(transferred){
-            if(n==sizeof(bytes))return MEMS_DIAG_BAD_REPLY;
+            if(n==sizeof(bytes))return stopped?MEMS_DIAG_CANCELLED:MEMS_DIAG_BAD_REPLY;
             bytes[n++]=byte;last=now;
         }else Sleep(1);
     }
     if(transition)return MEMS_DIAG_OK;
     if(n!=echoes+expected||bytes[0]!=command||bytes[echoes-1]!=command)
-        return MEMS_DIAG_BAD_REPLY;
+        return stopped?MEMS_DIAG_CANCELLED:MEMS_DIAG_BAD_REPLY;
     if(expected)memcpy(payload,bytes+echoes,expected);
-    return MEMS_DIAG_OK;
+    if(qualified)*qualified=true;
+    return stopped?MEMS_DIAG_CANCELLED:MEMS_DIAG_OK;
+}
+static mems_diagnostic_result exchange(memory_transport* t,uint8_t command,
+    uint8_t* payload,size_t expected,bool transition,bool word)
+{
+    return exchange_impl(t,command,payload,expected,transition,word,NULL);
+}
+static mems_diagnostic_result exchange_word(memory_transport* t,uint8_t command,
+    uint8_t raw[2],bool* qualified)
+{
+    return exchange_impl(t,command,raw,2,false,true,qualified);
 }
 
 /* DC is a two-byte stateful operation. Once DC is accepted, the next

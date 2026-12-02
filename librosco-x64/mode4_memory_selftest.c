@@ -166,5 +166,19 @@ int main(void){
         CHECK(mems_manager_mode4_read_ram_partial(&info,g.echo,req,1,values,300,&completed,NULL,NULL)==MEMS_DIAG_RESTORE_FAILED);
         CHECK(completed==1&&values[0]==sample(0,0));
     }
+    for(unsigned echo=0;echo<2;++echo){
+        mems_mode4_read_request req[2]={{0x100u,2},{0x102u,2}};
+        size_t completed=999;
+        reset(echo!=0);g.cancel_at=8;out[0]=out[1]=0xDEAD;
+        CHECK(mems_manager_mode4_read_ram_partial(&info,g.echo,req,2,out,2,&completed,fake_cancel,NULL)==MEMS_DIAG_CANCELLED);
+        CHECK(completed==1&&out[0]==sample(1,0)&&out[1]==0xDEAD&&g.mode==0x50&&g.tx[8]==0xF0);
+        reset(echo!=0);g.cancel_at=8;g.bad_reply_at=8;completed=999;out[0]=0xDEAD;
+        CHECK(mems_manager_mode4_read_ram_partial(&info,g.echo,req,2,out,2,&completed,fake_cancel,NULL)==MEMS_DIAG_CANCELLED);
+        CHECK(completed==0&&out[0]==0xDEAD&&g.mode==0x50);
+        uint8_t image[4]={0xCD,0xCD,0xCD,0xCD};
+        reset(echo!=0);g.cancel_at=8;completed=999;
+        CHECK(mems_manager_mode4_read_rom_partial(&info,g.echo,0x2000,0x3000,0x2000,4,image,4,&completed,fake_cancel,NULL)==MEMS_DIAG_CANCELLED);
+        CHECK(completed==2&&image[0]==(uint8_t)sample(0x20,0)&&image[1]==0x20&&image[2]==0xCD&&g.tx[8]==0xF0&&g.mode==0x50);
+    }
     printf("MODE4_MEMORY %u/%u\n",checks-failures,checks);return failures?1:0;
 }
