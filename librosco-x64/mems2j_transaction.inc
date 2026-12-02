@@ -48,7 +48,8 @@ static bool transaction_impl(mems_manager_mems2j_session* s,
     /* A terminal negative response or a positive reply satisfying the
      * caller's contract settles this request. A capacity error after a
      * valid reply does not make the wire state uncertain. */
-    if(command[0]==0x23u&&(ok||s->last_result==MEMS_MANAGER_2J_NEGATIVE_RESPONSE))
+    if(command[0]==0x23u&&((ok&&n==(size_t)command[4]+1u)||
+        s->last_result==MEMS_MANAGER_2J_NEGATIVE_RESPONSE))
         s->rom_reply_uncertain=false;
     if(ok&&n>capacity){set_result(s,MEMS_MANAGER_2J_INVALID_ARGUMENT,0,s->last_duration);ok=false;}
     if(ok){memcpy(response,raw,n);*written=n;}

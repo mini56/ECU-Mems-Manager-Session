@@ -42,6 +42,7 @@ struct mems_manager_mems2j_session {
     mems_manager_mems2j_result last_result;
     uint8_t last_negative;
     uint32_t last_duration;
+    mems_manager_exchange_timing timing;
 };
 
 static const uint8_t g_initial[] = {0x81,0x13,0xF7,0x81,0x0C};
@@ -168,6 +169,10 @@ static bool transmit(mems_manager_mems2j_session *s,
     memcpy(s->sent, bytes, size);
     s->sent_count = size;
     BOOL wrote=WriteFile(s->port, bytes, (DWORD)size, &written, NULL);
+    if(wrote&&written==size){
+        s->timing.tx_complete_ms=GetTickCount64();
+        s->timing.flags|=MEMS_EXCHANGE_TX_COMPLETE;
+    }
     if (written && written<=size) report_io(s,1,bytes,written);
     /* Synchronous WriteFile already waits for completion within the configured timeout.
      * FlushFileBuffers on a serial port has no write timeout. */
@@ -184,6 +189,21 @@ static bool transmit(mems_manager_mems2j_session *s,
  * until enough bytes arrive to decide. Decode only length-checked frames.
  * Negative 7F SERVICE 78 (response pending) is not a failure.
  */
+static void record_matching_reply(mems_manager_mems2j_session* s,bool terminal,bool positive,uint8_t negative)
+{
+    mems_manager_exchange_timing* t=&s->timing;
+    const uint64_t now=GetTickCount64();
+    if(!(t->flags&MEMS_EXCHANGE_FIRST_MATCH)){
+        t->first_match_ms=now;t->flags|=MEMS_EXCHANGE_FIRST_MATCH;
+    }
+    if(!terminal){
+        if(t->pending_count<UINT32_MAX)++t->pending_count;
+        return;
+    }
+    t->terminal_ms=now;t->flags|=MEMS_EXCHANGE_TERMINAL|
+        (positive?MEMS_EXCHANGE_POSITIVE:MEMS_EXCHANGE_NEGATIVE);
+    t->negative_code=negative;
+}
 static bool receive_expected(mems_manager_mems2j_session *s,
                              const uint8_t *positive_prefix,
                              size_t prefix_count, uint8_t requested_service,
@@ -236,6 +256,7 @@ static bool receive_expected(mems_manager_mems2j_session *s,
                 consume(s,wire_len);
                 if (decoded_n >= prefix_count &&
                     memcmp(decoded,positive_prefix,prefix_count)==0) {
+                    record_matching_reply(s,true,true,0);
                     if (decoded_n > payload_capacity) {
                         set_result(s,MEMS_MANAGER_2J_PROTOCOL_FAILURE,0,
                                    elapsed_ms(started));
@@ -248,8 +269,10 @@ static bool receive_expected(mems_manager_mems2j_session *s,
                 }
                 if (decoded_n >= 3 && decoded[0] == 0x7F &&
                     decoded[1] == requested_service) {
-                    if (decoded[2] == 0x78)
-                        continue;
+                    if (decoded[2] == 0x78){
+                        record_matching_reply(s,false,false,0);continue;
+                    }
+                    record_matching_reply(s,true,false,decoded[2]);
                     negative_code=decoded[2];
                     received_negative=true;
                     break;
@@ -298,14 +321,21 @@ static bool exchange_frame(mems_manager_mems2j_session *s,
                            uint8_t service, DWORD timeout_ms,
                            uint8_t *payload, size_t capacity,size_t *got)
 {
-    if (!transmit(s,frame,frame_n))
-        return false;
-    /* A late 63 reply cannot be distinguished by address from a reply
-     * to a subsequent read. Mark it pending at the actual transmission
-     * boundary, before receiving; pre-transmit cancellation leaves it clear. */
-    if(service==0x23u)s->rom_reply_uncertain=true;
-    return receive_expected(s,positive,positive_n,service,
+    if(!s)return false;
+    uint64_t sequence=s->timing.sequence+1u;
+    if(!sequence)sequence=1u;
+    memset(&s->timing,0,sizeof(s->timing));
+    s->timing.sequence=sequence;s->timing.requested_service=service;
+    s->timing.start_ms=GetTickCount64();
+    bool ok=transmit(s,frame,frame_n);
+    if(ok){
+        /* Address-less 63 reply becomes uncertain only after transmission. */
+        if(service==0x23u)s->rom_reply_uncertain=true;
+        ok=receive_expected(s,positive,positive_n,service,
                             s->response_override_ms?s->response_override_ms:timeout_ms,payload,capacity,got);
+    }
+    s->timing.finish_ms=GetTickCount64();s->timing.wire_result=(uint32_t)s->last_result;
+    return ok;
 }
 static bool exchange(mems_manager_mems2j_session *s,
                      const uint8_t *service_payload,size_t payload_n,
@@ -446,6 +476,11 @@ fail:
     return false;
 }
 
+bool mems_manager_mems2j_get_exchange_timing(const mems_manager_mems2j_session* s,mems_manager_exchange_timing* out)
+{
+    if(!s||!out||s->in_callback||!s->timing.sequence)return false;
+    *out=s->timing;return true;
+}
 bool mems_manager_mems2j_is_open(const mems_manager_mems2j_session *s)
 {
     return s && s->ready && port_ok(s->port);

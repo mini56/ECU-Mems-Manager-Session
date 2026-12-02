@@ -25,6 +25,9 @@ struct mems_manager_auto_session {
     bool capture_wire,has_wire,has_wire_tick;
     uint64_t last_wire_tick;
     mems_manager_wire_timing wire;
+    uint64_t native_before;
+    bool has_exchange_timing;
+    mems_manager_exchange_timing exchange_timing;
     uint32_t probe_family;
     char probe_port[16];
     mems_manager_trace_event events[MEMS_MANAGER_TRACE_EVENTS];
@@ -233,17 +236,25 @@ static void record_status(mems_manager_auto_session *s,mems_manager_transport_st
     memset(&s->last,0,sizeof(s->last));
     s->last.family=s->identity.family;s->last.status=(uint32_t)status;s->has_last=true;
 }
+static bool native_exchange_timing(const mems_manager_auto_session *s,mems_manager_exchange_timing *out)
+{
+    return s->j2?mems_manager_mems2j_get_exchange_timing(s->j2,out):
+        s->m3?mems_manager_mems3_get_exchange_timing(s->m3,out):false;
+}
 static bool begin_operation(mems_manager_auto_session *s,bool supported,bool valid,uint32_t capability)
 {
     if(!s)return false;
     if(InterlockedCompareExchange(&s->operation_state,1,0)!=0)return false;
     s->has_wire=false;s->capture_wire=false;s->has_wire_tick=false;
+    s->has_exchange_timing=false;s->native_before=0;
     memset(&s->wire,0,sizeof(s->wire));s->last_attempted=capability;s->last_success=0;
     if(!valid||!supported||cancelled_now(s)){
         record_status(s,!valid?MEMS_MANAGER_TRANSPORT_INVALID:
             !supported?MEMS_MANAGER_TRANSPORT_UNSUPPORTED:MEMS_MANAGER_TRANSPORT_CANCELLED);
         InterlockedExchange(&s->operation_state,0);return false;
     }
+    mems_manager_exchange_timing prior;
+    if(native_exchange_timing(s,&prior))s->native_before=prior.sequence;
     s->capture_wire=true;return true;
 }
 static bool finish_operation(mems_manager_auto_session *s,bool ok,bool native,ULONGLONG start)
@@ -268,6 +279,10 @@ static bool finish_operation(mems_manager_auto_session *s,bool ok,bool native,UL
         }
         s->last.has_native_status=(uint8_t)got;
         s->last.negative_response_code=got?neg:0;
+    }
+    mems_manager_exchange_timing current;
+    if(native_exchange_timing(s,&current)&&current.sequence!=s->native_before){
+        s->exchange_timing=current;s->has_exchange_timing=true;
     }
     s->capture_wire=false;s->has_wire=true;
     s->wire.host_duration_ms=s->last.duration_ms;
@@ -302,6 +317,11 @@ bool mems_manager_get_wire_timing(const mems_manager_auto_session *s,mems_manage
     if(!s||!out||s->operation_state!=0||!s->has_wire)return false;
     mems_manager_wire_timing result=s->wire;
     result.operation_status=s->last.status;*out=result;return true;
+}
+bool mems_manager_auto_get_exchange_timing(const mems_manager_auto_session *s,mems_manager_exchange_timing *out)
+{
+    if(!s||!out||s->operation_state!=0||!s->has_exchange_timing)return false;
+    *out=s->exchange_timing;return true;
 }
 bool mems_manager_get_next_trace_event(mems_manager_auto_session *s,mems_manager_trace_event *out)
 {

@@ -39,6 +39,7 @@ typedef struct {
     bool cancel_pulse_on_keepalive;
     bool cancel_pulse_seen;
     bool pending_first;
+    bool advance_reply_clock;
     bool pending_used;
     bool negative_faults;
     bool extended_negative;
@@ -254,6 +255,7 @@ static BOOL WINAPI FakeReadFile(HANDLE h,LPVOID out,DWORD max,LPDWORD got,
     if(n>max)n=max;
     if(n>3)n=3; /* Split initial command, echo, pending, data packets. */
     if(n)memcpy(out,g.queue+g.cursor,n);
+    if(n&&g.advance_reply_clock)g.clock_ms+=3;
     g.cursor+=n;
     *got=(DWORD)n;
     return TRUE;
@@ -588,6 +590,30 @@ int main(void)
         CHECK(mems_manager_mems2j_read_measurement(s,0x09,raw,sizeof(raw),&length,NULL)&&s->rom_reply_uncertain);
     }
     mems_manager_mems2j_close(s);s=NULL;
+    {
+        mems_manager_exchange_timing a,b;
+        reset_fake();
+        CHECK(mems_manager_mems2j_connect("COM99",&s,fake_cancel,NULL,NULL,&result));
+        CHECK(mems_manager_mems2j_get_exchange_timing(s,&a)&&a.sequence);
+        g.advance_reply_clock=true;g.pending_first=true;g.pending_used=false;
+        CHECK(mems_manager_mems2j_read_faults(s,raw,sizeof(raw),&length));
+        CHECK(mems_manager_mems2j_get_exchange_timing(s,&b)&&b.sequence==a.sequence+1u&&b.requested_service==0x21u);
+        CHECK(b.flags==(MEMS_EXCHANGE_TX_COMPLETE|MEMS_EXCHANGE_FIRST_MATCH|MEMS_EXCHANGE_TERMINAL|MEMS_EXCHANGE_POSITIVE));
+        CHECK(b.pending_count==1u&&b.wire_result==MEMS_MANAGER_2J_OK&&b.negative_code==0);
+        CHECK(b.start_ms<=b.tx_complete_ms&&b.tx_complete_ms<b.first_match_ms&&b.first_match_ms<=b.terminal_ms&&b.terminal_ms<=b.finish_ms);
+        a=b;g.pending_first=false;g.negative_faults=true;
+        CHECK(!mems_manager_mems2j_read_faults(s,raw,sizeof(raw),&length));
+        CHECK(mems_manager_mems2j_get_exchange_timing(s,&b)&&b.sequence==a.sequence+1u);
+        CHECK(b.flags==(MEMS_EXCHANGE_TX_COMPLETE|MEMS_EXCHANGE_FIRST_MATCH|MEMS_EXCHANGE_TERMINAL|MEMS_EXCHANGE_NEGATIVE));
+        CHECK(!b.pending_count&&b.negative_code==0x31&&b.first_match_ms==b.terminal_ms&&b.wire_result==MEMS_MANAGER_2J_NEGATIVE_RESPONSE);
+        a=b;g.negative_faults=false;
+        CHECK(!mems_manager_mems2j_read_faults(s,NULL,sizeof(raw),&length));
+        CHECK(mems_manager_mems2j_get_exchange_timing(s,&b)&&b.sequence==a.sequence);
+        g.cancel_on_purge=true;
+        CHECK(!mems_manager_mems2j_read_faults(s,raw,sizeof(raw),&length));
+        CHECK(mems_manager_mems2j_get_exchange_timing(s,&b)&&b.sequence==a.sequence+1u&&!b.flags&&b.wire_result==MEMS_MANAGER_2J_CANCELLED);
+        mems_manager_mems2j_close(s);s=NULL;
+    }
     if(failures){
         fprintf(stderr,"MEMS2J_SESSION_SELFTEST_FAIL %d\n",failures);
         return 1;

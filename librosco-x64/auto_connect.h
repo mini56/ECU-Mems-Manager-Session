@@ -140,6 +140,10 @@ typedef struct mems_manager_wire_timing {
 } mems_manager_wire_timing;
 ROSCO_API bool mems_manager_get_wire_timing(const mems_manager_auto_session *s,
     mems_manager_wire_timing *out);
+/* Last native 2J/3 exchange belonging to the most recent generic operation.
+ * False for legacy, pre-I/O rejection, or no new native exchange. The
+ * sample reports wire result, separately from generic operation result. */
+ROSCO_API bool mems_manager_auto_get_exchange_timing(const mems_manager_auto_session *s,mems_manager_exchange_timing *out);
 #define MEMS_MANAGER_TRACE_BYTES 512u
 #define MEMS_MANAGER_TRACE_EVENTS 256u
 typedef struct mems_manager_trace_event {

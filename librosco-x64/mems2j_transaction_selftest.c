@@ -67,8 +67,23 @@ int main(void){
     for(unsigned count=0;count<=255;++count)for(unsigned end=0;end<2;++end){
         req[0]=0x23;req[1]=req[2]=req[3]=end?255:0;req[4]=(uint8_t)count;p[0]=0x63;prepare(req,5,p,1);n=999;
         bool valid=count>=1&&count<=32&&(!end||count==1);
+        if(valid)reply_size=count+1u;
         CHECK(mems_manager_mems2j_transaction(&s,req,5,p,1,500,out,sizeof(out),&n,&r)==valid);CHECK(calls==(unsigned)valid);
     }
+    /* A raw matching prefix alone is not a settled address-less reply.
+     * Preserve the raw legacy return, but block later 23 until reconnect. */
+    req[0]=0x23;req[1]=0x10;req[2]=req[3]=0;req[4]=4;p[0]=0x63;
+    for(size_t len=1;len<=6;++len){
+        s.rom_reply_uncertain=false;prepare(req,5,p,1);reply_size=len;n=999;
+        CHECK(mems_manager_mems2j_transaction(&s,req,5,p,1,500,out,sizeof(out),&n,&r)&&n==len);
+        CHECK(s.rom_reply_uncertain==(len!=5));
+        if(len!=5){
+            unsigned prior=calls;n=999;
+            CHECK(!mems_manager_mems2j_transaction(&s,req,5,p,1,500,out,sizeof(out),&n,&r));
+            CHECK(calls==prior&&r.result==MEMS_MANAGER_2J_PROTOCOL_FAILURE&&n==999);
+        }
+    }
+    s.rom_reply_uncertain=false;
     req[0]=0x21;req[1]=0x19;p[0]=0x61;p[1]=0x19;
     for(unsigned status=0;status<=9;++status)for(unsigned cap=1;cap<=8;++cap){
         prepare(req,2,p,2);injected=(mems_manager_mems2j_result)status;reply_size=5;n=999;memset(out,0xCD,sizeof(out));

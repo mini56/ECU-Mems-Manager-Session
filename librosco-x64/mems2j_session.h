@@ -13,6 +13,7 @@
  */
 #include "rosco.h"
 #include "protocol_catalogue.h"
+#include "session_timeouts.h"
 #include <stdbool.h>
 #include <stdint.h>
 #include <stddef.h>
@@ -115,6 +116,11 @@ ROSCO_API bool mems_manager_mems2j_last_transaction(
     mems_manager_mems2j_result *result,
     uint8_t *negative_response_code, uint32_t *duration_ms);
 
+/* Last actual exchange attempt, not the last API call. No exchange means
+ * no replacement of the prior sample. Wire result precedes any later
+ * caller-capacity or application-specific contract check. Owner thread;
+ * unavailable inside a callback. */
+ROSCO_API bool mems_manager_mems2j_get_exchange_timing(const mems_manager_mems2j_session* s,mems_manager_exchange_timing* out);
 ROSCO_API bool mems_manager_mems2j_is_open(
     const mems_manager_mems2j_session *session);
 ROSCO_API void mems_manager_mems2j_close(

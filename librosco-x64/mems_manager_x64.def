@@ -219,3 +219,6 @@ EXPORTS
     mems_manager_rosco_decode_catalogued_dtc @215
     mems_manager_rosco_read_frame @216
     mems_manager_auto_read_legacy_frame @217
+    mems_manager_mems2j_get_exchange_timing @218
+    mems_manager_mems3_get_exchange_timing @219
+    mems_manager_auto_get_exchange_timing @220
