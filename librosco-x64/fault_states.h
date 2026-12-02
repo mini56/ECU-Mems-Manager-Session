@@ -58,6 +58,38 @@ typedef struct mems_2j_dtc_snapshot {
  * it does not imply all fault bits are understood. No ECU I/O. */
 ROSCO_API bool mems_manager_mems2j_decode_fault_states(const uint8_t* payload,size_t length,
     bool confirmed_mpi,mems_2j_dtc_snapshot* output);
+/* Firmware-table based 2J response projection. Source: nine archived 68K
+ * BIN/ASM pairs and seven XF3 descriptions, pinned archive revision.
+ * Different from the older Mini-only decoder: 61 19 payload is exactly
+ * 28 bytes in these nine binaries (26 data bytes, excluding wire checksum).
+ * Firmware reference is independently established by caller; this API
+ * does not identify a live ECU, send commands or grant access.
+ * Unknown/absent firmware or conflicting payload length still returns raw.
+ * A short reply projects only the available prefix, with presence flags.
+ * Flag symbols and bit positions are documentary (XF3 row positions,
+ * corroborated in part by code and existing descriptions), not a physical
+ * validation of every circuit. Do not equate any set bit with a DTC.
+ * Unlabelled bits remain in raw, including flags omitted by XF3.
+ * Outputs unchanged on malformed framing or invalid arguments. */
+#define MEMS_2J_TABLE_DATA_BYTES 26u
+#define MEMS_2J_TABLE_PAYLOAD_BYTES 28u
+#define MEMS_2J_TABLE_FLAG_COUNT 39u
+typedef struct mems_2j_table_flag {
+    uint16_t ram_address;
+    uint8_t offset,mask,present,bit_set;
+    char symbol[48];
+} mems_2j_table_flag;
+typedef struct mems_2j_firmware_dtc {
+    uint32_t rom_table_row;
+    uint16_t length;
+    uint8_t layout_known,documented_flags,length_matches,flag_count;
+    uint8_t raw[MEMS_2J_DTC_MAX_BYTES],described_mask[MEMS_2J_DTC_MAX_BYTES];
+    uint16_t ram_address[MEMS_2J_TABLE_DATA_BYTES];
+    uint8_t present[MEMS_2J_TABLE_DATA_BYTES];
+    mems_2j_table_flag flags[MEMS_2J_TABLE_FLAG_COUNT];
+} mems_2j_firmware_dtc;
+ROSCO_API bool mems_manager_mems2j_decode_firmware_faults(const uint8_t* payload,size_t length,
+    const char* reference,size_t reference_length,mems_2j_firmware_dtc* out);
 #ifdef __cplusplus
 }
 #endif

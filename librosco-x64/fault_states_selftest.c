@@ -39,5 +39,50 @@ int main(void)
     }
     old=s;p[0]=0;CHECK(!mems_manager_mems2j_decode_fault_states(p,29,true,&s));CHECK(!memcmp(&old,&s,sizeof(s)));
     p[0]=0x61;CHECK(!mems_manager_mems2j_decode_fault_states(p,256,true,&s));CHECK(!mems_manager_mems2j_decode_fault_states(p,1,true,&s));CHECK(!memcmp(&old,&s,sizeof(s)));
+    {
+        static const char refs[][9]={"ADJMP002","ADJMP003","KMJ7P003","KMJ7V001","KSJ3P008","KSJ3P010","KSJBI009","KSJBP005","KSJBP007"};
+        static const uint16_t starts[][9]={
+            {0x58cu,0x588u,0x14u,0x228u,0x590u,0x36au,0x5a8u,0x509u,0x5b0u},
+            {0x594u,0x590u,0x14u,0x228u,0x598u,0x374u,0x5b0u,0x513u,0x5b8u},
+            {0x660u,0x65cu,0x14u,0x2a8u,0x664u,0x412u,0x67cu,0x5d3u,0x686u},
+            {0x668u,0x664u,0x14u,0x2b8u,0x66cu,0x422u,0x684u,0x5e0u,0x68eu},
+            {0x5b0u,0x5acu,0x14u,0x248u,0x5b4u,0x382u,0x5ccu,0x52cu,0x5d4u},
+            {0x5acu,0x5a8u,0x14u,0x240u,0x5b0u,0x382u,0x5c8u,0x52au,0x5d0u},
+            {0x5f0u,0x5ecu,0x68u,0x288u,0x5f4u,0x3c8u,0x60cu,0x56du,0x614u},
+            {0x59cu,0x598u,0x14u,0x234u,0x5a0u,0x374u,0x5b8u,0x519u,0x5c0u},
+            {0x59cu,0x598u,0x14u,0x234u,0x5a0u,0x374u,0x5b8u,0x519u,0x5c0u},
+        };
+        static const uint32_t rows[]={0x1118c6u,0x1119b8u,0x112cfeu,0x113648u,0x112194u,0x112076u,0x111c64u,0x111c1cu,0x111c7au};
+        static const unsigned sizes[]={4,4,4,4,4,2,2,1,1};
+        static const uint8_t masks[28]={[3]=1,[4]=0xFC,[5]=0xFF,[7]=1,[8]=0xFC,[9]=0xFF,[13]=0x87,[24]=2,[26]=3,[27]=3};
+        mems_2j_firmware_dtc v;
+        for(unsigned i=0;i<9;++i)for(unsigned n=2;n<=30;++n)for(unsigned bit=0;bit<8;++bit){
+            bool described=i!=4&&i!=5;
+            memset(p+2,1u<<bit,n-2);p[0]=0x61;p[1]=0x19;
+            CHECK(mems_manager_mems2j_decode_firmware_faults(p,n,refs[i],8,&v));
+            CHECK(v.layout_known&&v.rom_table_row==rows[i]&&v.documented_flags==described);
+            CHECK(v.length==n&&v.length_matches==(n==28)&&!memcmp(p,v.raw,n));
+            CHECK(v.flag_count==(described&&n<=28?39u:0u));
+            size_t pos=0;
+            for(unsigned k=0;k<9;++k)for(unsigned j=0;j<sizes[k];++j,++pos){
+                CHECK(v.ram_address[pos]==(n<=28?starts[i][k]+j:0u));
+                CHECK(v.present[pos]==(n<=28&&pos+2<n));
+            }
+            for(unsigned j=0;j<28;++j)CHECK(v.described_mask[j]==(described&&n<=28&&j<n?masks[j]:0));
+            for(unsigned j=0;j<v.flag_count;++j){
+                const mems_2j_table_flag* flag=&v.flags[j];
+                CHECK(flag->ram_address==v.ram_address[flag->offset-2]);
+                CHECK(flag->present==(flag->offset<n));
+                CHECK(flag->bit_set==(flag->offset<n&&(flag->mask&(1u<<bit))!=0));
+                CHECK(flag->symbol[0]!=0);
+            }
+        }
+        CHECK(mems_manager_mems2j_decode_firmware_faults(p,28,"adjmp003",8,&v)&&v.layout_known&&v.ram_address[0]==0x594);
+        CHECK(mems_manager_mems2j_decode_firmware_faults(p,28,"unlisted",8,&v)&&!v.layout_known&&!v.flag_count&&!memcmp(p,v.raw,28));
+        CHECK(mems_manager_mems2j_decode_firmware_faults(p,28,NULL,0,&v)&&!v.layout_known&&!memcmp(p,v.raw,28));
+        mems_2j_firmware_dtc copy;memcpy(&copy,&v,sizeof(v));
+        CHECK(!mems_manager_mems2j_decode_firmware_faults(p,28,NULL,8,&v)&&!memcmp(&copy,&v,sizeof(v)));
+        p[0]=0x62;CHECK(!mems_manager_mems2j_decode_firmware_faults(p,28,NULL,0,&v)&&!memcmp(&copy,&v,sizeof(v)));
+    }
     printf("FAULT_STATES %u/%u\n",checks-failures,checks);return failures?1:0;
 }

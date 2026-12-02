@@ -108,3 +108,121 @@ bool mems_manager_mems2j_decode_fault_states(const uint8_t* payload,size_t lengt
     }
     *output=result;return true;
 }
+
+/* Tables transcribed from the 21/19 row of the service 21 descriptor
+ * table reached by the ASM dispatch in each pinned firmware. Every row
+ * contains nine RAM blocks (selector 0) in lengths 4,4,4,4,4,2,2,1,1.
+ * See LOT75_2J_FIRMWARE_DTC_20261202.md for immutable blob references.
+ * These are passive descriptions, never used as memory read permissions. */
+typedef struct table19_profile {
+    char reference[9];
+    uint32_t rom_table_row;
+    uint16_t ram[9];
+    bool described;
+} table19_profile;
+static const table19_profile table19_profiles[]={
+    {"ADJMP002",0x1118c6u,{0x58cu,0x588u,0x14u,0x228u,0x590u,0x36au,0x5a8u,0x509u,0x5b0u},true},
+    {"ADJMP003",0x1119b8u,{0x594u,0x590u,0x14u,0x228u,0x598u,0x374u,0x5b0u,0x513u,0x5b8u},true},
+    {"KMJ7P003",0x112cfeu,{0x660u,0x65cu,0x14u,0x2a8u,0x664u,0x412u,0x67cu,0x5d3u,0x686u},true},
+    {"KMJ7V001",0x113648u,{0x668u,0x664u,0x14u,0x2b8u,0x66cu,0x422u,0x684u,0x5e0u,0x68eu},true},
+    {"KSJ3P008",0x112194u,{0x5b0u,0x5acu,0x14u,0x248u,0x5b4u,0x382u,0x5ccu,0x52cu,0x5d4u},false},
+    {"KSJ3P010",0x112076u,{0x5acu,0x5a8u,0x14u,0x240u,0x5b0u,0x382u,0x5c8u,0x52au,0x5d0u},false},
+    {"KSJBI009",0x111c64u,{0x5f0u,0x5ecu,0x68u,0x288u,0x5f4u,0x3c8u,0x60cu,0x56du,0x614u},true},
+    {"KSJBP005",0x111c1cu,{0x59cu,0x598u,0x14u,0x234u,0x5a0u,0x374u,0x5b8u,0x519u,0x5c0u},true},
+    {"KSJBP007",0x111c7au,{0x59cu,0x598u,0x14u,0x234u,0x5a0u,0x374u,0x5b8u,0x519u,0x5c0u},true},
+};
+typedef struct table19_flag {uint8_t offset,mask;char symbol[48];} table19_flag;
+static const table19_flag table19_flags[]={
+    {3u,0x1u,"ai_vis_1_diag_log_low"},
+    {4u,0x4u,"ai_coolant_temp_log_low"},
+    {4u,0x8u,"ai_fuel_temp_log_low"},
+    {4u,0x10u,"ai_oil_temp_log_low"},
+    {4u,0x20u,"ai_sensor_supply_vlt_log_low"},
+    {4u,0x40u,"ai_ambient_air_temp_log_low"},
+    {4u,0x80u,"ai_purge_diag_log_low"},
+    {5u,0x1u,"ai_man_abs_pres_1_log_low"},
+    {5u,0x2u,"ai_inlet_air_temp_log_low"},
+    {5u,0x4u,"ai_throttle_pot_vlt_log_low"},
+    {5u,0x8u,"ai_knock_voltage_log_low"},
+    {5u,0x10u,"ai_o2_sense_1_log_low"},
+    {5u,0x20u,"ai_o2_sense_2_log_low"},
+    {5u,0x40u,"ai_egr_pot_log_low"},
+    {5u,0x80u,"ai_battery_voltage_log_low"},
+    {7u,0x1u,"ai_vis_1_diag_log_hi"},
+    {8u,0x4u,"ai_coolant_temp_log_hi"},
+    {8u,0x8u,"ai_fuel_temp_log_hi"},
+    {8u,0x10u,"ai_oil_temp_log_hi"},
+    {8u,0x20u,"ai_sensor_supply_vlt_log_hi"},
+    {8u,0x40u,"ai_ambient_air_temp_log_hi"},
+    {8u,0x80u,"ai_purge_diag_log_hi"},
+    {9u,0x1u,"ai_man_abs_pres_1_log_hi"},
+    {9u,0x2u,"ai_inlet_air_temp_log_hi"},
+    {9u,0x4u,"ai_throttle_pot_vlt_log_hi"},
+    {9u,0x8u,"ai_knock_voltage_log_hi"},
+    {9u,0x10u,"ai_o2_sense_1_log_hi"},
+    {9u,0x20u,"ai_o2_sense_2_log_hi"},
+    {9u,0x40u,"ai_egr_pot_log_hi"},
+    {9u,0x80u,"ai_battery_voltage_log_hi"},
+    {13u,0x1u,"ai_man_abs_pres_1_flt_actv"},
+    {13u,0x2u,"ai_inlet_air_temp_flt_actv"},
+    {13u,0x4u,"ai_throttle_pot_flt_active"},
+    {13u,0x80u,"ai_battery_voltage_flt_actv"},
+    {24u,0x2u,"cr_sync_loss_log"},
+    {26u,0x1u,"vs_sensor_fault"},
+    {26u,0x2u,"jl_link_failure"},
+    {27u,0x1u,"vs_sensor_fault_log"},
+    {27u,0x2u,"jl_link_failure_log"},
+};
+_Static_assert(sizeof(table19_flags)/sizeof(table19_flags[0])==MEMS_2J_TABLE_FLAG_COUNT,"2J documented flag count");
+static bool table19_equal(const char* ref,const char* known,size_t n)
+{
+    if(n!=8u||!ref)return false;
+    for(size_t i=0;i<n;++i){
+        unsigned char c=(unsigned char)ref[i];
+        if(c>='a'&&c<='z')c=(unsigned char)(c-'a'+'A');
+        if(c!=(unsigned char)known[i])return false;
+    }
+    return true;
+}
+bool mems_manager_mems2j_decode_firmware_faults(const uint8_t* payload,size_t length,
+    const char* reference,size_t reference_length,mems_2j_firmware_dtc* out)
+{
+    static const uint8_t block_size[]={4,4,4,4,4,2,2,1,1};
+    mems_2j_firmware_dtc r;
+    const table19_profile* p=NULL;
+    if(!payload||!out||length<2u||length>MEMS_2J_DTC_MAX_BYTES||
+       payload[0]!=0x61u||payload[1]!=0x19u||(!reference&&reference_length))return false;
+    memset(&r,0,sizeof(r));
+    r.length=(uint16_t)length;memcpy(r.raw,payload,length);
+    for(size_t i=0;i<sizeof(table19_profiles)/sizeof(table19_profiles[0]);++i)
+        if(table19_equal(reference,table19_profiles[i].reference,reference_length)){p=&table19_profiles[i];break;}
+    if(p){
+        r.layout_known=1;r.rom_table_row=p->rom_table_row;
+        r.documented_flags=(uint8_t)p->described;
+        r.length_matches=length==MEMS_2J_TABLE_PAYLOAD_BYTES;
+        /* An oversized reply contradicts this table: retain it but do not
+         * assign its bytes or labels to the known RAM locations. */
+        if(length<=MEMS_2J_TABLE_PAYLOAD_BYTES){
+            size_t pos=0;
+            for(size_t i=0;i<sizeof(block_size)/sizeof(block_size[0]);++i)
+                for(unsigned j=0;j<block_size[i];++j){
+                    r.ram_address[pos]=(uint16_t)(p->ram[i]+j);
+                    r.present[pos]=(uint8_t)(pos+2u<length);++pos;
+                }
+            if(p->described){
+                r.flag_count=MEMS_2J_TABLE_FLAG_COUNT;
+                for(size_t i=0;i<MEMS_2J_TABLE_FLAG_COUNT;++i){
+                    const table19_flag* source=&table19_flags[i];mems_2j_table_flag* dest=&r.flags[i];
+                    dest->offset=source->offset;dest->mask=source->mask;
+                    dest->ram_address=r.ram_address[source->offset-2u];
+                    memcpy(dest->symbol,source->symbol,sizeof(dest->symbol));
+                    if(source->offset<length){
+                        dest->present=1;dest->bit_set=(uint8_t)((payload[source->offset]&source->mask)!=0);
+                        r.described_mask[source->offset]|=source->mask;
+                    }
+                }
+            }
+        }
+    }
+    *out=r;return true;
+}
