@@ -97,7 +97,8 @@ public:
     void setDiagnosticLiveAvailable(bool available);
     void setInjectionRamReadAvailable(bool available, const QString &reason = QString());
     void appendDiagnosticData(const mems_data *data, const Mems16Na::SessionEvidence *na = nullptr);
-    void appendStructuredDiagnosticData(const QVariantMap &values,const QString &family);
+    void appendStructuredDiagnosticData(const QVariantMap &values,const QString &family,
+                                        const Mems16Na::SessionEvidence *ordinary=nullptr);
     void appendInjectionSample(double finalMs, double baseMs, double transientMs,
                                quint16 baseRaw, quint16 transientRaw, bool transientActive,
                                bool transientRawReceived,bool stateKnown);
@@ -134,6 +135,22 @@ private:
     QString m_naLiveIdentity;
     bool m_naLiveReset = true;
     QVariantMap m_structuredReceivedAt;
+    // Keep distinct existing channel schemas across valid frame-length changes.
+    struct LiveHistory {
+        QVector<double> time;
+        QVector<QVector<double>> columns;
+        QStringList rawNames,timeTexts;
+        QVector<QStringList> columnTexts;
+        QVariantMap receipts;
+        QElapsedTimer clock;
+    };
+    QMap<QString,LiveHistory> m_ordinaryLiveHistories;
+    QString m_ordinaryLiveSchema;
+    Mems16Na::SessionEvidence m_ordinaryLiveEvidence;
+    void resetOrdinaryLiveHistory();
+    void checkOrdinaryLiveIdentity(const Mems16Na::SessionEvidence *evidence);
+    void saveOrdinaryLiveHistory();
+    void restoreOrdinaryLiveHistory(const QString &schema);
     void prepareInjectionLive();
     void appendLiveRow(const QVector<double> &values);
     void refreshLiveCharts();

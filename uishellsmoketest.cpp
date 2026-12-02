@@ -2100,6 +2100,26 @@ int runUiShellSmokeTest(QApplication &app)
         require(partialNa.observeRawPair(shortNa80,1,shortNa7d,6,QDateTime::currentMSecsSinceEpoch()-100),
                 QStringLiteral("NA partial transition fixture"));
         const QString rosco=MemsPartial::name(false);
+        {
+            AnalysisTab liveAnalysis;
+            liveAnalysis.setDiagnosticLiveAvailable(true);liveAnalysis.selectDiagnosticLive(false);
+            auto *table=liveAnalysis.findChild<QTableView*>(QStringLiteral("analysisValuesTable"));
+            liveAnalysis.appendDiagnosticData(&d,&na);
+            liveAnalysis.appendDiagnosticData(&d,&na);
+            require(table&&table->model()->rowCount()==2,QStringLiteral("complete graph baseline"));
+            liveAnalysis.appendStructuredDiagnosticData(MemsPartial::values(partialNa),rosco,&partialNa);
+            require(table&&table->model()->rowCount()==1,QStringLiteral("partial graph separate schema"));
+            liveAnalysis.appendDiagnosticData(&d,&na);
+            require(table&&table->model()->rowCount()==3,QStringLiteral("complete graph history retained"));
+            SessionEvidence nextPartial=partialNa;
+            require(nextPartial.observeRawPair(shortNa80,1,shortNa7d,6,partialNa.rawPairReceivedAt()+1),
+                    QStringLiteral("second partial graph receipt"));
+            liveAnalysis.appendStructuredDiagnosticData(MemsPartial::values(nextPartial),rosco,&nextPartial);
+            require(table&&table->model()->rowCount()==2,QStringLiteral("partial graph history retained"));
+            liveAnalysis.setDiagnosticLiveAvailable(false);liveAnalysis.setDiagnosticLiveAvailable(true);
+            liveAnalysis.appendDiagnosticData(&d,&na);
+            require(table&&table->model()->rowCount()==1,QStringLiteral("new transport graph isolated"));
+        }
         service->setStructuredDiagnostic(rosco,MemsPartial::values(partialNa),QString(),&partialNa);
         require(ask(QStringLiteral("historique")).contains(QStringLiteral("rpm : min 900")),
                 QStringLiteral("NA complete history survives partial sample"));

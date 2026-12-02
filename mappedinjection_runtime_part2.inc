@@ -185,7 +185,7 @@ public:
                 bool running=false;
                 if(na.partialPair()){
                     const auto values=MemsPartial::values(na);
-                    m_analysis->appendStructuredDiagnosticData(values,MemsPartial::name(family==MemsEcuFamily::Mems19));
+                    m_analysis->appendStructuredDiagnosticData(values,MemsPartial::name(family==MemsEcuFamily::Mems19),&na);
                     running=values.contains(QStringLiteral("rpm"))&&values.value(QStringLiteral("rpm")).toDouble()>0;
                 }else if(data){m_analysis->appendDiagnosticData(data,&na);running=data->engine_rpm>0;}
                 else return; // no fresh diagnostic sample after an identity change

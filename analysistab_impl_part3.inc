@@ -137,7 +137,7 @@ void AnalysisTab::setLiveButtons(bool diagnostic,bool injection)
 void AnalysisTab::setDiagnosticLiveAvailable(bool available)
 {
     m_diagnosticLiveButton->setEnabled(available);
-    if(!available)m_naLiveReset=true;
+    if(!available){m_naLiveReset=true;resetOrdinaryLiveHistory();}
     if(!available && diagnosticLiveSelected()) setLiveButtons(false,false);
     else if(available && diagnosticLiveSelected()) setLiveButtons(true,false);
 }
@@ -179,8 +179,54 @@ void AnalysisTab::selectInjectionLive(bool notify)
 void AnalysisTab::onDiagnosticLiveClicked(){selectDiagnosticLive(true);}
 void AnalysisTab::onInjectionLiveClicked(){selectInjectionLive(true);}
 
+void AnalysisTab::resetOrdinaryLiveHistory()
+{
+    m_ordinaryLiveHistories.clear();m_ordinaryLiveSchema.clear();m_ordinaryLiveEvidence.reset();
+}
+
+void AnalysisTab::checkOrdinaryLiveIdentity(const Mems16Na::SessionEvidence *evidence)
+{
+    if(!evidence)return;
+    const auto &previous=m_ordinaryLiveEvidence;
+    if((previous.hasIdentity()&&evidence->hasIdentity()&&previous.identity()!=evidence->identity())||
+       (!previous.firmwareName().empty()&&!evidence->firmwareName().empty()&&previous.firmwareName()!=evidence->firmwareName())){
+        resetOrdinaryLiveHistory();m_naLiveReset=true;
+    }
+    if(evidence->hasIdentity()&&(!m_ordinaryLiveEvidence.hasIdentity()||!evidence->firmwareName().empty()))
+        m_ordinaryLiveEvidence=*evidence;
+}
+
+void AnalysisTab::saveOrdinaryLiveHistory()
+{
+    if(m_naLiveReset||m_ordinaryLiveSchema.isEmpty())return;
+    LiveHistory history;
+    history.time=m_time;history.columns=m_columns;history.rawNames=m_rawColumnNames;
+    history.timeTexts=m_originalTimeTexts;history.columnTexts=m_originalColumnTexts;
+    history.receipts=m_structuredReceivedAt;history.clock=m_liveClock;
+    m_ordinaryLiveHistories.insert(m_ordinaryLiveSchema,history);
+}
+
+void AnalysisTab::restoreOrdinaryLiveHistory(const QString &schema)
+{
+    m_ordinaryLiveSchema=schema;
+    const auto it=m_ordinaryLiveHistories.constFind(schema);
+    if(it==m_ordinaryLiveHistories.cend()||it->rawNames!=m_rawColumnNames)return;
+    m_time=it->time;m_columns=it->columns;m_originalTimeTexts=it->timeTexts;
+    m_originalColumnTexts=it->columnTexts;m_structuredReceivedAt=it->receipts;
+    m_liveClock=it->clock;
+    m_ordinaryLiveHistories.remove(schema);
+    // Keep the original rolling 120-second window and actual time gap.
+    const double cutoff=m_liveClock.elapsed()/1000.0-120.0;
+    while(!m_time.isEmpty()&&m_time.first()<cutoff){
+        m_time.remove(0);for(auto &column:m_columns)if(!column.isEmpty())column.remove(0);
+        if(!m_originalTimeTexts.isEmpty())m_originalTimeTexts.removeFirst();
+        for(auto &column:m_originalColumnTexts)if(!column.isEmpty())column.removeFirst();
+    }
+}
+
 void AnalysisTab::prepareDiagnosticLive()
 {
+    resetOrdinaryLiveHistory();
     m_naLiveIdentity.clear();m_naLiveReset=false;
     m_time.clear();m_columns.clear();m_columnNames.clear();
     m_originalTimeTexts.clear();m_originalColumnTexts.clear();
@@ -192,6 +238,7 @@ void AnalysisTab::prepareDiagnosticLive()
 
 void AnalysisTab::prepareInjectionLive()
 {
+    resetOrdinaryLiveHistory();
     m_naLiveIdentity.clear();m_naLiveReset=true;
     m_time.clear();m_columns.clear();
     m_originalTimeTexts.clear();m_originalColumnTexts.clear();m_rawColumnNames.clear();
@@ -210,7 +257,10 @@ void AnalysisTab::prepareNaLive(const Mems16Na::SessionEvidence &na)
     m_originalColumnTexts.resize(m_columnNames.size());
     m_naLiveIdentity=QString::fromLatin1(na.firmwareName().data(),int(na.firmwareName().size()))+QStringLiteral(" / ")+
         (na.hasIdentity()?QString::fromStdString(Mems16Na::LogV2::hex(na.identity().data(),na.identity().size())):QString());
-    m_naLiveReset=false;m_liveClock.restart();rebuildCheckboxes();
+    m_naLiveReset=false;m_liveClock.restart();
+    m_structuredReceivedAt.clear();
+    restoreOrdinaryLiveHistory(ordinary?QStringLiteral("complete-ordinary"):QStringLiteral("complete-na"));
+    rebuildCheckboxes();
     m_fileLabel->setText(I18n::text(7918)+QStringLiteral(" — ")+m_naLiveIdentity);
     m_fileLabel->setToolTip(I18n::text(ordinary?29070:29050));
 }
@@ -219,10 +269,15 @@ void AnalysisTab::appendDiagnosticData(const mems_data *data,const Mems16Na::Ses
 {
     if(m_liveSource!=DiagnosticLiveSource||!data)return;
     if(na) {
+        checkOrdinaryLiveIdentity(na);
         const bool ordinary=!na->identifiedProfile();
+        const QString schema=ordinary?QStringLiteral("complete-ordinary"):QStringLiteral("complete-na");
         const QString id=QString::fromLatin1(na->firmwareName().data(),int(na->firmwareName().size()))+QStringLiteral(" / ")+
             (na->hasIdentity()?QString::fromStdString(Mems16Na::LogV2::hex(na->identity().data(),na->identity().size())):QString());
-        if(m_naLiveReset||id!=m_naLiveIdentity)prepareNaLive(*na);
+        if(m_naLiveReset||id!=m_naLiveIdentity||m_ordinaryLiveSchema!=schema){
+            saveOrdinaryLiveHistory();
+            prepareNaLive(*na);
+        }
         const QDateTime now=QDateTime::currentDateTime();
         const QString stamp=now.toOffsetFromUtc(now.offsetFromUtc()).toString(Qt::ISODateWithMs);
         const auto row=Mems16Na::Analysis::row(*na,stamp,data,ordinary);
@@ -240,7 +295,8 @@ void AnalysisTab::appendDiagnosticData(const mems_data *data,const Mems16Na::Ses
     appendLiveRow(diagnosticValues(data));
 }
 
-void AnalysisTab::appendStructuredDiagnosticData(const QVariantMap &values,const QString &family)
+void AnalysisTab::appendStructuredDiagnosticData(const QVariantMap &values,const QString &family,
+                                                  const Mems16Na::SessionEvidence *ordinary)
 {
     if(m_liveSource!=DiagnosticLiveSource)return;
     struct Field { const char *key; int label; const char *unit; };
@@ -290,7 +346,10 @@ void AnalysisTab::appendStructuredDiagnosticData(const QVariantMap &values,const
     const bool is3=family==QStringLiteral("MEMS 3");
     const Field *fields=partial?fieldsPartial:is3?fields3:fields2J;
     const int count=partial?int(sizeof(fieldsPartial)/sizeof(fieldsPartial[0])):is3?int(sizeof(fields3)/sizeof(fields3[0])):int(sizeof(fields2J)/sizeof(fields2J[0]));
+    if(partial)checkOrdinaryLiveIdentity(ordinary);
+    else resetOrdinaryLiveHistory();
     if(m_naLiveReset||m_naLiveIdentity!=family){
+        if(partial)saveOrdinaryLiveHistory();
         m_time.clear();m_columns.clear();m_columnNames.clear();m_rawColumnNames.clear();
         m_originalTimeTexts.clear();m_originalColumnTexts.clear();
         for(int i=0;i<count;++i){
@@ -301,6 +360,7 @@ void AnalysisTab::appendStructuredDiagnosticData(const QVariantMap &values,const
         }
         m_columns.resize(count);m_liveClock.restart();m_naLiveIdentity=family;m_naLiveReset=false;
         m_structuredReceivedAt.clear();
+        if(partial)restoreOrdinaryLiveHistory(family);
         rebuildCheckboxes();m_fileLabel->setText(I18n::text(7918)+QStringLiteral(" — ")+family);
         m_fileLabel->setToolTip(QString());
     }
@@ -559,6 +619,7 @@ void AnalysisTab::parseCsv(const QString &path)
     m_originalTimeTexts=timeTexts;
     m_originalColumnTexts=std::move(originals);
     m_liveSource=FileSource;
+    resetOrdinaryLiveHistory();
     m_naLiveIdentity.clear();m_naLiveReset=true;
     setProperty("analysisSourceFile",QFileInfo(path).fileName());
     setLiveButtons(false,false);
