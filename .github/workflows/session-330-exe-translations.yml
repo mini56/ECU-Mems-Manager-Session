@@ -678,3 +678,5 @@ jobs:
           g++ -std=c++11 -Wall -Wextra -Werror -pedantic -I. tools/mems16na_session_selftest.cpp -o /tmp/mems-session-stress
           /tmp/mems-session-stress tools/testdata/mems16na-session-206.txt
           echo 'SESSION_330_D1_POST_BUILD_STRESS_PASS'
+
+# Declenchement explicite de la compilation SESSION 330.
