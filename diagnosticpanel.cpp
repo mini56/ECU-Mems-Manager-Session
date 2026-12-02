@@ -528,11 +528,11 @@ QString DiagnosticPanel::buildReport() const
         const qint64 received=MemsStructuredSample::latestEvidenceReceived(m_mems2jValues);
         const QString stamp=received>0?QDateTime::fromMSecsSinceEpoch(received).toString(QStringLiteral("dd/MM/yyyy hh:mm:ss")):I18n::text(29048);
         report << QStringLiteral("ECU MEMS MANAGER — %1").arg(m_structuredEcuName)
-               << QStringLiteral("Date : %1").arg(stamp)
-               << (partial?QStringLiteral("Trames 80/7D : diagnostic partiel, seuls les bits qualifiés sont interprétés.")
+               << I18n::text(2982200).arg(stamp)
+               << (partial?I18n::text(2982201)
                   :m_structuredEcuName==QStringLiteral("MEMS 2J")
-                  ? QStringLiteral("Defauts : cartographie Mini MPi indicative ; variantes a confirmer")
-                  : QStringLiteral("Defauts MEMS 3 : codes 16 bits, references RoverMEMS"));
+                  ? I18n::text(2982202)
+                  : I18n::text(2982203));
         for(int row=0;row<m_checks->rowCount();++row){
             QStringList fields;
             for(int col=0;col<4;++col)if(m_checks->item(row,col))fields<<m_checks->item(row,col)->text();
@@ -554,7 +554,7 @@ QString DiagnosticPanel::buildReport() const
         const bool complete=!partial&&current&&m_mems2jValues.value(QStringLiteral("_faults_complete")).toBool();
         if (!complete)report<<I18n::text(29048);
         if (complete && m_mems2jFaults.isEmpty())
-            report << (m_structuredEcuName==QStringLiteral("MEMS 3")?I18n::text(2974302):QStringLiteral("Aucun bit reconnu dans la cartographie Mini MPi."));
+            report << (m_structuredEcuName==QStringLiteral("MEMS 3")?I18n::text(2974302):I18n::text(2982204));
         else if(!m_mems2jFaults.isEmpty()){
             if(!partial&&!current)
                 report<<I18n::text(2974001);
@@ -664,12 +664,12 @@ void DiagnosticPanel::rebuildStructured()
     const QString stampText=received>0?QDateTime::fromMSecsSinceEpoch(received).toString(QStringLiteral("dd/MM/yyyy hh:mm:ss")):I18n::text(29048);
     m_status->setText(QStringLiteral("%1 — %2").arg(family,stampText));
     if(family.endsWith(QStringLiteral("80/7D"))){
-        m_score->setText(QStringLiteral("Trames partielles 80/7D"));
-        addCheck(QStringLiteral("Calculateur"),family,QStringLiteral("Connecté"),
-                 QStringLiteral("Mesures reçues ; les champs absents ne sont pas évalués."));
+        m_score->setText(I18n::text(2982205));
+        addCheck(I18n::text(2982206),family,I18n::text(2982207),
+                 I18n::text(2982208));
         for(auto it=values.cbegin();it!=values.cend();++it)
             if(!it.key().startsWith(QLatin1Char('_')))
-                addCheck(it.key(),it.value().toString(),QStringLiteral("Reçu"),QStringLiteral("Trame 80/7D"));
+                addCheck(it.key(),it.value().toString(),I18n::text(2982209),I18n::text(2982210));
         if(m_naEvidence.partialPair()){
             for(int group=0;group<=5;++group){
                 const auto g=static_cast<Mems16Na::Group>(group);
@@ -681,26 +681,26 @@ void DiagnosticPanel::rebuildStructured()
             }
         }
         for(const auto &fault:faults)
-            addCheck(QStringLiteral("DTC"),fault,QStringLiteral("Signalé"),
-                     QStringLiteral("Bit de défaut interprété par le décodeur existant."));
+            addCheck(QStringLiteral("DTC"),fault,I18n::text(2982211),
+                     I18n::text(2982212));
         addCheck(QStringLiteral("DTC"),faults.isEmpty()?QStringLiteral("--"):QString::number(faults.size())+QStringLiteral("+"),
-                 I18n::text(29048),QStringLiteral("Diagnostic incomplet : les autres défauts ne sont pas exclus."));
+                 I18n::text(29048),I18n::text(2982213));
         addPassiveChecks();addSensorObservations();
         m_report->setPlainText(buildReport());
         return;
     }
     const bool currentFaultRead=MemsStructuredSample::currentFaultRead(values,now);
     m_score->setText(QStringLiteral("%1 : %2")
-         .arg(family==QStringLiteral("MEMS 3")?QStringLiteral("Codes DTC"):
-                  QStringLiteral("Bits interprétés"))
+         .arg(family==QStringLiteral("MEMS 3")?I18n::text(2982214):
+                  I18n::text(2982215))
          .arg(!currentFaultRead?QStringLiteral("--"):
             values.value(QStringLiteral("_faults_complete")).toBool()?QString::number(faults.size()):
             faults.isEmpty()?QStringLiteral("--"):QString::number(faults.size())+QStringLiteral("+")));
 
-    addCheck(QStringLiteral("Calculateur"),family,
-             QStringLiteral("Connecté"),family==QStringLiteral("MEMS 3")
-               ? QStringLiteral("Session 9600 8E1, B8/13/F7 et XOR")
-               : QStringLiteral("Session 10400 bauds, protocole 21/61"));
+    addCheck(I18n::text(2982206),family,
+             I18n::text(2982207),family==QStringLiteral("MEMS 3")
+               ? I18n::text(2982216)
+               : I18n::text(2982217));
     auto stamp=[&](const QString &key){
         const qint64 ms=MemsStructuredSample::receivedAt(values,key);
         QString result=ms>0?QDateTime::fromMSecsSinceEpoch(ms).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss")):I18n::text(29048);
@@ -712,26 +712,26 @@ void DiagnosticPanel::rebuildStructured()
         if(it.key().startsWith(QLatin1Char('_')))continue;
         addCheck(it.key(),it.value().toString(),stamp(it.key()),
                  it.key().endsWith(QStringLiteral("_raw"))
-                    ? QStringLiteral("Valeur brute — unité / interprétation non établie")
-                    : QStringLiteral("Conversion documentée RoverMEMS ; à confirmer sur ECU réel"));
+                    ? I18n::text(2982218)
+                    : I18n::text(2982219));
     }
-    addCheck(family==QStringLiteral("MEMS 3")?QStringLiteral("Defauts 18 00"):
-             QStringLiteral("Défauts 21 19"),
+    addCheck(family==QStringLiteral("MEMS 3")?I18n::text(2982220):
+             I18n::text(2982221),
              values.value(QStringLiteral("faults_raw"),QStringLiteral("--")).toString(),
              stamp(QStringLiteral("faults_raw")),
              family==QStringLiteral("MEMS 3")
-                ? QStringLiteral("Codes DTC source RoverMEMS, variantes a verifier")
-                : QStringLiteral("Cartographie documentée sur Mini MPi uniquement ; pas de codes Pxxxx inventés"));
+                ? I18n::text(2982222)
+                : I18n::text(2982223));
     for (const QString &fault : faults)
         addCheck(family==QStringLiteral("MEMS 3")?QStringLiteral("DTC MEMS 3"):
                  QStringLiteral("Bit MEMS 2J"),fault,
-                 currentFaultRead?QStringLiteral("Signalé"):I18n::text(2974001),QStringLiteral("État et montage capteur à vérifier selon variante"));
+                 currentFaultRead?I18n::text(2982211):I18n::text(2974001),I18n::text(2982224));
     if(!currentFaultRead||!values.value(QStringLiteral("_faults_complete")).toBool())
         addCheck(QStringLiteral("DTC"),QStringLiteral("--"),I18n::text(6849),I18n::text(29048));
     else if (faults.isEmpty())
-        addCheck(family==QStringLiteral("MEMS 3")?QStringLiteral("DTC MEMS 3"):QStringLiteral("Bits de défaut"),
-                 family==QStringLiteral("MEMS 3")?I18n::text(2974302):QStringLiteral("Aucun bit reconnu"),
-                 QStringLiteral("Information"),QStringLiteral("Cela ne prouve pas qu'aucun défaut n'existe"));
+        addCheck(family==QStringLiteral("MEMS 3")?QStringLiteral("DTC MEMS 3"):I18n::text(2982225),
+                 family==QStringLiteral("MEMS 3")?I18n::text(2974302):I18n::text(2982226),
+                 I18n::text(2982227),I18n::text(2982228));
     m_report->setPlainText(buildReport());
 }
 

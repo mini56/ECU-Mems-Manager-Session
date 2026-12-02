@@ -146,13 +146,13 @@ QString readableResultTitle(const QVariantMap &row)
     const QString related=row.value(QStringLiteral("related_source_title")).toString().trimmed();
     if(!related.isEmpty()){
         if(original.startsWith(QStringLiteral("torque_"),Qt::CaseInsensitive))
-            return QStringLiteral("Couple de serrage — %1").arg(related);
+            return I18n::text(2982229).arg(related);
         return related;
     }
     if(original.startsWith(QStringLiteral("torque_"),Qt::CaseInsensitive)){
         QString name=original.mid(7);
         name.replace(QLatin1Char('_'),QLatin1Char(' '));
-        return QStringLiteral("Couple de serrage — %1").arg(name);
+        return I18n::text(2982229).arg(name);
     }
     const QString document=row.value(QStringLiteral("document_id")).toString();
     const int page=row.value(QStringLiteral("source_page")).toInt();
@@ -681,16 +681,16 @@ QString diagramHtml(const QString &generation)
     QStringList captions;
     if(base==QStringLiteral("mems_1_2")){
         files << QStringLiteral("mems_1_2_ecu_connector.svg") << QStringLiteral("rover_rosco_3pin_black.svg");
-        captions << QStringLiteral("Connecteur ECU MEMS 1.2 — 36 voies") << QStringLiteral("Prise diagnostic Rover / ROSCO — 3 broches");
+        captions << I18n::text(2982230) << I18n::text(2982231);
     }else if(base==QStringLiteral("mems_1_3")){
         files << QStringLiteral("mems_1_3_ecu_connectors.svg") << QStringLiteral("rover_rosco_3pin_black.svg");
-        captions << QStringLiteral("Connecteurs ECU MEMS 1.3 — 36 + 18 voies") << QStringLiteral("Prise diagnostic Rover / ROSCO — 3 broches");
+        captions << I18n::text(2982232) << I18n::text(2982231);
     }else if(base==QStringLiteral("mems_1_6")){
         files << QStringLiteral("mems_1_6_ecu_connector.svg") << QStringLiteral("rover_rosco_3pin_black.svg");
-        captions << QStringLiteral("Connecteur ECU MEMS 1.6 — 36 voies ; variante 36 + 18 selon véhicule") << QStringLiteral("Prise diagnostic Rover / ROSCO — 3 broches");
+        captions << I18n::text(2982233) << I18n::text(2982231);
     }else if(base==QStringLiteral("mems_1_9")){
         files << QStringLiteral("mems_1_9_ecu_connector.svg") << QStringLiteral("mems_1_9_obd_16pin.svg");
-        captions << QStringLiteral("Connecteur ECU MEMS 1.9 — 36 voies") << QStringLiteral("Prise diagnostic MEMS 1.9 — 16 broches type J1962 / OBD");
+        captions << I18n::text(2982234) << I18n::text(2982235);
     }
     QString html;
     for(int i=0;i<files.size();++i){
@@ -1061,14 +1061,7 @@ private:
                 I18n::text(7260));
         }
         if(m_updateButton) {
-            const QString language=I18n::language().left(2).toLower();
-            QString label=QStringLiteral("Check for database updates");
-            if(language==QStringLiteral("fr")) label=QStringLiteral("Rechercher une mise à jour");
-            else if(language==QStringLiteral("es")) label=QStringLiteral("Buscar actualizaciones");
-            else if(language==QStringLiteral("it")) label=QStringLiteral("Cerca aggiornamenti");
-            else if(language==QStringLiteral("pt")) label=QStringLiteral("Procurar atualizações");
-            else if(language==QStringLiteral("de")) label=QStringLiteral("Nach Updates suchen");
-            m_updateButton->setText(label);
+            m_updateButton->setText(I18n::text(2982237));
         }
         if(m_search) m_search->setPlaceholderText(I18n::text(7217));
         const QString current=filterData();
@@ -1391,8 +1384,8 @@ private:
                 const QString imageUrl=QUrl::fromLocalFile(picture)
                     .toString(QUrl::FullyEncoded).toHtmlEscaped();
                 html+=QStringLiteral(
-                    "<p><a href='%1'>Afficher la page constructeur en grand format</a></p>"
-                    "<p><img src='%1' width='620'></p>").arg(imageUrl);
+                    "<p><a href='%1'>%2</a></p>"
+                    "<p><img src='%1' width='620'></p>").arg(imageUrl,I18n::text(2982236).toHtmlEscaped());
             }
         }
         m_detail->setHtml(html);
