@@ -134,7 +134,7 @@ bool Logger::openStructuredSegment(const QString &family)
 bool Logger::logStructuredData(const QVariantMap &values,const QString &family)
 {
     if(!m_recording)return true;
-    const qint64 received=qMax(MemsStructuredSample::latestReceived(values),MemsStructuredSample::latestPacketReceived(values));
+    const qint64 received=MemsStructuredSample::latestEvidenceReceived(values);
     if(received<=0)return true; // No received data: do not invent a log row.
     if(!m_logFile.isOpen()||m_structuredFamily!=family){
         m_logFileStream.flush();m_logFile.close();m_forceUnique=true;

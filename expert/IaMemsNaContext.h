@@ -224,6 +224,59 @@ inline QStringList supplementaryHistory(const QList<ExpertObservation> &history,
     }
     return lines;
 }
+// Direct lookup of an acquired field. The key is evidence, while this
+// catalogue supplies only existing labels and documented units.
+inline QString receivedFieldLabel(const QString &key,QString *unit)
+{
+    const bool raw=key.endsWith(QStringLiteral("_raw"));
+    const QString base=raw?key.chopped(4):key;
+    std::size_t count=0;const auto *channels=Mems16Na::Analysis::channels(count);
+    for(std::size_t j=0;j<count;++j){
+        const auto &channel=channels[j];
+        QString candidate=QString::fromLatin1(channel.value);
+        if(candidate==QStringLiteral("ac_request"))candidate=QStringLiteral("ac_active");
+        if(candidate==QStringLiteral("lambda_fault"))candidate=QStringLiteral("lambda_fault_active");
+        if(candidate!=base)continue;
+        if(!raw){
+            *unit=QString::fromUtf8(channel.unit);
+            if(*unit==QStringLiteral("steps"))*unit=I18n::text(29065);
+        }
+        const QString label=Mems16Na::Analysis::channelLabel(channel);
+        return raw?I18n::text(29063).arg(label):label;
+    }
+    const struct {const char *key;int label;const char *unit;} baseFields[]={
+        {"rpm",29120,"tr/min"},{"coolant_c",29121,"°C"},{"intake_air_c",29122,"°C"},
+        {"map_kpa",29124,"kPa"},{"battery_v",29126,"V"},{"short_term_trim_pct",29055,"%"},
+        {"ignition_advance_deg",6621,"°"},{"coil_time_ms",6857,"ms"},
+        {"iac_position",29130,""}};
+    for(const auto &field:baseFields)if(base==QString::fromLatin1(field.key)){
+        if(!raw)*unit=QString::fromUtf8(field.unit);
+        const QString label=I18n::text(field.label);
+        return raw?I18n::text(29063).arg(label):label;
+    }
+    return key;
+}
+inline QStringList receivedFieldLines(const ExpertObservation &sample,const QString &question=QString(),
+                                     const QStringList &excluded=QStringList())
+{
+    QStringList lines,keys=sample.values.keys();keys.sort();
+    for(const QString &key:keys){
+        const double value=sample.values.value(key);
+        if(key.startsWith(QLatin1Char('_'))||key.endsWith(QStringLiteral("_availability"))||
+           key==QStringLiteral("fault_interpretation_complete")||excluded.contains(key)||!std::isfinite(value))continue;
+        QString unit;const QString label=receivedFieldLabel(key,&unit);
+        if(!question.isEmpty()){
+            // Explicit field keys retain priority. A supplementary label may
+            // also identify a measurement when no established intent applies.
+            const QString matchLabel=IaResponseLogic::classify(question)==IaResponseLogic::Intent::None?label:QString();
+            if(!IaResponseLogic::structuredFieldMentioned(question,key,matchLabel))continue;
+        }
+        QString line=label+QStringLiteral(" : ")+QString::number(value,'g',15);
+        if(!unit.isEmpty())line+=QStringLiteral(" ")+unit;
+        lines<<line;
+    }
+    return lines;
+}
 // The labels catalogue is not an eligibility list. Keep the existing raw
 // response route, and also expose any other actually received numeric field
 // with its original key when no dedicated label exists. Metadata is excluded.

@@ -2211,7 +2211,14 @@ int runUiShellSmokeTest(QApplication &app)
         receivedHistory.timestampMs=QDateTime::currentMSecsSinceEpoch();
         receivedHistory.values.insert(QStringLiteral("rpm"),0);
         receivedHistory.values.insert(QStringLiteral("short_term_trim_pct"),3);
+        receivedHistory.values.insert(QStringLiteral("unlisted_received_raw"),0);
         service->addObservation(receivedHistory);
+        require(ask(QStringLiteral("unlisted_received_raw MEMS 1.9")).contains(QStringLiteral("unlisted_received_raw : 0")),
+                QStringLiteral("ordinary unlisted current field bypasses documentary search"));
+        require(ask(QStringLiteral("short_term_trim_pct MEMS 1.9")).contains(QStringLiteral("3 %")),
+                QStringLiteral("ordinary qualified named current field"));
+        require(ask(QStringLiteral("valeurs actuelles MEMS 1.9")).contains(QStringLiteral("unlisted_received_raw : 0")),
+                QStringLiteral("ordinary current values retain additional received fields"));
         const QString historicalOrdinary=ask(QStringLiteral("historique MEMS 1.9"));
         require(historicalOrdinary.contains(QStringLiteral("short_term_trim_pct : min 3")),
                 QStringLiteral("ordinary history bypasses documentary search"));

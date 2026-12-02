@@ -508,6 +508,45 @@ int main(int argc,char **argv) {
     CHECK(table->rowCount()==0&&report->toPlainText().startsWith(I18n::text(2974001)));
     panel.endNaSession();
     for(const QString &family:{QStringLiteral("MEMS 2J"),QStringLiteral("MEMS 3")}){
+        QVariantMap packetOnly;
+        const qint64 now=QDateTime::currentMSecsSinceEpoch();
+        packetOnly.insert(QStringLiteral("_measurement_packets"),QVariantMap{{QStringLiteral("0A"),QByteArray::fromHex("610A27")}});
+        packetOnly.insert(QStringLiteral("_measurement_packets_at"),QVariantMap{{QStringLiteral("0A"),now}});
+        panel.update2JData(packetOnly,QStringList(),family);
+        CHECK(exportButton->isEnabled()&&table->rowCount()>0);
+        CHECK(panel.structuredDiagnosticReport().contains(QStringLiteral("61 0A 27")));
+        CHECK(!panel.structuredDiagnosticReport().startsWith(I18n::text(2974001)));
+        panel.endNaSession();
+        packetOnly.remove(QStringLiteral("_measurement_packets_at"));
+        panel.update2JData(packetOnly,QStringList(),family);
+        CHECK(table->rowCount()==0&&panel.structuredDiagnosticReport().isEmpty());
+        panel.endNaSession();
+    }
+    // Exercise the existing report across a full/partial/full transition.
+    // The running-engine throttle test remains unevaluated, but its recorded
+    // DTC and independently received raw min/max must survive the transition.
+    {
+        DiagnosticPanel transitionPanel;
+        SessionEvidence sameEcu;
+        mems_data initial{};initial.engine_rpm=900;initial.intake_air_temp=75;
+        initial.throttle_pot=20;initial.map_kpa=100;initial.dtc1=0x80;
+        transitionPanel.updateData(&initial,&sameEcu);
+        std::vector<std::uint8_t> partial80(15,0),partial7d(1,1);
+        partial80[0]=15;partial80[1]=3;partial80[2]=132;partial80[5]=255;
+        partial80[7]=90;partial80[9]=120;
+        CHECK(sameEcu.observeRawPair(partial80.data(),partial80.size(),partial7d.data(),partial7d.size(),QDateTime::currentMSecsSinceEpoch()));
+        transitionPanel.update2JData(MemsPartial::values(sameEcu),QStringList(),MemsPartial::name(true),&sameEcu);
+        const auto partialReport=transitionPanel.structuredDiagnosticReport();
+        CHECK(partialReport.contains(I18n::text(29063).arg(QStringLiteral("120 | 20 – 120"))));
+        CHECK(partialReport.contains(I18n::text(2972207)+QStringLiteral(" | ")+I18n::text(29063).arg(QStringLiteral("120 | 20 – 120"))+QStringLiteral(" | ")+I18n::text(29051)));
+        sameEcu.discardPair();initial.throttle_pot=30;initial.dtc1=0;
+        transitionPanel.updateData(&initial,&sameEcu);
+        CHECK(transitionPanel.receivedDiagnosticReport().contains(I18n::text(29063).arg(QStringLiteral("30 | 20 – 120"))));
+        CHECK(transitionPanel.clearRecordedAnomalies());
+        transitionPanel.updateData(&initial,&sameEcu);
+        CHECK(!transitionPanel.clearRecordedAnomalies());
+    }
+    for(const QString &family:{QStringLiteral("MEMS 2J"),QStringLiteral("MEMS 3")}){
         panel.update2JData(structured(),QStringList(),family);CHECK(exportButton->isEnabled()&&table->rowCount()>0);
         CHECK(!report->toPlainText().contains(QStringLiteral("Référence enregistrée le")));
         panel.invalidateCoolantTest(false);

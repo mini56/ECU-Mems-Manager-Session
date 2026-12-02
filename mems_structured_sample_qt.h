@@ -43,6 +43,10 @@ inline qint64 latestPacketReceived(const QVariantMap &values){
     }
     return latest;
 }
+// Communication evidence is distinct from a qualified measurement receipt.
+inline qint64 latestEvidenceReceived(const QVariantMap &values){
+    return qMax(latestReceived(values),latestPacketReceived(values));
+}
 // Preserve all received fields and original packet bytes in a CSV comment
 // record. Existing column names, data rows and analysis UI stay identical.
 // Binary packets are explicitly hexadecimal, never lossy UTF-8 conversion.

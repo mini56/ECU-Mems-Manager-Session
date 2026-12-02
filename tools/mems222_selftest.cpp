@@ -110,5 +110,16 @@ int main(){
     assert(shortSession.observeRawPair(p.data(),p.size(),q.data(),q.size()));
     partialObs.observe(sample(shortSession));
     assert(partialObs.air.count&&partialObs.map.count&&!partialObs.tps.count&&!partialObs.switchKnown);
+    // Received fault evidence survives invalid physical values, running RPM,
+    // a shorter subsequent frame and absence of an independent sensor.
+    Observation stored;
+    complete.engine_rpm=900;complete.intake_air_temp=255;
+    complete.dtc0=2;complete.dtc1=0xA0;
+    stored.observe(sample(anonymous,&complete));
+    assert(stored.air.stored&&stored.tps.stored&&stored.map.stored);
+    assert(stored.air.count==0&&stored.tps.count==0&&!stored.switchResponse());
+    stored.observe(sample(anonymous));
+    assert(!stored.valid&&stored.air.stored&&stored.tps.stored&&stored.map.stored);
+    stored.reset();assert(!stored.air.stored&&!stored.tps.stored&&!stored.map.stored);
     std::cout<<"SESSION_222_PASSIVE_SENSOR_OBSERVATIONS_OK\n";
 }

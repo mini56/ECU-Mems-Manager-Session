@@ -68,6 +68,7 @@ private:
     QStringList retainedNaHistory() const;
     void checkPartialHistoryIdentity(const Mems16Na::SessionEvidence *evidence);
     QString ordinaryHistoryRoute(const QString &question) const;
+    QString namedReceivedAnswer(const QString &question) const;
     QString analysisAnswer();
     QString knowledgeAnswer(const QString &question) const;
     QString helpAnswer() const;

@@ -44,6 +44,8 @@ private:
     QPlainTextEdit *m_report;
     QPushButton *m_export;
     Mems16Na::SessionEvidence m_naEvidence;
+    Mems16Na::SessionEvidence m_observationIdentity;
+    void checkObservationIdentity(const Mems16Na::SessionEvidence *evidence);
     Mems217::Observation m_passive;
     Mems222::Observation m_sensorObservation;
     // Raw observations remain available without a firmware-specific interpretation.

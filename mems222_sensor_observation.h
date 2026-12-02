@@ -51,6 +51,7 @@ struct Range {
     int first=0,last=0,low=0,high=0;
     bool stored=false;
     void clear(){*this=Range();}
+    void clearMeasurements(){const bool recorded=stored;clear();stored=recorded;}
     void add(int v,bool fault){
         if(!count){first=low=high=v;}
         last=v;if(v<low)low=v;if(v>high)high=v;
@@ -64,20 +65,28 @@ struct Observation {
     unsigned transitions=0;
     void reset(){*this=Observation();}
     void observe(const Sample &s){
-        if(!s.valid){reset();return;}
+        if(!s.valid){
+            valid=false;air.clearMeasurements();tps.clearMeasurements();map.clearMeasurements();
+            switchKnown=false;lastIdle=false;transitions=0;return;
+        }
         valid=true;
-        if(s.airValid)air.add(s.air,s.airStored);else air.clear();
+        // A received DTC is independent of the corresponding physical
+        // measurement and of the stationary throttle progression test.
+        air.stored=air.stored||s.airStored;
+        tps.stored=tps.stored||s.tpsStored;
+        map.stored=map.stored||s.mapStored;
+        if(s.airValid)air.add(s.air,s.airStored);else air.clearMeasurements();
         // Only observe throttle progression and idle-state transitions with
-        // the engine stopped. Restarting the engine discards this observation.
-        if(!s.stationary){tps.clear();switchKnown=false;transitions=0;}
+        // the engine stopped. Restarting discards progression, not a DTC.
+        if(!s.stationary){tps.clearMeasurements();switchKnown=false;transitions=0;}
         else {
-            if(s.tpsValid)tps.add(int(s.tps),s.tpsStored);else tps.clear();
+            if(s.tpsValid)tps.add(int(s.tps),s.tpsStored);else tps.clearMeasurements();
             if(s.switchValid){
                 if(switchKnown&&lastIdle!=s.idle&&transitions<1000000u)++transitions;
                 lastIdle=s.idle;switchKnown=true;
             }else {switchKnown=false;transitions=0;}
         }
-        if(s.mapValid)map.add(int(s.map),s.mapStored);else map.clear();
+        if(s.mapValid)map.add(int(s.map),s.mapStored);else map.clearMeasurements();
     }
     bool switchResponse()const{return switchKnown&&transitions>=2&&tps.changed()&&!tps.stored;}
 };

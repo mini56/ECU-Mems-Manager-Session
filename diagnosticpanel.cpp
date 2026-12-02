@@ -155,16 +155,29 @@ void DiagnosticPanel::setEcuId(const QByteArray &id)
     m_ecuId = id;
 }
 
+void DiagnosticPanel::checkObservationIdentity(const Mems16Na::SessionEvidence *evidence)
+{
+    const auto &previous=m_observationIdentity;
+    const bool changed=evidence?
+        ((previous.hasIdentity()&&evidence->hasIdentity()&&previous.identity()!=evidence->identity())||
+        (!previous.firmwareName().empty()&&!evidence->firmwareName().empty()&&previous.firmwareName()!=evidence->firmwareName())):
+        previous.hasIdentity();
+    if(changed){
+        m_passive.reset();m_sensorObservation.reset();resetReceivedSensors();resetCoolantTest();
+        m_observationIdentity.reset();
+    }
+    if(evidence&&evidence->hasIdentity()&&(!m_observationIdentity.hasIdentity()||!evidence->firmwareName().empty()))
+        m_observationIdentity=*evidence;
+}
+
 void DiagnosticPanel::updateData(const mems_data *data,const Mems16Na::SessionEvidence *na)
 {
     if (!data)return;
-    if(m_showing2J)endNaSession();
-    const bool identityChanged=na
-        ? m_naEvidence.firmwareName()!=na->firmwareName() || m_naEvidence.identity()!=na->identity()
-        : !m_naEvidence.firmwareName().empty();
-    if(identityChanged){
-        m_passive.reset();m_sensorObservation.reset();resetReceivedSensors();resetCoolantTest();
+    if(m_showing2J){
+        if(!na||!m_structuredEcuName.endsWith(QStringLiteral("80/7D")))endNaSession();
+        else {m_mems2jValues.clear();m_mems2jFaults.clear();}
     }
+    checkObservationIdentity(na);
     if(na)m_naEvidence=*na;
     else m_naEvidence.reset();
     m_passive.sample(m_naEvidence,data);
@@ -199,7 +212,7 @@ void DiagnosticPanel::endNaSession()
 {
     restoreNaChecksStyle();
     m_passive.reset();m_sensorObservation.reset();resetReceivedSensors();resetCoolantTest();m_coolantConnected=false;
-    m_naEvidence.reset();
+    m_naEvidence.reset();m_observationIdentity.reset();
     m_mems2jValues.clear();
     m_mems2jFaults.clear();
     m_showing2J=false;
@@ -215,7 +228,7 @@ bool DiagnosticPanel::diagnosticFresh() const
 {
     if(!m_haveData||!m_coolantConnected||!m_coolantFresh.isValid()||m_coolantFresh.elapsed()>3000)return false;
     if(m_showing2J)
-        return MemsStructuredSample::fresh(MemsStructuredSample::latestReceived(m_mems2jValues),QDateTime::currentMSecsSinceEpoch());
+        return MemsStructuredSample::fresh(MemsStructuredSample::latestEvidenceReceived(m_mems2jValues),QDateTime::currentMSecsSinceEpoch());
     return true;
 }
 
@@ -458,7 +471,7 @@ QString DiagnosticPanel::buildReport() const
     {
         QStringList report;
         const bool partial=m_structuredEcuName.endsWith(QStringLiteral("80/7D"));
-        const qint64 received=MemsStructuredSample::latestReceived(m_mems2jValues);
+        const qint64 received=MemsStructuredSample::latestEvidenceReceived(m_mems2jValues);
         const QString stamp=received>0?QDateTime::fromMSecsSinceEpoch(received).toString(QStringLiteral("dd/MM/yyyy hh:mm:ss")):I18n::text(29048);
         report << QStringLiteral("ECU MEMS MANAGER — %1").arg(m_structuredEcuName)
                << QStringLiteral("Date : %1").arg(stamp)
@@ -470,6 +483,18 @@ QString DiagnosticPanel::buildReport() const
             QStringList fields;
             for(int col=0;col<4;++col)if(m_checks->item(row,col))fields<<m_checks->item(row,col)->text();
             report<<fields.join(QStringLiteral(" | "));
+        }
+        // A valid 61 response need not contain a documented numeric field.
+        // Keep the original raw payload in the report, with its own date.
+        const auto packets=m_mems2jValues.value(QStringLiteral("_measurement_packets")).toMap();
+        const auto times=m_mems2jValues.value(QStringLiteral("_measurement_packets_at")).toMap();
+        for(auto it=packets.cbegin();it!=packets.cend();++it){
+            const auto payload=it.value().toByteArray();
+            const qint64 ms=times.value(it.key()).toLongLong();
+            if(payload.isEmpty()||ms<=0)continue;
+            report<<I18n::text(29062).arg(QStringLiteral("61/")+it.key())+QStringLiteral(" : ")+
+                QString::fromLatin1(payload.toHex(' ').toUpper())+QStringLiteral(" — ")+
+                QDateTime::fromMSecsSinceEpoch(ms).toString(QStringLiteral("dd/MM/yyyy hh:mm:ss"));
         }
         const bool current=MemsStructuredSample::currentFaultRead(m_mems2jValues,QDateTime::currentMSecsSinceEpoch());
         const bool complete=!partial&&current&&m_mems2jValues.value(QStringLiteral("_faults_complete")).toBool();
@@ -566,11 +591,14 @@ void DiagnosticPanel::exportReport()
 void DiagnosticPanel::update2JData(const QVariantMap &values, const QStringList &faults,
                                    const QString &family, const Mems16Na::SessionEvidence *ordinaryEvidence)
 {
-    if(!m_showing2J||m_structuredEcuName!=family)endNaSession();
+    if(!m_showing2J||m_structuredEcuName!=family){
+        const bool sameOrdinary=ordinaryEvidence&&family.endsWith(QStringLiteral("80/7D"))&&
+            m_haveData&&m_coolantConnected&&(!m_showing2J||m_structuredEcuName==family);
+        if(!sameOrdinary)endNaSession();
+        else restoreNaChecksStyle();
+    }
     if(ordinaryEvidence){
-        if(m_naEvidence.firmwareName()!=ordinaryEvidence->firmwareName()||m_naEvidence.identity()!=ordinaryEvidence->identity()){
-            m_passive.reset();m_sensorObservation.reset();resetReceivedSensors();
-        }
+        checkObservationIdentity(ordinaryEvidence);
         m_naEvidence=*ordinaryEvidence;
         m_passive.sample(m_naEvidence);
         m_sensorObservation.observe(Mems222::sample(m_naEvidence));
@@ -602,7 +630,7 @@ void DiagnosticPanel::rebuildStructured()
     const auto &faults=m_mems2jFaults;
     m_checks->setRowCount(0);
     const bool partial=family.endsWith(QStringLiteral("80/7D"));
-    const qint64 received=MemsStructuredSample::latestReceived(values);
+    const qint64 received=MemsStructuredSample::latestEvidenceReceived(values);
     const qint64 now=QDateTime::currentMSecsSinceEpoch();
     const QString stampText=received>0?QDateTime::fromMSecsSinceEpoch(received).toString(QStringLiteral("dd/MM/yyyy hh:mm:ss")):I18n::text(29048);
     m_status->setText(QStringLiteral("%1 — %2").arg(family,stampText));
@@ -878,13 +906,13 @@ void DiagnosticPanel::addSensorObservations()
             .arg(r.low*factor,0,'f',decimals).arg(r.high*factor,0,'f',decimals);
     };
     row(2972206,o.air.count?range(o.air,QStringLiteral("°C"),1,0):receivedSensorRange(2),
-        o.air.stored,o.air.changed()&&!o.air.stored,o.air.count?(o.air.stored?2972210:2972211):29112);
+        o.air.stored,o.air.changed()&&!o.air.stored,o.air.stored?2972210:o.air.count?2972211:29112);
     row(2972207,o.tps.count?range(o.tps,QStringLiteral("V"),5.0/255.0,2):receivedSensorRange(3),
-        o.tps.stored,o.tps.changed()&&!o.tps.stored,o.tps.count?(o.tps.stored?2972210:2972212):29112);
+        o.tps.stored,o.tps.changed()&&!o.tps.stored,o.tps.stored?2972210:o.tps.count?2972212:29112);
     row(2972208,o.switchKnown?I18n::text(2972213).arg(o.transitions):receivedSensorRange(4),
         false,o.switchResponse(),o.switchKnown?2972214:29112);
     row(2972209,o.map.count?range(o.map,QStringLiteral("kPa"),1,0):receivedSensorRange(5),
-        o.map.stored,o.map.changed()&&!o.map.stored,o.map.count?(o.map.stored?2972215:2972216):29112);
+        o.map.stored,o.map.changed()&&!o.map.stored,o.map.stored?2972215:o.map.count?2972216:29112);
 }
 QString DiagnosticPanel::sensorObservationsReport() const
 {

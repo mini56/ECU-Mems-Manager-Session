@@ -49,6 +49,8 @@ int main(int argc, char **argv)
             logged.value("_measurement_packets_at").toMap().value("0A").toLongLong()==
                 captured.value("_measurement_packets_at").toMap().value("0A").toLongLong()&&
             MemsStructuredSample::latestPacketReceived(captured)>0,"lossless logged packet and receipt");
+        ok&=require(MemsStructuredSample::latestEvidenceReceived(captured)>=
+            MemsStructuredSample::latestPacketReceived(captured),"raw-only receipt participates in session freshness");
         if(n<4)ok&=require(!captured.contains("lambda_feedback_percent")&&
             !captured.value("_received_at").toMap().contains("lambda_feedback_percent"),
             "packet receipt never fabricates a numeric receipt");

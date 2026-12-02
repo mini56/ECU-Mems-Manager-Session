@@ -835,9 +835,10 @@ void IaMemsService::askWithLibrary(const QString &question)
     // A qualified NA diagnosis must bypass obsolete rules and model-generated
     // conversions. Explicit workshop documentation keeps its original route.
     const QString injection=resolvedDocumentary?QString():injectionAnswer(trimmed);
-    const QString na=(injection.isEmpty()&&!resolvedDocumentary &&
+    const QString named=injection.isEmpty()&&!resolvedDocumentary?namedReceivedAnswer(trimmed):QString();
+    const QString na=(injection.isEmpty()&&named.isEmpty()&&!resolvedDocumentary &&
         !IaMemsConversationRouting::isDocumentationQuestion(trimmed))?naAnswer(trimmed):QString();
-    QString direct=!injection.isEmpty()?injection:na.isEmpty()&&!resolvedDocumentary?structuredAnswer(trimmed):na;
+    QString direct=!injection.isEmpty()?injection:!named.isEmpty()?named:na.isEmpty()&&!resolvedDocumentary?structuredAnswer(trimmed):na;
     if(direct.isEmpty()&&!resolvedDocumentary)direct=ordinaryHistoryRoute(trimmed);
     if(!direct.isEmpty()){
         clearStructuredMenuState(this);
@@ -919,7 +920,7 @@ void IaMemsService::askWithLibrary(const QString &question)
                 families<<queryScope.family.trimmed();
             for(const QString &family:{QStringLiteral("1.2"),
                 QStringLiteral("1.3"),QStringLiteral("1.6"),
-                QStringLiteral("1.9")}){
+                QStringLiteral("1.9"),QStringLiteral("2J"),QStringLiteral("3")}){
                 if(!families.contains(family))families<<family;
             }
             for(const QString &family:families){

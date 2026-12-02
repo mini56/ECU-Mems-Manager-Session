@@ -784,8 +784,8 @@ void IaMemsService::setStructuredDiagnostic(const QString &family,const QVariant
     if(partial)checkPartialHistoryIdentity(ordinary);
     const QVariantMap times=values.value(QStringLiteral("_received_at")).toMap();
     m_structuredValues=values;m_structuredReport=report;
-    m_structuredTimestamp=MemsStructuredSample::latestReceived(values);
-    ExpertObservation sample;sample.timestampMs=m_structuredTimestamp;
+    m_structuredTimestamp=MemsStructuredSample::latestEvidenceReceived(values);
+    ExpertObservation sample;sample.timestampMs=0;
     for(auto it=values.cbegin();it!=values.cend();++it){
         if(it.key().startsWith(QLatin1Char('_')))continue;
         // Packet text and reception metadata are not physical measurements.
@@ -795,6 +795,7 @@ void IaMemsService::setStructuredDiagnostic(const QString &family,const QVariant
         bool ok=false;const double value=it.value().toDouble(&ok);
         if(ok&&std::isfinite(value)){
             sample.values.insert(it.key(),value);
+            sample.timestampMs=qMax(sample.timestampMs,received);
             m_structuredLastNumericReceipt.insert(it.key(),received);
         }
     }
@@ -1017,8 +1018,9 @@ void IaMemsService::ask(const QString &question)
         return;
 
     const QString injection=injectionAnswer(trimmed);
-    const QString na=injection.isEmpty()&&!IaMemsConversationRouting::isDocumentationQuestion(trimmed)?naAnswer(trimmed):QString();
-    QString direct=!injection.isEmpty()?injection:na.isEmpty()?structuredAnswer(trimmed):na;
+    const QString named=injection.isEmpty()?namedReceivedAnswer(trimmed):QString();
+    const QString na=injection.isEmpty()&&named.isEmpty()&&!IaMemsConversationRouting::isDocumentationQuestion(trimmed)?naAnswer(trimmed):QString();
+    QString direct=!injection.isEmpty()?injection:!named.isEmpty()?named:na.isEmpty()?structuredAnswer(trimmed):na;
     if(direct.isEmpty())direct=ordinaryHistoryRoute(trimmed);
     if(!direct.isEmpty()){
         m_pendingGrounding.clear();
@@ -1304,6 +1306,48 @@ QString IaMemsService::softwareAnswer(const QString &question) const
     return QString();
 }
 
+QString IaMemsService::namedReceivedAnswer(const QString &question) const
+{
+    if(!m_structuredFamily.isEmpty()||IaMemsNa::otherRoute(question)||IaMemsNa::historyRequested(question)||
+       IaMemsConversationRouting::isDocumentationQuestion(question))return QString();
+    const bool na=m_naEvidence.identifiedProfile()!=nullptr;
+    const auto &history=na?m_naHistory:m_history;
+    if(history.isEmpty())return QString();
+    const QString family=na?QStringLiteral("1.6"):m_context.family.toUpper();
+    if(!IaMemsConversationRouting::liveGenerationCompatible(question,{family}))return QString();
+    const auto *requested=IaMemsNa::requestedProfile(question);
+    if(requested&&m_context.firmware.compare(QString::fromLatin1(requested->firmware),Qt::CaseInsensitive)!=0)
+        return QString();
+    const auto explicitContext=questionContext(question);
+    if(!explicitContext.firmware.isEmpty()&&explicitContext.firmware.compare(m_context.firmware,Qt::CaseInsensitive)!=0)
+        return QString();
+    const auto &sample=history.constLast();
+    if(sample.timestampMs<=0)return QString();
+    const QStringList lines=IaMemsNa::receivedFieldLines(sample,question);
+    if(lines.isEmpty()){
+        // Preserve the established metric, DTC and workshop routes. A clear
+        // request for current ECU values must not be diverted to document search.
+        if(na||IaResponseLogic::classify(question)!=IaResponseLogic::Intent::None||
+           IaMemsNa::requestedDtc(question)>=0||IaMemsNa::asksInjectionCorrection(question))return QString();
+        const QString text=IaResponseLogic::normalize(question);
+        if(IaResponseLogic::isMetricDefinitionQuestion(text))return QString();
+        if(IaResponseLogic::hasAny(text,{"valeurs ecu","mesures ecu","valeurs actuelles","mesures actuelles",
+            "current values","current measurements","ecu measurements","valores actuales","medidas actuales",
+            "valores atuais","misure attuali","valori attuali","aktuelle messwerte"}))
+            return currentValuesAnswer();
+        return QString();
+    }
+    // "RPM" is also the ordinary natural-language metric name. Preserve
+    // that original answer when it is the only requested channel.
+    if(lines.size()==1&&IaResponseLogic::classify(question)==IaResponseLogic::Intent::Rpm&&
+       IaResponseLogic::structuredFieldMentioned(question,QStringLiteral("rpm"),QString()))
+        return QString();
+    const qint64 now=QDateTime::currentMSecsSinceEpoch();
+    const QString stamp=QDateTime::fromMSecsSinceEpoch(sample.timestampMs).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss"));
+    const bool fresh=m_connected&&!m_injectionActive&&MemsStructuredSample::fresh(sample.timestampMs,now);
+    return IaResponseLogic::availabilityPrefix(fresh,stamp)+QStringLiteral("\n")+lines.join(QLatin1Char('\n'));
+}
+
 QString IaMemsService::currentValuesAnswer() const
 {
     if (m_history.isEmpty()) {
@@ -1326,6 +1370,10 @@ QString IaMemsService::currentValuesAnswer() const
           << QStringLiteral("• Lambda : %1 mV").arg(value(QStringLiteral("lambda_mv"), 0))
           << QStringLiteral("• Avance : %1°").arg(value(QStringLiteral("ignition_advance_deg"), 1))
           << QStringLiteral("• Dwell bobine : %1 ms").arg(value(QStringLiteral("coil_time_ms"), 3));
+    lines<<IaMemsNa::receivedFieldLines(m_history.constLast(),QString(),
+        {QStringLiteral("rpm"),QStringLiteral("coolant_c"),QStringLiteral("map_kpa"),
+         QStringLiteral("battery_v"),QStringLiteral("lambda_mv"),QStringLiteral("ignition_advance_deg"),
+         QStringLiteral("coil_time_ms")});
     if(!m_injectionHistory.isEmpty()){
         const auto &injection=m_injectionHistory.constLast();
         lines<<QStringLiteral("• ")+I18n::text(7901)+QStringLiteral(" : ")+
