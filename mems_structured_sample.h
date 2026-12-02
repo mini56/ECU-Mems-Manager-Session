@@ -12,6 +12,7 @@ inline bool plotColumn(const std::string &key){
     const std::string suffix="_received_at";
     return key!="frame80_raw"&&key!="frame7d_raw"&&key!="faults_raw"&&
         key!="_faults_current"&&key!="_faults_complete"&&key!="DATA_00_RAW"&&key!="DATA_06_RAW"&&
+        key!="_measurement_packets"&&key!="_measurement_packets_at"&&
         !(key.size()>=suffix.size()&&key.compare(key.size()-suffix.size(),suffix.size(),suffix)==0);
 }
 }

@@ -19,9 +19,16 @@ inline void qualifyCommonFields(Mems16Na::Value &hot,Mems16Na::Value &learn,
     if(has(learn))learn=available(learn.raw,learn.raw*0.1);
     if(has(idle))idle=available(idle.raw,int(idle.raw)-32768);
     if(has(count))count=available(count.raw,count.raw);
-    bool repeated=true;
-    for(const auto &v:refs)repeated=repeated&&has(v)&&v.raw==refs[0].raw;
-    if(repeated)for(auto &v:refs)v=available(v.raw,v.raw/256.0);
+    // The documented ROM reads the same RAM word for each of the four
+    // references (table 3D0A/0E/12/16). Compare every complete received
+    // copy, but do not require bytes that were never transmitted.
+    const Value *first=nullptr;
+    bool consistent=true;
+    for(const auto &v:refs)if(has(v)){
+        if(!first)first=&v;
+        else if(v.raw!=first->raw)consistent=false;
+    }
+    if(consistent)for(auto &v:refs)if(has(v))v=available(v.raw,v.raw/256.0);
 }
 struct Measurements {
     bool profile=false, pair=false;

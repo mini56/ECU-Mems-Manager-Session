@@ -773,7 +773,7 @@ QString IaMemsService::structuredAnswer(const QString &question) const
     if(!IaMemsConversationRouting::structuredGenerationCompatible(question,m_structuredFamily))
         return QString();
     const qint64 now=QDateTime::currentMSecsSinceEpoch();
-    const bool live=m_connected&&MemsStructuredSample::fresh(m_structuredTimestamp,now);
+    const bool live=m_connected&&!m_injectionActive&&MemsStructuredSample::fresh(m_structuredTimestamp,now);
     const QString stamp=m_structuredTimestamp>0?QDateTime::fromMSecsSinceEpoch(m_structuredTimestamp).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss")):I18n::text(29048);
     const QString heading=m_structuredFamily+QStringLiteral(" — ")+IaResponseLogic::availabilityPrefix(live,stamp);
     QStringList lines{heading};
@@ -818,7 +818,7 @@ QString IaMemsService::structuredAnswer(const QString &question) const
         const QString packetStamp=QDateTime::fromMSecsSinceEpoch(ms).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss"));
         return heading+QStringLiteral("\n")+I18n::text(29062).arg(QStringLiteral("61/")+packetId)+QStringLiteral(" : ")+
             QString::fromLatin1(packets.value(packetId).toByteArray().toHex(' ').toUpper())+QStringLiteral(" — ")+
-            IaResponseLogic::availabilityPrefix(m_connected&&MemsStructuredSample::fresh(ms,now),packetStamp);
+            IaResponseLogic::availabilityPrefix(m_connected&&!m_injectionActive&&MemsStructuredSample::fresh(ms,now),packetStamp);
     }
     const bool dtcRequest=structuredProtocol&&t.contains(QRegularExpression(QStringLiteral("\\bdtc\\b")));
     if(dtcRequest&&!m_structuredReport.isEmpty())return heading+QStringLiteral("\n")+m_structuredReport;
@@ -836,12 +836,12 @@ QString IaMemsService::structuredAnswer(const QString &question) const
         const QString key=QString::fromLatin1(field.key);
         if(!m_structuredValues.contains(key))return;
         bool ok=false;const double value=m_structuredValues.value(key).toDouble(&ok);
-        if(!ok)return;
+        if(!ok||!std::isfinite(value))return;
         const QString unit=QString::fromUtf8(field.unit);
         QString line=fieldLabel(field)+QStringLiteral(" : ")+QString::number(value,'f',field.decimals);
         if(!unit.isEmpty())line+=QStringLiteral(" ")+unit;
         const qint64 ms=MemsStructuredSample::receivedAt(m_structuredValues,key);
-        const bool current=m_connected&&MemsStructuredSample::fresh(ms,now);
+        const bool current=m_connected&&!m_injectionActive&&MemsStructuredSample::fresh(ms,now);
         const QString fieldStamp=ms>0?QDateTime::fromMSecsSinceEpoch(ms).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss")):I18n::text(29048);
         line+=QStringLiteral(" — ")+IaResponseLogic::availabilityPrefix(current,fieldStamp);
         if(current)line+=QStringLiteral(" — ")+fieldStamp;
@@ -870,7 +870,7 @@ QString IaMemsService::structuredAnswer(const QString &question) const
             const qint64 ms=MemsStructuredSample::receivedAt(m_structuredValues,it.key());
             const QString fieldStamp=ms>0?QDateTime::fromMSecsSinceEpoch(ms).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss")):I18n::text(29048);
             lines<<it.key()+QStringLiteral(" : ")+it.value().toString()+QStringLiteral(" — ")+
-                IaResponseLogic::availabilityPrefix(m_connected&&MemsStructuredSample::fresh(ms,now),fieldStamp);
+                IaResponseLogic::availabilityPrefix(m_connected&&!m_injectionActive&&MemsStructuredSample::fresh(ms,now),fieldStamp);
         }
     }
     if(intent==Intent::Diagnostic&&!m_structuredReport.isEmpty())return heading+QStringLiteral("\n")+m_structuredReport;
@@ -1120,12 +1120,12 @@ QString IaMemsService::groundingFor(const QString &question)
         return documentaryKnowledge.isEmpty()?I18n::text(29000):documentaryKnowledge;
     }
     const qint64 age=m_history.isEmpty()?-1:QDateTime::currentMSecsSinceEpoch()-m_history.constLast().timestampMs;
-    const bool fresh=m_connected&&age>=0&&age<=3000;
+    const bool fresh=m_connected&&!m_injectionActive&&age>=0&&age<=3000;
     if (intent == IaResponseLogic::Intent::EngineState)
         return IaResponseLogic::engineStateAnswer(m_history.isEmpty() ? QHash<QString, double>() : m_history.constLast().values,
                                                   fresh);
     if (intent == IaResponseLogic::Intent::Diagnostic){
-        if(m_connected&&!m_ordinaryReport.isEmpty()&&MemsStructuredSample::fresh(m_ordinaryReportAt,QDateTime::currentMSecsSinceEpoch()))
+        if(m_connected&&!m_injectionActive&&!m_ordinaryReport.isEmpty()&&MemsStructuredSample::fresh(m_ordinaryReportAt,QDateTime::currentMSecsSinceEpoch()))
             return m_ordinaryReport;
         return IaResponseLogic::diagnosticAnswer(m_history.isEmpty() ? QHash<QString, double>() : m_history.constLast().values,
                                                  fresh);
@@ -1250,7 +1250,7 @@ QString IaMemsService::currentValuesAnswer() const
     };
     QStringList lines;
     const qint64 age=QDateTime::currentMSecsSinceEpoch()-m_history.constLast().timestampMs;
-    lines << IaResponseLogic::availabilityPrefix(m_connected&&age>=0&&age<=3000,
+    lines << IaResponseLogic::availabilityPrefix(m_connected&&!m_injectionActive&&age>=0&&age<=3000,
         QDateTime::fromMSecsSinceEpoch(m_history.constLast().timestampMs).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss")))+QStringLiteral(" :")
           << QStringLiteral("• Régime : %1 tr/min").arg(value(QStringLiteral("rpm"), 0))
           << QStringLiteral("• Température liquide : %1 °C").arg(value(QStringLiteral("coolant_c"), 0))

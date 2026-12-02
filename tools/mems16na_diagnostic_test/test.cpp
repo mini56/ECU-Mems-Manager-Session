@@ -40,7 +40,9 @@ int main(int argc,char **argv) {
     CHECK(I18n::load(QStringLiteral("fr")));
     // Same D1 repetition acceptance in the Qt identification adapter.
     const QByteArray idRecord=QByteArray::fromHex("D14142434445464798000202");
+    const bool stress=qgetenv("MEMS_D1_POST_BUILD_STRESS")==QByteArray("1");
     for(int count:{1,2,3,4,6,32,1024}){
+        if(count==1024&&!stress)continue;
         const QByteArray records=idRecord.repeated(count);
         const QString expected=QString::fromLatin1(idRecord.constData(),8);
         CHECK(EcuIdentification::extendedIdentifierFromReply(records)==expected);

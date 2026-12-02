@@ -40,6 +40,32 @@ int main(){
     longA.pop_back();longA[0]=28;s.setExtended80(longA);
     b[29]++;s.setExtended7d(b);
     m=Mems220::decode(s);assert(m.pair&&m.throttleReference.availability==Availability::Unverified);
+    // Known common source, independently present complete copies. A
+    // missing later copy must not hide an earlier one; a conflicting
+    // received copy still prevents the physical interpretation.
+    const auto full=fixture().extended7d();
+    for(unsigned n=1;n<=33;++n){
+        auto prefix=full;prefix.resize(n);prefix[0]=static_cast<std::uint8_t>(n);
+        auto partial=fixture();
+        auto pa=partial.extended80();
+        assert(partial.observeRawPair(pa.data(),pa.size(),prefix.data(),prefix.size()));
+        const auto m=Mems220::decode(partial);
+        assert(m.throttleReference.availability==(n>=25?Availability::Available:Availability::Missing));
+        if(n>=25)assert(m.throttleReference.calculated==42.5);
+        if(n>=27){
+            prefix[25]++;
+            assert(partial.observeRawPair(pa.data(),pa.size(),prefix.data(),prefix.size()));
+            assert(Mems220::decode(partial).throttleReference.availability==Availability::Unverified);
+        }
+    }
+    {
+        Value hot=missing(),learn=missing(),idle=missing(),count=missing();
+        Value refs[4]={missing(),unverified(10880),missing(),unverified(10880)};
+        Mems220::qualifyCommonFields(hot,learn,idle,count,refs);
+        assert(refs[0].availability==Availability::Missing&&refs[2].availability==Availability::Missing);
+        assert(refs[1].availability==Availability::Available&&refs[1].calculated==42.5);
+        assert(refs[3].availability==Availability::Available&&refs[3].calculated==42.5);
+    }
     b.resize(14);b[0]=14;s.setExtended7d(b);
     const auto shortSample=Mems220::decode(s);
     assert(!shortSample.pair&&shortSample.learnVoltage.availability==Availability::Available);
