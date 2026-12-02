@@ -584,6 +584,21 @@ int main(void){
         mems_manager_disconnect_auto(s);s=NULL;
         reset();g.count=2;g.success_port=2;g.success_family=20;g.cancel_after=1;
         CHECK(!mems_manager_auto_connect_on_port("COM2",MEMS_MANAGER_CABLE_KLINE,&s,cancel,NULL,NULL,&r)&&r==MEMS_MANAGER_AUTO_CANCELLED&&g.n==1&&!s&&!g.live);
+        /* A caller-selected port stays usable even if enumeration is
+         * unavailable, empty or returns a different port. */
+        for(unsigned mode=0;mode<3;++mode)for(unsigned cable=1;cable<=2;++cable){
+            reset();g.count=mode==1?0:1;g.enumeration_error=mode==0;
+            g.success_port=2;g.success_family=cable==MEMS_MANAGER_CABLE_ROSCO?1:19;
+            CHECK(mems_manager_auto_connect_on_port("COM2",(uint8_t)cable,&s,cancel,NULL,NULL,&r));
+            CHECK(g.enumeration_calls==1&&g.n==1&&g.logs[0]==200+g.success_family);
+            CHECK(mems_manager_get_session_identity(s,&id)&&!strcmp(id.adapter.port,"COM2")&&
+                  !strcmp(id.adapter.device_path,"\\\\.\\COM2")&&!id.adapter.detected_by_system&&
+                  id.adapter.family==MEMS_MANAGER_ADAPTER_CONFIGURED);
+            mems_manager_disconnect_auto(s);s=NULL;
+        }
+        reset();g.enumeration_error=true;g.cancel_enumeration_at=1;
+        CHECK(!mems_manager_auto_connect_on_port("COM2",MEMS_MANAGER_CABLE_KLINE,&s,cancel,NULL,NULL,&r)&&
+              r==MEMS_MANAGER_AUTO_CANCELLED&&!s&&!g.n);
         reset();
         const char *aliases[]={"com2","COM02"," COM2 ","\\\\.\\com2"};
         for(unsigned j=0;j<sizeof(aliases)/sizeof(aliases[0]);++j){

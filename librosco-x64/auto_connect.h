@@ -57,7 +57,10 @@ ROSCO_API bool mems_manager_auto_connect(const char *preferred_device,
  * historical discovery, never probes a different port or incompatible
  * cable family. K-Line order: 1.9, 2J, 3. ROSCO cable: only legacy 1.x.
  * USB chipset is not proof of the physical cable. The caller must select
- * the correct cable; the actual ECU handshake still establishes family. */
+ * the correct cable; the actual ECU handshake still establishes family.
+ * Windows enumeration is optional metadata in this explicit-port API:
+ * absent/failed enumeration does not prevent the selected port from being
+ * tried. The fallback is marked configured, not detected by Windows. */
 enum { MEMS_MANAGER_CABLE_ROSCO=1u,MEMS_MANAGER_CABLE_KLINE=2u };
 ROSCO_API bool mems_manager_auto_connect_on_port(const char *port,uint8_t cable,
     mems_manager_auto_session **out_session,mems_manager_auto_cancel_fn cancelled,
@@ -89,7 +92,8 @@ ROSCO_API bool mems_manager_auto_read_legacy(mems_manager_auto_session *s,mems_d
  * partial failure or cancellation. Return true only on complete success.
  * Pre-I/O rejection leaves outputs unchanged. Buffers must not overlap.
  * No extra requests beyond the existing paired read; no profile gate.
- * This paired operation does not replace individual-read counters/cache. */
+ * This paired operation updates individual-read observations; it does not
+ * replace the most recent individual raw-reply cache. */
 ROSCO_API bool mems_manager_auto_read_legacy_partial(mems_manager_auto_session *s,
     mems_raw_frames* raw,mems_legacy_measurements* out);
 /* Same normal-mode legacy session, one 80 or 7D packet, with no identity

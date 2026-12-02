@@ -166,6 +166,7 @@ static bool connect_impl(const char *preferred_device,uint8_t cable,
     static const mems_manager_auto_family only_kline[]={MEMS_MANAGER_AUTO_19,
         MEMS_MANAGER_AUTO_2J,MEMS_MANAGER_AUTO_3};
     static const mems_manager_auto_family only_rosco[]={MEMS_MANAGER_AUTO_ROSCO_1X};
+    mems_manager_serial_adapter manual={0};
     mems_manager_serial_adapter *adapters=NULL;size_t count=0,capacity=0;
     mems_manager_auto_session *s=NULL;
     mems_manager_auto_result status=MEMS_MANAGER_AUTO_INVALID;
@@ -174,23 +175,38 @@ static bool connect_impl(const char *preferred_device,uint8_t cable,
     if(!out_session)return false;
     *out_session=NULL;
     if(cancelled&&cancelled(user)){status=MEMS_MANAGER_AUTO_CANCELLED;goto done;}
-    bool enumerated=mems_manager_list_serial_adapters(preferred_device,NULL,0,&count);
-    if(cancelled&&cancelled(user)){status=MEMS_MANAGER_AUTO_CANCELLED;goto done;}
-    if(!enumerated){
-        status=MEMS_MANAGER_AUTO_ENUMERATION_FAILED;goto done;
-    }
-    /* A growing snapshot is not an enumeration failure. Capacity only
-     * grows, subject to resource bounds and cancellation. */
-    while(count>capacity){
-        mems_manager_serial_adapter *next;
-        if(count>SIZE_MAX/sizeof(*next)){status=MEMS_MANAGER_AUTO_RESOURCE_FAILED;goto done;}
-        next=(mems_manager_serial_adapter*)realloc(adapters,count*sizeof(*next));
-        if(!next){status=MEMS_MANAGER_AUTO_RESOURCE_FAILED;goto done;}
-        adapters=next;capacity=count;
-        enumerated=mems_manager_list_serial_adapters(preferred_device,adapters,capacity,&count);
+    if(cable){
+        /* An explicit, validated physical port/cable does not depend on
+         * unrelated Windows device enumeration. The preferred-port
+         * snapshot supplies optional metadata only. */
+        const bool enumerated=mems_manager_list_serial_adapters(preferred_device,&manual,1,&count);
+        if(cancelled&&cancelled(user)){status=MEMS_MANAGER_AUTO_CANCELLED;goto done;}
+        if(!enumerated||!count||strcmp(manual.port,preferred_device)!=0){
+            memset(&manual,0,sizeof(manual));
+            manual.family=MEMS_MANAGER_ADAPTER_CONFIGURED;
+        }
+        snprintf(manual.port,sizeof(manual.port),"%s",preferred_device);
+        snprintf(manual.device_path,sizeof(manual.device_path),"\\\\.\\%s",preferred_device);
+        adapters=&manual;count=1;
+    }else{
+        bool enumerated=mems_manager_list_serial_adapters(preferred_device,NULL,0,&count);
         if(cancelled&&cancelled(user)){status=MEMS_MANAGER_AUTO_CANCELLED;goto done;}
         if(!enumerated){
             status=MEMS_MANAGER_AUTO_ENUMERATION_FAILED;goto done;
+        }
+        /* A growing snapshot is not an enumeration failure. Capacity only
+         * grows, subject to resource bounds and cancellation. */
+        while(count>capacity){
+            mems_manager_serial_adapter *next;
+            if(count>SIZE_MAX/sizeof(*next)){status=MEMS_MANAGER_AUTO_RESOURCE_FAILED;goto done;}
+            next=(mems_manager_serial_adapter*)realloc(adapters,count*sizeof(*next));
+            if(!next){status=MEMS_MANAGER_AUTO_RESOURCE_FAILED;goto done;}
+            adapters=next;capacity=count;
+            enumerated=mems_manager_list_serial_adapters(preferred_device,adapters,capacity,&count);
+            if(cancelled&&cancelled(user)){status=MEMS_MANAGER_AUTO_CANCELLED;goto done;}
+            if(!enumerated){
+                status=MEMS_MANAGER_AUTO_ENUMERATION_FAILED;goto done;
+            }
         }
     }
     if(cancelled&&cancelled(user)){status=MEMS_MANAGER_AUTO_CANCELLED;goto done;}
@@ -224,7 +240,7 @@ static bool connect_impl(const char *preferred_device,uint8_t cable,
     if(cancelled_now(s))status=MEMS_MANAGER_AUTO_CANCELLED;
 done:
     if(s){release_transport(s);mems_manager_clear_trace(s);free(s);}
-    free(adapters);
+    if(adapters!=&manual)free(adapters);
     if(result)*result=status;
     return status==MEMS_MANAGER_AUTO_OK;
 }

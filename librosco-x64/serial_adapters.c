@@ -333,18 +333,24 @@ static bool order(adapter_list *l,const char *preferred)
     if(i)memmove(l->items+1,l->items,i*sizeof(*l->items));
     l->items[0]=a;return true;
 }
+static bool finish_snapshot(adapter_list *l,const char *preferred,bool setup,bool dos)
+{
+    if(!setup&&!dos&&!l->count){
+        char port[16];
+        /* No confirmed entries and neither enumerator completed. Only an
+         * explicitly configured port can still be returned. */
+        if(!normalize(preferred,port))return false;
+    }
+    /* SetupAPI may have returned individually valid devices before an
+     * enumeration error. Preserve them even if DOS enumeration fails.
+     * Each row's detected_by_system describes that row, not completeness. */
+    return order(l,preferred);
+}
 static bool snapshot(adapter_list *l,const char *preferred)
 {
     bool setup=false,dos=false;
     if(!enumerate_setup(l,&setup)||!enumerate_dos(l,&dos))return false;
-    if(!setup&&!dos){
-        char port[16];
-        /* Both OS enumerators failed. Keep an explicitly configured port
-         * available, without claiming that an incomplete snapshot is valid. */
-        if(!normalize(preferred,port))return false;
-        l->count=0;
-    }
-    return order(l,preferred);
+    return finish_snapshot(l,preferred,setup,dos);
 }
 bool mems_manager_list_serial_adapters(const char *preferred_device,
     mems_manager_serial_adapter *out,size_t capacity,size_t *total)

@@ -107,6 +107,21 @@ int main(void)
     CHECK(order(&l,"\\\\.\\COM12")&&strcmp(l.items[0].port,"COM12")==0);
     CHECK(order(&l,"COM99")&&l.count==3&&!l.items[0].detected_by_system&&l.items[0].family==MEMS_MANAGER_ADAPTER_CONFIGURED);
     free(l.items);
+    /* Both enumerators fail after SetupAPI has supplied one valid port.
+     * Preserve its identity, and order the manual fallback independently. */
+    l=(adapter_list){0};
+    CHECK(make_adapter("COM7",true,&a)&&append(&l,&a));
+    CHECK(finish_snapshot(&l,NULL,false,false)&&l.count==1&&
+          !strcmp(l.items[0].port,"COM7")&&l.items[0].detected_by_system);
+    CHECK(finish_snapshot(&l,"COM7",false,false)&&l.count==1&&l.items[0].detected_by_system);
+    CHECK(finish_snapshot(&l,"COM8",false,false)&&l.count==2&&
+          !strcmp(l.items[0].port,"COM8")&&!l.items[0].detected_by_system&&
+          !strcmp(l.items[1].port,"COM7")&&l.items[1].detected_by_system);
+    free(l.items);l=(adapter_list){0};
+    CHECK(!finish_snapshot(&l,NULL,false,false)&&!l.count);
+    CHECK(finish_snapshot(&l,NULL,true,false)&&!l.count);
+    CHECK(finish_snapshot(&l,"COM9",false,false)&&l.count==1&&!l.items[0].detected_by_system);
+    free(l.items);
     CHECK(!mems_manager_list_serial_adapters(NULL,NULL,1,&total));
     CHECK(!mems_manager_get_adapter_details("invalid",&a));
     CHECK(mems_manager_list_serial_adapters("COM65535",NULL,0,&total)&&total>=1);
