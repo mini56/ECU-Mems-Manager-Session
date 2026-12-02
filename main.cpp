@@ -564,10 +564,7 @@ int main(int argc, char *argv[])
     if(taskbarRequested && !TaskbarAutoHide::apply(true)){
         languageSettings.setValue(QStringLiteral("Settings/TaskbarAutoHide"),false);
         languageSettings.sync();
-        QMessageBox::warning(&window,
-            QStringLiteral("Barre des tâches Windows"),
-            QStringLiteral("Windows n'a pas accepté le masquage automatique. "
-                "Cette option a été désactivée sans modifier vos autres réglages."));
+        QMessageBox::warning(&window,I18n::text(2982016),I18n::text(2982018));
     }
     QTimer::singleShot(0,&window,[&](){
         qInfo()<<"STARTUP_WINDOW_READY_MS"<<startupClock.elapsed();

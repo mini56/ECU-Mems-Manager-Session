@@ -12,7 +12,7 @@ void AboutBox::showAbout(QWidget* parent)
 {
     const QString text =
         QStringLiteral("<h2>ECU Mems Manager</h2>")
-        + QStringLiteral("<p>Version ") + QStringLiteral(APP_VERSION) + QStringLiteral("</p>")
+        + QStringLiteral("<p>") + I18n::text(2982022) + QStringLiteral(" ") + QStringLiteral(APP_VERSION) + QStringLiteral("</p>")
         + QStringLiteral("<p><b>") + I18n::text(6200) /* EN: Compatible with: */ + QStringLiteral("</b></p>")
         + QStringLiteral("<ul>")
         + QStringLiteral("<li>Rover MEMS 1.2 (") + I18n::text(6206) /* EN: to be tested */ + QStringLiteral(")</li>")

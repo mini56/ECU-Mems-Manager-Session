@@ -1,6 +1,7 @@
 #include "singleinstance.h"
 #include "nativewindowstyle.h"
 #include "mainwindow.h"
+#include "i18n.h"
 
 #include <QApplication>
 #include <QMessageBox>
@@ -30,40 +31,22 @@ struct ExistingInstanceText
     QString message;
 };
 
-static ExistingInstanceText existingInstanceText(const QString &language)
+static ExistingInstanceText existingInstanceText()
 {
-    if (language == QStringLiteral("en"))
-        return {QStringLiteral("ECU MEMS Manager already running"),
-                QStringLiteral("ECU MEMS Manager is already running. The existing instance will be closed so this new startup can continue.")};
-    if (language == QStringLiteral("es"))
-        return {QString::fromUtf8("ECU MEMS Manager ya está abierto"),
-                QString::fromUtf8("ECU MEMS Manager ya está abierto. La instancia existente se cerrará para que este nuevo inicio pueda continuar.")};
-    if (language == QStringLiteral("it"))
-        return {QStringLiteral("ECU MEMS Manager è già aperto"),
-                QStringLiteral("ECU MEMS Manager è già aperto. L'istanza esistente verrà chiusa per consentire il proseguimento di questo nuovo avvio.")};
-    if (language == QStringLiteral("pt"))
-        return {QString::fromUtf8("ECU MEMS Manager já está aberto"),
-                QString::fromUtf8("ECU MEMS Manager já está aberto. A instância existente será fechada para que esta nova inicialização possa continuar.")};
-    if (language == QStringLiteral("de"))
-        return {QStringLiteral("ECU MEMS Manager ist bereits geöffnet"),
-                QStringLiteral("ECU MEMS Manager ist bereits geöffnet. Die vorhandene Instanz wird geschlossen, damit dieser neue Start fortgesetzt werden kann.")};
-
-    return {QString::fromUtf8("ECU MEMS Manager déjà ouvert"),
-            QString::fromUtf8("ECU MEMS Manager est déjà ouvert. L'instance déjà ouverte va être fermée pour continuer ce nouveau démarrage.")};
+    return {I18n::text(2982019), I18n::text(2982020)};
 }
 
 static void showExistingInstanceNotice()
 {
     QSettings settings(QSettings::IniFormat, QSettings::UserScope, PROJECTNAME);
     settings.beginGroup(QStringLiteral("Settings"));
-    QString language = settings.value(QStringLiteral("Language"), QStringLiteral("fr")).toString().toLower();
     QString theme = settings.value(QStringLiteral("Theme"), QStringLiteral("light")).toString().toLower();
     settings.endGroup();
 
     if (theme == QStringLiteral("sombre"))
         theme = QStringLiteral("dark");
 
-    const ExistingInstanceText text = existingInstanceText(language);
+    const ExistingInstanceText text = existingInstanceText();
     QMessageBox box(QMessageBox::Information, text.title, text.message, QMessageBox::Ok, nullptr);
     box.setWindowFlag(Qt::WindowStaysOnTopHint, true);
     const bool dark = theme == QStringLiteral("dark");
@@ -125,7 +108,7 @@ static void handleDuplicateStartup()
 
     QMessageBox box(QMessageBox::Critical,
                     QStringLiteral("ECU MEMS Manager"),
-                    QString::fromUtf8("Impossible de fermer l'instance déjà ouverte. Le nouveau démarrage est annulé."),
+                    I18n::text(2982021),
                     QMessageBox::Ok, nullptr);
     box.setWindowFlag(Qt::WindowStaysOnTopHint, true);
     box.setStyleSheet(QStringLiteral(

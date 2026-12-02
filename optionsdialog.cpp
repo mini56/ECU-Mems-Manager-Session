@@ -248,35 +248,19 @@ void OptionsDialog::setupWidgets()
 
   // The Windows taskbar is a system-wide setting, so the explanation is
   // permanently visible beside the user's explicit opt-in.
-  const bool french=m_language==QStringLiteral("fr");
-  QLabel *displayTitle=new QLabel(french
-      ?QStringLiteral("AFFICHAGE — BARRE DES TÂCHES WINDOWS")
-      :QStringLiteral("DISPLAY — WINDOWS TASKBAR"),this);
+  QLabel *displayTitle=new QLabel(I18n::text(2982013),this);
   displayTitle->setStyleSheet(QStringLiteral(
       "color:#ff9828;font-size:12px;font-weight:700;"));
   m_grid->addWidget(displayTitle,row++,0,1,2);
 
-  m_taskbarAutoHideBox=new QCheckBox(french
-      ?QStringLiteral("Masquer automatiquement la barre des tâches Windows")
-      :QStringLiteral("Automatically hide the Windows taskbar"),this);
+  m_taskbarAutoHideBox=new QCheckBox(I18n::text(2982014),this);
   m_taskbarAutoHideBox->setObjectName(QStringLiteral("taskbarAutoHideCheckbox"));
   m_taskbarAutoHideBox->setChecked(m_taskbarAutoHide);
   m_taskbarAutoHideBox->setStyleSheet(QStringLiteral(
       "color:#ecf1f5;background:transparent;font-weight:600;"));
   m_grid->addWidget(m_taskbarAutoHideBox,row++,0,1,2);
 
-  m_taskbarExplanation=new QLabel(french
-      ?QStringLiteral("Ce choix modifie temporairement le réglage de la barre des "
-          "tâches pour tout Windows, et pas seulement ce logiciel. "
-          "Déplacez la souris vers le bord de l'écran pour la faire apparaître. "
-          "L'état précédent est restauré à la fermeture ; en cas d'arrêt "
-          "anormal, une surveillance et une vérification au prochain démarrage "
-          "tentent aussi de le rétablir. Désactivé par défaut.")
-      :QStringLiteral("This temporarily changes the taskbar setting for the "
-          "entire Windows desktop, not just this program. Move your pointer to "
-          "the screen edge to reveal it. The former setting is restored on "
-          "exit; a separate monitor and next-start check can recover it after "
-          "an unexpected exit. Off by default."),this);
+  m_taskbarExplanation=new QLabel(I18n::text(2982015),this);
   m_taskbarExplanation->setObjectName(QStringLiteral("taskbarAutoHideExplanation"));
   m_taskbarExplanation->setWordWrap(true);
   m_taskbarExplanation->setMinimumWidth(440);
@@ -351,17 +335,7 @@ void OptionsDialog::accept()
 
   const bool requestedAutoHide=m_taskbarAutoHideBox->isChecked();
   if(!TaskbarAutoHide::apply(requestedAutoHide)){
-      QMessageBox::warning(this,
-          m_language==QStringLiteral("fr")
-              ?QStringLiteral("Barre des tâches Windows")
-              :QStringLiteral("Windows taskbar"),
-          m_language==QStringLiteral("fr")
-              ?QStringLiteral("Windows n'a pas accepté le masquage automatique "
-                  "ou la restauration du réglage précédent. "
-                  "Aucune nouvelle préférence n'a été enregistrée.")
-              :QStringLiteral("Windows could not apply the automatic-hide "
-                  "setting or restore the prior preference. "
-                  "No new preference was saved."));
+      QMessageBox::warning(this,I18n::text(2982016),I18n::text(2982017));
       return;
   }
   m_taskbarAutoHide=requestedAutoHide;

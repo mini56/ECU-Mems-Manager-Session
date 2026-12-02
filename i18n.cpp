@@ -20,6 +20,8 @@
 #include <QTextEdit>
 #include <QWidget>
 #include <QXmlStreamReader>
+#include <QTranslator>
+#include <QByteArray>
 
 I18n::I18n(QObject *parent) : QObject(parent) {}
 
@@ -151,9 +153,47 @@ QString I18n::disconnectedStatus()
     return text(2981000);
 }
 
+namespace {
+class SessionQtTranslator final : public QTranslator
+{
+public:
+    using QTranslator::QTranslator;
+    bool isEmpty() const override { return false; }
+    QString translate(const char *context,const char *sourceText,
+                      const char *disambiguation=nullptr,int n=-1) const override
+    {
+        Q_UNUSED(disambiguation)
+        Q_UNUSED(n)
+        const QByteArray ctx(context);
+        if(ctx!="QPlatformTheme" && ctx!="QDialogButtonBox" && ctx!="QMessageBox" &&
+           ctx!="QFileDialog" && ctx!="QInputDialog") return QString();
+        const QString source=QString::fromUtf8(sourceText);
+        QString plain=source;
+        plain.remove(QLatin1Char('&'));
+        static const struct { const char *text; int key; } buttons[]={
+            {"Yes",2982002},{"No",2982003},{"Cancel",2982024},
+            {"Open",2982025},{"Save",2982026},{"Close",2982027},
+            {"Apply",2982028},{"Retry",2982029},{"Ignore",2982030},
+            {"Abort",2982031},{"Help",2982032},{"OK",2982033}
+        };
+        for(const auto &button:buttons)
+            if(plain==QString::fromLatin1(button.text)) {
+                QString translated=I18n::text(button.key);
+                if(source.startsWith(QLatin1Char('&'))&&!translated.startsWith(QLatin1Char('[')))
+                    translated.prepend(QLatin1Char('&'));
+                return translated;
+            }
+        return QString();
+    }
+};
+}
+
 void I18n::install(QApplication *app)
 {
-    if (app) app->installEventFilter(instance());
+    if (!app) return;
+    static SessionQtTranslator translator;
+    app->installTranslator(&translator);
+    app->installEventFilter(instance());
 }
 
 void I18n::apply(QWidget *root)

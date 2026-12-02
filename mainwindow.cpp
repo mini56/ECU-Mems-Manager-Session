@@ -163,32 +163,7 @@ struct ExitConfirmationText
 
 static ExitConfirmationText exitConfirmationText()
 {
-    const QString language = I18n::language().toLower();
-
-    if (language == QStringLiteral("en"))
-        return {QStringLiteral("Exit ECU MEMS Manager"),
-                QStringLiteral("Do you really want to exit ECU MEMS Manager?"),
-                QStringLiteral("Yes"), QStringLiteral("No")};
-    if (language == QStringLiteral("es"))
-        return {QString::fromUtf8("Salir de ECU MEMS Manager"),
-                QString::fromUtf8("¿Realmente desea salir de ECU MEMS Manager?"),
-                QString::fromUtf8("Sí"), QStringLiteral("No")};
-    if (language == QStringLiteral("it"))
-        return {QStringLiteral("Uscire da ECU MEMS Manager"),
-                QStringLiteral("Vuoi davvero uscire da ECU MEMS Manager?"),
-                QString::fromUtf8("Sì"), QStringLiteral("No")};
-    if (language == QStringLiteral("pt"))
-        return {QStringLiteral("Sair do ECU MEMS Manager"),
-                QStringLiteral("Deseja realmente sair do ECU MEMS Manager?"),
-                QStringLiteral("Sim"), QString::fromUtf8("Não")};
-    if (language == QStringLiteral("de"))
-        return {QStringLiteral("ECU MEMS Manager beenden"),
-                QString::fromUtf8("Möchten Sie ECU MEMS Manager wirklich beenden?"),
-                QStringLiteral("Ja"), QStringLiteral("Nein")};
-
-    return {QStringLiteral("Quitter ECU MEMS Manager"),
-            QString::fromUtf8("Voulez-vous vraiment quitter ECU MEMS Manager ?"),
-            QStringLiteral("Oui"), QStringLiteral("Non")};
+    return {I18n::text(2982000), I18n::text(2982001), I18n::text(2982002), I18n::text(2982003)};
 }
 
 static bool confirmMainWindowClose(QMainWindow *window)
@@ -1060,7 +1035,7 @@ void MainWindow::onEcuIdReceived(QByteArray id)
 {
   if(id.size()!=4)return;
   m_rawEcuId=id;
-  m_rawEcuIdText = QStringLiteral("ID ECU : %1").arg(QString::fromLatin1(id.toHex(' ').toUpper()));
+  m_rawEcuIdText = I18n::text(2982023).arg(QString::fromLatin1(id.toHex(' ').toUpper()));
   m_recordingEcuIdentity = m_rawEcuIdText;
   m_ui->m_ecuIdLabel->setText(m_rawEcuIdText);
   if(m_logger)m_logger->EcuIdTransmitted(m_recordingEcuIdentity);
@@ -2657,14 +2632,7 @@ void MainWindow::onRecordedAnomaliesCleared(bool workerHadHistory)
     // Do not reset the current DTC comparison baseline, live lamps, or logs.
     EcuCommunicationLog::note(hadHistory?QStringLiteral("ANOMALIES_LOCALES_EFFACEES"):
                                         QStringLiteral("ANOMALIES_LOCALES_AUCUNE_A_EFFACER"));
-    const QString lang=I18n::language().toLower();
-    QString message;
-    if(lang==QStringLiteral("en"))message=hadHistory?QStringLiteral("Stored anomalies cleared."):QStringLiteral("No stored anomalies to clear.");
-    else if(lang==QStringLiteral("de"))message=hadHistory?QStringLiteral("Gespeicherte Auffälligkeiten gelöscht."):QStringLiteral("Keine gespeicherten Auffälligkeiten zum Löschen.");
-    else if(lang==QStringLiteral("es"))message=hadHistory?QStringLiteral("Anomalías registradas borradas."):QStringLiteral("No hay anomalías registradas que borrar.");
-    else if(lang==QStringLiteral("it"))message=hadHistory?QStringLiteral("Anomalie registrate cancellate."):QStringLiteral("Nessuna anomalia registrata da cancellare.");
-    else if(lang==QStringLiteral("pt"))message=hadHistory?QStringLiteral("Anomalias registadas apagadas."):QStringLiteral("Nenhuma anomalia registada para apagar.");
-    else message=hadHistory?QStringLiteral("Anomalies enregistrées effacées."):QStringLiteral("Aucune anomalie enregistrée à effacer.");
+    const QString message=I18n::text(hadHistory?2982004:2982005);
     QMessageBox::information(this,I18n::text(7064),message,QMessageBox::Ok);
 }
 
@@ -3277,7 +3245,7 @@ void MainWindow::onMoveIACComplete()
 void MainWindow::onCommandError()
 {
   EcuCommunicationLog::note(QStringLiteral("ERREUR_COMMANDE"));
-  QMessageBox::warning(this, I18n::text(7063) /* EN: Error */, "Erreur lors de l'envoi de la commande.", QMessageBox::Ok);
+  QMessageBox::warning(this, I18n::text(7063) /* EN: Error */, I18n::text(2982006), QMessageBox::Ok);
 }
 
 void MainWindow::onFaultCodeClearComplete()
@@ -3297,32 +3265,32 @@ void MainWindow::onFaultCodeClearComplete()
         MemsStructuredSample::currentFaultRead(values,QDateTime::currentMSecsSinceEpoch()),
         values.value(QStringLiteral("_faults_complete")).toBool(),!faults.isEmpty()));
     QMessageBox::information(this,I18n::text(7064),
-        QStringLiteral("Commande d'effacement acceptée. Le résultat doit être confirmé par une nouvelle lecture des défauts."),QMessageBox::Ok);
+        I18n::text(2982007),QMessageBox::Ok);
     return;
   }
   QMessageBox::information(this,I18n::text(7064),
-      QStringLiteral("Commande d'effacement acceptée. Le résultat doit être confirmé par une nouvelle lecture des défauts."),QMessageBox::Ok);
+      I18n::text(2982007),QMessageBox::Ok);
 }
 
 void MainWindow::onAdjustmentsResetComplete()
 {
-  QMessageBox::information(this, I18n::text(7065) /* EN: Completed */, "Réglages réinitialisés avec succès.", QMessageBox::Ok);
+  QMessageBox::information(this, I18n::text(7065) /* EN: Completed */, I18n::text(2982008), QMessageBox::Ok);
 }
 
 void MainWindow::onConfirmResetAdjustments()
 {
-  if(QMessageBox::warning(this, I18n::text(7066) /* EN: You are about to lose all settings! */, "<p>Ceci va réinitialiser tous les réglages aux valeurs d'usine.</p><p><b>Continuez à vos risques et périls !</b></p><i>Êtes-vous sûr de vouloir continuer ?</i>", QMessageBox::Ok | QMessageBox::Cancel) == QMessageBox::Ok)
+  if(QMessageBox::warning(this, I18n::text(7066) /* EN: You are about to lose all settings! */, I18n::text(2982009), QMessageBox::Ok | QMessageBox::Cancel) == QMessageBox::Ok)
 	 {emit ResetAdjustmentsRequested();}	
 }
 
 void MainWindow::onECUResetComplete()
 {
-  QMessageBox::information(this, I18n::text(7067) /* EN: Completed */, "ECU réinitialisé avec succès.", QMessageBox::Ok);
+  QMessageBox::information(this, I18n::text(7067) /* EN: Completed */, I18n::text(2982010), QMessageBox::Ok);
 }
 
 void MainWindow::onConfirmResetECU()
 {
-  if(QMessageBox::warning(this, I18n::text(7068) /* EN: You are about to lose all data! */, "<p>Ceci va complètement réinitialiser l'ECU.</p><p><b>Continuez à vos risques et périls !</b></p><i>Êtes-vous sûr de vouloir continuer ?</i>", QMessageBox::Ok | QMessageBox::Cancel) == QMessageBox::Ok)
+  if(QMessageBox::warning(this, I18n::text(7068) /* EN: You are about to lose all data! */, I18n::text(2982011), QMessageBox::Ok | QMessageBox::Cancel) == QMessageBox::Ok)
 	 {emit ResetECURequested();}	
 }
 
@@ -3422,7 +3390,7 @@ void MainWindow::on_m_O2Heater_TestButton_clicked()
 
 void MainWindow::on_m_O2Heater_OnButton_clicked()
 {
-    if(QMessageBox::warning(this, I18n::text(7069) /* EN: ATTENTION : RISQUE D'ENDOMMAGER LA sensor */, "<p>Un chauffage prolongé peut surchauffer et endommager la sonde lambda. </p><p>Il est aussi déconseillé de démarrer le moteur avant que la sonde ait suffisamment refroidi.</p><p><b>Continuez à vos risques et périls !</b></p><i>Êtes-vous sûr de vouloir continuer ?</i>", QMessageBox::Ok | QMessageBox::Cancel) == QMessageBox::Ok)
+    if(QMessageBox::warning(this, I18n::text(7069) /* EN: ATTENTION : RISQUE D'ENDOMMAGER LA sensor */, I18n::text(2982012), QMessageBox::Ok | QMessageBox::Cancel) == QMessageBox::Ok)
 	 {
 		m_ui->m_O2Heater_TestButton->setEnabled(false);
 		m_ui->m_O2Heater_OnButton->setEnabled(false);
