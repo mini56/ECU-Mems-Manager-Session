@@ -55,7 +55,10 @@ static bool scan(const uint8_t* data,size_t length,uint32_t format,size_t start,
         view v=trim((view){data+offset,rawlen}),a,b,name={0};uint32_t kind=0;size_t row_slot=SIZE_MAX;
         if(!marker){
             if(!v.n)continue;
-            if(!prefix(v,";*")||!contains(v,format==MEMS_FW_XF1?"PETA transfer file":"PETA3 TRANSFER FILE HEADER"))return false;
+            /* Match the explicitly requested format before interpreting
+             * any section. A preamble must not hide all subsequent rows,
+             * just as with the independent partial header reader. */
+            if(!prefix(v,";*")||!contains(v,format==MEMS_FW_XF1?"PETA transfer file":"PETA3 TRANSFER FILE HEADER"))continue;
             marker=true;continue;
         }
         if(!v.n)continue;

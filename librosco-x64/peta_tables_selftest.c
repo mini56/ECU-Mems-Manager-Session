@@ -94,6 +94,17 @@ int main(void)
         const char symbol[]="caf\xE9";
         CHECK(mems_manager_peta_find_symbol_view((const uint8_t*)nonascii,sizeof(nonascii)-1,MEMS_FW_XF3,0,MEMS_PETA_MAP,symbol,sizeof(symbol)-1,&v));
         CHECK(v.symbol.length==sizeof(symbol)-1&&!memcmp(nonascii+v.symbol.offset,symbol,sizeof(symbol)-1));
+        const char preamble3[]="archive note\n;* TUNE MAP INDEX\nnot_a_record,1,x\n;* PETA3 TRANSFER FILE HEADER\n;* TUNE MAP INDEX\nactual,2,x\n";
+        CHECK(NEXT(preamble3,MEMS_FW_XF3,0,&row)&&!strcmp(row.symbol,"actual"));
+        CHECK(!FIND(preamble3,MEMS_FW_XF3,0,MEMS_PETA_MAP,"not_a_record",&row));
+        CHECK(mems_manager_peta_next_record_view((const uint8_t*)preamble3,sizeof(preamble3)-1,MEMS_FW_XF3,0,&v)&&v.symbol.length==6&&!memcmp(preamble3+v.symbol.offset,"actual",6));
+        const char preamble1[]="archive note\n;* TUNE CONSTANT INDEX\nwrong 0 ;2,0,1,%\n;* PETA transfer file\n;* TUNE CONSTANT INDEX\nactual 0 ;2,0,1,%\n";
+        CHECK(NEXT(preamble1,MEMS_FW_XF1,0,&row)&&!strcmp(row.symbol,"actual"));
+        CHECK(!FIND(preamble1,MEMS_FW_XF1,0,MEMS_PETA_CONSTANT,"wrong",&row));
+        CHECK(mems_manager_peta_next_record_view((const uint8_t*)preamble1,sizeof(preamble1)-1,MEMS_FW_XF1,0,&v)&&v.symbol.length==6&&!memcmp(preamble1+v.symbol.offset,"actual",6));
+        const char no_marker[]=";* TUNE MAP INDEX\nactual,2,x\n";
+        CHECK(!NEXT(no_marker,MEMS_FW_XF3,0,&row));
+        CHECK(!mems_manager_peta_next_record_view((const uint8_t*)no_marker,sizeof(no_marker)-1,MEMS_FW_XF3,0,&v));
         const uint8_t text[]="a,(b,c),,";
         range=(mems_peta_span){0,sizeof(text)-1};cursor=0;
         const size_t sizes[]={1,5,0,0};

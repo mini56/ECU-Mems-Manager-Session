@@ -102,11 +102,17 @@ static bool fake19_cmd(mems_info *i,uint8_t cmd,bool echo,uint8_t *reply){
     (void)i;(void)reply;CHECK(echo&&cmd==MEMS_Heartbeat);return true;
 }
 static uint64_t fake_exchange_sequence;
+static bool native_abort_after_reply,native_stale_reply,native_wrong_reply;
+static uint8_t native_cached_raw[255],native_cached_service;
+static size_t native_cached_length;
 static bool fake_measure(uint8_t id,uint8_t *raw,size_t cap,size_t *n,mems_codec_measurements *m){
     ++fake_exchange_sequence;
     CHECK(cap>=4);raw[0]=0x61;raw[1]=bad_measurement?(uint8_t)(id+1):id;raw[2]=0x01;raw[3]=0x02;*n=4;
     if(m){memset(m,0,sizeof(*m));m->id=id;if(bad_projection)m->count=255;}
+    native_cached_service=0x21;native_cached_length=*n;
+    memcpy(native_cached_raw,raw,*n);
     if(cancel_in_read)CHECK(mems_manager_cancel_current(active));
+    if(native_abort_after_reply){*n=0;return false;}
     return !fail_read;
 }
 static bool fake2_measure(mems_manager_mems2j_session *s,uint8_t id,uint8_t *raw,size_t cap,size_t *n,mems_codec_measurements *m){
@@ -123,15 +129,18 @@ static bool fake3_fault(mems_manager_mems3_session *s,uint8_t *raw,size_t cap,si
     const uint8_t partial[]={0x58,0,0x12,0x32,0x61,0x06,0x50};
     size_t count=header_only_faults?1:partial_faults?sizeof(partial):2;
     if(cap<count)return false;
-    memcpy(raw,partial,count);*n=count;return !fail_read;
+    memcpy(raw,partial,count);*n=count;
+    native_cached_service=0x18;native_cached_length=count;memcpy(native_cached_raw,raw,count);
+    if(native_abort_after_reply){if(cancel_in_read)CHECK(mems_manager_cancel_current(active));*n=0;return false;}
+    return !fail_read;
 }
 static bool fake2_keep(mems_manager_mems2j_session *s){(void)s;++fake_exchange_sequence;return true;}
 static bool fake3_keep(mems_manager_mems3_session *s){(void)s;++fake_exchange_sequence;return true;}
 static bool fake2_last(const mems_manager_mems2j_session *s,mems_manager_mems2j_result *r,uint8_t *neg,uint32_t *ms){
-    (void)s;(void)ms;*r=fail_read?MEMS_MANAGER_2J_NEGATIVE_RESPONSE:MEMS_MANAGER_2J_OK;*neg=fail_read?0x31:0;return true;
+    (void)s;(void)ms;*r=fail_read?MEMS_MANAGER_2J_NEGATIVE_RESPONSE:native_abort_after_reply?MEMS_MANAGER_2J_TIMEOUT:MEMS_MANAGER_2J_OK;*neg=fail_read?0x31:0;return true;
 }
 static bool fake3_last(const mems_manager_mems3_session *s,mems_manager_mems3_result *r,uint8_t *neg,uint32_t *ms){
-    (void)s;(void)ms;*r=fail_read?MEMS_MANAGER_3_NEGATIVE_RESPONSE:MEMS_MANAGER_3_OK;*neg=fail_read?0x31:0;return true;
+    (void)s;(void)ms;*r=fail_read?MEMS_MANAGER_3_NEGATIVE_RESPONSE:native_abort_after_reply?MEMS_MANAGER_3_TIMEOUT:MEMS_MANAGER_3_OK;*neg=fail_read?0x31:0;return true;
 }
 static bool fake_exchange_timing(mems_manager_exchange_timing *out){
     if(!fake_exchange_sequence)return false;
@@ -142,6 +151,13 @@ static bool fake_exchange_timing(mems_manager_exchange_timing *out){
 static bool fake_reply(mems_manager_framed_reply* out){
     memset(out,0,sizeof(*out));
     out->sequence=fake_exchange_sequence;out->requested_service=0x21;out->terminal=1;
+    if(native_abort_after_reply&&!fail_read){
+        out->requested_service=native_cached_service;out->length=(uint16_t)native_cached_length;
+        memcpy(out->bytes,native_cached_raw,native_cached_length);
+        if(native_stale_reply)--out->sequence;
+        if(native_wrong_reply)out->bytes[0]^=1;
+        return true;
+    }
     out->length=fail_read?3:4;
     out->bytes[0]=fail_read?0x7F:0x61;out->bytes[1]=fail_read?0x21:9;
     out->bytes[2]=fail_read?0x31:1;out->bytes[3]=2;
@@ -516,6 +532,25 @@ int main(void){
             CHECK(mems_manager_auto_get_exchange_timing(s,&t)&&t.sequence==13);
             fail_read=true;CHECK(!mems_manager_auto_read_measurement(s,9,raw,sizeof(raw),&n,NULL));
             CHECK(mems_manager_auto_get_framed_reply(s,&evidence)&&evidence.sequence==14&&evidence.length==3&&evidence.bytes[0]==0x7F&&evidence.bytes[2]==0x31);fail_read=false;
+            /* Native false with complete positive evidence: the caller's
+             * outputs stay atomic and the individual raw cache retains it. */
+            active=s;native_abort_after_reply=true;
+            mems_manager_raw_reply cached;
+            mems_manager_read_observation observation;
+            n=987;memset(raw,0xCC,sizeof(raw));
+            CHECK(!mems_manager_auto_read_measurement(s,9,raw,sizeof(raw),&n,NULL)&&n==987&&raw[0]==0xCC);
+            CHECK(mems_manager_auto_get_last_raw_reply(s,&cached)&&cached.service==0x21&&cached.id==9&&cached.length==4&&cached.bytes[3]==2&&cached.operation_status==MEMS_MANAGER_TRANSPORT_NATIVE_FAILURE);
+            CHECK(mems_manager_auto_get_read_observation(s,0x21,9,&observation)&&observation.last_payload_length==4);
+            cancel_in_read=true;
+            CHECK(!mems_manager_auto_read_faults(s,raw,sizeof(raw),&n)&&n==987&&raw[0]==0xCC);
+            CHECK(mems_manager_auto_get_last_raw_reply(s,&cached)&&cached.service==(family==20?0x21:0x18)&&cached.id==(family==20?0x19:0)&&cached.operation_status==MEMS_MANAGER_TRANSPORT_CANCELLED);
+            CHECK(cached.length==(family==20?4:2)&&cached.bytes[0]==(family==20?0x61:0x58));
+            cancel_in_read=false;
+            native_stale_reply=true;
+            CHECK(!mems_manager_auto_read_measurement(s,9,raw,sizeof(raw),&n,NULL)&&!mems_manager_auto_get_last_raw_reply(s,&cached));
+            native_stale_reply=false;native_wrong_reply=true;
+            CHECK(!mems_manager_auto_read_measurement(s,9,raw,sizeof(raw),&n,NULL)&&!mems_manager_auto_get_last_raw_reply(s,&cached));
+            native_wrong_reply=false;native_abort_after_reply=false;active=NULL;
             mems_manager_disconnect_auto(s);s=NULL;
         }
     }

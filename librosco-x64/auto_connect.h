@@ -235,8 +235,10 @@ ROSCO_API bool mems_manager_set_session_timeouts(mems_manager_auto_session *s,
 ROSCO_API bool mems_manager_get_session_timeouts(mems_manager_auto_session *s,
     mems_manager_session_timeouts *timeouts);
 /* Most recent accepted individual raw read (80/7D, 21/id, or 18/0).
- * A coherent reply survives caller-buffer failure or late cancellation;
- * operation_status retains the actual call result. No new ECU request.
+ * A coherent reply survives caller-buffer failure, late cancellation or
+ * a native deadline when that receiver has retained a matching terminal
+ * positive reply for the same exchange. operation_status retains the
+ * actual call result. No new ECU request.
  * A subsequent attempted raw read without a valid reply invalidates it.
  * Pre-I/O rejected calls and non-raw operations do not change this record.
  * This is raw evidence, not proof of interpretation or session health. */

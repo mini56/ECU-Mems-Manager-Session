@@ -444,6 +444,24 @@ bool mems_manager_auto_get_last_raw_reply(const mems_manager_auto_session *s,
     if(!s||!out||s->operation_state!=0||!s->has_raw_reply)return false;
     *out=s->raw_reply;return true;
 }
+/* The native receiver may have qualified a complete matching reply even
+ * when its public call failed (deadline/cancellation). Recover only that
+ * exact exchange's terminal positive payload; never promote the status
+ * or reuse a previous operation's bytes. */
+static bool recover_positive_read(const mems_manager_auto_session* s,uint8_t service,uint8_t id,
+    uint8_t raw[MEMS_CODEC_MAX_PAYLOAD],size_t* length)
+{
+    mems_manager_framed_reply reply;
+    if(!mems_manager_auto_get_framed_reply(s,&reply)||!reply.terminal||
+       reply.requested_service!=service)return false;
+    if(service==0x21u){
+        if(reply.length<2u||reply.bytes[0]!=0x61u||reply.bytes[1]!=id)return false;
+    }else if(service==0x18u){
+        if(reply.length<1u||reply.bytes[0]!=0x58u)return false;
+    }else return false;
+    memcpy(raw,reply.bytes,reply.length);*length=reply.length;
+    return true;
+}
 static void record_read(mems_manager_auto_session *s,mems_manager_read_observation *o,
     bool valid_reply,size_t length)
 {
@@ -544,8 +562,9 @@ bool mems_manager_auto_read_measurement(mems_manager_auto_session *s,uint8_t id,
         if(invalid_payload)s->last.status=MEMS_MANAGER_TRANSPORT_NATIVE_FAILURE;
         else if(short_output)s->last.status=MEMS_MANAGER_TRANSPORT_INVALID;
     }
-    record_read(s,&s->framed_read[id],ok&&!invalid_payload,n);
-    retain_raw_reply(s,0x21u,id,ok&&!invalid_payload,tmp,n);
+    const bool evidence=(ok&&!invalid_payload)||(!ok&&recover_positive_read(s,0x21u,id,tmp,&n));
+    record_read(s,&s->framed_read[id],evidence,n);
+    retain_raw_reply(s,0x21u,id,evidence,tmp,n);
     if(!published)return false;
     memcpy(raw,tmp,n);*length=n;if(metrics)*metrics=m;return true;
 }
@@ -566,8 +585,10 @@ bool mems_manager_auto_read_faults(mems_manager_auto_session *s,uint8_t *raw,siz
         if(invalid_payload)s->last.status=MEMS_MANAGER_TRANSPORT_NATIVE_FAILURE;
         else if(short_output)s->last.status=MEMS_MANAGER_TRANSPORT_INVALID;
     }
-    record_read(s,s->j2?&s->framed_read[0x19u]:&s->mems3_fault_read,ok&&!invalid_payload,n);
-    retain_raw_reply(s,s->j2?0x21u:0x18u,s->j2?0x19u:0u,ok&&!invalid_payload,tmp,n);
+    const uint8_t service=s->j2?0x21u:0x18u,id=s->j2?0x19u:0u;
+    const bool evidence=(ok&&!invalid_payload)||(!ok&&recover_positive_read(s,service,id,tmp,&n));
+    record_read(s,s->j2?&s->framed_read[0x19u]:&s->mems3_fault_read,evidence,n);
+    retain_raw_reply(s,service,id,evidence,tmp,n);
     if(!published)return false;
     memcpy(raw,tmp,n);*length=n;return true;
 }
