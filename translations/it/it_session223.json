@@ -11,5 +11,10 @@
   "2972310": "Significato non identificato",
   "2972311": "Guasto ingresso analogico (sensore non identificato)",
   "2972312": "Ingresso analogico 0 filtrato",
-  "2972313": "Nei tre profili MEMS 1.3 documentati, questo ingresso è associato al guasto ingresso analogico 18. Valore trasmesso da 0 a 159; sensore e unità fisica non identificati. È possibile un valore sostitutivo."
+  "2972313": "Nei tre profili MEMS 1.3 documentati, questo ingresso è associato al guasto ingresso analogico 18. Valore trasmesso da 0 a 159; sensore e unità fisica non identificati. È possibile un valore sostitutivo.",
+  "2972314": "MEMS 1.9: 80/0F codifica il modulo in un byte; 7D/13 trasmette la correzione con segno. Se discordano o manca 7D/13, i moduli possibili sono separati da barre. Non è il regime motore.",
+  "2972315": "MEMS 1.9: correzione anticipo con segno ricostruita dalla quantizzazione di 7D/12 e dal modulo 80/15 quando ricevuto. Un intervallo indica più valori sorgente compatibili.",
+  "2972316": "Nelle ROM documentate: 80/0B maschera attiva = P/N, zero = fuori P/N; 80/0C 0 = richiesta climatizzazione, 1 = nessuna richiesta. Gli stati ECU non provano posizione fisica o dotazione.",
+  "2972317": "La colonna ricevuta contiene DTC0 e DTC1 in esadecimale. Quella interpretata contiene la maschera storica calcolata per quattro guasti, non un byte ECU né l’elenco completo.",
+  "2972318": "7D/20: richiesta ventola nelle varianti documentate. Disponibile solo quando il byte è effettivamente ricevuto. Non prova la rotazione della ventola."
 }

@@ -612,6 +612,13 @@ int main(int argc,char **argv) {
         s.setOrdinary19Transport(true);
         p.updateData(&sample,&s);
         CHECK(tbl&&report);
+        bool dtc0Row=false,dtc1Row=false;
+        for(int row=0;row<tbl->rowCount();++row){
+            const auto title=tbl->item(row,0)->text();
+            if(title==QStringLiteral("DTC 0"))dtc0Row=true;
+            if(title==QStringLiteral("DTC 1"))dtc1Row=true;
+        }
+        CHECK(dtc0Row&&dtc1Row);
         bool single=false;
         for(const auto *label:p.findChildren<QLabel*>())
             if(label->text()==I18n::text(6874).arg(I18n::text(6873)+QStringLiteral(" — ")+I18n::text(2973301)).arg(1).arg(0))single=true;

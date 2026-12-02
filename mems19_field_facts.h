@@ -15,6 +15,12 @@ inline bool constantZero(const char *firmware,unsigned command,unsigned offset){
     for(const auto *name:verified)if(std::strcmp(name,firmware)==0)return true;
     return false;
 }
+// Verified port initialization and paired bit changes in the disassembly.
+// This qualifies the *meaning* of the displayed state, not access to a byte.
+inline bool pnAcPolarityKnown(const char *firmware){
+    return firmware&&(std::strcmp(firmware,"KLH4V010")==0||
+        std::strcmp(firmware,"KBHBG009")==0||std::strcmp(firmware,"KBHBV002")==0);
+}
 inline bool constantFF(const char *firmware,unsigned command,unsigned offset){
     if(!firmware||offset>=32)return false;
     constexpr std::uint32_t common7d=bit(3)|bit(7)|bit(8)|bit(16);

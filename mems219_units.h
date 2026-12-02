@@ -38,6 +38,53 @@ inline Mems16Na::Value ordinary80x1A(const Mems16Na::SessionEvidence &s,const me
     return raw==0&&Mems19FieldFacts::constantZero(s.firmwareName().c_str(),0x80,0x1a)
         ?Value{Availability::NotUsed,raw,0}:unverified(raw);
 }
+// 80/0F descriptor 88 10: low octet of 4*abs(RAM-128).
+// 7D/13 transmits that RAM byte unchanged, with 25 RPM per count.
+inline Mems16Na::Value ordinaryIdleAmplitude(unsigned raw,const Mems16Na::Value &signedReading){
+    using namespace Mems16Na;
+    if(raw>255)return missing();
+    if(signedReading.availability==Availability::Available&&signedReading.raw<=255){
+        const int n=int(signedReading.raw)-128;
+        const unsigned magnitude=unsigned(n<0?-n:n);
+        if((magnitude*4u&255u)==raw)return available(raw,magnitude*25.0);
+    }
+    // With no matching companion, the byte alone cannot exclude wraparound.
+    return unverified(raw);
+}
+// 7D/12 descriptor 04 14: negative product, coefficient BF/256,
+// additive offset -113. Invert the exact wire quantizer, not a linear guess.
+struct IgnitionAdjustmentRange {
+    Mems16Na::Availability availability;
+    unsigned raw;
+    int minHalfDegrees,maxHalfDegrees;
+};
+inline unsigned ignitionAdjustmentWire19(unsigned ram){
+    return unsigned(-int(ram*191u/256u)-113)&255u;
+}
+inline IgnitionAdjustmentRange ordinaryIgnitionAdjustment(const Mems16Na::SessionEvidence &s,const mems_data *complete=nullptr){
+    using Mems16Na::Availability;
+    const auto b=Mems217::frame7d(s);
+    const bool present=Mems217::present(b,18);
+    if(!present&&(!complete||s.partialPair()))return {Availability::Missing,0,0,0};
+    const unsigned raw=present?b.bytes[18]:complete->ignition_advance2;
+    if(!Mems217::ordinary19(s)){
+        const int n=int(raw)-48;
+        return {Availability::Available,raw,n,n};
+    }
+    const auto magnitude=ignitionOffsetMagnitude(s,complete);
+    int low=129,high=-129;
+    for(unsigned ram=0;ram<=255;++ram){
+        if(ignitionAdjustmentWire19(ram)!=raw)continue;
+        const int n=128-int(ram);
+        const unsigned absn=unsigned(n<0?-n:n);
+        if(magnitude.availability==Availability::Available&&
+           (absn<magnitude.minHalfDegrees||absn>magnitude.maxHalfDegrees))continue;
+        if(n<low)low=n;
+        if(n>high)high=n;
+    }
+    if(low>high)return {Availability::Unverified,raw,0,0};
+    return {Availability::Available,raw,low,high};
+}
 inline double legacyThrottleDeg(unsigned raw){return raw*0.6;}
 inline double ordinaryThrottleDeg(const Mems16Na::SessionEvidence &s,unsigned raw){
     return raw*((s.identifiedProfile()||Mems217::ordinary19(s))?0.5:0.6);

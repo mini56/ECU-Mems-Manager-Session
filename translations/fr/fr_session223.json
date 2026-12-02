@@ -11,5 +11,10 @@
   "2972310": "Signification non identifiée",
   "2972311": "Défaut entrée analogique (capteur non identifié)",
   "2972312": "Entrée analogique 0 filtrée",
-  "2972313": "Sur les trois profils MEMS 1.3 documentés, cette entrée est associée au défaut d’entrée analogique 18. Valeur transmise de 0 à 159 ; capteur et unité physique non identifiés. Une valeur de secours peut être utilisée."
+  "2972313": "Sur les trois profils MEMS 1.3 documentés, cette entrée est associée au défaut d’entrée analogique 18. Valeur transmise de 0 à 159 ; capteur et unité physique non identifiés. Une valeur de secours peut être utilisée.",
+  "2972314": "MEMS 1.9 : 80/0F est l’amplitude codée sur un octet ; 7D/13 transmet la correction signée. Si les deux valeurs ne concordent pas ou si 7D/13 manque, les amplitudes possibles sont séparées par une barre oblique. Ce n’est pas le régime moteur.",
+  "2972315": "MEMS 1.9 : décalage d’avance signé, reconstitué à partir de la quantification de 7D/12 et de l’amplitude 80/15 lorsqu’elle est reçue. Une plage indique que plusieurs valeurs source correspondent aux octets reçus.",
+  "2972316": "Pour les ROM documentées : 80/0B masque présent = P/N, masque nul = hors P/N ; 80/0C 0 = demande climatisation, 1 = absence de demande. Ces états ECU ne prouvent pas la position mécanique ni l’équipement du véhicule.",
+  "2972317": "La colonne reçue contient DTC0 et DTC1 en hexadécimal. La colonne interprétée contient le masque historique calculé sur quatre défauts ; ce n’est ni un octet ECU ni la totalité des défauts.",
+  "2972318": "7D/20 : demande ventilateur sur les variantes documentées. Le champ n’est disponible que lorsque la trame contient réellement cet octet. Ce n’est pas une preuve de rotation du ventilateur."
 }

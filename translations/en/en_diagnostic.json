@@ -22,7 +22,7 @@
   "6820": "%1 V",
   "6821": "Low voltage: check battery, grounds and ECU supply.",
   "6822": "High voltage: check charging system/regulator.",
-  "6823": "Range is consistent for a check while the engine is running.",
+  "6823": "Voltage is consistent with ECU supply; this reading alone does not validate battery charging.",
   "6824": "Raw coolant temperature",
   "6825": "Usable value; interpret it according to the ECU's MEMS scale.",
   "6826": "Value outside plausible range: check the sensor and its circuit.",

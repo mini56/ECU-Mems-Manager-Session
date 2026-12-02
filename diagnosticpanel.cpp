@@ -280,6 +280,15 @@ void DiagnosticPanel::rebuild(const mems_data &d)
              hasDtc ? I18n::text(6815) /* EN: anomaly */ : incompleteDtc?I18n::text(29002):I18n::text(6816) /* EN: OK */,
              hasDtc ? I18n::text(6817) /* EN: Read the relevant bits before clearing anything. */
                     : incompleteDtc?I18n::text(29002):I18n::text(6818) /* EN: No active fault bit in 0x7D/0x80 frames. */);
+    // Individual DTC groups supplement the aggregate; do not recount faults.
+    const Mems16Na::DtcResult baseDtc[]={dtc0,dtc1};
+    for(int group=0;group<2;++group){
+        const auto &v=baseDtc[group];
+        addCheck(QStringLiteral("DTC %1").arg(group),Mems16Na::rawDtc(v),
+            v.faultBits?I18n::text(29051):
+            v.availability==Mems16Na::Availability::Missing||v.availability==Mems16Na::Availability::Unverified||v.unknownBits?I18n::text(6849):I18n::text(6816),
+            Mems16Na::dtcText(m_naEvidence.identifiedProfile(),static_cast<Mems16Na::Group>(group),v));
+    }
     // Observe the same historical bit for every ordinary-frame ECU, without
     // presenting its circuit assignment as proven on unqualified firmware.
     const bool qualifiedCoolant=m_naEvidence.coolantFaultMappingQualified();
@@ -439,10 +448,19 @@ void DiagnosticPanel::rebuild(const mems_data &d)
         add(2972001,extended.throttleReference,Mems220::reference(extended),2972004);
         add(29033,extended.learnCount,Mems220::count(extended),29054);
         const bool fresh=m_coolantConnected&&m_coolantFresh.isValid()&&m_coolantFresh.elapsed()<=3000;
-        add(2972301,extended.dn,Mems220::inputState(extended.dn),2972307,fresh);
-        add(2972302,extended.ac,Mems220::inputState(extended.ac),2972307,fresh);
+        const int inputHelp=Mems220::pnAcKnown(m_naEvidence)?2972316:2972307;
+        add(Mems220::pnTitle(m_naEvidence),extended.dn,Mems220::pnState(m_naEvidence,extended.dn),inputHelp,fresh);
+        add(Mems220::acTitle(m_naEvidence),extended.ac,Mems220::acState(m_naEvidence,extended.ac),inputHelp,fresh);
         add(2972303,extended.ignition7d,Mems220::inputState(extended.ignition7d),2972307,fresh);
-        add(2972304,extended.fanRequest,Mems220::inputState(extended.fanRequest),2972307,fresh);
+        add(2972304,extended.fanRequest,Mems220::inputState(extended.fanRequest),2972318,fresh);
+        if(Mems217::ordinary19(m_naEvidence)){
+            const auto decoded=Mems16Na::receivedMeasurements(m_naEvidence,&d);
+            addCheck(I18n::text(29024)+QStringLiteral(" (80/0F)"),Mems220::idleAmplitudeText(decoded.idleAmplitude),
+                I18n::text(decoded.idleAmplitude.availability==Availability::Available?6841:6849),I18n::text(2972314));
+            const auto adjustment=Mems219::ordinaryIgnitionAdjustment(m_naEvidence,&d);
+            addCheck(I18n::text(6643),Mems220::ignitionAdjustmentText(adjustment),
+                I18n::text(adjustment.availability==Availability::Available?6841:6849),I18n::text(2972315));
+        }
     } else {
     const bool hotIdleErrorOk = qAbs(hotIdleErrorCorrected) <= 15;
     addCheck(I18n::text(6859) /* EN: Hot idle error */,
@@ -629,6 +647,16 @@ void DiagnosticPanel::rebuildStructured()
         for(auto it=values.cbegin();it!=values.cend();++it)
             if(!it.key().startsWith(QLatin1Char('_')))
                 addCheck(it.key(),it.value().toString(),QStringLiteral("Reçu"),QStringLiteral("Trame 80/7D"));
+        if(m_naEvidence.partialPair()){
+            for(int group=0;group<=5;++group){
+                const auto g=static_cast<Mems16Na::Group>(group);
+                const auto v=Mems16Na::receivedDtc(m_naEvidence,g,nullptr);
+                addCheck(QStringLiteral("DTC %1").arg(group),Mems16Na::rawDtc(v),
+                    v.faultBits?I18n::text(29051):
+                    v.availability==Mems16Na::Availability::Missing||v.availability==Mems16Na::Availability::Unverified||v.unknownBits?I18n::text(6849):I18n::text(6816),
+                    Mems16Na::dtcText(m_naEvidence.identifiedProfile(),g,v));
+            }
+        }
         for(const auto &fault:faults)
             addCheck(QStringLiteral("DTC"),fault,QStringLiteral("Signalé"),
                      QStringLiteral("Bit de défaut interprété par le décodeur existant."));

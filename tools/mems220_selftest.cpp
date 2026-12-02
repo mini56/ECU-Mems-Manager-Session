@@ -168,6 +168,30 @@ int main(){
         const auto loop=live.measurements().closedLoop;
         assert(loop.availability==Availability::Available&&loop.raw==n&&loop.calculated==double(n!=0));
     }
+    // 80/0F and 7D/13 have one RAM source; the former can wrap.
+    assert(Mems219::ordinaryIdleAmplitude(16,Mems16Na::ordinaryIdleSigned(132)).calculated==100);
+    assert(Mems219::ordinaryIdleAmplitude(0,Mems16Na::ordinaryIdleSigned(64)).calculated==1600);
+    assert(Mems219::ordinaryIdleAmplitude(16,Mems16Na::missing()).availability==Availability::Unverified);
+    for(unsigned ram=0;ram<=255;++ram){
+        const int n=128-int(ram);
+        const unsigned magnitude=unsigned(n<0?-n:n);
+        x[21]=static_cast<std::uint8_t>(magnitude*204u/256u);
+        y[18]=static_cast<std::uint8_t>(Mems219::ignitionAdjustmentWire19(ram));
+        assert(live.observeRawPair(x.data(),x.size(),y.data(),y.size()));
+        const auto a=Mems219::ordinaryIgnitionAdjustment(live);
+        assert(a.availability==Availability::Available&&a.minHalfDegrees<=n&&a.maxHalfDegrees>=n);
+    }
+    y[18]=48;x[21]=0;assert(live.observeRawPair(x.data(),x.size(),y.data(),y.size()));
+    const auto neutral=Mems219::ordinaryIgnitionAdjustment(live);
+    assert(neutral.availability==Availability::Available&&neutral.minHalfDegrees==0&&neutral.maxHalfDegrees==0);
+    // 7D/20 exists only when received. A legitimate zero is not missing.
+    y[32]=8;assert(live.observeRawPair(x.data(),x.size(),y.data(),y.size()));
+    assert(Mems220::decode(live).fanRequest.availability==Availability::Available&&Mems220::decode(live).fanRequest.calculated==1);
+    auto shorter=y;shorter.pop_back();shorter[0]=static_cast<std::uint8_t>(shorter.size());
+    assert(live.observeRawPair(x.data(),x.size(),shorter.data(),shorter.size()));
+    assert(Mems220::decode(live).fanRequest.availability==Availability::Missing);
+    y[32]=0;assert(live.observeRawPair(x.data(),x.size(),y.data(),y.size()));
+    assert(Mems220::decode(live).fanRequest.availability==Availability::Available&&Mems220::decode(live).fanRequest.calculated==0);
     assert(!Mems217::ordinaryLoopKnown(live,256));
     assert(Mems16Na::ordinaryClosedLoop(256).availability==Availability::Missing);
     y[11]=129;y[12]=103;

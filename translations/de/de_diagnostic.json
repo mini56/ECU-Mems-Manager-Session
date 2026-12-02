@@ -22,7 +22,7 @@
   "6820": "%1 V",
   "6821": "Niedrige Spannung: Batterie, Masseverbindungen und ECU-Versorgung prüfen.",
   "6822": "Hohe Spannung: Ladesystem/Regler prüfen.",
-  "6823": "Der Bereich ist für eine Prüfung bei laufendem Motor plausibel.",
+  "6823": "Die Spannung ist für die Steuergeräteversorgung plausibel; der Messwert allein bestätigt die Batterieladung nicht.",
   "6824": "Kühlmitteltemperatur roh",
   "6825": "Verwertbarer Wert; gemäß der MEMS-Skalierung dieser ECU interpretieren.",
   "6826": "Wert außerhalb des plausiblen Bereichs: Sensor und Stromkreis prüfen.",

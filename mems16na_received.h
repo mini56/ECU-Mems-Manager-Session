@@ -15,9 +15,19 @@ inline Measurements qualifyReceivedMeasurements(const SessionEvidence &s,Measure
     if(has(m.injectionTime)&&Mems217::injectionConversionProfile(s))
         m.injectionTime=available(m.injectionTime.raw,Mems217::injectionUs(m.injectionTime.raw));
     if(Mems220::profile19(s)){
+        if(has(m.idleAmplitude)){
+            m.idleAmplitude=Mems219::ordinaryIdleAmplitude(m.idleAmplitude.raw,m.idleSigned);
+            m.signedIdleConsistent=m.idleAmplitude.availability==Availability::Available;
+        }
         Mems220::qualifyCommonFields(m.idleHot,m.learnVoltage,m.idleError,m.learnCount,m.throttleReference);
         if(has(m.ac)&&m.ac.raw<=1)m.ac=available(m.ac.raw,m.ac.raw==0);
-        if(has(m.pn)&&m.pn.raw<=255u&&(m.pn.raw&(m.pn.raw-1u))==0u)m.pn=available(m.pn.raw,m.pn.raw==0);
+        // MEMS 1.9 wire mask is the inverse of the internal D/N flag on
+        // the proven port layout: a set mask means P/N, not D/N.
+        if(has(m.pn)&&m.pn.raw<=255u&&(m.pn.raw&(m.pn.raw-1u))==0u){
+            if(Mems19FieldFacts::pnAcPolarityKnown(s.firmwareName().c_str()))
+                m.pn=available(m.pn.raw,m.pn.raw!=0);
+            else m.pn=unverified(m.pn.raw);
+        }
         if(has(m.ignitionOff)&&m.ignitionOff.raw<=1)m.ignitionOff=available(m.ignitionOff.raw,m.ignitionOff.raw!=0);
         if(has(m.idleBase))m.idleBase=available(m.idleBase.raw,m.idleBase.raw);
         if(has(m.throttleAngle))m.throttleAngle=available(m.throttleAngle.raw,Mems219::ordinaryThrottleDeg(s,m.throttleAngle.raw));

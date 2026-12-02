@@ -161,6 +161,9 @@ SummaryTab::SummaryTab(QWidget *parent) : QWidget(parent)
   m_rowUk1C                  = addRow(I18n::text(6656) /* EN: Undocumented 1C */);
   m_rowDtc0                  = addRow(I18n::text(6657) /* EN: DTC 0 */);
   m_rowDtc1                  = addRow(I18n::text(6658) /* EN: DTC 1 */);
+  m_rowFanRequest            = addRow(I18n::text(2972304));
+  setTooltip(m_rowFanRequest,I18n::text(2972318));
+  setTooltip(m_rowFaultCodes,I18n::text(2972317));
 
   // Info-bulles explicatives, reprises des textes déjà présents ailleurs
   // dans le logiciel (onglets Aperçu et Réglages). Les lignes concernées
@@ -382,13 +385,16 @@ void SummaryTab::updateData(mems_data *data,const Mems16Na::SessionEvidence *na)
            QString::number(data->park_neutral_switch),
            data->park_neutral_switch ? I18n::text(6663) /* EN: On */ : I18n::text(6664) /* EN: Off */);
 
-  setValue(m_rowFaultCodes,
-           QString::number(data->fault_codes),
-           QString::number(data->fault_codes));
+  // The legacy four-bit mask is a synthesized value; show actual DTC bytes
+  // separately from the computed mask, including complete DLL-only samples.
+  const unsigned d0=data->dtc0,d1=data->dtc1;
+  const unsigned faultMask=((d0&1)?1u:0u)|((d0&2)?2u:0u)|((d1&2)?4u:0u)|((d1&128)?8u:0u);
+  setValue(m_rowFaultCodes,QStringLiteral("%1 %2").arg(d0,2,16,QLatin1Char('0')).arg(d1,2,16,QLatin1Char('0')).toUpper(),QString::number(faultMask));
 
   setValue(m_rowIdleSetPoint,
            QString::number(data->idle_set_point),
-           QString::number(data->idle_set_point) + " RPM");
+           na&&Mems217::ordinary19(*na)?Mems220::idleAmplitudeText(Mems16Na::receivedMeasurements(*na,data).idleAmplitude):
+             QString::number(data->idle_set_point) + " RPM");
 
   setValue(m_rowIdleHot,
            QString::number(data->idle_hot),
@@ -497,9 +503,10 @@ void SummaryTab::updateData(mems_data *data,const Mems16Na::SessionEvidence *na)
 
   setValue(m_rowDtc4,MemsExtendedDtc::raw(na,4,data->dtc4),MemsExtendedDtc::text(na,4,data->dtc4));
 
-  setValue(m_rowIgnitionAdvance2,
-           QString::number(data->ignition_advance2),
-           QString::number(Mems219::ignitionAdjustmentDeg(data->ignition_advance2),'f',1)+QStringLiteral(" °"));
+  const auto adjustment=Mems219::ordinaryIgnitionAdjustment(offsetEvidence,data);
+  setValue(m_rowIgnitionAdvance2,QString::number(adjustment.raw),Mems220::ignitionAdjustmentText(adjustment));
+  const auto fan=Mems220::decode(offsetEvidence,data).fanRequest;
+  setValue(m_rowFanRequest,Mems16Na::rawText(fan),Mems220::inputState(fan));
 
   setValue(m_rowIdleSpeedOffset,
            QString::number(data->idle_speed_offset),
@@ -602,11 +609,13 @@ void SummaryTab::updatePartialOrdinaryRows(const QVariantMap &rows,bool partial)
     {m_rowUk13,"m_7D_19"},{m_rowUk14,"m_7D_1A"},
     {m_rowUk15,"m_7D_1B"},{m_rowUk16,"m_7D_1C"},
     {m_rowUk1A,"m_7D_1D"},{m_rowUk1B,"m_7D_1E"},
-    {m_rowUk1C,"m_7D_1F"},{m_rowDtc0,"m_80_0D"},{m_rowDtc1,"m_80_0E"}
+    {m_rowUk1C,"m_7D_1F"},{m_rowDtc0,"m_80_0D"},{m_rowDtc1,"m_80_0E"},
+    {m_rowFanRequest,"m_7D_20"}
   };
   for(const auto &field:fields){
     const QStringList pair=rows.value(QString::fromLatin1(field.key)).toStringList();
-    if(pair.size()==2){
+    if(pair.size()>=2){
+      if(pair.size()>=3&&!pair[2].isEmpty())setTooltip(field.row,pair[2]);
       // For a full DLL sample keep fallback fields when the separate trace
       // is absent. Otherwise the received frame is authoritative.
       if(partial||pair[0]!=QStringLiteral("--"))
@@ -617,9 +626,9 @@ void SummaryTab::updatePartialOrdinaryRows(const QVariantMap &rows,bool partial)
   bool ok0=false,ok1=false;
   const unsigned d0=rows.value(QStringLiteral("m_80_0D")).toStringList().value(0).toUInt(&ok0);
   const unsigned d1=rows.value(QStringLiteral("m_80_0E")).toStringList().value(0).toUInt(&ok1);
-  if(partial&&ok0&&ok1){
+  if(ok0&&ok1){
     const unsigned faults=((d0&1)?1u:0u)|((d0&2)?2u:0u)|((d1&2)?4u:0u)|((d1&128)?8u:0u);
-    setValue(m_rowFaultCodes,QString::number(faults),QString::number(faults));
+    setValue(m_rowFaultCodes,QStringLiteral("%1 %2").arg(d0,2,16,QLatin1Char('0')).arg(d1,2,16,QLatin1Char('0')).toUpper(),QString::number(faults));
   }
 }
 
@@ -774,8 +783,9 @@ void SummaryTab::apply220Presentation(const Mems16Na::SessionEvidence &s,const m
     if(v.availability!=Availability::Missing)setValue(i,rawText(v),Mems220::displayed(v,value));
     setTooltip(i,I18n::text(help));
   };
-  field(m_rowUk1,2972301,m.dn,Mems220::inputState(m.dn),2972307);
-  field(m_rowParkNeutralSwitch,2972302,m.ac,Mems220::inputState(m.ac),2972307);
+  const int inputHelp=Mems220::pnAcKnown(s)?2972316:2972307;
+  field(m_rowUk1,Mems220::pnTitle(s),m.dn,Mems220::pnState(s,m.dn),inputHelp);
+  field(m_rowParkNeutralSwitch,Mems220::acTitle(s),m.ac,Mems220::acState(s,m.ac),inputHelp);
   field(m_rowUk5,2972303,m.ignition80,Mems220::inputState(m.ignition80),2972307);
   field(m_rowIgnitionSwitch,2972303,m.ignition7d,Mems220::inputState(m.ignition7d),2972307);
   field(m_rowIdleHot,29025,m.hotPosition,steps(m.hotPosition),29054);

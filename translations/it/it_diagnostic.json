@@ -22,7 +22,7 @@
   "6820": "%1 V",
   "6821": "Tensione bassa: controllare batteria, masse e alimentazione ECU.",
   "6822": "Tensione alta: controllare sistema di ricarica/regolatore.",
-  "6823": "Intervallo coerente per un controllo con motore in funzione.",
+  "6823": "Tensione coerente per l’alimentazione della ECU; questa sola misura non convalida la ricarica della batteria.",
   "6824": "Temperatura LDR grezza",
   "6825": "Valore utilizzabile; interpretarlo secondo la scala MEMS della ECU.",
   "6826": "Valore fuori dall'intervallo plausibile: controllare sensore e relativo circuito.",

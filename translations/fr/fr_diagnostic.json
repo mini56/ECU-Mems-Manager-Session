@@ -22,7 +22,7 @@
   "6820": "%1 V",
   "6821": "Tension basse : contrôler batterie, masses et alimentation ECU.",
   "6822": "Tension élevée : contrôler charge/régulateur.",
-  "6823": "Plage cohérente pour un contrôle en cours de fonctionnement.",
+  "6823": "Tension cohérente pour l’alimentation du calculateur ; cette mesure seule ne valide pas la charge de la batterie.",
   "6824": "Température LDR brute",
   "6825": "Valeur exploitable ; interpréter selon l'échelle MEMS du calculateur.",
   "6826": "Valeur hors plage plausible : contrôler la sonde et son circuit.",

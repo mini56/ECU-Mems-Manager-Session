@@ -256,6 +256,7 @@ m_mems(0), m_diagnosticPanel(0), m_options(0), m_pleaseWaitBox(0), m_helpViewerD
 {
   buildSpeedAndTempUnitTables();
   m_ui->setupUi(this);
+  m_ui->label_0x20->setToolTip(I18n::text(2972318));
 
   // Le .ui historique fixe Tab_main à 1300x3441. Cette taille empêchait
   // Qt de réduire correctement la fenêtre sur un écran 1300x768.
@@ -1331,8 +1332,8 @@ static void applyOrdinaryCalculatedRows(QGridLayout *first,QGridLayout *second,
   if(!s.identifiedProfile()){
     numericField(second,"m_80_10",m.hotPosition,steps(m.hotPosition));
     numericField(second,"m_80_11",m.learnVoltage,Mems220::voltage(m));
-    numericField(second,"m_80_0B",m.dn,Mems220::inputState(m.dn));
-    numericField(second,"m_80_0C",m.ac,Mems220::inputState(m.ac));
+    numericField(second,"m_80_0B",m.dn,Mems220::pnState(s,m.dn));
+    numericField(second,"m_80_0C",m.ac,Mems220::acState(s,m.ac));
     numericField(second,"m_80_1B",m.ignition80,Mems220::inputState(m.ignition80));
     numericField(first,"m_7D_01",m.ignition7d,Mems220::inputState(m.ignition7d));
     numericField(first,"m_7D_13",m.idleCorrection,numeric(m.idleCorrection,0,QStringLiteral(" RPM")));
@@ -1348,6 +1349,27 @@ static void applyOrdinaryCalculatedRows(QGridLayout *first,QGridLayout *second,
   if(Mems217::present(b,11))field(first,"m_7D_0B",MemsCorrection::detail(Mems219::correctionReading(s,false),false));
   if(Mems217::present(b,12))field(first,"m_7D_0C",MemsCorrection::detail(Mems219::correctionReading(s,true),true));
   const auto decoded=receivedMeasurements(s,data);
+  const auto helpField=[&](QGridLayout *grid,const char *id,int key){
+    for(int row=1;row<grid->rowCount();++row){
+      auto *rawItem=grid->itemAtPosition(row,2),*nameItem=grid->itemAtPosition(row,1);
+      auto *raw=rawItem?qobject_cast<QLabel*>(rawItem->widget()):nullptr;
+      auto *name=nameItem?qobject_cast<QLabel*>(nameItem->widget()):nullptr;
+      if(raw&&name&&raw->objectName()==QString::fromLatin1(id)){name->setToolTip(I18n::text(key));break;}
+    }
+  };
+  if(Mems217::ordinary19(s)){
+    helpField(second,"m_80_0F",2972314);helpField(first,"m_7D_12",2972315);
+    if(Mems220::pnAcKnown(s)){
+      helpField(second,"m_80_0B",2972316);helpField(second,"m_80_0C",2972316);
+    }
+    if(decoded.idleAmplitude.availability!=Availability::Missing)
+      field(second,"m_80_0F",Mems220::idleAmplitudeText(decoded.idleAmplitude));
+  }
+  const auto adjustment=Mems219::ordinaryIgnitionAdjustment(s,data);
+  if(Mems217::ordinary19(s)&&adjustment.availability!=Availability::Missing)
+    field(first,"m_7D_12",Mems220::ignitionAdjustmentText(adjustment));
+  if(Mems217::present(b,32))
+    field(first,"m_7D_20",Mems220::inputState(m.fanRequest));
   // 80/13-14 is an unsigned magnitude in RPM, already displayed as such;
   // 7D/14-15 is the separate signed measurement. Do not copy its sign.
   const auto offset=Mems219::ignitionOffsetMagnitude(s,data);
@@ -1387,7 +1409,17 @@ static QVariantMap ordinaryReceivedRows(QGridLayout *first,QGridLayout *second,
       auto *calcItem=grid->itemAtPosition(row,3);
       auto *raw=rawItem?qobject_cast<QLabel*>(rawItem->widget()):nullptr;
       auto *calc=calcItem?qobject_cast<QLabel*>(calcItem->widget()):nullptr;
-      if(raw&&calc)rows.insert(raw->objectName(),QStringList()<<raw->text()<<calc->text());
+      if(raw&&calc){
+        QStringList pair{raw->text(),calc->text()};
+        const auto id=raw->objectName();
+        if(id==QStringLiteral("m_80_0F")||id==QStringLiteral("m_7D_12")||
+           id==QStringLiteral("m_80_0B")||id==QStringLiteral("m_80_0C")||id==QStringLiteral("m_7D_20")){
+          auto *nameItem=grid->itemAtPosition(row,1);
+          auto *name=nameItem?qobject_cast<QLabel*>(nameItem->widget()):nullptr;
+          if(name)pair<<name->toolTip();
+        }
+        rows.insert(id,pair);
+      }
     }
   }
   return rows;
@@ -1943,7 +1975,7 @@ void MainWindow::onDataReady()
   }
   int corrected_iac = (data->iac_position > IAC_MAXIMUM) ? IAC_MAXIMUM : data->iac_position;
   const double ignitionAdvanceDeg = static_cast<double>(data->ignition_advance) * 0.5 - 24.0;
-  const double ignitionAdjustmentDeg = (static_cast<int>(data->ignition_advance2) - 48) * 0.5;
+  const auto ignitionAdjustment=Mems219::ordinaryIgnitionAdjustment(naEvidence,data);
 /*   float corrected_throttle = ((data->throttle_pot * 0.02) > 5.0) ? 5.0 : data->throttle_pot; */
 
   if ((data->uk3 == 0) && !m_actuatorTestsEnabled)
@@ -2205,7 +2237,9 @@ void MainWindow::onDataReady()
      m_ui->e_IdleDecay_lcd->display(data->idle_hot - 35);
      m_ui->e_IdleSpeed_lcd->display((data->idle_speed_offset - 128) * 25);
  }
- m_ui->e_IgnitionAdvance_lcd->display(QString::number(ignitionAdjustmentDeg, 'f', 1));
+ m_ui->e_IgnitionAdvance_lcd->display(ignitionAdjustment.availability==Mems16Na::Availability::Available&&
+     ignitionAdjustment.minHalfDegrees==ignitionAdjustment.maxHalfDegrees?
+     QString::number(ignitionAdjustment.minHalfDegrees*0.5,'f',1):QStringLiteral("--"));
 //  m_ui->m_fuel_trim->setText(QString::number(data->short_term_fuel_trim, 'f', 1));
  // m_ui->shorttimefueltrim_lcd->display(data->short_term_fuel_trim);
 
@@ -2268,7 +2302,7 @@ void MainWindow::onDataReady()
  m_ui->m_7D_11->setText(MemsExtendedDtc::raw(&naEvidence,4,data->dtc4));
  m_ui->r_7D_11->setText(MemsExtendedDtc::text(&naEvidence,4,data->dtc4)); 
  m_ui->m_7D_12->setText(QString::number(data->ignition_advance2));
- m_ui->r_7D_12->setText(QString::number(Mems219::ignitionAdjustmentDeg(data->ignition_advance2),'f',1)+QStringLiteral(" °"));
+ m_ui->r_7D_12->setText(Mems220::ignitionAdjustmentText(ignitionAdjustment));
  m_ui->m_7D_13->setText(QString::number(data->idle_speed_offset));
  m_ui->r_7D_13->setText(QString::number((data->idle_speed_offset - 128) * 25) + " RPM");
  // m_ui->m_7D_14->setText(QString::number(data->idle_error2));
@@ -2293,6 +2327,8 @@ void MainWindow::onDataReady()
  m_ui->m_7D_1D->setText(QString::number(data->uk1A));
  m_ui->m_7D_1E->setText(QString::number(data->uk1B));
  m_ui->m_7D_1F->setText(QString::number(data->uk1C));
+ m_ui->m_7D_20->setText(Mems217::present(frame7d,32)?QString::number(frame7d.bytes[32]):QStringLiteral("--"));
+ m_ui->r_7D_20->setText(QStringLiteral("--"));
 
  m_ui->m_80_01->setText(QString::number(data->engine_rpm));
  m_ui->r_80_01->setText(QString::number(data->engine_rpm) + " RPM");
@@ -2377,8 +2413,8 @@ void MainWindow::onDataReady()
         if(out)out->setText(Mems220::displayed(v,value));
       }
     };
-    field(m_ui->label_80x0B,m_ui->m_80_0B,m_ui->r_80_0B,2972301,m.dn,Mems220::inputState(m.dn),2972307);
-    field(m_ui->label_80x0C,m_ui->m_80_0C,m_ui->r_80_0C,2972302,m.ac,Mems220::inputState(m.ac),2972307);
+    field(m_ui->label_80x0B,m_ui->m_80_0B,m_ui->r_80_0B,Mems220::pnTitle(naEvidence),m.dn,Mems220::pnState(naEvidence,m.dn),2972307);
+    field(m_ui->label_80x0C,m_ui->m_80_0C,m_ui->r_80_0C,Mems220::acTitle(naEvidence),m.ac,Mems220::acState(naEvidence,m.ac),2972307);
     field(m_ui->label_80x1B,m_ui->m_80_1B,extra(m_ui->m_80_1B,m_ui->HF_table_2),2972303,m.ignition80,Mems220::inputState(m.ignition80),2972307);
     field(m_ui->label_0x01,m_ui->m_7D_01,m_ui->r_7D_01,2972303,m.ignition7d,Mems220::inputState(m.ignition7d),2972307);
     field(m_ui->label_80x10,m_ui->m_80_10,m_ui->r_80_10,29025,m.hotPosition,steps(m.hotPosition),29054);

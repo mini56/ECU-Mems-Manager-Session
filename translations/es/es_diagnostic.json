@@ -22,7 +22,7 @@
   "6820": "%1 V",
   "6821": "Tensión baja: compruebe la batería, las masas y la alimentación de la ECU.",
   "6822": "Tensión alta: compruebe el sistema de carga/regulador.",
-  "6823": "El rango es coherente para una comprobación con el motor en funcionamiento.",
+  "6823": "Tensión coherente para alimentar la ECU; esta medición por sí sola no valida la carga de la batería.",
   "6824": "Temperatura LDR en bruto",
   "6825": "Valor utilizable; interprételo según la escala MEMS de la ECU.",
   "6826": "Valor fuera del rango plausible: compruebe el sensor y su circuito.",

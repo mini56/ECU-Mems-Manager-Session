@@ -11,5 +11,10 @@
   "2972310": "Meaning not identified",
   "2972311": "Analogue input fault (sensor unidentified)",
   "2972312": "Filtered analogue input 0",
-  "2972313": "On the three documented MEMS 1.3 profiles this input is associated with analogue input fault 18. Transmitted value 0–159; sensor and physical unit unidentified. A substitute value may be used."
+  "2972313": "On the three documented MEMS 1.3 profiles this input is associated with analogue input fault 18. Transmitted value 0–159; sensor and physical unit unidentified. A substitute value may be used.",
+  "2972314": "MEMS 1.9: 80/0F is the one-byte encoded magnitude; 7D/13 carries the signed correction. If the readings disagree or 7D/13 is absent, possible magnitudes are separated by a slash. This is not engine speed.",
+  "2972315": "MEMS 1.9: signed ignition offset reconstructed from 7D/12 quantization and 80/15 magnitude when received. A range means multiple source values match the received bytes.",
+  "2972316": "For documented ROMs: 80/0B set mask = P/N, zero mask = outside P/N; 80/0C 0 = A/C request, 1 = no request. These ECU states do not prove physical position or vehicle equipment.",
+  "2972317": "The received column contains DTC0 and DTC1 in hex. The interpreted column contains the historical computed four-fault mask; it is neither an ECU byte nor the complete fault list.",
+  "2972318": "7D/20: fan request on documented variants. The field is available only when this byte is actually received. It does not prove that the fan is rotating."
 }
