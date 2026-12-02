@@ -167,7 +167,7 @@ add_test(NAME mode4_memory_selftest COMMAND mode4_memory_selftest)
 add_executable(adjustment_snapshot_selftest adjustment_snapshot_selftest.c)
 add_test(NAME adjustment_snapshot_selftest COMMAND adjustment_snapshot_selftest)
 
-add_executable(fault_states_selftest fault_states_selftest.c fault_states.c)
+add_executable(fault_states_selftest fault_states_selftest.c fault_states.c dtc_profiles.c)
 add_test(NAME fault_states_selftest COMMAND fault_states_selftest)
 
 add_executable(timed_actuator_selftest timed_actuator_selftest.c)

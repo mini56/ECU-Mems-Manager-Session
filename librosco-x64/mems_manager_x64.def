@@ -216,3 +216,4 @@ EXPORTS
     mems_manager_mode4_read_rom_range @212
     mems_manager_lucas5as_get_fob_state @213
     mems_manager_rosco_decode_qualified_dtc @214
+    mems_manager_rosco_decode_catalogued_dtc @215

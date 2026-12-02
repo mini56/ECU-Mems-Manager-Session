@@ -117,6 +117,18 @@ typedef struct mems_rosco_dtc_evidence {
 ROSCO_API bool mems_manager_rosco_decode_qualified_dtc(const uint8_t* frame80,size_t length80,
     const uint8_t* frame7d,size_t length7d,const mems_rosco_dtc_layout* layouts,
     size_t layout_count,mems_rosco_dtc_evidence* out);
+/* Decode using the existing NA catalogue when family and firmware are
+ * independently established. D0 identity, if supplied, must agree.
+ * Unknown/absent name, identity mismatch or unconfirmed NA family is not
+ * an error: all complete raw frames and available candidate bytes survive.
+ * Only DTC0..2 receive catalogue semantics, and only on their exact frame
+ * lengths. DTC3..5 and indirect group remain unverified even for FF.
+ * Other independently proven layouts may use the qualified API above.
+ * No I/O or command permissions. Invalid arguments leave output intact. */
+ROSCO_API bool mems_manager_rosco_decode_catalogued_dtc(const uint8_t* frame80,size_t length80,
+    const uint8_t* frame7d,size_t length7d,bool confirmed_na,
+    const char* firmware,size_t firmware_length,bool has_identity,uint32_t identity,
+    mems_rosco_dtc_evidence* out);
 #ifdef __cplusplus
 }
 #endif

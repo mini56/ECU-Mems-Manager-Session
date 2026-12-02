@@ -278,3 +278,30 @@ bool mems_manager_rosco_decode_qualified_dtc(const uint8_t* frame80,size_t lengt
     }
     *out=r;return true;
 }
+
+/* Translate the existing independently established NA catalogue into the
+ * qualified layout contract. The legacy decoder retains its historical
+ * behaviour; this API never derives an unused group merely from 0xFF. */
+bool mems_manager_rosco_decode_catalogued_dtc(const uint8_t* frame80,size_t length80,
+    const uint8_t* frame7d,size_t length7d,bool confirmed_na,
+    const char* firmware,size_t firmware_length,bool has_identity,uint32_t identity,
+    mems_rosco_dtc_evidence* out)
+{
+    mems_rosco_dtc_profile p;
+    mems_rosco_dtc_layout rules[MEMS_ROSCO_DTC_GROUPS]={0};
+    if(!firmware&&firmware_length)return false;
+    if(!mems_manager_rosco_get_dtc_profile(confirmed_na,firmware,firmware_length,
+                                         has_identity,identity,&p))
+        return mems_manager_rosco_decode_qualified_dtc(frame80,length80,frame7d,length7d,NULL,0,out);
+    rules[0]=(mems_rosco_dtc_layout){0x80u,28u,13u,p.dtc0_mask,0,0,0,
+        {MEMS_DTC_COOLANT,MEMS_DTC_INTAKE,0,0,0,0,0,0}};
+    if(p.dtc0_mask&0x20u)rules[0].circuit[5]=MEMS_DTC_FUEL_TEMP;
+    rules[1]=(mems_rosco_dtc_layout){0x80u,28u,14u,0xBEu,0,0,0,
+        {0,MEMS_DTC_FUEL_PUMP,p.dtc1_bit04,p.dtc1_bit08,MEMS_DTC_CANISTER,MEMS_DTC_MAP,0,MEMS_DTC_THROTTLE}};
+    rules[2]=(mems_rosco_dtc_layout){0x7Du,32u,5u,0x14u,0x40u,0,0,
+        {0,0,p.dtc2_bit04,0,MEMS_DTC_SYNC,0,MEMS_DTC_THROTTLE_SWITCH,0}};
+    /* Groups 3..6: retain all raw bits; the catalogue does not independently
+     * establish unused-group semantics for every observation. */
+    return mems_manager_rosco_decode_qualified_dtc(frame80,length80,frame7d,length7d,
+                                                  rules,MEMS_ROSCO_DTC_GROUPS,out);
+}
