@@ -209,6 +209,28 @@ inline Intent classify(const QString &question)
     return Intent::None;
 }
 
+// A named structured field must remain accessible even when it is not
+// represented by one of the historical general-purpose intents.
+inline bool structuredFieldMentioned(const QString &question,const QString &key,const QString &label)
+{
+    const QString q=normalize(question);
+    if(IaMemsConversationRouting::isDocumentationQuestion(question)||isMetricDefinitionQuestion(q))return false;
+    const auto containsTerm=[&](const QString &term){
+        const QString t=normalize(term);
+        return !t.isEmpty()&&q.contains(QRegularExpression(
+            QStringLiteral("\\b")+QRegularExpression::escape(t)+QStringLiteral("\\b")));
+    };
+    return containsTerm(key)||containsTerm(label);
+}
+inline QString structuredPacketId(const QString &question)
+{
+    // Only an explicit positive measurement response identifier, not a
+    // request to send a new command. This is a read of retained evidence.
+    const auto match=QRegularExpression(QStringLiteral("\\b61\\s*[/:-]\\s*([0-9a-f]{2})\\b"))
+        .match(normalize(question));
+    return match.hasMatch()?match.captured(1).toUpper():QString();
+}
+
 inline QString number(double value, int decimals)
 {
     if (!std::isfinite(value))

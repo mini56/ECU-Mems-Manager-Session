@@ -767,7 +767,7 @@ QString IaMemsService::structuredAnswer(const QString &question) const
     const QString t=IaResponseLogic::normalize(question);
     const bool history=IaResponseLogic::hasAny(t,{"historique","history","historico","verlauf","evolution","tendance","trend"});
     const bool general=IaResponseLogic::hasAny(t,{"valeur","mesure","actuel","diagnostic","panne","defaut","fault","measurement","values"});
-    if(intent==IaResponseLogic::Intent::Captures||(!history&&!general&&intent==IaResponseLogic::Intent::None))return QString();
+    if(intent==IaResponseLogic::Intent::Captures)return QString();
     if(!IaMemsConversationRouting::structuredGenerationCompatible(question,m_structuredFamily))
         return QString();
     const qint64 now=QDateTime::currentMSecsSinceEpoch();
@@ -793,6 +793,30 @@ QString IaMemsService::structuredAnswer(const QString &question) const
         {"secondary_sync",29145,"0/1",0},{"cam_raw",29147,"",0},
         {"rpm_deviation_raw",29155,"",0},
         {"ignition_advance_deg",6621,"°",1},{"ignition_adjustment_deg",6643,"°",1}};
+    const bool structuredProtocol=m_structuredFamily==QStringLiteral("MEMS 2J")||m_structuredFamily==QStringLiteral("MEMS 3");
+    const QString packetId=structuredProtocol?IaResponseLogic::structuredPacketId(question):QString();
+    if(!packetId.isEmpty()){
+        const auto packets=m_structuredValues.value(QStringLiteral("_measurement_packets")).toMap();
+        const auto times=m_structuredValues.value(QStringLiteral("_measurement_packets_at")).toMap();
+        const qint64 ms=times.value(packetId).toLongLong();
+        if(!packets.contains(packetId)||ms<=0)return heading+QStringLiteral("\n")+I18n::text(29048);
+        const QString packetStamp=QDateTime::fromMSecsSinceEpoch(ms).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss"));
+        return heading+QStringLiteral("\n")+I18n::text(29062).arg(QStringLiteral("61/")+packetId)+QStringLiteral(" : ")+
+            QString::fromLatin1(packets.value(packetId).toByteArray().toHex(' ').toUpper())+QStringLiteral(" — ")+
+            IaResponseLogic::availabilityPrefix(m_connected&&MemsStructuredSample::fresh(ms,now),packetStamp);
+    }
+    const bool dtcRequest=structuredProtocol&&t.contains(QRegularExpression(QStringLiteral("\\bdtc\\b")));
+    if(dtcRequest&&!m_structuredReport.isEmpty())return heading+QStringLiteral("\n")+m_structuredReport;
+    // Keep targeted questions about oil, air, cam, injector and other
+    // existing fields on the measurement route, not documentary fallback.
+    bool named=false;
+    for(const auto &field:fields)
+        if(IaResponseLogic::structuredFieldMentioned(question,QString::fromLatin1(field.key),I18n::text(field.label)))named=true;
+    for(auto it=m_structuredValues.cbegin();it!=m_structuredValues.cend();++it)
+        if(!it.key().startsWith(QLatin1Char('_'))&&it.key().endsWith(QStringLiteral("_raw"),Qt::CaseInsensitive)&&
+           IaResponseLogic::structuredFieldMentioned(question,it.key(),QString()))named=true;
+    if(!named&&!history&&!general&&!dtcRequest&&intent==IaResponseLogic::Intent::None)return QString();
+    const bool targeted=named&&!history&&intent==IaResponseLogic::Intent::None;
     auto append=[&](const Field &field){
         const QString key=QString::fromLatin1(field.key);
         if(!m_structuredValues.contains(key))return;
@@ -818,12 +842,14 @@ QString IaMemsService::structuredAnswer(const QString &question) const
     using Intent=IaResponseLogic::Intent;
     for(const auto &field:fields){
         const QString key=QString::fromLatin1(field.key);
-        if(IaResponseLogic::structuredFieldSelected(intent,key,history))append(field);
+        if(targeted?IaResponseLogic::structuredFieldMentioned(question,key,I18n::text(field.label)):
+           IaResponseLogic::structuredFieldSelected(intent,key,history))append(field);
     }
     {
         for(auto it=m_structuredValues.cbegin();it!=m_structuredValues.cend();++it){
             if(it.key().startsWith(QLatin1Char('_'))||!it.key().endsWith(QStringLiteral("_raw"),Qt::CaseInsensitive))continue;
-            if(!IaResponseLogic::structuredFieldSelected(intent,it.key(),history))continue;
+            if(targeted?!IaResponseLogic::structuredFieldMentioned(question,it.key(),QString()):
+               !IaResponseLogic::structuredFieldSelected(intent,it.key(),history))continue;
             bool listed=false;for(const auto &field:fields)if(it.key()==QString::fromLatin1(field.key)){listed=true;break;}
             if(listed)continue;
             const qint64 ms=MemsStructuredSample::receivedAt(m_structuredValues,it.key());

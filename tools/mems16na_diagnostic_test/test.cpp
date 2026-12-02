@@ -228,6 +228,15 @@ int main(int argc,char **argv) {
     CHECK(structuredFieldSelected(Intent::EngineState,QStringLiteral("frame80_raw")));
     CHECK(structuredFieldSelected(Intent::Lambda,QStringLiteral("rpm"),true));
     CHECK(!structuredFieldSelected(Intent::Diagnostic,QStringLiteral("rpm")));
+    CHECK(IaResponseLogic::structuredFieldMentioned(QStringLiteral("température huile"),QStringLiteral("oil_c"),QStringLiteral("Température huile")));
+    CHECK(IaResponseLogic::structuredFieldMentioned(QStringLiteral("cam_raw"),QStringLiteral("cam_raw"),QString()));
+    CHECK(IaResponseLogic::structuredFieldMentioned(QStringLiteral("injector3_raw MEMS 2J"),QStringLiteral("injector3_raw"),QString()));
+    CHECK(!IaResponseLogic::structuredFieldMentioned(QStringLiteral("injector30_raw"),QStringLiteral("injector3_raw"),QString()));
+    CHECK(!IaResponseLogic::structuredFieldMentioned(QStringLiteral("Brochage MAP"),QStringLiteral("map_kpa"),QStringLiteral("MAP")));
+    CHECK(IaResponseLogic::structuredPacketId(QStringLiteral("Trame 61/0a"))==QStringLiteral("0A"));
+    CHECK(IaResponseLogic::structuredPacketId(QStringLiteral("61:06"))==QStringLiteral("06"));
+    CHECK(IaResponseLogic::structuredPacketId(QStringLiteral("61/000")).isEmpty());
+    CHECK(IaResponseLogic::structuredPacketId(QStringLiteral("MEMS 1.9")).isEmpty());
     using IaMemsConversationRouting::structuredGenerationCompatible;
     const QString rosco=QStringLiteral("ROSCO 80/7D"),kline=QStringLiteral("MEMS 1.9 80/7D");
     CHECK(structuredGenerationCompatible(QStringLiteral("Valeur MAP MEMS 1.9"),kline));

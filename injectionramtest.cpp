@@ -131,11 +131,10 @@ static bool exactEchoReply(const QByteArray &response, quint8 value)
     return false;
 }
 
-static bool parseExactWordReply(const QByteArray &response, quint8 command, quint16 *value)
+static bool parseExactWordReply(const QByteArray &response, quint8 command, bool localEcho, quint16 *value)
 {
-    // This diagnostic capture is restricted to the legacy ROSCO transport.
     return MemsMode4Reply::decode(reinterpret_cast<const std::uint8_t*>(response.constData()),
-        static_cast<std::size_t>(response.size()),command,false,value);
+        static_cast<std::size_t>(response.size()),command,localEcho,value);
 }
 
 static QWidget *realTabPage(QWidget *tab)
@@ -233,6 +232,7 @@ void MEMSInterface::onInjectionRamTestRequested()
     bool normalLocalEcho = false; // Established by exact F0 reply, not inferred from 80 length.
     bool mode3Confirmed = false;
     bool mode4Confirmed = false;
+    bool mode4LocalEcho = false; // Established by the exact F0 1E confirmation.
     bool mode4Attempted = false;
     bool timingsOk = true;
     bool sessionTouched = false;
@@ -458,11 +458,13 @@ void MEMSInterface::onInjectionRamTestRequested()
         }
 
         QByteArray dcResponse;
-        if (!sendMode4(testBytes({0xDC}), dcResponse) || !exactEchoReply(dcResponse, 0xDC))
+        if (!sendMode4(testBytes({0xDC}), dcResponse) || !exactEchoReply(dcResponse, 0xDC) ||
+            dcResponse.size()!=(mode4LocalEcho?2:1))
             return false;
 
         QByteArray blockResponse;
-        if (!sendMode4(testBytes({block}), blockResponse) || !exactEchoReply(blockResponse, block))
+        if (!sendMode4(testBytes({block}), blockResponse) || !exactEchoReply(blockResponse, block) ||
+            blockResponse.size()!=(mode4LocalEcho?2:1))
             return false;
 
         selectedBlock=block;
@@ -471,7 +473,7 @@ void MEMSInterface::onInjectionRamTestRequested()
 
     // Fast one-word Mode-4 read. There is no artificial quiet period: as soon as
     // the exact 3-byte or doubled-echo 4-byte reply is complete, the call returns.
-    auto fastReadMode4Word = [this, &mode4Confirmed, &plan, &selectedBlock, &timingsOk](quint16 address, quint16 *value) -> bool
+    auto fastReadMode4Word = [this, &mode4Confirmed, &mode4LocalEcho, &plan, &selectedBlock, &timingsOk](quint16 address, quint16 *value) -> bool
     {
         if (!timingsOk || !value || !mode4Confirmed || (address&1u) || !plan.permitsWord(address) ||
             selectedBlock!=int(address>>8) ||
@@ -480,6 +482,7 @@ void MEMSInterface::onInjectionRamTestRequested()
             return false;
         }
         const quint8 command=InjectionRapidPlan::command(address);
+        const int expected=int(MemsMode4Reply::wireSize(mode4LocalEcho));
         QByteArray response;
 
 #ifdef WIN32
@@ -524,7 +527,7 @@ void MEMSInterface::onInjectionRamTestRequested()
 
         QElapsedTimer timer;
         timer.start();
-        while (timer.elapsed() < 120 && response.size() < 3)
+        while (timer.elapsed() < 120 && response.size() < expected)
         {
             unsigned char rx = 0;
             DWORD count = 0;
@@ -535,7 +538,7 @@ void MEMSInterface::onInjectionRamTestRequested()
 
             response.append(char(rx));
         }
-        return restoreTimings() && parseExactWordReply(response,command,value);
+        return restoreTimings() && parseExactWordReply(response,command,mode4LocalEcho,value);
 #else
         const int fd = m_memsinfo.sd;
         if (fd < 0)
@@ -547,7 +550,7 @@ void MEMSInterface::onInjectionRamTestRequested()
 
         QElapsedTimer timer;
         timer.start();
-        while (timer.elapsed() < 120 && response.size() < 3)
+        while (timer.elapsed() < 120 && response.size() < expected)
         {
             fd_set set;
             FD_ZERO(&set);
@@ -566,7 +569,7 @@ void MEMSInterface::onInjectionRamTestRequested()
 
             response.append(char(rx));
         }
-        return parseExactWordReply(response,command,value);
+        return parseExactWordReply(response,command,mode4LocalEcho,value);
 #endif
     };
 
@@ -793,6 +796,7 @@ void MEMSInterface::onInjectionRamTestRequested()
         abortAfterMode4Attempt(QStringLiteral("mode 4 non confirmé par réponse exacte F0 1E"));
         return;
     }
+    mode4LocalEcho = response.size()==3;
     mode4Confirmed = true;
     log += QStringLiteral("Mode 4 confirmé (F0 1E).\n");
 
