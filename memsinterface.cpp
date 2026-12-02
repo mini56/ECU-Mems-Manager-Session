@@ -80,17 +80,16 @@ void MEMSInterface::onSaveAdjustmentsRequested()
         return;
     }
 
-    // Preserve the proven ECU command. The MEMS 1.9 K-Line path remains
-    // unchanged; this longer confirmation wait concerns only ROSCO 1.3/1.6.
-    constexpr auto saveAdjustments = static_cast<actuator_cmd>(0x81);
-    uint8_t reply = 0xff;
-    if (family == MemsEcuFamily::Mems19) {
-        if (guardedMemsTestActuator(saveAdjustments, &reply) && reply == 0x00)
-            emit adjustmentsSaveAcknowledged();
-        else
-            emit errorSendingCommand();
+    // Both legacy transports use SAVE 0x81. The 2026-12-02 MEMS 1.9
+    // wire logs show the ACK after 186, 189 and 190 ms from TX.
+    // No firmware-specific gate and no automatic retransmission.
+    if (!m_initComplete || !mems_is_connected(&m_memsinfo) ||
+        diagnosticMode()!=MemsDiagnosticMode::Normal || m_stopPolling) {
+        emit errorSendingCommand();
         return;
     }
+    constexpr auto saveAdjustments = static_cast<actuator_cmd>(0x81);
+    uint8_t reply = 0xff;
 
     // runServiceLoop() executes this slot through its worker-thread event
     // pump. While this synchronous transaction is running, no new 0x80/0x7D
@@ -98,15 +97,23 @@ void MEMSInterface::onSaveAdjustmentsRequested()
 #ifdef WIN32
     const HANDLE port = m_memsinfo.sd;
     COMMTIMEOUTS previousTimeouts = {};
-    bool extended = false;
-    if (port != nullptr && port != INVALID_HANDLE_VALUE &&
-        GetCommTimeouts(port, &previousTimeouts)) {
-        COMMTIMEOUTS saveTimeouts = previousTimeouts;
-        // The observed 0x00 arrived about 145 ms after TX 0x81; the normal
-        // 100 ms timeout is too short. Change the read only for this command.
-        saveTimeouts.ReadTotalTimeoutMultiplier = 0;
-        saveTimeouts.ReadTotalTimeoutConstant = 700;
-        extended = SetCommTimeouts(port, &saveTimeouts) != FALSE;
+    if (port == nullptr || port == INVALID_HANDLE_VALUE ||
+        !GetCommTimeouts(port, &previousTimeouts)) {
+        emit adjustmentsSaveDiagnostic(QStringLiteral("SAVE81_LECTURE_TIMEOUT_ECHEC_COMMANDE_NON_ENVOYEE"));
+        emit errorSendingCommand();
+        return;
+    }
+    COMMTIMEOUTS saveTimeouts = previousTimeouts;
+    // Keep the existing 700 ms SAVE-specific window for both transports.
+    // Leave write and interval settings, and every other command, unchanged.
+    saveTimeouts.ReadTotalTimeoutMultiplier = 0;
+    saveTimeouts.ReadTotalTimeoutConstant = 700;
+    if (!SetCommTimeouts(port, &saveTimeouts)) {
+        if (!SetCommTimeouts(port, &previousTimeouts))
+            m_stopPolling=true;
+        emit adjustmentsSaveDiagnostic(QStringLiteral("SAVE81_CONFIGURATION_TIMEOUT_ECHEC_COMMANDE_NON_ENVOYEE"));
+        emit errorSendingCommand();
+        return;
     }
 #endif
 
@@ -117,7 +124,7 @@ void MEMSInterface::onSaveAdjustmentsRequested()
 
 #ifdef WIN32
     // Always restore the original serial timings before polling resumes.
-    if (extended && !SetCommTimeouts(port, &previousTimeouts)) {
+    if (!SetCommTimeouts(port, &previousTimeouts)) {
         m_stopPolling=true;
         emit adjustmentsSaveDiagnostic(QStringLiteral("SAVE81_RESTAURATION_TIMEOUT_ECHEC"));
     }
@@ -132,7 +139,10 @@ void MEMSInterface::onSaveAdjustmentsRequested()
             ? QStringLiteral("%1").arg(reply, 2, 16, QLatin1Char('0')).toUpper()
             : QStringLiteral("ABSENTE");
         // No false modal 'command failed': missing ACK does not prove that
-        // the ECU did not save. The raw TX/RX trace remains the authority.
+        // the ECU did not save. A failed exchange can leave the serial stream
+        // unsynchronised: stop before another request can consume a late byte.
+        // A complete nonzero reply is not a missing byte; keep polling then.
+        if (!received) m_stopPolling=true;
         emit adjustmentsSaveDiagnostic(
             QStringLiteral("SAVE81_CONFIRMATION_NON_RECUE_DUREE_TRANSACTION_MS=%1_REPONSE=%2")
                 .arg(durationMs).arg(response));
