@@ -94,6 +94,12 @@ int main(void){
         CHECK(n==(success?5:999)&&out[0]==(success?0x61:0xCD));
     }
     for(unsigned timeout=0;timeout<=3001;++timeout){prepare(req,2,p,2);n=999;bool valid=timeout>=50&&timeout<=3000;CHECK(mems_manager_mems2j_transaction(&s,req,2,p,2,timeout,out,sizeof(out),&n,&r)==valid);CHECK(calls==(unsigned)valid);}
+    {
+        uint8_t long_out[MEMS_CODEC_MAX_PAYLOAD];
+        prepare(req,2,p,2);reply_size=sizeof(long_out);n=999;
+        CHECK(mems_manager_mems2j_transaction(&s,req,2,p,2,500,long_out,sizeof(long_out),&n,&r));
+        CHECK(n==sizeof(long_out)&&long_out[0]==0x61&&long_out[n-1]==0xA5);
+    }
     /* Explicit bounded reply contract; lengths include the service and ID. */
     for(size_t lo=1;lo<=8;++lo)for(size_t hi=1;hi<=8;++hi)for(size_t len=2;len<=9;++len){
         prepare(req,2,p,2);reply_size=len;n=999;memset(out,0xCD,sizeof(out));

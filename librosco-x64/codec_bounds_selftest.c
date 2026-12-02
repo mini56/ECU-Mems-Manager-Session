@@ -18,7 +18,7 @@ static uint16_t reference_key(uint16_t seed)
 }
 int main(void)
 {
-    uint8_t p[96],f[101],back[96],scratch[101];size_t n,m;
+    uint8_t p[MEMS_CODEC_MAX_PAYLOAD],f[MEMS_CODEC_MAX_PAYLOAD+5u],back[MEMS_CODEC_MAX_PAYLOAD],scratch[MEMS_CODEC_MAX_PAYLOAD+5u];size_t n,m;
     mems_codec_measurements v,before;
     for(unsigned seed=0;seed<65536u;++seed){
         CHECK(mems2j_seed_key((uint16_t)seed)==reference_key((uint16_t)seed));
@@ -26,7 +26,7 @@ int main(void)
         CHECK(mems2j_decode_measurement(0x21,raw,4,&v));
         CHECK(v.count==1&&v.metrics[0].value==(seed<32768u?(int)seed:(int)seed-65536));
     }
-    for(unsigned len=1;len<=96;++len){
+    for(unsigned len=1;len<=MEMS_CODEC_MAX_PAYLOAD;++len){
         for(unsigned pattern=0;pattern<256;++pattern){
             unsigned sum=len;uint8_t xor_sum=(uint8_t)(0xb8^0x13^0xf7^len);
             for(unsigned i=0;i<len;++i){p[i]=(uint8_t)(pattern+i*29u);sum+=p[i];xor_sum^=p[i];}
@@ -50,7 +50,7 @@ int main(void)
         CHECK(mems2j_make_read_request((uint8_t)id,f,sizeof(f),&n)&&n==4&&f[1]==0x21&&f[2]==id);
         CHECK(mems3_make_read_request((uint8_t)id,f,sizeof(f),&n)&&n==7&&f[4]==0x21&&f[5]==id);
         CHECK(mems_rc5_make_request((uint8_t)id,f,sizeof(f))&&mems_rc5_validate_frame(f,3)&&f[1]==id);
-        for(unsigned len=0;len<=96;++len){
+        for(unsigned len=0;len<=MEMS_CODEC_MAX_PAYLOAD;++len){
             memset(p,0xa5,sizeof(p));p[0]=0x61;p[1]=(uint8_t)id;
             memset(&before,0x5a,sizeof(before));memcpy(&v,&before,sizeof(v));
             if(!mems2j_decode_measurement((uint8_t)id,p,len,&v))CHECK(!memcmp(&v,&before,sizeof(v)));

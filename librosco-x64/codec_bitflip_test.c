@@ -8,11 +8,11 @@ static unsigned long checks, corrupt[3];
 int main(void)
 {
     const uint8_t patterns[]={0,0xff,0x55,0xaa,0x01,0x80,0x7f,0xfe};
-    uint8_t payload[96],frame[101],out[96],prior[96];
+    uint8_t payload[MEMS_CODEC_MAX_PAYLOAD],frame[MEMS_CODEC_MAX_PAYLOAD+5u],out[MEMS_CODEC_MAX_PAYLOAD],prior[MEMS_CODEC_MAX_PAYLOAD];
     size_t n,w;
     memset(prior,0xa5,sizeof(prior));
     for(unsigned proto=0;proto<2;++proto){
-        for(size_t len=1;len<=96;++len){
+        for(size_t len=1;len<=MEMS_CODEC_MAX_PAYLOAD;++len){
             for(size_t pat=0;pat<sizeof(patterns);++pat){
                 for(size_t i=0;i<len;++i)payload[i]=(uint8_t)(patterns[pat]+i*29u);
                 CHECK(proto?mems3_frame_encode(payload,len,frame,sizeof(frame),&n):mems2j_frame_encode(payload,len,frame,sizeof(frame),&n));

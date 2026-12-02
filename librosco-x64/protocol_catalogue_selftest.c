@@ -112,7 +112,9 @@ int main(void)
         CHECK(values.count==3 && values.metrics[0].value==100 &&
               values.metrics[1].value==1234 &&
               values.metrics[2].value==3500);
-        CHECK(!mems3_decode_measurement(0x06,measures,9,&values));
+        CHECK(mems3_decode_measurement(0x06,measures,9,&values));
+        CHECK(values.count==1&&values.metrics[0].field==MEMS_FIELD_MAP_KPA&&values.metrics[0].value==100);
+        CHECK(mems3_decode_measurement(0x06,measures,10,&values)&&values.count==2);
         CHECK(mems3_response_status(pending3,sizeof(pending3),
               0x21,0x61,0x06)==MEMS_RESPONSE_PENDING);
         CHECK(mems3_fault_count(faults,sizeof(faults))==2);
@@ -162,6 +164,37 @@ int main(void)
         const uint8_t short3[]={0x61,0x06,0};
         CHECK(!mems3_decode_measurement(6,short3,sizeof(short3),&values));
         CHECK(memcmp(before,&values,sizeof(values))==0);
+    }
+    /* Field boundaries from the exact program build 322; trailing bytes
+     * unrelated to a field cannot suppress the field already received. */
+    {
+        static const struct {uint8_t protocol,id,count,ends[4];uint16_t fields[4];} rules[]={
+            {2,0x0A,2,{4,6},{MEMS_FIELD_LAMBDA_FEEDBACK_PERCENT,MEMS_FIELD_LAMBDA_RAW}},
+            {2,0x0B,2,{3,4},{MEMS_FIELD_COIL_1_RAW,MEMS_FIELD_COIL_2_RAW}},
+            {2,0x0C,4,{3,4,5,6},{MEMS_FIELD_INJECTOR_1_RAW,MEMS_FIELD_INJECTOR_2_RAW,MEMS_FIELD_INJECTOR_3_RAW,MEMS_FIELD_INJECTOR_4_RAW}},
+            {2,0x3A,2,{4,6},{MEMS_FIELD_IDLE_OFFSET_RAW10,MEMS_FIELD_IDLE_TARGET_RPM}},
+            {3,0x00,3,{4,8,12},{MEMS_FIELD_COOLANT_C,MEMS_FIELD_OIL_C,MEMS_FIELD_INTAKE_C}},
+            {3,0x06,3,{4,10,12},{MEMS_FIELD_MAP_KPA,MEMS_FIELD_THROTTLE_MV,MEMS_FIELD_RPM}},
+            {3,0x0A,2,{4,6},{MEMS_FIELD_LAMBDA_FEEDBACK_PERCENT,MEMS_FIELD_LAMBDA_RAW}},
+            {3,0x0B,2,{4,6},{MEMS_FIELD_COIL_1_US,MEMS_FIELD_COIL_2_US}}
+        };
+        uint8_t raw[MEMS_CODEC_MAX_PAYLOAD]={0x61};
+        for(size_t i=0;i<sizeof(rules)/sizeof(rules[0]);++i){
+            raw[1]=rules[i].id;
+            for(size_t len=0;len<=sizeof(raw);++len){
+                unsigned expected=0;
+                for(unsigned j=0;j<rules[i].count;++j)if(len>=rules[i].ends[j])++expected;
+                mems_codec_measurements old;
+                memset(&values,0xA5,sizeof(values));memcpy(&old,&values,sizeof(old));
+                bool ok=rules[i].protocol==2?mems2j_decode_measurement(raw[1],raw,len,&values):
+                    mems3_decode_measurement(raw[1],raw,len,&values);
+                CHECK(ok==(expected!=0));
+                if(ok){
+                    CHECK(values.count==expected&&values.id==raw[1]);
+                    for(unsigned j=0;j<expected;++j)CHECK(values.metrics[j].field==rules[i].fields[j]);
+                }else CHECK(!memcmp(&values,&old,sizeof(old)));
+            }
+        }
     }
     if (failures)
     {

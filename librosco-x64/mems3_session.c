@@ -221,8 +221,7 @@ static bool receive_expected(mems_manager_mems3_session *s,
                 if (s->received[1]==0x9A) { consume(s,2); continue; }
             }
             if (s->received_count<5) break;
-            if (s->received[3] < 1 ||
-                s->received[3] > MEMS_CODEC_MAX_PAYLOAD) {
+            if (s->received[3] == 0) {
                 consume(s,1);
                 continue;
             }

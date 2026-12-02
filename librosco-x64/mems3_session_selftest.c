@@ -40,7 +40,7 @@ typedef struct {
     bool cancelled_by_purge;
     bool cancel_pulse_on_keepalive;
     bool cancel_pulse_seen;
-    bool pending_first;
+    bool pending_first,long_reply;
     bool advance_reply_clock;
     bool pending_used;
     bool negative_faults;
@@ -77,11 +77,11 @@ static bool push_bytes(const uint8_t* b,size_t count)
 }
 static bool push_reply(const uint8_t* payload,size_t count)
 {
-    uint8_t frame[128];
+    uint8_t frame[MEMS_CODEC_MAX_PAYLOAD+5u];
     size_t n=0;
     /* Independent ECU reply builder: reverse addresses, XOR. */
     uint8_t xor_value=0;
-    if(count<1 || count>96) return false;
+    if(count<1 || count>MEMS_CODEC_MAX_PAYLOAD) return false;
     frame[0]=0xB8;frame[1]=0xF7;frame[2]=0x13;frame[3]=(uint8_t)count;
     memcpy(frame+4,payload,count);
     n=count+5;
@@ -236,6 +236,12 @@ static BOOL WINAPI FakeWriteFile(HANDLE h,LPCVOID bytes,DWORD n,
         const uint8_t denied[]={0x7F,0x21,0x31};
         g.read_count++;
         if(g.negative_rpm && cmd[1]==6)return push_reply(denied,sizeof(denied));
+        if(g.long_reply){
+            uint8_t long_reply[MEMS_CODEC_MAX_PAYLOAD]={0x61,0};
+            long_reply[1]=cmd[1];
+            for(size_t i=2;i<sizeof(long_reply);++i)long_reply[i]=(uint8_t)(i^0xA5u);
+            return push_reply(long_reply,sizeof(long_reply));
+        }
         reply[1]=cmd[1];
         return push_reply(reply,sizeof(reply));
     }
@@ -343,7 +349,7 @@ int main(void)
 {
     mems_manager_mems3_session *s=NULL;
     mems_manager_mems3_result result;
-    uint8_t neg=0,raw[96];
+    uint8_t neg=0,raw[MEMS_CODEC_MAX_PAYLOAD];
     uint32_t timing=0;
     size_t length=0;
     unsigned int success=0;
@@ -391,6 +397,12 @@ int main(void)
     CHECK(mems_manager_mems3_read_cycle(s,collect_cycle,s,&success));
     CHECK(success==6 && g.callback_results==6 && g.callback_positive==6);
     CHECK(g.callback_raw_only==1); /* measurement ID 0x00 */
+    /* Maximum one-byte payload, fragmented at the actual transport boundary. */
+    g.long_reply=true;
+    CHECK(mems_manager_mems3_read_measurement(s,0xE7,raw,sizeof(raw),&length,&decoded));
+    CHECK(length==MEMS_CODEC_MAX_PAYLOAD&&raw[0]==0x61&&raw[1]==0xE7&&decoded.count==0);
+    for(size_t i=2;i<length;++i)CHECK(raw[i]==(uint8_t)(i^0xA5u));
+    g.long_reply=false;
     mems_manager_mems3_close(s);s=NULL;
     CHECK(g.closes==1);
 

@@ -239,8 +239,7 @@ static bool receive_expected(mems_manager_mems2j_session *s,
                 consume(s,s->sent_count);
                 continue;
             }
-            if (s->received[0] < 1 ||
-                s->received[0] > MEMS_CODEC_MAX_PAYLOAD) {
+            if (s->received[0] == 0) {
                 consume(s,1);
                 continue;
             }

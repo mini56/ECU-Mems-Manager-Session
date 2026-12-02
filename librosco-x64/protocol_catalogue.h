@@ -20,7 +20,8 @@
 extern "C" {
 #endif
 
-#define MEMS_CODEC_MAX_PAYLOAD 96u
+/* Unsigned one-byte length on both wire protocols; no arbitrary 96-byte cap. */
+#define MEMS_CODEC_MAX_PAYLOAD 255u
 #define MEMS_CODEC_MAX_METRICS 6u
 typedef enum mems_codec_response {
     MEMS_RESPONSE_INVALID=0,
@@ -70,6 +71,8 @@ MEMS_CODEC_API uint16_t mems2j_seed_key(uint16_t seed);
 MEMS_CODEC_API mems_codec_response mems2j_response_status(
     const uint8_t* payload,size_t length,uint8_t request_service,
     uint8_t positive_service,uint8_t expected_id);
+/* Return every complete documented field in a coherent positive reply;
+ * no metric is fabricated from absent bytes. False leaves output unchanged. */
 MEMS_CODEC_API bool mems2j_decode_measurement(uint8_t id,const uint8_t* payload,
                                              size_t length,mems_codec_measurements* output);
 MEMS_CODEC_API bool mems2j_fault_bit(const uint8_t* payload,size_t length,
@@ -87,6 +90,7 @@ MEMS_CODEC_API bool mems3_make_read_request(uint8_t id,uint8_t* output,
 MEMS_CODEC_API mems_codec_response mems3_response_status(
     const uint8_t* payload,size_t length,uint8_t request_service,
     uint8_t positive_service,uint8_t expected_id);
+/* Same per-field availability contract as the 2J decoder. */
 MEMS_CODEC_API bool mems3_decode_measurement(uint8_t id,const uint8_t* payload,
                                             size_t length,mems_codec_measurements* output);
 /* Number of complete DTC triples in a positive 58 response.

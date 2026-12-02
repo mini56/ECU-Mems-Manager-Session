@@ -138,19 +138,18 @@ static bool mems2j_decode_measurement_impl(uint8_t id, const uint8_t* p, size_t 
     case 0x09:
         return n >= 4 && add_metric(output, MEMS_FIELD_RPM, read_be16(p+2));
     case 0x0A:
-        return n >= 6 &&
-            add_metric(output, MEMS_FIELD_LAMBDA_FEEDBACK_PERCENT, read_be16(p+2)/100.0) &&
-            add_metric(output, MEMS_FIELD_LAMBDA_RAW, read_be16(p+4));
-    case 0x0B:
         return n >= 4 &&
+            add_metric(output, MEMS_FIELD_LAMBDA_FEEDBACK_PERCENT, read_be16(p+2)/100.0) &&
+            (n < 6 || add_metric(output, MEMS_FIELD_LAMBDA_RAW, read_be16(p+4)));
+    case 0x0B:
+        return n >= 3 &&
             add_metric(output, MEMS_FIELD_COIL_1_RAW, p[2]) &&
-            add_metric(output, MEMS_FIELD_COIL_2_RAW, p[3]);
+            (n < 4 || add_metric(output, MEMS_FIELD_COIL_2_RAW, p[3]));
     case 0x0C:
-        return n >= 6 &&
-            add_metric(output, MEMS_FIELD_INJECTOR_1_RAW, p[2]) &&
-            add_metric(output, MEMS_FIELD_INJECTOR_2_RAW, p[3]) &&
-            add_metric(output, MEMS_FIELD_INJECTOR_3_RAW, p[4]) &&
-            add_metric(output, MEMS_FIELD_INJECTOR_4_RAW, p[5]);
+        if(n < 3)return false;
+        for(size_t i=0;i<4&&i+2<n;++i)
+            if(!add_metric(output,(mems_codec_field)(MEMS_FIELD_INJECTOR_1_RAW+i),p[i+2]))return false;
+        return true;
     case 0x0D:
         return n >= 3 && add_metric(output, MEMS_FIELD_SPEED_RAW, p[2]);
     case 0x0F:
@@ -177,9 +176,9 @@ static bool mems2j_decode_measurement_impl(uint8_t id, const uint8_t* p, size_t 
     case 0x25:
         return n >= 4 && add_metric(output, MEMS_FIELD_CAM_RAW, read_be16(p+2));
     case 0x3A:
-        return n >= 6 &&
+        return n >= 4 &&
             add_metric(output, MEMS_FIELD_IDLE_OFFSET_RAW10, read_be16(p+2)/10.0) &&
-            add_metric(output, MEMS_FIELD_IDLE_TARGET_RPM, read_be16(p+4));
+            (n < 6 || add_metric(output, MEMS_FIELD_IDLE_TARGET_RPM, read_be16(p+4)));
     /* 0x00 and 0x06 have no established units; preserve their raw payload. */
     default:
         return false;
@@ -261,23 +260,23 @@ static bool mems3_decode_measurement_impl(uint8_t id,const uint8_t* p,size_t n,
     switch (id)
     {
     case 0x00:
-        return n >= 12 &&
+        return n >= 4 &&
             add_metric(output, MEMS_FIELD_COOLANT_C, ((double)read_be16(p+2)-2730.0)/10.0) &&
-            add_metric(output, MEMS_FIELD_OIL_C, ((double)read_be16(p+6)-2730.0)/10.0) &&
-            add_metric(output, MEMS_FIELD_INTAKE_C, ((double)read_be16(p+10)-2730.0)/10.0);
+            (n < 8 || add_metric(output, MEMS_FIELD_OIL_C, ((double)read_be16(p+6)-2730.0)/10.0)) &&
+            (n < 12 || add_metric(output, MEMS_FIELD_INTAKE_C, ((double)read_be16(p+10)-2730.0)/10.0));
     case 0x06:
-        return n >= 12 &&
+        return n >= 4 &&
             add_metric(output, MEMS_FIELD_MAP_KPA, read_be16(p+2)/100.0) &&
-            add_metric(output, MEMS_FIELD_THROTTLE_MV, read_be16(p+8)) &&
-            add_metric(output, MEMS_FIELD_RPM, read_be16(p+10));
+            (n < 10 || add_metric(output, MEMS_FIELD_THROTTLE_MV, read_be16(p+8))) &&
+            (n < 12 || add_metric(output, MEMS_FIELD_RPM, read_be16(p+10)));
     case 0x0A:
-        return n >= 6 &&
+        return n >= 4 &&
             add_metric(output, MEMS_FIELD_LAMBDA_FEEDBACK_PERCENT, read_be16(p+2)/100.0) &&
-            add_metric(output, MEMS_FIELD_LAMBDA_RAW, read_be16(p+4));
+            (n < 6 || add_metric(output, MEMS_FIELD_LAMBDA_RAW, read_be16(p+4)));
     case 0x0B:
-        return n >= 6 &&
+        return n >= 4 &&
             add_metric(output, MEMS_FIELD_COIL_1_US, read_be16(p+2)) &&
-            add_metric(output, MEMS_FIELD_COIL_2_US, read_be16(p+4));
+            (n < 6 || add_metric(output, MEMS_FIELD_COIL_2_US, read_be16(p+4)));
     case 0x21:
         return n >= 4 && add_metric(output, MEMS_FIELD_RPM_DEVIATION_RAW, read_be16(p+2));
     default:
