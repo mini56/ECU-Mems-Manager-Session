@@ -176,6 +176,8 @@ ROSCO_API bool mems_manager_auto_get_exchange_timing(const mems_manager_auto_ses
  * unless the last attempt produced a valid raw reply.
  * A supported but unattempted command returns an all-zero observation.
  * No acquisition, retry or blacklist is performed by this query.
+ * The explicitly raw partial-pair read counts 80 and, only if 80 was
+ * coherent, 7D; the whole pair's call status is retained for each.
  * Historical paired mems_data reads are not individual raw acquisitions. */
 typedef struct mems_manager_read_observation {
     uint64_t attempts,positive,negative,other;

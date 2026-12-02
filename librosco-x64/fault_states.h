@@ -41,9 +41,9 @@ typedef struct mems_rosco_dtc_group {
 /* Order: DTC0..DTC5, indirect 7D/10. Missing frame = NULL, length 0.
  * Frame starts with its length byte. Each malformed side is treated as absent;
  * if neither frame is valid, output remains unchanged.
- * Invalid optional profile fields disable only their respective group;
- * raw and common unverified indicators survive. Other independently valid
- * groups retain their caller-qualified interpretation. */
+ * Invalid optional profile fields do not erase other independently valid
+ * groups or DTC1 bit mappings. A partially qualified group remains
+ * UNVERIFIED; raw and common unverified indicators survive. */
 ROSCO_API bool mems_manager_rosco_decode_variant_dtc(const uint8_t* frame80,size_t length80,
     const uint8_t* frame7d,size_t length7d,const mems_rosco_dtc_profile* profile,
     mems_rosco_dtc_group* output,size_t capacity);

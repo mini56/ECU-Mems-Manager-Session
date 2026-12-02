@@ -514,6 +514,13 @@ bool mems_manager_auto_read_legacy_partial(mems_manager_auto_session *s,
         s->identity.family==MEMS_MANAGER_AUTO_19,s->identity.local_echo!=0,&frames,&decoded);
     mems_internal_trace_end(&scope);
     const bool ok=finish_operation(s,complete,false,start);
+    /* This explicitly raw paired operation must also count the individual
+     * replies. The underlying reader attempts 7D only after a coherent 80.
+     * Do not turn a skipped 7D into a negative observation. */
+    const bool have80=frames.frame80[0]!=0;
+    record_read(s,&s->legacy_read[0],have80,frames.frame80[0]);
+    if(have80)
+        record_read(s,&s->legacy_read[1],frames.frame7d[0]!=0,frames.frame7d[0]);
     /* Preserve the returned evidence even if the pair is incomplete or
      * the generic operation was cancelled after the exchange. */
     memcpy(raw,&frames,sizeof(*raw));memcpy(out,&decoded,sizeof(*out));

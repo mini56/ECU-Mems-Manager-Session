@@ -122,7 +122,10 @@ static mems_diagnostic_result acquire_burst_impl(
             }
             s->source_used=s->source_received&&(scheduled||s->calculated.transient_active);
             if(p.incremental&&has_state){previous=(uint8_t)s->state_raw;have_previous=true;}
-            if(!rpm_present&&(r!=MEMS_DIAG_OK||cancelled(&t))){r=MEMS_DIAG_CANCELLED;break;}
+            if(!rpm_present){
+                if(r!=MEMS_DIAG_OK)break;
+                if(cancelled(&t)){r=MEMS_DIAG_CANCELLED;break;}
+            }
             item.tick_ms=GetTickCount64();batch[count++]=item;
             if(tail)memset(tail,0,sizeof(*tail));
             if(r!=MEMS_DIAG_OK)break;

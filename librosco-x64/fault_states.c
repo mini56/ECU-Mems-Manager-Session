@@ -20,8 +20,9 @@ bool mems_manager_rosco_decode_variant_dtc(const uint8_t* frame80,size_t length8
     /* A malformed description of one group must not invalidate an
      * independent, caller-qualified description of another group. */
     const bool qualified0=profile&&(profile->dtc0_mask==0x03u||profile->dtc0_mask==0x23u);
-    const bool qualified1=profile&&profile->dtc1_bit04<=MEMS_DTC_THROTTLE_SWITCH&&
-        profile->dtc1_bit08<=MEMS_DTC_THROTTLE_SWITCH;
+    const bool qualified04=profile&&profile->dtc1_bit04<=MEMS_DTC_THROTTLE_SWITCH;
+    const bool qualified08=profile&&profile->dtc1_bit08<=MEMS_DTC_THROTTLE_SWITCH;
+    const bool qualified1=qualified04&&qualified08;
     const bool qualified2=profile&&profile->dtc2_bit04<=MEMS_DTC_THROTTLE_SWITCH;
     for(size_t i=0;i<MEMS_ROSCO_DTC_GROUPS;++i){
         const bool a=i<2u;
@@ -39,7 +40,12 @@ bool mems_manager_rosco_decode_variant_dtc(const uint8_t* frame80,size_t length8
              * semantics never imply that the remaining indicators are clear. */
             if(i==0u){faults=0x03u;g->circuit[0]=MEMS_DTC_COOLANT;g->circuit[1]=MEMS_DTC_INTAKE;}
             else if(i==1u){faults=0xA2u;g->circuit[1]=MEMS_DTC_FUEL_PUMP;
-                g->circuit[5]=MEMS_DTC_MAP;g->circuit[7]=MEMS_DTC_THROTTLE;}
+                g->circuit[5]=MEMS_DTC_MAP;g->circuit[7]=MEMS_DTC_THROTTLE;
+                /* Preserve each independently supplied valid bit mapping.
+                 * The group remains unverified, and the invalid bit is raw. */
+                if(qualified04){faults|=0x04u;g->circuit[2]=profile->dtc1_bit04;}
+                if(qualified08){faults|=0x08u;g->circuit[3]=profile->dtc1_bit08;}
+            }
             g->fault_bits=g->raw&faults;
             g->unknown_bits=g->raw&(uint8_t)~faults;
             continue;

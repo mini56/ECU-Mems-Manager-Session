@@ -485,12 +485,17 @@ int main(void){
                     CHECK(evidence.present[offsetof(mems_data,engine_rpm)]==(pair_missing!=2));
                     CHECK(mems_manager_get_transport_error(s,&err)&&err.status==(pair_missing?MEMS_MANAGER_TRANSPORT_LEGACY_FAILURE:MEMS_MANAGER_TRANSPORT_OK));
                 }
+                mems_manager_read_observation pair80,pair7d;
+                CHECK(mems_manager_auto_get_read_observation(s,0x80,0,&pair80)&&pair80.attempts==258&&pair80.positive==257&&pair80.other==1);
+                CHECK(mems_manager_auto_get_read_observation(s,0x7D,0,&pair7d)&&pair7d.attempts==257&&pair7d.positive==256&&pair7d.other==1);
                 pair_missing=0;cancel_in_read=true;
                 CHECK(!mems_manager_auto_read_legacy_partial(s,&pair,&evidence)&&pair.frame80[0]==3&&pair.frame7d[0]==1);
                 CHECK(mems_manager_get_transport_error(s,&err)&&err.status==MEMS_MANAGER_TRANSPORT_CANCELLED);
                 cancel_in_read=false;
                 CHECK(!mems_manager_auto_read_legacy_partial(s,NULL,&evidence)&&pair_calls==4);
                 CHECK(evidence.data.engine_rpm==0x1234);
+                CHECK(mems_manager_auto_get_read_observation(s,0x80,0,&pair80)&&pair80.attempts==259&&pair80.positive==258&&pair80.last_payload_length==3&&pair80.last_status==MEMS_MANAGER_TRANSPORT_CANCELLED);
+                CHECK(mems_manager_auto_get_read_observation(s,0x7D,0,&pair7d)&&pair7d.attempts==258&&pair7d.positive==257&&pair7d.last_payload_length==1&&pair7d.last_status==MEMS_MANAGER_TRANSPORT_CANCELLED);
             }
             CHECK(raw_calls==510);
             memset(raw,0xCC,sizeof(raw));memcpy(before,raw,sizeof(raw));length=777;

@@ -35,15 +35,37 @@ int main(void)
         CHECK(!memcmp(g,fallback,sizeof(fallback)));
         mems_rosco_dtc_group fully_qualified[7];
         CHECK(mems_manager_rosco_decode_variant_dtc(a,28,b,32,&profile,fully_qualified,7));
-        for(unsigned j=0;j<3u;++j){
+        for(unsigned j=0;j<4u;++j){
             mems_rosco_dtc_profile partial=profile;
+            unsigned group=j==0?0u:j==3?2u:1u;
             if(j==0)partial.dtc0_mask=0xFF;
             else if(j==1)partial.dtc1_bit04=0xFF;
+            else if(j==2)partial.dtc1_bit08=0xFF;
             else partial.dtc2_bit04=0xFF;
             CHECK(mems_manager_rosco_decode_variant_dtc(a,28,b,32,&partial,g,7));
-            for(unsigned k=0;k<7u;++k)
-                CHECK(!memcmp(&g[k],k==j?&fallback[k]:&fully_qualified[k],sizeof(g[k])));
+            for(unsigned k=0;k<7u;++k){
+                mems_rosco_dtc_group expected=k==group?fallback[k]:fully_qualified[k];
+                if(k==group&&group==1u){
+                    const unsigned bit=j==1?3u:2u;
+                    const uint8_t mask=(uint8_t)(1u<<bit);
+                    expected.circuit[bit]=j==1?profile.dtc1_bit08:profile.dtc1_bit04;
+                    expected.fault_bits|=expected.raw&mask;
+                    expected.unknown_bits&=(uint8_t)~mask;
+                }
+                CHECK(!memcmp(&g[k],&expected,sizeof(g[k])));
+            }
         }
+        /* Every raw byte, each of the two independently qualified bits. */
+        for(unsigned which=0;which<2u;++which)for(unsigned val=0;val<256u;++val){
+            mems_rosco_dtc_profile partial=profile;
+            const uint8_t mask=which?0x04u:0x08u;
+            if(which)partial.dtc1_bit08=0xFF;else partial.dtc1_bit04=0xFF;
+            a[14]=(uint8_t)val;
+            CHECK(mems_manager_rosco_decode_variant_dtc(a,28,b,32,&partial,g,7));
+            CHECK(g[1].availability==MEMS_DTC_UNVERIFIED&&g[1].raw==val);
+            CHECK(g[1].fault_bits==(val&(0xA2u|mask))&&g[1].unknown_bits==(val&~(0xA2u|mask)));
+        }
+        a[14]=255u;
     }
     CHECK(mems_manager_rosco_decode_variant_dtc(NULL,0,b,32,&profile,g,7));CHECK(g[0].availability==MEMS_DTC_MISSING);
     a[0]=15;CHECK(mems_manager_rosco_decode_variant_dtc(a,15,NULL,0,&profile,g,7));CHECK(g[0].availability==MEMS_DTC_AVAILABLE&&g[1].availability==MEMS_DTC_AVAILABLE&&g[2].availability==MEMS_DTC_MISSING);
