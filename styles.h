@@ -60,9 +60,6 @@ QGroupBox::title {
 QLabel {
     background-color: transparent;
 }
-QLabel[ecuFaultText="true"] {
-    color: #a04a00;
-}
 QPushButton {
     background-color: qlineargradient(x1:0, y1:0, x2:0, y2:1,
         stop:0 #7bb8ff, stop:0.49 #2f7dff, stop:0.5 #1f66e6, stop:1 #1653c2);
@@ -205,9 +202,6 @@ QGroupBox::title {
 }
 QLabel {
     background-color: transparent;
-}
-QLabel[ecuFaultText="true"] {
-    color: #ff9828;
 }
 QPushButton {
     background-color: qlineargradient(x1:0, y1:0, x2:0, y2:1,

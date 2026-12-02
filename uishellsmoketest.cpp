@@ -6,8 +6,6 @@
 #include "optionsdialog.h"
 #include "styles.h"
 #include "applicationvisualstyle.h"
-#include "ecupages.h"
-#include <QAbstractButton>
 #include "sessioninformationmessage.h"
 #include "summarytab.h"
 #include "analysistab.h"
@@ -89,62 +87,6 @@ QWidget *actualPage(QWidget *tab)
     return tab;
 }
 
-
-bool verifyFaultTextColor(MainWindow &window)
-{
-    auto *label=window.findChild<QLabel*>(QStringLiteral("m_faultCode01Label"));
-    auto *led=window.findChild<QAbstractButton*>(QStringLiteral("m_faultLedCTS"));
-    auto *recorded=window.findChild<QAbstractButton*>(QStringLiteral("m_LambdaMaxOnce"));
-    auto *live=window.findChild<QAbstractButton*>(QStringLiteral("m_LambdaMax"));
-    auto *anomaly=window.findChild<QLabel*>(QStringLiteral("m_LambdaMaxLabel"));
-    auto *list=window.findChild<QPlainTextEdit*>(QStringLiteral("errorsStructuredFaultList"));
-    if(!label||!led||!recorded||!live||!anomaly||!list)return false;
-    bool ok=true;
-    const bool initialDark=qApp->property("ecuDarkTheme").toBool();
-    const bool originalChecked=led->isChecked(),originalRecorded=recorded->isChecked(),originalLive=live->isChecked();
-    const QVariant unavailable=led->property("session261Unavailable");
-    for(bool dark:{true,false}){
-        qApp->setProperty("ecuDarkTheme",dark);
-        applyApplicationVisualStyle(&window);
-        led->setProperty("session261Unavailable",false);
-        led->setChecked(false);
-        label->ensurePolished();
-        const QColor normal=label->palette().color(QPalette::WindowText);
-        const QColor orange(dark?"#ff9828":"#a04a00");
-        const QString text=label->text(),tip=label->toolTip();
-        const QFont font=label->font();
-        const QRect geometry=label->geometry();
-        const QSize hint=label->sizeHint();
-        led->setChecked(true);
-        ok=ok&&label->property("ecuFaultText").toBool()
-             &&label->palette().color(QPalette::WindowText)==orange
-             &&label->text()==text&&label->toolTip()==tip&&label->font()==font
-             &&label->geometry()==geometry&&label->sizeHint()==hint;
-        led->setProperty("session261Unavailable",true);
-        ok=ok&&!label->property("ecuFaultText").toBool()
-             &&label->palette().color(QPalette::WindowText)==normal;
-        led->setChecked(false);
-        led->setProperty("session261Unavailable",false);
-        ok=ok&&label->palette().color(QPalette::WindowText)==normal;
-        live->setChecked(false);recorded->setChecked(true);
-        ok=ok&&anomaly->property("ecuFaultText").toBool();
-        recorded->setChecked(false);
-        ok=ok&&!anomaly->property("ecuFaultText").toBool();
-        updateErrorStructuredFaults(&window,QStringLiteral("MEMS 2J"),QStringList{QStringLiteral("DTC test")},true,false);
-        const auto selections=list->extraSelections();
-        ok=ok&&selections.size()==1&&selections.first().cursor.selectedText()==QStringLiteral("DTC test")
-             &&selections.first().format.foreground().color()==orange;
-        updateErrorStructuredFaults(&window,QStringLiteral("MEMS 3"),QStringList(),true,true);
-        ok=ok&&list->extraSelections().isEmpty();
-    }
-    led->setChecked(originalChecked);led->setProperty("session261Unavailable",unavailable);
-    recorded->setChecked(originalRecorded);live->setChecked(originalLive);
-    updateErrorDetails(&window,false,nullptr);
-    qApp->setProperty("ecuDarkTheme",initialDark);
-    applyApplicationVisualStyle(&window);
-    logSmoke(ok?QStringLiteral("FAULT_TEXT_COLOR_ONLY_PASS"):QStringLiteral("FAULT_TEXT_COLOR_ONLY_FAIL"));
-    return ok;
-}
 
 bool verifySettingsLayout(MainWindow &window)
 {
@@ -2377,8 +2319,7 @@ int runUiShellSmokeTest(QApplication &app)
         const bool startupMenu=settingsOnly||uiShellNavigationReady(&window,true);
         if(!startupMenu)logSmoke(QStringLiteral("FAIL first rendered startup navigation"));
         const bool instrumentsOnly=app.arguments().contains(QStringLiteral("--session224-instruments"));
-        const bool layoutOk=(settingsOnly?verifySettingsLayout(window):(instrumentsOnly?verifyInstrumentLayout224(window):verifyUi(window)))&&startupMenu;
-        const bool ok=layoutOk&&(settingsOnly||!instrumentsOnly||verifyFaultTextColor(window));
+        const bool ok=(settingsOnly?verifySettingsLayout(window):(instrumentsOnly?verifyInstrumentLayout224(window):verifyUi(window)))&&startupMenu;
         logSmoke(ok?QStringLiteral("Checks PASS"):QStringLiteral("Checks FAIL"));
         window.close();
         logSmoke(QStringLiteral("After close"));

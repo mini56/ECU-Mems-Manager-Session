@@ -23,9 +23,6 @@
 #include <QTabWidget>
 #include <QTimer>
 #include <QTextDocument>
-#include <QTextEdit>
-#include <QTextCursor>
-#include <QStyle>
 #include <QVBoxLayout>
 #include <QWidget>
 #include "i18n.h"
@@ -42,70 +39,6 @@
 #include <qledindicator/qledindicator.h>
 
 namespace {
-
-// Presentation only: use the existing fault indicators, never decode again.
-static QColor faultTextOrange()
-{
-    return qApp&&qApp->property("ecuDarkTheme").toBool()?QColor("#ff9828"):QColor("#a04a00");
-}
-
-class FaultTextBinding final : public QObject
-{
-public:
-    FaultTextBinding(QLabel *label,QLedIndicator *live,QLedIndicator *recorded=nullptr)
-        :QObject(label),m_label(label),m_live(live),m_recorded(recorded)
-    {
-        for(auto *led:{m_live,m_recorded})if(led){
-            led->installEventFilter(this);
-            connect(led,&QAbstractButton::toggled,this,[this](bool){refresh();});
-        }
-        refresh();
-    }
-protected:
-    bool eventFilter(QObject *watched,QEvent *event) override
-    {
-        if(event->type()==QEvent::DynamicPropertyChange &&
-           static_cast<QDynamicPropertyChangeEvent*>(event)->propertyName()=="session261Unavailable")
-            refresh();
-        return QObject::eventFilter(watched,event);
-    }
-private:
-    void refresh()
-    {
-        auto lit=[](QLedIndicator *led){
-            return led&&led->isChecked()&&!led->property("session261Unavailable").toBool();
-        };
-        const bool active=lit(m_live)||lit(m_recorded);
-        if(m_label->property("ecuFaultText").toBool()==active)return;
-        m_label->setProperty("ecuFaultText",active);
-        m_label->style()->unpolish(m_label);
-        m_label->style()->polish(m_label);
-        m_label->update();
-    }
-    QLabel *m_label;
-    QLedIndicator *m_live,*m_recorded;
-};
-
-static void bindFaultText(QLabel *label,QLedIndicator *live,QLedIndicator *recorded=nullptr)
-{
-    if(label&&live)new FaultTextBinding(label,live,recorded);
-}
-
-static void colorStructuredFaultText(QPlainTextEdit *list)
-{
-    QList<QTextEdit::ExtraSelection> selections;
-    const int start=list->property("ecuFaultTextStart").toInt();
-    const int length=list->property("ecuFaultTextLength").toInt();
-    if(length>0&&start>=0&&start+length<=list->toPlainText().size()){
-        QTextEdit::ExtraSelection selection;
-        selection.cursor=QTextCursor(list->document());
-        selection.cursor.setPosition(start);
-        selection.cursor.setPosition(start+length,QTextCursor::KeepAnchor);
-        selection.format.setForeground(faultTextOrange());
-        selections.append(selection);
-    }
-    list->setExtraSelections(selections);
-}
 
 static QFrame *card(QWidget *parent,const QString &name,const QString &title)
 {
@@ -310,7 +243,7 @@ protected:
         stateFont.setBold(true);
         stateFont.setPointSizeF(compact?10.0:7.8);
         p.setFont(stateFont);
-        p.setPen(!compact&&fault&&!disconnected&&!unavailable?faultTextOrange():state);
+        p.setPen(state);
         p.drawText(compact?QRectF(width()*0.39,27,width()*0.59-8,19):QRectF(8,height()*0.67,qMax(0,width()-16),24),
                    Qt::AlignCenter,disconnected?I18n::disconnectedStatus():unavailable?I18n::text(29048):(fault?I18n::text(7144):I18n::text(7143)));
 
@@ -393,7 +326,6 @@ static void compactStoredPanel(QMainWindow *w,QFrame *top)
         g->setRowStretch(row,1);g->setRowMinimumHeight(row,kErrorLedSize);
         g->setColumnStretch(col+1,1);
         leds[i]->show();labels[i]->show();
-        bindFaultText(labels[i],qobject_cast<QLedIndicator*>(leds[i]));
     }
 
 }
@@ -447,7 +379,6 @@ static void addDtcGroupBlock(QWidget *signalPanel,QGridLayout *grid)
         label->setToolTip(dtcGroupHelp(group)+QStringLiteral("\n")+I18n::text(29048));
         addLed(rows,led,block,int(group),0);
         addLeftHelpLabel(rows,label,block,int(group),1);
-        bindFaultText(label,led);
         rows->setRowStretch(int(group),1);
     }
     rows->setColumnStretch(1,1);
@@ -475,7 +406,6 @@ static void addErrorDetails(QFrame *bottom,QVBoxLayout *layout)
         label->setWordWrap(true);label->setProperty("helpBubbleLeft",true);
         label->setToolTip(I18n::text(kErrorDetailKeys[i])+QStringLiteral("\n")+I18n::text(29048));
         row->addWidget(label,1);
-        if(i==3||i==4)bindFaultText(label,cell->findChild<QLedIndicator*>());
         g->addWidget(cell,i/3,i%3);
     }
     for(int c=0;c<3;++c)g->setColumnStretch(c,1);
@@ -557,10 +487,6 @@ static void rebuildLivePanel(QMainWindow *w,QFrame *bottom)
         if(rows[i].recorded)
             addLed(grid,w->findChild<QWidget*>(QString::fromLatin1(rows[i].recorded)),signalPanel,row,1);
         addLeftHelpLabel(grid,w->findChild<QLabel*>(QString::fromLatin1(rows[i].label)),signalPanel,row,2);
-        // Only the existing anomaly rows, not the learning counter or RPM signal.
-        if(i<4)bindFaultText(w->findChild<QLabel*>(QString::fromLatin1(rows[i].label)),
-            w->findChild<QLedIndicator*>(QString::fromLatin1(rows[i].live)),
-            rows[i].recorded?w->findChild<QLedIndicator*>(QString::fromLatin1(rows[i].recorded)):nullptr);
     }
     auto *syncLed=additionalLed(signalPanel,QStringLiteral("extraDtc3TeethLed"),true);
     auto *syncLabel=new QLabel(I18n::text(29240),signalPanel);
@@ -1141,7 +1067,7 @@ void updateErrorDetails(QMainWindow *window,bool connected,const Mems16Na::Sessi
 {
     if(!window)return;
     if(auto *list=window->findChild<QPlainTextEdit*>(QStringLiteral("errorsStructuredFaultList"))){
-        if(!connected||s){list->clear();list->setProperty("ecuFaultTextLength",0);colorStructuredFaultText(list);list->hide();}
+        if(!connected||s){list->clear();list->hide();}
     }
     const QString missing=QStringLiteral("--");
     QString values[12],helps[12];int titles[12]={};
@@ -1230,17 +1156,8 @@ void updateErrorStructuredFaults(QMainWindow *window,const QString &family,const
         else if(faults.isEmpty())lines<<I18n::text(29003);
         const QString content=lines.join(QLatin1Char('\n'));
         if(list->toPlainText()!=content)list->setPlainText(content);
-        list->setProperty("ecuFaultTextStart",lines.first().size()+1);
-        list->setProperty("ecuFaultTextLength",received?faults.join(QLatin1Char('\n')).size():0);
-        colorStructuredFaultText(list);
         list->show();
     }
-}
-
-void refreshErrorTextColors(QMainWindow *window)
-{
-    if(window)if(auto *list=window->findChild<QPlainTextEdit*>(QStringLiteral("errorsStructuredFaultList")))
-        colorStructuredFaultText(list);
 }
 
 unsigned updateAdditionalErrors(QMainWindow *window,bool connected,const Mems16Na::SessionEvidence *evidence,int legacy0,int legacy1,int legacy2,int raw0,int raw1,int raw2,int raw3,int raw4,int raw5,const mems_data *received)
