@@ -145,6 +145,60 @@ int main(void)
         rom[off+27u+60u]=0x52;rom[off+27u+63u]=0x45;
         CHECK(mems_manager_mems19_find_checksum_contract(rom,sizeof(rom),&q)&&q.seed==0x5245);
         CHECK(!mems_manager_mems19_find_checksum_contract(rom,32765,&q));
+        /* The original structural query remains compatible. The new
+         * inspection requires independent initialization evidence. */
+        static uint8_t mask[sizeof(rom)];
+        mems_legacy_checksum_inspection inspect,previous;
+        CHECK(mems_manager_legacy_rom_checksum_inspect(0x2000,rom,NULL,sizeof(rom),&inspect)&&inspect.status==MEMS_LEGACY_CSUM_UNQUALIFIED);
+        const uint8_t state_read[]={0xA3,1,0xE4,2,0xFC,0xA3,1,0xE6,2,0xFA};
+        const uint8_t state_write[]={0xC3,1,0xE4,2,0xFC,0xC3,1,0xE6,2,0xFA};
+        const uint8_t initialization[]={0xA3,0x41,0x22,0,0xFC,0xB1,0x4B,0xFB,
+            0xB1,0x42,0xFA,0xC3,1,0xE4,2,0xFC,0xC3,1,0xE6,2,0xFA};
+        const size_t init=0x42EFu-0x2000u,body=off+27u;
+        memcpy(rom+off-10u,state_read,sizeof(state_read));
+        memcpy(rom+body+70u,state_write,sizeof(state_write));
+        memcpy(rom+init,initialization,sizeof(initialization));
+        rom[body+60u]=0x4B;rom[body+63u]=0x42;
+        mems_mems19_checksum_report checksum;
+        CHECK(mems_manager_mems19_rom_checksum(rom,sizeof(rom),0x4B42,&checksum));
+        rom[0x7FFE]=(uint8_t)checksum.calculated;rom[0x7FFF]=(uint8_t)(checksum.calculated>>8);
+        CHECK(mems_manager_legacy_rom_checksum_inspect(0x2000,rom,NULL,sizeof(rom),&inspect)&&inspect.status==MEMS_LEGACY_CSUM_MATCH&&
+            inspect.contract.seed==0x4B42&&inspect.initialization_address==0x42EF&&
+            inspect.calculated_present&&inspect.stored_present&&inspect.calculated==checksum.calculated&&
+            inspect.data_bytes_present==0x7FFE&&inspect.first_missing_data==UINT32_MAX);
+        CHECK(mems_manager_legacy_rom_checksum_inspect(0x2000,rom,NULL,0x7FFE,&inspect)&&inspect.status==MEMS_LEGACY_CSUM_STORED_MISSING&&inspect.calculated_present&&!inspect.stored_present);
+        memset(mask,1,sizeof(mask));mask[0]=0;
+        CHECK(mems_manager_legacy_rom_checksum_inspect(0x2000,rom,mask,sizeof(rom),&inspect)&&inspect.status==MEMS_LEGACY_CSUM_DATA_MISSING&&
+            !inspect.calculated_present&&inspect.stored_present&&inspect.first_missing_data==0x2000&&inspect.data_bytes_present==0x7FFD);
+        CHECK(mems_manager_legacy_rom_checksum_inspect(0x2001,rom+1,NULL,sizeof(rom)-1,&inspect)&&inspect.status==MEMS_LEGACY_CSUM_DATA_MISSING&&inspect.first_missing_data==0x2000);
+        mask[0]=1;mask[0x7FFF]=0;
+        CHECK(mems_manager_legacy_rom_checksum_inspect(0x2000,rom,mask,sizeof(rom),&inspect)&&inspect.status==MEMS_LEGACY_CSUM_STORED_MISSING&&inspect.calculated_present&&!inspect.stored_present);
+        mask[0x7FFF]=1;
+        const size_t evidence[]={body,body+21,body+60,body+63,off-10,body+70,table,init,0x10B9u,0x7422u};
+        for(size_t i=0;i<sizeof(evidence)/sizeof(evidence[0]);++i){
+            mask[evidence[i]]=0;
+            CHECK(mems_manager_legacy_rom_checksum_inspect(0x2000,rom,mask,sizeof(rom),&inspect)&&inspect.status==MEMS_LEGACY_CSUM_UNQUALIFIED&&!inspect.calculated_present&&!inspect.stored_present);
+            mask[evidence[i]]=1;
+        }
+        rom[0]^=1;
+        CHECK(mems_manager_legacy_rom_checksum_inspect(0x2000,rom,NULL,sizeof(rom),&inspect)&&inspect.status==MEMS_LEGACY_CSUM_MISMATCH&&inspect.calculated_present&&inspect.stored_present);
+        rom[0]^=1;
+        rom[body+60]^=1;
+        CHECK(mems_manager_legacy_rom_checksum_inspect(0x2000,rom,NULL,sizeof(rom),&inspect)&&inspect.status==MEMS_LEGACY_CSUM_UNQUALIFIED);
+        rom[body+60]^=1;
+        rom[body+72]^=1;
+        CHECK(mems_manager_legacy_rom_checksum_inspect(0x2000,rom,NULL,sizeof(rom),&inspect)&&inspect.status==MEMS_LEGACY_CSUM_UNQUALIFIED);
+        rom[body+72]^=1;
+        memcpy(rom+0x1800u,initialization,sizeof(initialization));
+        CHECK(mems_manager_legacy_rom_checksum_inspect(0x2000,rom,NULL,sizeof(rom),&inspect)&&inspect.status==MEMS_LEGACY_CSUM_AMBIGUOUS&&!inspect.calculated_present);
+        memset(rom+0x1800u,0,sizeof(initialization));
+        CHECK(mems_manager_legacy_rom_checksum_inspect(0x2000,rom,NULL,sizeof(rom),&inspect)&&inspect.status==MEMS_LEGACY_CSUM_MATCH);
+        previous=inspect;mask[0]=2;
+        CHECK(!mems_manager_legacy_rom_checksum_inspect(0x2000,rom,mask,sizeof(rom),&inspect)&&!memcmp(&inspect,&previous,sizeof(inspect)));
+        CHECK(!mems_manager_legacy_rom_checksum_inspect(UINT32_MAX,rom,NULL,sizeof(rom),&inspect));
+        memset(rom,0xFF,sizeof(rom));
+        CHECK(mems_manager_legacy_rom_checksum_inspect(0x2000,rom,NULL,sizeof(rom),&inspect)&&inspect.status==MEMS_LEGACY_CSUM_UNQUALIFIED);
+        CHECK(mems_manager_legacy_rom_checksum_inspect(0x2000,rom,NULL,0x6FFE,&inspect)&&inspect.status==MEMS_LEGACY_CSUM_UNQUALIFIED);
     }
     {
         static uint8_t bytes[0x60010],mask[sizeof(bytes)];

@@ -85,6 +85,35 @@ typedef struct mems_mems19_checksum_contract {
 } mems_mems19_checksum_contract;
 ROSCO_API bool mems_manager_mems19_find_checksum_contract(const uint8_t* image,size_t length,
     mems_mems19_checksum_contract* out);
+/* Automatic offline inspection of an addressed legacy 80196 ROM image.
+ * No assumed checksum for MEMS1.2/1.3/1.6 (NA or Turbo) or older 1.9.
+ * Recognition is driven by observed bytes, never by firmware name,
+ * generation alone, file length alone or a seed inferred from a filename.
+ * Current qualified contract is the 1.9 A001 algorithm: in addition to
+ * the loop, table and range, initialization and RAM destinations must
+ * match. A known layout can be recognized even with holes elsewhere.
+ * base is the independently established address of image[0]; a mask
+ * byte is 0 for absent or 1 for observed; NULL asserts all bytes present.
+ * Unknown/ambiguous does not mean no checksum, nor mismatch. Missing
+ * code or table evidence can prevent recognition. The remaining fields
+ * are meaningful only after a unique contract is established. A stored
+ * word can be available independently of data coverage. first_missing_data
+ * is UINT32_MAX when all required CRC data bytes are present. No changes
+ * to ROM/ECU, no inferred bank mapping. True means inspection completed;
+ * invalid inputs leave output unchanged. */
+enum {
+    MEMS_LEGACY_CSUM_UNQUALIFIED=0,MEMS_LEGACY_CSUM_AMBIGUOUS=1,
+    MEMS_LEGACY_CSUM_DATA_MISSING=2,MEMS_LEGACY_CSUM_STORED_MISSING=3,
+    MEMS_LEGACY_CSUM_MATCH=4,MEMS_LEGACY_CSUM_MISMATCH=5
+};
+typedef struct mems_legacy_checksum_inspection {
+    uint32_t status,data_bytes_present,first_missing_data;
+    mems_mems19_checksum_contract contract;
+    uint16_t initialization_address,calculated,stored;
+    uint8_t calculated_present,stored_present;
+} mems_legacy_checksum_inspection;
+ROSCO_API bool mems_manager_legacy_rom_checksum_inspect(uint32_t base,const uint8_t* image,const uint8_t* present,
+    size_t length,mems_legacy_checksum_inspection* out);
 /* Verify known stock petrol regions against actual byte coverage.
  * image starts at base, mask is one byte per image byte (0 absent, 1
  * present), NULL asserts all supplied bytes are present. No invented

@@ -171,10 +171,25 @@ static bool crc_shape(const uint8_t* p,const int16_t* pattern,size_t n)
 }
 static uint16_t crc_le16(const uint8_t* p)
 {return (uint16_t)(p[0]|((uint16_t)p[1]<<8));}
-static bool crc_table_matches(const uint8_t* image,uint16_t address)
+/* Addressed view of observed ROM bytes. No implicit FF fill. */
+typedef struct crc_view {
+    const uint8_t *image,*present;
+    uint32_t base;
+    size_t length;
+} crc_view;
+static const uint8_t* crc_span(const crc_view* v,uint32_t address,size_t need)
+{
+    if(address<v->base)return NULL;
+    const uint64_t off=(uint64_t)address-v->base;
+    if(off>v->length||need>v->length-(size_t)off)return NULL;
+    if(v->present)for(size_t i=0;i<need;++i)if(v->present[(size_t)off+i]!=1u)return NULL;
+    return v->image+(size_t)off;
+}
+static bool crc_table_matches(const crc_view* v,uint16_t address)
 {
     if(address<0x2000u||address>0x9DFEu)return false;
-    const uint8_t* table=image+(address-0x2000u);
+    const uint8_t* table=crc_span(v,address,512u);
+    if(!table)return false;
     for(unsigned i=0;i<256u;++i){
         uint16_t crc=(uint16_t)i;
         for(unsigned j=0;j<8u;++j)crc=(uint16_t)((crc>>1)^((crc&1u)?0xA001u:0u));
@@ -182,8 +197,45 @@ static bool crc_table_matches(const uint8_t* image,uint16_t address)
     }
     return true;
 }
-bool mems_manager_mems19_find_checksum_contract(const uint8_t* image,size_t length,
-    mems_mems19_checksum_contract* out)
+/* Stronger structural proof: the RAM cursor and CRC accumulator read
+ * immediately before the loop are the same two words written afterwards.
+ * A separate initialization sequence must load the same start parameter,
+ * same seed bytes and same RAM destinations. The reset at the end of the
+ * CRC routine has a different instruction order and cannot satisfy it.
+ * These relationships are demonstrated by the archived ASM and binaries.
+ * Return 0=no matching initialization, 1=unique, 2=ambiguous. */
+static unsigned crc_initialization(const crc_view* v,uint32_t address,uint16_t* init)
+{
+    if(address<0x2000u+37u||address+80u>0x9FFEu)return 0;
+    const uint8_t* full=crc_span(v,address-37u,117u);
+    if(!full)return 0;
+    const uint8_t *p=full+37,*read=full,*write=p+70;
+    if(read[0]!=0xA3u||read[1]!=1u||read[4]!=0xFCu||
+       read[5]!=0xA3u||read[6]!=1u||read[9]!=0xFAu||
+       write[0]!=0xC3u||write[1]!=1u||write[4]!=0xFCu||
+       write[5]!=0xC3u||write[6]!=1u||write[9]!=0xFAu)return 0;
+    const uint16_t cursor=crc_le16(read+2),accumulator=crc_le16(read+7);
+    if((cursor&1u)||cursor>0xFFFCu||accumulator!=(uint16_t)(cursor+2u)||
+       crc_le16(write+2)!=cursor||crc_le16(write+7)!=accumulator)return 0;
+    uint8_t pattern[21];
+    memcpy(pattern,p+65,5);memcpy(pattern+5,p+59,6);memcpy(pattern+11,write,10);
+    unsigned count=0;
+    for(uint32_t a=0x2000u;a+sizeof(pattern)<=address-37u;++a){
+        const uint8_t* first=crc_span(v,a,1);
+        if(!first||*first!=pattern[0])continue;
+        const uint8_t* q=crc_span(v,a,sizeof(pattern));
+        if(!q||memcmp(q,pattern,sizeof(pattern)))continue;
+        if(++count>1u)return 2;
+        *init=(uint16_t)a;
+    }
+    return count;
+}
+/* The original API uses the initial 97-byte recognizer; the new integrated
+ * inspector additionally verifies initialization and actual byte coverage.
+ * Both require the table and range operands, not a firmware-name list.
+ * Return 0=not established from supplied data, 1=unique, 2=ambiguous. */
+static unsigned crc_find_contract(const crc_view* v,bool strict,
+    mems_mems19_checksum_contract* out,uint16_t* init_address)
 {
     static const int16_t loop[]={
         0xae,0xfd,0xf8,0xc3,1,0xc8,3,0xf8,0x94,0xfa,0xf8,0xac,0xfb,0xfa,0x11,0xf9,
@@ -194,39 +246,87 @@ bool mems_manager_mems19_find_checksum_contract(const uint8_t* image,size_t leng
         0x8b,0x41,-1,0,0,0xdf,0x64,0x47,0x41,-1,0,0xfc,0xf6,0xdb,7,
         0x8b,0x41,-1,0,0xf6,0xd1,5,0xa3,0x41,-1,0,0xf6};
     mems_mems19_checksum_contract r={0};
+    uint16_t chosen_init=0;
     bool found=false;
-    if(!image||!out||(length!=0x7FFEu&&length!=0x8000u))return false;
-    /* Do not inspect the stored CRC as if it were code or parameters. */
-    const size_t n=0x7FFEu;
-    for(size_t i=sizeof(before)/sizeof(before[0]);i+sizeof(loop)/sizeof(loop[0])<=n;++i){
-        const uint8_t* p=image+i,*b=p-(sizeof(before)/sizeof(before[0]));
-        if(!crc_shape(p,loop,sizeof(loop)/sizeof(loop[0]))||
-           !crc_shape(b,before,sizeof(before)/sizeof(before[0])))continue;
+    const uint32_t n=0x9FFEu;
+    const size_t before_n=sizeof(before)/sizeof(before[0]);
+    const size_t loop_n=sizeof(loop)/sizeof(loop[0]);
+    for(uint32_t a=0x2000u+(uint32_t)before_n;a+loop_n<=n;++a){
+        const uint8_t* first=crc_span(v,a,1);
+        if(!first||*first!=0xAEu)continue;
+        const uint8_t* b=crc_span(v,a-(uint32_t)before_n,before_n+loop_n);
+        if(!b)continue;
+        const uint8_t* p=b+before_n;
+        if(!crc_shape(p,loop,loop_n)||!crc_shape(b,before,before_n))continue;
         const unsigned end=p[31];
         if(end<4u||b[2]!=end-4u||b[9]!=end-4u||b[17]!=end||b[24]!=end||p[67]!=end-2u)continue;
         const uint16_t table=crc_le16(p+21);
-        if(!crc_table_matches(image,table))continue;
+        if(!crc_table_matches(v,table))continue;
         uint16_t qualified_base=0;
-        /* Match LD R40,#base in the supplied image. Require a consistent
-         * parameter pair at that base and reject distinct candidates.
-         * This is structural recognition, not control-flow emulation. */
-        for(size_t j=0;j+4u<=n;++j){
-            if(image[j]!=0xA1u||image[j+3]!=0x40u)continue;
-            const uint16_t base=crc_le16(image+j+1);
+        for(uint32_t j=0x2000u;j+4u<=n;++j){
+            const uint8_t* load=crc_span(v,j,4);
+            if(!load||load[0]!=0xA1u||load[3]!=0x40u)continue;
+            const uint16_t base=crc_le16(load+1);
             const uint32_t parameter=(uint32_t)base+end-2u;
-            if(base<0x2000u||base>=0xA000u||parameter<0x2002u||parameter+4u>0x9FFEu)continue;
-            const uint8_t* q=image+(parameter-0x2000u);
-            if(crc_le16(q)!=0x2000u||crc_le16(q+2)!=0x9FFEu)continue;
-            if(qualified_base&&qualified_base!=base)return false;
+            if(base<0x2000u||base>=0xA000u||parameter<0x2002u||parameter+4u>n)continue;
+            const uint8_t* q=crc_span(v,parameter,4);
+            if(!q||crc_le16(q)!=0x2000u||crc_le16(q+2)!=0x9FFEu)continue;
+            if(qualified_base&&qualified_base!=base)return 2;
             qualified_base=base;
         }
         if(!qualified_base)continue;
-        if(found)return false;
-        found=true;r.routine_address=(uint16_t)(0x2000u+i);r.table_address=table;
+        uint16_t init=0;
+        if(strict){
+            const unsigned proof=crc_initialization(v,a,&init);
+            if(proof>1u)return 2;
+            if(!proof)continue;
+        }
+        if(found)return 2;
+        found=true;r.routine_address=(uint16_t)a;r.table_address=table;
         r.parameter_base=qualified_base;r.seed=(uint16_t)(((uint16_t)p[60]<<8)|p[63]);
-        r.first_address=0x2000u;r.stored_address=0x9FFEu;
+        r.first_address=0x2000u;r.stored_address=0x9FFEu;chosen_init=init;
     }
-    if(!found)return false;
+    if(!found)return 0;
+    *out=r;if(init_address)*init_address=chosen_init;return 1;
+}
+bool mems_manager_mems19_find_checksum_contract(const uint8_t* image,size_t length,
+    mems_mems19_checksum_contract* out)
+{
+    if(!image||!out||(length!=0x7FFEu&&length!=0x8000u))return false;
+    const crc_view v={image,NULL,0x2000u,0x7FFEu};
+    return crc_find_contract(&v,false,out,NULL)==1u;
+}
+bool mems_manager_legacy_rom_checksum_inspect(uint32_t base,const uint8_t* image,const uint8_t* present,
+    size_t length,mems_legacy_checksum_inspection* out)
+{
+    mems_legacy_checksum_inspection r={0};
+    if(!image||!length||!out||length>MEMS_FW_MAX_FILE_BYTES||
+       (uint64_t)base+length>UINT64_C(0x100000000))return false;
+    if(present)for(size_t i=0;i<length;++i)if(present[i]>1u)return false;
+    const crc_view v={image,present,base,length};
+    const unsigned found=crc_find_contract(&v,true,&r.contract,&r.initialization_address);
+    if(found!=1u){
+        r.status=found==2u?MEMS_LEGACY_CSUM_AMBIGUOUS:MEMS_LEGACY_CSUM_UNQUALIFIED;
+        *out=r;return true;
+    }
+    /* Only after establishing the code's own region, expose coverage and
+     * evaluate the CRC. Other old layouts remain unqualified, not failed. */
+    r.first_missing_data=UINT32_MAX;
+    for(uint32_t a=r.contract.first_address;a<r.contract.stored_address;++a){
+        if(crc_span(&v,a,1))++r.data_bytes_present;
+        else if(r.first_missing_data==UINT32_MAX)r.first_missing_data=a;
+    }
+    const uint8_t* stored=crc_span(&v,r.contract.stored_address,2);
+    if(stored){r.stored=crc_le16(stored);r.stored_present=1;}
+    if(r.first_missing_data!=UINT32_MAX){
+        r.status=MEMS_LEGACY_CSUM_DATA_MISSING;*out=r;return true;
+    }
+    const uint8_t* data=crc_span(&v,r.contract.first_address,0x7FFEu);
+    mems_mems19_checksum_report q;
+    if(!data||!mems_manager_mems19_rom_checksum(data,0x7FFEu,r.contract.seed,&q))return false;
+    r.calculated=q.calculated;r.calculated_present=1;
+    r.status=!r.stored_present?MEMS_LEGACY_CSUM_STORED_MISSING:
+        r.stored==r.calculated?MEMS_LEGACY_CSUM_MATCH:MEMS_LEGACY_CSUM_MISMATCH;
     *out=r;return true;
 }
 bool mems_manager_firmware_check_covered_region(uint8_t kind,uint32_t base,
