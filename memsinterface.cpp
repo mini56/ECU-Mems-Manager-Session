@@ -487,7 +487,7 @@ void MEMSInterface::runServiceLoop()
         QFile trace(naTracePath);
         if(trace.open(QIODevice::ReadOnly)) {
           const qint64 count=trace.size()-naTraceStart;
-          if(count>0 && count<=8192 && trace.seek(naTraceStart)) {
+          if(count>0 && count<=qint64(Mems16Na::maxLiveTraceBytes) && trace.seek(naTraceStart)) {
             const QByteArray bytes=trace.read(count);
             if(bytes.size()==count &&
                Mems16Na::consumeExtendedPair(m_naSession,bytes.toStdString(),family==MemsEcuFamily::Mems19 && m_kline19LocalEcho,

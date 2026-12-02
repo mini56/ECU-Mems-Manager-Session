@@ -3,11 +3,17 @@
 #include <sstream>
 #include <utility>
 namespace Mems16Na {
+// Two one-byte requests, two responses of at most 255 packet bytes plus
+// ECU echo and optional adapter echo. ecucommunicationtraceio.h may log
+// each byte on its own timestamped CRLF line. Bound the text by that
+// worst-case actual recorder representation, not by an arbitrary 8 KiB.
+inline constexpr std::size_t maxLiveTraceBytes=
+    (2u+2u*(255u+2u))*(sizeof("2000-01-01 00:00:00.000 | RX | FF\r\n")-1u);
 // Consume exactly the TX/RX records bounded by one successful existing mems_read.
 // A partial/malformed journal never becomes a valid sample.
 inline bool consumeLivePair(SessionEvidence &s,const std::string &trace,std::int64_t receivedAt=0) {
     s.discardPair();
-    if(trace.empty() || trace.size()>8192 || trace.back()!='\n') return false;
+    if(trace.empty() || trace.size()>maxLiveTraceBytes || trace.back()!='\n') return false;
     SessionEvidence next=s;
     std::istringstream in(trace);
     std::string line;
@@ -50,7 +56,7 @@ inline bool consumeExtendedPair(SessionEvidence &s,const std::string &trace,bool
     s.discardPair();
     // A complete ordinary frame may be observed even when D1 is unavailable.
     // Its raw bytes do not establish a firmware profile or a physical conversion.
-    if(trace.empty()||trace.size()>8192||trace.back()!='\n')return false;
+    if(trace.empty()||trace.size()>maxLiveTraceBytes||trace.back()!='\n')return false;
     std::istringstream in(trace);std::string line;
     std::vector<std::uint8_t> rx[2];unsigned phase=0;
     while(std::getline(in,line)){
@@ -63,7 +69,12 @@ inline bool consumeExtendedPair(SessionEvidence &s,const std::string &trace,bool
         while(words>>token){if(token.size()!=2||token.find_first_not_of("0123456789ABCDEFabcdef")!=std::string::npos)return false;bytes.push_back(static_cast<std::uint8_t>(std::stoul(token,nullptr,16)));}
         if(bytes.empty())return false;
         if(direction=="TX"){if(phase>=2||bytes.size()!=1||bytes[0]!=(phase==0?0x80:0x7D))return false;++phase;}
-        else if(direction=="RX"&&phase>0)rx[phase-1].insert(rx[phase-1].end(),bytes.begin(),bytes.end());
+        else if(direction=="RX"&&phase>0){
+            auto &received=rx[phase-1];
+            const std::size_t limit=255u+(localEcho?2u:1u);
+            if(received.size()>limit||bytes.size()>limit-received.size())return false;
+            received.insert(received.end(),bytes.begin(),bytes.end());
+        }
         else return false;
     }
     if(phase!=2)return false;

@@ -39,14 +39,14 @@ int main(int argc,char **argv) {
     CHECK(s.extended80().size()==28&&s.extended7d().size()==32);
     s.reset();CHECK(consumeLivePair(s,trace));CHECK(s.ready()&&!s.qualifiedPair());
     CHECK(s.extended80().size()==28&&s.extended7d().size()==32);
-    // A matching RPM/DTC byte is insufficient for a valid partial pair.
+    // Short coherent packets are valid without absent fields being invented.
     const std::string shortTrace=
         "t | TX | 80\n"
         "t | RX | 80 03 00 00\n"
         "t | TX | 7D\n"
         "t | RX | 7D 06 00 00 00 00 00\n";
-    CHECK(!consumeExtendedPair(s,shortTrace,false,0,0,0,0,0));
-    CHECK(!s.partialPair());
+    CHECK(consumeExtendedPair(s,shortTrace,false,0,0,0,0,0));
+    CHECK(s.ready()&&s.partialPair()&&s.extended80().size()==3&&s.extended7d().size()==6);
     const std::string partialTrace=
         "t | TX | 80\n"
         "t | RX | 80 0F 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n"
@@ -60,7 +60,39 @@ int main(int argc,char **argv) {
     CHECK(known.identifiedProfile());
     CHECK(consumeExtendedPair(known,partialTrace,false,0,0,0,0,0));
     CHECK(known.partialPair()&&known.ready()&&!known.qualifiedPair());
-    CHECK(!consumeExtendedPair(s,shortTrace,false,0,0,0,0,0));
+    // A real mismatch or malformed announced length still invalidates the pair.
+    CHECK(!consumeExtendedPair(s,shortTrace,false,1,0,0,0,0));
     CHECK(!s.partialPair()&&s.rawPairReceivedAt()==0);
+    std::string badLength=shortTrace;
+    badLength.replace(badLength.find("80 03"),5,"80 04");
+    CHECK(!consumeExtendedPair(s,badLength,false,0,0,0,0,0));
+    CHECK(!s.ready());
+    // Maximum-length packets with one byte per timestamped recorder line.
+    auto fragmented=[](bool echo){
+        std::string out;
+        const std::string prefix="2026-12-02 00:00:00.000 | ";
+        for(const auto cmd:{"80","7D"}){
+            out+=prefix+"TX | "+cmd+"\r\n";
+            if(echo)out+=prefix+"RX | "+cmd+"\r\n";
+            out+=prefix+"RX | "+cmd+"\r\n";
+            out+=prefix+"RX | FF\r\n";
+            for(unsigned i=1;i<255;++i)out+=prefix+"RX | 00\r\n";
+        }
+        return out;
+    };
+    const auto normal=fragmented(false),kline=fragmented(true);
+    CHECK(normal.size()>8192&&kline.size()==maxLiveTraceBytes);
+    CHECK(consumeLivePair(s,normal,123458)&&s.ready());
+    CHECK(s.extended80().size()==255&&s.extended7d().size()==255);
+    CHECK(consumeExtendedPair(s,normal,false,0,0,0,0,0));
+    CHECK(consumeExtendedPair(s,kline,true,0,0,0,0,0));
+    CHECK(s.extended80().size()==255&&s.extended7d().size()==255);
+    CHECK(!consumeExtendedPair(s,kline,false,0,0,0,0,0)&&!s.ready());
+    CHECK(!consumeExtendedPair(s,kline+"t | RX | 00\n",true,0,0,0,0,0)&&!s.ready());
+    std::string overlong=normal;
+    const auto nextTx=overlong.find("2026-12-02 00:00:00.000 | TX | 7D");
+    CHECK(nextTx!=std::string::npos);
+    overlong.insert(nextTx,"t | RX | 00\n");
+    CHECK(!consumeExtendedPair(s,overlong,false,0,0,0,0,0)&&!s.ready());
     std::cout<<"MEMS16NA_LIVE_TRACE_OK: 30 bounded real pairs; invalid and stale samples rejected; unclassified samples retained\n";
 }
