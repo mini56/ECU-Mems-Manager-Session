@@ -295,6 +295,8 @@ int main(void){
             tm.response_ms=700;
             CHECK(mems_manager_set_session_timeouts(s,&tm));
             CHECK(mems_manager_get_session_timeouts(s,&back)&&back.response_ms==700);
+            tm.response_ms=UINT32_MAX;CHECK(mems_manager_set_session_timeouts(s,&tm));
+            CHECK(mems_manager_get_session_timeouts(s,&back)&&back.response_ms==UINT32_MAX);
             tm.response_ms=0;CHECK(mems_manager_set_session_timeouts(s,&tm));
         }
         CHECK(mems_manager_auto_read_measurement(s,9,raw,sizeof(raw),&n,&metrics)&&n==4&&raw[1]==9&&metrics.id==9);

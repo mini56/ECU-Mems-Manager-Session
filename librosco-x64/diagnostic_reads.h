@@ -28,6 +28,18 @@ ROSCO_API mems_diagnostic_result mems_manager_rosco_read_d1(mems_info* info,bool
     uint8_t* reply,size_t capacity,size_t* length,mems_diagnostic_cancel_fn cancel,void* user);
 ROSCO_API mems_diagnostic_result mems_manager_rosco_read_d2(mems_info* info,bool local_echo,
     uint8_t* reply,size_t capacity,size_t* length,mems_diagnostic_cancel_fn cancel,void* user);
+/* Evidence-only read of F0, D1 or D2; no caller buffer ceiling. Each
+ * received byte is delivered immediately, including local echo, partial
+ * replies and bytes reported with an I/O error. command identifies the
+ * actual exchange (including preliminary F0). The return value describes
+ * the completed exchange/restoration, not the validity of every byte.
+ * Callback is synchronous, must not re-enter the session, and shares
+ * user with cancel. Same normal-mode checks as the original APIs.
+ * No undocumented command is permitted. */
+typedef void (*mems_diagnostic_rx_fn)(void* user,uint8_t command,uint8_t byte);
+ROSCO_API mems_diagnostic_result mems_manager_rosco_read_diagnostic_wire(
+    mems_info* info,bool local_echo,uint8_t command,mems_diagnostic_rx_fn receive,
+    mems_diagnostic_cancel_fn cancel,void* user);
 #ifdef __cplusplus
 }
 #endif

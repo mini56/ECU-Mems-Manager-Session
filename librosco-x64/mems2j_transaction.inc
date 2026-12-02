@@ -14,7 +14,7 @@ static bool transaction_impl(mems_manager_mems2j_session* s,
     }
     if(!request||!prefix||!response||!written||!capacity||!request_length||
        request_length>sizeof(command)||!prefix_length||prefix_length>sizeof(expected)||
-       timeout_ms<50u||timeout_ms>3000u)goto invalid;
+       !timeout_ms)goto invalid;
     memcpy(command,request,request_length);memcpy(expected,prefix,prefix_length);
     switch(command[0]){
     case 0x21u:
@@ -91,7 +91,7 @@ static bool read_rom_range_impl(mems_manager_mems2j_session* s,
     if(!s||!mems_manager_mems2j_is_open(s)){
         r.result=MEMS_MANAGER_2J_NOT_CONNECTED;goto done;
     }
-    if(!output||!length||capacity<length||timeout_ms<50u||timeout_ms>3000u||
+    if(!output||!length||capacity<length||!timeout_ms||
        qualified_start<MEMS_2J_ROM_FIRST||qualified_end>MEMS_2J_ROM_END||
        qualified_start>=qualified_end||address<qualified_start||address>=qualified_end||
        length>(size_t)(qualified_end-address))goto done;

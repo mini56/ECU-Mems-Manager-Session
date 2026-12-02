@@ -49,6 +49,12 @@ static void fake_trace(HANDLE h,int dir,uint64_t tick,const uint8_t* p,size_t n)
 #define mems_internal_trace_bytes fake_trace
 #include "diagnostic_reads.c"
 static void reset(void){memset(&g,0,sizeof(g));g.connected=g.lock_ok=true;g.mode=0x50;g.payload=12;}
+typedef struct captured_wire {uint8_t command[520],bytes[520];size_t n;} captured_wire;
+static void capture(void* user,uint8_t command,uint8_t byte){
+    captured_wire* w=(captured_wire*)user;
+    CHECK(w->n<sizeof(w->bytes));
+    if(w->n<sizeof(w->bytes)){w->command[w->n]=command;w->bytes[w->n++]=byte;}
+}
 int main(void){
     mems_info info={(HANDLE)1,(HANDLE)1};uint8_t out[256],mode;size_t n;
     for(unsigned echo=0;echo<2;++echo)for(unsigned cmd=0;cmd<2;++cmd)
@@ -83,6 +89,23 @@ int main(void){
             mems_manager_rosco_read_d1(&info,g.echo,large,256,&count,NULL,NULL);
         CHECK(result==MEMS_DIAG_BUFFER_TOO_SMALL&&count==999&&g.pos==g.n);
         for(unsigned j=0;j<sizeof(large);++j)CHECK(large[j]==0xCD);
+    }
+    for(unsigned echo=0;echo<2;++echo)for(unsigned cmd=0;cmd<2;++cmd){
+        captured_wire w={0};reset();g.echo=echo!=0;g.payload=300;
+        uint8_t command=cmd?0xD2u:0xD1u;
+        CHECK(mems_manager_rosco_read_diagnostic_wire(&info,g.echo,command,capture,NULL,&w)==MEMS_DIAG_OK);
+        const size_t f0=2u+echo,header=1u+echo;
+        CHECK(w.n==f0+header+300u&&g.writes==2&&g.locks==g.unlocks);
+        for(size_t j=0;j<f0;++j)CHECK(w.command[j]==0xF0u);
+        for(size_t j=0;j<header;++j)CHECK(w.command[f0+j]==command&&w.bytes[f0+j]==command);
+        for(size_t j=0;j<300u;++j)CHECK(w.command[f0+header+j]==command&&w.bytes[f0+header+j]==(uint8_t)j);
+        reset();memset(&w,0,sizeof(w));g.fail_read=true;
+        CHECK(mems_manager_rosco_read_diagnostic_wire(&info,false,command,capture,NULL,&w)==MEMS_DIAG_IO_FAILED&&w.n==1&&w.bytes[0]==0xF0);
+        reset();memset(&w,0,sizeof(w));g.fail_restore=true;
+        CHECK(mems_manager_rosco_read_diagnostic_wire(&info,false,command,capture,NULL,&w)==MEMS_DIAG_RESTORE_FAILED&&w.n==15);
+        reset();memset(&w,0,sizeof(w));g.mode=0x14;
+        CHECK(mems_manager_rosco_read_diagnostic_wire(&info,false,command,capture,NULL,&w)==MEMS_DIAG_WRONG_MODE&&w.n==2&&g.writes==1);
+        reset();memset(&w,0,sizeof(w));CHECK(mems_manager_rosco_read_diagnostic_wire(&info,false,0xFF,capture,NULL,&w)==MEMS_DIAG_INVALID&&!g.writes);
     }
     reset();CHECK(mems_manager_rosco_read_d2(NULL,false,out,sizeof(out),&n,NULL,NULL)==MEMS_DIAG_INVALID&&g.writes==0);
     printf("DIAGNOSTIC_READS %u/%u\n",checks-failures,checks);return failures?1:0;

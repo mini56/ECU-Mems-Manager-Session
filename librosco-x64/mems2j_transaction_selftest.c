@@ -24,7 +24,7 @@ static size_t want_n,want_p;
 bool mems_manager_mems2j_is_open(const mems_manager_mems2j_session* s){return s&&s->ready;}
 static void set_result(mems_manager_mems2j_session* s,mems_manager_mems2j_result result,uint8_t negative,uint32_t duration){if(s){s->last_result=result;s->last_negative=negative;s->last_duration=duration;}}
 static bool exchange(mems_manager_mems2j_session* s,const uint8_t* cmd,size_t n,const uint8_t* p,size_t pn,uint32_t timeout,uint8_t* out,size_t cap,size_t* written){
-    ++calls;CHECK(s&&cmd&&p&&out&&written&&timeout>=50u&&timeout<=3000u&&cap==MEMS_CODEC_MAX_PAYLOAD);
+    ++calls;CHECK(s&&cmd&&p&&out&&written&&timeout!=0u&&cap==MEMS_CODEC_MAX_PAYLOAD);
     if(cmd[0]==0x23u)s->rom_reply_uncertain=true;
     if(rom_mode){
         uint32_t addr=((uint32_t)cmd[1]<<16)|((uint32_t)cmd[2]<<8)|cmd[3];
@@ -93,8 +93,13 @@ int main(void){
         CHECK(r.negative_response_code==(cap>=2&&status==MEMS_MANAGER_2J_NEGATIVE_RESPONSE?0x31:0));CHECK(r.duration_ms==(cap>=2?17u:0u));
         CHECK(n==(success?5:999)&&out[0]==(success?0x61:0xCD));
     }
-    for(unsigned timeout=0;timeout<=3001;++timeout){prepare(req,2,p,2);n=999;bool valid=timeout>=50&&timeout<=3000;CHECK(mems_manager_mems2j_transaction(&s,req,2,p,2,timeout,out,sizeof(out),&n,&r)==valid);CHECK(calls==(unsigned)valid);}
+    for(unsigned timeout=0;timeout<=3001;++timeout){prepare(req,2,p,2);n=999;bool valid=timeout!=0;CHECK(mems_manager_mems2j_transaction(&s,req,2,p,2,timeout,out,sizeof(out),&n,&r)==valid);CHECK(calls==(unsigned)valid);}
     {
+        const uint32_t times[]={1u,49u,3001u,60001u,UINT32_MAX};
+        for(size_t i=0;i<sizeof(times)/sizeof(times[0]);++i){
+            prepare(req,2,p,2);n=999;
+            CHECK(mems_manager_mems2j_transaction(&s,req,2,p,2,times[i],out,sizeof(out),&n,&r)&&calls==1);
+        }
         uint8_t long_out[MEMS_CODEC_MAX_PAYLOAD];
         prepare(req,2,p,2);reply_size=sizeof(long_out);n=999;
         CHECK(mems_manager_mems2j_transaction(&s,req,2,p,2,500,long_out,sizeof(long_out),&n,&r));

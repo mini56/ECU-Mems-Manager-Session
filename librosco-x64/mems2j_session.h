@@ -131,6 +131,7 @@ ROSCO_API void mems_manager_mems2j_close(
  * ROM reader; the caller establishes address safety and expected reply.
  * A matching positive prefix is NOT proof of semantic completeness.
  * Caller owns non-overlapping outputs, as for the other session APIs.
+ * Any nonzero uint32_t timeout_ms is accepted; no 50..3000 ms quota.
  * Session response timeout override, if set, takes precedence.
  * Report is returned on failure; response and written only on success.
  * Service 23 replies do not echo the address. If a transmitted 23 has no

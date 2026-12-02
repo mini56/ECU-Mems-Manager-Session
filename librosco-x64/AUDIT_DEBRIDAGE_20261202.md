@@ -138,3 +138,9 @@ Limites restantes : les lectures historiques à structure fixe (mems_data, RPM s
 - 234 exports, les 233 précédents conservés; contrôles et tests synthétiques 1..255 préparés. Aucune commande active ajoutée, aucune compilation, aucun run, aucun changement de programme. La validation matérielle et la démonstration globale restent à faire.
 
 Cas limite explicite : écho 83 suivi d'une trame de 130 octets et trame directe de 131 octets peuvent avoir exactement le même flux. Les tests exigent alors conservation du flux et absence de qualification automatique, non la suppression des octets. L'appelant ayant établi le début exact peut décoder directement la tranche cohérente. Aucun test exécuté.
+
+## Lot de suppression et preuve statique — base 8bea354839b355a909e788f6328c24b95ed4a062
+
+- Les échanges F0/D1/D2 disposent d'un accès au flux reçu sans taille de sortie imposée, via callback de réception associé au véritable échange. Tous les octets signalés par le pilote, même à la limite du délai, sur erreur ou annulation, sont transmis avant qualification. Aucun envoi additionnel autre que les échanges historiques et leur contrôle F0. Les API atomiques d'origine gardent leur contrat.
+- Les lectures 2J transaction et ROM n'imposent plus la plage 50–3000 ms : tout délai non nul représentable par uint32_t est accepté. Le délai de réponse des sessions 2J/3 n'est plus plafonné à 60000 ms ; zéro conserve le délai historique. Les plafonds des timeouts synchrones Win32 restent à justifier séparément, ne pas les confondre avec le délai de réponse.
+- Tests préparés pour réponses de 300 octets, erreurs de réception/restauration, mode incorrect, délais extrêmes. 235 exports attendus, nouvel ordinal 238 ; anciennes signatures et ordinaux conservés. Aucun test compilé ni exécuté. Aucun run, aucune modification du programme.
