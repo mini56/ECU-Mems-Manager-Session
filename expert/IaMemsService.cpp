@@ -1409,14 +1409,14 @@ QString IaMemsService::historyAnswer(bool includePartial) const
              .arg(m_history.size())
              .arg(number(elapsedMs / 1000.0, 0));
 
-    const struct Metric { const char *key; const char *label; const char *unit; int decimals; } metrics[] = {
-        {"rpm", "Régime", "tr/min", 0},
-        {"map_kpa", "MAP", "kPa", 1},
-        {"coolant_c", "Température liquide", "°C", 1},
-        {"battery_v", "Batterie", "V", 2},
-        {"lambda_mv", "Lambda", "mV", 0},
-        {"ignition_advance_deg", "Avance", "°", 1},
-        {"coil_time_ms", "Dwell bobine", "ms", 3}
+    const struct Metric { const char *key; int label; const char *unit; int decimals; } metrics[] = {
+        {"rpm", 2982527, "tr/min", 0},
+        {"map_kpa", 2982532, "kPa", 1},
+        {"coolant_c", 2982528, "°C", 1},
+        {"battery_v", 2982529, "V", 2},
+        {"lambda_mv", 2982533, "mV", 0},
+        {"ignition_advance_deg", 2982530, "°", 1},
+        {"coil_time_ms", 2982531, "ms", 3}
     };
 
     for (const Metric &metric : metrics) {
@@ -1425,12 +1425,12 @@ QString IaMemsService::historyAnswer(bool includePartial) const
             continue;
         const ExpertSeriesStats stats = analysis.statistics.value(key);
         if(stats.count==1){
-            lines<<QStringLiteral("• %1 : %2 %3").arg(QString::fromUtf8(metric.label),
+            lines<<QStringLiteral("• %1 : %2 %3").arg(I18n::text(metric.label),
                 number(stats.last,metric.decimals),QString::fromUtf8(metric.unit));
             continue;
         }
         lines << I18n::text(2982321)
-                 .arg(QString::fromUtf8(metric.label),
+                 .arg(I18n::text(metric.label),
                       number(stats.mean, metric.decimals),
                       QString::fromUtf8(metric.unit),
                       number(stats.minimum, metric.decimals),
@@ -1581,16 +1581,13 @@ QString IaMemsService::knowledgeAnswer(const QString &question) const
     if (ranked.isEmpty()) {
         if (queryKind == KnowledgeQueryKind::WireColor) {
             if (questionText.contains(QStringLiteral("temperature")))
-                return QStringLiteral(
-                    "Je n'ai pas de couleur de fil vérifiée correspondant exactement à cette demande dans la base. Je ne vais pas en inventer une. Sur les montages MEMS, « capteur de température » peut désigner l'ECT (liquide de refroidissement) ou l'IAT (air d'admission) : précise lequel et, si possible, le véhicule ou la variante ECU.");
-            return QStringLiteral(
-                "Je n'ai pas de couleur de fil vérifiée correspondant exactement à cette demande dans la base. Je ne vais pas en inventer une ; précise le capteur, le véhicule ou la variante ECU recherchée.");
+                return I18n::text(2982500);
+            return I18n::text(2982501);
         }
         if (queryKind == KnowledgeQueryKind::Pinout) {
             if (IaMemsConversationRouting::isMiniSpiMapPinoutQuestion(question))
                 return IaMemsConversationRouting::miniSpiMapPinoutAnswer();
-            return QStringLiteral(
-                "Je n'ai pas de brochage vérifié correspondant exactement à cette demande dans le contexte MEMS sélectionné. Précise le signal, le capteur ou le connecteur recherché ; je ne vais pas inventer une broche.");
+            return I18n::text(2982502);
         }
         return QString();
     }
@@ -1627,14 +1624,14 @@ QString IaMemsService::knowledgeAnswer(const QString &question) const
         if (queryKind == KnowledgeQueryKind::WireColor
             && (questionText.contains(QStringLiteral("lambda")) || questionText.contains(QStringLiteral("oxygen")))
             && normalized(fact.statement).contains(QStringLiteral("relais"))) {
-            answer.prepend(QStringLiteral("La base ne donne pas directement les couleurs des fils de la sonde lambda pour ce contexte. Fait de câblage vérifié le plus proche :\n"));
+            answer.prepend(I18n::text(2982503));
         }
         if (!fact.verificationLevel.trimmed().isEmpty())
-            answer += QStringLiteral("\nNiveau de preuve : %1.").arg(verificationLabel(fact.verificationLevel));
+            answer += I18n::text(2982504).arg(verificationLabel(fact.verificationLevel));
         if (sourceDetails && !fact.sourceKey.trimmed().isEmpty())
-            answer += QStringLiteral("\nSource : %1.").arg(fact.sourceKey.trimmed());
+            answer += I18n::text(2982505).arg(fact.sourceKey.trimmed());
         if (sourceDetails && !fact.notes.trimmed().isEmpty())
-            answer += QStringLiteral("\nNote : %1").arg(fact.notes.trimmed());
+            answer += I18n::text(2982506).arg(fact.notes.trimmed());
         return answer;
     }
 
@@ -1658,47 +1655,51 @@ QString IaMemsService::knowledgeAnswer(const QString &question) const
             else if (role == QStringLiteral("Blindage / masse écran"))
                 hasShieldColour = true;
         }
-        answers << QStringLiteral("Couleurs de fil vérifiées disponibles :");
+        answers << I18n::text(2982507);
         if (requestedScope.induction.isEmpty() && requestedScope.market.isEmpty() && topFactsAreSpiJapan)
-            answers << QStringLiteral("Portée des faits trouvés : Mini SPi Japon 97MY.");
+            answers << I18n::text(2982508);
         if (!hasSignalColour && (hasRelayColour || hasShieldColour))
-            answers << QStringLiteral("La base ne fournit pas la couleur des deux voies de signal +VE/-VE de la sonde. Les faits ci-dessous concernent uniquement les liaisons directement vérifiées ; je ne complète pas par déduction.");
+            answers << I18n::text(2982509);
     } else if (queryKind == KnowledgeQueryKind::WireColor)
-        answers << QStringLiteral("Couleurs de fil vérifiées les plus pertinentes :");
+        answers << I18n::text(2982510);
     else if (queryKind == KnowledgeQueryKind::Pinout)
-        answers << QStringLiteral("Brochage vérifié le plus pertinent :");
+        answers << I18n::text(2982511);
     else
-        answers << QStringLiteral("Les faits les plus pertinents de la base MEMS sont :");
+        answers << I18n::text(2982512);
 
     for (int i = 0; i < maximum; ++i) {
         const ExpertFact &fact = ranked.at(i).fact;
         QString line = QStringLiteral("• %1").arg(fact.statement.trimmed());
         if (lambdaWireColour) {
             const QString role = IaMemsConversationRouting::wireColourRoleLabel(fact.statement);
-            if (!role.isEmpty())
-                line = QStringLiteral("• %1 — %2").arg(role, fact.statement.trimmed());
+            if (!role.isEmpty()) {
+                const QString label=role==QStringLiteral("Signal sonde")?I18n::text(2982524):
+                    role==QStringLiteral("Commande relais/chauffage")?I18n::text(2982525):
+                    role==QStringLiteral("Blindage / masse écran")?I18n::text(2982526):role;
+                line = QStringLiteral("• %1 — %2").arg(label, fact.statement.trimmed());
+            }
         }
         if (!fact.verificationLevel.trimmed().isEmpty())
-            line += QStringLiteral(" — preuve : %1").arg(verificationLabel(fact.verificationLevel));
+            line += I18n::text(2982513).arg(verificationLabel(fact.verificationLevel));
         if (sourceDetails && !fact.sourceKey.trimmed().isEmpty())
-            line += QStringLiteral(" ; source : %1").arg(fact.sourceKey.trimmed());
+            line += I18n::text(2982514).arg(fact.sourceKey.trimmed());
         answers << line;
         if (sourceDetails && !fact.notes.trimmed().isEmpty())
-            answers << QStringLiteral("  Note : %1").arg(fact.notes.trimmed());
+            answers << I18n::text(2982515).arg(fact.notes.trimmed());
     }
     return answers.join(QLatin1Char('\n'));
 }
 
 QString IaMemsService::verificationLabel(const QString &level) const
 {
-    if (level == QStringLiteral("verifie_constructeur")) return QStringLiteral("constructeur");
-    if (level == QStringLiteral("decoded_by_project")) return QStringLiteral("décodé par le projet");
-    if (level == QStringLiteral("recoupee")) return QStringLiteral("recoupée");
-    if (level == QStringLiteral("source_externe")) return QStringLiteral("source externe");
-    if (level == QStringLiteral("plausible")) return QStringLiteral("plausible");
-    if (level == QStringLiteral("non_verifie")) return QStringLiteral("non vérifiée");
-    if (level == QStringLiteral("conflit_a_verifier")) return QStringLiteral("conflit à vérifier");
-    return level.isEmpty() ? QStringLiteral("inconnu") : level;
+    if (level == QStringLiteral("verifie_constructeur")) return I18n::text(2982516);
+    if (level == QStringLiteral("decoded_by_project")) return I18n::text(2982517);
+    if (level == QStringLiteral("recoupee")) return I18n::text(2982518);
+    if (level == QStringLiteral("source_externe")) return I18n::text(2982519);
+    if (level == QStringLiteral("plausible")) return I18n::text(2982520);
+    if (level == QStringLiteral("non_verifie")) return I18n::text(2982521);
+    if (level == QStringLiteral("conflit_a_verifier")) return I18n::text(2982522);
+    return level.isEmpty() ? I18n::text(2982523) : level;
 }
 
 QString IaMemsService::helpAnswer() const
