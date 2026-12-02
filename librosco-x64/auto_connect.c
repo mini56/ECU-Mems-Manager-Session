@@ -561,13 +561,14 @@ bool mems_manager_get_session_timeouts(mems_manager_auto_session *s,mems_manager
 bool mems_manager_set_session_timeouts(mems_manager_auto_session *s,const mems_manager_session_timeouts *in)
 {
     if(!s||!in||InterlockedCompareExchange(&s->operation_state,0,0)!=0)return false;
-    /* Prevent accidentally configuring indefinitely blocking all-zero Win32
-     * read timeouts on the worker. Keep read polling and cancellation bounded. */
-    /* Nonzero total constants prevent indefinite no-data waits. Reject
-     * unreasonable values and multiplier overflow for the largest read. */
-    if(!in->read_constant_ms || !in->write_constant_ms ||
-       in->read_constant_ms>60000u || in->write_constant_ms>60000u ||
-       in->read_multiplier_ms>1000u || in->write_multiplier_ms>1000u)return false;
+    /* Legacy raw transfer counts are bounded by their int16_t return
+     * type; framed receivers read at most 512 bytes and write at most
+     * 257 (2J) or 260 (3). No arbitrary limits on milliseconds.
+     * Synchronous driver calls may delay cancellation until they return. */
+    const uint32_t max_read=(s->j2||s->m3)?512u:INT16_MAX;
+    const uint32_t max_write=s->j2?MEMS_CODEC_MAX_PAYLOAD+2u:
+        s->m3?MEMS_CODEC_MAX_PAYLOAD+5u:INT16_MAX;
+    if(!mems_internal_timeouts_valid(in,max_read,max_write))return false;
     if(s->j2)return mems_internal_2j_set_timeouts(s->j2,in);
     if(s->m3)return mems_internal_3_set_timeouts(s->m3,in);
     return s->legacy_initialized&&!in->response_ms&&mems_internal_port_set_timeouts(s->legacy.sd,in);

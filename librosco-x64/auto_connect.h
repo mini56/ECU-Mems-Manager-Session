@@ -203,9 +203,12 @@ ROSCO_API bool mems_manager_get_next_trace_event(mems_manager_auto_session *s,
 ROSCO_API void mems_manager_clear_trace(mems_manager_auto_session *s);
 /* Configures only the already-connected port/session, owner thread only.
  * No handshake timing changes and no changes to legacy Manager APIs.
- * Total read/write constants must be 1..60000 ms; multipliers <=1000;
- * framed response override accepts the full uint32_t range. Driver may reject unsupported Win32 values. 2J/3 response override is
- * per request, not a hard bound on OS I/O. Legacy response_ms must be 0.
+ * No fixed millisecond quota. Ordinary total timeouts must be nonzero
+ * and representable for the transport's maximum transfer. Win32 immediate
+ * read and bounded first-byte modes are also accepted. Driver may reject
+ * unsupported values. Synchronous OS I/O can delay cancellation until return.
+ * 2J/3 response override is per request, not a hard bound on OS I/O.
+ * Legacy response_ms must be 0.
  * Preserve defaults by reading settings before changing individual fields. */
 ROSCO_API bool mems_manager_set_session_timeouts(mems_manager_auto_session *s,
     const mems_manager_session_timeouts *timeouts);

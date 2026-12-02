@@ -271,6 +271,22 @@ int main(void){
             CHECK(mems_manager_set_session_timeouts(s,&tm));
             CHECK(mems_manager_get_session_timeouts(s,&back)&&back.read_constant_ms==150);
             tm.response_ms=600;CHECK(!mems_manager_set_session_timeouts(s,&tm));
+            tm.response_ms=0;
+            tm.read_constant_ms=60001;tm.write_constant_ms=90000;
+            tm.read_multiplier_ms=1001;tm.write_multiplier_ms=2000;
+            CHECK(mems_manager_set_session_timeouts(s,&tm));
+            CHECK(mems_manager_get_session_timeouts(s,&back)&&back.read_constant_ms==60001&&back.write_constant_ms==90000&&back.read_multiplier_ms==1001&&back.write_multiplier_ms==2000);
+            tm.read_constant_ms=0;tm.write_constant_ms=0;
+            CHECK(mems_manager_set_session_timeouts(s,&tm));
+            tm.read_multiplier_ms=UINT32_MAX;CHECK(!mems_manager_set_session_timeouts(s,&tm));
+            tm.read_interval_ms=UINT32_MAX;tm.read_multiplier_ms=0;
+            CHECK(mems_manager_set_session_timeouts(s,&tm));
+            tm.read_multiplier_ms=UINT32_MAX;tm.read_constant_ms=123;
+            CHECK(mems_manager_set_session_timeouts(s,&tm));
+            tm.read_constant_ms=UINT32_MAX;CHECK(!mems_manager_set_session_timeouts(s,&tm));
+            tm.read_interval_ms=100;tm.read_multiplier_ms=0;tm.read_constant_ms=150;
+            tm.write_multiplier_ms=0;tm.write_constant_ms=400;
+            CHECK(mems_manager_set_session_timeouts(s,&tm));
         }
         CHECK(!mems_manager_get_transport_error(s,&error));
         CHECK(mems_manager_auto_read_legacy(s,&data)&&data.engine_rpm==1234);
@@ -296,6 +312,12 @@ int main(void){
             CHECK(mems_manager_set_session_timeouts(s,&tm));
             CHECK(mems_manager_get_session_timeouts(s,&back)&&back.response_ms==700);
             tm.response_ms=UINT32_MAX;CHECK(mems_manager_set_session_timeouts(s,&tm));
+            tm.read_multiplier_ms=1000000;tm.write_multiplier_ms=1000000;
+            CHECK(mems_manager_set_session_timeouts(s,&tm));
+            tm.read_multiplier_ms=UINT32_MAX/512u+1u;
+            CHECK(!mems_manager_set_session_timeouts(s,&tm));
+            tm.read_multiplier_ms=tm.write_multiplier_ms=0;
+            CHECK(mems_manager_set_session_timeouts(s,&tm));
             CHECK(mems_manager_get_session_timeouts(s,&back)&&back.response_ms==UINT32_MAX);
             tm.response_ms=0;CHECK(mems_manager_set_session_timeouts(s,&tm));
         }
