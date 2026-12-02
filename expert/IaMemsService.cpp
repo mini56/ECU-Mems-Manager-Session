@@ -944,7 +944,8 @@ void IaMemsService::ask(const QString &question)
 
     const QString injection=injectionAnswer(trimmed);
     const QString na=injection.isEmpty()&&!IaMemsConversationRouting::isDocumentationQuestion(trimmed)?naAnswer(trimmed):QString();
-    const QString direct=!injection.isEmpty()?injection:na.isEmpty()?structuredAnswer(trimmed):na;
+    QString direct=!injection.isEmpty()?injection:na.isEmpty()?structuredAnswer(trimmed):na;
+    if(direct.isEmpty())direct=ordinaryHistoryRoute(trimmed);
     if(!direct.isEmpty()){
         m_pendingGrounding.clear();
         emit responseReady(direct);emit statusChanged();return;
@@ -1258,6 +1259,20 @@ QString IaMemsService::currentValuesAnswer() const
             QDateTime::fromMSecsSinceEpoch(injection.timestampMs).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss"));
     }
     return lines.join(QLatin1Char('\n'));
+}
+
+QString IaMemsService::ordinaryHistoryRoute(const QString &question) const
+{
+    // An explicit history request with received samples must not be sent
+    // through documentary search or model rewriting first.
+    if(m_history.isEmpty()||!IaMemsNa::historyRequested(question)||
+       IaMemsNa::otherRoute(question)||IaMemsConversationRouting::isDocumentationQuestion(question))return QString();
+    const auto requested=IaMemsNa::requestedProfile(question);
+    if(requested&&m_context.firmware.compare(QString::fromLatin1(requested->firmware),Qt::CaseInsensitive)!=0)
+        return QString();
+    if(!IaMemsConversationRouting::liveGenerationCompatible(question,{m_context.family.toUpper()}))
+        return QString();
+    return historyAnswer();
 }
 
 QString IaMemsService::historyAnswer() const

@@ -2168,6 +2168,17 @@ int runUiShellSmokeTest(QApplication &app)
         require(ask(QStringLiteral("DTC 2")).contains(I18n::text(29063).arg(0)),
                 QStringLiteral("received DTC zero retained"));
         service->clearPartialDiagnostic();
+        ExpertContext ordinaryContext;
+        ordinaryContext.family=QStringLiteral("1.9");
+        service->setContext(ordinaryContext);
+        ExpertObservation receivedHistory;
+        receivedHistory.timestampMs=QDateTime::currentMSecsSinceEpoch();
+        receivedHistory.values.insert(QStringLiteral("rpm"),0);
+        receivedHistory.values.insert(QStringLiteral("short_term_trim_pct"),3);
+        service->addObservation(receivedHistory);
+        const QString historicalOrdinary=ask(QStringLiteral("historique MEMS 1.9"));
+        require(historicalOrdinary.contains(QStringLiteral("short_term_trim_pct : min 3")),
+                QStringLiteral("ordinary history bypasses documentary search"));
         service->setConnected(false);
         QObject::disconnect(connection);
         service->clearConversation();

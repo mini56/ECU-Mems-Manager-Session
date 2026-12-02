@@ -162,7 +162,7 @@ inline QStringList supplementaryHistory(const QList<ExpertObservation> &history,
             int count=0;
             const QString selected=raw?key+QStringLiteral("_raw"):key;
             for(const auto &sample:history){
-                if(!sample.values.contains(selected)||(raw&&sample.values.contains(key)))continue;
+                if(!sample.values.contains(selected))continue;
                 const double value=sample.values.value(selected);
                 if(!std::isfinite(value))continue;
                 if(!count)lo=hi=value;else {lo=qMin(lo,value);hi=qMax(hi,value);}
@@ -195,6 +195,7 @@ inline QStringList supplementaryHistory(const QList<ExpertObservation> &history,
         if(!unit.isEmpty())unit.prepend(QLatin1Char(' '));
         append(key,Mems16Na::Analysis::channelLabel(c),unit);
     }
+    const QStringList paired=seen;
     // Base metrics already have their own presentation in the ordinary route.
     // Other received series must not be discarded by the label catalogue.
     if(ordinary)for(const char *key:{"rpm","map_kpa","coolant_c","battery_v","lambda_mv",
@@ -205,7 +206,7 @@ inline QStringList supplementaryHistory(const QList<ExpertObservation> &history,
         const QString key=it.key();
         if(key.startsWith(QLatin1Char('_'))||key.endsWith(QStringLiteral("_availability"))||
            key==QStringLiteral("fault_interpretation_complete")||!std::isfinite(it.value()))continue;
-        if(seen.contains(key)||(key.endsWith(QStringLiteral("_raw"))&&seen.contains(key.chopped(4))))continue;
+        if(seen.contains(key)||(key.endsWith(QStringLiteral("_raw"))&&paired.contains(key.chopped(4))))continue;
         if(!extra.contains(key))extra<<key;
     }
     extra.sort();

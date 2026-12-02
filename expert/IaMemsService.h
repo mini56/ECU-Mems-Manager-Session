@@ -64,6 +64,7 @@ private:
     QString softwareAnswer(const QString &question) const;
     QString currentValuesAnswer() const;
     QString historyAnswer() const;
+    QString ordinaryHistoryRoute(const QString &question) const;
     QString analysisAnswer();
     QString knowledgeAnswer(const QString &question) const;
     QString helpAnswer() const;

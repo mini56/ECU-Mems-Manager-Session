@@ -148,6 +148,7 @@ int main(int argc,char **argv) {
     extraHistory.values.insert(QStringLiteral("na_dtc2_raw"),64);
     extraHistory.values.insert(QStringLiteral("na_dtc2_availability"),1);
     extraHistory.values.insert(QStringLiteral("lambda_mv_raw"),160);
+    extraHistory.values.insert(QStringLiteral("lambda_mv"),800);
     extraHistory.values.insert(QStringLiteral("intake_air_c"),20);
     const auto fullHistory=IaMemsNa::supplementaryHistory({extraHistory}).join(QLatin1Char('\n'));
     CHECK(fullHistory.contains(QStringLiteral("rpm : min 900")));
@@ -156,6 +157,8 @@ int main(int argc,char **argv) {
     CHECK(fullHistory.contains(QStringLiteral("na_dtc2_raw : min 64")));
     CHECK(!fullHistory.contains(QStringLiteral("na_dtc2_availability")));
     CHECK(fullHistory.contains(QStringLiteral("intake_air_c : min 20")));
+    CHECK(fullHistory.contains(I18n::text(29057)+QStringLiteral(" : min 800.00")));
+    CHECK(fullHistory.contains(I18n::text(29063).arg(I18n::text(29057))+QStringLiteral(" : min 160")));
     const auto ordinaryHistory=IaMemsNa::supplementaryHistory({extraHistory},true).join(QLatin1Char('\n'));
     CHECK(!ordinaryHistory.contains(QStringLiteral("rpm : min 900")));
     CHECK(ordinaryHistory.contains(I18n::text(29063).arg(I18n::text(29057))+QStringLiteral(" : min 160")));

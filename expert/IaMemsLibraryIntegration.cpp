@@ -837,7 +837,8 @@ void IaMemsService::askWithLibrary(const QString &question)
     const QString injection=resolvedDocumentary?QString():injectionAnswer(trimmed);
     const QString na=(injection.isEmpty()&&!resolvedDocumentary &&
         !IaMemsConversationRouting::isDocumentationQuestion(trimmed))?naAnswer(trimmed):QString();
-    const QString direct=!injection.isEmpty()?injection:na.isEmpty()&&!resolvedDocumentary?structuredAnswer(trimmed):na;
+    QString direct=!injection.isEmpty()?injection:na.isEmpty()&&!resolvedDocumentary?structuredAnswer(trimmed):na;
+    if(direct.isEmpty()&&!resolvedDocumentary)direct=ordinaryHistoryRoute(trimmed);
     if(!direct.isEmpty()){
         clearStructuredMenuState(this);
         m_pendingGrounding.clear();
