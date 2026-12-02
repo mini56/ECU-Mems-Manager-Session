@@ -33,6 +33,8 @@ typedef struct {
     bool partial_failed_read;
     bool cancel_on_failed_read;
     bool cancelled_by_read;
+    bool cancel_on_complete_read,expire_on_complete_read;
+    unsigned read_calls;
     bool fail_purge;
     bool cancel_on_purge;
     bool cancel_on_failed_write;
@@ -258,6 +260,7 @@ static BOOL WINAPI FakeReadFile(HANDLE h,LPVOID out,DWORD max,LPDWORD got,
 {
     size_t n;
     (void)h;(void)o;
+    ++g.read_calls;
     if(g.fail_read&&g.cancel_on_failed_read)g.cancelled_by_read=true;
     if (!out || !got)return FALSE;
     if(g.fail_read && g.partial_failed_read && max>=2){
@@ -270,6 +273,10 @@ static BOOL WINAPI FakeReadFile(HANDLE h,LPVOID out,DWORD max,LPDWORD got,
     if(n)memcpy(out,g.queue+g.cursor,n);
     if(n&&g.advance_reply_clock)g.clock_ms+=3;
     g.cursor+=n;
+    if(n&&g.cursor==g.total){
+        if(g.cancel_on_complete_read)g.cancelled_by_read=true;
+        if(g.expire_on_complete_read)g.clock_ms+=60001u;
+    }
     *got=(DWORD)n;
     return TRUE;
 }
@@ -573,6 +580,27 @@ int main(void)
         CHECK(mems_manager_mems3_last_transaction(s,&result,&neg,NULL)&&result==MEMS_MANAGER_3_PORT_FAILURE);
     }
     mems_manager_mems3_close(s);s=NULL;
+
+    /* A complete, successful driver read can race cancellation or the
+     * deadline. Retain the actual qualified payload, without publishing
+     * a successful operation or performing another driver read. */
+    for(unsigned stop=0;stop<2;++stop)for(unsigned negative=0;negative<2;++negative){
+        reset_fake();
+        CHECK(mems_manager_mems3_connect("COM99",&s,fake_cancel,NULL,NULL,&result));
+        g.negative_faults=negative!=0;
+        g.cancel_on_complete_read=stop==0;g.expire_on_complete_read=stop==1;
+        length=1984;memset(raw,0xCD,sizeof(raw));
+        const unsigned prior_reads=g.read_calls;
+        CHECK(!mems_manager_mems3_read_faults(s,raw,sizeof(raw),&length));
+        CHECK(length==1984&&raw[0]==0xCD&&g.cursor==g.total);
+        CHECK(g.read_calls-prior_reads==(unsigned)((g.total+2u)/3u));
+        CHECK(mems_manager_mems3_last_transaction(s,&result,&neg,NULL)&&result==(stop?MEMS_MANAGER_3_TIMEOUT:MEMS_MANAGER_3_CANCELLED));
+        mems_manager_framed_reply ev;
+        CHECK(mems_manager_mems3_get_last_reply(s,&ev)&&ev.terminal&&ev.length==(negative?3u:5u));
+        CHECK(ev.bytes[0]==(negative?0x7Fu:0x58u)&&ev.wire_result==(uint32_t)result);
+        if(negative)CHECK(ev.bytes[2]==0x31);
+        mems_manager_mems3_close(s);s=NULL;
+    }
 
     /* Failed initial purge must preserve concurrent cancellation. */
     reset_fake();g.fail_purge=true;g.cancel_on_purge=true;

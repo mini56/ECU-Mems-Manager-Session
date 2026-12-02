@@ -197,16 +197,17 @@ static bool receive_expected(mems_manager_mems3_session *s,
         return false;
     started = GetTickCount64();
     set_result(s,MEMS_MANAGER_3_TIMEOUT,0,0);
-    while (elapsed_ms(started) < timeout_ms) {
+    bool stopped_cancel=false,stopped_timeout=false;
+    for (;;) {
         DWORD got = 0;
-        if (is_cancelled(s)) {
-            set_result(s,MEMS_MANAGER_3_CANCELLED,0,elapsed_ms(started));
-            return false;
-        }
+        /* Always qualify already buffered bytes, even after the caller
+         * cancels or the deadline passes. This is purely local parsing:
+         * no additional ReadFile is allowed after either stop condition. */
+        stopped_cancel=stopped_cancel||is_cancelled(s);
+        stopped_timeout=stopped_timeout||elapsed_ms(started)>=timeout_ms;
         while (s->received_count) {
-            if (is_cancelled(s)) {
-                set_result(s,MEMS_MANAGER_3_CANCELLED,0,elapsed_ms(started));return false;
-            }
+            stopped_cancel=stopped_cancel||is_cancelled(s);
+            stopped_timeout=stopped_timeout||elapsed_ms(started)>=timeout_ms;
             /* Incomplete echo prefix: do not consume as a fake frame. */
             size_t n = s->received_count < s->sent_count
                 ? s->received_count : s->sent_count;
@@ -242,6 +243,10 @@ static bool receive_expected(mems_manager_mems3_session *s,
                     s->last_reply.length=(uint16_t)decoded_n;
                     s->last_reply.terminal=1;
                     memcpy(s->last_reply.bytes,decoded,decoded_n);
+                    if(stopped_cancel||stopped_timeout){
+                        set_result(s,stopped_cancel?MEMS_MANAGER_3_CANCELLED:MEMS_MANAGER_3_TIMEOUT,0,elapsed_ms(started));
+                        return false;
+                    }
                     if (decoded_n > payload_capacity) {
                         set_result(s,MEMS_MANAGER_3_PROTOCOL_FAILURE,0,
                                    elapsed_ms(started));
@@ -268,6 +273,12 @@ static bool receive_expected(mems_manager_mems3_session *s,
                 /* Ignore stale reply from a previous request, do not
                  * mislabel another service's reply as this one's. */
             }
+        }
+        stopped_cancel=stopped_cancel||is_cancelled(s);
+        stopped_timeout=stopped_timeout||elapsed_ms(started)>=timeout_ms;
+        if(stopped_cancel||stopped_timeout){
+            set_result(s,stopped_cancel?MEMS_MANAGER_3_CANCELLED:MEMS_MANAGER_3_TIMEOUT,0,elapsed_ms(started));
+            return false;
         }
         if (received_negative) {
             set_result(s,MEMS_MANAGER_3_NEGATIVE_RESPONSE,negative_code,
@@ -300,8 +311,6 @@ static bool receive_expected(mems_manager_mems3_session *s,
             return false;
         }
     }
-    set_result(s,is_cancelled(s)?MEMS_MANAGER_3_CANCELLED:MEMS_MANAGER_3_TIMEOUT,0,elapsed_ms(started));
-    return false;
 }
 static bool exchange_frame(mems_manager_mems3_session *s,
                            const uint8_t *frame, size_t frame_n,
