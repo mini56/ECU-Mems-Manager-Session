@@ -141,6 +141,19 @@ int main(int argc,char **argv) {
     CHECK(!all.contains(I18n::text(29046)));
     CHECK(!IaMemsNa::supplementaryHistory(series,true).join(QLatin1Char('\n')).contains(I18n::text(29057)));
     CHECK(IaMemsNa::historyRequested(QStringLiteral("historique lambda MEMS 1.9")));
+    // Unlisted received numeric values must not disappear behind the label
+    // catalogue, and raw series must retain their own statistics.
+    CHECK(IaMemsNa::structuredExtraField(QStringLiteral("short_term_trim_pct"),QVariant(0.0),100));
+    CHECK(IaMemsNa::structuredExtraField(QStringLiteral("pn_active"),QVariant(0),100));
+    CHECK(IaMemsNa::structuredExtraField(QStringLiteral("lambda_fault_active"),QVariant(1),100));
+    CHECK(!IaMemsNa::structuredExtraField(QStringLiteral("pn_active"),QVariant(0),0));
+    CHECK(!IaMemsNa::structuredExtraField(QStringLiteral("_received_at"),QVariant(1),100));
+    CHECK(!IaMemsNa::structuredExtraField(QStringLiteral("_measurement_packets"),QVariant(1),100));
+    CHECK(IaMemsNa::structuredExtraField(QStringLiteral("frame80_raw"),QVariant(QStringLiteral("80 FF")),100));
+    CHECK(!IaMemsNa::structuredExtraField(QStringLiteral("numeric"),QVariant(std::numeric_limits<double>::quiet_NaN()),100));
+    CHECK(IaMemsNa::structuredHistorySuffix(series,QStringLiteral("tps_ref4_tps_raw"),0)==QStringLiteral(" | min 8192 / max 8192 (n=1)"));
+    CHECK(IaMemsNa::structuredHistorySuffix(series,QStringLiteral("tps_ref4_tps"),2)==QStringLiteral(" | min 31.75 / max 31.75 (n=1)"));
+    CHECK(IaMemsNa::structuredHistorySuffix(series,QStringLiteral("missing"),0).isEmpty());
     // Valid extended frame of a known identity: preserve raw values and
     // independent channels without claiming the exact NA layout is verified.
     auto extendedShape=na;

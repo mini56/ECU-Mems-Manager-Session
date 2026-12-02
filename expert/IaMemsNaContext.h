@@ -5,6 +5,7 @@
 #include "../mems16na_received.h"
 #include "../mems16na_analysis.h"
 #include "../mems219_units.h"
+#include "../mems_structured_sample.h"
 #include "../rosco.h"
 #include "ExpertTypes.h"
 #include "IaResponseLogic.h"
@@ -195,6 +196,30 @@ inline QStringList supplementaryHistory(const QList<ExpertObservation> &history,
         append(key,Mems16Na::Analysis::channelLabel(c),unit);
     }
     return lines;
+}
+// The labels catalogue is not an eligibility list. Keep the existing raw
+// response route, and also expose any other actually received numeric field
+// with its original key when no dedicated label exists. Metadata is excluded.
+inline bool structuredExtraField(const QString &key,const QVariant &value,qint64 received)
+{
+    if(key.startsWith(QLatin1Char('_')))return false;
+    if(key.endsWith(QStringLiteral("_raw"),Qt::CaseInsensitive))return true;
+    if(received<=0||!MemsStructuredSample::plotColumn(key.toStdString()))return false;
+    bool ok=false;const double number=value.toDouble(&ok);
+    return ok&&std::isfinite(number);
+}
+inline QString structuredHistorySuffix(const QList<ExpertObservation> &history,const QString &key,int decimals)
+{
+    double lo=0,hi=0;int n=0;
+    for(const auto &sample:history){
+        if(!sample.values.contains(key))continue;
+        const double x=sample.values.value(key);
+        if(!std::isfinite(x))continue;
+        if(!n)lo=hi=x;else {lo=qMin(lo,x);hi=qMax(hi,x);}++n;
+    }
+    if(!n)return QString();
+    const auto format=[&](double value){return decimals<0?QString::number(value,'g',15):QString::number(value,'f',decimals);};
+    return QStringLiteral(" | min %1 / max %2 (n=%3)").arg(format(lo),format(hi)).arg(n);
 }
 inline bool historyRequested(const QString &question)
 {

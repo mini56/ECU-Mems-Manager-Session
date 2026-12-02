@@ -799,7 +799,7 @@ QString IaMemsService::structuredAnswer(const QString &question) const
     for(const auto &field:fields)
         if(IaResponseLogic::structuredFieldMentioned(question,QString::fromLatin1(field.key),fieldLabel(field)))named=true;
     for(auto it=m_structuredValues.cbegin();it!=m_structuredValues.cend();++it)
-        if(!it.key().startsWith(QLatin1Char('_'))&&it.key().endsWith(QStringLiteral("_raw"),Qt::CaseInsensitive)&&
+        if(IaMemsNa::structuredExtraField(it.key(),it.value(),MemsStructuredSample::receivedAt(m_structuredValues,it.key()))&&
            IaResponseLogic::structuredFieldMentioned(question,it.key(),QString()))named=true;
     if(!named&&!history&&!general&&!dtcRequest&&intent==IaResponseLogic::Intent::None)return QString();
     const bool targeted=named&&!history&&intent==IaResponseLogic::Intent::None;
@@ -816,13 +816,7 @@ QString IaMemsService::structuredAnswer(const QString &question) const
         const QString fieldStamp=ms>0?QDateTime::fromMSecsSinceEpoch(ms).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss")):I18n::text(29048);
         line+=QStringLiteral(" — ")+IaResponseLogic::availabilityPrefix(current,fieldStamp);
         if(current)line+=QStringLiteral(" — ")+fieldStamp;
-        if(history){
-            double lo=0,hi=0;int n=0;
-            for(const auto &sample:m_structuredHistory)if(sample.values.contains(key)){
-                const double x=sample.values.value(key);if(!n)lo=hi=x;else {lo=qMin(lo,x);hi=qMax(hi,x);}++n;
-            }
-            if(n)line+=QStringLiteral(" | min %1 / max %2 (n=%3)").arg(lo,0,'f',field.decimals).arg(hi,0,'f',field.decimals).arg(n);
-        }
+        if(history)line+=IaMemsNa::structuredHistorySuffix(m_structuredHistory,key,field.decimals);
         lines<<line;
     };
     using Intent=IaResponseLogic::Intent;
@@ -833,15 +827,17 @@ QString IaMemsService::structuredAnswer(const QString &question) const
     }
     {
         for(auto it=m_structuredValues.cbegin();it!=m_structuredValues.cend();++it){
-            if(it.key().startsWith(QLatin1Char('_'))||!it.key().endsWith(QStringLiteral("_raw"),Qt::CaseInsensitive))continue;
+            if(!IaMemsNa::structuredExtraField(it.key(),it.value(),MemsStructuredSample::receivedAt(m_structuredValues,it.key())))continue;
             if(!IaResponseLogic::structuredFieldMentioned(question,it.key(),QString())&&
                (targeted||!IaResponseLogic::structuredFieldSelected(intent,it.key(),history)))continue;
             bool listed=false;for(const auto &field:fields)if(it.key()==QString::fromLatin1(field.key)){listed=true;break;}
             if(listed)continue;
             const qint64 ms=MemsStructuredSample::receivedAt(m_structuredValues,it.key());
             const QString fieldStamp=ms>0?QDateTime::fromMSecsSinceEpoch(ms).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss")):I18n::text(29048);
-            lines<<it.key()+QStringLiteral(" : ")+it.value().toString()+QStringLiteral(" — ")+
+            QString line=it.key()+QStringLiteral(" : ")+it.value().toString()+QStringLiteral(" — ")+
                 IaResponseLogic::availabilityPrefix(m_connected&&!m_injectionActive&&MemsStructuredSample::fresh(ms,now),fieldStamp);
+            if(history)line+=IaMemsNa::structuredHistorySuffix(m_structuredHistory,it.key(),-1);
+            lines<<line;
         }
     }
     if(intent==Intent::Diagnostic&&!m_structuredReport.isEmpty()){
