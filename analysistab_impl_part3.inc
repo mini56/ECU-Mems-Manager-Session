@@ -210,7 +210,11 @@ void AnalysisTab::restoreOrdinaryLiveHistory(const QString &schema)
 {
     m_ordinaryLiveSchema=schema;
     const auto it=m_ordinaryLiveHistories.constFind(schema);
-    if(it==m_ordinaryLiveHistories.cend()||it->rawNames!=m_rawColumnNames)return;
+    if(it==m_ordinaryLiveHistories.cend()||it->rawNames.size()!=m_rawColumnNames.size())return;
+    // Compare the exact schema element by element: Qt 5.15's QList equality
+    // uses stdext::make_checked_array_iterator, removed by the current MSVC.
+    for(int i=0;i<m_rawColumnNames.size();++i)
+        if(it->rawNames.at(i)!=m_rawColumnNames.at(i))return;
     m_time=it->time;m_columns=it->columns;m_originalTimeTexts=it->timeTexts;
     m_originalColumnTexts=it->columnTexts;m_structuredReceivedAt=it->receipts;
     m_liveClock=it->clock;
