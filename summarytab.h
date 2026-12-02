@@ -33,7 +33,8 @@ public:
     void clearNaPresentation();
     void showNaDocumentation(bool retainPresentation=false);
     void update2JData(const QVariantMap &values,
-                      const QString &family = QStringLiteral("MEMS 2J"));
+                      const QString &family = QStringLiteral("MEMS 2J"),bool confirmedFaults=false);
+    void setOrdinaryFaultText(unsigned groups,bool aggregate);
     void applyVisualTheme(bool dark);
 
 protected:
@@ -41,6 +42,7 @@ protected:
 
 private:
     int addRow(const QString &label);
+    void setFaultTextRows(const QVector<int> &rows);
     void setValue(int row, const QString &rawText, const QString &interpretedText);
     void setTooltip(int row, const QString &text);
 

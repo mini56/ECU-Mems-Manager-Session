@@ -1,5 +1,6 @@
 #include "rawpage.h"
 #include "applicationvisualstyle.h"
+#include "faulttextpresentation.h"
 #include <QApplication>
 #include <QFont>
 #include <QFontMetrics>
@@ -13,21 +14,47 @@
 
 // The raw 7D/80 page owns its text colours in both themes. The grid
 // layout and typography do not change when the theme is switched.
+static void applyRawLabelColor(QLabel *label,bool dark)
+{
+    const QString name=label->objectName();
+    const bool header=name.startsWith(QStringLiteral("header_")) ||
+                      name.startsWith(QStringLiteral("Aheader_"));
+    const QString color=header?QStringLiteral("#ff9828"):
+        label->property("ecuConfirmedFaultText").toBool()?FaultTextPresentation::orange(dark).name():
+        dark?QStringLiteral("#ffffff"):QStringLiteral("#202936");
+    const QString style=QStringLiteral("color:%1;background:transparent;border:0;font-weight:%2;")
+        .arg(color).arg(header?700:400);
+    if(label->styleSheet()!=style)label->setStyleSheet(style);
+}
+
 void applyRawDataVisualTheme(QWidget *page,bool dark)
 {
-    if(!page) return;
-    for(const char *id:{"raw_1","raw_2"}) {
-        QWidget *block=page->findChild<QWidget*>(QString::fromLatin1(id));
-        if(!block) continue;
-        for(QLabel *label:block->findChildren<QLabel*>()) {
-            const QString name=label->objectName();
-            const bool header=name.startsWith(QStringLiteral("header_")) ||
-                              name.startsWith(QStringLiteral("Aheader_"));
-            label->setStyleSheet(header
-                ?QStringLiteral("color:#ff9828;background:transparent;border:0;font-weight:700;")
-                :(dark
-                    ?QStringLiteral("color:#ffffff;background:transparent;border:0;font-weight:400;")
-                    :QStringLiteral("color:#202936;background:transparent;border:0;font-weight:400;")));
+    if(!page)return;
+    for(const char *id:{"raw_1","raw_2"})
+        if(auto *block=page->findChild<QWidget*>(QString::fromLatin1(id)))
+            for(auto *label:block->findChildren<QLabel*>())applyRawLabelColor(label,dark);
+}
+
+void setRawFaultText(QWidget *page,const QStringList &rawIds)
+{
+    if(!page)return;
+    const bool dark=FaultTextPresentation::darkTheme();
+    for(const char *id:{"raw_1","raw_2"}){
+        auto *block=page->findChild<QWidget*>(QString::fromLatin1(id));
+        auto *grid=block?qobject_cast<QGridLayout*>(block->layout()):nullptr;
+        if(!grid)continue;
+        for(int row=1;row<grid->rowCount();++row){
+            auto *rawItem=grid->itemAtPosition(row,2);
+            auto *raw=rawItem?qobject_cast<QLabel*>(rawItem->widget()):nullptr;
+            const bool fault=raw&&rawIds.contains(raw->objectName());
+            for(int col=1;col<4;++col){
+                auto *cell=grid->itemAtPosition(row,col);
+                auto *label=cell?qobject_cast<QLabel*>(cell->widget()):nullptr;
+                if(label&&label->property("ecuConfirmedFaultText").toBool()!=fault){
+                    label->setProperty("ecuConfirmedFaultText",fault);
+                    applyRawLabelColor(label,dark);
+                }
+            }
         }
     }
 }

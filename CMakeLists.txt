@@ -110,6 +110,19 @@ set(SOURCES
     settingspage.cpp settingspage.h
     singleinstance.cpp singleinstance.h nativewindowstyle.cpp nativewindowstyle.h)
 add_executable(${PNAME} ${SOURCES})
+# The program's six keyed catalogues travel with its EXE. An older installation
+# can still supply additional external entries, but cannot replace current UI keys.
+file(GLOB_RECURSE SESSION_I18N_FILES CONFIGURE_DEPENDS
+    RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}/translations"
+    "${CMAKE_CURRENT_SOURCE_DIR}/translations/*.json")
+set(SESSION_I18N_QRC "${CMAKE_CURRENT_BINARY_DIR}/session-i18n.qrc")
+file(WRITE "${SESSION_I18N_QRC}" "<RCC>\n<qresource prefix=\"/session-translations\">\n")
+foreach(CATALOG IN LISTS SESSION_I18N_FILES)
+    file(APPEND "${SESSION_I18N_QRC}"
+        "<file alias=\"${CATALOG}\">${CMAKE_CURRENT_SOURCE_DIR}/translations/${CATALOG}</file>\n")
+endforeach()
+file(APPEND "${SESSION_I18N_QRC}" "</qresource>\n</RCC>\n")
+target_sources(${PNAME} PRIVATE "${SESSION_I18N_QRC}")
 if(MEMS_USE_BUNDLED_LIBROSCO_X64)
     # The K-Line specific entrypoints exist only in the source-built x64 DLL.
     target_compile_definitions(${PNAME} PRIVATE MEMS_NATIVE_KLINE_19=1)

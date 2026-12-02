@@ -28,6 +28,9 @@
 #include "memscorrection_presentation.h"
 #include "mems220_presentation.h"
 #include "memsextendeddtc_presentation.h"
+#include "faulttextpresentation.h"
+#include <QTextEdit>
+#include <QTextCursor>
 #define tr I18n::text
 
 namespace {
@@ -221,6 +224,7 @@ void DiagnosticPanel::endNaSession()
     m_status->setText(I18n::text(6803));
     m_score->setText(I18n::text(6804));
     m_report->clear();
+    m_report->setExtraSelections({});
     refreshExportButton();
 }
 
@@ -247,9 +251,61 @@ void DiagnosticPanel::addCheck(const QString &name, const QString &value,
     m_checks->setItem(row, 1, new QTableWidgetItem(value));
     m_checks->setItem(row, 2, new QTableWidgetItem(state));
     m_checks->setItem(row, 3, new QTableWidgetItem(advice));
+    // Use the existing diagnostic result, in the selected language. Neither
+    // warning, informational, unavailable nor undecoded states are errors.
+    const bool fault=state==I18n::text(6802)||state==I18n::text(6815)||
+        state==I18n::text(29051)||state==I18n::text(6853)||state==I18n::text(2982211);
     for (int col=0; col<4; ++col)
-      if (QTableWidgetItem *item=m_checks->item(row,col))
+      if (QTableWidgetItem *item=m_checks->item(row,col)){
         item->setData(Qt::ForegroundRole, QColor(QStringLiteral("#ffffff")));
+        item->setData(FaultTextPresentation::FaultRole,fault);
+      }
+}
+
+void DiagnosticPanel::refreshFaultTextColors()
+{
+    const bool dark=FaultTextPresentation::darkTheme();
+    const QString style=m_checks->styleSheet();
+    // Keep the last existing item colour in the local theme; otherwise
+    // use exactly the original application item colour for that theme.
+    const int white=style.lastIndexOf(QStringLiteral("QTableWidget::item{color:#ffffff;}"));
+    const int light=style.lastIndexOf(QStringLiteral("QTableWidget::item{color:#202936;}"));
+    const QColor normal(white>light?"#ffffff":light>=0?"#202936":dark?"#e6e8ee":"#1f2430");
+    FaultTextPresentation::applyTableColors(m_checks,normal);
+
+    // Every report row is generated from the same four table fields. Apply
+    // only a foreground selection, without changing its text or the export.
+    QList<QTextEdit::ExtraSelection> selections;
+    const QString report=m_report->toPlainText();
+    int from=0;
+    auto color=[&](int start,int length){
+        if(start<0||length<=0)return;
+        QTextEdit::ExtraSelection selection;
+        selection.cursor=QTextCursor(m_report->document());
+        selection.cursor.setPosition(start);
+        selection.cursor.setPosition(start+length,QTextCursor::KeepAnchor);
+        selection.format.setForeground(FaultTextPresentation::orange(dark));
+        selections.append(selection);
+    };
+    for(int row=0;row<m_checks->rowCount();++row){
+        QStringList fields;
+        for(int col=0;col<4;++col)if(auto *item=m_checks->item(row,col))fields<<item->text();
+        const QString line=fields.join(QStringLiteral(" | "));
+        const int start=report.indexOf(line,from);
+        if(start<0)continue;
+        if(m_checks->item(row,2)->data(FaultTextPresentation::FaultRole).toBool())color(start,line.size());
+        from=start+line.size();
+    }
+    if(m_showing2J&&m_checks->rowCount()>0&&
+       (m_structuredEcuName.endsWith(QStringLiteral("80/7D"))||
+        MemsStructuredSample::currentFaultRead(m_mems2jValues,QDateTime::currentMSecsSinceEpoch()))){
+        for(const QString &fault:m_mems2jFaults){
+            const int start=report.indexOf(fault,from);
+            if(start<0)continue;
+            color(start,fault.size());from=start+fault.size();
+        }
+    }
+    m_report->setExtraSelections(selections);
 }
 
 void DiagnosticPanel::rebuild(const mems_data &d)
@@ -515,6 +571,7 @@ void DiagnosticPanel::rebuild(const mems_data &d)
     m_status->setText(I18n::text(6875) /* EN: Last analysis : %1  |  score interne=%2 */
                       .arg(QDateTime::currentDateTime().toString("dd/MM/yyyy hh:mm:ss")).arg(total));
     m_report->setPlainText(buildReport());
+    refreshFaultTextColors();
 }
 
 QString DiagnosticPanel::buildReport() const
@@ -687,6 +744,7 @@ void DiagnosticPanel::rebuildStructured()
                  I18n::text(29048),I18n::text(2982213));
         addPassiveChecks();addSensorObservations();
         m_report->setPlainText(buildReport());
+        refreshFaultTextColors();
         return;
     }
     const bool currentFaultRead=MemsStructuredSample::currentFaultRead(values,now);
@@ -733,6 +791,7 @@ void DiagnosticPanel::rebuildStructured()
                  family==QStringLiteral("MEMS 3")?I18n::text(2974302):I18n::text(2982226),
                  I18n::text(2982227),I18n::text(2982228));
     m_report->setPlainText(buildReport());
+    refreshFaultTextColors();
 }
 
 void DiagnosticPanel::restoreNaChecksStyle()
@@ -877,6 +936,7 @@ void DiagnosticPanel::rebuildNa(const mems_data &d)
     m_score->setText(I18n::text(6874).arg(level).arg(issues).arg(warnings));
     m_status->setText(I18n::text(6875).arg(QDateTime::currentDateTime().toString(QStringLiteral("dd/MM/yyyy hh:mm:ss"))).arg(2*issues+warnings));
     m_report->setPlainText(buildNaReport());
+    refreshFaultTextColors();
 }
 
 void DiagnosticPanel::resetCoolantTest()
@@ -899,6 +959,7 @@ void DiagnosticPanel::invalidateCoolantTest(bool /*connectionLost*/)
         m_checks->setRowCount(0);
         m_status->setText(stale);
         m_score->setText(I18n::text(6804));
+        m_report->setExtraSelections({});
     }
     refreshExportButton();
 }

@@ -29,6 +29,7 @@ public:
                       const QString &family = QStringLiteral("MEMS 2J"),
                       const Mems16Na::SessionEvidence *ordinaryEvidence = nullptr);
     void setEcuId(const QByteArray &id);
+    void refreshFaultTextColors();
     // The IA consumes the same report, not a competing set of diagnostic rules.
     QString naDiagnosticReport() const { return m_coolantFresh.isValid()&&m_coolantFresh.elapsed()<=3000&&m_naEvidence.identifiedProfile()?buildNaReport():QString(); }
     QString structuredDiagnosticReport() const { return m_showing2J&&diagnosticFresh()?buildReport():QString(); }

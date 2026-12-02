@@ -14,6 +14,7 @@ class I18n : public QObject
     Q_OBJECT
 public:
     static bool load(const QString &languageCode);
+    static bool verifyEmbeddedCatalogues();
     static QString text(const char *source);
     static QString text(const QString &source);
     static QString text(int key);

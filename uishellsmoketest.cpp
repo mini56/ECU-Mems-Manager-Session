@@ -12,6 +12,13 @@
 #include "tooltipbubblemanager.h"
 #include "expert/IaMemsService.h"
 #include "diagnosticpanel.h"
+#include "faulttextpresentation.h"
+#include "rawpage.h"
+#include <QTextEdit>
+#include <QTextCursor>
+#include <QPainter>
+#include <QAbstractItemDelegate>
+#include <QStyleOptionViewItem>
 #include "mems_raw_decode.h"
 #include "mems16na_received.h"
 #include "mems16na_presentation.h"
@@ -87,6 +94,94 @@ QWidget *actualPage(QWidget *tab)
     return tab;
 }
 
+
+bool verifyDiagnosticFaultText(MainWindow &window)
+{
+    const bool oldDark=qApp->property("ecuDarkTheme").toBool();
+    bool ok=true;
+    DiagnosticPanel panel(&window);
+    auto *table=panel.findChild<QTableWidget*>();
+    auto *report=panel.findChild<QPlainTextEdit*>();
+    if(!table||!report)return false;
+    for(bool dark:{true,false}){
+        qApp->setProperty("ecuDarkTheme",dark);
+        applyApplicationVisualStyle(&window);
+        mems_data sample{};sample.battery_voltage=125;sample.coolant_temp=75;sample.dtc1=128;
+        panel.updateData(&sample);
+        int row=-1;
+        for(int i=0;i<table->rowCount();++i)
+            if(table->item(i,0)&&table->item(i,0)->text()==QStringLiteral("DTC 1")){row=i;break;}
+        if(row<0){ok=false;continue;}
+        auto *item=table->item(row,2);
+        const auto font=item->font();const auto text=item->text();const auto tip=item->toolTip();
+        const auto plain=report->toPlainText();
+        panel.refreshFaultTextColors();
+        const QColor orange=FaultTextPresentation::orange(dark);
+        ok=ok&&item->data(FaultTextPresentation::FaultRole).toBool()&&item->foreground().color()==orange
+            &&font==item->font()&&text==item->text()&&tip==item->toolTip()&&plain==report->toPlainText();
+        bool coloredReport=false;
+        for(const auto &selection:report->extraSelections())
+            if(selection.cursor.selectedText().startsWith(QStringLiteral("DTC 1 |"))&&
+               selection.format.foreground().color()==orange)coloredReport=true;
+        ok=ok&&coloredReport;
+        // Render the actual Qt delegate, not merely the stored foreground role.
+        QImage image(340,48,QImage::Format_ARGB32_Premultiplied);
+        image.fill(Qt::transparent);
+        QStyleOptionViewItem option;option.initFrom(table);
+        option.rect=image.rect();option.widget=table;option.font=table->font();
+        option.state=QStyle::State_Enabled|QStyle::State_Active;
+        QPainter painter(&image);
+        const auto index=table->model()->index(row,2);
+        table->itemDelegate()->paint(&painter,option,index);
+        painter.end();
+        int orangePixels=0;
+        for(int y=0;y<image.height();++y)for(int x=0;x<image.width();++x){
+            const QColor pixel=image.pixelColor(x,y);
+            if(qAbs(pixel.red()-orange.red())<18&&qAbs(pixel.green()-orange.green())<18&&
+               qAbs(pixel.blue()-orange.blue())<18&&pixel.alpha()>200)++orangePixels;
+        }
+        ok=ok&&orangePixels>0;
+        sample.dtc1=0;panel.updateData(&sample);
+        for(int i=0;i<table->rowCount();++i)if(table->item(i,0)->text()==QStringLiteral("DTC 1"))
+            ok=ok&&!table->item(i,2)->data(FaultTextPresentation::FaultRole).toBool()
+                 &&table->item(i,2)->foreground().color()!=orange;
+
+        // Both existing data pages use the same presentation-only flag.
+        auto *summary=window.findChild<SummaryTab*>();
+        auto *raw=window.findChild<QWidget*>(QStringLiteral("raw"));
+        auto *received=raw?raw->findChild<QLabel*>(QStringLiteral("m_80_0E")):nullptr;
+        auto *result=raw?raw->findChild<QLabel*>(QStringLiteral("r_80_0E")):nullptr;
+        if(!summary||!received||!result){ok=false;continue;}
+        summary->showNaDocumentation();
+        summary->setOrdinaryFaultText(2u,true);
+        int highlighted=0;
+        for(auto *t:summary->findChildren<QTableWidget*>())
+            for(int i=0;i<t->rowCount();++i)for(int col=0;col<t->columnCount();++col)
+                if(auto *v=t->item(i,col))
+                    if(v->data(FaultTextPresentation::FaultRole).toBool()){
+                        ++highlighted;ok=ok&&col!=1&&v->foreground().color()==orange;
+                    }
+        ok=ok&&highlighted==6;
+        summary->setOrdinaryFaultText(0,false);
+        for(auto *t:summary->findChildren<QTableWidget*>())
+            for(int i=0;i<t->rowCount();++i)for(int col=0;col<t->columnCount();++col)
+                if(auto *v=t->item(i,col))ok=ok&&!v->data(FaultTextPresentation::FaultRole).toBool();
+        const QString original=result->styleSheet(),rawText=result->text(),rawTip=result->toolTip();
+        const QFont rawFont=result->font();
+        setRawFaultText(raw,{QStringLiteral("m_80_0E")});
+        ok=ok&&received->property("ecuConfirmedFaultText").toBool()&&
+            result->property("ecuConfirmedFaultText").toBool()&&
+            result->styleSheet().contains(QStringLiteral("color:")+orange.name()+QLatin1Char(';'))&&
+            result->text()==rawText&&result->toolTip()==rawTip&&result->font()==rawFont;
+        setRawFaultText(raw,{});
+        ok=ok&&!result->property("ecuConfirmedFaultText").toBool()&&result->styleSheet()==original;
+    }
+    panel.endNaSession();
+    qApp->setProperty("ecuDarkTheme",oldDark);
+    applyApplicationVisualStyle(&window);
+    logSmoke(ok?QStringLiteral("DIAGNOSTIC_FAULT_TEXT_COLOR_PASS"):QStringLiteral("DIAGNOSTIC_FAULT_TEXT_COLOR_FAIL"));
+    return ok;
+}
 
 bool verifySettingsLayout(MainWindow &window)
 {
@@ -2319,7 +2414,8 @@ int runUiShellSmokeTest(QApplication &app)
         const bool startupMenu=settingsOnly||uiShellNavigationReady(&window,true);
         if(!startupMenu)logSmoke(QStringLiteral("FAIL first rendered startup navigation"));
         const bool instrumentsOnly=app.arguments().contains(QStringLiteral("--session224-instruments"));
-        const bool ok=(settingsOnly?verifySettingsLayout(window):(instrumentsOnly?verifyInstrumentLayout224(window):verifyUi(window)))&&startupMenu;
+        const bool layoutOk=(settingsOnly?verifySettingsLayout(window):(instrumentsOnly?verifyInstrumentLayout224(window):verifyUi(window)))&&startupMenu;
+        const bool ok=layoutOk&&(settingsOnly||!instrumentsOnly||verifyDiagnosticFaultText(window));
         logSmoke(ok?QStringLiteral("Checks PASS"):QStringLiteral("Checks FAIL"));
         window.close();
         logSmoke(QStringLiteral("After close"));

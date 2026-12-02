@@ -56,31 +56,70 @@ bool I18n::load(const QString &languageCode)
         }
     };
 
-    // Compatibility fallback: load the historical flat catalog first.
-    // A language subfolder, when present, is then loaded on top and becomes
-    // authoritative. This allows a safe incremental migration without losing
-    // any existing keyed translations.
-    loadJson(base + self->m_language + ".json");
-    QDir rootDir(base);
-    const QStringList rootModules = rootDir.entryList(
-        QStringList() << (self->m_language + "_*.json"), QDir::Files, QDir::Name);
-    for (const QString &fileName : rootModules)
-        loadJson(rootDir.filePath(fileName));
-
-    const QString languagePath = base + self->m_language + "/";
-    QDir languageDir(languagePath);
-    if (languageDir.exists()) {
-        loadJson(languagePath + self->m_language + ".json");
-        const QStringList modularFiles = languageDir.entryList(
+    // Retain the legacy external catalogues, including additional external
+    // keys. The catalogue embedded at compilation is authoritative for the
+    // keys it ships, so replacing just the EXE cannot leave stale UI strings.
+    const auto loadCatalogues = [&](const QString &directory) {
+        loadJson(directory + self->m_language + ".json");
+        QDir rootDir(directory);
+        const QStringList rootModules = rootDir.entryList(
             QStringList() << (self->m_language + "_*.json"), QDir::Files, QDir::Name);
-        for (const QString &fileName : modularFiles)
-            loadJson(languageDir.filePath(fileName));
-    }
+        for (const QString &fileName : rootModules)
+            loadJson(rootDir.filePath(fileName));
+        const QString languagePath = directory + self->m_language + "/";
+        QDir languageDir(languagePath);
+        if (languageDir.exists()) {
+            loadJson(languagePath + self->m_language + ".json");
+            const QStringList modularFiles = languageDir.entryList(
+                QStringList() << (self->m_language + "_*.json"), QDir::Files, QDir::Name);
+            for (const QString &fileName : modularFiles)
+                loadJson(languageDir.filePath(fileName));
+        }
+    };
+    loadCatalogues(base);
+    loadCatalogues(QStringLiteral(":/session-translations/"));
 
     const QString tsFile = base + "ECUMemsManager_" + self->m_language + ".ts";
     const bool legacyLoaded = self->loadDictionary(tsFile);
 
     return !self->m_keyDictionary.isEmpty() || legacyLoaded;
+}
+
+bool I18n::verifyEmbeddedCatalogues()
+{
+    const QStringList languages={QStringLiteral("fr"),QStringLiteral("en"),QStringLiteral("de"),
+        QStringLiteral("es"),QStringLiteral("it"),QStringLiteral("pt")};
+    for(const QString &lang:languages){
+        const QDir folder(QStringLiteral(":/session-translations/")+lang);
+        QStringList names{lang+QStringLiteral(".json")};
+        names+=folder.entryList(QStringList{lang+QStringLiteral("_*.json")},QDir::Files,QDir::Name);
+        if(names.size()<2||!load(lang))return false;
+        QHash<int,QString> expected;
+        for(const QString &name:names){
+            QFile file(folder.filePath(name));
+            if(!file.open(QIODevice::ReadOnly))return false;
+            const auto doc=QJsonDocument::fromJson(file.readAll());
+            if(!doc.isObject())return false;
+            const auto obj=doc.object();
+            for(auto it=obj.constBegin();it!=obj.constEnd();++it){
+                bool ok=false;const int key=it.key().toInt(&ok);
+                if(ok&&it.value().isString())expected.insert(key,it.value().toString());
+            }
+        }
+        if(expected.isEmpty())return false;
+        for(auto it=expected.cbegin();it!=expected.cend();++it)
+            if(!it.value().isEmpty()&&text(it.key())!=it.value())return false;
+        // Exact dialog and Qt button keys reported by the installed 329.
+        for(int key=2982000;key<=2982033;++key)
+            if(expected.value(key).trimmed().isEmpty()||text(key)==QStringLiteral("[%1]").arg(key))return false;
+        for(int key:{2981000,2982100,2982200,2982300,2982400,2982500})
+            if(expected.value(key).trimmed().isEmpty()||text(key)==QStringLiteral("[%1]").arg(key))return false;
+        // Check the actual Qt translation route of the OK/Yes/No buttons.
+        if(QCoreApplication::translate("QPlatformTheme","OK")!=text(2982033)||
+           QCoreApplication::translate("QMessageBox","Yes")!=text(2982002)||
+           QCoreApplication::translate("QDialogButtonBox","No")!=text(2982003))return false;
+    }
+    return true;
 }
 
 bool I18n::loadDictionary(const QString &fileName)

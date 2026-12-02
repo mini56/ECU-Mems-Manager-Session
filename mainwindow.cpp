@@ -47,6 +47,7 @@
 #include "mems220_presentation.h"
 #include "ecupages.h"
 #include "summarytab.h"
+#include "rawpage.h"
 #include <qapplication.h>
 #include <QLCDNumber>
 #include <QDir>
@@ -1272,6 +1273,23 @@ static void completeRawCalculatedRows(QGridLayout *grid,QHash<QLabel*,QLabel*> &
   }
 }
 
+// Colour the already decoded fault groups on the two data pages only.
+static void updateOrdinaryFaultText(QWidget *rawPage,SummaryTab *summary,
+                                   const Mems16Na::SessionEvidence &evidence,const mems_data *received)
+{
+  const char *names[]={"m_80_0D","m_80_0E","m_7D_05","m_7D_0E","m_7D_11","m_7D_16","m_7D_10"};
+  unsigned groups=0;bool aggregate=false;
+  QStringList ids;
+  for(unsigned i=0;i<7;++i){
+    const auto d=Mems16Na::receivedDtc(evidence,static_cast<Mems16Na::Group>(i),received);
+    if(!d.faultBits)continue;
+    groups|=1u<<i;ids.append(QString::fromLatin1(names[i]));
+    if((i==0&&(d.faultBits&3))||(i==1&&(d.faultBits&0x82)))aggregate=true;
+  }
+  setRawFaultText(rawPage,ids);
+  if(summary)summary->setOrdinaryFaultText(groups,aggregate);
+}
+
 // Apply the same passive decode to complete and short frames, without
 // changing table geometry, descriptions or received bytes. Only real fields
 // are considered. The optional constant metadata never authorizes decoding.
@@ -1549,6 +1567,8 @@ void MainWindow::onDataReady()
     const QVariantMap received=values.value(QStringLiteral("_received")).toMap();
     int index=0;
     int gridIndex=0;
+    QStringList faultTextIds;
+    const bool confirmedFaults=MemsStructuredSample::currentFaultRead(values,now)&&!faults.isEmpty();
     for(QGridLayout *grid:{m_ui->HF_table,m_ui->HF_table_2}){
       completeRawCalculatedRows(grid,m_naExtraValues,true);
       auto cell=[&](int row,int column)->QLabel*{
@@ -1568,6 +1588,7 @@ void MainWindow::onDataReady()
         }
         const auto &f=fields.rows[index++];
         const QString key=QString::fromLatin1(f.key);
+        if(key==QStringLiteral("faults_raw")&&confirmedFaults&&values.contains(key))faultTextIds.append(raw->objectName());
         const bool rawOnly=key.endsWith(QStringLiteral("_raw"),Qt::CaseInsensitive);
         const bool state=QString::fromLatin1(f.unit)==QStringLiteral("0/1");
         const QString unit=key==QStringLiteral("idle_steps")?I18n::text(29065):
@@ -1597,7 +1618,8 @@ void MainWindow::onDataReady()
     m_ui->raw->setProperty("sessionRawHasLayout",true);
     updateGaugeTestAvailability(this,true,nullptr);
     updateAdditionalErrors(this,true,nullptr);
-    m_summaryTab->update2JData(values,family);
+    setRawFaultText(m_ui->raw,faultTextIds);
+    m_summaryTab->update2JData(values,family,confirmedFaults);
     if (m_diagnosticPanel) m_diagnosticPanel->update2JData(values,faults,family);
     IaMemsService::instance()->setStructuredDiagnostic(family,values,
         m_diagnosticPanel?m_diagnosticPanel->structuredDiagnosticReport():QString());
@@ -1824,6 +1846,7 @@ void MainWindow::onDataReady()
     applyOrdinaryCalculatedRows(m_ui->HF_table,m_ui->HF_table_2,naEvidence,nullptr);
     m_summaryTab->updatePartialOrdinaryRows(ordinaryReceivedRows(m_ui->HF_table,m_ui->HF_table_2,
       {b.data(),b.size()},{a.data(),a.size()}));
+    updateOrdinaryFaultText(m_ui->raw,m_summaryTab,naEvidence,nullptr);
     m_ui->raw->setProperty("sessionRawHasLayout",true);
     if(!m_logger->logStructuredData(values,MemsPartial::logName(kline))){
       onStopLogging();
@@ -2457,6 +2480,7 @@ void MainWindow::onDataReady()
   m_summaryTab->updatePartialOrdinaryRows(ordinaryReceivedRows(m_ui->HF_table,m_ui->HF_table_2,
     raw7d.empty()?Mems217::frame7d(naEvidence):Mems16Na::Frame{raw7d.data(),raw7d.size()},
     raw80.empty()?Mems217::frame80(naEvidence):Mems16Na::Frame{raw80.data(),raw80.size()}),false);
+  updateOrdinaryFaultText(m_ui->raw,m_summaryTab,naEvidence,data);
   m_ui->raw->setProperty("sessionRawHasLayout",true);
   if(!m_logger->logData(data,naEvidence)) {
     onStopLogging();
@@ -2763,6 +2787,7 @@ void MainWindow::onDisconnect()
     it.key()->setProperty("sessionRawStaticHelp",it.value().value(1));
   }
   m_ui->raw->setProperty("sessionRawOfflineSnapshot",!rawSnapshot.isEmpty());
+  setRawFaultText(m_ui->raw,{});
   if(m_diagnosticPanel)m_diagnosticPanel->endNaSession();
   IaMemsService::instance()->clearNaDiagnostic();
   EcuCommunicationLog::finish();
@@ -2884,6 +2909,7 @@ void MainWindow::onReadError()
     it.key()->setProperty("sessionRawStaticHelp",it.value().value(1));
   }
   m_ui->raw->setProperty("sessionRawOfflineSnapshot",!rawSnapshot.isEmpty());
+  setRawFaultText(m_ui->raw,{});
   if(m_summaryTab)m_summaryTab->showNaDocumentation(true);
   setDefaultFaultLabels();
   if(m_diagnosticPanel)m_diagnosticPanel->invalidateCoolantTest();
@@ -3259,7 +3285,7 @@ void MainWindow::onFaultCodeClearComplete()
     QStringList faults;
     const QVariantMap values=m_mems->mems2jValues(&faults);
     if(m_diagnosticPanel)m_diagnosticPanel->update2JData(values,faults,family);
-    m_summaryTab->update2JData(values,family);
+    m_summaryTab->update2JData(values,family,!faults.isEmpty());
     IaMemsService::instance()->setStructuredDiagnostic(family,values,
         m_diagnosticPanel?m_diagnosticPanel->structuredDiagnosticReport():QString());
     m_previousStructuredFaults.clear();
@@ -3830,6 +3856,7 @@ void MainWindow::showNaPages(const Mems16Na::SessionEvidence &na,bool documentat
       }
     }
     for(QGridLayout *grid:{m_ui->HF_table,m_ui->HF_table_2})completeRawCalculatedRows(grid,m_naExtraValues,true);
+    setRawFaultText(m_ui->raw,{});
     return; // no diagnosis or change of settings while disconnected
   }
   // The existing Errors page has one label/LED per bit. Keep its geometry

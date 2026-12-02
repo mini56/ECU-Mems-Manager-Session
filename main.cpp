@@ -320,6 +320,11 @@ int main(int argc, char *argv[])
     QApplication::setAttribute(Qt::AA_EnableHighDpiScaling, true);
     QApplication::setAttribute(Qt::AA_UseHighDpiPixmaps, true);
     QApplication app(argc, argv);
+    // Isolated read-only test of the actual EXE, before any user settings or ECU access.
+    if(app.arguments().contains(QStringLiteral("--session-i18n-selftest"))){
+        I18n::install(&app);
+        return I18n::verifyEmbeddedCatalogues()?0:28;
+    }
     QElapsedTimer startupClock;
     startupClock.start();
     // Build-time only: isolated cache, no ECU, no user data and no UI.

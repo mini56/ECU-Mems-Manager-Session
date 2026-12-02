@@ -19,6 +19,7 @@
 #include "mems220_presentation.h"
 #include "memsextendeddtc_presentation.h"
 #include "mems_partial_state.h"
+#include "faulttextpresentation.h"
 #include "tooltipbubblemanager.h"
 #define tr I18n::text
 
@@ -251,6 +252,7 @@ void SummaryTab::applyVisualTheme(bool dark)
     QHeaderView *header=table->horizontalHeader();
     header->setStyleSheet(headerStyle);
     header->setFont(DataPageTypography::header(table->font()));
+    FaultTextPresentation::applyTableColors(table,QColor(dark?"#ffffff":"#202936"));
   }
 }
 
@@ -314,6 +316,29 @@ void SummaryTab::setValue(int globalRow, const QString &rawText, const QString &
     table->item(localRow, 2)->setText(Mems16Na::measurementCellText(rawText));
     table->item(localRow, 3)->setText(Mems16Na::measurementCellText(interpretedText));
   }
+}
+
+void SummaryTab::setFaultTextRows(const QVector<int> &rows)
+{
+  const QColor normal(FaultTextPresentation::darkTheme()?"#ffffff":"#202936");
+  for(int global=0;global<m_rowCount;++global){
+    auto *table=global/m_rowsPerTable==0?m_table0:global/m_rowsPerTable==1?m_table1:m_table2;
+    const int row=global%m_rowsPerTable;
+    for(int col=0;col<4;++col)if(auto *item=table->item(row,col))
+      if(item->data(FaultTextPresentation::FaultRole).toBool()!=(rows.contains(global)&&col!=1))
+        item->setData(FaultTextPresentation::FaultRole,rows.contains(global)&&col!=1);
+  }
+  for(auto *table:{m_table0,m_table1,m_table2})
+    FaultTextPresentation::applyTableColors(table,normal);
+}
+
+void SummaryTab::setOrdinaryFaultText(unsigned groups,bool aggregate)
+{
+  const int dtcRows[]={m_rowDtc0,m_rowDtc1,m_rowDtc2,m_rowDtc3,m_rowDtc4,m_rowDtc5,m_rowUk7};
+  QVector<int> rows;
+  for(unsigned i=0;i<7;++i)if(groups&(1u<<i))rows.append(dtcRows[i]);
+  if(aggregate)rows.append(m_rowFaultCodes);
+  setFaultTextRows(rows);
 }
 
 void SummaryTab::updateData(mems_data *data,const Mems16Na::SessionEvidence *na)
@@ -646,7 +671,7 @@ void SummaryTab::updatePartialOrdinaryRows(const QVariantMap &rows,bool partial)
   }
 }
 
-void SummaryTab::update2JData(const QVariantMap &values, const QString &family)
+void SummaryTab::update2JData(const QVariantMap &values, const QString &family,bool confirmedFaults)
 {
   clear13Analogue();
   clear220Presentation();
@@ -687,6 +712,7 @@ void SummaryTab::update2JData(const QVariantMap &values, const QString &family)
   const auto protocolFields=MemsStructuredDisplay::fields(is3);
   const Field *fields=partial?fieldsPartial:protocolFields.rows;
   const int count=partial?int(sizeof(fieldsPartial)/sizeof(fieldsPartial[0])):protocolFields.count;
+  QVector<int> faultTextRows;
   const bool refreshColumns=!m_showing2J ||
       m_table0->isRowHidden(9)!=(count<=9) ||
       m_table0->isRowHidden(12)!=(count<=12);
@@ -734,6 +760,7 @@ void SummaryTab::update2JData(const QVariantMap &values, const QString &family)
       const QString raw=values.value(key).toString();
       setValue(globalRow,raw,MemsStructuredSample::currentFaultRead(values,QDateTime::currentMSecsSinceEpoch())?I18n::text(29113):I18n::text(2974001));
       table->item(row,2)->setToolTip(raw);
+      if(confirmedFaults&&MemsStructuredSample::currentFaultRead(values,QDateTime::currentMSecsSinceEpoch()))faultTextRows.append(globalRow);
     }
     else if(rawOnly)
     {
@@ -753,6 +780,7 @@ void SummaryTab::update2JData(const QVariantMap &values, const QString &family)
     }
   }
   if(refreshColumns)for(QTableWidget *table:{m_table0,m_table1,m_table2})sizeSummaryTable(table);
+  setFaultTextRows(faultTextRows);
 }
 
 void SummaryTab::clear13Analogue()
@@ -851,6 +879,7 @@ void SummaryTab::clearNaPresentation()
 
 void SummaryTab::showNaDocumentation(bool retainPresentation)
 {
+  setFaultTextRows({});
   if(retainPresentation){
     const int dtcRows[]={m_rowDtc0,m_rowDtc1,m_rowDtc2,m_rowDtc3,m_rowDtc4,m_rowDtc5,m_rowUk7};
     const Mems16Na::Group groups[]={Mems16Na::Group::Dtc0,Mems16Na::Group::Dtc1,Mems16Na::Group::Dtc2,
