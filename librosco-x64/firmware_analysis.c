@@ -35,11 +35,12 @@ static bool hexbyte(const uint8_t* p,uint8_t* out)
 {
     int a=nibble(p[0]),b=nibble(p[1]);if(a<0||b<0)return false;*out=(uint8_t)(a*16+b);return true;
 }
-bool mems_manager_intel_hex_decode(const uint8_t* text,size_t length,uint32_t base,
-    uint8_t* image,uint8_t* present,size_t capacity,mems_hex_image* out)
+static bool intel_hex_decode_impl(const uint8_t* text,size_t length,uint32_t base,
+    uint8_t* image,uint8_t* present,size_t capacity,mems_hex_image* out,bool window,
+    uint64_t* conflicts)
 {
     uint8_t* data=NULL,*mask=NULL;bool ok=false,eof=false;
-    uint64_t upper=0;size_t p=0;mems_hex_image r={UINT32_MAX,0,0};
+    uint64_t upper=0,conflict_count=0;size_t p=0;mems_hex_image r={UINT32_MAX,0,0};
     if(!text||!length||!image||!present||!out||!capacity||
        (uint64_t)capacity>UINT64_C(0x100000000)-base)return false;
     data=(uint8_t*)malloc(capacity);mask=(uint8_t*)calloc(capacity,1);
@@ -59,18 +60,51 @@ bool mems_manager_intel_hex_decode(const uint8_t* text,size_t length,uint32_t ba
         if(count!=bytes+5u||sum)goto done;
         if(type==0){
             uint64_t first=upper+addr,end=first+bytes;
-            if((unsigned)addr+bytes>65536u||end>UINT64_C(0x100000000)||first<base||end>(uint64_t)base+capacity)goto done;
-            for(unsigned i=0;i<bytes;++i){size_t off=(size_t)(first-base+i);if(mask[off])goto done;mask[off]=1;data[off]=rec[4+i];}
-            if(bytes){if(first<r.first_address)r.first_address=(uint32_t)first;if(end-1>r.last_address)r.last_address=(uint32_t)(end-1);r.data_bytes+=bytes;}
+            if((unsigned)addr+bytes>65536u||end>UINT64_C(0x100000000))goto done;
+            if(!window&&(first<base||end>(uint64_t)base+capacity))goto done;
+            for(unsigned i=0;i<bytes;++i){
+                const uint64_t at=first+i;
+                if(at<base||at>=(uint64_t)base+capacity)continue;
+                const size_t off=(size_t)(at-base);
+                if(mask[off]){
+                    if(!window)goto done;
+                    /* Identical records are compatible evidence. Conflicting
+                     * values cannot be qualified, including subsequent repeats. */
+                    if(mask[off]==1u&&data[off]!=rec[4+i]){
+                        mask[off]=2u;data[off]=0xFFu;++conflict_count;
+                    }
+                }else{mask[off]=1;data[off]=rec[4+i];}
+            }
         }else if(type==1){if(bytes||addr)goto done;eof=true;}
         else if(type==2||type==4){if(bytes!=2||addr)goto done;upper=(uint64_t)(((unsigned)rec[4]<<8)|rec[5])<<(type==2?4:16);}
         else if(type==3||type==5){if(bytes!=4||addr)goto done;/* execution start metadata deliberately ignored */}
         else goto done;
     }
-    if(!eof||!r.data_bytes)goto done;
-    memcpy(image,data,capacity);memcpy(present,mask,capacity);*out=r;ok=true;
+    if(!eof)goto done;
+    for(size_t i=0;i<capacity;++i){
+        if(mask[i]==1u){
+            const uint32_t at=(uint32_t)((uint64_t)base+i);
+            if(!r.data_bytes)r.first_address=at;
+            r.last_address=at;++r.data_bytes;
+        }else if(mask[i]==2u)mask[i]=0; /* keep downstream presence ABI 0/1 */
+    }
+    if(!window&&!r.data_bytes)goto done;
+    memcpy(image,data,capacity);memcpy(present,mask,capacity);*out=r;
+    if(conflicts)*conflicts=conflict_count;
+    ok=true;
 done:
     free(data);free(mask);return ok;
+}
+bool mems_manager_intel_hex_decode(const uint8_t* text,size_t length,uint32_t base,
+    uint8_t* image,uint8_t* present,size_t capacity,mems_hex_image* out)
+{
+    return intel_hex_decode_impl(text,length,base,image,present,capacity,out,false,NULL);
+}
+bool mems_manager_intel_hex_decode_window(const uint8_t* text,size_t length,uint32_t base,
+    uint8_t* image,uint8_t* present,size_t capacity,mems_hex_image* out,uint64_t* conflicts)
+{
+    if(!conflicts)return false;
+    return intel_hex_decode_impl(text,length,base,image,present,capacity,out,true,conflicts);
 }
 bool mems_manager_firmware_tune_range(const mems_firmware_header* h,mems_fw_range* out)
 {

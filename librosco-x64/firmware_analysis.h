@@ -20,6 +20,17 @@ typedef struct mems_hex_image {uint32_t first_address,last_address;uint64_t data
  * Outputs unchanged on failure. Raw binary .hex is NOT Intel HEX. */
 ROSCO_API bool mems_manager_intel_hex_decode(const uint8_t* text,size_t length,uint32_t base,
     uint8_t* image,uint8_t* present,size_t capacity,mems_hex_image* out);
+/* Extract a selected address window from a valid Intel HEX file.
+ * Data outside the window do not invalidate data inside it. Identical
+ * overlaps count once; conflicting addresses are marked absent (FF/0)
+ * and counted separately, never resolved by choosing one version.
+ * The original file retains every conflicting value. Output metadata
+ * describe only qualified bytes inside the window; zero is a valid count
+ * (first_address=UINT32_MAX,last_address=0). Mandatory checksum, EOF and
+ * address integrity remain; malformed file leaves all outputs unchanged.
+ * All output storage must be distinct. No ECU I/O or image programming. */
+ROSCO_API bool mems_manager_intel_hex_decode_window(const uint8_t* text,size_t length,uint32_t base,
+    uint8_t* image,uint8_t* present,size_t capacity,mems_hex_image* out,uint64_t* conflicts);
 typedef struct mems_fw_range {uint32_t start;uint64_t end_exclusive;} mems_fw_range;
 /* Documented PETA tune start/size only; no inferred physical ROM mapping. */
 ROSCO_API bool mems_manager_firmware_tune_range(const mems_firmware_header* h,mems_fw_range* out);

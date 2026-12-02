@@ -26,6 +26,25 @@ int main(void)
     CHECK(!mems_manager_intel_hex_decode((const uint8_t*)bad,strlen(bad),0,image,present,8,&m));
     const char overlap[]=":0100000001FE\n:0100000001FE\n:00000001FF\n";
     CHECK(!mems_manager_intel_hex_decode((const uint8_t*)overlap,strlen(overlap),0,image,present,8,&m));
+    {
+        const char window[]=":020000040001F9\n:0400000010111213B6\n:030002001299143C\n:0100030013E9\n:020000040002F8\n:02000000AABB99\n:00000001FF\n";
+        uint64_t conflicts=999;mems_hex_image report;
+        memset(image,0xCD,sizeof(image));memset(present,0xCD,sizeof(present));
+        CHECK(mems_manager_intel_hex_decode_window((const uint8_t*)window,sizeof(window)-1,0x10001,image,present,4,&report,&conflicts));
+        CHECK(report.first_address==0x10001&&report.last_address==0x10004&&report.data_bytes==3&&conflicts==1);
+        CHECK(image[0]==0x11&&image[1]==0x12&&image[2]==0xFF&&image[3]==0x14);
+        CHECK(present[0]==1&&present[1]==1&&present[2]==0&&present[3]==1&&image[4]==0xCD&&present[4]==0xCD);
+        CHECK(mems_manager_intel_hex_decode_window((const uint8_t*)window,sizeof(window)-1,0x20000,image,present,2,&report,&conflicts));
+        CHECK(report.data_bytes==2&&report.first_address==0x20000&&conflicts==0&&image[0]==0xAA&&image[1]==0xBB);
+        CHECK(mems_manager_intel_hex_decode_window((const uint8_t*)window,sizeof(window)-1,0x30000,image,present,2,&report,&conflicts));
+        CHECK(!report.data_bytes&&report.first_address==UINT32_MAX&&report.last_address==0&&!conflicts&&image[0]==0xFF&&!present[0]);
+        CHECK(!mems_manager_intel_hex_decode((const uint8_t*)window,sizeof(window)-1,0x10001,image,present,4,&report));
+        conflicts=999;image[0]=0xCD;present[0]=0xCD;
+        CHECK(!mems_manager_intel_hex_decode_window((const uint8_t*)bad,sizeof(bad)-1,0,image,present,8,&report,&conflicts));
+        CHECK(conflicts==999&&image[0]==0xCD&&present[0]==0xCD);
+        CHECK(!mems_manager_intel_hex_decode_window((const uint8_t*)window,sizeof(window)-1-12,0x10001,image,present,4,&report,&conflicts));
+        CHECK(conflicts==999&&image[0]==0xCD&&present[0]==0xCD);
+    }
     mems_firmware_header h={0};mems_fw_range range;h.format=MEMS_FW_XF1;h.present=MEMS_FW_HDR_TUNE_START|MEMS_FW_HDR_TUNE_SIZE;h.tune_start=0x8700;h.tune_size=2304;
     CHECK(mems_manager_firmware_tune_range(&h,&range)&&range.start==0x8700&&range.end_exclusive==0x9000);
     h.tune_start=UINT32_MAX;CHECK(!mems_manager_firmware_tune_range(&h,&range));
