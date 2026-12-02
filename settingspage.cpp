@@ -13,6 +13,8 @@
 #include <QPushButton>
 #include <QRadialGradient>
 #include <QSizePolicy>
+#include <QStyle>
+#include <QStyleOptionButton>
 #include <QTimer>
 #include <QVBoxLayout>
 #include <QWidget>
@@ -669,9 +671,30 @@ static void fitSettingsControlText(QWidget *page,QFrame *adjust)
             }
         }
     }
-    for(const char *name:{"m_saveAdjustmentsButton","m_resetAdjustmentsButton","m_resetECUButton"})
-        if(auto *button=adjust->findChild<QPushButton*>(QString::fromLatin1(name)))
-            fitSingleLineControl(button,button->text(),button->maximumWidth()-24);
+    // Keep the three original actions on the same centered row. The style
+    // and translated label determine the width, never an old pixel cap.
+    for(const char *name:{"m_saveAdjustmentsButton","m_resetAdjustmentsButton","m_resetECUButton"}) {
+        auto *button=adjust->findChild<QPushButton*>(QString::fromLatin1(name));
+        if(!button)continue;
+        const QVariant original=button->property("settingsOriginalControlFont");
+        if(original.isValid())button->setFont(qvariant_cast<QFont>(original));
+        button->ensurePolished();
+        QStyleOptionButton option;
+        option.initFrom(button);
+        option.text=button->text();
+        QFont font=button->font();
+        // The themed push-button rule uses bold text. Measure at least that
+        // weight even if the style's font has not yet been applied.
+        if(!font.bold())font.setBold(true);
+        const QFontMetrics fm(font);
+        const QSize content(fm.horizontalAdvance(option.text),fm.height());
+        const int natural=button->style()->sizeFromContents(QStyle::CT_PushButton,&option,content,button).width();
+        const int width=qMax(button->sizeHint().width(),qMax(natural,content.width()+40));
+        button->setFixedWidth(width);
+        button->setMinimumHeight(36);
+        button->setMaximumHeight(42);
+        button->setSizePolicy(QSizePolicy::Fixed,QSizePolicy::Fixed);
+    }
 }
 
 static void applySettingsSizing(QWidget *page,QFrame *metrics,QFrame *adjust)
@@ -759,15 +782,8 @@ static void compactAdjustForm(QWidget *page,QFrame *adjust)
         }
     }
 
-    const QList<QPushButton*> resetButtons=adjust->findChildren<QPushButton*>(QString(),Qt::FindDirectChildrenOnly);
-    for(QPushButton *button:resetButtons) {
-        button->setMinimumHeight(36);
-        button->setMaximumHeight(42);
-        const int width=button->objectName()==QStringLiteral("m_saveAdjustmentsButton")?208:
-            button->objectName()==QStringLiteral("m_resetAdjustmentsButton")?192:150;
-        button->setFixedWidth(width);
-        button->setSizePolicy(QSizePolicy::Fixed,QSizePolicy::Fixed);
-    }
+    // The three reset/save button widths are calculated from the current
+    // translated texts by fitSettingsControlText(), including style padding.
 
     if(QLineEdit *note=page->findChild<QLineEdit*>(QStringLiteral("lineEdit_3"))) {
         note->setMinimumWidth(0);

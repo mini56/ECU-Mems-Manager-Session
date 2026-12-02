@@ -1153,8 +1153,8 @@ void MainWindow::setActuatorTestsEnabled(bool enabled)
   m_ui->m_IACPlusButton->setEnabled(enabled);
   m_ui->m_AllActuatorsOffButton->setEnabled(enabled);
   m_ui->m_moveIACButton->setEnabled(enabled&&!m_iacMovePending);
-  m_ui->m_resetECUButton->setEnabled(enabled);
-  m_ui->m_resetAdjustmentsButton->setEnabled(enabled);
+  // Reset/save operations use the adjustment session, not the actuator
+  // test eligibility byte (which can vary with live measurements).
   m_actuatorTestsEnabled = enabled;
 }
 
@@ -2768,6 +2768,8 @@ void MainWindow::onDisconnect()
   EcuCommunicationLog::finish();
   const auto outcome=m_reconnectPolicy.closed();
   m_ui->m_saveAdjustmentsButton->setEnabled(false);
+  m_ui->m_resetAdjustmentsButton->setEnabled(false);
+  m_ui->m_resetECUButton->setEnabled(false);
   setProperty("ecuConnectInProgress", false);
   m_ui->m_connectButton->setEnabled(!m_closing && m_reconnectPolicy.idle());
   m_ui->m_disconnectButton->setEnabled(!m_closing && m_reconnectPolicy.waiting());

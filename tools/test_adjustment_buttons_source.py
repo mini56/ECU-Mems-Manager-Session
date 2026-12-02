@@ -63,3 +63,17 @@ assert "mems_test_actuator(&m_memsinfo,static_cast<actuator_cmd>(command),reply)
 assert "resetCommandDiagnostic" in w
 assert "EcuCommunicationLog::note(detail)" in w
 print("RESET_0F_FA_ACK_AND_SERIAL_ISOLATION_SOURCE_CONTRACT_PASS")
+
+# The reset buttons must not follow the actuator-test eligibility byte.
+actuator_enable=w.split("void MainWindow::setActuatorTestsEnabled(bool enabled)",1)[1].split("void MainWindow::setActuatorsOffEnabled",1)[0]
+for widget in ("m_saveAdjustmentsButton","m_resetAdjustmentsButton","m_resetECUButton"):
+    assert widget not in actuator_enable
+    assert w.count(widget+"->setEnabled(roscoCommands)")==1
+    assert w.count(widget+"->setEnabled(false)")>=3
+settings=(root/"settingspage.cpp").read_text(encoding="utf8")
+assert "content.width()+40" in settings
+assert "QStyle::CT_PushButton" in settings
+assert 'button->maximumWidth()-24' not in settings
+assert '?208:' not in settings
+assert "fitSettingsControlText(page,adjust);" in settings
+print("RESET_SAVE_BUTTONS_PROTOCOL_ELIGIBILITY_AND_TRANSLATED_WIDTH_SOURCE_PASS")
