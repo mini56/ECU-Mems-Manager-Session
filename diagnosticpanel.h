@@ -53,7 +53,6 @@ private:
     void resetReceivedSensors();
     QString receivedSensorRange(int index) const;
     void addSensorObservations();
-    QString sensorObservationsReport() const;
     QElapsedTimer m_coolantFresh;
     bool m_coolantConnected=false;
     void resetCoolantTest();

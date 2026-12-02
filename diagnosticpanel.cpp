@@ -264,16 +264,22 @@ void DiagnosticPanel::rebuild(const mems_data &d)
     const bool knownDtc2=MemsExtendedDtc::dtc2Known(m_naEvidence.firmwareName().c_str());
     const auto dtc2=MemsExtendedDtc::diagnosticDtc2(&m_naEvidence,d.dtc2);
     const unsigned fault2=dtc2.faults;
-    const bool hasDtc = (d.dtc0 != 0 || d.dtc1 != 0 || fault2 != 0);
+    const auto dtc0=Mems16Na::receivedDtc(m_naEvidence,Mems16Na::Group::Dtc0,&d);
+    const auto dtc1=Mems16Na::receivedDtc(m_naEvidence,Mems16Na::Group::Dtc1,&d);
+    const bool hasDtc = (dtc0.faultBits || dtc1.faultBits || fault2);
     const bool incompleteDtc2=dtc2.status==MemsExtendedDtc::Status::Missing||dtc2.status==MemsExtendedDtc::Status::Unverified;
-    incomplete=incompleteDtc2;
+    const bool incompleteDtc=incompleteDtc2||dtc0.availability==Mems16Na::Availability::Missing||
+        dtc1.availability==Mems16Na::Availability::Missing||dtc0.unknownBits||dtc1.unknownBits;
+    incomplete=incompleteDtc;
+    // Count confirmed faults here, once, not again in their sensor checks.
+    const auto countBits=[](unsigned n){int count=0;for(;n;n&=n-1)++count;return count;};
+    issues+=countBits(dtc0.faultBits)+countBits(dtc1.faultBits)+countBits(fault2);
     if(dtc2.indicators)++warnings;
     addCheck(I18n::text(6813) /* EN: ECU faults */,
-             I18n::text(6814) /* EN: DTC0=%1  DTC1=%2  DTC2=%3 */.arg(hexByte(d.dtc0), hexByte(d.dtc1), hexByte(d.dtc2)),
-             hasDtc ? I18n::text(6815) /* EN: anomaly */ : incompleteDtc2?I18n::text(29002):I18n::text(6816) /* EN: OK */,
+             I18n::text(6814) /* EN: DTC0=%1  DTC1=%2  DTC2=%3 */.arg(hexByte(dtc0.raw), hexByte(dtc1.raw), hexByte(dtc2.raw)),
+             hasDtc ? I18n::text(6815) /* EN: anomaly */ : incompleteDtc?I18n::text(29002):I18n::text(6816) /* EN: OK */,
              hasDtc ? I18n::text(6817) /* EN: Read the relevant bits before clearing anything. */
-                    : incompleteDtc2?I18n::text(29002):I18n::text(6818) /* EN: No active fault bit in 0x7D/0x80 frames. */);
-    if (hasDtc) ++issues;
+                    : incompleteDtc?I18n::text(29002):I18n::text(6818) /* EN: No active fault bit in 0x7D/0x80 frames. */);
     // Observe the same historical bit for every ordinary-frame ECU, without
     // presenting its circuit assignment as proven on unqualified firmware.
     const bool qualifiedCoolant=m_naEvidence.coolantFaultMappingQualified();
@@ -300,7 +306,7 @@ void DiagnosticPanel::rebuild(const mems_data &d)
             MemsExtendedDtc::text(&m_naEvidence,group,int(legacy)));
         // DTC2/10 and DTC3/01 are the same stored synchronization fault on KBHBG009.
         const unsigned duplicate=(group==3&&knownDtc2&&(fault2&0x10))?1u:0u;
-        if(group!=2&&(r.faults&~duplicate))++issues;
+        issues+=countBits(r.faults&~duplicate);
     }
 
     const double battery = d.battery_voltage / 10.0;
@@ -334,29 +340,35 @@ void DiagnosticPanel::rebuild(const mems_data &d)
                           : I18n::text(6834) /* EN: Decoded value out of range: check MAP measurement. */);
     if (!mapPlausible) ++issues;
 
-    const bool tpsFault = (d.dtc1 & 0x80) != 0 || (MemsExtendedDtc::short13(m_naEvidence.firmwareName().c_str()) && (fault2 & 0x01) != 0);
+    const bool tpsFault = (dtc1.faultBits & 0x80) != 0 || (MemsExtendedDtc::short13(m_naEvidence.firmwareName().c_str()) && (fault2 & 0x01) != 0);
     addCheck(I18n::text(6835) /* EN: TPS */, QStringLiteral("%1 / 255").arg(d.throttle_pot),
              tpsFault ? I18n::text(6802) : I18n::text(6849),
              tpsFault
                  ? I18n::text(6836) /* EN: A TPS/TPS-supply fault is reported: check supply, ground and sensor progression. */
                  : I18n::text(2971705));
-    if(tpsFault) ++issues;
 
     const bool lambdaFault = knownDtc2 && (fault2 & 0x04);
     const auto lambdaFrame=Mems217::frame7d(m_naEvidence);
-    const unsigned loop=Mems217::present(lambdaFrame,10)?lambdaFrame.bytes[10]:d.closed_loop;
+    const auto lambdaByte=[&](unsigned offset,unsigned fallback){
+        return Mems217::present(lambdaFrame,offset)?unsigned(lambdaFrame.bytes[offset]):fallback;
+    };
+    const auto lambdaAux=[&](unsigned offset,unsigned fallback){
+        const unsigned raw=lambdaByte(offset,fallback);
+        return raw==255&&Mems19FieldFacts::constantFF(m_naEvidence.firmwareName().c_str(),0x7d,offset)
+            ?I18n::text(29001):QString::number(raw);
+    };
+    const unsigned loop=lambdaByte(10,d.closed_loop);
     const bool loopQualified=Mems217::ordinaryLoopKnown(m_naEvidence,loop);
     if(!loopQualified)incomplete=true;
     addCheck(I18n::text(6838) /* EN: lambda */,
              I18n::text(6839) /* EN: U=%1  freq=%2  duty=%3  status=%4 */
-                 .arg(QString::number(Mems219::lambdaMv(d.lambda_voltage))+QStringLiteral(" mV")).arg(d.lambda_sensor_frequency)
-                 .arg(d.lambda_sensor_dutycycle).arg(d.lambda_sensor_status),
+                 .arg(QString::number(Mems219::lambdaMv(lambdaByte(6,d.lambda_voltage)))+QStringLiteral(" mV")).arg(lambdaAux(7,d.lambda_sensor_frequency))
+                 .arg(lambdaAux(8,d.lambda_sensor_dutycycle)).arg(lambdaByte(9,d.lambda_sensor_status)),
              lambdaFault ? I18n::text(6840) /* EN: anomaly */ : loopQualified?I18n::text(6841):I18n::text(6849),
              lambdaFault ? I18n::text(6842) /* EN: Lambda circuit/supply fault: check heater, supply and wiring. */
                          : !loopQualified?I18n::text(2974301)
                          : (loop ? I18n::text(6843) /* EN: Closed loop active: lambda corrections are being applied. */
                                           : I18n::text(6844) /* EN: Closed loop is currently inactive; interpret together with temperature and engine conditions. */));
-    if (lambdaFault) ++issues;
 
     const auto shortReading=Mems219::correctionReading(m_naEvidence,true,d.short_term_fuel_trim);
     const auto longReading=Mems219::correctionReading(m_naEvidence,false,d.long_term_fuel_trim);
@@ -512,59 +524,34 @@ QString DiagnosticPanel::buildReport() const
 
     if(m_naEvidence.identifiedProfile())return buildNaReport();
     const mems_data &d = m_last;
-    QString text;
-    text += I18n::text(6879) /* EN: ECU MEMS MANAGER - DIAGNOSTIC REPORT  */;
-    text += I18n::text(6880) /* EN: Date : %1  */.arg(QDateTime::currentDateTime().toString("dd/MM/yyyy hh:mm:ss"));
-    if (!m_ecuId.isEmpty()) text += I18n::text(6881) /* EN: Identification : %1  */.arg(QString::fromLatin1(m_ecuId.toHex(' ').toUpper()));
-    text += I18n::text(6882) /* EN: DTC : %1 %2 %3  */.arg(hexByte(d.dtc0), hexByte(d.dtc1), hexByte(d.dtc2));
-    // Export the same displayed raw value, availability, and interpretation.
+    QStringList lines;
+    lines<<I18n::text(6879).trimmed()
+         <<I18n::text(6880).arg(QDateTime::currentDateTime().toString("dd/MM/yyyy hh:mm:ss")).trimmed();
+    if(!m_ecuId.isEmpty())lines<<I18n::text(6881).arg(QString::fromLatin1(m_ecuId.toHex(' ').toUpper())).trimmed();
+    const auto dtc0=Mems16Na::receivedDtc(m_naEvidence,Mems16Na::Group::Dtc0,&d);
+    const auto dtc1=Mems16Na::receivedDtc(m_naEvidence,Mems16Na::Group::Dtc1,&d);
+    const auto dtc2=MemsExtendedDtc::diagnosticDtc2(&m_naEvidence,d.dtc2);
+    lines<<I18n::text(6882).arg(hexByte(dtc0.raw),hexByte(dtc1.raw),hexByte(dtc2.raw)).trimmed();
+    // Exactly one export entry per displayed check, without localized title filters.
     for(int row=0;row<m_checks->rowCount();++row){
-        const QString title=m_checks->item(row,0)->text();
-        if(title!=I18n::text(2972901)&&title!=I18n::text(2972903)&&title!=I18n::text(2974101)&&title!=I18n::text(2974102)
-           &&title!=I18n::text(6845)&&title!=I18n::text(6838)
-           &&title!=QStringLiteral("DTC 2")&&title!=QStringLiteral("DTC 3")
-           &&title!=QStringLiteral("DTC 4")&&title!=QStringLiteral("DTC 5"))continue;
         QStringList fields;
-        for(int col=0;col<4;++col)fields<<m_checks->item(row,col)->text();
-        text+=QStringLiteral("\n")+fields.join(QStringLiteral(" | "));
+        for(int col=0;col<4;++col)if(m_checks->item(row,col))fields<<m_checks->item(row,col)->text();
+        lines<<fields.join(QStringLiteral(" | "));
     }
-     const int raw7d1415 = LegacyHotIdle::raw(d.idle_error2,d.uk10);
-    const int hotIdleCorrection = LegacyHotIdle::adjustment(d.idle_hot);
-    const int hotIdleErrorCorrected = LegacyHotIdle::corrected(raw7d1415,d.idle_hot);
-    text += I18n::text(6883) /* EN: Temps coil=%1 ms  */.arg(static_cast<double>(d.coil_time) * 0.002, 0, 'f', 2);
-    if(Mems220::hasReceivedFields(m_naEvidence,&d)){
-        for(int key:{29031,29026,29025,29024,2972001,29033,2972301,2972302,2972303,2972304})
-            for(int row=0;row<m_checks->rowCount();++row){
-                if(m_checks->item(row,0)->text()!=I18n::text(key))continue;
-                QStringList fields;
-                for(int col=0;col<4;++col)fields<<m_checks->item(row,col)->text();
-                text+=QStringLiteral("\n")+fields.join(QStringLiteral(" | "));break;
-            }
-        text+=QStringLiteral("\n");
-    } else text += I18n::text(6884) /* EN: raw 7D14-15=%1 | hot-idle correction=%2 | corrected hot-idle error=%3 ECU  */
-        .arg(raw7d1415).arg(hotIdleCorrection).arg(hotIdleErrorCorrected);
-    text += I18n::text(6885) /* EN: RPM=%1 | MAP=%2 kPa | battery=%3 V | TPS=%4 | IAC=%5 | idle error=%6  */
-        .arg(d.engine_rpm).arg(d.map_kpa).arg(d.battery_voltage / 10.0, 0, 'f', 1)
-        .arg(d.throttle_pot).arg(d.iac_position).arg(d.idle_error);
-    text += I18n::text(6886) /* EN: raw coolant=%1 | raw intake air=%2 | lambda=%3 | closed loop=%4  */
-        .arg(d.coolant_temp).arg(d.intake_air_temp).arg(d.lambda_voltage)
+    lines<<I18n::text(6883).arg(Mems219::coilMs(d.coil_time),0,'f',2).trimmed();
+    if(!Mems220::hasReceivedFields(m_naEvidence,&d)){
+        const int raw=LegacyHotIdle::raw(d.idle_error2,d.uk10);
+        lines<<I18n::text(6884).arg(raw).arg(LegacyHotIdle::adjustment(d.idle_hot))
+              .arg(LegacyHotIdle::corrected(raw,d.idle_hot)).trimmed();
+    }
+    lines<<I18n::text(6885).arg(d.engine_rpm).arg(d.map_kpa).arg(d.battery_voltage/10.0,0,'f',1)
+        .arg(d.throttle_pot).arg(d.iac_position).arg(d.idle_error).trimmed();
+    lines<<I18n::text(6886).arg(d.coolant_temp).arg(d.intake_air_temp).arg(d.lambda_voltage)
         .arg([&]{const auto frame=Mems217::frame7d(m_naEvidence);
             const unsigned loop=Mems217::present(frame,10)?frame.bytes[10]:d.closed_loop;
-            return Mems217::ordinaryLoopKnown(m_naEvidence,loop)?I18n::text(loop?6887:6888):I18n::text(29063).arg(loop);}());
-    // Include the same passive results in the generic (MEMS 1.9) report.
-    {
-        for(int row=0;row<m_checks->rowCount();++row){
-            const QString title=m_checks->item(row,0)->text();
-            if(title!=I18n::text(2971710)&&title!=I18n::text(2971711))continue;
-            QStringList fields;
-            for(int col=0;col<4;++col)fields<<m_checks->item(row,col)->text();
-            text+=QStringLiteral("\n")+fields.join(QStringLiteral(" | "))+QStringLiteral("\n");
-        }
-    }
-    text+=sensorObservationsReport();
-    text+=QStringLiteral("\n")+m_score->text()+QStringLiteral("\n");
-    text += I18n::text(6890) /* EN:  The statuses and guidance in this report are consistency checks and do not replace manufacturer specifications.  */;
-    return text;
+            return Mems217::ordinaryLoopKnown(m_naEvidence,loop)?I18n::text(loop?6887:6888):I18n::text(29063).arg(loop);}()).trimmed();
+    lines<<m_score->text()<<I18n::text(6890).trimmed();
+    return lines.join(QLatin1Char('\n'));
 }
 
 void DiagnosticPanel::exportReport()
@@ -914,19 +901,6 @@ void DiagnosticPanel::addSensorObservations()
         false,o.switchResponse(),o.switchKnown?2972214:29112);
     row(2972209,o.map.count?range(o.map,QStringLiteral("kPa"),1,0):receivedSensorRange(5),
         o.map.stored,o.map.changed()&&!o.map.stored,o.map.stored?2972215:o.map.count?2972216:29112);
-}
-QString DiagnosticPanel::sensorObservationsReport() const
-{
-    QStringList lines;
-    for(int row=0;row<m_checks->rowCount();++row){
-        const QString title=m_checks->item(row,0)->text();
-        bool match=false;for(int key=2972206;key<=2972209;++key)match=match||title==I18n::text(key);
-        for(int key=2972301;key<=2972304;++key)match=match||title==I18n::text(key);
-        if(!match)continue;
-        QStringList fields;for(int col=0;col<4;++col)fields<<m_checks->item(row,col)->text();
-        lines<<fields.join(QStringLiteral(" | "));
-    }
-    return lines.isEmpty()?QString():QStringLiteral("\n")+lines.join(QLatin1Char('\n'))+QStringLiteral("\n");
 }
 QString DiagnosticPanel::buildNaReport() const
 {

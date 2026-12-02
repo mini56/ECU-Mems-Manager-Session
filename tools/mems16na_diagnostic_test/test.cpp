@@ -596,6 +596,34 @@ int main(int argc,char **argv) {
         if(table->item(row,0)->text()==QStringLiteral("DTC 2"))
             CHECK(table->item(row,1)->text()==QString::number(d.dtc2)); // full DLL sample still supplied
     d.dtc2=0;panel.endNaSession();
+    // A single stored TPS fault is counted only once, even though its sensor
+    // check explains that same fault. Every diagnostic check is exported.
+    {
+        DiagnosticPanel p;
+        auto *tbl=p.findChild<QTableWidget*>();
+        auto *report=p.findChild<QPlainTextEdit*>();
+        mems_data sample{};
+        sample.battery_voltage=138;sample.coolant_temp=100;sample.map_kpa=100;
+        sample.short_term_fuel_trim=100;sample.long_term_fuel_trim=128;
+        sample.dtc1=0x80;sample.lambda_sensor_status=1;
+        sample.lambda_sensor_frequency=255;sample.lambda_sensor_dutycycle=255;
+        auto s=evidence("KLH4V010",0xc8,0,0x10,0,0,false);
+        s.setOrdinary19Transport(true);
+        p.updateData(&sample,&s);
+        CHECK(tbl&&report);
+        bool single=false;
+        for(const auto *label:p.findChildren<QLabel*>())
+            if(label->text()==I18n::text(6874).arg(I18n::text(6873)+QStringLiteral(" — ")+I18n::text(2973301)).arg(1).arg(0))single=true;
+        CHECK(single);
+        const auto lines=report->toPlainText().split(QLatin1Char('\n'));
+        for(int row=0;row<tbl->rowCount();++row){
+            QStringList fields;
+            for(int col=0;col<4;++col)fields<<tbl->item(row,col)->text();
+            CHECK(lines.contains(fields.join(QStringLiteral(" | "))));
+        }
+        CHECK(lines.contains(I18n::text(6883).arg(0.0,0,'f',2).trimmed()));
+        CHECK(report->toPlainText().contains(I18n::text(29001)));
+    }
     // Anonymous ordinary frames: raw evidence wins over the historical DLL fallback.
     SessionEvidence anonymous;
     auto anonFrame=b19;anonFrame[14]=37;

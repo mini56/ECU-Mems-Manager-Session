@@ -149,7 +149,7 @@ inline std::vector<Field> fields(const SessionEvidence& s,const std::string& tim
         const int error=has(b,21)?int(word(b,20)):complete?LegacyHotIdle::raw(complete->idle_error2,complete->uk10):0;
         const unsigned hot=has(a,16)?a.bytes[16]:complete?complete->idle_hot:0;
         out.push_back({"7dx14-15_raw",errorReceived?number(error):""});
-        out.push_back({"7dx14-15_idle_error_hot_corrected",errorReceived&&hotReceived?number(LegacyHotIdle::corrected(error,hot)):""});
+        out.push_back({"7dx14-15_idle_error_hot_corrected",errorReceived&&Mems217::ordinary19(s)?number(error-32768):errorReceived&&hotReceived?number(LegacyHotIdle::corrected(error,hot)):""});
     }
     return out;
 }

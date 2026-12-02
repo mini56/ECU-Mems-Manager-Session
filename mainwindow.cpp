@@ -1347,15 +1347,21 @@ static void applyOrdinaryCalculatedRows(QGridLayout *first,QGridLayout *second,
   }
   if(Mems217::present(b,11))field(first,"m_7D_0B",MemsCorrection::detail(Mems219::correctionReading(s,false),false));
   if(Mems217::present(b,12))field(first,"m_7D_0C",MemsCorrection::detail(Mems219::correctionReading(s,true),true));
-  if(Mems217::ordinary19(s)&&Mems217::present(b,15))field(first,"m_7D_0F",steps(available(b.bytes[15],b.bytes[15])));
-  if(Mems217::ordinary19(s)&&Mems217::present(b,2))field(first,"m_7D_02",QString::number(Mems219::ordinaryThrottleDeg(s,b.bytes[2]),'f',1)+QStringLiteral(" °"));
-  const auto constant=[&](QGridLayout *grid,Frame f,unsigned command,unsigned offset,const char *id){
-    if(Mems217::present(f,offset)&&f.bytes[offset]==255&&Mems19FieldFacts::constantFF(s.firmwareName().c_str(),command,offset))
+  const auto decoded=receivedMeasurements(s,data);
+  numericField(first,"m_7D_0F",decoded.idleBase,steps(decoded.idleBase));
+  numericField(first,"m_7D_02",decoded.throttleAngle,numeric(decoded.throttleAngle,1,QStringLiteral(" °")));
+  const auto constant=[&](QGridLayout *grid,Frame f,unsigned command,unsigned offset,const char *id,unsigned fallback){
+    const bool present=Mems217::present(f,offset);
+    if((present||(data&&!s.partialPair()))&&(present?f.bytes[offset]:fallback)==255&&
+        Mems19FieldFacts::constantFF(s.firmwareName().c_str(),command,offset))
       field(grid,id,I18n::text(29001));
   };
-  constant(second,a,0x80,4,"m_80_04");constant(second,a,0x80,6,"m_80_06");
-  constant(first,b,0x7d,3,"m_7D_03");constant(first,b,0x7d,7,"m_7D_07");
-  constant(first,b,0x7d,8,"m_7D_08");constant(first,b,0x7d,16,"m_7D_10");
+  constant(second,a,0x80,4,"m_80_04",data?data->ambient_temp:0);
+  constant(second,a,0x80,6,"m_80_06",data?data->fuel_temp:0);
+  constant(first,b,0x7d,3,"m_7D_03",data?data->uk6:0);
+  constant(first,b,0x7d,7,"m_7D_07",data?data->lambda_sensor_frequency:0);
+  constant(first,b,0x7d,8,"m_7D_08",data?data->lambda_sensor_dutycycle:0);
+  constant(first,b,0x7d,16,"m_7D_10",data?data->uk7:0);
 }
 
 // Mirror received ordinary rows into both views, with the same conversion
