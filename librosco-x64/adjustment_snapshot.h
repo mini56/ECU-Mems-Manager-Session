@@ -30,6 +30,10 @@ ROSCO_API bool mems_manager_rosco_decode_adjustments(
  * No writes to ECU settings. */
 ROSCO_API bool mems_manager_rosco_read_adjustments(mems_info* info,bool kline,
     bool local_echo,mems_rosco_adjustment_snapshot* output);
+/* Returns evidence availability independently from the complete-pair flag.
+ * False complete_pair requires recovery before further transport requests. */
+ROSCO_API bool mems_manager_rosco_read_adjustments_ex(mems_info* info,bool kline,
+    bool local_echo,mems_rosco_adjustment_snapshot* output,bool* complete_pair);
 #ifdef __cplusplus
 }
 #endif

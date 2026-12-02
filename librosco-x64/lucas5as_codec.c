@@ -57,9 +57,11 @@ bool mems_manager_lucas5as_decode_status(
         decoded.available_fields |= MEMS_MANAGER_LUCAS5AS_FIELD_POSSIBLE_BOOT;
         decoded.switch_bit7[3] = frame[11] & 0x80u;
     }
-    if (length > 19) {
-        memcpy(decoded.fob_counters_raw, frame + 16, 4);
-        decoded.available_fields |= MEMS_MANAGER_LUCAS5AS_FIELD_FOBS;
+    if(length>16){
+        const size_t count=length-16u<4u?length-16u:4u;
+        memcpy(decoded.fob_counters_raw,frame+16,count);
+        if(count==4u)decoded.available_fields|=MEMS_MANAGER_LUCAS5AS_FIELD_FOBS;
+        else decoded.available_fields|=(uint32_t)(((1u<<count)-1u)<<MEMS_MANAGER_LUCAS5AS_FOB_PARTIAL_SHIFT);
     }
     if (length > 22) {
         memcpy(decoded.serial_little_endian, frame + 20, 3);

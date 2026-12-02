@@ -23,7 +23,9 @@ enum {
     MEMS_MANAGER_LUCAS5AS_FIELD_POSSIBLE_BOOT = 1u << 3,
     MEMS_MANAGER_LUCAS5AS_FIELD_FOBS = 1u << 4,
     MEMS_MANAGER_LUCAS5AS_FIELD_SERIAL = 1u << 5,
-    MEMS_MANAGER_LUCAS5AS_FIELD_DESCRIPTION = 1u << 6
+    MEMS_MANAGER_LUCAS5AS_FIELD_DESCRIPTION = 1u << 6,
+    MEMS_MANAGER_LUCAS5AS_FOB_PARTIAL_SHIFT = 8,
+    MEMS_MANAGER_LUCAS5AS_FOB_PARTIAL_MASK = 15u << 8
 };
 
 /* All binary fields are raw, not guessed human-readable states:
@@ -36,7 +38,7 @@ typedef struct mems_manager_lucas5as_status {
     uint32_t available_fields;
     uint8_t packet_length;
     uint8_t switch_bit7[4];  /* bonnet, ignition, doors, possible boot */
-    uint8_t fob_counters_raw[4];
+    uint8_t fob_counters_raw[4]; /* full FOBS flag, or per-byte partial mask in available_fields */
     uint8_t serial_little_endian[3];
     char unit_description[15];  /* at most 14 printable ASCII + NUL */
     uint8_t description_length;

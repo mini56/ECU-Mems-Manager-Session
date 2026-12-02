@@ -3,6 +3,7 @@
  * No real COM port is ever opened. No vehicle commands are transmitted.
  */
 #include "mems19_wakeup.h"
+#include "mems19_recovery_internal.h"
 #include <string.h>
 #include <stdio.h>
 #include <stdint.h>
@@ -160,6 +161,10 @@ bool mems_init_link_kline19(mems_info* info,uint8_t* id,bool echo)
     return true;
 }
 
+/* Recovery bookkeeping is tested separately with the actual implementation.
+ * Existing waveform fixtures remain cold-start timing tests. */
+DWORD mems_internal_mems19_quiet_ms(mems_info* info){(void)info;return 2000u;}
+void mems_internal_mems19_begin(mems_info* info){(void)info;}
 /* Only this FAKE test binary has Win32 APIs mapped to simulators. */
 #define GetTickCount64 MockTick
 #define Sleep MockSleep

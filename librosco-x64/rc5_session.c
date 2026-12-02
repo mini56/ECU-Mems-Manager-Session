@@ -119,7 +119,7 @@ static bool read_more(mems_manager_rc5_session *s)
 static bool valid_fault_packet(const uint8_t *p,size_t n)
 {
     return mems_rc5_validate_frame(p,n) && (p[0]&0xC0u)==0xC0u &&
-        p[1]==0x33 && (n-3)%2==0;
+        p[1]==0x33; /* complete wire frame; a partial DTC record is still raw evidence */
 }
 static bool exchange(mems_manager_rc5_session *s,uint8_t command,
     const uint8_t *expected,bool faults,DWORD timeout,

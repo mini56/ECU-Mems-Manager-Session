@@ -229,3 +229,10 @@ EXPORTS
     mems_manager_mode4_find_word_read_contract @225
     mems_manager_legacy_rom_checksum_inspect @226
     mems_manager_legacy_startup_inspect @227
+    mems_manager_rosco_read_adjustments_ex @228
+    mems_manager_mode4_read_ram_partial @229
+    mems_manager_mode4_read_rom_partial @230
+    mems_manager_injection_acquire_sample_ex @231
+    mems_manager_injection_acquire_burst_ex @232
+    mems_manager_firmware_parse_header_partial @233
+    mems_manager_injection_acquire_series_ex @234

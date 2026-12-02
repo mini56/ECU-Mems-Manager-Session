@@ -30,6 +30,7 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 # product identities. The historical 32-bit binary remains librosco.dll.
 add_library(rosco SHARED
     setup.c
+    mems19_recovery.c
     protocol.c
     legacy_trace.c
     family.c
@@ -160,6 +161,8 @@ add_test(NAME dll_mems19_wakeup_codec_selftest COMMAND dll_mems19_wakeup_codec_s
 
 add_executable(dll_mems19_wakeup_selftest mems19_wakeup_selftest.c mems19_wakeup_codec.c legacy_trace.c)
 add_test(NAME dll_mems19_wakeup_selftest COMMAND dll_mems19_wakeup_selftest)
+add_executable(mems19_recovery_selftest mems19_recovery_selftest.c)
+add_test(NAME mems19_recovery_selftest COMMAND mems19_recovery_selftest)
 
 # Native MEMS 2J K-Line authenticated diagnostic session. The transport
 # selftest includes the real source with Win32 COM and clock intercepted;

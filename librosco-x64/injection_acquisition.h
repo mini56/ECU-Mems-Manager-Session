@@ -22,6 +22,13 @@ ROSCO_API mems_diagnostic_result mems_manager_injection_acquire_sample(
     mems_info* info,bool kline,bool local_echo,const mems_injection_profile* profile,
     bool have_previous,uint8_t previous,mems_injection_acquired* output,
     mems_diagnostic_cancel_fn cancel,void* user);
+/* Independent RPM presence; a short but coherent 80 is not a gate.
+ * If rpm_present is false, ignore rpm_before. All other fields retain the
+ * historical contract. Both outputs unchanged on failure. */
+ROSCO_API mems_diagnostic_result mems_manager_injection_acquire_sample_ex(
+    mems_info* info,bool kline,bool local_echo,const mems_injection_profile* profile,
+    bool have_previous,uint8_t previous,mems_injection_acquired* output,bool* rpm_present,
+    mems_diagnostic_cancel_fn cancel,void* user);
 #ifdef __cplusplus
 }
 #endif

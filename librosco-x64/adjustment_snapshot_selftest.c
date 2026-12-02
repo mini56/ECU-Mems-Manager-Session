@@ -62,6 +62,9 @@ int main(void)
     out=old;mock_ok=false;mock_frames.frame7d[0]=0;
     CHECK(mems_manager_rosco_read_adjustments(&info,true,true,&out));
     CHECK(out.length80==28&&out.length7d==0&&out.slots[0].present&&!out.slots[12].present);
+    bool complete=true;CHECK(mems_manager_rosco_read_adjustments_ex(&info,true,true,&out,&complete)&&!complete);
+    mock_ok=true;mock_frames.frame7d[0]=32;CHECK(mems_manager_rosco_read_adjustments_ex(&info,true,true,&out,&complete)&&complete);
+    mock_ok=false;mock_frames.frame7d[0]=0;
     out=old;mock_frames.frame80[0]=0;
     CHECK(!mems_manager_rosco_read_adjustments(&info,true,true,&out));CHECK(memcmp(&out,&old,sizeof(out))==0);
     unsigned before=calls;CHECK(!mems_manager_rosco_read_adjustments(NULL,false,false,&out));CHECK(!mems_manager_rosco_read_adjustments(&info,false,false,NULL));CHECK(calls==before);

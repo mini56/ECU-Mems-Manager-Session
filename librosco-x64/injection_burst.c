@@ -20,10 +20,10 @@ static mems_diagnostic_result read_value(memory_transport* t,uint16_t address,bo
     return r;
 }
 
-mems_diagnostic_result mems_manager_injection_acquire_burst(
+static mems_diagnostic_result acquire_burst_impl(
     mems_info* info,bool kline,bool local_echo,const mems_injection_profile* profile,
     mems_injection_burst_sample* samples,size_t capacity,size_t* written,
-    mems_diagnostic_cancel_fn cancel,void* user)
+    bool* rpm_present,mems_diagnostic_cancel_fn cancel,void* user)
 {
     mems_injection_profile p;
     mems_injection_burst_sample batch[MEMS_INJECTION_MAX_BURST];
@@ -35,7 +35,7 @@ mems_diagnostic_result mems_manager_injection_acquire_burst(
     size_t count=0;
     bool has_state,scheduled,attempted=false,have_previous=false;
     uint8_t previous=0;
-    uint16_t rpm=0;
+    uint16_t rpm=0;bool rpm_known=false;
     uint8_t current=0;
     if(!info||!profile||!samples||!written||!capacity||capacity>MEMS_INJECTION_MAX_BURST||(!kline&&local_echo))return r;
     p=*profile;
@@ -56,8 +56,10 @@ mems_diagnostic_result mems_manager_injection_acquire_burst(
      * needed; never require an unrelated 7D or poll either during Mode 4. */
     if(!mems_manager_rosco_read_frame(info,kline,local_echo,0x80u,frame80,sizeof(frame80),&length80)){r=MEMS_DIAG_IO_FAILED;goto done;}
     if(cancelled(&t)){r=MEMS_DIAG_CANCELLED;goto done;}
-    if(length80<3u||length80>sizeof(frame80)||frame80[0]!=length80){r=MEMS_DIAG_BAD_REPLY;goto done;}
-    rpm=(uint16_t)(((uint16_t)frame80[1]<<8)|frame80[2]);
+    if(!length80||length80>sizeof(frame80)||frame80[0]!=length80||
+       (!rpm_present&&length80<3u)){r=MEMS_DIAG_BAD_REPLY;goto done;}
+    rpm_known=length80>=3u;
+    if(rpm_known)rpm=(uint16_t)(((uint16_t)frame80[1]<<8)|frame80[2]);
     r=MEMS_DIAG_IO_FAILED;
     if(!mems_is_connected(info)||!GetCommTimeouts(info->sd,&saved))goto done;
     temporary.ReadIntervalTimeout=1;temporary.ReadTotalTimeoutConstant=12;temporary.WriteTotalTimeoutConstant=60;
@@ -93,8 +95,9 @@ mems_diagnostic_result mems_manager_injection_acquire_burst(
             if(!mems_manager_injection_calculate_sample(&p,s->base_raw,s->source_raw,s->state_raw,have_previous,previous,&s->calculated)){r=MEMS_DIAG_BAD_REPLY;break;}
             s->source_used=s->source_received&&(scheduled||s->calculated.transient_active);
             if(p.incremental&&has_state){previous=(uint8_t)s->state_raw;have_previous=true;}
-            if(cancelled(&t)){r=MEMS_DIAG_CANCELLED;break;}
+            if(!rpm_present&&cancelled(&t)){r=MEMS_DIAG_CANCELLED;break;}
             item.tick_ms=GetTickCount64();batch[count++]=item;
+            if(rpm_present&&cancelled(&t)){r=MEMS_DIAG_CANCELLED;break;}
             if(count<capacity&&GetTickCount64()-start<2000u)Sleep(8u);
         }
         if(r==MEMS_DIAG_OK&&cancelled(&t))r=MEMS_DIAG_CANCELLED;
@@ -102,11 +105,30 @@ mems_diagnostic_result mems_manager_injection_acquire_burst(
     }
     if(!SetCommTimeouts(info->sd,&saved))r=MEMS_DIAG_RESTORE_FAILED;
     if(r==MEMS_DIAG_OK&&cancel&&cancel(user))r=MEMS_DIAG_CANCELLED;
-    if(r==MEMS_DIAG_OK){
-        if(!count)r=MEMS_DIAG_TIMEOUT;
-        else{memcpy(samples,batch,count*sizeof(*samples));*written=count;}
+    if(r==MEMS_DIAG_OK&&!count)r=MEMS_DIAG_TIMEOUT;
+    if(r==MEMS_DIAG_OK||rpm_present){
+        if(count)memcpy(samples,batch,count*sizeof(*samples));
+        *written=count;
+        if(rpm_present)*rpm_present=rpm_known;
     }
 done:
     mems_unlock(info);
     return r;
+}
+
+mems_diagnostic_result mems_manager_injection_acquire_burst(
+    mems_info* info,bool kline,bool local_echo,const mems_injection_profile* profile,
+    mems_injection_burst_sample* samples,size_t capacity,size_t* written,
+    mems_diagnostic_cancel_fn cancel,void* user)
+{
+    return acquire_burst_impl(info,kline,local_echo,profile,samples,capacity,written,NULL,cancel,user);
+}
+mems_diagnostic_result mems_manager_injection_acquire_burst_ex(
+    mems_info* info,bool kline,bool local_echo,const mems_injection_profile* profile,
+    mems_injection_burst_sample* samples,size_t capacity,size_t* written,bool* rpm_present,
+    mems_diagnostic_cancel_fn cancel,void* user)
+{
+    if(!written||!rpm_present)return MEMS_DIAG_INVALID;
+    *written=0;*rpm_present=false;
+    return acquire_burst_impl(info,kline,local_echo,profile,samples,capacity,written,rpm_present,cancel,user);
 }

@@ -1,5 +1,6 @@
 #include "mems19_wakeup.h"
 #include "legacy_trace.h"
+#include "mems19_recovery_internal.h"
 #include <string.h>
 
 /* Physical 5-baud ISO 9141 wake extracted from Session 205
@@ -172,13 +173,14 @@ static bool wakeup_locked(
         goto fail;
     }
 
-    /* Same native Session 205 process: 2000 ms idle then 10-bit 0x16
-     * address at 5 baud. Do not inherit old QSerialPort fallback's
-     * different 300 ms idle and separate COM handle behavior. */
-    if (!wait_ms(2000u, callback, data)) {
+    /* Minimum recessive idle of 2 s; same-port recent 1.9 closure
+     * extends the quiet interval to the empirical 5200 ms total.
+     * Cancellation stays responsive and no other protocol is sent. */
+    if (!wait_ms(mems_internal_mems19_quiet_ms(info), callback, data)) {
         status = MEMS_MANAGER_MEMS19_WAKE_CANCELLED;
         goto fail;
     }
+    mems_internal_mems19_begin(info);
     slow_start = GetTickCount64();
     for (bit = 0; bit < 10; ++bit) {
         bool high = false;

@@ -335,8 +335,7 @@ bool mems_rc5_validate_frame(const uint8_t* packet,size_t length)
 size_t mems_rc5_fault_count(const uint8_t* packet,size_t length)
 {
     if (!mems_rc5_validate_frame(packet,length) ||
-        (packet[0]&0xC0u)!=0xC0u || packet[1]!=0x33 ||
-        (length-3)%2!=0)
+        (packet[0]&0xC0u)!=0xC0u || packet[1]!=0x33)
         return 0;
     return (length-3)/2;
 }

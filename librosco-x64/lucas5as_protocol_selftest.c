@@ -127,6 +127,14 @@ int main(void)
     {
         uint8_t packet[127]={0};
         mems_manager_lucas5as_fob_state fobs,copy;
+        for(unsigned n=16;n<=20;++n){
+            uint8_t short_packet[20]={0};short_packet[0]=(uint8_t)n;
+            for(unsigned k=16;k<n;++k)short_packet[k]=(uint8_t)(k+1);
+            CHECK(mems_manager_lucas5as_decode_status(short_packet,n,&status));
+            CHECK(((status.available_fields&MEMS_MANAGER_LUCAS5AS_FOB_PARTIAL_MASK)>>MEMS_MANAGER_LUCAS5AS_FOB_PARTIAL_SHIFT)==(n==20?0u:(1u<<(n-16))-1u));
+            CHECK(!!(status.available_fields&MEMS_MANAGER_LUCAS5AS_FIELD_FOBS)==(n==20));
+            for(unsigned k=0;k<4;++k)CHECK(status.fob_counters_raw[k]==(k+16<n?k+17:0));
+        }
         for(size_t n=2;n<=sizeof(packet);++n)for(unsigned context=0;context<2;++context)
             for(unsigned value=0;value<=255u;++value){
                 packet[0]=(uint8_t)n;

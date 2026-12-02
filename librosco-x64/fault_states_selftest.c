@@ -19,10 +19,11 @@ int main(void)
             const unsigned mask=j==0?profile.dtc0_mask:j==1?0xBE:j==2?0x14:0;
             const unsigned state=j==2?0x40:0;
             CHECK(g[j].raw==val);
-            CHECK(g[j].availability==(!mode?MEMS_DTC_UNVERIFIED:j<3?MEMS_DTC_AVAILABLE:val==255?MEMS_DTC_NOT_USED:MEMS_DTC_UNVERIFIED));
-            CHECK(g[j].fault_bits==(mode?(val&mask):0));
+            const unsigned common=j==0?3u:j==1?0xA2u:0u;
+            CHECK(g[j].availability==(mode&&j<3?MEMS_DTC_AVAILABLE:MEMS_DTC_UNVERIFIED));
+            CHECK(g[j].fault_bits==(val&(mode?mask:common)));
             CHECK(g[j].state_bits==(mode?(val&state):0));
-            CHECK(g[j].unknown_bits==(!mode?val:j<3?(val&~(mask|state)):val==255?0:val));
+            CHECK(g[j].unknown_bits==(val&~(mode?(mask|state):common)));
         }
         if(mode){CHECK(g[1].circuit[2]==MEMS_DTC_PTC&&g[1].circuit[3]==MEMS_DTC_AC);CHECK(g[2].circuit[6]==MEMS_DTC_THROTTLE_SWITCH);}
     }
@@ -146,7 +147,7 @@ int main(void)
             CHECK(mems_manager_rosco_decode_catalogued_dtc(x,28,y,32,true,profiles[i].name,8,false,0,&e));
             CHECK(e.groups[0].availability==MEMS_DTC_AVAILABLE);
             CHECK(mems_manager_rosco_decode_catalogued_dtc(x,28,y,32,true,profiles[i].name,8,true,profiles[i].id^1u,&e));
-            for(unsigned j=0;j<7;++j)CHECK(e.groups[j].availability==MEMS_DTC_UNVERIFIED&&e.groups[j].unknown_bits==255);
+            for(unsigned j=0;j<7;++j)CHECK(e.groups[j].availability==MEMS_DTC_UNVERIFIED&&e.groups[j].unknown_bits==(j==0?0xFCu:j==1?0x5Du:255u)&&e.groups[j].fault_bits==(j==0?3u:j==1?0xA2u:0u));
             CHECK(mems_manager_rosco_decode_catalogued_dtc(x,28,y,32,false,profiles[i].name,8,true,profiles[i].id,&e));
             CHECK(e.groups[0].availability==MEMS_DTC_UNVERIFIED);
             x[0]=29;
@@ -174,7 +175,7 @@ int main(void)
             CHECK(e.groups[2].availability==(n>5?MEMS_DTC_UNVERIFIED:MEMS_DTC_MISSING));
         }
         CHECK(mems_manager_rosco_decode_catalogued_dtc(x,28,y,32,true,"UNKNOWN!",8,false,0,&e));
-        for(unsigned j=0;j<7;++j)CHECK(e.groups[j].availability==MEMS_DTC_UNVERIFIED&&e.groups[j].unknown_bits==255);
+        for(unsigned j=0;j<7;++j)CHECK(e.groups[j].availability==MEMS_DTC_UNVERIFIED&&e.groups[j].unknown_bits==(j==0?0xFCu:j==1?0x5Du:255u)&&e.groups[j].fault_bits==(j==0?3u:j==1?0xA2u:0u));
         CHECK(mems_manager_rosco_decode_catalogued_dtc(x,28,y,32,true,NULL,0,false,0,&e));
         CHECK(e.length80==28&&e.length7d==32&&!memcmp(e.raw80,x,28)&&!memcmp(e.raw7d,y,32));
         memcpy(&copy,&e,sizeof(e));

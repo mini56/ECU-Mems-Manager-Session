@@ -1,68 +1,97 @@
 #include "mode4_transport_internal.h"
 #include <stdlib.h>
 
-mems_diagnostic_result mems_manager_mode4_read_ram(mems_info* info,bool local_echo,
+/* Both public contracts share a single acquisition engine. Historical API
+ * publishes atomically; the evidence API also publishes completed prefixes. */
+static mems_diagnostic_result read_ram_impl(mems_info* info,bool local_echo,
     const mems_mode4_read_request* requests,size_t count,uint16_t* values,size_t capacity,
-    mems_diagnostic_cancel_fn cancel,void* user)
+    size_t* completed_out,mems_diagnostic_cancel_fn cancel,void* user)
 {
-    mems_mode4_read_request input[MEMS_MODE4_MAX_READS];
-    uint16_t output[MEMS_MODE4_MAX_READS];
+    mems_mode4_read_request* input;
+    uint16_t* output;
     COMMTIMEOUTS saved,temporary={0};
     memory_transport t={info,local_echo,cancel,user};
     mems_diagnostic_result r=MEMS_DIAG_IO_FAILED;
-    bool attempted=false,selected=false;
-    uint8_t block=0;
-    if(!info||!requests||!values||!count||count>MEMS_MODE4_MAX_READS||capacity<count)
-        return MEMS_DIAG_INVALID;
-    memcpy(input,requests,count*sizeof(*requests));
+    size_t completed=0;
+    if(!info||!requests||!values||!count||capacity<count||
+       count>SIZE_MAX/sizeof(*input)||count>SIZE_MAX/sizeof(*output))return MEMS_DIAG_INVALID;
+    if(completed_out)*completed_out=0;
+    if(cancelled(&t))return MEMS_DIAG_CANCELLED;
+    input=(mems_mode4_read_request*)malloc(count*sizeof(*input));
+    output=(uint16_t*)malloc(count*sizeof(*output));
+    if(!input||!output){free(input);free(output);return r;}
+    memcpy(input,requests,count*sizeof(*input));
     for(size_t i=0;i<count;++i)
         if((input[i].width!=1u&&input[i].width!=2u)||
-           (input[i].width==2u&&(input[i].address&1u)))return MEMS_DIAG_INVALID;
-    if(cancelled(&t))return MEMS_DIAG_CANCELLED;
-    if(!mems_lock(info))return MEMS_DIAG_IO_FAILED;
+           (input[i].width==2u&&(input[i].address&1u))){r=MEMS_DIAG_INVALID;goto release;}
+    if(!mems_lock(info))goto release;
     if(!mems_is_connected(info)||!GetCommTimeouts(info->sd,&saved))goto done;
     temporary.ReadIntervalTimeout=1;
     temporary.ReadTotalTimeoutConstant=12;
     temporary.WriteTotalTimeoutConstant=60;
     if(SetCommTimeouts(info->sd,&temporary)){
-        r=mode(&t,0x50u);
-        if(r==MEMS_DIAG_OK){
-            attempted=true;
-            r=exchange(&t,0xF5u,NULL,0,true,false);
-            if(r==MEMS_DIAG_OK)r=mode(&t,0x14u);
-            if(r==MEMS_DIAG_OK)r=exchange(&t,0xC4u,NULL,0,true,false);
-            if(r==MEMS_DIAG_OK)r=mode(&t,0x1Eu);
-        }
-        const ULONGLONG sampling_start=GetTickCount64();
-        for(size_t i=0;r==MEMS_DIAG_OK&&i<count;++i){
-            const uint8_t wanted=(uint8_t)(input[i].address>>8);
-            uint8_t raw[2];
-            if(GetTickCount64()-sampling_start>=2000u){r=MEMS_DIAG_TIMEOUT;break;}
-            if(!selected||wanted!=block){
-                r=select_read_block(&t,wanted);
-                if(r!=MEMS_DIAG_OK)break;
-                block=wanted;selected=true;
-            }
-            r=exchange(&t,(uint8_t)((input[i].address&0xFFu)>>1),raw,2,false,true);
+        r=MEMS_DIAG_OK;
+        while(r==MEMS_DIAG_OK&&completed<count){
+            bool attempted=false,selected=false;
+            uint8_t block=0;
+            const size_t before=completed;
+            t.cancel=cancel;
+            r=mode(&t,0x50u);
             if(r==MEMS_DIAG_OK){
-                const uint16_t word=(uint16_t)(raw[0]|((uint16_t)raw[1]<<8));
-                output[i]=input[i].width==2u?word:(uint16_t)((word>>((input[i].address&1u)*8u))&0xFFu);
+                attempted=true;
+                r=exchange(&t,0xF5u,NULL,0,true,false);
+                if(r==MEMS_DIAG_OK)r=mode(&t,0x14u);
+                if(r==MEMS_DIAG_OK)r=exchange(&t,0xC4u,NULL,0,true,false);
+                if(r==MEMS_DIAG_OK)r=mode(&t,0x1Eu);
             }
+            const ULONGLONG start=GetTickCount64();
+            while(r==MEMS_DIAG_OK&&completed<count&&GetTickCount64()-start<2000u){
+                const mems_mode4_read_request* req=&input[completed];
+                const uint8_t wanted=(uint8_t)(req->address>>8);
+                uint8_t raw[2];
+                if(!selected||wanted!=block){
+                    r=select_read_block(&t,wanted);
+                    if(r!=MEMS_DIAG_OK)break;
+                    block=wanted;selected=true;
+                }
+                r=exchange(&t,(uint8_t)((req->address&255u)>>1),raw,2,false,true);
+                if(r==MEMS_DIAG_OK){
+                    const uint16_t word=(uint16_t)(raw[0]|((uint16_t)raw[1]<<8));
+                    output[completed++]=req->width==2u?word:(uint16_t)((word>>((req->address&1u)*8u))&255u);
+                }
+            }
+            if(r==MEMS_DIAG_OK&&cancelled(&t))r=MEMS_DIAG_CANCELLED;
+            if(r==MEMS_DIAG_OK&&completed==before)r=MEMS_DIAG_TIMEOUT;
+            if(attempted&&r!=MEMS_DIAG_RESTORE_FAILED&&restore(&t)!=MEMS_DIAG_OK)r=MEMS_DIAG_RESTORE_FAILED;
         }
-        if(r==MEMS_DIAG_OK&&cancelled(&t))r=MEMS_DIAG_CANCELLED;
-        if(attempted&&r!=MEMS_DIAG_RESTORE_FAILED&&restore(&t)!=MEMS_DIAG_OK)r=MEMS_DIAG_RESTORE_FAILED;
     }
     if(!SetCommTimeouts(info->sd,&saved))r=MEMS_DIAG_RESTORE_FAILED;
     if(r==MEMS_DIAG_OK&&cancel&&cancel(user))r=MEMS_DIAG_CANCELLED;
-    if(r==MEMS_DIAG_OK)memmove(values,output,count*sizeof(*values));
+    if((r==MEMS_DIAG_OK||completed_out)&&completed)memmove(values,output,completed*sizeof(*values));
+    if(completed_out)*completed_out=completed;
 done:
     mems_unlock(info);
+release:
+    free(input);free(output);
     return r;
 }
+mems_diagnostic_result mems_manager_mode4_read_ram(mems_info* info,bool local_echo,
+    const mems_mode4_read_request* requests,size_t count,uint16_t* values,size_t capacity,
+    mems_diagnostic_cancel_fn cancel,void* user)
+{
+    return read_ram_impl(info,local_echo,requests,count,values,capacity,NULL,cancel,user);
+}
+mems_diagnostic_result mems_manager_mode4_read_ram_partial(mems_info* info,bool local_echo,
+    const mems_mode4_read_request* requests,size_t count,uint16_t* values,size_t capacity,
+    size_t* completed,mems_diagnostic_cancel_fn cancel,void* user)
+{
+    if(!completed)return MEMS_DIAG_INVALID;
+    return read_ram_impl(info,local_echo,requests,count,values,capacity,completed,cancel,user);
+}
 
-mems_diagnostic_result mems_manager_mode4_read_rom_range(mems_info* info,bool local_echo,
+static mems_diagnostic_result read_rom_impl(mems_info* info,bool local_echo,
     uint32_t qualified_start,uint32_t qualified_end,uint32_t address,size_t length,
-    uint8_t* output,size_t capacity,mems_diagnostic_cancel_fn cancel,void* user)
+    uint8_t* output,size_t capacity,size_t* completed_out,mems_diagnostic_cancel_fn cancel,void* user)
 {
     COMMTIMEOUTS saved,temporary={0};
     uint8_t* staged;
@@ -76,6 +105,7 @@ mems_diagnostic_result mems_manager_mode4_read_rom_range(mems_info* info,bool lo
        (qualified_start&1u)||(qualified_end&1u)||
        address<qualified_start||address>=qualified_end||
        length>(size_t)(qualified_end-address))return MEMS_DIAG_INVALID;
+    if(completed_out)*completed_out=0;
     if(cancelled(&t))return MEMS_DIAG_CANCELLED;
     staged=(uint8_t*)malloc(length);
     if(!staged)return MEMS_DIAG_IO_FAILED;
@@ -124,9 +154,24 @@ mems_diagnostic_result mems_manager_mode4_read_rom_range(mems_info* info,bool lo
     }
     if(!SetCommTimeouts(info->sd,&saved))r=MEMS_DIAG_RESTORE_FAILED;
     if(r==MEMS_DIAG_OK&&cancel&&cancel(user))r=MEMS_DIAG_CANCELLED;
-    if(r==MEMS_DIAG_OK)memmove(output,staged,length);
+    if((r==MEMS_DIAG_OK||completed_out)&&completed)memmove(output,staged,completed);
+    if(completed_out)*completed_out=completed;
 done:
     mems_unlock(info);
     free(staged);
     return r;
+}
+
+mems_diagnostic_result mems_manager_mode4_read_rom_range(mems_info* info,bool local_echo,
+    uint32_t qualified_start,uint32_t qualified_end,uint32_t address,size_t length,
+    uint8_t* output,size_t capacity,mems_diagnostic_cancel_fn cancel,void* user)
+{
+    return read_rom_impl(info,local_echo,qualified_start,qualified_end,address,length,output,capacity,NULL,cancel,user);
+}
+mems_diagnostic_result mems_manager_mode4_read_rom_partial(mems_info* info,bool local_echo,
+    uint32_t qualified_start,uint32_t qualified_end,uint32_t address,size_t length,
+    uint8_t* output,size_t capacity,size_t* completed,mems_diagnostic_cancel_fn cancel,void* user)
+{
+    if(!completed)return MEMS_DIAG_INVALID;
+    return read_rom_impl(info,local_echo,qualified_start,qualified_end,address,length,output,capacity,completed,cancel,user);
 }

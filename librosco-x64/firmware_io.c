@@ -143,9 +143,9 @@ static bool set_reference(mems_firmware_header* h,span s)
 {
     s=trim(s);if(missing(s))return true;
     if((h->present&MEMS_FW_HDR_REFERENCE)||s.n>8u)return false;
-    for(size_t i=0;i<s.n;++i){unsigned char c=up(s.p[i]);
-        if(!((c>='A'&&c<='Z')||(c>='0'&&c<='9')))return false;
-        h->reference[i]=(char)c;}
+    for(size_t i=0;i<s.n;++i)
+        if(s.p[i]<32u||s.p[i]>126u)return false;
+    for(size_t i=0;i<s.n;++i)h->reference[i]=(char)up(s.p[i]);
     h->present|=MEMS_FW_HDR_REFERENCE;return true;
 }
 static bool identity(mems_firmware_header* h,span s,bool comma)
@@ -207,39 +207,68 @@ static bool source_reference(mems_firmware_header* h,span line)
     }
     return true;
 }
-static bool parse_header(const uint8_t* data,size_t length,uint32_t format,mems_firmware_header* out)
+/* Strict existing entry points retain their all-or-nothing contract. The
+ * evidence entry point explicitly reports malformed lines / missing section
+ * while retaining other independently parsed fields. */
+static bool parse_header(const uint8_t* data,size_t length,uint32_t format,
+    mems_firmware_header* out,size_t* issues_out,bool* section_out)
 {
-    mems_firmware_header h={0};size_t p=0;unsigned pending=0;
+    mems_firmware_header h={0};size_t p=0,issues=0;unsigned pending=0;
     bool marker=false,section=false;
-    const size_t limit=length<65536u?length:65536u;
-    if(!data||!length||!out)return false;
+    const bool partial=issues_out!=NULL;
+    if(!data||!length||!out||(format!=MEMS_FW_XF1&&format!=MEMS_FW_XF3))return false;
     h.format=format;
-    if(limit>=3u&&data[0]==0xEFu&&data[1]==0xBBu&&data[2]==0xBFu)p=3;
-    while(p<limit){
-        size_t start=p;
-        while(p<limit&&data[p]!='\r'&&data[p]!='\n'){
-            if((data[p]<32u&&data[p]!='\t')||data[p]>126u)return false;
+    if(length>=3u&&data[0]==0xEFu&&data[1]==0xBBu&&data[2]==0xBFu)p=3;
+    while(p<length){
+        size_t start=p;bool ascii=true;
+        while(p<length&&data[p]!='\r'&&data[p]!='\n'){
+            if((data[p]<32u&&data[p]!='\t')||data[p]>126u)ascii=false;
             ++p;
         }
-        if(p==limit&&limit<length)return false;
         span line=trim((span){data+start,p-start});
-        while(p<limit&&(data[p]=='\r'||data[p]=='\n'))++p;
+        while(p<length&&(data[p]=='\r'||data[p]=='\n'))++p;
+        if(!ascii){
+            if(!marker||!partial)return false;
+            ++issues;pending=0;continue;
+        }
         if(!line.n)continue;
         if(!marker){
             if(!starts(line,";*"))return false;
-            if(format==MEMS_FW_XF1){if(!contains(line,"PETA transfer file"))return false;
-                if(!source_reference(&h,line))return false;}
-            else if(!contains(line,"PETA3 TRANSFER FILE HEADER"))return false;
+            if(format==MEMS_FW_XF1){
+                if(!contains(line,"PETA transfer file"))return false;
+                if(!source_reference(&h,line)){if(!partial)return false;++issues;}
+            }else if(!contains(line,"PETA3 TRANSFER FILE HEADER"))return false;
             marker=true;continue;
         }
-        if(contains(line,"TUNE CONSTANT INDEX")&&starts(line,";*")){section=true;break;}
-        if(format==MEMS_FW_XF3){if(!xf3_field(&h,line))return false;continue;}
+        if(contains(line,"TUNE CONSTANT INDEX")&&starts(line,";*")){
+            section=true;break;
+        }
+        if(format==MEMS_FW_XF3){
+            /* The identifier and identity bytes are independently parseable. */
+            size_t k=0;
+            while(k<line.n&&line.p[k]!='=')++k;
+            if(partial&&k<line.n&&equal(trim((span){line.p,k}),"ECU IDENTIFICATION")){
+                span v=trim((span){line.p+k+1,line.n-k-1});size_t i=0;
+                while(i<v.n&&v.p[i]!=',')++i;
+                if(!set_reference(&h,(span){v.p,i}))++issues;
+                if(i<v.n&&!identity(&h,(span){v.p+i+1,v.n-i-1},true))++issues;
+            }else{
+                mems_firmware_header candidate=h;
+                if(xf3_field(&candidate,line))h=candidate;
+                else{if(!partial)return false;++issues;}
+            }
+            continue;
+        }
+        if(pending&&starts(line,";*")){
+            if(!partial)return false;
+            ++issues;pending=0;
+        }
         if(pending){
             if(line.p[0]==';'){++line.p;--line.n;}
             bool ok=pending==MEMS_FW_HDR_CODE_SIZE?set_number(&h,pending,&h.code_size,line,16):
                 pending==MEMS_FW_HDR_TUNE_START?set_number(&h,pending,&h.tune_start,line,16):
                 set_number(&h,pending,&h.tune_size,line,10);
-            if(!ok)return false;
+            if(!ok){if(!partial)return false;++issues;}
             pending=0;continue;
         }
         if(starts(line,";*")){
@@ -247,14 +276,26 @@ static bool parse_header(const uint8_t* data,size_t length,uint32_t format,mems_
             else if(contains(line,"Tune Area Start"))pending=MEMS_FW_HDR_TUNE_START;
             else if(contains(line,"Tune Area Size"))pending=MEMS_FW_HDR_TUNE_SIZE;
         }else if(starts(line,"IDENT ")||starts(line,"IDENT\t")){
-            if(!identity(&h,(span){line.p+5,line.n-5},false))return false;
+            if(!identity(&h,(span){line.p+5,line.n-5},false)){if(!partial)return false;++issues;}
         }
     }
-    if(!marker||!section||pending||
-       !(h.present&(MEMS_FW_HDR_REFERENCE|MEMS_FW_HDR_ID|MEMS_FW_HDR_CODE_SIZE)))return false;
+    if(!marker)return false;
+    if(!partial&&(!section||pending||
+       !(h.present&(MEMS_FW_HDR_REFERENCE|MEMS_FW_HDR_ID|MEMS_FW_HDR_CODE_SIZE))))return false;
+    if(partial){
+        if(pending)++issues;
+        if(!section)++issues;
+        *issues_out=issues;*section_out=section;
+    }
     *out=h;return true;
 }
 bool mems_manager_firmware_parse_xf1(const uint8_t* data,size_t length,mems_firmware_header* out)
-{return parse_header(data,length,MEMS_FW_XF1,out);}
+{return parse_header(data,length,MEMS_FW_XF1,out,NULL,NULL);}
 bool mems_manager_firmware_parse_xf3(const uint8_t* data,size_t length,mems_firmware_header* out)
-{return parse_header(data,length,MEMS_FW_XF3,out);}
+{return parse_header(data,length,MEMS_FW_XF3,out,NULL,NULL);}
+bool mems_manager_firmware_parse_header_partial(const uint8_t* data,size_t length,uint32_t format,
+    mems_firmware_header* out,size_t* issues,bool* section_found)
+{
+    if(!issues||!section_found)return false;
+    return parse_header(data,length,format,out,issues,section_found);
+}

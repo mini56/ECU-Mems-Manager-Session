@@ -105,6 +105,7 @@ MEMS_CODEC_API bool mems3_fault_at(const uint8_t* payload,size_t length,
 MEMS_CODEC_API bool mems_rc5_make_request(uint8_t command,
                                         uint8_t* output,size_t capacity);
 MEMS_CODEC_API bool mems_rc5_validate_frame(const uint8_t* packet,size_t length);
+/* Count complete DTC records only; retain a checksum-valid partial tail in raw. */
 MEMS_CODEC_API size_t mems_rc5_fault_count(const uint8_t* packet,size_t length);
 MEMS_CODEC_API bool mems_rc5_fault_at(const uint8_t* packet,size_t length,
                                     size_t index,uint16_t* code,bool* historical);

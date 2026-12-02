@@ -49,6 +49,15 @@ typedef struct mems_firmware_header {
  * XF1 reference, when available, is the source .rcp filename. */
 ROSCO_API bool mems_manager_firmware_parse_xf1(const uint8_t* data,size_t length,mems_firmware_header* out);
 ROSCO_API bool mems_manager_firmware_parse_xf3(const uint8_t* data,size_t length,mems_firmware_header* out);
+/* Parse recognized XF1/XF3 header even with malformed/unsupported fields
+ * or missing terminator. On recognized format, present marks individually
+ * parsed fields, issues counts errors, section_found indicates terminator.
+ * Duplicate/conflicting fields report an issue; earlier parsed value is
+ * documentary only. No fixed header scan limit; existing field capacity
+ * still enforced, original input bytes remain with caller. Unrecognized
+ * format leaves outputs unchanged. No address or identity qualification. */
+ROSCO_API bool mems_manager_firmware_parse_header_partial(const uint8_t* data,size_t length,
+    uint32_t format,mems_firmware_header* out,size_t* issues,bool* section_found);
 #ifdef __cplusplus
 }
 #endif

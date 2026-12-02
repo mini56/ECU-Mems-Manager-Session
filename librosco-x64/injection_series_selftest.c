@@ -35,6 +35,17 @@ mems_diagnostic_result mems_manager_injection_acquire_sample(mems_info* info,boo
     sample->state_received=g.incremental;sample->state_raw=(uint8_t)i;sample->calculated.state_known=have_previous;
     return MEMS_DIAG_OK;
 }
+mems_diagnostic_result mems_manager_injection_acquire_sample_ex(mems_info* info,bool kline,bool echo,
+    const mems_injection_profile* p,bool have_previous,uint8_t previous,mems_injection_acquired* sample,bool* rpm_present,
+    mems_diagnostic_cancel_fn cancel,void* user){
+    mems_diagnostic_result r=mems_manager_injection_acquire_sample(info,kline,echo,p,have_previous,previous,sample,cancel,user);
+    if(r==MEMS_DIAG_OK)*rpm_present=false;
+    return r;
+}
+static bool receive_ex(void* user,uint32_t index,uint64_t tick,const mems_injection_acquired* sample,bool rpm_present){
+    CHECK(!rpm_present);
+    return receive(user,index,tick,sample);
+}
 #define GetTickCount64 fake_clock
 #define Sleep fake_sleep
 #include "injection_series.c"
@@ -67,5 +78,10 @@ int main(void){
     CHECK(mems_manager_injection_acquire_series(&info,false,true,&p,1,0,receive,fake_cancel,&g,&n)==MEMS_DIAG_INVALID);
     CHECK(mems_manager_injection_acquire_series(&info,false,false,&p,1,0,NULL,fake_cancel,&g,&n)==MEMS_DIAG_INVALID);
     CHECK(n==42&&!g.calls&&!g.callbacks);
+    reset(false);p.incremental=0;g.pause=1001;
+    CHECK(mems_manager_injection_acquire_series_ex(&info,false,false,&p,2,1001,receive_ex,fake_cancel,&g,&n)==MEMS_DIAG_OK&&n==2);
+    reset(false);CHECK(mems_manager_injection_acquire_series_ex(&info,false,false,&p,4097,0,receive_ex,fake_cancel,&g,&n)==MEMS_DIAG_OK&&n==4097);
+    reset(false);g.cancel_call=1;
+    CHECK(mems_manager_injection_acquire_series_ex(&info,false,false,&p,2,0,receive_ex,fake_cancel,&g,&n)==MEMS_DIAG_CANCELLED&&n==1);
     printf("INJECTION_SERIES %u/%u\n",checks-failures,checks);return failures?1:0;
 }

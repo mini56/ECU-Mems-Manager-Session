@@ -57,6 +57,12 @@ int main(void){
         CHECK(mems_manager_injection_acquire_sample(&info,g.kline,g.echo,&g.profile,false,0,&out,NULL,NULL)==MEMS_DIAG_OK);
         CHECK(out.rpm_before==g.rpm&&g.stage==3&&g.locks==g.unlocks);
     }
+    for(unsigned k=0;k<3;++k)for(unsigned n=1;n<=3;++n){
+        reset(MEMS_INJ_DIRECT);g.kline=k!=0;g.echo=k==2;g.len80=(uint8_t)n;g.rpm=0;
+        bool present=true;out=old;
+        CHECK(mems_manager_injection_acquire_sample_ex(&info,g.kline,g.echo,&g.profile,false,0,&out,&present,NULL,NULL)==MEMS_DIAG_OK);
+        CHECK(present==(n>=3)&&out.base_raw==g.base&&g.stage==3&&g.locks==g.unlocks);
+    }
     for(unsigned fault=0;fault<15;++fault){
         reset(MEMS_INJ_ADDITIVE);out=old;mems_diagnostic_result expected=MEMS_DIAG_INVALID;unsigned stage=0;
         switch(fault){case 0:g.profile.base_address=1;break;case 1:g.profile.source_address=0;break;case 2:g.profile.state_address=0;break;case 3:g.lock_ok=false;expected=MEMS_DIAG_IO_FAILED;break;case 4:g.f0_status=MEMS_DIAG_RESTORE_FAILED;expected=MEMS_DIAG_RESTORE_FAILED;stage=1;break;case 5:g.mode=0x1E;expected=MEMS_DIAG_WRONG_MODE;stage=1;break;case 6:g.frames_ok=false;expected=MEMS_DIAG_IO_FAILED;stage=2;break;case 7:g.len80=2;expected=MEMS_DIAG_BAD_REPLY;stage=2;break;case 8:g.len80=1;expected=MEMS_DIAG_BAD_REPLY;stage=2;break;case 9:g.ram_status=MEMS_DIAG_RESTORE_FAILED;expected=MEMS_DIAG_RESTORE_FAILED;stage=3;break;case 10:g.cancel_stage=0;expected=MEMS_DIAG_CANCELLED;break;case 11:g.cancel_stage=1;expected=MEMS_DIAG_CANCELLED;stage=1;break;case 12:g.cancel_stage=2;expected=MEMS_DIAG_CANCELLED;stage=2;break;case 13:g.cancel_stage=3;expected=MEMS_DIAG_CANCELLED;stage=3;break;case 14:g.state=256;expected=MEMS_DIAG_BAD_REPLY;stage=3;break;}

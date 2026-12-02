@@ -58,6 +58,18 @@ int main(void)
         if(i<(size_t)(section-xf3)+strlen("TUNE CONSTANT INDEX"))
             CHECK(!mems_manager_firmware_parse_xf3((const uint8_t*)xf3,i,&h));
     }
+    {
+        static const char partial[]=";* PETA3 TRANSFER FILE HEADER\nECU IDENTIFICATION = AB-12_X,90,00,15\nCODE SIZE = INVALID\nTUNE AREA SIZE = B00\n;* TUNE CONSTANT INDEX\n";
+        size_t issues=0;bool section=false;
+        CHECK(mems_manager_firmware_parse_header_partial((const uint8_t*)partial,sizeof(partial)-1,MEMS_FW_XF3,&h,&issues,&section));
+        CHECK(issues==1&&section&&h.identity==0x900015u&&!strcmp(h.reference,"AB-12_X")&&h.tune_size==0xB00u&&!(h.present&MEMS_FW_HDR_CODE_SIZE));
+        const char prefix[]=";* PETA3 TRANSFER FILE HEADER\n";
+        const char suffix[]="CODE SIZE = 7000\n;* TUNE CONSTANT INDEX\n";
+        static uint8_t long_header[70000];
+        memcpy(long_header,prefix,sizeof(prefix)-1);memset(long_header+sizeof(prefix)-1,'\n',sizeof(long_header)-sizeof(prefix)+1);
+        memcpy(long_header+sizeof(long_header)-sizeof(suffix),suffix,sizeof(suffix)-1);
+        CHECK(mems_manager_firmware_parse_xf3(long_header,sizeof(long_header)-1,&h)&&h.code_size==0x7000);
+    }
     wchar_t directory[MAX_PATH],path[MAX_PATH];
     DWORD n=GetTempPathW(MAX_PATH,directory);
     if(n&&n<MAX_PATH&&GetTempFileNameW(directory,L"mfw",0,path)){

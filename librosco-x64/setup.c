@@ -1,4 +1,5 @@
 #include "rosco.h"
+#include "mems19_recovery_internal.h"
 
 #if defined(ROSCO_BUILD_DLL) && !defined(_M_X64) && !defined(__x86_64__) && !defined(_M_IX86) && !defined(__i386__)
 #error "The native DLL requires AMD64 or x86 (not ARM)."
@@ -21,6 +22,7 @@ void mems_cleanup(mems_info* info)
     if (mems_is_connected(info))
     {
         CloseHandle(info->sd);
+        mems_internal_recovery_closed(info);
         info->sd = INVALID_HANDLE_VALUE;
     }
 
@@ -50,6 +52,7 @@ void mems_disconnect(mems_info* info)
         if (mems_is_connected(info))
         {
             CloseHandle(info->sd);
+            mems_internal_recovery_closed(info);
             info->sd = INVALID_HANDLE_VALUE;
         }
         mems_unlock(info);
@@ -136,6 +139,7 @@ static bool openserial_locked(mems_info* info, const char* devPath)
         info->sd = INVALID_HANDLE_VALUE;
     }
 
+    if(retVal)mems_internal_recovery_open(info,devPath);
     return retVal;
 }
 

@@ -27,14 +27,18 @@ bool mems_manager_rosco_decode_variant_dtc(const uint8_t* frame80,size_t length8
         g->raw=frame[offsets[i]];
         g->availability=MEMS_DTC_UNVERIFIED;
         g->unknown_bits=g->raw;
-        if(!profile)continue;
-        /* The known NA profile qualifies the present DTC0..2 fields,
-         * independently of trailing/missing unrelated fields (build 322).
-         * Retain the historical FF rule only on its original full shape. */
-        if(i>=3u){
-            if(length==(a?28u:32u)&&g->raw==255u){g->availability=MEMS_DTC_NOT_USED;g->unknown_bits=0;}
+        if(!profile){
+            /* Common ordinary-frame masks from the active program. Partial
+             * semantics never imply that the remaining indicators are clear. */
+            if(i==0u){faults=0x03u;g->circuit[0]=MEMS_DTC_COOLANT;g->circuit[1]=MEMS_DTC_INTAKE;}
+            else if(i==1u){faults=0xA2u;g->circuit[1]=MEMS_DTC_FUEL_PUMP;
+                g->circuit[5]=MEMS_DTC_MAP;g->circuit[7]=MEMS_DTC_THROTTLE;}
+            g->fault_bits=g->raw&faults;
+            g->unknown_bits=g->raw&(uint8_t)~faults;
             continue;
         }
+        /* FF alone does not establish that an entire group is unused. */
+        if(i>=3u)continue;
         g->availability=MEMS_DTC_AVAILABLE;
         if(i==0u){
             faults=profile->dtc0_mask;
@@ -283,8 +287,7 @@ bool mems_manager_rosco_decode_qualified_dtc(const uint8_t* frame80,size_t lengt
 }
 
 /* Translate the existing independently established NA catalogue into the
- * qualified layout contract. The legacy decoder retains its historical
- * behaviour; this API never derives an unused group merely from 0xFF. */
+ * qualified layout contract. Neither decoder infers unused from FF alone. */
 bool mems_manager_rosco_decode_catalogued_dtc(const uint8_t* frame80,size_t length80,
     const uint8_t* frame7d,size_t length7d,bool confirmed_na,
     const char* firmware,size_t firmware_length,bool has_identity,uint32_t identity,
@@ -294,8 +297,12 @@ bool mems_manager_rosco_decode_catalogued_dtc(const uint8_t* frame80,size_t leng
     mems_rosco_dtc_layout rules[MEMS_ROSCO_DTC_GROUPS]={0};
     if(!firmware&&firmware_length)return false;
     if(!mems_manager_rosco_get_dtc_profile(confirmed_na,firmware,firmware_length,
-                                         has_identity,identity,&p))
-        return mems_manager_rosco_decode_qualified_dtc(frame80,length80,frame7d,length7d,NULL,0,out);
+                                         has_identity,identity,&p)){
+        mems_rosco_dtc_evidence evidence;
+        if(!out||!mems_manager_rosco_decode_qualified_dtc(frame80,length80,frame7d,length7d,NULL,0,&evidence)||
+           !mems_manager_rosco_decode_variant_dtc(frame80,length80,frame7d,length7d,NULL,evidence.groups,MEMS_ROSCO_DTC_GROUPS))return false;
+        *out=evidence;return true;
+    }
     /* Known NA offsets qualify each present field, like the current program.
      * Do not weaken the separate caller-supplied exact-layout API. */
     rules[0]=(mems_rosco_dtc_layout){0x80u,(uint8_t)(length80>13u&&length80<=255u?length80:28u),13u,p.dtc0_mask,0,0,0,

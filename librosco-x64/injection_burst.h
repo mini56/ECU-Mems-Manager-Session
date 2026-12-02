@@ -25,6 +25,15 @@ ROSCO_API mems_diagnostic_result mems_manager_injection_acquire_burst(
     mems_info* info,bool kline,bool local_echo,const mems_injection_profile* profile,
     mems_injection_burst_sample* samples,size_t capacity,size_t* written,
     mems_diagnostic_cancel_fn cancel,void* user);
+/* Evidence variant: short coherent RPM packet accepted. Ignore rpm_before
+ * when rpm_present=false. Publishes completed samples even on later errors,
+ * with written=0 if none. The result remains the transport/restore status.
+ * RESTORE_FAILED requires discarding the session, not the acquired evidence.
+ * Same bounded Mode 4 window and qualified addresses. Outputs nonoverlap. */
+ROSCO_API mems_diagnostic_result mems_manager_injection_acquire_burst_ex(
+    mems_info* info,bool kline,bool local_echo,const mems_injection_profile* profile,
+    mems_injection_burst_sample* samples,size_t capacity,size_t* written,bool* rpm_present,
+    mems_diagnostic_cancel_fn cancel,void* user);
 #ifdef __cplusplus
 }
 #endif

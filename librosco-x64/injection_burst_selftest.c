@@ -116,5 +116,13 @@ int main(void){
     }
     reset(1,false,false);g.fail_restore=true;CHECK(mems_manager_injection_acquire_burst(&info,false,false,&g.profile,out,1,&n,NULL,NULL)==MEMS_DIAG_RESTORE_FAILED);CHECK(n==999&&!memcmp(out,old,sizeof(out)));
     reset(1,false,false);g.fail_timeouts=true;CHECK(mems_manager_injection_acquire_burst(&info,false,false,&g.profile,out,1,&n,NULL,NULL)==MEMS_DIAG_RESTORE_FAILED);CHECK(n==999&&!memcmp(out,old,sizeof(out)));
+    for(unsigned k=0;k<3;++k){
+        reset(1,k!=0,k==2);g.len80=1;bool present=true;n=999;
+        CHECK(mems_manager_injection_acquire_burst_ex(&info,g.kline,g.echo,&g.profile,out,1,&n,&present,NULL,NULL)==MEMS_DIAG_OK);
+        CHECK(n==1&&!present&&out[0].sample.base_raw==g.base);
+        reset(1,k!=0,k==2);g.fail_restore=true;memcpy(out,old,sizeof(out));n=999;
+        CHECK(mems_manager_injection_acquire_burst_ex(&info,g.kline,g.echo,&g.profile,out,1,&n,&present,NULL,NULL)==MEMS_DIAG_RESTORE_FAILED);
+        CHECK(n==1&&present&&out[0].sample.base_raw==g.base&&!memcmp(out+1,old+1,63*sizeof(*out)));
+    }
     printf("INJECTION_BURST %u/%u\n",checks-failures,checks);return failures?1:0;
 }

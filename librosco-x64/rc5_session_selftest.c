@@ -6,7 +6,7 @@ static struct {
     ULONGLONG clock;
     uint8_t q[256];size_t n,pos;
     unsigned opens,closes,levels,tx,rx,pings,reads,clears;
-    bool no_wake,no_ping,no_clear,empty,echo,bad_checksum,fail_port,cancel;
+    bool no_wake,no_ping,no_clear,empty,echo,bad_checksum,fail_port,cancel,partial_dtc;
     bool cancel_on_purge;
     bool partial_failed_read;
     bool level_log[16];ULONGLONG time_log[16];
@@ -51,7 +51,7 @@ static BOOL WINAPI FakeWriteFile(HANDLE h,LPCVOID p,DWORD n,LPDWORD done,LPOVERL
     *done=n;if(g.echo)push(b,n);
     switch(b[1]){
       case 0x00:++g.pings;if(!g.no_ping)reply(0x00,NULL,0);break;
-      case 0x33:++g.reads;reply(0x33,faults,g.empty?0:sizeof(faults));break;
+      case 0x33:++g.reads;reply(0x33,faults,g.empty?0:g.partial_dtc?sizeof(faults)-1:sizeof(faults));break;
       case 0xC3:++g.clears;if(!g.no_clear)reply(0xC3,NULL,0);break;
       default:return FALSE;
     }
@@ -123,6 +123,9 @@ int main(void){
     CHECK(!mems_manager_rc5_clear_faults(s,false)&&g.clears==0);
     CHECK(mems_manager_rc5_clear_faults(s,true)&&g.clears==1);
     g.no_clear=true;CHECK(!mems_manager_rc5_clear_faults(s,true)&&g.clears==2);
+    g.partial_dtc=true;CHECK(mems_manager_rc5_read_faults(s,p,sizeof(p),&n)&&n==8);
+    CHECK(mems_rc5_fault_count(p,n)==2&&p[6]==0x12);
+    g.partial_dtc=false;
     g.empty=true;CHECK(mems_manager_rc5_read_faults(s,p,sizeof(p),&n)&&n==3);
     CHECK(mems_rc5_fault_count(p,n)==0);
     g.bad_checksum=true;CHECK(!mems_manager_rc5_read_faults(s,p,sizeof(p),&n));

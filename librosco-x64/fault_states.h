@@ -22,9 +22,10 @@ enum mems_dtc_circuit { MEMS_DTC_UNKNOWN=0, MEMS_DTC_COOLANT=1,
     MEMS_DTC_SPEED=21, MEMS_DTC_GEARBOX=22, MEMS_DTC_TRIM1=23,
     MEMS_DTC_TRIM2=24, MEMS_DTC_TRIM=25 };
 /* Caller supplies the independently validated NA profile or selects it using
- * the catalogue below. NULL profile preserves raw bytes without decoding.
+ * the catalogue below. NULL profile retains raw bytes and the common
+ * DTC0/1 fault masks (03/A2); availability stays UNVERIFIED.
  * DTC0..2 are qualified when the relevant byte exists in a coherent frame.
- * The historical FF rule for other groups remains limited to its original format. */
+ * FF alone never proves that an entire group is unused. */
 typedef struct mems_rosco_dtc_profile {
     uint8_t dtc0_mask, dtc1_bit04, dtc1_bit08, dtc2_bit04;
 } mems_rosco_dtc_profile;

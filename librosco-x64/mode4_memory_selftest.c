@@ -149,5 +149,22 @@ int main(void){
             CHECK(mems_manager_mode4_read_rom_range(&info,g.echo,0x2000u,0xC000u,0x2000u,1,image,1,NULL,NULL)==MEMS_DIAG_WRONG_MODE&&g.writes==1&&image[0]==0xCD);
         }
     }
+    for(unsigned echo=0;echo<2;++echo){
+        mems_mode4_read_request req[300];uint16_t values[300];size_t completed;
+        for(unsigned i=0;i<300;++i)req[i]=(mems_mode4_read_request){(uint16_t)(i*2),2};
+        reset(echo!=0);
+        CHECK(mems_manager_mode4_read_ram(&info,g.echo,req,300,values,300,NULL,NULL)==MEMS_DIAG_OK);
+        for(unsigned i=0;i<300;++i)CHECK(values[i]==sample((uint8_t)(req[i].address>>8),(uint8_t)((req[i].address&255u)>>1)));
+        for(unsigned i=0;i<300;++i)values[i]=0xDEAD;
+        reset(echo!=0);g.fail_write_at=9;completed=999;
+        CHECK(mems_manager_mode4_read_ram_partial(&info,g.echo,req,300,values,300,&completed,NULL,NULL)!=MEMS_DIAG_OK);
+        CHECK(completed==1&&values[0]==sample(0,0)&&values[1]==0xDEAD);
+        uint8_t raw[8];memset(raw,0xCD,sizeof(raw));reset(echo!=0);g.fail_write_at=9;completed=999;
+        CHECK(mems_manager_mode4_read_rom_partial(&info,g.echo,0x2000,0x3000,0x2000,8,raw,8,&completed,NULL,NULL)!=MEMS_DIAG_OK);
+        CHECK(completed==2&&raw[0]==(uint8_t)sample(0x20,0)&&raw[1]==0x20&&raw[2]==0xCD);
+        reset(echo!=0);g.fail_restore=true;completed=999;
+        CHECK(mems_manager_mode4_read_ram_partial(&info,g.echo,req,1,values,300,&completed,NULL,NULL)==MEMS_DIAG_RESTORE_FAILED);
+        CHECK(completed==1&&values[0]==sample(0,0));
+    }
     printf("MODE4_MEMORY %u/%u\n",checks-failures,checks);return failures?1:0;
 }

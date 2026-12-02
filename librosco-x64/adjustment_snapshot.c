@@ -39,14 +39,22 @@ bool mems_manager_rosco_decode_adjustments(
     return true;
 }
 
-bool mems_manager_rosco_read_adjustments(mems_info* info,bool kline,
-    bool local_echo,mems_rosco_adjustment_snapshot* output)
+bool mems_manager_rosco_read_adjustments_ex(mems_info* info,bool kline,
+    bool local_echo,mems_rosco_adjustment_snapshot* output,bool* complete_pair)
 {
     mems_raw_frames frames={0};
-    if(!info||!output||(!kline&&local_echo))return false;
+    if(!info||!output||!complete_pair||(!kline&&local_echo))return false;
+    *complete_pair=false;
     const bool complete=mems_read_frames(info,kline,local_echo,&frames);
     if(!complete)frames.frame7d[0]=0;
+    *complete_pair=complete&&frames.frame80[0]&&frames.frame7d[0];
     if(!frames.frame80[0]&&!frames.frame7d[0])return false;
     return mems_manager_rosco_decode_adjustments(frames.frame80[0]?frames.frame80:NULL,frames.frame80[0],
         frames.frame7d[0]?frames.frame7d:NULL,frames.frame7d[0],output);
+}
+
+bool mems_manager_rosco_read_adjustments(mems_info* info,bool kline,bool local_echo,mems_rosco_adjustment_snapshot* output)
+{
+    bool complete;
+    return mems_manager_rosco_read_adjustments_ex(info,kline,local_echo,output,&complete);
 }

@@ -20,6 +20,16 @@ ROSCO_API mems_diagnostic_result mems_manager_injection_acquire_series(
     mems_info* info,bool kline,bool local_echo,const mems_injection_profile* profile,
     uint32_t samples,uint32_t pause_ms,mems_injection_series_fn on_sample,
     mems_diagnostic_cancel_fn cancel,void* user,uint32_t* delivered);
+/* Evidence variant: each callback includes RPM presence, even for short
+ * coherent 80 packets. No artificial sample-count or pause cap beyond the
+ * parameter types. Cancellation remains responsive; completed samples
+ * are delivered before reporting cancellation. Same restoration contract. */
+typedef bool (*mems_injection_series_ex_fn)(void* user,uint32_t index,uint64_t tick_ms,
+    const mems_injection_acquired* sample,bool rpm_present);
+ROSCO_API mems_diagnostic_result mems_manager_injection_acquire_series_ex(
+    mems_info* info,bool kline,bool local_echo,const mems_injection_profile* profile,
+    uint32_t samples,uint32_t pause_ms,mems_injection_series_ex_fn on_sample,
+    mems_diagnostic_cancel_fn cancel,void* user,uint32_t* delivered);
 #ifdef __cplusplus
 }
 #endif

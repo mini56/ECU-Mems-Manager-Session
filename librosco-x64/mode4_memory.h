@@ -4,6 +4,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+/* Historical source compatibility constant, not an acquisition cap. */
 #define MEMS_MODE4_MAX_READS 8u
 typedef struct mems_mode4_read_request {
     uint16_t address;
@@ -11,6 +12,7 @@ typedef struct mems_mode4_read_request {
 } mems_mode4_read_request;
 /* Only for an established legacy session whose Mode 4 RAM protocol has been
  * established by the caller. No fixed firmware identity or address map.
+ * No fixed number-of-requests cap; bounded windows with restoration.
  * Starts in confirmed normal mode, holds the lock, and restores normal mode
  * and serial timeouts even on cancellation. Values are published only on
  * complete success. RESTORE_FAILED: discard session, do not resume polling.
@@ -36,6 +38,19 @@ ROSCO_API mems_diagnostic_result mems_manager_mode4_read_ram(
 ROSCO_API mems_diagnostic_result mems_manager_mode4_read_rom_range(mems_info* info,bool local_echo,
     uint32_t qualified_start,uint32_t qualified_end,uint32_t address,size_t length,
     uint8_t* output,size_t capacity,mems_diagnostic_cancel_fn cancel,void* user);
+/* Evidence APIs: completed is the valid prefix length (RAM requests / ROM
+ * bytes), even when a later transfer or restoration fails. Only that prefix
+ * is published; remaining destination is untouched. Result still reports
+ * error/cancellation; RESTORE_FAILED requires discarding the session.
+ * Buffers and completed must not overlap. Same qualified-address contract. */
+ROSCO_API mems_diagnostic_result mems_manager_mode4_read_ram_partial(
+    mems_info* info,bool local_echo,const mems_mode4_read_request* requests,
+    size_t count,uint16_t* values,size_t capacity,size_t* completed,
+    mems_diagnostic_cancel_fn cancel,void* user);
+ROSCO_API mems_diagnostic_result mems_manager_mode4_read_rom_partial(
+    mems_info* info,bool local_echo,uint32_t qualified_start,uint32_t qualified_end,
+    uint32_t address,size_t length,uint8_t* output,size_t capacity,size_t* completed,
+    mems_diagnostic_cancel_fn cancel,void* user);
 #ifdef __cplusplus
 }
 #endif
