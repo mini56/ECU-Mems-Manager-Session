@@ -102,6 +102,9 @@ int main(){
     CHECK(MemsPartial::lambdaFault({10,0,0,0,0,0,0,0,0,255},false)==Lamp::On);
     CHECK(MemsPartial::lambdaFault({2,1},false)==Lamp::Unknown);
     std::vector<std::uint8_t> idle(26,0);idle[0]=26;idle[20]=50;idle[25]=16;
+    // At zero RPM a received idle error is not proof of an IAC fault.
+    CHECK(!MemsPartial::recordedIacMinimum(idle,false));
+    idle[1]=3;idle[2]=132; // 900 RPM, same IAC position and error
     CHECK(MemsPartial::recordedIacMinimum(idle,false));
     CHECK(!MemsPartial::recordedIacMinimum(idle,true));
     idle[20]=49;CHECK(!MemsPartial::recordedIacMinimum(idle,false));
