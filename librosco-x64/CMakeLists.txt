@@ -239,3 +239,7 @@ add_test(NAME peta_tables_selftest COMMAND peta_tables_selftest)
 add_executable(firmware_analysis_selftest firmware_analysis_selftest.c)
 target_link_libraries(firmware_analysis_selftest PRIVATE rosco)
 add_test(NAME firmware_analysis_selftest COMMAND firmware_analysis_selftest)
+
+# Read-only regression: D1 repetitions and coherent 0x80 variable lengths.
+add_executable(transient_lengths_selftest transient_lengths_selftest.c transient_injection.c)
+add_test(NAME transient_lengths_selftest COMMAND transient_lengths_selftest)

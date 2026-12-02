@@ -1,6 +1,7 @@
 #include "transient_injection.h"
 
 #include <string.h>
+#include <stddef.h>
 
 bool mems_manager_transient_parse_mode_reply(
     const uint8_t* reply, uint16_t count, uint8_t* mode)
@@ -23,18 +24,18 @@ bool mems_manager_transient_parse_mode_reply(
 bool mems_manager_parse_d1_record(const uint8_t* reply, uint16_t count,
                                  uint8_t* record, uint16_t capacity)
 {
-    uint16_t start, i;
+    size_t start, i;
     if (!reply || !record || capacity < 12u || count < 13u || reply[0] != 0xD1u)
         return false;
     /* Determine the optional echo from the complete length, not the first
      * data byte. An arbitrary record may itself begin with D1. */
-    if (count == 13u || count == 25u || count == 37u)
+    if ((count - 1u) % 12u == 0u)
         start = 1u;
-    else if ((count == 14u || count == 26u || count == 38u) && reply[1] == 0xD1u)
+    else if (count >= 14u && (count - 2u) % 12u == 0u && reply[1] == 0xD1u)
         start = 2u;
     else
         return false;
-    for (i = (uint16_t)(start + 12u); i < count; i = (uint16_t)(i + 12u))
+    for (i = start + 12u; i < count; i += 12u)
         if (memcmp(reply + start, reply + i, 12u) != 0)
             return false;
     memmove(record, reply + start, 12u);
@@ -45,15 +46,17 @@ bool mems_manager_transient_parse_data80(
     const uint8_t* reply, uint16_t count,
     uint16_t* rpm, uint8_t* battery_decivolts)
 {
-    uint8_t start = 0;
-    if (!reply || !rpm)
+    size_t start;
+    if (!reply || !rpm || count < 4u || reply[0] != 0x80u)
         return false;
-    if (count == 29 && reply[0] == 0x80 && reply[1] == 0x1C)
-        start = 0;
-    else if (count == 30 && reply[0] == 0x80 &&
-             reply[1] == 0x80 && reply[2] == 0x1C)
-        start = 1;
-    else
+    const bool direct = count == (size_t)reply[1] + 1u;
+    const bool echoed = count >= 5u && reply[1] == 0x80u &&
+                        count == (size_t)reply[2] + 2u;
+    /* Do not guess the local-echo shape if both interpretations fit. */
+    if (direct == echoed) return false;
+    start = echoed ? 1u : 0u;
+    /* RPM occupies two bytes; battery is required only when requested. */
+    if (reply[start + 1u] < (battery_decivolts ? 9u : 3u))
         return false;
 
     *rpm = (uint16_t)(((uint16_t)reply[start + 2] << 8) |

@@ -15,15 +15,16 @@ extern "C" {
 ROSCO_API bool mems_manager_transient_parse_mode_reply(
     const uint8_t* reply, uint16_t count, uint8_t* mode);
 
-/* Extract 12 raw bytes from the observed D1 record format (1..3 identical
+/* Extract 12 raw bytes from the observed D1 record format (one or more identical
  * records, optional local echo). No fixed identity, character requirements,
  * live identity proof or claim that all firmware uses this frame format.
  * Output is unchanged on failure; at least 12 bytes of capacity required. */
 ROSCO_API bool mems_manager_parse_d1_record(const uint8_t* reply, uint16_t count,
                                            uint8_t* record, uint16_t capacity);
 
-/* Normal 0x80 reply: exactly 29 bytes or 30 with duplicated echo.
- * RPM and battery in decivolts are extracted without unit rounding. */
+/* Coherent normal 0x80 reply with optional unambiguous local echo.
+ * RPM and optional battery require only their actual bytes. No exact total
+ * length restriction. An ambiguous echo shape leaves outputs unchanged. */
 ROSCO_API bool mems_manager_transient_parse_data80(
     const uint8_t* reply, uint16_t count,
     uint16_t* rpm, uint8_t* battery_decivolts);

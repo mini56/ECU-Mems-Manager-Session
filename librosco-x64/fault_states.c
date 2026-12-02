@@ -27,9 +27,12 @@ bool mems_manager_rosco_decode_variant_dtc(const uint8_t* frame80,size_t length8
         g->raw=frame[offsets[i]];
         g->availability=MEMS_DTC_UNVERIFIED;
         g->unknown_bits=g->raw;
-        if(!profile||length!=(a?28u:32u))continue;
+        if(!profile)continue;
+        /* The known NA profile qualifies the present DTC0..2 fields,
+         * independently of trailing/missing unrelated fields (build 322).
+         * Retain the historical FF rule only on its original full shape. */
         if(i>=3u){
-            if(g->raw==255u){g->availability=MEMS_DTC_NOT_USED;g->unknown_bits=0;}
+            if(length==(a?28u:32u)&&g->raw==255u){g->availability=MEMS_DTC_NOT_USED;g->unknown_bits=0;}
             continue;
         }
         g->availability=MEMS_DTC_AVAILABLE;
@@ -293,12 +296,14 @@ bool mems_manager_rosco_decode_catalogued_dtc(const uint8_t* frame80,size_t leng
     if(!mems_manager_rosco_get_dtc_profile(confirmed_na,firmware,firmware_length,
                                          has_identity,identity,&p))
         return mems_manager_rosco_decode_qualified_dtc(frame80,length80,frame7d,length7d,NULL,0,out);
-    rules[0]=(mems_rosco_dtc_layout){0x80u,28u,13u,p.dtc0_mask,0,0,0,
+    /* Known NA offsets qualify each present field, like the current program.
+     * Do not weaken the separate caller-supplied exact-layout API. */
+    rules[0]=(mems_rosco_dtc_layout){0x80u,(uint8_t)(length80>13u&&length80<=255u?length80:28u),13u,p.dtc0_mask,0,0,0,
         {MEMS_DTC_COOLANT,MEMS_DTC_INTAKE,0,0,0,0,0,0}};
     if(p.dtc0_mask&0x20u)rules[0].circuit[5]=MEMS_DTC_FUEL_TEMP;
-    rules[1]=(mems_rosco_dtc_layout){0x80u,28u,14u,0xBEu,0,0,0,
+    rules[1]=(mems_rosco_dtc_layout){0x80u,(uint8_t)(length80>14u&&length80<=255u?length80:28u),14u,0xBEu,0,0,0,
         {0,MEMS_DTC_FUEL_PUMP,p.dtc1_bit04,p.dtc1_bit08,MEMS_DTC_CANISTER,MEMS_DTC_MAP,0,MEMS_DTC_THROTTLE}};
-    rules[2]=(mems_rosco_dtc_layout){0x7Du,32u,5u,0x14u,0x40u,0,0,
+    rules[2]=(mems_rosco_dtc_layout){0x7Du,(uint8_t)(length7d>5u&&length7d<=255u?length7d:32u),5u,0x14u,0x40u,0,0,
         {0,0,p.dtc2_bit04,0,MEMS_DTC_SYNC,0,MEMS_DTC_THROTTLE_SWITCH,0}};
     /* Groups 3..6: retain all raw bits; the catalogue does not independently
      * establish unused-group semantics for every observation. */

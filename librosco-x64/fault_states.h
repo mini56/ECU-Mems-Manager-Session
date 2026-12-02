@@ -23,7 +23,8 @@ enum mems_dtc_circuit { MEMS_DTC_UNKNOWN=0, MEMS_DTC_COOLANT=1,
     MEMS_DTC_TRIM2=24, MEMS_DTC_TRIM=25 };
 /* Caller supplies the independently validated NA profile or selects it using
  * the catalogue below. NULL profile preserves raw bytes without decoding.
- * The exact 28/32-byte format is required for a qualified NA interpretation. */
+ * DTC0..2 are qualified when the relevant byte exists in a coherent frame.
+ * The historical FF rule for other groups remains limited to its original format. */
 typedef struct mems_rosco_dtc_profile {
     uint8_t dtc0_mask, dtc1_bit04, dtc1_bit08, dtc2_bit04;
 } mems_rosco_dtc_profile;
@@ -121,8 +122,9 @@ ROSCO_API bool mems_manager_rosco_decode_qualified_dtc(const uint8_t* frame80,si
  * independently established. D0 identity, if supplied, must agree.
  * Unknown/absent name, identity mismatch or unconfirmed NA family is not
  * an error: all complete raw frames and available candidate bytes survive.
- * Only DTC0..2 receive catalogue semantics, and only on their exact frame
- * lengths. DTC3..5 and indirect group remain unverified even for FF.
+ * Only DTC0..2 receive catalogue semantics, independently of total frame
+ * length when the relevant byte is present. DTC3..5 and indirect group
+ * remain unverified even for FF.
  * Other independently proven layouts may use the qualified API above.
  * No I/O or command permissions. Invalid arguments leave output intact. */
 ROSCO_API bool mems_manager_rosco_decode_catalogued_dtc(const uint8_t* frame80,size_t length80,

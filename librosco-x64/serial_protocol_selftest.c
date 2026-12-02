@@ -497,6 +497,32 @@ int main(void)
         CHECK(!mems_manager_rosco_read_frame(&info,false,false,0x80,raw,sizeof(raw),&length));
         CHECK(length==777&&!memcmp(raw,before,sizeof(raw))&&!g.lock_depth);
     }
+    /* The paired API has the same transport contract as the single-frame API.
+     * Each nonzero announced length must survive; no fabricated decoded fields. */
+    {
+        mems_raw_frames frames,before;
+        for(unsigned mode=0;mode<3;++mode)for(unsigned n=1;n<=255;++n){
+            mock_reset();g.custom_frame=true;g.custom_length=(uint8_t)n;g.local_echo=mode==2;
+            memset(&frames,0xCC,sizeof(frames));
+            CHECK(mems_read_frames(&info,mode!=0,mode==2,&frames));
+            CHECK(frames.frame80[0]==n&&frames.frame7d[0]==n&&g.sent_count==2);
+            for(unsigned k=1;k<n;++k){
+                CHECK(frames.frame80[k]==(uint8_t)(k^0x80u));
+                CHECK(frames.frame7d[k]==(uint8_t)(k^0x7Du));
+            }
+            CHECK(g.receive_index==g.receive_count&&!g.lock_depth);
+            memcpy(&before,&frames,sizeof(before));
+            if(n>1){
+                mock_reset();g.custom_frame=true;g.custom_length=(uint8_t)n;g.custom_truncated=true;g.local_echo=mode==2;
+                CHECK(!mems_read_frames(&info,mode!=0,mode==2,&frames));
+                CHECK(!memcmp(&frames,&before,sizeof(frames))&&!g.lock_depth);
+            }
+        }
+        mock_reset();g.custom_frame=true;g.custom_length=0;
+        memcpy(&before,&frames,sizeof(before));
+        CHECK(!mems_read_frames(&info,false,false,&frames));
+        CHECK(!memcmp(&frames,&before,sizeof(frames))&&!g.lock_depth);
+    }
     /* Regression cases discovered after the previous green CI. */
     {
         mems_raw_frames frames;
