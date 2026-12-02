@@ -25,6 +25,16 @@ int main()
         require(Mems19Protocol::slowBitHigh(i) == expected[i],
                 "incorrect 0x16 slow-init bit order");
 
+    // Reproduce the closure-to-waveform interval from the successful
+    // hardware trace without any intervening protocol probe. A cold or
+    // sufficiently rested connection keeps the original 2 s idle.
+    require(Mems19Protocol::quietBeforeSlowInitMs(-1)==2000,"cold connection idle");
+    require(Mems19Protocol::quietBeforeSlowInitMs(0)==5200,"immediate reopen recovery");
+    require(Mems19Protocol::quietBeforeSlowInitMs(451)==4749,"guided reconnect recovery");
+    require(Mems19Protocol::quietBeforeSlowInitMs(3117)==2083,"historical recovery interval");
+    require(Mems19Protocol::quietBeforeSlowInitMs(3200)==2000,"ordinary idle is minimum");
+    require(Mems19Protocol::quietBeforeSlowInitMs(10000)==2000,"no extra delay after recovery");
+
     // The serial read may be fragmented, echoed, or preceded by zeroes.
     quint8 complementedKey = 0;
     require(!Mems19Protocol::keyComplement(QByteArray(), &complementedKey),

@@ -12,6 +12,21 @@ constexpr quint8 kAddress = 0x16u;
 constexpr int kSlowBitCount = 10;
 constexpr int kSlowBitDurationMs = 200;
 
+// The reference slow-init keeps K-Line recessive for 2 seconds. In the
+// successful 2026-11-30 20:52 reconnect, closure -> TX-5BAUD marker was
+// 3117 ms and the marker preceded the idle period by 2000 ms. Removing
+// the 2J/3 probes removed 2661 ms of this recovery interval. Round the
+// observed 5117 ms interval up to 5200 ms, without sending other protocols.
+// This is an empirical recovery interval, not a proven ECU timeout.
+constexpr int kIdleBeforeSlowInitMs = 2000;
+constexpr int kRecentCloseQuietMs = 5200;
+inline int quietBeforeSlowInitMs(qint64 elapsedSinceClose)
+{
+    if(elapsedSinceClose<0||elapsedSinceClose>=kRecentCloseQuietMs)
+        return kIdleBeforeSlowInitMs;
+    return qMax(kIdleBeforeSlowInitMs,kRecentCloseQuietMs-int(elapsedSinceClose));
+}
+
 // Start bit (0), eight LSB-first data bits, and stop bit (1).
 inline bool slowBitHigh(int index)
 {

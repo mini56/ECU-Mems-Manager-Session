@@ -593,10 +593,9 @@ private:
     // requested 20:52:15.860, ISO9141 confirmed 20:52:22.767.
     // The pre-310 dispatcher used 2J/3 probes before 1.9; successful
     // immediate slow-init retry in the historical log took about 4.23 s.
-    // Preserve the approximately 2.7 s extra recovery interval without
-    // reversing the requested protocol order or sending additional bytes.
-    // This is a timing recovery hypothesis, not hardware validation.
-    static constexpr int kReconnectQuietMs = 450 + 2700;
+    // Original GUI scheduling delay; serial recovery is now handled by
+    // MEMSInterface for every connection, including direct toolbar requests.
+    static constexpr int kReconnectQuietMs = 450;
     void beginReconnect()
     {
         if (!m_running) return;

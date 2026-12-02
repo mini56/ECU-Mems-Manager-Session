@@ -576,8 +576,11 @@ void MEMSInterface::runServiceLoop()
     m_mems3=nullptr;
   }
   if (connected && (family==MemsEcuFamily::Rosco13_16 ||
-                    family==MemsEcuFamily::Mems19))
+                    family==MemsEcuFamily::Mems19)){
     mems_disconnect(&m_memsinfo);
+    if(family==MemsEcuFamily::Mems19)
+      noteMems19Closure(m_deviceName);
+  }
   m_connectedState.storeRelease(0);
   if (m_shutdownRequested.loadAcquire() == 0)
     m_disconnectRequested.storeRelease(0);

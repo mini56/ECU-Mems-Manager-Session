@@ -206,6 +206,11 @@ private:
     QVariantMap m_mems2jValues;
     QStringList m_mems2jFaults;
     bool m_kline19LocalEcho = false;  // Physical cable echo, detected during 0x7C/E9 wake-up.
+    // Worker-owned monotonic closure times, by physical port only. Never
+    // use this evidence to select a protocol, ECU identity or firmware.
+    QHash<QString,QElapsedTimer> m_mems19ClosedAt;
+    void noteMems19Closure(const QString &devicePath);
+    bool waitMems19QuietLine(const QString &devicePath);
     QAtomicInteger<int> m_disconnectRequested{0};
     QAtomicInteger<int> m_shutdownRequested{0};
     QAtomicInteger<int> m_connectedState{0};

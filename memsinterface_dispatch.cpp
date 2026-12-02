@@ -209,6 +209,36 @@ bool MEMSInterface::tryRoscoConnect(const QString &devicePath)
     return connected;
 }
 
+// Keep recovery timing in the transport shared by the toolbar and the
+// guided test, rather than adding an unrelated delay in the test page.
+static QString mems19RecoveryPortKey(const QString &path)
+{
+    const QString port=SerialAdapterDetector::stripWindowsDevicePrefix(path);
+#ifdef Q_OS_WIN
+    return port.toUpper();
+#else
+    return port;
+#endif
+}
+void MEMSInterface::noteMems19Closure(const QString &devicePath)
+{
+    m_mems19ClosedAt[mems19RecoveryPortKey(devicePath)].start();
+}
+bool MEMSInterface::waitMems19QuietLine(const QString &devicePath)
+{
+    const auto it=m_mems19ClosedAt.constFind(mems19RecoveryPortKey(devicePath));
+    const qint64 elapsed=it==m_mems19ClosedAt.cend()?-1:it.value().elapsed();
+    const int wait=Mems19Protocol::quietBeforeSlowInitMs(elapsed);
+    QElapsedTimer quiet;quiet.start();
+    while(quiet.elapsed()<wait){
+        if(m_shutdownRequested.loadAcquire()!=0||m_disconnectRequested.loadAcquire()!=0)
+            return false;
+        const qint64 remaining=wait-quiet.elapsed();
+        if(remaining>0)QThread::msleep(static_cast<unsigned long>(qMin<qint64>(50,remaining)));
+    }
+    return m_shutdownRequested.loadAcquire()==0&&m_disconnectRequested.loadAcquire()==0;
+}
+
 bool MEMSInterface::performMems19Wakeup(const QString &devicePath, QString *detail)
 {
 #ifdef MEMS_NATIVE_KLINE_19
@@ -244,12 +274,14 @@ bool MEMSInterface::performMems19Wakeup(const QString &devicePath, QString *deta
     if (!ClearCommBreak(handle))
         return fail(QStringLiteral("break-control-unavailable"));
 
-    { const uint8_t addr=0x16; ecu_trace_bytes("TX-5BAUD",&addr,1); }
-    // RoverMEMS 1.9: hold the bus idle for 2 s, then send 0x16 at
-    // five baud (start, LSB-first data, stop; 200 ms per bit).
-    QThread::msleep(2000);
-    if (cancelled())
+    // Keep the actual line idle after opening. For a recently closed 1.9
+    // session, also preserve the recovery interval measured in the old logs.
+    // No KWP/MEMS3 traffic or extra ECU command is used for this.
+    if(!waitMems19QuietLine(devicePath))
         return fail(QStringLiteral("connection-cancelled"));
+    // The marker now denotes the start of the actual slow waveform, not
+    // the beginning of the preceding idle period.
+    { const uint8_t addr=0x16; ecu_trace_bytes("TX-5BAUD",&addr,1); }
 
     QElapsedTimer bitClock;
     bitClock.start();
@@ -370,13 +402,13 @@ bool MEMSInterface::performMems19Wakeup(const QString &devicePath, QString *deta
     // ECU address is 0x16, sent at 5 baud: start bit, 8 data bits LSB first,
     // then stop bit. 5 baud == 200 ms per bit. Break drives K-line active-low
     // through a KKL transceiver; no direct TTL-to-K-line connection is assumed.
-    QThread::msleep(300);
-    if (cancelled())
+    if (!waitMems19QuietLine(devicePath))
     {
         if (detail) *detail = cancelReason();
         port.close();
         return false;
     }
+    { const uint8_t addr=0x16; ecu_trace_bytes("TX-5BAUD",&addr,1); }
     // Schedule all ten slow-init bits from one monotonic clock. Sleeping
     // 200 ms independently after each USB BREAK call adds driver overhead
     // to every bit and can cause cumulative timing drift on Windows.
@@ -407,7 +439,6 @@ bool MEMSInterface::performMems19Wakeup(const QString &devicePath, QString *deta
         return false;
     }
     port.setBreakEnabled(false);
-    { const uint8_t addr=0x16; ecu_trace_bytes("TX-5BAUD",&addr,1); }
 
     // ECU reply is ISO 9141 sync + two key bytes. Typical MEMS 1.9 is
     // 55 76 83. Do not hard-code the key bytes: accept the 0x55 sync and
@@ -570,6 +601,11 @@ bool MEMSInterface::connectToECU()
             if (!awake)
             {
                 resetFailedTransport();
+                // A failed slow handshake can itself leave initialization
+                // incomplete. Give its retry the same quiet recovery.
+                if(detail==QStringLiteral("no-iso9141-key-bytes")||
+                   detail==QStringLiteral("address-confirmation-missing"))
+                    noteMems19Closure(adapter.devicePath);
                 if (attempt == 0 && detail == QStringLiteral("no-iso9141-key-bytes"))
                 {
                     emit mems19WakeupDiagnostic(adapter.portName, QStringLiteral("iso9141-wakeup-retry"));
@@ -813,8 +849,11 @@ void MEMSInterface::onStartPollingRequest()
                 delete m_mems3;
                 m_mems3=nullptr;
             }
-            if (m_initComplete && mems_is_connected(&m_memsinfo))
+            if (m_initComplete && mems_is_connected(&m_memsinfo)){
+                const bool wasMems19=ecuFamily()==MemsEcuFamily::Mems19;
                 mems_disconnect(&m_memsinfo);
+                if(wasMems19)noteMems19Closure(m_deviceName);
+            }
             m_connectedState.storeRelease(0);
             resetProtocolContext();
             m_connectionAttemptActive = false;
