@@ -642,18 +642,7 @@ jobs:
             if(-not(Test-Path (Join-Path $folder $file))){throw "INSTALLED_DIAGNOSTIC_FILE_MISSING $file"}
           }
           $ini=Get-Content "$folder/session-install-language.ini" -Raw
-          if($ini -notmatch '(?m)^Language=fr\s*    needs: windows
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Test intensif D1 après validation Windows
-        env:
-          MEMS_D1_POST_BUILD_STRESS: '1'
-        run: |
-          g++ -std=c++11 -Wall -Wextra -Werror -pedantic -I. tools/mems16na_session_selftest.cpp -o /tmp/mems-session-stress
-          /tmp/mems-session-stress tools/testdata/mems16na-session-206.txt
-          echo 'SESSION_319_D1_POST_BUILD_STRESS_PASS'
-){throw 'SETUP_LANGUAGE_MISSING'}
+          if($ini -notmatch '(?m)^Language=fr\s*$'){throw 'SETUP_LANGUAGE_MISSING'}
           foreach($attempt in 1,2){
             $ready=Join-Path $env:RUNNER_TEMP "session319-startup-$attempt.txt"
             if(Test-Path $ready){Remove-Item $ready -Force}
