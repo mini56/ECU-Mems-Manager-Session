@@ -18,8 +18,10 @@ bool mems_manager_rosco_decode_adjustments(
     static const uint8_t offsets7d[]={3,11,12,15,16,17,18,19,20,21,23,24,25,26,27,28,29,30,31};
     mems_rosco_adjustment_snapshot decoded;
     size_t slot=0;
-    if(!output||(!length80&&!length7d)||!valid_frame(frame80,length80)||
-       !valid_frame(frame7d,length7d))return false;
+    if(!output)return false;
+    if(!valid_frame(frame80,length80)){frame80=NULL;length80=0;}
+    if(!valid_frame(frame7d,length7d)){frame7d=NULL;length7d=0;}
+    if(!length80&&!length7d)return false;
     memset(&decoded,0,sizeof(decoded));
     decoded.length80=(uint8_t)length80;
     decoded.length7d=(uint8_t)length7d;

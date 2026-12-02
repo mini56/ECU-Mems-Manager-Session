@@ -36,7 +36,7 @@ int main(void)
     }
     CHECK(mems_manager_rosco_decode_variant_dtc(NULL,0,b,32,&profile,g,7));CHECK(g[0].availability==MEMS_DTC_MISSING);
     a[0]=15;CHECK(mems_manager_rosco_decode_variant_dtc(a,15,NULL,0,&profile,g,7));CHECK(g[0].availability==MEMS_DTC_AVAILABLE&&g[1].availability==MEMS_DTC_AVAILABLE&&g[2].availability==MEMS_DTC_MISSING);
-    memcpy(saved,g,sizeof(g));CHECK(!mems_manager_rosco_decode_variant_dtc(a,28,b,32,&profile,g,7));CHECK(!memcmp(g,saved,sizeof(g)));
+    CHECK(mems_manager_rosco_decode_variant_dtc(a,28,b,32,&profile,g,7));CHECK(g[0].availability==MEMS_DTC_MISSING&&g[2].availability==MEMS_DTC_AVAILABLE);memcpy(saved,g,sizeof(g));
     a[0]=28;CHECK(!mems_manager_rosco_decode_variant_dtc(a,28,b,32,&profile,g,6));CHECK(!memcmp(g,saved,sizeof(g)));
     for(unsigned n=2;n<=255;++n)for(unsigned bit=0;bit<8;++bit)for(unsigned qualify=0;qualify<2;++qualify){
         memset(p+2,1u<<bit,n-2);CHECK(mems_manager_mems2j_decode_fault_states(p,n,qualify!=0,&s));
@@ -89,7 +89,7 @@ int main(void)
         CHECK(mems_manager_mems2j_decode_firmware_faults(p,28,"unlisted",8,&v)&&!v.layout_known&&!v.flag_count&&!memcmp(p,v.raw,28));
         CHECK(mems_manager_mems2j_decode_firmware_faults(p,28,NULL,0,&v)&&!v.layout_known&&!memcmp(p,v.raw,28));
         mems_2j_firmware_dtc copy;memcpy(&copy,&v,sizeof(v));
-        CHECK(!mems_manager_mems2j_decode_firmware_faults(p,28,NULL,8,&v)&&!memcmp(&copy,&v,sizeof(v)));
+        CHECK(mems_manager_mems2j_decode_firmware_faults(p,28,NULL,8,&v)&&!memcmp(&copy,&v,sizeof(v)));
         p[0]=0x62;CHECK(!mems_manager_mems2j_decode_firmware_faults(p,28,NULL,0,&v)&&!memcmp(&copy,&v,sizeof(v)));
     }
     {
@@ -123,16 +123,16 @@ int main(void)
             }
         }
         copy=e;
-        CHECK(!mems_manager_rosco_decode_qualified_dtc(x,255,NULL,0,rules,6,&e));
+        CHECK(mems_manager_rosco_decode_qualified_dtc(x,255,NULL,0,rules,6,&e));
         rules[0].state_mask=1;
-        CHECK(!mems_manager_rosco_decode_qualified_dtc(x,255,NULL,0,rules,7,&e));
+        CHECK(mems_manager_rosco_decode_qualified_dtc(x,255,NULL,0,rules,7,&e));
         rules[0].state_mask=0;rules[0].active_low_mask=2;
-        CHECK(!mems_manager_rosco_decode_qualified_dtc(x,255,NULL,0,rules,7,&e));
+        CHECK(mems_manager_rosco_decode_qualified_dtc(x,255,NULL,0,rules,7,&e));
         rules[0].active_low_mask=0;rules[0].not_used=1;
-        CHECK(!mems_manager_rosco_decode_qualified_dtc(x,255,NULL,0,rules,7,&e));
+        CHECK(mems_manager_rosco_decode_qualified_dtc(x,255,NULL,0,rules,7,&e));
         rules[0].not_used=0;rules[0].circuit[0]=0;
-        CHECK(!mems_manager_rosco_decode_qualified_dtc(x,255,NULL,0,rules,7,&e));
-        CHECK(!memcmp(&e,&copy,sizeof(e)));
+        CHECK(mems_manager_rosco_decode_qualified_dtc(x,255,NULL,0,rules,7,&e));
+        CHECK(e.length80==255&&!memcmp(e.raw80,x,255)&&e.groups[0].availability==MEMS_DTC_UNVERIFIED);
     }
     {
         static const struct {char name[9];uint32_t id;mems_rosco_dtc_profile p;} profiles[]={
@@ -186,8 +186,11 @@ int main(void)
         CHECK(mems_manager_rosco_decode_catalogued_dtc(x,28,y,32,true,NULL,0,false,0,&e));
         CHECK(e.length80==28&&e.length7d==32&&!memcmp(e.raw80,x,28)&&!memcmp(e.raw7d,y,32));
         memcpy(&copy,&e,sizeof(e));
-        CHECK(!mems_manager_rosco_decode_catalogued_dtc(x,28,y,32,true,NULL,8,false,0,&e));
-        CHECK(!mems_manager_rosco_decode_catalogued_dtc(x,27,y,32,true,NULL,0,false,0,&e));
+        CHECK(mems_manager_rosco_decode_catalogued_dtc(x,28,y,32,true,NULL,8,false,0,&e));
+        CHECK(!memcmp(&copy,&e,sizeof(e)));
+        CHECK(mems_manager_rosco_decode_catalogued_dtc(x,27,y,32,true,NULL,0,false,0,&e));
+        CHECK(!e.length80&&e.length7d==32&&!memcmp(e.raw7d,y,32));
+        copy=e;
         CHECK(!mems_manager_rosco_decode_catalogued_dtc(NULL,0,NULL,0,true,NULL,0,false,0,&e));
         CHECK(!memcmp(&copy,&e,sizeof(e)));
     }

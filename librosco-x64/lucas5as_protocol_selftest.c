@@ -135,6 +135,14 @@ int main(void)
             CHECK(!!(status.available_fields&MEMS_MANAGER_LUCAS5AS_FIELD_FOBS)==(n==20));
             for(unsigned k=0;k<4;++k)CHECK(status.fob_counters_raw[k]==(k+16<n?k+17:0));
         }
+        for(unsigned n=20;n<=23;++n){
+            uint8_t serial[23]={0};serial[0]=(uint8_t)n;
+            for(unsigned j=20;j<n;++j)serial[j]=(uint8_t)(j+1);
+            CHECK(mems_manager_lucas5as_decode_status(serial,n,&status));
+            CHECK(((status.available_fields&MEMS_MANAGER_LUCAS5AS_SERIAL_PARTIAL_MASK)>>MEMS_MANAGER_LUCAS5AS_SERIAL_PARTIAL_SHIFT)==(n==23?0u:(1u<<(n-20))-1u));
+            CHECK(!!(status.available_fields&MEMS_MANAGER_LUCAS5AS_FIELD_SERIAL)==(n==23));
+            for(unsigned j=0;j<3;++j)CHECK(status.serial_little_endian[j]==(j+20<n?j+21:0));
+        }
         for(size_t n=2;n<=sizeof(packet);++n)for(unsigned context=0;context<2;++context)
             for(unsigned value=0;value<=255u;++value){
                 packet[0]=(uint8_t)n;

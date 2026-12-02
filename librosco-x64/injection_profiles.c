@@ -1,5 +1,15 @@
 #include "injection_profiles.h"
 #include <string.h>
+static bool firmware_name_equal(const char* a,const char* b)
+{
+    for(size_t i=0;i<8u;++i){
+        unsigned char x=(unsigned char)a[i],y=(unsigned char)b[i];
+        if(x>='a'&&x<='z')x=(unsigned char)(x-'a'+'A');
+        if(y>='a'&&y<='z')y=(unsigned char)(y-'a'+'A');
+        if(x!=y)return false;
+    }
+    return true;
+}
 typedef struct entry { char id[9]; mems_injection_profile profile; } entry;
 static const entry catalogue[]={
 #include "injection_profiles_data.inc"
@@ -8,7 +18,7 @@ bool mems_manager_injection_read_firmware_profile(const char* id,size_t length,m
 {
     if(!id||!output||length!=8u)return false;
     for(size_t i=0;i<sizeof(catalogue)/sizeof(catalogue[0]);++i)
-        if(memcmp(id,catalogue[i].id,8)==0){*output=catalogue[i].profile;return true;}
+        if(firmware_name_equal(id,catalogue[i].id)){*output=catalogue[i].profile;return true;}
     return false;
 }
 bool mems_manager_injection_calculate_sample(const mems_injection_profile* p,

@@ -36,11 +36,12 @@ int main(void)
         }
     }
     a[0]=28;b[0]=32;out=old;
-    CHECK(!mems_manager_rosco_decode_adjustments(a,27,b,32,&out));
-    CHECK(!mems_manager_rosco_decode_adjustments(a,28,b,33,&out));
-    CHECK(!mems_manager_rosco_decode_adjustments(NULL,28,b,32,&out));
-    CHECK(!mems_manager_rosco_decode_adjustments(a,256,b,32,&out));
-    CHECK(!mems_manager_rosco_decode_adjustments(a,0,b,32,&out));
+    CHECK(mems_manager_rosco_decode_adjustments(a,27,b,32,&out)&&!out.length80&&out.length7d==32);
+    CHECK(mems_manager_rosco_decode_adjustments(a,28,b,33,&out)&&out.length80==28&&!out.length7d);
+    CHECK(mems_manager_rosco_decode_adjustments(NULL,28,b,32,&out)&&!out.length80&&out.length7d==32);
+    CHECK(mems_manager_rosco_decode_adjustments(a,256,b,32,&out)&&!out.length80&&out.length7d==32);
+    CHECK(mems_manager_rosco_decode_adjustments(a,0,b,32,&out)&&!out.length80&&out.length7d==32);
+    out=old;CHECK(!mems_manager_rosco_decode_adjustments(a,27,b,33,&out));
     CHECK(!mems_manager_rosco_decode_adjustments(a,28,b,32,NULL));
     CHECK(memcmp(&out,&old,sizeof(out))==0);
     a[11]=0;b[3]=255;

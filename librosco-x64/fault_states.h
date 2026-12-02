@@ -30,7 +30,7 @@ typedef struct mems_rosco_dtc_profile {
     uint8_t dtc0_mask, dtc1_bit04, dtc1_bit08, dtc2_bit04;
 } mems_rosco_dtc_profile;
 /* Selection requires an independently confirmed NA family and exact 8-byte
- * firmware name. If provided, the 24-bit identity must also match. Failure
+ * firmware name (ASCII case-insensitive). If provided, the 24-bit identity must also match. Failure
  * leaves output unchanged. No I/O and no effect on connection eligibility. */
 ROSCO_API bool mems_manager_rosco_get_dtc_profile(bool confirmed_na,const char* firmware,size_t length,
     bool has_identity,uint32_t identity,mems_rosco_dtc_profile* output);
@@ -39,7 +39,8 @@ typedef struct mems_rosco_dtc_group {
     uint8_t circuit[8]; /* indexed by bit position; zero = unidentified */
 } mems_rosco_dtc_group;
 /* Order: DTC0..DTC5, indirect 7D/10. Missing frame = NULL, length 0.
- * Frame starts with its length byte. Malformed frames leave output unchanged.
+ * Frame starts with its length byte. Each malformed side is treated as absent;
+ * if neither frame is valid, output remains unchanged.
  * An invalid optional profile is ignored, with raw and common unverified
  * indicators preserved; it never qualifies an interpretation. */
 ROSCO_API bool mems_manager_rosco_decode_variant_dtc(const uint8_t* frame80,size_t length80,
@@ -119,8 +120,10 @@ typedef struct mems_rosco_dtc_evidence {
 } mems_rosco_dtc_evidence;
 /* layouts=NULL/count=0 preserves raw frames and historical candidate group
  * bytes without asserting their meaning. Otherwise supply exactly seven
- * rules in DTC0..5, indirect-group order. Invalid arguments leave output
- * intact. An absent frame is NULL/0. Inputs may overlap output. */
+ * rules in DTC0..5, indirect-group order. Invalid rule count disables all
+ * optional rules; invalid individual rules leave that group unverified.
+ * Invalid/missing frame is excluded (length zero); at least one valid frame
+ * is required. Inputs may overlap output. No invalid rule qualifies data. */
 ROSCO_API bool mems_manager_rosco_decode_qualified_dtc(const uint8_t* frame80,size_t length80,
     const uint8_t* frame7d,size_t length7d,const mems_rosco_dtc_layout* layouts,
     size_t layout_count,mems_rosco_dtc_evidence* out);

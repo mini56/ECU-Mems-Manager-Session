@@ -16,7 +16,8 @@ typedef struct mems_rosco_adjustment_snapshot {
 /* Historical adjustment and uk fields, identified by wire offset only.
  * Frame bytes include the length byte, not the command echo. A null/zero
  * frame is absent; a nonempty frame must have exactly its declared length.
- * Both absent or a malformed frame fails, without changing output.
+ * An invalid side is excluded with length zero; independently valid side
+ * survives. If neither frame is valid, output remains unchanged.
  * A present byte of 0 or FF is not a missing byte. No scaling, inferred
  * fault, adjustment semantics or assertion of temporal coherence. */
 ROSCO_API bool mems_manager_rosco_decode_adjustments(

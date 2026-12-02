@@ -12,8 +12,11 @@ bool mems_manager_rosco_decode_variant_dtc(const uint8_t* frame80,size_t length8
 {
     static const uint8_t offsets[]={13,14,5,14,17,22,16};
     mems_rosco_dtc_group result[MEMS_ROSCO_DTC_GROUPS]={0};
-    if(!output||capacity<MEMS_ROSCO_DTC_GROUPS||(!length80&&!length7d)||
-       !valid_frame(frame80,length80)||!valid_frame(frame7d,length7d))return false;
+    if(!output||capacity<MEMS_ROSCO_DTC_GROUPS)return false;
+    /* Each frame is independent evidence; never read the malformed side. */
+    if(!valid_frame(frame80,length80)){frame80=NULL;length80=0;}
+    if(!valid_frame(frame7d,length7d)){frame7d=NULL;length7d=0;}
+    if(!length80&&!length7d)return false;
     if(profile&&((profile->dtc0_mask!=0x03u&&profile->dtc0_mask!=0x23u)||
        profile->dtc1_bit04>MEMS_DTC_THROTTLE_SWITCH||profile->dtc1_bit08>MEMS_DTC_THROTTLE_SWITCH||
        profile->dtc2_bit04>MEMS_DTC_THROTTLE_SWITCH))profile=NULL; /* invalid optional interpretation cannot erase raw evidence */
@@ -198,7 +201,7 @@ bool mems_manager_mems2j_decode_firmware_faults(const uint8_t* payload,size_t le
     mems_2j_firmware_dtc r;
     const table19_profile* p=NULL;
     if(!payload||!out||length<2u||length>MEMS_2J_DTC_MAX_BYTES||
-       payload[0]!=0x61u||payload[1]!=0x19u||(!reference&&reference_length))return false;
+       payload[0]!=0x61u||payload[1]!=0x19u)return false;
     memset(&r,0,sizeof(r));
     r.length=(uint16_t)length;memcpy(r.raw,payload,length);
     for(size_t i=0;i<sizeof(table19_profiles)/sizeof(table19_profiles[0]);++i)
@@ -240,9 +243,12 @@ bool mems_manager_rosco_decode_qualified_dtc(const uint8_t* frame80,size_t lengt
 {
     static const uint8_t offsets[]={13,14,5,14,17,22,16};
     mems_rosco_dtc_evidence r={0};
-    if(!out||(!length80&&!length7d)||!valid_frame(frame80,length80)||
-       !valid_frame(frame7d,length7d)||
-       (layouts?layout_count!=MEMS_ROSCO_DTC_GROUPS:layout_count!=0u))return false;
+    if(!out)return false;
+    if(!valid_frame(frame80,length80)){frame80=NULL;length80=0;}
+    if(!valid_frame(frame7d,length7d)){frame7d=NULL;length7d=0;}
+    if(!length80&&!length7d)return false;
+    /* A bad optional layout count cannot qualify anything, but raw remains. */
+    if(!layouts||layout_count!=MEMS_ROSCO_DTC_GROUPS)layouts=NULL;
     r.length80=(uint8_t)length80;r.length7d=(uint8_t)length7d;
     if(length80)memcpy(r.raw80,frame80,length80);
     if(length7d)memcpy(r.raw7d,frame7d,length7d);
@@ -253,19 +259,21 @@ bool mems_manager_rosco_decode_qualified_dtc(const uint8_t* frame80,size_t lengt
         bool qualified=p&&p->frame;
         if(p){
             const uint8_t known=(uint8_t)(p->fault_mask|p->state_mask);
+            bool valid=true;
             if(!qualified){
-                if(p->exact_length||p->offset||known||p->active_low_mask||p->not_used)return false;
+                if(p->exact_length||p->offset||known||p->active_low_mask||p->not_used)valid=false;
             }else{
                 if((p->frame!=0x80u&&p->frame!=0x7Du)||!p->offset||
                    p->offset>=p->exact_length||(p->fault_mask&p->state_mask)||
                    (p->active_low_mask&(uint8_t)~p->fault_mask)||p->not_used>1u||
-                   (p->not_used&&known))return false;
-                frame=p->frame;offset=p->offset;
+                   (p->not_used&&known))valid=false;
             }
             for(unsigned bit=0;bit<8u;++bit){
                 bool classified=(known&(1u<<bit))!=0;
-                if(classified?(!p->circuit[bit]||p->circuit[bit]>MEMS_DTC_TRIM):p->circuit[bit]!=0)return false;
+                if(classified?(!p->circuit[bit]||p->circuit[bit]>MEMS_DTC_TRIM):p->circuit[bit]!=0)valid=false;
             }
+            qualified=qualified&&valid;
+            if(qualified){frame=p->frame;offset=p->offset;}
         }
         const size_t n=frame==0x80u?length80:length7d;
         const uint8_t* raw=frame==0x80u?r.raw80:r.raw7d;
@@ -295,7 +303,6 @@ bool mems_manager_rosco_decode_catalogued_dtc(const uint8_t* frame80,size_t leng
 {
     mems_rosco_dtc_profile p;
     mems_rosco_dtc_layout rules[MEMS_ROSCO_DTC_GROUPS]={0};
-    if(!firmware&&firmware_length)return false;
     if(!mems_manager_rosco_get_dtc_profile(confirmed_na,firmware,firmware_length,
                                          has_identity,identity,&p)){
         mems_rosco_dtc_evidence evidence;

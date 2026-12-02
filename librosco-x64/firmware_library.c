@@ -43,7 +43,7 @@ uint32_t mems_manager_firmware_documented_capabilities(uint32_t family,
     const char* reference,size_t length,bool has_identity,uint32_t identity)
 {
     uint32_t result=0;
-    if(!valid_family(family)||!valid_ref(reference,length))return 0;
+    if(!valid_ref(reference,length))return 0;
     /* An out-of-range identity does not invalidate independent file/name evidence. */
     for(size_t i=0;i<COUNT(files);++i)
         if((!family||files[i].family==family)&&strlen(files[i].reference)==length&&equal_ascii(reference,files[i].reference,length)){

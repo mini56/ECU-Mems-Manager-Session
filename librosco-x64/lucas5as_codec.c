@@ -63,9 +63,11 @@ bool mems_manager_lucas5as_decode_status(
         if(count==4u)decoded.available_fields|=MEMS_MANAGER_LUCAS5AS_FIELD_FOBS;
         else decoded.available_fields|=(uint32_t)(((1u<<count)-1u)<<MEMS_MANAGER_LUCAS5AS_FOB_PARTIAL_SHIFT);
     }
-    if (length > 22) {
-        memcpy(decoded.serial_little_endian, frame + 20, 3);
-        decoded.available_fields |= MEMS_MANAGER_LUCAS5AS_FIELD_SERIAL;
+    if(length>20){
+        const size_t count=length-20u<3u?length-20u:3u;
+        memcpy(decoded.serial_little_endian,frame+20,count);
+        if(count==3u)decoded.available_fields|=MEMS_MANAGER_LUCAS5AS_FIELD_SERIAL;
+        else decoded.available_fields|=(uint32_t)(((1u<<count)-1u)<<MEMS_MANAGER_LUCAS5AS_SERIAL_PARTIAL_SHIFT);
     }
     if (length > 35) {
         /* Source's documented example contains 14 printable bytes

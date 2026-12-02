@@ -43,7 +43,8 @@ enum mems_firmware_evidence { MEMS_FW_EVIDENCE_ARCHIVE=1u,
  * does not establish live ECU identity or family. DTC identity match requires
  * explicit NA family and caller-established 24-bit identity. Name matches
  * are independent documentary evidence, even with no archive match or
- * conflicting/absent family or identity. Zero = no evidence. */
+ * conflicting/absent/unrecognized family or identity. Archive matches
+ * still honor the requested family. Zero = no evidence. */
 ROSCO_API uint32_t mems_manager_firmware_documented_capabilities(uint32_t family,
     const char* reference,size_t length,bool has_identity,uint32_t identity);
 ROSCO_API size_t mems_manager_firmware_file_count(void);

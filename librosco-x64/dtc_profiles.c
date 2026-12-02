@@ -1,5 +1,15 @@
 #include "fault_states.h"
 #include <string.h>
+static bool firmware_name_equal(const char* a,const char* b)
+{
+    for(size_t i=0;i<8u;++i){
+        unsigned char x=(unsigned char)a[i],y=(unsigned char)b[i];
+        if(x>='a'&&x<='z')x=(unsigned char)(x-'a'+'A');
+        if(y>='a'&&y<='z')y=(unsigned char)(y-'a'+'A');
+        if(x!=y)return false;
+    }
+    return true;
+}
 
 typedef struct dtc_profile_row {
     char firmware[9];
@@ -18,7 +28,7 @@ bool mems_manager_rosco_get_dtc_profile(bool confirmed_na,const char* firmware,s
 {
     if(!confirmed_na||!firmware||length!=8u||!output)return false;
     for(size_t i=0;i<sizeof(rows)/sizeof(rows[0]);++i){
-        if(memcmp(firmware,rows[i].firmware,8u)!=0)continue;
+        if(!firmware_name_equal(firmware,rows[i].firmware))continue;
         if(has_identity&&identity!=rows[i].identity)return false;
         *output=rows[i].profile;
         return true;

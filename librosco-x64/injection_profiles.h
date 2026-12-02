@@ -17,7 +17,7 @@ typedef struct mems_injection_sample {
     int64_t transient_ns;
     uint8_t state_known, transient_active;
 } mems_injection_sample;
-/* Exact eight-character identifier from an independently established ECU identity.
+/* Exact eight-character identifier (ASCII case-insensitive) from an independently established ECU identity.
  * No effect on connection, raw reads or other diagnostic functions. Unknown
  * profiles return false without changing output. Caller may also supply a
  * separately qualified profile to the calculator. */
