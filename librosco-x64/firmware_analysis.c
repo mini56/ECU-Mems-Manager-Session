@@ -139,3 +139,24 @@ bool mems_manager_mems3_region_checksum(uint8_t region,const uint8_t* image,size
     *out=r;
     return true;
 }
+
+bool mems_manager_mems19_rom_checksum(const uint8_t* image,size_t length,uint16_t qualified_seed,
+    mems_mems19_checksum_report* out)
+{
+    mems_mems19_checksum_report r={0};
+    uint16_t crc=qualified_seed;
+    if(!image||!out||(length!=0x7FFEu&&length!=0x8000u))return false;
+    for(size_t i=0;i<0x7FFEu;++i){
+        crc^=image[i];
+        for(unsigned j=0;j<8u;++j)
+            crc=(uint16_t)((crc>>1)^((crc&1u)?0xA001u:0u));
+    }
+    r.calculated=crc;
+    if(length==0x8000u){
+        r.stored_present=true;
+        r.stored=(uint16_t)(image[0x7FFEu]|((uint16_t)image[0x7FFFu]<<8));
+        r.matches=r.stored==crc;
+    }
+    *out=r;
+    return true;
+}

@@ -84,5 +84,26 @@ int main(void)
             CHECK(!mems_manager_mems3_region_checksum(255,region,n,&q)&&q.expected_sum==0x1234);
         }
     }
+    {
+        static uint8_t image[0x8000u];
+        mems_mems19_checksum_report q={0};
+        CHECK(mems_manager_mems19_rom_checksum(image,0x7FFEu,0x4B42u,&q)&&q.calculated==0x42E4u&&!q.stored_present&&!q.matches);
+        image[0x7FFEu]=0xE4u;image[0x7FFFu]=0x42u;
+        CHECK(mems_manager_mems19_rom_checksum(image,sizeof(image),0x4B42u,&q)&&q.calculated==0x42E4u&&q.stored==0x42E4u&&q.stored_present&&q.matches);
+        image[0x7FFFu]^=1u;
+        CHECK(mems_manager_mems19_rom_checksum(image,sizeof(image),0x4B42u,&q)&&q.stored_present&&!q.matches&&q.calculated==0x42E4u);
+        for(size_t i=0;i<0x7FFEu;++i)image[i]=(uint8_t)i;
+        image[0x7FFEu]=0x5Cu;image[0x7FFFu]=0x4Fu;
+        CHECK(mems_manager_mems19_rom_checksum(image,sizeof(image),0x4654u,&q)&&q.matches&&q.calculated==0x4F5Cu);
+        CHECK(mems_manager_mems19_rom_checksum(image,sizeof(image),0x4B42u,&q)&&!q.matches);
+        image[0x7FFDu]^=1u;
+        CHECK(mems_manager_mems19_rom_checksum(image,sizeof(image),0x4654u,&q)&&!q.matches);
+        q.calculated=0x1234u;
+        CHECK(!mems_manager_mems19_rom_checksum(image,0x7FFDu,0,&q)&&q.calculated==0x1234u);
+        CHECK(!mems_manager_mems19_rom_checksum(image,0x7FFFu,0,&q)&&q.calculated==0x1234u);
+        CHECK(!mems_manager_mems19_rom_checksum(image,0x8001u,0,&q)&&q.calculated==0x1234u);
+        CHECK(!mems_manager_mems19_rom_checksum(NULL,0x8000u,0,&q)&&q.calculated==0x1234u);
+        CHECK(!mems_manager_mems19_rom_checksum(image,0x8000u,0,NULL));
+    }
     printf("FIRMWARE_ANALYSIS %u/%u\n",checks-failures,checks);return failures?1:0;
 }
