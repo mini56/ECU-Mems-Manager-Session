@@ -148,6 +148,7 @@ ROSCO_API bool mems_manager_lucas5as_get_fob_state(const uint8_t* frame,size_t l
  * out=NULL/capacity=0 queries size; short buffer leaves outputs unchanged.
  * frame_valid says whether the request yielded an unambiguous complete
  * frame, independently of the caller's original buffer capacity.
+ * A failed purge before a new status write preserves the previous record.
  * Owner thread only; no requirement for a still-connected session. */
 ROSCO_API bool mems_manager_lucas5as_last_wire_status(
     const mems_manager_lucas5as_session* s,uint8_t* out,size_t capacity,

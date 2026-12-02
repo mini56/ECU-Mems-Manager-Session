@@ -21,7 +21,7 @@ typedef struct {
     bool truncated_status;
     unsigned packet_size;
     bool no_echo,ambiguous;
-    bool fail_write;
+    bool fail_write,fail_purge;
     int opens;
     int closes;
     int breaks;
@@ -106,7 +106,7 @@ static BOOL WINAPI MockPurgeComm(HANDLE h,DWORD flags)
 {
     (void)h;
     if(flags & PURGE_RXCLEAR) g.in_size=g.in_cursor=0;
-    return TRUE;
+    return !g.fail_purge;
 }
 static BOOL WINAPI MockSetCommBreak(HANDLE h)
 {
@@ -263,6 +263,18 @@ int main(void)
     mems_manager_lucas5as_close(session);
     session=NULL;
     CHECK(g.closes==1);
+
+    reset_fake();
+    CHECK(mems_manager_lucas5as_open_normal("COM99",&session));
+    {
+        uint8_t saved[255],actual[255];size_t n=0,m=0;bool valid=false;
+        CHECK(mems_manager_lucas5as_last_wire_status(session,saved,sizeof(saved),&n,&valid)&&valid&&n==51);
+        const int before=g.status_reads;
+        g.fail_purge=true;
+        CHECK(!mems_manager_lucas5as_read_status(session,packet,sizeof(packet),&got)&&g.status_reads==before);
+        CHECK(mems_manager_lucas5as_last_wire_status(session,actual,sizeof(actual),&m,&valid)&&valid&&m==n&&!memcmp(saved,actual,n));
+    }
+    mems_manager_lucas5as_close(session);session=NULL;
 
     reset_fake();
     g.bad_wake=true;

@@ -127,10 +127,11 @@ static bool request_status(mems_manager_lucas5as_session *session,
     DWORD sent=0;
     const uint8_t request=0x83u;
     if(!session||!serial_usable(session->serial)||!frame||!written||!capacity)return false;
-    session->last_wire_length=0;session->last_wire_valid=false;
     if(!PurgeComm(session->serial,PURGE_RXCLEAR)){
         session->connected=false;return false;
     }
+    /* Preserve prior status evidence if no new status write is attempted. */
+    session->last_wire_length=0;session->last_wire_valid=false;
     const BOOL wrote=WriteFile(session->serial,&request,1,&sent,NULL);
     if(sent==1)observe_open(trace,user,1,&request,1);
     if(!wrote||sent!=1){session->connected=false;return false;}

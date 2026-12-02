@@ -9,6 +9,7 @@ struct mems_manager_mems2j_session {
     uint32_t last_duration;
     bool rom_reply_uncertain;
     mems_manager_framed_reply last_reply;
+    mems_manager_exchange_timing timing;
 };
 static unsigned checks,failures,calls;
 static mems_manager_mems2j_result injected;
@@ -26,6 +27,9 @@ bool mems_manager_mems2j_is_open(const mems_manager_mems2j_session* s){return s&
 static void set_result(mems_manager_mems2j_session* s,mems_manager_mems2j_result result,uint8_t negative,uint32_t duration){if(s){s->last_result=result;s->last_negative=negative;s->last_duration=duration;}}
 static bool exchange(mems_manager_mems2j_session* s,const uint8_t* cmd,size_t n,const uint8_t* p,size_t pn,uint32_t timeout,uint8_t* out,size_t cap,size_t* written){
     ++calls;CHECK(s&&cmd&&p&&out&&written&&timeout!=0u&&cap==MEMS_CODEC_MAX_PAYLOAD);
+    ++s->timing.sequence;s->timing.flags=MEMS_EXCHANGE_TX_COMPLETE;
+    memset(&s->last_reply,0,sizeof(s->last_reply));
+    s->last_reply.sequence=s->timing.sequence;s->last_reply.requested_service=cmd[0];
     if(cmd[0]==0x23u)s->rom_reply_uncertain=true;
     if(rom_mode){
         uint32_t addr=((uint32_t)cmd[1]<<16)|((uint32_t)cmd[2]<<8)|cmd[3];
@@ -40,6 +44,23 @@ static bool exchange(mems_manager_mems2j_session* s,const uint8_t* cmd,size_t n,
         *written=count+1u;
         if(rom_fail_at==calls&&rom_fault_mode==3)--*written;
         if(rom_fail_at==calls&&rom_fault_mode==4)out[0]=0x62;
+        if(rom_fail_at==calls&&rom_fault_mode>=6u){
+            s->last_reply.terminal=1;
+            s->last_reply.length=(uint16_t)*written;
+            memcpy(s->last_reply.bytes,out,*written);
+            s->timing.flags|=MEMS_EXCHANGE_POSITIVE;
+            if(rom_fault_mode==8u||rom_fault_mode==9u){
+                s->last_reply.length=3;s->last_reply.bytes[0]=0x7F;
+                s->last_reply.bytes[1]=0x23;s->last_reply.bytes[2]=rom_fault_mode==8u?0x31:0x78;
+                s->last_reply.terminal=rom_fault_mode==8u;
+                s->timing.flags&=~MEMS_EXCHANGE_POSITIVE;
+            }
+            if(rom_fault_mode==10u)--s->last_reply.sequence;
+            if(rom_fault_mode==11u)--s->last_reply.length;
+            if(rom_fault_mode==12u)s->last_reply.bytes[0]=0x62;
+            set_result(s,rom_fault_mode==7u?MEMS_MANAGER_2J_CANCELLED:MEMS_MANAGER_2J_TIMEOUT,0,17);
+            return false;
+        }
         rom_next+=count;return true;
     }
     CHECK(n==want_n&&pn==want_p&&!memcmp(cmd,want,n)&&!memcmp(p,want_prefix,pn));
@@ -197,6 +218,22 @@ int main(void){
         rom_end=rom_next+65;rom_fail_at=rom_fault_mode=0;rom_cancel_at=1;
         CHECK(!mems_manager_mems2j_read_rom_partial(&s,MEMS_2J_ROM_FIRST,MEMS_2J_ROM_END,MEMS_2J_ROM_FIRST,65,500,image,65,&rr));
         CHECK(rr.completed==32&&rr.result==MEMS_MANAGER_2J_CANCELLED&&image[0]==0x10&&image[32]==0xCD);
+        /* A checksum-valid terminal reply after the host stop is evidence,
+         * not a successful call. Exercise atomic and partial publication,
+         * negative, pending, stale sequence, short and wrong prefix. */
+        for(unsigned partial=0;partial<2u;++partial)for(unsigned mode=6;mode<=12u;++mode){
+            s.rom_reply_uncertain=false;calls=0;rom_next=MEMS_2J_ROM_FIRST;
+            rom_end=rom_next+65;rom_fail_at=2;rom_fault_mode=mode;rom_cancel_at=0;
+            memset(image,0xCD,65);
+            bool ok=partial?mems_manager_mems2j_read_rom_partial(&s,MEMS_2J_ROM_FIRST,MEMS_2J_ROM_END,MEMS_2J_ROM_FIRST,65,500,image,65,&rr):
+                mems_manager_mems2j_read_rom_range(&s,MEMS_2J_ROM_FIRST,MEMS_2J_ROM_END,MEMS_2J_ROM_FIRST,65,500,image,65,&rr);
+            const unsigned completed=mode<=7u?64u:32u;
+            CHECK(!ok&&calls==2u&&rr.transactions==2u&&rr.completed==completed&&rr.failed_address==MEMS_2J_ROM_FIRST+32u);
+            CHECK(rr.result==(mode==7u?MEMS_MANAGER_2J_CANCELLED:MEMS_MANAGER_2J_TIMEOUT));
+            CHECK(s.rom_reply_uncertain==(mode>=9u));
+            for(unsigned k=0;k<65u;++k){const uint32_t addr=MEMS_2J_ROM_FIRST+k;
+                CHECK(image[k]==(partial&&k<completed?(uint8_t)(addr^(addr>>8)^(addr>>16)):0xCD));}
+        }
         calls=0;s.ready=false;
         CHECK(!mems_manager_mems2j_read_rom_range(&s,MEMS_2J_ROM_FIRST,MEMS_2J_ROM_END,MEMS_2J_ROM_FIRST,1,500,image,1,&rr)&&!calls&&rr.result==MEMS_MANAGER_2J_NOT_CONNECTED);
         rom_mode=false;

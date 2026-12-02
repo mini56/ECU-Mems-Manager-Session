@@ -132,9 +132,11 @@ static bool exchange(mems_manager_rc5_session *s,uint8_t command,
         !mems_rc5_make_request(command,sent,sizeof(sent)))return false;
     /* Discard stale input before each explicit request. */
     s->received_count=0;
-    if(faults)s->last_fault_length=0;
     if (!PurgeComm(s->port,PURGE_RXCLEAR)){s->awake=s->ready=false;return false;}
     if(is_cancelled(s))return false;
+    /* No new request was attempted until this point. A failed purge or
+     * cancellation before transmission cannot erase a previous packet. */
+    if(faults)s->last_fault_length=0;
     BOOL wrote=WriteFile(s->port,sent,sizeof(sent),&written,NULL);
     if(written&&written<=sizeof(sent))report_io(s,1,sent,written);
     if(!wrote||written!=sizeof(sent)){s->awake=s->ready=false;return false;}

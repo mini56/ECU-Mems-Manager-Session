@@ -7,7 +7,7 @@ static struct {
     uint8_t q[256];size_t n,pos;
     unsigned opens,closes,levels,tx,rx,pings,reads,clears;
     bool no_wake,no_ping,no_clear,empty,echo,bad_checksum,fail_port,cancel,partial_dtc;
-    bool cancel_on_purge;
+    bool cancel_on_purge,fail_purge;
     bool partial_failed_read,cancel_on_complete,expire_on_complete;
     unsigned read_calls;
     bool level_log[16];ULONGLONG time_log[16];
@@ -32,7 +32,7 @@ static BOOL WINAPI FakeGetCommState(HANDLE h,LPDCB p){(void)h;return p&&p->DCBle
 static BOOL WINAPI FakeSetCommState(HANDLE h,LPDCB p){(void)h;return p&&p->BaudRate==2400&&p->ByteSize==8&&p->Parity==NOPARITY&&p->StopBits==ONESTOPBIT&&!p->fParity;}
 static BOOL WINAPI FakeGetCommTimeouts(HANDLE h,LPCOMMTIMEOUTS p){(void)h;memset(p,0,sizeof(*p));return TRUE;}
 static BOOL WINAPI FakeSetCommTimeouts(HANDLE h,LPCOMMTIMEOUTS p){(void)h;return p&&p->ReadTotalTimeoutConstant==40;}
-static BOOL WINAPI FakePurgeComm(HANDLE h,DWORD mask){(void)h;if(mask&PURGE_RXCLEAR)g.n=g.pos=0;if(g.cancel_on_purge)g.cancel=true;return TRUE;}
+static BOOL WINAPI FakePurgeComm(HANDLE h,DWORD mask){(void)h;if(mask&PURGE_RXCLEAR)g.n=g.pos=0;if(g.cancel_on_purge)g.cancel=true;return !g.fail_purge;}
 static BOOL record_level(bool b){
     const uint8_t wake[]={0x55,0x06,0x3B};
     if(g.levels<16){g.level_log[g.levels]=b;g.time_log[g.levels]=g.clock;}
@@ -171,6 +171,17 @@ int main(void){
         CHECK(g.pos==g.n&&g.read_calls-before==(unsigned)((g.n+1u)/2u));
         CHECK(mems_manager_rc5_get_last_fault_packet(s,p,sizeof(p),&n)&&n==9);
         CHECK(mems_rc5_validate_frame(p,n)&&mems_rc5_fault_count(p,n)==3);
+        mems_manager_rc5_close_session(s);s=NULL;
+    }
+    for(unsigned fault=0;fault<2u;++fault){
+        reset();
+        CHECK(mems_manager_rc5_open_transport("COM99",&s,cancelled,trace,NULL));
+        CHECK(mems_manager_rc5_wakeup(s)&&mems_manager_rc5_ping(s));
+        CHECK(mems_manager_rc5_read_faults(s,p,sizeof(p),&n)&&n==9);
+        uint8_t saved[9];memcpy(saved,p,9);const unsigned before=g.reads;
+        g.cancel_on_purge=fault==0;g.fail_purge=fault==1;
+        CHECK(!mems_manager_rc5_read_faults(s,p,sizeof(p),&n)&&g.reads==before);
+        CHECK(mems_manager_rc5_get_last_fault_packet(s,p,sizeof(p),&n)&&n==9&&!memcmp(saved,p,9));
         mems_manager_rc5_close_session(s);s=NULL;
     }
     reset();g.no_wake=true;

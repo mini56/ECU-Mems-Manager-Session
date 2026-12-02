@@ -144,7 +144,10 @@ ROSCO_API void mems_manager_mems2j_close(
  * definitive reply (timeout, cancellation or invalid reply contract),
  * subsequent 23 requests on that session fail with PROTOCOL_FAILURE
  * without I/O. Close/re-establish the session before reading by address
- * again. Other diagnostic services are not blocked by this condition. */
+ * again. A complete terminal positive of the exact requested length and
+ * prefix, or terminal negative for the current exchange, settles the wire
+ * even if the call stopped on timeout/cancellation. The call still fails.
+ * Other diagnostic services are not blocked by this condition. */
 typedef struct mems_2j_transaction_report {
     uint32_t result;
     uint8_t negative_response_code;
@@ -202,9 +205,12 @@ ROSCO_API bool mems_manager_mems2j_read_rom_range(mems_manager_mems2j_session* s
     uint32_t qualified_start,uint32_t qualified_end,uint32_t address,size_t length,
     uint32_t timeout_ms,uint8_t* output,size_t capacity,mems_2j_rom_read_report* report);
 /* Same qualified interval and settled-response rules. On failure, publish
- * exactly report.completed previously validated bytes; leave remaining
- * output untouched. False still denotes failure; the report retains the
- * actual error. An uncertain reply never becomes valid evidence. */
+ * exactly report.completed validated bytes, including an exact complete
+ * terminal block retained by the native receiver on timeout/cancellation.
+ * Leave remaining output untouched. False still denotes failure; the
+ * report retains the actual error and failed_address identifies the stopped
+ * transaction, even if its data was received. An uncertain reply never
+ * becomes valid evidence. The atomic range API still discards all output. */
 ROSCO_API bool mems_manager_mems2j_read_rom_partial(mems_manager_mems2j_session* s,
     uint32_t qualified_start,uint32_t qualified_end,uint32_t address,size_t length,
     uint32_t timeout_ms,uint8_t* output,size_t capacity,mems_2j_rom_read_report* report);

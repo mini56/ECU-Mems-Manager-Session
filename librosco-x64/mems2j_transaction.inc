@@ -1,4 +1,20 @@
 /* Included in the 2J transport so the checked exchange remains private. */
+/* Only the current, fully transmitted exchange can settle an address-less
+ * reply. A matching prefix alone or an old cache is never sufficient. */
+static bool current_rom_reply(const mems_manager_mems2j_session* s,uint64_t before)
+{
+    return s->timing.sequence!=before&&s->last_reply.sequence==s->timing.sequence&&
+        (s->timing.flags&MEMS_EXCHANGE_TX_COMPLETE)&&s->last_reply.terminal&&
+        s->last_reply.requested_service==0x23u;
+}
+static bool stopped_rom_positive(const mems_manager_mems2j_session* s,uint64_t before,
+    uint8_t count,const uint8_t* prefix,size_t prefix_length)
+{
+    return (s->last_result==MEMS_MANAGER_2J_CANCELLED||s->last_result==MEMS_MANAGER_2J_TIMEOUT)&&
+        current_rom_reply(s,before)&&(s->timing.flags&MEMS_EXCHANGE_POSITIVE)&&
+        s->last_reply.length==(size_t)count+1u&&prefix_length<=s->last_reply.length&&
+        memcmp(s->last_reply.bytes,prefix,prefix_length)==0;
+}
 static bool transaction_impl(mems_manager_mems2j_session* s,
     const uint8_t* request,size_t request_length,const uint8_t* prefix,size_t prefix_length,
     uint32_t timeout_ms,uint8_t* response,size_t capacity,size_t* written,
@@ -38,6 +54,7 @@ static bool transaction_impl(mems_manager_mems2j_session* s,
         set_result(s,MEMS_MANAGER_2J_PROTOCOL_FAILURE,0,0);
         r.result=MEMS_MANAGER_2J_PROTOCOL_FAILURE;goto finish;
     }
+    const uint64_t before=s->timing.sequence;
     ok=exchange(s,command,request_length,expected,prefix_length,timeout_ms,raw,sizeof(raw),&n);
     /* Independently check the exchange result before publishing bytes.
      * Raw API still accepts every matching reply from prefix length upwards.
@@ -48,9 +65,17 @@ static bool transaction_impl(mems_manager_mems2j_session* s,
     /* A terminal negative response or a positive reply satisfying the
      * caller's contract settles this request. A capacity error after a
      * valid reply does not make the wire state uncertain. */
-    if(command[0]==0x23u&&((ok&&n==(size_t)command[4]+1u)||
-        s->last_result==MEMS_MANAGER_2J_NEGATIVE_RESPONSE))
-        s->rom_reply_uncertain=false;
+    if(command[0]==0x23u){
+        const size_t exact=(size_t)command[4]+1u;
+        const bool stopped_positive=exact>=minimum_reply&&exact<=maximum_reply&&
+            stopped_rom_positive(s,before,command[4],expected,prefix_length);
+        const bool stopped_negative=current_rom_reply(s,before)&&
+            s->last_reply.length>=3u&&s->last_reply.bytes[0]==0x7Fu&&
+            s->last_reply.bytes[1]==0x23u&&s->last_reply.bytes[2]!=0x78u;
+        if((ok&&n==exact)||s->last_result==MEMS_MANAGER_2J_NEGATIVE_RESPONSE||
+           stopped_positive||stopped_negative)
+            s->rom_reply_uncertain=false;
+    }
     if(ok&&n>capacity){set_result(s,MEMS_MANAGER_2J_INVALID_ARGUMENT,0,s->last_duration);s->last_reply.call_result=MEMS_MANAGER_2J_INVALID_ARGUMENT;ok=false;}
     if(ok){memcpy(response,raw,n);*written=n;}
     r.result=s->last_result;r.negative_response_code=s->last_negative;r.duration_ms=s->last_duration;
@@ -108,10 +133,19 @@ static bool read_rom_range_impl(mems_manager_mems2j_session* s,
         mems_2j_transaction_report tr={MEMS_MANAGER_2J_INVALID_ARGUMENT,0,0};
         if(is_cancelled(s)){r.result=MEMS_MANAGER_2J_CANCELLED;r.failed_address=current;goto done;}
         ++r.transactions;
+        const uint64_t before=s->timing.sequence;
         if(!mems_manager_mems2j_transaction_checked(s,request,sizeof(request),prefix,sizeof(prefix),
             timeout_ms,(size_t)count+1u,(size_t)count+1u,reply,sizeof(reply),&got,&tr)){
             r.result=tr.result;r.negative_response_code=tr.negative_response_code;
-            r.last_duration_ms=tr.duration_ms;r.failed_address=current;goto done;
+            r.last_duration_ms=tr.duration_ms;r.failed_address=current;
+            /* The native receiver has already checked framing and checksum.
+             * Keep the exact block if the only failure was cancellation or
+             * deadline processing. The atomic API still publishes nothing. */
+            if(stopped_rom_positive(s,before,count,prefix,sizeof(prefix))){
+                memcpy(staged+r.completed,s->last_reply.bytes+1,count);
+                r.completed+=count;
+            }
+            goto done;
         }
         r.last_duration_ms=tr.duration_ms;
         if(got!=(size_t)count+1u){

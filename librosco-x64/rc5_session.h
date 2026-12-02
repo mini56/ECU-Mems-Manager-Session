@@ -35,8 +35,9 @@ ROSCO_API bool mems_manager_rc5_read_faults(mems_manager_rc5_session *s,
  * read, independent of the original output buffer or later link state.
  * A complete packet already received before cancellation/expiry is retained
  * even when the fault read itself returns false.
- * No I/O. NULL/0 queries size. A later attempted fault read resets it;
- * pre-I/O rejected calls and non-fault operations do not. */
+ * No I/O. NULL/0 queries size. A later fault write attempt resets it;
+ * failed purge, cancellation before transmission and non-fault operations
+ * do not erase the previous packet. */
 ROSCO_API bool mems_manager_rc5_get_last_fault_packet(const mems_manager_rc5_session* s,
     uint8_t* packet,size_t capacity,size_t* length);
 /* Existing fault codec plus the immutable Manager 205 description key.
