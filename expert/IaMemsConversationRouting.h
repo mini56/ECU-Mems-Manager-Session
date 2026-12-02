@@ -153,22 +153,42 @@ inline QString requestedStructuredGeneration(const QString &question)
     return QString();
 }
 
-// Match the actual acquired transport, never require a complete legacy
-// structure for a question about a received field. ROSCO 80/7D is shared
-// by 1.3 and 1.6; this permits common data, not attribution of an exact ROM.
+// A live question can contain decimal measurements (e.g. 1.9 V).
+// Do not treat them as an ECU generation. Keep documentary sheet lookup
+// unchanged; live matching requires a family marker next to the version.
+inline QStringList liveGenerations(const QString &question)
+{
+    static const QRegularExpression re(QStringLiteral(
+        "\\b(?:mems|rosco|ecu|obd)\\s*[-:]?\\s*(1\\.[2369]|1[2369]|2j|3)(?![\\w.]|\\s*[,\\.]\\d)"));
+    QStringList result;
+    auto matches=re.globalMatch(normalize(question));
+    while(matches.hasNext()){
+        QString value=matches.next().captured(1).toUpper();
+        if(value.size()==2&&value.startsWith(QLatin1Char('1')))
+            value.insert(1,QLatin1Char('.'));
+        if(!result.contains(value))result<<value;
+    }
+    return result;
+}
+inline bool liveGenerationCompatible(const QString &question,const QStringList &compatible)
+{
+    const auto requested=liveGenerations(question);
+    return requested.isEmpty()||(requested.size()==1&&compatible.contains(requested.constFirst()));
+}
+
+// Match the acquired transport, not a firmware catalogue or total length.
 inline bool structuredGenerationCompatible(const QString &question,const QString &family)
 {
     if(isDocumentationQuestion(question))return false;
-    const QString legacy=requestedGeneration(question);
-    const QString structured=requestedStructuredGeneration(question);
-    if(!legacy.isEmpty()){
-        if(!structured.isEmpty())return false;
-        if(family==QStringLiteral("MEMS 1.9 80/7D"))return legacy==QStringLiteral("1.9");
-        if(family==QStringLiteral("ROSCO 80/7D"))
-            return legacy==QStringLiteral("1.3")||legacy==QStringLiteral("1.6");
-        return false;
-    }
-    return structured.isEmpty()||family==QStringLiteral("MEMS ")+structured;
+    if(family==QStringLiteral("MEMS 1.9 80/7D"))
+        return liveGenerationCompatible(question,{QStringLiteral("1.9")});
+    if(family==QStringLiteral("ROSCO 80/7D"))
+        return liveGenerationCompatible(question,{QStringLiteral("1.3"),QStringLiteral("1.6")});
+    if(family==QStringLiteral("MEMS 2J"))
+        return liveGenerationCompatible(question,{QStringLiteral("2J")});
+    if(family==QStringLiteral("MEMS 3"))
+        return liveGenerationCompatible(question,{QStringLiteral("3")});
+    return liveGenerationCompatible(question,{});
 }
 
 inline bool isReferenceSheetRequest(const QString &question)

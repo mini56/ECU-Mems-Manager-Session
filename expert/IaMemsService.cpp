@@ -522,8 +522,7 @@ bool IaMemsService::ordinaryEvidenceMatches(const QString &question) const
     const auto *p=m_ordinaryDtcEvidence.identifiedProfile();
     const auto *requested=IaMemsNa::requestedProfile(question);
     if(requested&&requested!=p)return false;
-    const QString generation=IaMemsConversationRouting::requestedGeneration(question);
-    return !p||generation.isEmpty()||generation==QStringLiteral("1.6");
+    return !p||IaMemsConversationRouting::liveGenerationCompatible(question,{QStringLiteral("1.6")});
 }
 
 QString IaMemsService::ordinaryCorrectionAnswer(const QString &question) const
@@ -617,8 +616,7 @@ void IaMemsService::setNaDiagnostic(const Mems16Na::SessionEvidence &na,const me
 QString IaMemsService::naAnswer(const QString &question) const
 {
     using namespace Mems16Na;
-    if(IaMemsNa::otherRoute(question)||!IaMemsNa::relevant(question)||
-       !IaMemsConversationRouting::requestedStructuredGeneration(question).isEmpty())return QString();
+    if(IaMemsNa::otherRoute(question)||!IaMemsNa::relevant(question))return QString();
     const int dtc=IaMemsNa::requestedDtc(question);
     const auto *actual=m_naEvidence.identifiedProfile();
     const auto *requested=IaMemsNa::requestedProfile(question);
@@ -626,8 +624,7 @@ QString IaMemsService::naAnswer(const QString &question) const
         const QString ordinary=dtc>=0?ordinaryDtcAnswer(question,dtc):ordinaryCorrectionAnswer(question);
         if(!ordinary.isEmpty())return ordinary;
     }
-    const QString generation=IaMemsConversationRouting::requestedGeneration(question);
-    if(!generation.isEmpty()&&generation!=QStringLiteral("1.6"))return QString();
+    if(!IaMemsConversationRouting::liveGenerationCompatible(question,{QStringLiteral("1.6")}))return QString();
     const bool live=m_connected && actual;
     if(!live || (requested && requested!=actual)){
         if(IaMemsNa::explicitReference(question))return IaMemsNa::referenceAnswer(question);
@@ -856,13 +853,13 @@ void IaMemsService::addInjectionObservation(double finalMs,double baseMs,double 
 QString IaMemsService::injectionAnswer(const QString &question) const
 {
     using namespace IaResponseLogic;
-    if(IaMemsConversationRouting::isDocumentationQuestion(question)||IaMemsNa::otherRoute(question)||
-       !IaMemsConversationRouting::requestedStructuredGeneration(question).isEmpty())return QString();
-    // Explicitly requesting another generation must not return this ECU's RAM sample.
-    const QString generation=IaMemsConversationRouting::requestedGeneration(question);
+    if(IaMemsConversationRouting::isDocumentationQuestion(question)||IaMemsNa::otherRoute(question))return QString();
+    // An explicit different/multiple generation request cannot be answered
+    // using this ECU's RAM sample. A decimal value is not a family request.
+    const auto requested=IaMemsConversationRouting::liveGenerations(question);
+    if(requested.size()>1||requested.contains(QStringLiteral("2J"))||requested.contains(QStringLiteral("3"))||
+       (!m_context.family.isEmpty()&&!IaMemsConversationRouting::liveGenerationCompatible(question,{m_context.family.toUpper()})))return QString();
     const QString t=normalize(question);
-    if(hasAny(t,{"mems","rosco","ecu","obd"})&&!generation.isEmpty()&&
-       !m_context.family.isEmpty()&&generation!=m_context.family)return QString();
     const bool injection=hasAny(t,{"injection","inyeccion","einspritz","iniezion","injecao"});
     if(!hasAny(t,{"mode 4","mode4"})&&
        !(injection&&hasAny(t,{"final","base","transitoire","transient","transitorio","transitoria","endzeit","einspritzzeit"})))return QString();
@@ -998,6 +995,12 @@ ExpertContext IaMemsService::questionContext(const QString &question) const
 
     const QString structured=IaMemsConversationRouting::requestedStructuredGeneration(question);
     if(!structured.isEmpty())context.family=structured;
+    // Keep documentary lookup as before. Do not select an arbitrary first
+    // family or mistake a numerical reading for an identity in live queries.
+    if(!IaMemsConversationRouting::isDocumentationQuestion(question)){
+        const auto requested=IaMemsConversationRouting::liveGenerations(question);
+        context.family=requested.size()==1?requested.constFirst():requested.isEmpty()?m_context.family:QString();
+    }
     if(context.family!=m_context.family)context.firmware.clear();
 
     static const QRegularExpression firmwareRx(QStringLiteral("\\b([A-Z]{4,}[A-Z0-9]*[0-9]{3,})\\b"));
@@ -1069,12 +1072,9 @@ QString IaMemsService::groundingFor(const QString &question)
     const IaResponseLogic::Intent intent = IaResponseLogic::classify(question);
     if (intent == IaResponseLogic::Intent::Captures)
         return IaResponseLogic::capturesAnswer();
-    const QString structuredGeneration=IaMemsConversationRouting::requestedStructuredGeneration(question);
-    const QString legacyGeneration=containsAny(text,{QStringLiteral("mems"),QStringLiteral("ecu"),QStringLiteral("rosco"),QStringLiteral("obd")})
-        ?IaMemsConversationRouting::requestedGeneration(question):QString();
-    const QString requested=structuredGeneration.isEmpty()?legacyGeneration:structuredGeneration;
-    if(!requested.isEmpty()&&!m_context.family.isEmpty()&&
-       requested.compare(m_context.family,Qt::CaseInsensitive)!=0){
+    const auto requested=IaMemsConversationRouting::liveGenerations(question);
+    if(requested.size()>1||(!m_context.family.isEmpty()&&
+       !IaMemsConversationRouting::liveGenerationCompatible(question,{m_context.family.toUpper()}))){
         const QString documentaryKnowledge=knowledgeAnswer(question);
         return documentaryKnowledge.isEmpty()?I18n::text(29000):documentaryKnowledge;
     }

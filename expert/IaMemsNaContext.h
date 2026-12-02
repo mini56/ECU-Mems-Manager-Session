@@ -11,8 +11,8 @@
 #include <QDateTime>
 
 namespace IaMemsNa {
-inline ExpertObservation observation(const Mems16Na::SessionEvidence &na,
-                                      const mems_data &data,qint64 timestamp)
+inline ExpertObservation additionalObservation(const Mems16Na::SessionEvidence &na,
+                                                const mems_data &data,qint64 timestamp)
 {
     using namespace Mems16Na;
     ExpertObservation out;
@@ -26,15 +26,6 @@ inline ExpertObservation observation(const Mems16Na::SessionEvidence &na,
         if(value.availability==Availability::Available)
             v.insert(name,value.calculated);
     };
-    // Independent measurements retained in the Diagnostic page.
-    v.insert(QStringLiteral("rpm"),data.engine_rpm);
-    v.insert(QStringLiteral("coolant_c"),int(data.coolant_temp)-55.0);
-    v.insert(QStringLiteral("intake_air_c"),int(data.intake_air_temp)-55.0);
-    v.insert(QStringLiteral("map_kpa"),data.map_kpa);
-    v.insert(QStringLiteral("battery_v"),data.battery_voltage/10.0);
-    v.insert(QStringLiteral("coil_time_ms"),data.coil_time*0.002);
-    v.insert(QStringLiteral("ignition_advance_deg"),data.ignition_advance*0.5-24.0);
-    v.insert(QStringLiteral("iac_position"),data.iac_position);
     const auto shortTrim=Mems219::correctionReading(na,true,data.short_term_fuel_trim);
     v.insert(QStringLiteral("short_term_trim_raw"),data.short_term_fuel_trim);
     if(shortTrim.kind==Mems219::CorrectionKind::Qualified)
@@ -67,28 +58,34 @@ inline ExpertObservation observation(const Mems16Na::SessionEvidence &na,
     }
     return out;
 }
+inline ExpertObservation observation(const Mems16Na::SessionEvidence &na,
+                                      const mems_data &data,qint64 timestamp)
+{
+    auto out=additionalObservation(na,data,timestamp);
+    auto &v=out.values;
+    // Independent measurements retained in the Diagnostic page.
+    v.insert(QStringLiteral("rpm"),data.engine_rpm);
+    v.insert(QStringLiteral("coolant_c"),int(data.coolant_temp)-55.0);
+    v.insert(QStringLiteral("intake_air_c"),int(data.intake_air_temp)-55.0);
+    v.insert(QStringLiteral("map_kpa"),data.map_kpa);
+    v.insert(QStringLiteral("battery_v"),data.battery_voltage/10.0);
+    v.insert(QStringLiteral("coil_time_ms"),data.coil_time*0.002);
+    v.insert(QStringLiteral("ignition_advance_deg"),data.ignition_advance*0.5-24.0);
+    v.insert(QStringLiteral("iac_position"),data.iac_position);
+    return out;
+}
 // The ordinary diagnostic engine keeps its existing inputs. Append the
 // additional actual bytes and independently qualified readings from the
 // shared decoder, without replacing an existing historical value or routing
 // an ordinary ECU through the specialised NA diagnostic rules.
 inline void appendOrdinaryReceivedEvidence(ExpertObservation &target,const Mems16Na::SessionEvidence &s,const mems_data &data) {
     if(s.partialPair())return;
-    const auto extra=observation(s,data,target.timestampMs);
-    for(auto it=extra.values.constBegin();it!=extra.values.constEnd();++it){
-        const QString &key=it.key();
-        const bool received=key.endsWith(QStringLiteral("_raw"))||key.startsWith(QStringLiteral("na_"));
-        // Only keys for which the shared observation actually produced a
-        // physical value can be appended. Preserve the existing engine inputs.
-        const bool shared=key==QStringLiteral("idle_signed_rpm")||key==QStringLiteral("lambda_mv")||
-            key==QStringLiteral("lambda_fault_active")||key==QStringLiteral("closed_loop")||
-            key==QStringLiteral("injection_time_us")||key==QStringLiteral("short_term_trim_pct")||
-            key==QStringLiteral("idle_hot_steps")||key==QStringLiteral("learn_voltage_v")||
-            key==QStringLiteral("idle_error_rpm")||key==QStringLiteral("learn_count")||
-            key==QStringLiteral("ac_active")||key==QStringLiteral("tps_ref1_tps")||
-            key==QStringLiteral("tps_ref2_tps")||key==QStringLiteral("tps_ref3_tps")||
-            key==QStringLiteral("tps_ref4_tps");
-        if((received||shared)&&!target.values.contains(key))target.values.insert(key,it.value());
-    }
+    const auto extra=additionalObservation(s,data,target.timestampMs);
+    // The shared decoder itself determines field presence and qualification.
+    // No second list may discard a qualified field; existing engine inputs
+    // are never overwritten and ordinary baseline ownership stays unchanged.
+    for(auto it=extra.values.constBegin();it!=extra.values.constEnd();++it)
+        if(!target.values.contains(it.key()))target.values.insert(it.key(),it.value());
 }
 inline QString measurementDetails(const Mems16Na::SessionEvidence &na,const mems_data *received=nullptr)
 {

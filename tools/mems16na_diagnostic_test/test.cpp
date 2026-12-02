@@ -162,6 +162,25 @@ int main(int argc,char **argv) {
     CHECK(!ordinary.values.contains(QStringLiteral("na_dtc2_fault")));
     CHECK(!ordinary.values.contains(QStringLiteral("coolant_c")));
     CHECK(!ordinary.values.contains(QStringLiteral("injection_time_us")));
+    // All additional fields the shared decoder actually qualifies must
+    // survive the adapter, not just its former hand-maintained key list.
+    for(const auto &sample:{SessionEvidence{},na}){
+        ExpertObservation forwarded;forwarded.timestampMs=1002;
+        forwarded.values.insert(QStringLiteral("lambda_mv"),123.0);
+        const auto expected=IaMemsNa::additionalObservation(sample,d,1002);
+        IaMemsNa::appendOrdinaryReceivedEvidence(forwarded,sample,d);
+        for(auto it=expected.values.constBegin();it!=expected.values.constEnd();++it){
+            CHECK(forwarded.values.contains(it.key()));
+            CHECK(forwarded.values.value(it.key())==(it.key()==QStringLiteral("lambda_mv")?123.0:it.value()));
+        }
+        CHECK(!forwarded.values.contains(QStringLiteral("coolant_c")));
+    }
+    ExpertObservation extraQualified;extraQualified.timestampMs=1002;
+    IaMemsNa::appendOrdinaryReceivedEvidence(extraQualified,na,d);
+    CHECK(extraQualified.values.contains(QStringLiteral("throttle_voltage_v")));
+    CHECK(extraQualified.values.contains(QStringLiteral("idle_amplitude_rpm")));
+    CHECK(extraQualified.values.contains(QStringLiteral("idle_base_steps")));
+    CHECK(extraQualified.values.contains(QStringLiteral("throttle_angle_deg")));
     auto commonData=d;commonData.dtc0=3;commonData.dtc1=0xA6;
     ExpertObservation commonObs;commonObs.timestampMs=1003;
     IaMemsNa::appendOrdinaryReceivedEvidence(commonObs,SessionEvidence{},commonData);
@@ -224,6 +243,19 @@ int main(int argc,char **argv) {
     CHECK(structuredGenerationCompatible(QStringLiteral("Valeur MAP MEMS 3"),QStringLiteral("MEMS 3")));
     CHECK(!structuredGenerationCompatible(QStringLiteral("Valeur MAP MEMS 3"),QStringLiteral("MEMS 2J")));
     CHECK(!structuredGenerationCompatible(QStringLiteral("Valeur MAP MEMS 1.9"),QStringLiteral("MEMS 3")));
+    // Decimal readings must not be interpreted as firmware generations.
+    CHECK(structuredGenerationCompatible(QStringLiteral("Sonde lambda 1.9 V"),rosco));
+    CHECK(structuredGenerationCompatible(QStringLiteral("ECU tension lambda 1.6 V"),kline));
+    CHECK(structuredGenerationCompatible(QStringLiteral("MEMS 2J lambda 1.9 V"),QStringLiteral("MEMS 2J")));
+    CHECK(structuredGenerationCompatible(QStringLiteral("MEMS19 lambda 1.6 V"),kline));
+    CHECK(!structuredGenerationCompatible(QStringLiteral("MEMS 2J et MEMS 3"),QStringLiteral("MEMS 2J")));
+    CHECK(!structuredGenerationCompatible(QStringLiteral("MEMS 1.3 et MEMS 1.6"),rosco));
+    CHECK(!structuredGenerationCompatible(QStringLiteral("ECU 1.6 MAP"),kline));
+    CHECK(!structuredGenerationCompatible(QStringLiteral("MEMS 3 MAP"),kline));
+    CHECK(IaMemsConversationRouting::liveGenerations(QStringLiteral("ECU 1.9 et MEMS19")).size()==1);
+    CHECK(IaMemsConversationRouting::liveGenerations(QStringLiteral("MEMS 3.5 V")).isEmpty());
+    CHECK(IaMemsConversationRouting::liveGenerations(QStringLiteral("MEMS 3,5 V")).isEmpty());
+    CHECK(IaMemsConversationRouting::requestedGeneration(QStringLiteral("documentation 1.9"))==QStringLiteral("1.9"));
     CHECK(IaMemsNa::requestedProfile(QStringLiteral("AANMP002 DTC 1"))==na.identifiedProfile());
     const auto specificDtc4=IaMemsNa::referenceAnswer(QStringLiteral("AANMP002 DTC 4"));
     CHECK(specificDtc4.contains(I18n::text(29001)));
