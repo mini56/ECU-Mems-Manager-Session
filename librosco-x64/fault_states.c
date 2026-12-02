@@ -17,9 +17,12 @@ bool mems_manager_rosco_decode_variant_dtc(const uint8_t* frame80,size_t length8
     if(!valid_frame(frame80,length80)){frame80=NULL;length80=0;}
     if(!valid_frame(frame7d,length7d)){frame7d=NULL;length7d=0;}
     if(!length80&&!length7d)return false;
-    if(profile&&((profile->dtc0_mask!=0x03u&&profile->dtc0_mask!=0x23u)||
-       profile->dtc1_bit04>MEMS_DTC_THROTTLE_SWITCH||profile->dtc1_bit08>MEMS_DTC_THROTTLE_SWITCH||
-       profile->dtc2_bit04>MEMS_DTC_THROTTLE_SWITCH))profile=NULL; /* invalid optional interpretation cannot erase raw evidence */
+    /* A malformed description of one group must not invalidate an
+     * independent, caller-qualified description of another group. */
+    const bool qualified0=profile&&(profile->dtc0_mask==0x03u||profile->dtc0_mask==0x23u);
+    const bool qualified1=profile&&profile->dtc1_bit04<=MEMS_DTC_THROTTLE_SWITCH&&
+        profile->dtc1_bit08<=MEMS_DTC_THROTTLE_SWITCH;
+    const bool qualified2=profile&&profile->dtc2_bit04<=MEMS_DTC_THROTTLE_SWITCH;
     for(size_t i=0;i<MEMS_ROSCO_DTC_GROUPS;++i){
         const bool a=i<2u;
         const uint8_t* frame=a?frame80:frame7d;
@@ -30,7 +33,8 @@ bool mems_manager_rosco_decode_variant_dtc(const uint8_t* frame80,size_t length8
         g->raw=frame[offsets[i]];
         g->availability=MEMS_DTC_UNVERIFIED;
         g->unknown_bits=g->raw;
-        if(!profile){
+        const bool qualified=i==0u?qualified0:i==1u?qualified1:i==2u?qualified2:false;
+        if(!qualified){
             /* Common ordinary-frame masks from the active program. Partial
              * semantics never imply that the remaining indicators are clear. */
             if(i==0u){faults=0x03u;g->circuit[0]=MEMS_DTC_COOLANT;g->circuit[1]=MEMS_DTC_INTAKE;}
@@ -41,7 +45,6 @@ bool mems_manager_rosco_decode_variant_dtc(const uint8_t* frame80,size_t length8
             continue;
         }
         /* FF alone does not establish that an entire group is unused. */
-        if(i>=3u)continue;
         g->availability=MEMS_DTC_AVAILABLE;
         if(i==0u){
             faults=profile->dtc0_mask;
@@ -247,13 +250,14 @@ bool mems_manager_rosco_decode_qualified_dtc(const uint8_t* frame80,size_t lengt
     if(!valid_frame(frame80,length80)){frame80=NULL;length80=0;}
     if(!valid_frame(frame7d,length7d)){frame7d=NULL;length7d=0;}
     if(!length80&&!length7d)return false;
-    /* A bad optional layout count cannot qualify anything, but raw remains. */
-    if(!layouts||layout_count!=MEMS_ROSCO_DTC_GROUPS)layouts=NULL;
+    /* An explicit prefix is sufficient for its independent groups.
+     * Counts beyond the ABI's group order have no defined interpretation. */
+    if(!layouts||layout_count>MEMS_ROSCO_DTC_GROUPS)layout_count=0;
     r.length80=(uint8_t)length80;r.length7d=(uint8_t)length7d;
     if(length80)memcpy(r.raw80,frame80,length80);
     if(length7d)memcpy(r.raw7d,frame7d,length7d);
     for(size_t i=0;i<MEMS_ROSCO_DTC_GROUPS;++i){
-        const mems_rosco_dtc_layout* p=layouts?&layouts[i]:NULL;
+        const mems_rosco_dtc_layout* p=i<layout_count?&layouts[i]:NULL;
         mems_rosco_dtc_group* g=&r.groups[i];
         uint8_t frame=i<2u?0x80u:0x7Du,offset=offsets[i];
         bool qualified=p&&p->frame;

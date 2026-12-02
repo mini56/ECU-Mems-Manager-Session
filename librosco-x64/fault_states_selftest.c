@@ -33,6 +33,17 @@ int main(void)
         CHECK(mems_manager_rosco_decode_variant_dtc(a,28,b,32,NULL,fallback,7));
         CHECK(mems_manager_rosco_decode_variant_dtc(a,28,b,32,&invalid,g,7));
         CHECK(!memcmp(g,fallback,sizeof(fallback)));
+        mems_rosco_dtc_group fully_qualified[7];
+        CHECK(mems_manager_rosco_decode_variant_dtc(a,28,b,32,&profile,fully_qualified,7));
+        for(unsigned j=0;j<3u;++j){
+            mems_rosco_dtc_profile partial=profile;
+            if(j==0)partial.dtc0_mask=0xFF;
+            else if(j==1)partial.dtc1_bit04=0xFF;
+            else partial.dtc2_bit04=0xFF;
+            CHECK(mems_manager_rosco_decode_variant_dtc(a,28,b,32,&partial,g,7));
+            for(unsigned k=0;k<7u;++k)
+                CHECK(!memcmp(&g[k],k==j?&fallback[k]:&fully_qualified[k],sizeof(g[k])));
+        }
     }
     CHECK(mems_manager_rosco_decode_variant_dtc(NULL,0,b,32,&profile,g,7));CHECK(g[0].availability==MEMS_DTC_MISSING);
     a[0]=15;CHECK(mems_manager_rosco_decode_variant_dtc(a,15,NULL,0,&profile,g,7));CHECK(g[0].availability==MEMS_DTC_AVAILABLE&&g[1].availability==MEMS_DTC_AVAILABLE&&g[2].availability==MEMS_DTC_MISSING);
@@ -124,6 +135,21 @@ int main(void)
         }
         copy=e;
         CHECK(mems_manager_rosco_decode_qualified_dtc(x,255,NULL,0,rules,6,&e));
+        CHECK(e.groups[0].availability==MEMS_DTC_AVAILABLE&&e.groups[0].raw==0xA5&&e.groups[0].fault_bits==1);
+        {
+            /* Actual one-element buffer: no access to omitted rules. */
+            mems_rosco_dtc_layout one=rules[0];
+            y[0]=32;y[14]=0xFF;
+            for(size_t count=0;count<=1u;++count){
+                CHECK(mems_manager_rosco_decode_qualified_dtc(x,255,y,32,&one,count,&e));
+                CHECK(e.groups[0].availability==(count?MEMS_DTC_AVAILABLE:MEMS_DTC_UNVERIFIED));
+                CHECK(e.groups[3].availability==MEMS_DTC_UNVERIFIED&&e.groups[3].raw==0xFF&&e.groups[3].unknown_bits==0xFF);
+            }
+            CHECK(mems_manager_rosco_decode_qualified_dtc(x,255,y,32,&one,8,&e));
+            CHECK(e.groups[0].availability==MEMS_DTC_UNVERIFIED);
+            CHECK(mems_manager_rosco_decode_qualified_dtc(x,255,y,32,NULL,1,&e));
+            CHECK(e.groups[0].availability==MEMS_DTC_UNVERIFIED);
+        }
         rules[0].state_mask=1;
         CHECK(mems_manager_rosco_decode_qualified_dtc(x,255,NULL,0,rules,7,&e));
         rules[0].state_mask=0;rules[0].active_low_mask=2;

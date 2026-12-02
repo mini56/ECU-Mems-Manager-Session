@@ -41,8 +41,9 @@ typedef struct mems_rosco_dtc_group {
 /* Order: DTC0..DTC5, indirect 7D/10. Missing frame = NULL, length 0.
  * Frame starts with its length byte. Each malformed side is treated as absent;
  * if neither frame is valid, output remains unchanged.
- * An invalid optional profile is ignored, with raw and common unverified
- * indicators preserved; it never qualifies an interpretation. */
+ * Invalid optional profile fields disable only their respective group;
+ * raw and common unverified indicators survive. Other independently valid
+ * groups retain their caller-qualified interpretation. */
 ROSCO_API bool mems_manager_rosco_decode_variant_dtc(const uint8_t* frame80,size_t length80,
     const uint8_t* frame7d,size_t length7d,const mems_rosco_dtc_profile* profile,
     mems_rosco_dtc_group* output,size_t capacity);
@@ -119,9 +120,10 @@ typedef struct mems_rosco_dtc_evidence {
     mems_rosco_dtc_group groups[MEMS_ROSCO_DTC_GROUPS];
 } mems_rosco_dtc_evidence;
 /* layouts=NULL/count=0 preserves raw frames and historical candidate group
- * bytes without asserting their meaning. Otherwise supply exactly seven
- * rules in DTC0..5, indirect-group order. Invalid rule count disables all
- * optional rules; invalid individual rules leave that group unverified.
+ * bytes without asserting their meaning. Otherwise supply up to seven
+ * rules in DTC0..5, indirect-group order. A shorter array describes its
+ * prefix only; later groups retain raw historical candidates. Counts above
+ * seven disable optional rules; invalid individual rules leave that group unverified.
  * Invalid/missing frame is excluded (length zero); at least one valid frame
  * is required. Inputs may overlap output. No invalid rule qualifies data. */
 ROSCO_API bool mems_manager_rosco_decode_qualified_dtc(const uint8_t* frame80,size_t length80,
