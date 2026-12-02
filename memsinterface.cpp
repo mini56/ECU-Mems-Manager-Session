@@ -499,11 +499,13 @@ void MEMSInterface::runServiceLoop()
               const auto differs=[](Mems16Na::Frame f,unsigned offset,unsigned value){
                   return offset<f.size&&f.bytes[offset]!=value;
               };
-              if(Mems16Na::word(a,1)!=nextData.engine_rpm ||
+              if(differs(a,1,nextData.engine_rpm>>8) || differs(a,2,nextData.engine_rpm&255u) ||
                  differs(a,4,nextData.ambient_temp) || differs(a,6,nextData.fuel_temp) ||
                  differs(a,9,nextData.throttle_pot) || differs(a,13,nextData.dtc0) ||
                  differs(a,14,nextData.dtc1) || differs(a,16,nextData.idle_hot) ||
                  differs(b,2,nextData.throttle_angle) || differs(b,5,nextData.dtc2) ||
+                 differs(b,6,nextData.lambda_voltage) || differs(b,9,nextData.lambda_sensor_status) ||
+                 differs(b,10,nextData.closed_loop) || differs(b,19,nextData.idle_speed_offset) ||
                  differs(b,11,nextData.long_term_fuel_trim) ||
                  differs(b,12,nextData.short_term_fuel_trim) ||
                  differs(b,20,nextData.idle_error2) || differs(b,21,nextData.uk10) ||

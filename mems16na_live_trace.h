@@ -73,10 +73,11 @@ inline bool consumeExtendedPair(SessionEvidence &s,const std::string &trace,bool
         if(rx[i].size()<=prefix||rx[i][0]!=cmd||(localEcho&&rx[i][1]!=cmd)||rx[i][prefix]!=rx[i].size()-prefix)return false;
         rx[i].erase(rx[i].begin(),rx[i].begin()+prefix);
     }
-    // Same minimum accepted frame lengths as observeRawPair. Otherwise a
-    // trace could masquerade as a partial sample without the basic fields.
-    if(rx[0].size()<15||rx[1].size()<14||
-       word(Frame{rx[0].data(),rx[0].size()},1)!=rpm||rx[1][5]!=dtc2)return false;
+    // Compare the fields actually present with the complete legacy sample.
+    // Missing octets do not establish mismatches or synthetic measurements.
+    if((rx[0].size()>1&&rx[0][1]!=(rpm>>8))||
+       (rx[0].size()>2&&rx[0][2]!=(rpm&255u))||
+       (rx[1].size()>5&&rx[1][5]!=dtc2))return false;
     const std::pair<unsigned,unsigned> checks[]={{14,dtc3},{17,dtc4},{22,dtc5}};
     for(const auto &v:checks)
         if(v.first<rx[1].size()&&rx[1][v.first]!=v.second)return false;

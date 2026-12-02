@@ -95,6 +95,13 @@ int main(int argc,char **argv) {
     CHECK(qIsNaN(historical.numbers.at(col("na_dtc2_fault_bits"))));
     // Ordinary schema preserves every existing V2 column and adds legacy channels.
     const auto genericKeys=keys(true);CHECK(genericKeys.mid(0,k.size())==k);
+    const auto minimal=replay(SessionEvidence{},QStringLiteral("1"),QStringLiteral("030384"),QStringLiteral("060000000004"));
+    CHECK(minimal.ready()&&minimal.partialPair()&&!minimal.qualifiedPair());
+    const auto minimalRow=row(minimal,stamp,nullptr,true);
+    CHECK(minimalRow.numbers.at(genericKeys.indexOf(QStringLiteral("80x01-02_engine-rpm")))==900);
+    CHECK(qIsNaN(minimalRow.numbers.at(genericKeys.indexOf(QStringLiteral("80x08_battery_voltage")))));
+    CHECK(minimalRow.numbers.at(genericKeys.indexOf(QStringLiteral("na_dtc2_raw")))==4);
+    CHECK(qIsNaN(minimalRow.numbers.at(genericKeys.indexOf(QStringLiteral("na_dtc3_raw")))));
     CHECK(genericKeys.indexOf(QStringLiteral("7dx1F_uk1C"))>=0);
     CHECK(genericKeys.indexOf(QStringLiteral("80x09_throttle_pot"))>=0);
     const auto genericRow=row(anonymous,stamp,nullptr,true);

@@ -65,20 +65,21 @@ int main(){
     CHECK(evidence.extended80().size()==255 && evidence.extended7d().size()==255);
     CHECK(!evidence.partialPair());
     CHECK(mems_decode_raw_pair(&raw,&data));
-    for(unsigned na=15;na<=255;++na)for(unsigned nb=14;nb<=255;++nb){
+    for(unsigned na=1;na<=255;++na)for(unsigned nb=1;nb<=255;++nb){
         raw.frame80[0]=static_cast<uint8_t>(na);
         raw.frame7d[0]=static_cast<uint8_t>(nb);
         CHECK(evidence.observeRawPair(raw.frame80,na,raw.frame7d,nb,12345));
         CHECK(evidence.rawPairReceivedAt()==12345);
         CHECK(evidence.partialPair()==(na<28||nb<32));
         if(evidence.partialPair()){
-            CHECK(MemsPartial::faultGroup(evidence,0).received);
-            CHECK(MemsPartial::faultGroup(evidence,2).received);
+            CHECK(MemsPartial::faultGroup(evidence,0).received==(na>13));
+            CHECK(MemsPartial::faultGroup(evidence,1).received==(na>14));
+            CHECK(MemsPartial::faultGroup(evidence,2).received==(nb>5));
             CHECK(MemsPartial::faultGroup(evidence,3).received==(nb>14));
             CHECK(MemsPartial::faultGroup(evidence,4).received==(nb>17));
             CHECK(MemsPartial::faultGroup(evidence,5).received==(nb>22));
             // The fixture contains actual common DTC0/01 and DTC1/82 faults.
-            CHECK(MemsPartial::systemLamp(evidence)==Lamp::On);
+            CHECK(MemsPartial::systemLamp(evidence)==(na>13?Lamp::On:Lamp::Unknown));
         }
     }
     // A partial sample with no recognized fault never claims a full no-fault result.
@@ -155,5 +156,5 @@ int main(){
         CHECK(evidence.coolantFaultSeenAt()==12401);
         CHECK(!evidence.coolantFaultAtFirstSample());
     }
-    std::cout<<"MEMS_RAW_POLL_DIRECT_EVIDENCE_OK: 58322 length combinations, DTC availability and receive timestamp\n";
+    std::cout<<"MEMS_RAW_POLL_DIRECT_EVIDENCE_OK: 65025 length combinations, DTC availability and receive timestamp\n";
 }

@@ -273,8 +273,8 @@ inline SessionEvidence replay(const SessionEvidence &identified,const QString &s
     SessionEvidence s=identified;s.discardPair();
     if(sampleValid!=QStringLiteral("1"))return s;
     // Frame lengths come from the capture, never from a firmware catalogue.
-    if(frame80.size()<30||frame80.size()>510||frame80.size()%2||
-       frame7d.size()<28||frame7d.size()>510||frame7d.size()%2)return s;
+    if(frame80.size()<2||frame80.size()>510||frame80.size()%2||
+       frame7d.size()<2||frame7d.size()>510||frame7d.size()%2)return s;
     const QByteArray a=exactHex(frame80,frame80.size()/2),b=exactHex(frame7d,frame7d.size()/2);
     if(a.isEmpty()||b.isEmpty())return s;
     s.observeRawPair(reinterpret_cast<const std::uint8_t*>(a.constData()),std::size_t(a.size()),

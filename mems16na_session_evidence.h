@@ -128,12 +128,12 @@ public:
             if(firmware_.empty()||firmware_!=previousD1Firmware_)clearCoolantHistory();
             previousD1Firmware_.clear();
         } else if(c==0x80) {
-            have80_=echo && reply_.size()>=16 && reply_.size()<=256 && reply_[1]==reply_.size()-1;
+            have80_=echo && reply_.size()>=2 && reply_.size()<=256 && reply_[1]==reply_.size()-1;
             havePair_=false;
             extended80_.clear();extended7d_.clear();rawPairReceivedAt_=0;
             if(have80_)extended80_.assign(reply_.begin()+1,reply_.end());
         } else if(c==0x7D) {
-            const bool ok=echo && reply_.size()>=15 && reply_.size()<=256 && reply_[1]==reply_.size()-1;
+            const bool ok=echo && reply_.size()>=2 && reply_.size()<=256 && reply_[1]==reply_.size()-1;
             havePair_=false;
             if(have80_&&ok){
                 extended7d_.assign(reply_.begin()+1,reply_.end());
@@ -158,7 +158,7 @@ public:
     bool observeRawPair(const std::uint8_t* a, std::size_t na,
                         const std::uint8_t* b, std::size_t nb, std::int64_t receivedAt=0) {
         discardPair();
-        if(!a || !b || na<15 || nb<14 || na>255 || nb>255 ||
+        if(!a || !b || na==0 || nb==0 || na>255 || nb>255 ||
            a[0]!=na || b[0]!=nb)return false;
         extended80_.assign(a,a+na);
         extended7d_.assign(b,b+nb);
@@ -169,8 +169,8 @@ public:
     std::int64_t rawPairReceivedAt() const {return rawPairReceivedAt_;}
     // Transport validity is independent of the catalogue and exact profile size.
     bool rawPairValid() const {
-        return extended80_.size()>=15 && extended80_.size()<=255 &&
-               extended7d_.size()>=14 && extended7d_.size()<=255 &&
+        return !extended80_.empty() && extended80_.size()<=255 &&
+               !extended7d_.empty() && extended7d_.size()<=255 &&
                extended80_[0]==extended80_.size() && extended7d_[0]==extended7d_.size();
     }
     bool partialPair() const {

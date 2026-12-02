@@ -1610,8 +1610,9 @@ void MainWindow::onDataReady()
     if(MemsPartial::lamp(b,6,200)==Lamp::On)emit LambdaMaxOnce();
     if(MemsPartial::zeroLamp(b,6)==Lamp::On)emit LambdaMinOnce();
     if(MemsPartial::recordedIacMinimum(a,naEvidence.identifiedProfile()!=nullptr))emit IACMinOnce();
-    m_ui->m_throttle_pos->setProperty("session220Unavailable",false);
-    m_ui->m_throttle_pos->setValue(round(Mems219::throttleVoltagePercent(a[9],naEvidence.identifiedProfile()!=nullptr)));
+    const bool throttleReceived=MemsPartial::present(a,9);
+    m_ui->m_throttle_pos->setProperty("session220Unavailable",!throttleReceived);
+    if(throttleReceived)m_ui->m_throttle_pos->setValue(round(Mems219::throttleVoltagePercent(a[9],naEvidence.identifiedProfile()!=nullptr)));
     if(a.size()>18){
       const int iac=qMin(int(a[18]),IAC_MAXIMUM);
       const double percent=100.0*iac/IAC_MAXIMUM;

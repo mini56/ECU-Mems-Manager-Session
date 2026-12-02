@@ -40,7 +40,7 @@ inline std::vector<Field> fields(const SessionEvidence& s,const std::string& tim
     const auto b=s.frame7d();
     // Complete raw transport evidence does not require catalogue membership.
     const auto has=[](Frame frame,unsigned i){return frame.bytes&&frame.size>i&&frame.bytes[0]==frame.size;};
-    const bool ready=has(a,14)&&has(b,13);
+    const bool ready=s.rawPairValid();
     if(s.partialPair())complete=nullptr;
     const auto m=receivedMeasurements(s,complete);
     std::vector<Field> out{
