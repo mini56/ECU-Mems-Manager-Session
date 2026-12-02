@@ -30,6 +30,28 @@ enum class Intent {
     Captures
 };
 
+// The structured diagnostic answer must keep the actual received fields
+// associated with its requested measurement, including ordinary raw evidence.
+// This is a selection of existing keys, not a decoder or a conversion.
+inline bool structuredFieldSelected(Intent intent,const QString &key,bool history=false)
+{
+    if(history||intent==Intent::None||intent==Intent::EngineState)return true;
+    switch(intent){
+    case Intent::Battery:return key==QStringLiteral("battery_v");
+    case Intent::Rpm:return key==QStringLiteral("rpm");
+    case Intent::Coolant:return key==QStringLiteral("coolant_c")||key==QStringLiteral("coolant_raw");
+    case Intent::Map:return key==QStringLiteral("map_kpa");
+    case Intent::Lambda:return key.startsWith(QStringLiteral("lambda_"))||
+        key==QStringLiteral("closed_loop")||key==QStringLiteral("loop_status_raw");
+    case Intent::Throttle:return key.startsWith(QStringLiteral("throttle_"))||key==QStringLiteral("idle_switch_raw");
+    case Intent::Dwell:return key.startsWith(QStringLiteral("coil"));
+    case Intent::Advance:return key==QStringLiteral("ignition_advance_deg")||key==QStringLiteral("ignition_adjustment_deg");
+    case Intent::Idle:return key.startsWith(QStringLiteral("idle_"))||key==QStringLiteral("rpm_error")||
+        key==QStringLiteral("hot_idle_raw");
+    default:return false;
+    }
+}
+
 inline QString normalize(QString text)
 {
     const QString decomposed = text.toLower().simplified().normalized(QString::NormalizationForm_D);

@@ -744,19 +744,12 @@ QString IaMemsService::structuredAnswer(const QString &question) const
     using Intent=IaResponseLogic::Intent;
     for(const auto &field:fields){
         const QString key=QString::fromLatin1(field.key);
-        const bool selected=history||intent==Intent::None||intent==Intent::EngineState||
-            (intent==Intent::Battery&&key=="battery_v")||(intent==Intent::Rpm&&key=="rpm")||
-            (intent==Intent::Coolant&&key=="coolant_c")||(intent==Intent::Map&&key=="map_kpa")||
-            (intent==Intent::Lambda&&key.startsWith(QStringLiteral("lambda_")))||
-            (intent==Intent::Throttle&&key.startsWith(QStringLiteral("throttle_")))||
-            (intent==Intent::Dwell&&key.startsWith(QStringLiteral("coil")))||
-            (intent==Intent::Advance&&(key==QStringLiteral("ignition_advance_deg")||key==QStringLiteral("ignition_adjustment_deg")))||
-            (intent==Intent::Idle&&(key.startsWith(QStringLiteral("idle_"))||key=="rpm_error"));
-        if(selected)append(field);
+        if(IaResponseLogic::structuredFieldSelected(intent,key,history))append(field);
     }
-    if(history||intent==Intent::None||intent==Intent::EngineState){
+    {
         for(auto it=m_structuredValues.cbegin();it!=m_structuredValues.cend();++it){
             if(it.key().startsWith(QLatin1Char('_'))||!it.key().endsWith(QStringLiteral("_raw"),Qt::CaseInsensitive))continue;
+            if(!IaResponseLogic::structuredFieldSelected(intent,it.key(),history))continue;
             bool listed=false;for(const auto &field:fields)if(it.key()==QString::fromLatin1(field.key)){listed=true;break;}
             if(listed)continue;
             const qint64 ms=MemsStructuredSample::receivedAt(m_structuredValues,it.key());

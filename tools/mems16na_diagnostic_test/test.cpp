@@ -187,6 +187,28 @@ int main(int argc,char **argv) {
     CHECK(IaMemsNa::otherRoute(QStringLiteral("dépose du papillon")));
     // A partial ordinary transport supplies the same received values even
     // when the question explicitly mentions its generation.
+    // Both existing physical fields and related raw fields must reach a
+    // focused structured answer, regardless of which ECU supplied them.
+    using IaResponseLogic::Intent;
+    using IaResponseLogic::structuredFieldSelected;
+    CHECK(structuredFieldSelected(Intent::Lambda,QStringLiteral("lambda_mv")));
+    CHECK(structuredFieldSelected(Intent::Lambda,QStringLiteral("closed_loop")));
+    CHECK(structuredFieldSelected(Intent::Lambda,QStringLiteral("lambda_status_raw")));
+    CHECK(structuredFieldSelected(Intent::Lambda,QStringLiteral("loop_status_raw")));
+    CHECK(structuredFieldSelected(Intent::Lambda,QStringLiteral("lambda_o2_raw")));
+    CHECK(!structuredFieldSelected(Intent::Lambda,QStringLiteral("rpm")));
+    CHECK(structuredFieldSelected(Intent::Coolant,QStringLiteral("coolant_c")));
+    CHECK(structuredFieldSelected(Intent::Coolant,QStringLiteral("coolant_raw")));
+    CHECK(!structuredFieldSelected(Intent::Coolant,QStringLiteral("intake_raw")));
+    CHECK(structuredFieldSelected(Intent::Throttle,QStringLiteral("throttle_pot_raw")));
+    CHECK(structuredFieldSelected(Intent::Throttle,QStringLiteral("idle_switch_raw")));
+    CHECK(structuredFieldSelected(Intent::Idle,QStringLiteral("hot_idle_raw")));
+    CHECK(structuredFieldSelected(Intent::Idle,QStringLiteral("idle_correction_raw")));
+    CHECK(!structuredFieldSelected(Intent::Idle,QStringLiteral("lambda_status_raw")));
+    CHECK(structuredFieldSelected(Intent::None,QStringLiteral("dtc2_raw")));
+    CHECK(structuredFieldSelected(Intent::EngineState,QStringLiteral("frame80_raw")));
+    CHECK(structuredFieldSelected(Intent::Lambda,QStringLiteral("rpm"),true));
+    CHECK(!structuredFieldSelected(Intent::Diagnostic,QStringLiteral("rpm")));
     using IaMemsConversationRouting::structuredGenerationCompatible;
     const QString rosco=QStringLiteral("ROSCO 80/7D"),kline=QStringLiteral("MEMS 1.9 80/7D");
     CHECK(structuredGenerationCompatible(QStringLiteral("Valeur MAP MEMS 1.9"),kline));
