@@ -58,6 +58,22 @@ static mems_diagnostic_result exchange(memory_transport* t,uint8_t command,
     return MEMS_DIAG_OK;
 }
 
+/* DC is a two-byte stateful operation. Once DC is accepted, the next
+ * byte is an argument, not an ordinary command. Do not let cancellation
+ * split a confirmed pair. If either exchange fails, the parser state is
+ * uncertain: never send F0 or a guessed second byte as a recovery probe. */
+static mems_diagnostic_result select_read_block(memory_transport* t,uint8_t block)
+{
+    if(cancelled(t))return MEMS_DIAG_CANCELLED;
+    memory_transport pair=*t;
+    pair.cancel=NULL;
+    if(exchange(&pair,0xDCu,NULL,0,false,false)!=MEMS_DIAG_OK)
+        return MEMS_DIAG_RESTORE_FAILED;
+    if(exchange(&pair,block,NULL,0,false,false)!=MEMS_DIAG_OK)
+        return MEMS_DIAG_RESTORE_FAILED;
+    return cancelled(t)?MEMS_DIAG_CANCELLED:MEMS_DIAG_OK;
+}
+
 static mems_diagnostic_result mode(memory_transport* t,uint8_t wanted)
 {
     uint8_t actual=0;

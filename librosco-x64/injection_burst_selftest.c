@@ -98,6 +98,14 @@ int main(void){
         }
     }
     reset(1,false,false);g.rpm=0;n=999;memcpy(out,old,sizeof(out));CHECK(mems_manager_injection_acquire_burst(&info,false,false,&g.profile,out,1,&n,NULL,NULL)==MEMS_DIAG_INVALID);CHECK(n==999&&!g.writes&&!memcmp(out,old,sizeof(out)));
+    for(unsigned echo=0;echo<2;++echo)for(unsigned at=6;at<=7;++at){
+        reset(1,true,echo!=0);memcpy(out,old,sizeof(out));n=999;g.fail_at=at;
+        CHECK(mems_manager_injection_acquire_burst(&info,true,g.echo,&g.profile,out,1,&n,NULL,NULL)==MEMS_DIAG_RESTORE_FAILED);
+        CHECK(g.writes==at&&n==999&&!memcmp(out,old,sizeof(out))&&g.sets==2);
+        reset(1,true,echo!=0);memcpy(out,old,sizeof(out));n=999;g.cancel_at=at;
+        CHECK(mems_manager_injection_acquire_burst(&info,true,g.echo,&g.profile,out,1,&n,fake_cancel,NULL)==MEMS_DIAG_CANCELLED);
+        CHECK(g.mode==0x50u&&!g.pending&&n==999&&!memcmp(out,old,sizeof(out))&&g.sets==2);
+    }
     reset(1,false,false);g.fail_restore=true;CHECK(mems_manager_injection_acquire_burst(&info,false,false,&g.profile,out,1,&n,NULL,NULL)==MEMS_DIAG_RESTORE_FAILED);CHECK(n==999&&!memcmp(out,old,sizeof(out)));
     reset(1,false,false);g.fail_timeouts=true;CHECK(mems_manager_injection_acquire_burst(&info,false,false,&g.profile,out,1,&n,NULL,NULL)==MEMS_DIAG_RESTORE_FAILED);CHECK(n==999&&!memcmp(out,old,sizeof(out)));
     printf("INJECTION_BURST %u/%u\n",checks-failures,checks);return failures?1:0;

@@ -84,6 +84,22 @@ int main(void){
             if(r==MEMS_DIAG_OK){CHECK(g.mode==0x50&&!g.pending&&out[0]==1&&out[3]==sample(0xFE,0x7F));}
             else {for(unsigned i=0;i<8;++i)CHECK(out[i]==0xDEADu);CHECK(r==MEMS_DIAG_RESTORE_FAILED||g.mode==0x50);}
         }
+        /* DC at write 6, selector at write 7. A failed acknowledgement
+         * must not be followed by a probe that could be consumed as data. */
+        for(unsigned at=6;at<=7;++at)for(unsigned fault=0;fault<3;++fault){
+            reset(echo!=0);out[0]=0xDEADu;
+            if(fault==0)g.fail_write_at=at;
+            else if(fault==1)g.bad_reply_at=at;
+            else g.fail_read_at=at;
+            CHECK(mems_manager_mode4_read_ram(&info,g.echo,reqs,1,out,1,NULL,NULL)==MEMS_DIAG_RESTORE_FAILED);
+            CHECK(g.writes==at&&out[0]==0xDEADu&&g.sets==2&&g.locks==g.unlocks);
+        }
+        for(unsigned at=6;at<=7;++at){
+            reset(echo!=0);g.cancel_at=at;out[0]=0xDEADu;
+            CHECK(mems_manager_mode4_read_ram(&info,g.echo,reqs,1,out,1,fake_cancel,NULL)==MEMS_DIAG_CANCELLED);
+            CHECK(g.tx[5]==0xDCu&&g.tx[6]==1u&&g.tx[7]==0xF0u);
+            CHECK(g.mode==0x50u&&!g.pending&&!g.bad&&out[0]==0xDEADu&&g.sets==2&&g.locks==g.unlocks);
+        }
         reset(echo!=0);g.fail_restore=true;out[0]=0xDEADu;CHECK(mems_manager_mode4_read_ram(&info,g.echo,reqs,1,out,1,NULL,NULL)==MEMS_DIAG_RESTORE_FAILED&&out[0]==0xDEADu);
         reset(echo!=0);g.fail_timeout_restore=true;CHECK(mems_manager_mode4_read_ram(&info,g.echo,reqs,1,out,1,NULL,NULL)==MEMS_DIAG_RESTORE_FAILED&&out[0]==0xDEADu);
         reset(echo!=0);g.mode=0x1E;CHECK(mems_manager_mode4_read_ram(&info,g.echo,reqs,1,out,1,NULL,NULL)==MEMS_DIAG_WRONG_MODE&&g.writes==1);
@@ -118,6 +134,13 @@ int main(void){
             CHECK(mems_manager_mode4_read_rom_range(&info,g.echo,0x2000u,0xC000u,0x2000u,512,image,512,fake_cancel,NULL)!=MEMS_DIAG_OK);
             for(unsigned j=0;j<512;++j)CHECK(image[j]==0xCD);
             CHECK(g.locks==g.unlocks&&g.sets==2);
+            for(unsigned at=6;at<=7;++at){
+                reset(echo!=0);g.bad_reply_at=at;
+                CHECK(mems_manager_mode4_read_rom_range(&info,g.echo,0x2000u,0xC000u,0x2000u,1,image,1,NULL,NULL)==MEMS_DIAG_RESTORE_FAILED&&g.writes==at&&image[0]==0xCD);
+                reset(echo!=0);g.cancel_at=at;
+                CHECK(mems_manager_mode4_read_rom_range(&info,g.echo,0x2000u,0xC000u,0x2000u,1,image,1,fake_cancel,NULL)==MEMS_DIAG_CANCELLED);
+                CHECK(g.tx[5]==0xDCu&&g.tx[6]==0x20u&&g.tx[7]==0xF0u&&g.mode==0x50u&&!g.pending&&image[0]==0xCD);
+            }
             reset(echo!=0);g.fail_restore=true;
             CHECK(mems_manager_mode4_read_rom_range(&info,g.echo,0x2000u,0xC000u,0x2000u,1,image,1,NULL,NULL)==MEMS_DIAG_RESTORE_FAILED&&image[0]==0xCD);
             reset(echo!=0);g.fail_timeout_restore=true;

@@ -39,8 +39,7 @@ mems_diagnostic_result mems_manager_mode4_read_ram(mems_info* info,bool local_ec
             uint8_t raw[2];
             if(GetTickCount64()-sampling_start>=2000u){r=MEMS_DIAG_TIMEOUT;break;}
             if(!selected||wanted!=block){
-                r=exchange(&t,0xDCu,NULL,0,false,false);
-                if(r==MEMS_DIAG_OK)r=exchange(&t,wanted,NULL,0,false,false);
+                r=select_read_block(&t,wanted);
                 if(r!=MEMS_DIAG_OK)break;
                 block=wanted;selected=true;
             }
@@ -51,7 +50,7 @@ mems_diagnostic_result mems_manager_mode4_read_ram(mems_info* info,bool local_ec
             }
         }
         if(r==MEMS_DIAG_OK&&cancelled(&t))r=MEMS_DIAG_CANCELLED;
-        if(attempted&&restore(&t)!=MEMS_DIAG_OK)r=MEMS_DIAG_RESTORE_FAILED;
+        if(attempted&&r!=MEMS_DIAG_RESTORE_FAILED&&restore(&t)!=MEMS_DIAG_OK)r=MEMS_DIAG_RESTORE_FAILED;
     }
     if(!SetCommTimeouts(info->sd,&saved))r=MEMS_DIAG_RESTORE_FAILED;
     if(r==MEMS_DIAG_OK&&cancel&&cancel(user))r=MEMS_DIAG_CANCELLED;
@@ -106,8 +105,7 @@ mems_diagnostic_result mems_manager_mode4_read_rom_range(mems_info* info,bool lo
                 const uint8_t wanted=(uint8_t)(current>>8);
                 uint8_t raw[2];
                 if(!selected||wanted!=block){
-                    r=exchange(&t,0xDCu,NULL,0,false,false);
-                    if(r==MEMS_DIAG_OK)r=exchange(&t,wanted,NULL,0,false,false);
+                    r=select_read_block(&t,wanted);
                     if(r!=MEMS_DIAG_OK)break;
                     block=wanted;selected=true;
                 }
@@ -121,7 +119,7 @@ mems_diagnostic_result mems_manager_mode4_read_rom_range(mems_info* info,bool lo
             }
             if(r==MEMS_DIAG_OK&&cancelled(&t))r=MEMS_DIAG_CANCELLED;
             if(r==MEMS_DIAG_OK&&completed==before)r=MEMS_DIAG_TIMEOUT;
-            if(attempted&&restore(&t)!=MEMS_DIAG_OK)r=MEMS_DIAG_RESTORE_FAILED;
+            if(attempted&&r!=MEMS_DIAG_RESTORE_FAILED&&restore(&t)!=MEMS_DIAG_OK)r=MEMS_DIAG_RESTORE_FAILED;
         }
     }
     if(!SetCommTimeouts(info->sd,&saved))r=MEMS_DIAG_RESTORE_FAILED;

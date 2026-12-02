@@ -8,8 +8,7 @@ static mems_diagnostic_result read_value(memory_transport* t,uint16_t address,bo
     uint8_t raw[2];
     mems_diagnostic_result r;
     if(!*selected||*block!=wanted){
-        r=exchange(t,0xDCu,NULL,0,false,false);
-        if(r==MEMS_DIAG_OK)r=exchange(t,wanted,NULL,0,false,false);
+        r=select_read_block(t,wanted);
         if(r!=MEMS_DIAG_OK)return r;
         *selected=true;*block=wanted;
     }
@@ -98,7 +97,7 @@ mems_diagnostic_result mems_manager_injection_acquire_burst(
             if(count<capacity&&GetTickCount64()-start<2000u)Sleep(8u);
         }
         if(r==MEMS_DIAG_OK&&cancelled(&t))r=MEMS_DIAG_CANCELLED;
-        if(attempted&&restore(&t)!=MEMS_DIAG_OK)r=MEMS_DIAG_RESTORE_FAILED;
+        if(attempted&&r!=MEMS_DIAG_RESTORE_FAILED&&restore(&t)!=MEMS_DIAG_OK)r=MEMS_DIAG_RESTORE_FAILED;
     }
     if(!SetCommTimeouts(info->sd,&saved))r=MEMS_DIAG_RESTORE_FAILED;
     if(r==MEMS_DIAG_OK&&cancel&&cancel(user))r=MEMS_DIAG_CANCELLED;
