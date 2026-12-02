@@ -119,6 +119,28 @@ int main(int argc,char **argv) {
     CHECK(!ai.values.contains(QStringLiteral("idle_error_hot_corrected")));
     CHECK(!ai.values.contains(QStringLiteral("ambient_c")));
     CHECK(!ai.values.contains(QStringLiteral("fuel_c")));
+    // The shared history catalogue includes every received supplementary
+    // field, not just the former eight metrics.
+    ExpertObservation historical;
+    historical.values.insert(QStringLiteral("learn_voltage_v"),14.3);
+    historical.values.insert(QStringLiteral("throttle_angle_deg"),0.0);
+    historical.values.insert(QStringLiteral("tps_ref4_tps"),31.75);
+    historical.values.insert(QStringLiteral("fuel_c_raw"),255);
+    historical.values.insert(QStringLiteral("lambda_mv"),800);
+    ExpertObservation later=historical;
+    later.values.insert(QStringLiteral("learn_voltage_v"),14.4);
+    later.values.remove(QStringLiteral("tps_ref4_tps"));
+    later.values.insert(QStringLiteral("tps_ref4_tps_raw"),8192);
+    const QList<ExpertObservation> series{historical,later};
+    const auto all=IaMemsNa::supplementaryHistory(series).join(QLatin1Char('\n'));
+    CHECK(all.contains(I18n::text(29026)+QStringLiteral(" : min 14.30 / max 14.40")));
+    CHECK(all.contains(I18n::text(6627)+QStringLiteral(" : min 0.00")));
+    CHECK(all.contains(I18n::text(29032).arg(4)+QStringLiteral(" : min 31.75")));
+    CHECK(all.contains(I18n::text(29063).arg(I18n::text(29032).arg(4))+QStringLiteral(" : min 8192")));
+    CHECK(all.contains(I18n::text(29063).arg(I18n::text(29047))+QStringLiteral(" : min 255")));
+    CHECK(!all.contains(I18n::text(29046)));
+    CHECK(!IaMemsNa::supplementaryHistory(series,true).join(QLatin1Char('\n')).contains(I18n::text(29057)));
+    CHECK(IaMemsNa::historyRequested(QStringLiteral("historique lambda MEMS 1.9")));
     // Valid extended frame of a known identity: preserve raw values and
     // independent channels without claiming the exact NA layout is verified.
     auto extendedShape=na;

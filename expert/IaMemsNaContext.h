@@ -3,6 +3,7 @@
 // No serial I/O, profile guessing, duplicate conversion or legacy rule reuse.
 #include "../mems16na_presentation.h"
 #include "../mems16na_received.h"
+#include "../mems16na_analysis.h"
 #include "../mems219_units.h"
 #include "../rosco.h"
 #include "ExpertTypes.h"
@@ -142,6 +143,63 @@ inline QString measurementDetails(const Mems16Na::SessionEvidence &na,const mems
     add(29059,state(m.closedLoop,29038,29039));
     out<<I18n::text(29054);
     return out.join(QLatin1Char('\n'));
+}
+// Use the existing analysis catalogue for the supplementary IA history.
+// The catalogue describes field labels and units, not eligible firmwares.
+// Preserve the original eight lines and their order; include every other
+// received channel separately, without mixing raw values and physical units.
+inline QStringList supplementaryHistory(const QList<ExpertObservation> &history,bool ordinary=false)
+{
+    QStringList lines;
+    QStringList seen;
+    const auto append=[&](const QString &key,const QString &label,const QString &unit){
+        if(seen.contains(key))return;
+        seen<<key;
+        if(ordinary&&key==QStringLiteral("lambda_mv"))return; // already in ordinary history
+        for(bool raw:{false,true}){
+            double lo=0,hi=0,last=0;
+            int count=0;
+            const QString selected=raw?key+QStringLiteral("_raw"):key;
+            for(const auto &sample:history){
+                if(!sample.values.contains(selected)||(raw&&sample.values.contains(key)))continue;
+                const double value=sample.values.value(selected);
+                if(!std::isfinite(value))continue;
+                if(!count)lo=hi=value;else {lo=qMin(lo,value);hi=qMax(hi,value);}
+                last=value;++count;
+            }
+            if(!count)continue;
+            if(raw)lines<<I18n::text(29063).arg(label)+QStringLiteral(" : min %1 / max %2 / %3")
+                .arg(lo,0,'f',0).arg(hi,0,'f',0).arg(last,0,'f',0);
+            else lines<<label+QStringLiteral(" : min %1 / max %2 / %3 %4")
+                .arg(lo,0,'f',2).arg(hi,0,'f',2).arg(last,0,'f',2).arg(unit);
+        }
+    };
+    const struct Metric {const char *key;int label;const char *unit;} prior[]={
+        {"injection_time_us",29029," µs"},{"idle_error_rpm",29031," RPM"},
+        {"idle_signed_rpm",29024," RPM"},{"throttle_voltage_v",29027," V"},
+        {"lambda_mv",29057," mV"},{"learn_count",29033,""},
+        {"idle_hot_steps",29025,""},{"idle_base_steps",29030,""}};
+    for(const auto &metric:prior)
+        append(QString::fromLatin1(metric.key),I18n::text(metric.label),QString::fromUtf8(metric.unit));
+    std::size_t n=0;
+    const auto *channels=Mems16Na::Analysis::channels(n);
+    for(std::size_t i=0;i<n;++i){
+        const auto &c=channels[i];
+        QString key=QString::fromLatin1(c.value);
+        // Keep the existing observation adapter's keys.
+        if(key==QStringLiteral("ac_request"))key=QStringLiteral("ac_active");
+        if(key==QStringLiteral("lambda_fault"))key=QStringLiteral("lambda_fault_active");
+        QString unit=QString::fromUtf8(c.unit);
+        if(unit==QStringLiteral("steps"))unit=I18n::text(29065);
+        if(!unit.isEmpty())unit.prepend(QLatin1Char(' '));
+        append(key,Mems16Na::Analysis::channelLabel(c),unit);
+    }
+    return lines;
+}
+inline bool historyRequested(const QString &question)
+{
+    return IaResponseLogic::hasAny(IaResponseLogic::normalize(question),
+        {"historique","history","historico","verlauf","evolution","tendance","trend"});
 }
 // Match the existing focused injection-correction request independently
 // of the identity or transport of the acquired ordinary sample.

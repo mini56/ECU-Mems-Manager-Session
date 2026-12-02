@@ -648,36 +648,7 @@ QString IaMemsService::naAnswer(const QString &question) const
         if(!fresh&&!m_naHistory.isEmpty())
             lines<<IaResponseLogic::availabilityPrefix(false,QDateTime::fromMSecsSinceEpoch(
                 m_naHistory.constLast().timestampMs).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss")));
-        // Never run old thresholds or inject zero for an unavailable measurement.
-        const struct Metric { const char *key;int label;const char *unit; } metrics[]={
-            {"injection_time_us",29029," µs"},{"idle_error_rpm",29031," RPM"},
-            {"idle_signed_rpm",29024," RPM"},{"throttle_voltage_v",29027," V"},
-            {"lambda_mv",29057," mV"},{"learn_count",29033,""},
-            {"idle_hot_steps",29025,""},{"idle_base_steps",29030,""}};
-        for(const auto &metric:metrics){
-            const QString key=QString::fromLatin1(metric.key);
-            double lo=0,hi=0,last=0;int count=0;
-            for(const auto &sample:m_naHistory){
-                if(!sample.values.contains(key))continue;
-                const double value=sample.values.value(key);
-                if(!count)lo=hi=value;else {lo=qMin(lo,value);hi=qMax(hi,value);}
-                last=value;++count;
-            }
-            if(count)lines<<I18n::text(metric.label)+QStringLiteral(" : min %1 / max %2 / %3 %4")
-                .arg(lo,0,'f',2).arg(hi,0,'f',2).arg(last,0,'f',2).arg(QString::fromUtf8(metric.unit));
-            // Preserve a separate raw series where physical interpretation
-            // was unavailable. Never mix raw octets with converted units.
-            const QString rawKey=key+QStringLiteral("_raw");
-            count=0;
-            for(const auto &sample:m_naHistory){
-                if(sample.values.contains(key)||!sample.values.contains(rawKey))continue;
-                const double value=sample.values.value(rawKey);
-                if(!count)lo=hi=value;else {lo=qMin(lo,value);hi=qMax(hi,value);}
-                last=value;++count;
-            }
-            if(count)lines<<I18n::text(29063).arg(I18n::text(metric.label))+QStringLiteral(" : min %1 / max %2 / %3")
-                .arg(lo,0,'f',0).arg(hi,0,'f',0).arg(last,0,'f',0);
-        }
+        lines<<IaMemsNa::supplementaryHistory(m_naHistory);
         return lines.join(QLatin1Char('\n'));
     }
     if(!fresh)return I18n::text(29052)+QStringLiteral("\n")+I18n::text(29048);
@@ -873,7 +844,12 @@ QString IaMemsService::structuredAnswer(const QString &question) const
                 IaResponseLogic::availabilityPrefix(m_connected&&!m_injectionActive&&MemsStructuredSample::fresh(ms,now),fieldStamp);
         }
     }
-    if(intent==Intent::Diagnostic&&!m_structuredReport.isEmpty())return heading+QStringLiteral("\n")+m_structuredReport;
+    if(intent==Intent::Diagnostic&&!m_structuredReport.isEmpty()){
+        // Preserve the established diagnostic report, but do not discard
+        // explicitly requested fields or historical series already assembled.
+        if(!named&&!history)return heading+QStringLiteral("\n")+m_structuredReport;
+        lines.insert(1,m_structuredReport);
+    }
     if(lines.size()==1)lines<<I18n::text(29000);
     if(intent==Intent::Dwell||intent==Intent::Lambda||intent==Intent::Idle)lines<<I18n::text(29054);
     return lines.join(QLatin1Char('\n'));
@@ -1121,6 +1097,9 @@ QString IaMemsService::groundingFor(const QString &question)
     }
     const qint64 age=m_history.isEmpty()?-1:QDateTime::currentMSecsSinceEpoch()-m_history.constLast().timestampMs;
     const bool fresh=m_connected&&!m_injectionActive&&age>=0&&age<=3000;
+    // Do not let the general metric classifier replace an explicit history
+    // request with one current reading.
+    if(IaMemsNa::historyRequested(question))return historyAnswer();
     if (intent == IaResponseLogic::Intent::EngineState)
         return IaResponseLogic::engineStateAnswer(m_history.isEmpty() ? QHash<QString, double>() : m_history.constLast().values,
                                                   fresh);
@@ -1303,6 +1282,7 @@ QString IaMemsService::historyAnswer() const
                       number(stats.maximum, metric.decimals),
                       number(stats.slopePerSecond, metric.decimals));
     }
+    lines<<IaMemsNa::supplementaryHistory(m_history,true);
     return lines.join(QLatin1Char('\n'));
 }
 
