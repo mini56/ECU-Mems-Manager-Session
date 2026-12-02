@@ -107,6 +107,13 @@ ROSCO_API bool mems_manager_mems3_is_open(
 ROSCO_API void mems_manager_mems3_close(
     mems_manager_mems3_session *session);
 
+/* Passive access to the matching payload of the latest wire exchange,
+ * even after a caller-buffer/contract error or a negative response.
+ * Includes a pending response if no later matching reply was received.
+ * Does not require an open transport; owner thread outside callbacks only.
+ * False means no matching payload in that exchange, not ECU no-fault. */
+ROSCO_API bool mems_manager_mems3_get_last_reply(const mems_manager_mems3_session* s,
+    mems_manager_framed_reply* out);
 #ifdef __cplusplus
 }
 #endif

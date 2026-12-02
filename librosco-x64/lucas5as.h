@@ -81,6 +81,8 @@ ROSCO_API bool mems_manager_lucas5as_output_test_commands(
  */
 ROSCO_API bool mems_manager_lucas5as_open_normal(
     const char *device_path, mems_manager_lucas5as_session **session);
+/* Cached initial packet remains readable after subsequent transport failure,
+ * until the owner closes the session. No new I/O. */
 ROSCO_API bool mems_manager_lucas5as_initial_status(
     const mems_manager_lucas5as_session *session,
     uint8_t *frame, size_t capacity, size_t *written);

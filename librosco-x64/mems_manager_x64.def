@@ -240,3 +240,5 @@ EXPORTS
     mems_manager_auto_get_last_raw_reply @236
     mems_manager_lucas5as_last_wire_status @237
     mems_manager_rosco_read_diagnostic_wire @238
+    mems_manager_mems2j_get_last_reply @239
+    mems_manager_mems3_get_last_reply @240

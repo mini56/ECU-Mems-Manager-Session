@@ -28,4 +28,17 @@ typedef struct mems_manager_exchange_timing {
     uint32_t flags,pending_count,wire_result;
     uint8_t requested_service,negative_code,reserved[2];
 } mems_manager_exchange_timing;
+/* Last checksum-valid payload matching the actual exchange. Includes
+ * positive, terminal negative and pending replies; no semantic inference.
+ * sequence identifies the same exchange as mems_manager_exchange_timing.
+ * wire_result and call_result distinguish wire success from later failure.
+ * An attempted exchange resets the record; pre-I/O rejected calls do not.
+ * No payload from unrelated traffic is attributed to the request. */
+typedef struct mems_manager_framed_reply {
+    uint64_t sequence;
+    uint32_t wire_result,call_result;
+    uint16_t length;
+    uint8_t requested_service,terminal;
+    uint8_t bytes[255];
+} mems_manager_framed_reply;
 #endif

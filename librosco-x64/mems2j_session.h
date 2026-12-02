@@ -202,6 +202,13 @@ ROSCO_API bool mems_manager_mems2j_read_rom_range(mems_manager_mems2j_session* s
 ROSCO_API bool mems_manager_mems2j_read_rom_partial(mems_manager_mems2j_session* s,
     uint32_t qualified_start,uint32_t qualified_end,uint32_t address,size_t length,
     uint32_t timeout_ms,uint8_t* output,size_t capacity,mems_2j_rom_read_report* report);
+/* Passive access to the matching payload of the latest wire exchange,
+ * even after a caller-buffer/contract error or a negative response.
+ * Includes a pending response if no later matching reply was received.
+ * Does not require an open transport; owner thread outside callbacks only.
+ * False means no matching payload in that exchange, not ECU no-fault. */
+ROSCO_API bool mems_manager_mems2j_get_last_reply(const mems_manager_mems2j_session* s,
+    mems_manager_framed_reply* out);
 #ifdef __cplusplus
 }
 #endif

@@ -248,7 +248,7 @@ int main(void)
      CHECK(mems_manager_lucas5as_last_wire_status(session,wire,sizeof(wire),&n,&valid)&&n==22&&!valid);}
     g.fail_write=true;
     CHECK(!mems_manager_lucas5as_read_status(session,packet,sizeof(packet),&got));
-    CHECK(!mems_manager_lucas5as_initial_status(session,packet,sizeof(packet),&got));
+    CHECK(mems_manager_lucas5as_initial_status(session,packet,sizeof(packet),&got)&&got==49&&packet[0]==49&&packet[1]==0x80);
     g.fail_write=false;
     CHECK(!mems_manager_lucas5as_read_status(session,packet,sizeof(packet),&got));
     mems_manager_lucas5as_close(session);

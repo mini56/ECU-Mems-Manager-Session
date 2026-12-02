@@ -402,6 +402,20 @@ int main(void)
     CHECK(mems_manager_mems3_read_measurement(s,0xE7,raw,sizeof(raw),&length,&decoded));
     CHECK(length==MEMS_CODEC_MAX_PAYLOAD&&raw[0]==0x61&&raw[1]==0xE7&&decoded.count==0);
     for(size_t i=2;i<length;++i)CHECK(raw[i]==(uint8_t)(i^0xA5u));
+    {
+        mems_manager_framed_reply evidence;
+        size_t short_length=999;
+        uint8_t short_buffer[2]={0xCD,0xCD};
+        CHECK(!mems_manager_mems3_read_measurement(s,0xE7,short_buffer,sizeof(short_buffer),&short_length,NULL));
+        CHECK(short_length==999&&short_buffer[0]==0xCD&&short_buffer[1]==0xCD);
+        CHECK(mems_manager_mems3_get_last_reply(s,&evidence)&&evidence.length==255&&evidence.terminal&&evidence.requested_service==0x21);
+        CHECK(evidence.wire_result==MEMS_MANAGER_3_OK&&evidence.call_result==MEMS_MANAGER_3_INVALID_ARGUMENT);
+        CHECK(evidence.bytes[0]==0x61&&evidence.bytes[1]==0xE7);
+        for(size_t j=2;j<255;++j)CHECK(evidence.bytes[j]==(uint8_t)(j^0xA5u));
+        CHECK(!mems_manager_mems3_read_measurement(s,0xE7,NULL,0,&short_length,NULL));
+        mems_manager_framed_reply copy;
+        CHECK(mems_manager_mems3_get_last_reply(s,&copy)&&copy.sequence==evidence.sequence&&copy.length==evidence.length&&!memcmp(copy.bytes,evidence.bytes,255));
+    }
     g.long_reply=false;
     mems_manager_mems3_close(s);s=NULL;
     CHECK(g.closes==1);
@@ -418,6 +432,11 @@ int main(void)
     CHECK(length==1984);
     CHECK(mems_manager_mems3_last_transaction(s,&result,&neg,&timing));
     CHECK(result==MEMS_MANAGER_3_NEGATIVE_RESPONSE && neg==0x31);
+    {
+        mems_manager_framed_reply evidence;
+        CHECK(mems_manager_mems3_get_last_reply(s,&evidence)&&evidence.terminal&&evidence.length>=3&&evidence.bytes[0]==0x7F&&evidence.bytes[2]==0x31);
+        CHECK(evidence.wire_result==MEMS_MANAGER_3_NEGATIVE_RESPONSE);
+    }
     g.extended_negative=true;
     length=1984;
     CHECK(!mems_manager_mems3_read_faults(s,raw,sizeof(raw),&length));

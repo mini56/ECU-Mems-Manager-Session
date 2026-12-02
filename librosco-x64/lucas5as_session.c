@@ -224,7 +224,7 @@ bool mems_manager_lucas5as_initial_status(
     const mems_manager_lucas5as_session *session,
     uint8_t *frame, size_t capacity, size_t *written)
 {
-    if (!session || session->busy || !session->connected || !frame || !written ||
+    if (!session || session->busy || !frame || !written ||
         !session->initial_length || capacity < session->initial_length)
         return false;
     memcpy(frame, session->initial_packet, session->initial_length);

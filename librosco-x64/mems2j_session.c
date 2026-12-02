@@ -43,6 +43,7 @@ struct mems_manager_mems2j_session {
     uint8_t last_negative;
     uint32_t last_duration;
     mems_manager_exchange_timing timing;
+    mems_manager_framed_reply last_reply;
 };
 
 static const uint8_t g_initial[] = {0x81,0x13,0xF7,0x81,0x0C};
@@ -256,6 +257,9 @@ static bool receive_expected(mems_manager_mems2j_session *s,
                 if (decoded_n >= prefix_count &&
                     memcmp(decoded,positive_prefix,prefix_count)==0) {
                     record_matching_reply(s,true,true,0);
+                    s->last_reply.length=(uint16_t)decoded_n;
+                    s->last_reply.terminal=1;
+                    memcpy(s->last_reply.bytes,decoded,decoded_n);
                     if (decoded_n > payload_capacity) {
                         set_result(s,MEMS_MANAGER_2J_PROTOCOL_FAILURE,0,
                                    elapsed_ms(started));
@@ -268,6 +272,9 @@ static bool receive_expected(mems_manager_mems2j_session *s,
                 }
                 if (decoded_n >= 3 && decoded[0] == 0x7F &&
                     decoded[1] == requested_service) {
+                    s->last_reply.length=(uint16_t)decoded_n;
+                    s->last_reply.terminal=(uint8_t)(decoded[2]!=0x78u);
+                    memcpy(s->last_reply.bytes,decoded,decoded_n);
                     if (decoded[2] == 0x78){
                         record_matching_reply(s,false,false,0);continue;
                     }
@@ -325,6 +332,8 @@ static bool exchange_frame(mems_manager_mems2j_session *s,
     if(!sequence)sequence=1u;
     memset(&s->timing,0,sizeof(s->timing));
     s->timing.sequence=sequence;s->timing.requested_service=service;
+    memset(&s->last_reply,0,sizeof(s->last_reply));
+    s->last_reply.sequence=sequence;s->last_reply.requested_service=service;
     s->timing.start_ms=GetTickCount64();
     bool ok=transmit(s,frame,frame_n);
     if(ok){
@@ -334,6 +343,7 @@ static bool exchange_frame(mems_manager_mems2j_session *s,
                             s->response_override_ms?s->response_override_ms:timeout_ms,payload,capacity,got);
     }
     s->timing.finish_ms=GetTickCount64();s->timing.wire_result=(uint32_t)s->last_result;
+    s->last_reply.wire_result=s->timing.wire_result;
     return ok;
 }
 static bool exchange(mems_manager_mems2j_session *s,
@@ -664,4 +674,12 @@ bool mems_internal_2j_set_timeouts(mems_manager_mems2j_session *s,const mems_man
 {
     if(!s||s->in_callback||!s->ready||!in||!mems_internal_port_set_timeouts(s->port,in))return false;
     s->response_override_ms=in->response_ms;return true;
+}
+
+bool mems_manager_mems2j_get_last_reply(const mems_manager_mems2j_session* s,mems_manager_framed_reply* out)
+{
+    if(!s||s->in_callback||!out||!s->last_reply.length)return false;
+    *out=s->last_reply;
+    out->call_result=(uint32_t)s->last_result;
+    return true;
 }

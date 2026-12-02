@@ -169,7 +169,7 @@ static bool connect_impl(const char *preferred_device,uint8_t cable,
     mems_manager_serial_adapter *adapters=NULL;size_t count=0,capacity=0;
     mems_manager_auto_session *s=NULL;
     mems_manager_auto_result status=MEMS_MANAGER_AUTO_INVALID;
-    unsigned retry;size_t i,j;
+    size_t i,j;
     if(result)*result=status;
     if(!out_session)return false;
     *out_session=NULL;
@@ -179,7 +179,9 @@ static bool connect_impl(const char *preferred_device,uint8_t cable,
     if(!enumerated){
         status=MEMS_MANAGER_AUTO_ENUMERATION_FAILED;goto done;
     }
-    for(retry=0;retry<3&&count>capacity;++retry){
+    /* A growing snapshot is not an enumeration failure. Capacity only
+     * grows, subject to resource bounds and cancellation. */
+    while(count>capacity){
         mems_manager_serial_adapter *next;
         if(count>SIZE_MAX/sizeof(*next)){status=MEMS_MANAGER_AUTO_RESOURCE_FAILED;goto done;}
         next=(mems_manager_serial_adapter*)realloc(adapters,count*sizeof(*next));
@@ -192,7 +194,6 @@ static bool connect_impl(const char *preferred_device,uint8_t cable,
         }
     }
     if(cancelled&&cancelled(user)){status=MEMS_MANAGER_AUTO_CANCELLED;goto done;}
-    if(count>capacity){status=MEMS_MANAGER_AUTO_ENUMERATION_FAILED;goto done;}
     if(!count){status=MEMS_MANAGER_AUTO_NO_PORT;goto done;}
     s=(mems_manager_auto_session*)calloc(1,sizeof(*s));
     if(!s){status=MEMS_MANAGER_AUTO_RESOURCE_FAILED;goto done;}
