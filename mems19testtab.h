@@ -204,7 +204,7 @@ public:
             if (m_step == Step::PreparingDisconnect)
                 afterStep(Step::PreparingDisconnect, 450, [this]() { beginInitialConnection(); });
             else if (m_step == Step::DisconnectForReconnect)
-                afterStep(Step::DisconnectForReconnect, 450, [this]() { beginReconnectConnection(); });
+                afterStep(Step::DisconnectForReconnect, kReconnectQuietMs, [this]() { beginReconnectConnection(); });
             else if (m_step != Step::Connecting && m_step != Step::Reconnecting)
                 failTest(I18n::text(19053));
         });
@@ -589,12 +589,20 @@ private:
         }
     }
 
+    // Real session 307 log 2026-11-30 20:51:57: final reconnect
+    // requested 20:52:15.860, ISO9141 confirmed 20:52:22.767.
+    // The pre-310 dispatcher used 2J/3 probes before 1.9; successful
+    // immediate slow-init retry in the historical log took about 4.23 s.
+    // Preserve the approximately 2.7 s extra recovery interval without
+    // reversing the requested protocol order or sending additional bytes.
+    // This is a timing recovery hypothesis, not hardware validation.
+    static constexpr int kReconnectQuietMs = 450 + 2700;
     void beginReconnect()
     {
         if (!m_running) return;
         m_step = Step::DisconnectForReconnect; setState(m_reconnect, I18n::text(19059), StateColor::Warning);
         setInstruction(I18n::text(19005).arg(I18n::text(19039))); appendEvent(QStringLiteral("STEP"), QStringLiteral("disconnect-for-reconnect"), true);
-        if (!m_mems->isConnected()) { afterStep(Step::DisconnectForReconnect, 250, [this]() { beginReconnectConnection(); }); return; }
+        if (!m_mems->isConnected()) { afterStep(Step::DisconnectForReconnect, kReconnectQuietMs, [this]() { beginReconnectConnection(); }); return; }
         if (!clickTopButton(QStringLiteral("m_disconnectButton"))) { failTest(I18n::text(19057)); return; }
         armTimeout(Step::DisconnectForReconnect, 7000);
     }
