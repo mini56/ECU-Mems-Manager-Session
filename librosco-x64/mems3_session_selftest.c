@@ -589,6 +589,7 @@ int main(void)
         CHECK(mems_manager_mems3_connect("COM99",&s,fake_cancel,NULL,NULL,&result));
         g.negative_faults=negative!=0;
         g.cancel_on_complete_read=stop==0;g.expire_on_complete_read=stop==1;
+        g.advance_reply_clock=true;
         length=1984;memset(raw,0xCD,sizeof(raw));
         const unsigned prior_reads=g.read_calls;
         CHECK(!mems_manager_mems3_read_faults(s,raw,sizeof(raw),&length));
@@ -610,6 +611,7 @@ int main(void)
         CHECK(mems_manager_mems3_connect("COM99",&s,fake_cancel,NULL,NULL,&result));
         g.negative_faults=negative!=0;
         g.cancel_on_complete_read=stop==0;g.expire_on_complete_read=stop==1;
+        g.advance_reply_clock=true;
         const unsigned prior_writes=g.total_writes;
         success=999;
         CHECK(!mems_manager_mems3_read_cycle(s,collect_cycle,s,&success));
