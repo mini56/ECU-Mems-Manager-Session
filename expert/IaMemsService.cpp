@@ -1236,67 +1236,64 @@ QString IaMemsService::softwareAnswer(const QString &question) const
 
     if (containsAny(text, {QStringLiteral("que peut faire"), QStringLiteral("que peux faire"),
                            QStringLiteral("fonctionnalite"), QStringLiteral("possibilites")}))
-        return QStringLiteral(
-            "ECU MEMS Manager dialogue avec les ECU Rover/Mini MEMS pris en charge, affiche les mesures en direct, lit les défauts, exécute les tests et réglages supportés, analyse les journaux CSV/TXT, consulte la base technique, expose les fonctions ROSCO, suit l'injection lorsque ce mode est disponible et fournit IA MEMS pour expliquer les mesures, l'historique et les hypothèses diagnostiques.");
+        return I18n::text(2982400);
 
     if (containsAny(text, {QStringLiteral("qui a concu"), QStringLiteral("qui a cree"),
                            QStringLiteral("auteur"), QStringLiteral("developpe par")}))
-        return QStringLiteral(
-            "ECU MEMS Manager a été conçu et développé par Claude Lespagnol. Les sources comme Andrew Revill ou RoverMEMS sont des références techniques intégrées au projet, pas les concepteurs de MEMS Manager.");
+        return I18n::text(2982401);
 
     if (text.contains(QStringLiteral("apercu")) && text.contains(QStringLiteral("cadran")))
-        return QStringLiteral(
-            "L'onglet Aperçu contient 11 cadrans : régime moteur, température du liquide, MAP, position papillon, tension batterie, correction court terme, tension lambda, temps d'injection, température d'air, position de ralenti/IAC et avance à l'allumage. Un indicateur d'état système complète ces cadrans.");
+        return I18n::text(2982402);
 
     if (text.contains(QStringLiteral("cadran"))
         && !containsAny(text, {QStringLiteral("valeur"), QStringLiteral("mesure"),
                                QStringLiteral("actuel"), QStringLiteral("actuelle")})) {
         if (containsAny(text, {QStringLiteral("rpm"), QStringLiteral("regime"), QStringLiteral("tr/min")}))
-            return QStringLiteral("Le cadran Régime affiche la vitesse de rotation du moteur en tr/min (RPM).");
+            return I18n::text(2982403);
         if (containsAny(text, {QStringLiteral("map"), QStringLiteral("pression collecteur")}))
-            return QStringLiteral("Le cadran MAP affiche la pression absolue du collecteur d'admission en kPa.");
+            return I18n::text(2982404);
         if (containsAny(text, {QStringLiteral("temperature liquide"), QStringLiteral("liquide refroidissement")}))
-            return QStringLiteral("Le cadran Température liquide affiche la température du liquide de refroidissement en °C.");
+            return I18n::text(2982405);
         if (containsAny(text, {QStringLiteral("papillon"), QStringLiteral("tps")}))
-            return QStringLiteral("Le cadran Papillon affiche la position du papillon en pourcentage.");
+            return I18n::text(2982406);
         if (text.contains(QStringLiteral("batterie")))
-            return QStringLiteral("Le cadran Batterie affiche la tension d'alimentation en volts.");
+            return I18n::text(2982407);
         if (text.contains(QStringLiteral("lambda")))
-            return QStringLiteral("Le cadran Lambda affiche la tension de la sonde lambda en mV.");
+            return I18n::text(2982408);
         if (text.contains(QStringLiteral("injection")))
-            return QStringLiteral("Le cadran Temps d'injection affiche la durée d'injection disponible dans le mode d'acquisition prévu.");
+            return I18n::text(2982409);
         if (containsAny(text, {QStringLiteral("temperature air"), QStringLiteral("iat")}))
-            return QStringLiteral("Le cadran Température d'air affiche la température d'air d'admission en °C.");
+            return I18n::text(2982410);
         if (containsAny(text, {QStringLiteral("ralenti"), QStringLiteral("iac")}))
-            return QStringLiteral("Le cadran Position de ralenti affiche la position de commande IAC disponible.");
+            return I18n::text(2982411);
         if (containsAny(text, {QStringLiteral("avance"), QStringLiteral("allumage")}))
-            return QStringLiteral("Le cadran Avance affiche l'avance à l'allumage en degrés.");
+            return I18n::text(2982412);
     }
 
     if (text.contains(QStringLiteral("analyse")))
-        return QStringLiteral("L'onglet Analyse étudie les journaux de diagnostic CSV/TXT et permet de visualiser l'évolution des canaux de mesure.");
+        return I18n::text(2982413);
     if (text.contains(QStringLiteral("apercu")))
-        return QStringLiteral("L'onglet Aperçu présente les principales mesures ECU en direct sous forme de cadrans et d'indicateurs.");
+        return I18n::text(2982414);
     if (text.contains(QStringLiteral("injection")))
-        return QStringLiteral("L'onglet Injection affiche les mesures d'injection acquises par le mode prévu pour cela. IA MEMS n'active aucun mode de polling de son propre chef.");
+        return I18n::text(2982415);
     if (text.contains(QStringLiteral("reglage")))
-        return QStringLiteral("L'onglet Réglages contient les ajustements de service supportés par l'ECU. Ces fonctions peuvent modifier réellement le comportement de l'ECU.");
+        return I18n::text(2982416);
     if (text.contains(QStringLiteral("actionneur")))
-        return QStringLiteral("L'onglet Actionneurs exécute les tests d'actionneurs supportés. Ces commandes peuvent actionner réellement des organes du véhicule.");
+        return I18n::text(2982417);
     if (text.contains(QStringLiteral("erreur")) || text.contains(QStringLiteral("defaut")))
-        return QStringLiteral("L'onglet Erreurs affiche les défauts et états associés renvoyés par l'ECU.");
+        return I18n::text(2982418);
     if (text.contains(QStringLiteral("diagnostic automatique")) || text.contains(QStringLiteral("diagnostique automatique")))
-        return QStringLiteral("L'onglet Diagnostic automatique vérifie les mesures ECU courantes et signale les anomalies ou points à surveiller.");
+        return I18n::text(2982419);
     if (text.contains(QStringLiteral("toutes les mesures")))
-        return QStringLiteral("L'onglet Toutes les mesures rassemble les paramètres décodés dans une vue détaillée.");
+        return I18n::text(2982420);
     if (text.contains(QStringLiteral("rosco")))
-        return QStringLiteral("L'onglet ECU/ROSCO expose les fonctions de session et de diagnostic ROSCO prises en charge. Les fonctions dangereuses ou non validées restent bloquées.");
+        return I18n::text(2982421);
     if (text.contains(QStringLiteral("toutes les donnees")))
-        return QStringLiteral("L'onglet Toutes les données présente les champs MEMS bruts et décodés.");
+        return I18n::text(2982422);
     if (text.contains(QStringLiteral("base")) && text.contains(QStringLiteral("donnee")))
-        return QStringLiteral("L'onglet Base de données donne accès à la documentation et aux données techniques intégrées à MEMS Manager. IA MEMS utilise la base experte préconstruite en lecture seule.");
+        return I18n::text(2982423);
     if (text.contains(QStringLiteral("ia mems")) || text == QStringLiteral("ia"))
-        return QStringLiteral("IA MEMS combine les mesures ECU déjà acquises, leur historique, le moteur expert, la base de connaissances et Qwen local. Le modèle n'a aucun accès aux commandes d'écriture ECU.");
+        return I18n::text(2982424);
 
     return QString();
 }
@@ -1706,6 +1703,5 @@ QString IaMemsService::verificationLabel(const QString &level) const
 
 QString IaMemsService::helpAnswer() const
 {
-    return QStringLiteral(
-        "Vous pouvez me demander ce que je vois d'anormal, les valeurs actuelles, l'évolution des mesures, une information sur un firmware ou une famille MEMS, ou le fonctionnement d'un onglet de MEMS Manager. Les mesures réelles, les hypothèses et les connaissances externes restent distinguées.");
+    return I18n::text(2982425);
 }
