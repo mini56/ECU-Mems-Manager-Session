@@ -29,6 +29,25 @@ int main(int argc, char **argv)
         ok &= require(packet.size()==n+2&&unpack(packet,&reply)&&reply==source,"all valid unsigned payload lengths");
     }
     ok &= require(frame(QByteArray(256,char(0))).isEmpty(),"length overflow rejected");
+    // Every valid positive payload is retained byte-for-byte, even if a
+    // partial or undocumented block produces no numeric measurement.
+    for(int n=2;n<=255;++n){
+        QVariantMap captured;
+        QByteArray payload(n,char(0xA5));payload[0]=char(0x61);payload[1]=char(0x0A);
+        const bool decoded=decodeMeasurement(0x0A,payload,&captured);
+        ok&=require(decoded==(n>=4),"numeric qualification unchanged");
+        ok&=require(captured.value("_measurement_packets").toMap().value("0A").toByteArray()==payload&&
+            captured.value("_measurement_packets_at").toMap().value("0A").toLongLong()>0,
+            "entire payload retained independently of decoded length");
+        const auto previous=captured.value("_measurement_packets");
+        ok&=require(!decodeMeasurement(0x09,payload,&captured)&&
+            captured.value("_measurement_packets")==previous,"mismatched reply cannot replace evidence");
+        ok&=require(!decodeMeasurement(0x0A,payload+QByteArray(256,char(0)),&captured)&&
+            captured.value("_measurement_packets")==previous,"oversize payload cannot replace evidence");
+        if(n<4)ok&=require(!captured.contains("lambda_feedback_percent")&&
+            !captured.value("_received_at").toMap().contains("lambda_feedback_percent"),
+            "packet receipt never fabricates a numeric receipt");
+    }
     QVariantMap partial;
     ok &= require(decodeMeasurement(0x0A,QByteArray::fromHex("610a2710"),&partial)&&
         partial.value("lambda_feedback_percent").toDouble()==100&&!partial.contains("lambda_o2_raw"),"partial lambda block");

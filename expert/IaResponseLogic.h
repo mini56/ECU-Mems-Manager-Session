@@ -11,6 +11,7 @@
 #include <QtGlobal>
 
 #include <cmath>
+#include <limits>
 
 namespace IaResponseLogic {
 
@@ -215,6 +216,17 @@ inline QString number(double value, int decimals)
     return QString::number(value, 'f', decimals);
 }
 
+// Absence must not become the default QHash value of zero. Reuse the
+// existing non-finite numeric formatter without inventing a measurement.
+inline double receivedNumber(const QHash<QString,double> &values,const QString &key)
+{
+    return values.value(key,std::numeric_limits<double>::quiet_NaN());
+}
+inline bool hasNumber(const QHash<QString,double> &values,const QString &key)
+{
+    return std::isfinite(receivedNumber(values,key));
+}
+
 inline QString availabilityPrefix(bool connected, const QString &timestampText = QString())
 {
     if (connected)
@@ -248,35 +260,35 @@ inline QString metricAnswer(Intent intent,
     case Intent::Battery:
         return text6("%1 : tension batterie %2 V.", "%1: battery voltage %2 V.", "%1: tensión de batería %2 V.",
                      "%1: tensione batteria %2 V.", "%1: tensão da bateria %2 V.", "%1: Batteriespannung %2 V.")
-            .arg(prefix, number(values.value(QStringLiteral("battery_v")), 1));
+            .arg(prefix, number(receivedNumber(values,QStringLiteral("battery_v")), 1));
     case Intent::Rpm:
         return text6("%1 : régime moteur %2 tr/min.", "%1: engine speed %2 rpm.", "%1: régimen motor %2 rpm.",
                      "%1: regime motore %2 giri/min.", "%1: rotação do motor %2 rpm.", "%1: Motordrehzahl %2 U/min.")
-            .arg(prefix, number(values.value(QStringLiteral("rpm")), 0));
+            .arg(prefix, number(receivedNumber(values,QStringLiteral("rpm")), 0));
     case Intent::Coolant:
         return text6("%1 : température liquide de refroidissement %2 °C.", "%1: coolant temperature %2 °C.",
                      "%1: temperatura del refrigerante %2 °C.", "%1: temperatura liquido di raffreddamento %2 °C.",
                      "%1: temperatura do líquido de arrefecimento %2 °C.", "%1: Kühlmitteltemperatur %2 °C.")
-            .arg(prefix, number(values.value(QStringLiteral("coolant_c")), 0));
+            .arg(prefix, number(receivedNumber(values,QStringLiteral("coolant_c")), 0));
     case Intent::Map:
         return text6("%1 : pression collecteur MAP %2 kPa.", "%1: MAP manifold pressure %2 kPa.",
                      "%1: presión MAP del colector %2 kPa.", "%1: pressione collettore MAP %2 kPa.",
                      "%1: pressão MAP do coletor %2 kPa.", "%1: MAP-Saugrohrdruck %2 kPa.")
-            .arg(prefix, number(values.value(QStringLiteral("map_kpa")), 0));
+            .arg(prefix, number(receivedNumber(values,QStringLiteral("map_kpa")), 0));
     case Intent::Lambda:
         return text6("%1 : tension sonde lambda %2 mV.", "%1: lambda sensor voltage %2 mV.",
                      "%1: tensión de la sonda lambda %2 mV.", "%1: tensione sonda lambda %2 mV.",
                      "%1: tensão da sonda lambda %2 mV.", "%1: Lambdasondenspannung %2 mV.")
-            .arg(prefix, number(values.value(QStringLiteral("lambda_mv")), 0));
+            .arg(prefix, number(receivedNumber(values,QStringLiteral("lambda_mv")), 0));
     case Intent::Advance:
         return text6("%1 : avance à l'allumage %2°.", "%1: ignition advance %2°.", "%1: avance de encendido %2°.",
                      "%1: anticipo accensione %2°.", "%1: avanço de ignição %2°.", "%1: Zündwinkel %2°.")
-            .arg(prefix, number(values.value(QStringLiteral("ignition_advance_deg")), 1));
+            .arg(prefix, number(receivedNumber(values,QStringLiteral("ignition_advance_deg")), 1));
     case Intent::Dwell:
         return text6("%1 : temps de charge bobine (dwell) %2 ms.", "%1: coil dwell time %2 ms.",
                      "%1: tiempo de carga de bobina (dwell) %2 ms.", "%1: tempo di carica bobina (dwell) %2 ms.",
                      "%1: tempo de carga da bobina (dwell) %2 ms.", "%1: Spulenladezeit (Dwell) %2 ms.")
-            .arg(prefix, number(values.value(QStringLiteral("coil_time_ms")), 3));
+            .arg(prefix, number(receivedNumber(values,QStringLiteral("coil_time_ms")), 3));
     case Intent::Idle:
         return text6("%1 : position IAC %2 ; erreur de ralenti %3 ; erreur de ralenti chaud corrigée %4 ECU.",
                      "%1: IAC position %2; idle error %3; corrected hot-idle error %4 ECU.",
@@ -285,14 +297,14 @@ inline QString metricAnswer(Intent intent,
                      "%1: posição IAC %2; erro de marcha lenta %3; erro de marcha lenta quente corrigido %4 ECU.",
                      "%1: IAC-Position %2; Leerlauffehler %3; korrigierter Warmlauf-Leerlauffehler %4 ECU.")
             .arg(prefix,
-                 number(values.value(QStringLiteral("iac_position")), 0),
-                 number(values.value(QStringLiteral("idle_error_raw")), 0),
-                 number(values.value(QStringLiteral("idle_error_hot_corrected")), 0));
+                 number(receivedNumber(values,QStringLiteral("iac_position")), 0),
+                 number(receivedNumber(values,QStringLiteral("idle_error_raw")), 0),
+                 number(receivedNumber(values,QStringLiteral("idle_error_hot_corrected")), 0));
     case Intent::Throttle:
         return text6("%1 : position papillon brute %2 / 255.", "%1: raw throttle position %2 / 255.",
                      "%1: posición bruta de mariposa %2 / 255.", "%1: posizione farfalla grezza %2 / 255.",
                      "%1: posição bruta da borboleta %2 / 255.", "%1: rohe Drosselklappenposition %2 / 255.")
-            .arg(prefix, number(values.value(QStringLiteral("throttle_pot_raw")), 0));
+            .arg(prefix, number(receivedNumber(values,QStringLiteral("throttle_pot_raw")), 0));
     default:
         return QString();
     }
@@ -310,12 +322,12 @@ inline QString engineStateAnswer(const QHash<QString, double> &values,
                      "Ainda não tenho medições ECU disponíveis para descrever o estado do motor.",
                      "Es sind noch keine ECU-Messwerte verfügbar, um den Motorzustand zu beschreiben.");
 
-    const double rpm = values.value(QStringLiteral("rpm"));
+    const double rpm = receivedNumber(values,QStringLiteral("rpm"));
     QStringList lines;
     lines << text6("État moteur d'après %1 :", "Engine state from %1:", "Estado del motor según %1:",
                    "Stato motore da %1:", "Estado do motor com base em %1:", "Motorzustand anhand von %1:")
                  .arg(availabilityPrefix(connected, timestampText).toLower());
-    lines << (rpm > 0.5
+    if(std::isfinite(rpm))lines << (rpm > 0.5
         ? text6("• Moteur en marche à %1 tr/min.", "• Engine running at %1 rpm.", "• Motor en marcha a %1 rpm.",
                 "• Motore in funzione a %1 giri/min.", "• Motor em funcionamento a %1 rpm.", "• Motor läuft mit %1 U/min.").arg(number(rpm, 0))
         : text6("• Moteur à l'arrêt selon le régime reçu : 0 tr/min.", "• Engine stopped according to received speed: 0 rpm.",
@@ -324,23 +336,23 @@ inline QString engineStateAnswer(const QHash<QString, double> &values,
     lines << text6("• Batterie : %1 V ; MAP : %2 kPa ; liquide : %3 °C.", "• Battery: %1 V; MAP: %2 kPa; coolant: %3 °C.",
                    "• Batería: %1 V; MAP: %2 kPa; refrigerante: %3 °C.", "• Batteria: %1 V; MAP: %2 kPa; liquido: %3 °C.",
                    "• Bateria: %1 V; MAP: %2 kPa; líquido: %3 °C.", "• Batterie: %1 V; MAP: %2 kPa; Kühlmittel: %3 °C.")
-                 .arg(number(values.value(QStringLiteral("battery_v")), 1),
-                      number(values.value(QStringLiteral("map_kpa")), 0),
-                      number(values.value(QStringLiteral("coolant_c")), 0));
+                 .arg(number(receivedNumber(values,QStringLiteral("battery_v")), 1),
+                      number(receivedNumber(values,QStringLiteral("map_kpa")), 0),
+                      number(receivedNumber(values,QStringLiteral("coolant_c")), 0));
     lines << text6("• Avance : %1° ; dwell bobine : %2 ms ; boucle fermée : %3.",
                    "• Ignition advance: %1°; coil dwell: %2 ms; closed loop: %3.",
                    "• Avance: %1°; dwell bobina: %2 ms; bucle cerrado: %3.",
                    "• Anticipo: %1°; dwell bobina: %2 ms; anello chiuso: %3.",
                    "• Avanço: %1°; dwell bobina: %2 ms; malha fechada: %3.",
                    "• Zündwinkel: %1°; Spulen-Dwell: %2 ms; geschlossener Regelkreis: %3.")
-                 .arg(number(values.value(QStringLiteral("ignition_advance_deg")), 1),
-                      number(values.value(QStringLiteral("coil_time_ms")), 3),
-                      !values.contains(QStringLiteral("closed_loop"))
+                 .arg(number(receivedNumber(values,QStringLiteral("ignition_advance_deg")), 1),
+                      number(receivedNumber(values,QStringLiteral("coil_time_ms")), 3),
+                      !hasNumber(values,QStringLiteral("closed_loop"))
                           ? text6("non confirmé","unconfirmed","no confirmado","non confermato","não confirmado","nicht bestätigt")
                           : values.value(QStringLiteral("closed_loop")) != 0.0
                               ? text6("oui", "yes", "sí", "sì", "sim", "ja")
                               : text6("non", "no", "no", "no", "não", "nein"));
-    lines << (values.value(QStringLiteral("fault_mask")) == 0.0
+    if(hasNumber(values,QStringLiteral("fault_mask")))lines << (values.value(QStringLiteral("fault_mask")) == 0.0
         ? text6("• Aucun bit défaut actif dans les champs DTC 7D/80 surveillés.",
                 "• No active fault bit in the monitored 7D/80 DTC fields.",
                 "• Ningún bit de fallo activo en los campos DTC 7D/80 supervisados.",
@@ -353,8 +365,9 @@ inline QString engineStateAnswer(const QHash<QString, double> &values,
                 "• Sono attivi bit guasto nei campi DTC 7D/80 monitorati.",
                 "• Existem bits de falha ativos nos campos DTC 7D/80 monitorados.",
                 "• In den überwachten 7D/80-DTC-Feldern sind Fehlerbits aktiv."));
-    if(values.contains(QStringLiteral("fault_interpretation_complete"))&&
-       values.value(QStringLiteral("fault_interpretation_complete"))==0.0)
+    if(!hasNumber(values,QStringLiteral("fault_mask"))||
+       (values.contains(QStringLiteral("fault_interpretation_complete"))&&
+        values.value(QStringLiteral("fault_interpretation_complete"))==0.0))
         lines << text6("• Interprétation des DTC partielle : l'absence de bits identifiés ne prouve pas l'absence de défaut.",
             "• DTC interpretation is partial: no identified bits does not prove no faults.",
             "• Interpretación DTC parcial: la ausencia de bits identificados no demuestra ausencia de fallos.",
@@ -377,12 +390,12 @@ inline QString diagnosticAnswer(const QHash<QString, double> &values,
                      "Ohne verfügbaren ECU-Messwert kann ich keine Diagnose erstellen.");
 
     QStringList findings;
-    const double faultMask = values.value(QStringLiteral("fault_mask"));
-    const double battery = values.value(QStringLiteral("battery_v"));
-    const double dwell = values.value(QStringLiteral("coil_time_ms"));
-    const double hotIdle = values.value(QStringLiteral("idle_error_hot_corrected"));
+    const double faultMask = receivedNumber(values,QStringLiteral("fault_mask"));
+    const double battery = receivedNumber(values,QStringLiteral("battery_v"));
+    const double dwell = receivedNumber(values,QStringLiteral("coil_time_ms"));
+    const double hotIdle = receivedNumber(values,QStringLiteral("idle_error_hot_corrected"));
 
-    findings << (faultMask != 0.0
+    if(std::isfinite(faultMask))findings << (faultMask != 0.0
         ? text6("• Des bits défaut sont actifs dans les DTC 7D/80 surveillés.", "• Fault bits are active in the monitored 7D/80 DTC fields.",
                 "• Hay bits de fallo activos en los DTC 7D/80 supervisados.", "• Sono attivi bit guasto nei DTC 7D/80 monitorati.",
                 "• Existem bits de falha ativos nos DTC 7D/80 monitorados.", "• In den überwachten 7D/80-DTC-Feldern sind Fehlerbits aktiv.")
@@ -390,8 +403,9 @@ inline QString diagnosticAnswer(const QHash<QString, double> &values,
                 "• Ningún bit de fallo activo en los DTC 7D/80 supervisados.", "• Nessun bit guasto attivo nei DTC 7D/80 monitorati.",
                 "• Nenhum bit de falha ativo nos DTC 7D/80 monitorados.", "• Kein aktives Fehlerbit in den überwachten 7D/80-DTC-Feldern."));
 
-    if(values.contains(QStringLiteral("fault_interpretation_complete"))&&
-       values.value(QStringLiteral("fault_interpretation_complete"))==0.0)
+    if(!std::isfinite(faultMask)||
+       (values.contains(QStringLiteral("fault_interpretation_complete"))&&
+        values.value(QStringLiteral("fault_interpretation_complete"))==0.0))
         findings << text6("• Interprétation des DTC partielle : l'absence de bits identifiés ne prouve pas l'absence de défaut.",
             "• DTC interpretation is partial: no identified bits does not prove no faults.",
             "• Interpretación DTC parcial: la ausencia de bits identificados no demuestra ausencia de fallos.",
@@ -399,7 +413,9 @@ inline QString diagnosticAnswer(const QHash<QString, double> &values,
             "• Interpretação DTC parcial: a ausência de bits identificados não comprova a ausência de falhas.",
             "• DTC-Auswertung unvollständig: keine identifizierten Bits beweisen keine Fehlerfreiheit.");
 
-    if (battery < 11.5)
+    if (!std::isfinite(battery)) {
+        // No battery conclusion without a battery measurement.
+    } else if (battery < 11.5)
         findings << text6("• Batterie basse : %1 V.", "• Low battery: %1 V.", "• Batería baja: %1 V.",
                           "• Batteria bassa: %1 V.", "• Bateria baixa: %1 V.", "• Batteriespannung niedrig: %1 V.").arg(number(battery, 1));
     else if (battery > 15.2)
@@ -410,8 +426,10 @@ inline QString diagnosticAnswer(const QHash<QString, double> &values,
                           "• Tensione batteria coerente: %1 V.", "• Tensão da bateria coerente: %1 V.", "• Batteriespannung plausibel: %1 V.").arg(number(battery, 1));
 
     // Same indicative limits as the automatic diagnostic panel.
-    if (!values.contains(QStringLiteral("rpm")) || values.value(QStringLiteral("rpm")) <= 0 ||
-        battery < 13.5 || battery > 14.5) {
+    if (!std::isfinite(dwell)) {
+        // No coil conclusion without a coil measurement.
+    } else if (!hasNumber(values,QStringLiteral("rpm")) || values.value(QStringLiteral("rpm")) <= 0 ||
+        !std::isfinite(battery) || battery < 13.5 || battery > 14.5) {
         findings << text6("• Temps bobine : %1 ms ; non évalué (moteur tournant et 13,5–14,5 V requis).",
                           "• Coil dwell: %1 ms; not evaluated (running engine and 13.5–14.5 V required).",
                           "• Tiempo de bobina: %1 ms; no evaluado (motor en marcha y 13,5–14,5 V requeridos).",
@@ -441,11 +459,11 @@ inline QString diagnosticAnswer(const QHash<QString, double> &values,
                           "• Spulenladezeit: %1 ms; im Richtbereich 2,0–3,5 ms.").arg(number(dwell, 3));
     }
 
-    if (values.value(QStringLiteral("lambda_fault_active")) != 0.0)
+    if (hasNumber(values,QStringLiteral("lambda_fault_active"))&&values.value(QStringLiteral("lambda_fault_active")) != 0.0)
         findings << text6("• Défaut lambda actif détecté dans les bits surveillés.", "• Active lambda fault detected in the monitored bits.",
                           "• Fallo lambda activo detectado en los bits supervisados.", "• Guasto lambda attivo rilevato nei bit monitorati.",
                           "• Falha lambda ativa detectada nos bits monitorados.", "• Aktiver Lambdafehler in den überwachten Bits erkannt.");
-    if (values.value(QStringLiteral("tps_fault_active")) != 0.0)
+    if (hasNumber(values,QStringLiteral("tps_fault_active"))&&values.value(QStringLiteral("tps_fault_active")) != 0.0)
         findings << text6("• Défaut TPS actif détecté dans les bits surveillés.", "• Active TPS fault detected in the monitored bits.",
                           "• Fallo TPS activo detectado en los bits supervisados.", "• Guasto TPS attivo rilevato nei bit monitorati.",
                           "• Falha TPS ativa detectada nos bits monitorados.", "• Aktiver TPS-Fehler in den überwachten Bits erkannt.");

@@ -238,6 +238,31 @@ int main(int argc, char **argv)
     ok &= require(diagnostic.contains(QStringLiteral("dans la plage indicative 2,0–3,5 ms")), "diagnostic dwell uses user-approved range");
     ok &= require(!diagnostic.contains(QStringLiteral("pas assez d'éléments")), "diagnostic is actionable");
 
+    // Missing data and a received zero have different meanings. Preserve
+    // the existing wording and formatting for actual finite measurements.
+    QHash<QString,double> onlyMap;
+    onlyMap.insert(QStringLiteral("map_kpa"),33.0);
+    using IaResponseLogic::Intent;
+    const auto missingBattery=IaResponseLogic::metricAnswer(Intent::Battery,onlyMap,true);
+    ok &= require(missingBattery.contains(QStringLiteral("— V"))&&!missingBattery.contains(QStringLiteral("0.0 V")),"missing battery is not zero");
+    const auto sparseState=IaResponseLogic::engineStateAnswer(onlyMap,true);
+    ok &= require(sparseState.contains(QStringLiteral("33 kPa"))&&!sparseState.contains(QStringLiteral("Moteur à l'arrêt"))&&
+                  !sparseState.contains(QStringLiteral("Aucun bit défaut actif")),"missing RPM and DTC do not establish state");
+    const auto sparseDiagnostic=IaResponseLogic::diagnosticAnswer(onlyMap,true);
+    ok &= require(!sparseDiagnostic.contains(QStringLiteral("Batterie basse"))&&
+                  !sparseDiagnostic.contains(QStringLiteral("Aucun bit défaut actif"))&&
+                  !sparseDiagnostic.contains(QStringLiteral("Temps bobine")),"no invented diagnosis");
+    onlyMap.insert(QStringLiteral("coil_time_ms"),3.252);
+    const auto coilOnly=IaResponseLogic::diagnosticAnswer(onlyMap,true);
+    ok &= require(coilOnly.contains(QStringLiteral("3.252 ms"))&&coilOnly.contains(QStringLiteral("non évalué")),
+                  "received coil value retained without safety context");
+    onlyMap.insert(QStringLiteral("rpm"),0.0);
+    onlyMap.insert(QStringLiteral("battery_v"),0.0);
+    onlyMap.insert(QStringLiteral("fault_mask"),0.0);
+    ok &= require(IaResponseLogic::engineStateAnswer(onlyMap,true).contains(QStringLiteral("Moteur à l'arrêt"))&&
+                  IaResponseLogic::metricAnswer(Intent::Battery,onlyMap,true).contains(QStringLiteral("0.0 V"))&&
+                  IaResponseLogic::diagnosticAnswer(onlyMap,true).contains(QStringLiteral("Aucun bit défaut actif")),
+                  "actual received zeros remain valid");
     const QDateTime testTime(QDate(2026, 8, 25), QTime(13, 42, 17), Qt::LocalTime);
     IaResponseLogic::noteMeasurementTimestamp(testTime.toMSecsSinceEpoch());
     const QString oldBattery = IaResponseLogic::metricAnswer(IaResponseLogic::Intent::Battery, values, false);

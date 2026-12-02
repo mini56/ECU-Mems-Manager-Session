@@ -154,10 +154,24 @@ inline void noteFaultReadSuccess(QVariantMap *out,const QByteArray &reply,bool c
     out->insert(QStringLiteral("_faults_current"),true);
     out->insert(QStringLiteral("_faults_complete"),complete);
 }
+// Preserve the complete positive measurement payload, independently of
+// the number of fields with an established interpretation. Internal
+// metadata: not a physical field, plot channel or CSV column.
+inline void retainMeasurementPacket(QVariantMap *out,quint8 id,const QByteArray &payload)
+{
+    const QString key=QStringLiteral("%1").arg(id,2,16,QLatin1Char('0')).toUpper();
+    QVariantMap packets=out->value(QStringLiteral("_measurement_packets")).toMap();
+    QVariantMap times=out->value(QStringLiteral("_measurement_packets_at")).toMap();
+    packets.insert(key,payload);
+    times.insert(key,QDateTime::currentMSecsSinceEpoch());
+    out->insert(QStringLiteral("_measurement_packets"),packets);
+    out->insert(QStringLiteral("_measurement_packets_at"),times);
+}
 inline bool decodeMeasurement(quint8 id, const QByteArray &p, QVariantMap *out)
 {
-    if (!out || p.size() < 2 || byte(p,0)!=0x61 || byte(p,1)!=id)
+    if (!out || p.size() < 2 || p.size()>255 || byte(p,0)!=0x61 || byte(p,1)!=id)
         return false;
+    retainMeasurementPacket(out,id,p);
     const auto set = [out](const char *name, double n, unsigned received) {
         const QString key=QString::fromLatin1(name);
         out->insert(key,n);

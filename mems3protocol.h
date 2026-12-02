@@ -46,7 +46,8 @@ inline bool unpack(const QByteArray &packet, QByteArray *payload)
 }
 inline bool decodeMeasurement(quint8 id, const QByteArray &p, QVariantMap *values)
 {
-    if (!values || p.size()<2 || byte(p,0)!=0x61 || byte(p,1)!=id) return false;
+    if (!values || p.size()<2 || p.size()>255 || byte(p,0)!=0x61 || byte(p,1)!=id) return false;
+    Mems2JProtocol::retainMeasurementPacket(values,id,p);
     auto set=[values](const char *name,double value,unsigned received) {
         const QString key=QString::fromLatin1(name);
         values->insert(key,value);
