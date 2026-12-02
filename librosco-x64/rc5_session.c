@@ -139,9 +139,13 @@ static bool exchange(mems_manager_rc5_session *s,uint8_t command,
     if(written&&written<=sizeof(sent))report_io(s,1,sent,written);
     if(!wrote||written!=sizeof(sent)){s->awake=s->ready=false;return false;}
     start=GetTickCount64();
-    while (elapsed_ms(start)<timeout && !is_cancelled(s)) {
+    bool stopped=false;
+    for(;;) {
+        /* Examine already received bytes even on cancellation or expiry.
+         * Do not perform another serial read once either stop is observed. */
+        stopped=stopped||is_cancelled(s)||elapsed_ms(start)>=timeout;
         while(s->received_count) {
-            if(is_cancelled(s))return false;
+            stopped=stopped||is_cancelled(s)||elapsed_ms(start)>=timeout;
             size_t n=s->received_count<sizeof(sent)?s->received_count:sizeof(sent);
             if (memcmp(s->received,sent,n)==0) {
                 if(s->received_count<sizeof(sent))break;
@@ -159,6 +163,7 @@ static bool exchange(mems_manager_rc5_session *s,uint8_t command,
                     memcpy(s->last_fault_packet,s->received,n);
                     s->last_fault_length=n;
                 }
+                if(stopped){consume(s,n);return false;}
                 if(packet && length && capacity>=n) {
                     memcpy(packet,s->received,n);*length=n;
                 } else if(faults) {consume(s,n);return false;}
@@ -166,9 +171,9 @@ static bool exchange(mems_manager_rc5_session *s,uint8_t command,
             }
             consume(s,n);
         }
+        if(stopped||is_cancelled(s)||elapsed_ms(start)>=timeout)return false;
         if(!read_more(s))return false;
     }
-    return false;
 }
 bool mems_manager_rc5_open_transport(const char *device_path,
     mems_manager_rc5_session **out_session,mems_manager_rc5_cancel_fn cancel,

@@ -88,7 +88,12 @@ static bool transmit_slow_address(HANDLE handle)
     return ClearCommBreak(handle) == TRUE;
 }
 
-static bool wait_normal_wake(HANDLE handle)
+static void observe_open(mems_manager_lucas5as_open_trace_fn trace,void* user,
+    int direction,const uint8_t* bytes,size_t length)
+{
+    if(trace&&length)trace(user,direction,(uint64_t)GetTickCount64(),bytes,length);
+}
+static bool wait_normal_wake(HANDLE handle,mems_manager_lucas5as_open_trace_fn trace,void* user)
 {
     uint8_t bytes[96];
     size_t n = 0;
@@ -99,11 +104,10 @@ static bool wait_normal_wake(HANDLE handle)
             memmove(bytes, bytes + n - 48u, 48u);
             n = 48u;
         }
-        if (!ReadFile(handle, bytes + n, (DWORD)(sizeof(bytes) - n),
-                      &got, NULL))
-            return false;
-        if (got > sizeof(bytes) - n)
-            return false;
+        const size_t room=sizeof(bytes)-n;
+        const BOOL ok=ReadFile(handle,bytes+n,(DWORD)room,&got,NULL);
+        if(got&&got<=room)observe_open(trace,user,2,bytes+n,got);
+        if(!ok||got>room)return false;
         n += (size_t)got;
         if (mems_manager_lucas5as_has_normal_wake(bytes, n))
             return true;
@@ -114,7 +118,8 @@ static bool wait_normal_wake(HANDLE handle)
 }
 
 static bool request_status(mems_manager_lucas5as_session *session,
-                           uint8_t *frame, size_t capacity, size_t *written)
+                           uint8_t *frame, size_t capacity, size_t *written,
+                           mems_manager_lucas5as_open_trace_fn trace,void* user)
 {
     uint8_t full[MEMS_MANAGER_LUCAS5AS_MAX_PACKET];
     mems_manager_lucas5as_status decoded;
@@ -123,10 +128,12 @@ static bool request_status(mems_manager_lucas5as_session *session,
     const uint8_t request=0x83u;
     if(!session||!serial_usable(session->serial)||!frame||!written||!capacity)return false;
     session->last_wire_length=0;session->last_wire_valid=false;
-    if(!PurgeComm(session->serial,PURGE_RXCLEAR)||
-       !WriteFile(session->serial,&request,1,&sent,NULL)||sent!=1){
+    if(!PurgeComm(session->serial,PURGE_RXCLEAR)){
         session->connected=false;return false;
     }
+    const BOOL wrote=WriteFile(session->serial,&request,1,&sent,NULL);
+    if(sent==1)observe_open(trace,user,1,&request,1);
+    if(!wrote||sent!=1){session->connected=false;return false;}
     const ULONGLONG start=GetTickCount64();
     ULONGLONG last=start;
     while(GetTickCount64()-start<2000u){
@@ -143,7 +150,10 @@ static bool request_status(mems_manager_lucas5as_session *session,
             if(!expanded){session->connected=false;return false;}
             session->last_wire=expanded;session->last_wire_capacity=next;
         }
-        if(!ReadFile(session->serial,session->last_wire+session->last_wire_length,256u,&got,NULL)||got>256u){
+        uint8_t* dest=session->last_wire+session->last_wire_length;
+        const BOOL read_ok=ReadFile(session->serial,dest,256u,&got,NULL);
+        if(got&&got<=256u)observe_open(trace,user,2,dest,got);
+        if(!read_ok||got>256u){
             if(got<=256u)session->last_wire_length+=got;
             session->connected=false;return false;
         }
@@ -182,8 +192,9 @@ bool mems_manager_lucas5as_last_wire_status(const mems_manager_lucas5as_session*
     *written=s->last_wire_length;*frame_valid=s->last_wire_valid;return true;
 }
 
-bool mems_manager_lucas5as_open_normal(
-    const char *device_path, mems_manager_lucas5as_session **session)
+bool mems_manager_lucas5as_open_normal_observed(
+    const char *device_path, mems_manager_lucas5as_session **session,
+    mems_manager_lucas5as_open_trace_fn trace,void* user)
 {
     mems_manager_lucas5as_session *opened;
     if (!session) return false;
@@ -205,11 +216,11 @@ bool mems_manager_lucas5as_open_normal(
     Sleep(300); /* Same pre-wake settling period as Session 205. */
     if (!transmit_slow_address(opened->serial))
         goto fail;
-    if (!wait_normal_wake(opened->serial))
+    if (!wait_normal_wake(opened->serial,trace,user))
         goto fail;
     if (!request_status(opened, opened->initial_packet,
                         sizeof(opened->initial_packet),
-                        &opened->initial_length))
+                        &opened->initial_length,trace,user))
         goto fail;
     opened->connected = true;
     *session = opened;
@@ -220,6 +231,11 @@ fail:
     return false;
 }
 
+bool mems_manager_lucas5as_open_normal(
+    const char* device_path,mems_manager_lucas5as_session** session)
+{
+    return mems_manager_lucas5as_open_normal_observed(device_path,session,NULL,NULL);
+}
 bool mems_manager_lucas5as_initial_status(
     const mems_manager_lucas5as_session *session,
     uint8_t *frame, size_t capacity, size_t *written)
@@ -238,7 +254,7 @@ bool mems_manager_lucas5as_read_status(
 {
     if (!session || session->busy || session->learning_phase!=MEMS_5AS_LEARNING_IDLE || !session->connected)
         return false;
-    return request_status(session, frame, capacity, written);
+    return request_status(session,frame,capacity,written,NULL,NULL);
 }
 
 void mems_manager_lucas5as_close(

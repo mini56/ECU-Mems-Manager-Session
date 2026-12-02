@@ -192,6 +192,15 @@ static BOOL WINAPI MockWriteFile(HANDLE h,LPCVOID src,DWORD count,LPDWORD sent,
 #undef ReadFile
 #undef WriteFile
 
+typedef struct observed_open {uint8_t rx[512],tx[8];size_t nr,nt;} observed_open;
+static void capture_open(void* user,int direction,uint64_t tick,const uint8_t* bytes,size_t length)
+{
+    observed_open* p=(observed_open*)user;
+    CHECK(tick==g.tick&&length>0);
+    if(direction==1){CHECK(length<=sizeof(p->tx)-p->nt);if(length<=sizeof(p->tx)-p->nt){memcpy(p->tx+p->nt,bytes,length);p->nt+=length;}}
+    else if(direction==2){CHECK(length<=sizeof(p->rx)-p->nr);if(length<=sizeof(p->rx)-p->nr){memcpy(p->rx+p->nr,bytes,length);p->nr+=length;}}
+    else CHECK(false);
+}
 int main(void)
 {
     mems_manager_lucas5as_session *session=NULL;
@@ -281,6 +290,23 @@ int main(void)
     CHECK(session==NULL && g.opens==1);
     CHECK(!mems_manager_lucas5as_open_normal(NULL,&session));
     CHECK(!mems_manager_lucas5as_open_normal("COM99",NULL));
+
+    {
+        observed_open evidence={0};
+        reset_fake();g.bad_wake=true;
+        CHECK(!mems_manager_lucas5as_open_normal_observed("COM99",&session,capture_open,&evidence));
+        CHECK(session==NULL&&g.closes==1&&evidence.nt==0&&evidence.nr==5&&evidence.rx[4]==0xF7);
+        memset(&evidence,0,sizeof(evidence));reset_fake();g.truncated_status=true;
+        CHECK(!mems_manager_lucas5as_open_normal_observed("COM99",&session,capture_open,&evidence));
+        CHECK(session==NULL&&g.closes==1&&evidence.nt==1&&evidence.tx[0]==0x83&&evidence.nr==27);
+        CHECK(evidence.rx[2]==0x55&&evidence.rx[4]==0x76);
+        memset(&evidence,0,sizeof(evidence));reset_fake();
+        CHECK(mems_manager_lucas5as_open_normal_observed("COM99",&session,capture_open,&evidence));
+        CHECK(evidence.nt==1&&evidence.nr==56);
+        CHECK(mems_manager_lucas5as_read_status(session,packet,sizeof(packet),&got));
+        CHECK(evidence.nt==1&&evidence.nr==56);
+        mems_manager_lucas5as_close(session);session=NULL;
+    }
 
     /* Learning is a host transmission state, not an ECU acknowledgement. */
     reset_fake();

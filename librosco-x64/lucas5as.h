@@ -81,6 +81,17 @@ ROSCO_API bool mems_manager_lucas5as_output_test_commands(
  */
 ROSCO_API bool mems_manager_lucas5as_open_normal(
     const char *device_path, mems_manager_lucas5as_session **session);
+/* Optional synchronous raw observer for the opening attempt. Direction
+ * 1 = TX, 2 = RX; bytes are caller-borrowed until callback returns.
+ * Includes wake noise, echoes and bounded driver-reported failed transfers.
+ * Observer must not interpret this stream as a confirmed session.
+ * The callback is not retained after return, even on failure. Failed
+ * openings still close the port and return NULL; no additional ECU I/O. */
+typedef void (*mems_manager_lucas5as_open_trace_fn)(void* user,int direction,
+    uint64_t tick_ms,const uint8_t* bytes,size_t length);
+ROSCO_API bool mems_manager_lucas5as_open_normal_observed(
+    const char* device_path,mems_manager_lucas5as_session** session,
+    mems_manager_lucas5as_open_trace_fn trace,void* user);
 /* Cached initial packet remains readable after subsequent transport failure,
  * until the owner closes the session. No new I/O. */
 ROSCO_API bool mems_manager_lucas5as_initial_status(
