@@ -110,12 +110,12 @@ static bool exactNaReply(const QByteArray &response,const Mems16Na::SessionEvide
     return !fresh.firmwareName().empty()&&fresh.firmwareName()==session.firmwareName()&&fresh.identity()==session.identity();
 }
 
-static bool parseExactData80(const QByteArray &response,
+static bool parseExactData80(const QByteArray &response,bool localEcho,
                              quint16 *rpm,
                              quint8 *batteryDecivolts = nullptr)
 {
     return Mems80Reply::decode(reinterpret_cast<const std::uint8_t*>(response.constData()),
-                              std::size_t(response.size()),rpm,batteryDecivolts);
+                              std::size_t(response.size()),localEcho,rpm,batteryDecivolts);
 }
 
 static bool exactEchoReply(const QByteArray &response, quint8 value)
@@ -228,6 +228,7 @@ void MEMSInterface::onInjectionRamTestRequested()
     quint16 resultPrimary = 0;
     quint16 correctionRaw = 0;
     bool normalSessionConfirmed = false;
+    bool normalLocalEcho = false; // Established by exact F0 reply, not inferred from 80 length.
     bool mode3Confirmed = false;
     bool mode4Confirmed = false;
     bool mode4Attempted = false;
@@ -608,6 +609,7 @@ void MEMSInterface::onInjectionRamTestRequested()
             return false;
         }
 
+        normalLocalEcho = normalResponse.size()==3;
         normalSessionConfirmed = true;
         mode3Confirmed = false;
         log += QStringLiteral("SESSION NORMALE CONFIRMÉE (F0 50).\n");
@@ -667,6 +669,7 @@ void MEMSInterface::onInjectionRamTestRequested()
 
     if (initialMode == 0x50)
     {
+        normalLocalEcho = response.size()==3;
         normalSessionConfirmed = true;
         log += QStringLiteral("Session normale déjà confirmée (F0 50).\n\n");
     }
@@ -707,6 +710,7 @@ void MEMSInterface::onInjectionRamTestRequested()
             return;
         }
 
+        normalLocalEcho = response.size()==3;
         normalSessionConfirmed = true;
         mode3Confirmed = false;
         log += QStringLiteral("Session normale confirmée après F4 (F0 50).\n\n");
@@ -729,7 +733,7 @@ void MEMSInterface::onInjectionRamTestRequested()
     quint16 freshRpm = 0;
     quint8 batteryDecivolts = 0;
     if (!sendNormal(testBytes({0x80}), response) ||
-        !parseExactData80(response, &freshRpm))
+        !parseExactData80(response,normalLocalEcho, &freshRpm))
     {
         setProperty("injectionRamPhase1Ready", false);
         finish(false, 0, 0, QStringLiteral("TEST REFUSÉ — CONTRÔLE RPM INITIAL IMPOSSIBLE"));
@@ -737,7 +741,7 @@ void MEMSInterface::onInjectionRamTestRequested()
     }
 
     log += QStringLiteral("Régime avant entrée Mode 4 : %1 tr/min.\n").arg(freshRpm);
-    const bool batteryReceived=parseExactData80(response,&freshRpm,&batteryDecivolts);
+    const bool batteryReceived=parseExactData80(response,normalLocalEcho,&freshRpm,&batteryDecivolts);
     log += QStringLiteral("Tension batterie : %1 V.\n")
                .arg(batteryReceived?QString::number(double(batteryDecivolts)/10.0,'f',1):QStringLiteral("--"));
 
@@ -891,7 +895,7 @@ void MEMSInterface::onInjectionRamTestRequested()
         quint16 finalRpm = 0;
         quint8 finalBattery = 0;
         if (!sendNormal(testBytes({0x80}), final80) ||
-            !parseExactData80(final80, &finalRpm))
+            !parseExactData80(final80,normalLocalEcho, &finalRpm))
         {
             setProperty("injectionRamPhase1Ready", false);
             finish(false, 0, 0,
@@ -899,7 +903,7 @@ void MEMSInterface::onInjectionRamTestRequested()
             return;
         }
 
-        const bool finalBatteryReceived=parseExactData80(final80,&finalRpm,&finalBattery);
+        const bool finalBatteryReceived=parseExactData80(final80,normalLocalEcho,&finalRpm,&finalBattery);
         log += QStringLiteral("Régime après phase 1 : %1 tr/min ; batterie %2 V.\n")
                    .arg(finalRpm)
                    .arg(finalBatteryReceived?QString::number(double(finalBattery)/10.0,'f',1):QStringLiteral("--"));
@@ -959,7 +963,7 @@ void MEMSInterface::onInjectionRamTestRequested()
     quint16 finalRpm = 0;
     quint8 finalBattery = 0;
     if (!sendNormal(testBytes({0x80}), final80) ||
-        !parseExactData80(final80, &finalRpm))
+        !parseExactData80(final80,normalLocalEcho, &finalRpm))
     {
         setProperty("injectionRamPhase1Ready", false);
         finish(false, resultPrimary, correctionRaw,
@@ -967,7 +971,7 @@ void MEMSInterface::onInjectionRamTestRequested()
         return;
     }
 
-    const bool finalBatteryReceived=parseExactData80(final80,&finalRpm,&finalBattery);
+    const bool finalBatteryReceived=parseExactData80(final80,normalLocalEcho,&finalRpm,&finalBattery);
     log += QStringLiteral("Régime après retour normal : %1 tr/min ; batterie %2 V.\n")
                .arg(finalRpm)
                .arg(finalBatteryReceived?QString::number(double(finalBattery)/10.0,'f',1):QStringLiteral("--"));

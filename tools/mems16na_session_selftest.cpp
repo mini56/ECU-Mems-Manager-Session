@@ -28,10 +28,10 @@ int main(int argc,char**argv){
             auto wire=response;
             if(adapterEcho)wire.insert(wire.begin(),0x80);
             std::uint16_t rpm=0;std::uint8_t battery=0;
-            CHECK(Mems80Reply::decode(wire.data(),wire.size(),&rpm,&battery));
+            CHECK(Mems80Reply::decode(wire.data(),wire.size(),adapterEcho,&rpm,&battery));
             CHECK(rpm==900&&battery==138);
             wire[adapterEcho?2:1]=0;
-            CHECK(!Mems80Reply::decode(wire.data(),wire.size(),&rpm,&battery));
+            CHECK(!Mems80Reply::decode(wire.data(),wire.size(),adapterEcho,&rpm,&battery));
         }
     }
     // Minimum length is the last requested field, not the legacy full block.
@@ -41,11 +41,24 @@ int main(int argc,char**argv){
         for(bool adapterEcho:{false,true}){
             auto wire=response;if(adapterEcho)wire.insert(wire.begin(),0x80);
             std::uint16_t rpm=0;std::uint8_t battery=0;
-            CHECK(Mems80Reply::decode(wire.data(),wire.size(),&rpm)&&rpm==900);
-            CHECK(Mems80Reply::decode(wire.data(),wire.size(),&rpm,&battery)==(length>=9));
+            CHECK(Mems80Reply::decode(wire.data(),wire.size(),adapterEcho,&rpm)&&rpm==900);
+            CHECK(Mems80Reply::decode(wire.data(),wire.size(),adapterEcho,&rpm,&battery)==(length>=9));
             if(length>=9)CHECK(battery==138);
         }
     }
+    // Identical bytes can legitimately describe two different packets.
+    // The independently proven echo mode selects the interpretation.
+    auto ambiguous=packet(0x80,127);
+    ambiguous[2]=3;ambiguous[3]=0x84;
+    ambiguous.insert(ambiguous.begin(),0x80);
+    std::uint16_t decoded=0;
+    CHECK(Mems80Reply::decode(ambiguous.data(),ambiguous.size(),true,&decoded)&&decoded==900);
+    CHECK(Mems80Reply::decode(ambiguous.data(),ambiguous.size(),false,&decoded)&&decoded==0x7f03);
+    auto shortReply=packet(0x80,3);
+    shortReply[2]=3;shortReply[3]=0x84;
+    decoded=1234;std::uint8_t untouched=77;
+    CHECK(!Mems80Reply::decode(shortReply.data(),shortReply.size(),true,&decoded)&&decoded==1234);
+    CHECK(!Mems80Reply::decode(shortReply.data(),shortReply.size(),false,&decoded,&untouched)&&decoded==1234&&untouched==77);
     // SESSION 230: every known NA firmware, including duplicate PETA IDs.
     std::size_t profileCount=0;
     const auto *profiles=catalog(profileCount);
