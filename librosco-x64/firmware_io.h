@@ -52,8 +52,11 @@ typedef struct mems_firmware_header {
 ROSCO_API bool mems_manager_firmware_parse_xf1(const uint8_t* data,size_t length,mems_firmware_header* out);
 ROSCO_API bool mems_manager_firmware_parse_xf3(const uint8_t* data,size_t length,mems_firmware_header* out);
 /* Parse recognized XF1/XF3 header even with malformed/unsupported fields
- * or missing terminator. On recognized format, present marks individually
- * parsed fields, issues counts errors, section_found indicates terminator.
+ * or missing terminator. Nonempty preamble lines before the explicit
+ * format marker are skipped and counted as issues; no pre-marker field
+ * is interpreted. On recognized format, present marks individually parsed
+ * fields, issues counts errors, section_found indicates terminator.
+ * A missing XF1 numeric value does not consume the next IDENT record.
  * Duplicate/conflicting fields report an issue; earlier parsed value is
  * documentary only. No fixed header scan limit; existing field capacity
  * still enforced, original input bytes remain with caller. Unrecognized

@@ -240,11 +240,20 @@ static bool parse_header(const uint8_t* data,size_t length,uint32_t format,
         }
         if(!line.n)continue;
         if(!marker){
-            if(!starts(line,";*"))return false;
-            if(format==MEMS_FW_XF1){
-                if(!contains(line,"PETA transfer file"))return false;
-                if(!source_reference(&h,line)){if(!partial)return false;++issues;}
-            }else if(!contains(line,"PETA3 TRANSFER FILE HEADER"))return false;
+            /* Only an explicit format marker qualifies the document.
+             * A preamble is not a reason to discard a later valid header
+             * in evidence mode; do not parse fields before that marker. */
+            const bool recognized=starts(line,";*")&&
+                contains(line,format==MEMS_FW_XF1?"PETA transfer file":"PETA3 TRANSFER FILE HEADER");
+            if(!recognized){
+                if(!partial)return false;
+                if(ascii)++issues; /* non-ASCII line already counted */
+                continue;
+            }
+            if(format==MEMS_FW_XF1&&!source_reference(&h,line)){
+                if(!partial)return false;
+                ++issues;
+            }
             marker=true;continue;
         }
         if(contains(line,"TUNE CONSTANT INDEX")&&starts(line,";*")){
@@ -266,7 +275,10 @@ static bool parse_header(const uint8_t* data,size_t length,uint32_t format,
             }
             continue;
         }
-        if(pending&&starts(line,";*")){
+        if(pending&&(starts(line,";*")||
+            (partial&&(starts(line,"IDENT ")||starts(line,"IDENT\t"))))){
+            /* Missing numeric value must not consume the next independent
+             * identification record. Leave the old field absent. */
             if(!partial)return false;
             ++issues;pending=0;
         }

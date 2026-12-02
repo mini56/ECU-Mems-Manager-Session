@@ -66,6 +66,18 @@ int main(void)
         static const char extended[]=";* PETA3 TRANSFER FILE HEADER \xE9\nECU IDENTIFICATION = \xE9,90,00,15\nCODE SIZE = 8000\n;* TUNE CONSTANT INDEX \xE9\n";
         CHECK(mems_manager_firmware_parse_header_partial((const uint8_t*)extended,sizeof(extended)-1,MEMS_FW_XF3,&h,&issues,&section));
         CHECK(section&&h.identity==0x900015u&&h.code_size==0x8000u&&!(h.present&MEMS_FW_HDR_REFERENCE)&&issues>=3);
+        static const char preamble[]="archive note\nCODE SIZE = 9999\n;* PETA3 TRANSFER FILE HEADER\nCODE SIZE = 8000\n;* TUNE CONSTANT INDEX\n";
+        CHECK(mems_manager_firmware_parse_header_partial((const uint8_t*)preamble,sizeof(preamble)-1,MEMS_FW_XF3,&h,&issues,&section));
+        CHECK(section&&issues==2&&h.present==MEMS_FW_HDR_CODE_SIZE&&h.code_size==0x8000);
+        old=h;
+        CHECK(!PARSE(mems_manager_firmware_parse_xf3,preamble,&h)&&!memcmp(&h,&old,sizeof(h)));
+        static const char xf1_missing[]="archive note\n;* PETA transfer file from file ABCD1234.rcp\n;* Code Size\nIDENT 91 00 01\n;* Tune Area Size\n2304\n;* TUNE CONSTANT INDEX\n";
+        CHECK(mems_manager_firmware_parse_header_partial((const uint8_t*)xf1_missing,sizeof(xf1_missing)-1,MEMS_FW_XF1,&h,&issues,&section));
+        CHECK(section&&issues==2&&h.present==(MEMS_FW_HDR_REFERENCE|MEMS_FW_HDR_ID|MEMS_FW_HDR_TUNE_SIZE)&&h.identity==0x910001u&&h.tune_size==2304);
+        old=h;
+        CHECK(!PARSE(mems_manager_firmware_parse_xf1,xf1_missing,&h)&&!memcmp(&h,&old,sizeof(h)));
+        static const char unrecognized[]="CODE SIZE = 8000\n;* TUNE CONSTANT INDEX\n";
+        CHECK(!mems_manager_firmware_parse_header_partial((const uint8_t*)unrecognized,sizeof(unrecognized)-1,MEMS_FW_XF3,&h,&issues,&section)&&!memcmp(&h,&old,sizeof(h)));
         const char prefix[]=";* PETA3 TRANSFER FILE HEADER\n";
         const char suffix[]="CODE SIZE = 7000\n;* TUNE CONSTANT INDEX\n";
         static uint8_t long_header[70000];
