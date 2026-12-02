@@ -134,7 +134,13 @@ ROSCO_API bool mems_manager_legacy_rom_checksum_inspect(uint32_t base,const uint
  * For 1.9 the 32766 CRC data bytes suffice for calculation; the final
  * stored word must have both bytes present for matches. Explicit seed
  * must be independently qualified (e.g. by the routine recognizer).
- * Other regions require the complete image including marker. Caller
+ * Other regions require the complete image including marker for calculation.
+ * expected_or_stored preserves an observed 1.9 stored word or the known
+ * expected 2J/3 sum even without calculation. verification_word and
+ * marker_valid preserve the observed MEMS3 marker when both bytes exist.
+ * Zero alone does not establish presence of a stored word or marker;
+ * consult the supplied coverage mask. comparison_available still means
+ * the complete checksum comparison can be performed. Caller
  * independently establishes the stock family/layout. Output unchanged
  * on invalid args, mask values other than 0/1, or address overflow. */
 enum {

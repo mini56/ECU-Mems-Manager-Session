@@ -395,6 +395,24 @@ bool mems_manager_firmware_check_covered_region(uint8_t kind,uint32_t base,
         if(available){++r.present_bytes;if(i<r.required_bytes)++required_present;}
         else if(r.first_missing==UINT32_MAX)r.first_missing=addr;
     }
+    /* Coverage of the calculation and availability of its documentary
+     * reference are independent. Incomplete data cannot erase a stored
+     * checksum or a marker which was actually captured. */
+    const crc_view view={image,present,base,length};
+    if(kind==MEMS_FW_CHECK_19){
+        const uint8_t* stored=crc_span(&view,r.region_start+r.required_bytes,2u);
+        if(stored)r.expected_or_stored=crc_le16(stored);
+    }else if(kind==MEMS_FW_CHECK_2J){
+        r.expected_or_stored=0xAA55u;
+    }else{
+        const bool map=native_region==MEMS_FW_MEMS3_EU3_MAP||native_region==MEMS_FW_MEMS3_EU4_MAP;
+        r.expected_or_stored=map?(native_region==MEMS_FW_MEMS3_EU3_MAP?0xA5A5u:0xC5A5u):0xAA55u;
+        const uint8_t* marker=crc_span(&view,r.region_start+(map?0x12u:0x410u),2u);
+        if(marker){
+            r.verification_word=(uint16_t)(((uint16_t)marker[0]<<8)|marker[1]);
+            r.marker_valid=(uint8_t)(r.verification_word==0xFFFFu||r.verification_word==0x5AA5u);
+        }
+    }
     if(required_present!=r.required_bytes){*out=r;return true;}
     /* All required bytes were individually proven present, so the complete
      * contiguous range is now safe to pass to the existing algorithms. */

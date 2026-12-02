@@ -269,6 +269,23 @@ int main(void)
             CHECK(mems_manager_firmware_check_covered_region(kind,base,bytes,NULL,n,0x4B42,&q)&&q.matches);
             mask[0]=0;
             CHECK(mems_manager_firmware_check_covered_region(kind,base,bytes,mask,n,0x4B42,&q)&&!q.calculated&&!q.matches&&q.first_missing==base&&q.present_bytes==n-1);
+            CHECK(!q.comparison_available);
+            if(j==0){
+                CHECK(q.expected_or_stored==(uint16_t)(bytes[n-2]|((uint16_t)bytes[n-1]<<8)));
+            }else{
+                CHECK(q.expected_or_stored==expected[j]);
+                if(j>=2){
+                    size_t m=j<4?0x410u:0x12u;
+                    CHECK(q.marker_valid&&q.verification_word==0xFFFFu);
+                    bytes[m]=0x5A;bytes[m+1]=0xA5;
+                    CHECK(mems_manager_firmware_check_covered_region(kind,base,bytes,mask,n,0x4B42,&q)&&!q.calculated&&!q.comparison_available&&q.marker_valid&&q.verification_word==0x5AA5u);
+                    bytes[m]=0x12;bytes[m+1]=0x34;
+                    CHECK(mems_manager_firmware_check_covered_region(kind,base,bytes,mask,n,0x4B42,&q)&&!q.calculated&&!q.comparison_available&&!q.marker_valid&&q.verification_word==0x1234u);
+                    mask[m+1]=0;
+                    CHECK(mems_manager_firmware_check_covered_region(kind,base,bytes,mask,n,0x4B42,&q)&&!q.calculated&&!q.marker_valid&&!q.verification_word&&q.expected_or_stored==expected[j]);
+                    mask[m+1]=1;bytes[m]=bytes[m+1]=0xFF;
+                }
+            }
             mask[0]=1;mask[n-1]=0;
             CHECK(mems_manager_firmware_check_covered_region(kind,base,bytes,mask,n,0x4B42,&q)&&q.calculated==(j==0)&&!q.comparison_available&&!q.matches&&q.first_missing==base+n-1);
             CHECK(mems_manager_firmware_check_covered_region(kind,base,bytes,NULL,n-2,0x4B42,&q)&&q.calculated==(j==0)&&!q.comparison_available&&!q.matches);
