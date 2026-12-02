@@ -46,10 +46,11 @@ small{color:#aebcc5}
 <p>Die Seite Einspritzung zeigt die endgültige Einspritzzeit, die Grundeinspritzzeit, die Übergangskorrektur und den Übergangszustand. Das Diagramm zeigt den zeitlichen Verlauf. Rechts stehen Firmware, Rohwerte und Lesestatus. Verfügbare Messwerte werden nur gelesen.</p>
 
 <h2 id="chapter-4">4. Einstellungen</h2>
+<p>Die Registerkarte Einstellungen enthält die verfügbaren Serviceeinstellungen, insbesondere Korrekturen für Leerlauf, Kraftstoff und Zündung je nach Steuergerät. Die Kontexthilfe erläutert Zweck und Risiken der Einstellungen.</p>
 <p>Die Leerlaufdrehzahlabweichung wird in U/min angezeigt; ihre Interpretation hängt vom erkannten Steuergerät ab.</p>
 
 
-<p>Die große Anzeige zeigt die Motordrehzahl. Darunter befinden sich die vom Steuergerät unterstützten Leerlauf-, Kraftstoff- und Zündzeitpunkt-Einstellungen. Prüfen Sie die angezeigten Werte vor einer Änderung.</p><p><b>ECU-Einstellungen</b></p>
+<p>Die große Anzeige zeigt die Motordrehzahl. Darunter befinden sich die vom Steuergerät unterstützten Leerlauf-, Kraftstoff- und Zündzeitpunkt-Einstellungen. Prüfen Sie die angezeigten Werte vor einer Änderung. Die Anzeigen <b>Leerlaufkontakt</b> und <b>Regelkreis geschlossen</b> liefern zusätzliche Informationen.</p><p><b>ECU-Einstellungen</b></p>
 <p><img src=":/help/images/Capture d’écran (896).png" width="550"></p>
 
 
@@ -72,7 +73,7 @@ small{color:#aebcc5}
 
 <h2 id="chapter-7">7. Alle Messwerte</h2>
 <p><a href="#chapter-mems16na">Messwerte, Fehler und Aufzeichnungen siehe Kapitel MEMS 1.6 Saugmotor.</a></p>
-<p>Die Spalten ECU-Empfangswert und Interpretiert unterscheiden Rohwerte und physikalische Messwerte. Hilfesymbole erklären die Parameter; unbekannte Informationen bleiben gekennzeichnet.</p>
+<p>Die Ansicht <b>Alle Messwerte</b> zeigt detaillierte Parameter mit ihrer Hilfe, dem empfangenen ECU-Wert und dem interpretierten Wert, sofern die Dekodierung bekannt ist. Nicht dokumentierte Felder bleiben sichtbar, ohne eine Umrechnung zu erfinden.</p>
 
 
 <p>Die Spalten ECU-Empfangswert und Interpretiert unterscheiden Rohwerte und physikalische Messwerte. Hilfesymbole erklären die Parameter; unbekannte Informationen bleiben gekennzeichnet.</p><p><b>Alle Messwerte</b></p>
@@ -138,10 +139,10 @@ small{color:#aebcc5}
 
 <h2 id="chapter-10">10. Automatische Diagnose</h2>
 <p><a href="#chapter-mems16na">Messwerte, Fehler und Aufzeichnungen siehe Kapitel MEMS 1.6 Saugmotor.</a></p>
-<p>Bewertet aktuelle ECU-Messwerte und unterscheidet Normalzustände, Warnungen und Abweichungen. Referenzaufnahmen und Berichtexporte sind möglich. Auch die Spulenladezeit wird geprüft.</p>
+<p>Bewertet aktuelle ECU-Messwerte und unterscheidet Normalzustände, Warnungen und Abweichungen. Berichte können exportiert werden. Auch die Spulenladezeit wird geprüft.</p>
 
 
-<p>Die automatische Diagnose zeigt je Prüfung Wert, Zustand und Auswertung. Eine einzelne Auffälligkeit erfordert weitere Kontrollen. Referenzen können gespeichert und Berichte exportiert werden.</p><p><b>Automatische Diagnose</b></p>
+<p>Die automatische Diagnose zeigt je Prüfung Wert, Zustand und Auswertung. Eine einzelne Auffälligkeit erfordert weitere Kontrollen. Mit der Schaltfläche <b>Bericht exportieren</b> am unteren Seitenrand lässt sich das Diagnoseergebnis speichern.</p><p><b>Automatische Diagnose</b></p>
 <p><img src=":/help/images/Capture d’écran (898).png" width="550"></p>
 
 

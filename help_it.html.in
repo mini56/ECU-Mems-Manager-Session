@@ -48,10 +48,11 @@ small{color:#aebcc5}
 <p>La scheda Iniezione mostra il tempo di iniezione finale, il tempo base, la correzione transitoria e il relativo stato. Il grafico mostra l’andamento dell’iniezione finale. Il pannello laterale presenta firmware, valori grezzi e stato di lettura. Le misure disponibili sono in sola lettura.</p>
 
 <h2 id="chapter-4">4. Scheda Impostazioni</h2>
+<p>La scheda Impostazioni contiene le regolazioni di servizio disponibili, in particolare le correzioni di minimo, carburante e accensione secondo la centralina. L'aiuto contestuale ne spiega lo scopo e i rischi.</p>
 <p>Lo scostamento del regime minimo è visualizzato in RPM; l’interpretazione dipende dalla centralina identificata.</p>
 
 
-<p>Il quadrante centrale indica il regime motore; sotto compaiono le regolazioni supportate per minimo, carburante e accensione. Controllare i valori prima di intervenire.</p><p><b>Regolazioni ECU</b></p>
+<p>Il quadrante centrale indica il regime motore; sotto compaiono le regolazioni supportate per minimo, carburante e accensione. Controllare i valori prima di intervenire. Gli indicatori <b>Contatto minimo</b> e <b>Anello chiuso</b> forniscono informazioni aggiuntive.</p><p><b>Regolazioni ECU</b></p>
 <p><img src=":/help/images/Capture d’écran (896).png" width="550"></p>
 
 
@@ -74,7 +75,7 @@ small{color:#aebcc5}
 
 <h2 id="chapter-7">7. Tutte le misure</h2>
 <p><a href="#chapter-mems16na">Consultare il capitolo MEMS 1.6 aspirato per misure, guasti e registri.</a></p>
-<p>Le colonne Ricevuto ECU e Interpretato distinguono i valori grezzi dalle misure fisiche. Le icone di aiuto spiegano i parametri; le informazioni sconosciute restano segnalate.</p>
+<p>La scheda <b>Tutte le misure</b> mostra i parametri dettagliati con il relativo aiuto, il valore ricevuto dalla ECU e quello interpretato quando la decodifica è nota. I campi non documentati restano visibili senza inventare conversioni.</p>
 
 
 <p>Le colonne Ricevuto ECU e Interpretato distinguono i valori grezzi dalle misure fisiche. Le icone di aiuto spiegano i parametri; le informazioni sconosciute restano segnalate.</p><p><b>Tutte le misure</b></p>
@@ -140,10 +141,10 @@ small{color:#aebcc5}
 
 <h2 id="chapter-10">10. Diagnostica automatica</h2>
 <p><a href="#chapter-mems16na">Consultare il capitolo MEMS 1.6 aspirato per misure, guasti e registri.</a></p>
-<p>Esamina i valori ECU correnti distinguendo stato normale, avviso e anomalia. Può registrare un riferimento ed esportare un rapporto. Controlla anche il tempo di carica della bobina.</p>
+<p>Esamina i valori ECU correnti distinguendo stato normale, avviso e anomalia. Può esportare un rapporto. Controlla anche il tempo di carica della bobina.</p>
 
 
-<p>Ogni controllo presenta il valore, lo stato e un'interpretazione. Un'anomalia isolata richiede ulteriori verifiche. È possibile salvare un riferimento ed esportare il rapporto.</p><p><b>Diagnostica automatica</b></p>
+<p>Ogni controllo presenta il valore, lo stato e un'interpretazione. Un'anomalia isolata richiede ulteriori verifiche. Il pulsante <b>Esporta rapporto</b>, in fondo alla pagina, consente di conservare il risultato della diagnosi.</p><p><b>Diagnostica automatica</b></p>
 <p><img src=":/help/images/Capture d’écran (898).png" width="550"></p>
 
 

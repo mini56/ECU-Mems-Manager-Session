@@ -51,10 +51,11 @@ small{color:#aebcc5}
 <p>La pestaña Inyección muestra el tiempo de inyección final, el tiempo base, la corrección transitoria y su estado. La gráfica muestra la evolución de la inyección final. El panel lateral presenta el firmware, los valores brutos y el estado de lectura. Las mediciones disponibles son de solo lectura.</p>
 
 <h2 id="chapter-4">4. Pestaña Ajustes</h2>
+<p>La pestaña Ajustes contiene las regulaciones de servicio disponibles, especialmente las correcciones de ralentí, combustible y encendido según la ECU. La ayuda contextual explica su finalidad y sus riesgos.</p>
 <p>La desviación del régimen de ralentí se muestra en RPM; su interpretación depende de la ECU identificada.</p>
 
 
-<p>El indicador central presenta las revoluciones del motor; abajo aparecen los ajustes de ralentí, combustible y encendido admitidos por la ECU. Compruebe los valores antes de modificarlos.</p><p><b>Ajustes de la ECU</b></p>
+<p>El indicador central presenta las revoluciones del motor; abajo aparecen los ajustes de ralentí, combustible y encendido admitidos por la ECU. Compruebe los valores antes de modificarlos. Los indicadores <b>Contacto de ralentí</b> y <b>Bucle cerrado</b> aportan información adicional.</p><p><b>Ajustes de la ECU</b></p>
 <p><img src=":/help/images/Capture d’écran (896).png" width="550"></p>
 
 
@@ -77,7 +78,7 @@ small{color:#aebcc5}
 
 <h2 id="chapter-7">7. Todas las mediciones</h2>
 <p><a href="#chapter-mems16na">Consulte el capítulo MEMS 1.6 atmosférico para mediciones, fallos y registros.</a></p>
-<p>Las columnas Recibido ECU e Interpretado distinguen los valores brutos de las mediciones físicas. Los iconos de ayuda explican los parámetros; la información desconocida permanece indicada.</p>
+<p>La pestaña <b>Todas las mediciones</b> muestra los parámetros detallados y su ayuda, junto con el valor recibido de la ECU y el interpretado cuando se conoce la decodificación. Los campos no documentados siguen visibles sin inventar conversiones.</p>
 
 
 <p>Las columnas Recibido ECU e Interpretado distinguen los valores brutos de las mediciones físicas. Los iconos de ayuda explican los parámetros; la información desconocida permanece indicada.</p><p><b>Todas las mediciones</b></p>
@@ -143,10 +144,10 @@ small{color:#aebcc5}
 
 <h2 id="chapter-10">10. Diagnóstico automático</h2>
 <p><a href="#chapter-mems16na">Consulte el capítulo MEMS 1.6 atmosférico para mediciones, fallos y registros.</a></p>
-<p>Evalúa las mediciones ECU actuales y diferencia estados normales, avisos y anomalías. Permite guardar una referencia y exportar un informe. También comprueba el tiempo de carga de la bobina.</p>
+<p>Evalúa las mediciones ECU actuales y diferencia estados normales, avisos y anomalías. Permite exportar un informe. También comprueba el tiempo de carga de la bobina.</p>
 
 
-<p>El diagnóstico indica valor, estado e interpretación para cada control. Una anomalía aislada requiere comprobaciones adicionales. Se pueden guardar referencias y exportar el informe.</p><p><b>Diagnóstico automático</b></p>
+<p>El diagnóstico indica valor, estado e interpretación para cada control. Una anomalía aislada requiere comprobaciones adicionales. El botón <b>Exportar informe</b>, en la parte inferior de la página, permite conservar el resultado del diagnóstico.</p><p><b>Diagnóstico automático</b></p>
 <p><img src=":/help/images/Capture d’écran (898).png" width="550"></p>
 
 

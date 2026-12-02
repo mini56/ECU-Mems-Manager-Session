@@ -46,10 +46,11 @@ small{color:#aebcc5}
 <p>O separador Injeção apresenta o tempo de injeção final, o tempo base, a correção transitória e o respetivo estado. O gráfico mostra a evolução da injeção final. O painel lateral apresenta firmware, valores brutos e estado da leitura. As medições disponíveis são apenas de leitura.</p>
 
 <h2 id="chapter-4">4. Separador Definições</h2>
+<p>O separador Definições contém os ajustes de serviço disponíveis, nomeadamente as correções de ralenti, combustível e ignição conforme a ECU. A ajuda contextual explica a finalidade e os riscos dos ajustes.</p>
 <p>O desvio do regime de ralenti é apresentado em RPM; a interpretação depende da ECU identificada.</p>
 
 
-<p>O mostrador central indica a rotação do motor; os comandos inferiores permitem as regulações de ralenti, combustível e ignição suportadas pela ECU. Verifique os valores antes de os alterar.</p><p><b>Regulações da ECU</b></p>
+<p>O mostrador central indica a rotação do motor; os comandos inferiores permitem as regulações de ralenti, combustível e ignição suportadas pela ECU. Verifique os valores antes de os alterar. Os indicadores <b>Contacto de ralenti</b> e <b>Malha fechada</b> fornecem informação adicional.</p><p><b>Regulações da ECU</b></p>
 <p><img src=":/help/images/Capture d’écran (896).png" width="550"></p>
 
 
@@ -72,7 +73,7 @@ small{color:#aebcc5}
 
 <h2 id="chapter-7">7. Todas as medições</h2>
 <p><a href="#chapter-mems16na">Consultar o capítulo MEMS 1.6 atmosférico para medições, avarias e registos.</a></p>
-<p>As colunas Recebido ECU e Interpretado distinguem os valores brutos das medições físicas. Os ícones de ajuda explicam os parâmetros; a informação desconhecida permanece assinalada.</p>
+<p>O separador <b>Todas as medições</b> apresenta os parâmetros detalhados e a respetiva ajuda, o valor recebido da ECU e o interpretado quando a descodificação é conhecida. Os campos não documentados continuam visíveis sem inventar conversões.</p>
 
 
 <p>As colunas Recebido ECU e Interpretado distinguem os valores brutos das medições físicas. Os ícones de ajuda explicam os parâmetros; a informação desconhecida permanece assinalada.</p><p><b>Todas as medições</b></p>
@@ -138,10 +139,10 @@ small{color:#aebcc5}
 
 <h2 id="chapter-10">10. Diagnóstico automático</h2>
 <p><a href="#chapter-mems16na">Consultar o capítulo MEMS 1.6 atmosférico para medições, avarias e registos.</a></p>
-<p>Avalia as medições ECU e indica valores normais, avisos e anomalias. Pode guardar uma referência e exportar um relatório. Verifica também o tempo de carga da bobina.</p>
+<p>Avalia as medições ECU e indica valores normais, avisos e anomalias. Pode exportar um relatório. Verifica também o tempo de carga da bobina.</p>
 
 
-<p>Cada verificação apresenta valor, estado e interpretação. Uma única anomalia exige confirmação adicional. Pode guardar referências e exportar o relatório.</p><p><b>Diagnóstico automático</b></p>
+<p>Cada verificação apresenta valor, estado e interpretação. Uma única anomalia exige confirmação adicional. O botão <b>Exportar relatório</b>, no fundo da página, permite conservar o resultado do diagnóstico.</p><p><b>Diagnóstico automático</b></p>
 <p><img src=":/help/images/Capture d’écran (898).png" width="550"></p>
 
 

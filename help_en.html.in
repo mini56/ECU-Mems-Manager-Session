@@ -162,10 +162,10 @@ small{color:#aebcc5}
 
 <h2 id="chapter-10">10. Automatic diagnostics</h2>
 <p><a href="#chapter-mems16na">See the naturally aspirated MEMS 1.6 chapter for readings, faults and recordings.</a></p>
-<p>The automatic diagnostic panel evaluates current ECU values and reports normal values, warnings and anomalies. It can capture a reference and export a report. Coil charge time is checked against the expected range used by this application.</p>
+<p>The automatic diagnostic panel evaluates current ECU values and reports normal values, warnings and anomalies. It can export a report. Coil charge time is checked against the expected range used by this application.</p>
 
 
-<p>For each check, the table provides a value, status and interpretation or suggested investigation. A single abnormal reading should be assessed in context. <b>Capture as reference</b> and <b>Export report</b> preserve diagnostic observations.</p>
+<p>For each check, the table provides a value, status and interpretation or suggested investigation. A single abnormal reading should be assessed in context. <b>Export report</b>, at the bottom of the page, preserves diagnostic observations.</p>
 <p><b>Screenshot — Automatic diagnostics: checks and report.</b></p>
 <p><img src=":/help/images/Capture d’écran (898).png" width="550"></p>
 

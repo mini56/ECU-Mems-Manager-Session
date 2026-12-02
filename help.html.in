@@ -162,10 +162,10 @@ small{color:#aebcc5}
 
 <h2 id="chapter-10">10. Diagnostic automatique</h2>
 <p><a href="#chapter-mems16na">Voir le chapitre MEMS 1.6 atmosphérique pour les mesures, défauts et enregistrements.</a></p>
-<p>Le panneau de diagnostic automatique contrôle les valeurs ECU courantes et signale les valeurs normales, avertissements et anomalies. Il peut capturer une référence et produire un rapport. Le temps de charge bobine est notamment contrôlé selon la plage utilisée par l’application.</p>
+<p>Le panneau de diagnostic automatique contrôle les valeurs ECU courantes et signale les valeurs normales, avertissements et anomalies. Il peut produire un rapport. Le temps de charge bobine est notamment contrôlé selon la plage utilisée par l’application.</p>
 
 
-<p>Le tableau distingue pour chaque contrôle la valeur, l'état et l'interprétation ou action proposée. Une anomalie isolée doit être examinée en contexte. Les boutons <b>Capturer comme référence</b> et <b>Exporter le rapport</b> servent à conserver le résultat de l'analyse.</p>
+<p>Le tableau distingue pour chaque contrôle la valeur, l'état et l'interprétation ou action proposée. Une anomalie isolée doit être examinée en contexte. Le bouton <b>Exporter le rapport</b>, en bas de la page, sert à conserver le résultat de l'analyse.</p>
 <p><b>Capture — Diagnostic automatique : contrôles et rapport.</b></p>
 <p><img src=":/help/images/Capture d’écran (898).png" width="550"></p>
 
