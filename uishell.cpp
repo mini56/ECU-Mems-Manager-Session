@@ -342,12 +342,7 @@ static QString translatedTitle(int rank)
         return I18n::text(16200);
     if (rank == 15)
         return I18n::text(16800);
-    QString title = I18n::text(kTabs[rank].translationKey).trimmed();
-    if (rank == 6 && (title.isEmpty() || title.startsWith(QLatin1Char('['))))
-        title = QStringLiteral("IA MEMS");
-    if (rank == 13 && (title.isEmpty() || title.startsWith(QLatin1Char('['))))
-        title = QStringLiteral("Test ECU 1.9");
-    return title;
+    return I18n::text(kTabs[rank].translationKey).trimmed();
 }
 
 static QIcon iconForRank(int rank)

@@ -21,6 +21,7 @@
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QStringList>
 #include <QTabWidget>
 #include <QVBoxLayout>
 
@@ -998,6 +999,51 @@ void MEMSInterface::onInjectionRamTestRequested()
 
 namespace {
 
+// Keep raw statuses and persisted diagnostic journals stable. Localize only
+// the displayed result, never the strings used to control the test sequence.
+static QString localizedRamResultLine(const QString &line)
+{
+    static const struct { const char *source; int key; } messages[] = {
+        {"TEST REFUSÉ — UN TEST EST DÉJÀ EN COURS", 2981019},
+        {"PHASE 2 REFUSÉE — PHASE 1 À REFAIRE", 2981020},
+        {"TEST REFUSÉ — ECU NON CONNECTÉ", 2981021},
+        {"TEST REFUSÉ — ADRESSES RAM DU TEST NON ÉTABLIES, PROTOCOLE INCOMPATIBLE OU PHASE 1 À REFAIRE", 2981022},
+        {"TEST ARRÊTÉ — SESSION NORMALE CONFIRMÉE", 2981023},
+        {"TEST ARRÊTÉ — SESSION NON CONFIRMÉE — DÉCONNECTER ET COUPER LE CONTACT", 2981024},
+        {"TEST REFUSÉ — MODE INITIAL INCONNU — DÉCONNECTER ET COUPER LE CONTACT", 2981025},
+        {"TEST REFUSÉ — MODE 3 NON CONFIRMÉ — DÉCONNECTER ET COUPER LE CONTACT", 2981026},
+        {"TEST REFUSÉ — SESSION NORMALE NON CONFIRMÉE — DÉCONNECTER ET COUPER LE CONTACT", 2981027},
+        {"TEST REFUSÉ — IDENTITÉ ECU NON CONFIRMÉE", 2981028},
+        {"TEST REFUSÉ — CONTRÔLE RPM INITIAL IMPOSSIBLE", 2981029},
+        {"PHASE 1 REFUSÉE — METTRE LE MOTEUR AU RALENTI ET REFAIRE", 2981030},
+        {"PHASE 1 ARRÊTÉE — SESSION NON CONFIRMÉE — DÉCONNECTER ET COUPER LE CONTACT", 2981031},
+        {"PHASE 1 TERMINÉE — SESSION NORMALE CONFIRMÉE — CONTRÔLE FINAL IMPOSSIBLE", 2981032},
+        {"PHASE 1 OK — LANCEZ LA PHASE 2 ET FAITES VARIER LE RÉGIME", 2981033},
+        {"PHASE 2 TERMINÉE — SESSION NORMALE CONFIRMÉE — CONTRÔLE RPM FINAL IMPOSSIBLE", 2981034},
+        {"TRANSITOIRE CAPTURÉ — SESSION NORMALE CONFIRMÉE", 2981035},
+        {"PHASE 2 TERMINÉE — AUCUN TRANSITOIRE CAPTURÉ", 2981036},
+        {"ERREUR : impossible d'enregistrer automatiquement le journal du test.", 2981037},
+        {"Fichier enregistré automatiquement :", 2981038},
+        {"Aucune commande supplémentaire n'a été envoyée.", 2981039},
+        {"La phase 1 de contrôle au ralenti n'est pas validée.", 2981040},
+        {"ECU non connecté.", 2981041},
+        {"Aucune commande de test n'a été envoyée.", 2981042},
+        {"Transport non confirmé : reprise des commandes normales interdite.", 2981043}
+    };
+    for (const auto &message : messages)
+        if (line == QString::fromUtf8(message.source))
+            return I18n::text(message.key);
+    return line;
+}
+
+static QString localizedRamResult(const QString &raw)
+{
+    QStringList lines = raw.split(QLatin1Char('\n'));
+    for (QString &line : lines)
+        line = localizedRamResultLine(line);
+    return lines.join(QLatin1Char('\n'));
+}
+
 static void openDialog(MainWindow *window);
 
 static bool installButton(MainWindow *window)
@@ -1042,14 +1088,14 @@ static bool installButton(MainWindow *window)
 
         const int row = grid->rowCount();
         QLabel *warning = new QLabel(
-            QStringLiteral("Test transitoire RAM temps injection — MEMS 1.6 NA — capture rapide en 2 phases"),
+            I18n::text(2981001),
             session);
         warning->setObjectName(QStringLiteral("injectionRamTestWarning"));
         warning->setWordWrap(true);
         warning->setStyleSheet(QStringLiteral("font-weight:700; color:#ff9828;"));
         grid->addWidget(warning, row, 0, 1, 4);
 
-        QPushButton *button = new QPushButton(QStringLiteral("Ouvrir le test transitoire temps injection"), session);
+        QPushButton *button = new QPushButton(I18n::text(2981002), session);
         button->setObjectName(QStringLiteral("injectionRamTestButton"));
         button->setMinimumHeight(30);
         grid->addWidget(button, row + 1, 0, 1, 4);
@@ -1059,7 +1105,7 @@ static bool installButton(MainWindow *window)
             openDialog(window);
         });
 
-        InjectionRamTestLog::addFolderButton(session,grid);
+        InjectionRamTestLog::addFolderButton(session,grid,I18n::text(2981003));
         return true;
     }
 
@@ -1077,7 +1123,7 @@ static bool installButton(MainWindow *window)
 
         InjectionRamTestDialog dialog(window);
         // Stable dialog title for all qualified rapid-capture NA profiles.
-        dialog.setWindowTitle(QStringLiteral("Test dynamique temps injection — MEMS 1.6 NA"));
+        dialog.setWindowTitle(I18n::text(2981004));
         dialog.setModal(true);
         dialog.resize(820, 700);
 
@@ -1086,11 +1132,7 @@ static bool installButton(MainWindow *window)
         layout->setSpacing(9);
 
         QLabel *warning = new QLabel(
-            QStringLiteral("<b>BUILD #671 — CAPTURE RAPIDE EN 2 PHASES</b><br>"
-                           "PHASE 1 : laissez le moteur au ralenti et lancez le contrôle court.<br>"
-                           "Si la phase 1 est correcte, la fenêtre vous proposera la PHASE 2. "
-                           "Pendant la phase 2, faites varier le régime en accélérant puis en relâchant. "
-                           "Il n'est pas nécessaire de maintenir un régime constant."),
+            I18n::text(2981005),
             &dialog);
         warning->setWordWrap(true);
         warning->setAlignment(Qt::AlignCenter);
@@ -1098,29 +1140,27 @@ static bool installButton(MainWindow *window)
         layout->addWidget(warning);
 
         QLabel *info = new QLabel(
-            QStringLiteral("La boucle rapide utilise les adresses et la stratégie du firmware reconnu. "
-                           "Chaque lecture attend la réponse complète. Les impulsions asynchrones sont séparées des corrections additives. "
-                           "Aucun régime fixe n’est nécessaire pendant la phase 2."),
+            I18n::text(2981006),
             &dialog);
         info->setWordWrap(true);
         layout->addWidget(info);
 
         QLabel *sequence = new QLabel(
-            QStringLiteral("Identité confirmée, contrôle initial, lecture adaptée au profil, puis retour à la session normale et contrôle final."),
+            I18n::text(2981007),
             &dialog);
         sequence->setWordWrap(true);
         layout->addWidget(sequence);
 
         QCheckBox *confirmStopped = new QCheckBox(
-            QStringLiteral("Je confirme : véhicule immobilisé pendant tout le test."),
+            I18n::text(2981008),
             &dialog);
         QCheckBox *confirmVariable = new QCheckBox(
-            QStringLiteral("Je confirme : phase 1 au ralenti, puis régime variable pendant la phase 2."),
+            I18n::text(2981009),
             &dialog);
         layout->addWidget(confirmStopped);
         layout->addWidget(confirmVariable);
 
-        QLabel *status = new QLabel(QStringLiteral("PRÊT — PHASE 1 AU RALENTI"), &dialog);
+        QLabel *status = new QLabel(I18n::text(2981010), &dialog);
         status->setWordWrap(true);
         status->setStyleSheet(QStringLiteral("font-weight:700;"));
         layout->addWidget(status);
@@ -1128,12 +1168,12 @@ static bool installButton(MainWindow *window)
         QPlainTextEdit *output = new QPlainTextEdit(&dialog);
         output->setObjectName(QStringLiteral("injectionRamTestOutput"));
         output->setReadOnly(true);
-        output->setPlaceholderText(QStringLiteral("Le journal de chaque phase et la cadence réelle apparaîtront ici."));
+        output->setPlaceholderText(I18n::text(2981011));
         layout->addWidget(output, 1);
 
         QHBoxLayout *buttons = new QHBoxLayout;
-        QPushButton *run = new QPushButton(QStringLiteral("Lancer PHASE 1 au ralenti"), &dialog);
-        QPushButton *close = new QPushButton(QStringLiteral("Fermer"), &dialog);
+        QPushButton *run = new QPushButton(I18n::text(2981012), &dialog);
+        QPushButton *close = new QPushButton(I18n::text(2981013), &dialog);
         run->setEnabled(false);
         buttons->addWidget(run);
         buttons->addStretch(1);
@@ -1164,12 +1204,13 @@ static bool installButton(MainWindow *window)
                 Q_UNUSED(correctionValue)
 
                 dialog.setTestRunning(false);
-                status->setText(finalStatus);
+                status->setText(localizedRamResult(finalStatus));
                 status->setStyleSheet(success
                     ? QStringLiteral("font-weight:700; color:#55c979;")
                     : QStringLiteral("font-weight:700; color:#ff9828;"));
                 output->setPlainText(testLog);
                 InjectionRamTestLog::saveFinishedPhase(output);
+                output->setPlainText(localizedRamResult(output->toPlainText()));
                 close->setEnabled(true);
 
                 const bool phase1Ready = mems && mems->property("injectionRamPhase1Ready").toBool();
@@ -1177,7 +1218,7 @@ static bool installButton(MainWindow *window)
                 {
                     confirmStopped->setEnabled(false);
                     confirmVariable->setEnabled(false);
-                    run->setText(QStringLiteral("Lancer PHASE 2 — régime variable"));
+                    run->setText(I18n::text(2981014));
                     run->setEnabled(true);
                 }
                 else
@@ -1191,7 +1232,7 @@ static bool installButton(MainWindow *window)
                     confirmVariable->setChecked(false);
                     confirmStopped->setEnabled(retry);
                     confirmVariable->setEnabled(retry);
-                    run->setText(QStringLiteral("Lancer PHASE 1 au ralenti"));
+                    run->setText(I18n::text(2981012));
                     run->setEnabled(false);
                 }
             });
@@ -1215,13 +1256,13 @@ static bool installButton(MainWindow *window)
 
             if (phase2)
             {
-                status->setText(QStringLiteral("PHASE 2 EN COURS — FAITES VARIER LE RÉGIME : ACCÉLÉREZ PUIS RELÂCHEZ"));
-                output->setPlainText(QStringLiteral("Phase 2 : préparation de la capture rapide. Faites varier le régime pendant la mesure."));
+                status->setText(I18n::text(2981015));
+                output->setPlainText(I18n::text(2981016));
             }
             else
             {
-                status->setText(QStringLiteral("PHASE 1 EN COURS — LAISSEZ LE MOTEUR AU RALENTI"));
-                output->setPlainText(QStringLiteral("Phase 1 : contrôle de communication et mesure de la cadence au ralenti..."));
+                status->setText(I18n::text(2981017));
+                output->setPlainText(I18n::text(2981018));
             }
             status->setStyleSheet(QStringLiteral("font-weight:700; color:#ff9828;"));
 

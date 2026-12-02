@@ -16,7 +16,7 @@ bool writeFinalText(const QString &text,const QString &destinationDirectory,
                     QString *savedPath=nullptr);
 void beginPhase(QPlainTextEdit *output);
 void saveFinishedPhase(QPlainTextEdit *output);
-void addFolderButton(QGroupBox *session,QGridLayout *grid);
+void addFolderButton(QGroupBox *session,QGridLayout *grid,const QString &label);
 }
 
 #endif

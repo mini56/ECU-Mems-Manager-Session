@@ -91,13 +91,13 @@ void saveFinishedPhase(QPlainTextEdit *output)
                             .arg(QDir::toNativeSeparators(savedPath)));
 }
 
-void addFolderButton(QGroupBox *session,QGridLayout *grid)
+void addFolderButton(QGroupBox *session,QGridLayout *grid,const QString &label)
 {
     if(!session || !grid ||
        session->findChild<QPushButton*>(QStringLiteral("injectionTestFolderButton")))
         return;
     const QString folder=directory();
-    QPushButton *button=new QPushButton(QStringLiteral("Ouvrir le dossier des tests"),session);
+    QPushButton *button=new QPushButton(label,session);
     button->setObjectName(QStringLiteral("injectionTestFolderButton"));
     button->setMinimumHeight(30);
     button->setToolTip(QDir::toNativeSeparators(folder));
