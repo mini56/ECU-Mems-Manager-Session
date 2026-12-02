@@ -7,6 +7,14 @@
 namespace Mems19FieldFacts {
 struct ConstantFields { const char *name; std::uint32_t ff80,ff7d; };
 constexpr std::uint32_t bit(unsigned n){return std::uint32_t(1)<<n;}
+// ROM descriptor 30 00 00 00 at 80/1A; metadata only, never an eligibility gate.
+inline bool constantZero(const char *firmware,unsigned command,unsigned offset){
+    if(!firmware||command!=0x80||offset!=0x1a)return false;
+    static const char *const verified[]={"KLH4V010","KBHBG009","KBHBV001","KBHBV002",
+        "KLH3G015","TAH7G018","TFHSV006","TBP7F015","SELFG007","REGI1224","KFHBG009"};
+    for(const auto *name:verified)if(std::strcmp(name,firmware)==0)return true;
+    return false;
+}
 inline bool constantFF(const char *firmware,unsigned command,unsigned offset){
     if(!firmware||offset>=32)return false;
     constexpr std::uint32_t common7d=bit(3)|bit(7)|bit(8)|bit(16);

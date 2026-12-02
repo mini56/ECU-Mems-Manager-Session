@@ -39,8 +39,8 @@ inline int idleRpm(unsigned raw){return (int(raw)-128)*25;}
 // Documentary equivalence only; never use as a prerequisite to observe an
 // ordinary binary input or a received voltage.
 inline bool passiveProfile(const Mems16Na::SessionEvidence &s){return s.identifiedProfile()!=nullptr || equivalent19(s);}
-inline bool ordinaryLoopKnown(const Mems16Na::SessionEvidence &s,unsigned raw){
-    return raw<=1 || (s.identifiedProfile() && raw<=255);
+inline bool ordinaryLoopKnown(const Mems16Na::SessionEvidence &,unsigned raw){
+    return Mems16Na::ordinaryClosedLoop(raw).availability==Mems16Na::Availability::Available;
 }
 // The existing NA observer accepts a single masked bit as well as a
 // normalized ordinary 0/1 input. Share that rule with partial-frame consumers.

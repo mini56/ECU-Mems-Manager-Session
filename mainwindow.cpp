@@ -1348,6 +1348,15 @@ static void applyOrdinaryCalculatedRows(QGridLayout *first,QGridLayout *second,
   if(Mems217::present(b,11))field(first,"m_7D_0B",MemsCorrection::detail(Mems219::correctionReading(s,false),false));
   if(Mems217::present(b,12))field(first,"m_7D_0C",MemsCorrection::detail(Mems219::correctionReading(s,true),true));
   const auto decoded=receivedMeasurements(s,data);
+  // 80/13-14 is an unsigned magnitude in RPM, already displayed as such;
+  // 7D/14-15 is the separate signed measurement. Do not copy its sign.
+  const auto offset=Mems219::ignitionOffsetMagnitude(s,data);
+  if(offset.availability==Availability::Available)
+    field(second,"m_80_15",Mems220::ignitionOffsetText(offset));
+  const auto unused80x1a=Mems219::ordinary80x1A(s,data);
+  if(unused80x1a.availability==Availability::NotUsed)
+    field(second,"m_80_1A",statusText(unused80x1a));
+  numericField(first,"m_7D_0A",decoded.closedLoop,state(decoded.closedLoop,7025,7026));
   numericField(first,"m_7D_0F",decoded.idleBase,steps(decoded.idleBase));
   numericField(first,"m_7D_02",decoded.throttleAngle,numeric(decoded.throttleAngle,1,QStringLiteral(" °")));
   const auto constant=[&](QGridLayout *grid,Frame f,unsigned command,unsigned offset,const char *id,unsigned fallback){

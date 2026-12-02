@@ -404,9 +404,13 @@ void SummaryTab::updateData(mems_data *data,const Mems16Na::SessionEvidence *na)
            QString::number(data->idle_error),
            QString::number(data->idle_error) + " RPM");
 
+  const Mems16Na::SessionEvidence emptyOffsetEvidence;
+  const auto &offsetEvidence=na?*na:emptyOffsetEvidence;
+  const auto offset=Mems219::ignitionOffsetMagnitude(offsetEvidence,data);
   setValue(m_rowIgnitionAdvanceOffset,
-           QString::number(data->ignition_advance_offset),
-           QString::number(data->ignition_advance_offset));
+           offset.availability==Mems16Na::Availability::Missing?QStringLiteral("--"):QString::number(offset.raw),
+           offset.availability==Mems16Na::Availability::Available?Mems220::ignitionOffsetText(offset):
+             offset.availability==Mems16Na::Availability::Missing?QStringLiteral("--"):QString::number(offset.raw));
 
   setValue(m_rowIgnitionAdvance,
            QString::number(data->ignition_advance),
@@ -418,7 +422,9 @@ void SummaryTab::updateData(mems_data *data,const Mems16Na::SessionEvidence *na)
 
   setValue(m_rowUk3, QString::number(data->uk3),
            data->uk3 ? I18n::text(6665) /* EN: signal */ : I18n::text(6666) /* EN: NO SIGNAL */);
-  setValue(m_rowUk4, QString::number(data->uk4), QString::number(data->uk4));
+  const auto unused80x1a=Mems219::ordinary80x1A(offsetEvidence,data);
+  setValue(m_rowUk4,Mems16Na::rawText(unused80x1a),
+           unused80x1a.availability==Mems16Na::Availability::NotUsed?Mems16Na::statusText(unused80x1a):Mems16Na::rawText(unused80x1a));
   setValue(m_rowUk5, QString::number(data->uk5), QString::number(data->uk5));
 
   setValue(m_rowIgnitionSwitch,

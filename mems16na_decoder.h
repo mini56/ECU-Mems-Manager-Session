@@ -89,6 +89,9 @@ inline Value unverified(unsigned r) { return {Availability::Unverified,r,0}; }
 // not depend on the NA catalogue, D0/D1 identity, or total frame length.
 inline Value ordinaryLambdaMv(unsigned r) { return r<=255?available(r,r*5.0):missing(); }
 inline Value ordinaryIdleSigned(unsigned r) { return r<=255?available(r,(int(r)-128)*25.0):missing(); }
+// Ordinary 7D/0A is a wire loop indicator, not the underlying RAM mask.
+// RoverMEMS 1.x: zero=open, nonzero=closed. Keep the actual byte separately.
+inline Value ordinaryClosedLoop(unsigned r) { return r<=255?available(r,r!=0):missing(); }
 inline Value constantFF(unsigned r) {
     return {r==255 ? Availability::NotUsed : Availability::Unverified,r,0};
 }
@@ -106,10 +109,10 @@ inline Measurements qualifyMeasurements(const Profile *p,Measurements m) {
     auto has=[](const Value &v){return v.availability!=Availability::Missing;};
     if(has(m.idleSigned))m.idleSigned=ordinaryIdleSigned(m.idleSigned.raw);
     if(has(m.lambdaMv))m.lambdaMv=ordinaryLambdaMv(m.lambdaMv.raw);
-    // These binary states are shared by the ordinary decoder. A catalogue
-    // is only needed to interpret other encodings, not a received 0 or 1.
+    // Lambda fault status is a separate binary field. The loop indicator
+    // explicitly uses zero/nonzero on ordinary 1.x frames, independent of D1.
     if(has(m.lambdaFault)&&m.lambdaFault.raw<=1)m.lambdaFault=available(m.lambdaFault.raw,m.lambdaFault.raw==0);
-    if(has(m.closedLoop)&&m.closedLoop.raw<=1)m.closedLoop=available(m.closedLoop.raw,m.closedLoop.raw!=0);
+    if(has(m.closedLoop))m.closedLoop=ordinaryClosedLoop(m.closedLoop.raw);
     m.signedIdleConsistent=false;
     if(!p)return m;
     if(has(m.ambient))m.ambient=constantFF(m.ambient.raw);
@@ -129,7 +132,6 @@ inline Measurements qualifyMeasurements(const Profile *p,Measurements m) {
     for(auto &v:m.throttleReference)if(has(v))v=available(v.raw,v.raw/256.0);
     if(has(m.learnCount))m.learnCount=available(m.learnCount.raw,m.learnCount.raw);
     if(has(m.lambdaFault)&&m.lambdaFault.raw<=1)m.lambdaFault=available(m.lambdaFault.raw,m.lambdaFault.raw==0);
-    if(has(m.closedLoop))m.closedLoop=available(m.closedLoop.raw,m.closedLoop.raw!=0);
     if(m.idleAmplitude.availability==Availability::Available&&m.idleSigned.availability==Availability::Available){
         const double s=m.idleSigned.calculated;
         m.signedIdleConsistent=m.idleAmplitude.calculated==(s<0?-s:s);

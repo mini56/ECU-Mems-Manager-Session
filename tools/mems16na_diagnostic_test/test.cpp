@@ -585,7 +585,8 @@ int main(int argc,char **argv) {
     auto f010=b19;f010[11]=129;f010[10]=2;field010.setExtended80(a19);field010.setExtended7d(f010);
     panel.updateData(&d,&field010);
     CHECK(report->toPlainText().contains(QStringLiteral("8 µs")));
-    CHECK(report->toPlainText().contains(I18n::text(2974301)));
+    CHECK(!report->toPlainText().contains(I18n::text(2974301)));
+    CHECK(report->toPlainText().contains(I18n::text(6843)));
     panel.updateData(&d,&unknown);
     CHECK(report->toPlainText().contains(I18n::text(2972310))&&report->toPlainText().contains(QStringLiteral("0xFF")));
     auto known=generic19;auto rawKnown=b19;rawKnown[5]=4;known.setExtended80(a19);known.setExtended7d(rawKnown);

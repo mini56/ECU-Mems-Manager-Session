@@ -135,6 +135,41 @@ int main(){
     assert(Mems219::correctionReading(live,true).value==0);
     assert(Mems219::ordinaryThrottleDeg(live,10)==5);
     assert(Mems217::ordinaryIdleSwitchKnown(live,16));
+    // 80/13-14 is the magnitude; 7D/14-15 carries the signed error.
+    x[19]=0x04;x[20]=0xe2;
+    assert(live.observeRawPair(x.data(),x.size(),y.data(),y.size()));
+    assert(word(live.frame80(),19)==1250&&Mems220::decode(live).idleError.calculated==-1250);
+    // Verify every possible source half-degree magnitude against the exact
+    // quantizer, including zero and the extreme RAM=0 case.
+    for(unsigned half=0;half<=128;++half){
+        x[0x15]=static_cast<std::uint8_t>(half*204u/256u);
+        assert(live.observeRawPair(x.data(),x.size(),y.data(),y.size()));
+        const auto v=Mems219::ignitionOffsetMagnitude(live);
+        assert(v.availability==Availability::Available&&v.raw==x[0x15]);
+        assert(v.minHalfDegrees<=half&&half<=v.maxHalfDegrees);
+        for(unsigned n=v.minHalfDegrees;n<=v.maxHalfDegrees;++n)assert(n*204u/256u==v.raw);
+    }
+    x[0x15]=103;assert(live.observeRawPair(x.data(),x.size(),y.data(),y.size()));
+    assert(Mems219::ignitionOffsetMagnitude(live).availability==Availability::Unverified);
+    mems_data dll{};dll.ignition_advance_offset=10;
+    SessionEvidence noTrace;noTrace.setOrdinary19Transport(true);
+    assert(Mems219::ignitionOffsetMagnitude(noTrace,&dll).availability==Availability::Available);
+    assert(Mems219::ignitionOffsetMagnitude(noTrace).availability==Availability::Missing);
+    assert(Mems219::ignitionOffsetMagnitude(SessionEvidence{},&dll).availability==Availability::Unverified);
+    auto constant=fixture();assert(Mems219::ordinary80x1A(constant).availability==Availability::NotUsed);
+    auto contradictory=constant.extended80();contradictory[0x1a]=1;constant.setExtended80(contradictory);
+    assert(Mems219::ordinary80x1A(constant).availability==Availability::Unverified&&Mems219::ordinary80x1A(constant).raw==1);
+    assert(Mems219::ordinary80x1A(live).availability==Availability::Unverified);
+    // Zero/nonzero is a documented wire convention, not a firmware whitelist.
+    for(unsigned n=0;n<=255;++n){
+        y[10]=static_cast<std::uint8_t>(n);
+        assert(live.observeRawPair(x.data(),x.size(),y.data(),y.size()));
+        assert(Mems217::ordinaryLoopKnown(live,n));
+        const auto loop=live.measurements().closedLoop;
+        assert(loop.availability==Availability::Available&&loop.raw==n&&loop.calculated==double(n!=0));
+    }
+    assert(!Mems217::ordinaryLoopKnown(live,256));
+    assert(Mems16Na::ordinaryClosedLoop(256).availability==Availability::Missing);
     y[11]=129;y[12]=103;
     assert(live.observeRawPair(x.data(),x.size(),y.data(),y.size()));
     assert(Mems219::correctionReading(live,false).value==8&&Mems219::correctionReading(live,true).value==3);

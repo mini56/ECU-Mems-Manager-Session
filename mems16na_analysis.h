@@ -189,13 +189,15 @@ inline Row rowFromRecordedComplete(const SessionEvidence &s,const QString &times
             f.value=raw.value(key.chopped(13)).toStdString();
     }
     // Restore only the shared ordinary-frame conversions from actual recorded
-    // octets. No catalogue or reconstructed packet is needed for either one.
+    // octets. No catalogue or reconstructed packet is needed.
     for(const auto &spec: {std::pair<const char*,const char*>{"na_lambda","na_lambda_mv_value"},
-                           std::pair<const char*,const char*>{"na_idle_signed","na_idle_signed_rpm_value"}}) {
+                           std::pair<const char*,const char*>{"na_idle_signed","na_idle_signed_rpm_value"},
+                           std::pair<const char*,const char*>{"na_closed_loop","na_closed_loop_value"}}) {
         const QString stem=QString::fromLatin1(spec.first);
         bool ok=false;const unsigned v=raw.value(stem).toUInt(&ok);
         if(!ok||v>255)continue;
-        const auto decoded=stem==QStringLiteral("na_lambda")?ordinaryLambdaMv(v):ordinaryIdleSigned(v);
+        const auto decoded=stem==QStringLiteral("na_lambda")?ordinaryLambdaMv(v):
+            stem==QStringLiteral("na_closed_loop")?ordinaryClosedLoop(v):ordinaryIdleSigned(v);
         for(auto &field:fields){
             const auto key=QString::fromStdString(field.name);
             if(key==stem+QStringLiteral("_availability"))field.value=LogV2::availability(decoded.availability);

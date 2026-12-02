@@ -8,6 +8,36 @@ inline double batteryV(unsigned raw){return raw/10.0;}
 inline unsigned lambdaMv(unsigned raw){return raw*5u;}
 inline double coilMs(unsigned raw){return raw*0.002;}
 inline double ignitionAdjustmentDeg(unsigned raw){return (int(raw)-48)*0.5;}
+// MEMS 1.9, 80/15 descriptor 80 12: floor(abs(RAM-128)*204/256).
+// XF3 ign_offs_rosco = 64 - 0.5*RAM degrees. The wire loses sign and
+// quantizes magnitude: return the exact possible half-degree interval,
+// not a falsely precise signed value. Keep other transports/raw encodings.
+struct IgnitionOffsetMagnitude {
+    Mems16Na::Availability availability;
+    unsigned raw, minHalfDegrees, maxHalfDegrees;
+};
+inline IgnitionOffsetMagnitude ignitionOffsetMagnitude(const Mems16Na::SessionEvidence &s,const mems_data *complete=nullptr){
+    using Mems16Na::Availability;
+    const auto a=Mems217::frame80(s);
+    const bool present=Mems217::present(a,0x15);
+    if(!present&&(!complete||s.partialPair()))return {Availability::Missing,0,0,0};
+    const unsigned raw=present?a.bytes[0x15]:complete->ignition_advance_offset;
+    if(!Mems217::ordinary19(s)||raw>102)return {Availability::Unverified,raw,0,0};
+    const unsigned low=(raw*256u+203u)/204u;
+    const unsigned high=((raw+1u)*256u+203u)/204u-1u;
+    return {Availability::Available,raw,low,high>128u?128u:high};
+}
+// A received constant is only classified as unused with ROM evidence.
+// Unknown variants and contradictory nonzero receipts remain available as raw.
+inline Mems16Na::Value ordinary80x1A(const Mems16Na::SessionEvidence &s,const mems_data *complete=nullptr){
+    using namespace Mems16Na;
+    const auto a=Mems217::frame80(s);
+    const bool present=Mems217::present(a,0x1a);
+    if(!present&&(!complete||s.partialPair()))return missing();
+    const unsigned raw=present?a.bytes[0x1a]:complete->uk4;
+    return raw==0&&Mems19FieldFacts::constantZero(s.firmwareName().c_str(),0x80,0x1a)
+        ?Value{Availability::NotUsed,raw,0}:unverified(raw);
+}
 inline double legacyThrottleDeg(unsigned raw){return raw*0.6;}
 inline double ordinaryThrottleDeg(const Mems16Na::SessionEvidence &s,unsigned raw){
     return raw*((s.identifiedProfile()||Mems217::ordinary19(s))?0.5:0.6);
