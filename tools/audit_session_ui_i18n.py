@@ -8,7 +8,7 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 langs = ('fr', 'en', 'es', 'it', 'pt', 'de')
 tabs = (1001,7900,2001,4001,3001,7013,7940,7018,7017,7012,5001,7152,6002,19000,16200,16800)
-keys = (list(range(2982200,2982238))+list(range(2981000,2981097))+list(range(2982000,2982034))+list(range(2982100,2982163))+list(range(16200,16220))+list(range(16300,16336))+
+keys = (list(range(2982300,2982342))+list(range(2982200,2982238))+list(range(2981000,2981097))+list(range(2982000,2982034))+list(range(2982100,2982163))+list(range(16200,16220))+list(range(16300,16336))+
         list(range(16400,16425))+list(range(16500,16507))+
         list(range(16600,16613))+list(range(16700,16714))+
         list(range(16801,16828))+[16831,16832,16833]+

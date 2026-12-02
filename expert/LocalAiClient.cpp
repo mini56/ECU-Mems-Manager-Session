@@ -641,6 +641,16 @@ LocalAiClient::~LocalAiClient()
     m_worker = nullptr;
 }
 
+static QString localizedOnnxError(const QString &raw)
+{
+    if(raw==QStringLiteral("ONNX Runtime GenAI n'est pas activé dans cette compilation."))return I18n::text(2982336);
+    if(raw==QStringLiteral("Le modèle ONNX n'est pas chargé."))return I18n::text(2982337);
+    if(raw==QStringLiteral("Le tokenizer ONNX n'a produit aucun token d'entrée."))return I18n::text(2982338);
+    if(raw==QStringLiteral("Génération annulée."))return I18n::text(2982339);
+    if(raw==QStringLiteral("Erreur ONNX Runtime GenAI sans message."))return I18n::text(2982340);
+    return raw;
+}
+
 void LocalAiClient::initialize()
 {
     if (m_state == Starting || m_state == Ready || m_state == Busy)
@@ -649,20 +659,20 @@ void LocalAiClient::initialize()
     discoverAssets();
 
 #ifndef MEMS_USE_ONNX_GENAI
-    setState(MissingRuntime, QStringLiteral("Cette compilation ne contient pas ONNX Runtime GenAI."));
+    setState(MissingRuntime, I18n::text(2982331));
     return;
 #endif
 
     if (m_runtimePath.isEmpty()) {
-        setState(MissingRuntime, QStringLiteral("Runtime ONNX Runtime GenAI absent du package."));
+        setState(MissingRuntime, I18n::text(2982332));
         return;
     }
     if (m_modelPath.isEmpty()) {
-        setState(MissingModel, QStringLiteral("Modèle Qwen ONNX IA MEMS absent du dossier IA."));
+        setState(MissingModel, I18n::text(2982333));
         return;
     }
     if (!m_workerThread || !m_workerThread->isRunning() || !m_worker) {
-        setState(Error, QStringLiteral("Thread du moteur IA local indisponible."));
+        setState(Error, I18n::text(2982334));
         return;
     }
 
@@ -679,7 +689,7 @@ void LocalAiClient::initialize()
             if (ok)
                 setState(Ready);
             else
-                setState(Error, QStringLiteral("Chargement ONNX impossible : %1").arg(error));
+                setState(Error, I18n::text(2982335).arg(localizedOnnxError(error)));
         }, Qt::QueuedConnection);
     }, Qt::QueuedConnection);
 }
@@ -710,7 +720,7 @@ void LocalAiClient::discoverAssets()
 void LocalAiClient::ask(const QString &question, const QString &groundingContext)
 {
     if (m_state != Ready) {
-        emit responseError(QStringLiteral("L'IA conversationnelle locale n'est pas prête."));
+        emit responseError(I18n::text(2982328));
         return;
     }
 
@@ -808,7 +818,7 @@ void LocalAiClient::ask(const QString &question, const QString &groundingContext
             QString answer = cleanModelReply(rawAnswer);
             setState(Ready);
             if (!generationError.isEmpty() && answer.isEmpty()) {
-                emit responseError(QStringLiteral("Erreur du moteur d'IA locale ONNX : %1").arg(generationError));
+                emit responseError(I18n::text(2982329).arg(localizedOnnxError(generationError)));
                 return;
             }
             if (likelyWrongLanguage(answer) || containsInternalInstructionLeak(answer))
@@ -816,7 +826,7 @@ void LocalAiClient::ask(const QString &question, const QString &groundingContext
             if (answer.isEmpty() || isQuestionEcho(trimmedQuestion, answer))
                 answer = grounding;
             if (answer.isEmpty()) {
-                emit responseError(QStringLiteral("Le modèle local n'a pas produit de réponse exploitable dans la langue active."));
+                emit responseError(I18n::text(2982330));
                 return;
             }
             rememberTurn(m_conversation, trimmedQuestion, answer);

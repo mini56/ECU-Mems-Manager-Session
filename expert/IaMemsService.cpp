@@ -402,10 +402,10 @@ IaMemsService::IaMemsService(QObject *parent)
             this, [this](const QString &message) {
                 QString fallback = m_pendingGrounding.trimmed();
                 if (fallback.isEmpty())
-                    fallback = QStringLiteral("Je ne peux pas répondre avec le moteur conversationnel local pour le moment.");
+                    fallback = I18n::text(2982300);
                 m_pendingGrounding.clear();
                 emit responseReady(fallback);
-                emit systemMessage(QStringLiteral("Moteur conversationnel local indisponible : %1").arg(message));
+                emit systemMessage(I18n::text(2982301).arg(message));
                 emit statusChanged();
             });
 
@@ -440,17 +440,15 @@ void IaMemsService::openPackagedKnowledge()
                              .filePath(QStringLiteral("database/expert/ia_mems_reference_r20.sqlite"));
 
     if (!QFileInfo::exists(path) || !QFileInfo(path).isFile()) {
-        m_knowledgeError = QStringLiteral("Base experte r20 absente du package.");
-        emit systemMessage(QStringLiteral(
-            "La base experte MEMS préconstruite n'est pas disponible. Le dialogue local reste utilisable sans cette base."));
+        m_knowledgeError = I18n::text(2982302);
+        emit systemMessage(I18n::text(2982303));
         emit statusChanged();
         return;
     }
 
     if (!m_reader.openReadOnly(path)) {
         m_knowledgeError = m_reader.lastError();
-        emit systemMessage(QStringLiteral(
-            "La base experte MEMS n'a pas pu être ouverte en lecture seule. Le dialogue local reste utilisable."));
+        emit systemMessage(I18n::text(2982304));
         emit statusChanged();
         return;
     }
@@ -1036,7 +1034,7 @@ void IaMemsService::ask(const QString &question)
     }
 
     const QString fallback = m_pendingGrounding.trimmed().isEmpty()
-        ? QStringLiteral("L'IA locale n'est pas encore prête.")
+        ? I18n::text(2982305)
         : m_pendingGrounding;
     m_pendingGrounding.clear();
     emit responseReady(fallback);
@@ -1139,14 +1137,12 @@ QString IaMemsService::groundingFor(const QString &question)
 
     if (containsAny(text, {QStringLiteral("bonjour"), QStringLiteral("bonsoir"),
                            QStringLiteral("salut"), QStringLiteral("hello")}))
-        return QStringLiteral(
-            "Bonjour. Je suis IA MEMS. Je peux répondre à vos questions sur ECU MEMS Manager, les systèmes MEMS et les mesures de l'ECU connecté.");
+        return I18n::text(2982306);
 
     if (containsAny(text, {QStringLiteral("faute"), QStringLiteral("fautes"),
                            QStringLiteral("orthographe"), QStringLiteral("mal ecrit"),
                            QStringLiteral("erreur de frappe")}))
-        return QStringLiteral(
-            "Les fautes d'orthographe ou de frappe ne sont pas un problème si le sens reste compréhensible. Une précision ne doit être demandée que si l'ambiguïté change réellement la réponse.");
+        return I18n::text(2982307);
 
     const QString software = softwareAnswer(question);
     if (!software.isEmpty())
@@ -1167,13 +1163,13 @@ QString IaMemsService::groundingFor(const QString &question)
     if (IaMemsConversationRouting::isDocumentationQuestion(question)) {
         if (IaMemsConversationRouting::isReferenceSheetRequest(question)) {
             const QString generation = IaMemsConversationRouting::requestedGeneration(question);
-            return QStringLiteral("La fiche XML MEMS %1 est disponible dans le package local. Utilisez le bouton proposé pour l'ouvrir.")
+            return I18n::text(2982308)
                 .arg(generation);
         }
         const QString documentaryKnowledge = knowledgeAnswer(question);
         if (!documentaryKnowledge.isEmpty())
             return documentaryKnowledge;
-        return QStringLiteral("Je n\'ai pas trouvé de donnée documentaire vérifiée correspondant exactement à cette demande. Je peux préciser la recherche si vous me donnez le véhicule, la génération MEMS ou la variante SPi/MPi lorsqu\'elle est pertinente.");
+        return I18n::text(2982309);
     }
 
     const IaResponseLogic::Intent intent = IaResponseLogic::classify(question);
@@ -1223,8 +1219,7 @@ QString IaMemsService::groundingFor(const QString &question)
     if (!knowledge.isEmpty())
         return knowledge;
 
-    return QStringLiteral(
-        "Je n'ai pas assez d'éléments pour relier cette question à une mesure ou à un fait MEMS précis.");
+    return I18n::text(2982310);
 }
 
 QString IaMemsService::softwareAnswer(const QString &question) const
@@ -1352,7 +1347,7 @@ QString IaMemsService::currentValuesAnswer() const
 {
     if (m_history.isEmpty()) {
         if(!m_injectionHistory.isEmpty())return injectionAnswer(QStringLiteral("Mode 4"));
-        return QStringLiteral("Je n'ai encore reçu aucune mesure ECU.");
+        return I18n::text(2982311);
     }
 
     const QHash<QString, double> &v = m_history.constLast().values;
@@ -1363,13 +1358,13 @@ QString IaMemsService::currentValuesAnswer() const
     const qint64 age=QDateTime::currentMSecsSinceEpoch()-m_history.constLast().timestampMs;
     lines << IaResponseLogic::availabilityPrefix(m_connected&&!m_injectionActive&&m_structuredFamily.isEmpty()&&age>=0&&age<=3000,
         QDateTime::fromMSecsSinceEpoch(m_history.constLast().timestampMs).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss")))+QStringLiteral(" :")
-          << QStringLiteral("• Régime : %1 tr/min").arg(value(QStringLiteral("rpm"), 0))
-          << QStringLiteral("• Température liquide : %1 °C").arg(value(QStringLiteral("coolant_c"), 0))
-          << QStringLiteral("• MAP : %1 kPa").arg(value(QStringLiteral("map_kpa"), 0))
-          << QStringLiteral("• Batterie : %1 V").arg(value(QStringLiteral("battery_v"), 1))
-          << QStringLiteral("• Lambda : %1 mV").arg(value(QStringLiteral("lambda_mv"), 0))
-          << QStringLiteral("• Avance : %1°").arg(value(QStringLiteral("ignition_advance_deg"), 1))
-          << QStringLiteral("• Dwell bobine : %1 ms").arg(value(QStringLiteral("coil_time_ms"), 3));
+          << I18n::text(2982312).arg(value(QStringLiteral("rpm"), 0))
+          << I18n::text(2982313).arg(value(QStringLiteral("coolant_c"), 0))
+          << I18n::text(2982314).arg(value(QStringLiteral("map_kpa"), 0))
+          << I18n::text(2982315).arg(value(QStringLiteral("battery_v"), 1))
+          << I18n::text(2982316).arg(value(QStringLiteral("lambda_mv"), 0))
+          << I18n::text(2982317).arg(value(QStringLiteral("ignition_advance_deg"), 1))
+          << I18n::text(2982318).arg(value(QStringLiteral("coil_time_ms"), 3));
     lines<<IaMemsNa::receivedFieldLines(m_history.constLast(),QString(),
         {QStringLiteral("rpm"),QStringLiteral("coolant_c"),QStringLiteral("map_kpa"),
          QStringLiteral("battery_v"),QStringLiteral("lambda_mv"),QStringLiteral("ignition_advance_deg"),
@@ -1404,7 +1399,7 @@ QString IaMemsService::historyAnswer(bool includePartial) const
     if (m_history.isEmpty()){
         QStringList retained;
         if(includePartial){retained<<retainedPartialHistory();retained<<retainedNaHistory();}
-        return retained.isEmpty()?QStringLiteral("Je n'ai pas encore assez d'historique pour décrire une évolution."):
+        return retained.isEmpty()?I18n::text(2982319):
             retained.join(QLatin1Char('\n'));
     }
 
@@ -1412,8 +1407,8 @@ QString IaMemsService::historyAnswer(bool includePartial) const
     const qint64 elapsedMs = m_history.constLast().timestampMs - m_history.constFirst().timestampMs;
     QStringList lines;
     if(m_history.size()==1)
-        lines<<QStringLiteral("Je n'ai pas encore assez d'historique pour décrire une évolution.");
-    lines << QStringLiteral("Historique analysé : %1 échantillons sur environ %2 s.")
+        lines<<I18n::text(2982319);
+    lines << I18n::text(2982320)
              .arg(m_history.size())
              .arg(number(elapsedMs / 1000.0, 0));
 
@@ -1437,7 +1432,7 @@ QString IaMemsService::historyAnswer(bool includePartial) const
                 number(stats.last,metric.decimals),QString::fromUtf8(metric.unit));
             continue;
         }
-        lines << QStringLiteral("• %1 : moyenne %2 %3, min %4, max %5, tendance %6 %3/s")
+        lines << I18n::text(2982321)
                  .arg(QString::fromUtf8(metric.label),
                       number(stats.mean, metric.decimals),
                       QString::fromUtf8(metric.unit),
@@ -1453,23 +1448,22 @@ QString IaMemsService::historyAnswer(bool includePartial) const
 QString IaMemsService::analysisAnswer()
 {
     if (m_history.isEmpty())
-        return QStringLiteral("Je ne peux pas faire d'analyse sans mesure ECU.");
+        return I18n::text(2982322);
 
     m_lastAnalysis = m_engine.analyze();
     if (m_lastAnalysis.hypotheses.isEmpty()) {
-        QString text = QStringLiteral(
-            "Je n'ai actuellement aucune hypothèse diagnostique suffisamment étayée par les règles chargées. Je ne vais pas inventer une cause à partir d'une seule valeur.");
+        QString text = I18n::text(2982323);
         if (!m_knowledgeReady)
-            text += QStringLiteral(" La base experte n'est pas disponible.");
+            text += I18n::text(2982324);
         return text;
     }
 
     QStringList lines;
-    lines << QStringLiteral("Hypothèses actuelles du moteur expert :");
+    lines << I18n::text(2982325);
     const int maximum = qMin(5, m_lastAnalysis.hypotheses.size());
     for (int i = 0; i < maximum; ++i) {
         const ExpertHypothesis &hypothesis = m_lastAnalysis.hypotheses.at(i);
-        lines << QStringLiteral("%1. %2 — confiance %3 % — preuve %4")
+        lines << I18n::text(2982326)
                  .arg(i + 1)
                  .arg(hypothesis.title)
                  .arg(number(hypothesis.confidence * 100.0, 0))
@@ -1477,7 +1471,7 @@ QString IaMemsService::analysisAnswer()
         for (const QString &evidence : hypothesis.evidence)
             lines << QStringLiteral("   • %1").arg(evidence);
         if (!hypothesis.strongConclusionAllowed)
-            lines << QStringLiteral("   • Conclusion forte interdite avec ce niveau de preuve.");
+            lines << I18n::text(2982327);
         for (const QString &recommendation : hypothesis.recommendations)
             lines << QStringLiteral("   → %1").arg(recommendation);
     }

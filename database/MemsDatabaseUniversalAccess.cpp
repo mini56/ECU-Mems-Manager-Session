@@ -217,9 +217,7 @@ QString fieldHtmlWithImages(const QString &value)
             html+=QStringLiteral(" — <a href='%1'>%2</a>")
                 .arg(url,I18n::text(7363).toHtmlEscaped());
         }else{
-            const QString message=activeLanguage()==QStringLiteral("fr")
-                ? QStringLiteral("Image absente des fichiers installés")
-                : QStringLiteral("Image missing from installed files");
+            const QString message=I18n::text(2982341);
             html+=QStringLiteral(" — <span class='muted'>%1</span>").arg(message.toHtmlEscaped());
         }
         cursor=match.capturedEnd();
