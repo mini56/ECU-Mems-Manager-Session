@@ -1,6 +1,7 @@
 #include <QCoreApplication>
 #include <QDebug>
 #include "mems3protocol.h"
+#include "mems_structured_sample_qt.h"
 
 // Synthetic protocol vectors: this test does not claim to have an actual ECU.
 int main(int argc,char **argv)
@@ -46,10 +47,22 @@ int main(int argc,char **argv)
             captured.value("_measurement_packets")==previous,"mismatched reply cannot replace evidence");
         ok&=check(!decodeMeasurement(0x0A,payload+QByteArray(256,char(0)),&captured)&&
             captured.value("_measurement_packets")==previous,"oversize payload cannot replace evidence");
+        const auto logged=QJsonDocument::fromJson(MemsStructuredSample::receivedEvidenceJson(captured)).toVariant().toMap();
+        ok&=check(QByteArray::fromHex(logged.value("_measurement_packets").toMap().value("0A").toByteArray())==payload&&
+            logged.value("_measurement_packets_at").toMap().value("0A").toLongLong()==
+                captured.value("_measurement_packets_at").toMap().value("0A").toLongLong()&&
+            MemsStructuredSample::latestPacketReceived(captured)>0,"lossless logged packet and receipt");
         if(n<4)ok&=check(!captured.contains("lambda_feedback_percent")&&
             !captured.value("_received_at").toMap().contains("lambda_feedback_percent"),
             "packet receipt never fabricates a numeric receipt");
     }
+    QVariantMap unlisted;
+    unlisted.insert(QStringLiteral("additional_received_value"),0);
+    unlisted.insert(QStringLiteral("_received_at"),QVariantMap{{QStringLiteral("additional_received_value"),qint64(1234)}});
+    const auto stored=QJsonDocument::fromJson(MemsStructuredSample::receivedEvidenceJson(unlisted)).toVariant().toMap();
+    ok&=check(stored.contains("additional_received_value")&&stored.value("additional_received_value").toInt()==0&&
+        stored.value("_received_at").toMap().value("additional_received_value").toLongLong()==1234,
+        "unlisted received zero preserved with receipt");
     QVariantMap partial;
     ok&=check(decodeMeasurement(0x00,QByteArray::fromHex("61000b72"),&partial)&&
         partial.value("coolant_c").toDouble()==20&&!partial.contains("oil_c")&&!partial.contains("intake_c"),"partial temperature block");

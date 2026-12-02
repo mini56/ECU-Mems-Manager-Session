@@ -470,11 +470,16 @@ void IaMemsService::setConnected(bool connected)
     m_injectionActive=false;
     m_ordinaryReport.clear();m_ordinaryReportAt=0;
     m_ordinaryDtcAt=0;m_ordinaryDtcFamily.clear();
-    if(!connected)clearNaDiagnostic();
-    else {
+    if(!connected){
+        clearNaDiagnostic();
+        clearPartialDiagnostic();
+        m_naHistory.clear();m_naHistoryProfile=nullptr;
+    } else {
         // A new transport session must not reuse the preceding ECU's samples.
         m_structuredFamily.clear();m_structuredValues.clear();m_structuredReport.clear();
         m_structuredHistory.clear();m_structuredLastNumericReceipt.clear();m_structuredTimestamp=0;
+        m_partialHistoryFamily.clear();m_partialHistoryEvidence.reset();
+        m_naHistory.clear();m_naHistoryProfile=nullptr;
         m_injectionHistory.clear();
         m_history.clear();
         m_engine.clearSamples();
@@ -567,7 +572,7 @@ QString IaMemsService::ordinaryDtcAnswer(const QString &question,int group) cons
     return lines.join(QLatin1Char('\n'));
 }
 
-void IaMemsService::clearNaDiagnostic()
+void IaMemsService::clearNaDiagnostic(bool retainHistory)
 {
     m_ordinaryReport.clear();m_ordinaryReportAt=0;
     m_ordinaryDtcAt=0;m_ordinaryDtcFamily.clear();
@@ -575,12 +580,14 @@ void IaMemsService::clearNaDiagnostic()
     m_naEvidence.reset();
     m_naData={};
     m_naReport.clear();
-    m_naHistory.clear();
-    m_history.clear();
-    m_engine.clearSamples();
-    m_lastAnalysis=ExpertAnalysisResult();
-    m_context=ExpertContext();
-    m_engine.setContext(m_context);
+    if(!retainHistory){
+        m_naHistory.clear();m_naHistoryProfile=nullptr;
+        m_history.clear();
+        m_engine.clearSamples();
+        m_lastAnalysis=ExpertAnalysisResult();
+        m_context=ExpertContext();
+        m_engine.setContext(m_context);
+    }
     emit statusChanged();
 }
 
@@ -590,12 +597,14 @@ void IaMemsService::setNaDiagnostic(const Mems16Na::SessionEvidence &na,const me
     m_ordinaryDtcAt=0;m_ordinaryDtcFamily.clear();
     const auto *profile=na.identifiedProfile();
     if(!profile){clearNaDiagnostic();return;}
+    checkPartialHistoryIdentity(&na);
     const bool changed=m_naEvidence.identifiedProfile()!=profile || m_naEvidence.identity()!=na.identity();
-    if(changed){
+    const bool historyChanged=m_naHistoryProfile!=profile||m_naHistoryIdentity!=na.identity();
+    if(historyChanged){
+        m_naHistoryProfile=profile;m_naHistoryIdentity=na.identity();
         m_naHistory.clear();
-        m_history.clear();
-        m_engine.clearSamples();
-        m_lastAnalysis=ExpertAnalysisResult();
+        // Ordinary observations from this same transport session remain
+        // historical evidence, not inputs to the specialised NA decoder.
     }
     m_naEvidence=na;
     m_naData=data;
@@ -650,6 +659,8 @@ QString IaMemsService::naAnswer(const QString &question) const
             lines<<IaResponseLogic::availabilityPrefix(false,QDateTime::fromMSecsSinceEpoch(
                 m_naHistory.constLast().timestampMs).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss")));
         lines<<IaMemsNa::supplementaryHistory(m_naHistory);
+        if(!m_history.isEmpty())lines<<historyAnswer(false);
+        lines<<retainedPartialHistory();
         return lines.join(QLatin1Char('\n'));
     }
     if(!fresh)return I18n::text(29052)+QStringLiteral("\n")+I18n::text(29048);
@@ -684,15 +695,62 @@ QString IaMemsService::naAnswer(const QString &question) const
     return m_naReport+QStringLiteral("\n\n")+IaMemsNa::measurementDetails(m_naEvidence,&m_naData);
 }
 
-void IaMemsService::clearPartialDiagnostic()
+void IaMemsService::checkPartialHistoryIdentity(const Mems16Na::SessionEvidence *evidence)
 {
-    if(!m_structuredFamily.endsWith(QStringLiteral("80/7D")))return;
+    if(!evidence)return;
+    const auto &previous=m_partialHistoryEvidence;
+    const bool different=(previous.hasIdentity()&&evidence->hasIdentity()&&previous.identity()!=evidence->identity())||
+        (!previous.firmwareName().empty()&&!evidence->firmwareName().empty()&&previous.firmwareName()!=evidence->firmwareName());
+    if(different){
+        m_structuredHistory.clear();m_structuredLastNumericReceipt.clear();
+        m_naHistory.clear();m_naHistoryProfile=nullptr;
+        m_history.clear();m_engine.clearSamples();m_lastAnalysis=ExpertAnalysisResult();
+        m_partialHistoryEvidence.reset();
+    }
+    // A missing D0/D1 is not a new identity. Retain the strongest evidence
+    // observed during this transport session.
+    if(evidence->hasIdentity()&&(!m_partialHistoryEvidence.hasIdentity()||
+       !evidence->firmwareName().empty()))m_partialHistoryEvidence=*evidence;
+}
+
+void IaMemsService::clearPartialDiagnostic(bool retainHistory,const Mems16Na::SessionEvidence *next)
+{
+    if(retainHistory)checkPartialHistoryIdentity(next);
+    const bool active=m_structuredFamily.endsWith(QStringLiteral("80/7D"));
+    if(!retainHistory&&!m_partialHistoryFamily.isEmpty()){
+        m_partialHistoryFamily.clear();m_partialHistoryEvidence.reset();
+        m_structuredHistory.clear();m_structuredLastNumericReceipt.clear();
+    }
+    if(!active)return;
     m_ordinaryDtcAt=0;m_ordinaryDtcFamily.clear();
     m_structuredFamily.clear();m_structuredValues.clear();m_structuredReport.clear();
-    m_structuredHistory.clear();m_structuredLastNumericReceipt.clear();m_structuredTimestamp=0;
-    m_history.clear();m_engine.clearSamples();m_lastAnalysis=ExpertAnalysisResult();
-    m_context=ExpertContext();m_engine.setContext(m_context);
+    m_structuredTimestamp=0;
+    if(!retainHistory){
+        m_history.clear();m_engine.clearSamples();m_lastAnalysis=ExpertAnalysisResult();
+        m_context=ExpertContext();m_engine.setContext(m_context);
+    }
     emit statusChanged();
+}
+
+QStringList IaMemsService::retainedPartialHistory() const
+{
+    if(m_partialHistoryFamily.isEmpty()||m_structuredHistory.isEmpty())return {};
+    QStringList lines{m_partialHistoryFamily,I18n::text(29083).arg(m_structuredHistory.size()),
+        IaResponseLogic::availabilityPrefix(false,QDateTime::fromMSecsSinceEpoch(
+            m_structuredHistory.constLast().timestampMs).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss")))};
+    lines<<IaMemsNa::supplementaryHistory(m_structuredHistory);
+    return lines;
+}
+
+QStringList IaMemsService::retainedNaHistory() const
+{
+    if(!m_naHistoryProfile||m_naHistory.isEmpty())return {};
+    QStringList lines{I18n::text(29049)+QStringLiteral(" : ")+QString::fromLatin1(m_naHistoryProfile->firmware),
+        I18n::text(29083).arg(m_naHistory.size()),
+        IaResponseLogic::availabilityPrefix(false,QDateTime::fromMSecsSinceEpoch(
+            m_naHistory.constLast().timestampMs).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss")))};
+    lines<<IaMemsNa::supplementaryHistory(m_naHistory);
+    return lines;
 }
 
 void IaMemsService::setStructuredDiagnostic(const QString &family,const QVariantMap &received,const QString &report,
@@ -701,17 +759,29 @@ void IaMemsService::setStructuredDiagnostic(const QString &family,const QVariant
     const bool partial=family==QStringLiteral("ROSCO 80/7D")||family==QStringLiteral("MEMS 1.9 80/7D");
     if(!partial&&family!=QStringLiteral("MEMS 2J")&&family!=QStringLiteral("MEMS 3"))return;
     const QVariantMap values=partial&&ordinary?IaMemsNa::partialObservationValues(received,*ordinary):received;
-    clearNaDiagnostic();
+    clearNaDiagnostic(partial);
     if(m_structuredFamily!=family){
-        m_structuredHistory.clear();m_structuredLastNumericReceipt.clear();
+        const bool samePartial=partial&&m_partialHistoryFamily==family;
+        if(!samePartial){
+            m_structuredHistory.clear();m_structuredLastNumericReceipt.clear();
+        }
         m_structuredValues.clear();m_structuredReport.clear();m_structuredTimestamp=0;
-        m_history.clear();m_engine.clearSamples();m_lastAnalysis=ExpertAnalysisResult();
+        // A change in length within the same ordinary transport is not a
+        // new ECU session. Keep full and partial histories separate.
+        if(!partial||(!m_partialHistoryFamily.isEmpty()&&!samePartial)||
+           (!m_structuredFamily.isEmpty()&&!m_structuredFamily.endsWith(QStringLiteral("80/7D")))){
+            m_history.clear();m_engine.clearSamples();m_lastAnalysis=ExpertAnalysisResult();
+            m_naHistory.clear();m_naHistoryProfile=nullptr;
+            m_partialHistoryEvidence.reset();
+        }
+        m_partialHistoryFamily=partial?family:QString();
         m_structuredFamily=family;
-        ExpertContext context;
-        context.family=partial?(family==QStringLiteral("MEMS 1.9 80/7D")?QStringLiteral("1.9"):QString()):
-            family==QStringLiteral("MEMS 2J")?QStringLiteral("2J"):QStringLiteral("3");
+        ExpertContext context=partial?m_context:ExpertContext();
+        if(partial&&family==QStringLiteral("MEMS 1.9 80/7D"))context.family=QStringLiteral("1.9");
+        else if(!partial)context.family=family==QStringLiteral("MEMS 2J")?QStringLiteral("2J"):QStringLiteral("3");
         setContext(context);
     }
+    if(partial)checkPartialHistoryIdentity(ordinary);
     const QVariantMap times=values.value(QStringLiteral("_received_at")).toMap();
     m_structuredValues=values;m_structuredReport=report;
     m_structuredTimestamp=MemsStructuredSample::latestReceived(values);
@@ -862,6 +932,10 @@ QString IaMemsService::structuredAnswer(const QString &question) const
         // explicitly requested fields or historical series already assembled.
         if(!named&&!history)return heading+QStringLiteral("\n")+m_structuredReport;
         lines.insert(1,m_structuredReport);
+    }
+    if(history&&!m_partialHistoryFamily.isEmpty()){
+        if(!m_history.isEmpty())lines<<historyAnswer(false);
+        lines<<retainedNaHistory();
     }
     if(lines.size()==1)lines<<I18n::text(29000);
     if(intent==Intent::Dwell||intent==Intent::Lambda||intent==Intent::Idle)lines<<I18n::text(29054);
@@ -1110,7 +1184,7 @@ QString IaMemsService::groundingFor(const QString &question)
         return documentaryKnowledge.isEmpty()?I18n::text(29000):documentaryKnowledge;
     }
     const qint64 age=m_history.isEmpty()?-1:QDateTime::currentMSecsSinceEpoch()-m_history.constLast().timestampMs;
-    const bool fresh=m_connected&&!m_injectionActive&&age>=0&&age<=3000;
+    const bool fresh=m_connected&&!m_injectionActive&&m_structuredFamily.isEmpty()&&age>=0&&age<=3000;
     // Do not let the general metric classifier replace an explicit history
     // request with one current reading.
     if(IaMemsNa::historyRequested(question))return historyAnswer();
@@ -1243,7 +1317,7 @@ QString IaMemsService::currentValuesAnswer() const
     };
     QStringList lines;
     const qint64 age=QDateTime::currentMSecsSinceEpoch()-m_history.constLast().timestampMs;
-    lines << IaResponseLogic::availabilityPrefix(m_connected&&!m_injectionActive&&age>=0&&age<=3000,
+    lines << IaResponseLogic::availabilityPrefix(m_connected&&!m_injectionActive&&m_structuredFamily.isEmpty()&&age>=0&&age<=3000,
         QDateTime::fromMSecsSinceEpoch(m_history.constLast().timestampMs).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss")))+QStringLiteral(" :")
           << QStringLiteral("• Régime : %1 tr/min").arg(value(QStringLiteral("rpm"), 0))
           << QStringLiteral("• Température liquide : %1 °C").arg(value(QStringLiteral("coolant_c"), 0))
@@ -1265,20 +1339,26 @@ QString IaMemsService::ordinaryHistoryRoute(const QString &question) const
 {
     // An explicit history request with received samples must not be sent
     // through documentary search or model rewriting first.
-    if(m_history.isEmpty()||!IaMemsNa::historyRequested(question)||
+    if((m_history.isEmpty()&&m_structuredHistory.isEmpty()&&m_naHistory.isEmpty())||!IaMemsNa::historyRequested(question)||
        IaMemsNa::otherRoute(question)||IaMemsConversationRouting::isDocumentationQuestion(question))return QString();
     const auto requested=IaMemsNa::requestedProfile(question);
     if(requested&&m_context.firmware.compare(QString::fromLatin1(requested->firmware),Qt::CaseInsensitive)!=0)
         return QString();
-    if(!IaMemsConversationRouting::liveGenerationCompatible(question,{m_context.family.toUpper()}))
+    if(!IaMemsConversationRouting::liveGenerationCompatible(question,{m_context.family.toUpper()})&&
+       (m_partialHistoryFamily.isEmpty()||
+        !IaMemsConversationRouting::structuredGenerationCompatible(question,m_partialHistoryFamily)))
         return QString();
     return historyAnswer();
 }
 
-QString IaMemsService::historyAnswer() const
+QString IaMemsService::historyAnswer(bool includePartial) const
 {
-    if (m_history.isEmpty())
-        return QStringLiteral("Je n'ai pas encore assez d'historique pour décrire une évolution.");
+    if (m_history.isEmpty()){
+        QStringList retained;
+        if(includePartial){retained<<retainedPartialHistory();retained<<retainedNaHistory();}
+        return retained.isEmpty()?QStringLiteral("Je n'ai pas encore assez d'historique pour décrire une évolution."):
+            retained.join(QLatin1Char('\n'));
+    }
 
     const ExpertAnalysisResult analysis = m_engine.analyze();
     const qint64 elapsedMs = m_history.constLast().timestampMs - m_history.constFirst().timestampMs;
@@ -1318,6 +1398,7 @@ QString IaMemsService::historyAnswer() const
                       number(stats.slopePerSecond, metric.decimals));
     }
     lines<<IaMemsNa::supplementaryHistory(m_history,true);
+    if(includePartial){lines<<retainedPartialHistory();lines<<retainedNaHistory();}
     return lines.join(QLatin1Char('\n'));
 }
 

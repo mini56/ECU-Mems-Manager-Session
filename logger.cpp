@@ -134,7 +134,7 @@ bool Logger::openStructuredSegment(const QString &family)
 bool Logger::logStructuredData(const QVariantMap &values,const QString &family)
 {
     if(!m_recording)return true;
-    const qint64 received=MemsStructuredSample::latestReceived(values);
+    const qint64 received=qMax(MemsStructuredSample::latestReceived(values),MemsStructuredSample::latestPacketReceived(values));
     if(received<=0)return true; // No received data: do not invent a log row.
     if(!m_logFile.isOpen()||m_structuredFamily!=family){
         m_logFileStream.flush();m_logFile.close();m_forceUnique=true;
@@ -147,6 +147,10 @@ bool Logger::logStructuredData(const QVariantMap &values,const QString &family)
     // A partial 80/7D pair, by contrast, has one shared receipt time.
     const auto now=family.endsWith(QStringLiteral("_PARTIAL"))
         ?QDateTime::fromMSecsSinceEpoch(received):QDateTime::currentDateTime();
+    // The existing analysis reader skips '#' records. Store the complete
+    // receipt separately from the fixed display schema, including any
+    // fields outside the legacy columns and packets without decoded words.
+    m_logFileStream<<"# RECEIVED_JSON="<<QString::fromUtf8(MemsStructuredSample::receivedEvidenceJson(values))<<"\n";
     m_logFileStream<<now.toOffsetFromUtc(now.offsetFromUtc()).toString(Qt::ISODateWithMs);
     for(const auto &key:keys)m_logFileStream<<","<<values.value(key).toString();
     for(const auto &key:keys)m_logFileStream<<","<<times.value(key).toString();

@@ -2093,6 +2093,21 @@ int runUiShellSmokeTest(QApplication &app)
                 QStringLiteral("missing sample is not a DLL receipt"));
         require(numeric(absent.injectionTime,0,QStringLiteral(" µs"))==I18n::text(29048),
                 QStringLiteral("missing sample unavailable"));
+        // A shorter reply on the same known NA ECU must not erase the
+        // two complete observations or make them current.
+        SessionEvidence partialNa=na;
+        const std::uint8_t shortNa80[]={1},shortNa7d[]={6,0,0,0,0,64};
+        require(partialNa.observeRawPair(shortNa80,1,shortNa7d,6,QDateTime::currentMSecsSinceEpoch()-100),
+                QStringLiteral("NA partial transition fixture"));
+        const QString rosco=MemsPartial::name(false);
+        service->setStructuredDiagnostic(rosco,MemsPartial::values(partialNa),QString(),&partialNa);
+        require(ask(QStringLiteral("historique")).contains(QStringLiteral("rpm : min 900")),
+                QStringLiteral("NA complete history survives partial sample"));
+        service->clearPartialDiagnostic(true,&na);
+        service->setNaDiagnostic(na,d,panel.naDiagnosticReport());
+        const auto restoredNa=ask(QStringLiteral("historique"));
+        require(restoredNa.contains(I18n::text(29083).arg(3))&&restoredNa.contains(QStringLiteral("dtc2_raw : min 64")),
+                QStringLiteral("NA histories survive return to complete sample"));
         service->setConnected(false);service->clearNaDiagnostic();
         const QString reference=ask(QStringLiteral("AANMP002 DTC 4"));
         require(reference.contains(I18n::text(29001))&&reference.contains(I18n::text(29074)),
@@ -2122,8 +2137,9 @@ int runUiShellSmokeTest(QApplication &app)
                     QStringLiteral("1 ")+I18n::text(2973901)))&&
                 !anonymousCorrection.contains(QStringLiteral("8 µs")),
                 QStringLiteral("anonymous complete injection historical value"));
+        qint64 partialReceipt=receipt-100;
         raw.frame80[0]=1;raw.frame7d[0]=6;
-        require(ordinary.observeRawPair(raw.frame80,1,raw.frame7d,6,QDateTime::currentMSecsSinceEpoch()),
+        require(ordinary.observeRawPair(raw.frame80,1,raw.frame7d,6,++partialReceipt),
                 QStringLiteral("partial DTC fixture"));
         service->setStructuredDiagnostic(kline,MemsPartial::values(ordinary),QString());
         service->setOrdinaryDtcEvidence(ordinary,nullptr,kline);
@@ -2135,7 +2151,7 @@ int runUiShellSmokeTest(QApplication &app)
         ordinary.tx({0xd0});ordinary.rx({0xd0,0x90,0,9,0});ordinary.finish();
         ordinary.tx({0xd1});ordinary.rx({0xd1,'K','B','H','B','G','0','0','9',0x90,0,9,0});ordinary.finish();
         raw.frame7d[5]=4;
-        require(ordinary.observeRawPair(raw.frame80,1,raw.frame7d,6,QDateTime::currentMSecsSinceEpoch()),
+        require(ordinary.observeRawPair(raw.frame80,1,raw.frame7d,6,++partialReceipt),
                 QStringLiteral("qualified partial DTC fixture"));
         service->setStructuredDiagnostic(kline,MemsPartial::values(ordinary),QString());
         service->setOrdinaryDtcEvidence(ordinary,nullptr,kline);
@@ -2147,27 +2163,27 @@ int runUiShellSmokeTest(QApplication &app)
                 !absentCorrection.contains(QStringLiteral("0 µs")),
                 QStringLiteral("both correction bytes absent"));
         raw.frame7d[0]=12;raw.frame7d[11]=129;
-        require(ordinary.observeRawPair(raw.frame80,1,raw.frame7d,12,QDateTime::currentMSecsSinceEpoch()),
+        require(ordinary.observeRawPair(raw.frame80,1,raw.frame7d,12,++partialReceipt),
                 QStringLiteral("partial injection correction only"));
         service->setStructuredDiagnostic(kline,MemsPartial::values(ordinary),QString());
         service->setOrdinaryDtcEvidence(ordinary,nullptr,kline);
         require(ask(correctionQuestion).contains(I18n::text(6846).arg(I18n::text(29048),QStringLiteral("8 µs"))),
                 QStringLiteral("long correction survives missing short correction"));
         raw.frame7d[0]=13;raw.frame7d[12]=103;
-        require(ordinary.observeRawPair(raw.frame80,1,raw.frame7d,13,QDateTime::currentMSecsSinceEpoch()),
+        require(ordinary.observeRawPair(raw.frame80,1,raw.frame7d,13,++partialReceipt),
                 QStringLiteral("partial both injection corrections"));
         service->setStructuredDiagnostic(kline,MemsPartial::values(ordinary),QString());
         service->setOrdinaryDtcEvidence(ordinary,nullptr,kline);
         require(ask(correctionQuestion).contains(I18n::text(6846).arg(QStringLiteral("3 %"),QStringLiteral("8 µs"))),
                 QStringLiteral("qualified partial corrections"));
         raw.frame7d[0]=6;raw.frame7d[5]=0;
-        require(ordinary.observeRawPair(raw.frame80,1,raw.frame7d,6,QDateTime::currentMSecsSinceEpoch()),
+        require(ordinary.observeRawPair(raw.frame80,1,raw.frame7d,6,++partialReceipt),
                 QStringLiteral("received zero DTC fixture"));
         service->setStructuredDiagnostic(kline,MemsPartial::values(ordinary),QString());
         service->setOrdinaryDtcEvidence(ordinary,nullptr,kline);
         require(ask(QStringLiteral("DTC 2")).contains(I18n::text(29063).arg(0)),
                 QStringLiteral("received DTC zero retained"));
-        service->clearPartialDiagnostic();
+        service->clearPartialDiagnostic(true,&ordinary);
         ExpertContext ordinaryContext;
         ordinaryContext.family=QStringLiteral("1.9");
         service->setContext(ordinaryContext);
@@ -2179,6 +2195,15 @@ int runUiShellSmokeTest(QApplication &app)
         const QString historicalOrdinary=ask(QStringLiteral("historique MEMS 1.9"));
         require(historicalOrdinary.contains(QStringLiteral("short_term_trim_pct : min 3")),
                 QStringLiteral("ordinary history bypasses documentary search"));
+        require(historicalOrdinary.contains(QStringLiteral("dtc2_raw : min 0")),
+                QStringLiteral("partial history survives complete sample"));
+        service->setStructuredDiagnostic(kline,MemsPartial::values(ordinary),QString(),&ordinary);
+        const auto afterShort=ask(QStringLiteral("historique MEMS 1.9"));
+        require(afterShort.contains(QStringLiteral("short_term_trim_pct : min 3")),
+                QStringLiteral("complete history survives next partial sample"));
+        service->clearPartialDiagnostic(true,&ordinary);
+        require(ask(QStringLiteral("historique MEMS 1.9")).contains(QStringLiteral("dtc2_raw : min 0")),
+                QStringLiteral("partial history survives repeated complete transition"));
         service->setConnected(false);
         QObject::disconnect(connection);
         service->clearConversation();

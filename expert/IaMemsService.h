@@ -28,10 +28,10 @@ public:
     void addInjectionObservation(double finalMs,double baseMs,double transientMs,quint8 counter);
     void setInjectionReadMode(bool active){m_injectionActive=active;}
     void setNaDiagnostic(const Mems16Na::SessionEvidence &na,const mems_data &data,const QString &report);
-    void clearNaDiagnostic();
+    void clearNaDiagnostic(bool retainHistory=false);
     void setOrdinaryDiagnosticReport(const QString &report);
     void setOrdinaryDtcEvidence(const Mems16Na::SessionEvidence &evidence,const mems_data *complete,const QString &family);
-    void clearPartialDiagnostic();
+    void clearPartialDiagnostic(bool retainHistory=false,const Mems16Na::SessionEvidence *next=nullptr);
     void setStructuredDiagnostic(const QString &family,const QVariantMap &values,const QString &report,
                                  const Mems16Na::SessionEvidence *ordinary=nullptr);
     void ask(const QString &question);
@@ -63,7 +63,10 @@ private:
     QString injectionAnswer(const QString &question) const;
     QString softwareAnswer(const QString &question) const;
     QString currentValuesAnswer() const;
-    QString historyAnswer() const;
+    QString historyAnswer(bool includePartial=true) const;
+    QStringList retainedPartialHistory() const;
+    QStringList retainedNaHistory() const;
+    void checkPartialHistoryIdentity(const Mems16Na::SessionEvidence *evidence);
     QString ordinaryHistoryRoute(const QString &question) const;
     QString analysisAnswer();
     QString knowledgeAnswer(const QString &question) const;
@@ -88,6 +91,10 @@ private:
     qint64 m_ordinaryDtcAt=0;
     bool m_ordinaryDtcComplete=false;
     QList<ExpertObservation> m_naHistory;
+    const Mems16Na::Profile *m_naHistoryProfile=nullptr;
+    std::array<std::uint8_t,4> m_naHistoryIdentity{};
+    QString m_partialHistoryFamily;
+    Mems16Na::SessionEvidence m_partialHistoryEvidence;
     QList<ExpertObservation> m_injectionHistory;
     bool m_injectionActive=false;
     QString m_structuredFamily;

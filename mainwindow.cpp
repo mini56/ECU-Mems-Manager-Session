@@ -1716,7 +1716,7 @@ void MainWindow::onDataReady()
   }
   if(!data)return; // no complete sample for this session yet
   restorePartialLamps(this);
-  IaMemsService::instance()->clearPartialDiagnostic();
+  IaMemsService::instance()->clearPartialDiagnostic(true,&naEvidence);
   m_ui->m_idleBypassPosBar_2->resetFormat();
   updateGaugeTestAvailability(this,true,&naEvidence,data);
   const bool naIdentified=naEvidence.identifiedProfile()!=nullptr;
