@@ -23,7 +23,9 @@ int main(){
     s.setExtended80(a);s.setExtended7d(states);m=Mems220::decode(s);
     assert(m.dn.calculated==1&&m.ac.calculated==1&&m.ignition80.calculated==0&&m.ignition7d.calculated==1&&m.fanRequest.calculated==1);
     a[27]=1;states[32]=7;s.setExtended80(a);s.setExtended7d(states);m=Mems220::decode(s);
-    assert(m.ignition80.calculated==1&&m.ignition7d.calculated==1&&m.fanRequest.availability==Availability::Unverified);
+    assert(m.ignition80.availability==Availability::Unverified&&m.ignition80.raw==1);
+    assert(m.ignition7d.availability==Availability::Unverified&&m.ignition7d.raw==64);
+    assert(m.fanRequest.availability==Availability::Unverified&&m.fanRequest.raw==7);
     a[11]=0;a[12]=1;states[1]=0;states[32]=0;s.setExtended80(a);s.setExtended7d(states);m=Mems220::decode(s);
     assert(m.dn.calculated==0&&m.ac.calculated==0&&m.ignition7d.calculated==0&&m.fanRequest.calculated==0);
     auto wrong=fixture(0x99);assert(!Mems220::decode(wrong).profile);
@@ -186,12 +188,15 @@ int main(){
     assert(neutral.availability==Availability::Available&&neutral.minHalfDegrees==0&&neutral.maxHalfDegrees==0);
     // 7D/20 exists only when received. A legitimate zero is not missing.
     y[32]=8;assert(live.observeRawPair(x.data(),x.size(),y.data(),y.size()));
-    assert(Mems220::decode(live).fanRequest.availability==Availability::Available&&Mems220::decode(live).fanRequest.calculated==1);
+    assert(Mems220::decode(live).fanRequest.availability==Availability::Unverified&&Mems220::decode(live).fanRequest.raw==8);
     auto shorter=y;shorter.pop_back();shorter[0]=static_cast<std::uint8_t>(shorter.size());
     assert(live.observeRawPair(x.data(),x.size(),shorter.data(),shorter.size()));
     assert(Mems220::decode(live).fanRequest.availability==Availability::Missing);
+    assert(Mems220::decode(live).pair); // 32 bytes are a valid complete ordinary sample
+    assert(!Mems19FieldFacts::fanRequestDocumented("TBP7F015"));
+    assert(Mems19FieldFacts::fanRequestDocumented("KLH4V010"));
     y[32]=0;assert(live.observeRawPair(x.data(),x.size(),y.data(),y.size()));
-    assert(Mems220::decode(live).fanRequest.availability==Availability::Available&&Mems220::decode(live).fanRequest.calculated==0);
+    assert(Mems220::decode(live).fanRequest.availability==Availability::Unverified&&Mems220::decode(live).fanRequest.raw==0);
     assert(!Mems217::ordinaryLoopKnown(live,256));
     assert(Mems16Na::ordinaryClosedLoop(256).availability==Availability::Missing);
     y[11]=129;y[12]=103;

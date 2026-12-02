@@ -631,6 +631,23 @@ int main(int argc,char **argv) {
         }
         CHECK(lines.contains(I18n::text(6883).arg(0.0,0,'f',2).trimmed()));
         CHECK(report->toPlainText().contains(I18n::text(29001)));
+        for(unsigned i=1;i<=4;++i){
+            bool found=false;for(int row=0;row<tbl->rowCount();++row)
+                if(tbl->item(row,0)->text()==I18n::text(29032).arg(i))found=true;
+            CHECK(found);
+        }
+        // A stored fault exclusively in DTC5 must change the global result.
+        auto extendedOnly=evidence("KBHBG009",0x90,0,9,0,0,false);
+        extendedOnly.setOrdinary19Transport(true);
+        sample.dtc1=0;sample.dtc5=2;sample.engine_rpm=0;sample.uk3=1;sample.idle_error=1250;
+        p.updateData(&sample,&extendedOnly);
+        bool aggregate=false,iac=false;
+        for(int row=0;row<tbl->rowCount();++row){
+            if(tbl->item(row,0)->text()==I18n::text(6813))
+                aggregate=tbl->item(row,2)->text()==I18n::text(6815)&&tbl->item(row,1)->text().contains(QStringLiteral("DTC5="));
+            if(tbl->item(row,0)->text()==I18n::text(6861))iac=tbl->item(row,2)->text()==I18n::text(6849);
+        }
+        CHECK(aggregate&&iac);
     }
     // Anonymous ordinary frames: raw evidence wins over the historical DLL fallback.
     SessionEvidence anonymous;

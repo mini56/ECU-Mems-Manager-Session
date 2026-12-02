@@ -21,6 +21,18 @@ inline bool pnAcPolarityKnown(const char *firmware){
     return firmware&&(std::strcmp(firmware,"KLH4V010")==0||
         std::strcmp(firmware,"KBHBG009")==0||std::strcmp(firmware,"KBHBV002")==0);
 }
+// Documentary meaning of 7D/20, not a condition for retaining the byte.
+// These ROMs have a 0x21-byte response and descriptor 50 08 1B 00.
+// TBP7F015 has a 0x20-byte response, without that descriptor.
+inline bool fanRequestDocumented(const char *firmware){
+    if(!firmware)return false;
+    static const char *const verified[]={"KLH4V010","KBHBG009","KBHBV001","KBHBV002",
+        "KLH3G015","TAH7G018","TFHSV006","SELFG007","REGI1224","KFHBG009",
+        "FTST0152","KFACG001","KIH6G010","KJH6G008","KLQ4G007","KRHBG015",
+        "KTHBG010","KUHHG000","REGI0872","REGI1417","TAHHG019","TBH7G016"};
+    for(const auto *name:verified)if(std::strcmp(name,firmware)==0)return true;
+    return false;
+}
 inline bool constantFF(const char *firmware,unsigned command,unsigned offset){
     if(!firmware||offset>=32)return false;
     constexpr std::uint32_t common7d=bit(3)|bit(7)|bit(8)|bit(16);

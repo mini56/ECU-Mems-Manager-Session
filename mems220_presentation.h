@@ -25,6 +25,11 @@ inline QString idleError(const Measurements &m){return Mems16Na::numeric(m.idleE
 inline QString reference(const Measurements &m,unsigned index=0){return Mems16Na::numeric(index<4?m.references[index]:Mems16Na::missing(),2,QStringLiteral(" ")+I18n::text(2972003));}
 inline QString count(const Measurements &m){return Mems16Na::numeric(m.learnCount,0);}
 inline QString inputState(const Mems16Na::Value &v){return v.availability==Mems16Na::Availability::Available?I18n::text(v.calculated?2972305:2972306):Mems16Na::statusText(v);}
+inline QString ignitionOffState(const Mems16Na::Value &v){return Mems16Na::state(v,29038,29039);}
+inline QString ignitionOnState(const Mems16Na::Value &v){return Mems16Na::state(v,7019,7020);}
+inline QString fanTitle(const Mems16Na::SessionEvidence &s){
+    return Mems19FieldFacts::fanRequestDocumented(s.firmwareName().c_str())?I18n::text(2972304):QStringLiteral("7D/20");
+}
 inline bool pnAcKnown(const Mems16Na::SessionEvidence &s){
     return Mems19FieldFacts::pnAcPolarityKnown(s.firmwareName().c_str());
 }

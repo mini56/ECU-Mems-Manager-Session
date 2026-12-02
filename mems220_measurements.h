@@ -23,6 +23,24 @@ inline void qualifyCommonFields(Mems16Na::Value &hot,Mems16Na::Value &learn,
     // not a reason to reject independent reference words in other variants.
     for(auto &v:refs)if(has(v))v=available(v.raw,v.raw/256.0);
 }
+// 80/1B is the normalized inverted ignition mask (contact OFF);
+// 7D/01 is the direct source mask (contact ON). Each is independent
+// when its companion is absent; contradictory pairs retain both bytes.
+inline void qualifyIgnition(Mems16Na::Value &off,Mems16Na::Value &on,unsigned sourceMask=0){
+    using namespace Mems16Na;
+    if(off.availability!=Availability::Missing)
+        off=off.raw<=1?available(off.raw,off.raw!=0):unverified(off.raw);
+    if(on.availability!=Availability::Missing){
+        const unsigned r=on.raw;
+        const bool valid=sourceMask?(r==0||r==sourceMask):
+            r<=255u&&(r&(r-1u))==0u;
+        on=valid?available(r,r!=0):unverified(r);
+    }
+    if(off.availability==Availability::Available&&on.availability==Availability::Available&&
+       bool(off.calculated)==bool(on.calculated)){
+        off=unverified(off.raw);on=unverified(on.raw);
+    }
+}
 struct Measurements {
     bool profile=false, pair=false;
     Mems16Na::Value hotPosition=Mems16Na::missing(), learnVoltage=Mems16Na::missing(),
@@ -72,7 +90,7 @@ inline Measurements decode(const Mems16Na::SessionEvidence &s,const mems_data *c
     if(m.idleCorrection.availability!=Availability::Missing)
         m.idleCorrection=ordinaryIdleSigned(m.idleCorrection.raw);
     // Preserve each word even for a shorter/unknown ordinary frame.
-    m.pair=Mems217::present(a,27)&&Mems217::present(b,32);
+    m.pair=Mems217::present(a,27)&&Mems217::present(b,31);
     auto has=[](const Value &v){return v.availability!=Availability::Missing;};
     Value (&refs)[4]=m.references;
     refs[0]=m.throttleReference;refs[1]=raw(b,25,true);refs[2]=raw(b,27,true);refs[3]=raw(b,29,true);
@@ -83,16 +101,24 @@ inline Measurements decode(const Mems16Na::SessionEvidence &s,const mems_data *c
     }
     // The actual 1.9 protocol establishes the ordinary layout. Older
     // transports retain their historical/variant-specific decoders.
-    if(m.profile){
+    const auto *naProfile=s.identifiedProfile();
+    if(m.profile||naProfile){
         qualifyCommonFields(m.hotPosition,m.learnVoltage,m.idleError,m.learnCount,refs);
         // 80/0B and 7D/01 are masked bits; their masks vary by ROM.
         auto bit=[](unsigned n){return n<=255u&&(n&(n-1u))==0u;};
-        const unsigned dn=m.dn.raw,ac=m.ac.raw,i80=m.ignition80.raw,i7=m.ignition7d.raw,fan=m.fanRequest.raw;
-        if(has(m.dn)&&bit(dn))m.dn=available(dn,dn!=0);
+        const unsigned dn=m.dn.raw,ac=m.ac.raw,fan=m.fanRequest.raw;
+        if(has(m.dn)&&bit(dn)){
+            if(m.profile)m.dn=available(dn,dn!=0);
+            else if(naProfile->pnSourceMask&&(dn==0||dn==naProfile->pnSourceMask))
+                m.dn=available(dn,dn==0);
+        }
         if(has(m.ac)&&ac<=1)m.ac=available(ac,ac==0);
-        if(has(m.ignition80)&&i80<=1)m.ignition80=available(i80,i80!=0);
-        if(has(m.ignition7d)&&bit(i7))m.ignition7d=available(i7,i7!=0);
-        if(has(m.fanRequest)&&(fan==0||fan==8))m.fanRequest=available(fan,fan!=0);
+        qualifyIgnition(m.ignition80,m.ignition7d,m.profile?0:naProfile->ignitionSourceMask);
+        // Keep unknown extension bytes available as raw, regardless of length
+        // or D1. Only a documented source gives them a fan-request meaning.
+        if(m.profile&&has(m.fanRequest)&&(fan==0||fan==8)&&
+           Mems19FieldFacts::fanRequestDocumented(s.firmwareName().c_str()))
+            m.fanRequest=available(fan,fan!=0);
     }
     m.throttleReference=refs[0];
     return m;

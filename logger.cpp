@@ -72,7 +72,7 @@ bool Logger::openNaSegment(const Mems16Na::SessionEvidence &na)
 {
   const auto *profile=na.identifiedProfile();
   if(!QDir().mkpath(m_logDir))return false;
-  const bool ordinary=!profile;
+  const bool ordinary=Mems217::ordinary19(na)||!profile;
   const QString firmware=QString::fromLatin1(na.firmwareName().data(),int(na.firmwareName().size()));
   const QString identity=na.hasIdentity()?QString::fromStdString(Mems16Na::LogV2::hex(na.identity().data(),na.identity().size())):QString();
   const QDateTime now=QDateTime::currentDateTime();
@@ -94,7 +94,7 @@ bool Logger::openNaSegment(const Mems16Na::SessionEvidence &na)
   if(ordinary){
     m_logFileStream<<"# FIRMWARE_HEX="<<firmware.toLatin1().toHex().toUpper()<<"\n";
     // Additive metadata, not a change to the historical CSV columns.
-    if(m_mems->ecuFamily()==MemsEcuFamily::Mems19)m_logFileStream<<"# FAMILY=MEMS19\n";
+    if(Mems217::ordinary19(na)||m_mems->ecuFamily()==MemsEcuFamily::Mems19)m_logFileStream<<"# FAMILY=MEMS19\n";
   }
   m_logFileStream<<"# STARTED="<<now.toOffsetFromUtc(now.offsetFromUtc()).toString(Qt::ISODateWithMs)<<"\n"
     <<QString::fromStdString(Mems16Na::LogV2::header(ordinary))<<endl;
@@ -170,7 +170,7 @@ bool Logger::openSegment(const Mems16Na::SessionEvidence &na)
   m_naFirmware.clear();m_naIdentity.clear();m_structuredFamily.clear();
   const auto family=m_mems->ecuFamily();
   m_ordinarySchema=false;
-  if(na.identifiedProfile()||family==MemsEcuFamily::Rosco13_16||family==MemsEcuFamily::Mems19)return openNaSegment(na);
+  if(Mems217::ordinary19(na)||na.identifiedProfile()||family==MemsEcuFamily::Rosco13_16||family==MemsEcuFamily::Mems19)return openNaSegment(na);
   static const char header[] = "#time,"
                           "80x01-02_engine-rpm,"
                           "80x03_coolant_temp,"
@@ -334,7 +334,7 @@ bool Logger::logData(const mems_data *data,const Mems16Na::SessionEvidence &na)
   if(!data)return true;
   const auto *profile=na.identifiedProfile();
   const auto family=m_mems->ecuFamily();
-  const bool ordinary=!profile&&(family==MemsEcuFamily::Rosco13_16||family==MemsEcuFamily::Mems19);
+  const bool ordinary=Mems217::ordinary19(na)||(!profile&&(family==MemsEcuFamily::Rosco13_16||family==MemsEcuFamily::Mems19));
   const bool enriched=profile||ordinary;
   const QString firmware=enriched?QString::fromLatin1(na.firmwareName().data(),int(na.firmwareName().size())):QString();
   const QString identity=enriched&&na.hasIdentity()?QString::fromStdString(Mems16Na::LogV2::hex(na.identity().data(),na.identity().size())):QString();
@@ -408,7 +408,8 @@ void Logger::writeLegacyRow(const mems_data *data,const QString &timestamp,const
       data->dtc4<< "," <<
       data->ignition_advance2<< "," <<
       data->idle_speed_offset<< "," <<
-      LegacyHotIdle::corrected(LegacyHotIdle::raw(data->idle_error2,data->uk10),data->idle_hot)<< "," <<
+      (Mems217::ordinary19(evidence)?LegacyHotIdle::raw(data->idle_error2,data->uk10)-32768:
+          LegacyHotIdle::corrected(LegacyHotIdle::raw(data->idle_error2,data->uk10),data->idle_hot))<< "," <<
       LegacyHotIdle::raw(data->idle_error2,data->uk10)<< "," <<
       data->dtc5<< "," <<
       data->uk11<< "," <<

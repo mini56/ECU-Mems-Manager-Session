@@ -9,8 +9,11 @@ namespace Mems16Na {
 // implemented in the later 1.9 decoder rather than in the NA catalogue.
 // Fields with different meanings (DN/P-N, ignition polarity) remain raw.
 inline Measurements qualifyReceivedMeasurements(const SessionEvidence &s,Measurements m) {
-    m=qualifyMeasurements(s.identifiedProfile(),m);
-    if(s.identifiedProfile())return m;
+    // A negotiated 1.9 transport takes precedence over a coincidentally
+    // matching catalogue identity. A genuine NA session keeps its scales.
+    const bool ordinary=Mems220::profile19(s);
+    m=qualifyMeasurements(ordinary?nullptr:s.identifiedProfile(),m);
+    if(!ordinary&&s.identifiedProfile())return m;
     auto has=[](const Value &v){return v.availability!=Availability::Missing;};
     if(has(m.injectionTime)&&Mems217::injectionConversionProfile(s))
         m.injectionTime=available(m.injectionTime.raw,Mems217::injectionUs(m.injectionTime.raw));
@@ -46,7 +49,11 @@ inline Measurements qualifyReceivedMeasurements(const SessionEvidence &s,Measure
 }
 inline Measurements receivedMeasurements(const SessionEvidence &s,const mems_data *d) {
     auto m=s.measurements();
-    if(!d||s.partialPair())return qualifyReceivedMeasurements(s,m);
+    if(!d||s.partialPair()){
+        m=qualifyReceivedMeasurements(s,m);
+        if(Mems220::profile19(s)||s.identifiedProfile())m.ignitionOff=Mems220::decode(s).ignition80;
+        return m;
+    }
     auto raw=[](Value &v,unsigned r){if(v.availability==Availability::Missing)v=unverified(r);};
     raw(m.ambient,d->ambient_temp);raw(m.fuel,d->fuel_temp);
     raw(m.pn,d->uk1);raw(m.ac,d->park_neutral_switch);
@@ -64,7 +71,9 @@ inline Measurements receivedMeasurements(const SessionEvidence &s,const mems_dat
     if(m.idleSigned.availability==Availability::Missing)m.idleSigned=ordinaryIdleSigned(d->idle_speed_offset);
     if(m.lambdaMv.availability==Availability::Missing)m.lambdaMv=ordinaryLambdaMv(d->lambda_voltage);
     raw(m.lambdaFault,d->lambda_sensor_status);raw(m.closedLoop,d->closed_loop);
-    return qualifyReceivedMeasurements(s,m);
+    m=qualifyReceivedMeasurements(s,m);
+    if(Mems220::profile19(s)||s.identifiedProfile())m.ignitionOff=Mems220::decode(s,d).ignition80;
+    return m;
 }
 inline DtcResult receivedDtc(const SessionEvidence &s,Group g,const mems_data *d) {
     const auto result=s.dtc(g);
@@ -96,7 +105,7 @@ struct FaultAlertHistory {
             if(d.availability==Availability::Missing||d.availability==Availability::NotUsed)continue;
             unsigned mask=0,bits=d.faultBits;
             // Documented mapping per bit, even if another bit is unverified.
-            if(s.identifiedProfile())mask=definition(s.identifiedProfile(),g).faultMask;
+            if(s.readingProfile().documented)mask=definition(s.readingProfile().documented,g).faultMask;
             else{
                 for(unsigned bit=1;bit<=128;bit<<=1)
                     if(s.receivedDtcByte(g,static_cast<std::uint8_t>(bit)).faultBits&bit)mask|=bit;

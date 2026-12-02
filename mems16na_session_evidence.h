@@ -192,7 +192,7 @@ public:
     const std::array<std::uint8_t,4>& identity() const { return identity_; }
     bool hasIdentity() const { return haveIdentity_; }
     const Profile* identifiedProfile() const { return profile_; }
-    ReadingProfile readingProfile() const { return {profile_}; }
+    ReadingProfile readingProfile() const { return {ordinary19Transport_?nullptr:profile_}; }
     const std::string& firmwareName() const {return firmware_;}
     void setExtended7d(const std::vector<std::uint8_t>& b) {extended7d_=b;}
     void setExtended80(const std::vector<std::uint8_t>& b) {extended80_=b;}
@@ -219,12 +219,14 @@ public:
     // ordinary diagnostic screen, not silently discard its positive bits.
     DtcResult dtc(Group g) const {
         const auto group=static_cast<unsigned>(g);
-        if(profile_||group<2||group>6)return decodeDtc(profile_,g,frame80(),frame7d());
+        const auto *p=readingProfile().documented;
+        if(p||group<2||group>6)return decodeDtc(p,g,frame80(),frame7d());
         return fromExtendedDtc(extendedDtc(int(group)));
     }
     DtcResult receivedDtcByte(Group g,std::uint8_t raw) const {
         const auto group=static_cast<unsigned>(g);
-        if(profile_||group<2||group>6)return decodeDtcByte(profile_,g,raw);
+        const auto *p=readingProfile().documented;
+        if(p||group<2||group>6)return decodeDtcByte(p,g,raw);
         return fromExtendedDtc(MemsExtendedDtc::decodeByte(firmware_.c_str(),int(group),raw));
     }
 private:

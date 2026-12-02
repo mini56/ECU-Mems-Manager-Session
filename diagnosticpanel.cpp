@@ -254,7 +254,7 @@ void DiagnosticPanel::addCheck(const QString &name, const QString &value,
 
 void DiagnosticPanel::rebuild(const mems_data &d)
 {
-    if(m_naEvidence.identifiedProfile()) { rebuildNa(d); return; }
+    if(m_naEvidence.readingProfile().documented) { rebuildNa(d); return; }
     restoreNaChecksStyle();
     m_checks->setRowCount(0);
     int issues = 0;
@@ -266,17 +266,32 @@ void DiagnosticPanel::rebuild(const mems_data &d)
     const unsigned fault2=dtc2.faults;
     const auto dtc0=Mems16Na::receivedDtc(m_naEvidence,Mems16Na::Group::Dtc0,&d);
     const auto dtc1=Mems16Na::receivedDtc(m_naEvidence,Mems16Na::Group::Dtc1,&d);
-    const bool hasDtc = (dtc0.faultBits || dtc1.faultBits || fault2);
+    const MemsExtendedDtc::Result extendedDtc[]={m_naEvidence.extendedDtc(3,d.dtc3),
+        m_naEvidence.extendedDtc(4,d.dtc4),m_naEvidence.extendedDtc(5,d.dtc5)};
+    bool hasDtc = (dtc0.faultBits || dtc1.faultBits || fault2);
+    bool extendedIncomplete=false;
+    for(const auto &v:extendedDtc){
+        hasDtc=hasDtc||v.faults;
+        extendedIncomplete=extendedIncomplete||v.status==MemsExtendedDtc::Status::Missing||
+            v.status==MemsExtendedDtc::Status::Unverified;
+    }
     const bool incompleteDtc2=dtc2.status==MemsExtendedDtc::Status::Missing||dtc2.status==MemsExtendedDtc::Status::Unverified;
-    const bool incompleteDtc=incompleteDtc2||dtc0.availability==Mems16Na::Availability::Missing||
+    const bool incompleteDtc=extendedIncomplete||incompleteDtc2||
+        dtc0.availability==Mems16Na::Availability::Unverified||dtc1.availability==Mems16Na::Availability::Unverified||
+        dtc0.availability==Mems16Na::Availability::Missing||
         dtc1.availability==Mems16Na::Availability::Missing||dtc0.unknownBits||dtc1.unknownBits;
     incomplete=incompleteDtc;
     // Count confirmed faults here, once, not again in their sensor checks.
     const auto countBits=[](unsigned n){int count=0;for(;n;n&=n-1)++count;return count;};
     issues+=countBits(dtc0.faultBits)+countBits(dtc1.faultBits)+countBits(fault2);
     if(dtc2.indicators)++warnings;
-    addCheck(I18n::text(6813) /* EN: ECU faults */,
-             I18n::text(6814) /* EN: DTC0=%1  DTC1=%2  DTC2=%3 */.arg(hexByte(dtc0.raw), hexByte(dtc1.raw), hexByte(dtc2.raw)),
+    QString allDtc=I18n::text(6814).arg(dtc0.availability==Mems16Na::Availability::Missing?QStringLiteral("--"):hexByte(dtc0.raw),
+        dtc1.availability==Mems16Na::Availability::Missing?QStringLiteral("--"):hexByte(dtc1.raw),
+        dtc2.status==MemsExtendedDtc::Status::Missing?QStringLiteral("--"):hexByte(dtc2.raw));
+    for(int i=0;i<3;++i)
+        allDtc+=QStringLiteral("  DTC%1=%2").arg(i+3).arg(extendedDtc[i].status==MemsExtendedDtc::Status::Missing?
+            QStringLiteral("--"):hexByte(extendedDtc[i].raw));
+    addCheck(I18n::text(6813) /* EN: ECU faults */,allDtc,
              hasDtc ? I18n::text(6815) /* EN: anomaly */ : incompleteDtc?I18n::text(29002):I18n::text(6816) /* EN: OK */,
              hasDtc ? I18n::text(6817) /* EN: Read the relevant bits before clearing anything. */
                     : incompleteDtc?I18n::text(29002):I18n::text(6818) /* EN: No active fault bit in 0x7D/0x80 frames. */);
@@ -287,7 +302,7 @@ void DiagnosticPanel::rebuild(const mems_data &d)
         addCheck(QStringLiteral("DTC %1").arg(group),Mems16Na::rawDtc(v),
             v.faultBits?I18n::text(29051):
             v.availability==Mems16Na::Availability::Missing||v.availability==Mems16Na::Availability::Unverified||v.unknownBits?I18n::text(6849):I18n::text(6816),
-            Mems16Na::dtcText(m_naEvidence.identifiedProfile(),static_cast<Mems16Na::Group>(group),v));
+            Mems16Na::dtcText(m_naEvidence.readingProfile().documented,static_cast<Mems16Na::Group>(group),v));
     }
     // Observe the same historical bit for every ordinary-frame ECU, without
     // presenting its circuit assignment as proven on unqualified firmware.
@@ -306,7 +321,7 @@ void DiagnosticPanel::rebuild(const mems_data &d)
         MemsExtendedDtc::diagnosticDtc2Text(&m_naEvidence,d.dtc2));
     for(int group=3;group<=5;++group){
         const unsigned legacy=group==3?d.dtc3:group==4?d.dtc4:d.dtc5;
-        const auto r=m_naEvidence.extendedDtc(group,int(legacy));
+        const auto &r=extendedDtc[group-3];
         if(r.status==MemsExtendedDtc::Status::Missing||r.status==MemsExtendedDtc::Status::Unverified)incomplete=true;
         addCheck(QStringLiteral("DTC %1").arg(group),MemsExtendedDtc::raw(&m_naEvidence,group,legacy),
             r.faults?I18n::text(29051):
@@ -445,14 +460,20 @@ void DiagnosticPanel::rebuild(const mems_data &d)
         add(29026,extended.learnVoltage,Mems220::voltage(extended),29054);
         add(29025,extended.hotPosition,Mems16Na::steps(extended.hotPosition),29054);
         add(29024,extended.idleCorrection,Mems16Na::numeric(extended.idleCorrection,0,QStringLiteral(" RPM")),29054);
-        add(2972001,extended.throttleReference,Mems220::reference(extended),2972004);
+        for(unsigned i=0;i<4;++i){
+            const auto &ref=extended.references[i];
+            addCheck(I18n::text(29032).arg(i+1),Mems220::reference(extended,i),
+                I18n::text(ref.availability==Availability::Available?6841:6849),I18n::text(2972004));
+        }
         add(29033,extended.learnCount,Mems220::count(extended),29054);
         const bool fresh=m_coolantConnected&&m_coolantFresh.isValid()&&m_coolantFresh.elapsed()<=3000;
         const int inputHelp=Mems220::pnAcKnown(m_naEvidence)?2972316:2972307;
         add(Mems220::pnTitle(m_naEvidence),extended.dn,Mems220::pnState(m_naEvidence,extended.dn),inputHelp,fresh);
         add(Mems220::acTitle(m_naEvidence),extended.ac,Mems220::acState(m_naEvidence,extended.ac),inputHelp,fresh);
-        add(2972303,extended.ignition7d,Mems220::inputState(extended.ignition7d),2972307,fresh);
-        add(2972304,extended.fanRequest,Mems220::inputState(extended.fanRequest),2972318,fresh);
+        add(29028,extended.ignition80,Mems220::ignitionOffState(extended.ignition80),2972307,fresh);
+        add(2972303,extended.ignition7d,Mems220::ignitionOnState(extended.ignition7d),2972307,fresh);
+        addCheck(Mems220::fanTitle(m_naEvidence),fresh?Mems220::inputState(extended.fanRequest):QStringLiteral("--"),
+            I18n::text(fresh&&extended.fanRequest.availability==Availability::Available?6841:6849),I18n::text(2972318));
         if(Mems217::ordinary19(m_naEvidence)){
             const auto decoded=Mems16Na::receivedMeasurements(m_naEvidence,&d);
             addCheck(I18n::text(29024)+QStringLiteral(" (80/0F)"),Mems220::idleAmplitudeText(decoded.idleAmplitude),
@@ -471,12 +492,12 @@ void DiagnosticPanel::rebuild(const mems_data &d)
     if (!hotIdleErrorOk) ++warnings;
     }
 
-    const bool iacSuspicious = (d.iac_position == 0 && d.idle_error >= 50 && d.idle_switch == 0 && d.uk3 != 0);
+    const bool iacEvaluable=d.engine_rpm>0&&d.idle_switch==0&&d.uk3!=0;
+    const bool iacSuspicious = iacEvaluable&&d.iac_position==0&&d.idle_error>=50;
     addCheck(I18n::text(6861) /* EN: IAC idle command */,
              I18n::text(6862) /* EN: position=%1  error=%2 */.arg(d.iac_position).arg(d.idle_error),
-             iacSuspicious ? I18n::text(6863) /* EN: anomaly */ : I18n::text(6864) /* EN: OK */,
-             iacSuspicious ? I18n::text(6865) /* EN: IAC at its limit with idle error: check stepper motor, stop, air leaks and mechanical adjustment. */
-                           : I18n::text(6866) /* EN: No critical IAC/error combination detected. */);
+             !iacEvaluable?I18n::text(6849):iacSuspicious?I18n::text(6863):I18n::text(6864),
+             !iacEvaluable?I18n::text(29054):iacSuspicious?I18n::text(6865):I18n::text(6866));
     if (iacSuspicious) ++issues;
 
     addPassiveChecks();
@@ -540,7 +561,7 @@ QString DiagnosticPanel::buildReport() const
         return report.join(QLatin1Char('\n'));
     }
 
-    if(m_naEvidence.identifiedProfile())return buildNaReport();
+    if(m_naEvidence.readingProfile().documented)return buildNaReport();
     const mems_data &d = m_last;
     QStringList lines;
     lines<<I18n::text(6879).trimmed()
@@ -654,7 +675,7 @@ void DiagnosticPanel::rebuildStructured()
                 addCheck(QStringLiteral("DTC %1").arg(group),Mems16Na::rawDtc(v),
                     v.faultBits?I18n::text(29051):
                     v.availability==Mems16Na::Availability::Missing||v.availability==Mems16Na::Availability::Unverified||v.unknownBits?I18n::text(6849):I18n::text(6816),
-                    Mems16Na::dtcText(m_naEvidence.identifiedProfile(),g,v));
+                    Mems16Na::dtcText(m_naEvidence.readingProfile().documented,g,v));
             }
         }
         for(const auto &fault:faults)
@@ -723,7 +744,7 @@ void DiagnosticPanel::restoreNaChecksStyle()
 void DiagnosticPanel::rebuildNa(const mems_data &d)
 {
     using namespace Mems16Na;
-    const auto *p=m_naEvidence.identifiedProfile();
+    const auto *p=m_naEvidence.readingProfile().documented;
     if(!p)return;
     if(!m_naStyleActive) {
         m_naOriginalChecksStyle=m_checks->styleSheet();
@@ -814,6 +835,14 @@ void DiagnosticPanel::rebuildNa(const mems_data &d)
         I18n::text(29043)+QStringLiteral(" ")+I18n::text(29054));
     add(I18n::text(29025),steps(m.idleHot),info,I18n::text(29054));
     add(I18n::text(29030),steps(m.idleBase),info,I18n::text(29054));
+    for(unsigned i=0;i<4;++i)
+        add(I18n::text(29032).arg(i+1),numeric(m.throttleReference[i],2,QStringLiteral(" TPS")),
+            m.throttleReference[i].availability==Availability::Available?info:notEvaluated,I18n::text(29041));
+    const auto input=Mems220::decode(m_naEvidence,&d);
+    add(I18n::text(29028),Mems220::ignitionOffState(input.ignition80),
+        input.ignition80.availability==Availability::Available?info:notEvaluated,I18n::text(2972307));
+    add(I18n::text(2972303),Mems220::ignitionOnState(input.ignition7d),
+        input.ignition7d.availability==Availability::Available?info:notEvaluated,I18n::text(2972307));
     add(I18n::text(29046),numeric(m.ambient,0,QStringLiteral(" °C")),info,I18n::text(29054));
     add(I18n::text(29047),numeric(m.fuel,0,QStringLiteral(" °C")),info,I18n::text(29054));
     const double coilTime=static_cast<double>(d.coil_time)*0.002;

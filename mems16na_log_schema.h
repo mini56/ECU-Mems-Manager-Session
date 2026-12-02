@@ -35,6 +35,13 @@ inline void value(std::vector<Field>& out,const std::string& stem,const std::str
     out.push_back({"na_"+unitKey+"_value",v.availability==Availability::Available?number(v.calculated):""});
     out.push_back({"na_"+stem+"_availability",availability(v.availability)});
 }
+// Additive fields: preserve the historical raw columns and their order.
+inline Value adjustmentValue(const Mems219::IgnitionAdjustmentRange &r,int bound=0){
+    if(r.availability==Availability::Missing)return missing();
+    if(r.availability!=Availability::Available)return unverified(r.raw);
+    if(bound==0&&r.minHalfDegrees!=r.maxHalfDegrees)return unverified(r.raw);
+    return available(r.raw,(bound>0?r.maxHalfDegrees:r.minHalfDegrees)*0.5);
+}
 inline std::vector<Field> fields(const SessionEvidence& s,const std::string& timestamp,const mems_data *complete=nullptr,bool legacyChannels=false) {
     const auto a=s.frame80();
     const auto b=s.frame7d();
@@ -150,6 +157,13 @@ inline std::vector<Field> fields(const SessionEvidence& s,const std::string& tim
         const unsigned hot=has(a,16)?a.bytes[16]:complete?complete->idle_hot:0;
         out.push_back({"7dx14-15_raw",errorReceived?number(error):""});
         out.push_back({"7dx14-15_idle_error_hot_corrected",errorReceived&&Mems217::ordinary19(s)?number(error-32768):errorReceived&&hotReceived?number(LegacyHotIdle::corrected(error,hot)):""});
+        const auto input=Mems220::decode(s,complete);
+        const auto adjustment=Mems219::ordinaryIgnitionAdjustment(s,complete);
+        value(out,"ignition_on","ignition_on",input.ignition7d);
+        value(out,"fan_request","fan_request",input.fanRequest);
+        value(out,"ignition_adjustment","ignition_adjustment_deg",adjustmentValue(adjustment));
+        value(out,"ignition_adjustment_min","ignition_adjustment_min_deg",adjustmentValue(adjustment,-1));
+        value(out,"ignition_adjustment_max","ignition_adjustment_max_deg",adjustmentValue(adjustment,1));
     }
     return out;
 }

@@ -320,8 +320,8 @@ void SummaryTab::updateData(mems_data *data,const Mems16Na::SessionEvidence *na)
 {
   if (!data) return;
   if(!na||!MemsExtendedDtc::short13(na->firmwareName().c_str()))clear13Analogue();
-  if(!na||na->identifiedProfile()||!Mems220::hasReceivedFields(*na,data))clear220Presentation();
-  if (!na || !na->identifiedProfile())clearNaPresentation();
+  if(!na||na->readingProfile().documented||!Mems220::hasReceivedFields(*na,data))clear220Presentation();
+  if (!na || !na->readingProfile().documented)clearNaPresentation();
   if (m_showing2J)
   {
     for (int globalRow=0; globalRow<m_rowCount; ++globalRow)
@@ -372,7 +372,7 @@ void SummaryTab::updateData(mems_data *data,const Mems16Na::SessionEvidence *na)
 
   setValue(m_rowThrottlePot,
            QString::number(data->throttle_pot),
-           QString::number(Mems219::throttleVoltage(data->throttle_pot,na&&na->identifiedProfile()), 'f', 2) + " V");
+           QString::number(Mems219::throttleVoltage(data->throttle_pot,na&&na->readingProfile().documented), 'f', 2) + " V");
 
   setValue(m_rowIdleSwitch,
            QString::number(data->idle_switch),
@@ -537,19 +537,19 @@ void SummaryTab::updateData(mems_data *data,const Mems16Na::SessionEvidence *na)
 
   setValue(m_rowDtc0,
            QString::number(data->dtc0),
-           Mems16Na::dtcText(na?na->identifiedProfile():nullptr,Mems16Na::Group::Dtc0,
+           Mems16Na::dtcText(na?na->readingProfile().documented:nullptr,Mems16Na::Group::Dtc0,
                na?Mems16Na::receivedDtc(*na,Mems16Na::Group::Dtc0,data):Mems16Na::decodeDtcByte(nullptr,Mems16Na::Group::Dtc0,data->dtc0)));
   setValue(m_rowDtc1,
            QString::number(data->dtc1),
-           Mems16Na::dtcText(na?na->identifiedProfile():nullptr,Mems16Na::Group::Dtc1,
+           Mems16Na::dtcText(na?na->readingProfile().documented:nullptr,Mems16Na::Group::Dtc1,
                na?Mems16Na::receivedDtc(*na,Mems16Na::Group::Dtc1,data):Mems16Na::decodeDtcByte(nullptr,Mems16Na::Group::Dtc1,data->dtc1)));
-  if(na && na->identifiedProfile())applyNaPresentation(*na,false,data);
+  if(na && na->readingProfile().documented)applyNaPresentation(*na,false,data);
   else {
     const QString raw=MemsExtendedDtc::diagnosticDtc2Raw(na,data->dtc2);
     // A complete received DTC remains available without the optional trace.
     setValue(m_rowDtc2,raw,MemsExtendedDtc::diagnosticDtc2Text(na,data->dtc2));
   }
-  if(na&&!na->identifiedProfile()&&Mems220::hasReceivedFields(*na,data))apply220Presentation(*na,data);
+  if(na&&!na->readingProfile().documented&&Mems220::hasReceivedFields(*na,data))apply220Presentation(*na,data);
   // Retain reference descriptions independently of numeric decoding.
   bool titlesChanged=false;
   for(int i=0;i<m_rowCount;++i){
@@ -560,6 +560,16 @@ void SummaryTab::updateData(mems_data *data,const Mems16Na::SessionEvidence *na)
     if(label->text()!=title){label->setText(title);titlesChanged=true;}
     const QString help=label->data(Qt::UserRole+31).toString();
     if(!help.isEmpty())setTooltip(i,help);
+  }
+  // Also cover complete DLL samples for which no supplementary trace exists.
+  if(na&&Mems217::ordinary19(*na)){
+    const int rows[]={m_rowUk1,m_rowParkNeutralSwitch,m_rowFanRequest};
+    const QString titles[]={I18n::text(Mems220::pnTitle(*na)),I18n::text(Mems220::acTitle(*na)),Mems220::fanTitle(*na)};
+    for(unsigned i=0;i<3;++i){
+      const int row=rows[i];auto *t=row/m_rowsPerTable==0?m_table0:row/m_rowsPerTable==1?m_table1:m_table2;
+      if(t->item(row%m_rowsPerTable,0)->text()!=titles[i]){t->item(row%m_rowsPerTable,0)->setText(titles[i]);titlesChanged=true;}
+      setTooltip(row,I18n::text(i==2?2972318:Mems220::pnAcKnown(*na)?2972316:2972307));
+    }
   }
   if(titlesChanged)for(QTableWidget *table:{m_table0,m_table1,m_table2})sizeSummaryTable(table);
 }
@@ -616,6 +626,10 @@ void SummaryTab::updatePartialOrdinaryRows(const QVariantMap &rows,bool partial)
     const QStringList pair=rows.value(QString::fromLatin1(field.key)).toStringList();
     if(pair.size()>=2){
       if(pair.size()>=3&&!pair[2].isEmpty())setTooltip(field.row,pair[2]);
+      if((field.row==m_rowFanRequest||field.row==m_rowUk1||field.row==m_rowParkNeutralSwitch)&&pair.size()>=4){
+        auto *t=field.row/m_rowsPerTable==0?m_table0:field.row/m_rowsPerTable==1?m_table1:m_table2;
+        t->item(field.row%m_rowsPerTable,0)->setText(pair[3]);
+      }
       // For a full DLL sample keep fallback fields when the separate trace
       // is absent. Otherwise the received frame is authoritative.
       if(partial||pair[0]!=QStringLiteral("--"))
@@ -786,8 +800,8 @@ void SummaryTab::apply220Presentation(const Mems16Na::SessionEvidence &s,const m
   const int inputHelp=Mems220::pnAcKnown(s)?2972316:2972307;
   field(m_rowUk1,Mems220::pnTitle(s),m.dn,Mems220::pnState(s,m.dn),inputHelp);
   field(m_rowParkNeutralSwitch,Mems220::acTitle(s),m.ac,Mems220::acState(s,m.ac),inputHelp);
-  field(m_rowUk5,2972303,m.ignition80,Mems220::inputState(m.ignition80),2972307);
-  field(m_rowIgnitionSwitch,2972303,m.ignition7d,Mems220::inputState(m.ignition7d),2972307);
+  field(m_rowUk5,29028,m.ignition80,Mems220::ignitionOffState(m.ignition80),2972307);
+  field(m_rowIgnitionSwitch,2972303,m.ignition7d,Mems220::ignitionOnState(m.ignition7d),2972307);
   field(m_rowIdleHot,29025,m.hotPosition,steps(m.hotPosition),29054);
   field(m_rowUk2,29026,m.learnVoltage,Mems220::voltage(m),29054);
   field(m_rowIdleSpeedOffset,29024,m.idleCorrection,numeric(m.idleCorrection,0,QStringLiteral(" RPM")),29054);
@@ -882,7 +896,7 @@ void SummaryTab::showNaDocumentation(bool retainPresentation)
 void SummaryTab::applyNaPresentation(const Mems16Na::SessionEvidence &na,bool documentationOnly,const mems_data *received)
 {
   using namespace Mems16Na;
-  const auto *p=na.identifiedProfile();
+  const auto *p=na.readingProfile().documented;
   if(!p&&!documentationOnly)return;
   auto table=[this](int i){return i/m_rowsPerTable==0?m_table0:i/m_rowsPerTable==1?m_table1:m_table2;};
   auto item=[&](int i,int col){return table(i)->item(i%m_rowsPerTable,col);};

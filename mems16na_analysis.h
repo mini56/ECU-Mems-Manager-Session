@@ -30,19 +30,26 @@ inline const Channel *channels(std::size_t &n) {
         {"tps_ref3","tps_ref3_tps",29032,"TPS"},{"tps_ref4","tps_ref4_tps",29032,"TPS"},
         {"learn_count","learn_count",29033,""},{"throttle_angle","throttle_angle_deg",6627,"°"},
         {"lambda","lambda_mv",29057,"mV"},{"lambda_fault","lambda_fault",29058,""},
-        {"closed_loop","closed_loop",29059,""}
+        {"closed_loop","closed_loop",29059,""},
+        {"ignition_on","ignition_on",2972303,""},
+        {"fan_request","fan_request",2972304,""},
+        {"ignition_adjustment","ignition_adjustment_deg",6643,"°"},
+        {"ignition_adjustment_min","ignition_adjustment_min_deg",6643,"°"},
+        {"ignition_adjustment_max","ignition_adjustment_max_deg",6643,"°"}
     };
     n=sizeof(c)/sizeof(c[0]);return c;
 }
 inline QString channelLabel(const Channel &c) {
     QString t=I18n::text(c.label);
     if(c.label==29032)t=t.arg(QString::fromLatin1(c.stem).right(1));
+    if(QString::fromLatin1(c.stem).endsWith(QStringLiteral("_min")))t+=QStringLiteral(" (min)");
+    if(QString::fromLatin1(c.stem).endsWith(QStringLiteral("_max")))t+=QStringLiteral(" (max)");
     return t;
 }
 inline DtcResult recordedDtc(const SessionEvidence &s,Group group,std::uint8_t raw,const QString &recorded) {
     // Never promote historical unverified specialised NA data to a qualified
     // interpretation. Ordinary extended decoding already has per-bit evidence.
-    if(s.identifiedProfile()&&recorded==QStringLiteral("unverified"))
+    if(s.readingProfile().documented&&recorded==QStringLiteral("unverified"))
         return decodeDtcByte(nullptr,group,raw);
     return s.receivedDtcByte(group,raw);
 }
@@ -61,7 +68,7 @@ inline QString label(const QString &key) {
     for(std::size_t i=0;i<n;++i) {
         const QString prefix=QStringLiteral("na_")+QString::fromLatin1(c[i].stem);
         const QString name=channelLabel(c[i]);
-        if(key==prefix+QStringLiteral("_raw"))return I18n::text(29063).arg(name);
+        if(key==prefix+QStringLiteral("_raw"))return I18n::text(29063).arg(prefix==QStringLiteral("na_fan_request")?QStringLiteral("7D/20"):name);
         if(key==prefix+QStringLiteral("_availability"))return I18n::text(29064).arg(name);
         if(key==QStringLiteral("na_")+QString::fromLatin1(c[i].value)+QStringLiteral("_value")) {
             QString unit=QString::fromUtf8(c[i].unit);
@@ -151,8 +158,9 @@ inline Row rowFromFields(const SessionEvidence &s,const std::vector<LogV2::Field
                     d=recordedDtc(s,dtcGroup(i),r,stored);
                 }
             }
-            const auto detail=!s.identifiedProfile()&&i>=2&&d.availability!=Availability::Missing?
-                MemsExtendedDtc::text(&s,i,d.raw):dtcText(s.identifiedProfile(),dtcGroup(i),d);
+            const auto *reading=s.readingProfile().documented;
+            const auto detail=!reading&&i>=2&&d.availability!=Availability::Missing?
+                MemsExtendedDtc::text(&s,i,d.raw):dtcText(reading,dtcGroup(i),d);
             text=(value.isEmpty()?QString():value+QStringLiteral(" — "))+detail;
         }
         out.texts<<text;
@@ -234,7 +242,18 @@ inline Row rowFromRecordedComplete(const SessionEvidence &s,const QString &times
     load("lambda",rm.lambdaMv);
     load("lambda_fault",rm.lambdaFault);
     load("closed_loop",rm.closedLoop);
-    const auto qm=qualifyReceivedMeasurements(s,rm);
+    auto qm=qualifyReceivedMeasurements(s,rm);
+    // 7D/01 was recorded in the historical schema as a received byte.
+    // Recheck the complementary 80/1B state without reconstructing a packet.
+    QMap<QString,QString> original;
+    for(const auto &f:fields)original.insert(QString::fromStdString(f.name),QString::fromStdString(f.value));
+    const auto wire=[&](const char *key){
+        bool ok=false;const unsigned v=original.value(QString::fromLatin1(key)).toUInt(&ok);
+        return ok&&v<=255?unverified(v):missing();
+    };
+    auto on=wire("7dx01_ignition_switch");
+    if(Mems217::ordinary19(s)||s.identifiedProfile())
+        Mems220::qualifyIgnition(qm.ignitionOff,on,Mems217::ordinary19(s)?0:s.identifiedProfile()->ignitionSourceMask);
     const Value decoded[]={qm.ambient,qm.fuel,qm.pn,qm.ac,qm.idleAmplitude,qm.idleSigned,qm.idleHot,qm.learnVoltage,qm.throttleVoltage,qm.ignitionOff,qm.injectionTime,qm.idleBase,qm.idleError,qm.throttleReference[0],qm.throttleReference[1],qm.throttleReference[2],qm.throttleReference[3],qm.learnCount,qm.throttleAngle,qm.lambdaMv,qm.lambdaFault,qm.closedLoop};
     std::size_t channelCount=0;const auto *channelList=channels(channelCount);
     for(std::size_t i=0;i<channelCount&&i<sizeof(decoded)/sizeof(decoded[0]);++i){
@@ -244,10 +263,54 @@ inline Row rowFromRecordedComplete(const SessionEvidence &s,const QString &times
         for(int j=0;j<int(fields.size());++j)if(QString::fromStdString(fields[std::size_t(j)].name)==ak)index=j;
         if(index<0)continue;
         const auto &v=decoded[i];
-        if(v.availability==Availability::Missing||stored.at(index)!=QString::fromLatin1(LogV2::availability(v.availability)))continue;
+        if(v.availability==Availability::Missing)continue;
+        // A proven ordinary 1.9 wire mapping may be reapplied to older raw
+        // samples; specialized historical NA qualification stays unchanged.
+        if(!Mems217::ordinary19(s)&&stored.at(index)!=QString::fromLatin1(LogV2::availability(v.availability)))continue;
         fields[std::size_t(index)].value=LogV2::availability(v.availability);
         if(v.availability==Availability::Available)for(auto &f:fields)
             if(QString::fromStdString(f.name)==vk)f.value=LogV2::number(v.calculated);
+    }
+    if(legacyChannels){
+        // Recreate additive channels from existing raw receipts, not from
+        // previously rounded physical values. Old files need no new columns.
+        auto update=[&](const char *stem,const char *unit,const Value &v){
+            std::vector<LogV2::Field> decodedFields;
+            LogV2::value(decodedFields,stem,unit,v);
+            for(auto &field:fields)for(const auto &replacement:decodedFields)
+                if(field.name==replacement.name)field.value=replacement.value;
+        };
+        update("ignition_on","ignition_on",on);
+        // A DLL-only sample cannot provide an unrecorded extension byte.
+        // If a later recorder supplied its raw value, decode only that receipt.
+        const auto fanRaw=wire("na_fan_request_raw");
+        auto fan=fanRaw;
+        if(fanRaw.availability!=Availability::Missing&&Mems217::ordinary19(s)&&
+           Mems19FieldFacts::fanRequestDocumented(s.firmwareName().c_str())&&(fanRaw.raw==0||fanRaw.raw==8))
+            fan=available(fanRaw.raw,fanRaw.raw!=0);
+        update("fan_request","fan_request",fan);
+        const auto rawAdjustment=wire("7dx12_ignition_advance2");
+        const auto rawMagnitude=wire("80x15_ignition_advance_offset");
+        Mems219::IgnitionAdjustmentRange adjustment{Availability::Missing,0,0,0};
+        if(rawAdjustment.availability!=Availability::Missing){
+            if(Mems217::ordinary19(s)){
+                const auto magnitude=rawMagnitude.availability==Availability::Missing?
+                    Mems219::IgnitionOffsetMagnitude{Availability::Missing,0,0,0}:
+                    Mems219::ignitionMagnitudeFromRaw19(rawMagnitude.raw);
+                adjustment=Mems219::ignitionAdjustmentFromRaw19(rawAdjustment.raw,magnitude);
+            }else{
+                const int v=int(rawAdjustment.raw)-48;
+                adjustment={Availability::Available,rawAdjustment.raw,v,v};
+            }
+        }
+        update("ignition_adjustment","ignition_adjustment_deg",LogV2::adjustmentValue(adjustment));
+        update("ignition_adjustment_min","ignition_adjustment_min_deg",LogV2::adjustmentValue(adjustment,-1));
+        update("ignition_adjustment_max","ignition_adjustment_max_deg",LogV2::adjustmentValue(adjustment,1));
+        if(Mems217::ordinary19(s)){
+            bool ok=false;const unsigned error=original.value(QStringLiteral("7dx14-15_raw")).toUInt(&ok);
+            if(ok&&error<=65535)for(auto &f:fields)
+                if(f.name=="7dx14-15_idle_error_hot_corrected")f.value=LogV2::number(int(error)-32768);
+        }
     }
     // Preserve an interpretation already established and recorded from the
     // complete sample, rechecking it against the current decoder. Older
@@ -264,7 +327,7 @@ inline Row rowFromRecordedComplete(const SessionEvidence &s,const QString &times
         const QString recorded=stored.at(availabilityIndex);
         if(recorded!=QStringLiteral("available")&&recorded!=QStringLiteral("not_used")&&recorded!=QStringLiteral("unverified"))continue;
         const auto d=recordedDtc(s,dtcGroup(group),static_cast<std::uint8_t>(v),recorded);
-        if(QString::fromLatin1(LogV2::availability(d.availability))!=recorded)continue;
+        if(!Mems217::ordinary19(s)&&QString::fromLatin1(LogV2::availability(d.availability))!=recorded)continue;
         for(auto &field:fields){
             const auto key=QString::fromStdString(field.name);
             if(key==stem+QStringLiteral("_availability"))field.value=LogV2::availability(d.availability);

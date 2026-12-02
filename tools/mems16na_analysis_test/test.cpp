@@ -147,6 +147,9 @@ int main(int argc,char **argv) {
     const auto ordinary19=identity(QStringLiteral("KBHBG009"),QStringLiteral("90000901"));
     complete.dtc2=4;complete.dtc3=5;complete.dtc4=0;complete.dtc5=6;
     complete.long_term_fuel_trim=129;complete.uk2=143;complete.idle_hot=32;
+    complete.ignition_advance2=48;complete.ignition_advance_offset=0;
+    complete.uk5=0;complete.ignition_switch=64;
+    complete.idle_set_point=0;complete.idle_speed_offset=64;
     complete.idle_error2=0x7f;complete.uk10=0xff;complete.uk1C=7;
     complete.uk11=complete.uk13=complete.uk15=complete.uk1A=42;
     complete.uk12=complete.uk14=complete.uk16=complete.uk1B=128;
@@ -170,6 +173,25 @@ int main(int argc,char **argv) {
     CHECK(replay19.numbers.at(col19("na_injection_time_us_value"))==8);
     CHECK(replay19.numbers.at(col19("na_idle_error_rpm_value"))==-1);
     CHECK(replay19.numbers.at(col19("na_tps_ref4_tps_value"))==42.5);
+    for(const char *key:{"na_ignition_adjustment_deg_value","na_ignition_adjustment_min_deg_value","na_ignition_adjustment_max_deg_value",
+                        "na_ignition_on_value","na_ignition_off_value","na_idle_amplitude_rpm_value","7dx14-15_idle_error_hot_corrected"})
+        CHECK(replay19.numbers.at(col19(key))==live19.numbers.at(col19(key)));
+    CHECK(replay19.numbers.at(col19("na_ignition_adjustment_deg_value"))==0);
+    CHECK(replay19.numbers.at(col19("na_ignition_on_value"))==1);
+    CHECK(replay19.numbers.at(col19("na_idle_amplitude_rpm_value"))==1600);
+    CHECK(replay19.numbers.at(col19("7dx14-15_idle_error_hot_corrected"))==-1);
+    CHECK(qIsNaN(replay19.numbers.at(col19("na_fan_request_raw"))));
+    // Older files may not have the additive columns. Rebuild them from
+    // the original raw fields; do not use the historical incorrect error.
+    auto old19=stored19;
+    for(int i=0;i<genericKeys.size();++i)
+        if(genericKeys[i].startsWith(QStringLiteral("na_ignition_adjustment"))||genericKeys[i].startsWith(QStringLiteral("na_ignition_on"))||
+           genericKeys[i].startsWith(QStringLiteral("na_fan_request")))old19[i].clear();
+    old19[col19("7dx14-15_idle_error_hot_corrected")]=QStringLiteral("999");
+    const auto oldReplay=rowFromRecordedComplete(ordinary19,stamp,old19,true);
+    CHECK(oldReplay.numbers.at(col19("na_ignition_adjustment_deg_value"))==0);
+    CHECK(oldReplay.numbers.at(col19("7dx14-15_idle_error_hot_corrected"))==-1);
+    CHECK(qIsNaN(oldReplay.numbers.at(col19("na_fan_request_raw"))));
     complete.uk1B=0;
     CHECK(row(ordinary19,stamp,&complete,true).numbers.at(col19("na_tps_ref4_tps_value"))==42.0);
     SessionEvidence live19Anonymous;live19Anonymous.setOrdinary19Transport(true);

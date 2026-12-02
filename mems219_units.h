@@ -16,16 +16,20 @@ struct IgnitionOffsetMagnitude {
     Mems16Na::Availability availability;
     unsigned raw, minHalfDegrees, maxHalfDegrees;
 };
+inline IgnitionOffsetMagnitude ignitionMagnitudeFromRaw19(unsigned raw){
+    using Mems16Na::Availability;
+    if(raw>102)return {Availability::Unverified,raw,0,0};
+    const unsigned low=(raw*256u+203u)/204u;
+    const unsigned high=((raw+1u)*256u+203u)/204u-1u;
+    return {Availability::Available,raw,low,high>128u?128u:high};
+}
 inline IgnitionOffsetMagnitude ignitionOffsetMagnitude(const Mems16Na::SessionEvidence &s,const mems_data *complete=nullptr){
     using Mems16Na::Availability;
     const auto a=Mems217::frame80(s);
     const bool present=Mems217::present(a,0x15);
     if(!present&&(!complete||s.partialPair()))return {Availability::Missing,0,0,0};
     const unsigned raw=present?a.bytes[0x15]:complete->ignition_advance_offset;
-    if(!Mems217::ordinary19(s)||raw>102)return {Availability::Unverified,raw,0,0};
-    const unsigned low=(raw*256u+203u)/204u;
-    const unsigned high=((raw+1u)*256u+203u)/204u-1u;
-    return {Availability::Available,raw,low,high>128u?128u:high};
+    return Mems217::ordinary19(s)?ignitionMagnitudeFromRaw19(raw):IgnitionOffsetMagnitude{Availability::Unverified,raw,0,0};
 }
 // A received constant is only classified as unused with ROM evidence.
 // Unknown variants and contradictory nonzero receipts remain available as raw.
@@ -61,17 +65,10 @@ struct IgnitionAdjustmentRange {
 inline unsigned ignitionAdjustmentWire19(unsigned ram){
     return unsigned(-int(ram*191u/256u)-113)&255u;
 }
-inline IgnitionAdjustmentRange ordinaryIgnitionAdjustment(const Mems16Na::SessionEvidence &s,const mems_data *complete=nullptr){
+// Shared inversion for live data, CSV recording and replay from raw fields.
+inline IgnitionAdjustmentRange ignitionAdjustmentFromRaw19(unsigned raw,const IgnitionOffsetMagnitude &magnitude){
     using Mems16Na::Availability;
-    const auto b=Mems217::frame7d(s);
-    const bool present=Mems217::present(b,18);
-    if(!present&&(!complete||s.partialPair()))return {Availability::Missing,0,0,0};
-    const unsigned raw=present?b.bytes[18]:complete->ignition_advance2;
-    if(!Mems217::ordinary19(s)){
-        const int n=int(raw)-48;
-        return {Availability::Available,raw,n,n};
-    }
-    const auto magnitude=ignitionOffsetMagnitude(s,complete);
+    if(raw>255)return {Availability::Missing,0,0,0};
     int low=129,high=-129;
     for(unsigned ram=0;ram<=255;++ram){
         if(ignitionAdjustmentWire19(ram)!=raw)continue;
@@ -84,6 +81,18 @@ inline IgnitionAdjustmentRange ordinaryIgnitionAdjustment(const Mems16Na::Sessio
     }
     if(low>high)return {Availability::Unverified,raw,0,0};
     return {Availability::Available,raw,low,high};
+}
+inline IgnitionAdjustmentRange ordinaryIgnitionAdjustment(const Mems16Na::SessionEvidence &s,const mems_data *complete=nullptr){
+    using Mems16Na::Availability;
+    const auto b=Mems217::frame7d(s);
+    const bool present=Mems217::present(b,18);
+    if(!present&&(!complete||s.partialPair()))return {Availability::Missing,0,0,0};
+    const unsigned raw=present?b.bytes[18]:complete->ignition_advance2;
+    if(!Mems217::ordinary19(s)){
+        const int n=int(raw)-48;
+        return {Availability::Available,raw,n,n};
+    }
+    return ignitionAdjustmentFromRaw19(raw,ignitionOffsetMagnitude(s,complete));
 }
 inline double legacyThrottleDeg(unsigned raw){return raw*0.6;}
 inline double ordinaryThrottleDeg(const Mems16Na::SessionEvidence &s,unsigned raw){

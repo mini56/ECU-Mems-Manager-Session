@@ -254,7 +254,7 @@ void AnalysisTab::prepareNaLive(const Mems16Na::SessionEvidence &na)
 {
     m_time.clear();m_columns.clear();m_columnNames.clear();
     m_originalTimeTexts.clear();m_originalColumnTexts.clear();
-    const bool ordinary=!na.identifiedProfile();
+    const bool ordinary=Mems217::ordinary19(na)||!na.identifiedProfile();
     m_rawColumnNames=Mems16Na::Analysis::keys(ordinary);
     for(const QString &s:m_rawColumnNames)m_columnNames<<friendlyColumnName(s);
     m_columns.resize(m_columnNames.size());
@@ -274,7 +274,7 @@ void AnalysisTab::appendDiagnosticData(const mems_data *data,const Mems16Na::Ses
     if(m_liveSource!=DiagnosticLiveSource||!data)return;
     if(na) {
         checkOrdinaryLiveIdentity(na);
-        const bool ordinary=!na->identifiedProfile();
+        const bool ordinary=Mems217::ordinary19(*na)||!na->identifiedProfile();
         const QString schema=ordinary?QStringLiteral("complete-ordinary"):QStringLiteral("complete-na");
         const QString id=QString::fromLatin1(na->firmwareName().data(),int(na->firmwareName().size()))+QStringLiteral(" / ")+
             (na->hasIdentity()?QString::fromStdString(Mems16Na::LogV2::hex(na->identity().data(),na->identity().size())):QString());
@@ -324,6 +324,10 @@ void AnalysisTab::appendStructuredDiagnosticData(const QVariantMap &values,const
         {"map_kpa",29124,"kPa"},{"battery_v",29126,"V"},{"throttle_deg",29125,"°"},
         {"lambda_mv",29152,"mV"},{"idle_steps",29130,""},{"coil1_us",29153,"µs"},
         {"ignition_advance_deg",6621,"°"},{"ignition_adjustment_deg",6643,"°"},
+        {"ignition_adjustment_raw",2971909,""},{"fan_request_raw",0,""},
+        {"ignition_on",2972303,""},{"fan_request",2972304,""},
+        {"idle_amplitude_rpm",29056,"RPM"},{"idle_signed_rpm",29024,"RPM"},{"idle_error_rpm",29031,"RPM"},
+        {"tps_ref1",0,"TPS"},{"tps_ref2",0,"TPS"},{"tps_ref3",0,"TPS"},{"tps_ref4",0,"TPS"},
         {"coolant_raw",29006,""},
         {"intake_raw",29007,""},
         {"throttle_pot_raw",29027,""},

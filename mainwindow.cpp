@@ -1319,23 +1319,23 @@ static void applyOrdinaryCalculatedRows(QGridLayout *first,QGridLayout *second,
   };
   // DTC0/1 use the known common bit interpretation even without a D1 name.
   const auto dtc0=receivedDtc(s,Group::Dtc0,data),dtc1=receivedDtc(s,Group::Dtc1,data);
-  if(dtc0.availability!=Availability::Missing)field(second,"m_80_0D",dtcText(s.identifiedProfile(),Group::Dtc0,dtc0));
-  if(dtc1.availability!=Availability::Missing)field(second,"m_80_0E",dtcText(s.identifiedProfile(),Group::Dtc1,dtc1));
+  const auto *reading=s.readingProfile().documented;
+  if(dtc0.availability!=Availability::Missing)field(second,"m_80_0D",dtcText(reading,Group::Dtc0,dtc0));
+  if(dtc1.availability!=Availability::Missing)field(second,"m_80_0E",dtcText(reading,Group::Dtc1,dtc1));
   const char *dtcNames[]={"m_7D_05","m_7D_0E","m_7D_11","m_7D_16","m_7D_10"};
   for(int g=2;g<=6;++g){
     const auto d=receivedDtc(s,static_cast<Group>(g),data);
     if(d.availability==Availability::Missing)continue;
-    const QString value=s.identifiedProfile()?dtcText(s.identifiedProfile(),static_cast<Group>(g),d):
+    const QString value=reading?dtcText(reading,static_cast<Group>(g),d):
         g==2?MemsExtendedDtc::diagnosticDtc2Text(&s,d.raw):MemsExtendedDtc::text(&s,g,d.raw);
     field(first,dtcNames[g-2],receivedResult(QString::number(d.raw),value));
   }
-  if(!s.identifiedProfile()){
+  if(!reading){
     numericField(second,"m_80_10",m.hotPosition,steps(m.hotPosition));
     numericField(second,"m_80_11",m.learnVoltage,Mems220::voltage(m));
     numericField(second,"m_80_0B",m.dn,Mems220::pnState(s,m.dn));
     numericField(second,"m_80_0C",m.ac,Mems220::acState(s,m.ac));
-    numericField(second,"m_80_1B",m.ignition80,Mems220::inputState(m.ignition80));
-    numericField(first,"m_7D_01",m.ignition7d,Mems220::inputState(m.ignition7d));
+
     numericField(first,"m_7D_13",m.idleCorrection,numeric(m.idleCorrection,0,QStringLiteral(" RPM")));
     numericField(first,"m_7D_15",m.idleError,Mems220::idleError(m));
     numericField(first,"m_7D_1F",m.learnCount,Mems220::count(m));
@@ -1358,6 +1358,15 @@ static void applyOrdinaryCalculatedRows(QGridLayout *first,QGridLayout *second,
     }
   };
   if(Mems217::ordinary19(s)){
+    // The offline documentation titles must not overwrite live input meaning.
+    for(int row=1;row<second->rowCount();++row){
+      auto *ri=second->itemAtPosition(row,2),*ni=second->itemAtPosition(row,1);
+      auto *raw=ri?qobject_cast<QLabel*>(ri->widget()):nullptr;
+      auto *name=ni?qobject_cast<QLabel*>(ni->widget()):nullptr;
+      if(!raw||!name)continue;
+      if(raw->objectName()==QStringLiteral("m_80_0B"))name->setText(I18n::text(Mems220::pnTitle(s)));
+      if(raw->objectName()==QStringLiteral("m_80_0C"))name->setText(I18n::text(Mems220::acTitle(s)));
+    }
     helpField(second,"m_80_0F",2972314);helpField(first,"m_7D_12",2972315);
     if(Mems220::pnAcKnown(s)){
       helpField(second,"m_80_0B",2972316);helpField(second,"m_80_0C",2972316);
@@ -1368,6 +1377,21 @@ static void applyOrdinaryCalculatedRows(QGridLayout *first,QGridLayout *second,
   const auto adjustment=Mems219::ordinaryIgnitionAdjustment(s,data);
   if(Mems217::ordinary19(s)&&adjustment.availability!=Availability::Missing)
     field(first,"m_7D_12",Mems220::ignitionAdjustmentText(adjustment));
+  if(Mems217::ordinary19(s)||s.identifiedProfile()){
+    if(m.ignition80.availability!=Availability::Missing)
+      field(second,"m_80_1B",Mems220::ignitionOffState(m.ignition80));
+    if(m.ignition7d.availability!=Availability::Missing)
+      field(first,"m_7D_01",Mems220::ignitionOnState(m.ignition7d));
+  }
+  for(int row=1;row<first->rowCount();++row){
+    auto *ri=first->itemAtPosition(row,2),*ni=first->itemAtPosition(row,1);
+    auto *raw=ri?qobject_cast<QLabel*>(ri->widget()):nullptr;
+    auto *name=ni?qobject_cast<QLabel*>(ni->widget()):nullptr;
+    if(raw&&name&&raw->objectName()==QStringLiteral("m_7D_20")){
+      name->setText(Mems220::fanTitle(s));
+      name->setToolTip(I18n::text(2972318));break;
+    }
+  }
   if(Mems217::present(b,32))
     field(first,"m_7D_20",Mems220::inputState(m.fanRequest));
   // 80/13-14 is an unsigned magnitude in RPM, already displayed as such;
@@ -1416,7 +1440,7 @@ static QVariantMap ordinaryReceivedRows(QGridLayout *first,QGridLayout *second,
            id==QStringLiteral("m_80_0B")||id==QStringLiteral("m_80_0C")||id==QStringLiteral("m_7D_20")){
           auto *nameItem=grid->itemAtPosition(row,1);
           auto *name=nameItem?qobject_cast<QLabel*>(nameItem->widget()):nullptr;
-          if(name)pair<<name->toolTip();
+          if(name){pair<<name->toolTip();if(id==QStringLiteral("m_7D_20")||id==QStringLiteral("m_80_0B")||id==QStringLiteral("m_80_0C"))pair<<name->text();}
         }
         rows.insert(id,pair);
       }
@@ -1834,7 +1858,8 @@ void MainWindow::onDataReady()
   IaMemsService::instance()->clearPartialDiagnostic(true,&naEvidence);
   m_ui->m_idleBypassPosBar_2->resetFormat();
   updateGaugeTestAvailability(this,true,&naEvidence,data);
-  const bool naIdentified=naEvidence.identifiedProfile()!=nullptr;
+  // Passive display and diagnostic decoding follow the negotiated family.
+  const bool naIdentified=naEvidence.readingProfile().documented!=nullptr;
   if(!naIdentified||m_ui->raw->property("sessionRawOfflineSnapshot").toBool())restoreNaPages();
   m_ui->raw->setProperty("sessionRawOfflineSnapshot",false);
   // Reset the previous sample, without hiding any result cell.
@@ -2072,7 +2097,7 @@ void MainWindow::onDataReady()
 	}
  m_ui->m_IACMin->setChecked(measurementValid && (data->iac_position)==0);
     // The historical recorded anomaly criterion is not validated for NA.
-	if (!naIdentified && (data->iac_position==0) && (data->idle_error>=50) && (data->idle_switch==0) && (data->uk3!=0))
+	if (!naIdentified && data->engine_rpm>0 && (data->iac_position==0) && (data->idle_error>=50) && (data->idle_switch==0) && (data->uk3!=0))
 	{
 		emit IACMinOnce();
 	}
@@ -2415,8 +2440,8 @@ void MainWindow::onDataReady()
     };
     field(m_ui->label_80x0B,m_ui->m_80_0B,m_ui->r_80_0B,Mems220::pnTitle(naEvidence),m.dn,Mems220::pnState(naEvidence,m.dn),2972307);
     field(m_ui->label_80x0C,m_ui->m_80_0C,m_ui->r_80_0C,Mems220::acTitle(naEvidence),m.ac,Mems220::acState(naEvidence,m.ac),2972307);
-    field(m_ui->label_80x1B,m_ui->m_80_1B,extra(m_ui->m_80_1B,m_ui->HF_table_2),2972303,m.ignition80,Mems220::inputState(m.ignition80),2972307);
-    field(m_ui->label_0x01,m_ui->m_7D_01,m_ui->r_7D_01,2972303,m.ignition7d,Mems220::inputState(m.ignition7d),2972307);
+    field(m_ui->label_80x1B,m_ui->m_80_1B,extra(m_ui->m_80_1B,m_ui->HF_table_2),29028,m.ignition80,Mems220::ignitionOffState(m.ignition80),2972307);
+    field(m_ui->label_0x01,m_ui->m_7D_01,m_ui->r_7D_01,2972303,m.ignition7d,Mems220::ignitionOnState(m.ignition7d),2972307);
     field(m_ui->label_80x10,m_ui->m_80_10,m_ui->r_80_10,29025,m.hotPosition,steps(m.hotPosition),29054);
     field(m_ui->label_80x11,m_ui->m_80_11,extra(m_ui->m_80_11,m_ui->HF_table_2),29026,m.learnVoltage,Mems220::voltage(m),29054);
     field(m_ui->label_0x13,m_ui->m_7D_13,m_ui->r_7D_13,29024,m.idleCorrection,numeric(m.idleCorrection,0,QStringLiteral(" RPM")),29054);
@@ -3674,7 +3699,7 @@ void MainWindow::clearNaIdentityStatus()
 void MainWindow::showNaPages(const Mems16Na::SessionEvidence &na,bool documentationOnly,const mems_data *received)
 {
   using namespace Mems16Na;
-  const Profile *p=na.identifiedProfile();
+  const Profile *p=na.readingProfile().documented;
   if(!p&&!documentationOnly)return;
   const auto m=receivedMeasurements(na,documentationOnly?nullptr:received);
   if(documentationOnly) {

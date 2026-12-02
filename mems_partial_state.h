@@ -27,7 +27,7 @@ inline Lamp lambdaFault(const std::vector<std::uint8_t>& b,bool qualifiedNa){
     return b[9]==1?Lamp::Off:Lamp::On;
 }
 inline bool recordedIacMinimum(const std::vector<std::uint8_t>& a,bool qualifiedNa){
-    return !qualifiedNa&&present(a,25)&&a[18]==0&&
+    return !qualifiedNa&&present(a,25)&&(a[1]!=0||a[2]!=0)&&a[18]==0&&
         (unsigned(a[19])*256u+a[20])>=50&&a[10]==0&&a[25]!=0;
 }
 inline double ignitionDegrees(unsigned raw){return double(raw)*0.5-24.0;}
@@ -44,7 +44,7 @@ inline FaultGroup faultGroup(const Mems16Na::SessionEvidence &s,unsigned group){
     const unsigned off=group<2?13+group:MemsExtendedDtc::offset(int(group));
     if(p.empty()||p[0]!=p.size()||off>=p.size())return {};
     FaultGroup out{true,p[off],0};
-    if(s.identifiedProfile()||group<2){
+    if(s.readingProfile().documented||group<2){
         const auto r=s.dtc(static_cast<Mems16Na::Group>(group));
         out.confirmed=r.faultBits;
     }else if(group>=2){

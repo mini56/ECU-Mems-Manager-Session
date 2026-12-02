@@ -1,6 +1,6 @@
 #pragma once
 #include "mems16na_session_evidence.h"
-#include "mems219_units.h"
+#include "mems16na_received.h"
 #include "mems_partial_state.h"
 #include "memsextendeddtc_presentation.h"
 #include <QVariantMap>
@@ -54,6 +54,18 @@ inline QVariantMap values(const Mems16Na::SessionEvidence &s){
             add("ignition_adjustment_deg",b[18],adjustment.minHalfDegrees*0.5);
     }
     byte("fan_request_raw",b,32,1.0);
+    const auto input=Mems220::decode(s);
+    const auto measured=Mems16Na::receivedMeasurements(s,nullptr);
+    auto physical=[&](const char *key,const Mems16Na::Value &v){
+        if(v.availability==Mems16Na::Availability::Available)add(key,v.raw,v.calculated);
+    };
+    physical("ignition_on",input.ignition7d);
+    physical("fan_request",input.fanRequest);
+    physical("idle_amplitude_rpm",measured.idleAmplitude);
+    physical("idle_signed_rpm",measured.idleSigned);
+    physical("idle_error_rpm",measured.idleError);
+    const char *refs[]={"tps_ref1","tps_ref2","tps_ref3","tps_ref4"};
+    for(unsigned i=0;i<4;++i)physical(refs[i],measured.throttleReference[i]);
     auto packet=[&](const char *key,const std::vector<std::uint8_t> &v){
         const QString k=QString::fromLatin1(key);
         out.insert(k,QString::fromLatin1(QByteArray(reinterpret_cast<const char*>(v.data()),int(v.size())).toHex().toUpper()));
@@ -79,6 +91,6 @@ inline QVariantMap values(const Mems16Na::SessionEvidence &s){
     return out;
 }
 inline QStringList keys(){
-    return QStringLiteral("rpm,coolant_c,intake_c,map_kpa,battery_v,throttle_deg,lambda_mv,idle_steps,coil1_us,ignition_advance_deg,ignition_adjustment_deg,frame80_raw,frame7d_raw,dtc0_raw,dtc1_raw,dtc2_raw,dtc3_raw,dtc4_raw,dtc5_raw,coolant_raw,intake_raw,throttle_pot_raw,idle_switch_raw,input_80_0B_raw,input_80_0C_raw,input_80_1B_raw,lambda_status_raw,loop_status_raw,injection_correction_raw,lambda_correction_raw,hot_idle_raw,idle_correction_raw,learn_count_raw,dtc_indirect_raw,ignition_adjustment_raw,fan_request_raw").split(QLatin1Char(','));
+    return QStringLiteral("rpm,coolant_c,intake_c,map_kpa,battery_v,throttle_deg,lambda_mv,idle_steps,coil1_us,ignition_advance_deg,ignition_adjustment_deg,frame80_raw,frame7d_raw,dtc0_raw,dtc1_raw,dtc2_raw,dtc3_raw,dtc4_raw,dtc5_raw,coolant_raw,intake_raw,throttle_pot_raw,idle_switch_raw,input_80_0B_raw,input_80_0C_raw,input_80_1B_raw,lambda_status_raw,loop_status_raw,injection_correction_raw,lambda_correction_raw,hot_idle_raw,idle_correction_raw,learn_count_raw,dtc_indirect_raw,ignition_adjustment_raw,fan_request_raw,closed_loop,throttle_closed,ignition_on,fan_request,idle_amplitude_rpm,idle_signed_rpm,idle_error_rpm,tps_ref1,tps_ref2,tps_ref3,tps_ref4").split(QLatin1Char(','));
 }
 }
