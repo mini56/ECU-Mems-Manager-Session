@@ -63,6 +63,30 @@ int main(){
     b19[10]=2;anonymous.setExtended7d(b19);o.sample(anonymous);
     assert(!o.lambdaStateQualified&&o.lambdaValid);
     anonymous.discardPair();o.sample(anonymous);assert(!o.valid);
+    // A confirmed fault at 7D/09 does not depend on receiving 7D/0A.
+    // Test every possible response length, including absent status and loop.
+    for(unsigned size=1;size<=255;++size){
+        std::vector<std::uint8_t> a=a19,b(size,0);
+        b[0]=static_cast<std::uint8_t>(size);
+        if(size>6)b[6]=160;
+        if(size>10)b[10]=1;
+        assert(anonymous.observeRawPair(a.data(),a.size(),b.data(),b.size()));
+        Observation q;q.sample(anonymous);
+        assert(q.lambdaValid==(size>6));
+        assert(q.lambdaFault==(size>9));
+        assert(q.lambdaStateQualified==(size>10));
+        assert(!q.lambdaObserved);
+        if(size>9){
+            b[9]=1;
+            assert(anonymous.observeRawPair(a.data(),a.size(),b.data(),b.size()));
+            q.sample(anonymous);assert(!q.lambdaFault);
+            assert(q.lambdaStateQualified==(size>10));
+            b[9]=2;
+            assert(anonymous.observeRawPair(a.data(),a.size(),b.data(),b.size()));
+            q.sample(anonymous);assert(!q.lambdaFault&&!q.lambdaStateQualified);
+        }
+    }
+    anonymous.discardPair();o.sample(anonymous);assert(!o.valid);
     mems_data complete{};complete.engine_rpm=900;complete.coolant_temp=80;complete.lambda_voltage=20;
     complete.lambda_sensor_status=1;complete.closed_loop=1;
     o.sample(anonymous,&complete);assert(o.valid&&o.mv==100&&o.lambdaStateQualified);

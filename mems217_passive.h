@@ -50,10 +50,15 @@ struct Observation {
         const bool temperaturePresent=present(a,3)||complete;
         coolantFaultQualified=present(a,13)||complete;
         const unsigned fault0=present(a,13)?a.bytes[13]:complete?complete->dtc0:0;
-        const bool haveLambdaState=present(b,10)||complete;
+        const bool haveLambdaStatus=present(b,9)||complete;
+        const bool haveLoop=present(b,10)||complete;
         const unsigned lambdaStatus=present(b,9)?b.bytes[9]:complete?complete->lambda_sensor_status:0;
         const unsigned loop=present(b,10)?b.bytes[10]:complete?complete->closed_loop:0;
-        lambdaStateQualified=haveLambdaState&&lambdaStatus<=1&&ordinaryLoopKnown(s,loop);
+        // Fault status and closed-loop state are independent received fields.
+        // Missing loop state must not hide a positively received lambda fault.
+        const bool lambdaStatusKnown=haveLambdaStatus&&lambdaStatus<=1;
+        const bool loopKnown=haveLoop&&ordinaryLoopKnown(s,loop);
+        lambdaStateQualified=lambdaStatusKnown&&loopKnown;
         const unsigned t=present(a,3)?a.bytes[3]:complete?complete->coolant_temp:0;
         const bool first=!coolantValid;
         coolantValid=temperaturePresent&&t>0&&t<250;
@@ -67,11 +72,11 @@ struct Observation {
         valid=coolantValid&&lambdaValid;
         if(!lambdaValid){mv=0;crossings=0;side=0;lambdaObserved=false;lambdaFault=false;closedLoop=false;return;}
         mv=unsigned(present(b,6)?b.bytes[6]:complete->lambda_voltage)*5;
-        closedLoop=lambdaStateQualified&&loop!=0;
-        lambdaFault=lambdaStateQualified&&lambdaStatus==0;
+        closedLoop=loopKnown&&loop!=0;
+        lambdaFault=lambdaStatusKnown&&lambdaStatus==0;
         // Count actual voltage transitions for every received ordinary sample.
         // Qualification controls only the diagnostic conclusion, not observation.
-        if(lambdaStateQualified&&(lambdaFault||!closedLoop)){crossings=0;side=0;lambdaObserved=false;return;}
+        if(lambdaFault||(lambdaStateQualified&&!closedLoop)){crossings=0;side=0;lambdaObserved=false;return;}
         // Deliberately conservative observation bands, not a Rover pass/fail spec.
         const int next=mv<=300?-1:mv>=600?1:0;
         if(next){if(side&&side!=next&&crossings<1000000)++crossings;side=next;}
