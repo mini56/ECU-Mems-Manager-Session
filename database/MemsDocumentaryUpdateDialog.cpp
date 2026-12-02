@@ -31,6 +31,95 @@ namespace {
 constexpr qint64 kMaxManifestBytes = 256 * 1024;
 constexpr qint64 kMaxEncryptedPackBytes = 256LL * 1024 * 1024;
 
+// Only translate user-visible errors here. The original error strings
+// are retained by the transport and installer, including retry decisions.
+QString documentaryErrorText(const QString &raw)
+{
+    if(raw.isEmpty())return raw;
+    static const struct { const char *source; int key; } messages[]={
+        {"SQLite documentaire illisible.",2982100},
+        {"Base refusée : langue, provenance, pages, index, intégrité ou illustrations non conformes.",2982101},
+        {"Fichier SQLite documentaire absent ou trop volumineux.",2982102},
+        {"Emplacement documentaire Windows indisponible.",2982103},
+        {"Pack documentaire sans identifiants du schéma commun.",2982104},
+        {"Installation annulée : un document existe déjà dans une autre collection. Aucun ancien manuel n'est remplacé.",2982105},
+        {"Doublon de collection documentaire installée.",2982106},
+        {"Impossible de créer le dossier documentaire.",2982107},
+        {"Impossible de préparer la nouvelle base.",2982108},
+        {"Copie des pages constructeur impossible.",2982109},
+        {"Contrôle final du pack échoué : %1",2982110},
+        {"Sauvegarde de l'ancienne base impossible : installation annulée.",2982111},
+        {"Installation annulée. Ancienne base restaurée.",2982112},
+        {"Langue de base non prise en charge.",2982113},
+        {"Fichier documentaire %1 introuvable ou ambigu.",2982114},
+        {"Archive ZIP documentaire invalide.",2982115},
+        {"Langue non prise en charge.",2982116},
+        {"Dossier temporaire indisponible.",2982117},
+        {"Extracteur ZIP Windows introuvable.",2982118},
+        {"Extraction ZIP refusée ; aucune base modifiée.",2982119},
+        {"Archive contenant trop de fichiers ou de données.",2982120},
+        {"Import ZIP intégré uniquement sous Windows ; utiliser un dossier déjà extrait pour le test.",2982121},
+        {"Mot de passe obligatoire.",2982122},
+        {"Dossier temporaire inaccessible.",2982123},
+        {"Pack documentaire chiffré refusé : %1",2982124},
+        {"dérivation de la clé impossible.",2982125},
+        {"moteur cryptographique Windows indisponible.",2982126},
+        {"initialisation AES-256 impossible.",2982127},
+        {"mot de passe incorrect ou paquet altéré (authentification AES-GCM).",2982128},
+        {"fichier absent ou taille invalide.",2982129},
+        {"mot de passe obligatoire.",2982130},
+        {"fichier inaccessible.",2982131},
+        {"archive tronquée.",2982132},
+        {"format ou version inconnue.",2982133},
+        {"longueur ou en-tête invalide.",2982134},
+        {"AES-GCM disponible uniquement dans le Setup Windows.",2982135},
+        {"le contenu déchiffré n'est pas une archive ZIP.",2982136},
+        {"destination temporaire inaccessible.",2982137},
+        {"échec de l'écriture sécurisée du ZIP.",2982138},
+        {"Ouverture HTTPS impossible",2982139},
+        {"TLS 1.2 indisponible sur Windows",2982140},
+        {"Connexion au serveur impossible",2982141},
+        {"Requête HTTPS impossible",2982142},
+        {"Protection HTTPS indisponible",2982143},
+        {"Configuration du proxy impossible",2982144},
+        {"Reprise HTTPS impossible",2982145},
+        {"Échec du téléchargement HTTPS",2982146},
+        {"Statut HTTPS illisible",2982147},
+        {"Serveur HTTP %1",2982148},
+        {"Réponse de reprise HTTP invalide.",2982149},
+        {"Impossible d'écrire le fichier de reprise.",2982150},
+        {"Téléchargement interrompu",2982151},
+        {"Lecture HTTPS interrompue",2982152},
+        {"Réception interrompue.",2982153},
+        {"Fichier trop volumineux.",2982154},
+        {"Écriture du pack interrompue.",2982155},
+        {"Fichier incomplet ou SHA-256 non conforme.",2982156},
+        {"Catalogue GitHub vide.",2982157},
+        {"Adresse HTTPS ou limite de fichier invalide.",2982158},
+        {"Empreinte SHA-256 absente ou invalide.",2982159},
+        {"Impossible de finaliser le pack vérifié.",2982160},
+        {"Transport Windows indisponible.",2982161}
+    };
+    for(const auto &item:messages) {
+        const QString source=QString::fromUtf8(item.source);
+        if(raw==source)return I18n::text(item.key);
+        const int placeholder=source.indexOf(QStringLiteral("%1"));
+        if(placeholder>=0) {
+            const QString prefix=source.left(placeholder);
+            const QString suffix=source.mid(placeholder+2);
+            if(!prefix.isEmpty()&&raw.startsWith(prefix)&&raw.endsWith(suffix)&&
+               raw.size()>=prefix.size()+suffix.size()) {
+                const QString value=raw.mid(prefix.size(),raw.size()-prefix.size()-suffix.size());
+                return I18n::text(item.key).arg(documentaryErrorText(value));
+            }
+        }
+        // WinHTTP error codes are evidence, not translated text.
+        if(raw.startsWith(source+QStringLiteral(" (WinHTTP "))&&raw.endsWith(QLatin1Char(')')))
+            return I18n::text(item.key)+raw.mid(source.size());
+    }
+    return raw;
+}
+
 QNetworkRequest secureRequest(const QUrl &url)
 {
     QNetworkRequest request(url);
@@ -64,8 +153,7 @@ MemsDocumentaryUpdateDialog::MemsDocumentaryUpdateDialog(
         m_language != QStringLiteral("de"))
         m_language = QStringLiteral("fr");
 
-    setWindowTitle(ui(I18n::text(16300),
-                      QStringLiteral("Documentary database updates")));
+    setWindowTitle(I18n::text(16300));
     setObjectName(QStringLiteral("documentaryUpdateDialog"));
     setMinimumWidth(430);
     setModal(true);
@@ -87,8 +175,7 @@ MemsDocumentaryUpdateDialog::MemsDocumentaryUpdateDialog(
     layout->setContentsMargins(18,18,18,16);
     layout->setSpacing(14);
     QLabel *heading = new QLabel(
-        ui(I18n::text(16301),
-           QStringLiteral("Documentary database: %1")).arg(
+        I18n::text(16301).arg(
                languageName(m_language)), this);
     heading->setWordWrap(true);
     heading->setStyleSheet(QStringLiteral(
@@ -110,20 +197,17 @@ MemsDocumentaryUpdateDialog::MemsDocumentaryUpdateDialog(
 
     QHBoxLayout *actions = new QHBoxLayout;
     m_check = new QPushButton(
-        ui(I18n::text(16302),
-           QStringLiteral("Check for updates")), this);
+        I18n::text(16302), this);
     m_check->setObjectName(QStringLiteral("documentaryCheckUpdate"));
     m_download = new QPushButton(
-        ui(I18n::text(16303),
-           QStringLiteral("Download database")), this);
+        I18n::text(16303), this);
     m_download->setObjectName(QStringLiteral("documentaryDownloadUpdate"));
     m_download->setEnabled(false);
     m_installLocal = new QPushButton(
-        ui(I18n::text(16304),
-           QStringLiteral("Install local encrypted pack")),this);
+        I18n::text(16304),this);
     m_installLocal->setObjectName(QStringLiteral("documentaryInstallLocalEncrypted"));
     QPushButton *close = new QPushButton(
-        ui(I18n::text(16305), QStringLiteral("Close")), this);
+        I18n::text(16305), this);
     actions->addWidget(m_check);
     actions->addWidget(m_download);
     actions->addWidget(m_installLocal);
@@ -143,11 +227,6 @@ MemsDocumentaryUpdateDialog::~MemsDocumentaryUpdateDialog()
         m_reply->abort();
     if (m_target)
         m_target->cancelWriting();
-}
-
-QString MemsDocumentaryUpdateDialog::ui(const QString &fr, const QString &en) const
-{
-    return m_language == QStringLiteral("en") ? en : fr;
 }
 
 void MemsDocumentaryUpdateDialog::setStatus(const QString &message)
@@ -174,8 +253,7 @@ void MemsDocumentaryUpdateDialog::checkManifest()
     m_offer = MemsDocumentaryOffer{};
     m_manifestBytes.clear();
     setBusy(true);
-    setStatus(ui(I18n::text(16306),
-                 QStringLiteral("Checking GitHub for updates…")));
+    setStatus(I18n::text(16306));
 
     QNetworkReply *reply = m_network.get(secureRequest(
         QUrl(MemsDocumentaryPackCatalog::manifestUrl())));
@@ -209,12 +287,8 @@ void MemsDocumentaryUpdateDialog::checkManifest()
             // sans prétendre qu'aucune base n'est publiée sur GitHub.
             const QString reason=QStringLiteral("HTTP %1 / %2")
                 .arg(httpStatus).arg(networkReason.left(180));
-            setStatus(ui(I18n::text(16307)
-                    .arg(reason),
-                QStringLiteral(
-                "Unable to retrieve the update catalogue over HTTPS. "
-                "Details: %1. Installed databases are unchanged.")
-                    .arg(reason)));
+            setStatus(I18n::text(16307)
+                    .arg(reason));
         } else {
             showManifestResult(m_manifestBytes);
         }
@@ -227,16 +301,10 @@ void MemsDocumentaryUpdateDialog::showManifestResult(const QByteArray &data)
             m_offer = MemsDocumentaryPackCatalog::parseManifest(
                 data, m_language);
             if (!m_offer.error.isEmpty()) {
-                setStatus(ui(I18n::text(16308),
-                    QStringLiteral(
-                    "Invalid update manifest. Download refused.")));
+                setStatus(I18n::text(16308));
             } else if (!m_offer.available) {
-                setStatus(ui(I18n::text(16309).arg(
-                        languageName(m_language)),
-                    QStringLiteral(
-                    "No %1 documentary database is published yet. "
-                    "ECU diagnostic and expert databases remain unchanged.").arg(
-                        languageName(m_language))));
+                setStatus(I18n::text(16309).arg(
+                        languageName(m_language)));
             } else {
                 QSettings versionSettings(QSettings::IniFormat,
                     QSettings::UserScope,QStringLiteral("ECU_Mems_Manager"));
@@ -247,17 +315,10 @@ void MemsDocumentaryUpdateDialog::showManifestResult(const QByteArray &data)
                    QFileInfo::exists(MemsDocumentaryPackCatalog::installedDatabasePath(
                         m_language))){
                     m_offer.available=false;
-                    setStatus(ui(I18n::text(16310)
-                            .arg(languageName(m_language),savedVersion),
-                        QStringLiteral(
-                        "Documentary database %1 is up to date (version %2).")
-                            .arg(languageName(m_language),savedVersion)));
-                }else setStatus(ui(I18n::text(16311)
-                        .arg(m_offer.version),
-                    QStringLiteral(
-                    "Encrypted pack version %1 available. "
-                    "Download verifies SHA-256 and installs after "
-                    "password and SQLite validation.").arg(m_offer.version)));
+                    setStatus(I18n::text(16310)
+                            .arg(languageName(m_language),savedVersion));
+                }else setStatus(I18n::text(16311)
+                        .arg(m_offer.version));
             }
 
 }
@@ -271,8 +332,7 @@ void MemsDocumentaryUpdateDialog::checkManifestWindows()
     m_offer=MemsDocumentaryOffer{};
     m_windowsTransportBusy=true;
     setBusy(true);
-    setStatus(ui(I18n::text(16312),
-                 QStringLiteral("Connecting to GitHub using Windows HTTPS…")));
+    setStatus(I18n::text(16312));
 
     const QString url=MemsDocumentaryPackCatalog::manifestUrl();
     auto result=QSharedPointer<MemsDocumentaryHttpResult>::create();
@@ -284,10 +344,7 @@ void MemsDocumentaryUpdateDialog::checkManifestWindows()
         if(result->ok()){
             showManifestResult(result->body);
         }else{
-            setStatus(ui(
-                I18n::text(16313).arg(result->error),
-                QStringLiteral("Windows HTTPS failed: %1. "
-                               "Existing databases remain unchanged.").arg(result->error)));
+            setStatus(I18n::text(16313).arg(documentaryErrorText(result->error)));
         }
         setBusy(false);
     });
@@ -302,15 +359,13 @@ void MemsDocumentaryUpdateDialog::downloadPackWindows()
     const QString root=QStandardPaths::writableLocation(
         QStandardPaths::AppLocalDataLocation);
     if(root.isEmpty()){
-        setStatus(ui(I18n::text(16314),
-                     QStringLiteral("Local storage unavailable.")));
+        setStatus(I18n::text(16314));
         return;
     }
     const QString directory=QDir(root).filePath(
         QStringLiteral("documentary/downloads/%1").arg(m_language));
     if(!QDir().mkpath(directory)){
-        setStatus(ui(I18n::text(16315),
-                     QStringLiteral("Unable to create the package directory.")));
+        setStatus(I18n::text(16315));
         return;
     }
     m_savedFilePath=QDir(directory).filePath(
@@ -324,9 +379,7 @@ void MemsDocumentaryUpdateDialog::downloadPackWindows()
     m_progress->setRange(0,0);
     m_progress->setVisible(true);
     setBusy(true);
-    setStatus(ui(I18n::text(16316),
-        QStringLiteral(
-        "Downloading with native Windows HTTPS and verifying SHA-256…")));
+    setStatus(I18n::text(16316));
 
     auto result=QSharedPointer<MemsDocumentaryHttpResult>::create();
     QThread *worker=QThread::create([result,url,destination,expectedHash](){
@@ -340,10 +393,7 @@ void MemsDocumentaryUpdateDialog::downloadPackWindows()
         if(result->ok()){
             installVerifiedDownloadedPackage();
         }else{
-            setStatus(ui(
-                I18n::text(16317).arg(result->error),
-                QStringLiteral("Download rejected: %1. "
-                               "Installed database unchanged.").arg(result->error)));
+            setStatus(I18n::text(16317).arg(documentaryErrorText(result->error)));
         }
         setBusy(false);
     });
@@ -363,15 +413,13 @@ void MemsDocumentaryUpdateDialog::startDownload()
     const QString root = QStandardPaths::writableLocation(
         QStandardPaths::AppLocalDataLocation);
     if (root.isEmpty()) {
-        setStatus(ui(I18n::text(16318),
-                     QStringLiteral("Local download directory unavailable.")));
+        setStatus(I18n::text(16318));
         return;
     }
     const QString dir = QDir(root).filePath(
         QStringLiteral("documentary/downloads/%1").arg(m_language));
     if (!QDir().mkpath(dir)) {
-        setStatus(ui(I18n::text(16319),
-                     QStringLiteral("Cannot create the download directory.")));
+        setStatus(I18n::text(16319));
         return;
     }
     // Version and language were validated before any filesystem use.
@@ -381,8 +429,7 @@ void MemsDocumentaryUpdateDialog::startDownload()
     m_target.reset(new QSaveFile(m_savedFilePath));
     if (!m_target->open(QIODevice::WriteOnly)) {
         m_target.reset();
-        setStatus(ui(I18n::text(16320),
-                     QStringLiteral("Cannot write the pack on this computer.")));
+        setStatus(I18n::text(16320));
         return;
     }
     m_sha.reset();
@@ -390,8 +437,7 @@ void MemsDocumentaryUpdateDialog::startDownload()
     m_progress->setValue(0);
     m_progress->setVisible(true);
     setBusy(true);
-    setStatus(ui(I18n::text(16321),
-                 QStringLiteral("Downloading and verifying SHA-256…")));
+    setStatus(I18n::text(16321));
 
     QNetworkReply *reply = m_network.get(secureRequest(QUrl(m_offer.releaseUrl)));
     m_reply = reply;
@@ -450,10 +496,7 @@ void MemsDocumentaryUpdateDialog::finishDownload(QNetworkReply *reply)
     if (success) {
         installVerifiedDownloadedPackage();
     } else {
-        setStatus(ui(
-            I18n::text(16322),
-            QStringLiteral("Download rejected (network, file or SHA-256). "
-                           "Existing databases were not modified.")));
+        setStatus(I18n::text(16322));
     }
     setBusy(false);
 }
@@ -462,15 +505,11 @@ void MemsDocumentaryUpdateDialog::installVerifiedDownloadedPackage()
 {
         bool accepted=false;
         QString password=QInputDialog::getText(
-            this,ui(I18n::text(16323),
-                    QStringLiteral("Database installation authorization")),
-            ui(I18n::text(16324),
-               QStringLiteral("Password provided by the administrator:")),
+            this,I18n::text(16323),
+            I18n::text(16324),
             QLineEdit::Password,QString(),&accepted);
         if(!accepted || password.isEmpty()){
-            setStatus(ui(I18n::text(16325),
-                QStringLiteral(
-                "Verified download; installation cancelled. Database unchanged.")));
+            setStatus(I18n::text(16325));
             setBusy(false);
             return;
         }
@@ -484,18 +523,12 @@ void MemsDocumentaryUpdateDialog::installVerifiedDownloadedPackage()
                 QStringLiteral("DocumentaryVersions/%1").arg(m_language),
                 m_offer.version);
             settings.sync();
-            setStatus(ui(I18n::text(16326)
-                   .arg(languageName(m_language),m_offer.version),
-                QStringLiteral(
-                "Documentary database %1 version %2 installed. "
-                "Integrity, password, images and provenance verified. "
-                "Reopen the database screen.")
-                   .arg(languageName(m_language),m_offer.version)));
+            setStatus(I18n::text(16326)
+                   .arg(languageName(m_language),m_offer.version));
         }else{
-            setStatus(error);
+            setStatus(documentaryErrorText(error));
             QMessageBox::warning(this,
-                ui(I18n::text(16327),
-                   QStringLiteral("Update rejected")),error);
+                I18n::text(16327),documentaryErrorText(error));
         }
 
 }
@@ -503,29 +536,22 @@ void MemsDocumentaryUpdateDialog::installVerifiedDownloadedPackage()
 void MemsDocumentaryUpdateDialog::installLocalEncrypted()
 {
     const QString archive=QFileDialog::getOpenFileName(
-        this,ui(I18n::text(16328),
-                QStringLiteral("Choose the administrator-encrypted pack")),
-        QString(),QStringLiteral("Packs documentaires chiffrés (*.encrypted)"));
+        this,I18n::text(16328),
+        QString(),I18n::text(2982162));
     if(archive.isEmpty())
         return;
     bool accepted=false;
     QString password=QInputDialog::getText(
-        this,ui(I18n::text(16329),
-                QStringLiteral("Database installation authorization")),
-        ui(I18n::text(16330),
-           QStringLiteral("Password provided by the administrator:")),
+        this,I18n::text(16329),
+        I18n::text(16330),
         QLineEdit::Password,QString(),&accepted);
     if(!accepted || password.isEmpty()){
         password.fill(QChar(' '));
-        setStatus(ui(I18n::text(16331),
-            QStringLiteral(
-            "Installation cancelled: administrator password is required.")));
+        setStatus(I18n::text(16331));
         return;
     }
     setBusy(true);
-    setStatus(ui(I18n::text(16332),
-        QStringLiteral(
-        "Authenticating the package, then verifying SQLite and images…")));
+    setStatus(I18n::text(16332));
     // Both online and offline delivery use the same AES-GCM gate. An
     // unencrypted ZIP must never be a supported installation shortcut.
     const QString error=MemsDocumentaryLocalInstaller::installEncrypted(
@@ -533,21 +559,14 @@ void MemsDocumentaryUpdateDialog::installLocalEncrypted()
     password.fill(QChar(' '));
     setBusy(false);
     if(!error.isEmpty()){
-        setStatus(error);
+        setStatus(documentaryErrorText(error));
         QMessageBox::warning(this,
-            ui(I18n::text(16333),
-               QStringLiteral("Package rejected")),error);
+            I18n::text(16333),documentaryErrorText(error));
         return;
     }
-    const QString message=ui(I18n::text(16334)
-        .arg(languageName(m_language)),
-        QStringLiteral(
-        "Documentary database %1 installed and verified. "
-        "Previous version retained as backup. "
-        "Reopen the database screen to read new documents.")
-        .arg(languageName(m_language)));
+    const QString message=I18n::text(16334)
+        .arg(languageName(m_language));
     setStatus(message);
     QMessageBox::information(this,
-        ui(I18n::text(16335),
-           QStringLiteral("Database installed")),message);
+        I18n::text(16335),message);
 }

@@ -38,7 +38,6 @@ private:
     void setBusy(bool busy);
     void setStatus(const QString &message);
     void finishDownload(QNetworkReply *reply);
-    QString ui(const QString &fr, const QString &en) const;
 
     QString m_language;
     QNetworkAccessManager m_network;
