@@ -9,9 +9,11 @@ class Verify(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.build = Path(self.tmp.name)/'build'
-        self.root = Path(self.tmp.name)/'repo'/'librosco-x64'
-        self.manager=Path(self.tmp.name)/'manager.exe'
+        self.temp_root = Path(self.tmp.name).resolve()
+        self.build = self.temp_root/'build'
+        self.root = self.temp_root/'repo'/'librosco-x64'
+        self.root.mkdir(parents=True)
+        self.manager=self.temp_root/'manager.exe'
         self.manager.write_bytes(b'fixture only')
         self.digest=v.sha256(self.manager)
         self.addCleanup(patch.stopall)

@@ -32,7 +32,7 @@ def verify(build_dir, manager=None, manager_sha256=None, arch="x64"):
             'Supply both --manager and --manager-sha256, or neither.')
     build = Path(build_dir).resolve()
     require(not build.exists(), 'Build directory must not already exist.')
-    require(ROOT.parent not in (build, *build.parents),
+    require(ROOT.parent.resolve() not in (build, *build.parents),
             'Build directory must be outside the source repository.')
     if manager is not None:
         manager = Path(manager).resolve(strict=True)
