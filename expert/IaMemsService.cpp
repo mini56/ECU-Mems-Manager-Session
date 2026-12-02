@@ -1,6 +1,7 @@
 #include "IaMemsService.h"
 #include "../i18n.h"
 #include "../mems_structured_sample_qt.h"
+#include "../memsextendeddtc_presentation.h"
 
 #include "IaResponseLogic.h"
 #include "IaMemsNaContext.h"
@@ -467,6 +468,7 @@ void IaMemsService::setConnected(bool connected)
     m_connected = connected;
     m_injectionActive=false;
     m_ordinaryReport.clear();m_ordinaryReportAt=0;
+    m_ordinaryDtcAt=0;m_ordinaryDtcFamily.clear();
     if(!connected)clearNaDiagnostic();
     else {
         // A new transport session must not reuse the preceding ECU's samples.
@@ -497,9 +499,52 @@ void IaMemsService::setOrdinaryDiagnosticReport(const QString &report)
     m_ordinaryReportAt=report.isEmpty()?0:QDateTime::currentMSecsSinceEpoch();
 }
 
+// The ordinary diagnostic route supplies actual received DTCs even when
+// the specialised NA catalogue cannot identify the firmware.
+void IaMemsService::setOrdinaryDtcEvidence(const Mems16Na::SessionEvidence &evidence,const mems_data *complete,const QString &family)
+{
+    m_ordinaryDtcAt=0;m_ordinaryDtcFamily.clear();
+    if(!complete&&!evidence.partialPair())return;
+    m_ordinaryDtcEvidence=evidence;
+    m_ordinaryDtcComplete=complete&&!evidence.partialPair();
+    m_ordinaryDtcData=m_ordinaryDtcComplete?*complete:mems_data{};
+    m_ordinaryDtcFamily=family;
+    m_ordinaryDtcAt=evidence.rawPairReceivedAt();
+    if(m_ordinaryDtcComplete&&m_ordinaryDtcAt<=0)
+        m_ordinaryDtcAt=QDateTime::currentMSecsSinceEpoch();
+}
+
+QString IaMemsService::ordinaryDtcAnswer(const QString &question,int group) const
+{
+    using namespace Mems16Na;
+    if(group<0||group>6||!m_connected||m_ordinaryDtcAt<=0||m_ordinaryDtcFamily.isEmpty()||
+       !IaMemsConversationRouting::structuredGenerationCompatible(question,m_ordinaryDtcFamily))return QString();
+    const auto *p=m_ordinaryDtcEvidence.identifiedProfile();
+    const auto *requested=IaMemsNa::requestedProfile(question);
+    if(requested&&requested!=p)return QString();
+    const QString generation=IaMemsConversationRouting::requestedGeneration(question);
+    if(p&&!generation.isEmpty()&&generation!=QStringLiteral("1.6"))return QString();
+    const auto *complete=m_ordinaryDtcComplete?&m_ordinaryDtcData:nullptr;
+    const auto d=receivedDtc(m_ordinaryDtcEvidence,static_cast<Group>(group),complete);
+    const qint64 now=QDateTime::currentMSecsSinceEpoch();
+    const QString stamp=QDateTime::fromMSecsSinceEpoch(m_ordinaryDtcAt).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss"));
+    QStringList lines{m_ordinaryDtcFamily+QStringLiteral(" — ")+IaResponseLogic::availabilityPrefix(
+        !m_injectionActive&&MemsStructuredSample::fresh(m_ordinaryDtcAt,now),stamp),
+        IaMemsNa::groupName(group)};
+    if(d.availability==Availability::Missing){
+        lines<<I18n::text(29048);
+        return lines.join(QLatin1Char('\n'));
+    }
+    lines<<I18n::text(29063).arg(d.raw);
+    if(p||group<2)lines<<dtcText(p,static_cast<Group>(group),d);
+    else lines<<MemsExtendedDtc::text(&m_ordinaryDtcEvidence,group,d.raw);
+    return lines.join(QLatin1Char('\n'));
+}
+
 void IaMemsService::clearNaDiagnostic()
 {
     m_ordinaryReport.clear();m_ordinaryReportAt=0;
+    m_ordinaryDtcAt=0;m_ordinaryDtcFamily.clear();
     if(!m_naEvidence.identifiedProfile())return;
     m_naEvidence.reset();
     m_naData={};
@@ -516,6 +561,7 @@ void IaMemsService::clearNaDiagnostic()
 void IaMemsService::setNaDiagnostic(const Mems16Na::SessionEvidence &na,const mems_data &data,const QString &report)
 {
     m_ordinaryReport.clear();m_ordinaryReportAt=0;
+    m_ordinaryDtcAt=0;m_ordinaryDtcFamily.clear();
     const auto *profile=na.identifiedProfile();
     if(!profile){clearNaDiagnostic();return;}
     const bool changed=m_naEvidence.identifiedProfile()!=profile || m_naEvidence.identity()!=na.identity();
@@ -549,6 +595,10 @@ QString IaMemsService::naAnswer(const QString &question) const
     const int dtc=IaMemsNa::requestedDtc(question);
     const auto *actual=m_naEvidence.identifiedProfile();
     const auto *requested=IaMemsNa::requestedProfile(question);
+    if(!actual&&dtc>=0){
+        const QString ordinary=ordinaryDtcAnswer(question,dtc);
+        if(!ordinary.isEmpty())return ordinary;
+    }
     const QString generation=IaMemsConversationRouting::requestedGeneration(question);
     if(!generation.isEmpty()&&generation!=QStringLiteral("1.6"))return QString();
     const bool live=m_connected && actual;
@@ -642,6 +692,7 @@ QString IaMemsService::naAnswer(const QString &question) const
 void IaMemsService::clearPartialDiagnostic()
 {
     if(!m_structuredFamily.endsWith(QStringLiteral("80/7D")))return;
+    m_ordinaryDtcAt=0;m_ordinaryDtcFamily.clear();
     m_structuredFamily.clear();m_structuredValues.clear();m_structuredReport.clear();
     m_structuredHistory.clear();m_structuredLastNumericReceipt.clear();m_structuredTimestamp=0;
     m_history.clear();m_engine.clearSamples();m_lastAnalysis=ExpertAnalysisResult();

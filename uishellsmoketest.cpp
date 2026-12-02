@@ -14,6 +14,7 @@
 #include "diagnosticpanel.h"
 #include "mems_raw_decode.h"
 #include "mems16na_received.h"
+#include "mems_partial_values.h"
 #include <QHelpEvent>
 #include <QToolTip>
 #include <QVBoxLayout>
@@ -2091,6 +2092,52 @@ int runUiShellSmokeTest(QApplication &app)
         const QString reference=ask(QStringLiteral("AANMP002 DTC 4"));
         require(reference.contains(I18n::text(29001))&&reference.contains(I18n::text(29074)),
                 QStringLiteral("offline DTC4 documentary reference"));
+        // Exercise the real service with ordinary complete and partial
+        // samples, including an unknown identity and received zero.
+        service->setConnected(true);
+        SessionEvidence ordinary;
+        raw.frame80[13]=1;raw.frame7d[5]=0x42;
+        mems_data ordinaryData{};
+        const qint64 receipt=QDateTime::currentMSecsSinceEpoch();
+        require(mems_decode_raw_pair(&raw,&ordinaryData)&&ordinary.observeRawPair(raw.frame80,28,raw.frame7d,32,receipt),
+                QStringLiteral("ordinary complete DTC fixture"));
+        const QString kline=MemsPartial::name(true);
+        service->setOrdinaryDtcEvidence(ordinary,&ordinaryData,kline);
+        const QString common=ask(QStringLiteral("DTC 0 MEMS 1.9"));
+        require(common.contains(kline)&&common.contains(I18n::text(29063).arg(1))&&common.contains(I18n::text(29006)),
+                QStringLiteral("anonymous complete DTC0"));
+        const QString anonymous=ask(QStringLiteral("DTC 2"));
+        require(anonymous.contains(kline)&&anonymous.contains(I18n::text(29063).arg(66))&&anonymous.contains(I18n::text(29002)),
+                QStringLiteral("anonymous complete DTC2 raw"));
+        raw.frame80[0]=1;raw.frame7d[0]=6;
+        require(ordinary.observeRawPair(raw.frame80,1,raw.frame7d,6,QDateTime::currentMSecsSinceEpoch()),
+                QStringLiteral("partial DTC fixture"));
+        service->setStructuredDiagnostic(kline,MemsPartial::values(ordinary),QString());
+        service->setOrdinaryDtcEvidence(ordinary,nullptr,kline);
+        require(ask(QStringLiteral("DTC 2 MEMS 1.9")).contains(I18n::text(29063).arg(66)),
+                QStringLiteral("anonymous partial DTC2 raw"));
+        const QString missingGroup=ask(QStringLiteral("DTC 4"));
+        require(missingGroup.contains(I18n::text(29048))&&!missingGroup.contains(I18n::text(29063).arg(0)),
+                QStringLiteral("absent partial DTC4"));
+        ordinary.tx({0xd0});ordinary.rx({0xd0,0x90,0,9,0});ordinary.finish();
+        ordinary.tx({0xd1});ordinary.rx({0xd1,'K','B','H','B','G','0','0','9',0x90,0,9,0});ordinary.finish();
+        raw.frame7d[5]=4;
+        require(ordinary.observeRawPair(raw.frame80,1,raw.frame7d,6,QDateTime::currentMSecsSinceEpoch()),
+                QStringLiteral("qualified partial DTC fixture"));
+        service->setStructuredDiagnostic(kline,MemsPartial::values(ordinary),QString());
+        service->setOrdinaryDtcEvidence(ordinary,nullptr,kline);
+        const QString known=ask(QStringLiteral("DTC 2"));
+        require(known.contains(I18n::text(29063).arg(4))&&known.contains(I18n::text(29017)),
+                QStringLiteral("documented partial DTC2 interpretation"));
+        raw.frame7d[5]=0;
+        require(ordinary.observeRawPair(raw.frame80,1,raw.frame7d,6,QDateTime::currentMSecsSinceEpoch()),
+                QStringLiteral("received zero DTC fixture"));
+        service->setStructuredDiagnostic(kline,MemsPartial::values(ordinary),QString());
+        service->setOrdinaryDtcEvidence(ordinary,nullptr,kline);
+        require(ask(QStringLiteral("DTC 2")).contains(I18n::text(29063).arg(0)),
+                QStringLiteral("received DTC zero retained"));
+        service->clearPartialDiagnostic();
+        service->setConnected(false);
         QObject::disconnect(connection);
         service->clearConversation();
         service->setProperty("iaMemsActiveDocumentaryComponent",QVariant());

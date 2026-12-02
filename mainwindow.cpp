@@ -1701,6 +1701,7 @@ void MainWindow::onDataReady()
     // The ordinary summary must keep its full reference layout for partial 80/7D frames.
     if(m_diagnosticPanel)m_diagnosticPanel->update2JData(values,values.value(QStringLiteral("_confirmed_faults")).toStringList(),family,&naEvidence);
     IaMemsService::instance()->setStructuredDiagnostic(family,values,m_diagnosticPanel?m_diagnosticPanel->structuredDiagnosticReport():QString());
+    IaMemsService::instance()->setOrdinaryDtcEvidence(naEvidence,nullptr,family);
     retainOrdinaryReferenceTitles(m_ui->HF_table,m_ui->HF_table_2);
     completeRawCalculatedRows(m_ui->HF_table,m_naExtraValues,false,{b.data(),b.size()});
     completeRawCalculatedRows(m_ui->HF_table_2,m_naExtraValues,false,{a.data(),a.size()});
@@ -1861,6 +1862,8 @@ void MainWindow::onDataReady()
   else {
     IaMemsService::instance()->clearNaDiagnostic();
     if(m_diagnosticPanel)IaMemsService::instance()->setOrdinaryDiagnosticReport(m_diagnosticPanel->receivedDiagnosticReport());
+    IaMemsService::instance()->setOrdinaryDtcEvidence(naEvidence,data,
+      MemsPartial::name(m_mems->ecuFamily()==MemsEcuFamily::Mems19));
   }
   int corrected_iac = (data->iac_position > IAC_MAXIMUM) ? IAC_MAXIMUM : data->iac_position;
   const double ignitionAdvanceDeg = static_cast<double>(data->ignition_advance) * 0.5 - 24.0;

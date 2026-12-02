@@ -30,6 +30,7 @@ public:
     void setNaDiagnostic(const Mems16Na::SessionEvidence &na,const mems_data &data,const QString &report);
     void clearNaDiagnostic();
     void setOrdinaryDiagnosticReport(const QString &report);
+    void setOrdinaryDtcEvidence(const Mems16Na::SessionEvidence &evidence,const mems_data *complete,const QString &family);
     void clearPartialDiagnostic();
     void setStructuredDiagnostic(const QString &family,const QVariantMap &values,const QString &report);
     void ask(const QString &question);
@@ -54,6 +55,7 @@ private:
     void updateContextFromQuestion(const QString &question);
     QString groundingFor(const QString &question);
     QString naAnswer(const QString &question) const;
+    QString ordinaryDtcAnswer(const QString &question,int group) const;
     QString structuredAnswer(const QString &question) const;
     QString injectionAnswer(const QString &question) const;
     QString softwareAnswer(const QString &question) const;
@@ -76,6 +78,11 @@ private:
     QString m_naReport;
     QString m_ordinaryReport;
     qint64 m_ordinaryReportAt=0;
+    Mems16Na::SessionEvidence m_ordinaryDtcEvidence;
+    mems_data m_ordinaryDtcData{};
+    QString m_ordinaryDtcFamily;
+    qint64 m_ordinaryDtcAt=0;
+    bool m_ordinaryDtcComplete=false;
     QList<ExpertObservation> m_naHistory;
     QList<ExpertObservation> m_injectionHistory;
     bool m_injectionActive=false;
