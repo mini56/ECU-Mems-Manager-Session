@@ -207,3 +207,4 @@ EXPORTS
     mems_manager_firmware_verify_reference @203
     mems_manager_get_session_observations @204
     mems_manager_get_wire_timing @205
+    mems_manager_mems2j_transaction_checked @206

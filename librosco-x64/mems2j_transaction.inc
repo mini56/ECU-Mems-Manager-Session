@@ -1,8 +1,8 @@
 /* Included in the 2J transport so the checked exchange remains private. */
-bool mems_manager_mems2j_transaction(mems_manager_mems2j_session* s,
+static bool transaction_impl(mems_manager_mems2j_session* s,
     const uint8_t* request,size_t request_length,const uint8_t* prefix,size_t prefix_length,
     uint32_t timeout_ms,uint8_t* response,size_t capacity,size_t* written,
-    mems_2j_transaction_report* report)
+    mems_2j_transaction_report* report,size_t minimum_reply,size_t maximum_reply)
 {
     uint8_t command[5],expected[MEMS_CODEC_MAX_PAYLOAD],raw[MEMS_CODEC_MAX_PAYLOAD];
     size_t n=0;
@@ -29,8 +29,15 @@ bool mems_manager_mems2j_transaction(mems_manager_mems2j_session* s,
         break;
     default:break;
     }
-    if(!allowed||capacity<prefix_length)goto invalid;
+    if(!allowed||capacity<prefix_length||minimum_reply<prefix_length||
+       maximum_reply<minimum_reply||maximum_reply>sizeof(raw)||capacity<minimum_reply)goto invalid;
     ok=exchange(s,command,request_length,expected,prefix_length,timeout_ms,raw,sizeof(raw),&n);
+    /* Independently check the exchange result before publishing bytes.
+     * Raw API still accepts every matching reply from prefix length upwards.
+     * Checked API uses only the explicit caller-provided reply bounds. */
+    if(ok&&(n<minimum_reply||n>maximum_reply||memcmp(raw,expected,prefix_length)!=0)){
+        set_result(s,MEMS_MANAGER_2J_PROTOCOL_FAILURE,0,s->last_duration);ok=false;
+    }
     if(ok&&n>capacity){set_result(s,MEMS_MANAGER_2J_INVALID_ARGUMENT,0,s->last_duration);ok=false;}
     if(ok){memcpy(response,raw,n);*written=n;}
     r.result=s->last_result;r.negative_response_code=s->last_negative;r.duration_ms=s->last_duration;
@@ -40,4 +47,21 @@ invalid:
 finish:
     *report=r;
     return ok;
+}
+
+bool mems_manager_mems2j_transaction(mems_manager_mems2j_session* s,
+    const uint8_t* request,size_t request_length,const uint8_t* prefix,size_t prefix_length,
+    uint32_t timeout_ms,uint8_t* response,size_t capacity,size_t* written,
+    mems_2j_transaction_report* report)
+{
+    return transaction_impl(s,request,request_length,prefix,prefix_length,timeout_ms,
+        response,capacity,written,report,prefix_length,MEMS_CODEC_MAX_PAYLOAD);
+}
+bool mems_manager_mems2j_transaction_checked(mems_manager_mems2j_session* s,
+    const uint8_t* request,size_t request_length,const uint8_t* prefix,size_t prefix_length,
+    uint32_t timeout_ms,size_t minimum_reply,size_t maximum_reply,
+    uint8_t* response,size_t capacity,size_t* written,mems_2j_transaction_report* report)
+{
+    return transaction_impl(s,request,request_length,prefix,prefix_length,timeout_ms,
+        response,capacity,written,report,minimum_reply,maximum_reply);
 }

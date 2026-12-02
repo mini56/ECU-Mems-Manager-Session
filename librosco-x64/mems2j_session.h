@@ -137,6 +137,19 @@ ROSCO_API bool mems_manager_mems2j_transaction(mems_manager_mems2j_session* s,
     uint32_t timeout_ms,uint8_t* response,size_t capacity,size_t* written,
     mems_2j_transaction_report* report);
 
+/* Same read-only request policy and transport as the raw transaction.
+ * Explicit inclusive payload length bounds, including the positive prefix.
+ * Exact length: minimum_reply == maximum_reply. The caller establishes the
+ * bounds from independent protocol evidence; no ROM layout is inferred.
+ * An invalid range is rejected before I/O. A matching prefix with an
+ * out-of-range length is a protocol failure; output remains unchanged.
+ * The wire trace still receives the actual bytes, including rejected replies.
+ * No additional ECU command is sent. */
+ROSCO_API bool mems_manager_mems2j_transaction_checked(mems_manager_mems2j_session* s,
+    const uint8_t* request,size_t request_length,const uint8_t* prefix,size_t prefix_length,
+    uint32_t timeout_ms,size_t minimum_reply,size_t maximum_reply,
+    uint8_t* response,size_t capacity,size_t* written,mems_2j_transaction_report* report);
+
 #ifdef __cplusplus
 }
 #endif

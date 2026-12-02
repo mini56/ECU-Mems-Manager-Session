@@ -1,0 +1,6 @@
+# Lot 74 — contrat de réponse MEMS 2J
+Base 7cfa94a798f600e0d517f2313f88ecebe553526f. AGENT.md relu.
+
+J11 : ajout de mems_manager_mems2j_transaction_checked @206. Contrat explicite de longueur minimale/maximale, ou longueur exacte, incluant le préfixe positif. Rejet avant émission des bornes incohérentes et capacités insuffisantes pour le minimum. Rejet après réception des réponses hors contrat, avec état PROTOCOL_FAILURE et sans écrasement du buffer utilisateur. Les traces série existantes conservent les octets reçus. Le chemin brut historique conserve ses bornes et services 21/3E/23, sans nouveau service ni filtre de firmware. Les deux interfaces utilisent un moteur commun, la nouvelle interface ajoute un contrat de longueur indépendant et n'est pas un alias.
+
+Tests C ajoutés : 448 combinaisons longueur min/max/réponse, capacité insuffisante, préfixe altéré, timeout. Non exécutés. Contrôle statique DEF : 202 entrées précédentes identiques, 203 noms uniques. Déclarations, garde et ABI adaptés. Aucun nouveau contrat ROM par variante démontré : J11 reste partiel à ce titre, Q04/Q08–Q11 ouverts. Aucun changement du logiciel principal, aucune compilation, aucun lancement manuel de run.
