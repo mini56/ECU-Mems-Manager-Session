@@ -1,13 +1,9 @@
 # Relance SESSION 326 sur les assertions Qt corrigees (07e5d642).
-# SESSION 326 : executable x64 et traductions modifiees, sans Setup ni publication.
+# SESSION 326 : executable x64 et traductions completes, sans Setup ni publication.
 name: SESSION 326 - EXE et traductions
 run-name: SESSION 326 - EXE x64, traductions et tests - ${{ github.sha }}
 on:
   workflow_dispatch:
-  push:
-    branches: [fix-documentary-additive-session-161-20261118]
-    paths:
-      - '.github/workflows/session-326-exe-translations.yml'
 concurrency:
   group: session-326-cumulative
   cancel-in-progress: false
@@ -570,42 +566,67 @@ jobs:
           python -c "import pefile; p=pefile.PE(r'$exe'); assert p.FILE_HEADER.Machine==0x8664"
           if($LASTEXITCODE -ne 0){throw 'EXE_NOT_X64'}
           Write-Host "SESSION_326_EXE_SHA256=$((Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash)"
-      - name: Constituer le remplacement EXE et les 19 traductions corrigees
+      - name: Constituer et verifier le remplacement EXE et toutes les traductions
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
           $out='replacement-session-326'
           New-Item -ItemType Directory -Force $out | Out-Null
           Copy-Item build-session-326/Release/ecu_mems_manager.exe "$out/ecu_mems_manager.exe"
-          $files=@(
-            'translations/de/de_diagnostic.json',
-            'translations/de/de_session223.json',
-            'translations/de/de_summary.json',
-            'translations/en/en_diagnostic.json',
-            'translations/en/en_session223.json',
-            'translations/en/en_summary.json',
-            'translations/es/es_diagnostic.json',
-            'translations/es/es_session223.json',
-            'translations/es/es_summary.json',
-            'translations/fr/fr_diagnostic.json',
-            'translations/fr/fr_mainwindow.json',
-            'translations/fr/fr_session223.json',
-            'translations/fr/fr_summary.json',
-            'translations/it/it_diagnostic.json',
-            'translations/it/it_session223.json',
-            'translations/it/it_summary.json',
-            'translations/pt/pt_diagnostic.json',
-            'translations/pt/pt_session223.json',
-            'translations/pt/pt_summary.json'
-          )
-          foreach($file in $files){
-            $src=Join-Path 'build-session-326/Release' $file
-            $dst=Join-Path $out $file
-            New-Item -ItemType Directory -Force (Split-Path $dst) | Out-Null
-            Copy-Item -LiteralPath $src -Destination $dst -Force
-            if((Get-FileHash -LiteralPath $src -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath $dst -Algorithm SHA256).Hash){throw "TRANSLATION_COPY_FAILED_$file"}
-          }
-          if(@(Get-ChildItem $out -Recurse -File).Count -ne 20){throw 'REPLACEMENT_FILE_COUNT_INVALID'}
+          # Validate the actual deliverable, not just the temporary full distribution.
+          @'
+          import hashlib
+          import json
+          import shutil
+          from pathlib import Path
+
+          source = Path("translations")
+          built = Path("build-session-326/Release/translations")
+          target = Path("replacement-session-326/translations")
+          languages = ("fr", "en", "de", "es", "it", "pt")
+
+          def inventory(root):
+              assert root.is_dir(), f"Missing translation directory: {root}"
+              return {p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+                      for p in root.rglob("*") if p.is_file()}
+
+          expected = inventory(source)
+          assert expected, "No translation files"
+          assert inventory(built) == expected, "Compiled translation tree differs from source"
+          shutil.copytree(built, target, dirs_exist_ok=True)
+          assert inventory(target) == expected, "Replacement translation tree is incomplete"
+
+          for lang in languages:
+              folder = target / lang
+              base = folder / (lang + ".json")
+              assert base.is_file(), f"{lang}: base catalogue missing"
+              modules = sorted(folder.glob(lang + "_*.json"))
+              assert modules, f"{lang}: translation modules missing"
+              dictionary = {}
+              for path in [base, *modules]:
+                  fragment = json.loads(path.read_text(encoding="utf-8-sig"))
+                  assert isinstance(fragment, dict), str(path)
+                  for key, value in fragment.items():
+                      if key.isdigit() and isinstance(value, str):
+                          dictionary[int(key)] = value
+              # Reproduce the runtime lookup for the visible regression keys.
+              keys = (101, 102, 103, 104, 106, 107, 108, 1001, 1003, 1006,
+                      1011, 1012, 1015, 1016, 1017, 1018, 2001, 3001, 4001,
+                      5001, 6002, 6206, 7100, 7101, 7114, 7115, 7141, 7142,
+                      7145, 7146, 7147, 7148, 7149, 7152, 7900, 7909, 7916,
+                      16200, 16800, 2972101)
+              missing = [key for key in keys if not dictionary.get(key, "").strip()
+                         or dictionary[key].strip() == f"[{key:04d}]"]
+              assert not missing, f"{lang}: missing visible labels {missing}"
+              print(f"TRANSLATIONS_OK {lang}: {1 + len(modules)} JSON files, {len(dictionary)} keys")
+
+          replacement = Path("replacement-session-326")
+          actual = {p.relative_to(replacement).as_posix()
+                    for p in replacement.rglob("*") if p.is_file()}
+          assert actual == {"ecu_mems_manager.exe"} | {"translations/" + p for p in expected}
+          print(f"REPLACEMENT_COMPLETE: EXE + {len(expected)} translation files; no DLL or Setup")
+          '@ | python -
+          if($LASTEXITCODE -ne 0){throw 'REPLACEMENT_TRANSLATION_VALIDATION_FAILED'}
       - name: Fournir le remplacement sans DLL ni Setup
         uses: actions/upload-artifact@v4
         with:
