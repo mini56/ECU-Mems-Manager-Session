@@ -237,3 +237,4 @@ EXPORTS
     mems_manager_firmware_parse_header_partial @233
     mems_manager_injection_acquire_series_ex @234
     mems_manager_mems2j_read_rom_partial @235
+    mems_manager_auto_get_last_raw_reply @236

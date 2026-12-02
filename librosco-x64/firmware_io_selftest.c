@@ -79,6 +79,16 @@ int main(void)
         CHECK(mems_manager_firmware_read_file(path,NULL,0,&len)&&len==3);
         len=999;CHECK(!mems_manager_firmware_read_file(path,buffer,2,&len)&&len==999&&buffer[0]==0xAA);
         CHECK(mems_manager_firmware_read_file(path,buffer,sizeof(buffer),&len)&&len==3&&!memcmp(buffer,abc,3)&&buffer[3]==0xAA);
+        /* A file larger than the former cap remains queryable; a small
+         * buffer still cannot be overwritten. No large allocation needed. */
+        fp=NULL;CHECK(_wfopen_s(&fp,path,L"wb")==0&&fp!=NULL);
+        if(fp){
+            CHECK(_fseeki64(fp,(int64_t)MEMS_FW_MAX_FILE_BYTES,SEEK_SET)==0);
+            CHECK(fputc(0x5A,fp)!=EOF);CHECK(fclose(fp)==0);
+        }
+        len=999;CHECK(mems_manager_firmware_read_file(path,NULL,0,&len)&&len==(size_t)MEMS_FW_MAX_FILE_BYTES+1u);
+        len=999;memset(buffer,0xAA,sizeof(buffer));
+        CHECK(!mems_manager_firmware_read_file(path,buffer,sizeof(buffer),&len)&&len==999&&buffer[0]==0xAA);
         CHECK(DeleteFileW(path));
         memset(buffer,0xAA,sizeof(buffer));len=999;
         CHECK(!mems_manager_firmware_read_file(path,buffer,sizeof(buffer),&len)&&len==999&&

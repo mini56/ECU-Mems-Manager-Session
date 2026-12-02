@@ -15,7 +15,8 @@ typedef struct mems_hex_image {uint32_t first_address,last_address;uint64_t data
 /* Strict Intel HEX text, types 00..05, mandatory EOF and checksums.
  * Output window starts at base, holes filled FF, present mask 0/1.
  * Reject overlapping data records, address overflow and data outside window.
- * Caller allocates both distinct buffers, capacity 1..64 MiB.
+ * Caller allocates both distinct buffers; capacity bounded by the 32-bit
+ * address space, size_t and available memory.
  * Outputs unchanged on failure. Raw binary .hex is NOT Intel HEX. */
 ROSCO_API bool mems_manager_intel_hex_decode(const uint8_t* text,size_t length,uint32_t base,
     uint8_t* image,uint8_t* present,size_t capacity,mems_hex_image* out);

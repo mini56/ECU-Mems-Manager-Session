@@ -178,6 +178,7 @@ typedef struct mems_manager_read_observation {
 ROSCO_API bool mems_manager_auto_get_read_observation(const mems_manager_auto_session *s,
     uint8_t service,uint8_t id,mems_manager_read_observation *out);
 #define MEMS_MANAGER_TRACE_BYTES 512u
+/* Historical sizing recommendation, not a retention limit. */
 #define MEMS_MANAGER_TRACE_EVENTS 256u
 typedef struct mems_manager_trace_event {
     uint64_t sequence,tick_ms,dropped_total;
@@ -187,8 +188,11 @@ typedef struct mems_manager_trace_event {
     uint8_t direction,reserved;
     uint8_t bytes[MEMS_MANAGER_TRACE_BYTES];
 } mems_manager_trace_event;
-/* Consume oldest retained TX/RX event. Bounded FIFO drops oldest on overflow;
- * sequence and dropped_total expose gaps. Failed probe events retain their
+/* Consume oldest retained TX/RX event. FIFO grows as evidence arrives;
+ * no fixed event limit. Allocation failure drops only the new chunk,
+ * with sequence/dropped_total exposing the gap. Drain regularly to bound
+ * memory use; disconnect and explicit clear release storage.
+ * Failed probe events retain their
  * own family/port. All engine protocols through this auto-session API.
  * Caller persists auto-session events to file. Direct legacy calls outside
  * the auto-session retain the existing opt-in Manager file trace.
@@ -207,6 +211,19 @@ ROSCO_API bool mems_manager_set_session_timeouts(mems_manager_auto_session *s,
     const mems_manager_session_timeouts *timeouts);
 ROSCO_API bool mems_manager_get_session_timeouts(mems_manager_auto_session *s,
     mems_manager_session_timeouts *timeouts);
+/* Most recent accepted individual raw read (80/7D, 21/id, or 18/0).
+ * A coherent reply survives caller-buffer failure or late cancellation;
+ * operation_status retains the actual call result. No new ECU request.
+ * A subsequent attempted raw read without a valid reply invalidates it.
+ * Pre-I/O rejected calls and non-raw operations do not change this record.
+ * This is raw evidence, not proof of interpretation or session health. */
+typedef struct mems_manager_raw_reply {
+    uint32_t family,operation_status;
+    uint16_t length;
+    uint8_t service,id,bytes[MEMS_CODEC_MAX_PAYLOAD];
+} mems_manager_raw_reply;
+ROSCO_API bool mems_manager_auto_get_last_raw_reply(const mems_manager_auto_session *s,
+    mems_manager_raw_reply *out);
 #ifdef __cplusplus
 }
 #endif

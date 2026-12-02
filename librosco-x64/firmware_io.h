@@ -8,9 +8,11 @@ extern "C" {
 /* Offline operations only: no ECU connection, no programming or write access.
  * Output structures/buffers are unchanged on failure. Buffers/outputs must
  * not overlap unless explicitly permitted. All sizes are byte counts. */
+/* Historical recommended workspace size, not a file-size limit. */
 #define MEMS_FW_MAX_FILE_BYTES (64u * 1024u * 1024u)
 /* Open the supplied local path in binary read-only mode. With out=NULL and
- * capacity=0 query size only. Otherwise copy the entire file or fail. The
+ * capacity=0 query size only. Otherwise copy the entire file or fail.
+ * File size is bounded by size_t, actual buffer capacity and resources. The
  * caller must keep the file unchanged between query and read. No extension
  * assumptions (a number of archive HEX files are actually raw binaries). */
 ROSCO_API bool mems_manager_firmware_read_file(const wchar_t* path,uint8_t* out,

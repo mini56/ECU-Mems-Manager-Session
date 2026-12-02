@@ -10,6 +10,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
+typedef struct trace_node {
+    struct trace_node *next;
+    mems_manager_trace_event event;
+} trace_node;
 struct mems_manager_auto_session {
     mems_manager_auto_identity identity;
     mems_info legacy;
@@ -32,8 +36,9 @@ struct mems_manager_auto_session {
     mems_manager_read_observation legacy_read[2],framed_read[256],mems3_fault_read;
     uint32_t probe_family;
     char probe_port[16];
-    mems_manager_trace_event events[MEMS_MANAGER_TRACE_EVENTS];
-    size_t trace_head,trace_count;
+    trace_node *trace_head,*trace_tail;
+    bool has_raw_reply;
+    mems_manager_raw_reply raw_reply;
     uint64_t trace_sequence,trace_dropped;
 };
 static bool cancelled_now(mems_manager_auto_session *s)
@@ -81,21 +86,25 @@ static void native_trace(void *user,int direction,uint64_t tick,
     if(!bytes||!length)return;
     capture_wire_event(s,direction,tick,length);
     while(offset<length){
-        size_t n=length-offset,index;
+        size_t n=length-offset;
         mems_manager_trace_event *event;
         if(n>MEMS_MANAGER_TRACE_BYTES)n=MEMS_MANAGER_TRACE_BYTES;
-        if(s->trace_count==MEMS_MANAGER_TRACE_EVENTS){
-            s->trace_head=(s->trace_head+1)%MEMS_MANAGER_TRACE_EVENTS;
-            --s->trace_count;++s->trace_dropped;
+        const uint64_t sequence=++s->trace_sequence;
+        trace_node *node=(trace_node*)calloc(1,sizeof(*node));
+        if(!node){
+            /* Resource exhaustion is reported, not an arbitrary FIFO cap.
+             * Previously retained evidence remains intact. */
+            s->trace_dropped=saturating_add(s->trace_dropped,1);
+            offset+=n;continue;
         }
-        index=(s->trace_head+s->trace_count)%MEMS_MANAGER_TRACE_EVENTS;
-        event=&s->events[index];memset(event,0,sizeof(*event));
-        event->sequence=++s->trace_sequence;event->tick_ms=tick;
+        event=&node->event;
+        event->sequence=sequence;event->tick_ms=tick;
         event->dropped_total=s->trace_dropped;event->family=s->probe_family;
         memcpy(event->port,s->probe_port,sizeof(event->port));
         event->direction=(uint8_t)direction;event->length=(uint16_t)n;
         memcpy(event->bytes,bytes+offset,n);
-        ++s->trace_count;offset+=n;
+        if(s->trace_tail)s->trace_tail->next=node;else s->trace_head=node;
+        s->trace_tail=node;offset+=n;
     }
     if(s->trace)s->trace(s->user,direction,tick,bytes,length);
 }
@@ -213,7 +222,7 @@ static bool connect_impl(const char *preferred_device,uint8_t cable,
     }
     if(cancelled_now(s))status=MEMS_MANAGER_AUTO_CANCELLED;
 done:
-    if(s){release_transport(s);free(s);}
+    if(s){release_transport(s);mems_manager_clear_trace(s);free(s);}
     free(adapters);
     if(result)*result=status;
     return status==MEMS_MANAGER_AUTO_OK;
@@ -284,7 +293,7 @@ void mems_manager_disconnect_auto(mems_manager_auto_session *s)
     /* In particular, a callback must not free the live operation's session.
      * Owner-thread close only; rejected active close must be retried later. */
     if(s && InterlockedCompareExchange(&s->operation_state,3,0)==0){
-        release_transport(s);free(s);
+        release_transport(s);mems_manager_clear_trace(s);free(s);
     }
 }
 
@@ -382,15 +391,40 @@ bool mems_manager_auto_get_exchange_timing(const mems_manager_auto_session *s,me
 }
 bool mems_manager_get_next_trace_event(mems_manager_auto_session *s,mems_manager_trace_event *out)
 {
-    if(!s||!out||!s->trace_count)return false;
-    *out=s->events[s->trace_head];
-    /* Report losses so far, even if oldest retained event predates overflow. */
+    if(!s||!out||!s->trace_head)return false;
+    trace_node *node=s->trace_head;
+    *out=node->event;
     out->dropped_total=s->trace_dropped;
-    s->trace_head=(s->trace_head+1)%MEMS_MANAGER_TRACE_EVENTS;--s->trace_count;
-    return true;
+    s->trace_head=node->next;
+    if(!s->trace_head)s->trace_tail=NULL;
+    free(node);return true;
 }
 void mems_manager_clear_trace(mems_manager_auto_session *s)
-{if(s){s->trace_head=s->trace_count=0;s->trace_dropped=0;}}
+{
+    if(!s)return;
+    while(s->trace_head){
+        trace_node *node=s->trace_head;s->trace_head=node->next;free(node);
+    }
+    s->trace_tail=NULL;s->trace_dropped=0;
+}
+static void retain_raw_reply(mems_manager_auto_session *s,uint8_t service,uint8_t id,
+    bool valid,const uint8_t *raw,size_t length)
+{
+    s->has_raw_reply=valid;
+    if(!valid)return;
+    memset(&s->raw_reply,0,sizeof(s->raw_reply));
+    s->raw_reply.family=s->identity.family;
+    s->raw_reply.operation_status=s->last.status;
+    s->raw_reply.service=service;s->raw_reply.id=id;
+    s->raw_reply.length=(uint16_t)length;
+    memcpy(s->raw_reply.bytes,raw,length);
+}
+bool mems_manager_auto_get_last_raw_reply(const mems_manager_auto_session *s,
+    mems_manager_raw_reply *out)
+{
+    if(!s||!out||s->operation_state!=0||!s->has_raw_reply)return false;
+    *out=s->raw_reply;return true;
+}
 static void record_read(mems_manager_auto_session *s,mems_manager_read_observation *o,
     bool valid_reply,size_t length)
 {
@@ -447,6 +481,7 @@ bool mems_manager_auto_read_legacy_frame(mems_manager_auto_session *s,uint8_t co
     if(short_output&&s->last.status!=MEMS_MANAGER_TRANSPORT_CANCELLED)
         s->last.status=MEMS_MANAGER_TRANSPORT_INVALID;
     record_read(s,&s->legacy_read[command==0x7Du],ok&&!malformed,n);
+    retain_raw_reply(s,command,0,ok&&!malformed,tmp,n);
     if(!published)return false;
     memcpy(raw,tmp,n);*length=n;return true;
 }
@@ -459,8 +494,11 @@ bool mems_manager_auto_read_measurement(mems_manager_auto_session *s,uint8_t id,
     start=GetTickCount64();
     ok=s->j2?mems_manager_mems2j_read_measurement(s->j2,id,tmp,sizeof(tmp),&n,metrics?&m:NULL):
         mems_manager_mems3_read_measurement(s->m3,id,tmp,sizeof(tmp),&n,metrics?&m:NULL);
-    const bool invalid_payload=ok && (n<2 || n>sizeof(tmp) || tmp[0]!=0x61 || tmp[1]!=id ||
-              (metrics && (m.id!=id || m.count>MEMS_CODEC_MAX_METRICS)));
+    const bool invalid_payload=ok && (n<2 || n>sizeof(tmp) || tmp[0]!=0x61 || tmp[1]!=id);
+    /* A failed optional projection must not reject a valid raw response. */
+    if(metrics&&(m.id!=id||m.count>MEMS_CODEC_MAX_METRICS)){
+        memset(&m,0,sizeof(m));m.id=id;
+    }
     /* Receive into a full-size private buffer. The caller only needs room
      * for the actual reply, not the theoretical maximum. */
     const bool short_output=ok&&!invalid_payload&&n>capacity;
@@ -470,6 +508,7 @@ bool mems_manager_auto_read_measurement(mems_manager_auto_session *s,uint8_t id,
         else if(short_output)s->last.status=MEMS_MANAGER_TRANSPORT_INVALID;
     }
     record_read(s,&s->framed_read[id],ok&&!invalid_payload,n);
+    retain_raw_reply(s,0x21u,id,ok&&!invalid_payload,tmp,n);
     if(!published)return false;
     memcpy(raw,tmp,n);*length=n;if(metrics)*metrics=m;return true;
 }
@@ -491,6 +530,7 @@ bool mems_manager_auto_read_faults(mems_manager_auto_session *s,uint8_t *raw,siz
         else if(short_output)s->last.status=MEMS_MANAGER_TRANSPORT_INVALID;
     }
     record_read(s,s->j2?&s->framed_read[0x19u]:&s->mems3_fault_read,ok&&!invalid_payload,n);
+    retain_raw_reply(s,s->j2?0x21u:0x18u,s->j2?0x19u:0u,ok&&!invalid_payload,tmp,n);
     if(!published)return false;
     memcpy(raw,tmp,n);*length=n;return true;
 }

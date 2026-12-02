@@ -40,8 +40,8 @@ bool mems_manager_intel_hex_decode(const uint8_t* text,size_t length,uint32_t ba
 {
     uint8_t* data=NULL,*mask=NULL;bool ok=false,eof=false;
     uint64_t upper=0;size_t p=0;mems_hex_image r={UINT32_MAX,0,0};
-    if(!text||!length||!image||!present||!out||!capacity||capacity>MEMS_FW_MAX_FILE_BYTES||
-       (uint64_t)base+capacity>UINT64_C(0x100000000))return false;
+    if(!text||!length||!image||!present||!out||!capacity||
+       (uint64_t)capacity>UINT64_C(0x100000000)-base)return false;
     data=(uint8_t*)malloc(capacity);mask=(uint8_t*)calloc(capacity,1);
     if(!data||!mask)goto done;
     memset(data,0xFF,capacity);
@@ -304,8 +304,8 @@ bool mems_manager_legacy_rom_checksum_inspect(uint32_t base,const uint8_t* image
     size_t length,mems_legacy_checksum_inspection* out)
 {
     mems_legacy_checksum_inspection r={0};
-    if(!image||!length||!out||length>MEMS_FW_MAX_FILE_BYTES||
-       (uint64_t)base+length>UINT64_C(0x100000000))return false;
+    if(!image||!length||!out||
+       (uint64_t)length>UINT64_C(0x100000000)-base)return false;
     if(present)for(size_t i=0;i<length;++i)if(present[i]>1u)return false;
     const crc_view v={image,present,base,length};
     const unsigned found=crc_find_contract(&v,true,&r.contract,&r.initialization_address);
@@ -348,8 +348,8 @@ bool mems_manager_firmware_check_covered_region(uint8_t kind,uint32_t base,
     case MEMS_FW_CHECK_3_EU4_MAP:r.region_start=0x170000u;r.region_bytes=0x8000u;native_region=MEMS_FW_MEMS3_EU4_MAP;break;
     default:return false;
     }
-    if(!out||!image||!length||length>MEMS_FW_MAX_FILE_BYTES||
-       (uint64_t)base+length>UINT64_C(0x100000000))return false;
+    if(!out||!image||!length||
+       (uint64_t)length>UINT64_C(0x100000000)-base)return false;
     if(present)for(size_t i=0;i<length;++i)if(present[i]>1u)return false;
     if(!r.required_bytes)r.required_bytes=r.region_bytes;
     r.first_missing=UINT32_MAX;
@@ -502,8 +502,8 @@ bool mems_manager_legacy_startup_inspect(uint32_t base,const uint8_t* image,cons
         0xC6,0x1B,0x1C,0x89,0x24,0,0x1A,0xD7,0xF7,0xA1,0x1E,0,0x1A,
         0x9A,0x1B,0x1C,0xD7,0x12,0x89,0x24,0,0x1A,0xD7,0xF5};
     mems_legacy_startup_observation r={0};
-    if(!image||!length||!out||length>MEMS_FW_MAX_FILE_BYTES||
-       (uint64_t)base+length>UINT64_C(0x100000000))return false;
+    if(!image||!length||!out||
+       (uint64_t)length>UINT64_C(0x100000000)-base)return false;
     if(present)for(size_t i=0;i<length;++i)if(present[i]>1u)return false;
     const crc_view v={image,present,base,length};
     const uint8_t* sig=crc_span(&v,0x4000u,4);

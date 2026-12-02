@@ -58,7 +58,7 @@ static bool fake3(const char *p,mems_manager_mems3_session **s,
     *s=(mems_manager_mems3_session*)(uintptr_t)4;++g.live;return true;
 }
 static mems_manager_auto_session *active;
-static bool cancel_in_read,fail_read,close_in_read,bad_measurement,partial_faults,header_only_faults;
+static bool cancel_in_read,fail_read,close_in_read,bad_measurement,bad_projection,partial_faults,header_only_faults;
 static bool fake_legacy_read(mems_info *i,mems_data *data){
     (void)i;memset(data,0,sizeof(*data));data->engine_rpm=1234;
     if(close_in_read)mems_manager_disconnect_auto(active);
@@ -88,7 +88,7 @@ static uint64_t fake_exchange_sequence;
 static bool fake_measure(uint8_t id,uint8_t *raw,size_t cap,size_t *n,mems_codec_measurements *m){
     ++fake_exchange_sequence;
     CHECK(cap>=4);raw[0]=0x61;raw[1]=bad_measurement?(uint8_t)(id+1):id;raw[2]=0x01;raw[3]=0x02;*n=4;
-    if(m){memset(m,0,sizeof(*m));m->id=id;}
+    if(m){memset(m,0,sizeof(*m));m->id=id;if(bad_projection)m->count=255;}
     if(cancel_in_read)CHECK(mems_manager_cancel_current(active));
     return !fail_read;
 }
@@ -306,6 +306,8 @@ int main(void){
             memset(short_buffer,0xAA,sizeof(short_buffer));n=987;metrics.id=0xEE;
             CHECK(!mems_manager_auto_read_measurement(s,9,short_buffer,3,&n,&metrics));
             CHECK(n==987&&short_buffer[0]==0xAA&&short_buffer[3]==0xAA&&metrics.id==0xEE);
+            mems_manager_raw_reply retained;
+            CHECK(mems_manager_auto_get_last_raw_reply(s,&retained)&&retained.family==20&&retained.length==4&&retained.service==0x21&&retained.id==9&&retained.bytes[3]==2&&retained.operation_status==MEMS_MANAGER_TRANSPORT_INVALID);
             CHECK(mems_manager_get_transport_error(s,&error)&&error.status==MEMS_MANAGER_TRANSPORT_INVALID&&!error.has_native_status&&error.has_timing);
             CHECK(!mems_manager_auto_read_faults(s,short_buffer,3,&n));
             CHECK(n==987&&short_buffer[0]==0xAA&&short_buffer[3]==0xAA);
@@ -316,6 +318,11 @@ int main(void){
         CHECK(!mems_manager_auto_read_measurement(s,9,raw,sizeof(raw),&n,&metrics)&&n==987&&raw[0]==0xAA);
         CHECK(mems_manager_get_transport_error(s,&error)&&error.status==MEMS_MANAGER_TRANSPORT_NATIVE_FAILURE&&!error.has_native_status&&error.has_timing);
         bad_measurement=false;
+        mems_manager_raw_reply retained;
+        CHECK(!mems_manager_auto_get_last_raw_reply(s,&retained));
+        bad_projection=true;
+        CHECK(mems_manager_auto_read_measurement(s,9,raw,sizeof(raw),&n,&metrics)&&n==4&&metrics.id==9&&!metrics.count&&raw[3]==2);
+        bad_projection=false;
         CHECK(mems_manager_auto_keepalive(s));
         fail_read=true;n=999;
         CHECK(!mems_manager_auto_read_measurement(s,9,raw,sizeof(raw),&n,NULL)&&n==999);
@@ -323,11 +330,23 @@ int main(void){
         fail_read=false;cancel_in_read=true;
         CHECK(!mems_manager_auto_read_measurement(s,9,raw,sizeof(raw),&n,NULL)&&n==999);
         cancel_in_read=false;
+        CHECK(mems_manager_auto_get_last_raw_reply(s,&retained)&&retained.length==4&&retained.operation_status==MEMS_MANAGER_TRANSPORT_CANCELLED);
         CHECK(mems_manager_auto_read_measurement(s,9,raw,sizeof(raw),&n,NULL)&&n==4);
         mems_manager_clear_trace(s);
         for(unsigned i=0;i<MEMS_MANAGER_TRACE_EVENTS+3;++i)native_trace(s,2,i,b,sizeof(b));
-        CHECK(mems_manager_get_next_trace_event(s,&ev)&&ev.dropped_total==3&&ev.family==20&&ev.length==2&&ev.bytes[1]==9&&strcmp(ev.port,"COM1")==0);
-        CHECK(ev.tick_ms==3);
+        for(unsigned i=0;i<MEMS_MANAGER_TRACE_EVENTS+3;++i){
+            CHECK(mems_manager_get_next_trace_event(s,&ev)&&ev.dropped_total==0&&ev.family==20&&ev.length==2&&ev.bytes[1]==9&&strcmp(ev.port,"COM1")==0);
+            CHECK(ev.tick_ms==i);
+        }
+        CHECK(!mems_manager_get_next_trace_event(s,&ev));
+        uint8_t long_trace[1200];for(unsigned i=0;i<sizeof(long_trace);++i)long_trace[i]=(uint8_t)i;
+        native_trace(s,2,17,long_trace,sizeof(long_trace));
+        size_t seen=0;
+        while(mems_manager_get_next_trace_event(s,&ev)){
+            CHECK(ev.tick_ms==17&&ev.length<=sizeof(ev.bytes)&&seen+ev.length<=sizeof(long_trace));
+            CHECK(!memcmp(ev.bytes,long_trace+seen,ev.length));seen+=ev.length;
+        }
+        CHECK(seen==sizeof(long_trace));
         mems_manager_clear_trace(s);CHECK(!mems_manager_get_next_trace_event(s,&ev));
         mems_manager_disconnect_auto(s);s=NULL;CHECK(!g.live);
     }
@@ -390,6 +409,8 @@ int main(void){
             cancel_in_read=true;CHECK(!mems_manager_auto_read_legacy_frame(s,0x7D,raw,sizeof(raw),&length));cancel_in_read=false;
             CHECK(mems_manager_get_transport_error(s,&err)&&err.status==MEMS_MANAGER_TRANSPORT_CANCELLED);
             CHECK(length==777&&!memcmp(raw,before,sizeof(raw)));
+            mems_manager_raw_reply retained;
+            CHECK(mems_manager_auto_get_last_raw_reply(s,&retained)&&retained.family==family&&retained.length==255&&retained.service==0x7D&&retained.operation_status==MEMS_MANAGER_TRANSPORT_CANCELLED);
             mems_manager_disconnect_auto(s);s=NULL;active=NULL;
         }
         reset();g.success_family=20;g.success_port=1;
