@@ -684,6 +684,8 @@ void MainWindow::setupWidgets()
   // misleading modal error.
   connect(m_mems, &MEMSInterface::adjustmentsSaveDiagnostic, this,
           [](const QString &detail) { EcuCommunicationLog::note(detail); });
+  connect(m_mems, &MEMSInterface::resetCommandDiagnostic, this,
+          [](const QString &detail) { EcuCommunicationLog::note(detail); });
   connect(m_mems, &MEMSInterface::adjustmentsSaveAcknowledged, this, [this]() {
       QMessageBox::information(this, I18n::text(7080), I18n::text(7081));
   });

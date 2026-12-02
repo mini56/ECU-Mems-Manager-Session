@@ -39,3 +39,27 @@ assert "saveTimeouts.ReadTotalTimeoutConstant = 700;" in m
 assert "SAVE81_ACK_00_DUREE_TRANSACTION_MS=%1" in m
 print("ADJUSTMENTS_EIGHT_SINGLE_QT_SLOT_CONNECTIONS_PASS")
 print("SAVE81_CONFIRMED_PATH_PRESERVED")
+
+# Reset regression: historical byte assignments retained, response exposed and
+# assessed before success, no extra write or interleaved polling.
+dispatcher=(root/"memsinterface_dispatch.cpp").read_text(encoding="utf8")
+start=m.index("void MEMSInterface::executeResetCommand(")
+end=m.index("void MEMSInterface::onResetAdjustmentsRequested()",start)
+reset=m[start:end]
+assert "executeResetCommand(0x0Fu);" in m
+assert "executeResetCommand(0xFAu);" in m
+assert reset.count("guardedResetCommand(command,&reply)")==1
+assert "received && reply==0x00" in reset
+assert reset.index("received && reply==0x00")<reset.index("emit adjustmentsResetSuccess();")<reset.index("emit ECUResetSuccess();")
+assert "if (!received)m_stopPolling=true;" in reset
+assert "SetCommTimeouts(port,&previousTimeouts)" in reset
+assert reset.index("SetCommTimeouts(port,&resetTimeouts)")<reset.index("guardedResetCommand(command,&reply)")
+assert "processEvents(" not in reset
+assert "injectionRamTestRunning" in reset and "mappedInjectionModeActive" in reset
+assert "allowsMutation(ecuFamily(),diagnosticMode(),command)" in reset
+guard=dispatcher.split("bool MEMSInterface::guardedResetCommand(",1)[1].split("void MEMSInterface::onProtocolCommandRequested",1)[0]
+assert "mems_command_kline19(&m_memsinfo,command,m_kline19LocalEcho,reply)" in guard
+assert "mems_test_actuator(&m_memsinfo,static_cast<actuator_cmd>(command),reply)" in guard
+assert "resetCommandDiagnostic" in w
+assert "EcuCommunicationLog::note(detail)" in w
+print("RESET_0F_FA_ACK_AND_SERIAL_ISOLATION_SOURCE_CONTRACT_PASS")

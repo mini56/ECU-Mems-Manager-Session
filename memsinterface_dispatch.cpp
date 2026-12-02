@@ -122,34 +122,22 @@ bool MEMSInterface::guardedClearFaults()
     return ::mems_clear_faults(&m_memsinfo);
 }
 
-bool MEMSInterface::guardedResetAdjustments()
+bool MEMSInterface::guardedResetCommand(uint8_t command, uint8_t *reply)
 {
+    if (command!=0x0Fu && command!=0xFAu)
+        return false;
     if (property("injectionRamTestRunning").toBool() ||
         property("mappedInjectionModeActive").toBool())
         return false;
-    if (!MemsProtocolSafety::allowsMutation(ecuFamily(), diagnosticMode(), 0x0Fu))
+    if (!MemsProtocolSafety::allowsMutation(ecuFamily(), diagnosticMode(), command))
         return false;
-    #ifdef MEMS_NATIVE_KLINE_19
+    // Both existing transport primitives check the command echo and read
+    // one reply byte. Unlike the named reset wrappers, they expose that byte.
+#ifdef MEMS_NATIVE_KLINE_19
     if (ecuFamily() == MemsEcuFamily::Mems19)
-        return ::mems_command_kline19(&m_memsinfo, 0x0Fu,
-                                       m_kline19LocalEcho, nullptr);
+        return ::mems_command_kline19(&m_memsinfo,command,m_kline19LocalEcho,reply);
 #endif
-    return ::mems_reset_adjustments(&m_memsinfo);
-}
-
-bool MEMSInterface::guardedResetEcu()
-{
-    if (property("injectionRamTestRunning").toBool() ||
-        property("mappedInjectionModeActive").toBool())
-        return false;
-    if (!MemsProtocolSafety::allowsMutation(ecuFamily(), diagnosticMode(), 0xFAu))
-        return false;
-    #ifdef MEMS_NATIVE_KLINE_19
-    if (ecuFamily() == MemsEcuFamily::Mems19)
-        return ::mems_command_kline19(&m_memsinfo, 0xFAu,
-                                       m_kline19LocalEcho, nullptr);
-#endif
-    return ::mems_reset_ECU(&m_memsinfo);
+    return ::mems_test_actuator(&m_memsinfo,static_cast<actuator_cmd>(command),reply);
 }
 
 void MEMSInterface::onProtocolCommandRequested(quint8 command)

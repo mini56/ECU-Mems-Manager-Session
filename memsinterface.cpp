@@ -150,25 +150,93 @@ void MEMSInterface::onSaveAdjustmentsRequested()
 }
 
 /**
+ * Execute a single historical reset request, synchronously on the serial
+ * worker. Preserve the existing command assignments; their physical
+ * semantics vary across documented MEMS implementations.
+ */
+void MEMSInterface::executeResetCommand(uint8_t command)
+{
+    if (!isConnected()) {
+        emit notConnected();
+        return;
+    }
+    const QString tag=command==0x0Fu?QStringLiteral("RESET0F"):QStringLiteral("RESETFA");
+    if (!m_initComplete || !mems_is_connected(&m_memsinfo) || m_stopPolling ||
+        m_shutdownRequested.loadAcquire()!=0 || m_disconnectRequested.loadAcquire()!=0 ||
+        property("injectionRamTestRunning").toBool() ||
+        property("mappedInjectionModeActive").toBool() ||
+        !MemsProtocolSafety::allowsMutation(ecuFamily(),diagnosticMode(),command)) {
+        emit resetCommandDiagnostic(tag+QStringLiteral("_COMMANDE_NON_ENVOYEE"));
+        emit errorSendingCommand();
+        return;
+    }
+
+    // Separate bounded receive windows for the two historical operations.
+    // 700 ms is a conservative transaction budget, NOT a measured reset
+    // response time. No other serial setting, command or firmware is changed.
+    constexpr unsigned resetAdjustmentsTimeoutMs=700;
+    constexpr unsigned resetEcuTimeoutMs=700;
+#ifdef WIN32
+    const HANDLE port=m_memsinfo.sd;
+    COMMTIMEOUTS previousTimeouts={};
+    if (port==nullptr || port==INVALID_HANDLE_VALUE ||
+        !GetCommTimeouts(port,&previousTimeouts)) {
+        emit resetCommandDiagnostic(tag+QStringLiteral("_LECTURE_TIMEOUT_ECHEC_COMMANDE_NON_ENVOYEE"));
+        emit errorSendingCommand();
+        return;
+    }
+    COMMTIMEOUTS resetTimeouts=previousTimeouts;
+    resetTimeouts.ReadTotalTimeoutMultiplier=0;
+    resetTimeouts.ReadTotalTimeoutConstant=command==0x0Fu
+        ?resetAdjustmentsTimeoutMs:resetEcuTimeoutMs;
+    if (!SetCommTimeouts(port,&resetTimeouts)) {
+        if (!SetCommTimeouts(port,&previousTimeouts))m_stopPolling=true;
+        emit resetCommandDiagnostic(tag+QStringLiteral("_CONFIGURATION_TIMEOUT_ECHEC_COMMANDE_NON_ENVOYEE"));
+        emit errorSendingCommand();
+        return;
+    }
+#else
+    Q_UNUSED(resetAdjustmentsTimeoutMs)
+    Q_UNUSED(resetEcuTimeoutMs)
+#endif
+
+    uint8_t reply=0xff;
+    QElapsedTimer timer;
+    timer.start();
+    // The slot runs between polling exchanges; no event pump or retransmit.
+    const bool received=guardedResetCommand(command,&reply);
+    const qint64 elapsed=timer.elapsed();
+#ifdef WIN32
+    if (!SetCommTimeouts(port,&previousTimeouts)) {
+        m_stopPolling=true;
+        emit resetCommandDiagnostic(tag+QStringLiteral("_RESTAURATION_TIMEOUT_ECHEC"));
+    }
+#endif
+    if (received && reply==0x00) {
+        emit resetCommandDiagnostic(tag+QStringLiteral("_ACK_00_DUREE_TRANSACTION_MS=%1").arg(elapsed));
+        // Historical UI completion means a positive protocol acknowledgement,
+        // not independent verification of adaptation values or a physical reboot.
+        if (command==0x0Fu)emit adjustmentsResetSuccess();
+        else emit ECUResetSuccess();
+        return;
+    }
+
+    // A missing reply cannot distinguish a completed reset from a failed
+    // transaction; stop polling before a late byte can enter the next read.
+    // A complete nonzero reply is recorded without claiming success.
+    if (!received)m_stopPolling=true;
+    const QString response=received?QStringLiteral("%1").arg(reply,2,16,QLatin1Char('0')).toUpper()
+        :QStringLiteral("ABSENTE");
+    emit resetCommandDiagnostic(tag+QStringLiteral("_CONFIRMATION_NON_RECUE_DUREE_TRANSACTION_MS=%1_REPONSE=%2")
+        .arg(elapsed).arg(response));
+}
+
+/**
  * Resets all adjustments.
  */
 void MEMSInterface::onResetAdjustmentsRequested()
 {
-  if (m_initComplete && mems_is_connected(&m_memsinfo))
-  {
-    if (guardedResetAdjustments())
-    {
-      // emit adjustmentsResetSuccess();
-    }
-    else
-    {
-      emit errorSendingCommand();
-    }
-  }
-  else
-  {
-    emit notConnected();
-  }
+    executeResetCommand(0x0Fu);
 }
 
 /**
@@ -176,21 +244,7 @@ void MEMSInterface::onResetAdjustmentsRequested()
  */
 void MEMSInterface::onResetECURequested()
 {
-  if (m_initComplete && mems_is_connected(&m_memsinfo))
-  {
-    if (guardedResetEcu())
-    {
-      emit ECUResetSuccess();
-    }
-    else
-    {
-      emit errorSendingCommand();
-    }
-  }
-  else
-  {
-    emit notConnected();
-  }
+    executeResetCommand(0xFAu);
 }
 
 /**

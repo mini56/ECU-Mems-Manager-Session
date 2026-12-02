@@ -130,6 +130,7 @@ signals:
     void recordedAnomaliesCleared(bool hadHistory);
     void adjustmentsSaveAcknowledged();
     void adjustmentsSaveDiagnostic(QString detail);
+    void resetCommandDiagnostic(QString detail);
     void adjustmentsResetSuccess();
     void ECUResetSuccess();
     void failedToConnect(QString dev);
@@ -247,8 +248,8 @@ private:
     bool guardedMemsTestActuator(actuator_cmd cmd, uint8_t *data);
     bool guardedMemsMoveIac(uint8_t desiredPos);
     bool guardedClearFaults();
-    bool guardedResetAdjustments();
-    bool guardedResetEcu();
+    bool guardedResetCommand(uint8_t command, uint8_t *reply);
+    void executeResetCommand(uint8_t command);
 };
 
 #endif // MEMSINTERFACE_H
