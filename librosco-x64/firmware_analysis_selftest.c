@@ -318,5 +318,34 @@ int main(void)
         CHECK(!mems_manager_mode4_find_word_read_contract(rom,0xE001,&q));
         CHECK(!mems_manager_mode4_find_word_read_contract(NULL,0x8000,&q));
     }
+    {
+        /* Real reset/register/RAM prefixes from two NA ROMs. Synthetic
+         * surrounding image; no claim that an ECU executed these tests. */
+        static uint8_t rom[0x8000],mask[sizeof(rom)];
+        static const uint8_t reset[]={0xB1,0x1E,0x0A,0xB1,0xE1,0x0A,0xE7,0xCB,7};
+        static const uint8_t na[]={0xA1,0x55,0x55,0x1A,0xA1,0xAA,0xAA,0x1C,0x89,0x55,0x55,0x1A,0xD7,0x3B,
+            0x89,0xAA,0xAA,0x1C,0xD7,0x35,0xA1,0xAA,0xAA,0x1A,0xA1,0x55,0x55,0x1C,
+            0x89,0xAA,0xAA,0x1A,0xD7,0x27,0x89,0x55,0x55,0x1C,0xD7,0x21,
+            0xB1,0x55,0x1C,0xA1,0x1E,0,0x1A,0x89,0,2,0x1A,0xDF,5,0xC6,0x1B,0x1C,0x27,0xF5,
+            0xA1,0x1E,0,0x1A,0x89,0,2,0x1A,0xDF,6,0x9A,0x1B,0x1C,0xDF,0xF5};
+        const uint8_t sig[]={0x45,0x59,0x21,0x53};
+        mems_legacy_startup_observation q,old;
+        memcpy(rom+0x80,reset,sizeof(reset));memcpy(rom+0x854,na,sizeof(na));
+        CHECK(mems_manager_legacy_startup_inspect(0x2000,rom,NULL,sizeof(rom),&q)&&q.reset_target==0x2854&&
+            q.register_test_address==0x2854&&q.ram_test_address==0x287C&&q.ram_first==0x1E&&q.ram_end_exclusive==0x200&&
+            q.flags==(MEMS_START_RESET_VECTOR|MEMS_START_SIGNATURE_PRESENT|MEMS_START_REGISTER_TEST_CODE|MEMS_START_RAM_TEST_CODE));
+        rom[0x854+40+8]=0xFF;rom[0x854+40+9]=1;rom[0x854+40+23]=0xFF;rom[0x854+40+24]=1;
+        CHECK(mems_manager_legacy_startup_inspect(0x2000,rom,NULL,sizeof(rom),&q)&&q.ram_end_exclusive==0x1FF);
+        rom[0x854+40+23]=0;
+        CHECK(mems_manager_legacy_startup_inspect(0x2000,rom,NULL,sizeof(rom),&q)&&!(q.flags&MEMS_START_RAM_TEST_CODE)&&(q.flags&MEMS_START_REGISTER_TEST_CODE));
+        CHECK(mems_manager_legacy_startup_inspect(0x4000,sig,NULL,sizeof(sig),&q)&&q.flags==(MEMS_START_SIGNATURE_PRESENT|MEMS_START_SIGNATURE_MATCH)&&!memcmp(q.signature,sig,4));
+        memset(mask,1,sizeof(mask));mask[0x80]=0;memcpy(rom+0x2000,sig,4);
+        CHECK(mems_manager_legacy_startup_inspect(0x2000,rom,mask,sizeof(rom),&q)&&q.flags==(MEMS_START_SIGNATURE_PRESENT|MEMS_START_SIGNATURE_MATCH));
+        mask[0x2002]=0;
+        CHECK(mems_manager_legacy_startup_inspect(0x2000,rom,mask,sizeof(rom),&q)&&q.flags==0);
+        old=q;mask[0]=2;
+        CHECK(!mems_manager_legacy_startup_inspect(0x2000,rom,mask,sizeof(rom),&q)&&!memcmp(&q,&old,sizeof(q)));
+        CHECK(!mems_manager_legacy_startup_inspect(UINT32_MAX,rom,NULL,sizeof(rom),&q));
+    }
     printf("FIRMWARE_ANALYSIS %u/%u\n",checks-failures,checks);return failures?1:0;
 }

@@ -155,6 +155,26 @@ typedef struct mems_mode4_word_read_contract {
     uint8_t style,selector_command,last_word_command,reserved;
 } mems_mode4_word_read_contract;
 ROSCO_API bool mems_manager_mode4_find_word_read_contract(const uint8_t* image,size_t length,mems_mode4_word_read_contract* out);
+/* Observed legacy startup checks, independent of checksum recognition.
+ * Addressed byte view; no firmware-name allowlist. Raw signature is reported
+ * whenever all four bytes are present, even if its checking code is missing.
+ * Flags describe observed instructions/data, not executed tests, ECU identity,
+ * bank permissions, or a manufacturer checksum. Zero flags = no evidence.
+ * Missing bytes do not imply failure; no padding or inferred mapping.
+ * Invalid arguments leave output unchanged. */
+enum {
+    MEMS_START_RESET_VECTOR=1u,MEMS_START_SIGNATURE_PRESENT=2u,
+    MEMS_START_SIGNATURE_MATCH=4u,MEMS_START_SIGNATURE_CHECK_CODE=8u,
+    MEMS_START_REGISTER_TEST_CODE=16u,MEMS_START_RAM_TEST_CODE=32u
+};
+typedef struct mems_legacy_startup_observation {
+    uint32_t flags;
+    uint16_t reset_target,signature_check_address,register_test_address,ram_test_address;
+    uint16_t ram_first,ram_end_exclusive;
+    uint8_t signature[4];
+} mems_legacy_startup_observation;
+ROSCO_API bool mems_manager_legacy_startup_inspect(uint32_t base,const uint8_t* image,const uint8_t* present,
+    size_t length,mems_legacy_startup_observation* out);
 #ifdef __cplusplus
 }
 #endif

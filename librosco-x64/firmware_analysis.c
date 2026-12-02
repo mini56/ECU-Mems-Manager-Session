@@ -468,3 +468,98 @@ bool mems_manager_mode4_find_word_read_contract(const uint8_t* image,size_t leng
     r.block_bytes=256u;r.selector_command=0xDCu;r.last_word_command=0x7Fu;
     *out=r;return true;
 }
+
+/* 80196 relative long branch/call, next instruction is PC+3. */
+static uint16_t startup_target(uint32_t pc,const uint8_t* op)
+{
+    return (uint16_t)(pc+3u+crc_le16(op+1));
+}
+static bool startup_bytes(const crc_view* v,uint32_t addr,const uint8_t* expected,size_t n)
+{
+    const uint8_t* p=crc_span(v,addr,n);
+    return p&&memcmp(p,expected,n)==0;
+}
+bool mems_manager_legacy_startup_inspect(uint32_t base,const uint8_t* image,const uint8_t* present,
+    size_t length,mems_legacy_startup_observation* out)
+{
+    static const uint8_t magic[]={0x45,0x59,0x21,0x53};
+    static const uint8_t reset[]={0xB1,0x1E,0x0A,0xB1,0xE1,0x0A,0xE7};
+    static const uint8_t signature_check[]={
+        0xA1,0,0x40,0x1A,0xA2,0x1B,0x1C,0x89,0x45,0x59,0x1C,0xD7,0x0E,
+        0xA2,0x1A,0x1C,0x89,0x21,0x53,0x1C,0xD7,5,0x91,1,0x98,0x20,3,0x71,0xFE,0x98,0xF0};
+    static const uint8_t registers_na[]={
+        0xA1,0x55,0x55,0x1A,0xA1,0xAA,0xAA,0x1C,0x89,0x55,0x55,0x1A,0xD7,0x3B,
+        0x89,0xAA,0xAA,0x1C,0xD7,0x35,0xA1,0xAA,0xAA,0x1A,0xA1,0x55,0x55,0x1C,
+        0x89,0xAA,0xAA,0x1A,0xD7,0x27,0x89,0x55,0x55,0x1C,0xD7,0x21};
+    static const uint8_t registers_turbo[]={
+        0xA1,0x55,0x55,0x1A,0xA1,0xAA,0xAA,0x1C,0x89,0x55,0x55,0x1A,0xD7,0x48,
+        0x89,0xAA,0xAA,0x1C,0xD7,0x42,0xA1,0xAA,0xAA,0x1A,0xA1,0x55,0x55,0x1C,
+        0x89,0xAA,0xAA,0x1A,0xD7,0x34,0x89,0x55,0x55,0x1C,0xD7,0x2E};
+    static const int16_t ram_na[]={0xB1,0x55,0x1C,0xA1,0x1E,0,0x1A,0x89,-1,-1,0x1A,
+        0xDF,5,0xC6,0x1B,0x1C,0x27,0xF5,0xA1,0x1E,0,0x1A,0x89,-1,-1,0x1A,
+        0xDF,6,0x9A,0x1B,0x1C,0xDF,0xF5};
+    static const uint8_t ram_turbo[]={0xB1,0x55,0x1C,0xB1,0xAA,0x1D,0xA1,0x1E,0,0x1A,
+        0xC6,0x1B,0x1C,0x89,0x24,0,0x1A,0xD7,0xF7,0xA1,0x1E,0,0x1A,
+        0x9A,0x1B,0x1C,0xD7,0x12,0x89,0x24,0,0x1A,0xD7,0xF5};
+    mems_legacy_startup_observation r={0};
+    if(!image||!length||!out||length>MEMS_FW_MAX_FILE_BYTES||
+       (uint64_t)base+length>UINT64_C(0x100000000))return false;
+    if(present)for(size_t i=0;i<length;++i)if(present[i]>1u)return false;
+    const crc_view v={image,present,base,length};
+    const uint8_t* sig=crc_span(&v,0x4000u,4);
+    if(sig){
+        memcpy(r.signature,sig,4);r.flags|=MEMS_START_SIGNATURE_PRESENT;
+        if(!memcmp(sig,magic,4))r.flags|=MEMS_START_SIGNATURE_MATCH;
+    }
+    const uint8_t* p=crc_span(&v,0x2080u,9);
+    if(!p||memcmp(p,reset,sizeof(reset))){*out=r;return true;}
+    const uint16_t target=startup_target(0x2086u,p+6);
+    r.reset_target=target;r.flags|=MEMS_START_RESET_VECTOR;
+    /* 1.3: call after stack/peripheral setup, then conditional indirect
+     * transfer through 4004. Both the call and full checking code required. */
+    static const uint8_t prefix13[]={0xA1,0,1,0x18,0xB1,0x0E,0x1A,0xC7,1,0x80,2,0x1A,
+        0xB1,0x0E,0x1A,0xC7,1,0x81,2,0x1A,0xB1,4,0x1A,0xC7,1,0x82,2,0x1A,
+        0xB1,0x0B,0x1A,0xC7,1,0x83,2,0x1A,0xB1,0x30,0x1A,0xC7,1,0x84,2,0x1A,
+        0xB1,0x3F,0x1A,0xC7,1,0x85,2,0x1A,0xEF};
+    static const uint8_t after13[]={0x51,1,0x98,0,0xDF,7,0xA3,1,4,0x40,0x1C,0xE3,0x1C};
+    const uint8_t* call=crc_span(&v,(uint32_t)target+52u,3);
+    if(call&&startup_bytes(&v,target,prefix13,sizeof(prefix13))&&
+       startup_bytes(&v,(uint32_t)target+55u,after13,sizeof(after13))){
+        uint16_t check=startup_target((uint32_t)target+52u,call);
+        if(startup_bytes(&v,check,signature_check,sizeof(signature_check))){
+            r.signature_check_address=check;r.flags|=MEMS_START_SIGNATURE_CHECK_CODE;
+        }
+    }
+    /* 1.6 NA: register test directly at reset destination. */
+    if(startup_bytes(&v,target,registers_na,sizeof(registers_na))){
+        r.register_test_address=target;r.flags|=MEMS_START_REGISTER_TEST_CODE;
+        uint32_t at=(uint32_t)target+sizeof(registers_na);
+        const uint8_t* q=crc_span(&v,at,sizeof(ram_na)/sizeof(ram_na[0]));
+        if(q&&crc_shape(q,ram_na,sizeof(ram_na)/sizeof(ram_na[0]))){
+            uint16_t end=crc_le16(q+8);
+            if(end>0x1Eu&&end==crc_le16(q+23)){
+                r.ram_test_address=(uint16_t)at;r.ram_first=0x1E;
+                r.ram_end_exclusive=end;r.flags|=MEMS_START_RAM_TEST_CODE;
+            }
+        }
+    }
+    /* Turbo: reset -> first call -> register test call. */
+    static const uint8_t prefix_turbo[]={0xA1,0,1,0x18,0xEF};
+    const uint8_t* first=crc_span(&v,(uint32_t)target+4u,3);
+    if(first&&startup_bytes(&v,target,prefix_turbo,sizeof(prefix_turbo))){
+        uint16_t dispatcher=startup_target((uint32_t)target+4u,first);
+        const uint8_t* d=crc_span(&v,dispatcher,3);
+        if(d&&d[0]==0xEFu){
+            uint16_t check=startup_target(dispatcher,d);
+            if(startup_bytes(&v,check,registers_turbo,sizeof(registers_turbo))){
+                r.register_test_address=check;r.flags|=MEMS_START_REGISTER_TEST_CODE;
+                uint32_t at=(uint32_t)check+sizeof(registers_turbo);
+                if(startup_bytes(&v,at,ram_turbo,sizeof(ram_turbo))){
+                    r.ram_test_address=(uint16_t)at;r.ram_first=0x1E;
+                    r.ram_end_exclusive=0x24;r.flags|=MEMS_START_RAM_TEST_CODE;
+                }
+            }
+        }
+    }
+    *out=r;return true;
+}

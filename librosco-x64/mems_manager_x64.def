@@ -228,3 +228,4 @@ EXPORTS
     mems_manager_auto_get_read_observation @224
     mems_manager_mode4_find_word_read_contract @225
     mems_manager_legacy_rom_checksum_inspect @226
+    mems_manager_legacy_startup_inspect @227
