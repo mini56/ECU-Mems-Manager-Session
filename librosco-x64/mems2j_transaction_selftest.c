@@ -1,6 +1,7 @@
 #include "mems2j_session.h"
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
 struct mems_manager_mems2j_session {
     bool ready,in_callback;
     mems_manager_mems2j_result last_result;
@@ -11,6 +12,11 @@ static unsigned checks,failures,calls;
 static mems_manager_mems2j_result injected;
 static size_t reply_size;
 static bool corrupt_prefix;
+static bool rom_mode;
+static unsigned rom_fail_at,rom_fault_mode,rom_cancel_at;
+static uint32_t rom_next,rom_end;
+static bool is_cancelled(mems_manager_mems2j_session* s)
+{(void)s;return rom_mode&&rom_cancel_at&&calls>=rom_cancel_at;}
 static uint8_t want[5],want_prefix[MEMS_CODEC_MAX_PAYLOAD];
 static size_t want_n,want_p;
 #define CHECK(x) do{++checks;if(!(x)){++failures;if(failures<15)fprintf(stderr,"FAIL %d: %s\n",__LINE__,#x);}}while(0)
@@ -18,6 +24,20 @@ bool mems_manager_mems2j_is_open(const mems_manager_mems2j_session* s){return s&
 static void set_result(mems_manager_mems2j_session* s,mems_manager_mems2j_result result,uint8_t negative,uint32_t duration){if(s){s->last_result=result;s->last_negative=negative;s->last_duration=duration;}}
 static bool exchange(mems_manager_mems2j_session* s,const uint8_t* cmd,size_t n,const uint8_t* p,size_t pn,uint32_t timeout,uint8_t* out,size_t cap,size_t* written){
     ++calls;CHECK(s&&cmd&&p&&out&&written&&timeout>=50u&&timeout<=3000u&&cap==MEMS_CODEC_MAX_PAYLOAD);
+    if(rom_mode){
+        uint32_t addr=((uint32_t)cmd[1]<<16)|((uint32_t)cmd[2]<<8)|cmd[3];
+        unsigned count=cmd[4];
+        CHECK(n==5&&pn==1&&p[0]==0x63&&cmd[0]==0x23&&addr==rom_next);
+        CHECK(count==(rom_end-rom_next>32u?32u:rom_end-rom_next)&&count&&addr+count<=rom_end);
+        if(rom_fail_at==calls&&rom_fault_mode==1){set_result(s,MEMS_MANAGER_2J_TIMEOUT,0,17);return false;}
+        if(rom_fail_at==calls&&rom_fault_mode==2){set_result(s,MEMS_MANAGER_2J_NEGATIVE_RESPONSE,0x31,17);return false;}
+        set_result(s,MEMS_MANAGER_2J_OK,0,17);out[0]=0x63;
+        for(unsigned i=0;i<count;++i)out[i+1]=(uint8_t)((addr+i)^((addr+i)>>8)^((addr+i)>>16));
+        *written=count+1u;
+        if(rom_fail_at==calls&&rom_fault_mode==3)--*written;
+        if(rom_fail_at==calls&&rom_fault_mode==4)out[0]=0x62;
+        rom_next+=count;return true;
+    }
     CHECK(n==want_n&&pn==want_p&&!memcmp(cmd,want,n)&&!memcmp(p,want_prefix,pn));
     set_result(s,injected,injected==MEMS_MANAGER_2J_NEGATIVE_RESPONSE?0x31:0,17);
     if(injected!=MEMS_MANAGER_2J_OK)return false;
@@ -75,5 +95,50 @@ int main(void){
     prepare(req,2,p,2);n=999;s.in_callback=true;r.result=99;CHECK(!mems_manager_mems2j_transaction(&s,req,2,p,2,500,out,sizeof(out),&n,&r)&&!calls&&n==999&&r.result==99);s.in_callback=false;s.ready=false;
     CHECK(!mems_manager_mems2j_transaction(&s,req,2,p,2,500,out,sizeof(out),&n,&r)&&!calls&&r.result==MEMS_MANAGER_2J_NOT_CONNECTED);
     CHECK(!mems_manager_mems2j_transaction(NULL,req,2,p,2,500,out,sizeof(out),&n,&r)&&!calls&&r.result==MEMS_MANAGER_2J_NOT_CONNECTED);
+    {
+        static uint8_t image[0x20000];
+        const size_t lengths[]={1,31,32,33,65,sizeof(image)};
+        mems_2j_rom_read_report rr;
+        s.ready=true;rom_mode=true;
+        for(unsigned i=0;i<sizeof(lengths)/sizeof(lengths[0]);++i){
+            size_t len=lengths[i];uint32_t addr=MEMS_2J_ROM_FIRST;
+            calls=0;rom_next=addr;rom_end=addr+(uint32_t)len;
+            rom_fail_at=rom_fault_mode=rom_cancel_at=0;memset(image,0xCD,sizeof(image));
+            CHECK(mems_manager_mems2j_read_rom_range(&s,addr,MEMS_2J_ROM_END,addr,len,500,image,sizeof(image),&rr));
+            CHECK(rr.result==MEMS_MANAGER_2J_OK&&rr.completed==len&&rr.transactions==(len+31)/32&&calls==rr.transactions&&rr.failed_address==UINT32_MAX);
+            for(size_t j=0;j<len;++j){uint32_t a=addr+(uint32_t)j;CHECK(image[j]==(uint8_t)(a^(a>>8)^(a>>16)));}
+            if(len<sizeof(image))CHECK(image[len]==0xCD);
+        }
+        for(unsigned mode=1;mode<=4;++mode){
+            calls=0;rom_next=MEMS_2J_ROM_FIRST;rom_end=rom_next+65;rom_fail_at=2;rom_fault_mode=mode;rom_cancel_at=0;
+            memset(image,0xCD,65);
+            CHECK(!mems_manager_mems2j_read_rom_range(&s,MEMS_2J_ROM_FIRST,MEMS_2J_ROM_END,MEMS_2J_ROM_FIRST,65,500,image,65,&rr));
+            CHECK(calls==2&&rr.completed==32&&rr.transactions==2&&rr.failed_address==MEMS_2J_ROM_FIRST+32);
+            CHECK(rr.result==(mode==1?MEMS_MANAGER_2J_TIMEOUT:mode==2?MEMS_MANAGER_2J_NEGATIVE_RESPONSE:MEMS_MANAGER_2J_PROTOCOL_FAILURE));
+            CHECK(rr.negative_response_code==(mode==2?0x31:0));
+            for(unsigned j=0;j<65;++j)CHECK(image[j]==0xCD);
+        }
+        calls=0;rom_next=MEMS_2J_ROM_FIRST;rom_end=rom_next+65;rom_fail_at=rom_fault_mode=0;rom_cancel_at=1;
+        CHECK(!mems_manager_mems2j_read_rom_range(&s,MEMS_2J_ROM_FIRST,MEMS_2J_ROM_END,MEMS_2J_ROM_FIRST,65,500,image,65,&rr));
+        CHECK(rr.result==MEMS_MANAGER_2J_CANCELLED&&rr.completed==32&&calls==1);
+        for(unsigned j=0;j<65;++j)CHECK(image[j]==0xCD);
+        calls=0;rom_next=MEMS_2J_ROM_FIRST;rom_end=rom_next+1;rom_cancel_at=1;
+        CHECK(!mems_manager_mems2j_read_rom_range(&s,MEMS_2J_ROM_FIRST,MEMS_2J_ROM_END,MEMS_2J_ROM_FIRST,1,500,image,1,&rr));
+        CHECK(rr.result==MEMS_MANAGER_2J_CANCELLED&&rr.completed==1&&image[0]==0xCD);
+        calls=0;rom_cancel_at=0;rom_next=MEMS_2J_ROM_END-1;rom_end=MEMS_2J_ROM_END;
+        CHECK(mems_manager_mems2j_read_rom_range(&s,MEMS_2J_ROM_FIRST,MEMS_2J_ROM_END,MEMS_2J_ROM_END-1,1,500,image,1,&rr)&&calls==1);
+        calls=0;
+        CHECK(!mems_manager_mems2j_read_rom_range(&s,0,MEMS_2J_ROM_END,MEMS_2J_ROM_FIRST,1,500,image,1,&rr)&&!calls);
+        CHECK(!mems_manager_mems2j_read_rom_range(&s,MEMS_2J_ROM_FIRST,MEMS_2J_ROM_END+1,MEMS_2J_ROM_FIRST,1,500,image,1,&rr)&&!calls);
+        CHECK(!mems_manager_mems2j_read_rom_range(&s,MEMS_2J_ROM_FIRST,MEMS_2J_ROM_END,MEMS_2J_ROM_END-1,2,500,image,2,&rr)&&!calls);
+        CHECK(!mems_manager_mems2j_read_rom_range(&s,MEMS_2J_ROM_FIRST+1,MEMS_2J_ROM_END,MEMS_2J_ROM_FIRST,1,500,image,1,&rr)&&!calls);
+        CHECK(!mems_manager_mems2j_read_rom_range(&s,MEMS_2J_ROM_FIRST,MEMS_2J_ROM_END,MEMS_2J_ROM_FIRST,SIZE_MAX,500,image,SIZE_MAX,&rr)&&!calls);
+        CHECK(!mems_manager_mems2j_read_rom_range(&s,MEMS_2J_ROM_FIRST,MEMS_2J_ROM_END,MEMS_2J_ROM_FIRST,2,500,image,1,&rr)&&!calls);
+        s.in_callback=true;rr.result=99;
+        CHECK(!mems_manager_mems2j_read_rom_range(&s,MEMS_2J_ROM_FIRST,MEMS_2J_ROM_END,MEMS_2J_ROM_FIRST,1,500,image,1,&rr)&&!calls&&rr.result==99);
+        s.in_callback=false;s.ready=false;
+        CHECK(!mems_manager_mems2j_read_rom_range(&s,MEMS_2J_ROM_FIRST,MEMS_2J_ROM_END,MEMS_2J_ROM_FIRST,1,500,image,1,&rr)&&!calls&&rr.result==MEMS_MANAGER_2J_NOT_CONNECTED);
+        rom_mode=false;
+    }
     printf("MEMS2J_TRANSACTION %u/%u\n",checks-failures,checks);return failures?1:0;
 }

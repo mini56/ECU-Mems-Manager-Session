@@ -209,3 +209,4 @@ EXPORTS
     mems_manager_get_wire_timing @205
     mems_manager_mems2j_transaction_checked @206
     mems_manager_mems2j_decode_firmware_faults @207
+    mems_manager_mems2j_read_rom_range @208

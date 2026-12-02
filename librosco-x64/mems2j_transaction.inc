@@ -65,3 +65,49 @@ bool mems_manager_mems2j_transaction_checked(mems_manager_mems2j_session* s,
     return transaction_impl(s,request,request_length,prefix,prefix_length,timeout_ms,
         response,capacity,written,report,minimum_reply,maximum_reply);
 }
+
+bool mems_manager_mems2j_read_rom_range(mems_manager_mems2j_session* s,
+    uint32_t qualified_start,uint32_t qualified_end,uint32_t address,size_t length,
+    uint32_t timeout_ms,uint8_t* output,size_t capacity,mems_2j_rom_read_report* report)
+{
+    mems_2j_rom_read_report r={0};
+    uint8_t* staged=NULL;
+    bool ok=false;
+    if(!report||(s&&s->in_callback))return false;
+    r.result=MEMS_MANAGER_2J_INVALID_ARGUMENT;r.failed_address=UINT32_MAX;
+    if(!s||!mems_manager_mems2j_is_open(s)){
+        r.result=MEMS_MANAGER_2J_NOT_CONNECTED;goto done;
+    }
+    if(!output||!length||capacity<length||timeout_ms<50u||timeout_ms>3000u||
+       qualified_start<MEMS_2J_ROM_FIRST||qualified_end>MEMS_2J_ROM_END||
+       qualified_start>=qualified_end||address<qualified_start||address>=qualified_end||
+       length>(size_t)(qualified_end-address))goto done;
+    if(is_cancelled(s)){r.result=MEMS_MANAGER_2J_CANCELLED;goto done;}
+    staged=(uint8_t*)malloc(length);
+    if(!staged){r.result=MEMS_2J_ROM_RESOURCE_FAILURE;goto done;}
+    while((size_t)r.completed<length){
+        uint32_t current=address+r.completed;
+        size_t remaining=length-r.completed;
+        uint8_t count=(uint8_t)(remaining>32u?32u:remaining);
+        uint8_t request[]={0x23u,(uint8_t)(current>>16),(uint8_t)(current>>8),(uint8_t)current,count};
+        const uint8_t prefix[]={0x63u};
+        uint8_t reply[33];size_t got=0;
+        mems_2j_transaction_report tr={MEMS_MANAGER_2J_INVALID_ARGUMENT,0,0};
+        if(is_cancelled(s)){r.result=MEMS_MANAGER_2J_CANCELLED;r.failed_address=current;goto done;}
+        ++r.transactions;
+        if(!mems_manager_mems2j_transaction_checked(s,request,sizeof(request),prefix,sizeof(prefix),
+            timeout_ms,(size_t)count+1u,(size_t)count+1u,reply,sizeof(reply),&got,&tr)){
+            r.result=tr.result;r.negative_response_code=tr.negative_response_code;
+            r.last_duration_ms=tr.duration_ms;r.failed_address=current;goto done;
+        }
+        r.last_duration_ms=tr.duration_ms;
+        if(got!=(size_t)count+1u){
+            r.result=MEMS_MANAGER_2J_PROTOCOL_FAILURE;r.failed_address=current;goto done;
+        }
+        memcpy(staged+r.completed,reply+1,count);r.completed+=count;
+    }
+    if(is_cancelled(s)){r.result=MEMS_MANAGER_2J_CANCELLED;goto done;}
+    memcpy(output,staged,length);r.result=MEMS_MANAGER_2J_OK;ok=true;
+done:
+    free(staged);*report=r;return ok;
+}

@@ -150,6 +150,36 @@ ROSCO_API bool mems_manager_mems2j_transaction_checked(mems_manager_mems2j_sessi
     uint32_t timeout_ms,size_t minimum_reply,size_t maximum_reply,
     uint8_t* response,size_t capacity,size_t* written,mems_2j_transaction_report* report);
 
+/* Documented read-only 2J service 23 (nine independently examined firmware
+ * implementations): 23 address[3] count, positive 63 followed by exactly
+ * count bytes. Each call uses 1..32 data bytes, within the common ROM
+ * address interval [0x100000,0x120000). No writes, mode changes, implicit
+ * probing, programming or RAM addresses.
+ *
+ * The caller must independently qualify the actual ECU ROM interval
+ * [qualified_start,qualified_end) before calling. This interval is NOT
+ * selected from a firmware allowlist; no reference string required.
+ * Archive BIN length is not necessarily the physical ROM extent.
+ * The requested interval must be contained in that qualified interval.
+ * A single byte, arbitrary block or whole qualified interval uses this
+ * same operation. Failure/cancellation discards all staged output.
+ * Report counts successfully validated bytes even if discarded, and the
+ * number of attempted transactions (not guaranteed transmissions).
+ * failed_address=UINT32_MAX when no particular block failed.
+ * Buffers, report and session must not overlap. Owner thread only.
+ * A successful software result is not manufacturer checksum validation.
+ * Resource failure (10) is specific to this report, not the old enum. */
+#define MEMS_2J_ROM_FIRST UINT32_C(0x100000)
+#define MEMS_2J_ROM_END UINT32_C(0x120000)
+#define MEMS_2J_ROM_RESOURCE_FAILURE 10u
+typedef struct mems_2j_rom_read_report {
+    uint32_t result,completed,transactions,failed_address,last_duration_ms;
+    uint8_t negative_response_code;
+    uint8_t reserved[3];
+} mems_2j_rom_read_report;
+ROSCO_API bool mems_manager_mems2j_read_rom_range(mems_manager_mems2j_session* s,
+    uint32_t qualified_start,uint32_t qualified_end,uint32_t address,size_t length,
+    uint32_t timeout_ms,uint8_t* output,size_t capacity,mems_2j_rom_read_report* report);
 #ifdef __cplusplus
 }
 #endif
