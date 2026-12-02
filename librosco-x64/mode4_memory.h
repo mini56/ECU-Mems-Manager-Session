@@ -20,6 +20,19 @@ ROSCO_API mems_diagnostic_result mems_manager_mode4_read_ram(
     mems_info* info,bool local_echo,const mems_mode4_read_request* requests,
     size_t count,uint16_t* values,size_t capacity,
     mems_diagnostic_cancel_fn cancel,void* user);
+/* Directly mapped ROM, established legacy session and word-read wire
+ * contract as above. Caller independently qualifies the ROM interval,
+ * including its family, physical mapping and mode/reply conventions.
+ * Bounds are even, end exclusive, <= 0x10000; request may be odd.
+ * Reads only words wholly inside this interval, no bank switch, no writes,
+ * no inferred address map or firmware-name restriction. Holds one lock
+ * throughout, restores and verifies normal mode between bounded sampling
+ * windows (2 s to start reads), and restores original timeouts on exit.
+ * No strict overall time bound; caller may cancel. Atomic output on
+ * success only. Discard session on RESTORE_FAILED. */
+ROSCO_API mems_diagnostic_result mems_manager_mode4_read_rom_range(mems_info* info,bool local_echo,
+    uint32_t qualified_start,uint32_t qualified_end,uint32_t address,size_t length,
+    uint8_t* output,size_t capacity,mems_diagnostic_cancel_fn cancel,void* user);
 #ifdef __cplusplus
 }
 #endif

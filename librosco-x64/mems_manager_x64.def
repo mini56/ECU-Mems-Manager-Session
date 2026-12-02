@@ -213,3 +213,4 @@ EXPORTS
     mems_manager_mems2j_rom_checksum @209
     mems_manager_mems3_region_checksum @210
     mems_manager_mems19_rom_checksum @211
+    mems_manager_mode4_read_rom_range @212

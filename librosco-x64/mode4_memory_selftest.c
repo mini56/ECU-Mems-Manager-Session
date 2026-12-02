@@ -19,7 +19,7 @@ static BOOL fake_purge(HANDLE h,DWORD flags){(void)h;(void)flags;g.n=g.pos=0;ret
 static uint16_t sample(uint8_t block,uint8_t cmd){return (uint16_t)(((uint16_t)block<<8)|(uint16_t)(cmd^0xA5u));}
 static BOOL fake_write(HANDLE h,const void* data,DWORD n,DWORD* got,void* ov){
     (void)h;(void)ov;CHECK(n==1);uint8_t c=*(const uint8_t*)data;
-    CHECK(g.writes<sizeof(g.tx));if(g.writes<sizeof(g.tx))g.tx[g.writes]=c;
+    if(g.writes<sizeof(g.tx))g.tx[g.writes]=c; /* prefix only, ranges may be long */
     ++g.writes;*got=1;g.pos=g.n=0;
     if(g.fail_write_at==g.writes){*got=0;return 0;}
     if(g.echo)g.wire[g.n++]=c;
@@ -88,6 +88,43 @@ int main(void){
         reset(echo!=0);g.fail_timeout_restore=true;CHECK(mems_manager_mode4_read_ram(&info,g.echo,reqs,1,out,1,NULL,NULL)==MEMS_DIAG_RESTORE_FAILED&&out[0]==0xDEADu);
         reset(echo!=0);g.mode=0x1E;CHECK(mems_manager_mode4_read_ram(&info,g.echo,reqs,1,out,1,NULL,NULL)==MEMS_DIAG_WRONG_MODE&&g.writes==1);
         reset(echo!=0);reqs[0].width=2;CHECK(mems_manager_mode4_read_ram(&info,g.echo,reqs,1,out,1,NULL,NULL)==MEMS_DIAG_INVALID&&g.writes==0);
+    }
+    {
+        static uint8_t image[0xA000u];
+        const uint32_t starts[]={0x2000u,0x2001u,0x20FFu,0xBFFFu,0x2000u};
+        const size_t lengths[]={1,1,3,1,sizeof(image)};
+        for(unsigned echo=0;echo<2;++echo){
+            for(unsigned k=0;k<5;++k){
+                reset(echo!=0);memset(image,0xCD,sizeof(image));
+                CHECK(mems_manager_mode4_read_rom_range(&info,g.echo,0x2000u,0xC000u,starts[k],lengths[k],image,sizeof(image),NULL,NULL)==MEMS_DIAG_OK);
+                CHECK(g.mode==0x50u&&!g.pending&&!g.bad&&g.locks==1&&g.unlocks==1&&g.sets==2);
+                for(size_t j=0;j<lengths[k];++j){
+                    uint32_t a=starts[k]+(uint32_t)j;
+                    uint16_t word=sample((uint8_t)(a>>8),(uint8_t)((a&255u)>>1));
+                    CHECK(image[j]==(uint8_t)(word>>((a&1u)*8u)));
+                }
+                if(lengths[k]<sizeof(image))CHECK(image[lengths[k]]==0xCD);
+                if(k==4)CHECK(g.writes>sizeof(image)/2u);
+            }
+            reset(echo!=0);
+            CHECK(mems_manager_mode4_read_rom_range(&info,g.echo,0x2001u,0xC000u,0x2001u,1,image,1,NULL,NULL)==MEMS_DIAG_INVALID&&!g.writes);
+            CHECK(mems_manager_mode4_read_rom_range(&info,g.echo,0x2000u,0xBFFFu,0x2000u,1,image,1,NULL,NULL)==MEMS_DIAG_INVALID&&!g.writes);
+            CHECK(mems_manager_mode4_read_rom_range(&info,g.echo,0x2000u,0x10002u,0x2000u,1,image,1,NULL,NULL)==MEMS_DIAG_INVALID&&!g.writes);
+            CHECK(mems_manager_mode4_read_rom_range(&info,g.echo,0x2000u,0xC000u,0xBFFFu,2,image,2,NULL,NULL)==MEMS_DIAG_INVALID&&!g.writes);
+            CHECK(mems_manager_mode4_read_rom_range(&info,g.echo,0x2000u,0xC000u,0x2000u,2,image,1,NULL,NULL)==MEMS_DIAG_INVALID&&!g.writes);
+            CHECK(mems_manager_mode4_read_rom_range(&info,g.echo,0x2000u,0xC000u,0x1FFFu,1,image,1,NULL,NULL)==MEMS_DIAG_INVALID&&!g.writes);
+            CHECK(mems_manager_mode4_read_rom_range(&info,g.echo,0x2000u,0xC000u,0x2000u,SIZE_MAX,image,SIZE_MAX,NULL,NULL)==MEMS_DIAG_INVALID&&!g.writes);
+            reset(echo!=0);memset(image,0xCD,512);g.cancel_at=100;
+            CHECK(mems_manager_mode4_read_rom_range(&info,g.echo,0x2000u,0xC000u,0x2000u,512,image,512,fake_cancel,NULL)!=MEMS_DIAG_OK);
+            for(unsigned j=0;j<512;++j)CHECK(image[j]==0xCD);
+            CHECK(g.locks==g.unlocks&&g.sets==2);
+            reset(echo!=0);g.fail_restore=true;
+            CHECK(mems_manager_mode4_read_rom_range(&info,g.echo,0x2000u,0xC000u,0x2000u,1,image,1,NULL,NULL)==MEMS_DIAG_RESTORE_FAILED&&image[0]==0xCD);
+            reset(echo!=0);g.fail_timeout_restore=true;
+            CHECK(mems_manager_mode4_read_rom_range(&info,g.echo,0x2000u,0xC000u,0x2000u,1,image,1,NULL,NULL)==MEMS_DIAG_RESTORE_FAILED&&image[0]==0xCD);
+            reset(echo!=0);g.mode=0x1Eu;
+            CHECK(mems_manager_mode4_read_rom_range(&info,g.echo,0x2000u,0xC000u,0x2000u,1,image,1,NULL,NULL)==MEMS_DIAG_WRONG_MODE&&g.writes==1&&image[0]==0xCD);
+        }
     }
     printf("MODE4_MEMORY %u/%u\n",checks-failures,checks);return failures?1:0;
 }
