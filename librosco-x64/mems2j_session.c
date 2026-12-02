@@ -622,7 +622,6 @@ bool mems_manager_mems2j_read_cycle(
     unsigned int *success_count)
 {
     if(s&&s->in_callback)return false;
-    uint8_t ids[7];
     unsigned int good=0,positive_count=0;
     bool cycle_cancelled=false;
     size_t i;
@@ -631,13 +630,7 @@ bool mems_manager_mems2j_read_cycle(
         set_result(s,MEMS_MANAGER_2J_NOT_CONNECTED,0,0);
         return false;
     }
-    ids[0]=0x09u;
-    ids[1]=0x19u;
-    for (i=0;i<4;++i)
-        ids[i+2]=g_primary[(s->primary_position++) %
-                           (sizeof(g_primary)/sizeof(g_primary[0]))];
-    ids[6]=g_extra[(s->extra_position++) %
-                    (sizeof(g_extra)/sizeof(g_extra[0]))];
+
     for (i=0;i<7;++i) {
         uint8_t raw[MEMS_CODEC_MAX_PAYLOAD];
         size_t n=0;
@@ -645,8 +638,18 @@ bool mems_manager_mems2j_read_cycle(
         if(is_cancelled(s)){
             cycle_cancelled=true;set_result(s,MEMS_MANAGER_2J_CANCELLED,0,0);break;
         }
+        const size_t primary_count=sizeof(g_primary)/sizeof(g_primary[0]);
+        const size_t extra_count=sizeof(g_extra)/sizeof(g_extra[0]);
+        const uint8_t id=i==0u?0x09u:i==1u?0x19u:
+            i<6u?g_primary[s->primary_position%primary_count]:g_extra[s->extra_position%extra_count];
         const uint64_t before=s->timing.sequence;
-        ok=read_id(s,ids[i],raw,sizeof(raw),&n,400u);
+        ok=read_id(s,id,raw,sizeof(raw),&n,400u);
+        /* Advance only when the request actually went out. Cancellation
+         * before a scheduled slot must not skip the unrequested sensor. */
+        if(s->timing.sequence!=before&&(s->timing.flags&MEMS_EXCHANGE_TX_COMPLETE)){
+            if(i>=2u&&i<6u)s->primary_position=(unsigned)((s->primary_position%primary_count+1u)%primary_count);
+            else if(i==6u)s->extra_position=(unsigned)((s->extra_position%extra_count+1u)%extra_count);
+        }
         if (!ok && s->last_result==MEMS_MANAGER_2J_CANCELLED)cycle_cancelled=true;
         if (ok) ++good;
         /* A complete terminal positive reply can survive a stopped call.
@@ -658,14 +661,14 @@ bool mems_manager_mems2j_read_cycle(
         if(!ok&&s->timing.sequence!=before&&r->sequence==s->timing.sequence&&
            (s->timing.flags&MEMS_EXCHANGE_POSITIVE)&&r->terminal&&
            r->requested_service==service&&r->length<=sizeof(raw)&&
-           (service==0x21u?(r->length>=2u&&r->bytes[0]==0x61u&&r->bytes[1]==ids[i]):
+           (service==0x21u?(r->length>=2u&&r->bytes[0]==0x61u&&r->bytes[1]==id):
                             (r->length>=1u&&r->bytes[0]==0x58u))){
             n=r->length;memcpy(raw,r->bytes,n);positive=true;
         }
         if(positive)++positive_count;
         if (on_result) {
             s->in_callback=true;
-            on_result(user,ids[i],positive,positive?raw:NULL,positive?n:0);
+            on_result(user,id,positive,positive?raw:NULL,positive?n:0);
             s->in_callback=false;
         }
         if (cycle_cancelled || is_cancelled(s)) {

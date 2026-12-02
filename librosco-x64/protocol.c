@@ -248,20 +248,55 @@ static bool mems19_send(mems_info* info, uint8_t command, bool local_echo)
     return mems_read_serial(info, &received, 1) == 1 && received == command;
 }
 
+/* Called with the recursive session lock held. SAVE 81 can reply after
+ * the default 100 ms timeout. The program's observed 145/186/189/190 ms
+ * replies justify its existing 700 ms SAVE-specific window. Apply the
+ * same minimum on both DLL transports, never shorten a longer caller
+ * timeout, and never retransmit the command. No firmware allowlist. */
+static bool single_reply_locked(mems_info* info,uint8_t command,bool kline,
+                                bool local_echo,uint8_t* reply)
+{
+    COMMTIMEOUTS saved,temporary;
+    bool changed=false,ok;
+    uint8_t result=0;
+    if(command==MEMS_Save){
+        if(!mems_is_connected(info)||!GetCommTimeouts(info->sd,&saved))return false;
+        /* Win32 MAXDWORD/MAXDWORD uses the constant as the first-byte
+         * deadline. The ordinary timeout is for one byte, not a frame. */
+        const uint64_t timeout=saved.ReadIntervalTimeout==MAXDWORD&&
+            saved.ReadTotalTimeoutMultiplier==MAXDWORD?
+            saved.ReadTotalTimeoutConstant:
+            (uint64_t)saved.ReadTotalTimeoutConstant+saved.ReadTotalTimeoutMultiplier;
+        if(timeout<700u){
+            temporary=saved;
+            temporary.ReadTotalTimeoutConstant=700u;
+            if(temporary.ReadIntervalTimeout==MAXDWORD){
+                /* Use the documented bounded first-byte mode, including
+                 * when the original setting was immediate-return. */
+                temporary.ReadTotalTimeoutMultiplier=MAXDWORD;
+            }else temporary.ReadTotalTimeoutMultiplier=0;
+            if(!SetCommTimeouts(info->sd,&temporary)){
+                (void)SetCommTimeouts(info->sd,&saved);
+                return false;
+            }
+            changed=true;
+        }
+    }
+    ok=(kline?mems19_send(info,command,local_echo):mems_send_command(info,command))&&
+        mems_read_serial(info,&result,1)==1;
+    if(changed&&!SetCommTimeouts(info->sd,&saved))ok=false;
+    if(ok&&reply)*reply=result;
+    return ok;
+}
+
 /* Reuse the connected K-Line handle and consume exactly the local echo (when
- * present), the ECU echo and then the command's one-byte reply. The legacy
- * mems_send_command() remains unchanged for real ROSCO 1.x cables. */
+ * present), the ECU echo and then the command's one-byte reply. */
 bool mems_command_kline19(mems_info* info, uint8_t command,
                           bool local_echo, uint8_t* reply)
 {
-    uint8_t result = 0;
-    bool ok;
     if (!info || !mems_is_connected(info) || !mems_lock(info))
         return false;
-    ok = mems19_send(info, command, local_echo) &&
-         mems_read_serial(info, &result, 1) == 1;
-    if (ok && reply)
-        *reply = result;
+    const bool ok=single_reply_locked(info,command,true,local_echo,reply);
     mems_unlock(info);
     return ok;
 }
@@ -439,43 +474,16 @@ bool mems_move_iac(mems_info* info, uint8_t desired_pos)
 
 bool mems_test_actuator(mems_info* info, actuator_cmd cmd, uint8_t* data)
 {
-    bool status = false;
-    uint8_t response = 0x00;
-
-    if (!info || (unsigned int)cmd > UINT8_MAX)
+    if (!info || (unsigned int)cmd > UINT8_MAX || !mems_lock(info))
         return false;
-
-    if (mems_lock(info))
-    {
-        if (mems_send_command(info, (uint8_t)cmd) &&
-            mems_read_serial(info, &response, 1) == 1)
-        {
-            if (data)
-                *data = response;
-            status = true;
-        }
-        mems_unlock(info);
-    }
-
+    const bool status=single_reply_locked(info,(uint8_t)cmd,false,false,data);
+    mems_unlock(info);
     return status;
 }
 
 static bool send_command_with_one_byte_reply(mems_info* info, uint8_t cmd)
 {
-    bool status = false;
-    uint8_t response = 0xFF;
-
-    if (!info)
-        return false;
-
-    if (mems_lock(info))
-    {
-        status = mems_send_command(info, cmd) &&
-                 mems_read_serial(info, &response, 1) == 1;
-        mems_unlock(info);
-    }
-
-    return status;
+    return mems_test_actuator(info,(actuator_cmd)cmd,NULL);
 }
 
 /* All four original commands were verified against the 63,161-byte

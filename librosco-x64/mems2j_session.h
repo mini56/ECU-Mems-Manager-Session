@@ -101,6 +101,8 @@ ROSCO_API bool mems_manager_mems2j_keepalive(
  * Callback success describes the raw reply, not the call status. The
  * cycle's bool still requires at least one successful read call, an open
  * session and no cancellation. No additional read is made to recover evidence.
+ * Rotation advances only after actual complete request transmission;
+ * skipped slots remain pending for the next cycle.
  */
 typedef void (*mems_manager_mems2j_cycle_fn)(
     void *user, uint8_t id, bool success,

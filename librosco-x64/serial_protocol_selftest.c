@@ -36,6 +36,9 @@ typedef struct {
     DWORD lock_result;
     unsigned lock_depth;
     unsigned lock_releases;
+    COMMTIMEOUTS timeouts;
+    unsigned timeout_gets,timeout_sets,save_delay_ms;
+    bool fail_timeout_get,fail_timeout_set,fail_timeout_restore;
 } mock_session;
 
 static mock_session g;
@@ -48,6 +51,10 @@ static void mock_reset(void)
     g.iac_position = 10;
     {const uint8_t id[]={0x11,0x22,0x33,0x44};memcpy(g.d0_id,id,sizeof(id));}
     g.lock_result = WAIT_OBJECT_0;
+    g.timeouts.ReadIntervalTimeout=100;
+    g.timeouts.ReadTotalTimeoutConstant=100;
+    g.timeouts.WriteTotalTimeoutConstant=100;
+    g.timeouts.WriteTotalTimeoutMultiplier=2;
 }
 static void append_receive(const void* ptr, size_t length)
 {
@@ -71,6 +78,13 @@ static BOOL WINAPI FakeReadFile(HANDLE h, LPVOID dest, DWORD requested,
     if (!actual || !dest)
         return FALSE;
     available = g.receive_count - g.receive_index;
+    if(g.sent_count&&g.sent[g.sent_count-1]==0x81u&&available==1u&&!g.no_reply){
+        const uint64_t wait=g.timeouts.ReadIntervalTimeout==MAXDWORD&&
+            g.timeouts.ReadTotalTimeoutMultiplier==MAXDWORD?
+            g.timeouts.ReadTotalTimeoutConstant:
+            (uint64_t)g.timeouts.ReadTotalTimeoutConstant+g.timeouts.ReadTotalTimeoutMultiplier;
+        if(g.save_delay_ms>wait){*actual=0;return TRUE;}
+    }
     n = requested < available ? requested : available;
     /* Exercise partial ReadFile() success, not only ideal full reads. */
     if (n > 4)
@@ -177,7 +191,23 @@ bool mems_is_connected(mems_info* info)
     return info != NULL && g.connected;
 }
 
-/* No modification to the production protocol file or its public functions. */
+static BOOL WINAPI FakeGetCommTimeouts(HANDLE h,LPCOMMTIMEOUTS out)
+{
+    (void)h;++g.timeout_gets;
+    if(!g.lock_depth||g.fail_timeout_get)return FALSE;
+    *out=g.timeouts;return TRUE;
+}
+static BOOL WINAPI FakeSetCommTimeouts(HANDLE h,LPCOMMTIMEOUTS in)
+{
+    (void)h;++g.timeout_sets;
+    if(!g.lock_depth)return FALSE;
+    if(g.timeout_sets==1u&&g.fail_timeout_set)return FALSE;
+    if(g.timeout_sets==2u&&g.fail_timeout_restore)return FALSE;
+    g.timeouts=*in;return TRUE;
+}
+/* Use the production protocol with only Win32 I/O intercepted. */
+#define GetCommTimeouts FakeGetCommTimeouts
+#define SetCommTimeouts FakeSetCommTimeouts
 #define ReadFile FakeReadFile
 #define WriteFile FakeWriteFile
 #define WaitForSingleObject FakeWaitForSingleObject
@@ -187,6 +217,8 @@ bool mems_is_connected(mems_info* info)
 #undef WriteFile
 #undef WaitForSingleObject
 #undef ReleaseMutex
+#undef GetCommTimeouts
+#undef SetCommTimeouts
 
 /* Additive library modules are tested against the SAME synthetic
  * session/serial transport used by the historical regression tests. */
@@ -280,6 +312,47 @@ int main(void)
         CHECK(g.sent_count == 1 && g.sent[0] == requests[i].command);
         CHECK(g.receive_index == g.receive_count);
     }
+
+    /* SAVE delay, all existing entrypoint styles and transport variants.
+     * The fake byte remains pending beyond the configured read window. */
+    for(unsigned path=0;path<7u;++path)
+    for(unsigned delay=0;delay<6u;++delay)
+    for(unsigned config=0;config<4u;++config){
+        static const unsigned waits[]={145,186,189,190,700,701};
+        mock_reset();g.local_echo=path==5u||path==6u;
+        g.save_delay_ms=waits[delay];
+        if(config==1u)g.timeouts.ReadTotalTimeoutConstant=1200;
+        if(config==2u){g.timeouts.ReadIntervalTimeout=MAXDWORD;g.timeouts.ReadTotalTimeoutConstant=0;}
+        if(config==3u){g.timeouts.ReadIntervalTimeout=MAXDWORD;g.timeouts.ReadTotalTimeoutMultiplier=MAXDWORD;g.timeouts.ReadTotalTimeoutConstant=100;}
+        const COMMTIMEOUTS original=g.timeouts;reply=0xCC;
+        bool ok;
+        switch(path){
+        case 0:ok=mems_Save(&info);break;
+        case 1:ok=mems_save_adjustments(&info);break;
+        case 2:ok=mems_save(&info);break;
+        case 3:ok=mems_test_actuator(&info,(actuator_cmd)0x81,&reply);break;
+        case 4:case 5:ok=mems_command_kline19(&info,0x81,g.local_echo,&reply);break;
+        default:ok=mems_manager_family_save_adjustments(&info,MEMS_MANAGER_FAMILY_19,g.local_echo,&reply);break;
+        }
+        CHECK(ok==(delay<5u||config==1u));
+        CHECK(g.sent_count==1&&g.sent[0]==0x81&&g.timeout_gets==1&&g.timeout_sets==(config==1u?0u:2u));
+        CHECK(!memcmp(&g.timeouts,&original,sizeof(original))&&g.lock_depth==0);
+        if(path>=3u)CHECK(reply==(ok?0x55:0xCC));
+        if(ok)CHECK(g.receive_index==g.receive_count);
+    }
+    for(unsigned fault=0;fault<4u;++fault)for(unsigned transport=0;transport<3u;++transport){
+        mock_reset();g.local_echo=transport==2u;g.save_delay_ms=190;reply=0xCC;
+        g.fail_timeout_get=fault==0u;g.fail_timeout_set=fault==1u;
+        g.fail_timeout_restore=fault==2u;g.no_reply=fault==3u;
+        const COMMTIMEOUTS original=g.timeouts;
+        CHECK(!(transport?mems_command_kline19(&info,0x81,g.local_echo,&reply):
+            mems_test_actuator(&info,(actuator_cmd)0x81,&reply)));
+        CHECK(g.sent_count==(fault>=2u?1u:0u)&&reply==0xCC&&g.lock_depth==0);
+        CHECK(g.timeout_sets==(fault==0u?0u:2u));
+        if(fault!=2u)CHECK(!memcmp(&g.timeouts,&original,sizeof(original)));
+    }
+    mock_reset();reply=0xCC;
+    CHECK(mems_test_actuator(&info,(actuator_cmd)0x79,&reply)&&!g.timeout_gets&&!g.timeout_sets);
 
     mock_reset();
     {

@@ -283,7 +283,11 @@ ROSCO_API bool mems_manager_rosco_read_partial(mems_info* info,bool kline,bool l
     mems_raw_frames* raw,mems_legacy_measurements* out);
 ROSCO_API bool mems_read_raw(mems_info* info, mems_data_frame_80* frame80, mems_data_frame_7d* frame7d);
 ROSCO_API bool mems_read(mems_info* info, mems_data* data);
-/* MEMS 1.9 K-Line only. Never invoked on legacy MEMS 1.2/1.3/1.6. */
+/* MEMS 1.9 K-Line only. Never invoked on legacy MEMS 1.2/1.3/1.6.
+ * SAVE 81 uses a minimum 700 ms one-byte read window under the session
+ * lock, preserving longer configured waits and restoring original settings.
+ * A false SAVE result does not prove that the ECU did not save: recover
+ * the uncertain session before further requests; never retry implicitly. */
 ROSCO_API bool mems_command_kline19(mems_info* info, uint8_t command, bool local_echo, uint8_t* reply);
 ROSCO_API bool mems_move_iac_kline19(mems_info* info, uint8_t desired_pos, bool local_echo);
 ROSCO_API bool mems_init_link_kline19(mems_info* info, uint8_t* ecu_id, bool local_echo);
@@ -303,7 +307,9 @@ ROSCO_API bool mems_reset_ADJ(mems_info* info); /* LeopoldG: 0xFA */
 ROSCO_API bool mems_reset_EMI(mems_info* info); /* LeopoldG: 0x0F */
 ROSCO_API bool mems_reset_adjustments(mems_info* info); /* Manager: 0x0F */
 ROSCO_API bool mems_reset_ECU_leopold(mems_info* info); /* LeopoldG: 0xAF */
-/* Verified original LeopoldG DLL: 0x81 followed by one reply byte. */
+/* Verified original LeopoldG DLL: 0x81 followed by one reply byte.
+ * The same SAVE-specific timeout and recovery contract as K-Line applies
+ * to these and to the generic mems_test_actuator entrypoint. */
 ROSCO_API bool mems_Save(mems_info* info);             /* legacy name */
 ROSCO_API bool mems_save_adjustments(mems_info* info); /* modern alias */
 /* Legacy named one-byte tuning and actuator routines. Each is a real,

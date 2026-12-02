@@ -600,6 +600,21 @@ int main(void)
         mems_manager_mems2j_close(s);s=NULL;
     }
 
+    /* Stopping before any scheduled primary/extra read must not consume
+     * those rotation positions; the next full cycle resumes the sequence. */
+    reset_fake();
+    CHECK(mems_manager_mems2j_connect("COM99",&s,fake_cancel,NULL,NULL,&result));
+    g.cancel_on_complete_read=true;
+    CHECK(!mems_manager_mems2j_read_cycle(s,collect_cycle,s,&success));
+    CHECK(s->primary_position==0u&&s->extra_position==0u);
+    g.cancel_on_complete_read=false;g.cancelled_by_read=false;
+    const size_t before_cycle=g.reading_count;
+    CHECK(mems_manager_mems2j_read_cycle(s,NULL,NULL,&success)&&success==7u);
+    CHECK(g.reading_count==before_cycle+7u);
+    for(size_t k=0;k<4u;++k)CHECK(g.readings[before_cycle+2u+k]==g_primary[k]);
+    CHECK(g.readings[before_cycle+6u]==g_extra[0]&&s->primary_position==4u&&s->extra_position==1u);
+    mems_manager_mems2j_close(s);s=NULL;
+
     /* Failed initial purge must preserve concurrent cancellation. */
     reset_fake();g.fail_purge=true;g.cancel_on_purge=true;
     CHECK(!mems_manager_mems2j_connect("COM99",&s,fake_cancel,NULL,NULL,&result));
