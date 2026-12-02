@@ -262,6 +262,16 @@ static unsigned crc_find_contract(const crc_view* v,bool strict,
         if(end<4u||b[2]!=end-4u||b[9]!=end-4u||b[17]!=end||b[24]!=end||p[67]!=end-2u)continue;
         const uint16_t table=crc_le16(p+21);
         if(!crc_table_matches(v,table))continue;
+        /* Reject incomplete candidate routines before allowing their
+         * parameter operands to influence the strict inspection. A
+         * stray code-like sequence with multiple base candidates must
+         * not make an otherwise qualified routine ambiguous. */
+        uint16_t init=0;
+        unsigned proof=1u;
+        if(strict){
+            proof=crc_initialization(v,a,&init);
+            if(!proof)continue;
+        }
         uint16_t qualified_base=0;
         for(uint32_t j=0x2000u;j+4u<=n;++j){
             const uint8_t* load=crc_span(v,j,4);
@@ -275,13 +285,7 @@ static unsigned crc_find_contract(const crc_view* v,bool strict,
             qualified_base=base;
         }
         if(!qualified_base)continue;
-        uint16_t init=0;
-        if(strict){
-            const unsigned proof=crc_initialization(v,a,&init);
-            if(proof>1u)return 2;
-            if(!proof)continue;
-        }
-        if(found)return 2;
+        if(proof>1u||found)return 2;
         found=true;r.routine_address=(uint16_t)a;r.table_address=table;
         r.parameter_base=qualified_base;r.seed=(uint16_t)(((uint16_t)p[60]<<8)|p[63]);
         r.first_address=0x2000u;r.stored_address=0x9FFEu;chosen_init=init;

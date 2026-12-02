@@ -150,6 +150,12 @@ int main(void)
         static uint8_t mask[sizeof(rom)];
         mems_legacy_checksum_inspection inspect,previous;
         CHECK(mems_manager_legacy_rom_checksum_inspect(0x2000,rom,NULL,sizeof(rom),&inspect)&&inspect.status==MEMS_LEGACY_CSUM_UNQUALIFIED);
+        /* A routine that has not passed the strict initialization check
+         * cannot establish ambiguity, even if its parameters are ambiguous. */
+        memcpy(rom+0x1000u,extra,sizeof(extra));
+        CHECK(mems_manager_legacy_rom_checksum_inspect(0x2000,rom,NULL,sizeof(rom),&inspect)&&inspect.status==MEMS_LEGACY_CSUM_UNQUALIFIED);
+        CHECK(!mems_manager_mems19_find_checksum_contract(rom,sizeof(rom),&q));
+        memset(rom+0x1000u,0,sizeof(extra));
         const uint8_t state_read[]={0xA3,1,0xE4,2,0xFC,0xA3,1,0xE6,2,0xFA};
         const uint8_t state_write[]={0xC3,1,0xE4,2,0xFC,0xC3,1,0xE6,2,0xFA};
         const uint8_t initialization[]={0xA3,0x41,0x22,0,0xFC,0xB1,0x4B,0xFB,
@@ -159,7 +165,28 @@ int main(void)
         memcpy(rom+body+70u,state_write,sizeof(state_write));
         memcpy(rom+init,initialization,sizeof(initialization));
         rom[body+60u]=0x4B;rom[body+63u]=0x42;
+        /* A second, unqualified routine with different parameter offsets
+         * and two plausible bases must not mask the real CRC contract.
+         * All added bytes are synthetic adversarial test data. */
+        const size_t decoy=0x5000u;
+        const uint8_t extra2[]={0xA1,0,0x96,0x40};
+        memcpy(rom+decoy,code,sizeof(code));
+        rom[decoy+2]=rom[decoy+9]=0x30;
+        rom[decoy+17]=rom[decoy+24]=rom[decoy+27+31]=0x34;
+        rom[decoy+27+67]=0x32;
+        memcpy(rom+0x1000u,extra,sizeof(extra));
+        memcpy(rom+0x1004u,extra2,sizeof(extra2));
+        memcpy(rom+0x7530u,params,sizeof(params));
+        memcpy(rom+0x7630u,params,sizeof(params));
         mems_mems19_checksum_report checksum;
+        /* The preexisting synthetic second parameter pair from the loose
+         * recognizer test must not be used by the real routine. */
+        memset(rom+0x7520u,0,sizeof(params));
+        CHECK(mems_manager_mems19_rom_checksum(rom,sizeof(rom),0x4B42,&checksum));
+        rom[0x7FFE]=(uint8_t)checksum.calculated;rom[0x7FFF]=(uint8_t)(checksum.calculated>>8);
+        CHECK(mems_manager_legacy_rom_checksum_inspect(0x2000,rom,NULL,sizeof(rom),&inspect)&&inspect.status==MEMS_LEGACY_CSUM_MATCH&&inspect.contract.parameter_base==0x9400);
+        memset(rom+decoy,0,sizeof(code));memset(rom+0x1000u,0,8u);
+        memset(rom+0x7530u,0,sizeof(params));memset(rom+0x7630u,0,sizeof(params));
         CHECK(mems_manager_mems19_rom_checksum(rom,sizeof(rom),0x4B42,&checksum));
         rom[0x7FFE]=(uint8_t)checksum.calculated;rom[0x7FFF]=(uint8_t)(checksum.calculated>>8);
         CHECK(mems_manager_legacy_rom_checksum_inspect(0x2000,rom,NULL,sizeof(rom),&inspect)&&inspect.status==MEMS_LEGACY_CSUM_MATCH&&
