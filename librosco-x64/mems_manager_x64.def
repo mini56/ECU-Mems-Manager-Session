@@ -246,3 +246,5 @@ EXPORTS
     mems_manager_injection_acquire_burst_evidence @242
     mems_manager_injection_acquire_series_evidence @243
     mems_manager_rc5_get_last_fault_packet @244
+    mems_manager_rosco_decode_partial @245
+    mems_manager_rosco_read_partial @246

@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 #include <stdbool.h>
+#include <stddef.h>
 
 #if defined(_WIN32) || defined(WIN32)
   #include <windows.h>
@@ -260,6 +261,26 @@ ROSCO_API bool mems_read_frames(mems_info* info, bool kline, bool local_echo, me
  * A transport/framing failure may require session recovery before retry. */
 ROSCO_API bool mems_manager_rosco_read_frame(mems_info* info,bool kline,bool local_echo,uint8_t command,
     uint8_t* output,size_t capacity,size_t* length);
+/* Legacy raw-oriented projection, with independent presence for each
+ * complete field. present[offsetof(mems_data,field)] == 1 means that the
+ * historical mapping has all required bytes. Multi-byte fields mark all
+ * their bytes; padding is never marked. Unqualified fields are storage
+ * only, never measurements. Unknown tail bytes remain in raw frames.
+ * A coherent length-only packet is valid even with no projected fields. */
+typedef struct mems_legacy_measurements {
+    mems_data data;
+    uint8_t present[sizeof(mems_data)];
+} mems_legacy_measurements;
+/* Independently validate each input; ignore an invalid side, return false
+ * only when neither side is valid or output is NULL. No ECU I/O. */
+ROSCO_API bool mems_manager_rosco_decode_partial(const uint8_t* frame80,size_t length80,
+    const uint8_t* frame7d,size_t length7d,mems_legacy_measurements* out);
+/* Receive the normal 80/7D pair and retain each valid raw packet plus
+ * its partial projection. Return true only for the full valid pair.
+ * Both outputs initialized on failure; nonoverlapping output storage.
+ * Never send 7D after a failed 80. No extra request, no firmware gate. */
+ROSCO_API bool mems_manager_rosco_read_partial(mems_info* info,bool kline,bool local_echo,
+    mems_raw_frames* raw,mems_legacy_measurements* out);
 ROSCO_API bool mems_read_raw(mems_info* info, mems_data_frame_80* frame80, mems_data_frame_7d* frame7d);
 ROSCO_API bool mems_read(mems_info* info, mems_data* data);
 /* MEMS 1.9 K-Line only. Never invoked on legacy MEMS 1.2/1.3/1.6. */

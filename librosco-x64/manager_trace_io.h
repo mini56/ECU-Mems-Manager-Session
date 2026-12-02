@@ -6,16 +6,29 @@
 #ifdef _WIN32
 #include <windows.h>
 #include <stdio.h>
+#include <stdlib.h>
 static inline void ecu_trace_bytes(const char *direction,const uint8_t *bytes,size_t size)
 {
     if(!bytes||!size||!direction)return;
     /* Only the two actual wire directions are valid record labels. */
     if(!((direction[0]=='T'||direction[0]=='R')&&direction[1]=='X'&&direction[2]=='\0'))return;
-    wchar_t path[4096];
-    DWORD n=GetEnvironmentVariableW(L"ECU_MEMS_COMM_TRACE_FILE",path,4096);
-    if(!n||n>=4096)return;
+    /* Query the actual required buffer, not an arbitrary path ceiling.
+     * If the environment changes between calls, grow and retry. */
+    DWORD capacity=GetEnvironmentVariableW(L"ECU_MEMS_COMM_TRACE_FILE",NULL,0);
+    wchar_t* path=NULL;
+    for(;;){
+        if(!capacity||(uint64_t)capacity>SIZE_MAX/sizeof(*path)){free(path);return;}
+        wchar_t* next=(wchar_t*)realloc(path,(size_t)capacity*sizeof(*path));
+        if(!next){free(path);return;}path=next;
+        const DWORD n=GetEnvironmentVariableW(L"ECU_MEMS_COMM_TRACE_FILE",path,capacity);
+        if(!n){free(path);return;}
+        if(n<capacity)break;
+        if(n==capacity){free(path);return;} /* non-growing inconsistent API result */
+        capacity=n;
+    }
     HANDLE f=CreateFileW(path,FILE_APPEND_DATA,FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,
                          NULL,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,NULL);
+    free(path);
     if(f==INVALID_HANDLE_VALUE)return;
     SYSTEMTIME t;GetLocalTime(&t);
     for(size_t offset=0;offset<size;){
@@ -42,13 +55,13 @@ static inline void ecu_trace_bytes(const char *direction,const uint8_t *bytes,si
 static inline BOOL ecu_trace_read_file(HANDLE h,LPVOID bytes,DWORD qty,LPDWORD got,LPOVERLAPPED ov)
 {
     BOOL ok=::ReadFile(h,bytes,qty,got,ov);
-    if(ok&&bytes&&got&&*got)ecu_trace_bytes("RX",(const uint8_t*)bytes,*got);
+    if(bytes&&got&&*got&&*got<=qty)ecu_trace_bytes("RX",(const uint8_t*)bytes,*got);
     return ok;
 }
 static inline BOOL ecu_trace_write_file(HANDLE h,LPCVOID bytes,DWORD qty,LPDWORD got,LPOVERLAPPED ov)
 {
     BOOL ok=::WriteFile(h,bytes,qty,got,ov);
-    if(bytes&&got&&*got)ecu_trace_bytes("TX",(const uint8_t*)bytes,*got);
+    if(bytes&&got&&*got&&*got<=qty)ecu_trace_bytes("TX",(const uint8_t*)bytes,*got);
     return ok;
 }
 #endif

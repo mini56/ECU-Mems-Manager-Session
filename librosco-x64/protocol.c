@@ -120,94 +120,106 @@ bool mems_read_raw(mems_info* info,
 
 /* Decode both the historical 1.x frames and independently received K-Line
  * frames through the same mapping. Existing mems_read() behaviour is intact. */
+/* Shared historical mapping; a field is projected only if every source
+ * byte exists. No reference or firmware profile is used. */
+static void project_frames(const uint8_t* a,size_t na,const uint8_t* b,size_t nb,
+    mems_legacy_measurements* result)
+{
+    memset(result,0,sizeof(*result));
+#define MARK(field) memset(result->present+offsetof(mems_data,field),1,sizeof(result->data.field))
+#define ONE(field,frame,len,type,member) do { \
+    const size_t off=offsetof(type,member); \
+    if((len)>off){result->data.field=(frame)[off];MARK(field);} \
+} while(0)
+#define WORD80(field,hi,lo) do { \
+    const size_t h=offsetof(mems_data_frame_80,hi),l=offsetof(mems_data_frame_80,lo); \
+    if(na>h&&na>l){result->data.field=(uint16_t)(((uint16_t)a[h]<<8)|a[l]);MARK(field);} \
+} while(0)
+    ONE(coolant_temp,a,na,mems_data_frame_80,coolant_temp);
+    ONE(ambient_temp,a,na,mems_data_frame_80,ambient_temp);
+    ONE(intake_air_temp,a,na,mems_data_frame_80,intake_air_temp);
+    ONE(fuel_temp,a,na,mems_data_frame_80,fuel_temp);
+    ONE(map_kpa,a,na,mems_data_frame_80,map_kpa);
+    ONE(battery_voltage,a,na,mems_data_frame_80,battery_voltage);
+    ONE(throttle_pot,a,na,mems_data_frame_80,throttle_pot);
+    ONE(idle_switch,a,na,mems_data_frame_80,idle_switch);
+    ONE(uk1,a,na,mems_data_frame_80,uk1);
+    ONE(park_neutral_switch,a,na,mems_data_frame_80,park_neutral_switch);
+    ONE(idle_set_point,a,na,mems_data_frame_80,idle_set_point);
+    ONE(idle_hot,a,na,mems_data_frame_80,idle_hot);
+    ONE(uk2,a,na,mems_data_frame_80,uk2);
+    ONE(iac_position,a,na,mems_data_frame_80,iac_position);
+    ONE(ignition_advance_offset,a,na,mems_data_frame_80,ignition_advance_offset);
+    ONE(ignition_advance,a,na,mems_data_frame_80,ignition_advance);
+    ONE(uk3,a,na,mems_data_frame_80,uk3);
+    ONE(uk4,a,na,mems_data_frame_80,uk4);
+    ONE(uk5,a,na,mems_data_frame_80,uk5);
+    ONE(ignition_switch,b,nb,mems_data_frame_7d,ignition_switch);
+    ONE(throttle_angle,b,nb,mems_data_frame_7d,throttle_angle);
+    ONE(uk6,b,nb,mems_data_frame_7d,uk6);
+    ONE(air_fuel_ratio,b,nb,mems_data_frame_7d,air_fuel_ratio);
+    ONE(dtc2,b,nb,mems_data_frame_7d,fault_code0);
+    ONE(lambda_voltage,b,nb,mems_data_frame_7d,lambda_voltage);
+    ONE(lambda_sensor_frequency,b,nb,mems_data_frame_7d,lambda_sensor_frequency);
+    ONE(lambda_sensor_dutycycle,b,nb,mems_data_frame_7d,lambda_sensor_dutycycle);
+    ONE(lambda_sensor_status,b,nb,mems_data_frame_7d,lambda_sensor_status);
+    ONE(closed_loop,b,nb,mems_data_frame_7d,closed_loop);
+    ONE(long_term_fuel_trim,b,nb,mems_data_frame_7d,long_term_fuel_trim);
+    ONE(short_term_fuel_trim,b,nb,mems_data_frame_7d,short_term_fuel_trim);
+    ONE(carbon_canister_dutycycle,b,nb,mems_data_frame_7d,carbon_canister_dutycycle);
+    ONE(dtc3,b,nb,mems_data_frame_7d,fault_code1);
+    ONE(idle_base_pos,b,nb,mems_data_frame_7d,idle_base_pos);
+    ONE(uk7,b,nb,mems_data_frame_7d,uk7);
+    ONE(dtc4,b,nb,mems_data_frame_7d,uk8);
+    ONE(ignition_advance2,b,nb,mems_data_frame_7d,ignition_advance2);
+    ONE(idle_speed_offset,b,nb,mems_data_frame_7d,uk9);
+    ONE(idle_error2,b,nb,mems_data_frame_7d,idle_error2);
+    ONE(uk10,b,nb,mems_data_frame_7d,uk10);
+    ONE(dtc5,b,nb,mems_data_frame_7d,fault_code4);
+    ONE(uk11,b,nb,mems_data_frame_7d,uk11);
+    ONE(uk12,b,nb,mems_data_frame_7d,uk12);
+    ONE(uk13,b,nb,mems_data_frame_7d,uk13);
+    ONE(uk14,b,nb,mems_data_frame_7d,uk14);
+    ONE(uk15,b,nb,mems_data_frame_7d,uk15);
+    ONE(uk16,b,nb,mems_data_frame_7d,uk16);
+    ONE(uk1A,b,nb,mems_data_frame_7d,uk1A);
+    ONE(uk1B,b,nb,mems_data_frame_7d,uk1B);
+    ONE(uk1C,b,nb,mems_data_frame_7d,uk1C);
+    ONE(dtc0,a,na,mems_data_frame_80,dtc0);
+    ONE(dtc1,a,na,mems_data_frame_80,dtc1);
+    WORD80(engine_rpm,engine_rpm_hi,engine_rpm_lo);
+    WORD80(idle_error,idle_error_hi,idle_error_lo);
+    WORD80(coil_time,coil_time_hi,coil_time_lo);
+    if(na>offsetof(mems_data_frame_80,dtc0)&&na>offsetof(mems_data_frame_80,dtc1)){
+        const uint8_t d0=result->data.dtc0,d1=result->data.dtc1;
+        result->data.fault_codes=(uint8_t)((d0&3u)|((d1&2u)<<1)|((d1&0x80u)>>4));
+        MARK(fault_codes);
+    }
+#undef WORD80
+#undef ONE
+#undef MARK
+}
 static bool mems_decode_frames(const mems_data_frame_80* source80,
                                const mems_data_frame_7d* source7d,
                                mems_data* data)
 {
-    if (!source80 || !source7d || !data ||
-        source80->bytes_in_frame < sizeof(*source80) || source7d->bytes_in_frame < sizeof(*source7d))
-        return false;
-
-    const mems_data_frame_80 dframe80 = *source80;
-    const mems_data_frame_7d dframe7d = *source7d;
-
-    /* This mapping is reconstructed from the actual 49,672-byte DLL.
-     * It deliberately preserves the Haro 60-byte raw-oriented structure:
-     * values such as temperatures, battery, ignition advance and coil time
-     * are not converted here.  ECU MEMS Manager applies its own decoding. */
-    memset(data, 0, sizeof(*data));
-
-    data->engine_rpm = (uint16_t)(((uint16_t)dframe80.engine_rpm_hi << 8) |
-                                  (uint16_t)dframe80.engine_rpm_lo);
-    data->coolant_temp = dframe80.coolant_temp;
-    data->ambient_temp = dframe80.ambient_temp;
-    data->intake_air_temp = dframe80.intake_air_temp;
-    data->fuel_temp = dframe80.fuel_temp;
-    data->map_kpa = dframe80.map_kpa;
-    data->battery_voltage = dframe80.battery_voltage;
-    data->throttle_pot = dframe80.throttle_pot;
-    data->idle_switch = dframe80.idle_switch;
-    data->uk1 = dframe80.uk1;
-    data->park_neutral_switch = dframe80.park_neutral_switch;
-    data->fault_codes = 0;
-    data->idle_set_point = dframe80.idle_set_point;
-    data->idle_hot = dframe80.idle_hot;
-    data->uk2 = dframe80.uk2;
-    data->iac_position = dframe80.iac_position;
-    data->idle_error = (uint16_t)(((uint16_t)dframe80.idle_error_hi << 8) |
-                                  (uint16_t)dframe80.idle_error_lo);
-    data->ignition_advance_offset = dframe80.ignition_advance_offset;
-    data->ignition_advance = dframe80.ignition_advance;
-    data->coil_time = (uint16_t)(((uint16_t)dframe80.coil_time_hi << 8) |
-                                 (uint16_t)dframe80.coil_time_lo);
-    data->uk3 = dframe80.uk3;
-    data->uk4 = dframe80.uk4;
-    data->uk5 = dframe80.uk5;
-
-    data->ignition_switch = dframe7d.ignition_switch;
-    data->throttle_angle = dframe7d.throttle_angle;
-    data->uk6 = dframe7d.uk6;
-    data->air_fuel_ratio = dframe7d.air_fuel_ratio;
-    data->dtc2 = dframe7d.fault_code0;
-    data->lambda_voltage = dframe7d.lambda_voltage;
-    data->lambda_sensor_frequency = dframe7d.lambda_sensor_frequency;
-    data->lambda_sensor_dutycycle = dframe7d.lambda_sensor_dutycycle;
-    data->lambda_sensor_status = dframe7d.lambda_sensor_status;
-    data->closed_loop = dframe7d.closed_loop;
-    data->long_term_fuel_trim = dframe7d.long_term_fuel_trim;
-    data->short_term_fuel_trim = dframe7d.short_term_fuel_trim;
-    data->carbon_canister_dutycycle = dframe7d.carbon_canister_dutycycle;
-    data->dtc3 = dframe7d.fault_code1;
-    data->idle_base_pos = dframe7d.idle_base_pos;
-    data->uk7 = dframe7d.uk7;
-    data->dtc4 = dframe7d.uk8;
-    data->ignition_advance2 = dframe7d.ignition_advance2;
-    data->idle_speed_offset = dframe7d.uk9;
-    data->idle_error2 = dframe7d.idle_error2;
-    data->uk10 = dframe7d.uk10;
-    data->dtc5 = dframe7d.fault_code4;
-    data->uk11 = dframe7d.uk11;
-    data->uk12 = dframe7d.uk12;
-    data->uk13 = dframe7d.uk13;
-    data->uk14 = dframe7d.uk14;
-    data->uk15 = dframe7d.uk15;
-    data->uk16 = dframe7d.uk16;
-    data->uk1A = dframe7d.uk1A;
-    data->uk1B = dframe7d.uk1B;
-    data->uk1C = dframe7d.uk1C;
-
-    data->dtc0 = dframe80.dtc0;
-    data->dtc1 = dframe80.dtc1;
-
-    if (dframe80.dtc0 & 0x01)
-        data->fault_codes |= (uint8_t)(1u << 0);
-    if (dframe80.dtc0 & 0x02)
-        data->fault_codes |= (uint8_t)(1u << 1);
-    if (dframe80.dtc1 & 0x02)
-        data->fault_codes |= (uint8_t)(1u << 2);
-    if (dframe80.dtc1 & 0x80)
-        data->fault_codes |= (uint8_t)(1u << 3);
-
+    if(!source80||!source7d||!data||
+       source80->bytes_in_frame<sizeof(*source80)||source7d->bytes_in_frame<sizeof(*source7d))return false;
+    mems_legacy_measurements decoded;
+    project_frames((const uint8_t*)source80,sizeof(*source80),(const uint8_t*)source7d,sizeof(*source7d),&decoded);
+    memcpy(data,&decoded.data,sizeof(*data));
+    return true;
+}
+bool mems_manager_rosco_decode_partial(const uint8_t* frame80,size_t length80,
+    const uint8_t* frame7d,size_t length7d,mems_legacy_measurements* out)
+{
+    if(!out)return false;
+    if(!frame80||!length80||length80>255u||frame80[0]!=length80)length80=0;
+    if(!frame7d||!length7d||length7d>255u||frame7d[0]!=length7d)length7d=0;
+    if(!length80&&!length7d)return false;
+    mems_legacy_measurements decoded;
+    project_frames(frame80,length80,frame7d,length7d,&decoded);
+    memcpy(out,&decoded,sizeof(*out));
     return true;
 }
 
@@ -350,6 +362,18 @@ bool mems_read_frames(mems_info* info, bool kline, bool local_echo, mems_raw_fra
     /* A failed first exchange may leave the wire out of sync. Do not send 7D. */
     mems_unlock(info);
     return ok;
+}
+
+bool mems_manager_rosco_read_partial(mems_info* info,bool kline,bool local_echo,
+    mems_raw_frames* raw,mems_legacy_measurements* out)
+{
+    if(!raw||!out)return false;
+    mems_raw_frames frames={0};
+    mems_legacy_measurements decoded={0};
+    const bool complete=mems_read_frames(info,kline,local_echo,&frames);
+    (void)mems_manager_rosco_decode_partial(frames.frame80,frames.frame80[0],frames.frame7d,frames.frame7d[0],&decoded);
+    memcpy(raw,&frames,sizeof(*raw));memcpy(out,&decoded,sizeof(*out));
+    return complete;
 }
 
 bool mems_read_kline19(mems_info* info, mems_data* data, bool local_echo)
