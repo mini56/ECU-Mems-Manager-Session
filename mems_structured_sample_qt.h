@@ -54,6 +54,9 @@ inline qint64 clearAcknowledgedAt(const QVariantMap &values){
     const qint64 at=values.value(QStringLiteral("_clear_acknowledged_at")).toLongLong();
     return values.value(QStringLiteral("_clear_acknowledged")).toBool()&&at>0?at:0;
 }
+inline bool hasRecordedReceipt(const QVariantMap &values){
+    return latestEvidenceReceived(values)>0;
+}
 inline qint64 latestJournalEvidence(const QVariantMap &values){
     return qMax(latestEvidenceReceived(values),clearAcknowledgedAt(values));
 }

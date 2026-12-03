@@ -37,6 +37,7 @@ private:
     QString m_structuredFamily;
     bool m_ordinarySchema=false;
     bool openStructuredSegment(const QString &family);
+    bool openMode4EvidenceSegment();
     bool m_recording = false;
     bool m_forceUnique = false;
     bool openSegment(const Mems16Na::SessionEvidence &na,MemsEcuFamily family);

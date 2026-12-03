@@ -135,10 +135,27 @@ bool Logger::openStructuredSegment(const QString &family)
     }
     return true;
 }
+bool Logger::openMode4EvidenceSegment()
+{
+    if(!QDir().mkpath(m_logDir))return false;
+    m_lastAttemptedLog=uniqueLogPath(m_requestedName+QStringLiteral("_MODE4_")+
+        QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd_HHmmss_zzz")));
+    m_logFile.setFileName(m_lastAttemptedLog);
+    if(!m_logFile.open(QIODevice::WriteOnly|QIODevice::NewOnly))return false;
+    m_logFileStream.setDevice(&m_logFile);m_logFileStream.resetStatus();
+    m_naFirmware.clear();m_naIdentity.clear();m_structuredFamily=QStringLiteral("MODE4");
+    m_forceUnique=true;
+    // A standalone evidence segment contains comments only, never fake
+    // normal-mode measurements or a guessed ECU identity.
+    m_logFileStream<<"# FAMILY=MODE4\n";
+    return true;
+}
+
 bool Logger::logMode4Receipt(const QVariantMap &values)
 {
     if(!m_recording)return true;
-    if(!m_logFile.isOpen())return false;
+    if(!MemsStructuredSample::hasRecordedReceipt(values))return true;
+    if(!m_logFile.isOpen()&&!openMode4EvidenceSegment()){closeLog();return false;}
     // Keep the existing CSV columns and time series unchanged. The address
     // receipt is a separate comment, never a normal-mode measurement row.
     m_logFileStream<<"# MODE4_RECEIVED_JSON="<<QString::fromUtf8(MemsStructuredSample::receivedEvidenceJson(values))<<"\n";

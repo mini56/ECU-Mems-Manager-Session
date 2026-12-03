@@ -698,8 +698,11 @@ bool MEMSInterface::connectToECU()
     const auto connectMems2J=[this, &cancelled](
         const DetectedSerialAdapter &adapter) -> bool {
         Mems2JProtocol::Session *session = new Mems2JProtocol::Session;
-        if (!session->connectTo(adapter.qtPortName, cancelled) || cancelled())
+        QVariantMap initialReceipt;
+        if (!session->connectTo(adapter.qtPortName, cancelled,&initialReceipt) || cancelled())
         {
+            if(MemsStructuredSample::latestEvidenceReceived(initialReceipt)>0)
+                publishTerminalEvidence(initialReceipt,QStringLiteral("MEMS2J"));
             session->close();
             delete session;
             return false;
@@ -868,14 +871,22 @@ void MEMSInterface::onStartPollingRequest()
         const bool disconnect=m_disconnectRequested.loadAcquire()!=0;
         if (shutdown || disconnect)
         {
+            // Cancellation after a successful handshake must not erase the
+            // initial measurement before the polling loop has published it.
             if (m_mems2j)
             {
+                const auto initial=m_mems2j->values();
+                if(MemsStructuredSample::latestEvidenceReceived(initial)>0)
+                    publishTerminalEvidence(initial,QStringLiteral("MEMS2J"));
                 m_mems2j->close();
                 delete m_mems2j;
                 m_mems2j=nullptr;
             }
             if (m_mems3)
             {
+                const auto initial=m_mems3->values();
+                if(MemsStructuredSample::latestEvidenceReceived(initial)>0)
+                    publishTerminalEvidence(initial,QStringLiteral("MEMS3"));
                 m_mems3->close();
                 delete m_mems3;
                 m_mems3=nullptr;

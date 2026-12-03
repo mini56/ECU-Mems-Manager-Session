@@ -272,8 +272,10 @@ inline bool decodeMeasurement(quint8 id, const QByteArray &p, QVariantMap *out)
 class Session
 {
 public:
-    bool connectTo(const QString &portName, const std::function<bool()> &cancelled)
+    bool connectTo(const QString &portName, const std::function<bool()> &cancelled,
+                   QVariantMap *initialReceipt=nullptr)
     {
+        if(initialReceipt)initialReceipt->clear();
         close();
         m_serial.setPortName(portName);
         if (!m_serial.setBaudRate(10400) ||
@@ -314,9 +316,14 @@ public:
         // it must not invalidate a successfully established ECU session.
         exchange(QByteArray::fromHex("3e"),QByteArray::fromHex("7e"),350,cancelled,&reply);
         if (cancelled()) { close(); return false; }
-        if (exchange(QByteArray::fromHex("2109"),QByteArray::fromHex("6109"),
-                     900,cancelled,&reply) == Positive)
+        const Status initialStatus=exchange(QByteArray::fromHex("2109"),QByteArray::fromHex("6109"),
+                                            900,cancelled,&reply);
+        if(initialStatus==Positive||initialStatus==StoppedPositive){
             decodeMeasurement(0x09,reply,&m_values);
+            // The caller owns an immutable receipt even if cancellation
+            // closes the transport and clears its working cache.
+            if(initialReceipt)*initialReceipt=m_values;
+        }
         if (cancelled()) { close(); return false; }
         m_ready = true;
         return true;

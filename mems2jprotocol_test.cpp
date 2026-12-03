@@ -225,6 +225,18 @@ int main(int argc, char **argv)
     archiveFaultReadBeforeClear(&priorComplete);
     ok&=require(priorComplete.value("_previous_fault_read").toMap().value("complete").toBool(),
         "archived DTC preserves completeness of the actual receipt");
+    QVariantMap initialReceipt;
+    decodeMeasurement(0x09,QByteArray::fromHex("61090384"),&initialReceipt);
+    const QVariantMap immutableReceipt=initialReceipt;
+    initialReceipt.clear();
+    ok&=require(MemsStructuredSample::hasRecordedReceipt(immutableReceipt)&&
+        immutableReceipt.value("rpm").toInt()==900&&!MemsStructuredSample::hasRecordedReceipt(initialReceipt),
+        "initial positive receipt survives transport cache closure");
+    const QVariantMap rawMode4{{QStringLiteral("ram_0000_word"),0},
+        {QStringLiteral("_received_at"),QVariantMap{{QStringLiteral("ram_0000_word"),qint64(10000)}}}};
+    ok&=require(MemsStructuredSample::hasRecordedReceipt(rawMode4)&&
+        !MemsStructuredSample::hasRecordedReceipt(QVariantMap{{QStringLiteral("ram_0000_word"),0}}),
+        "mode 4 zero value is retained only with actual receipt evidence");
     QVariantMap queuedCycle{{QStringLiteral("rpm"),900},
         {QStringLiteral("_received_at"),QVariantMap{{QStringLiteral("rpm"),qint64(10000)}}},
         {QStringLiteral("_cycle_received_at"),qint64(10005)}};
