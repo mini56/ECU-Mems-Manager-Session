@@ -194,5 +194,21 @@ int main(void){
         CHECK(n==1&&present&&!tail.present&&out[0].sample.base_raw==g.base&&g.base_reads==1);
         CHECK(g.gap_left==0&&g.mode==0x50&&g.locks==g.unlocks&&g.sets==2);
     }
+    {
+        const unsigned f0[]={1,3,5,9,11,13};
+        for(unsigned transport=0;transport<3u;++transport)
+        for(unsigned k=0;k<8u;++k){
+            const unsigned at=k<6u?f0[k]:k;
+            const unsigned expected=(k<6u?2u:1u)+(transport==2u);
+            for(unsigned split=1;split<expected;++split){
+                reset(MEMS_INJ_DIRECT,transport!=0,transport==2);
+                g.gap_at=at;g.gap_pos=split;g.gap_left=3;n=999;
+                mems_injection_evidence tail;bool present=false;
+                CHECK(mems_manager_injection_acquire_burst_evidence(&info,g.kline,g.echo,&g.profile,out,1,&n,&present,&tail,NULL,NULL)==MEMS_DIAG_OK);
+                CHECK(n==1&&present&&!tail.present&&out[0].sample.base_raw==g.base&&g.gap_left==0);
+                CHECK(g.mode==0x50u&&!g.pending&&g.writes==13&&g.locks==g.unlocks&&g.sets==2);
+            }
+        }
+    }
     printf("INJECTION_BURST %u/%u\n",checks-failures,checks);return failures?1:0;
 }

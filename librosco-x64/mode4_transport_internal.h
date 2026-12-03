@@ -44,11 +44,13 @@ static mems_diagnostic_result exchange_impl(memory_transport* t,uint8_t command,
         uint8_t byte=0;ULONGLONG now=GetTickCount64();
         stopped=stopped||cancelled(t);
         if(stopped&&!qualified)return MEMS_DIAG_CANCELLED;
-        /* A Mode 4 word has a known exact wire length. An inter-byte
-         * gap cannot delimit a complete reply before that length exists.
-         * Keep the original overall deadline and require the quiet
-         * delimiter after completion to reject excess bytes. */
-        if(n && (!word||n>=echoes+expected) && now-last>=quiet)break;
+        /* Every non-transition exchange has an exact expected length:
+         * mode reply, DC acknowledgement, selector acknowledgement and
+         * word. A gap before that length cannot delimit a complete reply.
+         * Keep the original deadline and require the quiet delimiter
+         * after completion to reject excess bytes. Transition replies
+         * retain their existing quiet-delimited, mode-verified contract. */
+        if(n && (transition||n>=echoes+expected) && now-last>=quiet)break;
         if(now-start>=limit)return stopped?MEMS_DIAG_CANCELLED:
             transition&&n==0?MEMS_DIAG_OK:MEMS_DIAG_TIMEOUT;
         transferred=0;

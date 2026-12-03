@@ -222,5 +222,42 @@ int main(void){
         if(rom)CHECK(image[0]==(fault<2u?(uint8_t)sample(0x20,0):0xCD)&&image[1]==(fault<2u?0x20:0xCD)&&image[2]==0xCD);
         else CHECK(out[0]==(fault<2u?sample(0x20,0):0xDEAD)&&out[1]==0xDEAD);
     }
+    /* F0 and both selector acknowledgements also have exact lengths.
+     * Simulate a 39 ms pause (three reads plus sleeps) at every interior
+     * boundary, including the F0 requests used for mandatory restoration. */
+    {
+        const unsigned f0[]={1,3,5,9,11,13};
+        const mems_mode4_read_request req={0x2000u,2};
+        for(unsigned echo=0;echo<2u;++echo)
+        for(unsigned rom=0;rom<2u;++rom)
+        for(unsigned k=0;k<8u;++k){
+            const unsigned at=k<6u?f0[k]:k;
+            const unsigned expected=k<6u?2u+echo:1u+echo;
+            for(unsigned split=1;split<expected;++split){
+                reset(echo!=0);g.gap_at=at;g.gap_pos=split;g.gap_left=3;
+                uint8_t bytes[2]={0xCD,0xCD};out[0]=0xDEAD;
+                const mems_diagnostic_result status=rom?
+                    mems_manager_mode4_read_rom_range(&info,g.echo,0x2000,0x3000,0x2000,2,bytes,2,NULL,NULL):
+                    mems_manager_mode4_read_ram(&info,g.echo,&req,1,out,1,NULL,NULL);
+                CHECK(status==MEMS_DIAG_OK&&g.gap_left==0&&g.writes==13&&g.mode==0x50u&&!g.pending&&!g.bad);
+                CHECK(g.locks==g.unlocks&&g.sets==2);
+                if(rom)CHECK(bytes[0]==(uint8_t)sample(0x20,0)&&bytes[1]==0x20u);
+                else CHECK(out[0]==sample(0x20,0));
+            }
+        }
+        /* Still reject an incomplete mode response, surplus mode bytes,
+         * and an incomplete selector acknowledgement without further I/O. */
+        for(unsigned echo=0;echo<2u;++echo)
+        for(unsigned extra=0;extra<2u;++extra){
+            reset(echo!=0);out[0]=0xDEAD;
+            if(extra)g.extra_at=1;else g.truncate_at=1;
+            CHECK(mems_manager_mode4_read_ram(&info,g.echo,&req,1,out,1,NULL,NULL)==
+                (extra?MEMS_DIAG_BAD_REPLY:MEMS_DIAG_TIMEOUT));
+            CHECK(g.writes==1&&out[0]==0xDEAD&&g.mode==0x50u);
+        }
+        reset(true);g.truncate_at=6;out[0]=0xDEAD;
+        CHECK(mems_manager_mode4_read_ram(&info,true,&req,1,out,1,NULL,NULL)==MEMS_DIAG_RESTORE_FAILED);
+        CHECK(g.writes==6&&out[0]==0xDEAD);
+    }
     printf("MODE4_MEMORY %u/%u\n",checks-failures,checks);return failures?1:0;
 }
