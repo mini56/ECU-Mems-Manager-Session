@@ -161,10 +161,11 @@ void DiagnosticPanel::setEcuId(const QByteArray &id)
 void DiagnosticPanel::checkObservationIdentity(const Mems16Na::SessionEvidence *evidence)
 {
     const auto &previous=m_observationIdentity;
-    const bool changed=evidence?
+    // Missing optional metadata is not evidence that the ECU changed.
+    // The transport lifecycle and a proven conflicting identity still reset.
+    const bool changed=evidence&&
         ((previous.hasIdentity()&&evidence->hasIdentity()&&previous.identity()!=evidence->identity())||
-        (!previous.firmwareName().empty()&&!evidence->firmwareName().empty()&&previous.firmwareName()!=evidence->firmwareName())):
-        previous.hasIdentity();
+        (!previous.firmwareName().empty()&&!evidence->firmwareName().empty()&&previous.firmwareName()!=evidence->firmwareName()));
     if(changed){
         m_passive.reset();m_sensorObservation.reset();resetReceivedSensors();resetCoolantTest();
         m_observationIdentity.reset();

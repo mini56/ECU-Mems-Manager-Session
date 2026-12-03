@@ -8,5 +8,10 @@ int main(){
         !newReceipt(1000,1000)&&!newReceipt(999,1000)&&!newReceipt(0,0)&&
         !plotColumn("faults_raw")&&!plotColumn("DATA_00_RAW")&&!plotColumn("_faults_current")&&
         !plotColumn("_measurement_packets")&&!plotColumn("_measurement_packets_at")&&
-        !plotColumn("_measurement_sources")&&!plotColumn("_measurement_available") ? 0 : 1;
+        !plotColumn("_measurement_sources")&&!plotColumn("_measurement_available")&&
+        !plotColumn("_measurement_field_sequence")&&
+        newFieldReceipt(1000,1000,false,2,1)&&newFieldReceipt(900,1000,false,3,2)&&
+        !newFieldReceipt(1000,999,true,2,2)&&!newFieldReceipt(1000,999,true,1,2)&&
+        !newFieldReceipt(0,0,false,1,0)&&newFieldReceipt(1001,1000,false,0,0)&&
+        !newFieldReceipt(1000,1000,false,0,0) ? 0 : 1;
 }

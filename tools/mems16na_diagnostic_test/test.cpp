@@ -622,6 +622,22 @@ int main(int argc,char **argv) {
         transitionPanel.updateData(&initial,&sameEcu);
         CHECK(!transitionPanel.clearRecordedAnomalies());
     }
+    // A missing supplementary identity observation does not reset
+    // raw sensor history within the same transport session.
+    {
+        DiagnosticPanel anonymousTransition;
+        auto identified=evidence("ZZZZZ001",0x90,0,9,0,0,false);
+        mems_data sample{};sample.engine_rpm=900;sample.intake_air_temp=75;sample.map_kpa=100;
+        sample.throttle_pot=20;
+        anonymousTransition.updateData(&sample,&identified);
+        sample.throttle_pot=120;anonymousTransition.updateData(&sample,nullptr);
+        sample.throttle_pot=30;anonymousTransition.updateData(&sample,&identified);
+        CHECK(anonymousTransition.receivedDiagnosticReport().contains(
+            I18n::text(29063).arg(QStringLiteral("30 | 20 – 120"))));
+        anonymousTransition.endNaSession();
+        anonymousTransition.updateData(&sample,&identified);
+        CHECK(!anonymousTransition.receivedDiagnosticReport().contains(QStringLiteral("20 – 120")));
+    }
     for(const QString &family:{QStringLiteral("MEMS 2J"),QStringLiteral("MEMS 3")}){
         panel.update2JData(structured(),QStringList(),family);CHECK(exportButton->isEnabled()&&table->rowCount()>0);
         CHECK(!report->toPlainText().contains(QStringLiteral("Référence enregistrée le")));

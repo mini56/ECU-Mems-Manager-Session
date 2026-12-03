@@ -206,6 +206,12 @@ inline void noteMeasurementField(QVariantMap *out,quint8 id,const QString &key){
     out->insert(QStringLiteral("_measurement_sources"),sources);
     out->insert(QStringLiteral("_measurement_available"),current);
     noteReceivedAt(out,key);
+    // retainMeasurementPacket already advanced the session counter.
+    // Attribute that actual packet to each field it supplied, not to
+    // unrelated cached fields in the same polling cycle.
+    auto sequences=out->value(QStringLiteral("_measurement_field_sequence")).toMap();
+    sequences.insert(key,out->value(QStringLiteral("_receipt_sequence")));
+    out->insert(QStringLiteral("_measurement_field_sequence"),sequences);
 }
 // A failed request invalidates the current status, not the last received bytes.
 inline void noteFaultReadFailure(QVariantMap *out){

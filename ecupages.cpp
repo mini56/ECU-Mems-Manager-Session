@@ -33,6 +33,7 @@
 #include "mems218_tests.h"
 #include "memsextendeddtc_presentation.h"
 #include "mems16na_presentation.h"
+#include "mems16na_received.h"
 #include "mems_partial_state.h"
 #include "mems220_presentation.h"
 #include <QDateTime>
@@ -1108,7 +1109,7 @@ void updateErrorDetails(QMainWindow *window,bool connected,const Mems16Na::Sessi
         set(8,raw(a,11,received?received->uk1:-1),I18n::text(29045));
         set(9,raw(a,27,received?received->uk5:-1),I18n::text(29045));
         if(s->identifiedProfile()){
-            const auto m=s->measurements();
+            const auto m=Mems16Na::receivedMeasurements(*s,received);
             using namespace Mems16Na;
             if(m.ac.availability==Availability::Available)set(7,state(m.ac,29036,29037),I18n::text(29045));
             if(m.pn.availability==Availability::Available)set(8,m.pn.calculated?QStringLiteral("P/N"):I18n::text(29035),I18n::text(29045));

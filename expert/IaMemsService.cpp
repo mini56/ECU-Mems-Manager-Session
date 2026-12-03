@@ -475,7 +475,7 @@ void IaMemsService::setConnected(bool connected)
     } else {
         // A new transport session must not reuse the preceding ECU's samples.
         m_structuredFamily.clear();m_structuredValues.clear();m_structuredReport.clear();
-        m_structuredHistory.clear();m_structuredLastNumericReceipt.clear();m_structuredLastNumericValue.clear();m_structuredTimestamp=0;
+        m_structuredHistory.clear();m_structuredLastNumericReceipt.clear();m_structuredLastNumericValue.clear();m_structuredLastNumericSequence.clear();m_structuredTimestamp=0;
         m_partialHistoryFamily.clear();m_partialHistoryEvidence.reset();
         m_naHistory.clear();m_naHistoryProfile=nullptr;
         m_injectionHistory.clear();
@@ -700,7 +700,7 @@ void IaMemsService::checkPartialHistoryIdentity(const Mems16Na::SessionEvidence 
     const bool different=(previous.hasIdentity()&&evidence->hasIdentity()&&previous.identity()!=evidence->identity())||
         (!previous.firmwareName().empty()&&!evidence->firmwareName().empty()&&previous.firmwareName()!=evidence->firmwareName());
     if(different){
-        m_structuredHistory.clear();m_structuredLastNumericReceipt.clear();m_structuredLastNumericValue.clear();
+        m_structuredHistory.clear();m_structuredLastNumericReceipt.clear();m_structuredLastNumericValue.clear();m_structuredLastNumericSequence.clear();
         m_naHistory.clear();m_naHistoryProfile=nullptr;
         m_history.clear();m_engine.clearSamples();m_lastAnalysis=ExpertAnalysisResult();
         m_partialHistoryEvidence.reset();
@@ -717,7 +717,7 @@ void IaMemsService::clearPartialDiagnostic(bool retainHistory,const Mems16Na::Se
     const bool active=m_structuredFamily.endsWith(QStringLiteral("80/7D"));
     if(!retainHistory&&!m_partialHistoryFamily.isEmpty()){
         m_partialHistoryFamily.clear();m_partialHistoryEvidence.reset();
-        m_structuredHistory.clear();m_structuredLastNumericReceipt.clear();m_structuredLastNumericValue.clear();
+        m_structuredHistory.clear();m_structuredLastNumericReceipt.clear();m_structuredLastNumericValue.clear();m_structuredLastNumericSequence.clear();
     }
     if(!active)return;
     m_ordinaryDtcAt=0;m_ordinaryDtcFamily.clear();
@@ -761,7 +761,7 @@ void IaMemsService::setStructuredDiagnostic(const QString &family,const QVariant
     if(m_structuredFamily!=family){
         const bool samePartial=partial&&m_partialHistoryFamily==family;
         if(!samePartial){
-            m_structuredHistory.clear();m_structuredLastNumericReceipt.clear();m_structuredLastNumericValue.clear();
+            m_structuredHistory.clear();m_structuredLastNumericReceipt.clear();m_structuredLastNumericValue.clear();m_structuredLastNumericSequence.clear();
         }
         m_structuredValues.clear();m_structuredReport.clear();m_structuredTimestamp=0;
         // A change in length within the same ordinary transport is not a
@@ -791,12 +791,15 @@ void IaMemsService::setStructuredDiagnostic(const QString &family,const QVariant
         const qint64 received=times.value(it.key()).toLongLong();
         bool ok=false;const double value=it.value().toDouble(&ok);
         const bool changed=m_structuredLastNumericValue.contains(it.key())&&m_structuredLastNumericValue.value(it.key()).toDouble()!=value;
-        if(!MemsStructuredSample::newNumericReceipt(received,m_structuredLastNumericReceipt.value(it.key()).toLongLong(),changed))continue;
+        const auto sequence=MemsStructuredSample::fieldReceiptSequence(values,it.key());
+        if(!MemsStructuredSample::newFieldReceipt(received,m_structuredLastNumericReceipt.value(it.key()).toLongLong(),changed,
+            sequence,m_structuredLastNumericSequence.value(it.key()).toULongLong()))continue;
         if(ok&&std::isfinite(value)){
             sample.values.insert(it.key(),value);
             sample.timestampMs=qMax(sample.timestampMs,received);
             m_structuredLastNumericReceipt.insert(it.key(),received);
             m_structuredLastNumericValue.insert(it.key(),value);
+            m_structuredLastNumericSequence.insert(it.key(),QVariant::fromValue(sequence));
         }
     }
     if(!sample.values.isEmpty()){

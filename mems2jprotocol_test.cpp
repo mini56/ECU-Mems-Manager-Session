@@ -254,6 +254,23 @@ int main(int argc, char **argv)
     earlierClock.insert("_measurement_packets_at",QVariantMap{{QStringLiteral("09"),qint64(1)}});
     ok&=require(MemsStructuredSample::hasNewEvidence(earlierClock,firstPositive),
         "actual packet retained after a wall clock adjustment");
+    const auto fieldSequence=MemsStructuredSample::fieldReceiptSequence(firstPositive,"rpm");
+    const auto secondSequence=MemsStructuredSample::fieldReceiptSequence(secondPositive,"rpm");
+    const auto stamp=MemsStructuredSample::receivedAt(firstPositive,"rpm");
+    ok&=require(fieldSequence>0&&secondSequence>fieldSequence&&
+        MemsStructuredSample::newFieldReceipt(stamp,stamp,false,secondSequence,fieldSequence)&&
+        !MemsStructuredSample::newFieldReceipt(stamp,stamp,false,secondSequence,secondSequence)&&
+        MemsStructuredSample::newFieldReceipt(1,stamp,false,secondSequence,fieldSequence),
+        "per-field receipt sequence distinguishes identical values and clock changes");
+    QVariantMap otherBlock=secondPositive;
+    decodeMeasurement(0x07,QByteArray::fromHex("61072710"),&otherBlock);
+    ok&=require(MemsStructuredSample::fieldReceiptSequence(otherBlock,"rpm")==secondSequence&&
+        MemsStructuredSample::fieldReceiptSequence(otherBlock,"map_kpa")>secondSequence,
+        "an unrelated block cannot refresh cached RPM history");
+    const auto restored=MemsStructuredSample::readReceivedEvidenceJson(MemsStructuredSample::receivedEvidenceJson(otherBlock));
+    ok&=require(MemsStructuredSample::fieldReceiptSequence(restored,"rpm")==secondSequence&&
+        MemsStructuredSample::fieldReceiptSequence(restored,"map_kpa")==MemsStructuredSample::fieldReceiptSequence(otherBlock,"map_kpa"),
+        "per-field receipt sequence retained by journal");
     const auto priorSequence=secondPositive.value("_receipt_sequence");
     decodeMeasurement(0x09,QByteArray::fromHex("61080384"),&secondPositive);
     noteFaultReadFailure(&secondPositive);

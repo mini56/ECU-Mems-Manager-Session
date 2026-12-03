@@ -202,7 +202,7 @@ void AnalysisTab::saveOrdinaryLiveHistory()
     LiveHistory history;
     history.time=m_time;history.columns=m_columns;history.rawNames=m_rawColumnNames;
     history.timeTexts=m_originalTimeTexts;history.columnTexts=m_originalColumnTexts;
-    history.receipts=m_structuredReceivedAt;history.receiptValues=m_structuredReceivedValues;history.clock=m_liveClock;
+    history.receipts=m_structuredReceivedAt;history.receiptValues=m_structuredReceivedValues;history.receiptSequences=m_structuredReceivedSequences;history.clock=m_liveClock;
     m_ordinaryLiveHistories.insert(m_ordinaryLiveSchema,history);
 }
 
@@ -216,7 +216,7 @@ void AnalysisTab::restoreOrdinaryLiveHistory(const QString &schema)
     for(int i=0;i<m_rawColumnNames.size();++i)
         if(it->rawNames.at(i)!=m_rawColumnNames.at(i))return;
     m_time=it->time;m_columns=it->columns;m_originalTimeTexts=it->timeTexts;
-    m_originalColumnTexts=it->columnTexts;m_structuredReceivedAt=it->receipts;m_structuredReceivedValues=it->receiptValues;
+    m_originalColumnTexts=it->columnTexts;m_structuredReceivedAt=it->receipts;m_structuredReceivedValues=it->receiptValues;m_structuredReceivedSequences=it->receiptSequences;
     m_liveClock=it->clock;
     m_ordinaryLiveHistories.remove(schema);
     // Keep the original rolling 120-second window and actual time gap.
@@ -262,7 +262,7 @@ void AnalysisTab::prepareNaLive(const Mems16Na::SessionEvidence &na)
     m_naLiveIdentity=QString::fromLatin1(na.firmwareName().data(),int(na.firmwareName().size()))+QStringLiteral(" / ")+
         (na.hasIdentity()?QString::fromStdString(Mems16Na::LogV2::hex(na.identity().data(),na.identity().size())):QString());
     m_naLiveReset=false;m_liveClock.restart();
-    m_structuredReceivedAt.clear();m_structuredReceivedValues.clear();
+    m_structuredReceivedAt.clear();m_structuredReceivedValues.clear();m_structuredReceivedSequences.clear();
     restoreOrdinaryLiveHistory(ordinary?QStringLiteral("complete-ordinary"):QStringLiteral("complete-na"));
     rebuildCheckboxes();
     m_fileLabel->setText(I18n::text(7918)+QStringLiteral(" — ")+m_naLiveIdentity);
@@ -372,7 +372,7 @@ void AnalysisTab::appendStructuredDiagnosticData(const QVariantMap &values,const
             m_columnNames<<name;
         }
         m_columns.resize(count);m_liveClock.restart();m_naLiveIdentity=family;m_naLiveReset=false;
-        m_structuredReceivedAt.clear();m_structuredReceivedValues.clear();
+        m_structuredReceivedAt.clear();m_structuredReceivedValues.clear();m_structuredReceivedSequences.clear();
         if(partial)restoreOrdinaryLiveHistory(family);
         rebuildCheckboxes();m_fileLabel->setText(I18n::text(7918)+QStringLiteral(" — ")+family);
         m_fileLabel->setToolTip(QString());
@@ -385,10 +385,13 @@ void AnalysisTab::appendStructuredDiagnosticData(const QVariantMap &values,const
         bool ok=false;const double v=values.value(key).toDouble(&ok);
         const qint64 stamp=times.value(key).toLongLong();
         const bool changed=m_structuredReceivedValues.contains(key)&&m_structuredReceivedValues.value(key).toDouble()!=v;
-        const bool received=MemsStructuredSample::newNumericReceipt(stamp,m_structuredReceivedAt.value(key).toLongLong(),changed);
+        const auto sequence=MemsStructuredSample::fieldReceiptSequence(values,key);
+        const bool received=MemsStructuredSample::newFieldReceipt(stamp,m_structuredReceivedAt.value(key).toLongLong(),changed,
+            sequence,m_structuredReceivedSequences.value(key).toULongLong());
         if(ok&&qIsFinite(v)&&received){
             row<<v;anyMeasurement=true;
             m_structuredReceivedAt.insert(key,stamp);m_structuredReceivedValues.insert(key,v);
+            m_structuredReceivedSequences.insert(key,QVariant::fromValue(sequence));
         }else row<<std::numeric_limits<double>::quiet_NaN();
     }
     if(anyMeasurement)appendLiveRow(row);
@@ -577,6 +580,7 @@ void AnalysisTab::parseCsv(const QString &path)
     QDateTime firstStamp;
     QHash<QString,qint64> previousStructuredTimes;
     QHash<QString,double> previousStructuredValues;
+    QHash<QString,qulonglong> previousStructuredSequences;
     QHash<QString,int> structuredTimeColumns;
     if(structured)for(int i=1;i<headers.size();++i)
         if(headers.at(i).endsWith(QStringLiteral("_received_at")))
@@ -592,10 +596,11 @@ void AnalysisTab::parseCsv(const QString &path)
         }
         if(trimmed.isEmpty()||trimmed.startsWith(QLatin1Char('#')))continue;
         QStringList fields=analysisCsvFields(line,separator);
+        QVariantMap rowEvidence;
         if(structured){
             // A comment belongs to exactly the following CSV record, not
             // any later row. Only recover already existing schema columns.
-            const QVariantMap rowEvidence=pendingEvidence;
+            rowEvidence=pendingEvidence;
             fields=MemsStructuredSample::restoreRecordedFields(inputHeaders,fields,rowEvidence);
             pendingEvidence.clear();
             if(partialReplay&&fields.size()<=inputHeaders.size()){
@@ -697,11 +702,18 @@ void AnalysisTab::parseCsv(const QString &path)
                 const QString stamp=fields.value(structuredTimeColumns.value(key)).trimmed();
                 bool valid=false;const qint64 received=stamp.toLongLong(&valid);
                 const bool changed=previousStructuredValues.contains(key)&&previousStructuredValues.value(key)!=numeric;
-                if(!valid||!MemsStructuredSample::newNumericReceipt(received,previousStructuredTimes.value(key),changed))
+                // Use a sequence only for the same actual recorded field.
+                // Conflicting CSV values/timestamps retain the old handling.
+                const bool matching=rowEvidence.contains(key)&&rowEvidence.value(key).toString()==original&&
+                    MemsStructuredSample::receivedAt(rowEvidence,key)==received;
+                const auto sequence=matching?MemsStructuredSample::fieldReceiptSequence(rowEvidence,key):qulonglong(0);
+                if(!valid||!MemsStructuredSample::newFieldReceipt(received,previousStructuredTimes.value(key),changed,
+                    sequence,previousStructuredSequences.value(key)))
                     numericOk=false;
                 else if(numericOk&&qIsFinite(numeric)&&MemsStructuredSample::plotColumn(key.toStdString())){
                     previousStructuredTimes.insert(key,received);
                     previousStructuredValues.insert(key,numeric);
+                    if(sequence>0)previousStructuredSequences.insert(key,sequence);
                 }
             }
             // Preserve the original text for the table/export, but never

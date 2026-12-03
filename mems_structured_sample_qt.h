@@ -8,6 +8,9 @@ namespace MemsStructuredSample {
 inline qint64 receivedAt(const QVariantMap &values,const QString &key){
     return values.value(QStringLiteral("_received_at")).toMap().value(key).toLongLong();
 }
+inline qulonglong fieldReceiptSequence(const QVariantMap &values,const QString &key){
+    return values.value(QStringLiteral("_measurement_field_sequence")).toMap().value(key).toULongLong();
+}
 inline bool fieldLastAttemptAccepted(const QVariantMap &values,const QString &key){
     const auto status=values.value(QStringLiteral("_measurement_available")).toMap();
     return !status.contains(key)||status.value(key).toBool();

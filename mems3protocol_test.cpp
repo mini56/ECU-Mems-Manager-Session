@@ -121,6 +121,16 @@ int main(int argc,char **argv)
         !MemsStructuredSample::fieldFresh(values,"throttle_mv",12345)&&
         MemsStructuredSample::fieldAvailableForDisplay(values,"map_kpa",QDateTime::currentMSecsSinceEpoch()+20000),
         "short MAP packet invalidates omitted live fields without erasing last receipt");
+    const auto oldRpmSequence=MemsStructuredSample::fieldReceiptSequence(values,"rpm");
+    const auto oldMapSequence=MemsStructuredSample::fieldReceiptSequence(values,"map_kpa");
+    ok&=check(oldRpmSequence>0&&oldMapSequence>oldRpmSequence,
+        "short MAP packet cannot refresh the RPM receipt sequence");
+    const auto sameMapTime=MemsStructuredSample::receivedAt(values,"map_kpa");
+    ok&=check(decodeMeasurement(0x06,QByteArray::fromHex("61061388"),&values)&&
+        MemsStructuredSample::newFieldReceipt(sameMapTime,sameMapTime,false,
+            MemsStructuredSample::fieldReceiptSequence(values,"map_kpa"),oldMapSequence)&&
+        MemsStructuredSample::fieldReceiptSequence(values,"rpm")==oldRpmSequence,
+        "second identical MAP receipt retained without duplicating RPM");
     const auto unchangedSequence=values.value("_receipt_sequence");
     Mems2JProtocol::beginMeasurementAttempt(&values,0x06);
     ok&=check(!MemsStructuredSample::fieldAvailableForDisplay(values,"map_kpa",QDateTime::currentMSecsSinceEpoch())&&
