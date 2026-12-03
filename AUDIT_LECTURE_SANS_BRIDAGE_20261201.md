@@ -246,3 +246,8 @@ Compilation EXE x64 explicitement demandée pour l'essai MEMS 2J. Reprise du wor
 ### 03/12/2026 — Test ECU 2J dédié et réveil instrumenté
 
 Onglet demandé explicitement, ajouté en dernière position pour préserver les indices des 16 pages existantes. Démarrage via le cycle de connexion existant avec sélection directe MEMS 2J, sans tentative 1.9/3/ROSCO ; aucune seconde liaison série. Retour à la détection normale lors d'une connexion manuelle hors test. Journal de communication existant enrichi des étapes 2J et du port réellement essayé. Réveil rapide 25/25 ms documenté par https://rovermems.com/mems-2j/index.html ; repli 25/75 ms du code RoverMEMS archivé seulement après absence de réponse, avec 2 s de repos entre essais (choix conservateur non validé matériellement). Les mesures temporelles sont celles du PC, pas une mesure électrique du signal. Aucune adresse de réveil lent 2J prouvée : méthode non implémentée, ne pas extrapoler l'adresse 1.9. Aucune modification DLL ni commande d'actionneur, effacement ou reprogrammation. Tests source du repli et navigation 17 pages adaptés ; non exécutés. Aucun run déclenché. Validation matérielle et contrôle visuel restant à effectuer.
+
+
+### 03/12/2026 — SESSION 334
+
+Compilation EXE x64 autorisée pour le nouvel onglet Test ECU 2J (commit 0d4e89e7937f36c77e5045384320d1aea05c8452). Workflow identique à 333, uniquement version et nom de livraison adaptés. Aucune modification du code applicatif, DLL, Setup ni publication lors de cette demande. Tests logiciels prévus ; contrôle visuel et matériel non acquis.
