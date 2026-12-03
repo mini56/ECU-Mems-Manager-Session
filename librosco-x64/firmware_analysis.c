@@ -221,19 +221,6 @@ static const uint8_t* crc_span(const crc_view* v,uint32_t address,size_t need)
     if(v->present)for(size_t i=0;i<need;++i)if(v->present[(size_t)off+i]!=1u)return NULL;
     return v->image+(size_t)off;
 }
-/* A coverage mask is checked only where the selected analysis consumes it.
- * A malformed byte outside that region is not evidence about the region. */
-static bool crc_mask_valid_region(const crc_view* v,uint32_t start,uint32_t count)
-{
-    if(!v->present)return true;
-    const uint64_t first=v->base>start?v->base:start;
-    const uint64_t image_end=(uint64_t)v->base+v->length;
-    const uint64_t region_end=(uint64_t)start+count;
-    const uint64_t end=image_end<region_end?image_end:region_end;
-    for(uint64_t at=first;at<end;++at)
-        if(v->present[(size_t)(at-v->base)]>1u)return false;
-    return true;
-}
 static bool crc_table_matches(const crc_view* v,uint16_t address)
 {
     if(address<0x2000u||address>0x9DFEu)return false;
@@ -358,7 +345,9 @@ bool mems_manager_legacy_rom_checksum_inspect(uint32_t base,const uint8_t* image
     if(!image||!length||!out||
        (uint64_t)length>UINT64_C(0x100000000)-base)return false;
     const crc_view v={image,present,base,length};
-    if(!crc_mask_valid_region(&v,0x2000u,0x8000u))return false;
+    /* crc_span qualifies only explicit 1 bytes. Invalid mask values
+     * are unavailable evidence, never bytes eligible for recognition
+     * or calculation. They cannot invalidate unrelated observed bytes. */
     const unsigned found=crc_find_contract(&v,true,&r.contract,&r.initialization_address);
     if(found!=1u){
         r.status=found==2u?MEMS_LEGACY_CSUM_AMBIGUOUS:MEMS_LEGACY_CSUM_UNQUALIFIED;
@@ -402,7 +391,8 @@ bool mems_manager_firmware_check_covered_region(uint8_t kind,uint32_t base,
     if(!out||!image||!length||
        (uint64_t)length>UINT64_C(0x100000000)-base)return false;
     const crc_view view={image,present,base,length};
-    if(!crc_mask_valid_region(&view,r.region_start,r.region_bytes))return false;
+    /* Count independently qualified bytes, excluding all mask values
+     * other than 1. A bad marker cannot erase independent coverage. */
     if(!r.required_bytes)r.required_bytes=r.region_bytes;
     r.first_missing=UINT32_MAX;
     uint32_t required_present=0;

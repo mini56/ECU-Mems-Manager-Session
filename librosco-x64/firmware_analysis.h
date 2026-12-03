@@ -110,8 +110,9 @@ ROSCO_API bool mems_manager_mems19_find_checksum_contract(const uint8_t* image,s
  * match. A known layout can be recognized even with holes elsewhere.
  * base is the independently established address of image[0]; a mask
  * byte is 0 for absent or 1 for observed; NULL asserts all bytes present.
- * Mask values are validated within the recognized 0x2000..0x9FFF
- * region only; unrelated image bytes cannot invalidate this inspection.
+ * Any other mask value is unqualified evidence, treated as unavailable
+ * at that address only. It never supplies code, checksum or table bytes.
+ * Unrelated image bytes cannot invalidate this inspection.
  * Unknown/ambiguous does not mean no checksum, nor mismatch. Missing
  * code or table evidence can prevent recognition. The remaining fields
  * are meaningful only after a unique contract is established. A stored
@@ -147,9 +148,11 @@ ROSCO_API bool mems_manager_legacy_rom_checksum_inspect(uint32_t base,const uint
  * Zero alone does not establish presence of a stored word or marker;
  * consult the supplied coverage mask. comparison_available still means
  * the complete checksum comparison can be performed. Caller
- * independently establishes the stock family/layout. Output unchanged
- * on invalid args, mask values other than 0/1 within the selected region,
- * or address overflow. Mask values outside the region are irrelevant. */
+ * independently establishes the stock family/layout. Only mask value 1
+ * establishes a supplied byte as present; other values mark that byte
+ * unavailable, without erasing independently valid coverage or markers.
+ * Output unchanged on invalid arguments or address overflow.
+ * Mask values outside the region are irrelevant. */
 enum {
     MEMS_FW_CHECK_19=1,MEMS_FW_CHECK_2J=2,
     MEMS_FW_CHECK_3_EU3_FIRMWARE=3,MEMS_FW_CHECK_3_EU4_FIRMWARE=4,

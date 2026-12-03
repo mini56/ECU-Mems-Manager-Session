@@ -254,8 +254,28 @@ int main(void)
         CHECK(mems_manager_legacy_rom_checksum_inspect(0x2000,rom,NULL,sizeof(rom),&inspect)&&inspect.status==MEMS_LEGACY_CSUM_AMBIGUOUS&&!inspect.calculated_present);
         memset(rom+0x1800u,0,sizeof(initialization));
         CHECK(mems_manager_legacy_rom_checksum_inspect(0x2000,rom,NULL,sizeof(rom),&inspect)&&inspect.status==MEMS_LEGACY_CSUM_MATCH);
-        previous=inspect;mask[0]=2;
-        CHECK(!mems_manager_legacy_rom_checksum_inspect(0x2000,rom,mask,sizeof(rom),&inspect)&&!memcmp(&inspect,&previous,sizeof(inspect)));
+        /* Unqualified coverage values must behave exactly like a hole,
+         * never as present, without suppressing a valid stored word. */
+        previous=inspect;mask[0]=0;
+        mems_legacy_checksum_inspection missing;
+        CHECK(mems_manager_legacy_rom_checksum_inspect(0x2000,rom,mask,sizeof(rom),&missing));
+        CHECK(missing.status==MEMS_LEGACY_CSUM_DATA_MISSING&&missing.stored_present&&!missing.calculated_present);
+        for(unsigned v=2;v<256u;++v){
+            mask[0]=(uint8_t)v;
+            CHECK(mems_manager_legacy_rom_checksum_inspect(0x2000,rom,mask,sizeof(rom),&inspect));
+            CHECK(inspect.status==missing.status&&inspect.first_missing_data==missing.first_missing_data&&
+                inspect.data_bytes_present==missing.data_bytes_present&&inspect.stored_present&&
+                inspect.stored==missing.stored&&!inspect.calculated_present);
+        }
+        mask[0]=1;mask[0x7FFF]=0xFF;
+        CHECK(mems_manager_legacy_rom_checksum_inspect(0x2000,rom,mask,sizeof(rom),&inspect)&&
+            inspect.status==MEMS_LEGACY_CSUM_STORED_MISSING&&inspect.calculated_present&&
+            inspect.calculated==previous.calculated&&!inspect.stored_present);
+        mask[0x7FFF]=1;
+        mask[body]=2;
+        CHECK(mems_manager_legacy_rom_checksum_inspect(0x2000,rom,mask,sizeof(rom),&inspect)&&
+            inspect.status==MEMS_LEGACY_CSUM_UNQUALIFIED&&!inspect.calculated_present);
+        mask[body]=1;
         CHECK(!mems_manager_legacy_rom_checksum_inspect(UINT32_MAX,rom,NULL,sizeof(rom),&inspect));
         memset(rom,0xFF,sizeof(rom));
         CHECK(mems_manager_legacy_rom_checksum_inspect(0x2000,rom,NULL,sizeof(rom),&inspect)&&inspect.status==MEMS_LEGACY_CSUM_UNQUALIFIED);
@@ -311,9 +331,32 @@ int main(void)
             CHECK(mems_manager_firmware_check_covered_region(kind,base-4,bytes,mask,n+4,0x4B42,&q)&&q.calculated&&!q.matches);
             old=q;mask[0]=2;mask[n+4]=3;
             CHECK(mems_manager_firmware_check_covered_region(kind,base-4,bytes,mask,n+5,0x4B42,&q)&&!memcmp(&q,&old,sizeof(q)));
-            mask[4]=2;
-            CHECK(!mems_manager_firmware_check_covered_region(kind,base-4,bytes,mask,n+5,0x4B42,&q)&&!memcmp(&q,&old,sizeof(q)));
+            /* The same coverage report for an absent or malformed mask
+             * byte in any family. The reference/marker survives if its
+             * own coverage is valid. Test representatives of every
+             * nonbinary value range; no full-mask scan is needed. */
+            mask[4]=0;
+            mems_fw_covered_checksum missing;
+            CHECK(mems_manager_firmware_check_covered_region(kind,base-4,bytes,mask,n+5,0x4B42,&missing));
+            CHECK(!missing.calculated&&!missing.comparison_available&&missing.first_missing==base&&missing.present_bytes==n-1);
+            const uint8_t invalid_masks[]={2,3,127,128,255};
+            for(size_t k=0;k<sizeof(invalid_masks);++k){
+                mask[4]=invalid_masks[k];
+                CHECK(mems_manager_firmware_check_covered_region(kind,base-4,bytes,mask,n+5,0x4B42,&q)&&!memcmp(&q,&missing,sizeof(q)));
+            }
             mask[4]=1;
+            mask[n+3]=255;
+            CHECK(mems_manager_firmware_check_covered_region(kind,base-4,bytes,mask,n+5,0x4B42,&q)&&
+                q.calculated==(j==0)&&!q.comparison_available&&!q.matches&&q.first_missing==base+n-1);
+            mask[n+3]=1;
+            if(j>=2u){
+                const size_t marker=4u+(j<4u?0x410u:0x12u);
+                mask[marker]=2;
+                CHECK(mems_manager_firmware_check_covered_region(kind,base-4,bytes,mask,n+5,0x4B42,&q)&&
+                    !q.calculated&&!q.comparison_available&&!q.marker_valid&&q.expected_or_stored==expected[j]&&
+                    q.first_missing==base+marker-4u);
+                mask[marker]=1;
+            }
             CHECK(!mems_manager_firmware_check_covered_region(kind,UINT32_MAX,bytes,NULL,n,0x4B42,&q));
         }
     }
