@@ -24,6 +24,8 @@
 #include "mems16na_received.h"
 #include "mems16na_presentation.h"
 #include "mems_structured_sample_qt.h"
+#include "mems2jprotocol.h"
+#include <qledindicator/qledindicator.h>
 #include "memscorrection_presentation.h"
 #include <algorithm>
 #include "mems_partial_values.h"
@@ -693,10 +695,44 @@ bool verifyUi(MainWindow &window)
         auto *stored=window.findChild<QWidget*>(QStringLiteral("layoutWidget_3"));
         auto *legacy=window.findChild<QFrame*>(QStringLiteral("errorsCompactSignals"));
         auto *list=window.findChild<QPlainTextEdit*>(QStringLiteral("errorsStructuredFaultList"));
-        updateErrorStructuredFaults(&window,QStringLiteral("MEMS 2J"),{QStringLiteral("DTC test")},true,true,&sample);
-        ok=check(stored&&stored->isHidden()&&legacy&&legacy->isHidden()&&list&&list->parentWidget()->objectName()==QStringLiteral("errorsStored")&&list->toPlainText().contains(QStringLiteral("DTC test")),"2J uses its own DTC list, not legacy lamps")&&ok;
+        auto *stored2J=window.findChild<QWidget*>(QStringLiteral("errors2JStored"));
+        auto *live2J=window.findChild<QWidget*>(QStringLiteral("errors2JLive"));
+        auto *groups2J=window.findChild<QWidget*>(QStringLiteral("errors2JGroups"));
+        auto *low=window.findChild<QLedIndicator*>(QStringLiteral("errors2JBitLed4_64"));
+        auto *clearBit=window.findChild<QLedIndicator*>(QStringLiteral("errors2JBitLed4_4"));
+        auto *current=window.findChild<QLedIndicator*>(QStringLiteral("errors2JBitLed12_16"));
+        auto *group=window.findChild<QLedIndicator*>(QStringLiteral("errors2JGroupLed0"));
+        auto *help=window.findChild<QLabel*>(QStringLiteral("errors2JBitLabel4_64"));
+        QVariantMap dtcSample;
+        const QByteArray packet=QByteArray::fromHex("6119000042800000180000005a000000000000000000000000000000");
+        Mems2JProtocol::noteFaultReadSuccess(&dtcSample,packet,true);
+        const auto dtcs=Mems2JProtocol::decodeFaults(packet);
+        Mems2JProtocol::decodeMeasurement(0x0f,QByteArray::fromHex("610f22"),&dtcSample);
+        auto *throttleLed=window.findChild<QLedIndicator*>(QStringLiteral("errors2JStateLed5"));
+        updateErrorStructuredFaults(&window,QStringLiteral("MEMS 2J"),dtcs,true,true,&dtcSample);
+        ok=check(stored&&stored->isHidden()&&legacy&&legacy->isHidden()&&
+                 stored2J&&!stored2J->isHidden()&&live2J&&!live2J->isHidden()&&groups2J&&!groups2J->isHidden()&&
+                 list&&list->parentWidget()->objectName()==QStringLiteral("errorsLive"),
+                 "2J uses the same stored/live cards with its own indicator grids")&&ok;
+        ok=check(low&&low->isChecked()&&!low->property("session261Unavailable").toBool()&&
+                 clearBit&&!clearBit->isChecked()&&!clearBit->property("session261Unavailable").toBool()&&
+                 current&&current->isChecked()&&group&&group->isChecked()&&
+                 help&&!help->toolTip().isEmpty()&&help->property("helpBubbleLeft").toBool()&&
+                 throttleLed&&!throttleLed->isHidden()&&throttleLed->isChecked(),
+                 "2J received active and inactive lamps, group indicator and help")&&ok;
+        Mems2JProtocol::noteFaultReadSuccess(&dtcSample,packet.left(5),false);
+        updateErrorStructuredFaults(&window,QStringLiteral("MEMS 2J"),Mems2JProtocol::decodeFaults(packet.left(5)),true,false,&dtcSample);
+        ok=check(low&&low->isChecked()&&current&&!current->isChecked()&&current->property("session261Unavailable").toBool(),
+                 "2J truncated reply retains present bits without inventing absent bits")&&ok;
+        updateErrorStructuredFaults(&window,QStringLiteral("MEMS 2J"),dtcs,false,false,&dtcSample);
+        ok=check(low&&!low->isChecked()&&low->property("session261Unavailable").toBool(),
+                 "2J failed read must not light stale faults")&&ok;
         updateErrorDetails(&window,false,nullptr);
-        ok=check(stored&&!stored->isHidden()&&legacy&&!legacy->isHidden()&&list&&list->isHidden()&&list->parentWidget()->objectName()==QStringLiteral("errorsLive"),"legacy errors restored after 2J disconnect")&&ok;
+        ok=check(stored&&!stored->isHidden()&&legacy&&!legacy->isHidden()&&
+                 stored2J&&stored2J->isHidden()&&live2J&&live2J->isHidden()&&groups2J&&groups2J->isHidden()&&
+                 list&&list->isHidden()&&list->parentWidget()->objectName()==QStringLiteral("errorsLive")&&
+                 throttleLed&&throttleLed->isHidden(),
+                 "legacy errors restored after 2J disconnect")&&ok;
         QVariantMap completeReceipt=sample;
         completeReceipt.insert(QStringLiteral("_measurement_packets"),QVariantMap{{QStringLiteral("00"),QByteArray::fromHex("6100aabb0001")}});
         completeReceipt.insert(QStringLiteral("_measurement_packets_at"),QVariantMap{{QStringLiteral("00"),qint64(1)}});

@@ -36,6 +36,7 @@
 #include "mems16na_received.h"
 #include "mems_partial_state.h"
 #include "mems_structured_sample_qt.h"
+#include "mems2jprotocol.h"
 #include "mems220_presentation.h"
 #include <QDateTime>
 #include <qledindicator/qledindicator.h>
@@ -277,6 +278,76 @@ static QLedIndicator *additionalLed(QWidget *parent,const QString &name,bool sta
     led->setOffColor2(QColor(90,0,2));
     return led;
 }
+// Same fault cards and LED/help components; 2J has its own packet offsets.
+static bool stored2JBit(int index)
+{
+    return index<10||(index>=18&&index<=21)||index==24||index==25||index>=27;
+}
+static QString fault2JId(const Mems2JProtocol::FaultBitLabel &bit)
+{
+    return QStringLiteral("%1_%2").arg(bit.index).arg(unsigned(bit.mask));
+}
+static QWidget *build2JFaultPanel(QWidget *parent,bool stored)
+{
+    auto *panel=new QWidget(parent);
+    panel->setObjectName(stored?QStringLiteral("errors2JStored"):QStringLiteral("errors2JLive"));
+    auto *grid=new QGridLayout(panel);
+    grid->setContentsMargins(0,0,0,0);
+    grid->setHorizontalSpacing(8);grid->setVerticalSpacing(3);
+    QList<Mems2JProtocol::FaultBitLabel> bits;
+    for(const auto &bit:Mems2JProtocol::faultBitLabels())
+        if(stored2JBit(bit.index)==stored)bits.append(bit);
+    const int columns=stored?3:2;
+    const int rows=(bits.size()+columns-1)/columns;
+    for(int i=0;i<bits.size();++i){
+        const auto &bit=bits.at(i);
+        const auto id=fault2JId(bit);
+        auto *led=additionalLed(panel,QStringLiteral("errors2JBitLed")+id);
+        led->setProperty("session261Unavailable",true);
+        auto *label=new QLabel(QString::fromUtf8(bit.text),panel);
+        label->setObjectName(QStringLiteral("errors2JBitLabel")+id);
+        label->setWordWrap(true);label->setMinimumWidth(0);
+        label->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);
+        label->setProperty("helpBubbleLeft",true);
+        label->setToolTip(QStringLiteral("61/19 [%1] / 0x%2\n").arg(bit.index)
+                          .arg(unsigned(bit.mask),2,16,QLatin1Char('0'))+I18n::text(29048));
+        const int row=i%rows,col=2*(i/rows);
+        grid->addWidget(led,row,col,Qt::AlignCenter);
+        grid->addWidget(label,row,col+1);
+        grid->setColumnStretch(col+1,1);
+        grid->setRowMinimumHeight(row,kErrorLedSize);
+    }
+    panel->hide();
+    return panel;
+}
+struct Error2JGroup {int offset,length;const char *key;};
+static const Error2JGroup kError2JGroups[]={
+    {2,4,"analog_low_log"},{6,4,"analog_high_log"},{10,4,"analog_current"},
+    {14,4,""},{18,4,"drive_log"},{22,2,""},{24,2,"sensor_log"},
+    {26,1,"deduced_current"},{27,1,"deduced_log"}
+};
+static QWidget *build2JGroups(QWidget *parent)
+{
+    auto *panel=new QFrame(parent);
+    panel->setObjectName(QStringLiteral("errors2JGroups"));
+    panel->setMinimumWidth(170);panel->setMaximumWidth(300);
+    auto *grid=new QGridLayout(panel);
+    grid->setContentsMargins(0,0,0,0);grid->setHorizontalSpacing(8);grid->setVerticalSpacing(3);
+    for(int i=0;i<9;++i){
+        auto *led=additionalLed(panel,QStringLiteral("errors2JGroupLed%1").arg(i));
+        led->setProperty("session261Unavailable",true);
+        auto *label=new QLabel(QStringLiteral("DTC %1 : --").arg(i),panel);
+        label->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);
+        label->setObjectName(QStringLiteral("errors2JGroupLabel%1").arg(i));
+        label->setWordWrap(true);label->setProperty("helpBubbleLeft",true);
+        label->setToolTip(QStringLiteral("61/19 [%1-%2]").arg(kError2JGroups[i].offset)
+            .arg(kError2JGroups[i].offset+kError2JGroups[i].length-1)+QStringLiteral("\n")+I18n::text(29048));
+        grid->addWidget(led,i,0,Qt::AlignCenter);grid->addWidget(label,i,1);
+    }
+    grid->setColumnStretch(1,1);
+    panel->hide();
+    return panel;
+}
 static void compactStoredPanel(QMainWindow *w,QFrame *top)
 {
     if(!w || !top) return;
@@ -403,6 +474,11 @@ static void addErrorDetails(QFrame *bottom,QVBoxLayout *layout)
             auto *led=additionalLed(cell,QStringLiteral("errorsDetailLed%1").arg(i));
             led->setProperty("session261Unavailable",true);row->addWidget(led);
         }
+        if(i==1||i==2||i==5||i==6||i==7||i==9){
+            auto *led=additionalLed(cell,QStringLiteral("errors2JStateLed%1").arg(i),true);
+            led->setProperty("session261Unavailable",true);
+            row->addWidget(led);led->hide();
+        }
         auto *label=new QLabel(I18n::text(kErrorDetailKeys[i])+QStringLiteral(" : --"),cell);
         label->setObjectName(QStringLiteral("errorsDetail%1").arg(i));
         label->setWordWrap(true);label->setProperty("helpBubbleLeft",true);
@@ -522,6 +598,8 @@ static void rebuildLivePanel(QMainWindow *w,QFrame *bottom)
     body->setContentsMargins(0,0,0,0);
     body->setSpacing(8);
     body->addWidget(signalPanel,1);
+    body->addWidget(build2JFaultPanel(bottom,false),1);
+    body->addWidget(build2JGroups(bottom),0);
     body->addWidget(preview,0);
     bv->addLayout(body,1);
     addErrorDetails(bottom,bv);
@@ -548,6 +626,8 @@ static void applyErrorsVisualPhaseOne(QMainWindow *w)
 
     w->setProperty("errorsVisualPhaseOne",true);
     compactStoredPanel(w,top);
+    if(auto *layout=qobject_cast<QVBoxLayout*>(top->layout()))
+        layout->addWidget(build2JFaultPanel(top,true),1);
     rebuildLivePanel(w,bottom);
     rebalanceErrorsHeight(top,bottom);
 }
@@ -1065,18 +1145,17 @@ void updateDtcGroupErrors(QMainWindow *window,bool connected,const Mems16Na::Ses
     }
 }
 
-// Reuse the existing fault list, headers, clear buttons and system shield.
-// Only the legacy 80/7D-specific widgets are hidden while 2J is active.
+// Reuse the existing headers, clear buttons and system shield.
+// Switch protocol-specific LED grids inside the same two cards.
 // Restore the identical original widgets when leaving the 2J family.
 static void setMems2JErrorLayout(QMainWindow *window,bool active){
     const bool wasActive=window->property("mems2jErrorsLayout").toBool();
     if(!active&&!wasActive)return;
-    auto *top=window->findChild<QFrame*>(QStringLiteral("errorsStored"));
     auto *bottom=window->findChild<QFrame*>(QStringLiteral("errorsLive"));
     auto *stored=window->findChild<QWidget*>(QStringLiteral("layoutWidget_3"));
     auto *legacySignals=window->findChild<QFrame*>(QStringLiteral("errorsCompactSignals"));
     auto *list=window->findChild<QPlainTextEdit*>(QStringLiteral("errorsStructuredFaultList"));
-    auto *destination=active?top:bottom;
+    auto *destination=bottom;
     auto *layout=destination?qobject_cast<QVBoxLayout*>(destination->layout()):nullptr;
     if(!layout)return;
     // The existing structured DTC widget must not depend on either legacy grid.
@@ -1090,16 +1169,19 @@ static void setMems2JErrorLayout(QMainWindow *window,bool active){
         if(auto *old=list->parentWidget())if(old->layout())old->layout()->removeWidget(list);
         list->setParent(destination);
     }
-    if(layout->indexOf(list)<0)layout->addWidget(list,active?1:0);
-    list->setMaximumHeight(active?QWIDGETSIZE_MAX:100);
+    if(layout->indexOf(list)<0)layout->addWidget(list,0);
+    list->setMaximumHeight(100);
     if(stored)stored->setVisible(!active);
     if(legacySignals)legacySignals->setVisible(!active);
-    if(active)destination->show();
+    for(const char *name:{"errors2JStored","errors2JLive","errors2JGroups"})
+        if(auto *panel=window->findChild<QWidget*>(QString::fromLatin1(name)))panel->setVisible(active);
     list->setVisible(active);
     window->setProperty("mems2jErrorsLayout",active);
     for(int i=0;i<12;++i){
         if(auto *label=window->findChild<QLabel*>(QStringLiteral("errorsDetail%1").arg(i)))
             label->parentWidget()->setVisible(!active||i==1||i==2||i==5||i==6||i==7||i==9);
+        if(auto *led=window->findChild<QLedIndicator*>(QStringLiteral("errors2JStateLed%1").arg(i)))
+            led->setVisible(active);
     }
 }
 void updateErrorDetails(QMainWindow *window,bool connected,const Mems16Na::SessionEvidence *s,const mems_data *received)
@@ -1186,12 +1268,76 @@ void updateErrorDetails(QMainWindow *window,bool connected,const Mems16Na::Sessi
     }
 }
 
+// Keep observed set, clear and missing bits separate, including short replies.
+static void update2JFaultIndicators(QMainWindow *window,bool received,const QVariantMap *values)
+{
+    QByteArray packet;
+    if(received&&values)
+        packet=QByteArray::fromHex(values->value(QStringLiteral("faults_raw")).toString().toLatin1());
+    if(packet.size()<2||Mems2JProtocol::byte(packet,0)!=0x61||Mems2JProtocol::byte(packet,1)!=0x19)
+        packet.clear();
+    auto updateLamp=[&](const QString &name,bool known,bool fault){
+        if(auto *led=window->findChild<QLedIndicator*>(name)){
+            if(led->property("session261Unavailable").toBool()!=!known){
+                led->setProperty("session261Unavailable",!known);led->update();
+            }
+            if(led->isChecked()!=(known&&fault))led->setChecked(known&&fault);
+        }
+    };
+    for(const auto &bit:Mems2JProtocol::faultBitLabels()){
+        const auto id=fault2JId(bit);
+        const bool known=packet.size()>bit.index;
+        const bool fault=known&&(Mems2JProtocol::byte(packet,bit.index)&bit.mask);
+        updateLamp(QStringLiteral("errors2JBitLed")+id,known,fault);
+        if(auto *label=window->findChild<QLabel*>(QStringLiteral("errors2JBitLabel")+id)){
+            const QString title=QString::fromUtf8(bit.text);
+            const QString shown=known?title:title+QStringLiteral(" : --");
+            QString tip=title+QStringLiteral("\n61/19 [%1] / 0x%2\n").arg(bit.index)
+                .arg(unsigned(bit.mask),2,16,QLatin1Char('0'))+
+                (known?QStringLiteral("0x%1").arg(unsigned(Mems2JProtocol::byte(packet,bit.index)),2,16,QLatin1Char('0')).toUpper():I18n::text(29048));
+            // These legacy decoder labels are not universally established.
+            if(bit.index>=28||(bit.index==26&&(bit.mask==0x10||bit.mask==0x20)))
+                tip+=QStringLiteral("\n")+I18n::text(29002);
+            if(label->text()!=shown)label->setText(shown);
+            if(label->toolTip()!=tip)label->setToolTip(tip);
+        }
+    }
+    for(int i=0;i<9;++i){
+        const auto &g=kError2JGroups[i];
+        const QByteArray raw=packet.size()>g.offset?packet.mid(g.offset,g.length):QByteArray();
+        bool fault=false,unknown=false,hasMapped=false;
+        QStringList details;
+        for(int j=0;j<raw.size();++j){
+            const int index=g.offset+j;
+            unsigned mapped=0;
+            const unsigned data=Mems2JProtocol::byte(raw,j);
+            for(const auto &bit:Mems2JProtocol::faultBitLabels())if(bit.index==index){
+                mapped|=bit.mask;hasMapped=true;
+                if(data&bit.mask){fault=true;details<<QString::fromUtf8(bit.text);}
+            }
+            if(data&~mapped)unknown=true;
+        }
+        const bool full=raw.size()==g.length;
+        updateLamp(QStringLiteral("errors2JGroupLed%1").arg(i),fault||(full&&hasMapped&&!unknown),fault);
+        if(auto *label=window->findChild<QLabel*>(QStringLiteral("errors2JGroupLabel%1").arg(i))){
+            const QString hex=raw.isEmpty()?QStringLiteral("--"):QString::fromLatin1(raw.toHex(' ').toUpper());
+            const QString shown=QStringLiteral("DTC %1 : %2").arg(i).arg(hex);
+            if(!full)details<<I18n::text(29048);
+            if(unknown||!hasMapped)details<<I18n::text(29002);
+            const QString tip=QStringLiteral("61/19 [%1-%2]").arg(g.offset).arg(g.offset+g.length-1)
+                +QStringLiteral("\n")+QString::fromLatin1(g.key)+QStringLiteral("\n")+details.join(QLatin1Char('\n'));
+            if(label->text()!=shown)label->setText(shown);
+            if(label->toolTip()!=tip)label->setToolTip(tip);
+        }
+    }
+}
 void updateErrorStructuredFaults(QMainWindow *window,const QString &family,const QStringList &faults,bool received,bool complete,const QVariantMap *values)
 {
     if(!window)return;
     const bool is2J=family==QStringLiteral("MEMS 2J");
     setMems2JErrorLayout(window,is2J);
     if(is2J){
+        update2JFaultIndicators(window,received,values);
         struct State {int row,key;const char *field;};
         const State states[]={{1,29144,"primary_sync"},{2,29145,"secondary_sync"},
                              {5,29142,"throttle_closed"},{6,29146,"closed_loop"},
@@ -1203,7 +1349,15 @@ void updateErrorStructuredFaults(QMainWindow *window,const QString &family,const
                 const QString title=I18n::text(s.key);
                 const QString shown=title+QStringLiteral(" : ")+(valid?I18n::text(values->value(key).toBool()?29038:29039):QStringLiteral("--"));
                 if(label->text()!=shown)label->setText(shown);
-                if(label->toolTip()!=title)label->setToolTip(title);
+                const QString tip=title+QStringLiteral("\n")+(valid?I18n::text(values->value(key).toBool()?29038:29039):I18n::text(29048));
+                if(label->toolTip()!=tip)label->setToolTip(tip);
+                if(auto *led=window->findChild<QLedIndicator*>(QStringLiteral("errors2JStateLed%1").arg(s.row))){
+                    if(led->property("session261Unavailable").toBool()!=!valid){
+                        led->setProperty("session261Unavailable",!valid);led->update();
+                    }
+                    const bool on=valid&&values->value(key).toBool();
+                    if(led->isChecked()!=on)led->setChecked(on);
+                }
             }
         }
     }
