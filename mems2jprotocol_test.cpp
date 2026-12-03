@@ -133,6 +133,30 @@ int main(int argc, char **argv)
     ok &= require(decodeMeasurement(0x3A,QByteArray::fromHex("613a0064"),&partial)&&
         partial.value("ignition_correction_deg").toDouble()==10&&!partial.contains("idle_target_correction_rpm"),"partial correction block");
     ok &= require(!decodeMeasurement(0x0A,QByteArray::fromHex("610a27"),&partial),"incomplete word never decoded");
+    {
+        QVariantMap layouts;
+        ok&=require(decodeMeasurement(0x0b,QByteArray::fromHex("610bc034c0341c1b151307030e0b0f"),&layouts)&&
+            qAbs(layouts.value("ignition_calculated1_deg").toDouble()-719.5)<1e-9&&
+            qAbs(layouts.value("ignition_calculated4_deg").toDouble()-359.5)<1e-9&&
+            !layouts.contains("coil1_ms"),"short captured layout: angles separated from negative charge words");
+        ok&=require(decodeMeasurement(0x0b,QByteArray::fromHex("610b00fa00fa00fa000100020003000400050006ff"),&layouts)&&
+            layouts.value("coil3_ms").toDouble()==0.5&&
+            qAbs(layouts.value("ignition_calculated6_deg").toDouble()-0.6)<1e-9,"extended charge and angle layout");
+        ok&=require(decodeMeasurement(0x0a,QByteArray::fromHex("610a271007b007bb2710000000000000"),&layouts)&&
+            layouts.value("lambda_other_correction_percent").toDouble()==100,"variant dependent correction retains common unit");
+        ok&=require(decodeMeasurement(0x20,QByteArray::fromHex("6120fedcba98"),&layouts)&&
+            layouts.value("_received").toMap().value("features_raw").toUInt()==0xfedcba98u,"unsigned feature word preserved");
+        ok&=require(decodeMeasurement(0x3a,QByteArray::fromHex("613aff9cfffffff0ff10"),&layouts)&&
+            layouts.value("injection_adaptation2_us").toDouble()==-240&&
+            layouts.value("idle_target_correction_rpm").toDouble()==-1,"extended signed corrections");
+        for(quint8 id:{quint8(0x0e),quint8(0x14),quint8(0x17),quint8(0x18),quint8(0x24),quint8(0x32),quint8(0x33)}){
+            QByteArray packet;packet.append(char(0x61));packet.append(char(id));packet.append(char(0xa5));
+            decodeMeasurement(id,packet,&layouts);
+            const QString key=QStringLiteral("%1").arg(id,2,16,QLatin1Char('0')).toUpper();
+            ok&=require(layouts.value("_measurement_packets").toMap().value(key).toByteArray()==packet,
+                "new read with unassigned semantics is preserved in full");
+        }
+    }
     QVariantMap v;
     ok &= require(decodeMeasurement(0x09,QByteArray::fromHex("61090bb8"),&v) &&
                   v.value("rpm").toDouble()==3000.0,"RPM 3000");
@@ -443,15 +467,18 @@ int main(int argc, char **argv)
     {
         int primary=0,extra=0;
         QList<quint8> first;
-        for(int round=0;round<99;++round){
+        QList<quint8> scheduled;
+        for(int round=0;round<207;++round){
             const auto plan=pollPlan(primary,extra);
             auto unique=plan;std::sort(unique.begin(),unique.end());
-            ok&=require(plan.size()==22&&std::adjacent_find(unique.begin(),unique.end())==unique.end(),
+            ok&=require(plan.size()==34&&std::adjacent_find(unique.begin(),unique.end())==unique.end(),
                 "all established blocks covered without duplicates");
-            ok&=require(plan.at(0)==0x09&&plan.at(1)==0x19&&primary>=0&&primary<9&&extra>=0&&extra<11,
+            ok&=require(plan.at(0)==0x09&&plan.at(1)==0x19&&primary>=0&&primary<9&&extra>=0&&extra<23,
                 "usual leading requests and bounded rotation");
+            for(int i=0;i<scheduledPollCount();++i)if(!scheduled.contains(plan.at(i)))scheduled.append(plan.at(i));
             if(round==0)first=plan;
         }
+        ok&=require(scheduled.size()==34,"all 34 read IDs actually scheduled including variant 17");
         PollCoverage coverage;
         int attempted=0;
         for(int i=0;i<first.size()&&coverage.shouldRequest(i,scheduledPollCount());++i){
@@ -463,7 +490,7 @@ int main(int argc, char **argv)
         ok&=require(refused.responded&&!refused.shouldRequest(scheduledPollCount(),scheduledPollCount()),
             "actual service refusal proves link, not lost ECU");
         PollCoverage silent;
-        ok&=require(!silent.responded&&silent.shouldRequest(21,scheduledPollCount()),"no response scans remaining established services");
+        ok&=require(!silent.responded&&silent.shouldRequest(33,scheduledPollCount()),"no response scans remaining established services");
         QVariantMap negative;
         ok&=require(retainReadRefusal(&negative,QByteArray::fromHex("2109"),QByteArray::fromHex("7f2131")),
             "retain validated ECU refusal");

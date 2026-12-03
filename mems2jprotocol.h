@@ -198,24 +198,28 @@ struct PollCoverage {
     void observe(bool positive,bool refused){responded=responded||positive||refused;}
     bool shouldRequest(int index,int scheduled) const{return index<scheduled||!responded;}
 };
-// Existing read-only services, first the usual rotating subset, then the
-// remaining documented blocks as fallback. No new command is introduced.
+// Read-only service 21: existing blocks plus the twelve IDs evidenced
+// by the nine archived diagnostic tables (report 36). The ECU decides
+// permissions; a negative reply is not a permanent blacklist.
 inline QList<quint8> pollPlan(int &primaryPosition,int &extraPosition){
     static const quint8 primary[]={0x01,0x03,0x07,0x08,0x0A,0x0F,0x10,0x12,0x13};
-    static const quint8 extra[]={0x00,0x02,0x05,0x06,0x0B,0x0C,0x0D,0x11,0x21,0x25,0x3A};
+    static const quint8 extra[]={0x00,0x02,0x05,0x06,0x0B,0x0C,0x0D,0x11,0x21,0x25,0x3A,
+        0x04,0x0E,0x14,0x15,0x16,0x17,0x18,0x20,0x24,0x32,0x33,0x35};
     constexpr int np=sizeof(primary)/sizeof(primary[0]),ne=sizeof(extra)/sizeof(extra[0]);
     QList<quint8> ids={0x09,0x19};
     for(int i=0;i<4;++i){
         ids.append(primary[primaryPosition]);
         primaryPosition=(primaryPosition+1)%np;
     }
-    ids.append(extra[extraPosition]);
-    extraPosition=(extraPosition+1)%ne;
+    for(int i=0;i<2;++i){
+        ids.append(extra[extraPosition]);
+        extraPosition=(extraPosition+1)%ne;
+    }
     for(quint8 id:primary)if(!ids.contains(id))ids.append(id);
     for(quint8 id:extra)if(!ids.contains(id))ids.append(id);
     return ids;
 }
-inline constexpr int scheduledPollCount(){return 7;}
+inline constexpr int scheduledPollCount(){return 8;}
 // Track each field by the block which actually supplied it, not by
 // firmware or a fixed wall-clock limit. A new attempt invalidates only
 // fields owned by that block; their historical values are preserved.
@@ -377,24 +381,43 @@ inline bool decodeMeasurement(quint8 id, const QByteArray &p, QVariantMap *out)
             set(QStringLiteral("lambda_mv"),raw<0x8000u?int(raw):int(raw)-65536,raw);
         }
         word("lambda_acquired_v",6,0.001,0,"V","ai_o2_sense_1");
-        // Offset 8 and 10 have different semantics depending on the firmware.
+        // All seven XF3s describe a percentage at 8, but the variable
+        // differs: average correction on four-slot engines, bank 2 on KMJ.
+        // Keep the neutral field name without assigning a bank or a mean.
+        word("lambda_other_correction_percent",8,0.01,0,"%","fb_pw_avg_corr[1] / fb_pw_correction[2]");
+        // Offset 10 remains raw: no common semantic identification.
         word("lambda2_acquired_v",12,0.001,0,"V","ai_o2_sense_2");
         word("rpm",14,1,0,"tr/min","mc_engine_speed");break;
-    case 0x0B:
-        for(int i=0;i<2;++i){
+    case 0x0B: {
+        // Nine binary tables establish 13 or 19 data bytes: respectively
+        // 2 or 3 charge words, 4 or 6 angle words, then one ROM byte.
+        const int coils=p.size()==21?3:2;
+        for(int i=0;i<coils;++i){
             const int pos=2+2*i;
             if(!rawWord(QStringLiteral("coil%1_raw").arg(i+1),pos))continue;
             decoded=true;
             // A negative signed word is not a physical charge duration.
             if(u16(p,pos)<0x8000u){
-                word(i==0?"coil1_ms":"coil2_ms",pos,0.002,0,"ms",i==0?"mc_ign_charge_time[1]":"mc_ign_charge_time[2]");
+                const QByteArray key=QStringLiteral("coil%1_ms").arg(i+1).toLatin1();
+                const QByteArray symbol=QStringLiteral("mc_ign_charge_time[%1]").arg(i+1).toLatin1();
+                word(key.constData(),pos,0.002,0,"ms",symbol.constData());
             }else{
                 projected.insert(QString::number(pos),QStringLiteral("mc_ign_charge_time[%1] = %2 (raw signed)")
                     .arg(i+1).arg(int(u16(p,pos))-65536));
             }
         }
-        // Computed angles are not yet common to all identified layouts.
+        // Only a matching layout determines the angle offset. These are
+        // calculated fire angles, not advance relative to top dead centre.
+        if(p.size()==15||p.size()==21){
+            const int count=coils*2;
+            for(int i=0;i<count;++i){
+                const QByteArray key=QStringLiteral("ignition_calculated%1_deg").arg(i+1).toLatin1();
+                const QByteArray symbol=QStringLiteral("ign_comp_fire_ang[%1]").arg(i+1).toLatin1();
+                word(key.constData(),2+2*coils+2*i,0.1,0,"°",symbol.constData());
+            }
+        }
         break;
+    }
     case 0x0C:
         decoded=word("injection_interval_deg",2,0.1,0,"°","sf_inj_firing_int");
         // The archive documents four or six internal calculated duration slots.
@@ -430,7 +453,17 @@ inline bool decodeMeasurement(quint8 id, const QByteArray &p, QVariantMap *out)
         word("crank_position_deg",5,10,0,"°","cr_crank_position");break;
     case 0x12: decoded=word("idle_steps",2,0.5,0,"Steps","stp_current_position");break;
     case 0x13: if(p.size()>=3){set(QStringLiteral("closed_loop"),(byte(p,2)&1u)?1:0,byte(p,2));decoded=true;}break;
+    case 0x15:
+        // kp_do_status is a bit word. No unverified bit labels.
+        decoded=rawWord(QStringLiteral("output_status_raw"),2);break;
     case 0x16: decoded=word("purge_requested_percent",2,0.01,0,"%","pg_req_duty_ratio");break;
+    case 0x20:
+        // kp_features_info is unsigned 32-bit, not a sensor or firmware ID.
+        if(p.size()>=6){
+            const quint32 raw=(quint32(u16(p,2))<<16)|u16(p,4);
+            set(QStringLiteral("features_raw"),raw,raw);decoded=true;
+            projected.insert(QStringLiteral("2"),QStringLiteral("kp_features_info = 0x%1").arg(raw,8,16,QLatin1Char('0')).toUpper());
+        }break;
     case 0x21: decoded=word("rpm_error",2,1,0,"tr/min","id_error_speed");break;
     case 0x25: decoded=rawWord(QStringLiteral("cam_raw"),2);break;
     case 0x35:
@@ -439,7 +472,9 @@ inline bool decodeMeasurement(quint8 id, const QByteArray &p, QVariantMap *out)
     case 0x3A:
         decoded=word("ignition_correction_deg",2,0.1,0,"°","dg_ign_ofst");
         word("idle_target_correction_rpm",4,1,0,"tr/min","dg_eng_spd_sp_ofst");
-        word("injection_adaptation_us",6,1,0,"µs","fa_adapt_offset[1]");break;
+        word("injection_adaptation_us",6,1,0,"µs","fa_adapt_offset[1]");
+        if(p.size()==10)word("injection_adaptation2_us",8,1,0,"µs","fa_adapt_offset[2]");
+        break;
     default: break;
     }
     if(id==0x00||id==0x06){
