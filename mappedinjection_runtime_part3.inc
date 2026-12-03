@@ -55,7 +55,7 @@
         else if(state==QStringLiteral("mode3"))modeName=I18n::text(7928);
         mode->setText(I18n::text(7909).arg(modeName));
 
-        const bool expectedInjection=(m_tabs->currentWidget()==m_injectionTab)||(m_tabs->currentWidget()==m_analysis&&m_analysis->injectionLiveSelected());
+        const bool expectedInjection=!m_structured2J&&((m_tabs->currentWidget()==m_injectionTab)||(m_tabs->currentWidget()==m_analysis&&m_analysis->injectionLiveSelected()));
         const bool mismatch=!fileMode&&((state==QStringLiteral("injection")&&!expectedInjection)||(state==QStringLiteral("diagnostic")&&expectedInjection&&m_engineRunning));
         QString color=QStringLiteral("#c9d1d7");
         if(state==QStringLiteral("transition"))color=QStringLiteral("#ff9828");
@@ -65,7 +65,7 @@
         mode->setStyleSheet(QStringLiteral("color:%1;background:transparent;border-right:1px solid #25313a;padding:0 10px;font-weight:700;").arg(color));
     }
 
-    MainWindow *m_window=nullptr;MEMSInterface *m_mems=nullptr;QTabWidget *m_tabs=nullptr;AnalysisTab *m_analysis=nullptr;InjectionDashboard *m_dashboard=nullptr;QWidget *m_injectionTab=nullptr,*m_previous=nullptr;QString m_firmware;InjectionRamMap m_map{0,0,0};bool m_ecuConnected=false,m_hasKnownInjectionMap=false,m_statusBound=false,m_engineRunning=false,m_haveDiagnosticSample=false,m_resumeInjectionAfterRpmCheck=false;
+    MainWindow *m_window=nullptr;MEMSInterface *m_mems=nullptr;QTabWidget *m_tabs=nullptr;AnalysisTab *m_analysis=nullptr;InjectionDashboard *m_dashboard=nullptr;QWidget *m_injectionTab=nullptr,*m_previous=nullptr;QString m_firmware;InjectionRamMap m_map{0,0,0};bool m_ecuConnected=false,m_hasKnownInjectionMap=false,m_statusBound=false,m_engineRunning=false,m_haveDiagnosticSample=false,m_resumeInjectionAfterRpmCheck=false,m_structured2J=false;
 };
 
 } // namespace

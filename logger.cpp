@@ -112,7 +112,15 @@ QStringList structuredLogKeys(const QString &family)
     if(family.endsWith(QStringLiteral("_PARTIAL")))return MemsPartial::keys();
     if(family==QStringLiteral("MEMS3"))
         return QStringLiteral("rpm,coolant_c,oil_c,intake_c,map_kpa,throttle_mv,lambda_feedback_percent,lambda_mv,coil1_us,coil2_us,rpm_deviation_raw,faults_raw").split(QLatin1Char(','));
-    return QStringLiteral("rpm,coolant_c,intake_c,oil_c,map_kpa,throttle_deg,battery_v,lambda_feedback_percent,lambda_o2_raw,fuel_raw,idle_steps,idle_target_rpm,idle_offset_raw10,rpm_error,speed_raw,coil1_raw,coil2_raw,injector1_raw,injector2_raw,injector3_raw,injector4_raw,ignition_on,throttle_closed,ac_requested,primary_sync,secondary_sync,closed_loop,cam_raw,faults_raw,DATA_00_RAW,DATA_06_RAW").split(QLatin1Char(','));
+    auto keys=QStringLiteral("rpm,coolant_c,intake_c,oil_c,map_kpa,throttle_deg,battery_v,lambda_feedback_percent,lambda_o2_raw,fuel_raw,idle_steps,idle_target_rpm,idle_offset_raw10,rpm_error,speed_raw,coil1_raw,coil2_raw,injector1_raw,injector2_raw,injector3_raw,injector4_raw,ignition_on,throttle_closed,ac_requested,primary_sync,secondary_sync,closed_loop,cam_raw,faults_raw,DATA_00_RAW,DATA_06_RAW").split(QLatin1Char(','));
+    if(family==QStringLiteral("MEMS2J")){
+        for(const auto list:{MemsStructuredDisplay::fields(false),MemsStructuredDisplay::additional2JFields()})
+            for(int i=0;i<list.count;++i){
+                const QString key=QString::fromLatin1(list.rows[i].key);
+                if(!keys.contains(key))keys<<key;
+            }
+    }
+    return keys;
 }
 }
 bool Logger::openStructuredSegment(const QString &family)

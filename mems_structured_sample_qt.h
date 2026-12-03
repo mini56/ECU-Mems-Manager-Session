@@ -6,6 +6,7 @@
 #include <QJsonDocument>
 #include <QPair>
 #include <QList>
+#include <QtGlobal>
 namespace MemsStructuredSample {
 inline qint64 receivedAt(const QVariantMap &values,const QString &key){
     return values.value(QStringLiteral("_received_at")).toMap().value(key).toLongLong();
@@ -119,6 +120,16 @@ struct Received2JRow {
     bool current,refused;
     QString description;
 };
+// A calculated pulse belongs to its actual ECU slot, never to an
+// inferred physical injector. Keep zero valid and reject absent/invalid words.
+inline bool calculatedInjection2J(const QVariantMap &values,int slot,qint64 now,double *ms){
+    if(slot<1||slot>6||!ms||values.value(QStringLiteral("_terminal_receipt")).toBool())return false;
+    const QString key=QStringLiteral("injection_calculated%1_ms").arg(slot);
+    if(!fieldAvailableForDisplay(values,key,now))return false;
+    bool ok=false;const double v=values.value(key).toDouble(&ok);
+    if(!ok||!qIsFinite(v)||v<0)return false;
+    *ms=v;return true;
+}
 inline QString coilWordWithoutDuration(const QVariantMap &values,const QString &key,qint64 now){
     if(key!=QStringLiteral("coil1_ms")&&key!=QStringLiteral("coil2_ms"))return {};
     const QString rawKey=key.left(5)+QStringLiteral("_raw");

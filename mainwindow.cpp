@@ -1590,8 +1590,6 @@ void MainWindow::displayDiagnosticReceipt(MemsEcuFamily sampleFamily,
     if(sampleFamily==MemsEcuFamily::Mems2J){
       const QString firmware=MemsStructuredSample::firmwareName2J(values);
       if(!firmware.isEmpty()){
-        if(auto *label=findChild<QLabel*>(QStringLiteral("statusFirmware")))
-          label->setText(I18n::text(7916).arg(firmware));
         if(property("session2JFirmware").toString()!=firmware){
           setProperty("session2JFirmware",firmware);
           EcuCommunicationLog::identify(QStringLiteral("MEMS-2J"),firmware);
@@ -1656,6 +1654,14 @@ void MainWindow::displayDiagnosticReceipt(MemsEcuFamily sampleFamily,
     m_ui->m_idle_position->setProperty("sessionGaugeMin",0.0);
     m_ui->m_idle_position->setProperty("sessionGaugeMax",qMax(200.0,idle));
     m_ui->m_ignition_advance->setProperty("session220Unavailable",true);
+    // This existing overview gauge is labelled Dwell, not injection pulse.
+    if(auto *dwell=findChild<QObject*>(QStringLiteral("m_injector_time"))){
+      const bool valid=sampleFamily==MemsEcuFamily::Mems2J&&available(QStringLiteral("coil1_ms"))&&
+        MemsStructuredSample::coilWordWithoutDuration(values,QStringLiteral("coil1_ms"),now).isEmpty();
+      dwell->setProperty("session220Unavailable",!valid);
+      dwell->setProperty("sessionCorrectionValue",valid?values.value(QStringLiteral("coil1_ms")):QVariant());
+      dwell->setProperty("session2JDwell",sampleFamily==MemsEcuFamily::Mems2J);
+    }
     m_ui->m_waterTempGauge->setProperty("session220Unavailable",!available(QStringLiteral("coolant_c")));
     m_ui->m_airTempGauge->setProperty("session220Unavailable",!available(QStringLiteral("intake_c")));
     restoreNaPages(sampleFamily==MemsEcuFamily::Mems2J);
@@ -1693,7 +1699,7 @@ void MainWindow::displayDiagnosticReceipt(MemsEcuFamily sampleFamily,
         const bool state=QString::fromLatin1(f.unit)==QStringLiteral("0/1");
         const QString unit=key==QStringLiteral("idle_steps")?I18n::text(29065):
           state?QString():QString::fromUtf8(f.unit);
-        const QString title=f.rawLabel?QString::fromLatin1(f.rawLabel):I18n::text(f.label);
+        const QString title=f.rawLabel?QString::fromUtf8(f.rawLabel):I18n::text(f.label);
         const QString help=title+QStringLiteral("\n")+(rawOnly?I18n::text(29112):unit.isEmpty()?I18n::text(29114):unit);
         position->setText(QString::fromLatin1(f.packet));name->setText(title);
         name->setProperty("sessionRawStaticHelp",help);
@@ -1787,6 +1793,13 @@ void MainWindow::displayDiagnosticReceipt(MemsEcuFamily sampleFamily,
     }
     // Recording consumes the worker's immutable receipt, not this live cache.
     return;
+  }
+  if(auto *dwell=findChild<QObject*>(QStringLiteral("m_injector_time"))){
+    if(dwell->property("session2JDwell").toBool()){
+      dwell->setProperty("session2JDwell",false);
+      dwell->setProperty("sessionCorrectionValue",QVariant());
+      dwell->setProperty("session220Unavailable",true);
+    }
   }
   // Preserve the exact data of the incoming receipt even if the latest
   // worker cache has already advanced or D1 invalidated that cache.

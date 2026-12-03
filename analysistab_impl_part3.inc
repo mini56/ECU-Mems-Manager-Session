@@ -303,7 +303,7 @@ void AnalysisTab::appendStructuredDiagnosticData(const QVariantMap &values,const
                                                   const Mems16Na::SessionEvidence *ordinary)
 {
     if(m_liveSource!=DiagnosticLiveSource)return;
-    struct Field { const char *key; int label; const char *unit; };
+    struct Field { const char *key; int label; const char *unit; const char *description=nullptr; };
     static const Field fields2J[]={
         {"rpm",29120,"tr/min"},{"coolant_c",29121,"°C"},{"intake_c",29122,"°C"},{"oil_c",29123,"°C"},
         {"map_kpa",29124,"kPa"},{"throttle_deg",29125,"°"},{"battery_v",29126,"V"},
@@ -358,7 +358,22 @@ void AnalysisTab::appendStructuredDiagnosticData(const QVariantMap &values,const
     const bool partial=family.endsWith(QStringLiteral("80/7D"));
     const bool is3=family==QStringLiteral("MEMS 3");
     const Field *fields=partial?fieldsPartial:is3?fields3:fields2J;
-    const int count=partial?int(sizeof(fieldsPartial)/sizeof(fieldsPartial[0])):is3?int(sizeof(fields3)/sizeof(fields3[0])):int(sizeof(fields2J)/sizeof(fields2J[0]));
+    int count=partial?int(sizeof(fieldsPartial)/sizeof(fieldsPartial[0])):is3?int(sizeof(fields3)/sizeof(fields3[0])):int(sizeof(fields2J)/sizeof(fields2J[0]));
+    QVector<Field> expanded;
+    if(!partial&&!is3){
+        for(int i=0;i<count;++i)expanded.append(fields[i]);
+        for(const auto list:{MemsStructuredDisplay::fields(false),MemsStructuredDisplay::additional2JFields()}){
+            for(int i=0;i<list.count;++i){
+                const auto &f=list.rows[i];
+                const QString key=QString::fromLatin1(f.key);
+                if(key==QStringLiteral("faults_raw")||key.startsWith(QStringLiteral("DATA_")))continue;
+                bool present=false;
+                for(const auto &prior:expanded)if(key==QString::fromLatin1(prior.key)){present=true;break;}
+                if(!present)expanded.append(Field{f.key,f.label,f.unit,f.rawLabel});
+            }
+        }
+        fields=expanded.constData();count=expanded.size();
+    }
     if(partial)checkOrdinaryLiveIdentity(ordinary);
     else resetOrdinaryLiveHistory();
     if(m_naLiveReset||m_naLiveIdentity!=family){
@@ -367,7 +382,8 @@ void AnalysisTab::appendStructuredDiagnosticData(const QVariantMap &values,const
         m_originalTimeTexts.clear();m_originalColumnTexts.clear();
         for(int i=0;i<count;++i){
             m_rawColumnNames<<QString::fromLatin1(fields[i].key);
-            QString name=fields[i].label?I18n::text(fields[i].label):QString::fromLatin1(fields[i].key);
+            QString name=fields[i].description?QString::fromUtf8(fields[i].description):
+                fields[i].label?I18n::text(fields[i].label):QString::fromLatin1(fields[i].key);
             if(*fields[i].unit)name+=QStringLiteral(" (")+QString::fromUtf8(fields[i].unit)+QLatin1Char(')');
             m_columnNames<<name;
         }
@@ -564,6 +580,17 @@ void AnalysisTab::parseCsv(const QString &path)
     if(partialReplay)for(const auto &key:partialDerived){
         if(!headers.contains(key))headers<<key;
         if(!headers.contains(key+QStringLiteral("_received_at")))headers<<key+QStringLiteral("_received_at");
+    }
+    // Recover additional numeric 2J fields from older RECEIVED_JSON
+    // records as well as from new explicit CSV columns.
+    if(structured&&structuredFamily==QStringLiteral("MEMS2J")){
+        for(const auto list:{MemsStructuredDisplay::fields(false),MemsStructuredDisplay::additional2JFields()})
+            for(int i=0;i<list.count;++i){
+                const QString key=QString::fromLatin1(list.rows[i].key);
+                if(key==QStringLiteral("faults_raw")||key.startsWith(QStringLiteral("DATA_")))continue;
+                if(!headers.contains(key))headers<<key;
+                if(!headers.contains(key+QStringLiteral("_received_at")))headers<<key+QStringLiteral("_received_at");
+            }
     }
     const int count=headers.size()-1;
     QStringList names,originalNames,timeTexts;

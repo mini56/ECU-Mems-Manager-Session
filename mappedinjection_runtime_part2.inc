@@ -40,6 +40,7 @@
 
     void clearCurrentValues(bool available)
     {
+        m_final->setToolTip(QString());m_lastStructuredInjectionSequence=0;
         m_rawSampleReceived=false;
         m_transientRawReceived=false;
         m_stateReceived=false;
@@ -86,6 +87,37 @@
         const double now=m_clock.elapsed()/1000.0;m_time.append(now);m_finalHistory.append(finalMs);const double cutoff=now-120.0;while(!m_time.isEmpty()&&m_time.first()<cutoff){m_time.remove(0);m_finalHistory.remove(0);}m_history->setData(m_time,m_finalHistory);refreshRaw();
     }
 
+    // 2J has no legacy ROSCO RAM mode here: reuse the already received
+    // calculated final pulse, without creating base/transient/counter values.
+    void appendStructured2J(const QVariantMap &values)
+    {
+        const qint64 now=QDateTime::currentMSecsSinceEpoch();
+        double finalMs=0;
+        const bool available=MemsStructuredSample::calculatedInjection2J(values,1,now,&finalMs);
+        m_rawSampleReceived=false;m_transientRawReceived=false;m_stateReceived=false;
+        for(auto *card:{m_base,m_transient,m_counter}){card->setAvailable(false);card->setValue(0);}
+        m_final->setAvailable(available);m_final->setValue(available?finalMs:0.0);
+        // The first internal slot drives the existing single-value gauge.
+        // Every other actual slot remains distinct in the data/analysis views.
+        QStringList details;
+        for(int slot=1;slot<=6;++slot){
+            double ms=0;
+            if(MemsStructuredSample::calculatedInjection2J(values,slot,now,&ms))
+                details<<QStringLiteral("sf_pw_final[%1] : %2 ms").arg(slot).arg(ms,0,'f',3);
+        }
+        m_final->setToolTip(details.join(QLatin1Char('\n')));
+        const auto seq=MemsStructuredSample::fieldReceiptSequence(values,QStringLiteral("injection_calculated1_ms"));
+        if(available&&seq&&seq!=m_lastStructuredInjectionSequence){
+            m_lastStructuredInjectionSequence=seq;
+            const double at=m_clock.elapsed()/1000.0;
+            m_time.append(at);m_finalHistory.append(finalMs);
+            const double cutoff=at-120.0;
+            while(!m_time.isEmpty()&&m_time.first()<cutoff){m_time.remove(0);m_finalHistory.remove(0);}
+            m_history->setData(m_time,m_finalHistory);
+        }
+        refreshRaw();
+    }
+
 private:
     void resetCounterScale()
     {
@@ -116,6 +148,7 @@ private:
     QLabel *m_status=nullptr,*m_firmware=nullptr,*m_baseRaw=nullptr,*m_transientRaw=nullptr,*m_counterRaw=nullptr,*m_mode=nullptr;
     InjectionGaugeCard *m_final=nullptr,*m_base=nullptr,*m_transient=nullptr,*m_counter=nullptr;InjectionHistoryWidget *m_history=nullptr;
     unsigned m_counterMaximum=40u;
+    qulonglong m_lastStructuredInjectionSequence=0;
     bool m_rawSampleReceived=false,m_transientRawReceived=false,m_stateReceived=false;
     QElapsedTimer m_clock;QVector<double> m_time,m_finalHistory;QString m_firmwareId,m_modeText;quint16 m_baseAddr=0,m_transientAddr=0,m_counterAddr=0,m_baseRawValue=0,m_transientRawValue=0;quint16 m_counterValue=0;double m_finalValue=0,m_baseValue=0,m_transientValue=0;
 };
@@ -133,7 +166,7 @@ static void stopMappedInjectionDirect(MEMSInterface *mems)
 
 static void startMappedInjection(MEMSInterface *mems,const QString &firmware)
 {
-    if(!mems)return;
+    if(!mems||mems->ecuFamily()==MemsEcuFamily::Mems2J||mems->ecuFamily()==MemsEcuFamily::Mems3)return;
     // Arm the desired state immediately in a thread-safe atomic before the
     // worker receives the queued start. A rapid tab change can then cancel a
     // not-yet-processed start and cannot leave a stale Mode-4 request queued.
@@ -187,9 +220,23 @@ public:
                 MemsPartial::name(receipt.family==MemsEcuFamily::Mems19),&receipt.evidence);
         },Qt::QueuedConnection);
         QObject::connect(m_mems,&MEMSInterface::structuredDiagnosticReceipt,m_window,[this](const QVariantMap &values,const QString &family){
-            if(!m_ecuConnected||!m_analysis->diagnosticLiveSelected())return;
+            if(!m_ecuConnected)return;
+            if(family==QStringLiteral("MEMS2J")){
+                // Same received identity for the dashboard and the status timer.
+                const QString name=MemsStructuredSample::firmwareName2J(values);
+                if(!m_structured2J||m_firmware!=name){
+                    m_structured2J=true;m_firmware=name;
+                    m_dashboard->clearValues();
+                    m_dashboard->setMapping(name,false,true);
+                }
+                double ms=0;
+                const bool available=MemsStructuredSample::calculatedInjection2J(values,1,QDateTime::currentMSecsSinceEpoch(),&ms);
+                m_dashboard->setMapping(name,available,true);
+                m_dashboard->appendStructured2J(values);
+                updateStatusSoon();
+            }
             // Ordinary partial receipts are handled by the preceding signal.
-            if(family==QStringLiteral("MEMS2J")||family==QStringLiteral("MEMS3"))
+            if(m_analysis->diagnosticLiveSelected()&&(family==QStringLiteral("MEMS2J")||family==QStringLiteral("MEMS3")))
                 m_analysis->appendStructuredDiagnosticData(values,
                     family==QStringLiteral("MEMS3")?QStringLiteral("MEMS 3"):QStringLiteral("MEMS 2J"));
         },Qt::QueuedConnection);
@@ -275,6 +322,7 @@ public:
 private:
     void updateFirmware(const QString &firmware)
     {
+        m_structured2J=false;
         const QString next=firmware;
         const bool identityChanged=next!=m_firmware;
         if(identityChanged||!m_ecuConnected){

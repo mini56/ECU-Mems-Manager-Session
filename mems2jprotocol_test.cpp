@@ -217,6 +217,15 @@ int main(int argc, char **argv)
     ok&=require(MemsStructuredSample::coilWordWithoutDuration(identity,"coil1_ms",QDateTime::currentMSecsSinceEpoch())==QStringLiteral("49204"),"negative coil word remains visible");
     const auto displayRows=MemsStructuredSample::received2JDisplayRows(identity,QDateTime::currentMSecsSinceEpoch());
     ok&=require(displayRows.size()>MemsStructuredSample::received2JRows(identity,QDateTime::currentMSecsSinceEpoch()).size(),"decoded rows supplement every original byte");
+    QVariantMap pulses;
+    double pulse=0;
+    ok&=require(!MemsStructuredSample::calculatedInjection2J(pulses,1,QDateTime::currentMSecsSinceEpoch(),&pulse),"no pulse without real reception");
+    decodeMeasurement(0x0c,QByteArray::fromHex("610c07080000372c0000000000000001000000020211"),&pulses);
+    ok&=require(MemsStructuredSample::calculatedInjection2J(pulses,1,QDateTime::currentMSecsSinceEpoch(),&pulse)&&qAbs(pulse-14.124)<1e-9,"calculated pulse slot 1");
+    ok&=require(MemsStructuredSample::calculatedInjection2J(pulses,2,QDateTime::currentMSecsSinceEpoch(),&pulse)&&pulse==0,"actual zero slot preserved");
+    ok&=require(!MemsStructuredSample::calculatedInjection2J(pulses,5,QDateTime::currentMSecsSinceEpoch(),&pulse),"absent slot not invented");
+    beginMeasurementAttempt(&pulses,0x0c);
+    ok&=require(!MemsStructuredSample::calculatedInjection2J(pulses,1,QDateTime::currentMSecsSinceEpoch(),&pulse),"failed read not a new pulse");
     QVariantMap captured;
     noteFaultReadSuccess(&captured,capturedFaults,faultReadComplete(capturedFaults));
     ok&=require(captured.value("_faults_complete").toBool()&&captured.value("faults_raw").toString().size()==83,"real complete reply retains all bytes");
