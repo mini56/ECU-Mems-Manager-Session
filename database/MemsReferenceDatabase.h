@@ -17,6 +17,8 @@ public:
     bool isOpen() const;
     QString databasePath() const;
 
+    // Positive limits are caller-selected; -1 requests every matching row.
+    // Existing UI defaults are unchanged.
     QVariantList searchEcus(const QString &text,
                             const QString &generationToken = QString(),
                             int limit = 250) const;

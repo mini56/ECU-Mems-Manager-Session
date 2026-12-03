@@ -177,6 +177,10 @@ int main(int argc, char **argv)
     current.insert(QStringLiteral("_measurement_packets"),packetData);
     current.insert(QStringLiteral("_measurement_packets_at"),packetTimes);
     ok&=require(MemsStructuredSample::hasNewEvidence(current,previous),"different packet at same timestamp retained");
+    ok&=require(MemsStructuredSample::newNumericReceipt(10000,10000,true),"same millisecond different numeric receipt retained");
+    ok&=require(!MemsStructuredSample::newNumericReceipt(10000,10000,false),"unchanged numeric receipt not duplicated");
+    ok&=require(!MemsStructuredSample::newNumericReceipt(9999,10000,true),"older numeric receipt is not a live replacement");
+    ok&=require(!MemsStructuredSample::newNumericReceipt(0,0,true),"absent timestamp does not invent a receipt");
     if(ok) qInfo() << "PASS MEMS 2J frames, authentication, measurements and Mini fault flags";
     return ok?0:1;
 }

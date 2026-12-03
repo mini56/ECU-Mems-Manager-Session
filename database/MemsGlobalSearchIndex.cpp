@@ -734,7 +734,7 @@ QVariantList queryIndex(const QString &path,
             sql += QStringLiteral(" ORDER BY") + titleRanking
                 + QStringLiteral("d.category,d.title");
         }
-        sql += QStringLiteral(" LIMIT %1").arg(qBound(1, limit, 500));
+        sql += QStringLiteral(" LIMIT %1").arg(limit<0?-1:qMax(1,limit));
 
         QSqlQuery query(database);
         if (query.prepare(sql)) {

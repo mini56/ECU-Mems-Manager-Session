@@ -781,6 +781,7 @@ void IaMemsService::setStructuredDiagnostic(const QString &family,const QVariant
     }
     if(partial)checkPartialHistoryIdentity(ordinary);
     const QVariantMap times=values.value(QStringLiteral("_received_at")).toMap();
+    const QVariantMap previousValues=m_structuredValues;
     m_structuredValues=values;m_structuredReport=report;
     m_structuredTimestamp=MemsStructuredSample::latestEvidenceReceived(values);
     ExpertObservation sample;sample.timestampMs=0;
@@ -789,7 +790,8 @@ void IaMemsService::setStructuredDiagnostic(const QString &family,const QVariant
         // Packet text and reception metadata are not physical measurements.
         if(!MemsStructuredSample::plotColumn(it.key().toStdString()))continue;
         const qint64 received=times.value(it.key()).toLongLong();
-        if(!MemsStructuredSample::newReceipt(received,m_structuredLastNumericReceipt.value(it.key()).toLongLong()))continue;
+        const bool changed=previousValues.contains(it.key())&&previousValues.value(it.key())!=it.value();
+        if(!MemsStructuredSample::newNumericReceipt(received,m_structuredLastNumericReceipt.value(it.key()).toLongLong(),changed))continue;
         bool ok=false;const double value=it.value().toDouble(&ok);
         if(ok&&std::isfinite(value)){
             sample.values.insert(it.key(),value);
