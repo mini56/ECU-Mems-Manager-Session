@@ -13,7 +13,9 @@ inline QString logName(bool kline){return kline?QStringLiteral("MEMS19_PARTIAL")
 inline QVariantMap values(const Mems16Na::SessionEvidence &s){
     QVariantMap out,raw,times;
     if(!s.hasReceivedFrame())return out;
-    const auto &a=s.extended80(), &b=s.extended7d();
+    const std::vector<std::uint8_t> absent;
+    const auto &a=s.frame80().bytes?s.extended80():absent;
+    const auto &b=s.frame7d().bytes?s.extended7d():absent;
     const qint64 now=s.rawPairReceivedAt();
     out.insert(QStringLiteral("_sample_received_at"),now);
     auto add=[&](const char *key,unsigned r,double v){

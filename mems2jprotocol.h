@@ -319,7 +319,8 @@ public:
             payload.append(char(0x21)); payload.append(char(id));
             QByteArray reply;
             const Status status = exchange(payload,payloadPrefix(id),400,cancelled,&reply);
-            if(id==0x19&&status!=Positive)noteFaultReadFailure(&m_values);
+            const bool received=status==Positive||status==StoppedPositive;
+            if(id==0x19&&!received)noteFaultReadFailure(&m_values);
             if (status == Negative)
             {
                 // Do not blacklist a field for the entire ECU session.
@@ -327,7 +328,7 @@ public:
                 // may clear later; preserve every other working measurement.
                 continue;
             }
-            if (status != Positive) continue;
+            if (!received) continue;
             if (id==0x19)
             {
                 // A shorter reply can still contain recognized faults.
@@ -342,6 +343,7 @@ public:
                 decodeMeasurement(id,reply,&m_values);
                 ++good;
             }
+            if(status==StoppedPositive)return false;
         }
         return good>0;
     }
@@ -394,7 +396,7 @@ private:
         if(!result.isEmpty())ecu_trace_bytes("RX",(const uint8_t*)result.constData(),(size_t)result.size());
         return result;
     }
-    enum Status { Timeout, Positive, Negative };
+    enum Status { Timeout, Positive, Negative, StoppedPositive };
     static QByteArray payloadPrefix(quint8 id)
     {
         QByteArray p;
@@ -416,8 +418,12 @@ private:
     {
         QElapsedTimer timer;
         timer.start();
-        while (timer.elapsed()<timeout && !cancelled())
+        bool transportFailed=false;
+        for(;;)
         {
+            const bool stopped=transportFailed||timer.elapsed()>=timeout||cancelled();
+            // Validate bytes already acquired even if the request has stopped.
+            // Never perform an additional serial read after that boundary.
             while (!m_receive.isEmpty())
             {
                 // Echo can arrive in several USB chunks. The init echo is
@@ -436,23 +442,23 @@ private:
                 m_receive.remove(0,n+2);
                 if (candidate==m_lastSent) continue;
                 if (payload.startsWith(positive))
-                { if(reply)*reply=payload; return Positive; }
+                { if(reply)*reply=payload; return (stopped||cancelled()||timer.elapsed()>=timeout)?StoppedPositive:Positive; }
                 if (payload.size()>=3 && byte(payload,0)==0x7F &&
                     byte(payload,1)==service)
                 {
                     if (byte(payload,2)==0x78) continue; // response pending
                     if(reply)*reply=payload;
-                    return Negative;
+                    return (stopped||cancelled()||timer.elapsed()>=timeout)?Timeout:Negative;
                 }
                 // Ignore a frame from a previous request; never mislabel it.
             }
             const int remaining=timeout-int(timer.elapsed());
-            if (remaining<=0) break;
+            if (stopped||cancelled()||remaining<=0) break;
             m_serial.waitForReadyRead(qMin(60,remaining));
             m_receive.append(traceReadAll());
             if (!m_serial.isOpen() || m_serial.error()==QSerialPort::ResourceError ||
                 m_serial.error()==QSerialPort::DeviceNotFoundError)
-                break;
+                transportFailed=true;
         }
         return Timeout;
     }

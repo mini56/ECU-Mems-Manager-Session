@@ -149,7 +149,7 @@ bool Logger::logStructuredData(const QVariantMap &values,const QString &family)
     // Structured caches can lose their newest field after a clear-DTC
     // acknowledgement. Keep row time distinct from each field's receipt.
     // A partial 80/7D pair, by contrast, has one shared receipt time.
-    const auto now=family.endsWith(QStringLiteral("_PARTIAL"))
+    const auto now=(family.endsWith(QStringLiteral("_PARTIAL"))||values.value(QStringLiteral("_terminal_receipt")).toBool())
         ?QDateTime::fromMSecsSinceEpoch(received):QDateTime::currentDateTime();
     // Store the complete receipt independently of the fixed display schema.
     // The reader can recover existing missing cells from this same record;

@@ -637,6 +637,9 @@ QVariantList MemsReferenceDatabase::files(const QString &partNumber) const
 
 QString MemsReferenceDatabase::generationToken(const QString &systemFamily) const
 {
+    QString compact=systemFamily.simplified().toUpper();compact.remove(QLatin1Char(' '));
+    if(compact.contains(QStringLiteral("2J")))return QStringLiteral("2J");
+    if(compact==QStringLiteral("3")||compact.startsWith(QStringLiteral("MEMS3"))||compact.startsWith(QStringLiteral("3EU")))return QStringLiteral("MEMS3");
     if(systemFamily.contains(QStringLiteral("1.9"))) return QStringLiteral("1.9");
     if(systemFamily.contains(QStringLiteral("1.6"))) return QStringLiteral("1.6");
     if(systemFamily.contains(QStringLiteral("1.3"))) return QStringLiteral("1.3");
@@ -646,32 +649,32 @@ QString MemsReferenceDatabase::generationToken(const QString &systemFamily) cons
 
 QVariantList MemsReferenceDatabase::protocolProfiles(const QString &systemFamily) const
 {
-    const QString token=generationToken(systemFamily); if(token.isEmpty()) return QVariantList(); QVariantMap b; b.insert(QStringLiteral(":token"),token); return queryList(QStringLiteral("SELECT * FROM protocol_profiles WHERE mems_version LIKE '%' || :token || '%' ORDER BY mems_version"),b);
+    const QString token=generationToken(systemFamily); if(token.isEmpty()) return QVariantList(); QVariantMap b; b.insert(QStringLiteral(":token"),token); return queryList(QStringLiteral("SELECT * FROM protocol_profiles WHERE (REPLACE(UPPER(mems_version),' ','') LIKE '%' || :token || '%' OR (:token='MEMS3' AND REPLACE(UPPER(TRIM(mems_version)),' ','') IN ('3','3EU3','3EU4'))) ORDER BY mems_version"),b);
 }
 
 QVariantList MemsReferenceDatabase::protocolCommands(const QString &systemFamily,int limit) const
 {
-    const QString token=generationToken(systemFamily); if(token.isEmpty()) return QVariantList(); QVariantMap b; b.insert(QStringLiteral(":token"),token); b.insert(QStringLiteral(":limit"),qBound(1,limit,500)); return queryList(QStringLiteral("SELECT command_hex,category,name_fr,response_format,confidence,safety_level,notes FROM protocol_commands WHERE mems_versions LIKE '%' || :token || '%' ORDER BY category,command_hex LIMIT :limit"),b);
+    const QString token=generationToken(systemFamily); if(token.isEmpty()) return QVariantList(); QVariantMap b; b.insert(QStringLiteral(":token"),token); b.insert(QStringLiteral(":limit"),qBound(1,limit,500)); return queryList(QStringLiteral("SELECT command_hex,category,name_fr,response_format,confidence,safety_level,notes FROM protocol_commands WHERE (REPLACE(UPPER(mems_versions),' ','') LIKE '%' || :token || '%' OR (:token='MEMS3' AND REPLACE(UPPER(TRIM(mems_versions)),' ','') IN ('3','3EU3','3EU4'))) ORDER BY category,command_hex LIMIT :limit"),b);
 }
 
 QVariantList MemsReferenceDatabase::protocolCapabilities(const QString &systemFamily,int limit) const
 {
-    const QString token=generationToken(systemFamily); if(token.isEmpty()) return QVariantList(); QVariantMap b; b.insert(QStringLiteral(":token"),token); b.insert(QStringLiteral(":limit"),qBound(1,limit,500)); return queryList(QStringLiteral("SELECT capability,availability,access_method,safety_level,notes FROM protocol_capabilities WHERE mems_version LIKE '%' || :token || '%' ORDER BY capability LIMIT :limit"),b);
+    const QString token=generationToken(systemFamily); if(token.isEmpty()) return QVariantList(); QVariantMap b; b.insert(QStringLiteral(":token"),token); b.insert(QStringLiteral(":limit"),qBound(1,limit,500)); return queryList(QStringLiteral("SELECT capability,availability,access_method,safety_level,notes FROM protocol_capabilities WHERE (REPLACE(UPPER(mems_version),' ','') LIKE '%' || :token || '%' OR (:token='MEMS3' AND REPLACE(UPPER(TRIM(mems_version)),' ','') IN ('3','3EU3','3EU4'))) ORDER BY capability LIMIT :limit"),b);
 }
 
 QVariantList MemsReferenceDatabase::protocolDataFields(const QString &systemFamily,int limit) const
 {
-    const QString token=generationToken(systemFamily); if(token.isEmpty()) return QVariantList(); QVariantMap b; b.insert(QStringLiteral(":token"),token); b.insert(QStringLiteral(":limit"),qBound(1,limit,500)); return queryList(QStringLiteral("SELECT packet_command,byte_offset,field_name_fr,bit_definition,decoding_formula,unit,confidence,notes FROM protocol_data_fields WHERE mems_versions LIKE '%' || :token || '%' ORDER BY packet_command,byte_offset LIMIT :limit"),b);
+    const QString token=generationToken(systemFamily); if(token.isEmpty()) return QVariantList(); QVariantMap b; b.insert(QStringLiteral(":token"),token); b.insert(QStringLiteral(":limit"),qBound(1,limit,500)); return queryList(QStringLiteral("SELECT packet_command,byte_offset,field_name_fr,bit_definition,decoding_formula,unit,confidence,notes FROM protocol_data_fields WHERE (REPLACE(UPPER(mems_versions),' ','') LIKE '%' || :token || '%' OR (:token='MEMS3' AND REPLACE(UPPER(TRIM(mems_versions)),' ','') IN ('3','3EU3','3EU4'))) ORDER BY packet_command,byte_offset LIMIT :limit"),b);
 }
 
 QVariantList MemsReferenceDatabase::protocolSettings(const QString &systemFamily,int limit) const
 {
-    const QString token=generationToken(systemFamily); if(token.isEmpty()) return QVariantList(); QVariantMap b; b.insert(QStringLiteral(":token"),token); b.insert(QStringLiteral(":limit"),qBound(1,limit,500)); return queryList(QStringLiteral("SELECT setting_name,default_hex,minimum_hex,maximum_hex,increment_command,decrement_command,scaling,confidence FROM protocol_settings WHERE mems_versions LIKE '%' || :token || '%' ORDER BY setting_name LIMIT :limit"),b);
+    const QString token=generationToken(systemFamily); if(token.isEmpty()) return QVariantList(); QVariantMap b; b.insert(QStringLiteral(":token"),token); b.insert(QStringLiteral(":limit"),qBound(1,limit,500)); return queryList(QStringLiteral("SELECT setting_name,default_hex,minimum_hex,maximum_hex,increment_command,decrement_command,scaling,confidence FROM protocol_settings WHERE (REPLACE(UPPER(mems_versions),' ','') LIKE '%' || :token || '%' OR (:token='MEMS3' AND REPLACE(UPPER(TRIM(mems_versions)),' ','') IN ('3','3EU3','3EU4'))) ORDER BY setting_name LIMIT :limit"),b);
 }
 
 QVariantList MemsReferenceDatabase::dtcs(const QString &systemFamily) const
 {
-    const QString token=generationToken(systemFamily); QVariantMap b; b.insert(QStringLiteral(":token"),token); return queryList(QStringLiteral("SELECT code,system,description,possible_causes FROM dtc_codes WHERE system LIKE '%tous%' OR (:token<>'' AND system LIKE '%' || :token || '%') ORDER BY code"),b);
+    const QString token=generationToken(systemFamily); QVariantMap b; b.insert(QStringLiteral(":token"),token); return queryList(QStringLiteral("SELECT code,system,description,possible_causes FROM dtc_codes WHERE system LIKE '%tous%' OR (:token<>'' AND (REPLACE(UPPER(system),' ','') LIKE '%' || :token || '%' OR (:token='MEMS3' AND REPLACE(UPPER(TRIM(system)),' ','') IN ('3','3EU3','3EU4')))) ORDER BY code"),b);
 }
 
 QVariantList MemsReferenceDatabase::actuatorSpecs() const{return queryList(QStringLiteral("SELECT component_name,nominal_resistance_ohms,control_pinout,testing_notes FROM actuator_specs ORDER BY component_name"));}

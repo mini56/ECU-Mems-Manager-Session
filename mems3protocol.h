@@ -192,7 +192,8 @@ public:
                 ? QByteArray::fromHex("58")
                 : QByteArray::fromHex("61")+QByteArray(1,char(id));
             QByteArray reply;
-            if(exchange(request,positive,450,cancelled,&reply)!=Positive){
+            const Status status=exchange(request,positive,450,cancelled,&reply);
+            if(status!=Positive&&status!=StoppedPositive){
                 if(id==0xff)Mems2JProtocol::noteFaultReadFailure(&m_values);
                 continue;
             }
@@ -207,6 +208,7 @@ public:
                 decodeMeasurement(id,reply,&m_values);
                 ++good;
             }
+            if(status==StoppedPositive)return false;
         }
         return good>0;
     }
@@ -255,7 +257,7 @@ private:
         if(!result.isEmpty())ecu_trace_bytes("RX",(const uint8_t*)result.constData(),(size_t)result.size());
         return result;
     }
-    enum Status { Timeout,Positive,Negative };
+    enum Status { Timeout,Positive,Negative,StoppedPositive };
     Status exchange(const QByteArray &command,const QByteArray &expected,
                     int timeout,const std::function<bool()> &cancelled,QByteArray *reply)
     {
@@ -264,7 +266,9 @@ private:
            traceWrite(m_lastSent)!=m_lastSent.size() ||
            !m_serial.waitForBytesWritten(400))return Timeout;
         QElapsedTimer timer;timer.start();
-        while(timer.elapsed()<timeout && !cancelled()) {
+        bool transportFailed=false;
+        for(;;) {
+            const bool stopped=transportFailed||timer.elapsed()>=timeout||cancelled();
             while(!m_receive.isEmpty()) {
                 // Some K-Line adapters echo only the raw 1A 9A wake-up bytes.
                 if(command==QByteArray::fromHex("1a9a") &&
@@ -289,22 +293,22 @@ private:
                 if(packet==m_lastSent)continue;
                 if(payload.startsWith(expected)) {
                     if(reply)*reply=payload;
-                    return Positive;
+                    return (stopped||cancelled()||timer.elapsed()>=timeout)?StoppedPositive:Positive;
                 }
                 if(payload.size()>=3 && byte(payload,0)==0x7f &&
                    byte(payload,1)==byte(command,0)) {
                     if(byte(payload,2)==0x78)continue; // Response pending.
                     if(reply)*reply=payload;
-                    return Negative;
+                    return (stopped||cancelled()||timer.elapsed()>=timeout)?Timeout:Negative;
                 }
             }
             const int remaining=timeout-int(timer.elapsed());
-            if(remaining<=0)break;
+            if(stopped||cancelled()||remaining<=0)break;
             m_serial.waitForReadyRead(qMin(60,remaining));
             m_receive.append(traceReadAll());
             if(!m_serial.isOpen() ||
                m_serial.error()==QSerialPort::ResourceError ||
-               m_serial.error()==QSerialPort::DeviceNotFoundError)break;
+               m_serial.error()==QSerialPort::DeviceNotFoundError)transportFailed=true;
         }
         return Timeout;
     }

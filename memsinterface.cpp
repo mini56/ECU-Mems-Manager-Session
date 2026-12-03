@@ -12,6 +12,7 @@
 #endif
 #include "memsinterface.h"
 #include "mems16na_live_trace.h"
+#include "mems_structured_sample_qt.h"
 #ifdef MEMS_NATIVE_KLINE_19
 #include "mems_raw_decode.h"
 #include "mems_independent_read.h"
@@ -475,10 +476,23 @@ void MEMSInterface::runServiceLoop()
           : (m_mems3 && m_mems3->readCycle(cancelled));
       if (!ok)
       {
+        QVariantMap terminal;
+        if(family==MemsEcuFamily::Mems2J&&m_mems2j)terminal=m_mems2j->values();
+        if(family==MemsEcuFamily::Mems3&&m_mems3)terminal=m_mems3->values();
+        bool newEvidence=false;
         {
           QMutexLocker locker(&m_dataMutex);
+          newEvidence=MemsStructuredSample::latestEvidenceReceived(terminal)>
+                      MemsStructuredSample::latestEvidenceReceived(m_mems2jValues);
           m_mems2jValues.clear();
           m_mems2jFaults.clear();
+        }
+        // A cancelled or failed cycle may already have received valid packets.
+        // Queue the historical receipt before closing, without publishing it as live.
+        if(newEvidence){
+          terminal.insert(QStringLiteral("_terminal_receipt"),true);
+          terminal.insert(QStringLiteral("_faults_current"),false);
+          emit terminalDiagnosticEvidence(terminal,family==MemsEcuFamily::Mems3?QStringLiteral("MEMS3"):QStringLiteral("MEMS2J"));
         }
         if (m_disconnectRequested.loadAcquire()==0 &&
             m_shutdownRequested.loadAcquire()==0)

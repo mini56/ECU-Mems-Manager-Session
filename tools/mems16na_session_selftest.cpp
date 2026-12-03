@@ -233,7 +233,8 @@ int main(int argc,char**argv){
         longB.push_back(0);
         transaction(longFrames,0x80,longA);transaction(longFrames,0x7D,longB);
         CHECK(!longFrames.rawPairValid());
-        CHECK(!longFrames.frame80().bytes&&!longFrames.frame7d().bytes);
+        CHECK(longFrames.frame80().size==80&&!longFrames.frame7d().bytes);
+        CHECK(!longFrames.ready()&&longFrames.hasReceivedFrame());
     }
     SessionEvidence anonymousAccess;
     transaction(anonymousAccess,0x80,a);transaction(anonymousAccess,0x7D,b);
@@ -253,6 +254,12 @@ int main(int argc,char**argv){
     CHECK(!anonymousAccess.frame80().bytes&&!anonymousAccess.frame7d().bytes);
     anonymousAccess.discardPair();
     CHECK(!anonymousAccess.frame80().bytes&&!anonymousAccess.frame7d().bytes);
+    CHECK(!anonymousAccess.observeRawPair(a.data()+1,a.size()-1,nullptr,0,123));
+    CHECK(anonymousAccess.hasReceivedFrame()&&anonymousAccess.frame80().size==28&&!anonymousAccess.frame7d().bytes);
+    CHECK(!anonymousAccess.rawPairValid()&&!anonymousAccess.ready()&&anonymousAccess.rawPairReceivedAt()==123);
+    CHECK(!anonymousAccess.observeRawPair(nullptr,0,b.data()+1,b.size()-1,124));
+    CHECK(!anonymousAccess.frame80().bytes&&anonymousAccess.frame7d().size==32&&!anonymousAccess.ready());
+    anonymousAccess.discardPair();
     transaction(s,0x80,a);transaction(s,0x7D,packet(0x7D,14));CHECK(s.ready()&&s.partialPair()&&!s.qualifiedPair());
     transaction(s,0x80,a);transaction(s,0x7D,packet(0x7D,33));CHECK(s.ready()&&s.qualifiedPair());
     auto broken=b; broken[1]=14;
