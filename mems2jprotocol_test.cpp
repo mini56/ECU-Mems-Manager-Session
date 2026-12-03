@@ -56,6 +56,42 @@ int main(int argc, char **argv)
         ok&=require(!decodeRam2JRead(miniRam.at(2),QByteArray::fromHex("7f2310"),&fields),"negative reply not a RAM measurement");
     }
 
+    // Timeout retains the one outstanding RAM address; 21 is still usable.
+    QVariantMap ramEvidence;
+    decodeMeasurement(0x0e,QByteArray::fromHex("610e616164646a6a6d6d7070303030303232"),&ramEvidence);
+    Ram2JTracker tracker;
+    const auto identity2J=MemsStructuredSample::ramIdentity2J(ramEvidence);
+    ok&=require(identity2J==QStringLiteral("ADJMP002"),"consistent ROM evidence for absolute RAM");
+    ok&=require(tracker.begin(identity2J,&ramEvidence)==QByteArray::fromHex("2300028010"),"first RAM request");
+    ok&=require(tracker.waiting()&&tracker.begin(identity2J,&ramEvidence).isEmpty(),"no second RAM request while first unresolved");
+    decodeMeasurement(0x09,QByteArray::fromHex("61090064"),&ramEvidence);
+    ok&=require(ramEvidence.value("rpm").toDouble()==100,"ordinary polling continues while RAM reply pending");
+    ok&=require(!tracker.accept(QByteArray::fromHex("7f2378"),identity2J,&ramEvidence)&&tracker.waiting(),"pending reply not terminal");
+    ok&=require(!tracker.accept(QByteArray::fromHex("6300"),identity2J,&ramEvidence)&&tracker.waiting(),"wrong length not attributed");
+    const auto ramReply=QByteArray::fromHex("6300001388000000000000000000000bb8");
+    ok&=require(tracker.accept(ramReply,identity2J,&ramEvidence)&&!tracker.waiting(),"late matching reply resolves original request");
+    ok&=require(qAbs(ramEvidence.value("injection_base1_ms").toDouble()-3.0)<1e-9&&
+        MemsStructuredSample::fieldAvailableForDisplay(ramEvidence,QStringLiteral("injection_base1_ms"),QDateTime::currentMSecsSinceEpoch()),
+        "real base duration and availability");
+    const auto evidenceRoundTrip=MemsStructuredSample::readReceivedEvidenceJson(MemsStructuredSample::receivedEvidenceJson(ramEvidence));
+    ok&=require(evidenceRoundTrip.value("_ram_packets").toMap().value("2300028010").toString()==QString::fromLatin1(ramReply.toHex().toUpper()),
+        "RAM payload survives JSON evidence");
+    const auto ramRows=MemsStructuredSample::received2JDisplayRows(ramEvidence,QDateTime::currentMSecsSinceEpoch());
+    bool baseRow=false,ramByte=false,unmatchedRow=false;
+    for(const auto &row:ramRows){if(row.address==QStringLiteral("63/028C")&&row.hex==QStringLiteral("3 ms"))baseRow=true;
+        if(row.address==QStringLiteral("63/0280 [00]"))ramByte=true;
+        if(row.address==QStringLiteral("23/0280")&&row.received==QStringLiteral("63 00")&&!row.current)unmatchedRow=true;}
+    ok&=require(baseRow&&ramByte&&unmatchedRow,"decoded RAM, original bytes and unmatched raw reply visible");
+    ok&=require(tracker.begin(identity2J,&ramEvidence)==QByteArray::fromHex("2300025808"),"next distinct RAM request");
+    ok&=require(tracker.accept(QByteArray::fromHex("7f2310"),identity2J,&ramEvidence)&&!tracker.waiting(),"negative reply permits next request");
+    ok&=require(!ramEvidence.contains("injection_async_ms"),"refusal does not invent a value");
+    decodeMeasurement(0x32,QByteArray("a2UNKNOWN1",10),&ramEvidence);
+    const auto conflicting=MemsStructuredSample::ramIdentity2J(ramEvidence);
+    tracker.synchronize(conflicting,&ramEvidence);
+    ok&=require(conflicting.isEmpty()&&tracker.begin(conflicting,&ramEvidence).isEmpty()&&
+        !MemsStructuredSample::fieldAvailableForDisplay(ramEvidence,QStringLiteral("injection_base1_ms"),QDateTime::currentMSecsSinceEpoch()),
+        "contradictory ROM evidence invalidates only absolute RAM projection");
+    ok&=require(ramEvidence.value("rpm").toDouble()==100,"ordinary data preserved");
     ok&=require(wakeHighMs(0)==25&&wakeHighMs(1)==75,"documented and archived fast wake timings");
     ok&=require(wakeDurationNs(25)==25000000&&wakeDurationNs(75)==75000000,"nanosecond wake conversion");
     // Deterministic clock: exact target, nonzero origin, already expired

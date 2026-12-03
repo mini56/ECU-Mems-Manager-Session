@@ -63,9 +63,12 @@ void initializeOverviewLive(MainWindow *window)
             if(family!=QStringLiteral("MEMS2J")&&family!=QStringLiteral("MEMS3"))return;
             const auto receivedFamily=family==QStringLiteral("MEMS3")?MemsEcuFamily::Mems3:MemsEcuFamily::Mems2J;
             if(!mems->isConnected()||mems->ecuFamily()!=receivedFamily)return;
-            const auto key=QStringLiteral("coil1_us");
-            const bool available=MemsStructuredSample::fieldAvailableForDisplay(values,key,QDateTime::currentMSecsSinceEpoch());
-            setDwell({available,available?values.value(key).toDouble()/1000.0:0.0},true);
+            const bool is2J=receivedFamily==MemsEcuFamily::Mems2J;
+            const auto key=is2J?QStringLiteral("coil1_ms"):QStringLiteral("coil1_us");
+            const auto now=QDateTime::currentMSecsSinceEpoch();
+            const bool available=MemsStructuredSample::fieldAvailableForDisplay(values,key,now)&&
+                (!is2J||MemsStructuredSample::coilWordWithoutDuration(values,key,now).isEmpty());
+            setDwell({available,available?values.value(key).toDouble()/(is2J?1.0:1000.0):0.0},!is2J);
         },Qt::QueuedConnection);
 
     // The worker already reads the extended identity at session start.

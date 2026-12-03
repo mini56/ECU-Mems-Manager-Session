@@ -45,7 +45,16 @@ inline List additional2JFields(){
     {"output_status_raw",0,"","61/15","État sorties (brut)"},
     {"diagnostic_status_raw",0,"","61/18","État diagnostic (brut)"},
     {"features_raw",0,"","61/20","Configuration ECU (brut)"},
-    {"service24_raw",0,"","61/24","61/24 (brut)"}
+    {"service24_raw",0,"","61/24","61/24 (brut)"},
+    {"injection_base1_ms",0,"ms","63","Injection de base 1"},
+    {"injection_base2_ms",0,"ms","63","Injection de base 2"},
+    {"injection_corrected1_ms",0,"ms","63","Injection corrigée 1"},
+    {"injection_corrected2_ms",0,"ms","63","Injection corrigée 2"},
+    {"injection_async_ms",0,"ms","63","Durée d'injection asynchrone"},
+    {"injection_transient_percent",0,"%","63","Correction transitoire globale"},
+    {"ignition_advance_deg",0,"°","63","Avance calculée à l'allumage"},
+    {"ignition_base_advance_deg",0,"°","63","Avance de base à l'allumage"},
+    {"injection_transient_state",0,"","63","État de correction transitoire"}
   };
   return List{rows,int(sizeof(rows)/sizeof(rows[0]))};
 }

@@ -1629,7 +1629,11 @@ void MainWindow::displayDiagnosticReceipt(MemsEcuFamily sampleFamily,
     m_ui->e_idle_error->setProperty("sessionGaugeTitle",I18n::text(29133));
     m_ui->e_idle_error->setProperty("sessionGaugeMin",-qMax(200.0,qAbs(rpmError)));
     m_ui->e_idle_error->setProperty("sessionGaugeMax",qMax(200.0,qAbs(rpmError)));
-    m_ui->e_ignition_advance->setProperty("session220Unavailable",true);
+    const auto advanceKey=QStringLiteral("ignition_advance_deg");
+    const bool advanceAvailable=sampleFamily==MemsEcuFamily::Mems2J&&available(advanceKey);
+    m_ui->e_ignition_advance->setProperty("session220Unavailable",!advanceAvailable);
+    m_ui->e_ignition_advance->setProperty("sessionCorrectionValue",advanceAvailable?values.value(advanceKey):QVariant());
+    if(advanceAvailable)m_ui->e_ignition_advance->setValue(values.value(advanceKey).toDouble());
     m_ui->e_lambda->setProperty("session220Unavailable",!available(QStringLiteral("lambda_mv")));
     m_ui->m_revCounter_exhaust->setProperty("session220Unavailable",!available(QStringLiteral("rpm")));
     m_ui->m_revCounter->setProperty("session220Unavailable",!available(QStringLiteral("rpm")));
@@ -1653,7 +1657,9 @@ void MainWindow::displayDiagnosticReceipt(MemsEcuFamily sampleFamily,
     m_ui->m_idle_position->setProperty("session219Unit",QStringLiteral(" "));
     m_ui->m_idle_position->setProperty("sessionGaugeMin",0.0);
     m_ui->m_idle_position->setProperty("sessionGaugeMax",qMax(200.0,idle));
-    m_ui->m_ignition_advance->setProperty("session220Unavailable",true);
+    m_ui->m_ignition_advance->setProperty("session220Unavailable",!advanceAvailable);
+    m_ui->m_ignition_advance->setProperty("sessionCorrectionValue",advanceAvailable?values.value(advanceKey):QVariant());
+    if(advanceAvailable)m_ui->m_ignition_advance->setValue(values.value(advanceKey).toDouble());
     // This existing overview gauge is labelled Dwell, not injection pulse.
     if(auto *dwell=findChild<QObject*>(QStringLiteral("m_injector_time"))){
       const bool valid=sampleFamily==MemsEcuFamily::Mems2J&&available(QStringLiteral("coil1_ms"))&&
@@ -1794,6 +1800,9 @@ void MainWindow::displayDiagnosticReceipt(MemsEcuFamily sampleFamily,
     // Recording consumes the worker's immutable receipt, not this live cache.
     return;
   }
+  // Do not carry the 2J calculated advance into an ordinary-family gauge.
+  m_ui->m_ignition_advance->setProperty("sessionCorrectionValue",QVariant());
+  m_ui->e_ignition_advance->setProperty("sessionCorrectionValue",QVariant());
   if(auto *dwell=findChild<QObject*>(QStringLiteral("m_injector_time"))){
     if(dwell->property("session2JDwell").toBool()){
       dwell->setProperty("session2JDwell",false);
@@ -2925,6 +2934,8 @@ void MainWindow::onDisconnect()
   }
   m_ui->m_idle_position->setValue(0);
   m_ui->m_throttle_pos->setValue(0); 
+  m_ui->m_ignition_advance->setProperty("sessionCorrectionValue",QVariant());
+  m_ui->e_ignition_advance->setProperty("sessionCorrectionValue",QVariant());
   m_ui->m_ignition_advance->setValue(0);
   m_ui->e_ignition_advance->setValue(0);
   m_ui->e_short_term_fuel_trim->setValue(0);

@@ -82,7 +82,10 @@ inline qint64 latestPacketReceived(const QVariantMap &values){
 }
 // Communication evidence is distinct from a qualified measurement receipt.
 inline qint64 latestEvidenceReceived(const QVariantMap &values){
-    return qMax(latestReceived(values),latestPacketReceived(values));
+    qint64 latest=qMax(latestReceived(values),latestPacketReceived(values));
+    const auto ram=values.value(QStringLiteral("_ram_packets_at")).toMap();
+    for(auto it=ram.cbegin();it!=ram.cend();++it)latest=qMax(latest,it.value().toLongLong());
+    return latest;
 }
 // A confirmed clear acknowledgement is journal evidence, not a sensor sample.
 inline qint64 clearAcknowledgedAt(const QVariantMap &values){
@@ -147,7 +150,7 @@ inline QByteArray diagnosticPayload(const QVariant &stored){
 }
 // Identification is evidence from the ECU, not a condition for acquisition.
 // 0E holds duplicated ROM bytes, 32 and 33 hold the same eight ROM characters.
-inline QString firmwareName2J(const QVariantMap &values){
+inline QStringList firmwareCandidates2J(const QVariantMap &values){
     const auto packets=values.value(QStringLiteral("_measurement_packets")).toMap();
     QStringList candidates;
     const auto add=[&](const QByteArray &id){
@@ -166,9 +169,21 @@ inline QString firmwareName2J(const QVariantMap &values){
     if(p32.size()>=10&&quint8(p32.at(0))==0x61&&quint8(p32.at(1))==0x32)add(p32.mid(2,8));
     const auto p33=diagnosticPayload(packets.value(QStringLiteral("33")));
     if(p33.size()>=18&&quint8(p33.at(0))==0x61&&quint8(p33.at(1))==0x33)add(p33.mid(10,8));
+    return candidates;
+}
+inline QString firmwareName2J(const QVariantMap &values){
+    const auto candidates=firmwareCandidates2J(values);
     if(candidates.isEmpty())return {};
     for(const auto &candidate:candidates)if(candidates.count(candidate)>=2)return candidate;
     return candidates.size()==1?candidates.first():QString();
+}
+// Absolute addresses need consistent ROM evidence, independently of the
+// ordinary diagnostic display's identity policy.
+inline QString ramIdentity2J(const QVariantMap &values){
+    const auto candidates=firmwareCandidates2J(values);
+    if(candidates.isEmpty())return {};
+    for(const auto &candidate:candidates)if(candidate!=candidates.first())return {};
+    return candidates.first();
 }
 inline QList<Received2JRow> received2JRows(const QVariantMap &values,qint64 now){
     QList<Received2JRow> rows;
@@ -202,10 +217,59 @@ inline QList<Received2JRow> received2JRows(const QVariantMap &values,qint64 now)
                 QString::number(byte),interpreted,at,current,false});
         }
     }
+    // RAM responses are address-free on the wire. The address here is the
+    // retained outstanding request, not a byte fabricated in the reply.
+    const auto ram=values.value(QStringLiteral("_ram_packets")).toMap();
+    const auto ramTimes=values.value(QStringLiteral("_ram_packets_at")).toMap();
+    const auto ramSeq=values.value(QStringLiteral("_ram_packets_sequence")).toMap();
+    const auto ramIds=values.value(QStringLiteral("_ram_packets_identity")).toMap();
+    const auto refusalSeq=values.value(QStringLiteral("_read_refusals_sequence")).toMap();
+    const auto ramAddress=values.value(QStringLiteral("_ram_field_addresses")).toMap();
+    const auto fieldStatus=values.value(QStringLiteral("_measurement_available")).toMap();
+    const auto identity=ramIdentity2J(values);
+    for(auto it=ram.cbegin();it!=ram.cend();++it){
+        const auto request=diagnosticPayload(it.key());
+        const auto p=diagnosticPayload(it.value());
+        if(request.size()!=5||quint8(request.at(0))!=0x23||
+           p.size()!=int(quint8(request.at(4)))+1||quint8(p.at(0))!=0x63)continue;
+        const auto at=ramTimes.value(it.key()).toLongLong();
+        const unsigned address=(unsigned(quint8(request.at(2)))<<8)|quint8(request.at(3));
+        bool accepted=false;
+        for(auto f=ramAddress.cbegin();f!=ramAddress.cend();++f)
+            if(f.value().toUInt()>=address&&f.value().toUInt()<address+unsigned(p.size()-1)&&
+               fieldStatus.value(f.key()).toBool()&&fieldReceiptSequence(values,f.key())==ramSeq.value(it.key()).toULongLong())accepted=true;
+        const bool current=accepted&&at>0&&!identity.isEmpty()&&identity==ramIds.value(it.key()).toString()&&
+            ramSeq.value(it.key()).toULongLong()>refusalSeq.value(it.key()).toULongLong()&&
+            !values.value(QStringLiteral("_terminal_receipt")).toBool();
+        for(int i=1;i<p.size();++i){
+            const unsigned v=quint8(p.at(i));
+            rows.append(Received2JRow{QStringLiteral("63/%1 [%2]").arg(address,4,16,QLatin1Char('0')).arg(i-1,2,10,QLatin1Char('0')).toUpper(),
+                QString::number(v),QStringLiteral("0x")+QStringLiteral("%1").arg(v,2,16,QLatin1Char('0')).toUpper(),at,current,false});
+        }
+    }
+    const auto unmatched=values.value(QStringLiteral("_ram_unmatched")).toMap();
+    const auto unmatchedAt=values.value(QStringLiteral("_ram_unmatched_at")).toMap();
+    for(auto it=unmatched.cbegin();it!=unmatched.cend();++it){
+        const auto request=it.key();
+        const auto p=diagnosticPayload(it.value());
+        if(request.size()!=10||!request.startsWith(QStringLiteral("2300"))||p.isEmpty()||quint8(p.at(0))!=0x63)continue;
+        // Only request context is known for an unexpected-length response.
+        // Never show those bytes as decoded RAM or as a current measure.
+        rows.append(Received2JRow{QStringLiteral("23/")+request.mid(4,4),
+            QString::fromLatin1(p.toHex(' ').toUpper()),QString(),unmatchedAt.value(request).toLongLong(),false,false});
+    }
     const auto refusals=values.value(QStringLiteral("_read_refusals")).toMap();
     const auto refusalTimes=values.value(QStringLiteral("_read_refusals_at")).toMap();
     for(auto it=refusals.cbegin();it!=refusals.cend();++it){
         const QString request=it.key().toUpper();
+        if(request.size()==10&&request.startsWith(QStringLiteral("2300"))){
+            const auto p=diagnosticPayload(it.value());
+            if(p.size()<3||quint8(p.at(0))!=0x7f||quint8(p.at(1))!=0x23)continue;
+            rows.append(Received2JRow{QStringLiteral("23/")+request.mid(4,4),
+                QString::fromLatin1(p.toHex(' ').toUpper()),QString(),refusalTimes.value(it.key()).toLongLong(),
+                refusalSeq.value(it.key()).toULongLong()>ramSeq.value(it.key()).toULongLong(),true});
+            continue;
+        }
         if(request.size()!=4||!request.startsWith(QStringLiteral("21")))continue;
         const QByteArray p=diagnosticPayload(it.value());
         if(p.size()<3||quint8(p.at(0))!=0x7f||quint8(p.at(1))!=0x21)continue;
@@ -227,7 +291,10 @@ inline QList<Received2JRow> received2JDisplayRows(const QVariantMap &values,qint
         const auto &f=fields.rows[i];
         const QString key=QString::fromLatin1(f.key);
         if(!values.contains(key)||!raw.contains(key)||receivedAt(values,key)<=0)continue;
-        const QString address=sources.contains(key)?QStringLiteral("61/%1").arg(sources.value(key).toUInt(),2,16,QLatin1Char('0')).toUpper():QString::fromLatin1(f.packet);
+        const auto ramAddresses=values.value(QStringLiteral("_ram_field_addresses")).toMap();
+        const QString address=ramAddresses.contains(key)?
+            QStringLiteral("63/%1").arg(ramAddresses.value(key).toUInt(),4,16,QLatin1Char('0')).toUpper():
+            sources.contains(key)?QStringLiteral("61/%1").arg(sources.value(key).toUInt(),2,16,QLatin1Char('0')).toUpper():QString::fromLatin1(f.packet);
         const QString unit=QString::fromUtf8(f.unit);
         const QString interpreted=key.endsWith(QStringLiteral("_raw"))?
             QStringLiteral("0x")+QString::number(raw.value(key).toUInt(),16).toUpper():
@@ -289,7 +356,8 @@ inline bool hasNewEvidence(const QVariantMap &current,const QVariantMap &previou
     // data; metadata-only status changes do not create an invented receipt.
     for(const auto &pair:{qMakePair(QStringLiteral("_received_at"),QString()),
                           qMakePair(QStringLiteral("_measurement_packets_at"),QStringLiteral("_measurement_packets")),
-                          qMakePair(QStringLiteral("_read_refusals_at"),QStringLiteral("_read_refusals"))}){
+                          qMakePair(QStringLiteral("_read_refusals_at"),QStringLiteral("_read_refusals")),
+                          qMakePair(QStringLiteral("_ram_packets_at"),QStringLiteral("_ram_packets"))}){
         const auto times=current.value(pair.first).toMap(),oldTimes=previous.value(pair.first).toMap();
         const auto data=pair.second.isEmpty()?current:current.value(pair.second).toMap();
         const auto oldData=pair.second.isEmpty()?previous:previous.value(pair.second).toMap();

@@ -15,6 +15,7 @@
 #include <QVariantMap>
 #include <QtGlobal>
 #include <functional>
+#include "mems_structured_sample_qt.h"
 
 namespace Mems2JProtocol {
 
@@ -411,6 +412,109 @@ inline void retainMeasurementPacket(QVariantMap *out,quint8 id,const QByteArray 
     sequences.insert(key,out->value(QStringLiteral("_receipt_sequence")));
     out->insert(QStringLiteral("_measurement_packets_sequence"),sequences);
 }
+// Service 23 does not echo the address. Keep exactly one outstanding
+// request across polling cycles, including after a timeout. A late reply
+// can resolve that request during an ordinary 21 exchange. Never assign
+// it to a new address. Diagnostic 21 remains independent.
+inline void invalidateRam2JFields(QVariantMap *values){
+    auto available=values->value(QStringLiteral("_measurement_available")).toMap();
+    const auto addresses=values->value(QStringLiteral("_ram_field_addresses")).toMap();
+    for(auto it=addresses.cbegin();it!=addresses.cend();++it)available.insert(it.key(),false);
+    values->insert(QStringLiteral("_measurement_available"),available);
+}
+class Ram2JTracker {
+public:
+    bool waiting() const{return m_waiting;}
+    int nextPosition() const{return m_next;}
+    void reset(){m_waiting=false;m_next=0;m_identity.clear();m_requestedIdentity.clear();m_read=Ram2JRead{};}
+    void synchronize(const QString &identity,QVariantMap *values){
+        if(identity==m_identity)return;
+        invalidateRam2JFields(values);
+        m_identity=identity;
+        m_next=0;
+    }
+    QByteArray begin(const QString &identity,QVariantMap *values){
+        if(!values)return {};
+        synchronize(identity,values);
+        if(m_waiting)return {};
+        const auto plan=documentedRam2JReads(identity);
+        if(plan.isEmpty())return {};
+        m_read=plan.at(m_next%plan.size());
+        const auto request=ram2JReadPayload(m_read);
+        if(request.isEmpty())return {};
+        m_requestedIdentity=identity;
+        m_waiting=true;
+        m_next=(m_next+1)%plan.size();
+        auto available=values->value(QStringLiteral("_measurement_available")).toMap();
+        for(const auto &field:m_read.fields)available.insert(field.key,false);
+        values->insert(QStringLiteral("_measurement_available"),available);
+        return request;
+    }
+    // Returns true only for the terminal reply to the outstanding request.
+    bool accept(const QByteArray &reply,const QString &identity,QVariantMap *values){
+        if(!m_waiting||!values||reply.isEmpty())return false;
+        const auto request=ram2JReadPayload(m_read);
+        const auto key=QString::fromLatin1(request.toHex().toUpper());
+        const bool negative=reply.size()>=3&&byte(reply,0)==0x7f&&byte(reply,1)==0x23;
+        if(negative&&byte(reply,2)==0x78)return false;
+        QVariantMap decoded;
+        if(!negative&&!decodeRam2JRead(m_read,reply,&decoded)){
+            if(byte(reply,0)==0x63){
+                auto unmatched=values->value(QStringLiteral("_ram_unmatched")).toMap();
+                unmatched.insert(key,QString::fromLatin1(reply.toHex().toUpper()));
+                values->insert(QStringLiteral("_ram_unmatched"),unmatched);
+                auto times=values->value(QStringLiteral("_ram_unmatched_at")).toMap();
+                times.insert(key,QDateTime::currentMSecsSinceEpoch());
+                values->insert(QStringLiteral("_ram_unmatched_at"),times);
+                noteReceivedAt(values,QStringLiteral("_ram_unmatched"));
+                notePacketReceipt(values);
+            }
+            return false;
+        }
+        m_waiting=false;
+        if(negative){retainReadRefusal(values,request,reply);return true;}
+        auto packets=values->value(QStringLiteral("_ram_packets")).toMap();
+        auto times=values->value(QStringLiteral("_ram_packets_at")).toMap();
+        auto sequences=values->value(QStringLiteral("_ram_packets_sequence")).toMap();
+        auto identities=values->value(QStringLiteral("_ram_packets_identity")).toMap();
+        packets.insert(key,QString::fromLatin1(reply.toHex().toUpper()));
+        times.insert(key,QDateTime::currentMSecsSinceEpoch());
+        identities.insert(key,m_requestedIdentity);
+        notePacketReceipt(values);
+        sequences.insert(key,values->value(QStringLiteral("_receipt_sequence")));
+        values->insert(QStringLiteral("_ram_packets"),packets);
+        values->insert(QStringLiteral("_ram_packets_at"),times);
+        values->insert(QStringLiteral("_ram_packets_sequence"),sequences);
+        values->insert(QStringLiteral("_ram_packets_identity"),identities);
+        // Retain a late reply even if the ROM evidence changed, but never
+        // project old absolute addresses into a contradictory identity.
+        if(identity.isEmpty()||identity!=m_requestedIdentity)return true;
+        auto raw=values->value(QStringLiteral("_received")).toMap();
+        const auto received=decoded.value(QStringLiteral("_received")).toMap();
+        auto available=values->value(QStringLiteral("_measurement_available")).toMap();
+        auto fieldSequence=values->value(QStringLiteral("_measurement_field_sequence")).toMap();
+        auto addresses=values->value(QStringLiteral("_ram_field_addresses")).toMap();
+        for(const auto &field:m_read.fields){
+            values->insert(field.key,decoded.value(field.key));
+            raw.insert(field.key,received.value(field.key));
+            addresses.insert(field.key,field.address);
+            available.insert(field.key,true);
+            fieldSequence.insert(field.key,values->value(QStringLiteral("_receipt_sequence")));
+            noteReceivedAt(values,field.key);
+        }
+        values->insert(QStringLiteral("_received"),raw);
+        values->insert(QStringLiteral("_measurement_available"),available);
+        values->insert(QStringLiteral("_measurement_field_sequence"),fieldSequence);
+        values->insert(QStringLiteral("_ram_field_addresses"),addresses);
+        return true;
+    }
+private:
+    bool m_waiting=false;
+    int m_next=0;
+    QString m_identity,m_requestedIdentity;
+    Ram2JRead m_read{};
+};
+
 // XF3 projection: report 35_MEMS2J_PROJECTION_TRAMES_XF3_20261203.md.
 inline bool decodeMeasurement(quint8 id, const QByteArray &p, QVariantMap *out)
 {
@@ -717,6 +821,7 @@ public:
     bool readCycle(const std::function<bool()> &cancelled)
     {
         if (!isOpen() || cancelled()) return false;
+        const auto before=m_values.value(QStringLiteral("_receipt_sequence")).toULongLong();
         const auto ids=pollPlan(m_primaryPosition,m_extraPosition);
         PollCoverage coverage;
         for(int index=0;index<ids.size()&&coverage.shouldRequest(index,scheduledPollCount());++index)
@@ -754,7 +859,24 @@ public:
             }
             if(status==Status::StoppedPositive||cancelled()||!transportUsable())return false;
         }
-        return coverage.responded&&!cancelled()&&transportUsable();
+        // At most one supplementary RAM request per ordinary cycle. The
+        // ordinary schedule, its refusals and connection proof are unchanged.
+        const auto identity=MemsStructuredSample::ramIdentity2J(m_values);
+        m_ram.synchronize(identity,&m_values);
+        if(!cancelled()&&transportUsable()){
+            const auto request=m_ram.begin(identity,&m_values);
+            if(!request.isEmpty()){
+                QByteArray reply;
+                const auto status=exchange(request,QByteArray::fromHex("63"),400,cancelled,&reply);
+                if(status==Status::Timeout){
+                    // An unanswered address-free request cannot safely be
+                    // replaced by another; continue 21 and resolve a late 63.
+                    invalidateRam2JFields(&m_values);
+                }
+            }
+        }
+        return (coverage.responded||m_values.value(QStringLiteral("_receipt_sequence")).toULongLong()>before)
+            &&!cancelled()&&transportUsable();
     }
 
     // RoverMEMS 2J routine 31 CB + 15 zero bytes; acknowledgement 71 CB.
@@ -787,7 +909,7 @@ public:
         if (m_serial.isOpen()) m_serial.close();
         m_receive.clear(); m_lastSent.clear();
         m_values.clear(); m_faults.clear();
-        m_primaryPosition=0; m_extraPosition=0;
+        m_primaryPosition=0; m_extraPosition=0; m_ram.reset();
     }
 
 private:
@@ -853,6 +975,16 @@ private:
                 { m_receive.remove(0,1); continue; }
                 m_receive.remove(0,n+2);
                 if (candidate==m_lastSent) continue;
+                const bool ramReply=byte(payload,0)==0x63||
+                    (payload.size()>=3&&byte(payload,0)==0x7f&&byte(payload,1)==0x23);
+                if(ramReply){
+                    if(m_ram.accept(payload,MemsStructuredSample::ramIdentity2J(m_values),&m_values)&&service==0x23){
+                        if(reply)*reply=payload;
+                        return validatedReplyStatus(byte(payload,0)==0x63,cancelled(),transportFailed||!transportUsable());
+                    }
+                    // A late RAM result is not the answer to an ordinary poll.
+                    continue;
+                }
                 if (payload.startsWith(positive))
                 { if(reply)*reply=payload; return validatedReplyStatus(true,cancelled(),transportFailed||!transportUsable()); }
                 if (payload.size()>=3 && byte(payload,0)==0x7F &&
@@ -880,6 +1012,7 @@ private:
     QVariantMap m_values;
     QStringList m_faults;
     int m_primaryPosition=0, m_extraPosition=0;
+    Ram2JTracker m_ram;
     bool m_ready=false;
 };
 }

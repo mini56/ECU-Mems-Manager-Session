@@ -98,15 +98,26 @@
         refreshRaw();
     }
 
-    // 2J has no legacy ROSCO RAM mode here: reuse the already received
-    // calculated final pulse, without creating base/transient/counter values.
+    // 2J uses its own received base and final durations. Do not equate
+    // asynchronous injection or a percentage to the ROSCO transient duration
+    // or the 0..40 counter.
     void appendStructured2J(const QVariantMap &values)
     {
         const qint64 now=QDateTime::currentMSecsSinceEpoch();
         double finalMs=0;
         const bool available=MemsStructuredSample::calculatedInjection2J(values,1,now,&finalMs);
         m_rawSampleReceived=false;m_transientRawReceived=false;m_stateReceived=false;
-        for(auto *card:{m_base,m_transient,m_counter}){card->setAvailable(false);card->setValue(0);}
+        for(auto *card:{m_transient,m_counter}){card->setAvailable(false);card->setValue(0);}
+        const auto baseKey=QStringLiteral("injection_base1_ms");
+        const auto raw=values.value(QStringLiteral("_received")).toMap();
+        bool baseOk=false;
+        const double base=values.value(baseKey).toDouble(&baseOk);
+        const bool baseReceived=MemsStructuredSample::fieldAvailableForDisplay(values,baseKey,now)&&
+            !values.value(QStringLiteral("_terminal_receipt")).toBool();
+        const bool baseAvailable=baseReceived&&baseOk&&qIsFinite(base)&&base>=0;
+        m_base->setAvailable(baseAvailable);m_base->setValue(baseAvailable?base:0.0);
+        m_rawSampleReceived=baseReceived&&raw.contains(baseKey);
+        m_baseRawValue=m_rawSampleReceived?raw.value(baseKey).toUInt():0;
         m_final->setAvailable(available);m_final->setValue(available?finalMs:0.0);
         // The first internal slot drives the existing single-value gauge.
         // Every other actual slot remains distinct in the data/analysis views.
@@ -161,7 +172,7 @@ private:
     unsigned m_counterMaximum=40u;
     qulonglong m_lastStructuredInjectionSequence=0;
     bool m_rawSampleReceived=false,m_transientRawReceived=false,m_stateReceived=false;
-    QElapsedTimer m_clock;QVector<double> m_time,m_finalHistory;QString m_firmwareId,m_modeText;quint16 m_baseAddr=0,m_transientAddr=0,m_counterAddr=0,m_baseRawValue=0,m_transientRawValue=0;quint16 m_counterValue=0;double m_finalValue=0,m_baseValue=0,m_transientValue=0;
+    QElapsedTimer m_clock;QVector<double> m_time,m_finalHistory;QString m_firmwareId,m_modeText;quint16 m_baseAddr=0,m_transientAddr=0,m_counterAddr=0;quint32 m_baseRawValue=0;quint16 m_transientRawValue=0;quint16 m_counterValue=0;double m_finalValue=0,m_baseValue=0,m_transientValue=0;
 };
 
 static bool responseMode(const QByteArray &response,quint8 *mode)
