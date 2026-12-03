@@ -179,7 +179,9 @@ bool mems_manager_mems19_rom_checksum(const uint8_t* image,size_t length,uint16_
 {
     mems_mems19_checksum_report r={0};
     uint16_t crc=qualified_seed;
-    if(!image||!out||(length!=0x7FFEu&&length!=0x8000u))return false;
+    /* The complete CRC input is independent of the two-byte comparison
+     * word. A single observed byte of that word must not prevent calculation. */
+    if(!image||!out||length<0x7FFEu||length>0x8000u)return false;
     for(size_t i=0;i<0x7FFEu;++i){
         crc^=image[i];
         for(unsigned j=0;j<8u;++j)

@@ -119,7 +119,15 @@ int main(void)
         CHECK(mems_manager_mems19_rom_checksum(image,sizeof(image),0x4654u,&q)&&!q.matches);
         q.calculated=0x1234u;
         CHECK(!mems_manager_mems19_rom_checksum(image,0x7FFDu,0,&q)&&q.calculated==0x1234u);
-        CHECK(!mems_manager_mems19_rom_checksum(image,0x7FFFu,0,&q)&&q.calculated==0x1234u);
+        {
+            mems_mems19_checksum_report complete,partial;
+            CHECK(mems_manager_mems19_rom_checksum(image,sizeof(image),0x4654u,&complete));
+            for(unsigned byte=0;byte<256u;++byte){
+                image[0x7FFEu]=(uint8_t)byte;
+                CHECK(mems_manager_mems19_rom_checksum(image,0x7FFFu,0x4654u,&partial)&&
+                    partial.calculated==complete.calculated&&!partial.stored_present&&!partial.matches&&!partial.stored);
+            }
+        }
         CHECK(!mems_manager_mems19_rom_checksum(image,0x8001u,0,&q)&&q.calculated==0x1234u);
         CHECK(!mems_manager_mems19_rom_checksum(NULL,0x8000u,0,&q)&&q.calculated==0x1234u);
         CHECK(!mems_manager_mems19_rom_checksum(image,0x8000u,0,NULL));

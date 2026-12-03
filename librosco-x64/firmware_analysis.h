@@ -74,8 +74,9 @@ ROSCO_API bool mems_manager_mems3_region_checksum(uint8_t region,const uint8_t* 
  * interval: image at 0x2000, CRC over 0x2000..0x9FFD inclusive.
  * Reflected polynomial A001, seed varies by firmware family; no inference
  * from a filename or restriction to a reference list. Caller must establish
- * seed and layout. 32766 bytes = calculation only, no stored checksum;
- * 32768 bytes = comparison against little-endian word at 0x9FFE.
+ * seed and layout. 32766 or 32767 bytes = calculation only, no complete
+ * stored checksum; 32768 bytes = comparison against little-endian word
+ * at 0x9FFE. Larger address windows use the covered-region interface.
  * True means calculated, not verified; matches requires stored_present.
  * No writes or padding. Output unchanged on invalid arguments. */
 typedef struct mems_mems19_checksum_report {

@@ -46,8 +46,14 @@ static bool last_word(view v,view* name,view* location)
 }
 static bool hex_token(view v)
 {
-    if(!v.n||v.n>8)return false;
-    for(size_t i=0;i<v.n;++i){uint8_t c=upper(v.p[i]);if(!((c>='0'&&c<='9')||(c>='A'&&c<='F')))return false;}return true;
+    if(!v.n)return false;
+    /* Leading zeroes do not enlarge the representable address. Preserve
+     * the original text; the 32-bit significant-digit bound remains. */
+    size_t i=0;
+    while(i<v.n&&v.p[i]=='0')++i;
+    if(v.n-i>8u)return false;
+    for(;i<v.n;++i){uint8_t c=upper(v.p[i]);if(!((c>='0'&&c<='9')||(c>='A'&&c<='F')))return false;}
+    return true;
 }
 static bool flag_group(view v){return prefix(v,"flagbyte")||prefix(v,"flag_byte");}
 static bool valid_format(uint32_t f){return f==MEMS_FW_XF1||f==MEMS_FW_XF3;}

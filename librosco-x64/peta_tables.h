@@ -21,6 +21,8 @@ typedef struct mems_peta_record {
  * recover section/group context. Preamble lines before the explicit
  * format marker are ignored and never interpreted as records.
  * NULL/% flag rows advance slot; blank lines are ignored.
+ * XF3 flag group addresses may contain leading zeroes; the original
+ * spelling is retained and at most eight significant hex digits qualify.
  * Returns false at end or invalid input, leaving output unchanged.
  * format must be MEMS_FW_XF1 or MEMS_FW_XF3. */
 ROSCO_API bool mems_manager_peta_next_record(const uint8_t* data,size_t length,

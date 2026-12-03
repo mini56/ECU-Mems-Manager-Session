@@ -134,6 +134,26 @@ int main(void)
         CHECK(NEXT(invalid,MEMS_FW_XF1,0,&row));
         CHECK(!mems_manager_peta_scalar_fields((const uint8_t*)invalid,sizeof(invalid)-1,MEMS_FW_XF1,&row,&s));
     }
+    {
+        char doc[2048],address[512];
+        memset(address,'0',sizeof(address)-1u);address[sizeof(address)-1u]=0;
+        memcpy(address+sizeof(address)-9u,"aBcD0123",8u);
+        const int n=snprintf(doc,sizeof(doc),";* PETA3 TRANSFER FILE HEADER\n;* FLAG INDEX\nlong_group,%s\nflag_a,off,on\nnormal,1234\nflag_b,off,on\n",address);
+        CHECK(n>0&&(size_t)n<sizeof(doc));
+        mems_peta_record_view v;
+        CHECK(FIND(doc,MEMS_FW_XF3,0,MEMS_PETA_FLAG_GROUP,"long_group",&row));
+        CHECK(mems_manager_peta_find_symbol_view((const uint8_t*)doc,(size_t)n,MEMS_FW_XF3,0,MEMS_PETA_FLAG_GROUP,"long_group",10,&v));
+        mems_peta_span range={v.offset,v.length},token;size_t cursor=0;
+        CHECK(mems_manager_peta_next_token((const uint8_t*)doc,(size_t)n,range,&cursor,',',false,&token)&&token.length==10);
+        CHECK(mems_manager_peta_next_token((const uint8_t*)doc,(size_t)n,range,&cursor,',',false,&token)&&token.length==sizeof(address)-1u&&!memcmp(doc+token.offset,address,token.length));
+        CHECK(FIND(doc,MEMS_FW_XF3,0,MEMS_PETA_FLAG,"flag_a",&row)&&row.slot==0&&!strcmp(row.group,"long_group"));
+        CHECK(FIND(doc,MEMS_FW_XF3,0,MEMS_PETA_FLAG,"flag_b",&row)&&row.slot==0&&!strcmp(row.group,"normal"));
+        const char invalid[]=";* PETA3 TRANSFER FILE HEADER\n;* FLAG INDEX\noverflow,000100000000\nmalformed,00000G\nvalid,0000000000\nactual,off,on\n";
+        CHECK(!FIND(invalid,MEMS_FW_XF3,0,MEMS_PETA_FLAG_GROUP,"overflow",&row));
+        CHECK(!FIND(invalid,MEMS_FW_XF3,0,MEMS_PETA_FLAG_GROUP,"malformed",&row));
+        CHECK(FIND(invalid,MEMS_FW_XF3,0,MEMS_PETA_FLAG_GROUP,"valid",&row));
+        CHECK(FIND(invalid,MEMS_FW_XF3,0,MEMS_PETA_FLAG,"actual",&row)&&row.slot==0&&!strcmp(row.group,"valid"));
+    }
     printf("PETA_TABLES %u/%u\n",checks-failures,checks);
     return failures?1:0;
 }
