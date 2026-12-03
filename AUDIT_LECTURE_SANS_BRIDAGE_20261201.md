@@ -300,3 +300,8 @@ Compilation EXE x64 explicitement autorisee, integrant les corrections d'afficha
 ### 03/12/2026 — correction compilation SESSION 338
 
 Run 47137825542, job 144364701211 : C2872/C2440/C2737 dans mems2jprotocol_test.cpp:213,222,223. Ambiguite entre byte Windows/C++ et Mems2JProtocol::byte. Qualification explicite des trois appels, assertions identiques. Job receipt-check reussi. Aucun changement fonctionnel. Pas de nouveau run sans accord.
+
+
+### 03/12/2026 — SESSION 339
+
+Nouvelle compilation EXE x64 explicitement autorisee apres correction de l'ambiguite byte dans le test 2J (5d3ab338fcfb3a824ab89c7430532b8377907cdf). Workflow 338 repris avec numero 339. Aucun changement de code fonctionnel, DLL source, Setup ou publication. Validation compilee et materielle a confirmer.
