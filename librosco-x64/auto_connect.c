@@ -349,7 +349,14 @@ static bool finish_operation(mems_manager_auto_session *s,bool ok,bool native,UL
         ok?MEMS_MANAGER_TRANSPORT_OK:native?MEMS_MANAGER_TRANSPORT_NATIVE_FAILURE:
         MEMS_MANAGER_TRANSPORT_LEGACY_FAILURE);
     s->last.has_timing=1;s->last.duration_ms=elapsed>UINT32_MAX?UINT32_MAX:(uint32_t)elapsed;
-    if(native){
+    mems_manager_exchange_timing current;
+    if(native&&native_exchange_timing(s,&current)&&current.sequence!=s->native_before){
+        s->exchange_timing=current;s->has_exchange_timing=true;
+    }
+    /* The native last-transaction getter also exposes historical state.
+     * Do not attribute it to a generic call which did not start a new
+     * exchange. The generic failure/duration remain independently valid. */
+    if(native&&s->has_exchange_timing){
         uint8_t neg=0;bool got=false;
         if(s->j2){
             mems_manager_mems2j_result r;
@@ -362,10 +369,6 @@ static bool finish_operation(mems_manager_auto_session *s,bool ok,bool native,UL
         }
         s->last.has_native_status=(uint8_t)got;
         s->last.negative_response_code=got?neg:0;
-    }
-    mems_manager_exchange_timing current;
-    if(native_exchange_timing(s,&current)&&current.sequence!=s->native_before){
-        s->exchange_timing=current;s->has_exchange_timing=true;
     }
     s->capture_wire=false;s->has_wire=true;
     s->wire.host_duration_ms=s->last.duration_ms;

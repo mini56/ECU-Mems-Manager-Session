@@ -596,7 +596,11 @@ int main(void){
             CHECK(!(legacy?mems_manager_auto_read_legacy_frame(s,service,raw,sizeof(raw),&n):
                 mems_manager_auto_read_measurement(s,id,raw,sizeof(raw),&n,NULL))&&n==999);
             CHECK(mems_manager_auto_get_last_raw_reply(s,&actual)&&!memcmp(&saved,&actual,sizeof(saved)));
-            CHECK(mems_manager_auto_get_read_observation(s,service,id,&after)&&after.negative==before.negative&&after.other==before.other+1u);
+            CHECK(mems_manager_auto_get_read_observation(s,service,id,&after)&&after.negative==before.negative&&after.other==before.other+1u&&
+                !after.has_native_status&&!after.negative_code&&!after.last_native_status);
+            mems_manager_transport_error no_exchange;
+            CHECK(mems_manager_get_transport_error(s,&no_exchange)&&!no_exchange.has_native_status&&
+                !no_exchange.negative_response_code&&!no_exchange.native_status&&no_exchange.has_timing);
             raw_no_tx=false;native_no_tx=false;
             if(!legacy){
                 native_zero_byte_exchange=true;fail_read=false;

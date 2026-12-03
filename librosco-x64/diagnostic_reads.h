@@ -12,6 +12,10 @@ extern "C" {
  * bound reception. Staging grows with received bytes, not the caller's
  * maximum capacity. Oversize or staging allocation failure is drained
  * within that window; no partial buffer is published as success.
+ * After reception starts, a gap before the minimum reply (command
+ * plus one data byte, and any local echo) does not end the exchange.
+ * The original 750 ms overall limit and 350 ms idle delimiter for
+ * complete minimum replies remain in force.
  * Direct F0 preserves any coherent returned mode byte; this is not mode
  * qualification. F0 is queried under the same lock before D1/D2; only
  * established normal mode permits D1/D2.

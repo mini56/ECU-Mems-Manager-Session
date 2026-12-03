@@ -36,7 +36,10 @@ static mems_diagnostic_result exchange_read(mems_info* info,uint8_t command,bool
         ULONGLONG now=GetTickCount64();
         if(stopped(cancel,user))return MEMS_DIAG_CANCELLED;
         if(now-start>=750u)return MEMS_DIAG_TIMEOUT;
-        if(now-last>=350u)break;
+        /* A command echo alone is not a complete response. Once reception
+         * has started, allow the minimum reply to arrive within the
+         * original absolute deadline, even across a long idle gap. */
+        if((!n||n>=offset+2u)&&now-last>=350u)break;
         transferred=0;
         const BOOL read_ok=ReadFile(info->sd,&byte,1,&transferred,NULL);
         now=GetTickCount64();
@@ -69,7 +72,7 @@ static mems_diagnostic_result exchange_read(mems_info* info,uint8_t command,bool
             }
             if(n==SIZE_MAX)return MEMS_DIAG_BUFFER_TOO_SMALL;
             ++n;last=now;
-        }else if(now-last>=350u)break;
+        }else if((!n||n>=offset+2u)&&now-last>=350u)break;
         else Sleep(1);
     }
     if(n==0)return MEMS_DIAG_TIMEOUT;

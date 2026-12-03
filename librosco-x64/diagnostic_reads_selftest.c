@@ -5,6 +5,8 @@
 static struct {
     bool echo,connected,lock_ok,fail_get,fail_set,fail_restore,fail_purge,fail_write,fail_read,bad_echo,no_reply;
     unsigned locks,unlocks,sets,writes,reads,purges,rx_trace,tx_trace;
+    unsigned gap_at,gap_left,truncate_at,extra_at;
+    size_t gap_pos;
     size_t pos,n,payload,max_allocation,allocation_limit;
     uint8_t mode,tx[2],wire[512];
     ULONGLONG clock,cancel_at;
@@ -25,10 +27,15 @@ static BOOL fake_write(HANDLE h,const void* data,DWORD n,DWORD* got,void* ov){
     g.wire[g.n++]=g.bad_echo?0:c;
     if(c==0xF0)g.wire[g.n++]=g.mode;
     else for(size_t i=0;i<g.payload;++i)g.wire[g.n++]=(uint8_t)i;
+    if(g.truncate_at==g.writes&&g.n)--g.n;
+    if(g.extra_at==g.writes)g.wire[g.n++]=0xAAu;
     return !g.fail_write;
 }
 static BOOL fake_read(HANDLE h,void* data,DWORD n,DWORD* got,void* ov){
     (void)h;(void)ov;CHECK(n==1);++g.reads;
+    if(g.writes==g.gap_at&&g.pos==g.gap_pos&&g.gap_left){
+        --g.gap_left;*got=0;g.clock+=117;return TRUE;
+    }
     if(g.pos<g.n){*(uint8_t*)data=g.wire[g.pos++];*got=1;++g.clock;}
     else {*got=0;g.clock+=125;}
     return !g.fail_read;
@@ -132,6 +139,32 @@ int main(void){
         captured_wire w={0};reset();g.echo=echo!=0;g.payload=80;g.allocation_limit=1;
         CHECK(mems_manager_rosco_read_diagnostic_wire(&info,g.echo,cmd?0xD2:0xD1,capture,NULL,&w)==MEMS_DIAG_OK&&
               g.max_allocation==0&&w.n==83u+2u*echo);
+    }
+    /* A 354 ms fragmented prefix fits the original 750 ms window.
+     * F0 is tested directly and as preflight; D1/D2 are tested with
+     * buffer publication and the raw callback. */
+    for(unsigned echo=0;echo<2u;++echo)
+    for(unsigned split=1;split<2u+echo;++split){
+        reset();g.echo=echo!=0;g.gap_at=1;g.gap_pos=split;g.gap_left=3;mode=0xCC;
+        CHECK(mems_manager_rosco_read_f0(&info,g.echo,&mode,NULL,NULL)==MEMS_DIAG_OK&&mode==0x50&&g.gap_left==0);
+        for(unsigned cmd=0;cmd<2u;++cmd)
+        for(unsigned at=1;at<=2u;++at)
+        for(unsigned wire=0;wire<2u;++wire){
+            reset();g.echo=echo!=0;g.gap_at=at;g.gap_pos=split;g.gap_left=3;
+            captured_wire w={0};n=999;memset(out,0xCD,sizeof(out));
+            const uint8_t command=cmd?0xD2u:0xD1u;
+            const mems_diagnostic_result status=wire?
+                mems_manager_rosco_read_diagnostic_wire(&info,g.echo,command,capture,NULL,&w):
+                (cmd?mems_manager_rosco_read_d2(&info,g.echo,out,sizeof(out),&n,NULL,NULL):
+                     mems_manager_rosco_read_d1(&info,g.echo,out,sizeof(out),&n,NULL,NULL));
+            CHECK(status==MEMS_DIAG_OK&&g.writes==2&&g.gap_left==0&&g.locks==g.unlocks&&g.sets==2);
+            if(wire)CHECK(w.n==15u+2u*echo&&w.bytes[w.n-1]==11u);
+            else CHECK(n==13&&out[0]==command&&out[12]==11&&out[13]==0xCD);
+        }
+        reset();g.echo=echo!=0;g.truncate_at=1;n=999;memset(out,0xCD,sizeof(out));
+        CHECK(mems_manager_rosco_read_d1(&info,g.echo,out,sizeof(out),&n,NULL,NULL)==MEMS_DIAG_TIMEOUT&&g.writes==1&&n==999&&out[0]==0xCD);
+        reset();g.echo=echo!=0;g.extra_at=1;mode=0xCC;
+        CHECK(mems_manager_rosco_read_f0(&info,g.echo,&mode,NULL,NULL)==MEMS_DIAG_BAD_REPLY&&mode==0xCC);
     }
     reset();CHECK(mems_manager_rosco_read_d2(NULL,false,out,sizeof(out),&n,NULL,NULL)==MEMS_DIAG_INVALID&&g.writes==0);
     printf("DIAGNOSTIC_READS %u/%u\n",checks-failures,checks);return failures?1:0;

@@ -129,6 +129,8 @@ typedef struct mems_manager_transport_error {
 /* Last completed generic operation, including failure. Native status is
  * the original 2J/3 enum when the underlying transaction ran, including
  * native success followed by generic output-capacity or validation failure.
+ * If no new native exchange started, no historical native result or NRC
+ * is attributed to the call (has_native_status=0).
  * The generic status independently describes the public operation.
  * Legacy failure has no invented negative response or OS error.
  * Duration is elapsed host operation time (not isolated ECU latency).
