@@ -52,10 +52,10 @@ bool Logger::openLog(QString fileName)
   Mems16Na::SessionEvidence na;
   m_mems->getData(&na);
   const auto family=m_mems->ecuFamily();
-  m_recording=na.partialPair()?openStructuredSegment(MemsPartial::logName(family==MemsEcuFamily::Mems19)):
+  m_recording=na.incompleteReceipt()?openStructuredSegment(MemsPartial::logName(family==MemsEcuFamily::Mems19)):
       family==MemsEcuFamily::Mems2J||family==MemsEcuFamily::Mems3
       ?openStructuredSegment(family==MemsEcuFamily::Mems3?QStringLiteral("MEMS3"):QStringLiteral("MEMS2J"))
-      :openSegment(na);
+      :openSegment(na,family);
   return m_recording;
 }
 
@@ -68,7 +68,7 @@ QString Logger::uniqueLogPath(const QString &stem) const
   return path;
 }
 
-bool Logger::openNaSegment(const Mems16Na::SessionEvidence &na)
+bool Logger::openNaSegment(const Mems16Na::SessionEvidence &na,MemsEcuFamily family)
 {
   const auto *profile=na.identifiedProfile();
   if(!QDir().mkpath(m_logDir))return false;
@@ -94,7 +94,7 @@ bool Logger::openNaSegment(const Mems16Na::SessionEvidence &na)
   if(ordinary){
     m_logFileStream<<"# FIRMWARE_HEX="<<firmware.toLatin1().toHex().toUpper()<<"\n";
     // Additive metadata, not a change to the historical CSV columns.
-    if(Mems217::ordinary19(na)||m_mems->ecuFamily()==MemsEcuFamily::Mems19)m_logFileStream<<"# FAMILY=MEMS19\n";
+    if(Mems217::ordinary19(na)||family==MemsEcuFamily::Mems19)m_logFileStream<<"# FAMILY=MEMS19\n";
   }
   m_logFileStream<<"# STARTED="<<now.toOffsetFromUtc(now.offsetFromUtc()).toString(Qt::ISODateWithMs)<<"\n"
     <<QString::fromStdString(Mems16Na::LogV2::header(ordinary))<<endl;
@@ -142,6 +142,7 @@ bool Logger::logMode4Receipt(const QVariantMap &values)
     // Keep the existing CSV columns and time series unchanged. The address
     // receipt is a separate comment, never a normal-mode measurement row.
     m_logFileStream<<"# MODE4_RECEIVED_JSON="<<QString::fromUtf8(MemsStructuredSample::receivedEvidenceJson(values))<<"\n";
+    m_logFileStream.flush();
     if(m_logFileStream.status()!=QTextStream::Ok||!m_logFile.flush()){closeLog();return false;}
     return true;
 }
@@ -159,8 +160,8 @@ bool Logger::logStructuredData(const QVariantMap &values,const QString &family)
     // Structured caches can lose their newest field after a clear-DTC
     // acknowledgement. Keep row time distinct from each field's receipt.
     // A partial 80/7D pair, by contrast, has one shared receipt time.
-    const auto now=(family.endsWith(QStringLiteral("_PARTIAL"))||values.value(QStringLiteral("_terminal_receipt")).toBool())
-        ?QDateTime::fromMSecsSinceEpoch(received):QDateTime::currentDateTime();
+    const qint64 rowTime=MemsStructuredSample::recordTime(values,family,QDateTime::currentMSecsSinceEpoch());
+    const auto now=QDateTime::fromMSecsSinceEpoch(rowTime);
     // Store the complete receipt independently of the fixed display schema.
     // The reader can recover existing missing cells from this same record;
     // additional fields and original packets also remain in the source log.
@@ -175,12 +176,11 @@ bool Logger::logStructuredData(const QVariantMap &values,const QString &family)
     if(m_logFileStream.status()!=QTextStream::Ok||!m_logFile.flush()){closeLog();return false;}
     return true;
 }
-bool Logger::openSegment(const Mems16Na::SessionEvidence &na)
+bool Logger::openSegment(const Mems16Na::SessionEvidence &na,MemsEcuFamily family)
 {
   m_naFirmware.clear();m_naIdentity.clear();m_structuredFamily.clear();
-  const auto family=m_mems->ecuFamily();
   m_ordinarySchema=false;
-  if(Mems217::ordinary19(na)||na.identifiedProfile()||family==MemsEcuFamily::Rosco13_16||family==MemsEcuFamily::Mems19)return openNaSegment(na);
+  if(Mems217::ordinary19(na)||na.identifiedProfile()||family==MemsEcuFamily::Rosco13_16||family==MemsEcuFamily::Mems19)return openNaSegment(na,family);
   static const char header[] = "#time,"
                           "80x01-02_engine-rpm,"
                           "80x03_coolant_temp,"
@@ -339,20 +339,24 @@ void Logger::logData()
 
 bool Logger::logData(const mems_data *data,const Mems16Na::SessionEvidence &na)
 {
+  return logData(data,na,m_mems->ecuFamily(),na.rawPairReceivedAt());
+}
+
+bool Logger::logData(const mems_data *data,const Mems16Na::SessionEvidence &na,MemsEcuFamily family,qint64 receivedAt)
+{
   if(!m_recording)return true;
-  if(na.incompleteReceipt())return logStructuredData(MemsPartial::values(na),MemsPartial::logName(m_mems->ecuFamily()==MemsEcuFamily::Mems19));
+  if(na.incompleteReceipt())return logStructuredData(MemsPartial::values(na),MemsPartial::logName(family==MemsEcuFamily::Mems19));
   if(!data)return true;
   const auto *profile=na.identifiedProfile();
-  const auto family=m_mems->ecuFamily();
   const bool ordinary=Mems217::ordinary19(na)||(!profile&&(family==MemsEcuFamily::Rosco13_16||family==MemsEcuFamily::Mems19));
   const bool enriched=profile||ordinary;
   const QString firmware=enriched?QString::fromLatin1(na.firmwareName().data(),int(na.firmwareName().size())):QString();
   const QString identity=enriched&&na.hasIdentity()?QString::fromStdString(Mems16Na::LogV2::hex(na.identity().data(),na.identity().size())):QString();
   if(!m_logFile.isOpen()||!m_structuredFamily.isEmpty()||ordinary!=m_ordinarySchema||firmware!=m_naFirmware||identity!=m_naIdentity) {
     m_logFileStream.flush();m_logFile.close();m_forceUnique=true;
-    if(!openSegment(na)){closeLog();return false;}
+    if(!openSegment(na,family)){closeLog();return false;}
   }
-  const qint64 received=na.rawPairReceivedAt();
+  const qint64 received=na.rawPairReceivedAt()>0?na.rawPairReceivedAt():receivedAt;
   const auto now=received>0?QDateTime::fromMSecsSinceEpoch(received):QDateTime::currentDateTime();
   if(enriched) {
     const auto fields=Mems16Na::LogV2::fields(na,now.toOffsetFromUtc(now.offsetFromUtc()).toString(Qt::ISODateWithMs).toStdString(),data,ordinary);

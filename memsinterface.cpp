@@ -47,6 +47,7 @@ static bool readIndependentOrdinary(mems_info *info,bool kline,bool localEcho,me
 MEMSInterface::MEMSInterface(QString device, QObject * parent):
 QObject(parent), m_deviceName(device), m_stopPolling(false), m_shutdownThread(false), m_initComplete(false), m_serviceLoopRunning(false), m_connectionAttemptActive(false)
 {
+  qRegisterMetaType<OrdinaryDiagnosticReceipt>("OrdinaryDiagnosticReceipt");
   memset(&m_data, 0, sizeof(mems_data));
   memset(m_d0_response_buffer, 0, 4);
   bindProtocolContextTracking();
@@ -471,6 +472,13 @@ void MEMSInterface::runServiceLoop()
   // The connection handshake may already have returned valid 2J/3 data.
   // Its session owns that cache; clearing here loses the initial evidence.
   m_instrumentOtherForced.storeRelease(0);
+  if(connected&&(family==MemsEcuFamily::Mems2J||family==MemsEcuFamily::Mems3)){
+      QVariantMap initial=family==MemsEcuFamily::Mems2J?m_mems2j->values():m_mems3->values();
+      if(MemsStructuredSample::latestEvidenceReceived(initial)>0){
+          initial.insert(QStringLiteral("_cycle_received_at"),QDateTime::currentMSecsSinceEpoch());
+          emit structuredDiagnosticReceipt(initial,family==MemsEcuFamily::Mems3?QStringLiteral("MEMS3"):QStringLiteral("MEMS2J"));
+      }
+  }
   // The instrument capabilities depend on the exact firmware, not the
   // vehicle of reference. Obtain D1 once in the normal diagnostic session
   // before publishing measurements, using the existing read transport.
@@ -518,13 +526,16 @@ void MEMSInterface::runServiceLoop()
           emit readError();
         break;
       }
+      const QVariantMap received=family==MemsEcuFamily::Mems2J?m_mems2j->values():m_mems3->values();
       {
         QMutexLocker locker(&m_dataMutex);
-        m_mems2jValues=family==MemsEcuFamily::Mems2J
-            ? m_mems2j->values() : m_mems3->values();
+        m_mems2jValues=received;
         m_mems2jFaults=family==MemsEcuFamily::Mems2J
             ? m_mems2j->faults() : m_mems3->faults();
       }
+      QVariantMap record=received;
+      record.insert(QStringLiteral("_cycle_received_at"),QDateTime::currentMSecsSinceEpoch());
+      emit structuredDiagnosticReceipt(record,family==MemsEcuFamily::Mems3?QStringLiteral("MEMS3"):QStringLiteral("MEMS2J"));
       emit readSuccess();
       emit dataReady();
       QCoreApplication::processEvents();
@@ -591,6 +602,7 @@ void MEMSInterface::runServiceLoop()
             m_naSnapshot=m_naSession;
             m_sampleAvailability.invalidate();
         }
+        emit structuredDiagnosticReceipt(MemsPartial::values(m_naSession),MemsPartial::logName(kline));
         emit readSuccess();
         emit dataReady();
         QCoreApplication::processEvents();
@@ -603,8 +615,8 @@ void MEMSInterface::runServiceLoop()
 
     if (readOk)
     {
-#ifndef MEMS_NATIVE_KLINE_19
       const qint64 receivedAt=QDateTime::currentMSecsSinceEpoch();
+#ifndef MEMS_NATIVE_KLINE_19
       if (naTraceStart>=0) {
         QFile trace(naTracePath);
         if(trace.open(QIODevice::ReadOnly)) {
@@ -659,6 +671,12 @@ void MEMSInterface::runServiceLoop()
         m_naSnapshot=m_naSession;
         m_sampleAvailability.publishComplete();
       }
+      OrdinaryDiagnosticReceipt receipt;
+      receipt.data=nextData;
+      receipt.evidence=m_naSession;
+      receipt.family=family;
+      receipt.receivedAt=receivedAt;
+      emit ordinaryDiagnosticReceipt(receipt);
       emit readSuccess();
       emit dataReady();
     }

@@ -285,6 +285,13 @@ m_mems(0), m_diagnosticPanel(0), m_options(0), m_pleaseWaitBox(0), m_helpViewerD
       }
   };
   connect(m_mems,&MEMSInterface::terminalDiagnosticEvidence,this,logEvidence,Qt::QueuedConnection);
+  connect(m_mems,&MEMSInterface::structuredDiagnosticReceipt,this,logEvidence,Qt::QueuedConnection);
+  connect(m_mems,&MEMSInterface::ordinaryDiagnosticReceipt,this,[this](const OrdinaryDiagnosticReceipt &receipt){
+      if(!m_logger->logData(&receipt.data,receipt.evidence,receipt.family,receipt.receivedAt)){
+          onStopLogging();
+          QMessageBox::warning(this,I18n::text(7054),I18n::text(7055).arg(m_logger->getLogPath()),QMessageBox::Ok);
+      }
+  },Qt::QueuedConnection);
   connect(m_mems,&MEMSInterface::mode4DiagnosticEvidence,this,[logEvidence](const QVariantMap &values){
       logEvidence(values,QStringLiteral("MODE4"));
   },Qt::QueuedConnection);
@@ -1682,10 +1689,7 @@ void MainWindow::onDataReady()
       // No reply is not evidence of either a cleared fault or a healthy ECU.
       setPartialLamp(m_ui->m_engine_error,MemsPartial::Lamp::Unknown);
     }
-    if(!m_logger->logStructuredData(values,family==QStringLiteral("MEMS 3")?QStringLiteral("MEMS3"):QStringLiteral("MEMS2J"))){
-      onStopLogging();
-      QMessageBox::warning(this,I18n::text(7054),I18n::text(7055).arg(m_logger->getLogPath()),QMessageBox::Ok);
-    }
+    // Recording consumes the worker's immutable receipt, not this live cache.
     return;
   }
   Mems16Na::SessionEvidence naEvidence;
@@ -1859,10 +1863,6 @@ void MainWindow::onDataReady()
       {b.data(),b.size()},{a.data(),a.size()}));
     updateOrdinaryFaultText(m_ui->raw,m_summaryTab,naEvidence,nullptr);
     m_ui->raw->setProperty("sessionRawHasLayout",true);
-    if(!m_logger->logStructuredData(values,MemsPartial::logName(kline))){
-      onStopLogging();
-      QMessageBox::warning(this,I18n::text(7054),I18n::text(7055).arg(m_logger->getLogPath()),QMessageBox::Ok);
-    }
     return;
   }
   if(!data)return; // no complete sample for this session yet
@@ -2493,10 +2493,6 @@ void MainWindow::onDataReady()
     raw80.empty()?Mems217::frame80(naEvidence):Mems16Na::Frame{raw80.data(),raw80.size()}),false);
   updateOrdinaryFaultText(m_ui->raw,m_summaryTab,naEvidence,data);
   m_ui->raw->setProperty("sessionRawHasLayout",true);
-  if(!m_logger->logData(data,naEvidence)) {
-    onStopLogging();
-    QMessageBox::warning(this,I18n::text(7054),I18n::text(7055).arg(m_logger->getLogPath()),QMessageBox::Ok);
-  }
 }
 
 /**

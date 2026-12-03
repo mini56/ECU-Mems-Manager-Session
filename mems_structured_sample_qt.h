@@ -49,6 +49,18 @@ inline qint64 latestPacketReceived(const QVariantMap &values){
 inline qint64 latestEvidenceReceived(const QVariantMap &values){
     return qMax(latestReceived(values),latestPacketReceived(values));
 }
+// Historical pre-clear DTCs retain their original per-field timestamps.
+// The row belongs to the later acknowledgement event, not to an earlier
+// point in the CSV timeline where replay would reject it as out of order.
+inline qint64 recordTime(const QVariantMap &values,const QString &family,qint64 now){
+    const qint64 received=latestEvidenceReceived(values);
+    const qint64 clearedAt=values.value(QStringLiteral("_clear_acknowledged_at")).toLongLong();
+    if(values.value(QStringLiteral("_clear_acknowledged")).toBool()&&clearedAt>=received&&clearedAt>0)
+        return clearedAt;
+    if(family.endsWith(QStringLiteral("_PARTIAL"))||values.value(QStringLiteral("_terminal_receipt")).toBool())return received;
+    const qint64 cycleAt=values.value(QStringLiteral("_cycle_received_at")).toLongLong();
+    return cycleAt>=received&&cycleAt>0?cycleAt:now;
+}
 inline bool hasNewEvidence(const QVariantMap &current,const QVariantMap &previous){
     // A changed packet at the same clock tick is still independently received
     // data; metadata-only status changes do not create an invented receipt.

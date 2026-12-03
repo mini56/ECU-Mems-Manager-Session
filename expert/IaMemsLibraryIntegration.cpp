@@ -582,7 +582,8 @@ private:
             ReferenceChoice choice = choiceFromQuery(query);
             if (choice.page <= toc.page || choice.page >= nextTocPage)
                 continue;
-            const QString signature = normalizedReference(choice.label);
+            // Equal titles in different manuals/sections are distinct evidence.
+            const QString signature = choice.knowledgeKey;
             if (signature.isEmpty() || seen.contains(signature))
                 continue;
             seen.insert(signature);
@@ -645,7 +646,8 @@ private:
         QSet<QString> seen;
         QList<ReferenceChoice> unique;
         for (const ReferenceChoice &choice : result) {
-            const QString signature = normalizedReference(choice.label);
+            // Equal titles in different manuals/sections are distinct evidence.
+            const QString signature = choice.knowledgeKey;
             if (signature.isEmpty() || seen.contains(signature))
                 continue;
             seen.insert(signature);

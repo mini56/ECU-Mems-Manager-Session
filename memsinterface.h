@@ -15,6 +15,7 @@
 #include <QElapsedTimer>
 #include "mems218_tests.h"
 #include <QMutex>
+#include <QMetaType>
 #include <QVariantMap>
 #include <QStringList>
 #include "rosco.h"
@@ -22,6 +23,16 @@
 #include "protocolcontext.h"
 #include "mems16na_session_evidence.h"
 #include "mems_sample_availability.h"
+
+// The recording consumer receives a value copy, not a notification to
+// reread the mutable live cache after the worker has acquired another sample.
+struct OrdinaryDiagnosticReceipt {
+    mems_data data{};
+    Mems16Na::SessionEvidence evidence;
+    MemsEcuFamily family=MemsEcuFamily::Unknown;
+    qint64 receivedAt=0;
+};
+Q_DECLARE_METATYPE(OrdinaryDiagnosticReceipt)
 
 namespace Mems2JProtocol { class Session; }
 namespace Mems3Protocol { class Session; }
@@ -124,6 +135,8 @@ public slots:
 
 signals:
     void dataReady();
+    void ordinaryDiagnosticReceipt(OrdinaryDiagnosticReceipt receipt);
+    void structuredDiagnosticReceipt(QVariantMap values,QString family);
     // Immutable receipt queued before readError/disconnected; never used as a live sample.
     void terminalDiagnosticEvidence(QVariantMap values,QString family);
     // Raw Mode-4 receipt, independent of physical interpretation or active page.

@@ -199,6 +199,21 @@ int main(int argc, char **argv)
         lastReceipt=item.first;lastValue=item.second;haveValue=true;++accepted;
     }
     ok&=require(accepted==3&&lastReceipt==10001&&lastValue==2.0,"numeric receipt sequence preserves same-time changes without stale or duplicate values");
+    QVariantMap historicalClear{{QStringLiteral("faults_raw"),QStringLiteral("61 19")},
+        {QStringLiteral("_received_at"),QVariantMap{{QStringLiteral("faults_raw"),qint64(10000)}}},
+        {QStringLiteral("_terminal_receipt"),true},{QStringLiteral("_clear_acknowledged"),true},
+        {QStringLiteral("_clear_acknowledged_at"),qint64(12000)}};
+    ok&=require(MemsStructuredSample::recordTime(historicalClear,QStringLiteral("MEMS2J"),13000)==12000&&
+        MemsStructuredSample::receivedAt(historicalClear,QStringLiteral("faults_raw"))==10000,
+        "historical DTC keeps receipt time and is journaled at actual clear event");
+    QVariantMap queuedCycle{{QStringLiteral("rpm"),900},
+        {QStringLiteral("_received_at"),QVariantMap{{QStringLiteral("rpm"),qint64(10000)}}},
+        {QStringLiteral("_cycle_received_at"),qint64(10005)}};
+    ok&=require(MemsStructuredSample::recordTime(queuedCycle,QStringLiteral("MEMS2J"),30000)==10005,
+        "delayed GUI processing cannot change the worker acquisition timeline");
+    historicalClear.remove(QStringLiteral("_clear_acknowledged_at"));
+    ok&=require(MemsStructuredSample::recordTime(historicalClear,QStringLiteral("MEMS2J"),13000)==10000,
+        "terminal data retains receipt time without inventing acknowledgement time");
     if(ok) qInfo() << "PASS MEMS 2J frames, authentication, measurements and Mini fault flags";
     return ok?0:1;
 }

@@ -4,6 +4,7 @@
 #include "ecucommunicationtraceio.h"
 
 #include <QElapsedTimer>
+#include <QDateTime>
 #include <QDebug>
 #include <QThread>
 #include <QVariant>
@@ -116,7 +117,8 @@ bool MEMSInterface::guardedClearFaults()
                 QVariantMap evidence{{QStringLiteral("faults_raw"),prior.value(QStringLiteral("faults_raw"))},
                     {QStringLiteral("_received_at"),QVariantMap{{QStringLiteral("faults_raw"),at}}},
                     {QStringLiteral("_faults_complete"),prior.value(QStringLiteral("_faults_complete"))},
-                    {QStringLiteral("_clear_acknowledged"),true}};
+                    {QStringLiteral("_clear_acknowledged"),true},
+                    {QStringLiteral("_clear_acknowledged_at"),QDateTime::currentMSecsSinceEpoch()}};
                 publishTerminalEvidence(evidence,family==MemsEcuFamily::Mems3?QStringLiteral("MEMS3"):QStringLiteral("MEMS2J"));
             }
             QMutexLocker locker(&m_dataMutex);
