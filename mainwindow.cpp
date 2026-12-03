@@ -1679,7 +1679,7 @@ void MainWindow::displayDiagnosticReceipt(MemsEcuFamily sampleFamily,
         const bool state=QString::fromLatin1(f.unit)==QStringLiteral("0/1");
         const QString unit=key==QStringLiteral("idle_steps")?I18n::text(29065):
           state?QString():QString::fromUtf8(f.unit);
-        const QString title=I18n::text(f.label);
+        const QString title=f.rawLabel?QString::fromLatin1(f.rawLabel):I18n::text(f.label);
         const QString help=title+QStringLiteral("\n")+(rawOnly?I18n::text(29112):unit.isEmpty()?I18n::text(29114):unit);
         position->setText(QString::fromLatin1(f.packet));name->setText(title);
         name->setProperty("sessionRawStaticHelp",help);
@@ -1698,12 +1698,21 @@ void MainWindow::displayDiagnosticReceipt(MemsEcuFamily sampleFamily,
             result->setText(unit.isEmpty()?value:value+QStringLiteral(" ")+unit);
           }
         }
+        if(sampleFamily==MemsEcuFamily::Mems2J){
+          const QString refusal=MemsStructuredSample::latest2JBlockRefusal(values,QString::fromLatin1(f.packet));
+          if(!refusal.isEmpty()){
+            tip+=QStringLiteral("\n")+refusal;
+            if(!values.contains(key)){raw->setText(refusal);result->setText(I18n::text(29000));}
+          }
+          if(rawOnly&&key!=QStringLiteral("faults_raw")&&values.contains(key))
+            result->setText(I18n::text(29002));
+        }
         name->setToolTip(tip);
       }
     }
     m_ui->raw->setProperty("sessionRawHasLayout",true);
     updateGaugeTestAvailability(this,true,nullptr);
-    updateAdditionalErrors(this,true,nullptr);
+    if(sampleFamily!=MemsEcuFamily::Mems2J)updateAdditionalErrors(this,true,nullptr);
     setRawFaultText(m_ui->raw,faultTextIds);
     m_summaryTab->update2JData(values,family,confirmedFaults);
     if (m_diagnosticPanel) m_diagnosticPanel->update2JData(values,faults,family);
@@ -1734,7 +1743,7 @@ void MainWindow::displayDiagnosticReceipt(MemsEcuFamily sampleFamily,
       double c=values.value(QStringLiteral("intake_c")).toDouble();
       m_ui->m_airTempGauge->setValue(m_options->getTemperatureUnits()==Fahrenheit ? c*1.8+32.0 : c);
     }
-    updateErrorStructuredFaults(this,family,faults,MemsStructuredSample::currentFaultRead(values,now),values.value(QStringLiteral("_faults_complete")).toBool());
+    updateErrorStructuredFaults(this,family,faults,MemsStructuredSample::currentFaultRead(values,now),values.value(QStringLiteral("_faults_complete")).toBool(),&values);
     if(MemsStructuredSample::currentFaultRead(values,now)){
       QSet<QString> currentFaults;
       for(const auto &fault:faults)currentFaults.insert(fault);
@@ -3355,7 +3364,7 @@ void MainWindow::onFaultCodeClearComplete()
         m_diagnosticPanel?m_diagnosticPanel->structuredDiagnosticReport():QString());
     m_previousStructuredFaults.clear();
     m_previousStructuredFaultsValid=false;
-    updateErrorStructuredFaults(this,family,faults,MemsStructuredSample::currentFaultRead(values,QDateTime::currentMSecsSinceEpoch()),values.value(QStringLiteral("_faults_complete")).toBool());
+    updateErrorStructuredFaults(this,family,faults,MemsStructuredSample::currentFaultRead(values,QDateTime::currentMSecsSinceEpoch()),values.value(QStringLiteral("_faults_complete")).toBool(),&values);
     setPartialLamp(m_ui->m_engine_error,MemsPartial::structuredFaultLamp(
         MemsStructuredSample::currentFaultRead(values,QDateTime::currentMSecsSinceEpoch()),
         values.value(QStringLiteral("_faults_complete")).toBool(),!faults.isEmpty()));

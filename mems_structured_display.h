@@ -3,9 +3,9 @@
 // The actual values and their raw words remain in the protocol decoder.
 namespace MemsStructuredDisplay {
 struct Field {
-  const char *key; int label; const char *unit; const char *packet;
-  constexpr Field(const char *k,int l,const char *u,const char *p=nullptr)
-    :key(k),label(l),unit(u),packet(p){}
+  const char *key; int label; const char *unit; const char *packet; const char *rawLabel;
+  constexpr Field(const char *k,int l,const char *u,const char *p=nullptr,const char *rawName=nullptr)
+    :key(k),label(l),unit(u),packet(p),rawLabel(rawName){}
 };
 struct List { const Field *rows; int count; };
 inline List fields(bool is3)
@@ -30,8 +30,9 @@ inline List fields(bool is3)
     {"coil2_raw",29136,"","61/0B"},
     {"injector1_raw",29137,"","61/0C"},
     {"injector2_raw",29138,"","61/0C"},
-    {"injector3_raw",29139,"","61/0C"},
-    {"injector4_raw",29140,"","61/0C"},
+    // Extra payload bytes are not evidence of physical injector 3 or 4.
+    {"injector3_raw",29139,"","61/0C","61/0C [4]"},
+    {"injector4_raw",29140,"","61/0C","61/0C [5]"},
     {"ignition_on",29141,"0/1","61/0F"},
     {"throttle_closed",29142,"0/1","61/0F"},
     {"ac_requested",29143,"0/1","61/0F"},

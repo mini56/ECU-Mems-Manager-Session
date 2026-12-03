@@ -164,6 +164,9 @@ inline bool retainReadRefusal(QVariantMap *out,const QByteArray &request,const Q
     out->insert(QStringLiteral("_read_refusals"),refusals);
     out->insert(QStringLiteral("_read_refusals_at"),times);
     notePacketReceipt(out);
+    auto sequences=out->value(QStringLiteral("_read_refusals_sequence")).toMap();
+    sequences.insert(key,out->value(QStringLiteral("_receipt_sequence")));
+    out->insert(QStringLiteral("_read_refusals_sequence"),sequences);
     return true;
 }
 // A validated response already in the receive buffer is not a timeout.
@@ -227,6 +230,12 @@ inline void noteFaultReadFailure(QVariantMap *out){
     out->insert(QStringLiteral("_faults_current"),false);
     out->insert(QStringLiteral("_faults_complete"),false);
 }
+// 28-byte positive payload observed on the MKC104290 in 160 checksummed
+// replies. Longer variants may carry the optional historic byte at index 28.
+// Completeness describes the received layout, not exhaustive bit semantics.
+inline bool faultReadComplete(const QByteArray &reply){
+    return reply.size()>=28&&byte(reply,0)==0x61&&byte(reply,1)==0x19;
+}
 inline void noteFaultReadSuccess(QVariantMap *out,const QByteArray &reply,bool complete){
     out->insert(QStringLiteral("faults_raw"),QString::fromLatin1(reply.toHex(' ').toUpper()));
     noteReceivedAt(out,QStringLiteral("faults_raw"));
@@ -267,6 +276,9 @@ inline void retainMeasurementPacket(QVariantMap *out,quint8 id,const QByteArray 
     out->insert(QStringLiteral("_measurement_packets"),packets);
     out->insert(QStringLiteral("_measurement_packets_at"),times);
     notePacketReceipt(out);
+    auto sequences=out->value(QStringLiteral("_measurement_packets_sequence")).toMap();
+    sequences.insert(key,out->value(QStringLiteral("_receipt_sequence")));
+    out->insert(QStringLiteral("_measurement_packets_sequence"),sequences);
 }
 inline bool decodeMeasurement(quint8 id, const QByteArray &p, QVariantMap *out)
 {
@@ -497,7 +509,7 @@ public:
             if (id==0x19)
             {
                 // A shorter reply can still contain recognized faults.
-                noteFaultReadSuccess(&m_values,reply,reply.size()>=29);
+                noteFaultReadSuccess(&m_values,reply,faultReadComplete(reply));
                 m_faults=decodeFaults(reply);
             }
             else {

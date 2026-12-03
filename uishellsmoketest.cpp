@@ -2,6 +2,7 @@
 #include "uishellsmoketest.h"
 
 #include "mainwindow.h"
+#include "ecupages.h"
 #include "helpviewer.h"
 #include "optionsdialog.h"
 #include "styles.h"
@@ -669,17 +670,33 @@ bool verifyUi(MainWindow &window)
         sample.insert(QStringLiteral("battery_v"),12.345);
         sample.insert(QStringLiteral("DATA_00_RAW"),QStringLiteral("61 00 AA BB"));
         sample.insert(QStringLiteral("DATA_06_RAW"),QStringLiteral("61 06 01 02"));
+        sample.insert(QStringLiteral("ignition_on"),1);
+        sample.insert(QStringLiteral("injector3_raw"),0);
+        sample.insert(QStringLiteral("injector4_raw"),0);
+        sample.insert(QStringLiteral("_read_refusals"),QVariantMap{{QStringLiteral("2125"),QStringLiteral("7F2110")}});
+        sample.insert(QStringLiteral("_read_refusals_sequence"),QVariantMap{{QStringLiteral("2125"),1}});
         summary->update2JData(sample,QStringLiteral("MEMS 2J"));
         ok=check(visibleRows()==31,"Every acquired 2J field must have a row")&&ok;
-        bool raw1=false,raw2=false,rawBattery=false;
+        bool raw1=false,raw2=false,rawBattery=false,yes=false,extraByte=false,refused=false;
         for(QTableWidget *table:summary->findChildren<QTableWidget*>())
             for(int r=0;r<table->rowCount();++r)if(!table->isRowHidden(r)){
                 const QString raw=table->item(r,2)->text();
                 raw1|=raw==QStringLiteral("61 00 AA BB");
                 raw2|=raw==QStringLiteral("61 06 01 02");
                 rawBattery|=raw==QStringLiteral("12345");
+                const QString title=table->item(r,0)->text();
+                yes|=title==I18n::text(29141)&&table->item(r,1)->text()==I18n::text(29038);
+                extraByte|=title==QStringLiteral("61/0C [4]")&&raw==QStringLiteral("0");
+                refused|=title==I18n::text(29147)&&raw==QStringLiteral("7F2110");
             }
-        ok=check(raw1&&raw2&&rawBattery,"2J raw groups and original numeric value are preserved")&&ok;
+        ok=check(raw1&&raw2&&rawBattery&&yes&&extraByte&&refused,"2J raw groups, values, boolean states and actual refusals preserved")&&ok;
+        auto *stored=window.findChild<QWidget*>(QStringLiteral("layoutWidget_3"));
+        auto *legacy=window.findChild<QFrame*>(QStringLiteral("errorsCompactSignals"));
+        auto *list=window.findChild<QPlainTextEdit*>(QStringLiteral("errorsStructuredFaultList"));
+        updateErrorStructuredFaults(&window,QStringLiteral("MEMS 2J"),{QStringLiteral("DTC test")},true,true,&sample);
+        ok=check(stored&&stored->isHidden()&&legacy&&legacy->isHidden()&&list&&list->parentWidget()->objectName()==QStringLiteral("errorsStored")&&list->toPlainText().contains(QStringLiteral("DTC test")),"2J uses its own DTC list, not legacy lamps")&&ok;
+        updateErrorDetails(&window,false,nullptr);
+        ok=check(stored&&!stored->isHidden()&&legacy&&!legacy->isHidden()&&list&&list->isHidden()&&list->parentWidget()->objectName()==QStringLiteral("errorsLive"),"legacy errors restored after 2J disconnect")&&ok;
         summary->update2JData(QVariantMap(),QStringLiteral("MEMS 3"));
         ok=check(visibleRows()==12,"Every acquired MEMS 3 field must have a row")&&ok;
         summary->showNaDocumentation();

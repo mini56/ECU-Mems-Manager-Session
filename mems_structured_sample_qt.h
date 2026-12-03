@@ -86,6 +86,21 @@ inline bool hasRecordedReceipt(const QVariantMap &values){
     return latestEvidenceReceived(values)>0;
 }
 // Negative replies are journal evidence, never refreshed measurements.
+// Exact last negative reply for a 2J 21 XX read. A later positive packet
+// supersedes it using receipt sequence (not wall clock); older logs fall
+// back to timestamps. Do not equate 7F 21 10 with a missing sensor.
+inline QString latest2JBlockRefusal(const QVariantMap &values,const QString &packet){
+    if(packet.size()!=5||!packet.startsWith(QStringLiteral("61/")))return {};
+    const QString id=packet.right(2).toUpper(),request=QStringLiteral("21")+id;
+    const auto refusal=values.value(QStringLiteral("_read_refusals")).toMap().value(request).toString();
+    if(refusal.isEmpty())return {};
+    const auto rs=values.value(QStringLiteral("_read_refusals_sequence")).toMap().value(request).toULongLong();
+    const auto ps=values.value(QStringLiteral("_measurement_packets_sequence")).toMap().value(id).toULongLong();
+    if(rs)return rs>ps?refusal:QString();
+    const auto rt=values.value(QStringLiteral("_read_refusals_at")).toMap().value(request).toLongLong();
+    const auto pt=values.value(QStringLiteral("_measurement_packets_at")).toMap().value(id).toLongLong();
+    return rt>pt?refusal:QString();
+}
 inline qint64 latestRefusalReceived(const QVariantMap &values){
     const auto replies=values.value(QStringLiteral("_read_refusals")).toMap();
     const auto times=values.value(QStringLiteral("_read_refusals_at")).toMap();

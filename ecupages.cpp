@@ -35,6 +35,7 @@
 #include "mems16na_presentation.h"
 #include "mems16na_received.h"
 #include "mems_partial_state.h"
+#include "mems_structured_sample_qt.h"
 #include "mems220_presentation.h"
 #include <QDateTime>
 #include <qledindicator/qledindicator.h>
@@ -1064,9 +1065,36 @@ void updateDtcGroupErrors(QMainWindow *window,bool connected,const Mems16Na::Ses
     }
 }
 
+// Reuse the existing fault list, headers, clear buttons and system shield.
+// Only the legacy 80/7D-specific widgets are hidden while 2J is active.
+// Restore the identical original widgets when leaving the 2J family.
+static void setMems2JErrorLayout(QMainWindow *window,bool active){
+    if(window->property("mems2jErrorsLayout").toBool()==active)return;
+    auto *top=window->findChild<QFrame*>(QStringLiteral("errorsStored"));
+    auto *bottom=window->findChild<QFrame*>(QStringLiteral("errorsLive"));
+    auto *stored=window->findChild<QWidget*>(QStringLiteral("layoutWidget_3"));
+    auto *legacySignals=window->findChild<QFrame*>(QStringLiteral("errorsCompactSignals"));
+    auto *list=window->findChild<QPlainTextEdit*>(QStringLiteral("errorsStructuredFaultList"));
+    if(!top||!bottom||!stored||!legacySignals||!list||!top->layout()||!bottom->layout())return;
+    window->setProperty("mems2jErrorsLayout",active);
+    stored->setVisible(!active);
+    legacySignals->setVisible(!active);
+    // Transfer the same list, never duplicate the DTCs or change the clear action.
+    (active?bottom:top)->layout()->removeWidget(list);
+    auto *destination=active?top:bottom;
+    list->setParent(destination);
+    static_cast<QVBoxLayout*>(destination->layout())->addWidget(list,active?1:0);
+    list->setMaximumHeight(active?QWIDGETSIZE_MAX:100);
+    list->setVisible(active);
+    for(int i=0;i<12;++i){
+        if(auto *label=window->findChild<QLabel*>(QStringLiteral("errorsDetail%1").arg(i)))
+            label->parentWidget()->setVisible(!active||i==1||i==2||i==5||i==6||i==7||i==9);
+    }
+}
 void updateErrorDetails(QMainWindow *window,bool connected,const Mems16Na::SessionEvidence *s,const mems_data *received)
 {
     if(!window)return;
+    if(!connected||s)setMems2JErrorLayout(window,false);
     if(auto *list=window->findChild<QPlainTextEdit*>(QStringLiteral("errorsStructuredFaultList"))){
         if(!connected||s){list->clear();list->hide();}
     }
@@ -1147,9 +1175,27 @@ void updateErrorDetails(QMainWindow *window,bool connected,const Mems16Na::Sessi
     }
 }
 
-void updateErrorStructuredFaults(QMainWindow *window,const QString &family,const QStringList &faults,bool received,bool complete)
+void updateErrorStructuredFaults(QMainWindow *window,const QString &family,const QStringList &faults,bool received,bool complete,const QVariantMap *values)
 {
     if(!window)return;
+    const bool is2J=family==QStringLiteral("MEMS 2J");
+    setMems2JErrorLayout(window,is2J);
+    if(is2J){
+        struct State {int row,key;const char *field;};
+        const State states[]={{1,29144,"primary_sync"},{2,29145,"secondary_sync"},
+                             {5,29142,"throttle_closed"},{6,29146,"closed_loop"},
+                             {7,29143,"ac_requested"},{9,29141,"ignition_on"}};
+        for(const auto &s:states){
+            if(auto *label=window->findChild<QLabel*>(QStringLiteral("errorsDetail%1").arg(s.row))){
+                const auto key=QString::fromLatin1(s.field);
+                const bool valid=values&&MemsStructuredSample::fieldAvailableForDisplay(*values,key,QDateTime::currentMSecsSinceEpoch());
+                const QString title=I18n::text(s.key);
+                const QString shown=title+QStringLiteral(" : ")+(valid?I18n::text(values->value(key).toBool()?29038:29039):QStringLiteral("--"));
+                if(label->text()!=shown)label->setText(shown);
+                if(label->toolTip()!=title)label->setToolTip(title);
+            }
+        }
+    }
     if(auto *list=window->findChild<QPlainTextEdit*>(QStringLiteral("errorsStructuredFaultList"))){
         QStringList lines{family+QStringLiteral(" — DTC")};
         if(received)lines<<faults;

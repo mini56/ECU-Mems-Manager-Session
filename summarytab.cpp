@@ -739,12 +739,17 @@ void SummaryTab::update2JData(const QVariantMap &values, const QString &family,b
     const Field &f=fields[globalRow];
     if (QTableWidgetItem *item=table->item(row,0))
     {
-      item->setText(f.label?I18n::text(f.label):QString::fromLatin1(f.key));
+      item->setText(f.rawLabel?QString::fromLatin1(f.rawLabel):f.label?I18n::text(f.label):QString::fromLatin1(f.key));
     }
     const QString key=QString::fromLatin1(f.key);
     const bool rawOnly=key.endsWith(QStringLiteral("_raw"),Qt::CaseInsensitive);
-    const QString unit=QString::fromUtf8(f.unit);
-    QString tip=(f.label?I18n::text(f.label):key)+QStringLiteral("\n")+(rawOnly?I18n::text(29112):(unit.isEmpty()?I18n::text(29114):unit));
+    const bool is2J=!partial&&!is3;
+    const bool state=is2J&&QString::fromLatin1(f.unit)==QStringLiteral("0/1");
+    const QString unit=state?QString():is2J&&key==QStringLiteral("idle_steps")?I18n::text(29065):QString::fromUtf8(f.unit);
+    const QString title=f.rawLabel?QString::fromLatin1(f.rawLabel):f.label?I18n::text(f.label):key;
+    QString tip=title+QStringLiteral("\n")+(rawOnly?I18n::text(29112):(unit.isEmpty()?I18n::text(29114):unit));
+    const QString refusal=is2J?MemsStructuredSample::latest2JBlockRefusal(values,QString::fromLatin1(f.packet)):QString();
+    if(!refusal.isEmpty())tip+=QStringLiteral("\n")+refusal;
     const qint64 ms=values.value(QStringLiteral("_received_at")).toMap().value(key).toLongLong();
     if(ms>0)tip+=QStringLiteral("\n")+QDateTime::fromMSecsSinceEpoch(ms).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss"));
     if(values.contains(key)&&!MemsStructuredSample::fieldCurrentForReport(values,key,QDateTime::currentMSecsSinceEpoch()))
@@ -752,7 +757,8 @@ void SummaryTab::update2JData(const QVariantMap &values, const QString &family,b
     setTooltip(globalRow,tip);
     if (!values.contains(key))
     {
-      setValue(globalRow,QStringLiteral("--"),QStringLiteral("--"));
+      setValue(globalRow,refusal.isEmpty()?QStringLiteral("--"):refusal,
+               refusal.isEmpty()?QStringLiteral("--"):I18n::text(29000));
       continue;
     }
     if (key==QStringLiteral("faults_raw"))
@@ -765,7 +771,7 @@ void SummaryTab::update2JData(const QVariantMap &values, const QString &family,b
     else if(rawOnly)
     {
       const QString raw=values.value(key).toString();
-      const QString interpreted=key==QStringLiteral("throttle_pot_raw")&&values.contains(QStringLiteral("throttle_voltage_v"))?QString::number(values.value(QStringLiteral("throttle_voltage_v")).toDouble(),'f',2)+QStringLiteral(" V"):QStringLiteral("--");
+      const QString interpreted=key==QStringLiteral("throttle_pot_raw")&&values.contains(QStringLiteral("throttle_voltage_v"))?QString::number(values.value(QStringLiteral("throttle_voltage_v")).toDouble(),'f',2)+QStringLiteral(" V"):is2J?I18n::text(29002):QStringLiteral("--");
       setValue(globalRow,raw,interpreted);
       table->item(row,2)->setToolTip(raw);
     }
@@ -774,8 +780,8 @@ void SummaryTab::update2JData(const QVariantMap &values, const QString &family,b
       // The decoder preserves the exact original integer independently of scaling.
       const QVariantMap received=values.value(QStringLiteral("_received")).toMap();
       const QString raw=received.contains(key)?received.value(key).toString():QStringLiteral("--");
-      const QString value=QString::number(values.value(key).toDouble(),'f',
-                          key==QStringLiteral("battery_v")?3:2);
+      const QString value=state?I18n::text(values.value(key).toBool()?29038:29039):
+          QString::number(values.value(key).toDouble(),'f',key==QStringLiteral("battery_v")?3:2);
       setValue(globalRow,raw,unit.isEmpty()?value:QStringLiteral("%1 %2").arg(value,unit));
     }
   }
