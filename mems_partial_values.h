@@ -130,7 +130,7 @@ inline QVariantMap values(const Mems16Na::SessionEvidence &s){
         out.insert(key,f.raw);times.insert(key,now);
         for(unsigned bit=1;bit<=128;bit<<=1)if(f.confirmed&bit){
             QString name=QStringLiteral("DTC%1 %2").arg(g).arg(MemsExtendedDtc::mask(bit));
-            if(!s.identifiedProfile()&&g>=2)
+            if(!s.identifiedProfile()&&(g>=2||(g==0&&bit==4&&MemsExtendedDtc::pressurePipeFaultKnown(s.firmwareName().c_str()))))
                 name+=QStringLiteral(" — ")+I18n::text(MemsExtendedDtc::labelKey(s.firmwareName().c_str(),int(g),bit));
             confirmed<<name;
         }

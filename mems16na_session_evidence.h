@@ -252,13 +252,27 @@ public:
     DtcResult dtc(Group g) const {
         const auto group=static_cast<unsigned>(g);
         const auto *p=readingProfile().documented;
-        if(p||group<2||group>6)return decodeDtc(p,g,frame80(),frame7d());
+        if(p||group<2||group>6){
+            const auto d=decodeDtc(p,g,frame80(),frame7d());
+            return d.availability==Availability::Missing?d:receivedDtcByte(g,d.raw);
+        }
         return fromExtendedDtc(extendedDtc(int(group)));
     }
     DtcResult receivedDtcByte(Group g,std::uint8_t raw) const {
         const auto group=static_cast<unsigned>(g);
         const auto *p=readingProfile().documented;
-        if(p||group<2||group>6)return decodeDtcByte(p,g,raw);
+        if(p||group<2||group>6){
+            auto d=decodeDtcByte(p,g,raw);
+            // The ordinary diagnostic screen already has ROM-backed
+            // evidence for DTC0/04. Reuse it for each actual received
+            // byte; do not require a complete pair or an NA profile.
+            if(!p&&g==Group::Dtc0&&MemsExtendedDtc::pressurePipeFaultKnown(firmware_.c_str())){
+                d.faultBits=static_cast<std::uint8_t>(d.faultBits|(raw&0x04u));
+                d.unknownBits=static_cast<std::uint8_t>(d.unknownBits&~0x04u);
+                if(!d.unknownBits)d.availability=Availability::Available;
+            }
+            return d;
+        }
         return fromExtendedDtc(MemsExtendedDtc::decodeByte(firmware_.c_str(),int(group),raw));
     }
 private:

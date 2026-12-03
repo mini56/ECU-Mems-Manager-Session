@@ -163,7 +163,7 @@ inline Row rowFromFields(const SessionEvidence &s,const std::vector<LogV2::Field
             }
             const auto *reading=s.readingProfile().documented;
             const auto detail=!reading&&i>=2&&d.availability!=Availability::Missing?
-                MemsExtendedDtc::text(&s,i,d.raw):dtcText(reading,dtcGroup(i),d);
+                MemsExtendedDtc::text(&s,i,d.raw):dtcText(reading,dtcGroup(i),d,s.firmwareName().c_str());
             text=(value.isEmpty()?QString():value+QStringLiteral(" — "))+detail;
         }
         out.texts<<text;

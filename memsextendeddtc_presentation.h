@@ -6,6 +6,7 @@ namespace MemsExtendedDtc {
 inline QString rawText(const Result &r) {return r.status==Status::Missing?QStringLiteral("--"):QString::number(r.raw);}
 inline QString mask(unsigned b) {return QStringLiteral("0x")+QString::number(b,16).rightJustified(2,QLatin1Char('0')).toUpper();}
 inline int labelKey(const char *f,int g,unsigned bit) {
+    if(g==0&&bit==4&&pressurePipeFaultKnown(f))return 29253;
     if(g==2&&dtc2Known(f)){if(bit==4)return 29017;if(bit==0x10)return 29018;if(bit==0x20)return 29251;if(bit==0x80)return 29252;}
     if(g==2&&short13(f)){if(bit==1)return 2972401;if(bit==2)return 2972402;}
     if(g==3&&sync19(f)){if(bit==1)return 29018;if(bit==4)return 29240;}

@@ -86,14 +86,18 @@ inline QString documentation(const QString &detail) {
     const QString scope=I18n::text(29074);
     return detail.startsWith(scope)?detail:scope+QStringLiteral("\n")+detail;
 }
-inline QString dtcText(const Profile *p,Group g,const DtcResult &d) {
+inline QString dtcText(const Profile *p,Group g,const DtcResult &d,const char *firmware=nullptr) {
     if(d.availability==Availability::Missing)return I18n::text(29048);
     if(d.availability==Availability::NotUsed)return I18n::text(29001);
     if(d.availability==Availability::Unverified && !d.unknownBits&&!d.faultBits&&!d.stateBits)return I18n::text(29002);
     QStringList lines;
     if(d.noFault())lines<<I18n::text(29003);
     for(unsigned mask=1;mask<=128;mask<<=1)
-        if(d.faultBits&mask)lines<<describe(circuit(p,g,mask),mask);
+        if(d.faultBits&mask){
+            if(!p&&g==Group::Dtc0&&mask==4&&MemsExtendedDtc::pressurePipeFaultKnown(firmware))
+                lines<<I18n::text(29253);
+            else lines<<describe(circuit(p,g,mask),mask);
+        }
     for(unsigned mask=1;mask<=128;mask<<=1)
         if(d.unknownBits&mask)lines<<describe(Circuit::UnidentifiedIndicator,mask);
     for(unsigned mask=1;mask<=128;mask<<=1)

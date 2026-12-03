@@ -359,7 +359,7 @@ void DiagnosticPanel::rebuild(const mems_data &d)
         addCheck(QStringLiteral("DTC %1").arg(group),Mems16Na::rawDtc(v),
             v.faultBits?I18n::text(29051):
             v.availability==Mems16Na::Availability::Missing||v.availability==Mems16Na::Availability::Unverified||v.unknownBits?I18n::text(6849):I18n::text(6816),
-            Mems16Na::dtcText(m_naEvidence.readingProfile().documented,static_cast<Mems16Na::Group>(group),v));
+            Mems16Na::dtcText(m_naEvidence.readingProfile().documented,static_cast<Mems16Na::Group>(group),v,m_naEvidence.firmwareName().c_str()));
     }
     // Observe the same historical bit for every ordinary-frame ECU, without
     // presenting its circuit assignment as proven on unqualified firmware.
@@ -735,7 +735,7 @@ void DiagnosticPanel::rebuildStructured()
                 addCheck(QStringLiteral("DTC %1").arg(group),Mems16Na::rawDtc(v),
                     v.faultBits?I18n::text(29051):
                     v.availability==Mems16Na::Availability::Missing||v.availability==Mems16Na::Availability::Unverified||v.unknownBits?I18n::text(6849):I18n::text(6816),
-                    Mems16Na::dtcText(m_naEvidence.readingProfile().documented,g,v));
+                    Mems16Na::dtcText(m_naEvidence.readingProfile().documented,g,v,m_naEvidence.firmwareName().c_str()));
             }
         }
         for(const auto &fault:faults)

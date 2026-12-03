@@ -127,6 +127,18 @@ int main(int argc,char **argv) {
         CHECK(!MemsPartial::values(unknown).value(QStringLiteral("_faults_complete")).toBool());
         CHECK(MemsPartial::documentedFaultLamp(unknown,2,0x04)==MemsPartial::Lamp::Unknown);
         auto known19=evidence("KBHBG009",0xc2,0,1,0,0,false);
+        a[13]=4;
+        CHECK(!known19.observeRawPair(a.data(),a.size(),nullptr,0,12352));
+        CHECK(MemsPartial::documentedFaultLamp(known19,0,4)==MemsPartial::Lamp::On);
+        CHECK(MemsPartial::systemLamp(known19)==MemsPartial::Lamp::On);
+        CHECK(MemsPartial::faultGroup(known19,0).confirmed==4);
+        const auto pressure=MemsPartial::values(known19);
+        CHECK(pressure.value(QStringLiteral("_confirmed_faults")).toStringList().join(QLatin1Char(' ')).contains(I18n::text(29253)));
+        CHECK(dtcText(nullptr,Group::Dtc0,known19.dtc(Group::Dtc0),known19.firmwareName().c_str()).contains(I18n::text(29253)));
+        CHECK(!unknown.observeRawPair(a.data(),a.size(),nullptr,0,12352));
+        CHECK(MemsPartial::documentedFaultLamp(unknown,0,4)==MemsPartial::Lamp::Unknown);
+        CHECK(MemsPartial::faultGroup(unknown,0).confirmed==0);
+        a[13]=0;
         b.resize(15,0);b[0]=15;b[14]=1;
         CHECK(known19.observeRawPair(a.data(),a.size(),b.data(),b.size(),12352));
         CHECK(MemsPartial::synchronizationFaultLamp(known19)==MemsPartial::Lamp::On);

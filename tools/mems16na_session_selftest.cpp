@@ -231,6 +231,32 @@ int main(int argc,char**argv){
         transaction(known19,0xd0,{0xd0,0x90,0,9,1});
         Bytes name{0xd1,'K','B','H','B','G','0','0','9',0x90,0,9,1};
         transaction(known19,0xd1,name);
+        // Exhaust the byte domain with and without the proven DTC0/04
+        // mapping. No other unknown bit may gain a circuit assignment.
+        SessionEvidence anonymous;
+        for(unsigned raw=0;raw<256;++raw){
+            aa[13]=static_cast<std::uint8_t>(raw);
+            const auto known=known19.receivedDtcByte(Group::Dtc0,aa[13]);
+            const auto generic=anonymous.receivedDtcByte(Group::Dtc0,aa[13]);
+            CHECK(known.raw==raw&&known.faultBits==(raw&7u)&&known.unknownBits==(raw&~7u));
+            CHECK(generic.raw==raw&&generic.faultBits==(raw&3u)&&generic.unknownBits==(raw&~3u));
+            CHECK(!known19.observeRawPair(aa.data(),aa.size(),nullptr,0));
+            const auto isolated=known19.dtc(Group::Dtc0);
+            CHECK(isolated.raw==known.raw&&isolated.faultBits==known.faultBits&&isolated.unknownBits==known.unknownBits);
+            mems_data legacy{};legacy.dtc0=aa[13];known19.discardPair();
+            const auto fallback=receivedDtc(known19,Group::Dtc0,&legacy);
+            CHECK(fallback.raw==known.raw&&fallback.faultBits==known.faultBits&&fallback.unknownBits==known.unknownBits);
+        }
+        aa[13]=0;
+        history.reset();
+        CHECK(!known19.observeRawPair(aa.data(),aa.size(),nullptr,0));
+        CHECK(!history.observe(known19));
+        aa[13]=4;
+        CHECK(!known19.observeRawPair(aa.data(),aa.size(),nullptr,0));
+        CHECK(history.observe(known19));
+        CHECK(!history.observe(known19));
+        aa[13]=1;
+        history.reset();
         bb.resize(15,0);bb[0]=15;
         CHECK(known19.observeRawPair(aa.data(),aa.size(),bb.data(),bb.size()));
         CHECK(!history.observe(known19));
