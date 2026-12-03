@@ -8,8 +8,9 @@ class MainWindow;
 
 namespace MemsOverview {
 struct Dwell {
-    bool available=false;
-    double milliseconds=0;
+    bool available;
+    double milliseconds;
+    Dwell(bool present=false,double ms=0):available(present),milliseconds(ms){}
 };
 // Same historical scale for a complete ordinary receipt and for its
 // independently received 80/17-18 word. Never read an absent byte.

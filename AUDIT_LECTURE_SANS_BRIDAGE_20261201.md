@@ -236,3 +236,8 @@ Le délai commun de 3000 ms rendait indisponible un résultat DTC encore valide 
 ### 03/12/2026 — acquisition de la bobine dans l'Aperçu
 
 `overviewramlive.cpp` consommait `dataReady` puis relisait le cache, susceptible d'être invalidé par D1 ou remplacé entre acquisition et traitement. Les trois signaux de réceptions immuables alimentent désormais le même emplacement, après contrôle de la connexion et de la famille. `overviewramlive.h` conserve exactement le facteur historique 0,002 ms pour le mot 80/17-18 et refuse un mot incomplet. Pour MEMS 3, la disponibilité passive de `coil1_us` suit la dernière tentative du bloc, comme les autres cadrans ; aucune conversion nouvelle pour les octets 2J. L'identifiant affiché provient de la preuve D0/D1 déjà validée par le worker, sans effacement par un D1 silencieux. Échelle 0–5 ms, libellés, unités, commandes et DLL inchangés. Tests préparés pour valeur complète, courte, zéro, mot absent, copie indépendante, cycle long et échec. Contrôle statique ; aucun run ni compilation. Audit général non terminé.
+
+
+### 03/12/2026 — compilation intermédiaire SESSION 333
+
+Compilation EXE x64 explicitement demandée pour l'essai MEMS 2J. Reprise du workflow minimal SESSION 332, avec le code cumulé au commit a359056d84e1c722fe078c67bb29cca324b562d5. Constructeur de Dwell rendu compatible C++11 pour le test de réception indépendant (initialisation par liste). Les tests 2J et 3 sont déjà exécutés par les dépendances post-build de la cible principale. Aucun changement de DLL, Setup, publication ni base documentaire. Validation matérielle MEMS 2J non acquise ; résultat de compilation à vérifier sur le run.
