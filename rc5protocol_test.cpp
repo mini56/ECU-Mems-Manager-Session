@@ -63,7 +63,13 @@ int main(int argc,char **argv)
           "Present/historic DTC decoding without consuming trailing checksum");
 
     check(!Rc5Protocol::decodeFaultPacket(QByteArray::fromHex("c3330009"),&faults),
-          "Reject a fault packet containing a dangling data byte");
+          "Strict API rejects a dangling data byte");
+    bool complete=true;
+    check(Rc5Protocol::decodeFaultPacket(QByteArray::fromHex("c3330009"),&faults,&complete)&&!complete&&faults.isEmpty(),
+          "Validated raw receipt with incomplete records is not a complete zero-fault result");
+    QByteArray partial=QByteArray::fromHex("c533150a00e8");
+    check(Rc5Protocol::decodeFaultPacket(partial,&faults,&complete)&&!complete&&faults.size()==1&&faults.at(0).toMap().value("code").toInt()==0x150a,
+          "Retain complete fault pair preceding an incomplete record");
     check(!Rc5Protocol::decodeFaultPacket(QByteArray::fromHex("82334a"),&faults),
           "Never decode local cable echo as ECU faults");
     check(!Rc5Protocol::decodeFaultPacket(QByteArray::fromHex("c433150ae8"),&faults),

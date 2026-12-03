@@ -143,6 +143,7 @@ public:
                                 const QString &raw){
             if(!m_connected)return;
             m_busy=false;
+            if(!raw.isEmpty())m_raw=raw; // Validated wire evidence, even if incomplete.
             if(ok){
                 m_faults=faults;
                 m_raw=raw;
@@ -230,11 +231,12 @@ public:
                                 const QString &trace){
             if(!m_5asConnected)return;
             m_5asBusy=false;
+            // RX evidence belongs to the existing trace even when the status
+            // decoder refuses the frame. Do not publish failed status fields.
+            if(!trace.isEmpty())m_5asTrace->appendPlainText(trace.trimmed());
             if(ok){
                 m_5asFields=fields;
                 show5AsFields();
-                if(!trace.isEmpty())
-                    m_5asTrace->appendPlainText(trace.trimmed());
                 set5AsStatus(16907);
                 recordPlipSnapshot(fields);
             }else{

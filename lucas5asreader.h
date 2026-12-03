@@ -235,23 +235,31 @@ private:
 
         QElapsedTimer timer;
         timer.start();
+        const auto retainWire=[&](){
+            if(trace&&!m_received.isEmpty())trace->append(QStringLiteral("RX @9600 %1\n")
+                .arg(QString::fromLatin1(m_received.toHex(' ').toUpper())));
+        };
         while(timer.elapsed()<2000 && !cancelled()){
             m_received+=m_port.readAll();
-            if(m_received.size()>256)return false;
             if(Lucas5AsProtocol::extractStatus(m_received,result)){
-                if(trace)
-                    trace->append(QStringLiteral("RX @9600 %1\n")
-                        .arg(QString::fromLatin1(
-                            result->raw.toHex(' ').toUpper())));
+                retainWire();
                 m_received.clear();
                 return true;
             }
+            // The complete wire receipt is retained even on malformed or
+            // oversized input. Do not treat it as a valid status packet.
+            if(m_received.size()>Lucas5AsProtocol::kMaxPacketBytes+2){retainWire();return false;}
             const int remaining=2000-int(timer.elapsed());
             if(remaining<=0)break;
             m_port.waitForReadyRead(qMin(50,remaining));
-            if(!portUsable())return false;
+            if(!portUsable()){retainWire();return false;}
         }
-        return false;
+        // Only a finished, non-cancelled transaction resolves an ambiguous
+        // 83 echo/length boundary; the original wire bytes remain logged.
+        const bool complete=!cancelled()&&portUsable()&&Lucas5AsProtocol::extractStatus(m_received,result,nullptr,true);
+        retainWire();
+        if(complete)m_received.clear();
+        return complete;
     }
     QSerialPort m_port; // Created and used exclusively on worker thread.
     QByteArray m_received;
@@ -339,7 +347,7 @@ public slots:
         QString trace;
         if(m_session->readStatus(&status,cancelled,&trace))
             emit statusRead(true,Lucas5AsReader::packetValues(status),trace);
-        else emit statusRead(false,QVariantMap(),QString());
+        else emit statusRead(false,QVariantMap(),trace);
     }
     void pulseOutput(int output)
     {

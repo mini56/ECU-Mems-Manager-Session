@@ -161,9 +161,9 @@ int main()
     require(decoded.ignition.available && decoded.doors.available,
             "Early switch fields survive shorter frame");
     require(decoded.serialLittleEndian.isEmpty() &&
-            decoded.fobCountersRaw.isEmpty() &&
+            decoded.fobCountersRaw.size()==3 && decoded.fobCountersRaw.at(0)==1 &&
             decoded.unitDescription.isEmpty(),
-            "Missing serial, fob and description fields must not be invented");
+            "Present fob octets survive; missing serial and fourth counter are not invented");
     require(!decodeStatus(raw.left(18),&decoded),
             "Never decode a truncated packet with mismatching length");
     require(!decodeStatus(QByteArray(),&decoded),
@@ -175,7 +175,18 @@ int main()
     require(!decodeStatus(bad,&decoded),
             "Declaring the wrong length invalidates a frame");
     require(!decodeStatus(QByteArray(128,char(0)),&decoded),
-            "Reject oversized frames");
+            "Reject inconsistent declared length");
+    for(int n=128;n<=255;++n){
+        QByteArray longStatus(n,char(0));longStatus[0]=char(n);
+        require(decodeStatus(longStatus,&decoded)&&decoded.raw==longStatus,
+                "Every representable coherent length retains all bytes");
+        require(extractStatus(longStatus,&decoded,nullptr,true)&&decoded.raw==longStatus,
+                "Unambiguous long status without cable echo");
+        const QByteArray echoed=QByteArray::fromHex("83")+longStatus;
+        if(n==130)require(!extractStatus(echoed,&decoded,nullptr,true),"Ambiguous 131-byte receipt cannot be assigned a boundary");
+        else require(extractStatus(echoed,&decoded,nullptr,true)&&decoded.raw==longStatus,
+                     "Unambiguous long status with cable echo");
+    }
 
     const QByteArray echoAndStatus=QByteArray::fromHex("0083")+raw+
                                     QByteArray::fromHex("F6");

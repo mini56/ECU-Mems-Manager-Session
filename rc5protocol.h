@@ -59,11 +59,16 @@ inline int descriptionKey(quint16 code)
     return 16880;
 }
 // One fully validated frame only: don't decode the trailing checksum as a DTC.
-inline bool decodeFaultPacket(const QByteArray &p,QVariantList *faults)
+inline bool isFaultReceipt(const QByteArray &p){
+    return validPacket(p)&&(byte(p,0)&0xC0u)==0xC0u&&p.size()>=3&&byte(p,1)==0x33;
+}
+inline bool decodeFaultPacket(const QByteArray &p,QVariantList *faults,bool *complete=nullptr)
 {
-    if(!faults || !validPacket(p) || (byte(p,0)&0xC0u)!=0xC0u ||
-       p.size()<3 || byte(p,1)!=0x33 || (p.size()-3)%2!=0)
-        return false;
+    if(complete)*complete=false;
+    if(!faults||!isFaultReceipt(p))return false;
+    const bool allRecords=(p.size()-3)%2==0;
+    if(!allRecords&&!complete)return false; // Preserve the strict historical API.
+    if(complete)*complete=allRecords;
     QVariantList result;
     for(int i=2;i+1<p.size()-1;i+=2){
         const quint16 id=quint16((quint16(byte(p,i))<<8)|byte(p,i+1));
@@ -118,11 +123,13 @@ public:
         QByteArray rx;
         if(!exchange(request(0x33),QByteArray(),true,1300,cancelled,&rx))
             return false;
-        QVariantList decoded;
-        if(!decodeFaultPacket(rx,&decoded))return false;
-        if(faults)*faults=decoded;
+        // A validated raw reply remains evidence even when its record
+        // sequence is incomplete. Never report incomplete as zero faults.
         if(raw)*raw=QString::fromLatin1(rx.toHex(' ').toUpper());
-        return true;
+        QVariantList decoded;bool complete=false;
+        if(!decodeFaultPacket(rx,&decoded,&complete))return false;
+        if(faults)*faults=decoded;
+        return complete;
     }
     // Only called by explicit Airbag "Effacer les défauts" action.
     bool clearFaults(const Cancelled &cancelled)
@@ -192,8 +199,7 @@ private:
                 m_rx.remove(0,n);
                 if(p==sent || (byte(p,0)&0xC0u)!=0xC0u)continue;
                 if(faults){
-                    QVariantList unused;
-                    if(decodeFaultPacket(p,&unused)){
+                    if(isFaultReceipt(p)){
                         if(response)*response=p;
                         return true;
                     }
@@ -265,7 +271,7 @@ public slots:
         QString raw;
         if(m_session->readFaults(&faults,&raw,cancelled))
             emit faultsRead(true,faults,raw);
-        else emit faultsRead(false,QVariantList(),QString());
+        else emit faultsRead(false,faults,raw);
     }
     void clearFaults()
     {

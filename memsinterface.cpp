@@ -468,7 +468,8 @@ void MEMSInterface::runServiceLoop()
   // a prerequisite for ordinary MEMS 1.9 passive decoding.
   m_naSession.setOrdinary19Transport(family==MemsEcuFamily::Mems19);
   bool transportHealthy = true;
-  { QMutexLocker locker(&m_dataMutex); m_mems2jValues.clear();m_mems2jFaults.clear(); }
+  // The connection handshake may already have returned valid 2J/3 data.
+  // Its session owns that cache; clearing here loses the initial evidence.
   m_instrumentOtherForced.storeRelease(0);
   // The instrument capabilities depend on the exact firmware, not the
   // vehicle of reference. Obtain D1 once in the normal diagnostic session

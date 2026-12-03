@@ -73,7 +73,10 @@ inline bool outputTestCommands(int output,quint8 *start,quint8 *stop)
     *stop=static_cast<quint8>(0x20u|quint8(output));
     return true;
 }
-constexpr int kMaxDocumentedPacketBytes = 127;
+// The unsigned length octet represents up to 255 bytes. This is a
+// framing capacity, not a claim that every length occurs on hardware.
+constexpr int kMaxPacketBytes = 255;
+constexpr int kMaxDocumentedPacketBytes = 127; // Historical documentation extent only.
 
 // Ten ISO-style asynchronous bits, start=0, LSB-first data, stop=1.
 // The actual USB KKL BREAK timing and 5AS handshake remain subject to
@@ -133,7 +136,7 @@ inline SwitchField switchAt(const QByteArray &p, int offset)
 // Preserve the exact raw bytes; never invent a checksum or field meaning.
 inline bool decodeStatus(const QByteArray &packet,StatusPacket *out)
 {
-    if(!out || packet.size() < 2 || packet.size() > kMaxDocumentedPacketBytes)
+    if(!out || packet.size() < 2 || packet.size() > kMaxPacketBytes)
         return false;
     if(octet(packet,0) != packet.size())
         return false;
@@ -143,10 +146,10 @@ inline bool decodeStatus(const QByteArray &packet,StatusPacket *out)
     decoded.ignition=switchAt(packet,6);
     decoded.doors=switchAt(packet,9);
     decoded.possibleBoot=switchAt(packet,11);
-    if(packet.size() > 19){
-        for(int i=16;i<=19;++i)
-            decoded.fobCountersRaw.append(octet(packet,i));
-    }
+    // Counters occupy independent octets. Do not lose earlier counters
+    // when a coherent shorter packet lacks one of the later counters.
+    for(int i=16;i<=19&&i<packet.size();++i)
+        decoded.fobCountersRaw.append(octet(packet,i));
     if(packet.size() > 22)
         decoded.serialLittleEndian=packet.mid(20,3);
     if(packet.size() > 35){
@@ -170,17 +173,44 @@ inline bool decodeStatus(const QByteArray &packet,StatusPacket *out)
 // payload bytes looking for a small fake "length": a truncated real packet
 // may contain such bytes at indices 16..19 (PLIP counters).
 inline bool extractStatus(const QByteArray &received,StatusPacket *out,
-                          int *frameOffset=nullptr)
+                          int *frameOffset=nullptr,bool transactionEnded=false)
 {
     if(!out)return false;
     int offset=0;
+    while(offset<received.size()&&octet(received,offset)==0)++offset;
+    // A long reply beginning with 83 is ambiguous with the command echo.
+    // Wait for the end of the transaction and require a unique candidate
+    // consuming the remaining bytes. Keep the existing short-reply path.
+    if(offset<received.size()&&octet(received,offset)==kReadStatusCommand){
+        int next=offset+1;
+        while(next<received.size()&&(octet(received,next)==0||octet(received,next)==kReadStatusCommand))++next;
+        const bool longCandidate=received.size()-offset>=131||
+            (next<received.size()&&octet(received,next)>=128);
+        if(longCandidate){
+            if(!transactionEnded)return false;
+            int match=-1;
+            for(int i=offset;i<received.size();++i){
+                const int n=octet(received,i);
+                if(n>=2&&received.size()-i==n){
+                    if(match>=0)return false; // Two equally coherent boundaries.
+                    match=i;
+                }
+                if(n!=0&&n!=kReadStatusCommand)break;
+            }
+            if(match<0)return false;
+            StatusPacket candidate;
+            if(!decodeStatus(received.mid(match),&candidate))return false;
+            if(frameOffset)*frameOffset=match;
+            *out=candidate;return true;
+        }
+    }
     while(offset<received.size() &&
           (octet(received,offset)==0x00u ||
            octet(received,offset)==kReadStatusCommand))
         ++offset;
     if(offset>=received.size())return false;
     const int n=octet(received,offset);
-    if(n<2 || n>kMaxDocumentedPacketBytes ||
+    if(n<2 || n>kMaxPacketBytes ||
        received.size()-offset<n)
         return false;
     StatusPacket candidate;
