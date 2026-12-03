@@ -1,6 +1,7 @@
 #include <QCoreApplication>
 #include <QDebug>
 #include <algorithm>
+#include <cstdio>
 #include "mems2jprotocol.h"
 #include "mems_structured_sample_qt.h"
 
@@ -9,7 +10,10 @@ int main(int argc, char **argv)
 {
     QCoreApplication app(argc,argv);
     auto require=[](bool ok, const char *name) -> bool {
-        if (!ok) qCritical() << "FAIL MEMS 2J:" << name;
+        if (!ok) {
+            std::fprintf(stderr, "FAIL MEMS 2J: %s\n", name);
+            std::fflush(stderr);
+        }
         return ok;
     };
     using namespace Mems2JProtocol;
@@ -817,6 +821,9 @@ int main(int argc, char **argv)
         ok&=require(record.value("_measurement_available").toMap()==samples.value("_measurement_available").toMap(),
             "acquisition metadata retained in existing journal");
     }
-    if(ok) qInfo() << "PASS MEMS 2J frames, authentication, measurements and Mini fault flags";
+    if(ok) {
+        std::fprintf(stdout, "PASS MEMS 2J frames, authentication, measurements and Mini fault flags\n");
+        std::fflush(stdout);
+    }
     return ok?0:1;
 }

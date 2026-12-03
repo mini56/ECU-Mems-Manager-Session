@@ -186,6 +186,9 @@ add_custom_command(TARGET ${PNAME} POST_BUILD
 # Synthetic MEMS 2J read-only K-Line frames and decoders (no ECU required).
 add_executable(mems2j_protocol_selftest mems2jprotocol_test.cpp mems2jprotocol.h)
 target_link_libraries(mems2j_protocol_selftest PRIVATE Qt5::Core Qt5::SerialPort)
+if(MSVC)
+    target_compile_options(mems2j_protocol_selftest PRIVATE /utf-8)
+endif()
 add_dependencies(${PNAME} mems2j_protocol_selftest)
 add_custom_command(TARGET ${PNAME} POST_BUILD
     COMMAND "$<TARGET_FILE:mems2j_protocol_selftest>")
