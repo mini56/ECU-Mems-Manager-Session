@@ -617,11 +617,15 @@ bool verifyUi(MainWindow &window)
     QTabWidget *tabs=window.findChild<QTabWidget*>(QStringLiteral("Tab_main"));
     QListWidget *navigation=window.findChild<QListWidget*>(QStringLiteral("uiRebuildNav"));
     ok=check(window.property("uiShellReady").toBool(),"Native shell not constructed") && ok;
-    ok=check(tabs && tabs->count()==16,"Official 16 pages are not present") && ok;
-    ok=check(navigation && navigation->count()==16,"Sidebar does not contain the 16 official entries") && ok;
-    if (!tabs || !navigation || tabs->count()!=16 || navigation->count()!=16)
+    ok=check(tabs && tabs->count()==17,"Official 17 pages are not present") && ok;
+    ok=check(navigation && navigation->count()==17,"Sidebar does not contain the 17 official entries") && ok;
+    if (!tabs || !navigation || tabs->count()!=17 || navigation->count()!=17)
         return false;
 
+    ok=check(window.findChild<QWidget*>(QStringLiteral("mems2j_test_tab"))!=nullptr &&
+             window.findChild<QPushButton*>(QStringLiteral("mems2jTestStart"))!=nullptr &&
+             window.findChild<QPushButton*>(QStringLiteral("mems2jTestStop"))!=nullptr,
+             "Dedicated MEMS 2J test controls missing")&&ok;
     // Verify actual painted Qt tooltip borders, not only stylesheet strings.
     auto renderedTooltip=[&](bool dark){
         for(QWidget *tip:QApplication::topLevelWidgets()){
@@ -1300,7 +1304,7 @@ bool verifyUi(MainWindow &window)
 
     // A switch must work from both the sidebar and the underlying tab widget.
     // No test clicks ECU connection, actuator, reset or session buttons.
-    for (int i=0;i<16;i++){
+    for (int i=0;i<17;i++){
         QWidget *page=actualPage(tabs->widget(i));
         ok=check(page!=nullptr,"Missing page widget") && ok;
         ok=check(!tabs->tabText(i).trimmed().isEmpty(),"Missing translated page title") && ok;
@@ -1324,7 +1328,7 @@ bool verifyUi(MainWindow &window)
                      navigation->width()==236,
                      "Every page must preserve the original 236px menu width") && ok;
     }
-    for (int i=15;i>=0;i--){
+    for (int i=16;i>=0;i--){
         tabs->setCurrentIndex(i);
         QCoreApplication::processEvents();
         ok=check(navigation->currentRow()==i &&
@@ -1368,7 +1372,7 @@ bool verifyUi(MainWindow &window)
     for (const QSize size : {QSize(1024,700),QSize(1200,768),QSize(1280,800),QSize(1366,768),QSize(1920,1080)}){
         window.resize(size);
         QCoreApplication::processEvents();
-        ok=check(tabs->count()==16 && navigation->count()==16,
+        ok=check(tabs->count()==17 && navigation->count()==17,
                  "Page count changed on resize") && ok;
         ok=check(tabs->currentIndex()==navigation->currentRow() &&
                  navigation->selectedItems().size()==1 &&
@@ -1487,7 +1491,7 @@ bool verifyUi(MainWindow &window)
 
     // SESSION 157 let the dark-only rebuild override the saved "Clair"
     // choice at startup. Test a real two-way theme switch on the native
-    // 16-page shell, with the existing geometry and selection intact.
+    // 17-page shell, with the existing geometry and selection intact.
     const bool initialDark=qApp->property("ecuDarkTheme").toBool();
     const int originalTab=tabs->currentIndex();
     const int originalWidth=navigation->width();
@@ -1570,7 +1574,7 @@ bool verifyUi(MainWindow &window)
             ok=check(dark?actualDark:actualLight,
                      "Rendered menu surface must be light or dark, not merely a saved theme preference") && ok;
         }
-        ok=check(tabs->count()==16 && navigation->count()==16 &&
+        ok=check(tabs->count()==17 && navigation->count()==17 &&
                  navigation->width()==originalWidth &&
                  navigation->item(0)->sizeHint().height()==originalRow &&
                  tabs->currentIndex()==originalTab &&
@@ -1578,7 +1582,7 @@ bool verifyUi(MainWindow &window)
                  navigation->selectedItems().size()==1 &&
                  navigation->selectedItems().first()==
                      navigation->item(originalTab),
-                 "Theme changes must not disturb 16 pages, sidebar geometry or selection") && ok;
+                 "Theme changes must not disturb 17 pages, sidebar geometry or selection") && ok;
 
         // Capture the real installed widgets, rather than treating geometry checks
         // as human visual approval. Restore the original size and selected page.
@@ -1679,11 +1683,11 @@ bool verifyUi(MainWindow &window)
         }
     }
 
-    // Native six-language visual regression: all 16 page titles follow the
+    // Native six-language visual regression: all 17 page titles follow the
     // selected SESSION language, not the Windows system locale.
-    const int officialTitleKeys[16] = {
+    const int officialTitleKeys[17] = {
         1001,7900,2001,4001,3001,7013,7940,7018,7017,7012,
-        5001,7152,6002,19000,16200,16800
+        5001,7152,6002,19000,16200,16800,19000
     };
     for (const QString &language : {
              QStringLiteral("en"),QStringLiteral("es"),
@@ -1696,12 +1700,12 @@ bool verifyUi(MainWindow &window)
         QEvent languageChange(QEvent::LanguageChange);
         QCoreApplication::sendEvent(&window,&languageChange);
         QCoreApplication::processEvents();
-        ok=check(tabs->count()==16 && navigation->count()==16,
-                 "Language changed the official 16-page count") && ok;
-        for (int i=0;i<16;i++) {
+        ok=check(tabs->count()==17 && navigation->count()==17,
+                 "Language changed the official 17-page count") && ok;
+        for (int i=0;i<17;i++) {
             ok=check(navigation->item(i)->text()==tabs->tabText(i),
                      "Sidebar and page titles disagree in selected language") && ok;
-            ok=check(tabs->tabText(i)==I18n::text(officialTitleKeys[i]),
+            ok=check(tabs->tabText(i)==(i==16?QString(I18n::text(19000)).replace(QStringLiteral("1.9"),QStringLiteral("2J")):I18n::text(officialTitleKeys[i])),
                      "Page title does not match selected SESSION language") && ok;
         }
         QWidget *adjust = window.findChild<QWidget*>(QStringLiteral("settingsAdjust"));
@@ -2126,7 +2130,7 @@ bool verifyUi(MainWindow &window)
         }
     }
 
-    if (ok) qInfo().noquote() << "SESSION_UI_SMOKE_PASS 16 native pages, bidirectional navigation, "
+    if (ok) qInfo().noquote() << "SESSION_UI_SMOKE_PASS 17 native pages, bidirectional navigation, "
                                "five window sizes, light/dark theme switching, Help and Options, "
                                "approved visual style, all six interface languages, MEMS/Settings/ROSCO, dwell 0-5ms";
     return ok;

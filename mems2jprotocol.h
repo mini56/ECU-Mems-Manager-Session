@@ -351,47 +351,79 @@ inline bool decodeMeasurement(quint8 id, const QByteArray &p, QVariantMap *out)
     }
 }
 
+// Documented 25 ms recessive interval, plus the archived RoverMEMS
+// implementation's additional 50 ms. Retry only absent wake response.
+inline constexpr int wakeHighMs(unsigned attempt){return attempt==0?25:75;}
+inline bool retryWake(ReplyStatus status,bool cancelled,bool usable){
+    return status==ReplyStatus::Timeout&&!cancelled&&usable;
+}
 class Session
 {
 public:
     bool connectTo(const QString &portName, const std::function<bool()> &cancelled,
-                   QVariantMap *initialReceipt=nullptr)
+                   QVariantMap *initialReceipt=nullptr,
+                   const std::function<void(const QString&)> &report={})
     {
         if(initialReceipt)initialReceipt->clear();
         close();
+        const auto note=[&](const QString &s){if(report)report(s);};
+        const auto fail=[&](const QString &s){note(s);close();return false;};
+        if(cancelled())return fail(QStringLiteral("cancelled"));
         m_serial.setPortName(portName);
+        note(QStringLiteral("open-10400-8N1"));
         if (!m_serial.setBaudRate(10400) ||
             !m_serial.setDataBits(QSerialPort::Data8) ||
             !m_serial.setParity(QSerialPort::NoParity) ||
             !m_serial.setStopBits(QSerialPort::OneStop) ||
             !m_serial.setFlowControl(QSerialPort::NoFlowControl) ||
             !m_serial.open(QIODevice::ReadWrite))
-            return false;
-        m_serial.clear(QSerialPort::AllDirections);
-        if (!m_serial.setBreakEnabled(false)) { close(); return false; }
-        QThread::msleep(200);
-        if (cancelled()) { close(); return false; }
-        if (!m_serial.setBreakEnabled(true)) { close(); return false; }
-        QThread::msleep(25);
-        if (!m_serial.setBreakEnabled(false)) { close(); return false; }
-        QThread::msleep(75); // 25 ms high + 50 ms extra from archived RoverMEMS
-        if (cancelled()) { close(); return false; }
-        m_lastSent = QByteArray::fromHex("8113f7810c");
-        if (traceWrite(m_lastSent) != m_lastSent.size() ||
-            !m_serial.waitForBytesWritten(400))
-        { close(); return false; }
+            return fail(QStringLiteral("port-open-or-configuration-failed: ")+m_serial.errorString());
         QByteArray reply;
-        if (receive(QByteArray::fromHex("c1d58f"),0x81,1200,cancelled,&reply) != Status::Positive ||
-            exchange(QByteArray::fromHex("10a0"),QByteArray::fromHex("50"),900,cancelled,&reply) != Status::Positive ||
-            exchange(QByteArray::fromHex("2701"),QByteArray::fromHex("6701"),900,cancelled,&reply) != Status::Positive ||
-            reply.size()<4)
-        { close(); return false; }
+        bool woke=false;
+        for(unsigned attempt=0;attempt<2;++attempt){
+            if(cancelled())return fail(QStringLiteral("cancelled"));
+            m_receive.clear();m_lastSent.clear();
+            m_serial.clear(QSerialPort::AllDirections);
+            if(!m_serial.setBreakEnabled(false))return fail(QStringLiteral("break-release-failed"));
+            // Idle line before each independent wake; allow recovery after
+            // another protocol or failed initialisation, without ECU writes.
+            for(int i=0;i<40;++i){
+                if(cancelled())return fail(QStringLiteral("cancelled"));
+                QThread::msleep(50);
+            }
+            note(QStringLiteral("fast-init attempt=%1 low=25 high=%2").arg(attempt+1).arg(wakeHighMs(attempt)));
+            QElapsedTimer timing;timing.start();
+            if(!m_serial.setBreakEnabled(true))return fail(QStringLiteral("break-assert-failed"));
+            QThread::msleep(25);
+            if(!m_serial.setBreakEnabled(false))return fail(QStringLiteral("break-release-failed"));
+            const auto lowElapsed=timing.elapsed();
+            timing.restart();
+            QThread::msleep(static_cast<unsigned long>(wakeHighMs(attempt)));
+            if(cancelled())return fail(QStringLiteral("cancelled"));
+            m_lastSent=QByteArray::fromHex("8113f7810c");
+            const auto highElapsed=timing.elapsed();
+            if(traceWrite(m_lastSent)!=m_lastSent.size()||!m_serial.waitForBytesWritten(400))
+                return fail(QStringLiteral("wake-write-failed"));
+            note(QStringLiteral("host-break-elapsed=%1 host-release-to-write=%2 ms").arg(lowElapsed).arg(highElapsed));
+            const auto status=receive(QByteArray::fromHex("c1d58f"),0x81,1200,cancelled,&reply);
+            if(status==Status::Positive){woke=true;note(QStringLiteral("wake-response-confirmed"));break;}
+            note(QStringLiteral("wake-response-not-confirmed status=%1").arg(int(status)));
+            if(!retryWake(status,cancelled(),transportUsable()))break;
+        }
+        if(!woke)return fail(QStringLiteral("wake-failed"));
+        if(exchange(QByteArray::fromHex("10a0"),QByteArray::fromHex("50"),900,cancelled,&reply)!=Status::Positive)
+            return fail(QStringLiteral("diagnostic-session-not-confirmed"));
+        note(QStringLiteral("diagnostic-session-confirmed"));
+        if(exchange(QByteArray::fromHex("2701"),QByteArray::fromHex("6701"),900,cancelled,&reply)!=Status::Positive||reply.size()<4)
+            return fail(QStringLiteral("seed-response-not-confirmed"));
+        note(QStringLiteral("seed-response-confirmed"));
         const quint16 seed = u16(reply,2);
         const quint16 key = seed ? generateKey(seed) : 0;
         QByteArray sendKey = QByteArray::fromHex("2702");
         sendKey.append(char(key>>8)); sendKey.append(char(key&0xFFu));
         if (exchange(sendKey,QByteArray::fromHex("6702"),900,cancelled,&reply) != Status::Positive)
-        { close(); return false; }
+            return fail(QStringLiteral("session-key-not-confirmed"));
+        note(QStringLiteral("session-key-confirmed"));
 
         // The ECU has already confirmed wake-up, session, seed and key.
         // Some 2J variants can reject an individual sensor such as 21 09;
@@ -408,6 +440,7 @@ public:
         if(initialReceipt)*initialReceipt=m_values;
         if(cancelled()||!transportUsable()){close();return false;}
         m_ready = true;
+        note(QStringLiteral("connected"));
         return true;
     }
 

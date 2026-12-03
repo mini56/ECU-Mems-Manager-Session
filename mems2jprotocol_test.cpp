@@ -14,6 +14,12 @@ int main(int argc, char **argv)
     };
     using namespace Mems2JProtocol;
     bool ok=true;
+    ok&=require(wakeHighMs(0)==25&&wakeHighMs(1)==75,"documented and archived fast wake timings");
+    for(bool cancelled:{false,true})for(bool usable:{false,true}){
+        ok&=require(retryWake(ReplyStatus::Timeout,cancelled,usable)==(!cancelled&&usable),"retry only absent wake on usable transport");
+        for(auto status:{ReplyStatus::Positive,ReplyStatus::Negative,ReplyStatus::StoppedPositive,ReplyStatus::StoppedNegative})
+            ok&=require(!retryWake(status,cancelled,usable),"never retry wake after a verified reply");
+    }
     // A verified, buffered response is usable at the end of the read
     // window. Only cancellation or a real transport failure interrupts it.
     for(bool positive:{false,true}){

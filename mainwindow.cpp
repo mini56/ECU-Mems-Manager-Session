@@ -324,6 +324,10 @@ m_mems(0), m_diagnosticPanel(0), m_options(0), m_pleaseWaitBox(0), m_helpViewerD
           [](const QString &port,const QString &detail){
               EcuCommunicationLog::note(QStringLiteral("WAKEUP port=%1 status=%2").arg(port,detail));
           });
+  connect(m_mems,&MEMSInterface::mems2jWakeupDiagnostic,this,
+          [](const QString &port,const QString &detail){
+              EcuCommunicationLog::note(QStringLiteral("WAKEUP_2J port=%1 status=%2").arg(port,detail));
+          });
   connect(m_mems, SIGNAL(interfaceThreadReady()), this, SLOT(onInterfaceThreadReady()));
   connect(m_mems, SIGNAL(notConnected()), this, SLOT(onNotConnected()));
   connect(m_mems, &MEMSInterface::gotEcuId, this, &MainWindow::onEcuIdReceived);
@@ -1018,6 +1022,7 @@ void MainWindow::onConnectClicked()
   const QString origin=m_ui->m_connectButton->property("connectionRequestOrigin").toString();
   if (m_closing || !m_reconnectPolicy.startManual())
     return;
+  m_mems->setDirectMems2J(origin==QStringLiteral("test2j_demarrer"));
   startConnectionAttempt(origin.isEmpty()?QStringLiteral("barre_superieure"):origin);
 }
 

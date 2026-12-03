@@ -50,6 +50,7 @@ public:
     bool isConnected();
     // GUI owner calls this only before an accepted new connection request.
     void prepareConnectionRequest() { m_disconnectRequested.storeRelease(0); }
+    void setDirectMems2J(bool enabled){m_directMems2J.storeRelease(enabled?1:0);}
     void disconnectFromECU();
     void requestShutdown();
     // Null if no complete legacy sample is available in the current session.
@@ -189,6 +190,7 @@ signals:
     void protocolResponse(quint8 command, QByteArray response);
     void serialInterfaceDetected(QString portName, QString adapterFamily, QString protocolName);
     void mems19WakeupDiagnostic(QString portName, QString detail);
+    void mems2jWakeupDiagnostic(QString portName, QString detail);
     void ecuIdentityDetected(QString description);
     void injectionRamTestFinished(bool success,
                                   quint16 baseRaw,
@@ -239,6 +241,7 @@ private:
     void noteMems19Closure(const QString &devicePath);
     bool waitMems19QuietLine(const QString &devicePath);
     QAtomicInteger<int> m_disconnectRequested{0};
+    QAtomicInteger<int> m_directMems2J{0};
     QAtomicInteger<int> m_shutdownRequested{0};
     QAtomicInteger<int> m_connectedState{0};
     QAtomicInteger<int> m_mappedInjectionRequested{0};

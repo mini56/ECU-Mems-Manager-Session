@@ -699,7 +699,10 @@ bool MEMSInterface::connectToECU()
         const DetectedSerialAdapter &adapter) -> bool {
         Mems2JProtocol::Session *session = new Mems2JProtocol::Session;
         QVariantMap initialReceipt;
-        if (!session->connectTo(adapter.qtPortName, cancelled,&initialReceipt) || cancelled())
+        const auto report=[this,&adapter](const QString &detail){
+            emit mems2jWakeupDiagnostic(adapter.portName,detail);
+        };
+        if (!session->connectTo(adapter.qtPortName, cancelled,&initialReceipt,report) || cancelled())
         {
             if(MemsStructuredSample::latestJournalEvidence(initialReceipt)>0)
                 publishTerminalEvidence(initialReceipt,QStringLiteral("MEMS2J"));
@@ -764,6 +767,12 @@ bool MEMSInterface::connectToECU()
         if (cancelled())
             break;
 
+        // The dedicated test explicitly requests only MEMS 2J. Normal
+        // toolbar detection and all other ECU families remain unchanged.
+        if(m_directMems2J.loadAcquire()!=0){
+            if(connectMems2J(adapter))return true;
+            continue;
+        }
         const bool preferKLine = SerialAdapterDetector::prefersKLineFirst(adapter);
 
         if (preferKLine)

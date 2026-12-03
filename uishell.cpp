@@ -39,6 +39,7 @@
 #include "diagnosticpanel.h"
 #include "iamemstab.h"
 #include "mems19testtab.h"
+#include "mems2jtesttab.h"
 #include "usbcablediagnostictab.h"
 #include "othercontrolunitstab.h"
 #include "overviewpage.h"
@@ -306,7 +307,7 @@ static QWidget *realPage(QWidget *tab)
     return tab;
 }
 
-static const int kFinalTabCount = 16;
+static const int kFinalTabCount = 17;
 
 struct TabSpec
 {
@@ -330,7 +331,8 @@ static const TabSpec kTabs[kFinalTabCount] = {
     {"interactive",  6002},
     {"mems19_test", 19000},
     {"usb_cable",    0},
-    {"other_ecus",   16800}
+    {"other_ecus",   16800},
+    {"mems2j_test", 19000}
 };
 
 static QString translatedTitle(int rank)
@@ -342,6 +344,8 @@ static QString translatedTitle(int rank)
         return I18n::text(16200);
     if (rank == 15)
         return I18n::text(16800);
+    if (rank == 16)
+        return Mems2JTestTab::title();
     return I18n::text(kTabs[rank].translationKey).trimmed();
 }
 
@@ -414,6 +418,7 @@ static QIcon iconForRank(int rank)
     case 12:
         p.drawRoundedRect(QRectF(3,4,16,14),2,2); p.drawLine(6,8,9,11); p.drawLine(9,11,6,14); p.drawLine(11.5,14,16,14);
         break;
+    case 16:
     case 13:
         p.drawRoundedRect(QRectF(3,5,10,12),2,2); p.drawLine(13,9,18,9); p.drawLine(13,13,18,13); p.drawLine(18,7,18,15);
         p.drawLine(5,8,10,8); p.drawLine(5,11,10,11); p.drawLine(5,14,10,14);
@@ -471,6 +476,7 @@ static int rankForTab(QWidget *tab)
     if (name == QStringLiteral("mems19_test_tab")) return 13;
     if (name == QStringLiteral("usb_cable_diagnostic_tab")) return 14;
     if (name == QStringLiteral("other_ecus_tab")) return 15;
+    if (name == QStringLiteral("mems2j_test_tab")) return 16;
 
     if (qobject_cast<DiagnosticPanel*>(page)) return 5;
     if (qobject_cast<AnalysisTab*>(page)) return 7;
@@ -559,6 +565,10 @@ static void ensureDynamicPages(MainWindow *window, QTabWidget *tabs)
         // protocols will be connected in later, separately reviewed work.
         OtherControlUnitsTab *other = new OtherControlUnitsTab(tabs);
         tabs->addTab(other, translatedTitle(15));
+    }
+    if (!findTabByRank(tabs,16) && window->memsInterface()){
+        auto *test=new Mems2JTestTab(window->memsInterface(),tabs);
+        tabs->addTab(test,translatedTitle(16));
     }
 }
 
@@ -1113,7 +1123,7 @@ static void applyResponsive(QMainWindow *window)
         const int oldIndex=root->indexOf(tabs);if(oldIndex>=0)root->removeWidget(tabs);
         QFrame *workspace=new QFrame(central);workspace->setObjectName(QStringLiteral("uiRebuildWorkspace"));workspace->setAttribute(Qt::WA_StyledBackground,true);workspace->setStyleSheet(QStringLiteral("#uiRebuildWorkspace{background:%1;border:0;}").arg(QString::fromLatin1(kBg)));QHBoxLayout *wh=new QHBoxLayout(workspace);wh->setContentsMargins(0,0,0,0);wh->setSpacing(0);
         QListWidget *nav=new QListWidget(workspace);nav->setObjectName(QStringLiteral("uiRebuildNav"));nav->setFocusPolicy(Qt::NoFocus);nav->setSelectionMode(QAbstractItemView::SingleSelection);nav->setUniformItemSizes(true);nav->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-        // The official 16 entries are created once by applyDeterministicNavigation().
+        // The official 17 entries are created once by applyDeterministicNavigation().
         tabs->setStyleSheet(QStringLiteral("QTabWidget::pane{border:0;background:%1;}").arg(QString::fromLatin1(kBg)));
         wh->addWidget(nav);wh->addWidget(tabs,1);root->insertWidget(oldIndex<0?1:oldIndex,workspace,1);
         for(int i=0;i<tabs->count();++i){QWidget *page=realPage(tabs->widget(i));if(!page)continue;if(QScrollArea *scroll=qobject_cast<QScrollArea*>(tabs->widget(i))){scroll->setWidgetResizable(true);scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);page->setMinimumSize(0,0);}const QString title=titleForIndex(tabs,i);if(!usesDedicatedLayout(page,i))composeGenericPage(page,title,i);}
@@ -1121,7 +1131,7 @@ static void applyResponsive(QMainWindow *window)
         if(mapped)tabs->tabBar()->hide();
         else {
             tabs->tabBar()->show();
-            qCritical() << "SESSION official navigation could not initialize all 16 pages";
+            qCritical() << "SESSION official navigation could not initialize all 17 pages";
         }
         buildOverviewPage(window);
         buildEcuControlPages(window);
@@ -1200,6 +1210,8 @@ void retranslateUiShell(QMainWindow *window)
         applyDeterministicNavigation(qobject_cast<MainWindow*>(window));
         if (QWidget *page = window->findChild<QWidget*>(QStringLiteral("other_ecus_tab")))
             static_cast<OtherControlUnitsTab*>(page)->retranslate();
+        if (QWidget *page=window->findChild<QWidget*>(QStringLiteral("mems2j_test_tab")))
+            static_cast<Mems2JTestTab*>(page)->retranslate();
     }
 }
 
