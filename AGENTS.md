@@ -2,6 +2,8 @@
 
 **ORDRE IMPÉRATIF, PERMANENT ET PRIORITAIRE DE L'UTILISATEUR — réitéré le 2 décembre 2026 : SUPPRIMER TOUS LES BRIDAGES INJUSTIFIÉS DANS L'ENSEMBLE DU PROGRAMME, SANS EXCEPTION, ET INTERDIRE LEUR RÉINTRODUCTION.**
 
+**La liste des firmwares examinés ne doit jamais constituer une liste d'autorisation de fonctionnement.**
+
 Cet ordre ne se limite ni aux bridages par firmware, ni à un calculateur, ni à une famille, ni à un écran. Il impose le contrôle exhaustif de toutes les sources et de toutes les voies fonctionnelles du logiciel multicalculateurs, notamment la connexion, la détection, la réception, le décodage, les mesures, les DTC, les tests, les réglages, les actionneurs, les historiques, la journalisation, les rapports et le service IA. Supprimer chaque restriction injustifiée à sa source et dans ses dépendances, sans supprimer une fonctionnalité pour contourner le problème. Ne pas s'arrêter à un inventaire de défauts ni à une correction partielle lorsque d'autres bridages injustifiés sont établis.
 
 Toute restriction conservée doit être justifiée par une preuve technique vérifiable : intégrité des données réellement reçues, compatibilité du protocole et des commandes, interprétation démontrée, validité des adresses RAM ou sécurité matérielle. L'absence de référence dans un catalogue ne constitue pas une justification pour bloquer la réception, la conservation ou l'exploitation des données effectivement disponibles. Ne jamais inventer une interprétation ou une adresse pour supprimer une protection légitime.
