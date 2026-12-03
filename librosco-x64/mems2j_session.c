@@ -14,9 +14,11 @@
  * Read 21 XX / 61 XX. Explicit 31 CB + 15x00 / 71 CB clears faults.
  *
  * All writes and reads are synchronous, on the calling thread.
- * No persistent file I/O, Qt, COM auto-discovery, programming or UI.
+ * Optional raw file trace only when configured and no callback owns it.
+ * No Qt, COM auto-discovery, programming or UI.
  */
 #include "mems2j_session.h"
+#include "native_trace_sink.h"
 #include "session_timeouts_internal.h"
 #include <stdlib.h>
 #include <string.h>
@@ -96,11 +98,12 @@ static bool delay_cancelable(mems_manager_mems2j_session *s, DWORD ms)
 static void report_io(mems_manager_mems2j_session *s, int direction,
                       const uint8_t *bytes, size_t size)
 {
-    if (s && !s->in_callback && s->trace && bytes && size) {
+    if(!s||s->in_callback||!bytes||!size)return;
+    if(s->trace){
         s->in_callback=true;
-        s->trace(s->user, direction, (uint64_t)GetTickCount64(), bytes, size);
+        s->trace(s->user,direction,(uint64_t)GetTickCount64(),bytes,size);
         s->in_callback=false;
-    }
+    }else MEMS_NATIVE_TRACE_FALLBACK(direction,bytes,size);
 }
 static void consume(mems_manager_mems2j_session *s, size_t n)
 {

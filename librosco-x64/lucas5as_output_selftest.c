@@ -30,6 +30,14 @@ static bool fake_cancel(void* user){
 #define WriteFile fake_write
 #define GetTickCount64 fake_clock
 #define Sleep fake_sleep
+static unsigned direct_count;
+static uint8_t direct_last;
+static void capture_direct(int direction,const uint8_t* bytes,size_t length)
+{
+    CHECK(direction==1&&bytes&&length==1);
+    ++direct_count;direct_last=bytes[0];
+}
+#define MEMS_NATIVE_TRACE_FALLBACK capture_direct
 #include "lucas5as_output.c"
 #undef WriteFile
 #undef GetTickCount64
@@ -46,10 +54,13 @@ int main(void){
     }
     for(unsigned i=0;i<3u;++i)for(unsigned fail=0;fail<4u;++fail)for(unsigned short_write=0;short_write<4u;++short_write){
         const int outputs[]={8,9,13};reset();g.fail_mask=fail;g.short_mask=short_write;
+        direct_count=0;direct_last=0;
         bool start_ok=((fail|short_write)&1u)==0,stop_ok=((fail|short_write)&2u)==0;
         CHECK(mems_manager_lucas5as_pulse_output(&g.session,outputs[i],fake_cancel,&g,&r)==(start_ok&&stop_ok));
         CHECK(g.writes==2u&&g.bytes[1]==(0x20u|(unsigned)outputs[i]));
         CHECK(r.start_attempted&&r.stop_attempted&&r.start_sent==start_ok&&r.stop_sent==stop_ok&&!r.cancelled);
+        CHECK(direct_count==(unsigned)(!(short_write&1u))+(unsigned)(!(short_write&2u)));
+        CHECK(direct_last==(!(short_write&2u)?g.bytes[1]:!(short_write&1u)?g.bytes[0]:0));
         CHECK(g.clock==(start_ok?900u:0u)&&g.session.connected==(start_ok&&stop_ok)&&!g.session.busy);
     }
     for(unsigned t=1;t<=900u;++t){

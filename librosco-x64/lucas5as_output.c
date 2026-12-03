@@ -1,9 +1,12 @@
 #include "lucas5as_internal.h"
+#include "native_trace_sink.h"
 
 static bool send_output_byte(mems_manager_lucas5as_session* s,uint8_t command)
 {
     DWORD sent=0;
-    return WriteFile(s->serial,&command,1,&sent,NULL)&&sent==1u;
+    const BOOL ok=WriteFile(s->serial,&command,1,&sent,NULL);
+    if(sent==1u)MEMS_NATIVE_TRACE_FALLBACK(1,&command,1u);
+    return ok&&sent==1u;
 }
 
 bool mems_manager_lucas5as_pulse_output(mems_manager_lucas5as_session* s,int output,

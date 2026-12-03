@@ -1,4 +1,5 @@
 #include "lucas5as_internal.h"
+#include "native_trace_sink.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -91,7 +92,9 @@ static bool transmit_slow_address(HANDLE handle)
 static void observe_open(mems_manager_lucas5as_open_trace_fn trace,void* user,
     int direction,const uint8_t* bytes,size_t length)
 {
-    if(trace&&length)trace(user,direction,(uint64_t)GetTickCount64(),bytes,length);
+    if(!bytes||!length)return;
+    if(trace)trace(user,direction,(uint64_t)GetTickCount64(),bytes,length);
+    else MEMS_NATIVE_TRACE_FALLBACK(direction,bytes,length);
 }
 static bool wait_normal_wake(HANDLE handle,mems_manager_lucas5as_open_trace_fn trace,void* user)
 {

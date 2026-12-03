@@ -4,6 +4,7 @@
  * algorithm and MEMS 3-specific codecs in protocol_catalogue are reused.
  */
 #include "mems3_session.h"
+#include "native_trace_sink.h"
 #include "session_timeouts_internal.h"
 #include <stdlib.h>
 #include <string.h>
@@ -76,11 +77,12 @@ static bool delay_cancelable(mems_manager_mems3_session *s, DWORD ms)
 static void report_io(mems_manager_mems3_session *s, int direction,
                       const uint8_t *bytes, size_t size)
 {
-    if (s && !s->in_callback && s->trace && bytes && size) {
+    if(!s||s->in_callback||!bytes||!size)return;
+    if(s->trace){
         s->in_callback=true;
-        s->trace(s->user, direction, (uint64_t)GetTickCount64(), bytes, size);
+        s->trace(s->user,direction,(uint64_t)GetTickCount64(),bytes,size);
         s->in_callback=false;
-    }
+    }else MEMS_NATIVE_TRACE_FALLBACK(direction,bytes,size);
 }
 static void consume(mems_manager_mems3_session *s, size_t n)
 {

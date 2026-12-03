@@ -177,6 +177,15 @@ static BOOL WINAPI MockWriteFile(HANDLE h,LPCVOID src,DWORD count,LPDWORD sent,
 #define Sleep MockSleep
 #define ReadFile MockReadFile
 #define WriteFile MockWriteFile
+static size_t direct_tx,direct_rx;
+static void capture_direct(int direction,const uint8_t* bytes,size_t length)
+{
+    CHECK(bytes&&length);
+    if(direction==1)direct_tx+=length;
+    else if(direction==2)direct_rx+=length;
+    else CHECK(false);
+}
+#define MEMS_NATIVE_TRACE_FALLBACK capture_direct
 #include "lucas5as_session.c"
 #include "lucas5as_learning.c"
 #undef CreateFileA
@@ -215,6 +224,7 @@ int main(void)
     CHECK(g.opens==1 && g.closes==0);
     CHECK(g.tick>=2300 && g.breaks>0 && g.clear_breaks>0);
     CHECK(g.status_reads==1 && g.output[0]==0x83);
+    CHECK(direct_tx==1&&direct_rx>=49);
     CHECK(mems_manager_lucas5as_initial_status(session,packet,sizeof(packet),&got));
     CHECK(got==49 && packet[0]==49 && packet[1]==0x80);
     CHECK(mems_manager_lucas5as_decode_status(packet,got,&status));
@@ -223,7 +233,9 @@ int main(void)
 
     /* Request a second live read through the SAME fake COM session. */
     g.in_size=g.in_cursor=0;
+    const size_t prior_rx=direct_rx;
     CHECK(mems_manager_lucas5as_read_status(session,packet,sizeof(packet),&got));
+    CHECK(direct_tx==2&&direct_rx>prior_rx);
     CHECK(got==49 && g.status_reads==2);
     CHECK(g.output_size==2 && g.output[1]==0x83);
 

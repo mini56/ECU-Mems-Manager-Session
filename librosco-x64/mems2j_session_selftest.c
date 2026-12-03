@@ -290,6 +290,15 @@ static BOOL WINAPI FakeReadFile(HANDLE h,LPVOID out,DWORD max,LPDWORD got,
 #define FlushFileBuffers FakeFlushFileBuffers
 #define WriteFile FakeWriteFile
 #define ReadFile FakeReadFile
+static unsigned direct_tx,direct_rx;
+static void capture_direct(int direction,const uint8_t* bytes,size_t length)
+{
+    CHECK(bytes&&length);
+    if(direction==1)++direct_tx;
+    else if(direction==2)++direct_rx;
+    else CHECK(false);
+}
+#define MEMS_NATIVE_TRACE_FALLBACK capture_direct
 #include "mems2j_session.c"
 #undef CreateFileA
 #undef CloseHandle
@@ -354,6 +363,21 @@ int main(void)
     size_t length=0;
     unsigned int success=0;
     mems_codec_measurements decoded;
+    /* Exercise the production dispatcher with and without a consumer.
+     * Each wire event is delivered to exactly one sink. */
+    {
+        mems_manager_mems2j_session probe={0};
+        const uint8_t tx[]={0xA5},rx[]={0x5A,0x33};
+        direct_tx=direct_rx=0;
+        report_io(&probe,1,tx,sizeof(tx));report_io(&probe,2,rx,sizeof(rx));
+        CHECK(direct_tx==1&&direct_rx==1);
+        probe.trace=collect_trace;
+        report_io(&probe,1,tx,sizeof(tx));report_io(&probe,2,rx,sizeof(rx));
+        CHECK(direct_tx==1&&direct_rx==1);
+        probe.in_callback=true;
+        report_io(&probe,1,tx,sizeof(tx));
+        CHECK(direct_tx==1&&direct_rx==1);
+    }
 
     reset_fake();
     CHECK(mems_manager_mems2j_connect("COM99",&s,NULL,collect_trace,NULL,&result));
