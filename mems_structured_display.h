@@ -68,7 +68,12 @@ inline List additional2JFields(){
     {"injection_cranking_battery_ms",0,"ms","63","Injection au démarrage corrigée batterie"},
     {"injection_cranking_decayed_ms",0,"ms","63","Injection de démarrage après décroissance"},
     {"ignition_base_or_idle_deg",0,"°","63","Avance de base ou de ralenti"},
-    {"injection_async_state",0,"","63","État de commande injection asynchrone"}
+    {"injection_async_state",0,"","63","État de commande injection asynchrone"},
+    {"injection_cranking_remaining_ms",0,"ms","63","Durée interne restante injection au démarrage"},
+    {"injection_transient_map_fast_gain",0,"","63","Gain transitoire pression rapide"},
+    {"injection_transient_map_medium_gain",0,"","63","Gain transitoire pression moyenne"},
+    {"injection_transient_map_slow_gain",0,"","63","Gain transitoire pression lente"},
+    {"injection_async_fine_gain",0,"ms/°","63","Gain fin injection asynchrone"}
   };
   return List{rows,int(sizeof(rows)/sizeof(rows[0]))};
 }

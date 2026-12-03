@@ -27,19 +27,25 @@ int main(int argc, char **argv)
         const auto plan=documentedRam2JReads(ramNames.at(i));
         ok&=require(plan.size()==5,"five documented RAM windows");
         if(plan.size()!=5)continue;
-        ok&=require(plan.at(4).address==countAddresses[i]-10&&plan.at(4).count==12&&
-                    plan.at(4).fields.size()==6&&plan.at(4).fields.last().address==countAddresses[i],
+        ok&=require(plan.at(4).address==countAddresses[i]-10&&plan.at(4).count==30&&
+                    plan.at(4).fields.size()==10&&plan.at(4).fields.at(5).address==countAddresses[i],
                     "exact transient window and asynchronous event counter");
-        for(int word=0;word<plan.at(4).fields.size();++word)
+        for(int word=0;word<6;++word)
             ok&=require(plan.at(4).fields.at(word).address==countAddresses[i]-10+2*word&&
                         plan.at(4).fields.at(word).width==2,
                         "six independent contiguous signed words");
+        for(int gain=0;gain<4;++gain)
+            ok&=require(plan.at(4).fields.at(6+gain).address==countAddresses[i]+12+2*gain&&
+                        plan.at(4).fields.at(6+gain).width==2&&
+                        qAbs(plan.at(4).fields.at(6+gain).factor-(gain==0?0.01:0.001))<1e-9,
+                        "four independently scaled gain words");
         ok&=require(plan.at(2).address==advanceAddresses[i]&&plan.at(2).fields.at(1).address==advanceAddresses[i]+4&&
                     plan.at(3).address==stateAddresses[i]-1&&plan.at(3).count==2&&
                     plan.at(3).fields.last().address==stateAddresses[i],"exact advance and both state addresses");
         const int asyncAddresses[]={0x0258,0x0258,0x02d8,0x02dc,0x02b8,0x0264,0x0264,0x0270,0x0270};
         const int banks=(i==2||i==3)?2:1;
-        ok&=require(plan.at(1).address==asyncAddresses[i]-16&&plan.at(1).count==24&&plan.at(1).fields.size()==6,
+        ok&=require(plan.at(1).address==asyncAddresses[i]-20&&plan.at(1).count==28&&plan.at(1).fields.size()==7&&
+                    plan.at(1).fields.first().address==asyncAddresses[i]-20,
                     "exact cranking and asynchronous window");
         for(int bank=0;bank<banks;++bank)
             ok&=require(plan.at(0).fields.at(bank*3+2).address==plan.at(0).address+4*banks+4*bank,
@@ -61,8 +67,13 @@ int main(int argc, char **argv)
     const auto miniRam=documentedRam2JReads(QStringLiteral("ADJMP002"));
     if(miniRam.size()==5){
         QVariantMap count;
-        ok&=require(decodeRam2JRead(miniRam.at(4),QByteArray::fromHex("63ff9c00c8fed4000004d20028"),&count)&&
+        ok&=require(decodeRam2JRead(miniRam.at(4),QByteArray::fromHex("63ff9c00c8fed4000004d20028a1a2a3a4a5a6a7a8a9aa007b01c80315ff06"),&count)&&
                     count.value("injection_async_count").toDouble()==40&&
+                    qAbs(count.value("injection_transient_map_fast_gain").toDouble()-1.23)<1e-9&&
+                    qAbs(count.value("injection_transient_map_medium_gain").toDouble()-0.456)<1e-9&&
+                    qAbs(count.value("injection_transient_map_slow_gain").toDouble()-0.789)<1e-9&&
+                    qAbs(count.value("injection_async_fine_gain").toDouble()+0.25)<1e-9&&
+                    count.value("_received").toMap().value("injection_async_fine_gain").toUInt()==65286u&&
                     qAbs(count.value("injection_transient_throttle_percent").toDouble()+1.0)<1e-9&&
                     qAbs(count.value("injection_transient_map_fast_percent").toDouble()-2.0)<1e-9&&
                     qAbs(count.value("injection_transient_map_medium_percent").toDouble()+3.0)<1e-9&&
@@ -70,11 +81,11 @@ int main(int argc, char **argv)
                     qAbs(count.value("injection_async_filter_deg").toDouble()-12.34)<1e-9&&
                     count.value("_received").toMap().value("injection_transient_throttle_percent").toUInt()==65436u,
                     "signed corrections, filter, zero and independent count with raw words");
-        ok&=require(ram2JReadPayload(miniRam.at(4))==QByteArray::fromHex("230004140c"),
+        ok&=require(ram2JReadPayload(miniRam.at(4))==QByteArray::fromHex("230004141e"),
                     "exact ADJMP002 transient window request");
         ok&=require(!decodeRam2JRead(miniRam.at(4),QByteArray::fromHex("630028"),&count),
                     "old short response is not attributed to enlarged window");
-        ok&=require(decodeRam2JRead(miniRam.at(4),QByteArray::fromHex("63000000000000000000008000"),&count)&&
+        ok&=require(decodeRam2JRead(miniRam.at(4),QByteArray::fromHex("63000000000000000000008000")+QByteArray(18,char(0)),&count)&&
                     count.value("injection_async_count").toDouble()==-32768&&
                     count.value("_received").toMap().value("injection_async_count").toUInt()==32768u,
                     "signed counter rollover and exact raw word retained");
@@ -85,7 +96,8 @@ int main(int argc, char **argv)
                     qAbs(fields.value("injection_minimum1_ms").toDouble()-2.0)<1e-9&&
                     qAbs(fields.value("injection_base1_ms").toDouble()-3.0)<1e-9,
                     "independent corrected and base durations");
-        ok&=require(decodeRam2JRead(miniRam.at(1),QByteArray::fromHex("63000003e8000007d000000bb800000fa0ffffff0600002710"),&fields)&&
+        ok&=require(decodeRam2JRead(miniRam.at(1),QByteArray::fromHex("63000005dc000003e8000007d000000bb800000fa0ffffff0600002710"),&fields)&&
+                    qAbs(fields.value("injection_cranking_remaining_ms").toDouble()-1.5)<1e-9&&
                     qAbs(fields.value("injection_electrical1_ms").toDouble()-1.0)<1e-9&&
                     qAbs(fields.value("injection_cranking_base_ms").toDouble()-2.0)<1e-9&&
                     qAbs(fields.value("injection_cranking_battery_ms").toDouble()-3.0)<1e-9&&
@@ -130,7 +142,7 @@ int main(int argc, char **argv)
         if(row.address==QStringLiteral("63/0280 [00]"))ramByte=true;
         if(row.address==QStringLiteral("23/0280")&&row.received==QStringLiteral("63 00")&&!row.current)unmatchedRow=true;}
     ok&=require(baseRow&&ramByte&&unmatchedRow,"decoded RAM, original bytes and unmatched raw reply visible");
-    ok&=require(tracker.begin(identity2J,&ramEvidence)==QByteArray::fromHex("2300024818"),"next distinct RAM request");
+    ok&=require(tracker.begin(identity2J,&ramEvidence)==QByteArray::fromHex("230002441c"),"next distinct RAM request");
     ok&=require(tracker.accept(QByteArray::fromHex("7f2310"),identity2J,&ramEvidence)&&!tracker.waiting(),"negative reply permits next request");
     ok&=require(!ramEvidence.contains("injection_async_ms"),"refusal does not invent a value");
     decodeMeasurement(0x32,QByteArray("a2UNKNOWN1",10),&ramEvidence);

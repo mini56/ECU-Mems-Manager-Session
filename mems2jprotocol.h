@@ -76,9 +76,10 @@ inline QList<Ram2JRead> documentedRam2JReads(const QString &identity)
         fuel.fields.append(Ram2JField{QStringLiteral("injection_minimum%1_ms").arg(i+1),quint16(m.corrected+4*m.banks+4*i),4,0.001});
     }
     return {fuel,
-        // Four contiguous cranking/electrical duration words precede the
-        // existing asynchronous window in all nine examined ROMs.
-        {quint16(m.asynchronous-16),24,{
+        // Five contiguous cranking/electrical duration words precede the
+        // existing asynchronous window in all nine examined ROMs (41/42).
+        {quint16(m.asynchronous-20),28,{
+            {QStringLiteral("injection_cranking_remaining_ms"),quint16(m.asynchronous-20),4,0.001},
             {QStringLiteral("injection_electrical1_ms"),quint16(m.asynchronous-16),4,0.001},
             {QStringLiteral("injection_cranking_base_ms"),quint16(m.asynchronous-12),4,0.001},
             {QStringLiteral("injection_cranking_battery_ms"),quint16(m.asynchronous-8),4,0.001},
@@ -92,15 +93,19 @@ inline QList<Ram2JRead> documentedRam2JReads(const QString &identity)
         {quint16(m.transientState-1),2,{
             {QStringLiteral("injection_async_state"),quint16(m.transientState-1),1,1.0},
             {QStringLiteral("injection_transient_state"),m.transientState,1,1.0}}},
-        // Six contiguous signed words, verified in all nine disassemblies
-        // (research 39/40). Same number of requests; distinct reply length.
-        {quint16(m.asyncCount-10),12,{
+        // Original six words and four documented gains (40/42).
+        // Intermediate unidentified words are retained as raw bytes only.
+        {quint16(m.asyncCount-10),30,{
             {QStringLiteral("injection_transient_throttle_percent"),quint16(m.asyncCount-10),2,0.01},
             {QStringLiteral("injection_transient_map_fast_percent"),quint16(m.asyncCount-8),2,0.01},
             {QStringLiteral("injection_transient_map_medium_percent"),quint16(m.asyncCount-6),2,0.01},
             {QStringLiteral("injection_transient_map_slow_percent"),quint16(m.asyncCount-4),2,0.01},
             {QStringLiteral("injection_async_filter_deg"),quint16(m.asyncCount-2),2,0.01},
-            {QStringLiteral("injection_async_count"),m.asyncCount,2,1.0}}}};
+            {QStringLiteral("injection_async_count"),m.asyncCount,2,1.0},
+            {QStringLiteral("injection_transient_map_fast_gain"),quint16(m.asyncCount+12),2,0.01},
+            {QStringLiteral("injection_transient_map_medium_gain"),quint16(m.asyncCount+14),2,0.001},
+            {QStringLiteral("injection_transient_map_slow_gain"),quint16(m.asyncCount+16),2,0.001},
+            {QStringLiteral("injection_async_fine_gain"),quint16(m.asyncCount+18),2,0.001}}}};
 }
 // A short 23 response contains 63 followed by bytes, NOT the address.
 // Build only documented windows; the caller must maintain outstanding
