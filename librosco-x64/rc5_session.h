@@ -31,13 +31,14 @@ ROSCO_API bool mems_manager_rc5_ping(mems_manager_rc5_session *s);
 /* Return validated raw fault packet, including zero-fault packet. */
 ROSCO_API bool mems_manager_rc5_read_faults(mems_manager_rc5_session *s,
     uint8_t *packet,size_t capacity,size_t *length);
-/* Cached checksum-valid response to the most recent attempted fault
- * read, independent of the original output buffer or later link state.
- * A complete packet already received before cancellation/expiry is retained
- * even when the fault read itself returns false.
- * No I/O. NULL/0 queries size. A later fault write attempt resets it;
- * failed purge, cancellation before transmission and non-fault operations
- * do not erase the previous packet. */
+/* Cached checksum-valid response to the most recent fault exchange with
+ * reported transmitted bytes, independent of the original output buffer
+ * or later link state. A complete packet already received before
+ * cancellation/expiry is retained even when the fault read returns false.
+ * No I/O. NULL/0 queries size. A later fault write reporting any bytes
+ * resets it; failed purge, cancellation before transmission, zero-byte
+ * writes and non-fault operations do not erase the previous packet.
+ * This historical evidence does not establish a successful new read. */
 ROSCO_API bool mems_manager_rc5_get_last_fault_packet(const mems_manager_rc5_session* s,
     uint8_t* packet,size_t capacity,size_t* length);
 /* Existing fault codec plus the immutable Manager 205 description key.

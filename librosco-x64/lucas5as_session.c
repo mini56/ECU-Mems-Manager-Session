@@ -130,9 +130,11 @@ static bool request_status(mems_manager_lucas5as_session *session,
     if(!PurgeComm(session->serial,PURGE_RXCLEAR)){
         session->connected=false;return false;
     }
-    /* Preserve prior status evidence if no new status write is attempted. */
-    session->last_wire_length=0;session->last_wire_valid=false;
+    /* Retain earlier received evidence when no new byte is reported
+     * transmitted. A transmitted request starts a new wire record even
+     * when the driver reports an error. */
     const BOOL wrote=WriteFile(session->serial,&request,1,&sent,NULL);
+    if(sent){session->last_wire_length=0;session->last_wire_valid=false;}
     if(sent==1)observe_open(trace,user,1,&request,1);
     if(!wrote||sent!=1){session->connected=false;return false;}
     const ULONGLONG start=GetTickCount64();

@@ -8,6 +8,7 @@ static struct {
     unsigned opens,closes,levels,tx,rx,pings,reads,clears;
     bool no_wake,no_ping,no_clear,empty,echo,bad_checksum,fail_port,cancel,partial_dtc;
     bool cancel_on_purge,fail_purge;
+    bool fail_fault_write,partial_fault_write;
     bool partial_failed_read,cancel_on_complete,expire_on_complete;
     unsigned read_calls;
     bool level_log[16];ULONGLONG time_log[16];
@@ -49,6 +50,9 @@ static BOOL WINAPI FakeWriteFile(HANDLE h,LPCVOID p,DWORD n,LPDWORD done,LPOVERL
     const uint8_t *b=(const uint8_t*)p;const uint8_t faults[]={0x15,0x0A,0x25,0x0B,0x12,0x34};
     (void)h;(void)o;
     if(n!=3||!mems_rc5_validate_frame(b,n)||b[0]!=0x82)return FALSE;
+    if(b[1]==0x33u&&g.fail_fault_write){
+        *done=g.partial_fault_write?1u:0u;return FALSE;
+    }
     *done=n;if(g.echo)push(b,n);
     switch(b[1]){
       case 0x00:++g.pings;if(!g.no_ping)reply(0x00,NULL,0);break;
@@ -182,6 +186,20 @@ int main(void){
         g.cancel_on_purge=fault==0;g.fail_purge=fault==1;
         CHECK(!mems_manager_rc5_read_faults(s,p,sizeof(p),&n)&&g.reads==before);
         CHECK(mems_manager_rc5_get_last_fault_packet(s,p,sizeof(p),&n)&&n==9&&!memcmp(saved,p,9));
+        mems_manager_rc5_close_session(s);s=NULL;
+    }
+    for(unsigned partial=0;partial<2u;++partial){
+        reset();
+        CHECK(mems_manager_rc5_open_transport("COM99",&s,cancelled,trace,NULL));
+        CHECK(mems_manager_rc5_wakeup(s)&&mems_manager_rc5_ping(s));
+        CHECK(mems_manager_rc5_read_faults(s,p,sizeof(p),&n)&&n==9);
+        uint8_t saved[9];memcpy(saved,p,9);
+        g.fail_fault_write=true;g.partial_fault_write=partial!=0;
+        n=999;memset(p,0xCD,sizeof(p));
+        CHECK(!mems_manager_rc5_read_faults(s,p,sizeof(p),&n)&&n==999&&p[0]==0xCD);
+        CHECK(!s->awake&&!s->ready);
+        if(partial)CHECK(!mems_manager_rc5_get_last_fault_packet(s,NULL,0,&n));
+        else CHECK(mems_manager_rc5_get_last_fault_packet(s,p,sizeof(p),&n)&&n==9&&!memcmp(saved,p,9));
         mems_manager_rc5_close_session(s);s=NULL;
     }
     reset();g.no_wake=true;

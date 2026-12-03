@@ -21,7 +21,7 @@ typedef struct {
     bool truncated_status;
     unsigned packet_size;
     bool no_echo,ambiguous;
-    bool fail_write,fail_purge;
+    bool fail_write,fail_purge,failed_write_sent;
     int opens;
     int closes;
     int breaks;
@@ -151,7 +151,8 @@ static BOOL WINAPI MockWriteFile(HANDLE h,LPCVOID src,DWORD count,LPDWORD sent,
 {
     const uint8_t* bytes=(const uint8_t*)src;
     (void)h;(void)overlap;
-    if(!src||!sent||g.fail_write||g.output_size+count>sizeof(g.output))return FALSE;
+    if(!src||!sent||g.output_size+count>sizeof(g.output))return FALSE;
+    if(g.fail_write){*sent=g.failed_write_sent?count:0;return FALSE;}
     memcpy(g.output+g.output_size,bytes,count);
     g.output_size+=count;
     *sent=count;
@@ -275,6 +276,20 @@ int main(void)
         CHECK(mems_manager_lucas5as_last_wire_status(session,actual,sizeof(actual),&m,&valid)&&valid&&m==n&&!memcmp(saved,actual,n));
     }
     mems_manager_lucas5as_close(session);session=NULL;
+
+    for(unsigned sent=0;sent<2u;++sent){
+        reset_fake();
+        CHECK(mems_manager_lucas5as_open_normal("COM99",&session));
+        uint8_t saved[255],actual[255];size_t n=0,m=999;bool valid=false;
+        CHECK(mems_manager_lucas5as_last_wire_status(session,saved,sizeof(saved),&n,&valid)&&valid&&n==51);
+        g.fail_write=true;g.failed_write_sent=sent!=0;
+        got=999;memset(packet,0xCD,sizeof(packet));
+        CHECK(!mems_manager_lucas5as_read_status(session,packet,sizeof(packet),&got)&&got==999&&packet[0]==0xCD);
+        CHECK(mems_manager_lucas5as_last_wire_status(session,actual,sizeof(actual),&m,&valid));
+        if(sent)CHECK(m==0&&!valid);
+        else CHECK(valid&&m==n&&!memcmp(saved,actual,n));
+        mems_manager_lucas5as_close(session);session=NULL;
+    }
 
     reset_fake();
     g.bad_wake=true;
