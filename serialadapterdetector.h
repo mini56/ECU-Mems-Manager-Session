@@ -3,6 +3,7 @@
 
 #include <QList>
 #include <QSerialPortInfo>
+#include <QRegularExpression>
 #include <QString>
 
 struct DetectedSerialAdapter
@@ -71,10 +72,17 @@ inline QString adapterFamily(const QSerialPortInfo &info)
 // Priority for the user's confirmed CH340 KKL cable (VID:PID 1A86:7523).
 // This is only a connection order preference, not proof of the connector type
 // for every device sharing this USB chipset, and never a connection lock.
+inline bool explicitlyKLine(const DetectedSerialAdapter &adapter)
+{
+    // Only an explicit interface description, not the USB chipset, rules
+    // out the legacy physical interface. Unknown descriptions stay generic.
+    static const QRegularExpression description(QStringLiteral("\\b(?:KKL|K[- ]?LINE)\\b"),QRegularExpression::CaseInsensitiveOption);
+    return description.match(adapter.description).hasMatch();
+}
 inline bool prefersKLineFirst(const DetectedSerialAdapter &adapter)
 {
-    return adapter.hasVendorId && adapter.hasProductId &&
-           adapter.vendorId == 0x1A86u && adapter.productId == 0x7523u;
+    return explicitlyKLine(adapter)||(adapter.hasVendorId && adapter.hasProductId &&
+           adapter.vendorId == 0x1A86u && adapter.productId == 0x7523u);
 }
 
 inline QList<DetectedSerialAdapter> availableAdapters(const QString &preferredDevice = QString())

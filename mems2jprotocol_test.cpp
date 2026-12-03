@@ -159,6 +159,24 @@ int main(int argc, char **argv)
     ok &= require(!MemsStructuredSample::currentFaultRead(dtc,10001),"failed recent fault request is not current");
     dtc.remove("faults_raw");dtc.insert("_faults_current",true);
     ok &= require(!MemsStructuredSample::currentFaultRead(dtc,10001),"fault timestamp alone is not a reply");
+    // Independent packet receipts can share a millisecond with existing data.
+    QVariantMap previous,current,packetTimes,packetData;
+    packetTimes.insert(QStringLiteral("09"),qint64(10000));
+    packetData.insert(QStringLiteral("09"),QByteArray::fromHex("610901"));
+    previous.insert(QStringLiteral("_measurement_packets_at"),packetTimes);
+    previous.insert(QStringLiteral("_measurement_packets"),packetData);
+    current=previous;
+    ok&=require(!MemsStructuredSample::hasNewEvidence(current,previous),"unchanged cache is not a new receipt");
+    packetData.insert(QStringLiteral("09"),QByteArray::fromHex("610902"));
+    current.insert(QStringLiteral("_measurement_packets"),packetData);
+    ok&=require(MemsStructuredSample::hasNewEvidence(current,previous),"changed packet at same timestamp retained");
+    current=previous;current.insert(QStringLiteral("_faults_current"),false);
+    ok&=require(!MemsStructuredSample::hasNewEvidence(current,previous),"status alone does not invent a receipt");
+    packetData.insert(QStringLiteral("19"),QByteArray::fromHex("611900"));
+    packetTimes.insert(QStringLiteral("19"),qint64(10000));
+    current.insert(QStringLiteral("_measurement_packets"),packetData);
+    current.insert(QStringLiteral("_measurement_packets_at"),packetTimes);
+    ok&=require(MemsStructuredSample::hasNewEvidence(current,previous),"different packet at same timestamp retained");
     if(ok) qInfo() << "PASS MEMS 2J frames, authentication, measurements and Mini fault flags";
     return ok?0:1;
 }

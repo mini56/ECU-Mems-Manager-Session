@@ -3,6 +3,7 @@
 #include <QVariantMap>
 #include <QStringList>
 #include <QJsonDocument>
+#include <QPair>
 namespace MemsStructuredSample {
 inline qint64 receivedAt(const QVariantMap &values,const QString &key){
     return values.value(QStringLiteral("_received_at")).toMap().value(key).toLongLong();
@@ -47,6 +48,22 @@ inline qint64 latestPacketReceived(const QVariantMap &values){
 // Communication evidence is distinct from a qualified measurement receipt.
 inline qint64 latestEvidenceReceived(const QVariantMap &values){
     return qMax(latestReceived(values),latestPacketReceived(values));
+}
+inline bool hasNewEvidence(const QVariantMap &current,const QVariantMap &previous){
+    // A changed packet at the same clock tick is still independently received
+    // data; metadata-only status changes do not create an invented receipt.
+    for(const auto &pair:{qMakePair(QStringLiteral("_received_at"),QString()),
+                          qMakePair(QStringLiteral("_measurement_packets_at"),QStringLiteral("_measurement_packets"))}){
+        const auto times=current.value(pair.first).toMap(),oldTimes=previous.value(pair.first).toMap();
+        const auto data=pair.second.isEmpty()?current:current.value(pair.second).toMap();
+        const auto oldData=pair.second.isEmpty()?previous:previous.value(pair.second).toMap();
+        for(auto it=times.cbegin();it!=times.cend();++it){
+            if(it.value().toLongLong()<=0||!data.contains(it.key()))continue;
+            if(!oldData.contains(it.key())||it.value().toLongLong()>oldTimes.value(it.key()).toLongLong()||
+               (it.value().toLongLong()==oldTimes.value(it.key()).toLongLong()&&data.value(it.key())!=oldData.value(it.key())))return true;
+        }
+    }
+    return false;
 }
 // Preserve all received fields and original packet bytes in a CSV comment
 // record. Existing column names, data rows and analysis UI stay identical.

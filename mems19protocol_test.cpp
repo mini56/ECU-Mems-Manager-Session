@@ -81,6 +81,17 @@ int main()
     require(!SerialAdapterDetector::prefersKLineFirst(cable),
             "incomplete USB identity must not be assumed");
 
+    require(!SerialAdapterDetector::explicitlyKLine(cable),"USB chipset alone is not a physical-interface proof");
+    cable.vendorId=0x0403u;cable.productId=0x6001u;cable.hasProductId=true;
+    cable.description=QStringLiteral("FT232 KKL diagnostic interface");
+    require(SerialAdapterDetector::explicitlyKLine(cable)&&SerialAdapterDetector::prefersKLineFirst(cable),
+            "Explicit KKL interface must use K-Line priority regardless of chipset");
+    cable.description=QStringLiteral("USB K-Line interface");
+    require(SerialAdapterDetector::explicitlyKLine(cable),"Explicit K-Line description");
+    cable.description=QStringLiteral("USB Serial Port");
+    require(!SerialAdapterDetector::explicitlyKLine(cable)&&!SerialAdapterDetector::prefersKLineFirst(cable),
+            "Generic FT232 must retain historical fallback");
+
     // K-Line cable echo must be removed without touching ECU data.
     require(Mems19Protocol::normalizedReply(
                 QByteArray::fromHex("D1D1414243"), 0xD1u, true) ==

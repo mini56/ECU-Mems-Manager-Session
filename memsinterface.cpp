@@ -502,8 +502,7 @@ void MEMSInterface::runServiceLoop()
         bool newEvidence=false;
         {
           QMutexLocker locker(&m_dataMutex);
-          newEvidence=MemsStructuredSample::latestEvidenceReceived(terminal)>
-                      MemsStructuredSample::latestEvidenceReceived(m_mems2jValues);
+          newEvidence=MemsStructuredSample::hasNewEvidence(terminal,m_mems2jValues);
           m_mems2jValues.clear();
           m_mems2jFaults.clear();
         }

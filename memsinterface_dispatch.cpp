@@ -742,8 +742,9 @@ bool MEMSInterface::connectToECU()
     // trying ROSCO on every port before attempting MEMS 1.9 on any port.
     // VID:PID 1A86:7523 corresponds to the user's known CH340 KKL cable.
     // USB chip identifiers alone are not a universal connector identity:
-    // keep the other protocol as a fallback, not a new compatibility lock.
-    // The user's FTDI FT232 ROSCO cable keeps ROSCO as its first attempt.
+    // keep the other protocol as a fallback for ambiguous cable identities.
+    // An explicitly described K-Line interface uses only the three K-Line
+    // handshakes; the historical ROSCO interface retains its priority.
     for (const DetectedSerialAdapter &adapter : adapters)
     {
         if (cancelled())
@@ -765,6 +766,8 @@ bool MEMSInterface::connectToECU()
                 return true;
             if (cancelled())
                 break;
+            if (SerialAdapterDetector::explicitlyKLine(adapter))
+                continue;
             if (connectRosco(adapter))
                 return true;
         }
