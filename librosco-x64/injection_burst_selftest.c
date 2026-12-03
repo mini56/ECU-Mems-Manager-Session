@@ -8,7 +8,7 @@ static struct {
     bool echo,kline,pending,fail_restore,fail_timeouts,frames_ok,fail_get,cancel_after_frame,frame_received;
     uint8_t mode,block,wire[16],len80,len7d;
     unsigned n,pos,writes,reads,locks,unlocks,sets,base_reads,source_reads,state_reads,entries,exits;
-    unsigned fail_at,cancel_at;
+    unsigned fail_at,cancel_at,gap_at,gap_pos,gap_left;
     uint16_t rpm,base,source,state;
     mems_injection_profile profile;
 } g;
@@ -45,6 +45,9 @@ static BOOL fake_write(HANDLE h,const void* bytes,DWORD n,DWORD* got,void* ov){
 }
 static BOOL fake_read(HANDLE h,void* out,DWORD n,DWORD* got,void* ov){
     (void)h;(void)ov;CHECK(n==1);++g.reads;
+    if(g.writes==g.gap_at&&g.pos==g.gap_pos&&g.gap_left){
+        --g.gap_left;*got=0;g.clock+=12;return TRUE;
+    }
     if(g.pos<g.n){*(uint8_t*)out=g.wire[g.pos++];*got=1;++g.clock;}
     else{*got=0;g.clock+=12;}
     return 1;
@@ -178,6 +181,18 @@ int main(void){
         CHECK(status==(fault?MEMS_DIAG_CANCELLED:MEMS_DIAG_IO_FAILED));
         CHECK(n==0&&present==(len>=3)&&!g.writes&&!g.sets&&g.locks==g.unlocks&&!memcmp(out,old,sizeof(out)));
         if(evidence)CHECK(tail.present==(len>=3?MEMS_INJ_EVIDENCE_RPM:0)&&tail.sample.rpm_before==0);
+    }
+    for(unsigned transport=0;transport<3u;++transport)
+    for(unsigned split=1;split<3u+(transport==2);++split)
+    for(unsigned stop=0;stop<2u;++stop){
+        reset(MEMS_INJ_DIRECT,transport!=0,transport==2);
+        g.gap_at=8;g.gap_pos=split;g.gap_left=2;g.cancel_at=stop?8u:0u;
+        mems_injection_evidence tail;bool present=false;n=999;
+        const mems_diagnostic_result r=mems_manager_injection_acquire_burst_evidence(
+            &info,g.kline,g.echo,&g.profile,out,1,&n,&present,&tail,fake_cancel,NULL);
+        CHECK(r==(stop?MEMS_DIAG_CANCELLED:MEMS_DIAG_OK));
+        CHECK(n==1&&present&&!tail.present&&out[0].sample.base_raw==g.base&&g.base_reads==1);
+        CHECK(g.gap_left==0&&g.mode==0x50&&g.locks==g.unlocks&&g.sets==2);
     }
     printf("INJECTION_BURST %u/%u\n",checks-failures,checks);return failures?1:0;
 }

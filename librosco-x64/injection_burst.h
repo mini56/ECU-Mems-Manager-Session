@@ -41,7 +41,8 @@ ROSCO_API mems_diagnostic_result mems_manager_injection_acquire_burst_ex(
  * sample (or RPM preflight alone). Complete samples retain their order.
  * tail is initialized even on error; present=0 means no extra evidence.
  * A word already requested may settle within its original deadline on
- * cancellation; qualified bytes survive, but the operation remains failed.
+ * cancellation; inter-byte pauses before the full word do not terminate
+ * its reception. Qualified bytes survive, but the operation remains failed.
  * Ignore fields without a presence bit. rpm_present describes all
  * completed samples. Outputs must not overlap. */
 ROSCO_API mems_diagnostic_result mems_manager_injection_acquire_burst_evidence(

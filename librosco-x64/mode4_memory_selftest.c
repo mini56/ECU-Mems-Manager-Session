@@ -6,6 +6,7 @@ static struct {
     uint8_t mode, block, wire[16], tx[64];
     unsigned writes, reads, locks, unlocks, sets, pos, n, bad;
     unsigned fail_write_at, bad_reply_at, fail_read_at, cancel_at;
+    unsigned gap_at,gap_pos,gap_left,truncate_at,extra_at;
     ULONGLONG clock;
 } g;
 static unsigned checks, failures;
@@ -33,10 +34,15 @@ static BOOL fake_write(HANDLE h,const void* data,DWORD n,DWORD* got,void* ov){
     else if(c<=0x7Fu&&g.mode==0x1Eu){uint16_t v=sample(g.block,c);g.wire[g.n++]=(uint8_t)v;g.wire[g.n++]=(uint8_t)(v>>8);}
     else ++g.bad;
     if(g.bad_reply_at==g.writes)g.wire[0]^=1;
+    if(g.truncate_at==g.writes&&g.n)--g.n;
+    if(g.extra_at==g.writes)g.wire[g.n++]=0xAAu;
     return 1;
 }
 static BOOL fake_read(HANDLE h,void* data,DWORD n,DWORD* got,void* ov){
     (void)h;(void)ov;CHECK(n==1);++g.reads;
+    if(g.writes==g.gap_at&&g.pos==g.gap_pos&&g.gap_left){
+        --g.gap_left;*got=0;g.clock+=12;return TRUE;
+    }
     if(g.pos<g.n){*(uint8_t*)data=g.wire[g.pos++];*got=1;++g.clock;}
     else {*got=0;g.clock+=12;}
     return g.fail_read_at!=g.writes;
@@ -191,6 +197,30 @@ int main(void){
         reset(echo!=0);g.cancel_at=8;completed=999;
         CHECK(mems_manager_mode4_read_rom_partial(&info,g.echo,0x2000,0x3000,0x2000,4,image,4,&completed,fake_cancel,NULL)==MEMS_DIAG_CANCELLED);
         CHECK(completed==2&&image[0]==(uint8_t)sample(0x20,0)&&image[1]==0x20&&image[2]==0xCD&&g.tx[8]==0xF0&&g.mode==0x50);
+    }
+    /* A gap longer than the 12 ms quiet delimiter before the expected
+     * word is complete is allowed within the existing 120 ms deadline.
+     * Check both echo shapes, every interior split, RAM/ROM, cancellation,
+     * and retain the rejection of a missing or surplus byte. */
+    for(unsigned echo=0;echo<2u;++echo)
+    for(unsigned split=1;split<3u+echo;++split)
+    for(unsigned rom=0;rom<2u;++rom)
+    for(unsigned fault=0;fault<4u;++fault){
+        reset(echo!=0);g.gap_at=8;g.gap_pos=split;g.gap_left=2;
+        if(fault==1u)g.cancel_at=8;
+        if(fault==2u)g.truncate_at=8;
+        if(fault==3u)g.extra_at=8;
+        const mems_mode4_read_request req={0x2000u,2};
+        uint8_t image[4]={0xCD,0xCD,0xCD,0xCD};
+        out[0]=out[1]=0xDEAD;size_t completed=999;
+        const mems_diagnostic_result r=rom?
+            mems_manager_mode4_read_rom_partial(&info,g.echo,0x2000,0x3000,0x2000,2,image,4,&completed,fake_cancel,NULL):
+            mems_manager_mode4_read_ram_partial(&info,g.echo,&req,1,out,2,&completed,fake_cancel,NULL);
+        CHECK(r==(fault==0u?MEMS_DIAG_OK:fault==1u?MEMS_DIAG_CANCELLED:fault==2u?MEMS_DIAG_TIMEOUT:MEMS_DIAG_BAD_REPLY));
+        CHECK(completed==(fault<2u?(rom?2u:1u):0u));
+        CHECK(g.mode==0x50u&&g.locks==g.unlocks&&g.sets==2&&g.tx[8]==0xF0u);
+        if(rom)CHECK(image[0]==(fault<2u?(uint8_t)sample(0x20,0):0xCD)&&image[1]==(fault<2u?0x20:0xCD)&&image[2]==0xCD);
+        else CHECK(out[0]==(fault<2u?sample(0x20,0):0xDEAD)&&out[1]==0xDEAD);
     }
     printf("MODE4_MEMORY %u/%u\n",checks-failures,checks);return failures?1:0;
 }
