@@ -124,6 +124,12 @@ int main(int argc, char **argv)
         partial.value("injection_interval_deg").toDouble()==180&&
         qAbs(partial.value("injection_calculated1_ms").toDouble()-14.124)<1e-9&&
         partial.value("injector1_raw").toUInt()==0x372c&&!partial.contains("injector2_raw"),"partial injection block uses full word");
+    {
+        QVariantMap extended;
+        ok&=require(decodeMeasurement(0x0c,QByteArray::fromHex("610c07080000000100000002000000030000000400000005000000060211"),&extended)&&
+            qAbs(extended.value("injection_calculated6_ms").toDouble()-0.006)<1e-9&&
+            qAbs(extended.value("injection_deadtime_ms").toDouble()-0.529)<1e-9,"extended calculated slots and terminal deadtime");
+    }
     ok &= require(decodeMeasurement(0x3A,QByteArray::fromHex("613a0064"),&partial)&&
         partial.value("ignition_correction_deg").toDouble()==10&&!partial.contains("idle_target_correction_rpm"),"partial correction block");
     ok &= require(!decodeMeasurement(0x0A,QByteArray::fromHex("610a27"),&partial),"incomplete word never decoded");
@@ -226,6 +232,9 @@ int main(int argc, char **argv)
             qAbs(actual.value("throttle_voltage_v").toDouble()-0.538)<1e-9&&
             actual.value("lambda_mv").toDouble()==1968&&
             qAbs(actual.value("injection_calculated4_ms").toDouble()-14.124)<1e-9&&
+            qAbs(actual.value("injection_deadtime_ms").toDouble()-0.529)<1e-9&&
+            !actual.contains("coil1_ms")&&!actual.contains("coil2_ms")&&
+            !MemsStructuredSample::plotColumn("_measurement_projection")&&
             actual.value("injection_adaptation_us").toDouble()==-240&&
             actual.value("crank_position_deg").toDouble()==-60&&
             qAbs(actual.value("battery_v").toDouble()-12.162)<1e-9,"captured XF3 physical conversions");

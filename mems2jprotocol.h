@@ -373,7 +373,8 @@ inline bool decodeMeasurement(quint8 id, const QByteArray &p, QVariantMap *out)
         decoded=word("lambda_feedback_percent",2,0.01,0,"%","fb_pw_correction[1]");
         if(word("lambda_voltage_v",4,0.001,0,"V","fb_o2s_volts[1]")){
             rawWord(QStringLiteral("lambda_o2_raw"),4);
-            word("lambda_mv",4,1,0,"mV","fb_o2s_volts[1]");
+            const quint16 raw=u16(p,4);
+            set(QStringLiteral("lambda_mv"),raw<0x8000u?int(raw):int(raw)-65536,raw);
         }
         word("lambda_acquired_v",6,0.001,0,"V","ai_o2_sense_1");
         // Offset 8 and 10 have different semantics depending on the firmware.
@@ -387,21 +388,28 @@ inline bool decodeMeasurement(quint8 id, const QByteArray &p, QVariantMap *out)
             // A negative signed word is not a physical charge duration.
             if(u16(p,pos)<0x8000u){
                 word(i==0?"coil1_ms":"coil2_ms",pos,0.002,0,"ms",i==0?"mc_ign_charge_time[1]":"mc_ign_charge_time[2]");
+            }else{
+                projected.insert(QString::number(pos),QStringLiteral("mc_ign_charge_time[%1] = %2 (raw signed)")
+                    .arg(i+1).arg(int(u16(p,pos))-65536));
             }
         }
         // Computed angles are not yet common to all identified layouts.
         break;
     case 0x0C:
         decoded=word("injection_interval_deg",2,0.1,0,"°","sf_inj_firing_int");
-        for(int i=0;i<4;++i){
+        // The archive documents four or six internal calculated duration slots.
+        // On the established extended layout the terminal word follows six slots.
+        for(int i=0;i<(p.size()==30?6:4);++i){
             const int pos=4+4*i;
             if(!longWord(QStringLiteral("injection_calculated%1_ms").arg(i+1),pos,
                          QStringLiteral("sf_pw_final[%1]").arg(i+1)))continue;
             const quint32 raw=(quint32(u16(p,pos))<<16)|u16(p,pos+2);
             set(QStringLiteral("injector%1_raw").arg(i+1),raw,raw);
         }
-        // The extra words and terminal deadtime vary across layouts.
-        // Do not infer the number of physical injectors or guess an offset.
+        // The known 20/28 data-byte layouts place the deadtime at the end.
+        // Other lengths remain lossless, without guessing the terminal offset.
+        if(p.size()==22||p.size()==30)
+            word("injection_deadtime_ms",p.size()-2,0.001,0,"ms","sf_deadtime_final[1]");
         break;
     case 0x0D: if(p.size()>=3){set(QStringLiteral("speed_raw"),byte(p,2),byte(p,2));decoded=true;}break;
     case 0x0F:
