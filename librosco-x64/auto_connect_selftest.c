@@ -14,7 +14,7 @@ static struct {
     unsigned enumeration_calls,fail_enumeration_at,cancel_enumeration_at;
     bool enumeration_grows,enumeration_cancel_seen;
     unsigned enumeration_growth_stop;
-    bool kline,enumeration_error,pulse_native,pulse_observed;
+    bool kline,enumeration_error,pulse_native,pulse_observed,probe_trace;
 } g;
 static void reset(void){memset(&g,0,sizeof(g));g.count=1;}
 static unsigned port_no(const char *p){return strstr(p,"COM2")?2:1;}
@@ -40,7 +40,14 @@ static const uint8_t *test_d0_id;
 static bool fake_connect(mems_info *i,const char *p){
     legacy_reply=log_attempt(1,p);i->sd=(HANDLE)(uintptr_t)2;++g.live;return true;
 }
-static bool fake_link(mems_info *i,uint8_t *id){(void)i;if(test_d0_id)memcpy(id,test_d0_id,4);else memset(id,0x42,4);return legacy_reply;}
+static bool fake_link(mems_info *i,uint8_t *id){
+    if(g.probe_trace){
+        const uint8_t bytes[]={1,0xA5};
+        mems_internal_trace_bytes(i->sd,1,1,bytes,1);
+        mems_internal_trace_bytes(i->sd,2,2,bytes+1,1);
+    }
+    if(test_d0_id)memcpy(id,test_d0_id,4);else memset(id,0x42,4);return legacy_reply;
+}
 static void fake_cleanup(mems_info *i){
     if(i->sd!=INVALID_HANDLE_VALUE){--g.live;++g.closed;}i->sd=INVALID_HANDLE_VALUE;i->mutex=NULL;
 }
@@ -51,14 +58,24 @@ static bool fake19(mems_info *i,const char *p,uint8_t *id,bool *echo,
 }
 static bool fake2(const char *p,mems_manager_mems2j_session **s,
     mems_manager_mems2j_cancel_fn cb,mems_manager_mems2j_trace_fn tr,void *u,mems_manager_mems2j_result *r){
-    (void)tr;(void)r;bool ok=log_attempt(20,p);
+    (void)r;bool ok=log_attempt(20,p);
+    if(g.probe_trace&&tr){
+        const uint8_t bytes[]={20,0xA5};
+        tr(u,1,3,bytes,1);tr(u,2,4,bytes+1,1);
+    }
     if(g.pulse_native&&cb&&cb(u))return false;
     if(!ok)return false;
     *s=(mems_manager_mems2j_session*)(uintptr_t)3;++g.live;return true;
 }
 static bool fake3(const char *p,mems_manager_mems3_session **s,
     mems_manager_mems3_cancel_fn cb,mems_manager_mems3_trace_fn tr,void *u,mems_manager_mems3_result *r){
-    (void)cb;(void)tr;(void)u;(void)r;if(!log_attempt(30,p))return false;
+    (void)cb;(void)r;
+    const bool ok=log_attempt(30,p);
+    if(g.probe_trace&&tr){
+        const uint8_t bytes[]={30,0xA5};
+        tr(u,1,5,bytes,1);tr(u,2,6,bytes+1,1);
+    }
+    if(!ok)return false;
     *s=(mems_manager_mems3_session*)(uintptr_t)4;++g.live;return true;
 }
 static mems_manager_auto_session *active;
@@ -241,7 +258,25 @@ static bool fake3_set(mems_manager_mems3_session *s,const mems_manager_session_t
 #define mems_internal_2j_set_timeouts fake2_set
 #define mems_internal_3_get_timeouts fake3_get
 #define mems_internal_3_set_timeouts fake3_set
+static uint8_t fallback_bytes[16],fallback_directions[16];
+static size_t fallback_count;
+static void capture_fallback(int direction,const uint8_t* bytes,size_t length)
+{
+    CHECK(bytes&&length==1&&fallback_count<sizeof(fallback_bytes));
+    if(bytes&&length==1&&fallback_count<sizeof(fallback_bytes)){
+        fallback_bytes[fallback_count]=bytes[0];
+        fallback_directions[fallback_count++]=(uint8_t)direction;
+    }
+}
+#define MEMS_NATIVE_TRACE_FALLBACK capture_fallback
 #include "auto_connect.c"
+static size_t callback_count;
+static void capture_failed_probe(void* user,int direction,uint64_t tick,const uint8_t* bytes,size_t length)
+{
+    (void)user;(void)tick;
+    CHECK(bytes&&length==1&&(direction==1||direction==2));
+    ++callback_count;
+}
 int main(void){
     mems_manager_auto_session *s=NULL;mems_manager_auto_identity id;mems_manager_auto_result r;
     for(unsigned call=1;call<=7;++call){
@@ -312,6 +347,29 @@ int main(void){
     reset();g.kline=true;g.pulse_native=true;g.success_family=20;g.success_port=1;
     CHECK(!mems_manager_auto_connect(NULL,&s,cancel,NULL,NULL,&r));
     CHECK(r==MEMS_MANAGER_AUTO_CANCELLED&&g.pulse_observed&&g.n==2&&!g.live&&!s);
+    {
+        const uint8_t expected[]={1,0xA5,20,0xA5,30,0xA5};
+        const uint8_t directions[]={1,2,1,2,1,2};
+        reset();g.probe_trace=true;fallback_count=0;
+        CHECK(!mems_manager_auto_connect(NULL,&s,cancel,NULL,NULL,&r)&&r==MEMS_MANAGER_AUTO_NO_ECU&&!s);
+        CHECK(fallback_count==sizeof(expected)&&!memcmp(fallback_bytes,expected,sizeof(expected))&&
+            !memcmp(fallback_directions,directions,sizeof(directions)));
+        reset();g.probe_trace=true;g.cancel_after=1;fallback_count=0;
+        CHECK(!mems_manager_auto_connect(NULL,&s,cancel,NULL,NULL,&r)&&r==MEMS_MANAGER_AUTO_CANCELLED&&!s);
+        CHECK(fallback_count==2&&!memcmp(fallback_bytes,expected,2)&&!memcmp(fallback_directions,directions,2));
+        reset();g.probe_trace=true;fallback_count=callback_count=0;
+        CHECK(!mems_manager_auto_connect(NULL,&s,cancel,capture_failed_probe,NULL,&r)&&r==MEMS_MANAGER_AUTO_NO_ECU&&!s);
+        CHECK(!fallback_count&&callback_count==sizeof(expected));
+        reset();g.probe_trace=true;g.success_family=30;g.success_port=1;fallback_count=0;
+        CHECK(mems_manager_auto_connect(NULL,&s,cancel,NULL,NULL,&r)&&s);
+        CHECK(!fallback_count);
+        for(size_t j=0;j<sizeof(expected);++j){
+            mems_manager_trace_event event;
+            CHECK(mems_manager_get_next_trace_event(s,&event)&&event.length==1&&
+                event.direction==directions[j]&&event.bytes[0]==expected[j]);
+        }
+        mems_manager_disconnect_auto(s);s=NULL;CHECK(!fallback_count&&!g.live);
+    }
     reset();g.count=0;CHECK(!mems_manager_auto_connect(NULL,&s,cancel,NULL,NULL,&r)&&r==MEMS_MANAGER_AUTO_NO_PORT);
     reset();g.enumeration_error=true;CHECK(!mems_manager_auto_connect(NULL,&s,cancel,NULL,NULL,&r)&&r==MEMS_MANAGER_AUTO_ENUMERATION_FAILED);
     CHECK(!mems_manager_auto_connect(NULL,NULL,NULL,NULL,NULL,&r)&&r==MEMS_MANAGER_AUTO_INVALID);

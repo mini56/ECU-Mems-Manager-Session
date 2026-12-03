@@ -6,6 +6,7 @@
 #include "mems2j_session.h"
 #include "mems3_session.h"
 #include "legacy_trace.h"
+#include "native_trace_sink.h"
 #include "session_timeouts_internal.h"
 #include <stdlib.h>
 #include <string.h>
@@ -239,7 +240,18 @@ static bool connect_impl(const char *preferred_device,uint8_t cable,
     }
     if(cancelled_now(s))status=MEMS_MANAGER_AUTO_CANCELLED;
 done:
-    if(s){release_transport(s);mems_manager_clear_trace(s);free(s);}
+    if(s){
+        release_transport(s);
+        /* Failed connection returns no session from which to drain the
+         * FIFO. Preserve its retained wire bytes in the existing opt-in
+         * file when no external callback already received the events.
+         * Successful connections keep the caller-owned FIFO contract. */
+        if(!s->trace){
+            for(const trace_node* node=s->trace_head;node;node=node->next)
+                MEMS_NATIVE_TRACE_FALLBACK(node->event.direction,node->event.bytes,node->event.length);
+        }
+        mems_manager_clear_trace(s);free(s);
+    }
     if(adapters!=&manual)free(adapters);
     if(result)*result=status;
     return status==MEMS_MANAGER_AUTO_OK;

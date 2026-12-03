@@ -46,6 +46,10 @@ typedef struct mems_manager_auto_identity {
  * On failure *out_session is NULL and every attempted port is released.
  * Never auto-probes RC5 or Lucas 5AS, never clears DTC, never tunes ECU.
  * Byte trace covers auto-session engine protocols, including legacy wake bytes.
+ * On failed connection without an external trace callback, retained FIFO
+ * bytes are appended to the existing opt-in file before the FIFO is freed.
+ * That fallback records file-write time, not the original monotonic tick.
+ * A successful connection keeps its FIFO for the caller to drain.
  * Electrical BREAK transitions are not byte events.
  * Legacy blocking calls can only check cancellation between operations. */
 ROSCO_API bool mems_manager_auto_connect(const char *preferred_device,
