@@ -82,7 +82,14 @@ inline QList<Ram2JRead> documentedRam2JReads(const QString &identity)
             {QStringLiteral("ignition_base_advance_deg"),m.advanceBase,2,0.1}}},
         {m.transientState,1,{
             {QStringLiteral("injection_transient_state"),m.transientState,1,1.0}}},
-        {m.asyncCount,2,{
+        // Six contiguous signed words, verified in all nine disassemblies
+        // (research 39/40). Same number of requests; distinct reply length.
+        {quint16(m.asyncCount-10),12,{
+            {QStringLiteral("injection_transient_throttle_percent"),quint16(m.asyncCount-10),2,0.01},
+            {QStringLiteral("injection_transient_map_fast_percent"),quint16(m.asyncCount-8),2,0.01},
+            {QStringLiteral("injection_transient_map_medium_percent"),quint16(m.asyncCount-6),2,0.01},
+            {QStringLiteral("injection_transient_map_slow_percent"),quint16(m.asyncCount-4),2,0.01},
+            {QStringLiteral("injection_async_filter_deg"),quint16(m.asyncCount-2),2,0.01},
             {QStringLiteral("injection_async_count"),m.asyncCount,2,1.0}}}};
 }
 // A short 23 response contains 63 followed by bytes, NOT the address.
@@ -211,8 +218,9 @@ inline const QList<FaultBitLabel>& faultBitLabels(){
         {12,0x10,"Température huile : présent"},
         // ADJMP002 sub_105AD0, 105B22..105B3A: bit 3 selects fuel-temperature substitute.
         {12,0x08,"Température carburant : présent"},
-        // bit2 index 12 is ambiguous in the original Go source.
-        {12,0x04,"Bit 12.2 : liquide / tension système (ambigu, non attribué)"},
+        // Nine ROMs: bit 2 of the third byte of block 3 sets
+        // ms_coolant_sensor_fail (seven XF3 and two homologous ASM paths).
+        {12,0x04,"Température liquide : présent"},
         {13,0x80,"Batterie : présent"},
         {13,0x10,"Lambda banc 1 : présent"},
         {13,0x04,"Papillon : présent"},

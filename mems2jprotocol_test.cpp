@@ -27,7 +27,13 @@ int main(int argc, char **argv)
         const auto plan=documentedRam2JReads(ramNames.at(i));
         ok&=require(plan.size()==5,"five documented RAM windows");
         if(plan.size()!=5)continue;
-        ok&=require(plan.at(4).address==countAddresses[i]&&plan.at(4).count==2,"exact asynchronous event counter");
+        ok&=require(plan.at(4).address==countAddresses[i]-10&&plan.at(4).count==12&&
+                    plan.at(4).fields.size()==6&&plan.at(4).fields.last().address==countAddresses[i],
+                    "exact transient window and asynchronous event counter");
+        for(int word=0;word<plan.at(4).fields.size();++word)
+            ok&=require(plan.at(4).fields.at(word).address==countAddresses[i]-10+2*word&&
+                        plan.at(4).fields.at(word).width==2,
+                        "six independent contiguous signed words");
         ok&=require(plan.at(2).address==advanceAddresses[i]&&plan.at(3).address==stateAddresses[i],"exact advance and transient state addresses");
         ok&=require(plan.at(0).fields.at(1).address==baseAddresses[i],"exact documented base address");
         ok&=require(plan.at(0).count==(i==2||i==3?32:16),"one or two documented banks");
@@ -46,10 +52,20 @@ int main(int argc, char **argv)
     const auto miniRam=documentedRam2JReads(QStringLiteral("ADJMP002"));
     if(miniRam.size()==5){
         QVariantMap count;
-        ok&=require(decodeRam2JRead(miniRam.at(4),QByteArray::fromHex("630028"),&count)&&
-                    count.value("injection_async_count").toDouble()==40,
-                    "asynchronous count independent of transient state");
-        ok&=require(decodeRam2JRead(miniRam.at(4),QByteArray::fromHex("638000"),&count)&&
+        ok&=require(decodeRam2JRead(miniRam.at(4),QByteArray::fromHex("63ff9c00c8fed4000004d20028"),&count)&&
+                    count.value("injection_async_count").toDouble()==40&&
+                    qAbs(count.value("injection_transient_throttle_percent").toDouble()+1.0)<1e-9&&
+                    qAbs(count.value("injection_transient_map_fast_percent").toDouble()-2.0)<1e-9&&
+                    qAbs(count.value("injection_transient_map_medium_percent").toDouble()+3.0)<1e-9&&
+                    count.value("injection_transient_map_slow_percent").toDouble()==0&&
+                    qAbs(count.value("injection_async_filter_deg").toDouble()-12.34)<1e-9&&
+                    count.value("_received").toMap().value("injection_transient_throttle_percent").toUInt()==65436u,
+                    "signed corrections, filter, zero and independent count with raw words");
+        ok&=require(ram2JReadPayload(miniRam.at(4))==QByteArray::fromHex("230004140c"),
+                    "exact ADJMP002 transient window request");
+        ok&=require(!decodeRam2JRead(miniRam.at(4),QByteArray::fromHex("630028"),&count),
+                    "old short response is not attributed to enlarged window");
+        ok&=require(decodeRam2JRead(miniRam.at(4),QByteArray::fromHex("63000000000000000000008000"),&count)&&
                     count.value("injection_async_count").toDouble()==-32768&&
                     count.value("_received").toMap().value("injection_async_count").toUInt()==32768u,
                     "signed counter rollover and exact raw word retained");
@@ -409,15 +425,24 @@ int main(int argc, char **argv)
         for(const auto &entry:stale)if(entry.address==QStringLiteral("61/06 [02]"))historical=!entry.current&&entry.received==QStringLiteral("40");
         ok&=require(historical,"failed block read retains last real byte but not its current status");
     }
-    QByteArray faults(29,char(0));
+    QByteArray faults(28,char(0));
     faults[0]=char(0x61); faults[1]=char(0x19);
     faults[12]=char(0x04);
     faults[25]=char(0x08);
     const QStringList parsed=decodeFaults(faults);
     ok &= require(parsed.size()==2 &&
-                  parsed.at(0).contains(QStringLiteral("ambigu")) &&
+                  parsed.at(0)==QStringLiteral("Température liquide : présent") &&
                   parsed.at(1).contains(QStringLiteral("historique")),
-                  "Mini MPi fault flags and one ambiguous bit");
+                  "documented coolant flag and existing historical flag");
+    QByteArray coolantOnly(13,char(0));coolantOnly[0]=char(0x61);coolantOnly[1]=char(0x19);
+    coolantOnly[12]=char(0x04);
+    ok&=require(decodeFaults(coolantOnly)==QStringList{QStringLiteral("Température liquide : présent")}&&
+                unassignedFaultBits(coolantOnly).isEmpty(),
+                "documented coolant fault without firmware identity or full packet");
+    coolantOnly[12]=char(0x02);
+    ok&=require(decodeFaults(coolantOnly).isEmpty()&&
+                unassignedFaultBits(coolantOnly)==QStringList{QStringLiteral("61/19 [12] = 02")},
+                "adjacent undocumented bit remains raw evidence");
     noteFaultReadSuccess(&v,faults,true);
     const auto oldStamp=v.value("_received_at").toMap().value("faults_raw");
     const auto oldBytes=v.value("faults_raw");

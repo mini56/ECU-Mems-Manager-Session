@@ -55,7 +55,12 @@ inline List additional2JFields(){
     {"ignition_advance_deg",0,"°","63","Avance calculée à l'allumage"},
     {"ignition_base_advance_deg",0,"°","63","Avance de base à l'allumage"},
     {"injection_transient_state",0,"","63","État de correction transitoire"},
-    {"injection_async_count",0,"","63","Compteur d'injections asynchrones"}
+    {"injection_async_count",0,"","63","Compteur d'injections asynchrones"},
+    {"injection_transient_throttle_percent",0,"%","63","Correction transitoire papillon"},
+    {"injection_transient_map_fast_percent",0,"%","63","Correction transitoire pression rapide"},
+    {"injection_transient_map_medium_percent",0,"%","63","Correction transitoire pression moyenne"},
+    {"injection_transient_map_slow_percent",0,"%","63","Correction transitoire pression lente"},
+    {"injection_async_filter_deg",0,"°","63","Angle papillon filtré pour injection asynchrone"}
   };
   return List{rows,int(sizeof(rows)/sizeof(rows[0]))};
 }
