@@ -29,6 +29,12 @@ int main(int argc,char **argv) {
     const auto rawOnly=row(anonymous,stamp);
     CHECK(rawOnly.numbers.at(col("na_throttle_voltage_raw"))==128);
     CHECK(qIsNaN(rawOnly.numbers.at(col("na_throttle_voltage_v_value"))));
+    auto legacyTransport=anonymous;
+    legacyTransport.setOrdinary19Transport(false);
+    const auto legacyDecoded=row(legacyTransport,stamp);
+    CHECK(qAbs(legacyDecoded.numbers.at(col("na_throttle_voltage_v_value"))-2.56)<1e-9);
+    CHECK(legacyDecoded.numbers.at(col("na_idle_base_steps_value"))==0);
+    CHECK(!legacyTransport.identifiedProfile()&&legacyTransport.firmwareName().empty());
     CHECK(rawOnly.numbers.at(col("na_dtc2_raw"))==64);
     CHECK(rawOnly.numbers.at(col("na_lambda_mv_value"))==840);
     QByteArray shortA=a.left(15),shortB=b.left(14);shortA[0]=15;shortB[0]=14;

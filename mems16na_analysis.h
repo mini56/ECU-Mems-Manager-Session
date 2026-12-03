@@ -269,7 +269,10 @@ inline Row rowFromRecordedComplete(const SessionEvidence &s,const QString &times
         if(v.availability==Availability::Missing)continue;
         // A proven ordinary 1.9 wire mapping may be reapplied to older raw
         // samples; specialized historical NA qualification stays unchanged.
-        const bool shared=legacyChannels&&(i==0||i==1||i==18); // ordinary physical channels
+        const QString stem=QString::fromLatin1(channelList[i].stem);
+        const bool ordinaryLegacy=s.ordinaryTransportKnown()&&!s.ordinary19Transport()&&!s.identifiedProfile();
+        const bool shared=legacyChannels&&(i==0||i==1||i==18||
+            (ordinaryLegacy&&(stem==QStringLiteral("throttle_voltage")||stem==QStringLiteral("idle_base"))));
         if(!shared&&!Mems217::ordinary19(s)&&stored.at(index)!=QString::fromLatin1(LogV2::availability(v.availability)))continue;
         fields[std::size_t(index)].value=LogV2::availability(v.availability);
         if(v.availability==Availability::Available)for(auto &f:fields)

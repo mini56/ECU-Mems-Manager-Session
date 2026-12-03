@@ -479,14 +479,9 @@ void MEMSInterface::runServiceLoop()
           emit structuredDiagnosticReceipt(initial,family==MemsEcuFamily::Mems3?QStringLiteral("MEMS3"):QStringLiteral("MEMS2J"));
       }
   }
-  // The instrument capabilities depend on the exact firmware, not the
-  // vehicle of reference. Obtain D1 once in the normal diagnostic session
-  // before publishing measurements, using the existing read transport.
-  if (connected && (family==MemsEcuFamily::Rosco13_16 || family==MemsEcuFamily::Mems19) &&
-      m_naSession.firmwareName().empty() &&
-      MemsProtocolSafety::allowsGenericCommand(family,diagnosticMode(),0xD1u) &&
-      m_disconnectRequested.loadAcquire()==0 && m_shutdownRequested.loadAcquire()==0)
-      sendRoscoReadCommand(0xD1u);
+  // Acquire and publish the first diagnostic receipt before attempting
+  // optional identity enrichment. The ECU need not implement D1 at all.
+  MemsOptionalIdentityRead identityDiscovery;
   while (!m_stopPolling && !m_shutdownThread &&
          m_disconnectRequested.loadAcquire() == 0 &&
          m_shutdownRequested.loadAcquire() == 0 && connected)
@@ -540,6 +535,22 @@ void MEMSInterface::runServiceLoop()
       emit dataReady();
       QCoreApplication::processEvents();
       continue;
+    }
+
+    // D1 is deferred while a test or another mode owns the ECU. It can
+    // neither authorize the initial acquisition nor suppress the receipt
+    // already published to the diagnostic consumers.
+    const bool optionalIdentitySafe=(family==MemsEcuFamily::Rosco13_16||family==MemsEcuFamily::Mems19)&&
+        m_naSession.firmwareName().empty()&&
+        MemsProtocolSafety::allowsGenericCommand(family,diagnosticMode(),0xD1u)&&
+        m_instrumentRequest.loadAcquire()==0&&m_instrumentOtherForced.loadAcquire()==0&&
+        m_mappedInjectionRequested.loadAcquire()==0&&m_mode4BenchRequest.loadAcquire()==0&&
+        !property("injectionRamTestRunning").toBool()&&!property("mappedInjectionModeActive").toBool()&&
+        m_disconnectRequested.loadAcquire()==0&&m_shutdownRequested.loadAcquire()==0;
+    if(identityDiscovery.takeIfEligible(optionalIdentitySafe)){
+      sendRoscoReadCommand(0xD1u);
+      if(m_stopPolling||m_shutdownThread||m_disconnectRequested.loadAcquire()!=0||
+         m_shutdownRequested.loadAcquire()!=0)break;
     }
 
     // Never keep m_dataMutex locked while librosco performs serial I/O.
@@ -603,9 +614,10 @@ void MEMSInterface::runServiceLoop()
             m_sampleAvailability.invalidate();
         }
         emit structuredDiagnosticReceipt(MemsPartial::values(m_naSession),MemsPartial::logName(kline));
+        identityDiscovery.noteDiagnosticReceipt();
         emit readSuccess();
         emit dataReady();
-        QCoreApplication::processEvents();
+        if(!m_stopPolling&&m_instrumentRequest.loadAcquire()==0)QCoreApplication::processEvents();
         continue;
     }
     const bool readOk=observed && mems_decode_raw_pair(&raw,&nextData);
@@ -677,6 +689,7 @@ void MEMSInterface::runServiceLoop()
       receipt.family=family;
       receipt.receivedAt=receivedAt;
       emit ordinaryDiagnosticReceipt(receipt);
+      identityDiscovery.noteDiagnosticReceipt();
       emit readSuccess();
       emit dataReady();
     }

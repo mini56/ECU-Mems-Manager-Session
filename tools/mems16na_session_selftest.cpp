@@ -1,6 +1,7 @@
 #include "mems16na_session_evidence.h"
 #include "mems16na_received.h"
 #include "mems80_reply.h"
+#include "mems_sample_availability.h"
 #include <fstream>
 #include <sstream>
 #include <iostream>
@@ -22,6 +23,32 @@ static Bytes packet(unsigned c,unsigned length){
     Bytes b(length+1,0); b[0]=static_cast<std::uint8_t>(c); b[1]=static_cast<std::uint8_t>(length);return b;
 }
 int main(int argc,char**argv){
+    // A missing firmware identifier cannot delay or deny the first
+    // acquisition. Optional identification occurs only once after receipt.
+    MemsOptionalIdentityRead discovery;
+    CHECK(!discovery.takeIfEligible(true));
+    discovery.noteDiagnosticReceipt();
+    CHECK(!discovery.takeIfEligible(false));
+    CHECK(discovery.takeIfEligible(true));
+    CHECK(!discovery.takeIfEligible(true));
+    for(bool kline:{false,true}){
+        SessionEvidence generic;
+        generic.setOrdinary19Transport(kline);
+        Bytes short80(10,0),short7d(16,0);
+        short80[0]=10;short80[9]=128;short7d[0]=16;short7d[15]=0;
+        CHECK(generic.observeRawPair(short80.data(),short80.size(),short7d.data(),short7d.size(),1));
+        CHECK(generic.ready()&&generic.partialPair()&&generic.readingProfile().generic());
+        const auto m=receivedMeasurements(generic,nullptr);
+        CHECK(m.throttleVoltage.availability==Availability::Available&&std::abs(m.throttleVoltage.calculated-2.56)<1e-9);
+        CHECK(m.idleBase.availability==Availability::Available&&m.idleBase.calculated==0);
+        CHECK(m.idleError.availability==Availability::Missing);
+        generic.discardPair();
+        mems_data legacy{};legacy.throttle_pot=128;legacy.idle_base_pos=107;
+        const auto full=receivedMeasurements(generic,&legacy);
+        CHECK(full.throttleVoltage.availability==Availability::Available&&std::abs(full.throttleVoltage.calculated-2.56)<1e-9);
+        CHECK(full.idleBase.availability==Availability::Available&&full.idleBase.calculated==107);
+        CHECK(receivedMeasurements(generic,nullptr).throttleVoltage.availability==Availability::Missing);
+    }
     // Independent ordinary reply fields are available at any valid length.
     for(const unsigned length:{15u,28u,80u,128u,255u}){
         auto response=packet(0x80,length);

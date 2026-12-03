@@ -17,7 +17,16 @@ inline Measurements qualifyReceivedMeasurements(const SessionEvidence &s,Measure
     auto has=[](const Value &v){return v.availability!=Availability::Missing;};
     if(has(m.injectionTime)&&Mems217::injectionConversionProfile(s))
         m.injectionTime=available(m.injectionTime.raw,Mems217::injectionUs(m.injectionTime.raw));
-    if(Mems220::profile19(s)){
+    // These are already established ordinary legacy measurements: the
+    // historic ROSCO display and CSV use 20 mV/count and the received base
+    // position directly. Expose the same decoded fields in the shared
+    // evidence path even without a D1 profile. Unattributed offline
+    // captures retain their prior conservative interpretation.
+    if(ordinary||s.ordinaryTransportKnown()){
+        if(has(m.idleBase))m.idleBase=available(m.idleBase.raw,m.idleBase.raw);
+        if(has(m.throttleVoltage))m.throttleVoltage=available(m.throttleVoltage.raw,Mems219::throttleVoltage(m.throttleVoltage.raw,false));
+    }
+    if(ordinary){
         if(has(m.idleAmplitude)){
             m.idleAmplitude=Mems219::ordinaryIdleAmplitude(m.idleAmplitude.raw,m.idleSigned);
             m.signedIdleConsistent=m.idleAmplitude.availability==Availability::Available;
@@ -34,8 +43,6 @@ inline Measurements qualifyReceivedMeasurements(const SessionEvidence &s,Measure
             m.pn=Mems19FieldFacts::pnAcPolarityKnown(s.firmwareName().c_str())?state:unverified(state.raw);
         }
         if(has(m.ignitionOff)&&m.ignitionOff.raw<=1)m.ignitionOff=available(m.ignitionOff.raw,m.ignitionOff.raw!=0);
-        if(has(m.idleBase))m.idleBase=available(m.idleBase.raw,m.idleBase.raw);
-        if(has(m.throttleVoltage))m.throttleVoltage=available(m.throttleVoltage.raw,Mems219::throttleVoltage(m.throttleVoltage.raw,false));
     }
     // Optional constant fields are a documentary fact, not a permission.
     // A different received value remains raw rather than being overwritten.
