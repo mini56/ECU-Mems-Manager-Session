@@ -153,6 +153,7 @@ inline void noteFaultReadSuccess(QVariantMap *out,const QByteArray &reply,bool c
     noteReceivedAt(out,QStringLiteral("faults_raw"));
     out->insert(QStringLiteral("_faults_current"),true);
     out->insert(QStringLiteral("_faults_complete"),complete);
+    out->insert(QStringLiteral("_faults_last_complete"),complete);
 }
 // An acknowledged clear changes ECU state, not the historical receipt.
 // Move the last read to metadata so it cannot be mistaken for a fresh
@@ -164,12 +165,13 @@ inline void archiveFaultReadBeforeClear(QVariantMap *out){
     if(at>0&&out->contains(key)){
         QVariantMap prior{{QStringLiteral("raw"),out->value(key)},
                           {QStringLiteral("received_at"),at},
-                          {QStringLiteral("complete"),out->value(QStringLiteral("_faults_complete"))}};
+                          {QStringLiteral("complete"),out->value(QStringLiteral("_faults_last_complete"),out->value(QStringLiteral("_faults_complete")))}};
         out->insert(QStringLiteral("_previous_fault_read"),prior);
     }
     out->remove(key);times.remove(key);
     out->insert(QStringLiteral("_received_at"),times);
     out->remove(QStringLiteral("_faults_complete"));
+    out->remove(QStringLiteral("_faults_last_complete"));
     out->remove(QStringLiteral("_faults_current"));
 }
 // Preserve the complete positive measurement payload, independently of
@@ -368,14 +370,17 @@ public:
 
     // RoverMEMS 2J routine 31 CB + 15 zero bytes; acknowledgement 71 CB.
     // Never used during connection, only on explicit clear-fault request.
-    bool clearFaults(const std::function<bool()> &cancelled)
+    bool clearFaults(const std::function<bool()> &cancelled,QByteArray *acknowledgement=nullptr)
     {
+        if(acknowledgement)acknowledgement->clear();
         if (!isOpen() || cancelled()) return false;
         QByteArray command=QByteArray::fromHex("31cb");
         command.append(QByteArray(15,char(0)));
         QByteArray reply;
-        const bool ok=exchange(command,QByteArray::fromHex("71cb"),1000,cancelled,&reply)==Positive;
+        const Status status=exchange(command,QByteArray::fromHex("71cb"),1000,cancelled,&reply);
+        const bool ok=status==Positive||status==StoppedPositive;
         if(ok){
+            if(acknowledgement)*acknowledgement=reply;
             // A clear acknowledgement is not a fresh fault read. Invalidate
             // only the previous fault data, retaining all other measurements.
             m_faults.clear();

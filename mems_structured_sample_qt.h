@@ -49,6 +49,29 @@ inline qint64 latestPacketReceived(const QVariantMap &values){
 inline qint64 latestEvidenceReceived(const QVariantMap &values){
     return qMax(latestReceived(values),latestPacketReceived(values));
 }
+// A confirmed clear acknowledgement is journal evidence, not a sensor sample.
+inline qint64 clearAcknowledgedAt(const QVariantMap &values){
+    const qint64 at=values.value(QStringLiteral("_clear_acknowledged_at")).toLongLong();
+    return values.value(QStringLiteral("_clear_acknowledged")).toBool()&&at>0?at:0;
+}
+inline qint64 latestJournalEvidence(const QVariantMap &values){
+    return qMax(latestEvidenceReceived(values),clearAcknowledgedAt(values));
+}
+inline QVariantMap clearAcknowledgementEvidence(const QVariantMap &prior,const QByteArray &reply,qint64 at){
+    if(reply.isEmpty()||at<=0)return {};
+    QVariantMap evidence{{QStringLiteral("_clear_acknowledged"),true},
+        {QStringLiteral("_clear_acknowledged_at"),at},
+        {QStringLiteral("_clear_acknowledgement_raw"),QString::fromLatin1(reply.toHex(' ').toUpper())},
+        {QStringLiteral("_faults_current"),false}};
+    const QString key=QStringLiteral("faults_raw");
+    const qint64 received=receivedAt(prior,key);
+    if(received>0&&prior.contains(key)){
+        evidence.insert(key,prior.value(key));
+        evidence.insert(QStringLiteral("_received_at"),QVariantMap{{key,received}});
+        evidence.insert(QStringLiteral("_faults_complete"),prior.value(QStringLiteral("_faults_last_complete"),prior.value(QStringLiteral("_faults_complete"))));
+    }
+    return evidence;
+}
 // Historical pre-clear DTCs retain their original per-field timestamps.
 // The row belongs to the later acknowledgement event, not to an earlier
 // point in the CSV timeline where replay would reject it as out of order.

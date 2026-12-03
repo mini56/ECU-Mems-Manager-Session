@@ -206,6 +206,25 @@ int main(int argc, char **argv)
     ok&=require(MemsStructuredSample::recordTime(historicalClear,QStringLiteral("MEMS2J"),13000)==12000&&
         MemsStructuredSample::receivedAt(historicalClear,QStringLiteral("faults_raw"))==10000,
         "historical DTC keeps receipt time and is journaled at actual clear event");
+    const auto ackOnly=MemsStructuredSample::clearAcknowledgementEvidence({},QByteArray::fromHex("71cb"),12000);
+    ok&=require(!ackOnly.contains("faults_raw")&&
+        MemsStructuredSample::latestEvidenceReceived(ackOnly)==0&&
+        MemsStructuredSample::latestJournalEvidence(ackOnly)==12000&&
+        MemsStructuredSample::recordTime(ackOnly,QStringLiteral("MEMS2J"),13000)==12000&&
+        ackOnly.value("_clear_acknowledgement_raw").toString()==QStringLiteral("71 CB"),
+        "acknowledgement without prior DTC read is recorded without inventing a measurement");
+    ok&=require(MemsStructuredSample::clearAcknowledgementEvidence({},QByteArray(),12000).isEmpty(),
+        "no acknowledgement evidence without actual reply");
+    QVariantMap priorComplete;
+    noteFaultReadSuccess(&priorComplete,QByteArray::fromHex("611900"),true);
+    noteFaultReadFailure(&priorComplete);
+    const auto preserved=MemsStructuredSample::clearAcknowledgementEvidence(priorComplete,QByteArray::fromHex("540000"),QDateTime::currentMSecsSinceEpoch());
+    ok&=require(preserved.value("_faults_complete").toBool()&&!preserved.value("_faults_current").toBool()&&
+        preserved.value("faults_raw")==priorComplete.value("faults_raw"),
+        "failed later read cannot erase completeness of historical DTC receipt");
+    archiveFaultReadBeforeClear(&priorComplete);
+    ok&=require(priorComplete.value("_previous_fault_read").toMap().value("complete").toBool(),
+        "archived DTC preserves completeness of the actual receipt");
     QVariantMap queuedCycle{{QStringLiteral("rpm"),900},
         {QStringLiteral("_received_at"),QVariantMap{{QStringLiteral("rpm"),qint64(10000)}}},
         {QStringLiteral("_cycle_received_at"),qint64(10005)}};

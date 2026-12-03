@@ -13,6 +13,7 @@
 #include "mems19protocol.h"
 #include "mems2jprotocol.h"
 #include "mems3protocol.h"
+#include "mems_structured_sample_qt.h"
 
 MemsEcuFamily MEMSInterface::ecuFamily() const
 {
@@ -106,21 +107,16 @@ bool MEMSInterface::guardedClearFaults()
         const QVariantMap prior=family==MemsEcuFamily::Mems2J
             ? (m_mems2j?m_mems2j->values():QVariantMap())
             : (m_mems3?m_mems3->values():QVariantMap());
+        QByteArray acknowledgement;
         const bool ok=family==MemsEcuFamily::Mems2J
-            ? (m_mems2j && m_mems2j->clearFaults(cancelled))
-            : (m_mems3 && m_mems3->clearFaults(cancelled));
+            ? (m_mems2j && m_mems2j->clearFaults(cancelled,&acknowledgement))
+            : (m_mems3 && m_mems3->clearFaults(cancelled,&acknowledgement));
         if(ok){
-            // Preserve the actual last DTC receipt even if the user
-            // disconnects immediately after acknowledgement, before polling.
-            const qint64 at=prior.value(QStringLiteral("_received_at")).toMap().value(QStringLiteral("faults_raw")).toLongLong();
-            if(at>0&&prior.contains(QStringLiteral("faults_raw"))){
-                QVariantMap evidence{{QStringLiteral("faults_raw"),prior.value(QStringLiteral("faults_raw"))},
-                    {QStringLiteral("_received_at"),QVariantMap{{QStringLiteral("faults_raw"),at}}},
-                    {QStringLiteral("_faults_complete"),prior.value(QStringLiteral("_faults_complete"))},
-                    {QStringLiteral("_clear_acknowledged"),true},
-                    {QStringLiteral("_clear_acknowledged_at"),QDateTime::currentMSecsSinceEpoch()}};
+            // Preserve the acknowledged event even without a prior DTC read.
+            const auto evidence=MemsStructuredSample::clearAcknowledgementEvidence(
+                prior,acknowledgement,QDateTime::currentMSecsSinceEpoch());
+            if(!evidence.isEmpty())
                 publishTerminalEvidence(evidence,family==MemsEcuFamily::Mems3?QStringLiteral("MEMS3"):QStringLiteral("MEMS2J"));
-            }
             QMutexLocker locker(&m_dataMutex);
             m_mems2jValues=family==MemsEcuFamily::Mems2J?m_mems2j->values():m_mems3->values();
             m_mems2jFaults=family==MemsEcuFamily::Mems2J?m_mems2j->faults():m_mems3->faults();

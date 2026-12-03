@@ -214,13 +214,16 @@ public:
     }
 
     // Only invoked by an explicit user clear-fault action, never by connect.
-    bool clearFaults(const std::function<bool()> &cancelled)
+    bool clearFaults(const std::function<bool()> &cancelled,QByteArray *acknowledgement=nullptr)
     {
+        if(acknowledgement)acknowledgement->clear();
         if (!isOpen() || cancelled()) return false;
         QByteArray reply;
-        const bool ok=exchange(QByteArray::fromHex("140000"),QByteArray::fromHex("540000"),
-                        1000,cancelled,&reply)==Positive;
+        const Status status=exchange(QByteArray::fromHex("140000"),QByteArray::fromHex("540000"),
+                        1000,cancelled,&reply);
+        const bool ok=status==Positive||status==StoppedPositive;
         if(ok){
+            if(acknowledgement)*acknowledgement=reply;
             // A clear acknowledgement is not a fresh fault read. Invalidate
             // only the previous fault data, retaining all other measurements.
             m_faults.clear();
