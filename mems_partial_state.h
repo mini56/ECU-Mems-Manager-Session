@@ -86,13 +86,19 @@ inline Lamp synchronizationFaultLamp(const Mems16Na::SessionEvidence &s){
     if(!MemsExtendedDtc::dtc2Known(s.firmwareName().c_str()))return extra;
     return own==Lamp::Off&&extra==Lamp::Off?Lamp::Off:Lamp::Unknown;
 }
-inline Lamp systemLamp(const Mems16Na::SessionEvidence &s){
-    bool complete=true;
+// Completeness is a property of the received DTC groups, not the
+// length of the unrelated measurement fields.
+inline bool faultsComplete(const Mems16Na::SessionEvidence &s){
     for(unsigned g=0;g<6;++g){
         const auto d=s.dtc(static_cast<Mems16Na::Group>(g));
-        if(d.faultBits)return Lamp::On;
-        if(!d.noFault()&&d.availability!=Mems16Na::Availability::NotUsed)complete=false;
+        if(d.availability==Mems16Na::Availability::NotUsed)continue;
+        if(d.availability!=Mems16Na::Availability::Available||d.unknownBits)return false;
     }
-    return complete?Lamp::Off:Lamp::Unknown;
+    return true;
+}
+inline Lamp systemLamp(const Mems16Na::SessionEvidence &s){
+    for(unsigned g=0;g<6;++g)
+        if(s.dtc(static_cast<Mems16Na::Group>(g)).faultBits)return Lamp::On;
+    return faultsComplete(s)?Lamp::Off:Lamp::Unknown;
 }
 }

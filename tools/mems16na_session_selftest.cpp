@@ -415,8 +415,16 @@ int main(int argc,char**argv){
         CHECK(receipt.observeRawPair(first.data(),first.size(),second.data(),second.size(),1235));
         CHECK(!receipt.applyIdentificationReply(0xd1,named("ZZZZZ001")));
         CHECK(receipt.ready()&&receipt.rawPairReceivedAt()==1235);
-        // Loss of a previously established attribution still invalidates it.
-        CHECK(receipt.applyIdentificationReply(0xd1,{}));
+        // Silence or an echo alone cannot contradict a verified identity.
+        for(const Bytes &reply:{Bytes{},Bytes{0xd1}}){
+            CHECK(!receipt.applyIdentificationReply(0xd1,reply));
+            CHECK(receipt.ready()&&receipt.rawPairReceivedAt()==1235&&receipt.firmwareName()=="ZZZZZ001");
+            CHECK(receipt.extended80()==first&&receipt.extended7d()==second);
+        }
+        // A received contradictory calibration identity still invalidates attribution.
+        Bytes contradictory=named("ZZZZZ001");
+        contradictory.back()^=1;
+        CHECK(receipt.applyIdentificationReply(0xd1,contradictory));
         CHECK(!receipt.hasReceivedFrame()&&receipt.firmwareName().empty());
         CHECK(receipt.observeRawPair(first.data(),first.size(),second.data(),second.size(),1236));
         CHECK(receipt.applyIdentificationReply(0xd0,ident()));

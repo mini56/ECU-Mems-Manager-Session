@@ -151,7 +151,7 @@ inline QVariantMap values(const Mems16Na::SessionEvidence &s){
     }
     if(!faultEvidence.isEmpty())out.insert(QStringLiteral("_dtc_evidence"),faultEvidence);
     out.insert(QStringLiteral("_confirmed_faults"),confirmed);
-    out.insert(QStringLiteral("_faults_complete"),false);
+    out.insert(QStringLiteral("_faults_complete"),faultsComplete(s));
     out.insert(QStringLiteral("_received"),raw);out.insert(QStringLiteral("_received_at"),times);
     return out;
 }

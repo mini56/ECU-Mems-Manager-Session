@@ -170,6 +170,11 @@ public:
     // Return true when the published sample must be invalidated.
     bool applyIdentificationReply(std::uint8_t command,const std::vector<std::uint8_t> &response) {
         if(command!=0xD0&&command!=0xD1)return false;
+        // A silent optional D1 (including an echo without payload) supplies
+        // no evidence against the already verified identity or sample.
+        // A nonempty contradictory payload still follows the validation path.
+        if(command==0xD1&&(response.empty()||(response.size()==1&&response.front()==0xD1)))
+            return false;
         SessionEvidence next=*this;
         next.tx({command});
         next.rx(response);
