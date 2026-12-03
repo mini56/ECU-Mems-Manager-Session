@@ -42,6 +42,8 @@ protected:
 
 private:
     int addRow(const QString &label);
+    void update2JReceiptRows(const QVariantMap &values,int knownCount);
+    void clear2JReceiptRows();
     void setFaultTextRows(const QVector<int> &rows);
     void setValue(int row, const QString &rawText, const QString &interpretedText);
     void setTooltip(int row, const QString &text);

@@ -220,6 +220,9 @@ inline constexpr int scheduledPollCount(){return 7;}
 // firmware or a fixed wall-clock limit. A new attempt invalidates only
 // fields owned by that block; their historical values are preserved.
 inline void beginMeasurementAttempt(QVariantMap *out,quint8 id){
+    auto blocks=out->value(QStringLiteral("_measurement_block_available")).toMap();
+    blocks.insert(QStringLiteral("%1").arg(id,2,16,QLatin1Char('0')).toUpper(),false);
+    out->insert(QStringLiteral("_measurement_block_available"),blocks);
     const auto sources=out->value(QStringLiteral("_measurement_sources")).toMap();
     auto current=out->value(QStringLiteral("_measurement_available")).toMap();
     for(auto it=sources.cbegin();it!=sources.cend();++it)
@@ -292,6 +295,9 @@ inline void retainMeasurementPacket(QVariantMap *out,quint8 id,const QByteArray 
     QVariantMap times=out->value(QStringLiteral("_measurement_packets_at")).toMap();
     packets.insert(key,payload);
     times.insert(key,QDateTime::currentMSecsSinceEpoch());
+    auto blocks=out->value(QStringLiteral("_measurement_block_available")).toMap();
+    blocks.insert(key,true);
+    out->insert(QStringLiteral("_measurement_block_available"),blocks);
     out->insert(QStringLiteral("_measurement_packets"),packets);
     out->insert(QStringLiteral("_measurement_packets_at"),times);
     notePacketReceipt(out);

@@ -1052,8 +1052,9 @@ static void applyResponsive(QMainWindow *window)
         const QString scrollName=scroll->objectName();
         const bool analysisScroll=(scrollName==QStringLiteral("analysisChannelsScroll") ||
                                    scrollName==QStringLiteral("analysisStackScroll"));
-        scroll->setVerticalScrollBarPolicy(analysisScroll ? Qt::ScrollBarAlwaysOn
-                                                          : Qt::ScrollBarAlwaysOff);
+        const bool raw2J=scroll->widget()&&scroll->widget()->property("session2JRawRows").toBool();
+        scroll->setVerticalScrollBarPolicy(analysisScroll?Qt::ScrollBarAlwaysOn:
+                                           raw2J?Qt::ScrollBarAsNeeded:Qt::ScrollBarAlwaysOff);
         if(scroll->widget()){
             scroll->widget()->setMinimumWidth(0);
             scroll->widget()->setMaximumWidth(QWIDGETSIZE_MAX);

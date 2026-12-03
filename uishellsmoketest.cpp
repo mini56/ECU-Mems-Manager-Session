@@ -676,7 +676,7 @@ bool verifyUi(MainWindow &window)
         sample.insert(QStringLiteral("_read_refusals"),QVariantMap{{QStringLiteral("2125"),QStringLiteral("7F2110")}});
         sample.insert(QStringLiteral("_read_refusals_sequence"),QVariantMap{{QStringLiteral("2125"),1}});
         summary->update2JData(sample,QStringLiteral("MEMS 2J"));
-        ok=check(visibleRows()==31,"Every acquired 2J field must have a row")&&ok;
+        ok=check(visibleRows()==32,"Every decoded 2J field and real refusal must have a row")&&ok;
         bool raw1=false,raw2=false,rawBattery=false,yes=false,extraByte=false,refused=false;
         for(QTableWidget *table:summary->findChildren<QTableWidget*>())
             for(int r=0;r<table->rowCount();++r)if(!table->isRowHidden(r)){
@@ -697,6 +697,25 @@ bool verifyUi(MainWindow &window)
         ok=check(stored&&stored->isHidden()&&legacy&&legacy->isHidden()&&list&&list->parentWidget()->objectName()==QStringLiteral("errorsStored")&&list->toPlainText().contains(QStringLiteral("DTC test")),"2J uses its own DTC list, not legacy lamps")&&ok;
         updateErrorDetails(&window,false,nullptr);
         ok=check(stored&&!stored->isHidden()&&legacy&&!legacy->isHidden()&&list&&list->isHidden()&&list->parentWidget()->objectName()==QStringLiteral("errorsLive"),"legacy errors restored after 2J disconnect")&&ok;
+        QVariantMap completeReceipt=sample;
+        completeReceipt.insert(QStringLiteral("_measurement_packets"),QVariantMap{{QStringLiteral("00"),QByteArray::fromHex("6100aabb0001")}});
+        completeReceipt.insert(QStringLiteral("_measurement_packets_at"),QVariantMap{{QStringLiteral("00"),qint64(1)}});
+        summary->update2JData(completeReceipt,QStringLiteral("MEMS 2J"));
+        ok=check(visibleRows()==36,"all four supplementary bytes and refusal remain visible in existing tables")&&ok;
+        bool zeroByte=false;
+        for(auto *table:summary->findChildren<QTableWidget*>())for(int row=0;row<table->rowCount();++row)
+            if(!table->isRowHidden(row)&&table->item(row,0)->text()==QStringLiteral("61/00 [04]"))
+                zeroByte=table->item(row,2)->text()==QStringLiteral("0")&&table->item(row,3)->text().startsWith(QStringLiteral("0x00"));
+        ok=check(zeroByte,"real zero byte in the received block remains visible")&&ok;
+        if(auto *raw=window.findChild<QWidget*>(QStringLiteral("raw"))){
+            updateRawData2JBytes(raw,completeReceipt);
+            int rawRows=0;
+            for(auto *panel:raw->findChildren<QWidget*>(QStringLiteral("structured2JBytes")))
+                rawRows+=panel->layout()->count()/4;
+            ok=check(rawRows==5&&raw->property("session2JRawRows").toBool(),"raw data page shows every byte and refusal")&&ok;
+            clearRawData2JBytes(raw);
+            ok=check(!raw->property("session2JRawRows").toBool(),"legacy raw data layout restored")&&ok;
+        }
         summary->update2JData(QVariantMap(),QStringLiteral("MEMS 3"));
         ok=check(visibleRows()==12,"Every acquired MEMS 3 field must have a row")&&ok;
         summary->showNaDocumentation();

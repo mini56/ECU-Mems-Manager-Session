@@ -349,6 +349,7 @@ void SummaryTab::updateData(mems_data *data,const Mems16Na::SessionEvidence *na)
   if (!na || !na->readingProfile().documented)clearNaPresentation();
   if (m_showing2J)
   {
+    clear2JReceiptRows();
     for (int globalRow=0; globalRow<m_rowCount; ++globalRow)
     {
       QTableWidget *table=(globalRow/m_rowsPerTable==0)?m_table0:
@@ -671,6 +672,49 @@ void SummaryTab::updatePartialOrdinaryRows(const QVariantMap &rows,bool partial)
   }
 }
 
+// The legacy tables retain their original row indexes. Only additional
+// received 2J byte rows are appended, distributed across the three tables.
+void SummaryTab::clear2JReceiptRows()
+{
+    int i=0;
+    for(auto *table:{m_table0,m_table1,m_table2}){
+        const int base=qMin(m_rowsPerTable,qMax(0,m_rowCount-i*m_rowsPerTable));
+        if(table->rowCount()>base)table->setRowCount(base);
+        ++i;
+    }
+}
+void SummaryTab::update2JReceiptRows(const QVariantMap &values,int knownCount)
+{
+    const auto rows=MemsStructuredSample::received2JRows(values,QDateTime::currentMSecsSinceEpoch());
+    const int target=(knownCount+rows.size()+2)/3;
+    int index=0,i=0;
+    for(auto *table:{m_table0,m_table1,m_table2}){
+        const int base=qMin(m_rowsPerTable,qMax(0,m_rowCount-i*m_rowsPerTable));
+        const int known=qMin(base,qMax(0,knownCount-i*m_rowsPerTable));
+        const int n=i==2?rows.size()-index:qMin(rows.size()-index,qMax(0,target-known));
+        if(table->rowCount()!=base+n)table->setRowCount(base+n);
+        for(int j=0;j<n;++j){
+            const auto &entry=rows.at(index++);
+            const int row=base+j;
+            for(int col=0;col<4;++col)if(!table->item(row,col)){
+                auto *item=new QTableWidgetItem;
+                if(col)item->setTextAlignment(Qt::AlignCenter);
+                table->setItem(row,col,item);
+            }
+            table->setRowHidden(row,false);
+            const QString interpreted=entry.refused?I18n::text(29000):entry.hex;
+            QString tip=I18n::text(29062).arg(entry.address)+QStringLiteral("\n")+entry.received;
+            if(entry.at>0)tip+=QStringLiteral("\n")+QDateTime::fromMSecsSinceEpoch(entry.at).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss.zzz"));
+            if(!entry.current)tip+=QStringLiteral("\n")+I18n::text(2974001);
+            table->item(row,0)->setText(entry.address);
+            table->item(row,1)->setIcon(QIcon(":/icons/helpbubble.png"));
+            table->item(row,2)->setText(entry.received);
+            table->item(row,3)->setText(entry.current?interpreted:interpreted+QStringLiteral(" — ")+I18n::text(2974001));
+            for(int col=0;col<4;++col)table->item(row,col)->setToolTip(tip);
+        }
+        ++i;
+    }
+}
 void SummaryTab::update2JData(const QVariantMap &values, const QString &family,bool confirmedFaults)
 {
   clear13Analogue();
@@ -709,6 +753,8 @@ void SummaryTab::update2JData(const QVariantMap &values, const QString &family,b
     };
   const bool partial=family.endsWith(QStringLiteral("80/7D"));
   const bool is3=family==QStringLiteral("MEMS 3");
+  const bool is2J=!partial&&!is3;
+  if(!is2J)clear2JReceiptRows();
   const auto protocolFields=MemsStructuredDisplay::fields(is3);
   const Field *fields=partial?fieldsPartial:protocolFields.rows;
   const int count=partial?int(sizeof(fieldsPartial)/sizeof(fieldsPartial[0])):protocolFields.count;
@@ -743,7 +789,6 @@ void SummaryTab::update2JData(const QVariantMap &values, const QString &family,b
     }
     const QString key=QString::fromLatin1(f.key);
     const bool rawOnly=key.endsWith(QStringLiteral("_raw"),Qt::CaseInsensitive);
-    const bool is2J=!partial&&!is3;
     const bool state=is2J&&QString::fromLatin1(f.unit)==QStringLiteral("0/1");
     const QString unit=state?QString():is2J&&key==QStringLiteral("idle_steps")?I18n::text(29065):QString::fromUtf8(f.unit);
     const QString title=f.rawLabel?QString::fromLatin1(f.rawLabel):f.label?I18n::text(f.label):key;
@@ -759,6 +804,9 @@ void SummaryTab::update2JData(const QVariantMap &values, const QString &family,b
     {
       setValue(globalRow,refusal.isEmpty()?QStringLiteral("--"):refusal,
                refusal.isEmpty()?QStringLiteral("--"):I18n::text(29000));
+      // Do not pass real receipt statuses through the legacy placeholder
+      // normalizer: it replaces "Non disponible" with "--".
+      if(is2J)table->item(row,3)->setText(I18n::text(29000));
       continue;
     }
     if (key==QStringLiteral("faults_raw"))
@@ -773,6 +821,7 @@ void SummaryTab::update2JData(const QVariantMap &values, const QString &family,b
       const QString raw=values.value(key).toString();
       const QString interpreted=key==QStringLiteral("throttle_pot_raw")&&values.contains(QStringLiteral("throttle_voltage_v"))?QString::number(values.value(QStringLiteral("throttle_voltage_v")).toDouble(),'f',2)+QStringLiteral(" V"):is2J?I18n::text(29002):QStringLiteral("--");
       setValue(globalRow,raw,interpreted);
+      if(is2J)table->item(row,3)->setText(interpreted);
       table->item(row,2)->setToolTip(raw);
     }
     else
@@ -785,6 +834,7 @@ void SummaryTab::update2JData(const QVariantMap &values, const QString &family,b
       setValue(globalRow,raw,unit.isEmpty()?value:QStringLiteral("%1 %2").arg(value,unit));
     }
   }
+  if(is2J)update2JReceiptRows(values,count);
   if(refreshColumns)for(QTableWidget *table:{m_table0,m_table1,m_table2})sizeSummaryTable(table);
   setFaultTextRows(faultTextRows);
 }
@@ -885,6 +935,7 @@ void SummaryTab::clearNaPresentation()
 
 void SummaryTab::showNaDocumentation(bool retainPresentation)
 {
+  clear2JReceiptRows();
   setFaultTextRows({});
   if(retainPresentation){
     const int dtcRows[]={m_rowDtc0,m_rowDtc1,m_rowDtc2,m_rowDtc3,m_rowDtc4,m_rowDtc5,m_rowUk7};

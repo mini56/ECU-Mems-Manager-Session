@@ -214,7 +214,7 @@ private:
     QString m_naIdentityTipOriginal;
     void clearNaIdentityStatus();
     void showNaPages(const Mems16Na::SessionEvidence &na,bool documentationOnly=false,const mems_data *received=nullptr);
-    void restoreNaPages();
+    void restoreNaPages(bool keep2JRawRows=false);
     void rememberNaLabel(QLabel *label);
     void setDefaultFaultLabels();
 

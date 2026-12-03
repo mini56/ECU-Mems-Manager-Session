@@ -1644,7 +1644,7 @@ void MainWindow::displayDiagnosticReceipt(MemsEcuFamily sampleFamily,
     m_ui->m_ignition_advance->setProperty("session220Unavailable",true);
     m_ui->m_waterTempGauge->setProperty("session220Unavailable",!available(QStringLiteral("coolant_c")));
     m_ui->m_airTempGauge->setProperty("session220Unavailable",!available(QStringLiteral("intake_c")));
-    restoreNaPages();
+    restoreNaPages(sampleFamily==MemsEcuFamily::Mems2J);
     m_ui->raw->setProperty("sessionRawOfflineSnapshot",false);
     clearNaIdentityStatus();
     // Structured MEMS 2J/3 data have their own packet identifiers.
@@ -1710,6 +1710,7 @@ void MainWindow::displayDiagnosticReceipt(MemsEcuFamily sampleFamily,
         name->setToolTip(tip);
       }
     }
+    if(sampleFamily==MemsEcuFamily::Mems2J)updateRawData2JBytes(m_ui->raw,values);
     m_ui->raw->setProperty("sessionRawHasLayout",true);
     updateGaugeTestAvailability(this,true,nullptr);
     if(sampleFamily!=MemsEcuFamily::Mems2J)updateAdditionalErrors(this,true,nullptr);
@@ -3748,8 +3749,9 @@ void MainWindow::rememberNaLabel(QLabel *label)
   m_naOriginalMargins.insert(label,label->contentsMargins());
 }
 
-void MainWindow::restoreNaPages()
+void MainWindow::restoreNaPages(bool keep2JRawRows)
 {
+  if(!keep2JRawRows)clearRawData2JBytes(m_ui->raw);
   for(auto it=m_naOriginalLabels.constBegin();it!=m_naOriginalLabels.constEnd();++it) {
     QLabel *label=it.key();
     label->setText(it.value().value(0));

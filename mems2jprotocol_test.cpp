@@ -182,6 +182,57 @@ int main(int argc, char **argv)
     beginMeasurementAttempt(&captured,0x25);
     retainReadRefusal(&captured,QByteArray::fromHex("2125"),QByteArray::fromHex("7f2110"));
     ok&=require(MemsStructuredSample::latest2JBlockRefusal(captured,QStringLiteral("61/25"))==QStringLiteral("7F2110"),"new refusal after positive receipt");
+    // Actual positive payloads from the 337 capture (21 record IDs).
+    // No invented physical interpretation: check every byte and zero.
+    {
+        const QList<QByteArray> payloads={
+            QByteArray::fromHex("61000ba10ba10ba108b80b900b900251108800fc08b8"),
+            QByteArray::fromHex("61010ba1"),
+            QByteArray::fromHex("61020ba1"),
+            QByteArray::fromHex("61030b8f"),
+            QByteArray::fromHex("610500fc"),
+            QByteArray::fromHex("6106280b2820019f021a0000"),
+            QByteArray::fromHex("61072820"),
+            QByteArray::fromHex("6108019f"),
+            QByteArray::fromHex("61090000"),
+            QByteArray::fromHex("610a271007b007bb2710000000000000"),
+            QByteArray::fromHex("610bc034c0341c1b151307030e0b0f"),
+            QByteArray::fromHex("610c07080000372c0000372c0000372c0000372c0211"),
+            QByteArray::fromHex("610d00"),
+            QByteArray::fromHex("610f22"),
+            QByteArray::fromHex("61102f822f3b"),
+            QByteArray::fromHex("611103fffffffa"),
+            QByteArray::fromHex("61120115"),
+            QByteArray::fromHex("611300"),
+            QByteArray::fromHex("6119000042800000180000005a000000000000000000000000000000"),
+            QByteArray::fromHex("61210000"),
+            QByteArray::fromHex("613a00000000ff10")
+        };
+        QVariantMap actual;
+        for(const auto &packet:payloads){
+            const quint8 id=byte(packet,1);
+            if(id==0x19)noteFaultReadSuccess(&actual,packet,faultReadComplete(packet));
+            else decodeMeasurement(id,packet,&actual);
+        }
+        retainReadRefusal(&actual,QByteArray::fromHex("2125"),QByteArray::fromHex("7f2110"));
+        const auto rows=MemsStructuredSample::received2JRows(actual,QDateTime::currentMSecsSinceEpoch());
+        ok&=require(rows.size()==140,"all 139 received data bytes and real negative response displayed");
+        int index=0;
+        for(const auto &packet:payloads)for(int pos=2;pos<packet.size();++pos){
+            const QString address=QStringLiteral("61/%1 [%2]").arg(byte(packet,1),2,16,QLatin1Char('0')).toUpper().arg(pos,2,10,QLatin1Char('0'));
+            ok&=require(index<rows.size()&&rows.at(index).address==address&&rows.at(index).received.toUInt()==byte(packet,pos),"exact byte identity, order and value");
+            ++index;
+        }
+        ok&=require(index==139&&rows.last().refused&&rows.last().received==QStringLiteral("7F 21 10"),"refusal is not a measurement");
+        const auto replay=MemsStructuredSample::readReceivedEvidenceJson(MemsStructuredSample::receivedEvidenceJson(actual));
+        const auto replayRows=MemsStructuredSample::received2JRows(replay,QDateTime::currentMSecsSinceEpoch());
+        ok&=require(replayRows.size()==rows.size(),"JSON evidence retains every raw byte");
+        beginMeasurementAttempt(&actual,0x06);
+        const auto stale=MemsStructuredSample::received2JRows(actual,QDateTime::currentMSecsSinceEpoch());
+        bool historical=false;
+        for(const auto &entry:stale)if(entry.address==QStringLiteral("61/06 [02]"))historical=!entry.current&&entry.received==QStringLiteral("40");
+        ok&=require(historical,"failed block read retains last real byte but not its current status");
+    }
     QByteArray faults(29,char(0));
     faults[0]=char(0x61); faults[1]=char(0x19);
     faults[12]=char(0x04);

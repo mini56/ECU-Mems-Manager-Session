@@ -4,6 +4,7 @@
 #include <QStringList>
 #include <QJsonDocument>
 #include <QPair>
+#include <QList>
 namespace MemsStructuredSample {
 inline qint64 receivedAt(const QVariantMap &values,const QString &key){
     return values.value(QStringLiteral("_received_at")).toMap().value(key).toLongLong();
@@ -106,6 +107,64 @@ inline QString latest2JBlockRefusal(const QVariantMap &values,const QString &pac
     const auto pt=id==QStringLiteral("19")?receivedAt(values,QStringLiteral("faults_raw")):
         values.value(QStringLiteral("_measurement_packets_at")).toMap().value(id).toLongLong();
     return rt>pt?refusal:QString();
+}
+// Lossless passive presentation of every positive diagnostic payload byte.
+// Headers 61/id are represented in the address, not invented measurements.
+// The same function is used on both data pages; no fixed record size,
+// firmware allowlist or fixed row count controls visibility.
+struct Received2JRow {
+    QString address,received,hex;
+    qint64 at;
+    bool current,refused;
+};
+inline QByteArray diagnosticPayload(const QVariant &stored){
+    if(stored.type()==QVariant::ByteArray)return stored.toByteArray();
+    // Structured evidence JSON serializes packet bytes as hexadecimal.
+    const QByteArray hex=stored.toString().simplified().remove(QLatin1Char(' ')).toLatin1();
+    if(hex.size()%2)return {};
+    for(char c:hex)if(!((c>='0'&&c<='9')||(c>='A'&&c<='F')||(c>='a'&&c<='f')))return {};
+    return QByteArray::fromHex(hex);
+}
+inline QList<Received2JRow> received2JRows(const QVariantMap &values,qint64 now){
+    QList<Received2JRow> rows;
+    auto packets=values.value(QStringLiteral("_measurement_packets")).toMap();
+    auto times=values.value(QStringLiteral("_measurement_packets_at")).toMap();
+    const auto available=values.value(QStringLiteral("_measurement_block_available")).toMap();
+    if(values.contains(QStringLiteral("faults_raw"))){
+        packets.insert(QStringLiteral("19"),values.value(QStringLiteral("faults_raw")));
+        times.insert(QStringLiteral("19"),receivedAt(values,QStringLiteral("faults_raw")));
+    }
+    for(auto it=packets.cbegin();it!=packets.cend();++it){
+        const QString id=it.key().toUpper();
+        bool idOk=false;
+        const auto numericId=id.toUInt(&idOk,16);
+        const QByteArray payload=diagnosticPayload(it.value());
+        if(!idOk||id.size()!=2||numericId>255||payload.size()<2||
+           quint8(payload.at(0))!=0x61||quint8(payload.at(1))!=numericId)continue;
+        const qint64 at=times.value(it.key()).toLongLong();
+        const bool current=id==QStringLiteral("19")?currentFaultRead(values,now):
+            at>0&&available.value(id,true).toBool()&&
+            latest2JBlockRefusal(values,QStringLiteral("61/")+id).isEmpty()&&
+            !values.value(QStringLiteral("_terminal_receipt")).toBool();
+        for(int i=2;i<payload.size();++i){
+            const unsigned byte=quint8(payload.at(i));
+            rows.append(Received2JRow{QStringLiteral("61/%1 [%2]").arg(id).arg(i,2,10,QLatin1Char('0')),
+                QString::number(byte),QStringLiteral("0x")+QStringLiteral("%1").arg(byte,2,16,QLatin1Char('0')).toUpper(),at,current,false});
+        }
+    }
+    const auto refusals=values.value(QStringLiteral("_read_refusals")).toMap();
+    const auto refusalTimes=values.value(QStringLiteral("_read_refusals_at")).toMap();
+    for(auto it=refusals.cbegin();it!=refusals.cend();++it){
+        const QString request=it.key().toUpper();
+        if(request.size()!=4||!request.startsWith(QStringLiteral("21")))continue;
+        const QByteArray p=diagnosticPayload(it.value());
+        if(p.size()<3||quint8(p.at(0))!=0x7f||quint8(p.at(1))!=0x21)continue;
+        const QString packet=QStringLiteral("61/")+request.right(2);
+        rows.append(Received2JRow{QStringLiteral("21/")+request.right(2),
+            QString::fromLatin1(p.toHex(' ').toUpper()),QString(),refusalTimes.value(it.key()).toLongLong(),
+            !latest2JBlockRefusal(values,packet).isEmpty(),true});
+    }
+    return rows;
 }
 inline qint64 latestRefusalReceived(const QVariantMap &values){
     const auto replies=values.value(QStringLiteral("_read_refusals")).toMap();
