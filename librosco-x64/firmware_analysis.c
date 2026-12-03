@@ -343,7 +343,9 @@ static unsigned crc_find_contract(const crc_view* v,bool strict,
 bool mems_manager_mems19_find_checksum_contract(const uint8_t* image,size_t length,
     mems_mems19_checksum_contract* out)
 {
-    if(!image||!out||(length!=0x7FFEu&&length!=0x8000u))return false;
+    if(!image||!out||length<0x7FFEu)return false;
+    /* Recognition uses only the qualified 80196 CRC region; additional
+     * captured bytes (including a partial stored word) are irrelevant. */
     const crc_view v={image,NULL,0x2000u,0x7FFEu};
     return crc_find_contract(&v,false,out,NULL)==1u;
 }
@@ -491,7 +493,11 @@ bool mems_manager_mode4_find_word_read_contract(const uint8_t* image,size_t leng
     static const uint8_t table_prefix[]={1,2,0x81,0x82,0x40,0xC0};
     mems_mode4_word_read_contract r={0};
     bool found=false;
-    if(!image||!out||!length||length>0xE000u)return false;
+    if(!image||!out||!length)return false;
+    /* Only the 16-bit address space mapped from 0x2000 can contain this
+     * contract. Extra bytes cannot invalidate independently observed code
+     * in that space or be wrapped into a 16-bit address. */
+    if(length>0xE000u)length=0xE000u;
     for(size_t i=0;i+0xD9u+sizeof(early_word)<=length;++i){
         if(memcmp(image+i,early_selector,sizeof(early_selector))||
            memcmp(image+i+0xD9u,early_word,sizeof(early_word)))continue;

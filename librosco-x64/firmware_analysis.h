@@ -90,7 +90,10 @@ ROSCO_API bool mems_manager_mems19_rom_checksum(const uint8_t* image,size_t leng
  * the image is MEMS1.9 mapped at 0x2000. No filename or ECU allowlist.
  * False for unsupported/ambiguous code; not evidence of absent CRC.
  * Neither recognition nor a matching CRC proves execution or authenticity.
- * Complete 32766 or 32768 bytes required, no holes. */
+ * Complete 32766-byte code region required, no holes. Any supplied bytes
+ * beyond that region are ignored by this structural recognizer (including
+ * a partial or complete stored CRC). Calculation APIs keep their separate
+ * coverage contracts. */
 typedef struct mems_mems19_checksum_contract {
     uint16_t routine_address,table_address,parameter_base,seed;
     uint16_t first_address,stored_address;
@@ -166,6 +169,8 @@ ROSCO_API bool mems_manager_firmware_check_covered_region(uint8_t kind,uint32_t 
  * dispatch. Requires the DC selector path and word-read path to use the
  * same block storage. No reference allowlist. Length may represent a
  * partial contiguous raw image; no padding or inferred ROM extent.
+ * Bytes beyond the 16-bit mapped address space (0x2000..0xFFFF) are
+ * ignored, never wrapped into a candidate address.
  * Returned addresses are evidence in the image, NOT a command permit,
  * proof of ECU identity, physical bank mapping or live mode transitions.
  * The reported minimum is the handler's lower guard, NOT a safe RAM range.

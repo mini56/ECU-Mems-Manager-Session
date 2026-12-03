@@ -149,6 +149,13 @@ int main(void)
         CHECK(mems_manager_mems19_find_checksum_contract(rom,sizeof(rom),&q)&&q.routine_address==0x8266&&q.table_address==0x3e28&&q.parameter_base==0x9400&&q.seed==0x4b42&&q.first_address==0x2000&&q.stored_address==0x9ffe);
         CHECK(mems_manager_mems19_find_checksum_contract(rom,sizeof(rom)-2,&q));
         old=q;
+        CHECK(mems_manager_mems19_find_checksum_contract(rom,sizeof(rom)-1,&q)&&!memcmp(&q,&old,sizeof(q)));
+        {
+            static uint8_t extended[0x8003u];
+            memcpy(extended,rom,sizeof(rom));
+            memset(extended+sizeof(rom),0xAE,sizeof(extended)-sizeof(rom));
+            CHECK(mems_manager_mems19_find_checksum_contract(extended,sizeof(extended),&q)&&!memcmp(&q,&old,sizeof(q)));
+        }
         for(unsigned i=0;i<512u;++i){
             rom[table+i]^=1;
             CHECK(!mems_manager_mems19_find_checksum_contract(rom,sizeof(rom),&q)&&!memcmp(&q,&old,sizeof(q)));
@@ -354,7 +361,16 @@ int main(void)
         CHECK(!mems_manager_mode4_find_word_read_contract(rom,dt+sizeof(dispatch)-1,&q));
         memcpy(rom+st-8,state,sizeof(state));CHECK(!mems_manager_mode4_find_word_read_contract(rom,0x8000,&q));memset(rom+st-8,0,sizeof(state));
         CHECK(mems_manager_mode4_find_word_read_contract(rom,0x8000,&q));
-        CHECK(!mems_manager_mode4_find_word_read_contract(rom,0xE001,&q));
+        {
+            static uint8_t extended[0xE100u];
+            memcpy(extended,rom,sizeof(rom));
+            /* Valid-looking duplicate dispatch beyond the representable
+             * address space must not produce ambiguity or wraparound. */
+            memcpy(extended+0xE010u,dispatch,sizeof(dispatch));
+            old=q;
+            CHECK(mems_manager_mode4_find_word_read_contract(extended,0xE000u,&q)&&!memcmp(&q,&old,sizeof(q)));
+            CHECK(mems_manager_mode4_find_word_read_contract(extended,sizeof(extended),&q)&&!memcmp(&q,&old,sizeof(q)));
+        }
         CHECK(!mems_manager_mode4_find_word_read_contract(NULL,0x8000,&q));
     }
     {
