@@ -295,3 +295,8 @@ Archive utilisateur 2026-12-03_16-00-19-626_MEMS-2J_Communications_ECU.zip : tro
 ### 03/12/2026 — SESSION 338
 
 Compilation EXE x64 explicitement autorisee, integrant les corrections d'affichage exhaustif des octets recus jusqu'au commit 4e63aa93a2d38964e41b5fd3eac90777a31b1ca2. Reprise du workflow 337 avec adaptation du numero de version. Aucun changement de code applicatif, DLL source, Setup ou publication. Tests compiles et validation materielle a confirmer.
+
+
+### 03/12/2026 — correction compilation SESSION 338
+
+Run 47137825542, job 144364701211 : C2872/C2440/C2737 dans mems2jprotocol_test.cpp:213,222,223. Ambiguite entre byte Windows/C++ et Mems2JProtocol::byte. Qualification explicite des trois appels, assertions identiques. Job receipt-check reussi. Aucun changement fonctionnel. Pas de nouveau run sans accord.

@@ -210,7 +210,7 @@ int main(int argc, char **argv)
         };
         QVariantMap actual;
         for(const auto &packet:payloads){
-            const quint8 id=byte(packet,1);
+            const quint8 id=Mems2JProtocol::byte(packet,1);
             if(id==0x19)noteFaultReadSuccess(&actual,packet,faultReadComplete(packet));
             else decodeMeasurement(id,packet,&actual);
         }
@@ -219,8 +219,8 @@ int main(int argc, char **argv)
         ok&=require(rows.size()==140,"all 139 received data bytes and real negative response displayed");
         int index=0;
         for(const auto &packet:payloads)for(int pos=2;pos<packet.size();++pos){
-            const QString address=QStringLiteral("61/%1 [%2]").arg(byte(packet,1),2,16,QLatin1Char('0')).toUpper().arg(pos,2,10,QLatin1Char('0'));
-            ok&=require(index<rows.size()&&rows.at(index).address==address&&rows.at(index).received.toUInt()==byte(packet,pos),"exact byte identity, order and value");
+            const QString address=QStringLiteral("61/%1 [%2]").arg(Mems2JProtocol::byte(packet,1),2,16,QLatin1Char('0')).toUpper().arg(pos,2,10,QLatin1Char('0'));
+            ok&=require(index<rows.size()&&rows.at(index).address==address&&rows.at(index).received.toUInt()==Mems2JProtocol::byte(packet,pos),"exact byte identity, order and value");
             ++index;
         }
         ok&=require(index==139&&rows.last().refused&&rows.last().received==QStringLiteral("7F 21 10"),"refusal is not a measurement");
