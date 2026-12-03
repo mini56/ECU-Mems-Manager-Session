@@ -396,6 +396,15 @@ int main(int argc, char **argv)
     ok&=require(MemsStructuredSample::calculatedInjection2J(pulses,1,QDateTime::currentMSecsSinceEpoch(),&pulse)&&qAbs(pulse-14.124)<1e-9,"calculated pulse slot 1");
     ok&=require(MemsStructuredSample::calculatedInjection2J(pulses,2,QDateTime::currentMSecsSinceEpoch(),&pulse)&&pulse==0,"actual zero slot preserved");
     ok&=require(!MemsStructuredSample::calculatedInjection2J(pulses,5,QDateTime::currentMSecsSinceEpoch(),&pulse),"absent slot not invented");
+    double numeric=0;
+    const auto now2J=QDateTime::currentMSecsSinceEpoch();
+    ok&=require(MemsStructuredSample::numeric2J(pulses,QStringLiteral("injection_calculated2_ms"),now2J,&numeric)&&numeric==0&&
+        !MemsStructuredSample::numeric2J(pulses,QStringLiteral("injection_transient_percent"),now2J,&numeric),
+        "2J common page numeric helper separates zero and absent measurements");
+    ok&=require(MemsStructuredSample::injectionField2J(QStringLiteral("injection_transient_percent"))&&
+        MemsStructuredSample::injectionField2J(QStringLiteral("ignition_advance_deg"))&&
+        !MemsStructuredSample::injectionField2J(QStringLiteral("faults_raw")),
+        "2J live injection analysis includes actual fuel and ignition fields, not DTC text");
     const QStringList extendedHeaders{QStringLiteral("time"),QStringLiteral("rpm"),
         QStringLiteral("injection_calculated1_ms"),QStringLiteral("injection_calculated1_ms_received_at")};
     const auto restoredPulse=MemsStructuredSample::restoreRecordedFields(extendedHeaders,

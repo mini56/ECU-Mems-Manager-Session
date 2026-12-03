@@ -857,6 +857,15 @@ QString IaMemsService::structuredAnswer(const QString &question) const
     const bool structuredProtocol=m_structuredFamily==QStringLiteral("MEMS 2J")||m_structuredFamily==QStringLiteral("MEMS 3");
     const QString packetId=structuredProtocol?IaResponseLogic::structuredPacketId(question):QString();
     if(!packetId.isEmpty()){
+        if(packetId==QStringLiteral("19")&&m_structuredFamily==QStringLiteral("MEMS 2J")){
+            const QString raw=m_structuredValues.value(QStringLiteral("faults_raw")).toString();
+            const qint64 at=MemsStructuredSample::receivedAt(m_structuredValues,QStringLiteral("faults_raw"));
+            if(raw.isEmpty()||at<=0)return heading+QStringLiteral("\n")+I18n::text(29048);
+            return heading+QStringLiteral("\n")+I18n::text(29062).arg(QStringLiteral("61/19"))+QStringLiteral(" : ")+raw+
+                QStringLiteral(" — ")+IaResponseLogic::availabilityPrefix(m_connected&&!m_injectionActive&&
+                    MemsStructuredSample::currentFaultRead(m_structuredValues,now),
+                    QDateTime::fromMSecsSinceEpoch(at).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss")));
+        }
         const auto packets=m_structuredValues.value(QStringLiteral("_measurement_packets")).toMap();
         const auto times=m_structuredValues.value(QStringLiteral("_measurement_packets_at")).toMap();
         const qint64 ms=times.value(packetId).toLongLong();

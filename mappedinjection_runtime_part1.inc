@@ -14,6 +14,7 @@ public:
         setMinimumSize(118,150);setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Expanding);
     }
     void setTitle(const QString &title){m_title=title;update();}
+    void setUnit(const QString &unit){m_unit=unit;update();}
     QString title() const{return m_title;}
     void setTitlePointSize(qreal pointSize){m_titlePointSize=pointSize;update();}
     void setValue(double value){m_value=value;update();}

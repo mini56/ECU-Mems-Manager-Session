@@ -123,14 +123,32 @@ struct Received2JRow {
     bool current,refused;
     QString description;
 };
+// A passive numeric field may be used in any existing 2J page, without
+// a firmware whitelist or unrelated-field prerequisites.
+inline bool numeric2J(const QVariantMap &values,const QString &key,qint64 now,double *number){
+    if(!number||values.value(QStringLiteral("_terminal_receipt")).toBool()||
+       !fieldAvailableForDisplay(values,key,now))return false;
+    bool ok=false;
+    const double v=values.value(key).toDouble(&ok);
+    if(!ok||!qIsFinite(v))return false;
+    *number=v;return true;
+}
+inline bool injectionField2J(const QString &key){
+    return key.startsWith(QStringLiteral("injection_"))||
+           key.startsWith(QStringLiteral("injector"))||
+           key.startsWith(QStringLiteral("ignition_"))||
+           key.startsWith(QStringLiteral("lambda_"))||
+           key.startsWith(QStringLiteral("coil"))||
+           key==QStringLiteral("rpm")||key==QStringLiteral("map_kpa")||
+           key==QStringLiteral("throttle_deg")||key==QStringLiteral("battery_v")||
+           key==QStringLiteral("coolant_c")||key==QStringLiteral("closed_loop");
+}
 // A calculated pulse belongs to its actual ECU slot, never to an
 // inferred physical injector. Keep zero valid and reject absent/invalid words.
 inline bool calculatedInjection2J(const QVariantMap &values,int slot,qint64 now,double *ms){
-    if(slot<1||slot>6||!ms||values.value(QStringLiteral("_terminal_receipt")).toBool())return false;
-    const QString key=QStringLiteral("injection_calculated%1_ms").arg(slot);
-    if(!fieldAvailableForDisplay(values,key,now))return false;
-    bool ok=false;const double v=values.value(key).toDouble(&ok);
-    if(!ok||!qIsFinite(v)||v<0)return false;
+    if(slot<1||slot>6||!ms)return false;
+    double v=0;
+    if(!numeric2J(values,QStringLiteral("injection_calculated%1_ms").arg(slot),now,&v)||v<0)return false;
     *ms=v;return true;
 }
 inline QString coilWordWithoutDuration(const QVariantMap &values,const QString &key,qint64 now){

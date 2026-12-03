@@ -768,9 +768,30 @@ void DiagnosticPanel::rebuildStructured()
         if(!MemsStructuredSample::fieldCurrentForReport(values,key,now))result+=QStringLiteral(" — ")+I18n::text(2974001);
         return result;
     };
+    QStringList shown;
+    if(family==QStringLiteral("MEMS 2J")){
+        for(const auto list:{MemsStructuredDisplay::fields(false),MemsStructuredDisplay::additional2JFields()})
+            for(int i=0;i<list.count;++i){
+                const auto &f=list.rows[i];const QString key=QString::fromLatin1(f.key);
+                if(key==QStringLiteral("faults_raw")||!values.contains(key)||shown.contains(key))continue;
+                shown<<key;
+                const QString name=f.rawLabel?QString::fromUtf8(f.rawLabel):I18n::text(f.label);
+                const QString unit=QString::fromUtf8(f.unit);
+                QString reading=values.value(key).toString();
+                if(unit==QStringLiteral("0/1"))reading=I18n::text(values.value(key).toBool()?29038:29039);
+                else if(!unit.isEmpty())reading+=QStringLiteral(" ")+unit;
+                addCheck(name,reading,stamp(key),QString::fromLatin1(f.packet));
+            }
+        const auto registers=values.value(QStringLiteral("_faults_2j_registers")).toMap();
+        for(auto it=registers.cbegin();it!=registers.cend();++it){
+            const auto r=it.value().toMap();
+            addCheck(QStringLiteral("61/19 — ")+it.key(),r.value(QStringLiteral("raw")).toString(),
+                stamp(QStringLiteral("faults_raw")),r.value(QStringLiteral("complete")).toBool()?I18n::text(2982218):I18n::text(29048));
+        }
+    }
     for (auto it=values.cbegin();it!=values.cend();++it)
     {
-        if(it.key().startsWith(QLatin1Char('_')))continue;
+        if(it.key().startsWith(QLatin1Char('_'))||shown.contains(it.key()))continue;
         addCheck(it.key(),it.value().toString(),stamp(it.key()),
                  it.key().endsWith(QStringLiteral("_raw"))
                     ? I18n::text(2982218)

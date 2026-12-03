@@ -302,7 +302,9 @@ void AnalysisTab::appendDiagnosticData(const mems_data *data,const Mems16Na::Ses
 void AnalysisTab::appendStructuredDiagnosticData(const QVariantMap &values,const QString &family,
                                                   const Mems16Na::SessionEvidence *ordinary)
 {
-    if(m_liveSource!=DiagnosticLiveSource)return;
+    const bool injection2J=m_liveSource==InjectionLiveSource&&family==QStringLiteral("MEMS 2J");
+    if(m_liveSource!=DiagnosticLiveSource&&!injection2J)return;
+    const QString schema=injection2J?family+QStringLiteral(" / injection"):family;
     struct Field { const char *key; int label; const char *unit; const char *description=nullptr; };
     static const Field fields2J[]={
         {"rpm",29120,"tr/min"},{"coolant_c",29121,"°C"},{"intake_c",29122,"°C"},{"oil_c",29123,"°C"},
@@ -361,22 +363,31 @@ void AnalysisTab::appendStructuredDiagnosticData(const QVariantMap &values,const
     int count=partial?int(sizeof(fieldsPartial)/sizeof(fieldsPartial[0])):is3?int(sizeof(fields3)/sizeof(fields3[0])):int(sizeof(fields2J)/sizeof(fields2J[0]));
     QVector<Field> expanded;
     if(!partial&&!is3){
-        for(int i=0;i<count;++i)expanded.append(fields[i]);
+        // The shared field catalogue provides actual 2J physical names and
+        // units. Retain the former raw fields separately below.
         for(const auto list:{MemsStructuredDisplay::fields(false),MemsStructuredDisplay::additional2JFields()}){
             for(int i=0;i<list.count;++i){
                 const auto &f=list.rows[i];
                 const QString key=QString::fromLatin1(f.key);
-                if(key==QStringLiteral("faults_raw")||key.startsWith(QStringLiteral("DATA_")))continue;
+                if(key==QStringLiteral("faults_raw")||key.startsWith(QStringLiteral("DATA_"))||
+                   (injection2J&&!MemsStructuredSample::injectionField2J(key)))continue;
                 bool present=false;
                 for(const auto &prior:expanded)if(key==QString::fromLatin1(prior.key)){present=true;break;}
                 if(!present)expanded.append(Field{f.key,f.label,f.unit,f.rawLabel});
             }
         }
+        for(int i=0;i<count;++i){
+            const auto &f=fields[i];const QString key=QString::fromLatin1(f.key);
+            if(injection2J&&!MemsStructuredSample::injectionField2J(key))continue;
+            bool present=false;
+            for(const auto &prior:expanded)if(key==QString::fromLatin1(prior.key)){present=true;break;}
+            if(!present)expanded.append(Field{f.key,0,"",f.key});
+        }
         fields=expanded.constData();count=expanded.size();
     }
     if(partial)checkOrdinaryLiveIdentity(ordinary);
     else resetOrdinaryLiveHistory();
-    if(m_naLiveReset||m_naLiveIdentity!=family){
+    if(m_naLiveReset||m_naLiveIdentity!=schema){
         if(partial)saveOrdinaryLiveHistory();
         m_time.clear();m_columns.clear();m_columnNames.clear();m_rawColumnNames.clear();
         m_originalTimeTexts.clear();m_originalColumnTexts.clear();
@@ -387,10 +398,10 @@ void AnalysisTab::appendStructuredDiagnosticData(const QVariantMap &values,const
             if(*fields[i].unit)name+=QStringLiteral(" (")+QString::fromUtf8(fields[i].unit)+QLatin1Char(')');
             m_columnNames<<name;
         }
-        m_columns.resize(count);m_liveClock.restart();m_naLiveIdentity=family;m_naLiveReset=false;
+        m_columns.resize(count);m_liveClock.restart();m_naLiveIdentity=schema;m_naLiveReset=false;
         m_structuredReceivedAt.clear();m_structuredReceivedValues.clear();m_structuredReceivedSequences.clear();
         if(partial)restoreOrdinaryLiveHistory(family);
-        rebuildCheckboxes();m_fileLabel->setText(I18n::text(7918)+QStringLiteral(" — ")+family);
+        rebuildCheckboxes();m_fileLabel->setText(I18n::text(injection2J?7919:7918)+QStringLiteral(" — ")+family);
         m_fileLabel->setToolTip(QString());
     }
     const QVariantMap times=values.value(QStringLiteral("_received_at")).toMap();

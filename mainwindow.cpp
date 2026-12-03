@@ -1,5 +1,6 @@
 #include "legacyhotidle.h"
 #include <cmath>
+#include <QtMath>
 #include <QCloseEvent>
 #include <QShowEvent>
 #include <QResizeEvent>
@@ -1604,8 +1605,51 @@ void MainWindow::displayDiagnosticReceipt(MemsEcuFamily sampleFamily,
         const QString key=QString::fromLatin1(name);
         return available(key)?(values.value(key).toBool()?MemsPartial::Lamp::On:MemsPartial::Lamp::Off):MemsPartial::Lamp::Unknown;
     };
-    updateSettingsStateIndicators(this,MemsPartial::Lamp::Unknown,MemsPartial::Lamp::Unknown,
+    const bool is2J=sampleFamily==MemsEcuFamily::Mems2J;
+    using Lamp=MemsPartial::Lamp;
+    double iacSteps=0;
+    const bool iacKnown=is2J&&MemsStructuredSample::numeric2J(values,QStringLiteral("idle_steps"),now,&iacSteps)&&iacSteps>=0;
+    updateSettingsStateIndicators(this,iacKnown?(iacSteps==0?Lamp::On:Lamp::Off):Lamp::Unknown,Lamp::Unknown,
         structuredLamp("throttle_closed"),structuredLamp("closed_loop"));
+    setPartialLamp(m_ui->m_idleSwitchLed,structuredLamp("throttle_closed"));
+    setPartialLamp(m_ui->m_closedLoopLed,structuredLamp("closed_loop"));
+    if(is2J){
+      // Read-only adjustment values from 61/3A, not ROSCO commands or scales.
+      const auto number=[&](const char *name,int decimals){
+          double v=0;
+          return MemsStructuredSample::numeric2J(values,QString::fromLatin1(name),now,&v)?
+              QString::number(v,'f',decimals):QStringLiteral("--");
+      };
+      if(!property("session2JAdjustmentLabels").toBool()){
+          setProperty("session2JAdjustmentLabels",true);
+          setProperty("session2JFuelLabelText",m_ui->emi_shorttermftrim->text());
+          setProperty("session2JFuelLabelTip",m_ui->emi_shorttermftrim->toolTip());
+          setProperty("session2JLongTrimLabel",m_ui->m_long_trim_label->text());
+      }
+      m_ui->emi_shorttermftrim->setText(QStringLiteral("Adaptation injection 1"));
+      m_ui->emi_shorttermftrim->setToolTip(QStringLiteral("61/3A — fa_adapt_offset[1]"));
+      m_ui->e_FuelTrim_lcd->display(number("injection_adaptation_us",0));
+      if(auto *unit=findChild<QLabel*>(QStringLiteral("session217InjectionUnit")))unit->setText(QStringLiteral("µs"));
+      m_ui->e_IdleDecay_lcd->display(QStringLiteral("--"));
+      m_ui->e_IdleSpeed_lcd->display(number("idle_target_correction_rpm",0));
+      m_ui->e_IgnitionAdvance_lcd->display(number("ignition_correction_deg",1));
+      m_ui->m_long_trim_label->setText(QStringLiteral("Adaptation injection 1"));
+      const QString adaptation=number("injection_adaptation_us",0);
+      m_ui->m_long_trim->setText(adaptation==QStringLiteral("--")?adaptation:adaptation+QStringLiteral(" µs"));
+      // The actuator position readback is in steps, not a percent of a
+      // guessed mechanical stroke. Preserve the existing indicator.
+      auto *bar=m_ui->m_idleBypassPosBar_2;
+      if(!bar->property("session2JPosition").toBool()){
+          bar->setProperty("session2JPosition",true);
+          bar->setProperty("session2JPositionMin",bar->minimum());
+          bar->setProperty("session2JPositionMax",bar->maximum());
+          bar->setProperty("session2JPositionFormat",bar->format());
+      }
+      bar->setRange(0,qMax(200,iacKnown?qCeil(iacSteps):0));
+      bar->setValue(iacKnown?qRound(iacSteps):0);
+      bar->setFormat(iacKnown?QString::number(iacSteps,'f',1)+QStringLiteral(" ")+I18n::text(29065):QStringLiteral("--"));
+      setPartialLamp(m_ui->m_IACMin,iacKnown?(iacSteps==0?Lamp::On:Lamp::Off):Lamp::Unknown);
+    }
     // The structured protocols already decode a lambda feedback percentage.
     // Keep its own scale and label: it is not the legacy signed trim offset.
     const bool feedbackAvailable=available(QStringLiteral("lambda_feedback_percent"));
@@ -1799,6 +1843,18 @@ void MainWindow::displayDiagnosticReceipt(MemsEcuFamily sampleFamily,
     }
     // Recording consumes the worker's immutable receipt, not this live cache.
     return;
+  }
+  if(property("session2JAdjustmentLabels").toBool()){
+    m_ui->emi_shorttermftrim->setText(property("session2JFuelLabelText").toString());
+    m_ui->emi_shorttermftrim->setToolTip(property("session2JFuelLabelTip").toString());
+    m_ui->m_long_trim_label->setText(property("session2JLongTrimLabel").toString());
+    setProperty("session2JAdjustmentLabels",false);
+  }
+  if(m_ui->m_idleBypassPosBar_2->property("session2JPosition").toBool()){
+    auto *bar=m_ui->m_idleBypassPosBar_2;
+    bar->setRange(bar->property("session2JPositionMin").toInt(),bar->property("session2JPositionMax").toInt());
+    bar->setFormat(bar->property("session2JPositionFormat").toString());
+    bar->setProperty("session2JPosition",false);
   }
   // Do not carry the 2J calculated advance into an ordinary-family gauge.
   m_ui->m_ignition_advance->setProperty("sessionCorrectionValue",QVariant());
@@ -2884,6 +2940,18 @@ void MainWindow::onDisconnect()
   m_recordingEcuIdentity.clear();
   restorePartialLamps(this);
   IaMemsService::instance()->clearPartialDiagnostic(true);
+  if(property("session2JAdjustmentLabels").toBool()){
+    m_ui->emi_shorttermftrim->setText(property("session2JFuelLabelText").toString());
+    m_ui->emi_shorttermftrim->setToolTip(property("session2JFuelLabelTip").toString());
+    m_ui->m_long_trim_label->setText(property("session2JLongTrimLabel").toString());
+    setProperty("session2JAdjustmentLabels",false);
+  }
+  if(m_ui->m_idleBypassPosBar_2->property("session2JPosition").toBool()){
+    auto *bar=m_ui->m_idleBypassPosBar_2;
+    bar->setRange(bar->property("session2JPositionMin").toInt(),bar->property("session2JPositionMax").toInt());
+    bar->setFormat(bar->property("session2JPositionFormat").toString());
+    bar->setProperty("session2JPosition",false);
+  }
   m_ui->m_idleBypassPosBar_2->resetFormat();
   updateSettingsStateIndicators(this);
   updateGaugeTestAvailability(this,false,nullptr);

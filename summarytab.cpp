@@ -702,7 +702,8 @@ void SummaryTab::update2JReceiptRows(const QVariantMap &values,int knownCount)
                 table->setItem(row,col,item);
             }
             table->setRowHidden(row,false);
-            const QString interpreted=entry.refused?I18n::text(29000):entry.hex;
+            const QString interpreted=entry.refused?I18n::text(29000):
+                entry.hex.isEmpty()?I18n::text(29002):entry.hex;
             QString tip=I18n::text(29062).arg(entry.address)+QStringLiteral("\n")+entry.received;
             if(entry.at>0)tip+=QStringLiteral("\n")+QDateTime::fromMSecsSinceEpoch(entry.at).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss.zzz"));
             if(!entry.current)tip+=QStringLiteral("\n")+I18n::text(2974001);

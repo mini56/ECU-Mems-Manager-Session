@@ -12,6 +12,14 @@
         }
         m_firmwareId=firmware;m_baseAddr=baseAddr;m_transientAddr=transientAddr;m_counterAddr=counterAddr;
         m_firmware->setText(I18n::text(7916).arg(firmware.isEmpty()?QStringLiteral("--"):firmware));
+        // Restore the original 1.3/1.6/1.9 presentation after a 2J session.
+        if(m_structuredPresentation){
+            m_structuredPresentation=false;
+            m_final->setTitle(I18n::text(7901));
+            m_transient->setUnit(QStringLiteral("ms"));m_transient->setRange(0,5);
+            m_transient->setToolTip(QString());
+            m_counter->setUnit(QString());resetCounterScale();
+        }
         // Titles describe the measurements, not the internal addressing.
         m_base->setTitle(I18n::text(7902));
         m_transient->setTitle(I18n::text(7903));
@@ -44,6 +52,7 @@
         m_rawSampleReceived=false;
         m_transientRawReceived=false;
         m_stateReceived=false;
+        m_2JCorrection=0;m_2JCorrectionRaw=0;
         m_finalValue=m_baseValue=m_transientValue=0.0;m_counterValue=0;m_baseRawValue=m_transientRawValue=0;
         for(auto *card:{m_final,m_base,m_transient,m_counter}){card->setValue(0);card->setAvailable(available);}
         // Engine stopped establishes zero injection, not a RAM counter value.
@@ -93,6 +102,14 @@
         // acquisition. Do not clear the chart when the ROM name arrives.
         m_firmwareId=firmware;
         m_baseAddr=m_transientAddr=m_counterAddr=0;
+        m_structuredPresentation=true;
+        m_final->setTitle(QStringLiteral("Injection calculée 1"));
+        m_base->setTitle(I18n::text(7902));
+        m_transient->setTitle(QStringLiteral("Correction transitoire"));
+        m_transient->setUnit(QStringLiteral("%"));
+        m_counter->setTitle(QStringLiteral("État transitoire"));
+        m_counter->setUnit(QString());
+        synchronizeGaugeTitles();
         m_status->setText(I18n::text(received?7917:6803));
         m_status->setStyleSheet(received?QStringLiteral("color:#65db79;"):QStringLiteral("color:#89959e;"));
         refreshRaw();
@@ -107,7 +124,22 @@
         double finalMs=0;
         const bool available=MemsStructuredSample::calculatedInjection2J(values,1,now,&finalMs);
         m_rawSampleReceived=false;m_transientRawReceived=false;m_stateReceived=false;
-        for(auto *card:{m_transient,m_counter}){card->setAvailable(false);card->setValue(0);}
+        const auto correctionKey=QStringLiteral("injection_transient_percent");
+        const auto stateKey=QStringLiteral("injection_transient_state");
+        double correction=0,state=0;
+        const bool correctionKnown=MemsStructuredSample::numeric2J(values,correctionKey,now,&correction);
+        const auto receivedRaw=values.value(QStringLiteral("_received")).toMap();
+        const bool stateKnown=MemsStructuredSample::numeric2J(values,stateKey,now,&state)&&receivedRaw.contains(stateKey);
+        // Keep a signed percentage distinct from a duration. The state gauge
+        // shows the exact received byte (not the legacy 0..40 counter).
+        m_transient->setRange(qMin(-100.0,correction),qMax(100.0,correction));
+        m_transient->setAvailable(correctionKnown);m_transient->setValue(correctionKnown?correction:0);
+        const unsigned stateByte=stateKnown?receivedRaw.value(stateKey).toUInt():0;
+        m_counter->setRange(0,255);m_counter->setAvailable(stateKnown);m_counter->setValue(stateByte);
+        m_stateReceived=stateKnown;m_counterValue=quint16(stateByte);
+        m_transientRawReceived=correctionKnown&&receivedRaw.contains(correctionKey);
+        m_2JCorrection=correction;
+        m_2JCorrectionRaw=m_transientRawReceived?receivedRaw.value(correctionKey).toUInt():0;
         const auto baseKey=QStringLiteral("injection_base1_ms");
         const auto raw=values.value(QStringLiteral("_received")).toMap();
         bool baseOk=false;
@@ -138,6 +170,17 @@
             m_history->setData(m_time,m_finalHistory);
         }
         refreshRaw();
+         QStringList correctionDetails;
+        for(const auto list:{MemsStructuredDisplay::fields(false),MemsStructuredDisplay::additional2JFields()})
+            for(int i=0;i<list.count;++i){
+                const auto &f=list.rows[i];const QString key=QString::fromLatin1(f.key);
+                if(!key.startsWith(QStringLiteral("injection_transient_"))&&!key.startsWith(QStringLiteral("injection_async_")))continue;
+                double v=0;
+                if(MemsStructuredSample::numeric2J(values,key,now,&v))
+                    correctionDetails<<QString::fromUtf8(f.rawLabel?f.rawLabel:f.key)+QStringLiteral(" : ")+
+                        QString::number(v,'g',8)+QStringLiteral(" ")+QString::fromUtf8(f.unit);
+            }
+        m_transient->setToolTip(correctionDetails.join(QLatin1Char('\n')));
     }
 
 private:
@@ -165,10 +208,20 @@ private:
         m_baseRaw->setText(I18n::text(7913).arg(m_rawSampleReceived?QString::number(m_baseRawValue):QStringLiteral("--")));
         m_transientRaw->setText(I18n::text(7914).arg(m_transientRawReceived?QString::number(m_transientRawValue):QStringLiteral("--")));
         m_counterRaw->setText(I18n::text(7915).arg(m_stateReceived?QString::number(m_counterValue):QStringLiteral("--")));
+        if(m_structuredPresentation){
+            m_transientRaw->setText(m_transientRawReceived?
+                QStringLiteral("Correction transitoire : %1 % (0x%2)").arg(m_2JCorrection,0,'f',2)
+                    .arg(m_2JCorrectionRaw,8,16,QLatin1Char('0')):
+                QStringLiteral("Correction transitoire : --"));
+            m_counterRaw->setText(QStringLiteral("État transitoire : %1").arg(m_stateReceived?QString::number(m_counterValue):QStringLiteral("--")));
+        }
         m_mode->setText(I18n::text(7909).arg(m_modeText.isEmpty()?I18n::text(7912):m_modeText));
     }
     QLabel *m_status=nullptr,*m_firmware=nullptr,*m_baseRaw=nullptr,*m_transientRaw=nullptr,*m_counterRaw=nullptr,*m_mode=nullptr;
     InjectionGaugeCard *m_final=nullptr,*m_base=nullptr,*m_transient=nullptr,*m_counter=nullptr;InjectionHistoryWidget *m_history=nullptr;
+    bool m_structuredPresentation=false;
+    double m_2JCorrection=0;
+    quint32 m_2JCorrectionRaw=0;
     unsigned m_counterMaximum=40u;
     qulonglong m_lastStructuredInjectionSequence=0;
     bool m_rawSampleReceived=false,m_transientRawReceived=false,m_stateReceived=false;
@@ -255,10 +308,12 @@ public:
                 const bool available=MemsStructuredSample::calculatedInjection2J(values,1,QDateTime::currentMSecsSinceEpoch(),&ms);
                 m_dashboard->setStructured2JMapping(name,available);
                 m_dashboard->appendStructured2J(values);
+                m_analysis->setInjectionRamReadAvailable(true,QString());
                 updateStatusSoon();
             }
             // Ordinary partial receipts are handled by the preceding signal.
-            if(m_analysis->diagnosticLiveSelected()&&(family==QStringLiteral("MEMS2J")||family==QStringLiteral("MEMS3")))
+            if((m_analysis->diagnosticLiveSelected()&&(family==QStringLiteral("MEMS2J")||family==QStringLiteral("MEMS3")))||
+               (m_analysis->injectionLiveSelected()&&family==QStringLiteral("MEMS2J")))
                 m_analysis->appendStructuredDiagnosticData(values,
                     family==QStringLiteral("MEMS3")?QStringLiteral("MEMS 3"):QStringLiteral("MEMS 2J"));
         },Qt::QueuedConnection);
@@ -349,7 +404,9 @@ private:
             m_structured2J=true;m_firmware=firmware;
             m_haveDiagnosticSample=false;m_hasKnownInjectionMap=false;
             m_engineRunning=false;m_resumeInjectionAfterRpmCheck=false;m_map={0,0,0};
-            m_analysis->setInjectionRamReadAvailable(false,QString());
+            // 2J injection is acquired by its native diagnostic dialogue.
+            // Selecting the analysis source never starts legacy Mode 4.
+            m_analysis->setInjectionRamReadAvailable(true,QString());
             m_dashboard->setStructured2JMapping(firmware,false);
             return;
         }

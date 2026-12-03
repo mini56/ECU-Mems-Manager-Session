@@ -1273,7 +1273,7 @@ static void update2JFaultIndicators(QMainWindow *window,bool received,const QVar
 {
     QByteArray packet;
     if(received&&values)
-        packet=QByteArray::fromHex(values->value(QStringLiteral("faults_raw")).toString().toLatin1());
+        packet=MemsStructuredSample::diagnosticPayload(values->value(QStringLiteral("faults_raw")));
     if(packet.size()<2||Mems2JProtocol::byte(packet,0)!=0x61||Mems2JProtocol::byte(packet,1)!=0x19)
         packet.clear();
     auto updateLamp=[&](const QString &name,bool known,bool fault){
@@ -1295,9 +1295,9 @@ static void update2JFaultIndicators(QMainWindow *window,bool received,const QVar
             QString tip=title+QStringLiteral("\n61/19 [%1] / 0x%2\n").arg(bit.index)
                 .arg(unsigned(bit.mask),2,16,QLatin1Char('0'))+
                 (known?QStringLiteral("0x%1").arg(unsigned(Mems2JProtocol::byte(packet,bit.index)),2,16,QLatin1Char('0')).toUpper():I18n::text(29048));
-            // These legacy decoder labels are not universally established.
-            if(bit.index>=28||(bit.index==26&&(bit.mask==0x10||bit.mask==0x20)))
-                tip+=QStringLiteral("\n")+I18n::text(29002);
+            // The archive establishes the packet layout across nine ROMs,
+            // not the universal meaning of every legacy Mini MPi bit label.
+            tip+=QStringLiteral("\n")+I18n::text(29002)+QStringLiteral(" — Mini MPi / XF3");
             if(label->text()!=shown)label->setText(shown);
             if(label->toolTip()!=tip)label->setToolTip(tip);
         }
