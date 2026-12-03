@@ -47,6 +47,8 @@ public:
     mems_data* getData(Mems16Na::SessionEvidence *naEvidence);
     QVariantMap mems2jValues(QStringList *faults = nullptr) const;
     QStringList mems2jFaults() const;
+    // Last terminal reception: historical only, never a live command interlock.
+    QVariantMap lastTerminalEvidence(QString *family=nullptr) const;
     librosco_version getVersion() { return mems_get_lib_version(); }
     void cancelRead();
     MemsEcuFamily ecuFamily() const;
@@ -197,6 +199,9 @@ private:
     Mems16Na::SessionEvidence m_naSession; // worker-thread only
     Mems16Na::SessionEvidence m_naSnapshot; // protected by m_dataMutex
     mutable QMutex m_dataMutex;
+    QVariantMap m_lastTerminalEvidence;
+    QString m_lastTerminalFamily;
+    void publishTerminalEvidence(QVariantMap values,const QString &family);
     QString m_deviceName;
     mems_info m_memsinfo;
     bool m_stopPolling;

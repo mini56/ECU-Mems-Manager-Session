@@ -386,6 +386,25 @@ mems_data* MEMSInterface::getData(Mems16Na::SessionEvidence *naEvidence)
   return &snapshot;
 }
 
+QVariantMap MEMSInterface::lastTerminalEvidence(QString *family) const
+{
+  QMutexLocker locker(&m_dataMutex);
+  if(family)*family=m_lastTerminalFamily;
+  return m_lastTerminalEvidence;
+}
+
+void MEMSInterface::publishTerminalEvidence(QVariantMap values,const QString &family)
+{
+  values.insert(QStringLiteral("_terminal_receipt"),true);
+  values.insert(QStringLiteral("_faults_current"),false);
+  {
+    QMutexLocker locker(&m_dataMutex);
+    m_lastTerminalEvidence=values;
+    m_lastTerminalFamily=family;
+  }
+  emit terminalDiagnosticEvidence(values,family);
+}
+
 QVariantMap MEMSInterface::mems2jValues(QStringList *faults) const
 {
   QMutexLocker locker(&m_dataMutex);
@@ -492,7 +511,7 @@ void MEMSInterface::runServiceLoop()
         if(newEvidence){
           terminal.insert(QStringLiteral("_terminal_receipt"),true);
           terminal.insert(QStringLiteral("_faults_current"),false);
-          emit terminalDiagnosticEvidence(terminal,family==MemsEcuFamily::Mems3?QStringLiteral("MEMS3"):QStringLiteral("MEMS2J"));
+          publishTerminalEvidence(terminal,family==MemsEcuFamily::Mems3?QStringLiteral("MEMS3"):QStringLiteral("MEMS2J"));
         }
         if (m_disconnectRequested.loadAcquire()==0 &&
             m_shutdownRequested.loadAcquire()==0)
@@ -550,13 +569,13 @@ void MEMSInterface::runServiceLoop()
     const bool observed=m_naSession.observeRawPair(raw.frame80,raw.frame80[0],raw.frame7d,raw.frame7d[0],QDateTime::currentMSecsSinceEpoch());
     if(!rawOk&&m_naSession.hasReceivedFrame()){
         // A terminal receipt is historical evidence, not a live safety sample.
-        emit terminalDiagnosticEvidence(MemsPartial::values(m_naSession),MemsPartial::logName(kline));
+        publishTerminalEvidence(MemsPartial::values(m_naSession),MemsPartial::logName(kline));
     }
     if(observed && m_naSession.partialPair()){
         // A short coherent pair can include every instrument safety field.
         // Evaluate the same fresh-sample interlock without a padded mems_data.
         if(!serviceInstrumentTest(nullptr,instrumentSampleClock.elapsed())){
-            emit terminalDiagnosticEvidence(MemsPartial::values(m_naSession),MemsPartial::logName(kline));
+            publishTerminalEvidence(MemsPartial::values(m_naSession),MemsPartial::logName(kline));
             transportHealthy=false;
             {
                 QMutexLocker locker(&m_dataMutex);
@@ -623,7 +642,7 @@ void MEMSInterface::runServiceLoop()
       const bool instrumentOk=serviceInstrumentTest(&nextData,instrumentSampleClock.elapsed());
       if(!instrumentOk){
 #ifdef MEMS_NATIVE_KLINE_19
-        if(m_naSession.hasReceivedFrame())emit terminalDiagnosticEvidence(MemsPartial::values(m_naSession),MemsPartial::logName(family==MemsEcuFamily::Mems19));
+        if(m_naSession.hasReceivedFrame())publishTerminalEvidence(MemsPartial::values(m_naSession),MemsPartial::logName(family==MemsEcuFamily::Mems19));
 #endif
         transportHealthy = false;
         {

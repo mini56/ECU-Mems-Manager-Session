@@ -469,9 +469,9 @@ void IaMemsService::setConnected(bool connected)
     m_ordinaryReport.clear();m_ordinaryReportAt=0;
     m_ordinaryDtcAt=0;m_ordinaryDtcFamily.clear();
     if(!connected){
-        clearNaDiagnostic();
-        clearPartialDiagnostic();
-        m_naHistory.clear();m_naHistoryProfile=nullptr;
+        // Invalidate live data, not the history of the just-ended session.
+        clearNaDiagnostic(true);
+        clearPartialDiagnostic(true);
     } else {
         // A new transport session must not reuse the preceding ECU's samples.
         m_structuredFamily.clear();m_structuredValues.clear();m_structuredReport.clear();
@@ -594,7 +594,7 @@ void IaMemsService::setNaDiagnostic(const Mems16Na::SessionEvidence &na,const me
     m_ordinaryReport.clear();m_ordinaryReportAt=0;
     m_ordinaryDtcAt=0;m_ordinaryDtcFamily.clear();
     const auto *profile=na.identifiedProfile();
-    if(!profile){clearNaDiagnostic();return;}
+    if(!profile){clearNaDiagnostic(true);return;}
     checkPartialHistoryIdentity(&na);
     const bool changed=m_naEvidence.identifiedProfile()!=profile || m_naEvidence.identity()!=na.identity();
     const bool historyChanged=m_naHistoryProfile!=profile||m_naHistoryIdentity!=na.identity();

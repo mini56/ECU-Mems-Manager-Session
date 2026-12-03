@@ -1065,7 +1065,7 @@ void MainWindow::onDisconnectClicked()
   updateAdditionalErrors(this,false,nullptr);
   for(const char *name:{"injectorTestReply","coilTestReply"})if(auto *label=findChild<QLabel*>(QString::fromLatin1(name))){label->clear();label->setToolTip(QString());}
   if(m_diagnosticPanel)m_diagnosticPanel->invalidateCoolantTest();
-  IaMemsService::instance()->clearNaDiagnostic();
+  IaMemsService::instance()->clearNaDiagnostic(true);
   m_ui->m_disconnectButton->setEnabled(false);
   m_ui->m_commsGoodLed->setChecked(false);
   m_ui->m_commsBadLed->setChecked(true);
@@ -2000,7 +2000,7 @@ void MainWindow::onDataReady()
   if(naIdentified && m_diagnosticPanel)
     IaMemsService::instance()->setNaDiagnostic(naEvidence,*data,m_diagnosticPanel->naDiagnosticReport());
   else {
-    IaMemsService::instance()->clearNaDiagnostic();
+    IaMemsService::instance()->clearNaDiagnostic(true);
     if(m_diagnosticPanel)IaMemsService::instance()->setOrdinaryDiagnosticReport(m_diagnosticPanel->receivedDiagnosticReport());
     IaMemsService::instance()->setOrdinaryDtcEvidence(naEvidence,data,
       MemsPartial::name(m_mems->ecuFamily()==MemsEcuFamily::Mems19));
@@ -2774,7 +2774,7 @@ void MainWindow::onDisconnect()
   m_recordedAnomalyClearPending=false;
   m_recordingEcuIdentity.clear();
   restorePartialLamps(this);
-  IaMemsService::instance()->clearPartialDiagnostic();
+  IaMemsService::instance()->clearPartialDiagnostic(true);
   m_ui->m_idleBypassPosBar_2->resetFormat();
   updateSettingsStateIndicators(this);
   updateGaugeTestAvailability(this,false,nullptr);
@@ -2795,7 +2795,7 @@ void MainWindow::onDisconnect()
   m_ui->raw->setProperty("sessionRawOfflineSnapshot",!rawSnapshot.isEmpty());
   setRawFaultText(m_ui->raw,{});
   if(m_diagnosticPanel)m_diagnosticPanel->endNaSession();
-  IaMemsService::instance()->clearNaDiagnostic();
+  IaMemsService::instance()->clearNaDiagnostic(true);
   EcuCommunicationLog::finish();
   const auto outcome=m_reconnectPolicy.closed();
   m_ui->m_saveAdjustmentsButton->setEnabled(false);
@@ -2901,7 +2901,7 @@ void MainWindow::onReadError()
   const auto rawSnapshot=m_ui->raw->property("sessionRawHasLayout").toBool()?
       rawLayoutSnapshot(m_ui->HF_table,m_ui->HF_table_2):QHash<QLabel*,QStringList>();
   restorePartialLamps(this);
-  IaMemsService::instance()->clearPartialDiagnostic();
+  IaMemsService::instance()->clearPartialDiagnostic(true);
   updateSettingsStateIndicators(this);
   updateGaugeTestAvailability(this,false,nullptr);
   updateAdditionalErrors(this,false,nullptr);
@@ -2919,7 +2919,7 @@ void MainWindow::onReadError()
   if(m_summaryTab)m_summaryTab->showNaDocumentation(true);
   setDefaultFaultLabels();
   if(m_diagnosticPanel)m_diagnosticPanel->invalidateCoolantTest();
-  IaMemsService::instance()->clearNaDiagnostic();
+  IaMemsService::instance()->clearNaDiagnostic(true);
   EcuCommunicationLog::note(QStringLiteral("ERREUR_LECTURE"));
   // Do not arm the timer until disconnected() acknowledges worker closure.
   setProperty("ecuConnectInProgress", true);
