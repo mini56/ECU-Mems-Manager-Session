@@ -305,87 +305,144 @@ inline void retainMeasurementPacket(QVariantMap *out,quint8 id,const QByteArray 
     sequences.insert(key,out->value(QStringLiteral("_receipt_sequence")));
     out->insert(QStringLiteral("_measurement_packets_sequence"),sequences);
 }
+// XF3 projection: report 35_MEMS2J_PROJECTION_TRAMES_XF3_20261203.md.
 inline bool decodeMeasurement(quint8 id, const QByteArray &p, QVariantMap *out)
 {
     if (!out || p.size() < 2 || p.size()>255 || byte(p,0)!=0x61 || byte(p,1)!=id)
         return false;
     beginMeasurementAttempt(out,id);
     retainMeasurementPacket(out,id,p);
-    const auto set = [out,id](const char *name, double n, unsigned received) {
-        const QString key=QString::fromLatin1(name);
+    const QString block=QStringLiteral("%1").arg(id,2,16,QLatin1Char('0')).toUpper();
+    QVariantMap projections=out->value(QStringLiteral("_measurement_projection")).toMap();
+    QVariantMap projected;
+    const auto set = [out,id](const QString &key, double n, quint32 received) {
         out->insert(key,n);
         noteMeasurementField(out,id,key);
         QVariantMap raw=out->value(QStringLiteral("_received")).toMap();
         raw.insert(key,received);
         out->insert(QStringLiteral("_received"),raw);
     };
-    switch (id)
-    {
-    case 0x00: case 0x06:
-        // RoverMEMS knows these packets but does not assign proven units.
-        // Retain exact bytes instead of inventing sensor conversions.
-        out->insert(QStringLiteral("data_%1_raw").arg(id,2,16,QChar('0')).toUpper(),
-                    QString::fromLatin1(p.toHex(' ').toUpper()));
-        noteMeasurementField(out,id,QStringLiteral("data_%1_raw").arg(id,2,16,QChar('0')).toUpper());
+    const auto word=[&](const char *key,int offset,double factor,double bias,const char *unit,const char *symbol){
+        if(p.size()<offset+2)return false;
+        const quint16 raw=u16(p,offset);
+        const int signedValue=raw<0x8000u?int(raw):int(raw)-65536;
+        const double value=signedValue*factor+bias;
+        set(QString::fromLatin1(key),value,raw);
+        projected.insert(QString::number(offset),QString::fromLatin1(symbol)+QStringLiteral(" = ")+
+            QString::number(value,'g',12)+QStringLiteral(" ")+QString::fromUtf8(unit));
         return true;
-    case 0x01: case 0x02: case 0x03:
-        if (p.size()<4) return false;
-        set(id==0x01?"coolant_c":id==0x02?"oil_c":"intake_c",
-            (double(u16(p,2))-2732.0)/10.0,u16(p,2));
+    };
+    const auto rawWord=[&](const QString &key,int offset){
+        if(p.size()<offset+2)return false;
+        const quint16 raw=u16(p,offset);set(key,raw,raw);return true;
+    };
+    const auto longWord=[&](const QString &key,int offset,const QString &symbol){
+        if(p.size()<offset+4)return false;
+        const quint32 raw=(quint32(u16(p,offset))<<16)|u16(p,offset+2);
+        const qint64 signedValue=raw<0x80000000u?qint64(raw):qint64(raw)-4294967296LL;
+        const double value=double(signedValue)*0.001;
+        set(key,value,raw);
+        projected.insert(QString::number(offset),symbol+QStringLiteral(" = ")+QString::number(value,'g',12)+QStringLiteral(" ms"));
         return true;
-    case 0x05: if (p.size()<4) return false; set("fuel_raw",u16(p,2),u16(p,2)); return true;
-    case 0x07: if (p.size()<4) return false; set("map_kpa",u16(p,2)/100.0,u16(p,2)); return true;
-    case 0x08: if (p.size()<4) return false; set("throttle_deg",u16(p,2)/100.0,u16(p,2)); return true;
-    case 0x09: if (p.size()<4) return false; set("rpm",u16(p,2),u16(p,2)); return true;
-    case 0x0A:
-        if (p.size()<4) return false;
-        set("lambda_feedback_percent",u16(p,2)/100.0,u16(p,2));
-        if(p.size()>=6)set("lambda_o2_raw",u16(p,4),u16(p,4)); // source Go: unit not independently established
-        return true;
-    case 0x0B:
-        if (p.size()<3) return false;
-        set("coil1_raw",byte(p,2),byte(p,2));
-        if(p.size()>=4)set("coil2_raw",byte(p,3),byte(p,3));
-        return true;
-    case 0x0C:
-        if (p.size()<3) return false;
-        for(int i=0;i<4&&i+2<p.size();++i){
-            const QString key=QStringLiteral("injector%1_raw").arg(i+1);
-            out->insert(key,int(byte(p,i+2)));
-            QVariantMap raw=out->value(QStringLiteral("_received")).toMap();
-            raw.insert(key,int(byte(p,i+2)));
-            out->insert(QStringLiteral("_received"),raw);
-            noteMeasurementField(out,id,key);
-        }
-        return true;
-    case 0x0D: if (p.size()<3) return false; set("speed_raw",byte(p,2),byte(p,2)); return true;
-    case 0x0F:
-        if (p.size()<3) return false;
-        set("throttle_closed",(byte(p,2)&1u)?1:0,byte(p,2));
-        set("ignition_on",(byte(p,2)&2u)?1:0,byte(p,2));
-        set("ac_requested",(byte(p,2)&8u)?1:0,byte(p,2));
-        return true;
-    case 0x10: if (p.size()<6) return false; set("battery_v",u16(p,4)/1000.0,u16(p,4)); return true;
-    case 0x11:
-        if (p.size()<3) return false;
-        set("primary_sync",(byte(p,2)&1u)?0:1,byte(p,2));
-        set("secondary_sync",(byte(p,2)&2u)?0:1,byte(p,2));
-        return true;
-    case 0x12: if (p.size()<4) return false; set("idle_steps",u16(p,2)/2.0,u16(p,2)); return true;
-    case 0x13: if (p.size()<3) return false; set("closed_loop",(byte(p,2)&1u)?1:0,byte(p,2)); return true;
-    case 0x21:
-        if (p.size()<4) return false;
-        set("rpm_error",int(qint16(u16(p,2))),u16(p,2)); // signed 2's-complement; fixes Go boundary bug
-        return true;
-    case 0x25: if (p.size()<4) return false; set("cam_raw",u16(p,2),u16(p,2)); return true;
-    case 0x3A:
-        if (p.size()<4) return false;
-        set("idle_offset_raw10",u16(p,2)/10.0,u16(p,2));
-        if(p.size()>=6)set("idle_target_rpm",u16(p,4),u16(p,4));
-        return true;
-    default:
-        return false;
+    };
+    bool decoded=false;
+    switch(id){
+    case 0x00: {
+        const char *keys[]={"coolant_c","coolant_acquired_c","oil_c","oil_acquired_c","intake_c","intake_acquired_c",
+            "ambient_c","ambient_acquired_c","fuel_temp_c","fuel_acquired_c"};
+        const char *symbols[]={"ms_coolant_temp","ai_coolant_temp","ms_oil_temp","ai_oil_temp","ms_inlet_air_temp","ai_inlet_air_temp",
+            "ms_ambient_temp","ai_ambient_air_temp","ms_fuel_rail_temp","ai_fuel_temp"};
+        for(int i=0;i<10;++i)decoded=word(keys[i],2+2*i,0.1,-273.2,"°C",symbols[i])||decoded;
+        break;
     }
+    case 0x01: decoded=word("coolant_c",2,0.1,-273.2,"°C","ms_coolant_temp");break;
+    case 0x02: decoded=word("oil_c",2,0.1,-273.2,"°C","ms_oil_temp");break;
+    case 0x03: decoded=word("intake_c",2,0.1,-273.2,"°C","ms_inlet_air_temp");break;
+    case 0x04: decoded=word("ambient_c",2,0.1,-273.2,"°C","ms_ambient_temp");break;
+    case 0x05: decoded=word("fuel_temp_c",2,0.1,-273.2,"°C","ms_fuel_rail_temp");break;
+    case 0x06:
+        decoded=word("map_kpa",2,0.01,0,"kPa","ms_man_abs_pres_1");
+        word("map_acquired_kpa",4,0.01,0,"kPa","ai_man_abs_pres_1");
+        word("throttle_deg",6,0.01,0,"°","ms_throttle_angle");
+        word("throttle_voltage_v",8,0.001,0,"V","ai_throttle_pot_vlt");
+        word("rpm",10,1,0,"tr/min","mc_engine_speed");break;
+    case 0x07: decoded=word("map_kpa",2,0.01,0,"kPa","ms_man_abs_pres_1");break;
+    case 0x08: decoded=word("throttle_deg",2,0.01,0,"°","ms_throttle_angle");break;
+    case 0x09: decoded=word("rpm",2,1,0,"tr/min","mc_engine_speed");break;
+    case 0x0A:
+        decoded=word("lambda_feedback_percent",2,0.01,0,"%","fb_pw_correction[1]");
+        if(word("lambda_voltage_v",4,0.001,0,"V","fb_o2s_volts[1]")){
+            rawWord(QStringLiteral("lambda_o2_raw"),4);
+            word("lambda_mv",4,1,0,"mV","fb_o2s_volts[1]");
+        }
+        word("lambda_acquired_v",6,0.001,0,"V","ai_o2_sense_1");
+        // Offset 8 and 10 have different semantics depending on the firmware.
+        word("lambda2_acquired_v",12,0.001,0,"V","ai_o2_sense_2");
+        word("rpm",14,1,0,"tr/min","mc_engine_speed");break;
+    case 0x0B:
+        for(int i=0;i<2;++i){
+            const int pos=2+2*i;
+            if(!rawWord(QStringLiteral("coil%1_raw").arg(i+1),pos))continue;
+            decoded=true;
+            // A negative signed word is not a physical charge duration.
+            if(u16(p,pos)<0x8000u){
+                word(i==0?"coil1_ms":"coil2_ms",pos,0.002,0,"ms",i==0?"mc_ign_charge_time[1]":"mc_ign_charge_time[2]");
+            }
+        }
+        // Computed angles are not yet common to all identified layouts.
+        break;
+    case 0x0C:
+        decoded=word("injection_interval_deg",2,0.1,0,"°","sf_inj_firing_int");
+        for(int i=0;i<4;++i){
+            const int pos=4+4*i;
+            if(!longWord(QStringLiteral("injection_calculated%1_ms").arg(i+1),pos,
+                         QStringLiteral("sf_pw_final[%1]").arg(i+1)))continue;
+            const quint32 raw=(quint32(u16(p,pos))<<16)|u16(p,pos+2);
+            set(QStringLiteral("injector%1_raw").arg(i+1),raw,raw);
+        }
+        // The extra words and terminal deadtime vary across layouts.
+        // Do not infer the number of physical injectors or guess an offset.
+        break;
+    case 0x0D: if(p.size()>=3){set(QStringLiteral("speed_raw"),byte(p,2),byte(p,2));decoded=true;}break;
+    case 0x0F:
+        if(p.size()>=3){
+            set(QStringLiteral("throttle_closed"),(byte(p,2)&1u)?1:0,byte(p,2));
+            set(QStringLiteral("ignition_on"),(byte(p,2)&2u)?1:0,byte(p,2));
+            set(QStringLiteral("ac_requested"),(byte(p,2)&8u)?1:0,byte(p,2));decoded=true;
+        }break;
+    case 0x10:
+        decoded=word("battery_v",2,0.001,0,"V","ms_battery_voltage");
+        word("battery_acquired_v",4,0.001,0,"V","ai_battery_voltage");break;
+    case 0x11:
+        if(p.size()>=3){
+            set(QStringLiteral("primary_sync"),(byte(p,2)&1u)?0:1,byte(p,2));
+            set(QStringLiteral("secondary_sync"),(byte(p,2)&2u)?0:1,byte(p,2));decoded=true;
+        }
+        word("cam_position",3,1,0,"","cam_position");
+        word("crank_position_deg",5,10,0,"°","cr_crank_position");break;
+    case 0x12: decoded=word("idle_steps",2,0.5,0,"Steps","stp_current_position");break;
+    case 0x13: if(p.size()>=3){set(QStringLiteral("closed_loop"),(byte(p,2)&1u)?1:0,byte(p,2));decoded=true;}break;
+    case 0x16: decoded=word("purge_requested_percent",2,0.01,0,"%","pg_req_duty_ratio");break;
+    case 0x21: decoded=word("rpm_error",2,1,0,"tr/min","id_error_speed");break;
+    case 0x25: decoded=rawWord(QStringLiteral("cam_raw"),2);break;
+    case 0x35:
+        decoded=word("purge_diag_v",2,0.001,0,"V","ai_purge_diag");
+        word("vis1_diag_v",4,0.001,0,"V","ai_vis_1_diag");break;
+    case 0x3A:
+        decoded=word("ignition_correction_deg",2,0.1,0,"°","dg_ign_ofst");
+        word("idle_target_correction_rpm",4,1,0,"tr/min","dg_eng_spd_sp_ofst");
+        word("injection_adaptation_us",6,1,0,"µs","fa_adapt_offset[1]");break;
+    default: break;
+    }
+    if(id==0x00||id==0x06){
+        const QString key=QStringLiteral("DATA_%1_RAW").arg(block);
+        out->insert(key,QString::fromLatin1(p.toHex(' ').toUpper()));
+        noteMeasurementField(out,id,key);
+        decoded=true;
+    }
+    projections.insert(block,projected);
+    out->insert(QStringLiteral("_measurement_projection"),projections);
+    return decoded;
 }
 
 // Documented 25 ms recessive interval, plus the archived RoverMEMS

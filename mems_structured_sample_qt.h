@@ -130,6 +130,7 @@ inline QList<Received2JRow> received2JRows(const QVariantMap &values,qint64 now)
     auto packets=values.value(QStringLiteral("_measurement_packets")).toMap();
     auto times=values.value(QStringLiteral("_measurement_packets_at")).toMap();
     const auto available=values.value(QStringLiteral("_measurement_block_available")).toMap();
+    const auto projections=values.value(QStringLiteral("_measurement_projection")).toMap();
     if(values.contains(QStringLiteral("faults_raw"))){
         packets.insert(QStringLiteral("19"),values.value(QStringLiteral("faults_raw")));
         times.insert(QStringLiteral("19"),receivedAt(values,QStringLiteral("faults_raw")));
@@ -146,10 +147,14 @@ inline QList<Received2JRow> received2JRows(const QVariantMap &values,qint64 now)
             at>0&&available.value(id,true).toBool()&&
             latest2JBlockRefusal(values,QStringLiteral("61/")+id).isEmpty()&&
             !values.value(QStringLiteral("_terminal_receipt")).toBool();
+        const auto projection=projections.value(id).toMap();
         for(int i=2;i<payload.size();++i){
             const unsigned byte=quint8(payload.at(i));
+            QString interpreted=QStringLiteral("0x")+QStringLiteral("%1").arg(byte,2,16,QLatin1Char('0')).toUpper();
+            const QString physical=projection.value(QString::number(i)).toString();
+            if(!physical.isEmpty())interpreted+=QStringLiteral(" — ")+physical;
             rows.append(Received2JRow{QStringLiteral("61/%1 [%2]").arg(id).arg(i,2,10,QLatin1Char('0')),
-                QString::number(byte),QStringLiteral("0x")+QStringLiteral("%1").arg(byte,2,16,QLatin1Char('0')).toUpper(),at,current,false});
+                QString::number(byte),interpreted,at,current,false});
         }
     }
     const auto refusals=values.value(QStringLiteral("_read_refusals")).toMap();

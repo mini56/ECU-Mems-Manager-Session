@@ -115,31 +115,38 @@ int main(int argc, char **argv)
     QVariantMap partial;
     ok &= require(decodeMeasurement(0x0A,QByteArray::fromHex("610a2710"),&partial)&&
         partial.value("lambda_feedback_percent").toDouble()==100&&!partial.contains("lambda_o2_raw"),"partial lambda block");
-    ok &= require(decodeMeasurement(0x0B,QByteArray::fromHex("610bfa"),&partial)&&
-        partial.value("coil1_raw").toInt()==250&&!partial.contains("coil2_raw"),"partial coil block");
-    ok &= require(decodeMeasurement(0x0C,QByteArray::fromHex("610c0102"),&partial)&&
-        partial.value("injector1_raw").toInt()==1&&partial.value("injector2_raw").toInt()==2&&
-        !partial.contains("injector3_raw")&&!partial.contains("injector4_raw"),"partial injector block");
+    ok &= require(!decodeMeasurement(0x0B,QByteArray::fromHex("610bfa"),&partial)&&
+        !partial.contains("coil1_raw"),"incomplete coil word never interpreted");
+    ok &= require(decodeMeasurement(0x0B,QByteArray::fromHex("610b00fac034"),&partial)&&
+        partial.value("coil1_ms").toDouble()==0.5&&partial.value("coil2_raw").toUInt()==0xc034&&
+        !partial.contains("coil2_ms"),"two coil words, negative duration retained raw");
+    ok &= require(decodeMeasurement(0x0C,QByteArray::fromHex("610c07080000372c"),&partial)&&
+        partial.value("injection_interval_deg").toDouble()==180&&
+        qAbs(partial.value("injection_calculated1_ms").toDouble()-14.124)<1e-9&&
+        partial.value("injector1_raw").toUInt()==0x372c&&!partial.contains("injector2_raw"),"partial injection block uses full word");
     ok &= require(decodeMeasurement(0x3A,QByteArray::fromHex("613a0064"),&partial)&&
-        partial.value("idle_offset_raw10").toDouble()==10&&!partial.contains("idle_target_rpm"),"partial idle block");
+        partial.value("ignition_correction_deg").toDouble()==10&&!partial.contains("idle_target_correction_rpm"),"partial correction block");
     ok &= require(!decodeMeasurement(0x0A,QByteArray::fromHex("610a27"),&partial),"incomplete word never decoded");
     QVariantMap v;
     ok &= require(decodeMeasurement(0x09,QByteArray::fromHex("61090bb8"),&v) &&
                   v.value("rpm").toDouble()==3000.0,"RPM 3000");
     ok &= require(decodeMeasurement(0x01,QByteArray::fromHex("61010b74"),&v) &&
-                  v.value("coolant_c").toDouble()==20.0,"coolant 20 C");
+                  qAbs(v.value("coolant_c").toDouble()-20.0)<1e-9,"coolant 20 C");
     ok &= require(decodeMeasurement(0x07,QByteArray::fromHex("61072710"),&v) &&
                   v.value("map_kpa").toDouble()==100.0,"MAP 100 kPa");
     ok &= require(decodeMeasurement(0x08,QByteArray::fromHex("61080e74"),&v) &&
                   v.value("throttle_deg").toDouble()==37.0,"TPS 37 degrees");
     ok &= require(decodeMeasurement(0x10,QByteArray::fromHex("611000003039"),&v) &&
-                  v.value("battery_v").toDouble()==12.345 && v.value("_received").toMap().value("battery_v").toUInt()==12345,"battery position 4:5");
+                  v.value("battery_v").toDouble()==0 && qAbs(v.value("battery_acquired_v").toDouble()-12.345)<1e-9 &&
+                  v.value("_received").toMap().value("battery_v").toUInt()==0,"battery first and second words independent");
     ok &= require(decodeMeasurement(0x21,QByteArray::fromHex("6121ffff"),&v) &&
                   v.value("rpm_error").toInt()==-1,"signed FFFF");
     ok &= require(decodeMeasurement(0x21,QByteArray::fromHex("61218000"),&v) &&
                   v.value("rpm_error").toInt()==-32768,"signed 8000");
-    ok &= require(!decodeMeasurement(0x10,QByteArray::fromHex("61103039"),&v),
-                  "reject short optional payload");
+    ok &= require(decodeMeasurement(0x10,QByteArray::fromHex("61103039"),&v)&&
+                  qAbs(v.value("battery_v").toDouble()-12.345)<1e-9&&
+                  !MemsStructuredSample::fieldAvailableForDisplay(v,"battery_acquired_v",QDateTime::currentMSecsSinceEpoch()),
+                  "complete first battery word remains available without second");
     ok &= require(decodeMeasurement(0x00,QByteArray::fromHex("6100aabb"),&v) &&
                   v.value("DATA_00_RAW").toString()==QStringLiteral("61 00 AA BB"),
                   "preserve undecoded 21 00 bytes");
@@ -214,6 +221,14 @@ int main(int argc, char **argv)
             if(id==0x19)noteFaultReadSuccess(&actual,packet,faultReadComplete(packet));
             else decodeMeasurement(id,packet,&actual);
         }
+        ok&=require(qAbs(actual.value("coolant_acquired_c").toDouble()-24.5)<1e-9&&
+            qAbs(actual.value("map_acquired_kpa").toDouble()-102.72)<1e-9&&
+            qAbs(actual.value("throttle_voltage_v").toDouble()-0.538)<1e-9&&
+            actual.value("lambda_mv").toDouble()==1968&&
+            qAbs(actual.value("injection_calculated4_ms").toDouble()-14.124)<1e-9&&
+            actual.value("injection_adaptation_us").toDouble()==-240&&
+            actual.value("crank_position_deg").toDouble()==-60&&
+            qAbs(actual.value("battery_v").toDouble()-12.162)<1e-9,"captured XF3 physical conversions");
         retainReadRefusal(&actual,QByteArray::fromHex("2125"),QByteArray::fromHex("7f2110"));
         const auto rows=MemsStructuredSample::received2JRows(actual,QDateTime::currentMSecsSinceEpoch());
         ok&=require(rows.size()==140,"all 139 received data bytes and real negative response displayed");
@@ -226,7 +241,9 @@ int main(int argc, char **argv)
         ok&=require(index==139&&rows.last().refused&&rows.last().received==QStringLiteral("7F 21 10"),"refusal is not a measurement");
         const auto replay=MemsStructuredSample::readReceivedEvidenceJson(MemsStructuredSample::receivedEvidenceJson(actual));
         const auto replayRows=MemsStructuredSample::received2JRows(replay,QDateTime::currentMSecsSinceEpoch());
-        ok&=require(replayRows.size()==rows.size(),"JSON evidence retains every raw byte");
+        ok&=require(replayRows.size()==rows.size()&&
+            replay.value("_measurement_projection").toMap()==actual.value("_measurement_projection").toMap()&&
+            replayRows.at(0).hex.contains(QStringLiteral("ms_coolant_temp")),"JSON evidence retains bytes and decoded projection");
         beginMeasurementAttempt(&actual,0x06);
         const auto stale=MemsStructuredSample::received2JRows(actual,QDateTime::currentMSecsSinceEpoch());
         bool historical=false;
