@@ -144,7 +144,7 @@ static bool set_reference(mems_firmware_header* h,span s)
     s=trim(s);if(missing(s))return true;
     if((h->present&MEMS_FW_HDR_REFERENCE)||s.n>8u)return false;
     for(size_t i=0;i<s.n;++i)
-        if(s.p[i]<32u||s.p[i]>126u)return false;
+        if(s.p[i]<32u||s.p[i]==127u)return false;
     for(size_t i=0;i<s.n;++i)h->reference[i]=(char)up(s.p[i]);
     h->present|=MEMS_FW_HDR_REFERENCE;return true;
 }
@@ -168,6 +168,7 @@ static bool copy_field(mems_firmware_header* h,uint32_t flag,char* dest,size_t c
 {
     s=trim(s);if(missing(s))return true;
     if((h->present&flag)||s.n>=capacity)return false;
+    for(size_t i=0;i<s.n;++i)if(s.p[i]<32u||s.p[i]==127u)return false;
     memcpy(dest,s.p,s.n);dest[s.n]='\0';h->present|=flag;return true;
 }
 static bool xf3_field(mems_firmware_header* h,span line)
@@ -230,13 +231,11 @@ static bool parse_header(const uint8_t* data,size_t length,uint32_t format,
         if(!ascii){
             if(!partial)return false;
             ++issues;
-            /* Recognize ASCII marker/section tokens even if the same
-             * line contains non-ASCII documentary text. An XF3 identity
-             * can still be valid independently of its reference. */
-            if(marker&&!starts(line,";*")&&
-                !(format==MEMS_FW_XF3&&starts(line,"ECU IDENTIFICATION"))){
-                pending=0;continue;
-            }
+            /* Evidence mode validates each field separately. In particular,
+             * a textual XF3 field can contain non-ASCII bytes without
+             * invalidating its label or another independently parsed field.
+             * Numeric parsers still reject nonnumeric bytes; textual
+             * parsers reject controls and enforce their actual capacity. */
         }
         if(!line.n)continue;
         if(!marker){

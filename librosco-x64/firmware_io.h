@@ -56,6 +56,10 @@ ROSCO_API bool mems_manager_firmware_parse_xf3(const uint8_t* data,size_t length
  * format marker are skipped and counted as issues; no pre-marker field
  * is interpreted. On recognized format, present marks individually parsed
  * fields, issues counts errors, section_found indicates terminator.
+ * Non-ASCII documentary bytes are retained in representable textual fields
+ * without assuming their encoding; such lines still count as issues.
+ * Control bytes are rejected inside textual fields. Strict parsers retain
+ * their ASCII-only contract.
  * A missing XF1 numeric value does not consume the next IDENT record.
  * Duplicate/conflicting fields report an issue; earlier parsed value is
  * documentary only. No fixed header scan limit; existing field capacity

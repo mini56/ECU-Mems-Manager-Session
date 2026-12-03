@@ -65,7 +65,19 @@ int main(void)
         CHECK(issues==1&&section&&h.identity==0x900015u&&!strcmp(h.reference,"AB-12_X")&&h.tune_size==0xB00u&&!(h.present&MEMS_FW_HDR_CODE_SIZE));
         static const char extended[]=";* PETA3 TRANSFER FILE HEADER \xE9\nECU IDENTIFICATION = \xE9,90,00,15\nCODE SIZE = 8000\n;* TUNE CONSTANT INDEX \xE9\n";
         CHECK(mems_manager_firmware_parse_header_partial((const uint8_t*)extended,sizeof(extended)-1,MEMS_FW_XF3,&h,&issues,&section));
-        CHECK(section&&h.identity==0x900015u&&h.code_size==0x8000u&&!(h.present&MEMS_FW_HDR_REFERENCE)&&issues>=3);
+        CHECK(section&&h.identity==0x900015u&&h.code_size==0x8000u&&(h.present&MEMS_FW_HDR_REFERENCE)&&
+              (unsigned char)h.reference[0]==0xE9u&&h.reference[1]==0&&issues>=3);
+        static const char text_fields[]=";* PETA3 TRANSFER FILE HEADER\nECU TYPE = type\xE9\nPHYSICAL LAYER = bus\xF1\nECU IDENTIFICATION = A-\xE9,90,00,15\nCODE SIZE = 8000\n;* TUNE CONSTANT INDEX\n";
+        CHECK(mems_manager_firmware_parse_header_partial((const uint8_t*)text_fields,sizeof(text_fields)-1,MEMS_FW_XF3,&h,&issues,&section));
+        CHECK(section&&issues==3&&h.identity==0x900015u&&h.code_size==0x8000u&&
+              !strcmp(h.ecu_type,"type\xE9")&&!strcmp(h.physical_layer,"bus\xF1")&&
+              !strcmp(h.reference,"A-\xE9"));
+        static const char control_fields[]=";* PETA3 TRANSFER FILE HEADER\nECU TYPE = type\x01\nPHYSICAL LAYER = bus\x7F\nECU IDENTIFICATION = A\x01,90,00,15\nCODE SIZE = 8000\n;* TUNE CONSTANT INDEX\n";
+        CHECK(mems_manager_firmware_parse_header_partial((const uint8_t*)control_fields,sizeof(control_fields)-1,MEMS_FW_XF3,&h,&issues,&section));
+        CHECK(section&&h.identity==0x900015u&&h.code_size==0x8000u&&
+              !(h.present&(MEMS_FW_HDR_REFERENCE|MEMS_FW_HDR_PHYSICAL|MEMS_FW_HDR_ECU_TYPE)));
+        old=h;
+        CHECK(!PARSE(mems_manager_firmware_parse_xf3,text_fields,&h)&&!memcmp(&h,&old,sizeof(h)));
         static const char preamble[]="archive note\nCODE SIZE = 9999\n;* PETA3 TRANSFER FILE HEADER\nCODE SIZE = 8000\n;* TUNE CONSTANT INDEX\n";
         CHECK(mems_manager_firmware_parse_header_partial((const uint8_t*)preamble,sizeof(preamble)-1,MEMS_FW_XF3,&h,&issues,&section));
         CHECK(section&&issues==2&&h.present==MEMS_FW_HDR_CODE_SIZE&&h.code_size==0x8000);
