@@ -280,3 +280,8 @@ Compilation EXE x64 autorisée, intégrant les corrections de décodage et d'aff
 ### 03/12/2026 — échec SESSION 336
 
 Run 47129111152, job Windows 144333612270 : erreurs C2653/C3861 Qt 5.15.2 qlist.h:915 lors de l'instanciation QList<QString>::operator== par mems2jprotocol_test.cpp:159. Remplacement dans le test uniquement par comparaison explicite de la taille et des trois éléments dans le même ordre ; exigences identiques. Job receipt-check réussi. Aucun changement de code applicatif, DLL, connexion, affichage ni workflow. Nouvelle compilation non exécutée.
+
+
+### 03/12/2026 — SESSION 337
+
+Compilation EXE x64 explicitement autorisée après correction du test DTC (5a2a20a2e24d21538277518472009138de716fcc). Reprise du workflow 336, seuls numéro de version et noms de livraison adaptés. Aucun changement de code applicatif, DLL, Setup ni publication. Validation compilée et matérielle à confirmer.
