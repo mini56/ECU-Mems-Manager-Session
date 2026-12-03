@@ -59,7 +59,7 @@ struct Measurements {
 };
 inline bool hasReceivedFields(const Mems16Na::SessionEvidence &s,const mems_data *complete=nullptr){
     return Mems217::present(Mems217::frame80(s),11)||Mems217::present(Mems217::frame7d(s),1)||
-        (complete&&!s.partialPair());
+        (complete&&!s.incompleteReceipt());
 }
 inline Measurements decode(const Mems16Na::SessionEvidence &s,const mems_data *complete=nullptr){
     using namespace Mems16Na;
@@ -76,7 +76,7 @@ inline Measurements decode(const Mems16Na::SessionEvidence &s,const mems_data *c
     m.throttleReference=raw(b,23,true);m.learnCount=raw(b,31,false);
     m.dn=raw(a,11,false);m.ac=raw(a,12,false);m.ignition80=raw(a,27,false);
     m.ignition7d=raw(b,1,false);m.fanRequest=raw(b,32,false);
-    if(s.partialPair())complete=nullptr;
+    if(s.incompleteReceipt())complete=nullptr;
     if(complete){
         // Use the received legacy fields; never synthesize the extra 7D/20
         // byte, which is not part of the complete legacy structure.

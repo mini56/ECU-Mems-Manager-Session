@@ -102,10 +102,23 @@ bool MEMSInterface::guardedClearFaults()
     // never pass them to the one-byte historical ROSCO implementation.
     const auto family=ecuFamily();
     if (family==MemsEcuFamily::Mems2J || family==MemsEcuFamily::Mems3) {
+        const QVariantMap prior=family==MemsEcuFamily::Mems2J
+            ? (m_mems2j?m_mems2j->values():QVariantMap())
+            : (m_mems3?m_mems3->values():QVariantMap());
         const bool ok=family==MemsEcuFamily::Mems2J
             ? (m_mems2j && m_mems2j->clearFaults(cancelled))
             : (m_mems3 && m_mems3->clearFaults(cancelled));
         if(ok){
+            // Preserve the actual last DTC receipt even if the user
+            // disconnects immediately after acknowledgement, before polling.
+            const qint64 at=prior.value(QStringLiteral("_received_at")).toMap().value(QStringLiteral("faults_raw")).toLongLong();
+            if(at>0&&prior.contains(QStringLiteral("faults_raw"))){
+                QVariantMap evidence{{QStringLiteral("faults_raw"),prior.value(QStringLiteral("faults_raw"))},
+                    {QStringLiteral("_received_at"),QVariantMap{{QStringLiteral("faults_raw"),at}}},
+                    {QStringLiteral("_faults_complete"),prior.value(QStringLiteral("_faults_complete"))},
+                    {QStringLiteral("_clear_acknowledged"),true}};
+                publishTerminalEvidence(evidence,family==MemsEcuFamily::Mems3?QStringLiteral("MEMS3"):QStringLiteral("MEMS2J"));
+            }
             QMutexLocker locker(&m_dataMutex);
             m_mems2jValues=family==MemsEcuFamily::Mems2J?m_mems2j->values():m_mems3->values();
             m_mems2jFaults=family==MemsEcuFamily::Mems2J?m_mems2j->faults():m_mems3->faults();

@@ -47,7 +47,7 @@ inline Measurements qualifyReceivedMeasurements(const SessionEvidence &s,Measure
 }
 inline Measurements receivedMeasurements(const SessionEvidence &s,const mems_data *d) {
     auto m=s.measurements();
-    if(!d||s.partialPair()){
+    if(!d||s.incompleteReceipt()){
         m=qualifyReceivedMeasurements(s,m);
         if(Mems220::profile19(s)||s.identifiedProfile())m.ignitionOff=Mems220::decode(s).ignition80;
         return m;
@@ -75,7 +75,7 @@ inline Measurements receivedMeasurements(const SessionEvidence &s,const mems_dat
 }
 inline DtcResult receivedDtc(const SessionEvidence &s,Group g,const mems_data *d) {
     const auto result=s.dtc(g);
-    if(result.availability!=Availability::Missing||!d||s.partialPair())return result;
+    if(result.availability!=Availability::Missing||!d||s.incompleteReceipt())return result;
     const std::uint8_t received[]={d->dtc0,d->dtc1,d->dtc2,d->dtc3,d->dtc4,d->dtc5,d->uk7};
     const auto index=static_cast<unsigned>(g);
     if(index>=sizeof(received)/sizeof(received[0]))return result;
@@ -109,7 +109,7 @@ struct FaultAlertHistory {
                     if(s.receivedDtcByte(g,static_cast<std::uint8_t>(bit)).faultBits&bit)mask|=bit;
                 // Keep the historical complete legacy raw alerts. Partial
                 // frames do not invent a complete legacy sample.
-                if(complete&&!s.partialPair()&&(group<2||(group==2&&!MemsExtendedDtc::dtc2Known(s.firmwareName().c_str())&&!MemsExtendedDtc::short13(s.firmwareName().c_str())))){
+                if(complete&&!s.incompleteReceipt()&&(group<2||(group==2&&!MemsExtendedDtc::dtc2Known(s.firmwareName().c_str())&&!MemsExtendedDtc::short13(s.firmwareName().c_str())))){
                     mask=255;bits=d.raw;
                 }else if(d.raw==255&&d.availability==Availability::Unverified&&group>=2)
                     mask=bits;

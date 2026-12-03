@@ -154,6 +154,24 @@ inline void noteFaultReadSuccess(QVariantMap *out,const QByteArray &reply,bool c
     out->insert(QStringLiteral("_faults_current"),true);
     out->insert(QStringLiteral("_faults_complete"),complete);
 }
+// An acknowledged clear changes ECU state, not the historical receipt.
+// Move the last read to metadata so it cannot be mistaken for a fresh
+// zero-fault reply and remains available to the existing evidence logger.
+inline void archiveFaultReadBeforeClear(QVariantMap *out){
+    const QString key=QStringLiteral("faults_raw");
+    QVariantMap times=out->value(QStringLiteral("_received_at")).toMap();
+    const qint64 at=times.value(key).toLongLong();
+    if(at>0&&out->contains(key)){
+        QVariantMap prior{{QStringLiteral("raw"),out->value(key)},
+                          {QStringLiteral("received_at"),at},
+                          {QStringLiteral("complete"),out->value(QStringLiteral("_faults_complete"))}};
+        out->insert(QStringLiteral("_previous_fault_read"),prior);
+    }
+    out->remove(key);times.remove(key);
+    out->insert(QStringLiteral("_received_at"),times);
+    out->remove(QStringLiteral("_faults_complete"));
+    out->remove(QStringLiteral("_faults_current"));
+}
 // Preserve the complete positive measurement payload, independently of
 // the number of fields with an established interpretation. Internal
 // metadata: not a physical field, plot channel or CSV column.
@@ -361,12 +379,7 @@ public:
             // A clear acknowledgement is not a fresh fault read. Invalidate
             // only the previous fault data, retaining all other measurements.
             m_faults.clear();
-            m_values.remove(QStringLiteral("faults_raw"));
-            m_values.remove(QStringLiteral("_faults_complete"));
-            m_values.remove(QStringLiteral("_faults_current"));
-            QVariantMap times=m_values.value(QStringLiteral("_received_at")).toMap();
-            times.remove(QStringLiteral("faults_raw"));
-            m_values.insert(QStringLiteral("_received_at"),times);
+            archiveFaultReadBeforeClear(&m_values);
         }
         return ok;
     }

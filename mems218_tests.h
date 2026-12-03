@@ -86,7 +86,7 @@ inline bool instrumentSupported(InstrumentAction action,MemsEcuFamily family) {
 // can contain all of them. Never use a padded sample for absent fields.
 inline bool instrumentSafetyFieldsAvailable(InstrumentAction action,const Mems16Na::SessionEvidence &s,MemsEcuFamily family,const mems_data *complete=nullptr) {
     if(!instrumentSupported(action,family))return false;
-    if(s.partialPair())complete=nullptr;
+    if(s.incompleteReceipt())complete=nullptr;
     const auto a=Mems217::frame80(s),b=Mems217::frame7d(s);
     // A successful complete normal read contains the same safety fields.
     // The worker still requires a new sample and checks all interlocks.
@@ -96,7 +96,7 @@ inline bool instrumentSafetyFieldsAvailable(InstrumentAction action,const Mems16
         Mems217::present(a,27);
 }
 inline bool instrumentSafeSample(InstrumentAction action,const Mems16Na::SessionEvidence &s,MemsEcuFamily family,const mems_data *complete=nullptr) {
-    if(s.partialPair())complete=nullptr;
+    if(s.incompleteReceipt())complete=nullptr;
     if(!instrumentSafetyFieldsAvailable(action,s,family,complete))return false;
     const auto a=Mems217::frame80(s),b=Mems217::frame7d(s);
     const bool captured=s.rawPairValid()||!complete;

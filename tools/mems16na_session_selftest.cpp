@@ -257,7 +257,11 @@ int main(int argc,char**argv){
     CHECK(!anonymousAccess.observeRawPair(a.data()+1,a.size()-1,nullptr,0,123));
     CHECK(anonymousAccess.hasReceivedFrame()&&anonymousAccess.frame80().size==28&&!anonymousAccess.frame7d().bytes);
     CHECK(!anonymousAccess.rawPairValid()&&!anonymousAccess.ready()&&anonymousAccess.rawPairReceivedAt()==123);
+    CHECK(anonymousAccess.incompleteReceipt());
     CHECK(!anonymousAccess.observeRawPair(nullptr,0,b.data()+1,b.size()-1,124));
+    CHECK(anonymousAccess.incompleteReceipt());
+    CHECK(anonymousAccess.extendedDtc(2).status!=MemsExtendedDtc::Status::Missing);
+    CHECK(anonymousAccess.frame80().bytes==nullptr);
     CHECK(!anonymousAccess.frame80().bytes&&anonymousAccess.frame7d().size==32&&!anonymousAccess.ready());
     anonymousAccess.discardPair();
     transaction(s,0x80,a);transaction(s,0x7D,packet(0x7D,14));CHECK(s.ready()&&s.partialPair()&&!s.qualifiedPair());

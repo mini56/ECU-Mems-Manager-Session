@@ -48,7 +48,7 @@ inline std::vector<Field> fields(const SessionEvidence& s,const std::string& tim
     // Complete raw transport evidence does not require catalogue membership.
     const auto has=[](Frame frame,unsigned i){return frame.bytes&&frame.size>i&&frame.bytes[0]==frame.size;};
     const bool ready=s.rawPairValid();
-    if(s.partialPair()||(s.hasReceivedFrame()&&!ready))complete=nullptr;
+    if(s.incompleteReceipt())complete=nullptr;
     const auto m=receivedMeasurements(s,complete);
     std::vector<Field> out{
         {"na_timestamp",timestamp},

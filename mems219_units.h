@@ -27,7 +27,7 @@ inline IgnitionOffsetMagnitude ignitionOffsetMagnitude(const Mems16Na::SessionEv
     using Mems16Na::Availability;
     const auto a=Mems217::frame80(s);
     const bool present=Mems217::present(a,0x15);
-    if(!present&&(!complete||s.partialPair()))return {Availability::Missing,0,0,0};
+    if(!present&&(!complete||s.incompleteReceipt()))return {Availability::Missing,0,0,0};
     const unsigned raw=present?a.bytes[0x15]:complete->ignition_advance_offset;
     return Mems217::ordinary19(s)?ignitionMagnitudeFromRaw19(raw):IgnitionOffsetMagnitude{Availability::Unverified,raw,0,0};
 }
@@ -37,7 +37,7 @@ inline Mems16Na::Value ordinary80x1A(const Mems16Na::SessionEvidence &s,const me
     using namespace Mems16Na;
     const auto a=Mems217::frame80(s);
     const bool present=Mems217::present(a,0x1a);
-    if(!present&&(!complete||s.partialPair()))return missing();
+    if(!present&&(!complete||s.incompleteReceipt()))return missing();
     const unsigned raw=present?a.bytes[0x1a]:complete->uk4;
     return raw==0&&Mems19FieldFacts::constantZero(s.firmwareName().c_str(),0x80,0x1a)
         ?Value{Availability::NotUsed,raw,0}:unverified(raw);
@@ -86,7 +86,7 @@ inline IgnitionAdjustmentRange ordinaryIgnitionAdjustment(const Mems16Na::Sessio
     using Mems16Na::Availability;
     const auto b=Mems217::frame7d(s);
     const bool present=Mems217::present(b,18);
-    if(!present&&(!complete||s.partialPair()))return {Availability::Missing,0,0,0};
+    if(!present&&(!complete||s.incompleteReceipt()))return {Availability::Missing,0,0,0};
     const unsigned raw=present?b.bytes[18]:complete->ignition_advance2;
     if(!Mems217::ordinary19(s)){
         const int n=int(raw)-48;
@@ -129,7 +129,7 @@ inline CorrectionReading correctionReading(const Mems16Na::SessionEvidence &s,bo
         const auto &packet=s.extended7d();
         b={packet.data(),packet.size()};
         if(!Mems217::present(b,offset)&&
-           (received<0||received>255||s.partialPair()))
+           (received<0||received>255||s.incompleteReceipt()))
             return {CorrectionKind::Missing,0};
     }
     const unsigned raw=Mems217::present(b,offset)?b.bytes[offset]:unsigned(received);

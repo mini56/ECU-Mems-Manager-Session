@@ -59,7 +59,7 @@ struct Observation {
         const auto a=frame80(s),b=frame7d(s);
         // The successful ordinary read already contains these octets.
         // Never use a padded legacy sample for a short frame.
-        if(s.partialPair())complete=nullptr;
+        if(s.incompleteReceipt())complete=nullptr;
         const bool rpmPresent=present(a,2)||complete;
         const unsigned rpm=present(a,2)?Mems16Na::word(a,1):complete?complete->engine_rpm:0;
         // Running RPM is required for a dynamic warming/crossing test,

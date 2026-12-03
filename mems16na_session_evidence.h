@@ -189,6 +189,10 @@ public:
         return rawPairValid() &&
             (extended80_.size()<28u || extended7d_.size()<32u);
     }
+    // Reject a fallback structure only when the actual receipt proves it
+    // cannot be a complete sample. No optional raw capture is required
+    // for an independently successful historical DLL read.
+    bool incompleteReceipt() const {return hasReceivedFrame()&&(!rawPairValid()||partialPair());}
     const std::array<std::uint8_t,4>& identity() const { return identity_; }
     bool hasIdentity() const { return haveIdentity_; }
     const Profile* identifiedProfile() const { return profile_; }
@@ -200,7 +204,7 @@ public:
     const std::vector<std::uint8_t>& extended7d() const {return extended7d_;}
     MemsExtendedDtc::Result extendedDtc(int group,int received=-1) const {
         const auto d=MemsExtendedDtc::decode(firmware_.c_str(),group,extended7d_.data(),extended7d_.size());
-        if(d.status!=MemsExtendedDtc::Status::Missing||partialPair()||received<0||received>255)return d;
+        if(d.status!=MemsExtendedDtc::Status::Missing||incompleteReceipt()||received<0||received>255)return d;
         return MemsExtendedDtc::decodeByte(firmware_.c_str(),group,unsigned(received));
     }
     // A coherent received pair is ready regardless of firmware identity or variant.

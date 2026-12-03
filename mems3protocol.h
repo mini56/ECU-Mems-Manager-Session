@@ -224,12 +224,7 @@ public:
             // A clear acknowledgement is not a fresh fault read. Invalidate
             // only the previous fault data, retaining all other measurements.
             m_faults.clear();
-            m_values.remove(QStringLiteral("faults_raw"));
-            m_values.remove(QStringLiteral("_faults_complete"));
-            m_values.remove(QStringLiteral("_faults_current"));
-            QVariantMap times=m_values.value(QStringLiteral("_received_at")).toMap();
-            times.remove(QStringLiteral("faults_raw"));
-            m_values.insert(QStringLiteral("_received_at"),times);
+            Mems2JProtocol::archiveFaultReadBeforeClear(&m_values);
         }
         return ok;
     }

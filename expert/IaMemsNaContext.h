@@ -18,7 +18,7 @@ inline ExpertObservation additionalObservation(const Mems16Na::SessionEvidence &
                                                 const mems_data *data,qint64 timestamp)
 {
     using namespace Mems16Na;
-    if(na.partialPair())data=nullptr;
+    if(na.incompleteReceipt())data=nullptr;
     ExpertObservation out;
     out.timestampMs=timestamp;
     const auto m=receivedMeasurements(na,data);

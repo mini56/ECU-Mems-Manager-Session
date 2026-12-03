@@ -133,6 +133,16 @@ int main(int argc, char **argv)
     ok &= require(v.value("_faults_current").toBool()&&!v.value("_faults_complete").toBool(),"partial response is current but incomplete");
     noteFaultReadSuccess(&v,faults,true);
     ok &= require(v.value("_faults_current").toBool()&&v.value("_faults_complete").toBool(),"recovery after failed read");
+    const QVariantMap beforeClear=v;
+    archiveFaultReadBeforeClear(&v);
+    const auto archived=v.value(QStringLiteral("_previous_fault_read")).toMap();
+    ok &= require(archived.value("raw")==beforeClear.value("faults_raw")&&
+        archived.value("received_at")==beforeClear.value("_received_at").toMap().value("faults_raw")&&
+        !v.contains("faults_raw")&&!v.value("_faults_current").toBool(),"clear retains historical receipt, invalidates live faults");
+    archiveFaultReadBeforeClear(&v);
+    ok &= require(v.value("_previous_fault_read").toMap()==archived,"second clear without read retains previous evidence");
+    const auto archivedJson=QJsonDocument::fromJson(MemsStructuredSample::receivedEvidenceJson(v)).toVariant().toMap();
+    ok &= require(archivedJson.value("_previous_fault_read").toMap().value("raw")==archived.value("raw"),"pre-clear bytes retained in evidence JSON");
     QVariantMap historical, times;
     historical.insert("rpm",1000);historical.insert("coolant_c",80);
     times.insert("rpm",10000);times.insert("coolant_c",6000);times.insert("absent",20000);
