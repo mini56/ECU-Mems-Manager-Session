@@ -87,6 +87,45 @@ int main(int argc,char **argv) {
         CHECK(!missingSwitch.contains(QStringLiteral("idle_switch_raw")));
         CHECK(!missingSwitch.contains(QStringLiteral("throttle_closed")));
     }
+    // The presence of an independently decoded fault byte, not the
+    // total length of the pair, determines its documented lamp state.
+    {
+        auto shortNa=na;
+        std::vector<std::uint8_t> a(15,0),b(6,0);
+        a[0]=15;b[0]=6;a[14]=0x14;b[5]=0x14;
+        CHECK(shortNa.observeRawPair(a.data(),a.size(),b.data(),b.size(),12349));
+        CHECK(shortNa.partialPair());
+        CHECK(MemsPartial::documentedFaultLamp(shortNa,1,0x04)==MemsPartial::Lamp::On);
+        CHECK(MemsPartial::documentedFaultLamp(shortNa,1,0x10)==MemsPartial::Lamp::On);
+        CHECK(MemsPartial::documentedFaultLamp(shortNa,1,0x20)==MemsPartial::Lamp::Off);
+        CHECK(MemsPartial::documentedFaultLamp(shortNa,2,0x04)==MemsPartial::Lamp::On);
+        CHECK(MemsPartial::synchronizationFaultLamp(shortNa)==MemsPartial::Lamp::On);
+        CHECK(MemsPartial::documentedFaultLamp(shortNa,2,0x40)==MemsPartial::Lamp::Unknown);
+        CHECK(MemsPartial::systemLamp(shortNa)==MemsPartial::Lamp::On);
+        auto unknown=SessionEvidence{};
+        CHECK(unknown.observeRawPair(a.data(),a.size(),b.data(),b.size(),12349));
+        CHECK(MemsPartial::documentedFaultLamp(unknown,1,0x04)==MemsPartial::Lamp::Unknown);
+        CHECK(MemsPartial::documentedFaultLamp(unknown,1,0x20)==MemsPartial::Lamp::Off);
+        a[14]=0;b[5]=0;
+        b.resize(23,0);b[0]=23;
+        CHECK(unknown.observeRawPair(a.data(),a.size(),b.data(),b.size(),12350));
+        CHECK(MemsPartial::systemLamp(unknown)==MemsPartial::Lamp::Off);
+        b.resize(5);b[0]=5;
+        CHECK(unknown.observeRawPair(a.data(),a.size(),b.data(),b.size(),12351));
+        CHECK(MemsPartial::systemLamp(unknown)==MemsPartial::Lamp::Unknown);
+        CHECK(MemsPartial::documentedFaultLamp(unknown,2,0x04)==MemsPartial::Lamp::Unknown);
+        auto known19=evidence("KBHBG009",0xc2,0,1,0,0,false);
+        b.resize(15,0);b[0]=15;b[14]=1;
+        CHECK(known19.observeRawPair(a.data(),a.size(),b.data(),b.size(),12352));
+        CHECK(MemsPartial::synchronizationFaultLamp(known19)==MemsPartial::Lamp::On);
+        b[14]=0;
+        CHECK(known19.observeRawPair(a.data(),a.size(),b.data(),b.size(),12353));
+        CHECK(MemsPartial::synchronizationFaultLamp(known19)==MemsPartial::Lamp::Off);
+        b[5]=255;
+        CHECK(known19.observeRawPair(a.data(),a.size(),b.data(),b.size(),12354));
+        CHECK(MemsPartial::documentedFaultLamp(known19,2,0x04)==MemsPartial::Lamp::Unknown);
+        CHECK(MemsPartial::synchronizationFaultLamp(known19)==MemsPartial::Lamp::Unknown);
+    }
     panel.updateData(&d,&na);
     QString t=report->toPlainText();
     CHECK(t.contains(QStringLiteral("AANMP002")));

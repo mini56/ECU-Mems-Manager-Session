@@ -1019,13 +1019,13 @@ void updateDtcGroupErrors(QMainWindow *window,bool connected,const Mems16Na::Ses
             const auto &packet=group<2?evidence->extended80():evidence->extended7d();
             const unsigned offset=group<2?13+group:MemsExtendedDtc::offset(int(group));
             if(MemsPartial::present(packet,offset))raw=packet[offset];
-            else if(!evidence->partialPair()&&rawLegacy[group]>=0&&rawLegacy[group]<=255)raw=rawLegacy[group];
+            else if(!evidence->incompleteReceipt()&&rawLegacy[group]>=0&&rawLegacy[group]<=255)raw=rawLegacy[group];
             const auto g=static_cast<Mems16Na::Group>(group);
             if(evidence->identifiedProfile()){
                 auto d=evidence->dtc(g);
                 // Only complete-sample callers supply rawLegacy values.
                 // Keep the same known DTC interpretation without a trace.
-                if(d.availability==Mems16Na::Availability::Missing&&!evidence->partialPair()
+                if(d.availability==Mems16Na::Availability::Missing&&!evidence->incompleteReceipt()
                    &&rawLegacy[group]>=0&&rawLegacy[group]<=255)
                     d=Mems16Na::decodeDtcByte(evidence->identifiedProfile(),g,
                          static_cast<std::uint8_t>(rawLegacy[group]));
@@ -1041,14 +1041,14 @@ void updateDtcGroupErrors(QMainWindow *window,bool connected,const Mems16Na::Ses
             }else if(raw>=0){
                 const auto d=Mems16Na::decodeDtcByte(nullptr,g,static_cast<std::uint8_t>(raw));
                 detail=Mems16Na::dtcText(nullptr,g,d);
-                fault=d.faultBits!=0;known=fault;
+                fault=d.faultBits!=0;known=fault||d.noFault();
             }
             // Reuse the complete legacy path's existing individual fault masks.
-            if(!evidence->identifiedProfile()&&group<3&&legacy[group]>=0){
+            if(!evidence->identifiedProfile()&&!evidence->incompleteReceipt()&&group<3&&legacy[group]>=0){
                 fault=legacy[group]!=0;known=true;
             }
             // Every complete DLL field stays visible, irrespective of D1 or decoder coverage.
-            if(raw<0&&rawLegacy[group]>=0){raw=rawLegacy[group];detail=I18n::text(29063).arg(raw);}
+            if(raw<0&&!evidence->incompleteReceipt()&&rawLegacy[group]>=0&&rawLegacy[group]<=255){raw=rawLegacy[group];detail=I18n::text(29063).arg(raw);}
         }
         if(auto *led=window->findChild<QLedIndicator*>(QStringLiteral("errorsDtcGroupLed%1").arg(group))){
             led->setProperty("session261Unavailable",!known);
@@ -1085,7 +1085,7 @@ void updateErrorDetails(QMainWindow *window,bool connected,const Mems16Na::Sessi
         const auto f=s->firmwareName().c_str();
         auto raw=[&](const std::vector<std::uint8_t> &p,unsigned offset,int fallback){
             if(MemsPartial::present(p,offset))return QString::number(p[offset]);
-            return received&&!s->partialPair()&&fallback>=0?QString::number(fallback):missing;
+            return received&&!s->incompleteReceipt()&&fallback>=0?QString::number(fallback):missing;
         };
         const QString indirect=raw(b,16,received?received->uk7:-1);
         set(0,indirect,MemsExtendedDtc::text(s,6,received?received->uk7:-1));

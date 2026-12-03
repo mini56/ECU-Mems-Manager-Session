@@ -1818,19 +1818,21 @@ void MainWindow::displayDiagnosticReceipt(MemsEcuFamily sampleFamily,
     for(auto *led:findChildren<QLedIndicator*>())
       if(led->objectName().startsWith(QStringLiteral("m_faultLed")))
         setPartialLamp(led,Lamp::Unknown);
-    // Do not conceal a positively decoded common fault simply because a
-    // different field or the rest of the legacy structure is absent.
-    setPartialLamp(m_ui->m_faultLedCTS,MemsPartial::commonFaultLamp(naEvidence,0,0x01));
-    setPartialLamp(m_ui->m_faultLedATS,MemsPartial::commonFaultLamp(naEvidence,0,0x02));
-    setPartialLamp(m_ui->m_faultLedFuelPump,MemsPartial::commonFaultLamp(naEvidence,1,0x02));
-    setPartialLamp(m_ui->m_faultLedMap,MemsPartial::commonFaultLamp(naEvidence,1,0x20));
-    setPartialLamp(m_ui->m_faultLedTps,MemsPartial::commonFaultLamp(naEvidence,1,0x80));
+    // Each received group uses the same documented bit mapping and labels
+    // as a complete sample, regardless of unrelated missing fields.
+    if(naEvidence.identifiedProfile())applyNaFaultLabels(naEvidence,nullptr);
+    else applyOrdinaryFaultLabels(naEvidence);
+    QLedIndicator *faultLamps[]={
+      m_ui->m_faultLedCTS,m_ui->m_faultLedATS,m_ui->m_faultLed03,m_ui->m_faultLed04,
+      m_ui->m_faultLed05,m_ui->m_faultLedFTS,m_ui->m_faultLed07,m_ui->m_faultLed08,
+      m_ui->m_faultLed09,m_ui->m_faultLedFuelPump,m_ui->m_faultLedFuelPumpSupply,m_ui->m_faultLed12,
+      m_ui->m_faultLedPurge,m_ui->m_faultLedMap,m_ui->m_faultLed15,m_ui->m_faultLedTps,
+      m_ui->m_faultLedTpsSupply,m_ui->m_faultLed18,m_ui->m_faultLedLambdaCircuit,m_ui->m_faultLedLambdaSupply,
+      m_ui->m_faultLed21,m_ui->m_faultLed22,m_ui->m_faultLed23,m_ui->m_faultLed24};
+    for(unsigned group=0;group<3;++group)for(unsigned bit=0;bit<8;++bit)
+        setPartialLamp(faultLamps[group*8+bit],MemsPartial::documentedFaultLamp(naEvidence,group,1u<<bit));
+    setPartialLamp(m_ui->m_faultLed21,MemsPartial::synchronizationFaultLamp(naEvidence));
     setPartialLamp(m_ui->m_engine_error,MemsPartial::systemLamp(naEvidence));
-    if(!naEvidence.identifiedProfile()&&MemsExtendedDtc::short13(naEvidence.firmwareName().c_str())&&MemsPartial::present(b,5)){
-        const auto dtc=MemsPartial::faultGroup(naEvidence,2);
-        if(dtc.confirmed&1)setPartialLamp(m_ui->m_faultLedTpsSupply,Lamp::On);
-        if(dtc.confirmed&2)setPartialLamp(m_ui->m_faultLed18,Lamp::On);
-    }
     setPartialLamp(m_ui->m_RPMSensor,MemsPartial::lamp(a,25,1));
     setPartialLamp(m_ui->m_idleSwitchLed,MemsPartial::zeroLamp(a,10));
     setPartialLamp(m_ui->idleswitch_led,MemsPartial::zeroLamp(a,10));
@@ -2043,7 +2045,6 @@ void MainWindow::displayDiagnosticReceipt(MemsEcuFamily sampleFamily,
   const quint8 fault1=naIdentified?Mems16Na::receivedDtc(naEvidence,Mems16Na::Group::Dtc1,data).faultBits:data->dtc1;
   const bool knownDtc2=!naIdentified&&MemsExtendedDtc::dtc2Known(naEvidence.firmwareName().c_str());
   const auto genericDtc2=MemsExtendedDtc::diagnosticDtc2(&naEvidence,data->dtc2);
-  const bool short13Dtc2=!naIdentified&&MemsExtendedDtc::short13(naEvidence.firmwareName().c_str());
   // Keep raw-bit alerts on previously unqualified profiles, with neutral labels.
   // Confirmed profiles retain their existing fault mask and raw data display.
   quint8 fault2=naIdentified?Mems16Na::receivedDtc(naEvidence,Mems16Na::Group::Dtc2,data).faultBits:
@@ -2058,42 +2059,7 @@ void MainWindow::displayDiagnosticReceipt(MemsEcuFamily sampleFamily,
     if(d3.faults&1)fault2|=0x10;
   }
   const unsigned extraFaults=updateAdditionalErrors(this,true,&naEvidence,fault0,fault1,receivedFault2,data->dtc0,data->dtc1,data->dtc2,data->dtc3,data->dtc4,data->dtc5,data);
-  if(!naIdentified){
-    rememberNaLabel(m_ui->m_faultCode03Label);
-    m_ui->m_faultCode03Label->setText(I18n::text(MemsExtendedDtc::pressurePipeLabelKey(naEvidence.firmwareName().c_str(),false)));
-    for(QLabel *label:{m_ui->m_faultCode08Label,m_ui->m_faultCode11Label,m_ui->m_faultCode19Label}){
-      rememberNaLabel(label);label->setText(label->text().left(2)+QStringLiteral(" - ")+I18n::text(knownDtc2?2972201:2972310));
-    }
-  }
-  if(!naIdentified){
-    const bool short13=MemsExtendedDtc::short13(naEvidence.firmwareName().c_str());
-    rememberNaLabel(m_ui->m_faultCode17Label);
-    rememberNaLabel(m_ui->m_faultCode18Label);
-    m_ui->m_faultCode17Label->setText(QStringLiteral("17 - ")+I18n::text(2972401));
-    m_ui->m_faultCode18Label->setText(QStringLiteral("18 - ")+I18n::text(2972402));
-    m_ui->m_faultCode17Label->setToolTip(I18n::text(short13?2972403:knownDtc2?2972201:2972310));
-    m_ui->m_faultCode18Label->setToolTip(I18n::text(short13?2972313:knownDtc2?2972201:2972310));
-  }
-  if(!naIdentified&&!knownDtc2){
-    QLabel *labels[]={m_ui->m_faultCode17Label,m_ui->m_faultCode18Label,m_ui->m_faultCode19Label,
-        m_ui->m_faultCode20Label,m_ui->m_faultCode21Label,m_ui->m_faultCode22Label,m_ui->m_faultCode23Label,m_ui->m_faultCode24Label};
-    for(int i=0;i<8;++i){
-      if(short13Dtc2&&i<2)continue; // stable labels even when fault is absent
-      rememberNaLabel(labels[i]);
-      labels[i]->setText(QString::number(17+i)+QStringLiteral(" - ")+I18n::text(2972310));
-      labels[i]->setToolTip(I18n::text(2972310)); // no technical raw masks in help bubbles
-    }
-  }
-  if(syncProfile){rememberNaLabel(m_ui->m_faultCode21Label);m_ui->m_faultCode21Label->setText(QStringLiteral("21 - ")+I18n::text(29018));}
-  if(knownDtc2){
-    rememberNaLabel(m_ui->m_faultCode19Label);m_ui->m_faultCode19Label->setText(QStringLiteral("19 - ")+I18n::text(29017));
-    for(QLabel *label:{m_ui->m_faultCode20Label,m_ui->m_faultCode23Label}){
-      rememberNaLabel(label);label->setText(label->text().left(2)+QStringLiteral(" - ")+I18n::text(2972201));
-    }
-    rememberNaLabel(m_ui->m_faultCode21Label);m_ui->m_faultCode21Label->setText(QStringLiteral("21 - ")+I18n::text(29018));
-    rememberNaLabel(m_ui->m_faultCode22Label);m_ui->m_faultCode22Label->setText(QStringLiteral("22 - ")+I18n::text(29251));
-    rememberNaLabel(m_ui->m_faultCode24Label);m_ui->m_faultCode24Label->setText(QStringLiteral("24 - ")+I18n::text(29252));
-  }
+  applyOrdinaryFaultLabels(naEvidence);
   m_summaryTab->updateData(data,&naEvidence);
   if (m_diagnosticPanel) m_diagnosticPanel->updateData(data,&naEvidence);
   if(naIdentified && m_diagnosticPanel)
@@ -3953,6 +3919,14 @@ void MainWindow::showNaPages(const Mems16Na::SessionEvidence &na,bool documentat
     setRawFaultText(m_ui->raw,{});
     return; // no diagnosis or change of settings while disconnected
   }
+  applyNaFaultLabels(na,received);
+}
+
+void MainWindow::applyNaFaultLabels(const Mems16Na::SessionEvidence &na,const mems_data *received)
+{
+  using namespace Mems16Na;
+  const auto *p=na.readingProfile().documented;
+  if(!p)return;
   // The existing Errors page has one label/LED per bit. Keep its geometry
   // but replace the legacy meanings only for the confirmed NA profile.
   QLabel *faultLabels[]={
@@ -3966,7 +3940,7 @@ void MainWindow::showNaPages(const Mems16Na::SessionEvidence &na,bool documentat
   for(int g=0;g<3;++g) {
     const auto group=faultGroups[g];
     const auto def=definition(p,group);
-    const auto d=receivedDtc(na,group,documentationOnly?nullptr:received);
+    const auto d=receivedDtc(na,group,received);
     for(int i=0;i<8;++i) {
       const unsigned mask=1u<<i;
       QLabel *label=faultLabels[g*8+i];
@@ -3985,5 +3959,49 @@ void MainWindow::showNaPages(const Mems16Na::SessionEvidence &na,bool documentat
       label->setText(QStringLiteral("%1 - ").arg(g*8+i+1,2,10,QLatin1Char('0'))+name);
       label->setToolTip(detail+QStringLiteral("\n")+I18n::text(29021));
     }
+  }
+}
+
+void MainWindow::applyOrdinaryFaultLabels(const Mems16Na::SessionEvidence &naEvidence)
+{
+  const bool naIdentified=naEvidence.identifiedProfile()!=nullptr;
+  const bool knownDtc2=!naIdentified&&MemsExtendedDtc::dtc2Known(naEvidence.firmwareName().c_str());
+  const bool short13Dtc2=!naIdentified&&MemsExtendedDtc::short13(naEvidence.firmwareName().c_str());
+  const bool syncProfile=MemsExtendedDtc::sync19(naEvidence.firmwareName().c_str());
+  if(!naIdentified){
+    rememberNaLabel(m_ui->m_faultCode03Label);
+    m_ui->m_faultCode03Label->setText(I18n::text(MemsExtendedDtc::pressurePipeLabelKey(naEvidence.firmwareName().c_str(),false)));
+    for(QLabel *label:{m_ui->m_faultCode08Label,m_ui->m_faultCode11Label,m_ui->m_faultCode19Label}){
+      rememberNaLabel(label);label->setText(label->text().left(2)+QStringLiteral(" - ")+I18n::text(knownDtc2?2972201:2972310));
+    }
+  }
+  if(!naIdentified){
+    const bool short13=MemsExtendedDtc::short13(naEvidence.firmwareName().c_str());
+    rememberNaLabel(m_ui->m_faultCode17Label);
+    rememberNaLabel(m_ui->m_faultCode18Label);
+    m_ui->m_faultCode17Label->setText(QStringLiteral("17 - ")+I18n::text(2972401));
+    m_ui->m_faultCode18Label->setText(QStringLiteral("18 - ")+I18n::text(2972402));
+    m_ui->m_faultCode17Label->setToolTip(I18n::text(short13?2972403:knownDtc2?2972201:2972310));
+    m_ui->m_faultCode18Label->setToolTip(I18n::text(short13?2972313:knownDtc2?2972201:2972310));
+  }
+  if(!naIdentified&&!knownDtc2){
+    QLabel *labels[]={m_ui->m_faultCode17Label,m_ui->m_faultCode18Label,m_ui->m_faultCode19Label,
+        m_ui->m_faultCode20Label,m_ui->m_faultCode21Label,m_ui->m_faultCode22Label,m_ui->m_faultCode23Label,m_ui->m_faultCode24Label};
+    for(int i=0;i<8;++i){
+      if(short13Dtc2&&i<2)continue; // stable labels even when fault is absent
+      rememberNaLabel(labels[i]);
+      labels[i]->setText(QString::number(17+i)+QStringLiteral(" - ")+I18n::text(2972310));
+      labels[i]->setToolTip(I18n::text(2972310)); // no technical raw masks in help bubbles
+    }
+  }
+  if(syncProfile){rememberNaLabel(m_ui->m_faultCode21Label);m_ui->m_faultCode21Label->setText(QStringLiteral("21 - ")+I18n::text(29018));}
+  if(knownDtc2){
+    rememberNaLabel(m_ui->m_faultCode19Label);m_ui->m_faultCode19Label->setText(QStringLiteral("19 - ")+I18n::text(29017));
+    for(QLabel *label:{m_ui->m_faultCode20Label,m_ui->m_faultCode23Label}){
+      rememberNaLabel(label);label->setText(label->text().left(2)+QStringLiteral(" - ")+I18n::text(2972201));
+    }
+    rememberNaLabel(m_ui->m_faultCode21Label);m_ui->m_faultCode21Label->setText(QStringLiteral("21 - ")+I18n::text(29018));
+    rememberNaLabel(m_ui->m_faultCode22Label);m_ui->m_faultCode22Label->setText(QStringLiteral("22 - ")+I18n::text(29251));
+    rememberNaLabel(m_ui->m_faultCode24Label);m_ui->m_faultCode24Label->setText(QStringLiteral("24 - ")+I18n::text(29252));
   }
 }

@@ -44,6 +44,8 @@ class MainWindow : public QMainWindow
     Q_OBJECT
 
 private:
+    void applyNaFaultLabels(const Mems16Na::SessionEvidence &na,const mems_data *received);
+    void applyOrdinaryFaultLabels(const Mems16Na::SessionEvidence &na);
     void displayDiagnosticReceipt(MemsEcuFamily sampleFamily,
         Mems16Na::SessionEvidence naEvidence,const mems_data *received,
         const QVariantMap &structuredValues=QVariantMap(),const QStringList &faults=QStringList());

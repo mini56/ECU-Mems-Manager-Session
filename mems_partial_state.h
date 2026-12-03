@@ -66,8 +66,33 @@ inline Lamp commonFaultLamp(const Mems16Na::SessionEvidence &s,unsigned group,un
         return Lamp::Unknown;
     return (d.faultBits&bit)?Lamp::On:Lamp::Off;
 }
+// A documented bit is independently usable even in a short packet.
+// Use the same decoder for its meaning and its received value. A state
+// bit, an unassigned bit, or a contradictory raw bit is not a fault.
+inline Lamp documentedFaultLamp(const Mems16Na::SessionEvidence &s,unsigned group,unsigned bit){
+    if(group>5||!bit||(bit&(bit-1u))||bit>128u)return Lamp::Unknown;
+    const auto g=static_cast<Mems16Na::Group>(group);
+    if(!(s.receivedDtcByte(g,static_cast<std::uint8_t>(bit)).faultBits&bit))return Lamp::Unknown;
+    const auto d=s.dtc(g);
+    if(d.availability==Mems16Na::Availability::Missing||d.availability==Mems16Na::Availability::NotUsed||
+       (d.unknownBits&bit))return Lamp::Unknown;
+    return (d.faultBits&bit)?Lamp::On:Lamp::Off;
+}
+inline Lamp synchronizationFaultLamp(const Mems16Na::SessionEvidence &s){
+    const auto own=documentedFaultLamp(s,2,0x10);
+    if(s.identifiedProfile()||!MemsExtendedDtc::sync19(s.firmwareName().c_str()))return own;
+    const auto extra=documentedFaultLamp(s,3,1);
+    if(own==Lamp::On||extra==Lamp::On)return Lamp::On;
+    if(!MemsExtendedDtc::dtc2Known(s.firmwareName().c_str()))return extra;
+    return own==Lamp::Off&&extra==Lamp::Off?Lamp::Off:Lamp::Unknown;
+}
 inline Lamp systemLamp(const Mems16Na::SessionEvidence &s){
-    for(unsigned g=0;g<6;++g)if(faultGroup(s,g).confirmed)return Lamp::On;
-    return Lamp::Unknown;
+    bool complete=true;
+    for(unsigned g=0;g<6;++g){
+        const auto d=s.dtc(static_cast<Mems16Na::Group>(g));
+        if(d.faultBits)return Lamp::On;
+        if(!d.noFault()&&d.availability!=Mems16Na::Availability::NotUsed)complete=false;
+    }
+    return complete?Lamp::Off:Lamp::Unknown;
 }
 }
