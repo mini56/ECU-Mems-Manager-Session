@@ -241,6 +241,13 @@ int main(int argc,char **argv) {
     CHECK(row(ordinary19,stamp,&complete,true).numbers.at(col19("na_tps_ref4_tps_value"))==42.0);
     SessionEvidence live19Anonymous;live19Anonymous.setOrdinary19Transport(true);
     const auto anonymousLive=row(live19Anonymous,stamp,&complete,true);
+    auto collision=identity(QStringLiteral("ACNMP001"),QStringLiteral("9A000102"));
+    CHECK(collision.identifiedProfile());
+    collision.setOrdinary19Transport(true);
+    CHECK(!collision.identifiedProfile()&&collision.readingProfile().generic());
+    const auto collisionRow=row(collision,stamp,&complete,true);
+    CHECK(collisionRow.numbers.at(col19("na_injection_time_us_value"))==anonymousLive.numbers.at(col19("na_injection_time_us_value")));
+    CHECK(collisionRow.numbers.at(col19("na_idle_error_rpm_value"))==anonymousLive.numbers.at(col19("na_idle_error_rpm_value")));
     CHECK(anonymousLive.numbers.at(col19("na_injection_time_us_value"))==8);
     CHECK(anonymousLive.numbers.at(col19("na_idle_error_rpm_value"))==-1);
     CHECK(anonymousLive.numbers.at(col19("na_tps_ref4_tps_value"))==42.0);

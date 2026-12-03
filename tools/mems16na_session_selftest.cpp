@@ -332,6 +332,36 @@ int main(int argc,char**argv){
         ordinary.setExtended80(f);ordinary.observeOrdinaryCoolantFault(1,600);
         CHECK(ordinary.coolantFaultAtFirstSample()&&!ordinary.coolantFaultSeenAt());
     }
+    // Acquisition and coolant history belong to the negotiated session,
+    // not to the result of an optional identification query.
+    SessionEvidence discovered;
+    discovered.setOrdinary19Transport(true);
+    transaction(discovered,0xd0,ident());
+    discovered.observeCompleteCoolantFault(0,100);
+    discovered.observeCompleteCoolantFault(1,200);
+    transaction(discovered,0xd1,{0xd1});
+    CHECK(discovered.coolantFaultSeenAt()==200&&discovered.firmwareName().empty());
+    transaction(discovered,0xd1,named());
+    CHECK(discovered.coolantFaultSeenAt()==200&&discovered.ordinary19Transport());
+    CHECK(discovered.readingProfile().generic()&&!discovered.identifiedProfile());
+    transaction(discovered,0x80,a);transaction(discovered,0x7d,b);
+    CHECK(discovered.ready()&&!discovered.qualifiedPair());
+    CHECK(Mems217::ordinary19(discovered));
+    transaction(discovered,0xd1,{0xd1});
+    CHECK(discovered.coolantFaultSeenAt()==200);
+    transaction(discovered,0xd1,named("ZZZZZ001"));
+    CHECK(!discovered.coolantFaultSeenAt()&&discovered.firmwareName()=="ZZZZZ001");
+    CHECK(discovered.ordinary19Transport()&&discovered.ordinaryTransportKnown());
+    discovered.reset();
+    CHECK(!discovered.ordinaryTransportKnown()&&!discovered.ordinary19Transport());
+    SessionEvidence offline;
+    transaction(offline,0xd0,{0xd0,0x90,0,9,1});
+    transaction(offline,0xd1,{0xd1,'K','B','H','B','G','0','0','9',0x90,0,9,1});
+    CHECK(Mems217::ordinary19(offline)&&!offline.ordinaryTransportKnown());
+    offline.setOrdinary19Transport(false);
+    CHECK(!Mems217::ordinary19(offline)&&offline.ordinaryTransportKnown());
+    offline.setOrdinary19Transport(true);
+    CHECK(Mems217::ordinary19(offline));
     CHECK(argc==2);
     std::ifstream file(argv[1]);CHECK(file.good());
     s.reset();std::string line;int command=-1;Bytes reply;unsigned pairs=0,unidentified=0;

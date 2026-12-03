@@ -94,7 +94,9 @@ bool Logger::openNaSegment(const Mems16Na::SessionEvidence &na,MemsEcuFamily fam
   if(ordinary){
     m_logFileStream<<"# FIRMWARE_HEX="<<firmware.toLatin1().toHex().toUpper()<<"\n";
     // Additive metadata, not a change to the historical CSV columns.
-    if(Mems217::ordinary19(na)||family==MemsEcuFamily::Mems19)m_logFileStream<<"# FAMILY=MEMS19\n";
+    if(family==MemsEcuFamily::Mems19)m_logFileStream<<"# FAMILY=MEMS19\n";
+    else if(family==MemsEcuFamily::Rosco13_16)m_logFileStream<<"# FAMILY=ROSCO\n";
+    else if(Mems217::ordinary19(na))m_logFileStream<<"# FAMILY=MEMS19\n";
   }
   m_logFileStream<<"# STARTED="<<now.toOffsetFromUtc(now.offsetFromUtc()).toString(Qt::ISODateWithMs)<<"\n"
     <<QString::fromStdString(Mems16Na::LogV2::header(ordinary))<<endl;

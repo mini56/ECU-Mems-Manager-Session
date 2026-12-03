@@ -14,7 +14,8 @@ class SessionEvidence {
 public:
     // The verified live transport is independent of D0/D1 identity and is
     // used only for passive ordinary-frame interpretation, never commands.
-    void setOrdinary19Transport(bool value) { ordinary19Transport_=value; }
+    void setOrdinary19Transport(bool value) { ordinaryTransportKnown_=true;ordinary19Transport_=value; }
+    bool ordinaryTransportKnown() const { return ordinaryTransportKnown_; }
     bool ordinary19Transport() const { return ordinary19Transport_; }
     // Match the same proven 1.9 identities used for the ordinary-frame decoder.
     bool equivalentOrdinary19() const {
@@ -69,9 +70,9 @@ public:
     }
 
     void reset() {
-        ordinary19Transport_=false;
+        ordinaryTransportKnown_=ordinary19Transport_=false;
         clearCoolantHistory();
-        previousD1Firmware_.clear();
+        lastVerifiedFirmware_.clear();
         identity_.fill(0); haveIdentity_=false; profile_=nullptr; firmware_.clear(); extended7d_.clear(); extended80_.clear();
         have80_=false; havePair_=false; extended7d_.clear(); extended80_.clear(); rawPairReceivedAt_=0; command_=-1; reply_.clear(); overflow_=false; d1RepeatOffset_=0;
     }
@@ -83,8 +84,9 @@ public:
         reply_.clear(); overflow_=false; d1RepeatOffset_=0;
         if(command_!=0x7D) have80_=false;
         if(command_==0xD0 || command_==0xD1) {
-            previousD1Firmware_=command_==0xD1?firmware_:std::string();
-            if(command_==0xD0||previousD1Firmware_.empty())clearCoolantHistory();
+            // An optional D1 query is not a new ECU session. Neither an
+            // anonymous first reading nor a failed D1 may erase its history.
+            if(command_==0xD0){clearCoolantHistory();lastVerifiedFirmware_.clear();}
             havePair_=false; firmware_.clear(); extended7d_.clear(); extended80_.clear(); rawPairReceivedAt_=0;
         }
         if(command_==0xD0) { haveIdentity_=false; profile_=nullptr; }
@@ -134,11 +136,12 @@ public:
                 // Only an exact documented identity selects specialised interpretation.
                 const std::uint32_t id=(std::uint32_t(identity_[0])<<16)|
                     (std::uint32_t(identity_[1])<<8)|identity_[2];
+                // Clear only when a different identity is actually established.
+                if(!lastVerifiedFirmware_.empty()&&name!=lastVerifiedFirmware_)clearCoolantHistory();
+                lastVerifiedFirmware_=name;
                 firmware_=name;
                 profile_=selectReadingProfile(true,name.c_str(),true,id).documented;
             }
-            if(firmware_.empty()||firmware_!=previousD1Firmware_)clearCoolantHistory();
-            previousD1Firmware_.clear();
         } else if(c==0x80) {
             have80_=echo && reply_.size()>=2 && reply_.size()<=256 && reply_[1]==reply_.size()-1;
             havePair_=false;
@@ -161,7 +164,7 @@ public:
     }
     // Invalidate the last sample without losing the verified firmware identity.
     void discardPair() {
-        if(command_==0xD1){clearCoolantHistory();previousD1Firmware_.clear();}
+        // A cancelled optional identification read is not proof of a new ECU.
         have80_=false; havePair_=false; extended7d_.clear(); extended80_.clear(); rawPairReceivedAt_=0; command_=-1; reply_.clear(); overflow_=false; d1RepeatOffset_=0;
     }
     // Direct observation of the very same validated transport transaction,
@@ -195,8 +198,10 @@ public:
     bool incompleteReceipt() const {return hasReceivedFrame()&&(!rawPairValid()||partialPair());}
     const std::array<std::uint8_t,4>& identity() const { return identity_; }
     bool hasIdentity() const { return haveIdentity_; }
-    const Profile* identifiedProfile() const { return profile_; }
-    ReadingProfile readingProfile() const { return {ordinary19Transport_?nullptr:profile_}; }
+    // All consumers must see the same applicable interpretation. A
+    // catalogue match cannot override a negotiated MEMS 1.9 transport.
+    const Profile* identifiedProfile() const { return ordinary19Transport_?nullptr:profile_; }
+    ReadingProfile readingProfile() const { return {identifiedProfile()}; }
     const std::string& firmwareName() const {return firmware_;}
     void setExtended7d(const std::vector<std::uint8_t>& b) {extended7d_=b;}
     void setExtended80(const std::vector<std::uint8_t>& b) {extended80_=b;}
@@ -212,7 +217,7 @@ public:
     // A documented complete set of fields may have additional trailing bytes.
     // Short valid pairs remain ready, with individual field availability.
     bool qualifiedPair() const {
-        return ready() && profile_ && frame80().size>=28 && frame7d().size>=32;
+        return ready() && identifiedProfile() && frame80().size>=28 && frame7d().size>=32;
     }
     // Access to actually received frames is independent of identity and
     // of the availability of the specialised decoder.
@@ -261,9 +266,9 @@ private:
     }
     std::array<std::uint8_t,4> identity_{};
     bool haveIdentity_=false;
-    bool ordinary19Transport_=false;
+    bool ordinaryTransportKnown_=false,ordinary19Transport_=false;
     const Profile* profile_=nullptr;
-    std::string firmware_,previousD1Firmware_;
+    std::string firmware_,lastVerifiedFirmware_;
     std::vector<std::uint8_t> extended7d_,extended80_;
     bool have80_=false,havePair_=false;
     int command_=-1;

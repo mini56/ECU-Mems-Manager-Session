@@ -20,7 +20,9 @@ inline bool injectionProfile(const Mems16Na::SessionEvidence &s) {
 // catalogue as an authorization list. The live handshake establishes 1.9;
 // documentary matches remain useful for older offline captures.
 inline bool ordinary19(const Mems16Na::SessionEvidence &s){
-    return s.ordinary19Transport()||equivalent19(s);
+    // A real transport observation wins in both directions. The ROM
+    // equivalence is only an offline fallback when no transport was recorded.
+    return s.ordinaryTransportKnown()?s.ordinary19Transport():equivalent19(s);
 }
 inline bool injectionConversionProfile(const Mems16Na::SessionEvidence &s){
     return ordinary19(s)||injectionProfile(s)||s.fieldCompatible010();
