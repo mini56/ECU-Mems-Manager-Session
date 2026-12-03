@@ -872,7 +872,7 @@ QString IaMemsService::structuredAnswer(const QString &question) const
         if(IaResponseLogic::structuredFieldMentioned(question,QString::fromLatin1(field.key),fieldLabel(field)))named=true;
     for(auto it=m_structuredValues.cbegin();it!=m_structuredValues.cend();++it)
         if(IaMemsNa::structuredExtraField(it.key(),it.value(),MemsStructuredSample::receivedAt(m_structuredValues,it.key()))&&
-           IaResponseLogic::structuredFieldMentioned(question,it.key(),QString()))named=true;
+           IaResponseLogic::structuredFieldMentioned(question,it.key(),IaMemsNa::commonReceivedFieldLabel(it.key(),nullptr)))named=true;
     if(!named&&!history&&!general&&!dtcRequest&&intent==IaResponseLogic::Intent::None)return QString();
     const bool targeted=named&&!history&&intent==IaResponseLogic::Intent::None;
     auto append=[&](const Field &field){
@@ -900,13 +900,16 @@ QString IaMemsService::structuredAnswer(const QString &question) const
     {
         for(auto it=m_structuredValues.cbegin();it!=m_structuredValues.cend();++it){
             if(!IaMemsNa::structuredExtraField(it.key(),it.value(),MemsStructuredSample::receivedAt(m_structuredValues,it.key())))continue;
-            if(!IaResponseLogic::structuredFieldMentioned(question,it.key(),QString())&&
+            QString unit;
+            const QString label=IaMemsNa::commonReceivedFieldLabel(it.key(),&unit);
+            if(!IaResponseLogic::structuredFieldMentioned(question,it.key(),label)&&
                (targeted||!IaResponseLogic::structuredFieldSelected(intent,it.key(),history)))continue;
             bool listed=false;for(const auto &field:fields)if(it.key()==QString::fromLatin1(field.key)){listed=true;break;}
             if(listed)continue;
             const qint64 ms=MemsStructuredSample::receivedAt(m_structuredValues,it.key());
             const QString fieldStamp=ms>0?QDateTime::fromMSecsSinceEpoch(ms).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss")):I18n::text(29048);
-            QString line=it.key()+QStringLiteral(" : ")+it.value().toString()+QStringLiteral(" — ")+
+            QString line=label+QStringLiteral(" : ")+it.value().toString()+
+                (unit.isEmpty()?QString():QStringLiteral(" ")+unit)+QStringLiteral(" — ")+
                 IaResponseLogic::availabilityPrefix(m_connected&&!m_injectionActive&&MemsStructuredSample::fresh(ms,now),fieldStamp);
             if(history)line+=IaMemsNa::structuredHistorySuffix(m_structuredHistory,it.key(),-1);
             lines<<line;
@@ -922,7 +925,7 @@ QString IaMemsService::structuredAnswer(const QString &question) const
             if(suffix.isEmpty())continue;
             const qint64 ms=m_structuredLastNumericReceipt.value(key).toLongLong();
             if(ms<=0)continue;
-            QString label=key;
+            QString label=IaMemsNa::commonReceivedFieldLabel(key,nullptr);
             for(const auto &field:fields)if(key==QString::fromLatin1(field.key)){label=fieldLabel(field);break;}
             lines<<label+QStringLiteral(" — ")+IaResponseLogic::availabilityPrefix(false,
                 QDateTime::fromMSecsSinceEpoch(ms).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss")))+suffix;

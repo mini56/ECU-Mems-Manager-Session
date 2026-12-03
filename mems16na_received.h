@@ -80,6 +80,43 @@ inline Measurements receivedMeasurements(const SessionEvidence &s,const mems_dat
     if(Mems220::profile19(s)||s.identifiedProfile())m.ignitionOff=Mems220::decode(s,d).ignition80;
     return m;
 }
+// Common legacy measurements already decoded by the complete data pages.
+// A short receipt uses exactly the fields it contains, never a padded tail.
+// Keep raw-only/invalid values separate from established physical units.
+struct OrdinaryCommonMeasurements {
+    Value airFuelRatio=missing(),lambdaDuty=missing(),canisterDuty=missing(),
+        lambdaFrequency=missing(),idleDeviation=missing(),crankSignal=missing(),
+        idleContact=missing(),ignitionOn=missing();
+};
+inline OrdinaryCommonMeasurements ordinaryCommonMeasurements(const SessionEvidence &s,const mems_data *d=nullptr) {
+    if(s.incompleteReceipt())d=nullptr;
+    const auto a=s.frame80(),b=s.frame7d();
+    auto raw=[&](Frame frame,unsigned off,bool wide,unsigned fallback)->Value{
+        if(Mems217::present(frame,off)&&(!wide||Mems217::present(frame,off+1)))
+            return unverified(wide?word(frame,off):frame.bytes[off]);
+        return d?unverified(fallback):missing();
+    };
+    OrdinaryCommonMeasurements m;
+    m.airFuelRatio=raw(b,4,false,d?d->air_fuel_ratio:0);
+    m.lambdaFrequency=raw(b,7,false,d?d->lambda_sensor_frequency:0);
+    m.lambdaDuty=raw(b,8,false,d?d->lambda_sensor_dutycycle:0);
+    m.canisterDuty=raw(b,13,false,d?d->carbon_canister_dutycycle:0);
+    m.idleDeviation=raw(a,19,true,d?d->idle_error:0);
+    m.crankSignal=raw(a,25,false,d?d->uk3:0);
+    m.idleContact=raw(a,10,false,d?d->idle_switch:0);
+    m.ignitionOn=raw(b,1,false,d?d->ignition_switch:0);
+    auto has=[](const Value &v){return v.availability!=Availability::Missing;};
+    if(has(m.airFuelRatio))m.airFuelRatio=available(m.airFuelRatio.raw,m.airFuelRatio.raw/10.0);
+    if(has(m.lambdaDuty)&&m.lambdaDuty.raw<=100)m.lambdaDuty=available(m.lambdaDuty.raw,m.lambdaDuty.raw);
+    if(has(m.canisterDuty)&&m.canisterDuty.raw<=100)m.canisterDuty=available(m.canisterDuty.raw,m.canisterDuty.raw);
+    if(has(m.idleDeviation))m.idleDeviation=available(m.idleDeviation.raw,m.idleDeviation.raw);
+    if(has(m.crankSignal))m.crankSignal=available(m.crankSignal.raw,m.crankSignal.raw!=0);
+    if(has(m.idleContact)&&Mems217::ordinaryIdleSwitchKnown(s,m.idleContact.raw))
+        m.idleContact=available(m.idleContact.raw,m.idleContact.raw==0);
+    if(Mems220::profile19(s)||s.identifiedProfile())m.ignitionOn=Mems220::decode(s,d).ignition7d;
+    else if(has(m.ignitionOn)&&m.ignitionOn.raw<=1)m.ignitionOn=available(m.ignitionOn.raw,m.ignitionOn.raw!=0);
+    return m;
+}
 inline DtcResult receivedDtc(const SessionEvidence &s,Group g,const mems_data *d) {
     const auto result=s.dtc(g);
     if(result.availability!=Availability::Missing||!d||s.incompleteReceipt())return result;

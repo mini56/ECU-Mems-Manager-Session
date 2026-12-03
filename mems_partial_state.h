@@ -52,6 +52,20 @@ inline FaultGroup faultGroup(const Mems16Na::SessionEvidence &s,unsigned group){
     }
     return out;
 }
+// Existing common DTC lamps correspond to these documented circuit bits.
+// Other bits must keep their actual meaning, not inherit a default label.
+// A complete group byte is sufficient for its own independently known bit.
+inline Lamp commonFaultLamp(const Mems16Na::SessionEvidence &s,unsigned group,unsigned bit){
+    if(group>1||!bit||(bit&(bit-1u))||bit>128u)return Lamp::Unknown;
+    const auto g=static_cast<Mems16Na::Group>(group);
+    if(!(Mems16Na::ordinaryFaultMask(g)&bit))return Lamp::Unknown;
+    const auto *profile=s.readingProfile().documented;
+    if(profile&&!(Mems16Na::definition(profile,g).faultMask&bit))return Lamp::Unknown;
+    const auto d=s.dtc(g);
+    if(d.availability==Mems16Na::Availability::Missing||d.availability==Mems16Na::Availability::NotUsed)
+        return Lamp::Unknown;
+    return (d.faultBits&bit)?Lamp::On:Lamp::Off;
+}
 inline Lamp systemLamp(const Mems16Na::SessionEvidence &s){
     for(unsigned g=0;g<6;++g)if(faultGroup(s,g).confirmed)return Lamp::On;
     return Lamp::Unknown;

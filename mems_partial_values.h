@@ -86,6 +86,35 @@ inline QVariantMap values(const Mems16Na::SessionEvidence &s){
     physical("idle_error_rpm",measured.idleError);
     const char *refs[]={"tps_ref1","tps_ref2","tps_ref3","tps_ref4"};
     for(unsigned i=0;i<4;++i)physical(refs[i],measured.throttleReference[i]);
+    // Preserve supplementary decoded fields in the existing receipt JSON,
+    // without adding a column or changing the fixed measurement layout.
+    QVariantMap supplementary;
+    auto retain=[&](const char *key,const Mems16Na::Value &v){
+        if(v.availability==Mems16Na::Availability::Missing)return;
+        QVariantMap item{{QStringLiteral("raw"),v.raw},
+            {QStringLiteral("availability"),int(v.availability)},
+            {QStringLiteral("received_at"),now}};
+        if(v.availability==Mems16Na::Availability::Available)item.insert(QStringLiteral("value"),v.calculated);
+        supplementary.insert(QString::fromLatin1(key),item);
+    };
+    const auto common=Mems16Na::ordinaryCommonMeasurements(s);
+    retain("air_fuel_ratio",common.airFuelRatio);
+    retain("lambda_frequency",common.lambdaFrequency);
+    retain("lambda_duty_percent",common.lambdaDuty);
+    retain("canister_duty_percent",common.canisterDuty);
+    retain("idle_deviation_rpm",common.idleDeviation);
+    retain("crank_signal",common.crankSignal);
+    retain("idle_contact",common.idleContact);
+    retain("ignition_on",common.ignitionOn);
+    retain("idle_hot_steps",measured.idleHot);
+    retain("learn_voltage_v",measured.learnVoltage);
+    retain("throttle_voltage_v",measured.throttleVoltage);
+    retain("idle_base_steps",measured.idleBase);
+    retain("learn_count",measured.learnCount);
+    retain("ac_active",measured.ac);
+    retain("pn_active",measured.pn);
+    retain("ignition_off",measured.ignitionOff);
+    if(!supplementary.isEmpty())out.insert(QStringLiteral("_ordinary_received_fields"),supplementary);
     auto packet=[&](const char *key,const std::vector<std::uint8_t> &v){
         if(v.empty()||v[0]!=v.size())return;
         const QString k=QString::fromLatin1(key);

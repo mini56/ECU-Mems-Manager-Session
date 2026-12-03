@@ -30,6 +30,16 @@ inline ExpertObservation additionalObservation(const Mems16Na::SessionEvidence &
         if(value.availability==Availability::Available)
             v.insert(name,value.calculated);
     };
+    // Full and short receipts share these already established conversions.
+    const auto common=ordinaryCommonMeasurements(na,data);
+    insert("air_fuel_ratio",common.airFuelRatio);
+    insert("lambda_frequency",common.lambdaFrequency);
+    insert("lambda_duty_percent",common.lambdaDuty);
+    insert("canister_duty_percent",common.canisterDuty);
+    insert("idle_deviation_rpm",common.idleDeviation);
+    insert("crank_signal",common.crankSignal);
+    insert("idle_contact",common.idleContact);
+    insert("ignition_on",common.ignitionOn);
     const auto b=Mems217::frame7d(na);
     const int shortRaw=Mems217::present(b,12)?int(b.bytes[12]):data?int(data->short_term_fuel_trim):-1;
     const auto shortTrim=Mems219::correctionReading(na,true,shortRaw);
@@ -144,6 +154,23 @@ inline QString measurementDetails(const Mems16Na::SessionEvidence &na,const mems
     out<<I18n::text(29054);
     return out.join(QLatin1Char('\n'));
 }
+// Use the exact labels and units already present on the ordinary data
+// pages. Raw counts have no physical unit.
+inline QString commonReceivedFieldLabel(const QString &key,QString *unit) {
+    const bool raw=key.endsWith(QStringLiteral("_raw"));
+    const QString base=raw?key.chopped(4):key;
+    const struct {const char *key;int label;const char *unit;} fields[]={
+        {"air_fuel_ratio",6629,"AFR"},{"lambda_frequency",6632,""},
+        {"lambda_duty_percent",6633,"%"},{"canister_duty_percent",6638,"%"},
+        {"idle_deviation_rpm",6619,"RPM"},{"crank_signal",5198,""},
+        {"idle_contact",6611,""},{"ignition_on",6626,""}};
+    for(const auto &field:fields)if(base==QString::fromLatin1(field.key)){
+        if(!raw&&unit)*unit=QString::fromUtf8(field.unit);
+        const QString label=I18n::text(field.label);
+        return raw?I18n::text(29063).arg(label):label;
+    }
+    return key;
+}
 // Use the existing analysis catalogue for the supplementary IA history.
 // The catalogue describes field labels and units, not eligible firmwares.
 // Preserve the original eight lines and their order; include every other
@@ -218,8 +245,13 @@ inline QStringList supplementaryHistory(const QList<ExpertObservation> &history,
             if(!count)lo=hi=n;else {lo=qMin(lo,n);hi=qMax(hi,n);}
             last=n;++count;
         }
-        if(count)lines<<key+QStringLiteral(" : min %1 / max %2 / %3")
-            .arg(QString::number(lo,'g',15),QString::number(hi,'g',15),QString::number(last,'g',15));
+        if(count){
+            QString unit;
+            const QString label=commonReceivedFieldLabel(key,&unit);
+            lines<<label+QStringLiteral(" : min %1 / max %2 / %3")
+                .arg(QString::number(lo,'g',15),QString::number(hi,'g',15),QString::number(last,'g',15))+
+                (unit.isEmpty()?QString():QStringLiteral(" ")+unit);
+        }
     }
     return lines;
 }
@@ -253,7 +285,7 @@ inline QString receivedFieldLabel(const QString &key,QString *unit)
         const QString label=I18n::text(field.label);
         return raw?I18n::text(29063).arg(label):label;
     }
-    return key;
+    return commonReceivedFieldLabel(key,unit);
 }
 inline QStringList receivedFieldLines(const ExpertObservation &sample,const QString &question=QString(),
                                      const QStringList &excluded=QStringList())

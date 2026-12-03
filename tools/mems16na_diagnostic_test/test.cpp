@@ -282,6 +282,49 @@ int main(int argc,char **argv) {
     CHECK(!missingBase.contains(QStringLiteral("injection_time_us")));
     CHECK(!missingExtra.contains(QStringLiteral("injection_time_us")));
     CHECK(!missingExtra.contains(QStringLiteral("injection_time_us_raw")));
+    // Unidentified ECUs: every common measurement remains decodable
+    // independently of the other frame and of the firmware catalogue.
+    for(bool kline:{false,true}){
+        SessionEvidence generic;
+        generic.setOrdinary19Transport(kline);
+        std::vector<std::uint8_t> a(26,0),b(14,0);
+        a[0]=26;a[9]=128;a[10]=0;a[13]=1;a[14]=0x20;
+        a[19]=0;a[20]=37;a[25]=16;
+        b[0]=14;b[1]=1;b[4]=147;b[7]=19;b[8]=42;b[13]=0;
+        CHECK(generic.observeRawPair(a.data(),a.size(),b.data(),b.size(),12348));
+        const auto m=ordinaryCommonMeasurements(generic);
+        CHECK(m.airFuelRatio.availability==Availability::Available&&qAbs(m.airFuelRatio.calculated-14.7)<1e-9);
+        CHECK(m.lambdaDuty.calculated==42&&m.canisterDuty.availability==Availability::Available&&m.canisterDuty.calculated==0);
+        CHECK(m.lambdaFrequency.availability==Availability::Unverified&&m.lambdaFrequency.raw==19);
+        CHECK(m.idleDeviation.calculated==37&&m.crankSignal.calculated==1&&m.idleContact.calculated==1);
+        CHECK(MemsPartial::commonFaultLamp(generic,0,1)==MemsPartial::Lamp::On);
+        CHECK(MemsPartial::commonFaultLamp(generic,0,2)==MemsPartial::Lamp::Off);
+        CHECK(MemsPartial::commonFaultLamp(generic,1,0x20)==MemsPartial::Lamp::On);
+        CHECK(MemsPartial::commonFaultLamp(generic,1,4)==MemsPartial::Lamp::Unknown);
+        const auto receipt=MemsPartial::values(generic);
+        const auto supplemental=receipt.value("_ordinary_received_fields").toMap();
+        CHECK(supplemental.value("air_fuel_ratio").toMap().value("value").toDouble()==m.airFuelRatio.calculated);
+        CHECK(supplemental.value("lambda_duty_percent").toMap().value("received_at").toLongLong()==12348);
+        CHECK(supplemental.value("throttle_voltage_v").toMap().value("value").toDouble()==2.56);
+        CHECK(!supplemental.value("lambda_frequency").toMap().contains("value"));
+        const auto expert=IaMemsNa::partialObservationValues(receipt,generic);
+        CHECK(expert.value("idle_deviation_rpm").toInt()==37&&expert.value("canister_duty_percent").toInt()==0);
+        CHECK(!expert.contains("lambda_frequency")&&expert.value("lambda_frequency_raw").toInt()==19);
+        QString unit;
+        CHECK(IaMemsNa::receivedFieldLabel(QStringLiteral("air_fuel_ratio"),&unit)==I18n::text(6629)&&unit==QStringLiteral("AFR"));
+        unit.clear();
+        CHECK(IaMemsNa::receivedFieldLabel(QStringLiteral("lambda_duty_percent"),&unit)==I18n::text(6633)&&unit==QStringLiteral("%"));
+        unit.clear();
+        CHECK(IaMemsNa::receivedFieldLabel(QStringLiteral("lambda_frequency_raw"),&unit)==I18n::text(29063).arg(I18n::text(6632))&&unit.isEmpty());
+        b[8]=255;b.resize(9);b[0]=9;
+        a.resize(13);a[0]=13;
+        CHECK(generic.observeRawPair(a.data(),a.size(),b.data(),b.size(),12349));
+        const auto shortened=ordinaryCommonMeasurements(generic,&d);
+        CHECK(shortened.airFuelRatio.availability==Availability::Available);
+        CHECK(shortened.lambdaDuty.availability==Availability::Unverified&&shortened.lambdaDuty.raw==255);
+        CHECK(shortened.canisterDuty.availability==Availability::Missing&&shortened.idleDeviation.availability==Availability::Missing);
+        CHECK(MemsPartial::commonFaultLamp(generic,0,1)==MemsPartial::Lamp::Unknown);
+    }
     auto commonData=d;commonData.dtc0=3;commonData.dtc1=0xA6;
     ExpertObservation commonObs;commonObs.timestampMs=1003;
     IaMemsNa::appendOrdinaryReceivedEvidence(commonObs,SessionEvidence{},commonData);

@@ -1343,11 +1343,13 @@ static void applyOrdinaryCalculatedRows(QGridLayout *first,QGridLayout *second,
         g==2?MemsExtendedDtc::diagnosticDtc2Text(&s,d.raw):MemsExtendedDtc::text(&s,g,d.raw);
     field(first,dtcNames[g-2],receivedResult(QString::number(d.raw),value));
   }
-  if(!reading){
+  if(!reading||s.incompleteReceipt()){
     numericField(second,"m_80_10",m.hotPosition,steps(m.hotPosition));
     numericField(second,"m_80_11",m.learnVoltage,Mems220::voltage(m));
-    numericField(second,"m_80_0B",m.dn,Mems220::pnState(s,m.dn));
-    numericField(second,"m_80_0C",m.ac,Mems220::acState(s,m.ac));
+    if(!reading){
+      numericField(second,"m_80_0B",m.dn,Mems220::pnState(s,m.dn));
+      numericField(second,"m_80_0C",m.ac,Mems220::acState(s,m.ac));
+    }
 
     numericField(first,"m_7D_13",m.idleCorrection,numeric(m.idleCorrection,0,QStringLiteral(" RPM")));
     numericField(first,"m_7D_15",m.idleError,Mems220::idleError(m));
@@ -1418,6 +1420,34 @@ static void applyOrdinaryCalculatedRows(QGridLayout *first,QGridLayout *second,
   numericField(first,"m_7D_0A",decoded.closedLoop,state(decoded.closedLoop,7025,7026));
   numericField(first,"m_7D_0F",decoded.idleBase,steps(decoded.idleBase));
   numericField(first,"m_7D_02",decoded.throttleAngle,numeric(decoded.throttleAngle,1,QStringLiteral(" °")));
+  // Fill the existing calculated cells for each independently received
+  // measurement. The shorter packet does not change the decoder's units.
+  if(s.incompleteReceipt()){
+    const auto common=ordinaryCommonMeasurements(s);
+    numericField(second,"m_80_04",decoded.ambient,numeric(decoded.ambient,0,QStringLiteral(" °C")));
+    numericField(second,"m_80_06",decoded.fuel,numeric(decoded.fuel,0,QStringLiteral(" °C")));
+    numericField(second,"m_80_09",decoded.throttleVoltage,numeric(decoded.throttleVoltage,2,QStringLiteral(" V")));
+    numericField(second,"m_80_0A",common.idleContact,state(common.idleContact,7037,7036));
+    numericField(second,"m_80_13",common.idleDeviation,numeric(common.idleDeviation,0,QStringLiteral(" RPM")));
+    numericField(second,"m_80_19",common.crankSignal,state(common.crankSignal,7046,7047));
+    numericField(first,"m_7D_01",common.ignitionOn,state(common.ignitionOn,7019,7020));
+    numericField(first,"m_7D_04",common.airFuelRatio,numeric(common.airFuelRatio,1,QStringLiteral(" AFR")));
+    numericField(first,"m_7D_08",common.lambdaDuty,numeric(common.lambdaDuty,0,QStringLiteral(" %")));
+    numericField(first,"m_7D_09",decoded.lambdaFault,state(decoded.lambdaFault,7023,7024));
+    numericField(first,"m_7D_0D",common.canisterDuty,numeric(common.canisterDuty,0,QStringLiteral(" %")));
+    // Use the same qualified value as the full sample, without suppressing
+    // NA data when the legacy structure cannot be populated.
+    if(reading){
+      numericField(second,"m_80_0F",decoded.idleAmplitude,numeric(decoded.idleAmplitude,0,QStringLiteral(" RPM")));
+      numericField(second,"m_80_0C",decoded.ac,state(decoded.ac,29036,29037));
+      if(decoded.pn.availability==Availability::Available)
+        field(second,"m_80_0B",decoded.pn.calculated?QStringLiteral("P/N"):I18n::text(29035));
+    }
+    // Historical legacy calculation: both actual input fields are necessary.
+    // The independently decoded 1.9/NA signed error always takes priority.
+    if(!Mems217::ordinary19(s)&&!reading&&Mems217::present(a,16)&&Mems217::present(b,21))
+      field(first,"m_7D_15",QString::number(LegacyHotIdle::corrected(int(word(b,20)),a.bytes[16]))+QStringLiteral(" RPM"));
+  }
   const auto constant=[&](QGridLayout *grid,Frame f,unsigned command,unsigned offset,const char *id,unsigned fallback){
     const bool present=Mems217::present(f,offset);
     if((present||(data&&!s.partialPair()))&&(present?f.bytes[offset]:fallback)==255&&
@@ -1738,6 +1768,13 @@ void MainWindow::onDataReady()
     for(auto *led:findChildren<QLedIndicator*>())
       if(led->objectName().startsWith(QStringLiteral("m_faultLed")))
         setPartialLamp(led,Lamp::Unknown);
+    // Do not conceal a positively decoded common fault simply because a
+    // different field or the rest of the legacy structure is absent.
+    setPartialLamp(m_ui->m_faultLedCTS,MemsPartial::commonFaultLamp(naEvidence,0,0x01));
+    setPartialLamp(m_ui->m_faultLedATS,MemsPartial::commonFaultLamp(naEvidence,0,0x02));
+    setPartialLamp(m_ui->m_faultLedFuelPump,MemsPartial::commonFaultLamp(naEvidence,1,0x02));
+    setPartialLamp(m_ui->m_faultLedMap,MemsPartial::commonFaultLamp(naEvidence,1,0x20));
+    setPartialLamp(m_ui->m_faultLedTps,MemsPartial::commonFaultLamp(naEvidence,1,0x80));
     setPartialLamp(m_ui->m_engine_error,MemsPartial::systemLamp(naEvidence));
     if(!naEvidence.identifiedProfile()&&MemsExtendedDtc::short13(naEvidence.firmwareName().c_str())&&MemsPartial::present(b,5)){
         const auto dtc=MemsPartial::faultGroup(naEvidence,2);
@@ -1789,6 +1826,14 @@ void MainWindow::onDataReady()
     for(QObject *g:{static_cast<QObject*>(m_ui->e_idle_error),static_cast<QObject*>(m_ui->m_short_term_correction),
         static_cast<QObject*>(m_ui->e_short_term_fuel_trim)})
       g->setProperty("session220Unavailable",true);
+    // Restore the existing idle-deviation gauge calculation when its
+    // three actual input fields are present; do not change its range.
+    const auto commonIdle=Mems16Na::ordinaryCommonMeasurements(naEvidence);
+    if(commonIdle.idleDeviation.availability==Mems16Na::Availability::Available&&
+       MemsPartial::present(a,10)&&MemsPartial::present(a,25)){
+      m_ui->e_idle_error->setProperty("session220Unavailable",false);
+      m_ui->e_idle_error->setValue(a[10]!=0||a[25]!=16?0:qMin(int(commonIdle.idleDeviation.calculated),200));
+    }
     const auto partialLambda=Mems219::correctionReading(naEvidence,true);
     const bool partialLambdaAvailable=Mems219::correctionDisplayable(partialLambda);
     for(QObject *g:{static_cast<QObject*>(m_ui->m_short_term_correction),static_cast<QObject*>(m_ui->e_short_term_fuel_trim)}){
