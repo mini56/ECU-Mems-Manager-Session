@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <wchar.h>
+#include <limits.h>
 
 static const GUID ports_class={0x4d36e978,0xe325,0x11ce,{0xbf,0xc1,0x08,0x00,0x2b,0xe1,0x03,0x18}};
 typedef struct adapter_list {
@@ -140,6 +141,8 @@ static void utf8(const wchar_t *w,char *dst,size_t capacity)
     dst[0]=0;
     if(!w)return;
     n=wcslen(w);
+    if(n>=capacity)n=capacity-1u;
+    if(n>INT_MAX)n=INT_MAX;
     while(n){
         /* Do not split a surrogate pair when truncating. */
         if(w[n-1]>=0xD800 && w[n-1]<=0xDBFF){--n;continue;}
@@ -235,12 +238,67 @@ static bool make_adapter(const char *port,bool detected,mems_manager_serial_adap
     snprintf(a->device_path,sizeof(a->device_path),"\\\\.\\%s",a->port);
     a->detected_by_system=(uint8_t)detected;classify(a);return true;
 }
-static bool property(HDEVINFO set,SP_DEVINFO_DATA *dev,DWORD which,wchar_t *buf,DWORD chars,DWORD *type)
+/* Read optional metadata at its actual size. The extra terminating
+ * wchar_t is private storage, not evidence of an OS-supplied terminator.
+ * Consumers validate the returned span before parsing. */
+static wchar_t* property(HDEVINFO set,SP_DEVINFO_DATA *dev,DWORD which,DWORD expected,size_t* count)
 {
-    memset(buf,0,chars*sizeof(*buf));
-    if(!SetupDiGetDeviceRegistryPropertyW(set,dev,which,type,(PBYTE)buf,(chars-2)*sizeof(*buf),NULL))
-        return false;
+    DWORD bytes=0,type=0;
+    wchar_t* buf=NULL;
+    *count=0;
+    if(SetupDiGetDeviceRegistryPropertyW(set,dev,which,&type,NULL,0,&bytes)||
+       GetLastError()!=ERROR_INSUFFICIENT_BUFFER)return NULL;
+    for(;;){
+        if(!bytes||bytes%sizeof(wchar_t)||(uint64_t)bytes>SIZE_MAX-sizeof(wchar_t))break;
+        wchar_t* next=(wchar_t*)realloc(buf,(size_t)bytes+sizeof(wchar_t));
+        if(!next)break;
+        buf=next;
+        DWORD actual=0;
+        if(SetupDiGetDeviceRegistryPropertyW(set,dev,which,&type,(PBYTE)buf,bytes,&actual)){
+            if(type!=expected||actual>bytes||actual%sizeof(wchar_t))break;
+            *count=actual/sizeof(wchar_t);buf[*count]=0;
+            return buf;
+        }
+        if(GetLastError()!=ERROR_INSUFFICIENT_BUFFER||actual<=bytes)break;
+        bytes=actual;
+    }
+    free(buf);return NULL;
+}
+static bool text_span(const wchar_t* buf,size_t count)
+{
+    if(!buf||!count)return false;
+    const wchar_t* end=wmemchr(buf,0,count);
+    if(!end)return false;
+    for(size_t i=(size_t)(end-buf);i<count;++i)if(buf[i])return false;
     return true;
+}
+static void absorb_hardware_ids(mems_manager_serial_adapter* a,const wchar_t* buf,size_t count)
+{
+    if(!buf)return;
+    for(size_t i=0;i<count;){
+        const wchar_t* end=wmemchr(buf+i,0,count-i);
+        if(!end||end==buf+i)break;
+        absorb_ids(a,buf+i);
+        i=(size_t)(end-buf)+1;
+    }
+}
+static void text_property(HDEVINFO set,SP_DEVINFO_DATA* dev,DWORD which,char* out,size_t capacity)
+{
+    size_t count=0;
+    wchar_t* buf=property(set,dev,which,REG_SZ,&count);
+    if(text_span(buf,count))utf8(buf,out,capacity);
+    free(buf);
+}
+static void absorb_device_id(mems_manager_serial_adapter* a,DEVINST node)
+{
+    ULONG chars=0;
+    if(CM_Get_Device_ID_Size(&chars,node,0)!=CR_SUCCESS||
+       chars==ULONG_MAX||(uint64_t)chars+1u>SIZE_MAX/sizeof(wchar_t))return;
+    wchar_t* buf=(wchar_t*)malloc(((size_t)chars+1u)*sizeof(*buf));
+    if(!buf)return;
+    if(CM_Get_Device_IDW(node,buf,chars+1u,0)==CR_SUCCESS&&
+       wmemchr(buf,0,(size_t)chars+1u))absorb_ids(a,buf);
+    free(buf);
 }
 static bool enumerate_setup(adapter_list *l,bool *success)
 {
@@ -251,8 +309,6 @@ static bool enumerate_setup(adapter_list *l,bool *success)
     for(i=0;;++i){
         SP_DEVINFO_DATA dev;
         HKEY key;
-        DWORD type=0;
-        wchar_t buf[2048];
         char port[16];
         mems_manager_serial_adapter a;
         memset(&dev,0,sizeof(dev));dev.cbSize=sizeof(dev);
@@ -266,22 +322,17 @@ static bool enumerate_setup(adapter_list *l,bool *success)
         RegCloseKey(key);
         if(!valid_port)continue;
         if(!make_adapter(port,true,&a))continue;
-        if(property(set,&dev,SPDRP_FRIENDLYNAME,buf,2048,&type)&&type==REG_SZ)
-            utf8(buf,a.description,sizeof(a.description));
-        if(!a.description[0]&&property(set,&dev,SPDRP_DEVICEDESC,buf,2048,&type)&&type==REG_SZ)
-            utf8(buf,a.description,sizeof(a.description));
-        if(property(set,&dev,SPDRP_MFG,buf,2048,&type)&&type==REG_SZ)
-            utf8(buf,a.manufacturer,sizeof(a.manufacturer));
-        if(property(set,&dev,SPDRP_HARDWAREID,buf,2048,&type)&&type==REG_MULTI_SZ){
-            const wchar_t *p=buf;
-            while(*p){absorb_ids(&a,p);p+=wcslen(p)+1;}
-        }
+        text_property(set,&dev,SPDRP_FRIENDLYNAME,a.description,sizeof(a.description));
+        if(!a.description[0])text_property(set,&dev,SPDRP_DEVICEDESC,a.description,sizeof(a.description));
+        text_property(set,&dev,SPDRP_MFG,a.manufacturer,sizeof(a.manufacturer));
+        size_t id_count=0;
+        wchar_t* ids=property(set,&dev,SPDRP_HARDWAREID,REG_MULTI_SZ,&id_count);
+        absorb_hardware_ids(&a,ids,id_count);
+        free(ids);
         /* FTDI bus children may expose VID/PID only in the device ancestry. */
         DEVINST node=dev.DevInst;
         for(unsigned depth=0;depth<6&&!a.has_product_id;++depth){
-            if(CM_Get_Device_IDW(node,buf,2048,0)==CR_SUCCESS){
-                buf[2047]=0;absorb_ids(&a,buf);
-            }
+            absorb_device_id(&a,node);
             /* Stop after the device and immediate bus parents; don't assign a hub ID. */
             if(depth>=1 || (!a.has_vendor_id && !labelled(a.manufacturer,a.description,"FTDI") &&
                 !labelled(a.manufacturer,a.description,"FT232")) ||

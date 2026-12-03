@@ -119,6 +119,34 @@ int main(void)
         classify(&a);
         CHECK(!a.has_vendor_id&&!a.has_product_id&&!a.prefers_kline_first);
     }
+    {
+        /* A complete useful ID after >2048 WCHARs must not be hidden
+         * by the previous temporary metadata capacity. */
+        wchar_t ids[4096];
+        for(size_t i=0;i<3000u;++i)ids[i]=L'X';
+        ids[3000]=0;
+        const wchar_t usb[]=L"USB\\VID_1A86&PID_7523";
+        const size_t count=3001u+sizeof(usb)/sizeof(usb[0]);
+        memcpy(ids+3001,usb,sizeof(usb));
+        CHECK(make_adapter("COM7",true,&a));
+        absorb_hardware_ids(&a,ids,count);
+        classify(&a);
+        CHECK(a.has_vendor_id&&a.has_product_id&&a.vendor_id==0x1A86u&&a.product_id==0x7523u&&a.prefers_kline_first);
+        CHECK(make_adapter("COM7",true,&a));
+        absorb_hardware_ids(&a,ids,count-1u);
+        CHECK(!a.has_vendor_id&&!a.has_product_id);
+        ids[3000]=0;ids[3001]=0;
+        CHECK(make_adapter("COM7",true,&a));
+        absorb_hardware_ids(&a,ids,count);
+        CHECK(!a.has_vendor_id&&!a.has_product_id);
+        const wchar_t malformed[]={L'A',0,L'B',0};
+        CHECK(!text_span(malformed,4)&&text_span(malformed,2)&&!text_span(malformed,1));
+        wchar_t description[4096];
+        for(size_t i=0;i<4095u;++i)description[i]=L'A';
+        description[4095]=0;
+        utf8(description,a.description,sizeof(a.description));
+        CHECK(strlen(a.description)==sizeof(a.description)-1u&&a.description[0]=='A');
+    }
     CHECK(make_adapter("COM12",true,&a));CHECK(make_adapter("COM2",true,&b));
     absorb_ids(&a,L"FTDIBUS\\VID_0403+PID_6001+ABC");
     CHECK(a.has_vendor_id&&a.has_product_id&&a.vendor_id==0x0403&&a.product_id==0x6001);

@@ -7,7 +7,10 @@ extern "C" {
 #endif
 /* ABI v1: fixed-size strings, UTF-8, no Qt types or borrowed pointers.
  * USB chipset identification is NOT proof of physical cable or ECU type.
- * Enumeration is read-only and never opens a COM port. */
+ * Enumeration is read-only and never opens a COM port.
+ * Optional OS metadata is read at its actual size. Text is projected into
+ * the fixed ABI strings, without splitting a UTF-8 character; complete
+ * hardware identifiers are examined independently of text capacity. */
 typedef enum mems_manager_adapter_family {
     MEMS_MANAGER_ADAPTER_SERIAL=0, MEMS_MANAGER_ADAPTER_FTDI=1,
     MEMS_MANAGER_ADAPTER_PROLIFIC=2, MEMS_MANAGER_ADAPTER_WCH=3,
