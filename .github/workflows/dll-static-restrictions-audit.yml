@@ -1,4 +1,4 @@
-name: DLL - recensement sans présélection de toutes les conditions
+name: DLL - audit des conditions de blocage et de leurs effets
 on:
   push:
     branches: [dll-manager]
@@ -20,7 +20,7 @@ jobs:
           python-version: '3.11'
       - name: Installer le parseur C sans compiler la DLL
         run: python -m pip install --disable-pip-version-check 'tree-sitter>=0.25,<0.26' 'tree-sitter-c>=0.23,<0.25'
-      - name: Examiner les 252 exports sans exclure aucune condition
+      - name: Extraire chaque condition et son effet concret, par export
         shell: bash
         run: |
           python - <<'PY'
@@ -151,12 +151,79 @@ jobs:
                   else:value=txt(raw,n)
                   items.append(f"{loc(p,n)} [{n.type}] {value}")
               return items
+          def compact(raw,n):
+              if n is None:return ""
+              return re.sub(r"\s+"," ",txt(raw,n)).strip()
+          def branch_effects(raw,n):
+              # All executable statements in a branch, including writes, calls, returns,
+              # and skipped iterations; never score or suppress a protection.
+              return " ".join(compact(raw,x) for x in n.named_children) if n.type=="compound_statement" else compact(raw,n)
+          def control_records(p,node,kind):
+              raw=sources[p]; result=[]
+              def emit(n,condition,effect,category):
+                  result.append((rel(p),n.start_point.row+1,n.end_point.row+1,category,condition,effect))
+              for n in walk(node):
+                  t=n.type
+                  if t=="if_statement":
+                      a=n.child_by_field_name("consequence"); b=n.child_by_field_name("alternative")
+                      condition=compact(raw,n.child_by_field_name("condition"))
+                      if a:emit(n,condition,branch_effects(raw,a),"SI vrai")
+                      if b:emit(b,"NON "+condition,branch_effects(raw,b),"SI faux")
+                  elif t=="switch_statement":
+                      emit(n,compact(raw,n.child_by_field_name("condition")),"Voir chaque case et default","Sélection")
+                  elif t=="case_statement":
+                      v=n.child_by_field_name("value")
+                      effect=" ".join(compact(raw,x) for x in n.named_children if x!=v)
+                      emit(n,compact(raw,v) if v else "default",effect,"Cas")
+                  elif t in ("for_statement","while_statement","do_statement"):
+                      a=n.child_by_field_name("body")
+                      condition=compact(raw,n.child_by_field_name("condition"))
+                      init=compact(raw,n.child_by_field_name("initializer"))
+                      step=compact(raw,n.child_by_field_name("update"))
+                      emit(n,"; ".join(x for x in (init,condition,step) if x),branch_effects(raw,a) if a else compact(raw,n),"Boucle / borne / arrêt")
+                  elif t=="conditional_expression":
+                      emit(n,compact(raw,n.child_by_field_name("condition")),
+                          "vrai: "+compact(raw,n.child_by_field_name("consequence"))+" ; faux: "+compact(raw,n.child_by_field_name("alternative")),"Choix conditionnel")
+                  elif t=="binary_expression":
+                      op=n.child_by_field_name("operator")
+                      if op and txt(raw,op) in ("&&","||"):
+                          left=n.child_by_field_name("left");right=n.child_by_field_name("right")
+                          emit(n,compact(raw,left),"évalue "+compact(raw,right)+" seulement si le membre gauche est "+("vrai" if txt(raw,op)=="&&" else "faux"),"Court-circuit")
+                  elif t in ("return_statement","goto_statement","break_statement","continue_statement"):
+                      # Attach all enclosing controls, including fall-through cases and loops.
+                      parents=[]; a=n.parent; child=n
+                      while a and a!=node:
+                          if a.type=="if_statement":
+                              cond=compact(raw,a.child_by_field_name("condition"))
+                              alt=a.child_by_field_name("alternative")
+                              parents.append(("NON " if alt and alt.start_byte<=n.start_byte<alt.end_byte else "")+cond)
+                          elif a.type=="case_statement":
+                              parents.append("case "+(compact(raw,a.child_by_field_name("value")) or "default"))
+                          elif a.type in ("for_statement","while_statement","do_statement"):
+                              parents.append("boucle "+compact(raw,a.child_by_field_name("condition")))
+                          a=a.parent
+                      emit(n," ET ".join(reversed(parents)) or "Chemin courant (inclut les gardes précédentes)",compact(raw,n),"Sortie / saut")
+                  elif t in ("array_declarator","init_declarator"):
+                      emit(n,"Déclaration / valeur initiale",compact(raw,n),"Capacité / table / constante")
+                  elif t in ("assignment_expression","call_expression"):
+                      emit(n,"Chemin courant",compact(raw,n),"Affectation / appel")
+                  elif t.startswith("preproc_"):
+                      emit(n,compact(raw,n).splitlines()[0],compact(raw,n),"Compilation / macro")
+                  elif t=="ERROR" or n.is_missing:
+                      emit(n,"Analyse syntaxique non résolue",compact(raw,n),"À contrôler")
+              # Keep macro bodies, even when grammar cannot expand them.
+              if kind in ("macro","wrapper"):
+                  emit(node,"Expansion macro",compact(raw,node),"Macro")
+              return list(dict.fromkeys(result))
+          def format_record(r):
+              f,a,b,k,condition,effect=r
+              return f"{f}:{a}-{b} | {k} | {condition} => {effect}"
           def key(item):p,n,k=item;return (p,n.start_byte,n.end_byte,k)
-          rows=[]; unmapped=[]; all_reached=set(); all_conditions=set()
+          rows=[]; unmapped=[]; all_reached=set(); all_conditions=set(); branch_rows=[]; all_controls=set()
           for ordinal,name in exports:
               direct=defs.get(name,[])
               if not direct:unmapped.append(name)
-              todo=list(direct);seen=set();directkeys={key(x) for x in direct};direct_items=[];inherited=[];full=[];dependencies=[];external=set();ambiguous=set();macro_sites=[]
+              todo=list(direct);seen=set();directkeys={key(x) for x in direct};direct_items=[];inherited=[];full=[];dependencies=[];external=set();ambiguous=set();macro_sites=[]; direct_controls=[]; inherited_controls=[]
               while todo:
                   p,node,kind=todo.pop()
                   k=key((p,node,kind))
@@ -170,6 +237,9 @@ jobs:
                   if kind in ("macro","wrapper"): ids |= set(re.findall(r"\b[A-Za-z_]\w*\b",code))
                   if kind=="wrapper":ids.add("ROSCO_LEGACY_WRAPPER")
                   cs=calls_of(raw,node)
+                  controls=control_records(p,node,kind)
+                  all_controls.update(controls)
+                  (direct_controls if k in directkeys else inherited_controls).extend(controls)
                   conditions=statements(p,node)
                   if kind in ("macro","wrapper"):conditions.append(label+" "+code)
                   # Include exact source lines for every statement and expression,
@@ -192,10 +262,19 @@ jobs:
                   # Preserve referenced included data tables and preprocessor alternatives.
                   for q in sorted(edges[p]):
                       if q in data_only:macro_sites.append(rel(q))
+              direct_controls=list(dict.fromkeys(direct_controls))
+              inherited_controls=list(dict.fromkeys(inherited_controls))
+              branch_rows.append([ordinal,name,"\n".join(link(p,n) for p,n,k in direct),
+                  "\n".join(map(format_record,direct_controls)),
+                  "\n".join(map(format_record,inherited_controls)),
+                  "\n".join(sorted(external)),"\n".join(sorted(ambiguous))])
               rows.append([ordinal,name,"\n".join(link(p,n) for p,n,k in direct),
                   "\n".join(direct_items),"\n".join(inherited),"\n".join(dependencies),
                   "\n".join(sorted(external)),"\n".join(sorted(ambiguous)),"\n".join(sorted(set(macro_sites))),"\n\n".join(full)])
-          headers=["Ordinal","Fonction","Preuves GitHub","Toutes conditions / expressions / sorties directes","Toutes conditions / expressions / sorties héritées","Définitions et dépendances","Appels externes ou dynamiques à résoudre","Alternatives de résolution","Tables incluses","Corps sources directs et hérités"]
+          # Primary table: actual predicates and concrete consequences, not counts.
+          # The raw snapshots below retain everything, even unparsed code.
+          headers=["Ordinal","Fonction","Preuves GitHub","Conditions et effets directs","Conditions et effets hérités","Appels externes ou dynamiques","Alternatives de résolution"]
+          rows=branch_rows
           with (out/"audit-ordinal.csv").open("w",encoding="utf-8-sig",newline="") as fp:
               w=csv.writer(fp,delimiter=";");w.writerow(headers);w.writerows(rows)
           # One table, same rows as CSV, expandable long cells, no selection of which controls count as bridging.
@@ -214,12 +293,17 @@ jobs:
               fp.write("\n=== CMakeLists.txt ===\n"+cm+"\n=== DEF ===\n"+(root/"mems_manager_x64.def").read_text())
           with (out/"erreurs-analyse.csv").open("w",encoding="utf-8-sig",newline="") as fp:
               w=csv.writer(fp,delimiter=";");w.writerow(["fichier","debut","fin","extrait"]);w.writerows(errors)
-          summary={"commit":sha,"exports":len(exports),"rows":len(rows),"production_units":len(units),"source_files":len(sources),"unmapped_exports":unmapped,"missing_includes":sorted(missing),"syntax_error_nodes":len(errors),"unique_reached_definitions":len(all_reached),"unique_condition_expression_records":len(all_conditions),"no_policy_filter":True,"semantic_proof_complete":False}
+          summary={"commit":sha,"exports":len(exports),"rows":len(rows),"production_units":len(units),"source_files":len(sources),"unmapped_exports":unmapped,"missing_includes":sorted(missing),"syntax_error_nodes":len(errors),"unique_reached_definitions":len(all_reached),"unique_condition_expression_records":len(all_conditions),"unique_controls_and_effects":len(all_controls),"no_policy_filter":True,"semantic_proof_complete":False}
           (out/"summary.json").write_text(json.dumps(summary,indent=2,ensure_ascii=False),encoding="utf-8")
           print(json.dumps(summary,indent=2,ensure_ascii=False))
           assert len(rows)==len(exports) and all(len(row)==len(headers) for row in rows)
           print("RESULTS_BEGIN")
-          for row in rows:print(f"{row[0]} | {row[1]} | direct={len(row[3].splitlines())} | inherited={len(row[4].splitlines())}")
+          for row in rows:
+              print(f"ORDINAL {row[0]} | {row[1]}")
+              # Print actual conditions/effects of direct code in the log.
+              # Full direct and inherited records remain in the single table.
+              for item in row[3].splitlines():
+                  if " | " in item: print(item)
           print("RESULTS_END")
           if unmapped or missing:raise SystemExit("Coverage incomplete: see artifact")
           
@@ -227,6 +311,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: dll-audit-sans-preselection
+          name: dll-audit-conditions-effets
           path: audit-dll/
           if-no-files-found: error
