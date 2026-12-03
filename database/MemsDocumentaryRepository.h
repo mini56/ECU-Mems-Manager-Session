@@ -26,6 +26,7 @@ public:
     bool open();
     bool isOpen() const;
     QString lastError() const;
+    // Positive maximum is the caller's requested limit; -1 selects all matches.
     QVariantList search(const QString &question, int maximum = 12,
                         bool allowOcrDiscovery = true,
                         const QString &language = QString()) const;

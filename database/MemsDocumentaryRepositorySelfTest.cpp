@@ -366,6 +366,12 @@ int main(int argc, char **argv)
                 "direct physical page 93 is returned unapproved"))
             return 1;
         const QVariantList overview=repository.search(QString(),300);
+        if (!check(repository.search(QString(),-1).size()==overview.size(),
+                   "unlimited browsing retains every matching documentary row"))
+            return 1;
+        if (!check(repository.search(QString(),150).size()==150,
+                   "explicit maximum above 100 is respected"))
+            return 1;
         if (!check(overview.size()==238,
                    "browse all 238 candidates/curated entries without truncation"))
             return 1;

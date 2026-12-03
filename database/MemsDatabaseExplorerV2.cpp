@@ -1125,7 +1125,7 @@ private:
         }
         if(useFts) sql+=QStringLiteral(" ORDER BY bm25(search_fts),d.category,d.title");
         else sql+=QStringLiteral(" ORDER BY category,title");
-        sql+=QStringLiteral(" LIMIT %1").arg(qBound(1,limit,300));
+        sql+=QStringLiteral(" LIMIT %1").arg(limit<0?-1:qMax(1,limit));
 
         QSqlQuery query(m_index);
         if(!query.prepare(sql)) return rows;
@@ -1150,11 +1150,9 @@ private:
 
     QVariantList fetchRows(const QString &raw,const QString &category,const QString &generation) const
     {
-        // The documentary view must be able to browse all currently detected
-        // procedures (238 candidates), not silently truncate to the first 30.
-        const int limit=category==QStringLiteral("documentation")?300:
-                        (category.isEmpty()?140:220);
-        return executeQuery(raw,category,generation,limit);
+        // A search or selected category must return all matching rows.
+        // Suggestions remain separately bounded; no change to visible columns.
+        return executeQuery(raw,category,generation,-1);
     }
 
     QVector<QVariantMap> cleanAndSort(const QVariantList &fetched,const QString &requestedCategory) const

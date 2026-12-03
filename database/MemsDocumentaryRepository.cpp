@@ -571,7 +571,7 @@ QVariantList MemsDocumentaryRepository::search(
     const QString &question,int maximum,bool allowOcrDiscovery,
     const QString &language) const
 {
-    maximum=qBound(1,maximum,100);
+    maximum=maximum<0?-1:qMax(1,maximum);
     QVariantList combined=searchLocal(question,maximum,allowOcrDiscovery,language);
     for(const auto *reader:m_additionalReaders)
         combined.append(reader->searchLocal(question,maximum,allowOcrDiscovery,language));
@@ -597,7 +597,7 @@ QVariantList MemsDocumentaryRepository::search(
                        nativeRelevance(b.toMap(),subject,operation);
             });
     }
-    return unique.mid(0,maximum);
+    return maximum<0?unique:unique.mid(0,maximum);
 }
 
 bool MemsDocumentaryRepository::isOpen() const
@@ -621,7 +621,7 @@ QVariantList MemsDocumentaryRepository::searchLocal(const QString &question,
         const QString requested = language.left(2).toLower();
         if (!requested.isEmpty() && requested != MemsDocumentaryPackCatalog::selectedLanguage())
             return result; // Pas de substitution silencieuse entre langues.
-        maximum = qBound(1,maximum,100);
+        maximum=maximum<0?-1:qMax(1,maximum);
         QString statement;
         const QRegularExpression pageRx(
             QStringLiteral("\\bpages?\\s+(\\d{1,3})\\b"),
@@ -671,7 +671,7 @@ QVariantList MemsDocumentaryRepository::searchLocal(const QString &question,
 #endif
             // Examiner assez de résultats avant de classer par opération
             // demandée ; ne jamais classer sur seulement les 12 premiers BM25.
-            query.addBindValue(qMax(800,maximum));
+            query.addBindValue(maximum<0?-1:qMax(800,maximum));
         } else {
             if(!question.trimmed().isEmpty())
                 return result; // Une question vague ne doit pas retourner un annuaire arbitraire.
@@ -753,7 +753,7 @@ QVariantList MemsDocumentaryRepository::searchLocal(const QString &question,
                 result=relevant;
             }
         }
-        return result.mid(0,maximum);
+        return maximum<0?result:result.mid(0,maximum);
     }
     const bool browse = question.trimmed().isEmpty();
     // Until the French corpus is complete, all documentary display is kept
@@ -784,7 +784,7 @@ QVariantList MemsDocumentaryRepository::searchLocal(const QString &question,
     }
     const QString input = normalized(question);
     QStringList terms = meaningfulTerms(question);
-    maximum = qBound(1, maximum, 300);
+    maximum=maximum<0?-1:qMax(1,maximum);
     const QRegularExpression refRx(QStringLiteral("\\b\\d{2}\\.\\d{2}\\.\\d{2}\\b"));
     const QRegularExpressionMatch repair = refRx.match(question);
     const QString repairNo = repair.hasMatch() ? repair.captured(0) : QString();
@@ -947,7 +947,7 @@ QVariantList MemsDocumentaryRepository::searchLocal(const QString &question,
                          b.row.value(QStringLiteral("source_key")).toString();
               });
     for (const Candidate &entry : candidates) {
-        if (result.size() >= maximum)
+        if (maximum>=0&&result.size() >= maximum)
             break;
         result.append(entry.row);
     }
@@ -1047,12 +1047,12 @@ QVariantList MemsDocumentaryRepository::searchLocal(const QString &question,
                            right.row.value(QStringLiteral("title")).toString();
                 });
             for (const Candidate &item : found) {
-                if (result.size()>=maximum) break;
+                if (maximum>=0&&result.size()>=maximum) break;
                 result.append(item.row);
             }
         }
     }
-    if (!allowOcrDiscovery || browse || result.size() >= maximum || terms.isEmpty())
+    if (!allowOcrDiscovery || browse || (maximum>=0&&result.size() >= maximum) || terms.isEmpty())
         return result;
 
     // OCR discovery never becomes a technical fact. FTS terms are escaped,
@@ -1073,7 +1073,7 @@ QVariantList MemsDocumentaryRepository::searchLocal(const QString &question,
         "ON p.physical_page=CAST(f.physical_page AS INTEGER) "
         "WHERE source_page_fts MATCH ? ORDER BY bm25(source_page_fts) LIMIT ?"));
     pages.addBindValue(matchTokens.join(QStringLiteral(" AND ")));
-    pages.addBindValue(maximum - result.size());
+    pages.addBindValue(maximum<0?-1:maximum-result.size());
     if (pages.exec()) {
         while (pages.next()) {
             const int pageNumber = pages.value(0).toInt();
