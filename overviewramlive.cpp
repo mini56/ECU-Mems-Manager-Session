@@ -41,36 +41,32 @@ void initializeOverviewLive(MainWindow *window)
     window->setProperty("ecuExtendedIdentifier",QString());
     MEMSInterface *mems=window->memsInterface();
 
-    // Data comes from the normal 0x80 diagnostic frame, never Mode 4.
-    QObject::connect(mems,&MEMSInterface::dataReady,window,[mems,dwellSource](){
-        if(!mems||!dwellSource||!mems->isConnected())return;
-        const auto family=mems->ecuFamily();
-        if(family==MemsEcuFamily::Mems2J||family==MemsEcuFamily::Mems3){
-            const auto values=mems->mems2jValues();
-            const bool available=MemsStructuredSample::fieldFresh(values,QStringLiteral("coil1_us"),QDateTime::currentMSecsSinceEpoch());
-            dwellSource->setProperty("session220Unavailable",!available);
-            dwellSource->setProperty("sessionGaugeTitle",available?I18n::text(29153):QString());
-            dwellSource->setProperty("value",available?QVariant(values.value(QStringLiteral("coil1_us")).toDouble()/1000.0):QVariant());
-            return;
-        }
-        Mems16Na::SessionEvidence na;
-        const mems_data *data=mems->getData(&na);
-        if(na.partialPair()){
-            const auto &a=na.extended80();const bool available=a.size()>24;
-            dwellSource->setProperty("sessionGaugeTitle",QString());
-            dwellSource->setProperty("session220Unavailable",!available);
-            dwellSource->setProperty("value",available?QVariant((unsigned(a[23])*256u+a[24])*0.002):QVariant());
-            return;
-        }
-        if(!data){
-            dwellSource->setProperty("session220Unavailable",true);
-            dwellSource->setProperty("value",QVariant());
-            return;
-        }
-        dwellSource->setProperty("sessionGaugeTitle",QString());
-        dwellSource->setProperty("session220Unavailable",false);
-        dwellSource->setProperty("value",double(data->coil_time)*0.002);
-    });
+    // The immutable acquisition is the source of the existing gauge.
+    // A later poll or optional D1 must not erase the queued measurement.
+    const auto setDwell=[dwellSource](const MemsOverview::Dwell &d,bool structured){
+        dwellSource->setProperty("sessionGaugeTitle",structured&&d.available?I18n::text(29153):QString());
+        dwellSource->setProperty("session220Unavailable",!d.available);
+        dwellSource->setProperty("value",d.available?QVariant(d.milliseconds):QVariant());
+    };
+    QObject::connect(mems,&MEMSInterface::ordinaryDiagnosticReceipt,window,
+        [mems,setDwell](const OrdinaryDiagnosticReceipt &receipt){
+            if(!mems->isConnected()||mems->ecuFamily()!=receipt.family)return;
+            setDwell(MemsOverview::ordinaryDwell(receipt.evidence,&receipt.data),false);
+        },Qt::QueuedConnection);
+    QObject::connect(mems,&MEMSInterface::partialOrdinaryDiagnosticReceipt,window,
+        [mems,setDwell](const OrdinaryDiagnosticReceipt &receipt){
+            if(!mems->isConnected()||mems->ecuFamily()!=receipt.family||!receipt.evidence.partialPair())return;
+            setDwell(MemsOverview::ordinaryDwell(receipt.evidence,nullptr),false);
+        },Qt::QueuedConnection);
+    QObject::connect(mems,&MEMSInterface::structuredDiagnosticReceipt,window,
+        [mems,setDwell](const QVariantMap &values,const QString &family){
+            if(family!=QStringLiteral("MEMS2J")&&family!=QStringLiteral("MEMS3"))return;
+            const auto receivedFamily=family==QStringLiteral("MEMS3")?MemsEcuFamily::Mems3:MemsEcuFamily::Mems2J;
+            if(!mems->isConnected()||mems->ecuFamily()!=receivedFamily)return;
+            const auto key=QStringLiteral("coil1_us");
+            const bool available=MemsStructuredSample::fieldAvailableForDisplay(values,key,QDateTime::currentMSecsSinceEpoch());
+            setDwell({available,available?values.value(key).toDouble()/1000.0:0.0},true);
+        },Qt::QueuedConnection);
 
     // The worker already reads the extended identity at session start.
     // Keep the manual protocol command available without queuing a duplicate here.
@@ -81,14 +77,15 @@ void initializeOverviewLive(MainWindow *window)
         dwellSource->setProperty("sessionGaugeTitle",QString());
     });
 
-    QObject::connect(mems,&MEMSInterface::protocolResponse,window,[window](quint8 command,const QByteArray &response){
+    QObject::connect(mems,&MEMSInterface::protocolResponse,window,[window,mems](quint8 command,const QByteArray &){
         if(command!=quint8(0xD1))return;
-        const QString identifier=EcuIdentification::extendedIdentifierFromReply(response);
-        if(identifier.isEmpty()){
-            window->setProperty("ecuExtendedIdentifier",QString());
-            return;
-        }
-        window->setProperty("ecuExtendedIdentifier",identifier);
+        // The worker has already validated D0/D1 correlation and decided
+        // whether the identity changed. A silent optional reply is not a
+        // reason to clear its previously verified firmware name.
+        Mems16Na::SessionEvidence evidence;
+        mems->getData(&evidence);
+        const auto &name=evidence.firmwareName();
+        window->setProperty("ecuExtendedIdentifier",QString::fromLatin1(name.data(),int(name.size())));
         // D1 is the firmware, not the D0 ECU identity. MainWindow owns the header.
     });
 

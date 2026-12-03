@@ -146,6 +146,21 @@ int main(int argc,char **argv)
     QStringList faults=decodeFaults(QByteArray::fromHex("5800123261011820"));
     ok&=check(faults.size()==2 && faults[0].contains("1232") &&
               faults[1].contains("0118"),"MEMS3 16-bit DTC codes and state");
+    // The Overview's passive coil gauge follows the accepted block, not
+    // an arbitrary three-second expiry during a slow polling rotation.
+    {
+        QVariantMap coil;
+        ok&=check(decodeMeasurement(0x0B,QByteArray::fromHex("610b00fa0104"),&coil),"coil receipt");
+        const auto stamp=MemsStructuredSample::receivedAt(coil,"coil1_us");
+        ok&=check(MemsStructuredSample::fieldAvailableForDisplay(coil,"coil1_us",stamp+20000)&&
+            !MemsStructuredSample::fieldFresh(coil,"coil1_us",stamp+20000),"passive coil available independently of diagnostic freshness");
+        ok&=check(!decodeMeasurement(0x0B,QByteArray::fromHex("610b00"),&coil)&&
+            !MemsStructuredSample::fieldAvailableForDisplay(coil,"coil1_us",stamp+20000)&&
+            coil.value("coil1_us").toInt()==250,"missing coil word invalidates display but preserves prior receipt");
+        ok&=check(decodeMeasurement(0x0B,QByteArray::fromHex("610b0000"),&coil)&&
+            MemsStructuredSample::fieldAvailableForDisplay(coil,"coil1_us",stamp+20000)&&
+            coil.value("coil1_us").toInt()==0,"received zero is available");
+    }
     ok&=check(Mems2JProtocol::generateKey(0x1234)==0x8247,"shared seed/key vector");
     Mems2JProtocol::noteFaultReadSuccess(&values,QByteArray::fromHex("5800"),true);
     Mems2JProtocol::noteFaultReadFailure(&values);

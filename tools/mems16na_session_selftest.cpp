@@ -2,6 +2,7 @@
 #include "mems16na_received.h"
 #include "mems80_reply.h"
 #include "mems_sample_availability.h"
+#include "overviewramlive.h"
 #include <fstream>
 #include <sstream>
 #include <iostream>
@@ -23,6 +24,34 @@ static Bytes packet(unsigned c,unsigned length){
     Bytes b(length+1,0); b[0]=static_cast<std::uint8_t>(c); b[1]=static_cast<std::uint8_t>(length);return b;
 }
 int main(int argc,char**argv){
+    // Overview consumes the historical complete value or the actual
+    // received word, without requiring the optional identity or trace.
+    {
+        SessionEvidence anonymous;
+        mems_data complete{};complete.coil_time=1250;
+        auto d=MemsOverview::ordinaryDwell(anonymous,&complete);
+        CHECK(d.available&&std::abs(d.milliseconds-2.5)<1e-9);
+        CHECK(!MemsOverview::ordinaryDwell(anonymous,nullptr).available);
+        Bytes a(25,0),b(1,1);a[0]=25;a[23]=4;a[24]=226;
+        CHECK(anonymous.observeRawPair(a.data(),a.size(),b.data(),b.size()));
+        d=MemsOverview::ordinaryDwell(anonymous,nullptr);
+        CHECK(d.available&&std::abs(d.milliseconds-2.5)<1e-9);
+        a[23]=a[24]=0;
+        CHECK(anonymous.observeRawPair(a.data(),a.size(),b.data(),b.size()));
+        d=MemsOverview::ordinaryDwell(anonymous,&complete);
+        CHECK(d.available&&d.milliseconds==0);
+        a.resize(24);a[0]=24;
+        CHECK(anonymous.observeRawPair(a.data(),a.size(),b.data(),b.size()));
+        CHECK(!MemsOverview::ordinaryDwell(anonymous,&complete).available);
+        CHECK(!MemsOverview::ordinaryDwell(anonymous,nullptr).available);
+        // A copy received before optional identification remains usable
+        // even after the mutable session is invalidated.
+        a.resize(25);a[0]=25;a[23]=4;a[24]=226;
+        CHECK(anonymous.observeRawPair(a.data(),a.size(),b.data(),b.size()));
+        const auto receipt=anonymous;anonymous.discardPair();
+        CHECK(MemsOverview::ordinaryDwell(receipt,nullptr).available);
+        CHECK(!MemsOverview::ordinaryDwell(anonymous,nullptr).available);
+    }
     // A missing firmware identifier cannot delay or deny the first
     // acquisition. Optional identification occurs only once after receipt.
     MemsOptionalIdentityRead discovery;
