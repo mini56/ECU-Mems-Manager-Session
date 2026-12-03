@@ -123,9 +123,13 @@ typedef struct mems_rosco_dtc_evidence {
  * bytes without asserting their meaning. Otherwise supply up to seven
  * rules in DTC0..5, indirect-group order. A shorter array describes its
  * prefix only; later groups retain raw historical candidates. Counts above
- * seven disable optional rules; invalid individual rules leave that group unverified.
- * Invalid/missing frame is excluded (length zero); at least one valid frame
- * is required. Inputs may overlap output. No invalid rule qualifies data. */
+ * seven disable optional rules; structurally invalid rules leave that
+ * group unverified. For a structurally valid exact layout, an invalid
+ * circuit mapping leaves only that bit unclassified; independent valid
+ * bit mappings survive, and the group stays UNVERIFIED. Invalid circuit
+ * labels cannot establish NOT_USED. Invalid/missing frame is excluded
+ * (length zero); at least one valid frame is required.
+ * Inputs may overlap output. No invalid mapping qualifies data. */
 ROSCO_API bool mems_manager_rosco_decode_qualified_dtc(const uint8_t* frame80,size_t length80,
     const uint8_t* frame7d,size_t length7d,const mems_rosco_dtc_layout* layouts,
     size_t layout_count,mems_rosco_dtc_evidence* out);

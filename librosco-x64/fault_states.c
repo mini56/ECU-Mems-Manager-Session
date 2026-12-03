@@ -267,6 +267,8 @@ bool mems_manager_rosco_decode_qualified_dtc(const uint8_t* frame80,size_t lengt
         mems_rosco_dtc_group* g=&r.groups[i];
         uint8_t frame=i<2u?0x80u:0x7Du,offset=offsets[i];
         bool qualified=p&&p->frame;
+        uint8_t usable_faults=0,usable_states=0;
+        bool incomplete_mapping=false;
         if(p){
             const uint8_t known=(uint8_t)(p->fault_mask|p->state_mask);
             bool valid=true;
@@ -278,9 +280,20 @@ bool mems_manager_rosco_decode_qualified_dtc(const uint8_t* frame80,size_t lengt
                    (p->active_low_mask&(uint8_t)~p->fault_mask)||p->not_used>1u||
                    (p->not_used&&known))valid=false;
             }
+            /* The frame/location and mask relationships are structural.
+             * A bad circuit label, however, cannot erase other qualified
+             * bits in the same byte. Keep those bits raw and mark the
+             * group unverified rather than inventing a circuit. */
             for(unsigned bit=0;bit<8u;++bit){
-                bool classified=(known&(1u<<bit))!=0;
-                if(classified?(!p->circuit[bit]||p->circuit[bit]>MEMS_DTC_TRIM):p->circuit[bit]!=0)valid=false;
+                const uint8_t mask=(uint8_t)(1u<<bit);
+                const bool classified=(known&mask)!=0;
+                if(classified?(!p->circuit[bit]||p->circuit[bit]>MEMS_DTC_TRIM):p->circuit[bit]!=0){
+                    incomplete_mapping=true;
+                    if(!qualified||p->not_used)valid=false;
+                }else if(classified){
+                    usable_faults|=(uint8_t)(p->fault_mask&mask);
+                    usable_states|=(uint8_t)(p->state_mask&mask);
+                }
             }
             qualified=qualified&&valid;
             if(qualified){frame=p->frame;offset=p->offset;}
@@ -293,12 +306,13 @@ bool mems_manager_rosco_decode_qualified_dtc(const uint8_t* frame80,size_t lengt
         if(!qualified||n!=p->exact_length)continue;
         if(p->not_used){
             g->availability=MEMS_DTC_NOT_USED;g->unknown_bits=0;
-        }else if(p->fault_mask||p->state_mask){
-            g->availability=MEMS_DTC_AVAILABLE;
-            g->fault_bits=(uint8_t)((g->raw^p->active_low_mask)&p->fault_mask);
-            g->state_bits=(uint8_t)(g->raw&p->state_mask);
-            g->unknown_bits=(uint8_t)(g->raw&~(p->fault_mask|p->state_mask));
-            memcpy(g->circuit,p->circuit,sizeof(g->circuit));
+        }else if(usable_faults||usable_states){
+            if(!incomplete_mapping)g->availability=MEMS_DTC_AVAILABLE;
+            g->fault_bits=(uint8_t)((g->raw^p->active_low_mask)&usable_faults);
+            g->state_bits=(uint8_t)(g->raw&usable_states);
+            g->unknown_bits=(uint8_t)(g->raw&~(usable_faults|usable_states));
+            for(unsigned bit=0;bit<8u;++bit)
+                if((usable_faults|usable_states)&(1u<<bit))g->circuit[bit]=p->circuit[bit];
         }
     }
     *out=r;return true;

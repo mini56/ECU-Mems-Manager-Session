@@ -172,6 +172,29 @@ int main(void)
             CHECK(mems_manager_rosco_decode_qualified_dtc(x,255,y,32,NULL,1,&e));
             CHECK(e.groups[0].availability==MEMS_DTC_UNVERIFIED);
         }
+        /* A malformed circuit label cannot suppress independent qualified
+         * bits in the same byte. Sweep every value and invalid bit. */
+        {
+            mems_rosco_dtc_layout mixed={0x80,255,254,0x03,0x04,0x02,0,
+                {MEMS_DTC_COOLANT,MEMS_DTC_INTAKE,MEMS_DTC_THROTTLE_SWITCH}};
+            for(unsigned invalid=0;invalid<3u;++invalid){
+                mems_rosco_dtc_layout candidate=mixed;
+                candidate.circuit[invalid]=MEMS_DTC_TRIM+1u;
+                const uint8_t bad=(uint8_t)(1u<<invalid);
+                const uint8_t faults=(uint8_t)(3u&~bad),states=(uint8_t)(4u&~bad);
+                for(unsigned v=0;v<256u;++v){
+                    x[254]=(uint8_t)v;
+                    CHECK(mems_manager_rosco_decode_qualified_dtc(x,255,y,32,&candidate,1,&e));
+                    CHECK(e.groups[0].availability==MEMS_DTC_UNVERIFIED&&e.groups[0].raw==v&&
+                        e.groups[0].fault_bits==((v^2u)&faults)&&e.groups[0].state_bits==(v&states)&&
+                        e.groups[0].unknown_bits==(v&~(faults|states))&&!e.groups[0].circuit[invalid]);
+                    for(unsigned bit=0;bit<3u;++bit)if(bit!=invalid)
+                        CHECK(e.groups[0].circuit[bit]==mixed.circuit[bit]);
+                    CHECK(!memcmp(e.raw80,x,255)&&!memcmp(e.raw7d,y,32));
+                }
+            }
+            x[254]=0xA5;
+        }
         rules[0].state_mask=1;
         CHECK(mems_manager_rosco_decode_qualified_dtc(x,255,NULL,0,rules,7,&e));
         rules[0].state_mask=0;rules[0].active_low_mask=2;
