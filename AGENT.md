@@ -105,3 +105,8 @@ Avant chaque réponse technique, enregistrer les résultats obtenus, la révisio
 Un run vert ne constitue pas à lui seul une validation fonctionnelle. Une fonction partielle ne compte pas comme intégralement développée. Un blocage doit être signalé avec sa cause précise, sans inventer de preuve ni présenter une recherche préparatoire comme un développement terminé.
 
 La fin du chantier doit faire l'objet d'un bilan final vérifiable, comprenant la liste des fonctions et leur état réel, les résultats des contrôles, les preuves de compatibilité, les éventuelles limites et les références Git. Aucune publication ou intégration au logiciel principal sans accord final explicite.
+
+## Façon de travailler
+- Quand je donne un ordre, exécute-le directement, et completement sans me poser de questions inutiles.
+- Si une information manque, fais l'hypothèse la plus raisonnable, dis laquelle, puis continue.
+- Ne refais pas ce que j'ai déjà validé.
