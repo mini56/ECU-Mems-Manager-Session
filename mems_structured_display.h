@@ -54,7 +54,8 @@ inline List additional2JFields(){
     {"injection_transient_percent",0,"%","63","Correction transitoire globale"},
     {"ignition_advance_deg",0,"°","63","Avance calculée à l'allumage"},
     {"ignition_base_advance_deg",0,"°","63","Avance de base à l'allumage"},
-    {"injection_transient_state",0,"","63","État de correction transitoire"}
+    {"injection_transient_state",0,"","63","État de correction transitoire"},
+    {"injection_async_count",0,"","63","Compteur d'injections asynchrones"}
   };
   return List{rows,int(sizeof(rows)/sizeof(rows[0]))};
 }

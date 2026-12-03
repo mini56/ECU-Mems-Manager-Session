@@ -17,13 +17,19 @@ int main(int argc, char **argv)
     // Documented RAM windows are additional knowledge, never a connection gate.
     const QStringList ramNames{QStringLiteral("ADJMP002"),QStringLiteral("ADJMP003"),
         QStringLiteral("KMJ7P003"),QStringLiteral("KMJ7V001"),QStringLiteral("KSJBI009"),
-        QStringLiteral("KSJBP005"),QStringLiteral("KSJBP007")};
-    const int baseAddresses[]={0x028c,0x028c,0x0328,0x032c,0x02ec,0x0298,0x0298};
+        QStringLiteral("KSJBP005"),QStringLiteral("KSJBP007"),
+        QStringLiteral("KSJ3P008"),QStringLiteral("KSJ3P010")};
+    const int baseAddresses[]={0x028c,0x028c,0x0328,0x032c,0x02ec,0x0298,0x0298,0x02a4,0x02a4};
+    const int countAddresses[]={0x041e,0x0428,0x04c6,0x04cc,0x0478,0x0424,0x0424,0x0434,0x0432};
+    const int advanceAddresses[]={0x0342,0x0342,0x03ea,0x03ee,0x03a0,0x034c,0x034c,0x035a,0x035a};
+    const int stateAddresses[]={0x0536,0x0540,0x05ff,0x0607,0x0597,0x0543,0x0543,0x0557,0x0555};
     for(int i=0;i<ramNames.size();++i){
         const auto plan=documentedRam2JReads(ramNames.at(i));
-        ok&=require(plan.size()==4,"four documented RAM windows");
-        if(plan.size()!=4)continue;
-        ok&=require(plan.at(0).fields.at(1).address==baseAddresses[i],"exact XF3 base address");
+        ok&=require(plan.size()==5,"five documented RAM windows");
+        if(plan.size()!=5)continue;
+        ok&=require(plan.at(4).address==countAddresses[i]&&plan.at(4).count==2,"exact asynchronous event counter");
+        ok&=require(plan.at(2).address==advanceAddresses[i]&&plan.at(3).address==stateAddresses[i],"exact advance and transient state addresses");
+        ok&=require(plan.at(0).fields.at(1).address==baseAddresses[i],"exact documented base address");
         ok&=require(plan.at(0).count==(i==2||i==3?32:16),"one or two documented banks");
         for(int j=0;j<plan.size();++j){
             ok&=require(ram2JReadPayload(plan.at(j)).size()==5,"short read request");
@@ -38,7 +44,15 @@ int main(int argc, char **argv)
     ok&=require(documentedRam2JReads(QStringLiteral("UNKNOWN1")).isEmpty()&&
                 documentedRam2JReads(QString()).isEmpty(),"no guessed absolute address");
     const auto miniRam=documentedRam2JReads(QStringLiteral("ADJMP002"));
-    if(miniRam.size()==4){
+    if(miniRam.size()==5){
+        QVariantMap count;
+        ok&=require(decodeRam2JRead(miniRam.at(4),QByteArray::fromHex("630028"),&count)&&
+                    count.value("injection_async_count").toDouble()==40,
+                    "asynchronous count independent of transient state");
+        ok&=require(decodeRam2JRead(miniRam.at(4),QByteArray::fromHex("638000"),&count)&&
+                    count.value("injection_async_count").toDouble()==-32768&&
+                    count.value("_received").toMap().value("injection_async_count").toUInt()==32768u,
+                    "signed counter rollover and exact raw word retained");
         ok&=require(ram2JReadPayload(miniRam.at(0))==QByteArray::fromHex("2300028010"),"ADJMP002 read-window request");
         QVariantMap fields;
         ok&=require(decodeRam2JRead(miniRam.at(0),QByteArray::fromHex("6300001388000000000000000000000bb8"),&fields)&&

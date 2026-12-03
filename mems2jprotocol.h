@@ -32,20 +32,24 @@ inline quint16 u16(const QByteArray &s, int i)
 // evidence. An absent map must never disable normal diagnostic functions.
 // XF3 volatile-storage symbols and nine disassemblies: report 38.
 struct Ram2JLayout {
-    quint16 corrected, base, asynchronous, transientPercent, advance, advanceBase, transientState;
+    quint16 corrected, base, asynchronous, transientPercent, advance, advanceBase, transientState, asyncCount;
     int banks;
 };
 inline bool documentedRam2JLayout(const QString &identity,Ram2JLayout *out)
 {
     if(!out)return false;
     const QString name=identity.trimmed().toUpper();
-    if(name==QStringLiteral("ADJMP002"))*out={0x0280,0x028c,0x0258,0x025c,0x0342,0x034a,0x0536,1};
-    else if(name==QStringLiteral("ADJMP003"))*out={0x0280,0x028c,0x0258,0x025c,0x0342,0x034a,0x0540,1};
-    else if(name==QStringLiteral("KMJ7P003"))*out={0x0310,0x0328,0x02d8,0x02dc,0x03ea,0x03f2,0x05ff,2};
-    else if(name==QStringLiteral("KMJ7V001"))*out={0x0314,0x032c,0x02dc,0x02e0,0x03ee,0x03f6,0x0607,2};
-    else if(name==QStringLiteral("KSJBI009"))*out={0x02e0,0x02ec,0x02b8,0x02bc,0x03a0,0x03a8,0x0597,1};
+    if(name==QStringLiteral("ADJMP002"))*out={0x0280,0x028c,0x0258,0x025c,0x0342,0x034a,0x0536,0x041e,1};
+    else if(name==QStringLiteral("ADJMP003"))*out={0x0280,0x028c,0x0258,0x025c,0x0342,0x034a,0x0540,0x0428,1};
+    else if(name==QStringLiteral("KMJ7P003"))*out={0x0310,0x0328,0x02d8,0x02dc,0x03ea,0x03f2,0x05ff,0x04c6,2};
+    else if(name==QStringLiteral("KMJ7V001"))*out={0x0314,0x032c,0x02dc,0x02e0,0x03ee,0x03f6,0x0607,0x04cc,2};
+    else if(name==QStringLiteral("KSJBI009"))*out={0x02e0,0x02ec,0x02b8,0x02bc,0x03a0,0x03a8,0x0597,0x0478,1};
     else if(name==QStringLiteral("KSJBP005")||name==QStringLiteral("KSJBP007"))
-        *out={0x028c,0x0298,0x0264,0x0268,0x034c,0x0354,0x0543,1};
+        *out={0x028c,0x0298,0x0264,0x0268,0x034c,0x0354,0x0543,0x0424,1};
+    // KSJ3 variants have no archived XF3: addresses established by the
+    // homologous instruction sequences in their own ROM disassemblies.
+    else if(name==QStringLiteral("KSJ3P008"))*out={0x0298,0x02a4,0x0270,0x0274,0x035a,0x0362,0x0557,0x0434,1};
+    else if(name==QStringLiteral("KSJ3P010"))*out={0x0298,0x02a4,0x0270,0x0274,0x035a,0x0362,0x0555,0x0432,1};
     else return false;
     return true;
 }
@@ -77,7 +81,9 @@ inline QList<Ram2JRead> documentedRam2JReads(const QString &identity)
             {QStringLiteral("ignition_advance_deg"),m.advance,2,0.1},
             {QStringLiteral("ignition_base_advance_deg"),m.advanceBase,2,0.1}}},
         {m.transientState,1,{
-            {QStringLiteral("injection_transient_state"),m.transientState,1,1.0}}}};
+            {QStringLiteral("injection_transient_state"),m.transientState,1,1.0}}},
+        {m.asyncCount,2,{
+            {QStringLiteral("injection_async_count"),m.asyncCount,2,1.0}}}};
 }
 // A short 23 response contains 63 followed by bytes, NOT the address.
 // Build only documented windows; the caller must maintain outstanding
