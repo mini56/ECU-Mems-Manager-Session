@@ -255,6 +255,7 @@ inline void noteFaultReadSuccess(QVariantMap *out,const QByteArray &reply,bool c
     out->insert(QStringLiteral("faults_raw"),QString::fromLatin1(reply.toHex(' ').toUpper()));
     noteReceivedAt(out,QStringLiteral("faults_raw"));
     notePacketReceipt(out);
+    out->insert(QStringLiteral("_faults_receipt_sequence"),out->value(QStringLiteral("_receipt_sequence")));
     out->insert(QStringLiteral("_faults_current"),true);
     out->insert(QStringLiteral("_faults_complete"),complete);
     out->insert(QStringLiteral("_faults_last_complete"),complete);

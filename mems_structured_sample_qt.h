@@ -99,10 +99,12 @@ inline QString latest2JBlockRefusal(const QVariantMap &values,const QString &pac
     const auto refusal=values.value(QStringLiteral("_read_refusals")).toMap().value(request).toString();
     if(refusal.isEmpty())return {};
     const auto rs=values.value(QStringLiteral("_read_refusals_sequence")).toMap().value(request).toULongLong();
-    const auto ps=values.value(QStringLiteral("_measurement_packets_sequence")).toMap().value(id).toULongLong();
+    const auto ps=id==QStringLiteral("19")?values.value(QStringLiteral("_faults_receipt_sequence")).toULongLong():
+        values.value(QStringLiteral("_measurement_packets_sequence")).toMap().value(id).toULongLong();
     if(rs)return rs>ps?refusal:QString();
     const auto rt=values.value(QStringLiteral("_read_refusals_at")).toMap().value(request).toLongLong();
-    const auto pt=values.value(QStringLiteral("_measurement_packets_at")).toMap().value(id).toLongLong();
+    const auto pt=id==QStringLiteral("19")?receivedAt(values,QStringLiteral("faults_raw")):
+        values.value(QStringLiteral("_measurement_packets_at")).toMap().value(id).toLongLong();
     return rt>pt?refusal:QString();
 }
 inline qint64 latestRefusalReceived(const QVariantMap &values){

@@ -161,6 +161,11 @@ int main(int argc, char **argv)
     noteFaultReadSuccess(&captured,capturedFaults,faultReadComplete(capturedFaults));
     ok&=require(captured.value("_faults_complete").toBool()&&captured.value("faults_raw").toString().size()==83,"real complete reply retains all bytes");
     ok&=require(!MemsStructuredSample::faultInterpretationComplete(captured),"valid layout does not imply all bits understood");
+    retainReadRefusal(&captured,QByteArray::fromHex("2119"),QByteArray::fromHex("7f2110"));
+    noteFaultReadFailure(&captured);
+    ok&=require(MemsStructuredSample::latest2JBlockRefusal(captured,QStringLiteral("61/19"))==QStringLiteral("7F2110"),"fault read refusal retained");
+    noteFaultReadSuccess(&captured,capturedFaults,true);
+    ok&=require(MemsStructuredSample::latest2JBlockRefusal(captured,QStringLiteral("61/19")).isEmpty(),"later DTC response supersedes refusal");
     QByteArray zeroFaults=capturedFaults;zeroFaults.fill(char(0));zeroFaults[0]=char(0x61);zeroFaults[1]=char(0x19);
     QVariantMap zeroState;noteFaultReadSuccess(&zeroState,zeroFaults,faultReadComplete(zeroFaults));
     ok&=require(MemsStructuredSample::faultInterpretationComplete(zeroState)&&decodeFaults(zeroFaults).isEmpty(),"complete actual zero fault response");
