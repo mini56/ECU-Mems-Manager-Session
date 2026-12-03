@@ -1,5 +1,5 @@
 name: DLL MEMS - compilation autonome x86 et x64
-run-name: DLL x86 + x64 / 252 exports / correction compilation RC5 / ${{ github.sha }}
+run-name: DLL x86 + x64 / 252 exports / correction test annulation et MSVC / ${{ github.sha }}
 on:
   push:
     branches: [dll-manager]

@@ -449,7 +449,7 @@ bool mems_manager_auto_get_trace_counts(const mems_manager_auto_session* s,
 bool mems_manager_auto_get_framed_reply(const mems_manager_auto_session* s,
     mems_manager_framed_reply* out)
 {
-    mems_manager_framed_reply reply;
+    mems_manager_framed_reply reply={0};
     if(!s||!out||s->operation_state!=0||!s->has_exchange_timing)return false;
     const bool got=s->j2?mems_manager_mems2j_get_last_reply(s->j2,&reply):
         s->m3?mems_manager_mems3_get_last_reply(s->m3,&reply):false;

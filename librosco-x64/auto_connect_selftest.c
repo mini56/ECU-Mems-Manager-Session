@@ -14,7 +14,7 @@ static struct {
     unsigned enumeration_calls,fail_enumeration_at,cancel_enumeration_at;
     bool enumeration_grows,enumeration_cancel_seen;
     unsigned enumeration_growth_stop;
-    bool kline,enumeration_error,pulse_native,pulse_observed,probe_trace;
+    bool kline,enumeration_error,pulse_native,pulse_observed,probe_trace,cancel_after_link;
 } g;
 static void reset(void){memset(&g,0,sizeof(g));g.count=1;}
 static unsigned port_no(const char *p){return strstr(p,"COM2")?2:1;}
@@ -45,6 +45,7 @@ static bool fake_link(mems_info *i,uint8_t *id){
         const uint8_t bytes[]={1,0xA5};
         mems_internal_trace_bytes(i->sd,1,1,bytes,1);
         mems_internal_trace_bytes(i->sd,2,2,bytes+1,1);
+        if(g.cancel_after_link)g.cancel_after=g.n;
     }
     if(test_d0_id)memcpy(id,test_d0_id,4);else memset(id,0x42,4);return legacy_reply;
 }
@@ -354,8 +355,14 @@ int main(void){
         CHECK(!mems_manager_auto_connect(NULL,&s,cancel,NULL,NULL,&r)&&r==MEMS_MANAGER_AUTO_NO_ECU&&!s);
         CHECK(fallback_count==sizeof(expected)&&!memcmp(fallback_bytes,expected,sizeof(expected))&&
             !memcmp(fallback_directions,directions,sizeof(directions)));
+        /* Cancellation after opening COM but before link: no wire event. */
         reset();g.probe_trace=true;g.cancel_after=1;fallback_count=0;
         CHECK(!mems_manager_auto_connect(NULL,&s,cancel,NULL,NULL,&r)&&r==MEMS_MANAGER_AUTO_CANCELLED&&!s);
+        CHECK(!fallback_count&&g.n==1&&!g.live);
+        /* Cancellation after actual link TX/RX: retain both events. */
+        reset();g.probe_trace=true;g.cancel_after_link=true;fallback_count=0;
+        CHECK(!mems_manager_auto_connect(NULL,&s,cancel,NULL,NULL,&r)&&r==MEMS_MANAGER_AUTO_CANCELLED&&!s);
+        CHECK(g.n==1&&!g.live);
         CHECK(fallback_count==2&&!memcmp(fallback_bytes,expected,2)&&!memcmp(fallback_directions,directions,2));
         reset();g.probe_trace=true;fallback_count=callback_count=0;
         CHECK(!mems_manager_auto_connect(NULL,&s,cancel,capture_failed_probe,NULL,&r)&&r==MEMS_MANAGER_AUTO_NO_ECU&&!s);
