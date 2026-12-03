@@ -877,6 +877,20 @@ QString IaMemsService::structuredAnswer(const QString &question) const
     }
     const bool dtcRequest=structuredProtocol&&t.contains(QRegularExpression(QStringLiteral("\\bdtc\\b")));
     if(dtcRequest&&!history&&!m_structuredReport.isEmpty())return heading+QStringLiteral("\n")+m_structuredReport;
+    // Resolve the new output-request fields through the same shared labels
+    // as the measurement pages, without calling a request physical feedback.
+    auto extraLabel=[&](const QString &key,QString *unit){
+        if(m_structuredFamily==QStringLiteral("MEMS 2J")&&key.startsWith(QStringLiteral("output_request_"))){
+            const auto list=MemsStructuredDisplay::additional2JFields();
+            for(int i=0;i<list.count;++i){
+                const auto &f=list.rows[i];
+                if(key!=QString::fromLatin1(f.key))continue;
+                if(unit)*unit=QString::fromUtf8(f.unit);
+                return QString::fromUtf8(f.rawLabel);
+            }
+        }
+        return IaMemsNa::commonReceivedFieldLabel(key,unit);
+    };
     // Keep targeted questions about oil, air, cam, injector and other
     // existing fields on the measurement route, not documentary fallback.
     bool named=false;
@@ -884,7 +898,7 @@ QString IaMemsService::structuredAnswer(const QString &question) const
         if(IaResponseLogic::structuredFieldMentioned(question,QString::fromLatin1(field.key),fieldLabel(field)))named=true;
     for(auto it=m_structuredValues.cbegin();it!=m_structuredValues.cend();++it)
         if(IaMemsNa::structuredExtraField(it.key(),it.value(),MemsStructuredSample::receivedAt(m_structuredValues,it.key()))&&
-           IaResponseLogic::structuredFieldMentioned(question,it.key(),IaMemsNa::commonReceivedFieldLabel(it.key(),nullptr)))named=true;
+           IaResponseLogic::structuredFieldMentioned(question,it.key(),extraLabel(it.key(),nullptr)))named=true;
     if(!named&&!history&&!general&&!dtcRequest&&intent==IaResponseLogic::Intent::None)return QString();
     const bool targeted=named&&!history&&intent==IaResponseLogic::Intent::None;
     auto append=[&](const Field &field){
@@ -913,15 +927,16 @@ QString IaMemsService::structuredAnswer(const QString &question) const
         for(auto it=m_structuredValues.cbegin();it!=m_structuredValues.cend();++it){
             if(!IaMemsNa::structuredExtraField(it.key(),it.value(),MemsStructuredSample::receivedAt(m_structuredValues,it.key())))continue;
             QString unit;
-            const QString label=IaMemsNa::commonReceivedFieldLabel(it.key(),&unit);
+            const QString label=extraLabel(it.key(),&unit);
             if(!IaResponseLogic::structuredFieldMentioned(question,it.key(),label)&&
                (targeted||!IaResponseLogic::structuredFieldSelected(intent,it.key(),history)))continue;
             bool listed=false;for(const auto &field:fields)if(it.key()==QString::fromLatin1(field.key)){listed=true;break;}
             if(listed)continue;
             const qint64 ms=MemsStructuredSample::receivedAt(m_structuredValues,it.key());
             const QString fieldStamp=ms>0?QDateTime::fromMSecsSinceEpoch(ms).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss")):I18n::text(29048);
-            QString line=label+QStringLiteral(" : ")+it.value().toString()+
-                (unit.isEmpty()?QString():QStringLiteral(" ")+unit)+QStringLiteral(" — ")+
+            const bool state=unit==QStringLiteral("0/1");
+            QString line=label+QStringLiteral(" : ")+(state?I18n::text(it.value().toBool()?29038:29039):it.value().toString())+
+                (unit.isEmpty()||state?QString():QStringLiteral(" ")+unit)+QStringLiteral(" — ")+
                 IaResponseLogic::availabilityPrefix(m_connected&&!m_injectionActive&&MemsStructuredSample::fieldFresh(m_structuredValues,it.key(),now),fieldStamp);
             if(history)line+=IaMemsNa::structuredHistorySuffix(m_structuredHistory,it.key(),-1);
             lines<<line;
@@ -937,7 +952,7 @@ QString IaMemsService::structuredAnswer(const QString &question) const
             if(suffix.isEmpty())continue;
             const qint64 ms=m_structuredLastNumericReceipt.value(key).toLongLong();
             if(ms<=0)continue;
-            QString label=IaMemsNa::commonReceivedFieldLabel(key,nullptr);
+            QString label=extraLabel(key,nullptr);
             for(const auto &field:fields)if(key==QString::fromLatin1(field.key)){label=fieldLabel(field);break;}
             lines<<label+QStringLiteral(" — ")+IaResponseLogic::availabilityPrefix(false,
                 QDateTime::fromMSecsSinceEpoch(ms).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss")))+suffix;

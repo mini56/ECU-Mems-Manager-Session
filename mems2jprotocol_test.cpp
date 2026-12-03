@@ -405,6 +405,24 @@ int main(int argc, char **argv)
         MemsStructuredSample::injectionField2J(QStringLiteral("ignition_advance_deg"))&&
         !MemsStructuredSample::injectionField2J(QStringLiteral("faults_raw")),
         "2J live injection analysis includes actual fuel and ignition fields, not DTC text");
+    QVariantMap outputs;
+    decodeMeasurement(0x15,QByteArray::fromHex("61150442"),&outputs);
+    ok&=require(outputs.value("output_status_raw").toUInt()==0x0442&&
+        outputs.value("output_request_fuel_pump").toBool()&&
+        outputs.value("output_request_oxygen_heater1").toBool()&&
+        outputs.value("output_request_cruise_disable").toBool()&&
+        outputs.contains("output_request_radiator_fan")&&!outputs.value("output_request_radiator_fan").toBool()&&
+        outputs.value("_received").toMap().value("output_request_fuel_pump").toUInt()==0x42,
+        "2J output request word preserves eleven separately decoded flags and raw bytes");
+    QVariantMap shortOutputs;
+    decodeMeasurement(0x15,QByteArray::fromHex("611501"),&shortOutputs);
+    ok&=require(shortOutputs.value("output_request_vis2").toBool()&&
+        shortOutputs.contains("output_request_engine_bay_fan")&&!shortOutputs.value("output_request_engine_bay_fan").toBool()&&
+        !shortOutputs.contains("output_request_fuel_pump")&&!shortOutputs.contains("output_status_raw"),
+        "2J short output block decodes only bits actually present");
+    beginMeasurementAttempt(&outputs,0x15);
+    ok&=require(!MemsStructuredSample::fieldAvailableForDisplay(outputs,QStringLiteral("output_request_fuel_pump"),QDateTime::currentMSecsSinceEpoch()),
+        "failed read does not qualify an old output request as a new state");
     const QStringList extendedHeaders{QStringLiteral("time"),QStringLiteral("rpm"),
         QStringLiteral("injection_calculated1_ms"),QStringLiteral("injection_calculated1_ms_received_at")};
     const auto restoredPulse=MemsStructuredSample::restoreRecordedFields(extendedHeaders,

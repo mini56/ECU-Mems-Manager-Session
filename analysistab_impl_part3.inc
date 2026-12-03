@@ -395,7 +395,7 @@ void AnalysisTab::appendStructuredDiagnosticData(const QVariantMap &values,const
             m_rawColumnNames<<QString::fromLatin1(fields[i].key);
             QString name=fields[i].description?QString::fromUtf8(fields[i].description):
                 fields[i].label?I18n::text(fields[i].label):QString::fromLatin1(fields[i].key);
-            if(*fields[i].unit)name+=QStringLiteral(" (")+QString::fromUtf8(fields[i].unit)+QLatin1Char(')');
+            if(*fields[i].unit&&QString::fromLatin1(fields[i].unit)!=QStringLiteral("0/1"))name+=QStringLiteral(" (")+QString::fromUtf8(fields[i].unit)+QLatin1Char(')');
             m_columnNames<<name;
         }
         m_columns.resize(count);m_liveClock.restart();m_naLiveIdentity=schema;m_naLiveReset=false;

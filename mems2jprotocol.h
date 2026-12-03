@@ -732,9 +732,23 @@ inline bool decodeMeasurement(quint8 id, const QByteArray &p, QVariantMap *out)
         if(p.size()>=3){set(QStringLiteral("diagnostic_status_raw"),byte(p,2),byte(p,2));decoded=true;}break;
     case 0x24:
         if(p.size()>=3){set(QStringLiteral("service24_raw"),byte(p,2),byte(p,2));decoded=true;}break;
-    case 0x15:
-        // kp_do_status is a bit word. No unverified bit labels.
-        decoded=rawWord(QStringLiteral("output_status_raw"),2);break;
+    case 0x15: {
+        // Nine ROMs: 21/15 copies kp_do_status, a big-endian word.
+        // Each of its eleven bits copies a request flag, not actual output
+        // voltage, relay feedback, or acknowledgement of an actuator test.
+        // Research 43 documents the seven XF3 and two homologous ASM paths.
+        decoded=rawWord(QStringLiteral("output_status_raw"),2);
+        static const char *keys[]={"output_request_extended_powerdown","output_request_fuel_pump","output_request_mil","output_request_ac","output_request_radiator_fan","output_request_auxiliary_fan","output_request_oxygen_heater1","output_request_vis1","output_request_vis2","output_request_engine_bay_fan","output_request_cruise_disable"};
+        for(int bit=0;bit<11;++bit){
+            const int pos=bit<8?3:2;
+            if(p.size()<=pos)continue;
+            const quint8 original=byte(p,pos);
+            const unsigned mask=1u<<(bit%8);
+            set(QString::fromLatin1(keys[bit]),(original&mask)?1:0,original);
+            decoded=true;
+        }
+        break;
+    }
     case 0x16: decoded=word("purge_requested_percent",2,0.01,0,"%","pg_req_duty_ratio");break;
     case 0x20:
         // kp_features_info is unsigned 32-bit, not a sensor or firmware ID.

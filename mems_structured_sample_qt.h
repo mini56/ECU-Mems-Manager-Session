@@ -316,6 +316,7 @@ inline QList<Received2JRow> received2JDisplayRows(const QVariantMap &values,qint
         const QString unit=QString::fromUtf8(f.unit);
         const QString interpreted=key.endsWith(QStringLiteral("_raw"))?
             QStringLiteral("0x")+QString::number(raw.value(key).toUInt(),16).toUpper():
+            unit==QStringLiteral("0/1")?(values.value(key).toBool()?QStringLiteral("Oui"):QStringLiteral("Non")):
             QString::number(values.value(key).toDouble(),'g',12)+(unit.isEmpty()?QString():QStringLiteral(" ")+unit);
         rows.append(Received2JRow{address,raw.value(key).toString(),interpreted,receivedAt(values,key),
             fieldAvailableForDisplay(values,key,now),false,QString::fromUtf8(f.rawLabel)});
