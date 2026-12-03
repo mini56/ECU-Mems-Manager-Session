@@ -17,6 +17,7 @@ public:
     bool logData(const mems_data *data,const Mems16Na::SessionEvidence &na);
     void endNaSession();
     bool logStructuredData(const QVariantMap &values,const QString &family);
+    bool logMode4Receipt(const QVariantMap &values);
     QString getLogPath();
     void setTemperatureUnits(TemperatureUnits type) { m_tempUnits = type; }
 	bool EcuIdTransmitted(QString id);

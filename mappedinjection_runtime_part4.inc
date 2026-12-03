@@ -73,6 +73,8 @@
             m_disconnectRequested.loadAcquire()!=0||m_shutdownRequested.loadAcquire()!=0||
             m_stopPolling||m_shutdownThread;
     };
+    // This historical receipt is separate from calculated/live injection.
+    // Each successfully read address is recorded even if a later read fails.
     while(entered&&!cancelled()&&mems_is_connected(&m_memsinfo))
     {
         const auto refresh=InjectionMode4Rpm::refreshAction(rpmAddress,rpmCheckClock.elapsed());
@@ -87,20 +89,45 @@
             quint16 rawWord=0;
             if(!selectMode4Block(transport,0)||!readMappedWordInBlock(transport,0,0,&rawWord))break;
             // Keep the generic read distinct from a mapped injection sample.
+            const qint64 at=QDateTime::currentMSecsSinceEpoch();
+            QVariantMap raw{{QStringLiteral("ram_0000_word"),int(rawWord)}};
+            raw.insert(QStringLiteral("_received_at"),QVariantMap{{QStringLiteral("ram_0000_word"),at}});
+            raw.insert(QStringLiteral("_firmware"),firmwareId);
+            publishTerminalEvidence(raw,QStringLiteral("MODE4"));
             emit mode4RawProbeSample(0,rawWord);
             QThread::msleep(100);
             continue;
         }
         quint8 counter=0;quint16 transientRaw=0,baseRaw=0,stateRaw=0;quint8 selected=0xFF;
         const auto ensureBlock=[&](quint8 block)->bool{if(selected==block)return true;if(!selectMode4Block(transport,block)){blockSelectionFailed=true;return false;}selected=block;return true;};
+        QVariantMap rawReceipt,receiptTimes;
+        const auto retain=[&](quint16 address,unsigned width,unsigned value){
+            const QString key=QStringLiteral("ram_%1_%2").arg(unsigned(address),4,16,QLatin1Char('0')).arg(width==1?QStringLiteral("byte"):QStringLiteral("word"));
+            rawReceipt.insert(key,value);
+            receiptTimes.insert(key,QDateTime::currentMSecsSinceEpoch());
+        };
+        const auto readWord=[&](quint16 address,quint16 *value){
+            if(!ensureBlock(quint8(address>>8))||!readMappedWordInBlock(transport,address,selected,value))return false;
+            retain(address,2,*value);return true;
+        };
+        const auto readByte=[&](quint16 address,quint8 *value){
+            if(!ensureBlock(quint8(address>>8))||!readMappedByteInBlock(transport,address,selected,value))return false;
+            retain(address,1,*value);return true;
+        };
+        const auto retainIncomplete=[&](){
+            if(rawReceipt.isEmpty())return;
+            rawReceipt.insert(QStringLiteral("_received_at"),receiptTimes);
+            rawReceipt.insert(QStringLiteral("_firmware"),firmwareId);
+            publishTerminalEvidence(rawReceipt,QStringLiteral("MODE4"));
+        };
         bool sampleOk=true;
         bool transientActive=false,stateKnown=false;
         if(!calculationKnown)
         {
             // Correlated addresses are readable without assuming a calculation or counter policy.
-            if(map.transientCounterAddress)sampleOk=ensureBlock(quint8(map.transientCounterAddress>>8))&&readMappedByteInBlock(transport,map.transientCounterAddress,selected,&counter);
+            if(map.transientCounterAddress)sampleOk=readByte(map.transientCounterAddress,&counter);
             stateRaw=counter;
-            if(sampleOk&&map.transientSourceAddress)sampleOk=ensureBlock(quint8(map.transientSourceAddress>>8))&&readMappedWordInBlock(transport,map.transientSourceAddress,selected,&transientRaw);
+            if(sampleOk&&map.transientSourceAddress)sampleOk=readWord(map.transientSourceAddress,&transientRaw);
         }
         else if(mems13ConditionalRead)
         {
@@ -108,41 +135,41 @@
             // state word at 0x0078 against 0x8000 before applying the biased
             // signed correction.  Keep every read inside this same Mode-4
             // sample cycle; no diagnostic 7D/80 value is mixed into it.
-            sampleOk=ensureBlock(quint8(map.transientCounterAddress>>8))&&readMappedWordInBlock(transport,map.transientCounterAddress,selected,&stateRaw);
+            sampleOk=readWord(map.transientCounterAddress,&stateRaw);
             stateKnown=sampleOk;
             transientActive=sampleOk&&stateRaw==0x8000u;
-            if(sampleOk&&transientActive)sampleOk=ensureBlock(quint8(map.transientSourceAddress>>8))&&readMappedWordInBlock(transport,map.transientSourceAddress,selected,&transientRaw);
+            if(sampleOk&&transientActive)sampleOk=readWord(map.transientSourceAddress,&transientRaw);
         }
         else if(mems19ScheduledRead)
         {
-            sampleOk=ensureBlock(quint8(map.transientSourceAddress>>8))&&readMappedWordInBlock(transport,map.transientSourceAddress,selected,&transientRaw);
+            sampleOk=readWord(map.transientSourceAddress,&transientRaw);
         }
         else if(!directFinalRead)
         {
-            sampleOk=ensureBlock(quint8(map.transientCounterAddress>>8))&&readMappedByteInBlock(transport,map.transientCounterAddress,selected,&counter);
+            sampleOk=readByte(map.transientCounterAddress,&counter);
             stateRaw=counter;
             stateKnown=sampleOk&&(profile.counterPolicy!=InjectionCounterPolicy::IncrementEvent||havePreviousCounter);
             transientActive=sampleOk&&injectionTransientActive(profile,counter,havePreviousCounter,previousCounter);
-            if(sampleOk&&transientActive)sampleOk=ensureBlock(quint8(map.transientSourceAddress>>8))&&readMappedWordInBlock(transport,map.transientSourceAddress,selected,&transientRaw);
+            if(sampleOk&&transientActive)sampleOk=readWord(map.transientSourceAddress,&transientRaw);
         }
-        if(sampleOk)sampleOk=ensureBlock(quint8(map.baseAddress>>8))&&readMappedWordInBlock(transport,map.baseAddress,selected,&baseRaw);
+        if(sampleOk)sampleOk=readWord(map.baseAddress,&baseRaw);
         // Read RPM in the same Mode-4 cycle, after the injection fields.
         // Never publish an injection sample using a stale RPM after a failure.
         if(sampleOk&&rpmAddress){
-            if(cancelled())break;
+            if(cancelled()){retainIncomplete();break;}
             quint16 rpmRaw=0;
-            sampleOk=ensureBlock(quint8(rpmAddress>>8))&&
-                     readMappedWordInBlock(transport,rpmAddress,selected,&rpmRaw);
+            sampleOk=readWord(rpmAddress,&rpmRaw);
             if(sampleOk){rpmKnown=true;engineRunning=rpmRaw!=0;}
         }
         if(!sampleOk){
+            retainIncomplete();
             // On the continuous path, stop immediately and confirm restoration
             // rather than retrying RAM commands in a potentially lost mode.
             if(rpmAddress||blockSelectionFailed||!transport.timingsOk||++failures>=3)break;
             QThread::msleep(20);continue;
         }
         failures=0;
-        if(cancelled())break;
+        if(cancelled()){retainIncomplete();break;}
 
         if(!calculationKnown){
             emit injectionRawSample(baseRaw,transientRaw,stateRaw,map.transientSourceAddress!=0,map.transientCounterAddress!=0,false);
@@ -206,7 +233,7 @@
             // Compensation/dead-time is not an asynchronous enrichment pulse.
             transientMs=0.0;
         }
-        else if(!calculateValidatedInjectionSample(profile,baseRaw,transientRaw,transientActive,&finalMs,&baseMs,&transientMs))break;
+        else if(!calculateValidatedInjectionSample(profile,baseRaw,transientRaw,transientActive,&finalMs,&baseMs,&transientMs)){retainIncomplete();break;}
         emit injectionLiveSample(finalMs,baseMs,transientMs,baseRaw,transientRaw,stateRaw,transientActive,transientRawReceived,stateReceived,stateKnown);
         QThread::msleep(8);
     }

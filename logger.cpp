@@ -135,6 +135,16 @@ bool Logger::openStructuredSegment(const QString &family)
     }
     return true;
 }
+bool Logger::logMode4Receipt(const QVariantMap &values)
+{
+    if(!m_recording)return true;
+    if(!m_logFile.isOpen())return false;
+    // Keep the existing CSV columns and time series unchanged. The address
+    // receipt is a separate comment, never a normal-mode measurement row.
+    m_logFileStream<<"# MODE4_RECEIVED_JSON="<<QString::fromUtf8(MemsStructuredSample::receivedEvidenceJson(values))<<"\n";
+    if(m_logFileStream.status()!=QTextStream::Ok||!m_logFile.flush()){closeLog();return false;}
+    return true;
+}
 bool Logger::logStructuredData(const QVariantMap &values,const QString &family)
 {
     if(!m_recording)return true;

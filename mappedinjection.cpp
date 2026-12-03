@@ -15,6 +15,7 @@
 #include <QByteArray>
 #include <QCoreApplication>
 #include <QElapsedTimer>
+#include <QDateTime>
 #include <QEvent>
 #include <QFrame>
 #include <QFontMetrics>
