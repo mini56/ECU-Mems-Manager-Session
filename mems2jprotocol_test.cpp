@@ -414,6 +414,28 @@ int main(int argc, char **argv)
         outputs.contains("output_request_radiator_fan")&&!outputs.value("output_request_radiator_fan").toBool()&&
         outputs.value("_received").toMap().value("output_request_fuel_pump").toUInt()==0x42,
         "2J output request word preserves eleven separately decoded flags and raw bytes");
+    // Independently exercise every flag, including the reserved high bits.
+    // No firmware identification is supplied to the common decoder.
+    const char *requestKeys[]={"output_request_extended_powerdown","output_request_fuel_pump",
+        "output_request_mil","output_request_ac","output_request_radiator_fan",
+        "output_request_auxiliary_fan","output_request_oxygen_heater1","output_request_vis1",
+        "output_request_vis2","output_request_engine_bay_fan","output_request_cruise_disable"};
+    for(int bit=0;bit<16;++bit){
+        QVariantMap sample;
+        const unsigned mask=1u<<bit;
+        QByteArray payload=QByteArray::fromHex("61150000");
+        payload[2]=char(mask>>8);payload[3]=char(mask&255);
+        ok&=require(decodeMeasurement(0x15,payload,&sample)&&sample.value("output_status_raw").toUInt()==mask,
+            "2J every output bit retained without firmware identity");
+        for(int k=0;k<11;++k)
+            ok&=require(sample.contains(QString::fromLatin1(requestKeys[k]))&&
+                sample.value(QString::fromLatin1(requestKeys[k])).toBool()==(k==bit),
+                "2J one-hot request bit or reserved bit does not affect other flags");
+        decodeMeasurement(0x15,QByteArray::fromHex("61150000"),&sample);
+        for(const char *key:requestKeys)
+            ok&=require(sample.contains(QString::fromLatin1(key))&&!sample.value(QString::fromLatin1(key)).toBool(),
+                "2J cleared request remains present as a real zero");
+    }
     QVariantMap shortOutputs;
     decodeMeasurement(0x15,QByteArray::fromHex("611501"),&shortOutputs);
     ok&=require(shortOutputs.value("output_request_vis2").toBool()&&
