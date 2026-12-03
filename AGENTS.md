@@ -4,14 +4,6 @@
 
 **La liste des firmwares examinés ne doit jamais constituer une liste d'autorisation de fonctionnement.**
 
-## BUT FONDAMENTAL DU PROGRAMME — EXIGENCE IMPÉRATIVE
-
-Le programme doit se connecter à tous les modèles de calculateurs MEMS 1.3, 1.6, 1.9, 2J et 3, y compris lorsque le firmware, sa version, son identifiant ou sa référence sont inconnus ou absents de la bibliothèque. Il doit acquérir leurs données et afficher toutes les informations que ses décodeurs savent interpréter, sans condition d'appartenance à un catalogue de firmwares.
-
-La détection du protocole, la connexion, la lecture, le décodage et l'exploitation des données doivent fonctionner indépendamment de la connaissance préalable du firmware. La bibliothèque enrichit les connaissances ; elle n'autorise jamais le fonctionnement. Le programme est aussi un outil de découverte des firmwares inconnus : conserver les réponses brutes et les informations décodables pour permettre cette découverte, sans masquer les mesures disponibles. Ne jamais inventer une interprétation, une adresse mémoire ou une donnée absente. Maintenir les protections techniques démontrées et les autres consignes permanentes.
-
-Critère obligatoire de validation : pour chacune des cinq générations, contrôler les voies de connexion, d'acquisition et d'affichage avec firmware non catalogué et sans identification de firmware disponible, ainsi qu'avec les firmwares connus. Vérifier que toutes les données effectivement décodables restent exploitées. Une réussite limitée aux firmwares étudiés ne satisfait pas le but du programme.
-
 ## BUT FONDAMENTAL DU PROGRAMME — EXIGENCE PERMANENTE
 
 **Le logiciel doit se connecter à tous les modèles de calculateurs MEMS 1.3, 1.6, 1.9, 2J et 3, y compris lorsque le firmware est inconnu, non identifié, non étudié ou absent de la bibliothèque, et afficher toutes les données que le programme sait décoder à partir des réponses réellement reçues.**
@@ -20,6 +12,8 @@ Critère obligatoire de validation : pour chacune des cinq générations, contr�
 - Toute donnée présente dont le décodeur connaît la signification doit être exploitée avec son unité et affichée dans les emplacements existants, sans condition d'appartenance à une liste de firmwares. Les données non encore interprétées doivent être conservées pour permettre leur découverte, sans inventer leur signification.
 - La bibliothèque apporte des connaissances complémentaires ; elle ne décide jamais de l'autorisation de fonctionnement. Une fonction compatible avec le protocole et les réponses reçues reste accessible sans identification préalable. Les protections d'intégrité, de compatibilité des commandes, de sécurité matérielle et de validité des adresses RAM restent obligatoires.
 - Ce principe s'applique à toutes les générations compatibles et à toutes les fonctions du programme, sans supprimer ni modifier la présentation existante. Les contrôles de non-régression doivent couvrir des identités absentes, inconnues et non cataloguées, et pas seulement les firmwares déjà étudiés.
+
+Critère obligatoire de validation : pour chacune des cinq générations, contrôler les voies de connexion, d'acquisition et d'affichage avec firmware non catalogué et sans identification de firmware disponible, ainsi qu'avec les firmwares connus. Vérifier que toutes les données effectivement décodables restent exploitées. Une réussite limitée aux firmwares étudiés ne satisfait pas le but du programme.
 
 
 Cet ordre ne se limite ni aux bridages par firmware, ni à un calculateur, ni à une famille, ni à un écran. Il impose le contrôle exhaustif de toutes les sources et de toutes les voies fonctionnelles du logiciel multicalculateurs, notamment la connexion, la détection, la réception, le décodage, les mesures, les DTC, les tests, les réglages, les actionneurs, les historiques, la journalisation, les rapports et le service IA. Supprimer chaque restriction injustifiée à sa source et dans ses dépendances, sans supprimer une fonctionnalité pour contourner le problème. Ne pas s'arrêter à un inventaire de défauts ni à une correction partielle lorsque d'autres bridages injustifiés sont établis.
