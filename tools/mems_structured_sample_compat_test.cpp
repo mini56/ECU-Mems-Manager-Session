@@ -1,7 +1,12 @@
 #include "mems_structured_sample.h"
+#include <vector>
 int main(){
     using namespace MemsStructuredSample;
-    return fresh(7000,10000)&&!fresh(6999,10000)&&
+    const auto range=replayTimeRange(std::vector<double>{0,4,-3,1});
+    const auto one=replayTimeRange(std::vector<double>{7});
+    return range.minimum==-3&&range.maximum==4&&one.minimum==7&&one.maximum==7&&
+        replayTimeDiscontinuity(4,-3)&&!replayTimeDiscontinuity(-3,1)&&
+        !replayTimeDiscontinuity(1,1)&&fresh(7000,10000)&&!fresh(6999,10000)&&
         !plotColumn("frame80_raw")&&!plotColumn("frame7d_raw")&&
         !plotColumn("rpm_received_at")&&plotColumn("rpm")&&
         newReceipt(1000,0)&&newReceipt(1001,1000)&&

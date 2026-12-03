@@ -39,9 +39,10 @@ void ChartWidget::paintEvent(QPaintEvent *event)
     p.setPen(QPen((darkTheme?QColor("#233047"):QColor("#dae2e9")),1));
     for(int i=0;i<=4;++i){int y=plot.top()+plot.height()*i/4;p.drawLine(plot.left(),y,plot.right(),y);}
     for(int i=0;i<=10;++i){int x=plot.left()+plot.width()*i/10;p.drawLine(x,plot.top(),x,plot.bottom());}
-    if(m_time.size()<2){drawEmptyMessage(p,plot,I18n::text(6468));return;}
+    if(m_time.isEmpty()){drawEmptyMessage(p,plot,I18n::text(6468));return;}
 
-    const double tMin=m_time.first(),tMax=m_time.last(),tSpan=qMax(0.001,tMax-tMin);
+    const auto range=MemsStructuredSample::replayTimeRange(m_time);
+    const double tMin=range.minimum,tMax=range.maximum,tSpan=qMax(0.001,tMax-tMin);
     int visibleCount=0;
     for(int s=0;s<m_series.size();++s){
         if(s>=m_visible.size()||!m_visible[s]||m_series[s].isEmpty())continue;
@@ -54,7 +55,7 @@ void ChartWidget::paintEvent(QPaintEvent *event)
         QPolygonF poly; const int n=qMin(m_time.size(),vals.size());
         p.setPen(QPen(m_colors[s%m_colors.size()],1.8));
         auto segment=[&](){if(poly.size()==1)p.drawPoint(poly.first());else if(poly.size()>1)p.drawPolyline(poly);poly.clear();};
-        for(int i=0;i<n;++i){if(!qIsFinite(vals[i])){segment();continue;}const double xf=(m_time[i]-tMin)/tSpan;const double yf=(vals[i]-vMin)/vSpan;poly<<QPointF(plot.left()+xf*plot.width(),plot.bottom()-yf*plot.height());}
+        for(int i=0;i<n;++i){if(i>0&&MemsStructuredSample::replayTimeDiscontinuity(m_time[i-1],m_time[i]))segment();if(!qIsFinite(vals[i])){segment();continue;}const double xf=(m_time[i]-tMin)/tSpan;const double yf=(vals[i]-vMin)/vSpan;poly<<QPointF(plot.left()+xf*plot.width(),plot.bottom()-yf*plot.height());}
         segment();
     }
     if(!visibleCount)drawEmptyMessage(p,plot,I18n::text(6441));

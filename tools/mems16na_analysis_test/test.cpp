@@ -1,4 +1,5 @@
 #include "mems16na_analysis.h"
+#include "mems_structured_sample.h"
 #include "mems_partial_values.h"
 #include <QApplication>
 #include <iostream>
@@ -22,6 +23,22 @@ int main(int argc,char **argv) {
     CHECK(s.ready());
     auto anonymous=replay(SessionEvidence(),QStringLiteral("1"),QString::fromLatin1(a.toHex()),QString::fromLatin1(b.toHex()));
     CHECK(anonymous.ready()&&!anonymous.qualifiedPair()&&anonymous.extended80().size()==28&&anonymous.extended7d().size()==32);
+    // A wall-clock correction must not make an otherwise valid receipt
+    // disappear. Preserve the actual offsets, including a negative one.
+    {
+        const auto origin=QDateTime::fromString(stamp,Qt::ISODateWithMs);
+        const auto later=origin.addMSecs(4000),earlier=origin.addMSecs(-3000);
+        const QVector<double> recorded{0.0,origin.msecsTo(later)/1000.0,
+            origin.msecsTo(earlier)/1000.0,1.0};
+        const auto bounds=MemsStructuredSample::replayTimeRange(recorded);
+        CHECK(bounds.minimum==-3.0&&bounds.maximum==4.0);
+        CHECK(MemsStructuredSample::replayTimeDiscontinuity(recorded[1],recorded[2]));
+        CHECK(!MemsStructuredSample::replayTimeDiscontinuity(recorded[2],recorded[3]));
+        const auto earlierText=earlier.toString(Qt::ISODateWithMs);
+        const auto afterClockChange=row(s,earlierText);
+        CHECK(afterClockChange.texts.first()==earlierText);
+        CHECK(afterClockChange.numbers.at(keys().indexOf(QStringLiteral("80x08_battery_voltage")))==13.8);
+    }
     auto r=row(s,stamp);auto k=keys();
     CHECK(r.numbers.size()==k.size()&&r.texts.size()==k.size());
     auto col=[&](const char *name){return k.indexOf(QString::fromLatin1(name));};

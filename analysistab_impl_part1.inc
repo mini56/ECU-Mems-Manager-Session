@@ -2,6 +2,7 @@
 #include "analysistab.h"
 #include "i18n.h"
 #include "mems16na_analysis.h"
+#include "mems_structured_sample.h"
 #include "tooltipbubblemanager.h"
 #include "styles.h"
 
@@ -517,15 +518,16 @@ static void paintAnalysisChart(SingleChartWidget *chart)
     painter.setBrush((darkTheme?QColor("#151d23"):QColor("#ffffff")));
     painter.drawRect(plotRect);
 
-    if (time.count() < 2 || values.count() < 2)
+    if (time.isEmpty() || values.isEmpty())
     {
         painter.setPen((darkTheme?QColor("#aab5bd"):QColor("#344250")));
         painter.drawText(plotRect, Qt::AlignCenter, I18n::text(6440));
         return;
     }
 
-    const double tMin = time.first();
-    const double tMax = time.last();
+    const auto range=MemsStructuredSample::replayTimeRange(time);
+    const double tMin = range.minimum;
+    const double tMax = range.maximum;
     const double tSpan = (tMax - tMin) > 0.0001 ? (tMax - tMin) : 1.0;
 
     const AxisSpec axis = axisForChart(name, values);
@@ -559,10 +561,11 @@ static void paintAnalysisChart(SingleChartWidget *chart)
     const int count = qMin(time.count(), values.count());
     for (int i = 0; i < count; ++i)
     {
-        if(!qIsFinite(values[i])) {
+        if(!qIsFinite(values[i])||(i>0&&MemsStructuredSample::replayTimeDiscontinuity(time[i-1],time[i]))) {
             if(poly.size()==1)painter.drawPoint(poly.first());
             else if(poly.size()>1)painter.drawPolyline(poly);
-            poly.clear();continue;
+            poly.clear();
+            if(!qIsFinite(values[i]))continue;
         }
         const double xFraction = (time[i] - tMin) / tSpan;
         const double yFraction = (values[i] - axis.minimum) / vSpan;

@@ -658,7 +658,8 @@ void AnalysisTab::parseCsv(const QString &path)
             if(!iso.isValid())continue;
             if(!firstStamp.isValid())firstStamp=iso;
             const double sec=firstStamp.msecsTo(iso)/1000.0;
-            if(!times.isEmpty()&&sec<times.last())continue;
+            // Keep the original instant and acquisition order even if the
+            // system clock moved backwards. Both charts handle discontinuities.
             const auto evidence=fields.size()==headers.size()?Mems16Na::Analysis::replay(identity,fields.value(2),fields.value(3),fields.value(4)):Mems16Na::Analysis::replay(identity,QString(),QString(),QString());
             // All physical values are derived once from the complete original frames.
             // Never multiply a value that was already stored in volts or mV.
@@ -684,7 +685,8 @@ void AnalysisTab::parseCsv(const QString &path)
                 if(!firstStamp.isValid())firstStamp=iso;
                 sec=firstStamp.msecsTo(iso)/1000.0;
             }else if(!t.isValid())continue;
-            if(!times.isEmpty()&&sec<times.last())continue;
+            // Keep the original instant and acquisition order even if the
+            // system clock moved backwards. Both charts handle discontinuities.
         }
         times.append(sec);
         timeTexts.append(first);

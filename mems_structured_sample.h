@@ -22,6 +22,24 @@ inline bool newFieldReceipt(std::int64_t received,std::int64_t previous,bool cha
     if(sequence>0)return sequence>previousSequence;
     return newNumericReceipt(received,previous,changedAtSameTime);
 }
+// Journal order is acquisition order, not necessarily wall-clock order.
+// Preserve all recorded instants; a backwards clock jump breaks a curve
+// segment rather than deleting the sample or inventing elapsed time.
+struct ReplayTimeRange {
+    double minimum=0,maximum=0;
+};
+template<class Times> inline ReplayTimeRange replayTimeRange(const Times &times){
+    ReplayTimeRange range;
+    bool first=true;
+    for(double t:times){
+        if(first){range.minimum=range.maximum=t;first=false;}
+        else{if(t<range.minimum)range.minimum=t;if(t>range.maximum)range.maximum=t;}
+    }
+    return range;
+}
+inline bool replayTimeDiscontinuity(double previous,double current){
+    return current<previous;
+}
 inline bool plotColumn(const std::string &key){
     const std::string suffix="_received_at";
     return key!="frame80_raw"&&key!="frame7d_raw"&&key!="faults_raw"&&
