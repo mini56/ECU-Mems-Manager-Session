@@ -685,7 +685,7 @@ bool verifyUi(MainWindow &window)
                 raw2|=raw==QStringLiteral("61 06 01 02");
                 rawBattery|=raw==QStringLiteral("12345");
                 const QString title=table->item(r,0)->text();
-                yes|=title==I18n::text(29141)&&table->item(r,1)->text()==I18n::text(29038);
+                yes|=title==I18n::text(29141)&&table->item(r,3)->text()==I18n::text(29038);
                 extraByte|=title==QStringLiteral("61/0C [4]")&&raw==QStringLiteral("0");
                 refused|=title==I18n::text(29147)&&raw==QStringLiteral("7F2110");
             }

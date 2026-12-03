@@ -156,9 +156,14 @@ int main(int argc, char **argv)
     ok&=require(capturedFaults.size()==28&&faultReadComplete(capturedFaults),"captured MKC104290 28 byte DTC layout");
     ok&=require(!faultReadComplete(capturedFaults.left(27))&&!faultReadComplete(QByteArray(28,char(0))),"short or wrong service not complete");
     ok&=require(decodeFaults(capturedFaults).size()==5,"actual positive DTC bits decoded independently");
+    ok&=require(unassignedFaultBits(capturedFaults)==QStringList({QStringLiteral("61/19 [4] = 02"),QStringLiteral("61/19 [8] = 08"),QStringLiteral("61/19 [12] = 0A")}),"actual unassigned bits preserved without inventing faults");
     QVariantMap captured;
     noteFaultReadSuccess(&captured,capturedFaults,faultReadComplete(capturedFaults));
     ok&=require(captured.value("_faults_complete").toBool()&&captured.value("faults_raw").toString().size()==83,"real complete reply retains all bytes");
+    ok&=require(!MemsStructuredSample::faultInterpretationComplete(captured),"valid layout does not imply all bits understood");
+    QByteArray zeroFaults=capturedFaults;zeroFaults.fill(char(0));zeroFaults[0]=char(0x61);zeroFaults[1]=char(0x19);
+    QVariantMap zeroState;noteFaultReadSuccess(&zeroState,zeroFaults,faultReadComplete(zeroFaults));
+    ok&=require(MemsStructuredSample::faultInterpretationComplete(zeroState)&&decodeFaults(zeroFaults).isEmpty(),"complete actual zero fault response");
     beginMeasurementAttempt(&captured,0x25);
     retainReadRefusal(&captured,QByteArray::fromHex("2125"),QByteArray::fromHex("7f2110"));
     ok&=require(MemsStructuredSample::latest2JBlockRefusal(captured,QStringLiteral("61/25"))==QStringLiteral("7F2110"),"actual 21 25 refusal preserved");

@@ -38,6 +38,10 @@ inline bool currentFaultRead(const QVariantMap &values,qint64 now){
         !values.value(key).toString().trimmed().isEmpty()&&
         fieldLastAttemptAccepted(values,key)&&received>0&&now>=received;
 }
+inline bool faultInterpretationComplete(const QVariantMap &values){
+    return values.value(QStringLiteral("_faults_complete")).toBool()&&
+           values.value(QStringLiteral("_faults_uninterpreted")).toStringList().isEmpty();
+}
 // Age indications for other measurements remain independent of their
 // passive availability; no change to safety freshness or references.
 inline bool fieldCurrentForReport(const QVariantMap &values,const QString &key,qint64 now){
@@ -124,6 +128,7 @@ inline QVariantMap clearAcknowledgementEvidence(const QVariantMap &prior,const Q
         evidence.insert(key,prior.value(key));
         evidence.insert(QStringLiteral("_received_at"),QVariantMap{{key,received}});
         evidence.insert(QStringLiteral("_faults_complete"),prior.value(QStringLiteral("_faults_last_complete"),prior.value(QStringLiteral("_faults_complete"))));
+        if(prior.contains(QStringLiteral("_faults_uninterpreted")))evidence.insert(QStringLiteral("_faults_uninterpreted"),prior.value(QStringLiteral("_faults_uninterpreted")));
     }
     return evidence;
 }

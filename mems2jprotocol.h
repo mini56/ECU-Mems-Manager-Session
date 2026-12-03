@@ -79,13 +79,9 @@ inline quint16 generateKey(quint16 seed)
 
 // 21 19 bit names are documented for Mini MPi ONLY, not proven universal
 // on VVC/other MEMS 2J. Keep this qualification in the UI.
-inline QStringList decodeFaults(const QByteArray &p)
-{
-    QStringList result;
-    if (p.size() < 2 || byte(p,0) != 0x61 || byte(p,1) != 0x19)
-        return result;
-    struct BitLabel { int index; quint8 mask; const char *text; };
-    static const BitLabel bits[] = {
+struct FaultBitLabel { int index; quint8 mask; const char *text; };
+inline const QList<FaultBitLabel>& faultBitLabels(){
+    static const QList<FaultBitLabel> bits = {
         {4,0x40,"Température extérieure : tension basse"},
         {4,0x20,"Alimentation : tension basse"},
         {4,0x10,"Température huile : tension basse"},
@@ -132,9 +128,28 @@ inline QStringList decodeFaults(const QByteArray &p)
         {28,0x02,"Communication boîte auto : historique"},
         {28,0x10,"Correction carburant : historique"}
     };
-    for (const BitLabel &b : bits)
-        if (p.size() > b.index && (byte(p,b.index) & b.mask))
+    return bits;
+}
+inline QStringList decodeFaults(const QByteArray &p)
+{
+    QStringList result;
+    if(p.size()<2||byte(p,0)!=0x61||byte(p,1)!=0x19)return result;
+    for(const auto &b:faultBitLabels())
+        if(p.size()>b.index&&(byte(p,b.index)&b.mask))
             result.append(QString::fromUtf8(b.text));
+    return result;
+}
+// Set bits without a documented interpretation are evidence, not faults
+// or proof of health. Preserve their exact position in the payload.
+inline QStringList unassignedFaultBits(const QByteArray &p){
+    QStringList result;
+    if(p.size()<2||byte(p,0)!=0x61||byte(p,1)!=0x19)return result;
+    for(int i=2;i<p.size();++i){
+        unsigned mask=0;
+        for(const auto &b:faultBitLabels())if(b.index==i)mask|=b.mask;
+        const unsigned unknown=unsigned(byte(p,i))&~mask;
+        if(unknown)result<<QStringLiteral("61/19 [%1] = %2").arg(i).arg(unknown,2,16,QLatin1Char('0')).toUpper();
+    }
     return result;
 }
 
@@ -243,6 +258,7 @@ inline void noteFaultReadSuccess(QVariantMap *out,const QByteArray &reply,bool c
     out->insert(QStringLiteral("_faults_current"),true);
     out->insert(QStringLiteral("_faults_complete"),complete);
     out->insert(QStringLiteral("_faults_last_complete"),complete);
+    out->insert(QStringLiteral("_faults_uninterpreted"),unassignedFaultBits(reply));
 }
 // An acknowledged clear changes ECU state, not the historical receipt.
 // Move the last read to metadata so it cannot be mistaken for a fresh
@@ -254,13 +270,15 @@ inline void archiveFaultReadBeforeClear(QVariantMap *out){
     if(at>0&&out->contains(key)){
         QVariantMap prior{{QStringLiteral("raw"),out->value(key)},
                           {QStringLiteral("received_at"),at},
-                          {QStringLiteral("complete"),out->value(QStringLiteral("_faults_last_complete"),out->value(QStringLiteral("_faults_complete")))}};
+                          {QStringLiteral("complete"),out->value(QStringLiteral("_faults_last_complete"),out->value(QStringLiteral("_faults_complete")))},
+                          {QStringLiteral("uninterpreted"),out->value(QStringLiteral("_faults_uninterpreted"))}};
         out->insert(QStringLiteral("_previous_fault_read"),prior);
     }
     out->remove(key);times.remove(key);
     out->insert(QStringLiteral("_received_at"),times);
     out->remove(QStringLiteral("_faults_complete"));
     out->remove(QStringLiteral("_faults_last_complete"));
+    out->remove(QStringLiteral("_faults_uninterpreted"));
     out->remove(QStringLiteral("_faults_current"));
 }
 // Preserve the complete positive measurement payload, independently of

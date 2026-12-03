@@ -1761,7 +1761,7 @@ void MainWindow::displayDiagnosticReceipt(MemsEcuFamily sampleFamily,
         m_previousStructuredFaults.unite(currentFaults);
       }
       setPartialLamp(m_ui->m_engine_error,MemsPartial::structuredFaultLamp(true,
-          values.value(QStringLiteral("_faults_complete")).toBool(),!currentFaults.isEmpty()));
+          MemsStructuredSample::faultInterpretationComplete(values),!currentFaults.isEmpty()));
     }else{
       // No reply is not evidence of either a cleared fault or a healthy ECU.
       setPartialLamp(m_ui->m_engine_error,MemsPartial::Lamp::Unknown);
@@ -3367,7 +3367,7 @@ void MainWindow::onFaultCodeClearComplete()
     updateErrorStructuredFaults(this,family,faults,MemsStructuredSample::currentFaultRead(values,QDateTime::currentMSecsSinceEpoch()),values.value(QStringLiteral("_faults_complete")).toBool(),&values);
     setPartialLamp(m_ui->m_engine_error,MemsPartial::structuredFaultLamp(
         MemsStructuredSample::currentFaultRead(values,QDateTime::currentMSecsSinceEpoch()),
-        values.value(QStringLiteral("_faults_complete")).toBool(),!faults.isEmpty()));
+        MemsStructuredSample::faultInterpretationComplete(values),!faults.isEmpty()));
     QMessageBox::information(this,I18n::text(7064),
         I18n::text(2982007),QMessageBox::Ok);
     return;

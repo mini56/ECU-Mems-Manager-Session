@@ -1199,8 +1199,10 @@ void updateErrorStructuredFaults(QMainWindow *window,const QString &family,const
     if(auto *list=window->findChild<QPlainTextEdit*>(QStringLiteral("errorsStructuredFaultList"))){
         QStringList lines{family+QStringLiteral(" — DTC")};
         if(received)lines<<faults;
+        const QStringList unassigned=is2J&&received&&values?values->value(QStringLiteral("_faults_uninterpreted")).toStringList():QStringList();
+        if(!unassigned.isEmpty())lines<<I18n::text(29002)<<unassigned;
         if(!received||!complete)lines<<I18n::text(29048);
-        else if(faults.isEmpty())lines<<I18n::text(29003);
+        else if(faults.isEmpty()&&unassigned.isEmpty())lines<<I18n::text(29003);
         const QString content=lines.join(QLatin1Char('\n'));
         if(list->toPlainText()!=content)list->setPlainText(content);
         list->show();

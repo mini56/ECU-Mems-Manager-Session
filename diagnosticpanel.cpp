@@ -611,7 +611,9 @@ QString DiagnosticPanel::buildReport() const
         const bool current=MemsStructuredSample::currentFaultRead(m_mems2jValues,QDateTime::currentMSecsSinceEpoch());
         const bool complete=!partial&&current&&m_mems2jValues.value(QStringLiteral("_faults_complete")).toBool();
         if (!complete)report<<I18n::text(29048);
-        if (complete && m_mems2jFaults.isEmpty())
+        const auto unassigned=m_mems2jValues.value(QStringLiteral("_faults_uninterpreted")).toStringList();
+        if(!unassigned.isEmpty())report<<I18n::text(29002)<<unassigned;
+        if (complete && unassigned.isEmpty() && m_mems2jFaults.isEmpty())
             report << (m_structuredEcuName==QStringLiteral("MEMS 3")?I18n::text(2974302):I18n::text(2982204));
         else if(!m_mems2jFaults.isEmpty()){
             if(!partial&&!current)
@@ -753,7 +755,7 @@ void DiagnosticPanel::rebuildStructured()
          .arg(family==QStringLiteral("MEMS 3")?I18n::text(2982214):
                   I18n::text(2982215))
          .arg(!currentFaultRead?QStringLiteral("--"):
-            values.value(QStringLiteral("_faults_complete")).toBool()?QString::number(faults.size()):
+            MemsStructuredSample::faultInterpretationComplete(values)?QString::number(faults.size()):
             faults.isEmpty()?QStringLiteral("--"):QString::number(faults.size())+QStringLiteral("+")));
 
     addCheck(I18n::text(2982206),family,
@@ -787,10 +789,13 @@ void DiagnosticPanel::rebuildStructured()
                  currentFaultRead?I18n::text(2982211):I18n::text(2974001),I18n::text(2982224));
     if(!currentFaultRead||!values.value(QStringLiteral("_faults_complete")).toBool())
         addCheck(QStringLiteral("DTC"),QStringLiteral("--"),I18n::text(6849),I18n::text(29048));
-    else if (faults.isEmpty())
+    else if (faults.isEmpty()&&MemsStructuredSample::faultInterpretationComplete(values))
         addCheck(family==QStringLiteral("MEMS 3")?QStringLiteral("DTC MEMS 3"):I18n::text(2982225),
                  family==QStringLiteral("MEMS 3")?I18n::text(2974302):I18n::text(2982226),
                  I18n::text(2982227),I18n::text(2982228));
+    for(const auto &raw:values.value(QStringLiteral("_faults_uninterpreted")).toStringList())
+        addCheck(QStringLiteral("61/19"),raw,I18n::text(29002),
+                 currentFaultRead?I18n::text(29112):I18n::text(2974001));
     m_report->setPlainText(buildReport());
     refreshFaultTextColors();
 }
