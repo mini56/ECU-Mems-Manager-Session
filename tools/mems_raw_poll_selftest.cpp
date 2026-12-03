@@ -50,8 +50,19 @@ int main(){
     CHECK(MemsPartial::lamp(evidence.extended7d(),14,1)==Lamp::Unknown);
     CHECK(!mems_decode_raw_pair(&raw,&data));
     CHECK(data.uk1C==0x88); // Failure leaves caller output unchanged.
-    CHECK(!evidence.observeRawPair(raw.frame80,28,raw.frame7d,32));
+    // Reject the invalid pair, not the independently validated frame.
+    CHECK(!evidence.observeRawPair(raw.frame80,28,raw.frame7d,32,12340));
+    CHECK(evidence.extended80().size()==28 && evidence.extended7d().empty());
+    CHECK(!evidence.ready() && !evidence.rawPairValid() && evidence.incompleteReceipt());
+    CHECK(evidence.rawPairReceivedAt()==12340);
+    CHECK(evidence.dtc(Mems16Na::Group::Dtc0).faultBits==1);
+    CHECK(!evidence.observeRawPair(raw.frame80,27,raw.frame7d,14,12341));
+    CHECK(evidence.extended80().empty() && evidence.extended7d().size()==14);
+    CHECK(!evidence.ready() && !evidence.rawPairValid() && evidence.incompleteReceipt());
+    CHECK(evidence.rawPairReceivedAt()==12341);
+    CHECK(!evidence.observeRawPair(raw.frame80,27,raw.frame7d,32,12342));
     CHECK(evidence.extended80().empty() && evidence.extended7d().empty());
+    CHECK(!evidence.ready() && !evidence.hasReceivedFrame() && evidence.rawPairReceivedAt()==0);
     CHECK(!evidence.partialPair());
     raw.frame80[0]=15; raw.frame7d[0]=14;
     CHECK(evidence.observeRawPair(raw.frame80,15,raw.frame7d,14));
