@@ -347,6 +347,21 @@ inline const Mems16Na::Profile *requestedProfile(const QString &question)
         if(IaMemsConversationRouting::containsWord(text,QString::fromLatin1(p[i].firmware)))return &p[i];
     return nullptr;
 }
+// Match an explicitly named firmware to the actual D1 receipt, without
+// consulting the NA catalogue. A general question requires no identity.
+inline bool firmwareQuestionMatchesReceipt(const QString &question,const QString &receivedFirmware)
+{
+    // Same firmware-token syntax as the existing documentary context.
+    // The part-number prefixes are not software identifiers.
+    static const QRegularExpression token(QStringLiteral("\\b([A-Z]{4,}[A-Z0-9]*[0-9]{3,})\\b"));
+    auto matches=token.globalMatch(question.toUpper());
+    while(matches.hasNext()){
+        const QString candidate=matches.next().captured(1);
+        if(candidate.startsWith(QStringLiteral("MNE"))||candidate.startsWith(QStringLiteral("MKC")))continue;
+        if(receivedFirmware.compare(candidate,Qt::CaseInsensitive)!=0)return false;
+    }
+    return true;
+}
 inline bool explicitReference(const QString &question)
 {
     const QString t=IaResponseLogic::normalize(question);

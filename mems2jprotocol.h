@@ -143,6 +143,13 @@ inline void noteReceivedAt(QVariantMap *out,const QString &key)
     times.insert(key,QDateTime::currentMSecsSinceEpoch());
     out->insert(QStringLiteral("_received_at"),times);
 }
+// A reception counter belongs to the transport session, not the wall clock.
+// Only a positively received packet increments it; a stale cache or a
+// rejected request cannot create a new receipt.
+inline void notePacketReceipt(QVariantMap *out){
+    const auto key=QStringLiteral("_receipt_sequence");
+    out->insert(key,QVariant::fromValue(out->value(key).toULongLong()+qulonglong(1)));
+}
 // A failed request invalidates the current status, not the last received bytes.
 inline void noteFaultReadFailure(QVariantMap *out){
     out->insert(QStringLiteral("_faults_current"),false);
@@ -151,6 +158,7 @@ inline void noteFaultReadFailure(QVariantMap *out){
 inline void noteFaultReadSuccess(QVariantMap *out,const QByteArray &reply,bool complete){
     out->insert(QStringLiteral("faults_raw"),QString::fromLatin1(reply.toHex(' ').toUpper()));
     noteReceivedAt(out,QStringLiteral("faults_raw"));
+    notePacketReceipt(out);
     out->insert(QStringLiteral("_faults_current"),true);
     out->insert(QStringLiteral("_faults_complete"),complete);
     out->insert(QStringLiteral("_faults_last_complete"),complete);
@@ -186,6 +194,7 @@ inline void retainMeasurementPacket(QVariantMap *out,quint8 id,const QByteArray 
     times.insert(key,QDateTime::currentMSecsSinceEpoch());
     out->insert(QStringLiteral("_measurement_packets"),packets);
     out->insert(QStringLiteral("_measurement_packets_at"),times);
+    notePacketReceipt(out);
 }
 inline bool decodeMeasurement(quint8 id, const QByteArray &p, QVariantMap *out)
 {

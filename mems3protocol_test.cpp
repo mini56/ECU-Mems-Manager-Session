@@ -127,6 +127,16 @@ int main(int argc,char **argv)
        &&values.value("faults_raw").toString()==QStringLiteral("58 00"),"failed DTC read retains previous bytes only");
     Mems2JProtocol::noteFaultReadSuccess(&values,QByteArray::fromHex("580012"),false);
     ok&=check(values.value("_faults_current").toBool()&&!values.value("_faults_complete").toBool(),"partial DTC read after failure");
+    // The shared positive packet sequence also covers MEMS 3 DTC and sensor replies.
+    const auto beforeRepeatedFault=values;
+    Mems2JProtocol::noteFaultReadSuccess(&values,QByteArray::fromHex("580012"),false);
+    values.insert("_received_at",beforeRepeatedFault.value("_received_at"));
+    ok&=check(MemsStructuredSample::hasNewEvidence(values,beforeRepeatedFault),
+        "repeated identical DTC reply with identical timestamp is retained");
+    const auto beforeUnknown=values;
+    decodeMeasurement(0xFE,QByteArray::fromHex("61fe"),&values);
+    ok&=check(MemsStructuredSample::hasNewEvidence(values,beforeUnknown),
+        "positive unknown block is transport evidence without a decoded measurement");
     if(ok)qInfo()<<"PASS MEMS 3 XOR, K-Line responses, measurements and DTC catalog";
     return ok?0:1;
 }

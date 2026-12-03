@@ -88,6 +88,13 @@ inline qint64 recordTime(const QVariantMap &values,const QString &family,qint64 
     return cycleAt>=received&&cycleAt>0?cycleAt:now;
 }
 inline bool hasNewEvidence(const QVariantMap &current,const QVariantMap &previous){
+    // Both protocol sessions count positive packets independently of system
+    // time. This also preserves identical responses at the same clock tick
+    // and after a wall-clock adjustment. Older receipts retain the fallback.
+    const auto sequence=QStringLiteral("_receipt_sequence");
+    if(current.contains(sequence)&&previous.contains(sequence)&&
+       current.value(sequence).toULongLong()>previous.value(sequence).toULongLong()&&
+       latestEvidenceReceived(current)>0)return true;
     // A changed packet at the same clock tick is still independently received
     // data; metadata-only status changes do not create an invented receipt.
     for(const auto &pair:{qMakePair(QStringLiteral("_received_at"),QString()),

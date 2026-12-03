@@ -237,6 +237,28 @@ int main(int argc, char **argv)
     ok&=require(MemsStructuredSample::hasRecordedReceipt(rawMode4)&&
         !MemsStructuredSample::hasRecordedReceipt(QVariantMap{{QStringLiteral("ram_0000_word"),0}}),
         "mode 4 zero value is retained only with actual receipt evidence");
+    // Simulate two identical positive packets received at the same instant,
+    // and a subsequent clock adjustment. Failed packets do not advance it.
+    QVariantMap firstPositive;
+    decodeMeasurement(0x09,QByteArray::fromHex("61090384"),&firstPositive);
+    QVariantMap secondPositive=firstPositive;
+    decodeMeasurement(0x09,QByteArray::fromHex("61090384"),&secondPositive);
+    secondPositive.insert("_received_at",firstPositive.value("_received_at"));
+    secondPositive.insert("_measurement_packets_at",firstPositive.value("_measurement_packets_at"));
+    ok&=require(MemsStructuredSample::hasNewEvidence(secondPositive,firstPositive)&&
+        !MemsStructuredSample::hasNewEvidence(firstPositive,firstPositive),
+        "equal bytes and timestamp are independent when the transport received a second packet");
+    QVariantMap earlierClock=secondPositive;
+    earlierClock.insert("_received_at",QVariantMap{{QStringLiteral("rpm"),qint64(1)}});
+    earlierClock.insert("_measurement_packets_at",QVariantMap{{QStringLiteral("09"),qint64(1)}});
+    ok&=require(MemsStructuredSample::hasNewEvidence(earlierClock,firstPositive),
+        "actual packet retained after a wall clock adjustment");
+    const auto priorSequence=secondPositive.value("_receipt_sequence");
+    decodeMeasurement(0x09,QByteArray::fromHex("61080384"),&secondPositive);
+    noteFaultReadFailure(&secondPositive);
+    ok&=require(secondPositive.value("_receipt_sequence")==priorSequence&&
+        !MemsStructuredSample::plotColumn("_receipt_sequence"),
+        "bad packets and status changes do not create receipts or plot channels");
     QVariantMap queuedCycle{{QStringLiteral("rpm"),900},
         {QStringLiteral("_received_at"),QVariantMap{{QStringLiteral("rpm"),qint64(10000)}}},
         {QStringLiteral("_cycle_received_at"),qint64(10005)}};

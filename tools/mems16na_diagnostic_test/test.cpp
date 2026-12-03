@@ -367,6 +367,14 @@ int main(int argc,char **argv) {
     CHECK(IaMemsConversationRouting::liveGenerations(QStringLiteral("MEMS 3,5 V")).isEmpty());
     CHECK(IaMemsConversationRouting::requestedGeneration(QStringLiteral("documentation 1.9"))==QStringLiteral("1.9"));
     CHECK(IaMemsNa::requestedProfile(QStringLiteral("AANMP002 DTC 1"))==na.identifiedProfile());
+    // The live identity match is independent of the documentary catalogue.
+    CHECK(IaMemsNa::firmwareQuestionMatchesReceipt(QStringLiteral("DTC 0"),QString()));
+    CHECK(IaMemsNa::firmwareQuestionMatchesReceipt(QStringLiteral("DTC 0"),QStringLiteral("ZZZZZ001")));
+    CHECK(IaMemsNa::firmwareQuestionMatchesReceipt(QStringLiteral("DTC 0 ZZZZZ001"),QStringLiteral("ZZZZZ001")));
+    CHECK(!IaMemsNa::firmwareQuestionMatchesReceipt(QStringLiteral("DTC 0 ZZZZZ002"),QStringLiteral("ZZZZZ001")));
+    CHECK(IaMemsNa::firmwareQuestionMatchesReceipt(QStringLiteral("DTC 0 ACNMP001"),QStringLiteral("ACNMP001")));
+    CHECK(!IaMemsNa::firmwareQuestionMatchesReceipt(QStringLiteral("DTC 0 ACNMP003"),QStringLiteral("ACNMP001")));
+    CHECK(IaMemsNa::firmwareQuestionMatchesReceipt(QStringLiteral("DTC 0 MKC104393"),QString()));
     const auto specificDtc4=IaMemsNa::referenceAnswer(QStringLiteral("AANMP002 DTC 4"));
     CHECK(specificDtc4.contains(I18n::text(29001)));
     CHECK(specificDtc4.contains(dtcDocumentation(Group::Dtc4)));

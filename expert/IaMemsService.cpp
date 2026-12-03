@@ -508,9 +508,9 @@ void IaMemsService::setOrdinaryDiagnosticReport(const QString &report)
 void IaMemsService::setOrdinaryDtcEvidence(const Mems16Na::SessionEvidence &evidence,const mems_data *complete,const QString &family)
 {
     m_ordinaryDtcAt=0;m_ordinaryDtcFamily.clear();
-    if(!complete&&!evidence.partialPair())return;
+    if(!complete&&!evidence.hasReceivedFrame())return;
     m_ordinaryDtcEvidence=evidence;
-    m_ordinaryDtcComplete=complete&&!evidence.partialPair();
+    m_ordinaryDtcComplete=complete&&!evidence.incompleteReceipt();
     m_ordinaryDtcData=m_ordinaryDtcComplete?*complete:mems_data{};
     m_ordinaryDtcFamily=family;
     m_ordinaryDtcAt=evidence.rawPairReceivedAt();
@@ -522,9 +522,9 @@ bool IaMemsService::ordinaryEvidenceMatches(const QString &question) const
 {
     if(!m_connected||m_ordinaryDtcAt<=0||m_ordinaryDtcFamily.isEmpty()||
        !IaMemsConversationRouting::structuredGenerationCompatible(question,m_ordinaryDtcFamily))return false;
-    const auto *p=m_ordinaryDtcEvidence.identifiedProfile();
-    const auto *requested=IaMemsNa::requestedProfile(question);
-    if(requested&&requested!=p)return false;
+    const auto &name=m_ordinaryDtcEvidence.firmwareName();
+    if(!IaMemsNa::firmwareQuestionMatchesReceipt(question,QString::fromLatin1(name.data(),int(name.size()))))return false;
+    const auto *p=m_ordinaryDtcEvidence.readingProfile().documented;
     return !p||IaMemsConversationRouting::liveGenerationCompatible(question,{QStringLiteral("1.6")});
 }
 
@@ -552,7 +552,7 @@ QString IaMemsService::ordinaryDtcAnswer(const QString &question,int group) cons
 {
     using namespace Mems16Na;
     if(group<0||group>6||!ordinaryEvidenceMatches(question))return QString();
-    const auto *p=m_ordinaryDtcEvidence.identifiedProfile();
+    const auto *p=m_ordinaryDtcEvidence.readingProfile().documented;
     const auto *complete=m_ordinaryDtcComplete?&m_ordinaryDtcData:nullptr;
     const auto d=receivedDtc(m_ordinaryDtcEvidence,static_cast<Group>(group),complete);
     const qint64 now=QDateTime::currentMSecsSinceEpoch();
