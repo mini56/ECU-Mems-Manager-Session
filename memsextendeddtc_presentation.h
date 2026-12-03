@@ -28,8 +28,7 @@ inline bool diagnosticDtc2FrameAvailable(const Mems16Na::SessionEvidence *s){
 inline QString diagnosticDtc2Raw(const Mems16Na::SessionEvidence *s,unsigned legacy){
     // A complete DLL sample already contains this byte; lack of an additional
     // captured frame affects interpretation, not the received value.
-    if(s&&s->partialPair()&&!diagnosticDtc2FrameAvailable(s))return QStringLiteral("--");
-    return QString::number(diagnosticDtc2(s,legacy).raw);
+    return rawText(diagnosticDtc2(s,legacy));
 }
 inline QString diagnosticDtc2Text(const Mems16Na::SessionEvidence *s,unsigned legacy) {
     const auto r=diagnosticDtc2(s,legacy);

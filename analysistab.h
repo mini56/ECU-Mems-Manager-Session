@@ -134,14 +134,14 @@ private:
     void prepareNaLive(const Mems16Na::SessionEvidence &na);
     QString m_naLiveIdentity;
     bool m_naLiveReset = true;
-    QVariantMap m_structuredReceivedAt;
+    QVariantMap m_structuredReceivedAt,m_structuredReceivedValues;
     // Keep distinct existing channel schemas across valid frame-length changes.
     struct LiveHistory {
         QVector<double> time;
         QVector<QVector<double>> columns;
         QStringList rawNames,timeTexts;
         QVector<QStringList> columnTexts;
-        QVariantMap receipts;
+        QVariantMap receipts,receiptValues;
         QElapsedTimer clock;
     };
     QMap<QString,LiveHistory> m_ordinaryLiveHistories;

@@ -202,7 +202,7 @@ void AnalysisTab::saveOrdinaryLiveHistory()
     LiveHistory history;
     history.time=m_time;history.columns=m_columns;history.rawNames=m_rawColumnNames;
     history.timeTexts=m_originalTimeTexts;history.columnTexts=m_originalColumnTexts;
-    history.receipts=m_structuredReceivedAt;history.clock=m_liveClock;
+    history.receipts=m_structuredReceivedAt;history.receiptValues=m_structuredReceivedValues;history.clock=m_liveClock;
     m_ordinaryLiveHistories.insert(m_ordinaryLiveSchema,history);
 }
 
@@ -216,7 +216,7 @@ void AnalysisTab::restoreOrdinaryLiveHistory(const QString &schema)
     for(int i=0;i<m_rawColumnNames.size();++i)
         if(it->rawNames.at(i)!=m_rawColumnNames.at(i))return;
     m_time=it->time;m_columns=it->columns;m_originalTimeTexts=it->timeTexts;
-    m_originalColumnTexts=it->columnTexts;m_structuredReceivedAt=it->receipts;
+    m_originalColumnTexts=it->columnTexts;m_structuredReceivedAt=it->receipts;m_structuredReceivedValues=it->receiptValues;
     m_liveClock=it->clock;
     m_ordinaryLiveHistories.remove(schema);
     // Keep the original rolling 120-second window and actual time gap.
@@ -262,7 +262,7 @@ void AnalysisTab::prepareNaLive(const Mems16Na::SessionEvidence &na)
     m_naLiveIdentity=QString::fromLatin1(na.firmwareName().data(),int(na.firmwareName().size()))+QStringLiteral(" / ")+
         (na.hasIdentity()?QString::fromStdString(Mems16Na::LogV2::hex(na.identity().data(),na.identity().size())):QString());
     m_naLiveReset=false;m_liveClock.restart();
-    m_structuredReceivedAt.clear();
+    m_structuredReceivedAt.clear();m_structuredReceivedValues.clear();
     restoreOrdinaryLiveHistory(ordinary?QStringLiteral("complete-ordinary"):QStringLiteral("complete-na"));
     rebuildCheckboxes();
     m_fileLabel->setText(I18n::text(7918)+QStringLiteral(" — ")+m_naLiveIdentity);
@@ -372,7 +372,7 @@ void AnalysisTab::appendStructuredDiagnosticData(const QVariantMap &values,const
             m_columnNames<<name;
         }
         m_columns.resize(count);m_liveClock.restart();m_naLiveIdentity=family;m_naLiveReset=false;
-        m_structuredReceivedAt.clear();
+        m_structuredReceivedAt.clear();m_structuredReceivedValues.clear();
         if(partial)restoreOrdinaryLiveHistory(family);
         rebuildCheckboxes();m_fileLabel->setText(I18n::text(7918)+QStringLiteral(" — ")+family);
         m_fileLabel->setToolTip(QString());
@@ -384,10 +384,11 @@ void AnalysisTab::appendStructuredDiagnosticData(const QVariantMap &values,const
         const QString key=QString::fromLatin1(fields[i].key);
         bool ok=false;const double v=values.value(key).toDouble(&ok);
         const qint64 stamp=times.value(key).toLongLong();
-        const bool received=MemsStructuredSample::newReceipt(stamp,m_structuredReceivedAt.value(key).toLongLong());
+        const bool changed=m_structuredReceivedValues.contains(key)&&m_structuredReceivedValues.value(key).toDouble()!=v;
+        const bool received=MemsStructuredSample::newNumericReceipt(stamp,m_structuredReceivedAt.value(key).toLongLong(),changed);
         if(ok&&qIsFinite(v)&&received){
             row<<v;anyMeasurement=true;
-            m_structuredReceivedAt.insert(key,stamp);
+            m_structuredReceivedAt.insert(key,stamp);m_structuredReceivedValues.insert(key,v);
         }else row<<std::numeric_limits<double>::quiet_NaN();
     }
     if(anyMeasurement)appendLiveRow(row);
@@ -574,6 +575,7 @@ void AnalysisTab::parseCsv(const QString &path)
     QTime firstTime;
     QDateTime firstStamp;
     QHash<QString,qint64> previousStructuredTimes;
+    QHash<QString,double> previousStructuredValues;
     QHash<QString,int> structuredTimeColumns;
     if(structured)for(int i=1;i<headers.size();++i)
         if(headers.at(i).endsWith(QStringLiteral("_received_at")))
@@ -693,10 +695,13 @@ void AnalysisTab::parseCsv(const QString &path)
                 const QString key=originalNames.at(col);
                 const QString stamp=fields.value(structuredTimeColumns.value(key)).trimmed();
                 bool valid=false;const qint64 received=stamp.toLongLong(&valid);
-                if(!valid||!MemsStructuredSample::newReceipt(received,previousStructuredTimes.value(key)))
+                const bool changed=previousStructuredValues.contains(key)&&previousStructuredValues.value(key)!=numeric;
+                if(!valid||!MemsStructuredSample::newNumericReceipt(received,previousStructuredTimes.value(key),changed))
                     numericOk=false;
-                else if(numericOk&&qIsFinite(numeric)&&MemsStructuredSample::plotColumn(key.toStdString()))
+                else if(numericOk&&qIsFinite(numeric)&&MemsStructuredSample::plotColumn(key.toStdString())){
                     previousStructuredTimes.insert(key,received);
+                    previousStructuredValues.insert(key,numeric);
+                }
             }
             // Preserve the original text for the table/export, but never
             // interpret packet hex or epoch metadata as a measured quantity.

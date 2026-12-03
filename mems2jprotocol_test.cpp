@@ -191,6 +191,14 @@ int main(int argc, char **argv)
     ok&=require(!MemsStructuredSample::newNumericReceipt(10000,10000,false),"unchanged numeric receipt not duplicated");
     ok&=require(!MemsStructuredSample::newNumericReceipt(9999,10000,true),"older numeric receipt is not a live replacement");
     ok&=require(!MemsStructuredSample::newNumericReceipt(0,0,true),"absent timestamp does not invent a receipt");
+    // A missing intervening field must not erase the last accepted receipt.
+    // Test the same sequence used by live analysis, CSV replay and IA.
+    qint64 lastReceipt=0;double lastValue=0;bool haveValue=false;int accepted=0;
+    for(const auto &item:QList<QPair<qint64,double>>{{10000,1.0},{0,0.0},{10000,2.0},{10000,2.0},{9999,3.0},{10001,2.0}}){
+        if(!MemsStructuredSample::newNumericReceipt(item.first,lastReceipt,haveValue&&lastValue!=item.second))continue;
+        lastReceipt=item.first;lastValue=item.second;haveValue=true;++accepted;
+    }
+    ok&=require(accepted==3&&lastReceipt==10001&&lastValue==2.0,"numeric receipt sequence preserves same-time changes without stale or duplicate values");
     if(ok) qInfo() << "PASS MEMS 2J frames, authentication, measurements and Mini fault flags";
     return ok?0:1;
 }
