@@ -145,11 +145,11 @@ int main(void){
     CHECK(mems_manager_rc5_read_faults(s,p,sizeof(p),&n)&&n==9);
     CHECK(mems_rc5_fault_count(p,n)==3);
     {
-        uint8_t saved[64],small[3]={0xCD,0xCD,0xCD};size_t len=999;
+        uint8_t saved[64],short_buffer[3]={0xCD,0xCD,0xCD};size_t len=999;
         memcpy(saved,p,n);
-        CHECK(!mems_manager_rc5_read_faults(s,small,sizeof(small),&len)&&len==999&&small[0]==0xCD);
+        CHECK(!mems_manager_rc5_read_faults(s,short_buffer,sizeof(short_buffer),&len)&&len==999&&short_buffer[0]==0xCD);
         CHECK(mems_manager_rc5_get_last_fault_packet(s,NULL,0,&len)&&len==9);
-        len=999;CHECK(!mems_manager_rc5_get_last_fault_packet(s,small,sizeof(small),&len)&&len==999);
+        len=999;CHECK(!mems_manager_rc5_get_last_fault_packet(s,short_buffer,sizeof(short_buffer),&len)&&len==999);
         CHECK(mems_manager_rc5_get_last_fault_packet(s,p,sizeof(p),&n)&&n==9&&!memcmp(p,saved,9));
         CHECK(mems_manager_rc5_ping(s));
         CHECK(mems_manager_rc5_get_last_fault_packet(s,p,sizeof(p),&n)&&n==9&&!memcmp(p,saved,9));
