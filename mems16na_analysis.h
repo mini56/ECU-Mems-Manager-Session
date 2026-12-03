@@ -394,12 +394,18 @@ inline SessionEvidence identity(const QString &firmware,const QString &ecuId) {
 inline SessionEvidence replay(const SessionEvidence &identified,const QString &sampleValid,
                               const QString &frame80,const QString &frame7d) {
     SessionEvidence s=identified;s.discardPair();
-    if(sampleValid!=QStringLiteral("1"))return s;
-    // Frame lengths come from the capture, never from a firmware catalogue.
-    if(frame80.size()<2||frame80.size()>510||frame80.size()%2||
-       frame7d.size()<2||frame7d.size()>510||frame7d.size()%2)return s;
-    const QByteArray a=exactHex(frame80,frame80.size()/2),b=exactHex(frame7d,frame7d.size()/2);
-    if(a.isEmpty()||b.isEmpty())return s;
+    // A row flagged incomplete may contain one independently validated
+    // frame. Keep that receipt without promoting it to a valid pair.
+    const bool paired=sampleValid==QStringLiteral("1");
+    if(!paired&&sampleValid!=QStringLiteral("0"))return s;
+    if(paired&&(frame80.isEmpty()||frame7d.isEmpty()))return s;
+    if(!paired&&(frame80.isEmpty()==frame7d.isEmpty()))return s;
+    const auto decode=[](const QString &hex){
+        return hex.size()>=2&&hex.size()<=510&&hex.size()%2==0?exactHex(hex,hex.size()/2):QByteArray();
+    };
+    const QByteArray a=decode(frame80),b=decode(frame7d);
+    const auto valid=[](const QByteArray &v){return !v.isEmpty()&&quint8(v.at(0))==v.size();};
+    if((!frame80.isEmpty()&&!valid(a))||(!frame7d.isEmpty()&&!valid(b)))return s;
     s.observeRawPair(reinterpret_cast<const std::uint8_t*>(a.constData()),std::size_t(a.size()),
                      reinterpret_cast<const std::uint8_t*>(b.constData()),std::size_t(b.size()));
     return s;

@@ -18,6 +18,12 @@ inline QVariantMap values(const Mems16Na::SessionEvidence &s){
     const auto &b=s.frame7d().bytes?s.extended7d():absent;
     const qint64 now=s.rawPairReceivedAt();
     out.insert(QStringLiteral("_sample_received_at"),now);
+    // Exact session identity travels in the existing evidence comment,
+    // never as a new CSV column or a fabricated identity.
+    if(s.hasIdentity())out.insert(QStringLiteral("_ecu_id_hex"),QString::fromLatin1(
+        QByteArray(reinterpret_cast<const char*>(s.identity().data()),int(s.identity().size())).toHex().toUpper()));
+    if(!s.firmwareName().empty())out.insert(QStringLiteral("_firmware_hex"),QString::fromLatin1(
+        QByteArray(s.firmwareName().data(),int(s.firmwareName().size())).toHex().toUpper()));
     auto add=[&](const char *key,unsigned r,double v){
         const QString k=QString::fromLatin1(key);raw.insert(k,r);out.insert(k,v);times.insert(k,now);
     };

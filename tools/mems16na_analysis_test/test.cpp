@@ -58,6 +58,15 @@ int main(int argc,char **argv) {
     CHECK(r.numbers.at(col("na_dtc2_fault_bits"))==0);
     CHECK(r.numbers.at(col("na_dtc2_state_bits"))==64);
     CHECK(qIsNaN(r.numbers.at(col("na_dtc3_fault_bits"))));
+    const auto isolated=replay(id,QStringLiteral("0"),QStringLiteral("040BB84B"),QString());
+    CHECK(isolated.incompleteReceipt()&&!isolated.ready()&&isolated.frame80().size==4);
+    const auto isolatedRow=row(isolated,stamp);
+    CHECK(isolatedRow.numbers.at(col("na_sample_valid"))==0);
+    CHECK(isolatedRow.numbers.at(col("80x01-02_engine-rpm"))==3000);
+    CHECK(isolatedRow.numbers.at(col("80x03_coolant_temp"))==20);
+    CHECK(qIsNaN(isolatedRow.numbers.at(col("7dx01_ignition_switch"))));
+    CHECK(!replay(id,QStringLiteral("0"),QStringLiteral("040BB84B"),QStringLiteral("0200")).hasReceivedFrame());
+    CHECK(!replay(id,QStringLiteral("0"),QStringLiteral("050BB84B"),QString()).hasReceivedFrame());
     auto invalid=row(replay(id,QStringLiteral("1"),QStringLiteral("1C"),QString::fromLatin1(b.toHex())),stamp);
     CHECK(invalid.numbers.at(col("na_sample_valid"))==0);
     CHECK(qIsNaN(invalid.numbers.at(col("na_lambda_mv_value"))));

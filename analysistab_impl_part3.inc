@@ -592,7 +592,8 @@ void AnalysisTab::parseCsv(const QString &path)
         if(structured){
             // A comment belongs to exactly the following CSV record, not
             // any later row. Only recover already existing schema columns.
-            fields=MemsStructuredSample::restoreRecordedFields(inputHeaders,fields,pendingEvidence);
+            const QVariantMap rowEvidence=pendingEvidence;
+            fields=MemsStructuredSample::restoreRecordedFields(inputHeaders,fields,rowEvidence);
             pendingEvidence.clear();
             if(partialReplay&&fields.size()<=inputHeaders.size()){
                 while(fields.size()<headers.size())fields<<QString();
@@ -601,15 +602,20 @@ void AnalysisTab::parseCsv(const QString &path)
                 bool aTimeOk=false,bTimeOk=false;
                 const qint64 aTime=fields.value(inputHeaders.indexOf(QStringLiteral("frame80_raw_received_at"))).toLongLong(&aTimeOk);
                 const qint64 bTime=fields.value(inputHeaders.indexOf(QStringLiteral("frame7d_raw_received_at"))).toLongLong(&bTimeOk);
-                if(ahex.size()>=2&&ahex.size()<=510&&ahex.size()%2==0&&
-                   bhex.size()>=2&&bhex.size()<=510&&bhex.size()%2==0&&
-                   aTimeOk&&bTimeOk&&aTime>0&&aTime==bTime){
-                    const auto a=Mems16Na::Analysis::exactHex(ahex,ahex.size()/2);
-                    const auto b=Mems16Na::Analysis::exactHex(bhex,bhex.size()/2);
-                    Mems16Na::SessionEvidence e;
+                const bool validA=ahex.size()>=2&&ahex.size()<=510&&ahex.size()%2==0&&aTimeOk&&aTime>0;
+                const bool validB=bhex.size()>=2&&bhex.size()<=510&&bhex.size()%2==0&&bTimeOk&&bTime>0;
+                const bool paired=validA&&validB&&aTime==bTime;
+                const bool single=(validA&&bhex.isEmpty())||(validB&&ahex.isEmpty());
+                if(paired||single){
+                    const qint64 at=validA?aTime:bTime;
+                    const QString idHex=rowEvidence.value(QStringLiteral("_ecu_id_hex")).toString();
+                    const QByteArray firmware=Mems16Na::Analysis::exactHex(rowEvidence.value(QStringLiteral("_firmware_hex")).toString(),8);
+                    auto e=Mems16Na::Analysis::identity(QString::fromLatin1(firmware),idHex);
                     e.setOrdinary19Transport(structuredFamily==QStringLiteral("MEMS19_PARTIAL"));
-                    if(e.observeRawPair(reinterpret_cast<const std::uint8_t*>(a.constData()),std::size_t(a.size()),
-                                        reinterpret_cast<const std::uint8_t*>(b.constData()),std::size_t(b.size()),aTime)&&e.partialPair()){
+                    e=Mems16Na::Analysis::replay(e,paired?QStringLiteral("1"):QStringLiteral("0"),ahex,bhex);
+                    if(e.hasReceivedFrame()&&e.incompleteReceipt()){
+                        const auto a=e.extended80(),b=e.extended7d();
+                        e.observeRawPair(a.data(),a.size(),b.data(),b.size(),at);
                         const auto decoded=MemsPartial::values(e);
                         for(const auto &key:partialDerived){
                             if(!decoded.contains(key))continue;
@@ -619,8 +625,13 @@ void AnalysisTab::parseCsv(const QString &path)
                             // replace an NA angle by a generic legacy scale.
                             if(structuredFamily==QStringLiteral("ROSCO_PARTIAL")&&
                                (!fields.value(headers.indexOf(key)).isEmpty()||key==QStringLiteral("throttle_deg")))continue;
+                            // For a terminal isolated frame, only recover
+                            // missing cells; never replace a recorded value.
+                            if(single&&(!fields.value(headers.indexOf(key)).isEmpty()||
+                                (!fields.value(headers.indexOf(key+QStringLiteral("_received_at"))).isEmpty()&&
+                                 fields.value(headers.indexOf(key+QStringLiteral("_received_at")))!=QString::number(at))))continue;
                             fields[headers.indexOf(key)]=decoded.value(key).toString();
-                            fields[headers.indexOf(key+QStringLiteral("_received_at"))]=QString::number(aTime);
+                            fields[headers.indexOf(key+QStringLiteral("_received_at"))]=QString::number(at);
                         }
                     }
                 }
