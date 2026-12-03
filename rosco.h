@@ -287,6 +287,12 @@ bool mems_move_iac_kline19(mems_info* info, uint8_t desired_pos, bool local_echo
 bool mems_init_link_kline19(mems_info* info, uint8_t* ecu_id, bool local_echo);
 bool mems_read_kline19(mems_info* info, mems_data* data, bool local_echo);
 bool mems_read_frames(mems_info* info, bool kline, bool local_echo, mems_raw_frames* output);
+/* Existing native DLL exports, used by the independent program-side reader. */
+bool mems_lock(mems_info* info);
+void mems_unlock(mems_info* info);
+int16_t mems_read_serial(mems_info* info,uint8_t* buffer,uint16_t quantity);
+int16_t mems_write_serial(mems_info* info,uint8_t* buffer,uint16_t quantity);
+bool mems_send_command(mems_info* info,uint8_t command);
 #endif
 bool mems_read_iac_position(mems_info* info, uint8_t* position);
 bool mems_move_iac(mems_info* info, uint8_t desired_pos);

@@ -277,6 +277,12 @@ m_mems(0), m_diagnosticPanel(0), m_options(0), m_pleaseWaitBox(0), m_helpViewerD
   m_faultAlertHistory.reset();
 
   connect(m_mems, SIGNAL(dataReady()), this, SLOT(onDataReady()));
+  connect(m_mems,&MEMSInterface::terminalDiagnosticEvidence,this,[this](const QVariantMap &values,const QString &family){
+      if(!m_logger->logStructuredData(values,family)){
+          onStopLogging();
+          QMessageBox::warning(this,I18n::text(7054),I18n::text(7055).arg(m_logger->getLogPath()),QMessageBox::Ok);
+      }
+  },Qt::QueuedConnection);
   connect(m_mems, &MEMSInterface::serialInterfaceDetected, this,
           [this](const QString &portName, const QString &, const QString &) {
               // This signal precedes connected() for every supported transport.

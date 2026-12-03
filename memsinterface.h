@@ -122,6 +122,8 @@ public slots:
 
 signals:
     void dataReady();
+    // Immutable receipt queued before readError/disconnected; never used as a live sample.
+    void terminalDiagnosticEvidence(QVariantMap values,QString family);
     void connected();
     void disconnected();
     void readError();

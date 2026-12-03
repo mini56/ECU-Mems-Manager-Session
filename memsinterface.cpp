@@ -14,6 +14,22 @@
 #include "mems16na_live_trace.h"
 #ifdef MEMS_NATIVE_KLINE_19
 #include "mems_raw_decode.h"
+#include "mems_independent_read.h"
+#include "mems_partial_values.h"
+static bool readIndependentOrdinary(mems_info *info,bool kline,bool localEcho,mems_raw_frames &raw) {
+    if(!mems_lock(info))return false;
+    const auto read=[&](uint8_t *p,uint16_t n){return mems_read_serial(info,p,n);};
+    const auto send=[&](uint8_t command){
+        if(!kline)return mems_send_command(info,command);
+        uint8_t echo=0;
+        if(mems_write_serial(info,&command,1)!=1)return false;
+        if(localEcho&&(read(&echo,1)!=1||echo!=command))return false;
+        return read(&echo,1)==1&&echo==command;
+    };
+    const bool complete=MemsIndependent::pair(raw.frame80,raw.frame7d,send,read);
+    mems_unlock(info);
+    return complete;
+}
 #endif
 #include <QFile>
 #include <QFileInfo>
@@ -516,13 +532,18 @@ void MEMSInterface::runServiceLoop()
 #ifdef MEMS_NATIVE_KLINE_19
     mems_raw_frames raw{};
     const bool kline=family==MemsEcuFamily::Mems19;
-    const bool rawOk=mems_read_frames(&m_memsinfo,kline,kline&&m_kline19LocalEcho,&raw);
-    const bool observed=rawOk &&
-        m_naSession.observeRawPair(raw.frame80,raw.frame80[0],raw.frame7d,raw.frame7d[0],QDateTime::currentMSecsSinceEpoch());
+    const bool rawOk=readIndependentOrdinary(&m_memsinfo,kline,kline&&m_kline19LocalEcho,raw);
+    const bool observed=m_naSession.observeRawPair(raw.frame80,raw.frame80[0],raw.frame7d,raw.frame7d[0],QDateTime::currentMSecsSinceEpoch());
+    if(!rawOk&&m_naSession.hasReceivedFrame()){
+        // A terminal receipt is historical evidence, not a live safety sample.
+        emit terminalDiagnosticEvidence(MemsPartial::values(m_naSession),MemsPartial::logName(kline));
+    }
     if(observed && m_naSession.partialPair()){
         // A short coherent pair can include every instrument safety field.
         // Evaluate the same fresh-sample interlock without a padded mems_data.
         if(!serviceInstrumentTest(nullptr,instrumentSampleClock.elapsed())){
+            emit terminalDiagnosticEvidence(MemsPartial::values(m_naSession),MemsPartial::logName(kline));
+            transportHealthy=false;
             {
                 QMutexLocker locker(&m_dataMutex);
                 m_naSnapshot.discardPair();
@@ -531,7 +552,7 @@ void MEMSInterface::runServiceLoop()
             emit readError();
             break;
         }
-        m_naSession.observeOrdinaryCoolantFault(raw.frame80[13],QDateTime::currentMSecsSinceEpoch());
+        if(raw.frame80[0]>13)m_naSession.observeOrdinaryCoolantFault(raw.frame80[13],QDateTime::currentMSecsSinceEpoch());
         {
             QMutexLocker locker(&m_dataMutex);
             m_naSnapshot=m_naSession;
@@ -587,6 +608,9 @@ void MEMSInterface::runServiceLoop()
       m_naSession.observeCompleteCoolantFault(nextData.dtc0,QDateTime::currentMSecsSinceEpoch());
       const bool instrumentOk=serviceInstrumentTest(&nextData,instrumentSampleClock.elapsed());
       if(!instrumentOk){
+#ifdef MEMS_NATIVE_KLINE_19
+        if(m_naSession.hasReceivedFrame())emit terminalDiagnosticEvidence(MemsPartial::values(m_naSession),MemsPartial::logName(family==MemsEcuFamily::Mems19));
+#endif
         transportHealthy = false;
         {
           QMutexLocker locker(&m_dataMutex);

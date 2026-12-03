@@ -12,7 +12,7 @@ inline QString name(bool kline){return kline?QStringLiteral("MEMS 1.9 80/7D"):QS
 inline QString logName(bool kline){return kline?QStringLiteral("MEMS19_PARTIAL"):QStringLiteral("ROSCO_PARTIAL");}
 inline QVariantMap values(const Mems16Na::SessionEvidence &s){
     QVariantMap out,raw,times;
-    if(!s.partialPair())return out;
+    if(!s.hasReceivedFrame())return out;
     const auto &a=s.extended80(), &b=s.extended7d();
     const qint64 now=s.rawPairReceivedAt();
     out.insert(QStringLiteral("_sample_received_at"),now);
@@ -79,6 +79,7 @@ inline QVariantMap values(const Mems16Na::SessionEvidence &s){
     const char *refs[]={"tps_ref1","tps_ref2","tps_ref3","tps_ref4"};
     for(unsigned i=0;i<4;++i)physical(refs[i],measured.throttleReference[i]);
     auto packet=[&](const char *key,const std::vector<std::uint8_t> &v){
+        if(v.empty()||v[0]!=v.size())return;
         const QString k=QString::fromLatin1(key);
         out.insert(k,QString::fromLatin1(QByteArray(reinterpret_cast<const char*>(v.data()),int(v.size())).toHex().toUpper()));
         times.insert(k,now);

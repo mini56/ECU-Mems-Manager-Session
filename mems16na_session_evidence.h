@@ -147,12 +147,11 @@ public:
         } else if(c==0x7D) {
             const bool ok=echo && reply_.size()>=2 && reply_.size()<=256 && reply_[1]==reply_.size()-1;
             havePair_=false;
-            if(have80_&&ok){
-                extended7d_.assign(reply_.begin()+1,reply_.end());
-                havePair_=true; // Transport receipt, independent of catalogue or frame variant.
-            }else{
-                extended80_.clear();extended7d_.clear();rawPairReceivedAt_=0;
-            }
+            extended7d_.clear();
+            if(ok)extended7d_.assign(reply_.begin()+1,reply_.end());
+            havePair_=have80_&&ok; // Only the matching pair is a complete sample.
+            if(!have80_)extended80_.clear();
+            if(!havePair_)rawPairReceivedAt_=0;
             have80_=false;
         } else {
             have80_=false; havePair_=false;
@@ -170,13 +169,13 @@ public:
     bool observeRawPair(const std::uint8_t* a, std::size_t na,
                         const std::uint8_t* b, std::size_t nb, std::int64_t receivedAt=0) {
         discardPair();
-        if(!a || !b || na==0 || nb==0 || na>255 || nb>255 ||
-           a[0]!=na || b[0]!=nb)return false;
-        extended80_.assign(a,a+na);
-        extended7d_.assign(b,b+nb);
-        rawPairReceivedAt_=receivedAt;
-        havePair_=true; // Validated raw receipt, not a decoder qualification.
-        return true;
+        const bool valid80=a&&na&&na<=255&&a[0]==na;
+        const bool valid7d=b&&nb&&nb<=255&&b[0]==nb;
+        if(valid80)extended80_.assign(a,a+na);
+        if(valid7d)extended7d_.assign(b,b+nb);
+        if(valid80||valid7d)rawPairReceivedAt_=receivedAt;
+        havePair_=valid80&&valid7d;
+        return havePair_; // Safety/complete-pair contract remains unchanged.
     }
     std::int64_t rawPairReceivedAt() const {return rawPairReceivedAt_;}
     // Transport validity is independent of the catalogue and exact profile size.
@@ -185,6 +184,7 @@ public:
                !extended7d_.empty() && extended7d_.size()<=255 &&
                extended80_[0]==extended80_.size() && extended7d_[0]==extended7d_.size();
     }
+    bool hasReceivedFrame() const {return frame80().bytes||frame7d().bytes;}
     bool partialPair() const {
         return rawPairValid() &&
             (extended80_.size()<28u || extended7d_.size()<32u);

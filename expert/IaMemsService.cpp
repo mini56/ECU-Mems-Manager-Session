@@ -617,7 +617,7 @@ void IaMemsService::setNaDiagnostic(const Mems16Na::SessionEvidence &na,const me
     const auto sample=IaMemsNa::observation(na,data,QDateTime::currentMSecsSinceEpoch());
     m_naHistory.append(sample);
     if(m_naHistory.size()>kMaximumSamples)m_naHistory.removeFirst();
-    IaResponseLogic::noteMeasurementTimestamp(sample.timestampMs);
+    addObservation(sample); // Same verified NA sample, without the legacy reinterpretation.
 }
 
 QString IaMemsService::naAnswer(const QString &question) const
@@ -992,7 +992,6 @@ QString IaMemsService::injectionAnswer(const QString &question) const
 
 void IaMemsService::addObservation(const ExpertObservation &observation)
 {
-    if(m_naEvidence.identifiedProfile())return;
     if (observation.timestampMs > 0)
         IaResponseLogic::noteMeasurementTimestamp(observation.timestampMs);
 
