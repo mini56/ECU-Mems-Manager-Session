@@ -442,6 +442,20 @@ int main(int argc, char **argv)
         shortOutputs.contains("output_request_engine_bay_fan")&&!shortOutputs.value("output_request_engine_bay_fan").toBool()&&
         !shortOutputs.contains("output_request_fuel_pump")&&!shortOutputs.contains("output_status_raw"),
         "2J short output block decodes only bits actually present");
+    // A partial reply after a complete one must not qualify missing bits
+    // as current, nor erase the last observed values used for history.
+    QVariantMap partialAfterFull;
+    decodeMeasurement(0x15,QByteArray::fromHex("61150442"),&partialAfterFull);
+    decodeMeasurement(0x15,QByteArray::fromHex("611501"),&partialAfterFull);
+    const auto partialAt=QDateTime::currentMSecsSinceEpoch();
+    ok&=require(partialAfterFull.value("output_request_fuel_pump").toBool()&&
+        !MemsStructuredSample::fieldAvailableForDisplay(partialAfterFull,QStringLiteral("output_request_fuel_pump"),partialAt)&&
+        !MemsStructuredSample::fieldAvailableForDisplay(partialAfterFull,QStringLiteral("output_status_raw"),partialAt)&&
+        MemsStructuredSample::fieldAvailableForDisplay(partialAfterFull,QStringLiteral("output_request_vis2"),partialAt)&&
+        partialAfterFull.value("output_request_vis2").toBool()&&
+        MemsStructuredSample::fieldAvailableForDisplay(partialAfterFull,QStringLiteral("output_request_cruise_disable"),partialAt)&&
+        !partialAfterFull.value("output_request_cruise_disable").toBool(),
+        "2J partial reply updates only received high-byte flags and preserves historical low byte");
     beginMeasurementAttempt(&outputs,0x15);
     ok&=require(!MemsStructuredSample::fieldAvailableForDisplay(outputs,QStringLiteral("output_request_fuel_pump"),QDateTime::currentMSecsSinceEpoch()),
         "failed read does not qualify an old output request as a new state");
