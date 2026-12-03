@@ -137,6 +137,13 @@ int main(int argc,char **argv)
     decodeMeasurement(0xFE,QByteArray::fromHex("61fe"),&values);
     ok&=check(MemsStructuredSample::hasNewEvidence(values,beforeUnknown),
         "positive unknown block is transport evidence without a decoded measurement");
+    QVariantMap refused;
+    Mems2JProtocol::PollCoverage coverage;
+    const bool captured=Mems2JProtocol::retainReadRefusal(&refused,QByteArray::fromHex("18000000"),QByteArray::fromHex("7f1831"));
+    coverage.observe(false,captured);
+    ok&=check(coverage.responded&&MemsStructuredSample::latestEvidenceReceived(refused)==0&&
+        MemsStructuredSample::latestJournalEvidence(refused)>0&&!refused.contains("faults_raw"),
+        "MEMS3 refusal proves transport but not DTC content");
     if(ok)qInfo()<<"PASS MEMS 3 XOR, K-Line responses, measurements and DTC catalog";
     return ok?0:1;
 }

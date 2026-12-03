@@ -57,8 +57,17 @@ inline qint64 clearAcknowledgedAt(const QVariantMap &values){
 inline bool hasRecordedReceipt(const QVariantMap &values){
     return latestEvidenceReceived(values)>0;
 }
+// Negative replies are journal evidence, never refreshed measurements.
+inline qint64 latestRefusalReceived(const QVariantMap &values){
+    const auto replies=values.value(QStringLiteral("_read_refusals")).toMap();
+    const auto times=values.value(QStringLiteral("_read_refusals_at")).toMap();
+    qint64 latest=0;
+    for(auto it=replies.cbegin();it!=replies.cend();++it)
+        if(!it.value().toString().isEmpty())latest=qMax(latest,times.value(it.key()).toLongLong());
+    return latest;
+}
 inline qint64 latestJournalEvidence(const QVariantMap &values){
-    return qMax(latestEvidenceReceived(values),clearAcknowledgedAt(values));
+    return qMax(qMax(latestEvidenceReceived(values),clearAcknowledgedAt(values)),latestRefusalReceived(values));
 }
 inline QVariantMap clearAcknowledgementEvidence(const QVariantMap &prior,const QByteArray &reply,qint64 at){
     if(reply.isEmpty()||at<=0)return {};
@@ -79,7 +88,7 @@ inline QVariantMap clearAcknowledgementEvidence(const QVariantMap &prior,const Q
 // The row belongs to the later acknowledgement event, not to an earlier
 // point in the CSV timeline where replay would reject it as out of order.
 inline qint64 recordTime(const QVariantMap &values,const QString &family,qint64 now){
-    const qint64 received=latestEvidenceReceived(values);
+    const qint64 received=qMax(latestEvidenceReceived(values),latestRefusalReceived(values));
     const qint64 clearedAt=values.value(QStringLiteral("_clear_acknowledged_at")).toLongLong();
     if(values.value(QStringLiteral("_clear_acknowledged")).toBool()&&clearedAt>=received&&clearedAt>0)
         return clearedAt;
@@ -88,17 +97,18 @@ inline qint64 recordTime(const QVariantMap &values,const QString &family,qint64 
     return cycleAt>=received&&cycleAt>0?cycleAt:now;
 }
 inline bool hasNewEvidence(const QVariantMap &current,const QVariantMap &previous){
-    // Both protocol sessions count positive packets independently of system
+    // Both protocol sessions count verified replies independently of system
     // time. This also preserves identical responses at the same clock tick
     // and after a wall-clock adjustment. Older receipts retain the fallback.
     const auto sequence=QStringLiteral("_receipt_sequence");
     if(current.contains(sequence)&&previous.contains(sequence)&&
        current.value(sequence).toULongLong()>previous.value(sequence).toULongLong()&&
-       latestEvidenceReceived(current)>0)return true;
+       latestJournalEvidence(current)>0)return true;
     // A changed packet at the same clock tick is still independently received
     // data; metadata-only status changes do not create an invented receipt.
     for(const auto &pair:{qMakePair(QStringLiteral("_received_at"),QString()),
-                          qMakePair(QStringLiteral("_measurement_packets_at"),QStringLiteral("_measurement_packets"))}){
+                          qMakePair(QStringLiteral("_measurement_packets_at"),QStringLiteral("_measurement_packets")),
+                          qMakePair(QStringLiteral("_read_refusals_at"),QStringLiteral("_read_refusals"))}){
         const auto times=current.value(pair.first).toMap(),oldTimes=previous.value(pair.first).toMap();
         const auto data=pair.second.isEmpty()?current:current.value(pair.second).toMap();
         const auto oldData=pair.second.isEmpty()?previous:previous.value(pair.second).toMap();

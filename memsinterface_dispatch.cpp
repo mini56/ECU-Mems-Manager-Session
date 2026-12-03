@@ -694,7 +694,7 @@ bool MEMSInterface::connectToECU()
     };
 
     // 2J is an independent K-Line/KWP2000 session, identified by a real ECU
-    // diagnostic dialogue and a valid 21 09 reply; never by USB VID/PID.
+    // diagnostic dialogue; 21 09 is optional, never a firmware/capability gate.
     const auto connectMems2J=[this, &cancelled](
         const DetectedSerialAdapter &adapter) -> bool {
         Mems2JProtocol::Session *session = new Mems2JProtocol::Session;

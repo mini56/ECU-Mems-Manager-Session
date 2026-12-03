@@ -182,9 +182,9 @@ public:
     {
         if (!isOpen() || cancelled()) return false;
         const quint8 ids[]={0xff,0x00,0x06,0x0a,0x0b,0x21};
-        int good=0;
+        Mems2JProtocol::PollCoverage coverage;
         for(quint8 id:ids) {
-            if(cancelled())return false;
+            if(cancelled()||!transportUsable())return false;
             const QByteArray request=id==0xff
                 ? QByteArray::fromHex("18000000")
                 : QByteArray::fromHex("21")+QByteArray(1,char(id));
@@ -193,24 +193,28 @@ public:
                 : QByteArray::fromHex("61")+QByteArray(1,char(id));
             QByteArray reply;
             const Status status=exchange(request,positive,450,cancelled,&reply);
-            if(status!=Positive&&status!=StoppedPositive){
+            const bool received=status==Positive||status==StoppedPositive;
+            const bool refused=status==Negative||status==StoppedNegative;
+            if(refused)Mems2JProtocol::retainReadRefusal(&m_values,request,reply);
+            coverage.observe(received,refused);
+            if(!received){
                 if(id==0xff)Mems2JProtocol::noteFaultReadFailure(&m_values);
+                if(status==StoppedNegative||cancelled()||!transportUsable())return false;
                 continue;
             }
             if(id==0xff) {
                 // Keep complete records from a partial response.
                 Mems2JProtocol::noteFaultReadSuccess(&m_values,reply,
                     reply.size()>=2&&(reply.size()-2)%3==0);
-                m_faults=decodeFaults(reply);++good;
+                m_faults=decodeFaults(reply);
             } else {
                 // A positive reply remains communication evidence even if
                 // this block has no complete documented measurement.
                 decodeMeasurement(id,reply,&m_values);
-                ++good;
             }
-            if(status==StoppedPositive)return false;
+            if(status==StoppedPositive||cancelled()||!transportUsable())return false;
         }
-        return good>0;
+        return coverage.responded&&!cancelled()&&transportUsable();
     }
 
     // Only invoked by an explicit user clear-fault action, never by connect.
@@ -255,7 +259,11 @@ private:
         if(!result.isEmpty())ecu_trace_bytes("RX",(const uint8_t*)result.constData(),(size_t)result.size());
         return result;
     }
-    enum Status { Timeout,Positive,Negative,StoppedPositive };
+    bool transportUsable() const {
+        return m_serial.isOpen()&&m_serial.error()!=QSerialPort::ResourceError&&
+            m_serial.error()!=QSerialPort::DeviceNotFoundError;
+    }
+    enum Status { Timeout,Positive,Negative,StoppedPositive,StoppedNegative };
     Status exchange(const QByteArray &command,const QByteArray &expected,
                     int timeout,const std::function<bool()> &cancelled,QByteArray *reply)
     {
@@ -297,7 +305,7 @@ private:
                    byte(payload,1)==byte(command,0)) {
                     if(byte(payload,2)==0x78)continue; // Response pending.
                     if(reply)*reply=payload;
-                    return (stopped||cancelled()||timer.elapsed()>=timeout)?Timeout:Negative;
+                    return (stopped||cancelled()||timer.elapsed()>=timeout)?StoppedNegative:Negative;
                 }
             }
             const int remaining=timeout-int(timer.elapsed());

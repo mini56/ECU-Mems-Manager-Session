@@ -1,5 +1,6 @@
 #include <QCoreApplication>
 #include <QDebug>
+#include <algorithm>
 #include "mems2jprotocol.h"
 #include "mems_structured_sample_qt.h"
 
@@ -267,6 +268,47 @@ int main(int argc, char **argv)
     historicalClear.remove(QStringLiteral("_clear_acknowledged_at"));
     ok&=require(MemsStructuredSample::recordTime(historicalClear,QStringLiteral("MEMS2J"),13000)==10000,
         "terminal data retains receipt time without inventing acknowledgement time");
+    {
+        int primary=0,extra=0;
+        QList<quint8> first;
+        for(int round=0;round<99;++round){
+            const auto plan=pollPlan(primary,extra);
+            auto unique=plan;std::sort(unique.begin(),unique.end());
+            ok&=require(plan.size()==22&&std::adjacent_find(unique.begin(),unique.end())==unique.end(),
+                "all established blocks covered without duplicates");
+            ok&=require(plan.at(0)==0x09&&plan.at(1)==0x19&&primary>=0&&primary<9&&extra>=0&&extra<11,
+                "usual leading requests and bounded rotation");
+            if(round==0)first=plan;
+        }
+        PollCoverage coverage;
+        int attempted=0;
+        for(int i=0;i<first.size()&&coverage.shouldRequest(i,scheduledPollCount());++i){
+            ++attempted;
+            coverage.observe(first.at(i)==0x3a,false);
+        }
+        ok&=require(coverage.responded&&attempted>scheduledPollCount(),"sparse unknown ECU discovered outside first subset");
+        PollCoverage refused;refused.observe(false,true);
+        ok&=require(refused.responded&&!refused.shouldRequest(scheduledPollCount(),scheduledPollCount()),
+            "actual service refusal proves link, not lost ECU");
+        PollCoverage silent;
+        ok&=require(!silent.responded&&silent.shouldRequest(21,scheduledPollCount()),"no response scans remaining established services");
+        QVariantMap negative;
+        ok&=require(retainReadRefusal(&negative,QByteArray::fromHex("2109"),QByteArray::fromHex("7f2131")),
+            "retain validated ECU refusal");
+        const qint64 at=MemsStructuredSample::latestRefusalReceived(negative);
+        ok&=require(at>0&&MemsStructuredSample::latestJournalEvidence(negative)==at&&
+            MemsStructuredSample::latestEvidenceReceived(negative)==0&&!negative.contains("rpm"),
+            "refusal is journal evidence, never a measurement");
+        const auto old=negative;
+        ok&=require(!retainReadRefusal(&negative,QByteArray::fromHex("2109"),QByteArray::fromHex("7f2231"))&&
+            !retainReadRefusal(&negative,QByteArray::fromHex("2109"),QByteArray::fromHex("7f2178"))&&negative==old,
+            "wrong service and pending response are not final refusal");
+        ok&=require(MemsStructuredSample::hasNewEvidence(negative,{})&&!MemsStructuredSample::hasNewEvidence(negative,old),
+            "terminal refusal retained only on actual receipt");
+        const auto recorded=MemsStructuredSample::readReceivedEvidenceJson(MemsStructuredSample::receivedEvidenceJson(negative));
+        ok&=require(recorded.value("_read_refusals").toMap().value("2109").toString()=="7F2131",
+            "refusal survives existing journal metadata");
+    }
     if(ok) qInfo() << "PASS MEMS 2J frames, authentication, measurements and Mini fault flags";
     return ok?0:1;
 }

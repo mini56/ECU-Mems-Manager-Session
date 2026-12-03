@@ -11,6 +11,7 @@
 #include "ecucommunicationtraceio.h"
 #include <QStringList>
 #include <QThread>
+#include <QList>
 #include <QVariantMap>
 #include <QtGlobal>
 #include <functional>
@@ -144,12 +145,50 @@ inline void noteReceivedAt(QVariantMap *out,const QString &key)
     out->insert(QStringLiteral("_received_at"),times);
 }
 // A reception counter belongs to the transport session, not the wall clock.
-// Only a positively received packet increments it; a stale cache or a
-// rejected request cannot create a new receipt.
+// Only a verified positive packet or an actual ECU refusal increments it;
+// a timeout, stale cache or unsent request cannot create a receipt.
 inline void notePacketReceipt(QVariantMap *out){
     const auto key=QStringLiteral("_receipt_sequence");
     out->insert(key,QVariant::fromValue(out->value(key).toULongLong()+qulonglong(1)));
 }
+// A negative response is proof of communication, not a sensor value.
+// Preserve it separately from positive measurements and fault reads.
+inline bool retainReadRefusal(QVariantMap *out,const QByteArray &request,const QByteArray &reply){
+    if(!out||request.isEmpty()||reply.size()<3||byte(reply,0)!=0x7f||
+       byte(reply,1)!=byte(request,0)||byte(reply,2)==0x78)return false;
+    const QString key=QString::fromLatin1(request.toHex().toUpper());
+    QVariantMap refusals=out->value(QStringLiteral("_read_refusals")).toMap();
+    QVariantMap times=out->value(QStringLiteral("_read_refusals_at")).toMap();
+    refusals.insert(key,QString::fromLatin1(reply.toHex().toUpper()));
+    times.insert(key,QDateTime::currentMSecsSinceEpoch());
+    out->insert(QStringLiteral("_read_refusals"),refusals);
+    out->insert(QStringLiteral("_read_refusals_at"),times);
+    notePacketReceipt(out);
+    return true;
+}
+struct PollCoverage {
+    bool responded=false;
+    void observe(bool positive,bool refused){responded=responded||positive||refused;}
+    bool shouldRequest(int index,int scheduled) const{return index<scheduled||!responded;}
+};
+// Existing read-only services, first the usual rotating subset, then the
+// remaining documented blocks as fallback. No new command is introduced.
+inline QList<quint8> pollPlan(int &primaryPosition,int &extraPosition){
+    static const quint8 primary[]={0x01,0x03,0x07,0x08,0x0A,0x0F,0x10,0x12,0x13};
+    static const quint8 extra[]={0x00,0x02,0x05,0x06,0x0B,0x0C,0x0D,0x11,0x21,0x25,0x3A};
+    constexpr int np=sizeof(primary)/sizeof(primary[0]),ne=sizeof(extra)/sizeof(extra[0]);
+    QList<quint8> ids={0x09,0x19};
+    for(int i=0;i<4;++i){
+        ids.append(primary[primaryPosition]);
+        primaryPosition=(primaryPosition+1)%np;
+    }
+    ids.append(extra[extraPosition]);
+    extraPosition=(extraPosition+1)%ne;
+    for(quint8 id:primary)if(!ids.contains(id))ids.append(id);
+    for(quint8 id:extra)if(!ids.contains(id))ids.append(id);
+    return ids;
+}
+inline constexpr int scheduledPollCount(){return 7;}
 // A failed request invalidates the current status, not the last received bytes.
 inline void noteFaultReadFailure(QVariantMap *out){
     out->insert(QStringLiteral("_faults_current"),false);
@@ -341,47 +380,41 @@ public:
     bool readCycle(const std::function<bool()> &cancelled)
     {
         if (!isOpen() || cancelled()) return false;
-        static const quint8 primary[] = {0x01,0x03,0x07,0x08,0x0A,0x0F,0x10,0x12,0x13};
-        static const quint8 extra[] = {0x00,0x02,0x05,0x06,0x0B,0x0C,0x0D,0x11,0x21,0x25,0x3A};
-        QList<quint8> ids = {0x09,0x19};
-        for (int i=0;i<4;++i)
-            ids.append(primary[(m_primaryPosition++) % (sizeof(primary)/sizeof(primary[0]))]);
-        ids.append(extra[(m_extraPosition++) % (sizeof(extra)/sizeof(extra[0]))]);
-        int good = 0;
-        for (quint8 id : ids)
+        const auto ids=pollPlan(m_primaryPosition,m_extraPosition);
+        PollCoverage coverage;
+        for(int index=0;index<ids.size()&&coverage.shouldRequest(index,scheduledPollCount());++index)
         {
-            if (cancelled()) return false;
+            if(cancelled()||!transportUsable())return false;
+            const quint8 id=ids.at(index);
             QByteArray payload;
             payload.append(char(0x21)); payload.append(char(id));
             QByteArray reply;
             const Status status = exchange(payload,payloadPrefix(id),400,cancelled,&reply);
             const bool received=status==Positive||status==StoppedPositive;
             if(id==0x19&&!received)noteFaultReadFailure(&m_values);
-            if (status == Negative)
-            {
-                // Do not blacklist a field for the entire ECU session.
-                // A temporary conditions-not-correct or security response
-                // may clear later; preserve every other working measurement.
+            const bool refused=status==Negative||status==StoppedNegative;
+            if(refused)retainReadRefusal(&m_values,payload,reply);
+            coverage.observe(received,refused);
+            if(!received){
+                // A refusal is not a transport failure or a permanent blacklist.
+                if(status==StoppedNegative||cancelled()||!transportUsable())return false;
                 continue;
             }
-            if (!received) continue;
             if (id==0x19)
             {
                 // A shorter reply can still contain recognized faults.
                 noteFaultReadSuccess(&m_values,reply,reply.size()>=29);
                 m_faults=decodeFaults(reply);
-                ++good;
             }
             else {
                 // A positive, framed response proves communication even if
                 // this variant has no complete documented field in the block.
                 // Only fields actually decoded receive measurement timestamps.
                 decodeMeasurement(id,reply,&m_values);
-                ++good;
             }
-            if(status==StoppedPositive)return false;
+            if(status==StoppedPositive||cancelled()||!transportUsable())return false;
         }
-        return good>0;
+        return coverage.responded&&!cancelled()&&transportUsable();
     }
 
     // RoverMEMS 2J routine 31 CB + 15 zero bytes; acknowledgement 71 CB.
@@ -430,7 +463,11 @@ private:
         if(!result.isEmpty())ecu_trace_bytes("RX",(const uint8_t*)result.constData(),(size_t)result.size());
         return result;
     }
-    enum Status { Timeout, Positive, Negative, StoppedPositive };
+    bool transportUsable() const {
+        return m_serial.isOpen()&&m_serial.error()!=QSerialPort::ResourceError&&
+            m_serial.error()!=QSerialPort::DeviceNotFoundError;
+    }
+    enum Status { Timeout, Positive, Negative, StoppedPositive, StoppedNegative };
     static QByteArray payloadPrefix(quint8 id)
     {
         QByteArray p;
@@ -482,7 +519,7 @@ private:
                 {
                     if (byte(payload,2)==0x78) continue; // response pending
                     if(reply)*reply=payload;
-                    return (stopped||cancelled()||timer.elapsed()>=timeout)?Timeout:Negative;
+                    return (stopped||cancelled()||timer.elapsed()>=timeout)?StoppedNegative:Negative;
                 }
                 // Ignore a frame from a previous request; never mislabel it.
             }
