@@ -87,6 +87,17 @@
         const double now=m_clock.elapsed()/1000.0;m_time.append(now);m_finalHistory.append(finalMs);const double cutoff=now-120.0;while(!m_time.isEmpty()&&m_time.first()<cutoff){m_time.remove(0);m_finalHistory.remove(0);}m_history->setData(m_time,m_finalHistory);refreshRaw();
     }
 
+    void setStructured2JMapping(const QString &firmware,bool received)
+    {
+        // Identification is asynchronous evidence, not the start of a new
+        // acquisition. Do not clear the chart when the ROM name arrives.
+        m_firmwareId=firmware;
+        m_baseAddr=m_transientAddr=m_counterAddr=0;
+        m_status->setText(I18n::text(received?7917:6803));
+        m_status->setStyleSheet(received?QStringLiteral("color:#65db79;"):QStringLiteral("color:#89959e;"));
+        refreshRaw();
+    }
+
     // 2J has no legacy ROSCO RAM mode here: reuse the already received
     // calculated final pulse, without creating base/transient/counter values.
     void appendStructured2J(const QVariantMap &values)
@@ -224,14 +235,14 @@ public:
             if(family==QStringLiteral("MEMS2J")){
                 // Same received identity for the dashboard and the status timer.
                 const QString name=MemsStructuredSample::firmwareName2J(values);
-                if(!m_structured2J||m_firmware!=name){
-                    m_structured2J=true;m_firmware=name;
+                if(!m_structured2J){
+                    m_structured2J=true;
                     m_dashboard->clearValues();
-                    m_dashboard->setMapping(name,false,true);
                 }
+                m_firmware=name;
                 double ms=0;
                 const bool available=MemsStructuredSample::calculatedInjection2J(values,1,QDateTime::currentMSecsSinceEpoch(),&ms);
-                m_dashboard->setMapping(name,available,true);
+                m_dashboard->setStructured2JMapping(name,available);
                 m_dashboard->appendStructured2J(values);
                 updateStatusSoon();
             }
@@ -322,6 +333,15 @@ public:
 private:
     void updateFirmware(const QString &firmware)
     {
+        if(m_ecuConnected&&m_mems->ecuFamily()==MemsEcuFamily::Mems2J){
+            if(!m_structured2J)m_dashboard->clearValues();
+            m_structured2J=true;m_firmware=firmware;
+            m_haveDiagnosticSample=false;m_hasKnownInjectionMap=false;
+            m_engineRunning=false;m_resumeInjectionAfterRpmCheck=false;m_map={0,0,0};
+            m_analysis->setInjectionRamReadAvailable(false,QString());
+            m_dashboard->setStructured2JMapping(firmware,false);
+            return;
+        }
         m_structured2J=false;
         const QString next=firmware;
         const bool identityChanged=next!=m_firmware;

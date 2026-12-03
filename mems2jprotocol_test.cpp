@@ -224,6 +224,13 @@ int main(int argc, char **argv)
     ok&=require(MemsStructuredSample::calculatedInjection2J(pulses,1,QDateTime::currentMSecsSinceEpoch(),&pulse)&&qAbs(pulse-14.124)<1e-9,"calculated pulse slot 1");
     ok&=require(MemsStructuredSample::calculatedInjection2J(pulses,2,QDateTime::currentMSecsSinceEpoch(),&pulse)&&pulse==0,"actual zero slot preserved");
     ok&=require(!MemsStructuredSample::calculatedInjection2J(pulses,5,QDateTime::currentMSecsSinceEpoch(),&pulse),"absent slot not invented");
+    const QStringList extendedHeaders{QStringLiteral("time"),QStringLiteral("rpm"),
+        QStringLiteral("injection_calculated1_ms"),QStringLiteral("injection_calculated1_ms_received_at")};
+    const auto restoredPulse=MemsStructuredSample::restoreRecordedFields(extendedHeaders,
+        QStringList{QStringLiteral("2026-12-03T17:24:00.000+01:00"),QStringLiteral("1250")},pulses);
+    ok&=require(restoredPulse.size()==4&&restoredPulse.at(1)==QStringLiteral("1250")&&
+        qAbs(restoredPulse.at(2).toDouble()-14.124)<1e-9&&restoredPulse.at(3).toLongLong()>0,
+        "older log recovers appended 2J pulse from same receipt");
     beginMeasurementAttempt(&pulses,0x0c);
     ok&=require(!MemsStructuredSample::calculatedInjection2J(pulses,1,QDateTime::currentMSecsSinceEpoch(),&pulse),"failed read not a new pulse");
     QVariantMap captured;

@@ -597,8 +597,19 @@ void AnalysisTab::parseCsv(const QString &path)
     for(int i=1;i<headers.size();++i){
         const QString raw=headers.at(i).trimmed();
         originalNames.append(raw);
-        names.append(friendlyColumnName(raw.isEmpty()
-            ?QStringLiteral("Col %1").arg(i):raw));
+        QString display;
+        if(structured&&structuredFamily==QStringLiteral("MEMS2J")){
+            for(const auto list:{MemsStructuredDisplay::fields(false),MemsStructuredDisplay::additional2JFields()})
+                for(int j=0;j<list.count;++j){
+                    const auto &f=list.rows[j];
+                    if(raw!=QString::fromLatin1(f.key))continue;
+                    display=f.rawLabel?QString::fromUtf8(f.rawLabel):I18n::text(f.label);
+                    if(*f.unit&&QString::fromLatin1(f.unit)!=QStringLiteral("0/1"))
+                        display+=QStringLiteral(" (")+QString::fromUtf8(f.unit)+QLatin1Char(')');
+                }
+        }
+        names.append(display.isEmpty()?friendlyColumnName(raw.isEmpty()
+            ?QStringLiteral("Col %1").arg(i):raw):display);
     }
     QVector<double> times;
     QVector<QVector<double>> values(count);
@@ -628,7 +639,9 @@ void AnalysisTab::parseCsv(const QString &path)
             // A comment belongs to exactly the following CSV record, not
             // any later row. Only recover already existing schema columns.
             rowEvidence=pendingEvidence;
-            fields=MemsStructuredSample::restoreRecordedFields(inputHeaders,fields,rowEvidence);
+            // The appended 2J columns are backed by the same recorded JSON.
+            const bool replay2J=structuredFamily==QStringLiteral("MEMS2J");
+            fields=MemsStructuredSample::restoreRecordedFields(replay2J?headers:inputHeaders,fields,rowEvidence);
             pendingEvidence.clear();
             if(partialReplay&&fields.size()<=inputHeaders.size()){
                 while(fields.size()<headers.size())fields<<QString();
