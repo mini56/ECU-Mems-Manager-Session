@@ -166,6 +166,15 @@ inline bool retainReadRefusal(QVariantMap *out,const QByteArray &request,const Q
     notePacketReceipt(out);
     return true;
 }
+// A validated response already in the receive buffer is not a timeout.
+// A deadline limits additional I/O; cancellation or a failed transport
+// still prevents continuing the session even when a final reply exists.
+enum class ReplyStatus { Timeout, Positive, Negative, StoppedPositive, StoppedNegative };
+inline ReplyStatus validatedReplyStatus(bool positive,bool cancelled,bool transportFailed){
+    if(cancelled||transportFailed)
+        return positive?ReplyStatus::StoppedPositive:ReplyStatus::StoppedNegative;
+    return positive?ReplyStatus::Positive:ReplyStatus::Negative;
+}
 struct PollCoverage {
     bool responded=false;
     void observe(bool positive,bool refused){responded=responded||positive||refused;}
@@ -372,16 +381,16 @@ public:
             !m_serial.waitForBytesWritten(400))
         { close(); return false; }
         QByteArray reply;
-        if (receive(QByteArray::fromHex("c1d58f"),0x81,1200,cancelled,&reply) != Positive ||
-            exchange(QByteArray::fromHex("10a0"),QByteArray::fromHex("50"),900,cancelled,&reply) != Positive ||
-            exchange(QByteArray::fromHex("2701"),QByteArray::fromHex("6701"),900,cancelled,&reply) != Positive ||
+        if (receive(QByteArray::fromHex("c1d58f"),0x81,1200,cancelled,&reply) != Status::Positive ||
+            exchange(QByteArray::fromHex("10a0"),QByteArray::fromHex("50"),900,cancelled,&reply) != Status::Positive ||
+            exchange(QByteArray::fromHex("2701"),QByteArray::fromHex("6701"),900,cancelled,&reply) != Status::Positive ||
             reply.size()<4)
         { close(); return false; }
         const quint16 seed = u16(reply,2);
         const quint16 key = seed ? generateKey(seed) : 0;
         QByteArray sendKey = QByteArray::fromHex("2702");
         sendKey.append(char(key>>8)); sendKey.append(char(key&0xFFu));
-        if (exchange(sendKey,QByteArray::fromHex("6702"),900,cancelled,&reply) != Positive)
+        if (exchange(sendKey,QByteArray::fromHex("6702"),900,cancelled,&reply) != Status::Positive)
         { close(); return false; }
 
         // The ECU has already confirmed wake-up, session, seed and key.
@@ -391,9 +400,9 @@ public:
         if (cancelled()) { close(); return false; }
         const Status initialStatus=exchange(QByteArray::fromHex("2109"),QByteArray::fromHex("6109"),
                                             900,cancelled,&reply);
-        if(initialStatus==Positive||initialStatus==StoppedPositive)
+        if(initialStatus==Status::Positive||initialStatus==Status::StoppedPositive)
             decodeMeasurement(0x09,reply,&m_values);
-        else if(initialStatus==Negative||initialStatus==StoppedNegative)
+        else if(initialStatus==Status::Negative||initialStatus==Status::StoppedNegative)
             retainReadRefusal(&m_values,QByteArray::fromHex("2109"),reply);
         // Initial refusals, too, belong to the actual ECU dialogue.
         if(initialReceipt)*initialReceipt=m_values;
@@ -415,17 +424,17 @@ public:
             payload.append(char(0x21)); payload.append(char(id));
             QByteArray reply;
             const Status status = exchange(payload,payloadPrefix(id),400,cancelled,&reply);
-            const bool received=status==Positive||status==StoppedPositive;
+            const bool received=status==Status::Positive||status==Status::StoppedPositive;
             if(!received){
                 if(id==0x19)noteFaultReadFailure(&m_values);
                 else beginMeasurementAttempt(&m_values,id);
             }
-            const bool refused=status==Negative||status==StoppedNegative;
+            const bool refused=status==Status::Negative||status==Status::StoppedNegative;
             if(refused)retainReadRefusal(&m_values,payload,reply);
             coverage.observe(received,refused);
             if(!received){
                 // A refusal is not a transport failure or a permanent blacklist.
-                if(status==StoppedNegative||cancelled()||!transportUsable())return false;
+                if(status==Status::StoppedNegative||cancelled()||!transportUsable())return false;
                 continue;
             }
             if (id==0x19)
@@ -440,7 +449,7 @@ public:
                 // Only fields actually decoded receive measurement timestamps.
                 decodeMeasurement(id,reply,&m_values);
             }
-            if(status==StoppedPositive||cancelled()||!transportUsable())return false;
+            if(status==Status::StoppedPositive||cancelled()||!transportUsable())return false;
         }
         return coverage.responded&&!cancelled()&&transportUsable();
     }
@@ -455,7 +464,7 @@ public:
         command.append(QByteArray(15,char(0)));
         QByteArray reply;
         const Status status=exchange(command,QByteArray::fromHex("71cb"),1000,cancelled,&reply);
-        const bool ok=status==Positive||status==StoppedPositive;
+        const bool ok=status==Status::Positive||status==Status::StoppedPositive;
         if(ok){
             if(acknowledgement)*acknowledgement=reply;
             // A clear acknowledgement is not a fresh fault read. Invalidate
@@ -495,7 +504,7 @@ private:
         return m_serial.isOpen()&&m_serial.error()!=QSerialPort::ResourceError&&
             m_serial.error()!=QSerialPort::DeviceNotFoundError;
     }
-    enum Status { Timeout, Positive, Negative, StoppedPositive, StoppedNegative };
+    using Status=ReplyStatus;
     static QByteArray payloadPrefix(quint8 id)
     {
         QByteArray p;
@@ -505,11 +514,12 @@ private:
                     int timeout, const std::function<bool()> &cancelled,
                     QByteArray *reply)
     {
+        if(cancelled()||!transportUsable())return Status::Timeout;
         m_lastSent=frame(command);
         if (m_lastSent.isEmpty() ||
             traceWrite(m_lastSent)!=m_lastSent.size() ||
             !m_serial.waitForBytesWritten(400))
-            return Timeout;
+            return Status::Timeout;
         return receive(positive,byte(command,0),timeout,cancelled,reply);
     }
     Status receive(const QByteArray &positive, quint8 service, int timeout,
@@ -541,13 +551,13 @@ private:
                 m_receive.remove(0,n+2);
                 if (candidate==m_lastSent) continue;
                 if (payload.startsWith(positive))
-                { if(reply)*reply=payload; return (stopped||cancelled()||timer.elapsed()>=timeout)?StoppedPositive:Positive; }
+                { if(reply)*reply=payload; return validatedReplyStatus(true,cancelled(),transportFailed||!transportUsable()); }
                 if (payload.size()>=3 && byte(payload,0)==0x7F &&
                     byte(payload,1)==service)
                 {
                     if (byte(payload,2)==0x78) continue; // response pending
                     if(reply)*reply=payload;
-                    return (stopped||cancelled()||timer.elapsed()>=timeout)?StoppedNegative:Negative;
+                    return validatedReplyStatus(false,cancelled(),transportFailed||!transportUsable());
                 }
                 // Ignore a frame from a previous request; never mislabel it.
             }
@@ -559,7 +569,7 @@ private:
                 m_serial.error()==QSerialPort::DeviceNotFoundError)
                 transportFailed=true;
         }
-        return Timeout;
+        return Status::Timeout;
     }
 
     QSerialPort m_serial;

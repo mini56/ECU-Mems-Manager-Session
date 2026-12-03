@@ -156,25 +156,25 @@ public:
         QByteArray reply;
         if (cancelled() ||
             exchange(QByteArray::fromHex("1a9a"),QByteArray::fromHex("5a9a"),
-                     1100,cancelled,&reply)!=Positive ||
+                     1100,cancelled,&reply)!=Status::Positive ||
             exchange(QByteArray::fromHex("10a0"),QByteArray::fromHex("50"),
-                     900,cancelled,&reply)!=Positive ||
+                     900,cancelled,&reply)!=Status::Positive ||
             exchange(QByteArray::fromHex("2701"),QByteArray::fromHex("6701"),
-                     900,cancelled,&reply)!=Positive ||
+                     900,cancelled,&reply)!=Status::Positive ||
             reply.size()<4) { close(); return false; }
         const quint16 seed=word(reply,2);
         if(seed!=0) {
             const quint16 key=Mems2JProtocol::generateKey(seed);
             QByteArray response=QByteArray::fromHex("2702");
             response.append(char(key>>8));response.append(char(key&0xff));
-            if (exchange(response,QByteArray::fromHex("6702"),900,cancelled,&reply)!=Positive)
+            if (exchange(response,QByteArray::fromHex("6702"),900,cancelled,&reply)!=Status::Positive)
             { close();return false; }
         }
         // Wake-up, diagnostic session and seed exchange are real ECU replies.
         // Optional ping or individual sensor refusal cannot undo this proof.
         exchange(QByteArray::fromHex("3e"),QByteArray::fromHex("7e"),
                  350,cancelled,&reply);
-        if(cancelled()) { close();return false; }
+        if(cancelled()||!transportUsable()) { close();return false; }
         m_ready=true;
         return true;
     }
@@ -194,14 +194,14 @@ public:
                 : QByteArray::fromHex("61")+QByteArray(1,char(id));
             QByteArray reply;
             const Status status=exchange(request,positive,450,cancelled,&reply);
-            const bool received=status==Positive||status==StoppedPositive;
-            const bool refused=status==Negative||status==StoppedNegative;
+            const bool received=status==Status::Positive||status==Status::StoppedPositive;
+            const bool refused=status==Status::Negative||status==Status::StoppedNegative;
             if(refused)Mems2JProtocol::retainReadRefusal(&m_values,request,reply);
             coverage.observe(received,refused);
             if(!received){
                 if(id==0xff)Mems2JProtocol::noteFaultReadFailure(&m_values);
                 else Mems2JProtocol::beginMeasurementAttempt(&m_values,id);
-                if(status==StoppedNegative||cancelled()||!transportUsable())return false;
+                if(status==Status::StoppedNegative||cancelled()||!transportUsable())return false;
                 continue;
             }
             if(id==0xff) {
@@ -214,7 +214,7 @@ public:
                 // this block has no complete documented measurement.
                 decodeMeasurement(id,reply,&m_values);
             }
-            if(status==StoppedPositive||cancelled()||!transportUsable())return false;
+            if(status==Status::StoppedPositive||cancelled()||!transportUsable())return false;
         }
         return coverage.responded&&!cancelled()&&transportUsable();
     }
@@ -227,7 +227,7 @@ public:
         QByteArray reply;
         const Status status=exchange(QByteArray::fromHex("140000"),QByteArray::fromHex("540000"),
                         1000,cancelled,&reply);
-        const bool ok=status==Positive||status==StoppedPositive;
+        const bool ok=status==Status::Positive||status==Status::StoppedPositive;
         if(ok){
             if(acknowledgement)*acknowledgement=reply;
             // A clear acknowledgement is not a fresh fault read. Invalidate
@@ -265,14 +265,15 @@ private:
         return m_serial.isOpen()&&m_serial.error()!=QSerialPort::ResourceError&&
             m_serial.error()!=QSerialPort::DeviceNotFoundError;
     }
-    enum Status { Timeout,Positive,Negative,StoppedPositive,StoppedNegative };
+    using Status=Mems2JProtocol::ReplyStatus;
     Status exchange(const QByteArray &command,const QByteArray &expected,
                     int timeout,const std::function<bool()> &cancelled,QByteArray *reply)
     {
+        if(cancelled()||!transportUsable())return Status::Timeout;
         m_lastSent=frame(command);
         if(m_lastSent.isEmpty() ||
            traceWrite(m_lastSent)!=m_lastSent.size() ||
-           !m_serial.waitForBytesWritten(400))return Timeout;
+           !m_serial.waitForBytesWritten(400))return Status::Timeout;
         QElapsedTimer timer;timer.start();
         bool transportFailed=false;
         for(;;) {
@@ -301,13 +302,13 @@ private:
                 if(packet==m_lastSent)continue;
                 if(payload.startsWith(expected)) {
                     if(reply)*reply=payload;
-                    return (stopped||cancelled()||timer.elapsed()>=timeout)?StoppedPositive:Positive;
+                    return Mems2JProtocol::validatedReplyStatus(true,cancelled(),transportFailed||!transportUsable());
                 }
                 if(payload.size()>=3 && byte(payload,0)==0x7f &&
                    byte(payload,1)==byte(command,0)) {
                     if(byte(payload,2)==0x78)continue; // Response pending.
                     if(reply)*reply=payload;
-                    return (stopped||cancelled()||timer.elapsed()>=timeout)?StoppedNegative:Negative;
+                    return Mems2JProtocol::validatedReplyStatus(false,cancelled(),transportFailed||!transportUsable());
                 }
             }
             const int remaining=timeout-int(timer.elapsed());
@@ -318,7 +319,7 @@ private:
                m_serial.error()==QSerialPort::ResourceError ||
                m_serial.error()==QSerialPort::DeviceNotFoundError)transportFailed=true;
         }
-        return Timeout;
+        return Status::Timeout;
     }
     QSerialPort m_serial;
     QByteArray m_receive,m_lastSent;

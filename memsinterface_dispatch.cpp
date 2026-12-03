@@ -631,10 +631,9 @@ bool MEMSInterface::connectToECU()
                 resetFailedTransport();
                 // A failed slow handshake can itself leave initialization
                 // incomplete. Give its retry the same quiet recovery.
-                if(detail==QStringLiteral("no-iso9141-key-bytes")||
-                   detail==QStringLiteral("address-confirmation-missing"))
-                    noteMems19Closure(adapter.devicePath);
-                if (attempt == 0 && detail == QStringLiteral("no-iso9141-key-bytes"))
+                const bool recoverable=Mems19Protocol::retryableWakeFailure(detail);
+                if(recoverable)noteMems19Closure(adapter.devicePath);
+                if (attempt == 0 && recoverable && !cancelled())
                 {
                     emit mems19WakeupDiagnostic(adapter.portName, QStringLiteral("iso9141-wakeup-retry"));
                     continue;
@@ -647,6 +646,7 @@ bool MEMSInterface::connectToECU()
             {
                 emit mems19WakeupDiagnostic(adapter.portName, QStringLiteral("kline-ecu-init-failed"));
                 resetFailedTransport();
+                noteMems19Closure(adapter.devicePath);
                 if (attempt == 0 && !cancelled())
                 {
                     emit mems19WakeupDiagnostic(adapter.portName, QStringLiteral("kline-ecu-init-retry"));

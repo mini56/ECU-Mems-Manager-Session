@@ -14,6 +14,18 @@ int main(int argc, char **argv)
     };
     using namespace Mems2JProtocol;
     bool ok=true;
+    // A verified, buffered response is usable at the end of the read
+    // window. Only cancellation or a real transport failure interrupts it.
+    for(bool positive:{false,true}){
+        ok&=require(validatedReplyStatus(positive,false,false)==
+            (positive?ReplyStatus::Positive:ReplyStatus::Negative),"validated reply remains usable");
+        for(bool cancelled:{false,true})for(bool failed:{false,true}){
+            if(!cancelled&&!failed)continue;
+            ok&=require(validatedReplyStatus(positive,cancelled,failed)==
+                (positive?ReplyStatus::StoppedPositive:ReplyStatus::StoppedNegative),
+                "validated terminal reply retained without continuing failed session");
+        }
+    }
     ok &= require(frame(QByteArray::fromHex("2109"))==QByteArray::fromHex("0221092c"),"RPM request");
     ok &= require(frame(QByteArray::fromHex("2119"))==QByteArray::fromHex("0221193c"),"fault request");
     ok &= require(frame(QByteArray::fromHex("2101"))==QByteArray::fromHex("02210124"),"coolant request");

@@ -2,6 +2,7 @@
 #define MEMS19PROTOCOL_H
 
 #include <QByteArray>
+#include <QString>
 #include <QtGlobal>
 
 // Pure MEMS 1.9 ISO 9141 wake-up helpers. No serial I/O, ECU lookup, or UI.
@@ -25,6 +26,13 @@ inline int quietBeforeSlowInitMs(qint64 elapsedSinceClose)
     if(elapsedSinceClose<0||elapsedSinceClose>=kRecentCloseQuietMs)
         return kIdleBeforeSlowInitMs;
     return qMax(kIdleBeforeSlowInitMs,kRecentCloseQuietMs-int(elapsedSinceClose));
+}
+
+// Both failures mean the slow initialization was incomplete. A single
+// retry is already budgeted for this recovery, never for a port error.
+inline bool retryableWakeFailure(const QString &detail){
+    return detail==QStringLiteral("no-iso9141-key-bytes")||
+           detail==QStringLiteral("address-confirmation-missing");
 }
 
 // Start bit (0), eight LSB-first data bits, and stop bit (1).

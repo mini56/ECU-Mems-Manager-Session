@@ -13,6 +13,12 @@ int main(int argc,char **argv)
         return ok;
     };
     bool ok=true;
+    using Mems2JProtocol::ReplyStatus;
+    ok&=check(Mems2JProtocol::validatedReplyStatus(true,false,false)==ReplyStatus::Positive&&
+        Mems2JProtocol::validatedReplyStatus(false,false,false)==ReplyStatus::Negative&&
+        Mems2JProtocol::validatedReplyStatus(true,true,false)==ReplyStatus::StoppedPositive&&
+        Mems2JProtocol::validatedReplyStatus(false,false,true)==ReplyStatus::StoppedNegative,
+        "shared validated reply classification preserves integrity and cancellation");
     ok&=check(frame(QByteArray::fromHex("1a9a"))==
               QByteArray::fromHex("b813f7021a9ade"),"8E1 MEMS3 wake frame");
     ok&=check(frame(QByteArray::fromHex("140000"))==

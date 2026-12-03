@@ -35,6 +35,13 @@ int main()
     require(Mems19Protocol::quietBeforeSlowInitMs(3200)==2000,"ordinary idle is minimum");
     require(Mems19Protocol::quietBeforeSlowInitMs(10000)==2000,"no extra delay after recovery");
 
+    require(Mems19Protocol::retryableWakeFailure(QStringLiteral("no-iso9141-key-bytes"))&&
+        Mems19Protocol::retryableWakeFailure(QStringLiteral("address-confirmation-missing")),
+        "both incomplete slow handshakes qualify for existing retry");
+    for(const char *failure:{"port-open-failed","break-control-unavailable","key-ack-write-failed",
+                            "connection-cancelled","shutdown-requested",""})
+        require(!Mems19Protocol::retryableWakeFailure(QString::fromLatin1(failure)),
+            "hardware failure or cancellation must not trigger retry");
     // The serial read may be fragmented, echoed, or preceded by zeroes.
     quint8 complementedKey = 0;
     require(!Mems19Protocol::keyComplement(QByteArray(), &complementedKey),
