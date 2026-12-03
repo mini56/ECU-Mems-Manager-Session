@@ -73,31 +73,65 @@ static bool normalize(const char *in,char port[16])
     snprintf(port,16,"COM%lu",n);
     return true;
 }
-/* Port identifiers must be lossless ASCII; unlike descriptions, never
- * truncate or discard an invalid suffix and accidentally select a port. */
+/* Parse bounded wide identifiers directly, without a scratch-size limit. */
+static bool normalize_wide_span(const wchar_t* in,size_t count,char port[16])
+{
+    unsigned long n=0;
+    size_t i=0;
+    if(!in||!count)return false;
+    while(i<count&&(in[i]==L' '||in[i]==L'\t'))++i;
+    if(count-i>=4u&&wmemcmp(in+i,L"\\\\.\\",4u)==0)i+=4u;
+    if(count-i<4u||
+       (in[i]!=L'C'&&in[i]!=L'c')||
+       (in[i+1]!=L'O'&&in[i+1]!=L'o')||
+       (in[i+2]!=L'M'&&in[i+2]!=L'm'))return false;
+    i+=3u;
+    if(in[i]<L'0'||in[i]>L'9')return false;
+    while(i<count&&in[i]>=L'0'&&in[i]<=L'9'){
+        if(n>6553u)return false;
+        n=n*10u+(unsigned)(in[i++]-L'0');
+        if(n>65535u)return false;
+    }
+    while(i<count&&(in[i]==L' '||in[i]==L'\t'))++i;
+    if(i!=count||!n)return false;
+    snprintf(port,16,"COM%lu",n);
+    return true;
+}
 static bool normalize_wide_port(const wchar_t *in,char port[16])
 {
-    char ascii[64];
-    size_t n=0;
-    if(!in)return false;
-    while(in[n]){
-        if(n>=sizeof(ascii)-1 || (unsigned long)in[n]>0x7fu)return false;
-        ascii[n]=(char)in[n];++n;
-    }
-    ascii[n]=0;
-    return normalize(ascii,port);
+    return in&&normalize_wide_span(in,wcslen(in),port);
 }
 /* REG_SZ may lack a terminator; reject any nonzero suffix after an embedded NUL. */
 static bool normalize_registry_port(const wchar_t *in,size_t count,char port[16])
 {
-    wchar_t name[64];
     size_t end=0;
-    if(!in||!count||count>=sizeof(name)/sizeof(name[0]))return false;
+    if(!in||!count)return false;
     while(end<count&&in[end])++end;
     for(size_t i=end;i<count;++i)if(in[i])return false;
-    memcpy(name,in,end*sizeof(*in));
-    name[end]=0;
-    return normalize_wide_port(name,port);
+    return normalize_wide_span(in,end,port);
+}
+/* Read the complete registry value; never silently truncate a port name.
+ * If the value grows between queries, retry only on a strictly larger size. */
+static bool read_registry_port(HKEY key,char port[16])
+{
+    DWORD type=0,bytes=0;
+    wchar_t* data=NULL;
+    bool ok=false;
+    if(RegQueryValueExW(key,L"PortName",NULL,&type,NULL,&bytes)!=ERROR_SUCCESS||
+       type!=REG_SZ||!bytes)return false;
+    for(;;){
+        if(bytes%sizeof(wchar_t)||(uint64_t)bytes>SIZE_MAX)break;
+        wchar_t* next=(wchar_t*)realloc(data,(size_t)bytes);
+        if(!next)break;
+        data=next;
+        DWORD actual=bytes;
+        const LONG rc=RegQueryValueExW(key,L"PortName",NULL,&type,(LPBYTE)data,&actual);
+        if(rc==ERROR_MORE_DATA&&actual>bytes){bytes=actual;continue;}
+        if(rc==ERROR_SUCCESS&&type==REG_SZ&&actual<=bytes&&!(actual%sizeof(wchar_t)))
+            ok=normalize_registry_port(data,actual/sizeof(wchar_t),port);
+        break;
+    }
+    free(data);return ok;
 }
 static void utf8(const wchar_t *w,char *dst,size_t capacity)
 {
@@ -217,8 +251,8 @@ static bool enumerate_setup(adapter_list *l,bool *success)
     for(i=0;;++i){
         SP_DEVINFO_DATA dev;
         HKEY key;
-        DWORD type=0,bytes;
-        wchar_t port_w[64],buf[2048];
+        DWORD type=0;
+        wchar_t buf[2048];
         char port[16];
         mems_manager_serial_adapter a;
         memset(&dev,0,sizeof(dev));dev.cbSize=sizeof(dev);
@@ -228,11 +262,9 @@ static bool enumerate_setup(adapter_list *l,bool *success)
         }
         key=SetupDiOpenDevRegKey(set,&dev,DICS_FLAG_GLOBAL,0,DIREG_DEV,KEY_QUERY_VALUE);
         if(key==INVALID_HANDLE_VALUE)continue;
-        memset(port_w,0,sizeof(port_w));bytes=sizeof(port_w)-sizeof(wchar_t);
-        LONG rc=RegQueryValueExW(key,L"PortName",NULL,&type,(LPBYTE)port_w,&bytes);
+        const bool valid_port=read_registry_port(key,port);
         RegCloseKey(key);
-        if(rc!=ERROR_SUCCESS||type!=REG_SZ||bytes>sizeof(port_w)-sizeof(wchar_t)||bytes%sizeof(wchar_t))continue;
-        if(!normalize_registry_port(port_w,bytes/sizeof(wchar_t),port))continue;
+        if(!valid_port)continue;
         if(!make_adapter(port,true,&a))continue;
         if(property(set,&dev,SPDRP_FRIENDLYNAME,buf,2048,&type)&&type==REG_SZ)
             utf8(buf,a.description,sizeof(a.description));

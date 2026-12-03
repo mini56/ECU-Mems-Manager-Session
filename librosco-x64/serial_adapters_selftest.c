@@ -63,6 +63,18 @@ int main(void)
         CHECK(!normalize_wide_port(L"COM3\u00e9",port));
         CHECK(!normalize_wide_port(bad_surrogate,port));
         CHECK(!normalize_wide_port(long_name,port));
+        long_name[63]=L' ';
+        CHECK(normalize_wide_port(long_name,port)&&!strcmp(port,"COM3"));
+        wchar_t zeros[512];char ascii[512];
+        for(size_t k=0;k<511u;++k){zeros[k]=L'0';ascii[k]='0';}
+        wmemcpy(zeros,L"COM",3);memcpy(ascii,"COM",3);
+        zeros[510]=L'7';ascii[510]='7';zeros[511]=0;ascii[511]=0;
+        CHECK(normalize(ascii,port)&&!strcmp(port,"COM7"));
+        CHECK(normalize_wide_port(zeros,port)&&!strcmp(port,"COM7"));
+        CHECK(normalize_registry_port(zeros,511,port)&&!strcmp(port,"COM7"));
+        zeros[510]=L'X';
+        CHECK(!normalize_wide_port(zeros,port));
+        CHECK(!normalize_registry_port(zeros,512,port));
         CHECK(!normalize_wide_port(NULL,port));
         CHECK(!normalize_wide_port(L"",port));
     }
@@ -76,7 +88,10 @@ int main(void)
         CHECK(normalize_registry_port(unterminated,4,port)&&strcmp(port,"COM7")==0);
         CHECK(!normalize_registry_port(NULL,4,port));
         CHECK(!normalize_registry_port(unterminated,0,port));
-        CHECK(!normalize_registry_port(unterminated,64,port));
+        wchar_t padded[512]={L'C',L'O',L'M',L'7'};
+        CHECK(normalize_registry_port(padded,512,port)&&!strcmp(port,"COM7"));
+        padded[511]=L'X';
+        CHECK(!normalize_registry_port(padded,512,port));
     }
     CHECK(!normalize("COM0",port));CHECK(!normalize("COM65536",port));
     CHECK(!normalize("COM4x",port));CHECK(!normalize("LPT1",port));
