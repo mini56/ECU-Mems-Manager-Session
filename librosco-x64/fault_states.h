@@ -104,8 +104,9 @@ ROSCO_API bool mems_manager_mems2j_decode_firmware_faults(const uint8_t* payload
  * frame=0 selects no interpretation, retaining the historical raw group
  * location; all other fields must then be zero. Otherwise frame=80h/7Dh,
  * exact_length includes the length byte, offset is nonzero and within it.
- * fault_mask and state_mask must be disjoint; active_low_mask is a subset
- * of fault_mask. Circuit IDs for classified bits must be nonzero.
+ * Each classified bit must belong to exactly one of fault_mask/state_mask;
+ * active_low_mask applies only to fault bits. Circuit IDs for classified
+ * bits must be nonzero. A conflict excludes that bit from interpretation.
  * Unclassified bits always remain raw. A length mismatch never decodes.
  * not_used is an explicit qualified statement about a group, not inferred
  * from FF or any other value; cannot coexist with classified bits.
@@ -125,9 +126,10 @@ typedef struct mems_rosco_dtc_evidence {
  * prefix only; later groups retain raw historical candidates. Counts above
  * seven disable optional rules; structurally invalid rules leave that
  * group unverified. For a structurally valid exact layout, an invalid
- * circuit mapping leaves only that bit unclassified; independent valid
- * bit mappings survive, and the group stays UNVERIFIED. Invalid circuit
- * labels cannot establish NOT_USED. Invalid/missing frame is excluded
+ * circuit mapping, conflicting fault/state masks or polarity on a non-fault
+ * bit leaves only the affected bit unclassified; independent valid bit
+ * mappings survive, and the group stays UNVERIFIED. Contradictory NOT_USED
+ * rules never qualify a group. Invalid/missing frame is excluded
  * (length zero); at least one valid frame is required.
  * Inputs may overlap output. No invalid mapping qualifies data. */
 ROSCO_API bool mems_manager_rosco_decode_qualified_dtc(const uint8_t* frame80,size_t length80,

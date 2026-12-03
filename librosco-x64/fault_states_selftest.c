@@ -195,6 +195,42 @@ int main(void)
             }
             x[254]=0xA5;
         }
+        /* Contradictory bit masks and polarity cannot erase an independent
+         * fault or state. Preserve each raw byte and the exact layout. */
+        {
+            const mems_rosco_dtc_layout mixed={0x80,255,254,3,4,2,0,
+                {MEMS_DTC_COOLANT,MEMS_DTC_INTAKE,MEMS_DTC_THROTTLE_SWITCH}};
+            for(unsigned conflict=0;conflict<5u;++conflict){
+                mems_rosco_dtc_layout candidate=mixed;
+                uint8_t faults=3,states=4;
+                switch(conflict){
+                case 0:candidate.state_mask|=1;faults&=(uint8_t)~1u;break;
+                case 1:candidate.state_mask|=2;faults&=(uint8_t)~2u;break;
+                case 2:candidate.fault_mask|=4;states=0;break;
+                case 3:candidate.active_low_mask|=4;states=0;break;
+                case 4:candidate.active_low_mask|=8;break;
+                }
+                for(unsigned v=0;v<256u;++v){
+                    x[254]=(uint8_t)v;
+                    CHECK(mems_manager_rosco_decode_qualified_dtc(x,255,y,32,&candidate,1,&e));
+                    CHECK(e.groups[0].availability==MEMS_DTC_UNVERIFIED&&e.groups[0].raw==v&&
+                        e.groups[0].fault_bits==((v^2u)&faults)&&e.groups[0].state_bits==(v&states)&&
+                        e.groups[0].unknown_bits==(v&~(faults|states)));
+                    for(unsigned bit=0;bit<8u;++bit)
+                        CHECK(e.groups[0].circuit[bit]==(((faults|states)&(1u<<bit))?mixed.circuit[bit]:0));
+                    CHECK(!memcmp(e.raw80,x,255)&&!memcmp(e.raw7d,y,32));
+                }
+            }
+            /* A contradictory whole-group statement remains unqualified. */
+            mems_rosco_dtc_layout bad=mixed;
+            bad.not_used=1;
+            CHECK(mems_manager_rosco_decode_qualified_dtc(x,255,y,32,&bad,1,&e));
+            CHECK(e.groups[0].availability==MEMS_DTC_UNVERIFIED&&!e.groups[0].fault_bits&&!e.groups[0].state_bits);
+            bad=(mems_rosco_dtc_layout){0x80,255,254,0,0,1,1,{0}};
+            CHECK(mems_manager_rosco_decode_qualified_dtc(x,255,y,32,&bad,1,&e));
+            CHECK(e.groups[0].availability==MEMS_DTC_UNVERIFIED&&!e.groups[0].fault_bits&&!e.groups[0].state_bits);
+            x[254]=0xA5;
+        }
         rules[0].state_mask=1;
         CHECK(mems_manager_rosco_decode_qualified_dtc(x,255,NULL,0,rules,7,&e));
         rules[0].state_mask=0;rules[0].active_low_mask=2;

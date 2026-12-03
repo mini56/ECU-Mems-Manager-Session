@@ -276,18 +276,20 @@ bool mems_manager_rosco_decode_qualified_dtc(const uint8_t* frame80,size_t lengt
                 if(p->exact_length||p->offset||known||p->active_low_mask||p->not_used)valid=false;
             }else{
                 if((p->frame!=0x80u&&p->frame!=0x7Du)||!p->offset||
-                   p->offset>=p->exact_length||(p->fault_mask&p->state_mask)||
-                   (p->active_low_mask&(uint8_t)~p->fault_mask)||p->not_used>1u||
-                   (p->not_used&&known))valid=false;
+                   p->offset>=p->exact_length||p->not_used>1u||
+                   (p->not_used&&(known||p->active_low_mask)))valid=false;
             }
-            /* The frame/location and mask relationships are structural.
-             * A bad circuit label, however, cannot erase other qualified
-             * bits in the same byte. Keep those bits raw and mark the
-             * group unverified rather than inventing a circuit. */
+            /* Frame/location and a contradictory whole-group NOT_USED
+             * declaration are structural. Mask overlap, polarity and
+             * circuit-label errors affect individual bits only. Keep the
+             * conflicting bit raw and the entire group unverified; preserve
+             * other mappings whose independent requirements are met. */
             for(unsigned bit=0;bit<8u;++bit){
                 const uint8_t mask=(uint8_t)(1u<<bit);
                 const bool classified=(known&mask)!=0;
-                if(classified?(!p->circuit[bit]||p->circuit[bit]>MEMS_DTC_TRIM):p->circuit[bit]!=0){
+                const bool conflict=((p->fault_mask&p->state_mask&mask)!=0)||
+                    ((p->active_low_mask&mask)!=0&&!(p->fault_mask&mask));
+                if(conflict||(classified?(!p->circuit[bit]||p->circuit[bit]>MEMS_DTC_TRIM):p->circuit[bit]!=0)){
                     incomplete_mapping=true;
                     if(!qualified||p->not_used)valid=false;
                 }else if(classified){
