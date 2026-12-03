@@ -508,5 +508,42 @@ int main(void)
         rom[0xD78]^=1;rom[0xDA6]^=1;
         CHECK(mems_manager_legacy_startup_inspect(0x2000,rom,NULL,sizeof(rom),&q)&&(q.flags&MEMS_START_REGISTER_TEST_CODE)&&!(q.flags&MEMS_START_RAM_TEST_CODE));
     }
+    {
+        /* Synthetic EEPROM words, not purported ECU dumps. Independent
+         * expected residues are derived from the observed arithmetic. */
+        uint16_t page[18]={0xFFFFu,0xAAAAu,0x1234u,0xFFFFu};
+        page[17]=0x4323u;
+        mems_legacy_eeprom_checksum_report q,old;
+        CHECK(mems_manager_legacy_eeprom_checksum(MEMS_EEPROM_PAGE_AAAA,page,18,&q)&&
+            q.sum_without_stored==0xBCDDu&&q.calculated==0x4323u&&q.stored==0x4323u&&q.matches&&!q.raw_residue);
+        page[0]=0;page[1]=0xFFFFu;
+        CHECK(mems_manager_legacy_eeprom_checksum(MEMS_EEPROM_PAGE_AAAA,page,18,&q)&&q.matches&&q.raw_residue==0x5555u);
+        page[1]=0xAAAAu;page[2]^=1u;
+        CHECK(mems_manager_legacy_eeprom_checksum(MEMS_EEPROM_PAGE_AAAA,page,18,&q)&&!q.matches&&q.raw_residue==1u);
+        uint16_t record[12]={0xA555u,0x1234u};
+        record[11]=0x4877u;
+        CHECK(mems_manager_legacy_eeprom_checksum(MEMS_EEPROM_RECORD12,record,12,&q)&&
+            q.sum_without_stored==0xB789u&&q.calculated==0x4877u&&q.matches&&!q.raw_residue);
+        record[0]=0xAA55u;
+        CHECK(mems_manager_legacy_eeprom_checksum(MEMS_EEPROM_RECORD12,record,12,&q)&&
+            !q.matches&&q.calculated==0x4377u&&q.raw_residue==0x0500u);
+        record[11]=0x4377u;
+        CHECK(mems_manager_legacy_eeprom_checksum(MEMS_EEPROM_RECORD12,record,12,&q)&&q.matches&&!q.raw_residue);
+        old=q;
+        CHECK(!mems_manager_legacy_eeprom_checksum(MEMS_EEPROM_RECORD12,record,11,&q)&&!memcmp(&q,&old,sizeof(q)));
+        CHECK(!mems_manager_legacy_eeprom_checksum(MEMS_EEPROM_PAGE_AAAA,page,2,&q)&&!memcmp(&q,&old,sizeof(q)));
+        CHECK(!mems_manager_legacy_eeprom_checksum(0,page,18,&q)&&!memcmp(&q,&old,sizeof(q)));
+        CHECK(!mems_manager_legacy_eeprom_checksum(MEMS_EEPROM_PAGE_AAAA,NULL,18,&q)&&!memcmp(&q,&old,sizeof(q)));
+        CHECK(!mems_manager_legacy_eeprom_checksum(MEMS_EEPROM_PAGE_AAAA,page,18,NULL));
+        /* Modulo arithmetic, independent of firmware and all 16-bit
+         * payload values; compare known additive inverse identities. */
+        uint16_t minimal[3]={0,0xAAAAu,0x5556u};
+        CHECK(mems_manager_legacy_eeprom_checksum(MEMS_EEPROM_PAGE_AAAA,minimal,3,&q)&&q.matches);
+        for(unsigned v=0;v<=65535u;++v){
+            record[0]=(uint16_t)v;record[1]=0;
+            record[11]=(uint16_t)(65536u-v);
+            CHECK(mems_manager_legacy_eeprom_checksum(MEMS_EEPROM_RECORD12,record,12,&q)&&q.matches&&!q.raw_residue);
+        }
+    }
     printf("FIRMWARE_ANALYSIS %u/%u\n",checks-failures,checks);return failures?1:0;
 }

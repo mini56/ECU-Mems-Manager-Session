@@ -42,6 +42,33 @@ ROSCO_API bool mems_manager_firmware_next_difference(const uint8_t* a,size_t na,
 /* Compare supplied bytes to the immutable catalogue row (size and SHA256).
  * Not a manufacturer checksum or ECU identity confirmation. */
 ROSCO_API bool mems_manager_firmware_verify_reference(size_t index,const uint8_t* bytes,size_t length);
+
+/* Independently qualified serial EEPROM formats, not program ROM.
+ * The caller supplies complete 16-bit words in host numeric order,
+ * decoded from the EEPROM capture with independently established layout.
+ * No family/reference allowlist, ECU access, EEPROM write or ROM
+ * checksum inference. A computed match is only arithmetic integrity.
+ * PAGE_AAAA: first word excluded, second word is the observed status;
+ * canonical checksum covers logical AAAA, following words, and final
+ * stored word. Raw residue instead uses the observed second word.
+ * RECORD12: twelve words including the first marker and last checksum.
+ * The arithmetic does not establish whether a record is active, whether
+ * a marker is appropriate, or whether the supplied region is authentic.
+ * PAGE_AAAA length is independently qualified by the caller; >=3 words
+ * are needed to distinguish the two header words and stored checksum.
+ * True means calculated, not verified by the ECU. Invalid arguments
+ * leave the output unchanged. */
+enum {
+    MEMS_EEPROM_PAGE_AAAA=1,
+    MEMS_EEPROM_RECORD12=2
+};
+typedef struct mems_legacy_eeprom_checksum_report {
+    uint16_t sum_without_stored,calculated,stored,raw_residue;
+    uint8_t matches,reserved[3];
+} mems_legacy_eeprom_checksum_report;
+ROSCO_API bool mems_manager_legacy_eeprom_checksum(uint8_t layout,
+    const uint16_t* words,size_t count,mems_legacy_eeprom_checksum_report* out);
+
 /* Offline MEMS 2J full-ROM integrity calculation. Image must contain exactly
  * 0x20000 consecutive bytes from physical 0x100000 through 0x11FFFF.
  * Big-endian 16-bit words, sum modulo 65536, expected 0xAA55.

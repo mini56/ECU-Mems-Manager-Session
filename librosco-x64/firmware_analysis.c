@@ -133,6 +133,36 @@ bool mems_manager_firmware_verify_reference(size_t index,const uint8_t* bytes,si
         mems_manager_firmware_sha256(bytes,length,digest)&&!memcmp(digest,r.sha256,65);
 }
 
+/* The serial EEPROM read routines accumulate 16-bit words modulo 65536.
+ * 1.3 page-format code initializes the sum with logical AAAA, while
+ * 1.6 NA record-format code accumulates the observed marker itself.
+ * Deliberately separate these from all program-ROM analysis. */
+bool mems_manager_legacy_eeprom_checksum(uint8_t layout,
+    const uint16_t* words,size_t count,mems_legacy_eeprom_checksum_report* out)
+{
+    mems_legacy_eeprom_checksum_report r={0};
+    uint16_t sum=0,raw=0;
+    size_t first;
+    if(!words||!out)return false;
+    switch(layout){
+    case MEMS_EEPROM_PAGE_AAAA:
+        if(count<3u||count>SIZE_MAX/sizeof(*words))return false;
+        first=2u;sum=0xAAAAu;raw=words[1];break;
+    case MEMS_EEPROM_RECORD12:
+        if(count!=12u)return false;
+        first=0;break;
+    default:return false;
+    }
+    for(size_t i=first;i<count-1u;++i){
+        sum=(uint16_t)(sum+words[i]);
+        raw=(uint16_t)(raw+words[i]);
+    }
+    r.sum_without_stored=sum;r.calculated=(uint16_t)(0u-(unsigned)sum);
+    r.stored=words[count-1u];r.raw_residue=(uint16_t)(raw+r.stored);
+    r.matches=(uint8_t)(r.calculated==r.stored);
+    *out=r;return true;
+}
+
 bool mems_manager_mems2j_rom_checksum(const uint8_t* image,size_t length,
     uint16_t* checksum,bool* matches)
 {
