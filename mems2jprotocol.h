@@ -189,6 +189,24 @@ inline QList<quint8> pollPlan(int &primaryPosition,int &extraPosition){
     return ids;
 }
 inline constexpr int scheduledPollCount(){return 7;}
+// Track each field by the block which actually supplied it, not by
+// firmware or a fixed wall-clock limit. A new attempt invalidates only
+// fields owned by that block; their historical values are preserved.
+inline void beginMeasurementAttempt(QVariantMap *out,quint8 id){
+    const auto sources=out->value(QStringLiteral("_measurement_sources")).toMap();
+    auto current=out->value(QStringLiteral("_measurement_available")).toMap();
+    for(auto it=sources.cbegin();it!=sources.cend();++it)
+        if(it.value().toUInt()==unsigned(id))current.insert(it.key(),false);
+    out->insert(QStringLiteral("_measurement_available"),current);
+}
+inline void noteMeasurementField(QVariantMap *out,quint8 id,const QString &key){
+    auto sources=out->value(QStringLiteral("_measurement_sources")).toMap();
+    auto current=out->value(QStringLiteral("_measurement_available")).toMap();
+    sources.insert(key,unsigned(id));current.insert(key,true);
+    out->insert(QStringLiteral("_measurement_sources"),sources);
+    out->insert(QStringLiteral("_measurement_available"),current);
+    noteReceivedAt(out,key);
+}
 // A failed request invalidates the current status, not the last received bytes.
 inline void noteFaultReadFailure(QVariantMap *out){
     out->insert(QStringLiteral("_faults_current"),false);
@@ -239,11 +257,12 @@ inline bool decodeMeasurement(quint8 id, const QByteArray &p, QVariantMap *out)
 {
     if (!out || p.size() < 2 || p.size()>255 || byte(p,0)!=0x61 || byte(p,1)!=id)
         return false;
+    beginMeasurementAttempt(out,id);
     retainMeasurementPacket(out,id,p);
-    const auto set = [out](const char *name, double n, unsigned received) {
+    const auto set = [out,id](const char *name, double n, unsigned received) {
         const QString key=QString::fromLatin1(name);
         out->insert(key,n);
-        noteReceivedAt(out,key);
+        noteMeasurementField(out,id,key);
         QVariantMap raw=out->value(QStringLiteral("_received")).toMap();
         raw.insert(key,received);
         out->insert(QStringLiteral("_received"),raw);
@@ -255,7 +274,7 @@ inline bool decodeMeasurement(quint8 id, const QByteArray &p, QVariantMap *out)
         // Retain exact bytes instead of inventing sensor conversions.
         out->insert(QStringLiteral("data_%1_raw").arg(id,2,16,QChar('0')).toUpper(),
                     QString::fromLatin1(p.toHex(' ').toUpper()));
-        noteReceivedAt(out,QStringLiteral("data_%1_raw").arg(id,2,16,QChar('0')).toUpper());
+        noteMeasurementField(out,id,QStringLiteral("data_%1_raw").arg(id,2,16,QChar('0')).toUpper());
         return true;
     case 0x01: case 0x02: case 0x03:
         if (p.size()<4) return false;
@@ -284,7 +303,7 @@ inline bool decodeMeasurement(quint8 id, const QByteArray &p, QVariantMap *out)
             QVariantMap raw=out->value(QStringLiteral("_received")).toMap();
             raw.insert(key,int(byte(p,i+2)));
             out->insert(QStringLiteral("_received"),raw);
-            noteReceivedAt(out,key);
+            noteMeasurementField(out,id,key);
         }
         return true;
     case 0x0D: if (p.size()<3) return false; set("speed_raw",byte(p,2),byte(p,2)); return true;
@@ -366,13 +385,13 @@ public:
         if (cancelled()) { close(); return false; }
         const Status initialStatus=exchange(QByteArray::fromHex("2109"),QByteArray::fromHex("6109"),
                                             900,cancelled,&reply);
-        if(initialStatus==Positive||initialStatus==StoppedPositive){
+        if(initialStatus==Positive||initialStatus==StoppedPositive)
             decodeMeasurement(0x09,reply,&m_values);
-            // The caller owns an immutable receipt even if cancellation
-            // closes the transport and clears its working cache.
-            if(initialReceipt)*initialReceipt=m_values;
-        }
-        if (cancelled()) { close(); return false; }
+        else if(initialStatus==Negative||initialStatus==StoppedNegative)
+            retainReadRefusal(&m_values,QByteArray::fromHex("2109"),reply);
+        // Initial refusals, too, belong to the actual ECU dialogue.
+        if(initialReceipt)*initialReceipt=m_values;
+        if(cancelled()||!transportUsable()){close();return false;}
         m_ready = true;
         return true;
     }
@@ -391,7 +410,10 @@ public:
             QByteArray reply;
             const Status status = exchange(payload,payloadPrefix(id),400,cancelled,&reply);
             const bool received=status==Positive||status==StoppedPositive;
-            if(id==0x19&&!received)noteFaultReadFailure(&m_values);
+            if(!received){
+                if(id==0x19)noteFaultReadFailure(&m_values);
+                else beginMeasurementAttempt(&m_values,id);
+            }
             const bool refused=status==Negative||status==StoppedNegative;
             if(refused)retainReadRefusal(&m_values,payload,reply);
             coverage.observe(received,refused);

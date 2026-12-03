@@ -309,6 +309,35 @@ int main(int argc, char **argv)
         ok&=require(recorded.value("_read_refusals").toMap().value("2109").toString()=="7F2131",
             "refusal survives existing journal metadata");
     }
+    {
+        QVariantMap samples;
+        decodeMeasurement(0x0a,QByteArray::fromHex("610a27100000"),&samples);
+        decodeMeasurement(0x09,QByteArray::fromHex("61090384"),&samples);
+        const auto at=MemsStructuredSample::receivedAt(samples,"lambda_feedback_percent");
+        ok&=require(MemsStructuredSample::fieldAvailableForDisplay(samples,"lambda_o2_raw",at+20000)&&
+            !MemsStructuredSample::fieldFresh(samples,"lambda_feedback_percent",at+20000),
+            "passive received value survives rotation, not fresh for diagnosis");
+        decodeMeasurement(0x0a,QByteArray::fromHex("610a2710"),&samples);
+        ok&=require(samples.contains("lambda_o2_raw")&&
+            !MemsStructuredSample::fieldAvailableForDisplay(samples,"lambda_o2_raw",at+20000)&&
+            !MemsStructuredSample::fieldFresh(samples,"lambda_o2_raw",at),
+            "shorter reply invalidates only omitted fields, preserves history");
+        ok&=require(MemsStructuredSample::fieldAvailableForDisplay(samples,"lambda_feedback_percent",at+20000)&&
+            MemsStructuredSample::fieldAvailableForDisplay(samples,"rpm",at+20000),
+            "other fields remain independent");
+        const auto sequence=samples.value("_receipt_sequence"),stamp=samples.value("_received_at");
+        beginMeasurementAttempt(&samples,0x0a);
+        ok&=require(!MemsStructuredSample::fieldAvailableForDisplay(samples,"lambda_feedback_percent",at+20000)&&
+            MemsStructuredSample::fieldAvailableForDisplay(samples,"rpm",at+20000)&&
+            samples.value("_receipt_sequence")==sequence&&samples.value("_received_at")==stamp,
+            "timeout or refusal changes availability, never receipt timestamp");
+        decodeMeasurement(0x0a,QByteArray::fromHex("610a27100000"),&samples);
+        ok&=require(MemsStructuredSample::fieldAvailableForDisplay(samples,"lambda_o2_raw",at+20000)&&
+            samples.value("lambda_o2_raw").toInt()==0,"zero restored on actual reply");
+        const auto record=MemsStructuredSample::readReceivedEvidenceJson(MemsStructuredSample::receivedEvidenceJson(samples));
+        ok&=require(record.value("_measurement_available").toMap()==samples.value("_measurement_available").toMap(),
+            "acquisition metadata retained in existing journal");
+    }
     if(ok) qInfo() << "PASS MEMS 2J frames, authentication, measurements and Mini fault flags";
     return ok?0:1;
 }

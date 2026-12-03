@@ -7,5 +7,6 @@ int main(){
         newReceipt(1000,0)&&newReceipt(1001,1000)&&
         !newReceipt(1000,1000)&&!newReceipt(999,1000)&&!newReceipt(0,0)&&
         !plotColumn("faults_raw")&&!plotColumn("DATA_00_RAW")&&!plotColumn("_faults_current")&&
-        !plotColumn("_measurement_packets")&&!plotColumn("_measurement_packets_at") ? 0 : 1;
+        !plotColumn("_measurement_packets")&&!plotColumn("_measurement_packets_at")&&
+        !plotColumn("_measurement_sources")&&!plotColumn("_measurement_available") ? 0 : 1;
 }

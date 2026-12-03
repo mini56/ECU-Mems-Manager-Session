@@ -701,7 +701,7 @@ bool MEMSInterface::connectToECU()
         QVariantMap initialReceipt;
         if (!session->connectTo(adapter.qtPortName, cancelled,&initialReceipt) || cancelled())
         {
-            if(MemsStructuredSample::latestEvidenceReceived(initialReceipt)>0)
+            if(MemsStructuredSample::latestJournalEvidence(initialReceipt)>0)
                 publishTerminalEvidence(initialReceipt,QStringLiteral("MEMS2J"));
             session->close();
             delete session;
@@ -876,7 +876,7 @@ void MEMSInterface::onStartPollingRequest()
             if (m_mems2j)
             {
                 const auto initial=m_mems2j->values();
-                if(MemsStructuredSample::latestEvidenceReceived(initial)>0)
+                if(MemsStructuredSample::latestJournalEvidence(initial)>0)
                     publishTerminalEvidence(initial,QStringLiteral("MEMS2J"));
                 m_mems2j->close();
                 delete m_mems2j;
@@ -885,7 +885,7 @@ void MEMSInterface::onStartPollingRequest()
             if (m_mems3)
             {
                 const auto initial=m_mems3->values();
-                if(MemsStructuredSample::latestEvidenceReceived(initial)>0)
+                if(MemsStructuredSample::latestJournalEvidence(initial)>0)
                     publishTerminalEvidence(initial,QStringLiteral("MEMS3"));
                 m_mems3->close();
                 delete m_mems3;

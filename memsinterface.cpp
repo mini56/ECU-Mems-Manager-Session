@@ -474,7 +474,7 @@ void MEMSInterface::runServiceLoop()
   m_instrumentOtherForced.storeRelease(0);
   if(connected&&(family==MemsEcuFamily::Mems2J||family==MemsEcuFamily::Mems3)){
       QVariantMap initial=family==MemsEcuFamily::Mems2J?m_mems2j->values():m_mems3->values();
-      if(MemsStructuredSample::latestEvidenceReceived(initial)>0){
+      if(MemsStructuredSample::latestJournalEvidence(initial)>0){
           initial.insert(QStringLiteral("_cycle_received_at"),QDateTime::currentMSecsSinceEpoch());
           emit structuredDiagnosticReceipt(initial,family==MemsEcuFamily::Mems3?QStringLiteral("MEMS3"):QStringLiteral("MEMS2J"));
       }

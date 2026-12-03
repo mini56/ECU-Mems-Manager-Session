@@ -117,6 +117,16 @@ int main(int argc,char **argv)
         values.value("_received_at").toMap().value("rpm").toLongLong()==12345&&
         values.value("_received_at").toMap().value("throttle_mv").toLongLong()==12345,
         "short MAP refresh does not refresh absent fields");
+    ok&=check(!MemsStructuredSample::fieldAvailableForDisplay(values,"rpm",12345)&&
+        !MemsStructuredSample::fieldFresh(values,"throttle_mv",12345)&&
+        MemsStructuredSample::fieldAvailableForDisplay(values,"map_kpa",QDateTime::currentMSecsSinceEpoch()+20000),
+        "short MAP packet invalidates omitted live fields without erasing last receipt");
+    const auto unchangedSequence=values.value("_receipt_sequence");
+    Mems2JProtocol::beginMeasurementAttempt(&values,0x06);
+    ok&=check(!MemsStructuredSample::fieldAvailableForDisplay(values,"map_kpa",QDateTime::currentMSecsSinceEpoch())&&
+        MemsStructuredSample::fieldAvailableForDisplay(values,"coolant_c",QDateTime::currentMSecsSinceEpoch()+20000)&&
+        values.value("_receipt_sequence")==unchangedSequence,
+        "failure invalidates only its source block, no fabricated packet");
     QStringList faults=decodeFaults(QByteArray::fromHex("5800123261011820"));
     ok&=check(faults.size()==2 && faults[0].contains("1232") &&
               faults[1].contains("0118"),"MEMS3 16-bit DTC codes and state");

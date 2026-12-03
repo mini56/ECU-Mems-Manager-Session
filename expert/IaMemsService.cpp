@@ -884,7 +884,7 @@ QString IaMemsService::structuredAnswer(const QString &question) const
         QString line=fieldLabel(field)+QStringLiteral(" : ")+QString::number(value,'f',field.decimals);
         if(!unit.isEmpty())line+=QStringLiteral(" ")+unit;
         const qint64 ms=MemsStructuredSample::receivedAt(m_structuredValues,key);
-        const bool current=m_connected&&!m_injectionActive&&MemsStructuredSample::fresh(ms,now);
+        const bool current=m_connected&&!m_injectionActive&&MemsStructuredSample::fieldFresh(m_structuredValues,key,now);
         const QString fieldStamp=ms>0?QDateTime::fromMSecsSinceEpoch(ms).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss")):I18n::text(29048);
         line+=QStringLiteral(" — ")+IaResponseLogic::availabilityPrefix(current,fieldStamp);
         if(current)line+=QStringLiteral(" — ")+fieldStamp;
@@ -910,7 +910,7 @@ QString IaMemsService::structuredAnswer(const QString &question) const
             const QString fieldStamp=ms>0?QDateTime::fromMSecsSinceEpoch(ms).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss")):I18n::text(29048);
             QString line=label+QStringLiteral(" : ")+it.value().toString()+
                 (unit.isEmpty()?QString():QStringLiteral(" ")+unit)+QStringLiteral(" — ")+
-                IaResponseLogic::availabilityPrefix(m_connected&&!m_injectionActive&&MemsStructuredSample::fresh(ms,now),fieldStamp);
+                IaResponseLogic::availabilityPrefix(m_connected&&!m_injectionActive&&MemsStructuredSample::fieldFresh(m_structuredValues,it.key(),now),fieldStamp);
             if(history)line+=IaMemsNa::structuredHistorySuffix(m_structuredHistory,it.key(),-1);
             lines<<line;
         }

@@ -19,6 +19,7 @@ inline bool plotColumn(const std::string &key){
         key!="_faults_current"&&key!="_faults_complete"&&key!="DATA_00_RAW"&&key!="DATA_06_RAW"&&
         key!="_measurement_packets"&&key!="_measurement_packets_at"&&key!="_receipt_sequence"&&
         key!="_read_refusals"&&key!="_read_refusals_at"&&
+        key!="_measurement_sources"&&key!="_measurement_available"&&
         !(key.size()>=suffix.size()&&key.compare(key.size()-suffix.size(),suffix.size(),suffix)==0);
 }
 }

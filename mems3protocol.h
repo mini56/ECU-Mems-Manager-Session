@@ -47,11 +47,12 @@ inline bool unpack(const QByteArray &packet, QByteArray *payload)
 inline bool decodeMeasurement(quint8 id, const QByteArray &p, QVariantMap *values)
 {
     if (!values || p.size()<2 || p.size()>255 || byte(p,0)!=0x61 || byte(p,1)!=id) return false;
+    Mems2JProtocol::beginMeasurementAttempt(values,id);
     Mems2JProtocol::retainMeasurementPacket(values,id,p);
-    auto set=[values](const char *name,double value,unsigned received) {
+    auto set=[values,id](const char *name,double value,unsigned received) {
         const QString key=QString::fromLatin1(name);
         values->insert(key,value);
-        Mems2JProtocol::noteReceivedAt(values,key);
+        Mems2JProtocol::noteMeasurementField(values,id,key);
         QVariantMap raw=values->value(QStringLiteral("_received")).toMap();
         raw.insert(key,received);
         values->insert(QStringLiteral("_received"),raw);
@@ -199,6 +200,7 @@ public:
             coverage.observe(received,refused);
             if(!received){
                 if(id==0xff)Mems2JProtocol::noteFaultReadFailure(&m_values);
+                else Mems2JProtocol::beginMeasurementAttempt(&m_values,id);
                 if(status==StoppedNegative||cancelled()||!transportUsable())return false;
                 continue;
             }

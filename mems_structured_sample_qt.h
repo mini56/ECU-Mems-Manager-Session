@@ -8,8 +8,19 @@ namespace MemsStructuredSample {
 inline qint64 receivedAt(const QVariantMap &values,const QString &key){
     return values.value(QStringLiteral("_received_at")).toMap().value(key).toLongLong();
 }
+inline bool fieldLastAttemptAccepted(const QVariantMap &values,const QString &key){
+    const auto status=values.value(QStringLiteral("_measurement_available")).toMap();
+    return !status.contains(key)||status.value(key).toBool();
+}
 inline bool fieldFresh(const QVariantMap &values,const QString &key,qint64 now){
-    return values.contains(key)&&fresh(receivedAt(values,key),now);
+    return values.contains(key)&&fieldLastAttemptAccepted(values,key)&&fresh(receivedAt(values,key),now);
+}
+// Only passive gauges use this availability. Never use it to qualify
+// an actuator interlock or a fresh diagnostic conclusion.
+inline bool fieldAvailableForDisplay(const QVariantMap &values,const QString &key,qint64 now){
+    if(!values.contains(key)||receivedAt(values,key)<=0)return false;
+    const auto status=values.value(QStringLiteral("_measurement_available")).toMap();
+    return status.contains(key)?status.value(key).toBool():fieldFresh(values,key,now);
 }
 inline bool currentFaultRead(const QVariantMap &values,qint64 now){
     return values.value(QStringLiteral("_faults_current")).toBool()&&
