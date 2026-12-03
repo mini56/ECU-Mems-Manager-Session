@@ -476,7 +476,8 @@ void MEMSInterface::runServiceLoop()
       QVariantMap initial=family==MemsEcuFamily::Mems2J?m_mems2j->values():m_mems3->values();
       if(MemsStructuredSample::latestJournalEvidence(initial)>0){
           initial.insert(QStringLiteral("_cycle_received_at"),QDateTime::currentMSecsSinceEpoch());
-          emit structuredDiagnosticReceipt(initial,family==MemsEcuFamily::Mems3?QStringLiteral("MEMS3"):QStringLiteral("MEMS2J"));
+          emit structuredDiagnosticReceipt(initial,family==MemsEcuFamily::Mems3?QStringLiteral("MEMS3"):QStringLiteral("MEMS2J"),
+              family==MemsEcuFamily::Mems3?m_mems3->faults():m_mems2j->faults());
       }
   }
   // Acquire and publish the first diagnostic receipt before attempting
@@ -530,7 +531,8 @@ void MEMSInterface::runServiceLoop()
       }
       QVariantMap record=received;
       record.insert(QStringLiteral("_cycle_received_at"),QDateTime::currentMSecsSinceEpoch());
-      emit structuredDiagnosticReceipt(record,family==MemsEcuFamily::Mems3?QStringLiteral("MEMS3"):QStringLiteral("MEMS2J"));
+      emit structuredDiagnosticReceipt(record,family==MemsEcuFamily::Mems3?QStringLiteral("MEMS3"):QStringLiteral("MEMS2J"),
+          family==MemsEcuFamily::Mems3?m_mems3->faults():m_mems2j->faults());
       emit readSuccess();
       emit dataReady();
       QCoreApplication::processEvents();

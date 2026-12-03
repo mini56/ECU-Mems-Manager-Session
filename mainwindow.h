@@ -44,6 +44,9 @@ class MainWindow : public QMainWindow
     Q_OBJECT
 
 private:
+    void displayDiagnosticReceipt(MemsEcuFamily sampleFamily,
+        Mems16Na::SessionEvidence naEvidence,const mems_data *received,
+        const QVariantMap &structuredValues=QVariantMap(),const QStringList &faults=QStringList());
     MEMSLogic *m_memsLogic;
     QThread *m_logicThread;
 

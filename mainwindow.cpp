@@ -276,7 +276,21 @@ m_mems(0), m_diagnosticPanel(0), m_options(0), m_pleaseWaitBox(0), m_helpViewerD
 
   m_faultAlertHistory.reset();
 
-  connect(m_mems, SIGNAL(dataReady()), this, SLOT(onDataReady()));
+  // Use the receipt itself, rather than a delayed read of the mutable cache.
+  // This includes data acquired before optional D1 identification completes.
+  connect(m_mems,&MEMSInterface::ordinaryDiagnosticReceipt,this,[this](const OrdinaryDiagnosticReceipt &receipt){
+      displayDiagnosticReceipt(receipt.family,receipt.evidence,&receipt.data);
+  },Qt::QueuedConnection);
+  connect(m_mems,&MEMSInterface::partialOrdinaryDiagnosticReceipt,this,[this](const OrdinaryDiagnosticReceipt &receipt){
+      if(receipt.evidence.partialPair())
+          displayDiagnosticReceipt(receipt.family,receipt.evidence,nullptr);
+  },Qt::QueuedConnection);
+  connect(m_mems,&MEMSInterface::structuredDiagnosticReceipt,this,
+      [this](const QVariantMap &values,const QString &family,const QStringList &faults){
+          if(family==QStringLiteral("MEMS2J")||family==QStringLiteral("MEMS3"))
+              displayDiagnosticReceipt(family==QStringLiteral("MEMS3")?MemsEcuFamily::Mems3:MemsEcuFamily::Mems2J,
+                  Mems16Na::SessionEvidence{},nullptr,values,faults);
+      },Qt::QueuedConnection);
   const auto logEvidence=[this](const QVariantMap &values,const QString &family){
       const bool saved=family==QStringLiteral("MODE4")?m_logger->logMode4Receipt(values):m_logger->logStructuredData(values,family);
       if(!saved){
@@ -1535,17 +1549,35 @@ static void retainOrdinaryReferenceTitles(QGridLayout *first,QGridLayout *second
 
 void MainWindow::onDataReady()
 {
+  // Preserve the existing callable slot for a synchronous refresh.
+  // The worker's asynchronous acquisitions use the immutable signal above.
   if(m_closing || !m_reconnectPolicy.connected() || !m_mems->isConnected())return;
-  if (m_mems->ecuFamily()==MemsEcuFamily::Mems2J ||
-      m_mems->ecuFamily()==MemsEcuFamily::Mems3)
+  const auto family=m_mems->ecuFamily();
+  if(family==MemsEcuFamily::Mems2J||family==MemsEcuFamily::Mems3){
+    QStringList faults;
+    const auto values=m_mems->mems2jValues(&faults);
+    displayDiagnosticReceipt(family,Mems16Na::SessionEvidence{},nullptr,values,faults);
+  }else if(family==MemsEcuFamily::Rosco13_16||family==MemsEcuFamily::Mems19){
+    Mems16Na::SessionEvidence evidence;
+    const auto *received=m_mems->getData(&evidence);
+    displayDiagnosticReceipt(family,evidence,received);
+  }
+}
+
+void MainWindow::displayDiagnosticReceipt(MemsEcuFamily sampleFamily,
+    Mems16Na::SessionEvidence naEvidence,const mems_data *received,
+    const QVariantMap &structuredValues,const QStringList &faults)
+{
+  if(m_closing || !m_reconnectPolicy.connected() || !m_mems->isConnected() ||
+     m_mems->ecuFamily()!=sampleFamily)return;
+  if (sampleFamily==MemsEcuFamily::Mems2J || sampleFamily==MemsEcuFamily::Mems3)
   {
     restorePartialLamps(this);
     // Each K-Line ECU has its own frame and decoder: neither uses ROSCO
     // 0x80/0x7D, and legacy adjustments must never be sent to these ECUs.
-    const QString family=m_mems->ecuFamily()==MemsEcuFamily::Mems3
+    const QString family=sampleFamily==MemsEcuFamily::Mems3
         ? QStringLiteral("MEMS 3") : QStringLiteral("MEMS 2J");
-    QStringList faults;
-    const QVariantMap values=m_mems->mems2jValues(&faults);
+    const QVariantMap &values=structuredValues;
     if(values.isEmpty())return;
     setProperty("session221DisplayConnected",true);
     const qint64 now=QDateTime::currentMSecsSinceEpoch();
@@ -1612,7 +1644,7 @@ void MainWindow::onDataReady()
     clearNaIdentityStatus();
     // Structured MEMS 2J/3 data have their own packet identifiers.
     // Reuse the existing grids, not the legacy 80/7D byte positions.
-    const auto fields=MemsStructuredDisplay::fields(m_mems->ecuFamily()==MemsEcuFamily::Mems3);
+    const auto fields=MemsStructuredDisplay::fields(sampleFamily==MemsEcuFamily::Mems3);
     const QVariantMap received=values.value(QStringLiteral("_received")).toMap();
     int index=0;
     int gridIndex=0;
@@ -1723,19 +1755,36 @@ void MainWindow::onDataReady()
     // Recording consumes the worker's immutable receipt, not this live cache.
     return;
   }
-  Mems16Na::SessionEvidence naEvidence;
-  mems_data* data = m_mems->getData(&naEvidence);
+  // Preserve the exact data of the incoming receipt even if the latest
+  // worker cache has already advanced or D1 invalidated that cache.
+  mems_data sample{};
+  if(received)sample=*received;
+  mems_data *data=received?&sample:nullptr;
   if(!data&&!naEvidence.partialPair())return;
+  // Control eligibility must still be derived from the latest worker sample,
+  // never from a queued historical measurement used for passive diagnosis.
+  Mems16Na::SessionEvidence controlEvidence;
+  const mems_data *controlReceived=m_mems->getData(&controlEvidence);
+  mems_data controlSample{};
+  if(controlReceived)controlSample=*controlReceived;
+  const auto *controlData=controlReceived?&controlSample:nullptr;
+  const bool controlsConnected=m_mems->isConnected()&&m_mems->ecuFamily()==sampleFamily;
+  const auto controlFrame=controlEvidence.frame80();
+  const bool testAllowed=controlsConnected&&(controlEvidence.partialPair()?
+      Mems217::present(controlFrame,25)&&controlFrame.bytes[25]==0:controlData&&controlData->uk3==0);
+  // Ordinary adjustments and DTC clearing require the existing live protocol,
+  // not a supplementary firmware identification or complete measurement.
+  const bool adjustmentsAllowed=controlsConnected;
   setProperty("session221DisplayConnected",true);
   if(naEvidence.partialPair()){
     const auto values=MemsPartial::values(naEvidence);
-    const bool kline=m_mems->ecuFamily()==MemsEcuFamily::Mems19;
+    const bool kline=sampleFamily==MemsEcuFamily::Mems19;
     const QString family=MemsPartial::name(kline);
     restoreNaPages();setDefaultFaultLabels();clearNaIdentityStatus();
     m_ui->raw->setProperty("sessionRawOfflineSnapshot",false);
     for(QGridLayout *grid:{m_ui->HF_table,m_ui->HF_table_2})completeRawCalculatedRows(grid,m_naExtraValues,true);
     updateSettingsStateIndicators(this);
-    updateGaugeTestAvailability(this,true,&naEvidence);
+    updateGaugeTestAvailability(this,controlsConnected,&controlEvidence,controlData);
     updateAdditionalErrors(this,true,&naEvidence);
     m_previousStructuredFaultsValid=false;
     if(m_faultAlertHistory.observe(naEvidence)){
@@ -1893,10 +1942,9 @@ void MainWindow::onDataReady()
     labelValue(m_ui->r_7D_06,"lambda_mv",QStringLiteral(" mV"),0);
     labelValue(m_ui->r_80_12,"idle_steps",QStringLiteral(" ")+I18n::text(29065),0);
     labelValue(m_ui->r_80_17,"coil1_us",QStringLiteral(" ms"),3,0.001);
-    const bool testAllowed=a.size()>25&&a[25]==0;
     if(testAllowed!=m_actuatorTestsEnabled)setActuatorTestsEnabled(testAllowed);
     if(!testAllowed)setActuatorsOffEnabled(false);
-    setAdjustmentsEnabled(true);
+    setAdjustmentsEnabled(adjustmentsAllowed);
     // The ordinary summary must keep its full reference layout for partial 80/7D frames.
     if(m_diagnosticPanel)m_diagnosticPanel->update2JData(values,values.value(QStringLiteral("_confirmed_faults")).toStringList(),family,&naEvidence);
     IaMemsService::instance()->setStructuredDiagnostic(family,values,m_diagnosticPanel?m_diagnosticPanel->structuredDiagnosticReport():QString(),&naEvidence);
@@ -1915,7 +1963,7 @@ void MainWindow::onDataReady()
   restorePartialLamps(this);
   IaMemsService::instance()->clearPartialDiagnostic(true,&naEvidence);
   m_ui->m_idleBypassPosBar_2->resetFormat();
-  updateGaugeTestAvailability(this,true,&naEvidence,data);
+  updateGaugeTestAvailability(this,controlsConnected,&controlEvidence,controlData);
   // Passive display and diagnostic decoding follow the negotiated family.
   const bool naIdentified=naEvidence.readingProfile().documented!=nullptr;
   if(!naIdentified||m_ui->raw->property("sessionRawOfflineSnapshot").toBool())restoreNaPages();
@@ -1980,7 +2028,7 @@ void MainWindow::onDataReady()
       measurementValid?(data->idle_switch==0?SettingsLamp::On:SettingsLamp::Off):SettingsLamp::Unknown,
       measurementValid?(data->closed_loop!=0?SettingsLamp::On:SettingsLamp::Off):SettingsLamp::Unknown);
   // The header explains the active decoding without sending a new command.
-  if(m_mems->ecuFamily()==MemsEcuFamily::Rosco13_16) {
+  if(sampleFamily==MemsEcuFamily::Rosco13_16) {
     if(!m_naIdentityTipActive) {
       m_naIdentityTipOriginal=m_ui->m_ecuIdLabel->toolTip();
       m_naIdentityTipActive=true;
@@ -2054,23 +2102,16 @@ void MainWindow::onDataReady()
     IaMemsService::instance()->clearNaDiagnostic(true);
     if(m_diagnosticPanel)IaMemsService::instance()->setOrdinaryDiagnosticReport(m_diagnosticPanel->receivedDiagnosticReport());
     IaMemsService::instance()->setOrdinaryDtcEvidence(naEvidence,data,
-      MemsPartial::name(m_mems->ecuFamily()==MemsEcuFamily::Mems19));
+      MemsPartial::name(sampleFamily==MemsEcuFamily::Mems19));
   }
   int corrected_iac = (data->iac_position > IAC_MAXIMUM) ? IAC_MAXIMUM : data->iac_position;
   const double ignitionAdvanceDeg = static_cast<double>(data->ignition_advance) * 0.5 - 24.0;
   const auto ignitionAdjustment=Mems219::ordinaryIgnitionAdjustment(naEvidence,data);
 /*   float corrected_throttle = ((data->throttle_pot * 0.02) > 5.0) ? 5.0 : data->throttle_pot; */
 
-  if ((data->uk3 == 0) && !m_actuatorTestsEnabled)
-  {
-    setActuatorTestsEnabled(true);
-  }
-  else if ((data->uk3 != 0) && m_actuatorTestsEnabled)
-  {
-    setActuatorTestsEnabled(false);
-	setActuatorsOffEnabled(false);
-  }
- setAdjustmentsEnabled(true);
+  if(testAllowed!=m_actuatorTestsEnabled)setActuatorTestsEnabled(testAllowed);
+  if(!testAllowed)setActuatorsOffEnabled(false);
+  setAdjustmentsEnabled(adjustmentsAllowed);
 //  m_ui->m_throttlePotVolts->setText(QString::number(data->throttle_pot, 'f', 2) + "V");
  m_ui->m_idleBypassPosBar_2->setValue((float)corrected_iac / (float)IAC_MAXIMUM * 100);
  // m_ui->m_idle_base_pos->setValue(data->idle_base_pos);
