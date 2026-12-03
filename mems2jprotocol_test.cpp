@@ -14,6 +14,48 @@ int main(int argc, char **argv)
     };
     using namespace Mems2JProtocol;
     bool ok=true;
+    // Documented RAM windows are additional knowledge, never a connection gate.
+    const QStringList ramNames{QStringLiteral("ADJMP002"),QStringLiteral("ADJMP003"),
+        QStringLiteral("KMJ7P003"),QStringLiteral("KMJ7V001"),QStringLiteral("KSJBI009"),
+        QStringLiteral("KSJBP005"),QStringLiteral("KSJBP007")};
+    const int baseAddresses[]={0x028c,0x028c,0x0328,0x032c,0x02ec,0x0298,0x0298};
+    for(int i=0;i<ramNames.size();++i){
+        const auto plan=documentedRam2JReads(ramNames.at(i));
+        ok&=require(plan.size()==4,"four documented RAM windows");
+        if(plan.size()!=4)continue;
+        ok&=require(plan.at(0).fields.at(1).address==baseAddresses[i],"exact XF3 base address");
+        ok&=require(plan.at(0).count==(i==2||i==3?32:16),"one or two documented banks");
+        for(int j=0;j<plan.size();++j){
+            ok&=require(ram2JReadPayload(plan.at(j)).size()==5,"short read request");
+            for(int k=j+1;k<plan.size();++k)
+                ok&=require(plan.at(j).count!=plan.at(k).count,"different windows have different response lengths");
+            QByteArray zero(1+plan.at(j).count,char(0));zero[0]=char(0x63);
+            QVariantMap fields;
+            ok&=require(decodeRam2JRead(plan.at(j),zero,&fields),"zero RAM value is received data");
+            ok&=require(!decodeRam2JRead(plan.at(j),zero.left(zero.size()-1),&fields),"short RAM reply not decoded");
+        }
+    }
+    ok&=require(documentedRam2JReads(QStringLiteral("UNKNOWN1")).isEmpty()&&
+                documentedRam2JReads(QString()).isEmpty(),"no guessed absolute address");
+    const auto miniRam=documentedRam2JReads(QStringLiteral("ADJMP002"));
+    if(miniRam.size()==4){
+        ok&=require(ram2JReadPayload(miniRam.at(0))==QByteArray::fromHex("2300028010"),"ADJMP002 read-window request");
+        QVariantMap fields;
+        ok&=require(decodeRam2JRead(miniRam.at(0),QByteArray::fromHex("6300001388000000000000000000000bb8"),&fields)&&
+                    qAbs(fields.value("injection_corrected1_ms").toDouble()-5.0)<1e-9&&
+                    qAbs(fields.value("injection_base1_ms").toDouble()-3.0)<1e-9,
+                    "independent corrected and base durations");
+        ok&=require(decodeRam2JRead(miniRam.at(1),QByteArray::fromHex("63ffffff0600002710"),&fields)&&
+                    qAbs(fields.value("injection_async_ms").toDouble()+0.25)<1e-9&&
+                    qAbs(fields.value("injection_transient_percent").toDouble()-100.0)<1e-9,
+                    "signed transient duration and separate percentage");
+        ok&=require(decodeRam2JRead(miniRam.at(2),QByteArray::fromHex("63ff9c00000000000000fa"),&fields)&&
+                    qAbs(fields.value("ignition_advance_deg").toDouble()+10.0)<1e-9&&
+                    qAbs(fields.value("ignition_base_advance_deg").toDouble()-25.0)<1e-9,
+                    "signed advance and base advance");
+        ok&=require(!decodeRam2JRead(miniRam.at(2),QByteArray::fromHex("7f2310"),&fields),"negative reply not a RAM measurement");
+    }
+
     ok&=require(wakeHighMs(0)==25&&wakeHighMs(1)==75,"documented and archived fast wake timings");
     ok&=require(wakeDurationNs(25)==25000000&&wakeDurationNs(75)==75000000,"nanosecond wake conversion");
     // Deterministic clock: exact target, nonzero origin, already expired

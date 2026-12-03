@@ -26,6 +26,91 @@ inline quint16 u16(const QByteArray &s, int i)
 {
     return quint16((quint16(byte(s, i)) << 8) | byte(s, i + 1));
 }
+// Direct RAM read (23/63), distinct from ordinary 21/61 acquisition.
+// Only the interpretation of absolute RAM addresses needs matching ROM
+// evidence. An absent map must never disable normal diagnostic functions.
+// XF3 volatile-storage symbols and nine disassemblies: report 38.
+struct Ram2JLayout {
+    quint16 corrected, base, asynchronous, transientPercent, advance, advanceBase, transientState;
+    int banks;
+};
+inline bool documentedRam2JLayout(const QString &identity,Ram2JLayout *out)
+{
+    if(!out)return false;
+    const QString name=identity.trimmed().toUpper();
+    if(name==QStringLiteral("ADJMP002"))*out={0x0280,0x028c,0x0258,0x025c,0x0342,0x034a,0x0536,1};
+    else if(name==QStringLiteral("ADJMP003"))*out={0x0280,0x028c,0x0258,0x025c,0x0342,0x034a,0x0540,1};
+    else if(name==QStringLiteral("KMJ7P003"))*out={0x0310,0x0328,0x02d8,0x02dc,0x03ea,0x03f2,0x05ff,2};
+    else if(name==QStringLiteral("KMJ7V001"))*out={0x0314,0x032c,0x02dc,0x02e0,0x03ee,0x03f6,0x0607,2};
+    else if(name==QStringLiteral("KSJBI009"))*out={0x02e0,0x02ec,0x02b8,0x02bc,0x03a0,0x03a8,0x0597,1};
+    else if(name==QStringLiteral("KSJBP005")||name==QStringLiteral("KSJBP007"))
+        *out={0x028c,0x0298,0x0264,0x0268,0x034c,0x0354,0x0543,1};
+    else return false;
+    return true;
+}
+struct Ram2JField {
+    QString key;
+    quint16 address;
+    int width;
+    double factor;
+};
+struct Ram2JRead {
+    quint16 address;
+    int count;
+    QList<Ram2JField> fields;
+};
+inline QList<Ram2JRead> documentedRam2JReads(const QString &identity)
+{
+    Ram2JLayout m{};
+    if(!documentedRam2JLayout(identity,&m))return {};
+    Ram2JRead fuel{m.corrected,int(m.base)-int(m.corrected)+4*m.banks,{}};
+    for(int i=0;i<m.banks;++i){
+        fuel.fields.append(Ram2JField{QStringLiteral("injection_corrected%1_ms").arg(i+1),quint16(m.corrected+4*i),4,0.001});
+        fuel.fields.append(Ram2JField{QStringLiteral("injection_base%1_ms").arg(i+1),quint16(m.base+4*i),4,0.001});
+    }
+    return {fuel,
+        {m.asynchronous,8,{
+            {QStringLiteral("injection_async_ms"),m.asynchronous,4,0.001},
+            {QStringLiteral("injection_transient_percent"),m.transientPercent,4,0.01}}},
+        {m.advance,10,{
+            {QStringLiteral("ignition_advance_deg"),m.advance,2,0.1},
+            {QStringLiteral("ignition_base_advance_deg"),m.advanceBase,2,0.1}}},
+        {m.transientState,1,{
+            {QStringLiteral("injection_transient_state"),m.transientState,1,1.0}}}};
+}
+// A short 23 response contains 63 followed by bytes, NOT the address.
+// Build only documented windows; the caller must maintain outstanding
+// request context, and must not relabel a delayed reply as another address.
+inline QByteArray ram2JReadPayload(const Ram2JRead &read)
+{
+    if(read.count<1||read.count>34||unsigned(read.address)+unsigned(read.count)-1>0xffffu)return {};
+    QByteArray request;
+    request.append(char(0x23));request.append(char(0));
+    request.append(char(read.address>>8));request.append(char(read.address&0xffu));
+    request.append(char(read.count));return request;
+}
+inline bool decodeRam2JRead(const Ram2JRead &read,const QByteArray &payload,QVariantMap *decoded)
+{
+    if(!decoded||ram2JReadPayload(read).isEmpty()||payload.size()!=read.count+1||byte(payload,0)!=0x63)return false;
+    QVariantMap fields,raw;
+    for(const auto &f:read.fields){
+        const int offset=int(f.address)-int(read.address);
+        if(offset<0||(f.width!=1&&f.width!=2&&f.width!=4)||offset+f.width>read.count||
+           f.key.isEmpty()||fields.contains(f.key))return false;
+        quint32 n=0;
+        for(int i=0;i<f.width;++i)n=(n<<8)|byte(payload,1+offset+i);
+        const qint64 modulus=qint64(1)<<(8*f.width);
+        const qint64 signedValue=qint64(n)>=modulus/2?qint64(n)-modulus:qint64(n);
+        fields.insert(f.key,double(signedValue)*f.factor);
+        raw.insert(f.key,n);
+    }
+    fields.insert(QStringLiteral("_received"),raw);
+    fields.insert(QStringLiteral("_ram_address"),read.address);
+    fields.insert(QStringLiteral("_ram_payload"),QString::fromLatin1(payload.toHex().toUpper()));
+    *decoded=fields;
+    return true;
+}
+
 inline QByteArray frame(const QByteArray &payload)
 {
     // The protocol carries an unsigned one-byte payload length.
