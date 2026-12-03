@@ -25,9 +25,23 @@ inline bool fieldAvailableForDisplay(const QVariantMap &values,const QString &ke
     const auto status=values.value(QStringLiteral("_measurement_available")).toMap();
     return status.contains(key)?status.value(key).toBool():fieldFresh(values,key,now);
 }
+// Passive DTC presentation follows the actual last fault-read result,
+// not a fixed sensor-age window. The poll may legitimately take longer
+// than that window. Failed reads, clear acknowledgements and terminal
+// receipts cannot qualify as a current fault read.
 inline bool currentFaultRead(const QVariantMap &values,qint64 now){
+    const auto key=QStringLiteral("faults_raw");
+    const auto received=receivedAt(values,key);
     return values.value(QStringLiteral("_faults_current")).toBool()&&
-        fieldFresh(values,QStringLiteral("faults_raw"),now);
+        !values.value(QStringLiteral("_terminal_receipt")).toBool()&&
+        !values.value(QStringLiteral("_clear_acknowledged")).toBool()&&
+        !values.value(key).toString().trimmed().isEmpty()&&
+        fieldLastAttemptAccepted(values,key)&&received>0&&now>=received;
+}
+// Age indications for other measurements remain independent of their
+// passive availability; no change to safety freshness or references.
+inline bool fieldCurrentForReport(const QVariantMap &values,const QString &key,qint64 now){
+    return key==QStringLiteral("faults_raw")?currentFaultRead(values,now):fieldFresh(values,key,now);
 }
 inline QVariantMap freshReference(const QVariantMap &values,qint64 now){
     QVariantMap result;

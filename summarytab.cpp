@@ -747,7 +747,7 @@ void SummaryTab::update2JData(const QVariantMap &values, const QString &family,b
     QString tip=(f.label?I18n::text(f.label):key)+QStringLiteral("\n")+(rawOnly?I18n::text(29112):(unit.isEmpty()?I18n::text(29114):unit));
     const qint64 ms=values.value(QStringLiteral("_received_at")).toMap().value(key).toLongLong();
     if(ms>0)tip+=QStringLiteral("\n")+QDateTime::fromMSecsSinceEpoch(ms).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss"));
-    if(values.contains(key)&&!MemsStructuredSample::fieldFresh(values,key,QDateTime::currentMSecsSinceEpoch()))
+    if(values.contains(key)&&!MemsStructuredSample::fieldCurrentForReport(values,key,QDateTime::currentMSecsSinceEpoch()))
         tip+=QStringLiteral("\n")+I18n::text(2974001);
     setTooltip(globalRow,tip);
     if (!values.contains(key))

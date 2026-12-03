@@ -176,8 +176,19 @@ int main(int argc, char **argv)
     dtc.insert("_faults_current",true);
     dtcTimes.insert("faults_raw",10000);
     dtc.insert("_received_at",dtcTimes);
-    ok &= require(MemsStructuredSample::currentFaultRead(dtc,13000),"fault read at freshness boundary");
-    ok &= require(!MemsStructuredSample::currentFaultRead(dtc,13001),"expired fault read is not current");
+    ok &= require(MemsStructuredSample::currentFaultRead(dtc,13000),"fault read at former freshness boundary");
+    ok &= require(MemsStructuredSample::currentFaultRead(dtc,13001)&&
+        MemsStructuredSample::currentFaultRead(dtc,30000)&&
+        MemsStructuredSample::fieldCurrentForReport(dtc,"faults_raw",30000)&&
+        !MemsStructuredSample::fieldFresh(dtc,"faults_raw",30000),
+        "last accepted DTC read survives a long polling cycle without changing safety freshness");
+    ok &= require(!MemsStructuredSample::currentFaultRead(dtc,9999),"future receipt is not a current DTC read");
+    auto terminalDtc=dtc;terminalDtc.insert("_terminal_receipt",true);
+    ok &= require(!MemsStructuredSample::currentFaultRead(terminalDtc,10001),"terminal receipt not current");
+    auto clearedDtc=dtc;clearedDtc.insert("_clear_acknowledged",true);
+    ok &= require(!MemsStructuredSample::currentFaultRead(clearedDtc,10001),"clear acknowledgement not current");
+    auto emptyDtc=dtc;emptyDtc.insert("faults_raw",QString());
+    ok &= require(!MemsStructuredSample::currentFaultRead(emptyDtc,10001),"empty fault bytes not a receipt");
     dtc.insert("_faults_current",false);
     ok &= require(!MemsStructuredSample::currentFaultRead(dtc,10001),"failed recent fault request is not current");
     dtc.remove("faults_raw");dtc.insert("_faults_current",true);

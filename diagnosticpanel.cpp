@@ -763,7 +763,7 @@ void DiagnosticPanel::rebuildStructured()
     auto stamp=[&](const QString &key){
         const qint64 ms=MemsStructuredSample::receivedAt(values,key);
         QString result=ms>0?QDateTime::fromMSecsSinceEpoch(ms).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss")):I18n::text(29048);
-        if(!MemsStructuredSample::fieldFresh(values,key,now))result+=QStringLiteral(" — ")+I18n::text(2974001);
+        if(!MemsStructuredSample::fieldCurrentForReport(values,key,now))result+=QStringLiteral(" — ")+I18n::text(2974001);
         return result;
     };
     for (auto it=values.cbegin();it!=values.cend();++it)

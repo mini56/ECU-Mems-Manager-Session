@@ -1581,11 +1581,11 @@ void MainWindow::displayDiagnosticReceipt(MemsEcuFamily sampleFamily,
     if(values.isEmpty())return;
     setProperty("session221DisplayConnected",true);
     const qint64 now=QDateTime::currentMSecsSinceEpoch();
-    const auto current=[&](const QString &key){return MemsStructuredSample::fieldFresh(values,key,now);};
+    const auto current=[&](const QString &key){return MemsStructuredSample::fieldCurrentForReport(values,key,now);};
     const auto available=[&](const QString &key){return MemsStructuredSample::fieldAvailableForDisplay(values,key,now);};
     const auto structuredLamp=[&](const char *name){
         const QString key=QString::fromLatin1(name);
-        return current(key)?(values.value(key).toBool()?MemsPartial::Lamp::On:MemsPartial::Lamp::Off):MemsPartial::Lamp::Unknown;
+        return available(key)?(values.value(key).toBool()?MemsPartial::Lamp::On:MemsPartial::Lamp::Off):MemsPartial::Lamp::Unknown;
     };
     updateSettingsStateIndicators(this,MemsPartial::Lamp::Unknown,MemsPartial::Lamp::Unknown,
         structuredLamp("throttle_closed"),structuredLamp("closed_loop"));

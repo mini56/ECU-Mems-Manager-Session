@@ -153,6 +153,14 @@ int main(int argc,char **argv)
        &&values.value("faults_raw").toString()==QStringLiteral("58 00"),"failed DTC read retains previous bytes only");
     Mems2JProtocol::noteFaultReadSuccess(&values,QByteArray::fromHex("580012"),false);
     ok&=check(values.value("_faults_current").toBool()&&!values.value("_faults_complete").toBool(),"partial DTC read after failure");
+    const auto faultAt=MemsStructuredSample::receivedAt(values,"faults_raw");
+    ok&=check(MemsStructuredSample::currentFaultRead(values,faultAt+20000)&&
+        !MemsStructuredSample::fieldFresh(values,"faults_raw",faultAt+20000),
+        "partial DTC receipt remains usable across slow polling without becoming complete");
+    auto failedFault=values;Mems2JProtocol::noteFaultReadFailure(&failedFault);
+    ok&=check(!MemsStructuredSample::currentFaultRead(failedFault,faultAt+20000)&&
+        failedFault.value("faults_raw")==values.value("faults_raw"),
+        "failed later request still invalidates current status and keeps history");
     // The shared positive packet sequence also covers MEMS 3 DTC and sensor replies.
     const auto beforeRepeatedFault=values;
     Mems2JProtocol::noteFaultReadSuccess(&values,QByteArray::fromHex("580012"),false);
