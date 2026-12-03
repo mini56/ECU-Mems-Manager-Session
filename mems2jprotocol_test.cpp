@@ -331,6 +331,40 @@ int main(int argc, char **argv)
     ok&=require(capturedFaults.size()==28&&faultReadComplete(capturedFaults),"captured MKC104290 28 byte DTC layout");
     ok&=require(!faultReadComplete(capturedFaults.left(27))&&!faultReadComplete(QByteArray(28,char(0))),"short or wrong service not complete");
     ok&=require(decodeFaults(capturedFaults).size()==7,"actual positive DTC bits including fuel high and active");
+    // Recorded ADJMP002-compatible packet: keep the actual stored low/high
+    // masks and current analog mask separate, even for an unknown ROM.
+    const auto registers=faultRegisterEvidence(capturedFaults);
+    ok&=require(registers.value("analog_low_log").toMap().value("mask").toUInt()==0x00004280u&&
+        registers.value("analog_high_log").toMap().value("mask").toUInt()==0x00001800u&&
+        registers.value("analog_current").toMap().value("mask").toUInt()==0x00005a00u,
+        "distinct historical and current analog masks");
+    const auto partialRegisters=faultRegisterEvidence(capturedFaults.left(5));
+    ok&=require(partialRegisters.size()==1&&
+        partialRegisters.value("analog_low_log").toMap().value("raw").toString()==QStringLiteral("000042")&&
+        !partialRegisters.value("analog_low_log").toMap().contains("mask"),
+        "partial register retains bytes without invented missing bits");
+    QByteArray deduced=capturedFaults;
+    deduced[26]=char(1);deduced[27]=char(2);
+    const auto deducedRegisters=faultRegisterEvidence(deduced);
+    ok&=require(deducedRegisters.value("deduced_current").toMap().value("mask").toUInt()==1&&
+        deducedRegisters.value("deduced_log").toMap().value("mask").toUInt()==2&&
+        !faultRegisterEvidence(deduced.left(27)).contains("deduced_log"),
+        "current and historical deduced flags independently received");
+    QVariantMap registerEvidence;
+    noteFaultReadSuccess(&registerEvidence,deduced,true);
+    noteFaultReadFailure(&registerEvidence);
+    ok&=require(registerEvidence.value("_faults_2j_registers").toMap()==deducedRegisters,
+        "failed read retains original DTC register evidence");
+    const auto registerAck=MemsStructuredSample::clearAcknowledgementEvidence(registerEvidence,QByteArray::fromHex("540000"),QDateTime::currentMSecsSinceEpoch());
+    ok&=require(registerAck.value("_faults_2j_registers").toMap()==deducedRegisters&&
+        !registerAck.value("_faults_current").toBool(),"clear event retains original register evidence");
+    archiveFaultReadBeforeClear(&registerEvidence);
+    ok&=require(!registerEvidence.contains("_faults_2j_registers")&&
+        registerEvidence.value("_previous_fault_read").toMap().value("registers_2j").toMap()==deducedRegisters,
+        "archived registers cannot be presented as a fresh DTC read");
+    noteFaultReadSuccess(&registerEvidence,deduced.left(5),false);
+    ok&=require(registerEvidence.value("_faults_2j_registers").toMap().size()==1,
+        "new partial reply does not reuse older register bytes");
     const auto unassigned=unassignedFaultBits(capturedFaults);
     ok&=require(unassigned.size()==2&&
         unassigned.at(0)==QStringLiteral("61/19 [4] = 02")&&

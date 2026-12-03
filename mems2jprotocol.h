@@ -390,6 +390,39 @@ inline void noteFaultReadFailure(QVariantMap *out){
 inline bool faultReadComplete(const QByteArray &reply){
     return reply.size()>=28&&byte(reply,0)==0x61&&byte(reply,1)==0x19;
 }
+// The nine 21/19 descriptors use 4,4,4,4,4,2,2,1,1 byte blocks.
+// Seven XF3 and the ROM correlation in research report 39 identify the
+// stored low/high analog masks and the final current/logged deduced masks.
+// ADJMP002 sub_100E26 (100E38..100E5E) sets the same analog channel
+// in the historical low/high masks and the current combined mask.
+// Preserve a partial block as partial; absent bytes are not zero.
+// This is supplementary evidence, never a firmware authorization list.
+inline QVariantMap faultRegisterEvidence(const QByteArray &reply){
+    QVariantMap registers;
+    if(reply.size()<2||byte(reply,0)!=0x61||byte(reply,1)!=0x19)return registers;
+    struct Register {const char *key;int offset,length;};
+    const Register fields[]={
+        {"analog_low_log",2,4},{"analog_high_log",6,4},
+        {"analog_current",10,4},{"drive_log",18,4},
+        {"sensor_log",24,2},{"deduced_current",26,1},{"deduced_log",27,1}
+    };
+    for(const auto &field:fields){
+        if(reply.size()<=field.offset)continue;
+        const QByteArray bytes=reply.mid(field.offset,field.length);
+        const bool complete=bytes.size()==field.length;
+        QVariantMap entry{{QStringLiteral("offset"),field.offset},
+            {QStringLiteral("expected_bytes"),field.length},
+            {QStringLiteral("raw"),QString::fromLatin1(bytes.toHex().toUpper())},
+            {QStringLiteral("complete"),complete}};
+        if(complete){
+            quint32 mask=0;
+            for(int i=0;i<bytes.size();++i)mask=(mask<<8)|byte(bytes,i);
+            entry.insert(QStringLiteral("mask"),QVariant::fromValue(mask));
+        }
+        registers.insert(QString::fromLatin1(field.key),entry);
+    }
+    return registers;
+}
 inline void noteFaultReadSuccess(QVariantMap *out,const QByteArray &reply,bool complete){
     out->insert(QStringLiteral("faults_raw"),QString::fromLatin1(reply.toHex(' ').toUpper()));
     noteReceivedAt(out,QStringLiteral("faults_raw"));
@@ -399,6 +432,7 @@ inline void noteFaultReadSuccess(QVariantMap *out,const QByteArray &reply,bool c
     out->insert(QStringLiteral("_faults_complete"),complete);
     out->insert(QStringLiteral("_faults_last_complete"),complete);
     out->insert(QStringLiteral("_faults_uninterpreted"),unassignedFaultBits(reply));
+    out->insert(QStringLiteral("_faults_2j_registers"),faultRegisterEvidence(reply));
 }
 // An acknowledged clear changes ECU state, not the historical receipt.
 // Move the last read to metadata so it cannot be mistaken for a fresh
@@ -412,6 +446,8 @@ inline void archiveFaultReadBeforeClear(QVariantMap *out){
                           {QStringLiteral("received_at"),at},
                           {QStringLiteral("complete"),out->value(QStringLiteral("_faults_last_complete"),out->value(QStringLiteral("_faults_complete")))},
                           {QStringLiteral("uninterpreted"),out->value(QStringLiteral("_faults_uninterpreted"))}};
+        if(out->contains(QStringLiteral("_faults_2j_registers")))
+            prior.insert(QStringLiteral("registers_2j"),out->value(QStringLiteral("_faults_2j_registers")));
         out->insert(QStringLiteral("_previous_fault_read"),prior);
     }
     out->remove(key);times.remove(key);
@@ -419,6 +455,7 @@ inline void archiveFaultReadBeforeClear(QVariantMap *out){
     out->remove(QStringLiteral("_faults_complete"));
     out->remove(QStringLiteral("_faults_last_complete"));
     out->remove(QStringLiteral("_faults_uninterpreted"));
+    out->remove(QStringLiteral("_faults_2j_registers"));
     out->remove(QStringLiteral("_faults_current"));
 }
 // Preserve the complete positive measurement payload, independently of

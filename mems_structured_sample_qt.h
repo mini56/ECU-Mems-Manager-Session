@@ -329,6 +329,7 @@ inline QVariantMap clearAcknowledgementEvidence(const QVariantMap &prior,const Q
         evidence.insert(QStringLiteral("_received_at"),QVariantMap{{key,received}});
         evidence.insert(QStringLiteral("_faults_complete"),prior.value(QStringLiteral("_faults_last_complete"),prior.value(QStringLiteral("_faults_complete"))));
         if(prior.contains(QStringLiteral("_faults_uninterpreted")))evidence.insert(QStringLiteral("_faults_uninterpreted"),prior.value(QStringLiteral("_faults_uninterpreted")));
+        if(prior.contains(QStringLiteral("_faults_2j_registers")))evidence.insert(QStringLiteral("_faults_2j_registers"),prior.value(QStringLiteral("_faults_2j_registers")));
     }
     return evidence;
 }
