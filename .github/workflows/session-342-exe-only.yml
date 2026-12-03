@@ -1,0 +1,108 @@
+# Compilation cumulative de controle : uniquement le nouvel EXE Windows x64.
+name: SESSION 342 - EXE x64 seul
+run-name: SESSION 342 - EXE x64 seul - ${{ github.sha }}
+on:
+  workflow_dispatch:
+  push:
+    branches: [fix-documentary-additive-session-161-20261118]
+    paths:
+      - '.github/workflows/session-342-exe-only.yml'
+permissions:
+  contents: read
+jobs:
+  receipt-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verifier la correction de la reception independante
+        run: |
+          g++ -std=c++17 -Wall -Wextra -I. tools/mems_raw_poll_selftest.cpp -o /tmp/mems-raw-poll
+          /tmp/mems-raw-poll
+          g++ -std=c++11 -Wall -Wextra -Werror -pedantic -I. tools/mems16na_session_selftest.cpp -o /tmp/mems-session
+          /tmp/mems-session tools/testdata/mems16na-session-206.txt
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 90
+    env:
+      MEMS_BUILD_NUMBER: '342'
+      ORT_GENAI_VERSION: '0.14.0'
+      ORT_GENAI_WIN_X64_SHA256: '8a303e52dc7be8fb2a5342939af451a25ac59774102d7fd09ef673adc85c5ebf'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installer Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Installer Qt 5.15.2 MSVC x64
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          python -m pip install --disable-pip-version-check 'aqtinstall==3.3.0' 'pefile==2024.8.26'
+          if($LASTEXITCODE -ne 0){throw 'QT_INSTALL_PREP_FAILED'}
+          python -c "import pefile, sqlite3, struct; print('SESSION_342_PACKAGING_DEPENDENCIES_OK')"
+          if($LASTEXITCODE -ne 0){throw 'PACKAGING_DEPENDENCY_CHECK_FAILED'}
+          $sevenZip=(Get-Command 7z.exe -ErrorAction Stop).Source
+          python -m aqt install-qt windows desktop 5.15.2 win64_msvc2019_64 -m qtcharts -O C:\Qt --external $sevenZip
+          if($LASTEXITCODE -ne 0){throw 'QT_INSTALL_FAILED'}
+      - name: Recuperer le SDK ONNX GenAI 0.14.0 sans changer l'IA
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $name="onnxruntime-genai-$env:ORT_GENAI_VERSION-win-x64.zip"
+          $archive=Join-Path $env:RUNNER_TEMP $name
+          $folder=Join-Path $env:RUNNER_TEMP 'onnx-genai'
+          $url="https://github.com/microsoft/onnxruntime-genai/releases/download/v$env:ORT_GENAI_VERSION/$name"
+          curl.exe -L --fail --retry 1 --retry-delay 1 -o $archive $url
+          if($LASTEXITCODE -eq 0){
+            if((Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant() -ne $env:ORT_GENAI_WIN_X64_SHA256){throw 'ONNX_GITHUB_SHA256_MISMATCH'}
+            Expand-Archive $archive $folder -Force
+            Write-Host 'ONNX_OFFICIAL_0140_VERIFIED'
+          }else{
+            if(Test-Path $archive){Remove-Item $archive -Force}
+            $stem="microsoft.ml.onnxruntimegenai.$env:ORT_GENAI_VERSION"
+            $root="https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntimegenai/$env:ORT_GENAI_VERSION"
+            $package=Join-Path $env:RUNNER_TEMP "$stem.nupkg"
+            curl.exe -L --fail --retry 2 --retry-delay 2 -o $package "$root/$stem.nupkg"
+            if($LASTEXITCODE -ne 0){throw 'ONNX_NUGET_DOWNLOAD_FAILED'}
+            dotnet nuget verify "$package" --all --verbosity normal
+            if($LASTEXITCODE -ne 0){throw 'ONNX_NUGET_SIGNATURE_CHECK_FAILED'}
+            # Verify Microsoft-signed package instead of the nonexistent NuGet .sha512 endpoint.
+            Write-Host 'ONNX_NUGET_SIGNATURE_VERIFIED'
+            $zip=Join-Path $env:RUNNER_TEMP 'onnx-genai-nuget-0140.zip'
+            Copy-Item $package $zip -Force
+            Expand-Archive $zip $folder -Force
+            Write-Host 'ONNX_NUGET_0140_VERIFIED'
+          }
+          $header=Get-ChildItem $folder -Recurse -File -Filter ort_genai_c.h | Select-Object -First 1
+          # Require x64 import library: the signed NuGet also contains ARM64.
+          $lib=Get-ChildItem $folder -Recurse -File -Filter onnxruntime-genai.lib |
+            Where-Object {$_.FullName.Contains('win-x64') -and -not $_.FullName.Contains('win-arm64')} |
+            Select-Object -First 1
+          if(-not $lib){throw 'ONNX_WIN_X64_IMPORT_LIBRARY_NOT_FOUND'}
+          Write-Host "ONNX_GENAI_X64_LIBRARY=$($lib.FullName)"
+          if(-not $header -or -not $lib){
+            Get-ChildItem $folder -Recurse -File | Where-Object {$_.Name -match '(genai|ort_genai)'} | Select-Object -First 35 FullName | Format-Table
+            throw 'ONNX_CPP_HEADER_OR_LIB_MISSING_DO_NOT_DISABLE_AI'
+          }
+          "ORT_GENAI_INCLUDE_DIR=$($header.Directory.FullName)" | Out-File $env:GITHUB_ENV -Encoding utf8 -Append
+          "ORT_GENAI_LIBRARY=$($lib.FullName)" | Out-File $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Compiler uniquement la cible executable et ses dependances
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $env:PATH="C:\Qt\5.15.2\msvc2019_64\bin;$env:PATH"
+          cmake -S . -B build-session-342 -A x64 -DCMAKE_PREFIX_PATH='C:/Qt/5.15.2/msvc2019_64' -DMEMS_USE_BUNDLED_LIBROSCO_X64=ON -DMEMS_RUN_REFERENCE_SELFTEST_POST_BUILD=OFF -DMEMS_USE_ONNX_GENAI=ON "-DORT_GENAI_INCLUDE_DIR=$env:ORT_GENAI_INCLUDE_DIR" "-DORT_GENAI_LIBRARY=$env:ORT_GENAI_LIBRARY"
+          if($LASTEXITCODE -ne 0){throw 'CMAKE_SESSION_CONFIG_FAILED'}
+          cmake --build build-session-342 --config Release --target ecu_mems_manager --parallel
+          if($LASTEXITCODE -ne 0){throw 'CMAKE_SESSION_COMPILATION_FAILED'}
+          $exe='build-session-342/Release/ecu_mems_manager.exe'
+          if(-not(Test-Path -LiteralPath $exe)){throw 'EXE_MISSING'}
+          python -c "import pefile; p=pefile.PE(r'$exe'); assert p.FILE_HEADER.Machine==0x8664"
+          if($LASTEXITCODE -ne 0){throw 'EXE_NOT_X64'}
+          Write-Host "SESSION_342_EXE_SHA256=$((Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash)"
+      - name: Archiver uniquement EXE x64
+        uses: actions/upload-artifact@v4
+        with:
+          name: SESSION-342-EXE-X64
+          path: build-session-342/Release/ecu_mems_manager.exe
+          if-no-files-found: error
