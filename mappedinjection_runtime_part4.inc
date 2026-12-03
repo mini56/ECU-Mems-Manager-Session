@@ -93,7 +93,7 @@
             QVariantMap raw{{QStringLiteral("ram_0000_word"),int(rawWord)}};
             raw.insert(QStringLiteral("_received_at"),QVariantMap{{QStringLiteral("ram_0000_word"),at}});
             raw.insert(QStringLiteral("_firmware"),firmwareId);
-            publishTerminalEvidence(raw,QStringLiteral("MODE4"));
+            emit mode4DiagnosticEvidence(raw);
             emit mode4RawProbeSample(0,rawWord);
             QThread::msleep(100);
             continue;
@@ -114,11 +114,12 @@
             if(!ensureBlock(quint8(address>>8))||!readMappedByteInBlock(transport,address,selected,value))return false;
             retain(address,1,*value);return true;
         };
-        const auto retainIncomplete=[&](){
+        const auto retainReceipt=[&](bool interrupted){
             if(rawReceipt.isEmpty())return;
             rawReceipt.insert(QStringLiteral("_received_at"),receiptTimes);
             rawReceipt.insert(QStringLiteral("_firmware"),firmwareId);
-            publishTerminalEvidence(rawReceipt,QStringLiteral("MODE4"));
+            if(interrupted)publishTerminalEvidence(rawReceipt,QStringLiteral("MODE4"));
+            else emit mode4DiagnosticEvidence(rawReceipt);
         };
         bool sampleOk=true;
         bool transientActive=false,stateKnown=false;
@@ -156,22 +157,23 @@
         // Read RPM in the same Mode-4 cycle, after the injection fields.
         // Never publish an injection sample using a stale RPM after a failure.
         if(sampleOk&&rpmAddress){
-            if(cancelled()){retainIncomplete();break;}
+            if(cancelled()){retainReceipt(true);break;}
             quint16 rpmRaw=0;
             sampleOk=readWord(rpmAddress,&rpmRaw);
             if(sampleOk){rpmKnown=true;engineRunning=rpmRaw!=0;}
         }
         if(!sampleOk){
-            retainIncomplete();
+            retainReceipt(true);
             // On the continuous path, stop immediately and confirm restoration
             // rather than retrying RAM commands in a potentially lost mode.
             if(rpmAddress||blockSelectionFailed||!transport.timingsOk||++failures>=3)break;
             QThread::msleep(20);continue;
         }
         failures=0;
-        if(cancelled()){retainIncomplete();break;}
+        if(cancelled()){retainReceipt(true);break;}
 
         if(!calculationKnown){
+            retainReceipt(false);
             emit injectionRawSample(baseRaw,transientRaw,stateRaw,map.transientSourceAddress!=0,map.transientCounterAddress!=0,false);
             QThread::msleep(8);
             continue;
@@ -181,6 +183,7 @@
         const bool stateReceived=!directFinalRead&&!mems19ScheduledRead;
         const bool transientRawReceived=mems19ScheduledRead||(stateReceived&&transientActive);
         if(!engineRunning){
+            retainReceipt(false);
             emit injectionRawSample(baseRaw,transientRaw,stateRaw,transientRawReceived,stateReceived,rpmKnown);
             QThread::msleep(8);
             continue;
@@ -233,7 +236,8 @@
             // Compensation/dead-time is not an asynchronous enrichment pulse.
             transientMs=0.0;
         }
-        else if(!calculateValidatedInjectionSample(profile,baseRaw,transientRaw,transientActive,&finalMs,&baseMs,&transientMs)){retainIncomplete();break;}
+        else if(!calculateValidatedInjectionSample(profile,baseRaw,transientRaw,transientActive,&finalMs,&baseMs,&transientMs)){retainReceipt(true);break;}
+        retainReceipt(false);
         emit injectionLiveSample(finalMs,baseMs,transientMs,baseRaw,transientRaw,stateRaw,transientActive,transientRawReceived,stateReceived,stateKnown);
         QThread::msleep(8);
     }

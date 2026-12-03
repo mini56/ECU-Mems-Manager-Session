@@ -340,7 +340,7 @@ void Logger::logData()
 bool Logger::logData(const mems_data *data,const Mems16Na::SessionEvidence &na)
 {
   if(!m_recording)return true;
-  if(na.partialPair())return logStructuredData(MemsPartial::values(na),MemsPartial::logName(m_mems->ecuFamily()==MemsEcuFamily::Mems19));
+  if(na.incompleteReceipt())return logStructuredData(MemsPartial::values(na),MemsPartial::logName(m_mems->ecuFamily()==MemsEcuFamily::Mems19));
   if(!data)return true;
   const auto *profile=na.identifiedProfile();
   const auto family=m_mems->ecuFamily();

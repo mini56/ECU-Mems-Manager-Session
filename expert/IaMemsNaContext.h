@@ -73,7 +73,7 @@ inline ExpertObservation additionalObservation(const Mems16Na::SessionEvidence &
 // The separate DTC route already retains every DTC group.
 inline QVariantMap partialObservationValues(const QVariantMap &base,const Mems16Na::SessionEvidence &na)
 {
-    if(!na.partialPair())return base;
+    if(!na.incompleteReceipt())return base;
     QVariantMap result=base;
     QVariantMap times=result.value(QStringLiteral("_received_at")).toMap();
     const auto extra=additionalObservation(na,nullptr,na.rawPairReceivedAt());
@@ -105,8 +105,7 @@ inline ExpertObservation observation(const Mems16Na::SessionEvidence &na,
 // shared decoder, without replacing an existing historical value or routing
 // an ordinary ECU through the specialised NA diagnostic rules.
 inline void appendOrdinaryReceivedEvidence(ExpertObservation &target,const Mems16Na::SessionEvidence &s,const mems_data &data) {
-    if(s.partialPair())return;
-    const auto extra=additionalObservation(s,data,target.timestampMs);
+    const auto extra=additionalObservation(s,s.incompleteReceipt()?nullptr:&data,target.timestampMs);
     // The shared decoder itself determines field presence and qualification.
     // No second list may discard a qualified field; existing engine inputs
     // are never overwritten and ordinary baseline ownership stays unchanged.

@@ -121,5 +121,16 @@ int main(){
     stored.observe(sample(anonymous));
     assert(!stored.valid&&stored.air.stored&&stored.tps.stored&&stored.map.stored);
     stored.reset();assert(!stored.air.stored&&!stored.tps.stored&&!stored.map.stored);
+    // A single valid frame must not borrow a missing companion from an old
+    // complete structure. Its independently received sensors remain usable.
+    const std::uint8_t isolated80[]={6,0,0,0,0,75};
+    assert(!shortSession.observeRawPair(isolated80,sizeof isolated80,nullptr,0,10));
+    auto isolated=sample(shortSession,&complete);
+    assert(isolated.valid&&isolated.stationary&&isolated.airValid&&isolated.air==20);
+    assert(!isolated.mapValid&&!isolated.tpsValid&&!isolated.switchValid);
+    assert(!isolated.airStored&&!isolated.tpsStored&&!isolated.mapStored);
+    const std::uint8_t isolated7d[]={2,1};
+    assert(!shortSession.observeRawPair(nullptr,0,isolated7d,sizeof isolated7d,11));
+    assert(!sample(shortSession,&complete).valid);
     std::cout<<"SESSION_222_PASSIVE_SENSOR_OBSERVATIONS_OK\n";
 }

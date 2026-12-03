@@ -126,6 +126,8 @@ signals:
     void dataReady();
     // Immutable receipt queued before readError/disconnected; never used as a live sample.
     void terminalDiagnosticEvidence(QVariantMap values,QString family);
+    // Raw Mode-4 receipt, independent of physical interpretation or active page.
+    void mode4DiagnosticEvidence(QVariantMap values);
     void connected();
     void disconnected();
     void readError();

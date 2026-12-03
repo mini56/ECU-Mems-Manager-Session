@@ -641,9 +641,9 @@ void MEMSInterface::runServiceLoop()
       m_naSession.observeCompleteCoolantFault(nextData.dtc0,QDateTime::currentMSecsSinceEpoch());
       const bool instrumentOk=serviceInstrumentTest(&nextData,instrumentSampleClock.elapsed());
       if(!instrumentOk){
-#ifdef MEMS_NATIVE_KLINE_19
+        // The same independently captured frame evidence is available on
+        // both the native transport and the legacy DLL trace path.
         if(m_naSession.hasReceivedFrame())publishTerminalEvidence(MemsPartial::values(m_naSession),MemsPartial::logName(family==MemsEcuFamily::Mems19));
-#endif
         transportHealthy = false;
         {
           QMutexLocker locker(&m_dataMutex);

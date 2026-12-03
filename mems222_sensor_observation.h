@@ -14,7 +14,7 @@ inline Sample sample(const Mems16Na::SessionEvidence &s,const mems_data *complet
     using namespace Mems16Na;
     Sample r;
     const auto a=Mems217::frame80(s);
-    if(s.partialPair())complete=nullptr;
+    if(s.incompleteReceipt())complete=nullptr;
     // Each observation depends only on the received bytes it actually uses.
     // The throttle/switch check still requires a positively received zero RPM.
     const bool haveRpm=Mems217::present(a,2)||complete;
