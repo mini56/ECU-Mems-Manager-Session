@@ -60,7 +60,15 @@ inline List additional2JFields(){
     {"injection_transient_map_fast_percent",0,"%","63","Correction transitoire pression rapide"},
     {"injection_transient_map_medium_percent",0,"%","63","Correction transitoire pression moyenne"},
     {"injection_transient_map_slow_percent",0,"%","63","Correction transitoire pression lente"},
-    {"injection_async_filter_deg",0,"°","63","Angle papillon filtré pour injection asynchrone"}
+    {"injection_async_filter_deg",0,"°","63","Angle papillon filtré pour injection asynchrone"},
+    {"injection_minimum1_ms",0,"ms","63","Durée minimale interne injection 1"},
+    {"injection_minimum2_ms",0,"ms","63","Durée minimale interne injection 2"},
+    {"injection_electrical1_ms",0,"ms","63","Durée électrique calculée injection 1"},
+    {"injection_cranking_base_ms",0,"ms","63","Injection de base au démarrage"},
+    {"injection_cranking_battery_ms",0,"ms","63","Injection au démarrage corrigée batterie"},
+    {"injection_cranking_decayed_ms",0,"ms","63","Injection de démarrage après décroissance"},
+    {"ignition_base_or_idle_deg",0,"°","63","Avance de base ou de ralenti"},
+    {"injection_async_state",0,"","63","État de commande injection asynchrone"}
   };
   return List{rows,int(sizeof(rows)/sizeof(rows[0]))};
 }

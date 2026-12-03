@@ -72,15 +72,25 @@ inline QList<Ram2JRead> documentedRam2JReads(const QString &identity)
     for(int i=0;i<m.banks;++i){
         fuel.fields.append(Ram2JField{QStringLiteral("injection_corrected%1_ms").arg(i+1),quint16(m.corrected+4*i),4,0.001});
         fuel.fields.append(Ram2JField{QStringLiteral("injection_base%1_ms").arg(i+1),quint16(m.base+4*i),4,0.001});
+        // sf_pw_minimum follows the corrected bank array (report 41).
+        fuel.fields.append(Ram2JField{QStringLiteral("injection_minimum%1_ms").arg(i+1),quint16(m.corrected+4*m.banks+4*i),4,0.001});
     }
     return {fuel,
-        {m.asynchronous,8,{
+        // Four contiguous cranking/electrical duration words precede the
+        // existing asynchronous window in all nine examined ROMs.
+        {quint16(m.asynchronous-16),24,{
+            {QStringLiteral("injection_electrical1_ms"),quint16(m.asynchronous-16),4,0.001},
+            {QStringLiteral("injection_cranking_base_ms"),quint16(m.asynchronous-12),4,0.001},
+            {QStringLiteral("injection_cranking_battery_ms"),quint16(m.asynchronous-8),4,0.001},
+            {QStringLiteral("injection_cranking_decayed_ms"),quint16(m.asynchronous-4),4,0.001},
             {QStringLiteral("injection_async_ms"),m.asynchronous,4,0.001},
             {QStringLiteral("injection_transient_percent"),m.transientPercent,4,0.01}}},
         {m.advance,10,{
             {QStringLiteral("ignition_advance_deg"),m.advance,2,0.1},
+            {QStringLiteral("ignition_base_or_idle_deg"),quint16(m.advance+4),2,0.1},
             {QStringLiteral("ignition_base_advance_deg"),m.advanceBase,2,0.1}}},
-        {m.transientState,1,{
+        {quint16(m.transientState-1),2,{
+            {QStringLiteral("injection_async_state"),quint16(m.transientState-1),1,1.0},
             {QStringLiteral("injection_transient_state"),m.transientState,1,1.0}}},
         // Six contiguous signed words, verified in all nine disassemblies
         // (research 39/40). Same number of requests; distinct reply length.

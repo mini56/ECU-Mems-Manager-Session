@@ -34,7 +34,16 @@ int main(int argc, char **argv)
             ok&=require(plan.at(4).fields.at(word).address==countAddresses[i]-10+2*word&&
                         plan.at(4).fields.at(word).width==2,
                         "six independent contiguous signed words");
-        ok&=require(plan.at(2).address==advanceAddresses[i]&&plan.at(3).address==stateAddresses[i],"exact advance and transient state addresses");
+        ok&=require(plan.at(2).address==advanceAddresses[i]&&plan.at(2).fields.at(1).address==advanceAddresses[i]+4&&
+                    plan.at(3).address==stateAddresses[i]-1&&plan.at(3).count==2&&
+                    plan.at(3).fields.last().address==stateAddresses[i],"exact advance and both state addresses");
+        const int asyncAddresses[]={0x0258,0x0258,0x02d8,0x02dc,0x02b8,0x0264,0x0264,0x0270,0x0270};
+        const int banks=(i==2||i==3)?2:1;
+        ok&=require(plan.at(1).address==asyncAddresses[i]-16&&plan.at(1).count==24&&plan.at(1).fields.size()==6,
+                    "exact cranking and asynchronous window");
+        for(int bank=0;bank<banks;++bank)
+            ok&=require(plan.at(0).fields.at(bank*3+2).address==plan.at(0).address+4*banks+4*bank,
+                        "minimum duration address per bank");
         ok&=require(plan.at(0).fields.at(1).address==baseAddresses[i],"exact documented base address");
         ok&=require(plan.at(0).count==(i==2||i==3?32:16),"one or two documented banks");
         for(int j=0;j<plan.size();++j){
@@ -71,16 +80,25 @@ int main(int argc, char **argv)
                     "signed counter rollover and exact raw word retained");
         ok&=require(ram2JReadPayload(miniRam.at(0))==QByteArray::fromHex("2300028010"),"ADJMP002 read-window request");
         QVariantMap fields;
-        ok&=require(decodeRam2JRead(miniRam.at(0),QByteArray::fromHex("6300001388000000000000000000000bb8"),&fields)&&
+        ok&=require(decodeRam2JRead(miniRam.at(0),QByteArray::fromHex("6300001388000007d00000000000000bb8"),&fields)&&
                     qAbs(fields.value("injection_corrected1_ms").toDouble()-5.0)<1e-9&&
+                    qAbs(fields.value("injection_minimum1_ms").toDouble()-2.0)<1e-9&&
                     qAbs(fields.value("injection_base1_ms").toDouble()-3.0)<1e-9,
                     "independent corrected and base durations");
-        ok&=require(decodeRam2JRead(miniRam.at(1),QByteArray::fromHex("63ffffff0600002710"),&fields)&&
+        ok&=require(decodeRam2JRead(miniRam.at(1),QByteArray::fromHex("63000003e8000007d000000bb800000fa0ffffff0600002710"),&fields)&&
+                    qAbs(fields.value("injection_electrical1_ms").toDouble()-1.0)<1e-9&&
+                    qAbs(fields.value("injection_cranking_base_ms").toDouble()-2.0)<1e-9&&
+                    qAbs(fields.value("injection_cranking_battery_ms").toDouble()-3.0)<1e-9&&
+                    qAbs(fields.value("injection_cranking_decayed_ms").toDouble()-4.0)<1e-9&&
                     qAbs(fields.value("injection_async_ms").toDouble()+0.25)<1e-9&&
                     qAbs(fields.value("injection_transient_percent").toDouble()-100.0)<1e-9,
-                    "signed transient duration and separate percentage");
-        ok&=require(decodeRam2JRead(miniRam.at(2),QByteArray::fromHex("63ff9c00000000000000fa"),&fields)&&
+                    "four cranking and electrical words plus signed asynchronous duration and percentage");
+        ok&=require(decodeRam2JRead(miniRam.at(3),QByteArray::fromHex("630103"),&fields)&&
+                    fields.value("injection_async_state").toDouble()==1&&fields.value("injection_transient_state").toDouble()==3,
+                    "two distinct control states");
+        ok&=require(decodeRam2JRead(miniRam.at(2),QByteArray::fromHex("63ff9c00000096000000fa"),&fields)&&
                     qAbs(fields.value("ignition_advance_deg").toDouble()+10.0)<1e-9&&
+                    qAbs(fields.value("ignition_base_or_idle_deg").toDouble()-15.0)<1e-9&&
                     qAbs(fields.value("ignition_base_advance_deg").toDouble()-25.0)<1e-9,
                     "signed advance and base advance");
         ok&=require(!decodeRam2JRead(miniRam.at(2),QByteArray::fromHex("7f2310"),&fields),"negative reply not a RAM measurement");
@@ -112,7 +130,7 @@ int main(int argc, char **argv)
         if(row.address==QStringLiteral("63/0280 [00]"))ramByte=true;
         if(row.address==QStringLiteral("23/0280")&&row.received==QStringLiteral("63 00")&&!row.current)unmatchedRow=true;}
     ok&=require(baseRow&&ramByte&&unmatchedRow,"decoded RAM, original bytes and unmatched raw reply visible");
-    ok&=require(tracker.begin(identity2J,&ramEvidence)==QByteArray::fromHex("2300025808"),"next distinct RAM request");
+    ok&=require(tracker.begin(identity2J,&ramEvidence)==QByteArray::fromHex("2300024818"),"next distinct RAM request");
     ok&=require(tracker.accept(QByteArray::fromHex("7f2310"),identity2J,&ramEvidence)&&!tracker.waiting(),"negative reply permits next request");
     ok&=require(!ramEvidence.contains("injection_async_ms"),"refusal does not invent a value");
     decodeMeasurement(0x32,QByteArray("a2UNKNOWN1",10),&ramEvidence);
