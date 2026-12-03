@@ -15,6 +15,25 @@ int main(int argc, char **argv)
     using namespace Mems2JProtocol;
     bool ok=true;
     ok&=require(wakeHighMs(0)==25&&wakeHighMs(1)==75,"documented and archived fast wake timings");
+    ok&=require(wakeDurationNs(25)==25000000&&wakeDurationNs(75)==75000000,"nanosecond wake conversion");
+    // Deterministic clock: exact target, nonzero origin, already expired
+    // deadline and cancellation both before and during the wait.
+    for(int duration:{25,75}){
+        qint64 simulated=123456789;
+        const qint64 target=simulated+wakeDurationNs(duration);
+        auto now=[&](){const auto current=simulated;simulated+=1000;return current;};
+        ok&=require(waitWakeDeadline(target,now,[](){return false;})&&simulated==target+1000,
+                    "wake waits until exact monotonic deadline");
+        const auto previous=simulated;
+        ok&=require(waitWakeDeadline(target,now,[](){return false;})&&simulated==previous+1000,
+                    "expired wake deadline is not waited twice");
+        const auto start=simulated;
+        ok&=require(!waitWakeDeadline(start+wakeDurationNs(duration),now,[](){return true;})&&simulated==start,
+                    "cancelled wake does not wait");
+        const auto cut=start+10000;
+        ok&=require(!waitWakeDeadline(start+wakeDurationNs(duration),now,[&](){return simulated>=cut;})&&simulated==cut,
+                    "wake cancellation interrupts the interval");
+    }
     for(bool cancelled:{false,true})for(bool usable:{false,true}){
         ok&=require(retryWake(ReplyStatus::Timeout,cancelled,usable)==(!cancelled&&usable),"retry only absent wake on usable transport");
         for(auto status:{ReplyStatus::Positive,ReplyStatus::Negative,ReplyStatus::StoppedPositive,ReplyStatus::StoppedNegative})

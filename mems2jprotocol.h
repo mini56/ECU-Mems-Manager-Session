@@ -354,6 +354,17 @@ inline bool decodeMeasurement(quint8 id, const QByteArray &p, QVariantMap *out)
 // Documented 25 ms recessive interval, plus the archived RoverMEMS
 // implementation's additional 50 ms. Retry only absent wake response.
 inline constexpr int wakeHighMs(unsigned attempt){return attempt==0?25:75;}
+inline constexpr qint64 wakeDurationNs(int ms){return qint64(ms)*1000000;}
+// Absolute monotonic deadlines, independent of the Windows scheduler tick.
+// These short waits are confined to the wake-up worker, never the GUI.
+// Caller must release BREAK even when the low interval is cancelled.
+template<class Now,class Cancelled>
+inline bool waitWakeDeadline(qint64 deadline,const Now &now,const Cancelled &cancelled){
+    while(!cancelled()){
+        if(now()>=deadline)return !cancelled();
+    }
+    return false;
+}
 inline bool retryWake(ReplyStatus status,bool cancelled,bool usable){
     return status==ReplyStatus::Timeout&&!cancelled&&usable;
 }
@@ -392,19 +403,32 @@ public:
                 QThread::msleep(50);
             }
             note(QStringLiteral("fast-init attempt=%1 low=25 high=%2").arg(attempt+1).arg(wakeHighMs(attempt)));
-            QElapsedTimer timing;timing.start();
-            if(!m_serial.setBreakEnabled(true))return fail(QStringLiteral("break-assert-failed"));
-            QThread::msleep(25);
-            if(!m_serial.setBreakEnabled(false))return fail(QStringLiteral("break-release-failed"));
-            const auto lowElapsed=timing.elapsed();
-            timing.restart();
-            QThread::msleep(static_cast<unsigned long>(wakeHighMs(attempt)));
-            if(cancelled())return fail(QStringLiteral("cancelled"));
+            // Prepare bytes before the time-critical interval. The timer
+            // measures host API boundaries, not physical K-Line transitions.
             m_lastSent=QByteArray::fromHex("8113f7810c");
-            const auto highElapsed=timing.elapsed();
-            if(traceWrite(m_lastSent)!=m_lastSent.size()||!m_serial.waitForBytesWritten(400))
-                return fail(QStringLiteral("wake-write-failed"));
-            note(QStringLiteral("host-break-elapsed=%1 host-release-to-write=%2 ms").arg(lowElapsed).arg(highElapsed));
+            QElapsedTimer timing;timing.start();
+            const auto now=[&timing](){return timing.nsecsElapsed();};
+            const auto assertStart=now();
+            if(!m_serial.setBreakEnabled(true))return fail(QStringLiteral("break-assert-failed"));
+            const auto asserted=now();
+            const bool lowFinished=waitWakeDeadline(asserted+wakeDurationNs(25),now,cancelled);
+            const auto releaseStart=now();
+            // Always release the line, including on cancellation.
+            if(!m_serial.setBreakEnabled(false))return fail(QStringLiteral("break-release-failed"));
+            const auto released=now();
+            if(!lowFinished||cancelled())return fail(QStringLiteral("cancelled"));
+            if(!waitWakeDeadline(released+wakeDurationNs(wakeHighMs(attempt)),now,cancelled))
+                return fail(QStringLiteral("cancelled"));
+            const auto writeStart=now();
+            const auto written=traceWrite(m_lastSent);
+            const bool flushed=written==m_lastSent.size()&&m_serial.waitForBytesWritten(400);
+            // Log after transmission so journal I/O cannot disturb the pulse.
+            const auto ms=[](qint64 ns){return QString::number(double(ns)/1000000.0,'f',3);};
+            note(QStringLiteral("host-break-elapsed=%1 host-release-to-write=%2 ms")
+                 .arg(ms(releaseStart-asserted),ms(writeStart-released)));
+            note(QStringLiteral("host-break-assert-api=%1 release-api=%2 total-to-write=%3 ms")
+                 .arg(ms(asserted-assertStart),ms(released-releaseStart),ms(writeStart-assertStart)));
+            if(!flushed)return fail(QStringLiteral("wake-write-failed"));
             const auto status=receive(QByteArray::fromHex("c1d58f"),0x81,1200,cancelled,&reply);
             if(status==Status::Positive){woke=true;note(QStringLiteral("wake-response-confirmed"));break;}
             note(QStringLiteral("wake-response-not-confirmed status=%1").arg(int(status)));

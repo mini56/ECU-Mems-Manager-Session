@@ -251,3 +251,8 @@ Onglet demandé explicitement, ajouté en dernière position pour préserver les
 ### 03/12/2026 — SESSION 334
 
 Compilation EXE x64 autorisée pour le nouvel onglet Test ECU 2J (commit 0d4e89e7937f36c77e5045384320d1aea05c8452). Workflow identique à 333, uniquement version et nom de livraison adaptés. Aucune modification du code applicatif, DLL, Setup ni publication lors de cette demande. Tests logiciels prévus ; contrôle visuel et matériel non acquis.
+
+
+### 03/12/2026 — précision temporelle du réveil MEMS 2J après SESSION 334
+
+Preuve : archive utilisateur 2026-12-03_14-52-03-276_ECU-Non-Identifie_Connexion_non_etablie.zip, quatre journaux, sept émissions du réveil sur COM6/COM7 ; mesures hôte de la première variante 31–32 ms sur chaque intervalle demandé de 25 ms ; seconde variante 31–32 ms et 77–79 ms. Échos seuls, aucune réponse C1 D5 8F validée. Remplacement des deux attentes courtes QThread::msleep par des échéances monotones QElapsedTimer::nsecsElapsed, boucle active confinée au worker (25/25 ou 25/75 ms). Préparation de la trame avant BREAK, libération de BREAK même en cas d'annulation, traces à trois décimales après l'envoi séparant temps d'attente et appels pilote. Pas de modification des commandes, du repos 2 s, des critères d'acceptation, des autres familles, de la DLL ou de l'affichage. Tests déterministes préparés (échéances exactes, expirées et annulation). Contrôle statique seulement : l'ordonnancement Windows, le délai USB/pilote et le signal électrique ne peuvent pas être garantis par l'horloge hôte. Aucun run lancé ; validation compilée et matérielle à venir.
