@@ -63,3 +63,8 @@ L'utilisateur exige un travail rigoureux et vérifié à chaque intervention, sa
 - Distinguer strictement inspection du code, compilation, tests automatisés, contrôle visuel et validation matérielle. Un run vert ne prouve que les contrôles effectivement exécutés.
 - Fournir des résultats vérifiables, les références des preuves, les défauts résiduels et les limites. Ne jamais inventer de preuve ni annoncer une correction terminée sans validation suffisante.
 - Cette exigence s'applique à chaque tâche, y compris aux corrections de régressions introduites par l'IA. Elle complète les interdictions précédentes et ne confère aucune autorisation supplémentaire.
+
+## Façon de travailler
+- Quand je donne un ordre, exécute-le directement, et completement sans me poser de questions inutiles.
+- Si une information manque, fais l'hypothèse la plus raisonnable, dis laquelle, puis continue.
+- Ne refais pas ce que j'ai déjà validé.
