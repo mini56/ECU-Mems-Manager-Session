@@ -445,8 +445,16 @@ bool mems_manager_auto_get_framed_reply(const mems_manager_auto_session* s,
 static void retain_raw_reply(mems_manager_auto_session *s,uint8_t service,uint8_t id,
     bool valid,const uint8_t *raw,size_t length)
 {
-    s->has_raw_reply=valid;
-    if(!valid)return;
+    if(!valid){
+        /* An error before any reported transmission cannot erase a
+         * previously received reply. A real new wire attempt invalidates
+         * it even on a partial write; never relabel it as this call's data. */
+        if((s->wire.flags&MEMS_WIRE_HAS_TX)||
+           (s->has_exchange_timing&&(s->exchange_timing.flags&MEMS_EXCHANGE_TX_COMPLETE)))
+            s->has_raw_reply=false;
+        return;
+    }
+    s->has_raw_reply=true;
     memset(&s->raw_reply,0,sizeof(s->raw_reply));
     s->raw_reply.family=s->identity.family;
     s->raw_reply.operation_status=s->last.status;
@@ -497,7 +505,7 @@ static void record_read(mems_manager_auto_session *s,mems_manager_read_observati
         if(terminal_negative){
             o->negative_code=reply.bytes[2];
             o->negative=saturating_add(o->negative,1);
-        }else if(s->last.has_native_status&&
+        }else if(s->has_exchange_timing&&s->last.has_native_status&&
             ((s->identity.family==MEMS_MANAGER_AUTO_2J&&s->last.native_status==MEMS_MANAGER_2J_NEGATIVE_RESPONSE)||
              (s->identity.family==MEMS_MANAGER_AUTO_3&&s->last.native_status==MEMS_MANAGER_3_NEGATIVE_RESPONSE)))
             o->negative=saturating_add(o->negative,1);

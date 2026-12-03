@@ -248,8 +248,10 @@ ROSCO_API bool mems_manager_get_session_timeouts(mems_manager_auto_session *s,
  * a native deadline when that receiver has retained a matching terminal
  * positive reply for the same exchange. operation_status retains the
  * actual call result. No new ECU request.
- * A subsequent attempted raw read without a valid reply invalidates it.
- * Pre-I/O rejected calls and non-raw operations do not change this record.
+ * A subsequent raw read with reported transmitted bytes but without a
+ * valid reply invalidates it. Pre-I/O rejected calls, zero-byte failed
+ * transmissions and non-raw operations do not change this record.
+ * The preserved record retains the historical operation's own status.
  * This is raw evidence, not proof of interpretation or session health. */
 typedef struct mems_manager_raw_reply {
     uint32_t family,operation_status;

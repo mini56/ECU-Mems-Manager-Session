@@ -3,6 +3,7 @@
 #include "mems19_wakeup.h"
 #include "mems2j_session.h"
 #include "mems3_session.h"
+#include "legacy_trace.h"
 #include <stdio.h>
 #include <string.h>
 static int failures;
@@ -86,12 +87,16 @@ static bool fake_partial(mems_info* i,bool kline,bool echo,mems_raw_frames* raw,
     return pair_missing==0;
 }
 static unsigned raw_calls;
+static bool raw_report_tx,raw_no_tx;
 static uint8_t raw_length,raw_command;
 static bool fake_raw_frame(mems_info* i,bool kline,bool echo,uint8_t command,
     uint8_t* raw,size_t capacity,size_t* length)
 {
     (void)i;CHECK(kline==(g.success_family==19)&&echo==kline&&capacity==255);
-    ++raw_calls;raw_command=command;raw[0]=raw_length;
+    ++raw_calls;raw_command=command;
+    if(raw_no_tx)return false;
+    if(raw_report_tx)mems_internal_trace_bytes(i->sd,1,GetTickCount64(),&command,1);
+    raw[0]=raw_length;
     for(unsigned k=1;k<raw_length;++k)raw[k]=(uint8_t)(k^command);
     *length=raw_length;
     if(cancel_in_read)CHECK(mems_manager_cancel_current(active));
@@ -103,10 +108,13 @@ static bool fake19_cmd(mems_info *i,uint8_t cmd,bool echo,uint8_t *reply){
 }
 static uint64_t fake_exchange_sequence;
 static bool native_abort_after_reply,native_stale_reply,native_wrong_reply,native_negative_after_reply;
+static bool native_no_tx,native_zero_byte_exchange;
 static uint8_t native_cached_raw[255],native_cached_service;
 static size_t native_cached_length;
 static bool fake_measure(uint8_t id,uint8_t *raw,size_t cap,size_t *n,mems_codec_measurements *m){
+    if(native_no_tx)return false;
     ++fake_exchange_sequence;
+    if(native_zero_byte_exchange)return false;
     CHECK(cap>=4);raw[0]=0x61;raw[1]=bad_measurement?(uint8_t)(id+1):id;raw[2]=0x01;raw[3]=0x02;*n=4;
     if(m){memset(m,0,sizeof(*m));m->id=id;if(bad_projection)m->count=255;}
     native_cached_service=0x21;native_cached_length=*n;
@@ -125,7 +133,8 @@ static bool fake2_fault(mems_manager_mems2j_session *s,uint8_t *raw,size_t cap,s
     return fake2_measure(s,0x19,raw,cap,n,NULL);
 }
 static bool fake3_fault(mems_manager_mems3_session *s,uint8_t *raw,size_t cap,size_t *n){
-    (void)s;++fake_exchange_sequence;
+    (void)s;if(native_no_tx)return false;++fake_exchange_sequence;
+    if(native_zero_byte_exchange)return false;
     const uint8_t partial[]={0x58,0,0x12,0x32,0x61,0x06,0x50};
     size_t count=header_only_faults?1:partial_faults?sizeof(partial):2;
     if(cap<count)return false;
@@ -145,10 +154,12 @@ static bool fake3_last(const mems_manager_mems3_session *s,mems_manager_mems3_re
 static bool fake_exchange_timing(mems_manager_exchange_timing *out){
     if(!fake_exchange_sequence)return false;
     memset(out,0,sizeof(*out));out->sequence=fake_exchange_sequence;
-    out->flags=MEMS_EXCHANGE_TX_COMPLETE|MEMS_EXCHANGE_FIRST_MATCH|MEMS_EXCHANGE_TERMINAL|MEMS_EXCHANGE_POSITIVE;
+    if(!native_zero_byte_exchange)
+        out->flags=MEMS_EXCHANGE_TX_COMPLETE|MEMS_EXCHANGE_FIRST_MATCH|MEMS_EXCHANGE_TERMINAL|MEMS_EXCHANGE_POSITIVE;
     return true;
 }
 static bool fake_reply(mems_manager_framed_reply* out){
+    if(native_zero_byte_exchange)return false;
     memset(out,0,sizeof(*out));
     out->sequence=fake_exchange_sequence;out->requested_service=0x21;out->terminal=1;
     if(native_abort_after_reply&&!fail_read){
@@ -562,6 +573,42 @@ int main(void){
             CHECK(!mems_manager_auto_read_measurement(s,9,raw,sizeof(raw),&n,NULL)&&!mems_manager_auto_get_last_raw_reply(s,&cached));
             CHECK(mems_manager_auto_get_read_observation(s,0x21,9,&observation)&&observation.negative==2&&observation.negative_code==0x31&&observation.last_status==MEMS_MANAGER_TRANSPORT_NATIVE_FAILURE);
             native_negative_after_reply=false;native_abort_after_reply=false;active=NULL;
+            mems_manager_disconnect_auto(s);s=NULL;
+        }
+    }
+    {
+        /* Raw cache must survive a failed attempt with zero reported TX,
+         * and must not survive a new transmitted but unsuccessful read. */
+        const unsigned families[]={1,19,20,30};
+        for(unsigned j=0;j<4u;++j){
+            reset();g.success_family=families[j];g.success_port=1;g.kline=j!=0;
+            CHECK(mems_manager_auto_connect(NULL,&s,cancel,NULL,NULL,&r));
+            active=s;raw_length=4;
+            uint8_t raw[255];size_t n=0;mems_manager_raw_reply saved,actual;
+            mems_manager_read_observation before,after;
+            const bool legacy=j<2u;
+            const uint8_t service=legacy?0x80u:0x21u,id=legacy?0u:9u;
+            CHECK(legacy?mems_manager_auto_read_legacy_frame(s,service,raw,sizeof(raw),&n):
+                mems_manager_auto_read_measurement(s,id,raw,sizeof(raw),&n,NULL));
+            CHECK(mems_manager_auto_get_last_raw_reply(s,&saved));
+            CHECK(mems_manager_auto_get_read_observation(s,service,id,&before));
+            raw_no_tx=true;native_no_tx=true;fail_read=true;n=999;
+            CHECK(!(legacy?mems_manager_auto_read_legacy_frame(s,service,raw,sizeof(raw),&n):
+                mems_manager_auto_read_measurement(s,id,raw,sizeof(raw),&n,NULL))&&n==999);
+            CHECK(mems_manager_auto_get_last_raw_reply(s,&actual)&&!memcmp(&saved,&actual,sizeof(saved)));
+            CHECK(mems_manager_auto_get_read_observation(s,service,id,&after)&&after.negative==before.negative&&after.other==before.other+1u);
+            raw_no_tx=false;native_no_tx=false;
+            if(!legacy){
+                native_zero_byte_exchange=true;fail_read=false;
+                CHECK(!mems_manager_auto_read_measurement(s,id,raw,sizeof(raw),&n,NULL)&&n==999);
+                CHECK(mems_manager_auto_get_last_raw_reply(s,&actual)&&!memcmp(&saved,&actual,sizeof(saved)));
+                native_zero_byte_exchange=false;
+            }
+            raw_report_tx=true;fail_read=true;
+            CHECK(!(legacy?mems_manager_auto_read_legacy_frame(s,service,raw,sizeof(raw),&n):
+                mems_manager_auto_read_measurement(s,id,raw,sizeof(raw),&n,NULL)));
+            CHECK(!mems_manager_auto_get_last_raw_reply(s,&actual));
+            raw_report_tx=false;fail_read=false;active=NULL;
             mems_manager_disconnect_auto(s);s=NULL;
         }
     }
