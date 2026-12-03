@@ -1,4 +1,4 @@
-name: DLL - audit statique des exports et restrictions
+name: DLL - audit de toutes les conditions et bridages
 on:
   push:
     branches: [dll-manager]
@@ -10,122 +10,210 @@ permissions:
 jobs:
   audit:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Cartographier tous les exports et chemins de restriction
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Installer le parseur C sans compiler la DLL
+        run: python -m pip install --disable-pip-version-check 'tree-sitter>=0.25,<0.26' 'tree-sitter-c>=0.23,<0.25'
+      - name: Examiner les 252 exports sans exclure aucune condition
         shell: bash
         run: |
-          python3 - <<'PY'
+          python - <<'PY'
+          NOTES = {"3":"Handle déjà ouvert: succès sans comparaison du port demandé.","11":"Position IAC <= IAC_MAXIMUM (180); au plus 300 pas; arrêt sur absence de progression ou dépassement.","13":"Paire 80/7D complète et taille minimale des structures historiques; aucun résultat si une trame manque.","15":"Paire complète obligatoire; copie bornée à sizeof des structures; suffixes longs non restitués.","16":"Quantité 1..INT16_MAX; lecture interrompue en cas d'erreur, zéro reçu ou dépassement.","22":"Quantité 1..INT16_MAX; succès seulement si écriture entière.","24":"Paire 80/7D complète et taille minimale des structures historiques.","26":"Même plafond IAC 180 et 300 pas, arrêt sur absence de progression.","27":"7D n'est tenté qu'après 80 cohérent; retour false si 7D échoue, mais 80 est conservé.","55":"Familles énumérées 12,13,16,19 exclusivement.","56":"Transport K-line uniquement si famille 19.","58":"Filtre famille et héritage des lectures 13/24.","66":"Réponses F0 de 2 ou 3 octets seulement, échos exacts.","68":"RPM obligatoire; demander la batterie exige au moins 9 octets de trame et masque le RPM si batterie absente.","69":"Réponse mot de 3 ou 4 octets exactement avec écho.","79":"Identifiants de mesure 2J traités par switch; default false. Minimum de longueur pour chaque groupe, quatre injecteurs maximum.","85":"Identifiants de mesure MEMS3 traités par switch; default false. Longueurs minimales par groupe.","94":"Décodage des seuls offsets définis; description limitée aux octets 35..48 imprimables.","95":"Recherche de trame limitée aux préfixes autorisés; rejet si ambiguïté de délimitation ou capacité insuffisante.","96":"Liste fermée de sorties 8,9,13.","104":"Réveil: délais et conditions exactes de synchronisation, d'écho et de confirmation d'adresse.","105":"Refuse un handle déjà ouvert; impose réveil puis identification réussie.","111":"Cycle prédéfini de 7 lectures; seules les réponses positives sont remises au callback; cache de réponse négative inaccessible pendant callback et remplaçable ensuite.","120":"Cycle sur liste g_ids; réponses négatives non remises au callback.","129":"Effacement conditionné par confirmation explicite.","131":"Capacité de sortie et normalisation COM1..65535; énumération, métadonnées tronquées aux champs fixes.","132":"Même normalisation et recherche d'un port dans snapshot; absence du port dans liste => false.","133":"Préférence K-line pour VID/PID 1A86/7523; sélection famille par VID ou libellés.","134":"Énumération de ports obligatoire, ordre de 4 protocoles selon indice chipset; peut essayer d'autres ports.","137":"Capacités statiques par famille; annonce DTC legacy alors que 146 exclut legacy.","144":"Hérite de 13/24, ne renseigne pas les compteurs individuels 80/7D.","145":"Sessions 2J/3 seulement; sortie brute si succès; cache distinct sur erreur tardive.","146":"Sessions 2J/3 uniquement; rejette toutes les sessions legacy avant I/O malgré DTC annoncé par 137.","154":"D1: blocs de 12 octets, tous les blocs répétés doivent être identiques.","155":"F0 impose réponse de taille exacte et échéances du transport.","156":"Lecture D1 exige F0 mode normal 50; sortie uniquement si succès global.","157":"Lecture D2 exige F0 mode normal 50; sortie uniquement si succès global.","158":"Mots RAM reçus avant erreur non publiés dans cette API atomique.","160":"Retour de 228 sans indicateur de paire complète.","161":"Masques différents avec/sans profil, seuls bits communs décodés si profil non qualifié; sept groupes de taille fixe.","162":"Décodage des règles MPI seulement si confirmed_mpi, octets bruts conservés.","163":"Neuf paires d'actionneurs, durée 1..1000 ms, mode normal 50.","164":"Référence exactement 8 caractères et présente dans catalogue.","165":"Six types de calcul, contraintes sur unités, état, incrément; saturation de certaines durées.","166":"Sans RPM disponible (80 <3 octets) lecture RAM bloquée; pas de publication si erreur, même après réception.","167":"Hérite de 166, arrêt avant callback si échec; pas de limite arbitraire du nombre de samples dans ce corps.","168":"Sorties 8/9/13 seulement, hérite de 96; état apprentissage et session.","172":"Tachymètre K-line seulement; jauge min/max non K-line; longueur 80>=26/28 et 7D>=2, mode, RPM/états/échantillons et profil NA influent sur autorisation; durée 1500 ms.","173":"Liste fermée des services 21,3E,23; 23 impose compte 1..32 et interdit nouvel accès tant que réponse ROM incertaine.","174":"Sans RPM disponible lecture bloquée; rafale limitée par fenêtre de 2000 ms; échantillons non publiés si erreur dans interface historique.","175":"Profil: NA confirmé, nom 8 caractères, identité concordante si fournie, catalogue fermé.","176":"Catalogue injection figé à 296 entrées dans cette révision.","178":"Catalogue DTC figé à 123 entrées dans cette révision.","180":"Identité <= 0xFFFFFF et match dans table DTC.","181":"Référence alphanumérique 1..8; drapeaux catalogue; injection/DTC seulement 8 caractères; drapeau identité NA confirmé.","182":"Catalogue fichiers figé à 1326 entrées.","184":"Référence alphanumérique 1..8 et familles/formats énumérés.","185":"SHA-256 exactement 64 caractères hexadécimaux; correspondance catalogue.","188":"Identification seulement si empreinte et taille présentes dans bibliothèque.","190":"Analyse XF1 stricte: préambule, non ASCII, champ invalide, section absente => échec global.","191":"Analyse XF3 stricte: même rejet global.","192":"Ignore les lignes dont symbole/groupe ne tient pas dans la structure historique.","193":"Même filtre de taille, plus correspondance exacte du symbole.","194":"XF3 exactement 9 champs; tailles de champs fixes; échec global si champ invalide.","195":"Nombre maximal de champs et tailles fixes; échec global sur dépassement.","196":"Groupe/slot requis, champs de taille fixe; échec global sur dépassement.","197":"Entiers de 1..8 octets, endianness 1 ou 2.","198":"Hérite de 197.","199":"Valeurs, facteurs, décalages et résultats finis uniquement.","200":"Échec global pour record hors fenêtre, doublon (même identique), syntaxe/checksum/EOF invalide ou fenêtre vide.","201":"XF1/XF3, présence de deux champs et taille non nulle, adresse 32 bits.","203":"Vérification seulement contre index catalogue, taille et empreinte.","206":"Hérite de 173; bornes min/max de réponse fournies par appelant.","207":"Décodage conditionné par table firmware et longueur <=28; brut conservé.","208":"Fenêtre ROM 2J qualifiée, blocs <=32; aucun préfixe publié sur erreur.","209":"Taille ROM 2J exacte.","210":"Quatre régions MEMS3 énumérées et taille exacte, marqueurs FFFF/5AA5.","211":"Longueur acceptée 0x7FFE..0x8000 seulement; comparaison si deux octets stockés présents.","212":"Fenêtre ROM 16 bits qualifiée; lecture par mot aligné; pas de préfixe publié en échec.","213":"Compteurs interprétés seulement si post-appui confirmé; quatre octets bruts indépendants.","214":"Qualification de groupe si longueur EXACTE égale au profil; sinon brut seulement. Plus de sept règles neutralise toutes les règles.","215":"Profil NA/catalogue; fallback masques communs DTC0/1; autres groupes bruts.","216":"Uniquement commandes 80/7D, sortie entière si capacité suffisante.","217":"Même liste 80/7D et session legacy; cache conserve la réponse complète même si sortie trop courte.","221":"Image d'au moins 0x7FFE, reconnaissance unique d'une forme de code CRC.","222":"Six régions connues seulement; calcul si tous octets requis présents; champs indépendants restitués.","223":"COM1..65535 et type de câble explicite; protocoles limités au câble sélectionné.","224":"Observations legacy 80/7D ou service 21 2J/3 ou 18 MEMS3, seulement session inactive.","225":"Deux formes de routine Mode4 reconnues; recherche bornée à 0xE000; ambiguïté => false.","226":"Checksum legacy seulement si contrat CRC reconnu unique; sinon état non qualifié.","227":"Signatures et formes de routines de démarrage prédéfinies; autres variantes non reconnues.","228":"Lecture ajustements: un 80 seul accepté, indicateur paire complète distinct.","229":"RAM préfixe complet restitué, contraintes de fenêtre et mode conservées.","230":"ROM préfixe complet restitué, contraintes de fenêtre et mode conservées.","231":"RPM facultatif via indicateur, mais sortie de sample seulement sur succès global.","232":"RPM facultatif; échantillons complets conservés; fenêtre de 2000 ms.","233":"Champs indépendants et erreurs restitués; marqueur format obligatoire.","234":"Hérite de 231; dernier sample en échec non livré.","235":"Hérite de 208, mais préfixe complet publié sur erreur.","236":"Cache du dernier brut; session inactive, disponibilité du cache.","237":"Cache brut 5AS, interdit pendant busy, capacité entière requise.","238":"Flux brut pour F0/D1/D2 uniquement; D1/D2 sous mode normal.","239":"Dernière réponse 2J non accessible dans callback.","240":"Dernière réponse 3 non accessible dans callback.","241":"Preuves RPM/RAM indépendantes; garde mode et validation profil toujours présentes.","242":"Preuves rafale + dernier échantillon partiel; fenêtre 2000 ms et mode.","243":"Preuves de série, arrêt à première erreur; callback de dernier record seulement s'il a des champs présents.","244":"Dernière trame RC5 entière; interdit en callback, capacité entière requise.","245":"Chaque trame indépendante; longueur annoncée exacte, champs présents seulement.","246":"Paire complète pour true; données partielles conservées même si false.","247":"Vues sans limite de taille fixe du symbole, mais sections et marqueurs reconnus seulement.","248":"Même filtrage de format, section et symbole que 247, recherche exacte.","249":"Token limité à plage valide et parenthèses équilibrées.","250":"Paire legacy seulement; données partielles publiées malgré échec global.","251":"Compteurs trace accessibles seulement hors opération.","252":"Dernière réponse 2J/3 associée à séquence et durée d'échange courantes, hors opération.","253":"Ouverture 5AS avec observateur, mêmes conditions de réveil et de statut.","254":"Fenêtre HEX, doublons identiques acceptés; conflits invalidés; erreur syntaxe/checksum/EOF annule tout.","255":"Deux dispositions EEPROM seulement; AAAA >=3 mots, RECORD12 exactement 12 mots."}
           from pathlib import Path
-          import re, csv, json, subprocess, collections
-          root = Path("librosco-x64")
-          out = Path("audit-dll")
+          import re, csv, json, subprocess, collections, hashlib, html, os
+          from tree_sitter import Language, Parser
+          import tree_sitter_c
+          root=Path("librosco-x64").resolve()
+          repo=Path.cwd()
+          out=Path("audit-dll")
           out.mkdir(exist_ok=True)
-          sha = subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()
-          cm = (root/"CMakeLists.txt").read_text()
-          units = re.findall(r"[\w/.-]+\.c\b",re.search(r"add_library\(rosco SHARED(.*?)\n\)",cm,re.S).group(1))
-          exports = sorted([(int(n),s) for s,n in re.findall(r"^\s*(\w+)\s+@(\d+)",(root/"mems_manager_x64.def").read_text(),re.M)])
-          assert len({n for n,s in exports}) == len(exports) == len({s for n,s in exports})
+          sha=subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()
+          base="https://github.com/"+os.environ["GITHUB_REPOSITORY"]+"/blob/"+sha+"/"
+          def rel(p): return str(p.relative_to(repo))
+          cm=(root/"CMakeLists.txt").read_text()
+          units=re.findall(r"[\w/.-]+\.c\b",re.search(r"add_library\(rosco SHARED(.*?)\n\)",cm,re.S).group(1))
+          exports=sorted((int(n),s) for s,n in re.findall(r"^\s*(\w+)\s+@(\d+)",(root/"mems_manager_x64.def").read_text(),re.M))
+          assert len(exports)==len({n for n,s in exports})==len({s for n,s in exports})
           sources={}
+          edges=collections.defaultdict(set)
           missing=set()
           def load(p):
               p=p.resolve()
               if p in sources: return
               if not p.is_file(): missing.add(str(p)); return
-              raw=p.read_text(encoding="utf-8-sig",errors="replace")
+              raw=p.read_bytes()
               sources[p]=raw
-              for inc in re.findall(r'^\s*#\s*include\s*"([^"]+)"',raw,re.M):
-                  q=p.parent/inc
-                  if not q.is_file(): q=root/inc
-                  load(q)
+              for inc in re.findall(rb'(?m)^\s*#\s*include\s*"([^"]+)"',raw):
+                  q=p.parent/inc.decode()
+                  if not q.is_file(): q=root/inc.decode()
+                  q=q.resolve();edges[p].add(q);load(q)
           for f in units: load(root/f)
-          # Preserve source offsets while masking comments and literals.
-          def mask(raw):
-              return re.sub(r'//[^\n]*|/\*[\s\S]*?\*/|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'',
-                            lambda m:re.sub(r'[^\n]',' ',m.group()),raw)
+          def closure(p):
+              got=set();todo=[p]
+              while todo:
+                  q=todo.pop()
+                  if q in got: continue
+                  got.add(q);todo.extend(edges[q]-got)
+              return got
+          unit_files={str(f):closure((root/f).resolve()) for f in units}
+          parser=Parser(Language(tree_sitter_c.language()))
           defs=collections.defaultdict(list)
-          pat=re.compile(r'(?m)^[ \t]*(?:[A-Za-z_]\w*[ \t*]+)+([A-Za-z_]\w*)\s*\([^;{}]*?\)\s*\{')
+          macros=collections.defaultdict(list)
+          globals_by_name=collections.defaultdict(list)
+          errors=[]
+          def walk(node):
+              stack=[node]
+              while stack:
+                  n=stack.pop();yield n;stack.extend(reversed(n.named_children))
+          def txt(raw,n): return raw[n.start_byte:n.end_byte].decode("utf-8","replace")
+          def name_of(raw,n):
+              if n is None:return None
+              if n.type in ("identifier","field_identifier","type_identifier"):return txt(raw,n)
+              d=n.child_by_field_name("declarator")
+              if d:return name_of(raw,d)
+              for c in n.named_children:
+                  if c.type in ("identifier","function_declarator","pointer_declarator","array_declarator","parenthesized_declarator"):
+                      x=name_of(raw,c)
+                      if x:return x
+              return None
+          def loc(p,n):return f"{rel(p)}:{n.start_point.row+1}-{n.end_point.row+1}"
+          def link(p,n):return base+rel(p)+f"#L{n.start_point.row+1}-L{n.end_point.row+1}"
+          # Data-only includes are literal fragments rather than complete C translation units.
+          # Preserve their entire contents; don't treat grammar errors on standalone initializers as lost source.
+          data_only={p for p in sources if p.name.endswith("_data.inc") or p.name=="instrument_profiles.inc"}
+          trees={}
           for p,raw in sources.items():
-              code=mask(raw)
-              # Ignore preprocessor definitions, including multiline macros.
-              code=re.sub(r'(?m)^[ \t]*#[^\n]*(?:\n(?<=\\\n)[^\n]*)*',lambda m:re.sub(r'[^\n]',' ',m.group()),code)
-              for m in pat.finditer(code):
-                  name=m.group(1)
-                  if name in {"if","while","for","switch"}: continue
-                  start=m.end(); depth=1; end=start
-                  while end<len(code) and depth:
-                      if code[end]=="{": depth+=1
-                      elif code[end]=="}": depth-=1
-                      end+=1
-                  if depth: continue
-                  line=raw.count("\n",0,m.start())+1
-                  body=raw[start:end-1]
-                  calls=set(re.findall(r'\b([A-Za-z_]\w*)\s*\(',code[start:end-1]))
-                  defs[name].append((p,line,body,calls,"definition"))
-              for m in re.finditer(r'(?m)^ROSCO_LEGACY_WRAPPER\((\w+),\s*(\w+)\)',raw):
-                  defs[m.group(1)].append((p,raw.count("\n",0,m.start())+1,m.group(0),{"mems_test_actuator"},"macro wrapper"))
-          risk=re.compile(r'firmware|profile|catalog|identit|family|supported|qualif|capabil|contract|length|capacity|sizeof|count|timeout|duration|cancel|return\s+(?:false|0|NULL|MEMS_\w+)|\bdefault\s*:|\bmemcpy\b|\bmemset\b',re.I)
-          guard=re.compile(r'\b(?:if|else|switch|case|return|goto|break|continue)\b|&&|\|\||\?',re.I)
-          def rel(p): return str(p.relative_to(Path.cwd()))
-          def link(p,l): return f"https://github.com/"+__import__("os").environ["GITHUB_REPOSITORY"]+f"/blob/{sha}/{rel(p)}#L{l}"
-          # Known observations are evidence pointers, not automatic conclusions.
-          known={
-          13:"Historical ABI: complete pair and full struct required; compare partial export 246.",
-          15:"Historical fixed structs truncate long packets; fails on incomplete pair.",
-          24:"Historical ABI: full fixed structures required; compare partial export 246.",
-          58:"Inherits 13/24.",
-          144:"Inherits 13/24; compare 250.",
-          146:"Automatic fault reader limited to 2J/3 despite DTC capability for legacy.",
-          166:"Historical injection requires RPM; output atomic on failure; compare 231/241.",
-          167:"Inherits historical injection requirements; compare 234/243.",
-          174:"Historical burst requires RPM and discards completed samples on failure; compare 232/242.",
-          214:"Exact-length layout qualification; raw retained. Need evidence for layout across lengths.",
-          158:"Historical atomic RAM output; compare 229.",
-          212:"Historical atomic ROM output; compare 230.",
-          208:"Historical atomic ROM output; compare 235.",
-          190:"Strict XF1 header parser; compare 233.",
-          191:"Strict XF3 header parser; compare 233.",
-          200:"Strict HEX decode; compare 254.",
-          }
-          rows=[]; evidence=[]; unresolved=[]
-          for n,name in exports:
+              if p in data_only:continue
+              tree=parser.parse(raw);trees[p]=tree
+              for n in walk(tree.root_node):
+                  if n.type=="ERROR" or n.is_missing:errors.append((rel(p),n.start_point.row+1,n.end_point.row+1,txt(raw,n)[:300]))
+                  if n.type=="function_definition":
+                      name=name_of(raw,n.child_by_field_name("declarator"))
+                      if name:
+                          defs[name].append((p,n,"function"))
+                  elif n.type in ("preproc_def","preproc_function_def"):
+                      name=n.child_by_field_name("name")
+                      if name:macros[txt(raw,name)].append((p,n,"macro"))
+                  elif n.type=="declaration":
+                      q=n.parent
+                      while q and q.type not in ("function_definition","translation_unit"):q=q.parent
+                      if q and q.type=="translation_unit":
+                          for c in n.named_children:
+                              if c.type in ("init_declarator","array_declarator","pointer_declarator","identifier"):
+                                  name=name_of(raw,c)
+                                  if name:globals_by_name[name].append((p,n,"declaration"))
+          # Explicit expansion site for historical wrappers; preserve the real macro body as a dependency.
+          for p,raw in sources.items():
+              for m in re.finditer(rb'(?m)^ROSCO_LEGACY_WRAPPER\((\w+),\s*(\w+)\)',raw):
+                  node=trees[p].root_node.descendant_for_byte_range(m.start(),m.end())
+                  defs[m.group(1).decode()].append((p,node,"wrapper"))
+          def identifiers(raw,node):
+              return {txt(raw,n) for n in walk(node) if n.type in ("identifier","type_identifier","field_identifier")}
+          def calls_of(raw,node):
+              return {txt(raw,n.child_by_field_name("function")) for n in walk(node) if n.type=="call_expression" and n.child_by_field_name("function")}
+          def sources_for(p):
+              return set().union(*(fs for fs in unit_files.values() if p in fs)) if any(p in fs for fs in unit_files.values()) else {p}
+          def select(name,p,table):
+              candidates=table.get(name,[])
+              here=sources_for(p)
+              local=[x for x in candidates if x[0] in here]
+              # Keep ALL candidates if scope is unresolved, do not erase alternatives.
+              return local or candidates
+          kinds={"if_statement","switch_statement","case_statement","for_statement","while_statement","do_statement","conditional_expression","return_statement","goto_statement","break_statement","continue_statement","assignment_expression","update_expression","binary_expression","unary_expression","subscript_expression","call_expression","declaration","preproc_if","preproc_ifdef","preproc_else","preproc_elif","preproc_def","preproc_function_def"}
+          def statements(p,node):
+              raw=sources[p]
+              items=[]
+              for n in walk(node):
+                  if n.type not in kinds:continue
+                  # The complete function body is also preserved. Here expose every branch,
+                  # expression and exit, no keywords or risk scoring used to exclude conditions.
+                  c=n.child_by_field_name("condition")
+                  if n.type in ("if_statement","switch_statement","while_statement","do_statement","for_statement") and c:
+                      value=txt(raw,c)
+                  elif n.type=="case_statement":
+                      c=n.child_by_field_name("value")
+                      value=txt(raw,c) if c else "default"
+                  elif n.type=="conditional_expression":
+                      value=txt(raw,n)
+                  else:value=txt(raw,n)
+                  items.append(f"{loc(p,n)} [{n.type}] {value}")
+              return items
+          def key(item):p,n,k=item;return (p,n.start_byte,n.end_byte,k)
+          rows=[]; unmapped=[]; all_reached=set(); all_conditions=set()
+          for ordinal,name in exports:
               direct=defs.get(name,[])
-              visited=set(); pending=[name]; locations=[]; candidates=[]; calls_external=set()
-              while pending:
-                  f=pending.pop()
-                  if f in visited: continue
-                  visited.add(f)
-                  for p,line,body,calls,kind in defs.get(f,[]):
-                      locations.append(f"{f}: {rel(p)}:{line}")
-                      evidence.append(f"\n--- ordinal {n} | {f} | {link(p,line)} | {kind} ---\n{body}\n")
-                      for i,s in enumerate(body.splitlines()):
-                          if guard.search(s) or risk.search(s):
-                              candidates.append(f"{rel(p)}:{line+i}: {s.strip()}")
-                      pending.extend(sorted((calls & defs.keys())-visited))
-                      calls_external.update(calls-defs.keys())
-              if not direct: unresolved.append(name)
-              rows.append([n,name,"; ".join(link(p,l) for p,l,*_ in direct),
-                           len(visited) if direct else 0,len(candidates),
-                           "DEFINITION_NOT_MAPPED" if not direct else "REVIEW_REQUIRED",
-                           known.get(n,"No manual conclusion; inspect guards and dependencies."),
-                           "\n".join(locations),"\n".join(candidates),"; ".join(sorted(calls_external))])
-          headers=["ordinal","export","source","reachable_symbols","candidate_lines","status","observation","dependencies","guards","unresolved_or_external_calls"]
+              if not direct:unmapped.append(name)
+              todo=list(direct);seen=set();directkeys={key(x) for x in direct};direct_items=[];inherited=[];full=[];dependencies=[];external=set();ambiguous=set();macro_sites=[]
+              while todo:
+                  p,node,kind=todo.pop()
+                  k=key((p,node,kind))
+                  if k in seen:continue
+                  seen.add(k);all_reached.add(k)
+                  label=loc(p,node)+" "+kind
+                  raw=sources[p]
+                  code=txt(raw,node)
+                  ids=identifiers(raw,node)
+                  # Macro invocation arguments and bodies may be opaque in the grammar.
+                  if kind in ("macro","wrapper"): ids |= set(re.findall(r"\b[A-Za-z_]\w*\b",code))
+                  if kind=="wrapper":ids.add("ROSCO_LEGACY_WRAPPER")
+                  cs=calls_of(raw,node)
+                  conditions=statements(p,node)
+                  if kind in ("macro","wrapper"):conditions.append(label+" "+code)
+                  all_conditions.update(conditions)
+                  (direct_items if k in directkeys else inherited).extend(conditions)
+                  full.append(label+"\n"+code)
+                  dependencies.append(label)
+                  for symbol in sorted(ids|cs):
+                      possible=[]
+                      for table in (defs,macros,globals_by_name):
+                          possible.extend(select(symbol,p,table))
+                      if len({key(x) for x in possible})>1:ambiguous.add(symbol)
+                      if symbol in cs and not possible:external.add(symbol)
+                      todo.extend(x for x in possible if key(x) not in seen)
+                  # Preserve referenced included data tables and preprocessor alternatives.
+                  for q in sorted(edges[p]):
+                      if q in data_only:macro_sites.append(rel(q))
+              rows.append([ordinal,name,"\n".join(link(p,n) for p,n,k in direct),
+                  NOTES.get(str(ordinal),"Voir toutes les conditions directes et héritées ci-contre (aucun filtre de sélection)."),
+                  "\n".join(direct_items),"\n".join(inherited),"\n".join(dependencies),
+                  "\n".join(sorted(external)),"\n".join(sorted(ambiguous)),"\n".join(sorted(set(macro_sites))),"\n\n".join(full)])
+          headers=["Ordinal","Fonction","Preuves GitHub","Constats ciblés (non exclusifs)","Toutes conditions / expressions / sorties directes","Toutes conditions / expressions / sorties héritées","Définitions et dépendances","Appels externes ou dynamiques à résoudre","Alternatives de résolution","Tables incluses","Corps sources directs et hérités"]
           with (out/"audit-ordinal.csv").open("w",encoding="utf-8-sig",newline="") as fp:
               w=csv.writer(fp,delimiter=";");w.writerow(headers);w.writerows(rows)
-          (out/"evidence-sources.txt").write_text("".join(evidence),encoding="utf-8")
-          (out/"summary.json").write_text(json.dumps({"commit":sha,"exports":len(exports),"production_units":len(units),
-              "source_files":len(sources),"unmapped_exports":unresolved,"unresolved_includes":sorted(missing),
-              "method":"Lexical static triage with transitive direct-call candidates; macro/function-pointer/preprocessor alternatives and semantic qualification require review. No compilation or ECU tests."},indent=2),encoding="utf-8")
-          print((out/"summary.json").read_text())
-          if unresolved: raise SystemExit("Unmapped exports: audit coverage incomplete")
+          # One table, same rows as CSV, expandable long cells, no selection of which controls count as bridging.
+          def h(v):return html.escape(str(v))
+          with (out/"audit-ordinal.html").open("w",encoding="utf-8") as fp:
+              fp.write('<!doctype html><meta charset="utf-8"><title>Audit restrictions DLL</title><style>body{font:14px system-ui;margin:16px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:6px;vertical-align:top}th{position:sticky;top:0;background:#eee}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:30em;overflow:auto}td:nth-child(2){overflow-wrap:anywhere;max-width:250px}</style>')
+              fp.write('<h1>Audit : toutes les conditions, sans qualification ni exclusion</h1><p>Révision '+h(sha)+' — x86 et x64, sources communes. Les appels dynamiques, erreurs de grammaire et variantes préprocesseur doivent être vérifiés. Aucune compilation.</p><table><thead><tr>'+''.join('<th>'+h(x)+'</th>' for x in headers)+'</tr></thead><tbody>')
+              for row in rows:
+                  fp.write('<tr>'+''.join('<td>'+ (h(v) if i<2 or i==3 else '<a href="'+h(str(v).splitlines()[0])+'">Source</a>' if i==2 and v else '<details><summary>'+str(len(str(v).splitlines()))+' lignes</summary><pre>'+h(v)+'</pre></details>')+'</td>' for i,v in enumerate(row))+'</tr>')
+              fp.write('</tbody></table>')
+          # Raw snapshot of every included source, macro, table and configuration.
+          with (out/"sources-integrales.txt").open("w",encoding="utf-8") as fp:
+              for p,raw in sorted(sources.items()):
+                  fp.write("\n=== "+rel(p)+" SHA256 "+hashlib.sha256(raw).hexdigest()+" ===\n")
+                  for i,line in enumerate(raw.decode("utf-8","replace").splitlines(),1):fp.write(f"{i}: {line}\n")
+              fp.write("\n=== CMakeLists.txt ===\n"+cm+"\n=== DEF ===\n"+(root/"mems_manager_x64.def").read_text())
+          with (out/"erreurs-analyse.csv").open("w",encoding="utf-8-sig",newline="") as fp:
+              w=csv.writer(fp,delimiter=";");w.writerow(["fichier","debut","fin","extrait"]);w.writerows(errors)
+          summary={"commit":sha,"exports":len(exports),"rows":len(rows),"production_units":len(units),"source_files":len(sources),"unmapped_exports":unmapped,"missing_includes":sorted(missing),"syntax_error_nodes":len(errors),"unique_reached_definitions":len(all_reached),"unique_condition_expression_records":len(all_conditions),"explicit_observations":sum(str(n) in NOTES for n,s in exports),"no_policy_filter":True,"semantic_proof_complete":False}
+          (out/"summary.json").write_text(json.dumps(summary,indent=2,ensure_ascii=False),encoding="utf-8")
+          print(json.dumps(summary,indent=2,ensure_ascii=False))
+          print("RESULTS_BEGIN")
+          for row in rows:print(f"{row[0]} | {row[1]} | direct={len(row[4].splitlines())} | inherited={len(row[5].splitlines())} | {row[3]}")
+          print("RESULTS_END")
+          if unmapped or missing:raise SystemExit("Coverage incomplete: see artifact")
           
           PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: dll-static-restrictions-audit
+          name: dll-audit-toutes-conditions
           path: audit-dll/
           if-no-files-found: error
