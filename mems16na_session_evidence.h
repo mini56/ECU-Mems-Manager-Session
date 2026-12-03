@@ -8,6 +8,7 @@
 #include <vector>
 #include <string>
 #include <algorithm>
+#include <utility>
 
 namespace Mems16Na {
 class SessionEvidence {
@@ -161,6 +162,23 @@ public:
             extended80_.clear();extended7d_.clear();rawPairReceivedAt_=0;
         }
         reply_.clear(); overflow_=false; d1RepeatOffset_=0;
+    }
+    // Identification and measurement publication are separate transactions.
+    // Stage D1 so an unanswered or unchanged optional query does not erase
+    // the already received sample. A genuine change of attribution still
+    // requires a fresh acquisition before exposing a new interpretation.
+    // Return true when the published sample must be invalidated.
+    bool applyIdentificationReply(std::uint8_t command,const std::vector<std::uint8_t> &response) {
+        if(command!=0xD0&&command!=0xD1)return false;
+        SessionEvidence next=*this;
+        next.tx({command});
+        next.rx(response);
+        next.finish();
+        if(command==0xD1&&next.haveIdentity_==haveIdentity_&&
+           next.identity_==identity_&&next.firmware_==firmware_&&
+           next.profile_==profile_)return false;
+        *this=std::move(next);
+        return true;
     }
     // Invalidate the last sample without losing the verified firmware identity.
     void discardPair() {

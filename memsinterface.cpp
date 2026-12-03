@@ -1419,14 +1419,15 @@ void MEMSInterface::sendRoscoReadCommand(quint8 command)
 
   if (m_shutdownRequested.loadAcquire() == 0) {
     if ((ecuFamily()==MemsEcuFamily::Rosco13_16 || ecuFamily()==MemsEcuFamily::Mems19) && (command==0xD0 || command==0xD1)) {
-      m_naSession.tx({command});
-      m_naSession.rx(std::vector<std::uint8_t>(response.begin(),response.end()));
-      m_naSession.finish();
-      // Do not publish the old measurement with a newly selected profile.
-      // The next successful poll publishes a consistent new snapshot.
-      QMutexLocker locker(&m_dataMutex);
-      m_naSnapshot=m_naSession;
-      m_sampleAvailability.invalidate();
+      // Optional D1 silence or an unchanged identity cannot invalidate
+      // already published measurements. A changed identity/profile still
+      // requires a new sample and cannot reinterpret the previous one.
+      if(m_naSession.applyIdentificationReply(command,
+           std::vector<std::uint8_t>(response.begin(),response.end()))){
+        QMutexLocker locker(&m_dataMutex);
+        m_naSnapshot=m_naSession;
+        m_sampleAvailability.invalidate();
+      }
     }
     emit protocolResponse(command, response);
   }

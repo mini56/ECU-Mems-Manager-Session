@@ -389,6 +389,35 @@ int main(int argc,char**argv){
     CHECK(!Mems217::ordinary19(offline)&&offline.ordinaryTransportKnown());
     offline.setOrdinary19Transport(true);
     CHECK(Mems217::ordinary19(offline));
+    // Identification transactions must not erase a valid acquisition just
+    // because an unknown ECU does not implement D1.
+    for(bool kline:{false,true}){
+        SessionEvidence receipt;
+        receipt.setOrdinary19Transport(kline);
+        transaction(receipt,0xd0,ident());
+        Bytes first(28,0),second(32,0);
+        first[0]=28;first[1]=3;first[2]=0x84;
+        second[0]=32;second[6]=168;
+        CHECK(receipt.observeRawPair(first.data(),first.size(),second.data(),second.size(),1234));
+        for(const Bytes &reply:{Bytes{},Bytes{0xd1},Bytes{0xd1,0x01}}){
+            CHECK(!receipt.applyIdentificationReply(0xd1,reply));
+            CHECK(receipt.ready()&&receipt.rawPairReceivedAt()==1234&&receipt.extended80()==first&&receipt.extended7d()==second);
+            CHECK(receipt.firmwareName().empty());
+        }
+        // A newly established identity may change interpretation. Never
+        // relabel the old receipt; wait for new frames.
+        CHECK(receipt.applyIdentificationReply(0xd1,named("ZZZZZ001")));
+        CHECK(!receipt.hasReceivedFrame()&&receipt.firmwareName()=="ZZZZZ001");
+        CHECK(receipt.observeRawPair(first.data(),first.size(),second.data(),second.size(),1235));
+        CHECK(!receipt.applyIdentificationReply(0xd1,named("ZZZZZ001")));
+        CHECK(receipt.ready()&&receipt.rawPairReceivedAt()==1235);
+        // Loss of a previously established attribution still invalidates it.
+        CHECK(receipt.applyIdentificationReply(0xd1,{}));
+        CHECK(!receipt.hasReceivedFrame()&&receipt.firmwareName().empty());
+        CHECK(receipt.observeRawPair(first.data(),first.size(),second.data(),second.size(),1236));
+        CHECK(receipt.applyIdentificationReply(0xd0,ident()));
+        CHECK(!receipt.hasReceivedFrame());
+    }
     CHECK(argc==2);
     std::ifstream file(argv[1]);CHECK(file.good());
     s.reset();std::string line;int command=-1;Bytes reply;unsigned pairs=0,unidentified=0;
