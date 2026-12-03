@@ -13,10 +13,10 @@
 #include "memsinterface.h"
 #include "mems16na_live_trace.h"
 #include "mems_structured_sample_qt.h"
+#include "mems_partial_values.h"
 #ifdef MEMS_NATIVE_KLINE_19
 #include "mems_raw_decode.h"
 #include "mems_independent_read.h"
-#include "mems_partial_values.h"
 static bool readIndependentOrdinary(mems_info *info,bool kline,bool localEcho,mems_raw_frames &raw) {
     if(!mems_lock(info))return false;
     const auto read=[&](uint8_t *p,uint16_t n){return mems_read_serial(info,p,n);};
@@ -665,6 +665,24 @@ void MEMSInterface::runServiceLoop()
     else
     {
       transportHealthy = false;
+#ifndef MEMS_NATIVE_KLINE_19
+      // The legacy DLL may fail the pair after receiving a valid first frame.
+      // Recover only historical evidence from this transaction's trace, never
+      // use it to authorize an actuator or continue normal polling.
+      if(naTraceStart>=0){
+        QFile trace(naTracePath);
+        if(trace.open(QIODevice::ReadOnly)){
+          const qint64 count=trace.size()-naTraceStart;
+          if(count>0&&count<=qint64(Mems16Na::maxLiveTraceBytes)&&trace.seek(naTraceStart)){
+            const QByteArray bytes=trace.read(count);
+            Mems16Na::SessionEvidence receipt=m_naSession;
+            if(bytes.size()==count&&Mems16Na::consumeExtendedReceipt(receipt,bytes.toStdString(),
+                 family==MemsEcuFamily::Mems19&&m_kline19LocalEcho,QDateTime::currentMSecsSinceEpoch()))
+              publishTerminalEvidence(MemsPartial::values(receipt),MemsPartial::logName(family==MemsEcuFamily::Mems19));
+          }
+        }
+      }
+#endif
       // No more normal polling after a lost/invalid reply. The independent
       // firmware timeout will remove the force if F4 cannot be acknowledged.
       {

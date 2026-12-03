@@ -40,7 +40,7 @@ inline bool consumeLivePair(SessionEvidence &s,const std::string &trace,std::int
         } else if(direction=="RX" && phase>0)next.rx(bytes);
         else return false;
     }
-    if(phase!=2)return false;
+    if(!phase)return false;
     next.finish();
     const auto &a=next.extended80(),&b=next.extended7d();
     return s.observeRawPair(a.data(),a.size(),b.data(),b.size(),receivedAt);
@@ -50,15 +50,16 @@ inline bool consumeLivePair(SessionEvidence &s,const std::string &trace,std::int
 namespace Mems16Na {
 // Separate observer for non-NA frames. Uses the actual announced length, including
 // optional K-line adapter echo; never reads a padded DLL tail as ECU data.
-inline bool consumeExtendedPair(SessionEvidence &s,const std::string &trace,bool localEcho,
-                                unsigned rpm,unsigned dtc2,unsigned dtc3,unsigned dtc4,unsigned dtc5,
-                                std::int64_t receivedAt=0) {
+// Historical receipt reader: validate each frame independently. A failed
+// transaction never authorizes a live sample or another command.
+inline bool consumeExtendedReceipt(SessionEvidence &s,const std::string &trace,bool localEcho,
+                                   std::int64_t receivedAt=0) {
     s.discardPair();
     // A complete ordinary frame may be observed even when D1 is unavailable.
     // Its raw bytes do not establish a firmware profile or a physical conversion.
     if(trace.empty()||trace.size()>maxLiveTraceBytes||trace.back()!='\n')return false;
     std::istringstream in(trace);std::string line;
-    std::vector<std::uint8_t> rx[2];unsigned phase=0;
+    std::vector<std::uint8_t> rx[2];bool overflow[2]={false,false};unsigned phase=0;
     while(std::getline(in,line)){
         if(!line.empty()&&line.back()=='\r')line.pop_back();
         if(line.empty())continue;
@@ -72,18 +73,33 @@ inline bool consumeExtendedPair(SessionEvidence &s,const std::string &trace,bool
         else if(direction=="RX"&&phase>0){
             auto &received=rx[phase-1];
             const std::size_t limit=255u+(localEcho?2u:1u);
-            if(received.size()>limit||bytes.size()>limit-received.size())return false;
+            if(overflow[phase-1])continue;
+            if(received.size()>limit||bytes.size()>limit-received.size()){
+                overflow[phase-1]=true;received.clear();continue;
+            }
             received.insert(received.end(),bytes.begin(),bytes.end());
         }
         else return false;
     }
-    if(phase!=2)return false;
+    if(!phase)return false;
     const unsigned prefix=localEcho?2:1;
     for(unsigned i=0;i<2;++i){
         const unsigned cmd=i?0x7D:0x80;
-        if(rx[i].size()<=prefix||rx[i][0]!=cmd||(localEcho&&rx[i][1]!=cmd)||rx[i][prefix]!=rx[i].size()-prefix)return false;
+        if(rx[i].size()<=prefix||rx[i][0]!=cmd||(localEcho&&rx[i][1]!=cmd)||rx[i][prefix]!=rx[i].size()-prefix){
+            rx[i].clear();continue;
+        }
         rx[i].erase(rx[i].begin(),rx[i].begin()+prefix);
     }
+    s.observeRawPair(rx[0].data(),rx[0].size(),rx[1].data(),rx[1].size(),receivedAt);
+    return s.hasReceivedFrame();
+}
+inline bool consumeExtendedPair(SessionEvidence &s,const std::string &trace,bool localEcho,
+                                unsigned rpm,unsigned dtc2,unsigned dtc3,unsigned dtc4,unsigned dtc5,
+                                std::int64_t receivedAt=0) {
+    SessionEvidence receipt=s;
+    s.discardPair();
+    if(!consumeExtendedReceipt(receipt,trace,localEcho,receivedAt)||!receipt.rawPairValid())return false;
+    const std::vector<std::uint8_t> rx[]={receipt.extended80(),receipt.extended7d()};
     // Compare the fields actually present with the complete legacy sample.
     // Missing octets do not establish mismatches or synthetic measurements.
     if((rx[0].size()>1&&rx[0][1]!=(rpm>>8))||

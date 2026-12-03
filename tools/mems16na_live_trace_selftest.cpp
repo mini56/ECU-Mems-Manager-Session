@@ -60,6 +60,23 @@ int main(int argc,char **argv) {
     CHECK(known.identifiedProfile());
     CHECK(consumeExtendedPair(known,partialTrace,false,0,0,0,0,0));
     CHECK(known.partialPair()&&known.ready()&&!known.qualifiedPair());
+    // A failed legacy transaction still has an independent historical receipt.
+    const std::string firstOnly="t | TX | 80\nt | RX | 80 03 00 01\n";
+    CHECK(consumeExtendedReceipt(s,firstOnly,false,123459));
+    CHECK(s.frame80().size==3&&!s.frame7d().bytes&&!s.ready()&&s.rawPairReceivedAt()==123459);
+    CHECK(!consumeExtendedPair(s,firstOnly,false,1,0,0,0,0)&&!s.ready());
+    CHECK(!consumeLivePair(s,firstOnly,123459)&&s.frame80().size==3&&!s.ready());
+    const std::string secondBroken=firstOnly+"t | TX | 7D\nt | RX | 7D 06 01\n";
+    CHECK(consumeExtendedReceipt(s,secondBroken,false,123460));
+    CHECK(s.frame80().size==3&&!s.frame7d().bytes&&!s.ready());
+    CHECK(!consumeExtendedPair(s,secondBroken,false,1,0,0,0,0)&&!s.ready());
+    const std::string firstEchoed="t | TX | 80\nt | RX | 80 80 03 00 01\n";
+    CHECK(consumeExtendedReceipt(s,firstEchoed,true,123461)&&s.frame80().size==3&&!s.ready());
+    std::string tooLong=firstOnly+"t | TX | 7D\nt | RX | 7D FF";
+    for(unsigned i=0;i<255;++i)tooLong+=" 00";
+    tooLong+='\n';
+    CHECK(consumeExtendedReceipt(s,tooLong,false,123462)&&s.frame80().size==3&&!s.frame7d().bytes&&!s.ready());
+    CHECK(!consumeExtendedPair(s,tooLong,false,1,0,0,0,0)&&!s.ready());
     // A real mismatch or malformed announced length still invalidates the pair.
     CHECK(!consumeExtendedPair(s,shortTrace,false,1,0,0,0,0));
     CHECK(!s.partialPair()&&s.rawPairReceivedAt()==0);

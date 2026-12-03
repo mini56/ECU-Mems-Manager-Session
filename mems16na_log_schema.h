@@ -48,7 +48,7 @@ inline std::vector<Field> fields(const SessionEvidence& s,const std::string& tim
     // Complete raw transport evidence does not require catalogue membership.
     const auto has=[](Frame frame,unsigned i){return frame.bytes&&frame.size>i&&frame.bytes[0]==frame.size;};
     const bool ready=s.rawPairValid();
-    if(s.partialPair())complete=nullptr;
+    if(s.partialPair()||(s.hasReceivedFrame()&&!ready))complete=nullptr;
     const auto m=receivedMeasurements(s,complete);
     std::vector<Field> out{
         {"na_timestamp",timestamp},
@@ -57,27 +57,27 @@ inline std::vector<Field> fields(const SessionEvidence& s,const std::string& tim
         {"na_frame7d_hex",hex(b.bytes,b.size)}
     };
     // Unchanged channels retain the previous log units and identifiers.
-    out.push_back({"80x01-02_engine-rpm",ready&&has(a,2)?number(word(a,1)):complete?number(complete->engine_rpm):""});
-    out.push_back({"80x03_coolant_temp",ready&&has(a,3)?number(int(a.bytes[3])-55):complete?number(int(complete->coolant_temp)-55):""});
-    out.push_back({"80x05_intake_air_temp",ready&&has(a,5)?number(int(a.bytes[5])-55):complete?number(int(complete->intake_air_temp)-55):""});
-    out.push_back({"80x07_map_kpa",ready&&has(a,7)?number(a.bytes[7]):complete?number(complete->map_kpa):""});
-    out.push_back({"80x08_battery_voltage",ready&&has(a,8)?number(a.bytes[8]/10.0):complete?number(complete->battery_voltage/10.0):""});
-    out.push_back({"80x0A_idle_switch",ready&&has(a,10)?number(a.bytes[10]):complete?number(complete->idle_switch):""});
-    out.push_back({"80x12_iac_position",ready&&has(a,18)?number(a.bytes[18]):complete?number(complete->iac_position):""});
-    out.push_back({"80x13-14_idle_error",ready&&has(a,20)?number(word(a,19)):complete?number(complete->idle_error):""});
-    out.push_back({"80x15_ignition_advance_offset",ready&&has(a,21)?number(a.bytes[21]):complete?number(complete->ignition_advance_offset):""});
-    out.push_back({"80x16_ignition_advance",ready&&has(a,22)?number(a.bytes[22]*0.5-24.0):complete?number(complete->ignition_advance*0.5-24.0):""});
-    out.push_back({"80x17-18_coil_time",ready&&has(a,24)?number(word(a,23)*0.002):complete?number(complete->coil_time*0.002):""});
-    out.push_back({"80x19_crankshaft_position_sensor",ready&&has(a,25)?number(a.bytes[25]):complete?number(complete->uk3):""});
-    out.push_back({"80x1A_uk4",ready&&has(a,26)?number(a.bytes[26]):complete?number(complete->uk4):""});
-    out.push_back({"7dx01_ignition_switch",ready&&has(b,1)?number(b.bytes[1]):complete?number(complete->ignition_switch):""});
-    out.push_back({"7dx03_uk6",ready&&has(b,3)?number(b.bytes[3]):complete?number(complete->uk6):""});
-    out.push_back({"7dx04_air_fuel_ratio",ready&&has(b,4)?number(b.bytes[4]):complete?number(complete->air_fuel_ratio):""});
-    out.push_back({"7dx07_lambda_sensor_frequency",ready&&has(b,7)?number(b.bytes[7]):complete?number(complete->lambda_sensor_frequency):""});
-    out.push_back({"7dx08_lambda_sensor_dutycycle",ready&&has(b,8)?number(b.bytes[8]):complete?number(complete->lambda_sensor_dutycycle):""});
-    out.push_back({"7dx0C_short_term_fuel_trim",ready&&has(b,12)?number(b.bytes[12]):complete?number(complete->short_term_fuel_trim):""});
-    out.push_back({"7dx0D_carbon_canister_dutycycle",ready&&has(b,13)?number(b.bytes[13]):complete?number(complete->carbon_canister_dutycycle):""});
-    out.push_back({"7dx12_ignition_advance2",ready&&has(b,18)?number(b.bytes[18]):complete?number(complete->ignition_advance2):""});
+    out.push_back({"80x01-02_engine-rpm",has(a,2)?number(word(a,1)):complete?number(complete->engine_rpm):""});
+    out.push_back({"80x03_coolant_temp",has(a,3)?number(int(a.bytes[3])-55):complete?number(int(complete->coolant_temp)-55):""});
+    out.push_back({"80x05_intake_air_temp",has(a,5)?number(int(a.bytes[5])-55):complete?number(int(complete->intake_air_temp)-55):""});
+    out.push_back({"80x07_map_kpa",has(a,7)?number(a.bytes[7]):complete?number(complete->map_kpa):""});
+    out.push_back({"80x08_battery_voltage",has(a,8)?number(a.bytes[8]/10.0):complete?number(complete->battery_voltage/10.0):""});
+    out.push_back({"80x0A_idle_switch",has(a,10)?number(a.bytes[10]):complete?number(complete->idle_switch):""});
+    out.push_back({"80x12_iac_position",has(a,18)?number(a.bytes[18]):complete?number(complete->iac_position):""});
+    out.push_back({"80x13-14_idle_error",has(a,20)?number(word(a,19)):complete?number(complete->idle_error):""});
+    out.push_back({"80x15_ignition_advance_offset",has(a,21)?number(a.bytes[21]):complete?number(complete->ignition_advance_offset):""});
+    out.push_back({"80x16_ignition_advance",has(a,22)?number(a.bytes[22]*0.5-24.0):complete?number(complete->ignition_advance*0.5-24.0):""});
+    out.push_back({"80x17-18_coil_time",has(a,24)?number(word(a,23)*0.002):complete?number(complete->coil_time*0.002):""});
+    out.push_back({"80x19_crankshaft_position_sensor",has(a,25)?number(a.bytes[25]):complete?number(complete->uk3):""});
+    out.push_back({"80x1A_uk4",has(a,26)?number(a.bytes[26]):complete?number(complete->uk4):""});
+    out.push_back({"7dx01_ignition_switch",has(b,1)?number(b.bytes[1]):complete?number(complete->ignition_switch):""});
+    out.push_back({"7dx03_uk6",has(b,3)?number(b.bytes[3]):complete?number(complete->uk6):""});
+    out.push_back({"7dx04_air_fuel_ratio",has(b,4)?number(b.bytes[4]):complete?number(complete->air_fuel_ratio):""});
+    out.push_back({"7dx07_lambda_sensor_frequency",has(b,7)?number(b.bytes[7]):complete?number(complete->lambda_sensor_frequency):""});
+    out.push_back({"7dx08_lambda_sensor_dutycycle",has(b,8)?number(b.bytes[8]):complete?number(complete->lambda_sensor_dutycycle):""});
+    out.push_back({"7dx0C_short_term_fuel_trim",has(b,12)?number(b.bytes[12]):complete?number(complete->short_term_fuel_trim):""});
+    out.push_back({"7dx0D_carbon_canister_dutycycle",has(b,13)?number(b.bytes[13]):complete?number(complete->carbon_canister_dutycycle):""});
+    out.push_back({"7dx12_ignition_advance2",has(b,18)?number(b.bytes[18]):complete?number(complete->ignition_advance2):""});
     value(out,"ambient","ambient_c",m.ambient);
     value(out,"fuel","fuel_c",m.fuel);
     value(out,"pn","pn_active",m.pn);

@@ -100,6 +100,21 @@ inline QVariantMap values(const Mems16Na::SessionEvidence &s){
             confirmed<<name;
         }
     }
+    // Preserve all seven received groups and the independent bit qualification
+    // in the existing JSON evidence. No new visible DTC group or CSV column.
+    QVariantMap faultEvidence;
+    for(unsigned g=0;g<=static_cast<unsigned>(Mems16Na::Group::Indirect7D10);++g){
+        const auto f=faultGroup(s,g);
+        if(!f.received)continue;
+        const auto d=s.dtc(static_cast<Mems16Na::Group>(g));
+        faultEvidence.insert(QString::number(g),QVariantMap{
+            {QStringLiteral("raw"),unsigned(d.raw)},
+            {QStringLiteral("availability"),int(d.availability)},
+            {QStringLiteral("fault_bits"),unsigned(d.faultBits)},
+            {QStringLiteral("state_bits"),unsigned(d.stateBits)},
+            {QStringLiteral("unknown_bits"),unsigned(d.unknownBits)}});
+    }
+    if(!faultEvidence.isEmpty())out.insert(QStringLiteral("_dtc_evidence"),faultEvidence);
     out.insert(QStringLiteral("_confirmed_faults"),confirmed);
     out.insert(QStringLiteral("_faults_complete"),false);
     out.insert(QStringLiteral("_received"),raw);out.insert(QStringLiteral("_received_at"),times);
