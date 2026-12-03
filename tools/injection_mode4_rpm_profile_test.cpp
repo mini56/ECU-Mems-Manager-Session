@@ -1,6 +1,7 @@
 #include "injection_mode4_rpm_profile.h"
 #include <cassert>
 #include <iostream>
+#include <initializer_list>
 
 int main()
 {
@@ -39,5 +40,17 @@ int main()
     assert(address(F::Mems19,"KLH4V010",nullptr)==0);
     assert(refreshAction(0,1999)==Refresh::None);
     assert(refreshAction(0,2000)==Refresh::ReturnToDiagnostic);
+    // Raw acquisition on any compatible session must remain independent
+    // of whether the optional physical RPM mapping is known.
+    for(const auto family:{F::Rosco13_16,F::Mems19}){
+        for(const char *firmware:{"","UNLISTED","new firmware","12345678"}){
+            const auto rpm=address(family,firmware,firmware);
+            assert(rpm==0);
+            assert(refreshAction(rpm,1999,false)==Refresh::None);
+            assert(refreshAction(rpm,2000,false)==Refresh::CheckMode4);
+            assert(refreshAction(rpm,60000,false)==Refresh::CheckMode4);
+            assert(refreshAction(rpm,2000,true)==Refresh::ReturnToDiagnostic);
+        }
+    }
     std::cout<<"INJECTION_MODE4_RPM_PROFILE_PASS (11 exact firmware mappings)\n";
 }

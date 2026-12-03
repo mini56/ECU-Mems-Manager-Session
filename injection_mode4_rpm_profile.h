@@ -36,10 +36,13 @@ inline std::uint16_t address(MemsEcuFamily family, const char *requested,
 }
 
 enum class Refresh { None, CheckMode4, ReturnToDiagnostic };
-inline Refresh refreshAction(std::uint16_t rpmAddress, std::int64_t elapsedMs)
+// An RPM address is needed only for a physical calculation requiring
+// current engine speed. Raw acquisition must not depend on the catalogue.
+inline Refresh refreshAction(std::uint16_t rpmAddress, std::int64_t elapsedMs,
+                             bool needsCurrentRpm=true)
 {
     if (elapsedMs<2000) return Refresh::None;
-    return rpmAddress ? Refresh::CheckMode4 : Refresh::ReturnToDiagnostic;
+    return (rpmAddress || !needsCurrentRpm) ? Refresh::CheckMode4 : Refresh::ReturnToDiagnostic;
 }
 }
 #endif

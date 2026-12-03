@@ -59,9 +59,9 @@
         emit readModeChanged(QStringLiteral("injection"));
     }
 
-    // A documented RPM word allows the session to remain in Mode 4.
-    // Otherwise retain the original normal-session refresh. RPM only selects
-    // raw-only versus calculated samples, never permission to acquire RAM.
+    // Raw-only acquisition needs no RPM conversion or catalogue match.
+    // Check the actual Mode 4 state periodically without a normal-mode
+    // polling detour. Only a physical calculation needs current RPM.
     QElapsedTimer rpmCheckClock;rpmCheckClock.start();
     bool refreshRpm=false;
     int failures=0;
@@ -77,7 +77,8 @@
     // Each successfully read address is recorded even if a later read fails.
     while(entered&&!cancelled()&&mems_is_connected(&m_memsinfo))
     {
-        const auto refresh=InjectionMode4Rpm::refreshAction(rpmAddress,rpmCheckClock.elapsed());
+        const auto refresh=InjectionMode4Rpm::refreshAction(rpmAddress,rpmCheckClock.elapsed(),
+                                                             calculationKnown);
         if(refresh==InjectionMode4Rpm::Refresh::ReturnToDiagnostic){refreshRpm=true;break;}
         if(refresh==InjectionMode4Rpm::Refresh::CheckMode4){
             if(!readMode(transport,0x1E))break;
@@ -288,7 +289,7 @@ void MEMSInterface::cancelMode4BenchProbe(quint64 token)
 void MEMSInterface::runMode4BenchProbe(quint64 token)
 {
     if(m_mode4BenchRequest.loadAcquire()!=token)return;
-    QVariantMap raw;
+    QVariantMap raw,rawReceipt,receiptTimes;
     bool entered=false,normalConfirmed=false,allMappedReads=false;
     QString detail;
     const auto cancelled=[&](){
@@ -297,6 +298,10 @@ void MEMSInterface::runMode4BenchProbe(quint64 token)
             m_stopPolling||m_shutdownThread;
     };
     const auto finish=[&](){
+        if(!rawReceipt.isEmpty()){
+            rawReceipt.insert(QStringLiteral("_received_at"),receiptTimes);
+            emit mode4DiagnosticEvidence(rawReceipt);
+        }
         cancelMode4BenchProbe(token);
         emit mode4BenchFinished(token,entered,normalConfirmed,allMappedReads,raw,detail);
     };
@@ -320,6 +325,13 @@ void MEMSInterface::runMode4BenchProbe(quint64 token)
         : data&&data->engine_rpm==0;
     if(!stopped){detail=QStringLiteral("bench-rpm-not-confirmed-zero");finish();return;}
     const QString firmware=QString::fromLatin1(m_naSession.firmwareName().data(),int(m_naSession.firmwareName().size()));
+    const auto retainBenchRead=[&](quint16 address,bool byteValue,quint16 value){
+        const QString key=QStringLiteral("ram_%1_%2").arg(unsigned(address),4,16,QLatin1Char('0'))
+            .arg(byteValue?QStringLiteral("byte"):QStringLiteral("word"));
+        rawReceipt.insert(key,int(value));
+        rawReceipt.insert(QStringLiteral("_firmware"),firmware);
+        receiptTimes.insert(key,QDateTime::currentMSecsSinceEpoch());
+    };
     const bool exactIdentity=m_naSession.hasIdentity()&&firmware==firmware.trimmed().toUpper();
     InjectionCalculationProfile profile;
     const bool calculationKnown=exactIdentity&&validatedInjectionProfileForFirmware(firmware,&profile);
@@ -367,6 +379,7 @@ void MEMSInterface::runMode4BenchProbe(quint64 token)
                             if(!readMappedByteInBlock(transport,address,block,&byte))return false;
                             value=byte;
                         }else if(!readMappedWordInBlock(transport,address,block,&value))return false;
+                        retainBenchRead(address,byteValue,value);
                         raw.insert(key,int(value));
                         raw.insert(key+QStringLiteral("_address"),int(address));
                         return true;
@@ -387,7 +400,10 @@ void MEMSInterface::runMode4BenchProbe(quint64 token)
                 else {
                     quint16 value=0;
                     const bool ok=selectMode4Block(transport,0)&&readMappedWordInBlock(transport,0,0,&value);
-                    if(ok){raw.insert(QStringLiteral("raw_word"),int(value));raw.insert(QStringLiteral("raw_word_address"),0);}
+                    if(ok){
+                        retainBenchRead(0,false,value);
+                        raw.insert(QStringLiteral("raw_word"),int(value));raw.insert(QStringLiteral("raw_word_address"),0);
+                    }
                     detail=ok?QStringLiteral("mode4-raw-read-ok"):QStringLiteral("mode4-raw-read-failed");
                 }
             }
