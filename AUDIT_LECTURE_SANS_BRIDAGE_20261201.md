@@ -275,3 +275,8 @@ Le service 21 19 utilise lui aussi un numéro de réception positif distinct : u
 ### 03/12/2026 — SESSION 336
 
 Compilation EXE x64 autorisée, intégrant les corrections de décodage et d'affichage 2J jusqu'au commit 864508c219a9e895e63f5a83bd22a1a1b39f793d. Workflow minimal repris de SESSION 335, version et nom de livraison adaptés. Tests protocole 2J post-build inclus ; contrôle visuel et matériel non acquis. Aucun changement de code applicatif, DLL, Setup ni publication lors de cette demande.
+
+
+### 03/12/2026 — échec SESSION 336
+
+Run 47129111152, job Windows 144333612270 : erreurs C2653/C3861 Qt 5.15.2 qlist.h:915 lors de l'instanciation QList<QString>::operator== par mems2jprotocol_test.cpp:159. Remplacement dans le test uniquement par comparaison explicite de la taille et des trois éléments dans le même ordre ; exigences identiques. Job receipt-check réussi. Aucun changement de code applicatif, DLL, connexion, affichage ni workflow. Nouvelle compilation non exécutée.

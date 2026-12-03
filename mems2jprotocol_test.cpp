@@ -156,7 +156,12 @@ int main(int argc, char **argv)
     ok&=require(capturedFaults.size()==28&&faultReadComplete(capturedFaults),"captured MKC104290 28 byte DTC layout");
     ok&=require(!faultReadComplete(capturedFaults.left(27))&&!faultReadComplete(QByteArray(28,char(0))),"short or wrong service not complete");
     ok&=require(decodeFaults(capturedFaults).size()==5,"actual positive DTC bits decoded independently");
-    ok&=require(unassignedFaultBits(capturedFaults)==QStringList({QStringLiteral("61/19 [4] = 02"),QStringLiteral("61/19 [8] = 08"),QStringLiteral("61/19 [12] = 0A")}),"actual unassigned bits preserved without inventing faults");
+    const auto unassigned=unassignedFaultBits(capturedFaults);
+    ok&=require(unassigned.size()==3&&
+        unassigned.at(0)==QStringLiteral("61/19 [4] = 02")&&
+        unassigned.at(1)==QStringLiteral("61/19 [8] = 08")&&
+        unassigned.at(2)==QStringLiteral("61/19 [12] = 0A"),
+        "actual unassigned bits preserved without inventing faults");
     QVariantMap captured;
     noteFaultReadSuccess(&captured,capturedFaults,faultReadComplete(capturedFaults));
     ok&=require(captured.value("_faults_complete").toBool()&&captured.value("faults_raw").toString().size()==83,"real complete reply retains all bytes");
