@@ -270,3 +270,8 @@ Source : archive utilisateur 2026-12-03_15-15-02-776_ECU-Non-Identifie_Connexion
 Complément : les bits non attribués de la réponse réelle (index 4 masque 02, index 8 masque 08, index 12 masque 0A) sont désormais exposés séparément des cinq indications déjà décodées ; un paquet complet contenant des bits non interprétés ne peut pas déclarer à tort l'absence de défaut. L'état brut et les horodatages restent conservés dans le journal, y compris avant effacement. Aucun changement de commande. Correction de l'index de colonne interprétée dans le test UI. Contrôles source seulement, aucun run.
 
 Le service 21 19 utilise lui aussi un numéro de réception positif distinct : une réponse DTC réussie remplace le statut du refus précédent sans supprimer sa preuve. Contrôle de régression préparé ; aucune compilation.
+
+
+### 03/12/2026 — SESSION 336
+
+Compilation EXE x64 autorisée, intégrant les corrections de décodage et d'affichage 2J jusqu'au commit 864508c219a9e895e63f5a83bd22a1a1b39f793d. Workflow minimal repris de SESSION 335, version et nom de livraison adaptés. Tests protocole 2J post-build inclus ; contrôle visuel et matériel non acquis. Aucun changement de code applicatif, DLL, Setup ni publication lors de cette demande.
