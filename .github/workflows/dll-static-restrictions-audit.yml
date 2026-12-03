@@ -1,0 +1,131 @@
+name: DLL - audit statique des exports et restrictions
+on:
+  push:
+    branches: [dll-manager]
+    paths:
+      - '.github/workflows/dll-static-restrictions-audit.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Cartographier tous les exports et chemins de restriction
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re, csv, json, subprocess, collections
+          root = Path("librosco-x64")
+          out = Path("audit-dll")
+          out.mkdir(exist_ok=True)
+          sha = subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()
+          cm = (root/"CMakeLists.txt").read_text()
+          units = re.findall(r"[\w/.-]+\.c\b",re.search(r"add_library\(rosco SHARED(.*?)\n\)",cm,re.S).group(1))
+          exports = sorted([(int(n),s) for s,n in re.findall(r"^\s*(\w+)\s+@(\d+)",(root/"mems_manager_x64.def").read_text(),re.M)])
+          assert len({n for n,s in exports}) == len(exports) == len({s for n,s in exports})
+          sources={}
+          missing=set()
+          def load(p):
+              p=p.resolve()
+              if p in sources: return
+              if not p.is_file(): missing.add(str(p)); return
+              raw=p.read_text(encoding="utf-8-sig",errors="replace")
+              sources[p]=raw
+              for inc in re.findall(r'^\s*#\s*include\s*"([^"]+)"',raw,re.M):
+                  q=p.parent/inc
+                  if not q.is_file(): q=root/inc
+                  load(q)
+          for f in units: load(root/f)
+          # Preserve source offsets while masking comments and literals.
+          def mask(raw):
+              return re.sub(r'//[^\n]*|/\*[\s\S]*?\*/|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'',
+                            lambda m:re.sub(r'[^\n]',' ',m.group()),raw)
+          defs=collections.defaultdict(list)
+          pat=re.compile(r'(?m)^[ \t]*(?:[A-Za-z_]\w*[ \t*]+)+([A-Za-z_]\w*)\s*\([^;{}]*?\)\s*\{')
+          for p,raw in sources.items():
+              code=mask(raw)
+              # Ignore preprocessor definitions, including multiline macros.
+              code=re.sub(r'(?m)^[ \t]*#[^\n]*(?:\n(?<=\\\n)[^\n]*)*',lambda m:re.sub(r'[^\n]',' ',m.group()),code)
+              for m in pat.finditer(code):
+                  name=m.group(1)
+                  if name in {"if","while","for","switch"}: continue
+                  start=m.end(); depth=1; end=start
+                  while end<len(code) and depth:
+                      if code[end]=="{": depth+=1
+                      elif code[end]=="}": depth-=1
+                      end+=1
+                  if depth: continue
+                  line=raw.count("\n",0,m.start())+1
+                  body=raw[start:end-1]
+                  calls=set(re.findall(r'\b([A-Za-z_]\w*)\s*\(',code[start:end-1]))
+                  defs[name].append((p,line,body,calls,"definition"))
+              for m in re.finditer(r'(?m)^ROSCO_LEGACY_WRAPPER\((\w+),\s*(\w+)\)',raw):
+                  defs[m.group(1)].append((p,raw.count("\n",0,m.start())+1,m.group(0),{"mems_test_actuator"},"macro wrapper"))
+          risk=re.compile(r'firmware|profile|catalog|identit|family|supported|qualif|capabil|contract|length|capacity|sizeof|count|timeout|duration|cancel|return\s+(?:false|0|NULL|MEMS_\w+)|\bdefault\s*:|\bmemcpy\b|\bmemset\b',re.I)
+          guard=re.compile(r'\b(?:if|else|switch|case|return|goto|break|continue)\b|&&|\|\||\?',re.I)
+          def rel(p): return str(p.relative_to(Path.cwd()))
+          def link(p,l): return f"https://github.com/"+__import__("os").environ["GITHUB_REPOSITORY"]+f"/blob/{sha}/{rel(p)}#L{l}"
+          # Known observations are evidence pointers, not automatic conclusions.
+          known={
+          13:"Historical ABI: complete pair and full struct required; compare partial export 246.",
+          15:"Historical fixed structs truncate long packets; fails on incomplete pair.",
+          24:"Historical ABI: full fixed structures required; compare partial export 246.",
+          58:"Inherits 13/24.",
+          144:"Inherits 13/24; compare 250.",
+          146:"Automatic fault reader limited to 2J/3 despite DTC capability for legacy.",
+          166:"Historical injection requires RPM; output atomic on failure; compare 231/241.",
+          167:"Inherits historical injection requirements; compare 234/243.",
+          174:"Historical burst requires RPM and discards completed samples on failure; compare 232/242.",
+          214:"Exact-length layout qualification; raw retained. Need evidence for layout across lengths.",
+          158:"Historical atomic RAM output; compare 229.",
+          212:"Historical atomic ROM output; compare 230.",
+          208:"Historical atomic ROM output; compare 235.",
+          190:"Strict XF1 header parser; compare 233.",
+          191:"Strict XF3 header parser; compare 233.",
+          200:"Strict HEX decode; compare 254.",
+          }
+          rows=[]; evidence=[]; unresolved=[]
+          for n,name in exports:
+              direct=defs.get(name,[])
+              visited=set(); pending=[name]; locations=[]; candidates=[]; calls_external=set()
+              while pending:
+                  f=pending.pop()
+                  if f in visited: continue
+                  visited.add(f)
+                  for p,line,body,calls,kind in defs.get(f,[]):
+                      locations.append(f"{f}: {rel(p)}:{line}")
+                      evidence.append(f"\n--- ordinal {n} | {f} | {link(p,line)} | {kind} ---\n{body}\n")
+                      for i,s in enumerate(body.splitlines()):
+                          if guard.search(s) or risk.search(s):
+                              candidates.append(f"{rel(p)}:{line+i}: {s.strip()}")
+                      pending.extend(sorted((calls & defs.keys())-visited))
+                      calls_external.update(calls-defs.keys())
+              if not direct: unresolved.append(name)
+              rows.append([n,name,"; ".join(link(p,l) for p,l,*_ in direct),
+                           len(visited) if direct else 0,len(candidates),
+                           "DEFINITION_NOT_MAPPED" if not direct else "REVIEW_REQUIRED",
+                           known.get(n,"No manual conclusion; inspect guards and dependencies."),
+                           "\n".join(locations),"\n".join(candidates),"; ".join(sorted(calls_external))])
+          headers=["ordinal","export","source","reachable_symbols","candidate_lines","status","observation","dependencies","guards","unresolved_or_external_calls"]
+          with (out/"audit-ordinal.csv").open("w",encoding="utf-8-sig",newline="") as fp:
+              w=csv.writer(fp,delimiter=";");w.writerow(headers);w.writerows(rows)
+          (out/"evidence-sources.txt").write_text("".join(evidence),encoding="utf-8")
+          (out/"summary.json").write_text(json.dumps({"commit":sha,"exports":len(exports),"production_units":len(units),
+              "source_files":len(sources),"unmapped_exports":unresolved,"unresolved_includes":sorted(missing),
+              "method":"Lexical static triage with transitive direct-call candidates; macro/function-pointer/preprocessor alternatives and semantic qualification require review. No compilation or ECU tests."},indent=2),encoding="utf-8")
+          print((out/"summary.json").read_text())
+          if unresolved: raise SystemExit("Unmapped exports: audit coverage incomplete")
+          
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dll-static-restrictions-audit
+          path: audit-dll/
+          if-no-files-found: error
