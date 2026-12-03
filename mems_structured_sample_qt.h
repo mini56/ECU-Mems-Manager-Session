@@ -1,5 +1,6 @@
 #pragma once
 #include "mems_structured_sample.h"
+#include "mems_structured_display.h"
 #include <QVariantMap>
 #include <QStringList>
 #include <QJsonDocument>
@@ -116,7 +117,15 @@ struct Received2JRow {
     QString address,received,hex;
     qint64 at;
     bool current,refused;
+    QString description;
 };
+inline QString coilWordWithoutDuration(const QVariantMap &values,const QString &key,qint64 now){
+    if(key!=QStringLiteral("coil1_ms")&&key!=QStringLiteral("coil2_ms"))return {};
+    const QString rawKey=key.left(5)+QStringLiteral("_raw");
+    if(!fieldAvailableForDisplay(values,rawKey,now))return {};
+    const quint32 raw=values.value(rawKey).toUInt();
+    return raw>=0x8000u?QString::number(raw):QString();
+}
 inline QByteArray diagnosticPayload(const QVariant &stored){
     if(stored.type()==QVariant::ByteArray)return stored.toByteArray();
     // Structured evidence JSON serializes packet bytes as hexadecimal.
@@ -124,6 +133,31 @@ inline QByteArray diagnosticPayload(const QVariant &stored){
     if(hex.size()%2)return {};
     for(char c:hex)if(!((c>='0'&&c<='9')||(c>='A'&&c<='F')||(c>='a'&&c<='f')))return {};
     return QByteArray::fromHex(hex);
+}
+// Identification is evidence from the ECU, not a condition for acquisition.
+// 0E holds duplicated ROM bytes, 32 and 33 hold the same eight ROM characters.
+inline QString firmwareName2J(const QVariantMap &values){
+    const auto packets=values.value(QStringLiteral("_measurement_packets")).toMap();
+    QStringList candidates;
+    const auto add=[&](const QByteArray &id){
+        if(id.size()!=8)return;
+        for(char c:id)if(quint8(c)<0x20||quint8(c)>0x7e)return;
+        const QString name=QString::fromLatin1(id).trimmed().toUpper();
+        if(!name.isEmpty())candidates<<name;
+    };
+    const auto p0e=diagnosticPayload(packets.value(QStringLiteral("0E")));
+    if(p0e.size()>=18&&quint8(p0e.at(0))==0x61&&quint8(p0e.at(1))==0x0e){
+        QByteArray id;bool paired=true;
+        for(int i=2;i<18;i+=2){if(p0e.at(i)!=p0e.at(i+1))paired=false;id.append(p0e.at(i));}
+        if(paired)add(id);
+    }
+    const auto p32=diagnosticPayload(packets.value(QStringLiteral("32")));
+    if(p32.size()>=10&&quint8(p32.at(0))==0x61&&quint8(p32.at(1))==0x32)add(p32.mid(2,8));
+    const auto p33=diagnosticPayload(packets.value(QStringLiteral("33")));
+    if(p33.size()>=18&&quint8(p33.at(0))==0x61&&quint8(p33.at(1))==0x33)add(p33.mid(10,8));
+    if(candidates.isEmpty())return {};
+    for(const auto &candidate:candidates)if(candidates.count(candidate)>=2)return candidate;
+    return candidates.size()==1?candidates.first():QString();
 }
 inline QList<Received2JRow> received2JRows(const QVariantMap &values,qint64 now){
     QList<Received2JRow> rows;
@@ -169,6 +203,28 @@ inline QList<Received2JRow> received2JRows(const QVariantMap &values,qint64 now)
             QString::fromLatin1(p.toHex(' ').toUpper()),QString(),refusalTimes.value(it.key()).toLongLong(),
             !latest2JBlockRefusal(values,packet).isEmpty(),true});
     }
+    return rows;
+}
+// Additional fully decoded fields share the existing scrolling data rows.
+// Keep the original received bytes as separate evidence, without collapsing them.
+inline QList<Received2JRow> received2JDisplayRows(const QVariantMap &values,qint64 now){
+    QList<Received2JRow> rows;
+    const auto fields=MemsStructuredDisplay::additional2JFields();
+    const auto raw=values.value(QStringLiteral("_received")).toMap();
+    const auto sources=values.value(QStringLiteral("_measurement_sources")).toMap();
+    for(int i=0;i<fields.count;++i){
+        const auto &f=fields.rows[i];
+        const QString key=QString::fromLatin1(f.key);
+        if(!values.contains(key)||!raw.contains(key)||receivedAt(values,key)<=0)continue;
+        const QString address=sources.contains(key)?QStringLiteral("61/%1").arg(sources.value(key).toUInt(),2,16,QLatin1Char('0')).toUpper():QString::fromLatin1(f.packet);
+        const QString unit=QString::fromUtf8(f.unit);
+        const QString interpreted=key.endsWith(QStringLiteral("_raw"))?
+            QStringLiteral("0x")+QString::number(raw.value(key).toUInt(),16).toUpper():
+            QString::number(values.value(key).toDouble(),'g',12)+(unit.isEmpty()?QString():QStringLiteral(" ")+unit);
+        rows.append(Received2JRow{address,raw.value(key).toString(),interpreted,receivedAt(values,key),
+            fieldAvailableForDisplay(values,key,now),false,QString::fromUtf8(f.rawLabel)});
+    }
+    rows.append(received2JRows(values,now));
     return rows;
 }
 inline qint64 latestRefusalReceived(const QVariantMap &values){

@@ -685,7 +685,7 @@ void SummaryTab::clear2JReceiptRows()
 }
 void SummaryTab::update2JReceiptRows(const QVariantMap &values,int knownCount)
 {
-    const auto rows=MemsStructuredSample::received2JRows(values,QDateTime::currentMSecsSinceEpoch());
+    const auto rows=MemsStructuredSample::received2JDisplayRows(values,QDateTime::currentMSecsSinceEpoch());
     const int target=(knownCount+rows.size()+2)/3;
     int index=0,i=0;
     for(auto *table:{m_table0,m_table1,m_table2}){
@@ -706,7 +706,7 @@ void SummaryTab::update2JReceiptRows(const QVariantMap &values,int knownCount)
             QString tip=I18n::text(29062).arg(entry.address)+QStringLiteral("\n")+entry.received;
             if(entry.at>0)tip+=QStringLiteral("\n")+QDateTime::fromMSecsSinceEpoch(entry.at).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss.zzz"));
             if(!entry.current)tip+=QStringLiteral("\n")+I18n::text(2974001);
-            table->item(row,0)->setText(entry.address);
+            table->item(row,0)->setText(entry.description.isEmpty()?entry.address:entry.description);
             table->item(row,1)->setIcon(QIcon(":/icons/helpbubble.png"));
             table->item(row,2)->setText(entry.received);
             table->item(row,3)->setText(entry.current?interpreted:interpreted+QStringLiteral(" — ")+I18n::text(2974001));
@@ -800,6 +800,12 @@ void SummaryTab::update2JData(const QVariantMap &values, const QString &family,b
     if(values.contains(key)&&!MemsStructuredSample::fieldCurrentForReport(values,key,QDateTime::currentMSecsSinceEpoch()))
         tip+=QStringLiteral("\n")+I18n::text(2974001);
     setTooltip(globalRow,tip);
+    const QString coilWord=is2J?MemsStructuredSample::coilWordWithoutDuration(values,key,QDateTime::currentMSecsSinceEpoch()):QString();
+    if(!coilWord.isEmpty()){
+      setValue(globalRow,coilWord,I18n::text(29002));
+      table->item(row,3)->setText(I18n::text(29002));
+      continue;
+    }
     if (!values.contains(key))
     {
       setValue(globalRow,refusal.isEmpty()?QStringLiteral("--"):refusal,

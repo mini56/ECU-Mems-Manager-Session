@@ -192,13 +192,31 @@ int main(int argc, char **argv)
     const QByteArray capturedFaults=QByteArray::fromHex("6119000042800000180000005a000000000000000000000000000000");
     ok&=require(capturedFaults.size()==28&&faultReadComplete(capturedFaults),"captured MKC104290 28 byte DTC layout");
     ok&=require(!faultReadComplete(capturedFaults.left(27))&&!faultReadComplete(QByteArray(28,char(0))),"short or wrong service not complete");
-    ok&=require(decodeFaults(capturedFaults).size()==5,"actual positive DTC bits decoded independently");
+    ok&=require(decodeFaults(capturedFaults).size()==7,"actual positive DTC bits including fuel high and active");
     const auto unassigned=unassignedFaultBits(capturedFaults);
-    ok&=require(unassigned.size()==3&&
+    ok&=require(unassigned.size()==2&&
         unassigned.at(0)==QStringLiteral("61/19 [4] = 02")&&
-        unassigned.at(1)==QStringLiteral("61/19 [8] = 08")&&
-        unassigned.at(2)==QStringLiteral("61/19 [12] = 0A"),
+        unassigned.at(1)==QStringLiteral("61/19 [12] = 02"),
         "actual unassigned bits preserved without inventing faults");
+    QVariantMap identity;
+    decodeMeasurement(0x0e,QByteArray::fromHex("610e616164646a6a6d6d7070303030303232"),&identity);
+    ok&=require(MemsStructuredSample::firmwareName2J(identity)==QStringLiteral("ADJMP002"),"actual doubled ROM identity");
+    decodeMeasurement(0x32,QByteArray::fromHex("613261646a6d703030326164686d653030323431313720202020"),&identity);
+    decodeMeasurement(0x33,QByteArray::fromHex("61335450554d3031303161646a6d70303032"),&identity);
+    ok&=require(MemsStructuredSample::firmwareName2J(identity)==QStringLiteral("ADJMP002"),"three independent identification replies agree");
+    QVariantMap unknownIdentity;
+    decodeMeasurement(0x32,QByteArray("a2NEW!0001",10),&unknownIdentity);
+    ok&=require(MemsStructuredSample::firmwareName2J(unknownIdentity)==QStringLiteral("NEW!0001"),"no firmware catalogue or identifier character whitelist");
+    decodeMeasurement(0x33,QByteArray("a3TPUM0101OTHER001",18),&unknownIdentity);
+    ok&=require(MemsStructuredSample::firmwareName2J(unknownIdentity).isEmpty(),"contradictory identities not guessed");
+    decodeMeasurement(0x0f,QByteArray::fromHex("610f22"),&identity);
+    ok&=require(identity.value("throttle_closed").toBool(),"actual closed throttle flag is active low");
+    decodeMeasurement(0x0f,QByteArray::fromHex("610f23"),&identity);
+    ok&=require(!identity.value("throttle_closed").toBool(),"open throttle flag is high");
+    decodeMeasurement(0x0b,QByteArray::fromHex("610bc034c0341c1b151307030e0b0f"),&identity);
+    ok&=require(MemsStructuredSample::coilWordWithoutDuration(identity,"coil1_ms",QDateTime::currentMSecsSinceEpoch())==QStringLiteral("49204"),"negative coil word remains visible");
+    const auto displayRows=MemsStructuredSample::received2JDisplayRows(identity,QDateTime::currentMSecsSinceEpoch());
+    ok&=require(displayRows.size()>MemsStructuredSample::received2JRows(identity,QDateTime::currentMSecsSinceEpoch()).size(),"decoded rows supplement every original byte");
     QVariantMap captured;
     noteFaultReadSuccess(&captured,capturedFaults,faultReadComplete(capturedFaults));
     ok&=require(captured.value("_faults_complete").toBool()&&captured.value("faults_raw").toString().size()==83,"real complete reply retains all bytes");

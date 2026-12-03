@@ -86,9 +86,15 @@ inline const QList<FaultBitLabel>& faultBitLabels(){
         {4,0x20,"Alimentation : tension basse"},
         {4,0x10,"Température huile : tension basse"},
         {4,0x04,"Température liquide : tension basse"},
+        {4,0x08,"Température carburant : tension basse"},
+        {4,0x80,"Purge : tension basse"},
+        {3,0x01,"VIS 1 : tension basse"},
         {4,0x01,"Système : tension basse"},
         {5,0x80,"Batterie : tension basse"},
         {5,0x10,"Lambda banc 1 : tension basse"},
+        {5,0x08,"Cliquetis : tension basse"},
+        {5,0x20,"Lambda banc 2 : tension basse"},
+        {5,0x40,"Potentiomètre EGR : tension basse"},
         {5,0x04,"Papillon : tension basse"},
         {5,0x02,"Air admission : tension basse"},
         {5,0x01,"MAP : tension basse"},
@@ -96,15 +102,23 @@ inline const QList<FaultBitLabel>& faultBitLabels(){
         {8,0x20,"Alimentation : tension haute"},
         {8,0x10,"Température huile : tension haute"},
         {8,0x04,"Température liquide : tension haute"},
+        {8,0x08,"Température carburant : tension haute"},
+        {8,0x80,"Purge : tension haute"},
+        {7,0x01,"VIS 1 : tension haute"},
         {8,0x01,"Système : tension haute"},
         {9,0x80,"Batterie : tension haute"},
         {9,0x10,"Lambda banc 1 : tension haute"},
+        {9,0x08,"Cliquetis : tension haute"},
+        {9,0x20,"Lambda banc 2 : tension haute"},
+        {9,0x40,"Potentiomètre EGR : tension haute"},
         {9,0x04,"Papillon : tension haute"},
         {9,0x02,"Air admission : tension haute"},
         {9,0x01,"MAP : tension haute"},
         {12,0x40,"Température extérieure : présent"},
         {12,0x20,"Alimentation : présent"},
         {12,0x10,"Température huile : présent"},
+        // ADJMP002 sub_105AD0, 105B22..105B3A: bit 3 selects fuel-temperature substitute.
+        {12,0x08,"Température carburant : présent"},
         // bit2 index 12 is ambiguous in the original Go source.
         {12,0x04,"Bit 12.2 : liquide / tension système (ambigu, non attribué)"},
         {13,0x80,"Batterie : présent"},
@@ -120,6 +134,9 @@ inline const QList<FaultBitLabel>& faultBitLabels(){
         {25,0x04,"Température huile : historique"},
         {25,0x02,"Air admission : historique"},
         {25,0x01,"Température liquide : historique"},
+        {24,0x02,"Synchronisation moteur : historique"},
+        {27,0x01,"Vitesse route : historique"},
+        {27,0x02,"Communication boîte auto : historique"},
         {26,0x01,"Vitesse route : présent"},
         {26,0x02,"Communication boîte auto : présent"},
         {26,0x10,"Correction carburant banc 1 : présent"},
@@ -437,7 +454,8 @@ inline bool decodeMeasurement(quint8 id, const QByteArray &p, QVariantMap *out)
     case 0x0D: if(p.size()>=3){set(QStringLiteral("speed_raw"),byte(p,2),byte(p,2));decoded=true;}break;
     case 0x0F:
         if(p.size()>=3){
-            set(QStringLiteral("throttle_closed"),(byte(p,2)&1u)?1:0,byte(p,2));
+            // ADJMP002 sub_10CFF0 copies ms_throttle_status (open=1).
+            set(QStringLiteral("throttle_closed"),(byte(p,2)&1u)?0:1,byte(p,2));
             set(QStringLiteral("ignition_on"),(byte(p,2)&2u)?1:0,byte(p,2));
             set(QStringLiteral("ac_requested"),(byte(p,2)&8u)?1:0,byte(p,2));decoded=true;
         }break;
@@ -453,6 +471,12 @@ inline bool decodeMeasurement(quint8 id, const QByteArray &p, QVariantMap *out)
         word("crank_position_deg",5,10,0,"°","cr_crank_position");break;
     case 0x12: decoded=word("idle_steps",2,0.5,0,"Steps","stp_current_position");break;
     case 0x13: if(p.size()>=3){set(QStringLiteral("closed_loop"),(byte(p,2)&1u)?1:0,byte(p,2));decoded=true;}break;
+    case 0x14:
+        if(p.size()>=3){set(QStringLiteral("engine_status_raw"),byte(p,2),byte(p,2));decoded=true;}break;
+    case 0x18:
+        if(p.size()>=3){set(QStringLiteral("diagnostic_status_raw"),byte(p,2),byte(p,2));decoded=true;}break;
+    case 0x24:
+        if(p.size()>=3){set(QStringLiteral("service24_raw"),byte(p,2),byte(p,2));decoded=true;}break;
     case 0x15:
         // kp_do_status is a bit word. No unverified bit labels.
         decoded=rawWord(QStringLiteral("output_status_raw"),2);break;

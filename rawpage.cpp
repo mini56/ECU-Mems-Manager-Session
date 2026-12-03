@@ -96,7 +96,7 @@ void updateRawData2JBytes(QWidget *page,const QVariantMap &values)
     if(!page)return;
     page->setProperty("session2JRawRows",true);
     set2JScroll(page,true);
-    const auto rows=MemsStructuredSample::received2JRows(values,QDateTime::currentMSecsSinceEpoch());
+    const auto rows=MemsStructuredSample::received2JDisplayRows(values,QDateTime::currentMSecsSinceEpoch());
     const int half=(rows.size()+1)/2;
     int index=0,which=0;
     for(const char *id:{"raw_1","raw_2"}){
@@ -144,7 +144,7 @@ void updateRawData2JBytes(QWidget *page,const QVariantMap &values)
             const QString interpreted=entry.refused?I18n::text(29000):entry.hex;
             const QString address=entry.address.section(QLatin1Char(' '),0,0);
             const QString offset=entry.address.section(QLatin1Char(' '),1);
-            const QString text[]={address,I18n::text(29063).arg(offset.isEmpty()?entry.address:offset),
+            const QString text[]={address,entry.description.isEmpty()?I18n::text(29063).arg(offset.isEmpty()?entry.address:offset):entry.description,
                 entry.received,entry.current?interpreted:interpreted+QStringLiteral(" — ")+I18n::text(2974001)};
             QString tip=I18n::text(29062).arg(entry.address)+QStringLiteral("\n")+entry.received;
             if(entry.at>0)tip+=QStringLiteral("\n")+QDateTime::fromMSecsSinceEpoch(entry.at).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss.zzz"));
@@ -229,10 +229,11 @@ void fitRawDataPage(QWidget *page)
             label->setFont(header
                 ? DataPageTypography::header(label->font())
                 : DataPageTypography::body(label->font()));
-            label->setWordWrap(false);
+            const bool twoJ=page->property("session2JRawRows").toBool();
+            label->setWordWrap(twoJ&&!header);
             label->setMinimumHeight(textHeight+1);
             label->setMaximumHeight(QWIDGETSIZE_MAX);
-            label->setSizePolicy(QSizePolicy::Preferred,QSizePolicy::Expanding);
+            label->setSizePolicy(twoJ?QSizePolicy::Ignored:QSizePolicy::Preferred,QSizePolicy::Expanding);
         }
     }
     if(page->property("session2JRawRows").toBool()){

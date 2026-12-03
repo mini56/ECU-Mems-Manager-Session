@@ -8,6 +8,47 @@ struct Field {
     :key(k),label(l),unit(u),packet(p),rawLabel(rawName){}
 };
 struct List { const Field *rows; int count; };
+// Additional decoded 2J fields, distinct from physical injector count.
+inline List additional2JFields(){
+  static const Field rows[]={
+    {"coolant_acquired_c",0,"°C","61/00","Température liquide acquise"},
+    {"oil_acquired_c",0,"°C","61/00","Température huile acquise"},
+    {"intake_acquired_c",0,"°C","61/00","Température admission acquise"},
+    {"ambient_c",0,"°C","61/04","Température extérieure traitée"},
+    {"ambient_acquired_c",0,"°C","61/00","Température extérieure acquise"},
+    {"fuel_acquired_c",0,"°C","61/00","Température carburant acquise"},
+    {"map_acquired_kpa",0,"kPa","61/06","Pression collecteur acquise"},
+    {"throttle_voltage_v",0,"V","61/06","Tension potentiomètre papillon"},
+    {"battery_acquired_v",0,"V","61/10","Tension batterie acquise"},
+    {"lambda_acquired_v",0,"V","61/0A","Tension lambda acquise"},
+    {"lambda2_acquired_v",0,"V","61/0A","Tension entrée lambda 2 acquise"},
+    {"lambda_other_correction_percent",0,"%","61/0A","Correction lambda complémentaire"},
+    {"coil3_ms",0,"ms","61/0B","Temps de charge bobine 3"},
+    {"ignition_calculated1_deg",0,"°","61/0B","Angle d'allumage calculé 1"},
+    {"ignition_calculated2_deg",0,"°","61/0B","Angle d'allumage calculé 2"},
+    {"ignition_calculated3_deg",0,"°","61/0B","Angle d'allumage calculé 3"},
+    {"ignition_calculated4_deg",0,"°","61/0B","Angle d'allumage calculé 4"},
+    {"ignition_calculated5_deg",0,"°","61/0B","Angle d'allumage calculé 5"},
+    {"ignition_calculated6_deg",0,"°","61/0B","Angle d'allumage calculé 6"},
+    {"injection_interval_deg",0,"°","61/0C","Intervalle d'injection"},
+    {"injection_calculated5_ms",0,"ms","61/0C","Durée d'injection calculée 5"},
+    {"injection_calculated6_ms",0,"ms","61/0C","Durée d'injection calculée 6"},
+    {"injection_deadtime_ms",0,"ms","61/0C","Temps mort d'injection"},
+    {"cam_position",0,"","61/11","Position arbre à cames"},
+    {"crank_position_deg",0,"°","61/11","Position vilebrequin"},
+    {"purge_requested_percent",0,"%","61/16","Rapport cyclique purge demandé"},
+    {"purge_diag_v",0,"V","61/35","Tension diagnostic purge"},
+    {"vis1_diag_v",0,"V","61/35","Tension diagnostic VIS 1"},
+    {"injection_adaptation_us",0,"µs","61/3A","Adaptation injection 1"},
+    {"injection_adaptation2_us",0,"µs","61/3A","Adaptation injection 2"},
+    {"engine_status_raw",0,"","61/14","État moteur (brut)"},
+    {"output_status_raw",0,"","61/15","État sorties (brut)"},
+    {"diagnostic_status_raw",0,"","61/18","État diagnostic (brut)"},
+    {"features_raw",0,"","61/20","Configuration ECU (brut)"},
+    {"service24_raw",0,"","61/24","61/24 (brut)"}
+  };
+  return List{rows,int(sizeof(rows)/sizeof(rows[0]))};
+}
 inline List fields(bool is3)
 {
   static const Field fields2J[]={
@@ -19,20 +60,20 @@ inline List fields(bool is3)
     {"throttle_deg",29125,"°","61/08"},
     {"battery_v",29126,"V","61/10"},
     {"lambda_feedback_percent",29127,"%","61/0A"},
-    {"lambda_voltage_v",29128,"V","61/0A","fb_o2s_volts[1]"},
-    {"fuel_temp_c",29129,"°C","61/05","ms_fuel_rail_temp"},
+    {"lambda_voltage_v",29128,"V","61/0A","Tension lambda traitée"},
+    {"fuel_temp_c",29129,"°C","61/05","Température carburant traitée"},
     {"idle_steps",29130,"","61/12"},
-    {"idle_target_correction_rpm",29131,"tr/min","61/3A","dg_eng_spd_sp_ofst"},
-    {"ignition_correction_deg",29132,"°","61/3A","dg_ign_ofst"},
+    {"idle_target_correction_rpm",29131,"tr/min","61/3A","Correction consigne ralenti"},
+    {"ignition_correction_deg",29132,"°","61/3A","Correction allumage"},
     {"rpm_error",29133,"tr/min","61/21"},
     {"speed_raw",29134,"","61/0D"},
-    {"coil1_ms",29135,"ms","61/0B","mc_ign_charge_time[1]"},
-    {"coil2_ms",29136,"ms","61/0B","mc_ign_charge_time[2]"},
+    {"coil1_ms",29135,"ms","61/0B","Temps de charge bobine 1"},
+    {"coil2_ms",29136,"ms","61/0B","Temps de charge bobine 2"},
     // Calculated internal slots, not a count of physical injectors.
-    {"injection_calculated1_ms",29137,"ms","61/0C","sf_pw_final[1]"},
-    {"injection_calculated2_ms",29138,"ms","61/0C","sf_pw_final[2]"},
-    {"injection_calculated3_ms",29139,"ms","61/0C","sf_pw_final[3]"},
-    {"injection_calculated4_ms",29140,"ms","61/0C","sf_pw_final[4]"},
+    {"injection_calculated1_ms",29137,"ms","61/0C","Durée d'injection calculée 1"},
+    {"injection_calculated2_ms",29138,"ms","61/0C","Durée d'injection calculée 2"},
+    {"injection_calculated3_ms",29139,"ms","61/0C","Durée d'injection calculée 3"},
+    {"injection_calculated4_ms",29140,"ms","61/0C","Durée d'injection calculée 4"},
     {"ignition_on",29141,"0/1","61/0F"},
     {"throttle_closed",29142,"0/1","61/0F"},
     {"ac_requested",29143,"0/1","61/0F"},

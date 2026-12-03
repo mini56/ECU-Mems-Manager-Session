@@ -1069,23 +1069,34 @@ void updateDtcGroupErrors(QMainWindow *window,bool connected,const Mems16Na::Ses
 // Only the legacy 80/7D-specific widgets are hidden while 2J is active.
 // Restore the identical original widgets when leaving the 2J family.
 static void setMems2JErrorLayout(QMainWindow *window,bool active){
-    if(window->property("mems2jErrorsLayout").toBool()==active)return;
+    const bool wasActive=window->property("mems2jErrorsLayout").toBool();
+    if(!active&&!wasActive)return;
     auto *top=window->findChild<QFrame*>(QStringLiteral("errorsStored"));
     auto *bottom=window->findChild<QFrame*>(QStringLiteral("errorsLive"));
     auto *stored=window->findChild<QWidget*>(QStringLiteral("layoutWidget_3"));
     auto *legacySignals=window->findChild<QFrame*>(QStringLiteral("errorsCompactSignals"));
     auto *list=window->findChild<QPlainTextEdit*>(QStringLiteral("errorsStructuredFaultList"));
-    if(!top||!bottom||!stored||!legacySignals||!list||!top->layout()||!bottom->layout())return;
-    window->setProperty("mems2jErrorsLayout",active);
-    stored->setVisible(!active);
-    legacySignals->setVisible(!active);
-    // Transfer the same list, never duplicate the DTCs or change the clear action.
-    (active?bottom:top)->layout()->removeWidget(list);
     auto *destination=active?top:bottom;
-    list->setParent(destination);
-    static_cast<QVBoxLayout*>(destination->layout())->addWidget(list,active?1:0);
+    auto *layout=destination?qobject_cast<QVBoxLayout*>(destination->layout()):nullptr;
+    if(!layout)return;
+    // The existing structured DTC widget must not depend on either legacy grid.
+    if(!list&&active){
+        list=new QPlainTextEdit(destination);
+        list->setObjectName(QStringLiteral("errorsStructuredFaultList"));
+        list->setReadOnly(true);list->setMinimumHeight(60);
+    }
+    if(!list)return;
+    if(list->parentWidget()!=destination){
+        if(auto *old=list->parentWidget())if(old->layout())old->layout()->removeWidget(list);
+        list->setParent(destination);
+    }
+    if(layout->indexOf(list)<0)layout->addWidget(list,active?1:0);
     list->setMaximumHeight(active?QWIDGETSIZE_MAX:100);
+    if(stored)stored->setVisible(!active);
+    if(legacySignals)legacySignals->setVisible(!active);
+    if(active)destination->show();
     list->setVisible(active);
+    window->setProperty("mems2jErrorsLayout",active);
     for(int i=0;i<12;++i){
         if(auto *label=window->findChild<QLabel*>(QStringLiteral("errorsDetail%1").arg(i)))
             label->parentWidget()->setVisible(!active||i==1||i==2||i==5||i==6||i==7||i==9);

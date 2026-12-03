@@ -1032,6 +1032,9 @@ void MainWindow::startConnectionAttempt(const QString &origin)
   m_rawEcuIdText.clear();
   m_rawEcuId.clear();
   m_recordingEcuIdentity.clear();
+  setProperty("session2JFirmware",QVariant());
+  if(auto *label=findChild<QLabel*>(QStringLiteral("statusFirmware")))
+    label->setText(I18n::text(7916).arg(QStringLiteral("--")));
   EcuCommunicationLog::beginAttempt(); // Provisional trace before the handshake.
   const auto *tabs=findChild<QTabWidget*>(QStringLiteral("Tab_main"));
   const auto *page=tabs?tabs->currentWidget():nullptr;
@@ -1584,6 +1587,17 @@ void MainWindow::displayDiagnosticReceipt(MemsEcuFamily sampleFamily,
         ? QStringLiteral("MEMS 3") : QStringLiteral("MEMS 2J");
     const QVariantMap &values=structuredValues;
     if(values.isEmpty())return;
+    if(sampleFamily==MemsEcuFamily::Mems2J){
+      const QString firmware=MemsStructuredSample::firmwareName2J(values);
+      if(!firmware.isEmpty()){
+        if(auto *label=findChild<QLabel*>(QStringLiteral("statusFirmware")))
+          label->setText(I18n::text(7916).arg(firmware));
+        if(property("session2JFirmware").toString()!=firmware){
+          setProperty("session2JFirmware",firmware);
+          EcuCommunicationLog::identify(QStringLiteral("MEMS-2J"),firmware);
+        }
+      }
+    }
     setProperty("session221DisplayConnected",true);
     const qint64 now=QDateTime::currentMSecsSinceEpoch();
     const auto current=[&](const QString &key){return MemsStructuredSample::fieldCurrentForReport(values,key,now);};
@@ -1685,7 +1699,11 @@ void MainWindow::displayDiagnosticReceipt(MemsEcuFamily sampleFamily,
         name->setProperty("sessionRawStaticHelp",help);
         QString tip=help;
         if(values.contains(key)&&!current(key))tip+=QStringLiteral("\n")+I18n::text(2974001);
-        if(values.contains(key)){
+        const QString coilWord=sampleFamily==MemsEcuFamily::Mems2J?
+          MemsStructuredSample::coilWordWithoutDuration(values,key,now):QString();
+        if(!coilWord.isEmpty()){
+          raw->setText(coilWord);result->setText(I18n::text(29002));
+        }else if(values.contains(key)){
           const QString rawValue=rawOnly?values.value(key).toString():
             received.contains(key)?received.value(key).toString():QStringLiteral("--");
           raw->setText(rawValue);
@@ -2866,6 +2884,9 @@ void MainWindow::onDisconnect()
   if(m_diagnosticPanel)m_diagnosticPanel->endNaSession();
   IaMemsService::instance()->clearNaDiagnostic(true);
   EcuCommunicationLog::finish();
+  setProperty("session2JFirmware",QVariant());
+  if(auto *label=findChild<QLabel*>(QStringLiteral("statusFirmware")))
+    label->setText(I18n::text(7916).arg(QStringLiteral("--")));
   const auto outcome=m_reconnectPolicy.closed();
   m_ui->m_saveAdjustmentsButton->setEnabled(false);
   m_ui->m_resetAdjustmentsButton->setEnabled(false);
