@@ -136,6 +136,9 @@ public slots:
 signals:
     void dataReady();
     void ordinaryDiagnosticReceipt(OrdinaryDiagnosticReceipt receipt);
+    // Short coherent ordinary receipt: only evidence is populated, never
+    // the complete legacy structure. Existing structured logging remains.
+    void partialOrdinaryDiagnosticReceipt(OrdinaryDiagnosticReceipt receipt);
     void structuredDiagnosticReceipt(QVariantMap values,QString family);
     // Immutable receipt queued before readError/disconnected; never used as a live sample.
     void terminalDiagnosticEvidence(QVariantMap values,QString family);

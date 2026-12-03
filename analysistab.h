@@ -96,7 +96,7 @@ public:
     void selectInjectionLive(bool notify = true);
     void setDiagnosticLiveAvailable(bool available);
     void setInjectionRamReadAvailable(bool available, const QString &reason = QString());
-    void appendDiagnosticData(const mems_data *data, const Mems16Na::SessionEvidence *na = nullptr);
+    void appendDiagnosticData(const mems_data *data, const Mems16Na::SessionEvidence *na = nullptr,qint64 receivedAt=0);
     void appendStructuredDiagnosticData(const QVariantMap &values,const QString &family,
                                         const Mems16Na::SessionEvidence *ordinary=nullptr);
     void appendInjectionSample(double finalMs, double baseMs, double transientMs,

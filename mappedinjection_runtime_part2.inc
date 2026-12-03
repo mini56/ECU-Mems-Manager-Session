@@ -173,21 +173,37 @@ public:
         QObject::connect(m_mems,&MEMSInterface::injectionRpmRefreshRequested,m_window,[this](){
             m_resumeInjectionAfterRpmCheck=true;
         });
+        // Analysis consumes the actual immutable receipt, not a notification
+        // to reread a cache which D1 or the next poll may have replaced.
+        // Queued connected/disconnected signals delimit the acquisition
+        // session; this is history only, never the actuator safety sample.
+        QObject::connect(m_mems,&MEMSInterface::ordinaryDiagnosticReceipt,m_window,[this](const OrdinaryDiagnosticReceipt &receipt){
+            if(!m_ecuConnected||!m_analysis->diagnosticLiveSelected())return;
+            m_analysis->appendDiagnosticData(&receipt.data,&receipt.evidence,receipt.receivedAt);
+        },Qt::QueuedConnection);
+        QObject::connect(m_mems,&MEMSInterface::partialOrdinaryDiagnosticReceipt,m_window,[this](const OrdinaryDiagnosticReceipt &receipt){
+            if(!m_ecuConnected||!m_analysis->diagnosticLiveSelected()||!receipt.evidence.partialPair())return;
+            m_analysis->appendStructuredDiagnosticData(MemsPartial::values(receipt.evidence),
+                MemsPartial::name(receipt.family==MemsEcuFamily::Mems19),&receipt.evidence);
+        },Qt::QueuedConnection);
+        QObject::connect(m_mems,&MEMSInterface::structuredDiagnosticReceipt,m_window,[this](const QVariantMap &values,const QString &family){
+            if(!m_ecuConnected||!m_analysis->diagnosticLiveSelected())return;
+            // Ordinary partial receipts are handled by the preceding signal.
+            if(family==QStringLiteral("MEMS2J")||family==QStringLiteral("MEMS3"))
+                m_analysis->appendStructuredDiagnosticData(values,
+                    family==QStringLiteral("MEMS3")?QStringLiteral("MEMS 3"):QStringLiteral("MEMS 2J"));
+        },Qt::QueuedConnection);
         QObject::connect(m_mems,&MEMSInterface::dataReady,m_window,[this](){
             if(!m_mems->isConnected())return;
             const auto family=m_mems->ecuFamily();
-            if(family==MemsEcuFamily::Mems2J||family==MemsEcuFamily::Mems3){
-                m_analysis->appendStructuredDiagnosticData(m_mems->mems2jValues(),
-                    family==MemsEcuFamily::Mems3?QStringLiteral("MEMS 3"):QStringLiteral("MEMS 2J"));
-            }else{
+            if(family==MemsEcuFamily::Rosco13_16||family==MemsEcuFamily::Mems19){
                 Mems16Na::SessionEvidence na;
                 const mems_data *data=m_mems->getData(&na);
                 bool running=false;
                 if(na.partialPair()){
                     const auto values=MemsPartial::values(na);
-                    m_analysis->appendStructuredDiagnosticData(values,MemsPartial::name(family==MemsEcuFamily::Mems19),&na);
                     running=values.contains(QStringLiteral("rpm"))&&values.value(QStringLiteral("rpm")).toDouble()>0;
-                }else if(data){m_analysis->appendDiagnosticData(data,&na);running=data->engine_rpm>0;}
+                }else if(data){running=data->engine_rpm>0;}
                 else return; // no fresh diagnostic sample after an identity change
                 const bool started=!m_haveDiagnosticSample||m_resumeInjectionAfterRpmCheck;
                 m_haveDiagnosticSample=true;

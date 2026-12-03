@@ -269,7 +269,7 @@ void AnalysisTab::prepareNaLive(const Mems16Na::SessionEvidence &na)
     m_fileLabel->setToolTip(I18n::text(ordinary?29070:29050));
 }
 
-void AnalysisTab::appendDiagnosticData(const mems_data *data,const Mems16Na::SessionEvidence *na)
+void AnalysisTab::appendDiagnosticData(const mems_data *data,const Mems16Na::SessionEvidence *na,qint64 receivedAt)
 {
     if(m_liveSource!=DiagnosticLiveSource||!data)return;
     if(na) {
@@ -282,7 +282,7 @@ void AnalysisTab::appendDiagnosticData(const mems_data *data,const Mems16Na::Ses
             saveOrdinaryLiveHistory();
             prepareNaLive(*na);
         }
-        const QDateTime now=QDateTime::currentDateTime();
+        const QDateTime now=receivedAt>0?QDateTime::fromMSecsSinceEpoch(receivedAt):QDateTime::currentDateTime();
         const QString stamp=now.toOffsetFromUtc(now.offsetFromUtc()).toString(Qt::ISODateWithMs);
         const auto row=Mems16Na::Analysis::row(*na,stamp,data,ordinary);
         if(row.numbers.size()!=m_columns.size())return;

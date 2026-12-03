@@ -614,6 +614,11 @@ void MEMSInterface::runServiceLoop()
             m_sampleAvailability.invalidate();
         }
         emit structuredDiagnosticReceipt(MemsPartial::values(m_naSession),MemsPartial::logName(kline));
+        OrdinaryDiagnosticReceipt receipt;
+        receipt.evidence=m_naSession;
+        receipt.family=family;
+        receipt.receivedAt=m_naSession.rawPairReceivedAt();
+        emit partialOrdinaryDiagnosticReceipt(receipt);
         identityDiscovery.noteDiagnosticReceipt();
         emit readSuccess();
         emit dataReady();

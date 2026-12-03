@@ -406,8 +406,12 @@ int main(int argc,char**argv){
         }
         // A newly established identity may change interpretation. Never
         // relabel the old receipt; wait for new frames.
+        const SessionEvidence published=receipt;
         CHECK(receipt.applyIdentificationReply(0xd1,named("ZZZZZ001")));
         CHECK(!receipt.hasReceivedFrame()&&receipt.firmwareName()=="ZZZZZ001");
+        // The queued acquisition still owns the original unnamed sample.
+        CHECK(published.ready()&&published.firmwareName().empty()&&
+              published.rawPairReceivedAt()==1234&&published.extended80()==first&&published.extended7d()==second);
         CHECK(receipt.observeRawPair(first.data(),first.size(),second.data(),second.size(),1235));
         CHECK(!receipt.applyIdentificationReply(0xd1,named("ZZZZZ001")));
         CHECK(receipt.ready()&&receipt.rawPairReceivedAt()==1235);
@@ -416,6 +420,13 @@ int main(int argc,char**argv){
         CHECK(!receipt.hasReceivedFrame()&&receipt.firmwareName().empty());
         CHECK(receipt.observeRawPair(first.data(),first.size(),second.data(),second.size(),1236));
         CHECK(receipt.applyIdentificationReply(0xd0,ident()));
+        CHECK(!receipt.hasReceivedFrame());
+        first.resize(4);first[0]=4;second.resize(7);second[0]=7;
+        CHECK(receipt.observeRawPair(first.data(),first.size(),second.data(),second.size(),1237));
+        const SessionEvidence shortPublished=receipt;
+        receipt.discardPair();
+        CHECK(shortPublished.partialPair()&&shortPublished.rawPairReceivedAt()==1237&&
+              shortPublished.extended80()==first&&shortPublished.extended7d()==second);
         CHECK(!receipt.hasReceivedFrame());
     }
     CHECK(argc==2);
