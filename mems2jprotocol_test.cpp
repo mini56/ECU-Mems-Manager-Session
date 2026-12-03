@@ -563,12 +563,14 @@ int main(int argc, char **argv)
                   "documented coolant flag and existing historical flag");
     QByteArray coolantOnly(13,char(0));coolantOnly[0]=char(0x61);coolantOnly[1]=char(0x19);
     coolantOnly[12]=char(0x04);
-    ok&=require(decodeFaults(coolantOnly)==QStringList{QStringLiteral("Température liquide : présent")}&&
+    const auto coolantFaults=decodeFaults(coolantOnly);
+    ok&=require(coolantFaults.size()==1&&coolantFaults.at(0)==QStringLiteral("Température liquide : présent")&&
                 unassignedFaultBits(coolantOnly).isEmpty(),
                 "documented coolant fault without firmware identity or full packet");
     coolantOnly[12]=char(0x02);
+    const auto unknownCoolantBits=unassignedFaultBits(coolantOnly);
     ok&=require(decodeFaults(coolantOnly).isEmpty()&&
-                unassignedFaultBits(coolantOnly)==QStringList{QStringLiteral("61/19 [12] = 02")},
+                unknownCoolantBits.size()==1&&unknownCoolantBits.at(0)==QStringLiteral("61/19 [12] = 02"),
                 "adjacent undocumented bit remains raw evidence");
     noteFaultReadSuccess(&v,faults,true);
     const auto oldStamp=v.value("_received_at").toMap().value("faults_raw");
