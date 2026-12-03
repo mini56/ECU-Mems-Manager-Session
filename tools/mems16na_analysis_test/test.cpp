@@ -92,7 +92,34 @@ int main(int argc,char **argv) {
     CHECK(!replay(id,QStringLiteral("0"),QStringLiteral("050BB84B"),QString()).hasReceivedFrame());
     auto invalid=row(replay(id,QStringLiteral("1"),QStringLiteral("1C"),QString::fromLatin1(b.toHex())),stamp);
     CHECK(invalid.numbers.at(col("na_sample_valid"))==0);
-    CHECK(qIsNaN(invalid.numbers.at(col("na_lambda_mv_value"))));
+    CHECK(invalid.numbers.at(col("na_lambda_mv_value"))==840);
+    CHECK(qIsNaN(invalid.numbers.at(col("80x01-02_engine-rpm"))));
+    for(const auto &flag:{QStringLiteral("0"),QStringLiteral("1")}){
+        for(const auto &bad:{QString(),QStringLiteral("050BB84B"),QStringLiteral("ZZ"),QStringLiteral("00")}){
+            const auto one=replay(id,flag,QStringLiteral("040BB84B"),bad);
+            CHECK(one.incompleteReceipt()&&!one.ready()&&one.frame80().size==4&&!one.frame7d().bytes);
+            CHECK(row(one,stamp).numbers.at(col("80x01-02_engine-rpm"))==3000);
+            const auto other=replay(id,flag,bad,QString::fromLatin1(b.toHex()));
+            CHECK(other.incompleteReceipt()&&!other.ready()&&!other.frame80().bytes&&other.frame7d().size==32);
+            CHECK(row(other,stamp).numbers.at(col("na_lambda_mv_value"))==840);
+            CHECK(!replay(id,flag,bad,bad).hasReceivedFrame());
+        }
+    }
+    {
+        const auto ha=QStringLiteral("040BB84B"),hb=QString::fromLatin1(b.toHex());
+        const auto together=replayTimedReceipts(id,ha,100,hb,100);
+        CHECK(together.size()==1&&together[0].ready()&&together[0].rawPairReceivedAt()==100);
+        const auto apart=replayTimedReceipts(id,ha,100,hb,200);
+        CHECK(apart.size()==2&&!apart[0].ready()&&!apart[1].ready());
+        CHECK(apart[0].frame80().size==4&&!apart[0].frame7d().bytes&&apart[0].rawPairReceivedAt()==100);
+        CHECK(apart[1].frame7d().size==32&&!apart[1].frame80().bytes&&apart[1].rawPairReceivedAt()==200);
+        const auto aOnly=replayTimedReceipts(id,ha,100,QStringLiteral("GG"),200);
+        CHECK(aOnly.size()==1&&aOnly[0].frame80().size==4&&!aOnly[0].ready());
+        const auto bOnly=replayTimedReceipts(id,ha,0,hb,200);
+        CHECK(bOnly.size()==1&&bOnly[0].frame7d().size==32&&!bOnly[0].ready());
+        CHECK(replayTimedReceipts(id,ha,0,hb,0).empty());
+        CHECK(replayTimedReceipts(id,QStringLiteral("02"),100,QStringLiteral("GG"),200).empty());
+    }
     // Complete sample without the optional trace: retain values and raw DTC,
     // without synthesizing packet hex or a confirmed interpretation.
     mems_data complete{};complete.engine_rpm=900;complete.battery_voltage=138;

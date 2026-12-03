@@ -559,7 +559,7 @@ void AnalysisTab::parseCsv(const QString &path)
     // are preserved. Reconstruct them from the saved frames, not rounded data.
     const bool partialReplay=structured&&(structuredFamily==QStringLiteral("MEMS19_PARTIAL")||
         structuredFamily==QStringLiteral("ROSCO_PARTIAL"))&&
-        headers.contains(QStringLiteral("frame80_raw"))&&headers.contains(QStringLiteral("frame7d_raw"));
+        (headers.contains(QStringLiteral("frame80_raw"))||headers.contains(QStringLiteral("frame7d_raw")));
     const QStringList partialDerived=QStringLiteral("closed_loop,throttle_closed,lambda_fault,injection_time_us,lambda_correction_percent,pn_input,throttle_deg,throttle_angle_raw,ambient_raw,fuel_temp_raw").split(QLatin1Char(','));
     if(partialReplay)for(const auto &key:partialDerived){
         if(!headers.contains(key))headers<<key;
@@ -610,20 +610,16 @@ void AnalysisTab::parseCsv(const QString &path)
                 bool aTimeOk=false,bTimeOk=false;
                 const qint64 aTime=fields.value(inputHeaders.indexOf(QStringLiteral("frame80_raw_received_at"))).toLongLong(&aTimeOk);
                 const qint64 bTime=fields.value(inputHeaders.indexOf(QStringLiteral("frame7d_raw_received_at"))).toLongLong(&bTimeOk);
-                const bool validA=ahex.size()>=2&&ahex.size()<=510&&ahex.size()%2==0&&aTimeOk&&aTime>0;
-                const bool validB=bhex.size()>=2&&bhex.size()<=510&&bhex.size()%2==0&&bTimeOk&&bTime>0;
-                const bool paired=validA&&validB&&aTime==bTime;
-                const bool single=(validA&&bhex.isEmpty())||(validB&&ahex.isEmpty());
-                if(paired||single){
-                    const qint64 at=validA?aTime:bTime;
-                    const QString idHex=rowEvidence.value(QStringLiteral("_ecu_id_hex")).toString();
-                    const QByteArray firmware=Mems16Na::Analysis::exactHex(rowEvidence.value(QStringLiteral("_firmware_hex")).toString(),8);
-                    auto e=Mems16Na::Analysis::identity(QString::fromLatin1(firmware),idHex);
-                    e.setOrdinary19Transport(structuredFamily==QStringLiteral("MEMS19_PARTIAL"));
-                    e=Mems16Na::Analysis::replay(e,paired?QStringLiteral("1"):QStringLiteral("0"),ahex,bhex);
-                    if(e.hasReceivedFrame()&&e.incompleteReceipt()){
-                        const auto a=e.extended80(),b=e.extended7d();
-                        e.observeRawPair(a.data(),a.size(),b.data(),b.size(),at);
+                const QString idHex=rowEvidence.value(QStringLiteral("_ecu_id_hex")).toString();
+                const QByteArray firmware=Mems16Na::Analysis::exactHex(rowEvidence.value(QStringLiteral("_firmware_hex")).toString(),8);
+                auto identity=Mems16Na::Analysis::identity(QString::fromLatin1(firmware),idHex);
+                identity.setOrdinary19Transport(structuredFamily==QStringLiteral("MEMS19_PARTIAL"));
+                const auto receipts=Mems16Na::Analysis::replayTimedReceipts(identity,
+                    ahex,aTimeOk?aTime:0,bhex,bTimeOk?bTime:0);
+                for(const auto &e:receipts){
+                    if(e.incompleteReceipt()){
+                        const bool single=!e.rawPairValid();
+                        const qint64 at=e.rawPairReceivedAt();
                         const auto decoded=MemsPartial::values(e);
                         for(const auto &key:partialDerived){
                             if(!decoded.contains(key))continue;

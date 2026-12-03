@@ -214,3 +214,10 @@ Le journal des réceptions courtes fixait systématiquement _faults_complete à 
 ### 03/12/2026 — contrôle de compilation intermédiaire SESSION 332
 
 SESSION 331 (run 47102609623) échoue avant Windows dans tools/mems_raw_poll_selftest.cpp ligne 54 : l'ancienne assertion attendait l'effacement des deux trames lorsqu'une seule était invalide. Le contrat courant de observeRawPair conserve la trame validée mais refuse toujours la paire invalide. Le test vérifie désormais les deux sens et l'absence de trames valides, le statut de paire, l'horodatage et le DTC réellement reçu. Aucun changement de logique du programme ni de DLL. Nouveau workflow SESSION 332 limité à la cible EXE x64 et ses dépendances CMake, aux tests ciblés de réception et à l'archivage du seul EXE. Pas de reconstruction de bases, index, distribution complète, Setup ou publication ; les autres validations ne sont pas déclarées effectuées. Compilation intermédiaire, chantier général non terminé.
+
+
+### 03/12/2026 — relecture indépendante des trames enregistrées
+
+- `mems16na_analysis.h` : la validation de chaque paquet hexadécimal est indépendante ; une trame absente ou corrompue ne rejette plus l'autre. Une ligne explicitement incomplète contenant deux paquets valides ne suffit toujours pas à établir une paire. Les journaux structurés conservent les réceptions aux horodatages effectivement enregistrés, sans fusion de deux acquisitions distinctes.
+- `analysistab_impl_part3.inc` : récupération des champs décodables même si une seule colonne brute existe, si le paquet associé est corrompu ou si les instants diffèrent. Les valeurs existantes et la vérification des horodatages sont conservées pour les réceptions isolées. Aucun nouveau libellé, format ni changement des commandes ECU.
+- `tools/mems16na_analysis_test/test.cpp` : cas de validation croisée, paquet absent, hexadécimal/longueur invalides, horodatage absent, paire cohérente et réceptions d'instants distincts. Contrôle du diff uniquement ; tests et compilation non déclenchés. DLL inchangée. Audit général non terminé.

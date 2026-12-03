@@ -394,23 +394,43 @@ inline SessionEvidence identity(const QString &firmware,const QString &ecuId) {
     observe(s,0xd0,id);if(name.size()==8)observe(s,0xd1,name+id);
     return s;
 }
+inline QByteArray recordedPacket(const QString &hex) {
+    if(hex.size()<2||hex.size()>510||hex.size()%2!=0)return {};
+    const auto packet=exactHex(hex,hex.size()/2);
+    return !packet.isEmpty()&&quint8(packet.at(0))==packet.size()?packet:QByteArray();
+}
+inline SessionEvidence replayPackets(const SessionEvidence &identified,const QByteArray &a,
+                                     const QByteArray &b,std::int64_t receivedAt=0) {
+    SessionEvidence s=identified;
+    s.observeRawPair(reinterpret_cast<const std::uint8_t*>(a.constData()),std::size_t(a.size()),
+                     reinterpret_cast<const std::uint8_t*>(b.constData()),std::size_t(b.size()),receivedAt);
+    return s;
+}
 inline SessionEvidence replay(const SessionEvidence &identified,const QString &sampleValid,
                               const QString &frame80,const QString &frame7d) {
     SessionEvidence s=identified;s.discardPair();
-    // A row flagged incomplete may contain one independently validated
-    // frame. Keep that receipt without promoting it to a valid pair.
     const bool paired=sampleValid==QStringLiteral("1");
     if(!paired&&sampleValid!=QStringLiteral("0"))return s;
-    if(paired&&(frame80.isEmpty()||frame7d.isEmpty()))return s;
-    if(!paired&&(frame80.isEmpty()==frame7d.isEmpty()))return s;
-    const auto decode=[](const QString &hex){
-        return hex.size()>=2&&hex.size()<=510&&hex.size()%2==0?exactHex(hex,hex.size()/2):QByteArray();
-    };
-    const QByteArray a=decode(frame80),b=decode(frame7d);
-    const auto valid=[](const QByteArray &v){return !v.isEmpty()&&quint8(v.at(0))==v.size();};
-    if((!frame80.isEmpty()&&!valid(a))||(!frame7d.isEmpty()&&!valid(b)))return s;
-    s.observeRawPair(reinterpret_cast<const std::uint8_t*>(a.constData()),std::size_t(a.size()),
-                     reinterpret_cast<const std::uint8_t*>(b.constData()),std::size_t(b.size()));
-    return s;
+    const auto a=recordedPacket(frame80),b=recordedPacket(frame7d);
+    // A damaged or absent companion cannot invalidate the independent
+    // receipt. An explicitly incomplete row with two valid packets cannot
+    // establish their association, so never promote it to a valid pair.
+    if(!paired&&!a.isEmpty()&&!b.isEmpty())return s;
+    return replayPackets(s,a,b);
+}
+// Structured logs record the acquisition time for each raw packet. Recover
+// each valid receipt at its own time; never combine different acquisitions.
+inline std::vector<SessionEvidence> replayTimedReceipts(const SessionEvidence &identified,
+        const QString &frame80,std::int64_t at80,const QString &frame7d,std::int64_t at7d) {
+    const auto a=at80>0?recordedPacket(frame80):QByteArray();
+    const auto b=at7d>0?recordedPacket(frame7d):QByteArray();
+    std::vector<SessionEvidence> receipts;
+    if(!a.isEmpty()&&!b.isEmpty()&&at80==at7d){
+        receipts.push_back(replayPackets(identified,a,b,at80));
+    }else{
+        if(!a.isEmpty())receipts.push_back(replayPackets(identified,a,QByteArray(),at80));
+        if(!b.isEmpty())receipts.push_back(replayPackets(identified,QByteArray(),b,at7d));
+    }
+    return receipts;
 }
 } }
