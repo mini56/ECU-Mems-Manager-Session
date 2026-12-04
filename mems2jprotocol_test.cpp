@@ -658,6 +658,31 @@ int main(int argc, char **argv)
     ok&=require(decodeFaults(storedBanks).size()==2&&
                 unassignedFaultBits(storedBanks)==QStringList{QStringLiteral("61/19 [27] = 04")},
                 "2J both stored bank faults and neighbouring unknown bit retained");
+    // Lot 56: named drive groups from their shared hardware trip inputs.
+    for(int group=0;group<3;++group){
+        const quint8 mask=quint8(0x04u<<group);
+        const QString label=QStringLiteral("Étage de commande groupe %1 : déclenchement détecté").arg(QChar(ushort('A'+group)));
+        const QString historical=QStringLiteral("Étage de commande : historique (bit %1)").arg(group+2);
+        QByteArray partial(16,char(0));
+        partial[0]=char(0x61);partial[1]=char(0x19);partial[15]=char(mask);
+        ok&=require(decodeFaults(partial)==QStringList{label}&&
+                    unassignedFaultBits(partial).isEmpty()&&decodeFaults(partial.left(15)).isEmpty(),
+                    "2J named group trip from received byte, without firmware ID");
+        QByteArray full(28,char(0));
+        for(int i=0;i<partial.size();++i)full[i]=partial.at(i);
+        full[19]=char(mask);
+        ok&=require(decodeFaults(full)==QStringList({label,historical})&&
+                    unassignedFaultBits(full).isEmpty(),
+                    "2J group trip and legacy historical label both preserved");
+        full[15]=char(0);
+        ok&=require(decodeFaults(full)==QStringList{historical},
+                    "2J stored group fault remains independent of internal register");
+    }
+    QByteArray groupTrips(16,char(0));
+    groupTrips[0]=char(0x61);groupTrips[1]=char(0x19);groupTrips[15]=char(0x1E);
+    ok&=require(decodeFaults(groupTrips).size()==3&&
+                unassignedFaultBits(groupTrips)==QStringList{QStringLiteral("61/19 [15] = 02")},
+                "2J three named groups, fourth input still unassigned");
     noteFaultReadSuccess(&v,faults,true);
     const auto oldStamp=v.value("_received_at").toMap().value("faults_raw");
     const auto oldBytes=v.value("faults_raw");

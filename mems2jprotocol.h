@@ -250,6 +250,11 @@ inline const QList<FaultBitLabel>& faultBitLabels(){
         // Lot 54: VIS/VVT mismatch and proven drive fault log bits.
         // Port E bit-to-component attribution is not established; no claim of live fault.
         {15,0x01,"VIS/VVT : incohérence détectée"},
+        // Lot 56: Port E bits 3/2/1 are the A/B/C drive group trip inputs.
+        // The register is latched evidence, not proof of an instantaneous trip.
+        {15,0x04,"Étage de commande groupe A : déclenchement détecté"},
+        {15,0x08,"Étage de commande groupe B : déclenchement détecté"},
+        {15,0x10,"Étage de commande groupe C : déclenchement détecté"},
         {19,0x01,"VIS/VVT : historique (incohérence)"},
         {19,0x02,"Étage de commande : historique (bit 1)"},
         {19,0x04,"Étage de commande : historique (bit 2)"},
