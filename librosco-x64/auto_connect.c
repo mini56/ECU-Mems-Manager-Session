@@ -539,39 +539,43 @@ bool mems_manager_auto_get_read_observation(const mems_manager_auto_session *s,
     if(!o)return false;
     *out=*o;return true;
 }
+/* Both paired public reads use the same receiver and observation path.
+ * The historical output has no presence mask: preserve its full-layout
+ * requirement, but never confuse a valid short packet with no response. */
+static bool read_legacy_pair(mems_manager_auto_session *s,mems_raw_frames* frames,
+    mems_legacy_measurements* decoded,bool require_full)
+{
+    mems_internal_trace_scope scope;
+    const ULONGLONG start=GetTickCount64();
+    mems_internal_trace_begin(&scope,&s->legacy,native_trace,s);
+    const bool complete=mems_manager_rosco_read_partial(&s->legacy,
+        s->identity.family==MEMS_MANAGER_AUTO_19,s->identity.local_echo!=0,frames,decoded);
+    mems_internal_trace_end(&scope);
+    const bool full=frames->frame80[0]>=sizeof(mems_data_frame_80)&&
+        frames->frame7d[0]>=sizeof(mems_data_frame_7d);
+    const bool ok=finish_operation(s,complete&&(!require_full||full),false,start);
+    const bool have80=frames->frame80[0]!=0;
+    record_read(s,&s->legacy_read[0],have80,frames->frame80[0]);
+    /* The receiver skips 7D if the first exchange is not coherent. */
+    if(have80)
+        record_read(s,&s->legacy_read[1],frames->frame7d[0]!=0,frames->frame7d[0]);
+    return ok;
+}
 bool mems_manager_auto_read_legacy(mems_manager_auto_session *s,mems_data *data)
 {
-    mems_data tmp;bool ok;ULONGLONG start;mems_internal_trace_scope scope;
+    mems_raw_frames frames={0};
+    mems_legacy_measurements decoded={0};
     if(!begin_operation(s,s&&s->legacy_initialized,data!=NULL,MEMS_MANAGER_AUTO_CAP_LEGACY_READ))return false;
-    start=GetTickCount64();
-    mems_internal_trace_begin(&scope,&s->legacy,native_trace,s);
-    ok=s->identity.family==MEMS_MANAGER_AUTO_19?
-        mems_read_kline19(&s->legacy,&tmp,s->identity.local_echo!=0):
-        mems_read(&s->legacy,&tmp);
-    mems_internal_trace_end(&scope);
-    if(!finish_operation(s,ok,false,start))return false;
-    *data=tmp;return true;
+    if(!read_legacy_pair(s,&frames,&decoded,true))return false;
+    memcpy(data,&decoded.data,sizeof(*data));return true;
 }
 bool mems_manager_auto_read_legacy_partial(mems_manager_auto_session *s,
     mems_raw_frames* raw,mems_legacy_measurements* out)
 {
     mems_raw_frames frames={0};
     mems_legacy_measurements decoded={0};
-    mems_internal_trace_scope scope;
     if(!begin_operation(s,s&&s->legacy_initialized,raw&&out,MEMS_MANAGER_AUTO_CAP_LEGACY_READ))return false;
-    const ULONGLONG start=GetTickCount64();
-    mems_internal_trace_begin(&scope,&s->legacy,native_trace,s);
-    const bool complete=mems_manager_rosco_read_partial(&s->legacy,
-        s->identity.family==MEMS_MANAGER_AUTO_19,s->identity.local_echo!=0,&frames,&decoded);
-    mems_internal_trace_end(&scope);
-    const bool ok=finish_operation(s,complete,false,start);
-    /* This explicitly raw paired operation must also count the individual
-     * replies. The underlying reader attempts 7D only after a coherent 80.
-     * Do not turn a skipped 7D into a negative observation. */
-    const bool have80=frames.frame80[0]!=0;
-    record_read(s,&s->legacy_read[0],have80,frames.frame80[0]);
-    if(have80)
-        record_read(s,&s->legacy_read[1],frames.frame7d[0]!=0,frames.frame7d[0]);
+    const bool ok=read_legacy_pair(s,&frames,&decoded,false);
     /* Preserve the returned evidence even if the pair is incomplete or
      * the generic operation was cancelled after the exchange. */
     memcpy(raw,&frames,sizeof(*raw));memcpy(out,&decoded,sizeof(*out));
