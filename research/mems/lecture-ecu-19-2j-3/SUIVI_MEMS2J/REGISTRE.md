@@ -51,3 +51,7 @@
 6. L'inventaire d'intégration des lots 1–86 reste archivé mais suspendu. Aucune intégration, aucune modification de production, de DLL, d'affichage, de tests, aucun run ni commande ECU dans cette campagne. Reprendre uniquement sur autorisation explicite de l'utilisateur.
 
 Le compteur de 81 correspondances offset/masque est historique, pas un nombre de pannes physiques distinctes. Les 45 positions analogiques non attribuées ne sont pas 45 pannes certifiées. Les nouvelles recherches doivent élargir la couverture effective des pannes, et non accumuler des adresses ou des descriptions de fonctionnement. Les anciens résultats restent conservés sans validation matérielle supplémentaire.
+
+## Lot 87 — calibration Mini MPI réellement fournie
+
+[Preuves MM2](LOT_87_PANNES_CAPTEURS_CALIBRATIONS_MM2.md) : trois fichiers, deux images distinctes; correspondance exacte des préfixes avec BIN archivés; 32 paires de seuils et 32 valeurs de secours identiques; 11 plages restrictives, 21 plages 0–1023, dont les 15 indices inconnus. Les sélections de ces deux calibrations ne sélectionnent pas les indices 17–31 dans les chemins examinés. Ne pas refaire ces extractions. Reprendre uniquement sur une autre calibration ou preuve de panne précise. 14 paramètres de diagnostic fonctionnel extraits, pas de nouveau DTC. **Périmètre actif exclusivement MEMS 2J; pas de recherche MEMS 3 ni intégration.**

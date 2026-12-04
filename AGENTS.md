@@ -108,3 +108,6 @@ Cet ordre remplace l'orientation de recherche précédente et la file d'intégra
 - Tenir un inventaire de couverture par génération, composant et type de panne; comparer aux DTC déjà programmés et aux résultats précédents avant chaque recherche; enregistrer les résultats prouvés, les doublons, les lacunes et les points non démontrés. Ne pas compter les adresses, instructions, états de stratégie ou rapports comme nouvelles pannes. Ne pas transformer un candidat en panne confirmée.
 - Aucun changement des sources de production, DLL, affichage, tests, commandes ECU, compilation, run, Setup ou publication pour cette campagne de recherche. Les résultats restent documentaires jusqu'à nouvel ordre d'intégration. Conserver les protections techniques et les autres consignes permanentes.
 
+## Périmètre de la campagne active — précision utilisateur du 04/12/2026
+
+La campagne de recherche des pannes en cours porte exclusivement sur le **MEMS 2J**. Ne pas basculer vers le MEMS 3 ou une autre génération sans nouvel ordre. Cette précision ne réduit pas la compatibilité générale de Manager. Les recherches restent documentaires, sans intégration.
