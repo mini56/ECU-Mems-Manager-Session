@@ -48,3 +48,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - [Lot 68](LOT_68_STRUCTURE_REPONSE_NEGATIVE.md) — structure KMJ7V001, 27 sites vers réponse négative commune, contrôle de la nouvelle zone.
 
 - [Lot 69](LOT_69_INITIALISATION_RAM.md) — mise à zéro du tampon et de la pile sur neuf ASM; comparaison avec l'effacement DTC applicatif.
+
+- [Lot 70](LOT_70_EFFACEMENT_DTC_31_CB.md) — neuf gestionnaires 31 CB, cinq masques et 45 correspondances avec les registres historiques de 61/19.
