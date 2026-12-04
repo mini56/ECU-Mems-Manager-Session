@@ -60,7 +60,10 @@ typedef enum mems_codec_field {
     MEMS_FIELD_LAMBDA2_ACQUIRED_V=57, MEMS_FIELD_OUTPUT_REQUEST_VIS2=58,
     MEMS_FIELD_OUTPUT_REQUEST_ENGINE_BAY_FAN=59, MEMS_FIELD_OUTPUT_REQUEST_CRUISE_DISABLE=60,
     MEMS_FIELD_COIL_3_US=61, MEMS_FIELD_INJECTION_INTERVAL_DEG=62,
-    MEMS_FIELD_INJECTION_DEADTIME_MS=63
+    MEMS_FIELD_INJECTION_DEADTIME_MS=63,
+    MEMS_FIELD_LAMBDA_FEEDBACK_BIT1=64,
+    MEMS_FIELD_VVC_REQUESTED_PERIOD_DEG=65, MEMS_FIELD_VVC_MEASURED_PERIOD_DEG=66,
+    MEMS_FIELD_VVC_START_ANGLE_DEG=67, MEMS_FIELD_VVC_END_ANGLE_DEG=68
 } mems_codec_field;
 typedef struct mems_codec_metric {
     uint16_t field;
@@ -99,6 +102,9 @@ MEMS_CODEC_API mems_codec_response mems2j_response_status(
  * 15 projects the complete request word when present and the three
  * high-byte request flags even when only that byte has been received.
  * All eleven individual flags are available in the full decoder.
+ * 13 also projects the independent feedback bit without assigning a bank;
+ * 25 preserves CAM_RAW and projects the four signed VVC angles only
+ * for the established ten-byte layout.
  * 0B keeps raw charge words first, followed by physical durations only
  * for nonnegative words (2 us per count). 0C keeps raw slots first, then
  * the firing interval and, on the 22-byte layout, deadtime. Six raw

@@ -218,7 +218,8 @@ static bool mems2j_decode_measurement_impl(uint8_t id, const uint8_t* p, size_t 
     case 0x12:
         return n >= 4 && add_metric(output, MEMS_FIELD_IDLE_STEPS, read_signed_be16(p+2)/2.0);
     case 0x13:
-        return n >= 3 && add_metric(output, MEMS_FIELD_CLOSED_LOOP, (p[2]&1u) ? 1:0);
+        return n >= 3 && add_metric(output, MEMS_FIELD_CLOSED_LOOP, (p[2]&1u) ? 1:0) &&
+            add_metric(output,MEMS_FIELD_LAMBDA_FEEDBACK_BIT1,(p[2]&2u)?1:0);
     case 0x14:return n>=3u&&add_metric(output,MEMS_FIELD_ENGINE_STATUS_RAW,p[2]);
     case 0x15:
         /* Each high-byte request is independently present at n=3.
@@ -242,7 +243,11 @@ static bool mems2j_decode_measurement_impl(uint8_t id, const uint8_t* p, size_t 
         return add_metric(output,MEMS_FIELD_RPM_ERROR_SIGNED,signed_value);
     }
     case 0x25:
-        return n >= 4 && add_metric(output, MEMS_FIELD_CAM_RAW, read_be16(p+2));
+        return n >= 4 && add_metric(output, MEMS_FIELD_CAM_RAW, read_be16(p+2)) &&
+            (n!=10u||(add_metric(output,MEMS_FIELD_VVC_REQUESTED_PERIOD_DEG,read_signed_be16(p+2)*0.1)&&
+                add_metric(output,MEMS_FIELD_VVC_MEASURED_PERIOD_DEG,read_signed_be16(p+4)*0.1)&&
+                add_metric(output,MEMS_FIELD_VVC_START_ANGLE_DEG,read_signed_be16(p+6)*0.1)&&
+                add_metric(output,MEMS_FIELD_VVC_END_ANGLE_DEG,read_signed_be16(p+8)*0.1)));
     case 0x3A:
         return n>=4u&&add_metric(output,MEMS_FIELD_IGNITION_CORRECTION_DEG,read_signed_be16(p+2)/10.0)&&
             (n<6u||add_metric(output,MEMS_FIELD_IDLE_TARGET_CORRECTION_RPM,read_signed_be16(p+4)))&&

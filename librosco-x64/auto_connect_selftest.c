@@ -321,6 +321,14 @@ int main(void){
     CHECK(g.n==8&&g.logs[0]==101&&g.logs[1]==119&&g.logs[2]==120&&g.logs[3]==130&&g.logs[4]==201&&g.logs[5]==219&&g.logs[6]==220&&g.logs[7]==230);
     CHECK(mems_manager_get_session_identity(s,&id)&&!id.has_d0_id&&id.family==30);
     {
+        mems_2j_full_measurements full;
+        uint64_t seq=fake_exchange_sequence;
+        CHECK(mems_manager_auto_read_measurement_full(s,0x21,&full)&&fake_exchange_sequence==seq+1);
+        CHECK(full.length==4&&full.count==1&&full.metrics[0].raw==258u&&
+              full.metrics[0].value==258&&!strcmp(full.metrics[0].key,"rpm_deviation_raw"));
+        CHECK(mems_manager_auto_read_measurement_full(s,9,&full)&&full.length==4&&full.count==0);
+    }
+    {
         uint8_t raw[96];size_t n=0;
         partial_faults=true;
         CHECK(mems_manager_auto_read_faults(s,raw,sizeof(raw),&n));
@@ -445,6 +453,23 @@ int main(void){
             tm.response_ms=0;CHECK(mems_manager_set_session_timeouts(s,&tm));
         }
         CHECK(mems_manager_auto_read_measurement(s,9,raw,sizeof(raw),&n,&metrics)&&n==4&&raw[1]==9&&metrics.id==9);
+        {
+            mems_2j_full_measurements full,old;
+            uint64_t seq=fake_exchange_sequence;
+            CHECK(mems_manager_auto_read_measurement_full(s,9,&full)&&fake_exchange_sequence==seq+1);
+            CHECK(full.length==4&&full.id==9&&full.count==1&&full.metrics[0].raw==258u&&full.metrics[0].value==258);
+            CHECK(mems_manager_auto_read_measurement_full(s,0xFE,&full)&&full.length==4&&full.count==0&&full.raw[1]==0xFE);
+            memset(&old,0x5A,sizeof(old));memcpy(&full,&old,sizeof(full));
+            seq=fake_exchange_sequence;CHECK(!mems_manager_auto_read_measurement_full(s,9,NULL)&&fake_exchange_sequence==seq);
+            bad_measurement=true;
+            CHECK(!mems_manager_auto_read_measurement_full(s,9,&full)&&!memcmp(&full,&old,sizeof(full)));
+            bad_measurement=false;
+            cancel_in_read=true;
+            CHECK(!mems_manager_auto_read_measurement_full(s,9,&full)&&!memcmp(&full,&old,sizeof(full)));
+            cancel_in_read=false;
+            mems_manager_raw_reply received;
+            CHECK(mems_manager_auto_get_last_raw_reply(s,&received)&&received.length==4&&received.id==9&&received.operation_status==MEMS_MANAGER_TRANSPORT_CANCELLED);
+        }
         CHECK(mems_manager_auto_read_faults(s,raw,sizeof(raw),&n)&&raw[1]==0x19);
         {
             uint8_t short_buffer[4]={0xAA,0xAA,0xAA,0xAA};

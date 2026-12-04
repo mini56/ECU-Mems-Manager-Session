@@ -109,6 +109,15 @@ ROSCO_API bool mems_manager_auto_read_legacy_frame(mems_manager_auto_session *s,
     uint8_t* raw,size_t capacity,size_t* length);
 ROSCO_API bool mems_manager_auto_read_measurement(mems_manager_auto_session *s,uint8_t id,
     uint8_t *raw,size_t capacity,size_t *length,mems_codec_measurements *metrics);
+/* One existing framed read, automatically projected with the detected
+ * family-specific full decoder. The common evidence container includes
+ * the complete reply, even for an unknown ID or no complete field.
+ * No firmware profile, second request, or caller raw-buffer size needed.
+ * Legacy engine families remain on their separate legacy read API.
+ * False leaves output unchanged; received evidence remains available
+ * through the existing raw-reply and transport-status getters. */
+ROSCO_API bool mems_manager_auto_read_measurement_full(mems_manager_auto_session *s,uint8_t id,
+    mems_2j_full_measurements *out);
 ROSCO_API bool mems_manager_auto_read_faults(mems_manager_auto_session *s,
     uint8_t *raw,size_t capacity,size_t *length);
 ROSCO_API bool mems_manager_auto_keepalive(mems_manager_auto_session *s);

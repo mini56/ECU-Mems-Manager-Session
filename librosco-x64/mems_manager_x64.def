@@ -265,3 +265,4 @@ EXPORTS
     mems_manager_mems2j_read_cycle_coverage @261
     mems_manager_mems3_read_cycle_coverage @262
     mems3_decode_measurement_full @263
+    mems_manager_auto_read_measurement_full @264

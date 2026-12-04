@@ -184,7 +184,7 @@ target_link_libraries(dll_serial_adapters_selftest PRIVATE setupapi cfgmgr32 adv
 add_test(NAME dll_serial_adapters_selftest COMMAND dll_serial_adapters_selftest)
 
 # Engine auto-dispatch regression; all protocol and enumeration calls mocked.
-add_executable(dll_auto_connect_selftest auto_connect_selftest.c legacy_trace.c)
+add_executable(dll_auto_connect_selftest auto_connect_selftest.c legacy_trace.c protocol_catalogue.c)
 add_test(NAME dll_auto_connect_selftest COMMAND dll_auto_connect_selftest)
 
 # Offline serial simulation of the native D1/D2/F0 read transactions.

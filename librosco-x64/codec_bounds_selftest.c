@@ -103,6 +103,11 @@ int main(void)
                     for(size_t len=3;len<=4;++len){
                         CHECK(mems2j_decode_measurement_full(t[1],t,len,&full)&&full.count==counts[k]);
                         CHECK(full.length==len&&!memcmp(full.raw,t,len));
+                        if(k==2u){
+                            CHECK(mems2j_decode_measurement(0x13,t,len,&v)&&v.count==2u);
+                            CHECK(v.metrics[0].field==MEMS_FIELD_CLOSED_LOOP&&v.metrics[0].value==(double)((t[2]&1u)!=0u));
+                            CHECK(v.metrics[1].field==MEMS_FIELD_LAMBDA_FEEDBACK_BIT1&&v.metrics[1].value==(double)((t[2]&2u)!=0u));
+                        }
                         for(unsigned j=0;j<counts[k];++j){
                             const mems_2j_full_metric* m=&full.metrics[j];
                             const unsigned mask=masks[k][j];
@@ -125,6 +130,14 @@ int main(void)
             for(size_t len=2;len<=sizeof(vvc);++len){
                 CHECK(mems2j_decode_measurement_full(0x25,vvc,len,&full));
                 CHECK(full.count==(len==10u?5u:len>=4u?1u:0u));
+                CHECK(mems2j_decode_measurement(0x25,vvc,len,&v)==(len>=4u));
+                if(len>=4u){
+                    CHECK(v.count==full.count&&v.metrics[0].field==MEMS_FIELD_CAM_RAW);
+                    for(unsigned j=1;j<v.count;++j){
+                        CHECK(v.metrics[j].field==MEMS_FIELD_VVC_REQUESTED_PERIOD_DEG+j-1u);
+                        CHECK(v.metrics[j].value==full.metrics[j].value);
+                    }
+                }
                 CHECK(full.length==len&&!memcmp(full.raw,vvc,len));
                 if(len>=4u)CHECK(!strcmp(full.metrics[0].key,"cam_raw")&&full.metrics[0].raw==100u);
                 if(len==10u)for(unsigned j=0;j<4u;++j){

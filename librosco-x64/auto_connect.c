@@ -636,12 +636,14 @@ bool mems_manager_auto_read_legacy_frame(mems_manager_auto_session *s,uint8_t co
     if(!published)return false;
     memcpy(raw,tmp,n);*length=n;return true;
 }
-bool mems_manager_auto_read_measurement(mems_manager_auto_session *s,uint8_t id,
-    uint8_t *raw,size_t capacity,size_t *length,mems_codec_measurements *metrics)
+static bool auto_read_measurement_impl(mems_manager_auto_session *s,uint8_t id,
+    uint8_t *raw,size_t capacity,size_t *length,mems_codec_measurements *metrics,
+    mems_2j_full_measurements *full)
 {
     uint8_t tmp[MEMS_CODEC_MAX_PAYLOAD]={0};size_t n=0;mems_codec_measurements m={0};
+    mems_2j_full_measurements projected;
     bool ok;ULONGLONG start;
-    if(!begin_operation(s,s&&(s->j2||s->m3),raw&&length&&capacity>=2u,MEMS_MANAGER_AUTO_CAP_FRAMED_READ))return false;
+    if(!begin_operation(s,s&&(s->j2||s->m3),full||(raw&&length&&capacity>=2u),MEMS_MANAGER_AUTO_CAP_FRAMED_READ))return false;
     start=GetTickCount64();
     ok=s->j2?mems_manager_mems2j_read_measurement(s->j2,id,tmp,sizeof(tmp),&n,metrics?&m:NULL):
         mems_manager_mems3_read_measurement(s->m3,id,tmp,sizeof(tmp),&n,metrics?&m:NULL);
@@ -652,17 +654,32 @@ bool mems_manager_auto_read_measurement(mems_manager_auto_session *s,uint8_t id,
     }
     /* Receive into a full-size private buffer. The caller only needs room
      * for the actual reply, not the theoretical maximum. */
-    const bool short_output=ok&&!invalid_payload&&n>capacity;
-    bool published=finish_operation(s,ok&&!invalid_payload&&!short_output,true,start);
+    const bool short_output=ok&&!invalid_payload&&!full&&n>capacity;
+    const bool projection_failed=full&&ok&&!invalid_payload&&
+        !(s->j2?mems2j_decode_measurement_full(id,tmp,n,&projected):
+            mems3_decode_measurement_full(id,tmp,n,&projected));
+    bool published=finish_operation(s,ok&&!invalid_payload&&!short_output&&!projection_failed,true,start);
     if(!published&&s->last.status!=MEMS_MANAGER_TRANSPORT_CANCELLED){
-        if(invalid_payload)s->last.status=MEMS_MANAGER_TRANSPORT_NATIVE_FAILURE;
+        if(invalid_payload||projection_failed)s->last.status=MEMS_MANAGER_TRANSPORT_NATIVE_FAILURE;
         else if(short_output)s->last.status=MEMS_MANAGER_TRANSPORT_INVALID;
     }
     const bool evidence=(ok&&!invalid_payload)||(!ok&&recover_positive_read(s,0x21u,id,tmp,&n));
     record_read(s,&s->framed_read[id],evidence,n);
     retain_raw_reply(s,0x21u,id,evidence,tmp,n);
     if(!published)return false;
-    memcpy(raw,tmp,n);*length=n;if(metrics)*metrics=m;return true;
+    if(full)*full=projected;
+    else {memcpy(raw,tmp,n);*length=n;if(metrics)*metrics=m;}
+    return true;
+}
+bool mems_manager_auto_read_measurement(mems_manager_auto_session *s,uint8_t id,
+    uint8_t *raw,size_t capacity,size_t *length,mems_codec_measurements *metrics)
+{
+    return auto_read_measurement_impl(s,id,raw,capacity,length,metrics,NULL);
+}
+bool mems_manager_auto_read_measurement_full(mems_manager_auto_session *s,uint8_t id,
+    mems_2j_full_measurements *out)
+{
+    return auto_read_measurement_impl(s,id,NULL,0,NULL,NULL,out);
 }
 bool mems_manager_auto_read_faults(mems_manager_auto_session *s,uint8_t *raw,size_t capacity,size_t *length)
 {
