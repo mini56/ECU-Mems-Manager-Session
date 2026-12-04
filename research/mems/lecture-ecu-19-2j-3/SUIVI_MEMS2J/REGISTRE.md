@@ -17,13 +17,13 @@
 | Défaut propre de sonde lambda | Deux registres identifiés; trois chemins de déclenchement; sélection de banc et fenêtre 23/63 de quatre octets établies statiquement | [62](LOT_62_RECHERCHE.md), [63](LOT_63_LAMBDA.md), [64](LOT_64_LAMBDA_DECLENCHEMENT.md) | Préparer décodage par masque et tests de fraîcheur/effacement, puis raccordement autorisé; ne pas refaire le balayage direct |
 | Erreurs série internes | 4 indicateurs SCI qualifiés par neuf ASM; aucun export direct par table 21; fenêtre de cinq octets pour trois indicateurs | [65](LOT_65_ERREURS_SCI.md) | Qualifier conservation/effacement et lecture 23/63; pas de nouveau balayage direct 21 |
 | Statut diagnostic 61/18 | 0 initial, 1 session par défaut, 2 partiel, 3 total; états de session, pas DTC | [65](LOT_65_ERREURS_SCI.md) | Préparer interprétation sans changer les anciens libellés ni créer de filtre |
-| Autres erreurs internes | Tampon, structure de message, données de remplacement, pile de défaut identifiés dans XF3 | [65](LOT_65_ERREURS_SCI.md) | Qualifier écritures et signification des valeurs, puis export |
+| Autres erreurs internes | Tampon émission et deux avertissements sauvegarde : écritures sur 9 ASM; structure 8/9; deux mots de pile sur 9 | [66](LOT_66_ERREURS_INTERNES.md) | Vérifier export, effacement tampon, attribution KMJ7V001 et format pile; ne pas répéter BSET direct |
 | Traductions, essais compilés, contrôle visuel/matériel | Non validés pour l'ensemble des lots récents | 53–61 | Regrouper et exécuter uniquement après autorisation |
 
 ## Ordre de reprise
 
 1. Exploiter les fenêtres et masques du lot 64 : préparer le décodage binaire et le traitement de l'effacement/retard de réponse avant intégration. Conditions de déclenchement et sélection de banc déjà documentées; pas de nouveau balayage direct 21.
-2. Poursuivre les quatre pistes du lot 65 (tampon, structure, données de remplacement, pile de défaut); examiner leurs écritures et leur export. Les quatre indicateurs SCI et le statut 61/18 sont déjà qualifiés statiquement.
+2. Poursuivre les pistes du lot 66 : vérifier export, effacement tampon, attribution structure KMJ7V001 et format des mots de pile. Les quatre indicateurs SCI et le statut 61/18 sont déjà qualifiés statiquement.
 3. Revenir aux voies et sorties non attribuées seulement avec un élément nouveau (calibration, schéma ou chaîne d'écriture indirecte).
 4. Vérifier les consommateurs existants de chaque information nouvelle, sans supprimer les données inconnues ni introduire de filtre d'identité.
 

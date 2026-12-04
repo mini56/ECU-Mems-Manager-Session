@@ -40,3 +40,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - [Lot 64](LOT_64_LAMBDA_DECLENCHEMENT.md) — déclenchements lambda, index de banc et fenêtre mémoire de quatre octets.
 
 - [Lot 65](LOT_65_ERREURS_SCI.md) — quatre erreurs SCI, absence d'export direct, interprétation 61/18 et pistes internes supplémentaires.
+
+- [Lot 66](LOT_66_ERREURS_INTERNES.md) — tampon d'émission, deux avertissements de sauvegarde, structure et pile d'exception.
