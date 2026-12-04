@@ -1,5 +1,7 @@
 # Inventaire des recherches 01 à 86 — intégration dans Manager
 
+**ORDRE DU 04/12/2026 APRÈS LE LOT 86 : RECHERCHE DES PANNES EXCLUSIVEMENT. ARRÊT DES RECHERCHES SUR LE FONCTIONNEMENT INTERNE DU CALCULATEUR ET SUSPENSION DE L'INTÉGRATION DES RÉSULTATS ACTUELS JUSQU'À NOUVEL ORDRE EXPLICITE.** Priorité aux sondes et capteurs, puis aux autres organes et pannes moteur de toutes les générations compatibles. Voir AGENTS.md et [nouvel ordre de reprise](REGISTRE.md#ordre-de-reprise). Les anciennes orientations et propositions d'intégration sont historiques.
+
 Date : 04/12/2026. Base applicative contrôlée : `d157dc7016c08950acd8837401d76a50fd59713d`. Branche de travail : `fix-documentary-additive-session-161-20261118`. AGENTS.md et registre de suivi consultés. Cet inventaire couvre les 86 rapports numérotés de la campagne lecture ECU 1.9/2J/3 et ses extensions. Les lots 1–9 sont conservés sur la branche historique research-mems2j-rovermems-protocol-20261117; les lots 10–86 sont sur la branche de travail. Rapport 15 au format JSON. Les autres campagnes non numérotées ainsi (DLL, MEMS16 NA, autres audits et versions) ne sont pas incluses dans ce décompte. Les synthèses et rapports ont été récupérés; le rapprochement des sources est ciblé, pas un audit exhaustif des 86 rapports ligne à ligne contre tous les consommateurs de toutes les générations. Ne pas prendre un statut documentaire comme une certification de fonctionnement.
 
 ## 1. Constats vérifiés dans la base actuelle

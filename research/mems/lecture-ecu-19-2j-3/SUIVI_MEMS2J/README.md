@@ -1,5 +1,7 @@
 # Dossier permanent de suivi — MEMS 2J
 
+**ORDRE DU 04/12/2026 APRÈS LE LOT 86 : RECHERCHE DES PANNES EXCLUSIVEMENT. ARRÊT DES RECHERCHES SUR LE FONCTIONNEMENT INTERNE DU CALCULATEUR ET SUSPENSION DE L'INTÉGRATION DES RÉSULTATS ACTUELS JUSQU'À NOUVEL ORDRE EXPLICITE.** Priorité aux sondes et capteurs, puis aux autres organes et pannes moteur de toutes les générations compatibles. Voir AGENTS.md et [nouvel ordre de reprise](REGISTRE.md#ordre-de-reprise). Les anciennes orientations et propositions d'intégration sont historiques.
+
 04/12/2026 — Base 7742e75c5e59087fb7035b969be2c94f463c5ac0. AGENTS.md relu sur cette base (blob b490482368c83b03b42a86c0cde9a296dbdb8b66).
 
 Objectif : enrichir le logiciel en priorité avec les DTC et toutes les erreurs effectivement lisibles. Ne plus recommencer une recherche déjà documentée sans nouvelle hypothèse, nouvelle source ou lacune précise.

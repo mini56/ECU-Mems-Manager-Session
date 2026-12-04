@@ -86,3 +86,7 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 04/12/2026 : priorité aux erreurs récupérables par diagnostic, au décodage et à l'exploitation effective. Voir [registre actualisé](REGISTRE.md#ordre-de-reprise) et AGENTS.md. Aucun nouveau DTC ni résultat de firmware ne découle de ce changement de méthode.
 
 - [Lot 86](LOT_86_EXPLOITATION_LAMBDA.md) — état fitted sur fenêtre lambda, lacune de projection 61/13 banc 2, requêtes et vecteurs synthétiques.
+
+## Ordre de recherche après le lot 86 — 04/12/2026
+
+**ORDRE DU 04/12/2026 APRÈS LE LOT 86 : RECHERCHE DES PANNES EXCLUSIVEMENT. ARRÊT DES RECHERCHES SUR LE FONCTIONNEMENT INTERNE DU CALCULATEUR ET SUSPENSION DE L'INTÉGRATION DES RÉSULTATS ACTUELS JUSQU'À NOUVEL ORDRE EXPLICITE.** Priorité aux sondes et capteurs, puis aux autres organes et pannes moteur de toutes les générations compatibles. Voir AGENTS.md et [nouvel ordre de reprise](REGISTRE.md#ordre-de-reprise). Les anciennes orientations et propositions d'intégration sont historiques.

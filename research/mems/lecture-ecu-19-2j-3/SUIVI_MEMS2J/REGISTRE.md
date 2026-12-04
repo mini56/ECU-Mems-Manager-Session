@@ -39,23 +39,15 @@
 
 ## Ordre de reprise
 
-**Priorité modifiée par l'utilisateur le 04/12/2026 après le lot 85 : enrichissement concret du diagnostic, en priorité sondes et moteur.** Les pistes internes restent conservées dans le tableau historique; leurs anciennes conditions de reprise ne priment plus sur cet ordre.
+**ORDRE DU 04/12/2026 APRÈS LE LOT 86 : RECHERCHE DES PANNES EXCLUSIVEMENT. ARRÊT DES RECHERCHES SUR LE FONCTIONNEMENT INTERNE DU CALCULATEUR ET SUSPENSION DE L'INTÉGRATION DES RÉSULTATS ACTUELS JUSQU'À NOUVEL ORDRE EXPLICITE.** Priorité aux sondes et capteurs, puis aux autres organes et pannes moteur de toutes les générations compatibles. Voir AGENTS.md et [nouvel ordre de reprise](REGISTRE.md#ordre-de-reprise). Les anciennes orientations et propositions d'intégration sont historiques.
 
-1. Comparer les lectures diagnostiques disponibles (21/61 dont 61/19, et autres services de lecture établis) au décodeur et aux consommateurs actuels. Rechercher les défauts lisibles manquants, erreurs de décodage ou informations perdues, avec preuve de commande, structure, offset, masque et sens. Ne pas refaire un balayage déjà documenté.
-2. Exploiter en premier les acquis utiles non raccordés : défaut propre des sondes lambda (lots 62–64 : fenêtre 23/63 et sélection de banc, audit lot 74), puis autres défauts de sondes et de moteur ayant une lecture démontrée. Vérifier corrélation des réponses, fraîcheur, distinction défaut présent/historique et effacement, avant raccordement autorisé.
-3. Examiner les indicateurs déjà documentés des lots 76–85 uniquement pour établir une voie diagnostique sûre et utile non encore prouvée. Prioriser les défauts réels; ne pas transformer une inhibition, une coupure normale ou un abandon de régulation en panne. Si aucune voie sûre n'est démontrée, différer la piste et noter le blocage.
-4. Identifier les nouvelles erreurs moteur réellement exportées, notamment richesse, combustion, allumage et ralenti, sans attribuer arbitrairement un groupe électrique à un composant. Comparer aux 81 correspondances déjà programmées; ne pas les recompter.
-5. Pour chaque résultat, documenter la commande, le format de réponse, le décodage, le fichier/fonction consommateur existant, l'action d'intégration autorisée ou la raison précise du blocage et les contrôles nécessaires. Ne pas faire d'analyse interne supplémentaire sans lacune diagnostique concrète. Les exceptions CPU et communications internes restent secondaires.
-6. Appliquer le même principe aux autres générations compatibles, sans utiliser les références étudiées comme liste d'autorisation; ne pas abandonner les protections d'intégrité, de compatibilité et de validité des adresses.
+### Campagne de recherche des pannes
 
-### Indicateurs de progression obligatoires
+1. Établir la couverture des défauts des sondes/capteurs par génération MEMS 1.3, 1.6, 1.9, 2J, 3 et variantes compatibles : température liquide/air/huile/carburant/extérieure, MAP/pression atmosphérique, papillon, lambda, vilebrequin, arbre à cames, cliquetis, vitesse et autres capteurs selon équipement démontré. Ne pas présumer que chacun existe sur chaque variante.
+2. Pour chaque composant, rechercher les types de panne distincts : ouvert, courts-circuits, tensions haute/basse, hors plage, signal absent/intermittent/incohérent, défaut de réponse. Recenser ce qui est déjà programmé, ce qui est nouveau avec preuve, et ce qui reste à établir; ne pas compter les états présent et historique comme deux pannes physiques.
+3. Étendre aux pannes moteur : injecteurs, bobines, ratés de combustion, richesse, synchronisation, démarrage, ralenti, actionneurs, relais, électrovannes et circuits associés. Rechercher des défaillances, pas les stratégies normales ou les mécanismes internes.
+4. Utiliser les tables DTC, sources techniques, décodeurs, captures et preuves de firmware directement pertinentes. Établir code/masque, sens et lecture lorsque possible. Toute analyse interne doit être strictement limitée à la preuve d'une panne précise; ne pas reprendre les pistes de fonctionnement des anciens lots pour elles-mêmes.
+5. Pour chaque lot, conserver un relevé de couverture par génération, composant, type de panne, provenance, voie de lecture, état de preuve et doublons. Séparer DTC ECU, anomalies de mesures à critères démontrés, pistes non confirmées et informations normales. Pas d'objectif chiffré arbitraire, pas de nombre gonflé.
+6. L'inventaire d'intégration des lots 1–86 reste archivé mais suspendu. Aucune intégration, aucune modification de production, de DLL, d'affichage, de tests, aucun run ni commande ECU dans cette campagne. Reprendre uniquement sur autorisation explicite de l'utilisateur.
 
-Pour chaque lot, distinguer :
-- Nouvelles informations diagnostiques distinctes dont une voie de lecture est démontrée statiquement ou par capture (préciser le niveau de preuve).
-- Informations déjà lisibles mais non décodées ou mal exploitées.
-- Informations effectivement intégrées dans les sources, avec preuves et sans doublon.
-- Contrôles de code, tests compilés et validations matérielles réellement effectués, séparément.
-- Pistes bloquées et raison de leur non-exploitation.
-
-Une adresse RAM, une instruction ou un rapport ne constitue pas à lui seul une information diagnostique exploitable. Le compteur historique 81 est un nombre de couples offset/masque programmés, pas de pannes physiques distinctes ni une certification complète. Les tests ajoutés après la compilation 344 ne sont pas déclarés exécutés ici. La réorientation n'autorise pas de modification de l'affichage ou de la DLL ni de lancement de run.
-
+Le compteur de 81 correspondances offset/masque est historique, pas un nombre de pannes physiques distinctes. Les 45 positions analogiques non attribuées ne sont pas 45 pannes certifiées. Les nouvelles recherches doivent élargir la couverture effective des pannes, et non accumuler des adresses ou des descriptions de fonctionnement. Les anciens résultats restent conservés sans validation matérielle supplémentaire.
