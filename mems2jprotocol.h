@@ -130,6 +130,25 @@ inline QList<Ram2JRead> documentedRam2JReads(const QString &identity)
         }
         plan.append(lambda);
     }
+    // Lots 76/77: one bounded, read-only window covering both air flags
+    // and the three MAP flags. Eleven bytes distinguish it from all
+    // existing response lengths. Neighbouring bytes are retained raw.
+    struct BackupFlags {quint16 air,range,variation,active;quint8 intakeMask,ambientMask,rangeMask,variationMask,activeMask;};
+    BackupFlags b{};
+    if(name==QStringLiteral("ADJMP002"))b={0x056c,0x056e,0x0571,0x0575,0x02,0x08,0x01,0x01,0x02};
+    else if(name==QStringLiteral("ADJMP003"))b={0x0576,0x0578,0x057b,0x057f,0x02,0x08,0x01,0x01,0x02};
+    else if(name==QStringLiteral("KMJ7P003"))b={0x0641,0x0642,0x0645,0x064a,0x02,0x08,0x80,0x80,0x02};
+    else if(name==QStringLiteral("KMJ7V001"))b={0x0649,0x064a,0x064d,0x0652,0x02,0x08,0x80,0x80,0x02};
+    else if(name==QStringLiteral("KSJBI009"))b={0x05d0,0x05d2,0x05d5,0x05d9,0x04,0x10,0x01,0x02,0x04};
+    else if(name==QStringLiteral("KSJBP005")||name==QStringLiteral("KSJBP007"))b={0x057c,0x057e,0x0581,0x0585,0x04,0x10,0x01,0x02,0x04};
+    else if(name==QStringLiteral("KSJ3P008"))b={0x0590,0x0592,0x0595,0x0599,0x04,0x10,0x01,0x02,0x04};
+    else if(name==QStringLiteral("KSJ3P010"))b={0x058e,0x0590,0x0593,0x0597,0x04,0x10,0x01,0x02,0x04};
+    if(b.air)plan.append(Ram2JRead{b.air,11,{
+        {QStringLiteral("intake_air_backup_active"),b.air,1,1.0,b.intakeMask},
+        {QStringLiteral("ambient_air_failure_flag"),b.air,1,1.0,b.ambientMask},
+        {QStringLiteral("map_range_backup_logged"),b.range,1,1.0,b.rangeMask},
+        {QStringLiteral("map_variation_backup_logged"),b.variation,1,1.0,b.variationMask},
+        {QStringLiteral("map_backup_active"),b.active,1,1.0,b.activeMask}}});
     return plan;
 }
 // A short 23 response contains 63 followed by bytes, NOT the address.
@@ -549,14 +568,14 @@ class Ram2JTracker {
 public:
     bool waiting() const{return m_waiting;}
     int nextPosition() const{return m_next;}
-    void reset(){m_waiting=false;m_lambdaInvalidated=false;m_next=0;m_identity.clear();m_requestedIdentity.clear();m_read=Ram2JRead{};}
+    void reset(){m_waiting=false;m_faultWindowInvalidated=false;m_next=0;m_identity.clear();m_requestedIdentity.clear();m_read=Ram2JRead{};}
     void faultClearAcknowledged(QVariantMap *values){
         auto available=values->value(QStringLiteral("_measurement_available")).toMap();
         for(auto it=available.begin();it!=available.end();++it)
-            if(it.key().startsWith(QStringLiteral("lambda_fault"))||it.key().startsWith(QStringLiteral("lambda_fitted")))it.value()=false;
+            if(MemsStructuredSample::complementaryDiagnostic2JField(it.key()))it.value()=false;
         values->insert(QStringLiteral("_measurement_available"),available);
         if(m_waiting)for(const auto &field:m_read.fields)
-            if(field.key.startsWith(QStringLiteral("lambda_fault")))m_lambdaInvalidated=true;
+            if(MemsStructuredSample::complementaryDiagnostic2JField(field.key))m_faultWindowInvalidated=true;
     }
     void synchronize(const QString &identity,QVariantMap *values){
         if(identity==m_identity)return;
@@ -575,7 +594,7 @@ public:
         if(request.isEmpty())return {};
         m_requestedIdentity=identity;
         m_waiting=true;
-        m_lambdaInvalidated=false;
+        m_faultWindowInvalidated=false;
         m_next=(m_next+1)%plan.size();
         auto available=values->value(QStringLiteral("_measurement_available")).toMap();
         for(const auto &field:m_read.fields)available.insert(field.key,false);
@@ -620,7 +639,7 @@ public:
         values->insert(QStringLiteral("_ram_packets_identity"),identities);
         // Retain a late reply even if the ROM evidence changed, but never
         // project old absolute addresses into a contradictory identity.
-        if(identity.isEmpty()||identity!=m_requestedIdentity||m_lambdaInvalidated)return true;
+        if(identity.isEmpty()||identity!=m_requestedIdentity||m_faultWindowInvalidated)return true;
         auto raw=values->value(QStringLiteral("_received")).toMap();
         const auto received=decoded.value(QStringLiteral("_received")).toMap();
         auto available=values->value(QStringLiteral("_measurement_available")).toMap();
@@ -642,7 +661,7 @@ public:
     }
 private:
     bool m_waiting=false;
-    bool m_lambdaInvalidated=false;
+    bool m_faultWindowInvalidated=false;
     int m_next=0;
     QString m_identity,m_requestedIdentity;
     Ram2JRead m_read{};

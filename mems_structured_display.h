@@ -98,7 +98,12 @@ inline List additional2JFields(){
     {"lambda_fitted1",0,"0/1","63","Lambda banc 1 reconnue montée"},
     {"lambda_fault2_present",0,"0/1","63","Défaut propre lambda banc 2 présent"},
     {"lambda_fault2_logged",0,"0/1","63","Défaut propre lambda banc 2 mémorisé"},
-    {"lambda_fitted2",0,"0/1","63","Lambda banc 2 reconnue montée"}
+    {"lambda_fitted2",0,"0/1","63","Lambda banc 2 reconnue montée"},
+    {"intake_air_backup_active",0,"0/1","63","Température admission de secours active"},
+    {"ambient_air_failure_flag",0,"0/1","63","Indicateur défaut température extérieure"},
+    {"map_range_backup_logged",0,"0/1","63","Secours MAP hors plage mémorisé"},
+    {"map_variation_backup_logged",0,"0/1","63","Secours MAP fluctuation insuffisante mémorisé"},
+    {"map_backup_active",0,"0/1","63","Mode secours MAP actif"}
   };
   return List{rows,int(sizeof(rows)/sizeof(rows[0]))};
 }

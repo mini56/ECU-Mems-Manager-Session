@@ -416,9 +416,9 @@ void AnalysisTab::appendStructuredDiagnosticData(const QVariantMap &values,const
         const auto sequence=MemsStructuredSample::fieldReceiptSequence(values,key);
         const bool received=MemsStructuredSample::newFieldReceipt(stamp,m_structuredReceivedAt.value(key).toLongLong(),changed,
             sequence,m_structuredReceivedSequences.value(key).toULongLong());
-        const bool lambdaCurrent=!MemsStructuredSample::complementaryLambda2JField(key)||
-            MemsStructuredSample::currentComplementaryLambda2J(values,key,QDateTime::currentMSecsSinceEpoch());
-        if(ok&&qIsFinite(v)&&received&&lambdaCurrent){
+        const bool complementaryCurrent=!MemsStructuredSample::complementaryDiagnostic2JField(key)||
+            MemsStructuredSample::currentComplementaryDiagnostic2J(values,key,QDateTime::currentMSecsSinceEpoch());
+        if(ok&&qIsFinite(v)&&received&&complementaryCurrent){
             row<<v;anyMeasurement=true;
             m_structuredReceivedAt.insert(key,stamp);m_structuredReceivedValues.insert(key,v);
             m_structuredReceivedSequences.insert(key,QVariant::fromValue(sequence));
@@ -759,12 +759,12 @@ void AnalysisTab::parseCsv(const QString &path)
                 const bool matching=rowEvidence.contains(key)&&rowEvidence.value(key).toString()==original&&
                     MemsStructuredSample::receivedAt(rowEvidence,key)==received;
                 const auto sequence=matching?MemsStructuredSample::fieldReceiptSequence(rowEvidence,key):qulonglong(0);
-                // Old or pre-clear supplemental lambda bytes stay in the
+                // Old or pre-clear supplemental diagnostic bytes stay in the
                 // original record, but are never restored as a new plot point.
-                const bool lambdaCurrent=structuredFamily!=QStringLiteral("MEMS2J")||
-                    !MemsStructuredSample::complementaryLambda2JField(key)||
-                    (matching&&MemsStructuredSample::currentComplementaryLambda2J(rowEvidence,key,received));
-                if(!lambdaCurrent||!valid||!MemsStructuredSample::newFieldReceipt(received,previousStructuredTimes.value(key),changed,
+                const bool complementaryCurrent=structuredFamily!=QStringLiteral("MEMS2J")||
+                    !MemsStructuredSample::complementaryDiagnostic2JField(key)||
+                    (matching&&MemsStructuredSample::currentComplementaryDiagnostic2J(rowEvidence,key,received));
+                if(!complementaryCurrent||!valid||!MemsStructuredSample::newFieldReceipt(received,previousStructuredTimes.value(key),changed,
                     sequence,previousStructuredSequences.value(key)))
                     numericOk=false;
                 else if(numericOk&&qIsFinite(numeric)&&MemsStructuredSample::plotColumn(key.toStdString())){

@@ -72,3 +72,5 @@ Périmètre du dossier : recherches MEMS 2J récentes, pas l'intégralité histo
 - [Lot 89 : défauts lambda dans Erreurs et Analyse](LOT_89_EXPLOITATION_DEFAUTS_LAMBDA.md) : distinction 61/19 / 23/63, maintien des preuves.
 
 - [Lot 90 : états moteur 61/14](LOT_90_INTEGRATION_ETATS_MOTEUR.md) : cinq états raccordés, tests non exécutés.
+
+- [Lot 91 : secours MAP et sondes d'air](LOT_91_INTEGRATION_SECOURS_CAPTEURS.md) : intégration, preuves et limites.

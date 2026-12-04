@@ -1377,6 +1377,13 @@ void updateErrorStructuredFaults(QMainWindow *window,const QString &family,const
             for(const auto &fault:supplemental)
                 lines<<fault.label+QStringLiteral(" : ")+(fault.current?
                     I18n::text(fault.asserted?29038:29039):QStringLiteral("--"));
+            const auto backup=MemsStructuredSample::complementaryBackup2JStates(*values,QDateTime::currentMSecsSinceEpoch());
+            if(!backup.isEmpty()){
+                lines<<QStringLiteral("Secours capteurs — 23/63");
+                for(const auto &state:backup)
+                    lines<<state.label+QStringLiteral(" : ")+(state.current?
+                        I18n::text(state.asserted?29038:29039):QStringLiteral("--"));
+            }
         }
         const QString content=lines.join(QLatin1Char('\n'));
         if(list->toPlainText()!=content)list->setPlainText(content);

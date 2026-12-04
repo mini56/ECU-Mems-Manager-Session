@@ -67,3 +67,7 @@ Lot 88 repris, sans nouveau balayage ROM : les quatre états de défaut lambda 2
 ## Intégration 90 — états moteur 61/14
 
 Cinq états (ralenti en boucle fermée, démarrage, démarré, arrêté, coupure en décélération) intégrés à partir du lot 62, masques contrôlés sur neuf copies et sept XF3. Aucun nouveau polling ni DTC. Bit 02 non attribué; bit 04 papillon déjà lu. Tests sources 256 valeurs, non exécutés. Voir [lot 90](LOT_90_INTEGRATION_ETATS_MOTEUR.md). Prochaine intégration : causes de secours MAP et sondes d'air.
+
+## Intégration 91 — secours MAP et sondes d'air
+
+Cinq informations des lots 76/77 intégrées par une fenêtre 23/63 de 11 octets à masques documentés (9 ROM). Raccordement catalogue et liste Erreurs existante, invalidation après effacement et Analyse. L'état détaillé MAP reste à intégrer. Aucun nouveau DTC. Tests non exécutés. Voir [lot 91](LOT_91_INTEGRATION_SECOURS_CAPTEURS.md).

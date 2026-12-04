@@ -98,3 +98,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - [Lot 89](LOT_89_EXPLOITATION_DEFAUTS_LAMBDA.md) — raccordement page Erreurs et garde de fraîcheur Analyse, tests sources non exécutés.
 
 - [Lot 90](LOT_90_INTEGRATION_ETATS_MOTEUR.md) — cinq états moteur intégrés, preuve des masques et tests sources.
+
+- [Lot 91](LOT_91_INTEGRATION_SECOURS_CAPTEURS.md) — cinq états de secours, fenêtre 23/63 et contrôles sources.

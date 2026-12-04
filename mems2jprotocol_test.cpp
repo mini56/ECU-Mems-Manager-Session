@@ -29,10 +29,30 @@ int main(int argc, char **argv)
     const int stateAddresses[]={0x0536,0x0540,0x05ff,0x0607,0x0597,0x0543,0x0543,0x0557,0x0555};
     for(int i=0;i<ramNames.size();++i){
         const auto plan=documentedRam2JReads(ramNames.at(i));
-        ok&=require(plan.size()==6,"six documented RAM windows");
-        if(plan.size()!=6)continue;
+        ok&=require(plan.size()==7,"seven documented RAM windows");
+        if(plan.size()!=7)continue;
         const int lambdaAddresses[]={0x04e4,0x04ee,0x05ad,0x05b3,0x0548,0x04f4,0x04f4,0x0507,0x0505};
         ok&=require(plan.at(5).address==lambdaAddresses[i]&&plan.at(5).count==4,"documented lambda window");
+        const int airAddresses[]={0x056c,0x0576,0x0641,0x0649,0x05d0,0x057c,0x057c,0x0590,0x058e};
+        const auto &backup=plan.at(6);
+        ok&=require(backup.address==airAddresses[i]&&backup.count==11&&backup.fields.size()==5,"documented backup window");
+        const unsigned masks[]={i<4?2u:4u,i<4?8u:16u,(i==2||i==3)?128u:1u,
+            (i==2||i==3)?128u:(i<2?1u:2u),i<4?2u:4u};
+        const int offsets[]={0,0,(i==2||i==3)?1:2,(i==2||i==3)?4:5,9};
+        const char *backupKeys[]={"intake_air_backup_active","ambient_air_failure_flag",
+            "map_range_backup_logged","map_variation_backup_logged","map_backup_active"};
+        if(backup.fields.size()==5)for(int j=0;j<5;++j){
+            ok&=require(backup.fields.at(j).address==backup.address+offsets[j]&&
+                backup.fields.at(j).mask==masks[j]&&backup.fields.at(j).key==QString::fromLatin1(backupKeys[j]),
+                "exact sensor backup mask and address");
+            QByteArray packet(12,char(0));packet[0]=char(0x63);packet[1+offsets[j]]=char(masks[j]);
+            QVariantMap decoded;
+            ok&=require(decodeRam2JRead(backup,packet,&decoded),"masked backup reply");
+            for(int k=0;k<5;++k)
+                ok&=require(decoded.contains(QString::fromLatin1(backupKeys[k]))&&
+                    decoded.value(QString::fromLatin1(backupKeys[k])).toBool()==(k==j),
+                    "independent backup cause and active flag");
+        }
         ok&=require(plan.at(4).address==countAddresses[i]-10&&plan.at(4).count==30&&
                     plan.at(4).fields.size()==10&&plan.at(4).fields.at(5).address==countAddresses[i],
                     "exact transient window and asynchronous event counter");
@@ -71,7 +91,7 @@ int main(int argc, char **argv)
     ok&=require(documentedRam2JReads(QStringLiteral("UNKNOWN1")).isEmpty()&&
                 documentedRam2JReads(QString()).isEmpty(),"no guessed absolute address");
     const auto miniRam=documentedRam2JReads(QStringLiteral("ADJMP002"));
-    if(miniRam.size()==6){
+    if(miniRam.size()==7){
         QVariantMap count;
         ok&=require(decodeRam2JRead(miniRam.at(4),QByteArray::fromHex("63ff9c00c8fed4000004d20028a1a2a3a4a5a6a7a8a9aa007b01c80315ff06"),&count)&&
                     count.value("injection_async_count").toDouble()==40&&
@@ -188,14 +208,14 @@ int main(int argc, char **argv)
             !v.value("closed_loop").toBool()&&!v.value("lambda_feedback_bit1").toBool(),"reserved feedback bit not a state");
         const auto km=documentedRam2JReads("KMJ7P003");
         const auto ks=documentedRam2JReads("KSJ3P008");
-        ok&=require(km.size()==6&&decodeRam2JRead(km.last(),QByteArray::fromHex("6302a50301"),&v)&&
+        ok&=require(km.size()==7&&decodeRam2JRead(km.at(5),QByteArray::fromHex("6302a50301"),&v)&&
             !v.value("lambda_fault1_present").toBool()&&v.value("lambda_fault2_present").toBool()&&
             v.value("lambda_fault1_logged").toBool()&&!v.value("lambda_fault2_logged").toBool()&&
             v.value("lambda_fitted1").toBool()&&v.value("lambda_fitted2").toBool(),"independent lambda bank masks");
-        ok&=require(miniRam.size()==6&&decodeRam2JRead(miniRam.last(),QByteArray::fromHex("63807f8080"),&v)&&
+        ok&=require(miniRam.size()==7&&decodeRam2JRead(miniRam.at(5),QByteArray::fromHex("63807f8080"),&v)&&
             !v.value("lambda_fault1_present").toBool()&&!v.value("lambda_fault1_logged").toBool()&&
             !v.value("lambda_fitted1").toBool()&&!v.contains("lambda_fault2_present"),"reserved bits and undocumented bank not projected");
-        ok&=require(ks.size()==6&&decodeRam2JRead(ks.last(),QByteArray::fromHex("6301000101"),&v)&&
+        ok&=require(ks.size()==7&&decodeRam2JRead(ks.at(5),QByteArray::fromHex("6301000101"),&v)&&
             v.value("lambda_fault1_present").toBool()&&!v.contains("lambda_fitted1"),"KSJ3 fitted not guessed");
         Ram2JTracker lambdaTracker;
         QVariantMap evidence;
@@ -228,7 +248,7 @@ int main(int argc, char **argv)
             !cleared.at(1).current&&!cleared.at(1).asserted,"old complementary faults unavailable after clear");
         ok&=require(!MemsStructuredSample::fieldAvailableForDisplay(evidence,"lambda_fault1_present",QDateTime::currentMSecsSinceEpoch())&&
             !MemsStructuredSample::fieldAvailableForDisplay(evidence,"lambda_fitted1",QDateTime::currentMSecsSinceEpoch()),"clear invalidates the lambda window without manufacturing new values");
-        for(int i=0;i<5;++i){
+        for(int i=0;i<6;++i){
             lambdaTracker.begin(rom,&evidence);
             lambdaTracker.accept(QByteArray::fromHex("7f2331"),rom,&evidence);
         }
@@ -238,6 +258,39 @@ int main(int argc, char **argv)
             evidence.value("lambda_fault1_present").toBool()&&
             !MemsStructuredSample::fieldAvailableForDisplay(evidence,"lambda_fault1_present",QDateTime::currentMSecsSinceEpoch()),
             "late pre-clear lambda reply retained but not projected");
+    }
+
+    // Lot 91: the supplemental sensor read is independent of 61/19.
+    {
+        QVariantMap v;
+        const QString rom=QStringLiteral("ADJMP002");
+        decodeMeasurement(0x0e,QByteArray::fromHex("610e616164646a6a6d6d7070303030303232"),&v);
+        Ram2JTracker tracker;
+        for(int j=0;j<6;++j){
+            tracker.begin(rom,&v);
+            tracker.accept(QByteArray::fromHex("7f2331"),rom,&v);
+        }
+        ok&=require(tracker.begin(rom,&v)==QByteArray::fromHex("2300056c0b"),"exact Mini MPI backup request");
+        QByteArray packet(12,char(0));packet[0]=char(0x63);
+        packet[1]=char(0x0a);packet[3]=char(1);packet[6]=char(1);packet[10]=char(2);
+        ok&=require(tracker.accept(packet,rom,&v),"backup reply accepted");
+        const auto now=QDateTime::currentMSecsSinceEpoch();
+        const auto states=MemsStructuredSample::complementaryBackup2JStates(v,now);
+        ok&=require(states.size()==5,"five distinct backup fields");
+        for(const auto &state:states)ok&=require(state.current&&state.asserted,"all actual asserted states available");
+        ok&=require(!MemsStructuredSample::currentFaultRead(v,now),"backup flags do not manufacture a standard DTC receipt");
+        tracker.faultClearAcknowledged(&v);
+        for(const auto &state:MemsStructuredSample::complementaryBackup2JStates(v,now))
+            ok&=require(!state.current&&!state.asserted,"pre-clear backup states not current");
+        for(int j=0;j<6;++j){
+            tracker.begin(rom,&v);
+            tracker.accept(QByteArray::fromHex("7f2331"),rom,&v);
+        }
+        tracker.begin(rom,&v);
+        tracker.faultClearAcknowledged(&v);
+        ok&=require(tracker.accept(packet,rom,&v),"late pre-clear reply retained");
+        for(const auto &state:MemsStructuredSample::complementaryBackup2JStates(v,now))
+            ok&=require(!state.current,"late reply cannot revive pre-clear states");
     }
 
     // Timeout retains the one outstanding RAM address; 21 is still usable.
