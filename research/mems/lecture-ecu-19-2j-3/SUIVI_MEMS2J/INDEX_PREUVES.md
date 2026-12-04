@@ -68,3 +68,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - [Lot 78](LOT_78_PAPILLON_ETAT_DEFAUT.md) — état 3 papillon, drapeau d'ouverture lente, seuils et export 21 sur neuf ROM.
 
 - [Lot 79](LOT_79_DEMARRAGE_SYNCHRONISATION.md) — validation dent manquante, 18 chemins, échec démarrage 4/9, contrôle de 22 zones.
+
+- [Lot 80](LOT_80_DEMARRAGE_KSJ_SYNCHRO_AAC.md) — cinq chemins arrêt KSJ différents, perte synchro AAC KMJ, 23 zones sans export direct.
