@@ -22,6 +22,7 @@
 | Persistance DTC EEPROM | 9/9 chemins sauvegarde/restauration/défauts ROM, 45/45 inclusions des historiques | [71](LOT_71_PERSISTANCE_DTC_EEPROM.md) | Machine d'état et choix/validation établis au lot 72; réactivation et exploitation; ne pas refaire les recherches de bases de transfert |
 | Déclenchement EEPROM | 9/9 conditions de stockage et sélection A/5, contrôle de somme sur 28 bits; producteur direct demande 8/9 | [72](LOT_72_DECLENCHEMENT_SAUVEGARDE_DTC.md) | Réactivation partiellement qualifiée au lot 73, exploitation complémentaire; ne pas refaire sélection et transferts |
 | Réactivation après effacement | 9/9 comparateurs analogiques, 36 chemins commande bits 1–4, 18 contrôles température, 9/9 états 3 lambda sans réinscription | [73](LOT_73_REACTIVATION_HISTORIQUES_DTC.md) | Corrélation des lectures et exploitation complémentaire; cadence et autres producteurs seulement avec preuve nouvelle |
+| Intégration erreurs RAM | Audit source : conversion signée sans masque, collision théorique de tailles, 63 sans attente non conservé dans le tracker, fraîcheur après effacement non qualifiée | [74](LOT_74_CORRELATION_ERREURS_COMPLEMENTAIRES.md) | Préparer corrélation et décodage; pas de nouveau balayage ROM |
 | Traductions, essais compilés, contrôle visuel/matériel | Non validés pour l'ensemble des lots récents | 53–61 | Regrouper et exécuter uniquement après autorisation |
 
 ## Ordre de reprise
