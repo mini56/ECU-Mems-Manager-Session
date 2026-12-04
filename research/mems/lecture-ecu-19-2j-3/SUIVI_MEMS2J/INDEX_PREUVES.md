@@ -52,3 +52,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - [Lot 70](LOT_70_EFFACEMENT_DTC_31_CB.md) — neuf gestionnaires 31 CB, cinq masques et 45 correspondances avec les registres historiques de 61/19.
 
 - [Lot 71](LOT_71_PERSISTANCE_DTC_EEPROM.md) — 27 routines de transfert, cinq historiques compris dans la zone sauvegardée sur neuf ASM.
+
+- [Lot 72](LOT_72_DECLENCHEMENT_SAUVEGARDE_DTC.md) — neuf machines d'état de sauvegarde, sélection des deux banques et contrôle sur 28 bits.
