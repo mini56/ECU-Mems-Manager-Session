@@ -39,62 +39,85 @@ static bool intel_hex_decode_impl(const uint8_t* text,size_t length,uint32_t bas
     uint8_t* image,uint8_t* present,size_t capacity,mems_hex_image* out,bool window,
     uint64_t* conflicts)
 {
-    uint8_t* data=NULL,*mask=NULL;bool ok=false,eof=false;
-    uint64_t upper=0,conflict_count=0;size_t p=0;mems_hex_image r={UINT32_MAX,0,0};
+    uint8_t* data=NULL,*mask=NULL;bool ok=false;
+    uint64_t conflict_count=0;
+    size_t low=capacity,high=0,span=0;
+    mems_hex_image r={UINT32_MAX,0,0};
     if(!text||!length||!image||!present||!out||!capacity||
        (uint64_t)capacity>UINT64_C(0x100000000)-base)return false;
-    data=(uint8_t*)malloc(capacity);mask=(uint8_t*)calloc(capacity,1);
-    if(!data||!mask)goto done;
-    memset(data,0xFF,capacity);
-    while(p<length){
-        size_t start=p;uint8_t rec[260],sum=0;
-        while(p<length&&text[p]!='\r'&&text[p]!='\n')++p;
-        size_t n=p-start;
-        if(p<length&&text[p]=='\r')++p;
-        if(p<length&&text[p]=='\n')++p;
-        if(!n)continue;
-        if(eof||text[start]!=':'||n<11||n>521||!(n&1))goto done;
-        size_t count=(n-1)/2;
-        for(size_t i=0;i<count;++i){if(!hexbyte(text+start+1+2*i,&rec[i]))goto done;sum=(uint8_t)(sum+rec[i]);}
-        unsigned bytes=rec[0],addr=((unsigned)rec[1]<<8)|rec[2],type=rec[3];
-        if(count!=bytes+5u||sum)goto done;
-        if(type==0){
-            uint64_t first=upper+addr,end=first+bytes;
-            if((unsigned)addr+bytes>65536u||end>UINT64_C(0x100000000))goto done;
-            if(!window&&(first<base||end>(uint64_t)base+capacity))goto done;
-            for(unsigned i=0;i<bytes;++i){
-                const uint64_t at=first+i;
-                if(at<base||at>=(uint64_t)base+capacity)continue;
-                const size_t off=(size_t)(at-base);
-                if(mask[off]){
-                    if(!window)goto done;
-                    /* Identical records are compatible evidence. Conflicting
-                     * values cannot be qualified, including subsequent repeats. */
-                    if(mask[off]==1u&&data[off]!=rec[4+i]){
-                        mask[off]=2u;data[off]=0xFFu;++conflict_count;
-                    }
-                }else{mask[off]=1;data[off]=rec[4+i];}
-            }
-        }else if(type==1){if(bytes||addr)goto done;eof=true;}
-        else if(type==2||type==4){if(bytes!=2||addr)goto done;upper=(uint64_t)(((unsigned)rec[4]<<8)|rec[5])<<(type==2?4:16);}
-        else if(type==3||type==5){if(bytes!=4||addr)goto done;/* execution start metadata deliberately ignored */}
-        else goto done;
+    /* First validate the entire file and locate only the affected window
+     * span. Second pass stages that span, not the entire caller capacity.
+     * No output is touched until both passes and overlap checks succeed.
+     * Text must remain unchanged throughout the synchronous call. */
+    for(unsigned pass=0;pass<2u;++pass){
+        uint64_t upper=0;size_t p=0;bool eof=false;
+        while(p<length){
+            size_t start=p;uint8_t rec[260],sum=0;
+            while(p<length&&text[p]!='\r'&&text[p]!='\n')++p;
+            size_t n=p-start;
+            if(p<length&&text[p]=='\r')++p;
+            if(p<length&&text[p]=='\n')++p;
+            if(!n)continue;
+            if(eof||text[start]!=':'||n<11||n>521||!(n&1))goto done;
+            size_t count=(n-1)/2;
+            for(size_t i=0;i<count;++i){if(!hexbyte(text+start+1+2*i,&rec[i]))goto done;sum=(uint8_t)(sum+rec[i]);}
+            unsigned bytes=rec[0],addr=((unsigned)rec[1]<<8)|rec[2],type=rec[3];
+            if(count!=bytes+5u||sum)goto done;
+            if(type==0){
+                const uint64_t first=upper+addr,end=first+bytes,window_end=(uint64_t)base+capacity;
+                if((unsigned)addr+bytes>65536u||end>UINT64_C(0x100000000))goto done;
+                if(!window&&(first<base||end>window_end))goto done;
+                const uint64_t begin=first<base?base:first,finish=end>window_end?window_end:end;
+                if(begin>=finish)continue;
+                const size_t from=(size_t)(begin-base),to=(size_t)(finish-base);
+                if(!pass){
+                    if(from<low)low=from;
+                    if(to>high)high=to;
+                    continue;
+                }
+                if(from<low||to>high)goto done;
+                for(uint64_t at=begin;at<finish;++at){
+                    const size_t off=(size_t)(at-base)-low;
+                    const uint8_t value=rec[4u+(size_t)(at-first)];
+                    if(mask[off]){
+                        if(!window)goto done;
+                        /* Identical overlaps count once; contradictory
+                         * values remain unqualified after later repeats. */
+                        if(mask[off]==1u&&data[off]!=value){
+                            mask[off]=2u;data[off]=0xFFu;++conflict_count;
+                        }
+                    }else{mask[off]=1;data[off]=value;}
+                }
+            }else if(type==1){if(bytes||addr)goto done;eof=true;}
+            else if(type==2||type==4){if(bytes!=2||addr)goto done;upper=(uint64_t)(((unsigned)rec[4]<<8)|rec[5])<<(type==2?4:16);}
+            else if(type==3||type==5){if(bytes!=4||addr)goto done;/* execution start metadata deliberately ignored */}
+            else goto done;
+        }
+        if(!eof)goto done;
+        if(!pass){
+            if(high<=low){if(!window)goto done;break;}
+            span=high-low;
+            data=(uint8_t*)malloc(span);mask=(uint8_t*)calloc(span,1);
+            if(!data||!mask)goto done;
+            memset(data,0xFF,span);
+        }
     }
-    if(!eof)goto done;
-    for(size_t i=0;i<capacity;++i){
+    for(size_t i=0;i<span;++i){
         if(mask[i]==1u){
-            const uint32_t at=(uint32_t)((uint64_t)base+i);
+            const uint32_t at=(uint32_t)((uint64_t)base+low+i);
             if(!r.data_bytes)r.first_address=at;
             r.last_address=at;++r.data_bytes;
         }else if(mask[i]==2u)mask[i]=0; /* keep downstream presence ABI 0/1 */
     }
     if(!window&&!r.data_bytes)goto done;
-    memcpy(image,data,capacity);memcpy(present,mask,capacity);*out=r;
-    if(conflicts)*conflicts=conflict_count;
+    memset(image,0xFF,capacity);memset(present,0,capacity);
+    if(span){memcpy(image+low,data,span);memcpy(present+low,mask,span);}
+    *out=r;if(conflicts)*conflicts=conflict_count;
     ok=true;
 done:
     free(data);free(mask);return ok;
 }
+
 bool mems_manager_intel_hex_decode(const uint8_t* text,size_t length,uint32_t base,
     uint8_t* image,uint8_t* present,size_t capacity,mems_hex_image* out)
 {

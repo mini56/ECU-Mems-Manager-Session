@@ -17,6 +17,8 @@ typedef struct mems_hex_image {uint32_t first_address,last_address;uint64_t data
  * Reject overlapping data records, address overflow and data outside window.
  * Caller allocates both distinct buffers; capacity bounded by the 32-bit
  * address space, size_t and available memory.
+ * Input text remains unchanged for the synchronous call. Temporary
+ * storage is limited to the affected address span, not the full window.
  * Outputs unchanged on failure. Raw binary .hex is NOT Intel HEX. */
 ROSCO_API bool mems_manager_intel_hex_decode(const uint8_t* text,size_t length,uint32_t base,
     uint8_t* image,uint8_t* present,size_t capacity,mems_hex_image* out);
@@ -28,7 +30,9 @@ ROSCO_API bool mems_manager_intel_hex_decode(const uint8_t* text,size_t length,u
  * describe only qualified bytes inside the window; zero is a valid count
  * (first_address=UINT32_MAX,last_address=0). Mandatory checksum, EOF and
  * address integrity remain; malformed file leaves all outputs unchanged.
- * All output storage must be distinct. No ECU I/O or image programming. */
+ * All output storage must be distinct; input remains unchanged during
+ * the call. A window with no data needs no temporary image allocation.
+ * No ECU I/O or image programming. */
 ROSCO_API bool mems_manager_intel_hex_decode_window(const uint8_t* text,size_t length,uint32_t base,
     uint8_t* image,uint8_t* present,size_t capacity,mems_hex_image* out,uint64_t* conflicts);
 typedef struct mems_fw_range {uint32_t start;uint64_t end_exclusive;} mems_fw_range;

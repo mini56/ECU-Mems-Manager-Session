@@ -45,6 +45,34 @@ int main(void)
         CHECK(!mems_manager_intel_hex_decode_window((const uint8_t*)window,sizeof(window)-1-12,0x10001,image,present,4,&report,&conflicts));
         CHECK(conflicts==999&&image[0]==0xCD&&present[0]==0xCD);
     }
+    {
+        /* Large caller window, tiny affected span at the top of the
+         * 32-bit address space. A conflict stays absent after a repeat. */
+        static uint8_t large[65536],coverage[65536];
+        const char top[]=":02000004FFFFFC\n:04FFFC001020304061\n:02FFFD00209949\n:01FFFE0030D2\n:00000001FF\n";
+        uint64_t conflicts=999;mems_hex_image report;
+        CHECK(mems_manager_intel_hex_decode_window((const uint8_t*)top,sizeof(top)-1,
+            0xFFFF0000u,large,coverage,sizeof(large),&report,&conflicts));
+        CHECK(report.first_address==0xFFFFFFFCu&&report.last_address==UINT32_MAX&&report.data_bytes==3&&conflicts==1);
+        for(size_t i=0;i<sizeof(large)-4u;++i)CHECK(large[i]==0xFFu&&coverage[i]==0);
+        CHECK(large[65532]==0x10&&large[65533]==0x20&&large[65534]==0xFF&&large[65535]==0x40);
+        CHECK(coverage[65532]==1&&coverage[65533]==1&&!coverage[65534]&&coverage[65535]==1);
+        CHECK(mems_manager_intel_hex_decode_window((const uint8_t*)top,sizeof(top)-1,
+            0,large,coverage,sizeof(large),&report,&conflicts));
+        CHECK(!report.data_bytes&&report.first_address==UINT32_MAX&&report.last_address==0&&!conflicts);
+        for(size_t i=0;i<sizeof(large);++i)CHECK(large[i]==0xFFu&&!coverage[i]);
+        memset(large,0xCD,sizeof(large));memset(coverage,0xAB,sizeof(coverage));
+        conflicts=999;mems_hex_image before=report;
+        CHECK(!mems_manager_intel_hex_decode_window((const uint8_t*)top,sizeof(top)-1-12,
+            0xFFFF0000u,large,coverage,sizeof(large),&report,&conflicts));
+        CHECK(conflicts==999&&!memcmp(&before,&report,sizeof(report)));
+        CHECK(!mems_manager_intel_hex_decode((const uint8_t*)top,sizeof(top)-1,
+            0xFFFF0000u,large,coverage,sizeof(large),&report));
+        CHECK(!memcmp(&before,&report,sizeof(report)));
+        for(size_t i=0;i<sizeof(large);++i)CHECK(large[i]==0xCDu&&coverage[i]==0xABu);
+        CHECK(!mems_manager_intel_hex_decode_window((const uint8_t*)top,sizeof(top)-1,
+            0xFFFF0001u,large,coverage,sizeof(large),&report,&conflicts));
+    }
     mems_firmware_header h={0};mems_fw_range range;h.format=MEMS_FW_XF1;h.present=MEMS_FW_HDR_TUNE_START|MEMS_FW_HDR_TUNE_SIZE;h.tune_start=0x8700;h.tune_size=2304;
     CHECK(mems_manager_firmware_tune_range(&h,&range)&&range.start==0x8700&&range.end_exclusive==0x9000);
     h.tune_start=UINT32_MAX;CHECK(!mems_manager_firmware_tune_range(&h,&range));
