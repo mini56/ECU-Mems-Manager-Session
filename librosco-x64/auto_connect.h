@@ -149,7 +149,8 @@ ROSCO_API bool mems_manager_get_response_timing(const mems_manager_auto_session 
  * successful publication. A 2J 21/19 reply is evidence for both framed
  * reading and DTC reading, regardless of which public read was used.
  * These are not command permissions, sensor availability or proof of a
- * complete DTC list. Legacy reads do not independently confirm DTC support.
+ * complete DTC list. A legacy read with a received DTC octet also supplies
+ * DTC observation evidence, not proof of a complete fault list.
  * observed is cumulative; last_attempted/last_success describe the latest
  * operation (zero before any operation); last_success still requires a
  * successful public call. Unknown remains unknown.
@@ -276,6 +277,14 @@ typedef struct mems_manager_raw_reply {
 } mems_manager_raw_reply;
 ROSCO_API bool mems_manager_auto_get_last_raw_reply(const mems_manager_auto_session *s,
     mems_manager_raw_reply *out);
+/* Original evidence of the latest paired legacy read (historical or
+ * partial API), even when full mems_data publication failed. No new I/O.
+ * Length zero denotes an absent side; status belongs to that acquisition.
+ * A later paired transmission without any coherent packet invalidates it.
+ * A pre-I/O failure or an individual read does not replace this record.
+ * The two required outputs must not overlap. False leaves them unchanged. */
+ROSCO_API bool mems_manager_auto_get_last_legacy_pair(const mems_manager_auto_session* s,
+    mems_raw_frames* frames,uint32_t* operation_status);
 #ifdef __cplusplus
 }
 #endif

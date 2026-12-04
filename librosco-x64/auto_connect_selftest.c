@@ -82,11 +82,12 @@ static bool fake3(const char *p,mems_manager_mems3_session **s,
 static mems_manager_auto_session *active;
 static bool cancel_in_read,fail_read,close_in_read,bad_measurement,bad_projection,partial_faults,header_only_faults;
 static unsigned pair_calls,pair_missing;
-static bool pair_short;
+static bool pair_short,pair_report_tx;
 static bool fake_partial(mems_info* i,bool kline,bool echo,mems_raw_frames* raw,mems_legacy_measurements* out)
 {
     (void)i;CHECK(kline==(g.success_family==19)&&echo==kline);++pair_calls;
     memset(raw,0,sizeof(*raw));memset(out,0,sizeof(*out));
+    if(pair_report_tx){const uint8_t cmd=0x80;mems_internal_trace_bytes(i->sd,1,GetTickCount64(),&cmd,1);}
     if(pair_missing!=2&&!fail_read){
         const uint16_t rpm=pair_short?0x1234u:1234u;
         raw->frame80[0]=pair_short?3u:(uint8_t)sizeof(mems_data_frame_80);
@@ -552,12 +553,18 @@ int main(void){
                 mems_raw_frames pair;
                 mems_legacy_measurements evidence;
                 pair_calls=0;pair_short=true;
+                mems_raw_frames cached_pair;uint32_t pair_status=999;
+                memset(&cached_pair,0xCC,sizeof(cached_pair));
+                CHECK(!mems_manager_auto_get_last_legacy_pair(s,&cached_pair,&pair_status)&&pair_status==999&&cached_pair.frame80[0]==0xCC);
                 for(pair_missing=0;pair_missing<3;++pair_missing){
                     memset(&pair,0xCC,sizeof(pair));memset(&evidence,0xCC,sizeof(evidence));
                     CHECK(mems_manager_auto_read_legacy_partial(s,&pair,&evidence)==(pair_missing==0));
                     CHECK(pair.frame80[0]==(pair_missing==2?0:3)&&pair.frame7d[0]==(pair_missing==0?1:0));
                     CHECK(evidence.present[offsetof(mems_data,engine_rpm)]==(pair_missing!=2));
                     CHECK(mems_manager_get_transport_error(s,&err)&&err.status==(pair_missing?MEMS_MANAGER_TRANSPORT_LEGACY_FAILURE:MEMS_MANAGER_TRANSPORT_OK));
+                    CHECK(mems_manager_auto_get_last_legacy_pair(s,&cached_pair,&pair_status));
+                    if(pair_missing<2u)CHECK(!memcmp(&cached_pair,&pair,sizeof(pair))&&pair_status==err.status);
+                    else CHECK(cached_pair.frame80[0]==3&&cached_pair.frame7d[0]==0&&pair_status==MEMS_MANAGER_TRANSPORT_LEGACY_FAILURE);
                 }
                 mems_manager_read_observation pair80,pair7d;
                 CHECK(mems_manager_auto_get_read_observation(s,0x80,0,&pair80)&&pair80.attempts==258&&pair80.positive==257&&pair80.other==1);
@@ -568,6 +575,7 @@ int main(void){
                 cancel_in_read=false;
                 CHECK(!mems_manager_auto_read_legacy_partial(s,NULL,&evidence)&&pair_calls==4);
                 CHECK(evidence.data.engine_rpm==0x1234);
+                CHECK(mems_manager_auto_get_last_legacy_pair(s,&cached_pair,&pair_status)&&pair_status==MEMS_MANAGER_TRANSPORT_CANCELLED&&!memcmp(&cached_pair,&pair,sizeof(pair)));
                 CHECK(mems_manager_auto_get_read_observation(s,0x80,0,&pair80)&&pair80.attempts==259&&pair80.positive==258&&pair80.last_payload_length==3&&pair80.last_status==MEMS_MANAGER_TRANSPORT_CANCELLED);
                 CHECK(mems_manager_auto_get_read_observation(s,0x7D,0,&pair7d)&&pair7d.attempts==258&&pair7d.positive==257&&pair7d.last_payload_length==1&&pair7d.last_status==MEMS_MANAGER_TRANSPORT_CANCELLED);
                 /* Historical paired reads must also count coherent short
@@ -595,6 +603,14 @@ int main(void){
                 CHECK(mems_manager_auto_get_read_observation(s,0x80,0,&pair80)&&pair80.attempts==264&&pair80.positive==262&&pair80.last_status==MEMS_MANAGER_TRANSPORT_OK);
                 CHECK(mems_manager_auto_get_read_observation(s,0x7D,0,&pair7d)&&pair7d.attempts==262&&pair7d.positive==260);
                 CHECK(pair_calls==9);
+                CHECK(mems_manager_auto_get_last_legacy_pair(s,&cached_pair,&pair_status)&&pair_status==MEMS_MANAGER_TRANSPORT_OK&&cached_pair.frame80[0]==sizeof(mems_data_frame_80)&&cached_pair.frame7d[0]==sizeof(mems_data_frame_7d));
+                pair_short=true;
+                CHECK(!mems_manager_auto_read_legacy(s,&data));
+                CHECK(mems_manager_auto_get_last_legacy_pair(s,&cached_pair,&pair_status)&&pair_status==MEMS_MANAGER_TRANSPORT_LEGACY_FAILURE&&cached_pair.frame80[0]==3&&cached_pair.frame7d[0]==1);
+                pair_missing=2;pair_report_tx=true;
+                CHECK(!mems_manager_auto_read_legacy(s,&data));
+                CHECK(!mems_manager_auto_get_last_legacy_pair(s,&cached_pair,&pair_status)&&pair_status==MEMS_MANAGER_TRANSPORT_LEGACY_FAILURE&&cached_pair.frame80[0]==3);
+                pair_report_tx=false;pair_missing=0;pair_short=false;
             }
             CHECK(raw_calls==510);
             memset(raw,0xCC,sizeof(raw));memcpy(before,raw,sizeof(raw));length=777;

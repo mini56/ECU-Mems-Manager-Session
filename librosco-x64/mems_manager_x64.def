@@ -261,3 +261,4 @@ EXPORTS
     mems2j_decode_measurement_full @257
     mems_manager_rosco_decode_extended_dtc @258
     mems_manager_mems3_decode_fault_evidence @259
+    mems_manager_auto_get_last_legacy_pair @260

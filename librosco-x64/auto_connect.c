@@ -40,6 +40,9 @@ struct mems_manager_auto_session {
     trace_node *trace_head,*trace_tail;
     bool has_raw_reply;
     mems_manager_raw_reply raw_reply;
+    bool has_legacy_pair;
+    mems_raw_frames legacy_pair;
+    uint32_t legacy_pair_status;
     uint64_t trace_sequence,trace_dropped,trace_queued;
 };
 static bool cancelled_now(mems_manager_auto_session *s)
@@ -570,11 +573,27 @@ static bool read_legacy_pair(mems_manager_auto_session *s,mems_raw_frames* frame
         frames->frame7d[0]>=sizeof(mems_data_frame_7d);
     const bool ok=finish_operation(s,complete&&(!require_full||full),false,start);
     const bool have80=frames->frame80[0]!=0;
+    /* Preserve the original paired evidence even when the old mems_data
+     * ABI cannot represent missing fields or cancellation prevents
+     * publication. Never overwrite the independent individual cache. */
+    if(have80||frames->frame7d[0]){
+        s->legacy_pair=*frames;
+        s->legacy_pair_status=s->last.status;
+        s->has_legacy_pair=true;
+    }else if(s->wire.flags&MEMS_WIRE_HAS_TX){
+        s->has_legacy_pair=false;
+    }
     record_read(s,&s->legacy_read[0],have80,frames->frame80[0]);
     /* The receiver skips 7D if the first exchange is not coherent. */
     if(have80)
         record_read(s,&s->legacy_read[1],frames->frame7d[0]!=0,frames->frame7d[0]);
     return ok;
+}
+bool mems_manager_auto_get_last_legacy_pair(const mems_manager_auto_session* s,
+    mems_raw_frames* frames,uint32_t* operation_status)
+{
+    if(!s||!frames||!operation_status||s->operation_state!=0||!s->has_legacy_pair)return false;
+    *frames=s->legacy_pair;*operation_status=s->legacy_pair_status;return true;
 }
 bool mems_manager_auto_read_legacy(mems_manager_auto_session *s,mems_data *data)
 {
