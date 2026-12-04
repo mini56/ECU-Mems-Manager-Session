@@ -943,6 +943,21 @@ void SummaryTab::clearNaPresentation()
   for(QTableWidget *t:{m_table0,m_table1,m_table2})sizeSummaryTable(t);
 }
 
+void SummaryTab::showOrdinaryFamilyDocumentation(const QString &selection)
+{
+    showNaDocumentation(false);
+    if(selection==QStringLiteral("1.3")){
+        const int i=m_rowUk6;
+        auto *table=i/m_rowsPerTable==0?m_table0:i/m_rowsPerTable==1?m_table1:m_table2;
+        auto *label=table->item(i%m_rowsPerTable,0);
+        m_13AnalogueLabel=label->text();m_13AnalogueTip=label->toolTip();m_showing13Analogue=true;
+        label->setText(I18n::text(2972312));setTooltip(i,I18n::text(2972313));
+        setValue(i,QStringLiteral("--"),QStringLiteral("--"));
+    }else if(selection==QStringLiteral("1.9")){
+        apply220Presentation(Mems16Na::SessionEvidence(),nullptr);
+    }
+}
+
 void SummaryTab::showNaDocumentation(bool retainPresentation)
 {
   clear2JReceiptRows();

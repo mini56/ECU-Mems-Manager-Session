@@ -712,7 +712,17 @@ void DiagnosticPanel::update2JData(const QVariantMap &values, const QStringList 
     rebuildStructured();
 }
 
-void DiagnosticPanel::rebuildStructured()
+void DiagnosticPanel::showOfflinePresentation(const QString &family)
+{
+    endNaSession();
+    if(family==QStringLiteral("MEMS 2J")||family==QStringLiteral("MEMS 3")){
+        m_structuredEcuName=family;
+        rebuildStructured(true);
+        m_report->clear();
+    }else m_status->setText(family+QStringLiteral(" — ")+I18n::text(6803));
+}
+
+void DiagnosticPanel::rebuildStructured(bool offline)
 {
     const auto &family=m_structuredEcuName;
     const auto &values=m_mems2jValues;
@@ -769,15 +779,27 @@ void DiagnosticPanel::rebuildStructured()
         return result;
     };
     QStringList shown;
+    if(offline&&family==QStringLiteral("MEMS 3")){
+        const auto list=MemsStructuredDisplay::fields(true);
+        for(int i=0;i<list.count;++i){
+            const auto &f=list.rows[i];
+            addCheck(I18n::text(f.label),QStringLiteral("--"),I18n::text(29048),
+                     QString::fromLatin1(f.packet)+QStringLiteral(" ")+QString::fromUtf8(f.unit));
+        }
+    }
     if(family==QStringLiteral("MEMS 2J")){
         for(const auto list:{MemsStructuredDisplay::fields(false),MemsStructuredDisplay::additional2JFields()})
             for(int i=0;i<list.count;++i){
                 const auto &f=list.rows[i];const QString key=QString::fromLatin1(f.key);
-                if(key==QStringLiteral("faults_raw")||!values.contains(key)||shown.contains(key))continue;
+                if(key==QStringLiteral("faults_raw")||(!offline&&!values.contains(key))||shown.contains(key))continue;
                 shown<<key;
                 const QString name=f.rawLabel?(f.label==0?
                     I18n::mems2JAdditionalLabel(key,QString::fromUtf8(f.rawLabel)):QString::fromUtf8(f.rawLabel)):I18n::text(f.label);
                 const QString unit=QString::fromUtf8(f.unit);
+                if(offline){
+                    addCheck(name,QStringLiteral("--"),I18n::text(29048),QString::fromLatin1(f.packet)+QStringLiteral(" ")+unit);
+                    continue;
+                }
                 QString reading=values.value(key).toString();
                 if(unit==QStringLiteral("0/1"))reading=I18n::text(values.value(key).toBool()?29038:29039);
                 else if(!unit.isEmpty())reading+=QStringLiteral(" ")+unit;

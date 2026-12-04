@@ -32,6 +32,7 @@ public:
     void updatePartialOrdinaryRows(const QVariantMap &rows,bool partial=true);
     void clearNaPresentation();
     void showNaDocumentation(bool retainPresentation=false);
+    void showOrdinaryFamilyDocumentation(const QString &selection);
     void update2JData(const QVariantMap &values,
                       const QString &family = QStringLiteral("MEMS 2J"),bool confirmedFaults=false,bool offline=false);
     void setOrdinaryFaultText(unsigned groups,bool aggregate);

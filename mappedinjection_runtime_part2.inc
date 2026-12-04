@@ -263,7 +263,7 @@ public:
         m_analysis->setDiagnosticLiveAvailable(m_ecuConnected);
 
         QObject::connect(m_mems,&MEMSInterface::connected,m_window,[this](){m_ecuConnected=true;m_analysis->setDiagnosticLiveAvailable(true);updateFirmware(QString());m_window->setProperty("ecuReadMode",QStringLiteral("diagnostic"));m_dashboard->setReadMode(QStringLiteral("diagnostic"));updateStatusSoon();});
-        QObject::connect(m_mems,&MEMSInterface::disconnected,m_window,[this](){m_ecuConnected=false;m_analysis->setDiagnosticLiveAvailable(false);updateFirmware(QString());m_window->setProperty("ecuReadMode",QStringLiteral("disconnected"));m_dashboard->setReadMode(QStringLiteral("disconnected"));updateStatusSoon();});
+        QObject::connect(m_mems,&MEMSInterface::disconnected,m_window,[this](){m_ecuConnected=false;m_analysis->setDiagnosticLiveAvailable(false);updateFirmware(QString());m_window->setProperty("ecuReadMode",QStringLiteral("disconnected"));m_dashboard->setReadMode(QStringLiteral("disconnected"));presentOffline(m_window->property("offlineEcuPresentation").toString());updateStatusSoon();});
         QObject::connect(m_mems,&MEMSInterface::readModeChanged,m_window,[this](const QString &mode){
             // Returning from Mode 4 restores the ECU diagnostic session first,
             // but the displayed mode must remain "transition" until a fresh
@@ -391,14 +391,28 @@ public:
         });
         QObject::connect(m_tabs,&QTabWidget::currentChanged,m_window,[this](int index){onTabChanged(index);});
 
+        QObject::connect(m_window,&MainWindow::offlineEcuPresentationChanged,this,[this](const QString &selection){
+            if(m_ecuConnected)return;
+            presentOffline(selection);
+        });
         updateFirmware(m_window->property("ecuExtendedIdentifier").toString());
         QTimer *probe=new QTimer(this);probe->setInterval(250);QObject::connect(probe,&QTimer::timeout,this,[this,probe](){if(bindStatusBar()){probe->stop();probe->deleteLater();}});probe->start();
         QTimer::singleShot(20,this,[this](){bindStatusBar();});
     }
 
 private:
+    void presentOffline(const QString &selection)
+    {
+        m_dashboard->setVisible(selection!=QStringLiteral("3"));
+        m_dashboard->clearCurrentValues(false);
+        if(selection==QStringLiteral("2J"))m_dashboard->setStructured2JMapping(QString(),false);
+        else m_dashboard->setMapping(QString(),false,false);
+        m_dashboard->setReadMode(QStringLiteral("disconnected"));
+    }
+
     void updateFirmware(const QString &firmware)
     {
+        m_dashboard->show();
         if(m_ecuConnected&&m_mems->ecuFamily()==MemsEcuFamily::Mems2J){
             if(!m_structured2J)m_dashboard->clearValues();
             m_structured2J=true;m_firmware=firmware;

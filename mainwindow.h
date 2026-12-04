@@ -46,6 +46,12 @@ class MainWindow : public QMainWindow
 private:
     void applyNaFaultLabels(const Mems16Na::SessionEvidence &na,const mems_data *received);
     void applyOrdinaryFaultLabels(const Mems16Na::SessionEvidence &na);
+    void clearOfflineEcuPresentation();
+    void renderStructuredPresentation(MemsEcuFamily sampleFamily,const QVariantMap &values,
+                                      const QStringList &faults,qint64 now,bool offline=false);
+    QHash<QObject*,QVariantMap> m_offlineGaugeProperties;
+    QHash<QWidget*,bool> m_offlineVisibility;
+    QString m_offlineEcu;
     void displayDiagnosticReceipt(MemsEcuFamily sampleFamily,
         Mems16Na::SessionEvidence naEvidence,const mems_data *received,
         const QVariantMap &structuredValues=QVariantMap(),const QStringList &faults=QStringList());
@@ -58,6 +64,8 @@ public:
     MEMSInterface *memsInterface() const { return m_mems; }
     bool isEcuDisconnected() const;
     QString communicationPortForDisplay() const;
+    void refreshOfflineEcuPresentation();
+    bool showOfflineEcuPresentation(const QString &selection);
 
 public slots:
     void onDataReady();
@@ -96,6 +104,7 @@ public slots:
     void onConfirmResetAdjustments();
 
 signals:
+    void offlineEcuPresentationChanged(const QString &selection);
     void requestToStartPolling();
     void requestThreadShutdown();
 

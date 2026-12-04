@@ -1175,7 +1175,10 @@ void buildUiShell(QMainWindow *window)
     rebuild(window, central, root, tabs, legacy);
     const bool ready=uiShellNavigationReady(window,false);
     window->setProperty("uiShellReady",ready);
-    if(ready)new SessionProgramUpdate(window);
+    if(ready){
+        if(auto *main=qobject_cast<MainWindow*>(window))main->refreshOfflineEcuPresentation();
+        new SessionProgramUpdate(window);
+    }
 }
 
 bool uiShellNavigationReady(QMainWindow *window, bool requireVisible)

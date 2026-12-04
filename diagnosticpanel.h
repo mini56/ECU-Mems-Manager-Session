@@ -23,6 +23,7 @@ public:
     explicit DiagnosticPanel(QWidget *parent = nullptr);
     void updateData(const mems_data *data, const Mems16Na::SessionEvidence *na = nullptr);
     void endNaSession();
+    void showOfflinePresentation(const QString &family);
     bool clearRecordedAnomalies();
     void invalidateCoolantTest(bool connectionLost=true);
     void update2JData(const QVariantMap &values, const QStringList &faults,
@@ -72,7 +73,7 @@ private:
     QByteArray m_ecuId;
 
     void rebuild(const mems_data &d);
-    void rebuildStructured();
+    void rebuildStructured(bool offline=false);
     bool diagnosticFresh() const;
     void refreshExportButton();
     void addCheck(const QString &name, const QString &value,

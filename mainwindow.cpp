@@ -60,6 +60,7 @@
 #include <QScreen>
 #include <QStatusBar>
 #include <QGroupBox>
+#include <QSlider>
 #include <QGridLayout>
 #include <QVBoxLayout>
 #include <QPushButton>
@@ -1029,6 +1030,7 @@ void MainWindow::onConnectClicked()
 
 void MainWindow::startConnectionAttempt(const QString &origin)
 {
+  clearOfflineEcuPresentation();
   m_activeSerialPort.clear();
   m_rawEcuIdText.clear();
   m_rawEcuId.clear();
@@ -1115,6 +1117,7 @@ void MainWindow::onDisconnectClicked()
   m_ui->m_resetAdjustmentsButton->setEnabled(false);
   m_ui->m_resetECUButton->setEnabled(false);
   refreshConnectionHeader();
+  refreshOfflineEcuPresentation();
 }
 
 /**
@@ -1573,32 +1576,136 @@ void MainWindow::onDataReady()
   }
 }
 
-void MainWindow::displayDiagnosticReceipt(MemsEcuFamily sampleFamily,
-    Mems16Na::SessionEvidence naEvidence,const mems_data *received,
-    const QVariantMap &structuredValues,const QStringList &faults)
+// Shared renderer of the actual pages. Only display metadata is supplied
+// offline; the receipt handler, logger, IA and worker are not invoked.
+void MainWindow::refreshOfflineEcuPresentation()
 {
-  if(m_closing || !m_reconnectPolicy.connected() || !m_mems->isConnected() ||
-     m_mems->ecuFamily()!=sampleFamily)return;
-  if (sampleFamily==MemsEcuFamily::Mems2J || sampleFamily==MemsEcuFamily::Mems3)
-  {
-    restorePartialLamps(this);
-    // Each K-Line ECU has its own frame and decoder: neither uses ROSCO
-    // 0x80/0x7D, and legacy adjustments must never be sent to these ECUs.
-    const QString family=sampleFamily==MemsEcuFamily::Mems3
-        ? QStringLiteral("MEMS 3") : QStringLiteral("MEMS 2J");
-    const QVariantMap &values=structuredValues;
-    if(values.isEmpty())return;
-    if(sampleFamily==MemsEcuFamily::Mems2J){
-      const QString firmware=MemsStructuredSample::firmwareName2J(values);
-      if(!firmware.isEmpty()){
-        if(property("session2JFirmware").toString()!=firmware){
-          setProperty("session2JFirmware",firmware);
-          EcuCommunicationLog::identify(QStringLiteral("MEMS-2J"),firmware);
+    if(m_closing||!m_options||!m_reconnectPolicy.idle()||m_mems->isConnected())return;
+    showOfflineEcuPresentation(m_options->defaultEcu());
+}
+
+void MainWindow::clearOfflineEcuPresentation()
+{
+    if(m_offlineEcu.isEmpty())return;
+    const bool structured=m_offlineEcu==QStringLiteral("2J")||m_offlineEcu==QStringLiteral("3");
+    m_offlineEcu.clear();
+    setProperty("offlineEcuPresentation",QVariant());
+    for(auto it=m_offlineVisibility.cbegin();it!=m_offlineVisibility.cend();++it)it.key()->setVisible(it.value());
+    m_offlineVisibility.clear();
+    restoreNaPages();
+    m_ui->raw->setProperty("sessionRawOfflineSnapshot",false);
+    m_ui->raw->setProperty("sessionRawHasLayout",false);
+    if(structured){
+        if(property("session2JAdjustmentLabels").toBool()){
+            m_ui->emi_shorttermftrim->setText(property("session2JFuelLabelText").toString());
+            m_ui->emi_shorttermftrim->setToolTip(property("session2JFuelLabelTip").toString());
+            m_ui->m_long_trim_label->setText(property("session2JLongTrimLabel").toString());
+            setProperty("session2JAdjustmentLabels",false);
         }
-      }
+        auto *bar=m_ui->m_idleBypassPosBar_2;
+        if(bar->property("session2JPosition").toBool()){
+            bar->setRange(bar->property("session2JPositionMin").toInt(),bar->property("session2JPositionMax").toInt());
+            bar->setFormat(bar->property("session2JPositionFormat").toString());
+            bar->setProperty("session2JPosition",false);
+        }
+        for(auto it=m_offlineGaugeProperties.cbegin();it!=m_offlineGaugeProperties.cend();++it)
+            for(auto p=it.value().cbegin();p!=it.value().cend();++p)
+                it.key()->setProperty(p.key().toLatin1().constData(),p.value());
+        m_offlineGaugeProperties.clear();
+        restorePartialLamps(this);
+        updateAdditionalErrors(this,false,nullptr);
+        setDefaultFaultLabels();
     }
-    setProperty("session221DisplayConnected",true);
-    const qint64 now=QDateTime::currentMSecsSinceEpoch();
+    showNaPages(Mems16Na::SessionEvidence(),true);
+    if(m_summaryTab)m_summaryTab->showNaDocumentation(false);
+    if(m_diagnosticPanel)m_diagnosticPanel->endNaSession();
+    emit offlineEcuPresentationChanged(QString());
+}
+
+bool MainWindow::showOfflineEcuPresentation(const QString &selection)
+{
+    if(m_closing||!m_reconnectPolicy.idle()||m_mems->isConnected())return false;
+    if(!QStringList{QStringLiteral("1.3"),QStringLiteral("1.6"),QStringLiteral("1.9"),QStringLiteral("2J"),QStringLiteral("3")}.contains(selection))return false;
+    if(m_offlineEcu==selection)return true;
+    clearOfflineEcuPresentation();
+    m_offlineEcu=selection;
+    setProperty("offlineEcuPresentation",selection);
+    const bool is2J=selection==QStringLiteral("2J");
+    const bool is3=selection==QStringLiteral("3");
+    const QString family=QStringLiteral("MEMS ")+selection;
+    const auto hide=[&](QWidget *widget){
+        if(!widget)return;
+        if(!m_offlineVisibility.contains(widget))m_offlineVisibility.insert(widget,!widget->isHidden());
+        widget->hide();
+    };
+    const auto hideNamed=[&](const char *name){hide(findChild<QWidget*>(QString::fromLatin1(name)));};
+    // No worker request or session state is synthesized.
+    restoreNaPages();
+    m_ui->raw->setProperty("sessionRawOfflineSnapshot",false);
+    m_ui->raw->setProperty("sessionRawHasLayout",false);
+    if(is2J||is3){
+        for(const char *name:{"m_short_term_correction","e_short_term_fuel_trim","e_idle_error",
+            "e_ignition_advance","e_lambda","m_revCounter_exhaust","m_revCounter","m_mapGauge",
+            "m_battery","m_lambda_voltage","m_throttle_pos","m_idle_position","m_ignition_advance",
+            "m_injector_time","m_waterTempGauge","m_airTempGauge"}){
+            if(auto *g=findChild<QObject*>(QString::fromLatin1(name))){
+                QVariantMap properties;
+                for(const char *p:{"session220Unavailable","sessionCorrectionHistorical","sessionCorrectionValue",
+                    "session219Unit","sessionGaugeTitle","sessionGaugeMin","sessionGaugeMax",
+                    "session217LambdaUnavailable","session217LambdaCorrection","session2JDwell"})
+                    properties.insert(QString::fromLatin1(p),g->property(p));
+                m_offlineGaugeProperties.insert(g,properties);
+            }
+        }
+        renderStructuredPresentation(is2J?MemsEcuFamily::Mems2J:MemsEcuFamily::Mems3,{}, {},QDateTime::currentMSecsSinceEpoch(),true);
+        updateErrorStructuredFaults(this,family,{},false,false,nullptr);
+        // Only existing display widgets are affected. Restore them before
+        // detection, including on an ECU of a different generation.
+        for(const char *name:{"actuatorListCard","actuatorRevCounterTestCard","actuatorGaugeTestCard",
+            "m_saveAdjustmentsButton","m_resetAdjustmentsButton","m_fuel_trim_plusButton","m_fuel_trim_minusButton",
+            "m_idle_decay_plusButton","m_idle_decay_minusButton","m_idle_speed_plusButton","m_idle_speed_minusButton",
+            "m_ignition_advance_plusButton","m_ignition_advance_minusButton","emi_idledecay","e_IdleDecay_lcd",
+            "m_IACMinusButton","m_IACPlusButton","m_moveIACButton"})
+            hideNamed(name);
+        if(auto *section=findChild<QWidget*>(QStringLiteral("actuatorStepperControls")))
+            for(auto *slider:section->findChildren<QSlider*>())hide(slider);
+        if(auto *page=findChild<QWidget*>(QStringLiteral("ecu_rosco_tab")))
+            for(auto *box:page->findChildren<QGroupBox*>())hide(box);
+        if(is3){
+            for(const char *name:{"actuatorIacCard","settingsAdjust","settingsStates","darkTuneGaugeIdle",
+                "darkTuneGaugeIgnition","layoutWidget_3","errorsCompactSignals","errorsDtcGroups","errorsReceivedDetails"})
+                hideNamed(name);
+            for(const char *source:{"m_battery","m_idle_position","m_ignition_advance","m_injector_time"})
+                hideNamed(qPrintable(QStringLiteral("overviewGauge_")+QString::fromLatin1(source)));
+            for(QGridLayout *grid:{m_ui->HF_table,m_ui->HF_table_2})
+                for(int row=1;row<grid->rowCount();++row){
+                    auto *item=grid->itemAtPosition(row,1);
+                    auto *label=item?qobject_cast<QLabel*>(item->widget()):nullptr;
+                    if(label&&label->text()==QStringLiteral("--"))
+                        for(int col=0;col<4;++col)if(auto *cell=grid->itemAtPosition(row,col))hide(cell->widget());
+                }
+        }
+    }else{
+        // Ordinary families share the existing reference layout. No
+        // firmware or received frame is created to select the descriptions.
+        showNaPages(Mems16Na::SessionEvidence(),true);
+        if(m_summaryTab)m_summaryTab->showOrdinaryFamilyDocumentation(selection);
+        if(selection==QStringLiteral("1.3")){
+            rememberNaLabel(m_ui->label_0x03);
+            m_ui->label_0x03->setText(I18n::text(2972312));
+            m_ui->label_0x03->setToolTip(I18n::text(2972313));
+        }
+    }
+    if(m_diagnosticPanel)m_diagnosticPanel->showOfflinePresentation(family);
+    setProperty("session221DisplayConnected",false);
+    emit offlineEcuPresentationChanged(selection);
+    return true;
+}
+
+void MainWindow::renderStructuredPresentation(MemsEcuFamily sampleFamily,const QVariantMap &values,
+                                               const QStringList &faults,qint64 now,bool offline)
+{
+    const QString family=sampleFamily==MemsEcuFamily::Mems3?QStringLiteral("MEMS 3"):QStringLiteral("MEMS 2J");
     const auto current=[&](const QString &key){return MemsStructuredSample::fieldCurrentForReport(values,key,now);};
     const auto available=[&](const QString &key){return MemsStructuredSample::fieldAvailableForDisplay(values,key,now);};
     const auto structuredLamp=[&](const char *name){
@@ -1684,7 +1791,7 @@ void MainWindow::displayDiagnosticReceipt(MemsEcuFamily sampleFamily,
     m_ui->m_mapGauge->setProperty("session220Unavailable",!available(QStringLiteral("map_kpa")));
     m_ui->m_battery->setProperty("session220Unavailable",!available(QStringLiteral("battery_v")));
     m_ui->m_lambda_voltage->setProperty("session220Unavailable",!available(QStringLiteral("lambda_mv")));
-    const bool throttleDegrees=values.contains(QStringLiteral("throttle_deg"));
+    const bool throttleDegrees=offline?is2J:values.contains(QStringLiteral("throttle_deg"));
     const bool throttleAvailable=available(throttleDegrees?QStringLiteral("throttle_deg"):QStringLiteral("throttle_mv"));
     const double throttle=values.value(throttleDegrees?QStringLiteral("throttle_deg"):QStringLiteral("throttle_mv")).toDouble();
     m_ui->m_throttle_pos->setProperty("session220Unavailable",!throttleAvailable);
@@ -1784,12 +1891,45 @@ void MainWindow::displayDiagnosticReceipt(MemsEcuFamily sampleFamily,
         name->setToolTip(tip);
       }
     }
-    if(sampleFamily==MemsEcuFamily::Mems2J)updateRawData2JBytes(m_ui->raw,values);
-    m_ui->raw->setProperty("sessionRawHasLayout",true);
-    updateGaugeTestAvailability(this,true,nullptr);
-    if(sampleFamily!=MemsEcuFamily::Mems2J)updateAdditionalErrors(this,true,nullptr);
+    if(sampleFamily==MemsEcuFamily::Mems2J)updateRawData2JBytes(m_ui->raw,values,offline);
+    m_ui->raw->setProperty("sessionRawHasLayout",!offline);
+    if(!offline){
+      updateGaugeTestAvailability(this,true,nullptr);
+      if(sampleFamily!=MemsEcuFamily::Mems2J)updateAdditionalErrors(this,true,nullptr);
+    }
     setRawFaultText(m_ui->raw,faultTextIds);
-    m_summaryTab->update2JData(values,family,confirmedFaults);
+    m_summaryTab->update2JData(values,family,confirmedFaults,offline);
+}
+
+void MainWindow::displayDiagnosticReceipt(MemsEcuFamily sampleFamily,
+    Mems16Na::SessionEvidence naEvidence,const mems_data *received,
+    const QVariantMap &structuredValues,const QStringList &faults)
+{
+  if(m_closing || !m_reconnectPolicy.connected() || !m_mems->isConnected() ||
+     m_mems->ecuFamily()!=sampleFamily)return;
+  if (sampleFamily==MemsEcuFamily::Mems2J || sampleFamily==MemsEcuFamily::Mems3)
+  {
+    restorePartialLamps(this);
+    // Each K-Line ECU has its own frame and decoder: neither uses ROSCO
+    // 0x80/0x7D, and legacy adjustments must never be sent to these ECUs.
+    const QString family=sampleFamily==MemsEcuFamily::Mems3
+        ? QStringLiteral("MEMS 3") : QStringLiteral("MEMS 2J");
+    const QVariantMap &values=structuredValues;
+    if(values.isEmpty())return;
+    if(sampleFamily==MemsEcuFamily::Mems2J){
+      const QString firmware=MemsStructuredSample::firmwareName2J(values);
+      if(!firmware.isEmpty()){
+        if(property("session2JFirmware").toString()!=firmware){
+          setProperty("session2JFirmware",firmware);
+          EcuCommunicationLog::identify(QStringLiteral("MEMS-2J"),firmware);
+        }
+      }
+    }
+    setProperty("session221DisplayConnected",true);
+    const qint64 now=QDateTime::currentMSecsSinceEpoch();
+    const auto available=[&](const QString &key){return MemsStructuredSample::fieldAvailableForDisplay(values,key,now);};
+    renderStructuredPresentation(sampleFamily,values,faults,now);
+
     if (m_diagnosticPanel) m_diagnosticPanel->update2JData(values,faults,family);
     IaMemsService::instance()->setStructuredDiagnostic(family,values,
         m_diagnosticPanel?m_diagnosticPanel->structuredDiagnosticReport():QString());
@@ -2667,6 +2807,7 @@ void MainWindow::displayDiagnosticReceipt(MemsEcuFamily sampleFamily,
 void MainWindow::onEditOptionsClicked()
 {
   // if the user doesn't cancel the options dialog...
+  const auto previousUnits=m_options->getTemperatureUnits();
   if (m_options->exec() == QDialog::Accepted)
   {
     if (m_options->getThemeChanged() || m_options->getLanguageChanged())
@@ -2680,6 +2821,11 @@ void MainWindow::onEditOptionsClicked()
       return;
     }
 
+    if(m_options->defaultEcuChanged() && previousUnits==m_options->getTemperatureUnits() && !m_options->getSerialDeviceChanged()){
+      refreshOfflineEcuPresentation();
+      return;
+    }
+    if(!m_offlineEcu.isEmpty())clearOfflineEcuPresentation();
     TemperatureUnits tempUnits = m_options->getTemperatureUnits();
 	LambdaScale LScale= m_options->getLambdaScale();
     QString tempUnitStr = m_tempUnitSuffix->value(tempUnits);
@@ -2725,6 +2871,7 @@ void MainWindow::onEditOptionsClicked()
       m_mems->setSerialDevice(m_options->getSerialDeviceName());
     }
     refreshConnectionHeader();
+    refreshOfflineEcuPresentation();
   }
 }
 
@@ -3069,6 +3216,7 @@ void MainWindow::onDisconnect()
   setActuatorsOffEnabled(false);
   m_faultAlertHistory.reset();
   refreshConnectionHeader();
+  refreshOfflineEcuPresentation();
   handleConnectionOutcome(outcome);
 }
 
@@ -3279,6 +3427,7 @@ void MainWindow::onFailedToConnect(QString dev)
   m_ui->m_connectButton->setEnabled(!m_closing && m_reconnectPolicy.idle());
   m_ui->m_disconnectButton->setEnabled(!m_closing && m_reconnectPolicy.waiting());
   refreshConnectionHeader();
+  refreshOfflineEcuPresentation();
   handleConnectionOutcome(outcome,dev);
 }
 

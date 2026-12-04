@@ -556,6 +556,7 @@ static void buildOverviewCards(QMainWindow *w,QWidget *overview)
                 src=injectorSource;
             }
             RebuildGaugeCard *gaugeCard=new RebuildGaugeCard(w,src,I18n::text(g.titleKey),QString::fromUtf8(g.unit),titleSize,overview);
+            gaugeCard->setObjectName(QStringLiteral("overviewGauge_")+QString::fromLatin1(g.name));
             grid->addWidget(gaugeCard,g.row,g.col);
             cards.append(gaugeCard);
         }
