@@ -239,6 +239,15 @@ inline QList<Ram2JRead> documentedRam2JReads(const QString &identity)
     // One byte is a distinct response length; only bit 2 is interpreted.
     if(sys.tx)plan.append(Ram2JRead{sys.tx,1,{
         {QStringLiteral("ecu_tx_buffer_loss_flag"),sys.tx,1,1.0,0x04}}});
+    // Lots 66/67/69/75: preserve the eight copied CPU32 stack bytes.
+    // These are unsigned raw words, not proof of an exception or DTC.
+    quint16 stack=0;
+    if(name==QStringLiteral("KMJ7P003")||name==QStringLiteral("KMJ7V001"))stack=0x0048;
+    else if(name==QStringLiteral("KSJBI009"))stack=0x0094;
+    else if(sys.tx)stack=0x0040; // the other six documented maps
+    if(stack)plan.append(Ram2JRead{stack,8,{
+        {QStringLiteral("cpu32_stack_word0_raw"),stack,4,1.0,0,true},
+        {QStringLiteral("cpu32_stack_word1_raw"),quint16(stack+4),4,1.0,0,true}}});
     return plan;
 }
 // A short 23 response contains 63 followed by bytes, NOT the address.

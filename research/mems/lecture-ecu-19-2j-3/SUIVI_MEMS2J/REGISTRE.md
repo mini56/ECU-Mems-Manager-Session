@@ -87,3 +87,7 @@ Quatre champs lots 66–69 sur neuf cartes documentées, trois dans fenêtres ex
 ## Intégration 95 — inhibition injection et demande arrêt bobines
 
 Deux états lots 82–84 intégrés sur les neuf cartes, même fenêtre de 19 octets, aucune requête supplémentaire. Ni DTC ni retour électrique. Pas de doublon 61/14. MM2 : conditions d'application des seuils à qualifier avant règle automatique. Tests sources non exécutés. Voir [lot 95](LOT_95_INTEGRATION_INJECTION_ALLUMAGE.md).
+
+## Intégration 96 — copie brute pile CPU32
+
+Deux mots bruts (lots 66/67/69/75) raccordés aux données reçues et à la conservation des preuves, neuf cartes, nouvelle fenêtre de 8 octets. Pas de diagnostic d'exception ni de graphique physique. Tests non exécutés. Voir [lot 96](LOT_96_INTEGRATION_PILE_CPU32.md).

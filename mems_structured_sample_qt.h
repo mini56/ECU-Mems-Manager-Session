@@ -234,7 +234,8 @@ inline bool complementaryDiagnostic2JField(const QString &key){
     return complementaryLambda2JField(key)||complementaryBackup2JField(key)||complementaryEngine2JField(key)||
            complementaryCommunication2JField(key)||complementaryStorage2JField(key)||
            key==QStringLiteral("throttle_strategy_state")||key==QStringLiteral("map_strategy_state")||
-           key==QStringLiteral("fuel_cranking_inhibited")||key==QStringLiteral("ignition_coil_stop_request");
+           key==QStringLiteral("fuel_cranking_inhibited")||key==QStringLiteral("ignition_coil_stop_request")||
+           key==QStringLiteral("cpu32_stack_word0_raw")||key==QStringLiteral("cpu32_stack_word1_raw");
 }
 inline bool currentComplementaryDiagnostic2J(const QVariantMap &values,const QString &key,qint64 now){
     return complementaryDiagnostic2JField(key)&&

@@ -122,7 +122,9 @@ inline List additional2JFields(){
     {"ecu_saved_data_not_latest_warning",0,"0/1","63","Dernières données sauvegardées non utilisées"},
     {"ecu_tx_buffer_loss_flag",0,"0/1","63","Perte de données dans le tampon émission ECU"},
     {"fuel_cranking_inhibited",0,"0/1","63","Injection inhibée au démarrage"},
-    {"ignition_coil_stop_request",0,"0/1","63","Demande d'arrêt de commande des bobines"}
+    {"ignition_coil_stop_request",0,"0/1","63","Demande d'arrêt de commande des bobines"},
+    {"cpu32_stack_word0_raw",0,"","63","Copie pile CPU32 — mot long 1 (brut)"},
+    {"cpu32_stack_word1_raw",0,"","63","Copie pile CPU32 — mot long 2 (brut)"}
   };
   return List{rows,int(sizeof(rows)/sizeof(rows[0]))};
 }

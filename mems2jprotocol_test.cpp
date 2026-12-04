@@ -29,8 +29,8 @@ int main(int argc, char **argv)
     const int stateAddresses[]={0x0536,0x0540,0x05ff,0x0607,0x0597,0x0543,0x0543,0x0557,0x0555};
     for(int i=0;i<ramNames.size();++i){
         const auto plan=documentedRam2JReads(ramNames.at(i));
-        ok&=require(plan.size()==10,"ten documented RAM windows");
-        if(plan.size()!=10)continue;
+        ok&=require(plan.size()==11,"eleven documented RAM windows");
+        if(plan.size()!=11)continue;
         const int lambdaAddresses[]={0x04e4,0x04ee,0x05ad,0x05b3,0x0548,0x04f4,0x04f4,0x0507,0x0505};
         ok&=require(plan.at(5).address==lambdaAddresses[i]&&plan.at(5).count==4,"documented lambda window");
         const int airAddresses[]={0x056c,0x0576,0x0641,0x0649,0x05d0,0x057c,0x057c,0x0590,0x058e};
@@ -171,6 +171,28 @@ int main(int argc, char **argv)
                 decoded.value("_received").toMap().value("ecu_tx_buffer_loss_flag").toUInt()==bits,
                 "TX loss bit not buffer full; preserve all raw bits");
         }
+        // Lot 96: exact raw CPU32 copied-stack location; no inferred fault.
+        const int stackAddresses[]={0x0040,0x0040,0x0048,0x0048,0x0094,0x0040,0x0040,0x0040,0x0040};
+        const auto &stack=plan.at(10);
+        ok&=require(stack.address==stackAddresses[i]&&stack.count==8&&stack.fields.size()==2&&
+            stack.fields.first().address==stack.address&&stack.fields.last().address==stack.address+4&&
+            stack.fields.first().width==4&&stack.fields.last().width==4&&
+            stack.fields.first().unsignedValue&&stack.fields.last().unsignedValue,"exact eight CPU32 bytes");
+        const char *stackPackets[]={"630000000000000000","632700001040a60010","63ffffffff80000000","632000001000002014"};
+        const quint32 stack0[]={0u,0x27000010u,0xffffffffu,0x20000010u};
+        const quint32 stack1[]={0u,0x40a60010u,0x80000000u,0x00002014u};
+        for(int j=0;j<4;++j){
+            QVariantMap decoded;
+            ok&=require(decodeRam2JRead(stack,QByteArray::fromHex(stackPackets[j]),&decoded)&&
+                decoded.value("cpu32_stack_word0_raw").toDouble()==double(stack0[j])&&
+                decoded.value("cpu32_stack_word1_raw").toDouble()==double(stack1[j])&&
+                decoded.value("_received").toMap().value("cpu32_stack_word0_raw").toUInt()==stack0[j]&&
+                decoded.value("_received").toMap().value("cpu32_stack_word1_raw").toUInt()==stack1[j]&&
+                !decoded.contains("faults_raw"),"unsigned raw words, including zero and high bit");
+        }
+        QVariantMap rejected;
+        ok&=require(!decodeRam2JRead(stack,QByteArray::fromHex("6300000000000000"),&rejected)&&rejected.isEmpty(),
+            "truncated copied stack not decoded");
         const char *backupKeys[]={"intake_air_backup_active","ambient_air_failure_flag",
             "map_range_backup_logged","map_variation_backup_logged","map_backup_active"};
         if(backup.fields.size()==(i<4?14:13))for(int j=0;j<5;++j){
@@ -223,7 +245,7 @@ int main(int argc, char **argv)
     ok&=require(documentedRam2JReads(QStringLiteral("UNKNOWN1")).isEmpty()&&
                 documentedRam2JReads(QString()).isEmpty(),"no guessed absolute address");
     const auto miniRam=documentedRam2JReads(QStringLiteral("ADJMP002"));
-    if(miniRam.size()==10){
+    if(miniRam.size()==11){
         QVariantMap count;
         ok&=require(decodeRam2JRead(miniRam.at(4),QByteArray::fromHex("63ff9c00c8fed4000004d20028a1a2a3a4a5a6a7a8a9aa007b01c80315ff06"),&count)&&
                     count.value("injection_async_count").toDouble()==40&&
@@ -340,14 +362,14 @@ int main(int argc, char **argv)
             !v.value("closed_loop").toBool()&&!v.value("lambda_feedback_bit1").toBool(),"reserved feedback bit not a state");
         const auto km=documentedRam2JReads("KMJ7P003");
         const auto ks=documentedRam2JReads("KSJ3P008");
-        ok&=require(km.size()==10&&decodeRam2JRead(km.at(5),QByteArray::fromHex("6302a50301"),&v)&&
+        ok&=require(km.size()==11&&decodeRam2JRead(km.at(5),QByteArray::fromHex("6302a50301"),&v)&&
             !v.value("lambda_fault1_present").toBool()&&v.value("lambda_fault2_present").toBool()&&
             v.value("lambda_fault1_logged").toBool()&&!v.value("lambda_fault2_logged").toBool()&&
             v.value("lambda_fitted1").toBool()&&v.value("lambda_fitted2").toBool(),"independent lambda bank masks");
-        ok&=require(miniRam.size()==10&&decodeRam2JRead(miniRam.at(5),QByteArray::fromHex("63807f8080"),&v)&&
+        ok&=require(miniRam.size()==11&&decodeRam2JRead(miniRam.at(5),QByteArray::fromHex("63807f8080"),&v)&&
             !v.value("lambda_fault1_present").toBool()&&!v.value("lambda_fault1_logged").toBool()&&
             !v.value("lambda_fitted1").toBool()&&!v.contains("lambda_fault2_present"),"reserved bits and undocumented bank not projected");
-        ok&=require(ks.size()==10&&decodeRam2JRead(ks.at(5),QByteArray::fromHex("6301000101"),&v)&&
+        ok&=require(ks.size()==11&&decodeRam2JRead(ks.at(5),QByteArray::fromHex("6301000101"),&v)&&
             v.value("lambda_fault1_present").toBool()&&!v.contains("lambda_fitted1"),"KSJ3 fitted not guessed");
         Ram2JTracker lambdaTracker;
         QVariantMap evidence;
@@ -380,7 +402,7 @@ int main(int argc, char **argv)
             !cleared.at(1).current&&!cleared.at(1).asserted,"old complementary faults unavailable after clear");
         ok&=require(!MemsStructuredSample::fieldAvailableForDisplay(evidence,"lambda_fault1_present",QDateTime::currentMSecsSinceEpoch())&&
             !MemsStructuredSample::fieldAvailableForDisplay(evidence,"lambda_fitted1",QDateTime::currentMSecsSinceEpoch()),"clear invalidates the lambda window without manufacturing new values");
-        for(int i=0;i<9;++i){
+        for(int i=0;i<10;++i){
             lambdaTracker.begin(rom,&evidence);
             lambdaTracker.accept(QByteArray::fromHex("7f2331"),rom,&evidence);
         }
@@ -436,7 +458,7 @@ int main(int argc, char **argv)
             ok&=require(!state.current&&!state.asserted,"old SCI flags not current after clear acknowledgement");
         for(const auto &state:MemsStructuredSample::complementaryBackup2JStates(v,now))
             ok&=require(!state.current&&!state.asserted,"pre-clear backup states not current");
-        for(int j=0;j<9;++j){
+        for(int j=0;j<10;++j){
             tracker.begin(rom,&v);
             tracker.accept(QByteArray::fromHex("7f2331"),rom,&v);
         }
@@ -467,12 +489,37 @@ int main(int argc, char **argv)
         for(const auto &state:MemsStructuredSample::complementaryStorage2JStates(v,now))
             ok&=require(!state.current,"storage not declared cleared by DTC acknowledgement");
         ok&=require(!MemsStructuredSample::currentComplementaryDiagnostic2J(v,"ecu_tx_buffer_loss_flag",now),"TX old flag invalidated");
-        for(int j=0;j<9;++j){tracker.begin(rom,&v);tracker.accept(QByteArray::fromHex("7f2331"),rom,&v);}
+        for(int j=0;j<10;++j){tracker.begin(rom,&v);tracker.accept(QByteArray::fromHex("7f2331"),rom,&v);}
         tracker.begin(rom,&v);
         tracker.faultClearAcknowledged(&v);
         ok&=require(tracker.accept(QByteArray::fromHex("6300"),rom,&v)&&v.value("ecu_tx_buffer_loss_flag").toBool()&&
             !MemsStructuredSample::currentComplementaryDiagnostic2J(v,"ecu_tx_buffer_loss_flag",QDateTime::currentMSecsSinceEpoch()),
             "late pre-clear TX zero retained without false fresh result");
+    }
+
+    // Lot 96: a copied stack is raw evidence, not a DTC or sensor graph.
+    {
+        QVariantMap v;
+        const QString rom=QStringLiteral("ADJMP002");
+        decodeMeasurement(0x0e,QByteArray::fromHex("610e616164646a6a6d6d7070303030303232"),&v);
+        Ram2JTracker tracker;
+        for(int j=0;j<10;++j){tracker.begin(rom,&v);tracker.accept(QByteArray::fromHex("7f2331"),rom,&v);}
+        ok&=require(tracker.begin(rom,&v)==QByteArray::fromHex("2300004008"),"exact stack read");
+        ok&=require(tracker.accept(QByteArray::fromHex("63ffffffff80000000"),rom,&v),"stack response retained");
+        const auto now=QDateTime::currentMSecsSinceEpoch();
+        const auto replay=MemsStructuredSample::readReceivedEvidenceJson(MemsStructuredSample::receivedEvidenceJson(v));
+        ok&=require(replay.value("_received").toMap().value("cpu32_stack_word0_raw").toUInt()==0xffffffffu&&
+            replay.value("_received").toMap().value("cpu32_stack_word1_raw").toUInt()==0x80000000u&&
+            replay.value("_ram_packets").toMap().value("2300004008").toString()==QStringLiteral("63FFFFFFFF80000000"),
+            "complete unsigned bytes survive journal roundtrip");
+        ok&=require(!MemsStructuredSample::currentFaultRead(v,now)&&
+            MemsStructuredSample::complementaryEngine2JStates(v,now).isEmpty()&&
+            !MemsStructuredSample::plotColumn("cpu32_stack_word0_raw")&&
+            !MemsStructuredSample::plotColumn("cpu32_stack_word1_raw"),"raw stack is not a DTC or physical graph");
+        tracker.faultClearAcknowledged(&v);
+        ok&=require(!MemsStructuredSample::currentComplementaryDiagnostic2J(v,"cpu32_stack_word0_raw",now)&&
+            v.value("_received").toMap().value("cpu32_stack_word0_raw").toUInt()==0xffffffffu,
+            "clear does not assert stack reset or delete evidence");
     }
 
     // Timeout retains the one outstanding RAM address; 21 is still usable.

@@ -108,3 +108,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - [Lot 94](LOT_94_INTEGRATION_SAUVEGARDE_ERREURS.md) — quatre champs, avertissements sauvegarde et communication, limites de la pile CPU32.
 
 - [Lot 95](LOT_95_INTEGRATION_INJECTION_ALLUMAGE.md) — deux états injection/allumage, aucune lecture supplémentaire.
+
+- [Lot 96](LOT_96_INTEGRATION_PILE_CPU32.md) — deux mots bruts CPU32, limites d'interprétation.

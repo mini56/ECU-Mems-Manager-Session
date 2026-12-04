@@ -82,3 +82,5 @@ Périmètre du dossier : recherches MEMS 2J récentes, pas l'intégralité histo
 - [Lot 94 : sauvegarde et erreurs internes](LOT_94_INTEGRATION_SAUVEGARDE_ERREURS.md) : raccordement et limites.
 
 - [Lot 95 : inhibition injection et demande arrêt bobines](LOT_95_INTEGRATION_INJECTION_ALLUMAGE.md) : raccordement des preuves antérieures.
+
+- [Lot 96 : copie brute CPU32](LOT_96_INTEGRATION_PILE_CPU32.md) : conservation des registres, aucun DTC inventé.

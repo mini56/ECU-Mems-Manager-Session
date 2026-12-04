@@ -44,6 +44,7 @@ inline bool plotColumn(const std::string &key){
     const std::string suffix="_received_at";
     return key!="frame80_raw"&&key!="frame7d_raw"&&key!="faults_raw"&&
         key!="_faults_current"&&key!="_faults_complete"&&key!="DATA_00_RAW"&&key!="DATA_06_RAW"&&
+        key!="cpu32_stack_word0_raw"&&key!="cpu32_stack_word1_raw"&&
         key!="_measurement_packets"&&key!="_measurement_packets_at"&&key!="_receipt_sequence"&&
         key!="_read_refusals"&&key!="_read_refusals_at"&&
         key!="_measurement_sources"&&key!="_measurement_available"&&

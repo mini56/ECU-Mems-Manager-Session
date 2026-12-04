@@ -370,6 +370,7 @@ void AnalysisTab::appendStructuredDiagnosticData(const QVariantMap &values,const
                 const auto &f=list.rows[i];
                 const QString key=QString::fromLatin1(f.key);
                 if(key==QStringLiteral("faults_raw")||key.startsWith(QStringLiteral("DATA_"))||
+                   key==QStringLiteral("cpu32_stack_word0_raw")||key==QStringLiteral("cpu32_stack_word1_raw")||
                    (injection2J&&!MemsStructuredSample::injectionField2J(key)))continue;
                 bool present=false;
                 for(const auto &prior:expanded)if(key==QString::fromLatin1(prior.key)){present=true;break;}
