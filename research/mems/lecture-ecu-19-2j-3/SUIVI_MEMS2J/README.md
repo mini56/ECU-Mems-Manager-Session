@@ -136,3 +136,5 @@ Périmètre du dossier : recherches MEMS 2J récentes, pas l'intégralité histo
 - [Lot 121 : textes secondaires](LOT_121_TRADUCTIONS_SECONDAIRES_2J.md) : groupes d'erreurs, Oui/Non, références MM2, contrôle des ressources.
 
 - [Lot 122](LOT_122_QUALIFICATION_RESET_PAGE_ADAPTATIONS.md) — chemin C9 confirmé statiquement dans neuf ROM ; réinitialisation de page, adaptations et historiques ; erratum BSET du lot 111. Aucun envoi ECU ni run.
+
+**Rectification utilisateur (04/12/2026).** La remise à zéro C9 concerne les données internes du calculateur. L'effacement des historiques internes est un effet normal de cette commande, et non un motif de blocage. Aucune sauvegarde préalable obligatoire ni action sur les journaux PC. Correction documentaire uniquement ; format d'émission et raccordement actif encore à établir. Aucun run.
