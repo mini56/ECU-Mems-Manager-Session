@@ -576,6 +576,30 @@ int main(int argc, char **argv)
     ok&=require(decodeFaults(coolantOnly).isEmpty()&&
                 unknownCoolantBits.size()==1&&unknownCoolantBits.at(0)==QStringLiteral("61/19 [12] = 02"),
                 "adjacent undocumented bit remains raw evidence");
+    // Lot 53: identical active/low/high analog channel index in nine ROMs.
+    // These are protocol offsets, not firmware authorization or RAM reads.
+    const struct { int offset; int mask; const char *label; } addedAnalogFaults[]={
+        {11,0x01,"VIS 1 : présent"},
+        {12,0x80,"Purge : présent"},
+        {13,0x08,"Cliquetis : présent"},
+        {13,0x20,"Lambda banc 2 : présent"},
+        {13,0x40,"Potentiomètre EGR : présent"}
+    };
+    for(const auto &entry:addedAnalogFaults){
+        QByteArray partial(entry.offset+1,char(0));
+        partial[0]=char(0x61);partial[1]=char(0x19);
+        partial[entry.offset]=char(entry.mask);
+        const auto decoded=decodeFaults(partial);
+        ok&=require(decoded.size()==1&&decoded.value(0)==QString::fromUtf8(entry.label)&&
+                    unassignedFaultBits(partial).isEmpty()&&decodeFaults(partial.left(entry.offset)).isEmpty(),
+                    "2J additional active analog fault, partial response and no firmware identity");
+        partial.resize(28);
+        for(int i=entry.offset+1;i<partial.size();++i)partial[i]=char(0);
+        QVariantMap actualFault;
+        noteFaultReadSuccess(&actualFault,partial,faultReadComplete(partial));
+        ok&=require(decodeFaults(partial)==decoded&&actualFault.value("_faults_uninterpreted").toStringList().isEmpty(),
+                    "2J new analog fault retained in complete DTC receipt");
+    }
     noteFaultReadSuccess(&v,faults,true);
     const auto oldStamp=v.value("_received_at").toMap().value("faults_raw");
     const auto oldBytes=v.value("faults_raw");

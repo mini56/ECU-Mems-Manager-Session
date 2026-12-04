@@ -228,6 +228,9 @@ inline const QList<FaultBitLabel>& faultBitLabels(){
         {9,0x04,"Papillon : tension haute"},
         {9,0x02,"Air admission : tension haute"},
         {9,0x01,"MAP : tension haute"},
+        // Same channel bit in the low/high logged and active masks: nine ROMs, lot 53.
+        {11,0x01,"VIS 1 : présent"},
+        {12,0x80,"Purge : présent"},
         {12,0x40,"Température extérieure : présent"},
         {12,0x20,"Alimentation : présent"},
         {12,0x10,"Température huile : présent"},
@@ -237,7 +240,10 @@ inline const QList<FaultBitLabel>& faultBitLabels(){
         // ms_coolant_sensor_fail (seven XF3 and two homologous ASM paths).
         {12,0x04,"Température liquide : présent"},
         {13,0x80,"Batterie : présent"},
+        {13,0x40,"Potentiomètre EGR : présent"},
+        {13,0x20,"Lambda banc 2 : présent"},
         {13,0x10,"Lambda banc 1 : présent"},
+        {13,0x08,"Cliquetis : présent"},
         {13,0x04,"Papillon : présent"},
         {13,0x02,"Air admission : présent"},
         {13,0x01,"MAP : présent"},
