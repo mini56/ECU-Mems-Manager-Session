@@ -70,3 +70,5 @@ Périmètre du dossier : recherches MEMS 2J récentes, pas l'intégralité histo
 - [Lot 88 : intégration lambda et états moteur](LOT_88_INTEGRATION_LAMBDA_ETATS.md) : reprise autorisée, priorité à l'intégration des preuves existantes avant de nouvelles recherches.
 
 - [Lot 89 : défauts lambda dans Erreurs et Analyse](LOT_89_EXPLOITATION_DEFAUTS_LAMBDA.md) : distinction 61/19 / 23/63, maintien des preuves.
+
+- [Lot 90 : états moteur 61/14](LOT_90_INTEGRATION_ETATS_MOTEUR.md) : cinq états raccordés, tests non exécutés.

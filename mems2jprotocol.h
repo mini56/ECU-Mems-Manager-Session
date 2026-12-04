@@ -810,6 +810,16 @@ inline bool decodeMeasurement(quint8 id, const QByteArray &p, QVariantMap *out)
         if(p.size()>=3){
             const auto v=byte(p,2);
             set(QStringLiteral("engine_status_raw"),v,v);
+            // Lot 62, verified masks in lot 90: independent ECU flags.
+            // Idle speed regulation is NOT the lambda feedback loop (61/13).
+            // Engine stopped is the ECU's flag, not an inference from RPM.
+            set(QStringLiteral("idle_control_closed_loop"),(v&0x01u)?1:0,v);
+            set(QStringLiteral("engine_cranking"),(v&0x08u)?1:0,v);
+            set(QStringLiteral("engine_started"),(v&0x10u)?1:0,v);
+            set(QStringLiteral("engine_stopped"),(v&0x20u)?1:0,v);
+            set(QStringLiteral("fuel_overrun_cutoff"),(v&0x40u)?1:0,v);
+            // Bit 2 duplicates the throttle state; bit 1 has no named
+            // source in the archived XF3s. Both remain in the raw byte.
             // Lot 83: sf_hispfco_status copied to bit 7 in all nine ROMs.
             set(QStringLiteral("fuel_high_speed_cutoff"),(v&0x80u)?1:0,v);
             decoded=true;

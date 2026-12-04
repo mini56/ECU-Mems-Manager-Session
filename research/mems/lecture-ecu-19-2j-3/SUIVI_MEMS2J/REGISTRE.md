@@ -63,3 +63,7 @@ Ordre utilisateur : terminer et intégrer les résultats déjà réalisés avant
 ## Intégration 89 — exploitation défauts lambda
 
 Lot 88 repris, sans nouveau balayage ROM : les quatre états de défaut lambda 23/63 sont raccordés à la liste existante de la page Erreurs, séparément des 81 correspondances 61/19. Absence, réponse périmée ou effacement ne vaut pas absence de défaut. Analyse : filtrage des points complémentaires lambda non courants, en direct et en relecture JSON/CSV. Les champs du lot 88 sont déjà repris par les catalogues du journal et du rapport. Tests sources non exécutés. Voir LOT_89_EXPLOITATION_DEFAUTS_LAMBDA.md.
+
+## Intégration 90 — états moteur 61/14
+
+Cinq états (ralenti en boucle fermée, démarrage, démarré, arrêté, coupure en décélération) intégrés à partir du lot 62, masques contrôlés sur neuf copies et sept XF3. Aucun nouveau polling ni DTC. Bit 02 non attribué; bit 04 papillon déjà lu. Tests sources 256 valeurs, non exécutés. Voir [lot 90](LOT_90_INTEGRATION_ETATS_MOTEUR.md). Prochaine intégration : causes de secours MAP et sondes d'air.

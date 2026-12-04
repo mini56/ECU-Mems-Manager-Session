@@ -122,6 +122,57 @@ int main(int argc, char **argv)
         ok&=require(!decodeRam2JRead(miniRam.at(2),QByteArray::fromHex("7f2310"),&fields),"negative reply not a RAM measurement");
     }
 
+    // Lot 90: all possible 61/14 status bytes, with no identity dependency.
+    {
+        const char *keys[]={"idle_control_closed_loop","engine_cranking","engine_started",
+                            "engine_stopped","fuel_overrun_cutoff","fuel_high_speed_cutoff"};
+        const unsigned masks[]={0x01,0x08,0x10,0x20,0x40,0x80};
+        QVariantMap states;
+        decodeMeasurement(0x13,QByteArray::fromHex("611301"),&states);
+        decodeMeasurement(0x0f,QByteArray::fromHex("610f00"),&states);
+        for(unsigned b=0;b<256;++b){
+            QByteArray packet=QByteArray::fromHex("6114");
+            packet.append(char(b));
+            ok&=require(decodeMeasurement(0x14,packet,&states),"ordinary status independent of ROM identification");
+            const auto raw=states.value("_received").toMap();
+            ok&=require(states.value("engine_status_raw").toUInt()==b&&
+                states.value("_measurement_packets").toMap().value("14").toByteArray()==packet,
+                "complete original status byte and packet retained");
+            for(int j=0;j<6;++j){
+                const QString key=QString::fromLatin1(keys[j]);
+                ok&=require(states.contains(key)&&states.value(key).toBool()==bool(b&masks[j])&&
+                    raw.value(key).toUInt()==b&&
+                    MemsStructuredSample::fieldAvailableForDisplay(states,key,QDateTime::currentMSecsSinceEpoch()),
+                    "independent engine status flag and raw source");
+            }
+            ok&=require(states.value("closed_loop").toBool()&&states.value("throttle_closed").toBool(),
+                "engine status does not overwrite lambda loop or throttle reading");
+        }
+        const auto rows=MemsStructuredSample::received2JDisplayRows(states,QDateTime::currentMSecsSinceEpoch());
+        const auto meta=MemsStructuredDisplay::additional2JFields();
+        for(int j=0;j<6;++j){
+            const QString key=QString::fromLatin1(keys[j]);
+            bool displayed=false;
+            for(int k=0;k<meta.count;++k)if(key==QString::fromLatin1(meta.rows[k].key))
+                for(const auto &row:rows)
+                    if(row.description==QString::fromUtf8(meta.rows[k].rawLabel)&&
+                        row.address==QStringLiteral("61/14")&&row.current)displayed=true;
+            ok&=require(displayed,"decoded engine status in existing data rows");
+        }
+        ok&=require(!decodeMeasurement(0x14,QByteArray::fromHex("6114"),&states),
+            "truncated status not decoded");
+        for(const auto *key:keys)
+            ok&=require(states.value(key).toBool()&&
+                !MemsStructuredSample::fieldAvailableForDisplay(states,QString::fromLatin1(key),QDateTime::currentMSecsSinceEpoch()),
+                "truncated status retains historical value without presenting it as current");
+        ok&=require(decodeMeasurement(0x14,QByteArray::fromHex("611400"),&states),
+            "received zero status valid");
+        for(const auto *key:keys)
+            ok&=require(states.contains(key)&&!states.value(key).toBool()&&
+                MemsStructuredSample::fieldAvailableForDisplay(states,QString::fromLatin1(key),QDateTime::currentMSecsSinceEpoch()),
+                "zero bit is inactive only after actual receipt");
+    }
+
     // Lots 64/83/86: synthetic masked values and post-clear freshness.
     {
         QVariantMap v;
