@@ -23,3 +23,5 @@ Catalogue commun, garde des preuves complémentaires, journal/rapport/Analyse vi
 
 ## Commandes actives
 Le contrôle des producteurs du signal de cancellation confirme, dans sept ROM à tables et KSJ3P008, des changements liés à l'état de session (par exemple ADJMP002 10CD66/10CDE6/10CE12 ; KSJ3P008 10D2F0/10D370/10D39C). Les producteurs au même bit dans KMJ7V001 ne sont pas homologues (10E130,10E172,10E1CE etc.) : ne pas extrapoler une commande universelle. Aucune libération individuelle supplémentaire établie; aucune commande active ajoutée. Pas de validation matérielle. Les limites des lots 49–52, 108 et 112 restent ouvertes.
+
+**Erratum du lot 127 :** la conclusion sur KMJ7V001 ci-dessus provenait du contrôle du mauvais bit de 065A. La cancellation utilise le bit 5, non le bit 4. Les producteurs 10EAC6/10EB46/10EB72 sont homologues et le consommateur 10E068–10E09A appelle la libération IAC indépendamment de d6. Voir [lot 127](LOT_127_LIBERATION_GLOBALE_SESSION.md). Ce mécanisme est global et ne prouve pas l'arrêt individuel.
