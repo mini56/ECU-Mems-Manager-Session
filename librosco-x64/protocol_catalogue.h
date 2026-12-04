@@ -181,6 +181,56 @@ MEMS_CODEC_API bool mems2j_decode_identity_evidence(
     const uint8_t* p0e,size_t n0e,const uint8_t* p32,size_t n32,
     const uint8_t* p33,size_t n33,mems_2j_identity_evidence* output);
 
+/* Passive RAM projection, based on the independently qualified request
+ * context for a 63 reply (which contains no echoed address). No I/O.
+ * Preserve every valid positive payload of 1..255 bytes, even if the
+ * request context is absent/invalid or its expected length disagrees.
+ * Only an attributed exact-length response may supply field values;
+ * caller establishes attribution, address safety and descriptor meaning.
+ * Each descriptor is independent: an invalid/absent field cannot erase
+ * another. Width is 1, 2 or 4, big endian. Mask !=0 is a Boolean byte.
+ * Unmasked fields are signed unless unsigned_value=1; factor multiplies
+ * the value. Raw remains available even if scaling/mask is invalid.
+ * Results correspond to the first min(field_count,capacity) descriptors.
+ * With either optional array NULL only raw evidence is returned.
+ * Arrays and outputs must not overlap. No fixed field-count limit.
+ * False leaves outputs unchanged (invalid payload or NULL evidence). */
+typedef struct mems_2j_ram_field {
+    double factor;
+    uint32_t address;
+    uint8_t width,mask,unsigned_value,reserved;
+    char key[48];
+} mems_2j_ram_field;
+enum mems_2j_ram_field_flags {
+    MEMS_2J_RAM_RAW=1u,MEMS_2J_RAM_VALUE=2u,MEMS_2J_RAM_INVALID=4u
+};
+typedef struct mems_2j_ram_value {
+    double value;
+    uint32_t raw;
+    uint8_t flags,reserved[3];
+} mems_2j_ram_value;
+typedef struct mems_2j_ram_evidence {
+    uint32_t address;
+    uint16_t requested_count,length;
+    uint8_t length_matches,reserved[3];
+    uint8_t raw[MEMS_CODEC_MAX_PAYLOAD],reserved2;
+} mems_2j_ram_evidence;
+MEMS_CODEC_API bool mems2j_decode_ram_fields(
+    const uint8_t* payload,size_t length,bool attributed,uint32_t address,uint16_t requested_count,
+    const mems_2j_ram_field* fields,size_t field_count,mems_2j_ram_value* values,size_t capacity,
+    mems_2j_ram_evidence* evidence);
+/* Documentary diagnostic-bit descriptors from the nine examined 2J ROM
+ * layouts, matching the pinned application. Exact 8-byte reference,
+ * ASCII case insensitive. Return total descriptors; NULL output queries
+ * count, short capacity receives prefix. Zero means no documentary map,
+ * not ECU incompatibility or absence of faults. Generic decoder above
+ * accepts independently qualified descriptors for ANY firmware.
+ * A descriptor is not permission to read the address or a physical
+ * validation of the circuit. Distinguish fault, historical flag, sensor
+ * fallback, input/state and system warning; no new DTC assignment. */
+MEMS_CODEC_API size_t mems2j_documented_ram_diagnostics(const char* reference,size_t length,
+    mems_2j_ram_field* fields,size_t capacity);
+
 /* MEMS3: 9600 8E1, B8 13 F7 LEN PAYLOAD XOR.
  * Reply header may differ; framing validates length and XOR.
  */

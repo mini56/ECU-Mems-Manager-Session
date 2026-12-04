@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
 static unsigned long checks;
 #define CHECK(x) do { ++checks; if(!(x)){fprintf(stderr,"FAIL line %d: %s\n",__LINE__,#x);exit(1);} }while(0)
 static uint16_t reference_key(uint16_t seed)
@@ -298,6 +299,86 @@ int main(void)
         CHECK(mems2j_decode_identity_evidence(a,18,b,256,c,18,&identity));
         CHECK(identity.packet_mask==4u&&!strcmp(identity.consistent_name,"UNKNOWN1"));
         CHECK(!mems2j_decode_identity_evidence(a,18,b,18,c,18,NULL));
+    }
+    /* Independently qualified RAM context and documentary fault bits.
+     * Check every received length, signed/unsigned widths, bad field
+     * metadata, arbitrary new addresses and all nine known maps. */
+    {
+        uint8_t packet[255];memset(packet,0xFF,sizeof(packet));packet[0]=0x63;
+        mems_2j_ram_field fields[20]={0};
+        mems_2j_ram_value values[20],prior[20];
+        mems_2j_ram_evidence e,old;
+        fields[0]=(mems_2j_ram_field){1.0,0x1234,1,1,0,0,"new_flag"};
+        fields[1]=(mems_2j_ram_field){0.5,0x1235,2,0,0,0,"signed_word"};
+        fields[2]=(mems_2j_ram_field){1.0,0x1237,4,0,1,0,"unsigned_long"};
+        fields[3]=(mems_2j_ram_field){0.001,0x1237,4,0,0,0,"signed_long"};
+        fields[4]=(mems_2j_ram_field){1.0,0x1234,3,0,0,0,"bad_width"};
+        fields[5]=(mems_2j_ram_field){1.0,0x1234,2,1,0,0,"bad_mask"};
+        fields[6]=(mems_2j_ram_field){INFINITY,0x1234,1,0,0,0,"bad_factor"};
+        fields[7]=(mems_2j_ram_field){1.0,0x1233,1,0,0,0,"before"};
+        fields[8]=(mems_2j_ram_field){1.0,0x1332,1,0,0,0,"after"};
+        for(unsigned i=9;i<20u;++i)fields[i]=fields[0];
+        memset(prior,0xA5,sizeof(prior));
+        for(size_t n=1;n<=255u;++n)for(unsigned attributed=0;attributed<2u;++attributed){
+            memcpy(values,prior,sizeof(values));
+            CHECK(mems2j_decode_ram_fields(packet,n,attributed!=0,0x1234,254,fields,20,19, &e));
+            CHECK(e.length==n&&!memcmp(e.raw,packet,n)&&e.length_matches==(attributed&&n==255u));
+            CHECK(!memcmp(&values[19],&prior[19],sizeof(values[19])));
+            if(e.length_matches){
+                CHECK(values[0].flags==3u&&values[0].raw==255u&&values[0].value==1.0);
+                CHECK(values[1].flags==3u&&values[1].raw==65535u&&values[1].value==-0.5);
+                CHECK(values[2].flags==3u&&values[2].raw==UINT32_MAX&&values[2].value==4294967295.0);
+                CHECK(values[3].flags==3u&&values[3].raw==UINT32_MAX&&values[3].value==-0.001);
+                CHECK(values[5].flags==5u&&values[5].raw==65535u);
+                CHECK(values[6].flags==5u&&values[6].raw==255u);
+                CHECK(values[18].flags==3u&&values[18].value==1.0);
+            }else CHECK(!values[0].flags&&!values[1].flags&&!values[2].flags&&!values[3].flags);
+            CHECK(values[4].flags==4u&&!values[7].flags&&!values[8].flags);
+        }
+        CHECK(mems2j_decode_ram_fields(packet,2,true,0xFFFFFFu,1,NULL,0,NULL,0,&e)&&e.length_matches);
+        CHECK(mems2j_decode_ram_fields(packet,3,true,0xFFFFFFu,2,NULL,0,NULL,0,&e)&&!e.length_matches);
+        CHECK(mems2j_decode_ram_fields(packet,1,true,0,0,NULL,0,NULL,0,&e)&&!e.length_matches);
+        memset(&old,0xA5,sizeof(old));memcpy(&e,&old,sizeof(e));memcpy(values,prior,sizeof(values));
+        packet[0]=0x7F;
+        CHECK(!mems2j_decode_ram_fields(packet,3,true,0,2,fields,20,values,20,&e));
+        CHECK(!memcmp(&e,&old,sizeof(e))&&!memcmp(values,prior,sizeof(values)));
+        packet[0]=0x63;
+        static const char* const refs[]={"ADJMP002","ADJMP003","KMJ7P003","KMJ7V001","KSJBI009","KSJBP005","KSJBP007","KSJ3P008","KSJ3P010"};
+        static const unsigned expected[]={22,22,26,26,21,21,21,20,20};
+        static const uint16_t lambda[]={0x4E4u,0x4EEu,0x5ADu,0x5B3u,0x548u,0x4F4u,0x4F4u,0x507u,0x505u};
+        static const uint16_t map_range[]={0x56Eu,0x578u,0x642u,0x64Au,0x5D2u,0x57Eu,0x57Eu,0x592u,0x590u};
+        static const uint8_t range_mask[]={0x1u,0x1u,0x80u,0x80u,0x1u,0x1u,0x1u,0x1u,0x1u};
+        for(unsigned i=0;i<9u;++i){
+            mems_2j_ram_field map[32];memset(map,0xA5,sizeof(map));
+            CHECK(mems2j_documented_ram_diagnostics(refs[i],8,NULL,0)==expected[i]);
+            CHECK(mems2j_documented_ram_diagnostics(refs[i],8,map,32)==expected[i]);
+            CHECK(!strcmp(map[0].key,"lambda_fault1_present")&&map[0].address==lambda[i]&&map[0].mask==1u);
+            unsigned ranges=0;
+            for(unsigned j=0;j<expected[i];++j){
+                CHECK(map[j].width==1u&&map[j].mask&&map[j].factor==1.0&&map[j].key[0]);
+                if(!strcmp(map[j].key,"map_range_backup_logged")){
+                    ++ranges;CHECK(map[j].address==map_range[i]&&map[j].mask==range_mask[i]);
+                }
+                /* Every byte value for every diagnostic descriptor. */
+                for(unsigned byte=0;byte<256u;++byte){
+                    packet[1]=(uint8_t)byte;
+                    CHECK(mems2j_decode_ram_fields(packet,2,true,map[j].address,1,map+j,1,values,1,&e));
+                    CHECK(values[0].flags==3u&&values[0].raw==byte&&values[0].value==(double)((byte&map[j].mask)!=0u));
+                }
+            }
+            CHECK(ranges==1u);
+            mems_2j_ram_field single[2];memset(single,0xA5,sizeof(single));
+            CHECK(mems2j_documented_ram_diagnostics(refs[i],8,single,1)==expected[i]);
+            CHECK(!memcmp(&single[0],&map[0],sizeof(single[0])));
+            const uint8_t* untouched=(const uint8_t*)&single[1];
+            for(size_t j=0;j<sizeof(single[1]);++j)CHECK(untouched[j]==0xA5);
+        }
+        CHECK(mems2j_documented_ram_diagnostics("adjmp002",8,NULL,0)==expected[0]);
+        CHECK(!mems2j_documented_ram_diagnostics("UNKNOWN1",8,NULL,0));
+        CHECK(!mems2j_documented_ram_diagnostics(NULL,8,NULL,0));
+        /* Generic descriptor works regardless of documentary lookup. */
+        packet[1]=0;CHECK(mems2j_decode_ram_fields(packet,2,true,0x1234,1,fields,1,values,1,&e)&&
+            values[0].flags==3u&&values[0].value==0.0);
     }
     /* MEMS3 evidence is lossless even when the compact projection fails.
      * Check every ID and length, unsigned values and independent raw words. */

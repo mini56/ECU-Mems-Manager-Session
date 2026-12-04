@@ -268,3 +268,5 @@ EXPORTS
     mems_manager_auto_read_measurement_full @264
     mems2j_decode_measurement_full_layout @265
     mems2j_decode_identity_evidence @266
+    mems2j_decode_ram_fields @267
+    mems2j_documented_ram_diagnostics @268

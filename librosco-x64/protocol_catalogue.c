@@ -1,5 +1,6 @@
 #include "protocol_catalogue.h"
 #include <string.h>
+#include <math.h>
 
 static uint16_t read_be16(const uint8_t* p)
 {
@@ -510,6 +511,301 @@ bool mems2j_decode_identity_evidence(
         if(matches>=2u||r.candidate_count==1u)memcpy(r.display_name,r.candidates[i],9);
     }
     *output=r;return true;
+}
+
+bool mems2j_decode_ram_fields(
+    const uint8_t* payload,size_t length,bool attributed,uint32_t address,uint16_t requested_count,
+    const mems_2j_ram_field* fields,size_t field_count,mems_2j_ram_value* values,size_t capacity,
+    mems_2j_ram_evidence* evidence)
+{
+    if(!payload||!evidence||!length||length>MEMS_CODEC_MAX_PAYLOAD||payload[0]!=0x63u)return false;
+    mems_2j_ram_evidence r={0};
+    r.address=address;r.requested_count=requested_count;r.length=(uint16_t)length;
+    memcpy(r.raw,payload,length);
+    r.length_matches=(uint8_t)(attributed&&requested_count>=1u&&requested_count<=MEMS_CODEC_MAX_PAYLOAD-1u&&
+        address<UINT32_C(0x1000000)&&requested_count<=UINT32_C(0x1000000)-address&&
+        length==(size_t)requested_count+1u);
+    const size_t count=fields&&values?(field_count<capacity?field_count:capacity):0u;
+    for(size_t i=0;i<count;++i){
+        mems_2j_ram_value v={0};
+        const mems_2j_ram_field* f=&fields[i];
+        if(f->width!=1u&&f->width!=2u&&f->width!=4u)v.flags=MEMS_2J_RAM_INVALID;
+        else if(r.length_matches&&f->address>=address){
+            const uint32_t off=f->address-address;
+            if(off<requested_count&&f->width<=requested_count-off){
+                for(unsigned j=0;j<f->width;++j)v.raw=(v.raw<<8)|r.raw[1u+off+j];
+                v.flags=MEMS_2J_RAM_RAW;
+                if((f->mask&&f->width!=1u)||f->unsigned_value>1u||
+                   (!f->mask&&!isfinite(f->factor)))v.flags|=MEMS_2J_RAM_INVALID;
+                else{
+                    const uint64_t modulus=UINT64_C(1)<<(8u*f->width);
+                    const int64_t signed_value=(uint64_t)v.raw>=modulus/2u?
+                        (int64_t)v.raw-(int64_t)modulus:(int64_t)v.raw;
+                    const double number=f->mask?(double)((v.raw&f->mask)!=0u):
+                        (f->unsigned_value?(double)v.raw:(double)signed_value)*f->factor;
+                    if(isfinite(number)){v.value=number;v.flags|=MEMS_2J_RAM_VALUE;}
+                    else v.flags|=MEMS_2J_RAM_INVALID;
+                }
+            }
+        }
+        values[i]=v;
+    }
+    *evidence=r;return true;
+}
+
+/* Source: current program documentedRam2JReads (lot 126), only the
+ * proven diagnostic observations. No automatic selection or active read. */
+typedef struct ram_diagnostic_bit {const char* key;uint16_t address;uint8_t mask;} ram_diagnostic_bit;
+static const ram_diagnostic_bit ram_diag_0[]={
+    {"lambda_fault1_present",0x4E4u,0x1u},
+    {"lambda_fault1_logged",0x4E7u,0x1u},
+    {"lambda_fitted1",0x4E6u,0x1u},
+    {"intake_air_backup_active",0x56Cu,0x2u},
+    {"ambient_air_failure_flag",0x56Cu,0x8u},
+    {"map_range_backup_logged",0x56Eu,0x1u},
+    {"map_variation_backup_logged",0x571u,0x1u},
+    {"map_backup_active",0x575u,0x2u},
+    {"engine_failed_start",0x576u,0x4u},
+    {"crank_missing_tooth_validation_failed",0x21Eu,0x1u},
+    {"crank_missing_tooth_interval_invalid",0x226u,0x10u},
+    {"cam_signal_ok",0x221u,0x1u},
+    {"ecu_serial_noise_flag",0x573u,0x20u},
+    {"ecu_serial_data_loss_flag",0x574u,0x20u},
+    {"ecu_serial_frame_error_flag",0x577u,0x1u},
+    {"ecu_serial_unexpected_interrupt_flag",0x224u,0x1u},
+    {"idle_control_abort_flag",0x57Eu,0x20u},
+    {"adaptation_disabled_fault_flag",0x57Eu,0x8u},
+    {"ecu_tx_buffer_loss_flag",0x5B4u,0x4u},
+    {"ecu_saved_data_defaults_warning",0x221u,0x2u},
+    {"ecu_saved_data_not_latest_warning",0x222u,0x2u},
+    {"ecu_message_contents_error_flag",0x57Cu,0x8u},
+};
+static const ram_diagnostic_bit ram_diag_1[]={
+    {"lambda_fault1_present",0x4EEu,0x1u},
+    {"lambda_fault1_logged",0x4F1u,0x1u},
+    {"lambda_fitted1",0x4F0u,0x1u},
+    {"intake_air_backup_active",0x576u,0x2u},
+    {"ambient_air_failure_flag",0x576u,0x8u},
+    {"map_range_backup_logged",0x578u,0x1u},
+    {"map_variation_backup_logged",0x57Bu,0x1u},
+    {"map_backup_active",0x57Fu,0x2u},
+    {"engine_failed_start",0x580u,0x4u},
+    {"crank_missing_tooth_validation_failed",0x21Eu,0x1u},
+    {"crank_missing_tooth_interval_invalid",0x226u,0x10u},
+    {"cam_signal_ok",0x221u,0x1u},
+    {"ecu_serial_noise_flag",0x57Du,0x20u},
+    {"ecu_serial_data_loss_flag",0x57Eu,0x20u},
+    {"ecu_serial_frame_error_flag",0x581u,0x1u},
+    {"ecu_serial_unexpected_interrupt_flag",0x224u,0x1u},
+    {"idle_control_abort_flag",0x588u,0x20u},
+    {"adaptation_disabled_fault_flag",0x588u,0x8u},
+    {"ecu_tx_buffer_loss_flag",0x5BCu,0x4u},
+    {"ecu_saved_data_defaults_warning",0x221u,0x2u},
+    {"ecu_saved_data_not_latest_warning",0x222u,0x2u},
+    {"ecu_message_contents_error_flag",0x586u,0x8u},
+};
+static const ram_diagnostic_bit ram_diag_2[]={
+    {"lambda_fault1_present",0x5ADu,0x1u},
+    {"lambda_fault1_logged",0x5B0u,0x1u},
+    {"lambda_fitted1",0x5AFu,0x1u},
+    {"lambda_fault2_present",0x5ADu,0x2u},
+    {"lambda_fault2_logged",0x5B0u,0x2u},
+    {"lambda_fitted2",0x5AFu,0x2u},
+    {"intake_air_backup_active",0x641u,0x2u},
+    {"ambient_air_failure_flag",0x641u,0x8u},
+    {"map_range_backup_logged",0x642u,0x80u},
+    {"map_variation_backup_logged",0x645u,0x80u},
+    {"map_backup_active",0x64Au,0x2u},
+    {"engine_failed_start",0x64Bu,0x4u},
+    {"crank_missing_tooth_validation_failed",0x29Bu,0x2u},
+    {"crank_missing_tooth_interval_invalid",0x2A5u,0x20u},
+    {"cam_signal_ok",0x29Eu,0x80u},
+    {"cam_sync_loss_detected",0x2A4u,0x4u},
+    {"ecu_serial_noise_flag",0x648u,0x20u},
+    {"ecu_serial_data_loss_flag",0x649u,0x20u},
+    {"ecu_serial_frame_error_flag",0x64Cu,0x1u},
+    {"ecu_serial_unexpected_interrupt_flag",0x2A2u,0x20u},
+    {"idle_control_abort_flag",0x653u,0x20u},
+    {"adaptation_disabled_fault_flag",0x653u,0x8u},
+    {"ecu_tx_buffer_loss_flag",0x68Au,0x4u},
+    {"ecu_saved_data_defaults_warning",0x29Fu,0x1u},
+    {"ecu_saved_data_not_latest_warning",0x2A0u,0x4u},
+    {"ecu_message_contents_error_flag",0x651u,0x8u},
+};
+static const ram_diagnostic_bit ram_diag_3[]={
+    {"lambda_fault1_present",0x5B3u,0x1u},
+    {"lambda_fault1_logged",0x5B6u,0x1u},
+    {"lambda_fitted1",0x5B5u,0x1u},
+    {"lambda_fault2_present",0x5B3u,0x2u},
+    {"lambda_fault2_logged",0x5B6u,0x2u},
+    {"lambda_fitted2",0x5B5u,0x2u},
+    {"intake_air_backup_active",0x649u,0x2u},
+    {"ambient_air_failure_flag",0x649u,0x8u},
+    {"map_range_backup_logged",0x64Au,0x80u},
+    {"map_variation_backup_logged",0x64Du,0x80u},
+    {"map_backup_active",0x652u,0x2u},
+    {"engine_failed_start",0x653u,0x4u},
+    {"crank_missing_tooth_validation_failed",0x29Eu,0x2u},
+    {"crank_missing_tooth_interval_invalid",0x2A8u,0x20u},
+    {"cam_signal_ok",0x2A1u,0x80u},
+    {"cam_sync_loss_detected",0x2A7u,0x4u},
+    {"ecu_serial_noise_flag",0x650u,0x20u},
+    {"ecu_serial_data_loss_flag",0x651u,0x20u},
+    {"ecu_serial_frame_error_flag",0x654u,0x1u},
+    {"ecu_serial_unexpected_interrupt_flag",0x2A5u,0x20u},
+    {"idle_control_abort_flag",0x65Bu,0x40u},
+    {"adaptation_disabled_fault_flag",0x65Bu,0x10u},
+    {"ecu_tx_buffer_loss_flag",0x692u,0x4u},
+    {"ecu_saved_data_defaults_warning",0x2A2u,0x1u},
+    {"ecu_saved_data_not_latest_warning",0x2A3u,0x4u},
+    {"ecu_message_contents_error_flag",0x659u,0x10u},
+};
+static const ram_diagnostic_bit ram_diag_4[]={
+    {"lambda_fault1_present",0x548u,0x1u},
+    {"lambda_fault1_logged",0x54Bu,0x1u},
+    {"lambda_fitted1",0x54Au,0x1u},
+    {"intake_air_backup_active",0x5D0u,0x4u},
+    {"ambient_air_failure_flag",0x5D0u,0x10u},
+    {"map_range_backup_logged",0x5D2u,0x1u},
+    {"map_variation_backup_logged",0x5D5u,0x2u},
+    {"map_backup_active",0x5D9u,0x4u},
+    {"crank_missing_tooth_validation_failed",0x27Bu,0x1u},
+    {"crank_missing_tooth_interval_invalid",0x284u,0x1u},
+    {"cam_signal_ok",0x27Eu,0x8u},
+    {"ecu_serial_noise_flag",0x5D7u,0x40u},
+    {"ecu_serial_data_loss_flag",0x5D8u,0x40u},
+    {"ecu_serial_frame_error_flag",0x5DBu,0x4u},
+    {"ecu_serial_unexpected_interrupt_flag",0x281u,0x10u},
+    {"idle_control_abort_flag",0x5E2u,0x80u},
+    {"adaptation_disabled_fault_flag",0x5E2u,0x20u},
+    {"ecu_tx_buffer_loss_flag",0x618u,0x4u},
+    {"ecu_saved_data_defaults_warning",0x27Eu,0x10u},
+    {"ecu_saved_data_not_latest_warning",0x27Fu,0x10u},
+    {"ecu_message_contents_error_flag",0x5E0u,0x20u},
+};
+static const ram_diagnostic_bit ram_diag_5[]={
+    {"lambda_fault1_present",0x4F4u,0x1u},
+    {"lambda_fault1_logged",0x4F7u,0x1u},
+    {"lambda_fitted1",0x4F6u,0x1u},
+    {"intake_air_backup_active",0x57Cu,0x4u},
+    {"ambient_air_failure_flag",0x57Cu,0x10u},
+    {"map_range_backup_logged",0x57Eu,0x1u},
+    {"map_variation_backup_logged",0x581u,0x2u},
+    {"map_backup_active",0x585u,0x4u},
+    {"crank_missing_tooth_validation_failed",0x229u,0x1u},
+    {"crank_missing_tooth_interval_invalid",0x232u,0x1u},
+    {"cam_signal_ok",0x22Cu,0x8u},
+    {"ecu_serial_noise_flag",0x583u,0x40u},
+    {"ecu_serial_data_loss_flag",0x584u,0x40u},
+    {"ecu_serial_frame_error_flag",0x587u,0x4u},
+    {"ecu_serial_unexpected_interrupt_flag",0x22Fu,0x10u},
+    {"idle_control_abort_flag",0x58Eu,0x80u},
+    {"adaptation_disabled_fault_flag",0x58Eu,0x20u},
+    {"ecu_tx_buffer_loss_flag",0x5C4u,0x4u},
+    {"ecu_saved_data_defaults_warning",0x22Cu,0x10u},
+    {"ecu_saved_data_not_latest_warning",0x22Du,0x10u},
+    {"ecu_message_contents_error_flag",0x58Cu,0x20u},
+};
+static const ram_diagnostic_bit ram_diag_6[]={
+    {"lambda_fault1_present",0x4F4u,0x1u},
+    {"lambda_fault1_logged",0x4F7u,0x1u},
+    {"lambda_fitted1",0x4F6u,0x1u},
+    {"intake_air_backup_active",0x57Cu,0x4u},
+    {"ambient_air_failure_flag",0x57Cu,0x10u},
+    {"map_range_backup_logged",0x57Eu,0x1u},
+    {"map_variation_backup_logged",0x581u,0x2u},
+    {"map_backup_active",0x585u,0x4u},
+    {"crank_missing_tooth_validation_failed",0x229u,0x1u},
+    {"crank_missing_tooth_interval_invalid",0x232u,0x1u},
+    {"cam_signal_ok",0x22Cu,0x8u},
+    {"ecu_serial_noise_flag",0x583u,0x40u},
+    {"ecu_serial_data_loss_flag",0x584u,0x40u},
+    {"ecu_serial_frame_error_flag",0x587u,0x4u},
+    {"ecu_serial_unexpected_interrupt_flag",0x22Fu,0x10u},
+    {"idle_control_abort_flag",0x58Eu,0x80u},
+    {"adaptation_disabled_fault_flag",0x58Eu,0x20u},
+    {"ecu_tx_buffer_loss_flag",0x5C4u,0x4u},
+    {"ecu_saved_data_defaults_warning",0x22Cu,0x10u},
+    {"ecu_saved_data_not_latest_warning",0x22Du,0x10u},
+    {"ecu_message_contents_error_flag",0x58Cu,0x20u},
+};
+static const ram_diagnostic_bit ram_diag_7[]={
+    {"lambda_fault1_present",0x507u,0x1u},
+    {"lambda_fault1_logged",0x50Au,0x1u},
+    {"intake_air_backup_active",0x590u,0x4u},
+    {"ambient_air_failure_flag",0x590u,0x10u},
+    {"map_range_backup_logged",0x592u,0x1u},
+    {"map_variation_backup_logged",0x595u,0x2u},
+    {"map_backup_active",0x599u,0x4u},
+    {"crank_missing_tooth_validation_failed",0x232u,0x1u},
+    {"crank_missing_tooth_interval_invalid",0x23Bu,0x1u},
+    {"cam_signal_ok",0x235u,0x8u},
+    {"ecu_serial_noise_flag",0x597u,0x40u},
+    {"ecu_serial_data_loss_flag",0x598u,0x40u},
+    {"ecu_serial_frame_error_flag",0x59Bu,0x4u},
+    {"ecu_serial_unexpected_interrupt_flag",0x238u,0x10u},
+    {"idle_control_abort_flag",0x5A2u,0x80u},
+    {"adaptation_disabled_fault_flag",0x5A2u,0x20u},
+    {"ecu_tx_buffer_loss_flag",0x5D8u,0x4u},
+    {"ecu_saved_data_defaults_warning",0x235u,0x10u},
+    {"ecu_saved_data_not_latest_warning",0x236u,0x10u},
+    {"ecu_message_contents_error_flag",0x5A0u,0x20u},
+};
+static const ram_diagnostic_bit ram_diag_8[]={
+    {"lambda_fault1_present",0x505u,0x1u},
+    {"lambda_fault1_logged",0x508u,0x1u},
+    {"intake_air_backup_active",0x58Eu,0x4u},
+    {"ambient_air_failure_flag",0x58Eu,0x10u},
+    {"map_range_backup_logged",0x590u,0x1u},
+    {"map_variation_backup_logged",0x593u,0x2u},
+    {"map_backup_active",0x597u,0x4u},
+    {"crank_missing_tooth_validation_failed",0x232u,0x1u},
+    {"crank_missing_tooth_interval_invalid",0x23Bu,0x1u},
+    {"cam_signal_ok",0x235u,0x8u},
+    {"ecu_serial_noise_flag",0x595u,0x40u},
+    {"ecu_serial_data_loss_flag",0x596u,0x40u},
+    {"ecu_serial_frame_error_flag",0x599u,0x4u},
+    {"ecu_serial_unexpected_interrupt_flag",0x238u,0x10u},
+    {"idle_control_abort_flag",0x5A0u,0x80u},
+    {"adaptation_disabled_fault_flag",0x5A0u,0x20u},
+    {"ecu_tx_buffer_loss_flag",0x5D4u,0x4u},
+    {"ecu_saved_data_defaults_warning",0x235u,0x10u},
+    {"ecu_saved_data_not_latest_warning",0x236u,0x10u},
+    {"ecu_message_contents_error_flag",0x59Eu,0x20u},
+};
+static const struct ram_diagnostic_map {
+    char reference[9];const ram_diagnostic_bit* bits;size_t count;
+} ram_diagnostic_maps[]={
+    {"ADJMP002",ram_diag_0,sizeof(ram_diag_0)/sizeof(ram_diag_0[0])},
+    {"ADJMP003",ram_diag_1,sizeof(ram_diag_1)/sizeof(ram_diag_1[0])},
+    {"KMJ7P003",ram_diag_2,sizeof(ram_diag_2)/sizeof(ram_diag_2[0])},
+    {"KMJ7V001",ram_diag_3,sizeof(ram_diag_3)/sizeof(ram_diag_3[0])},
+    {"KSJBI009",ram_diag_4,sizeof(ram_diag_4)/sizeof(ram_diag_4[0])},
+    {"KSJBP005",ram_diag_5,sizeof(ram_diag_5)/sizeof(ram_diag_5[0])},
+    {"KSJBP007",ram_diag_6,sizeof(ram_diag_6)/sizeof(ram_diag_6[0])},
+    {"KSJ3P008",ram_diag_7,sizeof(ram_diag_7)/sizeof(ram_diag_7[0])},
+    {"KSJ3P010",ram_diag_8,sizeof(ram_diag_8)/sizeof(ram_diag_8[0])},
+};
+size_t mems2j_documented_ram_diagnostics(const char* reference,size_t length,
+    mems_2j_ram_field* fields,size_t capacity)
+{
+    char normalized[9]={0};
+    if(!reference||length!=8u||!normalize_identity8((const uint8_t*)reference,normalized))return 0;
+    for(size_t i=0;i<sizeof(ram_diagnostic_maps)/sizeof(ram_diagnostic_maps[0]);++i){
+        const struct ram_diagnostic_map* m=&ram_diagnostic_maps[i];
+        if(strcmp(m->reference,normalized))continue;
+        if(fields){
+            const size_t n=m->count<capacity?m->count:capacity;
+            for(size_t j=0;j<n;++j){
+                mems_2j_ram_field f={0};
+                f.address=m->bits[j].address;f.width=1;f.mask=m->bits[j].mask;
+                f.factor=1.0;memcpy(f.key,m->bits[j].key,strlen(m->bits[j].key)+1u);
+                fields[j]=f;
+            }
+        }
+        return m->count;
+    }
+    return 0;
 }
 
 /* MEMS3 -- separate 8E1 XOR protocol, never ROSCO / 2J. */
