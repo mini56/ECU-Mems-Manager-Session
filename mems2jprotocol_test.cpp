@@ -396,6 +396,69 @@ int main(int argc, char **argv)
                 "received zero not an absent value");
     }
 
+    // Lot 99: layout-specific labels never replace common received fields.
+    {
+        const auto packet=QByteArray::fromHex("610a271001f401902762025801c8048e");
+        const auto status=QByteArray::fromHex("611302");
+        const char *names[]={"KMJ7P003","KMJ7V001","ADJMP002","ADJMP003","KSJBI009","KSJBP005","KSJBP007","KSJ3P008","KSJ3P010","UNKNOWN1"};
+        for(int j=0;j<10;++j){
+            QVariantMap v;
+            QByteArray id=QByteArray::fromHex("6132");id.append(names[j]);
+            decodeMeasurement(0x32,id,&v);
+            ok&=require(decodeMeasurement(0x0a,packet,&v)&&decodeMeasurement(0x13,status,&v),"common lambda packet accepted for every identity");
+            ok&=require(qAbs(v.value("lambda_other_correction_percent").toDouble()-100.82)<0.0001&&
+                qAbs(v.value("lambda2_acquired_v").toDouble()-0.456)<0.0001&&
+                v.value("lambda_feedback_bit1").toBool()&&!v.value("closed_loop").toBool(),
+                "neutral correction, acquisition and feedback bits retained on all layouts");
+            const auto now=QDateTime::currentMSecsSinceEpoch();
+            if(j<2){
+                ok&=require(qAbs(v.value("lambda_bank2_feedback_percent").toDouble()-100.82)<0.0001&&
+                    qAbs(v.value("lambda_bank2_voltage_v").toDouble()-0.600)<0.0001&&
+                    v.value("lambda_bank2_closed_loop").toBool()&&
+                    !v.contains("lambda_bank1_average_percent"),"documented bank 2 layout and independent state");
+                ok&=require(v.value("_received").toMap().value("lambda_bank2_voltage_v").toUInt()==600u&&
+                    MemsStructuredSample::fieldAvailableForDisplay(v,"lambda_bank2_voltage_v",now),"actual received bank 2 voltage");
+            }else if(j<7){
+                ok&=require(qAbs(v.value("lambda_bank1_average_percent").toDouble()-100.82)<0.0001&&
+                    !v.contains("lambda_bank2_feedback_percent")&&!v.contains("lambda_bank2_voltage_v")&&
+                    !v.contains("lambda_bank2_closed_loop"),"average not mislabelled as bank 2");
+            }else{
+                ok&=require(!v.contains("lambda_bank1_average_percent")&&!v.contains("lambda_bank2_feedback_percent")&&
+                    !v.contains("lambda_bank2_voltage_v")&&!v.contains("lambda_bank2_closed_loop"),
+                    "unproven labels not guessed; packet still accepted");
+            }
+        }
+        QVariantMap v;
+        decodeMeasurement(0x0a,packet,&v);decodeMeasurement(0x13,status,&v);
+        ok&=require(!v.contains("lambda_bank2_voltage_v")&&v.contains("lambda_other_correction_percent"),"unidentified ECU retains common measurement");
+        decodeMeasurement(0x32,QByteArray("a2KMJ7P003",10),&v);
+        ok&=require(!v.contains("lambda_bank2_voltage_v"),"identity alone does not manufacture a new sample");
+        decodeMeasurement(0x0a,packet,&v);decodeMeasurement(0x13,status,&v);
+        const auto oldAt=MemsStructuredSample::receivedAt(v,"lambda_bank2_voltage_v");
+        const auto record=MemsStructuredSample::readReceivedEvidenceJson(MemsStructuredSample::receivedEvidenceJson(v));
+        ok&=require(MemsStructuredSample::currentVariantLambda2J(record,"lambda_bank2_voltage_v",QDateTime::currentMSecsSinceEpoch())&&
+            record.value("_received").toMap().value("lambda_bank2_voltage_v").toUInt()==600u,
+            "bank 2 evidence survives journal");
+        decodeMeasurement(0x0a,QByteArray::fromHex("610a271001f401902762"),&v);
+        ok&=require(!MemsStructuredSample::fieldAvailableForDisplay(v,"lambda_bank2_voltage_v",QDateTime::currentMSecsSinceEpoch())&&
+            MemsStructuredSample::receivedAt(v,"lambda_bank2_voltage_v")==oldAt&&
+            MemsStructuredSample::fieldAvailableForDisplay(v,"lambda_bank2_feedback_percent",QDateTime::currentMSecsSinceEpoch()),
+            "missing voltage word retains history without invalidating received correction");
+        decodeMeasurement(0x0a,packet,&v);
+        decodeMeasurement(0x33,QByteArray("a3TPUM0101ADJMP002",18),&v);
+        ok&=require(MemsStructuredSample::ramIdentity2J(v).isEmpty()&&
+            !MemsStructuredSample::currentVariantLambda2J(v,"lambda_bank2_voltage_v",QDateTime::currentMSecsSinceEpoch())&&
+            !MemsStructuredSample::fieldAvailableForDisplay(v,"lambda_bank2_feedback_percent",QDateTime::currentMSecsSinceEpoch())&&
+            !MemsStructuredSample::fieldAvailableForDisplay(v,"lambda_bank2_voltage_v",QDateTime::currentMSecsSinceEpoch())&&
+            !MemsStructuredSample::fieldAvailableForDisplay(v,"lambda_bank2_closed_loop",QDateTime::currentMSecsSinceEpoch())&&
+            MemsStructuredSample::fieldAvailableForDisplay(v,"lambda_other_correction_percent",QDateTime::currentMSecsSinceEpoch()),
+            "conflicting identity invalidates only variant interpretation");
+        decodeMeasurement(0x0a,packet,&v);decodeMeasurement(0x13,status,&v);
+        ok&=require(!MemsStructuredSample::fieldAvailableForDisplay(v,"lambda_bank2_voltage_v",QDateTime::currentMSecsSinceEpoch())&&
+            MemsStructuredSample::fieldAvailableForDisplay(v,"lambda2_acquired_v",QDateTime::currentMSecsSinceEpoch())&&
+            !v.contains("faults_raw"),"common reads continue under contradictory identity");
+    }
+
     // Lots 64/83/86: synthetic masked values and post-clear freshness.
     {
         QVariantMap v;

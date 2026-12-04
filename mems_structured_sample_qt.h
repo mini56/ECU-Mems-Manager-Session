@@ -203,6 +203,25 @@ inline QString ramIdentity2J(const QVariantMap &values){
     for(const auto &candidate:candidates)if(candidate!=candidates.first())return {};
     return candidates.first();
 }
+// Lot 99: these labels depend on the layout at receipt, not on permission
+// to acquire the common diagnostic data.
+inline bool variantLambda2JField(const QString &key){
+    return key==QStringLiteral("lambda_bank2_feedback_percent")||
+           key==QStringLiteral("lambda_bank2_voltage_v")||
+           key==QStringLiteral("lambda_bank2_closed_loop")||
+           key==QStringLiteral("lambda_bank1_average_percent");
+}
+inline bool currentVariantLambda2J(const QVariantMap &values,const QString &key,qint64 now){
+    if(!variantLambda2JField(key)||values.value(QStringLiteral("_terminal_receipt")).toBool()||
+       !fieldAvailableForDisplay(values,key,now)||
+       !values.value(QStringLiteral("_measurement_available")).toMap().value(key,false).toBool()||
+       !values.value(QStringLiteral("_received")).toMap().contains(key))return false;
+    const auto rom=ramIdentity2J(values);
+    if(key==QStringLiteral("lambda_bank1_average_percent"))
+        return rom==QStringLiteral("ADJMP002")||rom==QStringLiteral("ADJMP003")||
+            rom==QStringLiteral("KSJBI009")||rom==QStringLiteral("KSJBP005")||rom==QStringLiteral("KSJBP007");
+    return rom==QStringLiteral("KMJ7P003")||rom==QStringLiteral("KMJ7V001");
+}
 // Lot 87: the named MM2 references are documentary, not an authorization
 // list or a measurement of the installed calibration's actual bytes.
 inline QString miniMpiReference2J(const QVariantMap &values,qint64 now){

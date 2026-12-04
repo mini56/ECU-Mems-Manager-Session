@@ -128,7 +128,11 @@ inline List additional2JFields(){
     {"fan_request_input",0,"0/1","61/0F","Entrée demande ventilateur"},
     {"drive_neutral_input",0,"0/1","61/0F","Entrée boîte en position Drive"},
     {"security_input_high",0,"0/1","61/0F","Entrée sécurité niveau haut"},
-    {"kick_down_request",0,"0/1","61/0F","Demande de rétrogradage boîte automatique"}
+    {"kick_down_request",0,"0/1","61/0F","Demande de rétrogradage boîte automatique"},
+    {"lambda_bank2_feedback_percent",0,"%","61/0A","Correction carburant lambda banc 2"},
+    {"lambda_bank2_voltage_v",0,"V","61/0A","Tension lambda banc 2 utilisée"},
+    {"lambda_bank2_closed_loop",0,"0/1","61/13","Régulation carburant banc 2 active"},
+    {"lambda_bank1_average_percent",0,"%","61/0A","Correction moyenne lambda banc 1"}
   };
   return List{rows,int(sizeof(rows)/sizeof(rows[0]))};
 }

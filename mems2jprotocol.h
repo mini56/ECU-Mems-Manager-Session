@@ -771,8 +771,26 @@ inline bool decodeMeasurement(quint8 id, const QByteArray &p, QVariantMap *out)
 {
     if (!out || p.size() < 2 || p.size()>255 || byte(p,0)!=0x61 || byte(p,1)!=id)
         return false;
+    const bool identityPacket=id==0x0e||id==0x32||id==0x33;
+    const auto priorIdentity=identityPacket?MemsStructuredSample::ramIdentity2J(*out):QString();
     beginMeasurementAttempt(out,id);
     retainMeasurementPacket(out,id,p);
+    const auto identity=(identityPacket||id==0x0a||id==0x13)?
+        MemsStructuredSample::ramIdentity2J(*out):QString();
+    if(identityPacket&&identity!=priorIdentity){
+        // Keep the historical values and receipt times, but do not
+        // present an interpretation of a previous ROM as current.
+        auto available=out->value(QStringLiteral("_measurement_available")).toMap();
+        for(const auto *k:{"lambda_bank2_feedback_percent","lambda_bank2_voltage_v",
+                           "lambda_bank2_closed_loop","lambda_bank1_average_percent"}){
+            const auto key=QString::fromLatin1(k);
+            if(available.contains(key))available.insert(key,false);
+        }
+        out->insert(QStringLiteral("_measurement_available"),available);
+    }
+    const bool twoBankLayout=identity==QStringLiteral("KMJ7P003")||identity==QStringLiteral("KMJ7V001");
+    const bool averageLayout=identity==QStringLiteral("ADJMP002")||identity==QStringLiteral("ADJMP003")||
+        identity==QStringLiteral("KSJBI009")||identity==QStringLiteral("KSJBP005")||identity==QStringLiteral("KSJBP007");
     const QString block=QStringLiteral("%1").arg(id,2,16,QLatin1Char('0')).toUpper();
     QVariantMap projections=out->value(QStringLiteral("_measurement_projection")).toMap();
     QVariantMap projected;
@@ -842,7 +860,15 @@ inline bool decodeMeasurement(quint8 id, const QByteArray &p, QVariantMap *out)
         // differs: average correction on four-slot engines, bank 2 on KMJ.
         // Keep the neutral field name without assigning a bank or a mean.
         word("lambda_other_correction_percent",8,0.01,0,"%","fb_pw_avg_corr[1] / fb_pw_correction[2]");
-        // Offset 10 remains raw: no common semantic identification.
+        // Lot 99: the named projections supplement, not replace, the
+        // common fields. Seven XF3 and exact descriptors prove the layouts.
+        if(twoBankLayout){
+            word("lambda_bank2_feedback_percent",8,0.01,0,"%","fb_pw_correction[2]");
+            word("lambda_bank2_voltage_v",10,0.001,0,"V","fb_o2s_volts[2]");
+        }else if(averageLayout){
+            word("lambda_bank1_average_percent",8,0.01,0,"%","fb_pw_avg_corr[1]");
+        }
+        // Offset 10 is retained raw on other/unknown layouts.
         word("lambda2_acquired_v",12,0.001,0,"V","ai_o2_sense_2");
         word("rpm",14,1,0,"tr/min","mc_engine_speed");break;
     case 0x0B: {
@@ -931,6 +957,7 @@ inline bool decodeMeasurement(quint8 id, const QByteArray &p, QVariantMap *out)
             // semantics established only where documented. Preserve the bit
             // independently without asserting a second physical sensor.
             set(QStringLiteral("lambda_feedback_bit1"),(v&2u)?1:0,v);
+            if(twoBankLayout)set(QStringLiteral("lambda_bank2_closed_loop"),(v&2u)?1:0,v);
             decoded=true;
         }break;
     case 0x14:

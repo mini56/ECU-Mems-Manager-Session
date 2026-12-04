@@ -419,7 +419,9 @@ void AnalysisTab::appendStructuredDiagnosticData(const QVariantMap &values,const
             sequence,m_structuredReceivedSequences.value(key).toULongLong());
         const bool complementaryCurrent=!MemsStructuredSample::complementaryDiagnostic2JField(key)||
             MemsStructuredSample::currentComplementaryDiagnostic2J(values,key,QDateTime::currentMSecsSinceEpoch());
-        if(ok&&qIsFinite(v)&&received&&complementaryCurrent){
+        const bool variantCurrent=!MemsStructuredSample::variantLambda2JField(key)||
+            MemsStructuredSample::currentVariantLambda2J(values,key,QDateTime::currentMSecsSinceEpoch());
+        if(ok&&qIsFinite(v)&&received&&complementaryCurrent&&variantCurrent){
             row<<v;anyMeasurement=true;
             m_structuredReceivedAt.insert(key,stamp);m_structuredReceivedValues.insert(key,v);
             m_structuredReceivedSequences.insert(key,QVariant::fromValue(sequence));
@@ -765,7 +767,10 @@ void AnalysisTab::parseCsv(const QString &path)
                 const bool complementaryCurrent=structuredFamily!=QStringLiteral("MEMS2J")||
                     !MemsStructuredSample::complementaryDiagnostic2JField(key)||
                     (matching&&MemsStructuredSample::currentComplementaryDiagnostic2J(rowEvidence,key,received));
-                if(!complementaryCurrent||!valid||!MemsStructuredSample::newFieldReceipt(received,previousStructuredTimes.value(key),changed,
+                const bool variantCurrent=structuredFamily!=QStringLiteral("MEMS2J")||
+                    !MemsStructuredSample::variantLambda2JField(key)||
+                    (matching&&MemsStructuredSample::currentVariantLambda2J(rowEvidence,key,received));
+                if(!variantCurrent||!complementaryCurrent||!valid||!MemsStructuredSample::newFieldReceipt(received,previousStructuredTimes.value(key),changed,
                     sequence,previousStructuredSequences.value(key)))
                     numericOk=false;
                 else if(numericOk&&qIsFinite(numeric)&&MemsStructuredSample::plotColumn(key.toStdString())){

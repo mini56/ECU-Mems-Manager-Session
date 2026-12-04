@@ -88,3 +88,5 @@ Périmètre du dossier : recherches MEMS 2J récentes, pas l'intégralité histo
 - [Lot 97 : références diagnostiques MM2](LOT_97_INTEGRATION_REFERENCES_MM2.md) : 32 entrées et 14 paramètres, sans prétendre mesurer les seuils.
 
 - [Lot 98 : entrées 61/0F](LOT_98_INTEGRATION_ENTREES_0F.md) : complément PSCAN sans nouveau polling.
+
+- [Lot 99 : lambda par variante](LOT_99_INTEGRATION_LAMBDA_VARIANTES.md) : distinction moyenne/banc 2 sans restriction des lectures.

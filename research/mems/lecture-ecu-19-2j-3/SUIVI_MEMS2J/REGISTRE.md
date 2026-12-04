@@ -99,3 +99,7 @@ Deux mots bruts (lots 66/67/69/75) raccordés aux données reçues et à la cons
 ## Intégration 98 — entrées 61/0F
 
 Quatre champs manquants ajoutés, copies et descripteurs vérifiés sur neuf ROM, noms dans sept XF3; aucune requête supplémentaire. Aucun DTC inventé, sécurité niveau haut distincte de l'autorisation de démarrage. Tests sources non exécutés. Voir [lot 98](LOT_98_INTEGRATION_ENTREES_0F.md).
+
+## Intégration 99 — attribution lambda 61/0A et 61/13
+
+Quatre projections supplémentaires : correction/tension/boucle du banc 2 (deux KMJ) et correction moyenne du banc 1 (cinq XF3). Champs neutres et acquisition indépendants de l'identité, aucune lecture supplémentaire. Tests non exécutés. Voir [lot 99](LOT_99_INTEGRATION_LAMBDA_VARIANTES.md).
