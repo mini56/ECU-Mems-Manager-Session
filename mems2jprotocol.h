@@ -252,6 +252,8 @@ inline const QList<FaultBitLabel>& faultBitLabels(){
         {15,0x01,"VIS/VVT : incohérence détectée"},
         // Lot 56: Port E bits 3/2/1 are the A/B/C drive group trip inputs.
         // The register is latched evidence, not proof of an instantaneous trip.
+        // Lot 57: fourth accumulated input (Port E bit 4); component unknown.
+        {15,0x02,"Étage de commande : déclenchement détecté (bit 1)"},
         {15,0x04,"Étage de commande groupe A : déclenchement détecté"},
         {15,0x08,"Étage de commande groupe B : déclenchement détecté"},
         {15,0x10,"Étage de commande groupe C : déclenchement détecté"},
