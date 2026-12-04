@@ -1,0 +1,28 @@
+# Registre anti-répétition
+
+| Sujet | État à la base 61 | Preuve | Condition de reprise |
+|---|---|---|---|
+| Mesures 21/61, unités, layouts | Décodage et raccordement documentés | 35–38,40–43 | Nouvelle donnée utile ou anomalie réelle; pas de reprise générale |
+| Commandes actives IAC/purge | Recherche suspendue par priorité DTC; libération d6/calibration/banc non résolus | 44–52 | Reprise après décision de priorité; pas de raccordement non prouvé |
+| 61/19 neuf blocs | 28 octets, longueurs 4,4,4,4,4,2,2,1,1; conservation des neuf blocs | 53,60 | Nouvelle variante ou perte de données démontrée |
+| Masques analogiques | 17 voies nommées × 3 états | 53,58,59,60 | Nouvelle preuve de signification, pas de nouveau balayage identique |
+| 15 indices analogiques restants | 45 positions possibles, pas 45 défauts certifiés; calibration effective absente | 60,61 | Image de calibration ou chaîne indirecte donnant une attribution |
+| Multiplexeur | Compteur et non capteur supplémentaire | 61 | Ne pas relancer cette hypothèse sans élément nouveau |
+| VIS/VVT | Incohérence et historique intégrés | 54 | Nouvelle preuve sur variantes ou capture |
+| Étages de commande | Quatre entrées détectées et quatre historiques; A/B/C établis, quatrième entrée non nommée | 53–57 | Schéma des étages/liaison physique ou nouvelle preuve indirecte; pas de répétition BSET |
+| Corrections carburant | Présent et historique pour deux bancs | 55 | Distinction avec défaut propre de sonde lambda |
+| Second groupe capteurs | Bits 0,2,3 reliés à refroidissement, huile, secours pression; bit 1 air admission non certifié | 55,59,60 | Écriture indirecte ou preuve de calibration; pas de répétition BSET direct |
+| Synchronisation | Historique 61/19 + deuxième voie 61/11 bit 2 | 53,55,61 | Nouvelle lecture indépendante, pas de nouveau DTC pour le même défaut |
+| Offset 28 | Trois entrées héritées hors layout des neuf ROM | 39,55,60 | Capture plus longue ou descripteur supplémentaire; ne pas effacer l'existant |
+| Défaut propre de sonde lambda | Symboles fb_o2s_fault / fb_o2s_fault_log identifiés; voie diagnostique non établie | LOT_62_RECHERCHE.md | Examiner tables de services existants et chemins de copie |
+| Erreurs série internes | Indicateurs XF3 bruit/perte/trame identifiés; export non prouvé | LOT_62_RECHERCHE.md | Rechercher export déjà accessible, non inventer un DTC |
+| Traductions, essais compilés, contrôle visuel/matériel | Non validés pour l'ensemble des lots récents | 53–61 | Regrouper et exécuter uniquement après autorisation |
+
+## Ordre de reprise
+
+1. Vérifier si les registres de défaut lambda distincts des corrections carburant sont directement exposés par une réponse déjà acquise; ne pas refaire les neuf masques.
+2. Examiner les autres erreurs internes effectivement exportées par les services de lecture; distinguer un état de fonctionnement, un refus diagnostic, un défaut électrique et un historique.
+3. Revenir aux voies et sorties non attribuées seulement avec un élément nouveau (calibration, schéma ou chaîne d'écriture indirecte).
+4. Vérifier les consommateurs existants de chaque information nouvelle, sans supprimer les données inconnues ni introduire de filtre d'identité.
+
+Le compteur 81 est un nombre de couples offset/masque programmés, pas de pannes physiques distinctes ni une certification complète. Les tests ajoutés après la compilation 344 ne sont pas déclarés exécutés ici.
