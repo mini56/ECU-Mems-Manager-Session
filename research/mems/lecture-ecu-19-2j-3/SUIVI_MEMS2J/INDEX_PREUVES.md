@@ -70,3 +70,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - [Lot 79](LOT_79_DEMARRAGE_SYNCHRONISATION.md) — validation dent manquante, 18 chemins, échec démarrage 4/9, contrôle de 22 zones.
 
 - [Lot 80](LOT_80_DEMARRAGE_KSJ_SYNCHRO_AAC.md) — cinq chemins arrêt KSJ différents, perte synchro AAC KMJ, 23 zones sans export direct.
+
+- [Lot 81](LOT_81_INTERVALLE_DENT_SIGNAL_AAC.md) — intervalle incompatible avec calibration 9/9, signal AAC hors KMJ 7/7, 16 zones sans export direct.
