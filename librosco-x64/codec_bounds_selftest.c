@@ -321,7 +321,7 @@ int main(void)
         memset(prior,0xA5,sizeof(prior));
         for(size_t n=1;n<=255u;++n)for(unsigned attributed=0;attributed<2u;++attributed){
             memcpy(values,prior,sizeof(values));
-            CHECK(mems2j_decode_ram_fields(packet,n,attributed!=0,0x1234,254,fields,20,19, &e));
+            CHECK(mems2j_decode_ram_fields(packet,n,attributed!=0,0x1234,254,fields,20,values,19,&e));
             CHECK(e.length==n&&!memcmp(e.raw,packet,n)&&e.length_matches==(attributed&&n==255u));
             CHECK(!memcmp(&values[19],&prior[19],sizeof(values[19])));
             if(e.length_matches){
