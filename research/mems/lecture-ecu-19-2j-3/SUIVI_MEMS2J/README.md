@@ -132,3 +132,5 @@ Périmètre du dossier : recherches MEMS 2J récentes, pas l'intégralité histo
 - [Lot 119 : raccordement des traductions](LOT_119_RACCORDEMENT_TRADUCTIONS_2J.md) : six catalogues, pages de données, erreurs et rapport, contrôles sources.
 
 - [Lot 120 : prévalidation](LOT_120_PREVALIDATION_CORRELATION_ET_COMMANDES.md) : corrélation des réponses déjà présentes, limites des commandes actives et vérifications à exécuter au prochain run autorisé.
+
+- [Lot 121 : textes secondaires](LOT_121_TRADUCTIONS_SECONDAIRES_2J.md) : groupes d'erreurs, Oui/Non, références MM2, contrôle des ressources.

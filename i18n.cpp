@@ -39,6 +39,7 @@ bool I18n::load(const QString &languageCode)
     self->m_dictionary.clear();
     self->m_keyDictionary.clear();
     self->m_mems2JAdditionalLabels.clear();
+    self->m_mems2JAdditionalTexts.clear();
 
     const QString base = QCoreApplication::applicationDirPath() + "/translations/";
 
@@ -100,6 +101,16 @@ bool I18n::load(const QString &languageCode)
         }
     }
 
+    // Secondary 2J text is scoped to its new presentation paths.
+    QFile secondary(QStringLiteral(":/session-translations/")+self->m_language+
+                    QStringLiteral("/mems2j_additional_texts.json"));
+    if(secondary.open(QIODevice::ReadOnly)){
+        const auto doc=QJsonDocument::fromJson(secondary.readAll());
+        const auto obj=doc.object();
+        for(auto it=obj.constBegin();it!=obj.constEnd();++it)
+            if(it.value().isString()&&!it.value().toString().trimmed().isEmpty())
+                self->m_mems2JAdditionalTexts.insert(it.key(),it.value().toString());
+    }
     const QString tsFile = base + "ECUMemsManager_" + self->m_language + ".ts";
     const bool legacyLoaded = self->loadDictionary(tsFile);
 
@@ -147,6 +158,24 @@ bool I18n::verifyEmbeddedCatalogues()
         }
         if(mems2JAdditionalLabel(QStringLiteral("_unknown_2j_label"),QStringLiteral("fallback"))!=QStringLiteral("fallback"))
             return false;
+        QFile secondary(folder.filePath(QStringLiteral("mems2j_additional_texts.json")));
+        QFile secondaryFr(QStringLiteral(":/session-translations/fr/mems2j_additional_texts.json"));
+        if(!secondary.open(QIODevice::ReadOnly)||!secondaryFr.open(QIODevice::ReadOnly))return false;
+        const auto textDoc=QJsonDocument::fromJson(secondary.readAll());
+        const auto frDoc=QJsonDocument::fromJson(secondaryFr.readAll());
+        if(!textDoc.isObject()||!frDoc.isObject())return false;
+        const auto texts=textDoc.object();
+        const auto fr=frDoc.object();
+        if(texts.size()!=37||fr.size()!=37||instance()->m_mems2JAdditionalTexts.size()!=37)return false;
+        for(auto it=fr.constBegin();it!=fr.constEnd();++it){
+            const auto translated=texts.value(it.key());
+            if(!it.value().isString()||it.value().toString()!=it.key()||
+               !translated.isString()||translated.toString().trimmed().isEmpty()||
+               mems2JAdditionalText(it.key())!=translated.toString())return false;
+            for(const QString &token:{QStringLiteral("%1"),QStringLiteral("%2"),QStringLiteral("%3")})
+                if(it.key().count(token)!=translated.toString().count(token))return false;
+        }
+        if(mems2JAdditionalText(QStringLiteral("_unknown_2j_text"))!=QStringLiteral("_unknown_2j_text"))return false;
         for(auto it=expected.cbegin();it!=expected.cend();++it)
             if(!it.value().isEmpty()&&text(it.key())!=it.value())return false;
         // Exact dialog and Qt button keys reported by the installed 329.
@@ -230,6 +259,12 @@ QString I18n::mems2JAdditionalLabel(const QString &key,const QString &fallback)
     const auto *self=instance();
     const auto it=self->m_mems2JAdditionalLabels.constFind(key);
     return it==self->m_mems2JAdditionalLabels.constEnd()?fallback:it.value();
+}
+QString I18n::mems2JAdditionalText(const QString &source)
+{
+    const auto *self=instance();
+    const auto it=self->m_mems2JAdditionalTexts.constFind(source);
+    return it==self->m_mems2JAdditionalTexts.constEnd()?source:it.value();
 }
 QString I18n::language() { return instance()->m_language; }
 

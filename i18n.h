@@ -19,6 +19,7 @@ public:
     static QString text(const QString &source);
     static QString text(int key);
     static QString mems2JAdditionalLabel(const QString &key,const QString &fallback);
+    static QString mems2JAdditionalText(const QString &source);
     static QString language();
     static QString disconnectedStatus();
     static void install(QApplication *app);
@@ -39,6 +40,7 @@ private:
     QHash<QString, QString> m_dictionary;
     QHash<int, QString> m_keyDictionary;
     QHash<QString, QString> m_mems2JAdditionalLabels;
+    QHash<QString, QString> m_mems2JAdditionalTexts;
     bool m_applying = false;
 };
 

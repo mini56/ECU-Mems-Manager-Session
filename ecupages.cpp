@@ -1371,7 +1371,7 @@ void updateErrorStructuredFaults(QMainWindow *window,const QString &family,const
         if(is2J&&values){
             // Reuse the existing scrollable fault list; never merge 63 flags
             // into 61/19 counts or infer a healthy sensor from no response.
-            lines<<QStringLiteral("Lambda — 23/63");
+            lines<<I18n::mems2JAdditionalText(QStringLiteral("Lambda — 23/63"));
             const auto supplemental=MemsStructuredSample::complementaryLambda2JFaults(*values,QDateTime::currentMSecsSinceEpoch());
             if(supplemental.isEmpty())lines<<I18n::text(29048);
             for(const auto &fault:supplemental)
@@ -1379,28 +1379,28 @@ void updateErrorStructuredFaults(QMainWindow *window,const QString &family,const
                     I18n::text(fault.asserted?29038:29039):QStringLiteral("--"));
             const auto backup=MemsStructuredSample::complementaryBackup2JStates(*values,QDateTime::currentMSecsSinceEpoch());
             if(!backup.isEmpty()){
-                lines<<QStringLiteral("Secours capteurs — 23/63");
+                lines<<I18n::mems2JAdditionalText(QStringLiteral("Secours capteurs — 23/63"));
                 for(const auto &state:backup)
                     lines<<I18n::mems2JAdditionalLabel(state.key,state.label)+QStringLiteral(" : ")+(state.current?
                         I18n::text(state.asserted?29038:29039):QStringLiteral("--"));
             }
             const auto communication=MemsStructuredSample::complementaryCommunication2JStates(*values,QDateTime::currentMSecsSinceEpoch());
             if(!communication.isEmpty()){
-                lines<<QStringLiteral("Communication interne ECU — 23/63");
+                lines<<I18n::mems2JAdditionalText(QStringLiteral("Communication interne ECU — 23/63"));
                 for(const auto &state:communication)
                     lines<<I18n::mems2JAdditionalLabel(state.key,state.label)+QStringLiteral(" : ")+(state.current?
                         I18n::text(state.asserted?29038:29039):QStringLiteral("--"));
             }
             const auto storage=MemsStructuredSample::complementaryStorage2JStates(*values,QDateTime::currentMSecsSinceEpoch());
             if(!storage.isEmpty()){
-                lines<<QStringLiteral("Avertissements de sauvegarde — 23/63");
+                lines<<I18n::mems2JAdditionalText(QStringLiteral("Avertissements de sauvegarde — 23/63"));
                 for(const auto &state:storage)
                     lines<<I18n::mems2JAdditionalLabel(state.key,state.label)+QStringLiteral(" : ")+(state.current?
                         I18n::text(state.asserted?29038:29039):QStringLiteral("--"));
             }
             const auto engine=MemsStructuredSample::complementaryEngine2JStates(*values,QDateTime::currentMSecsSinceEpoch());
             if(!engine.isEmpty()){
-                lines<<QStringLiteral("Démarrage et synchronisation — 23/63");
+                lines<<I18n::mems2JAdditionalText(QStringLiteral("Démarrage et synchronisation — 23/63"));
                 for(const auto &state:engine)
                     lines<<I18n::mems2JAdditionalLabel(state.key,state.label)+QStringLiteral(" : ")+(state.current?
                         I18n::text(state.asserted?29038:29039):QStringLiteral("--"));

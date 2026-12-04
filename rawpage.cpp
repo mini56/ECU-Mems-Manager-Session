@@ -141,7 +141,9 @@ void updateRawData2JBytes(QWidget *page,const QVariantMap &values)
         }
         for(int row=0;row<n;++row){
             const auto &entry=rows.at(index++);
-            const QString interpreted=entry.refused?I18n::text(29000):entry.hex;
+            const QString interpreted=entry.refused?I18n::text(29000):
+                (!entry.translationKey.isEmpty()&&(entry.hex==QStringLiteral("Oui")||entry.hex==QStringLiteral("Non"))
+                    ?I18n::mems2JAdditionalText(entry.hex):entry.hex);
             const QString address=entry.address.section(QLatin1Char(' '),0,0);
             const QString offset=entry.address.section(QLatin1Char(' '),1);
             const QString text[]={address,entry.description.isEmpty()?I18n::text(29063).arg(offset.isEmpty()?entry.address:offset):I18n::mems2JAdditionalLabel(entry.translationKey,entry.description),

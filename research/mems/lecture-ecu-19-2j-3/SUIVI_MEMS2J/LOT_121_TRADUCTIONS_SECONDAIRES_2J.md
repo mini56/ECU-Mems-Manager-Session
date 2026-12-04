@@ -1,0 +1,9 @@
+# Lot 121 — traduction des textes secondaires 2J
+
+04/12/2026. Base `90eb4a247b366bac5c22ec27d8f8d6e94165ed51`. AGENTS.md, registre, index et lot 120 consultés. Suite de l'autorisation utilisateur de raccorder les traductions préparées et terminer le travail avant run.
+
+37 chaînes complémentaires propres aux ajouts 2J : 5 titres de groupe de la page Erreurs, Oui/Non des seules lignes complémentaires des tableaux, 7 intitulés/phrases du rapport MM2, 18 intitulés ADC distincts et 5 valeurs documentaires comportant des mots traduisibles. Total 222 entrées sur six langues, dont 185 entrées hors français (certaines chaînes techniques identiques). Les 147 libellés du lot 119 restent inchangés. Les ressources embarquées sont séparées des catalogues numériques historiques; le français reprend exactement les sources. Les clés de mesure, journal, valeurs numériques, références et unités restent inchangées; les chaînes numériques sans texte retournent leur valeur originale. Aucun changement de présentation structurelle ni d'autre famille.
+
+Contrôle statique : 37 clés uniques, six chaînes non vides par clé, conservation des paramètres de format %1 à %3. Les sources françaises des intitulés ADC et valeurs fonctionnelles ont été contrôlées dans mems_structured_sample_qt.h. Le contrôle --session-i18n-selftest vérifie désormais également les 37 textes par langue, la correspondance des clés et du français, la présence et le nombre des paramètres et le repli pour une clé inconnue. Ce test n'a pas été exécuté. Pas de validation linguistique externe ni de contrôle visuel. Les descriptions brutes de protocole et symboles ne sont pas traduites ici; pas de certification de traduction complète de tout le programme.
+
+Aucune modification de commande ECU, cadence, DLL, workflow, Setup, publication ou déclenchement de run. Les limites des commandes actives et adaptations du lot 120 restent ouvertes; aucun nouvel envoi non qualifié.

@@ -187,3 +187,7 @@ Mises à jour de métadonnées 61 et 63 regroupées par réponse, accès aux map
 ## Lot 120 — prévalidation
 
 Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, sans attente supplémentaire ni changement des requêtes. C7 ADJMP002 identifié comme correction de richesse, pas une réinitialisation générale. Contrôles de compilation et de traduction à exécuter au prochain run autorisé; commandes actives non qualifiées matériellement. Voir [lot 120](LOT_120_PREVALIDATION_CORRELATION_ET_COMMANDES.md).
+
+## Lot 121 — textes secondaires
+
+37 chaînes des nouvelles fonctions 2J raccordées dans les six langues. Français, données, clés et unités techniques préservés. Contrôles de couverture et paramètres %1/%2/%3 préparés. Aucun run. Voir [lot 121](LOT_121_TRADUCTIONS_SECONDAIRES_2J.md).
