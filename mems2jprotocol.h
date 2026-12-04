@@ -229,6 +229,22 @@ inline QList<Ram2JRead> documentedRam2JReads(const QString &identity)
         fields.append(Ram2JField{QStringLiteral("idle_test_pass_signal"),it.pass,1,1.0,it.passMask});
         fields.append(Ram2JField{QStringLiteral("idle_test_speed_difference_in_range"),it.range,1,1.0,it.rangeMask});
     }
+    // Lot 103: ECU-reported immobilisation is independent of the 61/0F
+    // electrical security input. Passive observation only, never a command
+    // or a new connection/diagnostic gate. All bytes already in this window.
+    quint16 immobilised=0;
+    quint8 immobilisedMask=0;
+    if(name==QStringLiteral("ADJMP002")){immobilised=0x0571;immobilisedMask=0x80;}
+    else if(name==QStringLiteral("ADJMP003")){immobilised=0x057b;immobilisedMask=0x80;}
+    else if(name==QStringLiteral("KMJ7P003")){immobilised=0x0646;immobilisedMask=0x40;}
+    else if(name==QStringLiteral("KMJ7V001")){immobilised=0x064e;immobilisedMask=0x40;}
+    else if(name==QStringLiteral("KSJBI009")){immobilised=0x05d6;immobilisedMask=0x01;}
+    else if(name==QStringLiteral("KSJBP005")||name==QStringLiteral("KSJBP007")){
+        immobilised=0x0582;immobilisedMask=0x01;
+    }else if(name==QStringLiteral("KSJ3P008")){immobilised=0x0596;immobilisedMask=0x01;}
+    else if(name==QStringLiteral("KSJ3P010")){immobilised=0x0594;immobilisedMask=0x01;}
+    if(b.air&&immobilised)plan.last().fields.append(Ram2JField{
+        QStringLiteral("ecu_immobilised"),immobilised,1,1.0,immobilisedMask});
     // Lots 77/78/79/80/81: exact documented state and synchronization addresses.
     // Unknown enum values stay numeric evidence; never infer a healthy sensor.
     struct Strategy {quint16 throttle,map,validation,interval,cam,camLoss;quint8 validationMask,intervalMask,camMask;};

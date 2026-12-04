@@ -115,3 +115,7 @@ Trois observations distinctes (conditions, signal de réussite, écart maximal d
 ## Intégration 102 — phase et mesures du test automatique de ralenti
 
 Quatre champs (phase et trois mots signés de régime) raccordés : neuf cartes, sept XF3, deux homologues ASM, aucune copie directe 21 aux cibles. Fenêtre lambda 4→11, nouvelle fenêtre de six octets en fin de rotation (12 fenêtres), toujours au plus une requête RAM par cycle. Sentinelles conservées, aucune panne déduite. Tests sources non exécutés. Voir [lot 102](LOT_102_INTEGRATION_PHASE_MESURES_RALENTI.md).
+
+## Intégration 103 — comparaison PSCAN et immobilisation moteur
+
+Comparaison ciblée des fonctions de lecture; une lacune corrigée : état ECU d'immobilisation distinct du niveau de l'entrée 61/0F, neuf cartes, déjà dans fenêtre 21 octets; aucune requête supplémentaire. Aucun DTC ni commande active. Audit ciblé des consommateurs, comparaison complète des captures et validation matérielle non réalisées. Voir [lot 103](LOT_103_COMPARAISON_PSCAN_IMMOBILISATION.md).

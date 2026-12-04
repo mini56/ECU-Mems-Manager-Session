@@ -299,7 +299,8 @@ inline bool complementaryDiagnostic2JField(const QString &key){
            key==QStringLiteral("idle_test_conditions_met")||key==QStringLiteral("idle_test_pass_signal")||
            key==QStringLiteral("idle_test_speed_difference_in_range")||
            key==QStringLiteral("idle_test_phase")||key==QStringLiteral("idle_test_speed_difference_rpm")||
-           key==QStringLiteral("idle_test_max_difference_rpm")||key==QStringLiteral("idle_test_error_reference_rpm");
+           key==QStringLiteral("idle_test_max_difference_rpm")||key==QStringLiteral("idle_test_error_reference_rpm")||
+           key==QStringLiteral("ecu_immobilised");
 }
 inline bool currentComplementaryDiagnostic2J(const QVariantMap &values,const QString &key,qint64 now){
     return complementaryDiagnostic2JField(key)&&

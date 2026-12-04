@@ -64,7 +64,7 @@ int main(int argc, char **argv)
             "received zeros and positive initialization sentinel");
         const int airAddresses[]={0x056c,0x0576,0x0641,0x0649,0x05d0,0x057c,0x057c,0x0590,0x058e};
         const auto &backup=plan.at(6);
-        ok&=require(backup.address==airAddresses[i]&&backup.count==21&&backup.fields.size()==(i<4?17:16),"documented backup window");
+        ok&=require(backup.address==airAddresses[i]&&backup.count==21&&backup.fields.size()==(i<4?18:17),"documented backup window");
         const unsigned masks[]={i<4?2u:4u,i<4?8u:16u,(i==2||i==3)?128u:1u,
             (i==2||i==3)?128u:(i<2?1u:2u),i<4?2u:4u};
         const int offsets[]={0,0,(i==2||i==3)?1:2,(i==2||i==3)?4:5,9};
@@ -111,7 +111,7 @@ int main(int argc, char **argv)
         const int internalAddresses[]={noise[i],noise[i]+1,noise[i]+4,idle[i],idle[i]};
         const unsigned internalMasks[]={i<4?0x20u:0x40u,i<4?0x20u:0x40u,i<4?1u:4u,
             i<3?0x20u:i==3?0x40u:0x80u,i<3?8u:i==3?0x10u:0x20u};
-        if(backup.fields.size()==idx+11)for(int j=0;j<5;++j){
+        if(backup.fields.size()==idx+12)for(int j=0;j<5;++j){
             const auto &field=backup.fields.at(idx+j);
             ok&=require(field.key==QString::fromLatin1(internalKeys[j])&&field.address==internalAddresses[j]&&
                 field.mask==internalMasks[j],"exact SCI/idle/adaptation source");
@@ -202,6 +202,21 @@ int main(int argc, char **argv)
                     decoded.value("_received").toMap().value(key).toUInt()==bits,"idle-test mask and raw byte");
             }
         }
+        // Lot 103: independent ECU immobilisation status, not the input.
+        const int immAddresses[]={0x0571,0x057b,0x0646,0x064e,0x05d6,0x0582,0x0582,0x0596,0x0594};
+        const unsigned immMask=i<2?0x80u:i<4?0x40u:1u;
+        const auto &imm=backup.fields.last();
+        ok&=require(imm.key==QStringLiteral("ecu_immobilised")&&imm.address==immAddresses[i]&&
+            imm.mask==immMask,"exact ECU immobilisation source");
+        for(unsigned bits=0;bits<256;++bits){
+            QByteArray packet(22,char(0));packet[0]=char(0x63);
+            packet[1+immAddresses[i]-backup.address]=char(bits);
+            QVariantMap decoded;
+            ok&=require(decodeRam2JRead(backup,packet,&decoded)&&
+                decoded.contains("ecu_immobilised")&&decoded.value("ecu_immobilised").toBool()==bool(bits&immMask)&&
+                decoded.value("_received").toMap().value("ecu_immobilised").toUInt()==bits&&
+                !decoded.contains("security_input_high"),"immobilisation mask independent of input, raw retained");
+        }
         const auto &defaults=sync.fields.at(sync.fields.size()-2);
         const auto &previous=sync.fields.last();
         ok&=require(defaults.address==defaultAddresses[i]&&defaults.mask==defaultMask&&
@@ -250,7 +265,7 @@ int main(int argc, char **argv)
             "truncated copied stack not decoded");
         const char *backupKeys[]={"intake_air_backup_active","ambient_air_failure_flag",
             "map_range_backup_logged","map_variation_backup_logged","map_backup_active"};
-        if(backup.fields.size()==(i<4?17:16))for(int j=0;j<5;++j){
+        if(backup.fields.size()==(i<4?18:17))for(int j=0;j<5;++j){
             ok&=require(backup.fields.at(j).address==backup.address+offsets[j]&&
                 backup.fields.at(j).mask==masks[j]&&backup.fields.at(j).key==QString::fromLatin1(backupKeys[j]),
                 "exact sensor backup mask and address");
@@ -650,6 +665,7 @@ int main(int argc, char **argv)
         packet[8]=char(0x20);packet[9]=char(0x20);packet[12]=char(1);packet[17]=char(8);packet[19]=char(0x28);
         packet[11]=char(0x20);packet[14]=char(1);
         packet[5]=char(1);packet[16]=char(0x80);packet[20]=char(0x80);
+        packet[6]=char(0x81); // shared byte: MAP history and immobilisation
         ok&=require(tracker.accept(packet,rom,&v),"backup reply accepted");
         const auto now=QDateTime::currentMSecsSinceEpoch();
         const char *idleKeys[]={"idle_test_conditions_met","idle_test_pass_signal","idle_test_speed_difference_in_range"};
@@ -666,6 +682,16 @@ int main(int argc, char **argv)
                 for(const auto &row:idleRows)if(row.description==QString::fromUtf8(catalog.rows[j].rawLabel)&&row.current)shown=true;
             ok&=require(shown,"idle-test received field displayed");
         }
+        ok&=require(MemsStructuredSample::currentComplementaryDiagnostic2J(v,"ecu_immobilised",now)&&
+            v.value("ecu_immobilised").toBool()&&replay.value("_received").toMap().value("ecu_immobilised").toUInt()==0x81u&&
+            !v.contains("security_input_high"),"immobilisation receipt and journal independent of absent input");
+        decodeMeasurement(0x0f,QByteArray::fromHex("610f00"),&v);
+        ok&=require(!v.value("security_input_high").toBool()&&v.value("ecu_immobilised").toBool(),
+            "low security input does not overwrite reported immobilisation");
+        bool immShown=false;
+        for(int j=0;j<catalog.count;++j)if(QString::fromLatin1(catalog.rows[j].key)==QStringLiteral("ecu_immobilised"))
+            for(const auto &row:idleRows)if(row.description==QString::fromUtf8(catalog.rows[j].rawLabel)&&row.current)immShown=true;
+        ok&=require(immShown,"received immobilisation displayed");
         const auto states=MemsStructuredSample::complementaryBackup2JStates(v,now);
         ok&=require(states.size()==5,"five distinct backup fields");
         const auto sci=MemsStructuredSample::complementaryCommunication2JStates(v,now);
@@ -686,6 +712,8 @@ int main(int argc, char **argv)
         for(const auto &state:states)ok&=require(state.current&&state.asserted,"all actual asserted states available");
         ok&=require(!MemsStructuredSample::currentFaultRead(v,now),"backup flags do not manufacture a standard DTC receipt");
         tracker.faultClearAcknowledged(&v);
+        ok&=require(!MemsStructuredSample::currentComplementaryDiagnostic2J(v,"ecu_immobilised",now)&&
+            v.value("ecu_immobilised").toBool(),"fault clear does not imply immobilisation has ended");
         ok&=require(!MemsStructuredSample::currentComplementaryDiagnostic2J(v,"fuel_cranking_inhibited",now)&&
             !MemsStructuredSample::currentComplementaryDiagnostic2J(v,"ignition_coil_stop_request",now),
             "old strategy flags unavailable after clear acknowledgement");
@@ -703,6 +731,7 @@ int main(int argc, char **argv)
         tracker.begin(rom,&v);
         tracker.faultClearAcknowledged(&v);
         ok&=require(tracker.accept(packet,rom,&v),"late pre-clear reply retained");
+        ok&=require(!MemsStructuredSample::currentComplementaryDiagnostic2J(v,"ecu_immobilised",now),"late pre-clear reply not current immobilisation");
         for(const auto *k:idleKeys)
             ok&=require(!MemsStructuredSample::currentComplementaryDiagnostic2J(v,QString::fromLatin1(k),now),
                 "late reply cannot revive pre-clear idle-test observations");

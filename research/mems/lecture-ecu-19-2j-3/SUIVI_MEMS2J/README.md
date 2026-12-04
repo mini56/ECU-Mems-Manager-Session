@@ -96,3 +96,5 @@ Périmètre du dossier : recherches MEMS 2J récentes, pas l'intégralité histo
 - [Lot 101 : test de régulation du ralenti](LOT_101_INTEGRATION_TEST_RALENTI.md) : trois observations supplémentaires, sans nouvelle requête.
 
 - [Lot 102 : phase et mesures du ralenti](LOT_102_INTEGRATION_PHASE_MESURES_RALENTI.md) : quatre champs, fenêtres 23/63 et limites.
+
+- [Lot 103 : comparaison PSCAN et immobilisation](LOT_103_COMPARAISON_PSCAN_IMMOBILISATION.md) : comparaison ciblée et un champ passif sans requête supplémentaire.
