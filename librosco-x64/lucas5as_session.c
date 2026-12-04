@@ -144,23 +144,25 @@ static bool request_status(mems_manager_lucas5as_session *session,
     ULONGLONG last=start;
     while(GetTickCount64()-start<2000u){
         DWORD got=0;
-        /* Grow before reading so every received byte has storage. No
-         * prefix-size quota. Read in bounded chunks (not a packet cap). */
-        if(session->last_wire_capacity-session->last_wire_length<256u){
-            if(session->last_wire_length>SIZE_MAX-256u){session->connected=false;return false;}
-            const size_t needed=session->last_wire_length+256u;
-            size_t next=session->last_wire_capacity;
-            if(next<=SIZE_MAX/2u)next*=2u;
-            if(next<needed)next=needed;
+        /* Use existing free storage first. A fragmented reply must not
+         * require allocation of an entire additional 256-byte chunk
+         * while the current buffer still has room. Grow only when full;
+         * the request size is bounded by the actual remaining capacity. */
+        if(session->last_wire_capacity==session->last_wire_length){
+            const size_t old=session->last_wire_capacity;
+            if(old==SIZE_MAX){session->connected=false;return false;}
+            const size_t next=!old?256u:old<=SIZE_MAX/2u?old*2u:SIZE_MAX;
             uint8_t* expanded=(uint8_t*)realloc(session->last_wire,next);
             if(!expanded){session->connected=false;return false;}
             session->last_wire=expanded;session->last_wire_capacity=next;
         }
+        const size_t room=session->last_wire_capacity-session->last_wire_length;
+        const DWORD chunk=(DWORD)(room<256u?room:256u);
         uint8_t* dest=session->last_wire+session->last_wire_length;
-        const BOOL read_ok=ReadFile(session->serial,dest,256u,&got,NULL);
-        if(got&&got<=256u)observe_open(trace,user,2,dest,got);
-        if(!read_ok||got>256u){
-            if(got<=256u)session->last_wire_length+=got;
+        const BOOL read_ok=ReadFile(session->serial,dest,chunk,&got,NULL);
+        if(got&&got<=chunk)observe_open(trace,user,2,dest,got);
+        if(!read_ok||got>chunk){
+            if(got<=chunk)session->last_wire_length+=got;
             session->connected=false;return false;
         }
         session->last_wire_length+=got;

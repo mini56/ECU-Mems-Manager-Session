@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdint.h>
+#include <stdlib.h>
 
 typedef struct {
     ULONGLONG tick;
@@ -22,6 +23,7 @@ typedef struct {
     unsigned packet_size;
     bool no_echo,ambiguous;
     bool fail_write,fail_purge,failed_write_sent;
+    unsigned reallocations,fail_realloc_at;
     int opens;
     int closes;
     int breaks;
@@ -186,7 +188,14 @@ static void capture_direct(int direction,const uint8_t* bytes,size_t length)
     else CHECK(false);
 }
 #define MEMS_NATIVE_TRACE_FALLBACK capture_direct
+static void* fake_realloc(void* ptr,size_t n)
+{
+    ++g.reallocations;
+    return g.reallocations==g.fail_realloc_at?NULL:realloc(ptr,n);
+}
+#define realloc fake_realloc
 #include "lucas5as_session.c"
+#undef realloc
 #include "lucas5as_learning.c"
 #undef CreateFileA
 #undef CloseHandle
@@ -344,6 +353,42 @@ int main(void)
         CHECK(evidence.nt==1&&evidence.nr==56);
         CHECK(mems_manager_lucas5as_read_status(session,packet,sizeof(packet),&got));
         CHECK(evidence.nt==1&&evidence.nr==56);
+        mems_manager_lucas5as_close(session);session=NULL;
+    }
+
+    /* A second allocation failure cannot prevent a fragmented response
+     * from fitting in the already allocated buffer. Leave room for the
+     * final idle read; 257 received bytes genuinely require growth. */
+    for(unsigned echo=0;echo<2u;++echo){
+        static const unsigned sizes[]={49,128,200,253,255};
+        reset_fake();g.fail_realloc_at=2;
+        CHECK(mems_manager_lucas5as_open_normal("COM99",&session));
+        if(!session)continue;
+        CHECK(g.reallocations==1u&&session->last_wire_capacity==256u);
+        for(size_t j=0;j<sizeof(sizes)/sizeof(sizes[0]);++j){
+            if(echo&&sizes[j]==255u)continue;
+            g.packet_size=sizes[j];g.no_echo=echo==0;
+            uint8_t wire[257];size_t n=0;bool valid=false;got=999;
+            CHECK(mems_manager_lucas5as_read_status(session,packet,sizeof(packet),&got));
+            CHECK(got==sizes[j]&&g.reallocations==1u);
+            CHECK(mems_manager_lucas5as_last_wire_status(session,wire,sizeof(wire),&n,&valid));
+            CHECK(valid&&n==sizes[j]+(echo?2u:0u)&&!memcmp(packet,wire+(echo?2u:0u),sizes[j]));
+        }
+        g.no_echo=false;g.packet_size=255;got=999;memset(packet,0xCD,sizeof(packet));
+        CHECK(!mems_manager_lucas5as_read_status(session,packet,sizeof(packet),&got));
+        CHECK(g.reallocations==2u&&got==999&&packet[0]==0xCD&&!session->connected);
+        uint8_t wire[257];size_t n=0;bool valid=true;
+        CHECK(mems_manager_lucas5as_last_wire_status(session,wire,sizeof(wire),&n,&valid));
+        CHECK(n==256u&&!valid&&wire[0]==0&&wire[1]==0x83&&wire[2]==255u);
+        mems_manager_lucas5as_close(session);session=NULL;
+    }
+    reset_fake();g.packet_size=255;
+    CHECK(mems_manager_lucas5as_open_normal("COM99",&session));
+    if(session){
+        uint8_t wire[257];size_t n=0;bool valid=false;
+        CHECK(g.reallocations==2u&&session->last_wire_capacity>=257u);
+        CHECK(mems_manager_lucas5as_initial_status(session,packet,sizeof(packet),&got)&&got==255u);
+        CHECK(mems_manager_lucas5as_last_wire_status(session,wire,sizeof(wire),&n,&valid)&&n==257u&&valid);
         mems_manager_lucas5as_close(session);session=NULL;
     }
 
