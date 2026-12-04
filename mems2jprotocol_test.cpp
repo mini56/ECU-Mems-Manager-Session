@@ -945,6 +945,29 @@ int main(int argc, char **argv)
         receiveWaitMs(0,400)==60&&receiveWaitMs(0,17)==17&&
         receiveWaitMs(0,0)==0&&receiveWaitMs(10,-1)==0,
         "buffered serial bytes and remaining wait budget");
+    // Lot 107: a partial write notification is not a drained frame.
+    {
+        qint64 pending=7,elapsed=0;
+        QList<int> waits;
+        const auto queue=[&](){return pending;};
+        const auto clock=[&](){return elapsed;};
+        const auto noStop=[](){return false;};
+        ok&=require(drainQueuedWrite(400,queue,[&](int ms){
+            waits.append(ms);pending-=qMin(qint64(3),pending);elapsed+=10;return true;
+        },clock,noStop)&&pending==0&&waits==(QList<int>{400,390,380}),
+            "partial write notifications drain whole queue under one deadline");
+        waits.clear();
+        ok&=require(drainQueuedWrite(400,queue,[&](int ms){waits.append(ms);return false;},
+            clock,noStop)&&waits.isEmpty(),"empty output queue needs no redundant wait");
+        pending=2;elapsed=0;
+        ok&=require(!drainQueuedWrite(400,queue,[&](int){elapsed=400;--pending;return true;},clock,noStop)&&pending==1,
+            "write progress does not restart deadline");
+        pending=2;elapsed=0;
+        ok&=require(!drainQueuedWrite(400,queue,[](int){return false;},clock,noStop)&&pending==2,
+            "write error or timeout does not imply full transmission");
+        ok&=require(!drainQueuedWrite(400,queue,[](int){return true;},clock,[](){return true;}),
+            "cancellation prevents further blocking writes");
+    }
     // All cached plans reproduce the original request order over two
     // rotations. Switching ROMs or resetting must not reuse old addresses.
     {

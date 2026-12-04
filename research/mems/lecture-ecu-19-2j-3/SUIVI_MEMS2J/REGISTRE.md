@@ -131,3 +131,7 @@ Distinction requête non soumise / émission possible; libération du premier ca
 ## Lot 106 — optimisation réception et plan RAM
 
 Lecture des octets déjà disponibles sans attente supplémentaire, cache du plan par identité effective. 34 ID, 12 fenêtres, 108 requêtes nominales inchangés. Tests sources de 216 demandes synthétiques et délais, non exécutés. Aucun gain matériel mesuré. Voir [lot 106](LOT_106_OPTIMISATION_RECEPTION_PLAN_RAM.md).
+
+## Lot 107 — intégrité de l'émission et cadence
+
+Attente bornée du vidage de la file Qt après écritures partielles, suppression de l'attente de signal si file vide. Aucun retrait de lecture ni changement de cadence nominale. Tests sources non exécutés. Voir [lot 107](LOT_107_INTEGRITE_EMISSION_CADENCE.md).

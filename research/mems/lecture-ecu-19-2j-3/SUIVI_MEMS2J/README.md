@@ -104,3 +104,5 @@ Périmètre du dossier : recherches MEMS 2J récentes, pas l'intégralité histo
 - [Lot 105 : reprise partielle RAM et preuves transport](LOT_105_REPRISE_RAM_PREUVES_TRANSPORT.md) : distinction absence d'envoi et absence de réponse.
 
 - [Lot 106 : optimisation réception et plan RAM](LOT_106_OPTIMISATION_RECEPTION_PLAN_RAM.md) : coût d'attente et reconstructions évitables, preuves et limites.
+
+- [Lot 107 : intégrité émission et cadence](LOT_107_INTEGRITE_EMISSION_CADENCE.md) : vérification du contrat Qt et limites de réduction des requêtes.

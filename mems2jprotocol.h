@@ -555,6 +555,18 @@ inline ReplyStatus validatedReplyStatus(bool positive,bool cancelled,bool transp
 inline int receiveWaitMs(qint64 bufferedBytes,int remaining){
     return bufferedBytes>0||remaining<=0?0:qMin(60,remaining);
 }
+// QSerialPort::waitForBytesWritten signals progress, not an empty
+// output queue. Use one bounded deadline for the entire queued frame.
+template<class Pending,class Wait,class Clock,class Stop>
+inline bool drainQueuedWrite(int budget,Pending pending,Wait wait,Clock elapsed,Stop stop){
+    while(pending()>0){
+        if(stop())return false;
+        const qint64 remaining=qint64(budget)-elapsed();
+        if(remaining<=0)return false;
+        if(!wait(int(remaining)))return false;
+    }
+    return !stop();
+}
 struct PollCoverage {
     bool responded=false;
     void observe(bool positive,bool refused){responded=responded||positive||refused;}
@@ -1394,8 +1406,15 @@ private:
         // Negative/partial writes are conservatively ambiguous. Only an
         // explicit zero or an early return before write proves no submission.
         if(mayHaveSent)*mayHaveSent=written!=0;
-        if(written!=m_lastSent.size()||!m_serial.waitForBytesWritten(400))
-            return Status::Timeout;
+        if(written!=m_lastSent.size())return Status::Timeout;
+        QElapsedTimer writeTimer;
+        writeTimer.start();
+        const bool drained=drainQueuedWrite(400,
+            [this](){return m_serial.bytesToWrite();},
+            [this](int ms){return m_serial.waitForBytesWritten(ms);},
+            [&writeTimer](){return writeTimer.elapsed();},
+            [this,&cancelled](){return cancelled()||!transportUsable();});
+        if(!drained)return Status::Timeout;
         return receive(positive,byte(command,0),timeout,cancelled,reply);
     }
     Status receive(const QByteArray &positive, quint8 service, int timeout,
