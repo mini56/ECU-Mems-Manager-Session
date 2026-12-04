@@ -338,6 +338,9 @@ int main(void)
         CHECK(mems2j_decode_ram_fields(packet,2,true,0xFFFFFFu,1,NULL,0,NULL,0,&e)&&e.length_matches);
         CHECK(mems2j_decode_ram_fields(packet,3,true,0xFFFFFFu,2,NULL,0,NULL,0,&e)&&!e.length_matches);
         CHECK(mems2j_decode_ram_fields(packet,1,true,0,0,NULL,0,NULL,0,&e)&&!e.length_matches);
+        memcpy(values,prior,sizeof(values));
+        CHECK(mems2j_decode_ram_fields(packet,2,true,0x1234,1,fields,0,values,20,&e)&&e.length_matches);
+        CHECK(!memcmp(values,prior,sizeof(values)));
         memset(&old,0xA5,sizeof(old));memcpy(&e,&old,sizeof(e));memcpy(values,prior,sizeof(values));
         packet[0]=0x7F;
         CHECK(!mems2j_decode_ram_fields(packet,3,true,0,2,fields,20,values,20,&e));
