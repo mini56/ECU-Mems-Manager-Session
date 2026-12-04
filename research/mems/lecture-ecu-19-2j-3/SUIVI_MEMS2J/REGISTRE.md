@@ -55,3 +55,7 @@ Le compteur de 81 correspondances offset/masque est historique, pas un nombre de
 ## Lot 87 — calibration Mini MPI réellement fournie
 
 [Preuves MM2](LOT_87_PANNES_CAPTEURS_CALIBRATIONS_MM2.md) : trois fichiers, deux images distinctes; correspondance exacte des préfixes avec BIN archivés; 32 paires de seuils et 32 valeurs de secours identiques; 11 plages restrictives, 21 plages 0–1023, dont les 15 indices inconnus. Les sélections de ces deux calibrations ne sélectionnent pas les indices 17–31 dans les chemins examinés. Ne pas refaire ces extractions. Reprendre uniquement sur une autre calibration ou preuve de panne précise. 14 paramètres de diagnostic fonctionnel extraits, pas de nouveau DTC. **Périmètre actif exclusivement MEMS 2J; pas de recherche MEMS 3 ni intégration.**
+
+## Intégration 88 — reprise autorisée du 04/12/2026
+
+Ordre utilisateur : terminer et intégrer les résultats déjà réalisés avant toute nouvelle recherche; dépasser PSCAN. Lots 64/83/86 : fenêtre lambda en lecture seule et masques, état coupure haut régime et second bit régulation. Raccordement aux lignes complémentaires existantes; aucune nouvelle géométrie, aucun ancien libellé changé. Page Erreurs et vérification des autres consommateurs restent à traiter. Les 81 correspondances 61/19 sont inchangées. Tests sources ajoutés, non exécutés. Voir LOT_88_INTEGRATION_LAMBDA_ETATS.md. Pas de nouvelle recherche ROM.

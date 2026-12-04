@@ -92,3 +92,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 **ORDRE DU 04/12/2026 APRÈS LE LOT 86 : RECHERCHE DES PANNES EXCLUSIVEMENT. ARRÊT DES RECHERCHES SUR LE FONCTIONNEMENT INTERNE DU CALCULATEUR ET SUSPENSION DE L'INTÉGRATION DES RÉSULTATS ACTUELS JUSQU'À NOUVEL ORDRE EXPLICITE.** Priorité aux sondes et capteurs, puis aux autres organes et pannes moteur de toutes les générations compatibles. Voir AGENTS.md et [nouvel ordre de reprise](REGISTRE.md#ordre-de-reprise). Les anciennes orientations et propositions d'intégration sont historiques.
 
 - [Lot 87](LOT_87_PANNES_CAPTEURS_CALIBRATIONS_MM2.md) — seuils réels de panne analogique et paramètres de diagnostic, deux calibrations Mini MPI distinctes, preuves de correspondance BIN.
+
+- [Lot 88](LOT_88_INTEGRATION_LAMBDA_ETATS.md) — reprise intégration : fenêtre lambda et deux états communs, tests sources non exécutés.

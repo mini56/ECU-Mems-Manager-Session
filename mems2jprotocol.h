@@ -58,6 +58,7 @@ struct Ram2JField {
     quint16 address;
     int width;
     double factor;
+    quint8 mask=0; // nonzero: explicit Boolean mask, never signed scalar
 };
 struct Ram2JRead {
     quint16 address;
@@ -75,7 +76,7 @@ inline QList<Ram2JRead> documentedRam2JReads(const QString &identity)
         // sf_pw_minimum follows the corrected bank array (report 41).
         fuel.fields.append(Ram2JField{QStringLiteral("injection_minimum%1_ms").arg(i+1),quint16(m.corrected+4*m.banks+4*i),4,0.001});
     }
-    return {fuel,
+    QList<Ram2JRead> plan={fuel,
         // Five contiguous cranking/electrical duration words precede the
         // existing asynchronous window in all nine examined ROMs (41/42).
         {quint16(m.asynchronous-20),28,{
@@ -106,6 +107,30 @@ inline QList<Ram2JRead> documentedRam2JReads(const QString &identity)
             {QStringLiteral("injection_transient_map_medium_gain"),quint16(m.asyncCount+14),2,0.001},
             {QStringLiteral("injection_transient_map_slow_gain"),quint16(m.asyncCount+16),2,0.001},
             {QStringLiteral("injection_async_fine_gain"),quint16(m.asyncCount+18),2,0.001}}}};
+    // Lots 63/64/86: four-byte lambda diagnostic window, separate from 61/19.
+    const QString name=identity.trimmed().toUpper();
+    quint16 address=0;
+    if(name==QStringLiteral("ADJMP002"))address=0x04e4;
+    else if(name==QStringLiteral("ADJMP003"))address=0x04ee;
+    else if(name==QStringLiteral("KMJ7P003"))address=0x05ad;
+    else if(name==QStringLiteral("KMJ7V001"))address=0x05b3;
+    else if(name==QStringLiteral("KSJBI009"))address=0x0548;
+    else if(name==QStringLiteral("KSJBP005")||name==QStringLiteral("KSJBP007"))address=0x04f4;
+    else if(name==QStringLiteral("KSJ3P008"))address=0x0507;
+    else if(name==QStringLiteral("KSJ3P010"))address=0x0505;
+    if(address){
+        Ram2JRead lambda{address,4,{}};
+        for(int bank=1;bank<=m.banks;++bank){
+            const quint8 mask=quint8(1u<<(bank-1));
+            lambda.fields.append(Ram2JField{QStringLiteral("lambda_fault%1_present").arg(bank),address,1,1.0,mask});
+            lambda.fields.append(Ram2JField{QStringLiteral("lambda_fault%1_logged").arg(bank),quint16(address+3),1,1.0,mask});
+            // Fitted bit is not yet demonstrated on the two KSJ3 ROMs.
+            if(name!=QStringLiteral("KSJ3P008")&&name!=QStringLiteral("KSJ3P010"))
+                lambda.fields.append(Ram2JField{QStringLiteral("lambda_fitted%1").arg(bank),quint16(address+2),1,1.0,mask});
+        }
+        plan.append(lambda);
+    }
+    return plan;
 }
 // A short 23 response contains 63 followed by bytes, NOT the address.
 // Build only documented windows; the caller must maintain outstanding
@@ -125,12 +150,12 @@ inline bool decodeRam2JRead(const Ram2JRead &read,const QByteArray &payload,QVar
     for(const auto &f:read.fields){
         const int offset=int(f.address)-int(read.address);
         if(offset<0||(f.width!=1&&f.width!=2&&f.width!=4)||offset+f.width>read.count||
-           f.key.isEmpty()||fields.contains(f.key))return false;
+           (f.mask&&f.width!=1)||f.key.isEmpty()||fields.contains(f.key))return false;
         quint32 n=0;
         for(int i=0;i<f.width;++i)n=(n<<8)|byte(payload,1+offset+i);
         const qint64 modulus=qint64(1)<<(8*f.width);
         const qint64 signedValue=qint64(n)>=modulus/2?qint64(n)-modulus:qint64(n);
-        fields.insert(f.key,double(signedValue)*f.factor);
+        fields.insert(f.key,f.mask?double((n&f.mask)!=0):double(signedValue)*f.factor);
         raw.insert(f.key,n);
     }
     fields.insert(QStringLiteral("_received"),raw);
@@ -524,7 +549,15 @@ class Ram2JTracker {
 public:
     bool waiting() const{return m_waiting;}
     int nextPosition() const{return m_next;}
-    void reset(){m_waiting=false;m_next=0;m_identity.clear();m_requestedIdentity.clear();m_read=Ram2JRead{};}
+    void reset(){m_waiting=false;m_lambdaInvalidated=false;m_next=0;m_identity.clear();m_requestedIdentity.clear();m_read=Ram2JRead{};}
+    void faultClearAcknowledged(QVariantMap *values){
+        auto available=values->value(QStringLiteral("_measurement_available")).toMap();
+        for(auto it=available.begin();it!=available.end();++it)
+            if(it.key().startsWith(QStringLiteral("lambda_fault"))||it.key().startsWith(QStringLiteral("lambda_fitted")))it.value()=false;
+        values->insert(QStringLiteral("_measurement_available"),available);
+        if(m_waiting)for(const auto &field:m_read.fields)
+            if(field.key.startsWith(QStringLiteral("lambda_fault")))m_lambdaInvalidated=true;
+    }
     void synchronize(const QString &identity,QVariantMap *values){
         if(identity==m_identity)return;
         invalidateRam2JFields(values);
@@ -542,6 +575,7 @@ public:
         if(request.isEmpty())return {};
         m_requestedIdentity=identity;
         m_waiting=true;
+        m_lambdaInvalidated=false;
         m_next=(m_next+1)%plan.size();
         auto available=values->value(QStringLiteral("_measurement_available")).toMap();
         for(const auto &field:m_read.fields)available.insert(field.key,false);
@@ -586,7 +620,7 @@ public:
         values->insert(QStringLiteral("_ram_packets_identity"),identities);
         // Retain a late reply even if the ROM evidence changed, but never
         // project old absolute addresses into a contradictory identity.
-        if(identity.isEmpty()||identity!=m_requestedIdentity)return true;
+        if(identity.isEmpty()||identity!=m_requestedIdentity||m_lambdaInvalidated)return true;
         auto raw=values->value(QStringLiteral("_received")).toMap();
         const auto received=decoded.value(QStringLiteral("_received")).toMap();
         auto available=values->value(QStringLiteral("_measurement_available")).toMap();
@@ -608,6 +642,7 @@ public:
     }
 private:
     bool m_waiting=false;
+    bool m_lambdaInvalidated=false;
     int m_next=0;
     QString m_identity,m_requestedIdentity;
     Ram2JRead m_read{};
@@ -761,9 +796,24 @@ inline bool decodeMeasurement(quint8 id, const QByteArray &p, QVariantMap *out)
         word("cam_position",3,1,0,"","cam_position");
         word("crank_position_deg",5,10,0,"°","cr_crank_position");break;
     case 0x12: decoded=word("idle_steps",2,0.5,0,"Steps","stp_current_position");break;
-    case 0x13: if(p.size()>=3){set(QStringLiteral("closed_loop"),(byte(p,2)&1u)?1:0,byte(p,2));decoded=true;}break;
+    case 0x13:
+        if(p.size()>=3){
+            const auto v=byte(p,2);
+            set(QStringLiteral("closed_loop"),(v&1u)?1:0,v);
+            // Lot 62: second feedback bit exported in nine ROMs; bank 2
+            // semantics established only where documented. Preserve the bit
+            // independently without asserting a second physical sensor.
+            set(QStringLiteral("lambda_feedback_bit1"),(v&2u)?1:0,v);
+            decoded=true;
+        }break;
     case 0x14:
-        if(p.size()>=3){set(QStringLiteral("engine_status_raw"),byte(p,2),byte(p,2));decoded=true;}break;
+        if(p.size()>=3){
+            const auto v=byte(p,2);
+            set(QStringLiteral("engine_status_raw"),v,v);
+            // Lot 83: sf_hispfco_status copied to bit 7 in all nine ROMs.
+            set(QStringLiteral("fuel_high_speed_cutoff"),(v&0x80u)?1:0,v);
+            decoded=true;
+        }break;
     case 0x18:
         if(p.size()>=3){set(QStringLiteral("diagnostic_status_raw"),byte(p,2),byte(p,2));decoded=true;}break;
     case 0x24:
@@ -1012,6 +1062,7 @@ public:
             // only the previous fault data, retaining all other measurements.
             m_faults.clear();
             archiveFaultReadBeforeClear(&m_values);
+            m_ram.faultClearAcknowledged(&m_values);
         }
         return ok;
     }

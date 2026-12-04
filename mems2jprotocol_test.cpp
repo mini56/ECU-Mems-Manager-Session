@@ -29,8 +29,10 @@ int main(int argc, char **argv)
     const int stateAddresses[]={0x0536,0x0540,0x05ff,0x0607,0x0597,0x0543,0x0543,0x0557,0x0555};
     for(int i=0;i<ramNames.size();++i){
         const auto plan=documentedRam2JReads(ramNames.at(i));
-        ok&=require(plan.size()==5,"five documented RAM windows");
-        if(plan.size()!=5)continue;
+        ok&=require(plan.size()==6,"six documented RAM windows");
+        if(plan.size()!=6)continue;
+        const int lambdaAddresses[]={0x04e4,0x04ee,0x05ad,0x05b3,0x0548,0x04f4,0x04f4,0x0507,0x0505};
+        ok&=require(plan.at(5).address==lambdaAddresses[i]&&plan.at(5).count==4,"documented lambda window");
         ok&=require(plan.at(4).address==countAddresses[i]-10&&plan.at(4).count==30&&
                     plan.at(4).fields.size()==10&&plan.at(4).fields.at(5).address==countAddresses[i],
                     "exact transient window and asynchronous event counter");
@@ -69,7 +71,7 @@ int main(int argc, char **argv)
     ok&=require(documentedRam2JReads(QStringLiteral("UNKNOWN1")).isEmpty()&&
                 documentedRam2JReads(QString()).isEmpty(),"no guessed absolute address");
     const auto miniRam=documentedRam2JReads(QStringLiteral("ADJMP002"));
-    if(miniRam.size()==5){
+    if(miniRam.size()==6){
         QVariantMap count;
         ok&=require(decodeRam2JRead(miniRam.at(4),QByteArray::fromHex("63ff9c00c8fed4000004d20028a1a2a3a4a5a6a7a8a9aa007b01c80315ff06"),&count)&&
                     count.value("injection_async_count").toDouble()==40&&
@@ -118,6 +120,55 @@ int main(int argc, char **argv)
                     qAbs(fields.value("ignition_base_advance_deg").toDouble()-25.0)<1e-9,
                     "signed advance and base advance");
         ok&=require(!decodeRam2JRead(miniRam.at(2),QByteArray::fromHex("7f2310"),&fields),"negative reply not a RAM measurement");
+    }
+
+    // Lots 64/83/86: synthetic masked values and post-clear freshness.
+    {
+        QVariantMap v;
+        ok&=require(decodeMeasurement(0x14,QByteArray::fromHex("611480"),&v)&&
+            v.value("fuel_high_speed_cutoff").toBool(),"high speed cutoff active");
+        ok&=require(decodeMeasurement(0x14,QByteArray::fromHex("61147f"),&v)&&
+            !v.value("fuel_high_speed_cutoff").toBool(),"unrelated status bits are not cutoff");
+        beginMeasurementAttempt(&v,0x14);
+        ok&=require(!MemsStructuredSample::fieldAvailableForDisplay(v,"fuel_high_speed_cutoff",QDateTime::currentMSecsSinceEpoch()),"failed cutoff read not current");
+        ok&=require(decodeMeasurement(0x13,QByteArray::fromHex("611302"),&v)&&
+            !v.value("closed_loop").toBool()&&v.value("lambda_feedback_bit1").toBool(),"independent feedback bits");
+        ok&=require(decodeMeasurement(0x13,QByteArray::fromHex("611380"),&v)&&
+            !v.value("closed_loop").toBool()&&!v.value("lambda_feedback_bit1").toBool(),"reserved feedback bit not a state");
+        const auto km=documentedRam2JReads("KMJ7P003");
+        const auto ks=documentedRam2JReads("KSJ3P008");
+        ok&=require(km.size()==6&&decodeRam2JRead(km.last(),QByteArray::fromHex("6302a50301"),&v)&&
+            !v.value("lambda_fault1_present").toBool()&&v.value("lambda_fault2_present").toBool()&&
+            v.value("lambda_fault1_logged").toBool()&&!v.value("lambda_fault2_logged").toBool()&&
+            v.value("lambda_fitted1").toBool()&&v.value("lambda_fitted2").toBool(),"independent lambda bank masks");
+        ok&=require(miniRam.size()==6&&decodeRam2JRead(miniRam.last(),QByteArray::fromHex("63807f8080"),&v)&&
+            !v.value("lambda_fault1_present").toBool()&&!v.value("lambda_fault1_logged").toBool()&&
+            !v.value("lambda_fitted1").toBool()&&!v.contains("lambda_fault2_present"),"reserved bits and undocumented bank not projected");
+        ok&=require(ks.size()==6&&decodeRam2JRead(ks.last(),QByteArray::fromHex("6301000101"),&v)&&
+            v.value("lambda_fault1_present").toBool()&&!v.contains("lambda_fitted1"),"KSJ3 fitted not guessed");
+        Ram2JTracker lambdaTracker;
+        QVariantMap evidence;
+        const QString rom=QStringLiteral("ADJMP002");
+        for(int i=0;i<5;++i){
+            ok&=require(!lambdaTracker.begin(rom,&evidence).isEmpty(),"advance RAM plan");
+            ok&=require(lambdaTracker.accept(QByteArray::fromHex("7f2331"),rom,&evidence),"terminal refusal advances");
+        }
+        ok&=require(lambdaTracker.begin(rom,&evidence)==QByteArray::fromHex("230004e404"),"lambda read starts");
+        ok&=require(lambdaTracker.accept(QByteArray::fromHex("6301000101"),rom,&evidence)&&
+            evidence.value("lambda_fault1_present").toBool(),"lambda receipt projected");
+        lambdaTracker.faultClearAcknowledged(&evidence);
+        ok&=require(!MemsStructuredSample::fieldAvailableForDisplay(evidence,"lambda_fault1_present",QDateTime::currentMSecsSinceEpoch())&&
+            !MemsStructuredSample::fieldAvailableForDisplay(evidence,"lambda_fitted1",QDateTime::currentMSecsSinceEpoch()),"clear invalidates the lambda window without manufacturing new values");
+        for(int i=0;i<5;++i){
+            lambdaTracker.begin(rom,&evidence);
+            lambdaTracker.accept(QByteArray::fromHex("7f2331"),rom,&evidence);
+        }
+        lambdaTracker.begin(rom,&evidence);
+        lambdaTracker.faultClearAcknowledged(&evidence);
+        ok&=require(lambdaTracker.accept(QByteArray::fromHex("6300000100"),rom,&evidence)&&
+            evidence.value("lambda_fault1_present").toBool()&&
+            !MemsStructuredSample::fieldAvailableForDisplay(evidence,"lambda_fault1_present",QDateTime::currentMSecsSinceEpoch()),
+            "late pre-clear lambda reply retained but not projected");
     }
 
     // Timeout retains the one outstanding RAM address; 21 is still usable.

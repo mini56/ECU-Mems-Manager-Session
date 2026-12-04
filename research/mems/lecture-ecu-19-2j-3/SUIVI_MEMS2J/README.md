@@ -66,3 +66,5 @@ Objectif : enrichir le logiciel en priorité avec les DTC et toutes les erreurs 
 Périmètre du dossier : recherches MEMS 2J récentes, pas l'intégralité historique des cinq générations. Les anciens dossiers et rapports demeurent inchangés. Les modifications d'application déjà enregistrées ne sont pas revalidées par cet index.
 
 - [Lot 87 : MM2 Mini MPI et seuils des pannes de capteurs](LOT_87_PANNES_CAPTEURS_CALIBRATIONS_MM2.md). Campagne active exclusivement MEMS 2J, intégration suspendue.
+
+- [Lot 88 : intégration lambda et états moteur](LOT_88_INTEGRATION_LAMBDA_ETATS.md) : reprise autorisée, priorité à l'intégration des preuves existantes avant de nouvelles recherches.

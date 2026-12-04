@@ -111,3 +111,7 @@ Cet ordre remplace l'orientation de recherche précédente et la file d'intégra
 ## Périmètre de la campagne active — précision utilisateur du 04/12/2026
 
 La campagne de recherche des pannes en cours porte exclusivement sur le **MEMS 2J**. Ne pas basculer vers le MEMS 3 ou une autre génération sans nouvel ordre. Cette précision ne réduit pas la compatibilité générale de Manager. Les recherches restent documentaires, sans intégration.
+
+## Nouvel ordre utilisateur — reprise de l'intégration MEMS 2J (04/12/2026)
+
+**Priorité immédiate : terminer et intégrer les recherches déjà réalisées avant de multiplier les nouvelles recherches. L'objectif est de dépasser PSCAN.** Cet ordre explicite lève la suspension d'intégration des résultats existants pour le MEMS 2J. Ne pas modifier les anciens libellés, la disposition, les autres familles, la DLL ni déclencher de run sans autorisation. Respecter les preuves de décodage, les adresses RAM démontrées et les protections matérielles.

@@ -85,7 +85,15 @@ inline List additional2JFields(){
     {"injection_transient_map_medium_gain",0,"","63","Gain transitoire pression moyenne"},
     {"injection_transient_map_slow_gain",0,"","63","Gain transitoire pression lente"},
     {"injection_async_fine_gain",0,"ms/°","63","Gain fin injection asynchrone"},
-    {"sync_loss_logged",0,"0/1","61/11","Perte de synchronisation moteur mémorisée"}
+    {"sync_loss_logged",0,"0/1","61/11","Perte de synchronisation moteur mémorisée"},
+    {"fuel_high_speed_cutoff",0,"0/1","61/14","Coupure carburant à haut régime"},
+    {"lambda_feedback_bit1",0,"0/1","61/13","Second indicateur de régulation carburant"},
+    {"lambda_fault1_present",0,"0/1","63","Défaut propre lambda banc 1 présent"},
+    {"lambda_fault1_logged",0,"0/1","63","Défaut propre lambda banc 1 mémorisé"},
+    {"lambda_fitted1",0,"0/1","63","Lambda banc 1 reconnue montée"},
+    {"lambda_fault2_present",0,"0/1","63","Défaut propre lambda banc 2 présent"},
+    {"lambda_fault2_logged",0,"0/1","63","Défaut propre lambda banc 2 mémorisé"},
+    {"lambda_fitted2",0,"0/1","63","Lambda banc 2 reconnue montée"}
   };
   return List{rows,int(sizeof(rows)/sizeof(rows[0]))};
 }
