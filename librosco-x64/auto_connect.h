@@ -143,11 +143,16 @@ ROSCO_API bool mems_manager_get_transport_error(const mems_manager_auto_session 
     mems_manager_transport_error *out);
 ROSCO_API bool mems_manager_get_response_timing(const mems_manager_auto_session *s,
     uint32_t *duration_ms);
-/* Observations from successful operations on this connected session only.
+/* Observations from successful operations and independently verified raw
+ * replies on this connected session only. A positive read counts even
+ * when capacity, cancellation, deadline or an incomplete pair prevents
+ * successful publication. A 2J 21/19 reply is evidence for both framed
+ * reading and DTC reading, regardless of which public read was used.
  * These are not command permissions, sensor availability or proof of a
  * complete DTC list. Legacy reads do not independently confirm DTC support.
- * observed is cumulative; attempted/last_success describe the latest
- * accepted operation (zero before any operation). Unknown remains unknown.
+ * observed is cumulative; last_attempted/last_success describe the latest
+ * operation (zero before any operation); last_success still requires a
+ * successful public call. Unknown remains unknown.
  * Existing get_session_capabilities retains its original meaning and ABI. */
 typedef struct mems_manager_session_observations {
     uint32_t available,observed,last_attempted,last_success;

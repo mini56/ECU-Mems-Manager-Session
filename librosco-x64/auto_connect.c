@@ -508,8 +508,17 @@ static void record_read(mems_manager_auto_session *s,mems_manager_read_observati
     o->last_status=s->last.status;o->last_native_status=s->last.native_status;
     o->has_native_status=s->last.has_native_status;o->negative_code=s->last.negative_response_code;
     o->last_payload_length=valid_reply?(uint16_t)length:0;
-    if(valid_reply)o->positive=saturating_add(o->positive,1);
-    else {
+    if(valid_reply){
+        o->positive=saturating_add(o->positive,1);
+        /* A verified response remains an observation even when the public
+         * call cannot publish it (capacity, cancellation or partial pair).
+         * last_success still describes only successful public calls. */
+        s->observed|=s->last_attempted;
+        /* On 2J, a dedicated DTC read and measurement 21/19 are the same
+         * request and response. Neither route may hide that evidence. */
+        if(s->j2&&o==&s->framed_read[0x19u])
+            s->observed|=MEMS_MANAGER_AUTO_CAP_FRAMED_READ|MEMS_MANAGER_AUTO_CAP_DTC;
+    }else {
         /* Native TIMEOUT/CANCELLED can coexist with a terminal negative
          * that was already received. Keep the actual operation status and
          * count the negative evidence independently; pending is not final. */

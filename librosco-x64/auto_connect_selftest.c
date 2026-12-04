@@ -798,6 +798,73 @@ int main(void){
         }
     }
     {
+        /* Start with fresh sessions so a previous successful read cannot
+         * hide loss of the very first valid response in observed. */
+        const unsigned families[]={1,19,20,30};
+        for(unsigned j=0;j<4u;++j){
+            reset();g.success_family=families[j];g.success_port=1;g.kline=j!=0;
+            CHECK(mems_manager_auto_connect(NULL,&s,cancel,NULL,NULL,&r));active=s;
+            mems_manager_session_observations obs;
+            mems_manager_read_observation evidence;
+            uint8_t raw[255];memset(raw,0xCC,sizeof(raw));size_t n=999;
+            const bool legacy=j<2u;
+            const uint32_t cap=legacy?MEMS_MANAGER_AUTO_CAP_LEGACY_READ:MEMS_MANAGER_AUTO_CAP_FRAMED_READ;
+            const uint8_t service=legacy?0x80u:0x21u,id=legacy?0u:9u;
+            raw_length=4;
+            CHECK(mems_manager_get_session_observations(s,&obs)&&!(obs.observed&cap));
+            fail_read=true;
+            CHECK(!(legacy?mems_manager_auto_read_legacy_frame(s,service,raw,sizeof(raw),&n):
+                mems_manager_auto_read_measurement(s,id,raw,sizeof(raw),&n,NULL)));
+            fail_read=false;
+            CHECK(mems_manager_get_session_observations(s,&obs)&&!(obs.observed&cap)&&!obs.last_success);
+            CHECK(!(legacy?mems_manager_auto_read_legacy_frame(s,service,raw,2,&n):
+                mems_manager_auto_read_measurement(s,id,raw,2,&n,NULL)));
+            CHECK(n==999&&raw[0]==0xCC);
+            CHECK(mems_manager_auto_get_read_observation(s,service,id,&evidence)&&evidence.positive==1&&evidence.last_payload_length==4&&evidence.last_status==MEMS_MANAGER_TRANSPORT_INVALID);
+            CHECK(mems_manager_get_session_observations(s,&obs)&&(obs.observed&cap)&&obs.last_attempted==cap&&!obs.last_success);
+            CHECK(!(obs.observed&MEMS_MANAGER_AUTO_CAP_DTC));
+            mems_manager_disconnect_auto(s);s=NULL;active=NULL;
+
+            reset();g.success_family=families[j];g.success_port=1;g.kline=j!=0;
+            CHECK(mems_manager_auto_connect(NULL,&s,cancel,NULL,NULL,&r));active=s;
+            n=999;cancel_in_read=true;
+            if(legacy){
+                pair_missing=1;pair_short=true;
+                mems_data data;memset(&data,0xCC,sizeof(data));
+                CHECK(!mems_manager_auto_read_legacy(s,&data)&&data.engine_rpm==0xCCCCu);
+                pair_missing=0;pair_short=false;
+            }else{
+                native_abort_after_reply=true;
+                CHECK(!mems_manager_auto_read_measurement(s,id,raw,sizeof(raw),&n,NULL)&&n==999);
+                native_abort_after_reply=false;
+            }
+            cancel_in_read=false;
+            CHECK(mems_manager_auto_get_read_observation(s,service,id,&evidence)&&evidence.positive==1&&evidence.last_status==MEMS_MANAGER_TRANSPORT_CANCELLED);
+            CHECK(mems_manager_get_session_observations(s,&obs)&&(obs.observed&cap)&&!obs.last_success);
+            CHECK(!(obs.observed&MEMS_MANAGER_AUTO_CAP_DTC));
+            mems_manager_disconnect_auto(s);s=NULL;active=NULL;
+        }
+        /* 2J 21/19 is the same diagnostic read through both entry points.
+         * MEMS3 21/19 is not its DTC service. Do not mix the families. */
+        for(unsigned family=20;family<=30;family+=10){
+            for(unsigned dedicated=0;dedicated<2u;++dedicated){
+                reset();g.success_family=family;g.success_port=1;g.kline=true;
+                CHECK(mems_manager_auto_connect(NULL,&s,cancel,NULL,NULL,&r));active=s;
+                mems_manager_session_observations obs;
+                uint8_t raw[255];size_t n=999;
+                const uint32_t cap=dedicated?MEMS_MANAGER_AUTO_CAP_DTC:MEMS_MANAGER_AUTO_CAP_FRAMED_READ;
+                CHECK(!(dedicated?mems_manager_auto_read_faults(s,raw,family==20?2u:1u,&n):
+                    mems_manager_auto_read_measurement(s,0x19,raw,2,&n,NULL)));
+                CHECK(n==999);
+                CHECK(mems_manager_get_session_observations(s,&obs)&&
+                    (obs.observed&(MEMS_MANAGER_AUTO_CAP_FRAMED_READ|MEMS_MANAGER_AUTO_CAP_DTC))==
+                    (family==20?(MEMS_MANAGER_AUTO_CAP_FRAMED_READ|MEMS_MANAGER_AUTO_CAP_DTC):cap)&&
+                    obs.last_attempted==cap&&!obs.last_success);
+                mems_manager_disconnect_auto(s);s=NULL;active=NULL;
+            }
+        }
+    }
+    {
         reset();g.success_family=1;g.success_port=1;
         CHECK(mems_manager_auto_connect(NULL,&s,cancel,NULL,NULL,&r));
         mems_manager_clear_trace(s);
