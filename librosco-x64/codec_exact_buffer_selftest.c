@@ -23,6 +23,21 @@ int main(void)
             if(mems3_decode_measurement((uint8_t)id,p,len,&m))CHECK(m.id==id&&m.count>0&&m.count<=6);
             else CHECK(!memcmp(&prior,&m,sizeof(m)));
             const bool valid=len>=2&&len<=MEMS_CODEC_MAX_PAYLOAD;
+            mems_2j_full_measurements full,old;
+            memset(&full,0x5A,sizeof(full));memcpy(&old,&full,sizeof(full));
+            CHECK(mems2j_decode_measurement_full((uint8_t)id,p,len,&full)==valid);
+            if(!valid)CHECK(!memcmp(&old,&full,sizeof(full)));
+            else{
+                CHECK(full.id==id&&full.length==len&&full.count<=MEMS_2J_FULL_METRICS&&!memcmp(full.raw,p,len));
+                for(unsigned j=0;j<full.count;++j){
+                    const mems_2j_full_metric* v=&full.metrics[j];
+                    CHECK(v->offset>=2u&&v->width&&v->offset+v->width<=len);
+                    CHECK(v->key[0]&&memchr(v->key,0,sizeof(v->key))&&memchr(v->unit,0,sizeof(v->unit)));
+                    uint32_t raw=0;for(unsigned k=0;k<v->width;++k)raw=(raw<<8)|p[v->offset+k];
+                    CHECK(raw==v->raw);
+                    for(unsigned k=0;k<j;++k)CHECK(strcmp(full.metrics[k].key,v->key)!=0);
+                }
+            }
             CHECK((mems2j_response_status(p,len,0x21,0x61,(uint8_t)id)==MEMS_RESPONSE_POSITIVE)==valid);
             CHECK((mems3_response_status(p,len,0x21,0x61,(uint8_t)id)==MEMS_RESPONSE_POSITIVE)==valid);
         }

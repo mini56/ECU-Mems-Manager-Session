@@ -190,6 +190,135 @@ bool mems2j_decode_measurement(uint8_t id,const uint8_t* p,size_t n,mems_codec_m
     if(!output || !mems2j_decode_measurement_impl(id,p,n,&decoded))return false;
     *output=decoded;return true;
 }
+/* Current 2J application decoder, blob 124052842c830af6078e063bd1a6a2f2f66feff2.
+ * This independent additive ABI preserves the historical field IDs and
+ * structures. Every field has its own bounds and original wire value. */
+static bool full_add(mems_2j_full_measurements* r,const char* key,const char* unit,
+    unsigned off,unsigned width,unsigned mask,uint32_t raw,double value)
+{
+    if(r->count>=MEMS_2J_FULL_METRICS||strlen(key)>=sizeof(r->metrics[0].key)||
+       strlen(unit)>=sizeof(r->metrics[0].unit))return false;
+    mems_2j_full_metric* m=&r->metrics[r->count++];
+    m->value=value;m->raw=raw;m->offset=(uint8_t)off;m->width=(uint8_t)width;m->mask=(uint8_t)mask;
+    memcpy(m->key,key,strlen(key)+1u);memcpy(m->unit,unit,strlen(unit)+1u);
+    return true;
+}
+static bool full_word(mems_2j_full_measurements* r,const uint8_t* p,size_t n,
+    const char* key,unsigned off,double factor,double bias,const char* unit,bool sign)
+{
+    if(n<off+2u)return true;
+    const uint16_t raw=read_be16(p+off);
+    const int32_t v=sign&&raw>=0x8000u?(int32_t)raw-65536:(int32_t)raw;
+    return full_add(r,key,unit,off,2,0,raw,v*factor+bias);
+}
+static bool full_byte(mems_2j_full_measurements* r,const uint8_t* p,size_t n,
+    const char* key,unsigned off,unsigned mask,bool invert)
+{
+    if(n<=off)return true;
+    const uint8_t raw=p[off];
+    return full_add(r,key,mask?"bool":"raw",off,1,mask,raw,
+        mask?(((raw&mask)!=0u)!=invert?1.0:0.0):raw);
+}
+static uint32_t full_be32(const uint8_t* p)
+{return ((uint32_t)read_be16(p)<<16)|read_be16(p+2);}
+bool mems2j_decode_measurement_full(uint8_t id,const uint8_t* p,size_t n,mems_2j_full_measurements* out)
+{
+    mems_2j_full_measurements r={0};
+    if(!p||!out||n<2u||n>MEMS_CODEC_MAX_PAYLOAD||p[0]!=0x61u||p[1]!=id)return false;
+    r.length=(uint16_t)n;r.id=id;memcpy(r.raw,p,n);
+#define WORD(key,off,factor,bias,unit) do{if(!full_word(&r,p,n,key,off,factor,bias,unit,true))return false;}while(0)
+#define RAWWORD(key,off) do{if(!full_word(&r,p,n,key,off,1,0,"raw",false))return false;}while(0)
+#define BYTE(key,off,mask,inv) do{if(!full_byte(&r,p,n,key,off,mask,inv))return false;}while(0)
+    static const char* const temps[]={"coolant_c","coolant_acquired_c","oil_c","oil_acquired_c",
+        "intake_c","intake_acquired_c","ambient_c","ambient_acquired_c","fuel_temp_c","fuel_acquired_c"};
+    static const char* const coil_raw[]={"coil1_raw","coil2_raw","coil3_raw"};
+    static const char* const coil_ms[]={"coil1_ms","coil2_ms","coil3_ms"};
+    static const char* const angles[]={"ignition_calculated1_deg","ignition_calculated2_deg",
+        "ignition_calculated3_deg","ignition_calculated4_deg","ignition_calculated5_deg","ignition_calculated6_deg"};
+    static const char* const inj_raw[]={"injector1_raw","injector2_raw","injector3_raw",
+        "injector4_raw","injector5_raw","injector6_raw"};
+    static const char* const inj_ms[]={"injection_calculated1_ms","injection_calculated2_ms",
+        "injection_calculated3_ms","injection_calculated4_ms","injection_calculated5_ms","injection_calculated6_ms"};
+    switch(id){
+    case 0x00:
+        for(unsigned i=0;i<10u;++i){WORD(temps[i],2u+2u*i,0.1,-273.2,"C");}break;
+    case 0x01:case 0x02:case 0x03:case 0x04:case 0x05:
+        WORD(temps[(id-1u)*2u],2,0.1,-273.2,"C");break;
+    case 0x06:
+        WORD("map_kpa",2,0.01,0,"kPa");WORD("map_acquired_kpa",4,0.01,0,"kPa");
+        WORD("throttle_deg",6,0.01,0,"deg");WORD("throttle_voltage_v",8,0.001,0,"V");
+        WORD("rpm",10,1,0,"rpm");break;
+    case 0x07:WORD("map_kpa",2,0.01,0,"kPa");break;
+    case 0x08:WORD("throttle_deg",2,0.01,0,"deg");break;
+    case 0x09:WORD("rpm",2,1,0,"rpm");break;
+    case 0x0A:
+        WORD("lambda_feedback_percent",2,0.01,0,"%");WORD("lambda_voltage_v",4,0.001,0,"V");
+        RAWWORD("lambda_o2_raw",4);WORD("lambda_mv",4,1,0,"mV");
+        WORD("lambda_acquired_v",6,0.001,0,"V");
+        WORD("lambda_other_correction_percent",8,0.01,0,"%");
+        WORD("lambda2_acquired_v",12,0.001,0,"V");WORD("rpm",14,1,0,"rpm");break;
+    case 0x0B:{
+        const unsigned coils=n==21u?3u:2u;
+        for(unsigned i=0;i<coils;++i){
+            const unsigned pos=2u+2u*i;
+            RAWWORD(coil_raw[i],pos);
+            if(n>=pos+2u&&read_be16(p+pos)<0x8000u){WORD(coil_ms[i],pos,0.002,0,"ms");}
+        }
+        if(n==15u||n==21u)
+            for(unsigned i=0;i<coils*2u;++i){WORD(angles[i],2u+2u*coils+2u*i,0.1,0,"deg");}
+        break;}
+    case 0x0C:
+        WORD("injection_interval_deg",2,0.1,0,"deg");
+        for(unsigned i=0;i<(n==30u?6u:4u);++i){
+            const unsigned pos=4u+4u*i;
+            if(n<pos+4u)continue;
+            const uint32_t raw=full_be32(p+pos);
+            const int64_t v=raw<UINT32_C(0x80000000)?(int64_t)raw:(int64_t)raw-INT64_C(4294967296);
+            if(!full_add(&r,inj_ms[i],"ms",pos,4,0,raw,(double)v*0.001)||
+               !full_add(&r,inj_raw[i],"raw",pos,4,0,raw,raw))return false;
+        }
+        if(n==22u||n==30u){WORD("injection_deadtime_ms",(unsigned)n-2u,0.001,0,"ms");}
+        break;
+    case 0x0D:BYTE("speed_raw",2,0,false);break;
+    case 0x0F:
+        BYTE("throttle_closed",2,1,true);BYTE("ignition_on",2,2,false);BYTE("ac_requested",2,8,false);break;
+    case 0x10:
+        WORD("battery_v",2,0.001,0,"V");WORD("battery_acquired_v",4,0.001,0,"V");break;
+    case 0x11:
+        BYTE("primary_sync",2,1,true);BYTE("secondary_sync",2,2,true);BYTE("sync_loss_logged",2,4,false);
+        WORD("cam_position",3,1,0,"raw");WORD("crank_position_deg",5,10,0,"deg");break;
+    case 0x12:WORD("idle_steps",2,0.5,0,"steps");break;
+    case 0x13:BYTE("closed_loop",2,1,false);break;
+    case 0x14:BYTE("engine_status_raw",2,0,false);break;
+    case 0x18:BYTE("diagnostic_status_raw",2,0,false);break;
+    case 0x24:BYTE("service24_raw",2,0,false);break;
+    case 0x15:{
+        static const char* const keys[]={"output_request_extended_powerdown","output_request_fuel_pump",
+            "output_request_mil","output_request_ac","output_request_radiator_fan","output_request_auxiliary_fan",
+            "output_request_oxygen_heater1","output_request_vis1","output_request_vis2",
+            "output_request_engine_bay_fan","output_request_cruise_disable"};
+        RAWWORD("output_status_raw",2);
+        for(unsigned bit=0;bit<11u;++bit){BYTE(keys[bit],bit<8u?3u:2u,1u<<(bit%8u),false);}
+        break;}
+    case 0x16:WORD("purge_requested_percent",2,0.01,0,"%");break;
+    case 0x20:
+        if(n>=6u){const uint32_t raw=full_be32(p+2);
+            if(!full_add(&r,"features_raw","raw",2,4,0,raw,raw))return false;}
+        break;
+    case 0x21:WORD("rpm_error",2,1,0,"rpm");break;
+    case 0x25:RAWWORD("cam_raw",2);break;
+    case 0x35:WORD("purge_diag_v",2,0.001,0,"V");WORD("vis1_diag_v",4,0.001,0,"V");break;
+    case 0x3A:
+        WORD("ignition_correction_deg",2,0.1,0,"deg");WORD("idle_target_correction_rpm",4,1,0,"rpm");
+        WORD("injection_adaptation_us",6,1,0,"us");
+        if(n==10u){WORD("injection_adaptation2_us",8,1,0,"us");}break;
+    default:break;
+    }
+#undef BYTE
+#undef RAWWORD
+#undef WORD
+    *out=r;return true;
+}
 bool mems2j_fault_bit(const uint8_t* payload,size_t length,
     size_t index,uint8_t mask,bool* active)
 {

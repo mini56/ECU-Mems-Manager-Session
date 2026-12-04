@@ -74,5 +74,37 @@ int main(void)
      CHECK(mems_rc5_fault_at(rc5,5,0,&code,&flag)&&code==0x250a&&flag);}
     CHECK(mems2j_make_clear_fault_request(f,sizeof(f),&n)&&n==19&&f[1]==0x31&&f[2]==0xcb);
     CHECK(mems2j_make_key_request(0x8247,f,sizeof(f),&n)&&n==6&&f[3]==0x82&&f[4]==0x47);
+    {
+        mems_2j_full_measurements full;
+        uint8_t t[30]={0x61,0x00,0x0A,0xAC,0xFF,0xFF};
+        CHECK(mems2j_decode_measurement_full(0,t,22,&full)&&full.count==10);
+        CHECK(full.metrics[0].value>-0.000001&&full.metrics[0].value<0.000001);
+        CHECK(full.metrics[1].raw==65535u&&full.metrics[1].value<-273.2);
+        t[1]=0x0F;t[2]=1;
+        CHECK(mems2j_decode_measurement_full(0x0F,t,3,&full)&&full.count==3&&full.metrics[0].value==0);
+        t[2]=0;CHECK(mems2j_decode_measurement_full(0x0F,t,3,&full)&&full.metrics[0].value==1);
+        t[1]=0x10;t[2]=0x2E;t[3]=0xE0;t[4]=0x32;t[5]=0xC8;
+        CHECK(mems2j_decode_measurement_full(0x10,t,4,&full)&&full.count==1&&full.metrics[0].value==12.0);
+        CHECK(mems2j_decode_measurement_full(0x10,t,6,&full)&&full.count==2&&full.metrics[1].value==13.0);
+        memset(t+2,0,sizeof(t)-2);t[1]=0x0B;t[2]=0xFF;t[3]=0xFF;t[5]=250;
+        CHECK(mems2j_decode_measurement_full(0x0B,t,15,&full)&&full.count==7&&full.metrics[0].raw==65535u);
+        CHECK(!strcmp(full.metrics[1].key,"coil2_raw")&&full.metrics[2].value==0.5);
+        CHECK(mems2j_decode_measurement_full(0x0B,t,21,&full)&&full.count==11);
+        CHECK(mems2j_decode_measurement_full(0x0B,t,16,&full)&&full.count==3);
+        memset(t+2,0,sizeof(t)-2);t[1]=0x0C;t[4]=0xFF;t[5]=0xFF;t[6]=0xFC;t[7]=0x18;
+        CHECK(mems2j_decode_measurement_full(0x0C,t,30,&full)&&full.count==14&&full.metrics[1].value==-1.0);
+        CHECK(full.metrics[2].raw==UINT32_C(0xFFFFFC18)&&full.metrics[13].offset==28);
+        CHECK(mems2j_decode_measurement_full(0x0C,t,22,&full)&&full.count==10&&full.metrics[9].offset==20);
+        CHECK(mems2j_decode_measurement_full(0x0C,t,21,&full)&&full.count==9);
+        t[1]=0x15;t[2]=7;t[3]=255;
+        CHECK(mems2j_decode_measurement_full(0x15,t,3,&full)&&full.count==3);
+        CHECK(mems2j_decode_measurement_full(0x15,t,4,&full)&&full.count==12&&full.metrics[0].raw==2047);
+        for(unsigned i=1;i<12u;++i)CHECK(full.metrics[i].value==1);
+        t[1]=0x11;t[2]=4;
+        CHECK(mems2j_decode_measurement_full(0x11,t,3,&full)&&full.count==3&&full.metrics[2].value==1);
+        t[1]=0x3A;
+        CHECK(mems2j_decode_measurement_full(0x3A,t,10,&full)&&full.count==4);
+        CHECK(mems2j_decode_measurement_full(0x3A,t,11,&full)&&full.count==3);
+    }
     printf("CODEC_BOUNDS_PASS: %lu checks\n",checks);return 0;
 }

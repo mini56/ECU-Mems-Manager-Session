@@ -78,6 +78,32 @@ MEMS_CODEC_API bool mems2j_decode_measurement(uint8_t id,const uint8_t* payload,
 MEMS_CODEC_API bool mems2j_fault_bit(const uint8_t* payload,size_t length,
                                    size_t index,uint8_t mask,bool* active);
 
+/* Additive 2J decoder matching the current application, rather than the
+ * historical six-metric ABI. Valid 61/id replies of 2..255 bytes always
+ * retain the raw packet, including unknown IDs and incomplete fields.
+ * Only complete fields are listed; count=0 is valid raw evidence.
+ * Keys and units are stable ASCII; raw is the unsigned original wire
+ * value (or whole source byte for a bit). Offset/width/mask locate it.
+ * Signed conversions and exact-length layout distinctions follow the
+ * pinned application source. No identity gate, transport or ECU command.
+ * A negative charge word retains raw evidence, not a physical duration.
+ * No inferred suffix, and no fabricated absent values. */
+#define MEMS_2J_FULL_METRICS 16u
+typedef struct mems_2j_full_metric {
+    double value;
+    uint32_t raw;
+    uint8_t offset,width,mask,reserved;
+    char key[48],unit[12];
+} mems_2j_full_metric;
+typedef struct mems_2j_full_measurements {
+    uint16_t length;
+    uint8_t id,count;
+    uint8_t raw[MEMS_CODEC_MAX_PAYLOAD],reserved[5];
+    mems_2j_full_metric metrics[MEMS_2J_FULL_METRICS];
+} mems_2j_full_measurements;
+MEMS_CODEC_API bool mems2j_decode_measurement_full(uint8_t id,const uint8_t* payload,
+    size_t length,mems_2j_full_measurements* output);
+
 /* MEMS3: 9600 8E1, B8 13 F7 LEN PAYLOAD XOR.
  * Reply header may differ; framing validates length and XOR.
  */
