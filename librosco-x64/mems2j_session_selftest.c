@@ -18,6 +18,7 @@ typedef struct {
     unsigned int keepalives, read_count, clear_count, total_writes;
     unsigned int trace_tx, trace_rx;
     unsigned int callback_results, callback_positive, callback_raw_only;
+    unsigned int callback_negative_evidence;
     unsigned int ports_10400;
     bool echo;
     bool no_wake;
@@ -344,6 +345,20 @@ static void collect_cycle(void* user,uint8_t id,bool ok,
     if(user){
         mems_manager_mems2j_session *active=(mems_manager_mems2j_session*)user;
         unsigned writes=g.total_writes;
+        mems_manager_exchange_timing t={0};
+        mems_manager_framed_reply ev={0};
+        const bool current=mems_manager_mems2j_get_exchange_timing(active,&t);
+        const bool have=mems_manager_mems2j_get_last_reply(active,&ev);
+        if(current)CHECK(t.sequence==active->timing.sequence&&t.requested_service==0x21u);
+        if(ok)CHECK(current&&have&&ev.terminal&&ev.length==n&&
+                    ev.sequence==t.sequence&&bytes&&!memcmp(ev.bytes,bytes,n));
+        if(have){
+            CHECK(current&&ev.sequence==t.sequence&&ev.requested_service==t.requested_service);
+            if(ev.length>=3u&&ev.bytes[0]==0x7Fu&&ev.terminal){
+                CHECK(!ok&&ev.bytes[1]==0x21u&&ev.bytes[2]==0x31u);
+                ++g.callback_negative_evidence;
+            }
+        }
         CHECK(!mems_manager_mems2j_keepalive(active));
         mems_manager_mems2j_close(active);
         CHECK(g.total_writes==writes&&g.closes==0);
@@ -376,7 +391,12 @@ int main(void)
         probe.trace=collect_trace;
         report_io(&probe,1,tx,sizeof(tx));report_io(&probe,2,rx,sizeof(rx));
         CHECK(direct_tx==1&&direct_rx==1);
+        probe.timing.sequence=1;probe.last_reply.sequence=1;probe.last_reply.length=3;
+        mems_manager_exchange_timing t={0};
+        mems_manager_framed_reply ev={0};
         probe.in_callback=true;
+        CHECK(!mems_manager_mems2j_get_exchange_timing(&probe,&t)&&!mems_manager_mems2j_get_last_reply(&probe,&ev));
+        CHECK(!t.sequence&&!ev.length);
         report_io(&probe,1,tx,sizeof(tx));
         CHECK(direct_tx==1&&direct_rx==1);
     }
@@ -624,6 +644,7 @@ int main(void)
         CHECK(g.callback_results==(stop?8u:1u));
         CHECK(success==g.callback_positive);
         CHECK(g.callback_positive==(stop?8u-negative:1u-negative));
+        CHECK(g.callback_negative_evidence==negative);
         CHECK(g.total_writes-prior_writes==(stop?8u:1u));
         CHECK(mems_manager_mems2j_last_transaction(s,&result,&neg,&timing)&&result==(stop?MEMS_MANAGER_2J_TIMEOUT:MEMS_MANAGER_2J_CANCELLED));
         CHECK(neg==(!stop&&negative?0x31u:0u)&&timing>0);

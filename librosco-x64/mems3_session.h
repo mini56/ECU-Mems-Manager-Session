@@ -105,8 +105,10 @@ ROSCO_API bool mems_manager_mems3_last_transaction(
 
 /* Last actual exchange attempt, not the last API call. No exchange means
  * no replacement of the prior sample. Wire result precedes any later
- * caller-capacity or application-specific contract check. Owner thread;
- * unavailable inside a callback. */
+ * caller-capacity or application-specific contract check. Owner thread.
+ * Also available from the cycle-result callback for its current completed
+ * exchange only (including failed exchanges); never from trace/cancel
+ * callbacks. No current exchange means false inside the result callback. */
 ROSCO_API bool mems_manager_mems3_get_exchange_timing(const mems_manager_mems3_session* s,mems_manager_exchange_timing* out);
 ROSCO_API bool mems_manager_mems3_is_open(
     const mems_manager_mems3_session *session);
@@ -116,8 +118,12 @@ ROSCO_API void mems_manager_mems3_close(
 /* Passive access to the matching payload of the latest wire exchange,
  * even after a caller-buffer/contract error or a negative response.
  * Includes a pending response if no later matching reply was received.
- * Does not require an open transport; owner thread outside callbacks only.
- * False means no matching payload in that exchange, not ECU no-fault. */
+ * Does not require an open transport; owner thread. The cycle-result
+ * callback may copy the current exchange's retained payload, including
+ * negative or pending replies, before the next request replaces it.
+ * No stale reply from an earlier exchange is exposed inside that callback.
+ * Trace/cancel callbacks remain excluded. I/O and close remain blocked.
+ * False means no accessible matching payload, not ECU no-fault. */
 ROSCO_API bool mems_manager_mems3_get_last_reply(const mems_manager_mems3_session* s,
     mems_manager_framed_reply* out);
 #ifdef __cplusplus

@@ -15,6 +15,7 @@
 struct mems_manager_mems3_session {
     HANDLE port;
     bool in_callback;
+    bool cycle_result_current; /* read-only access to the completed current exchange */
     uint32_t response_override_ms;
     bool ready;
     mems_manager_mems3_cancel_fn cancelled;
@@ -446,7 +447,7 @@ fail:
 
 bool mems_manager_mems3_get_exchange_timing(const mems_manager_mems3_session* s,mems_manager_exchange_timing* out)
 {
-    if(!s||!out||s->in_callback||!s->timing.sequence)return false;
+    if(!s||!out||(s->in_callback&&!s->cycle_result_current)||!s->timing.sequence)return false;
     *out=s->timing;return true;
 }
 bool mems_manager_mems3_is_open(const mems_manager_mems3_session *s)
@@ -616,8 +617,14 @@ bool mems_manager_mems3_read_cycle(
         }
         if(positive)++positive_count;
         if (on_result) {
+            /* The callback may copy settled raw reply/timing evidence
+             * before the next request replaces it. No current exchange
+             * means no access to the old record in this callback.
+             * All I/O and close remain prohibited by in_callback. */
+            s->cycle_result_current=s->timing.sequence!=before;
             s->in_callback=true;
             on_result(user,g_ids[i],positive,positive?raw:NULL,positive?n:0);
+            s->cycle_result_current=false;
             s->in_callback=false;
         }
         if (cycle_cancelled || is_cancelled(s)) {
@@ -658,7 +665,7 @@ bool mems_internal_3_set_timeouts(mems_manager_mems3_session *s,const mems_manag
 
 bool mems_manager_mems3_get_last_reply(const mems_manager_mems3_session* s,mems_manager_framed_reply* out)
 {
-    if(!s||s->in_callback||!out||!s->last_reply.length)return false;
+    if(!s||!out||(s->in_callback&&!s->cycle_result_current)||!s->last_reply.length)return false;
     *out=s->last_reply;
     return true;
 }
