@@ -131,9 +131,9 @@ inline QList<Ram2JRead> documentedRam2JReads(const QString &identity)
         }
         plan.append(lambda);
     }
-    // Lots 76/77: one bounded, read-only window covering both air flags
-    // and the three MAP flags. Eleven bytes distinguish it from all
-    // existing response lengths. Neighbouring bytes are retained raw.
+    // Lots 76/77/65/85: one bounded read-only window for air/MAP,
+    // SCI events and idle/adaptation flags. Nineteen bytes distinguish
+    // it from every other window; no additional request per rotation.
     struct BackupFlags {quint16 air,range,variation,active;quint8 intakeMask,ambientMask,rangeMask,variationMask,activeMask;};
     BackupFlags b{};
     if(name==QStringLiteral("ADJMP002"))b={0x056c,0x056e,0x0571,0x0575,0x02,0x08,0x01,0x01,0x02};
@@ -144,17 +144,36 @@ inline QList<Ram2JRead> documentedRam2JReads(const QString &identity)
     else if(name==QStringLiteral("KSJBP005")||name==QStringLiteral("KSJBP007"))b={0x057c,0x057e,0x0581,0x0585,0x04,0x10,0x01,0x02,0x04};
     else if(name==QStringLiteral("KSJ3P008"))b={0x0590,0x0592,0x0595,0x0599,0x04,0x10,0x01,0x02,0x04};
     else if(name==QStringLiteral("KSJ3P010"))b={0x058e,0x0590,0x0593,0x0597,0x04,0x10,0x01,0x02,0x04};
-    if(b.air)plan.append(Ram2JRead{b.air,11,{
+    if(b.air)plan.append(Ram2JRead{b.air,19,{
         {QStringLiteral("intake_air_backup_active"),b.air,1,1.0,b.intakeMask},
         {QStringLiteral("ambient_air_failure_flag"),b.air,1,1.0,b.ambientMask},
         {QStringLiteral("map_range_backup_logged"),b.range,1,1.0,b.rangeMask},
         {QStringLiteral("map_variation_backup_logged"),b.variation,1,1.0,b.variationMask},
         {QStringLiteral("map_backup_active"),b.active,1,1.0,b.activeMask}}});
     // Lot 79: the four proven failed-start bits are already inside the
-    // preceding 11-byte window; no additional request for this flag.
+    // preceding window at offset 10; no additional request for this flag.
     if(b.air&&(name==QStringLiteral("ADJMP002")||name==QStringLiteral("ADJMP003")||
                name==QStringLiteral("KMJ7P003")||name==QStringLiteral("KMJ7V001")))
         plan.last().fields.append(Ram2JField{QStringLiteral("engine_failed_start"),quint16(b.air+10),1,1.0,0x04});
+    // Lots 65/85: exact source addresses and masks, not physical DTCs.
+    struct InternalFlags {quint16 noise,loss,frame,interrupt,idle;quint8 serialMask,frameMask,interruptMask,abortMask,adaptMask;};
+    InternalFlags f{};
+    if(name==QStringLiteral("ADJMP002"))f={0x0573,0x0574,0x0577,0x0224,0x057e,0x20,1,1,0x20,8};
+    else if(name==QStringLiteral("ADJMP003"))f={0x057d,0x057e,0x0581,0x0224,0x0588,0x20,1,1,0x20,8};
+    else if(name==QStringLiteral("KMJ7P003"))f={0x0648,0x0649,0x064c,0x02a2,0x0653,0x20,1,0x20,0x20,8};
+    else if(name==QStringLiteral("KMJ7V001"))f={0x0650,0x0651,0x0654,0x02a5,0x065b,0x20,1,0x20,0x40,0x10};
+    else if(name==QStringLiteral("KSJBI009"))f={0x05d7,0x05d8,0x05db,0x0281,0x05e2,0x40,4,0x10,0x80,0x20};
+    else if(name==QStringLiteral("KSJBP005")||name==QStringLiteral("KSJBP007"))f={0x0583,0x0584,0x0587,0x022f,0x058e,0x40,4,0x10,0x80,0x20};
+    else if(name==QStringLiteral("KSJ3P008"))f={0x0597,0x0598,0x059b,0x0238,0x05a2,0x40,4,0x10,0x80,0x20};
+    else if(name==QStringLiteral("KSJ3P010"))f={0x0595,0x0596,0x0599,0x0238,0x05a0,0x40,4,0x10,0x80,0x20};
+    if(b.air&&f.noise){
+        auto &fields=plan.last().fields;
+        fields.append(Ram2JField{QStringLiteral("ecu_serial_noise_flag"),f.noise,1,1.0,f.serialMask});
+        fields.append(Ram2JField{QStringLiteral("ecu_serial_data_loss_flag"),f.loss,1,1.0,f.serialMask});
+        fields.append(Ram2JField{QStringLiteral("ecu_serial_frame_error_flag"),f.frame,1,1.0,f.frameMask});
+        fields.append(Ram2JField{QStringLiteral("idle_control_abort_flag"),f.idle,1,1.0,f.abortMask});
+        fields.append(Ram2JField{QStringLiteral("adaptation_disabled_fault_flag"),f.idle,1,1.0,f.adaptMask});
+    }
     // Lots 77/78/79/80/81: exact documented state and synchronization addresses.
     // Unknown enum values stay numeric evidence; never infer a healthy sensor.
     struct Strategy {quint16 throttle,map,validation,interval,cam,camLoss;quint8 validationMask,intervalMask,camMask;};
@@ -176,6 +195,7 @@ inline QList<Ram2JRead> documentedRam2JReads(const QString &identity)
             {QStringLiteral("crank_missing_tooth_interval_invalid"),v.interval,1,1.0,v.intervalMask},
             {QStringLiteral("cam_signal_ok"),v.cam,1,1.0,v.camMask}}};
         if(v.camLoss)sync.fields.append(Ram2JField{QStringLiteral("cam_sync_loss_detected"),v.camLoss,1,1.0,0x04});
+        if(f.interrupt)sync.fields.append(Ram2JField{QStringLiteral("ecu_serial_unexpected_interrupt_flag"),f.interrupt,1,1.0,f.interruptMask});
         plan.append(sync);
     }
     return plan;

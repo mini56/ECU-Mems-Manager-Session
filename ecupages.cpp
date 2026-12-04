@@ -1384,6 +1384,13 @@ void updateErrorStructuredFaults(QMainWindow *window,const QString &family,const
                     lines<<state.label+QStringLiteral(" : ")+(state.current?
                         I18n::text(state.asserted?29038:29039):QStringLiteral("--"));
             }
+            const auto communication=MemsStructuredSample::complementaryCommunication2JStates(*values,QDateTime::currentMSecsSinceEpoch());
+            if(!communication.isEmpty()){
+                lines<<QStringLiteral("Communication interne ECU — 23/63");
+                for(const auto &state:communication)
+                    lines<<state.label+QStringLiteral(" : ")+(state.current?
+                        I18n::text(state.asserted?29038:29039):QStringLiteral("--"));
+            }
             const auto engine=MemsStructuredSample::complementaryEngine2JStates(*values,QDateTime::currentMSecsSinceEpoch());
             if(!engine.isEmpty()){
                 lines<<QStringLiteral("Démarrage et synchronisation — 23/63");

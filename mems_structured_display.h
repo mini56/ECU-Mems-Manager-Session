@@ -110,7 +110,13 @@ inline List additional2JFields(){
     {"crank_missing_tooth_validation_failed",0,"0/1","63","Échec validation dent manquante vilebrequin"},
     {"crank_missing_tooth_interval_invalid",0,"0/1","63","Intervalle dent manquante incompatible"},
     {"cam_signal_ok",0,"0/1","63","Signal arbre à cames reconnu"},
-    {"cam_sync_loss_detected",0,"0/1","63","Perte de synchronisation arbre à cames détectée"}
+    {"cam_sync_loss_detected",0,"0/1","63","Perte de synchronisation arbre à cames détectée"},
+    {"ecu_serial_noise_flag",0,"0/1","63","Bruit de réception série détecté par ECU"},
+    {"ecu_serial_data_loss_flag",0,"0/1","63","Perte de données série détectée par ECU"},
+    {"ecu_serial_frame_error_flag",0,"0/1","63","Erreur de trame série détectée par ECU"},
+    {"ecu_serial_unexpected_interrupt_flag",0,"0/1","63","Interruption série inattendue détectée par ECU"},
+    {"idle_control_abort_flag",0,"0/1","63","Abandon de régulation du ralenti"},
+    {"adaptation_disabled_fault_flag",0,"0/1","63","Adaptations désactivées en raison des défauts"}
   };
   return List{rows,int(sizeof(rows)/sizeof(rows[0]))};
 }

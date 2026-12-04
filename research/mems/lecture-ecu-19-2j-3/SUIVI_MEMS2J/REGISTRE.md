@@ -75,3 +75,7 @@ Cinq informations des lots 76/77 intégrées par une fenêtre 23/63 de 11 octets
 ## Intégration 92 — papillon, démarrage et synchronisation
 
 Sept informations lots 77–81 intégrées : deux états numériques, échec démarrage (4 ROM, fenêtre existante), validation et intervalle dent manquante, signal AAC (9 ROM), perte spécifique AAC (2 KMJ). Deux fenêtres complémentaires distinctes. Aucun nouveau DTC. Voir [lot 92](LOT_92_INTEGRATION_PAPILLON_DEMARRAGE_SYNC.md). Tests non exécutés.
+
+## Intégration 93 — SCI, ralenti et adaptations
+
+Six champs des lots 65/85 intégrés sur les neuf cartes documentées; neuf fenêtres conservées, extension capteurs 11→19 octets, interruption SCI dans fenêtre synchro existante. Distinction DTC/états. Tests sources non exécutés. Voir [lot 93](LOT_93_INTEGRATION_SCI_RALENTI.md).

@@ -76,3 +76,5 @@ Périmètre du dossier : recherches MEMS 2J récentes, pas l'intégralité histo
 - [Lot 91 : secours MAP et sondes d'air](LOT_91_INTEGRATION_SECOURS_CAPTEURS.md) : intégration, preuves et limites.
 
 - [Lot 92 : papillon, démarrage et synchronisation](LOT_92_INTEGRATION_PAPILLON_DEMARRAGE_SYNC.md) : intégration des preuves existantes.
+
+- [Lot 93 : SCI, ralenti et adaptations](LOT_93_INTEGRATION_SCI_RALENTI.md) : raccordement des preuves antérieures.
