@@ -459,6 +459,59 @@ int main(int argc, char **argv)
             !v.contains("faults_raw"),"common reads continue under contradictory identity");
     }
 
+    // Lot 100: transmitted speed and four-word VVC layout, no ROM gate.
+    {
+        QVariantMap v;
+        for(unsigned b=0;b<256;++b){
+            QByteArray p=QByteArray::fromHex("610d");p.append(char(b));
+            ok&=require(decodeMeasurement(0x0d,p,&v)&&v.value("speed_raw").toUInt()==b&&
+                v.value("vehicle_speed_kmh").toDouble()==double(b)&&
+                v.value("_received").toMap().value("vehicle_speed_kmh").toUInt()==b,
+                "all transmitted speeds, including zero and high bit");
+        }
+        const auto speedAt=MemsStructuredSample::receivedAt(v,"vehicle_speed_kmh");
+        ok&=require(!decodeMeasurement(0x0d,QByteArray::fromHex("610d"),&v)&&
+            v.value("vehicle_speed_kmh").toInt()==255&&MemsStructuredSample::receivedAt(v,"vehicle_speed_kmh")==speedAt&&
+            !MemsStructuredSample::fieldAvailableForDisplay(v,"vehicle_speed_kmh",QDateTime::currentMSecsSinceEpoch()),
+            "missing speed byte retains history only");
+        const auto packet=QByteArray::fromHex("61250a280a3201231c20");
+        ok&=require(decodeMeasurement(0x25,packet,&v)&&v.value("cam_raw").toUInt()==2600u&&
+            qAbs(v.value("vvc_requested_period_deg").toDouble()-260.0)<0.0001&&
+            qAbs(v.value("vvc_measured_period_deg").toDouble()-261.0)<0.0001&&
+            qAbs(v.value("vvc_start_angle_deg").toDouble()-29.1)<0.0001&&
+            qAbs(v.value("vvc_end_angle_deg").toDouble()-720.0)<0.0001,
+            "four independent VVC words, exact signed scaling");
+        const char *keys[]={"vvc_requested_period_deg","vvc_measured_period_deg","vvc_start_angle_deg","vvc_end_angle_deg"};
+        const unsigned expected[]={2600,2610,291,7200};
+        const auto replay=MemsStructuredSample::readReceivedEvidenceJson(MemsStructuredSample::receivedEvidenceJson(v));
+        const auto raw=replay.value("_received").toMap();
+        const auto rows=MemsStructuredSample::received2JDisplayRows(replay,QDateTime::currentMSecsSinceEpoch());
+        const auto catalog=MemsStructuredDisplay::additional2JFields();
+        for(int j=0;j<4;++j){
+            const QString key=QString::fromLatin1(keys[j]);
+            bool shown=false;
+            for(int k=0;k<catalog.count;++k)if(key==QString::fromLatin1(catalog.rows[k].key))
+                for(const auto &row:rows)
+                    if(row.description==QString::fromUtf8(catalog.rows[k].rawLabel)&&
+                        row.address==QStringLiteral("61/25")&&row.current)shown=true;
+            ok&=require(raw.value(key).toUInt()==expected[j]&&shown,"VVC original word and catalog after journal roundtrip");
+        }
+        ok&=require(decodeMeasurement(0x25,QByteArray::fromHex("61250000"),&v)&&v.value("cam_raw").toUInt()==0u,
+            "other positive response retains legacy raw word");
+        for(const auto *k:keys)
+            ok&=require(!MemsStructuredSample::fieldAvailableForDisplay(v,QString::fromLatin1(k),QDateTime::currentMSecsSinceEpoch()),
+                "other layout is not a new VVC measurement");
+        ok&=require(decodeMeasurement(0x25,QByteArray::fromHex("612500000000ffff8000"),&v)&&
+            v.value("vvc_requested_period_deg").toDouble()==0.0&&v.value("vvc_measured_period_deg").toDouble()==0.0&&
+            qAbs(v.value("vvc_start_angle_deg").toDouble()+0.1)<0.0001&&
+            qAbs(v.value("vvc_end_angle_deg").toDouble()+3276.8)<0.0001&&!v.contains("faults_raw"),
+            "zero and signed anomalous words remain ECU evidence, not inferred DTCs");
+        beginMeasurementAttempt(&v,0x25);
+        for(const auto *k:keys)
+            ok&=require(!MemsStructuredSample::fieldAvailableForDisplay(v,QString::fromLatin1(k),QDateTime::currentMSecsSinceEpoch()),
+                "failed VVC request invalidates new fields without deleting raw evidence");
+    }
+
     // Lots 64/83/86: synthetic masked values and post-clear freshness.
     {
         QVariantMap v;

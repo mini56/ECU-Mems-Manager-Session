@@ -917,7 +917,16 @@ inline bool decodeMeasurement(quint8 id, const QByteArray &p, QVariantMap *out)
         if(p.size()==22||p.size()==30)
             word("injection_deadtime_ms",p.size()-2,0.001,0,"ms","sf_deadtime_final[1]");
         break;
-    case 0x0D: if(p.size()>=3){set(QStringLiteral("speed_raw"),byte(p,2),byte(p,2));decoded=true;}break;
+    case 0x0D:
+        if(p.size()>=3){
+            const auto v=byte(p,2);
+            set(QStringLiteral("speed_raw"),v,v);
+            // Lot 100: 0D exports the low byte of mc_vehicle_speed.
+            // Seven XF3s: 1 km/h per unit, documented range 0..255.
+            // This is the transmitted speed, not a reconstruction of its high byte.
+            set(QStringLiteral("vehicle_speed_kmh"),v,v);
+            decoded=true;
+        }break;
     case 0x0F:
         if(p.size()>=3){
             // ADJMP002 sub_10CFF0 copies ms_throttle_status (open=1).
@@ -1008,7 +1017,18 @@ inline bool decodeMeasurement(quint8 id, const QByteArray &p, QVariantMap *out)
             projected.insert(QStringLiteral("2"),QStringLiteral("kp_features_info = 0x%1").arg(raw,8,16,QLatin1Char('0')).toUpper());
         }break;
     case 0x21: decoded=word("rpm_error",2,1,0,"tr/min","id_error_speed");break;
-    case 0x25: decoded=rawWord(QStringLiteral("cam_raw"),2);break;
+    case 0x25:
+        decoded=rawWord(QStringLiteral("cam_raw"),2);
+        // Lot 100: the documented VVC response has four signed words.
+        // Match the received layout, not a firmware whitelist. Preserve
+        // shorter/other responses raw without guessing missing angles.
+        if(p.size()==10){
+            word("vvc_requested_period_deg",2,0.1,0,"°","vvt_reqd_period");
+            word("vvc_measured_period_deg",4,0.1,0,"°","vvt_meas_period");
+            word("vvc_start_angle_deg",6,0.1,0,"°","vvt_start_angle");
+            word("vvc_end_angle_deg",8,0.1,0,"°","vvt_end_angle");
+        }
+        break;
     case 0x35:
         decoded=word("purge_diag_v",2,0.001,0,"V","ai_purge_diag");
         word("vis1_diag_v",4,0.001,0,"V","ai_vis_1_diag");break;

@@ -103,3 +103,7 @@ Quatre champs manquants ajoutés, copies et descripteurs vérifiés sur neuf ROM
 ## Intégration 99 — attribution lambda 61/0A et 61/13
 
 Quatre projections supplémentaires : correction/tension/boucle du banc 2 (deux KMJ) et correction moyenne du banc 1 (cinq XF3). Champs neutres et acquisition indépendants de l'identité, aucune lecture supplémentaire. Tests non exécutés. Voir [lot 99](LOT_99_INTEGRATION_LAMBDA_VARIANTES.md).
+
+## Intégration 100 — vitesse et VVC
+
+Cinq projections supplémentaires : vitesse de l'octet 0D (9 ROM, 7 XF3), quatre mots 25 (5 ROM, 3 XF3 et 2 producteurs homologues). Positions 11 déjà décodées, échelles conservées. Aucune requête supplémentaire. Tests non exécutés. Voir [lot 100](LOT_100_INTEGRATION_VITESSE_VVC.md).

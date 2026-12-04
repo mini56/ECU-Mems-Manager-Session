@@ -132,7 +132,12 @@ inline List additional2JFields(){
     {"lambda_bank2_feedback_percent",0,"%","61/0A","Correction carburant lambda banc 2"},
     {"lambda_bank2_voltage_v",0,"V","61/0A","Tension lambda banc 2 utilisée"},
     {"lambda_bank2_closed_loop",0,"0/1","61/13","Régulation carburant banc 2 active"},
-    {"lambda_bank1_average_percent",0,"%","61/0A","Correction moyenne lambda banc 1"}
+    {"lambda_bank1_average_percent",0,"%","61/0A","Correction moyenne lambda banc 1"},
+    {"vehicle_speed_kmh",0,"km/h","61/0D","Vitesse véhicule (octet transmis)"},
+    {"vvc_requested_period_deg",0,"°","61/25","Période angulaire VVC demandée"},
+    {"vvc_measured_period_deg",0,"°","61/25","Période angulaire VVC mesurée"},
+    {"vvc_start_angle_deg",0,"°","61/25","Angle début événement VVC"},
+    {"vvc_end_angle_deg",0,"°","61/25","Angle fin événement VVC"}
   };
   return List{rows,int(sizeof(rows)/sizeof(rows[0]))};
 }

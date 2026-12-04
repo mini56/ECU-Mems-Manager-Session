@@ -116,3 +116,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - [Lot 98](LOT_98_INTEGRATION_ENTREES_0F.md) — quatre champs de 61/0F, preuves exactes et tests sources.
 
 - [Lot 99](LOT_99_INTEGRATION_LAMBDA_VARIANTES.md) — attribution des quatre champs lambda et preuves des sept descripteurs.
+
+- [Lot 100](LOT_100_INTEGRATION_VITESSE_VVC.md) — vitesse et quatre mesures VVC, preuve des descripteurs et unités.

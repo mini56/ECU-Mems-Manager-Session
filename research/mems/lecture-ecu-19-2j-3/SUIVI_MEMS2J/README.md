@@ -90,3 +90,5 @@ Périmètre du dossier : recherches MEMS 2J récentes, pas l'intégralité histo
 - [Lot 98 : entrées 61/0F](LOT_98_INTEGRATION_ENTREES_0F.md) : complément PSCAN sans nouveau polling.
 
 - [Lot 99 : lambda par variante](LOT_99_INTEGRATION_LAMBDA_VARIANTES.md) : distinction moyenne/banc 2 sans restriction des lectures.
+
+- [Lot 100 : vitesse et VVC](LOT_100_INTEGRATION_VITESSE_VVC.md) : cinq projections, positions 11 contrôlées.
