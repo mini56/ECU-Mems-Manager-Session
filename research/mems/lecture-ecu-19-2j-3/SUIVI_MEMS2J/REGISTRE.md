@@ -175,3 +175,7 @@ Correction ciblée du journal post-échange 2J avant mise à jour du cache ou so
 ## Lot 117 — optimisation des projections
 
 Mises à jour de métadonnées 61 et 63 regroupées par réponse, accès aux maps des tableaux mis en commun. Tests de conservation et de statut préparés, non exécutés. Aucun gain mesuré, aucun changement de commande, délai, DLL ou présentation. Voir [lot 117](LOT_117_OPTIMISATION_PROJECTION_PAR_TRAME.md).
+
+## Lot 118 — traductions complémentaires
+
+147 clés supplémentaires, 80 RAM, 735 traductions proposées en cinq langues et français repris sans modification. Catalogue documentaire et chemins de raccordement consignés. Pas d'intégration ni contrôle visuel, aucun changement de production. Voir [lot 118](LOT_118_TRADUCTIONS_2J.md).
