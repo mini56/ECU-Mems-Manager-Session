@@ -422,6 +422,8 @@ inline QByteArray frame(const QByteArray &payload)
     result.append(char(checksum & 0xFFu));
     return result;
 }
+// Lot 124: nine ROM receivers accept short length 2, additive checksum.
+// Service 31 dispatch uses byte 2; C9 consumes no additional argument.
 inline QByteArray learnedDataResetRequest(){return QByteArray::fromHex("31c9");}
 inline bool learnedDataResetAcknowledged(const QByteArray &payload){return payload==QByteArray::fromHex("71c9");}
 inline bool unpack(const QByteArray &packet, QByteArray *payload)

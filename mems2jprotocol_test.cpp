@@ -20,6 +20,16 @@ int main(int argc, char **argv)
     using namespace Mems2JProtocol;
     bool ok=true;
     ok&=require(frame(learnedDataResetRequest())==QByteArray::fromHex("0231c9fc"),"2J learned-data reset frame");
+    {
+        QByteArray payload;
+        ok&=require(unpack(QByteArray::fromHex("0231c9fc"),&payload)&&payload==learnedDataResetRequest(),
+            "2J reset request short length and checksum");
+        ok&=require(unpack(QByteArray::fromHex("0271c93c"),&payload)&&learnedDataResetAcknowledged(payload),
+            "2J reset response short length and checksum");
+        ok&=require(!unpack(QByteArray::fromHex("0231c9fd"),&payload)&&
+            !unpack(QByteArray::fromHex("0231c9"),&payload)&&
+            !unpack(QByteArray::fromHex("0331c9fc"),&payload),"2J reset malformed length/checksum rejected");
+    }
     ok&=require(learnedDataResetAcknowledged(QByteArray::fromHex("71c9"))&&
         !learnedDataResetAcknowledged(QByteArray::fromHex("71cb"))&&
         !learnedDataResetAcknowledged(QByteArray::fromHex("7f3110"))&&

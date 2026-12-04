@@ -199,3 +199,5 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 **Rectification utilisateur (04/12/2026).** La remise à zéro C9 concerne les données internes du calculateur. L'effacement des historiques internes est un effet normal de cette commande, et non un motif de blocage. Aucune sauvegarde préalable obligatoire ni action sur les journaux PC. Correction documentaire uniquement ; format d'émission et raccordement actif encore à établir. Aucun run.
 
 - [Lot 123](LOT_123_RACCORDEMENT_RESET_C9.md) — raccordement C9 au bouton de réinitialisation ECU, acquittement distinct de CB, relecture normale priorisée, sans restriction par firmware. Tests sources non exécutés.
+
+- [Lot 124](LOT_124_PREUVE_RECEPTION_C9.md) — format court C9 démontré par les neuf récepteurs ASM et répartiteurs 31 ; trame existante conservée, tests de longueur/checksum renforcés. Aucun run.
