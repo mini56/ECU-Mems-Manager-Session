@@ -66,8 +66,9 @@ ROSCO_API bool mems_manager_mems2j_connect(
     mems_manager_mems2j_result *failure_reason);
 
 /* Positive 61 ID reply stored losslessly; codec measurement is OPTIONAL.
- * Some known IDs, including 0x00 and 0x06, remain raw-only (not invented).
- * Set 'metrics' to NULL if not wanted; returned count=0 for raw-only ids.
+ * 00 and 06 have documented compact measurements; unknown IDs and
+ * short replies without a complete field remain raw-only.
+ * Set 'metrics' to NULL if not wanted; count=0 means no projected field.
  */
 ROSCO_API bool mems_manager_mems2j_read_measurement(
     mems_manager_mems2j_session *session, uint8_t id,
@@ -115,6 +116,18 @@ ROSCO_API bool mems_manager_mems2j_read_cycle(
     mems_manager_mems2j_session *session,
     mems_manager_mems2j_cycle_fn on_result, void *result_user,
     unsigned int *success_count);
+/* Same ordinary schedule and callback, with independent communication
+ * coverage. A matching terminal refusal proves communication, not a
+ * successful measurement or DTC read. Return true for a completed
+ * responsive cycle with usable transport, even if all reads are refused.
+ * Stop on cancellation or a terminal reply received after the exchange
+ * stopped, retaining its evidence and actual error. Silence and pending
+ * alone do not prove a terminal response. The historical cycle contract
+ * is unchanged. Required report, initialized on a disconnected call;
+ * missing report or reentrant calls cause no I/O and no output mutation. */
+ROSCO_API bool mems_manager_mems2j_read_cycle_coverage(
+    mems_manager_mems2j_session* session,mems_manager_mems2j_cycle_fn on_result,void* result_user,
+    mems_manager_cycle_coverage* coverage);
 
 /* Returns last ECU transaction result; for a real ECU negative response,
  * response_code is the third byte of a terminal 7F service code, even

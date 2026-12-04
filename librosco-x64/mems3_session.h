@@ -89,6 +89,18 @@ ROSCO_API bool mems_manager_mems3_read_cycle(
     mems_manager_mems3_session *session,
     mems_manager_mems3_cycle_fn on_result, void *result_user,
     unsigned int *success_count);
+/* Same ordinary schedule and callback, with independent communication
+ * coverage. A matching terminal refusal proves communication, not a
+ * successful measurement or DTC read. Return true for a completed
+ * responsive cycle with usable transport, even if all reads are refused.
+ * Stop on cancellation or a terminal reply received after the exchange
+ * stopped, retaining its evidence and actual error. Silence and pending
+ * alone do not prove a terminal response. The historical cycle contract
+ * is unchanged. Required report, initialized on a disconnected call;
+ * missing report or reentrant calls cause no I/O and no output mutation. */
+ROSCO_API bool mems_manager_mems3_read_cycle_coverage(
+    mems_manager_mems3_session* session,mems_manager_mems3_cycle_fn on_result,void* result_user,
+    mems_manager_cycle_coverage* coverage);
 
 /* Returns last ECU transaction result; for a real ECU negative response,
  * response_code is the third byte of a terminal 7F service code, even

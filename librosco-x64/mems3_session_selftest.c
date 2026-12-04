@@ -46,7 +46,7 @@ typedef struct {
     bool pending_first,long_reply;
     bool advance_reply_clock;
     bool pending_used;
-    bool negative_faults;
+    bool negative_faults,negative_all_reads,quiet_all_reads;
     bool extended_negative;
     bool partial_faults;
     bool header_only_faults;
@@ -226,7 +226,8 @@ static BOOL WINAPI FakeWriteFile(HANDLE h,LPCVOID bytes,DWORD n,
             g.pending_used=true;
             if(!push_reply(pending,sizeof(pending)))return FALSE;
         }
-        if(g.negative_faults){
+        if(g.quiet_all_reads)return TRUE;
+        if(g.negative_faults||g.negative_all_reads){
             const uint8_t extended[]={0x7F,0x18,0x31,0x01};
             return g.extended_negative?push_reply(extended,sizeof(extended)):push_reply(denied,sizeof(denied));
         }
@@ -238,7 +239,8 @@ static BOOL WINAPI FakeWriteFile(HANDLE h,LPCVOID bytes,DWORD n,
         uint8_t reply[]={0x61,0,0x27,0x10,0,0,0,0,0x01,0xF4,0x0B,0xB8};
         const uint8_t denied[]={0x7F,0x21,0x31};
         g.read_count++;
-        if(g.negative_rpm && cmd[1]==6)return push_reply(denied,sizeof(denied));
+        if(g.quiet_all_reads)return TRUE;
+        if(g.negative_all_reads||(g.negative_rpm && cmd[1]==6))return push_reply(denied,sizeof(denied));
         if(g.long_reply){
             uint8_t long_reply[MEMS_CODEC_MAX_PAYLOAD]={0x61,0};
             long_reply[1]=cmd[1];
@@ -730,6 +732,57 @@ int main(void)
         CHECK(!mems_manager_mems3_read_faults(s,raw,sizeof(raw),&length));
         CHECK(mems_manager_mems3_get_exchange_timing(s,&b)&&b.sequence==a.sequence+1u&&!b.flags&&b.wire_result==MEMS_MANAGER_3_CANCELLED);
         mems_manager_mems3_close(s);s=NULL;
+    }
+    /* The coverage API separates communication from successful reads
+     * without changing the historical cycle's boolean or positive count. */
+    for(unsigned scenario=0;scenario<7u;++scenario){
+        reset_fake();
+        CHECK(mems_manager_mems3_connect("COM99",&s,fake_cancel,NULL,NULL,&result));
+        if(!s)continue;
+        const unsigned prior_writes=g.total_writes;
+        mems_manager_cycle_coverage report;
+        memset(&report,0xCC,sizeof(report));
+        g.negative_all_reads=scenario==1u;
+        g.quiet_all_reads=scenario==2u;
+        if(scenario==3u){g.negative_faults=true;g.negative_rpm=true;}
+        if(scenario>=4u){
+            g.advance_reply_clock=true;
+            g.cancel_on_complete_read=scenario==4u;
+            g.expire_on_complete_read=scenario>=5u;
+            g.negative_faults=scenario==6u;
+        }
+        const bool responsive=mems_manager_mems3_read_cycle_coverage(s,collect_cycle,s,&report);
+        const unsigned attempts=scenario==2u?6u:scenario>=4u?1u:6u;
+        const unsigned negs=scenario==1u?6u:scenario==3u?2u:scenario==6u?1u:0u;
+        const unsigned positives=scenario==0u?6u:scenario==3u?4u:
+            scenario==4u||scenario==5u?1u:0u;
+        CHECK(responsive==(scenario==0u||scenario==1u||scenario==3u));
+        CHECK(report.attempted==attempts&&report.positive==positives&&report.negative==negs&&
+            report.other==attempts-positives-negs&&report.successful==(scenario>=4u?0u:positives));
+        CHECK(report.responded==(positives||negs)&&report.transport_open&&
+            report.cancelled==(scenario==4u)&&report.stopped_reply==(scenario>=4u));
+        CHECK(g.callback_results==attempts&&g.callback_positive==positives&&
+            g.callback_negative_evidence==negs&&g.total_writes-prior_writes==attempts);
+        if(scenario==1u){
+            success=999;const unsigned old_writes=g.total_writes;
+            CHECK(!mems_manager_mems3_read_cycle(s,NULL,NULL,&success)&&success==0u&&g.total_writes-old_writes==6u);
+        }
+        mems_manager_mems3_close(s);s=NULL;
+    }
+    {
+        mems_manager_cycle_coverage report;
+        memset(&report,0xCC,sizeof(report));
+        CHECK(!mems_manager_mems3_read_cycle_coverage(NULL,NULL,NULL,&report));
+        CHECK(!report.attempted&&!report.responded&&!report.transport_open);
+        reset_fake();
+        CHECK(mems_manager_mems3_connect("COM99",&s,NULL,NULL,NULL,&result));
+        if(s){
+            const unsigned writes=g.total_writes;
+            CHECK(!mems_manager_mems3_read_cycle_coverage(s,NULL,NULL,NULL)&&g.total_writes==writes);
+            s->in_callback=true;report.attempted=999;
+            CHECK(!mems_manager_mems3_read_cycle_coverage(s,NULL,NULL,&report)&&report.attempted==999&&g.total_writes==writes);
+            s->in_callback=false;mems_manager_mems3_close(s);s=NULL;
+        }
     }
     if(failures){
         fprintf(stderr,"MEMS3_SESSION_SELFTEST_FAIL %d\n",failures);

@@ -805,6 +805,57 @@ int main(void)
         CHECK(mems_manager_mems2j_get_exchange_timing(s,&b)&&b.sequence==a.sequence+1u&&!b.flags&&b.wire_result==MEMS_MANAGER_2J_CANCELLED);
         mems_manager_mems2j_close(s);s=NULL;
     }
+    /* The coverage API separates communication from successful reads
+     * without changing the historical cycle's boolean or positive count. */
+    for(unsigned scenario=0;scenario<7u;++scenario){
+        reset_fake();
+        CHECK(mems_manager_mems2j_connect("COM99",&s,fake_cancel,NULL,NULL,&result));
+        if(!s)continue;
+        const unsigned prior_writes=g.total_writes;
+        mems_manager_cycle_coverage report;
+        memset(&report,0xCC,sizeof(report));
+        g.negative_all_reads=scenario==1u;
+        g.quiet_except_id=scenario==2u;g.only_read_id=0xFEu;
+        if(scenario==3u){g.negative_faults=true;g.negative_rpm=true;}
+        if(scenario>=4u){
+            g.advance_reply_clock=true;
+            g.cancel_on_complete_read=scenario==4u;
+            g.expire_on_complete_read=scenario>=5u;
+            g.negative_rpm=scenario==6u;
+        }
+        const bool responsive=mems_manager_mems2j_read_cycle_coverage(s,collect_cycle,s,&report);
+        const unsigned attempts=scenario==2u?34u:scenario>=4u?1u:8u;
+        const unsigned negs=scenario==1u?8u:scenario==3u?2u:scenario==6u?1u:0u;
+        const unsigned positives=scenario==0u?8u:scenario==3u?6u:
+            scenario==4u||scenario==5u?1u:0u;
+        CHECK(responsive==(scenario==0u||scenario==1u||scenario==3u));
+        CHECK(report.attempted==attempts&&report.positive==positives&&report.negative==negs&&
+            report.other==attempts-positives-negs&&report.successful==(scenario>=4u?0u:positives));
+        CHECK(report.responded==(positives||negs)&&report.transport_open&&
+            report.cancelled==(scenario==4u)&&report.stopped_reply==(scenario>=4u));
+        CHECK(g.callback_results==attempts&&g.callback_positive==positives&&
+            g.callback_negative_evidence==negs&&g.total_writes-prior_writes==attempts);
+        if(scenario==1u){
+            success=999;const unsigned old_writes=g.total_writes;
+            CHECK(!mems_manager_mems2j_read_cycle(s,NULL,NULL,&success)&&success==0u&&g.total_writes-old_writes==8u);
+        }
+        mems_manager_mems2j_close(s);s=NULL;
+    }
+    {
+        mems_manager_cycle_coverage report;
+        memset(&report,0xCC,sizeof(report));
+        CHECK(!mems_manager_mems2j_read_cycle_coverage(NULL,NULL,NULL,&report));
+        CHECK(!report.attempted&&!report.responded&&!report.transport_open);
+        reset_fake();
+        CHECK(mems_manager_mems2j_connect("COM99",&s,NULL,NULL,NULL,&result));
+        if(s){
+            const unsigned writes=g.total_writes;
+            CHECK(!mems_manager_mems2j_read_cycle_coverage(s,NULL,NULL,NULL)&&g.total_writes==writes);
+            s->in_callback=true;report.attempted=999;
+            CHECK(!mems_manager_mems2j_read_cycle_coverage(s,NULL,NULL,&report)&&report.attempted==999&&g.total_writes==writes);
+            s->in_callback=false;mems_manager_mems2j_close(s);s=NULL;
+        }
+    }
     if(failures){
         fprintf(stderr,"MEMS2J_SESSION_SELFTEST_FAIL %d\n",failures);
         return 1;

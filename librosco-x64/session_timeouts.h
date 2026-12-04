@@ -41,4 +41,15 @@ typedef struct mems_manager_framed_reply {
     uint8_t requested_service,terminal;
     uint8_t bytes[255];
 } mems_manager_framed_reply;
+/* Independent outcome of one ordinary framed read cycle. Attempted
+ * counts read calls, including a local error before TX. Successful counts
+ * calls completed normally; positive/negative count terminal evidence,
+ * including late responses. Other = attempted - positive - negative.
+ * Responded is not permission to send commands or proof of a measurement.
+ * Stopped_reply indicates terminal evidence on a stopped/failed exchange;
+ * the cycle still fails. Transport_open reflects the native session. */
+typedef struct mems_manager_cycle_coverage {
+    uint32_t attempted,successful,positive,negative,other;
+    uint8_t responded,transport_open,cancelled,stopped_reply;
+} mems_manager_cycle_coverage;
 #endif

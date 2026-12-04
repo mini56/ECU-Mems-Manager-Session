@@ -570,7 +570,7 @@ bool mems_manager_mems2j_read_measurement(
         set_result(s,MEMS_MANAGER_2J_INVALID_ARGUMENT,0,s->last_duration);s->last_reply.call_result=MEMS_MANAGER_2J_INVALID_ARGUMENT;
         return false;
     }
-    /* An 0x00/0x06/unknown reply is still valid *raw* ECU data. Never
+    /* A short or unknown reply is still valid raw ECU data. Never
      * invent a conversion just to return a value. */
     memset(&decoded,0,sizeof(decoded));
     decoded.id=id;
@@ -624,18 +624,20 @@ bool mems_manager_mems2j_clear_faults(mems_manager_mems2j_session *s)
     return exchange_frame(s,frame,frame_n,positive,sizeof(positive),
                           0x31u,1000u,response,sizeof(response),&received_n);
 }
-bool mems_manager_mems2j_read_cycle(
+static bool read_cycle_impl(
     mems_manager_mems2j_session *s,
     mems_manager_mems2j_cycle_fn on_result,void *user,
-    unsigned int *success_count)
+    unsigned int *success_count,mems_manager_cycle_coverage* coverage)
 {
     if(s&&s->in_callback)return false;
-    unsigned int good=0,positive_count=0;
+    unsigned int good=0,positive_count=0,negative_count=0,attempted=0;
+    bool stopped_reply=false;
     bool cycle_cancelled=false,responded=false;
     size_t i;
     if (success_count) *success_count=0;
     if (!mems_manager_mems2j_is_open(s)) {
         set_result(s,MEMS_MANAGER_2J_NOT_CONNECTED,0,0);
+        if(coverage){mems_manager_cycle_coverage empty={0};*coverage=empty;}
         return false;
     }
 
@@ -674,6 +676,7 @@ bool mems_manager_mems2j_read_cycle(
         }
         const uint8_t id=plan[i];
         const uint64_t before=s->timing.sequence;
+        ++attempted;
         ok=read_id(s,id,raw,sizeof(raw),&n,400u);
         /* Advance only when the request actually went out. Cancellation
          * before a scheduled slot must not skip the unrequested sensor. */
@@ -705,6 +708,10 @@ bool mems_manager_mems2j_read_cycle(
             r->requested_service==0x21u&&r->length>=3u&&
             r->bytes[0]==0x7Fu&&r->bytes[1]==0x21u&&r->bytes[2]!=0x78u;
         responded=responded||positive||refused;
+        if(refused)++negative_count;
+        const bool terminal_stopped=(positive||refused)&&!ok&&
+            s->last_result!=MEMS_MANAGER_2J_NEGATIVE_RESPONSE;
+        stopped_reply=stopped_reply||terminal_stopped;
         if (on_result) {
             /* The callback may copy settled raw reply/timing evidence
              * before the next request replaces it. No current exchange
@@ -723,10 +730,36 @@ bool mems_manager_mems2j_read_cycle(
             set_result(s,MEMS_MANAGER_2J_CANCELLED,s->last_negative,s->last_duration);
             break;
         }
-        if(!s->ready)break;
+        if(!s->ready||(coverage&&terminal_stopped))break;
     }
     if (success_count) *success_count=positive_count;
+    if(coverage){
+        mems_manager_cycle_coverage result={0};
+        result.attempted=attempted;result.successful=good;
+        result.positive=positive_count;result.negative=negative_count;
+        result.other=attempted-positive_count-negative_count;
+        result.responded=(uint8_t)(positive_count||negative_count);
+        result.transport_open=(uint8_t)mems_manager_mems2j_is_open(s);
+        result.cancelled=(uint8_t)cycle_cancelled;
+        result.stopped_reply=(uint8_t)stopped_reply;
+        *coverage=result;
+        return result.responded&&result.transport_open&&!result.cancelled&&!result.stopped_reply;
+    }
     return good>0 && s->ready && !cycle_cancelled;
+}
+bool mems_manager_mems2j_read_cycle(
+    mems_manager_mems2j_session *s,
+    mems_manager_mems2j_cycle_fn on_result,void *user,
+    unsigned int *success_count)
+{
+    return read_cycle_impl(s,on_result,user,success_count,NULL);
+}
+bool mems_manager_mems2j_read_cycle_coverage(
+    mems_manager_mems2j_session* s,mems_manager_mems2j_cycle_fn on_result,void* user,
+    mems_manager_cycle_coverage* coverage)
+{
+    if(!coverage)return false;
+    return read_cycle_impl(s,on_result,user,NULL,coverage);
 }
 void mems_manager_mems2j_close(mems_manager_mems2j_session *s)
 {
