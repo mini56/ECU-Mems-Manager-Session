@@ -118,3 +118,5 @@ Périmètre du dossier : recherches MEMS 2J récentes, pas l'intégralité histo
 - [Lot 112 : inhibitions diagnostiques](LOT_112_INTEGRATION_INHIBITIONS_DIAGNOSTIQUES.md) : retour passif injection/allumage et qualification des adaptations.
 
 - [Lot 113 : retour de purge](LOT_113_INTEGRATION_RETOUR_PURGE.md) : quatre valeurs complémentaires sans confondre commande et mesure physique.
+
+- [Lot 114 : contrôle transversal RAM](LOT_114_AUDIT_TRANSVERSAL_FENETRES_RAM.md) : catalogue, conservation et tests sources des neuf rotations.

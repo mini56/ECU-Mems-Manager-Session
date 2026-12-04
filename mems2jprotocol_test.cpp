@@ -1,5 +1,6 @@
 #include <QCoreApplication>
 #include <QDebug>
+#include <QSet>
 #include <algorithm>
 #include <cstdio>
 #include "mems2jprotocol.h"
@@ -417,6 +418,101 @@ int main(int argc, char **argv)
     }
     ok&=require(documentedRam2JReads(QStringLiteral("UNKNOWN1")).isEmpty()&&
                 documentedRam2JReads(QString()).isEmpty(),"no guessed absolute address");
+    // Lot 114: end-to-end coverage of every documented RAM field and
+    // every window, rather than only the newest fields of one ROM.
+    for(const auto &rom:ramNames){
+        const auto plan=documentedRam2JReads(rom);
+        if(plan.size()!=14){ok&=require(false,"complete RAM rotation");continue;}
+        Ram2JTracker audit;
+        QVariantMap evidence;
+        decodeMeasurement(0x09,QByteArray::fromHex("61090064"),&evidence);
+        QSet<QString> allKeys;
+        const auto catalog=MemsStructuredDisplay::additional2JFields();
+        for(const auto &window:plan){
+            const auto request=ram2JReadPayload(window);
+            const auto previous=evidence;
+            ok&=require(!request.isEmpty()&&audit.begin(rom,&evidence)==request,
+                "every window issued in the documented order");
+            ok&=require(!audit.accept(QByteArray::fromHex("63"),rom,&evidence)&&audit.waiting(),
+                "short reply never completes the pending window");
+            QByteArray packet(window.count+1,char(0xff));packet[0]=char(0x63);
+            ok&=require(audit.accept(packet,rom,&evidence)&&!audit.waiting(),
+                "complete high-bit reply accepted after short reply");
+            const auto raw=evidence.value("_received").toMap();
+            const auto addresses=evidence.value("_ram_field_addresses").toMap();
+            const auto sequence=evidence.value("_receipt_sequence").toULongLong();
+            const auto now=QDateTime::currentMSecsSinceEpoch();
+            for(const auto &f:window.fields){
+                ok&=require(!allKeys.contains(f.key),"no RAM key owned by two windows");
+                allKeys.insert(f.key);
+                const quint32 expectedRaw=f.width==4?0xffffffffu:f.width==2?0xffffu:0xffu;
+                const double expected=f.mask?1.0:(f.unsignedValue?double(expectedRaw):-1.0)*f.factor;
+                int catalogMatches=0;
+                for(int k=0;k<catalog.count;++k)
+                    if(f.key==QString::fromLatin1(catalog.rows[k].key)&&
+                       QString::fromLatin1(catalog.rows[k].packet)==QStringLiteral("63"))++catalogMatches;
+                ok&=require(catalogMatches==1&&evidence.contains(f.key)&&raw.contains(f.key)&&
+                    raw.value(f.key).toUInt()==expectedRaw&&addresses.contains(f.key)&&
+                    addresses.value(f.key).toUInt()==f.address&&
+                    qAbs(evidence.value(f.key).toDouble()-expected)<1e-9&&
+                    MemsStructuredSample::fieldReceiptSequence(evidence,f.key)==sequence&&
+                    MemsStructuredSample::fieldAvailableForDisplay(evidence,f.key,now),
+                    "each RAM field has catalog, address, raw value, conversion and receipt");
+            }
+            // An accepted RAM response may not replace an earlier window's
+            // value or receipt timestamp, or an ordinary measurement.
+            for(const auto &key:allKeys)if(previous.contains(key))
+                ok&=require(evidence.value(key)==previous.value(key)&&
+                    MemsStructuredSample::fieldReceiptSequence(evidence,key)==
+                    MemsStructuredSample::fieldReceiptSequence(previous,key),
+                    "other accepted RAM windows retain their original evidence");
+            ok&=require(evidence.value("rpm").toDouble()==100&&
+                !MemsStructuredSample::currentFaultRead(evidence,now),
+                "ordinary measurement independent; no fabricated DTC read");
+        }
+        ok&=require(audit.nextPosition()==0,"complete rotation returns to first window");
+        const auto snapshot=MemsStructuredSample::readReceivedEvidenceJson(
+            MemsStructuredSample::receivedEvidenceJson(evidence));
+        const auto now=QDateTime::currentMSecsSinceEpoch();
+        const auto rows=MemsStructuredSample::received2JDisplayRows(snapshot,now);
+        for(const auto &window:plan)for(const auto &f:window.fields){
+            int shown=0;
+            const auto expectedAddress=QStringLiteral("63/%1").arg(f.address,4,16,QLatin1Char('0')).toUpper();
+            for(int k=0;k<catalog.count;++k)if(f.key==QString::fromLatin1(catalog.rows[k].key))
+                for(const auto &row:rows)if(row.description==QString::fromUtf8(catalog.rows[k].rawLabel)&&
+                    row.address==expectedAddress&&row.current&&
+                    row.at==MemsStructuredSample::receivedAt(evidence,f.key))++shown;
+            ok&=require(shown==1&&snapshot.contains(f.key)&&
+                qAbs(snapshot.value(f.key).toDouble()-evidence.value(f.key).toDouble())<1e-9&&
+                snapshot.value("_received").toMap().contains(f.key)&&
+                snapshot.value("_received").toMap().value(f.key).toUInt()==
+                    evidence.value("_received").toMap().value(f.key).toUInt()&&
+                MemsStructuredSample::fieldReceiptSequence(snapshot,f.key)==
+                    MemsStructuredSample::fieldReceiptSequence(evidence,f.key),
+                "every received RAM field survives JSON and is represented exactly once");
+        }
+        // A complete second rotation of actual refusals invalidates only
+        // the attempted window, retaining all original values and evidence.
+        QSet<QString> refused;
+        for(const auto &window:plan){
+            ok&=require(audit.begin(rom,&evidence)==ram2JReadPayload(window)&&
+                audit.accept(QByteArray::fromHex("7f2331"),rom,&evidence)&&!audit.waiting(),
+                "refusal completes only the attempted RAM window");
+            for(const auto &f:window.fields)refused.insert(f.key);
+            const auto at=QDateTime::currentMSecsSinceEpoch();
+            for(const auto &key:allKeys)
+                ok&=require(evidence.value(key).toDouble()==snapshot.value(key).toDouble()&&
+                    evidence.value("_received").toMap().value(key).toUInt()==
+                        snapshot.value("_received").toMap().value(key).toUInt()&&
+                    MemsStructuredSample::fieldReceiptSequence(evidence,key)==
+                        MemsStructuredSample::fieldReceiptSequence(snapshot,key)&&
+                    MemsStructuredSample::fieldAvailableForDisplay(evidence,key,at)==!refused.contains(key),
+                    "refusal does not erase raw values or invalidate unrelated windows");
+        }
+        ok&=require(audit.nextPosition()==0&&evidence.value("rpm").toDouble()==100,
+            "refusals do not block later windows or ordinary measurements");
+    }
+
     const auto miniRam=documentedRam2JReads(QStringLiteral("ADJMP002"));
     if(miniRam.size()==14){
         QVariantMap count;

@@ -159,3 +159,7 @@ Deux retours d'état distincts injection/allumage ajoutés à la fenêtre exista
 ## Lot 113 — retour de purge
 
 Quatre observations distinctes intégrées sur les neuf cartes documentées; regroupement de deux avec la fenêtre IAC, une fenêtre supplémentaire pour les durées. 14 fenêtres / 126 requêtes nominales, aucune modification des lectures ordinaires. Tests sources non exécutés. Voir [lot 113](LOT_113_INTEGRATION_RETOUR_PURGE.md).
+
+## Lot 114 — contrôle transversal des fenêtres RAM
+
+80 clés RAM potentielles rapprochées du catalogue, aucune manquante ni dupliquée. Contrôles sources ajoutés pour 9 × 14 fenêtres, preuve brute/JSON/tableau et refus indépendants. Tests non exécutés. Voir [lot 114](LOT_114_AUDIT_TRANSVERSAL_FENETRES_RAM.md).
