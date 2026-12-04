@@ -30,6 +30,7 @@
 | Démarrage et validation dent manquante | Échec validation et retour état 1 sur 9 ROM; échec démarrage prouvé 4/9; 22 zones sans export direct | [79](LOT_79_DEMARRAGE_SYNCHRONISATION.md) | Ne pas refaire les 18 chemins ni le lot 61; cinq variantes démarrage non résolues, poursuivre arbre à cames et injection/allumage |
 | Variantes démarrage et perte synchro AAC | Cinq KSJ : branche arrêt sans mémorisation spécifique échec; deux KMJ perte AAC et récupération; 23 zones sans export direct | [80](LOT_80_DEMARRAGE_KSJ_SYNCHRO_AAC.md) | Ne pas refaire les cinq chemins arrêt; ne pas inventer ms_failed_start sur KSJ; chercher autres défauts AAC puis injection/allumage |
 | Intervalle dent manquante et signal AAC | 9/9 incompatibilité table cr_bad_mt_int_det, 7/7 conditions AAC hors KMJ; 16 zones sans export direct | [81](LOT_81_INTERVALLE_DENT_SIGNAL_AAC.md) | Ne pas refaire les BSET ni les deux voies AAC; effacement indirect et autres BCLR non qualifiés; priorité injection/allumage |
+| Injection et allumage : états de stratégie | 9/9 ROM, inhibition démarrage, coupure carburant et demande d'arrêt bobines, 81 écritures directes; pas de nouveau DTC | [82](LOT_82_INHIBITION_INJECTION_ALLUMAGE.md) | Ne pas refaire les BSET/BCLR; établir export et attribution électrique injecteurs/bobines |
 | Traductions, essais compilés, contrôle visuel/matériel | Non validés pour l'ensemble des lots récents | 53–61 | Regrouper et exécuter uniquement après autorisation |
 
 ## Ordre de reprise
