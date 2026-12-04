@@ -334,7 +334,7 @@ int main(int argc, char **argv)
     const QByteArray capturedFaults=QByteArray::fromHex("6119000042800000180000005a000000000000000000000000000000");
     ok&=require(capturedFaults.size()==28&&faultReadComplete(capturedFaults),"captured MKC104290 28 byte DTC layout");
     ok&=require(!faultReadComplete(capturedFaults.left(27))&&!faultReadComplete(QByteArray(28,char(0))),"short or wrong service not complete");
-    ok&=require(decodeFaults(capturedFaults).size()==7,"actual positive DTC bits including fuel high and active");
+    ok&=require(decodeFaults(capturedFaults).size()==9,"actual positive DTC bits including ambient pressure low and active");
     // Recorded ADJMP002-compatible packet: keep the actual stored low/high
     // masks and current analog mask separate, even for an unknown ROM.
     const auto registers=faultRegisterEvidence(capturedFaults);
@@ -370,10 +370,11 @@ int main(int argc, char **argv)
     ok&=require(registerEvidence.value("_faults_2j_registers").toMap().size()==1,
         "new partial reply does not reuse older register bytes");
     const auto unassigned=unassignedFaultBits(capturedFaults);
-    ok&=require(unassigned.size()==2&&
-        unassigned.at(0)==QStringLiteral("61/19 [4] = 02")&&
-        unassigned.at(1)==QStringLiteral("61/19 [12] = 02"),
-        "actual unassigned bits preserved without inventing faults");
+    ok&=require(unassigned.isEmpty()&&
+        decodeFaults(capturedFaults).contains(QStringLiteral("Pression atmosphérique : tension basse"))&&
+        decodeFaults(capturedFaults).contains(QStringLiteral("Pression atmosphérique : présent"))&&
+        !decodeFaults(capturedFaults).contains(QStringLiteral("Pression atmosphérique : tension haute")),
+        "captured ambient pressure low and current flags independently decoded");
     QVariantMap identity;
     decodeMeasurement(0x0e,QByteArray::fromHex("610e616164646a6a6d6d7070303030303232"),&identity);
     ok&=require(MemsStructuredSample::firmwareName2J(identity)==QStringLiteral("ADJMP002"),"actual doubled ROM identity");
@@ -475,7 +476,12 @@ int main(int argc, char **argv)
     QVariantMap captured;
     noteFaultReadSuccess(&captured,capturedFaults,faultReadComplete(capturedFaults));
     ok&=require(captured.value("_faults_complete").toBool()&&captured.value("faults_raw").toString().size()==83,"real complete reply retains all bytes");
-    ok&=require(!MemsStructuredSample::faultInterpretationComplete(captured),"valid layout does not imply all bits understood");
+    ok&=require(MemsStructuredSample::faultInterpretationComplete(captured),"all set bits of this captured reply now interpreted");
+    QByteArray unknownFault=capturedFaults;unknownFault[12]=char(quint8(unknownFault.at(12))|0x01u);
+    QVariantMap unknownState;noteFaultReadSuccess(&unknownState,unknownFault,true);
+    ok&=require(!MemsStructuredSample::faultInterpretationComplete(unknownState)&&
+        unknownState.value("_faults_uninterpreted").toStringList()==QStringList{QStringLiteral("61/19 [12] = 01")},
+        "valid layout with an additional unknown bit still not fully interpreted");
     retainReadRefusal(&captured,QByteArray::fromHex("2119"),QByteArray::fromHex("7f2110"));
     noteFaultReadFailure(&captured);
     ok&=require(MemsStructuredSample::latest2JBlockRefusal(captured,QStringLiteral("61/19"))==QStringLiteral("7F2110"),"fault read refusal retained");
@@ -571,14 +577,17 @@ int main(int argc, char **argv)
     ok&=require(coolantFaults.size()==1&&coolantFaults.at(0)==QStringLiteral("Température liquide : présent")&&
                 unassignedFaultBits(coolantOnly).isEmpty(),
                 "documented coolant fault without firmware identity or full packet");
-    coolantOnly[12]=char(0x02);
+    coolantOnly[12]=char(0x01);
     const auto unknownCoolantBits=unassignedFaultBits(coolantOnly);
     ok&=require(decodeFaults(coolantOnly).isEmpty()&&
-                unknownCoolantBits.size()==1&&unknownCoolantBits.at(0)==QStringLiteral("61/19 [12] = 02"),
+                unknownCoolantBits.size()==1&&unknownCoolantBits.at(0)==QStringLiteral("61/19 [12] = 01"),
                 "adjacent undocumented bit remains raw evidence");
     // Lot 53: identical active/low/high analog channel index in nine ROMs.
     // These are protocol offsets, not firmware authorization or RAM reads.
     const struct { int offset; int mask; const char *label; } addedAnalogFaults[]={
+        {4,0x02,"Pression atmosphérique : tension basse"},
+        {8,0x02,"Pression atmosphérique : tension haute"},
+        {12,0x02,"Pression atmosphérique : présent"},
         {11,0x01,"VIS 1 : présent"},
         {12,0x80,"Purge : présent"},
         {13,0x08,"Cliquetis : présent"},

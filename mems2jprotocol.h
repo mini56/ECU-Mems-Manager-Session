@@ -200,6 +200,7 @@ inline const QList<FaultBitLabel>& faultBitLabels(){
         {4,0x20,"Alimentation : tension basse"},
         {4,0x10,"Température huile : tension basse"},
         {4,0x04,"Température liquide : tension basse"},
+        { 4,0x02,"Pression atmosphérique : tension basse"},
         {4,0x08,"Température carburant : tension basse"},
         {4,0x80,"Purge : tension basse"},
         {3,0x01,"VIS 1 : tension basse"},
@@ -216,6 +217,7 @@ inline const QList<FaultBitLabel>& faultBitLabels(){
         {8,0x20,"Alimentation : tension haute"},
         {8,0x10,"Température huile : tension haute"},
         {8,0x04,"Température liquide : tension haute"},
+        { 8,0x02,"Pression atmosphérique : tension haute"},
         {8,0x08,"Température carburant : tension haute"},
         {8,0x80,"Purge : tension haute"},
         {7,0x01,"VIS 1 : tension haute"},
@@ -239,6 +241,7 @@ inline const QList<FaultBitLabel>& faultBitLabels(){
         // Nine ROMs: bit 2 of the third byte of block 3 sets
         // ms_coolant_sensor_fail (seven XF3 and two homologous ASM paths).
         {12,0x04,"Température liquide : présent"},
+        { 12,0x02,"Pression atmosphérique : présent"},
         {13,0x80,"Batterie : présent"},
         {13,0x40,"Potentiomètre EGR : présent"},
         {13,0x20,"Lambda banc 2 : présent"},
