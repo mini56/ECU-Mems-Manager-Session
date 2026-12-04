@@ -168,7 +168,11 @@ static bool mems2j_decode_measurement_impl(uint8_t id, const uint8_t* p, size_t 
     case 0x0A:
         return n >= 4 &&
             add_metric(output, MEMS_FIELD_LAMBDA_FEEDBACK_PERCENT, read_signed_be16(p+2)/100.0) &&
-            (n < 6 || add_metric(output, MEMS_FIELD_LAMBDA_RAW, read_be16(p+4)));
+            (n < 6 || add_metric(output, MEMS_FIELD_LAMBDA_RAW, read_be16(p+4))) &&
+            (n < 8 || add_metric(output, MEMS_FIELD_LAMBDA_ACQUIRED_V,read_signed_be16(p+6)/1000.0)) &&
+            (n < 10 || add_metric(output, MEMS_FIELD_LAMBDA_OTHER_CORRECTION_PERCENT,read_signed_be16(p+8)/100.0)) &&
+            (n < 14 || add_metric(output, MEMS_FIELD_LAMBDA2_ACQUIRED_V,read_signed_be16(p+12)/1000.0)) &&
+            (n < 16 || add_metric(output, MEMS_FIELD_RPM,read_signed_be16(p+14)));
     case 0x0B:
         /* Charge words, not the two bytes of a single charge value. */
         return n >= 4u &&
@@ -207,7 +211,14 @@ static bool mems2j_decode_measurement_impl(uint8_t id, const uint8_t* p, size_t 
     case 0x13:
         return n >= 3 && add_metric(output, MEMS_FIELD_CLOSED_LOOP, (p[2]&1u) ? 1:0);
     case 0x14:return n>=3u&&add_metric(output,MEMS_FIELD_ENGINE_STATUS_RAW,p[2]);
-    case 0x15:return n>=4u&&add_metric(output,MEMS_FIELD_OUTPUT_STATUS_RAW,read_be16(p+2));
+    case 0x15:
+        /* Each high-byte request is independently present at n=3.
+         * Do not fabricate the absent low byte or its request flags. */
+        return n>=3u &&
+            (n<4u||add_metric(output,MEMS_FIELD_OUTPUT_STATUS_RAW,read_be16(p+2))) &&
+            add_metric(output,MEMS_FIELD_OUTPUT_REQUEST_VIS2,(p[2]&1u)?1:0) &&
+            add_metric(output,MEMS_FIELD_OUTPUT_REQUEST_ENGINE_BAY_FAN,(p[2]&2u)?1:0) &&
+            add_metric(output,MEMS_FIELD_OUTPUT_REQUEST_CRUISE_DISABLE,(p[2]&4u)?1:0);
     case 0x16:return n>=4u&&add_metric(output,MEMS_FIELD_PURGE_REQUESTED_PERCENT,read_signed_be16(p+2)/100.0);
     case 0x18:return n>=3u&&add_metric(output,MEMS_FIELD_DIAGNOSTIC_STATUS_RAW,p[2]);
     case 0x20:return n>=6u&&add_metric(output,MEMS_FIELD_FEATURES_RAW,read_be32(p+2));

@@ -183,7 +183,10 @@ int main(void)
      * unrelated to a field cannot suppress the field already received. */
     {
         static const struct {uint8_t protocol,id,count,ends[6];uint16_t fields[6];} rules[]={
-            {2,0x0A,2,{4,6},{MEMS_FIELD_LAMBDA_FEEDBACK_PERCENT,MEMS_FIELD_LAMBDA_RAW}},
+            {2,0x0A,6,{4,6,8,10,14,16},{MEMS_FIELD_LAMBDA_FEEDBACK_PERCENT,MEMS_FIELD_LAMBDA_RAW,
+                MEMS_FIELD_LAMBDA_ACQUIRED_V,MEMS_FIELD_LAMBDA_OTHER_CORRECTION_PERCENT,MEMS_FIELD_LAMBDA2_ACQUIRED_V,MEMS_FIELD_RPM}},
+            {2,0x15,4,{4,3,3,3},{MEMS_FIELD_OUTPUT_STATUS_RAW,MEMS_FIELD_OUTPUT_REQUEST_VIS2,
+                MEMS_FIELD_OUTPUT_REQUEST_ENGINE_BAY_FAN,MEMS_FIELD_OUTPUT_REQUEST_CRUISE_DISABLE}},
             {2,0x00,5,{4,8,12,16,20},{MEMS_FIELD_COOLANT_C,MEMS_FIELD_OIL_C,MEMS_FIELD_INTAKE_C,MEMS_FIELD_AMBIENT_C,MEMS_FIELD_FUEL_TEMP_C}},
             {2,0x06,5,{4,8,10,12,6},{MEMS_FIELD_MAP_KPA,MEMS_FIELD_THROTTLE_DEG,MEMS_FIELD_THROTTLE_MV,MEMS_FIELD_RPM,MEMS_FIELD_MAP_ACQUIRED_KPA}},
             {2,0x0B,2,{4,6},{MEMS_FIELD_COIL_1_RAW,MEMS_FIELD_COIL_2_RAW}},
@@ -240,6 +243,22 @@ int main(void)
         CHECK(mems2j_decode_measurement(0x20,feature,6,&values)&&values.count==1&&values.metrics[0].value==4294967295.0);
         const uint8_t status[]={0x61,0x18,0xFF};
         CHECK(mems2j_decode_measurement(0x18,status,3,&values)&&values.metrics[0].field==MEMS_FIELD_DIAGNOSTIC_STATUS_RAW&&values.metrics[0].value==255);
+    }
+    {
+        const uint8_t lambda[]={0x61,0x0A,0xFF,0x9C,0xFF,0xFF,0x03,0xE8,0xFF,0x38,0xAA,0xBB,0x07,0xD0,0x0B,0xB8};
+        CHECK(mems2j_decode_measurement(0x0A,lambda,sizeof(lambda),&values)&&values.count==6);
+        CHECK(values.metrics[0].value==-1.0&&values.metrics[1].value==65535.0);
+        CHECK(values.metrics[2].value==1.0&&values.metrics[3].value==-2.0);
+        CHECK(values.metrics[4].value==2.0&&values.metrics[5].value==3000.0);
+        CHECK(mems2j_decode_measurement(0x0A,lambda,12,&values)&&values.count==4);
+        for(unsigned v=0;v<256u;++v){
+            uint8_t req[]={0x61,0x15,(uint8_t)v,0xA5};
+            CHECK(mems2j_decode_measurement(0x15,req,3,&values)&&values.count==3);
+            for(unsigned k=0;k<3u;++k)CHECK(values.metrics[k].value==((v>>k)&1u));
+            CHECK(mems2j_decode_measurement(0x15,req,4,&values)&&values.count==4);
+            CHECK(values.metrics[0].value==(v*256u+0xA5u));
+            for(unsigned k=0;k<3u;++k)CHECK(values.metrics[k+1].value==((v>>k)&1u));
+        }
     }
     if (failures)
     {

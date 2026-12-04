@@ -55,7 +55,10 @@ typedef enum mems_codec_field {
     MEMS_FIELD_FEATURES_RAW=47, MEMS_FIELD_PURGE_DIAG_V=48,
     MEMS_FIELD_VIS1_DIAG_V=49, MEMS_FIELD_IGNITION_CORRECTION_DEG=50,
     MEMS_FIELD_IDLE_TARGET_CORRECTION_RPM=51, MEMS_FIELD_INJECTION_ADAPTATION_US=52,
-    MEMS_FIELD_INJECTION_ADAPTATION2_US=53, MEMS_FIELD_OUTPUT_STATUS_RAW=54
+    MEMS_FIELD_INJECTION_ADAPTATION2_US=53, MEMS_FIELD_OUTPUT_STATUS_RAW=54,
+    MEMS_FIELD_LAMBDA_ACQUIRED_V=55, MEMS_FIELD_LAMBDA_OTHER_CORRECTION_PERCENT=56,
+    MEMS_FIELD_LAMBDA2_ACQUIRED_V=57, MEMS_FIELD_OUTPUT_REQUEST_VIS2=58,
+    MEMS_FIELD_OUTPUT_REQUEST_ENGINE_BAY_FAN=59, MEMS_FIELD_OUTPUT_REQUEST_CRUISE_DISABLE=60
 } mems_codec_field;
 typedef struct mems_codec_metric {
     uint16_t field;
@@ -89,8 +92,11 @@ MEMS_CODEC_API mems_codec_response mems2j_response_status(
  * IDs IDLE_OFFSET_RAW10 and IDLE_TARGET_RPM remain reserved for compatibility;
  * 2J block 3A now returns its established correction fields, not target RPM.
  * Compact 00 includes five principal temperatures, 0B/0C include extra
- * raw slots only when their extended layout is demonstrated. 15 projects
- * the complete request word; individual flags are in the full decoder.
+ * raw slots only when their extended layout is demonstrated. 0A projects
+ * six independent fields, preserving its historical raw voltage word.
+ * 15 projects the complete request word when present and the three
+ * high-byte request flags even when only that byte has been received.
+ * All eleven individual flags are available in the full decoder.
  * No metric is fabricated from absent bytes. False leaves output unchanged. */
 MEMS_CODEC_API bool mems2j_decode_measurement(uint8_t id,const uint8_t* payload,
                                              size_t length,mems_codec_measurements* output);
