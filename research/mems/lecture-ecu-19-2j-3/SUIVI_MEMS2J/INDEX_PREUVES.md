@@ -78,3 +78,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - [Lot 83](LOT_83_EXPORT_COUPURE_INJECTION_DEFAUTS_ELECTRIQUES.md) — neuf copies 61/14/80, 27 sources sans export direct, recherche électrique dans sept XF3.
 
 - [Lot 84](LOT_84_CONSOMMATEURS_INJECTION_ALLUMAGE_PORT_E.md) — 36 consommateurs directs, 171 accès absolus au port E, limites attribution électrique.
+
+- [Lot 85](LOT_85_ABANDON_RALENTI_ADAPTATIONS.md) — abandon du ralenti et désactivation des adaptations, 36 sites d'écriture sur neuf ASM.
