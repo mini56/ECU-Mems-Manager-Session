@@ -160,3 +160,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - [Lot 120](LOT_120_PREVALIDATION_CORRELATION_ET_COMMANDES.md) — traitement des réponses déjà tamponnées avant une nouvelle lecture, qualification ciblée des adaptations, plan de validation.
 
 - [Lot 121](LOT_121_TRADUCTIONS_SECONDAIRES_2J.md) — 37 textes secondaires raccordés, contrôle des six langues et des paramètres de format.
+
+- [Lot 122](LOT_122_QUALIFICATION_RESET_PAGE_ADAPTATIONS.md) — chemin C9 confirmé statiquement dans neuf ROM ; réinitialisation de page, adaptations et historiques ; erratum BSET du lot 111. Aucun envoi ECU ni run.

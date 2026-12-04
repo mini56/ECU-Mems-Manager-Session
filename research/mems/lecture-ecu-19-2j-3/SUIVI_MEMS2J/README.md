@@ -134,3 +134,5 @@ Périmètre du dossier : recherches MEMS 2J récentes, pas l'intégralité histo
 - [Lot 120 : prévalidation](LOT_120_PREVALIDATION_CORRELATION_ET_COMMANDES.md) : corrélation des réponses déjà présentes, limites des commandes actives et vérifications à exécuter au prochain run autorisé.
 
 - [Lot 121 : textes secondaires](LOT_121_TRADUCTIONS_SECONDAIRES_2J.md) : groupes d'erreurs, Oui/Non, références MM2, contrôle des ressources.
+
+- [Lot 122](LOT_122_QUALIFICATION_RESET_PAGE_ADAPTATIONS.md) — chemin C9 confirmé statiquement dans neuf ROM ; réinitialisation de page, adaptations et historiques ; erratum BSET du lot 111. Aucun envoi ECU ni run.

@@ -191,3 +191,7 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 ## Lot 121 — textes secondaires
 
 37 chaînes des nouvelles fonctions 2J raccordées dans les six langues. Français, données, clés et unités techniques préservés. Contrôles de couverture et paramètres %1/%2/%3 préparés. Aucun run. Voir [lot 121](LOT_121_TRADUCTIONS_SECONDAIRES_2J.md).
+
+## Lot 122 — réinitialisation des données apprises
+
+- [Lot 122](LOT_122_QUALIFICATION_RESET_PAGE_ADAPTATIONS.md) — chemin C9 confirmé statiquement dans neuf ROM ; réinitialisation de page, adaptations et historiques ; erratum BSET du lot 111. Aucun envoi ECU ni run.
