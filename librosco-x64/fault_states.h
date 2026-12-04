@@ -20,7 +20,13 @@ enum mems_dtc_circuit { MEMS_DTC_UNKNOWN=0, MEMS_DTC_COOLANT=1,
     MEMS_DTC_AMBIENT=15, MEMS_DTC_SUPPLY=16, MEMS_DTC_OIL=17,
     MEMS_DTC_SYSTEM=18, MEMS_DTC_BATTERY=19, MEMS_DTC_LAMBDA=20,
     MEMS_DTC_SPEED=21, MEMS_DTC_GEARBOX=22, MEMS_DTC_TRIM1=23,
-    MEMS_DTC_TRIM2=24, MEMS_DTC_TRIM=25 };
+    MEMS_DTC_TRIM2=24, MEMS_DTC_TRIM=25,
+    MEMS_DTC_PRESSURE_PIPE=26, MEMS_DTC_THROTTLE_SUPPLY=27,
+    MEMS_DTC_ANALOG_RANGE=28, MEMS_DTC_OUTPUT_BD=29, MEMS_DTC_OUTPUT_AD=30,
+    MEMS_DTC_CRANK_TOOTH_STATE=31, MEMS_DTC_INTERNAL_34=32, MEMS_DTC_INTERNAL_29=33,
+    MEMS_DTC_INJECTION_AA=34, MEMS_DTC_INJECTION_AB=35,
+    MEMS_DTC_ENGINE_BAY_TEMP_LAMP=36, MEMS_DTC_ENGINE_BAY_FAN=37,
+    MEMS_DTC_HDC_SIGNAL=38, MEMS_DTC_CRUISE_OUTPUT=39 };
 /* Caller supplies the independently validated NA profile or selects it using
  * the catalogue below. NULL profile retains raw bytes and the common
  * DTC0/1 fault masks (03/A2); availability stays UNVERIFIED.
@@ -152,6 +158,18 @@ ROSCO_API bool mems_manager_rosco_decode_qualified_dtc(const uint8_t* frame80,si
 ROSCO_API bool mems_manager_rosco_decode_catalogued_dtc(const uint8_t* frame80,size_t length80,
     const uint8_t* frame7d,size_t length7d,bool confirmed_na,
     const char* firmware,size_t firmware_length,bool has_identity,uint32_t identity,
+    mems_rosco_dtc_evidence* out);
+/* Extended ordinary-frame DTC evidence for 1.3, 1.6 Turbo and 1.9.
+ * Reference is independently established by the caller, optional, eight
+ * ASCII bytes. Unknown names still return raw frames and ordinary common
+ * masks. Reference only qualifies variant-specific meanings and constants.
+ * BD/AD identify outputs, not proven physical fan assignments.
+ * Unattributed technical indicators remain in unknown_bits. No I/O.
+ * Short/long coherent frames are independent; absent groups stay missing.
+ * An inconsistent constant or FF outside a known dynamic mask stays raw.
+ * Existing NA catalogue and caller-qualified layout APIs remain distinct. */
+ROSCO_API bool mems_manager_rosco_decode_extended_dtc(const uint8_t* frame80,size_t length80,
+    const uint8_t* frame7d,size_t length7d,const char* reference,size_t reference_length,
     mems_rosco_dtc_evidence* out);
 /* Additive passive decoder of the current application's 81 offset/mask
  * labels, independent of ECU identity. Every raw byte is retained. Count

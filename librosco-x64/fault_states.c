@@ -292,7 +292,7 @@ bool mems_manager_rosco_decode_qualified_dtc(const uint8_t* frame80,size_t lengt
                 const bool classified=(known&mask)!=0;
                 const bool conflict=((p->fault_mask&p->state_mask&mask)!=0)||
                     ((p->active_low_mask&mask)!=0&&!(p->fault_mask&mask));
-                if(conflict||(classified?(!p->circuit[bit]||p->circuit[bit]>MEMS_DTC_TRIM):p->circuit[bit]!=0)){
+                if(conflict||(classified?(!p->circuit[bit]||p->circuit[bit]>MEMS_DTC_CRUISE_OUTPUT):p->circuit[bit]!=0)){
                     incomplete_mapping=true;
                     if(!qualified||p->not_used)valid=false;
                 }else if(classified){
@@ -352,6 +352,80 @@ bool mems_manager_rosco_decode_catalogued_dtc(const uint8_t* frame80,size_t leng
      * establish unused-group semantics for every observation. */
     return mems_manager_rosco_decode_qualified_dtc(frame80,length80,frame7d,length7d,
                                                   rules,MEMS_ROSCO_DTC_GROUPS,out);
+}
+
+/* Extended ordinary-frame meanings: memsextendeddtc.h (88a72f9e),
+ * mems19_field_facts.h (c6381f9f), memsextendeddtc_presentation.h
+ * (da57e524). Passive rules, never eligibility conditions. */
+static bool ext_list(const char* ref,size_t n,const char* const* names,size_t count)
+{
+    for(size_t i=0;i<count;++i)if(table19_equal(ref,names[i],n))return true;
+    return false;
+}
+static void ext_bit(mems_rosco_dtc_group* g,unsigned bit,uint8_t circuit,bool state)
+{
+    const uint8_t mask=(uint8_t)(1u<<bit);
+    g->circuit[bit]=circuit;
+    if(state)g->state_bits|=g->raw&mask;else g->fault_bits|=g->raw&mask;
+    g->unknown_bits&=(uint8_t)~mask;
+}
+static void ext_constant(mems_rosco_dtc_group* g,uint8_t expected)
+{
+    if(g->raw==expected){g->availability=MEMS_DTC_NOT_USED;g->unknown_bits=0;}
+}
+bool mems_manager_rosco_decode_extended_dtc(const uint8_t* frame80,size_t length80,
+    const uint8_t* frame7d,size_t length7d,const char* ref,size_t n,mems_rosco_dtc_evidence* out)
+{
+    static const char* const eq009[]={"KBHBG009","KBHBV002"};
+    static const char* const turbo[]={"TCF7X005","TCF8X005","TFF8X000","TFFSX000"};
+    static const char* const short13[]={"ABEMR002","KBE6R003","MGE7R002"};
+    static const char* const fan[]={"REGI1224","KLH3G015","KLH3G018","KLHCG002","REGI1360","REGI1365","REGI1374","REGI1384","KLH3G020"};
+    static const char* const hdc[]={"REGI1297","REGI1330","REGI1341","KLH4G020","KLQ4G007"};
+    static const char* const cruise[]={"TAHHG013","TAHHG019","TAHHV006"};
+    static const char* const sync[]={"KBHBG009","KBHBV002","REGI1224","REGI1360","TAHHG019","TFHSG014"};
+    static const char* const pressure[]={"KBHBG009","KBHBG010","KBHBV002","KFHBG009","KLH3G015","REGI1224","REGI1360","REGI1417","TAH7G018","TAHHG019","TFHSG014"};
+    static const char* const indirect_ff[]={"KBHBG009","KBHBV002","KLH4V010","KLH3G015","TAH7G018","TFHSV006","TBP7F015","SELFG007"};
+    mems_rosco_dtc_evidence r;
+    if(!out||!mems_manager_rosco_decode_qualified_dtc(frame80,length80,frame7d,length7d,NULL,0,&r)||
+       !mems_manager_rosco_decode_variant_dtc(frame80,length80,frame7d,length7d,NULL,r.groups,MEMS_ROSCO_DTC_GROUPS))return false;
+#define HAS(list) ext_list(ref,n,list,sizeof(list)/sizeof((list)[0]))
+    const bool e=HAS(eq009),t=HAS(turbo),s=HAS(short13);
+    const bool reg=table19_equal(ref,"REGI1224",n),tbp=table19_equal(ref,"TBP7F015",n),self=table19_equal(ref,"SELFG007",n);
+    for(unsigned i=0;i<MEMS_ROSCO_DTC_GROUPS;++i){
+        mems_rosco_dtc_group* g=&r.groups[i];
+        if(g->availability==MEMS_DTC_MISSING)continue;
+        if(i<2u){
+            if(i==0u&&HAS(pressure))ext_bit(g,2,MEMS_DTC_PRESSURE_PIPE,false);
+            if(!g->unknown_bits)g->availability=MEMS_DTC_AVAILABLE;
+            continue;
+        }
+        if((i==6u&&HAS(indirect_ff))||(tbp&&i>=3u&&i<=5u)||
+           (self&&i==3u)||(t&&i==5u)){ext_constant(g,255);continue;}
+        if(i==4u&&e){ext_constant(g,0);continue;}
+        if(s&&i>=3u&&i<=5u)continue;
+        if(i==6u)continue;
+        if(!g->raw)g->availability=MEMS_DTC_AVAILABLE;
+        /* FF contradicts each documented dynamic mask below. */
+        if(g->raw==255u)continue;
+        bool complete=false;uint8_t possible=0;
+        if(i==2u&&e){
+            ext_bit(g,2,MEMS_DTC_LAMBDA_HEATER,false);ext_bit(g,4,MEMS_DTC_SYNC,false);
+            ext_bit(g,5,MEMS_DTC_OUTPUT_BD,false);ext_bit(g,7,MEMS_DTC_OUTPUT_AD,false);
+            possible=0xF4u;
+        }
+        if(i==2u&&s){ext_bit(g,0,MEMS_DTC_THROTTLE_SUPPLY,false);ext_bit(g,1,MEMS_DTC_ANALOG_RANGE,false);possible=3;}
+        if(i==3u&&HAS(sync)){ext_bit(g,0,MEMS_DTC_SYNC,false);ext_bit(g,2,MEMS_DTC_CRANK_TOOTH_STATE,true);possible=5;complete=true;}
+        if(i==4u&&t){ext_bit(g,0,MEMS_DTC_INTERNAL_34,false);ext_bit(g,1,MEMS_DTC_INTERNAL_29,false);possible=3;complete=true;}
+        if(i==5u){
+            if(e||reg){ext_bit(g,1,MEMS_DTC_INJECTION_AA,false);ext_bit(g,2,MEMS_DTC_INJECTION_AB,false);possible|=6;complete=true;}
+            if(HAS(fan)){ext_bit(g,3,MEMS_DTC_ENGINE_BAY_TEMP_LAMP,false);ext_bit(g,4,MEMS_DTC_ENGINE_BAY_FAN,false);possible|=0x1Eu;}
+            if(HAS(hdc)){ext_bit(g,5,MEMS_DTC_HDC_SIGNAL,false);possible|=0x26u;}
+            if(HAS(cruise)){ext_bit(g,6,MEMS_DTC_CRUISE_OUTPUT,false);possible|=0x46u;}
+        }
+        if(complete&&!(g->raw&~possible))g->availability=MEMS_DTC_AVAILABLE;
+    }
+#undef HAS
+    *out=r;return true;
 }
 
 /* Application table pinned in the follow-up register. Evidence levels

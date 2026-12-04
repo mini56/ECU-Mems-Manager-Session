@@ -214,7 +214,7 @@ int main(void)
                 {MEMS_DTC_COOLANT,MEMS_DTC_INTAKE,MEMS_DTC_THROTTLE_SWITCH}};
             for(unsigned invalid=0;invalid<3u;++invalid){
                 mems_rosco_dtc_layout candidate=mixed;
-                candidate.circuit[invalid]=MEMS_DTC_TRIM+1u;
+                candidate.circuit[invalid]=MEMS_DTC_CRUISE_OUTPUT+1u;
                 const uint8_t bad=(uint8_t)(1u<<invalid);
                 const uint8_t faults=(uint8_t)(3u&~bad),states=(uint8_t)(4u&~bad);
                 for(unsigned v=0;v<256u;++v){
@@ -375,6 +375,36 @@ int main(void)
         CHECK(!mems_manager_mems2j_decode_common_faults(NULL,28,&common));
         CHECK(!mems_manager_mems2j_decode_common_faults(raw,28,NULL));
         CHECK(!memcmp(&previous,&common,sizeof(common)));
+    }
+    {
+        uint8_t x[255]={0},y[255]={0};mems_rosco_dtc_evidence e;
+        x[0]=255;y[0]=255;
+        for(unsigned v=0;v<256u;++v){
+            x[13]=y[5]=y[14]=y[17]=y[22]=y[16]=(uint8_t)v;
+            CHECK(mems_manager_rosco_decode_extended_dtc(x,255,y,255,"KBHBG009",8,&e));
+            CHECK(!memcmp(e.raw80,x,255)&&!memcmp(e.raw7d,y,255));
+            CHECK(e.groups[0].fault_bits==(v&7u)&&e.groups[0].unknown_bits==(v&~7u));
+            CHECK(e.groups[2].fault_bits==(v==255u?0u:v&0xB4u));
+            CHECK(e.groups[3].fault_bits==(v==255u?0u:v&1u)&&e.groups[3].state_bits==(v==255u?0u:v&4u));
+            CHECK(e.groups[4].availability==(v==0u?MEMS_DTC_NOT_USED:MEMS_DTC_UNVERIFIED));
+            CHECK(e.groups[5].fault_bits==(v==255u?0u:v&6u));
+            CHECK(e.groups[6].availability==(v==255u?MEMS_DTC_NOT_USED:MEMS_DTC_UNVERIFIED));
+            CHECK(mems_manager_rosco_decode_extended_dtc(x,255,y,255,"REGI1224",8,&e));
+            CHECK(e.groups[5].fault_bits==(v==255u?0u:v&0x1Eu));
+            CHECK(mems_manager_rosco_decode_extended_dtc(x,255,y,255,"TCF7X005",8,&e));
+            CHECK(e.groups[4].fault_bits==(v==255u?0u:v&3u)&&e.groups[3].unknown_bits==v);
+            CHECK(mems_manager_rosco_decode_extended_dtc(x,255,y,255,"ABEMR002",8,&e));
+            CHECK(e.groups[2].fault_bits==(v==255u?0u:v&3u)&&e.groups[3].unknown_bits==v);
+            CHECK(mems_manager_rosco_decode_extended_dtc(x,255,y,255,NULL,0,&e));
+            CHECK(e.groups[0].fault_bits==(v&3u)&&e.groups[2].unknown_bits==v);
+        }
+        for(unsigned len=1;len<=255u;++len){
+            y[0]=(uint8_t)len;y[5]=4;y[14]=5;y[22]=0x1E;
+            CHECK(mems_manager_rosco_decode_extended_dtc(NULL,0,y,len,"regi1224",8,&e));
+            CHECK(e.length7d==len&&!memcmp(e.raw7d,y,len)&&e.groups[0].availability==MEMS_DTC_MISSING);
+            CHECK(e.groups[3].fault_bits==(len>14u?1u:0u)&&e.groups[3].state_bits==(len>14u?4u:0u));
+            CHECK(e.groups[5].fault_bits==(len>22u?0x1Eu:0u));
+        }
     }
     printf("FAULT_STATES %u/%u\n",checks-failures,checks);return failures?1:0;
 }

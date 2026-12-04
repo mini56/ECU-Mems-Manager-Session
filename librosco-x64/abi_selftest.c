@@ -64,7 +64,7 @@ int main(void)
     CHECK_EQ("MEMS_ReqData80", MEMS_ReqData80, 0x80);
     CHECK_EQ("MEMS_ReqData7D", MEMS_ReqData7D, 0x7D);
 
-    /* Runtime test: all 254 active names must resolve to their declared ordinal.
+    /* Runtime test: all 255 active names must resolve to their declared ordinal.
      * Current Manager 264 is the ordinal authority for the first 54.
      */
     {
@@ -326,6 +326,7 @@ int main(void)
             "mems_manager_legacy_eeprom_checksum",
             "mems_manager_mems2j_decode_common_faults",
             "mems2j_decode_measurement_full",
+            "mems_manager_rosco_decode_extended_dtc",
         };
 #if defined(_WIN64)
         const char* dll_name="mems_manager_x64.dll";
@@ -339,7 +340,7 @@ int main(void)
             ++failures;
         }else{
             CHECK_EQ("historical and additive export total",
-                     sizeof(exports)/sizeof(exports[0]),257);
+                     sizeof(exports)/sizeof(exports[0]),258);
             for(i=0;i<sizeof(exports)/sizeof(exports[0]);++i){
                 if(!exports[i])continue; /* PE checker verifies zero RVA slots. */
                 if(!GetProcAddress(module,exports[i]) ||

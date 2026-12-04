@@ -259,3 +259,4 @@ EXPORTS
     mems_manager_legacy_eeprom_checksum @255
     mems_manager_mems2j_decode_common_faults @256
     mems2j_decode_measurement_full @257
+    mems_manager_rosco_decode_extended_dtc @258
