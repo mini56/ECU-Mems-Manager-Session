@@ -365,6 +365,32 @@ inline bool unpack(const QByteArray &packet, QByteArray *payload)
         *payload = packet.mid(1, size);
     return true;
 }
+// Shared parser: preserve incomplete frames, strip the last echo and
+// accept only an envelope with a verified length and checksum.
+inline bool takeFramedPayload(QByteArray &buffer,const QByteArray &lastSent,QByteArray *payload)
+{
+    while(!buffer.isEmpty()){
+        if(!lastSent.isEmpty()&&buffer.startsWith(lastSent)){
+            buffer.remove(0,lastSent.size());continue;
+        }
+        if(!lastSent.isEmpty()&&lastSent.startsWith(buffer))return false;
+        const int n=byte(buffer,0);
+        if(n<1){buffer.remove(0,1);continue;}
+        if(buffer.size()<n+2)return false;
+        const auto candidate=buffer.left(n+2);
+        QByteArray decoded;
+        if(!unpack(candidate,&decoded)){buffer.remove(0,1);continue;}
+        buffer.remove(0,n+2);
+        if(candidate==lastSent)continue;
+        if(payload)*payload=decoded;
+        return true;
+    }
+    return false;
+}
+inline bool isRamReply(const QByteArray &payload){
+    return !payload.isEmpty()&&(byte(payload,0)==0x63||
+        (payload.size()>=3&&byte(payload,0)==0x7f&&byte(payload,1)==0x23));
+}
 inline quint16 generateKey(quint16 seed)
 {
     // Portage exact de rovermems-reference/ecu-auth.go.
@@ -863,6 +889,19 @@ private:
     QList<Ram2JRead> m_plan;
     Ram2JRead m_read{};
 };
+// Consume frames that arrived BEFORE opening a new absolute RAM request.
+// In particular an already buffered 7F 23 has no address and must never
+// terminate a future request. Non-RAM late frames are already in the
+// communication trace and are not attributed to a future ordinary read.
+inline bool consumeBeforeRam(QByteArray &buffer,const QByteArray &lastSent,
+                             Ram2JTracker &tracker,const QString &identity,QVariantMap *values){
+    QByteArray payload;
+    while(takeFramedPayload(buffer,lastSent,&payload)){
+        if(isRamReply(payload))tracker.accept(payload,identity,values);
+    }
+    return buffer.isEmpty()&&!tracker.waiting();
+}
+
 
 // XF3 projection: report 35_MEMS2J_PROJECTION_TRAMES_XF3_20261203.md.
 inline bool decodeMeasurement(quint8 id, const QByteArray &p, QVariantMap *out)
@@ -1314,7 +1353,13 @@ public:
         const auto identity=MemsStructuredSample::ramIdentity2J(m_values);
         m_ram.synchronize(identity,&m_values);
         if(!cancelled()&&transportUsable()){
-            const auto request=m_ram.begin(identity,&m_values);
+            // A previous exchange may have returned with more RX bytes
+            // queued behind its terminal response. Drain only available
+            // bytes, using the previous echo/context, before starting 23.
+            if(m_serial.bytesAvailable()>0)m_receive.append(traceReadAll());
+            const bool clearContext=consumeBeforeRam(m_receive,m_lastSent,m_ram,identity,&m_values);
+            const auto request=clearContext&&!cancelled()&&transportUsable()&&m_serial.bytesAvailable()==0
+                ?m_ram.begin(identity,&m_values):QByteArray{};
             if(!request.isEmpty()){
                 QByteArray reply;
                 bool mayHaveSent=false;
@@ -1428,26 +1473,10 @@ private:
             const bool stopped=transportFailed||timer.elapsed()>=timeout||cancelled();
             // Validate bytes already acquired even if the request has stopped.
             // Never perform an additional serial read after that boundary.
-            while (!m_receive.isEmpty())
+            QByteArray payload;
+            while(takeFramedPayload(m_receive,m_lastSent,&payload))
             {
-                // Echo can arrive in several USB chunks. The init echo is
-                // unframed; regular KWP payloads are length-framed.
-                if (!m_lastSent.isEmpty() && m_receive.startsWith(m_lastSent))
-                { m_receive.remove(0,m_lastSent.size()); continue; }
-                if (!m_lastSent.isEmpty() && m_lastSent.startsWith(m_receive))
-                    break;
-                const int n=byte(m_receive,0);
-                if (n<1) { m_receive.remove(0,1); continue; }
-                if (m_receive.size()<n+2) break;
-                const QByteArray candidate=m_receive.left(n+2);
-                QByteArray payload;
-                if (!unpack(candidate,&payload))
-                { m_receive.remove(0,1); continue; }
-                m_receive.remove(0,n+2);
-                if (candidate==m_lastSent) continue;
-                const bool ramReply=byte(payload,0)==0x63||
-                    (payload.size()>=3&&byte(payload,0)==0x7f&&byte(payload,1)==0x23);
-                if(ramReply){
+                if(isRamReply(payload)){
                     if(m_ram.accept(payload,MemsStructuredSample::ramIdentity2J(m_values),&m_values)&&service==0x23){
                         if(reply)*reply=payload;
                         return validatedReplyStatus(byte(payload,0)==0x63,cancelled(),transportFailed||!transportUsable());

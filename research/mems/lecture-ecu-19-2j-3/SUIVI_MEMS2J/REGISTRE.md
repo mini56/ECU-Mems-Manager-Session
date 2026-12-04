@@ -135,3 +135,7 @@ Lecture des octets déjà disponibles sans attente supplémentaire, cache du pla
 ## Lot 107 — intégrité de l'émission et cadence
 
 Attente bornée du vidage de la file Qt après écritures partielles, suppression de l'attente de signal si file vide. Aucun retrait de lecture ni changement de cadence nominale. Tests sources non exécutés. Voir [lot 107](LOT_107_INTEGRITE_EMISSION_CADENCE.md).
+
+## Lot 108 — corrélation tampon avant RAM
+
+Traitement des réponses déjà disponibles sous l'ancien contexte avant ouverture d'une nouvelle lecture 23. Fragments conservés, refus orphelins non attribués, lectures 21 inchangées. Pas de preuve de reprise après disparition définitive d'une réponse. Tests sources non exécutés. Voir [lot 108](LOT_108_CORRELATION_TAMPON_AVANT_RAM.md).

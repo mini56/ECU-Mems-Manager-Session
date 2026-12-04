@@ -106,3 +106,5 @@ Périmètre du dossier : recherches MEMS 2J récentes, pas l'intégralité histo
 - [Lot 106 : optimisation réception et plan RAM](LOT_106_OPTIMISATION_RECEPTION_PLAN_RAM.md) : coût d'attente et reconstructions évitables, preuves et limites.
 
 - [Lot 107 : intégrité émission et cadence](LOT_107_INTEGRITE_EMISSION_CADENCE.md) : vérification du contrat Qt et limites de réduction des requêtes.
+
+- [Lot 108 : corrélation tampon avant RAM](LOT_108_CORRELATION_TAMPON_AVANT_RAM.md) : traitement des réponses antérieures à la demande suivante.

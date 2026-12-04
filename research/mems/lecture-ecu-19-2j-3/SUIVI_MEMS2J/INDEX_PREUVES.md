@@ -132,3 +132,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - [Lot 106](LOT_106_OPTIMISATION_RECEPTION_PLAN_RAM.md) — suppression de l'attente inutile sur tampon RX et cache du plan RAM, sans changement de requêtes.
 
 - [Lot 107](LOT_107_INTEGRITE_EMISSION_CADENCE.md) — émission partielle, budget global, audit des répétitions et fraîcheur du rapport.
+
+- [Lot 108](LOT_108_CORRELATION_TAMPON_AVANT_RAM.md) — corrélation des trames déjà reçues avant nouvelle requête RAM, parseur partagé.

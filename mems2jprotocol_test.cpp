@@ -915,6 +915,48 @@ int main(int argc, char **argv)
         ok&=require(local.accept(QByteArray::fromHex("7f2310"),rom,&v)&&!local.waiting(),
             "attributed terminal refusal still releases request");
     }
+    // Lot 108: frames already in the buffer belong to the old context.
+    {
+        QVariantMap v;
+        Ram2JTracker local;
+        decodeMeasurement(0x0e,QByteArray::fromHex("610e616164646a6a6d6d7070303030303232"),&v);
+        const auto rom=MemsStructuredSample::ramIdentity2J(v);
+        const auto echo=frame(QByteArray::fromHex("2109"));
+        const auto previous=frame(ramReply);
+        const auto refusal=frame(QByteArray::fromHex("7f2310"));
+        QByteArray buffer=echo+previous+refusal;
+        ok&=require(consumeBeforeRam(buffer,echo,local,rom,&v)&&buffer.isEmpty()&&
+            !v.contains("injection_base1_ms")&&!v.contains("_read_refusals"),
+            "already buffered orphan reply and refusal cannot qualify a future request");
+        ok&=require(v.value("_ram_unattributed").toMap().value("negative").toMap().value("payload").toString()==QStringLiteral("7F2310"),
+            "pre-request refusal preserved without guessed address");
+        buffer=previous.left(4);
+        ok&=require(!consumeBeforeRam(buffer,echo,local,rom,&v)&&buffer==previous.left(4),
+            "partial previous frame defers only supplementary RAM");
+        buffer+=previous.mid(4);
+        ok&=require(consumeBeforeRam(buffer,echo,local,rom,&v)&&buffer.isEmpty(),
+            "old fragment completed before next request");
+        const auto first=local.begin(rom,&v);
+        ok&=require(first==QByteArray::fromHex("2300028010"),"preflight did not advance future RAM address");
+        buffer=frame(QByteArray::fromHex("7f2378"))+previous+previous+refusal;
+        ok&=require(consumeBeforeRam(buffer,echo,local,rom,&v)&&!local.waiting()&&
+            v.value("injection_base1_ms").toDouble()==3.0&&
+            v.value("_ram_packets").toMap().size()==1&&!v.contains("_read_refusals"),
+            "only first terminal response attributed to old request, duplicates remain raw");
+        const auto next=local.begin(rom,&v);
+        ok&=require(!next.isEmpty()&&next!=first&&local.waiting(),
+            "next address starts only after buffered evidence processed");
+        buffer=frame(QByteArray::fromHex("7f2378"));
+        ok&=require(!consumeBeforeRam(buffer,echo,local,rom,&v)&&local.waiting(),
+            "pending response is not a terminal barrier");
+        local.accept(QByteArray::fromHex("7f2310"),rom,&v);
+        QByteArray packet=echo.left(2),payload;
+        ok&=require(!takeFramedPayload(packet,echo,&payload)&&packet==echo.left(2),
+            "fragmented echo retained");
+        packet+=echo.mid(2)+frame(QByteArray::fromHex("61090064"));
+        ok&=require(takeFramedPayload(packet,echo,&payload)&&payload==QByteArray::fromHex("61090064")&&packet.isEmpty(),
+            "shared parser strips echo without discarding ordinary response");
+    }
     ok&=require(wakeHighMs(0)==25&&wakeHighMs(1)==75,"documented and archived fast wake timings");
     ok&=require(wakeDurationNs(25)==25000000&&wakeDurationNs(75)==75000000,"nanosecond wake conversion");
     // Deterministic clock: exact target, nonzero origin, already expired
