@@ -5,7 +5,7 @@
 class QWidget;
 void setRawFaultText(QWidget *page,const QStringList &rawIds);
 void fitRawDataPage(QWidget *page);
-void updateRawData2JBytes(QWidget *page,const QVariantMap &values);
+void updateRawData2JBytes(QWidget *page,const QVariantMap &values,bool offline=false);
 void clearRawData2JBytes(QWidget *page);
 void applyRawDataVisualTheme(QWidget *page,bool dark);
 #endif

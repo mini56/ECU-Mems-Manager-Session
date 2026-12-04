@@ -683,9 +683,9 @@ void SummaryTab::clear2JReceiptRows()
         ++i;
     }
 }
-void SummaryTab::update2JReceiptRows(const QVariantMap &values,int knownCount)
+void SummaryTab::update2JReceiptRows(const QVariantMap &values,int knownCount,bool offline)
 {
-    const auto rows=MemsStructuredSample::received2JDisplayRows(values,QDateTime::currentMSecsSinceEpoch());
+    const auto rows=offline?MemsStructuredSample::catalogue2JDisplayRows():MemsStructuredSample::received2JDisplayRows(values,QDateTime::currentMSecsSinceEpoch());
     const int target=(knownCount+rows.size()+2)/3;
     int index=0,i=0;
     for(auto *table:{m_table0,m_table1,m_table2}){
@@ -708,17 +708,18 @@ void SummaryTab::update2JReceiptRows(const QVariantMap &values,int knownCount)
                     ?I18n::mems2JAdditionalText(entry.hex):entry.hex);
             QString tip=I18n::text(29062).arg(entry.address)+QStringLiteral("\n")+entry.received;
             if(entry.at>0)tip+=QStringLiteral("\n")+QDateTime::fromMSecsSinceEpoch(entry.at).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss.zzz"));
-            if(!entry.current)tip+=QStringLiteral("\n")+I18n::text(2974001);
+            if(offline)tip+=QStringLiteral("\n")+I18n::text(29048);
+            else if(!entry.current)tip+=QStringLiteral("\n")+I18n::text(2974001);
             table->item(row,0)->setText(entry.description.isEmpty()?entry.address:I18n::mems2JAdditionalLabel(entry.translationKey,entry.description));
             table->item(row,1)->setIcon(QIcon(":/icons/helpbubble.png"));
             table->item(row,2)->setText(entry.received);
-            table->item(row,3)->setText(entry.current?interpreted:interpreted+QStringLiteral(" — ")+I18n::text(2974001));
+            table->item(row,3)->setText(offline?QStringLiteral("--"):entry.current?interpreted:interpreted+QStringLiteral(" — ")+I18n::text(2974001));
             for(int col=0;col<4;++col)table->item(row,col)->setToolTip(tip);
         }
         ++i;
     }
 }
-void SummaryTab::update2JData(const QVariantMap &values, const QString &family,bool confirmedFaults)
+void SummaryTab::update2JData(const QVariantMap &values, const QString &family,bool confirmedFaults,bool offline)
 {
   clear13Analogue();
   clear220Presentation();
@@ -815,7 +816,7 @@ void SummaryTab::update2JData(const QVariantMap &values, const QString &family,b
                refusal.isEmpty()?QStringLiteral("--"):I18n::text(29000));
       // Do not pass real receipt statuses through the legacy placeholder
       // normalizer: it replaces "Non disponible" with "--".
-      if(is2J)table->item(row,3)->setText(I18n::text(29000));
+      if(is2J&&!offline)table->item(row,3)->setText(I18n::text(29000));
       continue;
     }
     if (key==QStringLiteral("faults_raw"))
@@ -843,7 +844,7 @@ void SummaryTab::update2JData(const QVariantMap &values, const QString &family,b
       setValue(globalRow,raw,unit.isEmpty()?value:QStringLiteral("%1 %2").arg(value,unit));
     }
   }
-  if(is2J)update2JReceiptRows(values,count);
+  if(is2J)update2JReceiptRows(values,count,offline);
   if(refreshColumns)for(QTableWidget *table:{m_table0,m_table1,m_table2})sizeSummaryTable(table);
   setFaultTextRows(faultTextRows);
 }

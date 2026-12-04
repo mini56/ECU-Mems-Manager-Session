@@ -124,6 +124,18 @@ struct Received2JRow {
     QString description;
     QString translationKey; // only the additional 2J catalogue rows
 };
+// Presentation-only descriptors, without any received data or timestamp.
+// The existing table renderers use these solely for the disconnected view.
+inline QList<Received2JRow> catalogue2JDisplayRows(){
+    QList<Received2JRow> rows;
+    const auto fields=MemsStructuredDisplay::additional2JFields();
+    for(int i=0;i<fields.count;++i){
+        const auto &f=fields.rows[i];
+        rows.append(Received2JRow{QString::fromLatin1(f.packet),QStringLiteral("--"),QStringLiteral("--"),0,false,false,
+            QString::fromUtf8(f.rawLabel),QString::fromLatin1(f.key)});
+    }
+    return rows;
+}
 // A passive numeric field may be used in any existing 2J page, without
 // a firmware whitelist or unrelated-field prerequisites.
 inline bool numeric2J(const QVariantMap &values,const QString &key,qint64 now,double *number){

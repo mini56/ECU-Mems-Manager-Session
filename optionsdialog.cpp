@@ -43,6 +43,7 @@ void OptionsDialog::showEvent(QShowEvent *event)
   QWidget *owner = parentWidget();
   const bool connectionInProgress =
       owner && owner->property("ecuConnectInProgress").toBool();
+  m_defaultEcuBox->setCurrentIndex(m_defaultEcuBox->findData(m_defaultEcu));
   if (m_serialDeviceLabel)
     m_serialDeviceLabel->setEnabled(!connectionInProgress);
   if (m_serialDeviceBox)
@@ -219,6 +220,12 @@ void OptionsDialog::setupWidgets()
   int languageIndex = m_languageBox->findData(m_language);
   if (languageIndex < 0) languageIndex = 0;
   m_languageBox->setCurrentIndex(languageIndex);
+  m_defaultEcuBox=new QComboBox(this);
+  m_defaultEcuBox->setObjectName(QStringLiteral("defaultEcuSelection"));
+  for(const char *id:{"1.3","1.6","1.9","2J","3"})
+      m_defaultEcuBox->addItem(QStringLiteral("MEMS ")+QString::fromLatin1(id),QString::fromLatin1(id));
+  m_defaultEcuBox->setCurrentIndex(m_defaultEcuBox->findData(m_defaultEcu));
+  m_defaultEcuBox->setToolTip(I18n::text(2982602));
 
   m_desktopShortcutBox = new QCheckBox(
       I18n::text(6107) /* EN: Create and maintain a Desktop shortcut */, this);
@@ -243,6 +250,16 @@ void OptionsDialog::setupWidgets()
 
   m_grid->addWidget(m_languageLabel, row, 0);
   m_grid->addWidget(m_languageBox, row++, 1);
+  auto *displayPreference=new QLabel(I18n::text(2982600),this);
+  displayPreference->setStyleSheet(QStringLiteral("color:#ff9828;font-size:12px;font-weight:700;"));
+  m_grid->addWidget(displayPreference,row++,0,1,2);
+  auto *defaultLabel=new QLabel(I18n::text(2982601),this);
+  defaultLabel->setToolTip(I18n::text(2982602));
+  m_grid->addWidget(defaultLabel,row,0);
+  m_grid->addWidget(m_defaultEcuBox,row++,1);
+  auto *preferenceHelp=new QLabel(I18n::text(2982602),this);
+  preferenceHelp->setWordWrap(true);
+  m_grid->addWidget(preferenceHelp,row++,0,1,2);
 
   m_grid->addWidget(m_desktopShortcutBox, row++, 0, 1, 2);
 
@@ -339,6 +356,9 @@ void OptionsDialog::accept()
       return;
   }
   m_taskbarAutoHide=requestedAutoHide;
+  const QString chosenEcu=m_defaultEcuBox->currentData().toString();
+  m_defaultEcuChanged=m_defaultEcu!=chosenEcu;
+  m_defaultEcu=chosenEcu;
   m_themeChanged = (m_theme != newTheme);
   m_theme = newTheme;
 
@@ -373,6 +393,9 @@ void OptionsDialog::readSettings()
   m_languageChanged = false;
   m_desktopShortcut = settings.value(m_settingDesktopShortcut, false).toBool();
   m_taskbarAutoHide = settings.value(QStringLiteral("TaskbarAutoHide"), false).toBool();
+  m_defaultEcu=settings.value(QStringLiteral("DefaultEcu"),QStringLiteral("1.9")).toString();
+  if(!QStringList{QStringLiteral("1.3"),QStringLiteral("1.6"),QStringLiteral("1.9"),QStringLiteral("2J"),QStringLiteral("3")}.contains(m_defaultEcu))
+      m_defaultEcu=QStringLiteral("1.9");
 
   settings.endGroup();
 }
@@ -393,6 +416,7 @@ void OptionsDialog::writeSettings()
   settings.setValue("LanguageConfigured", true);
   settings.setValue(m_settingDesktopShortcut, m_desktopShortcut);
   settings.setValue(QStringLiteral("TaskbarAutoHide"), m_taskbarAutoHide);
+  settings.setValue(QStringLiteral("DefaultEcu"),m_defaultEcu);
 
   settings.endGroup();
   settings.sync();

@@ -91,12 +91,12 @@ void clearRawData2JBytes(QWidget *page)
     set2JScroll(page,false);
     fitRawDataPage(page);
 }
-void updateRawData2JBytes(QWidget *page,const QVariantMap &values)
+void updateRawData2JBytes(QWidget *page,const QVariantMap &values,bool offline)
 {
     if(!page)return;
     page->setProperty("session2JRawRows",true);
     set2JScroll(page,true);
-    const auto rows=MemsStructuredSample::received2JDisplayRows(values,QDateTime::currentMSecsSinceEpoch());
+    const auto rows=offline?MemsStructuredSample::catalogue2JDisplayRows():MemsStructuredSample::received2JDisplayRows(values,QDateTime::currentMSecsSinceEpoch());
     const int half=(rows.size()+1)/2;
     int index=0,which=0;
     for(const char *id:{"raw_1","raw_2"}){
@@ -147,10 +147,11 @@ void updateRawData2JBytes(QWidget *page,const QVariantMap &values)
             const QString address=entry.address.section(QLatin1Char(' '),0,0);
             const QString offset=entry.address.section(QLatin1Char(' '),1);
             const QString text[]={address,entry.description.isEmpty()?I18n::text(29063).arg(offset.isEmpty()?entry.address:offset):I18n::mems2JAdditionalLabel(entry.translationKey,entry.description),
-                entry.received,entry.current?interpreted:interpreted+QStringLiteral(" — ")+I18n::text(2974001)};
+                entry.received,offline?QStringLiteral("--"):entry.current?interpreted:interpreted+QStringLiteral(" — ")+I18n::text(2974001)};
             QString tip=I18n::text(29062).arg(entry.address)+QStringLiteral("\n")+entry.received;
             if(entry.at>0)tip+=QStringLiteral("\n")+QDateTime::fromMSecsSinceEpoch(entry.at).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss.zzz"));
-            if(!entry.current)tip+=QStringLiteral("\n")+I18n::text(2974001);
+            if(offline)tip+=QStringLiteral("\n")+I18n::text(29048);
+            else if(!entry.current)tip+=QStringLiteral("\n")+I18n::text(2974001);
             for(int col=0;col<4;++col){
                 auto *label=qobject_cast<QLabel*>(layout->itemAtPosition(row,col)->widget());
                 if(label->text()!=text[col])label->setText(text[col]);

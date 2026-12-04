@@ -33,7 +33,7 @@ public:
     void clearNaPresentation();
     void showNaDocumentation(bool retainPresentation=false);
     void update2JData(const QVariantMap &values,
-                      const QString &family = QStringLiteral("MEMS 2J"),bool confirmedFaults=false);
+                      const QString &family = QStringLiteral("MEMS 2J"),bool confirmedFaults=false,bool offline=false);
     void setOrdinaryFaultText(unsigned groups,bool aggregate);
     void applyVisualTheme(bool dark);
 
@@ -42,7 +42,7 @@ protected:
 
 private:
     int addRow(const QString &label);
-    void update2JReceiptRows(const QVariantMap &values,int knownCount);
+    void update2JReceiptRows(const QVariantMap &values,int knownCount,bool offline=false);
     void clear2JReceiptRows();
     void setFaultTextRows(const QVector<int> &rows);
     void setValue(int row, const QString &rawText, const QString &interpretedText);

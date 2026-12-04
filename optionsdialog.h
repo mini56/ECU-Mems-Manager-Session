@@ -33,6 +33,8 @@ public:
     QString getLanguage() const { return m_language; }
     bool getLanguageChanged() const { return m_languageChanged; }
     bool getTaskbarAutoHide() const { return m_taskbarAutoHide; }
+    QString defaultEcu() const { return m_defaultEcu; }
+    bool defaultEcuChanged() const { return m_defaultEcuChanged; }
 
 protected:
     void showEvent(QShowEvent *event) override;
@@ -54,6 +56,9 @@ private:
 
     QLabel *m_languageLabel;
     QComboBox *m_languageBox;
+    QComboBox *m_defaultEcuBox=nullptr;
+    QString m_defaultEcu=QStringLiteral("1.9");
+    bool m_defaultEcuChanged=false;
     QCheckBox *m_desktopShortcutBox;
     QCheckBox *m_taskbarAutoHideBox;
     QLabel *m_taskbarExplanation;
