@@ -81,8 +81,60 @@ int main(void)
         CHECK(full.metrics[0].value>-0.000001&&full.metrics[0].value<0.000001);
         CHECK(full.metrics[1].raw==65535u&&full.metrics[1].value<-273.2);
         t[1]=0x0F;t[2]=1;
-        CHECK(mems2j_decode_measurement_full(0x0F,t,3,&full)&&full.count==3&&full.metrics[0].value==0);
+        CHECK(mems2j_decode_measurement_full(0x0F,t,3,&full)&&full.count==7&&full.metrics[0].value==0);
         t[2]=0;CHECK(mems2j_decode_measurement_full(0x0F,t,3,&full)&&full.metrics[0].value==1);
+        /* Independent byte fields: every bit combination, missing byte,
+         * and longer reply; retain original wire values. */
+        {
+            static const uint8_t ids[]={0x0D,0x0F,0x13,0x14};
+            static const uint8_t counts[]={2,7,2,7};
+            static const uint8_t masks[][7]={{0,0},{1,2,8,4,16,32,64},
+                {1,2},{0,1,8,16,32,64,128}};
+            static const char* const names[][7]={{"speed_raw","vehicle_speed_kmh"},
+                {"throttle_closed","ignition_on","ac_requested","fan_request_input",
+                 "drive_neutral_input","security_input_high","kick_down_request"},
+                {"closed_loop","lambda_feedback_bit1"},
+                {"engine_status_raw","idle_control_closed_loop","engine_cranking",
+                 "engine_started","engine_stopped","fuel_overrun_cutoff","fuel_high_speed_cutoff"}};
+            for(unsigned k=0;k<4u;++k){
+                t[1]=ids[k];CHECK(mems2j_decode_measurement_full(t[1],t,2,&full)&&full.count==0);
+                for(unsigned v=0;v<256u;++v){
+                    t[2]=(uint8_t)v;t[3]=0xA5;
+                    for(size_t len=3;len<=4;++len){
+                        CHECK(mems2j_decode_measurement_full(t[1],t,len,&full)&&full.count==counts[k]);
+                        CHECK(full.length==len&&!memcmp(full.raw,t,len));
+                        for(unsigned j=0;j<counts[k];++j){
+                            const mems_2j_full_metric* m=&full.metrics[j];
+                            const unsigned mask=masks[k][j];
+                            const double want=mask?(double)((v&mask)!=0u):(double)v;
+                            CHECK(!strcmp(m->key,names[k][j])&&m->offset==2&&m->width==1&&m->mask==mask&&m->raw==v);
+                            CHECK(m->value==((k==1u&&j==0u)?1.0-want:want));
+                            CHECK(!strcmp(m->unit,(k==0u&&j==1u)?"km/h":mask?"bool":"raw"));
+                        }
+                    }
+                }
+            }
+        }
+        /* VVC signed conversion on the established layout only. */
+        {
+            uint8_t vvc[255]={0x61,0x25,0x00,0x64,0xFF,0x9C,0x00,0x00,0x01,0x2C};
+            static const char* const keys[]={"vvc_requested_period_deg","vvc_measured_period_deg",
+                "vvc_start_angle_deg","vvc_end_angle_deg"};
+            static const uint16_t raws[]={100,65436,0,300};
+            static const double values[]={10.0,-10.0,0.0,30.0};
+            for(size_t len=2;len<=sizeof(vvc);++len){
+                CHECK(mems2j_decode_measurement_full(0x25,vvc,len,&full));
+                CHECK(full.count==(len==10u?5u:len>=4u?1u:0u));
+                CHECK(full.length==len&&!memcmp(full.raw,vvc,len));
+                if(len>=4u)CHECK(!strcmp(full.metrics[0].key,"cam_raw")&&full.metrics[0].raw==100u);
+                if(len==10u)for(unsigned j=0;j<4u;++j){
+                    const mems_2j_full_metric* m=&full.metrics[j+1u];
+                    CHECK(!strcmp(m->key,keys[j])&&!strcmp(m->unit,"deg"));
+                    CHECK(m->offset==2u+2u*j&&m->width==2u&&!m->mask&&m->raw==raws[j]);
+                    CHECK(m->value>values[j]-0.000001&&m->value<values[j]+0.000001);
+                }
+            }
+        }
         t[1]=0x10;t[2]=0x2E;t[3]=0xE0;t[4]=0x32;t[5]=0xC8;
         CHECK(mems2j_decode_measurement_full(0x10,t,4,&full)&&full.count==1&&full.metrics[0].value==12.0);
         CHECK(mems2j_decode_measurement_full(0x10,t,6,&full)&&full.count==2&&full.metrics[1].value==13.0);

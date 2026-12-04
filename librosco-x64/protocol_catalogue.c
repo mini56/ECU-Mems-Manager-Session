@@ -347,17 +347,32 @@ static bool full_byte(mems_2j_full_measurements* r,const uint8_t* p,size_t n,
         }
         if(n==22u||n==30u){WORD("injection_deadtime_ms",(unsigned)n-2u,0.001,0,"ms");}
         break;
-    case 0x0D:BYTE("speed_raw",2,0,false);break;
+    case 0x0D:
+        BYTE("speed_raw",2,0,false);
+        /* Program lot 100: actual transmitted speed byte, not a reconstruction. */
+        if(n>=3u&&!full_add(&r,"vehicle_speed_kmh","km/h",2,1,0,p[2],p[2]))return false;
+        break;
     case 0x0F:
-        BYTE("throttle_closed",2,1,true);BYTE("ignition_on",2,2,false);BYTE("ac_requested",2,8,false);break;
+        BYTE("throttle_closed",2,1,true);BYTE("ignition_on",2,2,false);BYTE("ac_requested",2,8,false);
+        /* Input/request states, not physical feedback or authorization. */
+        BYTE("fan_request_input",2,0x04u,false);BYTE("drive_neutral_input",2,0x10u,false);
+        BYTE("security_input_high",2,0x20u,false);BYTE("kick_down_request",2,0x40u,false);break;
     case 0x10:
         WORD("battery_v",2,0.001,0,"V");WORD("battery_acquired_v",4,0.001,0,"V");break;
     case 0x11:
         BYTE("primary_sync",2,1,true);BYTE("secondary_sync",2,2,true);BYTE("sync_loss_logged",2,4,false);
         WORD("cam_position",3,1,0,"raw");WORD("crank_position_deg",5,10,0,"deg");break;
     case 0x12:WORD("idle_steps",2,0.5,0,"steps");break;
-    case 0x13:BYTE("closed_loop",2,1,false);break;
-    case 0x14:BYTE("engine_status_raw",2,0,false);break;
+    case 0x13:
+        BYTE("closed_loop",2,1,false);
+        /* Independent feedback bit, without asserting a second bank. */
+        BYTE("lambda_feedback_bit1",2,2,false);break;
+    case 0x14:
+        BYTE("engine_status_raw",2,0,false);
+        BYTE("idle_control_closed_loop",2,0x01u,false);
+        BYTE("engine_cranking",2,0x08u,false);BYTE("engine_started",2,0x10u,false);
+        BYTE("engine_stopped",2,0x20u,false);BYTE("fuel_overrun_cutoff",2,0x40u,false);
+        BYTE("fuel_high_speed_cutoff",2,0x80u,false);break;
     case 0x18:BYTE("diagnostic_status_raw",2,0,false);break;
     case 0x24:BYTE("service24_raw",2,0,false);break;
     case 0x15:{
@@ -374,7 +389,17 @@ static bool full_byte(mems_2j_full_measurements* r,const uint8_t* p,size_t n,
             if(!full_add(&r,"features_raw","raw",2,4,0,raw,raw))return false;}
         break;
     case 0x21:WORD("rpm_error",2,1,0,"rpm");break;
-    case 0x25:RAWWORD("cam_raw",2);break;
+    case 0x25:
+        RAWWORD("cam_raw",2);
+        /* Only the documented four-word VVC layout identifies angles.
+         * All other lengths still retain their original bytes. */
+        if(n==10u){
+            WORD("vvc_requested_period_deg",2,0.1,0,"deg");
+            WORD("vvc_measured_period_deg",4,0.1,0,"deg");
+            WORD("vvc_start_angle_deg",6,0.1,0,"deg");
+            WORD("vvc_end_angle_deg",8,0.1,0,"deg");
+        }
+        break;
     case 0x35:WORD("purge_diag_v",2,0.001,0,"V");WORD("vis1_diag_v",4,0.001,0,"V");break;
     case 0x3A:
         WORD("ignition_correction_deg",2,0.1,0,"deg");WORD("idle_target_correction_rpm",4,1,0,"rpm");
