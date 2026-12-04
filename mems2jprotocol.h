@@ -59,6 +59,7 @@ struct Ram2JField {
     int width;
     double factor;
     quint8 mask=0; // nonzero: explicit Boolean mask, never signed scalar
+    bool unsignedValue=false; // raw enumerated byte, not a signed measurement
 };
 struct Ram2JRead {
     quint16 address;
@@ -149,6 +150,34 @@ inline QList<Ram2JRead> documentedRam2JReads(const QString &identity)
         {QStringLiteral("map_range_backup_logged"),b.range,1,1.0,b.rangeMask},
         {QStringLiteral("map_variation_backup_logged"),b.variation,1,1.0,b.variationMask},
         {QStringLiteral("map_backup_active"),b.active,1,1.0,b.activeMask}}});
+    // Lot 79: the four proven failed-start bits are already inside the
+    // preceding 11-byte window; no additional request for this flag.
+    if(b.air&&(name==QStringLiteral("ADJMP002")||name==QStringLiteral("ADJMP003")||
+               name==QStringLiteral("KMJ7P003")||name==QStringLiteral("KMJ7V001")))
+        plan.last().fields.append(Ram2JField{QStringLiteral("engine_failed_start"),quint16(b.air+10),1,1.0,0x04});
+    // Lots 77/78/79/80/81: exact documented state and synchronization addresses.
+    // Unknown enum values stay numeric evidence; never infer a healthy sensor.
+    struct Strategy {quint16 throttle,map,validation,interval,cam,camLoss;quint8 validationMask,intervalMask,camMask;};
+    Strategy v{};
+    if(name==QStringLiteral("ADJMP002"))v={0x051c,0x0523,0x021e,0x0226,0x0221,0,1,0x10,1};
+    else if(name==QStringLiteral("ADJMP003"))v={0x0526,0x052d,0x021e,0x0226,0x0221,0,1,0x10,1};
+    else if(name==QStringLiteral("KMJ7P003"))v={0x05e6,0x05ef,0x029b,0x02a5,0x029e,0x02a4,2,0x20,0x80};
+    else if(name==QStringLiteral("KMJ7V001"))v={0x05ee,0x05f7,0x029e,0x02a8,0x02a1,0x02a7,2,0x20,0x80};
+    else if(name==QStringLiteral("KSJBI009"))v={0x0580,0x0587,0x027b,0x0284,0x027e,0,1,1,8};
+    else if(name==QStringLiteral("KSJBP005")||name==QStringLiteral("KSJBP007"))v={0x052c,0x0533,0x0229,0x0232,0x022c,0,1,1,8};
+    else if(name==QStringLiteral("KSJ3P008"))v={0x0540,0x0547,0x0232,0x023b,0x0235,0,1,1,8};
+    else if(name==QStringLiteral("KSJ3P010"))v={0x053e,0x0545,0x0232,0x023b,0x0235,0,1,1,8};
+    if(v.throttle){
+        plan.append(Ram2JRead{v.throttle,12,{
+            {QStringLiteral("throttle_strategy_state"),v.throttle,1,1.0,0,true},
+            {QStringLiteral("map_strategy_state"),v.map,1,1.0,0,true}}});
+        Ram2JRead sync{v.validation,13,{
+            {QStringLiteral("crank_missing_tooth_validation_failed"),v.validation,1,1.0,v.validationMask},
+            {QStringLiteral("crank_missing_tooth_interval_invalid"),v.interval,1,1.0,v.intervalMask},
+            {QStringLiteral("cam_signal_ok"),v.cam,1,1.0,v.camMask}}};
+        if(v.camLoss)sync.fields.append(Ram2JField{QStringLiteral("cam_sync_loss_detected"),v.camLoss,1,1.0,0x04});
+        plan.append(sync);
+    }
     return plan;
 }
 // A short 23 response contains 63 followed by bytes, NOT the address.
@@ -174,7 +203,7 @@ inline bool decodeRam2JRead(const Ram2JRead &read,const QByteArray &payload,QVar
         for(int i=0;i<f.width;++i)n=(n<<8)|byte(payload,1+offset+i);
         const qint64 modulus=qint64(1)<<(8*f.width);
         const qint64 signedValue=qint64(n)>=modulus/2?qint64(n)-modulus:qint64(n);
-        fields.insert(f.key,f.mask?double((n&f.mask)!=0):double(signedValue)*f.factor);
+        fields.insert(f.key,f.mask?double((n&f.mask)!=0):(f.unsignedValue?double(n):double(signedValue))*f.factor);
         raw.insert(f.key,n);
     }
     fields.insert(QStringLiteral("_received"),raw);

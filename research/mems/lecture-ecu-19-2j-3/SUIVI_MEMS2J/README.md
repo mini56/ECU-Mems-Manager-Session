@@ -74,3 +74,5 @@ Périmètre du dossier : recherches MEMS 2J récentes, pas l'intégralité histo
 - [Lot 90 : états moteur 61/14](LOT_90_INTEGRATION_ETATS_MOTEUR.md) : cinq états raccordés, tests non exécutés.
 
 - [Lot 91 : secours MAP et sondes d'air](LOT_91_INTEGRATION_SECOURS_CAPTEURS.md) : intégration, preuves et limites.
+
+- [Lot 92 : papillon, démarrage et synchronisation](LOT_92_INTEGRATION_PAPILLON_DEMARRAGE_SYNC.md) : intégration des preuves existantes.

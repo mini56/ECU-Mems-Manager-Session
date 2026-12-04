@@ -103,7 +103,14 @@ inline List additional2JFields(){
     {"ambient_air_failure_flag",0,"0/1","63","Indicateur défaut température extérieure"},
     {"map_range_backup_logged",0,"0/1","63","Secours MAP hors plage mémorisé"},
     {"map_variation_backup_logged",0,"0/1","63","Secours MAP fluctuation insuffisante mémorisé"},
-    {"map_backup_active",0,"0/1","63","Mode secours MAP actif"}
+    {"map_backup_active",0,"0/1","63","Mode secours MAP actif"},
+    {"engine_failed_start",0,"0/1","63","Échec de démarrage détecté"},
+    {"throttle_strategy_state",0,"","63","État papillon (0 inactif, 1 fermé, 2 ouvert, 3 défaut)"},
+    {"map_strategy_state",0,"","63","État MAP (0 inactif, 1 moteur arrêté, 2 contrôle, 3 secours)"},
+    {"crank_missing_tooth_validation_failed",0,"0/1","63","Échec validation dent manquante vilebrequin"},
+    {"crank_missing_tooth_interval_invalid",0,"0/1","63","Intervalle dent manquante incompatible"},
+    {"cam_signal_ok",0,"0/1","63","Signal arbre à cames reconnu"},
+    {"cam_sync_loss_detected",0,"0/1","63","Perte de synchronisation arbre à cames détectée"}
   };
   return List{rows,int(sizeof(rows)/sizeof(rows[0]))};
 }

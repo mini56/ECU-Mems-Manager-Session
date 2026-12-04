@@ -215,8 +215,15 @@ inline bool complementaryBackup2JField(const QString &key){
            key==QStringLiteral("map_range_backup_logged")||key==QStringLiteral("map_variation_backup_logged")||
            key==QStringLiteral("map_backup_active");
 }
+inline bool complementaryEngine2JField(const QString &key){
+    return key==QStringLiteral("engine_failed_start")||
+           key==QStringLiteral("crank_missing_tooth_validation_failed")||
+           key==QStringLiteral("crank_missing_tooth_interval_invalid")||
+           key==QStringLiteral("cam_signal_ok")||key==QStringLiteral("cam_sync_loss_detected");
+}
 inline bool complementaryDiagnostic2JField(const QString &key){
-    return complementaryLambda2JField(key)||complementaryBackup2JField(key);
+    return complementaryLambda2JField(key)||complementaryBackup2JField(key)||complementaryEngine2JField(key)||
+           key==QStringLiteral("throttle_strategy_state")||key==QStringLiteral("map_strategy_state");
 }
 inline bool currentComplementaryDiagnostic2J(const QVariantMap &values,const QString &key,qint64 now){
     return complementaryDiagnostic2JField(key)&&
@@ -257,6 +264,20 @@ inline QList<ComplementaryLambda2JFault> complementaryBackup2JStates(const QVari
         const auto &f=fields.rows[i];
         const QString key=QString::fromLatin1(f.key);
         if(!complementaryBackup2JField(key)||(!values.contains(key)&&!available.contains(key)))continue;
+        const bool current=currentComplementaryDiagnostic2J(values,key,now);
+        result.append(ComplementaryLambda2JFault{key,QString::fromUtf8(f.rawLabel),current,
+            current&&values.value(key).toBool()});
+    }
+    return result;
+}
+inline QList<ComplementaryLambda2JFault> complementaryEngine2JStates(const QVariantMap &values,qint64 now){
+    QList<ComplementaryLambda2JFault> result;
+    const auto fields=MemsStructuredDisplay::additional2JFields();
+    const auto available=values.value(QStringLiteral("_measurement_available")).toMap();
+    for(int i=0;i<fields.count;++i){
+        const auto &f=fields.rows[i];
+        const QString key=QString::fromLatin1(f.key);
+        if(!complementaryEngine2JField(key)||(!values.contains(key)&&!available.contains(key)))continue;
         const bool current=currentComplementaryDiagnostic2J(values,key,now);
         result.append(ComplementaryLambda2JFault{key,QString::fromUtf8(f.rawLabel),current,
             current&&values.value(key).toBool()});

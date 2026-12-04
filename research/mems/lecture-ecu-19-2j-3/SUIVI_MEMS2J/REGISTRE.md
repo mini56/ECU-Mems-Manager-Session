@@ -71,3 +71,7 @@ Cinq états (ralenti en boucle fermée, démarrage, démarré, arrêté, coupure
 ## Intégration 91 — secours MAP et sondes d'air
 
 Cinq informations des lots 76/77 intégrées par une fenêtre 23/63 de 11 octets à masques documentés (9 ROM). Raccordement catalogue et liste Erreurs existante, invalidation après effacement et Analyse. L'état détaillé MAP reste à intégrer. Aucun nouveau DTC. Tests non exécutés. Voir [lot 91](LOT_91_INTEGRATION_SECOURS_CAPTEURS.md).
+
+## Intégration 92 — papillon, démarrage et synchronisation
+
+Sept informations lots 77–81 intégrées : deux états numériques, échec démarrage (4 ROM, fenêtre existante), validation et intervalle dent manquante, signal AAC (9 ROM), perte spécifique AAC (2 KMJ). Deux fenêtres complémentaires distinctes. Aucun nouveau DTC. Voir [lot 92](LOT_92_INTEGRATION_PAPILLON_DEMARRAGE_SYNC.md). Tests non exécutés.
