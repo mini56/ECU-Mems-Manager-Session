@@ -9,6 +9,10 @@ struct mems_manager_lucas5as_session {
     uint8_t* last_wire;
     size_t last_wire_length,last_wire_capacity;
     bool last_wire_valid;
+    /* Inline overflow byte preserves the driver-reported transfer even
+     * if the backing allocation cannot grow. */
+    bool last_wire_extra_present;
+    uint8_t last_wire_extra;
     bool connected;
     bool busy;
     uint8_t learning_phase;

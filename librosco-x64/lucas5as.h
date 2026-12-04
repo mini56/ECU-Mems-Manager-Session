@@ -144,7 +144,8 @@ ROSCO_API bool mems_manager_lucas5as_get_fob_state(const uint8_t* frame,size_t l
     bool confirmed_immediate_post_press,mems_manager_lucas5as_fob_state* out);
 
 /* Retrieve all bytes actually received during the latest status request,
- * including echo, ambiguous framing and truncated replies. No I/O.
+ * including echo, ambiguous framing, truncated replies and the byte
+ * received at a full buffer boundary even if allocation fails. No I/O.
  * out=NULL/capacity=0 queries size; short buffer leaves outputs unchanged.
  * frame_valid says whether the request yielded an unambiguous complete
  * frame, independently of the caller's original buffer capacity.

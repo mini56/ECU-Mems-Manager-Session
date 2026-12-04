@@ -24,6 +24,7 @@ typedef struct {
     bool no_echo,ambiguous;
     bool fail_write,fail_purge,failed_write_sent;
     unsigned reallocations,fail_realloc_at;
+    bool fail_boundary_read;
     int opens;
     int closes;
     int breaks;
@@ -146,6 +147,7 @@ static BOOL WINAPI MockReadFile(HANDLE h,LPVOID dest,DWORD count,LPDWORD got,
     if(n)memcpy(dest,g.in+g.in_cursor,n);
     g.in_cursor+=n;
     *got=(DWORD)n;
+    if(g.fail_boundary_read&&g.in_cursor==257u&&n==1u)return FALSE;
     return TRUE;
 }
 static BOOL WINAPI MockWriteFile(HANDLE h,LPCVOID src,DWORD count,LPDWORD sent,
@@ -357,10 +359,10 @@ int main(void)
     }
 
     /* A second allocation failure cannot prevent a fragmented response
-     * from fitting in the already allocated buffer. Leave room for the
-     * final idle read; 257 received bytes genuinely require growth. */
+     * from fitting in the already allocated buffer, even exactly full.
+     * A 257th byte needs growth but remains evidence if growth fails. */
     for(unsigned echo=0;echo<2u;++echo){
-        static const unsigned sizes[]={49,128,200,253,255};
+        static const unsigned sizes[]={49,128,200,253,254,255};
         reset_fake();g.fail_realloc_at=2;
         CHECK(mems_manager_lucas5as_open_normal("COM99",&session));
         if(!session)continue;
@@ -379,7 +381,23 @@ int main(void)
         CHECK(g.reallocations==2u&&got==999&&packet[0]==0xCD&&!session->connected);
         uint8_t wire[257];size_t n=0;bool valid=true;
         CHECK(mems_manager_lucas5as_last_wire_status(session,wire,sizeof(wire),&n,&valid));
-        CHECK(n==256u&&!valid&&wire[0]==0&&wire[1]==0x83&&wire[2]==255u);
+        CHECK(n==257u&&!valid&&wire[0]==0&&wire[1]==0x83&&wire[2]==255u&&wire[256]==0);
+        n=999;valid=true;
+        CHECK(!mems_manager_lucas5as_last_wire_status(session,wire,256u,&n,&valid)&&n==999&&valid);
+        CHECK(mems_manager_lucas5as_last_wire_status(session,NULL,0,&n,&valid)&&n==257u&&!valid);
+        mems_manager_lucas5as_close(session);session=NULL;
+    }
+    /* The inline byte is also retained when the driver reports an
+     * error together with the byte. No allocation or success promotion. */
+    reset_fake();
+    CHECK(mems_manager_lucas5as_open_normal("COM99",&session));
+    if(session){
+        g.packet_size=255;g.fail_boundary_read=true;got=999;
+        memset(packet,0xCD,sizeof(packet));
+        CHECK(!mems_manager_lucas5as_read_status(session,packet,sizeof(packet),&got));
+        CHECK(g.reallocations==1u&&got==999&&packet[0]==0xCD&&!session->connected);
+        uint8_t wire[257];size_t n=0;bool valid=true;
+        CHECK(mems_manager_lucas5as_last_wire_status(session,wire,sizeof(wire),&n,&valid)&&n==257u&&!valid&&wire[256]==0);
         mems_manager_lucas5as_close(session);session=NULL;
     }
     reset_fake();g.packet_size=255;

@@ -137,35 +137,41 @@ static bool request_status(mems_manager_lucas5as_session *session,
      * transmitted. A transmitted request starts a new wire record even
      * when the driver reports an error. */
     const BOOL wrote=WriteFile(session->serial,&request,1,&sent,NULL);
-    if(sent){session->last_wire_length=0;session->last_wire_valid=false;}
+    if(sent){session->last_wire_length=0;session->last_wire_valid=false;session->last_wire_extra_present=false;}
     if(sent==1)observe_open(trace,user,1,&request,1);
     if(!wrote||sent!=1){session->connected=false;return false;}
     const ULONGLONG start=GetTickCount64();
     ULONGLONG last=start;
     while(GetTickCount64()-start<2000u){
         DWORD got=0;
-        /* Use existing free storage first. A fragmented reply must not
-         * require allocation of an entire additional 256-byte chunk
-         * while the current buffer still has room. Grow only when full;
-         * the request size is bounded by the actual remaining capacity. */
-        if(session->last_wire_capacity==session->last_wire_length){
+        /* The buffer can be exactly full at the end of a valid reply.
+         * Use one byte of inline evidence to observe the next read, so
+         * an idle read never depends on allocating another buffer.
+         * A received extra byte remains accessible even if growth fails. */
+        const size_t room=session->last_wire_capacity-session->last_wire_length;
+        if(!room&&session->last_wire_length==SIZE_MAX){
+            session->connected=false;return false;
+        }
+        const DWORD chunk=room?(DWORD)(room<256u?room:256u):1u;
+        uint8_t* dest=room?session->last_wire+session->last_wire_length:&session->last_wire_extra;
+        const BOOL read_ok=ReadFile(session->serial,dest,chunk,&got,NULL);
+        if(got&&got<=chunk)observe_open(trace,user,2,dest,got);
+        if(got<=chunk){
+            if(room)session->last_wire_length+=got;
+            else session->last_wire_extra_present=got==1u;
+        }
+        if(!read_ok||got>chunk){
+            session->connected=false;return false;
+        }
+        if(session->last_wire_extra_present){
             const size_t old=session->last_wire_capacity;
-            if(old==SIZE_MAX){session->connected=false;return false;}
             const size_t next=!old?256u:old<=SIZE_MAX/2u?old*2u:SIZE_MAX;
             uint8_t* expanded=(uint8_t*)realloc(session->last_wire,next);
             if(!expanded){session->connected=false;return false;}
             session->last_wire=expanded;session->last_wire_capacity=next;
+            session->last_wire[session->last_wire_length++]=session->last_wire_extra;
+            session->last_wire_extra_present=false;
         }
-        const size_t room=session->last_wire_capacity-session->last_wire_length;
-        const DWORD chunk=(DWORD)(room<256u?room:256u);
-        uint8_t* dest=session->last_wire+session->last_wire_length;
-        const BOOL read_ok=ReadFile(session->serial,dest,chunk,&got,NULL);
-        if(got&&got<=chunk)observe_open(trace,user,2,dest,got);
-        if(!read_ok||got>chunk){
-            if(got<=chunk)session->last_wire_length+=got;
-            session->connected=false;return false;
-        }
-        session->last_wire_length+=got;
         if(got)last=GetTickCount64();
         else{
             /* Settle echo/length ambiguity after the same configured
@@ -194,10 +200,14 @@ static bool request_status(mems_manager_lucas5as_session *session,
 bool mems_manager_lucas5as_last_wire_status(const mems_manager_lucas5as_session* s,
     uint8_t* out,size_t capacity,size_t* written,bool* frame_valid)
 {
-    if(!s||s->busy||!written||!frame_valid||(!out&&capacity)||
-       (out&&capacity<s->last_wire_length))return false;
-    if(out&&s->last_wire_length)memcpy(out,s->last_wire,s->last_wire_length);
-    *written=s->last_wire_length;*frame_valid=s->last_wire_valid;return true;
+    if(!s||s->busy||!written||!frame_valid||(!out&&capacity))return false;
+    const size_t length=s->last_wire_length+(s->last_wire_extra_present?1u:0u);
+    if(out&&capacity<length)return false;
+    if(out){
+        if(s->last_wire_length)memcpy(out,s->last_wire,s->last_wire_length);
+        if(s->last_wire_extra_present)out[s->last_wire_length]=s->last_wire_extra;
+    }
+    *written=length;*frame_valid=s->last_wire_valid;return true;
 }
 
 bool mems_manager_lucas5as_open_normal_observed(
