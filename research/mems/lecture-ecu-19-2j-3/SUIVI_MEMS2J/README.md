@@ -13,6 +13,8 @@ Objectif : enrichir le logiciel en priorité avec les DTC et toutes les erreurs 
 
 - [Lot 64 : déclenchements lambda et fenêtre de lecture](LOT_64_LAMBDA_DECLENCHEMENT.md) : trois chemins, sélection de banc, plan de lecture court validé statiquement.
 
+- [Lot 65 : erreurs SCI et statut de session](LOT_65_ERREURS_SCI.md) : quatre indicateurs internes sur neuf ROM et distinction du statut 61/18.
+
 À chaque lot suivant : lire ce dossier et AGENTS.md avant de rechercher; inscrire la question nouvelle, la preuve (firmware, adresse, fichier, ligne), le résultat négatif éventuel, la décision d'intégration, les tests réellement exécutés et les limites. Mettre à jour le registre et l'index. Ne pas traiter une preuve statique comme une validation sur ECU. Ne jamais utiliser les neuf firmwares comme liste d'autorisation. Pas de modification de DLL, anciens libellés, disposition, workflows ni lancement de run sans autorisation. Ne pas déclarer la recherche exhaustive avant preuve.
 
 Périmètre du dossier : recherches MEMS 2J récentes, pas l'intégralité historique des cinq générations. Les anciens dossiers et rapports demeurent inchangés. Les modifications d'application déjà enregistrées ne sont pas revalidées par cet index.
