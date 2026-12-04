@@ -5,6 +5,15 @@ static uint16_t read_be16(const uint8_t* p)
 {
     return (uint16_t)(((uint16_t)p[0] << 8) | p[1]);
 }
+static int32_t read_signed_be16(const uint8_t* p)
+{
+    const uint16_t raw=read_be16(p);
+    return raw>=0x8000u?(int32_t)raw-65536:(int32_t)raw;
+}
+static uint32_t read_be32(const uint8_t* p)
+{
+    return ((uint32_t)read_be16(p)<<16)|read_be16(p+2);
+}
 static bool add_metric(mems_codec_measurements* output, uint16_t field, double value)
 {
     if (output->count >= MEMS_CODEC_MAX_METRICS)
@@ -124,47 +133,63 @@ static bool mems2j_decode_measurement_impl(uint8_t id, const uint8_t* p, size_t 
     output->id = id;
     switch (id)
     {
+    case 0x00:
+        /* Project the principal temperatures supported by the old ABI.
+         * The extended decoder independently exposes acquired values. */
+        return n>=4u &&
+            add_metric(output,MEMS_FIELD_COOLANT_C,read_signed_be16(p+2)*0.1-273.2) &&
+            (n<8u||add_metric(output,MEMS_FIELD_OIL_C,read_signed_be16(p+6)*0.1-273.2)) &&
+            (n<12u||add_metric(output,MEMS_FIELD_INTAKE_C,read_signed_be16(p+10)*0.1-273.2));
+    case 0x06:
+        return n>=4u &&
+            add_metric(output,MEMS_FIELD_MAP_KPA,read_signed_be16(p+2)/100.0) &&
+            (n<8u||add_metric(output,MEMS_FIELD_THROTTLE_DEG,read_signed_be16(p+6)/100.0)) &&
+            (n<10u||add_metric(output,MEMS_FIELD_THROTTLE_MV,read_signed_be16(p+8))) &&
+            (n<12u||add_metric(output,MEMS_FIELD_RPM,read_signed_be16(p+10)));
     case 0x01: case 0x02: case 0x03:
         if (n < 4) return false;
         return add_metric(output, id == 1 ? MEMS_FIELD_COOLANT_C :
             id == 2 ? MEMS_FIELD_OIL_C : MEMS_FIELD_INTAKE_C,
-            ((double)read_be16(p+2)-2732.0)/10.0);
+            ((double)read_signed_be16(p+2)-2732.0)/10.0);
     case 0x05:
         return n >= 4 && add_metric(output, MEMS_FIELD_FUEL_RAW, read_be16(p+2));
     case 0x07:
-        return n >= 4 && add_metric(output, MEMS_FIELD_MAP_KPA, read_be16(p+2)/100.0);
+        return n >= 4 && add_metric(output, MEMS_FIELD_MAP_KPA, read_signed_be16(p+2)/100.0);
     case 0x08:
-        return n >= 4 && add_metric(output, MEMS_FIELD_THROTTLE_DEG, read_be16(p+2)/100.0);
+        return n >= 4 && add_metric(output, MEMS_FIELD_THROTTLE_DEG, read_signed_be16(p+2)/100.0);
     case 0x09:
-        return n >= 4 && add_metric(output, MEMS_FIELD_RPM, read_be16(p+2));
+        return n >= 4 && add_metric(output, MEMS_FIELD_RPM, read_signed_be16(p+2));
     case 0x0A:
         return n >= 4 &&
-            add_metric(output, MEMS_FIELD_LAMBDA_FEEDBACK_PERCENT, read_be16(p+2)/100.0) &&
+            add_metric(output, MEMS_FIELD_LAMBDA_FEEDBACK_PERCENT, read_signed_be16(p+2)/100.0) &&
             (n < 6 || add_metric(output, MEMS_FIELD_LAMBDA_RAW, read_be16(p+4)));
     case 0x0B:
-        return n >= 3 &&
-            add_metric(output, MEMS_FIELD_COIL_1_RAW, p[2]) &&
-            (n < 4 || add_metric(output, MEMS_FIELD_COIL_2_RAW, p[3]));
+        /* Charge words, not the two bytes of a single charge value. */
+        return n >= 4u &&
+            add_metric(output, MEMS_FIELD_COIL_1_RAW, read_be16(p+2)) &&
+            (n < 6u || add_metric(output, MEMS_FIELD_COIL_2_RAW, read_be16(p+4)));
     case 0x0C:
-        if(n < 3)return false;
-        for(size_t i=0;i<4&&i+2<n;++i)
-            if(!add_metric(output,(mems_codec_field)(MEMS_FIELD_INJECTOR_1_RAW+i),p[i+2]))return false;
+        /* The first two data bytes are the firing interval. Calculated
+         * duration slots start at payload offset 4 and occupy four bytes. */
+        if(n<8u)return false;
+        for(size_t i=0;i<4u&&n>=8u+4u*i;++i)
+            if(!add_metric(output,(mems_codec_field)(MEMS_FIELD_INJECTOR_1_RAW+i),read_be32(p+4u+4u*i)))return false;
         return true;
     case 0x0D:
         return n >= 3 && add_metric(output, MEMS_FIELD_SPEED_RAW, p[2]);
     case 0x0F:
         return n >= 3 &&
-            add_metric(output, MEMS_FIELD_THROTTLE_CLOSED, (p[2]&1u) ? 1:0) &&
+            add_metric(output, MEMS_FIELD_THROTTLE_CLOSED, (p[2]&1u) ? 0:1) &&
             add_metric(output, MEMS_FIELD_IGNITION_ON, (p[2]&2u) ? 1:0) &&
             add_metric(output, MEMS_FIELD_AC_REQUESTED, (p[2]&8u) ? 1:0);
     case 0x10:
-        return n >= 6 && add_metric(output, MEMS_FIELD_BATTERY_V, read_be16(p+4)/1000.0);
+        return n >= 4u && add_metric(output, MEMS_FIELD_BATTERY_V, read_signed_be16(p+2)/1000.0);
     case 0x11:
         return n >= 3 &&
             add_metric(output, MEMS_FIELD_PRIMARY_SYNC, (p[2]&1u) ? 0:1) &&
             add_metric(output, MEMS_FIELD_SECONDARY_SYNC, (p[2]&2u) ? 0:1);
     case 0x12:
-        return n >= 4 && add_metric(output, MEMS_FIELD_IDLE_STEPS, read_be16(p+2)/2.0);
+        return n >= 4 && add_metric(output, MEMS_FIELD_IDLE_STEPS, read_signed_be16(p+2)/2.0);
     case 0x13:
         return n >= 3 && add_metric(output, MEMS_FIELD_CLOSED_LOOP, (p[2]&1u) ? 1:0);
     case 0x21: {
@@ -179,7 +204,8 @@ static bool mems2j_decode_measurement_impl(uint8_t id, const uint8_t* p, size_t 
         return n >= 4 &&
             add_metric(output, MEMS_FIELD_IDLE_OFFSET_RAW10, read_be16(p+2)/10.0) &&
             (n < 6 || add_metric(output, MEMS_FIELD_IDLE_TARGET_RPM, read_be16(p+4)));
-    /* 0x00 and 0x06 have no established units; preserve their raw payload. */
+    /* Other IDs and fields not represented by this ABI remain available
+     * via the full decoder and native raw reply. */
     default:
         return false;
     }
@@ -219,9 +245,7 @@ static bool full_byte(mems_2j_full_measurements* r,const uint8_t* p,size_t n,
     return full_add(r,key,mask?"bool":"raw",off,1,mask,raw,
         mask?(((raw&mask)!=0u)!=invert?1.0:0.0):raw);
 }
-static uint32_t full_be32(const uint8_t* p)
-{return ((uint32_t)read_be16(p)<<16)|read_be16(p+2);}
-bool mems2j_decode_measurement_full(uint8_t id,const uint8_t* p,size_t n,mems_2j_full_measurements* out)
+ bool mems2j_decode_measurement_full(uint8_t id,const uint8_t* p,size_t n,mems_2j_full_measurements* out)
 {
     mems_2j_full_measurements r={0};
     if(!p||!out||n<2u||n>MEMS_CODEC_MAX_PAYLOAD||p[0]!=0x61u||p[1]!=id)return false;
@@ -272,7 +296,7 @@ bool mems2j_decode_measurement_full(uint8_t id,const uint8_t* p,size_t n,mems_2j
         for(unsigned i=0;i<(n==30u?6u:4u);++i){
             const unsigned pos=4u+4u*i;
             if(n<pos+4u)continue;
-            const uint32_t raw=full_be32(p+pos);
+            const uint32_t raw=read_be32(p+pos);
             const int64_t v=raw<UINT32_C(0x80000000)?(int64_t)raw:(int64_t)raw-INT64_C(4294967296);
             if(!full_add(&r,inj_ms[i],"ms",pos,4,0,raw,(double)v*0.001)||
                !full_add(&r,inj_raw[i],"raw",pos,4,0,raw,raw))return false;
@@ -302,7 +326,7 @@ bool mems2j_decode_measurement_full(uint8_t id,const uint8_t* p,size_t n,mems_2j
         break;}
     case 0x16:WORD("purge_requested_percent",2,0.01,0,"%");break;
     case 0x20:
-        if(n>=6u){const uint32_t raw=full_be32(p+2);
+        if(n>=6u){const uint32_t raw=read_be32(p+2);
             if(!full_add(&r,"features_raw","raw",2,4,0,raw,raw))return false;}
         break;
     case 0x21:WORD("rpm_error",2,1,0,"rpm");break;

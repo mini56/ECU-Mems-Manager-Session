@@ -71,8 +71,11 @@ MEMS_CODEC_API uint16_t mems2j_seed_key(uint16_t seed);
 MEMS_CODEC_API mems_codec_response mems2j_response_status(
     const uint8_t* payload,size_t length,uint8_t request_service,
     uint8_t positive_service,uint8_t expected_id);
-/* Return every complete documented field in a coherent positive reply;
- * no metric is fabricated from absent bytes. False leaves output unchanged. */
+/* Compact historical projection, with corrected common physical values
+ * and raw charge/duration slot widths. IDs and struct layout unchanged.
+ * For all current fields, exact source words, unknown IDs, additional
+ * slots and correction semantics (especially 3A), use the full decoder.
+ * No metric is fabricated from absent bytes. False leaves output unchanged. */
 MEMS_CODEC_API bool mems2j_decode_measurement(uint8_t id,const uint8_t* payload,
                                              size_t length,mems_codec_measurements* output);
 MEMS_CODEC_API bool mems2j_fault_bit(const uint8_t* payload,size_t length,

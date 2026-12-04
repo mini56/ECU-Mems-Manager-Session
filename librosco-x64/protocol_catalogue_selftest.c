@@ -71,7 +71,7 @@ int main(void)
         const uint8_t rpm[] = {0x61,0x09,0x0B,0xB8};
         const uint8_t coolant[] = {0x61,0x01,0x0B,0x74};
         const uint8_t error[] = {0x61,0x21,0xFF,0xFF};
-        const uint8_t injector[] = {0x61,0x0C,2,3,4,5};
+        const uint8_t injector[] = {0x61,0x0C,0,1,0,0,0,2,0,0,0,3,0,0,0,4,0,0,0,5,0,0};
         const uint8_t bits[] = {0x61,0x19,0x10,0x40};
         CHECK(mems2j_decode_measurement(0x09,rpm,sizeof(rpm),&values));
         CHECK(values.count==1 && values.metrics[0].field==MEMS_FIELD_RPM &&
@@ -86,6 +86,19 @@ int main(void)
          CHECK(mems2j_decode_measurement(0x21,max,sizeof(max),&values)&&values.metrics[0].value==32767);}
         CHECK(mems2j_decode_measurement(0x0C,injector,sizeof(injector),&values));
         CHECK(values.count==4 && values.metrics[3].value==5);
+        CHECK(!mems2j_decode_measurement(0x0C,injector,7,&values));
+        CHECK(mems2j_decode_measurement(0x0C,injector,8,&values)&&values.count==1&&values.metrics[0].value==2);
+        {const uint8_t charge[]={0x61,0x0B,0x12,0x34,0xAB,0xCD};
+         CHECK(mems2j_decode_measurement(0x0B,charge,6,&values)&&values.count==2&&
+             values.metrics[0].value==0x1234&&values.metrics[1].value==0xABCD);}
+        {const uint8_t battery[]={0x61,0x10,0x2E,0xE0,0x32,0xC8};
+         CHECK(mems2j_decode_measurement(0x10,battery,4,&values)&&values.count==1&&values.metrics[0].value==12.0);
+         CHECK(mems2j_decode_measurement(0x10,battery,6,&values)&&values.metrics[0].value==12.0);}
+        {uint8_t status[]={0x61,0x0F,1};
+         CHECK(mems2j_decode_measurement(0x0F,status,3,&values)&&values.metrics[0].value==0);
+         status[2]=0;CHECK(mems2j_decode_measurement(0x0F,status,3,&values)&&values.metrics[0].value==1);}
+        {const uint8_t negative[]={0x61,0x0A,0xFF,0x9C};
+         CHECK(mems2j_decode_measurement(0x0A,negative,4,&values)&&values.metrics[0].value==-1.0);}
         CHECK(!mems2j_decode_measurement(0x09,rpm,3,&values));
         CHECK(!mems2j_decode_measurement(0x09,coolant,4,&values));
         CHECK(!mems2j_decode_measurement(0x00,rpm,4,&values));
@@ -170,8 +183,10 @@ int main(void)
     {
         static const struct {uint8_t protocol,id,count,ends[4];uint16_t fields[4];} rules[]={
             {2,0x0A,2,{4,6},{MEMS_FIELD_LAMBDA_FEEDBACK_PERCENT,MEMS_FIELD_LAMBDA_RAW}},
-            {2,0x0B,2,{3,4},{MEMS_FIELD_COIL_1_RAW,MEMS_FIELD_COIL_2_RAW}},
-            {2,0x0C,4,{3,4,5,6},{MEMS_FIELD_INJECTOR_1_RAW,MEMS_FIELD_INJECTOR_2_RAW,MEMS_FIELD_INJECTOR_3_RAW,MEMS_FIELD_INJECTOR_4_RAW}},
+            {2,0x00,3,{4,8,12},{MEMS_FIELD_COOLANT_C,MEMS_FIELD_OIL_C,MEMS_FIELD_INTAKE_C}},
+            {2,0x06,4,{4,8,10,12},{MEMS_FIELD_MAP_KPA,MEMS_FIELD_THROTTLE_DEG,MEMS_FIELD_THROTTLE_MV,MEMS_FIELD_RPM}},
+            {2,0x0B,2,{4,6},{MEMS_FIELD_COIL_1_RAW,MEMS_FIELD_COIL_2_RAW}},
+            {2,0x0C,4,{8,12,16,20},{MEMS_FIELD_INJECTOR_1_RAW,MEMS_FIELD_INJECTOR_2_RAW,MEMS_FIELD_INJECTOR_3_RAW,MEMS_FIELD_INJECTOR_4_RAW}},
             {2,0x3A,2,{4,6},{MEMS_FIELD_IDLE_OFFSET_RAW10,MEMS_FIELD_IDLE_TARGET_RPM}},
             {3,0x00,3,{4,8,12},{MEMS_FIELD_COOLANT_C,MEMS_FIELD_OIL_C,MEMS_FIELD_INTAKE_C}},
             {3,0x06,3,{4,10,12},{MEMS_FIELD_MAP_KPA,MEMS_FIELD_THROTTLE_MV,MEMS_FIELD_RPM}},
