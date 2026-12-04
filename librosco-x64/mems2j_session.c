@@ -52,7 +52,8 @@ static const uint8_t g_initial[] = {0x81,0x13,0xF7,0x81,0x0C};
 static const uint8_t g_primary[] =
     {0x01,0x03,0x07,0x08,0x0A,0x0F,0x10,0x12,0x13};
 static const uint8_t g_extra[] =
-    {0x00,0x02,0x05,0x06,0x0B,0x0C,0x0D,0x11,0x21,0x25,0x3A};
+    {0x00,0x02,0x05,0x06,0x0B,0x0C,0x0D,0x11,0x21,0x25,0x3A,
+     0x04,0x0E,0x14,0x15,0x16,0x17,0x18,0x20,0x24,0x32,0x33,0x35};
 
 static bool port_ok(HANDLE port)
 {
@@ -629,7 +630,7 @@ bool mems_manager_mems2j_read_cycle(
 {
     if(s&&s->in_callback)return false;
     unsigned int good=0,positive_count=0;
-    bool cycle_cancelled=false;
+    bool cycle_cancelled=false,responded=false;
     size_t i;
     if (success_count) *success_count=0;
     if (!mems_manager_mems2j_is_open(s)) {
@@ -637,24 +638,47 @@ bool mems_manager_mems2j_read_cycle(
         return false;
     }
 
-    for (i=0;i<7;++i) {
+    /* Current Manager pollPlan: RPM, DTC, four primary and two extra
+     * slots, followed by every remaining documented read ID if no ECU
+     * response has yet been obtained. All 256 IDs remain available via
+     * read_measurement; this is a polling schedule, not an allowlist. */
+    const size_t primary_count=sizeof(g_primary)/sizeof(g_primary[0]);
+    const size_t extra_count=sizeof(g_extra)/sizeof(g_extra[0]);
+    enum { scheduled=8 };
+    uint8_t plan[2+sizeof(g_primary)+sizeof(g_extra)]={0x09u,0x19u};
+    bool included[256]={false};
+    size_t plan_count=2;
+    included[0x09u]=included[0x19u]=true;
+    for(size_t k=0;k<4u;++k){
+        uint8_t id=g_primary[(s->primary_position%primary_count+k)%primary_count];
+        plan[plan_count++]=id;included[id]=true;
+    }
+    for(size_t k=0;k<2u;++k){
+        uint8_t id=g_extra[(s->extra_position%extra_count+k)%extra_count];
+        plan[plan_count++]=id;included[id]=true;
+    }
+    for(size_t k=0;k<primary_count;++k)if(!included[g_primary[k]]){
+        const uint8_t id=g_primary[k];plan[plan_count++]=id;included[id]=true;
+    }
+    for(size_t k=0;k<extra_count;++k)if(!included[g_extra[k]]){
+        const uint8_t id=g_extra[k];plan[plan_count++]=id;included[id]=true;
+    }
+
+    for (i=0;i<plan_count&&(i<scheduled||!responded);++i) {
         uint8_t raw[MEMS_CODEC_MAX_PAYLOAD];
         size_t n=0;
         bool ok;
         if(is_cancelled(s)){
             cycle_cancelled=true;set_result(s,MEMS_MANAGER_2J_CANCELLED,0,0);break;
         }
-        const size_t primary_count=sizeof(g_primary)/sizeof(g_primary[0]);
-        const size_t extra_count=sizeof(g_extra)/sizeof(g_extra[0]);
-        const uint8_t id=i==0u?0x09u:i==1u?0x19u:
-            i<6u?g_primary[s->primary_position%primary_count]:g_extra[s->extra_position%extra_count];
+        const uint8_t id=plan[i];
         const uint64_t before=s->timing.sequence;
         ok=read_id(s,id,raw,sizeof(raw),&n,400u);
         /* Advance only when the request actually went out. Cancellation
          * before a scheduled slot must not skip the unrequested sensor. */
         if(s->timing.sequence!=before&&(s->timing.flags&MEMS_EXCHANGE_TX_COMPLETE)){
             if(i>=2u&&i<6u)s->primary_position=(unsigned)((s->primary_position%primary_count+1u)%primary_count);
-            else if(i==6u)s->extra_position=(unsigned)((s->extra_position%extra_count+1u)%extra_count);
+            else if(i>=6u&&i<scheduled)s->extra_position=(unsigned)((s->extra_position%extra_count+1u)%extra_count);
         }
         if (!ok && s->last_result==MEMS_MANAGER_2J_CANCELLED)cycle_cancelled=true;
         if (ok) ++good;
@@ -672,6 +696,14 @@ bool mems_manager_mems2j_read_cycle(
             n=r->length;memcpy(raw,r->bytes,n);positive=true;
         }
         if(positive)++positive_count;
+        /* A terminal refusal also proves communication. Pending 78,
+         * silence and local failures do not suppress the fallback plan.
+         * Do not change the existing bool/success_count contracts. */
+        const bool refused=s->timing.sequence!=before&&r->sequence==s->timing.sequence&&
+            (s->timing.flags&MEMS_EXCHANGE_NEGATIVE)&&r->terminal&&
+            r->requested_service==0x21u&&r->length>=3u&&
+            r->bytes[0]==0x7Fu&&r->bytes[1]==0x21u&&r->bytes[2]!=0x78u;
+        responded=responded||positive||refused;
         if (on_result) {
             s->in_callback=true;
             on_result(user,id,positive,positive?raw:NULL,positive?n:0);

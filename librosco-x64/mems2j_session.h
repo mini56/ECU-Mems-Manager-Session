@@ -92,9 +92,13 @@ ROSCO_API bool mems_manager_mems2j_clear_faults(
 ROSCO_API bool mems_manager_mems2j_keepalive(
     mems_manager_mems2j_session *session);
 
-/* Session 205 schedule: 09 + 19 + 4 rotating from the 9 'primary' IDs
- * + 1 rotating from 11 'extra' IDs. Calls to this function are explicit;
- * rejected sensor IDs do not blacklist a whole ECU session. The caller
+/* Current Manager ordinary read schedule: 09 + 19 + 4 rotating from the
+ * 9 primary IDs + 2 rotating from 23 extra IDs (including the twelve
+ * added from the archived diagnostic tables). If no positive or terminal
+ * refusal has been received in the eight scheduled slots, try remaining
+ * documented IDs once each, until a response, cancellation or transport
+ * failure. This does not restrict direct reads of any ID. Calls are
+ * explicit; a refusal never blacklists the ECU or a future read. The caller
  * supplies per-response callback for raw bytes (or NULL to skip results).
  * 'success_count' counts valid positive replies, including raw-only
  * terminal replies received before cancellation/deadline processing.

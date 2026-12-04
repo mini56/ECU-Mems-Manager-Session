@@ -43,14 +43,15 @@ typedef struct {
     bool pending_first,long_reply;
     bool advance_reply_clock;
     bool pending_used;
-    bool negative_faults;
+    bool negative_faults,negative_all_reads,quiet_except_id;
+    uint8_t only_read_id;
     bool extended_negative;
     bool negative_rpm;
     bool negative_clear;
     bool wrong_key;
     bool reject_everything;
     unsigned int cancel_after;
-    uint8_t readings[48];
+    uint8_t readings[512];
     size_t reading_count;
     uint8_t key_hi,key_lo;
 } mock_2j;
@@ -218,7 +219,8 @@ static BOOL WINAPI FakeWriteFile(HANDLE h,LPCVOID bytes,DWORD n,
             g.pending_used=true;
             if(!push_reply(pending,sizeof(pending)))return FALSE;
         }
-        if((g.negative_faults && cmd[1]==0x19) ||
+        if(g.quiet_except_id&&cmd[1]!=g.only_read_id)return TRUE;
+        if(g.negative_all_reads||(g.negative_faults && cmd[1]==0x19) ||
            (g.negative_rpm && cmd[1]==0x09))
         {
             const uint8_t extended[]={0x7F,0x21,0x31,0x01};
@@ -400,9 +402,9 @@ int main(void)
     CHECK(mems_manager_mems2j_last_transaction(s,&result,&neg,&timing));
     CHECK(result==MEMS_MANAGER_2J_OK && neg==0 && timing<=350);
     CHECK(mems_manager_mems2j_read_cycle(s,collect_cycle,s,&success));
-    CHECK(success==7 && g.callback_results==7 && g.callback_positive==7);
-    CHECK(g.reading_count>=7 && g.readings[g.reading_count-7]==0x09);
-    CHECK(g.readings[g.reading_count-6]==0x19);
+    CHECK(success==8 && g.callback_results==8 && g.callback_positive==8);
+    CHECK(g.reading_count>=8 && g.readings[g.reading_count-8]==0x09);
+    CHECK(g.readings[g.reading_count-7]==0x19);
     CHECK(g.callback_raw_only==1); /* first 'extra' = 0x00 */
     /* Maximum one-byte payload, fragmented at the actual transport boundary. */
     g.long_reply=true;
@@ -619,10 +621,10 @@ int main(void)
         const unsigned prior_writes=g.total_writes;
         success=999;
         CHECK(!mems_manager_mems2j_read_cycle(s,collect_cycle,s,&success));
-        CHECK(g.callback_results==(stop?7u:1u));
+        CHECK(g.callback_results==(stop?8u:1u));
         CHECK(success==g.callback_positive);
-        CHECK(g.callback_positive==(stop?7u-negative:1u-negative));
-        CHECK(g.total_writes-prior_writes==(stop?7u:1u));
+        CHECK(g.callback_positive==(stop?8u-negative:1u-negative));
+        CHECK(g.total_writes-prior_writes==(stop?8u:1u));
         CHECK(mems_manager_mems2j_last_transaction(s,&result,&neg,&timing)&&result==(stop?MEMS_MANAGER_2J_TIMEOUT:MEMS_MANAGER_2J_CANCELLED));
         CHECK(neg==(!stop&&negative?0x31u:0u)&&timing>0);
         mems_manager_mems2j_close(s);s=NULL;
@@ -637,11 +639,55 @@ int main(void)
     CHECK(s->primary_position==0u&&s->extra_position==0u);
     g.cancel_on_complete_read=false;g.cancelled_by_read=false;
     const size_t before_cycle=g.reading_count;
-    CHECK(mems_manager_mems2j_read_cycle(s,NULL,NULL,&success)&&success==7u);
-    CHECK(g.reading_count==before_cycle+7u);
+    CHECK(mems_manager_mems2j_read_cycle(s,NULL,NULL,&success)&&success==8u);
+    CHECK(g.reading_count==before_cycle+8u);
     for(size_t k=0;k<4u;++k)CHECK(g.readings[before_cycle+2u+k]==g_primary[k]);
-    CHECK(g.readings[before_cycle+6u]==g_extra[0]&&s->primary_position==4u&&s->extra_position==1u);
+    CHECK(g.readings[before_cycle+6u]==g_extra[0]&&g.readings[before_cycle+7u]==g_extra[1]&&
+          s->primary_position==4u&&s->extra_position==2u);
     mems_manager_mems2j_close(s);s=NULL;
+
+    /* Independent current Manager ID list; all slots must be reached
+     * automatically, not merely accepted by the direct read API. */
+    reset_fake();
+    CHECK(mems_manager_mems2j_connect("COM99",&s,NULL,NULL,NULL,&result));
+    const uint8_t expected_ids[]={0x09,0x19,0x01,0x03,0x07,0x08,0x0A,0x0F,0x10,0x12,0x13,
+        0x00,0x02,0x05,0x06,0x0B,0x0C,0x0D,0x11,0x21,0x25,0x3A,
+        0x04,0x0E,0x14,0x15,0x16,0x17,0x18,0x20,0x24,0x32,0x33,0x35};
+    bool seen[256]={false};
+    g.reading_count=0;
+    for(unsigned cycle=0;cycle<12u;++cycle){
+        CHECK(mems_manager_mems2j_read_cycle(s,NULL,NULL,&success)&&success==8u);
+        CHECK(g.reading_count==(cycle+1u)*8u);
+    }
+    for(size_t k=0;k<g.reading_count;++k)seen[g.readings[k]]=true;
+    for(size_t k=0;k<sizeof(expected_ids);++k)CHECK(seen[expected_ids[k]]);
+    for(unsigned id=0;id<256u;++id){
+        bool expected=false;
+        for(size_t k=0;k<sizeof(expected_ids);++k)if(expected_ids[k]==id)expected=true;
+        CHECK(seen[id]==expected);
+    }
+    mems_manager_mems2j_close(s);s=NULL;
+
+    /* No reply in the normal schedule: reach the last documented extra
+     * ID without repeating any request. A refusal proves communication
+     * but must not be counted as a positive read or successful cycle. */
+    for(unsigned mode=0;mode<3u;++mode){
+        reset_fake();
+        CHECK(mems_manager_mems2j_connect("COM99",&s,NULL,NULL,NULL,&result));
+        g.reading_count=0;g.quiet_except_id=mode!=2u;
+        g.only_read_id=mode==0u?0x35u:0xFEu;g.negative_all_reads=mode==2u;
+        CHECK(mems_manager_mems2j_read_cycle(s,collect_cycle,NULL,&success)==(mode==0u));
+        CHECK(success==(mode==0u?1u:0u));
+        CHECK(g.reading_count==(mode==2u?8u:sizeof(expected_ids)));
+        CHECK(g.callback_results==g.reading_count);
+        memset(seen,0,sizeof(seen));
+        for(size_t k=0;k<g.reading_count;++k){
+            CHECK(!seen[g.readings[k]]);seen[g.readings[k]]=true;
+        }
+        if(mode!=2u)for(size_t k=0;k<sizeof(expected_ids);++k)CHECK(seen[expected_ids[k]]);
+        CHECK(mems_manager_mems2j_is_open(s));
+        mems_manager_mems2j_close(s);s=NULL;
+    }
 
     /* Failed initial purge must preserve concurrent cancellation. */
     reset_fake();g.fail_purge=true;g.cancel_on_purge=true;
