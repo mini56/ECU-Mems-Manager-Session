@@ -63,7 +63,8 @@ typedef enum mems_codec_field {
     MEMS_FIELD_INJECTION_DEADTIME_MS=63,
     MEMS_FIELD_LAMBDA_FEEDBACK_BIT1=64,
     MEMS_FIELD_VVC_REQUESTED_PERIOD_DEG=65, MEMS_FIELD_VVC_MEASURED_PERIOD_DEG=66,
-    MEMS_FIELD_VVC_START_ANGLE_DEG=67, MEMS_FIELD_VVC_END_ANGLE_DEG=68
+    MEMS_FIELD_VVC_START_ANGLE_DEG=67, MEMS_FIELD_VVC_END_ANGLE_DEG=68,
+    MEMS_FIELD_VEHICLE_SPEED_KMH=69
 } mems_codec_field;
 typedef struct mems_codec_metric {
     uint16_t field;
@@ -141,6 +142,21 @@ typedef struct mems_2j_full_measurements {
 } mems_2j_full_measurements;
 MEMS_CODEC_API bool mems2j_decode_measurement_full(uint8_t id,const uint8_t* payload,
     size_t length,mems_2j_full_measurements* output);
+/* Independently established lambda descriptor layout, not a firmware
+ * allowlist. The caller qualifies the meaning of the source words using
+ * actual descriptor evidence. Unknown or unsupported values are neutral:
+ * they never prevent reception, common decoding or raw preservation.
+ * TWO_BANK adds bank 2 correction, feedback voltage and closed-loop bit;
+ * BANK1_AVERAGE adds the bank 1 average correction. These supplement the
+ * neutral fields and are not inferred from length or the raw bit alone.
+ * Same output ABI and validation as the existing full decoder. No I/O. */
+enum mems_2j_lambda_layout {
+    MEMS_2J_LAMBDA_LAYOUT_UNKNOWN=0,
+    MEMS_2J_LAMBDA_LAYOUT_TWO_BANK=1,
+    MEMS_2J_LAMBDA_LAYOUT_BANK1_AVERAGE=2
+};
+MEMS_CODEC_API bool mems2j_decode_measurement_full_layout(uint8_t id,const uint8_t* payload,
+    size_t length,uint32_t lambda_layout,mems_2j_full_measurements* output);
 
 /* MEMS3: 9600 8E1, B8 13 F7 LEN PAYLOAD XOR.
  * Reply header may differ; framing validates length and XOR.

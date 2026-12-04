@@ -98,11 +98,16 @@ int main(void)
                  "engine_started","engine_stopped","fuel_overrun_cutoff","fuel_high_speed_cutoff"}};
             for(unsigned k=0;k<4u;++k){
                 t[1]=ids[k];CHECK(mems2j_decode_measurement_full(t[1],t,2,&full)&&full.count==0);
-                for(unsigned v=0;v<256u;++v){
-                    t[2]=(uint8_t)v;t[3]=0xA5;
+                for(unsigned octet=0;octet<256u;++octet){
+                    t[2]=(uint8_t)octet;t[3]=0xA5;
                     for(size_t len=3;len<=4;++len){
                         CHECK(mems2j_decode_measurement_full(t[1],t,len,&full)&&full.count==counts[k]);
                         CHECK(full.length==len&&!memcmp(full.raw,t,len));
+                        if(k==0u){
+                            CHECK(mems2j_decode_measurement(0x0D,t,len,&v)&&v.count==2u);
+                            CHECK(v.metrics[0].field==MEMS_FIELD_SPEED_RAW&&v.metrics[0].value==octet);
+                            CHECK(v.metrics[1].field==MEMS_FIELD_VEHICLE_SPEED_KMH&&v.metrics[1].value==octet);
+                        }
                         if(k==2u){
                             CHECK(mems2j_decode_measurement(0x13,t,len,&v)&&v.count==2u);
                             CHECK(v.metrics[0].field==MEMS_FIELD_CLOSED_LOOP&&v.metrics[0].value==(double)((t[2]&1u)!=0u));
@@ -111,8 +116,8 @@ int main(void)
                         for(unsigned j=0;j<counts[k];++j){
                             const mems_2j_full_metric* m=&full.metrics[j];
                             const unsigned mask=masks[k][j];
-                            const double want=mask?(double)((v&mask)!=0u):(double)v;
-                            CHECK(!strcmp(m->key,names[k][j])&&m->offset==2&&m->width==1&&m->mask==mask&&m->raw==v);
+                            const double want=mask?(double)((octet&mask)!=0u):(double)octet;
+                            CHECK(!strcmp(m->key,names[k][j])&&m->offset==2&&m->width==1&&m->mask==mask&&m->raw==octet);
                             CHECK(m->value==((k==1u&&j==0u)?1.0-want:want));
                             CHECK(!strcmp(m->unit,(k==0u&&j==1u)?"km/h":mask?"bool":"raw"));
                         }
@@ -170,6 +175,62 @@ int main(void)
         t[1]=0x3A;
         CHECK(mems2j_decode_measurement_full(0x3A,t,10,&full)&&full.count==4);
         CHECK(mems2j_decode_measurement_full(0x3A,t,11,&full)&&full.count==3);
+    }
+    /* All lambda descriptors retain the entire common projection.
+     * Unknown descriptor values are neutral, not a rejection gate. */
+    {
+        static const uint32_t layouts[]={0,1,2,3,UINT32_MAX};
+        mems_2j_full_measurements common,qualified;
+        uint8_t packet[255]={0x61,0x0A,0,0,0,0,0,0,0xFF,0x38,0xFC,0x18,0,0,0,0};
+        for(size_t len=2;len<=sizeof(packet);++len){
+            CHECK(mems2j_decode_measurement_full(0x0A,packet,len,&common));
+            for(unsigned k=0;k<sizeof(layouts)/sizeof(layouts[0]);++k){
+                CHECK(mems2j_decode_measurement_full_layout(0x0A,packet,len,layouts[k],&qualified));
+                CHECK(qualified.id==common.id&&qualified.length==len&&!memcmp(qualified.raw,packet,len));
+                for(unsigned j=0;j<common.count;++j)
+                    CHECK(!memcmp(&qualified.metrics[j],&common.metrics[j],sizeof(common.metrics[j])));
+                unsigned extra=0;
+                if((k==1u||k==2u)&&len>=10u){
+                    const mems_2j_full_metric* m=&qualified.metrics[common.count+extra++];
+                    CHECK(!strcmp(m->key,k==1u?"lambda_bank2_feedback_percent":"lambda_bank1_average_percent"));
+                    CHECK(!strcmp(m->unit,"%")&&m->offset==8u&&m->width==2u&&m->raw==0xFF38u&&m->value==-2.0);
+                }
+                if(k==1u&&len>=12u){
+                    const mems_2j_full_metric* m=&qualified.metrics[common.count+extra++];
+                    CHECK(!strcmp(m->key,"lambda_bank2_voltage_v")&&!strcmp(m->unit,"V"));
+                    CHECK(m->offset==10u&&m->width==2u&&m->raw==0xFC18u&&m->value==-1.0);
+                }
+                CHECK(qualified.count==common.count+extra);
+            }
+        }
+        packet[1]=0x13;
+        for(unsigned byte=0;byte<256u;++byte){
+            packet[2]=(uint8_t)byte;
+            for(size_t len=2;len<=4u;++len){
+                CHECK(mems2j_decode_measurement_full(0x13,packet,len,&common));
+                for(unsigned k=0;k<sizeof(layouts)/sizeof(layouts[0]);++k){
+                    CHECK(mems2j_decode_measurement_full_layout(0x13,packet,len,layouts[k],&qualified));
+                    CHECK(qualified.count==common.count+(k==1u&&len>=3u));
+                    CHECK(!memcmp(qualified.raw,packet,len));
+                    for(unsigned j=0;j<common.count;++j)
+                        CHECK(!memcmp(&qualified.metrics[j],&common.metrics[j],sizeof(common.metrics[j])));
+                    if(k==1u&&len>=3u){
+                        const mems_2j_full_metric* m=&qualified.metrics[2];
+                        CHECK(!strcmp(m->key,"lambda_bank2_closed_loop")&&!strcmp(m->unit,"bool"));
+                        CHECK(m->offset==2u&&m->width==1u&&m->mask==2u&&m->raw==byte&&m->value==(double)((byte&2u)!=0u));
+                    }
+                }
+            }
+        }
+        /* Exhaustive signed values of the formerly unavailable word. */
+        packet[1]=0x0A;
+        for(unsigned raw=0;raw<65536u;++raw){
+            packet[10]=(uint8_t)(raw>>8);packet[11]=(uint8_t)raw;
+            CHECK(mems2j_decode_measurement_full_layout(0x0A,packet,12,1,&qualified));
+            const mems_2j_full_metric* m=&qualified.metrics[qualified.count-1u];
+            CHECK(!strcmp(m->key,"lambda_bank2_voltage_v")&&m->raw==raw&&
+                m->value==(raw<32768u?(int)raw:(int)raw-65536)*0.001);
+        }
     }
     /* MEMS3 evidence is lossless even when the compact projection fails.
      * Check every ID and length, unsigned values and independent raw words. */

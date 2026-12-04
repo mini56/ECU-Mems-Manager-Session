@@ -38,6 +38,25 @@ int main(void)
                     for(unsigned k=0;k<j;++k)CHECK(strcmp(full.metrics[k].key,v->key)!=0);
                 }
             }
+            for(uint32_t layout=0;layout<=3u;++layout){
+                mems_2j_full_measurements qualified;
+                memcpy(&qualified,&old,sizeof(qualified));
+                CHECK(mems2j_decode_measurement_full_layout((uint8_t)id,p,len,layout,&qualified)==valid);
+                if(!valid)CHECK(!memcmp(&qualified,&old,sizeof(old)));
+                else{
+                    CHECK(qualified.id==id&&qualified.length==len&&qualified.count>=full.count&&
+                          qualified.count<=MEMS_2J_FULL_METRICS&&!memcmp(qualified.raw,p,len));
+                    for(unsigned j=0;j<qualified.count;++j){
+                        const mems_2j_full_metric* metric=&qualified.metrics[j];
+                        CHECK(metric->offset>=2u&&metric->width&&metric->offset+metric->width<=len);
+                        uint32_t raw=0;for(unsigned k=0;k<metric->width;++k)raw=(raw<<8)|p[metric->offset+k];
+                        CHECK(raw==metric->raw);
+                        if(j<full.count)CHECK(!memcmp(metric,&full.metrics[j],sizeof(*metric)));
+                        for(unsigned k=0;k<j;++k)CHECK(strcmp(qualified.metrics[k].key,metric->key)!=0);
+                    }
+                    if(layout==0u||layout==3u|| (id!=0x0Au&&id!=0x13u))CHECK(qualified.count==full.count);
+                }
+            }
             CHECK((mems2j_response_status(p,len,0x21,0x61,(uint8_t)id)==MEMS_RESPONSE_POSITIVE)==valid);
             CHECK((mems3_response_status(p,len,0x21,0x61,(uint8_t)id)==MEMS_RESPONSE_POSITIVE)==valid);
         }

@@ -199,7 +199,8 @@ static bool mems2j_decode_measurement_impl(uint8_t id, const uint8_t* p, size_t 
         if(n==22u&&!add_metric(output,MEMS_FIELD_INJECTION_DEADTIME_MS,read_signed_be16(p+20)*0.001))return false;
         return true;
     case 0x0D:
-        return n >= 3 && add_metric(output, MEMS_FIELD_SPEED_RAW, p[2]);
+        return n >= 3 && add_metric(output, MEMS_FIELD_SPEED_RAW, p[2]) &&
+            add_metric(output,MEMS_FIELD_VEHICLE_SPEED_KMH,p[2]);
     case 0x0F:
         return n >= 3 &&
             add_metric(output, MEMS_FIELD_THROTTLE_CLOSED, (p[2]&1u) ? 0:1) &&
@@ -294,7 +295,8 @@ static bool full_byte(mems_2j_full_measurements* r,const uint8_t* p,size_t n,
     return full_add(r,key,mask?"bool":"raw",off,1,mask,raw,
         mask?(((raw&mask)!=0u)!=invert?1.0:0.0):raw);
 }
- bool mems2j_decode_measurement_full(uint8_t id,const uint8_t* p,size_t n,mems_2j_full_measurements* out)
+ static bool mems2j_decode_measurement_full_impl(uint8_t id,const uint8_t* p,size_t n,
+    uint32_t lambda_layout,mems_2j_full_measurements* out)
 {
     mems_2j_full_measurements r={0};
     if(!p||!out||n<2u||n>MEMS_CODEC_MAX_PAYLOAD||p[0]!=0x61u||p[1]!=id)return false;
@@ -329,7 +331,16 @@ static bool full_byte(mems_2j_full_measurements* r,const uint8_t* p,size_t n,
         RAWWORD("lambda_o2_raw",4);WORD("lambda_mv",4,1,0,"mV");
         WORD("lambda_acquired_v",6,0.001,0,"V");
         WORD("lambda_other_correction_percent",8,0.01,0,"%");
-        WORD("lambda2_acquired_v",12,0.001,0,"V");WORD("rpm",14,1,0,"rpm");break;
+        WORD("lambda2_acquired_v",12,0.001,0,"V");WORD("rpm",14,1,0,"rpm");
+        /* Supplement common evidence only when the descriptor meaning
+         * has been independently established, not by firmware identity. */
+        if(lambda_layout==MEMS_2J_LAMBDA_LAYOUT_TWO_BANK){
+            WORD("lambda_bank2_feedback_percent",8,0.01,0,"%");
+            WORD("lambda_bank2_voltage_v",10,0.001,0,"V");
+        }else if(lambda_layout==MEMS_2J_LAMBDA_LAYOUT_BANK1_AVERAGE){
+            WORD("lambda_bank1_average_percent",8,0.01,0,"%");
+        }
+        break;
     case 0x0B:{
         const unsigned coils=n==21u?3u:2u;
         for(unsigned i=0;i<coils;++i){
@@ -371,7 +382,11 @@ static bool full_byte(mems_2j_full_measurements* r,const uint8_t* p,size_t n,
     case 0x13:
         BYTE("closed_loop",2,1,false);
         /* Independent feedback bit, without asserting a second bank. */
-        BYTE("lambda_feedback_bit1",2,2,false);break;
+        BYTE("lambda_feedback_bit1",2,2,false);
+        if(lambda_layout==MEMS_2J_LAMBDA_LAYOUT_TWO_BANK){
+            BYTE("lambda_bank2_closed_loop",2,2,false);
+        }
+        break;
     case 0x14:
         BYTE("engine_status_raw",2,0,false);
         BYTE("idle_control_closed_loop",2,0x01u,false);
@@ -416,6 +431,15 @@ static bool full_byte(mems_2j_full_measurements* r,const uint8_t* p,size_t n,
 #undef RAWWORD
 #undef WORD
     *out=r;return true;
+}
+bool mems2j_decode_measurement_full(uint8_t id,const uint8_t* p,size_t n,mems_2j_full_measurements* out)
+{
+    return mems2j_decode_measurement_full_impl(id,p,n,MEMS_2J_LAMBDA_LAYOUT_UNKNOWN,out);
+}
+bool mems2j_decode_measurement_full_layout(uint8_t id,const uint8_t* p,size_t n,
+    uint32_t lambda_layout,mems_2j_full_measurements* out)
+{
+    return mems2j_decode_measurement_full_impl(id,p,n,lambda_layout,out);
 }
 bool mems2j_fault_bit(const uint8_t* payload,size_t length,
     size_t index,uint8_t mask,bool* active)
