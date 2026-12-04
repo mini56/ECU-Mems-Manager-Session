@@ -434,8 +434,9 @@ inline QVariantMap faultRegisterEvidence(const QByteArray &reply){
     struct Register {const char *key;int offset,length;};
     const Register fields[]={
         {"analog_low_log",2,4},{"analog_high_log",6,4},
-        {"analog_current",10,4},{"drive_log",18,4},
-        {"sensor_log",24,2},{"deduced_current",26,1},{"deduced_log",27,1}
+        {"analog_current",10,4},{"drive_detected",14,4},{"drive_log",18,4},
+        {"sensor_detected",22,2},{"sensor_log",24,2},
+        {"deduced_current",26,1},{"deduced_log",27,1}
     };
     for(const auto &field:fields){
         if(reply.size()<=field.offset)continue;

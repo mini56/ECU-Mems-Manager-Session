@@ -347,7 +347,33 @@ int main(int argc, char **argv)
         partialRegisters.value("analog_low_log").toMap().value("raw").toString()==QStringLiteral("000042")&&
         !partialRegisters.value("analog_low_log").toMap().contains("mask"),
         "partial register retains bytes without invented missing bits");
+    // Lot 60: the two remaining descriptor blocks must be retained too.
+    ok&=require(registers.size()==9&&
+        registers.value("drive_detected").toMap().value("mask").toUInt()==0u&&
+        registers.value("sensor_detected").toMap().value("mask").toUInt()==0u,
+        "all nine DTC registers are structured even when zero");
     QByteArray deduced=capturedFaults;
+    deduced[14]=char(0x12);deduced[15]=char(0x04);deduced[16]=char(0x56);deduced[17]=char(0x78);
+    deduced[18]=char(0x01);deduced[19]=char(0x02);deduced[20]=char(0x03);deduced[21]=char(0x04);
+    deduced[22]=char(0x9a);deduced[23]=char(0x08);
+    deduced[24]=char(0x02);deduced[25]=char(0x01);
+    const auto allBlocks=faultRegisterEvidence(deduced);
+    ok&=require(allBlocks.value("drive_detected").toMap().value("mask").toUInt()==0x12045678u&&
+        allBlocks.value("drive_log").toMap().value("mask").toUInt()==0x01020304u&&
+        allBlocks.value("sensor_detected").toMap().value("mask").toUInt()==0x9a08u&&
+        allBlocks.value("sensor_log").toMap().value("mask").toUInt()==0x0201u,
+        "detected and logged drive and sensor blocks are independent big-endian evidence");
+    const auto partialDrive=faultRegisterEvidence(deduced.left(16));
+    const auto partialSensor=faultRegisterEvidence(deduced.left(23));
+    ok&=require(partialDrive.value("drive_detected").toMap().value("raw").toString()==QStringLiteral("1204")&&
+        !partialDrive.value("drive_detected").toMap().value("complete").toBool()&&
+        !partialDrive.value("drive_detected").toMap().contains("mask")&&!partialDrive.contains("drive_log")&&
+        partialSensor.value("sensor_detected").toMap().value("raw").toString()==QStringLiteral("9A")&&
+        !partialSensor.value("sensor_detected").toMap().value("complete").toBool()&&
+        !partialSensor.value("sensor_detected").toMap().contains("mask")&&!partialSensor.contains("sensor_log")&&
+        !faultRegisterEvidence(deduced.left(14)).contains("drive_detected")&&
+        !faultRegisterEvidence(deduced.left(22)).contains("sensor_detected"),
+        "missing and partial descriptor blocks never fabricate zeros or masks");
     deduced[26]=char(1);deduced[27]=char(2);
     const auto deducedRegisters=faultRegisterEvidence(deduced);
     ok&=require(deducedRegisters.value("deduced_current").toMap().value("mask").toUInt()==1&&
