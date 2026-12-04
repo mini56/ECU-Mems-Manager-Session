@@ -144,3 +144,5 @@ Périmètre du dossier : recherches MEMS 2J récentes, pas l'intégralité histo
 - [Lot 124](LOT_124_PREUVE_RECEPTION_C9.md) — format court C9 démontré par les neuf récepteurs ASM et répartiteurs 31 ; trame existante conservée, tests de longueur/checksum renforcés. Aucun run.
 
 - [Lot 125](LOT_125_CORRECTION_VALIDATION_C9.md) — correction de l'annonce prématurée C9 : lecture du niveau de session sans condition d'autorisation, relecture effective 19/3A avant confirmation, données indépendantes conservées, tests sources renforcés. Aucun run.
+
+- [Lot 126](LOT_126_LIBERATION_IAC_PREUVES_TRANSITIVES.md) — preuve supplémentaire : d6 réutilisé dans l'acquisition analogique entre transactions; le format court B2 efface uniquement le masque, sans appeler le gestionnaire IAC. Libération universelle et délai effectif non démontrés, aucune commande active ajoutée.
