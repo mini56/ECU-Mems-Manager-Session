@@ -144,7 +144,7 @@ void updateRawData2JBytes(QWidget *page,const QVariantMap &values)
             const QString interpreted=entry.refused?I18n::text(29000):entry.hex;
             const QString address=entry.address.section(QLatin1Char(' '),0,0);
             const QString offset=entry.address.section(QLatin1Char(' '),1);
-            const QString text[]={address,entry.description.isEmpty()?I18n::text(29063).arg(offset.isEmpty()?entry.address:offset):entry.description,
+            const QString text[]={address,entry.description.isEmpty()?I18n::text(29063).arg(offset.isEmpty()?entry.address:offset):I18n::mems2JAdditionalLabel(entry.translationKey,entry.description),
                 entry.received,entry.current?interpreted:interpreted+QStringLiteral(" — ")+I18n::text(2974001)};
             QString tip=I18n::text(29062).arg(entry.address)+QStringLiteral("\n")+entry.received;
             if(entry.at>0)tip+=QStringLiteral("\n")+QDateTime::fromMSecsSinceEpoch(entry.at).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss.zzz"));

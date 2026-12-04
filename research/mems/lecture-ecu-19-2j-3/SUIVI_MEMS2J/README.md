@@ -128,3 +128,5 @@ Périmètre du dossier : recherches MEMS 2J récentes, pas l'intégralité histo
 - [Lot 117 : optimisation des projections](LOT_117_OPTIMISATION_PROJECTION_PAR_TRAME.md) : regroupement des métadonnées 61/63 et des accès dans les tableaux, sans changement de cadence ni d'affichage.
 
 - [Lot 118 : traductions complémentaires](LOT_118_TRADUCTIONS_2J.md) : catalogue complet de propositions pour les six langues, non chargé par le logiciel.
+
+- [Lot 119 : raccordement des traductions](LOT_119_RACCORDEMENT_TRADUCTIONS_2J.md) : six catalogues, pages de données, erreurs et rapport, contrôles sources.

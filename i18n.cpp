@@ -1,4 +1,5 @@
 #include "i18n.h"
+#include "mems_structured_display.h"
 
 #include <QAbstractButton>
 #include <QAction>
@@ -37,6 +38,7 @@ bool I18n::load(const QString &languageCode)
     self->m_language = languageCode.toLower();
     self->m_dictionary.clear();
     self->m_keyDictionary.clear();
+    self->m_mems2JAdditionalLabels.clear();
 
     const QString base = QCoreApplication::applicationDirPath() + "/translations/";
 
@@ -79,6 +81,25 @@ bool I18n::load(const QString &languageCode)
     loadCatalogues(base);
     loadCatalogues(QStringLiteral(":/session-translations/"));
 
+    // Separate technical-key namespace: no collision with numeric UI keys,
+    // no legacy catalogue override, no change to the protocol or journal.
+    QFile labels(QStringLiteral(":/session-translations/")+self->m_language+
+                 QStringLiteral("/mems2j_additional_labels.json"));
+    if(labels.open(QIODevice::ReadOnly)){
+        const auto doc=QJsonDocument::fromJson(labels.readAll());
+        if(doc.isObject()){
+            const auto obj=doc.object();
+            const auto fields=MemsStructuredDisplay::additional2JFields();
+            for(int i=0;i<fields.count;++i){
+                const auto &f=fields.rows[i];
+                const QString key=QString::fromLatin1(f.key);
+                const auto value=obj.value(key);
+                if(value.isString()&&!value.toString().trimmed().isEmpty())
+                    self->m_mems2JAdditionalLabels.insert(key,value.toString());
+            }
+        }
+    }
+
     const QString tsFile = base + "ECUMemsManager_" + self->m_language + ".ts";
     const bool legacyLoaded = self->loadDictionary(tsFile);
 
@@ -107,6 +128,25 @@ bool I18n::verifyEmbeddedCatalogues()
             }
         }
         if(expected.isEmpty())return false;
+        // Check the actual embedded 2J catalogue and its presentation lookup.
+        QFile labels(folder.filePath(QStringLiteral("mems2j_additional_labels.json")));
+        if(!labels.open(QIODevice::ReadOnly))return false;
+        const auto labelDoc=QJsonDocument::fromJson(labels.readAll());
+        if(!labelDoc.isObject())return false;
+        const auto labelObject=labelDoc.object();
+        const auto fields=MemsStructuredDisplay::additional2JFields();
+        if(labelObject.size()!=fields.count||instance()->m_mems2JAdditionalLabels.size()!=fields.count)return false;
+        for(int i=0;i<fields.count;++i){
+            const auto &f=fields.rows[i];
+            const QString key=QString::fromLatin1(f.key);
+            const QString fallback=QString::fromUtf8(f.rawLabel);
+            const auto translated=labelObject.value(key);
+            if(!translated.isString()||translated.toString().trimmed().isEmpty()||
+               mems2JAdditionalLabel(key,fallback)!=translated.toString()||
+               (lang==QStringLiteral("fr")&&translated.toString()!=fallback))return false;
+        }
+        if(mems2JAdditionalLabel(QStringLiteral("_unknown_2j_label"),QStringLiteral("fallback"))!=QStringLiteral("fallback"))
+            return false;
         for(auto it=expected.cbegin();it!=expected.cend();++it)
             if(!it.value().isEmpty()&&text(it.key())!=it.value())return false;
         // Exact dialog and Qt button keys reported by the installed 329.
@@ -184,6 +224,13 @@ QString I18n::lookupKey(int key) const
 QString I18n::text(const char *source) { return instance()->lookup(QString::fromUtf8(source)); }
 QString I18n::text(const QString &source) { return instance()->lookup(source); }
 QString I18n::text(int key) { return instance()->lookupKey(key); }
+QString I18n::mems2JAdditionalLabel(const QString &key,const QString &fallback)
+{
+    if(key.isEmpty())return fallback;
+    const auto *self=instance();
+    const auto it=self->m_mems2JAdditionalLabels.constFind(key);
+    return it==self->m_mems2JAdditionalLabels.constEnd()?fallback:it.value();
+}
 QString I18n::language() { return instance()->m_language; }
 
 // Native status text used by the Overview and Errors cards.

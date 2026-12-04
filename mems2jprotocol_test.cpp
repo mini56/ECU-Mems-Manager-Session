@@ -480,7 +480,7 @@ int main(int argc, char **argv)
             const auto expectedAddress=QStringLiteral("63/%1").arg(f.address,4,16,QLatin1Char('0')).toUpper();
             for(int k=0;k<catalog.count;++k)if(f.key==QString::fromLatin1(catalog.rows[k].key))
                 for(const auto &row:rows)if(row.description==QString::fromUtf8(catalog.rows[k].rawLabel)&&
-                    row.address==expectedAddress&&row.current&&
+                    row.translationKey==f.key&&row.address==expectedAddress&&row.current&&
                     row.at==MemsStructuredSample::receivedAt(evidence,f.key))++shown;
             ok&=require(shown==1&&snapshot.contains(f.key)&&
                 qAbs(snapshot.value(f.key).toDouble()-evidence.value(f.key).toDouble())<1e-9&&
@@ -1382,7 +1382,7 @@ int main(int argc, char **argv)
                 if(row.description!=QStringLiteral("Ouverture VIS 2 demandée"))continue;
                 ++shown;
                 ok&=require(row.current==MemsStructuredSample::fieldAvailableForDisplay(display,key,now)&&
-                    row.at==at&&row.address==QStringLiteral("61/15"),
+                    row.translationKey==key&&row.at==at&&row.address==QStringLiteral("61/15"),
                     "cached passive status matches original display rule");
             }
             ok&=require(shown==(scenario==4?0:1),"same row inclusion with missing timestamp");

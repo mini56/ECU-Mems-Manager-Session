@@ -1375,34 +1375,34 @@ void updateErrorStructuredFaults(QMainWindow *window,const QString &family,const
             const auto supplemental=MemsStructuredSample::complementaryLambda2JFaults(*values,QDateTime::currentMSecsSinceEpoch());
             if(supplemental.isEmpty())lines<<I18n::text(29048);
             for(const auto &fault:supplemental)
-                lines<<fault.label+QStringLiteral(" : ")+(fault.current?
+                lines<<I18n::mems2JAdditionalLabel(fault.key,fault.label)+QStringLiteral(" : ")+(fault.current?
                     I18n::text(fault.asserted?29038:29039):QStringLiteral("--"));
             const auto backup=MemsStructuredSample::complementaryBackup2JStates(*values,QDateTime::currentMSecsSinceEpoch());
             if(!backup.isEmpty()){
                 lines<<QStringLiteral("Secours capteurs — 23/63");
                 for(const auto &state:backup)
-                    lines<<state.label+QStringLiteral(" : ")+(state.current?
+                    lines<<I18n::mems2JAdditionalLabel(state.key,state.label)+QStringLiteral(" : ")+(state.current?
                         I18n::text(state.asserted?29038:29039):QStringLiteral("--"));
             }
             const auto communication=MemsStructuredSample::complementaryCommunication2JStates(*values,QDateTime::currentMSecsSinceEpoch());
             if(!communication.isEmpty()){
                 lines<<QStringLiteral("Communication interne ECU — 23/63");
                 for(const auto &state:communication)
-                    lines<<state.label+QStringLiteral(" : ")+(state.current?
+                    lines<<I18n::mems2JAdditionalLabel(state.key,state.label)+QStringLiteral(" : ")+(state.current?
                         I18n::text(state.asserted?29038:29039):QStringLiteral("--"));
             }
             const auto storage=MemsStructuredSample::complementaryStorage2JStates(*values,QDateTime::currentMSecsSinceEpoch());
             if(!storage.isEmpty()){
                 lines<<QStringLiteral("Avertissements de sauvegarde — 23/63");
                 for(const auto &state:storage)
-                    lines<<state.label+QStringLiteral(" : ")+(state.current?
+                    lines<<I18n::mems2JAdditionalLabel(state.key,state.label)+QStringLiteral(" : ")+(state.current?
                         I18n::text(state.asserted?29038:29039):QStringLiteral("--"));
             }
             const auto engine=MemsStructuredSample::complementaryEngine2JStates(*values,QDateTime::currentMSecsSinceEpoch());
             if(!engine.isEmpty()){
                 lines<<QStringLiteral("Démarrage et synchronisation — 23/63");
                 for(const auto &state:engine)
-                    lines<<state.label+QStringLiteral(" : ")+(state.current?
+                    lines<<I18n::mems2JAdditionalLabel(state.key,state.label)+QStringLiteral(" : ")+(state.current?
                         I18n::text(state.asserted?29038:29039):QStringLiteral("--"));
             }
         }

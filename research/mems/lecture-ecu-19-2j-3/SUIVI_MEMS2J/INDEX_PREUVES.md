@@ -154,3 +154,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - [Lot 117](LOT_117_OPTIMISATION_PROJECTION_PAR_TRAME.md) — projection par trame, réduction des copies de métadonnées, tests sources.
 
 - [Lot 118](LOT_118_TRADUCTIONS_2J.md) — catalogue documentaire 147 clés × 6 langues, 735 traductions proposées, raccordements identifiés.
+
+- [Lot 119](LOT_119_RACCORDEMENT_TRADUCTIONS_2J.md) — raccordement autorisé des 147 libellés, six modules embarqués, contrôle de catalogue et clés de présentation.

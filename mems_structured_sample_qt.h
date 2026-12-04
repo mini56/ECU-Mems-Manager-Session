@@ -122,6 +122,7 @@ struct Received2JRow {
     qint64 at;
     bool current,refused;
     QString description;
+    QString translationKey; // only the additional 2J catalogue rows
 };
 // A passive numeric field may be used in any existing 2J page, without
 // a firmware whitelist or unrelated-field prerequisites.
@@ -522,7 +523,7 @@ inline QList<Received2JRow> received2JDisplayRows(const QVariantMap &values,qint
         // explicit last-attempt state takes precedence over legacy age.
         const bool current=fieldStatus.contains(key)?fieldStatus.value(key).toBool():fresh(at,now);
         rows.append(Received2JRow{address,raw.value(key).toString(),interpreted,at,
-            current,false,QString::fromUtf8(f.rawLabel)});
+            current,false,QString::fromUtf8(f.rawLabel),key});
     }
     rows.append(received2JRows(values,now));
     return rows;

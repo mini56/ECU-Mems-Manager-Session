@@ -179,3 +179,7 @@ Mises à jour de métadonnées 61 et 63 regroupées par réponse, accès aux map
 ## Lot 118 — traductions complémentaires
 
 147 clés supplémentaires, 80 RAM, 735 traductions proposées en cinq langues et français repris sans modification. Catalogue documentaire et chemins de raccordement consignés. Pas d'intégration ni contrôle visuel, aucun changement de production. Voir [lot 118](LOT_118_TRADUCTIONS_2J.md).
+
+## Lot 119 — raccordement des traductions
+
+147 clés × six langues (882 libellés), modules embarqués séparés des identifiants historiques, quatre consommateurs raccordés. Français inchangé, tests sources renforcés, aucune compilation. Voir [lot 119](LOT_119_RACCORDEMENT_TRADUCTIONS_2J.md).

@@ -775,7 +775,8 @@ void DiagnosticPanel::rebuildStructured()
                 const auto &f=list.rows[i];const QString key=QString::fromLatin1(f.key);
                 if(key==QStringLiteral("faults_raw")||!values.contains(key)||shown.contains(key))continue;
                 shown<<key;
-                const QString name=f.rawLabel?QString::fromUtf8(f.rawLabel):I18n::text(f.label);
+                const QString name=f.rawLabel?(f.label==0?
+                    I18n::mems2JAdditionalLabel(key,QString::fromUtf8(f.rawLabel)):QString::fromUtf8(f.rawLabel)):I18n::text(f.label);
                 const QString unit=QString::fromUtf8(f.unit);
                 QString reading=values.value(key).toString();
                 if(unit==QStringLiteral("0/1"))reading=I18n::text(values.value(key).toBool()?29038:29039);
