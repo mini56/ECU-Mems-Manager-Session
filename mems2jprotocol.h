@@ -108,7 +108,7 @@ inline QList<Ram2JRead> documentedRam2JReads(const QString &identity)
             {QStringLiteral("injection_transient_map_medium_gain"),quint16(m.asyncCount+14),2,0.001},
             {QStringLiteral("injection_transient_map_slow_gain"),quint16(m.asyncCount+16),2,0.001},
             {QStringLiteral("injection_async_fine_gain"),quint16(m.asyncCount+18),2,0.001}}}};
-    // Lots 63/64/86: four-byte lambda diagnostic window, separate from 61/19.
+    // Lots 63/64/86/102: lambda diagnostic bytes and idle-test phase in one window, separate from 61/19.
     const QString name=identity.trimmed().toUpper();
     quint16 address=0;
     if(name==QStringLiteral("ADJMP002"))address=0x04e4;
@@ -120,7 +120,7 @@ inline QList<Ram2JRead> documentedRam2JReads(const QString &identity)
     else if(name==QStringLiteral("KSJ3P008"))address=0x0507;
     else if(name==QStringLiteral("KSJ3P010"))address=0x0505;
     if(address){
-        Ram2JRead lambda{address,4,{}};
+        Ram2JRead lambda{address,11,{}};
         for(int bank=1;bank<=m.banks;++bank){
             const quint8 mask=quint8(1u<<(bank-1));
             lambda.fields.append(Ram2JField{QStringLiteral("lambda_fault%1_present").arg(bank),address,1,1.0,mask});
@@ -129,6 +129,8 @@ inline QList<Ram2JRead> documentedRam2JReads(const QString &identity)
             if(name!=QStringLiteral("KSJ3P008")&&name!=QStringLiteral("KSJ3P010"))
                 lambda.fields.append(Ram2JField{QStringLiteral("lambda_fitted%1").arg(bank),quint16(address+2),1,1.0,mask});
         }
+        // Phase byte is at lambda base + 9 in all nine documented maps.
+        lambda.fields.append(Ram2JField{QStringLiteral("idle_test_phase"),quint16(address+9),1,1.0,0,true});
         plan.append(lambda);
     }
     // Lots 76/77/65/85: one bounded read-only window for air/MAP,
@@ -268,6 +270,20 @@ inline QList<Ram2JRead> documentedRam2JReads(const QString &identity)
     if(stack)plan.append(Ram2JRead{stack,8,{
         {QStringLiteral("cpu32_stack_word0_raw"),stack,4,1.0,0,true},
         {QStringLiteral("cpu32_stack_word1_raw"),quint16(stack+4),4,1.0,0,true}}});
+    // Lot 102: three contiguous signed words of the automatic idle test.
+    // The error reference can contain an initialization sentinel (+/-12000).
+    // Preserve the actual stored value, never treat it as engine RPM or a DTC.
+    quint16 idleSpeed=0;
+    if(name==QStringLiteral("ADJMP002")||name==QStringLiteral("ADJMP003"))idleSpeed=0x02c0;
+    else if(name==QStringLiteral("KMJ7P003"))idleSpeed=0x0368;
+    else if(name==QStringLiteral("KMJ7V001"))idleSpeed=0x036c;
+    else if(name==QStringLiteral("KSJBI009"))idleSpeed=0x031e;
+    else if(name==QStringLiteral("KSJBP005")||name==QStringLiteral("KSJBP007"))idleSpeed=0x02ca;
+    else if(name==QStringLiteral("KSJ3P008")||name==QStringLiteral("KSJ3P010"))idleSpeed=0x02d8;
+    if(idleSpeed)plan.append(Ram2JRead{idleSpeed,6,{
+        {QStringLiteral("idle_test_speed_difference_rpm"),idleSpeed,2,1.0},
+        {QStringLiteral("idle_test_max_difference_rpm"),quint16(idleSpeed+2),2,1.0},
+        {QStringLiteral("idle_test_error_reference_rpm"),quint16(idleSpeed+4),2,1.0}}});
     return plan;
 }
 // A short 23 response contains 63 followed by bytes, NOT the address.

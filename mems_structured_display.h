@@ -140,7 +140,11 @@ inline List additional2JFields(){
     {"vvc_end_angle_deg",0,"°","61/25","Angle fin événement VVC"},
     {"idle_test_conditions_met",0,"0/1","63","Conditions du test de régulation du ralenti réunies"},
     {"idle_test_pass_signal",0,"0/1","63","Signal de réussite du test de régulation du ralenti"},
-    {"idle_test_speed_difference_in_range",0,"0/1","63","Écart maximal de régime dans les limites du test de ralenti"}
+    {"idle_test_speed_difference_in_range",0,"0/1","63","Écart maximal de régime dans les limites du test de ralenti"},
+    {"idle_test_phase",0,"","63","Phase du test de régulation du ralenti (code ECU)"},
+    {"idle_test_speed_difference_rpm",0,"tr/min","63","Écart de régime du test de ralenti"},
+    {"idle_test_max_difference_rpm",0,"tr/min","63","Écart maximal de régime du test de ralenti"},
+    {"idle_test_error_reference_rpm",0,"tr/min","63","Référence interne du test de ralenti (valeur stockée)"}
   };
   return List{rows,int(sizeof(rows)/sizeof(rows[0]))};
 }

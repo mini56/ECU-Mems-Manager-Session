@@ -111,3 +111,7 @@ Cinq projections supplémentaires : vitesse de l'octet 0D (9 ROM, 7 XF3), quatre
 ## Intégration 101 — test automatique de régulation du ralenti
 
 Trois observations distinctes (conditions, signal de réussite, écart maximal dans les limites) : sept XF3 et producteurs de neuf ASM, aucune copie directe dans les descripteurs 21 examinés. Fenêtre existante 19→21 octets, onze fenêtres, cadence inchangée. Aucun DTC, pas de commande active. Tests sources non exécutés. Voir [lot 101](LOT_101_INTEGRATION_TEST_RALENTI.md).
+
+## Intégration 102 — phase et mesures du test automatique de ralenti
+
+Quatre champs (phase et trois mots signés de régime) raccordés : neuf cartes, sept XF3, deux homologues ASM, aucune copie directe 21 aux cibles. Fenêtre lambda 4→11, nouvelle fenêtre de six octets en fin de rotation (12 fenêtres), toujours au plus une requête RAM par cycle. Sentinelles conservées, aucune panne déduite. Tests sources non exécutés. Voir [lot 102](LOT_102_INTEGRATION_PHASE_MESURES_RALENTI.md).

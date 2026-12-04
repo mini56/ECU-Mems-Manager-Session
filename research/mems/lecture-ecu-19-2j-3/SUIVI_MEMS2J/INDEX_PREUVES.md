@@ -120,3 +120,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - [Lot 100](LOT_100_INTEGRATION_VITESSE_VVC.md) — vitesse et quatre mesures VVC, preuve des descripteurs et unités.
 
 - [Lot 101](LOT_101_INTEGRATION_TEST_RALENTI.md) — trois indicateurs du test interne de ralenti, preuves XF3/ASM/BIN et tests sources.
+
+- [Lot 102](LOT_102_INTEGRATION_PHASE_MESURES_RALENTI.md) — preuves phase et mots de régime, raccordement et tests sources.

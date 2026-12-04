@@ -297,7 +297,9 @@ inline bool complementaryDiagnostic2JField(const QString &key){
            key==QStringLiteral("fuel_cranking_inhibited")||key==QStringLiteral("ignition_coil_stop_request")||
            key==QStringLiteral("cpu32_stack_word0_raw")||key==QStringLiteral("cpu32_stack_word1_raw")||
            key==QStringLiteral("idle_test_conditions_met")||key==QStringLiteral("idle_test_pass_signal")||
-           key==QStringLiteral("idle_test_speed_difference_in_range");
+           key==QStringLiteral("idle_test_speed_difference_in_range")||
+           key==QStringLiteral("idle_test_phase")||key==QStringLiteral("idle_test_speed_difference_rpm")||
+           key==QStringLiteral("idle_test_max_difference_rpm")||key==QStringLiteral("idle_test_error_reference_rpm");
 }
 inline bool currentComplementaryDiagnostic2J(const QVariantMap &values,const QString &key,qint64 now){
     return complementaryDiagnostic2JField(key)&&

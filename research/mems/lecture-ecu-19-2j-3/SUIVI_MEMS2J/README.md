@@ -94,3 +94,5 @@ Périmètre du dossier : recherches MEMS 2J récentes, pas l'intégralité histo
 - [Lot 100 : vitesse et VVC](LOT_100_INTEGRATION_VITESSE_VVC.md) : cinq projections, positions 11 contrôlées.
 
 - [Lot 101 : test de régulation du ralenti](LOT_101_INTEGRATION_TEST_RALENTI.md) : trois observations supplémentaires, sans nouvelle requête.
+
+- [Lot 102 : phase et mesures du ralenti](LOT_102_INTEGRATION_PHASE_MESURES_RALENTI.md) : quatre champs, fenêtres 23/63 et limites.
