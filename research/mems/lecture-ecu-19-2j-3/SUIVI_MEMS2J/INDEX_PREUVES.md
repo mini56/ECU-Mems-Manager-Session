@@ -31,3 +31,8 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 | 59 | [59_MEMS2J_DTC_SYSTEME_REFERENCE_BATTERIE_20261204.md](../59_MEMS2J_DTC_SYSTEME_REFERENCE_BATTERIE_20261204.md) | 1 DTC système | `8dd9639b306a378de52793fcb0631700e79a08b4` |
 | 60 | [60_MEMS2J_DTC_NEUF_REGISTRES_20261204.md](../60_MEMS2J_DTC_NEUF_REGISTRES_20261204.md) | 9 blocs de preuves conservés; 45 positions analogiques non attribuées | `8674c8bb3ecc822ccf00ce41b17b9c7e9c9fdfe3` |
 | 61 | [61_MEMS2J_DTC_SYNCHRONISATION_HISTORIQUE_20261204.md](../61_MEMS2J_DTC_SYNCHRONISATION_HISTORIQUE_20261204.md) | Historique synchronisation 61/11; limite multiplexeur | `03e3b6fe840cf7b94405ea12798e78dab4c68b13` |
+
+## Nouveaux lots dans ce dossier
+
+- [Lot 62](LOT_62_RECHERCHE.md) — preuves de la séance précédente : statut de régulation 61/13, symboles de défaut lambda et indicateurs série.
+- [Lot 63](LOT_63_LAMBDA.md) — deux variantes sans XF3 attribuées par comparaison ASM, recherche d'export direct sur neuf BIN.

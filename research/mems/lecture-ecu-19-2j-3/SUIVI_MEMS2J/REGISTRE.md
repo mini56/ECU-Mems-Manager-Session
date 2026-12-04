@@ -14,13 +14,13 @@
 | Second groupe capteurs | Bits 0,2,3 reliés à refroidissement, huile, secours pression; bit 1 air admission non certifié | 55,59,60 | Écriture indirecte ou preuve de calibration; pas de répétition BSET direct |
 | Synchronisation | Historique 61/19 + deuxième voie 61/11 bit 2 | 53,55,61 | Nouvelle lecture indépendante, pas de nouveau DTC pour le même défaut |
 | Offset 28 | Trois entrées héritées hors layout des neuf ROM | 39,55,60 | Capture plus longue ou descripteur supplémentaire; ne pas effacer l'existant |
-| Défaut propre de sonde lambda | Symboles fb_o2s_fault / fb_o2s_fault_log identifiés; voie diagnostique non établie | LOT_62_RECHERCHE.md | Examiner tables de services existants et chemins de copie |
+| Défaut propre de sonde lambda | Deux registres identifiés dans neuf ROM (sept XF3, deux homologues ASM); aucune intersection directe avec la table 21 | [62](LOT_62_RECHERCHE.md), [63](LOT_63_LAMBDA.md) | Qualifier les bits/bancs, rechercher une copie indirecte ou préparer la lecture 23/63 documentée; ne plus refaire le balayage direct |
 | Erreurs série internes | Indicateurs XF3 bruit/perte/trame identifiés; export non prouvé | LOT_62_RECHERCHE.md | Rechercher export déjà accessible, non inventer un DTC |
 | Traductions, essais compilés, contrôle visuel/matériel | Non validés pour l'ensemble des lots récents | 53–61 | Regrouper et exécuter uniquement après autorisation |
 
 ## Ordre de reprise
 
-1. Vérifier si les registres de défaut lambda distincts des corrections carburant sont directement exposés par une réponse déjà acquise; ne pas refaire les neuf masques.
+1. Qualifier les conditions et bits de défaut lambda, puis la voie de lecture 23/63 existante ou une copie indirecte vers un statut déjà exposé. Le balayage direct de la table 21 des neuf BIN est fait (lot 63); ne pas le refaire.
 2. Examiner les autres erreurs internes effectivement exportées par les services de lecture; distinguer un état de fonctionnement, un refus diagnostic, un défaut électrique et un historique.
 3. Revenir aux voies et sorties non attribuées seulement avec un élément nouveau (calibration, schéma ou chaîne d'écriture indirecte).
 4. Vérifier les consommateurs existants de chaque information nouvelle, sans supprimer les données inconnues ni introduire de filtre d'identité.

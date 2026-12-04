@@ -9,6 +9,8 @@ Objectif : enrichir le logiciel en priorité avec les DTC et toutes les erreurs 
 - [Carte DTC et correspondances intégrées](DTC_INTEGRES.md) : inventaire statique du décodeur à la base.
 - [Pistes supplémentaires de la recherche 61/13 et lambda](LOT_62_RECHERCHE.md) : résultats de lecture des neuf tables et ASM de la séance précédente, jusque-là non enregistrés.
 
+- [Lot 63 : défauts lambda, comparaison et export direct](LOT_63_LAMBDA.md) : deux adresses supplémentaires attribuées par ASM et preuve négative sur les neuf tables 21.
+
 À chaque lot suivant : lire ce dossier et AGENTS.md avant de rechercher; inscrire la question nouvelle, la preuve (firmware, adresse, fichier, ligne), le résultat négatif éventuel, la décision d'intégration, les tests réellement exécutés et les limites. Mettre à jour le registre et l'index. Ne pas traiter une preuve statique comme une validation sur ECU. Ne jamais utiliser les neuf firmwares comme liste d'autorisation. Pas de modification de DLL, anciens libellés, disposition, workflows ni lancement de run sans autorisation. Ne pas déclarer la recherche exhaustive avant preuve.
 
 Périmètre du dossier : recherches MEMS 2J récentes, pas l'intégralité historique des cinq générations. Les anciens dossiers et rapports demeurent inchangés. Les modifications d'application déjà enregistrées ne sont pas revalidées par cet index.
