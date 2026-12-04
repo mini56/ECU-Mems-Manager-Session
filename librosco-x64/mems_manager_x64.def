@@ -267,3 +267,4 @@ EXPORTS
     mems3_decode_measurement_full @263
     mems_manager_auto_read_measurement_full @264
     mems2j_decode_measurement_full_layout @265
+    mems2j_decode_identity_evidence @266

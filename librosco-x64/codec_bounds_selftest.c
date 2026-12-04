@@ -232,6 +232,73 @@ int main(void)
                 m->value==(raw<32768u?(int)raw:(int)raw-65536)*0.001);
         }
     }
+    /* Independent identification packets, including unknown references
+     * and conflicts. The decoder must never turn them into access gates. */
+    {
+        uint8_t a[255],b[255],c[255];
+        mems_2j_identity_evidence identity,old;
+        memset(a,0xA5,sizeof(a));memset(b,0xB5,sizeof(b));memset(c,0xC5,sizeof(c));
+        a[0]=b[0]=c[0]=0x61;a[1]=0x0E;b[1]=0x32;c[1]=0x33;
+        const char* reference="newrom42";
+        for(unsigned k=0;k<8u;++k)a[2u+2u*k]=a[3u+2u*k]=(uint8_t)reference[k];
+        memcpy(b+2,"NEWROM42",8);memcpy(b+10,"newcal99",8);memcpy(c+10,"NEWROM42",8);
+        /* Every truncation and extension, independent of other sides. */
+        for(size_t n=0;n<=255u;++n)for(unsigned source=0;source<3u;++source){
+            memset(&old,0x5A,sizeof(old));memcpy(&identity,&old,sizeof(old));
+            CHECK(mems2j_decode_identity_evidence(a,source==0u?n:0u,b,source==1u?n:0u,
+                c,source==2u?n:0u,&identity)==(n>=2u));
+            if(n<2u){CHECK(!memcmp(&identity,&old,sizeof(identity)));continue;}
+            const bool named=n>=(source==1u?10u:18u);
+            const uint8_t* packet=source==0u?a:source==1u?b:c;
+            CHECK(identity.packet_mask==(1u<<source)&&identity.length[source]==n);
+            CHECK(!memcmp(identity.raw[source],packet,n));
+            CHECK(identity.candidate_count==named&&identity.candidate_mask==(named?(1u<<source):0u));
+            CHECK(!identity.conflict&&!strcmp(identity.display_name,named?"NEWROM42":""));
+            CHECK(!strcmp(identity.consistent_name,named?"NEWROM42":""));
+            CHECK(identity.calibration_present==(source==1u&&n>=18u));
+            CHECK(!strcmp(identity.calibration_name,source==1u&&n>=18u?"NEWCAL99":""));
+        }
+        /* Exhaust all available/contradictory candidate combinations. */
+        const char* const refs[]={"NEWROM42","OTHER123","THIRD999","        "};
+        for(unsigned x=0;x<4u;++x)for(unsigned y=0;y<4u;++y)for(unsigned z=0;z<4u;++z){
+            unsigned indexes[]={x,y,z};unsigned counts[3]={0},total=0,distinct=0;
+            for(unsigned k=0;k<8u;++k)a[2u+2u*k]=a[3u+2u*k]=(uint8_t)refs[x][k];
+            memcpy(b+2,refs[y],8);memcpy(c+10,refs[z],8);
+            for(unsigned k=0;k<3u;++k)if(indexes[k]<3u){++counts[indexes[k]];++total;}
+            const char* display="";const char* consistent="";
+            for(unsigned k=0;k<3u;++k)if(counts[k]){
+                ++distinct;
+                if(counts[k]>=2u||total==1u)display=refs[k];
+                if(counts[k]==total)consistent=refs[k];
+            }
+            CHECK(mems2j_decode_identity_evidence(a,18,b,18,c,18,&identity));
+            CHECK(identity.packet_mask==7u&&identity.candidate_count==total&&identity.conflict==(distinct>1u));
+            CHECK(!strcmp(identity.display_name,display)&&!strcmp(identity.consistent_name,consistent));
+            CHECK(!memcmp(identity.raw[0],a,18)&&!memcmp(identity.raw[1],b,18)&&!memcmp(identity.raw[2],c,18));
+        }
+        memcpy(b+2," ab123  ",8);memcpy(b+10," cAl42  ",8);
+        CHECK(mems2j_decode_identity_evidence(NULL,0,b,18,NULL,0,&identity));
+        CHECK(!strcmp(identity.consistent_name,"AB123")&&!strcmp(identity.calibration_name,"CAL42"));
+        /* Non-ASCII or unpaired bytes are still present raw evidence. */
+        for(unsigned ch=0;ch<256u;++ch){
+            memset(b+2,'X',8);b[2]=(uint8_t)ch;
+            CHECK(mems2j_decode_identity_evidence(NULL,0,b,10,NULL,0,&identity));
+            CHECK(identity.candidate_count==(ch>=0x20u&&ch<=0x7Eu)&&identity.raw[1][2]==ch);
+        }
+        for(unsigned k=0;k<8u;++k){
+            for(unsigned j=0;j<8u;++j)a[2u+2u*j]=a[3u+2u*j]='R';
+            a[3u+2u*k]='S';
+            CHECK(mems2j_decode_identity_evidence(a,18,NULL,0,NULL,0,&identity));
+            CHECK(identity.packet_mask==1u&&!identity.candidate_count&&!memcmp(identity.raw[0],a,18));
+        }
+        a[0]=0x7F;b[1]=0x33;c[1]=0x32;
+        memset(&old,0x5A,sizeof(old));memcpy(&identity,&old,sizeof(old));
+        CHECK(!mems2j_decode_identity_evidence(a,18,b,18,c,18,&identity)&&!memcmp(&identity,&old,sizeof(old)));
+        c[1]=0x33;memcpy(c+10,"UNKNOWN1",8);
+        CHECK(mems2j_decode_identity_evidence(a,18,b,256,c,18,&identity));
+        CHECK(identity.packet_mask==4u&&!strcmp(identity.consistent_name,"UNKNOWN1"));
+        CHECK(!mems2j_decode_identity_evidence(a,18,b,18,c,18,NULL));
+    }
     /* MEMS3 evidence is lossless even when the compact projection fails.
      * Check every ID and length, unsigned values and independent raw words. */
     {

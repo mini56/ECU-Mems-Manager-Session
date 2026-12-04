@@ -452,6 +452,66 @@ bool mems2j_fault_bit(const uint8_t* payload,size_t length,
     return true;
 }
 
+/* Mirrors the active application's firmwareCandidates2J,
+ * firmwareName2J and ramIdentity2J rules, without gating raw data. */
+static bool normalize_identity8(const uint8_t* bytes,char name[9])
+{
+    unsigned first=0,last=8;
+    for(unsigned i=0;i<8u;++i)
+        if(bytes[i]<0x20u||bytes[i]>0x7Eu)return false;
+    while(first<last&&bytes[first]==0x20u)++first;
+    while(last>first&&bytes[last-1u]==0x20u)--last;
+    if(first==last)return false;
+    for(unsigned i=first;i<last;++i){
+        const uint8_t c=bytes[i];
+        name[i-first]=(char)(c>='a'&&c<='z'?c-'a'+'A':c);
+    }
+    name[last-first]=0;
+    return true;
+}
+bool mems2j_decode_identity_evidence(
+    const uint8_t* p0e,size_t n0e,const uint8_t* p32,size_t n32,
+    const uint8_t* p33,size_t n33,mems_2j_identity_evidence* output)
+{
+    static const uint8_t ids[]={0x0Eu,0x32u,0x33u};
+    const uint8_t* packets[]={p0e,p32,p33};
+    const size_t lengths[]={n0e,n32,n33};
+    mems_2j_identity_evidence r={0};
+    if(!output)return false;
+    for(unsigned i=0;i<3u;++i){
+        const uint8_t* p=packets[i];
+        const size_t n=lengths[i];
+        if(!p||n<2u||n>MEMS_CODEC_MAX_PAYLOAD||p[0]!=0x61u||p[1]!=ids[i])continue;
+        r.packet_mask|=(uint8_t)(1u<<i);
+        r.length[i]=(uint8_t)n;
+        memcpy(r.raw[i],p,n);
+        bool named=false;
+        if(i==0u&&n>=18u){
+            uint8_t bytes[8];bool paired=true;
+            for(unsigned j=0;j<8u;++j){
+                bytes[j]=p[2u+2u*j];
+                if(bytes[j]!=p[3u+2u*j])paired=false;
+            }
+            if(paired)named=normalize_identity8(bytes,r.candidates[i]);
+        }else if(i==1u){
+            if(n>=10u)named=normalize_identity8(p+2,r.candidates[i]);
+            if(n>=18u)r.calibration_present=(uint8_t)normalize_identity8(p+10,r.calibration_name);
+        }else if(i==2u&&n>=18u)named=normalize_identity8(p+10,r.candidates[i]);
+        if(named){r.candidate_mask|=(uint8_t)(1u<<i);++r.candidate_count;}
+    }
+    if(!r.packet_mask)return false;
+    for(unsigned i=0;i<3u;++i){
+        if(!(r.candidate_mask&(1u<<i)))continue;
+        unsigned matches=0;
+        for(unsigned j=0;j<3u;++j)
+            if((r.candidate_mask&(1u<<j))&&!strcmp(r.candidates[i],r.candidates[j]))++matches;
+        if(matches!=r.candidate_count)r.conflict=1;
+        if(matches==r.candidate_count)memcpy(r.consistent_name,r.candidates[i],9);
+        if(matches>=2u||r.candidate_count==1u)memcpy(r.display_name,r.candidates[i],9);
+    }
+    *output=r;return true;
+}
+
 /* MEMS3 -- separate 8E1 XOR protocol, never ROSCO / 2J. */
 bool mems3_frame_encode(const uint8_t* payload,size_t length,
     uint8_t* output,size_t capacity,size_t* written)

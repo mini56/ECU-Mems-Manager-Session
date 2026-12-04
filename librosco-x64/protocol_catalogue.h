@@ -158,6 +158,29 @@ enum mems_2j_lambda_layout {
 MEMS_CODEC_API bool mems2j_decode_measurement_full_layout(uint8_t id,const uint8_t* payload,
     size_t length,uint32_t lambda_layout,mems_2j_full_measurements* output);
 
+/* Passive 2J ROM identification from three independently received
+ * positive 61/0E, 61/32 and 61/33 payloads, in this fixed order.
+ * Each valid packet (2..255 bytes) survives independently, regardless
+ * of the presence, agreement or catalogue membership of its name.
+ * Candidate bytes: 0E paired ROM characters, 32 offset 2, 33 offset 10.
+ * Display name: one candidate or a majority; consistent name: all
+ * available candidates agree. Neither is permission to access RAM.
+ * Calibration name is the independent 32/10 field, not a readback of
+ * calibration contents or proof of its validity. Empty string means
+ * no printable nonblank eight-byte candidate. Raw packets are untouched.
+ * Bits 0..2 identify source packets in order; conflict means at least
+ * two different normalized candidates. Caller supplies same-session
+ * evidence and manages freshness. No I/O or firmware allowlist.
+ * False (no valid packet or NULL output) leaves output unchanged. */
+typedef struct mems_2j_identity_evidence {
+    uint8_t length[3],packet_mask,candidate_mask,candidate_count,conflict,calibration_present;
+    char candidates[3][9],display_name[9],consistent_name[9],calibration_name[9];
+    uint8_t raw[3][MEMS_CODEC_MAX_PAYLOAD];
+} mems_2j_identity_evidence;
+MEMS_CODEC_API bool mems2j_decode_identity_evidence(
+    const uint8_t* p0e,size_t n0e,const uint8_t* p32,size_t n32,
+    const uint8_t* p33,size_t n33,mems_2j_identity_evidence* output);
+
 /* MEMS3: 9600 8E1, B8 13 F7 LEN PAYLOAD XOR.
  * Reply header may differ; framing validates length and XOR.
  */
