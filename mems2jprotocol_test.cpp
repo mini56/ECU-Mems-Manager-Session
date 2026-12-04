@@ -19,6 +19,11 @@ int main(int argc, char **argv)
     };
     using namespace Mems2JProtocol;
     bool ok=true;
+    ok&=require(frame(learnedDataResetRequest())==QByteArray::fromHex("0231c9fc"),"2J learned-data reset frame");
+    ok&=require(learnedDataResetAcknowledged(QByteArray::fromHex("71c9"))&&
+        !learnedDataResetAcknowledged(QByteArray::fromHex("71cb"))&&
+        !learnedDataResetAcknowledged(QByteArray::fromHex("7f3110"))&&
+        !learnedDataResetAcknowledged(QByteArray::fromHex("71c900")),"2J reset exact acknowledgement distinct from clear faults");
     // Documented RAM windows are additional knowledge, never a connection gate.
     const QStringList ramNames{QStringLiteral("ADJMP002"),QStringLiteral("ADJMP003"),
         QStringLiteral("KMJ7P003"),QStringLiteral("KMJ7V001"),QStringLiteral("KSJBI009"),

@@ -1,7 +1,7 @@
 #ifndef MEMS2JPROTOCOL_H
 #define MEMS2JPROTOCOL_H
 
-// MEMS 2J read-only K-Line transport. Based on the already archived RoverMEMS
+// MEMS 2J K-Line diagnostic transport. Based on the already archived RoverMEMS
 // sources (James Portman, GPLv3), research/mems/lecture-ecu-19-2j-3/.
 // Independent of librosco: do not feed MEMS 2J replies to ROSCO 0x80/0x7D.
 #include <QByteArray>
@@ -422,6 +422,8 @@ inline QByteArray frame(const QByteArray &payload)
     result.append(char(checksum & 0xFFu));
     return result;
 }
+inline QByteArray learnedDataResetRequest(){return QByteArray::fromHex("31c9");}
+inline bool learnedDataResetAcknowledged(const QByteArray &payload){return payload==QByteArray::fromHex("71c9");}
 inline bool unpack(const QByteArray &packet, QByteArray *payload)
 {
     if (packet.size() < 3)
@@ -859,6 +861,10 @@ public:
     bool waiting() const{return m_waiting;}
     int nextPosition() const{return m_next;}
     void reset(){m_waiting=false;m_projectionInvalidated=false;m_next=0;m_identity.clear();m_requestedIdentity.clear();m_plan.clear();m_read=Ram2JRead{};}
+    void learnedDataResetAcknowledged(QVariantMap *values){
+        invalidateRam2JFields(values);
+        if(m_waiting)m_projectionInvalidated=true;
+    }
     void faultClearAcknowledged(QVariantMap *values){
         auto available=values->value(QStringLiteral("_measurement_available")).toMap();
         for(auto it=available.begin();it!=available.end();++it)
@@ -1505,6 +1511,29 @@ public:
         }
         return (coverage.responded||m_values.value(QStringLiteral("_receipt_sequence")).toULongLong()>before)
             &&!cancelled()&&transportUsable();
+    }
+
+    // C9 resets the learned-data page (lot 122), independently of CB.
+    // Explicit user request only; no firmware whitelist or automatic retry.
+    ReplyStatus resetLearnedData(const std::function<bool()> &cancelled,QByteArray *reply,bool *mayHaveSent)
+    {
+        if(reply)reply->clear();
+        if(mayHaveSent)*mayHaveSent=false;
+        if(!isOpen()||cancelled())return Status::Timeout;
+        QByteArray response;
+        const auto status=exchange(learnedDataResetRequest(),QByteArray::fromHex("71c9"),1000,cancelled,&response,mayHaveSent);
+        if(reply)*reply=response;
+        if(status!=Status::Positive&&status!=Status::StoppedPositive)return status;
+        if(!Mems2JProtocol::learnedDataResetAcknowledged(response))return Status::Timeout;
+        // Do not publish pre-reset samples as newly measured or invent zeros.
+        const auto sources=m_values.value(QStringLiteral("_measurement_sources")).toMap();
+        for(auto it=sources.cbegin();it!=sources.cend();++it)beginMeasurementAttempt(&m_values,quint8(it.value().toUInt()));
+        archiveFaultReadBeforeClear(&m_values);
+        m_faults.clear();
+        m_ram.learnedDataResetAcknowledged(&m_values);
+        // Next ordinary cycle includes 19 and 3A (extra slot 10).
+        m_extraPosition=10;
+        return status;
     }
 
     // RoverMEMS 2J routine 31 CB + 15 zero bytes; acknowledgement 71 CB.

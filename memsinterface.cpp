@@ -262,7 +262,31 @@ void MEMSInterface::onResetAdjustmentsRequested()
  */
 void MEMSInterface::onResetECURequested()
 {
-    executeResetCommand(0xFAu);
+    if(ecuFamily()!=MemsEcuFamily::Mems2J){executeResetCommand(0xFAu);return;}
+    if(!isConnected()){emit notConnected();return;}
+    const auto cancelled=[this](){return m_shutdownRequested.loadAcquire()!=0||m_disconnectRequested.loadAcquire()!=0;};
+    if(!m_mems2j||!m_mems2j->isOpen()||m_stopPolling||cancelled()||
+       property("injectionRamTestRunning").toBool()||property("mappedInjectionModeActive").toBool()){
+        emit errorSendingCommand();return;
+    }
+    QByteArray reply;
+    bool mayHaveSent=false;
+    const auto status=m_mems2j->resetLearnedData(cancelled,&reply,&mayHaveSent);
+    using Status=Mems2JProtocol::ReplyStatus;
+    const bool acknowledged=status==Status::Positive||status==Status::StoppedPositive;
+    const auto prior=mems2jValues();
+    const auto after=m_mems2j->values();
+    if(MemsStructuredSample::hasNewEvidence(after,prior))publishTerminalEvidence(after,QStringLiteral("MEMS2J"));
+    if(acknowledged){
+        {QMutexLocker locker(&m_dataMutex);m_mems2jValues=after;m_mems2jFaults=m_mems2j->faults();}
+        emit resetCommandDiagnostic(QStringLiteral("RESET2J_C9_ACK_71C9"));
+        emit ECUResetSuccess();
+        return;
+    }
+    // A missing or malformed ACK after submission is ambiguous; no retry.
+    if(status==Status::Timeout&&mayHaveSent)m_stopPolling=true;
+    emit resetCommandDiagnostic(QStringLiteral("RESET2J_C9_CONFIRMATION_NON_RECUE_REPONSE=%1").arg(QString::fromLatin1(reply.toHex().toUpper())));
+    if(!cancelled())emit errorSendingCommand();
 }
 
 /**

@@ -2921,7 +2921,7 @@ void MainWindow::onConnect()
   m_ui->m_clearRecordedAnomalies->setEnabled(true);
   m_ui->m_saveAdjustmentsButton->setEnabled(roscoCommands);
   m_ui->m_resetAdjustmentsButton->setEnabled(roscoCommands);
-  m_ui->m_resetECUButton->setEnabled(roscoCommands);
+  m_ui->m_resetECUButton->setEnabled(roscoCommands||family==MemsEcuFamily::Mems2J);
   refreshConnectionHeader();
 }
 
