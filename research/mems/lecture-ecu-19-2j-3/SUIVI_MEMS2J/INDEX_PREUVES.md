@@ -66,3 +66,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - [Lot 77](LOT_77_MAP_CAUSES_MODE_SECOURS.md) — MAP : deux causes de secours distinctes, état actif et quatre phases; neuf ASM/BIN.
 
 - [Lot 78](LOT_78_PAPILLON_ETAT_DEFAUT.md) — état 3 papillon, drapeau d'ouverture lente, seuils et export 21 sur neuf ROM.
+
+- [Lot 79](LOT_79_DEMARRAGE_SYNCHRONISATION.md) — validation dent manquante, 18 chemins, échec démarrage 4/9, contrôle de 22 zones.

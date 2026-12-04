@@ -27,6 +27,7 @@
 | Sondes d'air et secours | 2 indicateurs, 9/9 ROM; sélection de remplacement, aucun export direct 21 | [76](LOT_76_DEFAUTS_SONDES_AIR_SECOURS.md) | Qualifier autres sondes et moteur; ne pas refaire les neuf adresses |
 | MAP : causes et état du secours | 2 causes, 1 état actif, automate 0–3 sur neuf ROM; 36 adresses sans export direct 21 | [77](LOT_77_MAP_CAUSES_MODE_SECOURS.md) | Ne pas refaire lot 55 ni les transitions du lot 77; qualifier compteur/calibration seulement si utile, poursuivre papillon et démarrage |
 | Papillon : état de stratégie | 9/9 ROM, défaut électrique déjà 61/19 offset 13/04; état 3, drapeau et seuil rapide bas non exportés directement | [78](LOT_78_PAPILLON_ETAT_DEFAUT.md) | Ne pas refaire les transitions ou recompter le DTC; poursuivre démarrage et synchronisation non documentée |
+| Démarrage et validation dent manquante | Échec validation et retour état 1 sur 9 ROM; échec démarrage prouvé 4/9; 22 zones sans export direct | [79](LOT_79_DEMARRAGE_SYNCHRONISATION.md) | Ne pas refaire les 18 chemins ni le lot 61; cinq variantes démarrage non résolues, poursuivre arbre à cames et injection/allumage |
 | Traductions, essais compilés, contrôle visuel/matériel | Non validés pour l'ensemble des lots récents | 53–61 | Regrouper et exécuter uniquement après autorisation |
 
 ## Ordre de reprise
