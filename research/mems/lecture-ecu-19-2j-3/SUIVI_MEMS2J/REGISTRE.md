@@ -155,3 +155,7 @@ Un retour de mouvement ECU ajouté à la fenêtre sync existante, 7 XF3 et 2 ASM
 ## Lot 112 — inhibitions diagnostiques
 
 Deux retours d'état distincts injection/allumage ajoutés à la fenêtre existante, preuves du lot 46 et vérification des tables 21. Qualification de l'initialisation carburant ADJMP002, valeur de départ de calibration et non nécessairement zéro. Pas de commande active. Tests sources non exécutés. Voir [lot 112](LOT_112_INTEGRATION_INHIBITIONS_DIAGNOSTIQUES.md).
+
+## Lot 113 — retour de purge
+
+Quatre observations distinctes intégrées sur les neuf cartes documentées; regroupement de deux avec la fenêtre IAC, une fenêtre supplémentaire pour les durées. 14 fenêtres / 126 requêtes nominales, aucune modification des lectures ordinaires. Tests sources non exécutés. Voir [lot 113](LOT_113_INTEGRATION_RETOUR_PURGE.md).

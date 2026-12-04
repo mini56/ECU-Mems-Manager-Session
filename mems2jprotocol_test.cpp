@@ -29,8 +29,8 @@ int main(int argc, char **argv)
     const int stateAddresses[]={0x0536,0x0540,0x05ff,0x0607,0x0597,0x0543,0x0543,0x0557,0x0555};
     for(int i=0;i<ramNames.size();++i){
         const auto plan=documentedRam2JReads(ramNames.at(i));
-        ok&=require(plan.size()==13,"thirteen documented RAM windows");
-        if(plan.size()!=13)continue;
+        ok&=require(plan.size()==14,"fourteen documented RAM windows");
+        if(plan.size()!=14)continue;
         const int lambdaAddresses[]={0x04e4,0x04ee,0x05ad,0x05b3,0x0548,0x04f4,0x04f4,0x0507,0x0505};
         ok&=require(plan.at(5).address==lambdaAddresses[i]&&plan.at(5).count==11,"documented lambda and idle phase window");
         const int idleSpeedAddresses[]={0x02c0,0x02c0,0x0368,0x036c,0x031e,0x02ca,0x02ca,0x02d8,0x02d8};
@@ -63,22 +63,44 @@ int main(int argc, char **argv)
             speedTest.value("idle_test_error_reference_rpm").toInt()==12000,
             "received zeros and positive initialization sentinel");
         const int stepAddresses[]={0xc6,0xc6,0xe2,0xe2,0x118,0xc6,0xc6,0xc6,0xc6};
+        const int purgeAppliedAddr[]={0xbc,0xbc,0xda,0xda,0x110,0xbc,0xbc,0xbc,0xbc};
+        const int purgeOutputAddr[]={0xc0,0xc0,0xdc,0xdc,0x112,0xc0,0xc0,0xc0,0xc0};
+        const int purgeOnAddr[]={0x03c6,0x03d0,0x046e,0x0476,0x0422,0x03ce,0x03ce,0x03e0,0x03dc};
         const auto &step=plan.at(12);
-        ok&=require(step.address==stepAddresses[i]&&step.count==14&&step.fields.size()==3&&
-            step.fields.at(0).address==step.address&&step.fields.at(1).address==step.address+6&&
-            step.fields.at(2).address==step.address+10,"exact three independent IAC position words");
-        QByteArray positions(15,char(0));positions[0]=char(0x63);
-        positions[1]=char(0xff);positions[2]=char(0xfd);
-        positions[7]=char(0x01);positions[8]=char(0x01);
-        positions[11]=char(0x00);positions[12]=char(0x05);
+        ok&=require(step.address==purgeAppliedAddr[i]&&step.count==24&&step.fields.size()==5&&
+            step.fields.at(0).address==stepAddresses[i]&&step.fields.at(1).address==stepAddresses[i]+6&&
+            step.fields.at(2).address==stepAddresses[i]+10&&step.fields.at(3).address==purgeAppliedAddr[i]&&
+            step.fields.at(4).address==purgeOutputAddr[i]&&step.fields.at(4).mask==2,
+            "exact independent IAC and purge fields in shared window");
+        const int pos=1+stepAddresses[i]-step.address;
+        QByteArray positions(25,char(0));positions[0]=char(0x63);
+        positions[pos]=char(0xff);positions[pos+1]=char(0xfd);
+        positions[pos+6]=char(0x01);positions[pos+7]=char(0x01);
+        positions[pos+10]=char(0x00);positions[pos+11]=char(0x05);
+        positions[1]=char(0x09);positions[2]=char(0xc4);
+        positions[1+purgeOutputAddr[i]-step.address]=char(2);
         QVariantMap stepValues;
         ok&=require(decodeRam2JRead(step,positions,&stepValues)&&
             stepValues.value("iac_forced_position_steps").toDouble()==-1.5&&
             stepValues.value("iac_selected_position_steps").toDouble()==128.5&&
             stepValues.value("iac_commanded_position_steps").toDouble()==2.5&&
             stepValues.value("_received").toMap().value("iac_forced_position_steps").toUInt()==65533u&&
-            !stepValues.contains("idle_steps"),"signed half steps and no overwrite of current position");
-        ok&=require(!decodeRam2JRead(step,positions.left(14),&stepValues),"truncated stepper response refused");
+            !stepValues.contains("idle_steps")&&!stepValues.contains("purge_requested_percent")&&
+            stepValues.value("purge_applied_percent").toDouble()==25.0&&
+            stepValues.value("purge_output_requested").toBool(),"signed half steps and independent purge demand");
+        ok&=require(!decodeRam2JRead(step,positions.left(24),&stepValues),"truncated shared response refused");
+        const auto &pwm=plan.at(13);
+        ok&=require(pwm.address==purgeOnAddr[i]&&pwm.count==4&&pwm.fields.size()==2&&
+            pwm.fields.at(1).address==purgeOnAddr[i]+2,"exact independent PWM word addresses");
+        QVariantMap pwmValues;
+        ok&=require(decodeRam2JRead(pwm,QByteArray::fromHex("630019004b"),&pwmValues)&&
+            pwmValues.value("purge_on_time_ms").toDouble()==25&&pwmValues.value("purge_off_time_ms").toDouble()==75,
+            "nominal PWM intervals");
+        ok&=require(decodeRam2JRead(pwm,QByteArray::fromHex("630065ffff"),&pwmValues)&&
+            pwmValues.value("purge_on_time_ms").toDouble()==101&&pwmValues.value("purge_off_time_ms").toDouble()==-1&&
+            pwmValues.value("_received").toMap().value("purge_off_time_ms").toUInt()==65535u,
+            "out-of-range stored intervals retained, not clamped");
+        ok&=require(!decodeRam2JRead(pwm,QByteArray::fromHex("63001900"),&pwmValues),"truncated PWM response refused");
         const int airAddresses[]={0x056c,0x0576,0x0641,0x0649,0x05d0,0x057c,0x057c,0x0590,0x058e};
         const auto &backup=plan.at(6);
         ok&=require(backup.address==airAddresses[i]&&backup.count==21&&backup.fields.size()==(i<4?20:19),"documented backup window");
@@ -396,7 +418,7 @@ int main(int argc, char **argv)
     ok&=require(documentedRam2JReads(QStringLiteral("UNKNOWN1")).isEmpty()&&
                 documentedRam2JReads(QString()).isEmpty(),"no guessed absolute address");
     const auto miniRam=documentedRam2JReads(QStringLiteral("ADJMP002"));
-    if(miniRam.size()==13){
+    if(miniRam.size()==14){
         QVariantMap count;
         ok&=require(decodeRam2JRead(miniRam.at(4),QByteArray::fromHex("63ff9c00c8fed4000004d20028a1a2a3a4a5a6a7a8a9aa007b01c80315ff06"),&count)&&
                     count.value("injection_async_count").toDouble()==40&&
@@ -678,14 +700,14 @@ int main(int argc, char **argv)
             !v.value("closed_loop").toBool()&&!v.value("lambda_feedback_bit1").toBool(),"reserved feedback bit not a state");
         const auto km=documentedRam2JReads("KMJ7P003");
         const auto ks=documentedRam2JReads("KSJ3P008");
-        ok&=require(km.size()==13&&decodeRam2JRead(km.at(5),(QByteArray::fromHex("6302a50301")+QByteArray(7,char(0))),&v)&&
+        ok&=require(km.size()==14&&decodeRam2JRead(km.at(5),(QByteArray::fromHex("6302a50301")+QByteArray(7,char(0))),&v)&&
             !v.value("lambda_fault1_present").toBool()&&v.value("lambda_fault2_present").toBool()&&
             v.value("lambda_fault1_logged").toBool()&&!v.value("lambda_fault2_logged").toBool()&&
             v.value("lambda_fitted1").toBool()&&v.value("lambda_fitted2").toBool(),"independent lambda bank masks");
-        ok&=require(miniRam.size()==13&&decodeRam2JRead(miniRam.at(5),(QByteArray::fromHex("63807f8080")+QByteArray(7,char(0))),&v)&&
+        ok&=require(miniRam.size()==14&&decodeRam2JRead(miniRam.at(5),(QByteArray::fromHex("63807f8080")+QByteArray(7,char(0))),&v)&&
             !v.value("lambda_fault1_present").toBool()&&!v.value("lambda_fault1_logged").toBool()&&
             !v.value("lambda_fitted1").toBool()&&!v.contains("lambda_fault2_present"),"reserved bits and undocumented bank not projected");
-        ok&=require(ks.size()==13&&decodeRam2JRead(ks.at(5),(QByteArray::fromHex("6301000101")+QByteArray(7,char(0))),&v)&&
+        ok&=require(ks.size()==14&&decodeRam2JRead(ks.at(5),(QByteArray::fromHex("6301000101")+QByteArray(7,char(0))),&v)&&
             v.value("lambda_fault1_present").toBool()&&!v.contains("lambda_fitted1"),"KSJ3 fitted not guessed");
         Ram2JTracker lambdaTracker;
         QVariantMap evidence;
@@ -1021,19 +1043,28 @@ int main(int argc, char **argv)
         const auto before=v.value("idle_steps");
         Ram2JTracker tracker;
         for(int j=0;j<12;++j){tracker.begin(rom,&v);tracker.accept(QByteArray::fromHex("7f2331"),rom,&v);}
-        ok&=require(tracker.begin(rom,&v)==QByteArray::fromHex("230000c60e"),"new read after all prior windows");
-        QByteArray packet(15,char(0));packet[0]=char(0x63);packet[2]=char(11);packet[8]=char(21);packet[12]=char(31);
+        ok&=require(tracker.begin(rom,&v)==QByteArray::fromHex("230000bc18"),"shared read after all prior windows");
+        QByteArray packet(25,char(0));packet[0]=char(0x63);packet[12]=char(11);packet[18]=char(21);packet[22]=char(31);
+        packet[1]=char(0x09);packet[2]=char(0xc4);packet[5]=char(2);
+        decodeMeasurement(0x16,QByteArray::fromHex("611603e8"),&v);
         ok&=require(tracker.accept(packet,rom,&v)&&v.value("idle_steps")==before&&before.toDouble()==10.0&&
             v.value("iac_forced_position_steps").toDouble()==5.5&&
             v.value("iac_selected_position_steps").toDouble()==10.5&&
-            v.value("iac_commanded_position_steps").toDouble()==15.5,
-            "three stored positions do not replace independent 61/12 current position");
+            v.value("iac_commanded_position_steps").toDouble()==15.5&&
+            v.value("purge_requested_percent").toDouble()==10.0&&
+            v.value("purge_applied_percent").toDouble()==25.0&&v.value("purge_output_requested").toBool(),
+            "three stored positions and selected purge do not overwrite ordinary measurements");
+        ok&=require(tracker.begin(rom,&v)==QByteArray::fromHex("230003c604")&&
+            tracker.accept(QByteArray::fromHex("630019004b"),rom,&v),
+            "PWM intervals read separately from selected duty and normal demand");
         const auto now=QDateTime::currentMSecsSinceEpoch();
         const auto restored=MemsStructuredSample::readReceivedEvidenceJson(MemsStructuredSample::receivedEvidenceJson(v));
         const auto rows=MemsStructuredSample::received2JDisplayRows(restored,now);
         const auto catalog=MemsStructuredDisplay::additional2JFields();
         for(const auto key:{QStringLiteral("iac_forced_position_steps"),QStringLiteral("iac_selected_position_steps"),
-                            QStringLiteral("iac_commanded_position_steps")}){
+                            QStringLiteral("iac_commanded_position_steps"),QStringLiteral("purge_applied_percent"),
+                            QStringLiteral("purge_output_requested"),QStringLiteral("purge_on_time_ms"),
+                            QStringLiteral("purge_off_time_ms")}){
             bool shown=false;
             for(int j=0;j<catalog.count;++j)if(QString::fromLatin1(catalog.rows[j].key)==key)
                 for(const auto &row:rows)if(row.description==QString::fromUtf8(catalog.rows[j].rawLabel)&&row.current)shown=true;
@@ -1044,7 +1075,10 @@ int main(int argc, char **argv)
             "position alone does not establish a force request or DTC");
         tracker.faultClearAcknowledged(&v);
         ok&=require(!MemsStructuredSample::currentComplementaryDiagnostic2J(v,"iac_selected_position_steps",now)&&
-            v.value("idle_steps")==before,"clear invalidates stored position evidence, keeps ordinary position");
+            !MemsStructuredSample::currentComplementaryDiagnostic2J(v,"purge_applied_percent",now)&&
+            !MemsStructuredSample::currentComplementaryDiagnostic2J(v,"purge_on_time_ms",now)&&
+            v.value("idle_steps")==before&&v.value("purge_requested_percent").toDouble()==10.0,
+            "clear invalidates complementary evidence, keeps ordinary measurements");
     }
 
     // Timeout retains the one outstanding RAM address; 21 is still usable.

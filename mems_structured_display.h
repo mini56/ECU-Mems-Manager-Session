@@ -153,7 +153,11 @@ inline List additional2JFields(){
     {"iac_commanded_position_steps",0,"pas","63","Position commandée mémorisée du moteur pas à pas"},
     {"iac_moving",0,"0/1","63","Mouvement du moteur pas à pas signalé par le calculateur"},
     {"diagnostic_fuel_disable",0,"0/1","63","Inhibition injection par commande de diagnostic"},
-    {"diagnostic_ignition_disable",0,"0/1","63","Inhibition allumage par commande de diagnostic"}
+    {"diagnostic_ignition_disable",0,"0/1","63","Inhibition allumage par commande de diagnostic"},
+    {"purge_applied_percent",0,"%","63","Rapport cyclique de purge sélectionné par le calculateur"},
+    {"purge_output_requested",0,"0/1","63","Commande logicielle de sortie de purge"},
+    {"purge_on_time_ms",0,"ms","63","Durée d'ouverture de purge calculée"},
+    {"purge_off_time_ms",0,"ms","63","Durée de fermeture de purge calculée"}
   };
   return List{rows,int(sizeof(rows)/sizeof(rows[0]))};
 }

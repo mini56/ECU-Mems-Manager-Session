@@ -142,3 +142,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - [Lot 111](LOT_111_INTEGRATION_MOUVEMENT_IAC_QUALIFICATION_ADAPTATIONS.md) — retour de mouvement IAC, distinction des commandes de page RAM et d'adaptation.
 
 - [Lot 112](LOT_112_INTEGRATION_INHIBITIONS_DIAGNOSTIQUES.md) — deux inhibitions diagnostiques distinctes, preuve de l'initialisation d'adaptation et limites.
+
+- [Lot 113](LOT_113_INTEGRATION_RETOUR_PURGE.md) — rapport sélectionné, sortie logique, durées PWM et regroupement de lectures.

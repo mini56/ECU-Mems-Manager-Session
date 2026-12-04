@@ -116,3 +116,5 @@ Périmètre du dossier : recherches MEMS 2J récentes, pas l'intégralité histo
 - [Lot 111 : mouvement IAC et adaptations](LOT_111_INTEGRATION_MOUVEMENT_IAC_QUALIFICATION_ADAPTATIONS.md) : retour logiciel et qualification ciblée des candidats de remise à zéro.
 
 - [Lot 112 : inhibitions diagnostiques](LOT_112_INTEGRATION_INHIBITIONS_DIAGNOSTIQUES.md) : retour passif injection/allumage et qualification des adaptations.
+
+- [Lot 113 : retour de purge](LOT_113_INTEGRATION_RETOUR_PURGE.md) : quatre valeurs complémentaires sans confondre commande et mesure physique.

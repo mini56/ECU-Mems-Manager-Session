@@ -346,17 +346,33 @@ inline QList<Ram2JRead> documentedRam2JReads(const QString &identity)
         {QStringLiteral("idle_test_speed_difference_rpm"),idleSpeed,2,1.0},
         {QStringLiteral("idle_test_max_difference_rpm"),quint16(idleSpeed+2),2,1.0},
         {QStringLiteral("idle_test_error_reference_rpm"),quint16(idleSpeed+4),2,1.0}}});
-    // Lot 110: the three stored stepper positions are independent of
-    // the current position exported by 61/12. Signed words, half steps.
-    // 14 bytes is a distinct response length in every documented plan.
+    // Lots 110/113: stored stepper positions remain independent of
+    // 61/12. Share one read with nearby purge duty and software output
+    // demand; the 24-byte reply length remains unique in each plan.
     quint16 stepPosition=0;
     if(name==QStringLiteral("KMJ7P003")||name==QStringLiteral("KMJ7V001"))stepPosition=0x00e2;
     else if(name==QStringLiteral("KSJBI009"))stepPosition=0x0118;
     else if(idleSpeed)stepPosition=0x00c6;
-    if(stepPosition)plan.append(Ram2JRead{stepPosition,14,{
+    quint16 purgeApplied=0,purgeOutput=0,purgeOn=0;
+    if(name==QStringLiteral("ADJMP002")){purgeApplied=0x00bc;purgeOutput=0x00c0;purgeOn=0x03c6;}
+    else if(name==QStringLiteral("ADJMP003")){purgeApplied=0x00bc;purgeOutput=0x00c0;purgeOn=0x03d0;}
+    else if(name==QStringLiteral("KMJ7P003")){purgeApplied=0x00da;purgeOutput=0x00dc;purgeOn=0x046e;}
+    else if(name==QStringLiteral("KMJ7V001")){purgeApplied=0x00da;purgeOutput=0x00dc;purgeOn=0x0476;}
+    else if(name==QStringLiteral("KSJBI009")){purgeApplied=0x0110;purgeOutput=0x0112;purgeOn=0x0422;}
+    else if(name==QStringLiteral("KSJBP005")||name==QStringLiteral("KSJBP007")){
+        purgeApplied=0x00bc;purgeOutput=0x00c0;purgeOn=0x03ce;
+    }else if(name==QStringLiteral("KSJ3P008")){purgeApplied=0x00bc;purgeOutput=0x00c0;purgeOn=0x03e0;}
+    else if(name==QStringLiteral("KSJ3P010")){purgeApplied=0x00bc;purgeOutput=0x00c0;purgeOn=0x03dc;}
+    if(stepPosition&&purgeApplied&&purgeOutput)plan.append(Ram2JRead{purgeApplied,24,{
         {QStringLiteral("iac_forced_position_steps"),stepPosition,2,0.5},
         {QStringLiteral("iac_selected_position_steps"),quint16(stepPosition+6),2,0.5},
-        {QStringLiteral("iac_commanded_position_steps"),quint16(stepPosition+10),2,0.5}}});
+        {QStringLiteral("iac_commanded_position_steps"),quint16(stepPosition+10),2,0.5},
+        {QStringLiteral("purge_applied_percent"),purgeApplied,2,0.01},
+        {QStringLiteral("purge_output_requested"),purgeOutput,1,1.0,2}}});
+    // Both computed PWM intervals are signed words, not measured pulses.
+    if(purgeOn)plan.append(Ram2JRead{purgeOn,4,{
+        {QStringLiteral("purge_on_time_ms"),purgeOn,2,1.0},
+        {QStringLiteral("purge_off_time_ms"),quint16(purgeOn+2),2,1.0}}});
     return plan;
 }
 // A short 23 response contains 63 followed by bytes, NOT the address.
