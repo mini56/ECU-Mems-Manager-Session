@@ -110,3 +110,5 @@ Périmètre du dossier : recherches MEMS 2J récentes, pas l'intégralité histo
 - [Lot 108 : corrélation tampon avant RAM](LOT_108_CORRELATION_TAMPON_AVANT_RAM.md) : traitement des réponses antérieures à la demande suivante.
 
 - [Lot 109 : retour passif IAC](LOT_109_INTEGRATION_RETOUR_IAC.md) : distinction forçage/verrouillage sans commande active.
+
+- [Lot 110 : positions IAC](LOT_110_INTEGRATION_POSITIONS_IAC.md) : trois positions distinctes de la position courante.

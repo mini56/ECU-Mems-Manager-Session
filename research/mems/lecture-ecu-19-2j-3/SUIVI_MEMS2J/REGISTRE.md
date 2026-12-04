@@ -143,3 +143,7 @@ Traitement des réponses déjà disponibles sous l'ancien contexte avant ouvertu
 ## Lot 109 — retour passif IAC
 
 Deux demandes internes indépendantes forçage/verrouillage ajoutées à la fenêtre 13 octets déjà lue, 7 XF3 et 2 ASM homologues. Pas de nouvelle requête ni commande, pas de DTC, 81 inchangés. Tests sources non exécutés. Voir [lot 109](LOT_109_INTEGRATION_RETOUR_IAC.md).
+
+## Lot 110 — positions IAC
+
+Trois positions stockées supplémentaires, distinctes de 61/12. Vérification des neuf tables 21, nouvelle fenêtre RAM 14 octets en fin de rotation, 13 fenêtres et 117 requêtes nominales. Pas de commande active. Tests sources non exécutés. Voir [lot 110](LOT_110_INTEGRATION_POSITIONS_IAC.md).

@@ -322,6 +322,17 @@ inline QList<Ram2JRead> documentedRam2JReads(const QString &identity)
         {QStringLiteral("idle_test_speed_difference_rpm"),idleSpeed,2,1.0},
         {QStringLiteral("idle_test_max_difference_rpm"),quint16(idleSpeed+2),2,1.0},
         {QStringLiteral("idle_test_error_reference_rpm"),quint16(idleSpeed+4),2,1.0}}});
+    // Lot 110: the three stored stepper positions are independent of
+    // the current position exported by 61/12. Signed words, half steps.
+    // 14 bytes is a distinct response length in every documented plan.
+    quint16 stepPosition=0;
+    if(name==QStringLiteral("KMJ7P003")||name==QStringLiteral("KMJ7V001"))stepPosition=0x00e2;
+    else if(name==QStringLiteral("KSJBI009"))stepPosition=0x0118;
+    else if(idleSpeed)stepPosition=0x00c6;
+    if(stepPosition)plan.append(Ram2JRead{stepPosition,14,{
+        {QStringLiteral("iac_forced_position_steps"),stepPosition,2,0.5},
+        {QStringLiteral("iac_selected_position_steps"),quint16(stepPosition+6),2,0.5},
+        {QStringLiteral("iac_commanded_position_steps"),quint16(stepPosition+10),2,0.5}}});
     return plan;
 }
 // A short 23 response contains 63 followed by bytes, NOT the address.

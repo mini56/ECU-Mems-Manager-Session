@@ -29,8 +29,8 @@ int main(int argc, char **argv)
     const int stateAddresses[]={0x0536,0x0540,0x05ff,0x0607,0x0597,0x0543,0x0543,0x0557,0x0555};
     for(int i=0;i<ramNames.size();++i){
         const auto plan=documentedRam2JReads(ramNames.at(i));
-        ok&=require(plan.size()==12,"twelve documented RAM windows");
-        if(plan.size()!=12)continue;
+        ok&=require(plan.size()==13,"thirteen documented RAM windows");
+        if(plan.size()!=13)continue;
         const int lambdaAddresses[]={0x04e4,0x04ee,0x05ad,0x05b3,0x0548,0x04f4,0x04f4,0x0507,0x0505};
         ok&=require(plan.at(5).address==lambdaAddresses[i]&&plan.at(5).count==11,"documented lambda and idle phase window");
         const int idleSpeedAddresses[]={0x02c0,0x02c0,0x0368,0x036c,0x031e,0x02ca,0x02ca,0x02d8,0x02d8};
@@ -62,6 +62,23 @@ int main(int argc, char **argv)
             speedTest.value("idle_test_max_difference_rpm").toInt()==0&&
             speedTest.value("idle_test_error_reference_rpm").toInt()==12000,
             "received zeros and positive initialization sentinel");
+        const int stepAddresses[]={0xc6,0xc6,0xe2,0xe2,0x118,0xc6,0xc6,0xc6,0xc6};
+        const auto &step=plan.at(12);
+        ok&=require(step.address==stepAddresses[i]&&step.count==14&&step.fields.size()==3&&
+            step.fields.at(0).address==step.address&&step.fields.at(1).address==step.address+6&&
+            step.fields.at(2).address==step.address+10,"exact three independent IAC position words");
+        QByteArray positions(15,char(0));positions[0]=char(0x63);
+        positions[1]=char(0xff);positions[2]=char(0xfd);
+        positions[7]=char(0x01);positions[8]=char(0x01);
+        positions[11]=char(0x00);positions[12]=char(0x05);
+        QVariantMap stepValues;
+        ok&=require(decodeRam2JRead(step,positions,&stepValues)&&
+            stepValues.value("iac_forced_position_steps").toDouble()==-1.5&&
+            stepValues.value("iac_selected_position_steps").toDouble()==128.5&&
+            stepValues.value("iac_commanded_position_steps").toDouble()==2.5&&
+            stepValues.value("_received").toMap().value("iac_forced_position_steps").toUInt()==65533u&&
+            !stepValues.contains("idle_steps"),"signed half steps and no overwrite of current position");
+        ok&=require(!decodeRam2JRead(step,positions.left(14),&stepValues),"truncated stepper response refused");
         const int airAddresses[]={0x056c,0x0576,0x0641,0x0649,0x05d0,0x057c,0x057c,0x0590,0x058e};
         const auto &backup=plan.at(6);
         ok&=require(backup.address==airAddresses[i]&&backup.count==21&&backup.fields.size()==(i<4?18:17),"documented backup window");
@@ -338,7 +355,7 @@ int main(int argc, char **argv)
     ok&=require(documentedRam2JReads(QStringLiteral("UNKNOWN1")).isEmpty()&&
                 documentedRam2JReads(QString()).isEmpty(),"no guessed absolute address");
     const auto miniRam=documentedRam2JReads(QStringLiteral("ADJMP002"));
-    if(miniRam.size()==12){
+    if(miniRam.size()==13){
         QVariantMap count;
         ok&=require(decodeRam2JRead(miniRam.at(4),QByteArray::fromHex("63ff9c00c8fed4000004d20028a1a2a3a4a5a6a7a8a9aa007b01c80315ff06"),&count)&&
                     count.value("injection_async_count").toDouble()==40&&
@@ -620,14 +637,14 @@ int main(int argc, char **argv)
             !v.value("closed_loop").toBool()&&!v.value("lambda_feedback_bit1").toBool(),"reserved feedback bit not a state");
         const auto km=documentedRam2JReads("KMJ7P003");
         const auto ks=documentedRam2JReads("KSJ3P008");
-        ok&=require(km.size()==12&&decodeRam2JRead(km.at(5),(QByteArray::fromHex("6302a50301")+QByteArray(7,char(0))),&v)&&
+        ok&=require(km.size()==13&&decodeRam2JRead(km.at(5),(QByteArray::fromHex("6302a50301")+QByteArray(7,char(0))),&v)&&
             !v.value("lambda_fault1_present").toBool()&&v.value("lambda_fault2_present").toBool()&&
             v.value("lambda_fault1_logged").toBool()&&!v.value("lambda_fault2_logged").toBool()&&
             v.value("lambda_fitted1").toBool()&&v.value("lambda_fitted2").toBool(),"independent lambda bank masks");
-        ok&=require(miniRam.size()==12&&decodeRam2JRead(miniRam.at(5),(QByteArray::fromHex("63807f8080")+QByteArray(7,char(0))),&v)&&
+        ok&=require(miniRam.size()==13&&decodeRam2JRead(miniRam.at(5),(QByteArray::fromHex("63807f8080")+QByteArray(7,char(0))),&v)&&
             !v.value("lambda_fault1_present").toBool()&&!v.value("lambda_fault1_logged").toBool()&&
             !v.value("lambda_fitted1").toBool()&&!v.contains("lambda_fault2_present"),"reserved bits and undocumented bank not projected");
-        ok&=require(ks.size()==12&&decodeRam2JRead(ks.at(5),(QByteArray::fromHex("6301000101")+QByteArray(7,char(0))),&v)&&
+        ok&=require(ks.size()==13&&decodeRam2JRead(ks.at(5),(QByteArray::fromHex("6301000101")+QByteArray(7,char(0))),&v)&&
             v.value("lambda_fault1_present").toBool()&&!v.contains("lambda_fitted1"),"KSJ3 fitted not guessed");
         Ram2JTracker lambdaTracker;
         QVariantMap evidence;
@@ -660,7 +677,7 @@ int main(int argc, char **argv)
             !cleared.at(1).current&&!cleared.at(1).asserted,"old complementary faults unavailable after clear");
         ok&=require(!MemsStructuredSample::fieldAvailableForDisplay(evidence,"lambda_fault1_present",QDateTime::currentMSecsSinceEpoch())&&
             !MemsStructuredSample::fieldAvailableForDisplay(evidence,"lambda_fitted1",QDateTime::currentMSecsSinceEpoch()),"clear invalidates the lambda window without manufacturing new values");
-        for(int i=0;i<11;++i){
+        for(int i=0;i<documentedRam2JReads(rom).size()-1;++i){
             lambdaTracker.begin(rom,&evidence);
             lambdaTracker.accept(QByteArray::fromHex("7f2331"),rom,&evidence);
         }
@@ -747,7 +764,7 @@ int main(int argc, char **argv)
             ok&=require(!state.current&&!state.asserted,"old SCI flags not current after clear acknowledgement");
         for(const auto &state:MemsStructuredSample::complementaryBackup2JStates(v,now))
             ok&=require(!state.current&&!state.asserted,"pre-clear backup states not current");
-        for(int j=0;j<11;++j){
+        for(int j=0;j<documentedRam2JReads(rom).size()-1;++j){
             tracker.begin(rom,&v);
             tracker.accept(QByteArray::fromHex("7f2331"),rom,&v);
         }
@@ -782,7 +799,7 @@ int main(int argc, char **argv)
         for(const auto &state:MemsStructuredSample::complementaryStorage2JStates(v,now))
             ok&=require(!state.current,"storage not declared cleared by DTC acknowledgement");
         ok&=require(!MemsStructuredSample::currentComplementaryDiagnostic2J(v,"ecu_tx_buffer_loss_flag",now),"TX old flag invalidated");
-        for(int j=0;j<11;++j){tracker.begin(rom,&v);tracker.accept(QByteArray::fromHex("7f2331"),rom,&v);}
+        for(int j=0;j<documentedRam2JReads(rom).size()-1;++j){tracker.begin(rom,&v);tracker.accept(QByteArray::fromHex("7f2331"),rom,&v);}
         tracker.begin(rom,&v);
         tracker.faultClearAcknowledged(&v);
         ok&=require(tracker.accept(QByteArray::fromHex("6300"),rom,&v)&&v.value("ecu_tx_buffer_loss_flag").toBool()&&
@@ -818,7 +835,7 @@ int main(int argc, char **argv)
         tracker.faultClearAcknowledged(&v);
         ok&=require(!MemsStructuredSample::currentComplementaryDiagnostic2J(v,"iac_force_requested",now)&&
             v.value("iac_force_requested").toBool(),"clear invalidates evidence without claiming release");
-        for(int j=0;j<11;++j){tracker.begin(rom,&v);tracker.accept(QByteArray::fromHex("7f2331"),rom,&v);}
+        for(int j=0;j<documentedRam2JReads(rom).size()-1;++j){tracker.begin(rom,&v);tracker.accept(QByteArray::fromHex("7f2331"),rom,&v);}
         tracker.begin(rom,&v);
         tracker.faultClearAcknowledged(&v);
         packet[5]=char(0);
@@ -882,6 +899,42 @@ int main(int argc, char **argv)
         ok&=require(!MemsStructuredSample::currentFaultRead(v,now)&&!v.contains("rpm"),"test data not a DTC or current engine RPM");
         tracker.faultClearAcknowledged(&v);
         for(const auto *k:keys)ok&=require(!MemsStructuredSample::currentComplementaryDiagnostic2J(v,QString::fromLatin1(k),now),"old test values invalidated");
+    }
+
+    // Lot 110: the new supplemental read must not change the existing
+    // position gauge or fabricate physical motion, a fault or a release.
+    {
+        QVariantMap v;
+        const QString rom=QStringLiteral("ADJMP002");
+        decodeMeasurement(0x0e,QByteArray::fromHex("610e616164646a6a6d6d7070303030303232"),&v);
+        decodeMeasurement(0x12,QByteArray::fromHex("61120014"),&v);
+        const auto before=v.value("idle_steps");
+        Ram2JTracker tracker;
+        for(int j=0;j<12;++j){tracker.begin(rom,&v);tracker.accept(QByteArray::fromHex("7f2331"),rom,&v);}
+        ok&=require(tracker.begin(rom,&v)==QByteArray::fromHex("230000c60e"),"new read after all prior windows");
+        QByteArray packet(15,char(0));packet[0]=char(0x63);packet[2]=char(11);packet[8]=char(21);packet[12]=char(31);
+        ok&=require(tracker.accept(packet,rom,&v)&&v.value("idle_steps")==before&&before.toDouble()==10.0&&
+            v.value("iac_forced_position_steps").toDouble()==5.5&&
+            v.value("iac_selected_position_steps").toDouble()==10.5&&
+            v.value("iac_commanded_position_steps").toDouble()==15.5,
+            "three stored positions do not replace independent 61/12 current position");
+        const auto now=QDateTime::currentMSecsSinceEpoch();
+        const auto restored=MemsStructuredSample::readReceivedEvidenceJson(MemsStructuredSample::receivedEvidenceJson(v));
+        const auto rows=MemsStructuredSample::received2JDisplayRows(restored,now);
+        const auto catalog=MemsStructuredDisplay::additional2JFields();
+        for(const auto key:{QStringLiteral("iac_forced_position_steps"),QStringLiteral("iac_selected_position_steps"),
+                            QStringLiteral("iac_commanded_position_steps")}){
+            bool shown=false;
+            for(int j=0;j<catalog.count;++j)if(QString::fromLatin1(catalog.rows[j].key)==key)
+                for(const auto &row:rows)if(row.description==QString::fromUtf8(catalog.rows[j].rawLabel)&&row.current)shown=true;
+            ok&=require(shown&&MemsStructuredSample::currentComplementaryDiagnostic2J(restored,key,now)&&
+                !MemsStructuredSample::complementaryEngine2JField(key),"position evidence available, not an engine fault");
+        }
+        ok&=require(!MemsStructuredSample::currentFaultRead(v,now)&&!v.contains("iac_force_requested"),
+            "position alone does not establish a force request or DTC");
+        tracker.faultClearAcknowledged(&v);
+        ok&=require(!MemsStructuredSample::currentComplementaryDiagnostic2J(v,"iac_selected_position_steps",now)&&
+            v.value("idle_steps")==before,"clear invalidates stored position evidence, keeps ordinary position");
     }
 
     // Timeout retains the one outstanding RAM address; 21 is still usable.
