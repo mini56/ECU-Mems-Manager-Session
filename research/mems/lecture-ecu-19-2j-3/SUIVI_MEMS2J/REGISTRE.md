@@ -34,6 +34,7 @@
 | Export injection et recherche électrique | 9/9 copies sf_hispfco_status vers 61/14 offset 2 masque 80; 27 sources sans export direct; sept XF3 sans nouveau symbole de panne individualisée | [83](LOT_83_EXPORT_COUPURE_INJECTION_DEFAUTS_ELECTRIQUES.md) | Ne pas refaire les neuf copies ni le balayage symbolique; rechercher liaison matérielle des groupes et copies des deux autres états |
 | Effets aval injection/allumage et port E | 36 BTST consommateurs, 19 accès absolus port E par ROM, bits 6/7 attribués sur ADJMP002 à demande ventilateur/contact | [84](LOT_84_CONSOMMATEURS_INJECTION_ALLUMAGE_PORT_E.md) | Ne pas refaire les BTST ni les accès absolus port E; nouvelle preuve indirecte ou schéma pour attribution physique |
 | Ralenti et désactivation adaptations | 7 XF3, 9 ASM, 36 sites directs : abandon boucle ralenti et adaptation désactivée; conditions partielles | [85](LOT_85_ABANDON_RALENTI_ADAPTATIONS.md) | Ne pas recompter cliquetis du lot 53 ni refaire les 36 sites; établir export, autres causes de désactivation et test de régulation |
+| Exploitation lambda | 7 XF3 : état fitted à +2 dans la fenêtre 23/63; bit 1 de 61/13 non projeté; trames et cas de contrôle documentés | [86](LOT_86_EXPLOITATION_LAMBDA.md) | Ne pas refaire fenêtre, producteurs ni vecteurs; résoudre fraîcheur et raccordement autorisé; autres erreurs lisibles |
 | Traductions, essais compilés, contrôle visuel/matériel | Non validés pour l'ensemble des lots récents | 53–61 | Regrouper et exécuter uniquement après autorisation |
 
 ## Ordre de reprise

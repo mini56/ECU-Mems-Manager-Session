@@ -84,3 +84,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 ## Réorientation des recherches après le lot 85
 
 04/12/2026 : priorité aux erreurs récupérables par diagnostic, au décodage et à l'exploitation effective. Voir [registre actualisé](REGISTRE.md#ordre-de-reprise) et AGENTS.md. Aucun nouveau DTC ni résultat de firmware ne découle de ce changement de méthode.
+
+- [Lot 86](LOT_86_EXPLOITATION_LAMBDA.md) — état fitted sur fenêtre lambda, lacune de projection 61/13 banc 2, requêtes et vecteurs synthétiques.
