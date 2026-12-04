@@ -477,10 +477,10 @@ int main(int argc, char **argv)
     noteFaultReadSuccess(&captured,capturedFaults,faultReadComplete(capturedFaults));
     ok&=require(captured.value("_faults_complete").toBool()&&captured.value("faults_raw").toString().size()==83,"real complete reply retains all bytes");
     ok&=require(MemsStructuredSample::faultInterpretationComplete(captured),"all set bits of this captured reply now interpreted");
-    QByteArray unknownFault=capturedFaults;unknownFault[12]=char(quint8(unknownFault.at(12))|0x01u);
+    QByteArray unknownFault=capturedFaults;unknownFault[11]=char(quint8(unknownFault.at(11))|0x02u);
     QVariantMap unknownState;noteFaultReadSuccess(&unknownState,unknownFault,true);
     ok&=require(!MemsStructuredSample::faultInterpretationComplete(unknownState)&&
-        unknownState.value("_faults_uninterpreted").toStringList()==QStringList{QStringLiteral("61/19 [12] = 01")},
+        unknownState.value("_faults_uninterpreted").toStringList()==QStringList{QStringLiteral("61/19 [11] = 02")},
         "valid layout with an additional unknown bit still not fully interpreted");
     retainReadRefusal(&captured,QByteArray::fromHex("2119"),QByteArray::fromHex("7f2110"));
     noteFaultReadFailure(&captured);
@@ -577,17 +577,18 @@ int main(int argc, char **argv)
     ok&=require(coolantFaults.size()==1&&coolantFaults.at(0)==QStringLiteral("Température liquide : présent")&&
                 unassignedFaultBits(coolantOnly).isEmpty(),
                 "documented coolant fault without firmware identity or full packet");
-    coolantOnly[12]=char(0x01);
+    coolantOnly[12]=char(0);coolantOnly[11]=char(0x02);
     const auto unknownCoolantBits=unassignedFaultBits(coolantOnly);
     ok&=require(decodeFaults(coolantOnly).isEmpty()&&
-                unknownCoolantBits.size()==1&&unknownCoolantBits.at(0)==QStringLiteral("61/19 [12] = 01"),
-                "adjacent undocumented bit remains raw evidence");
+                unknownCoolantBits.size()==1&&unknownCoolantBits.at(0)==QStringLiteral("61/19 [11] = 02"),
+                "adjacent undocumented channel remains raw evidence");
     // Lot 53: identical active/low/high analog channel index in nine ROMs.
     // These are protocol offsets, not firmware authorization or RAM reads.
     const struct { int offset; int mask; const char *label; } addedAnalogFaults[]={
         {4,0x02,"Pression atmosphérique : tension basse"},
         {8,0x02,"Pression atmosphérique : tension haute"},
         {12,0x02,"Pression atmosphérique : présent"},
+        {12,0x01,"Système : présent"},
         {11,0x01,"VIS 1 : présent"},
         {12,0x80,"Purge : présent"},
         {13,0x08,"Cliquetis : présent"},
@@ -609,6 +610,13 @@ int main(int argc, char **argv)
         ok&=require(decodeFaults(partial)==decoded&&actualFault.value("_faults_uninterpreted").toStringList().isEmpty(),
                     "2J new analog fault retained in complete DTC receipt");
     }
+    // Lot 59: the same system channel is independent in all three masks.
+    QByteArray systemFault(13,char(0));systemFault[0]=char(0x61);systemFault[1]=char(0x19);
+    systemFault[4]=char(1);systemFault[8]=char(1);systemFault[12]=char(1);
+    ok&=require(decodeFaults(systemFault)==QStringList({QStringLiteral("Système : tension basse"),QStringLiteral("Système : tension haute"),QStringLiteral("Système : présent")})&&
+                unassignedFaultBits(systemFault).isEmpty(),"2J system fault current and both historic states");
+    systemFault[12]=char(0);
+    ok&=require(decodeFaults(systemFault).size()==2,"2J system history is not a current fault");
     // Lot 54: historical drive faults, and VIS/VVT mismatch, no firmware identity.
     const struct { int offset; int mask; const char *label; } addedDriveFaults[]={
         {15,0x01,"VIS/VVT : incohérence détectée"},

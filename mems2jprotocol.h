@@ -242,6 +242,9 @@ inline const QList<FaultBitLabel>& faultBitLabels(){
         // ms_coolant_sensor_fail (seven XF3 and two homologous ASM paths).
         {12,0x04,"Température liquide : présent"},
         { 12,0x02,"Pression atmosphérique : présent"},
+        // Lot 59: analog index 8 supplies the battery-voltage correction divisor.
+        // Same channel as the existing system low/high logs; physical circuit not established.
+        {12,0x01,"Système : présent"},
         {13,0x80,"Batterie : présent"},
         {13,0x40,"Potentiomètre EGR : présent"},
         {13,0x20,"Lambda banc 2 : présent"},
