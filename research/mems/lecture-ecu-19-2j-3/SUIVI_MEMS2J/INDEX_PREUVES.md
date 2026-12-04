@@ -44,3 +44,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - [Lot 66](LOT_66_ERREURS_INTERNES.md) — tampon d'émission, deux avertissements de sauvegarde, structure et pile d'exception.
 
 - [Lot 67](LOT_67_EXPORT_ERREURS.md) — absence d'export RAM direct pour 44 zones, masques d'effacement, vecteurs d'exception, plan de lecture.
+
+- [Lot 68](LOT_68_STRUCTURE_REPONSE_NEGATIVE.md) — structure KMJ7V001, 27 sites vers réponse négative commune, contrôle de la nouvelle zone.
