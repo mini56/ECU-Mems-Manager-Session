@@ -44,7 +44,18 @@ typedef enum mems_codec_field {
     MEMS_FIELD_CAM_RAW=26, MEMS_FIELD_IDLE_OFFSET_RAW10=27,
     MEMS_FIELD_IDLE_TARGET_RPM=28, MEMS_FIELD_THROTTLE_MV=29,
     MEMS_FIELD_COIL_1_US=30, MEMS_FIELD_COIL_2_US=31,
-    MEMS_FIELD_RPM_DEVIATION_RAW=32
+    MEMS_FIELD_RPM_DEVIATION_RAW=32,
+    MEMS_FIELD_AMBIENT_C=33, MEMS_FIELD_FUEL_TEMP_C=34,
+    MEMS_FIELD_MAP_ACQUIRED_KPA=35, MEMS_FIELD_COIL_3_RAW=36,
+    MEMS_FIELD_INJECTOR_5_RAW=37, MEMS_FIELD_INJECTOR_6_RAW=38,
+    MEMS_FIELD_BATTERY_ACQUIRED_V=39, MEMS_FIELD_SYNC_LOSS_LOGGED=40,
+    MEMS_FIELD_CAM_POSITION=41, MEMS_FIELD_CRANK_POSITION_DEG=42,
+    MEMS_FIELD_ENGINE_STATUS_RAW=43, MEMS_FIELD_DIAGNOSTIC_STATUS_RAW=44,
+    MEMS_FIELD_SERVICE24_RAW=45, MEMS_FIELD_PURGE_REQUESTED_PERCENT=46,
+    MEMS_FIELD_FEATURES_RAW=47, MEMS_FIELD_PURGE_DIAG_V=48,
+    MEMS_FIELD_VIS1_DIAG_V=49, MEMS_FIELD_IGNITION_CORRECTION_DEG=50,
+    MEMS_FIELD_IDLE_TARGET_CORRECTION_RPM=51, MEMS_FIELD_INJECTION_ADAPTATION_US=52,
+    MEMS_FIELD_INJECTION_ADAPTATION2_US=53, MEMS_FIELD_OUTPUT_STATUS_RAW=54
 } mems_codec_field;
 typedef struct mems_codec_metric {
     uint16_t field;
@@ -74,7 +85,12 @@ MEMS_CODEC_API mems_codec_response mems2j_response_status(
 /* Compact historical projection, with corrected common physical values
  * and raw charge/duration slot widths. IDs and struct layout unchanged.
  * For all current fields, exact source words, unknown IDs, additional
- * slots and correction semantics (especially 3A), use the full decoder.
+ * slots and complete per-field evidence, use the full decoder. The old
+ * IDs IDLE_OFFSET_RAW10 and IDLE_TARGET_RPM remain reserved for compatibility;
+ * 2J block 3A now returns its established correction fields, not target RPM.
+ * Compact 00 includes five principal temperatures, 0B/0C include extra
+ * raw slots only when their extended layout is demonstrated. 15 projects
+ * the complete request word; individual flags are in the full decoder.
  * No metric is fabricated from absent bytes. False leaves output unchanged. */
 MEMS_CODEC_API bool mems2j_decode_measurement(uint8_t id,const uint8_t* payload,
                                              size_t length,mems_codec_measurements* output);

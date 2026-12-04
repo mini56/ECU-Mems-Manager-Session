@@ -93,7 +93,8 @@ int main(void)
              values.metrics[0].value==0x1234&&values.metrics[1].value==0xABCD);}
         {const uint8_t battery[]={0x61,0x10,0x2E,0xE0,0x32,0xC8};
          CHECK(mems2j_decode_measurement(0x10,battery,4,&values)&&values.count==1&&values.metrics[0].value==12.0);
-         CHECK(mems2j_decode_measurement(0x10,battery,6,&values)&&values.metrics[0].value==12.0);}
+         CHECK(mems2j_decode_measurement(0x10,battery,6,&values)&&values.count==2&&values.metrics[0].value==12.0&&
+             values.metrics[1].field==MEMS_FIELD_BATTERY_ACQUIRED_V&&values.metrics[1].value==13.0);}
         {uint8_t status[]={0x61,0x0F,1};
          CHECK(mems2j_decode_measurement(0x0F,status,3,&values)&&values.metrics[0].value==0);
          status[2]=0;CHECK(mems2j_decode_measurement(0x0F,status,3,&values)&&values.metrics[0].value==1);}
@@ -181,13 +182,16 @@ int main(void)
     /* Field boundaries from the exact program build 322; trailing bytes
      * unrelated to a field cannot suppress the field already received. */
     {
-        static const struct {uint8_t protocol,id,count,ends[4];uint16_t fields[4];} rules[]={
+        static const struct {uint8_t protocol,id,count,ends[6];uint16_t fields[6];} rules[]={
             {2,0x0A,2,{4,6},{MEMS_FIELD_LAMBDA_FEEDBACK_PERCENT,MEMS_FIELD_LAMBDA_RAW}},
-            {2,0x00,3,{4,8,12},{MEMS_FIELD_COOLANT_C,MEMS_FIELD_OIL_C,MEMS_FIELD_INTAKE_C}},
-            {2,0x06,4,{4,8,10,12},{MEMS_FIELD_MAP_KPA,MEMS_FIELD_THROTTLE_DEG,MEMS_FIELD_THROTTLE_MV,MEMS_FIELD_RPM}},
+            {2,0x00,5,{4,8,12,16,20},{MEMS_FIELD_COOLANT_C,MEMS_FIELD_OIL_C,MEMS_FIELD_INTAKE_C,MEMS_FIELD_AMBIENT_C,MEMS_FIELD_FUEL_TEMP_C}},
+            {2,0x06,5,{4,8,10,12,6},{MEMS_FIELD_MAP_KPA,MEMS_FIELD_THROTTLE_DEG,MEMS_FIELD_THROTTLE_MV,MEMS_FIELD_RPM,MEMS_FIELD_MAP_ACQUIRED_KPA}},
             {2,0x0B,2,{4,6},{MEMS_FIELD_COIL_1_RAW,MEMS_FIELD_COIL_2_RAW}},
             {2,0x0C,4,{8,12,16,20},{MEMS_FIELD_INJECTOR_1_RAW,MEMS_FIELD_INJECTOR_2_RAW,MEMS_FIELD_INJECTOR_3_RAW,MEMS_FIELD_INJECTOR_4_RAW}},
-            {2,0x3A,2,{4,6},{MEMS_FIELD_IDLE_OFFSET_RAW10,MEMS_FIELD_IDLE_TARGET_RPM}},
+            {2,0x3A,3,{4,6,8},{MEMS_FIELD_IGNITION_CORRECTION_DEG,MEMS_FIELD_IDLE_TARGET_CORRECTION_RPM,MEMS_FIELD_INJECTION_ADAPTATION_US}},
+            {2,0x11,5,{3,3,3,5,7},{MEMS_FIELD_PRIMARY_SYNC,MEMS_FIELD_SECONDARY_SYNC,MEMS_FIELD_SYNC_LOSS_LOGGED,MEMS_FIELD_CAM_POSITION,MEMS_FIELD_CRANK_POSITION_DEG}},
+            {2,0x10,2,{4,6},{MEMS_FIELD_BATTERY_V,MEMS_FIELD_BATTERY_ACQUIRED_V}},
+            {2,0x35,2,{4,6},{MEMS_FIELD_PURGE_DIAG_V,MEMS_FIELD_VIS1_DIAG_V}},
             {3,0x00,3,{4,8,12},{MEMS_FIELD_COOLANT_C,MEMS_FIELD_OIL_C,MEMS_FIELD_INTAKE_C}},
             {3,0x06,3,{4,10,12},{MEMS_FIELD_MAP_KPA,MEMS_FIELD_THROTTLE_MV,MEMS_FIELD_RPM}},
             {3,0x0A,2,{4,6},{MEMS_FIELD_LAMBDA_FEEDBACK_PERCENT,MEMS_FIELD_LAMBDA_RAW}},
@@ -201,15 +205,41 @@ int main(void)
                 for(unsigned j=0;j<rules[i].count;++j)if(len>=rules[i].ends[j])++expected;
                 mems_codec_measurements old;
                 memset(&values,0xA5,sizeof(values));memcpy(&old,&values,sizeof(old));
+                if(rules[i].protocol==2&&
+                   ((rules[i].id==0x0B&&len==21u)||(rules[i].id==0x0C&&len==30u)||(rules[i].id==0x3A&&len==10u)))
+                    expected+=rules[i].id==0x0C?2u:1u;
                 bool ok=rules[i].protocol==2?mems2j_decode_measurement(raw[1],raw,len,&values):
                     mems3_decode_measurement(raw[1],raw,len,&values);
                 CHECK(ok==(expected!=0));
                 if(ok){
                     CHECK(values.count==expected&&values.id==raw[1]);
-                    for(unsigned j=0;j<expected;++j)CHECK(values.metrics[j].field==rules[i].fields[j]);
+                    unsigned k=0;
+                    for(unsigned j=0;j<rules[i].count;++j)
+                        if(len>=rules[i].ends[j])CHECK(values.metrics[k++].field==rules[i].fields[j]);
+                    if(rules[i].protocol==2&&rules[i].id==0x0B&&len==21u)
+                        CHECK(values.metrics[k++].field==MEMS_FIELD_COIL_3_RAW);
+                    if(rules[i].protocol==2&&rules[i].id==0x0C&&len==30u){
+                        CHECK(values.metrics[k++].field==MEMS_FIELD_INJECTOR_5_RAW);
+                        CHECK(values.metrics[k++].field==MEMS_FIELD_INJECTOR_6_RAW);
+                    }
+                    if(rules[i].protocol==2&&rules[i].id==0x3A&&len==10u)
+                        CHECK(values.metrics[k++].field==MEMS_FIELD_INJECTION_ADAPTATION2_US);
+                    CHECK(k==expected);
                 }else CHECK(!memcmp(&values,&old,sizeof(old)));
             }
         }
+    }
+    {
+        const uint8_t correction[]={0x61,0x3A,0xFF,0xF6,0xFF,0x9C,0,50,0xFF,0xFF,0x00};
+        CHECK(mems2j_decode_measurement(0x3A,correction,10,&values)&&values.count==4);
+        CHECK(values.metrics[0].field==MEMS_FIELD_IGNITION_CORRECTION_DEG&&values.metrics[0].value==-1.0);
+        CHECK(values.metrics[1].field==MEMS_FIELD_IDLE_TARGET_CORRECTION_RPM&&values.metrics[1].value==-100);
+        CHECK(values.metrics[2].value==50&&values.metrics[3].value==-1);
+        CHECK(mems2j_decode_measurement(0x3A,correction,11,&values)&&values.count==3);
+        const uint8_t feature[]={0x61,0x20,0xFF,0xFF,0xFF,0xFF};
+        CHECK(mems2j_decode_measurement(0x20,feature,6,&values)&&values.count==1&&values.metrics[0].value==4294967295.0);
+        const uint8_t status[]={0x61,0x18,0xFF};
+        CHECK(mems2j_decode_measurement(0x18,status,3,&values)&&values.metrics[0].field==MEMS_FIELD_DIAGNOSTIC_STATUS_RAW&&values.metrics[0].value==255);
     }
     if (failures)
     {
