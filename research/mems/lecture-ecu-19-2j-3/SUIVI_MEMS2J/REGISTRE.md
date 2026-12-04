@@ -167,3 +167,7 @@ Quatre observations distinctes intégrées sur les neuf cartes documentées; reg
 ## Lot 115 — réponses ordinaires tardives et cadence
 
 Perte des réponses 61 hors transaction dans les preuves structurées corrigée; 7F 21 hors contexte et attente conservés sans attribution. Tests sources préparés, non exécutés. Cadence et fonctions actives contrôlées sans changer les commandes ni ajouter de requête. Voir [lot 115](LOT_115_CONSERVATION_REPONSES_TARDIVES_CADENCE.md).
+
+## Lot 116 — prévalidation et réceptions pendant effacement
+
+Correction ciblée du journal post-échange 2J avant mise à jour du cache ou sortie sur annulation. Tests synthétiques ajoutés, non exécutés. Cible CMake vérifiée et 147 libellés complémentaires sans identifiant de traduction recensés. Aucun nouveau DTC ni commande active. Voir [lot 116](LOT_116_PREVALIDATION_JOURNAL_EFFACEMENT.md).

@@ -122,3 +122,5 @@ Périmètre du dossier : recherches MEMS 2J récentes, pas l'intégralité histo
 - [Lot 114 : contrôle transversal RAM](LOT_114_AUDIT_TRANSVERSAL_FENETRES_RAM.md) : catalogue, conservation et tests sources des neuf rotations.
 
 - [Lot 115 : réponses tardives et cadence](LOT_115_CONSERVATION_REPONSES_TARDIVES_CADENCE.md) : journal brut, contrôle des budgets et limites des commandes actives.
+
+- [Lot 116 : prévalidation et effacement](LOT_116_PREVALIDATION_JOURNAL_EFFACEMENT.md) : conservation du journal pendant les échanges d'effacement, contrôle de la cible de test et des libellés.

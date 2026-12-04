@@ -111,6 +111,14 @@ bool MEMSInterface::guardedClearFaults()
         const bool ok=family==MemsEcuFamily::Mems2J
             ? (m_mems2j && m_mems2j->clearFaults(cancelled,&acknowledgement))
             : (m_mems3 && m_mems3->clearFaults(cancelled,&acknowledgement));
+        // A 2J clear exchange can also receive late 21/23 frames. Preserve
+        // new evidence before the successful-clear cache update, or before
+        // cancellation bypasses the next polling cycle. Never publish it live.
+        if(family==MemsEcuFamily::Mems2J&&m_mems2j&&(ok||cancelled())){
+            const auto after=m_mems2j->values();
+            if(MemsStructuredSample::hasNewEvidence(after,prior))
+                publishTerminalEvidence(after,QStringLiteral("MEMS2J"));
+        }
         if(ok){
             // Preserve the acknowledged event even without a prior DTC read.
             const auto evidence=MemsStructuredSample::clearAcknowledgementEvidence(

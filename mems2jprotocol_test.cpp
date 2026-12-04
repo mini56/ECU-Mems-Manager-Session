@@ -1313,6 +1313,38 @@ int main(int argc, char **argv)
                 MemsStructuredSample::latestUnattributed21Received(only),
             "orphan-only receipt journalled, never qualified as live data");
     }
+    // Lot 116: a clear exchange may receive other frames before its ACK.
+    // The historical snapshot must be journalled before updating the live cache.
+    {
+        QVariantMap prior;
+        decodeMeasurement(0x09,QByteArray::fromHex("61090064"),&prior);
+        auto after=prior;
+        Ram2JTracker tracker;
+        const auto rom=QStringLiteral("ADJMP002");
+        const auto request=tracker.begin(rom,&after);
+        ok&=require(!request.isEmpty(),"clear exchange outstanding RAM context");
+        ok&=require(retainUnattributed21(&after,QByteArray::fromHex("61fe00ff"))&&
+            tracker.accept(QByteArray(1,char(0x63))+QByteArray(16,char(0xff)),rom,&after),
+            "late ordinary and RAM evidence during clear exchange");
+        archiveFaultReadBeforeClear(&after);
+        tracker.faultClearAcknowledged(&after);
+        ok&=require(MemsStructuredSample::hasNewEvidence(after,prior)&&
+            !MemsStructuredSample::hasNewEvidence(prior,prior),
+            "only new clear-exchange receipts need an extra journal record");
+        after.insert(QStringLiteral("_terminal_receipt"),true);
+        after.insert(QStringLiteral("_faults_current"),false);
+        const auto saved=MemsStructuredSample::readReceivedEvidenceJson(
+            MemsStructuredSample::receivedEvidenceJson(after));
+        const auto ack=MemsStructuredSample::clearAcknowledgementEvidence(
+            prior,QByteArray::fromHex("71cb"),QDateTime::currentMSecsSinceEpoch());
+        ok&=require(saved.value("_unattributed_21").toMap().value("61/FE").toString()==QStringLiteral("61FE00FF")&&
+            saved.value("_ram_packets").toMap().contains(QString::fromLatin1(request.toHex().toUpper()))&&
+            saved.value("rpm").toInt()==100&&
+            !MemsStructuredSample::currentFaultRead(saved,QDateTime::currentMSecsSinceEpoch())&&
+            !MemsStructuredSample::currentFaultRead(ack,QDateTime::currentMSecsSinceEpoch())&&
+            ack.value("_clear_acknowledged").toBool(),
+            "journal preserves late evidence independently of the clear acknowledgement");
+    }
     // Lot 108: frames already in the buffer belong to the old context.
     {
         QVariantMap v;
