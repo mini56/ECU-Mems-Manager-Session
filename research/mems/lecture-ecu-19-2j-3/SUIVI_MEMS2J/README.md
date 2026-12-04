@@ -17,6 +17,8 @@ Objectif : enrichir le logiciel en priorité avec les DTC et toutes les erreurs 
 
 - [Lot 66 : tampon, sauvegarde et pile système](LOT_66_ERREURS_INTERNES.md) : écritures par masque, deux avertissements distincts, structure de message et deux mots d'exception.
 
+- [Lot 67 : export et pile d'exception](LOT_67_EXPORT_ERREURS.md) : 44 zones vérifiées, masques de tampon, vecteurs CPU et plan de lecture complémentaire.
+
 À chaque lot suivant : lire ce dossier et AGENTS.md avant de rechercher; inscrire la question nouvelle, la preuve (firmware, adresse, fichier, ligne), le résultat négatif éventuel, la décision d'intégration, les tests réellement exécutés et les limites. Mettre à jour le registre et l'index. Ne pas traiter une preuve statique comme une validation sur ECU. Ne jamais utiliser les neuf firmwares comme liste d'autorisation. Pas de modification de DLL, anciens libellés, disposition, workflows ni lancement de run sans autorisation. Ne pas déclarer la recherche exhaustive avant preuve.
 
 Périmètre du dossier : recherches MEMS 2J récentes, pas l'intégralité historique des cinq générations. Les anciens dossiers et rapports demeurent inchangés. Les modifications d'application déjà enregistrées ne sont pas revalidées par cet index.
