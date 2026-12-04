@@ -524,6 +524,43 @@ int main(int argc, char **argv)
     beginMeasurementAttempt(&captured,0x25);
     retainReadRefusal(&captured,QByteArray::fromHex("2125"),QByteArray::fromHex("7f2110"));
     ok&=require(MemsStructuredSample::latest2JBlockRefusal(captured,QStringLiteral("61/25"))==QStringLiteral("7F2110"),"new refusal after positive receipt");
+    // Lot 61: all combinations of the three independent 61/11 status bits.
+    {
+        const auto key=QStringLiteral("sync_loss_logged");
+        QVariantMap sync;
+        for(unsigned bits=0;bits<8;++bits){
+            QByteArray packet=QByteArray::fromHex("611100");
+            packet[2]=char(bits);
+            const bool decodedSync=decodeMeasurement(0x11,packet,&sync);
+            ok&=require(decodedSync&&sync.value(key).toBool()==bool(bits&4u)&&
+                sync.value("primary_sync").toBool()==!(bits&1u)&&
+                sync.value("secondary_sync").toBool()==!(bits&2u)&&
+                sync.value("_received").toMap().value(key).toUInt()==bits&&
+                sync.value("_measurement_sources").toMap().value(key).toUInt()==0x11u&&
+                MemsStructuredSample::fieldAvailableForDisplay(sync,key,QDateTime::currentMSecsSinceEpoch())&&
+                !sync.contains("faults_raw")&&!sync.contains("_faults_current"),
+                "historical synchronization bit independent of current synchronization and DTC reception");
+        }
+        const auto rows=MemsStructuredSample::received2JDisplayRows(sync,QDateTime::currentMSecsSinceEpoch());
+        bool displayed=false;
+        for(const auto &row:rows)
+            if(row.address==QStringLiteral("61/11")&&row.current&&
+               row.description==QStringLiteral("Perte de synchronisation moteur mémorisée")&&
+               row.hex==QStringLiteral("Oui")&&row.received==QStringLiteral("7"))
+                displayed=true;
+        ok&=require(displayed,"synchronization history available in existing decoded data rows");
+        ok&=require(!decodeMeasurement(0x11,QByteArray::fromHex("6111"),&sync)&&
+            sync.value(key).toBool()&&!MemsStructuredSample::fieldAvailableForDisplay(sync,key,QDateTime::currentMSecsSinceEpoch()),
+            "truncated synchronization reply retains last value as historical evidence only");
+        ok&=require(decodeMeasurement(0x11,QByteArray::fromHex("611103fffffffa"),&sync)&&
+            sync.contains(key)&&!sync.value(key).toBool()&&
+            !sync.value("primary_sync").toBool()&&!sync.value("secondary_sync").toBool(),
+            "actual captured 61/11 status 03 is a received zero for history, not a missing value");
+        beginMeasurementAttempt(&sync,0x11);
+        retainReadRefusal(&sync,QByteArray::fromHex("2111"),QByteArray::fromHex("7f2110"));
+        ok&=require(!MemsStructuredSample::fieldAvailableForDisplay(sync,key,QDateTime::currentMSecsSinceEpoch()),
+            "refused synchronization read cannot supply a current history flag");
+    }
     // Actual positive payloads from the 337 capture (21 record IDs).
     // No invented physical interpretation: check every byte and zero.
     {

@@ -752,7 +752,11 @@ inline bool decodeMeasurement(quint8 id, const QByteArray &p, QVariantMap *out)
     case 0x11:
         if(p.size()>=3){
             set(QStringLiteral("primary_sync"),(byte(p,2)&1u)?0:1,byte(p,2));
-            set(QStringLiteral("secondary_sync"),(byte(p,2)&2u)?0:1,byte(p,2));decoded=true;
+            set(QStringLiteral("secondary_sync"),(byte(p,2)&2u)?0:1,byte(p,2));
+            // Lot 61: bit 2 copies cr_sync_loss_log in all nine archived ROMs.
+            // Historical evidence from 61/11, not a current fault read (61/19).
+            set(QStringLiteral("sync_loss_logged"),(byte(p,2)&4u)?1:0,byte(p,2));
+            decoded=true;
         }
         word("cam_position",3,1,0,"","cam_position");
         word("crank_position_deg",5,10,0,"°","cr_crank_position");break;

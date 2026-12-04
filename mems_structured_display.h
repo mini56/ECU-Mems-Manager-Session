@@ -84,7 +84,8 @@ inline List additional2JFields(){
     {"injection_transient_map_fast_gain",0,"","63","Gain transitoire pression rapide"},
     {"injection_transient_map_medium_gain",0,"","63","Gain transitoire pression moyenne"},
     {"injection_transient_map_slow_gain",0,"","63","Gain transitoire pression lente"},
-    {"injection_async_fine_gain",0,"ms/°","63","Gain fin injection asynchrone"}
+    {"injection_async_fine_gain",0,"ms/°","63","Gain fin injection asynchrone"},
+    {"sync_loss_logged",0,"0/1","61/11","Perte de synchronisation moteur mémorisée"}
   };
   return List{rows,int(sizeof(rows)/sizeof(rows[0]))};
 }
