@@ -18,8 +18,12 @@ static mems_diagnostic_result read_ram_impl(mems_info* info,bool local_echo,
     if(completed_out)*completed_out=0;
     if(cancelled(&t))return MEMS_DIAG_CANCELLED;
     input=(mems_mode4_read_request*)malloc(count*sizeof(*input));
-    output=(uint16_t*)malloc(count*sizeof(*output));
-    if(!input||!output){free(input);free(output);return r;}
+    /* Partial evidence has a nonoverlapping caller buffer and explicitly
+     * publishes completed reads even on failure. Do not require a second
+     * full-sized allocation to retain that evidence. Historical atomic
+     * output still requires staging, including overlapping buffers. */
+    output=completed_out?values:(uint16_t*)malloc(count*sizeof(*output));
+    if(!input||!output){free(input);if(!completed_out)free(output);return r;}
     memcpy(input,requests,count*sizeof(*input));
     for(size_t i=0;i<count;++i)
         if((input[i].width!=1u&&input[i].width!=2u)||
@@ -68,12 +72,12 @@ static mems_diagnostic_result read_ram_impl(mems_info* info,bool local_echo,
     }
     if(!SetCommTimeouts(info->sd,&saved))r=MEMS_DIAG_RESTORE_FAILED;
     if(r==MEMS_DIAG_OK&&cancel&&cancel(user))r=MEMS_DIAG_CANCELLED;
-    if((r==MEMS_DIAG_OK||completed_out)&&completed)memmove(values,output,completed*sizeof(*values));
+    if(!completed_out&&r==MEMS_DIAG_OK&&completed)memmove(values,output,completed*sizeof(*values));
     if(completed_out)*completed_out=completed;
 done:
     mems_unlock(info);
 release:
-    free(input);free(output);
+    free(input);if(!completed_out)free(output);
     return r;
 }
 mems_diagnostic_result mems_manager_mode4_read_ram(mems_info* info,bool local_echo,
@@ -113,9 +117,11 @@ static mems_diagnostic_result read_rom_impl(mems_info* info,bool local_echo,
     if(first_word<qualified_start||last_word+2u>qualified_end)return MEMS_DIAG_INVALID;
     if(completed_out)*completed_out=0;
     if(cancelled(&t))return MEMS_DIAG_CANCELLED;
-    staged=(uint8_t*)malloc(length);
+    /* Partial reads can retain each qualified word directly; the
+     * historical atomic API keeps its private buffer. */
+    staged=completed_out?output:(uint8_t*)malloc(length);
     if(!staged)return MEMS_DIAG_IO_FAILED;
-    if(!mems_lock(info)){free(staged);return MEMS_DIAG_IO_FAILED;}
+    if(!mems_lock(info)){if(!completed_out)free(staged);return MEMS_DIAG_IO_FAILED;}
     if(!mems_is_connected(info)||!GetCommTimeouts(info->sd,&saved))goto done;
     temporary.ReadIntervalTimeout=1;
     temporary.ReadTotalTimeoutConstant=12;
@@ -161,11 +167,11 @@ static mems_diagnostic_result read_rom_impl(mems_info* info,bool local_echo,
     }
     if(!SetCommTimeouts(info->sd,&saved))r=MEMS_DIAG_RESTORE_FAILED;
     if(r==MEMS_DIAG_OK&&cancel&&cancel(user))r=MEMS_DIAG_CANCELLED;
-    if((r==MEMS_DIAG_OK||completed_out)&&completed)memmove(output,staged,completed);
+    if(!completed_out&&r==MEMS_DIAG_OK&&completed)memmove(output,staged,completed);
     if(completed_out)*completed_out=completed;
 done:
     mems_unlock(info);
-    free(staged);
+    if(!completed_out)free(staged);
     return r;
 }
 

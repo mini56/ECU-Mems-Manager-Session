@@ -1,12 +1,14 @@
 #include "mode4_memory.h"
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
 static struct {
     bool echo, pending, fail_restore, fail_timeout_restore;
     uint8_t mode, block, wire[16], tx[64];
     unsigned writes, reads, locks, unlocks, sets, pos, n, bad;
     unsigned fail_write_at, bad_reply_at, fail_read_at, cancel_at;
     unsigned gap_at,gap_pos,gap_left,truncate_at,extra_at;
+    unsigned allocations,fail_alloc_at,frees;
     ULONGLONG clock;
 } g;
 static unsigned checks, failures;
@@ -62,7 +64,16 @@ static void fake_trace(HANDLE h,int dir,uint64_t tick,const uint8_t* p,size_t n)
 #define GetTickCount64 fake_clock
 #define Sleep fake_sleep
 #define mems_internal_trace_bytes fake_trace
+static void* fake_malloc(size_t size){
+    ++g.allocations;
+    return g.allocations==g.fail_alloc_at?NULL:malloc(size);
+}
+static void fake_free(void* p){if(p)++g.frees;free(p);}
+#define malloc fake_malloc
+#define free fake_free
 #include "mode4_memory.c"
+#undef malloc
+#undef free
 static void reset(bool echo){memset(&g,0,sizeof(g));g.mode=0x50;g.echo=echo;}
 int main(void){
     mems_info info={(HANDLE)1,(HANDLE)1};uint16_t out[8];
@@ -258,6 +269,32 @@ int main(void){
         reset(true);g.truncate_at=6;out[0]=0xDEAD;
         CHECK(mems_manager_mode4_read_ram(&info,true,&req,1,out,1,NULL,NULL)==MEMS_DIAG_RESTORE_FAILED);
         CHECK(g.writes==6&&out[0]==0xDEAD);
+    }
+    /* A caller-owned partial destination does not require full-result
+     * staging. Historical atomic reads retain their allocation semantics. */
+    for(unsigned echo=0;echo<2u;++echo){
+        const mems_mode4_read_request req[2]={{0x2000,2},{0x2002,2}};
+        uint8_t bytes[4];size_t completed;
+        reset(echo!=0);g.fail_alloc_at=2;out[0]=out[1]=0xDEAD;completed=999;
+        CHECK(mems_manager_mode4_read_ram_partial(&info,g.echo,req,2,out,2,&completed,NULL,NULL)==MEMS_DIAG_OK);
+        CHECK(g.allocations==1&&g.frees==1&&completed==2&&out[0]==sample(0x20,0)&&out[1]==sample(0x20,1));
+        CHECK(g.mode==0x50&&g.locks==g.unlocks&&g.sets==2);
+        reset(echo!=0);g.fail_alloc_at=2;out[0]=out[1]=0xDEAD;
+        CHECK(mems_manager_mode4_read_ram(&info,g.echo,req,2,out,2,NULL,NULL)==MEMS_DIAG_IO_FAILED);
+        CHECK(g.allocations==2&&g.frees==1&&!g.writes&&out[0]==0xDEAD&&out[1]==0xDEAD);
+        reset(echo!=0);g.fail_alloc_at=1;out[0]=out[1]=0xDEAD;completed=999;
+        CHECK(mems_manager_mode4_read_ram_partial(&info,g.echo,req,2,out,2,&completed,NULL,NULL)==MEMS_DIAG_IO_FAILED);
+        CHECK(g.allocations==1&&!g.frees&&!g.writes&&completed==0&&out[0]==0xDEAD&&out[1]==0xDEAD);
+        reset(echo!=0);g.fail_alloc_at=1;memset(bytes,0xCD,sizeof(bytes));completed=999;
+        CHECK(mems_manager_mode4_read_rom_partial(&info,g.echo,0x2000,0x3000,0x2000,3,bytes,sizeof(bytes),&completed,NULL,NULL)==MEMS_DIAG_OK);
+        CHECK(!g.allocations&&!g.frees&&completed==3&&bytes[0]==(uint8_t)sample(0x20,0)&&bytes[1]==0x20&&bytes[2]==(uint8_t)sample(0x20,1)&&bytes[3]==0xCD);
+        CHECK(g.mode==0x50&&g.locks==g.unlocks&&g.sets==2);
+        reset(echo!=0);g.fail_alloc_at=1;memset(bytes,0xCD,sizeof(bytes));
+        CHECK(mems_manager_mode4_read_rom_range(&info,g.echo,0x2000,0x3000,0x2000,3,bytes,sizeof(bytes),NULL,NULL)==MEMS_DIAG_IO_FAILED);
+        CHECK(g.allocations==1&&!g.frees&&!g.writes&&bytes[0]==0xCD&&bytes[1]==0xCD&&bytes[2]==0xCD&&bytes[3]==0xCD);
+        reset(echo!=0);g.fail_alloc_at=1;g.fail_restore=true;memset(bytes,0xCD,sizeof(bytes));completed=999;
+        CHECK(mems_manager_mode4_read_rom_partial(&info,g.echo,0x2000,0x3000,0x2000,2,bytes,sizeof(bytes),&completed,NULL,NULL)==MEMS_DIAG_RESTORE_FAILED);
+        CHECK(!g.allocations&&!g.frees&&completed==2&&bytes[0]==(uint8_t)sample(0x20,0)&&bytes[1]==0x20&&bytes[2]==0xCD);
     }
     printf("MODE4_MEMORY %u/%u\n",checks-failures,checks);return failures?1:0;
 }

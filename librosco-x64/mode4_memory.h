@@ -48,7 +48,10 @@ ROSCO_API mems_diagnostic_result mems_manager_mode4_read_rom_range(mems_info* in
  * is not a delimiter. Only a fully qualified quiet-delimited reply counts
  * as received. No further word request starts after cancellation.
  * Mandatory restoration remains. Buffers and completed must not overlap.
- * Same qualified-address contract. */
+ * Qualified values may be stored directly as they arrive; inspect outputs
+ * only after return, not from callbacks or another thread. RAM requests
+ * are still snapshotted. No full-size private result buffer is required
+ * by the partial APIs. Same qualified-address contract. */
 ROSCO_API mems_diagnostic_result mems_manager_mode4_read_ram_partial(
     mems_info* info,bool local_echo,const mems_mode4_read_request* requests,
     size_t count,uint16_t* values,size_t capacity,size_t* completed,
