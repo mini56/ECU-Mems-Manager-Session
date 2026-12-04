@@ -405,7 +405,11 @@ private:
     {
         m_dashboard->setVisible(selection!=QStringLiteral("3"));
         m_dashboard->clearCurrentValues(false);
-        if(selection==QStringLiteral("2J"))m_dashboard->setStructured2JMapping(QString(),false);
+        if(selection==QStringLiteral("2J")){
+            m_dashboard->setStructured2JMapping(QString(),false);
+            // Same display scales as the live 2J presentation, no sample.
+            m_dashboard->appendStructured2J(QVariantMap{});
+        }
         else m_dashboard->setMapping(QString(),false,false);
         m_dashboard->setReadMode(QStringLiteral("disconnected"));
     }

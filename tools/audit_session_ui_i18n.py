@@ -13,7 +13,7 @@ keys = (list(range(2982500,2982534))+list(range(2982400,2982426))+list(range(298
         list(range(16600,16613))+list(range(16700,16714))+
         list(range(16801,16828))+[16831,16832,16833]+
         list(range(16840,16864))+[16880]+list(range(16890,16898))+
-        list(range(16900,16939))+list(range(16940,16972))+[6208,6109])
+        list(range(16900,16939))+list(range(16940,16972))+[6208,6109,2982600,2982601,2982602])
 errors = []
 def check(condition, message):
     if not condition: errors.append(message)

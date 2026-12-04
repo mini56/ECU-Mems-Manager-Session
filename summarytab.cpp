@@ -708,7 +708,11 @@ void SummaryTab::update2JReceiptRows(const QVariantMap &values,int knownCount,bo
                     ?I18n::mems2JAdditionalText(entry.hex):entry.hex);
             QString tip=I18n::text(29062).arg(entry.address)+QStringLiteral("\n")+entry.received;
             if(entry.at>0)tip+=QStringLiteral("\n")+QDateTime::fromMSecsSinceEpoch(entry.at).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss.zzz"));
-            if(offline)tip+=QStringLiteral("\n")+I18n::text(29048);
+            if(offline){
+                if(!entry.documentaryUnit.isEmpty()&&entry.documentaryUnit!=QStringLiteral("0/1"))
+                    tip+=QStringLiteral("\n")+entry.documentaryUnit;
+                tip+=QStringLiteral("\n")+I18n::text(29048);
+            }
             else if(!entry.current)tip+=QStringLiteral("\n")+I18n::text(2974001);
             table->item(row,0)->setText(entry.description.isEmpty()?entry.address:I18n::mems2JAdditionalLabel(entry.translationKey,entry.description));
             table->item(row,1)->setIcon(QIcon(":/icons/helpbubble.png"));

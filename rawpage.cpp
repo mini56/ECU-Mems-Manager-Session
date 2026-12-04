@@ -150,7 +150,11 @@ void updateRawData2JBytes(QWidget *page,const QVariantMap &values,bool offline)
                 entry.received,offline?QStringLiteral("--"):entry.current?interpreted:interpreted+QStringLiteral(" — ")+I18n::text(2974001)};
             QString tip=I18n::text(29062).arg(entry.address)+QStringLiteral("\n")+entry.received;
             if(entry.at>0)tip+=QStringLiteral("\n")+QDateTime::fromMSecsSinceEpoch(entry.at).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss.zzz"));
-            if(offline)tip+=QStringLiteral("\n")+I18n::text(29048);
+            if(offline){
+                if(!entry.documentaryUnit.isEmpty()&&entry.documentaryUnit!=QStringLiteral("0/1"))
+                    tip+=QStringLiteral("\n")+entry.documentaryUnit;
+                tip+=QStringLiteral("\n")+I18n::text(29048);
+            }
             else if(!entry.current)tip+=QStringLiteral("\n")+I18n::text(2974001);
             for(int col=0;col<4;++col){
                 auto *label=qobject_cast<QLabel*>(layout->itemAtPosition(row,col)->widget());

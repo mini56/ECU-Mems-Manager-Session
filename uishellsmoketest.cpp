@@ -2491,7 +2491,42 @@ int runUiShellSmokeTest(QApplication &app)
         if(!startupMenu)logSmoke(QStringLiteral("FAIL first rendered startup navigation"));
         const bool instrumentsOnly=app.arguments().contains(QStringLiteral("--session224-instruments"));
         const bool layoutOk=(settingsOnly?verifySettingsLayout(window):(instrumentsOnly?verifyInstrumentLayout224(window):verifyUi(window)))&&startupMenu;
-        const bool ok=layoutOk&&(settingsOnly||!instrumentsOnly||verifyDiagnosticFaultText(window));
+        bool ok=layoutOk&&(settingsOnly||!instrumentsOnly||verifyDiagnosticFaultText(window));
+        if(!settingsOnly){
+            auto *option=window.findChild<QComboBox*>(QStringLiteral("defaultEcuSelection"));
+            auto *summary=window.findChild<SummaryTab*>();
+            auto *reset=window.findChild<QPushButton*>(QStringLiteral("m_resetECUButton"));
+            auto *actuator=window.findChild<QWidget*>(QStringLiteral("actuatorListCard"));
+            bool preview=option&&option->count()==5&&summary&&reset&&actuator;
+            int starts=0;
+            const auto trace=QObject::connect(&window,&MainWindow::requestToStartPolling,&window,[&](){++starts;});
+            if(preview)for(const char *selection:{"1.3","1.6","1.9","2J","3","1.9"}){
+                const QString id=QString::fromLatin1(selection);
+                preview=window.showOfflineEcuPresentation(id)&&preview;
+                const bool structured=id==QStringLiteral("2J")||id==QStringLiteral("3");
+                preview=preview&&window.isEcuDisconnected()&&!window.memsInterface()->isConnected()&&
+                    window.property("offlineEcuPresentation").toString()==id&&
+                    !window.property("session221DisplayConnected").toBool()&&!reset->isEnabled()&&
+                    actuator->isHidden()==structured&&starts==0;
+                if(structured){
+                    int rows=0;
+                    for(auto *table:summary->findChildren<QTableWidget*>())
+                        for(int row=0;row<table->rowCount();++row)if(!table->isRowHidden(row)){
+                            ++rows;
+                            auto *item=table->item(row,2);
+                            preview=preview&&item&&item->text()==QStringLiteral("--");
+                        }
+                    const int expected=id==QStringLiteral("2J")?
+                        MemsStructuredDisplay::fields(false).count+MemsStructuredDisplay::additional2JFields().count:
+                        MemsStructuredDisplay::fields(true).count;
+                    preview=preview&&rows==expected;
+                    logSmoke(QStringLiteral("OFFLINE %1: %2/%3 documented rows").arg(id).arg(rows).arg(expected));
+                }
+            }
+            QObject::disconnect(trace);
+            logSmoke(preview?QStringLiteral("SESSION_350_OFFLINE_PRESENTATION_PASS"):QStringLiteral("SESSION_350_OFFLINE_PRESENTATION_FAIL"));
+            ok=ok&&preview;
+        }
         logSmoke(ok?QStringLiteral("Checks PASS"):QStringLiteral("Checks FAIL"));
         window.close();
         logSmoke(QStringLiteral("After close"));

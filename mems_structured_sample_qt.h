@@ -123,6 +123,7 @@ struct Received2JRow {
     bool current,refused;
     QString description;
     QString translationKey; // only the additional 2J catalogue rows
+    QString documentaryUnit; // presentation-only; never a received value
 };
 // Presentation-only descriptors, without any received data or timestamp.
 // The existing table renderers use these solely for the disconnected view.
@@ -132,7 +133,7 @@ inline QList<Received2JRow> catalogue2JDisplayRows(){
     for(int i=0;i<fields.count;++i){
         const auto &f=fields.rows[i];
         rows.append(Received2JRow{QString::fromLatin1(f.packet),QStringLiteral("--"),QStringLiteral("--"),0,false,false,
-            QString::fromUtf8(f.rawLabel),QString::fromLatin1(f.key)});
+            QString::fromUtf8(f.rawLabel),QString::fromLatin1(f.key),QString::fromUtf8(f.unit)});
     }
     return rows;
 }
@@ -337,7 +338,7 @@ struct ComplementaryLambda2JFault {
     QString key,label;
     bool current,asserted;
 };
-inline QList<ComplementaryLambda2JFault> complementaryLambda2JFaults(const QVariantMap &values,qint64 now){
+inline QList<ComplementaryLambda2JFault> complementaryLambda2JFaults(const QVariantMap &values,qint64 now,bool offline=false){
     QList<ComplementaryLambda2JFault> result;
     const auto fields=MemsStructuredDisplay::additional2JFields();
     const auto available=values.value(QStringLiteral("_measurement_available")).toMap();
@@ -345,64 +346,64 @@ inline QList<ComplementaryLambda2JFault> complementaryLambda2JFaults(const QVari
         const auto &f=fields.rows[i];
         const QString key=QString::fromLatin1(f.key);
         if(!key.startsWith(QStringLiteral("lambda_fault"))||!complementaryLambda2JField(key)||
-           (!values.contains(key)&&!available.contains(key)))continue;
-        const bool current=currentComplementaryLambda2J(values,key,now);
+           (!offline&&!values.contains(key)&&!available.contains(key)))continue;
+        const bool current=!offline&&currentComplementaryLambda2J(values,key,now);
         result.append(ComplementaryLambda2JFault{key,QString::fromUtf8(f.rawLabel),current,
             current&&values.value(key).toBool()});
     }
     return result;
 }
-inline QList<ComplementaryLambda2JFault> complementaryBackup2JStates(const QVariantMap &values,qint64 now){
+inline QList<ComplementaryLambda2JFault> complementaryBackup2JStates(const QVariantMap &values,qint64 now,bool offline=false){
     QList<ComplementaryLambda2JFault> result;
     const auto fields=MemsStructuredDisplay::additional2JFields();
     const auto available=values.value(QStringLiteral("_measurement_available")).toMap();
     for(int i=0;i<fields.count;++i){
         const auto &f=fields.rows[i];
         const QString key=QString::fromLatin1(f.key);
-        if(!complementaryBackup2JField(key)||(!values.contains(key)&&!available.contains(key)))continue;
-        const bool current=currentComplementaryDiagnostic2J(values,key,now);
+        if(!complementaryBackup2JField(key)||(!offline&&!values.contains(key)&&!available.contains(key)))continue;
+        const bool current=!offline&&currentComplementaryDiagnostic2J(values,key,now);
         result.append(ComplementaryLambda2JFault{key,QString::fromUtf8(f.rawLabel),current,
             current&&values.value(key).toBool()});
     }
     return result;
 }
-inline QList<ComplementaryLambda2JFault> complementaryEngine2JStates(const QVariantMap &values,qint64 now){
+inline QList<ComplementaryLambda2JFault> complementaryEngine2JStates(const QVariantMap &values,qint64 now,bool offline=false){
     QList<ComplementaryLambda2JFault> result;
     const auto fields=MemsStructuredDisplay::additional2JFields();
     const auto available=values.value(QStringLiteral("_measurement_available")).toMap();
     for(int i=0;i<fields.count;++i){
         const auto &f=fields.rows[i];
         const QString key=QString::fromLatin1(f.key);
-        if(!complementaryEngine2JField(key)||(!values.contains(key)&&!available.contains(key)))continue;
-        const bool current=currentComplementaryDiagnostic2J(values,key,now);
+        if(!complementaryEngine2JField(key)||(!offline&&!values.contains(key)&&!available.contains(key)))continue;
+        const bool current=!offline&&currentComplementaryDiagnostic2J(values,key,now);
         result.append(ComplementaryLambda2JFault{key,QString::fromUtf8(f.rawLabel),current,
             current&&values.value(key).toBool()});
     }
     return result;
 }
-inline QList<ComplementaryLambda2JFault> complementaryCommunication2JStates(const QVariantMap &values,qint64 now){
+inline QList<ComplementaryLambda2JFault> complementaryCommunication2JStates(const QVariantMap &values,qint64 now,bool offline=false){
     QList<ComplementaryLambda2JFault> result;
     const auto fields=MemsStructuredDisplay::additional2JFields();
     const auto available=values.value(QStringLiteral("_measurement_available")).toMap();
     for(int i=0;i<fields.count;++i){
         const auto &f=fields.rows[i];
         const QString key=QString::fromLatin1(f.key);
-        if(!complementaryCommunication2JField(key)||(!values.contains(key)&&!available.contains(key)))continue;
-        const bool current=currentComplementaryDiagnostic2J(values,key,now);
+        if(!complementaryCommunication2JField(key)||(!offline&&!values.contains(key)&&!available.contains(key)))continue;
+        const bool current=!offline&&currentComplementaryDiagnostic2J(values,key,now);
         result.append(ComplementaryLambda2JFault{key,QString::fromUtf8(f.rawLabel),current,
             current&&values.value(key).toBool()});
     }
     return result;
 }
-inline QList<ComplementaryLambda2JFault> complementaryStorage2JStates(const QVariantMap &values,qint64 now){
+inline QList<ComplementaryLambda2JFault> complementaryStorage2JStates(const QVariantMap &values,qint64 now,bool offline=false){
     QList<ComplementaryLambda2JFault> result;
     const auto fields=MemsStructuredDisplay::additional2JFields();
     const auto available=values.value(QStringLiteral("_measurement_available")).toMap();
     for(int i=0;i<fields.count;++i){
         const auto &f=fields.rows[i];
         const QString key=QString::fromLatin1(f.key);
-        if(!complementaryStorage2JField(key)||(!values.contains(key)&&!available.contains(key)))continue;
-        const bool current=currentComplementaryDiagnostic2J(values,key,now);
+        if(!complementaryStorage2JField(key)||(!offline&&!values.contains(key)&&!available.contains(key)))continue;
+        const bool current=!offline&&currentComplementaryDiagnostic2J(values,key,now);
         result.append(ComplementaryLambda2JFault{key,QString::fromUtf8(f.rawLabel),current,
             current&&values.value(key).toBool()});
     }

@@ -37,6 +37,7 @@
 #include "mems_partial_state.h"
 #include "mems_structured_sample_qt.h"
 #include "mems2jprotocol.h"
+#include "mems3protocol.h"
 #include "mems220_presentation.h"
 #include <QDateTime>
 #include <qledindicator/qledindicator.h>
@@ -1331,11 +1332,18 @@ static void update2JFaultIndicators(QMainWindow *window,bool received,const QVar
         }
     }
 }
-void updateErrorStructuredFaults(QMainWindow *window,const QString &family,const QStringList &faults,bool received,bool complete,const QVariantMap *values)
+void updateErrorStructuredFaults(QMainWindow *window,const QString &family,const QStringList &faults,bool received,bool complete,const QVariantMap *values,bool offline)
 {
     if(!window)return;
     const bool is2J=family==QStringLiteral("MEMS 2J");
-    setMems2JErrorLayout(window,is2J);
+    const bool catalogue3=offline&&family==QStringLiteral("MEMS 3");
+    // Reuse the same structured DTC widget, without showing 2J bit panels
+    // for the MEMS 3 documentary view.
+    setMems2JErrorLayout(window,is2J||catalogue3);
+    if(catalogue3){
+        for(const char *name:{"errors2JStored","errors2JLive","errors2JGroups"})
+            if(auto *panel=window->findChild<QWidget*>(QString::fromLatin1(name)))panel->hide();
+    }
     if(is2J){
         update2JFaultIndicators(window,received,values);
         struct State {int row,key;const char *field;};
@@ -1368,37 +1376,43 @@ void updateErrorStructuredFaults(QMainWindow *window,const QString &family,const
         if(!unassigned.isEmpty())lines<<I18n::text(29002)<<unassigned;
         if(!received||!complete)lines<<I18n::text(29048);
         else if(faults.isEmpty()&&unassigned.isEmpty())lines<<I18n::text(29003);
+        if(catalogue3){
+            // Exact IDs already implemented by Mems3Protocol::faultDescription.
+            // These are descriptions, never present/stored fault observations.
+            for(quint16 code:{quint16(0x1232),quint16(0x0650),quint16(0x0481),quint16(0x1508),quint16(0x1186),quint16(0x1185),quint16(0x1192),quint16(0x0445),quint16(0x0480),quint16(0x1610),quint16(0x0113),quint16(0x0118),quint16(0x0122),quint16(0x0562),quint16(0x0197),quint16(0x0462),quint16(0x0340),quint16(0x0106),quint16(0x1316),quint16(0x0170),quint16(0x0655)})
+                lines<<QStringLiteral("%1 : %2 — --").arg(QStringLiteral("%1").arg(code,4,16,QChar('0')).toUpper(),Mems3Protocol::faultDescription(code));
+        }
         if(is2J&&values){
             // Reuse the existing scrollable fault list; never merge 63 flags
             // into 61/19 counts or infer a healthy sensor from no response.
             lines<<I18n::mems2JAdditionalText(QStringLiteral("Lambda — 23/63"));
-            const auto supplemental=MemsStructuredSample::complementaryLambda2JFaults(*values,QDateTime::currentMSecsSinceEpoch());
+            const auto supplemental=MemsStructuredSample::complementaryLambda2JFaults(*values,QDateTime::currentMSecsSinceEpoch(),offline);
             if(supplemental.isEmpty())lines<<I18n::text(29048);
             for(const auto &fault:supplemental)
                 lines<<I18n::mems2JAdditionalLabel(fault.key,fault.label)+QStringLiteral(" : ")+(fault.current?
                     I18n::text(fault.asserted?29038:29039):QStringLiteral("--"));
-            const auto backup=MemsStructuredSample::complementaryBackup2JStates(*values,QDateTime::currentMSecsSinceEpoch());
+            const auto backup=MemsStructuredSample::complementaryBackup2JStates(*values,QDateTime::currentMSecsSinceEpoch(),offline);
             if(!backup.isEmpty()){
                 lines<<I18n::mems2JAdditionalText(QStringLiteral("Secours capteurs — 23/63"));
                 for(const auto &state:backup)
                     lines<<I18n::mems2JAdditionalLabel(state.key,state.label)+QStringLiteral(" : ")+(state.current?
                         I18n::text(state.asserted?29038:29039):QStringLiteral("--"));
             }
-            const auto communication=MemsStructuredSample::complementaryCommunication2JStates(*values,QDateTime::currentMSecsSinceEpoch());
+            const auto communication=MemsStructuredSample::complementaryCommunication2JStates(*values,QDateTime::currentMSecsSinceEpoch(),offline);
             if(!communication.isEmpty()){
                 lines<<I18n::mems2JAdditionalText(QStringLiteral("Communication interne ECU — 23/63"));
                 for(const auto &state:communication)
                     lines<<I18n::mems2JAdditionalLabel(state.key,state.label)+QStringLiteral(" : ")+(state.current?
                         I18n::text(state.asserted?29038:29039):QStringLiteral("--"));
             }
-            const auto storage=MemsStructuredSample::complementaryStorage2JStates(*values,QDateTime::currentMSecsSinceEpoch());
+            const auto storage=MemsStructuredSample::complementaryStorage2JStates(*values,QDateTime::currentMSecsSinceEpoch(),offline);
             if(!storage.isEmpty()){
                 lines<<I18n::mems2JAdditionalText(QStringLiteral("Avertissements de sauvegarde — 23/63"));
                 for(const auto &state:storage)
                     lines<<I18n::mems2JAdditionalLabel(state.key,state.label)+QStringLiteral(" : ")+(state.current?
                         I18n::text(state.asserted?29038:29039):QStringLiteral("--"));
             }
-            const auto engine=MemsStructuredSample::complementaryEngine2JStates(*values,QDateTime::currentMSecsSinceEpoch());
+            const auto engine=MemsStructuredSample::complementaryEngine2JStates(*values,QDateTime::currentMSecsSinceEpoch(),offline);
             if(!engine.isEmpty()){
                 lines<<I18n::mems2JAdditionalText(QStringLiteral("Démarrage et synchronisation — 23/63"));
                 for(const auto &state:engine)

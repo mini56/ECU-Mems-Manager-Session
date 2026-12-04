@@ -226,6 +226,7 @@ void OptionsDialog::setupWidgets()
       m_defaultEcuBox->addItem(QStringLiteral("MEMS ")+QString::fromLatin1(id),QString::fromLatin1(id));
   m_defaultEcuBox->setCurrentIndex(m_defaultEcuBox->findData(m_defaultEcu));
   m_defaultEcuBox->setToolTip(I18n::text(2982602));
+  m_defaultEcuBox->setProperty("helpBubbleNoIcon",true);
 
   m_desktopShortcutBox = new QCheckBox(
       I18n::text(6107) /* EN: Create and maintain a Desktop shortcut */, this);
