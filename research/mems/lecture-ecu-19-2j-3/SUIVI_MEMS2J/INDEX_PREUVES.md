@@ -58,3 +58,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - [Lot 73](LOT_73_REACTIVATION_HISTORIQUES_DTC.md) — neuf comparateurs analogiques et machines lambda; 54 sites d'appel analogiques et 9 états confirmés sans réinscription.
 
 - [Lot 74](LOT_74_CORRELATION_ERREURS_COMPLEMENTAIRES.md) — audit statique du décodeur RAM, corrélation et fraîcheur; aucun test exécuté.
+
+- [Lot 75](LOT_75_FORMAT_EXCEPTION_CPU32.md) — interprétation du préfixe CPU32 par documentation processeur et copies ASM, sans capture ECU.

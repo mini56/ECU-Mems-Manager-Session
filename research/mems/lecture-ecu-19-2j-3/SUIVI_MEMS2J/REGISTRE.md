@@ -23,6 +23,7 @@
 | Déclenchement EEPROM | 9/9 conditions de stockage et sélection A/5, contrôle de somme sur 28 bits; producteur direct demande 8/9 | [72](LOT_72_DECLENCHEMENT_SAUVEGARDE_DTC.md) | Réactivation partiellement qualifiée au lot 73, exploitation complémentaire; ne pas refaire sélection et transferts |
 | Réactivation après effacement | 9/9 comparateurs analogiques, 36 chemins commande bits 1–4, 18 contrôles température, 9/9 états 3 lambda sans réinscription | [73](LOT_73_REACTIVATION_HISTORIQUES_DTC.md) | Corrélation des lectures et exploitation complémentaire; cadence et autres producteurs seulement avec preuve nouvelle |
 | Intégration erreurs RAM | Audit source : conversion signée sans masque, collision théorique de tailles, 63 sans attente non conservé dans le tracker, fraîcheur après effacement non qualifiée | [74](LOT_74_CORRELATION_ERREURS_COMPLEMENTAIRES.md) | Préparer corrélation et décodage; pas de nouveau balayage ROM |
+| Cadre d'exception CPU32 | Préfixe de huit octets interprété (SR, PC, format, déplacement vecteur); format 0/2/C documenté; limites BGND et fraîcheur | [75](LOT_75_FORMAT_EXCEPTION_CPU32.md) | Vérifier validité de la copie et exploitation; pas de nouveau balayage des vecteurs |
 | Traductions, essais compilés, contrôle visuel/matériel | Non validés pour l'ensemble des lots récents | 53–61 | Regrouper et exécuter uniquement après autorisation |
 
 ## Ordre de reprise
