@@ -207,3 +207,5 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 - [Lot 126](LOT_126_LIBERATION_IAC_PREUVES_TRANSITIVES.md) — preuve supplémentaire : d6 réutilisé dans l'acquisition analogique entre transactions; le format court B2 efface uniquement le masque, sans appeler le gestionnaire IAC. Libération universelle et délai effectif non démontrés, aucune commande active ajoutée.
 
 - [Lot 127](LOT_127_LIBERATION_GLOBALE_SESSION.md) — rectification du lot 113 : cancellation du forçage par changement de session présente dans les neuf ROM, y compris KMJ7V001; service 20 classe 2 et nettoyage global reliés, ACK distinct de la libération. Arrêt individuel B2 et validation matérielle restent ouverts.
+
+- [Lot 128](LOT_128_AUDIT_LIBERATION_VERROU_IAC.md) — audit des deux ASM directs : la libération de type 2 ne traite pas le verrou IAC indépendant (type 6) ; la confirmation du retour normal exige de distinguer les deux états. Aucune commande active ni validation matérielle.
