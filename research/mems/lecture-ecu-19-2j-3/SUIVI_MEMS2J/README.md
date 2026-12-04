@@ -120,3 +120,5 @@ Périmètre du dossier : recherches MEMS 2J récentes, pas l'intégralité histo
 - [Lot 113 : retour de purge](LOT_113_INTEGRATION_RETOUR_PURGE.md) : quatre valeurs complémentaires sans confondre commande et mesure physique.
 
 - [Lot 114 : contrôle transversal RAM](LOT_114_AUDIT_TRANSVERSAL_FENETRES_RAM.md) : catalogue, conservation et tests sources des neuf rotations.
+
+- [Lot 115 : réponses tardives et cadence](LOT_115_CONSERVATION_REPONSES_TARDIVES_CADENCE.md) : journal brut, contrôle des budgets et limites des commandes actives.

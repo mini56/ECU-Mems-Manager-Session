@@ -524,8 +524,18 @@ inline qint64 latestRefusalReceived(const QVariantMap &values){
         if(!it.value().toString().isEmpty())latest=qMax(latest,times.value(it.key()).toLongLong());
     return latest;
 }
+// Unattributed 21 replies count for the journal, not for fresh measurements.
+inline qint64 latestUnattributed21Received(const QVariantMap &values){
+    const auto packets=values.value(QStringLiteral("_unattributed_21")).toMap();
+    const auto times=values.value(QStringLiteral("_unattributed_21_at")).toMap();
+    qint64 latest=0;
+    for(auto it=times.cbegin();it!=times.cend();++it)
+        if(!packets.value(it.key()).toString().isEmpty())latest=qMax(latest,it.value().toLongLong());
+    return latest;
+}
 inline qint64 latestJournalEvidence(const QVariantMap &values){
-    return qMax(qMax(latestEvidenceReceived(values),clearAcknowledgedAt(values)),latestRefusalReceived(values));
+    return qMax(qMax(qMax(latestEvidenceReceived(values),clearAcknowledgedAt(values)),latestRefusalReceived(values)),
+                latestUnattributed21Received(values));
 }
 inline QVariantMap clearAcknowledgementEvidence(const QVariantMap &prior,const QByteArray &reply,qint64 at){
     if(reply.isEmpty()||at<=0)return {};
@@ -548,7 +558,8 @@ inline QVariantMap clearAcknowledgementEvidence(const QVariantMap &prior,const Q
 // The row belongs to the later acknowledgement event, not to an earlier
 // point in the CSV timeline where replay would reject it as out of order.
 inline qint64 recordTime(const QVariantMap &values,const QString &family,qint64 now){
-    const qint64 received=qMax(latestEvidenceReceived(values),latestRefusalReceived(values));
+    const qint64 received=qMax(qMax(latestEvidenceReceived(values),latestRefusalReceived(values)),
+                              latestUnattributed21Received(values));
     const qint64 clearedAt=values.value(QStringLiteral("_clear_acknowledged_at")).toLongLong();
     if(values.value(QStringLiteral("_clear_acknowledged")).toBool()&&clearedAt>=received&&clearedAt>0)
         return clearedAt;
@@ -569,7 +580,8 @@ inline bool hasNewEvidence(const QVariantMap &current,const QVariantMap &previou
     for(const auto &pair:{qMakePair(QStringLiteral("_received_at"),QString()),
                           qMakePair(QStringLiteral("_measurement_packets_at"),QStringLiteral("_measurement_packets")),
                           qMakePair(QStringLiteral("_read_refusals_at"),QStringLiteral("_read_refusals")),
-                          qMakePair(QStringLiteral("_ram_packets_at"),QStringLiteral("_ram_packets"))}){
+                          qMakePair(QStringLiteral("_ram_packets_at"),QStringLiteral("_ram_packets")),
+                          qMakePair(QStringLiteral("_unattributed_21_at"),QStringLiteral("_unattributed_21"))}){
         const auto times=current.value(pair.first).toMap(),oldTimes=previous.value(pair.first).toMap();
         const auto data=pair.second.isEmpty()?current:current.value(pair.second).toMap();
         const auto oldData=pair.second.isEmpty()?previous:previous.value(pair.second).toMap();

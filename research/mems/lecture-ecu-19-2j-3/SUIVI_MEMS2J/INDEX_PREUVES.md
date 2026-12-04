@@ -146,3 +146,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - [Lot 113](LOT_113_INTEGRATION_RETOUR_PURGE.md) — rapport sélectionné, sortie logique, durées PWM et regroupement de lectures.
 
 - [Lot 114](LOT_114_AUDIT_TRANSVERSAL_FENETRES_RAM.md) — 80 clés RAM, contrôle transversal de 126 fenêtres et refus, tests sources non exécutés.
+
+- [Lot 115](LOT_115_CONSERVATION_REPONSES_TARDIVES_CADENCE.md) — réponses ordinaires tardives conservées sans attribution; budgets de cadence et fonctions actives.

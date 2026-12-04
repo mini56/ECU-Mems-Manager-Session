@@ -163,3 +163,7 @@ Quatre observations distinctes intégrées sur les neuf cartes documentées; reg
 ## Lot 114 — contrôle transversal des fenêtres RAM
 
 80 clés RAM potentielles rapprochées du catalogue, aucune manquante ni dupliquée. Contrôles sources ajoutés pour 9 × 14 fenêtres, preuve brute/JSON/tableau et refus indépendants. Tests non exécutés. Voir [lot 114](LOT_114_AUDIT_TRANSVERSAL_FENETRES_RAM.md).
+
+## Lot 115 — réponses ordinaires tardives et cadence
+
+Perte des réponses 61 hors transaction dans les preuves structurées corrigée; 7F 21 hors contexte et attente conservés sans attribution. Tests sources préparés, non exécutés. Cadence et fonctions actives contrôlées sans changer les commandes ni ajouter de requête. Voir [lot 115](LOT_115_CONSERVATION_REPONSES_TARDIVES_CADENCE.md).

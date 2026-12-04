@@ -641,6 +641,30 @@ inline bool retainReadRefusal(QVariantMap *out,const QByteArray &request,const Q
     out->insert(QStringLiteral("_read_refusals_sequence"),sequences);
     return true;
 }
+// A framed 61 response with another ID, or a 7F 21 outside a
+// matching transaction, is real communication evidence. It is not a
+// current measurement, identity, DTC read or attributed refusal.
+// Keep the latest raw packet per explicit ID / negative response kind.
+inline bool retainUnattributed21(QVariantMap *out,const QByteArray &reply){
+    if(!out||reply.size()<2)return false;
+    QString key;
+    if(byte(reply,0)==0x61)
+        key=QStringLiteral("61/%1").arg(byte(reply,1),2,16,QLatin1Char('0')).toUpper();
+    else if(reply.size()>=3&&byte(reply,0)==0x7f&&byte(reply,1)==0x21)
+        key=QStringLiteral("7F/21/%1").arg(byte(reply,2),2,16,QLatin1Char('0')).toUpper();
+    else return false;
+    auto packets=out->value(QStringLiteral("_unattributed_21")).toMap();
+    auto times=out->value(QStringLiteral("_unattributed_21_at")).toMap();
+    auto sequences=out->value(QStringLiteral("_unattributed_21_sequence")).toMap();
+    packets.insert(key,QString::fromLatin1(reply.toHex().toUpper()));
+    times.insert(key,QDateTime::currentMSecsSinceEpoch());
+    notePacketReceipt(out);
+    sequences.insert(key,out->value(QStringLiteral("_receipt_sequence")));
+    out->insert(QStringLiteral("_unattributed_21"),packets);
+    out->insert(QStringLiteral("_unattributed_21_at"),times);
+    out->insert(QStringLiteral("_unattributed_21_sequence"),sequences);
+    return true;
+}
 // A validated response already in the receive buffer is not a timeout.
 // A deadline limits additional I/O; cancellation or a failed transport
 // still prevents continuing the session even when a final reply exists.
@@ -964,13 +988,14 @@ private:
 };
 // Consume frames that arrived BEFORE opening a new absolute RAM request.
 // In particular an already buffered 7F 23 has no address and must never
-// terminate a future request. Non-RAM late frames are already in the
-// communication trace and are not attributed to a future ordinary read.
+// terminate a future request. Ordinary late replies are retained as
+// unattributed evidence, never assigned to a future ordinary read.
 inline bool consumeBeforeRam(QByteArray &buffer,const QByteArray &lastSent,
                              Ram2JTracker &tracker,const QString &identity,QVariantMap *values){
     QByteArray payload;
     while(takeFramedPayload(buffer,lastSent,&payload)){
         if(isRamReply(payload))tracker.accept(payload,identity,values);
+        else retainUnattributed21(values,payload);
     }
     return buffer.isEmpty()&&!tracker.waiting();
 }
@@ -1562,11 +1587,15 @@ private:
                 if (payload.size()>=3 && byte(payload,0)==0x7F &&
                     byte(payload,1)==service)
                 {
-                    if (byte(payload,2)==0x78) continue; // response pending
+                    if (byte(payload,2)==0x78){
+                        retainUnattributed21(&m_values,payload);
+                        continue; // response pending, never terminal
+                    }
                     if(reply)*reply=payload;
                     return validatedReplyStatus(false,cancelled(),transportFailed||!transportUsable());
                 }
-                // Ignore a frame from a previous request; never mislabel it.
+                // Retain a late ordinary read without changing current fields.
+                retainUnattributed21(&m_values,payload);
             }
             const int remaining=timeout-int(timer.elapsed());
             if (stopped||cancelled()||remaining<=0) break;

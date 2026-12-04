@@ -1267,6 +1267,52 @@ int main(int argc, char **argv)
         ok&=require(local.accept(QByteArray::fromHex("7f2310"),rom,&v)&&!local.waiting(),
             "attributed terminal refusal still releases request");
     }
+    // Lot 115: delayed ordinary replies survive without changing current values.
+    {
+        QVariantMap v;
+        Ram2JTracker local;
+        decodeMeasurement(0x09,QByteArray::fromHex("61090064"),&v);
+        const auto initial=v;
+        const auto rom=QStringLiteral("ADJMP002");
+        const auto echo=frame(QByteArray::fromHex("2109"));
+        QByteArray buffer=echo+frame(QByteArray::fromHex("610900c8"))+
+            frame(QByteArray::fromHex("6119ff"))+
+            frame(QByteArray::fromHex("61fe00ff"))+
+            frame(QByteArray::fromHex("7f2131"))+
+            frame(QByteArray::fromHex("7f2178"));
+        ok&=require(consumeBeforeRam(buffer,echo,local,rom,&v)&&buffer.isEmpty(),
+            "old ordinary frames consumed before RAM");
+        const auto raw=v.value("_unattributed_21").toMap();
+        ok&=require(raw.size()==5&&raw.value("61/09").toString()==QStringLiteral("610900C8")&&
+            raw.value("61/19").toString()==QStringLiteral("6119FF")&&
+            raw.value("61/FE").toString()==QStringLiteral("61FE00FF")&&
+            raw.value("7F/21/31").toString()==QStringLiteral("7F2131")&&
+            raw.value("7F/21/78").toString()==QStringLiteral("7F2178"),
+            "known and unknown blocks, refusal and pending retained without attribution");
+        ok&=require(v.value("rpm")==initial.value("rpm")&&
+            v.value("_measurement_packets")==initial.value("_measurement_packets")&&
+            v.value("_measurement_available")==initial.value("_measurement_available")&&
+            v.value("_measurement_field_sequence")==initial.value("_measurement_field_sequence")&&
+            !v.contains("faults_raw")&&!v.contains("_read_refusals")&&
+            v.value("_receipt_sequence").toULongLong()==initial.value("_receipt_sequence").toULongLong()+5,
+            "no invented measurement, fault receipt or block refusal");
+        const auto replay=MemsStructuredSample::readReceivedEvidenceJson(MemsStructuredSample::receivedEvidenceJson(v));
+        ok&=require(replay.value("_unattributed_21").toMap()==raw&&
+            MemsStructuredSample::latestUnattributed21Received(replay)>0&&
+            MemsStructuredSample::hasNewEvidence(v,initial),
+            "unattributed ordinary evidence survives JSON and receipt tracking");
+        QVariantMap only;
+        ok&=require(retainUnattributed21(&only,QByteArray::fromHex("61fe00ff"))&&
+            !retainUnattributed21(&only,QByteArray::fromHex("61"))&&
+            !retainUnattributed21(&only,QByteArray::fromHex("7f23ff"))&&
+            !retainUnattributed21(&only,QByteArray::fromHex("7100"))&&
+            MemsStructuredSample::latestJournalEvidence(only)>0&&
+            MemsStructuredSample::latestEvidenceReceived(only)==0&&
+            MemsStructuredSample::hasNewEvidence(only,QVariantMap{})&&
+            MemsStructuredSample::recordTime(only,QStringLiteral("MEMS2J_PARTIAL"),0)==
+                MemsStructuredSample::latestUnattributed21Received(only),
+            "orphan-only receipt journalled, never qualified as live data");
+    }
     // Lot 108: frames already in the buffer belong to the old context.
     {
         QVariantMap v;
