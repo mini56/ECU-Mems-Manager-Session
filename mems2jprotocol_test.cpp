@@ -809,6 +809,64 @@ int main(int argc, char **argv)
     decodeMeasurement(0x32,QByteArray::fromHex("613261646a6d703030326164686d653030323431313720202020"),&identity);
     decodeMeasurement(0x33,QByteArray::fromHex("61335450554d3031303161646a6d70303032"),&identity);
     ok&=require(MemsStructuredSample::firmwareName2J(identity)==QStringLiteral("ADJMP002"),"three independent identification replies agree");
+    // Lot 97: documentary references only, no automatic DTC inference.
+    {
+        const auto now=QDateTime::currentMSecsSinceEpoch();
+        ok&=require(MemsStructuredSample::miniMpiReference2J(identity,now)==QStringLiteral("ADHME002"),
+            "captured ROM/calibration pair selects reference");
+        const auto replay=MemsStructuredSample::readReceivedEvidenceJson(MemsStructuredSample::receivedEvidenceJson(identity));
+        ok&=require(MemsStructuredSample::miniMpiReference2J(replay,now)==QStringLiteral("ADHME002"),
+            "reference recoverable from recorded receipt");
+        QVariantMap other;
+        QByteArray p=QByteArray::fromHex("6132");p.append("adjmp003adhme005");
+        decodeMeasurement(0x32,p,&other);
+        ok&=require(MemsStructuredSample::miniMpiReference2J(other,QDateTime::currentMSecsSinceEpoch())==QStringLiteral("ADHME005"),
+            "second documented reference");
+        p=QByteArray::fromHex("6132");p.append("adjmp003adhme002");
+        decodeMeasurement(0x32,p,&other);
+        ok&=require(MemsStructuredSample::miniMpiReference2J(other,QDateTime::currentMSecsSinceEpoch()).isEmpty(),
+            "mismatched pair not a reference");
+        p=QByteArray::fromHex("6132");p.append("adjmp002unknown1");
+        decodeMeasurement(0x32,p,&other);
+        ok&=require(MemsStructuredSample::miniMpiReference2J(other,QDateTime::currentMSecsSinceEpoch()).isEmpty()&&
+            MemsStructuredSample::ramIdentity2J(other)==QStringLiteral("ADJMP002"),
+            "unknown calibration does not disable absolute map or ordinary reads");
+        auto invalid=identity;
+        beginMeasurementAttempt(&invalid,0x32);
+        ok&=require(MemsStructuredSample::miniMpiReference2J(invalid,now).isEmpty(),
+            "failed identity acquisition not a new reference");
+        invalid=identity;
+        retainReadRefusal(&invalid,QByteArray::fromHex("2132"),QByteArray::fromHex("7f2131"));
+        ok&=require(MemsStructuredSample::miniMpiReference2J(invalid,QDateTime::currentMSecsSinceEpoch()).isEmpty(),
+            "negative reply does not supply reference");
+        invalid=identity;
+        decodeMeasurement(0x33,QByteArray("a3TPUM0101OTHER001",18),&invalid);
+        ok&=require(MemsStructuredSample::miniMpiReference2J(invalid,QDateTime::currentMSecsSinceEpoch()).isEmpty(),
+            "contradictory ROM evidence not used");
+        invalid=identity;
+        invalid.insert("_terminal_receipt",true);
+        ok&=require(MemsStructuredSample::miniMpiReference2J(invalid,now).isEmpty(),"terminal receipt not reference");
+        const auto analog=MemsStructuredSample::miniMpiAnalogReference2J();
+        const int lows[]={10,31,46,0,0,0,0,239,882,10,31,31,26,742,31,0,0};
+        const int highs[]={940,1001,891,1023,1023,1023,1023,837,1013,940,1001,1001,1001,1013,1001,1023,1023};
+        const int backups[]={843,586,290,1,368,368,1,558,980,843,252,252,252,928,593,1,1};
+        int restricted=0;
+        ok&=require(analog.size()==32,"all 32 reference analog slots");
+        for(int k=0;k<analog.size();++k){
+            const auto &r=analog.at(k);
+            if(r.low!=0||r.high!=1023)++restricted;
+            ok&=require(r.low==(k<17?lows[k]:0)&&r.high==(k<17?highs[k]:1023)&&r.backup==(k<17?backups[k]:1),
+                "exact reference threshold and backup");
+        }
+        ok&=require(restricted==11,"eleven restrictive ranges");
+        const auto functional=MemsStructuredSample::miniMpiFunctionalReference2J();
+        const int expected[]={12000,8000,120,60,1500,2000,60,100,8001,2,20,250,500,4};
+        ok&=require(functional.size()==14,"all functional reference parameters");
+        for(int k=0;k<functional.size()&&k<14;++k)
+            ok&=require(functional.at(k).raw==expected[k],"exact functional reference");
+        ok&=require(!identity.contains("faults_raw")&&!MemsStructuredSample::currentFaultRead(identity,now),
+            "reference creates no faults or measurement evidence");
+    }
     QVariantMap unknownIdentity;
     decodeMeasurement(0x32,QByteArray("a2NEW!0001",10),&unknownIdentity);
     ok&=require(MemsStructuredSample::firmwareName2J(unknownIdentity)==QStringLiteral("NEW!0001"),"no firmware catalogue or identifier character whitelist");

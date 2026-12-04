@@ -91,3 +91,7 @@ Deux états lots 82–84 intégrés sur les neuf cartes, même fenêtre de 19 oc
 ## Intégration 96 — copie brute pile CPU32
 
 Deux mots bruts (lots 66/67/69/75) raccordés aux données reçues et à la conservation des preuves, neuf cartes, nouvelle fenêtre de 8 octets. Pas de diagnostic d'exception ni de graphique physique. Tests non exécutés. Voir [lot 96](LOT_96_INTEGRATION_PILE_CPU32.md).
+
+## Intégration 97 — références diagnostiques MM2
+
+32 entrées analogiques et 14 paramètres fonctionnels du lot 87 raccordés au rapport en références non mesurées, sélection par paire ROM/calibration annoncée 61/32. Aucune règle automatique, aucune restriction des lectures, aucun nouveau DTC. Tests non exécutés. Voir [lot 97](LOT_97_INTEGRATION_REFERENCES_MM2.md).

@@ -84,3 +84,5 @@ Périmètre du dossier : recherches MEMS 2J récentes, pas l'intégralité histo
 - [Lot 95 : inhibition injection et demande arrêt bobines](LOT_95_INTEGRATION_INJECTION_ALLUMAGE.md) : raccordement des preuves antérieures.
 
 - [Lot 96 : copie brute CPU32](LOT_96_INTEGRATION_PILE_CPU32.md) : conservation des registres, aucun DTC inventé.
+
+- [Lot 97 : références diagnostiques MM2](LOT_97_INTEGRATION_REFERENCES_MM2.md) : 32 entrées et 14 paramètres, sans prétendre mesurer les seuils.

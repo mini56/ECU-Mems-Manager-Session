@@ -782,6 +782,24 @@ void DiagnosticPanel::rebuildStructured()
                 else if(!unit.isEmpty())reading+=QStringLiteral(" ")+unit;
                 addCheck(name,reading,stamp(key),QString::fromLatin1(f.packet));
             }
+        // A matching advertised calibration name only selects documentary
+        // reference values; it never confirms the ECU's calibration bytes.
+        const auto reference=MemsStructuredSample::miniMpiReference2J(values,now);
+        if(!reference.isEmpty()){
+            const QString state=QStringLiteral("Référence MM2 — non mesurée");
+            const QString caution=QStringLiteral("Identifiant 61/32 concordant ; contenu réel non vérifié");
+            addCheck(QStringLiteral("Calibration de référence"),reference,state,caution);
+            const auto analog=MemsStructuredSample::miniMpiAnalogReference2J();
+            for(int index=0;index<analog.size();++index){
+                const auto &r=analog.at(index);
+                addCheck(QStringLiteral("ADC %1 — %2").arg(index).arg(QString::fromUtf8(r.name)),
+                    QStringLiteral("Bas %1 ; haut %2 ; secours %3").arg(r.low).arg(r.high).arg(r.backup),
+                    state,QStringLiteral("Valeurs ADC brutes de référence ; aucun défaut déduit"));
+            }
+            for(const auto &r:MemsStructuredSample::miniMpiFunctionalReference2J())
+                addCheck(QString::fromLatin1(r.symbol),QString::fromUtf8(r.value),state,
+                    QStringLiteral("Brut %1 ; conditions d’activation à respecter").arg(r.raw));
+        }
         const auto registers=values.value(QStringLiteral("_faults_2j_registers")).toMap();
         for(auto it=registers.cbegin();it!=registers.cend();++it){
             const auto r=it.value().toMap();

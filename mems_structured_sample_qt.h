@@ -203,6 +203,47 @@ inline QString ramIdentity2J(const QVariantMap &values){
     for(const auto &candidate:candidates)if(candidate!=candidates.first())return {};
     return candidates.first();
 }
+// Lot 87: the named MM2 references are documentary, not an authorization
+// list or a measurement of the installed calibration's actual bytes.
+inline QString miniMpiReference2J(const QVariantMap &values,qint64 now){
+    const QString block=QStringLiteral("32");
+    const auto at=values.value(QStringLiteral("_measurement_packets_at")).toMap().value(block).toLongLong();
+    if(at<=0||at>now||values.value(QStringLiteral("_terminal_receipt")).toBool()||
+       !values.value(QStringLiteral("_measurement_block_available")).toMap().value(block,false).toBool()||
+       !latest2JBlockRefusal(values,QStringLiteral("61/32")).isEmpty())return {};
+    const auto p=diagnosticPayload(values.value(QStringLiteral("_measurement_packets")).toMap().value(block));
+    if(p.size()<18||quint8(p.at(0))!=0x61||quint8(p.at(1))!=0x32)return {};
+    const auto rom=ramIdentity2J(values);
+    const auto calibration=QString::fromLatin1(p.mid(10,8)).toUpper();
+    if(rom==QStringLiteral("ADJMP002")&&calibration==QStringLiteral("ADHME002"))return calibration;
+    if(rom==QStringLiteral("ADJMP003")&&calibration==QStringLiteral("ADHME005"))return calibration;
+    return {};
+}
+struct AnalogReference2J {const char *name;int low,high,backup;};
+inline QList<AnalogReference2J> miniMpiAnalogReference2J(){
+    // Same exact values in both distinct images, all 32 indices.
+    QList<AnalogReference2J> r={
+        {"MAP",10,940,843},{"Air admission",31,1001,586},
+        {"Papillon",46,891,290},{"Cliquetis",0,1023,1},
+        {"Lambda banc 1",0,1023,368},{"Lambda banc 2",0,1023,368},
+        {"Potentiomètre EGR",0,1023,1},{"Batterie",239,837,558},
+        {"Système (circuit non attribué)",882,1013,980},{"Pression atmosphérique",10,940,843},
+        {"Température liquide",31,1001,252},{"Température carburant",31,1001,252},
+        {"Température huile",26,1001,252},{"Alimentation capteurs",742,1013,928},
+        {"Température extérieure",31,1001,593},{"Purge",0,1023,1},{"VIS 1",0,1023,1}};
+    while(r.size()<32)r.append(AnalogReference2J{"Indice non attribué",0,1023,1});
+    return r;
+}
+struct FunctionalReference2J {const char *symbol;int raw;const char *value;};
+inline QList<FunctionalReference2J> miniMpiFunctionalReference2J(){
+    return {{"fb_clamp_hi_corr",12000,"120 %"},{"fb_clamp_lo_corr",8000,"80 %"},
+        {"fb_clamp_hi_time",120,"120 s"},{"fb_clamp_lo_time",60,"60 s"},
+        {"fb_o2s_check_count",1500,"1500 tours"},{"fb_o2s_detect_count",2000,"2000 tours"},
+        {"pbu_low_dif_limit",60,"60 (unité non établie)"},{"pbu_pres_dif_enbd",100,"1 kPa"},
+        {"pbu_pres_enbi",8001,"80,01 kPa"},{"vs_0_4_sensor_fitted",2,"2 (code non interprété)"},
+        {"vs_fault_jump_enbi",20,"20 km/h"},{"vs_fault_spd_enbi",250,"250 km/h"},
+        {"vs_load_test_time",500,"5 s"},{"cam_tooth_int_limit",4,"4 tours"}};
+}
 // Complementary lambda fault flags are independent of 61/19. A missing,
 // rejected or pre-clear receipt never supplies a negative fault result.
 inline bool complementaryLambda2JField(const QString &key){
