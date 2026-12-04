@@ -174,6 +174,20 @@ inline QList<Ram2JRead> documentedRam2JReads(const QString &identity)
         fields.append(Ram2JField{QStringLiteral("idle_control_abort_flag"),f.idle,1,1.0,f.abortMask});
         fields.append(Ram2JField{QStringLiteral("adaptation_disabled_fault_flag"),f.idle,1,1.0,f.adaptMask});
     }
+    // Lots 66–69: independent warnings and transmission/content flags.
+    // These are observations of ECU RAM, not extra 61/19 DTCs.
+    struct SystemFlags {quint16 tx,defaults,previous,contents;quint8 defaultsMask,previousMask,contentsMask;};
+    SystemFlags sys{};
+    if(name==QStringLiteral("ADJMP002"))sys={0x05b4,0x0221,0x0222,0x057c,2,2,8};
+    else if(name==QStringLiteral("ADJMP003"))sys={0x05bc,0x0221,0x0222,0x0586,2,2,8};
+    else if(name==QStringLiteral("KMJ7P003"))sys={0x068a,0x029f,0x02a0,0x0651,1,4,8};
+    else if(name==QStringLiteral("KMJ7V001"))sys={0x0692,0x02a2,0x02a3,0x0659,1,4,0x10};
+    else if(name==QStringLiteral("KSJBI009"))sys={0x0618,0x027e,0x027f,0x05e0,0x10,0x10,0x20};
+    else if(name==QStringLiteral("KSJBP005")||name==QStringLiteral("KSJBP007"))sys={0x05c4,0x022c,0x022d,0x058c,0x10,0x10,0x20};
+    else if(name==QStringLiteral("KSJ3P008"))sys={0x05d8,0x0235,0x0236,0x05a0,0x10,0x10,0x20};
+    else if(name==QStringLiteral("KSJ3P010"))sys={0x05d4,0x0235,0x0236,0x059e,0x10,0x10,0x20};
+    if(sys.contents&&b.air)
+        plan.last().fields.append(Ram2JField{QStringLiteral("ecu_message_contents_error_flag"),sys.contents,1,1.0,sys.contentsMask});
     // Lots 77/78/79/80/81: exact documented state and synchronization addresses.
     // Unknown enum values stay numeric evidence; never infer a healthy sensor.
     struct Strategy {quint16 throttle,map,validation,interval,cam,camLoss;quint8 validationMask,intervalMask,camMask;};
@@ -196,8 +210,16 @@ inline QList<Ram2JRead> documentedRam2JReads(const QString &identity)
             {QStringLiteral("cam_signal_ok"),v.cam,1,1.0,v.camMask}}};
         if(v.camLoss)sync.fields.append(Ram2JField{QStringLiteral("cam_sync_loss_detected"),v.camLoss,1,1.0,0x04});
         if(f.interrupt)sync.fields.append(Ram2JField{QStringLiteral("ecu_serial_unexpected_interrupt_flag"),f.interrupt,1,1.0,f.interruptMask});
+        if(sys.defaults){
+            sync.fields.append(Ram2JField{QStringLiteral("ecu_saved_data_defaults_warning"),sys.defaults,1,1.0,sys.defaultsMask});
+            sync.fields.append(Ram2JField{QStringLiteral("ecu_saved_data_not_latest_warning"),sys.previous,1,1.0,sys.previousMask});
+        }
         plan.append(sync);
     }
+    // The transmit buffer flag is outside both existing windows.
+    // One byte is a distinct response length; only bit 2 is interpreted.
+    if(sys.tx)plan.append(Ram2JRead{sys.tx,1,{
+        {QStringLiteral("ecu_tx_buffer_loss_flag"),sys.tx,1,1.0,0x04}}});
     return plan;
 }
 // A short 23 response contains 63 followed by bytes, NOT the address.

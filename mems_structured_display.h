@@ -116,7 +116,11 @@ inline List additional2JFields(){
     {"ecu_serial_frame_error_flag",0,"0/1","63","Erreur de trame série détectée par ECU"},
     {"ecu_serial_unexpected_interrupt_flag",0,"0/1","63","Interruption série inattendue détectée par ECU"},
     {"idle_control_abort_flag",0,"0/1","63","Abandon de régulation du ralenti"},
-    {"adaptation_disabled_fault_flag",0,"0/1","63","Adaptations désactivées en raison des défauts"}
+    {"adaptation_disabled_fault_flag",0,"0/1","63","Adaptations désactivées en raison des défauts"},
+    {"ecu_message_contents_error_flag",0,"0/1","63","Erreur de structure de message détectée par ECU"},
+    {"ecu_saved_data_defaults_warning",0,"0/1","63","Données de remplacement utilisées au démarrage"},
+    {"ecu_saved_data_not_latest_warning",0,"0/1","63","Dernières données sauvegardées non utilisées"},
+    {"ecu_tx_buffer_loss_flag",0,"0/1","63","Perte de données dans le tampon émission ECU"}
   };
   return List{rows,int(sizeof(rows)/sizeof(rows[0]))};
 }

@@ -79,3 +79,7 @@ Sept informations lots 77–81 intégrées : deux états numériques, échec dé
 ## Intégration 93 — SCI, ralenti et adaptations
 
 Six champs des lots 65/85 intégrés sur les neuf cartes documentées; neuf fenêtres conservées, extension capteurs 11→19 octets, interruption SCI dans fenêtre synchro existante. Distinction DTC/états. Tests sources non exécutés. Voir [lot 93](LOT_93_INTEGRATION_SCI_RALENTI.md).
+
+## Intégration 94 — sauvegarde et erreurs internes
+
+Quatre champs lots 66–69 sur neuf cartes documentées, trois dans fenêtres existantes, une nouvelle fenêtre tampon d'un octet. Pile CPU32 non projetée en panne faute de preuve de validité. Tests sources non exécutés. Voir [lot 94](LOT_94_INTEGRATION_SAUVEGARDE_ERREURS.md).

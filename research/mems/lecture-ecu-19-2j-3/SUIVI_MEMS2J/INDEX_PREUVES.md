@@ -104,3 +104,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - [Lot 92](LOT_92_INTEGRATION_PAPILLON_DEMARRAGE_SYNC.md) — sept champs, deux fenêtres supplémentaires, limites documentées.
 
 - [Lot 93](LOT_93_INTEGRATION_SCI_RALENTI.md) — six champs SCI/ralenti/adaptations, aucune fenêtre supplémentaire.
+
+- [Lot 94](LOT_94_INTEGRATION_SAUVEGARDE_ERREURS.md) — quatre champs, avertissements sauvegarde et communication, limites de la pile CPU32.

@@ -1391,6 +1391,13 @@ void updateErrorStructuredFaults(QMainWindow *window,const QString &family,const
                     lines<<state.label+QStringLiteral(" : ")+(state.current?
                         I18n::text(state.asserted?29038:29039):QStringLiteral("--"));
             }
+            const auto storage=MemsStructuredSample::complementaryStorage2JStates(*values,QDateTime::currentMSecsSinceEpoch());
+            if(!storage.isEmpty()){
+                lines<<QStringLiteral("Avertissements de sauvegarde — 23/63");
+                for(const auto &state:storage)
+                    lines<<state.label+QStringLiteral(" : ")+(state.current?
+                        I18n::text(state.asserted?29038:29039):QStringLiteral("--"));
+            }
             const auto engine=MemsStructuredSample::complementaryEngine2JStates(*values,QDateTime::currentMSecsSinceEpoch());
             if(!engine.isEmpty()){
                 lines<<QStringLiteral("Démarrage et synchronisation — 23/63");

@@ -224,11 +224,15 @@ inline bool complementaryEngine2JField(const QString &key){
 }
 inline bool complementaryCommunication2JField(const QString &key){
     return key==QStringLiteral("ecu_serial_noise_flag")||key==QStringLiteral("ecu_serial_data_loss_flag")||
-           key==QStringLiteral("ecu_serial_frame_error_flag")||key==QStringLiteral("ecu_serial_unexpected_interrupt_flag");
+           key==QStringLiteral("ecu_serial_frame_error_flag")||key==QStringLiteral("ecu_serial_unexpected_interrupt_flag")||
+           key==QStringLiteral("ecu_message_contents_error_flag")||key==QStringLiteral("ecu_tx_buffer_loss_flag");
+}
+inline bool complementaryStorage2JField(const QString &key){
+    return key==QStringLiteral("ecu_saved_data_defaults_warning")||key==QStringLiteral("ecu_saved_data_not_latest_warning");
 }
 inline bool complementaryDiagnostic2JField(const QString &key){
     return complementaryLambda2JField(key)||complementaryBackup2JField(key)||complementaryEngine2JField(key)||
-           complementaryCommunication2JField(key)||
+           complementaryCommunication2JField(key)||complementaryStorage2JField(key)||
            key==QStringLiteral("throttle_strategy_state")||key==QStringLiteral("map_strategy_state");
 }
 inline bool currentComplementaryDiagnostic2J(const QVariantMap &values,const QString &key,qint64 now){
@@ -298,6 +302,20 @@ inline QList<ComplementaryLambda2JFault> complementaryCommunication2JStates(cons
         const auto &f=fields.rows[i];
         const QString key=QString::fromLatin1(f.key);
         if(!complementaryCommunication2JField(key)||(!values.contains(key)&&!available.contains(key)))continue;
+        const bool current=currentComplementaryDiagnostic2J(values,key,now);
+        result.append(ComplementaryLambda2JFault{key,QString::fromUtf8(f.rawLabel),current,
+            current&&values.value(key).toBool()});
+    }
+    return result;
+}
+inline QList<ComplementaryLambda2JFault> complementaryStorage2JStates(const QVariantMap &values,qint64 now){
+    QList<ComplementaryLambda2JFault> result;
+    const auto fields=MemsStructuredDisplay::additional2JFields();
+    const auto available=values.value(QStringLiteral("_measurement_available")).toMap();
+    for(int i=0;i<fields.count;++i){
+        const auto &f=fields.rows[i];
+        const QString key=QString::fromLatin1(f.key);
+        if(!complementaryStorage2JField(key)||(!values.contains(key)&&!available.contains(key)))continue;
         const bool current=currentComplementaryDiagnostic2J(values,key,now);
         result.append(ComplementaryLambda2JFault{key,QString::fromUtf8(f.rawLabel),current,
             current&&values.value(key).toBool()});
