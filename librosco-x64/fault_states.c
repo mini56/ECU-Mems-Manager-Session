@@ -36,6 +36,12 @@ bool mems_manager_rosco_decode_variant_dtc(const uint8_t* frame80,size_t length8
         g->raw=frame[offsets[i]];
         g->availability=MEMS_DTC_UNVERIFIED;
         g->unknown_bits=g->raw;
+        /* The caller's independently established NA layout documents FF
+         * in groups 3..6. Any contradictory byte remains unclassified. */
+        if(profile&&i>=3u){
+            if(g->raw==255u){g->availability=MEMS_DTC_NOT_USED;g->unknown_bits=0;}
+            continue;
+        }
         const bool qualified=i==0u?qualified0:i==1u?qualified1:i==2u?qualified2:false;
         if(!qualified){
             /* Common ordinary-frame masks from the active program. Partial
@@ -58,6 +64,10 @@ bool mems_manager_rosco_decode_variant_dtc(const uint8_t* frame80,size_t length8
             g->fault_bits=g->raw&faults;
             g->state_bits=g->raw&states;
             g->unknown_bits=g->raw&(uint8_t)~(faults|states);
+            /* Only the common ordinary groups can be fully interpreted
+             * without a profile, and only if no unclassified bit is set.
+             * A malformed supplied profile remains independently unverified. */
+            if(!profile&&i<2u&&!g->unknown_bits)g->availability=MEMS_DTC_AVAILABLE;
             continue;
         }
         /* FF alone does not establish that an entire group is unused. */
@@ -331,35 +341,24 @@ bool mems_manager_rosco_decode_qualified_dtc(const uint8_t* frame80,size_t lengt
     *out=r;return true;
 }
 
-/* Translate the existing independently established NA catalogue into the
- * qualified layout contract. Neither decoder infers unused from FF alone. */
+/* Resolve the existing independently established NA catalogue, then use
+ * the same variant decoder as the caller-supplied NA path. */
 bool mems_manager_rosco_decode_catalogued_dtc(const uint8_t* frame80,size_t length80,
     const uint8_t* frame7d,size_t length7d,bool confirmed_na,
     const char* firmware,size_t firmware_length,bool has_identity,uint32_t identity,
     mems_rosco_dtc_evidence* out)
 {
     mems_rosco_dtc_profile p;
-    mems_rosco_dtc_layout rules[MEMS_ROSCO_DTC_GROUPS]={0};
-    if(!mems_manager_rosco_get_dtc_profile(confirmed_na,firmware,firmware_length,
-                                         has_identity,identity,&p)){
-        mems_rosco_dtc_evidence evidence;
-        if(!out||!mems_manager_rosco_decode_qualified_dtc(frame80,length80,frame7d,length7d,NULL,0,&evidence)||
-           !mems_manager_rosco_decode_variant_dtc(frame80,length80,frame7d,length7d,NULL,evidence.groups,MEMS_ROSCO_DTC_GROUPS))return false;
-        *out=evidence;return true;
-    }
-    /* Known NA offsets qualify each present field, like the current program.
-     * Do not weaken the separate caller-supplied exact-layout API. */
-    rules[0]=(mems_rosco_dtc_layout){0x80u,(uint8_t)(length80>13u&&length80<=255u?length80:28u),13u,p.dtc0_mask,0,0,0,
-        {MEMS_DTC_COOLANT,MEMS_DTC_INTAKE,0,0,0,0,0,0}};
-    if(p.dtc0_mask&0x20u)rules[0].circuit[5]=MEMS_DTC_FUEL_TEMP;
-    rules[1]=(mems_rosco_dtc_layout){0x80u,(uint8_t)(length80>14u&&length80<=255u?length80:28u),14u,0xBEu,0,0,0,
-        {0,MEMS_DTC_FUEL_PUMP,p.dtc1_bit04,p.dtc1_bit08,MEMS_DTC_CANISTER,MEMS_DTC_MAP,0,MEMS_DTC_THROTTLE}};
-    rules[2]=(mems_rosco_dtc_layout){0x7Du,(uint8_t)(length7d>5u&&length7d<=255u?length7d:32u),5u,0x14u,0x40u,0,0,
-        {0,0,p.dtc2_bit04,0,MEMS_DTC_SYNC,0,MEMS_DTC_THROTTLE_SWITCH,0}};
-    /* Groups 3..6: retain all raw bits; the catalogue does not independently
-     * establish unused-group semantics for every observation. */
-    return mems_manager_rosco_decode_qualified_dtc(frame80,length80,frame7d,length7d,
-                                                  rules,MEMS_ROSCO_DTC_GROUPS,out);
+    mems_rosco_dtc_evidence evidence;
+    if(!out||!mems_manager_rosco_decode_qualified_dtc(frame80,length80,frame7d,length7d,NULL,0,&evidence))return false;
+    const bool known=mems_manager_rosco_get_dtc_profile(confirmed_na,firmware,firmware_length,
+                                                        has_identity,identity,&p);
+    /* One NA interpretation engine for both caller and catalogue profiles.
+     * Raw frames are copied first, and the optional lookup never gates them.
+     * The separate caller-defined exact-layout API is unchanged. */
+    if(!mems_manager_rosco_decode_variant_dtc(evidence.raw80,evidence.length80,
+        evidence.raw7d,evidence.length7d,known?&p:NULL,evidence.groups,MEMS_ROSCO_DTC_GROUPS))return false;
+    *out=evidence;return true;
 }
 
 /* Extended ordinary-frame meanings: memsextendeddtc.h (88a72f9e),

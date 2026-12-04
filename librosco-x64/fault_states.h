@@ -29,9 +29,11 @@ enum mems_dtc_circuit { MEMS_DTC_UNKNOWN=0, MEMS_DTC_COOLANT=1,
     MEMS_DTC_HDC_SIGNAL=38, MEMS_DTC_CRUISE_OUTPUT=39 };
 /* Caller supplies the independently validated NA profile or selects it using
  * the catalogue below. NULL profile retains raw bytes and the common
- * DTC0/1 fault masks (03/A2); availability stays UNVERIFIED.
- * DTC0..2 are qualified when the relevant byte exists in a coherent frame.
- * FF alone never proves that an entire group is unused. */
+ * DTC0/1 fault masks (03/A2); these groups are AVAILABLE only if
+ * no unclassified bit is set. DTC0..2 are qualified independently when
+ * the relevant byte exists in a coherent frame. With the independently
+ * established NA layout, FF in groups 3..6 is documented NOT_USED;
+ * contradictory bytes remain UNVERIFIED. FF alone does not establish NA. */
 typedef struct mems_rosco_dtc_profile {
     uint8_t dtc0_mask, dtc1_bit04, dtc1_bit08, dtc2_bit04;
 } mems_rosco_dtc_profile;
@@ -52,7 +54,8 @@ typedef struct mems_rosco_dtc_group {
  * profile is the caller's independent assertion of the NA layout: DTC1/10,
  * DTC2/10 (fault) and DTC2/40 (state) remain decoded even when a variable
  * circuit label is invalid. With NULL only the ordinary common masks apply.
- * A partially qualified group remains UNVERIFIED; unclassified bits survive. */
+ * A partially qualified group remains UNVERIFIED; unclassified bits survive.
+ * NA constant groups 3..6 are NOT_USED only for a received FF. */
 ROSCO_API bool mems_manager_rosco_decode_variant_dtc(const uint8_t* frame80,size_t length80,
     const uint8_t* frame7d,size_t length7d,const mems_rosco_dtc_profile* profile,
     mems_rosco_dtc_group* output,size_t capacity);
@@ -153,9 +156,10 @@ ROSCO_API bool mems_manager_rosco_decode_qualified_dtc(const uint8_t* frame80,si
  * independently established. D0 identity, if supplied, must agree.
  * Unknown/absent name, identity mismatch or unconfirmed NA family is not
  * an error: all complete raw frames and available candidate bytes survive.
- * Only DTC0..2 receive catalogue semantics, independently of total frame
- * length when the relevant byte is present. DTC3..5 and indirect group
- * remain unverified even for FF.
+ * DTC0..2 receive catalogue semantics independently of total frame length.
+ * The established NA constant groups 3..6 are NOT_USED only for received
+ * FF. Unknown profiles do not establish this meaning. Contradictory bytes
+ * remain unclassified and every raw byte is retained.
  * Other independently proven layouts may use the qualified API above.
  * No I/O or command permissions. Invalid arguments leave output intact. */
 ROSCO_API bool mems_manager_rosco_decode_catalogued_dtc(const uint8_t* frame80,size_t length80,
