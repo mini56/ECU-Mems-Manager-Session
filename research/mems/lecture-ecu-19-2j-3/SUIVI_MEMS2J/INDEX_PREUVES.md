@@ -74,3 +74,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - [Lot 81](LOT_81_INTERVALLE_DENT_SIGNAL_AAC.md) — intervalle incompatible avec calibration 9/9, signal AAC hors KMJ 7/7, 16 zones sans export direct.
 
 - [Lot 82](LOT_82_INHIBITION_INJECTION_ALLUMAGE.md) — inhibition au démarrage, coupure carburant, commande arrêt bobines, neuf ROM et 81 sites directs.
+
+- [Lot 83](LOT_83_EXPORT_COUPURE_INJECTION_DEFAUTS_ELECTRIQUES.md) — neuf copies 61/14/80, 27 sources sans export direct, recherche électrique dans sept XF3.
