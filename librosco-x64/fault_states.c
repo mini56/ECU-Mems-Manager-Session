@@ -47,9 +47,17 @@ bool mems_manager_rosco_decode_variant_dtc(const uint8_t* frame80,size_t length8
                  * The group remains unverified, and the invalid bit is raw. */
                 if(qualified04){faults|=0x04u;g->circuit[2]=profile->dtc1_bit04;}
                 if(qualified08){faults|=0x08u;g->circuit[3]=profile->dtc1_bit08;}
+                /* A supplied NA profile asserts the layout independently
+                 * of the two variant-specific circuit labels. */
+                if(profile){faults|=0x10u;g->circuit[4]=MEMS_DTC_CANISTER;}
+            }else if(i==2u&&profile){
+                /* Only 04 depends on the variable circuit mapping. */
+                faults=0x10u;states=0x40u;
+                g->circuit[4]=MEMS_DTC_SYNC;g->circuit[6]=MEMS_DTC_THROTTLE_SWITCH;
             }
             g->fault_bits=g->raw&faults;
-            g->unknown_bits=g->raw&(uint8_t)~faults;
+            g->state_bits=g->raw&states;
+            g->unknown_bits=g->raw&(uint8_t)~(faults|states);
             continue;
         }
         /* FF alone does not establish that an entire group is unused. */
@@ -384,7 +392,7 @@ bool mems_manager_rosco_decode_extended_dtc(const uint8_t* frame80,size_t length
     static const char* const cruise[]={"TAHHG013","TAHHG019","TAHHV006"};
     static const char* const sync[]={"KBHBG009","KBHBV002","REGI1224","REGI1360","TAHHG019","TFHSG014"};
     static const char* const pressure[]={"KBHBG009","KBHBG010","KBHBV002","KFHBG009","KLH3G015","REGI1224","REGI1360","REGI1417","TAH7G018","TAHHG019","TFHSG014"};
-    static const char* const indirect_ff[]={"KBHBG009","KBHBV002","KLH4V010","KLH3G015","TAH7G018","TFHSV006","TBP7F015","SELFG007"};
+    static const char* const indirect_ff[]={"KBHBG009","KBHBV002","KLH3G015","TAH7G018","TFHSV006","TBP7F015","SELFG007"};
     mems_rosco_dtc_evidence r;
     if(!out||!mems_manager_rosco_decode_qualified_dtc(frame80,length80,frame7d,length7d,NULL,0,&r)||
        !mems_manager_rosco_decode_variant_dtc(frame80,length80,frame7d,length7d,NULL,r.groups,MEMS_ROSCO_DTC_GROUPS))return false;

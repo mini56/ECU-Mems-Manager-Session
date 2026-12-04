@@ -32,7 +32,13 @@ int main(void)
         mems_rosco_dtc_profile invalid={0xFF,0xFF,0xFF,0xFF};
         CHECK(mems_manager_rosco_decode_variant_dtc(a,28,b,32,NULL,fallback,7));
         CHECK(mems_manager_rosco_decode_variant_dtc(a,28,b,32,&invalid,g,7));
-        CHECK(!memcmp(g,fallback,sizeof(fallback)));
+        /* Even a malformed optional label does not revoke the caller's
+         * explicit NA layout. Only variable labels remain unknown. */
+        CHECK(g[0].fault_bits==fallback[0].fault_bits);
+        CHECK(g[1].fault_bits==0xB2u&&g[1].unknown_bits==0x4Du&&g[1].circuit[4]==MEMS_DTC_CANISTER);
+        CHECK(g[2].fault_bits==0x10u&&g[2].state_bits==0x40u&&g[2].unknown_bits==0xAFu);
+        CHECK(g[2].circuit[4]==MEMS_DTC_SYNC&&g[2].circuit[6]==MEMS_DTC_THROTTLE_SWITCH);
+        memcpy(fallback,g,sizeof(fallback));
         mems_rosco_dtc_group fully_qualified[7];
         CHECK(mems_manager_rosco_decode_variant_dtc(a,28,b,32,&profile,fully_qualified,7));
         for(unsigned j=0;j<4u;++j){
@@ -63,7 +69,7 @@ int main(void)
             a[14]=(uint8_t)val;
             CHECK(mems_manager_rosco_decode_variant_dtc(a,28,b,32,&partial,g,7));
             CHECK(g[1].availability==MEMS_DTC_UNVERIFIED&&g[1].raw==val);
-            CHECK(g[1].fault_bits==(val&(0xA2u|mask))&&g[1].unknown_bits==(val&~(0xA2u|mask)));
+            CHECK(g[1].fault_bits==(val&(0xB2u|mask))&&g[1].unknown_bits==(val&~(0xB2u|mask)));
         }
         /* Zero is an unidentified circuit, not a qualified fault label.
          * Compare to the existing invalid-profile fallback for every byte,
@@ -78,9 +84,13 @@ int main(void)
             CHECK(mems_manager_rosco_decode_variant_dtc(a,28,b,32,&zero,g,7));
             CHECK(mems_manager_rosco_decode_variant_dtc(a,28,b,32,&invalid,fallback,7));
             CHECK(!memcmp(g,fallback,sizeof(fallback)));
-            if(which==0u||which==3u)CHECK(g[1].unknown_bits==(val&~(which==3u?0xA2u:0xAAu)));
-            if(which==1u)CHECK(g[1].unknown_bits==(val&~0xA6u));
-            if(which>=2u)CHECK(g[2].raw==val&&g[2].unknown_bits==val&&g[2].availability==MEMS_DTC_UNVERIFIED);
+            if(which==0u||which==3u)CHECK(g[1].unknown_bits==(val&~(which==3u?0xB2u:0xBAu)));
+            if(which==1u)CHECK(g[1].unknown_bits==(val&~0xB6u));
+            if(which>=2u){
+                CHECK(g[2].raw==val&&g[2].unknown_bits==(val&~0x50u)&&g[2].availability==MEMS_DTC_UNVERIFIED);
+                CHECK(g[2].fault_bits==(val&0x10u)&&g[2].state_bits==(val&0x40u));
+                CHECK(g[2].circuit[2]==0&&g[2].circuit[4]==MEMS_DTC_SYNC&&g[2].circuit[6]==MEMS_DTC_THROTTLE_SWITCH);
+            }
         }
         a[14]=b[5]=255u;
     }
@@ -397,6 +407,10 @@ int main(void)
             CHECK(e.groups[2].fault_bits==(v==255u?0u:v&3u)&&e.groups[3].unknown_bits==v);
             CHECK(mems_manager_rosco_decode_extended_dtc(x,255,y,255,NULL,0,&e));
             CHECK(e.groups[0].fault_bits==(v&3u)&&e.groups[2].unknown_bits==v);
+            /* KLH4V010 is not in the constant-FF table for 7D/10.
+             * Even FF remains an unqualified received value. */
+            CHECK(mems_manager_rosco_decode_extended_dtc(x,255,y,255,"KLH4V010",8,&e));
+            CHECK(e.groups[6].availability==MEMS_DTC_UNVERIFIED&&e.groups[6].raw==v&&e.groups[6].unknown_bits==v);
         }
         for(unsigned len=1;len<=255u;++len){
             y[0]=(uint8_t)len;y[5]=4;y[14]=5;y[22]=0x1E;

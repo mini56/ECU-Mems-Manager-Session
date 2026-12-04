@@ -48,8 +48,11 @@ typedef struct mems_rosco_dtc_group {
  * Frame starts with its length byte. Each malformed side is treated as absent;
  * if neither frame is valid, output remains unchanged.
  * Invalid optional profile fields (including MEMS_DTC_UNKNOWN circuit IDs)
- * do not erase other independently valid groups or DTC1 bit mappings. A partially qualified group remains
- * UNVERIFIED; raw and common unverified indicators survive. */
+ * do not erase other independently valid groups or bit mappings. A non-NULL
+ * profile is the caller's independent assertion of the NA layout: DTC1/10,
+ * DTC2/10 (fault) and DTC2/40 (state) remain decoded even when a variable
+ * circuit label is invalid. With NULL only the ordinary common masks apply.
+ * A partially qualified group remains UNVERIFIED; unclassified bits survive. */
 ROSCO_API bool mems_manager_rosco_decode_variant_dtc(const uint8_t* frame80,size_t length80,
     const uint8_t* frame7d,size_t length7d,const mems_rosco_dtc_profile* profile,
     mems_rosco_dtc_group* output,size_t capacity);
