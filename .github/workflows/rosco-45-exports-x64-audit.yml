@@ -1,11 +1,17 @@
-name: DLL MEMS - compilation autonome x86 et x64
-run-name: DLL x86 + x64 / 252 exports / correction test annulation et MSVC / ${{ github.sha }}
+name: DLL MEMS - compilation autonome
+run-name: DLL TEST ${{ inputs.architecture }} / ${{ github.sha }}
 on:
-  push:
-    branches: [dll-manager]
-    paths:
-      - '.github/workflows/rosco-45-exports-x64-audit.yml'
   workflow_dispatch:
+    inputs:
+      architecture:
+        description: Architecture de la DLL de test
+        required: true
+        default: x64
+        type: choice
+        options:
+          - x64
+          - x86
+          - both
 permissions:
   contents: read
 concurrency:
@@ -17,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        arch: [x86, x64]
+        arch: ${{ fromJSON(inputs.architecture == 'both' && '["x86","x64"]' || (inputs.architecture == 'x86' && '["x86"]' || '["x64"]')) }}
     runs-on: windows-2022
     timeout-minutes: 25
     steps:
