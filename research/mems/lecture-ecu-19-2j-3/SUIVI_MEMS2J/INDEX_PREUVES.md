@@ -76,3 +76,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - [Lot 82](LOT_82_INHIBITION_INJECTION_ALLUMAGE.md) — inhibition au démarrage, coupure carburant, commande arrêt bobines, neuf ROM et 81 sites directs.
 
 - [Lot 83](LOT_83_EXPORT_COUPURE_INJECTION_DEFAUTS_ELECTRIQUES.md) — neuf copies 61/14/80, 27 sources sans export direct, recherche électrique dans sept XF3.
+
+- [Lot 84](LOT_84_CONSOMMATEURS_INJECTION_ALLUMAGE_PORT_E.md) — 36 consommateurs directs, 171 accès absolus au port E, limites attribution électrique.
