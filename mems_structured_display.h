@@ -150,7 +150,8 @@ inline List additional2JFields(){
     {"iac_lock_requested",0,"0/1","63","Demande interne de verrouillage du moteur pas à pas"},
     {"iac_forced_position_steps",0,"pas","63","Position de forçage mémorisée du moteur pas à pas"},
     {"iac_selected_position_steps",0,"pas","63","Position sélectionnée du moteur pas à pas"},
-    {"iac_commanded_position_steps",0,"pas","63","Position commandée mémorisée du moteur pas à pas"}
+    {"iac_commanded_position_steps",0,"pas","63","Position commandée mémorisée du moteur pas à pas"},
+    {"iac_moving",0,"0/1","63","Mouvement du moteur pas à pas signalé par le calculateur"}
   };
   return List{rows,int(sizeof(rows)/sizeof(rows[0]))};
 }

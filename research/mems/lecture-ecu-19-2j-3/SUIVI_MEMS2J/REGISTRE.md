@@ -147,3 +147,7 @@ Deux demandes internes indépendantes forçage/verrouillage ajoutées à la fen�
 ## Lot 110 — positions IAC
 
 Trois positions stockées supplémentaires, distinctes de 61/12. Vérification des neuf tables 21, nouvelle fenêtre RAM 14 octets en fin de rotation, 13 fenêtres et 117 requêtes nominales. Pas de commande active. Tests sources non exécutés. Voir [lot 110](LOT_110_INTEGRATION_POSITIONS_IAC.md).
+
+## Lot 111 — mouvement IAC et qualification adaptations
+
+Un retour de mouvement ECU ajouté à la fenêtre sync existante, 7 XF3 et 2 ASM homologues, sans nouvelle requête. Deux candidats 31 C9/DB ADJMP002 ne prouvent pas une réinitialisation générale. Aucune commande active. Tests sources non exécutés. Voir [lot 111](LOT_111_INTEGRATION_MOUVEMENT_IAC_QUALIFICATION_ADAPTATIONS.md).

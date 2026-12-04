@@ -92,7 +92,7 @@ int main(int argc, char **argv)
         const auto &sync=plan.at(8);
         ok&=require(strategy.address==throttle[i]&&strategy.count==12&&strategy.fields.size()==2&&
             strategy.fields.at(1).address==throttle[i]+(kmj?9:7),"exact MAP and throttle states");
-        ok&=require(sync.address==validation[i]&&sync.count==13&&sync.fields.size()==(kmj?9:8)&&
+        ok&=require(sync.address==validation[i]&&sync.count==13&&sync.fields.size()==(kmj?10:9)&&
             sync.fields.at(0).mask==(kmj?2:1)&&sync.fields.at(1).address==validation[i]+(kmj?10:i<2?8:9)&&
             sync.fields.at(1).mask==(kmj?0x20:i<2?0x10:1)&&
             sync.fields.at(2).address==validation[i]+3&&sync.fields.at(2).mask==(kmj?0x80:i<2?1:8),
@@ -239,6 +239,21 @@ int main(int argc, char **argv)
         const int lockAddr[]={0x0226,0x0226,0x02a5,0x02a8,0x0283,0x0231,0x0231,0x023a,0x023a};
         const unsigned forceMask=i<2?4u:kmj?8u:0x20u;
         const unsigned lockMask=i<4?4u:0x40u;
+        // Lot 111: movement is distinct from force, lock and crank validation.
+        const auto &moving=sync.fields.at(sync.fields.size()-5);
+        const unsigned movingMask=kmj?0x20u:8u;
+        ok&=require(moving.key==QStringLiteral("iac_moving")&&moving.address==validation[i]&&
+            moving.mask==movingMask,"exact ECU stepper movement bit");
+        for(unsigned bits=0;bits<256;++bits){
+            QByteArray packet(14,char(0));packet[0]=char(0x63);packet[1]=char(bits);
+            QVariantMap decoded;
+            ok&=require(decodeRam2JRead(sync,packet,&decoded)&&decoded.contains("iac_moving")&&
+                decoded.value("iac_moving").toBool()==bool(bits&movingMask)&&
+                decoded.value("crank_missing_tooth_validation_failed").toBool()==bool(bits&(kmj?2u:1u))&&
+                !decoded.value("iac_force_requested").toBool()&&!decoded.value("iac_lock_requested").toBool()&&
+                decoded.value("_received").toMap().value("iac_moving").toUInt()==bits,
+                "movement independent of force, lock and crank validation; raw byte preserved");
+        }
         const auto &force=sync.fields.at(sync.fields.size()-4);
         const auto &lock=sync.fields.at(sync.fields.size()-3);
         ok&=require(force.key==QStringLiteral("iac_force_requested")&&force.address==forceAddr[i]&&force.mask==forceMask&&
@@ -899,6 +914,44 @@ int main(int argc, char **argv)
         ok&=require(!MemsStructuredSample::currentFaultRead(v,now)&&!v.contains("rpm"),"test data not a DTC or current engine RPM");
         tracker.faultClearAcknowledged(&v);
         for(const auto *k:keys)ok&=require(!MemsStructuredSample::currentComplementaryDiagnostic2J(v,QString::fromLatin1(k),now),"old test values invalidated");
+    }
+
+    // Lot 111: an ECU movement flag is an observation, not physical
+    // confirmation of release. Refusal, clearing and late replies matter.
+    {
+        QVariantMap v;
+        const QString rom=QStringLiteral("ADJMP002");
+        decodeMeasurement(0x0e,QByteArray::fromHex("610e616164646a6a6d6d7070303030303232"),&v);
+        Ram2JTracker tracker;
+        for(int j=0;j<8;++j){tracker.begin(rom,&v);tracker.accept(QByteArray::fromHex("7f2331"),rom,&v);}
+        const auto request=tracker.begin(rom,&v);
+        ok&=require(request==QByteArray::fromHex("2300021e0d"),"unchanged sync request carries movement");
+        QByteArray packet(14,char(0));packet[0]=char(0x63);packet[1]=char(8);
+        ok&=require(tracker.accept(packet,rom,&v)&&v.value("iac_moving").toBool()&&
+            !v.value("iac_force_requested").toBool()&&!v.value("iac_lock_requested").toBool(),
+            "movement with no force or lock is valid");
+        const auto now=QDateTime::currentMSecsSinceEpoch();
+        const auto replay=MemsStructuredSample::readReceivedEvidenceJson(MemsStructuredSample::receivedEvidenceJson(v));
+        ok&=require(MemsStructuredSample::currentComplementaryDiagnostic2J(replay,"iac_moving",now)&&
+            replay.value("_received").toMap().value("iac_moving").toUInt()==8u&&
+            !MemsStructuredSample::complementaryEngine2JField("iac_moving")&&
+            !MemsStructuredSample::currentFaultRead(v,now),"movement retained in journal without creating DTC");
+        for(int j=0;j<documentedRam2JReads(rom).size()-1;++j){
+            tracker.begin(rom,&v);tracker.accept(QByteArray::fromHex("7f2331"),rom,&v);
+        }
+        ok&=require(tracker.begin(rom,&v)==request,"movement refresh returns to original request");
+        ok&=require(tracker.accept(QByteArray::fromHex("7f2331"),rom,&v)&&
+            !MemsStructuredSample::currentComplementaryDiagnostic2J(v,"iac_moving",QDateTime::currentMSecsSinceEpoch())&&
+            v.value("iac_moving").toBool(),"refusal is not a stopped stepper");
+        for(int j=0;j<documentedRam2JReads(rom).size()-1;++j){
+            tracker.begin(rom,&v);tracker.accept(QByteArray::fromHex("7f2331"),rom,&v);
+        }
+        tracker.begin(rom,&v);
+        tracker.faultClearAcknowledged(&v);
+        packet[1]=char(0);
+        ok&=require(tracker.accept(packet,rom,&v)&&v.value("iac_moving").toBool()&&
+            !MemsStructuredSample::currentComplementaryDiagnostic2J(v,"iac_moving",QDateTime::currentMSecsSinceEpoch()),
+            "late pre-clear zero is not a current stopped state");
     }
 
     // Lot 110: the new supplemental read must not change the existing

@@ -285,7 +285,12 @@ inline QList<Ram2JRead> documentedRam2JReads(const QString &identity)
         }else if(name==QStringLiteral("KSJ3P008")||name==QStringLiteral("KSJ3P010")){
             stepForce=0x0236;stepLock=0x023a;stepForceMask=0x20;stepLockMask=0x40;
         }
+        // Lot 111: ECU's movement state, not independent mechanical
+        // feedback. The bit shares the documented validation byte.
+        const quint8 movingMask=(name==QStringLiteral("KMJ7P003")||
+            name==QStringLiteral("KMJ7V001"))?0x20:0x08;
         if(stepForce&&stepLock){
+            sync.fields.append(Ram2JField{QStringLiteral("iac_moving"),v.validation,1,1.0,movingMask});
             sync.fields.append(Ram2JField{QStringLiteral("iac_force_requested"),stepForce,1,1.0,stepForceMask});
             sync.fields.append(Ram2JField{QStringLiteral("iac_lock_requested"),stepLock,1,1.0,stepLockMask});
         }

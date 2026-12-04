@@ -303,7 +303,7 @@ inline bool complementaryDiagnostic2JField(const QString &key){
            key==QStringLiteral("ecu_immobilised")||
            key==QStringLiteral("iac_force_requested")||key==QStringLiteral("iac_lock_requested")||
            key==QStringLiteral("iac_forced_position_steps")||key==QStringLiteral("iac_selected_position_steps")||
-           key==QStringLiteral("iac_commanded_position_steps");
+           key==QStringLiteral("iac_commanded_position_steps")||key==QStringLiteral("iac_moving");
 }
 inline bool currentComplementaryDiagnostic2J(const QVariantMap &values,const QString &key,qint64 now){
     return complementaryDiagnostic2JField(key)&&
