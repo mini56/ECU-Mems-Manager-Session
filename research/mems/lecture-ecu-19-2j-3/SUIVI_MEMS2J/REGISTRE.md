@@ -24,9 +24,12 @@
 | Réactivation après effacement | 9/9 comparateurs analogiques, 36 chemins commande bits 1–4, 18 contrôles température, 9/9 états 3 lambda sans réinscription | [73](LOT_73_REACTIVATION_HISTORIQUES_DTC.md) | Corrélation des lectures et exploitation complémentaire; cadence et autres producteurs seulement avec preuve nouvelle |
 | Intégration erreurs RAM | Audit source : conversion signée sans masque, collision théorique de tailles, 63 sans attente non conservé dans le tracker, fraîcheur après effacement non qualifiée | [74](LOT_74_CORRELATION_ERREURS_COMPLEMENTAIRES.md) | Préparer corrélation et décodage; pas de nouveau balayage ROM |
 | Cadre d'exception CPU32 | Préfixe de huit octets interprété (SR, PC, format, déplacement vecteur); format 0/2/C documenté; limites BGND et fraîcheur | [75](LOT_75_FORMAT_EXCEPTION_CPU32.md) | Vérifier validité de la copie et exploitation; pas de nouveau balayage des vecteurs |
+| Sondes d'air et secours | 2 indicateurs, 9/9 ROM; sélection de remplacement, aucun export direct 21 | [76](LOT_76_DEFAUTS_SONDES_AIR_SECOURS.md) | Qualifier autres sondes et moteur; ne pas refaire les neuf adresses |
 | Traductions, essais compilés, contrôle visuel/matériel | Non validés pour l'ensemble des lots récents | 53–61 | Regrouper et exécuter uniquement après autorisation |
 
 ## Ordre de reprise
+
+**Priorité explicite du 04/12/2026 : sondes et moteur.** Poursuivre les défauts MAP, températures, papillon, lambda, synchronisation, démarrage, injection et allumage. Les exceptions CPU et communications internes passent au second plan. Les anciennes pistes ci-dessous restent consignées, sans priorité sur cette instruction.
 
 1. Exploiter les fenêtres et masques du lot 64 : préparer le décodage binaire et le traitement de l'effacement/retard de réponse avant intégration. Conditions de déclenchement et sélection de banc déjà documentées; pas de nouveau balayage direct 21.
 2. Poursuivre les pistes du lot 67 : autres copies indirectes, réactivation des historiques après 31 CB (transferts et conditions de stockage établis aux lots 71–72, chemins de réinscription et état 3 qualifiés au lot 73) et format du cadre d'exception (structure KMJ7V001 attribuée au lot 68, initialisation complète prouvée au lot 69); préparer corrélation et masques du plan complémentaire. Les quatre indicateurs SCI et le statut 61/18 sont déjà qualifiés statiquement.

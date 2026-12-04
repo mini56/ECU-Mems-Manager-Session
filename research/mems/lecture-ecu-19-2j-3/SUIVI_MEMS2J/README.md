@@ -35,6 +35,8 @@ Objectif : enrichir le logiciel en priorité avec les DTC et toutes les erreurs 
 
 - [Lot 75 : format de la pile d'exception CPU32](LOT_75_FORMAT_EXCEPTION_CPU32.md) : SR, PC, format et vecteur, limites d'interprétation.
 
+- [Lot 76 : défauts des sondes d'air et températures de secours](LOT_76_DEFAUTS_SONDES_AIR_SECOURS.md) : priorité sondes/moteur, deux drapeaux localisés et vérification export direct.
+
 À chaque lot suivant : lire ce dossier et AGENTS.md avant de rechercher; inscrire la question nouvelle, la preuve (firmware, adresse, fichier, ligne), le résultat négatif éventuel, la décision d'intégration, les tests réellement exécutés et les limites. Mettre à jour le registre et l'index. Ne pas traiter une preuve statique comme une validation sur ECU. Ne jamais utiliser les neuf firmwares comme liste d'autorisation. Pas de modification de DLL, anciens libellés, disposition, workflows ni lancement de run sans autorisation. Ne pas déclarer la recherche exhaustive avant preuve.
 
 Périmètre du dossier : recherches MEMS 2J récentes, pas l'intégralité historique des cinq générations. Les anciens dossiers et rapports demeurent inchangés. Les modifications d'application déjà enregistrées ne sont pas revalidées par cet index.

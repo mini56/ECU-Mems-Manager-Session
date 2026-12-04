@@ -60,3 +60,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - [Lot 74](LOT_74_CORRELATION_ERREURS_COMPLEMENTAIRES.md) — audit statique du décodeur RAM, corrélation et fraîcheur; aucun test exécuté.
 
 - [Lot 75](LOT_75_FORMAT_EXCEPTION_CPU32.md) — interprétation du préfixe CPU32 par documentation processeur et copies ASM, sans capture ECU.
+
+- [Lot 76](LOT_76_DEFAUTS_SONDES_AIR_SECOURS.md) — défauts air admission/extérieure et sélection de valeurs de remplacement sur neuf ROM; aucun export direct.
