@@ -181,7 +181,7 @@ bool I18n::verifyEmbeddedCatalogues()
         // Exact dialog and Qt button keys reported by the installed 329.
         for(int key=2982000;key<=2982033;++key)
             if(expected.value(key).trimmed().isEmpty()||text(key)==QStringLiteral("[%1]").arg(key))return false;
-        for(int key:{2981000,2982100,2982200,2982300,2982400,2982500,2982600,2982601,2982602})
+        for(int key:{2981000,2982100,2982200,2982300,2982400,2982500,2982600,2982601,2982602,2982603})
             if(expected.value(key).trimmed().isEmpty()||text(key)==QStringLiteral("[%1]").arg(key))return false;
         // Check the actual Qt translation route of the OK/Yes/No buttons.
         if(QCoreApplication::translate("QPlatformTheme","OK")!=text(2982033)||

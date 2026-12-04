@@ -77,9 +77,7 @@
         if(index>=0)showCommunicationFile(m_communicationFiles->itemData(index).toString());
     });
     connect(m_communicationOpenButton,&QPushButton::clicked,this,[this](){
-        QString docs=QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
-        if(docs.isEmpty())docs=QDir::homePath();
-        const QString directory=QDir(docs).filePath(QStringLiteral("ECU MEMS Manager/logs"));
+        const QString directory=EcuCommunicationLog::rootDirectory();
         const QString file=QFileDialog::getOpenFileName(this,I18n::text(18029),directory,
                                I18n::text(18030));
         if(!file.isEmpty())showCommunicationFile(file);
@@ -463,9 +461,7 @@ void AnalysisTab::refreshLiveCharts()
 
 void AnalysisTab::onLoadFileClicked()
 {
-    QString documents=QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
-    if(documents.isEmpty())documents=QDir::homePath();
-    const QString logDir=QDir(documents).filePath(QStringLiteral("ECU MEMS Manager/logs"));
+    const QString logDir=EcuCommunicationLog::rootDirectory();
     const QString path=QFileDialog::getOpenFileName(this,I18n::text(6448),logDir,I18n::text(6449));
     if(!path.isEmpty())loadFile(path);
 }

@@ -6,6 +6,9 @@
 #include <QApplication>
 #include <QFile>
 #include <QFileDialog>
+#include <QDir>
+#include <QFileInfo>
+#include "ecucommunicationlog.h"
 #include <QFont>
 #include <QGroupBox>
 #include <QEvent>
@@ -662,10 +665,18 @@ void DiagnosticPanel::exportReport()
         QMessageBox::information(this, I18n::text(6891) /* EN: Diagnostics */, I18n::text(6892) /* EN: No data to export. */);
         return;
     }
+    const QString session=EcuCommunicationLog::currentDirectory();
+    if(session.isEmpty()){
+        QMessageBox::warning(this,I18n::text(6895),I18n::text(6896));return;
+    }
     const QString fileName = QFileDialog::getSaveFileName(this, I18n::text(6893) /* EN: Export report */,
-        QStringLiteral("diagnostic_mems_%1.txt").arg(QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd_hhmmss"))),
+        QDir(session).filePath(QStringLiteral("diagnostic_mems_%1.txt").arg(QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd_hhmmss_zzz")))),
         I18n::text(6894) /* EN: report texte (*.txt) */);
     if (fileName.isEmpty()||!m_haveData) return;
+    const QString current=EcuCommunicationLog::currentDirectory();
+    if(current!=session || QDir::cleanPath(QFileInfo(fileName).absolutePath())!=QDir::cleanPath(session)){
+        QMessageBox::warning(this,I18n::text(6895),I18n::text(6896));return;
+    }
     if(!diagnosticFresh())invalidateCoolantTest(false);
     QFile file(fileName);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {

@@ -43,6 +43,7 @@ private:
     bool openSegment(const Mems16Na::SessionEvidence &na,MemsEcuFamily family);
     bool openNaSegment(const Mems16Na::SessionEvidence &na,MemsEcuFamily family);
     QString uniqueLogPath(const QString &stem) const;
+    bool syncSessionDirectory();
     void writeLegacyRow(const mems_data *data,const QString &timestamp,const Mems16Na::SessionEvidence &evidence);
     TemperatureUnits m_tempUnits;
 };

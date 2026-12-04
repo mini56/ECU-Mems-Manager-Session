@@ -9,7 +9,7 @@
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QSaveFile>
-#include <QStandardPaths>
+#include "ecucommunicationlog.h"
 #include <QUrl>
 #include <QUuid>
 #include <QRegularExpression>
@@ -18,11 +18,10 @@ namespace InjectionRamTestLog {
 
 QString directory()
 {
-    QString base=QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
-    if(base.isEmpty()) base=QDir::homePath();
-    const QString path=QDir(base).filePath(QStringLiteral("ECU MEMS Manager/InjectionTests"));
-    QDir().mkpath(path);
-    return path;
+    const QString current=EcuCommunicationLog::currentDirectory();
+    if(!current.isEmpty())return current;
+    const QString previous=EcuCommunicationLog::lastDirectory();
+    return previous.isEmpty()?EcuCommunicationLog::rootDirectory():previous;
 }
 
 bool isFinalLog(const QString &text)
@@ -65,8 +64,10 @@ bool writeFinalText(const QString &text,const QString &destinationDirectory,QStr
 
 void beginPhase(QPlainTextEdit *output)
 {
-    if(output)
+    if(output){
         output->setProperty("injectionLogSaveAttempted",false);
+        output->setProperty("injectionSessionDirectory",EcuCommunicationLog::currentDirectory());
+    }
 }
 
 void saveFinishedPhase(QPlainTextEdit *output)
@@ -79,7 +80,8 @@ void saveFinishedPhase(QPlainTextEdit *output)
     output->setProperty("injectionLogSaveAttempted",true);
 
     QString savedPath;
-    if(!writeFinalText(text,directory(),&savedPath))
+    const QString session=EcuCommunicationLog::resolveDirectory(output->property("injectionSessionDirectory").toString());
+    if(!writeFinalText(text,session,&savedPath))
     {
         output->appendPlainText(QStringLiteral(
             "\nERREUR : impossible d'enregistrer automatiquement le journal du test."));

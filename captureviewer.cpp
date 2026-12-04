@@ -16,6 +16,7 @@
 #include <QUrl>
 #include <QVBoxLayout>
 #include "i18n.h"
+#include "ecucommunicationlog.h"
 #define tr I18n::text
 
 CaptureViewer::CaptureViewer(QWidget *parent) : QDialog(parent)
@@ -63,9 +64,9 @@ QString CaptureViewer::selectedPath() const
 void CaptureViewer::refresh()
 {
     m_list->clear();
-    const QDir dir(QCoreApplication::applicationDirPath() + "/captures");
-    const QFileInfoList files = dir.entryInfoList(QStringList() << "*.png" << "*.jpg" << "*.jpeg",
-                                                   QDir::Files, QDir::Time);
+    const QFileInfoList files=EcuCommunicationLog::sessionFiles(
+        QStringList()<<QStringLiteral("*.png")<<QStringLiteral("*.jpg")<<QStringLiteral("*.jpeg"),
+        QCoreApplication::applicationDirPath()+QStringLiteral("/captures"));
     for (const QFileInfo &fi : files)
     {
         QListWidgetItem *item = new QListWidgetItem(

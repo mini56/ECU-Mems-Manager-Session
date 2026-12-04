@@ -1,5 +1,6 @@
 {
   "2982600": "Anzeigepräferenz",
   "2982601": "Standard-ECU",
-  "2982602": "Bestimmt die Darstellung der Registerkarten ohne Verbindung. Diese Auswahl hat keinen Einfluss auf die automatische Erkennung oder den Betrieb des verbundenen Steuergeräts."
+  "2982602": "Bestimmt die Darstellung der Registerkarten ohne Verbindung. Diese Auswahl hat keinen Einfluss auf die automatische Erkennung oder den Betrieb des verbundenen Steuergeräts.",
+  "2982603": "Die Offline-Ansicht umfasst alle für die ausgewählte Steuergerätegeneration verfügbaren Funktionen. Die tatsächlich verfügbaren Messwerte, Einstellungen und Tests können je nach Fahrzeug und tatsächlich angeschlossenem Steuergerät variieren."
 }

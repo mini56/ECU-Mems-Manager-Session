@@ -1,5 +1,6 @@
 {
   "2982600": "Préférence d'affichage",
   "2982601": "ECU par défaut",
-  "2982602": "Détermine la présentation des onglets hors connexion. Ce choix n'a aucune incidence sur la détection automatique ni sur le fonctionnement du calculateur connecté."
+  "2982602": "Détermine la présentation des onglets hors connexion. Ce choix n'a aucune incidence sur la détection automatique ni sur le fonctionnement du calculateur connecté.",
+  "2982603": "La présentation hors connexion regroupe l'ensemble des fonctionnalités disponibles pour la génération de calculateur sélectionnée. Les mesures, réglages et tests effectivement disponibles peuvent varier selon le véhicule et le calculateur réellement connecté."
 }

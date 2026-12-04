@@ -38,6 +38,8 @@
 #include "analogwidgets/widgetwithbackground.h"
 #include "analysistab.h"
 #include "ecucommunicationlog.h"
+#include "mems19testtab.h"
+#include <QFileInfo>
 #include "ecuidentification.h"
 #include "mems217_passive.h"
 #include "mems219_units.h"
@@ -1038,7 +1040,11 @@ void MainWindow::startConnectionAttempt(const QString &origin)
   setProperty("session2JFirmware",QVariant());
   if(auto *label=findChild<QLabel*>(QStringLiteral("statusFirmware")))
     label->setText(I18n::text(7916).arg(QStringLiteral("--")));
-  EcuCommunicationLog::beginAttempt(); // Provisional trace before the handshake.
+  if(EcuCommunicationLog::beginAttempt()){
+    if(auto *test=dynamic_cast<Mems19TestTab*>(findChild<QWidget*>(QStringLiteral("mems19_test_tab"))))test->attachSessionDirectory();
+  }else{
+    QMessageBox::warning(this,I18n::text(7054),I18n::text(7055).arg(EcuCommunicationLog::rootDirectory()),QMessageBox::Ok);
+  }
   const auto *tabs=findChild<QTabWidget*>(QStringLiteral("Tab_main"));
   const auto *page=tabs?tabs->currentWidget():nullptr;
   EcuCommunicationLog::note(QStringLiteral("CONNEXION_ORIGINE=%1 ONGLET=%2 INDEX=%3")
@@ -2939,6 +2945,7 @@ void MainWindow::closeEvent(QCloseEvent* event)
     m_memsThread->quit();
     m_memsThread->wait();
   }
+  if(auto *test=dynamic_cast<Mems19TestTab*>(findChild<QWidget*>(QStringLiteral("mems19_test_tab"))))test->prepareSessionClosure();
   EcuCommunicationLog::finish();
 
   event->accept();
@@ -3125,6 +3132,7 @@ void MainWindow::onDisconnect()
   setRawFaultText(m_ui->raw,{});
   if(m_diagnosticPanel)m_diagnosticPanel->endNaSession();
   IaMemsService::instance()->clearNaDiagnostic(true);
+  if(auto *test=dynamic_cast<Mems19TestTab*>(findChild<QWidget*>(QStringLiteral("mems19_test_tab"))))test->prepareSessionClosure();
   EcuCommunicationLog::finish();
   setProperty("session2JFirmware",QVariant());
   if(auto *label=findChild<QLabel*>(QStringLiteral("statusFirmware")))
@@ -3324,20 +3332,34 @@ void MainWindow::onToggleAlwaysOnTop(bool checked)
  */
 void MainWindow::onSnapshotClicked()
 {
-  QString capturesPath = QCoreApplication::applicationDirPath() + "/captures";
+  QString capturesPath=EcuCommunicationLog::currentDirectory();
+  const bool sessionCapture=!capturesPath.isEmpty();
+  if(!sessionCapture){
+    if(!isEcuDisconnected()||property("ecuConnectInProgress").toBool()){
+      QMessageBox::warning(this,I18n::text(7052),I18n::text(7053),QMessageBox::Ok);return;
+    }
+    capturesPath=QCoreApplication::applicationDirPath()+QStringLiteral("/captures");
+  }
   QDir capturesDir(capturesPath);
   if (!capturesDir.exists())
   {
     capturesDir.mkpath(".");
   }
 
-  QString fileName = QDateTime::currentDateTime().toString("yyyy-MM-dd_HH-mm-ss") + ".png";
-  QString fullPath = capturesPath + "/" + fileName;
+  const QString stem=QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd_HH-mm-ss-zzz"));
+  QString fileName=stem+QStringLiteral(".png");
+  QString fullPath=capturesDir.filePath(fileName);
+  for(int i=1;QFileInfo::exists(fullPath);++i){
+    fileName=stem+QStringLiteral("_")+QString::number(i)+QStringLiteral(".png");
+    fullPath=capturesDir.filePath(fileName);
+  }
 
   QPixmap snapshot = this->grab();
   if (snapshot.save(fullPath, "PNG"))
   {
-    statusBar()->showMessage(I18n::text(7051) /* EN: Capture saved: captures/ */ + fileName, 4000);
+    QString message=I18n::text(7051);
+    if(sessionCapture)message.replace(QStringLiteral("captures/"),QString());
+    statusBar()->showMessage(message+(sessionCapture?QDir::toNativeSeparators(fullPath):fileName),4000);
   }
   else
   {
@@ -3425,6 +3447,8 @@ void MainWindow::onHelpContentsClicked()
 void MainWindow::onFailedToConnect(QString dev)
 {
   EcuCommunicationLog::note(QStringLiteral("ECHEC_CONNEXION %1").arg(dev));
+  if(m_logger)m_logger->endNaSession();
+  if(auto *test=dynamic_cast<Mems19TestTab*>(findChild<QWidget*>(QStringLiteral("mems19_test_tab"))))test->prepareSessionClosure();
   EcuCommunicationLog::finish();
   const auto outcome=m_reconnectPolicy.failed();
   if (!m_reconnectPolicy.connected()) m_activeSerialPort.clear();

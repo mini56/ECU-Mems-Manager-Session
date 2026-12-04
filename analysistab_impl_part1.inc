@@ -15,7 +15,7 @@
 #include <QFile>
 #include <QFileDialog>
 #include <QDir>
-#include <QStandardPaths>
+#include "ecucommunicationlog.h"
 #include <QFileInfo>
 #include <QFontMetrics>
 #include <QFontDatabase>

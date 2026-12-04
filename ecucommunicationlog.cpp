@@ -4,12 +4,14 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QStandardPaths>
+#include <QUuid>
+#include <algorithm>
 #include <string>
 #ifdef Q_OS_WIN
 #include <windows.h>
 #endif
 namespace {
-QString activePath,startStamp,familyName,ecuIdentifier;
+QString activePath,startStamp,familyName,ecuIdentifier,closedDirectory;
 bool sessionConfirmed=false;
 QString safe(QString s){
     s=s.trimmed();
@@ -33,13 +35,52 @@ QString unique(const QDir &d,const QString &base,const QString &extension=QStrin
     return p;
 }
 }
-bool EcuCommunicationLog::beginAttempt(){
-    finish();
+QString EcuCommunicationLog::rootDirectory(){
     QString docs=QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
     if(docs.isEmpty())docs=QDir::homePath();
-    QDir dir(QDir(docs).filePath(QStringLiteral("ECU MEMS Manager/logs")));
-    if(!dir.exists()&&!dir.mkpath(QStringLiteral(".")))return false;
+    return QDir(docs).filePath(QStringLiteral("ECU MEMS Manager/Session"));
+}
+QString EcuCommunicationLog::legacyDirectory(){
+    return QDir::cleanPath(QDir(rootDirectory()).absoluteFilePath(QStringLiteral("../logs")));
+}
+QString EcuCommunicationLog::currentDirectory(){
+    return activePath.isEmpty()?QString():QFileInfo(activePath).absolutePath();
+}
+QString EcuCommunicationLog::lastDirectory(){return closedDirectory;}
+QString EcuCommunicationLog::resolveDirectory(const QString &path){
+    if(path.isEmpty())return QString();
+    const QFileInfo original(path);
+    const QDir root(rootDirectory());
+    if(QDir::cleanPath(original.absolutePath())!=QDir::cleanPath(root.absolutePath()))return QString();
+    if(original.isDir()&&!original.isSymLink())return original.absoluteFilePath();
+    const QStringList matches=root.entryList(QStringList{original.fileName()+QStringLiteral("_*")},QDir::Dirs|QDir::NoDotAndDotDot|QDir::NoSymLinks);
+    return matches.size()==1?root.filePath(matches.first()):QString();
+}
+QFileInfoList EcuCommunicationLog::sessionFiles(const QStringList &filters,const QString &legacy){
+    QFileInfoList files;
+    const QDir root(rootDirectory());
+    for(const QFileInfo &dir:root.entryInfoList(QDir::Dirs|QDir::NoDotAndDotDot|QDir::NoSymLinks)){
+        const auto entries=QDir(dir.absoluteFilePath()).entryInfoList(filters,QDir::Files|QDir::NoSymLinks);
+        for(const auto &file:entries)files.append(file);
+    }
+    if(!legacy.isEmpty()){
+        const auto entries=QDir(legacy).entryInfoList(filters,QDir::Files|QDir::NoSymLinks);
+        for(const auto &file:entries)files.append(file);
+    }
+    std::sort(files.begin(),files.end(),[](const QFileInfo &a,const QFileInfo &b){
+        if(a.lastModified()!=b.lastModified())return a.lastModified()>b.lastModified();
+        return a.absoluteFilePath()<b.absoluteFilePath();
+    });
+    return files;
+}
+bool EcuCommunicationLog::beginAttempt(){
+    finish();
+    QDir root(rootDirectory());
+    if(!root.exists()&&!root.mkpath(QStringLiteral(".")))return false;
     startStamp=QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd_HH-mm-ss-zzz"));
+    const QString folder=startStamp+QStringLiteral("_")+QUuid::createUuid().toString(QUuid::Id128);
+    if(!root.mkdir(folder))return false;
+    const QDir dir(root.filePath(folder));
     familyName=QStringLiteral("ECU-Non-Identifie");ecuIdentifier.clear();
     sessionConfirmed=false;
     // Keep a provisional name during the handshake. On closure preserve both
@@ -47,7 +88,7 @@ bool EcuCommunicationLog::beginAttempt(){
     activePath=unique(dir,startStamp+QStringLiteral("_ECU-Non-Identifie_Communications_ECU"),QStringLiteral(".txt.part"));
     QFile f(activePath);
     if(!f.open(QIODevice::WriteOnly|QIODevice::NewOnly|QIODevice::Text)){
-        activePath.clear();return false;
+        activePath.clear();root.rmdir(folder);return false;
     }
     f.write("# ECU MEMS Manager - journal automatique des communications TX/RX\r\n");
     f.write("# Octets bruts; les echos de cable et ECU sont conserves.\r\n");
@@ -61,7 +102,8 @@ void EcuCommunicationLog::confirmSession(){
 }
 void EcuCommunicationLog::identify(const QString &family,const QString &id){
     if(activePath.isEmpty())return;
-    if(!family.trimmed().isEmpty())familyName=safe(family);
+    if(family.startsWith(QStringLiteral("MEMS-")))familyName=safe(family);
+    else if(!family.trimmed().isEmpty())ecuIdentifier=safe(family);
     if(!id.trimmed().isEmpty())ecuIdentifier=safe(id);
     note(QStringLiteral("ECU=%1 ID=%2").arg(familyName,
                      ecuIdentifier.isEmpty()?QStringLiteral("non-identifie"):ecuIdentifier));
@@ -89,6 +131,13 @@ void EcuCommunicationLog::finish(){
     const QString natural=dir.filePath(base+QStringLiteral(".txt"));
     const QString target=natural==activePath?activePath:unique(dir,base);
     if(activePath!=target)QFile::rename(activePath,target);
+    // Rename only after the session writers have closed. A failure preserves
+    // the entire provisional directory, never splitting or deleting its data.
+    QDir root(rootDirectory());
+    const QString folder=QFileInfo(dir.absolutePath()).fileName();
+    const QString finalFolder=folder+QLatin1Char('_')+(sessionConfirmed?safe(familyName):QStringLiteral("Connexion_non_etablie"));
+    closedDirectory=dir.absolutePath();
+    if(root.rename(folder,finalFolder))closedDirectory=root.filePath(finalFolder);
     activePath.clear();familyName.clear();ecuIdentifier.clear();sessionConfirmed=false;
 }
 QString EcuCommunicationLog::currentPath(){return activePath;}

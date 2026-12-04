@@ -400,7 +400,7 @@ add_dependencies(${PNAME} mems_database_content_selftest)
 
 add_executable(injection_ram_log_selftest
     InjectionRamTestLoggerSelfTest.cpp
-    injectionramtestlogger.cpp injectionramtestlogger.h)
+    injectionramtestlogger.cpp injectionramtestlogger.h ecucommunicationlog.cpp)
 target_link_libraries(injection_ram_log_selftest PRIVATE Qt5::Widgets)
 add_dependencies(${PNAME} injection_ram_log_selftest)
 

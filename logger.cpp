@@ -1,7 +1,7 @@
 #include "legacyhotidle.h"
 #include <QDir>
 #include <QDateTime>
-#include <QStandardPaths>
+#include "ecucommunicationlog.h"
 #include "logger.h"
 #include "mems16na_log_schema.h"
 #include "mems_partial_values.h"
@@ -16,10 +16,7 @@ Logger::Logger(MEMSInterface* memsiface):
 m_logExtension(".txt")
 {
   m_mems = memsiface;
-  QString documents = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
-  if (documents.isEmpty())
-    documents = QDir::homePath();
-  m_logDir = QDir(documents).filePath(QStringLiteral("ECU MEMS Manager/logs"));
+  // Recording paths are selected from the current real connection, never at startup.
 }
 
 /**
@@ -49,6 +46,11 @@ bool Logger::openLog(QString fileName)
   if(m_requestedName.isEmpty()||m_requestedName==QStringLiteral(".")||m_requestedName==QStringLiteral(".."))
     m_requestedName=QStringLiteral("Mesures_")+QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd_HHmmss_zzz"));
   m_forceUnique=false;
+  m_logDir=EcuCommunicationLog::currentDirectory();
+  if(m_logDir.isEmpty()){
+    m_recording=!m_mems->isConnected();
+    return m_recording;
+  }
   Mems16Na::SessionEvidence na;
   m_mems->getData(&na);
   const auto family=m_mems->ecuFamily();
@@ -57,6 +59,18 @@ bool Logger::openLog(QString fileName)
       ?openStructuredSegment(family==MemsEcuFamily::Mems3?QStringLiteral("MEMS3"):QStringLiteral("MEMS2J"))
       :openSegment(na,family);
   return m_recording;
+}
+
+bool Logger::syncSessionDirectory()
+{
+  const QString current=EcuCommunicationLog::currentDirectory();
+  if(current.isEmpty())return false;
+  if(current!=m_logDir){
+    m_logFileStream.flush();m_logFile.close();
+    m_logDir=current;m_forceUnique=true;
+    m_naFirmware.clear();m_naIdentity.clear();m_structuredFamily.clear();
+  }
+  return true;
 }
 
 QString Logger::uniqueLogPath(const QString &stem) const
@@ -164,6 +178,7 @@ bool Logger::openMode4EvidenceSegment()
 bool Logger::logMode4Receipt(const QVariantMap &values)
 {
     if(!m_recording)return true;
+    if(!syncSessionDirectory())return !m_mems->isConnected();
     if(!MemsStructuredSample::hasRecordedReceipt(values))return true;
     if(!m_logFile.isOpen()&&!openMode4EvidenceSegment()){closeLog();return false;}
     // Keep the existing CSV columns and time series unchanged. The address
@@ -176,6 +191,7 @@ bool Logger::logMode4Receipt(const QVariantMap &values)
 bool Logger::logStructuredData(const QVariantMap &values,const QString &family)
 {
     if(!m_recording)return true;
+    if(!syncSessionDirectory())return !m_mems->isConnected();
     const qint64 received=MemsStructuredSample::latestJournalEvidence(values);
     if(received<=0)return true; // No received data or acknowledgement: do not invent a log row.
     if(!m_logFile.isOpen()||m_structuredFamily!=family){
@@ -315,7 +331,7 @@ void Logger::endNaSession()
   m_logFileStream.flush();
   m_logFile.close();
   m_naFirmware.clear();m_naIdentity.clear();m_structuredFamily.clear();
-  m_forceUnique=true;
+  m_forceUnique=true;m_logDir.clear();
   // Retain the existing recording request; a later session gets a new file.
 }
 
@@ -372,6 +388,7 @@ bool Logger::logData(const mems_data *data,const Mems16Na::SessionEvidence &na)
 bool Logger::logData(const mems_data *data,const Mems16Na::SessionEvidence &na,MemsEcuFamily family,qint64 receivedAt)
 {
   if(!m_recording)return true;
+  if(!syncSessionDirectory())return !m_mems->isConnected();
   if(na.incompleteReceipt())return logStructuredData(MemsPartial::values(na),MemsPartial::logName(family==MemsEcuFamily::Mems19));
   if(!data)return true;
   const auto *profile=na.identifiedProfile();

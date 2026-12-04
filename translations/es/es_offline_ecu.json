@@ -1,5 +1,6 @@
 {
   "2982600": "Preferencia de visualización",
   "2982601": "ECU predeterminada",
-  "2982602": "Determina la presentación de las pestañas sin conexión. Esta elección no afecta a la detección automática ni al funcionamiento de la ECU conectada."
+  "2982602": "Determina la presentación de las pestañas sin conexión. Esta elección no afecta a la detección automática ni al funcionamiento de la ECU conectada.",
+  "2982603": "La presentación sin conexión reúne todas las funciones disponibles para la generación de centralita seleccionada. Las mediciones, los ajustes y las pruebas realmente disponibles pueden variar según el vehículo y la centralita conectada."
 }

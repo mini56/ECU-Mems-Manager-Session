@@ -1,5 +1,6 @@
 {
   "2982600": "Preferenza di visualizzazione",
   "2982601": "ECU predefinita",
-  "2982602": "Determina la presentazione delle schede senza connessione. Questa scelta non influisce sul rilevamento automatico né sul funzionamento della ECU collegata."
+  "2982602": "Determina la presentazione delle schede senza connessione. Questa scelta non influisce sul rilevamento automatico né sul funzionamento della ECU collegata.",
+  "2982603": "La visualizzazione offline comprende tutte le funzionalità disponibili per la generazione di centralina selezionata. Le misurazioni, le regolazioni e i test effettivamente disponibili possono variare a seconda del veicolo e della centralina realmente collegata."
 }

@@ -20,11 +20,21 @@ int main(int argc,char **argv)
 {
     QCoreApplication app(argc,argv);
     QStandardPaths::setTestModeEnabled(true);
-    QString docs=QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
-    if(docs.isEmpty())docs=QDir::homePath();
-    const QDir directory(QDir(docs).filePath(QStringLiteral("ECU MEMS Manager/logs")));
+    const QDir directory(EcuCommunicationLog::rootDirectory());
+    auto files=[](const QString &filter){
+        QStringList names;
+        for(const auto &file:EcuCommunicationLog::sessionFiles(QStringList{filter}))
+            names.append(file.absoluteFilePath());
+        names.sort();return names;
+    };
     if(!EcuCommunicationLog::beginAttempt())return fail(1,QStringLiteral("First beginAttempt failed"));
     const QString firstTemp=EcuCommunicationLog::currentPath();
+    const QString firstDirectory=EcuCommunicationLog::currentDirectory();
+    if(QFileInfo(firstDirectory).absolutePath()!=directory.absolutePath())return fail(34,firstDirectory);
+    for(const QString &name:{QStringLiteral("Mesures.txt"),QStringLiteral("Capture.png")}){
+        QFile extra(QDir(firstDirectory).filePath(name));
+        if(!extra.open(QIODevice::WriteOnly|QIODevice::NewOnly)||extra.write("proof")!=5)return fail(35,name);
+    }
     if(!QFileInfo::exists(firstTemp))return fail(2,firstTemp);
     const uint8_t tx[]={0x81,0xA5};
     const uint8_t rx[]={0x81,0x00};
@@ -34,10 +44,17 @@ int main(int argc,char **argv)
     EcuCommunicationLog::confirmSession();
     EcuCommunicationLog::finish();
     if(QFileInfo::exists(firstTemp))return fail(3,firstTemp);
-    const QStringList firstFiles=directory.entryList(
-       QStringList()<<QStringLiteral("*MEMS-1.6_AANMP002_Communications_ECU.txt"),QDir::Files);
-    if(firstFiles.isEmpty())return fail(4,directory.absolutePath()+QStringLiteral(" | ")+directory.entryList(QDir::Files).join(QStringLiteral(" ; ")));
-    const QString firstPath=directory.filePath(firstFiles.last());
+    const QString finalDirectory=EcuCommunicationLog::lastDirectory();
+    if(EcuCommunicationLog::resolveDirectory(firstDirectory)!=finalDirectory||!finalDirectory.endsWith(QStringLiteral("_MEMS-1.6")))return fail(36,finalDirectory);
+    if(!EcuCommunicationLog::currentDirectory().isEmpty())return fail(37,QStringLiteral("Session remained active"));
+    const QDir firstFinal(finalDirectory);
+    for(const QString &name:{QStringLiteral("Mesures.txt"),QStringLiteral("Capture.png")}){
+        QFile extra(firstFinal.filePath(name));
+        if(!extra.open(QIODevice::ReadOnly)||extra.readAll()!=QByteArray("proof"))return fail(38,name);
+    }
+    const QStringList firstFiles=firstFinal.entryList(QStringList{QStringLiteral("*MEMS-1.6_AANMP002_Communications_ECU.txt")},QDir::Files);
+    if(firstFiles.size()!=1)return fail(4,finalDirectory);
+    const QString firstPath=firstFinal.filePath(firstFiles.first());
     QFile a(firstPath);
     if(!a.open(QIODevice::ReadOnly|QIODevice::Text))return fail(5,a.errorString());
     const QByteArray firstText=a.readAll();
@@ -45,18 +62,18 @@ int main(int argc,char **argv)
     if(!firstText.contains("TX | 81 A5") || !firstText.contains("RX | 81 00"))return fail(6,QString::fromUtf8(firstText));
     if(!EcuCommunicationLog::beginAttempt())return fail(7,QStringLiteral("Second beginAttempt failed"));
     const QString secondTemp=EcuCommunicationLog::currentPath();
-    if(firstPath==secondTemp)return fail(8,firstPath);
-    const QStringList failedBefore=directory.entryList(QStringList()<<QStringLiteral("*_Connexion_non_etablie*.txt"),QDir::Files);
+    if(firstPath==secondTemp||EcuCommunicationLog::currentDirectory()==finalDirectory)return fail(8,firstPath);
+    const QStringList failedBefore=files(QStringLiteral("*_Connexion_non_etablie*.txt"));
     EcuCommunicationLog::note(QStringLiteral("CONNEXION_ORIGINE=barre_superieure ONGLET=injection_tab"));
     ecu_trace_bytes("TX",tx,sizeof(tx));
     ecu_trace_bytes("RX",rx,sizeof(rx));
     EcuCommunicationLog::note(QStringLiteral("ECHEC_CONNEXION COM3"));
     EcuCommunicationLog::finish();
-    const QStringList failedAfter=directory.entryList(QStringList()<<QStringLiteral("*_Connexion_non_etablie*.txt"),QDir::Files);
+    const QStringList failedAfter=files(QStringLiteral("*_Connexion_non_etablie*.txt"));
     if(failedAfter.size()!=failedBefore.size()+1)return fail(29,QStringLiteral("Unestablished trace not preserved"));
     QString failedName;
     for(const QString &name:failedAfter)if(!failedBefore.contains(name))failedName=name;
-    QFile failedFile(directory.filePath(failedName));
+    QFile failedFile(failedName);
     if(failedName.isEmpty()||!failedFile.open(QIODevice::ReadOnly|QIODevice::Text))
         return fail(30,QStringLiteral("Unestablished trace unreadable"));
     const QByteArray failedText=failedFile.readAll();
@@ -69,7 +86,7 @@ int main(int argc,char **argv)
     if(!b.open(QIODevice::ReadOnly|QIODevice::Text))return fail(9,b.errorString());
     if(b.readAll()!=firstText)return fail(10,firstPath);
     if(QFileInfo::exists(secondTemp))return fail(11,QStringLiteral("Failed attempt left a provisional file"));
-    const QStringList before=directory.entryList(QStringList()<<QStringLiteral("*Communications_ECU.txt"),QDir::Files);
+    const QStringList before=files(QStringLiteral("*Communications_ECU.txt"));
     for(int i=0;i<44;++i){
         if(!EcuCommunicationLog::beginAttempt())return fail(12,QStringLiteral("Retry trace failed"));
         const QString pending=EcuCommunicationLog::currentPath();
@@ -78,14 +95,14 @@ int main(int argc,char **argv)
         EcuCommunicationLog::finish();
         if(QFileInfo::exists(pending))return fail(13,pending);
     }
-    if(directory.entryList(QStringList()<<QStringLiteral("*_Connexion_non_etablie*.txt"),QDir::Files).size()!=failedAfter.size()+44)
+    if(files(QStringLiteral("*_Connexion_non_etablie*.txt")).size()!=failedAfter.size()+44)
         return fail(32,QStringLiteral("Unestablished retry traces missing"));
-    QFile unchangedFailed(directory.filePath(failedName));
+    QFile unchangedFailed(failedName);
     if(!unchangedFailed.open(QIODevice::ReadOnly|QIODevice::Text)||unchangedFailed.readAll()!=failedText)
         return fail(33,QStringLiteral("Previous unestablished trace changed"));
     // Qt 5.15.2's QList equality instantiates a removed MSVC stdext iterator.
     // Compare the same ordered file names individually, not only the count.
-    const QStringList after=directory.entryList(QStringList()<<QStringLiteral("*Communications_ECU.txt"),QDir::Files);
+    const QStringList after=files(QStringLiteral("*Communications_ECU.txt"));
     if(after.size()!=before.size())
         return fail(14,QStringLiteral("Failed attempts created permanent journals"));
     for(int i=0;i<before.size();++i)
@@ -136,7 +153,7 @@ int main(int argc,char **argv)
     ecu_trace_bytes("TX",tx,sizeof(tx));
     EcuCommunicationLog::confirmSession();
     EcuCommunicationLog::finish();
-    if(directory.entryList(QStringList()<<QStringLiteral("*Communications_ECU.txt"),QDir::Files).size()!=before.size()+1)
+    if(files(QStringLiteral("*Communications_ECU.txt")).size()!=before.size()+1)
         return fail(27,QStringLiteral("New successful session must create exactly one file"));
     QFile unchanged(firstPath);
     if(!unchanged.open(QIODevice::ReadOnly|QIODevice::Text) || unchanged.readAll()!=firstText)

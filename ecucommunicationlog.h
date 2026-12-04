@@ -1,6 +1,8 @@
 #ifndef ECU_COMMUNICATION_LOG_H
 #define ECU_COMMUNICATION_LOG_H
 #include <QString>
+#include <QStringList>
+#include <QFileInfo>
 /* GUI-thread lifecycle: provisional handshake trace, durable established and unestablished traces. */
 class EcuCommunicationLog
 {
@@ -11,5 +13,11 @@ public:
     static void note(const QString &message);
     static void finish();
     static QString currentPath();
+    static QString rootDirectory();
+    static QString legacyDirectory();
+    static QString currentDirectory();
+    static QString lastDirectory();
+    static QString resolveDirectory(const QString &path);
+    static QFileInfoList sessionFiles(const QStringList &filters,const QString &legacy=QString());
 };
 #endif

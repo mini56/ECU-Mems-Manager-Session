@@ -1,10 +1,12 @@
 #include "injectionramtestlogger.h"
+#include "ecucommunicationlog.h"
 
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QTemporaryDir>
+#include <QStandardPaths>
 #include <QDebug>
 #include <cstdio>
 
@@ -52,6 +54,17 @@ int main(int argc,char **argv)
                   QDir::Files).size()==2,
                "unexpected extra files")&&ok;
 
+    // Exercise the real session destination, in addition to the isolated writer.
+    QStandardPaths::setTestModeEnabled(true);
+    ok=require(EcuCommunicationLog::beginAttempt(),"create session")&&ok;
+    const QString session=EcuCommunicationLog::currentDirectory();
+    ok=require(InjectionRamTestLog::directory()==session,"same session directory")&&ok;
+    QString sessionLog;
+    ok=require(InjectionRamTestLog::writeFinalText(phase1,session,&sessionLog),"session injection log")&&ok;
+    EcuCommunicationLog::identify(QStringLiteral("MEMS-1.9"));
+    EcuCommunicationLog::confirmSession();
+    EcuCommunicationLog::finish();
+    ok=require(QFileInfo::exists(QDir(EcuCommunicationLog::lastDirectory()).filePath(QFileInfo(sessionLog).fileName())),"session closure preserves injection log")&&ok;
     if(ok) std::fprintf(stdout,"PASS AANMP002 two-phase journal files and portable text contents\n");
     return ok?0:1;
 }

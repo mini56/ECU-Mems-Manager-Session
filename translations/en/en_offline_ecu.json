@@ -1,5 +1,6 @@
 {
   "2982600": "Display preference",
   "2982601": "Default ECU",
-  "2982602": "Determines the presentation of tabs when disconnected. This choice has no effect on automatic detection or the operation of the connected ECU."
+  "2982602": "Determines the presentation of tabs when disconnected. This choice has no effect on automatic detection or the operation of the connected ECU.",
+  "2982603": "The offline display includes all functions available for the selected ECU generation. The measurements, adjustments and tests actually available may vary depending on the vehicle and the ECU actually connected."
 }

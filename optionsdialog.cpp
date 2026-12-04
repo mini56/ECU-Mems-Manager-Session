@@ -261,6 +261,10 @@ void OptionsDialog::setupWidgets()
   auto *preferenceHelp=new QLabel(I18n::text(2982602),this);
   preferenceHelp->setWordWrap(true);
   m_grid->addWidget(preferenceHelp,row++,0,1,2);
+  auto *preferenceWarning=new QLabel(I18n::text(2982603),this);
+  preferenceWarning->setObjectName(QStringLiteral("defaultEcuOfflineWarning"));
+  preferenceWarning->setWordWrap(true);
+  m_grid->addWidget(preferenceWarning,row++,0,1,2);
 
   m_grid->addWidget(m_desktopShortcutBox, row++, 0, 1, 2);
 

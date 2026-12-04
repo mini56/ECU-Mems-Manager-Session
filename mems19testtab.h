@@ -20,7 +20,7 @@
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QRegularExpression>
-#include <QStandardPaths>
+#include "ecucommunicationlog.h"
 #include <QTabWidget>
 #include <QTextStream>
 #include <QTimer>
@@ -143,9 +143,10 @@ public:
             beginBenchMode4();
         });
         connect(m_openFolderButton, &QPushButton::clicked, this, [this]() {
-            if (m_eventPath.isEmpty()) ensureSessionFiles();
-            if (!m_eventPath.isEmpty())
-                QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(m_eventPath).absolutePath()));
+            QString folder=EcuCommunicationLog::currentDirectory();
+            if(folder.isEmpty())folder=EcuCommunicationLog::resolveDirectory(m_guidedDirectory);
+            if(folder.isEmpty())folder=EcuCommunicationLog::rootDirectory();
+            if(QFileInfo(folder).isDir())QDesktopServices::openUrl(QUrl::fromLocalFile(folder));
         });
 
         QTimer::singleShot(0, this, [this]() { updateTabTitle(); });
@@ -199,7 +200,7 @@ public:
             m_confirmedD0.clear();
             m_readMode = QStringLiteral("disconnected");
             appendEvent(QStringLiteral("CONNECTION"), QStringLiteral("disconnected"), true);
-            flushAll();
+            closeSessionFiles(false);
             if (!m_running) return;
             if (m_step == Step::PreparingDisconnect)
                 afterStep(Step::PreparingDisconnect, 450, [this]() { beginInitialConnection(); });
@@ -213,6 +214,7 @@ public:
             appendEvent(QStringLiteral("CONNECTION"), QStringLiteral("failed device=%1").arg(device), true);
             if (m_running && (m_step == Step::Connecting || m_step == Step::Reconnecting))
                 failTest(I18n::text(19049).arg(device));
+            closeSessionFiles(false);
         });
 
         connect(m_mems, &MEMSInterface::readError, this, [this]() {
@@ -319,6 +321,8 @@ public:
     }
 
     ~Mems19TestTab() override { closeSessionFiles(); }
+    void prepareSessionClosure(){closeSessionFiles(false);}
+    void attachSessionDirectory(){if(m_captureActive||m_running)ensureSessionFiles();}
 
 protected:
     void changeEvent(QEvent *event) override
@@ -425,8 +429,8 @@ private:
     void startTest()
     {
         if (m_running || !m_mems) return;
-        closeSessionFiles(); if (m_events) m_events->clear(); resetRunState(); resetStatus(); m_captureActive = true;
-        if (!ensureSessionFiles())
+        closeSessionFiles();m_pendingEvents.clear(); if (m_events) m_events->clear(); resetRunState(); resetStatus(); m_captureActive = true;
+        if (!EcuCommunicationLog::currentDirectory().isEmpty() && !ensureSessionFiles())
         {
             m_captureActive = false; setOverall(I18n::text(19042).arg(I18n::text(19054)), QStringLiteral("#ff5b55"));
             setInstruction(I18n::text(19054)); return;
@@ -680,17 +684,28 @@ private:
 
     QString sessionDirectory() const
     {
-        QString root = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation); if (root.isEmpty()) root = QDir::homePath();
-        return QDir(root).filePath(QStringLiteral("ECU Mems Manager/MEMS19-tests"));
+        const QString current=EcuCommunicationLog::currentDirectory();
+        return current.isEmpty()?EcuCommunicationLog::resolveDirectory(m_guidedDirectory):current;
     }
 
     bool ensureSessionFiles()
     {
+        const QString dirPath=sessionDirectory();
+        if(dirPath.isEmpty())return false;
+        const QString previous=EcuCommunicationLog::resolveDirectory(m_guidedDirectory);
+        if(previous!=dirPath)closeSessionFiles();
         if (m_eventFile.isOpen() && m_dataFile.isOpen() && m_injectionFile.isOpen()) return true;
-        const QString dirPath = sessionDirectory(); if (!QDir().mkpath(dirPath)) return false;
-        const QString stamp = QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd_HH-mm-ss-zzz"));
-        const QString base = QDir(dirPath).filePath(QStringLiteral("MEMS19_test_%1").arg(stamp));
-        m_eventPath = base + QStringLiteral("_events.log"); m_dataPath = base + QStringLiteral("_data.csv"); m_injectionPath = base + QStringLiteral("_injection.csv");
+        if(!QDir().mkpath(dirPath))return false;
+        if(m_eventPath.isEmpty()){
+            const QString stamp=QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd_HH-mm-ss-zzz"));
+            const QString base=QDir(dirPath).filePath(QStringLiteral("MEMS19_test_%1").arg(stamp));
+            m_eventPath=base+QStringLiteral("_events.log");m_dataPath=base+QStringLiteral("_data.csv");m_injectionPath=base+QStringLiteral("_injection.csv");
+        }else{
+            m_eventPath=QDir(dirPath).filePath(QFileInfo(m_eventPath).fileName());
+            m_dataPath=QDir(dirPath).filePath(QFileInfo(m_dataPath).fileName());
+            m_injectionPath=QDir(dirPath).filePath(QFileInfo(m_injectionPath).fileName());
+        }
+        m_guidedDirectory=dirPath;
         m_eventFile.setFileName(m_eventPath); m_dataFile.setFileName(m_dataPath); m_injectionFile.setFileName(m_injectionPath);
         if (!m_eventFile.open(QIODevice::WriteOnly | QIODevice::Append | QIODevice::Text) ||
             !m_dataFile.open(QIODevice::WriteOnly | QIODevice::Append | QIODevice::Text) ||
@@ -698,18 +713,20 @@ private:
         { closeSessionFiles(); return false; }
         m_eventStream.setDevice(&m_eventFile); m_dataStream.setDevice(&m_dataFile); m_injectionStream.setDevice(&m_injectionFile);
         m_eventStream.setCodec("UTF-8"); m_dataStream.setCodec("UTF-8"); m_injectionStream.setCodec("UTF-8");
-        m_eventStream << "# ECU Mems Manager - MEMS 1.9 guided validation\n" << "# version=" << APP_VERSION << " build=" << APP_BUILD_NUMBER
+        if(m_eventFile.size()==0)m_eventStream << "# ECU Mems Manager - MEMS 1.9 guided validation\n" << "# version=" << APP_VERSION << " build=" << APP_BUILD_NUMBER
                       << " commit=" << APP_COMMIT_SHA << '\n' << "# started=" << now() << '\n'; m_eventStream.flush();
-        m_dataStream << "timestamp,engine_rpm,coolant_raw,intake_raw,map_kpa,battery_raw,throttle_raw,idle_switch,iac_position,idle_error,ignition_advance,coil_time,lambda_voltage,closed_loop,long_term_fuel_trim,short_term_fuel_trim,dtc0,dtc1,dtc2,dtc3,dtc4,dtc5,battery_v,coolant_c,intake_c,coil_ms,ignition_deg\n"; m_dataStream.flush();
-        m_injectionStream << "timestamp,read_mode,firmware,final_ms,base_ms,transient_ms,base_raw,transient_raw,counter\n"; m_injectionStream.flush();
+        if(m_dataFile.size()==0)m_dataStream << "timestamp,engine_rpm,coolant_raw,intake_raw,map_kpa,battery_raw,throttle_raw,idle_switch,iac_position,idle_error,ignition_advance,coil_time,lambda_voltage,closed_loop,long_term_fuel_trim,short_term_fuel_trim,dtc0,dtc1,dtc2,dtc3,dtc4,dtc5,battery_v,coolant_c,intake_c,coil_ms,ignition_deg\n"; m_dataStream.flush();
+        if(m_injectionFile.size()==0)m_injectionStream << "timestamp,read_mode,firmware,final_ms,base_ms,transient_ms,base_raw,transient_raw,counter\n"; m_injectionStream.flush();
+        for(const QString &line:m_pendingEvents)m_eventStream<<line<<'\n';
+        m_pendingEvents.clear();m_eventStream.flush();
         setState(m_logPathLabel, I18n::text(19028).arg(m_eventPath), StateColor::Good); return true;
     }
 
-    void closeSessionFiles()
+    void closeSessionFiles(bool clearPaths=true)
     {
         flushAll(); if (m_eventFile.isOpen()) m_eventFile.close(); if (m_dataFile.isOpen()) m_dataFile.close(); if (m_injectionFile.isOpen()) m_injectionFile.close();
         m_eventStream.setDevice(nullptr); m_dataStream.setDevice(nullptr); m_injectionStream.setDevice(nullptr);
-        m_eventPath.clear(); m_dataPath.clear(); m_injectionPath.clear();
+        if(clearPaths){m_eventPath.clear();m_dataPath.clear();m_injectionPath.clear();m_guidedDirectory.clear();}
     }
 
     void flushAll()
@@ -720,9 +737,9 @@ private:
     void appendEvent(const QString &type, const QString &detail, bool flush)
     {
         if (!m_captureActive && !m_running && !m_eventFile.isOpen()) return;
-        if (!m_eventFile.isOpen() && !ensureSessionFiles()) return;
         const QString line = QStringLiteral("%1\t%2\t%3").arg(now(), type, detail);
-        if (m_eventFile.isOpen()) { m_eventStream << line << '\n'; if (flush) m_eventStream.flush(); }
+        if(ensureSessionFiles()){m_eventStream<<line<<'\n';if(flush)m_eventStream.flush();}
+        else if(sessionDirectory().isEmpty())m_pendingEvents.append(line);
         if (m_events) m_events->appendPlainText(line);
     }
 
@@ -876,7 +893,8 @@ private:
     QPushButton *m_startButton = nullptr, *m_stopButton = nullptr, *m_skipEngineButton = nullptr, *m_openFolderButton = nullptr;
     QPlainTextEdit *m_events = nullptr;
     QFile m_eventFile, m_dataFile, m_injectionFile; QTextStream m_eventStream, m_dataStream, m_injectionStream;
-    QString m_eventPath, m_dataPath, m_injectionPath, m_firmware, m_readMode, m_initialConnectionDetail;
+    QString m_eventPath, m_dataPath, m_injectionPath, m_firmware, m_readMode, m_initialConnectionDetail,m_guidedDirectory;
+    QStringList m_pendingEvents;
     // Actual connection evidence, independent of the guided test's reset.
     QString m_confirmedConnectionDetail;
     QByteArray m_confirmedD0;

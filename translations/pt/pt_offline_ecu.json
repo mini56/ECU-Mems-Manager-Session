@@ -1,5 +1,6 @@
 {
   "2982600": "Preferência de apresentação",
   "2982601": "ECU predefinida",
-  "2982602": "Determina a apresentação dos separadores sem ligação. Esta escolha não afeta a deteção automática nem o funcionamento da ECU ligada."
+  "2982602": "Determina a apresentação dos separadores sem ligação. Esta escolha não afeta a deteção automática nem o funcionamento da ECU ligada.",
+  "2982603": "A apresentação offline reúne todas as funcionalidades disponíveis para a geração de unidade de controlo selecionada. As medições, os ajustes e os testes efetivamente disponíveis podem variar consoante o veículo e a unidade de controlo realmente ligada."
 }

@@ -84,17 +84,14 @@ void AnalysisTab::onViewModeToggled(bool columns)
 void AnalysisTab::refreshCommunicationFiles()
 {
     if(!m_communicationFiles)return;
-    QString docs=QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
-    if(docs.isEmpty())docs=QDir::homePath();
-    const QDir dir(QDir(docs).filePath(QStringLiteral("ECU MEMS Manager/logs")));
     const QString oldPath=m_communicationFiles->currentData().toString();
-    const QStringList files=dir.entryList(
-        QStringList()<<QStringLiteral("*_Communications_ECU*.txt"),
-        QDir::Files,QDir::Time);
+    const QFileInfoList files=EcuCommunicationLog::sessionFiles(
+        QStringList()<<QStringLiteral("*_Communications_ECU*.txt")<<QStringLiteral("*_Connexion_non_etablie*.txt"),
+        EcuCommunicationLog::legacyDirectory());
     QSignalBlocker blocker(m_communicationFiles);
     m_communicationFiles->clear();
-    for(const QString &name:files)
-        m_communicationFiles->addItem(name,dir.filePath(name));
+    for(const QFileInfo &file:files)
+        m_communicationFiles->addItem(file.fileName(),file.absoluteFilePath());
     int index=m_communicationFiles->findData(oldPath);
     if(index<0)index=files.isEmpty()?-1:0;
     if(index>=0){
