@@ -1,6 +1,7 @@
 #include "injection_burst.h"
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
 static unsigned checks,failures;
 #define CHECK(x) do{++checks;if(!(x)){++failures;if(failures<15)fprintf(stderr,"FAIL %d: %s\n",__LINE__,#x);}}while(0)
 static struct {
@@ -9,6 +10,7 @@ static struct {
     uint8_t mode,block,wire[16],len80,len7d;
     unsigned n,pos,writes,reads,locks,unlocks,sets,base_reads,source_reads,state_reads,entries,exits;
     unsigned fail_at,cancel_at,gap_at,gap_pos,gap_left;
+    unsigned allocations,reallocations,frees;bool fail_alloc;
     uint16_t rpm,base,source,state;
     mems_injection_profile profile;
 } g;
@@ -67,7 +69,16 @@ static bool fake_frame(mems_info* i,bool k,bool e,uint8_t command,uint8_t* f,siz
 #define GetTickCount64 fake_clock
 #define Sleep fake_sleep
 #define mems_internal_trace_bytes fake_trace
+static void* fake_malloc(size_t n){++g.allocations;return g.fail_alloc?NULL:malloc(n);}
+static void* fake_realloc(void* p,size_t n){++g.reallocations;return g.fail_alloc?NULL:realloc(p,n);}
+static void fake_free(void* p){if(p)++g.frees;free(p);}
+#define malloc fake_malloc
+#define realloc fake_realloc
+#define free fake_free
 #include "injection_burst.c"
+#undef malloc
+#undef realloc
+#undef free
 static void reset(unsigned kind,bool k,bool e){
     memset(&g,0,sizeof(g));g.mode=0x50u;g.echo=e;g.kline=k;g.frames_ok=true;g.len80=28;g.len7d=32;g.rpm=1200;g.base=1234;g.source=0x8123;g.state=1;
     g.profile.base_address=0x200;g.profile.kind=(uint8_t)kind;g.profile.source_address=kind==1?0:0x300;
@@ -209,6 +220,34 @@ int main(void){
                 CHECK(g.mode==0x50u&&!g.pending&&g.writes==13&&g.locks==g.unlocks&&g.sets==2);
             }
         }
+    }
+    /* A failed private result allocation cannot suppress evidence that
+     * has an adequate caller-owned destination. Exercise all transports
+     * and layouts, successful reads, cancellation and failed restoration. */
+    for(unsigned transport=0;transport<3u;++transport)
+    for(unsigned kind=1;kind<=6u;++kind)
+    for(unsigned evidence=0;evidence<2u;++evidence)
+    for(unsigned fault=0;fault<3u;++fault){
+        reset(kind,transport!=0,transport==2);
+        g.fail_alloc=true;g.fail_restore=fault==1u;
+        if(fault==2u)g.cancel_after_frame=true;
+        memcpy(out,old,sizeof(out));n=999;
+        bool present=false;mems_injection_evidence tail;
+        const mems_diagnostic_result status=evidence?
+            mems_manager_injection_acquire_burst_evidence(&info,g.kline,g.echo,&g.profile,out,2,&n,&present,&tail,fake_cancel,NULL):
+            mems_manager_injection_acquire_burst_ex(&info,g.kline,g.echo,&g.profile,out,2,&n,&present,fake_cancel,NULL);
+        CHECK(status==(fault==0u?MEMS_DIAG_OK:fault==1u?MEMS_DIAG_RESTORE_FAILED:MEMS_DIAG_CANCELLED));
+        CHECK(!g.allocations&&!g.reallocations&&!g.frees&&present&&g.locks==g.unlocks);
+        CHECK(n==(fault==2u?0u:2u));
+        for(size_t i=0;i<n;++i)CHECK(out[i].sample.base_raw==g.base&&out[i].sample.rpm_before==g.rpm);
+        CHECK(n<=64u);
+        if(n<=64u)CHECK(!memcmp(out+n,old+n,(64u-n)*sizeof(*out)));
+        if(evidence)CHECK(tail.present==(fault==2u?MEMS_INJ_EVIDENCE_RPM:0u));
+        if(fault!=1u)CHECK(g.mode==0x50u);
+        reset(kind,transport!=0,transport==2);g.fail_alloc=true;
+        memcpy(out,old,sizeof(out));n=999;
+        CHECK(mems_manager_injection_acquire_burst(&info,g.kline,g.echo,&g.profile,out,2,&n,NULL,NULL)==MEMS_DIAG_IO_FAILED);
+        CHECK(g.allocations==1u&&!g.reallocations&&!g.frees&&!g.writes&&!g.locks&&n==999&&!memcmp(out,old,sizeof(out)));
     }
     printf("INJECTION_BURST %u/%u\n",checks-failures,checks);return failures?1:0;
 }

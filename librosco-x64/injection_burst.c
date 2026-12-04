@@ -50,11 +50,17 @@ static mems_diagnostic_result acquire_burst_impl(
        (has_state?!p.state_address:p.state_address!=0)||
        (p.kind==MEMS_INJ_CONDITIONAL&&(p.state_address&1u)))return r;
     if(cancelled(&t))return MEMS_DIAG_CANCELLED;
-    /* Allocate before I/O, then grow only for actually acquired samples. */
-    allocated=capacity<64u?capacity:64u;
-    batch=(mems_injection_burst_sample*)malloc(allocated*sizeof(*batch));
-    if(!batch)return MEMS_DIAG_IO_FAILED;
-    if(!mems_lock(info)){free(batch);return MEMS_DIAG_IO_FAILED;}
+    /* Extended evidence contracts retain completed samples on failure.
+     * Their caller-owned nonoverlapping buffer needs no second allocation.
+     * The historical atomic contract still requires private staging. */
+    if(rpm_present){
+        batch=samples;allocated=capacity;
+    }else{
+        allocated=capacity<64u?capacity:64u;
+        batch=(mems_injection_burst_sample*)malloc(allocated*sizeof(*batch));
+        if(!batch)return MEMS_DIAG_IO_FAILED;
+    }
+    if(!mems_lock(info)){if(!rpm_present)free(batch);return MEMS_DIAG_IO_FAILED;}
     r=mems_manager_rosco_read_f0(info,local_echo,&current,cancel,user);
     if(r!=MEMS_DIAG_OK)goto done;
     if(current!=0x50u){r=MEMS_DIAG_WRONG_MODE;goto done;}
@@ -82,7 +88,7 @@ static mems_diagnostic_result acquire_burst_impl(
         }
         const ULONGLONG start=GetTickCount64();
         while(r==MEMS_DIAG_OK&&count<capacity&&GetTickCount64()-start<2000u){
-            if(count==allocated){
+            if(!rpm_present&&count==allocated){
                 const size_t next=capacity-allocated<allocated?capacity:allocated*2u;
                 mems_injection_burst_sample* expanded=(mems_injection_burst_sample*)realloc(batch,next*sizeof(*batch));
                 if(!expanded){r=MEMS_DIAG_IO_FAILED;break;}
@@ -139,7 +145,7 @@ static mems_diagnostic_result acquire_burst_impl(
     if(r==MEMS_DIAG_OK&&cancel&&cancel(user))r=MEMS_DIAG_CANCELLED;
     if(r==MEMS_DIAG_OK&&!count)r=MEMS_DIAG_TIMEOUT;
     if(r==MEMS_DIAG_OK||rpm_present){
-        if(count)memcpy(samples,batch,count*sizeof(*samples));
+        if(!rpm_present&&count)memcpy(samples,batch,count*sizeof(*samples));
         *written=count;
         if(rpm_present)*rpm_present=rpm_known;
     }
@@ -149,7 +155,7 @@ done:
      * interfaces expose the independent presence, not a fabricated zero. */
     if(rpm_present)*rpm_present=rpm_known;
     mems_unlock(info);
-    free(batch);
+    if(!rpm_present)free(batch);
     return r;
 }
 

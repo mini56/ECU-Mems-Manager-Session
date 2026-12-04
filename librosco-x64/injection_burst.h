@@ -32,7 +32,10 @@ ROSCO_API mems_diagnostic_result mems_manager_injection_acquire_burst(
  * RESTORE_FAILED requires discarding the session, not the acquired evidence.
  * rpm_present also reports a coherent RPM preflight if acquisition stops
  * before Mode 4 and written is zero; the evidence-tail API exposes its value.
- * Same bounded Mode 4 window and qualified addresses. Outputs nonoverlap. */
+ * Same bounded Mode 4 window and qualified addresses. Outputs nonoverlap.
+ * Completed samples may be stored directly in the caller's buffer; inspect
+ * outputs only after return, not from callbacks or another thread.
+ * The evidence paths require no private result allocation. */
 ROSCO_API mems_diagnostic_result mems_manager_injection_acquire_burst_ex(
     mems_info* info,bool kline,bool local_echo,const mems_injection_profile* profile,
     mems_injection_burst_sample* samples,size_t capacity,size_t* written,bool* rpm_present,
