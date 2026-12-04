@@ -34,6 +34,22 @@ int main(int argc, char **argv)
         !learnedDataResetAcknowledged(QByteArray::fromHex("71cb"))&&
         !learnedDataResetAcknowledged(QByteArray::fromHex("7f3110"))&&
         !learnedDataResetAcknowledged(QByteArray::fromHex("71c900")),"2J reset exact acknowledgement distinct from clear faults");
+    // Fresh readback, not ACK or a cached zero, authorizes completion.
+    {
+        LearnedResetReadback r;
+        ok&=require(!r.consistent(),"C9 ACK alone is not readback");
+        r.adaptations=QByteArray::fromHex("613a000000000000");
+        r.faults=QByteArray::fromHex("6119")+QByteArray(26,char(0));
+        ok&=require(r.consistent(),"C9 one-bank readback");
+        r.adaptations=QByteArray::fromHex("613a0000000000000000");
+        r.faults[10]=char(1);r.faults[14]=char(1);r.faults[22]=char(1);r.faults[26]=char(1);
+        ok&=require(r.consistent(),"C9 two-bank readback with current faults");
+        for(int i:{2,6,18,24}){r.faults[i]=char(1);ok&=require(!r.consistent(),"C9 remaining historical mask not confirmed");r.faults[i]=char(0);}
+        r.adaptations[9]=char(1);ok&=require(!r.consistent(),"C9 nonzero second bank");
+        r.adaptations=QByteArray::fromHex("613a00000000");ok&=require(!r.consistent(),"C9 truncated adaptations");
+        r.adaptations=QByteArray::fromHex("613a000000000000");r.faults.truncate(27);ok&=require(!r.consistent(),"C9 truncated fault read");
+        r.faults=QByteArray::fromHex("7f2110");ok&=require(!r.consistent(),"C9 fault refusal");
+    }
     // Documented RAM windows are additional knowledge, never a connection gate.
     const QStringList ramNames{QStringLiteral("ADJMP002"),QStringLiteral("ADJMP003"),
         QStringLiteral("KMJ7P003"),QStringLiteral("KMJ7V001"),QStringLiteral("KSJBI009"),

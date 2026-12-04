@@ -271,21 +271,31 @@ void MEMSInterface::onResetECURequested()
     }
     QByteArray reply;
     bool mayHaveSent=false;
-    const auto status=m_mems2j->resetLearnedData(cancelled,&reply,&mayHaveSent);
+    Mems2JProtocol::LearnedResetReadback readback;
+    const auto prior=mems2jValues();
+    const auto status=m_mems2j->resetLearnedData(cancelled,&reply,&mayHaveSent,&readback);
     using Status=Mems2JProtocol::ReplyStatus;
     const bool acknowledged=status==Status::Positive||status==Status::StoppedPositive;
-    const auto prior=mems2jValues();
     const auto after=m_mems2j->values();
     if(MemsStructuredSample::hasNewEvidence(after,prior))publishTerminalEvidence(after,QStringLiteral("MEMS2J"));
     if(acknowledged){
         {QMutexLocker locker(&m_dataMutex);m_mems2jValues=after;m_mems2jFaults=m_mems2j->faults();}
-        emit resetCommandDiagnostic(QStringLiteral("RESET2J_C9_ACK_71C9"));
-        emit ECUResetSuccess();
+        emit resetCommandDiagnostic(QStringLiteral("RESET2J_C9_ACK_71C9_SESSION=%1_613A=%2_6119=%3")
+            .arg(readback.sessionLevel).arg(QString::fromLatin1(readback.adaptations.toHex().toUpper()))
+            .arg(QString::fromLatin1(readback.faults.toHex().toUpper())));
+        if(status==Status::Positive&&!cancelled()&&readback.consistent()){
+            emit resetCommandDiagnostic(QStringLiteral("RESET2J_C9_RELECTURE_CONFORME_ADAPTATIONS_HISTORIQUES"));
+            emit ECUResetSuccess();
+        }else{
+            // ACK is not proof of completed reset. No false success or
+            // false assertion that the ECU did not execute the command.
+            emit resetCommandDiagnostic(QStringLiteral("RESET2J_C9_ACQUITTE_RELECTURE_NON_CONCLUANTE"));
+        }
         return;
     }
     // A missing or malformed ACK after submission is ambiguous; no retry.
     if(status==Status::Timeout&&mayHaveSent)m_stopPolling=true;
-    emit resetCommandDiagnostic(QStringLiteral("RESET2J_C9_CONFIRMATION_NON_RECUE_REPONSE=%1").arg(QString::fromLatin1(reply.toHex().toUpper())));
+    emit resetCommandDiagnostic(QStringLiteral("RESET2J_C9_CONFIRMATION_NON_RECUE_SESSION=%1_REPONSE=%2").arg(readback.sessionLevel).arg(QString::fromLatin1(reply.toHex().toUpper())));
     if(!cancelled())emit errorSendingCommand();
 }
 

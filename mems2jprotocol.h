@@ -426,6 +426,28 @@ inline QByteArray frame(const QByteArray &payload)
 // Service 31 dispatch uses byte 2; C9 consumes no additional argument.
 inline QByteArray learnedDataResetRequest(){return QByteArray::fromHex("31c9");}
 inline bool learnedDataResetAcknowledged(const QByteArray &payload){return payload==QByteArray::fromHex("71c9");}
+// Lot 122: these three (or four) words are zero in the initial learned page.
+// A fresh matching readback is evidence of the resulting state, not proof
+// of persistence or of every internal byte having been reset.
+inline bool learnedAdaptationsAtDefaults(const QByteArray &payload){
+    if((payload.size()!=8&&payload.size()!=10)||!payload.startsWith(QByteArray::fromHex("613a")))return false;
+    for(int i=2;i<payload.size();i+=2)if(u16(payload,i)!=0)return false;
+    return true;
+}
+struct LearnedResetReadback {
+    int sessionLevel=-1;
+    QByteArray adaptations, faults;
+    bool adaptationsAtDefaults() const{return learnedAdaptationsAtDefaults(adaptations);}
+    bool faultsRead() const{return faults.size()>=28&&faults.startsWith(QByteArray::fromHex("6119"));}
+    // Current faults may persist or reappear. Only the four documented
+    // historical masks in the learned page are relevant to this check.
+    bool historiesAtDefaults() const{
+        if(!faultsRead())return false;
+        for(int i: {2,3,4,5,6,7,8,9,18,19,20,21,24,25})if(byte(faults,i)!=0)return false;
+        return true;
+    }
+    bool consistent() const{return adaptationsAtDefaults()&&historiesAtDefaults();}
+};
 inline bool unpack(const QByteArray &packet, QByteArray *payload)
 {
     if (packet.size() < 3)
@@ -1517,23 +1539,58 @@ public:
 
     // C9 resets the learned-data page (lot 122), independently of CB.
     // Explicit user request only; no firmware whitelist or automatic retry.
-    ReplyStatus resetLearnedData(const std::function<bool()> &cancelled,QByteArray *reply,bool *mayHaveSent)
+    ReplyStatus resetLearnedData(const std::function<bool()> &cancelled,QByteArray *reply,bool *mayHaveSent,LearnedResetReadback *readback)
     {
         if(reply)reply->clear();
         if(mayHaveSent)*mayHaveSent=false;
+        if(readback)*readback=LearnedResetReadback{};
         if(!isOpen()||cancelled())return Status::Timeout;
+        // 61/18 exposes the ECU session level (lot 65). Observe it, never
+        // use it as a new authorization gate or force another session.
+        QByteArray sessionReply;
+        const auto sessionStatus=exchange(QByteArray::fromHex("2118"),QByteArray::fromHex("6118"),400,cancelled,&sessionReply);
+        if(sessionStatus==Status::Positive||sessionStatus==Status::StoppedPositive){
+            decodeMeasurement(0x18,sessionReply,&m_values);
+            if(readback&&sessionReply.size()>=3)readback->sessionLevel=byte(sessionReply,2);
+        }else{
+            beginMeasurementAttempt(&m_values,0x18);
+            if(sessionStatus==Status::Negative||sessionStatus==Status::StoppedNegative)
+                retainReadRefusal(&m_values,QByteArray::fromHex("2118"),sessionReply);
+        }
+        if(cancelled()||!transportUsable())return Status::Timeout;
         QByteArray response;
         const auto status=exchange(learnedDataResetRequest(),QByteArray::fromHex("71c9"),1000,cancelled,&response,mayHaveSent);
         if(reply)*reply=response;
         if(status!=Status::Positive&&status!=Status::StoppedPositive)return status;
         if(!Mems2JProtocol::learnedDataResetAcknowledged(response))return Status::Timeout;
-        // Do not publish pre-reset samples as newly measured or invent zeros.
-        const auto sources=m_values.value(QStringLiteral("_measurement_sources")).toMap();
-        for(auto it=sources.cbegin();it!=sources.cend();++it)beginMeasurementAttempt(&m_values,quint8(it.value().toUInt()));
+        // Only the learned adaptations and fault history are known to be
+        // reset. Keep independently received sensor/identity blocks intact.
+        beginMeasurementAttempt(&m_values,0x3A);
         archiveFaultReadBeforeClear(&m_values);
         m_faults.clear();
         m_ram.learnedDataResetAcknowledged(&m_values);
-        // Next ordinary cycle includes 19 and 3A (extra slot 10).
+        // Read back before reporting completion. Use the same decoder and
+        // retain real partial/refused replies; never retransmit the mutation.
+        if(status==Status::Positive&&!cancelled()&&transportUsable()){
+            const auto readBlock=[&](quint8 id,QByteArray *observed){
+                if(cancelled()||!transportUsable())return;
+                QByteArray request;request.append(char(0x21));request.append(char(id));
+                QByteArray actual;
+                const auto result=exchange(request,payloadPrefix(id),400,cancelled,&actual);
+                if(result==Status::Positive||result==Status::StoppedPositive){
+                    if(observed)*observed=actual;
+                    if(id==0x19){noteFaultReadSuccess(&m_values,actual,faultReadComplete(actual));m_faults=decodeFaults(actual);}
+                    else decodeMeasurement(id,actual,&m_values);
+                }else{
+                    if(id==0x19)noteFaultReadFailure(&m_values);
+                    else beginMeasurementAttempt(&m_values,id);
+                    if(result==Status::Negative||result==Status::StoppedNegative)retainReadRefusal(&m_values,request,actual);
+                }
+            };
+            readBlock(0x19,readback?&readback->faults:nullptr);
+            readBlock(0x3A,readback?&readback->adaptations:nullptr);
+        }
+        // Next ordinary cycle also includes 19 and 3A.
         m_extraPosition=10;
         return status;
     }
