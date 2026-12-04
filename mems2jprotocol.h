@@ -229,6 +229,25 @@ inline QList<Ram2JRead> documentedRam2JReads(const QString &identity)
         fields.append(Ram2JField{QStringLiteral("idle_test_pass_signal"),it.pass,1,1.0,it.passMask});
         fields.append(Ram2JField{QStringLiteral("idle_test_speed_difference_in_range"),it.range,1,1.0,it.rangeMask});
     }
+    // Lots 46/112: diagnostic overrides, distinct from normal engine
+    // strategy and electrical output feedback. Already in the 21-byte read.
+    quint16 disableFuel=0,disableIgnition=0;
+    quint8 disableFuelMask=0,disableIgnitionMask=0;
+    if(name==QStringLiteral("ADJMP002")||name==QStringLiteral("ADJMP003")){
+        disableFuel=quint16(b.air+4);disableIgnition=quint16(b.air+6);
+        disableFuelMask=0x20;disableIgnitionMask=1;
+    }else if(name==QStringLiteral("KMJ7P003")||name==QStringLiteral("KMJ7V001")){
+        disableFuel=quint16(b.air+4);disableIgnition=quint16(b.air+6);
+        disableFuelMask=0x10;disableIgnitionMask=1;
+    }else if(b.air){
+        disableFuel=quint16(b.air+4);disableIgnition=quint16(b.air+6);
+        disableFuelMask=0x40;disableIgnitionMask=2;
+    }
+    if(b.air&&disableFuel&&disableIgnition){
+        auto &fields=plan.last().fields;
+        fields.append(Ram2JField{QStringLiteral("diagnostic_fuel_disable"),disableFuel,1,1.0,disableFuelMask});
+        fields.append(Ram2JField{QStringLiteral("diagnostic_ignition_disable"),disableIgnition,1,1.0,disableIgnitionMask});
+    }
     // Lot 103: ECU-reported immobilisation is independent of the 61/0F
     // electrical security input. Passive observation only, never a command
     // or a new connection/diagnostic gate. All bytes already in this window.

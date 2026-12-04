@@ -151,7 +151,9 @@ inline List additional2JFields(){
     {"iac_forced_position_steps",0,"pas","63","Position de forçage mémorisée du moteur pas à pas"},
     {"iac_selected_position_steps",0,"pas","63","Position sélectionnée du moteur pas à pas"},
     {"iac_commanded_position_steps",0,"pas","63","Position commandée mémorisée du moteur pas à pas"},
-    {"iac_moving",0,"0/1","63","Mouvement du moteur pas à pas signalé par le calculateur"}
+    {"iac_moving",0,"0/1","63","Mouvement du moteur pas à pas signalé par le calculateur"},
+    {"diagnostic_fuel_disable",0,"0/1","63","Inhibition injection par commande de diagnostic"},
+    {"diagnostic_ignition_disable",0,"0/1","63","Inhibition allumage par commande de diagnostic"}
   };
   return List{rows,int(sizeof(rows)/sizeof(rows[0]))};
 }

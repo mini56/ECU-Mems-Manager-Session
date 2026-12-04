@@ -151,3 +151,7 @@ Trois positions stockées supplémentaires, distinctes de 61/12. Vérification d
 ## Lot 111 — mouvement IAC et qualification adaptations
 
 Un retour de mouvement ECU ajouté à la fenêtre sync existante, 7 XF3 et 2 ASM homologues, sans nouvelle requête. Deux candidats 31 C9/DB ADJMP002 ne prouvent pas une réinitialisation générale. Aucune commande active. Tests sources non exécutés. Voir [lot 111](LOT_111_INTEGRATION_MOUVEMENT_IAC_QUALIFICATION_ADAPTATIONS.md).
+
+## Lot 112 — inhibitions diagnostiques
+
+Deux retours d'état distincts injection/allumage ajoutés à la fenêtre existante, preuves du lot 46 et vérification des tables 21. Qualification de l'initialisation carburant ADJMP002, valeur de départ de calibration et non nécessairement zéro. Pas de commande active. Tests sources non exécutés. Voir [lot 112](LOT_112_INTEGRATION_INHIBITIONS_DIAGNOSTIQUES.md).

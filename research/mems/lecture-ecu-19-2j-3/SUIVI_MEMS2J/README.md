@@ -114,3 +114,5 @@ Périmètre du dossier : recherches MEMS 2J récentes, pas l'intégralité histo
 - [Lot 110 : positions IAC](LOT_110_INTEGRATION_POSITIONS_IAC.md) : trois positions distinctes de la position courante.
 
 - [Lot 111 : mouvement IAC et adaptations](LOT_111_INTEGRATION_MOUVEMENT_IAC_QUALIFICATION_ADAPTATIONS.md) : retour logiciel et qualification ciblée des candidats de remise à zéro.
+
+- [Lot 112 : inhibitions diagnostiques](LOT_112_INTEGRATION_INHIBITIONS_DIAGNOSTIQUES.md) : retour passif injection/allumage et qualification des adaptations.
