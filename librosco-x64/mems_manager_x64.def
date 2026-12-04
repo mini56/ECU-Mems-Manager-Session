@@ -257,3 +257,4 @@ EXPORTS
     mems_manager_lucas5as_open_normal_observed @253
     mems_manager_intel_hex_decode_window @254
     mems_manager_legacy_eeprom_checksum @255
+    mems_manager_mems2j_decode_common_faults @256

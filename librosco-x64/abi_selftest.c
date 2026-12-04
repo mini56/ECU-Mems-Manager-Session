@@ -1,6 +1,7 @@
 #include "rosco.h"
 #include "family.h"
 #include "transient_injection.h"
+#include "fault_states.h"
 
 #include <stddef.h>
 #include <stdio.h>
@@ -62,7 +63,7 @@ int main(void)
     CHECK_EQ("MEMS_ReqData80", MEMS_ReqData80, 0x80);
     CHECK_EQ("MEMS_ReqData7D", MEMS_ReqData7D, 0x7D);
 
-    /* Runtime test: all 252 active names must resolve to their declared ordinal.
+    /* Runtime test: all 253 active names must resolve to their declared ordinal.
      * Current Manager 264 is the ordinal authority for the first 54.
      */
     {
@@ -322,6 +323,7 @@ int main(void)
             "mems_manager_lucas5as_open_normal_observed",
             "mems_manager_intel_hex_decode_window",
             "mems_manager_legacy_eeprom_checksum",
+            "mems_manager_mems2j_decode_common_faults",
         };
 #if defined(_WIN64)
         const char* dll_name="mems_manager_x64.dll";
@@ -335,7 +337,7 @@ int main(void)
             ++failures;
         }else{
             CHECK_EQ("historical and additive export total",
-                     sizeof(exports)/sizeof(exports[0]),255);
+                     sizeof(exports)/sizeof(exports[0]),256);
             for(i=0;i<sizeof(exports)/sizeof(exports[0]);++i){
                 if(!exports[i])continue; /* PE checker verifies zero RVA slots. */
                 if(!GetProcAddress(module,exports[i]) ||
@@ -346,6 +348,9 @@ int main(void)
             }
         }
     }
+    CHECK_EQ("old DTC snapshot ABI",sizeof(mems_2j_dtc_snapshot),780);
+    CHECK_EQ("common DTC label ABI",sizeof(mems_2j_common_label),101);
+    CHECK_EQ("common DTC snapshot ABI",sizeof(mems_2j_common_faults),8696);
     /* New export: must link and reject a missing transport. */
     if (mems_Save(NULL) || mems_reset_ADJ(NULL) ||
         mems_reset_EMI(NULL) || mems_fuel_trim_2_plus(NULL,NULL) ||

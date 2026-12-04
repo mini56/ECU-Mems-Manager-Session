@@ -318,5 +318,45 @@ int main(void)
         CHECK(!mems_manager_rosco_decode_catalogued_dtc(NULL,0,NULL,0,true,NULL,0,false,0,&e));
         CHECK(!memcmp(&copy,&e,sizeof(e)));
     }
+    {
+        const uint8_t documented[29]={[3]=0x1u,[4]=0xffu,[5]=0xffu,[7]=0x1u,[8]=0xffu,[9]=0xffu,[11]=0x1u,[12]=0xffu,[13]=0xffu,[15]=0x1eu,[19]=0x1eu,[23]=0xdu,[24]=0x2u,[25]=0xdu,[26]=0x33u,[27]=0x33u};
+        uint8_t raw[255]={0x61,0x19};
+        mems_2j_common_faults common,previous;
+        for(size_t n=2;n<=255u;++n){
+            memset(raw+2,0xFF,253u);
+            CHECK(mems_manager_mems2j_decode_common_faults(raw,n,&common));
+            CHECK(common.length==n&&common.complete==(n>=28u)&&common.count==81u&&!memcmp(raw,common.raw,n));
+            unsigned kinds[3]={0};uint8_t seen[255]={0};
+            for(size_t i=0;i<common.count;++i){
+                const mems_2j_common_label* e=&common.entries[i];
+                CHECK(e->offset>=2u&&e->offset<29u&&e->mask&&!(e->mask&(e->mask-1u)));
+                CHECK(!(seen[e->offset]&e->mask));seen[e->offset]|=e->mask;
+                CHECK(e->evidence<=2u);if(e->evidence<=2u)++kinds[e->evidence];
+                CHECK(e->present==(e->offset<n)&&e->bit_set==e->present);
+                CHECK(e->label[0]&&memchr(e->label,0,sizeof(e->label)));
+                CHECK((e->evidence==MEMS_2J_LABEL_DOCUMENTED)==((documented[e->offset]&e->mask)!=0));
+            }
+            CHECK(kinds[0]==5u&&kinds[1]==74u&&kinds[2]==2u);
+            for(size_t i=2;i<n;++i)CHECK(common.unassigned[i]==(uint8_t)~(i<29u?documented[i]:0u));
+        }
+        for(size_t j=2;j<255u;++j)for(unsigned bit=0;bit<8u;++bit){
+            memset(raw+2,0,253u);raw[j]=(uint8_t)(1u<<bit);
+            CHECK(mems_manager_mems2j_decode_common_faults(raw,255,&common));
+            CHECK(!memcmp(common.raw,raw,255));
+            for(size_t i=0;i<common.count;++i){
+                const mems_2j_common_label* e=&common.entries[i];
+                CHECK(e->present&&e->bit_set==(e->offset==j&&e->mask==raw[j]));
+            }
+            CHECK(common.unassigned[j]==(uint8_t)(raw[j]&~(j<29u?documented[j]:0u)));
+        }
+        previous=common;raw[1]=0x18;
+        CHECK(!mems_manager_mems2j_decode_common_faults(raw,28,&common)&&!memcmp(&previous,&common,sizeof(common)));
+        raw[1]=0x19;
+        CHECK(!mems_manager_mems2j_decode_common_faults(raw,1,&common));
+        CHECK(!mems_manager_mems2j_decode_common_faults(raw,256,&common));
+        CHECK(!mems_manager_mems2j_decode_common_faults(NULL,28,&common));
+        CHECK(!mems_manager_mems2j_decode_common_faults(raw,28,NULL));
+        CHECK(!memcmp(&previous,&common,sizeof(common)));
+    }
     printf("FAULT_STATES %u/%u\n",checks-failures,checks);return failures?1:0;
 }

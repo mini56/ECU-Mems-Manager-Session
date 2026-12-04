@@ -352,3 +352,114 @@ bool mems_manager_rosco_decode_catalogued_dtc(const uint8_t* frame80,size_t leng
     return mems_manager_rosco_decode_qualified_dtc(frame80,length80,frame7d,length7d,
                                                   rules,MEMS_ROSCO_DTC_GROUPS,out);
 }
+
+/* Application table pinned in the follow-up register. Evidence levels
+ * distinguish historical candidates, variant-specific VIS/VVT and common
+ * documentary mappings. Octal UTF-8 bytes avoid compiler codepage changes. */
+typedef struct common19_label {uint8_t offset,mask,evidence;char label[96];} common19_label;
+static const common19_label common19_labels[]={
+    {4u,0x40u,1u,"Temp\303\251rature ext\303\251rieure : tension basse"},
+    {4u,0x20u,1u,"Alimentation : tension basse"},
+    {4u,0x10u,1u,"Temp\303\251rature huile : tension basse"},
+    {4u,0x04u,1u,"Temp\303\251rature liquide : tension basse"},
+    {4u,0x02u,1u,"Pression atmosph\303\251rique : tension basse"},
+    {4u,0x08u,1u,"Temp\303\251rature carburant : tension basse"},
+    {4u,0x80u,1u,"Purge : tension basse"},
+    {3u,0x01u,1u,"VIS 1 : tension basse"},
+    {4u,0x01u,1u,"Syst\303\250me : tension basse"},
+    {5u,0x80u,1u,"Batterie : tension basse"},
+    {5u,0x10u,1u,"Lambda banc 1 : tension basse"},
+    {5u,0x08u,1u,"Cliquetis : tension basse"},
+    {5u,0x20u,1u,"Lambda banc 2 : tension basse"},
+    {5u,0x40u,1u,"Potentiom\303\250tre EGR : tension basse"},
+    {5u,0x04u,1u,"Papillon : tension basse"},
+    {5u,0x02u,1u,"Air admission : tension basse"},
+    {5u,0x01u,1u,"MAP : tension basse"},
+    {8u,0x40u,1u,"Temp\303\251rature ext\303\251rieure : tension haute"},
+    {8u,0x20u,1u,"Alimentation : tension haute"},
+    {8u,0x10u,1u,"Temp\303\251rature huile : tension haute"},
+    {8u,0x04u,1u,"Temp\303\251rature liquide : tension haute"},
+    {8u,0x02u,1u,"Pression atmosph\303\251rique : tension haute"},
+    {8u,0x08u,1u,"Temp\303\251rature carburant : tension haute"},
+    {8u,0x80u,1u,"Purge : tension haute"},
+    {7u,0x01u,1u,"VIS 1 : tension haute"},
+    {8u,0x01u,1u,"Syst\303\250me : tension haute"},
+    {9u,0x80u,1u,"Batterie : tension haute"},
+    {9u,0x10u,1u,"Lambda banc 1 : tension haute"},
+    {9u,0x08u,1u,"Cliquetis : tension haute"},
+    {9u,0x20u,1u,"Lambda banc 2 : tension haute"},
+    {9u,0x40u,1u,"Potentiom\303\250tre EGR : tension haute"},
+    {9u,0x04u,1u,"Papillon : tension haute"},
+    {9u,0x02u,1u,"Air admission : tension haute"},
+    {9u,0x01u,1u,"MAP : tension haute"},
+    {11u,0x01u,1u,"VIS 1 : pr\303\251sent"},
+    {12u,0x80u,1u,"Purge : pr\303\251sent"},
+    {12u,0x40u,1u,"Temp\303\251rature ext\303\251rieure : pr\303\251sent"},
+    {12u,0x20u,1u,"Alimentation : pr\303\251sent"},
+    {12u,0x10u,1u,"Temp\303\251rature huile : pr\303\251sent"},
+    {12u,0x08u,1u,"Temp\303\251rature carburant : pr\303\251sent"},
+    {12u,0x04u,1u,"Temp\303\251rature liquide : pr\303\251sent"},
+    {12u,0x02u,1u,"Pression atmosph\303\251rique : pr\303\251sent"},
+    {12u,0x01u,1u,"Syst\303\250me : pr\303\251sent"},
+    {13u,0x80u,1u,"Batterie : pr\303\251sent"},
+    {13u,0x40u,1u,"Potentiom\303\250tre EGR : pr\303\251sent"},
+    {13u,0x20u,1u,"Lambda banc 2 : pr\303\251sent"},
+    {13u,0x10u,1u,"Lambda banc 1 : pr\303\251sent"},
+    {13u,0x08u,1u,"Cliquetis : pr\303\251sent"},
+    {13u,0x04u,1u,"Papillon : pr\303\251sent"},
+    {13u,0x02u,1u,"Air admission : pr\303\251sent"},
+    {13u,0x01u,1u,"MAP : pr\303\251sent"},
+    {15u,0x01u,2u,"VIS/VVT : incoh\303\251rence d\303\251tect\303\251e"},
+    {15u,0x02u,1u,"\303\211tage de commande : d\303\251clenchement d\303\251tect\303\251 (bit 1)"},
+    {15u,0x04u,1u,"\303\211tage de commande groupe A : d\303\251clenchement d\303\251tect\303\251"},
+    {15u,0x08u,1u,"\303\211tage de commande groupe B : d\303\251clenchement d\303\251tect\303\251"},
+    {15u,0x10u,1u,"\303\211tage de commande groupe C : d\303\251clenchement d\303\251tect\303\251"},
+    {19u,0x01u,2u,"VIS/VVT : historique (incoh\303\251rence)"},
+    {19u,0x02u,1u,"\303\211tage de commande : historique (bit 1)"},
+    {19u,0x04u,1u,"\303\211tage de commande : historique (bit 2)"},
+    {19u,0x08u,1u,"\303\211tage de commande : historique (bit 3)"},
+    {19u,0x10u,1u,"\303\211tage de commande : historique (bit 4)"},
+    {23u,0x08u,1u,"MAP : pr\303\251sent (second groupe)"},
+    {23u,0x04u,1u,"Temp\303\251rature huile : pr\303\251sent (second groupe)"},
+    {23u,0x02u,0u,"Air admission : pr\303\251sent (second groupe)"},
+    {23u,0x01u,1u,"Temp\303\251rature liquide : pr\303\251sent (second groupe)"},
+    {25u,0x08u,1u,"MAP : historique"},
+    {25u,0x04u,1u,"Temp\303\251rature huile : historique"},
+    {25u,0x02u,0u,"Air admission : historique"},
+    {25u,0x01u,1u,"Temp\303\251rature liquide : historique"},
+    {24u,0x02u,1u,"Synchronisation moteur : historique"},
+    {27u,0x01u,1u,"Vitesse route : historique"},
+    {27u,0x02u,1u,"Communication bo\303\256te auto : historique"},
+    {26u,0x01u,1u,"Vitesse route : pr\303\251sent"},
+    {26u,0x02u,1u,"Communication bo\303\256te auto : pr\303\251sent"},
+    {26u,0x10u,1u,"Correction carburant banc 1 : pr\303\251sent"},
+    {26u,0x20u,1u,"Correction carburant banc 2 : pr\303\251sent"},
+    {27u,0x10u,1u,"Correction carburant banc 1 : historique"},
+    {27u,0x20u,1u,"Correction carburant banc 2 : historique"},
+    {28u,0x01u,0u,"Vitesse route : historique"},
+    {28u,0x02u,0u,"Communication bo\303\256te auto : historique"},
+    {28u,0x10u,0u,"Correction carburant : historique"},
+};
+_Static_assert(sizeof(common19_labels)/sizeof(common19_labels[0])==MEMS_2J_COMMON_LABEL_COUNT,"2J common labels");
+bool mems_manager_mems2j_decode_common_faults(const uint8_t* payload,size_t length,
+    mems_2j_common_faults* out)
+{
+    mems_2j_common_faults r={0};
+    if(!payload||!out||length<2u||length>MEMS_2J_DTC_MAX_BYTES||
+       payload[0]!=0x61u||payload[1]!=0x19u)return false;
+    r.length=(uint16_t)length;r.complete=(uint8_t)(length>=28u);
+    r.count=MEMS_2J_COMMON_LABEL_COUNT;
+    memcpy(r.raw,payload,length);memcpy(r.unassigned+2,payload+2,length-2u);
+    for(size_t i=0;i<MEMS_2J_COMMON_LABEL_COUNT;++i){
+        const common19_label* p=&common19_labels[i];
+        mems_2j_common_label* e=&r.entries[i];
+        e->offset=p->offset;e->mask=p->mask;e->evidence=p->evidence;
+        memcpy(e->label,p->label,sizeof(e->label));
+        if(p->offset<length){
+            e->present=1u;e->bit_set=(uint8_t)((payload[p->offset]&p->mask)!=0u);
+            if(p->evidence==MEMS_2J_LABEL_DOCUMENTED)
+                r.unassigned[p->offset]&=(uint8_t)~p->mask;
+        }
+    }
+    *out=r;return true;
+}

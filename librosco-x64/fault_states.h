@@ -148,6 +148,33 @@ ROSCO_API bool mems_manager_rosco_decode_catalogued_dtc(const uint8_t* frame80,s
     const uint8_t* frame7d,size_t length7d,bool confirmed_na,
     const char* firmware,size_t firmware_length,bool has_identity,uint32_t identity,
     mems_rosco_dtc_evidence* out);
+/* Additive passive decoder of the current application's 81 offset/mask
+ * labels, independent of ECU identity. Every raw byte is retained. Count
+ * describes the table, not a number of active faults. Complete means
+ * >=28 bytes as in nine documented ROMs, not universal layout proof.
+ * DOCUMENTED = corroborated common documentary mapping; VARIANT = VIS/VVT
+ * path established on seven ROMs; UNCONFIRMED = historical candidate with
+ * insufficient attribution or outside known layout. No physical validation
+ * implied. bit_set is raw state, not permission or proof of a live fault.
+ * Only DOCUMENTED masks are removed from unassigned. Absent fields have
+ * present=0, not a verified clear condition. Short and long valid payloads
+ * accepted. UTF-8 labels mirror the pinned application. No ECU I/O.
+ * Existing 44-entry and firmware-specific structures remain unchanged. */
+#define MEMS_2J_COMMON_LABEL_COUNT 81u
+enum mems_2j_label_evidence {MEMS_2J_LABEL_UNCONFIRMED=0,
+    MEMS_2J_LABEL_DOCUMENTED=1,MEMS_2J_LABEL_VARIANT=2};
+typedef struct mems_2j_common_label {
+    uint8_t offset,mask,evidence,present,bit_set;
+    char label[96];
+} mems_2j_common_label;
+typedef struct mems_2j_common_faults {
+    uint16_t length;
+    uint8_t complete,count;
+    uint8_t raw[MEMS_2J_DTC_MAX_BYTES],unassigned[MEMS_2J_DTC_MAX_BYTES];
+    mems_2j_common_label entries[MEMS_2J_COMMON_LABEL_COUNT];
+} mems_2j_common_faults;
+ROSCO_API bool mems_manager_mems2j_decode_common_faults(const uint8_t* payload,size_t length,
+    mems_2j_common_faults* out);
 #ifdef __cplusplus
 }
 #endif
