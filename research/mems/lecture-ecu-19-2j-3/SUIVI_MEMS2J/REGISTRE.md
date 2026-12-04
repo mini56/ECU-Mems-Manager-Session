@@ -183,3 +183,7 @@ Mises à jour de métadonnées 61 et 63 regroupées par réponse, accès aux map
 ## Lot 119 — raccordement des traductions
 
 147 clés × six langues (882 libellés), modules embarqués séparés des identifiants historiques, quatre consommateurs raccordés. Français inchangé, tests sources renforcés, aucune compilation. Voir [lot 119](LOT_119_RACCORDEMENT_TRADUCTIONS_2J.md).
+
+## Lot 120 — prévalidation
+
+Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, sans attente supplémentaire ni changement des requêtes. C7 ADJMP002 identifié comme correction de richesse, pas une réinitialisation générale. Contrôles de compilation et de traduction à exécuter au prochain run autorisé; commandes actives non qualifiées matériellement. Voir [lot 120](LOT_120_PREVALIDATION_CORRELATION_ET_COMMANDES.md).

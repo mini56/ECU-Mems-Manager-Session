@@ -130,3 +130,5 @@ Périmètre du dossier : recherches MEMS 2J récentes, pas l'intégralité histo
 - [Lot 118 : traductions complémentaires](LOT_118_TRADUCTIONS_2J.md) : catalogue complet de propositions pour les six langues, non chargé par le logiciel.
 
 - [Lot 119 : raccordement des traductions](LOT_119_RACCORDEMENT_TRADUCTIONS_2J.md) : six catalogues, pages de données, erreurs et rapport, contrôles sources.
+
+- [Lot 120 : prévalidation](LOT_120_PREVALIDATION_CORRELATION_ET_COMMANDES.md) : corrélation des réponses déjà présentes, limites des commandes actives et vérifications à exécuter au prochain run autorisé.

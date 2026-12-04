@@ -1462,6 +1462,39 @@ int main(int argc, char **argv)
         ok&=require(takeFramedPayload(packet,echo,&payload)&&payload==QByteArray::fromHex("61090064")&&packet.isEmpty(),
             "shared parser strips echo without discarding ordinary response");
     }
+    // Lot 120: old complete frames before a new ordinary read cannot
+    // refresh its measurements, including a reply with the same ID.
+    {
+        QVariantMap v;
+        decodeMeasurement(0x09,QByteArray::fromHex("61090064"),&v);
+        decodeMeasurement(0x0e,QByteArray::fromHex("610e616164646a6a6d6d7070303030303232"),&v);
+        const auto rom=MemsStructuredSample::ramIdentity2J(v);
+        Ram2JTracker tracker;
+        const auto request=tracker.begin(rom,&v);
+        const auto echo=frame(request);
+        const auto oldRpmSeq=MemsStructuredSample::fieldReceiptSequence(v,"rpm");
+        QByteArray buffered=echo+frame(QByteArray::fromHex("610903e8"))+
+            frame(QByteArray::fromHex("7f2110"))+frame(ramReply);
+        ok&=require(consumeBeforeRam(buffered,echo,tracker,rom,&v)&&buffered.isEmpty()&&
+            v.value("rpm").toInt()==100&&
+            MemsStructuredSample::fieldReceiptSequence(v,"rpm")==oldRpmSeq&&
+            v.value("_unattributed_21").toMap().value("61/09").toString()==QStringLiteral("610903E8")&&
+            v.value("_unattributed_21").toMap().value("7F/21/10").toString()==QStringLiteral("7F2110")&&
+            !v.contains("_read_refusals")&&v.value("injection_base1_ms").toDouble()==3.0,
+            "old same-ID and negative replies remain historical; pending RAM completes independently");
+        const auto nextEcho=frame(QByteArray::fromHex("2109"));
+        buffered=nextEcho+frame(QByteArray::fromHex("610900c8"));
+        QByteArray payload;
+        ok&=require(takeFramedPayload(buffered,nextEcho,&payload)&&
+            decodeMeasurement(0x09,payload,&v)&&buffered.isEmpty()&&
+            v.value("rpm").toInt()==200&&
+            MemsStructuredSample::fieldReceiptSequence(v,"rpm")>oldRpmSeq,
+            "new ordinary reply still updates normally");
+        const auto fragment=frame(QByteArray::fromHex("6109012c")).left(3);
+        buffered=fragment;
+        ok&=require(!consumeBeforeRam(buffered,nextEcho,tracker,rom,&v)&&buffered==fragment,
+            "preflight does not discard an incomplete frame or add a waiting deadline");
+    }
     ok&=require(wakeHighMs(0)==25&&wakeHighMs(1)==75,"documented and archived fast wake timings");
     ok&=require(wakeDurationNs(25)==25000000&&wakeDurationNs(75)==75000000,"nanosecond wake conversion");
     // Deterministic clock: exact target, nonzero origin, already expired

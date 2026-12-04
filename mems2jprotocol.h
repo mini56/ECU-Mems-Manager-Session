@@ -1570,8 +1570,19 @@ private:
     {
         if(mayHaveSent)*mayHaveSent=false;
         if(cancelled()||!transportUsable())return Status::Timeout;
-        m_lastSent=frame(command);
-        if(m_lastSent.isEmpty())return Status::Timeout;
+        const auto framed=frame(command);
+        if(framed.isEmpty())return Status::Timeout;
+        // The RAM request already has its own preflight before begin().
+        // For ordinary reads and explicit clear, process complete bytes
+        // already received BEFORE replacing the previous request context.
+        // Never attribute an already buffered reply to the new request.
+        if(m_ready&&byte(command,0)!=0x23){
+            if(m_serial.bytesAvailable()>0)m_receive.append(traceReadAll());
+            consumeBeforeRam(m_receive,m_lastSent,m_ram,
+                MemsStructuredSample::ramIdentity2J(m_values),&m_values);
+            if(cancelled()||!transportUsable())return Status::Timeout;
+        }
+        m_lastSent=framed;
         const auto written=traceWrite(m_lastSent);
         // Negative/partial writes are conservatively ambiguous. Only an
         // explicit zero or an early return before write proves no submission.
