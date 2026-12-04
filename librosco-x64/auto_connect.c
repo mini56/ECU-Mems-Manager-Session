@@ -518,6 +518,12 @@ static void record_read(mems_manager_auto_session *s,mems_manager_read_observati
          * request and response. Neither route may hide that evidence. */
         if(s->j2&&o==&s->framed_read[0x19u])
             s->observed|=MEMS_MANAGER_AUTO_CAP_FRAMED_READ|MEMS_MANAGER_AUTO_CAP_DTC;
+        /* A legacy DTC octet is independent raw evidence, too: DTC0 at
+         * 80/0D, DTC2 at 7D/05. No profile or complete pair is necessary.
+         * Do not turn this observation into a successful DTC operation. */
+        if((o==&s->legacy_read[0]&&length>offsetof(mems_data_frame_80,dtc0))||
+           (o==&s->legacy_read[1]&&length>offsetof(mems_data_frame_7d,fault_code0)))
+            s->observed|=MEMS_MANAGER_AUTO_CAP_DTC;
     }else {
         /* Native TIMEOUT/CANCELLED can coexist with a terminal negative
          * that was already received. Keep the actual operation status and

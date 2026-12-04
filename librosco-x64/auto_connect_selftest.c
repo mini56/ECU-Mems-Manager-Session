@@ -543,7 +543,9 @@ int main(void){
                     CHECK(length==n&&raw[0]==n&&raw_command==cmd);
                     for(unsigned k=1;k<n;++k)CHECK(raw[k]==(uint8_t)(k^cmd));
                     CHECK(mems_manager_get_session_observations(s,&obs)&&obs.last_success==MEMS_MANAGER_AUTO_CAP_LEGACY_READ);
-                    CHECK(!(obs.observed&MEMS_MANAGER_AUTO_CAP_DTC));
+                    /* DTC2 arrives at 7D/05, before DTC0 at 80/0D.
+                     * Observation persists even during later short reads. */
+                    CHECK(!!(obs.observed&MEMS_MANAGER_AUTO_CAP_DTC)==(n>6u||(n==6u&&which==1u)));
                 }
             }
             {

@@ -184,6 +184,9 @@ ROSCO_API bool mems_manager_auto_get_exchange_timing(const mems_manager_auto_ses
  * evidence from this session, not a model allowlist or command permission.
  * service/id: legacy 80/0 or 7D/0; framed 21/id; MEMS3 18/0.
  * A 2J dedicated DTC read and 21/19 share the same record.
+ * Legacy observed DTC capability records receipt of at least one actual
+ * DTC octet (80/0D or 7D/05), not a proven circuit meaning or complete list.
+ * This does not change last_attempted/last_success for a legacy read.
  * Attempts count accepted calls to the underlying read, not guaranteed TX.
  * Positive counts a valid raw response even when the caller's output
  * buffer is too small or publication was cancelled. A terminal native
