@@ -171,3 +171,7 @@ Perte des réponses 61 hors transaction dans les preuves structurées corrigée;
 ## Lot 116 — prévalidation et réceptions pendant effacement
 
 Correction ciblée du journal post-échange 2J avant mise à jour du cache ou sortie sur annulation. Tests synthétiques ajoutés, non exécutés. Cible CMake vérifiée et 147 libellés complémentaires sans identifiant de traduction recensés. Aucun nouveau DTC ni commande active. Voir [lot 116](LOT_116_PREVALIDATION_JOURNAL_EFFACEMENT.md).
+
+## Lot 117 — optimisation des projections
+
+Mises à jour de métadonnées 61 et 63 regroupées par réponse, accès aux maps des tableaux mis en commun. Tests de conservation et de statut préparés, non exécutés. Aucun gain mesuré, aucun changement de commande, délai, DLL ou présentation. Voir [lot 117](LOT_117_OPTIMISATION_PROJECTION_PAR_TRAME.md).

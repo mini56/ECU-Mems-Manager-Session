@@ -436,6 +436,7 @@ inline QList<Received2JRow> received2JRows(const QVariantMap &values,qint64 now)
     const auto refusalSeq=values.value(QStringLiteral("_read_refusals_sequence")).toMap();
     const auto ramAddress=values.value(QStringLiteral("_ram_field_addresses")).toMap();
     const auto fieldStatus=values.value(QStringLiteral("_measurement_available")).toMap();
+    const auto fieldSequences=values.value(QStringLiteral("_measurement_field_sequence")).toMap();
     const auto identity=ramIdentity2J(values);
     for(auto it=ram.cbegin();it!=ram.cend();++it){
         const auto request=diagnosticPayload(it.key());
@@ -445,9 +446,13 @@ inline QList<Received2JRow> received2JRows(const QVariantMap &values,qint64 now)
         const auto at=ramTimes.value(it.key()).toLongLong();
         const unsigned address=(unsigned(quint8(request.at(2)))<<8)|quint8(request.at(3));
         bool accepted=false;
+        const auto packetSequence=ramSeq.value(it.key()).toULongLong();
         for(auto f=ramAddress.cbegin();f!=ramAddress.cend();++f)
             if(f.value().toUInt()>=address&&f.value().toUInt()<address+unsigned(p.size()-1)&&
-               fieldStatus.value(f.key()).toBool()&&fieldReceiptSequence(values,f.key())==ramSeq.value(it.key()).toULongLong())accepted=true;
+               fieldStatus.value(f.key()).toBool()&&fieldSequences.value(f.key()).toULongLong()==packetSequence){
+                accepted=true;
+                break;
+            }
         const bool current=accepted&&at>0&&!identity.isEmpty()&&identity==ramIds.value(it.key()).toString()&&
             ramSeq.value(it.key()).toULongLong()>refusalSeq.value(it.key()).toULongLong()&&
             !values.value(QStringLiteral("_terminal_receipt")).toBool();
@@ -497,11 +502,14 @@ inline QList<Received2JRow> received2JDisplayRows(const QVariantMap &values,qint
     const auto fields=MemsStructuredDisplay::additional2JFields();
     const auto raw=values.value(QStringLiteral("_received")).toMap();
     const auto sources=values.value(QStringLiteral("_measurement_sources")).toMap();
+    const auto ramAddresses=values.value(QStringLiteral("_ram_field_addresses")).toMap();
+    const auto fieldTimes=values.value(QStringLiteral("_received_at")).toMap();
+    const auto fieldStatus=values.value(QStringLiteral("_measurement_available")).toMap();
     for(int i=0;i<fields.count;++i){
         const auto &f=fields.rows[i];
         const QString key=QString::fromLatin1(f.key);
-        if(!values.contains(key)||!raw.contains(key)||receivedAt(values,key)<=0)continue;
-        const auto ramAddresses=values.value(QStringLiteral("_ram_field_addresses")).toMap();
+        const qint64 at=fieldTimes.value(key).toLongLong();
+        if(!values.contains(key)||!raw.contains(key)||at<=0)continue;
         const QString address=ramAddresses.contains(key)?
             QStringLiteral("63/%1").arg(ramAddresses.value(key).toUInt(),4,16,QLatin1Char('0')).toUpper():
             sources.contains(key)?QStringLiteral("61/%1").arg(sources.value(key).toUInt(),2,16,QLatin1Char('0')).toUpper():QString::fromLatin1(f.packet);
@@ -510,8 +518,11 @@ inline QList<Received2JRow> received2JDisplayRows(const QVariantMap &values,qint
             QStringLiteral("0x")+QString::number(raw.value(key).toUInt(),16).toUpper():
             unit==QStringLiteral("0/1")?(values.value(key).toBool()?QStringLiteral("Oui"):QStringLiteral("Non")):
             QString::number(values.value(key).toDouble(),'g',12)+(unit.isEmpty()?QString():QStringLiteral(" ")+unit);
-        rows.append(Received2JRow{address,raw.value(key).toString(),interpreted,receivedAt(values,key),
-            fieldAvailableForDisplay(values,key,now),false,QString::fromUtf8(f.rawLabel)});
+        // Same passive availability rule as fieldAvailableForDisplay:
+        // explicit last-attempt state takes precedence over legacy age.
+        const bool current=fieldStatus.contains(key)?fieldStatus.value(key).toBool():fresh(at,now);
+        rows.append(Received2JRow{address,raw.value(key).toString(),interpreted,at,
+            current,false,QString::fromUtf8(f.rawLabel)});
     }
     rows.append(received2JRows(values,now));
     return rows;

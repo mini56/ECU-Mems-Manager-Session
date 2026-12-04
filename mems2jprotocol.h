@@ -964,14 +964,18 @@ public:
         auto available=values->value(QStringLiteral("_measurement_available")).toMap();
         auto fieldSequence=values->value(QStringLiteral("_measurement_field_sequence")).toMap();
         auto addresses=values->value(QStringLiteral("_ram_field_addresses")).toMap();
+        // Detach each shared metadata map once per reply, not once per field.
+        auto fieldTimes=values->value(QStringLiteral("_received_at")).toMap();
+        const auto receiptSequence=values->value(QStringLiteral("_receipt_sequence"));
         for(const auto &field:m_read.fields){
             values->insert(field.key,decoded.value(field.key));
             raw.insert(field.key,received.value(field.key));
             addresses.insert(field.key,field.address);
             available.insert(field.key,true);
-            fieldSequence.insert(field.key,values->value(QStringLiteral("_receipt_sequence")));
-            noteReceivedAt(values,field.key);
+            fieldSequence.insert(field.key,receiptSequence);
+            fieldTimes.insert(field.key,QDateTime::currentMSecsSinceEpoch());
         }
+        if(!m_read.fields.isEmpty())values->insert(QStringLiteral("_received_at"),fieldTimes);
         values->insert(QStringLiteral("_received"),raw);
         values->insert(QStringLiteral("_measurement_available"),available);
         values->insert(QStringLiteral("_measurement_field_sequence"),fieldSequence);
@@ -1029,12 +1033,28 @@ inline bool decodeMeasurement(quint8 id, const QByteArray &p, QVariantMap *out)
     const QString block=QStringLiteral("%1").arg(id,2,16,QLatin1Char('0')).toUpper();
     QVariantMap projections=out->value(QStringLiteral("_measurement_projection")).toMap();
     QVariantMap projected;
-    const auto set = [out,id](const QString &key, double n, quint32 received) {
+    // The decoder is synchronous; none of its branches reads these maps
+    // while projecting fields. Accumulate metadata locally, then publish
+    // each map once. Keep the original timestamps and receipt semantics.
+    auto sources=out->value(QStringLiteral("_measurement_sources")).toMap();
+    auto current=out->value(QStringLiteral("_measurement_available")).toMap();
+    auto fieldTimes=out->value(QStringLiteral("_received_at")).toMap();
+    auto sequences=out->value(QStringLiteral("_measurement_field_sequence")).toMap();
+    auto receivedRaw=out->value(QStringLiteral("_received")).toMap();
+    const auto receiptSequence=out->value(QStringLiteral("_receipt_sequence"));
+    bool fieldsTouched=false,rawTouched=false;
+    const auto markField=[&](const QString &key){
+        sources.insert(key,unsigned(id));
+        current.insert(key,true);
+        fieldTimes.insert(key,QDateTime::currentMSecsSinceEpoch());
+        sequences.insert(key,receiptSequence);
+        fieldsTouched=true;
+    };
+    const auto set = [&](const QString &key, double n, quint32 received) {
         out->insert(key,n);
-        noteMeasurementField(out,id,key);
-        QVariantMap raw=out->value(QStringLiteral("_received")).toMap();
-        raw.insert(key,received);
-        out->insert(QStringLiteral("_received"),raw);
+        markField(key);
+        receivedRaw.insert(key,received);
+        rawTouched=true;
     };
     const auto word=[&](const char *key,int offset,double factor,double bias,const char *unit,const char *symbol){
         if(p.size()<offset+2)return false;
@@ -1278,9 +1298,16 @@ inline bool decodeMeasurement(quint8 id, const QByteArray &p, QVariantMap *out)
     if(id==0x00||id==0x06){
         const QString key=QStringLiteral("DATA_%1_RAW").arg(block);
         out->insert(key,QString::fromLatin1(p.toHex(' ').toUpper()));
-        noteMeasurementField(out,id,key);
+        markField(key);
         decoded=true;
     }
+    if(fieldsTouched){
+        out->insert(QStringLiteral("_measurement_sources"),sources);
+        out->insert(QStringLiteral("_measurement_available"),current);
+        out->insert(QStringLiteral("_received_at"),fieldTimes);
+        out->insert(QStringLiteral("_measurement_field_sequence"),sequences);
+    }
+    if(rawTouched)out->insert(QStringLiteral("_received"),receivedRaw);
     projections.insert(block,projected);
     out->insert(QStringLiteral("_measurement_projection"),projections);
     return decoded;

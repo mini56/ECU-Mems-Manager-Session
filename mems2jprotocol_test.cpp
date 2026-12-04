@@ -1313,6 +1313,81 @@ int main(int argc, char **argv)
                 MemsStructuredSample::latestUnattributed21Received(only),
             "orphan-only receipt journalled, never qualified as live data");
     }
+    // Lot 117: batched metadata preserves the former field semantics.
+    {
+        QVariantMap v;
+        decodeMeasurement(0x09,QByteArray::fromHex("61090064"),&v);
+        const auto initial=v;
+        const auto firstAt=QDateTime::currentMSecsSinceEpoch();
+        ok&=require(decodeMeasurement(0x15,QByteArray::fromHex("6115ffff"),&v),
+            "complete multi-field output block");
+        const auto lastAt=QDateTime::currentMSecsSinceEpoch();
+        const auto raw=v.value("_received").toMap();
+        const auto sources=v.value("_measurement_sources").toMap();
+        const auto sequence=v.value("_receipt_sequence").toULongLong();
+        const auto catalogue=MemsStructuredDisplay::additional2JFields();
+        int outputs=0;
+        for(int i=0;i<catalogue.count;++i){
+            const auto &f=catalogue.rows[i];
+            const QString key=QString::fromLatin1(f.key);
+            if(!key.startsWith(QStringLiteral("output_request_")))continue;
+            ++outputs;
+            const auto at=MemsStructuredSample::receivedAt(v,key);
+            ok&=require(v.value(key).toInt()==1&&raw.value(key).toUInt()==255u&&
+                sources.value(key).toUInt()==0x15u&&
+                MemsStructuredSample::fieldReceiptSequence(v,key)==sequence&&at>=firstAt&&at<=lastAt&&
+                MemsStructuredSample::fieldAvailableForDisplay(v,key,lastAt),
+                "all fields retain individual times and actual packet ownership");
+        }
+        ok&=require(outputs==11&&v.value("output_status_raw").toUInt()==65535u&&
+            v.value("rpm")==initial.value("rpm")&&
+            MemsStructuredSample::receivedAt(v,"rpm")==MemsStructuredSample::receivedAt(initial,"rpm")&&
+            MemsStructuredSample::fieldReceiptSequence(v,"rpm")==MemsStructuredSample::fieldReceiptSequence(initial,"rpm"),
+            "batched output projection preserves independent measurement");
+        decodeMeasurement(0x15,QByteArray::fromHex("611501"),&v);
+        ok&=require(!MemsStructuredSample::fieldAvailableForDisplay(v,"output_request_fuel_pump",lastAt)&&
+            v.value("output_request_fuel_pump").toInt()==1&&
+            MemsStructuredSample::fieldAvailableForDisplay(v,"output_request_vis2",lastAt),
+            "truncated update does not erase older values or validate absent bits");
+        QVariantMap unknown;
+        ok&=require(!decodeMeasurement(0xfe,QByteArray::fromHex("61fe01"),&unknown)&&
+            !unknown.contains("_received")&&!unknown.contains("_received_at")&&
+            !unknown.contains("_measurement_sources")&&
+            !unknown.contains("_measurement_field_sequence"),
+            "unknown raw packet does not fabricate field maps");
+        QVariantMap header;
+        ok&=require(decodeMeasurement(0x00,QByteArray::fromHex("6100"),&header)&&
+            header.value("DATA_00_RAW").toString()==QStringLiteral("61 00")&&
+            !header.contains("_received")&&
+            MemsStructuredSample::fieldReceiptSequence(header,"DATA_00_RAW")==1,
+            "legacy raw text has receipt metadata without invented numeric value");
+
+        // Compare cached display predicate to the public pre-existing rule
+        // for explicit true/false, missing status, and absent timestamps.
+        QVariantMap display=v;
+        const QString key=QStringLiteral("output_request_vis2");
+        const auto at=MemsStructuredSample::receivedAt(display,key);
+        for(int scenario=0;scenario<5;++scenario){
+            auto flags=display.value("_measurement_available").toMap();
+            auto times=display.value("_received_at").toMap();
+            if(scenario==0)flags.insert(key,true);
+            if(scenario==1)flags.insert(key,false);
+            if(scenario==2||scenario==3)flags.remove(key);
+            if(scenario==4)times.remove(key);
+            display.insert("_measurement_available",flags);
+            display.insert("_received_at",times);
+            const qint64 now=scenario==3?at+3001:at;
+            int shown=0;
+            for(const auto &row:MemsStructuredSample::received2JDisplayRows(display,now)){
+                if(row.description!=QStringLiteral("Ouverture VIS 2 demandée"))continue;
+                ++shown;
+                ok&=require(row.current==MemsStructuredSample::fieldAvailableForDisplay(display,key,now)&&
+                    row.at==at&&row.address==QStringLiteral("61/15"),
+                    "cached passive status matches original display rule");
+            }
+            ok&=require(shown==(scenario==4?0:1),"same row inclusion with missing timestamp");
+        }
+    }
     // Lot 116: a clear exchange may receive other frames before its ACK.
     // The historical snapshot must be journalled before updating the live cache.
     {

@@ -150,3 +150,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - [Lot 115](LOT_115_CONSERVATION_REPONSES_TARDIVES_CADENCE.md) — réponses ordinaires tardives conservées sans attribution; budgets de cadence et fonctions actives.
 
 - [Lot 116](LOT_116_PREVALIDATION_JOURNAL_EFFACEMENT.md) — conservation des réceptions pendant l'effacement et prévalidation CMake/traductions.
+
+- [Lot 117](LOT_117_OPTIMISATION_PROJECTION_PAR_TRAME.md) — projection par trame, réduction des copies de métadonnées, tests sources.
