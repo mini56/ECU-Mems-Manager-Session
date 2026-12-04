@@ -632,6 +632,32 @@ int main(int argc, char **argv)
     driveEvidence[15]=char(0x01);driveEvidence[19]=char(0x1F);
     ok&=require(decodeFaults(driveEvidence).size()==6&&unassignedFaultBits(driveEvidence).isEmpty(),
                 "2J simultaneous VIS/VVT and historical drive bits retained");
+    // Lot 55: confirmed bank-specific stored feedback faults. No firmware ID.
+    for(int bank=0;bank<2;++bank){
+        const quint8 mask=quint8(0x10u<<bank);
+        const QString label=QStringLiteral("Correction carburant banc %1 : historique").arg(bank+1);
+        QByteArray historic(28,char(0));
+        historic[0]=char(0x61);historic[1]=char(0x19);
+        historic[27]=char(mask);
+        ok&=require(decodeFaults(historic)==QStringList{label}&&
+                    unassignedFaultBits(historic).isEmpty()&&decodeFaults(historic.left(27)).isEmpty(),
+                    "2J stored feedback fault independent of current flag");
+        QVariantMap receipt;
+        noteFaultReadSuccess(&receipt,historic,faultReadComplete(historic));
+        ok&=require(receipt.value("_faults_uninterpreted").toStringList().isEmpty()&&
+                    receipt.value("_faults_current").toBool(),
+                    "2J stored feedback fault retained in received evidence");
+        historic[26]=char(mask);
+        ok&=require(decodeFaults(historic).contains(label)&&
+                    decodeFaults(historic).contains(QStringLiteral("Correction carburant banc %1 : présent").arg(bank+1))&&
+                    decodeFaults(historic).size()==2,
+                    "2J current and stored feedback fault independently decoded");
+    }
+    QByteArray storedBanks(28,char(0));
+    storedBanks[0]=char(0x61);storedBanks[1]=char(0x19);storedBanks[27]=char(0x34);
+    ok&=require(decodeFaults(storedBanks).size()==2&&
+                unassignedFaultBits(storedBanks)==QStringList{QStringLiteral("61/19 [27] = 04")},
+                "2J both stored bank faults and neighbouring unknown bit retained");
     noteFaultReadSuccess(&v,faults,true);
     const auto oldStamp=v.value("_received_at").toMap().value("faults_raw");
     const auto oldBytes=v.value("faults_raw");

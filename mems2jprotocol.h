@@ -270,6 +270,10 @@ inline const QList<FaultBitLabel>& faultBitLabels(){
         {26,0x02,"Communication boîte auto : présent"},
         {26,0x10,"Correction carburant banc 1 : présent"},
         {26,0x20,"Correction carburant banc 2 : présent"},
+        // Lot 55: the nine ROMs set identical current and historical bits
+        // after the fuel feedback clamp diagnostic, selected by fb_bank_number.
+        {27,0x10,"Correction carburant banc 1 : historique"},
+        {27,0x20,"Correction carburant banc 2 : historique"},
         {28,0x01,"Vitesse route : historique"},
         {28,0x02,"Communication boîte auto : historique"},
         {28,0x10,"Correction carburant : historique"}
