@@ -75,7 +75,7 @@ int main(int argc, char **argv)
         const auto &sync=plan.at(8);
         ok&=require(strategy.address==throttle[i]&&strategy.count==12&&strategy.fields.size()==2&&
             strategy.fields.at(1).address==throttle[i]+(kmj?9:7),"exact MAP and throttle states");
-        ok&=require(sync.address==validation[i]&&sync.count==13&&sync.fields.size()==(kmj?7:6)&&
+        ok&=require(sync.address==validation[i]&&sync.count==13&&sync.fields.size()==(kmj?9:8)&&
             sync.fields.at(0).mask==(kmj?2:1)&&sync.fields.at(1).address==validation[i]+(kmj?10:i<2?8:9)&&
             sync.fields.at(1).mask==(kmj?0x20:i<2?0x10:1)&&
             sync.fields.at(2).address==validation[i]+3&&sync.fields.at(2).mask==(kmj?0x80:i<2?1:8),
@@ -216,6 +216,29 @@ int main(int argc, char **argv)
                 decoded.contains("ecu_immobilised")&&decoded.value("ecu_immobilised").toBool()==bool(bits&immMask)&&
                 decoded.value("_received").toMap().value("ecu_immobilised").toUInt()==bits&&
                 !decoded.contains("security_input_high"),"immobilisation mask independent of input, raw retained");
+        }
+        // Lot 109: force and lock are independent internal requests.
+        const int forceAddr[]={0x0222,0x0222,0x02a0,0x02a3,0x027f,0x022d,0x022d,0x0236,0x0236};
+        const int lockAddr[]={0x0226,0x0226,0x02a5,0x02a8,0x0283,0x0231,0x0231,0x023a,0x023a};
+        const unsigned forceMask=i<2?4u:kmj?8u:0x20u;
+        const unsigned lockMask=i<4?4u:0x40u;
+        const auto &force=sync.fields.at(sync.fields.size()-4);
+        const auto &lock=sync.fields.at(sync.fields.size()-3);
+        ok&=require(force.key==QStringLiteral("iac_force_requested")&&force.address==forceAddr[i]&&force.mask==forceMask&&
+            lock.key==QStringLiteral("iac_lock_requested")&&lock.address==lockAddr[i]&&lock.mask==lockMask,
+            "exact independent stepper requests");
+        for(unsigned bits=0;bits<256;++bits){
+            for(bool selectLock:{false,true}){
+                QByteArray packet(14,char(0));packet[0]=char(0x63);
+                packet[1+(selectLock?lockAddr[i]:forceAddr[i])-sync.address]=char(bits);
+                QVariantMap decoded;
+                const auto key=selectLock?QStringLiteral("iac_lock_requested"):QStringLiteral("iac_force_requested");
+                const auto other=selectLock?QStringLiteral("iac_force_requested"):QStringLiteral("iac_lock_requested");
+                ok&=require(decodeRam2JRead(sync,packet,&decoded)&&decoded.contains(key)&&decoded.contains(other)&&
+                    decoded.value(key).toBool()==bool(bits&(selectLock?lockMask:forceMask))&&
+                    !decoded.value(other).toBool()&&decoded.value("_received").toMap().value(key).toUInt()==bits,
+                    "stepper bit mask independent of other request and raw preserved");
+            }
         }
         const auto &defaults=sync.fields.at(sync.fields.size()-2);
         const auto &previous=sync.fields.last();
@@ -767,6 +790,42 @@ int main(int argc, char **argv)
             "late pre-clear TX zero retained without false fresh result");
     }
 
+    // Lot 109: existing sync read exposes independent stepper requests,
+    // with no implied physical motion, no DTC and no new command.
+    {
+        QVariantMap v;
+        const QString rom=QStringLiteral("ADJMP002");
+        decodeMeasurement(0x0e,QByteArray::fromHex("610e616164646a6a6d6d7070303030303232"),&v);
+        Ram2JTracker tracker;
+        for(int j=0;j<8;++j){tracker.begin(rom,&v);tracker.accept(QByteArray::fromHex("7f2331"),rom,&v);}
+        ok&=require(tracker.begin(rom,&v)==QByteArray::fromHex("2300021e0d"),"unchanged sync request includes stepper bits");
+        QByteArray packet(14,char(0));packet[0]=char(0x63);packet[5]=char(4);
+        ok&=require(tracker.accept(packet,rom,&v)&&v.value("iac_force_requested").toBool()&&
+            v.contains("iac_lock_requested")&&!v.value("iac_lock_requested").toBool(),"received force without lock");
+        const auto now=QDateTime::currentMSecsSinceEpoch();
+        const auto restored=MemsStructuredSample::readReceivedEvidenceJson(MemsStructuredSample::receivedEvidenceJson(v));
+        const auto catalog=MemsStructuredDisplay::additional2JFields();
+        const auto rows=MemsStructuredSample::received2JDisplayRows(restored,now);
+        for(const auto key:{QStringLiteral("iac_force_requested"),QStringLiteral("iac_lock_requested")}){
+            bool shown=false;
+            for(int j=0;j<catalog.count;++j)if(QString::fromLatin1(catalog.rows[j].key)==key)
+                for(const auto &row:rows)if(row.description==QString::fromUtf8(catalog.rows[j].rawLabel)&&row.current)shown=true;
+            ok&=require(shown&&MemsStructuredSample::currentComplementaryDiagnostic2J(restored,key,now)&&
+                restored.value("_received").toMap().contains(key),"stepper request current, visible and logged");
+            ok&=require(!MemsStructuredSample::complementaryEngine2JField(key),"stepper requests are not engine faults");
+        }
+        ok&=require(!MemsStructuredSample::currentFaultRead(v,now),"no invented standard DTC receipt");
+        tracker.faultClearAcknowledged(&v);
+        ok&=require(!MemsStructuredSample::currentComplementaryDiagnostic2J(v,"iac_force_requested",now)&&
+            v.value("iac_force_requested").toBool(),"clear invalidates evidence without claiming release");
+        for(int j=0;j<11;++j){tracker.begin(rom,&v);tracker.accept(QByteArray::fromHex("7f2331"),rom,&v);}
+        tracker.begin(rom,&v);
+        tracker.faultClearAcknowledged(&v);
+        packet[5]=char(0);
+        ok&=require(tracker.accept(packet,rom,&v)&&v.value("iac_force_requested").toBool()&&
+            !MemsStructuredSample::currentComplementaryDiagnostic2J(v,"iac_force_requested",QDateTime::currentMSecsSinceEpoch()),
+            "late pre-clear zero cannot falsely confirm release");
+    }
     // Lot 96: a copied stack is raw evidence, not a DTC or sensor graph.
     {
         QVariantMap v;

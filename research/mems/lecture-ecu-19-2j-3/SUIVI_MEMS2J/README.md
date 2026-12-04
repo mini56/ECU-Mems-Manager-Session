@@ -108,3 +108,5 @@ Périmètre du dossier : recherches MEMS 2J récentes, pas l'intégralité histo
 - [Lot 107 : intégrité émission et cadence](LOT_107_INTEGRITE_EMISSION_CADENCE.md) : vérification du contrat Qt et limites de réduction des requêtes.
 
 - [Lot 108 : corrélation tampon avant RAM](LOT_108_CORRELATION_TAMPON_AVANT_RAM.md) : traitement des réponses antérieures à la demande suivante.
+
+- [Lot 109 : retour passif IAC](LOT_109_INTEGRATION_RETOUR_IAC.md) : distinction forçage/verrouillage sans commande active.

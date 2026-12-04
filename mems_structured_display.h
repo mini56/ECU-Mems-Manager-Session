@@ -145,7 +145,9 @@ inline List additional2JFields(){
     {"idle_test_speed_difference_rpm",0,"tr/min","63","Écart de régime du test de ralenti"},
     {"idle_test_max_difference_rpm",0,"tr/min","63","Écart maximal de régime du test de ralenti"},
     {"idle_test_error_reference_rpm",0,"tr/min","63","Référence interne du test de ralenti (valeur stockée)"},
-    {"ecu_immobilised",0,"0/1","63","Immobilisation moteur signalée par le calculateur"}
+    {"ecu_immobilised",0,"0/1","63","Immobilisation moteur signalée par le calculateur"},
+    {"iac_force_requested",0,"0/1","63","Demande interne de forçage du moteur pas à pas"},
+    {"iac_lock_requested",0,"0/1","63","Demande interne de verrouillage du moteur pas à pas"}
   };
   return List{rows,int(sizeof(rows)/sizeof(rows[0]))};
 }

@@ -134,3 +134,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - [Lot 107](LOT_107_INTEGRITE_EMISSION_CADENCE.md) — émission partielle, budget global, audit des répétitions et fraîcheur du rapport.
 
 - [Lot 108](LOT_108_CORRELATION_TAMPON_AVANT_RAM.md) — corrélation des trames déjà reçues avant nouvelle requête RAM, parseur partagé.
+
+- [Lot 109](LOT_109_INTEGRATION_RETOUR_IAC.md) — deux demandes internes du pas à pas, preuves 7 XF3/2 ASM, intégration sans requête supplémentaire.

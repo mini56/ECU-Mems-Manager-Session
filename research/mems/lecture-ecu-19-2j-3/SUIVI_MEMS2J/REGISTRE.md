@@ -139,3 +139,7 @@ Attente bornée du vidage de la file Qt après écritures partielles, suppressio
 ## Lot 108 — corrélation tampon avant RAM
 
 Traitement des réponses déjà disponibles sous l'ancien contexte avant ouverture d'une nouvelle lecture 23. Fragments conservés, refus orphelins non attribués, lectures 21 inchangées. Pas de preuve de reprise après disparition définitive d'une réponse. Tests sources non exécutés. Voir [lot 108](LOT_108_CORRELATION_TAMPON_AVANT_RAM.md).
+
+## Lot 109 — retour passif IAC
+
+Deux demandes internes indépendantes forçage/verrouillage ajoutées à la fenêtre 13 octets déjà lue, 7 XF3 et 2 ASM homologues. Pas de nouvelle requête ni commande, pas de DTC, 81 inchangés. Tests sources non exécutés. Voir [lot 109](LOT_109_INTEGRATION_RETOUR_IAC.md).

@@ -267,6 +267,28 @@ inline QList<Ram2JRead> documentedRam2JReads(const QString &identity)
             {QStringLiteral("cam_signal_ok"),v.cam,1,1.0,v.camMask}}};
         if(v.camLoss)sync.fields.append(Ram2JField{QStringLiteral("cam_sync_loss_detected"),v.camLoss,1,1.0,0x04});
         if(f.interrupt)sync.fields.append(Ram2JField{QStringLiteral("ecu_serial_unexpected_interrupt_flag"),f.interrupt,1,1.0,f.interruptMask});
+        // Lots 45/48/51/109: independent internal IAC force and lock
+        // requests, already in the synchronization window. These are not
+        // electrical feedback, actual displacement, or DTCs.
+        quint16 stepForce=0,stepLock=0;
+        quint8 stepForceMask=0,stepLockMask=0;
+        if(name==QStringLiteral("ADJMP002")||name==QStringLiteral("ADJMP003")){
+            stepForce=0x0222;stepLock=0x0226;stepForceMask=4;stepLockMask=4;
+        }else if(name==QStringLiteral("KMJ7P003")){
+            stepForce=0x02a0;stepLock=0x02a5;stepForceMask=8;stepLockMask=4;
+        }else if(name==QStringLiteral("KMJ7V001")){
+            stepForce=0x02a3;stepLock=0x02a8;stepForceMask=8;stepLockMask=4;
+        }else if(name==QStringLiteral("KSJBI009")){
+            stepForce=0x027f;stepLock=0x0283;stepForceMask=0x20;stepLockMask=0x40;
+        }else if(name==QStringLiteral("KSJBP005")||name==QStringLiteral("KSJBP007")){
+            stepForce=0x022d;stepLock=0x0231;stepForceMask=0x20;stepLockMask=0x40;
+        }else if(name==QStringLiteral("KSJ3P008")||name==QStringLiteral("KSJ3P010")){
+            stepForce=0x0236;stepLock=0x023a;stepForceMask=0x20;stepLockMask=0x40;
+        }
+        if(stepForce&&stepLock){
+            sync.fields.append(Ram2JField{QStringLiteral("iac_force_requested"),stepForce,1,1.0,stepForceMask});
+            sync.fields.append(Ram2JField{QStringLiteral("iac_lock_requested"),stepLock,1,1.0,stepLockMask});
+        }
         if(sys.defaults){
             sync.fields.append(Ram2JField{QStringLiteral("ecu_saved_data_defaults_warning"),sys.defaults,1,1.0,sys.defaultsMask});
             sync.fields.append(Ram2JField{QStringLiteral("ecu_saved_data_not_latest_warning"),sys.previous,1,1.0,sys.previousMask});
