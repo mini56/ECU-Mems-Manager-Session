@@ -36,3 +36,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 
 - [Lot 62](LOT_62_RECHERCHE.md) — preuves de la séance précédente : statut de régulation 61/13, symboles de défaut lambda et indicateurs série.
 - [Lot 63](LOT_63_LAMBDA.md) — deux variantes sans XF3 attribuées par comparaison ASM, recherche d'export direct sur neuf BIN.
+
+- [Lot 64](LOT_64_LAMBDA_DECLENCHEMENT.md) — déclenchements lambda, index de banc et fenêtre mémoire de quatre octets.
