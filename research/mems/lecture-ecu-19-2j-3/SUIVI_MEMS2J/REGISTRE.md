@@ -127,3 +127,7 @@ Comparaison ciblée des fonctions de lecture; une lacune corrigée : état ECU d
 ## Lot 105 — reprise RAM après absence prouvée de soumission
 
 Distinction requête non soumise / émission possible; libération du premier cas seulement. Conservation des réponses RAM orphelines et non terminales dans le JSON sans projection. Blocage après émission sans réponse toujours ouvert, cadence non modifiée. Tests sources non exécutés. Voir [lot 105](LOT_105_REPRISE_RAM_PREUVES_TRANSPORT.md).
+
+## Lot 106 — optimisation réception et plan RAM
+
+Lecture des octets déjà disponibles sans attente supplémentaire, cache du plan par identité effective. 34 ID, 12 fenêtres, 108 requêtes nominales inchangés. Tests sources de 216 demandes synthétiques et délais, non exécutés. Aucun gain matériel mesuré. Voir [lot 106](LOT_106_OPTIMISATION_RECEPTION_PLAN_RAM.md).

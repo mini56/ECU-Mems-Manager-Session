@@ -102,3 +102,5 @@ Périmètre du dossier : recherches MEMS 2J récentes, pas l'intégralité histo
 - [Lot 104 : contrôle des raccordements et continuité RAM](LOT_104_AUDIT_RACCORDEMENTS_CONTINUITE_RAM.md) : audit et correctif de projection, sans validation matérielle.
 
 - [Lot 105 : reprise partielle RAM et preuves transport](LOT_105_REPRISE_RAM_PREUVES_TRANSPORT.md) : distinction absence d'envoi et absence de réponse.
+
+- [Lot 106 : optimisation réception et plan RAM](LOT_106_OPTIMISATION_RECEPTION_PLAN_RAM.md) : coût d'attente et reconstructions évitables, preuves et limites.

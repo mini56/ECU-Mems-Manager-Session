@@ -128,3 +128,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - [Lot 104](LOT_104_AUDIT_RACCORDEMENTS_CONTINUITE_RAM.md) — audit statique 88–103, correction de continuité d'identité RAM, limites acquisition et fraîcheur.
 
 - [Lot 105](LOT_105_REPRISE_RAM_PREUVES_TRANSPORT.md) — reprise après absence prouvée de soumission, preuves brutes et limites après émission.
+
+- [Lot 106](LOT_106_OPTIMISATION_RECEPTION_PLAN_RAM.md) — suppression de l'attente inutile sur tampon RX et cache du plan RAM, sans changement de requêtes.

@@ -940,6 +940,37 @@ int main(int argc, char **argv)
         for(auto status:{ReplyStatus::Positive,ReplyStatus::Negative,ReplyStatus::StoppedPositive,ReplyStatus::StoppedNegative})
             ok&=require(!retryWake(status,cancelled,usable),"never retry wake after a verified reply");
     }
+    // Lot 106: buffered data never needs another blocking wait.
+    ok&=require(receiveWaitMs(1,400)==0&&receiveWaitMs(35,60)==0&&
+        receiveWaitMs(0,400)==60&&receiveWaitMs(0,17)==17&&
+        receiveWaitMs(0,0)==0&&receiveWaitMs(10,-1)==0,
+        "buffered serial bytes and remaining wait budget");
+    // All cached plans reproduce the original request order over two
+    // rotations. Switching ROMs or resetting must not reuse old addresses.
+    {
+        Ram2JTracker cached;
+        QVariantMap v;
+        for(const auto &rom:ramNames){
+            const auto plan=documentedRam2JReads(rom);
+            for(int j=0;j<2*plan.size();++j){
+                const auto request=cached.begin(rom,&v);
+                ok&=require(request==ram2JReadPayload(plan.at(j%plan.size())),
+                    "cached RAM plan preserves complete request order");
+                ok&=require(cached.accept(QByteArray::fromHex("7f2331"),rom,&v),
+                    "terminal reply advances cached plan");
+            }
+        }
+        ok&=require(cached.begin(QStringLiteral("UNKNOWN1"),&v).isEmpty(),
+            "unknown identity does not reuse cached addresses");
+        decodeMeasurement(0x09,QByteArray::fromHex("61090064"),&v);
+        ok&=require(v.value("rpm").toDouble()==100,"unknown identity leaves ordinary polling usable");
+        cached.reset();
+        const auto first=cached.begin(ramNames.first(),&v);
+        ok&=require(first==ram2JReadPayload(documentedRam2JReads(ramNames.first()).first()),
+            "reset restores first documented request");
+        ok&=require(cached.accept(QByteArray::fromHex("7f2331"),ramNames.first(),&v),
+            "reset plan receives terminal response");
+    }
     // A verified, buffered response is usable at the end of the read
     // window. Only cancellation or a real transport failure interrupts it.
     for(bool positive:{false,true}){

@@ -551,6 +551,10 @@ inline ReplyStatus validatedReplyStatus(bool positive,bool cancelled,bool transp
         return positive?ReplyStatus::StoppedPositive:ReplyStatus::StoppedNegative;
     return positive?ReplyStatus::Positive:ReplyStatus::Negative;
 }
+// A positive wait is needed only if no bytes are already buffered.
+inline int receiveWaitMs(qint64 bufferedBytes,int remaining){
+    return bufferedBytes>0||remaining<=0?0:qMin(60,remaining);
+}
 struct PollCoverage {
     bool responded=false;
     void observe(bool positive,bool refused){responded=responded||positive||refused;}
@@ -719,7 +723,7 @@ class Ram2JTracker {
 public:
     bool waiting() const{return m_waiting;}
     int nextPosition() const{return m_next;}
-    void reset(){m_waiting=false;m_projectionInvalidated=false;m_next=0;m_identity.clear();m_requestedIdentity.clear();m_read=Ram2JRead{};}
+    void reset(){m_waiting=false;m_projectionInvalidated=false;m_next=0;m_identity.clear();m_requestedIdentity.clear();m_plan.clear();m_read=Ram2JRead{};}
     void faultClearAcknowledged(QVariantMap *values){
         auto available=values->value(QStringLiteral("_measurement_available")).toMap();
         for(auto it=available.begin();it!=available.end();++it)
@@ -735,21 +739,23 @@ public:
         if(m_waiting)m_projectionInvalidated=true;
         invalidateRam2JFields(values);
         m_identity=identity;
+        // The documented plan is immutable for a given ROM identity.
+        // Rebuild only on a real identity transition, not on every poll.
+        m_plan=documentedRam2JReads(identity);
         m_next=0;
     }
     QByteArray begin(const QString &identity,QVariantMap *values){
         if(!values)return {};
         synchronize(identity,values);
         if(m_waiting)return {};
-        const auto plan=documentedRam2JReads(identity);
-        if(plan.isEmpty())return {};
-        m_read=plan.at(m_next%plan.size());
+        if(m_plan.isEmpty())return {};
+        m_read=m_plan.at(m_next%m_plan.size());
         const auto request=ram2JReadPayload(m_read);
         if(request.isEmpty())return {};
         m_requestedIdentity=identity;
         m_waiting=true;
         m_projectionInvalidated=false;
-        m_next=(m_next+1)%plan.size();
+        m_next=(m_next+1)%m_plan.size();
         auto available=values->value(QStringLiteral("_measurement_available")).toMap();
         for(const auto &field:m_read.fields)available.insert(field.key,false);
         values->insert(QStringLiteral("_measurement_available"),available);
@@ -842,6 +848,7 @@ private:
     bool m_projectionInvalidated=false;
     int m_next=0;
     QString m_identity,m_requestedIdentity;
+    QList<Ram2JRead> m_plan;
     Ram2JRead m_read{};
 };
 
@@ -1442,7 +1449,10 @@ private:
             }
             const int remaining=timeout-int(timer.elapsed());
             if (stopped||cancelled()||remaining<=0) break;
-            m_serial.waitForReadyRead(qMin(60,remaining));
+            // waitForBytesWritten or an earlier read can already have
+            // queued RX bytes. Consume them before waiting for another event.
+            const int wait=receiveWaitMs(m_serial.bytesAvailable(),remaining);
+            if(wait>0)m_serial.waitForReadyRead(wait);
             m_receive.append(traceReadAll());
             if (!m_serial.isOpen() || m_serial.error()==QSerialPort::ResourceError ||
                 m_serial.error()==QSerialPort::DeviceNotFoundError)
