@@ -538,3 +538,67 @@ bool mems_manager_mems2j_decode_common_faults(const uint8_t* payload,size_t leng
     }
     *out=r;return true;
 }
+
+/* Current MEMS3 application mapping, mems3protocol.h 0e34f6d94f2ea00281b380a639a1e82f1ee6e702.
+ * The numeric code and status are always preserved independently of labels. */
+typedef struct mems3_label {uint16_t code;char label[80];} mems3_label;
+static const mems3_label mems3_labels[]={
+    {0x1232u,"Relais pompe carburant, circuit ouvert"},
+    {0x0650u,"Circuit temoin moteur"},
+    {0x0481u,"Ventilateur condenseur climatisation"},
+    {0x1508u,"Commande moteur pas a pas, circuit ouvert"},
+    {0x1186u,"Chauffage sonde lambda amont"},
+    {0x1185u,"Chauffage sonde lambda amont"},
+    {0x1192u,"Chauffage sonde lambda aval"},
+    {0x0445u,"Commande purge canister"},
+    {0x0480u,"Ventilateur refroidissement"},
+    {0x1610u,"Relais principal, circuit ouvert"},
+    {0x0113u,"Sonde air admission, court-circuit"},
+    {0x0118u,"Sonde liquide, court-circuit"},
+    {0x0122u,"Capteur papillon, court-circuit"},
+    {0x0562u,"Tension alimentation"},
+    {0x0197u,"Sonde huile, court-circuit"},
+    {0x0462u,"Niveau carburant, court-circuit masse"},
+    {0x0340u,"Capteur position arbre a cames"},
+    {0x0106u,"Pression admission incorrecte"},
+    {0x1316u,"Rates combustion / emissions"},
+    {0x0170u,"Systeme carburant"},
+    {0x0655u,"Voyant temperature compartiment moteur, circuit ouvert"},
+};
+static uint8_t mems3_state_kind(uint8_t state)
+{
+    switch(state){
+    case 0x20:return MEMS_3_DTC_STATE_HISTORIC;
+    case 0x30:return MEMS_3_DTC_STATE_HISTORIC_INCOMPLETE;
+    case 0x61:case 0x62:case 0x64:return MEMS_3_DTC_STATE_PRESENT;
+    case 0x74:case 0x58:case 0x71:return MEMS_3_DTC_STATE_PRESENT_INCOMPLETE;
+    default:return MEMS_3_DTC_STATE_UNKNOWN;
+    }
+}
+bool mems_manager_mems3_decode_fault_evidence(const uint8_t* payload,size_t length,
+    mems_3_dtc_evidence* out)
+{
+    mems_3_dtc_evidence r={0};
+    if(!payload||!out||!length||length>sizeof(r.raw)||payload[0]!=0x58u)return false;
+    r.length=(uint16_t)length;memcpy(r.raw,payload,length);
+    if(length>=2u){
+        r.header_present=1;r.header=payload[1];
+        r.complete=(uint8_t)((length-2u)%3u==0);
+        r.complete_count=(uint8_t)((length-2u)/3u);
+        for(size_t pos=2u;pos<length;pos+=3u){
+            mems_3_dtc_entry* e=&r.entries[r.entry_count++];
+            e->offset=(uint8_t)pos;e->code_bytes=1;
+            if(length-pos>=2u){
+                e->code_bytes=2;e->code=(uint16_t)(((uint16_t)payload[pos]<<8)|payload[pos+1]);
+                for(size_t j=0;j<sizeof(mems3_labels)/sizeof(mems3_labels[0]);++j)
+                    if(mems3_labels[j].code==e->code){
+                        e->label_known=1;memcpy(e->label,mems3_labels[j].label,sizeof(e->label));break;
+                    }
+            }
+            if(length-pos>=3u){
+                e->state_present=1;e->state=payload[pos+2];e->state_kind=mems3_state_kind(e->state);
+            }
+        }
+    }
+    *out=r;return true;
+}

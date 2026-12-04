@@ -198,6 +198,30 @@ typedef struct mems_2j_common_faults {
 } mems_2j_common_faults;
 ROSCO_API bool mems_manager_mems2j_decode_common_faults(const uint8_t* payload,size_t length,
     mems_2j_common_faults* out);
+/* MEMS3 positive 58 payload, independent of ECU identity. Complete is
+ * structural completeness of the received list, not proof of no fault
+ * outside this observation. A bare 58 and trailing 1/2 bytes are retained.
+ * entry_count includes an incomplete trailing record; complete_count does
+ * not. code_bytes is 1 or 2; code is meaningful only for 2. State remains
+ * raw even if unknown. Unknown code has an empty label, not a guessed DTC.
+ * No I/O. Invalid arguments leave output unchanged. */
+#define MEMS_3_DTC_MAX_ENTRIES 85u
+enum mems_3_dtc_state_kind { MEMS_3_DTC_STATE_UNKNOWN=0,
+    MEMS_3_DTC_STATE_HISTORIC=1, MEMS_3_DTC_STATE_PRESENT=2,
+    MEMS_3_DTC_STATE_HISTORIC_INCOMPLETE=3, MEMS_3_DTC_STATE_PRESENT_INCOMPLETE=4 };
+typedef struct mems_3_dtc_entry {
+    uint16_t code;
+    uint8_t offset,code_bytes,state_present,state,state_kind,label_known;
+    char label[80];
+} mems_3_dtc_entry;
+typedef struct mems_3_dtc_evidence {
+    uint16_t length;
+    uint8_t header_present,header,complete,entry_count,complete_count,reserved;
+    uint8_t raw[255],reserved2;
+    mems_3_dtc_entry entries[MEMS_3_DTC_MAX_ENTRIES];
+} mems_3_dtc_evidence;
+ROSCO_API bool mems_manager_mems3_decode_fault_evidence(const uint8_t* payload,size_t length,
+    mems_3_dtc_evidence* out);
 #ifdef __cplusplus
 }
 #endif

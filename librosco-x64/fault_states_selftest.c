@@ -406,5 +406,43 @@ int main(void)
             CHECK(e.groups[5].fault_bits==(len>22u?0x1Eu:0u));
         }
     }
+    {
+        uint8_t raw[256]={0x58,0xA5};
+        mems_3_dtc_evidence e,old;
+        static const uint8_t states[256]={[0x20]=1,[0x30]=3,[0x61]=2,[0x62]=2,[0x64]=2,[0x74]=4,[0x58]=4,[0x71]=4};
+        for(unsigned v=0;v<256u;++v){
+            raw[2]=0x12;raw[3]=0x32;raw[4]=(uint8_t)v;
+            CHECK(mems_manager_mems3_decode_fault_evidence(raw,5,&e));
+            CHECK(e.complete&&e.complete_count==1&&e.entry_count==1);
+            CHECK(e.entries[0].code==0x1232&&e.entries[0].label_known&&e.entries[0].state_present);
+            CHECK(e.entries[0].state==v&&e.entries[0].state_kind==states[v]);
+        }
+        for(unsigned len=1;len<=255u;++len){
+            for(unsigned pos=2;pos<255u;++pos)raw[pos]=(uint8_t)(pos*31u);
+            CHECK(mems_manager_mems3_decode_fault_evidence(raw,len,&e));
+            CHECK(e.length==len&&!memcmp(e.raw,raw,len)&&e.header_present==(len>=2u));
+            CHECK(e.complete==(len>=2u&&(len-2u)%3u==0));
+            CHECK(e.complete_count==(len>=2u?(len-2u)/3u:0u));
+            CHECK(e.entry_count==(len>=2u?len/3u:0u));
+            for(unsigned i=0;i<e.entry_count;++i){
+                unsigned pos=2u+3u*i;const mems_3_dtc_entry* d=&e.entries[i];
+                CHECK(d->offset==pos&&d->code_bytes==(len-pos>=2u?2u:1u));
+                CHECK(d->state_present==(len-pos>=3u));
+                if(d->code_bytes==2)CHECK(d->code==((unsigned)raw[pos]*256u+raw[pos+1]));
+                else CHECK(!d->label_known&&!d->code);
+                if(d->state_present)CHECK(d->state==raw[pos+2]&&d->state_kind==states[d->state]);
+                else CHECK(!d->state_kind&&!d->state);
+            }
+        }
+        raw[2]=0xFF;raw[3]=0xFF;
+        CHECK(mems_manager_mems3_decode_fault_evidence(raw,4,&e)&&!e.complete&&e.entry_count==1);
+        CHECK(e.entries[0].code==0xFFFF&&!e.entries[0].label_known&&!e.entries[0].state_present);
+        memcpy(&old,&e,sizeof(old));raw[0]=0x59;
+        CHECK(!mems_manager_mems3_decode_fault_evidence(raw,4,&e));
+        raw[0]=0x58;CHECK(!mems_manager_mems3_decode_fault_evidence(raw,256,&e));
+        CHECK(!mems_manager_mems3_decode_fault_evidence(raw,0,&e));
+        CHECK(!mems_manager_mems3_decode_fault_evidence(NULL,1,&e));
+        CHECK(!memcmp(&old,&e,sizeof(e)));
+    }
     printf("FAULT_STATES %u/%u\n",checks-failures,checks);return failures?1:0;
 }
