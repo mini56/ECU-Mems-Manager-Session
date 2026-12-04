@@ -82,3 +82,16 @@ L'utilisateur exige un travail rigoureux et vérifié à chaque intervention, sa
 - Quand je donne un ordre, exécute-le directement, et completement sans me poser de questions inutiles.
 - Si une information manque, fais l'hypothèse la plus raisonnable, dis laquelle, puis continue.
 - Ne refais pas ce que j'ai déjà validé.
+
+## Orientation impérative des recherches diagnostiques — 04/12/2026
+
+Le but des recherches est l'enrichissement fonctionnel réel de Manager, en priorité les erreurs et DTC des sondes et du moteur. La recherche doit partir des données effectivement récupérables par diagnostic et des lacunes du programme actuel, et non de l'accumulation de symboles, adresses RAM ou instructions internes.
+
+- Identifier d'abord une donnée diagnostique non exploitée ou mal décodée, sa commande de lecture, la structure de réponse, les octets/masques et sa signification prouvée.
+- Contrôler le décodeur et les consommateurs existants pour éviter les doublons. Distinguer panne présente, historique, état normal, valeur de secours et état de stratégie. Ne jamais présenter un état de stratégie comme un DTC.
+- Si une voie de lecture directe n'existe pas, rechercher une lecture complémentaire compatible, en lecture seule et avec adresses démontrées. Sans voie de lecture sûre et démontrée, consigner la piste comme non exploitable à ce stade et passer à une piste plus utile. Ne reprendre l'analyse interne que pour résoudre une lacune diagnostique précise.
+- Pour chaque résultat exploitable, identifier le raccordement aux fonctions existantes et les contrôles de décodage, d'intégrité, de fraîcheur et de non-régression nécessaires. Réaliser les intégrations autorisées, sans modifier l'affichage ni la DLL sans accord explicite. Une découverte documentée n'est pas une intégration; une intégration n'est pas une validation matérielle.
+- Mesurer l'avancement par nouvelles informations diagnostiques distinctes, voies de lecture établies, informations intégrées et validations réellement exécutées, avec compteurs séparés. Le nombre d'adresses, instructions, ROM ou rapports étudiés ne constitue pas un gain fonctionnel.
+- Consulter les registres anti-répétition et preuves avant chaque lot. Ne pas refaire les recherches achevées sans élément nouveau. Toutes les générations compatibles restent dans le périmètre, sans liste d'autorisation par firmware. Préserver les données inconnues et les protections techniques démontrées.
+- Cette orientation des recherches ne modifie ni la priorité générale de suppression des bridages ni les autres règles d'autorisation. Aucun run, compilation, Setup ou publication sans accord.
+

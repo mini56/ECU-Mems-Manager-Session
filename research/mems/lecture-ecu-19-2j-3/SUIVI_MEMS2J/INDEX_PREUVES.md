@@ -80,3 +80,7 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - [Lot 84](LOT_84_CONSOMMATEURS_INJECTION_ALLUMAGE_PORT_E.md) — 36 consommateurs directs, 171 accès absolus au port E, limites attribution électrique.
 
 - [Lot 85](LOT_85_ABANDON_RALENTI_ADAPTATIONS.md) — abandon du ralenti et désactivation des adaptations, 36 sites d'écriture sur neuf ASM.
+
+## Réorientation des recherches après le lot 85
+
+04/12/2026 : priorité aux erreurs récupérables par diagnostic, au décodage et à l'exploitation effective. Voir [registre actualisé](REGISTRE.md#ordre-de-reprise) et AGENTS.md. Aucun nouveau DTC ni résultat de firmware ne découle de ce changement de méthode.

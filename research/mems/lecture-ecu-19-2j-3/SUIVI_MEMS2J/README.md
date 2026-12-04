@@ -4,6 +4,8 @@
 
 Objectif : enrichir le logiciel en priorité avec les DTC et toutes les erreurs effectivement lisibles. Ne plus recommencer une recherche déjà documentée sans nouvelle hypothèse, nouvelle source ou lacune précise.
 
+**Réorientation ordonnée le 04/12/2026 après le lot 85 :** les recherches partent désormais des lectures diagnostiques et du décodeur existant. Une adresse interne sans voie de lecture démontrée ne compte pas comme enrichissement. Voir [ordre de reprise actualisé](REGISTRE.md#ordre-de-reprise) et AGENTS.md. Les résultats des lots précédents restent disponibles; leur exploitation passe avant de nouvelles analyses internes sans débouché.
+
 - [Index des 27 rapports existants](INDEX_PREUVES.md) : lots 35–61, liens et SHA.
 - [Registre des recherches et décisions](REGISTRE.md) : acquis, limites, suites et conditions de reprise.
 - [Carte DTC et correspondances intégrées](DTC_INTEGRES.md) : inventaire statique du décodeur à la base.
