@@ -20,10 +20,12 @@ bool mems_manager_rosco_decode_variant_dtc(const uint8_t* frame80,size_t length8
     /* A malformed description of one group must not invalidate an
      * independent, caller-qualified description of another group. */
     const bool qualified0=profile&&(profile->dtc0_mask==0x03u||profile->dtc0_mask==0x23u);
-    const bool qualified04=profile&&profile->dtc1_bit04<=MEMS_DTC_THROTTLE_SWITCH;
-    const bool qualified08=profile&&profile->dtc1_bit08<=MEMS_DTC_THROTTLE_SWITCH;
+    /* Zero is MEMS_DTC_UNKNOWN, not a qualified circuit. Do not remove
+     * its bit from the raw unknown mask or claim a complete mapping. */
+    const bool qualified04=profile&&profile->dtc1_bit04!=MEMS_DTC_UNKNOWN&&profile->dtc1_bit04<=MEMS_DTC_THROTTLE_SWITCH;
+    const bool qualified08=profile&&profile->dtc1_bit08!=MEMS_DTC_UNKNOWN&&profile->dtc1_bit08<=MEMS_DTC_THROTTLE_SWITCH;
     const bool qualified1=qualified04&&qualified08;
-    const bool qualified2=profile&&profile->dtc2_bit04<=MEMS_DTC_THROTTLE_SWITCH;
+    const bool qualified2=profile&&profile->dtc2_bit04!=MEMS_DTC_UNKNOWN&&profile->dtc2_bit04<=MEMS_DTC_THROTTLE_SWITCH;
     for(size_t i=0;i<MEMS_ROSCO_DTC_GROUPS;++i){
         const bool a=i<2u;
         const uint8_t* frame=a?frame80:frame7d;

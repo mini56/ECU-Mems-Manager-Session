@@ -65,7 +65,24 @@ int main(void)
             CHECK(g[1].availability==MEMS_DTC_UNVERIFIED&&g[1].raw==val);
             CHECK(g[1].fault_bits==(val&(0xA2u|mask))&&g[1].unknown_bits==(val&~(0xA2u|mask)));
         }
-        a[14]=255u;
+        /* Zero is an unidentified circuit, not a qualified fault label.
+         * Compare to the existing invalid-profile fallback for every byte,
+         * preserving all independently qualified groups and DTC1 bits. */
+        for(unsigned which=0;which<4u;++which)for(unsigned val=0;val<256u;++val){
+            mems_rosco_dtc_profile zero=profile,invalid=profile;
+            if(which==0u){zero.dtc1_bit04=0;invalid.dtc1_bit04=255;}
+            if(which==1u){zero.dtc1_bit08=0;invalid.dtc1_bit08=255;}
+            if(which==2u){zero.dtc2_bit04=0;invalid.dtc2_bit04=255;}
+            if(which==3u){zero.dtc1_bit04=zero.dtc1_bit08=zero.dtc2_bit04=0;invalid.dtc1_bit04=invalid.dtc1_bit08=invalid.dtc2_bit04=255;}
+            a[14]=b[5]=(uint8_t)val;
+            CHECK(mems_manager_rosco_decode_variant_dtc(a,28,b,32,&zero,g,7));
+            CHECK(mems_manager_rosco_decode_variant_dtc(a,28,b,32,&invalid,fallback,7));
+            CHECK(!memcmp(g,fallback,sizeof(fallback)));
+            if(which==0u||which==3u)CHECK(g[1].unknown_bits==(val&~(which==3u?0xA2u:0xAAu)));
+            if(which==1u)CHECK(g[1].unknown_bits==(val&~0xA6u));
+            if(which>=2u)CHECK(g[2].raw==val&&g[2].unknown_bits==val&&g[2].availability==MEMS_DTC_UNVERIFIED);
+        }
+        a[14]=b[5]=255u;
     }
     CHECK(mems_manager_rosco_decode_variant_dtc(NULL,0,b,32,&profile,g,7));CHECK(g[0].availability==MEMS_DTC_MISSING);
     a[0]=15;CHECK(mems_manager_rosco_decode_variant_dtc(a,15,NULL,0,&profile,g,7));CHECK(g[0].availability==MEMS_DTC_AVAILABLE&&g[1].availability==MEMS_DTC_AVAILABLE&&g[2].availability==MEMS_DTC_MISSING);
