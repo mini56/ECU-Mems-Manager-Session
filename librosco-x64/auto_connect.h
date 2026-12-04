@@ -43,6 +43,9 @@ typedef struct mems_manager_auto_identity {
     uint8_t reserved[2];
 } mems_manager_auto_identity;
 /* Enumerate and try the four engine protocols in build 322 order.
+ * If discovery grows and a later refresh/allocation fails, already
+ * returned ports remain eligible for a real handshake. If none answers,
+ * return the discovery error, not NO_ECU for an incomplete port list.
  * On failure *out_session is NULL and every attempted port is released.
  * Never auto-probes RC5 or Lucas 5AS, never clears DTC, never tunes ECU.
  * Byte trace covers auto-session engine protocols, including legacy wake bytes.

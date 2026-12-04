@@ -15,6 +15,7 @@ static const GUID ports_class={0x4d36e978,0xe325,0x11ce,{0xbf,0xc1,0x08,0x00,0x2
 typedef struct adapter_list {
     mems_manager_serial_adapter *items;
     size_t count,capacity;
+    const char* only_port; /* NULL for full list; canonical name for lookup. */
 } adapter_list;
 
 static char ascii_upper(char c){return c>='a'&&c<='z'?(char)(c-'a'+'A'):c;}
@@ -207,6 +208,7 @@ static void classify(mems_manager_serial_adapter *a)
 static bool append(adapter_list *l,const mems_manager_serial_adapter *a)
 {
     size_t i;
+    if(l->only_port&&strcmp(l->only_port,a->port)!=0)return true;
     for(i=0;i<l->count;++i)if(strcmp(l->items[i].port,a->port)==0){
         /* SetupAPI metadata takes precedence over a generic DOS alias. */
         mems_manager_serial_adapter *old=&l->items[i];
@@ -222,6 +224,9 @@ static bool append(adapter_list *l,const mems_manager_serial_adapter *a)
         return true;
     }
     if(l->count==l->capacity){
+        /* Exact lookup uses caller-local storage for one canonical port.
+         * A duplicate merges above; never realloc a borrowed buffer. */
+        if(l->only_port)return false;
         size_t next=l->capacity?l->capacity*2:16;
         mems_manager_serial_adapter *tmp;
         if(next<l->capacity||next>SIZE_MAX/sizeof(*tmp))return false;
@@ -321,6 +326,7 @@ static bool enumerate_setup(adapter_list *l,bool *success)
         const bool valid_port=read_registry_port(key,port);
         RegCloseKey(key);
         if(!valid_port)continue;
+        if(l->only_port&&strcmp(l->only_port,port)!=0)continue;
         if(!make_adapter(port,true,&a))continue;
         text_property(set,&dev,SPDRP_FRIENDLYNAME,a.description,sizeof(a.description));
         if(!a.description[0])text_property(set,&dev,SPDRP_DEVICEDESC,a.description,sizeof(a.description));
@@ -455,13 +461,26 @@ bool mems_manager_list_serial_adapters(const char *preferred_device,
     if(n)memcpy(out,l.items,n*sizeof(*out));
     *total=l.count;free(l.items);return true;
 }
+typedef bool (*adapter_enumerator)(adapter_list*,bool*);
+static bool lookup_adapter(const char* port,mems_manager_serial_adapter* out,
+    adapter_enumerator setup_scan,adapter_enumerator dos_scan)
+{
+    mems_manager_serial_adapter row={0};
+    adapter_list l={0};
+    bool setup=false,dos=false;
+    l.items=&row;l.capacity=1;l.only_port=port;
+    /* The requested port's own evidence is sufficient for a lookup.
+     * Unrelated devices need no list storage or metadata allocations.
+     * Try both sources even after one fails; merge confirmed metadata.
+     * Do not fabricate a configured fallback for this OS lookup. */
+    (void)setup_scan(&l,&setup);
+    (void)dos_scan(&l,&dos);
+    if(l.count!=1||!row.detected_by_system||strcmp(row.port,port)!=0)return false;
+    *out=row;return true;
+}
 bool mems_manager_get_adapter_details(const char *device,mems_manager_serial_adapter *out)
 {
-    adapter_list l={0};char port[16];bool found=false;
+    char port[16];
     if(!out||!normalize(device,port))return false;
-    if(snapshot(&l,NULL))
-        for(size_t i=0;i<l.count;++i)if(strcmp(port,l.items[i].port)==0){
-            *out=l.items[i];found=true;break;
-        }
-    free(l.items);return found;
+    return lookup_adapter(port,out,enumerate_setup,enumerate_dos);
 }

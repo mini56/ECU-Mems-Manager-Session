@@ -174,6 +174,7 @@ static bool connect_impl(const char *preferred_device,uint8_t cable,
     mems_manager_serial_adapter *adapters=NULL;size_t count=0,capacity=0;
     mems_manager_auto_session *s=NULL;
     mems_manager_auto_result status=MEMS_MANAGER_AUTO_INVALID;
+    mems_manager_auto_result discovery_status=MEMS_MANAGER_AUTO_OK;
     size_t i,j;
     if(result)*result=status;
     if(!out_session)return false;
@@ -198,19 +199,31 @@ static bool connect_impl(const char *preferred_device,uint8_t cable,
         if(!enumerated){
             status=MEMS_MANAGER_AUTO_ENUMERATION_FAILED;goto done;
         }
-        /* A growing snapshot is not an enumeration failure. Capacity only
-         * grows, subject to resource bounds and cancellation. */
+        /* A growing snapshot is not an enumeration failure. Keep the
+         * last successfully returned prefix if a later growth or refresh
+         * fails. The list API leaves rows untouched on failure; realloc
+         * failure leaves its original allocation valid. No guessed ports
+         * are added. If no ECU answers, report the incomplete discovery
+         * rather than claiming that all ports were tried. */
+        size_t retained=0;
         while(count>capacity){
             mems_manager_serial_adapter *next;
-            if(count>SIZE_MAX/sizeof(*next)){status=MEMS_MANAGER_AUTO_RESOURCE_FAILED;goto done;}
+            if(count>SIZE_MAX/sizeof(*next)){
+                discovery_status=MEMS_MANAGER_AUTO_RESOURCE_FAILED;break;
+            }
             next=(mems_manager_serial_adapter*)realloc(adapters,count*sizeof(*next));
-            if(!next){status=MEMS_MANAGER_AUTO_RESOURCE_FAILED;goto done;}
+            if(!next){discovery_status=MEMS_MANAGER_AUTO_RESOURCE_FAILED;break;}
             adapters=next;capacity=count;
             enumerated=mems_manager_list_serial_adapters(preferred_device,adapters,capacity,&count);
             if(cancelled&&cancelled(user)){status=MEMS_MANAGER_AUTO_CANCELLED;goto done;}
             if(!enumerated){
-                status=MEMS_MANAGER_AUTO_ENUMERATION_FAILED;goto done;
+                discovery_status=MEMS_MANAGER_AUTO_ENUMERATION_FAILED;break;
             }
+            retained=count<capacity?count:capacity;
+        }
+        if(discovery_status!=MEMS_MANAGER_AUTO_OK){
+            if(!retained){status=discovery_status;goto done;}
+            count=retained;
         }
     }
     if(cancelled&&cancelled(user)){status=MEMS_MANAGER_AUTO_CANCELLED;goto done;}
@@ -220,7 +233,7 @@ static bool connect_impl(const char *preferred_device,uint8_t cable,
     s->cancelled=cancelled;s->trace=trace;s->user=user;
     /* Connection is one operation covering every attempted transport. */
     s->operation_state=1;
-    status=MEMS_MANAGER_AUTO_NO_ECU;
+    status=discovery_status==MEMS_MANAGER_AUTO_OK?MEMS_MANAGER_AUTO_NO_ECU:discovery_status;
     for(i=0;i<count;++i){
         const mems_manager_auto_family *order=adapters[i].prefers_kline_first?kline_first:rosco_first;
         size_t protocols=4;

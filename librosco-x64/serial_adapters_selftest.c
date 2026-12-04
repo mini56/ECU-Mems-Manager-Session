@@ -3,6 +3,29 @@
 #include "serial_adapters.c"
 static int failures;
 #define CHECK(x) do{if(!(x)){fprintf(stderr,"SERIAL_ADAPTER_TEST_FAIL %d %s\n",__LINE__,#x);++failures;}}while(0)
+static unsigned lookup_calls,lookup_case;
+static bool lookup_setup(adapter_list* l,bool* complete)
+{
+    mems_manager_serial_adapter a; ++lookup_calls;*complete=false;
+    CHECK(l->capacity==1&&l->only_port&&!strcmp(l->only_port,"COM7"));
+    for(unsigned i=1;i<=128u;++i){
+        char port[16];snprintf(port,sizeof(port),"COM%u",i);
+        if(i==7u&&lookup_case!=0u&&lookup_case!=3u)continue;
+        CHECK(make_adapter(port,true,&a));
+        if(i==7u){absorb_ids(&a,L"USB\\VID_1A86&PID_7523");classify(&a);}
+        CHECK(append(l,&a)&&l->capacity==1&&l->count<=1);
+    }
+    return false; /* resource/scan failure after any confirmed match */
+}
+static bool lookup_dos(adapter_list* l,bool* complete)
+{
+    mems_manager_serial_adapter a;++lookup_calls;*complete=false;
+    if(lookup_case==1u||lookup_case==3u){
+        CHECK(make_adapter("COM7",true,&a)&&append(l,&a));
+    }
+    CHECK(make_adapter("COM8",true,&a)&&append(l,&a));
+    return false;
+}
 int main(void)
 {
     bool hint;char port[16];mems_manager_serial_adapter a,b;
@@ -92,6 +115,20 @@ int main(void)
         CHECK(normalize_registry_port(padded,512,port)&&!strcmp(port,"COM7"));
         padded[511]=L'X';
         CHECK(!normalize_registry_port(padded,512,port));
+    }
+    {
+        for(lookup_case=0;lookup_case<4u;++lookup_case){
+            mems_manager_serial_adapter previous;memset(&previous,0xA5,sizeof(previous));
+            memcpy(&a,&previous,sizeof(a));lookup_calls=0;
+            CHECK(lookup_adapter("COM7",&a,lookup_setup,lookup_dos)==(lookup_case!=2u));
+            CHECK(lookup_calls==2u);
+            if(lookup_case==2u)CHECK(!memcmp(&a,&previous,sizeof(a)));
+            else{
+                CHECK(a.detected_by_system&&!strcmp(a.port,"COM7"));
+                CHECK(a.has_vendor_id==(lookup_case!=1u)&&a.has_product_id==(lookup_case!=1u));
+                CHECK(a.prefers_kline_first==(lookup_case!=1u));
+            }
+        }
     }
     CHECK(!normalize("COM0",port));CHECK(!normalize("COM65536",port));
     CHECK(!normalize("COM4x",port));CHECK(!normalize("LPT1",port));

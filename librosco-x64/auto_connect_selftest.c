@@ -6,6 +6,7 @@
 #include "legacy_trace.h"
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
 static int failures;
 #define CHECK(x) do{if(!(x)){fprintf(stderr,"AUTO_CONNECT_FAIL %d %s\n",__LINE__,#x);++failures;}}while(0)
 static struct {
@@ -14,6 +15,7 @@ static struct {
     unsigned enumeration_calls,fail_enumeration_at,cancel_enumeration_at;
     bool enumeration_grows,enumeration_cancel_seen;
     unsigned enumeration_growth_stop;
+    unsigned realloc_calls,fail_realloc_at;
     bool kline,enumeration_error,pulse_native,pulse_observed,probe_trace,cancel_after_link;
 } g;
 static void reset(void){memset(&g,0,sizeof(g));g.count=1;}
@@ -263,8 +265,16 @@ static void capture_fallback(int direction,const uint8_t* bytes,size_t length)
         fallback_directions[fallback_count++]=(uint8_t)direction;
     }
 }
+static void* fake_adapter_realloc(void* ptr,size_t n)
+{
+    ++g.realloc_calls;
+    if(g.fail_realloc_at==g.realloc_calls)return NULL;
+    return realloc(ptr,n);
+}
+#define realloc fake_adapter_realloc
 #define MEMS_NATIVE_TRACE_FALLBACK capture_fallback
 #include "auto_connect.c"
+#undef realloc
 static size_t callback_count;
 static void capture_failed_probe(void* user,int direction,uint64_t tick,const uint8_t* bytes,size_t length)
 {
@@ -287,6 +297,26 @@ int main(void){
     CHECK(mems_manager_auto_connect(NULL,&s,cancel,NULL,NULL,&r)&&r==MEMS_MANAGER_AUTO_OK);
     CHECK(g.enumeration_calls==8&&g.n==1&&g.live==1);
     mems_manager_disconnect_auto(s);s=NULL;
+    /* A successful prefix is not erased by a subsequent failed refresh
+     * or realloc. No-port/no-ECU cannot certify incomplete discovery. */
+    for(unsigned fault=0;fault<2u;++fault)for(unsigned success=0;success<2u;++success){
+        reset();g.count=2;g.enumeration_grows=true;
+        if(fault)g.fail_realloc_at=2;
+        else g.fail_enumeration_at=3;
+        if(success){g.success_port=2;g.success_family=19;}
+        CHECK(mems_manager_auto_connect(NULL,&s,cancel,NULL,NULL,&r)==(success!=0));
+        CHECK(r==(success?MEMS_MANAGER_AUTO_OK:fault?MEMS_MANAGER_AUTO_RESOURCE_FAILED:MEMS_MANAGER_AUTO_ENUMERATION_FAILED));
+        CHECK(g.n==(success?6u:8u)&&g.logs[0]==101&&g.logs[4]==201);
+        if(success){CHECK(mems_manager_get_session_identity(s,&id)&&!strcmp(id.adapter.port,"COM2")&&id.family==19);
+            mems_manager_disconnect_auto(s);s=NULL;}
+        CHECK(!g.live&&!s);
+    }
+    for(unsigned fault=0;fault<2u;++fault){
+        reset();g.enumeration_grows=true;
+        if(fault)g.fail_realloc_at=1;else g.fail_enumeration_at=2;
+        CHECK(!mems_manager_auto_connect(NULL,&s,cancel,NULL,NULL,&r));
+        CHECK(r==(fault?MEMS_MANAGER_AUTO_RESOURCE_FAILED:MEMS_MANAGER_AUTO_ENUMERATION_FAILED)&&!g.n&&!s&&!g.live);
+    }
     reset();g.success_family=1;g.success_port=1;
     CHECK(mems_manager_auto_connect(NULL,&s,cancel,NULL,NULL,&r)&&r==MEMS_MANAGER_AUTO_OK);
     CHECK(g.n==1&&g.logs[0]==101&&g.live==1);

@@ -41,10 +41,15 @@ ROSCO_API mems_manager_adapter_family mems_manager_detect_adapter_family(
  * failures remain errors.
  * out=NULL/capacity=0 queries count. On short capacity writes first entries
  * and returns total count, allowing caller to allocate and retry. False means
- * enumeration failed or invalid args, not "no adapter". No writes to system. */
+ * enumeration failed or invalid args, not "no adapter". On enumeration
+ * failure rows are untouched (total is reset to zero for valid arguments).
+ * No writes to system. */
 ROSCO_API bool mems_manager_list_serial_adapters(const char *preferred_device,
     mems_manager_serial_adapter *out,size_t capacity,size_t *total);
-/* Fresh OS snapshot lookup by COM or Win32 path; absent port returns false. */
+/* Fresh targeted OS lookup by COM or Win32 path. A confirmed matching
+ * port survives unrelated enumeration errors; no full-list allocation is
+ * required. False means no confirmed match, not necessarily OS absence.
+ * Output unchanged on failure. */
 ROSCO_API bool mems_manager_get_adapter_details(const char *device,
     mems_manager_serial_adapter *out);
 #ifdef __cplusplus
