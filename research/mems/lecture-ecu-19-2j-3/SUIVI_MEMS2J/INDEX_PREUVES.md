@@ -112,3 +112,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - [Lot 96](LOT_96_INTEGRATION_PILE_CPU32.md) — deux mots bruts CPU32, limites d'interprétation.
 
 - [Lot 97](LOT_97_INTEGRATION_REFERENCES_MM2.md) — références MM2 dans le rapport, limites de concordance.
+
+- [Lot 98](LOT_98_INTEGRATION_ENTREES_0F.md) — quatre champs de 61/0F, preuves exactes et tests sources.

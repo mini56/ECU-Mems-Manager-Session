@@ -897,7 +897,16 @@ inline bool decodeMeasurement(quint8 id, const QByteArray &p, QVariantMap *out)
             // ADJMP002 sub_10CFF0 copies ms_throttle_status (open=1).
             set(QStringLiteral("throttle_closed"),(byte(p,2)&1u)?0:1,byte(p,2));
             set(QStringLiteral("ignition_on"),(byte(p,2)&2u)?1:0,byte(p,2));
-            set(QStringLiteral("ac_requested"),(byte(p,2)&8u)?1:0,byte(p,2));decoded=true;
+            set(QStringLiteral("ac_requested"),(byte(p,2)&8u)?1:0,byte(p,2));
+            // Lot 98: seven XF3 and nine matching copy routines/descriptors.
+            // These are switch/input states and a transmission request,
+            // not immobilizer authorization or physical fan/gear feedback.
+            const auto v=byte(p,2);
+            set(QStringLiteral("fan_request_input"),(v&0x04u)?1:0,v);
+            set(QStringLiteral("drive_neutral_input"),(v&0x10u)?1:0,v);
+            set(QStringLiteral("security_input_high"),(v&0x20u)?1:0,v);
+            set(QStringLiteral("kick_down_request"),(v&0x40u)?1:0,v);
+            decoded=true;
         }break;
     case 0x10:
         decoded=word("battery_v",2,0.001,0,"V","ms_battery_voltage");

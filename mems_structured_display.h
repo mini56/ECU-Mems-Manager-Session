@@ -124,7 +124,11 @@ inline List additional2JFields(){
     {"fuel_cranking_inhibited",0,"0/1","63","Injection inhibée au démarrage"},
     {"ignition_coil_stop_request",0,"0/1","63","Demande d'arrêt de commande des bobines"},
     {"cpu32_stack_word0_raw",0,"","63","Copie pile CPU32 — mot long 1 (brut)"},
-    {"cpu32_stack_word1_raw",0,"","63","Copie pile CPU32 — mot long 2 (brut)"}
+    {"cpu32_stack_word1_raw",0,"","63","Copie pile CPU32 — mot long 2 (brut)"},
+    {"fan_request_input",0,"0/1","61/0F","Entrée demande ventilateur"},
+    {"drive_neutral_input",0,"0/1","61/0F","Entrée boîte en position Drive"},
+    {"security_input_high",0,"0/1","61/0F","Entrée sécurité niveau haut"},
+    {"kick_down_request",0,"0/1","61/0F","Demande de rétrogradage boîte automatique"}
   };
   return List{rows,int(sizeof(rows)/sizeof(rows[0]))};
 }

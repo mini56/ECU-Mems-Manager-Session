@@ -95,3 +95,7 @@ Deux mots bruts (lots 66/67/69/75) raccordés aux données reçues et à la cons
 ## Intégration 97 — références diagnostiques MM2
 
 32 entrées analogiques et 14 paramètres fonctionnels du lot 87 raccordés au rapport en références non mesurées, sélection par paire ROM/calibration annoncée 61/32. Aucune règle automatique, aucune restriction des lectures, aucun nouveau DTC. Tests non exécutés. Voir [lot 97](LOT_97_INTEGRATION_REFERENCES_MM2.md).
+
+## Intégration 98 — entrées 61/0F
+
+Quatre champs manquants ajoutés, copies et descripteurs vérifiés sur neuf ROM, noms dans sept XF3; aucune requête supplémentaire. Aucun DTC inventé, sécurité niveau haut distincte de l'autorisation de démarrage. Tests sources non exécutés. Voir [lot 98](LOT_98_INTEGRATION_ENTREES_0F.md).

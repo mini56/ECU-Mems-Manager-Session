@@ -347,6 +347,55 @@ int main(int argc, char **argv)
                 "zero bit is inactive only after actual receipt");
     }
 
+    // Lot 98: complete 61/0F byte, independent of the ROM identity.
+    {
+        const char *keys[]={"fan_request_input","drive_neutral_input","security_input_high","kick_down_request"};
+        const unsigned masks[]={4,16,32,64};
+        QVariantMap inputs;
+        for(unsigned bits=0;bits<256;++bits){
+            QByteArray packet=QByteArray::fromHex("610f");packet.append(char(bits));
+            ok&=require(decodeMeasurement(0x0f,packet,&inputs),"input byte accepted without firmware identity");
+            const auto raw=inputs.value("_received").toMap();
+            for(int j=0;j<4;++j){
+                const QString key=QString::fromLatin1(keys[j]);
+                ok&=require(inputs.contains(key)&&inputs.value(key).toBool()==bool(bits&masks[j])&&
+                    raw.value(key).toUInt()==bits&&
+                    MemsStructuredSample::fieldAvailableForDisplay(inputs,key,QDateTime::currentMSecsSinceEpoch()),
+                    "independent input flag with original byte");
+            }
+            ok&=require(inputs.value("throttle_closed").toBool()==!(bits&1u)&&
+                inputs.value("ignition_on").toBool()==bool(bits&2u)&&
+                inputs.value("ac_requested").toBool()==bool(bits&8u)&&
+                !inputs.contains("faults_raw"),"original 61/0F semantics unchanged; no invented DTC");
+        }
+        const auto now=QDateTime::currentMSecsSinceEpoch();
+        const auto replay=MemsStructuredSample::readReceivedEvidenceJson(MemsStructuredSample::receivedEvidenceJson(inputs));
+        const auto rows=MemsStructuredSample::received2JDisplayRows(replay,now);
+        const auto catalog=MemsStructuredDisplay::additional2JFields();
+        for(const auto *k:keys){
+            const QString key=QString::fromLatin1(k);
+            bool shown=false;
+            for(int j=0;j<catalog.count;++j)if(key==QString::fromLatin1(catalog.rows[j].key))
+                for(const auto &row:rows)
+                    if(row.description==QString::fromUtf8(catalog.rows[j].rawLabel)&&
+                        row.address==QStringLiteral("61/0F")&&row.current)shown=true;
+            ok&=require(shown&&replay.value("_received").toMap().value(key).toUInt()==255u,
+                "catalog and journal retain the decoded input");
+        }
+        ok&=require(!decodeMeasurement(0x0f,QByteArray::fromHex("610f"),&inputs),"missing input byte not a measurement");
+        for(const auto *k:keys){
+            const QString key=QString::fromLatin1(k);
+            ok&=require(inputs.value(key).toBool()&&
+                !MemsStructuredSample::fieldAvailableForDisplay(inputs,key,QDateTime::currentMSecsSinceEpoch()),
+                "truncated input preserves history but invalidates availability");
+        }
+        ok&=require(decodeMeasurement(0x0f,QByteArray::fromHex("610f00"),&inputs),"zero byte is actual input evidence");
+        for(const auto *k:keys)
+            ok&=require(inputs.contains(QString::fromLatin1(k))&&!inputs.value(k).toBool()&&
+                MemsStructuredSample::fieldAvailableForDisplay(inputs,QString::fromLatin1(k),QDateTime::currentMSecsSinceEpoch()),
+                "received zero not an absent value");
+    }
+
     // Lots 64/83/86: synthetic masked values and post-clear freshness.
     {
         QVariantMap v;
