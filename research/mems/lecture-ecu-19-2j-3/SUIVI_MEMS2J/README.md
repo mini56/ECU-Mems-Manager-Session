@@ -92,3 +92,5 @@ Périmètre du dossier : recherches MEMS 2J récentes, pas l'intégralité histo
 - [Lot 99 : lambda par variante](LOT_99_INTEGRATION_LAMBDA_VARIANTES.md) : distinction moyenne/banc 2 sans restriction des lectures.
 
 - [Lot 100 : vitesse et VVC](LOT_100_INTEGRATION_VITESSE_VVC.md) : cinq projections, positions 11 contrôlées.
+
+- [Lot 101 : test de régulation du ralenti](LOT_101_INTEGRATION_TEST_RALENTI.md) : trois observations supplémentaires, sans nouvelle requête.

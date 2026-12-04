@@ -137,7 +137,10 @@ inline List additional2JFields(){
     {"vvc_requested_period_deg",0,"°","61/25","Période angulaire VVC demandée"},
     {"vvc_measured_period_deg",0,"°","61/25","Période angulaire VVC mesurée"},
     {"vvc_start_angle_deg",0,"°","61/25","Angle début événement VVC"},
-    {"vvc_end_angle_deg",0,"°","61/25","Angle fin événement VVC"}
+    {"vvc_end_angle_deg",0,"°","61/25","Angle fin événement VVC"},
+    {"idle_test_conditions_met",0,"0/1","63","Conditions du test de régulation du ralenti réunies"},
+    {"idle_test_pass_signal",0,"0/1","63","Signal de réussite du test de régulation du ralenti"},
+    {"idle_test_speed_difference_in_range",0,"0/1","63","Écart maximal de régime dans les limites du test de ralenti"}
   };
   return List{rows,int(sizeof(rows)/sizeof(rows[0]))};
 }

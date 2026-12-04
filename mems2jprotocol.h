@@ -132,7 +132,7 @@ inline QList<Ram2JRead> documentedRam2JReads(const QString &identity)
         plan.append(lambda);
     }
     // Lots 76/77/65/85: one bounded read-only window for air/MAP,
-    // SCI events and idle/adaptation flags. Nineteen bytes distinguish
+    // SCI events, idle/adaptation and idle-test flags. Twenty-one bytes distinguish
     // it from every other window; no additional request per rotation.
     struct BackupFlags {quint16 air,range,variation,active;quint8 intakeMask,ambientMask,rangeMask,variationMask,activeMask;};
     BackupFlags b{};
@@ -144,7 +144,7 @@ inline QList<Ram2JRead> documentedRam2JReads(const QString &identity)
     else if(name==QStringLiteral("KSJBP005")||name==QStringLiteral("KSJBP007"))b={0x057c,0x057e,0x0581,0x0585,0x04,0x10,0x01,0x02,0x04};
     else if(name==QStringLiteral("KSJ3P008"))b={0x0590,0x0592,0x0595,0x0599,0x04,0x10,0x01,0x02,0x04};
     else if(name==QStringLiteral("KSJ3P010"))b={0x058e,0x0590,0x0593,0x0597,0x04,0x10,0x01,0x02,0x04};
-    if(b.air)plan.append(Ram2JRead{b.air,19,{
+    if(b.air)plan.append(Ram2JRead{b.air,21,{
         {QStringLiteral("intake_air_backup_active"),b.air,1,1.0,b.intakeMask},
         {QStringLiteral("ambient_air_failure_flag"),b.air,1,1.0,b.ambientMask},
         {QStringLiteral("map_range_backup_logged"),b.range,1,1.0,b.rangeMask},
@@ -187,7 +187,7 @@ inline QList<Ram2JRead> documentedRam2JReads(const QString &identity)
     else if(name==QStringLiteral("KSJ3P008"))sys={0x05d8,0x0235,0x0236,0x05a0,0x10,0x10,0x20};
     else if(name==QStringLiteral("KSJ3P010"))sys={0x05d4,0x0235,0x0236,0x059e,0x10,0x10,0x20};
     // Lots 82–84: fuel inhibition and coil-drive stop REQUEST, not
-    // electrical feedback. Both bytes are already in the 19-byte window.
+    // electrical feedback. Both bytes are already in the 21-byte window.
     struct CombustionFlags {quint16 inhibit,coilStop;quint8 inhibitMask,coilStopMask;};
     CombustionFlags c{};
     if(name==QStringLiteral("ADJMP002"))c={0x0579,0x0576,1,0x20};
@@ -207,6 +207,26 @@ inline QList<Ram2JRead> documentedRam2JReads(const QString &identity)
     // Do not count or poll that same state twice.
     if(sys.contents&&b.air)
         plan.last().fields.append(Ram2JField{QStringLiteral("ecu_message_contents_error_flag"),sys.contents,1,1.0,sys.contentsMask});
+    // Lot 101: three distinct observations of the ECU's automatic idle test.
+    // The range bit is not a DTC, and a cleared pass signal does not prove a failure.
+    // All three bytes fit the existing read-only window extended to 21 bytes.
+    struct IdleTestFlags {quint16 conditions,pass,range;quint8 conditionsMask,passMask,rangeMask;};
+    IdleTestFlags it{};
+    if(name==QStringLiteral("ADJMP002"))it={0x0570,0x057b,0x057f,0x01,0x80,0x80};
+    else if(name==QStringLiteral("ADJMP003"))it={0x057a,0x0585,0x0589,0x01,0x80,0x80};
+    else if(name==QStringLiteral("KMJ7P003"))it={0x0644,0x0650,0x0654,0x80,0x80,0x80};
+    else if(name==QStringLiteral("KMJ7V001"))it={0x064c,0x0659,0x065d,0x80,0x01,0x01};
+    else if(name==QStringLiteral("KSJBI009"))it={0x05d4,0x05e0,0x05e4,0x02,0x02,0x02};
+    else if(name==QStringLiteral("KSJBP005")||name==QStringLiteral("KSJBP007"))
+        it={0x0580,0x058c,0x0590,0x02,0x02,0x02};
+    else if(name==QStringLiteral("KSJ3P008"))it={0x0594,0x05a0,0x05a4,0x02,0x02,0x02};
+    else if(name==QStringLiteral("KSJ3P010"))it={0x0592,0x059e,0x05a2,0x02,0x02,0x02};
+    if(b.air&&it.conditions){
+        auto &fields=plan.last().fields;
+        fields.append(Ram2JField{QStringLiteral("idle_test_conditions_met"),it.conditions,1,1.0,it.conditionsMask});
+        fields.append(Ram2JField{QStringLiteral("idle_test_pass_signal"),it.pass,1,1.0,it.passMask});
+        fields.append(Ram2JField{QStringLiteral("idle_test_speed_difference_in_range"),it.range,1,1.0,it.rangeMask});
+    }
     // Lots 77/78/79/80/81: exact documented state and synchronization addresses.
     // Unknown enum values stay numeric evidence; never infer a healthy sensor.
     struct Strategy {quint16 throttle,map,validation,interval,cam,camLoss;quint8 validationMask,intervalMask,camMask;};

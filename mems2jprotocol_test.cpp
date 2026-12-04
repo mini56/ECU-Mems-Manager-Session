@@ -35,7 +35,7 @@ int main(int argc, char **argv)
         ok&=require(plan.at(5).address==lambdaAddresses[i]&&plan.at(5).count==4,"documented lambda window");
         const int airAddresses[]={0x056c,0x0576,0x0641,0x0649,0x05d0,0x057c,0x057c,0x0590,0x058e};
         const auto &backup=plan.at(6);
-        ok&=require(backup.address==airAddresses[i]&&backup.count==19&&backup.fields.size()==(i<4?14:13),"documented backup window");
+        ok&=require(backup.address==airAddresses[i]&&backup.count==21&&backup.fields.size()==(i<4?17:16),"documented backup window");
         const unsigned masks[]={i<4?2u:4u,i<4?8u:16u,(i==2||i==3)?128u:1u,
             (i==2||i==3)?128u:(i<2?1u:2u),i<4?2u:4u};
         const int offsets[]={0,0,(i==2||i==3)?1:2,(i==2||i==3)?4:5,9};
@@ -67,7 +67,7 @@ int main(int argc, char **argv)
             syncDecoded.value("crank_missing_tooth_interval_invalid").toBool()&&syncDecoded.value("cam_signal_ok").toBool()&&
             (kmj?syncDecoded.value("cam_sync_loss_detected").toBool():!syncDecoded.contains("cam_sync_loss_detected")),
             "separate sync flags and no guessed cam loss");
-        QByteArray failed(20,char(0));failed[0]=char(0x63);failed[11]=char(4);
+        QByteArray failed(22,char(0));failed[0]=char(0x63);failed[11]=char(4);
         QVariantMap start;
         ok&=require(decodeRam2JRead(backup,failed,&start)&&
             (i<4?start.value("engine_failed_start").toBool():!start.contains("engine_failed_start")),
@@ -82,11 +82,11 @@ int main(int argc, char **argv)
         const int internalAddresses[]={noise[i],noise[i]+1,noise[i]+4,idle[i],idle[i]};
         const unsigned internalMasks[]={i<4?0x20u:0x40u,i<4?0x20u:0x40u,i<4?1u:4u,
             i<3?0x20u:i==3?0x40u:0x80u,i<3?8u:i==3?0x10u:0x20u};
-        if(backup.fields.size()==idx+8)for(int j=0;j<5;++j){
+        if(backup.fields.size()==idx+11)for(int j=0;j<5;++j){
             const auto &field=backup.fields.at(idx+j);
             ok&=require(field.key==QString::fromLatin1(internalKeys[j])&&field.address==internalAddresses[j]&&
                 field.mask==internalMasks[j],"exact SCI/idle/adaptation source");
-            QByteArray packet(20,char(0));packet[0]=char(0x63);
+            QByteArray packet(22,char(0));packet[0]=char(0x63);
             packet[1+internalAddresses[j]-backup.address]=char(internalMasks[j]);
             QVariantMap decoded;
             ok&=require(decodeRam2JRead(backup,packet,&decoded),"SCI/idle masked read");
@@ -124,7 +124,7 @@ int main(int argc, char **argv)
             stop.address==stopAddresses[i]&&stop.mask==stopMask,
             "exact independent fuel inhibition and coil stop request");
         for(unsigned bits=0;bits<256;++bits){
-            QByteArray packet(20,char(0));packet[0]=char(0x63);
+            QByteArray packet(22,char(0));packet[0]=char(0x63);
             packet[1+inhibit.address-backup.address]=char(bits);
             packet[1+stop.address-backup.address]=char(0xffu^bits);
             QVariantMap decoded;
@@ -137,16 +137,42 @@ int main(int argc, char **argv)
                 !decoded.contains("engine_failed_start")),
                 "strategy bits independent of failed start and raw bytes retained");
         }
-        const auto &structure=backup.fields.last();
+        const auto &structure=backup.fields.at(idx+7);
         ok&=require(structure.address==contentAddresses[i]&&structure.mask==contentMask&&
             structure.key==QStringLiteral("ecu_message_contents_error_flag"),"exact structure bit including KMJ V");
-        QByteArray contentPacket(20,char(0));contentPacket[0]=char(0x63);
+        QByteArray contentPacket(22,char(0));contentPacket[0]=char(0x63);
         contentPacket[1+structure.address-backup.address]=char(contentMask);
         QVariantMap contents;
         ok&=require(decodeRam2JRead(backup,contentPacket,&contents)&&
             contents.value("ecu_message_contents_error_flag").toBool()&&!contents.value("ecu_serial_noise_flag").toBool()&&
             !contents.value("ecu_serial_data_loss_flag").toBool()&&!contents.value("ecu_serial_frame_error_flag").toBool(),
             "structure error independent of SCI errors");
+        // Lot 101: three separate idle-test bits, including shared SCI and
+        // structure bytes; false is an observation, never an inferred fault.
+        const int conditions[]={0x0570,0x057a,0x0644,0x064c,0x05d4,0x0580,0x0580,0x0594,0x0592};
+        const int pass[]={0x057b,0x0585,0x0650,0x0659,0x05e0,0x058c,0x058c,0x05a0,0x059e};
+        const int range[]={0x057f,0x0589,0x0654,0x065d,0x05e4,0x0590,0x0590,0x05a4,0x05a2};
+        const unsigned condMask=i<2?1u:i<4?0x80u:2u;
+        const unsigned resultMask=i<3?0x80u:i==3?1u:2u;
+        const char *idleKeys[]={"idle_test_conditions_met","idle_test_pass_signal","idle_test_speed_difference_in_range"};
+        const int idleAddresses[]={conditions[i],pass[i],range[i]};
+        const unsigned idleMasks[]={condMask,resultMask,resultMask};
+        for(int j=0;j<3;++j){
+            const auto &field=backup.fields.at(idx+8+j);
+            ok&=require(field.key==QString::fromLatin1(idleKeys[j])&&field.address==idleAddresses[j]&&
+                field.mask==idleMasks[j],"exact idle-test flag address and mask");
+        }
+        for(unsigned bits=0;bits<256;++bits){
+            QByteArray packet(22,char(0));packet[0]=char(0x63);
+            for(int j=0;j<3;++j)packet[1+idleAddresses[j]-backup.address]=char(bits);
+            QVariantMap decoded;
+            ok&=require(decodeRam2JRead(backup,packet,&decoded),"idle-test flags read");
+            for(int j=0;j<3;++j){
+                const auto key=QString::fromLatin1(idleKeys[j]);
+                ok&=require(decoded.contains(key)&&decoded.value(key).toBool()==bool(bits&idleMasks[j])&&
+                    decoded.value("_received").toMap().value(key).toUInt()==bits,"idle-test mask and raw byte");
+            }
+        }
         const auto &defaults=sync.fields.at(sync.fields.size()-2);
         const auto &previous=sync.fields.last();
         ok&=require(defaults.address==defaultAddresses[i]&&defaults.mask==defaultMask&&
@@ -195,11 +221,11 @@ int main(int argc, char **argv)
             "truncated copied stack not decoded");
         const char *backupKeys[]={"intake_air_backup_active","ambient_air_failure_flag",
             "map_range_backup_logged","map_variation_backup_logged","map_backup_active"};
-        if(backup.fields.size()==(i<4?14:13))for(int j=0;j<5;++j){
+        if(backup.fields.size()==(i<4?17:16))for(int j=0;j<5;++j){
             ok&=require(backup.fields.at(j).address==backup.address+offsets[j]&&
                 backup.fields.at(j).mask==masks[j]&&backup.fields.at(j).key==QString::fromLatin1(backupKeys[j]),
                 "exact sensor backup mask and address");
-            QByteArray packet(20,char(0));packet[0]=char(0x63);packet[1+offsets[j]]=char(masks[j]);
+            QByteArray packet(22,char(0));packet[0]=char(0x63);packet[1+offsets[j]]=char(masks[j]);
             QVariantMap decoded;
             ok&=require(decodeRam2JRead(backup,packet,&decoded),"masked backup reply");
             for(int k=0;k<5;++k)
@@ -589,13 +615,28 @@ int main(int argc, char **argv)
             tracker.begin(rom,&v);
             tracker.accept(QByteArray::fromHex("7f2331"),rom,&v);
         }
-        ok&=require(tracker.begin(rom,&v)==QByteArray::fromHex("2300056c13"),"exact Mini MPI backup request");
-        QByteArray packet(20,char(0));packet[0]=char(0x63);
+        ok&=require(tracker.begin(rom,&v)==QByteArray::fromHex("2300056c15"),"exact Mini MPI backup request");
+        QByteArray packet(22,char(0));packet[0]=char(0x63);
         packet[1]=char(0x0a);packet[3]=char(1);packet[6]=char(1);packet[10]=char(2);
         packet[8]=char(0x20);packet[9]=char(0x20);packet[12]=char(1);packet[17]=char(8);packet[19]=char(0x28);
         packet[11]=char(0x20);packet[14]=char(1);
+        packet[5]=char(1);packet[16]=char(0x80);packet[20]=char(0x80);
         ok&=require(tracker.accept(packet,rom,&v),"backup reply accepted");
         const auto now=QDateTime::currentMSecsSinceEpoch();
+        const char *idleKeys[]={"idle_test_conditions_met","idle_test_pass_signal","idle_test_speed_difference_in_range"};
+        const auto replay=MemsStructuredSample::readReceivedEvidenceJson(MemsStructuredSample::receivedEvidenceJson(v));
+        const auto idleRows=MemsStructuredSample::received2JDisplayRows(replay,now);
+        const auto catalog=MemsStructuredDisplay::additional2JFields();
+        for(const auto *k:idleKeys){
+            const QString key=QString::fromLatin1(k);
+            ok&=require(MemsStructuredSample::currentComplementaryDiagnostic2J(v,key,now)&&
+                v.value(key).toBool()&&replay.value("_received").toMap().contains(key),
+                "idle-test observations current and raw data journaled");
+            bool shown=false;
+            for(int j=0;j<catalog.count;++j)if(key==QString::fromLatin1(catalog.rows[j].key))
+                for(const auto &row:idleRows)if(row.description==QString::fromUtf8(catalog.rows[j].rawLabel)&&row.current)shown=true;
+            ok&=require(shown,"idle-test received field displayed");
+        }
         const auto states=MemsStructuredSample::complementaryBackup2JStates(v,now);
         ok&=require(states.size()==5,"five distinct backup fields");
         const auto sci=MemsStructuredSample::complementaryCommunication2JStates(v,now);
@@ -619,6 +660,9 @@ int main(int argc, char **argv)
         ok&=require(!MemsStructuredSample::currentComplementaryDiagnostic2J(v,"fuel_cranking_inhibited",now)&&
             !MemsStructuredSample::currentComplementaryDiagnostic2J(v,"ignition_coil_stop_request",now),
             "old strategy flags unavailable after clear acknowledgement");
+        for(const auto *k:idleKeys)
+            ok&=require(!MemsStructuredSample::currentComplementaryDiagnostic2J(v,QString::fromLatin1(k),now),
+                "old idle-test observations not current after clear");
         for(const auto &state:MemsStructuredSample::complementaryCommunication2JStates(v,now))
             ok&=require(!state.current&&!state.asserted,"old SCI flags not current after clear acknowledgement");
         for(const auto &state:MemsStructuredSample::complementaryBackup2JStates(v,now))
@@ -630,6 +674,9 @@ int main(int argc, char **argv)
         tracker.begin(rom,&v);
         tracker.faultClearAcknowledged(&v);
         ok&=require(tracker.accept(packet,rom,&v),"late pre-clear reply retained");
+        for(const auto *k:idleKeys)
+            ok&=require(!MemsStructuredSample::currentComplementaryDiagnostic2J(v,QString::fromLatin1(k),now),
+                "late reply cannot revive pre-clear idle-test observations");
         for(const auto &state:MemsStructuredSample::complementaryBackup2JStates(v,now))
             ok&=require(!state.current,"late reply cannot revive pre-clear states");
     }

@@ -107,3 +107,7 @@ Quatre projections supplémentaires : correction/tension/boucle du banc 2 (deux 
 ## Intégration 100 — vitesse et VVC
 
 Cinq projections supplémentaires : vitesse de l'octet 0D (9 ROM, 7 XF3), quatre mots 25 (5 ROM, 3 XF3 et 2 producteurs homologues). Positions 11 déjà décodées, échelles conservées. Aucune requête supplémentaire. Tests non exécutés. Voir [lot 100](LOT_100_INTEGRATION_VITESSE_VVC.md).
+
+## Intégration 101 — test automatique de régulation du ralenti
+
+Trois observations distinctes (conditions, signal de réussite, écart maximal dans les limites) : sept XF3 et producteurs de neuf ASM, aucune copie directe dans les descripteurs 21 examinés. Fenêtre existante 19→21 octets, onze fenêtres, cadence inchangée. Aucun DTC, pas de commande active. Tests sources non exécutés. Voir [lot 101](LOT_101_INTEGRATION_TEST_RALENTI.md).
