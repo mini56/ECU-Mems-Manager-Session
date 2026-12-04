@@ -68,8 +68,15 @@ print("RESET_0F_FA_ACK_AND_SERIAL_ISOLATION_SOURCE_CONTRACT_PASS")
 actuator_enable=w.split("void MainWindow::setActuatorTestsEnabled(bool enabled)",1)[1].split("void MainWindow::setActuatorsOffEnabled",1)[0]
 for widget in ("m_saveAdjustmentsButton","m_resetAdjustmentsButton","m_resetECUButton"):
     assert widget not in actuator_enable
-    assert w.count(widget+"->setEnabled(roscoCommands)")==1
+    expected = "roscoCommands||family==MemsEcuFamily::Mems2J" if widget=="m_resetECUButton" else "roscoCommands"
+    assert w.count(widget+"->setEnabled("+expected+")")==1, widget
     assert w.count(widget+"->setEnabled(false)")>=3
+# The added MEMS 2J reset must use its own command and verified readback.
+assert "family==MemsEcuFamily::Rosco13_16 ||" in w and "family==MemsEcuFamily::Mems19;" in w
+reset2j=m.split("void MEMSInterface::onResetECURequested()",1)[1].split("\n}",1)[0]
+assert "if(ecuFamily()!=MemsEcuFamily::Mems2J){executeResetCommand(0xFAu);return;}" in reset2j
+assert reset2j.count("m_mems2j->resetLearnedData(")==1
+assert reset2j.index("readback.consistent()")<reset2j.index("emit ECUResetSuccess();")
 settings=(root/"settingspage.cpp").read_text(encoding="utf8")
 assert "content.width()+40" in settings
 assert "QStyle::CT_PushButton" in settings
