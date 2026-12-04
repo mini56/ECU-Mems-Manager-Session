@@ -10,7 +10,7 @@ int main(void)
     mems_rosco_dtc_profile profile={3,MEMS_DTC_PTC,MEMS_DTC_AC,MEMS_DTC_LAMBDA_HEATER};
     mems_2j_dtc_snapshot s,old;
     const uint8_t offsets[]={13,14,5,14,17,22,16};
-    const uint8_t known[29]={[4]=0x75,[5]=0x97,[8]=0x75,[9]=0x97,[12]=0x70,[13]=0x97,[23]=15,[25]=15,[26]=0x33,[28]=0x13};
+    const uint8_t known[29]={[4]=0x75,[5]=0x97,[8]=0x75,[9]=0x97,[12]=0x74,[13]=0x97,[23]=0x0D,[25]=0x0D,[26]=0x33};
     for(unsigned mode=0;mode<3;++mode)for(unsigned val=0;val<256;++val){
         profile.dtc0_mask=mode==2?0x23:3;
         for(unsigned j=0;j<7;++j)(j<2?a:b)[offsets[j]]=(uint8_t)val;
@@ -90,10 +90,28 @@ int main(void)
     a[0]=28;CHECK(!mems_manager_rosco_decode_variant_dtc(a,28,b,32,&profile,g,6));CHECK(!memcmp(g,saved,sizeof(g)));
     for(unsigned n=2;n<=255;++n)for(unsigned bit=0;bit<8;++bit)for(unsigned qualify=0;qualify<2;++qualify){
         memset(p+2,1u<<bit,n-2);CHECK(mems_manager_mems2j_decode_fault_states(p,n,qualify!=0,&s));
-        CHECK(s.length==n&&s.complete==(n>=29)&&s.qualified==qualify&&s.count==(qualify?44:0));
+        CHECK(s.length==n&&s.complete==(n>=28)&&s.qualified==qualify&&s.count==44u);
         CHECK(!memcmp(p,s.raw,n));
-        for(unsigned i=2;i<n;++i)CHECK(s.unknown[i]==(uint8_t)(p[i]&~(qualify&&i<29?known[i]:0)));
-        if(qualify)for(unsigned i=0;i<s.count;++i){const mems_2j_dtc_entry* e=&s.entries[i];CHECK(e->present==(e->offset<n));CHECK(e->active==(e->offset<n&&((1u<<bit)&e->mask)!=0));if(e->offset==12&&e->mask==4)CHECK(e->kind==MEMS_2J_DTC_AMBIGUOUS&&e->circuit==0);}
+        for(unsigned i=2;i<n;++i)CHECK(s.unknown[i]==(uint8_t)(p[i]&~(i<29?known[i]:0)));
+        unsigned ambiguous=0;uint8_t seen[29]={0};
+        for(unsigned i=0;i<s.count;++i){
+            const mems_2j_dtc_entry* e=&s.entries[i];
+            CHECK(e->offset<29u&&e->mask&&!(seen[e->offset]&e->mask));
+            seen[e->offset]|=e->mask;
+            CHECK(e->present==(e->offset<n));CHECK(e->active==(e->offset<n&&((1u<<bit)&e->mask)!=0));
+            const bool candidate=e->offset==28u||((e->offset==23u||e->offset==25u)&&e->mask==2u);
+            CHECK((e->kind==MEMS_2J_DTC_AMBIGUOUS)==candidate);
+            CHECK((e->circuit==MEMS_DTC_UNKNOWN)==candidate);
+            if(candidate)++ambiguous;
+            if(e->offset==12&&e->mask==4)CHECK(e->kind==MEMS_2J_DTC_PRESENT&&e->circuit==MEMS_DTC_COOLANT);
+        }
+        CHECK(ambiguous==5u);
+        /* No profile may change any field evidence or unknown masks. */
+        mems_2j_dtc_snapshot other;
+        CHECK(mems_manager_mems2j_decode_fault_states(p,n,!qualify,&other));
+        CHECK(other.qualified!=s.qualified);
+        other.qualified=s.qualified;
+        CHECK(!memcmp(&s,&other,sizeof(s)));
     }
     old=s;p[0]=0;CHECK(!mems_manager_mems2j_decode_fault_states(p,29,true,&s));CHECK(!memcmp(&old,&s,sizeof(s)));
     p[0]=0x61;CHECK(!mems_manager_mems2j_decode_fault_states(p,256,true,&s));CHECK(!mems_manager_mems2j_decode_fault_states(p,1,true,&s));CHECK(!memcmp(&old,&s,sizeof(s)));

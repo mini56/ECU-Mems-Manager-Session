@@ -58,10 +58,15 @@ typedef struct mems_2j_dtc_snapshot {
     uint8_t raw[MEMS_2J_DTC_MAX_BYTES], unknown[MEMS_2J_DTC_MAX_BYTES];
     mems_2j_dtc_entry entries[MEMS_2J_DTC_ENTRIES];
 } mems_2j_dtc_snapshot;
-/* Decoded 61 19 payload, not a complete wire frame. The documented Mini MPi
- * mapping is only used if the caller independently establishes it.
- * Otherwise raw/unknown bits are retained. Complete means >=29 bytes only;
- * it does not imply all fault bits are understood. No ECU I/O. */
+/* Decoded 61 19 payload, not a complete wire frame. The historical 44-slot
+ * order is retained for all valid replies, without a profile gate.
+ * qualified records only the caller's independent MPI confirmation;
+ * it does not determine common field presence or interpretation.
+ * Five unconfirmed historical positions are AMBIGUOUS with UNKNOWN circuit;
+ * their set bits remain in unknown and active records only the raw bit.
+ * Complete means >=28 bytes (nine documented ROM layouts), not proof of
+ * every mapping or presence of optional byte 28. No ECU I/O.
+ * For all 81 labels and explicit evidence levels use the common decoder. */
 ROSCO_API bool mems_manager_mems2j_decode_fault_states(const uint8_t* payload,size_t length,
     bool confirmed_mpi,mems_2j_dtc_snapshot* output);
 /* Firmware-table based 2J response projection. Source: nine archived 68K

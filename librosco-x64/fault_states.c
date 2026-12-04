@@ -74,8 +74,9 @@ bool mems_manager_rosco_decode_variant_dtc(const uint8_t* frame80,size_t length8
     memcpy(output,result,sizeof(result));return true;
 }
 
-/* Exact 44 documented locations from Session 298 mems2jprotocol.h.
- * Offset 12 mask 04 is deliberately ambiguous, not assigned to a circuit. */
+/* Compact historical 44-slot order, revised against the nine-ROM
+ * research and current common 61/19 decoder. The five unconfirmed
+ * candidate bits remain visible as raw, not as qualified circuits. */
 typedef struct rule {uint8_t offset,mask,circuit,kind;} rule;
 #define LOW MEMS_2J_DTC_LOW
 #define HIGH MEMS_2J_DTC_HIGH
@@ -91,16 +92,16 @@ static const rule mpi_rules[]={
     {9,0x80,MEMS_DTC_BATTERY,HIGH},{9,0x10,MEMS_DTC_LAMBDA,HIGH},{9,0x04,MEMS_DTC_THROTTLE,HIGH},
     {9,0x02,MEMS_DTC_INTAKE,HIGH},{9,0x01,MEMS_DTC_MAP,HIGH},
     {12,0x40,MEMS_DTC_AMBIENT,PRESENT},{12,0x20,MEMS_DTC_SUPPLY,PRESENT},{12,0x10,MEMS_DTC_OIL,PRESENT},
-    {12,0x04,MEMS_DTC_UNKNOWN,MEMS_2J_DTC_AMBIGUOUS},
+    {12,0x04,MEMS_DTC_COOLANT,PRESENT},
     {13,0x80,MEMS_DTC_BATTERY,PRESENT},{13,0x10,MEMS_DTC_LAMBDA,PRESENT},
     {13,0x04,MEMS_DTC_THROTTLE,PRESENT},{13,0x02,MEMS_DTC_INTAKE,PRESENT},{13,0x01,MEMS_DTC_MAP,PRESENT},
     {23,0x08,MEMS_DTC_MAP,PRESENT},{23,0x04,MEMS_DTC_OIL,PRESENT},
-    {23,0x02,MEMS_DTC_INTAKE,PRESENT},{23,0x01,MEMS_DTC_COOLANT,PRESENT},
+    {23,0x02,MEMS_DTC_UNKNOWN,MEMS_2J_DTC_AMBIGUOUS},{23,0x01,MEMS_DTC_COOLANT,PRESENT},
     {25,0x08,MEMS_DTC_MAP,HIST},{25,0x04,MEMS_DTC_OIL,HIST},
-    {25,0x02,MEMS_DTC_INTAKE,HIST},{25,0x01,MEMS_DTC_COOLANT,HIST},
+    {25,0x02,MEMS_DTC_UNKNOWN,MEMS_2J_DTC_AMBIGUOUS},{25,0x01,MEMS_DTC_COOLANT,HIST},
     {26,0x01,MEMS_DTC_SPEED,PRESENT},{26,0x02,MEMS_DTC_GEARBOX,PRESENT},
     {26,0x10,MEMS_DTC_TRIM1,PRESENT},{26,0x20,MEMS_DTC_TRIM2,PRESENT},
-    {28,0x01,MEMS_DTC_SPEED,HIST},{28,0x02,MEMS_DTC_GEARBOX,HIST},{28,0x10,MEMS_DTC_TRIM,HIST}
+    {28,0x01,MEMS_DTC_UNKNOWN,MEMS_2J_DTC_AMBIGUOUS},{28,0x02,MEMS_DTC_UNKNOWN,MEMS_2J_DTC_AMBIGUOUS},{28,0x10,MEMS_DTC_UNKNOWN,MEMS_2J_DTC_AMBIGUOUS}
 };
 #undef LOW
 #undef HIGH
@@ -114,17 +115,17 @@ bool mems_manager_mems2j_decode_fault_states(const uint8_t* payload,size_t lengt
     if(!payload||!output||length<2u||length>MEMS_2J_DTC_MAX_BYTES||
        payload[0]!=0x61u||payload[1]!=0x19u)return false;
     memset(&result,0,sizeof(result));
-    result.length=(uint16_t)length;result.complete=length>=29u;
+    result.length=(uint16_t)length;result.complete=length>=28u;
     memcpy(result.raw,payload,length);memcpy(result.unknown+2,payload+2,length-2u);
-    if(confirmed_mpi){
-        result.qualified=1u;result.count=MEMS_2J_DTC_ENTRIES;
-        for(size_t i=0;i<MEMS_2J_DTC_ENTRIES;++i){
-            const rule* r=&mpi_rules[i];mems_2j_dtc_entry* e=&result.entries[i];
-            e->offset=r->offset;e->mask=r->mask;e->circuit=r->circuit;e->kind=r->kind;
-            if(r->offset<length){
-                e->present=1u;e->active=(payload[r->offset]&r->mask)!=0;
-                if(r->kind!=MEMS_2J_DTC_AMBIGUOUS)result.unknown[r->offset]&=(uint8_t)~r->mask;
-            }
+    /* The historical flag records the caller's independent MPI evidence.
+     * It no longer gates common decoding or the availability of any slot. */
+    result.qualified=(uint8_t)confirmed_mpi;result.count=MEMS_2J_DTC_ENTRIES;
+    for(size_t i=0;i<MEMS_2J_DTC_ENTRIES;++i){
+        const rule* r=&mpi_rules[i];mems_2j_dtc_entry* e=&result.entries[i];
+        e->offset=r->offset;e->mask=r->mask;e->circuit=r->circuit;e->kind=r->kind;
+        if(r->offset<length){
+            e->present=1u;e->active=(payload[r->offset]&r->mask)!=0;
+            if(r->kind!=MEMS_2J_DTC_AMBIGUOUS)result.unknown[r->offset]&=(uint8_t)~r->mask;
         }
     }
     *output=result;return true;
