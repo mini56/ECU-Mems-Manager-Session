@@ -43,7 +43,15 @@ uint32_t mems_manager_firmware_documented_capabilities(uint32_t family,
     const char* reference,size_t length,bool has_identity,uint32_t identity)
 {
     uint32_t result=0;
-    if(!valid_ref(reference,length))return 0;
+    /* A numeric identity hit is independent documentary evidence. The
+     * NA catalogue may contain several matching rows; never select a
+     * profile or imply ECU identity from this flag alone. */
+    if(has_identity&&identity<=0xFFFFFFu){
+        for(size_t i=0;i<COUNT(dtc_rows);++i)if(dtc_rows[i].identity==identity){
+            result|=MEMS_FW_EVIDENCE_DTC_ID_CANDIDATE;break;
+        }
+    }
+    if(!valid_ref(reference,length))return result;
     /* An out-of-range identity does not invalidate independent file/name evidence. */
     for(size_t i=0;i<COUNT(files);++i)
         if((!family||files[i].family==family)&&strlen(files[i].reference)==length&&equal_ascii(reference,files[i].reference,length)){

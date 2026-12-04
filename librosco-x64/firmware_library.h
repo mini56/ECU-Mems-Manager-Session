@@ -38,13 +38,20 @@ ROSCO_API bool mems_manager_dtc_find_identity(uint32_t identity,size_t start,
     size_t* found,mems_dtc_catalogue_row* out);
 enum mems_firmware_evidence { MEMS_FW_EVIDENCE_ARCHIVE=1u,
     MEMS_FW_EVIDENCE_INJECTION_NAME=2u, MEMS_FW_EVIDENCE_DTC_NA_ID=4u,
-    MEMS_FW_EVIDENCE_DTC_NA_NAME=8u, MEMS_FW_EVIDENCE_DTC_ID_MISMATCH=16u };
+    MEMS_FW_EVIDENCE_DTC_NA_NAME=8u, MEMS_FW_EVIDENCE_DTC_ID_MISMATCH=16u,
+    MEMS_FW_EVIDENCE_DTC_ID_CANDIDATE=32u };
 /* Evidence flags, never permission flags. An injection-name match alone
  * does not establish live ECU identity or family. DTC identity match requires
  * explicit NA family and caller-established 24-bit identity. Name matches
  * are independent documentary evidence, even with no archive match or
  * conflicting/absent/unrecognized family or identity. Archive matches
- * still honor the requested family. Zero = no evidence. */
+ * still honor the requested family. DTC_ID_CANDIDATE means at least one
+ * NA catalogue row has the supplied 24-bit identity, independently of
+ * reference validity or family. This is a documentary hit only: it does
+ * not select a profile, establish NA or authorize a command. Enumerate
+ * all candidates using dtc_find_identity. It may coexist with a name
+ * mismatch. DTC_NA_ID retains its stricter name/family/identity contract.
+ * Zero = no evidence. */
 ROSCO_API uint32_t mems_manager_firmware_documented_capabilities(uint32_t family,
     const char* reference,size_t length,bool has_identity,uint32_t identity);
 ROSCO_API size_t mems_manager_firmware_file_count(void);

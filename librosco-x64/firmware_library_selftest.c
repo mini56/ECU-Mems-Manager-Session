@@ -56,6 +56,45 @@ int main(void)
         CHECK(mems_manager_firmware_documented_capabilities(0,p.reference,8,false,0)&MEMS_FW_EVIDENCE_DTC_NA_NAME);
         uint32_t bad=mems_manager_firmware_documented_capabilities(MEMS_FW_16_NA,p.reference,8,true,UINT32_MAX);
         CHECK((bad&MEMS_FW_EVIDENCE_DTC_NA_NAME)&&!(bad&(MEMS_FW_EVIDENCE_DTC_NA_ID|MEMS_FW_EVIDENCE_DTC_ID_MISMATCH)));}
+    /* A missing or malformed name must not hide an independently
+     * supplied identity. 123 rows include shared 24-bit identities. */
+    {
+        static const uint32_t families[]={0,12,13,16,17,19,20,33,34,99};
+        static const struct {const char* name;size_t length;} refs[]={
+            {NULL,0},{NULL,8},{"",0},{"?",1},{"TOOLONG99",9}
+        };
+        bool shared=false;
+        for(size_t i=0;i<mems_manager_dtc_profile_count();++i){
+            mems_dtc_catalogue_row p,q;
+            CHECK(mems_manager_dtc_profile_at(i,&p));
+            size_t start=0,found=0,count=0;
+            while(mems_manager_dtc_find_identity(p.identity,start,&found,&q)){
+                CHECK(q.identity==p.identity&&found>=start);
+                ++count;start=found+1u;
+            }
+            CHECK(count>=1u);if(count>1u)shared=true;
+            for(size_t j=0;j<sizeof(families)/sizeof(families[0]);++j){
+                for(size_t k=0;k<sizeof(refs)/sizeof(refs[0]);++k){
+                    CHECK(mems_manager_firmware_documented_capabilities(families[j],
+                        refs[k].name,refs[k].length,true,p.identity)==MEMS_FW_EVIDENCE_DTC_ID_CANDIDATE);
+                    CHECK(!mems_manager_firmware_documented_capabilities(families[j],
+                        refs[k].name,refs[k].length,false,p.identity));
+                    CHECK(!mems_manager_firmware_documented_capabilities(families[j],
+                        refs[k].name,refs[k].length,true,UINT32_MAX));
+                }
+                CHECK(mems_manager_firmware_documented_capabilities(families[j],
+                    p.reference,8,true,p.identity)&MEMS_FW_EVIDENCE_DTC_ID_CANDIDATE);
+            }
+            const uint32_t both=mems_manager_firmware_documented_capabilities(MEMS_FW_16_NA,
+                p.reference,8,true,p.identity);
+            CHECK((both&(MEMS_FW_EVIDENCE_DTC_NA_ID|MEMS_FW_EVIDENCE_DTC_ID_CANDIDATE))==
+                (MEMS_FW_EVIDENCE_DTC_NA_ID|MEMS_FW_EVIDENCE_DTC_ID_CANDIDATE));
+            uint32_t unknown=0;size_t unused;
+            while(mems_manager_dtc_find_identity(unknown,0,&unused,&q))++unknown;
+            CHECK(!mems_manager_firmware_documented_capabilities(MEMS_FW_16_NA,NULL,0,true,unknown));
+        }
+        CHECK(shared);
+    }
     CHECK(!mems_manager_dtc_profile_at(123u,NULL));
     CHECK(!mems_manager_firmware_documented_capabilities(99,"ABCDEFGH",8,false,0));
     printf("FIRMWARE_LIBRARY %u/%u\n",checks-failures,checks);
