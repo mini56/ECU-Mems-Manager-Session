@@ -26,6 +26,7 @@
 | Cadre d'exception CPU32 | Préfixe de huit octets interprété (SR, PC, format, déplacement vecteur); format 0/2/C documenté; limites BGND et fraîcheur | [75](LOT_75_FORMAT_EXCEPTION_CPU32.md) | Vérifier validité de la copie et exploitation; pas de nouveau balayage des vecteurs |
 | Sondes d'air et secours | 2 indicateurs, 9/9 ROM; sélection de remplacement, aucun export direct 21 | [76](LOT_76_DEFAUTS_SONDES_AIR_SECOURS.md) | Qualifier autres sondes et moteur; ne pas refaire les neuf adresses |
 | MAP : causes et état du secours | 2 causes, 1 état actif, automate 0–3 sur neuf ROM; 36 adresses sans export direct 21 | [77](LOT_77_MAP_CAUSES_MODE_SECOURS.md) | Ne pas refaire lot 55 ni les transitions du lot 77; qualifier compteur/calibration seulement si utile, poursuivre papillon et démarrage |
+| Papillon : état de stratégie | 9/9 ROM, défaut électrique déjà 61/19 offset 13/04; état 3, drapeau et seuil rapide bas non exportés directement | [78](LOT_78_PAPILLON_ETAT_DEFAUT.md) | Ne pas refaire les transitions ou recompter le DTC; poursuivre démarrage et synchronisation non documentée |
 | Traductions, essais compilés, contrôle visuel/matériel | Non validés pour l'ensemble des lots récents | 53–61 | Regrouper et exécuter uniquement après autorisation |
 
 ## Ordre de reprise

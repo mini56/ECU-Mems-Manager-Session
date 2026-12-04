@@ -39,6 +39,8 @@ Objectif : enrichir le logiciel en priorité avec les DTC et toutes les erreurs 
 
 - [Lot 77 : MAP, causes et état du mode secours](LOT_77_MAP_CAUSES_MODE_SECOURS.md) : distinction des deux causes, état actif, automate et contrôle d'export.
 
+- [Lot 78 : état de défaut papillon](LOT_78_PAPILLON_ETAT_DEFAUT.md) : distinction défaut électrique, état interne et seuils relatifs sur neuf ROM.
+
 À chaque lot suivant : lire ce dossier et AGENTS.md avant de rechercher; inscrire la question nouvelle, la preuve (firmware, adresse, fichier, ligne), le résultat négatif éventuel, la décision d'intégration, les tests réellement exécutés et les limites. Mettre à jour le registre et l'index. Ne pas traiter une preuve statique comme une validation sur ECU. Ne jamais utiliser les neuf firmwares comme liste d'autorisation. Pas de modification de DLL, anciens libellés, disposition, workflows ni lancement de run sans autorisation. Ne pas déclarer la recherche exhaustive avant preuve.
 
 Périmètre du dossier : recherches MEMS 2J récentes, pas l'intégralité historique des cinq générations. Les anciens dossiers et rapports demeurent inchangés. Les modifications d'application déjà enregistrées ne sont pas revalidées par cet index.
