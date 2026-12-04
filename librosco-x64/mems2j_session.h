@@ -217,7 +217,10 @@ ROSCO_API bool mems_manager_mems2j_read_rom_range(mems_manager_mems2j_session* s
  * Leave remaining output untouched. False still denotes failure; the
  * report retains the actual error and failed_address identifies the stopped
  * transaction, even if its data was received. An uncertain reply never
- * becomes valid evidence. The atomic range API still discards all output. */
+ * becomes valid evidence. The partial API stores validated blocks in the
+ * caller's destination without a second full-size allocation. Inspect the
+ * outputs only after return, not from a callback or another thread.
+ * The atomic range API still discards all output on failure. */
 ROSCO_API bool mems_manager_mems2j_read_rom_partial(mems_manager_mems2j_session* s,
     uint32_t qualified_start,uint32_t qualified_end,uint32_t address,size_t length,
     uint32_t timeout_ms,uint8_t* output,size_t capacity,mems_2j_rom_read_report* report);

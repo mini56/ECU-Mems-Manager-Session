@@ -69,7 +69,15 @@ static bool exchange(mems_manager_mems2j_session* s,const uint8_t* cmd,size_t n,
     if(injected!=MEMS_MANAGER_2J_OK)return false;
     CHECK(reply_size>=pn&&reply_size<=cap);memset(out,0xA5,reply_size);memcpy(out,p,pn);if(corrupt_prefix)out[0]^=1u;*written=reply_size;return true;
 }
+static bool fail_allocation;
+static unsigned allocations,frees;
+static void* fake_malloc(size_t size){++allocations;return fail_allocation?NULL:malloc(size);}
+static void fake_free(void* p){if(p)++frees;free(p);}
+#define malloc fake_malloc
+#define free fake_free
 #include "mems2j_transaction.inc"
+#undef malloc
+#undef free
 static void prepare(const uint8_t* req,size_t n,const uint8_t* p,size_t pn){calls=0;corrupt_prefix=false;injected=MEMS_MANAGER_2J_OK;want_n=n;want_p=pn;memcpy(want,req,n);memcpy(want_prefix,p,pn);reply_size=pn+1;}
 int main(void){
     mems_manager_mems2j_session s={true,false,MEMS_MANAGER_2J_OK,0,0,false};
@@ -236,6 +244,43 @@ int main(void){
             for(unsigned k=0;k<65u;++k){const uint32_t addr=MEMS_2J_ROM_FIRST+k;
                 CHECK(image[k]==(partial&&k<completed?(uint8_t)(addr^(addr>>8)^(addr>>16)):0xCD));}
         }
+        /* The caller buffer is sufficient for partial reads even when
+         * full-image staging cannot be allocated. Preserve the existing
+         * exact-block, cancellation, checksum-qualified evidence rules. */
+        for(unsigned mode=0;mode<=12u;++mode){
+            s.rom_reply_uncertain=false;calls=allocations=frees=0;
+            rom_next=MEMS_2J_ROM_FIRST;rom_end=rom_next+65;
+            rom_fail_at=mode?2u:0u;rom_fault_mode=mode;rom_cancel_at=0;
+            fail_allocation=true;memset(image,0xCD,66);
+            const bool ok=mems_manager_mems2j_read_rom_partial(&s,MEMS_2J_ROM_FIRST,MEMS_2J_ROM_END,
+                MEMS_2J_ROM_FIRST,65,500,image,65,&rr);
+            const unsigned completed=mode==0u?65u:mode==6u||mode==7u?64u:32u;
+            const uint32_t expected=mode==0u?MEMS_MANAGER_2J_OK:
+                mode==2u?MEMS_MANAGER_2J_NEGATIVE_RESPONSE:
+                mode==3u||mode==4u?MEMS_MANAGER_2J_PROTOCOL_FAILURE:
+                mode==5u||mode==7u?MEMS_MANAGER_2J_CANCELLED:MEMS_MANAGER_2J_TIMEOUT;
+            CHECK(ok==(mode==0u)&&rr.completed==completed&&rr.result==expected);
+            CHECK(calls==(mode?2u:3u)&&rr.transactions==calls&&!allocations&&!frees);
+            CHECK(rr.failed_address==(mode?MEMS_2J_ROM_FIRST+32u:UINT32_MAX));
+            CHECK(s.rom_reply_uncertain==(mode==1u||mode==3u||mode==4u||mode==5u||mode>=9u));
+            for(unsigned k=0;k<66u;++k){const uint32_t addr=MEMS_2J_ROM_FIRST+k;
+                CHECK(image[k]==(k<completed?(uint8_t)(addr^(addr>>8)^(addr>>16)):0xCD));}
+        }
+        s.rom_reply_uncertain=false;calls=allocations=frees=0;
+        rom_next=MEMS_2J_ROM_FIRST;rom_end=rom_next+65;
+        rom_fail_at=rom_fault_mode=rom_cancel_at=0;memset(image,0xCD,66);
+        CHECK(!mems_manager_mems2j_read_rom_range(&s,MEMS_2J_ROM_FIRST,MEMS_2J_ROM_END,
+            MEMS_2J_ROM_FIRST,65,500,image,65,&rr));
+        CHECK(rr.result==MEMS_2J_ROM_RESOURCE_FAILURE&&!rr.completed&&!rr.transactions&&!calls&&allocations==1u&&!frees);
+        for(unsigned k=0;k<66u;++k)CHECK(image[k]==0xCD);
+        /* Also exercise a complete common ROM-sized destination. */
+        calls=allocations=frees=0;rom_next=MEMS_2J_ROM_FIRST;rom_end=MEMS_2J_ROM_END;
+        CHECK(mems_manager_mems2j_read_rom_partial(&s,MEMS_2J_ROM_FIRST,MEMS_2J_ROM_END,
+            MEMS_2J_ROM_FIRST,sizeof(image),500,image,sizeof(image),&rr));
+        CHECK(rr.completed==sizeof(image)&&calls==sizeof(image)/32u&&!allocations&&!frees);
+        for(size_t k=0;k<sizeof(image);++k){const uint32_t addr=MEMS_2J_ROM_FIRST+(uint32_t)k;
+            CHECK(image[k]==(uint8_t)(addr^(addr>>8)^(addr>>16)));}
+        fail_allocation=false;
         calls=0;s.ready=false;
         CHECK(!mems_manager_mems2j_read_rom_range(&s,MEMS_2J_ROM_FIRST,MEMS_2J_ROM_END,MEMS_2J_ROM_FIRST,1,500,image,1,&rr)&&!calls&&rr.result==MEMS_MANAGER_2J_NOT_CONNECTED);
         rom_mode=false;

@@ -121,7 +121,10 @@ static bool read_rom_range_impl(mems_manager_mems2j_session* s,
        qualified_start>=qualified_end||address<qualified_start||address>=qualified_end||
        length>(size_t)(qualified_end-address))goto done;
     if(is_cancelled(s)){r.result=MEMS_MANAGER_2J_CANCELLED;goto done;}
-    staged=(uint8_t*)malloc(length);
+    /* Partial evidence already has a caller-owned nonoverlapping buffer.
+     * Store only individually validated blocks directly. The atomic API
+     * still needs staging to leave the entire destination unchanged. */
+    staged=publish_partial?output:(uint8_t*)malloc(length);
     if(!staged){r.result=MEMS_2J_ROM_RESOURCE_FAILURE;goto done;}
     while((size_t)r.completed<length){
         uint32_t current=address+r.completed;
@@ -154,10 +157,11 @@ static bool read_rom_range_impl(mems_manager_mems2j_session* s,
         memcpy(staged+r.completed,reply+1,count);r.completed+=count;
     }
     if(is_cancelled(s)){r.result=MEMS_MANAGER_2J_CANCELLED;goto done;}
-    memcpy(output,staged,length);r.result=MEMS_MANAGER_2J_OK;ok=true;
+    if(!publish_partial)memcpy(output,staged,length);
+    r.result=MEMS_MANAGER_2J_OK;ok=true;
 done:
-    if(!ok&&publish_partial&&r.completed)memcpy(output,staged,r.completed);
-    free(staged);*report=r;return ok;
+    if(!publish_partial)free(staged);
+    *report=r;return ok;
 }
 
 bool mems_manager_mems2j_read_rom_range(mems_manager_mems2j_session* s,
