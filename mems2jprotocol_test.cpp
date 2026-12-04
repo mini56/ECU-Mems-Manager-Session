@@ -1041,6 +1041,13 @@ int main(int argc, char **argv)
         Ram2JTracker tracker;
         for(int j=0;j<10;++j){tracker.begin(rom,&v);tracker.accept(QByteArray::fromHex("7f2331"),rom,&v);}
         ok&=require(tracker.begin(rom,&v)==QByteArray::fromHex("2300004008"),"exact stack read");
+        // Earlier refused reads deliberately leave unavailable diagnostic rows.
+        // Compare those rows across the stack receipt, rather than expecting
+        // that attempted (but refused) engine reads disappear from the report.
+        const auto beforeStack=MemsStructuredSample::complementaryEngine2JStates(v,QDateTime::currentMSecsSinceEpoch());
+        ok&=require(!beforeStack.isEmpty(),"prior refused engine reads are represented as unavailable");
+        for(const auto &state:beforeStack)
+            ok&=require(!state.current&&!state.asserted,"refused engine read does not invent a fault or healthy value");
         ok&=require(tracker.accept(QByteArray::fromHex("63ffffffff80000000"),rom,&v),"stack response retained");
         const auto now=QDateTime::currentMSecsSinceEpoch();
         const auto replay=MemsStructuredSample::readReceivedEvidenceJson(MemsStructuredSample::receivedEvidenceJson(v));
@@ -1048,8 +1055,17 @@ int main(int argc, char **argv)
             replay.value("_received").toMap().value("cpu32_stack_word1_raw").toUInt()==0x80000000u&&
             replay.value("_ram_packets").toMap().value("2300004008").toString()==QStringLiteral("63FFFFFFFF80000000"),
             "complete unsigned bytes survive journal roundtrip");
+        const auto afterStack=MemsStructuredSample::complementaryEngine2JStates(v,now);
+        ok&=require(afterStack.size()==beforeStack.size(),"stack receipt does not add engine fault rows");
+        for(int i=0;i<qMin(beforeStack.size(),afterStack.size());++i){
+            const auto &before=beforeStack.at(i),&after=afterStack.at(i);
+            ok&=require(after.key==before.key&&after.label==before.label&&
+                after.current==before.current&&after.asserted==before.asserted,
+                "stack receipt does not change refused engine state");
+        }
         ok&=require(!MemsStructuredSample::currentFaultRead(v,now)&&
-            MemsStructuredSample::complementaryEngine2JStates(v,now).isEmpty()&&
+            !MemsStructuredSample::complementaryEngine2JField(QStringLiteral("cpu32_stack_word0_raw"))&&
+            !MemsStructuredSample::complementaryEngine2JField(QStringLiteral("cpu32_stack_word1_raw"))&&
             !MemsStructuredSample::plotColumn("cpu32_stack_word0_raw")&&
             !MemsStructuredSample::plotColumn("cpu32_stack_word1_raw"),"raw stack is not a DTC or physical graph");
         tracker.faultClearAcknowledged(&v);

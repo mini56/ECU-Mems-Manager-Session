@@ -9,6 +9,7 @@ int main(){
         !replayTimeDiscontinuity(1,1)&&fresh(7000,10000)&&!fresh(6999,10000)&&
         !plotColumn("frame80_raw")&&!plotColumn("frame7d_raw")&&
         !plotColumn("rpm_received_at")&&plotColumn("rpm")&&
+        !plotColumn("cpu32_stack_word0_raw")&&!plotColumn("cpu32_stack_word1_raw")&&
         newReceipt(1000,0)&&newReceipt(1001,1000)&&
         !newReceipt(1000,1000)&&!newReceipt(999,1000)&&!newReceipt(0,0)&&
         !plotColumn("faults_raw")&&!plotColumn("DATA_00_RAW")&&!plotColumn("_faults_current")&&
