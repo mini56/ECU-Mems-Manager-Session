@@ -85,12 +85,16 @@ int main(void)
          CHECK(mems2j_decode_measurement(0x21,min,sizeof(min),&values)&&values.metrics[0].value==-32768);
          CHECK(mems2j_decode_measurement(0x21,max,sizeof(max),&values)&&values.metrics[0].value==32767);}
         CHECK(mems2j_decode_measurement(0x0C,injector,sizeof(injector),&values));
-        CHECK(values.count==4 && values.metrics[3].value==5);
-        CHECK(!mems2j_decode_measurement(0x0C,injector,7,&values));
-        CHECK(mems2j_decode_measurement(0x0C,injector,8,&values)&&values.count==1&&values.metrics[0].value==2);
+        CHECK(values.count==6 && values.metrics[3].value==5);
+        CHECK(values.metrics[4].field==MEMS_FIELD_INJECTION_INTERVAL_DEG&&values.metrics[4].value==0.1);
+        CHECK(values.metrics[5].field==MEMS_FIELD_INJECTION_DEADTIME_MS&&values.metrics[5].value==0.0);
+        CHECK(!mems2j_decode_measurement(0x0C,injector,3,&values));
+        CHECK(mems2j_decode_measurement(0x0C,injector,7,&values)&&values.count==1&&values.metrics[0].field==MEMS_FIELD_INJECTION_INTERVAL_DEG);
+        CHECK(mems2j_decode_measurement(0x0C,injector,8,&values)&&values.count==2&&values.metrics[0].value==2);
         {const uint8_t charge[]={0x61,0x0B,0x12,0x34,0xAB,0xCD};
-         CHECK(mems2j_decode_measurement(0x0B,charge,6,&values)&&values.count==2&&
-             values.metrics[0].value==0x1234&&values.metrics[1].value==0xABCD);}
+         CHECK(mems2j_decode_measurement(0x0B,charge,6,&values)&&values.count==3&&
+             values.metrics[0].value==0x1234&&values.metrics[1].value==0xABCD&&
+             values.metrics[2].field==MEMS_FIELD_COIL_1_US&&values.metrics[2].value==0x1234*2.0);}
         {const uint8_t battery[]={0x61,0x10,0x2E,0xE0,0x32,0xC8};
          CHECK(mems2j_decode_measurement(0x10,battery,4,&values)&&values.count==1&&values.metrics[0].value==12.0);
          CHECK(mems2j_decode_measurement(0x10,battery,6,&values)&&values.count==2&&values.metrics[0].value==12.0&&
@@ -208,9 +212,11 @@ int main(void)
                 for(unsigned j=0;j<rules[i].count;++j)if(len>=rules[i].ends[j])++expected;
                 mems_codec_measurements old;
                 memset(&values,0xA5,sizeof(values));memcpy(&old,&values,sizeof(old));
-                if(rules[i].protocol==2&&
-                   ((rules[i].id==0x0B&&len==21u)||(rules[i].id==0x0C&&len==30u)||(rules[i].id==0x3A&&len==10u)))
-                    expected+=rules[i].id==0x0C?2u:1u;
+                if(rules[i].protocol==2){
+                    if(rules[i].id==0x0B)expected=2u*(expected+(len==21u?1u:0u));
+                    if(rules[i].id==0x0C)expected+=len==30u?2u:(len>=4u?1u:0u)+(len==22u?1u:0u);
+                    if(rules[i].id==0x3A&&len==10u)++expected;
+                }
                 bool ok=rules[i].protocol==2?mems2j_decode_measurement(raw[1],raw,len,&values):
                     mems3_decode_measurement(raw[1],raw,len,&values);
                 CHECK(ok==(expected!=0));
@@ -219,11 +225,18 @@ int main(void)
                     unsigned k=0;
                     for(unsigned j=0;j<rules[i].count;++j)
                         if(len>=rules[i].ends[j])CHECK(values.metrics[k++].field==rules[i].fields[j]);
-                    if(rules[i].protocol==2&&rules[i].id==0x0B&&len==21u)
-                        CHECK(values.metrics[k++].field==MEMS_FIELD_COIL_3_RAW);
+                    if(rules[i].protocol==2&&rules[i].id==0x0B){
+                        if(len==21u)CHECK(values.metrics[k++].field==MEMS_FIELD_COIL_3_RAW);
+                        if(len>=4u)CHECK(values.metrics[k++].field==MEMS_FIELD_COIL_1_US);
+                        if(len>=6u)CHECK(values.metrics[k++].field==MEMS_FIELD_COIL_2_US);
+                        if(len==21u)CHECK(values.metrics[k++].field==MEMS_FIELD_COIL_3_US);
+                    }
                     if(rules[i].protocol==2&&rules[i].id==0x0C&&len==30u){
                         CHECK(values.metrics[k++].field==MEMS_FIELD_INJECTOR_5_RAW);
                         CHECK(values.metrics[k++].field==MEMS_FIELD_INJECTOR_6_RAW);
+                    }else if(rules[i].protocol==2&&rules[i].id==0x0C){
+                        if(len>=4u)CHECK(values.metrics[k++].field==MEMS_FIELD_INJECTION_INTERVAL_DEG);
+                        if(len==22u)CHECK(values.metrics[k++].field==MEMS_FIELD_INJECTION_DEADTIME_MS);
                     }
                     if(rules[i].protocol==2&&rules[i].id==0x3A&&len==10u)
                         CHECK(values.metrics[k++].field==MEMS_FIELD_INJECTION_ADAPTATION2_US);
@@ -259,6 +272,20 @@ int main(void)
             CHECK(values.metrics[0].value==(v*256u+0xA5u));
             for(unsigned k=0;k<3u;++k)CHECK(values.metrics[k+1].value==((v>>k)&1u));
         }
+    }
+    {
+        uint8_t charge[21]={0x61,0x0B,0xFF,0xFF,0,250,0x7F,0xFF};
+        CHECK(mems2j_decode_measurement(0x0B,charge,21,&values)&&values.count==5);
+        CHECK(values.metrics[0].value==65535.0&&values.metrics[1].value==250.0&&values.metrics[2].value==32767.0);
+        CHECK(values.metrics[3].field==MEMS_FIELD_COIL_2_US&&values.metrics[3].value==500.0);
+        CHECK(values.metrics[4].field==MEMS_FIELD_COIL_3_US&&values.metrics[4].value==65534.0);
+        CHECK(mems2j_decode_measurement(0x0B,charge,4,&values)&&values.count==1);
+        uint8_t inj[30]={0x61,0x0C,0xFF,0xF6};
+        inj[20]=0x03;inj[21]=0xE8;
+        CHECK(mems2j_decode_measurement(0x0C,inj,4,&values)&&values.count==1&&values.metrics[0].value==-1.0);
+        CHECK(mems2j_decode_measurement(0x0C,inj,22,&values)&&values.count==6&&values.metrics[5].value==1.0);
+        CHECK(mems2j_decode_measurement(0x0C,inj,23,&values)&&values.count==5);
+        CHECK(mems2j_decode_measurement(0x0C,inj,30,&values)&&values.count==6&&values.metrics[4].field==MEMS_FIELD_INJECTOR_5_RAW);
     }
     if (failures)
     {

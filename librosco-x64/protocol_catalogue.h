@@ -58,7 +58,9 @@ typedef enum mems_codec_field {
     MEMS_FIELD_INJECTION_ADAPTATION2_US=53, MEMS_FIELD_OUTPUT_STATUS_RAW=54,
     MEMS_FIELD_LAMBDA_ACQUIRED_V=55, MEMS_FIELD_LAMBDA_OTHER_CORRECTION_PERCENT=56,
     MEMS_FIELD_LAMBDA2_ACQUIRED_V=57, MEMS_FIELD_OUTPUT_REQUEST_VIS2=58,
-    MEMS_FIELD_OUTPUT_REQUEST_ENGINE_BAY_FAN=59, MEMS_FIELD_OUTPUT_REQUEST_CRUISE_DISABLE=60
+    MEMS_FIELD_OUTPUT_REQUEST_ENGINE_BAY_FAN=59, MEMS_FIELD_OUTPUT_REQUEST_CRUISE_DISABLE=60,
+    MEMS_FIELD_COIL_3_US=61, MEMS_FIELD_INJECTION_INTERVAL_DEG=62,
+    MEMS_FIELD_INJECTION_DEADTIME_MS=63
 } mems_codec_field;
 typedef struct mems_codec_metric {
     uint16_t field;
@@ -97,6 +99,11 @@ MEMS_CODEC_API mems_codec_response mems2j_response_status(
  * 15 projects the complete request word when present and the three
  * high-byte request flags even when only that byte has been received.
  * All eleven individual flags are available in the full decoder.
+ * 0B keeps raw charge words first, followed by physical durations only
+ * for nonnegative words (2 us per count). 0C keeps raw slots first, then
+ * the firing interval and, on the 22-byte layout, deadtime. Six raw
+ * slots fill the compact ABI on the 30-byte layout; the full decoder
+ * exposes both additional physical fields and all six signed durations.
  * No metric is fabricated from absent bytes. False leaves output unchanged. */
 MEMS_CODEC_API bool mems2j_decode_measurement(uint8_t id,const uint8_t* payload,
                                              size_t length,mems_codec_measurements* output);

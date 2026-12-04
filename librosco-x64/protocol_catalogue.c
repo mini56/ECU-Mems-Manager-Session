@@ -173,21 +173,30 @@ static bool mems2j_decode_measurement_impl(uint8_t id, const uint8_t* p, size_t 
             (n < 10 || add_metric(output, MEMS_FIELD_LAMBDA_OTHER_CORRECTION_PERCENT,read_signed_be16(p+8)/100.0)) &&
             (n < 14 || add_metric(output, MEMS_FIELD_LAMBDA2_ACQUIRED_V,read_signed_be16(p+12)/1000.0)) &&
             (n < 16 || add_metric(output, MEMS_FIELD_RPM,read_signed_be16(p+14)));
-    case 0x0B:
-        /* Charge words, not the two bytes of a single charge value. */
-        return n >= 4u &&
-            add_metric(output, MEMS_FIELD_COIL_1_RAW, read_be16(p+2)) &&
-            (n < 6u || add_metric(output, MEMS_FIELD_COIL_2_RAW, read_be16(p+4))) &&
-            (n!=21u||add_metric(output,MEMS_FIELD_COIL_3_RAW,read_be16(p+6)));
+    case 0x0B: {
+        static const uint16_t raw_fields[]={MEMS_FIELD_COIL_1_RAW,MEMS_FIELD_COIL_2_RAW,MEMS_FIELD_COIL_3_RAW};
+        static const uint16_t us_fields[]={MEMS_FIELD_COIL_1_US,MEMS_FIELD_COIL_2_US,MEMS_FIELD_COIL_3_US};
+        const size_t coils=n==21u?3u:2u;
+        if(n<4u)return false;
+        for(size_t i=0;i<coils&&n>=4u+2u*i;++i)
+            if(!add_metric(output,raw_fields[i],read_be16(p+2u+2u*i)))return false;
+        for(size_t i=0;i<coils&&n>=4u+2u*i;++i){
+            const int32_t raw=read_signed_be16(p+2u+2u*i);
+            if(raw>=0&&!add_metric(output,us_fields[i],raw*2.0))return false;
+        }
+        return true;
+    }
     case 0x0C:
         /* The first two data bytes are the firing interval. Calculated
          * duration slots start at payload offset 4 and occupy four bytes. */
-        if(n<8u)return false;
+        if(n<4u)return false;
         for(size_t i=0;i<(n==30u?6u:4u)&&n>=8u+4u*i;++i){
             static const uint16_t fields[]={MEMS_FIELD_INJECTOR_1_RAW,MEMS_FIELD_INJECTOR_2_RAW,
                 MEMS_FIELD_INJECTOR_3_RAW,MEMS_FIELD_INJECTOR_4_RAW,MEMS_FIELD_INJECTOR_5_RAW,MEMS_FIELD_INJECTOR_6_RAW};
             if(!add_metric(output,fields[i],read_be32(p+4u+4u*i)))return false;
         }
+        if(n!=30u&&!add_metric(output,MEMS_FIELD_INJECTION_INTERVAL_DEG,read_signed_be16(p+2)*0.1))return false;
+        if(n==22u&&!add_metric(output,MEMS_FIELD_INJECTION_DEADTIME_MS,read_signed_be16(p+20)*0.001))return false;
         return true;
     case 0x0D:
         return n >= 3 && add_metric(output, MEMS_FIELD_SPEED_RAW, p[2]);
