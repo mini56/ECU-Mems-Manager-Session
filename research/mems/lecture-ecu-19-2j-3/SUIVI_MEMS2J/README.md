@@ -100,3 +100,5 @@ Périmètre du dossier : recherches MEMS 2J récentes, pas l'intégralité histo
 - [Lot 103 : comparaison PSCAN et immobilisation](LOT_103_COMPARAISON_PSCAN_IMMOBILISATION.md) : comparaison ciblée et un champ passif sans requête supplémentaire.
 
 - [Lot 104 : contrôle des raccordements et continuité RAM](LOT_104_AUDIT_RACCORDEMENTS_CONTINUITE_RAM.md) : audit et correctif de projection, sans validation matérielle.
+
+- [Lot 105 : reprise partielle RAM et preuves transport](LOT_105_REPRISE_RAM_PREUVES_TRANSPORT.md) : distinction absence d'envoi et absence de réponse.

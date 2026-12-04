@@ -123,3 +123,7 @@ Comparaison ciblée des fonctions de lecture; une lacune corrigée : état ECU d
 ## Lot 104 — audit des raccordements et continuité RAM
 
 16 rapports 88–103 relus, 68 clés RAM potentielles présentes au catalogue, chemins génériques contrôlés. Correction de la projection d'une réponse RAM en attente à travers une discontinuité d'identité; conservation brute et lectures ordinaires préservées. Test source non exécuté. Blocage RAM après absence définitive de réponse, fraîcheur rapport, vitesse mesurée et traductions restent à traiter. Voir [lot 104](LOT_104_AUDIT_RACCORDEMENTS_CONTINUITE_RAM.md).
+
+## Lot 105 — reprise RAM après absence prouvée de soumission
+
+Distinction requête non soumise / émission possible; libération du premier cas seulement. Conservation des réponses RAM orphelines et non terminales dans le JSON sans projection. Blocage après émission sans réponse toujours ouvert, cadence non modifiée. Tests sources non exécutés. Voir [lot 105](LOT_105_REPRISE_RAM_PREUVES_TRANSPORT.md).

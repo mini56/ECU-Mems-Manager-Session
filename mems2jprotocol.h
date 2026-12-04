@@ -755,13 +755,37 @@ public:
         values->insert(QStringLiteral("_measurement_available"),available);
         return request;
     }
+    // Call only if the transport confirms that no bytes were submitted.
+    // A write error or an incomplete write is not that confirmation.
+    void releaseUnsent(){m_waiting=false;m_projectionInvalidated=false;}
     // Returns true only for the terminal reply to the outstanding request.
     bool accept(const QByteArray &reply,const QString &identity,QVariantMap *values){
-        if(!m_waiting||!values||reply.isEmpty())return false;
+        if(!values||reply.isEmpty())return false;
+        const bool negative=reply.size()>=3&&byte(reply,0)==0x7f&&byte(reply,1)==0x23;
+        const bool pending=negative&&byte(reply,2)==0x78;
+        if(!m_waiting||pending){
+            // Preserve checksum-validated but nonterminal/unattributable
+            // packets in the existing JSON evidence. No address or reading
+            // is invented; keep the latest packet of each kind per session.
+            if(byte(reply,0)==0x63||negative){
+                const auto kind=pending?QStringLiteral("pending"):
+                    negative?QStringLiteral("negative"):QStringLiteral("positive");
+                const auto evidenceKey=QStringLiteral("_ram_unattributed");
+                auto evidence=values->value(evidenceKey).toMap();
+                QVariantMap record{{QStringLiteral("payload"),QString::fromLatin1(reply.toHex().toUpper())},
+                    {QStringLiteral("at"),QDateTime::currentMSecsSinceEpoch()}};
+                if(m_waiting)record.insert(QStringLiteral("request_context"),
+                    QString::fromLatin1(ram2JReadPayload(m_read).toHex().toUpper()));
+                notePacketReceipt(values);
+                record.insert(QStringLiteral("sequence"),values->value(QStringLiteral("_receipt_sequence")));
+                evidence.insert(kind,record);
+                values->insert(evidenceKey,evidence);
+                noteReceivedAt(values,evidenceKey);
+            }
+            return false;
+        }
         const auto request=ram2JReadPayload(m_read);
         const auto key=QString::fromLatin1(request.toHex().toUpper());
-        const bool negative=reply.size()>=3&&byte(reply,0)==0x7f&&byte(reply,1)==0x23;
-        if(negative&&byte(reply,2)==0x78)return false;
         QVariantMap decoded;
         if(!negative&&!decodeRam2JRead(m_read,reply,&decoded)){
             if(byte(reply,0)==0x63){
@@ -1274,11 +1298,19 @@ public:
             const auto request=m_ram.begin(identity,&m_values);
             if(!request.isEmpty()){
                 QByteArray reply;
-                const auto status=exchange(request,QByteArray::fromHex("63"),400,cancelled,&reply);
+                bool mayHaveSent=false;
+                const auto status=exchange(request,QByteArray::fromHex("63"),400,cancelled,&reply,&mayHaveSent);
                 if(status==Status::Timeout){
-                    // An unanswered address-free request cannot safely be
-                    // replaced by another; continue 21 and resolve a late 63.
-                    invalidateRam2JFields(&m_values);
+                    if(!mayHaveSent){
+                        // No command was submitted: no response can belong
+                        // to it. Do not deadlock the remaining RAM rotation.
+                        m_ram.releaseUnsent();
+                    }else{
+                        // A command may have reached the ECU. Keep the sole
+                        // outstanding context until a terminal reply or a
+                        // new session, never guess its response address.
+                        invalidateRam2JFields(&m_values);
+                    }
                 }
             }
         }
@@ -1345,13 +1377,17 @@ private:
     }
     Status exchange(const QByteArray &command, const QByteArray &positive,
                     int timeout, const std::function<bool()> &cancelled,
-                    QByteArray *reply)
+                    QByteArray *reply,bool *mayHaveSent=nullptr)
     {
+        if(mayHaveSent)*mayHaveSent=false;
         if(cancelled()||!transportUsable())return Status::Timeout;
         m_lastSent=frame(command);
-        if (m_lastSent.isEmpty() ||
-            traceWrite(m_lastSent)!=m_lastSent.size() ||
-            !m_serial.waitForBytesWritten(400))
+        if(m_lastSent.isEmpty())return Status::Timeout;
+        const auto written=traceWrite(m_lastSent);
+        // Negative/partial writes are conservatively ambiguous. Only an
+        // explicit zero or an early return before write proves no submission.
+        if(mayHaveSent)*mayHaveSent=written!=0;
+        if(written!=m_lastSent.size()||!m_serial.waitForBytesWritten(400))
             return Status::Timeout;
         return receive(positive,byte(command,0),timeout,cancelled,reply);
     }

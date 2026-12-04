@@ -885,6 +885,36 @@ int main(int argc, char **argv)
             qAbs(v.value("injection_base1_ms").toDouble()-3.0)<1e-9,
             "new read after terminal response restores documented RAM projection");
     }
+    // Lot 105: unsent requests never lock the rotation. Unattributable
+    // validated packets are evidence, not measurements or terminal replies.
+    {
+        QVariantMap v;
+        Ram2JTracker local;
+        decodeMeasurement(0x0e,QByteArray::fromHex("610e616164646a6a6d6d7070303030303232"),&v);
+        const auto rom=MemsStructuredSample::ramIdentity2J(v);
+        const auto first=local.begin(rom,&v);
+        const auto before=v.value("_receipt_sequence").toULongLong();
+        local.releaseUnsent();
+        ok&=require(!local.waiting()&&v.value("_receipt_sequence").toULongLong()==before&&
+            !v.contains("injection_base1_ms"),"no submission creates no receipt and releases request");
+        ok&=require(!local.accept(ramReply,rom,&v)&&!local.waiting()&&!v.contains("injection_base1_ms"),
+            "orphan positive has no inferred address or reading");
+        ok&=require(!local.accept(QByteArray::fromHex("7f2310"),rom,&v)&&!v.contains("_read_refusals"),
+            "orphan negative not attributed to a request");
+        const auto next=local.begin(rom,&v);
+        ok&=require(!next.isEmpty()&&next!=first&&local.waiting(),"next RAM window after proven unsent request");
+        ok&=require(!local.accept(QByteArray::fromHex("7f2378"),rom,&v)&&local.waiting()&&
+            local.begin(rom,&v).isEmpty(),"pending reply cannot release outstanding sent request");
+        const auto replay=MemsStructuredSample::readReceivedEvidenceJson(MemsStructuredSample::receivedEvidenceJson(v));
+        const auto packets=replay.value("_ram_unattributed").toMap();
+        ok&=require(packets.value("positive").toMap().value("payload").toString()==QString::fromLatin1(ramReply.toHex().toUpper())&&
+            packets.value("negative").toMap().value("payload").toString()==QStringLiteral("7F2310")&&
+            packets.value("pending").toMap().value("request_context").toString()==QString::fromLatin1(next.toHex().toUpper())&&
+            MemsStructuredSample::receivedAt(replay,QStringLiteral("_ram_unattributed"))>0,
+            "nonterminal and orphan evidence survives JSON without inventing fields");
+        ok&=require(local.accept(QByteArray::fromHex("7f2310"),rom,&v)&&!local.waiting(),
+            "attributed terminal refusal still releases request");
+    }
     ok&=require(wakeHighMs(0)==25&&wakeHighMs(1)==75,"documented and archived fast wake timings");
     ok&=require(wakeDurationNs(25)==25000000&&wakeDurationNs(75)==75000000,"nanosecond wake conversion");
     // Deterministic clock: exact target, nonzero origin, already expired
