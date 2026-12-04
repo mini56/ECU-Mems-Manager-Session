@@ -29,6 +29,8 @@ Objectif : enrichir le logiciel en priorité avec les DTC et toutes les erreurs 
 
 - [Lot 72 : déclenchement et validation des banques](LOT_72_DECLENCHEMENT_SAUVEGARDE_DTC.md) : conditions de stockage, sélection et somme de vérification.
 
+- [Lot 73 : réactivation des historiques](LOT_73_REACTIVATION_HISTORIQUES_DTC.md) : réinscription par contrôle ou signal, état 3 lambda sans réinscription.
+
 À chaque lot suivant : lire ce dossier et AGENTS.md avant de rechercher; inscrire la question nouvelle, la preuve (firmware, adresse, fichier, ligne), le résultat négatif éventuel, la décision d'intégration, les tests réellement exécutés et les limites. Mettre à jour le registre et l'index. Ne pas traiter une preuve statique comme une validation sur ECU. Ne jamais utiliser les neuf firmwares comme liste d'autorisation. Pas de modification de DLL, anciens libellés, disposition, workflows ni lancement de run sans autorisation. Ne pas déclarer la recherche exhaustive avant preuve.
 
 Périmètre du dossier : recherches MEMS 2J récentes, pas l'intégralité historique des cinq générations. Les anciens dossiers et rapports demeurent inchangés. Les modifications d'application déjà enregistrées ne sont pas revalidées par cet index.
