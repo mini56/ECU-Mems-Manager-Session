@@ -94,3 +94,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - [Lot 87](LOT_87_PANNES_CAPTEURS_CALIBRATIONS_MM2.md) — seuils réels de panne analogique et paramètres de diagnostic, deux calibrations Mini MPI distinctes, preuves de correspondance BIN.
 
 - [Lot 88](LOT_88_INTEGRATION_LAMBDA_ETATS.md) — reprise intégration : fenêtre lambda et deux états communs, tests sources non exécutés.
+
+- [Lot 89](LOT_89_EXPLOITATION_DEFAUTS_LAMBDA.md) — raccordement page Erreurs et garde de fraîcheur Analyse, tests sources non exécutés.

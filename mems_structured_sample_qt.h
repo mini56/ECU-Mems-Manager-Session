@@ -203,6 +203,41 @@ inline QString ramIdentity2J(const QVariantMap &values){
     for(const auto &candidate:candidates)if(candidate!=candidates.first())return {};
     return candidates.first();
 }
+// Complementary lambda fault flags are independent of 61/19. A missing,
+// rejected or pre-clear receipt never supplies a negative fault result.
+inline bool complementaryLambda2JField(const QString &key){
+    return key==QStringLiteral("lambda_fault1_present")||key==QStringLiteral("lambda_fault1_logged")||
+           key==QStringLiteral("lambda_fault2_present")||key==QStringLiteral("lambda_fault2_logged")||
+           key==QStringLiteral("lambda_fitted1")||key==QStringLiteral("lambda_fitted2");
+}
+inline bool currentComplementaryLambda2J(const QVariantMap &values,const QString &key,qint64 now){
+    return complementaryLambda2JField(key)&&
+        !values.value(QStringLiteral("_terminal_receipt")).toBool()&&
+        !values.value(QStringLiteral("_clear_acknowledged")).toBool()&&
+        fieldAvailableForDisplay(values,key,now)&&
+        values.value(QStringLiteral("_ram_field_addresses")).toMap().contains(key)&&
+        values.value(QStringLiteral("_received")).toMap().contains(key)&&
+        !ramIdentity2J(values).isEmpty();
+}
+struct ComplementaryLambda2JFault {
+    QString key,label;
+    bool current,asserted;
+};
+inline QList<ComplementaryLambda2JFault> complementaryLambda2JFaults(const QVariantMap &values,qint64 now){
+    QList<ComplementaryLambda2JFault> result;
+    const auto fields=MemsStructuredDisplay::additional2JFields();
+    const auto available=values.value(QStringLiteral("_measurement_available")).toMap();
+    for(int i=0;i<fields.count;++i){
+        const auto &f=fields.rows[i];
+        const QString key=QString::fromLatin1(f.key);
+        if(!key.startsWith(QStringLiteral("lambda_fault"))||!complementaryLambda2JField(key)||
+           (!values.contains(key)&&!available.contains(key)))continue;
+        const bool current=currentComplementaryLambda2J(values,key,now);
+        result.append(ComplementaryLambda2JFault{key,QString::fromUtf8(f.rawLabel),current,
+            current&&values.value(key).toBool()});
+    }
+    return result;
+}
 inline QList<Received2JRow> received2JRows(const QVariantMap &values,qint64 now){
     QList<Received2JRow> rows;
     auto packets=values.value(QStringLiteral("_measurement_packets")).toMap();

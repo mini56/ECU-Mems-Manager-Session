@@ -1368,6 +1368,16 @@ void updateErrorStructuredFaults(QMainWindow *window,const QString &family,const
         if(!unassigned.isEmpty())lines<<I18n::text(29002)<<unassigned;
         if(!received||!complete)lines<<I18n::text(29048);
         else if(faults.isEmpty()&&unassigned.isEmpty())lines<<I18n::text(29003);
+        if(is2J&&values){
+            // Reuse the existing scrollable fault list; never merge 63 flags
+            // into 61/19 counts or infer a healthy sensor from no response.
+            lines<<QStringLiteral("Lambda — 23/63");
+            const auto supplemental=MemsStructuredSample::complementaryLambda2JFaults(*values,QDateTime::currentMSecsSinceEpoch());
+            if(supplemental.isEmpty())lines<<I18n::text(29048);
+            for(const auto &fault:supplemental)
+                lines<<fault.label+QStringLiteral(" : ")+(fault.current?
+                    I18n::text(fault.asserted?29038:29039):QStringLiteral("--"));
+        }
         const QString content=lines.join(QLatin1Char('\n'));
         if(list->toPlainText()!=content)list->setPlainText(content);
         list->show();

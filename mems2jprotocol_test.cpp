@@ -148,6 +148,7 @@ int main(int argc, char **argv)
             v.value("lambda_fault1_present").toBool()&&!v.contains("lambda_fitted1"),"KSJ3 fitted not guessed");
         Ram2JTracker lambdaTracker;
         QVariantMap evidence;
+        decodeMeasurement(0x0e,QByteArray::fromHex("610e616164646a6a6d6d7070303030303232"),&evidence);
         const QString rom=QStringLiteral("ADJMP002");
         for(int i=0;i<5;++i){
             ok&=require(!lambdaTracker.begin(rom,&evidence).isEmpty(),"advance RAM plan");
@@ -156,7 +157,24 @@ int main(int argc, char **argv)
         ok&=require(lambdaTracker.begin(rom,&evidence)==QByteArray::fromHex("230004e404"),"lambda read starts");
         ok&=require(lambdaTracker.accept(QByteArray::fromHex("6301000101"),rom,&evidence)&&
             evidence.value("lambda_fault1_present").toBool(),"lambda receipt projected");
+        const auto now=QDateTime::currentMSecsSinceEpoch();
+        const auto active=MemsStructuredSample::complementaryLambda2JFaults(evidence,now);
+        ok&=require(active.size()==2&&active.at(0).current&&active.at(0).asserted&&
+            active.at(1).current&&active.at(1).asserted&&
+            !MemsStructuredSample::currentFaultRead(evidence,now),"supplementary lambda faults independent of standard fault packet");
+        const auto replay=MemsStructuredSample::readReceivedEvidenceJson(MemsStructuredSample::receivedEvidenceJson(evidence));
+        ok&=require(MemsStructuredSample::currentComplementaryLambda2J(replay,"lambda_fault1_present",now),
+            "valid supplemental lambda receipt survives journal roundtrip");
+        auto terminal=evidence;
+        terminal.insert("_terminal_receipt",true);
+        ok&=require(!MemsStructuredSample::currentComplementaryLambda2J(terminal,"lambda_fault1_present",now),
+            "terminal evidence not a current fault");
+        QVariantMap noEvidence;
+        ok&=require(MemsStructuredSample::complementaryLambda2JFaults(noEvidence,now).isEmpty(),"no invented fault on missing response");
         lambdaTracker.faultClearAcknowledged(&evidence);
+        const auto cleared=MemsStructuredSample::complementaryLambda2JFaults(evidence,now);
+        ok&=require(cleared.size()==2&&!cleared.at(0).current&&!cleared.at(0).asserted&&
+            !cleared.at(1).current&&!cleared.at(1).asserted,"old complementary faults unavailable after clear");
         ok&=require(!MemsStructuredSample::fieldAvailableForDisplay(evidence,"lambda_fault1_present",QDateTime::currentMSecsSinceEpoch())&&
             !MemsStructuredSample::fieldAvailableForDisplay(evidence,"lambda_fitted1",QDateTime::currentMSecsSinceEpoch()),"clear invalidates the lambda window without manufacturing new values");
         for(int i=0;i<5;++i){

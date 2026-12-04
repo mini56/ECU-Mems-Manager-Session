@@ -59,3 +59,7 @@ Le compteur de 81 correspondances offset/masque est historique, pas un nombre de
 ## Intégration 88 — reprise autorisée du 04/12/2026
 
 Ordre utilisateur : terminer et intégrer les résultats déjà réalisés avant toute nouvelle recherche; dépasser PSCAN. Lots 64/83/86 : fenêtre lambda en lecture seule et masques, état coupure haut régime et second bit régulation. Raccordement aux lignes complémentaires existantes; aucune nouvelle géométrie, aucun ancien libellé changé. Page Erreurs et vérification des autres consommateurs restent à traiter. Les 81 correspondances 61/19 sont inchangées. Tests sources ajoutés, non exécutés. Voir LOT_88_INTEGRATION_LAMBDA_ETATS.md. Pas de nouvelle recherche ROM.
+
+## Intégration 89 — exploitation défauts lambda
+
+Lot 88 repris, sans nouveau balayage ROM : les quatre états de défaut lambda 23/63 sont raccordés à la liste existante de la page Erreurs, séparément des 81 correspondances 61/19. Absence, réponse périmée ou effacement ne vaut pas absence de défaut. Analyse : filtrage des points complémentaires lambda non courants, en direct et en relecture JSON/CSV. Les champs du lot 88 sont déjà repris par les catalogues du journal et du rapport. Tests sources non exécutés. Voir LOT_89_EXPLOITATION_DEFAUTS_LAMBDA.md.

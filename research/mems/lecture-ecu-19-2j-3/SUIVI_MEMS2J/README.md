@@ -68,3 +68,5 @@ Périmètre du dossier : recherches MEMS 2J récentes, pas l'intégralité histo
 - [Lot 87 : MM2 Mini MPI et seuils des pannes de capteurs](LOT_87_PANNES_CAPTEURS_CALIBRATIONS_MM2.md). Campagne active exclusivement MEMS 2J, intégration suspendue.
 
 - [Lot 88 : intégration lambda et états moteur](LOT_88_INTEGRATION_LAMBDA_ETATS.md) : reprise autorisée, priorité à l'intégration des preuves existantes avant de nouvelles recherches.
+
+- [Lot 89 : défauts lambda dans Erreurs et Analyse](LOT_89_EXPLOITATION_DEFAUTS_LAMBDA.md) : distinction 61/19 / 23/63, maintien des preuves.
