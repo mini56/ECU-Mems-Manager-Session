@@ -3,6 +3,7 @@
 #include "transient_injection.h"
 #include "fault_states.h"
 #include "protocol_catalogue.h"
+#include "session_timeouts.h"
 
 #include <stddef.h>
 #include <stdio.h>
