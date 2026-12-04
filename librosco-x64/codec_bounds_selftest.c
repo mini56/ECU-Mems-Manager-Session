@@ -158,5 +158,57 @@ int main(void)
         CHECK(mems2j_decode_measurement_full(0x3A,t,10,&full)&&full.count==4);
         CHECK(mems2j_decode_measurement_full(0x3A,t,11,&full)&&full.count==3);
     }
+    /* MEMS3 evidence is lossless even when the compact projection fails.
+     * Check every ID and length, unsigned values and independent raw words. */
+    {
+        mems_3_full_measurements full, prior;
+        static const uint8_t ids[]={0x00,0x06,0x0A,0x0B,0x21};
+        static const unsigned offsets[5][3]={{2,6,10},{2,8,10},{2,4,0},{2,4,0},{2,0,0}};
+        static const unsigned counts[]={3,3,2,2,1};
+        static const char* const keys[5][3]={{"coolant_c","oil_c","intake_c"},{"map_kpa","throttle_mv","rpm"},
+            {"lambda_feedback_percent","lambda_mv",NULL},{"coil1_us","coil2_us",NULL},{"rpm_deviation_raw",NULL,NULL}};
+        static const char* const units[5][3]={{"C","C","C"},{"kPa","mV","rpm"},{"%","mV",NULL},
+            {"us","us",NULL},{"raw",NULL,NULL}};
+        for(unsigned id=0;id<256u;++id){
+            memset(p,0xA5,sizeof(p));p[0]=0x61;p[1]=(uint8_t)id;
+            for(size_t len=2;len<=sizeof(p);++len){
+                CHECK(mems3_decode_measurement_full((uint8_t)id,p,len,&full));
+                CHECK(full.id==id&&full.length==len&&!memcmp(full.raw,p,len));
+                unsigned expected=0;
+                for(unsigned k=0;k<5u;++k)if(id==ids[k]){
+                    for(unsigned j=0;j<counts[k];++j){
+                        unsigned pos=offsets[k][j];
+                        if(len<pos+2u)continue;
+                        const mems_2j_full_metric* metric=&full.metrics[expected++];
+                        CHECK(!strcmp(metric->key,keys[k][j])&&!strcmp(metric->unit,units[k][j]));
+                        CHECK(metric->raw==0xA5A5u&&metric->offset==pos&&metric->width==2u&&!metric->mask);
+                        double want=0xA5A5u;
+                        if(k==0u)want=(want-2730.0)/10.0;
+                        if((k==1u||k==2u)&&j==0u)want/=100.0;
+                        CHECK(metric->value==want);
+                    }
+                }
+                CHECK(full.count==expected);
+                if(mems3_decode_measurement((uint8_t)id,p,len,&v)){
+                    CHECK(v.count==full.count);
+                    for(unsigned j=0;j<v.count;++j)CHECK(v.metrics[j].value==full.metrics[j].value);
+                }else CHECK(full.count==0u);
+            }
+        }
+        p[0]=0x61;p[1]=0x21;
+        for(unsigned raw=0;raw<65536u;++raw){
+            p[2]=(uint8_t)(raw>>8);p[3]=(uint8_t)raw;
+            CHECK(mems3_decode_measurement_full(0x21,p,4,&full));
+            CHECK(full.count==1u&&full.metrics[0].raw==raw&&full.metrics[0].value==raw);
+        }
+        memset(&prior,0x5A,sizeof(prior));memcpy(&full,&prior,sizeof(full));
+        CHECK(!mems3_decode_measurement_full(0x21,p,1,&full));
+        CHECK(!mems3_decode_measurement_full(0x21,p,256,&full));
+        CHECK(!mems3_decode_measurement_full(0x20,p,4,&full));
+        CHECK(!mems3_decode_measurement_full(0x21,NULL,4,&full));
+        CHECK(!mems3_decode_measurement_full(0x21,p,4,NULL));
+        p[0]=0x7F;CHECK(!mems3_decode_measurement_full(0x21,p,4,&full));
+        CHECK(!memcmp(&full,&prior,sizeof(full)));
+    }
     printf("CODEC_BOUNDS_PASS: %lu checks\n",checks);return 0;
 }

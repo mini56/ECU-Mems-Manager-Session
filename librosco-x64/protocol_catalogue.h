@@ -151,6 +151,14 @@ MEMS_CODEC_API mems_codec_response mems3_response_status(
 /* Same per-field availability contract as the 2J decoder. */
 MEMS_CODEC_API bool mems3_decode_measurement(uint8_t id,const uint8_t* payload,
                                             size_t length,mems_codec_measurements* output);
+/* Full passive projection of MEMS3, using the same fixed-size evidence
+ * container as 2J, not its protocol or signed conversions. Every valid
+ * 61/id reply of 2..255 bytes retains its original payload, even unknown
+ * IDs or incomplete words. Only established complete fields are projected.
+ * No transport, firmware identity or active command is required. */
+typedef mems_2j_full_measurements mems_3_full_measurements;
+MEMS_CODEC_API bool mems3_decode_measurement_full(uint8_t id,const uint8_t* payload,
+    size_t length,mems_3_full_measurements* output);
 /* Number of complete DTC triples in a positive 58 response.
  * A partial trailing record is not counted; earlier complete records remain
  * available. Zero alone does not prove a fault-free ECU: the caller must

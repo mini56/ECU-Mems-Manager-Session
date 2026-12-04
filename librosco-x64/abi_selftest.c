@@ -65,7 +65,7 @@ int main(void)
     CHECK_EQ("MEMS_ReqData80", MEMS_ReqData80, 0x80);
     CHECK_EQ("MEMS_ReqData7D", MEMS_ReqData7D, 0x7D);
 
-    /* Runtime test: all 259 active names must resolve to their declared ordinal.
+    /* Runtime test: all 260 active names must resolve to their declared ordinal.
      * Current Manager 264 is the ordinal authority for the first 54.
      */
     {
@@ -332,6 +332,7 @@ int main(void)
             "mems_manager_auto_get_last_legacy_pair",
             "mems_manager_mems2j_read_cycle_coverage",
             "mems_manager_mems3_read_cycle_coverage",
+            "mems3_decode_measurement_full",
         };
 #if defined(_WIN64)
         const char* dll_name="mems_manager_x64.dll";
@@ -345,7 +346,7 @@ int main(void)
             ++failures;
         }else{
             CHECK_EQ("historical and additive export total",
-                     sizeof(exports)/sizeof(exports[0]),262);
+                     sizeof(exports)/sizeof(exports[0]),263);
             for(i=0;i<sizeof(exports)/sizeof(exports[0]);++i){
                 if(!exports[i])continue; /* PE checker verifies zero RVA slots. */
                 if(!GetProcAddress(module,exports[i]) ||
@@ -366,6 +367,8 @@ int main(void)
     CHECK_EQ("full 2J metric value offset",offsetof(mems_2j_full_metric,value),0);
     CHECK_EQ("full 2J metric key offset",offsetof(mems_2j_full_metric,key),16);
     CHECK_EQ("full 2J measurements metric offset",offsetof(mems_2j_full_measurements,metrics),264);
+    CHECK_EQ("full MEMS3 evidence ABI",sizeof(mems_3_full_measurements),sizeof(mems_2j_full_measurements));
+    CHECK_EQ("full MEMS3 metrics offset",offsetof(mems_3_full_measurements,metrics),264);
     /* New export: must link and reject a missing transport. */
     if (mems_Save(NULL) || mems_reset_ADJ(NULL) ||
         mems_reset_EMI(NULL) || mems_fuel_trim_2_plus(NULL,NULL) ||

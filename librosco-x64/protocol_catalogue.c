@@ -511,6 +511,37 @@ bool mems3_decode_measurement(uint8_t id,const uint8_t* p,size_t n,mems_codec_me
     if(!output || !mems3_decode_measurement_impl(id,p,n,&decoded))return false;
     *output=decoded;return true;
 }
+bool mems3_decode_measurement_full(uint8_t id,const uint8_t* p,size_t n,
+    mems_3_full_measurements* out)
+{
+    mems_3_full_measurements r={0};
+    mems_codec_measurements compact;
+    if(!p||!out||n<2u||n>MEMS_CODEC_MAX_PAYLOAD||p[0]!=0x61u||p[1]!=id)return false;
+    r.length=(uint16_t)n;r.id=id;memcpy(r.raw,p,n);
+    /* Reuse the established MEMS3 physical conversion, never the 2J
+     * signed-word rules. A compact rejection is not a rejection of raw data. */
+    if(mems3_decode_measurement(id,p,n,&compact)){
+        for(unsigned i=0;i<compact.count;++i){
+            const char* key;const char* unit;unsigned pos;
+            switch(compact.metrics[i].field){
+            case MEMS_FIELD_COOLANT_C:key="coolant_c";unit="C";pos=2;break;
+            case MEMS_FIELD_OIL_C:key="oil_c";unit="C";pos=6;break;
+            case MEMS_FIELD_INTAKE_C:key="intake_c";unit="C";pos=10;break;
+            case MEMS_FIELD_MAP_KPA:key="map_kpa";unit="kPa";pos=2;break;
+            case MEMS_FIELD_THROTTLE_MV:key="throttle_mv";unit="mV";pos=8;break;
+            case MEMS_FIELD_RPM:key="rpm";unit="rpm";pos=10;break;
+            case MEMS_FIELD_LAMBDA_FEEDBACK_PERCENT:key="lambda_feedback_percent";unit="%";pos=2;break;
+            case MEMS_FIELD_LAMBDA_RAW:key="lambda_mv";unit="mV";pos=4;break;
+            case MEMS_FIELD_COIL_1_US:key="coil1_us";unit="us";pos=2;break;
+            case MEMS_FIELD_COIL_2_US:key="coil2_us";unit="us";pos=4;break;
+            case MEMS_FIELD_RPM_DEVIATION_RAW:key="rpm_deviation_raw";unit="raw";pos=2;break;
+            default:continue; /* Unknown future field: retain original packet. */
+            }
+            if(n>=pos+2u&&!full_add(&r,key,unit,pos,2,0,read_be16(p+pos),compact.metrics[i].value))return false;
+        }
+    }
+    *out=r;return true;
+}
 size_t mems3_fault_count(const uint8_t* payload,size_t length)
 {
     if (!payload || length < 2 || length>MEMS_CODEC_MAX_PAYLOAD || payload[0] != 0x58)
