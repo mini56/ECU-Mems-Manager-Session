@@ -719,17 +719,20 @@ class Ram2JTracker {
 public:
     bool waiting() const{return m_waiting;}
     int nextPosition() const{return m_next;}
-    void reset(){m_waiting=false;m_faultWindowInvalidated=false;m_next=0;m_identity.clear();m_requestedIdentity.clear();m_read=Ram2JRead{};}
+    void reset(){m_waiting=false;m_projectionInvalidated=false;m_next=0;m_identity.clear();m_requestedIdentity.clear();m_read=Ram2JRead{};}
     void faultClearAcknowledged(QVariantMap *values){
         auto available=values->value(QStringLiteral("_measurement_available")).toMap();
         for(auto it=available.begin();it!=available.end();++it)
             if(MemsStructuredSample::complementaryDiagnostic2JField(it.key()))it.value()=false;
         values->insert(QStringLiteral("_measurement_available"),available);
         if(m_waiting)for(const auto &field:m_read.fields)
-            if(MemsStructuredSample::complementaryDiagnostic2JField(field.key))m_faultWindowInvalidated=true;
+            if(MemsStructuredSample::complementaryDiagnostic2JField(field.key))m_projectionInvalidated=true;
     }
     void synchronize(const QString &identity,QVariantMap *values){
         if(identity==m_identity)return;
+        // A pending reply has no echoed address. If ROM evidence changed
+        // even temporarily, retain its bytes but never revive its projection.
+        if(m_waiting)m_projectionInvalidated=true;
         invalidateRam2JFields(values);
         m_identity=identity;
         m_next=0;
@@ -745,7 +748,7 @@ public:
         if(request.isEmpty())return {};
         m_requestedIdentity=identity;
         m_waiting=true;
-        m_faultWindowInvalidated=false;
+        m_projectionInvalidated=false;
         m_next=(m_next+1)%plan.size();
         auto available=values->value(QStringLiteral("_measurement_available")).toMap();
         for(const auto &field:m_read.fields)available.insert(field.key,false);
@@ -790,7 +793,7 @@ public:
         values->insert(QStringLiteral("_ram_packets_identity"),identities);
         // Retain a late reply even if the ROM evidence changed, but never
         // project old absolute addresses into a contradictory identity.
-        if(identity.isEmpty()||identity!=m_requestedIdentity||m_faultWindowInvalidated)return true;
+        if(identity.isEmpty()||identity!=m_requestedIdentity||m_projectionInvalidated)return true;
         auto raw=values->value(QStringLiteral("_received")).toMap();
         const auto received=decoded.value(QStringLiteral("_received")).toMap();
         auto available=values->value(QStringLiteral("_measurement_available")).toMap();
@@ -812,7 +815,7 @@ public:
     }
 private:
     bool m_waiting=false;
-    bool m_faultWindowInvalidated=false;
+    bool m_projectionInvalidated=false;
     int m_next=0;
     QString m_identity,m_requestedIdentity;
     Ram2JRead m_read{};
@@ -1258,6 +1261,8 @@ public:
                 // this variant has no complete documented field in the block.
                 // Only fields actually decoded receive measurement timestamps.
                 decodeMeasurement(id,reply,&m_values);
+                if(id==0x0e||id==0x32||id==0x33)
+                    m_ram.synchronize(MemsStructuredSample::ramIdentity2J(m_values),&m_values);
             }
             if(status==Status::StoppedPositive||cancelled()||!transportUsable())return false;
         }

@@ -861,6 +861,30 @@ int main(int argc, char **argv)
         !MemsStructuredSample::fieldAvailableForDisplay(ramEvidence,QStringLiteral("injection_base1_ms"),QDateTime::currentMSecsSinceEpoch()),
         "contradictory ROM evidence invalidates only absolute RAM projection");
     ok&=require(ramEvidence.value("rpm").toDouble()==100,"ordinary data preserved");
+    // Lot 104: identity changes and returns before a pending RAM reply.
+    // The address-free reply remains raw evidence, not a current projection.
+    {
+        QVariantMap v;
+        Ram2JTracker pending;
+        decodeMeasurement(0x0e,QByteArray::fromHex("610e616164646a6a6d6d7070303030303232"),&v);
+        const auto rom=MemsStructuredSample::ramIdentity2J(v);
+        const auto request=pending.begin(rom,&v);
+        ok&=require(request==QByteArray::fromHex("2300028010"),"identity transition original RAM request");
+        decodeMeasurement(0x32,QByteArray("a2UNKNOWN1",10),&v);
+        pending.synchronize(MemsStructuredSample::ramIdentity2J(v),&v);
+        ok&=require(MemsStructuredSample::ramIdentity2J(v).isEmpty()&&pending.waiting(),"contradictory identity retains pending request");
+        decodeMeasurement(0x32,QByteArray("a2adjmp002",10),&v);
+        pending.synchronize(MemsStructuredSample::ramIdentity2J(v),&v);
+        ok&=require(MemsStructuredSample::ramIdentity2J(v)==rom&&pending.begin(rom,&v).isEmpty(),"restored identity does not authorize a second outstanding request");
+        decodeMeasurement(0x09,QByteArray::fromHex("61090064"),&v);
+        ok&=require(pending.accept(ramReply,rom,&v)&&!pending.waiting()&&
+            !v.contains("injection_base1_ms")&&v.value("rpm").toDouble()==100&&
+            v.value("_ram_packets").toMap().value("2300028010").toString()==QString::fromLatin1(ramReply.toHex().toUpper()),
+            "late reply across identity discontinuity retained raw only, common reads preserved");
+        ok&=require(pending.begin(rom,&v)==request&&pending.accept(ramReply,rom,&v)&&
+            qAbs(v.value("injection_base1_ms").toDouble()-3.0)<1e-9,
+            "new read after terminal response restores documented RAM projection");
+    }
     ok&=require(wakeHighMs(0)==25&&wakeHighMs(1)==75,"documented and archived fast wake timings");
     ok&=require(wakeDurationNs(25)==25000000&&wakeDurationNs(75)==75000000,"nanosecond wake conversion");
     // Deterministic clock: exact target, nonzero origin, already expired

@@ -124,3 +124,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - [Lot 102](LOT_102_INTEGRATION_PHASE_MESURES_RALENTI.md) — preuves phase et mots de régime, raccordement et tests sources.
 
 - [Lot 103](LOT_103_COMPARAISON_PSCAN_IMMOBILISATION.md) — comparaison, preuves de l'état d'immobilisation, consommateurs et limites.
+
+- [Lot 104](LOT_104_AUDIT_RACCORDEMENTS_CONTINUITE_RAM.md) — audit statique 88–103, correction de continuité d'identité RAM, limites acquisition et fraîcheur.

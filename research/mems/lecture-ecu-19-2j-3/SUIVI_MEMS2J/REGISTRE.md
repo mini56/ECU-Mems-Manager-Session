@@ -119,3 +119,7 @@ Quatre champs (phase et trois mots signés de régime) raccordés : neuf cartes,
 ## Intégration 103 — comparaison PSCAN et immobilisation moteur
 
 Comparaison ciblée des fonctions de lecture; une lacune corrigée : état ECU d'immobilisation distinct du niveau de l'entrée 61/0F, neuf cartes, déjà dans fenêtre 21 octets; aucune requête supplémentaire. Aucun DTC ni commande active. Audit ciblé des consommateurs, comparaison complète des captures et validation matérielle non réalisées. Voir [lot 103](LOT_103_COMPARAISON_PSCAN_IMMOBILISATION.md).
+
+## Lot 104 — audit des raccordements et continuité RAM
+
+16 rapports 88–103 relus, 68 clés RAM potentielles présentes au catalogue, chemins génériques contrôlés. Correction de la projection d'une réponse RAM en attente à travers une discontinuité d'identité; conservation brute et lectures ordinaires préservées. Test source non exécuté. Blocage RAM après absence définitive de réponse, fraîcheur rapport, vitesse mesurée et traductions restent à traiter. Voir [lot 104](LOT_104_AUDIT_RACCORDEMENTS_CONTINUITE_RAM.md).
