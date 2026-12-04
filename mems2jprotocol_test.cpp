@@ -35,7 +35,7 @@ int main(int argc, char **argv)
         ok&=require(plan.at(5).address==lambdaAddresses[i]&&plan.at(5).count==4,"documented lambda window");
         const int airAddresses[]={0x056c,0x0576,0x0641,0x0649,0x05d0,0x057c,0x057c,0x0590,0x058e};
         const auto &backup=plan.at(6);
-        ok&=require(backup.address==airAddresses[i]&&backup.count==19&&backup.fields.size()==(i<4?12:11),"documented backup window");
+        ok&=require(backup.address==airAddresses[i]&&backup.count==19&&backup.fields.size()==(i<4?14:13),"documented backup window");
         const unsigned masks[]={i<4?2u:4u,i<4?8u:16u,(i==2||i==3)?128u:1u,
             (i==2||i==3)?128u:(i<2?1u:2u),i<4?2u:4u};
         const int offsets[]={0,0,(i==2||i==3)?1:2,(i==2||i==3)?4:5,9};
@@ -82,7 +82,7 @@ int main(int argc, char **argv)
         const int internalAddresses[]={noise[i],noise[i]+1,noise[i]+4,idle[i],idle[i]};
         const unsigned internalMasks[]={i<4?0x20u:0x40u,i<4?0x20u:0x40u,i<4?1u:4u,
             i<3?0x20u:i==3?0x40u:0x80u,i<3?8u:i==3?0x10u:0x20u};
-        if(backup.fields.size()==idx+6)for(int j=0;j<5;++j){
+        if(backup.fields.size()==idx+8)for(int j=0;j<5;++j){
             const auto &field=backup.fields.at(idx+j);
             ok&=require(field.key==QString::fromLatin1(internalKeys[j])&&field.address==internalAddresses[j]&&
                 field.mask==internalMasks[j],"exact SCI/idle/adaptation source");
@@ -111,6 +111,32 @@ int main(int argc, char **argv)
         const unsigned contentMask=i<3?8u:i==3?0x10u:0x20u;
         const unsigned defaultMask=i<2?2u:kmj?1u:0x10u;
         const unsigned previousMask=i<2?2u:kmj?4u:0x10u;
+        // Lot 95: two strategy bits in existing window, independent of DTCs.
+        const int inhibitAddresses[]={0x0579,0x0583,0x064e,0x0656,0x05dd,0x0589,0x0589,0x059d,0x059b};
+        const int stopAddresses[]={0x0576,0x0580,0x064b,0x0653,0x05da,0x0586,0x0586,0x059a,0x0598};
+        const unsigned inhibitMask=i<3?1u:i==3?2u:4u;
+        const unsigned stopMask=i<4?0x20u:0x80u;
+        const auto &inhibit=backup.fields.at(idx+5);
+        const auto &stop=backup.fields.at(idx+6);
+        ok&=require(inhibit.key==QStringLiteral("fuel_cranking_inhibited")&&
+            inhibit.address==inhibitAddresses[i]&&inhibit.mask==inhibitMask&&
+            stop.key==QStringLiteral("ignition_coil_stop_request")&&
+            stop.address==stopAddresses[i]&&stop.mask==stopMask,
+            "exact independent fuel inhibition and coil stop request");
+        for(unsigned bits=0;bits<256;++bits){
+            QByteArray packet(20,char(0));packet[0]=char(0x63);
+            packet[1+inhibit.address-backup.address]=char(bits);
+            packet[1+stop.address-backup.address]=char(0xffu^bits);
+            QVariantMap decoded;
+            ok&=require(decodeRam2JRead(backup,packet,&decoded)&&
+                decoded.value("fuel_cranking_inhibited").toBool()==bool(bits&inhibitMask)&&
+                decoded.value("ignition_coil_stop_request").toBool()==bool((0xffu^bits)&stopMask)&&
+                decoded.value("_received").toMap().value("fuel_cranking_inhibited").toUInt()==bits&&
+                decoded.value("_received").toMap().value("ignition_coil_stop_request").toUInt()==(0xffu^bits)&&
+                (i<4?decoded.value("engine_failed_start").toBool()==bool((0xffu^bits)&4u):
+                !decoded.contains("engine_failed_start")),
+                "strategy bits independent of failed start and raw bytes retained");
+        }
         const auto &structure=backup.fields.last();
         ok&=require(structure.address==contentAddresses[i]&&structure.mask==contentMask&&
             structure.key==QStringLiteral("ecu_message_contents_error_flag"),"exact structure bit including KMJ V");
@@ -147,7 +173,7 @@ int main(int argc, char **argv)
         }
         const char *backupKeys[]={"intake_air_backup_active","ambient_air_failure_flag",
             "map_range_backup_logged","map_variation_backup_logged","map_backup_active"};
-        if(backup.fields.size()==(i<4?12:11))for(int j=0;j<5;++j){
+        if(backup.fields.size()==(i<4?14:13))for(int j=0;j<5;++j){
             ok&=require(backup.fields.at(j).address==backup.address+offsets[j]&&
                 backup.fields.at(j).mask==masks[j]&&backup.fields.at(j).key==QString::fromLatin1(backupKeys[j]),
                 "exact sensor backup mask and address");
@@ -380,6 +406,7 @@ int main(int argc, char **argv)
         QByteArray packet(20,char(0));packet[0]=char(0x63);
         packet[1]=char(0x0a);packet[3]=char(1);packet[6]=char(1);packet[10]=char(2);
         packet[8]=char(0x20);packet[9]=char(0x20);packet[12]=char(1);packet[17]=char(8);packet[19]=char(0x28);
+        packet[11]=char(0x20);packet[14]=char(1);
         ok&=require(tracker.accept(packet,rom,&v),"backup reply accepted");
         const auto now=QDateTime::currentMSecsSinceEpoch();
         const auto states=MemsStructuredSample::complementaryBackup2JStates(v,now);
@@ -391,9 +418,20 @@ int main(int argc, char **argv)
             v.value("idle_control_abort_flag").toBool()&&
             MemsStructuredSample::currentComplementaryDiagnostic2J(v,"adaptation_disabled_fault_flag",now)&&
             v.value("adaptation_disabled_fault_flag").toBool(),"independent idle and adaptation flags received");
+        ok&=require(MemsStructuredSample::currentComplementaryDiagnostic2J(v,"fuel_cranking_inhibited",now)&&
+            v.value("fuel_cranking_inhibited").toBool()&&
+            MemsStructuredSample::currentComplementaryDiagnostic2J(v,"ignition_coil_stop_request",now)&&
+            v.value("ignition_coil_stop_request").toBool()&&
+            !v.value("engine_failed_start").toBool(),"two actual strategy flags, no inferred failed start");
+        for(const auto &state:MemsStructuredSample::complementaryEngine2JStates(v,now))
+            ok&=require(state.key!=QStringLiteral("fuel_cranking_inhibited")&&state.key!=QStringLiteral("ignition_coil_stop_request"),
+                "normal strategy flags are not listed as faults");
         for(const auto &state:states)ok&=require(state.current&&state.asserted,"all actual asserted states available");
         ok&=require(!MemsStructuredSample::currentFaultRead(v,now),"backup flags do not manufacture a standard DTC receipt");
         tracker.faultClearAcknowledged(&v);
+        ok&=require(!MemsStructuredSample::currentComplementaryDiagnostic2J(v,"fuel_cranking_inhibited",now)&&
+            !MemsStructuredSample::currentComplementaryDiagnostic2J(v,"ignition_coil_stop_request",now),
+            "old strategy flags unavailable after clear acknowledgement");
         for(const auto &state:MemsStructuredSample::complementaryCommunication2JStates(v,now))
             ok&=require(!state.current&&!state.asserted,"old SCI flags not current after clear acknowledgement");
         for(const auto &state:MemsStructuredSample::complementaryBackup2JStates(v,now))

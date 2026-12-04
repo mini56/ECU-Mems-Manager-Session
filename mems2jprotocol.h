@@ -186,6 +186,25 @@ inline QList<Ram2JRead> documentedRam2JReads(const QString &identity)
     else if(name==QStringLiteral("KSJBP005")||name==QStringLiteral("KSJBP007"))sys={0x05c4,0x022c,0x022d,0x058c,0x10,0x10,0x20};
     else if(name==QStringLiteral("KSJ3P008"))sys={0x05d8,0x0235,0x0236,0x05a0,0x10,0x10,0x20};
     else if(name==QStringLiteral("KSJ3P010"))sys={0x05d4,0x0235,0x0236,0x059e,0x10,0x10,0x20};
+    // Lots 82–84: fuel inhibition and coil-drive stop REQUEST, not
+    // electrical feedback. Both bytes are already in the 19-byte window.
+    struct CombustionFlags {quint16 inhibit,coilStop;quint8 inhibitMask,coilStopMask;};
+    CombustionFlags c{};
+    if(name==QStringLiteral("ADJMP002"))c={0x0579,0x0576,1,0x20};
+    else if(name==QStringLiteral("ADJMP003"))c={0x0583,0x0580,1,0x20};
+    else if(name==QStringLiteral("KMJ7P003"))c={0x064e,0x064b,1,0x20};
+    else if(name==QStringLiteral("KMJ7V001"))c={0x0656,0x0653,2,0x20};
+    else if(name==QStringLiteral("KSJBI009"))c={0x05dd,0x05da,4,0x80};
+    else if(name==QStringLiteral("KSJBP005")||name==QStringLiteral("KSJBP007"))c={0x0589,0x0586,4,0x80};
+    else if(name==QStringLiteral("KSJ3P008"))c={0x059d,0x059a,4,0x80};
+    else if(name==QStringLiteral("KSJ3P010"))c={0x059b,0x0598,4,0x80};
+    if(c.inhibit&&b.air){
+        auto &fields=plan.last().fields;
+        fields.append(Ram2JField{QStringLiteral("fuel_cranking_inhibited"),c.inhibit,1,1.0,c.inhibitMask});
+        fields.append(Ram2JField{QStringLiteral("ignition_coil_stop_request"),c.coilStop,1,1.0,c.coilStopMask});
+    }
+    // The high-speed cutoff source is already exported by 61/14 bit 7.
+    // Do not count or poll that same state twice.
     if(sys.contents&&b.air)
         plan.last().fields.append(Ram2JField{QStringLiteral("ecu_message_contents_error_flag"),sys.contents,1,1.0,sys.contentsMask});
     // Lots 77/78/79/80/81: exact documented state and synchronization addresses.

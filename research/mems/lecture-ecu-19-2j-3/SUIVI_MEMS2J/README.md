@@ -80,3 +80,5 @@ Périmètre du dossier : recherches MEMS 2J récentes, pas l'intégralité histo
 - [Lot 93 : SCI, ralenti et adaptations](LOT_93_INTEGRATION_SCI_RALENTI.md) : raccordement des preuves antérieures.
 
 - [Lot 94 : sauvegarde et erreurs internes](LOT_94_INTEGRATION_SAUVEGARDE_ERREURS.md) : raccordement et limites.
+
+- [Lot 95 : inhibition injection et demande arrêt bobines](LOT_95_INTEGRATION_INJECTION_ALLUMAGE.md) : raccordement des preuves antérieures.

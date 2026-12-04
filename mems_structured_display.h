@@ -120,7 +120,9 @@ inline List additional2JFields(){
     {"ecu_message_contents_error_flag",0,"0/1","63","Erreur de structure de message détectée par ECU"},
     {"ecu_saved_data_defaults_warning",0,"0/1","63","Données de remplacement utilisées au démarrage"},
     {"ecu_saved_data_not_latest_warning",0,"0/1","63","Dernières données sauvegardées non utilisées"},
-    {"ecu_tx_buffer_loss_flag",0,"0/1","63","Perte de données dans le tampon émission ECU"}
+    {"ecu_tx_buffer_loss_flag",0,"0/1","63","Perte de données dans le tampon émission ECU"},
+    {"fuel_cranking_inhibited",0,"0/1","63","Injection inhibée au démarrage"},
+    {"ignition_coil_stop_request",0,"0/1","63","Demande d'arrêt de commande des bobines"}
   };
   return List{rows,int(sizeof(rows)/sizeof(rows[0]))};
 }

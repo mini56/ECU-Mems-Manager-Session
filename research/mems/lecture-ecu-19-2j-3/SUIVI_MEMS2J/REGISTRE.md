@@ -83,3 +83,7 @@ Six champs des lots 65/85 intégrés sur les neuf cartes documentées; neuf fen�
 ## Intégration 94 — sauvegarde et erreurs internes
 
 Quatre champs lots 66–69 sur neuf cartes documentées, trois dans fenêtres existantes, une nouvelle fenêtre tampon d'un octet. Pile CPU32 non projetée en panne faute de preuve de validité. Tests sources non exécutés. Voir [lot 94](LOT_94_INTEGRATION_SAUVEGARDE_ERREURS.md).
+
+## Intégration 95 — inhibition injection et demande arrêt bobines
+
+Deux états lots 82–84 intégrés sur les neuf cartes, même fenêtre de 19 octets, aucune requête supplémentaire. Ni DTC ni retour électrique. Pas de doublon 61/14. MM2 : conditions d'application des seuils à qualifier avant règle automatique. Tests sources non exécutés. Voir [lot 95](LOT_95_INTEGRATION_INJECTION_ALLUMAGE.md).
