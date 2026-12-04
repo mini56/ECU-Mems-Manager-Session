@@ -600,6 +600,38 @@ int main(int argc, char **argv)
         ok&=require(decodeFaults(partial)==decoded&&actualFault.value("_faults_uninterpreted").toStringList().isEmpty(),
                     "2J new analog fault retained in complete DTC receipt");
     }
+    // Lot 54: historical drive faults, and VIS/VVT mismatch, no firmware identity.
+    const struct { int offset; int mask; const char *label; } addedDriveFaults[]={
+        {15,0x01,"VIS/VVT : incohérence détectée"},
+        {19,0x01,"VIS/VVT : historique (incohérence)"},
+        {19,0x02,"Étage de commande : historique (bit 1)"},
+        {19,0x04,"Étage de commande : historique (bit 2)"},
+        {19,0x08,"Étage de commande : historique (bit 3)"},
+        {19,0x10,"Étage de commande : historique (bit 4)"}
+    };
+    for(const auto &entry:addedDriveFaults){
+        QByteArray partial(entry.offset+1,char(0));
+        partial[0]=char(0x61);partial[1]=char(0x19);
+        partial[entry.offset]=char(entry.mask);
+        const auto decoded=decodeFaults(partial);
+        ok&=require(decoded.size()==1&&decoded.value(0)==QString::fromUtf8(entry.label)&&
+                    unassignedFaultBits(partial).isEmpty()&&decodeFaults(partial.left(entry.offset)).isEmpty(),
+                    "2J drive fault decoded only from received bytes");
+        QByteArray full(28,char(0));
+        for(int i=0;i<partial.size();++i)full[i]=partial.at(i);
+        QVariantMap actualFault;
+        noteFaultReadSuccess(&actualFault,full,faultReadComplete(full));
+        ok&=require(decodeFaults(full)==decoded&&actualFault.value("_faults_uninterpreted").toStringList().isEmpty(),
+                    "2J drive fault in complete receipt");
+    }
+    QByteArray driveEvidence(28,char(0));
+    driveEvidence[0]=char(0x61);driveEvidence[1]=char(0x19);
+    driveEvidence[15]=char(0x02);driveEvidence[19]=char(0x20);
+    ok&=require(decodeFaults(driveEvidence).isEmpty()&&unassignedFaultBits(driveEvidence).size()==2,
+                "2J unassigned drive indication remains raw, not a live fault");
+    driveEvidence[15]=char(0x01);driveEvidence[19]=char(0x1F);
+    ok&=require(decodeFaults(driveEvidence).size()==6&&unassignedFaultBits(driveEvidence).isEmpty(),
+                "2J simultaneous VIS/VVT and historical drive bits retained");
     noteFaultReadSuccess(&v,faults,true);
     const auto oldStamp=v.value("_received_at").toMap().value("faults_raw");
     const auto oldBytes=v.value("faults_raw");

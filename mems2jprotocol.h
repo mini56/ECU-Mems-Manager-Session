@@ -247,6 +247,14 @@ inline const QList<FaultBitLabel>& faultBitLabels(){
         {13,0x04,"Papillon : présent"},
         {13,0x02,"Air admission : présent"},
         {13,0x01,"MAP : présent"},
+        // Lot 54: VIS/VVT mismatch and proven drive fault log bits.
+        // Port E bit-to-component attribution is not established; no claim of live fault.
+        {15,0x01,"VIS/VVT : incohérence détectée"},
+        {19,0x01,"VIS/VVT : historique (incohérence)"},
+        {19,0x02,"Étage de commande : historique (bit 1)"},
+        {19,0x04,"Étage de commande : historique (bit 2)"},
+        {19,0x08,"Étage de commande : historique (bit 3)"},
+        {19,0x10,"Étage de commande : historique (bit 4)"},
         {23,0x08,"MAP : présent (second groupe)"},
         {23,0x04,"Température huile : présent (second groupe)"},
         {23,0x02,"Air admission : présent (second groupe)"},
