@@ -392,7 +392,9 @@ bool mems_manager_rosco_decode_extended_dtc(const uint8_t* frame80,size_t length
     static const char* const cruise[]={"TAHHG013","TAHHG019","TAHHV006"};
     static const char* const sync[]={"KBHBG009","KBHBV002","REGI1224","REGI1360","TAHHG019","TFHSG014"};
     static const char* const pressure[]={"KBHBG009","KBHBG010","KBHBV002","KFHBG009","KLH3G015","REGI1224","REGI1360","REGI1417","TAH7G018","TAHHG019","TFHSG014"};
-    static const char* const indirect_ff[]={"KBHBG009","KBHBV002","KLH3G015","TAH7G018","TFHSV006","TBP7F015","SELFG007"};
+    /* common7d explicitly includes bit(16); all seven ROM rows plus
+     * the separately established equivalent009 KBHBV002. */
+    static const char* const indirect_ff[]={"KBHBG009","KLH4V010","KLH3G015","TAH7G018","TFHSV006","TBP7F015","SELFG007","KBHBV002"};
     mems_rosco_dtc_evidence r;
     if(!out||!mems_manager_rosco_decode_qualified_dtc(frame80,length80,frame7d,length7d,NULL,0,&r)||
        !mems_manager_rosco_decode_variant_dtc(frame80,length80,frame7d,length7d,NULL,r.groups,MEMS_ROSCO_DTC_GROUPS))return false;

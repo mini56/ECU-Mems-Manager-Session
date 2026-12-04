@@ -407,10 +407,44 @@ int main(void)
             CHECK(e.groups[2].fault_bits==(v==255u?0u:v&3u)&&e.groups[3].unknown_bits==v);
             CHECK(mems_manager_rosco_decode_extended_dtc(x,255,y,255,NULL,0,&e));
             CHECK(e.groups[0].fault_bits==(v&3u)&&e.groups[2].unknown_bits==v);
-            /* KLH4V010 is not in the constant-FF table for 7D/10.
-             * Even FF remains an unqualified received value. */
+            /* The verified constant-FF table includes KLH4V010. */
             CHECK(mems_manager_rosco_decode_extended_dtc(x,255,y,255,"KLH4V010",8,&e));
-            CHECK(e.groups[6].availability==MEMS_DTC_UNVERIFIED&&e.groups[6].raw==v&&e.groups[6].unknown_bits==v);
+            CHECK(e.groups[6].availability==(v==255u?MEMS_DTC_NOT_USED:MEMS_DTC_UNVERIFIED));
+            CHECK(e.groups[6].raw==v&&e.groups[6].unknown_bits==(v==255u?0u:v));
+        }
+        /* All documentary constant groups, with every possible byte and
+         * a missing byte. An unknown reference must never infer NOT_USED. */
+        static const struct {char ref[9];uint8_t group,offset,constant;} constants[]={
+            {"KBHBG009",6,16,255},
+            {"KLH4V010",6,16,255},
+            {"KLH3G015",6,16,255},
+            {"TAH7G018",6,16,255},
+            {"TFHSV006",6,16,255},
+            {"TBP7F015",6,16,255},
+            {"SELFG007",6,16,255},
+            {"KBHBV002",6,16,255},
+            {"TBP7F015",3,14,255},{"TBP7F015",4,17,255},{"TBP7F015",5,22,255},
+            {"SELFG007",3,14,255},
+            {"TCF7X005",5,22,255},{"TCF8X005",5,22,255},{"TFF8X000",5,22,255},{"TFFSX000",5,22,255},
+            {"KBHBG009",4,17,0},{"KBHBV002",4,17,0}
+        };
+        for(unsigned i=0;i<sizeof(constants)/sizeof(constants[0]);++i){
+            const unsigned group=constants[i].group,offset=constants[i].offset;
+            y[0]=(uint8_t)offset;
+            CHECK(mems_manager_rosco_decode_extended_dtc(NULL,0,y,offset,constants[i].ref,8,&e));
+            CHECK(e.groups[group].availability==MEMS_DTC_MISSING);
+            y[0]=(uint8_t)(offset+1u);
+            for(unsigned v=0;v<256u;++v){
+                y[offset]=(uint8_t)v;
+                CHECK(mems_manager_rosco_decode_extended_dtc(NULL,0,y,offset+1u,constants[i].ref,8,&e));
+                const bool expected=v==constants[i].constant;
+                CHECK(e.groups[group].availability==(expected?MEMS_DTC_NOT_USED:MEMS_DTC_UNVERIFIED));
+                CHECK(e.groups[group].raw==v&&e.groups[group].unknown_bits==(expected?0u:v));
+                CHECK(!e.groups[group].fault_bits&&!e.groups[group].state_bits);
+                CHECK(!memcmp(e.raw7d,y,offset+1u));
+                CHECK(mems_manager_rosco_decode_extended_dtc(NULL,0,y,offset+1u,NULL,0,&e));
+                CHECK(e.groups[group].availability!=MEMS_DTC_NOT_USED&&e.groups[group].raw==v);
+            }
         }
         for(unsigned len=1;len<=255u;++len){
             y[0]=(uint8_t)len;y[5]=4;y[14]=5;y[22]=0x1E;
