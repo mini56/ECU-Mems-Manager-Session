@@ -1814,12 +1814,22 @@ void MainWindow::renderStructuredPresentation(MemsEcuFamily sampleFamily,const Q
     m_ui->e_ignition_advance->setProperty("session220Unavailable",!advanceAvailable);
     m_ui->e_ignition_advance->setProperty("sessionCorrectionValue",advanceAvailable?values.value(advanceKey):QVariant());
     if(advanceAvailable)m_ui->e_ignition_advance->setValue(values.value(advanceKey).toDouble());
-    m_ui->e_lambda->setProperty("session220Unavailable",!available(QStringLiteral("lambda_mv")));
+    const QString lambdaKey=is2J?QStringLiteral("lambda_sensor_estimated_mv"):QStringLiteral("lambda_mv");
+    for(QObject *g:{static_cast<QObject*>(m_ui->m_lambda_voltage),static_cast<QObject*>(m_ui->e_lambda)}){
+        g->setProperty("session220Unavailable",!available(lambdaKey));
+        if(is2J){
+            g->setProperty("sessionGaugeTitle",I18n::mems2JAdditionalLabel(lambdaKey,QStringLiteral("Tension sonde lambda estimée")));
+            g->setProperty("sessionGaugeMin",0.0);
+            g->setProperty("sessionGaugeMax",1000.0);
+            g->setProperty("sessionCorrectionValue",available(lambdaKey)?values.value(lambdaKey):QVariant());
+        }else for(const char *p:{"sessionGaugeTitle","sessionGaugeMin","sessionGaugeMax","sessionCorrectionValue"})
+            g->setProperty(p,QVariant());
+    }
     m_ui->m_revCounter_exhaust->setProperty("session220Unavailable",!available(QStringLiteral("rpm")));
     m_ui->m_revCounter->setProperty("session220Unavailable",!available(QStringLiteral("rpm")));
     m_ui->m_mapGauge->setProperty("session220Unavailable",!available(QStringLiteral("map_kpa")));
     m_ui->m_battery->setProperty("session220Unavailable",!available(QStringLiteral("battery_v")));
-    m_ui->m_lambda_voltage->setProperty("session220Unavailable",!available(QStringLiteral("lambda_mv")));
+    // Both lambda gauges were updated together above.
     const bool throttleDegrees=offline?is2J:values.contains(QStringLiteral("throttle_deg"));
     const bool throttleAvailable=available(throttleDegrees?QStringLiteral("throttle_deg"):QStringLiteral("throttle_mv"));
     const double throttle=values.value(throttleDegrees?QStringLiteral("throttle_deg"):QStringLiteral("throttle_mv")).toDouble();
@@ -1994,9 +2004,11 @@ void MainWindow::displayDiagnosticReceipt(MemsEcuFamily sampleFamily,
       m_ui->m_mapGauge->setValue(values.value(QStringLiteral("map_kpa")).toDouble());
     if (available(QStringLiteral("battery_v")))
       m_ui->m_battery->setValue(values.value(QStringLiteral("battery_v")).toDouble());
-    if (available(QStringLiteral("lambda_mv")))
+    const QString lambdaKey=sampleFamily==MemsEcuFamily::Mems2J?
+        QStringLiteral("lambda_sensor_estimated_mv"):QStringLiteral("lambda_mv");
+    if (available(lambdaKey))
     {
-      const double mv=values.value(QStringLiteral("lambda_mv")).toDouble();
+      const double mv=values.value(lambdaKey).toDouble();
       m_ui->m_lambda_voltage->setValue(mv);
       m_ui->e_lambda->setValue(mv);
     }
@@ -2048,6 +2060,9 @@ void MainWindow::displayDiagnosticReceipt(MemsEcuFamily sampleFamily,
     bar->setFormat(bar->property("session2JPositionFormat").toString());
     bar->setProperty("session2JPosition",false);
   }
+  for(QObject *g:{static_cast<QObject*>(m_ui->m_lambda_voltage),static_cast<QObject*>(m_ui->e_lambda)})
+      for(const char *p:{"sessionGaugeTitle","sessionGaugeMin","sessionGaugeMax","sessionCorrectionValue"})
+          g->setProperty(p,QVariant());
   // Restore the original overview semantics before either complete or
   // partial ordinary-family presentation.
   for(const char *p:{"sessionGaugeTitle","session219Unit","sessionGaugeMin","sessionGaugeMax"})
@@ -3233,6 +3248,9 @@ void MainWindow::onDisconnect()
   m_ui->e_IdleDecay_lcd->display(0);
   m_ui->e_IdleSpeed_lcd->display(0);
   m_ui->e_IgnitionAdvance_lcd->display(0);
+  for(QObject *g:{static_cast<QObject*>(m_ui->m_lambda_voltage),static_cast<QObject*>(m_ui->e_lambda)})
+      for(const char *p:{"sessionGaugeTitle","sessionGaugeMin","sessionGaugeMax","sessionCorrectionValue"})
+          g->setProperty(p,QVariant());
   m_ui->e_lambda->setValue(0);
   m_ui->m_revCounter_exhaust->setValue(0);
   m_ui->e_idle_error->setValue(0);
