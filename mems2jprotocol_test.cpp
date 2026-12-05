@@ -2533,6 +2533,42 @@ int main(int argc, char **argv)
         ok&=require(faultBitIds(variant).isEmpty()&&decodeFaults(variant).isEmpty(),
             "2J wrong service never produces a fault");
     }
+    // CB readback verifies all five historical masks, not every current
+    // bit. An unknown historical bit cannot be ignored as a missing label.
+    {
+        using Result=FaultClearReadback;
+        QByteArray cleared(28,char(0));cleared[0]=char(0x61);cleared[1]=char(0x19);
+        cleared[12]=char(4);cleared[15]=char(0x20);cleared[23]=char(1);cleared[26]=char(2);
+        ok&=require(faultClearReadback(cleared)==Result::HistoriesCleared&&
+            !decodeFaults(cleared).isEmpty(),"CB five histories clear while present/detected faults persist");
+        for(int index:{2,3,4,5,6,7,8,9,18,19,20,21,24,25,27}){
+            auto stillStored=cleared;stillStored[index]=char(0x80);
+            ok&=require(faultClearReadback(stillStored)==Result::HistoriesRemain,"CB every historical byte checked even if unknown");
+        }
+        ok&=require(faultClearReadback(cleared.left(27))==Result::Unavailable&&
+            faultClearReadback(QByteArray::fromHex("71cb"))==Result::Unavailable&&
+            faultClearReadback(QByteArray::fromHex("7f2110"))==Result::Unavailable,"CB ACK, refusal and short readback do not prove clear");
+        QVariantMap sample;
+        noteFaultReadSuccess(&sample,capturedFaults,true);
+        const auto prior=sample;
+        const qint64 now=QDateTime::currentMSecsSinceEpoch();
+        archiveFaultReadBeforeClear(&sample);
+        const auto ack=MemsStructuredSample::clearAcknowledgementEvidence(prior,QByteArray::fromHex("71cb"),now);
+        ok&=require(!faultReportReceipt(ack,now).current&&!faultReportReceipt(sample,now).current&&
+            faultReportReceipt(ack,now).faults==decodeFaults(capturedFaults),"CB ACK retains pre-clear report without current status");
+        noteFaultReadSuccess(&sample,cleared,true);
+        auto report=faultReportReceipt(sample,QDateTime::currentMSecsSinceEpoch());
+        ok&=require(report.current&&report.complete&&!report.interpreted()&&report.faults==decodeFaults(cleared)&&
+            report.unassigned==unassignedFaultBits(cleared),"CB report reflects new packet including unknown and persistent current bits");
+        noteFaultReadFailure(&sample);
+        report=faultReportReceipt(sample,QDateTime::currentMSecsSinceEpoch());
+        ok&=require(!report.current&&!report.complete&&report.faults==decodeFaults(cleared),"CB failed later read retains dated evidence without current status");
+        sample.insert(QStringLiteral("_faults_current"),true);
+        sample.insert(QStringLiteral("_faults_complete"),true);
+        sample.insert(QStringLiteral("faults_raw"),QStringLiteral("63 19 00"));
+        report=faultReportReceipt(sample,QDateTime::currentMSecsSinceEpoch());
+        ok&=require(!report.current&&!report.complete&&report.faults.isEmpty(),"2J report ignores a wrong-service packet despite inconsistent metadata");
+    }
     // Recorded ADJMP002-compatible packet: keep the actual stored low/high
     // masks and current analog mask separate, even for an unknown ROM.
     const auto registers=faultRegisterEvidence(capturedFaults);

@@ -125,9 +125,38 @@ bool MEMSInterface::guardedClearFaults()
                 prior,acknowledgement,QDateTime::currentMSecsSinceEpoch());
             if(!evidence.isEmpty())
                 publishTerminalEvidence(evidence,family==MemsEcuFamily::Mems3?QStringLiteral("MEMS3"):QStringLiteral("MEMS2J"));
+            if(family==MemsEcuFamily::Mems2J){
+                // Record ACK first, then perform one distinct readback.
+                // Keep the existing user-facing ACK message (it explicitly
+                // says the result must be confirmed by a new reading).
+                const auto beforeRead=m_mems2j->values();
+                const auto result=m_mems2j->readFaultsAfterClear(cancelled);
+                const auto afterRead=m_mems2j->values();
+                const auto faults=m_mems2j->faults();
+                {
+                    QMutexLocker locker(&m_dataMutex);
+                    m_mems2jValues=afterRead;m_mems2jFaults=faults;
+                }
+                if(MemsStructuredSample::hasNewEvidence(afterRead,beforeRead)){
+                    if(cancelled())publishTerminalEvidence(afterRead,QStringLiteral("MEMS2J"));
+                    else{
+                        auto record=afterRead;
+                        record.insert(QStringLiteral("_cycle_received_at"),QDateTime::currentMSecsSinceEpoch());
+                        emit structuredDiagnosticReceipt(record,QStringLiteral("MEMS2J"),faults);
+                    }
+                }
+                using Result=Mems2JProtocol::FaultClearReadback;
+                emit resetCommandDiagnostic(result==Result::HistoriesCleared?
+                    QStringLiteral("CLEAR2J_CB_ACK_RELECTURE_5_HISTORIQUES_ZERO"):
+                    result==Result::HistoriesRemain?
+                    QStringLiteral("CLEAR2J_CB_ACK_RELECTURE_HISTORIQUES_NON_NULS"):
+                    QStringLiteral("CLEAR2J_CB_ACK_RELECTURE_NON_CONCLUANTE"));
+                // No claim about nonvolatile persistence or current faults.
+                return true; // ACK only, existing message remains accurate
+            }
             QMutexLocker locker(&m_dataMutex);
-            m_mems2jValues=family==MemsEcuFamily::Mems2J?m_mems2j->values():m_mems3->values();
-            m_mems2jFaults=family==MemsEcuFamily::Mems2J?m_mems2j->faults():m_mems3->faults();
+            m_mems2jValues=m_mems3->values();
+            m_mems2jFaults=m_mems3->faults();
         }
         return ok;
     }

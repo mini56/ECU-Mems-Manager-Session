@@ -28,6 +28,7 @@
 #include "mems16na_received.h"
 #include "mems219_units.h"
 #include "mems_structured_sample_qt.h"
+#include "mems2jprotocol.h"
 #include "memscorrection_presentation.h"
 #include "mems220_presentation.h"
 #include "memsextendeddtc_presentation.h"
@@ -611,10 +612,13 @@ QString DiagnosticPanel::buildReport() const
                 QString::fromLatin1(payload.toHex(' ').toUpper())+QStringLiteral(" — ")+
                 QDateTime::fromMSecsSinceEpoch(ms).toString(QStringLiteral("dd/MM/yyyy hh:mm:ss"));
         }
-        const bool current=MemsStructuredSample::currentFaultRead(m_mems2jValues,QDateTime::currentMSecsSinceEpoch());
-        const bool complete=!partial&&current&&m_mems2jValues.value(QStringLiteral("_faults_complete")).toBool();
+        const auto now=QDateTime::currentMSecsSinceEpoch();
+        const bool is2J=m_structuredEcuName==QStringLiteral("MEMS 2J");
+        const auto receipt=is2J?Mems2JProtocol::faultReportReceipt(m_mems2jValues,now):Mems2JProtocol::FaultReportReceipt{};
+        const bool current=is2J?receipt.current:MemsStructuredSample::currentFaultRead(m_mems2jValues,now);
+        const bool complete=is2J?receipt.complete:(!partial&&current&&m_mems2jValues.value(QStringLiteral("_faults_complete")).toBool());
         if (!complete)report<<I18n::text(29048);
-        const auto unassigned=m_mems2jValues.value(QStringLiteral("_faults_uninterpreted")).toStringList();
+        const auto unassigned=is2J?receipt.unassigned:m_mems2jValues.value(QStringLiteral("_faults_uninterpreted")).toStringList();
         if(!unassigned.isEmpty())report<<I18n::text(29002)<<unassigned;
         if (complete && unassigned.isEmpty() && m_mems2jFaults.isEmpty())
             report << (m_structuredEcuName==QStringLiteral("MEMS 3")?I18n::text(2974302):I18n::text(2982204));
@@ -713,7 +717,8 @@ void DiagnosticPanel::update2JData(const QVariantMap &values, const QStringList 
     m_structuredEcuName=family;
     m_haveData=true;
     m_mems2jValues=values;
-    m_mems2jFaults=faults;
+    m_mems2jFaults=family==QStringLiteral("MEMS 2J")?
+        Mems2JProtocol::faultReportReceipt(values,QDateTime::currentMSecsSinceEpoch()).faults:faults;
     m_coolantConnected=true;m_coolantFresh.start();
     if(!diagnosticFresh()){
         invalidateCoolantTest(false);
@@ -771,12 +776,16 @@ void DiagnosticPanel::rebuildStructured(bool offline)
         refreshFaultTextColors();
         return;
     }
-    const bool currentFaultRead=MemsStructuredSample::currentFaultRead(values,now);
+    const bool is2J=family==QStringLiteral("MEMS 2J");
+    const auto receipt=is2J?Mems2JProtocol::faultReportReceipt(values,now):Mems2JProtocol::FaultReportReceipt{};
+    const bool currentFaultRead=is2J?receipt.current:MemsStructuredSample::currentFaultRead(values,now);
+    const bool complete=is2J?receipt.complete:values.value(QStringLiteral("_faults_complete")).toBool();
+    const bool interpreted=is2J?receipt.interpreted():MemsStructuredSample::faultInterpretationComplete(values);
     m_score->setText(QStringLiteral("%1 : %2")
          .arg(family==QStringLiteral("MEMS 3")?I18n::text(2982214):
                   I18n::text(2982215))
          .arg(!currentFaultRead?QStringLiteral("--"):
-            MemsStructuredSample::faultInterpretationComplete(values)?QString::number(faults.size()):
+            interpreted?QString::number(faults.size()):
             faults.isEmpty()?QStringLiteral("--"):QString::number(faults.size())+QStringLiteral("+")));
 
     addCheck(I18n::text(2982206),family,
@@ -860,13 +869,14 @@ void DiagnosticPanel::rebuildStructured(bool offline)
         addCheck(family==QStringLiteral("MEMS 3")?QStringLiteral("DTC MEMS 3"):
                  QStringLiteral("Bit MEMS 2J"),fault,
                  currentFaultRead?I18n::text(2982211):I18n::text(2974001),I18n::text(2982224));
-    if(!currentFaultRead||!values.value(QStringLiteral("_faults_complete")).toBool())
+    if(!currentFaultRead||!complete)
         addCheck(QStringLiteral("DTC"),QStringLiteral("--"),I18n::text(6849),I18n::text(29048));
-    else if (faults.isEmpty()&&MemsStructuredSample::faultInterpretationComplete(values))
+    else if (faults.isEmpty()&&interpreted)
         addCheck(family==QStringLiteral("MEMS 3")?QStringLiteral("DTC MEMS 3"):I18n::text(2982225),
                  family==QStringLiteral("MEMS 3")?I18n::text(2974302):I18n::text(2982226),
                  I18n::text(2982227),I18n::text(2982228));
-    for(const auto &raw:values.value(QStringLiteral("_faults_uninterpreted")).toStringList())
+    const auto unassigned=is2J?receipt.unassigned:values.value(QStringLiteral("_faults_uninterpreted")).toStringList();
+    for(const auto &raw:unassigned)
         addCheck(QStringLiteral("61/19"),raw,I18n::text(29002),
                  currentFaultRead?I18n::text(29112):I18n::text(2974001));
     m_report->setPlainText(buildReport());

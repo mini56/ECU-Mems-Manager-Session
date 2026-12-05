@@ -312,3 +312,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - [Lot 192 — P08 états et identités DTC](SUIVI_CORRECTIONS_SESSION_354.md#lot-192--p08--états-et-identités-des-dtc-2j) : rôles et états distincts, identités offset/masque, regroupement interne, liste et voyants même reçu; tests sources non exécutés; P08 ouverte. Aucun run.
 
 - [Lot 193 — P08 regroupement raccordé](SUIVI_CORRECTIONS_SESSION_354.md#lot-193--p08--raccordement-du-regroupement-par-composant) : un voyant par composant 2J, états et masques individuels conservés; tests sources non exécutés; P08 ouverte. Aucun run.
+
+- [Lot 194 — P08 rapport et relecture CB](SUIVI_CORRECTIONS_SESSION_354.md#lot-194--p08--rapports-et-relecture-après-effacement-cb) : relecture unique, quinze octets historiques contrôlés, rapport ancré sur reçu réel, ACK et état vérifié séparés; tests sources non exécutés; P08 ouverte. Aucun run.

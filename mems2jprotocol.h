@@ -725,6 +725,17 @@ inline bool learnedAdaptationsAtDefaults(const QByteArray &payload){
     for(int i=2;i<payload.size();i+=2)if(u16(payload,i)!=0)return false;
     return true;
 }
+// CB clears exactly these five historical registers (lot 70). The four
+// other registers and longer variant bytes are not proven targets of CB.
+// Use all 15 historical bytes, including bits with no textual decoder.
+enum class FaultClearReadback { Unavailable, HistoriesRemain, HistoriesCleared };
+inline FaultClearReadback faultClearReadback(const QByteArray &payload){
+    if(payload.size()<28||!payload.startsWith(QByteArray::fromHex("6119")))
+        return FaultClearReadback::Unavailable;
+    for(int i:{2,3,4,5,6,7,8,9,18,19,20,21,24,25,27})
+        if(byte(payload,i)!=0)return FaultClearReadback::HistoriesRemain;
+    return FaultClearReadback::HistoriesCleared;
+}
 struct LearnedResetReadback {
     int sessionLevel=-1;
     QByteArray adaptations, faults;
@@ -733,9 +744,7 @@ struct LearnedResetReadback {
     // Current faults may persist or reappear. The five historical masks
     // are zero in the learned page defaults (lots 53, 70, 122, 129).
     bool historiesAtDefaults() const{
-        if(!faultsRead())return false;
-        for(int i: {2,3,4,5,6,7,8,9,18,19,20,21,24,25,27})if(byte(faults,i)!=0)return false;
-        return true;
+        return faultClearReadback(faults)==FaultClearReadback::HistoriesCleared;
     }
     bool consistent() const{return adaptationsAtDefaults()&&historiesAtDefaults();}
 };
@@ -1211,6 +1220,24 @@ inline void noteFaultReadFailure(QVariantMap *out){
 // Completeness describes the received layout, not exhaustive bit semantics.
 inline bool faultReadComplete(const QByteArray &reply){
     return reply.size()>=28&&byte(reply,0)==0x61&&byte(reply,1)==0x19;
+}
+// Use the original packet, not an independently supplied label list,
+// to establish the state of a diagnostic report. Retain stale bytes for
+// historical evidence but do not claim a current read from them.
+struct FaultReportReceipt {
+    bool current=false,complete=false;
+    QStringList faults,unassigned;
+    bool interpreted() const{return complete&&unassigned.isEmpty();}
+};
+inline FaultReportReceipt faultReportReceipt(const QVariantMap &values,qint64 now){
+    FaultReportReceipt result;
+    const auto packet=MemsStructuredSample::diagnosticPayload(values.value(QStringLiteral("faults_raw")));
+    if(!isFaultPayload(packet)||MemsStructuredSample::receivedAt(values,QStringLiteral("faults_raw"))<=0)return result;
+    result.faults=decodeFaults(packet);
+    result.unassigned=unassignedFaultBits(packet);
+    result.current=MemsStructuredSample::currentFaultRead(values,now);
+    result.complete=result.current&&values.value(QStringLiteral("_faults_complete")).toBool()&&faultReadComplete(packet);
+    return result;
 }
 // The nine 21/19 descriptors use 4,4,4,4,4,2,2,1,1 byte blocks.
 // Seven XF3 and the ROM correlation in research report 39 identify the
@@ -2390,6 +2417,25 @@ public:
             m_ram.faultClearAcknowledged(&m_values);
         }
         return ok;
+    }
+
+    // Called once after an explicit CB ACK, after the ACK itself has been
+    // recorded by the worker. This is the existing passive 21/19 read;
+    // never resend the mutation or treat missing bytes as cleared masks.
+    FaultClearReadback readFaultsAfterClear(const std::function<bool()> &cancelled){
+        if(!isOpen()||cancelled()||!transportUsable())return FaultClearReadback::Unavailable;
+        const QByteArray request=QByteArray::fromHex("2119");
+        QByteArray actual;
+        const auto status=exchange(request,payloadPrefix(0x19),400,cancelled,&actual);
+        if(status==Status::Positive||status==Status::StoppedPositive){
+            noteFaultReadSuccess(&m_values,actual,faultReadComplete(actual));
+            m_faults=decodeFaults(actual);
+            if(status==Status::Positive&&!cancelled()&&transportUsable())return faultClearReadback(actual);
+        }else{
+            noteFaultReadFailure(&m_values);
+            if(status==Status::Negative||status==Status::StoppedNegative)retainReadRefusal(&m_values,request,actual);
+        }
+        return FaultClearReadback::Unavailable;
     }
 
     QVariantMap values() const { return m_values; }
