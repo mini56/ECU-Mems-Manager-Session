@@ -439,11 +439,11 @@ struct LearnedResetReadback {
     QByteArray adaptations, faults;
     bool adaptationsAtDefaults() const{return learnedAdaptationsAtDefaults(adaptations);}
     bool faultsRead() const{return faults.size()>=28&&faults.startsWith(QByteArray::fromHex("6119"));}
-    // Current faults may persist or reappear. Only the four documented
-    // historical masks in the learned page are relevant to this check.
+    // Current faults may persist or reappear. The five historical masks
+    // are zero in the learned page defaults (lots 53, 70, 122, 129).
     bool historiesAtDefaults() const{
         if(!faultsRead())return false;
-        for(int i: {2,3,4,5,6,7,8,9,18,19,20,21,24,25})if(byte(faults,i)!=0)return false;
+        for(int i: {2,3,4,5,6,7,8,9,18,19,20,21,24,25,27})if(byte(faults,i)!=0)return false;
         return true;
     }
     bool consistent() const{return adaptationsAtDefaults()&&historiesAtDefaults();}

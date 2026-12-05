@@ -44,7 +44,21 @@ int main(int argc, char **argv)
         r.adaptations=QByteArray::fromHex("613a0000000000000000");
         r.faults[10]=char(1);r.faults[14]=char(1);r.faults[22]=char(1);r.faults[26]=char(1);
         ok&=require(r.consistent(),"C9 two-bank readback with current faults");
-        for(int i:{2,6,18,24}){r.faults[i]=char(1);ok&=require(!r.consistent(),"C9 remaining historical mask not confirmed");r.faults[i]=char(0);}
+        // Every bit of the five historical registers must be clear,
+        // including inferred faults in byte 27; current faults are independent.
+        for(int i:{2,3,4,5,6,7,8,9,18,19,20,21,24,25,27})
+            for(int bit=0;bit<8;++bit){
+                r.faults[i]=char(1u<<bit);
+                ok&=require(!r.consistent(),"C9 remaining historical bit not confirmed");
+                r.faults[i]=char(0);
+            }
+        for(int i:{10,11,12,13,14,15,16,17,22,23,26}){
+            const char previous=r.faults.at(i);
+            r.faults[i]=char(0xff);
+            ok&=require(r.consistent(),"C9 independent current/detected register does not block readback");
+            r.faults[i]=previous;
+        }
+        ok&=require(r.consistent(),"C9 all five historical registers cleared");
         r.adaptations[9]=char(1);ok&=require(!r.consistent(),"C9 nonzero second bank");
         r.adaptations=QByteArray::fromHex("613a00000000");ok&=require(!r.consistent(),"C9 truncated adaptations");
         r.adaptations=QByteArray::fromHex("613a000000000000");r.faults.truncate(27);ok&=require(!r.consistent(),"C9 truncated fault read");
