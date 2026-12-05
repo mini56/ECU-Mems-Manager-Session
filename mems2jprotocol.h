@@ -768,7 +768,20 @@ inline bool takeFramedPayload(QByteArray &buffer,const QByteArray &lastSent,QByt
         if(buffer.size()<n+2)return false;
         const auto candidate=buffer.left(n+2);
         QByteArray decoded;
-        if(!unpack(candidate,&decoded)){buffer.remove(0,1);continue;}
+        if(!unpack(candidate,&decoded)){
+            // A service 23 positive envelope has a payload length of
+            // 1 + the requested byte count. If that independent length
+            // agrees, discard the entire damaged envelope instead of
+            // reading its corrupted service/data as new frame lengths.
+            // SESSION 354: 1F 67 ... 94 after 23 00 04 14 1E.
+            // This is NOT a valid reply and must not release the RAM
+            // address context. Raw RX evidence remains in the trace.
+            const bool knownRamEnvelope=lastSent.size()==7&&
+                byte(lastSent,0)==5&&byte(lastSent,1)==0x23&&
+                unpack(lastSent,nullptr)&&n==int(byte(lastSent,5))+1;
+            buffer.remove(0,knownRamEnvelope?n+2:1);
+            continue;
+        }
         buffer.remove(0,n+2);
         if(candidate==lastSent)continue;
         if(payload)*payload=decoded;
