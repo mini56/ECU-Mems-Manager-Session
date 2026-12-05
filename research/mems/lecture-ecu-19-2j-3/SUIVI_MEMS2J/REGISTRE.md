@@ -341,3 +341,5 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 - [Lot 190 — P07 répétitions et sauvegarde](SUIVI_CORRECTIONS_SESSION_354.md#lot-190--p07--répétitions-strictes-et-sauvegarde-des-dossiers-2j) : schéma 1 conservé, doublons stricts de cycles numérotés uniquement, contexte de reconnexion invalidé en cas d'échec CSV; tests sources non exécutés; P07 ouverte. Aucun run.
 
 - [Lot 191 — P07 clôturée sur sources](SUIVI_CORRECTIONS_SESSION_354.md#lot-191--p07--encodage-et-revue-finale-sur-sources) : UTF-8 avec BOM, compatibilité du schéma, revue du cycle des dossiers et tests sources préparés; volume réel et essais P12. P08 courante, aucun run.
+
+- [Lot 192 — P08 états et identités DTC](SUIVI_CORRECTIONS_SESSION_354.md#lot-192--p08--états-et-identités-des-dtc-2j) : rôles et états distincts, identités offset/masque, regroupement interne, liste et voyants même reçu; tests sources non exécutés; P08 ouverte. Aucun run.

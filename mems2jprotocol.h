@@ -917,12 +917,82 @@ inline const QList<FaultBitLabel>& faultBitLabels(){
     };
     return bits;
 }
+// The same physical component can have several independent register bits.
+// Never infer that a logged high/low voltage is still present, or that a
+// latched detection is an instantaneous electrical fault.
+enum class FaultBitRole { Historical, Present, Detected, VariantHistorical, Unclassified };
+enum class FaultBitState { Unavailable, Clear, Set };
+inline bool isFaultPayload(const QByteArray &p){
+    return p.size()>=2&&byte(p,0)==0x61&&byte(p,1)==0x19;
+}
+inline QString faultBitIdentity(const FaultBitLabel &bit){
+    return QStringLiteral("%1_%2").arg(bit.index).arg(unsigned(bit.mask));
+}
+inline FaultBitRole faultBitRole(int index){
+    if(index>=2&&index<=9)return FaultBitRole::Historical;
+    if(index>=10&&index<=13)return FaultBitRole::Present;
+    if((index>=14&&index<=17)||index==22||index==23)return FaultBitRole::Detected;
+    if((index>=18&&index<=21)||index==24||index==25||index==27)return FaultBitRole::Historical;
+    if(index==26)return FaultBitRole::Present;
+    if(index==28)return FaultBitRole::VariantHistorical;
+    return FaultBitRole::Unclassified;
+}
+inline bool storedFaultBit(int index){
+    const auto role=faultBitRole(index);
+    return role==FaultBitRole::Historical||role==FaultBitRole::VariantHistorical;
+}
+inline FaultBitState faultBitState(const QByteArray &p,const FaultBitLabel &bit){
+    if(!isFaultPayload(p)||bit.index<2||p.size()<=bit.index)return FaultBitState::Unavailable;
+    return (byte(p,bit.index)&bit.mask)?FaultBitState::Set:FaultBitState::Clear;
+}
+inline QString analogFaultComponent(int lowIndex,unsigned mask){
+    return QStringLiteral("analog_%1_%2").arg(lowIndex).arg(mask);
+}
+// Explicit register/channel correlation, independent of translated labels
+// and ECU identity. Grouping does not merge or discard the individual bits.
+inline QString faultComponentId(const FaultBitLabel &bit){
+    const int i=bit.index;const unsigned m=bit.mask;
+    if(i>=2&&i<=13)return analogFaultComponent(2+(i-2)%4,m);
+    if(i==15||i==19){
+        if(m==1)return QStringLiteral("vis_vvt");
+        if(m==2||m==4||m==8||m==16)return QStringLiteral("drive_%1").arg(m);
+    }
+    if(i==23||i==25){
+        switch(m){
+        case 8:return analogFaultComponent(5,1);
+        case 4:return analogFaultComponent(4,16);
+        case 2:return analogFaultComponent(5,2);
+        case 1:return analogFaultComponent(4,4);
+        }
+    }
+    if(i==24&&m==2)return QStringLiteral("engine_sync");
+    if(i==26||i==27||i==28){
+        if(m==1)return QStringLiteral("road_speed");
+        if(m==2)return QStringLiteral("gearbox_link");
+        if(i!=28&&m==16)return QStringLiteral("fuel_feedback_1");
+        if(i!=28&&m==32)return QStringLiteral("fuel_feedback_2");
+        if(i==28&&m==16)return QStringLiteral("fuel_feedback_variant");
+    }
+    return QStringLiteral("bit_")+faultBitIdentity(bit);
+}
+struct FaultBitObservation { FaultBitLabel bit; FaultBitRole role; FaultBitState state; };
+inline QMap<QString,QList<FaultBitObservation>> faultComponents(const QByteArray &p){
+    QMap<QString,QList<FaultBitObservation>> result;
+    for(const auto &bit:faultBitLabels())
+        result[faultComponentId(bit)].append(FaultBitObservation{bit,faultBitRole(bit.index),faultBitState(p,bit)});
+    return result;
+}
+inline QStringList faultBitIds(const QByteArray &p){
+    QStringList result;
+    for(const auto &bit:faultBitLabels())
+        if(faultBitState(p,bit)==FaultBitState::Set)result<<faultBitIdentity(bit);
+    return result;
+}
 inline QStringList decodeFaults(const QByteArray &p)
 {
     QStringList result;
-    if(p.size()<2||byte(p,0)!=0x61||byte(p,1)!=0x19)return result;
     for(const auto &b:faultBitLabels())
-        if(p.size()>b.index&&(byte(p,b.index)&b.mask))
+        if(faultBitState(p,b)==FaultBitState::Set)
             result.append(QString::fromUtf8(b.text));
     return result;
 }

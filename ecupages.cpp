@@ -285,11 +285,11 @@ static QLedIndicator *additionalLed(QWidget *parent,const QString &name,bool sta
 // Same fault cards and LED/help components; 2J has its own packet offsets.
 static bool stored2JBit(int index)
 {
-    return index<10||(index>=18&&index<=21)||index==24||index==25||index>=27;
+    return Mems2JProtocol::storedFaultBit(index);
 }
 static QString fault2JId(const Mems2JProtocol::FaultBitLabel &bit)
 {
-    return QStringLiteral("%1_%2").arg(bit.index).arg(unsigned(bit.mask));
+    return Mems2JProtocol::faultBitIdentity(bit);
 }
 // Lot 130: the second-group temperature bits describe a coherence
 // check, not a second electrical fault or an instantaneous threshold alarm.
@@ -1491,8 +1491,9 @@ static void update2JFaultIndicators(QMainWindow *window,bool received,const QVar
     };
     for(const auto &bit:Mems2JProtocol::faultBitLabels()){
         const auto id=fault2JId(bit);
-        const bool known=packet.size()>bit.index;
-        const bool fault=known&&(Mems2JProtocol::byte(packet,bit.index)&bit.mask);
+        const auto state=Mems2JProtocol::faultBitState(packet,bit);
+        const bool known=state!=Mems2JProtocol::FaultBitState::Unavailable;
+        const bool fault=state==Mems2JProtocol::FaultBitState::Set;
         updateLamp(QStringLiteral("errors2JBitLed")+id,known,fault);
         if(auto *label=window->findChild<QLabel*>(QStringLiteral("errors2JBitLabel")+id)){
             const QString title=QString::fromUtf8(bit.text);
@@ -1543,6 +1544,15 @@ void updateErrorStructuredFaults(QMainWindow *window,const QString &family,const
     if(!window)return;
     const bool is2J=family==QStringLiteral("MEMS 2J");
     const bool catalogue3=offline&&family==QStringLiteral("MEMS 3");
+    // All existing 2J DTC consumers in this page must use the same receipt.
+    // A cached description list is not proof of a set bit in this packet.
+    const QByteArray faultPacket=is2J&&received&&values?
+        MemsStructuredSample::diagnosticPayload(values->value(QStringLiteral("faults_raw"))):QByteArray();
+    const QStringList displayedFaults=is2J?Mems2JProtocol::decodeFaults(faultPacket):faults;
+    if(is2J){
+        received=received&&Mems2JProtocol::isFaultPayload(faultPacket);
+        complete=received&&complete&&Mems2JProtocol::faultReadComplete(faultPacket);
+    }
     // Reuse the same structured DTC widget, without showing 2J bit panels
     // for the MEMS 3 documentary view.
     setMems2JErrorLayout(window,is2J||catalogue3);
@@ -1577,11 +1587,11 @@ void updateErrorStructuredFaults(QMainWindow *window,const QString &family,const
     }
     if(auto *list=window->findChild<QPlainTextEdit*>(QStringLiteral("errorsStructuredFaultList"))){
         QStringList lines{family+QStringLiteral(" — DTC")};
-        if(received)lines<<faults;
-        const QStringList unassigned=is2J&&received&&values?values->value(QStringLiteral("_faults_uninterpreted")).toStringList():QStringList();
+        if(received)lines<<displayedFaults;
+        const QStringList unassigned=is2J&&received?Mems2JProtocol::unassignedFaultBits(faultPacket):QStringList();
         if(!unassigned.isEmpty())lines<<I18n::text(29002)<<unassigned;
         if(!received||!complete)lines<<I18n::text(29048);
-        else if(faults.isEmpty()&&unassigned.isEmpty())lines<<I18n::text(29003);
+        else if(displayedFaults.isEmpty()&&unassigned.isEmpty())lines<<I18n::text(29003);
         if(catalogue3){
             // Exact IDs already implemented by Mems3Protocol::faultDescription.
             // These are descriptions, never present/stored fault observations.

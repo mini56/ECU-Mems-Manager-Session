@@ -46,6 +46,7 @@
 #include "mems_partial_values.h"
 #include "mems_partial_state.h"
 #include "mems_structured_sample_qt.h"
+#include "mems2jprotocol.h"
 #include "memscorrection_presentation.h"
 #include "mems220_presentation.h"
 #include "ecupages.h"
@@ -2081,7 +2082,11 @@ void MainWindow::displayDiagnosticReceipt(MemsEcuFamily sampleFamily,
     updateErrorStructuredFaults(this,family,faults,MemsStructuredSample::currentFaultRead(values,now),values.value(QStringLiteral("_faults_complete")).toBool(),&values);
     if(MemsStructuredSample::currentFaultRead(values,now)){
       QSet<QString> currentFaults;
-      for(const auto &fault:faults)currentFaults.insert(fault);
+      // The 2J table contains identical descriptions at different offsets
+      // (27/28). A label cannot identify an independent diagnostic bit.
+      const auto identities=family==QStringLiteral("MEMS 2J")?
+          Mems2JProtocol::faultBitIds(MemsStructuredSample::diagnosticPayload(values.value(QStringLiteral("faults_raw")))):faults;
+      for(const auto &fault:identities)currentFaults.insert(fault);
       if(m_previousStructuredFaultsValid&&!(currentFaults-m_previousStructuredFaults).isEmpty()){
         QApplication::beep();
         QApplication::alert(this,3000);

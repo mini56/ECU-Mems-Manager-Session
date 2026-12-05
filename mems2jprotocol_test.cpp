@@ -2484,6 +2484,46 @@ int main(int argc, char **argv)
     ok&=require(capturedFaults.size()==28&&faultReadComplete(capturedFaults),"captured MKC104290 28 byte DTC layout");
     ok&=require(!faultReadComplete(capturedFaults.left(27))&&!faultReadComplete(QByteArray(28,char(0))),"short or wrong service not complete");
     ok&=require(decodeFaults(capturedFaults).size()==9,"actual positive DTC bits including ambient pressure low and active");
+    // Each decoded bit remains independent even after component grouping.
+    {
+        using Role=FaultBitRole;using State=FaultBitState;
+        const auto groups=faultComponents(capturedFaults);
+        QSet<QString> all,asserted;
+        int total=0;
+        for(auto it=groups.cbegin();it!=groups.cend();++it)for(const auto &obs:it.value()){
+            ++total;all.insert(faultBitIdentity(obs.bit));
+            if(obs.state==State::Set)asserted.insert(faultBitIdentity(obs.bit));
+        }
+        ok&=require(total==faultBitLabels().size()&&all.size()==total&&asserted.size()==decodeFaults(capturedFaults).size(),
+            "2J component grouping retains every offset/mask and all asserted bits");
+        QByteArray partial(13,char(0));partial[0]=char(0x61);partial[1]=char(0x19);
+        partial[4]=char(4);partial[8]=char(4);
+        auto coolant=faultComponents(partial).value(analogFaultComponent(4,4));
+        int historical=0,presentClear=0,unavailable=0;
+        for(const auto &obs:coolant){
+            if(obs.role==Role::Historical&&obs.state==State::Set)++historical;
+            if(obs.role==Role::Present&&obs.state==State::Clear)++presentClear;
+            if(obs.state==State::Unavailable)++unavailable;
+        }
+        ok&=require(coolant.size()==5&&historical==2&&presentClear==1&&unavailable==2,
+            "2J stored low and high coolant bits do not become present; missing coherence bytes unavailable");
+        partial[12]=char(4);
+        coolant=faultComponents(partial).value(analogFaultComponent(4,4));
+        int presentSet=0;
+        for(const auto &obs:coolant)if(obs.role==Role::Present&&obs.state==State::Set)++presentSet;
+        ok&=require(presentSet==1&&faultBitRole(15)==Role::Detected&&faultBitRole(23)==Role::Detected&&
+            faultBitRole(27)==Role::Historical&&faultBitRole(28)==Role::VariantHistorical,
+            "2J present, detected, historical and optional variant registers distinguished");
+        QByteArray variant(29,char(0));variant[0]=char(0x61);variant[1]=char(0x19);
+        variant[27]=char(1);variant[28]=char(1);
+        ok&=require(decodeFaults(variant).size()==2&&decodeFaults(variant).first()==decodeFaults(variant).last()&&
+            faultBitIds(variant)==QStringList{QStringLiteral("27_1"),QStringLiteral("28_1")}&&
+            faultComponents(variant).value(QStringLiteral("road_speed")).size()==3,
+            "2J equal legacy descriptions do not collapse two independent mask identities");
+        variant[0]=char(0x63);
+        ok&=require(faultBitIds(variant).isEmpty()&&decodeFaults(variant).isEmpty(),
+            "2J wrong service never produces a fault");
+    }
     // Recorded ADJMP002-compatible packet: keep the actual stored low/high
     // masks and current analog mask separate, even for an unknown ROM.
     const auto registers=faultRegisterEvidence(capturedFaults);
