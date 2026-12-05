@@ -788,8 +788,36 @@ bool verifyUi(MainWindow &window)
             QVariantMap temperatures=completeReceipt;
             Mems2JProtocol::decodeMeasurement(0x00,QByteArray::fromHex("61000b100b100b1008b80b140b140251108800fc08b8"),&temperatures);
             updateRawData2JBytes(raw,temperatures);
+            auto *tabs=window.findChild<QTabWidget*>(QStringLiteral("Tab_main"));
+            const int previous=tabs?tabs->currentIndex():-1;
+            int rawIndex=-1;
+            if(tabs)for(int index=0;index<tabs->count();++index)
+                if(actualPage(tabs->widget(index))==raw){rawIndex=index;break;}
+            auto *scroll=rawIndex>=0?qobject_cast<QScrollArea*>(tabs->widget(rawIndex)):nullptr;
+            const int oldMaximum=scroll?scroll->maximumHeight():QWIDGETSIZE_MAX;
+            if(scroll){tabs->setCurrentIndex(rawIndex);scroll->setMaximumHeight(120);}
+            QCoreApplication::processEvents();fitRawDataPage(raw);QCoreApplication::processEvents();
+            QLabel *readRow=nullptr;int readOffset=0;
+            if(scroll){
+                auto *bar=scroll->verticalScrollBar();
+                bar->setValue(bar->maximum()/2);
+                for(auto *panel:raw->findChildren<QWidget*>(QStringLiteral("structured2JBytes"))){
+                    auto *grid=qobject_cast<QGridLayout*>(panel->layout());
+                    for(int row=0;grid&&row<grid->count()/4;++row){
+                        auto *label=qobject_cast<QLabel*>(grid->itemAtPosition(row,1)->widget());
+                        const int y=label->mapTo(scroll->viewport(),QPoint()).y();
+                        if(label->isVisible()&&y<=0&&(!readRow||y>readOffset)){readRow=label;readOffset=y;}
+                    }
+                }
+            }
+            const auto rawAnchored=[&](){
+                return scroll&&readRow&&scroll->verticalScrollBar()->value()>0&&
+                    qAbs(readRow->mapTo(scroll->viewport(),QPoint()).y()-readOffset)<=1;
+            };
+            const bool initiallyAnchored=rawAnchored();
             Mems2JProtocol::beginMeasurementAttempt(&temperatures,0x00);
-            updateRawData2JBytes(raw,temperatures);
+            updateRawData2JBytes(raw,temperatures);QCoreApplication::processEvents();
+            const bool afterFailure=rawAnchored();
             QVector<QLabel*> labels;QVector<int> minima;
             for(auto *panel:raw->findChildren<QWidget*>(QStringLiteral("structured2JBytes"))){
                 auto *grid=qobject_cast<QGridLayout*>(panel->layout());
@@ -808,6 +836,11 @@ bool verifyUi(MainWindow &window)
                         grid->rowMinimumHeight(row)>=minima.at(i);
             }
             ok=check(stable&&i==labels.size(),"P05 raw row identity and noncontracting height after read recovery")&&ok;
+            QCoreApplication::processEvents();
+            ok=check(initiallyAnchored&&afterFailure&&rawAnchored(),"P05 raw viewport keeps the same description and pixel offset on failure and recovery")&&ok;
+            if(scroll)scroll->setMaximumHeight(oldMaximum);
+            if(previous>=0)tabs->setCurrentIndex(previous);
+            QCoreApplication::processEvents();
             clearRawData2JBytes(raw);
             ok=check(!raw->property("session2JRawRows").toBool(),"legacy raw data layout restored")&&ok;
         }
@@ -823,17 +856,50 @@ bool verifyUi(MainWindow &window)
         if(batteryTable){
             auto *identity=batteryTable->item(batteryRow,0);
             const int width=batteryTable->columnWidth(0);
+            // Put a real viewport below the row which will grow. Restrict
+            // only the test viewport; restore the normal UI afterwards.
+            auto *tabs=window.findChild<QTabWidget*>(QStringLiteral("Tab_main"));
+            const int previous=tabs?tabs->currentIndex():-1;
+            int summaryIndex=-1;
+            if(tabs)for(int index=0;index<tabs->count();++index)
+                if(tabs->widget(index)==summary||tabs->widget(index)->isAncestorOf(summary)){summaryIndex=index;break;}
+            const int oldMaximum=batteryTable->maximumHeight();
+            if(summaryIndex>=0)tabs->setCurrentIndex(summaryIndex);
+            batteryTable->setMaximumHeight(120);
+            QCoreApplication::processEvents();
+            int target=batteryRow+1;
+            while(target<batteryTable->rowCount()&&batteryTable->isRowHidden(target))++target;
+            if(target<batteryTable->rowCount())
+                batteryTable->scrollToItem(batteryTable->item(target,0),QAbstractItemView::PositionAtTop);
+            auto *bar=batteryTable->verticalScrollBar();
+            bar->setValue(bar->value()+2);
+            const int first=batteryTable->rowAt(0);
+            const int offset=first>=0?batteryTable->rowViewportPosition(first):0;
+            auto *firstItem=first>=0?batteryTable->item(first,0):nullptr;
+            const int originalHeight=batteryTable->rowHeight(batteryRow);
+            const bool scrolled=summaryIndex>=0&&batteryTable->isVisible()&&bar->value()>0&&first>batteryRow&&firstItem;
             QVariantMap longer=completeReceipt;
             longer.insert("battery_v",12345.678);
             auto words=longer.value("_received").toMap();words.insert("battery_v",QString(120,QLatin1Char('A')));
             longer.insert("_received",words);
             summary->update2JData(longer,QStringLiteral("MEMS 2J"));
             const int grown=batteryTable->rowHeight(batteryRow);
+            QCoreApplication::processEvents();
+            const auto stillAnchored=[&](){
+                return scrolled&&batteryTable->rowAt(0)==first&&batteryTable->item(first,0)==firstItem&&
+                    qAbs(batteryTable->rowViewportPosition(first)-offset)<=1;
+            };
+            const bool afterGrowth=stillAnchored();
             summary->update2JData(completeReceipt,QStringLiteral("MEMS 2J"));
+            QCoreApplication::processEvents();
             ok=check(batteryTable->item(batteryRow,0)==identity&&batteryTable->columnWidth(0)==width&&
-                     batteryTable->rowHeight(batteryRow)==grown&&
+                     grown>originalHeight&&batteryTable->rowHeight(batteryRow)==grown&&
                      batteryTable->verticalScrollMode()==QAbstractItemView::ScrollPerPixel,
                      "P05 stable summary row and column after long/short received text")&&ok;
+            ok=check(afterGrowth&&stillAnchored(),"P05 summary preserves the visible row and pixel offset after preceding row growth")&&ok;
+            batteryTable->setMaximumHeight(oldMaximum);
+            if(previous>=0)tabs->setCurrentIndex(previous);
+            QCoreApplication::processEvents();
         }else ok=check(false,"P05 battery row available")&&ok;
         summary->update2JData(QVariantMap(),QStringLiteral("MEMS 2J"),false,true);
         summary->update2JData(completeReceipt,QStringLiteral("MEMS 2J"));

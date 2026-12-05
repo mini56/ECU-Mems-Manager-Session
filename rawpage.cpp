@@ -132,18 +132,30 @@ public:
         if(!scroll||!page->isVisible())return;
         old=scroll->verticalScrollBar()->value();
         if(old<=0)return;
+        // Anchor only the description cell of a data row, never a help
+        // overlay or a value cell whose alignment can change on wrapping.
+        auto inspect=[&](QGridLayout *grid){
+            if(!grid)return;
+            for(int row=0;row<grid->rowCount();++row){
+                auto *item=grid->itemAtPosition(row,1);
+                auto *label=item?qobject_cast<QLabel*>(item->widget()):nullptr;
+                if(!label||!label->isVisible())continue;
+                const int y=label->mapTo(scroll->viewport(),QPoint()).y();
+                if(y<=0&&(!anchor||y>top)){anchor=label;top=y;}
+            }
+        };
         for(const char *id:{"raw_1","raw_2"})
-            if(auto *block=page->findChild<QWidget*>(QString::fromLatin1(id)))
-                for(auto *label:block->findChildren<QLabel*>()){
-                    if(!label->isVisible()||label->objectName()==QStringLiteral("_ecuHelpBubble"))continue;
-                    const int y=label->mapTo(page,QPoint()).y();
-                    if(y<=old&&(!anchor||y>top)){anchor=label;top=y;}
-                }
+            if(auto *block=page->findChild<QWidget*>(QString::fromLatin1(id))){
+                inspect(qobject_cast<QGridLayout*>(block->layout()));
+                if(auto *panel=block->findChild<QWidget*>(QStringLiteral("structured2JBytes"),Qt::FindDirectChildrenOnly))
+                    inspect(qobject_cast<QGridLayout*>(panel->layout()));
+            }
     }
     void restore(){
         if(anchor&&scroll&&anchor->isVisible()){
-            const int y=anchor->mapTo(page,QPoint()).y();
-            scroll->verticalScrollBar()->setValue(old+y-top);
+            const int y=anchor->mapTo(scroll->viewport(),QPoint()).y();
+            auto *bar=scroll->verticalScrollBar();
+            if(y!=top)bar->setValue(bar->value()+y-top);
         }
     }
 private:
@@ -448,7 +460,7 @@ void fitRawDataPage(QWidget *page)
             if(auto *panel=block->findChild<QWidget*>(QStringLiteral("structured2JBytes"),Qt::FindDirectChildrenOnly))
                 if(panel->layout())panel->layout()->activate();
         }
-        anchor.restore();
     }
     applyRawDataVisualTheme(page,qApp && qApp->property("ecuDarkTheme").toBool());
+    if(twoJ)anchor.restore();
 }

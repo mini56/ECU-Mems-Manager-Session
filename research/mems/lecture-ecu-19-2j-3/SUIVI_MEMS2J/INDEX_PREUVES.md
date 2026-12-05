@@ -288,3 +288,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - [Lot 180 — P05 géométrie des tableaux](SUIVI_CORRECTIONS_SESSION_354.md#lot-180--p05--stabilisation-de-la-géométrie-des-deux-pages) : minima non contractants, largeur de barre stable, ancrage du défilement, géométrie 2J et restauration. Contrôle de fin restant; aucun run.
 
 - [Lot 181 — P05 restauration et cache géométrique](SUIVI_CORRECTIONS_SESSION_354.md#lot-181--p05--contrôle-de-restauration-et-réduction-du-coût-de-mise-en-page) : sauvegarde avant masquage, transition offline/live, mesure seulement sur texte/contexte modifié, alignement, tests de restauration. P05 ouverte. Aucun run.
+
+- [Lot 182 — P05 ancrage avant actualisation](SUIVI_CORRECTIONS_SESSION_354.md#lot-182--p05--ancrage-de-lecture-avant-actualisation) : ancrage Summary avant mutation, description Raw dans le viewport, assertions de défilement; revue de fin restante, aucun run.

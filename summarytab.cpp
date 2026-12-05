@@ -82,11 +82,29 @@ static void setSummary2JGeometry(QTableWidget *table,bool active){
         table->setProperty(role,QVariant());
     }
 }
+// Capture the visible row before any live update can insert rows or change
+// the scrollbar range. The row indexes of a live 2J catalogue are stable.
+class Summary2JScrollAnchor {
+public:
+    explicit Summary2JScrollAnchor(QTableWidget *t,bool active=true):table(t){
+        if(!active||!table->isVisible()||!table->property("session2JStableGeometry").toBool())return;
+        row=table->rowAt(0);
+        if(row>=0)offset=table->rowViewportPosition(row);
+    }
+    void restore() const{
+        if(row<0||row>=table->rowCount()||table->isRowHidden(row))return;
+        auto *bar=table->verticalScrollBar();
+        const int delta=table->rowViewportPosition(row)-offset;
+        if(delta)bar->setValue(bar->value()+delta);
+    }
+private:
+    QTableWidget *table;
+    int row=-1,offset=0;
+};
 static void sizeStable2JTable(QTableWidget *table){
     const int width=table->viewport()->width()-2;
     if(width<=0)return;
-    const int first=table->rowAt(0);
-    const int offset=first>=0?table->rowViewportPosition(first):0;
+    const Summary2JScrollAnchor anchor(table);
     const int help=30,ecu=70;
     const int interpreted=qMax(106,QFontMetrics(table->horizontalHeader()->font()).horizontalAdvance(
         table->horizontalHeaderItem(3)?table->horizontalHeaderItem(3)->text():QString())+18);
@@ -124,8 +142,7 @@ static void sizeStable2JTable(QTableWidget *table){
     table->setProperty("session2JHeightContext",context);
     table->setProperty("session2JRowHeights",heights);
     table->setProperty("session2JRowTexts",texts);
-    if(first>=0&&!table->isRowHidden(first))
-        table->verticalScrollBar()->setValue(table->verticalScrollBar()->value()+table->rowViewportPosition(first)-offset);
+    anchor.restore();
 }
 
 // The longest visible Parameter label determines the natural first-column
@@ -880,6 +897,9 @@ void SummaryTab::update2JData(const QVariantMap &values, const QString &family,b
   const bool partial=family.endsWith(QStringLiteral("80/7D"));
   const bool is3=family==QStringLiteral("MEMS 3");
   const bool is2J=!partial&&!is3;
+  const bool preserveAnchor=is2J&&m_stable2JOffline==offline;
+  const Summary2JScrollAnchor anchors[]={Summary2JScrollAnchor(m_table0,preserveAnchor),
+      Summary2JScrollAnchor(m_table1,preserveAnchor),Summary2JScrollAnchor(m_table2,preserveAnchor)};
   if(!is2J)clear2JReceiptRows();
   else{
       // Save the historical geometry BEFORE hiding base rows. A 2J
@@ -985,6 +1005,7 @@ void SummaryTab::update2JData(const QVariantMap &values, const QString &family,b
   if(is2J)update2JReceiptRows(values,count,offline);
   if(refreshColumns||is2J)for(QTableWidget *table:{m_table0,m_table1,m_table2})sizeSummaryTable(table);
   setFaultTextRows(faultTextRows);
+  if(preserveAnchor)for(const auto &anchor:anchors)anchor.restore();
 }
 
 void SummaryTab::clear13Analogue()
