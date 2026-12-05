@@ -183,6 +183,9 @@ bool I18n::verifyEmbeddedCatalogues()
         for(int key=297419601;key<=297419623;++key)
             if(expected.value(key).trimmed().isEmpty()||text(key)!=expected.value(key))return false;
         if(text(297419623).count(QStringLiteral("%1"))!=1)return false;
+        // P09: complete DTC presentation catalogue, separate from the decoder.
+        for(int key=297419701;key<=297419742;++key)
+            if(expected.value(key).trimmed().isEmpty()||text(key)!=expected.value(key))return false;
         // Exact dialog and Qt button keys reported by the installed 329.
         for(int key=2982000;key<=2982033;++key)
             if(expected.value(key).trimmed().isEmpty()||text(key)==QStringLiteral("[%1]").arg(key))return false;

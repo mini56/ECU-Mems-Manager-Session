@@ -40,6 +40,7 @@
 #include "mems_partial_state.h"
 #include "mems_structured_sample_qt.h"
 #include "mems2jprotocol.h"
+#include "mems2jfaultpresentation.h"
 #include "mems3protocol.h"
 #include "mems220_presentation.h"
 #include <QDateTime>
@@ -291,7 +292,7 @@ static QString fault2JCoherenceHelp(const Mems2JProtocol::FaultBitLabel &bit)
 }
 static QString fault2JComponentTitle(const QList<Mems2JProtocol::FaultBitObservation> &bits)
 {
-    return bits.isEmpty()?QString():QString::fromUtf8(bits.first().bit.text).section(QStringLiteral(" : "),0,0);
+    return bits.isEmpty()?QString():Mems2JFaultPresentation::label(QString::fromUtf8(bits.first().bit.text)).section(QStringLiteral(" : "),0,0);
 }
 static QWidget *build2JFaultPanel(QWidget *parent)
 {
@@ -321,7 +322,7 @@ static QWidget *build2JFaultPanel(QWidget *parent)
         QStringList details;
         for(const auto &obs:bits){
             const auto &bit=obs.bit;
-            details<<QString::fromUtf8(bit.text)+QStringLiteral("\n61/19 [%1] / 0x%2 — ").arg(bit.index)
+            details<<Mems2JFaultPresentation::label(QString::fromUtf8(bit.text))+QStringLiteral("\n61/19 [%1] / 0x%2 — ").arg(bit.index)
                 .arg(unsigned(bit.mask),2,16,QLatin1Char('0'))+I18n::text(29048);
             const auto coherence=fault2JCoherenceHelp(bit);
             if(!coherence.isEmpty())details<<coherence;
@@ -1504,7 +1505,7 @@ static void update2JFaultIndicators(QMainWindow *window,bool received,const QVar
             bool missing=false;
             for(const auto &obs:it.value()){
                 const auto &bit=obs.bit;
-                const QString description=QString::fromUtf8(bit.text);
+                const QString description=Mems2JFaultPresentation::label(QString::fromUtf8(bit.text));
                 const bool known=obs.state!=State::Unavailable;
                 const bool historical=obs.role==Role::Historical||obs.role==Role::VariantHistorical;
                 const QString role=historical?I18n::text(7136):I18n::text(7137);
@@ -1542,7 +1543,7 @@ static void update2JFaultIndicators(QMainWindow *window,bool received,const QVar
             const unsigned data=Mems2JProtocol::byte(raw,j);
             for(const auto &bit:Mems2JProtocol::faultBitLabels())if(bit.index==index){
                 mapped|=bit.mask;hasMapped=true;
-                if(data&bit.mask){fault=true;details<<QString::fromUtf8(bit.text);}
+                if(data&bit.mask){fault=true;details<<Mems2JFaultPresentation::label(QString::fromUtf8(bit.text));}
             }
             if(data&~mapped)unknown=true;
         }
@@ -1569,7 +1570,7 @@ void updateErrorStructuredFaults(QMainWindow *window,const QString &family,const
     // A cached description list is not proof of a set bit in this packet.
     const auto receipt=is2J&&values?Mems2JProtocol::faultReportReceipt(*values,QDateTime::currentMSecsSinceEpoch()):
         Mems2JProtocol::FaultReportReceipt{};
-    const QStringList displayedFaults=is2J?receipt.faults:faults;
+    const QStringList displayedFaults=is2J?Mems2JFaultPresentation::labels(receipt.faults):faults;
     if(is2J){
         received=received&&receipt.current&&!offline;
         complete=received&&complete&&receipt.complete;

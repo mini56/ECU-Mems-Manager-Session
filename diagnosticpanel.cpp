@@ -29,6 +29,7 @@
 #include "mems219_units.h"
 #include "mems_structured_sample_qt.h"
 #include "mems2jprotocol.h"
+#include "mems2jfaultpresentation.h"
 #include "memscorrection_presentation.h"
 #include "mems220_presentation.h"
 #include "memsextendeddtc_presentation.h"
@@ -304,7 +305,9 @@ void DiagnosticPanel::refreshFaultTextColors()
     if(m_showing2J&&m_checks->rowCount()>0&&
        (m_structuredEcuName.endsWith(QStringLiteral("80/7D"))||
         MemsStructuredSample::currentFaultRead(m_mems2jValues,QDateTime::currentMSecsSinceEpoch()))){
-        for(const QString &fault:m_mems2jFaults){
+        const auto displayedFaults=m_structuredEcuName==QStringLiteral("MEMS 2J")?
+            Mems2JFaultPresentation::labels(m_mems2jFaults):m_mems2jFaults;
+        for(const QString &fault:displayedFaults){
             const int start=report.indexOf(fault,from);
             if(start<0)continue;
             color(start,fault.size());from=start+fault.size();
@@ -628,7 +631,7 @@ QString DiagnosticPanel::buildReport() const
         else if(!m_mems2jFaults.isEmpty()){
             if(!partial&&!current)
                 report<<I18n::text(2974001);
-            report << m_mems2jFaults;
+            report << (is2J?Mems2JFaultPresentation::labels(m_mems2jFaults):m_mems2jFaults);
         }
         return report.join(QLatin1Char('\n'));
     }
@@ -745,7 +748,8 @@ void DiagnosticPanel::rebuildStructured(bool offline)
 {
     const auto &family=m_structuredEcuName;
     const auto &values=m_mems2jValues;
-    const auto &faults=m_mems2jFaults;
+    const auto faults=family==QStringLiteral("MEMS 2J")?
+        Mems2JFaultPresentation::labels(m_mems2jFaults):m_mems2jFaults;
     m_checks->setRowCount(0);
     const bool partial=family.endsWith(QStringLiteral("80/7D"));
     const qint64 received=MemsStructuredSample::latestEvidenceReceived(values);
@@ -870,7 +874,7 @@ void DiagnosticPanel::rebuildStructured(bool offline)
                 : I18n::text(2982223));
     for (const QString &fault : faults)
         addCheck(family==QStringLiteral("MEMS 3")?QStringLiteral("DTC MEMS 3"):
-                 QStringLiteral("Bit MEMS 2J"),fault,
+                 I18n::text(297419742),fault,
                  currentFaultRead?I18n::text(2982211):I18n::text(2974001),I18n::text(2982224));
     if(!currentFaultRead||!complete)
         addCheck(QStringLiteral("DTC"),QStringLiteral("--"),I18n::text(6849),I18n::text(29048));

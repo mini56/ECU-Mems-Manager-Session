@@ -25,6 +25,7 @@
 #include "mems16na_presentation.h"
 #include "mems_structured_sample_qt.h"
 #include "mems2jprotocol.h"
+#include "mems2jfaultpresentation.h"
 #include <qledindicator/qledindicator.h>
 #include "memscorrection_presentation.h"
 #include <algorithm>
@@ -1976,6 +1977,33 @@ bool verifyUi(MainWindow &window)
         }
         ok=check(!I18n::text(297416301).isEmpty()&&!I18n::text(297416301).startsWith(QLatin1Char('[')),
                  "2J calculated injection overview title must be translated") && ok;
+        // P09: all existing bit descriptions resolve without changing their
+        // canonical text; a real page and report use the same selected language.
+        {
+            bool translated=true;
+            for(const auto &bit:Mems2JProtocol::faultBitLabels()){
+                const QString original=QString::fromUtf8(bit.text);
+                const QString label=Mems2JFaultPresentation::label(original);
+                translated=translated&&!label.isEmpty()&&!label.startsWith(QLatin1Char('['))&&
+                    label.contains(QStringLiteral(" : "))&&
+                    (language==QStringLiteral("fr")?label==original:label!=original);
+            }
+            QByteArray packet(28,char(0));packet[0]=char(0x61);packet[1]=char(0x19);packet[4]=char(4);
+            QVariantMap values;Mems2JProtocol::noteFaultReadSuccess(&values,packet,true);
+            const auto canonical=Mems2JProtocol::decodeFaults(packet);
+            const QString expected=I18n::text(297419704)+QStringLiteral(" : ")+I18n::text(297419729);
+            DiagnosticPanel probe;
+            probe.update2JData(values,canonical,QStringLiteral("MEMS 2J"));
+            updateErrorStructuredFaults(&window,QStringLiteral("MEMS 2J"),canonical,true,true,&values);
+            const auto *label=window.findChild<QLabel*>(QStringLiteral("errors2JComponentLabel_analog_4_4"));
+            const auto *list=window.findChild<QPlainTextEdit*>(QStringLiteral("errorsStructuredFaultList"));
+            ok=check(translated&&canonical==QStringList{QStringLiteral("Température liquide : tension basse")}&&
+                     label&&label->text().contains(expected)&&label->toolTip().contains(expected)&&
+                     label->toolTip().contains(QStringLiteral("[4] / 0x04"))&&
+                     list&&list->toPlainText().contains(expected)&&probe.structuredDiagnosticReport().contains(expected),
+                     "2J six-language DTC components, raw masks, list and report")&&ok;
+            updateErrorDetails(&window,false,nullptr);
+        }
         // P09: exercise live and replay labels through the actual Analysis
         // widget, not merely the existence of the translation files.
         {
