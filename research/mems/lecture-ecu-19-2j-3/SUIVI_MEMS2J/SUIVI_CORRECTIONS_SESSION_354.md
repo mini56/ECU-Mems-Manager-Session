@@ -394,6 +394,10 @@ AGENTS.md, registre et index consultés. Sources transport, tests, interface et 
 
 L'utilisateur demande explicitement de laisser de côté ce chantier après le lot 200. R13 reste un échec physique constaté (aiguille immobile) et n'est pas déclaré corrigé. Suspendre les recherches B7 jusqu'à nouvel ordre; ne pas modifier la durée, la commande ni les conditions de sécurité. P10 reste non cochée, R14 restant à contrôler. Aucun run ni modification de production pour cette décision.
 
+### Décision utilisateur — passage direct à P11
+
+Ordre explicite : passer à 11. P10 reportée sans validation, R13 et R14 restent ouverts. Aucun changement de programme, aucune nouvelle recherche B7 ou R14. Audit final du programme prioritaire avant le run autorisé séparément.
+
 ## Prochaine action — plan de travail obligatoire
 
-Appliquer le [plan de travail P01–P12](PLAN_TRAVAIL_FIABILISATION_354.md), décision utilisateur du 05/12/2026. Le plan unique remplace l'ancienne liste de priorités; l'inventaire R01–R16 et les preuves historiques restent conservés. Étape courante P10 (P01 clôturée sur sources au lot 174, P02 aux lots 175–176, P03 aux lots 173 et 177, P04 aux lots 178–179, P05 aux lots 180–183, P06 aux lots 161 et 184–187, P07 aux lots 188–191, P08 aux lots 192–195, P09 aux lots 196–199); chaque ligne doit être terminée avant de passer à la suivante, puis cochée avec preuve. Afficher le tableau intégral actualisé à chaque fin de discussion. Aucun changement de programme pour cette décision.
+Appliquer le [plan de travail P01–P12](PLAN_TRAVAIL_FIABILISATION_354.md), décision utilisateur du 05/12/2026. Le plan unique remplace l'ancienne liste de priorités; l'inventaire R01–R16 et les preuves historiques restent conservés. Étape courante P11, P10 reportée sur ordre utilisateur (P01 clôturée sur sources au lot 174, P02 aux lots 175–176, P03 aux lots 173 et 177, P04 aux lots 178–179, P05 aux lots 180–183, P06 aux lots 161 et 184–187, P07 aux lots 188–191, P08 aux lots 192–195, P09 aux lots 196–199); chaque ligne doit être terminée avant de passer à la suivante, sauf report explicitement décidé par l'utilisateur; ne cocher qu'avec preuve. Afficher le tableau intégral actualisé à chaque fin de discussion. Aucun changement de programme pour cette décision.

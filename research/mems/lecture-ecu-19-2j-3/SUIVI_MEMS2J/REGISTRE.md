@@ -361,3 +361,5 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 - [Lot 200 — P10 chronologie et annulation](SUIVI_CORRECTIONS_SESSION_354.md#lot-200--p10--chronologie-des-essais-actifs-et-annulation-pendant-la-libération) : B7 audité, preuves ACK et chronologie host, interruption pendant nettoyage corrigée; cause physique et R14 non résolus. Aucun run.
 
 - Décision utilisateur après lot 200 : compte-tours B7 mis de côté, défaut R13 non résolu; ne pas reprendre sans nouvel ordre. P10 non cochée, R14 restant.
+
+- Décision utilisateur : passage direct à P11; P10 reportée non cochée, R13/R14 ouverts. Aucun run ni changement de production.
