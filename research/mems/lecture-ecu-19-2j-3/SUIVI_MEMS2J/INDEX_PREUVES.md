@@ -246,3 +246,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - [Lot 162 — Comparaison 1.6/2J et acquisition RAM selon besoin](SUIVI_CORRECTIONS_SESSION_354.md#lot-162--comparaison-162j-et-acquisition-ram-suivant-le-besoin) : preuve du contrôle des lectures RAM par page sur 1.6, rotation 2J indépendante de la page, 14 fenêtres, publication composite ; planification à définir. Aucun correctif source ni run.
 
 - [Lot 163 — Cadran injection calculée Aperçu 2J](SUIVI_CORRECTIONS_SESSION_354.md#lot-163--aperçu-2j--remplacement-autorisé-du-cadran-davance-par-linjection-calculée) : remplacement autorisé, source 61/0C existante, six traductions, retour aux autres générations, tests sources non exécutés. Rotation RAM inchangée, planification à traiter. Aucun run.
+
+- [Lot 164 — Suspension RAM automatique Aperçu 2J](SUIVI_CORRECTIONS_SESSION_354.md#lot-164--suspension-de-la-rotation-ram-automatique-dans-aperçu-2j) : demande atomique par page/journalisation, maintien du contexte et de l'historique, lectures ordinaires préservées, tests sources non exécutés ; autres pages et R02 restent ouverts. Aucun run.
