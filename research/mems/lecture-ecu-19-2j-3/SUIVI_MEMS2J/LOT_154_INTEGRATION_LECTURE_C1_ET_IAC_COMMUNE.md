@@ -1,0 +1,8 @@
+# Lot 154 — Lecture C1 mémorisée et position IAC commune
+
+Base a74a0e186456de277d848373a4778c93a8b2a99c. Branche fix-documentary-additive-session-161-20261118. Demande utilisateur : poursuivre l'intégration complète pour les essais sur la voiture. AGENTS.md, lots 132, 133, 135, 153 et registre consultés.
+
+- mems2jprotocol.h : lecture passive 23/63 du résultat C1 signé sur les neuf cartes du lot 135, dans la transaction d'observation existante de l'onglet 2J (moteur arrêté). Réponse fraîche à une lecture, mais résultat stocké d'âge inconnu ; aucune affirmation de nouveau test C1, aucun déclenchement de bobine. Pas de conversion temporelle non démontrée.
+- Lecture commune 21/12 de position estimée IAC déplacée avant la branche de cartographie RAM ; le contrôle final de régime et le rapport d'interruption sont également exécutés sans carte documentée. Pas d'adresse extrapolée. Pas de modification des autres onglets, des DLL, des libellés ou du diagnostic normal.
+- mems2jprotocol_test.cpp : neuf adresses exactes, signe, refus de réponse tronquée, absence de carte inconnue/vide. Tests ajoutés mais non exécutés. Diff relu après enregistrement (1550b5208a9d7756875cd52a06a99de0181013d7 et f5c50dcb96d898351b65c7a9684d0c16ed5383d5).
+- Reste : commandes actives IAC B2, C1, C2, auxiliaires A0/AA/B9 et stratégies B5/B6, preuves de sécurité/terminaison, contrôle exhaustif depuis le dernier run. Les résultats des stratégies ne sont pas assimilés à des impulsions physiques. Aucun run ni validation compilée ou matérielle.
