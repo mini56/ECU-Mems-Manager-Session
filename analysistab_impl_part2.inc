@@ -55,7 +55,13 @@ void ChartWidget::paintEvent(QPaintEvent *event)
         QPolygonF poly; const int n=qMin(m_time.size(),vals.size());
         p.setPen(QPen(m_colors[s%m_colors.size()],1.8));
         auto segment=[&](){if(poly.size()==1)p.drawPoint(poly.first());else if(poly.size()>1)p.drawPolyline(poly);poly.clear();};
-        for(int i=0;i<n;++i){if(i>0&&MemsStructuredSample::replayTimeDiscontinuity(m_time[i-1],m_time[i]))segment();if(!qIsFinite(vals[i])){segment();continue;}const double xf=(m_time[i]-tMin)/tSpan;const double yf=(vals[i]-vMin)/vSpan;poly<<QPointF(plot.left()+xf*plot.width(),plot.bottom()-yf*plot.height());}
+        for(int i=0;i<n;++i){
+            if(i>0&&MemsStructuredSample::replayTimeDiscontinuity(m_time[i-1],m_time[i]))segment();
+            if(MemsStructuredSample::isNoNewPlotReceipt(vals[i]))continue;
+            if(!qIsFinite(vals[i])){segment();continue;}
+            const double xf=(m_time[i]-tMin)/tSpan;const double yf=(vals[i]-vMin)/vSpan;
+            poly<<QPointF(plot.left()+xf*plot.width(),plot.bottom()-yf*plot.height());
+        }
         segment();
     }
     if(!visibleCount)drawEmptyMessage(p,plot,I18n::text(6441));
