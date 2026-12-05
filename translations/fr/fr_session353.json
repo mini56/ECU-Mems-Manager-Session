@@ -1,0 +1,3 @@
+{
+  "2983530": "À une phase définie de son contrôle interne, l’ECU détecte un écart strictement supérieur à 5 °C entre la température acquise et la température utilisée. Ce défaut de cohérence est distinct d’un défaut électrique. Un écart instantané ne suffit pas à conclure ; le défaut peut rester mémorisé."
+}

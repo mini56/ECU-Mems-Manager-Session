@@ -1,0 +1,3 @@
+{
+  "2983530": "At a defined phase of its internal check, the ECU detects a difference strictly greater than 5 °C between the acquired and the used temperature. This plausibility fault is distinct from an electrical fault. An instantaneous difference alone is not conclusive; the fault may remain stored."
+}

@@ -2520,6 +2520,57 @@ int runUiShellSmokeTest(QApplication &app)
                         MemsStructuredDisplay::fields(false).count+MemsStructuredDisplay::additional2JFields().count:
                         MemsStructuredDisplay::fields(true).count;
                     preview=preview&&rows==expected;
+                    if(id==QStringLiteral("2J")){
+                        auto *raw=window.findChild<QWidget*>(QStringLiteral("raw"));
+                        auto *tabs=window.findChild<QTabWidget*>(QStringLiteral("Tab_main"));
+                        const int previous=tabs?tabs->currentIndex():-1;
+                        const QSize previousSize=window.size();
+                        int rawIndex=-1;
+                        if(tabs)for(int i=0;i<tabs->count();++i)
+                            if(actualPage(tabs->widget(i))==raw){rawIndex=i;break;}
+                        bool geometry=raw&&tabs&&rawIndex>=0;
+                        if(geometry){
+                            tabs->setCurrentIndex(rawIndex);
+                            for(const QSize size:{QSize(1024,768),QSize(1366,768)}){
+                                window.resize(size);QCoreApplication::processEvents();
+                                fitRawDataPage(raw);QCoreApplication::processEvents();
+                                int count=0,temperatureHelps=0;
+                                const auto panels=raw->findChildren<QWidget*>(QStringLiteral("structured2JBytes"));
+                                geometry=geometry&&panels.size()==2;
+                                for(auto *panel:panels){
+                                    auto *grid=qobject_cast<QGridLayout*>(panel->layout());
+                                    if(!grid){geometry=false;continue;}
+                                    const int n=grid->count()/4;count+=n;
+                                    for(int col=0;col<4;++col){
+                                        int bottom=-1;
+                                        for(int row=0;row<n;++row){
+                                            auto *item=grid->itemAtPosition(row,col);
+                                            auto *label=item?qobject_cast<QLabel*>(item->widget()):nullptr;
+                                            if(!label){geometry=false;continue;}
+                                            const QRect rect=label->geometry();
+                                            geometry=geometry&&label->isVisibleTo(&window)&&rect.top()>bottom&&
+                                                rect.height()>=label->fontMetrics().height()&&panel->rect().contains(rect);
+                                            bottom=rect.bottom();
+                                            const auto *bubble=label->findChild<QLabel*>(QStringLiteral("_ecuHelpBubble"),Qt::FindDirectChildrenOnly);
+                                            if(col!=1)geometry=geometry&&label->toolTip().isEmpty()&&(!bubble||bubble->isHidden());
+                                            if(col==1&&label->toolTip().contains(I18n::text(2983530)))++temperatureHelps;
+                                        }
+                                    }
+                                }
+                                auto *scroll=qobject_cast<QScrollArea*>(tabs->widget(rawIndex));
+                                geometry=geometry&&count==MemsStructuredDisplay::additional2JFields().count&&temperatureHelps==2&&
+                                    scroll&&raw->height()>scroll->viewport()->height();
+                                logSmoke(QStringLiteral("SESSION_353 raw 2J %1x%2 rows=%3 height=%4 %5")
+                                    .arg(window.width()).arg(window.height()).arg(count).arg(raw->height()).arg(geometry?QStringLiteral("PASS"):QStringLiteral("FAIL")));
+                            }
+                            tabs->setCurrentIndex(previous);window.resize(previousSize);QCoreApplication::processEvents();
+                        }
+                        preview=preview&&geometry;
+                        for(const char *id:{"23_1","23_4","25_1","25_4"}){
+                            const auto *label=window.findChild<QLabel*>(QStringLiteral("errors2JBitLabel")+QString::fromLatin1(id));
+                            preview=preview&&label&&label->toolTip().contains(I18n::text(2983530));
+                        }
+                    }
                     logSmoke(QStringLiteral("OFFLINE %1: %2/%3 documented rows").arg(id).arg(rows).arg(expected));
                 }
             }

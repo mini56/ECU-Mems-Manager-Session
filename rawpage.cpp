@@ -91,6 +91,14 @@ void clearRawData2JBytes(QWidget *page)
     set2JScroll(page,false);
     fitRawDataPage(page);
 }
+// Lot 130: describe the ECU's internal coherence check without inferring a DTC from live values.
+QString raw2JTemperatureHelp(const QString &key)
+{
+    if(key==QStringLiteral("coolant_c")||key==QStringLiteral("oil_c")||
+       key==QStringLiteral("coolant_acquired_c")||key==QStringLiteral("oil_acquired_c"))
+        return I18n::text(2983530);
+    return {};
+}
 void updateRawData2JBytes(QWidget *page,const QVariantMap &values,bool offline)
 {
     if(!page)return;
@@ -107,7 +115,9 @@ void updateRawData2JBytes(QWidget *page,const QVariantMap &values,bool offline)
         if(!panel){
             panel=new QWidget(block);
             panel->setObjectName(QStringLiteral("structured2JBytes"));
+            panel->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Minimum);
             auto *layout=new QGridLayout(panel);
+            layout->setSizeConstraint(QLayout::SetMinimumSize);
             layout->setContentsMargins(0,0,0,0);
             layout->setHorizontalSpacing(10);layout->setVerticalSpacing(1);
             layout->setColumnStretch(0,1);layout->setColumnStretch(1,6);
@@ -132,6 +142,11 @@ void updateRawData2JBytes(QWidget *page,const QVariantMap &values,bool offline)
         auto *layout=qobject_cast<QGridLayout*>(panel->layout());
         const int n=which++==0?half:rows.size()-half;
         if(layout->count()!=n*4){
+            // QGridLayout retains its row configuration after the items are removed.
+            // Clear previous minima before rebuilding a shorter received catalogue.
+            for(int row=0;row<layout->rowCount();++row){
+                layout->setRowMinimumHeight(row,0);layout->setRowStretch(row,0);
+            }
             while(auto *item=layout->takeAt(0)){delete item->widget();delete item;}
             for(int row=0;row<n;++row)for(int col=0;col<4;++col){
                 auto *label=new QLabel(panel);
@@ -148,19 +163,24 @@ void updateRawData2JBytes(QWidget *page,const QVariantMap &values,bool offline)
             const QString offset=entry.address.section(QLatin1Char(' '),1);
             const QString text[]={address,entry.description.isEmpty()?I18n::text(29063).arg(offset.isEmpty()?entry.address:offset):I18n::mems2JAdditionalLabel(entry.translationKey,entry.description),
                 entry.received,offline?QStringLiteral("--"):entry.current?interpreted:interpreted+QStringLiteral(" — ")+I18n::text(2974001)};
-            QString tip=I18n::text(29062).arg(entry.address)+QStringLiteral("\n")+entry.received;
-            if(entry.at>0)tip+=QStringLiteral("\n")+QDateTime::fromMSecsSinceEpoch(entry.at).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss.zzz"));
-            if(offline){
-                if(!entry.documentaryUnit.isEmpty()&&entry.documentaryUnit!=QStringLiteral("0/1"))
-                    tip+=QStringLiteral("\n")+entry.documentaryUnit;
-                tip+=QStringLiteral("\n")+I18n::text(29048);
-            }
-            else if(!entry.current)tip+=QStringLiteral("\n")+I18n::text(2974001);
+            // Only the description can own help. Do not repeat received/calculated
+            // values or an offline placeholder in four identical bubbles.
+            QStringList help;
+            const QString temperatureHelp=raw2JTemperatureHelp(entry.translationKey);
+            if(!temperatureHelp.isEmpty())help<<temperatureHelp;
+            if(entry.address!=address)help<<I18n::text(29062).arg(entry.address);
+            if(offline&&!entry.documentaryUnit.isEmpty()&&entry.documentaryUnit!=QStringLiteral("0/1"))
+                help<<entry.documentaryUnit;
+            if(!offline&&entry.at>0)help<<QDateTime::fromMSecsSinceEpoch(entry.at).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss.zzz"));
+            if(!offline&&!entry.current)help<<I18n::text(2974001);
+            const QString tip=help.join(QLatin1Char('\n'));
             for(int col=0;col<4;++col){
                 auto *label=qobject_cast<QLabel*>(layout->itemAtPosition(row,col)->widget());
                 if(label->text()!=text[col])label->setText(text[col]);
-                if(label->toolTip()!=tip)label->setToolTip(tip);
-                if(col==1)label->setProperty("sessionRawStaticHelp",tip);
+                const QString cellTip=col==1?tip:QString();
+                if(label->toolTip()!=cellTip)label->setToolTip(cellTip);
+                if(col==1&&label->property("sessionRawStaticHelp").toString()!=tip)
+                    label->setProperty("sessionRawStaticHelp",tip);
             }
         }
         panel->setVisible(n>0);
@@ -176,7 +196,9 @@ void fitRawDataPage(QWidget *page)
     QWidget *right=page->findChild<QWidget*>(QStringLiteral("raw_2"));
     if (!left || !right) return;
 
-    page->setMinimumSize(0,0);
+    const bool twoJ=page->property("session2JRawRows").toBool();
+    page->setMinimumWidth(0);
+    if(!twoJ)page->setMinimumHeight(0);
     page->setMaximumSize(QWIDGETSIZE_MAX,QWIDGETSIZE_MAX);
 
     QHBoxLayout *body=qobject_cast<QHBoxLayout*>(page->layout());
@@ -197,7 +219,8 @@ void fitRawDataPage(QWidget *page)
     // stretches its rows; font size is not recalculated on window resize.
 
     for (QWidget *block:{left,right}) {
-        block->setMinimumSize(0,0);
+        block->setMinimumWidth(0);
+        if(!twoJ)block->setMinimumHeight(0);
         block->setMaximumSize(QWIDGETSIZE_MAX,QWIDGETSIZE_MAX);
         block->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Expanding);
 
@@ -220,7 +243,7 @@ void fitRawDataPage(QWidget *page)
             const bool panel=widget&&widget->objectName()==QStringLiteral("structured2JBytes");
             const bool unused=widget&&widget->property("session2JUnusedRaw").toBool();
             grid->setRowMinimumHeight(row,unused||panel?0:textHeight+1);
-            grid->setRowStretch(row,unused||panel?0:1);
+            grid->setRowStretch(row,unused||panel||twoJ?0:1);
         }
 
         for(QLabel *label:block->findChildren<QLabel*>()) {
@@ -236,16 +259,51 @@ void fitRawDataPage(QWidget *page)
             label->setFont(header
                 ? DataPageTypography::header(label->font())
                 : DataPageTypography::body(label->font()));
-            const bool twoJ=page->property("session2JRawRows").toBool();
-            label->setWordWrap(twoJ&&!header);
+            const bool wrap=twoJ&&!header;
+            label->setWordWrap(wrap);
             label->setMinimumHeight(textHeight+1);
             label->setMaximumHeight(QWIDGETSIZE_MAX);
-            label->setSizePolicy(twoJ?QSizePolicy::Ignored:QSizePolicy::Preferred,QSizePolicy::Expanding);
+            QSizePolicy policy(twoJ?QSizePolicy::Ignored:QSizePolicy::Preferred,
+                               twoJ?QSizePolicy::Preferred:QSizePolicy::Expanding);
+            policy.setHeightForWidth(wrap);
+            label->setSizePolicy(policy);
+        }
+        if(twoJ){
+            // Propagate the full nested grid minimum through every layout level.
+            // A spanning widget in the outer grid must not be squeezed into a
+            // single ordinary row when its catalogue contains dozens of rows.
+            if(auto *panel=block->findChild<QWidget*>(QStringLiteral("structured2JBytes"),Qt::FindDirectChildrenOnly)){
+                auto *extra=qobject_cast<QGridLayout*>(panel->layout());
+                if(extra&&!panel->isHidden()){
+                    const int count=extra->count()/4;
+                    for(int row=0;row<extra->rowCount();++row){
+                        extra->setRowMinimumHeight(row,row<count?textHeight+3:0);
+                        extra->setRowStretch(row,0);
+                    }
+                    extra->invalidate();
+                    // Account for wrapping at the available column widths; the
+                    // explicit one-line minimum also works before first show.
+                    int height=extra->minimumSize().height();
+                    if(panel->width()>200&&extra->hasHeightForWidth())
+                        height=qMax(height,extra->heightForWidth(panel->width()));
+                    panel->setMinimumHeight(height);
+                    const int index=grid->indexOf(panel);
+                    if(index>=0){int row,col,rs,cs;grid->getItemPosition(index,&row,&col,&rs,&cs);
+                        grid->setRowMinimumHeight(row,height);}
+                }else panel->setMinimumHeight(0);
+            }
+            grid->invalidate();
+            int height=grid->minimumSize().height();
+            if(block->width()>200&&grid->hasHeightForWidth())
+                height=qMax(height,grid->heightForWidth(block->width()));
+            block->setMinimumHeight(height);
         }
     }
-    if(page->property("session2JRawRows").toBool()){
-        body->invalidate();body->activate();
-        page->setMinimumHeight(body->minimumSize().height());
+    if(twoJ){
+        body->invalidate();
+        page->setMinimumHeight(qMax(left->minimumHeight(),right->minimumHeight())+
+                               body->contentsMargins().top()+body->contentsMargins().bottom());
+        body->activate();
     }
     applyRawDataVisualTheme(page,qApp && qApp->property("ecuDarkTheme").toBool());
 }

@@ -1,0 +1,3 @@
+{
+  "2983530": "En una fase definida de su comprobación interna, la ECU detecta una diferencia estrictamente superior a 5 °C entre la temperatura adquirida y la utilizada. Este fallo de coherencia es distinto de un fallo eléctrico. Una diferencia instantánea no basta para concluir; el fallo puede permanecer memorizado."
+}

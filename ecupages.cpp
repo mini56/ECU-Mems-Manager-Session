@@ -288,6 +288,13 @@ static QString fault2JId(const Mems2JProtocol::FaultBitLabel &bit)
 {
     return QStringLiteral("%1_%2").arg(bit.index).arg(unsigned(bit.mask));
 }
+// Lot 130: the second-group temperature bits describe a coherence
+// check, not a second electrical fault or an instantaneous threshold alarm.
+static QString fault2JCoherenceHelp(const Mems2JProtocol::FaultBitLabel &bit)
+{
+    return (bit.index==23||bit.index==25)&&(bit.mask==0x01||bit.mask==0x04)
+        ?I18n::text(2983530):QString();
+}
 static QWidget *build2JFaultPanel(QWidget *parent,bool stored)
 {
     auto *panel=new QWidget(parent);
@@ -310,8 +317,11 @@ static QWidget *build2JFaultPanel(QWidget *parent,bool stored)
         label->setWordWrap(true);label->setMinimumWidth(0);
         label->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);
         label->setProperty("helpBubbleLeft",true);
-        label->setToolTip(QStringLiteral("61/19 [%1] / 0x%2\n").arg(bit.index)
-                          .arg(unsigned(bit.mask),2,16,QLatin1Char('0'))+I18n::text(29048));
+        QString tip=QStringLiteral("61/19 [%1] / 0x%2\n").arg(bit.index)
+                          .arg(unsigned(bit.mask),2,16,QLatin1Char('0'))+I18n::text(29048);
+        const QString coherence=fault2JCoherenceHelp(bit);
+        if(!coherence.isEmpty())tip+=QStringLiteral("\n")+coherence;
+        label->setToolTip(tip);
         const int row=i%rows,col=2*(i/rows);
         grid->addWidget(led,row,col,Qt::AlignCenter);
         grid->addWidget(label,row,col+1);
@@ -1299,6 +1309,8 @@ static void update2JFaultIndicators(QMainWindow *window,bool received,const QVar
             // The archive establishes the packet layout across nine ROMs,
             // not the universal meaning of every legacy Mini MPi bit label.
             tip+=QStringLiteral("\n")+I18n::text(29002)+QStringLiteral(" — Mini MPi / XF3");
+            const QString coherence=fault2JCoherenceHelp(bit);
+            if(!coherence.isEmpty())tip+=QStringLiteral("\n")+coherence;
             if(label->text()!=shown)label->setText(shown);
             if(label->toolTip()!=tip)label->setToolTip(tip);
         }

@@ -1868,7 +1868,11 @@ void MainWindow::renderStructuredPresentation(MemsEcuFamily sampleFamily,const Q
         const QString unit=key==QStringLiteral("idle_steps")?I18n::text(29065):
           state?QString():QString::fromUtf8(f.unit);
         const QString title=f.rawLabel?QString::fromUtf8(f.rawLabel):I18n::text(f.label);
-        const QString help=title+QStringLiteral("\n")+(rawOnly?I18n::text(29112):unit.isEmpty()?I18n::text(29114):unit);
+        QString help=rawOnly?I18n::text(29112):unit;
+        if(sampleFamily==MemsEcuFamily::Mems2J){
+          const QString extra=raw2JTemperatureHelp(key);
+          if(!extra.isEmpty())help+=(help.isEmpty()?QString():QStringLiteral("\n"))+extra;
+        }
         position->setText(QString::fromLatin1(f.packet));name->setText(title);
         name->setProperty("sessionRawStaticHelp",help);
         QString tip=help;

@@ -1,5 +1,6 @@
 #include "tooltipbubblemanager.h"
 #include "styles.h"
+#include "i18n.h"
 
 #include <QApplication>
 #include <QEvent>
@@ -25,6 +26,35 @@
 
 namespace {
 const char *kBubbleObjectName = "_ecuHelpBubble";
+
+QString plainHelp(const QString &s)
+{
+    if(!Qt::mightBeRichText(s))return s;
+    QTextDocument document;document.setHtml(s);return document.toPlainText();
+}
+// Limit the decluttering to the authorised raw-data page, all ECU families.
+bool isRawDataLabel(QWidget *widget)
+{
+    if(!qobject_cast<QLabel*>(widget))return false;
+    for(auto *parent=widget->parentWidget();parent;parent=parent->parentWidget())
+        if(parent->objectName()==QStringLiteral("raw"))return true;
+    return false;
+}
+QStringList helpLines(QWidget *widget,const QString &detail,const QString &title)
+{
+    const bool raw=isRawDataLabel(widget);
+    QStringList lines;
+    const QString label=plainHelp(title).simplified();
+    for(const QString &line:plainHelp(detail).split(QLatin1Char('\n'))){
+        const QString clean=line.trimmed(), normalized=clean.simplified();
+        if(clean.isEmpty()||normalized==label||lines.contains(clean))continue;
+        // These two generic placeholders provide no additional information.
+        if(raw&&(normalized==I18n::text(29048).simplified()||
+                 normalized==I18n::text(29114).simplified()))continue;
+        lines<<clean;
+    }
+    return lines;
+}
 
 // One presenter for widget and item-view help, including dialogs created later.
 // Native Qt tooltip owns its lifetime, palette and screen-edge repositioning.
@@ -90,17 +120,12 @@ protected:
             else if(auto *button=qobject_cast<QAbstractButton*>(widget))title=button->text();
         }
         // Convert existing rich help to text, then escape all content exactly once.
-        auto plain=[](const QString &s) {
-            if(!Qt::mightBeRichText(s))return s;
-            QTextDocument document;document.setHtml(s);return document.toPlainText();
-        };
-        title=plain(title).trimmed();
-        if(title.size()>100)title.clear(); // do not turn long explanatory labels into headings
-        QStringList lines;
-        for(const QString &line:plain(detail).split(QLatin1Char('\n'))) {
-            const QString clean=line.trimmed();
-            if(!clean.isEmpty() && clean!=title && !lines.contains(clean))lines<<clean;
+        title=plainHelp(title).trimmed();
+        const QStringList lines=helpLines(widget,detail,title);
+        if(lines.isEmpty()&&isRawDataLabel(widget)){
+            QToolTip::hideText();event->accept();return true;
         }
+        if(title.size()>100)title.clear(); // do not turn long explanatory labels into headings
         if(lines.isEmpty() && title.isEmpty())return false;
         QScreen *screen=QGuiApplication::screenAt(help->globalPos());
         if(!screen)screen=QGuiApplication::primaryScreen();
@@ -228,7 +253,9 @@ void TooltipBubbleManager::ensureBubble(QWidget *widget)
         }
     }
 
-    if (widget->toolTip().isEmpty())
+    const auto *rawLabel=isRawDataLabel(widget)?qobject_cast<QLabel*>(widget):nullptr;
+    if (widget->toolTip().isEmpty() ||
+        (rawLabel&&helpLines(widget,widget->toolTip(),rawLabel->text()).isEmpty()))
     {
         if (bubble) bubble->hide();
         return;

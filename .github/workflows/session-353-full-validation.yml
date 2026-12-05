@@ -1,0 +1,709 @@
+# SESSION 353 : correction du tableau 2J, aides utiles et qualification des défauts de cohérence.
+# SESSION 353 : EXE x64 seul; controle des traductions existantes; aucun Setup ni publication.
+name: SESSION 353 - Validation complete x64
+run-name: SESSION 353 - Validation complete x64 et traductions - ${{ github.sha }}
+on:
+  workflow_dispatch:
+  push:
+    branches: [fix-documentary-additive-session-161-20261118]
+    paths:
+      - '.github/workflows/session-353-full-validation.yml'
+concurrency:
+  group: session-353-cumulative
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  raw-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tester la lecture directe et les regressions DLL
+        run: |
+          gcc -std=c11 -Wall -Wextra -DWIN32 -DLIBROSCO_VER_MAJOR=0 -DLIBROSCO_VER_MINOR=1 -DLIBROSCO_VER_PATCH=12 -Itools/dll_audit_20261129 -Ilibrosco-x64 librosco-x64/protocol.c librosco-x64/setup.c tools/dll_audit_20261129/correction_test.c -o /tmp/dll-audit
+          /tmp/dll-audit
+          python librosco-x64/validate_protocol_guards.py
+          python tools/dll_audit_20261129/compare_original.py
+          python tools/dll_audit_20261129/compare_rosco_complete.py
+          g++ -std=c++17 -Wall -Wextra -I. tools/mems_raw_poll_selftest.cpp -o /tmp/mems-raw-poll
+          /tmp/mems-raw-poll
+          g++ -std=c++11 -Wall -Wextra -Werror -pedantic -I. tools/mems222_selftest.cpp -o /tmp/mems-sensors
+          /tmp/mems-sensors
+          python - <<'PY'
+          from pathlib import Path
+          s=Path("memsinterface_dispatch.cpp").read_text()
+          begin=s.index("    for (const DetectedSerialAdapter &adapter : adapters)")
+          end=s.index("    m_deviceName = configuredDevice;",begin)
+          loop=s[begin:end]
+          # Compile the actual dispatcher loop with fake transports; no ECU I/O.
+          harness=r'''
+          #include <cassert>
+          #include <vector>
+          #include <cstddef>
+          struct DetectedSerialAdapter { bool kline; bool explicitKLine; };
+          namespace SerialAdapterDetector {
+            bool prefersKLineFirst(const DetectedSerialAdapter &a){return a.kline;}
+            bool explicitlyKLine(const DetectedSerialAdapter &a){return a.explicitKLine;}
+          }
+          static bool check(bool kline,bool explicitKLine,int success,int cancelAfter,std::vector<int>& calls,bool direct2J=false){
+            // Mirror the production atomic flag's read, not the protocol logic.
+            struct DirectFlag { bool enabled; int loadAcquire() const { return enabled?1:0; } };
+            const DirectFlag m_directMems2J{direct2J};
+            const std::vector<DetectedSerialAdapter> adapters{{kline,explicitKLine}};
+            auto cancelled=[&](){return cancelAfter>=0 && calls.size()>=static_cast<std::size_t>(cancelAfter);};
+            auto attempt=[&](int protocol){calls.push_back(protocol);return success==protocol;};
+            auto connectMems19=[&](const DetectedSerialAdapter&){return attempt(19);};
+            auto connectMems2J=[&](const DetectedSerialAdapter&){return attempt(2);};
+            auto connectMems3=[&](const DetectedSerialAdapter&){return attempt(3);};
+            auto connectRosco=[&](const DetectedSerialAdapter&){return attempt(16);};
+          '''+loop+r'''
+            return false;
+          }
+          int main(){
+            for(int kind=0;kind<3;++kind){
+              const bool kline=kind!=0, explicitKLine=kind==2;
+              const std::vector<int> order=explicitKLine?std::vector<int>{19,2,3}:kline?std::vector<int>{19,2,3,16}:std::vector<int>{16,19,2,3};
+              std::vector<int> calls;
+              assert(!check(kline,explicitKLine,-1,-1,calls) && calls==order);
+              for(std::size_t i=0;i<order.size();++i){
+                calls.clear();
+                assert(check(kline,explicitKLine,order[i],-1,calls));
+                assert(calls==std::vector<int>(order.begin(),order.begin()+i+1));
+              }
+              for(std::size_t i=0;i<=order.size();++i){
+                calls.clear();
+                assert(!check(kline,explicitKLine,-1,static_cast<int>(i),calls));
+                assert(calls==std::vector<int>(order.begin(),order.begin()+i));
+              }
+              // Dedicated 2J request: no fallback to another protocol, including cancellation.
+              calls.clear();
+              assert(check(kline,explicitKLine,2,-1,calls,true));
+              assert((calls==std::vector<int>{2}));
+              for(int other:{-1,19,3,16}){
+                calls.clear();
+                assert(!check(kline,explicitKLine,other,-1,calls,true));
+                assert((calls==std::vector<int>{2}));
+              }
+              calls.clear();
+              assert(!check(kline,explicitKLine,2,0,calls,true)&&calls.empty());
+            }
+          }
+          '''
+          Path("/tmp/mems-order.cpp").write_text(harness)
+          PY
+          g++ -std=c++11 -Wall -Wextra -Werror -pedantic /tmp/mems-order.cpp -o /tmp/mems-order
+          /tmp/mems-order
+          echo 'SESSION_353_PROTOCOL_ORDER_STOP_CANCEL_PASS'
+          python - <<'PY'
+          from pathlib import Path
+          s=Path("memsinterface_dispatch.cpp").read_text()
+          begin=s.index("void MEMSInterface::closeRoscoSession(bool orderly)")
+          end=s.index("void MEMSInterface::noteMems19Closure",begin)
+          implementation=s[begin:end]
+          harness=r'''
+          #include <cassert>
+          #include <cstdint>
+          #include <vector>
+          enum class MemsEcuFamily { Mems19, Rosco13_16, Mems2J, Mems3, Unknown };
+          enum class MemsDiagnosticMode { Normal, Mode4, Unknown };
+          using actuator_cmd=uint8_t;
+          struct Info { bool open=true; };
+          static std::vector<int> events;
+          static bool exchangeOK=true; static uint8_t response=0;
+          static bool expectedEcho=false; static bool acknowledged=false;
+          bool mems_is_connected(Info* i){return i->open;}
+          bool mems_command_kline19(Info*,uint8_t command,bool echo,uint8_t* reply){
+            assert(echo==expectedEcho);events.push_back(command);*reply=response;return exchangeOK;
+          }
+          bool mems_test_actuator(Info*,actuator_cmd command,uint8_t* reply){
+            events.push_back(command);*reply=response;return exchangeOK;
+          }
+          void mems_disconnect(Info* i){events.push_back(-1);i->open=false;}
+          void qInfo(const char*,const char* value){acknowledged=value[0]=='a';}
+          struct MEMSInterface {
+            MemsEcuFamily family=MemsEcuFamily::Mems19;
+            MemsDiagnosticMode mode=MemsDiagnosticMode::Normal;
+            bool m_initComplete=true,m_kline19LocalEcho=false;
+            Info m_memsinfo; int m_deviceName=0;
+            MemsEcuFamily ecuFamily(){return family;}
+            MemsDiagnosticMode diagnosticMode(){return mode;}
+            void setDiagnosticMode(MemsDiagnosticMode m){mode=m;}
+            void noteMems19Closure(int){events.push_back(-2);}
+            void closeRoscoSession(bool orderly);
+          };
+          '''+implementation+r'''
+          int main(){
+            for(bool echo:{false,true})for(bool ok:{false,true})for(uint8_t reply:{0,1,255}){
+              MEMSInterface m; m.m_kline19LocalEcho=echo; expectedEcho=echo;
+              exchangeOK=ok;response=reply;events.clear();acknowledged=false;
+              m.closeRoscoSession(true);
+              assert((events==std::vector<int>{0xf6,-1,-2}));
+              assert(acknowledged==(ok&&reply==0));
+              assert(m.mode==MemsDiagnosticMode::Unknown&&!m.m_memsinfo.open);
+            }
+            for(int condition=0;condition<5;++condition){
+              MEMSInterface m;events.clear();acknowledged=false;
+              if(condition==1)m.mode=MemsDiagnosticMode::Mode4;
+              if(condition==2)m.mode=MemsDiagnosticMode::Unknown;
+              if(condition==3)m.m_initComplete=false;
+              if(condition==4)m.m_memsinfo.open=false;
+              m.closeRoscoSession(condition!=0);
+              assert((events==std::vector<int>{-1,-2}));
+            }
+            for(auto family:{MemsEcuFamily::Rosco13_16,MemsEcuFamily::Mems2J,MemsEcuFamily::Mems3,MemsEcuFamily::Unknown}){
+              MEMSInterface m;m.family=family;events.clear();
+              m.closeRoscoSession(true);assert((events==std::vector<int>{-1}));
+            }
+          }
+          '''
+          Path("/tmp/mems-f6.cpp").write_text(harness)
+          PY
+          g++ -std=c++11 -Wall -Wextra -Werror -pedantic -DMEMS_NATIVE_KLINE_19 /tmp/mems-f6.cpp -o /tmp/mems-f6-native
+          /tmp/mems-f6-native
+          g++ -std=c++11 -Wall -Wextra -Werror -pedantic /tmp/mems-f6.cpp -o /tmp/mems-f6-legacy
+          /tmp/mems-f6-legacy
+          echo 'SESSION_353_MEMS19_F6_CLOSURE_PASS'
+          python tools/check_session267_snapshot.py
+          g++ -std=c++11 -Wall -Wextra -Werror -pedantic -I. tools/injection_state_gauge_scale_test.cpp -o /tmp/mems-state-gauge
+          /tmp/mems-state-gauge
+          python tools/test_injection_presentation.py
+          python tools/test_legacy_hot_idle_consumers.py
+          python tools/test_actuator_reply_multiecu.py
+          python tools/test_save81_source.py
+          python tools/test_adjustment_buttons_source.py
+          python tools/audit_session_ui_i18n.py
+          python tools/test_mems16na_help.py
+          g++ -std=c++11 -Wall -Wextra -Werror -pedantic -I. tools/mems_mode4_word_reply_selftest.cpp -o /tmp/mems-mode4-word
+          /tmp/mems-mode4-word
+          g++ -std=c++11 -Wall -Wextra -Werror -pedantic -I. tools/injection_mode4_rpm_profile_test.cpp -o /tmp/mems-mode4-rpm
+          /tmp/mems-mode4-rpm
+          g++ -std=c++11 -Wall -Wextra -Werror -pedantic -I. protocolcontext_test.cpp -o /tmp/mems-protocol-context
+          /tmp/mems-protocol-context
+          g++ -std=c++11 -Wall -Wextra -Werror -pedantic -I. tools/mems218_selftest.cpp -o /tmp/mems-instrument
+          /tmp/mems-instrument
+          g++ -std=c++11 -Wall -Wextra -pedantic-errors -I. tools/mems_structured_sample_compat_test.cpp -o /tmp/mems-structured-compat
+          /tmp/mems-structured-compat
+          g++ -std=c++11 -Wall -Wextra -Werror -pedantic -I. tools/mems16na_live_trace_selftest.cpp -o /tmp/mems-live-trace
+          /tmp/mems-live-trace tools/testdata/mems16na-session-206.txt
+          g++ -std=c++11 -Wall -Wextra -Werror -pedantic -I. memsextendeddtc_test.cpp -o /tmp/mems-dtc
+          /tmp/mems-dtc
+          g++ -std=c++11 -Wall -Wextra -Werror -pedantic -I. tools/mems16na_session_selftest.cpp -o /tmp/mems-session
+          /tmp/mems-session tools/testdata/mems16na-session-206.txt
+          g++ -std=c++11 -Wall -Wextra -Werror -pedantic -I. tools/mems220_selftest.cpp -o /tmp/mems220
+          /tmp/mems220
+          g++ -std=c++11 -Wall -Wextra -Werror -pedantic -I. tools/mems217_selftest.cpp -o /tmp/mems217
+          /tmp/mems217
+  windows:
+    needs: raw-audit
+    permissions:
+      contents: read
+    runs-on: windows-2025
+    timeout-minutes: 120
+    env:
+      MEMS_BUILD_NUMBER: '353'
+      BASE_RELEASE_TAG: 'mems-build117-candidate-39395038798'
+      BASE_ARCHIVE_NAME: 'ECU-MEMS-Manager-x64-BUILD117-CLEAN-V2.tar.gz'
+      BASE_ARCHIVE_SHA256: '4f187bae49bfc134329b53eb4e455c2d125403fe510f2da08a8272b2dcb3cd3b'
+      ORT_GENAI_VERSION: '0.14.0'
+      ORT_GENAI_WIN_X64_SHA256: '8a303e52dc7be8fb2a5345939af451a25ac59774102d7fd09ef673adc85c5ebf'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installer Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Installer Qt 5.15.2 MSVC x64
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          python -m pip install --disable-pip-version-check 'aqtinstall==3.3.0' 'pefile==2024.8.26'
+          if($LASTEXITCODE -ne 0){throw 'QT_INSTALL_PREP_FAILED'}
+          python -c "import pefile, sqlite3, struct; print('SESSION_353_PACKAGING_DEPENDENCIES_OK')"
+          if($LASTEXITCODE -ne 0){throw 'PACKAGING_DEPENDENCY_CHECK_FAILED'}
+          $sevenZip=(Get-Command 7z.exe -ErrorAction Stop).Source
+          python -m aqt install-qt windows desktop 5.15.2 win64_msvc2019_64 -m qtcharts -O C:\Qt --external $sevenZip
+          if($LASTEXITCODE -ne 0){throw 'QT_INSTALL_FAILED'}
+      - name: Recuperer le SDK ONNX GenAI 0.14.0 sans changer l'IA
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $name="onnxruntime-genai-$env:ORT_GENAI_VERSION-win-x64.zip"
+          $archive=Join-Path $env:RUNNER_TEMP $name
+          $folder=Join-Path $env:RUNNER_TEMP 'onnx-genai'
+          $url="https://github.com/microsoft/onnxruntime-genai/releases/download/v$env:ORT_GENAI_VERSION/$name"
+          curl.exe -L --fail --retry 1 --retry-delay 1 -o $archive $url
+          if($LASTEXITCODE -eq 0){
+            if((Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant() -ne $env:ORT_GENAI_WIN_X64_SHA256){throw 'ONNX_GITHUB_SHA256_MISMATCH'}
+            Expand-Archive $archive $folder -Force
+            Write-Host 'ONNX_OFFICIAL_0140_VERIFIED'
+          }else{
+            if(Test-Path $archive){Remove-Item $archive -Force}
+            $stem="microsoft.ml.onnxruntimegenai.$env:ORT_GENAI_VERSION"
+            $root="https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntimegenai/$env:ORT_GENAI_VERSION"
+            $package=Join-Path $env:RUNNER_TEMP "$stem.nupkg"
+            curl.exe -L --fail --retry 2 --retry-delay 2 -o $package "$root/$stem.nupkg"
+            if($LASTEXITCODE -ne 0){throw 'ONNX_NUGET_DOWNLOAD_FAILED'}
+            dotnet nuget verify "$package" --all --verbosity normal
+            if($LASTEXITCODE -ne 0){throw 'ONNX_NUGET_SIGNATURE_CHECK_FAILED'}
+            # Verify Microsoft-signed package instead of the nonexistent NuGet .sha512 endpoint.
+            Write-Host 'ONNX_NUGET_SIGNATURE_VERIFIED'
+            $zip=Join-Path $env:RUNNER_TEMP 'onnx-genai-nuget-0140.zip'
+            Copy-Item $package $zip -Force
+            Expand-Archive $zip $folder -Force
+            Write-Host 'ONNX_NUGET_0140_VERIFIED'
+          }
+          $header=Get-ChildItem $folder -Recurse -File -Filter ort_genai_c.h | Select-Object -First 1
+          # Require x64 import library: the signed NuGet also contains ARM64.
+          $lib=Get-ChildItem $folder -Recurse -File -Filter onnxruntime-genai.lib |
+            Where-Object {$_.FullName.Contains('win-x64') -and -not $_.FullName.Contains('win-arm64')} |
+            Select-Object -First 1
+          if(-not $lib){throw 'ONNX_WIN_X64_IMPORT_LIBRARY_NOT_FOUND'}
+          Write-Host "ONNX_GENAI_X64_LIBRARY=$($lib.FullName)"
+          if(-not $header -or -not $lib){
+            Get-ChildItem $folder -Recurse -File | Where-Object {$_.Name -match '(genai|ort_genai)'} | Select-Object -First 35 FullName | Format-Table
+            throw 'ONNX_CPP_HEADER_OR_LIB_MISSING_DO_NOT_DISABLE_AI'
+          }
+          "ORT_GENAI_INCLUDE_DIR=$($header.Directory.FullName)" | Out-File $env:GITHUB_ENV -Encoding utf8 -Append
+          "ORT_GENAI_LIBRARY=$($lib.FullName)" | Out-File $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Tester le diagnostic Qt et les donnees IA sans ECU
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $env:PATH="C:\Qt\5.15.2\msvc2019_64\bin;$env:PATH"
+          $env:QT_QPA_PLATFORM='offscreen'
+          cmake -S tools/mems16na_diagnostic_test -B build-na-diagnostic -A x64 -T v143 -DCMAKE_PREFIX_PATH='C:/Qt/5.15.2/msvc2019_64'
+          if($LASTEXITCODE -ne 0){throw 'NA_DIAGNOSTIC_CONFIG_FAILED'}
+          cmake --build build-na-diagnostic --config Release --parallel
+          if($LASTEXITCODE -ne 0){throw 'NA_DIAGNOSTIC_COMPILE_FAILED'}
+          & ./build-na-diagnostic/Release/mems16na_diagnostic_test.exe
+          if($LASTEXITCODE -ne 0){throw 'NA_DIAGNOSTIC_QT_SELFTEST_FAILED'}
+      - name: Tester la relecture et les voies MEMS 1.6 NA
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $env:PATH="C:\Qt\5.15.2\msvc2019_64\bin;$env:PATH"
+          $env:QT_QPA_PLATFORM='offscreen'
+          cmake -S tools/mems16na_analysis_test -B build-na-analysis -A x64 -T v143 -DCMAKE_PREFIX_PATH='C:/Qt/5.15.2/msvc2019_64'
+          if($LASTEXITCODE -ne 0){throw 'NA_ANALYSIS_CONFIG_FAILED'}
+          cmake --build build-na-analysis --config Release --parallel
+          if($LASTEXITCODE -ne 0){throw 'NA_ANALYSIS_COMPILE_FAILED'}
+          & ./build-na-analysis/Release/mems16na_analysis_test.exe
+          if($LASTEXITCODE -ne 0){throw 'NA_ANALYSIS_QT_SELFTEST_FAILED'}
+      - name: Compiler SESSION et tests de mise a jour
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          cmake -S . -B build-session-353 -A x64 -T v143 -DCMAKE_PREFIX_PATH='C:/Qt/5.15.2/msvc2019_64' -DMEMS_USE_BUNDLED_LIBROSCO_X64=ON -DMEMS_RUN_REFERENCE_SELFTEST_POST_BUILD=OFF -DMEMS_USE_ONNX_GENAI=ON "-DORT_GENAI_INCLUDE_DIR=$env:ORT_GENAI_INCLUDE_DIR" "-DORT_GENAI_LIBRARY=$env:ORT_GENAI_LIBRARY"
+          if($LASTEXITCODE -ne 0){throw 'CMAKE_SESSION_CONFIG_FAILED'}
+          # Validate the actual native DLL in the same build tree before the application.
+          cmake --build build-session-353 --config Release --target rosco rosco_abi_selftest --parallel
+          if($LASTEXITCODE -ne 0){throw 'NATIVE_DLL_COMPILE_FAILED'}
+          ctest --test-dir build-session-353/librosco-x64 -C Release --output-on-failure --no-tests=error
+          if($LASTEXITCODE -ne 0){throw 'NATIVE_DLL_ABI_TEST_FAILED'}
+          $dll='build-session-353/librosco-x64/Release/mems_manager_x64.dll'
+          python tools/dll_audit_20261129/pe_audit.py $dll
+          if($LASTEXITCODE -ne 0){throw 'NATIVE_DLL_EXPORTS_FAILED'}
+          $validatedDllHash=(Get-FileHash $dll -Algorithm SHA256).Hash
+          "VALIDATED_DLL_SHA256=$validatedDllHash" | Out-File $env:GITHUB_ENV -Encoding utf8 -Append
+          Write-Host "SESSION_353_NATIVE_DLL_VALIDATED_SHA256=$validatedDllHash"
+          $helpQrc=Get-Content 'build-session-353/mems-help-illustrations.qrc' -Raw -Encoding utf8
+          if(([regex]::Matches($helpQrc,'<file alias=')).Count -ne 12){throw 'SESSION_353_HELP_QRC_MISSING_IMAGES'}
+          if($helpQrc -match '\(910\)\.png'){throw 'SESSION_353_OLD_INJECTION_IMAGE_EMBEDDED'}
+          Write-Host 'SESSION_353_HELP_IMAGES_EMBEDDED_PASS'
+          # mems19_protocol_selftest runs in the executable's CMake POST_BUILD.
+          # Qt DLLs must already be resolvable at this stage on Windows.
+          $env:PATH="C:\Qt\5.15.2\msvc2019_64\bin;$env:PATH"
+          # Run the full 2J protocol regression before the costly application build.
+          cmake --build build-session-353 --config Release --target mems2j_protocol_selftest --parallel
+          if($LASTEXITCODE -ne 0){throw 'MEMS2J_SELFTEST_BUILD_FAILED'}
+          & 'build-session-353/Release/mems2j_protocol_selftest.exe'
+          if($LASTEXITCODE -ne 0){throw 'MEMS2J_SELFTEST_FAILED'}
+          cmake --build build-session-353 --config Release --target ecu_mems_manager ecu_mems_uninstaller mems2j_protocol_selftest ecu_communication_log_selftest injection_ram_log_selftest mems_documentary_update_selftest mems_documentary_selftest mems_documentary_multilingual_selftest mems_documentary_native_intent_selftest mems_documentary_encrypted_selftest mems_documentary_encrypted_install_selftest mems_ecu_reference_routing_selftest --parallel
+          if($LASTEXITCODE -ne 0){throw 'CMAKE_SESSION_COMPILATION_FAILED'}
+          if(-not(Test-Path build-session-353/Release/ecu_mems_manager.exe)){throw 'SESSION_EXE_MISSING'}
+          $bin=(Resolve-Path build-session-353/Release).Path
+          $env:PATH="C:\Qt\5.15.2\msvc2019_64\bin;$bin;$env:PATH"
+          & "$bin/mems_ecu_reference_routing_selftest.exe"
+          if($LASTEXITCODE -ne 0){throw 'ECU_REFERENCE_ROUTING_NON_REGRESSION_FAILED'}
+          & "$bin/ecu_communication_log_selftest.exe"
+          if($LASTEXITCODE -ne 0){throw 'ECU_COMMUNICATION_LOG_SELFTEST_FAILED'}
+          Write-Host 'SESSION_353_ECU_COMMUNICATION_LOG_NO_OVERWRITE_PASS'
+          & "$bin/injection_ram_log_selftest.exe"
+          if($LASTEXITCODE -ne 0){throw 'INJECTION_SESSION_LOG_SELFTEST_FAILED'}
+          & "$bin/mems19_protocol_selftest.exe"
+          if($LASTEXITCODE -ne 0){throw 'MEMS19_PROTOCOL_SELFTEST_FAILED'}
+          Write-Host 'SESSION_353_MEMS19_PROTOCOL_SELFTEST_PASS'
+          & "$bin/mems2j_protocol_selftest.exe"
+          if($LASTEXITCODE -ne 0){throw 'MEMS2J_PROTOCOL_SELFTEST_FAILED'}
+          Write-Host 'SESSION_353_MEMS2J_PROTOCOL_SELFTEST_PASS'
+          & "$bin/mems3_protocol_selftest.exe"
+          if($LASTEXITCODE -ne 0){throw 'MEMS3_PROTOCOL_SELFTEST_FAILED'}
+          Write-Host 'SESSION_353_MEMS3_PROTOCOL_SELFTEST_PASS'
+          & "$bin/lucas5as_protocol_selftest.exe"
+          if($LASTEXITCODE -ne 0){throw 'LUCAS5AS_PROTOCOL_SELFTEST_FAILED'}
+          Write-Host 'SESSION_353_LUCAS_5AS_OUTPUT_PROTOCOL_SELFTEST_PASS'
+          Write-Host 'SESSION_353_LUCAS_5AS_PLIP_MONITOR_SELFTEST_PASS'
+          Write-Host 'SESSION_353_ECU_ROUTING_AND_EXISTING_IA_INTENT_NON_REGRESSION_PASS'
+          $uiHeader=Get-ChildItem build-session-353 -Recurse -File -Filter ui_mainwindow.h | Select-Object -First 1
+          if(-not $uiHeader){throw 'SESSION_353_GENERATED_UI_HEADER_MISSING'}
+          $uiCode=Get-Content -LiteralPath $uiHeader.FullName -Raw
+          if($uiCode -notmatch 'QMetaObject::connectSlotsByName\(MainWindow\)'){throw 'SESSION_353_QT_AUTO_CONNECT_MISSING'}
+          Write-Host 'SESSION_353_QT_AUTOCONNECT_GENERATED_PASS'
+          & "$bin/ia_response_selftest.exe"
+          if($LASTEXITCODE -ne 0){throw 'IA_RESPONSE_SELFTEST_FAILED'}
+          Write-Host 'SESSION_353_COMPILE_PASS'
+      - name: Tester le catalogue de mises a jour sans connexion ni base Rover
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $qt='C:\Qt\5.15.2\msvc2019_64'
+          $bin=(Resolve-Path build-session-353/Release).Path
+          & "$qt/bin/windeployqt.exe" --release --compiler-runtime --no-translations --dir $bin "$bin/mems_documentary_update_selftest.exe"
+          if($LASTEXITCODE -ne 0){throw 'UPDATE_QT_DEPLOY_FAILED'}
+          & "$bin/mems_documentary_update_selftest.exe"
+          if($LASTEXITCODE -ne 0){throw 'UPDATE_CATALOG_SELFTEST_FAILED'}
+      - name: Verifier les corrections de regression conservees
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $logger=Get-Content logger.cpp -Raw
+          $actuators=Get-Content memsinterface_dispatch.cpp -Raw
+          $analysis=Get-Content analysistab_impl_part3.inc -Raw
+          $session=Get-Content ecucommunicationlog.cpp -Raw
+          if($session -notmatch 'QStandardPaths::DocumentsLocation' -or $session -notmatch 'ECU MEMS Manager/Session' -or $logger -notmatch 'EcuCommunicationLog::currentDirectory' -or $logger -notmatch 'QDir\(\)\.mkpath\(m_logDir\)'){throw 'LOGGER_NOT_WRITABLE_SESSION_DOCUMENTS'}
+          if($analysis -notmatch 'EcuCommunicationLog::rootDirectory'){throw 'ANALYSIS_SESSION_DIRECTORY_MISMATCH'}
+          foreach($writer in @('injectionramtestlogger.cpp','mems19testtab.h','diagnosticpanel.cpp','mainwindow.cpp')){
+            if((Get-Content $writer -Raw) -notmatch 'EcuCommunicationLog::currentDirectory'){throw "SESSION_WRITER_MISSING_$writer"}
+          }
+          $actuatorBlock=$actuators -split 'bool MEMSInterface::guardedMemsTestActuator\('
+          if($actuatorBlock.Count -ne 2){throw 'ACTUATOR_FUNCTION_NOT_FOUND'}
+          $actuatorBlock=$actuatorBlock[1] -split 'bool MEMSInterface::guardedMemsMoveIac\('
+          if($actuatorBlock.Count -ne 2 -or $actuatorBlock[0] -match 'allowsMutation\(' -or $actuatorBlock[0] -notmatch 'mems_is_connected'){throw 'ACTUATOR_CONNECTION_REGRESSION'}
+          Write-Host 'SESSION_353_LOGGING_AND_ACTUATOR_SOURCE_NON_REGRESSION_PASS'
+      - name: Recuperer la distribution existante avec IA et ECU inchanges
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference='Stop'
+          New-Item -ItemType Directory -Force download-base,dist-session-353 | Out-Null
+          gh release download $env:BASE_RELEASE_TAG --pattern $env:BASE_ARCHIVE_NAME --dir download-base
+          if($LASTEXITCODE -ne 0){throw 'RUNTIME_DOWNLOAD_FAILED'}
+          $archive=Join-Path download-base $env:BASE_ARCHIVE_NAME
+          if((Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant() -ne $env:BASE_ARCHIVE_SHA256){throw 'RUNTIME_BASE_SHA_MISMATCH'}
+          tar.exe -xzf $archive -C dist-session-353
+          if($LASTEXITCODE -ne 0){throw 'RUNTIME_EXTRACT_FAILED'}
+          if(-not(Test-Path dist-session-353/ecu_mems_manager.exe)){throw 'RUNTIME_LAYOUT_INVALID'}
+      - name: Assembler sans nouvelle base documentaire, conserver les bases ECU et expertes
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $dist=(Resolve-Path dist-session-353).Path
+          Copy-Item build-session-353/Release/ecu_mems_manager.exe "$dist/ecu_mems_manager.exe" -Force
+          Copy-Item build-session-353/Release/ecu_mems_uninstaller.exe "$dist/ecu_mems_uninstaller.exe" -Force
+          Copy-Item build-session-353/librosco-x64/Release/mems_manager_x64.dll "$dist/mems_manager_x64.dll" -Force
+          if(-not $env:VALIDATED_DLL_SHA256 -or (Get-FileHash "$dist/mems_manager_x64.dll" -Algorithm SHA256).Hash -ne $env:VALIDATED_DLL_SHA256){throw 'PACKAGED_DLL_DIFFERS_FROM_VALIDATED_DLL'}
+          Copy-Item -Path 'build-session-353/Release/database/reference/*' -Destination "$dist/database/reference" -Recurse -Force
+          # Do not reuse the obsolete language catalogues from the BUILD117 base distribution.
+          # The final Setup must contain the six freshly built SESSION translation folders.
+          $compiledTranslations=Join-Path (Resolve-Path build-session-353/Release).Path 'translations'
+          if(-not(Test-Path $compiledTranslations)){throw 'SIX_LANGUAGE_BUILD_CATALOGUES_MISSING'}
+          $distTranslations=Join-Path $dist 'translations'
+          New-Item -ItemType Directory -Force $distTranslations | Out-Null
+          Copy-Item -Path "$compiledTranslations/*" -Destination $distTranslations -Recurse -Force
+          foreach($lang in @('fr','en','es','it','pt','de')){
+            $name="${lang}_session162.json"
+            $from=Join-Path $compiledTranslations "$lang/$name"
+            $to=Join-Path $distTranslations "$lang/$name"
+            if(-not(Test-Path $from) -or -not(Test-Path $to)){throw "TRANSLATION_NOT_DISTRIBUTED_$lang"}
+            if((Get-FileHash -LiteralPath $from -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath $to -Algorithm SHA256).Hash){
+              throw "TRANSLATION_DISTRIBUTION_SHA_MISMATCH_$lang"
+            }
+          }
+          foreach($lang in @('fr','en','es','it','pt','de')){
+            $module="${lang}_program_update.json"
+            $a=Join-Path $compiledTranslations "$lang/$module"
+            $b=Join-Path $distTranslations "$lang/$module"
+            if(-not(Test-Path $a) -or -not(Test-Path $b)){throw "PROGRAM_UPDATE_TRANSLATION_MISSING_$lang"}
+            if((Get-FileHash $a -Algorithm SHA256).Hash -ne (Get-FileHash $b -Algorithm SHA256).Hash){throw "PROGRAM_UPDATE_TRANSLATION_MISMATCH_$lang"}
+          }
+          foreach($lang in @('fr','en','es','it','pt','de')){
+            $module="${lang}_analysis_table.json"
+            $from=Join-Path $compiledTranslations "$lang/$module"
+            $dest=Join-Path $distTranslations "$lang/$module"
+            if(-not(Test-Path $from) -or -not(Test-Path $dest)){throw "ANALYSIS_TRANSLATION_NOT_DISTRIBUTED_$lang"}
+            if((Get-FileHash $from -Algorithm SHA256).Hash -ne (Get-FileHash $dest -Algorithm SHA256).Hash){throw "ANALYSIS_TRANSLATION_SHA_MISMATCH_$lang"}
+          }
+          foreach($lang in @('fr','en','es','it','pt','de')){
+            $module="${lang}_mems16na.json"
+            $from=Join-Path $compiledTranslations "$lang/$module"
+            $to=Join-Path $distTranslations "$lang/$module"
+            if(-not(Test-Path $from) -or -not(Test-Path $to)){throw "MEMS16NA_TRANSLATION_NOT_DISTRIBUTED_$lang"}
+            if((Get-FileHash $from -Algorithm SHA256).Hash -ne (Get-FileHash $to -Algorithm SHA256).Hash){throw "MEMS16NA_TRANSLATION_SHA_MISMATCH_$lang"}
+          }
+          Write-Host 'SESSION_353_ALL_SIX_TRANSLATION_PACKAGES_COPIED_AND_SHA_VERIFIED'
+          $documentary=Join-Path $dist 'database/documentary'
+          if(Test-Path $documentary){Remove-Item $documentary -Recurse -Force}
+          foreach($suffix in @('','-wal','-shm','-journal')){
+            $userDb=Join-Path $dist ('database/ecu_mems_manager.sqlite'+$suffix)
+            if(Test-Path $userDb){Remove-Item $userDb -Force}
+          }
+          $qt='C:\Qt\5.15.2\msvc2019_64'
+          & "$qt/bin/windeployqt.exe" --release --compiler-runtime --no-translations --dir $dist "$dist/ecu_mems_manager.exe"
+          if($LASTEXITCODE -ne 0){throw 'QT_SESSION_DEPLOY_FAILED'}
+          & "$qt/bin/windeployqt.exe" --release --compiler-runtime --no-translations --dir $dist "$dist/ecu_mems_uninstaller.exe"
+          if($LASTEXITCODE -ne 0){throw 'QT_UNINSTALLER_DEPLOY_FAILED'}
+          # The GitHub Windows runner has no interactive monitor. Include
+          # Qt's authentic offscreen plugin in the SAME installed Setup.
+          $platforms=Join-Path $dist 'platforms'
+          New-Item -ItemType Directory -Force $platforms | Out-Null
+          Copy-Item (Join-Path $qt 'plugins/platforms/qoffscreen.dll') (Join-Path $platforms 'qoffscreen.dll') -Force
+          if(-not(Test-Path (Join-Path $platforms 'qoffscreen.dll'))){throw 'OFFSCREEN_QT_PLUGIN_NOT_DEPLOYED'}
+          foreach($file in @('ecu_mems_manager.exe','MEMSLibrary.dll','MEMSLibrary_Pack_001/knowledge.sqlite','mems_manager_x64.dll','database/reference/runtime_visual_catalog.json')){
+            if(-not(Test-Path (Join-Path $dist $file))){throw "DIAGNOSTIC_DEPENDENCY_MISSING $file"}
+          }
+          if(Test-Path $documentary){throw 'ROVER_SQLITE_SHIPPED'}
+          if(Test-Path (Join-Path $dist 'database/ecu_mems_manager.sqlite')){throw 'USER_DB_SHIPPED'}
+          Write-Host 'SESSION_353_NO_ROVER_DB_DIAGNOSTIC_DATA_PRESERVED'
+      - name: Controler les fonctions ECU et base experte
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $env:DIST_ROOT=(Resolve-Path dist-session-353).Path
+          @'
+          import os,pefile,sqlite3
+          from pathlib import Path
+          root=Path(os.environ['DIST_ROOT'])
+          for n in ('ecu_mems_manager.exe','mems_manager_x64.dll','MEMSLibrary.dll'):
+              pe=pefile.PE(str(root/n),fast_load=True)
+              assert pe.FILE_HEADER.Machine==0x8664,n
+              pe.close()
+          assert not (root/'database'/'documentary').exists()
+          assert not (root/'database'/'ecu_mems_manager.sqlite').exists()
+          with sqlite3.connect(root/'MEMSLibrary_Pack_001'/'knowledge.sqlite') as con:
+              assert con.execute('pragma integrity_check').fetchone()[0]=='ok'
+              assert con.execute('select count(*) from ravemems_document').fetchone()[0]==47
+          print('SESSION_353_X64_ECU_AI_AND_DOCUMENTARY_SEPARATION_PASS')
+          '@ | python -
+          if($LASTEXITCODE -ne 0){throw 'PACKAGE_ECU_REGRESSION'}
+      - name: Preparer les bases et index de reference des six langues avant le Setup
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $dist=(Resolve-Path dist-session-353).Path
+          $prepared=Join-Path $dist 'database/prepared-reference'
+          if(Test-Path $prepared){Remove-Item $prepared -Recurse -Force}
+          New-Item -ItemType Directory -Force $prepared | Out-Null
+          $env:QT_QPA_PLATFORM='offscreen'
+          $env:QT_OPENGL='software'
+          $env:PATH="$dist;$env:PATH"
+          foreach($lang in @('fr','en','es','it','pt','de')){
+            $timer=[Diagnostics.Stopwatch]::StartNew()
+            $p=Start-Process -FilePath "$dist/ecu_mems_manager.exe" -WorkingDirectory $dist -ArgumentList @('--prepare-reference-cache',$lang,('"' + $prepared + '"')) -PassThru
+            if(-not $p.WaitForExit(600000)){Stop-Process -Id $p.Id -Force;throw "REFERENCE_BUILD_TIMEOUT_$lang"}
+            if($p.ExitCode -ne 0){throw "REFERENCE_BUILD_FAILED_${lang}_$($p.ExitCode)"}
+            Write-Host "REFERENCE_BUILD_MS_${lang}=$($timer.ElapsedMilliseconds)"
+          }
+          $env:PREPARED_ROOT=$prepared
+          @'
+          import os,json,hashlib,sqlite3
+          from pathlib import Path
+          p=Path(os.environ['PREPARED_ROOT'])
+          langs=('fr','en','es','it','pt','de')
+          names=['ecu_mems_reference_r5.sqlite']
+          for lang in langs:
+              names.append(f'indexes/{lang}.sqlite')
+              names.extend(f'fiches/{lang}/mems_1_{g}.xml' for g in (2,3,6,9))
+          sizes={}
+          for name in names:
+              f=p/name
+              assert f.is_file() and f.stat().st_size>0,name
+              sizes[name]=f.stat().st_size
+              if f.suffix=='.sqlite':
+                  with sqlite3.connect(f.resolve().as_uri()+'?mode=ro',uri=True) as c:
+                      assert c.execute('pragma integrity_check').fetchone()[0]=='ok',name
+                      if name.startswith('indexes/'):
+                          assert c.execute('select count(*) from search_documents').fetchone()[0]>0,name
+                          assert c.execute('select count(*) from search_terms').fetchone()[0]>0,name
+                          assert c.execute("select value from search_meta where key='schema_version'").fetchone()[0]=='5',name
+          source=p.parent/'reference'/'manifest.json'
+          (p/'manifest.json').write_text(json.dumps(dict(schema=1,source_manifest_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),sizes=sizes)),encoding='utf-8')
+          print('PREPARED_REFERENCE_BYTES',sum(sizes.values()))
+          '@ | python -
+          if($LASTEXITCODE -ne 0){throw 'PREPARED_REFERENCE_INTEGRITY_FAILED'}
+      - name: Actualiser le manifeste du desinstallateur
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $dist=(Resolve-Path dist-session-353).Path
+          $env:DIST_ROOT=$dist
+          @'
+          import os
+          from pathlib import Path
+          root=Path(os.environ['DIST_ROOT'])
+          manifest=root/'install_manifest.txt'
+          entries=sorted({p.relative_to(root).as_posix() for p in root.rglob('*') if p.is_file()} | {'install_manifest.txt'})
+          assert {'ecu_mems_manager.exe','ecu_mems_uninstaller.exe','install_manifest.txt'} <= set(entries)
+          manifest.write_text('\n'.join(entries)+'\n',encoding='utf-8')
+          print('INSTALL_MANIFEST_FILES',len(entries))
+          '@ | python -
+          if($LASTEXITCODE -ne 0){throw 'INSTALL_MANIFEST_FAILED'}
+      - name: Verifier le transport HTTPS natif est dans la source et l'executable
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $cmake=Get-Content CMakeLists.txt -Raw
+          $dialog=Get-Content database/MemsDocumentaryUpdateDialog.cpp -Raw
+          if($cmake -notmatch 'MemsDocumentaryWindowsTransport.cpp'){throw 'NATIVE_TRANSPORT_NOT_COMPILED'}
+          if($dialog -notmatch 'checkManifestWindows\(' -or $dialog -notmatch 'downloadPackWindows\('){throw 'NATIVE_TRANSPORT_NOT_CONNECTED_TO_DIALOG'}
+          if($env:MEMS_BUILD_NUMBER -ne '353'){throw 'WRONG_BUILD_NUMBER'}
+          Write-Host 'SESSION_353_NATIVE_WINDOWS_HTTPS_TRANSPORT_INTEGRATED'
+
+      - name: Vérifier le véritable EXE sans traductions externes puis avec catalogue périmé
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $dist=(Resolve-Path dist-session-353).Path
+          $env:QT_QPA_PLATFORM='offscreen'
+          $env:PATH="$dist;$env:PATH"
+          $catalogs=Join-Path $dist 'translations'
+          $saved=Join-Path $dist 'translations-session353-test-backup'
+          Move-Item -LiteralPath $catalogs -Destination $saved
+          try {
+            $p=Start-Process -FilePath "$dist/ecu_mems_manager.exe" -WorkingDirectory $dist -ArgumentList '--session-i18n-selftest' -PassThru
+            if(-not $p.WaitForExit(60000)){Stop-Process -Id $p.Id -Force;throw 'EMBEDDED_TRANSLATIONS_TIMEOUT'}
+            if($p.ExitCode -ne 0){throw "EMBEDDED_TRANSLATIONS_MISSING_$($p.ExitCode)"}
+            New-Item -ItemType Directory -Force "$catalogs/fr" | Out-Null
+            '{"2982000":"OLD_CATALOG","2982033":"OLD_BUTTON"}' | Set-Content -LiteralPath "$catalogs/fr/fr.json" -Encoding utf8
+            $p=Start-Process -FilePath "$dist/ecu_mems_manager.exe" -WorkingDirectory $dist -ArgumentList '--session-i18n-selftest' -PassThru
+            if(-not $p.WaitForExit(60000)){Stop-Process -Id $p.Id -Force;throw 'STALE_TRANSLATIONS_TIMEOUT'}
+            if($p.ExitCode -ne 0){throw "STALE_TRANSLATIONS_NOT_OVERRIDDEN_$($p.ExitCode)"}
+            Write-Host 'SESSION_353_SIX_EMBEDDED_CATALOGUES_WITHOUT_EXTERNAL_AND_WITH_STALE_EXTERNAL_PASS'
+          } finally {
+            if(Test-Path $catalogs){Remove-Item -LiteralPath $catalogs -Recurse -Force}
+            Move-Item -LiteralPath $saved -Destination $catalogs
+          }
+
+      - name: Vérifier la présentation réelle des deux instruments et le service IA
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $dist=(Resolve-Path dist-session-353).Path
+          $env:QT_QPA_PLATFORM='windows'
+          $env:QT_OPENGL='software'
+          $env:QT_SCALE_FACTOR='1'
+          $env:PATH="$dist;$env:PATH"
+          $p=Start-Process -FilePath "$dist/ecu_mems_manager.exe" -WorkingDirectory $dist -ArgumentList '--session-ui-smoke-test','--session224-instruments' -PassThru
+          if(-not $p.WaitForExit(600000)){Stop-Process -Id $p.Id -Force;throw 'INSTRUMENT_LAYOUT_TIMEOUT'}
+          if(Test-Path "$dist/session_ui_smoke_trace.log"){Get-Content "$dist/session_ui_smoke_trace.log"}
+          if($p.ExitCode -ne 0){throw "INSTRUMENT_LAYOUT_FAILED_$($p.ExitCode)"}
+          foreach($w in 1200,1366,1920){
+            if(-not(Test-Path "$dist/session224-visual/actionneurs-$w.png")){throw "INSTRUMENT_CAPTURE_MISSING_$w"}
+            if(-not(Test-Path "$dist/session224-visual/reglages-$w.png")){throw "SETTINGS_CAPTURE_MISSING_$w"}
+          }
+      - name: Nettoyer les sorties des tests visuels après contrôle
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          foreach($p in @('dist-session-353/session224-visual','dist-session-353/session_ui_smoke_trace.log')){if(Test-Path $p){Remove-Item -LiteralPath $p -Recurse -Force}}
+
+      - name: Test intensif D1 Qt après validation de la compilation et des contrôles
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $env:PATH="C:\Qt\5.15.2\msvc2019_64\bin;$env:PATH"
+          $env:QT_QPA_PLATFORM='offscreen'
+          $env:MEMS_D1_POST_BUILD_STRESS='1'
+          & ./build-na-diagnostic/Release/mems16na_diagnostic_test.exe
+          if($LASTEXITCODE -ne 0){throw 'D1_POST_BUILD_QT_STRESS_FAILED'}
+          Write-Host 'SESSION_353_D1_POST_BUILD_QT_STRESS_PASS'
+      - name: Sauvegarder uniquement le nouvel executable x64
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $exe='build-session-353/Release/ecu_mems_manager.exe'
+          if(-not(Test-Path -LiteralPath $exe)){throw 'EXE_MISSING'}
+          python -c "import pefile; p=pefile.PE(r'$exe'); assert p.FILE_HEADER.Machine==0x8664"
+          if($LASTEXITCODE -ne 0){throw 'EXE_NOT_X64'}
+          Write-Host "SESSION_353_EXE_SHA256=$((Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash)"
+      - name: Constituer et verifier le remplacement EXE et toutes les traductions
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $out='replacement-session-353'
+          New-Item -ItemType Directory -Force $out | Out-Null
+          Copy-Item build-session-353/Release/ecu_mems_manager.exe "$out/ecu_mems_manager.exe"
+          # Validate the actual deliverable, not just the temporary full distribution.
+          @'
+          import hashlib
+          import json
+          import shutil
+          from pathlib import Path
+
+          source = Path("translations")
+          built = Path("build-session-353/Release/translations")
+          target = Path("replacement-session-353/translations")
+          languages = ("fr", "en", "de", "es", "it", "pt")
+
+          def inventory(root):
+              assert root.is_dir(), f"Missing translation directory: {root}"
+              return {p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+                      for p in root.rglob("*") if p.is_file()}
+
+          expected = inventory(source)
+          assert expected, "No translation files"
+          assert inventory(built) == expected, "Compiled translation tree differs from source"
+          shutil.copytree(built, target, dirs_exist_ok=True)
+          assert inventory(target) == expected, "Replacement translation tree is incomplete"
+
+          for lang in languages:
+              folder = target / lang
+              base = folder / (lang + ".json")
+              assert base.is_file(), f"{lang}: base catalogue missing"
+              modules = sorted(folder.glob(lang + "_*.json"))
+              assert modules, f"{lang}: translation modules missing"
+              dictionary = {}
+              for path in [base, *modules]:
+                  fragment = json.loads(path.read_text(encoding="utf-8-sig"))
+                  assert isinstance(fragment, dict), str(path)
+                  for key, value in fragment.items():
+                      if key.isdigit() and isinstance(value, str):
+                          dictionary[int(key)] = value
+              # Reproduce the runtime lookup for the visible regression keys.
+              keys = (101, 102, 103, 104, 106, 107, 108, 1001, 1003, 1006,
+                      1011, 1012, 1015, 1016, 1017, 1018, 2001, 3001, 4001,
+                      5001, 6002, 6206, 7100, 7101, 7114, 7115, 7141, 7142,
+                      7145, 7146, 7147, 7148, 7149, 7152, 7900, 7909, 7916,
+                      16200, 16800, 2972101)
+              missing = [key for key in keys if not dictionary.get(key, "").strip()
+                         or dictionary[key].strip() == f"[{key:04d}]"]
+              assert not missing, f"{lang}: missing visible labels {missing}"
+              print(f"TRANSLATIONS_OK {lang}: {1 + len(modules)} JSON files, {len(dictionary)} keys")
+
+          replacement = Path("replacement-session-353")
+          actual = {p.relative_to(replacement).as_posix()
+                    for p in replacement.rglob("*") if p.is_file()}
+          assert actual == {"ecu_mems_manager.exe"} | {"translations/" + p for p in expected}
+          print(f"REPLACEMENT_COMPLETE: EXE + {len(expected)} translation files; no DLL or Setup")
+          '@ | python -
+          if($LASTEXITCODE -ne 0){throw 'REPLACEMENT_TRANSLATION_VALIDATION_FAILED'}
+      - name: Fournir le remplacement sans DLL ni Setup
+        uses: actions/upload-artifact@v4
+        with:
+          name: SESSION-353-EXE-X64-TRADUCTIONS
+          path: replacement-session-353/
+          if-no-files-found: error
+  d1-post-build:
+    needs: windows
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test intensif D1 après validation Windows
+        env:
+          MEMS_D1_POST_BUILD_STRESS: '1'
+        run: |
+          g++ -std=c++11 -Wall -Wextra -Werror -pedantic -I. tools/mems16na_session_selftest.cpp -o /tmp/mems-session-stress
+          /tmp/mems-session-stress tools/testdata/mems16na-session-206.txt
+          echo 'SESSION_353_D1_POST_BUILD_STRESS_PASS'
+
+# Declenchement explicite de la compilation SESSION 353.
