@@ -217,3 +217,5 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 - [Lot 131](LOT_131_CONDITIONS_TEST_COHERENCE_TEMPERATURES.md) — conditions d'exécution des comparateurs de cohérence huile/liquide : phase 1 et absence de drapeau défaut de la sonde ; sélection des chemins de secours par le bit moteur démarré. Neuf ASM, sept XF3, lecture 61/14 déjà raccordée. Aucun nouveau DTC, export des phases à vérifier, aucun run.
 
 - [Lot 132](LOT_132_COMMANDES_ACTIONNEURS_SORTIES_INSTRUMENTS.md) — attribution des commandes 30 : onze sorties communes, B7 compte-tours neuf ROM, BA jauge deux ROM, A2 MIL trois ROM ; VIS/VVT distincts. Formats et preuves antérieures référencés, proposition de présentation sans raccordement. Injection/allumage et arrêt IAC restent à qualifier. Aucun run.
+
+- [Lot 133](LOT_133_ACTIONNEURS_B5_B6_JATCO_C2.md) — B5 régulation de ralenti, B6 autorisation de régulation de richesse, chaînes homologues neuf ASM ; AF/B0 transfert Jatco sur KMJ7V001. C2 service 31 : accès TPU et sollicitation matérielle établis sur KMJ7V001, attribution des voies et sécurité encore à prouver. Aucun test physique déclaré opérationnel, aucun run.
