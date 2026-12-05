@@ -332,3 +332,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - Décision utilisateur : passage direct à P11; P10 reportée non cochée, R13/R14 ouverts. Aucun run ni changement de production.
 
 - [Lot 201 — P11 audit comparatif](SUIVI_CORRECTIONS_SESSION_354.md#lot-201--p11--audit-comparatif-final-sur-sources) : 68 fichiers comparés au run 354, DLL/anciens noyaux inchangés, huit fonctions identiques, six catalogues DTC/Analyse contrôlés, avertissement de sauvegarde raccordé sur échec de connexion. P12 attend ordre de run; P10 reportée.
+
+- Lot 202 : P12 run 47580859515, raw-audit vert, erreur C1083 QSerialPort du test autonome; dépendance CMake corrigée, relance x64, validation restante.
