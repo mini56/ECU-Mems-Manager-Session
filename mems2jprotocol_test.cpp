@@ -222,6 +222,36 @@ int main(int argc, char **argv)
         ok&=require(decodeDiscreteOutputReadback(QByteArray::fromHex("630000000004800004")).state(0xba)==S::Normal,
             "2J cleared mask, not a physical output confirmation");
     }
+    // Lots 132/133: read-only auxiliary masks never authorize a command.
+    {
+        using S=DiscreteOutputState;
+        const struct {const char *name;quint8 id;unsigned bit;} cases[]={
+            {"A0_extended_powerdown",0xa0,0},{"AA_cruise_disable",0xaa,10},
+            {"B5_idle_control",0xb5,21},{"B6_lambda_control",0xb6,22},
+            {"B9_fuel_consumption_output",0xb9,25}};
+        ok&=require(auxiliaryOverrideObservation(DiscreteOutputReadback{}).isEmpty(),
+            "2J missing auxiliary snapshot is not a normal state");
+        for(const auto &c:cases){
+            const QString key=QStringLiteral("_test2j_")+QString::fromLatin1(c.name);
+            const auto active=key+QStringLiteral("_override_active");
+            const auto value=key+QStringLiteral("_forced_value_bit");
+            for(unsigned mask=0;mask<2;++mask)for(unsigned bit=0;bit<2;++bit){
+                DiscreteOutputReadback snapshot;
+                snapshot.valid=true;snapshot.mask=quint32(mask)<<c.bit;
+                snapshot.value=quint32(bit)<<c.bit;
+                const auto report=auxiliaryOverrideObservation(snapshot);
+                ok&=require(report.contains(active)&&report.value(active).toBool()==bool(mask)&&
+                    report.contains(value)==bool(mask)&&(!mask||report.value(value).toBool()==bool(bit)),
+                    "2J auxiliary override mask and value are independent");
+                for(const auto &other:cases)if(other.id!=c.id)
+                    ok&=require(!report.value(QStringLiteral("_test2j_")+QString::fromLatin1(other.name)+
+                        QStringLiteral("_override_active")).toBool(),"2J auxiliary bits do not alias");
+            }
+            ok&=require(discreteOutputRequest(c.id,S::ForcedOn).isEmpty()&&
+                experimentalOutputRequest(c.id,S::ForcedOn).isEmpty(),
+                "2J passive auxiliary observation does not add active commands");
+        }
+    }
     // Lot 135: passive C1 stored value, signed and address-qualified.
     {
         const struct {const char *name;const char *request;} cases[]={
