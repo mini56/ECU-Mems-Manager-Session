@@ -561,12 +561,14 @@ static void paintAnalysisChart(SingleChartWidget *chart)
     const int count = qMin(time.count(), values.count());
     for (int i = 0; i < count; ++i)
     {
-        if(!qIsFinite(values[i])||(i>0&&MemsStructuredSample::replayTimeDiscontinuity(time[i-1],time[i]))) {
+        const bool backwards=i>0&&MemsStructuredSample::replayTimeDiscontinuity(time[i-1],time[i]);
+        const bool skipped=MemsStructuredSample::isNoNewPlotReceipt(values[i]);
+        if(backwards||(!qIsFinite(values[i])&&!skipped)) {
             if(poly.size()==1)painter.drawPoint(poly.first());
             else if(poly.size()>1)painter.drawPolyline(poly);
             poly.clear();
-            if(!qIsFinite(values[i]))continue;
         }
+        if(!qIsFinite(values[i]))continue;
         const double xFraction = (time[i] - tMin) / tSpan;
         const double yFraction = (values[i] - axis.minimum) / vSpan;
         const double x = plotRect.left() + xFraction * plotRect.width();
