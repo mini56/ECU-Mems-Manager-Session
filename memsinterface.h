@@ -53,8 +53,10 @@ public:
     void setDirectMems2J(bool enabled){m_directMems2J.storeRelease(enabled?1:0);}
     // Keep ordinary polling priority independent of supplementary RAM demand.
     // Both flags are published together, and sampled once per 2J cycle.
-    void set2JAcquisitionNeeds(bool overviewOnly,bool recording){
-        m_acquisitionNeeds2J.storeRelease((!overviewOnly||recording?1:0)|(overviewOnly?2:0));
+    void set2JAcquisitionNeeds(bool overviewOnly,bool /*recording*/){
+        // The logger consumes the same receipts as the page; recording
+        // does not independently request ECU RAM or change the poll plan.
+        m_acquisitionNeeds2J.storeRelease(overviewOnly?2:1);
     }
     int acquisitionNeeds2J() const{return m_acquisitionNeeds2J.loadAcquire();}
     bool supplementaryRam2JRequired() const{return (acquisitionNeeds2J()&1)!=0;}

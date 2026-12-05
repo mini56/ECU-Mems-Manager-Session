@@ -3,6 +3,7 @@
 
 #include <QString>
 #include <QFile>
+#include "sessionbufferedwriter.h"
 #include <QTextStream>
 #include "memsinterface.h"
 
@@ -12,12 +13,12 @@ class Logger
 public:
     Logger(MEMSInterface *memsiface);
     bool openLog(QString fileName);
-    void closeLog();
+    bool closeLog();
     bool recordingRequested() const{return m_recording;} // GUI thread, including across reconnection
     void logData();
     bool logData(const mems_data *data,const Mems16Na::SessionEvidence &na);
     bool logData(const mems_data *data,const Mems16Na::SessionEvidence &na,MemsEcuFamily family,qint64 receivedAt);
-    void endNaSession();
+    bool endNaSession();
     bool logStructuredData(const QVariantMap &values,const QString &family);
     bool logMode4Receipt(const QVariantMap &values);
     QString getLogPath();
@@ -29,7 +30,8 @@ private:
     MEMSInterface *m_mems;
     QString m_logExtension;
     QString m_logDir;
-    QFile m_logFile;
+    SessionBufferedFile m_logFile;
+    QStringList m_segmentPaths;
     QTextStream m_logFileStream;
     QString m_lastAttemptedLog;
     QString m_requestedName;
@@ -45,6 +47,7 @@ private:
     bool openNaSegment(const Mems16Na::SessionEvidence &na,MemsEcuFamily family);
     QString uniqueLogPath(const QString &stem) const;
     bool syncSessionDirectory();
+    bool drainSegments();
     void writeLegacyRow(const mems_data *data,const QString &timestamp,const Mems16Na::SessionEvidence &evidence);
     TemperatureUnits m_tempUnits;
 };

@@ -67,6 +67,7 @@ bool Logger::syncSessionDirectory()
   if(current.isEmpty())return false;
   if(current!=m_logDir){
     m_logFileStream.flush();m_logFile.close();
+    if(!drainSegments())return false;
     m_logDir=current;m_forceUnique=true;
     m_naFirmware.clear();m_naIdentity.clear();m_structuredFamily.clear();
   }
@@ -97,7 +98,8 @@ bool Logger::openNaSegment(const Mems16Na::SessionEvidence &na,MemsEcuFamily fam
   m_logFile.setFileName(m_lastAttemptedLog);
   // Exclusive creation: even another process cannot cause an old file to be appended.
   if(!m_logFile.open(QIODevice::WriteOnly|QIODevice::NewOnly))return false;
-  m_logFileStream.setDevice(&m_logFile);
+  m_segmentPaths.append(m_lastAttemptedLog);
+    m_logFileStream.setDevice(&m_logFile);
   m_logFileStream.resetStatus();
   m_naFirmware=firmware;m_naIdentity=identity;m_ordinarySchema=ordinary;
   bool printable=true;
@@ -144,6 +146,7 @@ bool Logger::openStructuredSegment(const QString &family)
         QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd_HHmmss_zzz")));
     m_logFile.setFileName(m_lastAttemptedLog);
     if(!m_logFile.open(QIODevice::WriteOnly|QIODevice::NewOnly))return false;
+    m_segmentPaths.append(m_lastAttemptedLog);
     m_logFileStream.setDevice(&m_logFile);m_logFileStream.resetStatus();
     m_naFirmware.clear();m_naIdentity.clear();m_structuredFamily=family;
     const QStringList keys=structuredLogKeys(family);
@@ -166,6 +169,7 @@ bool Logger::openMode4EvidenceSegment()
         QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd_HHmmss_zzz")));
     m_logFile.setFileName(m_lastAttemptedLog);
     if(!m_logFile.open(QIODevice::WriteOnly|QIODevice::NewOnly))return false;
+    m_segmentPaths.append(m_lastAttemptedLog);
     m_logFileStream.setDevice(&m_logFile);m_logFileStream.resetStatus();
     m_naFirmware.clear();m_naIdentity.clear();m_structuredFamily=QStringLiteral("MODE4");
     m_forceUnique=true;
@@ -304,7 +308,8 @@ bool Logger::openSegment(const Mems16Na::SessionEvidence &na,MemsEcuFamily famil
   const bool alreadyExists=!m_forceUnique&&QFileInfo::exists(m_lastAttemptedLog);
   m_logFile.setFileName(m_lastAttemptedLog);
   if(!m_logFile.open(alreadyExists?(QIODevice::WriteOnly|QIODevice::Append):(QIODevice::WriteOnly|QIODevice::NewOnly)))return false;
-  m_logFileStream.setDevice(&m_logFile);
+  m_segmentPaths.append(m_lastAttemptedLog);
+    m_logFileStream.setDevice(&m_logFile);
   m_logFileStream.resetStatus();
   if(!alreadyExists)m_logFileStream<<ecuid<<"\n"<<header<<endl;
   m_logFileStream.flush();
@@ -317,22 +322,31 @@ bool Logger::openSegment(const Mems16Na::SessionEvidence &na,MemsEcuFamily famil
 /**
  * Close the log file.
  */
-void Logger::closeLog()
+bool Logger::drainSegments()
+{
+  const bool saved=SessionBufferedWriter::instance().drainFiles(m_segmentPaths);
+  m_segmentPaths.clear();
+  return saved;
+}
+bool Logger::closeLog()
 {
   m_logFileStream.flush();
+  const bool streamOk=!m_logFile.isOpen()||m_logFileStream.status()==QTextStream::Ok;
   m_logFile.close();
+  const bool saved=drainSegments();
   m_recording=false;
   m_naFirmware.clear();m_naIdentity.clear();m_structuredFamily.clear();
+  return streamOk&&saved;
 }
 
-void Logger::endNaSession()
+bool Logger::endNaSession()
 {
-  if(!m_recording)return;
-  m_logFileStream.flush();
-  m_logFile.close();
-  m_naFirmware.clear();m_naIdentity.clear();m_structuredFamily.clear();
+  if(!m_recording)return true;
+  const bool saved=closeLog();
   m_forceUnique=true;m_logDir.clear();
   // Retain the existing recording request; a later session gets a new file.
+  m_recording=true;
+  return saved;
 }
 
 /**

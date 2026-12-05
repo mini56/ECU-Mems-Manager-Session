@@ -1,7 +1,7 @@
 // MEMS protocol dispatcher: mode/family negotiation and guarded commands.
 // The low-level transport is compiled independently from memsinterface.cpp.
 #include "memsinterface.h"
-#include "ecucommunicationtraceio.h"
+#include "ecucommunicationtraceapp.h"
 
 #include <QElapsedTimer>
 #include <QDateTime>

@@ -7,7 +7,7 @@
 #include <QByteArray>
 #include <QElapsedTimer>
 #include <QSerialPort>
-#include "ecucommunicationtraceio.h"
+#include "ecucommunicationtraceapp.h"
 #include <QStringList>
 #include <QVariantMap>
 #include <QtGlobal>

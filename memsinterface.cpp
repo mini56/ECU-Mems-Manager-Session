@@ -34,7 +34,7 @@ static bool readIndependentOrdinary(mems_info *info,bool kline,bool localEcho,me
 #endif
 #include <QFile>
 #include <QFileInfo>
-#include "ecucommunicationtraceio.h"
+#include "ecucommunicationtraceapp.h"
 #include "mems19protocol.h"
 #include "mems2jprotocol.h"
 #include "mems3protocol.h"

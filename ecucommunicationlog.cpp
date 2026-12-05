@@ -1,4 +1,5 @@
 #include "ecucommunicationlog.h"
+#include "sessionbufferedwriter.h"
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -74,7 +75,7 @@ QFileInfoList EcuCommunicationLog::sessionFiles(const QStringList &filters,const
     return files;
 }
 bool EcuCommunicationLog::beginAttempt(){
-    finish();
+    if(!finish())return false;
     QDir root(rootDirectory());
     if(!root.exists()&&!root.mkpath(QStringLiteral(".")))return false;
     startStamp=QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd_HH-mm-ss-zzz"));
@@ -105,23 +106,36 @@ void EcuCommunicationLog::identify(const QString &family,const QString &id){
     if(family.startsWith(QStringLiteral("MEMS-")))familyName=safe(family);
     else if(!family.trimmed().isEmpty())ecuIdentifier=safe(family);
     if(!id.trimmed().isEmpty())ecuIdentifier=safe(id);
+    // The DLL may still write directly during probing and legacy sessions.
+    // Switch only once a native application transport is established.
+    if(sessionConfirmed&&(familyName==QStringLiteral("MEMS-2J")||familyName==QStringLiteral("MEMS-3")))
+        SessionBufferedWriter::instance().setBufferedTrace(activePath);
     note(QStringLiteral("ECU=%1 ID=%2").arg(familyName,
                      ecuIdentifier.isEmpty()?QStringLiteral("non-identifie"):ecuIdentifier));
 }
 void EcuCommunicationLog::note(const QString &message){
     if(activePath.isEmpty())return;
-    QFile f(activePath);
-    if(!f.open(QIODevice::Append|QIODevice::WriteOnly|QIODevice::Text))return;
     const QString line=QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd HH:mm:ss.zzz"))
         +QStringLiteral(" | INFO | ")+QString(message).replace(QLatin1Char('\n'),QLatin1Char(' '))
         +QStringLiteral("\r\n");
-    f.write(line.toUtf8());
+    if(!SessionBufferedWriter::instance().trace(activePath,line.toUtf8(),[&]{
+        QFile f(activePath);
+        if(f.open(QIODevice::Append|QIODevice::WriteOnly|QIODevice::Text))f.write(line.toUtf8());
+    }))qCritical()<<"Session INFO buffer could not accept data";
 }
-void EcuCommunicationLog::finish(){
-    if(activePath.isEmpty()){setTrace(QString());return;}
+bool EcuCommunicationLog::finish(){
+    if(activePath.isEmpty()){setTrace(QString());return true;}
     note(QStringLiteral("SESSION_TERMINEE"));
     setTrace(QString());
+    SessionBufferedWriter::instance().setBufferedTrace(QString());
     const QDir dir=QFileInfo(activePath).absoluteDir();
+    // Never rename while buffered writes still target the provisional path.
+    // An I/O failure leaves that directory and the unwritten queue intact.
+    if(!SessionBufferedWriter::instance().drainDirectory(dir.absolutePath())){
+        closedDirectory=dir.absolutePath();
+        activePath.clear();familyName.clear();ecuIdentifier.clear();sessionConfirmed=false;
+        return false;
+    }
     const QString base=startStamp+QLatin1Char('_')+safe(familyName)
         +(ecuIdentifier.isEmpty()?QString():QStringLiteral("_")+safe(ecuIdentifier))
         +(sessionConfirmed?QStringLiteral("_Communications_ECU"):
@@ -139,5 +153,6 @@ void EcuCommunicationLog::finish(){
     closedDirectory=dir.absolutePath();
     if(root.rename(folder,finalFolder))closedDirectory=root.filePath(finalFolder);
     activePath.clear();familyName.clear();ecuIdentifier.clear();sessionConfirmed=false;
+    return true;
 }
 QString EcuCommunicationLog::currentPath(){return activePath;}

@@ -11,7 +11,7 @@ public:
     static void confirmSession();
     static void identify(const QString &family,const QString &ecuId=QString());
     static void note(const QString &message);
-    static void finish();
+    static bool finish();
     static QString currentPath();
     static QString rootDirectory();
     static QString legacyDirectory();

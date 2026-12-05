@@ -2530,7 +2530,7 @@ int runUiShellSmokeTest(QApplication &app)
             worker->set2JAcquisitionNeeds(true,false);
             preview=preview&&worker->acquisitionNeeds2J()==2;
             worker->set2JAcquisitionNeeds(true,true);
-            preview=preview&&worker->acquisitionNeeds2J()==3;
+            preview=preview&&worker->acquisitionNeeds2J()==2;
             worker->set2JAcquisitionNeeds(false,false);
             preview=preview&&worker->acquisitionNeeds2J()==1;
             worker->set2JAcquisitionNeeds(false,true);

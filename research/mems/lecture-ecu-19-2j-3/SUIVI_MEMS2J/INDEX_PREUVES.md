@@ -266,3 +266,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - [Lot 171 — Stabilisation des lignes R05/R06](SUIVI_CORRECTIONS_SESSION_354.md#lot-171--r05r06--stabilisation-des-lignes-et-suppression-des-restaurations-répétées) : identité stable et ajout sans redistribution, widgets conservés, absence sans valeur fictive, suppression de la restauration legacy répétée. Validation visuelle et tests C++ non réalisés. Aucun run.
 
 - [Lot 172 — Cohérence provenance/disponibilité des mesures](SUIVI_CORRECTIONS_SESSION_354.md#lot-172--r03r04r05r06--cohérence-de-la-provenance-et-de-la-disponibilité-des-valeurs) : statut passif commun et historique distingué, source réelle des champs groupés, refus attribués à la bonne source; tests sources non exécutés. Aucun run.
+
+- [Lot 173 — Tampon PC 128 Mio](SUIVI_CORRECTIONS_SESSION_354.md#lot-173--tampon-pc-128-mio-et-séparation-de-la-journalisation) : CSV et trace native établie 2J/3, écrivain indépendant, sauvegarde finale, plan de lecture indépendant du CSV; trace legacy DLL et détection inchangées, tests sources non exécutés. Aucun run.

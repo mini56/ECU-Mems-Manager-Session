@@ -2,9 +2,10 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QTextStream>
 #include <QStandardPaths>
 #include "ecucommunicationlog.h"
-#include "ecucommunicationtraceio.h"
+#include "ecucommunicationtraceapp.h"
 #include "ecureconnectpolicy.h"
 #include <cstdio>
 
@@ -158,6 +159,65 @@ int main(int argc,char **argv)
     QFile unchanged(firstPath);
     if(!unchanged.open(QIODevice::ReadOnly|QIODevice::Text) || unchanged.readAll()!=firstText)
         return fail(28,QStringLiteral("Previous successful session changed"));
+    // A native 2J session uses the RAM queue without changing the trace text.
+    if(!EcuCommunicationLog::beginAttempt())return fail(39,QStringLiteral("Buffered session begin"));
+    EcuCommunicationLog::confirmSession();
+    EcuCommunicationLog::identify(QStringLiteral("MEMS-2J"));
+    ecu_trace_bytes("TX",tx,sizeof(tx));
+    ecu_trace_bytes("RX",rx,sizeof(rx));
+    EcuCommunicationLog::note(QStringLiteral("BUFFERED_PROOF"));
+    if(!EcuCommunicationLog::finish())return fail(40,QStringLiteral("Buffered final save"));
+    const QDir buffered(EcuCommunicationLog::lastDirectory());
+    const auto bufferedFiles=buffered.entryList(QStringList{QStringLiteral("*Communications_ECU.txt")},QDir::Files);
+    QFile bufferedFile(buffered.filePath(bufferedFiles.value(0)));
+    if(bufferedFiles.size()!=1||!bufferedFile.open(QIODevice::ReadOnly))return fail(41,QStringLiteral("Buffered trace file"));
+    const auto bufferedText=bufferedFile.readAll();
+    const int txAt=bufferedText.indexOf("TX | 81 A5"),rxAt=bufferedText.indexOf("RX | 81 00");
+    if(txAt<0||rxAt<=txAt||bufferedText.indexOf("BUFFERED_PROOF")<=rxAt||
+       bufferedText.indexOf("SESSION_TERMINEE")<=bufferedText.indexOf("BUFFERED_PROOF"))
+        return fail(42,QStringLiteral("Buffered trace order"));
+    // A deliberately tiny local budget forces a drain, not a dropped row.
+    const QString bufferPath=buffered.filePath(QStringLiteral("buffer_test.bin"));
+    QFile reservation(bufferPath);
+    if(!reservation.open(QIODevice::WriteOnly|QIODevice::NewOnly))return fail(43,bufferPath);
+    reservation.close();
+    {
+        SessionBufferedWriter writer(8);
+        if(!writer.enqueue(bufferPath,QByteArray("123456"))||
+           !writer.enqueue(bufferPath,QByteArray("7890"))||
+           !writer.drainFiles(QStringList{bufferPath})||writer.pendingBytes()!=0)
+            return fail(44,QStringLiteral("Budget backpressure/drain"));
+    }
+    QFile persisted(bufferPath);
+    if(!persisted.open(QIODevice::ReadOnly)||persisted.readAll()!=QByteArray("1234567890"))
+        return fail(45,QStringLiteral("No lost or duplicated bytes"));
+    persisted.close();
+    const QString missing=buffered.filePath(QStringLiteral("buffer_retry.bin"));
+    {
+        SessionBufferedWriter writer(128);
+        if(!writer.enqueue(missing,QByteArray("retry"))||
+           writer.drainFiles(QStringList{missing})||writer.pendingBytes()!=5)
+            return fail(46,QStringLiteral("Failed write must retain data"));
+        QFile retry(missing);
+        if(!retry.open(QIODevice::WriteOnly|QIODevice::NewOnly))return fail(47,missing);
+        retry.close();
+        if(!writer.drainFiles(QStringList{missing})||writer.pendingBytes()!=0)
+            return fail(48,QStringLiteral("Retained write retry"));
+        if(!retry.open(QIODevice::ReadOnly)||retry.readAll()!=QByteArray("retry"))
+            return fail(49,QStringLiteral("Retry bytes"));
+    }
+    // CSV stream format remains byte-for-byte identical to its RAM input.
+    const QString csvPath=buffered.filePath(QStringLiteral("buffer_csv_test.txt"));
+    SessionBufferedFile csv;csv.setFileName(csvPath);
+    if(!csv.open(QIODevice::WriteOnly|QIODevice::NewOnly))return fail(50,csvPath);
+    QTextStream csvStream(&csv);
+    csvStream<<"#time,rpm\n00:00:00,0\n00:00:01,900\n";csvStream.flush();
+    csv.close();
+    if(!SessionBufferedWriter::instance().drainFiles(QStringList{csvPath}))return fail(51,csvPath);
+    QFile csvRead(csvPath);
+    if(!csvRead.open(QIODevice::ReadOnly)||csvRead.readAll()!=QByteArray("#time,rpm\n00:00:00,0\n00:00:01,900\n"))
+        return fail(52,QStringLiteral("Buffered CSV exact content"));
+    std::puts("ECU_SESSION_BUFFER_ORDER_CAPACITY_RETRY_CSV_PASS");
     std::puts("ECU_RECONNECT_POLICY_THREE_RETRIES_CANCEL_NO_FILE_FLOOD_PASS");
     std::puts("ECU_UNESTABLISHED_TRACE_PRESERVED_SEPARATELY_NO_OVERWRITE_PASS");
     std::puts("ECU_COMMUNICATION_LOG_CREATE_APPEND_IDENTIFY_NO_OVERWRITE_PASS");

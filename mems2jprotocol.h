@@ -8,7 +8,7 @@
 #include <QElapsedTimer>
 #include <QDateTime>
 #include <QSerialPort>
-#include "ecucommunicationtraceio.h"
+#include "ecucommunicationtraceapp.h"
 #include <QStringList>
 #include <QThread>
 #include <QList>

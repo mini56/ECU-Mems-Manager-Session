@@ -3025,7 +3025,7 @@ void MainWindow::closeEvent(QCloseEvent* event)
   if (m_reconnectTimer)
     m_reconnectTimer->stop();
 
-  m_logger->closeLog();
+  const bool csvSaved=m_logger->closeLog();
 
   if ((m_memsThread != 0) && m_memsThread->isRunning())
   {
@@ -3035,7 +3035,9 @@ void MainWindow::closeEvent(QCloseEvent* event)
     m_memsThread->wait();
   }
   if(auto *test=dynamic_cast<Mems19TestTab*>(findChild<QWidget*>(QStringLiteral("mems19_test_tab"))))test->prepareSessionClosure();
-  EcuCommunicationLog::finish();
+  const bool traceSaved=EcuCommunicationLog::finish();
+  if(!csvSaved||!traceSaved)
+    QMessageBox::warning(this,I18n::text(7054),I18n::text(7055).arg(EcuCommunicationLog::lastDirectory()),QMessageBox::Ok);
 
   event->accept();
 }
@@ -3210,7 +3212,7 @@ void MainWindow::onDisconnect()
   restoreNaPages();
   setDefaultFaultLabels();
   clearNaIdentityStatus();
-  if(m_logger)m_logger->endNaSession();
+  const bool csvSaved=!m_logger||m_logger->endNaSession();
   if(m_summaryTab)m_summaryTab->showNaDocumentation(true);
   showNaPages(Mems16Na::SessionEvidence(),true);
   for(auto it=rawSnapshot.constBegin();it!=rawSnapshot.constEnd();++it){
@@ -3224,7 +3226,9 @@ void MainWindow::onDisconnect()
   if(m_diagnosticPanel)m_diagnosticPanel->endNaSession();
   IaMemsService::instance()->clearNaDiagnostic(true);
   if(auto *test=dynamic_cast<Mems19TestTab*>(findChild<QWidget*>(QStringLiteral("mems19_test_tab"))))test->prepareSessionClosure();
-  EcuCommunicationLog::finish();
+  const bool traceSaved=EcuCommunicationLog::finish();
+  if(!csvSaved||!traceSaved)
+    QMessageBox::warning(this,I18n::text(7054),I18n::text(7055).arg(EcuCommunicationLog::lastDirectory()),QMessageBox::Ok);
   setProperty("session2JFirmware",QVariant());
   if(auto *label=findChild<QLabel*>(QStringLiteral("statusFirmware")))
     label->setText(I18n::text(7916).arg(QStringLiteral("--")));
@@ -3494,9 +3498,7 @@ void MainWindow::onReadSuccess()
 void MainWindow::onStartLogging()
 {
   m_logger->EcuIdTransmitted(m_recordingEcuIdentity.isEmpty() ? m_ui->m_ecuIdLabel->text() : m_recordingEcuIdentity);
-  // Enable full demand before the file is opened, so a newly started
-  // recording does not intentionally run another overview-only cycle.
-  update2JAcquisitionNeeds(true);
+  // Recording consumes existing receipts, with no change to the acquisition plan.
   if (m_logger->openLog(m_ui->m_logFileNameBox->text()))
   {
 	m_ui->m_startLoggingButton->setEnabled(false);
@@ -3516,7 +3518,8 @@ void MainWindow::onStartLogging()
  */
 void MainWindow::onStopLogging()
 {
-  m_logger->closeLog();
+  const bool saved=m_logger->closeLog();
+  if(!saved)QMessageBox::warning(this,I18n::text(7054),I18n::text(7055).arg(m_logger->getLogPath()),QMessageBox::Ok);
   update2JAcquisitionNeeds();
   m_ui->m_stopLoggingButton->setEnabled(false);
   m_ui->m_startLoggingButton->setStyleSheet("");
