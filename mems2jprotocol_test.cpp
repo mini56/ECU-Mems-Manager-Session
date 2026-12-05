@@ -2887,6 +2887,38 @@ int main(int argc, char **argv)
         !MemsStructuredSample::newFieldReceipt(stamp,stamp,false,secondSequence,secondSequence)&&
         MemsStructuredSample::newFieldReceipt(1,stamp,false,secondSequence,fieldSequence),
         "per-field receipt sequence distinguishes identical values and clock changes");
+    // Lot 161: a normal interleaved cycle is not a failed read.
+    {
+        const double point=MemsStructuredSample::plotReceipt2J(13.9,true,true,true,false);
+        const double repeat=MemsStructuredSample::plotReceipt2J(13.9,true,true,false,true);
+        const double failed=MemsStructuredSample::plotReceipt2J(13.9,true,false,false,true);
+        const double absent=MemsStructuredSample::plotReceipt2J(13.9,false,true,false,true);
+        ok&=require(point==13.9&&MemsStructuredSample::isNoNewPlotReceipt(repeat)&&
+            !qIsFinite(repeat)&&std::isnan(failed)&&std::isnan(absent)&&
+            !MemsStructuredSample::isNoNewPlotReceipt(failed),
+            "2J cached field is skipped without drawing a false gap or new measurement");
+        ok&=require(MemsStructuredSample::plotCacheUnchanged(stamp,stamp,false,fieldSequence,fieldSequence)&&
+            !MemsStructuredSample::plotCacheUnchanged(stamp,stamp,true,fieldSequence,fieldSequence)&&
+            !MemsStructuredSample::plotCacheUnchanged(stamp,stamp,false,secondSequence,fieldSequence)&&
+            !MemsStructuredSample::plotCacheUnchanged(0,0,false,0,0),
+            "2J cache marker requires the same actual receipt");
+        ok&=require(std::isnan(MemsStructuredSample::plotReceipt2J(13.9,true,true,false,false))&&
+            MemsStructuredSample::plotReceipt2J(0,true,true,true,false)==0,
+            "2J unproven repeat remains a gap; measured zero is retained");
+        QVariantMap mixed=secondPositive;
+        decodeMeasurement(0x07,QByteArray::fromHex("61072710"),&mixed);
+        const auto oldStamp=MemsStructuredSample::receivedAt(mixed,"rpm");
+        const auto oldSequence=MemsStructuredSample::fieldReceiptSequence(mixed,"rpm");
+        const double oldValue=mixed.value("rpm").toDouble();
+        ok&=require(MemsStructuredSample::isNoNewPlotReceipt(MemsStructuredSample::plotReceipt2J(
+            oldValue,true,MemsStructuredSample::fieldAvailableForDisplay(mixed,"rpm",QDateTime::currentMSecsSinceEpoch()),
+            false,MemsStructuredSample::plotCacheUnchanged(oldStamp,oldStamp,false,oldSequence,oldSequence))),
+            "2J unrelated MAP receipt does not break the RPM curve");
+        beginMeasurementAttempt(&mixed,0x09);
+        ok&=require(std::isnan(MemsStructuredSample::plotReceipt2J(oldValue,true,
+            MemsStructuredSample::fieldAvailableForDisplay(mixed,"rpm",QDateTime::currentMSecsSinceEpoch()),false,true)),
+            "2J actual RPM read failure still breaks the curve");
+    }
     QVariantMap otherBlock=secondPositive;
     decodeMeasurement(0x07,QByteArray::fromHex("61072710"),&otherBlock);
     ok&=require(MemsStructuredSample::fieldReceiptSequence(otherBlock,"rpm")==secondSequence&&
