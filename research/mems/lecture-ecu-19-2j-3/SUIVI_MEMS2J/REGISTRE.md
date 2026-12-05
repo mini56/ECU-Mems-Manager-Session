@@ -211,3 +211,5 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 - [Lot 128](LOT_128_AUDIT_LIBERATION_VERROU_IAC.md) — audit des deux ASM directs : la libération de type 2 ne traite pas le verrou IAC indépendant (type 6) ; la confirmation du retour normal exige de distinguer les deux états. Aucune commande active ni validation matérielle.
 
 - [Lot 129](LOT_129_VERIFICATION_C9_CINQUIEME_HISTORIQUE.md) — preuve croisée du cinquième historique 61/19 octet 27 initialisé à zéro par C9 sur les neuf ROM; correction du prédicat de relecture et tests sources des 15 octets historiques. Aucun nouveau DTC, aucune commande modifiée, aucun run.
+
+- [Lot 130](LOT_130_DEFAUTS_COHERENCE_TEMPERATURES.md) — deux défauts de cohérence huile/liquide : comparaison interne de la température utilisée et acquise, seuil strict de 50 unités brutes (5 °C avec les facteurs XF3), neuf ROM, lecture commune 61/00 déjà disponible. Distinction des défauts électriques et de la mémorisation. Aucun nouveau DTC ajouté, aucune modification d'affichage, aucun run.
