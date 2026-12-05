@@ -44,9 +44,9 @@ void ChartWidget::paintEvent(QPaintEvent *event)
 
     auto range=MemsStructuredSample::replayTimeRange(m_time);
     bool haveFieldRange=false;
-    for(const auto &times:m_fieldTimes){
-        if(times.isEmpty())continue;
-        const auto r=MemsStructuredSample::replayTimeRange(times);
+    for(int s=0;s<m_fieldTimes.size()&&s<m_series.size();++s){
+        MemsStructuredSample::ReplayTimeRange r;
+        if(!MemsStructuredSample::plotEventRange2J(m_fieldTimes[s],m_series[s],r))continue;
         if(!haveFieldRange){range=r;haveFieldRange=true;}
         else{range.minimum=qMin(range.minimum,r.minimum);range.maximum=qMax(range.maximum,r.maximum);}
     }

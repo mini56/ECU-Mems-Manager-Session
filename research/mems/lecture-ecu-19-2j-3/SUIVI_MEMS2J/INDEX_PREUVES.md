@@ -296,3 +296,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - [Lot 184 — P06 cohérence CSV/JSON](SUIVI_CORRECTIONS_SESSION_354.md#lot-184--p06--cohérence-des-preuves-csv-et-json-en-relecture) : contradiction exclue du tracé sans altérer la preuve originale; ancien CSV conservé; tests sources non exécutés; P06 ouverte. Aucun run.
 
 - [Lot 185 — P06 horodatage individuel](SUIVI_CORRECTIONS_SESSION_354.md#lot-185--p06--horodatage-individuel-des-courbes) : temps de réception par champ, direct/relecture et deux modes de tracé; cache sans nouveau point; tests sources préparés, P06 ouverte. Aucun run.
+
+- [Lot 186 — P06 étendue et transitions](SUIVI_CORRECTIONS_SESSION_354.md#lot-186--p06--étendue-temporelle-et-transitions-des-courbes) : cache exclu du domaine temporel, nettoyage du tracé superposé lors des transitions 2J; assertions sources non exécutées; P06 ouverte. Aucun run.

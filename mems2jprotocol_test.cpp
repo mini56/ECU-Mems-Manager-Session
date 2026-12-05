@@ -3062,6 +3062,16 @@ int main(int argc, char **argv)
             plotEventTime2J(7,1500,0,1.0,0)==1.0,
             "2J individual receipt time, cached observation, gap and legacy row fallback");
         const double repeat=MemsStructuredSample::plotReceipt2J(13.9,true,true,false,true);
+        // The last measured point at 0 s has left the rolling window.
+        // A retained cache marker must not extend the range back to it.
+        MemsStructuredSample::ReplayTimeRange range;
+        const QVector<double> eventTimes{0.0,121.0,122.0};
+        const QVector<double> eventValues{repeat,0.0,std::numeric_limits<double>::quiet_NaN()};
+        ok&=require(MemsStructuredSample::plotEventRange2J(eventTimes,eventValues,range)&&
+            range.minimum==121.0&&range.maximum==122.0&&
+            !MemsStructuredSample::plotEventRange2J(QVector<double>{0.0},QVector<double>{repeat},range)&&
+            range.minimum==121.0&&range.maximum==122.0,
+            "2J rolling plot excludes evicted cache time but retains real zero and gap");
         const double failed=MemsStructuredSample::plotReceipt2J(13.9,true,false,false,true);
         const double absent=MemsStructuredSample::plotReceipt2J(13.9,false,true,false,true);
         ok&=require(point==13.9&&MemsStructuredSample::isNoNewPlotReceipt(repeat)&&

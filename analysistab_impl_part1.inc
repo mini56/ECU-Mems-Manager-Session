@@ -525,7 +525,8 @@ static void paintAnalysisChart(SingleChartWidget *chart)
         return;
     }
 
-    const auto range=MemsStructuredSample::replayTimeRange(time);
+    auto range=MemsStructuredSample::replayTimeRange(time);
+    MemsStructuredSample::plotEventRange2J(time,values,range);
     const double tMin = range.minimum;
     const double tMax = range.maximum;
     const double tSpan = (tMax - tMin) > 0.0001 ? (tMax - tMin) : 1.0;

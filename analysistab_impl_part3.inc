@@ -230,6 +230,7 @@ void AnalysisTab::prepareDiagnosticLive()
 {
     resetOrdinaryLiveHistory();
     m_naLiveIdentity.clear();m_naLiveReset=false;
+    if(!m_plotTimes2J.isEmpty())m_overlayChart->clearData();
     m_time.clear();m_columns.clear();m_plotTimes2J.clear();m_plotEpoch2J=0;m_columnNames.clear();
     m_originalTimeTexts.clear();m_originalColumnTexts.clear();
     const QStringList raw=diagnosticRawNames();
@@ -242,6 +243,7 @@ void AnalysisTab::prepareInjectionLive()
 {
     resetOrdinaryLiveHistory();
     m_naLiveIdentity.clear();m_naLiveReset=true;
+    if(!m_plotTimes2J.isEmpty())m_overlayChart->clearData();
     m_time.clear();m_columns.clear();m_plotTimes2J.clear();m_plotEpoch2J=0;
     m_originalTimeTexts.clear();m_originalColumnTexts.clear();m_rawColumnNames.clear();
     m_columnNames=QStringList()<<I18n::text(7901)<<I18n::text(7902)<<I18n::text(7903)<<I18n::text(7904)<<I18n::text(7920)<<I18n::text(7921);
@@ -250,6 +252,7 @@ void AnalysisTab::prepareInjectionLive()
 
 void AnalysisTab::prepareNaLive(const Mems16Na::SessionEvidence &na)
 {
+    if(!m_plotTimes2J.isEmpty())m_overlayChart->clearData();
     m_time.clear();m_columns.clear();m_plotTimes2J.clear();m_plotEpoch2J=0;m_columnNames.clear();
     m_originalTimeTexts.clear();m_originalColumnTexts.clear();
     const bool ordinary=Mems217::ordinary19(na)||!na.identifiedProfile();
@@ -388,6 +391,7 @@ void AnalysisTab::appendStructuredDiagnosticData(const QVariantMap &values,const
     else resetOrdinaryLiveHistory();
     if(m_naLiveReset||m_naLiveIdentity!=schema){
         if(partial)saveOrdinaryLiveHistory();
+        if(!m_plotTimes2J.isEmpty()||(!partial&&!is3))m_overlayChart->clearData();
         m_time.clear();m_columns.clear();m_plotTimes2J.clear();m_plotEpoch2J=0;m_columnNames.clear();m_rawColumnNames.clear();
         m_originalTimeTexts.clear();m_originalColumnTexts.clear();
         for(int i=0;i<count;++i){

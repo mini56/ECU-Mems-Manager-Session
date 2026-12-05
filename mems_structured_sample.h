@@ -82,6 +82,18 @@ template<class Times> inline ReplayTimeRange replayTimeRange(const Times &times)
     }
     return range;
 }
+// A skipped cache has no event of its own. In a rolling window its
+// previous event may already have been evicted; do not extend the axis.
+template<class Times,class Values> inline bool plotEventRange2J(const Times &times,const Values &values,ReplayTimeRange &range){
+    bool found=false;
+    for(int i=0;i<times.size()&&i<values.size();++i){
+        if(isNoNewPlotReceipt(values[i])||!std::isfinite(times[i]))continue;
+        const double t=times[i];
+        if(!found){range.minimum=range.maximum=t;found=true;}
+        else{if(t<range.minimum)range.minimum=t;if(t>range.maximum)range.maximum=t;}
+    }
+    return found;
+}
 inline bool replayTimeDiscontinuity(double previous,double current){
     return current<previous;
 }
