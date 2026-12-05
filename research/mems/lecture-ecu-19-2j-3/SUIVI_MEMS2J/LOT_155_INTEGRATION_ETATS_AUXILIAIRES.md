@@ -1,0 +1,8 @@
+# Lot 155 — États des forçages auxiliaires et fraîcheur du retour logique
+
+Base 9ad3e3fb5f69dcfa35aa688d15d3f80d44dab4a1. Branche fix-documentary-additive-session-161-20261118. Reprise de l'intégration autorisée pour la version complète de test. AGENTS.md et résultats des lots 132–136, 149, 154 consultés.
+
+- Cinq observations distinctes ajoutées dans le rapport existant de l'onglet 2J, moteur arrêté : A0 maintien alimentation (bit 0), AA désactivation régulateur (10), B5 régulation ralenti (21), B6 régulation richesse (22), B9 sortie consommation carburant (25). Sources lots 132/133. Lecture groupée 23/63 existante des deux mots longs ; le bit de valeur n'est interprété comme demande forcée que lorsque le masque est actif. Aucune conclusion électrique ou DTC. Aucun nouveau bouton ou émission active de ces identifiants.
+- Retour de forçage existant renforcé : identité stable, séquence de réception nouvelle, présence et séquence de chacun des deux champs. Le code du Ram2JTracker a été relu pour vérifier la projection des métadonnées. Une lecture indisponible ne constitue pas un état normal.
+- mems2jprotocol_test.cpp : 20 configurations masque/valeur, indépendance entre les cinq bits, observation invalide et absence de nouvelle commande active. Tests ajoutés non exécutés. Diff relu : 3fd8c0ec7d11d9579e4b713c42192bb764e4077b et b6208720691a3bba69fecf4d4fd2f7ae12a8935b.
+- Limites : A0/AA/B9 et B5/B6 restent passifs ; effets physiques et sécurité des commandes à qualifier. B2 libération individuelle non démontrée sur deux architectures, C1 attente sans borne démontrée, C2 fin physique non confirmée. Aucune modification DLL, présentation des autres onglets, workflow ni run. Contrôle exhaustif depuis dernier EXE encore nécessaire.
