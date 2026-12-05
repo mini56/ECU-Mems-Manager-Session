@@ -271,8 +271,32 @@ int main(void)
         CHECK(!mems_manager_mems19_find_checksum_contract(rom,sizeof(rom),&q));memset(rom+0x1000u,0,sizeof(extra));
         rom[off+27u+60u]=0x52;rom[off+27u+63u]=0x45;
         CHECK(mems_manager_mems19_find_checksum_contract(rom,sizeof(rom),&q)&&q.seed==0x5245);
-        CHECK(!mems_manager_mems19_find_checksum_contract(rom,32765,&q));
-        /* The original structural query remains compatible. The new
+        /* Structural evidence ends at 0x9426 (offset 0x7426), before
+         * the end of the arithmetic region. Every shorter capture that
+         * omits a required byte fails; unrelated missing tail bytes do
+         * not prevent recognition. The CRC API retains full coverage. */
+        old=q;
+        {
+            const size_t cuts[]={0,1,0x10B9u,table+511u,off+sizeof(code)-1u,0x7422u,0x7425u};
+            for(size_t k=0;k<sizeof(cuts)/sizeof(cuts[0]);++k)
+                CHECK(!mems_manager_mems19_find_checksum_contract(rom,cuts[k],&q)&&!memcmp(&q,&old,sizeof(q)));
+            for(size_t n=0x7426u;n<=0x742Au;++n)
+                CHECK(mems_manager_mems19_find_checksum_contract(rom,n,&q)&&!memcmp(&q,&old,sizeof(q)));
+            const size_t longer[]={0x7500u,0x7FFCu,0x7FFDu,0x7FFEu,0x7FFFu,0x8000u};
+            for(size_t k=0;k<sizeof(longer)/sizeof(longer[0]);++k)
+                CHECK(mems_manager_mems19_find_checksum_contract(rom,longer[k],&q)&&!memcmp(&q,&old,sizeof(q)));
+            mems_mems19_checksum_report incomplete={0};
+            incomplete.calculated=0x1234;
+            CHECK(!mems_manager_mems19_rom_checksum(rom,0x7426u,q.seed,&incomplete)&&incomplete.calculated==0x1234);
+            /* A second qualifying candidate observed in the capture
+             * remains ambiguous. The result is not an assertion about
+             * unseen bytes. */
+            memcpy(rom+0x5000u,code,sizeof(code));
+            CHECK(!mems_manager_mems19_find_checksum_contract(rom,0x7426u,&q)&&!memcmp(&q,&old,sizeof(q)));
+            memset(rom+0x5000u,0,sizeof(code));
+            CHECK(mems_manager_mems19_find_checksum_contract(rom,0x7426u,&q)&&!memcmp(&q,&old,sizeof(q)));
+        }
+        /* The original structural query remains compatible. The stronger
          * inspection requires independent initialization evidence. */
         static uint8_t mask[sizeof(rom)];
         mems_legacy_checksum_inspection inspect,previous;

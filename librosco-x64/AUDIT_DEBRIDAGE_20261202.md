@@ -379,3 +379,17 @@ AGENT.md relu et autorisation explicite de compilation/reprise x86 et x64 reçue
 ## Relance de compilation autorisée — run 47083801661
 
 Les deux architectures ont compilé et exécuté 40 CTests, 39 réussis et 1 échec identique dans auto_connect_selftest.c:359. Le simulateur annulait dès fake_connect (g.n=1), avant fake_link et donc avant les deux événements attendus. Correction du scénario : distinguer annulation avant émission (zéro événement) et annulation après TX/RX simulés (deux événements conservés). Le test de conservation n'est pas supprimé ; le chemin de production de l'annulation est inchangé. Avertissement MSVC C4701 sur le résultat local de get_framed_reply : initialisation explicite sans changement des conditions de succès. Nouvelle compilation x86/x64 autorisée, aucun changement du programme principal. Les nouveaux tests ne sont pas encore exécutés.
+
+
+## Q11 — résolution des deux sauts indirects EEPROM Turbo, 05/12/2026
+
+Base DLL `22a64b5a49b92da205ddc3dff7e531a294b9b27c`. Reprise du point non résolu du rapport « séparation et calcul des sommes EEPROM historiques ». Les quatre ROM de 49152 octets ont été relues en base 0x2000, archive immuable ef3a6a52844fa535f903e58dc3a177de55db6ac3, répertoire `firmwares-extraits/Firmware Archive/Rover MEMS 1.6 TURBO/`. Les adresses 6050/6052, précédemment décrites sans preuve comme RAM, sont ici des mots de la fenêtre ROM fournie. Sous cette cartographie, les deux trampolines ont les octets `A3 01 50 60 38 E3 38 A3 01 52 60 38 E3 38` : chargement indirect du mot absolu puis saut par registre 38. Les LCALL EF du vérificateur ont été résolus avec PC+3+déplacement little endian (modulo 65536), puis les deux mots de la ROM lus aux adresses indiquées.
+
+| ROM | Blob | Appel initial → trampoline → cible | Appels de lecture → trampoline → cible | Mots ROM 6050/6052 |
+|---|---|---|---|---|
+| TCF7X005 | e530ebd65a4b4204d4f6710a48745132c58b9321 | 45C9 → 4723 → 6884 | 45D1/45DB → 471C → 68EA | 68EA / 6884 |
+| TCF8X005 | 5c425b2b67ebd7d9b303e08897ddb7eab91ac876 | 45C9 → 4723 → 6884 | 45D1/45DB → 471C → 68EA | 68EA / 6884 |
+| TFF8X000 | d57b2a9ccfc704a86ff0d01127bc1da9b41450d5 | 45C5 → 471F → 6BD8 | 45CD/45D7 → 4718 → 6C3E | 6C3E / 6BD8 |
+| TFFSX000 | c3d4c298bb974060b96c21632a01d7da32b81e4d | 45C5 → 471F → 6BD8 | 45CD/45D7 → 4718 → 6C3E | 6C3E / 6BD8 |
+
+Le corps cible de lecture (32 octets jusqu'au RET) est de même forme dans les quatre : `A0 1C 38 09 07 38 91 E0 39 B1 09 1B 41 80 DF 38 34 EF ?? ?? EF ?? ?? A0 34 20 64 34 1E 07 1C F0`. L'addition 64 34 1E et l'incrément 07 1C sont effectivement atteints par les sauts sous cette cartographie. Les 70 octets du vérificateur coïncident et comportent les comparaisons AAAA/0000 et FFFF/5555. Ce résultat relie la somme de mots série à la vérification EEPROM dans les quatre binaires, et résout la destination statique des trampolines, pas les conditions de déclenchement matérielles ni l'intégralité des chemins d'accès. L'API EEPROM existante reste distincte de la ROM ; aucun nouveau checksum ROM ancien n'est démontré et aucune hypothèse constructeur n'est ajoutée au code.

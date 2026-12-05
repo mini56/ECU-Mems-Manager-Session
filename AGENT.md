@@ -38,6 +38,8 @@ Ce fichier fixe les règles de travail du chantier DLL sur cette branche. Il doi
 
 ## 2. Interdictions
 
+**Séparation impérative des chantiers — 05/12/2026 :** sur `dll-manager`, poursuivre exclusivement la correction et la finalisation des fonctions propres à la DLL, la suppression des bridages injustifiés, les checksums historiques et leurs dépendances. Les travaux de recherche/intégration de nouvelles fonctions du programme principal constituent un chantier distinct. Consulter ses sources uniquement pour établir la compatibilité effective ou une régression existante de la DLL ; ne pas importer de nouveaux développements du programme au titre de cette correction. Ne pas supprimer rétroactivement des fonctions existantes sans preuve de défaut et sans respecter les autres règles.
+
 - Ne pas modifier le logiciel principal, son interface, ses sources ni ses fonctionnalités dans ce chantier. L'intégration de la DLL au logiciel principal constitue une étape distincte soumise à autorisation.
 - Ne pas modifier les autres branches, fusionner, publier une mise à jour, produire un Setup ou déclencher une compilation, un run CI ou un déploiement sans autorisation explicite.
 - Ne pas créer de branches ou de correctifs parallèles pour contourner ce périmètre. Corriger directement les sources de la branche de travail.

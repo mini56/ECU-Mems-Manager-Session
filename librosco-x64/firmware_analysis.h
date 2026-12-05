@@ -131,10 +131,14 @@ ROSCO_API bool mems_manager_mems19_rom_checksum(const uint8_t* image,size_t leng
  * the image is MEMS1.9 mapped at 0x2000. No filename or ECU allowlist.
  * False for unsupported/ambiguous code; not evidence of absent CRC.
  * Neither recognition nor a matching CRC proves execution or authenticity.
- * Complete 32766-byte code region required, no holes. Any supplied bytes
- * beyond that region are ignored by this structural recognizer (including
- * a partial or complete stored CRC). Calculation APIs keep their separate
- * coverage contracts. */
+ * A contiguous partial capture at 0x2000 suffices when it contains all
+ * required routine/table/parameter evidence and exactly one qualifying
+ * candidate is observed. Uniqueness is limited to the captured bytes;
+ * an unseen candidate cannot be excluded. Any supplied bytes beyond the
+ * 32766-byte code region are ignored, including the stored CRC.
+ * This is not a complete checksum calculation. Calculation APIs keep
+ * their separate coverage contracts; the stronger addressed inspector
+ * additionally requires independent initialization evidence. */
 typedef struct mems_mems19_checksum_contract {
     uint16_t routine_address,table_address,parameter_base,seed;
     uint16_t first_address,stored_address;

@@ -406,10 +406,14 @@ static unsigned crc_find_contract(const crc_view* v,bool strict,
 bool mems_manager_mems19_find_checksum_contract(const uint8_t* image,size_t length,
     mems_mems19_checksum_contract* out)
 {
-    if(!image||!out||length<0x7FFEu)return false;
-    /* Recognition uses only the qualified 80196 CRC region; additional
-     * captured bytes (including a partial stored word) are irrelevant. */
-    const crc_view v={image,NULL,0x2000u,0x7FFEu};
+    if(!image||!out||!length)return false;
+    /* Structural recognition requires the complete observed routine,
+     * table and parameter evidence, not all unrelated CRC input bytes.
+     * A partial capture can establish that evidence; it cannot establish
+     * complete checksum coverage or exclude an unseen candidate.
+     * Additional bytes outside the CRC region are still irrelevant. */
+    const size_t observed=length<0x7FFEu?length:0x7FFEu;
+    const crc_view v={image,NULL,0x2000u,observed};
     return crc_find_contract(&v,false,out,NULL)==1u;
 }
 bool mems_manager_legacy_rom_checksum_inspect(uint32_t base,const uint8_t* image,const uint8_t* present,
