@@ -55,14 +55,14 @@ inline bool documentedRam2JLayout(const QString &identity,Ram2JLayout *out)
 }
 struct Ram2JField {
     QString key;
-    quint16 address;
+    quint32 address;
     int width;
     double factor;
     quint8 mask=0; // nonzero: explicit Boolean mask, never signed scalar
     bool unsignedValue=false; // raw enumerated byte, not a signed measurement
 };
 struct Ram2JRead {
-    quint16 address;
+    quint32 address;
     int count;
     QList<Ram2JField> fields;
 };
@@ -532,14 +532,47 @@ inline Ram2JRead documentedIacControlRead(const QString &identity)
     result.count=last-first+1;
     return result;
 }
+// Lots 137/140/149/152: explicit absolute maps for read-only observation.
+// These maps authorize interpretation of addresses only, never connection.
+struct IacObservationLayout {
+    quint16 pointer,course,speed,force,timeout,c2,counter,command,state,selected,demanded;
+};
+inline bool documentedIacObservationLayout(const QString &identity,IacObservationLayout *out)
+{
+    if(!out)return false;
+    const auto name=identity.trimmed().toUpper();
+    if(name==QStringLiteral("ADJMP002"))*out={0x28,0x22,0x18,0xd8,0x22e,0x236,0x148,0x1f0,0x50c,0xcc,0xe8};
+    else if(name==QStringLiteral("ADJMP003"))*out={0x28,0x22,0x18,0xd8,0x234,0x23c,0x148,0x1f0,0x516,0xcc,0xe8};
+    else if(name==QStringLiteral("KMJ7P003"))*out={0x30,0x26,0x1c,0xf0,0x256,0x25e,0x17a,0x267,0x5d6,0xe8,0x104};
+    else if(name==QStringLiteral("KMJ7V001"))*out={0x30,0x26,0x1c,0xf8,0x25c,0x25e,0x17a,0x269,0x5e2,0xe8,0x104};
+    else if(name==QStringLiteral("KSJBI009"))*out={0x7c,0x26,0x1c,0xda,0x230,0x238,0x19c,0x24b,0x570,0x11e,0x13a};
+    else if(name==QStringLiteral("KSJBP005")||name==QStringLiteral("KSJBP007"))*out={0x28,0x26,0x1c,0xda,0x230,0x238,0x14a,0x1f9,0x51c,0xcc,0xe8};
+    else if(name==QStringLiteral("KSJ3P008"))*out={0x28,0x26,0x1c,0xe0,0x246,0x248,0x14a,0x1ff,0x530,0xcc,0xe8};
+    else if(name==QStringLiteral("KSJ3P010"))*out={0x28,0x26,0x1c,0xdc,0x244,0x24c,0x14a,0x1ff,0x52e,0xcc,0xe8};
+    else return false;
+    return true;
+}
+inline Ram2JRead observationWord(const QString &key,quint32 address,int width=2,bool unsignedValue=true)
+{
+    return {address,width,{{key,address,width,1.0,0,unsignedValue}}};
+}
+inline Ram2JRead activeCalibrationWord(const QString &key,quint32 base,quint16 offset)
+{
+    const quint64 address=quint64(base)+offset;
+    if(base<0x100000u||base>0x11ffffu||(base&1u)||(address&1u)||address+1>0x11ffffu)return {};
+    return observationWord(key,quint32(address));
+}
 // A short 23 response contains 63 followed by bytes, NOT the address.
 // Build only documented windows; the caller must maintain outstanding
 // request context, and must not relabel a delayed reply as another address.
 inline QByteArray ram2JReadPayload(const Ram2JRead &read)
 {
-    if(read.count<1||read.count>34||unsigned(read.address)+unsigned(read.count)-1>0xffffu)return {};
+    if(read.count<1||read.count>34)return {};
+    const quint64 last=quint64(read.address)+quint64(read.count)-1;
+    // Lot 137: service 23 has an independently proven 24-bit ROM/calibration range.
+    if(!(last<=0xffffu||(read.address>=0x100000u&&last<=0x11ffffu)))return {};
     QByteArray request;
-    request.append(char(0x23));request.append(char(0));
+    request.append(char(0x23));request.append(char((read.address>>16)&0xffu));
     request.append(char(read.address>>8));request.append(char(read.address&0xffu));
     request.append(char(read.count));return request;
 }
@@ -1114,6 +1147,14 @@ public:
         synchronize(identity,values);
         if(m_waiting)return {};
         return startRead(documentedIacControlRead(identity),identity,values);
+    }
+    // Read-only experiment uses the same exclusive request context, including
+    // 24-bit active calibration words; no automatic polling or write.
+    QByteArray beginObservationRead(const QString &identity,const Ram2JRead &read,QVariantMap *values){
+        if(!values)return {};
+        synchronize(identity,values);
+        if(m_waiting||identity.isEmpty())return {};
+        return startRead(read,identity,values);
     }
     // Call only if the transport confirms that no bytes were submitted.
     // A write error or an incomplete write is not that confirmation.
@@ -1792,6 +1833,90 @@ public:
         for(const auto &field:read.fields)
             if(!available.value(field.key).toBool()||fields.value(field.key).toULongLong()!=sequence)return {};
         return decodeIacControlReadback(read,reply);
+    }
+
+    // Experimental read-only transaction, isolated from normal acquisition.
+    // Each field is returned only after a correlated fresh reply; the several
+    // windows are sequential observations, not a simultaneous snapshot.
+    QVariantMap readStoppedIacObservation(const std::function<bool()> &cancelled)
+    {
+        QVariantMap report;
+        if(!isOpen()||cancelled()||!transportUsable())return report;
+        QByteArray reply;
+        const auto speed=exchange(QByteArray::fromHex("2109"),QByteArray::fromHex("6109"),400,cancelled,&reply);
+        const bool stopped=speed==Status::Positive&&discreteEngineStopped(reply);
+        if(speed==Status::Positive)decodeMeasurement(0x09,reply,&m_values);
+        report.insert(QStringLiteral("engine_stopped"),stopped);
+        if(!stopped||cancelled()||!transportUsable())return report;
+        const auto identity=MemsStructuredSample::ramIdentity2J(m_values);
+        IacObservationLayout layout{};
+        const bool mapped=documentedIacObservationLayout(identity,&layout);
+        report.insert(QStringLiteral("firmware"),identity);
+        report.insert(QStringLiteral("address_map_available"),mapped);
+        if(!mapped)return report;
+        const auto state=readIacControlState(cancelled);
+        if(state.valid){
+            report.insert(QStringLiteral("B2_mask"),state.maskForced);
+            report.insert(QStringLiteral("IAC_force_requested"),state.forceRequested);
+            report.insert(QStringLiteral("IAC_lock_requested"),state.lockRequested);
+            report.insert(QStringLiteral("IAC_moving"),state.moving);
+            report.insert(QStringLiteral("IAC_referencing"),state.referencing);
+            report.insert(QStringLiteral("IAC_calibration_forced"),state.calibrationForced);
+            report.insert(QStringLiteral("IAC_force_released"),state.forceReleased());
+            report.insert(QStringLiteral("IAC_normal_selection"),state.normalSelectionConfirmed());
+        }
+        const auto read=[&](const Ram2JRead &window,QVariantMap *out){
+            if(!out||window.count==0||cancelled()||!transportUsable()||
+               identity!=MemsStructuredSample::ramIdentity2J(m_values))return false;
+            if(m_serial.bytesAvailable()>0)m_receive.append(traceReadAll());
+            if(!consumeBeforeRam(m_receive,m_lastSent,m_ram,identity,&m_values)||
+               cancelled()||!transportUsable()||m_serial.bytesAvailable()!=0)return false;
+            const auto prior=m_values.value(QStringLiteral("_receipt_sequence")).toULongLong();
+            const auto request=m_ram.beginObservationRead(identity,window,&m_values);
+            if(request.isEmpty())return false;
+            QByteArray packet;bool sent=false;
+            const auto status=exchange(request,QByteArray::fromHex("63"),400,cancelled,&packet,&sent);
+            if(status==Status::Timeout){if(!sent)m_ram.releaseUnsent();else invalidateRam2JFields(&m_values);}
+            if(status!=Status::Positive||cancelled()||!transportUsable()||identity!=MemsStructuredSample::ramIdentity2J(m_values))return false;
+            const auto sequence=m_values.value(QStringLiteral("_receipt_sequence")).toULongLong();
+            const auto fields=m_values.value(QStringLiteral("_measurement_field_sequence")).toMap();
+            const auto available=m_values.value(QStringLiteral("_measurement_available")).toMap();
+            if(sequence<=prior)return false;
+            for(const auto &field:window.fields)
+                if(!available.value(field.key).toBool()||fields.value(field.key).toULongLong()!=sequence)return false;
+            QVariantMap decoded;
+            if(!decodeRam2JRead(window,packet,&decoded))return false;
+            for(const auto &field:window.fields)out->insert(field.key,decoded.value(field.key));
+            return true;
+        };
+        // Raw timer units and state bytes: no promise of physical duration.
+        read(observationWord(QStringLiteral("_test2j_timer_raw"),layout.counter,2,false),&report);
+        read(observationWord(QStringLiteral("_test2j_timer_command"),layout.command,1),&report);
+        read(observationWord(QStringLiteral("_test2j_timer_state"),layout.state,1),&report);
+        read(observationWord(QStringLiteral("_test2j_iac_selected_half_steps"),layout.selected,2,false),&report);
+        read(observationWord(QStringLiteral("_test2j_iac_demanded_half_steps"),layout.demanded,2,false),&report);
+        const auto pointer=observationWord(QStringLiteral("_test2j_calibration_pointer"),layout.pointer,4);
+        QVariantMap before,after,calibration;
+        if(read(pointer,&before)){
+            const quint32 base=before.value(pointer.fields.first().key).toUInt();
+            const auto word=[&](const QString &key,quint16 offset){read(activeCalibrationWord(key,base,offset),&calibration);};
+            word(QStringLiteral("_test2j_course_raw_half_steps"),layout.course);
+            word(QStringLiteral("_test2j_speed_raw_steps_s"),layout.speed);
+            word(QStringLiteral("_test2j_calibration_force_raw"),layout.force);
+            word(QStringLiteral("_test2j_timeout_calibration_raw"),layout.timeout);
+            word(QStringLiteral("_test2j_C2_calibration_raw"),layout.c2);
+            if(read(pointer,&after)&&before==after&&identity==MemsStructuredSample::ramIdentity2J(m_values)){
+                report.insert(QStringLiteral("calibration_pointer_stable"),true);
+                for(auto it=calibration.cbegin();it!=calibration.cend();++it)report.insert(it.key(),it.value());
+            }else report.insert(QStringLiteral("calibration_pointer_stable"),false);
+        }
+        reply.clear();
+        if(!cancelled()&&transportUsable()&&exchange(QByteArray::fromHex("2109"),QByteArray::fromHex("6109"),400,cancelled,&reply)==Status::Positive){
+            decodeMeasurement(0x09,reply,&m_values);
+            report.insert(QStringLiteral("engine_stopped_after"),discreteEngineStopped(reply));
+        }
+        report.insert(QStringLiteral("interrupted"),cancelled()||!transportUsable());
+        return report;
     }
 
     // Synchronous test on the existing serial owner; no polling or another
