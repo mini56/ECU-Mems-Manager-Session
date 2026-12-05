@@ -656,6 +656,164 @@ static void composeErrors(QMainWindow *window)
     if(live){prepWidget(live);live->setParent(bottom);static_cast<QVBoxLayout*>(bottom->layout())->addWidget(live,1);}root->addWidget(bottom,2);
 }
 
+// MEMS 2J has a different command protocol and different release semantics.
+// Its controls are isolated inside the existing actuator card; the ROSCO
+// controls retain their original labels, wiring and behaviour.
+static QString discrete2JText(const char *fr,const char *en,const char *de,
+    const char *it,const char *es,const char *pt,const char *nl)
+{
+    const QString lang=I18n::language();
+    return QString::fromUtf8(lang=="fr"?fr:lang=="de"?de:lang=="it"?it:
+        lang=="es"?es:lang=="pt"?pt:lang=="nl"?nl:en);
+}
+static void refreshDiscrete2JButtons(QWidget *panel,MEMSInterface *worker)
+{
+    if(!panel||!worker)return;
+    const auto token=panel->property("discreteToken").toULongLong();
+    const int activeId=panel->property("discreteId").toInt();
+    const bool live=panel->property("discreteConnected").toBool()&&worker->isConnected()&&
+        worker->ecuFamily()==MemsEcuFamily::Mems2J;
+    const bool ready=live&&worker->diagnosticMode()==MemsDiagnosticMode::Normal&&
+        !token&&!panel->property("discreteRecovery").toBool();
+    for(auto *button:panel->findChildren<QPushButton*>()){
+        const bool stop=button->property("discreteAction").toInt()==2;
+        button->setEnabled(stop?(live&&token&&button->property("discreteId").toInt()==activeId):ready);
+    }
+}
+static void buildDiscrete2JControls(QMainWindow *window,QWidget *page,QFrame *left)
+{
+    auto *main=qobject_cast<MainWindow*>(window);
+    auto *worker=main?main->memsInterface():nullptr;
+    if(!worker)return;
+    auto *panel=new QWidget(left);
+    panel->setObjectName(QStringLiteral("actuatorDiscrete2JControls"));
+    auto *layout=new QVBoxLayout(panel);
+    layout->setContentsMargins(6,4,6,4);
+    layout->setSpacing(4);
+    auto *grid=new QGridLayout;
+    grid->setHorizontalSpacing(5);grid->setVerticalSpacing(3);
+    auto *status=new QLabel(panel);
+    status->setObjectName(QStringLiteral("actuatorDiscrete2JResult"));
+    status->setWordWrap(true);
+    struct Row { quint8 id; QString label; };
+    const QList<Row> rows={
+        {0xa1,discrete2JText("Pompe à carburant","Fuel pump","Kraftstoffpumpe","Pompa carburante","Bomba de combustible","Bomba de combustível","Brandstofpomp")},
+        {0xa3,discrete2JText("Relais de climatisation","A/C relay","Klimaanlagenrelais","Relè climatizzatore","Relé de climatización","Relé do ar condicionado","Aircorelais")},
+        {0xa4,discrete2JText("Ventilateur radiateur","Radiator fan","Kühlerlüfter","Ventola radiatore","Ventilador del radiador","Ventoinha do radiador","Radiatorventilator")},
+        {0xa5,discrete2JText("Ventilateur auxiliaire","Auxiliary fan","Zusatzlüfter","Ventola ausiliaria","Ventilador auxiliar","Ventoinha auxiliar","Hulpventilator")},
+        {0xa6,discrete2JText("Chauffage lambda","Lambda heater","Lambdasondenheizung","Riscaldatore lambda","Calefactor lambda","Aquecedor lambda","Lambdaverwarming")},
+        {0xa7,QStringLiteral("VIS / VVT 1")},
+        {0xa8,QStringLiteral("VIS / VVT 2")},
+        {0xa9,discrete2JText("Ventilateur compartiment moteur","Engine bay fan","Motorraumlüfter","Ventola vano motore","Ventilador del vano motor","Ventoinha do compartimento do motor","Motorruimteventilator")}
+    };
+    int row=0;
+    for(const auto &entry:rows){
+        auto *label=new QLabel(entry.label,panel);
+        label->setWordWrap(true);
+        grid->addWidget(label,row,0);
+        for(int action=0;action<3;++action){
+            const auto title=action==0?discrete2JText("Test marche","Test ON","Test EIN","Test ON","Prueba ON","Teste ON","Test AAN"):
+                action==1?discrete2JText("Test arrêt","Test OFF","Test AUS","Test OFF","Prueba OFF","Teste OFF","Test UIT"):
+                I18n::text(2971804);
+            auto *button=new QPushButton(title,panel);
+            button->setObjectName(QStringLiteral("discrete2J_%1_%2").arg(entry.id,2,16,QChar('0')).arg(action));
+            button->setProperty("discreteId",int(entry.id));
+            button->setProperty("discreteAction",action);
+            button->setMinimumHeight(26);
+            button->setSizePolicy(QSizePolicy::Preferred,QSizePolicy::Preferred);
+            button->setEnabled(false);
+            grid->addWidget(button,row,action+1);
+            QObject::connect(button,&QPushButton::clicked,panel,[panel,worker,status,window,entry,action](){
+                const auto token=panel->property("discreteToken").toULongLong();
+                if(action==2){
+                    if(token&&panel->property("discreteId").toInt()==entry.id)worker->cancel2JDiscreteTest(token);
+                    return;
+                }
+                if(token||!panel->property("discreteConnected").toBool()||
+                   panel->property("discreteRecovery").toBool()||!worker->isConnected()||
+                   worker->ecuFamily()!=MemsEcuFamily::Mems2J)return;
+                const auto precautions=discrete2JText(
+                    "Véhicule immobilisé, moteur arrêté. Vérifiez le montage, l’absence de fuite, la sécurité des pièces mobiles et des circuits électriques. Prévoyez une coupure d’alimentation sûre en cas de perte de communication. Confirmez uniquement si ces précautions sont satisfaites. Le test est temporisé (1 s côté PC), puis rend la gestion à l’ECU.",
+                    "Immobilize the vehicle and stop the engine. Check the installation, leaks, moving parts and electrical safety. Have a safe power isolation method ready if communication is lost. Confirm only if these precautions are met. The test is timed (1 s on the PC), then returns control to the ECU.",
+                    "Fahrzeug sichern, Motor abstellen. Einbau, Dichtheit, bewegliche Teile und elektrische Sicherheit prüfen. Bei Verbindungsverlust eine sichere Stromabschaltung bereithalten. Nur bei erfüllten Schutzmaßnahmen bestätigen. Testzeit am PC: 1 s, danach übernimmt das Steuergerät.",
+                    "Immobilizzare il veicolo e spegnere il motore. Controllare montaggio, perdite, parti mobili e sicurezza elettrica. Predisporre un isolamento sicuro dell’alimentazione se si perde la comunicazione. Confermare solo se le precauzioni sono rispettate. Test temporizzato (1 s sul PC), poi controllo alla ECU.",
+                    "Inmovilice el vehículo y pare el motor. Compruebe el montaje, fugas, piezas móviles y seguridad eléctrica. Prepare una desconexión segura de la alimentación si se pierde la comunicación. Confirme solo si cumple estas precauciones. Prueba temporizada (1 s en el PC), después control de la ECU.",
+                    "Imobilize o veículo e desligue o motor. Verifique a montagem, fugas, peças móveis e segurança elétrica. Prepare um corte seguro da alimentação se perder a comunicação. Confirme apenas se cumprir estas precauções. Teste temporizado (1 s no PC), depois controlo da ECU.",
+                    "Zet het voertuig vast en stop de motor. Controleer montage, lekkage, bewegende onderdelen en elektrische veiligheid. Zorg voor een veilige stroomonderbreking bij communicatieverlies. Bevestig alleen als aan deze voorwaarden is voldaan. Testtijd op de pc: 1 s, daarna neemt de ECU het over.");
+                if(QMessageBox::question(window,entry.label,precautions,QMessageBox::Yes|QMessageBox::No,
+                    QMessageBox::No)!=QMessageBox::Yes)return;
+                // The modal dialog can outlive a connection. Recheck admission.
+                if(!panel->property("discreteConnected").toBool()||panel->property("discreteToken").toULongLong()||
+                    panel->property("discreteRecovery").toBool())return;
+                const auto accepted=worker->request2JDiscreteTest(entry.id,action==0,true);
+                if(accepted){
+                    panel->setProperty("discreteToken",QVariant::fromValue<qulonglong>(accepted));
+                    panel->setProperty("discreteId",int(entry.id));
+                    status->setText(entry.label+QStringLiteral(" — ")+I18n::text(2972420));
+                }else status->setText(I18n::text(2972423));
+                refreshDiscrete2JButtons(panel,worker);
+            });
+        }
+        ++row;
+    }
+    grid->setColumnStretch(0,2);
+    for(int col=1;col<=3;++col)grid->setColumnStretch(col,1);
+    layout->addLayout(grid);layout->addWidget(status);layout->addStretch(1);
+    static_cast<QVBoxLayout*>(left->layout())->addWidget(panel,1);
+    panel->hide();
+    QObject::connect(worker,&MEMSInterface::discrete2JTestFinished,panel,
+        [panel,worker,status](quint64 token,int id,QVariantMap result){
+            if(token!=panel->property("discreteToken").toULongLong()||
+               id!=panel->property("discreteId").toInt())return;
+            panel->setProperty("discreteToken",QVariant::fromValue<qulonglong>(0));
+            panel->setProperty("discreteRecovery",result.value("recovery_required").toBool());
+            const auto start=result.value("start").toMap();
+            const auto release=result.value("release").toMap();
+            if(result.value("recovery_required").toBool()){
+                status->setText(discrete2JText(
+                    "Retour normal non garanti : sécurisez le véhicule et vérifiez physiquement la sortie avant toute nouvelle connexion.",
+                    "Normal control not guaranteed: secure the vehicle and physically check the output before reconnecting.",
+                    "Normalbetrieb nicht garantiert: Fahrzeug sichern und Ausgang vor erneutem Verbinden prüfen.",
+                    "Controllo normale non garantito: mettere in sicurezza il veicolo e verificare fisicamente l’uscita prima di ricollegarsi.",
+                    "Control normal no garantizado: asegure el vehículo y compruebe físicamente la salida antes de reconectar.",
+                    "Controlo normal não garantido: proteja o veículo e verifique fisicamente a saída antes de voltar a ligar.",
+                    "Normale regeling niet gegarandeerd: beveilig het voertuig en controleer de uitgang vóór opnieuw verbinden."));
+            }else if(result.value("release_accepted").toBool()){
+                const bool normal=release.value("observed_state").toInt()==int(Mems2JProtocol::DiscreteOutputState::Normal);
+                status->setText(normal?discrete2JText(
+                    "Retour normal confirmé logiquement. État électrique non vérifié.",
+                    "Normal control confirmed logically. Electrical state not verified.",
+                    "Normalbetrieb logisch bestätigt. Elektrischer Zustand nicht geprüft.",
+                    "Controllo normale confermato logicamente. Stato elettrico non verificato.",
+                    "Control normal confirmado lógicamente. Estado eléctrico no verificado.",
+                    "Controlo normal confirmado logicamente. Estado elétrico não verificado.",
+                    "Normale regeling logisch bevestigd. Elektrische toestand niet gecontroleerd."):
+                    discrete2JText(
+                    "Retour normal acquitté. État logique et électrique non vérifiés.",
+                    "Return to normal acknowledged. Logical and electrical state not verified.",
+                    "Rückkehr zum Normalbetrieb quittiert. Logischer und elektrischer Zustand nicht geprüft.",
+                    "Ritorno al normale controllo accettato. Stato logico ed elettrico non verificato.",
+                    "Retorno al control normal aceptado. Estado lógico y eléctrico no verificado.",
+                    "Retorno ao controlo normal aceite. Estado lógico e elétrico não verificado.",
+                    "Terugkeer naar normale regeling bevestigd. Logische en elektrische toestand niet gecontroleerd."));
+            }else if(!start.value("may_have_sent").toBool()||start.value("refused").toBool()){
+                status->setText(result.value("interrupted").toBool()?
+                    discrete2JText("Test annulé avant activation.","Test cancelled before activation.","Test vor Aktivierung abgebrochen.","Test annullato prima dell’attivazione.","Prueba cancelada antes de la activación.","Teste cancelado antes da ativação.","Test geannuleerd vóór activering."):
+                    I18n::text(2972423));
+            }else status->setText(I18n::text(2972424));
+            refreshDiscrete2JButtons(panel,worker);
+        });
+    if(auto *tabs=window->findChild<QTabWidget*>(QStringLiteral("Tab_main")))
+        QObject::connect(tabs,&QTabWidget::currentChanged,panel,[tabs,page,panel,worker](int index){
+            QWidget *visible=tabs->widget(index);
+            if(auto *scroll=qobject_cast<QScrollArea*>(visible))visible=scroll->widget();
+            if(visible!=page){
+                const auto token=panel->property("discreteToken").toULongLong();
+                if(token)worker->cancel2JDiscreteTest(token);
+            }
+        });
+}
+
 static void composeActuators(QMainWindow *window)
 {
     QWidget *page=pageFor(window,QStringLiteral("actuators"));
@@ -772,6 +930,7 @@ static void composeActuators(QMainWindow *window)
         centered->addStretch(1);
         static_cast<QVBoxLayout*>(left->layout())->addLayout(centered,1);
     }
+    buildDiscrete2JControls(window,page,left);
     body->addWidget(left,3);
 
     QFrame *right=card(page,QStringLiteral("actuatorIacCard"),I18n::text(7138));
@@ -1535,6 +1694,27 @@ void updateGaugeTestAvailability(QMainWindow *window,bool connected,const Mems16
     update(false);update(true);
 }
 
+void update2JActuatorControls(QMainWindow *window,bool show2J,bool connected)
+{
+    if(!window)return;
+    auto *panel=window->findChild<QWidget*>(QStringLiteral("actuatorDiscrete2JControls"));
+    auto *main=qobject_cast<MainWindow*>(window);
+    auto *worker=main?main->memsInterface():nullptr;
+    if(!panel||!worker)return;
+    connected=show2J&&connected&&worker->isConnected()&&worker->ecuFamily()==MemsEcuFamily::Mems2J;
+    const bool wasConnected=panel->property("discreteConnected").toBool();
+    const auto token=panel->property("discreteToken").toULongLong();
+    if(!connected&&token)worker->cancel2JDiscreteTest(token);
+    if(connected&&!wasConnected&&!token){
+        panel->setProperty("discreteRecovery",false);
+        if(auto *status=panel->findChild<QLabel*>(QStringLiteral("actuatorDiscrete2JResult")))status->clear();
+    }
+    panel->setProperty("discreteConnected",connected);
+    if(auto *legacy=window->findChild<QWidget*>(QStringLiteral("layoutWidget_4")))legacy->setVisible(!show2J);
+    panel->setVisible(show2J);
+    refreshDiscrete2JButtons(panel,worker);
+}
+
 void buildEcuControlPages(QMainWindow *window)
 {
     if (!window)
@@ -1543,6 +1723,7 @@ void buildEcuControlPages(QMainWindow *window)
     // No late global event filter or repeated 240/900 ms corrective passes.
     composeErrors(window);
     composeActuators(window);
+    update2JActuatorControls(window,window->property("offlineEcuPresentation").toString()==QStringLiteral("2J"),false);
     updateGaugeTestAvailability(window,false,nullptr);
     composeInteractive(window);
     applyErrorsVisualPhaseOne(window);
