@@ -46,6 +46,50 @@ int main(void)
     const char placeholder[]=";* PETA3 TRANSFER FILE HEADER\nECU IDENTIFICATION = <ident>, B1, 00, 00\nCODE SIZE = 1d92\n;* TUNE CONSTANT INDEX\n";
     CHECK(PARSE(mems_manager_firmware_parse_xf3,placeholder,&h));
     CHECK(!(h.present&MEMS_FW_HDR_REFERENCE)&&h.identity==0xB10000u);
+    /* A byte is a numeric token, not a mandatory two-character slice.
+     * Check every possible byte in each of the three positions, both
+     * source formats, unpadded and padded representations. */
+    {
+        for(unsigned fmt=0;fmt<2u;++fmt)
+        for(unsigned position=0;position<3u;++position)
+        for(unsigned value=0;value<256u;++value)
+        for(unsigned style=0;style<3u;++style){
+            char fields[3][16],doc[320];
+            unsigned values[3]={0x91u,0x0Bu,0x02u};
+            values[position]=value;
+            for(unsigned k=0;k<3u;++k)
+                snprintf(fields[k],sizeof(fields[k]),style==0u?"%X":style==1u?"%02x":"%06X",values[k]);
+            const int n=fmt?snprintf(doc,sizeof(doc),
+                ";* PETA3 TRANSFER FILE HEADER\nECU IDENTIFICATION = ABCD1234, %s ,\t%s,%s\n;* TUNE CONSTANT INDEX\n",fields[0],fields[1],fields[2]):
+                snprintf(doc,sizeof(doc),";* PETA transfer file from file ABCD1234.rcp\nIDENT %s\t%s %s\n;* TUNE CONSTANT INDEX\n",fields[0],fields[1],fields[2]);
+            const uint32_t want=(values[0]<<16)|(values[1]<<8)|values[2];
+            mems_firmware_header strict={0},partial_header={0};
+            bool section=false;size_t issues=999;
+            CHECK(n>0&&(size_t)n<sizeof(doc));
+            CHECK((fmt?mems_manager_firmware_parse_xf3((const uint8_t*)doc,(size_t)n,&strict):
+                mems_manager_firmware_parse_xf1((const uint8_t*)doc,(size_t)n,&strict)));
+            CHECK((strict.present&MEMS_FW_HDR_ID)&&strict.identity==want&&!strcmp(strict.reference,"ABCD1234"));
+            CHECK(mems_manager_firmware_parse_header_partial((const uint8_t*)doc,(size_t)n,
+                fmt?MEMS_FW_XF3:MEMS_FW_XF1,&partial_header,&issues,&section)&&section&&!issues&&
+                partial_header.identity==want&&(partial_header.present&MEMS_FW_HDR_ID));
+        }
+        const char* invalid[2][6]={{"100 00 01","01 100 01","01 00 100","01 00","01 00 01 02","01 G 01"},
+            {"100,00,01","01,100,01","01,00,100","01,,01","01,00,01,02","01,G,01"}};
+        for(unsigned fmt=0;fmt<2u;++fmt)for(unsigned j=0;j<6u;++j){
+            char doc[320];
+            const int n=fmt?snprintf(doc,sizeof(doc),
+                ";* PETA3 TRANSFER FILE HEADER\nECU IDENTIFICATION = ABCD1234,%s\nCODE SIZE = 8000\n;* TUNE CONSTANT INDEX\n",invalid[fmt][j]):
+                snprintf(doc,sizeof(doc),";* PETA transfer file from file ABCD1234.rcp\nIDENT %s\n;* Code Size\n;8000\n;* TUNE CONSTANT INDEX\n",invalid[fmt][j]);
+            mems_firmware_header strict=h,partial_header={0};
+            bool section=false;size_t issues=0;
+            CHECK(!(fmt?mems_manager_firmware_parse_xf3((const uint8_t*)doc,(size_t)n,&strict):
+                mems_manager_firmware_parse_xf1((const uint8_t*)doc,(size_t)n,&strict))&&!memcmp(&strict,&h,sizeof(h)));
+            CHECK(mems_manager_firmware_parse_header_partial((const uint8_t*)doc,(size_t)n,
+                fmt?MEMS_FW_XF3:MEMS_FW_XF1,&partial_header,&issues,&section)&&section&&issues==1&&
+                !(partial_header.present&MEMS_FW_HDR_ID)&&partial_header.code_size==0x8000u&&
+                !strcmp(partial_header.reference,"ABCD1234"));
+        }
+    }
     old=h;
     CHECK(!PARSE(mems_manager_firmware_parse_xf1,xf3,&h));
     CHECK(!PARSE(mems_manager_firmware_parse_xf3,xf1,&h));

@@ -154,10 +154,15 @@ static bool identity(mems_firmware_header* h,span s,bool comma)
     if(h->present&MEMS_FW_HDR_ID)return false;
     for(unsigned i=0;i<3u;++i){
         uint32_t byte;s=trim(s);
-        if(s.n<2u||!number((span){s.p,2},16u,&byte))return false;
-        value=(value<<8)|byte;s.p+=2;s.n-=2;
+        /* Parse the entire numeric token, not two characters including
+         * a possible separator. One hex digit and zero padding express
+         * the same byte; the actual numeric range is the bound. */
+        size_t n=0;
+        while(n<s.n&&(comma?s.p[n]!=',':!space(s.p[n])))++n;
+        if(!number((span){s.p,n},16u,&byte)||byte>UINT8_MAX)return false;
+        value=(value<<8)|byte;s.p+=n;s.n-=n;
         if(i<2u){
-            if(comma){s=trim(s);if(!s.n||s.p[0]!=',')return false;++s.p;--s.n;}
+            if(comma){if(!s.n||s.p[0]!=',')return false;++s.p;--s.n;}
             else if(!s.n||!space(s.p[0]))return false;
         }
     }

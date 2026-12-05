@@ -58,6 +58,10 @@ static bool intel_hex_decode_impl(const uint8_t* text,size_t length,uint32_t bas
      * Text must remain unchanged throughout the synchronous call. */
     for(unsigned pass=0;pass<2u;++pass){
         uint64_t upper=0;size_t p=0;bool eof=false;
+        /* A UTF-8 BOM is file-encoding metadata, not record content.
+         * Accept exactly one at the beginning, on both validation passes.
+         * A BOM elsewhere remains invalid record syntax. */
+        if(length>=3u&&text[0]==0xEFu&&text[1]==0xBBu&&text[2]==0xBFu)p=3u;
         while(p<length){
             size_t start=p;uint8_t rec[260],sum=0;
             while(p<length&&text[p]!='\r'&&text[p]!='\n')++p;

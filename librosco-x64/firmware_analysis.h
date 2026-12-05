@@ -16,6 +16,7 @@ ROSCO_API bool mems_manager_decode_signed(const uint8_t* bytes,size_t width,uint
 ROSCO_API bool mems_manager_scale_value(double raw,double scale,double offset,double* out);
 typedef struct mems_hex_image {uint32_t first_address,last_address;uint64_t data_bytes;} mems_hex_image;
 /* Strict Intel HEX text, types 00..05, mandatory EOF and checksums.
+ * Optional single UTF-8 BOM at the beginning is encoding metadata only.
  * Output window starts at base, holes filled FF, present mask 0/1.
  * Reject overlapping nonempty data records, address overflow and data outside
  * window. A checksum-valid empty data record has no data address to reject.

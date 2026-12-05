@@ -48,7 +48,12 @@ typedef struct mems_firmware_header {
  * addresses/lengths. XF1 tune size is decimal, other size/start values hex;
  * XF3 numeric header values are hex. Placeholder/missing fields remain absent.
  * No parameter-table or firmware-image decoding is implied.
- * XF1 reference, when available, is the source .rcp filename. */
+ * XF1 reference, when available, is the source .rcp filename.
+ * Three identity components are complete hexadecimal numeric tokens,
+ * each in 0..FF, separated by whitespace (XF1) or commas (XF3).
+ * Leading zeros, one-digit values and surrounding horizontal whitespace
+ * do not change the numeric identity. No inference from a missing token,
+ * no truncation of an out-of-range value. */
 ROSCO_API bool mems_manager_firmware_parse_xf1(const uint8_t* data,size_t length,mems_firmware_header* out);
 ROSCO_API bool mems_manager_firmware_parse_xf3(const uint8_t* data,size_t length,mems_firmware_header* out);
 /* Parse recognized XF1/XF3 header even with malformed/unsupported fields

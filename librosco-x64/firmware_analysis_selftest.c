@@ -62,6 +62,30 @@ int main(void)
         CHECK(mems_manager_intel_hex_decode_window((const uint8_t*)empty_only,sizeof(empty_only)-1,0x10000,image,present,8,&m,&conflicts));
         CHECK(!m.data_bytes&&!conflicts&&m.first_address==UINT32_MAX&&!present[2]);
     }
+    /* The encoding marker does not enter any address or checksum
+     * calculation. Both APIs still validate the complete record stream. */
+    {
+        const char bom[]="\xEF\xBB\xBF" ":020000040001F9\r\n:03000200010203F5\n:00000001FF\n";
+        const char bad_bom[]="\xEF\xBB\xBF" ":020000040001F9\n:03000200010203F4\n:00000001FF\n";
+        const char middle_bom[]=":020000040001F9\n" "\xEF\xBB\xBF" ":03000200010203F5\n:00000001FF\n";
+        const char double_bom[]="\xEF\xBB\xBF\xEF\xBB\xBF" ":00000001FF\n";
+        const char empty_bom[]="\xEF\xBB\xBF";
+        for(unsigned windowed=0;windowed<2u;++windowed){
+            uint64_t conflicts=999;mems_hex_image before;
+            CHECK(windowed?mems_manager_intel_hex_decode_window((const uint8_t*)bom,sizeof(bom)-1,0x10000,image,present,8,&m,&conflicts):
+                mems_manager_intel_hex_decode((const uint8_t*)bom,sizeof(bom)-1,0x10000,image,present,8,&m));
+            CHECK(m.data_bytes==3&&m.first_address==0x10002&&m.last_address==0x10004&&image[2]==1&&image[4]==3&&present[2]==1&&!present[7]);
+            CHECK(conflicts==(windowed?0u:999u));
+            before=m;conflicts=999;
+            const char* rejected[]={bad_bom,middle_bom,double_bom,empty_bom};
+            for(unsigned k=0;k<sizeof(rejected)/sizeof(rejected[0]);++k){
+                const size_t n=strlen(rejected[k]);
+                CHECK(!(windowed?mems_manager_intel_hex_decode_window((const uint8_t*)rejected[k],n,0x10000,image,present,8,&m,&conflicts):
+                    mems_manager_intel_hex_decode((const uint8_t*)rejected[k],n,0x10000,image,present,8,&m)));
+                CHECK(!memcmp(&m,&before,sizeof(m))&&conflicts==999u&&image[2]==1&&present[2]==1);
+            }
+        }
+    }
     const char bad[]=":0100000001FF\n:00000001FF\n";
     CHECK(!mems_manager_intel_hex_decode((const uint8_t*)bad,strlen(bad),0,image,present,8,&m));
     const char overlap[]=":0100000001FE\n:0100000001FE\n:00000001FF\n";
