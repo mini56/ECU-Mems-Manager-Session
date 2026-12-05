@@ -13,6 +13,7 @@ public:
     Logger(MEMSInterface *memsiface);
     bool openLog(QString fileName);
     void closeLog();
+    bool recordingRequested() const{return m_recording;} // GUI thread, including across reconnection
     void logData();
     bool logData(const mems_data *data,const Mems16Na::SessionEvidence &na);
     bool logData(const mems_data *data,const Mems16Na::SessionEvidence &na,MemsEcuFamily family,qint64 receivedAt);
