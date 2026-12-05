@@ -1531,7 +1531,11 @@ inline bool decodeMeasurement(quint8 id, const QByteArray &p, QVariantMap *out)
         if(word("lambda_voltage_v",4,0.001,0,"V","fb_o2s_volts[1]")){
             rawWord(QStringLiteral("lambda_o2_raw"),4);
             const quint16 raw=u16(p,4);
-            set(QStringLiteral("lambda_mv"),raw<0x8000u?int(raw):int(raw)-65536,raw);
+            const int internalMv=raw<0x8000u?int(raw):int(raw)-65536;
+            // Keep the historical internal-mV key and the original word.
+            // Separate nominal sensor-side estimate (LM1964 gain, lots 166–168).
+            set(QStringLiteral("lambda_mv"),internalMv,raw);
+            set(QStringLiteral("lambda_sensor_estimated_mv"),MemsStructuredSample::lambdaSensorEstimate2J(internalMv),raw);
         }
         word("lambda_acquired_v",6,0.001,0,"V","ai_o2_sense_1");
         // All seven XF3s describe a percentage at 8, but the variable
