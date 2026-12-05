@@ -363,3 +363,5 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 - Décision utilisateur après lot 200 : compte-tours B7 mis de côté, défaut R13 non résolu; ne pas reprendre sans nouvel ordre. P10 non cochée, R14 restant.
 
 - Décision utilisateur : passage direct à P11; P10 reportée non cochée, R13/R14 ouverts. Aucun run ni changement de production.
+
+- [Lot 201 — P11 audit comparatif](SUIVI_CORRECTIONS_SESSION_354.md#lot-201--p11--audit-comparatif-final-sur-sources) : 68 fichiers comparés au run 354, DLL/anciens noyaux inchangés, huit fonctions identiques, six catalogues DTC/Analyse contrôlés, avertissement de sauvegarde raccordé sur échec de connexion. P12 attend ordre de run; P10 reportée.

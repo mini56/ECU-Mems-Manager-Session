@@ -3610,7 +3610,9 @@ void MainWindow::onFailedToConnect(QString dev)
   EcuCommunicationLog::note(QStringLiteral("ECHEC_CONNEXION %1").arg(dev));
   const bool csvSaved=!m_logger||m_logger->endNaSession();
   if(auto *test=dynamic_cast<Mems19TestTab*>(findChild<QWidget*>(QStringLiteral("mems19_test_tab"))))test->prepareSessionClosure();
-  EcuCommunicationLog::finish(csvSaved);
+  const bool traceSaved=EcuCommunicationLog::finish(csvSaved);
+  if(!csvSaved||!traceSaved)
+    QMessageBox::warning(this,I18n::text(7054),I18n::text(7055).arg(EcuCommunicationLog::lastDirectory()),QMessageBox::Ok);
   const auto outcome=m_reconnectPolicy.failed();
   if (!m_reconnectPolicy.connected()) m_activeSerialPort.clear();
   setProperty("ecuConnectInProgress", false);
