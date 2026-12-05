@@ -7,7 +7,7 @@
 class EcuCommunicationLog
 {
 public:
-    static bool beginAttempt();
+    static bool beginAttempt(bool automaticRetry=false);
     static void confirmSession();
     static void identify(const QString &family,const QString &ecuId=QString());
     static void note(const QString &message);

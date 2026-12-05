@@ -1062,7 +1062,7 @@ void MainWindow::startConnectionAttempt(const QString &origin)
   setProperty("session2JFirmware",QVariant());
   if(auto *label=findChild<QLabel*>(QStringLiteral("statusFirmware")))
     label->setText(I18n::text(7916).arg(QStringLiteral("--")));
-  if(EcuCommunicationLog::beginAttempt()){
+  if(EcuCommunicationLog::beginAttempt(origin==QStringLiteral("reconnexion_automatique"))){
     if(auto *test=dynamic_cast<Mems19TestTab*>(findChild<QWidget*>(QStringLiteral("mems19_test_tab"))))test->attachSessionDirectory();
   }else{
     QMessageBox::warning(this,I18n::text(7054),I18n::text(7055).arg(EcuCommunicationLog::rootDirectory()),QMessageBox::Ok);

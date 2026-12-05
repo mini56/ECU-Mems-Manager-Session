@@ -14,6 +14,10 @@
 namespace {
 QString activePath,startStamp,familyName,ecuIdentifier,closedDirectory;
 bool sessionConfirmed=false;
+// Only the automatic retry chain of an established 2J session can reuse
+// its finalized directory. A manual request always starts a new session.
+QString retryDirectory;
+bool reusedDirectory=false;
 QString safe(QString s){
     s=s.trimmed();
     for(QChar &c:s)if(!c.isLetterOrNumber()&&c!=QLatin1Char('-')&&c!=QLatin1Char('_')&&c!=QLatin1Char('.'))
@@ -74,13 +78,19 @@ QFileInfoList EcuCommunicationLog::sessionFiles(const QStringList &filters,const
     });
     return files;
 }
-bool EcuCommunicationLog::beginAttempt(){
+bool EcuCommunicationLog::beginAttempt(bool automaticRetry){
     if(!finish())return false;
+    if(!automaticRetry)retryDirectory.clear();
     QDir root(rootDirectory());
     if(!root.exists()&&!root.mkpath(QStringLiteral(".")))return false;
     startStamp=QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd_HH-mm-ss-zzz"));
-    const QString folder=startStamp+QStringLiteral("_")+QUuid::createUuid().toString(QUuid::Id128);
-    if(!root.mkdir(folder))return false;
+    const QFileInfo prior(retryDirectory);
+    reusedDirectory=automaticRetry&&!retryDirectory.isEmpty()&&prior.isDir()&&!prior.isSymLink()&&
+        QDir::cleanPath(prior.absolutePath())==QDir::cleanPath(root.absolutePath());
+    if(!reusedDirectory)retryDirectory.clear();
+    const QString folder=reusedDirectory?prior.fileName():
+        startStamp+QStringLiteral("_")+QUuid::createUuid().toString(QUuid::Id128);
+    if(!reusedDirectory&&!root.mkdir(folder))return false;
     const QDir dir(root.filePath(folder));
     familyName=QStringLiteral("ECU-Non-Identifie");ecuIdentifier.clear();
     sessionConfirmed=false;
@@ -89,7 +99,9 @@ bool EcuCommunicationLog::beginAttempt(){
     activePath=unique(dir,startStamp+QStringLiteral("_ECU-Non-Identifie_Communications_ECU"),QStringLiteral(".txt.part"));
     QFile f(activePath);
     if(!f.open(QIODevice::WriteOnly|QIODevice::NewOnly|QIODevice::Text)){
-        activePath.clear();root.rmdir(folder);return false;
+        activePath.clear();
+        if(!reusedDirectory)root.rmdir(folder);
+        reusedDirectory=false;return false;
     }
     f.write("# ECU MEMS Manager - journal automatique des communications TX/RX\r\n");
     f.write("# Octets bruts; les echos de cable et ECU sont conserves.\r\n");
@@ -129,6 +141,10 @@ bool EcuCommunicationLog::finish(){
     setTrace(QString());
     SessionBufferedWriter::instance().setBufferedTrace(QString());
     const QDir dir=QFileInfo(activePath).absoluteDir();
+    const bool retainForRetry=reusedDirectory||(sessionConfirmed&&familyName==QStringLiteral("MEMS-2J"));
+    // A failed save must not attach another attempt to a directory with
+    // pending writes or an unresolved provisional trace.
+    retryDirectory.clear();
     // Never rename while buffered writes still target the provisional path.
     // An I/O failure leaves that directory and the unwritten queue intact.
     if(!SessionBufferedWriter::instance().drainDirectory(dir.absolutePath())){
@@ -149,6 +165,15 @@ bool EcuCommunicationLog::finish(){
         activePath.clear();familyName.clear();ecuIdentifier.clear();sessionConfirmed=false;
         return false;
     }
+    // A retry already lives in a finalized session folder. Keep its path
+    // stable for earlier CSVs, captures, reports and communication traces.
+    if(reusedDirectory){
+        closedDirectory=dir.absolutePath();
+        if(retainForRetry)retryDirectory=closedDirectory;
+        activePath.clear();familyName.clear();ecuIdentifier.clear();sessionConfirmed=false;
+        reusedDirectory=false;
+        return true;
+    }
     // Rename only after the session writers have closed. A failure preserves
     // the entire provisional directory, never splitting or deleting its data.
     QDir root(rootDirectory());
@@ -156,7 +181,10 @@ bool EcuCommunicationLog::finish(){
     const QString finalFolder=folder+QLatin1Char('_')+(sessionConfirmed?safe(familyName):QStringLiteral("Connexion_non_etablie"));
     closedDirectory=dir.absolutePath();
     const bool renamed=root.rename(folder,finalFolder);
-    if(renamed)closedDirectory=root.filePath(finalFolder);
+    if(renamed){
+        closedDirectory=root.filePath(finalFolder);
+        if(retainForRetry)retryDirectory=closedDirectory;
+    }
     activePath.clear();familyName.clear();ecuIdentifier.clear();sessionConfirmed=false;
     return renamed;
 }

@@ -176,6 +176,40 @@ int main(int argc,char **argv)
     if(txAt<0||rxAt<=txAt||bufferedText.indexOf("BUFFERED_PROOF")<=rxAt||
        bufferedText.indexOf("SESSION_TERMINEE")<=bufferedText.indexOf("BUFFERED_PROOF"))
         return fail(42,QStringLiteral("Buffered trace order"));
+    bufferedFile.close();
+    // Automatic 2J retries are distinct trace files within the same session.
+    // A failed handshake is retained; the original successful trace and
+    // accompanying measurements must not be overwritten or moved again.
+    const QString group=buffered.absolutePath();
+    const QString originalTrace=buffered.filePath(bufferedFiles.first());
+    const QString originalCsv=buffered.filePath(QStringLiteral("Mesures.txt"));
+    QFile originalMeasurement(originalCsv);
+    if(!originalMeasurement.open(QIODevice::WriteOnly|QIODevice::NewOnly)||
+       originalMeasurement.write("2J original")!=11)return fail(57,originalCsv);
+    originalMeasurement.close();
+    for(int i=0;i<2;++i){
+        if(!EcuCommunicationLog::beginAttempt(true)||EcuCommunicationLog::currentDirectory()!=group)
+            return fail(58,QStringLiteral("2J retry escaped session folder"));
+        ecu_trace_bytes("TX",tx,sizeof(tx));
+        if(i==0)EcuCommunicationLog::note(QStringLiteral("ECHEC_CONNEXION"));
+        else{
+            EcuCommunicationLog::confirmSession();
+            EcuCommunicationLog::identify(QStringLiteral("MEMS-2J"));
+            ecu_trace_bytes("RX",rx,sizeof(rx));
+        }
+        if(!EcuCommunicationLog::finish()||EcuCommunicationLog::lastDirectory()!=group)
+            return fail(59,QStringLiteral("2J retry moved session folder"));
+    }
+    if(buffered.entryList(QStringList{QStringLiteral("*Communications_ECU*.txt")},QDir::Files).size()!=2||
+       buffered.entryList(QStringList{QStringLiteral("*Connexion_non_etablie*.txt")},QDir::Files).size()!=1)
+        return fail(60,QStringLiteral("2J retry trace missing"));
+    QFile originalCheck(originalTrace);
+    if(!originalCheck.open(QIODevice::ReadOnly)||originalCheck.readAll()!=bufferedText||
+       !originalMeasurement.open(QIODevice::ReadOnly)||originalMeasurement.readAll()!=QByteArray("2J original"))
+        return fail(61,QStringLiteral("Prior 2J session evidence changed"));
+    originalCheck.close();originalMeasurement.close();
+    if(!EcuCommunicationLog::beginAttempt()||EcuCommunicationLog::currentDirectory()==group||
+       !EcuCommunicationLog::finish())return fail(62,QStringLiteral("Manual connection reused previous session"));
     // A deliberately tiny local budget forces a drain, not a dropped row.
     const QString bufferPath=buffered.filePath(QStringLiteral("buffer_test.bin"));
     QFile reservation(bufferPath);

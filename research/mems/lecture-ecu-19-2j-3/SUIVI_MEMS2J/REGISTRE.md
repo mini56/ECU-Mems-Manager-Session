@@ -333,3 +333,5 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 - [Lot 186 — P06 étendue et transitions](SUIVI_CORRECTIONS_SESSION_354.md#lot-186--p06--étendue-temporelle-et-transitions-des-courbes) : cache exclu du domaine temporel, nettoyage du tracé superposé lors des transitions 2J; assertions sources non exécutées; P06 ouverte. Aucun run.
 
 - [Lot 187 — P06 clôturée sur sources](SUIVI_CORRECTIONS_SESSION_354.md#lot-187--p06--contrôle-de-relecture-et-clôture-sur-sources) : fixture CSV synthétique, vecteurs de courbe et transitions direct/relecture; tests non exécutés, archive réelle et essais P12. P07 courante, aucun run.
+
+- [Lot 188 — P07 regroupement des reconnexions 2J](SUIVI_CORRECTIONS_SESSION_354.md#lot-188--p07--regroupement-des-reconnexions-automatiques-2j) : dossier initial conservé, traces distinctes, demande manuelle séparée; tests sources préparés; P07 ouverte. Aucun run.
