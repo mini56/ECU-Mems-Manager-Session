@@ -10,6 +10,7 @@
 #include <QStringList>
 #include "rosco.h"
 #include "mems16na_session_evidence.h"
+#include "mems_structured_sample_qt.h"
 
 /**
  * Onglet "toutes les mesures" : liste complete de toutes les valeurs
@@ -45,6 +46,8 @@ private:
     int addRow(const QString &label);
     void update2JReceiptRows(const QVariantMap &values,int knownCount,bool offline=false);
     void clear2JReceiptRows();
+    MemsStructuredSample::Stable2JColumns m_stable2JColumns;
+    bool m_stable2JOffline=false;
     void setFaultTextRows(const QVector<int> &rows);
     void setValue(int row, const QString &rawText, const QString &interpretedText);
     void setTooltip(int row, const QString &text);

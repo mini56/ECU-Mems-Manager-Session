@@ -3053,6 +3053,39 @@ int main(int argc, char **argv)
         ok&=require(recorded.value("_read_refusals").toMap().value("2109").toString()=="7F2131",
             "refusal survives existing journal metadata");
     }
+    // Lot 171: stable row identity, independent of arrival order or count.
+    {
+        using namespace MemsStructuredSample;
+        QVariantMap data;
+        decodeMeasurement(0x09,QByteArray::fromHex("61090384"),&data);
+        auto rows=received2JDisplayRows(data,QDateTime::currentMSecsSinceEpoch());
+        Stable2JColumns columns;
+        updateStable2JColumns(columns,rows,{0,0});
+        ok&=require(!columns.at(0).isEmpty(),"initial actual 2J rows");
+        const auto first=stable2JRowIdentity(columns.at(0).at(0));
+        const auto originalValue=columns.at(0).at(0).received;
+        decodeMeasurement(0x00,QByteArray::fromHex("61000db10db1"),&data);
+        rows=received2JDisplayRows(data,QDateTime::currentMSecsSinceEpoch());
+        updateStable2JColumns(columns,rows,{0,0});
+        ok&=require(stable2JRowIdentity(columns.at(0).at(0))==first&&
+            columns.at(0).at(0).received==originalValue&&
+            columns.at(0).size()+columns.at(1).size()==rows.size(),
+            "new earlier-numbered block never moves existing rows");
+        const int count=columns.at(0).size()+columns.at(1).size();
+        updateStable2JColumns(columns,{}, {0,0});
+        ok&=require(columns.at(0).size()+columns.at(1).size()==count&&
+            stable2JRowIdentity(columns.at(0).at(0))==first&&columns.at(0).at(0).received=="--"&&
+            !columns.at(0).at(0).current&&columns.at(0).at(0).at==0,
+            "missing snapshot keeps labelled rows without stale data");
+        updateStable2JColumns(columns,rows,{0,0});
+        ok&=require(columns.at(0).at(0).received==originalValue,"returning receipt restores same position");
+        Received2JRow a{"63/0010 [00]","1","0x01",1,true,false,{},{},{},"ram:2300001002:0"};
+        Received2JRow d=a;d.rowIdentity="ram:2300001004:0";d.received="2";
+        Stable2JColumns overlapping;
+        updateStable2JColumns(overlapping,{a,d},{0,0,0});
+        int distinct=0;for(const auto &col:overlapping)distinct+=col.size();
+        ok&=require(distinct==2,"overlapping RAM windows and same displayed address remain distinct");
+    }
     // Lot 170: stable passive bounds, independent of physical limits.
     {
         using namespace MemsStructuredSample;

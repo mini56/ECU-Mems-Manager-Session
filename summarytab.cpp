@@ -676,6 +676,7 @@ void SummaryTab::updatePartialOrdinaryRows(const QVariantMap &rows,bool partial)
 // received 2J byte rows are appended, distributed across the three tables.
 void SummaryTab::clear2JReceiptRows()
 {
+    m_stable2JColumns.clear();
     int i=0;
     for(auto *table:{m_table0,m_table1,m_table2}){
         const int base=qMin(m_rowsPerTable,qMax(0,m_rowCount-i*m_rowsPerTable));
@@ -686,15 +687,21 @@ void SummaryTab::clear2JReceiptRows()
 void SummaryTab::update2JReceiptRows(const QVariantMap &values,int knownCount,bool offline)
 {
     const auto rows=offline?MemsStructuredSample::catalogue2JDisplayRows():MemsStructuredSample::received2JDisplayRows(values,QDateTime::currentMSecsSinceEpoch());
-    const int target=(knownCount+rows.size()+2)/3;
-    int index=0,i=0;
+    if(m_stable2JOffline!=offline){clear2JReceiptRows();m_stable2JOffline=offline;}
+    QList<int> knownCounts;
+    for(int i=0;i<3;++i){
+        const int base=qMin(m_rowsPerTable,qMax(0,m_rowCount-i*m_rowsPerTable));
+        knownCounts.append(qMin(base,qMax(0,knownCount-i*m_rowsPerTable)));
+    }
+    MemsStructuredSample::updateStable2JColumns(m_stable2JColumns,rows,knownCounts);
+    int i=0;
     for(auto *table:{m_table0,m_table1,m_table2}){
         const int base=qMin(m_rowsPerTable,qMax(0,m_rowCount-i*m_rowsPerTable));
-        const int known=qMin(base,qMax(0,knownCount-i*m_rowsPerTable));
-        const int n=i==2?rows.size()-index:qMin(rows.size()-index,qMax(0,target-known));
+        const auto &stable=m_stable2JColumns.at(i);
+        const int n=stable.size();
         if(table->rowCount()!=base+n)table->setRowCount(base+n);
         for(int j=0;j<n;++j){
-            const auto &entry=rows.at(index++);
+            const auto &entry=stable.at(j);
             const int row=base+j;
             for(int col=0;col<4;++col)if(!table->item(row,col)){
                 auto *item=new QTableWidgetItem;
@@ -717,7 +724,7 @@ void SummaryTab::update2JReceiptRows(const QVariantMap &values,int knownCount,bo
             table->item(row,0)->setText(entry.description.isEmpty()?entry.address:I18n::mems2JAdditionalLabel(entry.translationKey,entry.description));
             table->item(row,1)->setIcon(QIcon(":/icons/helpbubble.png"));
             table->item(row,2)->setText(entry.received);
-            table->item(row,3)->setText(offline?QStringLiteral("--"):entry.current?interpreted:interpreted+QStringLiteral(" — ")+I18n::text(2974001));
+            table->item(row,3)->setText(offline?QStringLiteral("--"):entry.received==QStringLiteral("--")?I18n::text(29000):entry.current?interpreted:interpreted+QStringLiteral(" — ")+I18n::text(2974001));
             for(int col=0;col<4;++col)table->item(row,col)->setToolTip(tip);
         }
         ++i;

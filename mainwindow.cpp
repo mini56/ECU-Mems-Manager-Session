@@ -1893,7 +1893,11 @@ void MainWindow::renderStructuredPresentation(MemsEcuFamily sampleFamily,const Q
     }
     m_ui->m_waterTempGauge->setProperty("session220Unavailable",!available(QStringLiteral("coolant_c")));
     m_ui->m_airTempGauge->setProperty("session220Unavailable",!available(QStringLiteral("intake_c")));
-    restoreNaPages(sampleFamily==MemsEcuFamily::Mems2J);
+    const bool continuing2J=is2J&&!offline&&m_ui->raw->property("session2JRawRows").toBool()&&
+        m_ui->raw->property("sessionRawHasLayout").toBool();
+    // Do not restore legacy names/placeholders and then overwrite them
+    // on every 2J receipt. Restore only at the actual presentation boundary.
+    if(!continuing2J)restoreNaPages(is2J);
     m_ui->raw->setProperty("sessionRawOfflineSnapshot",false);
     clearNaIdentityStatus();
     // Structured MEMS 2J/3 data have their own packet identifiers.
@@ -1905,7 +1909,7 @@ void MainWindow::renderStructuredPresentation(MemsEcuFamily sampleFamily,const Q
     QStringList faultTextIds;
     const bool confirmedFaults=MemsStructuredSample::currentFaultRead(values,now)&&!faults.isEmpty();
     for(QGridLayout *grid:{m_ui->HF_table,m_ui->HF_table_2}){
-      completeRawCalculatedRows(grid,m_naExtraValues,true);
+      if(!continuing2J)completeRawCalculatedRows(grid,m_naExtraValues,true);
       auto cell=[&](int row,int column)->QLabel*{
         auto *item=grid->itemAtPosition(row,column);
         return item?qobject_cast<QLabel*>(item->widget()):nullptr;
@@ -1918,6 +1922,7 @@ void MainWindow::renderStructuredPresentation(MemsEcuFamily sampleFamily,const Q
         rememberNaLabel(position);rememberNaLabel(name);
         if(index>=limit){
           position->setText(QStringLiteral("--"));name->setText(QStringLiteral("--"));
+          raw->setText(QStringLiteral("--"));result->setText(QStringLiteral("--"));
           name->setToolTip(QString());name->setProperty("sessionRawStaticHelp",QVariant());
           continue;
         }
@@ -1953,7 +1958,9 @@ void MainWindow::renderStructuredPresentation(MemsEcuFamily sampleFamily,const Q
             const QString value=state?I18n::text(values.value(key).toBool()?29038:29039):
               QString::number(values.value(key).toDouble(),'f',key==QStringLiteral("battery_v")?3:2);
             result->setText(unit.isEmpty()?value:value+QStringLiteral(" ")+unit);
-          }
+          }else if(continuing2J)result->setText(QStringLiteral("--"));
+        }else if(continuing2J){
+          raw->setText(QStringLiteral("--"));result->setText(QStringLiteral("--"));
         }
         if(sampleFamily==MemsEcuFamily::Mems2J){
           const QString refusal=MemsStructuredSample::latest2JBlockRefusal(values,QString::fromLatin1(f.packet));

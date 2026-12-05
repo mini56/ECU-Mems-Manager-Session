@@ -63,6 +63,17 @@ void setRawFaultText(QWidget *page,const QStringList &rawIds)
     }
 }
 
+// Per-page lifetime, cleared on disconnection/family or offline/live transition.
+class Raw2JPresentationState : public QObject {
+public:
+    explicit Raw2JPresentationState(QWidget *parent):QObject(parent){setObjectName(QStringLiteral("raw2JPresentationState"));}
+    MemsStructuredSample::Stable2JColumns columns;
+    bool offline=false;
+};
+static Raw2JPresentationState *raw2JState(QWidget *page){
+    auto *object=page->findChild<QObject*>(QStringLiteral("raw2JPresentationState"),Qt::FindDirectChildrenOnly);
+    return object?static_cast<Raw2JPresentationState*>(object):new Raw2JPresentationState(page);
+}
 // Raw 2J bytes share the two existing data grids. A child layout holds
 // arbitrarily many additional rows without repurposing legacy widgets.
 static void set2JScroll(QWidget *page,bool active)
@@ -78,6 +89,7 @@ void clearRawData2JBytes(QWidget *page)
 {
     if(!page||!page->property("session2JRawRows").toBool())return;
     page->setProperty("session2JRawRows",false);
+    raw2JState(page)->columns.clear();
     for(const char *id:{"raw_1","raw_2"}){
         if(auto *block=page->findChild<QWidget*>(QString::fromLatin1(id))){
             if(auto *panel=block->findChild<QWidget*>(QStringLiteral("structured2JBytes"),Qt::FindDirectChildrenOnly))panel->hide();
@@ -105,8 +117,10 @@ void updateRawData2JBytes(QWidget *page,const QVariantMap &values,bool offline)
     page->setProperty("session2JRawRows",true);
     set2JScroll(page,true);
     const auto rows=offline?MemsStructuredSample::catalogue2JDisplayRows():MemsStructuredSample::received2JDisplayRows(values,QDateTime::currentMSecsSinceEpoch());
-    const int half=(rows.size()+1)/2;
-    int index=0,which=0;
+    auto *state=raw2JState(page);
+    if(state->offline!=offline){state->columns.clear();state->offline=offline;}
+    MemsStructuredSample::updateStable2JColumns(state->columns,rows,{0,0});
+    int which=0;
     for(const char *id:{"raw_1","raw_2"}){
         auto *block=page->findChild<QWidget*>(QString::fromLatin1(id));
         auto *grid=block?qobject_cast<QGridLayout*>(block->layout()):nullptr;
@@ -140,29 +154,31 @@ void updateRawData2JBytes(QWidget *page,const QVariantMap &values,bool offline)
             }
         }
         auto *layout=qobject_cast<QGridLayout*>(panel->layout());
-        const int n=which++==0?half:rows.size()-half;
-        if(layout->count()!=n*4){
-            // QGridLayout retains its row configuration after the items are removed.
-            // Clear previous minima before rebuilding a shorter received catalogue.
-            for(int row=0;row<layout->rowCount();++row){
-                layout->setRowMinimumHeight(row,0);layout->setRowStretch(row,0);
+        const auto &stable=state->columns.at(which++);
+        const int n=stable.size();
+        // Keep all existing widgets on ordinary updates. A shorter live packet
+        // changes availability, not row identity. Shrink only after reset.
+        for(int row=layout->count()/4-1;row>=n;--row){
+            for(int col=0;col<4;++col){
+                auto *item=layout->itemAtPosition(row,col);
+                if(item){auto *widget=item->widget();layout->removeWidget(widget);delete widget;}
             }
-            while(auto *item=layout->takeAt(0)){delete item->widget();delete item;}
-            for(int row=0;row<n;++row)for(int col=0;col<4;++col){
-                auto *label=new QLabel(panel);
-                label->setSizePolicy(QSizePolicy::Preferred,QSizePolicy::Preferred);
-                layout->addWidget(label,row,col);
-            }
+            layout->setRowMinimumHeight(row,0);layout->setRowStretch(row,0);
+        }
+        for(int row=layout->count()/4;row<n;++row)for(int col=0;col<4;++col){
+            auto *label=new QLabel(panel);
+            label->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);
+            layout->addWidget(label,row,col);
         }
         for(int row=0;row<n;++row){
-            const auto &entry=rows.at(index++);
+            const auto &entry=stable.at(row);
             const QString interpreted=entry.refused?I18n::text(29000):
                 (!entry.translationKey.isEmpty()&&(entry.hex==QStringLiteral("Oui")||entry.hex==QStringLiteral("Non"))
                     ?I18n::mems2JAdditionalText(entry.hex):entry.hex);
             const QString address=entry.address.section(QLatin1Char(' '),0,0);
             const QString offset=entry.address.section(QLatin1Char(' '),1);
             const QString text[]={address,entry.description.isEmpty()?I18n::text(29063).arg(offset.isEmpty()?entry.address:offset):I18n::mems2JAdditionalLabel(entry.translationKey,entry.description),
-                entry.received,offline?QStringLiteral("--"):entry.current?interpreted:interpreted+QStringLiteral(" — ")+I18n::text(2974001)};
+                entry.received,offline?QStringLiteral("--"):entry.received==QStringLiteral("--")?I18n::text(29000):entry.current?interpreted:interpreted+QStringLiteral(" — ")+I18n::text(2974001)};
             // Only the description can own help. Do not repeat received/calculated
             // values or an offline placeholder in four identical bubbles.
             QStringList help;

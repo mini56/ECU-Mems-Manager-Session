@@ -5,6 +5,7 @@
 #include <QStringList>
 #include <QJsonDocument>
 #include <QPair>
+#include <QHash>
 #include <QList>
 #include <QtGlobal>
 namespace MemsStructuredSample {
@@ -124,6 +125,7 @@ struct Received2JRow {
     QString description;
     QString translationKey; // only the additional 2J catalogue rows
     QString documentaryUnit; // presentation-only; never a received value
+    QString rowIdentity; // stable evidence identity, independent of value and status
 };
 // Presentation-only descriptors, without any received data or timestamp.
 // The existing table renderers use these solely for the disconnected view.
@@ -471,7 +473,8 @@ inline QList<Received2JRow> received2JRows(const QVariantMap &values,qint64 now)
             const QString physical=projection.value(QString::number(i)).toString();
             if(!physical.isEmpty())interpreted+=QStringLiteral(" — ")+physical;
             rows.append(Received2JRow{QStringLiteral("61/%1 [%2]").arg(id).arg(i,2,10,QLatin1Char('0')),
-                QString::number(byte),interpreted,at,current,false});
+                QString::number(byte),interpreted,at,current,false,{},{},{},
+                QStringLiteral("ordinary:")+id+QLatin1Char(':')+QString::number(i)});
         }
     }
     // RAM responses are address-free on the wire. The address here is the
@@ -506,7 +509,8 @@ inline QList<Received2JRow> received2JRows(const QVariantMap &values,qint64 now)
         for(int i=1;i<p.size();++i){
             const unsigned v=quint8(p.at(i));
             rows.append(Received2JRow{QStringLiteral("63/%1 [%2]").arg(address,4,16,QLatin1Char('0')).arg(i-1,2,10,QLatin1Char('0')).toUpper(),
-                QString::number(v),QStringLiteral("0x")+QStringLiteral("%1").arg(v,2,16,QLatin1Char('0')).toUpper(),at,current,false});
+                QString::number(v),QStringLiteral("0x")+QStringLiteral("%1").arg(v,2,16,QLatin1Char('0')).toUpper(),at,current,false,{},{},{},
+                QStringLiteral("ram:")+it.key()+QLatin1Char(':')+QString::number(i-1)});
         }
     }
     const auto unmatched=values.value(QStringLiteral("_ram_unmatched")).toMap();
@@ -518,7 +522,8 @@ inline QList<Received2JRow> received2JRows(const QVariantMap &values,qint64 now)
         // Only request context is known for an unexpected-length response.
         // Never show those bytes as decoded RAM or as a current measure.
         rows.append(Received2JRow{QStringLiteral("23/")+(request.startsWith(QStringLiteral("2300"))?request.mid(4,4):request.mid(2,6)),
-            QString::fromLatin1(p.toHex(' ').toUpper()),QString(),unmatchedAt.value(request).toLongLong(),false,false});
+            QString::fromLatin1(p.toHex(' ').toUpper()),QString(),unmatchedAt.value(request).toLongLong(),false,false,{},{},{},
+            QStringLiteral("unmatched:")+request});
     }
     const auto refusals=values.value(QStringLiteral("_read_refusals")).toMap();
     const auto refusalTimes=values.value(QStringLiteral("_read_refusals_at")).toMap();
@@ -529,7 +534,8 @@ inline QList<Received2JRow> received2JRows(const QVariantMap &values,qint64 now)
             if(p.size()<3||quint8(p.at(0))!=0x7f||quint8(p.at(1))!=0x23)continue;
             rows.append(Received2JRow{QStringLiteral("23/")+(request.startsWith(QStringLiteral("2300"))?request.mid(4,4):request.mid(2,6)),
                 QString::fromLatin1(p.toHex(' ').toUpper()),QString(),refusalTimes.value(it.key()).toLongLong(),
-                refusalSeq.value(it.key()).toULongLong()>ramSeq.value(it.key()).toULongLong(),true});
+                refusalSeq.value(it.key()).toULongLong()>ramSeq.value(it.key()).toULongLong(),true,{},{},{},
+                QStringLiteral("refusal:")+request});
             continue;
         }
         if(request.size()!=4||!request.startsWith(QStringLiteral("21")))continue;
@@ -538,7 +544,8 @@ inline QList<Received2JRow> received2JRows(const QVariantMap &values,qint64 now)
         const QString packet=QStringLiteral("61/")+request.right(2);
         rows.append(Received2JRow{QStringLiteral("21/")+request.right(2),
             QString::fromLatin1(p.toHex(' ').toUpper()),QString(),refusalTimes.value(it.key()).toLongLong(),
-            !latest2JBlockRefusal(values,packet).isEmpty(),true});
+            !latest2JBlockRefusal(values,packet).isEmpty(),true,{},{},{},
+            QStringLiteral("refusal:")+request});
     }
     return rows;
 }
@@ -573,6 +580,54 @@ inline QList<Received2JRow> received2JDisplayRows(const QVariantMap &values,qint
     }
     rows.append(received2JRows(values,now));
     return rows;
+}
+// Layout state belongs to the current presentation, not the decoder or journal.
+inline QString stable2JRowIdentity(const Received2JRow &row){
+    return !row.translationKey.isEmpty()?QStringLiteral("field:")+row.translationKey:row.rowIdentity;
+}
+using Stable2JColumns=QList<QList<Received2JRow>>;
+inline void updateStable2JColumns(Stable2JColumns &columns,const QList<Received2JRow> &incoming,
+                                   const QList<int> &baseCounts){
+    if(columns.size()!=baseCounts.size()){
+        columns.clear();
+        for(int i=0;i<baseCounts.size();++i)columns.append(QList<Received2JRow>{});
+    }
+    if(columns.isEmpty())return;
+    QHash<QString,QPair<int,int>> positions;
+    for(int col=0;col<columns.size();++col){
+        for(int row=0;row<columns[col].size();++row){
+            auto &old=columns[col][row];
+            positions.insert(stable2JRowIdentity(old),qMakePair(col,row));
+            // A row omitted from this snapshot keeps its name and position,
+            // not its former value, timestamp or assertion of availability.
+            old.received=QStringLiteral("--");old.hex=QStringLiteral("--");
+            old.at=0;old.current=false;old.refused=false;
+        }
+    }
+    // Preserve the initial balanced column-major distribution. Later arrivals
+    // are appended to the shortest column, never moving an existing row.
+    int initialTotal=incoming.size();
+    for(int n:baseCounts)initialTotal+=n;
+    const int initialTarget=(initialTotal+columns.size()-1)/columns.size();
+    const bool initial=positions.isEmpty();
+    int initialCol=0;
+    for(const auto &entry:incoming){
+        const auto key=stable2JRowIdentity(entry);
+        const auto existing=positions.constFind(key);
+        if(existing!=positions.cend()){
+            columns[existing.value().first][existing.value().second]=entry;
+            continue;
+        }
+        int col=0;
+        if(initial){
+            while(initialCol+1<columns.size()&&baseCounts.at(initialCol)+columns.at(initialCol).size()>=initialTarget)
+                ++initialCol;
+            col=initialCol;
+        }else for(int i=1;i<columns.size();++i)
+            if(baseCounts.at(i)+columns.at(i).size()<baseCounts.at(col)+columns.at(col).size())col=i;
+        positions.insert(key,qMakePair(col,int(columns.at(col).size())));
+        columns[col].append(entry);
+    }
 }
 inline qint64 latestRefusalReceived(const QVariantMap &values){
     const auto replies=values.value(QStringLiteral("_read_refusals")).toMap();
