@@ -553,8 +553,10 @@ bool mems2j_decode_ram_fields(
     *evidence=r;return true;
 }
 
-/* Source: current program documentedRam2JReads (lot 126), only the
- * proven diagnostic observations. No automatic selection or active read. */
+/* Source: program documentedRam2JReads, Session 352 (786cb78f).
+ * Diagnostic bits and independent strategy/actuator observations only;
+ * these are not all DTCs or measured electrical/mechanical feedback.
+ * No automatic selection or active read. */
 typedef struct ram_diagnostic_bit {const char* key;uint16_t address;uint8_t mask;} ram_diagnostic_bit;
 static const ram_diagnostic_bit ram_diag_0[]={
     {"lambda_fault1_present",0x4E4u,0x1u},
@@ -579,6 +581,18 @@ static const ram_diagnostic_bit ram_diag_0[]={
     {"ecu_saved_data_defaults_warning",0x221u,0x2u},
     {"ecu_saved_data_not_latest_warning",0x222u,0x2u},
     {"ecu_message_contents_error_flag",0x57Cu,0x8u},
+    {"fuel_cranking_inhibited",0x579u,0x1u},
+    {"ignition_coil_stop_request",0x576u,0x20u},
+    {"idle_test_conditions_met",0x570u,0x1u},
+    {"idle_test_pass_signal",0x57Bu,0x80u},
+    {"idle_test_speed_difference_in_range",0x57Fu,0x80u},
+    {"diagnostic_fuel_disable",0x570u,0x20u},
+    {"diagnostic_ignition_disable",0x572u,0x1u},
+    {"ecu_immobilised",0x571u,0x80u},
+    {"iac_moving",0x21Eu,0x8u},
+    {"iac_force_requested",0x222u,0x4u},
+    {"iac_lock_requested",0x226u,0x4u},
+    {"purge_output_requested",0xC0u,0x2u},
 };
 static const ram_diagnostic_bit ram_diag_1[]={
     {"lambda_fault1_present",0x4EEu,0x1u},
@@ -603,6 +617,18 @@ static const ram_diagnostic_bit ram_diag_1[]={
     {"ecu_saved_data_defaults_warning",0x221u,0x2u},
     {"ecu_saved_data_not_latest_warning",0x222u,0x2u},
     {"ecu_message_contents_error_flag",0x586u,0x8u},
+    {"fuel_cranking_inhibited",0x583u,0x1u},
+    {"ignition_coil_stop_request",0x580u,0x20u},
+    {"idle_test_conditions_met",0x57Au,0x1u},
+    {"idle_test_pass_signal",0x585u,0x80u},
+    {"idle_test_speed_difference_in_range",0x589u,0x80u},
+    {"diagnostic_fuel_disable",0x57Au,0x20u},
+    {"diagnostic_ignition_disable",0x57Cu,0x1u},
+    {"ecu_immobilised",0x57Bu,0x80u},
+    {"iac_moving",0x21Eu,0x8u},
+    {"iac_force_requested",0x222u,0x4u},
+    {"iac_lock_requested",0x226u,0x4u},
+    {"purge_output_requested",0xC0u,0x2u},
 };
 static const ram_diagnostic_bit ram_diag_2[]={
     {"lambda_fault1_present",0x5ADu,0x1u},
@@ -631,6 +657,18 @@ static const ram_diagnostic_bit ram_diag_2[]={
     {"ecu_saved_data_defaults_warning",0x29Fu,0x1u},
     {"ecu_saved_data_not_latest_warning",0x2A0u,0x4u},
     {"ecu_message_contents_error_flag",0x651u,0x8u},
+    {"fuel_cranking_inhibited",0x64Eu,0x1u},
+    {"ignition_coil_stop_request",0x64Bu,0x20u},
+    {"idle_test_conditions_met",0x644u,0x80u},
+    {"idle_test_pass_signal",0x650u,0x80u},
+    {"idle_test_speed_difference_in_range",0x654u,0x80u},
+    {"diagnostic_fuel_disable",0x645u,0x10u},
+    {"diagnostic_ignition_disable",0x647u,0x1u},
+    {"ecu_immobilised",0x646u,0x40u},
+    {"iac_moving",0x29Bu,0x20u},
+    {"iac_force_requested",0x2A0u,0x8u},
+    {"iac_lock_requested",0x2A5u,0x4u},
+    {"purge_output_requested",0xDCu,0x2u},
 };
 static const ram_diagnostic_bit ram_diag_3[]={
     {"lambda_fault1_present",0x5B3u,0x1u},
@@ -659,6 +697,18 @@ static const ram_diagnostic_bit ram_diag_3[]={
     {"ecu_saved_data_defaults_warning",0x2A2u,0x1u},
     {"ecu_saved_data_not_latest_warning",0x2A3u,0x4u},
     {"ecu_message_contents_error_flag",0x659u,0x10u},
+    {"fuel_cranking_inhibited",0x656u,0x2u},
+    {"ignition_coil_stop_request",0x653u,0x20u},
+    {"idle_test_conditions_met",0x64Cu,0x80u},
+    {"idle_test_pass_signal",0x659u,0x1u},
+    {"idle_test_speed_difference_in_range",0x65Du,0x1u},
+    {"diagnostic_fuel_disable",0x64Du,0x10u},
+    {"diagnostic_ignition_disable",0x64Fu,0x1u},
+    {"ecu_immobilised",0x64Eu,0x40u},
+    {"iac_moving",0x29Eu,0x20u},
+    {"iac_force_requested",0x2A3u,0x8u},
+    {"iac_lock_requested",0x2A8u,0x4u},
+    {"purge_output_requested",0xDCu,0x2u},
 };
 static const ram_diagnostic_bit ram_diag_4[]={
     {"lambda_fault1_present",0x548u,0x1u},
@@ -682,6 +732,18 @@ static const ram_diagnostic_bit ram_diag_4[]={
     {"ecu_saved_data_defaults_warning",0x27Eu,0x10u},
     {"ecu_saved_data_not_latest_warning",0x27Fu,0x10u},
     {"ecu_message_contents_error_flag",0x5E0u,0x20u},
+    {"fuel_cranking_inhibited",0x5DDu,0x4u},
+    {"ignition_coil_stop_request",0x5DAu,0x80u},
+    {"idle_test_conditions_met",0x5D4u,0x2u},
+    {"idle_test_pass_signal",0x5E0u,0x2u},
+    {"idle_test_speed_difference_in_range",0x5E4u,0x2u},
+    {"diagnostic_fuel_disable",0x5D4u,0x40u},
+    {"diagnostic_ignition_disable",0x5D6u,0x2u},
+    {"ecu_immobilised",0x5D6u,0x1u},
+    {"iac_moving",0x27Bu,0x8u},
+    {"iac_force_requested",0x27Fu,0x20u},
+    {"iac_lock_requested",0x283u,0x40u},
+    {"purge_output_requested",0x112u,0x2u},
 };
 static const ram_diagnostic_bit ram_diag_5[]={
     {"lambda_fault1_present",0x4F4u,0x1u},
@@ -705,6 +767,18 @@ static const ram_diagnostic_bit ram_diag_5[]={
     {"ecu_saved_data_defaults_warning",0x22Cu,0x10u},
     {"ecu_saved_data_not_latest_warning",0x22Du,0x10u},
     {"ecu_message_contents_error_flag",0x58Cu,0x20u},
+    {"fuel_cranking_inhibited",0x589u,0x4u},
+    {"ignition_coil_stop_request",0x586u,0x80u},
+    {"idle_test_conditions_met",0x580u,0x2u},
+    {"idle_test_pass_signal",0x58Cu,0x2u},
+    {"idle_test_speed_difference_in_range",0x590u,0x2u},
+    {"diagnostic_fuel_disable",0x580u,0x40u},
+    {"diagnostic_ignition_disable",0x582u,0x2u},
+    {"ecu_immobilised",0x582u,0x1u},
+    {"iac_moving",0x229u,0x8u},
+    {"iac_force_requested",0x22Du,0x20u},
+    {"iac_lock_requested",0x231u,0x40u},
+    {"purge_output_requested",0xC0u,0x2u},
 };
 static const ram_diagnostic_bit ram_diag_6[]={
     {"lambda_fault1_present",0x4F4u,0x1u},
@@ -728,6 +802,18 @@ static const ram_diagnostic_bit ram_diag_6[]={
     {"ecu_saved_data_defaults_warning",0x22Cu,0x10u},
     {"ecu_saved_data_not_latest_warning",0x22Du,0x10u},
     {"ecu_message_contents_error_flag",0x58Cu,0x20u},
+    {"fuel_cranking_inhibited",0x589u,0x4u},
+    {"ignition_coil_stop_request",0x586u,0x80u},
+    {"idle_test_conditions_met",0x580u,0x2u},
+    {"idle_test_pass_signal",0x58Cu,0x2u},
+    {"idle_test_speed_difference_in_range",0x590u,0x2u},
+    {"diagnostic_fuel_disable",0x580u,0x40u},
+    {"diagnostic_ignition_disable",0x582u,0x2u},
+    {"ecu_immobilised",0x582u,0x1u},
+    {"iac_moving",0x229u,0x8u},
+    {"iac_force_requested",0x22Du,0x20u},
+    {"iac_lock_requested",0x231u,0x40u},
+    {"purge_output_requested",0xC0u,0x2u},
 };
 static const ram_diagnostic_bit ram_diag_7[]={
     {"lambda_fault1_present",0x507u,0x1u},
@@ -750,6 +836,18 @@ static const ram_diagnostic_bit ram_diag_7[]={
     {"ecu_saved_data_defaults_warning",0x235u,0x10u},
     {"ecu_saved_data_not_latest_warning",0x236u,0x10u},
     {"ecu_message_contents_error_flag",0x5A0u,0x20u},
+    {"fuel_cranking_inhibited",0x59Du,0x4u},
+    {"ignition_coil_stop_request",0x59Au,0x80u},
+    {"idle_test_conditions_met",0x594u,0x2u},
+    {"idle_test_pass_signal",0x5A0u,0x2u},
+    {"idle_test_speed_difference_in_range",0x5A4u,0x2u},
+    {"diagnostic_fuel_disable",0x594u,0x40u},
+    {"diagnostic_ignition_disable",0x596u,0x2u},
+    {"ecu_immobilised",0x596u,0x1u},
+    {"iac_moving",0x232u,0x8u},
+    {"iac_force_requested",0x236u,0x20u},
+    {"iac_lock_requested",0x23Au,0x40u},
+    {"purge_output_requested",0xC0u,0x2u},
 };
 static const ram_diagnostic_bit ram_diag_8[]={
     {"lambda_fault1_present",0x505u,0x1u},
@@ -772,6 +870,18 @@ static const ram_diagnostic_bit ram_diag_8[]={
     {"ecu_saved_data_defaults_warning",0x235u,0x10u},
     {"ecu_saved_data_not_latest_warning",0x236u,0x10u},
     {"ecu_message_contents_error_flag",0x59Eu,0x20u},
+    {"fuel_cranking_inhibited",0x59Bu,0x4u},
+    {"ignition_coil_stop_request",0x598u,0x80u},
+    {"idle_test_conditions_met",0x592u,0x2u},
+    {"idle_test_pass_signal",0x59Eu,0x2u},
+    {"idle_test_speed_difference_in_range",0x5A2u,0x2u},
+    {"diagnostic_fuel_disable",0x592u,0x40u},
+    {"diagnostic_ignition_disable",0x594u,0x2u},
+    {"ecu_immobilised",0x594u,0x1u},
+    {"iac_moving",0x232u,0x8u},
+    {"iac_force_requested",0x236u,0x20u},
+    {"iac_lock_requested",0x23Au,0x40u},
+    {"purge_output_requested",0xC0u,0x2u},
 };
 static const struct ram_diagnostic_map {
     char reference[9];const ram_diagnostic_bit* bits;size_t count;

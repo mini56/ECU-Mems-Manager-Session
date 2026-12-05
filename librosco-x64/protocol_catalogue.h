@@ -219,7 +219,7 @@ MEMS_CODEC_API bool mems2j_decode_ram_fields(
     const uint8_t* payload,size_t length,bool attributed,uint32_t address,uint16_t requested_count,
     const mems_2j_ram_field* fields,size_t field_count,mems_2j_ram_value* values,size_t capacity,
     mems_2j_ram_evidence* evidence);
-/* Documentary diagnostic-bit descriptors from the nine examined 2J ROM
+/* Documentary diagnostic and state-bit descriptors from the nine examined 2J ROM
  * layouts, matching the pinned application. Exact 8-byte reference,
  * ASCII case insensitive. Return total descriptors; NULL output queries
  * count, short capacity receives prefix. Zero means no documentary map,
@@ -227,7 +227,8 @@ MEMS_CODEC_API bool mems2j_decode_ram_fields(
  * accepts independently qualified descriptors for ANY firmware.
  * A descriptor is not permission to read the address or a physical
  * validation of the circuit. Distinguish fault, historical flag, sensor
- * fallback, input/state and system warning; no new DTC assignment. */
+ * fallback, input/state, actuator request and system warning; no new DTC
+ * assignment. A request/state is not proof of actual actuator movement. */
 MEMS_CODEC_API size_t mems2j_documented_ram_diagnostics(const char* reference,size_t length,
     mems_2j_ram_field* fields,size_t capacity);
 
