@@ -68,7 +68,7 @@ struct Ram2JRead {
 };
 // Lots 132/141: discrete outputs only. The command mapping is common
 // to the nine examined tables, not an ECU-identity authorization list.
-enum class DiscreteOutputState { Unknown, Normal, ForcedOff, ForcedOn };
+enum class DiscreteOutputState { Unknown, Normal, ForcedOff, ForcedOn, ForcedParameter };
 inline int discreteOutputBit(quint8 id)
 {
     switch(id){
@@ -95,11 +95,28 @@ inline bool discreteOutputAcknowledged(quint8 id,const QByteArray &reply)
 {
     return discreteOutputBit(id)>=0&&reply.size()==2&&byte(reply,0)==0x70&&byte(reply,1)==id;
 }
+// B1 is a word-valued duty request. A short 00 clears only bit 17 on both
+// dispatcher architectures (lots 45–50, 126 and 146); a long 00 can call IAC.
+inline QByteArray purgeForceRequest(int hundredthsPercent)
+{
+    if(hundredthsPercent<0||hundredthsPercent>10000)return {};
+    QByteArray request=QByteArray::fromHex("30b1ff");
+    request.append(char(hundredthsPercent>>8));request.append(char(hundredthsPercent&0xff));
+    return request;
+}
+inline QByteArray purgeReleaseRequest(){return QByteArray::fromHex("30b100");}
+inline bool outputCommandAcknowledged(quint8 id,const QByteArray &reply){
+    return id==0xb1?reply==QByteArray::fromHex("70b1"):discreteOutputAcknowledged(id,reply);
+}
 // These are logical requests, not independent electrical feedback.
 struct DiscreteOutputReadback {
     bool valid=false;
     quint32 mask=0,value=0;
     DiscreteOutputState state(quint8 id) const {
+        if(id==0xb1){
+            if(!valid)return DiscreteOutputState::Unknown;
+            return mask&(quint32(1u)<<17)?DiscreteOutputState::ForcedParameter:DiscreteOutputState::Normal;
+        }
         const int bit=discreteOutputBit(id);
         if(!valid||bit<0)return DiscreteOutputState::Unknown;
         const quint32 flag=quint32(1u)<<bit;
@@ -1684,58 +1701,17 @@ public:
     DiscreteOutputTestResult testDiscreteOutput(quint8 id,DiscreteOutputState forced,
                                                 const std::function<bool()> &cancelled)
     {
-        DiscreteOutputTestResult result;
-        result.recoveryRequired=m_discreteRecoveryRequired;
-        if(!isOpen()||!transportUsable()||cancelled()||m_discreteRecoveryRequired||
-           discreteOutputBit(id)<0||
-           (forced!=DiscreteOutputState::ForcedOn&&forced!=DiscreteOutputState::ForcedOff))
-            return result;
-        // A fresh session-level measurement is required by the 30/04 mask.
-        // Never elevate access, retry a refused command or depend on identity.
-        QByteArray reply;
-        const auto session=exchange(QByteArray::fromHex("2118"),QByteArray::fromHex("6118"),400,cancelled,&reply);
-        if(session==Status::Positive){
-            decodeMeasurement(0x18,reply,&m_values);
-            result.sessionGranted=discreteSessionGranted(reply);
-        }
-        if(!result.sessionGranted||cancelled()||!transportUsable())return result;
-        reply.clear();
-        const auto speed=exchange(QByteArray::fromHex("2109"),QByteArray::fromHex("6109"),400,cancelled,&reply);
-        if(speed==Status::Positive){
-            decodeMeasurement(0x09,reply,&m_values);
-            result.engineStopped=discreteEngineStopped(reply);
-        }
-        if(!result.engineStopped||cancelled()||!transportUsable())return result;
-
-        QElapsedTimer hold;
-        hold.start();
-        result.start=sendDiscreteOutput(id,forced,cancelled);
-        const bool uncertainStart=result.start.mayHaveSent&&!result.start.acknowledged&&!result.start.refused;
-        if(result.start.acknowledged&&!cancelled()&&transportUsable()){
-            result.start.observed=readDiscreteOutputForcing(cancelled).state(id);
-            if(result.start.observed==DiscreteOutputState::Unknown||
-               result.start.logicallyConfirmed(forced)){
-                while(hold.elapsed()<1000&&!cancelled()&&transportUsable())
-                    QThread::msleep(10);
-            }
-        }
-        result.interrupted=cancelled()||!transportUsable();
-        // An explicitly refused or definitely unsent start does not justify
-        // modifying an existing force. Otherwise attempt individual release
-        // even on manual stop or disconnect request, while the link survives.
-        if(result.start.mayHaveSent&&!result.start.refused){
-            const auto cleanupCancelled=[this](){return !transportUsable();};
-            result.release=sendDiscreteOutput(id,DiscreteOutputState::Normal,cleanupCancelled);
-            // 70/ID does not echo the parameter. A late start ACK could look
-            // exactly like a release ACK: never credit it in this case.
-            result.release.acknowledgementAmbiguous=uncertainStart;
-            if(transportUsable())
-                result.release.observed=readDiscreteOutputForcing(cleanupCancelled).state(id);
-            if(uncertainStart||!result.releaseAccepted())
-                m_discreteRecoveryRequired=true;
-        }
-        result.recoveryRequired=m_discreteRecoveryRequired;
-        return result;
+        if(forced!=DiscreteOutputState::ForcedOn&&forced!=DiscreteOutputState::ForcedOff)return {};
+        return testOutputRequest(id,discreteOutputRequest(id,forced),
+            discreteOutputRequest(id,DiscreteOutputState::Normal),forced,cancelled);
+    }
+    // Same exclusive worker and recovery latch as discrete outputs. A mask
+    // readback confirms forcing only; it does not verify the requested duty.
+    DiscreteOutputTestResult testPurgeOutput(int hundredthsPercent,
+                                             const std::function<bool()> &cancelled)
+    {
+        return testOutputRequest(0xb1,purgeForceRequest(hundredthsPercent),
+            purgeReleaseRequest(),DiscreteOutputState::ForcedParameter,cancelled);
     }
 
     // C9 resets the learned-data page (lot 122), independently of CB.
@@ -1832,17 +1808,72 @@ public:
     }
 
 private:
-    DiscreteCommandReceipt sendDiscreteOutput(quint8 id,DiscreteOutputState state,
+    DiscreteOutputTestResult testOutputRequest(quint8 id,const QByteArray &startRequest,
+        const QByteArray &releaseRequest,DiscreteOutputState forced,const std::function<bool()> &cancelled)
+    {
+        DiscreteOutputTestResult result;
+        result.recoveryRequired=m_discreteRecoveryRequired;
+        if(!isOpen()||!transportUsable()||cancelled()||m_discreteRecoveryRequired||
+           startRequest.isEmpty()||releaseRequest.isEmpty())
+            return result;
+        // A fresh session-level measurement is required by the 30/04 mask.
+        // Never elevate access, retry a refused command or depend on identity.
+        QByteArray reply;
+        const auto session=exchange(QByteArray::fromHex("2118"),QByteArray::fromHex("6118"),400,cancelled,&reply);
+        if(session==Status::Positive){
+            decodeMeasurement(0x18,reply,&m_values);
+            result.sessionGranted=discreteSessionGranted(reply);
+        }
+        if(!result.sessionGranted||cancelled()||!transportUsable())return result;
+        reply.clear();
+        const auto speed=exchange(QByteArray::fromHex("2109"),QByteArray::fromHex("6109"),400,cancelled,&reply);
+        if(speed==Status::Positive){
+            decodeMeasurement(0x09,reply,&m_values);
+            result.engineStopped=discreteEngineStopped(reply);
+        }
+        if(!result.engineStopped||cancelled()||!transportUsable())return result;
+
+        QElapsedTimer hold;
+        hold.start();
+        result.start=sendOutputRequest(id,startRequest,cancelled);
+        const bool uncertainStart=result.start.mayHaveSent&&!result.start.acknowledged&&!result.start.refused;
+        if(result.start.acknowledged&&!cancelled()&&transportUsable()){
+            result.start.observed=readDiscreteOutputForcing(cancelled).state(id);
+            if(result.start.observed==DiscreteOutputState::Unknown||
+               result.start.logicallyConfirmed(forced)){
+                while(hold.elapsed()<1000&&!cancelled()&&transportUsable())
+                    QThread::msleep(10);
+            }
+        }
+        result.interrupted=cancelled()||!transportUsable();
+        // An explicitly refused or definitely unsent start does not justify
+        // modifying an existing force. Otherwise attempt individual release
+        // even on manual stop or disconnect request, while the link survives.
+        if(result.start.mayHaveSent&&!result.start.refused){
+            const auto cleanupCancelled=[this](){return !transportUsable();};
+            result.release=sendOutputRequest(id,releaseRequest,cleanupCancelled);
+            // 70/ID does not echo the parameter. A late start ACK could look
+            // exactly like a release ACK: never credit it in this case.
+            result.release.acknowledgementAmbiguous=uncertainStart;
+            if(transportUsable())
+                result.release.observed=readDiscreteOutputForcing(cleanupCancelled).state(id);
+            if(uncertainStart||!result.releaseAccepted())
+                m_discreteRecoveryRequired=true;
+        }
+        result.recoveryRequired=m_discreteRecoveryRequired;
+        return result;
+    }
+
+    DiscreteCommandReceipt sendOutputRequest(quint8 id,const QByteArray &request,
                                                const std::function<bool()> &cancelled)
     {
         DiscreteCommandReceipt result;
-        const auto request=discreteOutputRequest(id,state);
         if(request.isEmpty()||!isOpen()||cancelled()||!transportUsable())return result;
         QByteArray prefix;prefix.append(char(0x70));prefix.append(char(id));
         QByteArray reply;
         const auto status=exchange(request,prefix,400,cancelled,&reply,&result.mayHaveSent);
         result.acknowledged=(status==Status::Positive||status==Status::StoppedPositive)&&
-            discreteOutputAcknowledged(id,reply);
+            outputCommandAcknowledged(id,reply);
         result.refused=(status==Status::Negative||status==Status::StoppedNegative)&&
             reply.size()==3&&byte(reply,0)==0x7f&&byte(reply,1)==0x30;
         return result;
