@@ -273,3 +273,5 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 - [Lot 159 — Correction ciblée R01](SUIVI_CORRECTIONS_SESSION_354.md#lot-159--r01--correction-ciblée-dune-enveloppe-ram-corrompue) : octets et checksum du journal réel, 16 réponses ordinaires récupérées dans le rejeu Python, tests C++ non exécutés ; autres corruptions et reprise du contexte RAM encore ouvertes. Aucun run.
 
 - [Lot 160 — Isolation des fragments expirés](SUIVI_CORRECTIONS_SESSION_354.md#lot-160--r01--isolation-des-fragments-expirés) : 4 403 échanges relus ; simulation des lectures ordinaires sans propagation des 51 anomalies ; 590 réponses ordinaires récupérées par le modèle, tests C++ non exécutés, R02 ouvert. Aucun run.
+
+- [Lot 161 — Continuité des courbes 2J](SUIVI_CORRECTIONS_SESSION_354.md#lot-161--r02--limite-de-reprise-ram--r07--correction-des-courbes-à-cadences-différentes) : distinction absence de nouvelle mesure/perte réelle en direct et relecture ; R02 sans barrière universelle prouvée. Contrôle de modèle synthétique, tests C++ non exécutés. Aucun run.
