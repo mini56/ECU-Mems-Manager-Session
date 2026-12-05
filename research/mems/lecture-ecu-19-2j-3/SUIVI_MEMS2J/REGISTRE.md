@@ -257,3 +257,5 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 - [Lot 151](LOT_151_IAC_RECEPTION_ET_REARMEMENT_ARRET.md) — réception série normale : d6 sauvegardé/restauré, checksum en RAM; demandes d'arrêt B2 courtes ou à mot reconnues réarment le temporisateur global avant traitement dans les deux répartiteurs directs, risque de repousser la libération de secours par répétition. Aucun nouvel arrêt individuel prouvé, valeurs actives et mécanique non validées. Recherche seule, aucun run.
 
 - [Lot 152](LOT_152_IAC_FORCAGE_CALIBRATION_ET_RETOUR_ETAT.md) — forçage indépendant par calibration frc_stepper_posn, sentinelle FFFF, drapeau spécifique dans les fenêtres de retour sur neuf ROM; réactivation conditionnelle après libération démontrée; scan binaire ciblé des écritures directes. Aucun nouvel arrêt individuel prouvé, valeurs actives non lues. Recherche seule, aucun run.
+
+- [Lot 153 — Intégration des essais 2J](LOT_153_INTEGRATION_ESSAIS_2J.md) : intégration partielle, lectures IAC/calibrations et essais instrumentaux, contrôles sources ; compilation et validation physique non effectuées.
