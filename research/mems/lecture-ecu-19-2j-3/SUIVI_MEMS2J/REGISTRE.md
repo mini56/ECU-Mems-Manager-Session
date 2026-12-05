@@ -237,3 +237,5 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 - [Lot 141](LOT_141_RETOUR_FORCAGE_SORTIES_ET_ARRET_IAC.md) — lecture groupée 23/63 des huit octets masque/valeur de forçage sur neuf cartes, signatures binaires et critères de confirmation logique ON/OFF/libération; audit des appels IAC directs sur deux ASM, aucun nouvel arrêt individuel garanti. Aucun run.
 
 - [Lot 142](LOT_142_SOCLE_RACCORDEMENT_SORTIES_DISCRETES.md) — socle protocolaire 30 A1/A3–A9, trois états, lecture logique 23/63 à la demande via contexte exclusif; tests sources ajoutés, transport actif et boutons non raccordés. Aucun run.
+
+- [Lot 143](LOT_143_TRANSACTION_TEST_SORTIES_DISCRETES.md) — transaction série des huit sorties, contrôle session/régime, temporisation PC, libération après émission possible et distinction ACK ambigu/retour logique; tests sources non exécutés, dispatch et interface non raccordés. Aucun run.
