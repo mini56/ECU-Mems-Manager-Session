@@ -20,6 +20,7 @@
 #include <QPainter>
 #include <QtMath>
 #include <QPushButton>
+#include <QDoubleSpinBox>
 #include <QTabWidget>
 #include <QTimer>
 #include <QTextDocument>
@@ -675,6 +676,7 @@ static void refreshDiscrete2JButtons(QWidget *panel,MEMSInterface *worker)
         worker->ecuFamily()==MemsEcuFamily::Mems2J;
     const bool ready=live&&worker->diagnosticMode()==MemsDiagnosticMode::Normal&&
         !token&&!panel->property("discreteRecovery").toBool();
+    if(auto *duty=panel->findChild<QDoubleSpinBox*>(QStringLiteral("actuator2JPurgeDuty")))duty->setEnabled(ready);
     for(auto *button:panel->findChildren<QPushButton*>()){
         const bool stop=button->property("discreteAction").toInt()==2;
         button->setEnabled(stop?(live&&token&&button->property("discreteId").toInt()==activeId):ready);
@@ -704,15 +706,27 @@ static void buildDiscrete2JControls(QMainWindow *window,QWidget *page,QFrame *le
         {0xa6,discrete2JText("Chauffage lambda","Lambda heater","Lambdasondenheizung","Riscaldatore lambda","Calefactor lambda","Aquecedor lambda","Lambdaverwarming")},
         {0xa7,QStringLiteral("VIS / VVT 1")},
         {0xa8,QStringLiteral("VIS / VVT 2")},
-        {0xa9,discrete2JText("Ventilateur compartiment moteur","Engine bay fan","Motorraumlüfter","Ventola vano motore","Ventilador del vano motor","Ventoinha do compartimento do motor","Motorruimteventilator")}
+        {0xa9,discrete2JText("Ventilateur compartiment moteur","Engine bay fan","Motorraumlüfter","Ventola vano motore","Ventilador del vano motor","Ventoinha do compartimento do motor","Motorruimteventilator")},
+        {0xb1,discrete2JText("Purge canister","Canister purge","Aktivkohlebehälter-Spülung","Spurgo canister","Purga del cánister","Purga do canister","Koolstoffilterspoeling")}
     };
     int row=0;
     for(const auto &entry:rows){
         auto *label=new QLabel(entry.label,panel);
         label->setWordWrap(true);
         grid->addWidget(label,row,0);
+        const bool purge=entry.id==0xb1;
+        QDoubleSpinBox *duty=nullptr;
+        if(purge){
+            duty=new QDoubleSpinBox(panel);
+            duty->setObjectName(QStringLiteral("actuator2JPurgeDuty"));
+            duty->setRange(0.0,100.0);duty->setDecimals(2);duty->setSingleStep(1.0);
+            duty->setSuffix(QStringLiteral(" %"));duty->setValue(0.0);duty->setEnabled(false);
+            grid->addWidget(duty,row,1);
+        }
         for(int action=0;action<3;++action){
-            const auto title=action==0?discrete2JText("Test marche","Test ON","Test EIN","Test ON","Prueba ON","Teste ON","Test AAN"):
+            if(purge&&action==1)continue;
+            const auto title=purge&&action==0?discrete2JText("Tester","Test","Testen","Test","Probar","Testar","Testen"):
+                action==0?discrete2JText("Test marche","Test ON","Test EIN","Test ON","Prueba ON","Teste ON","Test AAN"):
                 action==1?discrete2JText("Test arrêt","Test OFF","Test AUS","Test OFF","Prueba OFF","Teste OFF","Test UIT"):
                 I18n::text(2971804);
             auto *button=new QPushButton(title,panel);
@@ -722,8 +736,8 @@ static void buildDiscrete2JControls(QMainWindow *window,QWidget *page,QFrame *le
             button->setMinimumHeight(26);
             button->setSizePolicy(QSizePolicy::Preferred,QSizePolicy::Preferred);
             button->setEnabled(false);
-            grid->addWidget(button,row,action+1);
-            QObject::connect(button,&QPushButton::clicked,panel,[panel,worker,status,window,entry,action](){
+            grid->addWidget(button,row,purge&&action==0?2:action+1);
+            QObject::connect(button,&QPushButton::clicked,panel,[panel,worker,status,window,entry,action,duty](){
                 const auto token=panel->property("discreteToken").toULongLong();
                 if(action==2){
                     if(token&&panel->property("discreteId").toInt()==entry.id)worker->cancel2JDiscreteTest(token);
@@ -733,6 +747,7 @@ static void buildDiscrete2JControls(QMainWindow *window,QWidget *page,QFrame *le
                    panel->property("discreteRecovery").toBool()||!worker->isConnected()||
                    worker->ecuFamily()!=MemsEcuFamily::Mems2J)return;
                 const auto epoch=panel->property("discreteEpoch").toULongLong();
+                const int requestedDuty=duty?qRound(duty->value()*100.0):0;
                 const auto precautions=discrete2JText(
                     "Véhicule immobilisé, moteur arrêté. Vérifiez le montage, l’absence de fuite, la sécurité des pièces mobiles et des circuits électriques. Prévoyez une coupure d’alimentation sûre en cas de perte de communication. Confirmez uniquement si ces précautions sont satisfaites. Le test est temporisé (1 s côté PC), puis demande le retour à la gestion normale. Vérifiez la sortie physiquement.",
                     "Immobilize the vehicle and stop the engine. Check the installation, leaks, moving parts and electrical safety. Have a safe power isolation method ready if communication is lost. Confirm only if these precautions are met. The test is timed (1 s on the PC), then requests return to normal control. Check the output physically.",
@@ -747,11 +762,13 @@ static void buildDiscrete2JControls(QMainWindow *window,QWidget *page,QFrame *le
                 if(epoch!=panel->property("discreteEpoch").toULongLong()||
                     !panel->property("discreteConnected").toBool()||panel->property("discreteToken").toULongLong()||
                     panel->property("discreteRecovery").toBool())return;
-                const auto accepted=worker->request2JDiscreteTest(entry.id,action==0,true);
+                const auto accepted=duty?worker->request2JPurgeTest(requestedDuty,true):
+                    worker->request2JDiscreteTest(entry.id,action==0,true);
                 if(accepted){
                     panel->setProperty("discreteToken",QVariant::fromValue<qulonglong>(accepted));
                     panel->setProperty("discreteId",int(entry.id));
-                    status->setText(entry.label+QStringLiteral(" — ")+I18n::text(2972420));
+                    status->setText(entry.label+(duty?QStringLiteral(" %1 %").arg(requestedDuty/100.0,0,'f',2):QString())+
+                        QStringLiteral(" — ")+I18n::text(2972420));
                 }else status->setText(I18n::text(2972423));
                 refreshDiscrete2JButtons(panel,worker);
             });
