@@ -297,7 +297,7 @@ static bool full_byte(mems_2j_full_measurements* r,const uint8_t* p,size_t n,
         mask?(((raw&mask)!=0u)!=invert?1.0:0.0):raw);
 }
  static bool mems2j_decode_measurement_full_impl(uint8_t id,const uint8_t* p,size_t n,
-    uint32_t lambda_layout,mems_2j_full_measurements* out)
+    uint32_t lambda_layout,uint32_t qualified_layout,mems_2j_full_measurements* out)
 {
     mems_2j_full_measurements r={0};
     if(!p||!out||n<2u||n>MEMS_CODEC_MAX_PAYLOAD||p[0]!=0x61u||p[1]!=id)return false;
@@ -343,18 +343,23 @@ static bool full_byte(mems_2j_full_measurements* r,const uint8_t* p,size_t n,
         }
         break;
     case 0x0B:{
-        const unsigned coils=n==21u?3u:2u;
+        /* Qualified field offsets remain useful on shorter/longer replies. */
+        const unsigned shape=(qualified_layout==15u||qualified_layout==21u)?
+            (unsigned)qualified_layout:(n==15u||n==21u?(unsigned)n:0u);
+        const unsigned coils=shape==21u?3u:2u;
         for(unsigned i=0;i<coils;++i){
             const unsigned pos=2u+2u*i;
             RAWWORD(coil_raw[i],pos);
             if(n>=pos+2u&&read_be16(p+pos)<0x8000u){WORD(coil_ms[i],pos,0.002,0,"ms");}
         }
-        if(n==15u||n==21u)
+        if(shape)
             for(unsigned i=0;i<coils*2u;++i){WORD(angles[i],2u+2u*coils+2u*i,0.1,0,"deg");}
         break;}
-    case 0x0C:
+    case 0x0C:{
+        const unsigned shape=(qualified_layout==22u||qualified_layout==30u)?
+            (unsigned)qualified_layout:(n==22u||n==30u?(unsigned)n:0u);
         WORD("injection_interval_deg",2,0.1,0,"deg");
-        for(unsigned i=0;i<(n==30u?6u:4u);++i){
+        for(unsigned i=0;i<(shape==30u?6u:4u);++i){
             const unsigned pos=4u+4u*i;
             if(n<pos+4u)continue;
             const uint32_t raw=read_be32(p+pos);
@@ -362,8 +367,8 @@ static bool full_byte(mems_2j_full_measurements* r,const uint8_t* p,size_t n,
             if(!full_add(&r,inj_ms[i],"ms",pos,4,0,raw,(double)v*0.001)||
                !full_add(&r,inj_raw[i],"raw",pos,4,0,raw,raw))return false;
         }
-        if(n==22u||n==30u){WORD("injection_deadtime_ms",(unsigned)n-2u,0.001,0,"ms");}
-        break;
+        if(shape){WORD("injection_deadtime_ms",shape-2u,0.001,0,"ms");}
+        break;}
     case 0x0D:
         BYTE("speed_raw",2,0,false);
         /* Program lot 100: actual transmitted speed byte, not a reconstruction. */
@@ -414,7 +419,7 @@ static bool full_byte(mems_2j_full_measurements* r,const uint8_t* p,size_t n,
         RAWWORD("cam_raw",2);
         /* Only the documented four-word VVC layout identifies angles.
          * All other lengths still retain their original bytes. */
-        if(n==10u){
+        if(n==10u||qualified_layout==10u){
             WORD("vvc_requested_period_deg",2,0.1,0,"deg");
             WORD("vvc_measured_period_deg",4,0.1,0,"deg");
             WORD("vvc_start_angle_deg",6,0.1,0,"deg");
@@ -425,7 +430,7 @@ static bool full_byte(mems_2j_full_measurements* r,const uint8_t* p,size_t n,
     case 0x3A:
         WORD("ignition_correction_deg",2,0.1,0,"deg");WORD("idle_target_correction_rpm",4,1,0,"rpm");
         WORD("injection_adaptation_us",6,1,0,"us");
-        if(n==10u){WORD("injection_adaptation2_us",8,1,0,"us");}break;
+        if(n==10u||qualified_layout==10u){WORD("injection_adaptation2_us",8,1,0,"us");}break;
     default:break;
     }
 #undef BYTE
@@ -435,12 +440,17 @@ static bool full_byte(mems_2j_full_measurements* r,const uint8_t* p,size_t n,
 }
 bool mems2j_decode_measurement_full(uint8_t id,const uint8_t* p,size_t n,mems_2j_full_measurements* out)
 {
-    return mems2j_decode_measurement_full_impl(id,p,n,MEMS_2J_LAMBDA_LAYOUT_UNKNOWN,out);
+    return mems2j_decode_measurement_full_impl(id,p,n,MEMS_2J_LAMBDA_LAYOUT_UNKNOWN,0u,out);
 }
 bool mems2j_decode_measurement_full_layout(uint8_t id,const uint8_t* p,size_t n,
     uint32_t lambda_layout,mems_2j_full_measurements* out)
 {
-    return mems2j_decode_measurement_full_impl(id,p,n,lambda_layout,out);
+    return mems2j_decode_measurement_full_impl(id,p,n,lambda_layout,0u,out);
+}
+bool mems2j_decode_measurement_full_context(uint8_t id,const uint8_t* p,size_t n,
+    uint32_t lambda_layout,uint32_t qualified_layout,mems_2j_full_measurements* out)
+{
+    return mems2j_decode_measurement_full_impl(id,p,n,lambda_layout,qualified_layout,out);
 }
 bool mems2j_fault_bit(const uint8_t* payload,size_t length,
     size_t index,uint8_t mask,bool* active)

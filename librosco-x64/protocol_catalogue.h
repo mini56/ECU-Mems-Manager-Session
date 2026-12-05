@@ -157,6 +157,23 @@ enum mems_2j_lambda_layout {
 };
 MEMS_CODEC_API bool mems2j_decode_measurement_full_layout(uint8_t id,const uint8_t* payload,
     size_t length,uint32_t lambda_layout,mems_2j_full_measurements* output);
+/* Independently qualified field layout for variable-shape 2J measurements.
+ * qualified_layout is the nominal payload length of the established
+ * field descriptor, INCLUDING 61/id: 0B=15/21, 0C=22/30, 25=10 (VVC),
+ * 3A=10 (second adaptation word). It is NOT a required received length.
+ * Caller must establish that these exact field offsets apply to this
+ * payload, including any extension; a firmware-name hit alone is not
+ * sufficient. Only actually complete fields are projected. Longer packets
+ * retain every raw byte, but their undocumented suffix is not interpreted.
+ * Unsupported layout/id combinations (including zero) use the existing
+ * length-based decoder. Explicit shape resolves the variable offsets
+ * independently of the received length; it must not be guessed from a
+ * truncated packet. No new field meanings, I/O or command permissions.
+ * lambda_layout retains its independent existing meaning.
+ * Existing output ABI and error/atomicity contracts are unchanged. */
+MEMS_CODEC_API bool mems2j_decode_measurement_full_context(uint8_t id,const uint8_t* payload,
+    size_t length,uint32_t lambda_layout,uint32_t qualified_layout,
+    mems_2j_full_measurements* output);
 
 /* Passive 2J ROM identification from three independently received
  * positive 61/0E, 61/32 and 61/33 payloads, in this fixed order.

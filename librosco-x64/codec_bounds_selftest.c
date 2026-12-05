@@ -177,6 +177,55 @@ int main(void)
         CHECK(mems2j_decode_measurement_full(0x3A,t,10,&full)&&full.count==4);
         CHECK(mems2j_decode_measurement_full(0x3A,t,11,&full)&&full.count==3);
     }
+    /* Independently qualified layouts: all lengths and complete fields. */
+    {
+        static const uint8_t ids[]={0x0B,0x0B,0x0C,0x0C,0x25,0x3A};
+        static const uint8_t shapes[]={15,21,22,30,10,10};
+        static const unsigned complete_counts[]={7,11,10,14,5,4};
+        uint8_t packet[255];mems_2j_full_measurements baseline,decoded,ordinary,unknown,old;
+        memset(packet,0xA5,sizeof(packet));packet[0]=0x61;
+        for(unsigned k=0;k<6u;++k){
+            packet[1]=ids[k];memset(packet+2,0,sizeof(packet)-2);
+            if(ids[k]==0x0Bu){packet[2]=0xFF;packet[3]=0xFF;packet[5]=250;packet[7]=31;}
+            else if(ids[k]==0x0Cu){packet[2]=0xFF;packet[3]=0xF6;packet[4]=0xFF;packet[5]=0xFF;packet[6]=0xFC;packet[7]=0x18;packet[shapes[k]-2u]=0x03;packet[shapes[k]-1u]=0xE8;}
+            else {packet[2]=0xFF;packet[3]=0xF6;packet[8]=0xFF;packet[9]=0x9C;}
+            memset(packet+shapes[k],0xA5,sizeof(packet)-shapes[k]);
+            CHECK(mems2j_decode_measurement_full_layout(ids[k],packet,shapes[k],0,&baseline));
+            CHECK(baseline.count==complete_counts[k]);
+            for(size_t n=2;n<=sizeof(packet);++n){
+                CHECK(mems2j_decode_measurement_full_context(ids[k],packet,n,0,shapes[k],&decoded));
+                CHECK(decoded.id==ids[k]&&decoded.length==n&&!memcmp(decoded.raw,packet,n));
+                unsigned projected_count=0;
+                for(unsigned j=0;j<baseline.count;++j){
+                    const mems_2j_full_metric* m=&baseline.metrics[j];
+                    if((size_t)m->offset+m->width>n)continue;
+                    const mems_2j_full_metric* a=&decoded.metrics[projected_count++];
+                    CHECK(!strcmp(a->key,m->key)&&!strcmp(a->unit,m->unit)&&
+                        a->offset==m->offset&&a->width==m->width&&a->mask==m->mask&&a->raw==m->raw&&a->value==m->value);
+                }
+                CHECK(decoded.count==projected_count);
+                CHECK(mems2j_decode_measurement_full_layout(ids[k],packet,n,0,&ordinary));
+                for(unsigned variant=0;variant<2u;++variant){
+                    CHECK(mems2j_decode_measurement_full_context(ids[k],packet,n,0,variant?UINT32_MAX:0,&unknown));
+                    CHECK(unknown.id==ordinary.id&&unknown.length==ordinary.length&&unknown.count==ordinary.count&&!memcmp(unknown.raw,ordinary.raw,n));
+                    for(unsigned j=0;j<ordinary.count;++j){
+                        const mems_2j_full_metric* a=&unknown.metrics[j],*b=&ordinary.metrics[j];
+                        CHECK(!strcmp(a->key,b->key)&&!strcmp(a->unit,b->unit)&&a->offset==b->offset&&
+                            a->width==b->width&&a->mask==b->mask&&a->raw==b->raw&&a->value==b->value);
+                    }
+                }
+            }
+        }
+        packet[1]=0x0A;
+        CHECK(mems2j_decode_measurement_full_layout(0x0A,packet,16,1,&baseline));
+        CHECK(mems2j_decode_measurement_full_context(0x0A,packet,16,1,30,&decoded));
+        CHECK(decoded.count==baseline.count&&!memcmp(decoded.raw,baseline.raw,16));
+        for(unsigned j=0;j<baseline.count;++j)CHECK(!strcmp(decoded.metrics[j].key,baseline.metrics[j].key)&&decoded.metrics[j].value==baseline.metrics[j].value);
+        memset(&old,0xA5,sizeof(old));memcpy(&decoded,&old,sizeof(old));
+        CHECK(!mems2j_decode_measurement_full_context(0x0B,packet,21,0,21,&decoded)&&!memcmp(&decoded,&old,sizeof(old)));
+        CHECK(!mems2j_decode_measurement_full_context(0x0A,packet,1,0,10,&decoded)&&!memcmp(&decoded,&old,sizeof(old)));
+        CHECK(!mems2j_decode_measurement_full_context(0x0A,packet,16,0,10,NULL));
+    }
     /* All lambda descriptors retain the entire common projection.
      * Unknown descriptor values are neutral, not a rejection gate. */
     {

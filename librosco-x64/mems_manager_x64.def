@@ -271,3 +271,4 @@ EXPORTS
     mems2j_decode_ram_fields @267
     mems2j_documented_ram_diagnostics @268
     mems2j_documented_ram_scalars @269
+    mems2j_decode_measurement_full_context @270
