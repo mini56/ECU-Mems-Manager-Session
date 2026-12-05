@@ -309,3 +309,5 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 - [Lot 174 — P01 clôturée sur sources](SUIVI_CORRECTIONS_SESSION_354.md#lot-174--p01--clôture-de-la-réception-et-de-la-cadence-sur-sources) : audit du chemin effectif, modèle JS 41/33 découpages et 6 couples, couverture 34 IDs, décision de lecture partagée et tests ciblés préparés. P02 devient courante. Aucun test C++ exécuté ni run.
 
 - [Lot 175 — P02 reprise bornée par nouvelle session](SUIVI_CORRECTIONS_SESSION_354.md#lot-175--p02--récupération-par-une-nouvelle-session-sans-libération-ambiguë) : quatre chemins 23, état unresolved, quota de reprise, fermeture/reconnexion existante, maintien du contexte et des protections. Contrôle de fin restant, P02 non cochée. Aucun run.
+
+- [Lot 176 — P02 clôturée sur sources](SUIVI_CORRECTIONS_SESSION_354.md#lot-176--p02--contrôle-de-fin-et-correction-des-dernières-conditions-de-reprise) : génération distincte par 23, dernier contrôle RX, retour actionneur incertain, quota partagé avec tests et reconnexion après fermeture. P03 devient courante; essais matériels P12, aucun run.

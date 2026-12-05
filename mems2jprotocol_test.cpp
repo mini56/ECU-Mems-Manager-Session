@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cstdio>
 #include "mems2jprotocol.h"
+#include "ecureconnectpolicy.h"
 #include "mems_structured_sample_qt.h"
 
 // No hardware required. These are synthetic vectors, not captured ECU replies.
@@ -1673,29 +1674,35 @@ int main(int argc, char **argv)
         const auto first=tracker.begin(rom,&v);
         tracker.finishTimeout(false,&v);
         ok&=require(!tracker.waiting()&&!tracker.unresolved()&&
-            !tracker.recoveryNeeded(true,true,true,false),"P02 unsent request needs no reconnect");
+            tracker.unresolvedGeneration()==0&&!tracker.recoveryNeeded(1,true,true,false),"P02 unsent request needs no reconnect");
         tracker.reset();
         ok&=require(tracker.begin(rom,&v)==first&&!first.isEmpty(),"P02 original context");
         const auto before=v.value("_receipt_sequence").toULongLong();
         tracker.finishTimeout(true,&v);
-        ok&=require(tracker.waiting()&&tracker.unresolved()&&tracker.begin(rom,&v).isEmpty()&&
+        const auto originalGeneration=tracker.unresolvedGeneration();
+        ok&=require(originalGeneration!=0&&tracker.waiting()&&tracker.unresolved()&&tracker.begin(rom,&v).isEmpty()&&
             v.value("_receipt_sequence").toULongLong()==before,"P02 sent timeout is not a terminal response");
         decodeMeasurement(0x09,QByteArray::fromHex("61090384"),&v);
-        ok&=require(!tracker.recoveryNeeded(false,true,true,false)&&
-            !tracker.recoveryNeeded(true,false,true,false)&&
-            !tracker.recoveryNeeded(true,true,false,false)&&
-            !tracker.recoveryNeeded(true,true,true,true)&&
-            tracker.recoveryNeeded(true,true,true,false)&&tracker.waiting(),
+        ok&=require(!tracker.recoveryNeeded(0,true,true,false)&&
+            !tracker.recoveryNeeded(originalGeneration,false,true,false)&&
+            !tracker.recoveryNeeded(originalGeneration,true,false,false)&&
+            !tracker.recoveryNeeded(originalGeneration,true,true,true)&&
+            tracker.recoveryNeeded(originalGeneration,true,true,false)&&tracker.waiting(),
             "P02 reconnect candidate only after a following responding cycle, real demand and safe transaction boundary");
         ok&=require(!tracker.accept(QByteArray::fromHex("7f2378"),rom,&v)&&
             !tracker.accept(QByteArray::fromHex("6301"),rom,&v)&&tracker.unresolved()&&
             tracker.beginDiscreteOutputRead(rom,&v).isEmpty()&&tracker.beginIacControlRead(rom,&v).isEmpty(),
             "P02 pending and wrong length cannot change the outstanding address");
         ok&=require(tracker.accept(ramReply,rom,&v)&&!tracker.unresolved()&&
-            !tracker.recoveryNeeded(true,true,true,false)&&v.value("injection_base1_ms").toDouble()==3.0,
+            !tracker.recoveryNeeded(originalGeneration,true,true,false)&&v.value("injection_base1_ms").toDouble()==3.0,
             "P02 late valid original reply prevents needless reconnect");
         ok&=require(!tracker.begin(rom,&v).isEmpty(),"P02 normal rotation resumes after terminal reply");
         tracker.finishTimeout(true,&v);
+        const auto nextGeneration=tracker.unresolvedGeneration();
+        ok&=require(nextGeneration!=0&&nextGeneration!=originalGeneration&&
+            !tracker.recoveryNeeded(originalGeneration,true,true,false)&&
+            tracker.recoveryNeeded(nextGeneration,true,true,false),
+            "P02 a new timeout cannot inherit the previous request's recovery eligibility");
         ok&=require(tracker.accept(QByteArray::fromHex("7f2310"),rom,&v)&&!tracker.unresolved(),
             "P02 real terminal refusal resolves context");
         ok&=require(!tracker.begin(rom,&v).isEmpty(),"P02 next request after refusal");
@@ -1708,6 +1715,36 @@ int main(int argc, char **argv)
             tracker.begin(rom,&newSession)==first&&!tracker.unresolved()&&
             tracker.accept(ramReply,rom,&newSession)&&newSession.value("injection_base1_ms").toDouble()==3.0,
             "P02 new session has no previous address; fresh request permits fresh projection");
+    }
+    // P02: actual worker budget helper, including unavailable demand,
+    // a pending test/cancellation (eligible=false), and automatic reconnect.
+    {
+        QAtomicInteger<int> allowance{0};
+        ok&=require(!consumeRamRecoveryAllowance(allowance,true),"P02 no unarmed recovery");
+        allowance.storeRelease(1);
+        for(int i=0;i<5;++i)
+            ok&=require(!consumeRamRecoveryAllowance(allowance,false)&&allowance.loadAcquire()==1,
+                "P02 deferred or cancelled recovery does not consume quota");
+        ok&=require(consumeRamRecoveryAllowance(allowance,true)&&allowance.loadAcquire()==0,
+            "P02 first eligible recovery consumes exactly one quota");
+        for(int i=0;i<10;++i)
+            ok&=require(!consumeRamRecoveryAllowance(allowance,true),
+                "P02 automatic reconnection and repeated RAM loss cannot replenish quota");
+        allowance.storeRelease(1);
+        ok&=require(consumeRamRecoveryAllowance(allowance,true),
+            "P02 new manually armed connection permits one recovery");
+        EcuReconnectPolicy policy;
+        using Outcome=EcuReconnectPolicy::Outcome;
+        allowance.storeRelease(1);
+        ok&=require(policy.startManual()&&policy.established()&&
+            consumeRamRecoveryAllowance(allowance,true)&&policy.lost()&&
+            !policy.startRetry()&&policy.closed()==Outcome::Retry&&policy.startRetry()&&policy.established(),
+            "P02 new session only after closure and successful reconnection");
+        policy.receivedData();
+        ok&=require(!consumeRamRecoveryAllowance(allowance,true)&&policy.connected(),
+            "P02 successful ordinary polling never rearms RAM allowance");
+        ok&=require(policy.cancel()&&policy.closed()==Outcome::None&&!policy.startRetry(),
+            "P02 cancellation suppresses further reconnection");
     }
     // Lot 115: delayed ordinary replies survive without changing current values.
     {

@@ -544,8 +544,9 @@ void MEMSInterface::runServiceLoop()
           // an admitted test, reopen a port in parallel, or replenish the
           // recovery budget merely because an ordinary packet was received.
           QMutexLocker lock(&m_discrete2JMutex);
-          if(m_discrete2JToken==0&&m_instrumentRequest.loadAcquire()==0&&!cancelled()&&
-             supplementaryRam2JRequired()&&m_ramRecoveryAllowance.testAndSetOrdered(1,0)){
+          const bool eligible=m_discrete2JToken==0&&m_instrumentRequest.loadAcquire()==0&&
+             !cancelled()&&supplementaryRam2JRequired();
+          if(Mems2JProtocol::consumeRamRecoveryAllowance(m_ramRecoveryAllowance,eligible)){
               m_connectedState.storeRelease(0);
               recoverRam=true;
           }

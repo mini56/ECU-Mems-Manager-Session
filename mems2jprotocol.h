@@ -6,6 +6,7 @@
 // Independent of librosco: do not feed MEMS 2J replies to ROSCO 0x80/0x7D.
 #include <QByteArray>
 #include <QElapsedTimer>
+#include <QAtomicInteger>
 #include <QDateTime>
 #include <QSerialPort>
 #include "ecucommunicationtraceapp.h"
@@ -1240,12 +1241,16 @@ public:
         m_unresolved=true;
         if(values)invalidateRam2JFields(values);
     }
-    bool recoveryNeeded(bool alreadyUnresolved,bool ordinaryResponded,
+    // A terminal reply followed by a different timeout in the same cycle
+    // must not be mistaken for persistence of the previous lost request.
+    qulonglong unresolvedGeneration() const{return unresolved()?m_requestGeneration:0;}
+    bool recoveryNeeded(qulonglong originalGeneration,bool ordinaryResponded,
                         bool required,bool uncertainActuation) const{
-        return alreadyUnresolved&&unresolved()&&ordinaryResponded&&required&&!uncertainActuation;
+        return originalGeneration!=0&&unresolvedGeneration()==originalGeneration&&
+            ordinaryResponded&&required&&!uncertainActuation;
     }
     int nextPosition() const{return m_next;}
-    void reset(){m_waiting=false;m_unresolved=false;m_projectionInvalidated=false;m_next=0;m_identity.clear();m_requestedIdentity.clear();m_plan.clear();m_read=Ram2JRead{};}
+    void reset(){m_waiting=false;m_unresolved=false;m_requestGeneration=0;m_projectionInvalidated=false;m_next=0;m_identity.clear();m_requestedIdentity.clear();m_plan.clear();m_read=Ram2JRead{};}
     void learnedDataResetAcknowledged(QVariantMap *values){
         invalidateRam2JFields(values);
         if(m_waiting)m_projectionInvalidated=true;
@@ -1409,6 +1414,7 @@ private:
         m_requestedIdentity=identity;
         m_waiting=true;
         m_unresolved=false;
+        if(++m_requestGeneration==0)++m_requestGeneration;
         m_projectionInvalidated=false;
         auto available=values->value(QStringLiteral("_measurement_available")).toMap();
         for(const auto &field:m_read.fields)available.insert(field.key,false);
@@ -1417,12 +1423,18 @@ private:
     }
     bool m_waiting=false;
     bool m_unresolved=false;
+    qulonglong m_requestGeneration=0;
     bool m_projectionInvalidated=false;
     int m_next=0;
     QString m_identity,m_requestedIdentity;
     QList<Ram2JRead> m_plan;
     Ram2JRead m_read{};
 };
+// Worker calls under the existing test admission mutex. Keep this budget
+// independent of reconnect attempts and successful ordinary replies.
+inline bool consumeRamRecoveryAllowance(QAtomicInteger<int> &allowance,bool eligible){
+    return eligible&&allowance.testAndSetOrdered(1,0);
+}
 // Consume frames that arrived BEFORE opening a new absolute RAM request.
 // In particular an already buffered 7F 23 has no address and must never
 // terminate a future request. Ordinary late replies are retained as
@@ -1908,7 +1920,7 @@ public:
     {
         m_ramRecoveryReady=false;
         if (!isOpen() || cancelled()) return false;
-        const bool alreadyUnresolved=m_ram.unresolved();
+        const auto unresolvedAtStart=m_ram.unresolvedGeneration();
         const auto before=m_values.value(QStringLiteral("_receipt_sequence")).toULongLong();
         // The worker chooses acquisition according to the active page.
         // Recording is passive (lot 173). Keep the existing overview-only
@@ -1979,15 +1991,24 @@ public:
         // original address. Ordinary replies do NOT authorize clearing it.
         // Ask the owner for the existing close/reconnect path only if RAM
         // is actually requested and no uncertain actuator release exists.
-        m_ramRecoveryReady=m_ram.recoveryNeeded(alreadyUnresolved,coverage.responded,
-            supplementaryRamRequired,m_discreteRecoveryRequired);
+        m_ramRecoveryReady=m_ram.recoveryNeeded(unresolvedAtStart,coverage.responded,
+            supplementaryRamRequired,m_discreteRecoveryRequired||m_ramRecoveryUnsafeAfterActuation);
         return (coverage.responded||m_values.value(QStringLiteral("_receipt_sequence")).toULongLong()>before)
             &&!cancelled()&&transportUsable();
     }
 
     // A recommendation to close, not permission to clear or reuse the
     // outstanding RAM address in the current diagnostic session.
-    bool ramRecoveryReady() const{return m_ramRecoveryReady&&m_ram.unresolved()&&!m_discreteRecoveryRequired;}
+    bool ramRecoveryReady(){
+        if(!m_ramRecoveryReady||!m_ram.unresolved()||m_discreteRecoveryRequired||
+           m_ramRecoveryUnsafeAfterActuation||!transportUsable())return false;
+        // Last nonblocking receive check at the transaction boundary:
+        // a terminal already queued by the serial driver can still avoid
+        // closure. No new request and no arbitrary clearing of a fragment.
+        if(m_serial.bytesAvailable()>0)m_receive.append(traceReadAll());
+        consumeBeforeRam(m_receive,m_lastSent,m_ram,MemsStructuredSample::ramIdentity2J(m_values),&m_values);
+        return m_ram.unresolved()&&transportUsable();
+    }
     // Optional on-demand logical return, not part of ordinary polling.
     // A previous 23 must terminate before another address can be requested.
     // Failure leaves the result Unknown; no stale sample authorizes success.
@@ -2300,6 +2321,7 @@ public:
         m_values.clear(); m_faults.clear();
         m_primaryPosition=0; m_extraPosition=0; m_overviewPosition=0; m_ram.reset();
         m_ramRecoveryReady=false;
+        m_ramRecoveryUnsafeAfterActuation=false;
         m_discreteRecoveryRequired=false;
     }
 
@@ -2360,6 +2382,13 @@ private:
             }
             if(uncertainStart||!result.releaseAccepted())
                 m_discreteRecoveryRequired=true;
+            // A release ACK with unavailable RAM readback is accepted by
+            // the existing test policy, but it does not prove a normal
+            // logical output. Do not deliberately change diagnostic session
+            // for a passive RAM recovery after such an uncertain release.
+            if(uncertainStart||!result.releaseAccepted()||
+               result.release.observed!=DiscreteOutputState::Normal)
+                m_ramRecoveryUnsafeAfterActuation=true;
         }
         result.recoveryRequired=m_discreteRecoveryRequired;
         return result;
@@ -2506,6 +2535,7 @@ private:
     bool m_readDeadlineExpired=false;
     bool m_discreteRecoveryRequired=false;
     bool m_ramRecoveryReady=false;
+    bool m_ramRecoveryUnsafeAfterActuation=false;
 };
 }
 #endif // MEMS2JPROTOCOL_H
