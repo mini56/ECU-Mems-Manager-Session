@@ -22,7 +22,14 @@ bool mems_manager_decode_signed(const uint8_t* bytes,size_t width,uint8_t endian
 bool mems_manager_scale_value(double raw,double scale,double offset,double* out)
 {
     if(!out||!isfinite(raw)||!isfinite(scale)||!isfinite(offset))return false;
-    double v=raw*scale+offset;if(!isfinite(v))return false;*out=v;return true;
+    double v=raw*scale+offset;
+    /* Preserve the ordinary historical result when finite. An
+     * overflowing intermediate product does not prove that the affine
+     * result overflows: an opposite offset can cancel it. C11 fma
+     * computes the combined expression without intermediate overflow. */
+    if(!isfinite(v))v=fma(raw,scale,offset);
+    if(!isfinite(v))return false;
+    *out=v;return true;
 }
 static int nibble(uint8_t c)
 {
@@ -141,17 +148,19 @@ bool mems_manager_firmware_tune_range(const mems_firmware_header* h,mems_fw_rang
     if(end>UINT64_C(0x100000000))return false;
     mems_fw_range r={h->tune_start,end};*out=r;return true;
 }
-static bool differs(const uint8_t* a,size_t na,const uint8_t* b,size_t nb,size_t i)
-{return i>=na||i>=nb||a[i]!=b[i];}
 bool mems_manager_firmware_next_difference(const uint8_t* a,size_t na,const uint8_t* b,size_t nb,size_t start,mems_fw_diff_run* out)
 {
-    size_t extent=na>nb?na:nb,i=start;
+    const size_t common=na<nb?na:nb,extent=na>nb?na:nb;
+    size_t i=start;
     if(!out||(!a&&na)||(!b&&nb)||start>=extent)return false;
-    while(i<extent&&!differs(a,na,b,nb,i))++i;
+    /* Only the shared extent needs byte comparisons. Every byte beyond
+     * it is already known to differ, even on very large captures. */
+    while(i<common&&a[i]==b[i])++i;
     if(i==extent)return false;
     mems_fw_diff_run r={i,0};
-    while(i<extent&&differs(a,na,b,nb,i))++i;
-    r.end_exclusive=i;*out=r;return true;
+    while(i<common&&a[i]!=b[i])++i;
+    r.end_exclusive=i>=common?extent:i;
+    *out=r;return true;
 }
 bool mems_manager_firmware_verify_reference(size_t index,const uint8_t* bytes,size_t length)
 {

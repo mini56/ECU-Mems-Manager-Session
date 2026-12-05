@@ -9,7 +9,10 @@ extern "C" {
  * Input and output buffers must not overlap. */
 ROSCO_API bool mems_manager_decode_unsigned(const uint8_t* bytes,size_t width,uint8_t endian,uint64_t* out);
 ROSCO_API bool mems_manager_decode_signed(const uint8_t* bytes,size_t width,uint8_t endian,int64_t* out);
-/* Explicit caller-selected affine formula; not an inferred PETA formula. */
+/* Explicit caller-selected affine formula; not an inferred PETA formula.
+ * Preserve the ordinary finite result. If intermediate arithmetic
+ * overflows, attempt the fused expression before rejecting the result.
+ * Nonfinite inputs and nonfinite final results fail without writing. */
 ROSCO_API bool mems_manager_scale_value(double raw,double scale,double offset,double* out);
 typedef struct mems_hex_image {uint32_t first_address,last_address;uint64_t data_bytes;} mems_hex_image;
 /* Strict Intel HEX text, types 00..05, mandatory EOF and checksums.
@@ -40,7 +43,9 @@ typedef struct mems_fw_range {uint32_t start;uint64_t end_exclusive;} mems_fw_ra
 /* Documented PETA tune start/size only; no inferred physical ROM mapping. */
 ROSCO_API bool mems_manager_firmware_tune_range(const mems_firmware_header* h,mems_fw_range* out);
 /* Locate next contiguous run of unequal offsets; absent bytes differ.
- * Start at zero, then pass end_exclusive. */
+ * Only shared offsets are compared; a nonshared suffix belongs to the
+ * difference run without scanning it. Start at zero, then pass end_exclusive.
+ * False leaves output unchanged. */
 typedef struct mems_fw_diff_run {uint64_t start,end_exclusive;} mems_fw_diff_run;
 ROSCO_API bool mems_manager_firmware_next_difference(const uint8_t* a,size_t na,const uint8_t* b,size_t nb,
     size_t start,mems_fw_diff_run* out);

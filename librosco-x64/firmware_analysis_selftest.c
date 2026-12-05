@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <float.h>
+#include <math.h>
 static unsigned checks,failures;
 #define CHECK(x) do{++checks;if(!(x)){++failures;fprintf(stderr,"FAIL %d %s\n",__LINE__,#x);}}while(0)
 int main(void)
@@ -14,6 +15,26 @@ int main(void)
     CHECK(!mems_manager_decode_signed(b,0,1,&s)&&s==-128);
     CHECK(mems_manager_scale_value(100,0.5,-40,&v)&&v==10);
     CHECK(!mems_manager_scale_value(DBL_MAX,2,0,&v)&&v==10);
+    /* Product alone overflows, but the explicit affine result fits.
+     * Exact power-of-two and DBL_MAX cancellations require no tolerance. */
+    for(unsigned signs=0;signs<4u;++signs){
+        const double raw=(signs&1u)?-DBL_MAX:DBL_MAX;
+        const double scale=(signs&2u)?-2.0:2.0;
+        const double target=(signs==1u||signs==2u)?-DBL_MAX:DBL_MAX;
+        CHECK(mems_manager_scale_value(raw,scale,-target,&v)&&v==target);
+        CHECK(mems_manager_scale_value(raw,scale*0.75,-target,&v)&&v==target*0.5);
+        CHECK(!mems_manager_scale_value(raw,scale,0,&v)&&v==target*0.5);
+        CHECK(!mems_manager_scale_value(raw,scale,target,&v)&&v==target*0.5);
+    }
+    {
+        const double big=0x1p1023;
+        CHECK(mems_manager_scale_value(big,2.0,-big,&v)&&v==big);
+        CHECK(mems_manager_scale_value(-big,2.0,big,&v)&&v==-big);
+        CHECK(!mems_manager_scale_value(INFINITY,0,0,&v)&&v==-big);
+        CHECK(!mems_manager_scale_value(1,NAN,0,&v)&&v==-big);
+        CHECK(!mems_manager_scale_value(1,1,-INFINITY,&v)&&v==-big);
+        CHECK(!mems_manager_scale_value(1,1,1,NULL));
+    }
     const char hex[]=":020000040001F9\r\n:03000200010203F5\n:00000001FF\n";
     uint8_t image[8],present[8];mems_hex_image m;
     CHECK(mems_manager_intel_hex_decode((const uint8_t*)hex,strlen(hex),0x10000,image,present,8,&m));
@@ -99,6 +120,34 @@ int main(void)
     CHECK(mems_manager_firmware_next_difference(a,5,z,4,0,&run)&&run.start==1&&run.end_exclusive==3);
     CHECK(mems_manager_firmware_next_difference(a,5,z,4,3,&run)&&run.start==4&&run.end_exclusive==5);
     CHECK(!mems_manager_firmware_next_difference(a,5,z,4,5,&run));
+    /* Independent byte-by-byte oracle: every six-bit pattern, all
+     * lengths 0..6 and every valid or past-end starting offset. */
+    for(unsigned pa=0;pa<64u;++pa)for(unsigned pb=0;pb<64u;++pb){
+        uint8_t left[6],right[6];
+        for(unsigned k=0;k<6u;++k){left[k]=(uint8_t)((pa>>k)&1u);right[k]=(uint8_t)((pb>>k)&1u);}
+        for(size_t na=0;na<=6u;++na)for(size_t nb=0;nb<=6u;++nb){
+            const size_t extent=na>nb?na:nb;
+            bool different[6]={0};
+            for(size_t k=0;k<extent;++k)different[k]=k>=na||k>=nb||left[k]!=right[k];
+            for(size_t begin=0;begin<=extent+1u;++begin){
+                size_t first=begin,last;
+                while(first<extent&&!different[first])++first;
+                last=first;
+                while(last<extent&&different[last])++last;
+                mems_fw_diff_run got={UINT64_MAX,UINT64_MAX};
+                const bool found=mems_manager_firmware_next_difference(na?left:NULL,na,nb?right:NULL,nb,begin,&got);
+                CHECK(found==(first<extent));
+                CHECK(first<extent?(got.start==first&&got.end_exclusive==last):
+                    (got.start==UINT64_MAX&&got.end_exclusive==UINT64_MAX));
+            }
+        }
+    }
+    {
+        mems_fw_diff_run untouched={UINT64_MAX,UINT64_MAX};
+        CHECK(!mems_manager_firmware_next_difference(NULL,1,z,4,0,&untouched)&&
+            untouched.start==UINT64_MAX&&untouched.end_exclusive==UINT64_MAX);
+        CHECK(!mems_manager_firmware_next_difference(a,5,z,4,0,NULL));
+    }
     CHECK(!mems_manager_firmware_verify_reference(SIZE_MAX,a,5));
     CHECK(!mems_manager_firmware_verify_reference(0,a,5));
     {
