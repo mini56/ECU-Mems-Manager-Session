@@ -145,5 +145,6 @@
   "purge_applied_percent": "Vom Steuergerät ausgewähltes Tankentlüftungs-Tastverhältnis",
   "purge_output_requested": "Softwareansteuerung des Tankentlüftungsausgangs",
   "purge_on_time_ms": "Berechnete Öffnungsdauer der Tankentlüftung",
-  "purge_off_time_ms": "Berechnete Schließdauer der Tankentlüftung"
+  "purge_off_time_ms": "Berechnete Schließdauer der Tankentlüftung",
+  "lambda_sensor_estimated_mv": "Geschätzte Lambdasondenspannung"
 }
