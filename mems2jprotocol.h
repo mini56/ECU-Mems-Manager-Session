@@ -1046,6 +1046,42 @@ inline QList<quint8> pollPlan(int &primaryPosition,int &extraPosition){
     return ids;
 }
 inline constexpr int scheduledPollCount(){return 8;}
+// All eleven overview gauges and both state lamps are supplied by these
+// ten ordinary blocks. 06 groups MAP, throttle and RPM; 00 groups the
+// temperatures. The complete plan remains discoverable on every ECU.
+inline constexpr int overviewScheduledPollCount(){return 11;}
+inline QList<quint8> overviewPollPlan(int &position){
+    const QList<quint8> core={0x06,0x19,0x00,0x0A,0x0B,0x0C,0x10,0x12,0x0F,0x13};
+    int primary=0,extra=0;
+    const auto full=pollPlan(primary,extra);
+    QList<quint8> complement;
+    for(quint8 id:full)if(!core.contains(id))complement.append(id);
+    QList<quint8> result=core;
+    // Keep an ordinary background slot for all other established IDs.
+    // No blacklist; a rejected block is retried in later rotations.
+    result.append(complement.at(position%complement.size()));
+    position=(position+1)%complement.size();
+    for(quint8 id:complement)if(!result.contains(id))result.append(id);
+    return result;
+}
+inline bool overviewFieldReceivedThisCycle(const QVariantMap &values,const char *name,qulonglong before){
+    const QString key=QString::fromLatin1(name);
+    return values.contains(key)&&MemsStructuredSample::fieldLastAttemptAccepted(values,key)&&
+        MemsStructuredSample::fieldReceiptSequence(values,key)>before;
+}
+inline bool overviewFallbackNeeded(quint8 id,const QVariantMap &values,qulonglong before){
+    // Use individual blocks if the grouped response did not actually
+    // supply the required field this cycle. No length or firmware
+    // assumption. In particular 0A may already have supplied RPM.
+    switch(id){
+    case 0x01:return !overviewFieldReceivedThisCycle(values,"coolant_c",before);
+    case 0x03:return !overviewFieldReceivedThisCycle(values,"intake_c",before);
+    case 0x07:return !overviewFieldReceivedThisCycle(values,"map_kpa",before);
+    case 0x08:return !overviewFieldReceivedThisCycle(values,"throttle_deg",before);
+    case 0x09:return !overviewFieldReceivedThisCycle(values,"rpm",before);
+    default:return false;
+    }
+}
 // Track each field by the block which actually supplied it, not by
 // firmware or a fixed wall-clock limit. A new attempt invalidates only
 // fields owned by that block; their historical values are preserved.
@@ -1843,12 +1879,18 @@ public:
     {
         if (!isOpen() || cancelled()) return false;
         const auto before=m_values.value(QStringLiteral("_receipt_sequence")).toULongLong();
-        const auto ids=pollPlan(m_primaryPosition,m_extraPosition);
+        // The overview-only policy was already selected by the GUI,
+        // with full coverage retained when recording or another page needs it.
+        const bool overviewOnly=!supplementaryRamRequired;
+        const auto ids=overviewOnly?overviewPollPlan(m_overviewPosition):pollPlan(m_primaryPosition,m_extraPosition);
+        const int scheduled=overviewOnly?overviewScheduledPollCount():scheduledPollCount();
         PollCoverage coverage;
-        for(int index=0;index<ids.size()&&coverage.shouldRequest(index,scheduledPollCount());++index)
+        for(int index=0;index<ids.size();++index)
         {
-            if(cancelled()||!transportUsable())return false;
             const quint8 id=ids.at(index);
+            if(!coverage.shouldRequest(index,scheduled)&&
+               !(overviewOnly&&overviewFallbackNeeded(id,m_values,before)))continue;
+            if(cancelled()||!transportUsable())return false;
             QByteArray payload;
             payload.append(char(0x21)); payload.append(char(id));
             QByteArray reply;
@@ -2233,7 +2275,7 @@ public:
         if (m_serial.isOpen()) m_serial.close();
         m_receive.clear(); m_lastSent.clear();m_readDeadlineExpired=false;
         m_values.clear(); m_faults.clear();
-        m_primaryPosition=0; m_extraPosition=0; m_ram.reset();
+        m_primaryPosition=0; m_extraPosition=0; m_overviewPosition=0; m_ram.reset();
         m_discreteRecoveryRequired=false;
     }
 
@@ -2434,6 +2476,7 @@ private:
     QVariantMap m_values;
     QStringList m_faults;
     int m_primaryPosition=0, m_extraPosition=0;
+    int m_overviewPosition=0;
     Ram2JTracker m_ram;
     bool m_ready=false;
     bool m_readDeadlineExpired=false;
