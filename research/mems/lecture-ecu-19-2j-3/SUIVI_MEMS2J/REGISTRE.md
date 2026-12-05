@@ -251,3 +251,5 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 - [Lot 148](LOT_148_RECALAGE_IAC_ET_LIMITES_DE_DEPLACEMENT.md) — recalage IAC distinct du forçage/verrou sur neuf ROM, cinquième état intégré à la même lecture à la demande; limites de régulation distinctes de la course mécanique (trois ASM), arrêt individuel restant ouvert. Aucun run.
 
 - [Lot 149](LOT_149_COURSE_IAC_CALIBRATION_ACTIVE_ET_ARRET.md) — saturation aval course/vitesse par calibration sur neuf ROM, signature unique indépendante du nom et voie de lecture active établie statiquement; service 32 écarté pour arrêt IAC sur deux répartiteurs directs. Recherche seule, arrêt individuel universel et valeurs actives non validés. Aucun run.
+
+- [Lot 150](LOT_150_IAC_ENTREE_REPARTITEUR_ET_SOURCES_MM2.md) — classification et deux chemins d'appel direct du service 30 sans rechargement de d6, erreur de paramètre à mot non bloquante dans les deux répartiteurs; source publique MM2 retrouvée (dont KSJ3P008), téléchargement binaire non disponible. Arrêt individuel et valeurs actives toujours ouverts. Recherche seule, aucun run.
