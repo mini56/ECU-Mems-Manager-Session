@@ -21,6 +21,7 @@ inline List additional2JFields(){
     {"throttle_voltage_v",0,"V","61/06","Tension potentiomètre papillon"},
     {"battery_acquired_v",0,"V","61/10","Tension batterie acquise"},
     {"lambda_acquired_v",0,"V","61/0A","Tension lambda acquise"},
+    {"lambda_sensor_estimated_mv",0,"mV","61/0A","Tension sonde lambda estimée"},
     {"lambda2_acquired_v",0,"V","61/0A","Tension entrée lambda 2 acquise"},
     {"lambda_other_correction_percent",0,"%","61/0A","Correction lambda complémentaire"},
     {"coil3_ms",0,"ms","61/0B","Temps de charge bobine 3"},
