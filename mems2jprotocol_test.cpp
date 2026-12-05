@@ -55,7 +55,7 @@ int main(int argc, char **argv)
             const auto layout=documentedDiscreteOutputRead(map.first);
             const auto request=ram2JReadPayload(layout);
             ok&=require(layout.address==map.second&&layout.count==8&&request.size()==5&&
-                u16(request,2)==map.second&&byte(request,4)==8,"2J proven force read addresses");
+                u16(request,2)==map.second&&Mems2JProtocol::byte(request,4)==8,"2J proven force read addresses");
         }
         for(const QString &identity:{QString(),QStringLiteral("UNKNOWN")}){
             Ram2JTracker tracker;QVariantMap values;
