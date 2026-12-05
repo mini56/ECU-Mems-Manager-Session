@@ -629,6 +629,15 @@ bool verifyUi(MainWindow &window)
              window.findChild<QPushButton*>(QStringLiteral("mems2jTestStart"))!=nullptr &&
              window.findChild<QPushButton*>(QStringLiteral("mems2jTestStop"))!=nullptr,
              "Dedicated MEMS 2J test controls missing")&&ok;
+    // The existing 2J tab owns experimental controls; none may be armed offline.
+    if(auto *page=window.findChild<QWidget*>(QStringLiteral("mems2j_test_tab"))){
+        auto *observe=page->findChild<QPushButton*>(QStringLiteral("mems2jObserveIac"));
+        auto *stop=page->findChild<QPushButton*>(QStringLiteral("mems2jCancelObservation"));
+        auto *instrument=page->findChild<QPushButton*>(QStringLiteral("mems2jInstrumentRun"));
+        ok=check(observe&&stop&&instrument&&!observe->text().isEmpty()&&!stop->text().isEmpty()&&
+                 !instrument->text().isEmpty()&&!observe->isEnabled()&&!stop->isEnabled()&&!instrument->isEnabled(),
+                 "MEMS 2J experiment controls missing or armed without ECU")&&ok;
+    }
     // Verify actual painted Qt tooltip borders, not only stylesheet strings.
     auto renderedTooltip=[&](bool dark){
         for(QWidget *tip:QApplication::topLevelWidgets()){
