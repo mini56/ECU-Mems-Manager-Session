@@ -219,3 +219,5 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 - [Lot 132](LOT_132_COMMANDES_ACTIONNEURS_SORTIES_INSTRUMENTS.md) — attribution des commandes 30 : onze sorties communes, B7 compte-tours neuf ROM, BA jauge deux ROM, A2 MIL trois ROM ; VIS/VVT distincts. Formats et preuves antérieures référencés, proposition de présentation sans raccordement. Injection/allumage et arrêt IAC restent à qualifier. Aucun run.
 
 - [Lot 133](LOT_133_ACTIONNEURS_B5_B6_JATCO_C2.md) — B5 régulation de ralenti, B6 autorisation de régulation de richesse, chaînes homologues neuf ASM ; AF/B0 transfert Jatco sur KMJ7V001. C2 service 31 : accès TPU et sollicitation matérielle établis sur KMJ7V001, attribution des voies et sécurité encore à prouver. Aucun test physique déclaré opérationnel, aucun run.
+
+- [Lot 134](LOT_134_TESTS_INJECTEURS_BOBINES_C1_C2.md) — C1 bobines/mesure de charge et C2 voies d'injection identifiés sur neuf ROM ; quatre/six voies logicielles, deux/trois sélections bobines, contrôle régime nul C1 et accès total. Indice C2 supplémentaire non attribué, durée/calibration, options, retour sûr et validation matérielle encore ouverts. Aucun run.
