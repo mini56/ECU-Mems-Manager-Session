@@ -66,6 +66,10 @@ static bool intel_hex_decode_impl(const uint8_t* text,size_t length,uint32_t bas
             if(type==0){
                 const uint64_t first=upper+addr,end=first+bytes,window_end=(uint64_t)base+capacity;
                 if((unsigned)addr+bytes>65536u||end>UINT64_C(0x100000000))goto done;
+                /* An empty, checksum-valid data record occupies no
+                 * address. Its nominal address cannot invalidate other
+                 * data in the requested region, even in strict mode. */
+                if(!bytes)continue;
                 if(!window&&(first<base||end>window_end))goto done;
                 const uint64_t begin=first<base?base:first,finish=end>window_end?window_end:end;
                 if(begin>=finish)continue;
@@ -309,7 +313,12 @@ static unsigned crc_initialization(const crc_view* v,uint32_t address,uint16_t* 
     uint8_t pattern[21];
     memcpy(pattern,p+65,5);memcpy(pattern+5,p+59,6);memcpy(pattern+11,write,10);
     unsigned count=0;
-    for(uint32_t a=0x2000u;a+sizeof(pattern)<=address-37u;++a){
+    /* The independent initialization has no required relative address
+     * in this structural contract. Search all observed code-region
+     * placements, excluding overlap with the recognized routine itself.
+     * A second distinct matching sequence remains ambiguous. */
+    for(uint32_t a=0x2000u;a+sizeof(pattern)<=0x9FFEu;++a){
+        if(a<address+80u&&a+sizeof(pattern)>address-37u)continue;
         const uint8_t* first=crc_span(v,a,1);
         if(!first||*first!=pattern[0])continue;
         const uint8_t* q=crc_span(v,a,sizeof(pattern));

@@ -22,6 +22,25 @@ int main(void)
     uint8_t saved[8];memcpy(saved,image,8);
     CHECK(!mems_manager_intel_hex_decode((const uint8_t*)hex,strlen(hex)-13,0x10000,image,present,8,&m));
     CHECK(!memcmp(saved,image,8));
+    /* Empty data records outside the window must not erase a valid
+     * in-window record. Checksums, EOF and actual data bounds still apply. */
+    {
+        const char empty_outside[]=":0000000000\n:020000040001F9\n:03000200010203F5\n:00FFFF0002\n:02000004FFFFFC\n:00FFFF0002\n:00000001FF\n";
+        const char bad_empty[]=":020000040001F9\n:03000200010203F5\n:00FFFF0003\n:00000001FF\n";
+        const char empty_only[]=":00FFFF0002\n:00000001FF\n";
+        const char real_outside[]=":020000040001F9\n:03000200010203F5\n:01FFFF000100\n:00000001FF\n";
+        uint64_t conflicts=999;mems_hex_image before;
+        CHECK(mems_manager_intel_hex_decode((const uint8_t*)empty_outside,sizeof(empty_outside)-1,0x10000,image,present,8,&m));
+        CHECK(m.data_bytes==3&&m.first_address==0x10002&&m.last_address==0x10004&&image[2]==1&&image[4]==3&&present[2]==1&&!present[7]);
+        before=m;
+        CHECK(!mems_manager_intel_hex_decode((const uint8_t*)bad_empty,sizeof(bad_empty)-1,0x10000,image,present,8,&m));
+        CHECK(!memcmp(&before,&m,sizeof(m))&&image[2]==1&&present[2]==1);
+        CHECK(!mems_manager_intel_hex_decode((const uint8_t*)real_outside,sizeof(real_outside)-1,0x10000,image,present,8,&m));
+        CHECK(!memcmp(&before,&m,sizeof(m))&&image[2]==1&&present[2]==1);
+        CHECK(!mems_manager_intel_hex_decode((const uint8_t*)empty_only,sizeof(empty_only)-1,0x10000,image,present,8,&m));
+        CHECK(mems_manager_intel_hex_decode_window((const uint8_t*)empty_only,sizeof(empty_only)-1,0x10000,image,present,8,&m,&conflicts));
+        CHECK(!m.data_bytes&&!conflicts&&m.first_address==UINT32_MAX&&!present[2]);
+    }
     const char bad[]=":0100000001FF\n:00000001FF\n";
     CHECK(!mems_manager_intel_hex_decode((const uint8_t*)bad,strlen(bad),0,image,present,8,&m));
     const char overlap[]=":0100000001FE\n:0100000001FE\n:00000001FF\n";
@@ -282,6 +301,29 @@ int main(void)
         CHECK(mems_manager_legacy_rom_checksum_inspect(0x2000,rom,NULL,sizeof(rom),&inspect)&&inspect.status==MEMS_LEGACY_CSUM_AMBIGUOUS&&!inspect.calculated_present);
         memset(rom+0x1800u,0,sizeof(initialization));
         CHECK(mems_manager_legacy_rom_checksum_inspect(0x2000,rom,NULL,sizeof(rom),&inspect)&&inspect.status==MEMS_LEGACY_CSUM_MATCH);
+        /* Initialization evidence is independent of relative placement.
+         * Keep the original routine, seed, RAM addresses and table.
+         * These are synthetic relocation tests, not new ECU ROM claims. */
+        {
+            const size_t after[]={0x7000u,0x7FFEu-sizeof(initialization)};
+            for(size_t j=0;j<sizeof(after)/sizeof(after[0]);++j){
+                memcpy(rom+after[j],initialization,sizeof(initialization));
+                CHECK(mems_manager_legacy_rom_checksum_inspect(0x2000,rom,NULL,sizeof(rom),&inspect)&&inspect.status==MEMS_LEGACY_CSUM_AMBIGUOUS&&!inspect.calculated_present);
+                memset(rom+init,0,sizeof(initialization));
+                CHECK(mems_manager_mems19_rom_checksum(rom,sizeof(rom),0x4B42,&checksum));
+                rom[0x7FFE]=(uint8_t)checksum.calculated;rom[0x7FFF]=(uint8_t)(checksum.calculated>>8);
+                CHECK(mems_manager_legacy_rom_checksum_inspect(0x2000,rom,NULL,sizeof(rom),&inspect)&&inspect.status==MEMS_LEGACY_CSUM_MATCH&&
+                    inspect.initialization_address==0x2000u+after[j]&&inspect.contract.seed==0x4B42&&inspect.contract.routine_address==0x8266);
+                mask[after[j]]=0;
+                CHECK(mems_manager_legacy_rom_checksum_inspect(0x2000,rom,mask,sizeof(rom),&inspect)&&inspect.status==MEMS_LEGACY_CSUM_UNQUALIFIED);
+                mask[after[j]]=1;
+                memset(rom+after[j],0,sizeof(initialization));
+                memcpy(rom+init,initialization,sizeof(initialization));
+                CHECK(mems_manager_mems19_rom_checksum(rom,sizeof(rom),0x4B42,&checksum));
+                rom[0x7FFE]=(uint8_t)checksum.calculated;rom[0x7FFF]=(uint8_t)(checksum.calculated>>8);
+            }
+            CHECK(mems_manager_legacy_rom_checksum_inspect(0x2000,rom,NULL,sizeof(rom),&inspect)&&inspect.status==MEMS_LEGACY_CSUM_MATCH&&inspect.initialization_address==0x42EF);
+        }
         /* Unqualified coverage values must behave exactly like a hole,
          * never as present, without suppressing a valid stored word. */
         previous=inspect;mask[0]=0;

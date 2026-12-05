@@ -14,7 +14,8 @@ ROSCO_API bool mems_manager_scale_value(double raw,double scale,double offset,do
 typedef struct mems_hex_image {uint32_t first_address,last_address;uint64_t data_bytes;} mems_hex_image;
 /* Strict Intel HEX text, types 00..05, mandatory EOF and checksums.
  * Output window starts at base, holes filled FF, present mask 0/1.
- * Reject overlapping data records, address overflow and data outside window.
+ * Reject overlapping nonempty data records, address overflow and data outside
+ * window. A checksum-valid empty data record has no data address to reject.
  * Caller allocates both distinct buffers; capacity bounded by the 32-bit
  * address space, size_t and available memory.
  * Input text remains unchanged for the synchronous call. Temporary
@@ -138,7 +139,10 @@ ROSCO_API bool mems_manager_mems19_find_checksum_contract(const uint8_t* image,s
  * generation alone, file length alone or a seed inferred from a filename.
  * Current qualified contract is the 1.9 A001 algorithm: in addition to
  * the loop, table and range, initialization and RAM destinations must
- * match. A known layout can be recognized even with holes elsewhere.
+ * match. The independent initialization may occur before or after the
+ * routine, without overlap; multiple matching placements are ambiguous.
+ * This is structural evidence, not proof of control-flow execution.
+ * A known layout can be recognized even with holes elsewhere.
  * base is the independently established address of image[0]; a mask
  * byte is 0 for absent or 1 for observed; NULL asserts all bytes present.
  * Any other mask value is unqualified evidence, treated as unavailable
