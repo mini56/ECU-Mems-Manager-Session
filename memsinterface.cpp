@@ -853,6 +853,19 @@ quint64 MEMSInterface::request2JPurgeTest(int hundredthsPercent,bool physicalPre
     return m_discrete2JToken;
 }
 
+quint64 MEMSInterface::request2JInstrumentExperiment(quint8 id,bool highMode,bool physicalPrecautionsConfirmed)
+{
+    QMutexLocker lock(&m_discrete2JMutex);
+    if(!physicalPrecautionsConfirmed||Mems2JProtocol::experimentalOutputBit(id)<0||
+       ecuFamily()!=MemsEcuFamily::Mems2J||diagnosticMode()!=MemsDiagnosticMode::Normal||
+       m_connectedState.loadAcquire()==0||m_disconnectRequested.loadAcquire()!=0||
+       m_shutdownRequested.loadAcquire()!=0||m_discrete2JToken!=0)return 0;
+    if(++m_discrete2JSequence==0)++m_discrete2JSequence;
+    m_discrete2JToken=m_discrete2JSequence;m_discrete2JId=id;
+    m_discrete2JForcedOn=highMode;m_discrete2JCancelled=false;
+    return m_discrete2JToken;
+}
+
 quint64 MEMSInterface::request2JIacObservation()
 {
     QMutexLocker lock(&m_discrete2JMutex);
@@ -909,6 +922,7 @@ void MEMSInterface::service2JDiscreteTest()
     if(!cancelled()&&m_mems2j&&ecuFamily()==MemsEcuFamily::Mems2J&&
        diagnosticMode()==MemsDiagnosticMode::Normal)
         result=id==0xb1?m_mems2j->testPurgeOutput(purgeDuty,cancelled):
+            experimentalOutputBit(id)>=0?m_mems2j->testExperimentalOutput(id,forcedOn?DiscreteOutputState::ForcedOn:DiscreteOutputState::ForcedOff,cancelled):
             m_mems2j->testDiscreteOutput(id,forcedOn?DiscreteOutputState::ForcedOn:
                                           DiscreteOutputState::ForcedOff,cancelled);
     else result.interrupted=cancelled();
