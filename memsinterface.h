@@ -72,6 +72,7 @@ public:
     // Direct thread-safe API: only the 2J polling worker sends these commands.
     // A nonzero token identifies an accepted request, not an ECU ACK.
     quint64 request2JDiscreteTest(quint8 id,bool forcedOn,bool physicalPrecautionsConfirmed);
+    quint64 request2JPurgeTest(int hundredthsPercent,bool physicalPrecautionsConfirmed);
     void cancel2JDiscreteTest(quint64 token);
     bool instrumentOtherForced() const{return m_instrumentOtherForced.loadAcquire()!=0;}
     // One finite read-only Mode 4 bench probe. A request token prevents stale
@@ -262,6 +263,7 @@ private:
     QMutex m_discrete2JMutex;
     quint64 m_discrete2JSequence=0,m_discrete2JToken=0;
     quint8 m_discrete2JId=0;
+    int m_purge2JDuty=0;
     bool m_discrete2JForcedOn=false,m_discrete2JCancelled=false;
     bool m_instrumentActive=false; // worker only
     QElapsedTimer m_instrumentTimer;
