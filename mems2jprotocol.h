@@ -982,6 +982,18 @@ inline QMap<QString,QList<FaultBitObservation>> faultComponents(const QByteArray
         result[faultComponentId(bit)].append(FaultBitObservation{bit,faultBitRole(bit.index),faultBitState(p,bit)});
     return result;
 }
+// A positive observation takes precedence over missing bytes. A clear
+// indicator requires all applicable documented bits to have been received.
+// The optional byte 28 is not required on the normal 28-byte layout.
+inline FaultBitState faultComponentState(const QList<FaultBitObservation> &bits){
+    bool observed=false,missing=false;
+    for(const auto &obs:bits){
+        if(obs.state==FaultBitState::Set)return FaultBitState::Set;
+        if(obs.state==FaultBitState::Clear)observed=true;
+        if(obs.state==FaultBitState::Unavailable&&obs.role!=FaultBitRole::VariantHistorical)missing=true;
+    }
+    return observed&&!missing?FaultBitState::Clear:FaultBitState::Unavailable;
+}
 inline QStringList faultBitIds(const QByteArray &p){
     QStringList result;
     for(const auto &bit:faultBitLabels())

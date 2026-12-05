@@ -282,49 +282,51 @@ static QLedIndicator *additionalLed(QWidget *parent,const QString &name,bool sta
     led->setOffColor2(QColor(90,0,2));
     return led;
 }
-// Same fault cards and LED/help components; 2J has its own packet offsets.
-static bool stored2JBit(int index)
-{
-    return Mems2JProtocol::storedFaultBit(index);
-}
-static QString fault2JId(const Mems2JProtocol::FaultBitLabel &bit)
-{
-    return Mems2JProtocol::faultBitIdentity(bit);
-}
-// Lot 130: the second-group temperature bits describe a coherence
-// check, not a second electrical fault or an instantaneous threshold alarm.
+// Group only the explicitly authorized MEMS 2J DTC rows. Keep the
+// existing cards, LED style, register panel and independent live signals.
 static QString fault2JCoherenceHelp(const Mems2JProtocol::FaultBitLabel &bit)
 {
     return (bit.index==23||bit.index==25)&&(bit.mask==0x01||bit.mask==0x04)
         ?I18n::text(2983530):QString();
 }
-static QWidget *build2JFaultPanel(QWidget *parent,bool stored)
+static QString fault2JComponentTitle(const QList<Mems2JProtocol::FaultBitObservation> &bits)
+{
+    return bits.isEmpty()?QString():QString::fromUtf8(bits.first().bit.text).section(QStringLiteral(" : "),0,0);
+}
+static QWidget *build2JFaultPanel(QWidget *parent)
 {
     auto *panel=new QWidget(parent);
-    panel->setObjectName(stored?QStringLiteral("errors2JStored"):QStringLiteral("errors2JLive"));
+    panel->setObjectName(QStringLiteral("errors2JStored"));
     auto *grid=new QGridLayout(panel);
     grid->setContentsMargins(0,0,0,0);
     grid->setHorizontalSpacing(8);grid->setVerticalSpacing(3);
-    QList<Mems2JProtocol::FaultBitLabel> bits;
-    for(const auto &bit:Mems2JProtocol::faultBitLabels())
-        if(stored2JBit(bit.index)==stored)bits.append(bit);
-    const int columns=stored?3:2;
-    const int rows=(bits.size()+columns-1)/columns;
-    for(int i=0;i<bits.size();++i){
-        const auto &bit=bits.at(i);
-        const auto id=fault2JId(bit);
-        auto *led=additionalLed(panel,QStringLiteral("errors2JBitLed")+id);
+    const auto components=Mems2JProtocol::faultComponents(QByteArray());
+    QStringList order;
+    for(const auto &bit:Mems2JProtocol::faultBitLabels()){
+        const QString id=Mems2JProtocol::faultComponentId(bit);
+        if(!order.contains(id))order<<id;
+    }
+    const int columns=3;
+    const int rows=(order.size()+columns-1)/columns;
+    for(int i=0;i<order.size();++i){
+        const auto id=order.at(i);
+        const auto bits=components.value(id);
+        auto *led=additionalLed(panel,QStringLiteral("errors2JComponentLed_")+id);
         led->setProperty("session261Unavailable",true);
-        auto *label=new QLabel(QString::fromUtf8(bit.text),panel);
-        label->setObjectName(QStringLiteral("errors2JBitLabel")+id);
+        auto *label=new QLabel(fault2JComponentTitle(bits)+QStringLiteral(" : --"),panel);
+        label->setObjectName(QStringLiteral("errors2JComponentLabel_")+id);
         label->setWordWrap(true);label->setMinimumWidth(0);
         label->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);
         label->setProperty("helpBubbleLeft",true);
-        QString tip=QStringLiteral("61/19 [%1] / 0x%2\n").arg(bit.index)
-                          .arg(unsigned(bit.mask),2,16,QLatin1Char('0'))+I18n::text(29048);
-        const QString coherence=fault2JCoherenceHelp(bit);
-        if(!coherence.isEmpty())tip+=QStringLiteral("\n")+coherence;
-        label->setToolTip(tip);
+        QStringList details;
+        for(const auto &obs:bits){
+            const auto &bit=obs.bit;
+            details<<QString::fromUtf8(bit.text)+QStringLiteral("\n61/19 [%1] / 0x%2 — ").arg(bit.index)
+                .arg(unsigned(bit.mask),2,16,QLatin1Char('0'))+I18n::text(29048);
+            const auto coherence=fault2JCoherenceHelp(bit);
+            if(!coherence.isEmpty())details<<coherence;
+        }
+        label->setToolTip(details.join(QLatin1Char('\n')));
         const int row=i%rows,col=2*(i/rows);
         grid->addWidget(led,row,col,Qt::AlignCenter);
         grid->addWidget(label,row,col+1);
@@ -612,7 +614,6 @@ static void rebuildLivePanel(QMainWindow *w,QFrame *bottom)
     body->setContentsMargins(0,0,0,0);
     body->setSpacing(8);
     body->addWidget(signalPanel,1);
-    body->addWidget(build2JFaultPanel(bottom,false),1);
     body->addWidget(build2JGroups(bottom),0);
     body->addWidget(preview,0);
     bv->addLayout(body,1);
@@ -641,7 +642,7 @@ static void applyErrorsVisualPhaseOne(QMainWindow *w)
     w->setProperty("errorsVisualPhaseOne",true);
     compactStoredPanel(w,top);
     if(auto *layout=qobject_cast<QVBoxLayout*>(top->layout()))
-        layout->addWidget(build2JFaultPanel(top,true),1);
+        layout->addWidget(build2JFaultPanel(top),1);
     rebuildLivePanel(w,bottom);
     rebalanceErrorsHeight(top,bottom);
 }
@@ -1356,6 +1357,8 @@ void updateDtcGroupErrors(QMainWindow *window,bool connected,const Mems16Na::Ses
 static void setMems2JErrorLayout(QMainWindow *window,bool active){
     const bool wasActive=window->property("mems2jErrorsLayout").toBool();
     if(!active&&!wasActive)return;
+    if(!active)if(auto *title=cardTitle(window->findChild<QFrame*>(QStringLiteral("errorsStored"))))
+        title->setText(I18n::text(7136));
     auto *bottom=window->findChild<QFrame*>(QStringLiteral("errorsLive"));
     auto *stored=window->findChild<QWidget*>(QStringLiteral("layoutWidget_3"));
     auto *legacySignals=window->findChild<QFrame*>(QStringLiteral("errorsCompactSignals"));
@@ -1378,7 +1381,7 @@ static void setMems2JErrorLayout(QMainWindow *window,bool active){
     list->setMaximumHeight(100);
     if(stored)stored->setVisible(!active);
     if(legacySignals)legacySignals->setVisible(!active);
-    for(const char *name:{"errors2JStored","errors2JLive","errors2JGroups"})
+    for(const char *name:{"errors2JStored","errors2JGroups"})
         if(auto *panel=window->findChild<QWidget*>(QString::fromLatin1(name)))panel->setVisible(active);
     list->setVisible(active);
     window->setProperty("mems2jErrorsLayout",active);
@@ -1489,23 +1492,41 @@ static void update2JFaultIndicators(QMainWindow *window,bool received,const QVar
             if(led->isChecked()!=(known&&fault))led->setChecked(known&&fault);
         }
     };
-    for(const auto &bit:Mems2JProtocol::faultBitLabels()){
-        const auto id=fault2JId(bit);
-        const auto state=Mems2JProtocol::faultBitState(packet,bit);
-        const bool known=state!=Mems2JProtocol::FaultBitState::Unavailable;
-        const bool fault=state==Mems2JProtocol::FaultBitState::Set;
-        updateLamp(QStringLiteral("errors2JBitLed")+id,known,fault);
-        if(auto *label=window->findChild<QLabel*>(QStringLiteral("errors2JBitLabel")+id)){
-            const QString title=QString::fromUtf8(bit.text);
-            const QString shown=known?title:title+QStringLiteral(" : --");
-            QString tip=title+QStringLiteral("\n61/19 [%1] / 0x%2\n").arg(bit.index)
-                .arg(unsigned(bit.mask),2,16,QLatin1Char('0'))+
-                (known?QStringLiteral("0x%1").arg(unsigned(Mems2JProtocol::byte(packet,bit.index)),2,16,QLatin1Char('0')).toUpper():I18n::text(29048));
-            // The archive establishes the packet layout across nine ROMs,
-            // not the universal meaning of every legacy Mini MPi bit label.
-            tip+=QStringLiteral("\n")+I18n::text(29002)+QStringLiteral(" — Mini MPi / XF3");
-            const QString coherence=fault2JCoherenceHelp(bit);
-            if(!coherence.isEmpty())tip+=QStringLiteral("\n")+coherence;
+    using State=Mems2JProtocol::FaultBitState;
+    using Role=Mems2JProtocol::FaultBitRole;
+    const auto components=Mems2JProtocol::faultComponents(packet);
+    for(auto it=components.cbegin();it!=components.cend();++it){
+        const auto state=Mems2JProtocol::faultComponentState(it.value());
+        updateLamp(QStringLiteral("errors2JComponentLed_")+it.key(),state!=State::Unavailable,state==State::Set);
+        if(auto *label=window->findChild<QLabel*>(QStringLiteral("errors2JComponentLabel_")+it.key())){
+            const QString title=fault2JComponentTitle(it.value());
+            QStringList active,details;
+            bool missing=false;
+            for(const auto &obs:it.value()){
+                const auto &bit=obs.bit;
+                const QString description=QString::fromUtf8(bit.text);
+                const bool known=obs.state!=State::Unavailable;
+                const bool historical=obs.role==Role::Historical||obs.role==Role::VariantHistorical;
+                const QString role=historical?I18n::text(7136):I18n::text(7137);
+                const QString position=QStringLiteral("61/19 [%1] / 0x%2").arg(bit.index)
+                    .arg(unsigned(bit.mask),2,16,QLatin1Char('0'));
+                if(obs.state==State::Set){
+                    QString nature=description.section(QStringLiteral(" : "),1);
+                    if(nature.isEmpty())nature=description;
+                    // The low/high voltage bits are memorized, not live.
+                    if(historical&&bit.index<10)nature+=QStringLiteral(" (")+I18n::text(7136)+QLatin1Char(')');
+                    active<<nature;
+                }
+                if(!known&&obs.role!=Role::VariantHistorical)missing=true;
+                details<<description+QStringLiteral(" — ")+role+QStringLiteral("\n")+position+QStringLiteral(" — ")+
+                    (known?I18n::text(obs.state==State::Set?29038:29039)+QStringLiteral(" / 0x%1").arg(unsigned(Mems2JProtocol::byte(packet,bit.index)),2,16,QLatin1Char('0')).toUpper():I18n::text(29048));
+                const auto coherence=fault2JCoherenceHelp(bit);
+                if(!coherence.isEmpty())details<<coherence;
+            }
+            if(missing||state==State::Unavailable)active<<QStringLiteral("--");
+            const QString shown=active.isEmpty()?title:title+QStringLiteral(" : ")+active.join(QStringLiteral(" ; "));
+            details<<I18n::text(29002)+QStringLiteral(" — Mini MPi / XF3");
+            const QString tip=details.join(QLatin1Char('\n'));
             if(label->text()!=shown)label->setText(shown);
             if(label->toolTip()!=tip)label->setToolTip(tip);
         }
@@ -1556,8 +1577,10 @@ void updateErrorStructuredFaults(QMainWindow *window,const QString &family,const
     // Reuse the same structured DTC widget, without showing 2J bit panels
     // for the MEMS 3 documentary view.
     setMems2JErrorLayout(window,is2J||catalogue3);
+    if(is2J||catalogue3)if(auto *title=cardTitle(window->findChild<QFrame*>(QStringLiteral("errorsStored"))))
+        title->setText(is2J?QStringLiteral("DTC MEMS 2J"):I18n::text(7136));
     if(catalogue3){
-        for(const char *name:{"errors2JStored","errors2JLive","errors2JGroups"})
+        for(const char *name:{"errors2JStored","errors2JGroups"})
             if(auto *panel=window->findChild<QWidget*>(QString::fromLatin1(name)))panel->hide();
     }
     if(is2J){

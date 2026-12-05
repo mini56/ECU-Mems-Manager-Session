@@ -2507,6 +2507,15 @@ int main(int argc, char **argv)
         }
         ok&=require(coolant.size()==5&&historical==2&&presentClear==1&&unavailable==2,
             "2J stored low and high coolant bits do not become present; missing coherence bytes unavailable");
+        ok&=require(faultComponentState(coolant)==State::Set,"2J known historical fault lights component despite missing bytes");
+        partial[4]=char(0);partial[8]=char(0);
+        ok&=require(faultComponentState(faultComponents(partial).value(analogFaultComponent(4,4)))==State::Unavailable,
+            "2J component cannot be clear if required bytes are missing");
+        QByteArray full(28,char(0));full[0]=char(0x61);full[1]=char(0x19);
+        ok&=require(faultComponentState(faultComponents(full).value(analogFaultComponent(4,4)))==State::Clear&&
+            faultComponentState(faultComponents(full).value(QStringLiteral("road_speed")))==State::Clear&&
+            faultComponentState(faultComponents(full).value(QStringLiteral("fuel_feedback_variant")))==State::Unavailable,
+            "2J optional byte does not invalidate common component; variant-only bit unavailable");
         partial[12]=char(4);
         coolant=faultComponents(partial).value(analogFaultComponent(4,4));
         int presentSet=0;

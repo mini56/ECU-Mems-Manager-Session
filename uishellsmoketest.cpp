@@ -727,13 +727,12 @@ bool verifyUi(MainWindow &window)
         auto *legacy=window.findChild<QFrame*>(QStringLiteral("errorsCompactSignals"));
         auto *list=window.findChild<QPlainTextEdit*>(QStringLiteral("errorsStructuredFaultList"));
         auto *stored2J=window.findChild<QWidget*>(QStringLiteral("errors2JStored"));
-        auto *live2J=window.findChild<QWidget*>(QStringLiteral("errors2JLive"));
         auto *groups2J=window.findChild<QWidget*>(QStringLiteral("errors2JGroups"));
-        auto *low=window.findChild<QLedIndicator*>(QStringLiteral("errors2JBitLed4_64"));
-        auto *clearBit=window.findChild<QLedIndicator*>(QStringLiteral("errors2JBitLed4_4"));
-        auto *current=window.findChild<QLedIndicator*>(QStringLiteral("errors2JBitLed12_16"));
+        auto *low=window.findChild<QLedIndicator*>(QStringLiteral("errors2JComponentLed_analog_4_64"));
+        auto *clearBit=window.findChild<QLedIndicator*>(QStringLiteral("errors2JComponentLed_analog_4_4"));
+        auto *current=window.findChild<QLedIndicator*>(QStringLiteral("errors2JComponentLed_analog_4_16"));
         auto *group=window.findChild<QLedIndicator*>(QStringLiteral("errors2JGroupLed0"));
-        auto *help=window.findChild<QLabel*>(QStringLiteral("errors2JBitLabel4_64"));
+        auto *help=window.findChild<QLabel*>(QStringLiteral("errors2JComponentLabel_analog_4_64"));
         QVariantMap dtcSample;
         const QByteArray packet=QByteArray::fromHex("6119000042800000180000005a000000000000000000000000000000");
         Mems2JProtocol::noteFaultReadSuccess(&dtcSample,packet,true);
@@ -742,15 +741,33 @@ bool verifyUi(MainWindow &window)
         auto *throttleLed=window.findChild<QLedIndicator*>(QStringLiteral("errors2JStateLed5"));
         updateErrorStructuredFaults(&window,QStringLiteral("MEMS 2J"),dtcs,true,true,&dtcSample);
         ok=check(stored&&stored->isHidden()&&legacy&&legacy->isHidden()&&
-                 stored2J&&!stored2J->isHidden()&&live2J&&!live2J->isHidden()&&groups2J&&!groups2J->isHidden()&&
+                 stored2J&&!stored2J->isHidden()&&groups2J&&!groups2J->isHidden()&&
                  list&&list->parentWidget()->objectName()==QStringLiteral("errorsLive"),
                  "2J uses the same stored/live cards with its own indicator grids")&&ok;
         ok=check(low&&low->isChecked()&&!low->property("session261Unavailable").toBool()&&
                  clearBit&&!clearBit->isChecked()&&!clearBit->property("session261Unavailable").toBool()&&
+                 stored2J&&stored2J->findChildren<QLedIndicator*>().size()==Mems2JProtocol::faultComponents(packet).size()&&
                  current&&current->isChecked()&&group&&group->isChecked()&&
                  help&&!help->toolTip().isEmpty()&&help->property("helpBubbleLeft").toBool()&&
                  throttleLed&&!throttleLed->isHidden()&&throttleLed->isChecked(),
                  "2J received active and inactive lamps, group indicator and help")&&ok;
+        // All three analog natures and both coherence positions share ONE
+        // coolant indicator. Verify actual displayed values and raw help.
+        QByteArray mixed(28,char(0));mixed[0]=char(0x61);mixed[1]=char(0x19);
+        mixed[4]=char(4);mixed[8]=char(4);mixed[12]=char(4);
+        Mems2JProtocol::noteFaultReadSuccess(&dtcSample,mixed,true);
+        updateErrorStructuredFaults(&window,QStringLiteral("MEMS 2J"),{},true,true,&dtcSample);
+        auto *coolant=window.findChild<QLabel*>(QStringLiteral("errors2JComponentLabel_analog_4_4"));
+        ok=check(clearBit&&clearBit->isChecked()&&coolant&&
+                 coolant->text().contains(QStringLiteral("tension basse"))&&coolant->text().contains(QStringLiteral("tension haute"))&&
+                 coolant->text().contains(QStringLiteral("présent"))&&
+                 coolant->toolTip().contains(QStringLiteral("[4] / 0x04"))&&
+                 coolant->toolTip().contains(QStringLiteral("[8] / 0x04"))&&
+                 coolant->toolTip().contains(QStringLiteral("[12] / 0x04"))&&
+                 coolant->toolTip().contains(QStringLiteral("[23] / 0x01"))&&
+                 coolant->toolTip().contains(QStringLiteral("[25] / 0x01"))&&
+                 coolant->toolTip().contains(I18n::text(2983530)),
+                 "2J one coolant lamp retains every asserted nature and all raw mask positions")&&ok;
         Mems2JProtocol::noteFaultReadSuccess(&dtcSample,packet.left(5),false);
         updateErrorStructuredFaults(&window,QStringLiteral("MEMS 2J"),Mems2JProtocol::decodeFaults(packet.left(5)),true,false,&dtcSample);
         ok=check(low&&low->isChecked()&&current&&!current->isChecked()&&current->property("session261Unavailable").toBool(),
@@ -760,7 +777,7 @@ bool verifyUi(MainWindow &window)
                  "2J failed read must not light stale faults")&&ok;
         updateErrorDetails(&window,false,nullptr);
         ok=check(stored&&!stored->isHidden()&&legacy&&!legacy->isHidden()&&
-                 stored2J&&stored2J->isHidden()&&live2J&&live2J->isHidden()&&groups2J&&groups2J->isHidden()&&
+                 stored2J&&stored2J->isHidden()&&groups2J&&groups2J->isHidden()&&
                  list&&list->isHidden()&&list->parentWidget()->objectName()==QStringLiteral("errorsLive")&&
                  throttleLed&&throttleLed->isHidden(),
                  "legacy errors restored after 2J disconnect")&&ok;
@@ -2880,8 +2897,8 @@ int runUiShellSmokeTest(QApplication &app)
                             tabs->setCurrentIndex(previous);window.resize(previousSize);QCoreApplication::processEvents();
                         }
                         preview=preview&&geometry;
-                        for(const char *id:{"23_1","23_4","25_1","25_4"}){
-                            const auto *label=window.findChild<QLabel*>(QStringLiteral("errors2JBitLabel")+QString::fromLatin1(id));
+                        for(const char *id:{"analog_4_4","analog_4_16"}){
+                            const auto *label=window.findChild<QLabel*>(QStringLiteral("errors2JComponentLabel_")+QString::fromLatin1(id));
                             preview=preview&&label&&label->toolTip().contains(I18n::text(2983530));
                         }
                     }
