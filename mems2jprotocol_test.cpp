@@ -3023,6 +3023,41 @@ int main(int argc, char **argv)
         ok&=require(recorded.value("_read_refusals").toMap().value("2109").toString()=="7F2131",
             "refusal survives existing journal metadata");
     }
+    // Lot 165: actual overview channels are scheduled each cycle, not
+    // every 11th/12th cycle. Grouped packets may be shorter or refused.
+    {
+        int position=0;
+        QList<quint8> scheduled;
+        const QList<quint8> core={0x06,0x19,0x00,0x0A,0x0B,0x0C,0x10,0x12,0x0F,0x13};
+        for(int round=0;round<48;++round){
+            const auto plan=overviewPollPlan(position);
+            auto unique=plan;std::sort(unique.begin(),unique.end());
+            ok&=require(plan.size()==34&&plan.mid(0,core.size())==core&&
+                std::adjacent_find(unique.begin(),unique.end())==unique.end(),
+                "overview schedules all gauge sources, no duplicate request IDs");
+            for(int i=0;i<overviewScheduledPollCount();++i)
+                if(!scheduled.contains(plan.at(i)))scheduled.append(plan.at(i));
+        }
+        ok&=require(scheduled.size()==34&&position==0,"overview retains complete ordinary service rotation");
+        QVariantMap data;
+        decodeMeasurement(0x09,QByteArray::fromHex("61090384"),&data);
+        auto before=data.value("_receipt_sequence").toULongLong();
+        for(quint8 id:{0x01,0x03,0x07,0x08,0x09})
+            ok&=require(overviewFallbackNeeded(id,data,before),"old data cannot replace a grouped read");
+        decodeMeasurement(0x06,QByteArray::fromHex("61061557156201ce02300397"),&data);
+        decodeMeasurement(0x00,QByteArray::fromHex("61000db10db10dc808b80c070c070251108800fc08b8"),&data);
+        for(quint8 id:{0x01,0x03,0x07,0x08,0x09})
+            ok&=require(!overviewFallbackNeeded(id,data,before),"captured complete groups need no individual fallback");
+        before=data.value("_receipt_sequence").toULongLong();
+        decodeMeasurement(0x06,QByteArray::fromHex("610615571562"),&data);
+        decodeMeasurement(0x00,QByteArray::fromHex("61000db10db1"),&data);
+        decodeMeasurement(0x0A,QByteArray::fromHex("610a23790de40c5f2411000000180396"),&data);
+        ok&=require(!overviewFallbackNeeded(0x07,data,before)&&overviewFallbackNeeded(0x08,data,before)&&
+            !overviewFallbackNeeded(0x09,data,before)&&!overviewFallbackNeeded(0x01,data,before)&&
+            overviewFallbackNeeded(0x03,data,before),"partial groups use only missing individual fields; lambda supplies RPM");
+        beginMeasurementAttempt(&data,0x06);
+        ok&=require(overviewFallbackNeeded(0x07,data,before),"a failed source requires real fallback, not stale value");
+    }
     {
         QVariantMap samples;
         decodeMeasurement(0x0a,QByteArray::fromHex("610a27100000"),&samples);
