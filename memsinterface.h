@@ -73,6 +73,8 @@ public:
     // A nonzero token identifies an accepted request, not an ECU ACK.
     quint64 request2JDiscreteTest(quint8 id,bool forcedOn,bool physicalPrecautionsConfirmed);
     quint64 request2JPurgeTest(int hundredthsPercent,bool physicalPrecautionsConfirmed);
+    // Read-only stopped-engine observation, shares the 2J transaction token.
+    quint64 request2JIacObservation();
     void cancel2JDiscreteTest(quint64 token);
     bool instrumentOtherForced() const{return m_instrumentOtherForced.loadAcquire()!=0;}
     // One finite read-only Mode 4 bench probe. A request token prevents stale
