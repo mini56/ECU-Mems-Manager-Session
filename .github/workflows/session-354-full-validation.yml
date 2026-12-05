@@ -707,3 +707,4 @@ jobs:
           echo 'SESSION_354_D1_POST_BUILD_STRESS_PASS'
 
 # Declenchement explicite de la compilation SESSION 354.
+# Relance SESSION 354 après correction de compilation MSVC du test 2J (330d816).
