@@ -232,3 +232,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - [Lot 155 — États auxiliaires](LOT_155_INTEGRATION_ETATS_AUXILIAIRES.md) : cinq forçages en observation passive, fraîcheur du retour logique renforcée, tests sources non exécutés ; pas de nouvelles commandes actives ni run.
 
 - [Lot 156 — Observations avant/après](LOT_156_INTEGRATION_OBSERVATIONS_AVANT_APRES.md) : deux états/positions IAC, lectures communes fraîches, chronologie PC des essais déjà raccordés ; tests sources non exécutés, aucune nouvelle commande active ni run.
+
+- [Lot 157 — Clôture version voiture](LOT_157_CLOTURE_VERSION_ESSAI_VOITURE.md) : neutralisation des commandes non qualifiées, journal des actionneurs, contrôle UI ciblé ; préparation SESSION 354, aucune validation matérielle.
