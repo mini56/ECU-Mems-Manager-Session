@@ -321,6 +321,9 @@ m_mems(0), m_diagnosticPanel(0), m_options(0), m_pleaseWaitBox(0), m_helpViewerD
           });
   connect(m_mems, SIGNAL(connected()), this, SLOT(onConnect()));
   connect(m_mems, SIGNAL(disconnected()), this, SLOT(onDisconnect()));
+  connect(m_mems,&MEMSInterface::ram2JRecoveryRequested,this,[](){
+      EcuCommunicationLog::note(QStringLiteral("MEMS2J_RAM_REPRISE_SESSION"));
+  },Qt::QueuedConnection);
   connect(m_mems, SIGNAL(readError()), this, SLOT(onReadError()));
   connect(m_mems, SIGNAL(readSuccess()), this, SLOT(onReadSuccess()));
   connect(m_mems, SIGNAL(failedToConnect(QString)), this, SLOT(onFailedToConnect(QString)));
@@ -1028,6 +1031,7 @@ void MainWindow::onConnectClicked()
   const QString origin=m_ui->m_connectButton->property("connectionRequestOrigin").toString();
   if (m_closing || !m_reconnectPolicy.startManual())
     return;
+  m_mems->arm2JRamRecovery();
   m_mems->setDirectMems2J(origin==QStringLiteral("test2j_demarrer"));
   startConnectionAttempt(origin.isEmpty()?QStringLiteral("barre_superieure"):origin);
 }

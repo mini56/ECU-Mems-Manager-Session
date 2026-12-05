@@ -537,7 +537,20 @@ void MEMSInterface::runServiceLoop()
       const bool ok=(family==MemsEcuFamily::Mems2J)
           ? (m_mems2j && m_mems2j->readCycle(cancelled,(needs2J&1)!=0,(needs2J&2)!=0))
           : (m_mems3 && m_mems3->readCycle(cancelled));
-      if (!ok)
+      bool recoverRam=false;
+      if(ok&&family==MemsEcuFamily::Mems2J&&m_mems2j&&m_mems2j->ramRecoveryReady()&&
+         supplementaryRam2JRequired()&&!cancelled()&&diagnosticMode()==MemsDiagnosticMode::Normal){
+          // This is a complete worker transaction boundary. Do not interrupt
+          // an admitted test, reopen a port in parallel, or replenish the
+          // recovery budget merely because an ordinary packet was received.
+          QMutexLocker lock(&m_discrete2JMutex);
+          if(m_discrete2JToken==0&&m_instrumentRequest.loadAcquire()==0&&!cancelled()&&
+             supplementaryRam2JRequired()&&m_ramRecoveryAllowance.testAndSetOrdered(1,0)){
+              m_connectedState.storeRelease(0);
+              recoverRam=true;
+          }
+      }
+      if (!ok||recoverRam)
       {
         QVariantMap terminal;
         if(family==MemsEcuFamily::Mems2J&&m_mems2j)terminal=m_mems2j->values();
@@ -557,8 +570,10 @@ void MEMSInterface::runServiceLoop()
           publishTerminalEvidence(terminal,family==MemsEcuFamily::Mems3?QStringLiteral("MEMS3"):QStringLiteral("MEMS2J"));
         }
         if (m_disconnectRequested.loadAcquire()==0 &&
-            m_shutdownRequested.loadAcquire()==0)
+            m_shutdownRequested.loadAcquire()==0){
+          if(recoverRam)emit ram2JRecoveryRequested();
           emit readError();
+        }
         break;
       }
       const QVariantMap received=family==MemsEcuFamily::Mems2J?m_mems2j->values():m_mems3->values();

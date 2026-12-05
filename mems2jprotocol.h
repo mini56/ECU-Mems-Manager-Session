@@ -1231,8 +1231,21 @@ inline void invalidateRam2JFields(QVariantMap *values){
 class Ram2JTracker {
 public:
     bool waiting() const{return m_waiting;}
+    bool unresolved() const{return m_waiting&&m_unresolved;}
+    // Only a proved session boundary or an actual terminal response can
+    // release a request that may have been transmitted.
+    void finishTimeout(bool mayHaveSent,QVariantMap *values){
+        if(!m_waiting)return;
+        if(!mayHaveSent){releaseUnsent();return;}
+        m_unresolved=true;
+        if(values)invalidateRam2JFields(values);
+    }
+    bool recoveryNeeded(bool alreadyUnresolved,bool ordinaryResponded,
+                        bool required,bool uncertainActuation) const{
+        return alreadyUnresolved&&unresolved()&&ordinaryResponded&&required&&!uncertainActuation;
+    }
     int nextPosition() const{return m_next;}
-    void reset(){m_waiting=false;m_projectionInvalidated=false;m_next=0;m_identity.clear();m_requestedIdentity.clear();m_plan.clear();m_read=Ram2JRead{};}
+    void reset(){m_waiting=false;m_unresolved=false;m_projectionInvalidated=false;m_next=0;m_identity.clear();m_requestedIdentity.clear();m_plan.clear();m_read=Ram2JRead{};}
     void learnedDataResetAcknowledged(QVariantMap *values){
         invalidateRam2JFields(values);
         if(m_waiting)m_projectionInvalidated=true;
@@ -1303,7 +1316,7 @@ public:
     }
     // Call only if the transport confirms that no bytes were submitted.
     // A write error or an incomplete write is not that confirmation.
-    void releaseUnsent(){m_waiting=false;m_projectionInvalidated=false;}
+    void releaseUnsent(){m_waiting=false;m_unresolved=false;m_projectionInvalidated=false;}
     // Returns true only for the terminal reply to the outstanding request.
     bool accept(const QByteArray &reply,const QString &identity,QVariantMap *values){
         if(!values||reply.isEmpty())return false;
@@ -1347,6 +1360,7 @@ public:
             return false;
         }
         m_waiting=false;
+        m_unresolved=false;
         if(negative){retainReadRefusal(values,request,reply);return true;}
         auto packets=values->value(QStringLiteral("_ram_packets")).toMap();
         auto times=values->value(QStringLiteral("_ram_packets_at")).toMap();
@@ -1394,6 +1408,7 @@ private:
         m_read=read;
         m_requestedIdentity=identity;
         m_waiting=true;
+        m_unresolved=false;
         m_projectionInvalidated=false;
         auto available=values->value(QStringLiteral("_measurement_available")).toMap();
         for(const auto &field:m_read.fields)available.insert(field.key,false);
@@ -1401,6 +1416,7 @@ private:
         return request;
     }
     bool m_waiting=false;
+    bool m_unresolved=false;
     bool m_projectionInvalidated=false;
     int m_next=0;
     QString m_identity,m_requestedIdentity;
@@ -1890,7 +1906,9 @@ public:
     bool readCycle(const std::function<bool()> &cancelled,
                    bool supplementaryRamRequired=true,bool overviewPriority=false)
     {
+        m_ramRecoveryReady=false;
         if (!isOpen() || cancelled()) return false;
+        const bool alreadyUnresolved=m_ram.unresolved();
         const auto before=m_values.value(QStringLiteral("_receipt_sequence")).toULongLong();
         // The worker chooses acquisition according to the active page.
         // Recording is passive (lot 173). Keep the existing overview-only
@@ -1953,25 +1971,23 @@ public:
                 QByteArray reply;
                 bool mayHaveSent=false;
                 const auto status=exchange(request,QByteArray::fromHex("63"),400,cancelled,&reply,&mayHaveSent);
-                if(status==Status::Timeout){
-                    if(!mayHaveSent){
-                        // No command was submitted: no response can belong
-                        // to it. Do not deadlock the remaining RAM rotation.
-                        m_ram.releaseUnsent();
-                    }else{
-                        // A command may have reached the ECU. Keep the sole
-                        // outstanding context until a terminal reply or a
-                        // new session, never guess its response address.
-                        invalidateRam2JFields(&m_values);
-                    }
-                }
+                if(status==Status::Timeout)m_ram.finishTimeout(mayHaveSent,&m_values);
             }
         }
         m_ram.finishBackgroundCycle(&m_values,supplementaryRamRequired);
+        // Give a late reply the following ordinary cycle to resolve its
+        // original address. Ordinary replies do NOT authorize clearing it.
+        // Ask the owner for the existing close/reconnect path only if RAM
+        // is actually requested and no uncertain actuator release exists.
+        m_ramRecoveryReady=m_ram.recoveryNeeded(alreadyUnresolved,coverage.responded,
+            supplementaryRamRequired,m_discreteRecoveryRequired);
         return (coverage.responded||m_values.value(QStringLiteral("_receipt_sequence")).toULongLong()>before)
             &&!cancelled()&&transportUsable();
     }
 
+    // A recommendation to close, not permission to clear or reuse the
+    // outstanding RAM address in the current diagnostic session.
+    bool ramRecoveryReady() const{return m_ramRecoveryReady&&m_ram.unresolved()&&!m_discreteRecoveryRequired;}
     // Optional on-demand logical return, not part of ordinary polling.
     // A previous 23 must terminate before another address can be requested.
     // Failure leaves the result Unknown; no stale sample authorizes success.
@@ -1990,10 +2006,7 @@ public:
         QByteArray reply;
         bool mayHaveSent=false;
         const auto status=exchange(request,QByteArray::fromHex("63"),400,cancelled,&reply,&mayHaveSent);
-        if(status==Status::Timeout){
-            if(!mayHaveSent)m_ram.releaseUnsent();
-            else invalidateRam2JFields(&m_values);
-        }
+        if(status==Status::Timeout)m_ram.finishTimeout(mayHaveSent,&m_values);
         if(status!=Status::Positive||cancelled()||!transportUsable()||
            identity!=MemsStructuredSample::ramIdentity2J(m_values))return {};
         const auto sequence=m_values.value(QStringLiteral("_receipt_sequence")).toULongLong();
@@ -2022,10 +2035,7 @@ public:
         QByteArray reply;
         bool mayHaveSent=false;
         const auto status=exchange(request,QByteArray::fromHex("63"),400,cancelled,&reply,&mayHaveSent);
-        if(status==Status::Timeout){
-            if(!mayHaveSent)m_ram.releaseUnsent();
-            else invalidateRam2JFields(&m_values);
-        }
+        if(status==Status::Timeout)m_ram.finishTimeout(mayHaveSent,&m_values);
         if(status!=Status::Positive||cancelled()||!transportUsable()||
            identity!=MemsStructuredSample::ramIdentity2J(m_values))return {};
         const auto sequence=m_values.value(QStringLiteral("_receipt_sequence")).toULongLong();
@@ -2102,7 +2112,7 @@ public:
                 if(request.isEmpty())return false;
                 QByteArray packet;bool sent=false;
                 const auto status=exchange(request,QByteArray::fromHex("63"),400,cancelled,&packet,&sent);
-                if(status==Status::Timeout){if(!sent)m_ram.releaseUnsent();else invalidateRam2JFields(&m_values);}
+                if(status==Status::Timeout)m_ram.finishTimeout(sent,&m_values);
                 if(status!=Status::Positive||cancelled()||!transportUsable()||identity!=MemsStructuredSample::ramIdentity2J(m_values))return false;
                 const auto sequence=m_values.value(QStringLiteral("_receipt_sequence")).toULongLong();
                 const auto fields=m_values.value(QStringLiteral("_measurement_field_sequence")).toMap();
@@ -2289,6 +2299,7 @@ public:
         m_receive.clear(); m_lastSent.clear();m_readDeadlineExpired=false;
         m_values.clear(); m_faults.clear();
         m_primaryPosition=0; m_extraPosition=0; m_overviewPosition=0; m_ram.reset();
+        m_ramRecoveryReady=false;
         m_discreteRecoveryRequired=false;
     }
 
@@ -2494,6 +2505,7 @@ private:
     bool m_ready=false;
     bool m_readDeadlineExpired=false;
     bool m_discreteRecoveryRequired=false;
+    bool m_ramRecoveryReady=false;
 };
 }
 #endif // MEMS2JPROTOCOL_H

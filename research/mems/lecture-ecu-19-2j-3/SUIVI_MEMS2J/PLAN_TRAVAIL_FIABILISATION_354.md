@@ -8,7 +8,7 @@ Référence de départ : ecd6f76e3b4cc4b0d0cbb5fdadcc6c2726543b15. Objectif : re
 | Fait | Étape | Travail | État initial | Critère de fin de la ligne |
 |---|---|---|---|---|
 | ☑ | P01 | Réception et cadence (R01, R03) | Terminé sur sources — lot 174; essai P12 | Vérifier les correctifs et leurs dépendances sans refaire les recherches; pas de trame invalide acceptée, pas de requête inutile, tests sources ciblés prêts. |
-| ☐ | P02 | Récupération des lectures RAM bloquées (R02, R14) | À terminer | Récupération sûre démontrée après une perte de réponse; contexte 23/63 non ambigu, pas de reset arbitraire; contrôle des lectures déjà exploitées. |
+| ☐ | P02 | Récupération des lectures RAM bloquées (R02, R14) | Reprise bornée intégrée — lot 175; contrôle de fin restant | Récupération sûre démontrée après une perte de réponse; contexte 23/63 non ambigu, pas de reset arbitraire; contrôle des lectures déjà exploitées. |
 | ☐ | P03 | Journalisation passive et tampon 128 Mio (R11, lot 173) | Intégré; à vérifier | Acquisition indépendante du CSV, audit de concurrence, ordre des octets, sauvegarde finale, erreurs disque et saturation traitées; tests sources prêts. |
 | ☐ | P04 | Mesures physiques et cadrans (R03, R04) | Partiellement corrigé (163, 165, 169–170, 172) | Sources, unités, disponibilité, zéro réel et valeurs historiques cohérents; conversions et valeurs de secours vérifiées sur preuves disponibles; pas de mesure inventée. |
 | ☐ | P05 | Stabilité de Toutes les données et Toutes les mesures (R05, R06) | Ordre des lignes corrigé; géométrie à terminer (171–172) | Positions, hauteurs, colonnes et défilement stabilisés; pas de reconstruction inutile, de texte tronqué par la correction ou de perte; restauration en sortie du 2J. |

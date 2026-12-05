@@ -50,6 +50,9 @@ public:
     bool isConnected();
     // GUI owner calls this only before an accepted new connection request.
     void prepareConnectionRequest() { m_disconnectRequested.storeRelease(0); }
+    // A user-initiated connection permits one RAM-specific session recovery.
+    // Automatic retries never replenish this allowance.
+    void arm2JRamRecovery() { m_ramRecoveryAllowance.storeRelease(1); }
     void setDirectMems2J(bool enabled){m_directMems2J.storeRelease(enabled?1:0);}
     // Keep ordinary polling priority independent of supplementary RAM demand.
     // Both flags are published together, and sampled once per 2J cycle.
@@ -165,6 +168,7 @@ signals:
     void connected();
     void disconnected();
     void readError();
+    void ram2JRecoveryRequested();
     void readSuccess();
     void faultCodesClearSuccess();
     void recordedAnomaliesCleared(bool hadHistory);
@@ -263,6 +267,7 @@ private:
     QAtomicInteger<int> m_disconnectRequested{0};
     QAtomicInteger<int> m_directMems2J{0};
     QAtomicInteger<int> m_acquisitionNeeds2J{1}; // RAM requested, ordinary full plan until GUI demand is known
+    QAtomicInteger<int> m_ramRecoveryAllowance{0};
     QAtomicInteger<int> m_shutdownRequested{0};
     QAtomicInteger<int> m_connectedState{0};
     QAtomicInteger<int> m_mappedInjectionRequested{0};

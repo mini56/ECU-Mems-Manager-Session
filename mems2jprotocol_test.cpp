@@ -1662,6 +1662,53 @@ int main(int argc, char **argv)
         ok&=require(local.accept(QByteArray::fromHex("7f2310"),rom,&v)&&!local.waiting(),
             "attributed terminal refusal still releases request");
     }
+    // P02: an unresolved sent request can request a session recovery,
+    // but no ordinary reply, timeout, pending or incorrect length is an
+    // authority to assign its eventual answer to another RAM address.
+    {
+        QVariantMap v;
+        Ram2JTracker tracker;
+        decodeMeasurement(0x0e,QByteArray::fromHex("610e616164646a6a6d6d7070303030303232"),&v);
+        const auto rom=MemsStructuredSample::ramIdentity2J(v);
+        const auto first=tracker.begin(rom,&v);
+        tracker.finishTimeout(false,&v);
+        ok&=require(!tracker.waiting()&&!tracker.unresolved()&&
+            !tracker.recoveryNeeded(true,true,true,false),"P02 unsent request needs no reconnect");
+        tracker.reset();
+        ok&=require(tracker.begin(rom,&v)==first&&!first.isEmpty(),"P02 original context");
+        const auto before=v.value("_receipt_sequence").toULongLong();
+        tracker.finishTimeout(true,&v);
+        ok&=require(tracker.waiting()&&tracker.unresolved()&&tracker.begin(rom,&v).isEmpty()&&
+            v.value("_receipt_sequence").toULongLong()==before,"P02 sent timeout is not a terminal response");
+        decodeMeasurement(0x09,QByteArray::fromHex("61090384"),&v);
+        ok&=require(!tracker.recoveryNeeded(false,true,true,false)&&
+            !tracker.recoveryNeeded(true,false,true,false)&&
+            !tracker.recoveryNeeded(true,true,false,false)&&
+            !tracker.recoveryNeeded(true,true,true,true)&&
+            tracker.recoveryNeeded(true,true,true,false)&&tracker.waiting(),
+            "P02 reconnect candidate only after a following responding cycle, real demand and safe transaction boundary");
+        ok&=require(!tracker.accept(QByteArray::fromHex("7f2378"),rom,&v)&&
+            !tracker.accept(QByteArray::fromHex("6301"),rom,&v)&&tracker.unresolved()&&
+            tracker.beginDiscreteOutputRead(rom,&v).isEmpty()&&tracker.beginIacControlRead(rom,&v).isEmpty(),
+            "P02 pending and wrong length cannot change the outstanding address");
+        ok&=require(tracker.accept(ramReply,rom,&v)&&!tracker.unresolved()&&
+            !tracker.recoveryNeeded(true,true,true,false)&&v.value("injection_base1_ms").toDouble()==3.0,
+            "P02 late valid original reply prevents needless reconnect");
+        ok&=require(!tracker.begin(rom,&v).isEmpty(),"P02 normal rotation resumes after terminal reply");
+        tracker.finishTimeout(true,&v);
+        ok&=require(tracker.accept(QByteArray::fromHex("7f2310"),rom,&v)&&!tracker.unresolved(),
+            "P02 real terminal refusal resolves context");
+        ok&=require(!tracker.begin(rom,&v).isEmpty(),"P02 next request after refusal");
+        tracker.finishTimeout(true,&v);
+        // Model the existing Session::close and fresh confirmed handshake;
+        // never call reset from an in-session timeout.
+        tracker.reset();
+        QVariantMap newSession;
+        ok&=require(!tracker.accept(ramReply,rom,&newSession)&&!newSession.contains("injection_base1_ms")&&
+            tracker.begin(rom,&newSession)==first&&!tracker.unresolved()&&
+            tracker.accept(ramReply,rom,&newSession)&&newSession.value("injection_base1_ms").toDouble()==3.0,
+            "P02 new session has no previous address; fresh request permits fresh projection");
+    }
     // Lot 115: delayed ordinary replies survive without changing current values.
     {
         QVariantMap v;

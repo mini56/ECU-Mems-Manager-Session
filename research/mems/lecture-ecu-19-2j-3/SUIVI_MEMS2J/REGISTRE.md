@@ -307,3 +307,5 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 - **Plan de travail obligatoire P01–P12 — décision utilisateur du 05/12/2026 :** [plan unique de fiabilisation SESSION 354](PLAN_TRAVAIL_FIABILISATION_354.md). Ordre fixe, cases cochées uniquement après achèvement prouvé, tableau complet à chaque fin de discussion. Étape courante P01. Documentation uniquement, aucun run.
 
 - [Lot 174 — P01 clôturée sur sources](SUIVI_CORRECTIONS_SESSION_354.md#lot-174--p01--clôture-de-la-réception-et-de-la-cadence-sur-sources) : audit du chemin effectif, modèle JS 41/33 découpages et 6 couples, couverture 34 IDs, décision de lecture partagée et tests ciblés préparés. P02 devient courante. Aucun test C++ exécuté ni run.
+
+- [Lot 175 — P02 reprise bornée par nouvelle session](SUIVI_CORRECTIONS_SESSION_354.md#lot-175--p02--récupération-par-une-nouvelle-session-sans-libération-ambiguë) : quatre chemins 23, état unresolved, quota de reprise, fermeture/reconnexion existante, maintien du contexte et des protections. Contrôle de fin restant, P02 non cochée. Aucun run.
