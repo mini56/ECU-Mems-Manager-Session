@@ -196,3 +196,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - [Lot 137](LOT_137_LECTURE_CALIBRATION_ACTIVE_C2.md) — lecture de la calibration C2 : pointeur RAM actif et fenêtre 23/63 couvrant les deux octets de calibration sur neuf ROM ; valeur active, conversion temporelle et achèvement matériel non validés. Aucun run.
 
 - [Lot 138](LOT_138_SIGNATURES_GENERIQUES_CALIBRATION_C2.md) — découverte structurelle C2 sans nom firmware : trois signatures uniques sur chacun des neuf BIN, pointeur RAM et offset retrouvés indépendamment des adresses connues; lecture en ligne et durée physique non démontrées. Aucun run.
+
+- [Lot 139](LOT_139_ECHELLE_TEMPORELLE_C2_INJECTION_ASYNCHRONE.md) — même paramètre TPU et demande HSR pour C2 et injection asynchrone : neuf BIN homologues, sept XF3 à 1 µs en entrée, division par deux avant écriture; échelle nominale candidate C2 de 2 µs/unité, durée physique et fin non démontrées. Aucun run.
