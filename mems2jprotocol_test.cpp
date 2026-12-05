@@ -816,6 +816,13 @@ int main(int argc, char **argv)
         if(plan.size()!=14){ok&=require(false,"complete RAM rotation");continue;}
         Ram2JTracker audit;
         QVariantMap evidence;
+        // The real session derives its RAM identity from received packets.
+        // Supply the same synthetic identity to the tracker AND the journal.
+        QByteArray identityPacket=QByteArray::fromHex("610e");
+        for(char c:rom.toLatin1()){identityPacket.append(c);identityPacket.append(c);}
+        decodeMeasurement(0x0e,identityPacket,&evidence);
+        ok&=require(MemsStructuredSample::ramIdentity2J(evidence)==rom,
+            "RAM rotation fixture has matching received identity");
         decodeMeasurement(0x09,QByteArray::fromHex("61090064"),&evidence);
         QSet<QString> allKeys;
         const auto catalog=MemsStructuredDisplay::additional2JFields();
@@ -865,7 +872,17 @@ int main(int argc, char **argv)
         const auto snapshot=MemsStructuredSample::readReceivedEvidenceJson(
             MemsStructuredSample::receivedEvidenceJson(evidence));
         const auto now=QDateTime::currentMSecsSinceEpoch();
+        ok&=require(MemsStructuredSample::ramIdentity2J(snapshot)==rom,
+            "RAM rotation identity survives JSON");
         const auto rows=MemsStructuredSample::received2JDisplayRows(snapshot,now);
+        auto unidentified=snapshot;
+        auto packets=unidentified.value(QStringLiteral("_measurement_packets")).toMap();
+        packets.remove(QStringLiteral("0E"));
+        unidentified.insert(QStringLiteral("_measurement_packets"),packets);
+        const auto unidentifiedRows=MemsStructuredSample::received2JDisplayRows(unidentified,now);
+        for(const auto &row:unidentifiedRows)
+            if(MemsStructuredSample::complementaryDiagnostic2JField(row.translationKey))
+                ok&=require(!row.current,"RAM diagnostic without received identity remains historical");
         for(const auto &window:plan)for(const auto &f:window.fields){
             int shown=0;
             const auto expectedAddress=QStringLiteral("63/%1").arg(f.address,4,16,QLatin1Char('0')).toUpper();

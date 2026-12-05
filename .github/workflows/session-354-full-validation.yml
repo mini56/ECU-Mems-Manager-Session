@@ -648,3 +648,4 @@ jobs:
 # Relance SESSION 354 après correction de compilation MSVC du test 2J (330d816).
 # Déclenchement autorisé par utilisateur : validation x64 après lot 201 (P12).
 # Relance P12 après correction de la dépendance Qt SerialPort du test diagnostic autonome.
+# Relance P12 après correction de la fixture identité RAM du test 2J.
