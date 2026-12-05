@@ -394,6 +394,8 @@ void AnalysisTab::appendStructuredDiagnosticData(const QVariantMap &values,const
             m_rawColumnNames<<QString::fromLatin1(fields[i].key);
             QString name=fields[i].description?QString::fromUtf8(fields[i].description):
                 fields[i].label?I18n::text(fields[i].label):QString::fromLatin1(fields[i].key);
+            if(!partial&&!is3&&QString::fromLatin1(fields[i].key)==QStringLiteral("lambda_sensor_estimated_mv"))
+                name=I18n::mems2JAdditionalLabel(QStringLiteral("lambda_sensor_estimated_mv"),name);
             const bool outputRequest2J=!partial&&!is3&&QString::fromLatin1(fields[i].key).startsWith(QStringLiteral("output_request_"));
             if(*fields[i].unit&&!(outputRequest2J&&QString::fromLatin1(fields[i].unit)==QStringLiteral("0/1")))name+=QStringLiteral(" (")+QString::fromUtf8(fields[i].unit)+QLatin1Char(')');
             m_columnNames<<name;
