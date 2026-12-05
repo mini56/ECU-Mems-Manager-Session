@@ -19,6 +19,67 @@ int main(int argc, char **argv)
     };
     using namespace Mems2JProtocol;
     bool ok=true;
+    // Lots 132/141: eight common discrete outputs, three distinct states.
+    {
+        using S=DiscreteOutputState;
+        for(quint8 id:{0xa1,0xa3,0xa4,0xa5,0xa6,0xa7,0xa8,0xa9}){
+            for(auto state:{S::Normal,S::ForcedOff,S::ForcedOn}){
+                const auto request=discreteOutputRequest(id,state);
+                const quint8 argument=state==S::Normal?0:state==S::ForcedOff?0xf0:0xff;
+                QByteArray wire;
+                wire.append(char(3));wire.append(char(0x30));wire.append(char(id));wire.append(char(argument));
+                wire.append(char((3+0x30+id+argument)&0xff));
+                ok&=require(frame(request)==wire,"2J discrete output exact request/checksum");
+            }
+            QByteArray ack;ack.append(char(0x70));ack.append(char(id));
+            ok&=require(discreteOutputAcknowledged(id,ack)&&
+                !discreteOutputAcknowledged(id,ack+QByteArray(1,char(0)))&&
+                !discreteOutputAcknowledged(quint8(id^1),ack),"2J discrete ACK exact ID and size");
+        }
+        for(quint8 id:{0xa0,0xa2,0xaa,0xb1,0xb2,0xb7,0xba,0xc1,0xc2})
+            ok&=require(discreteOutputRequest(id,S::ForcedOn).isEmpty(),"2J other command not a common discrete output");
+        ok&=require(discreteOutputRequest(0xa1,S::Unknown).isEmpty(),"unknown is not a command");
+        const auto read=decodeDiscreteOutputReadback(QByteArray::fromHex("630000010a00000112"));
+        ok&=require(read.valid&&read.state(0xa1)==S::ForcedOn&&read.state(0xa3)==S::ForcedOff&&
+            read.state(0xa8)==S::ForcedOn&&read.state(0xa4)==S::Normal&&read.state(0xb2)==S::Unknown,
+            "2J force mask has precedence over stored value");
+        ok&=require(!decodeDiscreteOutputReadback(QByteArray::fromHex("630000010a000001")).valid&&
+            !decodeDiscreteOutputReadback(QByteArray::fromHex("630000010a0000011200")).valid&&
+            !decodeDiscreteOutputReadback(QByteArray::fromHex("7f2331")).valid&&
+            !decodeDiscreteOutputReadback(QByteArray::fromHex("70a1")).valid,
+            "2J incomplete, excessive, refused and ACK-only readbacks are not confirmation");
+        const QList<QPair<QString,quint16>> maps={
+            {"ADJMP002",0x0230},{"ADJMP003",0x0230},{"KMJ7P003",0x02b0},{"KMJ7V001",0x02ac},
+            {"KSJ3P008",0x0240},{"KSJ3P010",0x0248},{"KSJBI009",0x0290},{"KSJBP005",0x023c},{"KSJBP007",0x023c}};
+        for(const auto &map:maps){
+            const auto layout=documentedDiscreteOutputRead(map.first);
+            const auto request=ram2JReadPayload(layout);
+            ok&=require(layout.address==map.second&&layout.count==8&&request.size()==5&&
+                u16(request,2)==map.second&&byte(request,4)==8,"2J proven force read addresses");
+        }
+        for(const QString &identity:{QString(),QStringLiteral("UNKNOWN")}){
+            Ram2JTracker tracker;QVariantMap values;
+            ok&=require(tracker.beginDiscreteOutputRead(identity,&values).isEmpty()&&
+                !tracker.waiting()&&!discreteOutputRequest(0xa1,S::ForcedOn).isEmpty(),
+                "2J missing RAM map does not prevent building common command");
+        }
+        {
+            Ram2JTracker tracker;QVariantMap values;
+            const QString identity=QStringLiteral("ADJMP002");
+            ok&=require(!tracker.begin(identity,&values).isEmpty()&&
+                tracker.beginDiscreteOutputRead(identity,&values).isEmpty(),"2J outstanding ordinary RAM blocks new readback");
+            tracker.releaseUnsent();
+            const int position=tracker.nextPosition();
+            ok&=require(tracker.beginDiscreteOutputRead(identity,&values)==QByteArray::fromHex("2300023008")&&
+                tracker.nextPosition()==position&&tracker.begin(identity,&values).isEmpty(),
+                "2J readback uses sole context without changing polling rotation");
+            ok&=require(!tracker.accept(QByteArray::fromHex("630000"),identity,&values)&&tracker.waiting(),
+                "2J malformed readback leaves request outstanding");
+            ok&=require(tracker.accept(QByteArray::fromHex("630000010a00000112"),identity,&values)&&
+                !tracker.waiting()&&values.value("_actuator_force_mask").toUInt()==0x10a&&
+                values.value("_actuator_force_value").toUInt()==0x112,"2J correlated logical readback retained");
+        }
+    }
     ok&=require(frame(learnedDataResetRequest())==QByteArray::fromHex("0231c9fc"),"2J learned-data reset frame");
     {
         QByteArray payload;

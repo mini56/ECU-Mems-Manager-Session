@@ -66,6 +66,77 @@ struct Ram2JRead {
     int count;
     QList<Ram2JField> fields;
 };
+// Lots 132/141: discrete outputs only. The command mapping is common
+// to the nine examined tables, not an ECU-identity authorization list.
+enum class DiscreteOutputState { Unknown, Normal, ForcedOff, ForcedOn };
+inline int discreteOutputBit(quint8 id)
+{
+    switch(id){
+    case 0xa1: case 0xa3: case 0xa4: case 0xa5:
+    case 0xa6: case 0xa7: case 0xa8: case 0xa9: return int(id)-0xa0;
+    default: return -1; // other services/outputs need their own semantics
+    }
+}
+inline QByteArray discreteOutputRequest(quint8 id,DiscreteOutputState state)
+{
+    if(discreteOutputBit(id)<0)return {};
+    quint8 parameter=0;
+    switch(state){
+    case DiscreteOutputState::Normal: parameter=0x00;break;
+    case DiscreteOutputState::ForcedOff: parameter=0xf0;break;
+    case DiscreteOutputState::ForcedOn: parameter=0xff;break;
+    default: return {};
+    }
+    QByteArray request;
+    request.append(char(0x30));request.append(char(id));request.append(char(parameter));
+    return request;
+}
+inline bool discreteOutputAcknowledged(quint8 id,const QByteArray &reply)
+{
+    return discreteOutputBit(id)>=0&&reply.size()==2&&byte(reply,0)==0x70&&byte(reply,1)==id;
+}
+// These are logical requests, not independent electrical feedback.
+struct DiscreteOutputReadback {
+    bool valid=false;
+    quint32 mask=0,value=0;
+    DiscreteOutputState state(quint8 id) const {
+        const int bit=discreteOutputBit(id);
+        if(!valid||bit<0)return DiscreteOutputState::Unknown;
+        const quint32 flag=quint32(1u)<<bit;
+        if(!(mask&flag))return DiscreteOutputState::Normal;
+        return value&flag?DiscreteOutputState::ForcedOn:DiscreteOutputState::ForcedOff;
+    }
+};
+// Only decode after the sole outstanding 23 request has been correlated.
+inline DiscreteOutputReadback decodeDiscreteOutputReadback(const QByteArray &reply)
+{
+    DiscreteOutputReadback result;
+    if(reply.size()!=9||byte(reply,0)!=0x63)return result;
+    for(int i=1;i<=4;++i){
+        result.mask=(result.mask<<8)|byte(reply,i);
+        result.value=(result.value<<8)|byte(reply,i+4);
+    }
+    result.valid=true;
+    return result;
+}
+// Absolute RAM interpretation requires an established layout (lot 141).
+// Missing layout means readback unavailable, never command incompatibility.
+inline Ram2JRead documentedDiscreteOutputRead(const QString &identity)
+{
+    const QString name=identity.trimmed().toUpper();
+    quint16 address=0;
+    if(name==QStringLiteral("ADJMP002")||name==QStringLiteral("ADJMP003"))address=0x0230;
+    else if(name==QStringLiteral("KMJ7P003"))address=0x02b0;
+    else if(name==QStringLiteral("KMJ7V001"))address=0x02ac;
+    else if(name==QStringLiteral("KSJ3P008"))address=0x0240;
+    else if(name==QStringLiteral("KSJ3P010"))address=0x0248;
+    else if(name==QStringLiteral("KSJBI009"))address=0x0290;
+    else if(name==QStringLiteral("KSJBP005")||name==QStringLiteral("KSJBP007"))address=0x023c;
+    if(!address)return {};
+    return {address,8,{{QStringLiteral("_actuator_force_mask"),address,4,1.0,0,true},
+                       {QStringLiteral("_actuator_force_value"),quint16(address+4),4,1.0,0,true}}};
+}
+
 inline QList<Ram2JRead> documentedRam2JReads(const QString &identity)
 {
     Ram2JLayout m{};
@@ -914,17 +985,17 @@ public:
         synchronize(identity,values);
         if(m_waiting)return {};
         if(m_plan.isEmpty())return {};
-        m_read=m_plan.at(m_next%m_plan.size());
-        const auto request=ram2JReadPayload(m_read);
-        if(request.isEmpty())return {};
-        m_requestedIdentity=identity;
-        m_waiting=true;
-        m_projectionInvalidated=false;
-        m_next=(m_next+1)%m_plan.size();
-        auto available=values->value(QStringLiteral("_measurement_available")).toMap();
-        for(const auto &field:m_read.fields)available.insert(field.key,false);
-        values->insert(QStringLiteral("_measurement_available"),available);
+        const auto request=startRead(m_plan.at(m_next%m_plan.size()),identity,values);
+        if(!request.isEmpty())m_next=(m_next+1)%m_plan.size();
         return request;
+    }
+    // On-demand readback shares the exact same outstanding-request context.
+    // It does not insert a second 8-byte window into ordinary rotation.
+    QByteArray beginDiscreteOutputRead(const QString &identity,QVariantMap *values){
+        if(!values)return {};
+        synchronize(identity,values);
+        if(m_waiting)return {};
+        return startRead(documentedDiscreteOutputRead(identity),identity,values);
     }
     // Call only if the transport confirms that no bytes were submitted.
     // A write error or an incomplete write is not that confirmation.
@@ -1013,6 +1084,18 @@ public:
         return true;
     }
 private:
+    QByteArray startRead(const Ram2JRead &read,const QString &identity,QVariantMap *values){
+        const auto request=ram2JReadPayload(read);
+        if(request.isEmpty())return {};
+        m_read=read;
+        m_requestedIdentity=identity;
+        m_waiting=true;
+        m_projectionInvalidated=false;
+        auto available=values->value(QStringLiteral("_measurement_available")).toMap();
+        for(const auto &field:m_read.fields)available.insert(field.key,false);
+        values->insert(QStringLiteral("_measurement_available"),available);
+        return request;
+    }
     bool m_waiting=false;
     bool m_projectionInvalidated=false;
     int m_next=0;
@@ -1535,6 +1618,30 @@ public:
         }
         return (coverage.responded||m_values.value(QStringLiteral("_receipt_sequence")).toULongLong()>before)
             &&!cancelled()&&transportUsable();
+    }
+
+    // Optional on-demand logical return, not part of ordinary polling.
+    // A previous 23 must terminate before another address can be requested.
+    // Failure leaves the result Unknown; no stale sample authorizes success.
+    DiscreteOutputReadback readDiscreteOutputForcing(const std::function<bool()> &cancelled)
+    {
+        if(!isOpen()||cancelled()||!transportUsable())return {};
+        const auto identity=MemsStructuredSample::ramIdentity2J(m_values);
+        if(documentedDiscreteOutputRead(identity).count!=8)return {};
+        if(m_serial.bytesAvailable()>0)m_receive.append(traceReadAll());
+        if(!consumeBeforeRam(m_receive,m_lastSent,m_ram,identity,&m_values)||
+           cancelled()||!transportUsable()||m_serial.bytesAvailable()!=0)return {};
+        const auto request=m_ram.beginDiscreteOutputRead(identity,&m_values);
+        if(request.isEmpty())return {};
+        QByteArray reply;
+        bool mayHaveSent=false;
+        const auto status=exchange(request,QByteArray::fromHex("63"),400,cancelled,&reply,&mayHaveSent);
+        if(status==Status::Timeout){
+            if(!mayHaveSent)m_ram.releaseUnsent();
+            else invalidateRam2JFields(&m_values);
+        }
+        if(status!=Status::Positive||cancelled()||!transportUsable())return {};
+        return decodeDiscreteOutputReadback(reply);
     }
 
     // C9 resets the learned-data page (lot 122), independently of CB.
