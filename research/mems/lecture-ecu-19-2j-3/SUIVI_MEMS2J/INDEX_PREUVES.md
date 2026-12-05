@@ -216,3 +216,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - [Lot 147](LOT_147_CONTROLE_COHERENT_IAC_ET_VOIES_LIBERATION.md) — audit des pointeurs et écritures type 2 sur deux BIN directs, aucun nouvel arrêt individuel prouvé; lecture cohérente à la demande masque B2/force/verrou/mouvement sur neuf cartes, tests sources non exécutés. Aucun run.
 
 - [Lot 148](LOT_148_RECALAGE_IAC_ET_LIMITES_DE_DEPLACEMENT.md) — recalage IAC distinct du forçage/verrou sur neuf ROM, cinquième état intégré à la même lecture à la demande; limites de régulation distinctes de la course mécanique (trois ASM), arrêt individuel restant ouvert. Aucun run.
+
+- [Lot 149](LOT_149_COURSE_IAC_CALIBRATION_ACTIVE_ET_ARRET.md) — saturation aval course/vitesse par calibration sur neuf ROM, signature unique indépendante du nom et voie de lecture active établie statiquement; service 32 écarté pour arrêt IAC sur deux répartiteurs directs. Recherche seule, arrêt individuel universel et valeurs actives non validés. Aucun run.
