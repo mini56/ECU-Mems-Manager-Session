@@ -27,6 +27,7 @@ typedef struct {
     bool fail_port;
     bool fail_break;
     bool fail_write;
+    DWORD failed_write_bytes; /* Fake driver-reported count on write failure. */
     unsigned fail_write_after;
     bool fail_read;
     bool partial_failed_read;
@@ -165,7 +166,9 @@ static BOOL WINAPI FakeWriteFile(HANDLE h,LPCVOID bytes,DWORD n,
     size_t cmd_n=0;
     (void)h;(void)o;
     if(g.fail_write&&g.cancel_on_failed_write)g.cancelled_by_write=true;
-    if (!wire || !written || g.fail_write || g.reject_everything ||
+    if (!wire || !written) return FALSE;
+    if(g.fail_write){*written=g.failed_write_bytes;return FALSE;}
+    if(g.reject_everything ||
         (g.fail_write_after && g.total_writes>=g.fail_write_after))return FALSE;
     *written=n;
     g.total_writes++;
@@ -552,12 +555,61 @@ int main(void)
         CHECK(mems_manager_mems2j_last_transaction(s,&result,&neg,NULL)&&result==MEMS_MANAGER_2J_PORT_FAILURE);
     }
     mems_manager_mems2j_close(s);s=NULL;
+    /* Prior positive/negative payloads survive a zero-byte failed attempt
+     * without becoming evidence of the failed transaction. */
+    for(unsigned historical=0;historical<2u;++historical)
+    for(unsigned failure=0;failure<6u;++failure){
+        reset_fake();
+        CHECK(mems_manager_mems2j_connect("COM99",&s,fake_cancel,NULL,NULL,&result));
+        if(!s)continue;
+        g.negative_faults=historical!=0u;
+        CHECK(mems_manager_mems2j_read_faults(s,raw,sizeof(raw),&length)==!historical);
+        mems_manager_framed_reply saved={0},copy={0};
+        CHECK(mems_manager_mems2j_get_last_reply(s,&saved)&&saved.terminal);
+        CHECK(saved.wire_result==(historical?MEMS_MANAGER_2J_NEGATIVE_RESPONSE:MEMS_MANAGER_2J_OK));
+        const unsigned before=g.total_writes;
+        if(failure==0u)g.cancelled_by_purge=true;
+        else if(failure==1u)g.cancel_on_purge=true;
+        else if(failure==2u)g.fail_purge=true;
+        else {g.fail_write=true;g.failed_write_bytes=failure==3u?0u:failure==4u?1u:4u;}
+        length=999;memset(raw,0xCD,sizeof(raw));
+        CHECK(!mems_manager_mems2j_read_faults(s,raw,sizeof(raw),&length));
+        CHECK(length==999&&raw[0]==0xCD&&g.total_writes==before);
+        CHECK(mems_manager_mems2j_last_transaction(s,&result,&neg,NULL)&&result==
+            (failure<2u?MEMS_MANAGER_2J_CANCELLED:failure==2u?MEMS_MANAGER_2J_PORT_FAILURE:MEMS_MANAGER_2J_WRITE_FAILURE));
+        mems_manager_exchange_timing timing={0};
+        CHECK(mems_manager_mems2j_get_exchange_timing(s,&timing)&&timing.sequence!=saved.sequence);
+        CHECK(!(timing.flags&MEMS_EXCHANGE_TX_COMPLETE));
+        if(failure<4u){
+            CHECK(mems_manager_mems2j_get_last_reply(s,&copy)&&!memcmp(&copy,&saved,sizeof(copy)));
+            s->in_callback=true;s->cycle_result_current=true;
+            CHECK(!mems_manager_mems2j_get_last_reply(s,&copy));
+            s->cycle_result_current=false;s->in_callback=false;
+        }else{
+            memset(&copy,0xCD,sizeof(copy));
+            unsigned char untouched[sizeof(copy)];memcpy(untouched,&copy,sizeof(copy));
+            CHECK(!mems_manager_mems2j_get_last_reply(s,&copy)&&!memcmp(&copy,untouched,sizeof(copy)));
+        }
+        if(failure<2u){
+            g.cancel_on_purge=false;g.cancelled_by_purge=false;g.negative_faults=false;
+            CHECK(mems_manager_mems2j_read_faults(s,raw,sizeof(raw),&length));
+            CHECK(mems_manager_mems2j_get_last_reply(s,&copy)&&copy.sequence!=saved.sequence&&copy.wire_result==MEMS_MANAGER_2J_OK);
+        }
+        mems_manager_mems2j_close(s);s=NULL;
+    }
     reset_fake();
     CHECK(mems_manager_mems2j_connect("COM99",&s,NULL,NULL,NULL,&result));
     g.fail_write_after=g.total_writes+1;
-    CHECK(!mems_manager_mems2j_read_cycle(s,collect_cycle,NULL,&success));
+    CHECK(!mems_manager_mems2j_read_cycle(s,collect_cycle,s,&success));
     CHECK(success==1&&!mems_manager_mems2j_is_open(s));
     CHECK(mems_manager_mems2j_last_transaction(s,&result,&neg,NULL)&&result==MEMS_MANAGER_2J_WRITE_FAILURE);
+    {
+        mems_manager_framed_reply preserved={0};
+        mems_manager_exchange_timing current={0};
+        CHECK(mems_manager_mems2j_get_last_reply(s,&preserved)&&preserved.terminal);
+        CHECK(mems_manager_mems2j_get_exchange_timing(s,&current)&&current.sequence!=preserved.sequence);
+        CHECK(preserved.wire_result==MEMS_MANAGER_2J_OK&&current.wire_result==MEMS_MANAGER_2J_WRITE_FAILURE);
+    }
     mems_manager_mems2j_close(s);s=NULL;
     reset_fake();
     CHECK(mems_manager_mems2j_connect("COM99",&s,fake_cancel,NULL,NULL,&result));

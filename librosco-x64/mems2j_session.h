@@ -239,9 +239,14 @@ ROSCO_API bool mems_manager_mems2j_read_rom_range(mems_manager_mems2j_session* s
 ROSCO_API bool mems_manager_mems2j_read_rom_partial(mems_manager_mems2j_session* s,
     uint32_t qualified_start,uint32_t qualified_end,uint32_t address,size_t length,
     uint32_t timeout_ms,uint8_t* output,size_t capacity,mems_2j_rom_read_report* report);
-/* Passive access to the matching payload of the latest wire exchange,
- * even after a caller-buffer/contract error or a negative response.
- * Includes a pending response if no later matching reply was received.
+/* Passive access to the matching payload of the latest exchange with
+ * reported transmitted bytes, even after a caller-buffer/contract error
+ * or a negative response. Includes a pending response if no later matching
+ * reply was received. A pre-transmission failure or a write reporting zero
+ * bytes preserves the previous payload and its own sequence/status.
+ * Compare its sequence with exchange timing to identify current vs prior
+ * evidence. A reported nonzero transfer replaces the previous record even
+ * on write failure; no previous reply is attributed to the new request.
  * Does not require an open transport; owner thread. The cycle-result
  * callback may copy the current exchange's retained payload, including
  * negative or pending replies, before the next request replaces it.

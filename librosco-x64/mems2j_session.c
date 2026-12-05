@@ -150,7 +150,7 @@ static bool configure_port(HANDLE port)
     return SetCommState(port, &dcb) && SetCommTimeouts(port, &timeout);
 }
 static bool transmit(mems_manager_mems2j_session *s,
-                     const uint8_t *bytes, size_t size)
+                     const uint8_t *bytes, size_t size,bool* transmitted)
 {
     DWORD written = 0;
     if (!s || !port_ok(s->port) || !bytes ||
@@ -175,6 +175,9 @@ static bool transmit(mems_manager_mems2j_session *s,
     memcpy(s->sent, bytes, size);
     s->sent_count = size;
     BOOL wrote=WriteFile(s->port, bytes, (DWORD)size, &written, NULL);
+    /* Even a failed or partial write can have reached the ECU. A zero
+     * driver-reported transfer, however, cannot replace prior RX evidence. */
+    *transmitted=written!=0u;
     if(wrote&&written==size){
         s->timing.tx_complete_ms=GetTickCount64();
         s->timing.flags|=MEMS_EXCHANGE_TX_COMPLETE;
@@ -349,10 +352,16 @@ static bool exchange_frame(mems_manager_mems2j_session *s,
     if(!sequence)sequence=1u;
     memset(&s->timing,0,sizeof(s->timing));
     s->timing.sequence=sequence;s->timing.requested_service=service;
-    memset(&s->last_reply,0,sizeof(s->last_reply));
-    s->last_reply.sequence=sequence;s->last_reply.requested_service=service;
     s->timing.start_ms=GetTickCount64();
-    bool ok=transmit(s,frame,frame_n);
+    bool transmitted=false;
+    bool ok=transmit(s,frame,frame_n,&transmitted);
+    /* Keep the last actual payload through pre-transmission failure.
+     * Its original sequence, service and status must remain unchanged.
+     * A reported wire attempt replaces it, even if the write failed. */
+    if(transmitted){
+        memset(&s->last_reply,0,sizeof(s->last_reply));
+        s->last_reply.sequence=sequence;s->last_reply.requested_service=service;
+    }
     if(ok){
         /* Address-less 63 reply becomes uncertain only after transmission. */
         if(service==0x23u)s->rom_reply_uncertain=true;
@@ -360,8 +369,10 @@ static bool exchange_frame(mems_manager_mems2j_session *s,
                             s->response_override_ms?s->response_override_ms:timeout_ms,payload,capacity,got);
     }
     s->timing.finish_ms=GetTickCount64();s->timing.wire_result=(uint32_t)s->last_result;
-    s->last_reply.wire_result=s->timing.wire_result;
-    s->last_reply.call_result=s->timing.wire_result;
+    if(transmitted){
+        s->last_reply.wire_result=s->timing.wire_result;
+        s->last_reply.call_result=s->timing.wire_result;
+    }
     return ok;
 }
 static bool exchange(mems_manager_mems2j_session *s,
@@ -787,7 +798,8 @@ bool mems_internal_2j_set_timeouts(mems_manager_mems2j_session *s,const mems_man
 
 bool mems_manager_mems2j_get_last_reply(const mems_manager_mems2j_session* s,mems_manager_framed_reply* out)
 {
-    if(!s||!out||(s->in_callback&&!s->cycle_result_current)||!s->last_reply.length)return false;
+    if(!s||!out||!s->last_reply.length)return false;
+    if(s->in_callback&&(!s->cycle_result_current||s->last_reply.sequence!=s->timing.sequence))return false;
     *out=s->last_reply;
     return true;
 }
