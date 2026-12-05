@@ -247,3 +247,5 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 - [Lot 146](LOT_146_RACCORDEMENT_PURGE_B1_LIBERATION_COURTE.md) — libération courte B1 qualifiée sur neuf ASM, purge proportionnelle 0–100 % raccordée au transport, worker et page, tests sources ajoutés non exécutés; B2 non résolu. Aucun run.
 
 - [Lot 147](LOT_147_CONTROLE_COHERENT_IAC_ET_VOIES_LIBERATION.md) — audit des pointeurs et écritures type 2 sur deux BIN directs, aucun nouvel arrêt individuel prouvé; lecture cohérente à la demande masque B2/force/verrou/mouvement sur neuf cartes, tests sources non exécutés. Aucun run.
+
+- [Lot 148](LOT_148_RECALAGE_IAC_ET_LIMITES_DE_DEPLACEMENT.md) — recalage IAC distinct du forçage/verrou sur neuf ROM, cinquième état intégré à la même lecture à la demande; limites de régulation distinctes de la course mécanique (trois ASM), arrêt individuel restant ouvert. Aucun run.

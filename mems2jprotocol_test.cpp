@@ -137,20 +137,26 @@ int main(int argc, char **argv)
     }
     // Lot 147: the general B2 mask, IAC manager force, lock and motion
     // are separate observations, all from one correlated RAM response.
+    // Lot 148: referencing independently inhibits normal idle control.
     {
-        struct Window { const char *rom; quint16 base; int count; };
+        struct Window { const char *rom; quint16 base; int count; quint16 refAddress; quint8 refMask; };
         const Window windows[]={
-            {"ADJMP002",0x021e,22},{"ADJMP003",0x021e,22},
-            {"KMJ7P003",0x029b,25},{"KMJ7V001",0x029e,18},
-            {"KSJBI009",0x027b,25},{"KSJBP005",0x0229,23},
-            {"KSJBP007",0x0229,23},{"KSJ3P008",0x0232,18},{"KSJ3P010",0x0232,26}
+            {"ADJMP002",0x021e,22,0x0223,4},{"ADJMP003",0x021e,22,0x0223,4},
+            {"KMJ7P003",0x029b,25,0x02a1,0x40},{"KMJ7V001",0x029e,18,0x02a4,0x40},
+            {"KSJBI009",0x027b,25,0x0280,0x40},{"KSJBP005",0x0229,23,0x022e,0x40},
+            {"KSJBP007",0x0229,23,0x022e,0x40},{"KSJ3P008",0x0232,18,0x0237,0x40},
+            {"KSJ3P010",0x0232,26,0x0237,0x40}
         };
         for(const auto &w:windows){
             const auto identity=QString::fromLatin1(w.rom);
             const auto read=documentedIacControlRead(identity);
-            ok&=require(read.address==w.base&&read.count==w.count&&read.fields.size()==4,
+            ok&=require(read.address==w.base&&read.count==w.count&&read.fields.size()==5,
                 "2J IAC combined documented window");
-            for(int flags=0;flags<16;++flags){
+            bool referenceMapped=false;
+            for(const auto &field:read.fields)
+                if(field.key==QStringLiteral("_iac_referencing"))referenceMapped=field.address==w.refAddress&&field.mask==w.refMask;
+            ok&=require(referenceMapped,"2J IAC exact reference flag map");
+            for(int flags=0;flags<32;++flags){
                 QByteArray packet(1+read.count,char(0));packet[0]=char(0x63);
                 for(const auto &field:read.fields){
                     const int offset=1+int(field.address)-int(read.address);
@@ -159,15 +165,17 @@ int main(int argc, char **argv)
                         if(flags&1)packet[offset+1]=char(4);
                     }else{
                         const int bit=field.key==QStringLiteral("iac_force_requested")?2:
-                            field.key==QStringLiteral("iac_lock_requested")?4:8;
+                            field.key==QStringLiteral("iac_lock_requested")?4:
+                            field.key==QStringLiteral("iac_moving")?8:16;
                         if(flags&bit)packet[offset]=char(quint8(packet.at(offset))|field.mask);
                     }
                 }
                 const auto state=decodeIacControlReadback(read,packet);
                 ok&=require(state.valid&&state.maskForced==bool(flags&1)&&
                     state.forceRequested==bool(flags&2)&&state.lockRequested==bool(flags&4)&&
-                    state.moving==bool(flags&8)&&state.forceReleased()==!(flags&3)&&
-                    state.normalSelectionConfirmed()==!(flags&7)&&state.noMovementReported()==!(flags&8),
+                    state.moving==bool(flags&8)&&state.referencing==bool(flags&16)&&
+                    state.forceReleased()==!(flags&3)&&
+                    state.normalSelectionConfirmed()==!(flags&23)&&state.noMovementReported()==!(flags&8),
                     "2J IAC independent state flags");
                 ok&=require(!decodeIacControlReadback(read,packet.left(packet.size()-1)).valid,
                     "2J IAC truncated observation is unknown");

@@ -496,7 +496,7 @@ inline QList<Ram2JRead> documentedRam2JReads(const QString &identity)
     return plan;
 }
 // Lot 147: a single coherent snapshot of the IAC command mask and the
-// three independent manager flags. Reuse the proven addresses, not another
+// independent manager flags (including referencing, lot 148). Reuse the proven addresses, not another
 // firmware catalogue; no ordinary read or active command is gated by this.
 inline Ram2JRead documentedIacControlRead(const QString &identity)
 {
@@ -510,10 +510,19 @@ inline Ram2JRead documentedIacControlRead(const QString &identity)
                field.key==QStringLiteral("iac_lock_requested")||
                field.key==QStringLiteral("iac_moving")){
                 result.fields.append(field);
+                if(field.key==QStringLiteral("iac_force_requested")){
+                    // Lot 148: the referencing flag is in the next byte in
+                    // all nine proven layouts. No new address is extrapolated
+                    // outside these documented maps. This is not a DTC.
+                    result.fields.append(Ram2JField{QStringLiteral("_iac_referencing"),
+                        quint16(field.address+1),1,1.0,quint8(field.mask==4?4:0x40)});
+                }
                 first=qMin(first,int(field.address));
                 last=qMax(last,int(field.address)+field.width-1);
             }
-    if(result.fields.size()!=4||last-first+1>34)return {};
+    if(result.fields.size()!=5||last-first+1>34)return {};
+    for(const auto &field:result.fields)
+        if(int(field.address)<first||int(field.address)+field.width-1>last)return {};
     result.address=quint16(first);
     result.count=last-first+1;
     return result;
@@ -553,9 +562,11 @@ inline bool decodeRam2JRead(const Ram2JRead &read,const QByteArray &payload,QVar
 
 struct IacControlReadback {
     bool valid=false;
-    bool maskForced=false,forceRequested=false,lockRequested=false,moving=false;
+    bool maskForced=false,forceRequested=false,lockRequested=false,moving=false,referencing=false;
     bool forceReleased() const{return valid&&!maskForced&&!forceRequested;}
-    bool normalSelectionConfirmed() const{return forceReleased()&&!lockRequested;}
+    // Referencing is an independent reason the normal idle controller is
+    // inhibited. Absence of the three inhibitions is not physical feedback.
+    bool normalSelectionConfirmed() const{return forceReleased()&&!lockRequested&&!referencing;}
     // A normal selection can move the stepper; this is only an ECU state.
     bool noMovementReported() const{return valid&&!moving;}
 };
@@ -563,7 +574,7 @@ inline IacControlReadback decodeIacControlReadback(const Ram2JRead &read,const Q
 {
     QVariantMap decoded;
     if(!decodeRam2JRead(read,payload,&decoded))return {};
-    for(const auto *key:{"_actuator_force_mask","iac_force_requested","iac_lock_requested","iac_moving"})
+    for(const auto *key:{"_actuator_force_mask","iac_force_requested","iac_lock_requested","iac_moving","_iac_referencing"})
         if(!decoded.contains(QString::fromLatin1(key)))return {};
     IacControlReadback result;
     result.valid=true;
@@ -571,6 +582,7 @@ inline IacControlReadback decodeIacControlReadback(const Ram2JRead &read,const Q
     result.forceRequested=decoded.value(QStringLiteral("iac_force_requested")).toBool();
     result.lockRequested=decoded.value(QStringLiteral("iac_lock_requested")).toBool();
     result.moving=decoded.value(QStringLiteral("iac_moving")).toBool();
+    result.referencing=decoded.value(QStringLiteral("_iac_referencing")).toBool();
     return result;
 }
 inline QByteArray frame(const QByteArray &payload)
