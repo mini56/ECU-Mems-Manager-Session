@@ -180,9 +180,15 @@ bool I18n::verifyEmbeddedCatalogues()
             if(!it.value().isEmpty()&&text(it.key())!=it.value())return false;
         // P09: every dedicated Analysis label must exist in the actual
         // embedded catalogue, including the timestamp format placeholder.
-        for(int key=297419601;key<=297419623;++key)
+        for(int key=297419601;key<=297419628;++key)
             if(expected.value(key).trimmed().isEmpty()||text(key)!=expected.value(key))return false;
         if(text(297419623).count(QStringLiteral("%1"))!=1)return false;
+        if(text(297419626).count(QStringLiteral("%1"))!=1||
+           text(297419626).count(QStringLiteral("%2"))!=1||
+           text(297419628).count(QStringLiteral("%1"))!=1||
+           text(297419628).contains(QStringLiteral("%2")))return false;
+        for(int key:{297419624,297419625,297419627})
+            if(text(key).contains(QStringLiteral("%1"))||text(key).contains(QStringLiteral("%2")))return false;
         // P09: complete DTC presentation catalogue, separate from the decoder.
         for(int key=297419701;key<=297419742;++key)
             if(expected.value(key).trimmed().isEmpty()||text(key)!=expected.value(key))return false;

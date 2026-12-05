@@ -103,11 +103,11 @@
         m_firmwareId=firmware;
         m_baseAddr=m_transientAddr=m_counterAddr=0;
         m_structuredPresentation=true;
-        m_final->setTitle(QStringLiteral("Injection calculée 1"));
+        m_final->setTitle(I18n::text(297419624));
         m_base->setTitle(I18n::text(7902));
-        m_transient->setTitle(QStringLiteral("Correction transitoire"));
+        m_transient->setTitle(I18n::text(297419625));
         m_transient->setUnit(QStringLiteral("%"));
-        m_counter->setTitle(QStringLiteral("État transitoire"));
+        m_counter->setTitle(I18n::text(7904));
         m_counter->setUnit(QString());
         synchronizeGaugeTitles();
         m_status->setText(I18n::text(received?7917:6803));
@@ -177,7 +177,7 @@
                 if(!key.startsWith(QStringLiteral("injection_transient_"))&&!key.startsWith(QStringLiteral("injection_async_")))continue;
                 double v=0;
                 if(MemsStructuredSample::numeric2J(values,key,now,&v))
-                    correctionDetails<<QString::fromUtf8(f.rawLabel?f.rawLabel:f.key)+QStringLiteral(" : ")+
+                    correctionDetails<<I18n::mems2JFieldLabel(key,f.label,f.rawLabel)+QStringLiteral(" : ")+
                         QString::number(v,'g',8)+QStringLiteral(" ")+QString::fromUtf8(f.unit);
             }
         m_transient->setToolTip(correctionDetails.join(QLatin1Char('\n')));
@@ -210,10 +210,10 @@ private:
         m_counterRaw->setText(I18n::text(7915).arg(m_stateReceived?QString::number(m_counterValue):QStringLiteral("--")));
         if(m_structuredPresentation){
             m_transientRaw->setText(m_transientRawReceived?
-                QStringLiteral("Correction transitoire : %1 % (0x%2)").arg(m_2JCorrection,0,'f',2)
+                I18n::text(297419626).arg(m_2JCorrection,0,'f',2)
                     .arg(m_2JCorrectionRaw,8,16,QLatin1Char('0')):
-                QStringLiteral("Correction transitoire : --"));
-            m_counterRaw->setText(QStringLiteral("État transitoire : %1").arg(m_stateReceived?QString::number(m_counterValue):QStringLiteral("--")));
+                I18n::text(297419627));
+            m_counterRaw->setText(I18n::text(297419628).arg(m_stateReceived?QString::number(m_counterValue):QStringLiteral("--")));
         }
         m_mode->setText(I18n::text(7909).arg(m_modeText.isEmpty()?I18n::text(7912):m_modeText));
     }

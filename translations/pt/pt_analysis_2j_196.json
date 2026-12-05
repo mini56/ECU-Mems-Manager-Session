@@ -21,5 +21,10 @@
   "297419620": "Injeção 4 (bruto)",
   "297419621": "Leitura DTC atual",
   "297419622": "Leitura DTC completa",
-  "297419623": "Data e hora de receção: %1"
+  "297419623": "Data e hora de receção: %1",
+  "297419624": "Injeção calculada 1",
+  "297419625": "Correção transitória",
+  "297419626": "Correção transitória: %1 % (0x%2)",
+  "297419627": "Correção transitória: --",
+  "297419628": "Estado transitório: %1"
 }

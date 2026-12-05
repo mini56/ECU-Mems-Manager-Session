@@ -21,5 +21,10 @@
   "297419620": "Einspritzung 4 (roh)",
   "297419621": "Aktuelle DTC-Lesung",
   "297419622": "Vollständige DTC-Lesung",
-  "297419623": "Empfangszeitstempel: %1"
+  "297419623": "Empfangszeitstempel: %1",
+  "297419624": "Berechnete Einspritzung 1",
+  "297419625": "Übergangskorrektur",
+  "297419626": "Übergangskorrektur: %1 % (0x%2)",
+  "297419627": "Übergangskorrektur: --",
+  "297419628": "Übergangszustand: %1"
 }

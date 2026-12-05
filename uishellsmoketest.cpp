@@ -2171,6 +2171,29 @@ bool verifyUi(MainWindow &window)
                          rc5Table->horizontalHeaderItem(col)->text()==
                             I18n::text(16820+col),
                          "RC5 DTC headings must follow selected language") && ok;
+        // P09: actual installed Injection panel; restore previous preview.
+        {
+            const QString previous=window.property("offlineEcuPresentation").toString();
+            window.clearOfflineEcuPresentation();
+            const bool preview=window.showOfflineEcuPresentation(QStringLiteral("2J"));
+            const auto *raw=window.findChild<QWidget*>(QStringLiteral("injectionRawPanel"));
+            const auto contains=[&](const QString &expected){
+                if(!raw)return false;
+                for(const auto *label:raw->findChildren<QLabel*>())
+                    if(label->text()==expected)return true;
+                return false;
+            };
+            ok=check(preview&&contains(I18n::text(297419627))&&
+                     contains(I18n::text(297419628).arg(QStringLiteral("--"))),
+                     "2J offline Injection raw labels follow six languages")&&ok;
+            const bool legacy=window.showOfflineEcuPresentation(QStringLiteral("1.9"));
+            ok=check(legacy&&contains(I18n::text(7914).arg(QStringLiteral("--")))&&
+                     contains(I18n::text(7915).arg(QStringLiteral("--")))&&
+                     !contains(I18n::text(297419627)),
+                     "Leaving 2J restores legacy Injection raw labels")&&ok;
+            if(previous.isEmpty())window.clearOfflineEcuPresentation();
+            else window.showOfflineEcuPresentation(previous);
+        }
     }
 
     // Test the actual installed MainWindow Analysis page, NOT a separate

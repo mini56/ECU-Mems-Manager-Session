@@ -355,3 +355,5 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 - [Lot 197 — P09 DTC](SUIVI_CORRECTIONS_SESSION_354.md#lot-197--p09--traductions-dtc-2j-et-rapports) : 81 positions couvertes, 42 clés × six langues, présentation et rapport raccordés, tests source non exécutés. P09 ouverte; aucun run.
 
 - [Lot 198 — P09 raccordements résiduels (reprise)](SUIVI_CORRECTIONS_SESSION_354.md#lot-198--p09--raccordements-résiduels-reprise-sur-sources) : libellés communs, adaptation, Test 2J et réponses IA; contrôle final restant, P09 ouverte, aucun run.
+
+- [Lot 199 — P09 clôturée sur sources](SUIVI_CORRECTIONS_SESSION_354.md#lot-199--p09--injection-et-contrôle-de-fin-sur-sources) : Injection raccordée, cinq clés × six langues, formats préservés, assertions source préparées. P10 courante; aucun run.

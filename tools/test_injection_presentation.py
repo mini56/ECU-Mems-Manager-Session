@@ -39,3 +39,22 @@ assert 'm_counterMaximum=40u;' in dashboard
 assert 'm_transient->setAvailable(injectionTransientGaugeAvailable(stateReceived,stateKnown));' in dashboard
 controller=(root/'mappedinjection_runtime_part2.inc').read_text(encoding='utf-8').split('static bool responseMode',1)[1]
 assert 'm_dashboard->appendSample(finalMs,baseMs,transientMs,baseRaw,transientRaw,stateRaw,transientRawReceived,stateReceived,stateKnown);' in controller
+
+# P09: native 2J labels, unchanged percentage/byte semantics.
+for key in (297419624, 297419625, 7904):
+    assert f'setTitle(I18n::text({key}))' in dashboard
+for key in (297419626, 297419627, 297419628):
+    assert f'I18n::text({key})' in dashboard
+assert 'correctionDetails<<I18n::mems2JFieldLabel(key,f.label,f.rawLabel)' in dashboard
+assert 'm_transient->setUnit(QStringLiteral("%"));' in dashboard
+assert 'm_counter->setRange(0,255);' in dashboard
+for lang in ('fr','en','de','es','it','pt'):
+    j=json.loads((root/'translations'/lang/f'{lang}_analysis_2j_196.json').read_text(encoding='utf-8'))
+    for key in range(297419624,297419629):
+        assert j[str(key)].strip()
+    assert re.findall(r'%[12]',j['297419626'])==['%1','%2']
+    assert re.findall(r'%[12]',j['297419628'])==['%1']
+    for key in (297419624,297419625,297419627):
+        assert not re.search(r'%[12]',j[str(key)])
+    if lang=='fr':
+        assert [j[str(key)] for key in range(297419624,297419629)]==["Injection calculée 1","Correction transitoire","Correction transitoire : %1 % (0x%2)","Correction transitoire : --","État transitoire : %1"]
