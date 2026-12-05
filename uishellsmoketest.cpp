@@ -2544,6 +2544,21 @@ int runUiShellSmokeTest(QApplication &app)
                 const QString id=QString::fromLatin1(selection);
                 preview=window.showOfflineEcuPresentation(id)&&preview;
                 const bool structured=id==QStringLiteral("2J")||id==QStringLiteral("3");
+                // Both lambda cards use the nominal sensor estimate only for 2J.
+                for(const char *name:{"m_lambda_voltage","e_lambda"}){
+                    auto *g=window.findChild<QObject*>(QString::fromLatin1(name));
+                    preview=preview&&g;
+                    if(!g)continue;
+                    if(id==QStringLiteral("2J")){
+                        preview=preview&&g->property("sessionGaugeMin").toDouble()==0.0&&
+                            g->property("sessionGaugeMax").toDouble()==1000.0&&
+                            g->property("sessionGaugeTitle").toString()==I18n::mems2JAdditionalLabel(
+                                QStringLiteral("lambda_sensor_estimated_mv"),QStringLiteral("Tension sonde lambda estimée"))&&
+                            g->property("session220Unavailable").toBool()&&
+                            !g->property("sessionCorrectionValue").isValid();
+                    }else preview=preview&&!g->property("sessionGaugeMax").isValid()&&
+                        !g->property("sessionCorrectionValue").isValid();
+                }
                 // Only 2J Aperçu reuses the advance card for calculated injection.
                 auto *overviewGauge=window.findChild<QObject*>(QStringLiteral("m_ignition_advance"));
                 auto *settingsAdvance=window.findChild<QObject*>(QStringLiteral("e_ignition_advance"));
