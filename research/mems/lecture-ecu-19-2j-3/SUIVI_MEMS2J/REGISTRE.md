@@ -259,3 +259,5 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 - [Lot 152](LOT_152_IAC_FORCAGE_CALIBRATION_ET_RETOUR_ETAT.md) — forçage indépendant par calibration frc_stepper_posn, sentinelle FFFF, drapeau spécifique dans les fenêtres de retour sur neuf ROM; réactivation conditionnelle après libération démontrée; scan binaire ciblé des écritures directes. Aucun nouvel arrêt individuel prouvé, valeurs actives non lues. Recherche seule, aucun run.
 
 - [Lot 153 — Intégration des essais 2J](LOT_153_INTEGRATION_ESSAIS_2J.md) : intégration partielle, lectures IAC/calibrations et essais instrumentaux, contrôles sources ; compilation et validation physique non effectuées.
+
+- [Lot 154 — Lecture C1 mémorisée et IAC commune](LOT_154_INTEGRATION_LECTURE_C1_ET_IAC_COMMUNE.md) : lecture passive C1 sur neuf cartes, position commune 61/12 sans carte RAM, contrôles sources ajoutés non exécutés ; pas de test actif C1/C2/B2 ni run.
