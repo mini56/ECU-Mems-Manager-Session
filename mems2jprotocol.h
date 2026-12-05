@@ -193,6 +193,8 @@ struct DiscreteOutputTestResult {
     bool engineStopped=false;
     bool interrupted=false;
     bool recoveryRequired=false;
+    // Monotonic host timings; not an ECU or electrical pulse duration.
+    qint64 hostReleaseRequestOffsetMs=-1,hostReleaseExchangeEndOffsetMs=-1,hostReadbackEndOffsetMs=-1;
     DiscreteCommandReceipt start,release;
     bool releaseAccepted() const {
         return release.acknowledged&&!release.acknowledgementAmbiguous&&
@@ -677,6 +679,24 @@ inline IacControlReadback decodeIacControlReadback(const Ram2JRead &read,const Q
     result.referencing=decoded.value(QStringLiteral("_iac_referencing")).toBool();
     result.calibrationForced=decoded.value(QStringLiteral("_iac_calibration_forced")).toBool();
     return result;
+}
+// Flatten observations for the existing text/JSON experiment report.
+// A missing second snapshot never confirms persistence or normal selection.
+inline void appendIacObservationState(QVariantMap *report,const IacControlReadback &state,
+                                      const QString &suffix=QString())
+{
+    if(!report||!state.valid)return;
+    const auto put=[&](const char *key,bool value){
+        report->insert(QString::fromLatin1(key)+suffix,value);
+    };
+    put("B2_mask",state.maskForced);
+    put("IAC_force_requested",state.forceRequested);
+    put("IAC_lock_requested",state.lockRequested);
+    put("IAC_moving",state.moving);
+    put("IAC_referencing",state.referencing);
+    put("IAC_calibration_forced",state.calibrationForced);
+    put("IAC_force_released",state.forceReleased());
+    put("IAC_normal_selection",state.normalSelectionConfirmed());
 }
 inline QByteArray frame(const QByteArray &payload)
 {
@@ -1639,6 +1659,27 @@ inline bool decodeMeasurement(quint8 id, const QByteArray &p, QVariantMap *out)
     return decoded;
 }
 
+// Export only fields actually projected by the current ordinary 61 reply.
+// Reuse the normal decoder, with no second interpretation or cached fallback.
+inline bool appendFreshObservationFields(const QVariantMap &values,quint8 id,
+    qulonglong prior,const QStringList &keys,const QString &suffix,QVariantMap *report)
+{
+    if(!report)return false;
+    const auto seq=values.value(QStringLiteral("_receipt_sequence")).toULongLong();
+    if(seq<=prior)return false;
+    const auto sources=values.value(QStringLiteral("_measurement_sources")).toMap();
+    const auto available=values.value(QStringLiteral("_measurement_available")).toMap();
+    const auto sequences=values.value(QStringLiteral("_measurement_field_sequence")).toMap();
+    bool copied=false;
+    for(const auto &key:keys){
+        if(!values.contains(key)||!sources.contains(key)||sources.value(key).toUInt()!=id||
+           !available.value(key).toBool()||sequences.value(key).toULongLong()!=seq)continue;
+        report->insert(QStringLiteral("_test2j_")+key+suffix,values.value(key));
+        copied=true;
+    }
+    return copied;
+}
+
 // Documented 25 ms recessive interval, plus the archived RoverMEMS
 // implementation's additional 50 ms. Retry only absent wake response.
 inline constexpr int wakeHighMs(unsigned attempt){return attempt==0?25:75;}
@@ -1916,29 +1957,42 @@ public:
         const bool mapped=documentedIacObservationLayout(identity,&layout);
         report.insert(QStringLiteral("firmware"),identity);
         report.insert(QStringLiteral("address_map_available"),mapped);
-        // 61/12 is a common protocol read, independent of absolute RAM maps.
-        QByteArray positionReply;
-        if(!cancelled()&&transportUsable()&&exchange(QByteArray::fromHex("2112"),QByteArray::fromHex("6112"),400,cancelled,&positionReply)==Status::Positive&&positionReply.size()>=4){
-            decodeMeasurement(0x12,positionReply,&m_values);
-            const quint16 raw=u16(positionReply,2);
-            report.insert(QStringLiteral("_test2j_iac_estimated_half_steps"),raw>=0x8000?int(raw)-65536:int(raw));
-        }
+        QElapsedTimer observationTimer;observationTimer.start();
+        const auto ordinary=[&](quint8 id,const QStringList &keys,const QString &suffix,QByteArray *received=nullptr){
+            if(cancelled()||!transportUsable())return false;
+            QByteArray request;request.append(char(0x21));request.append(char(id));
+            QByteArray packet;
+            const auto prior=m_values.value(QStringLiteral("_receipt_sequence")).toULongLong();
+            const auto status=exchange(request,payloadPrefix(id),400,cancelled,&packet);
+            if(status!=Status::Positive||cancelled()||!transportUsable())return false;
+            if(!decodeMeasurement(id,packet,&m_values)||
+               !appendFreshObservationFields(m_values,id,prior,keys,suffix,&report))return false;
+            if(received)*received=packet;
+            return true;
+        };
+        // Common observations also work with an unknown or absent RAM map.
+        const auto position=[&](const QString &suffix){
+            QByteArray packet;
+            if(ordinary(0x12,{QStringLiteral("idle_steps")},suffix,&packet)&&packet.size()>=4){
+                const quint16 raw=u16(packet,2);
+                report.insert(QStringLiteral("_test2j_iac_estimated_half_steps")+suffix,raw>=0x8000?int(raw)-65536:int(raw));
+                report.insert(QStringLiteral("_test2j_position_observation_offset_ms")+suffix,observationTimer.elapsed());
+            }
+        };
+        position(QString());
+        ordinary(0x14,{QStringLiteral("engine_status_raw"),QStringLiteral("idle_control_closed_loop"),
+            QStringLiteral("engine_cranking"),QStringLiteral("engine_started"),QStringLiteral("engine_stopped")},QString());
+        ordinary(0x15,{QStringLiteral("output_status_raw")},QString());
+        ordinary(0x16,{QStringLiteral("purge_requested_percent")},QString());
+        ordinary(0x18,{QStringLiteral("diagnostic_status_raw")},QString());
         if(mapped){
             // Observe the auxiliary overrides, not a physical output or DTC.
             const auto outputs=readDiscreteOutputForcing(cancelled);
             const auto auxiliary=auxiliaryOverrideObservation(outputs);
             for(auto it=auxiliary.cbegin();it!=auxiliary.cend();++it)report.insert(it.key(),it.value());
             const auto state=readIacControlState(cancelled);
-            if(state.valid){
-                report.insert(QStringLiteral("B2_mask"),state.maskForced);
-                report.insert(QStringLiteral("IAC_force_requested"),state.forceRequested);
-                report.insert(QStringLiteral("IAC_lock_requested"),state.lockRequested);
-                report.insert(QStringLiteral("IAC_moving"),state.moving);
-                report.insert(QStringLiteral("IAC_referencing"),state.referencing);
-                report.insert(QStringLiteral("IAC_calibration_forced"),state.calibrationForced);
-                report.insert(QStringLiteral("IAC_force_released"),state.forceReleased());
-                report.insert(QStringLiteral("IAC_normal_selection"),state.normalSelectionConfirmed());
-            }
+            appendIacObservationState(&report,state);
+            if(state.valid)report.insert(QStringLiteral("_test2j_IAC_state_offset_ms"),observationTimer.elapsed());
             const auto read=[&](const Ram2JRead &window,QVariantMap *out){
                 if(!out||window.count==0||cancelled()||!transportUsable()||
                    identity!=MemsStructuredSample::ramIdentity2J(m_values))return false;
@@ -1999,7 +2053,12 @@ public:
                     m_values.insert(QStringLiteral("_measurement_available"),available);
                 }
             }
+            const auto finalState=readIacControlState(cancelled);
+            appendIacObservationState(&report,finalState,QStringLiteral("_after"));
+            if(finalState.valid)report.insert(QStringLiteral("_test2j_IAC_state_offset_ms_after"),observationTimer.elapsed());
         } // documented address-dependent observations only
+        position(QStringLiteral("_after"));
+        report.insert(QStringLiteral("_test2j_observation_elapsed_ms"),observationTimer.elapsed());
         reply.clear();
         if(!cancelled()&&transportUsable()&&exchange(QByteArray::fromHex("2109"),QByteArray::fromHex("6109"),400,cancelled,&reply)==Status::Positive){
             decodeMeasurement(0x09,reply,&m_values);
@@ -2176,12 +2235,17 @@ private:
         // even on manual stop or disconnect request, while the link survives.
         if(result.start.mayHaveSent&&!result.start.refused){
             const auto cleanupCancelled=[this](){return !transportUsable();};
+            result.hostReleaseRequestOffsetMs=hold.elapsed();
             result.release=sendOutputRequest(id,releaseRequest,cleanupCancelled);
+            result.hostReleaseExchangeEndOffsetMs=hold.elapsed();
             // 70/ID does not echo the parameter. A late start ACK could look
             // exactly like a release ACK: never credit it in this case.
             result.release.acknowledgementAmbiguous=uncertainStart;
-            if(transportUsable())
+            if(transportUsable()){
                 result.release.observed=readDiscreteOutputForcing(cleanupCancelled).state(id);
+                if(result.release.observed!=DiscreteOutputState::Unknown)
+                    result.hostReadbackEndOffsetMs=hold.elapsed();
+            }
             if(uncertainStart||!result.releaseAccepted())
                 m_discreteRecoveryRequired=true;
         }
