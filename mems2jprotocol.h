@@ -1221,6 +1221,19 @@ public:
         if(!request.isEmpty())m_next=(m_next+1)%m_plan.size();
         return request;
     }
+    // Page/recording policy affects only the automatic RAM rotation.
+    // Pausing must neither advance the cursor nor discard an outstanding 23.
+    QByteArray beginBackground(const QString &identity,QVariantMap *values,bool required){
+        return required?begin(identity,values):QByteArray{};
+    }
+    void finishBackgroundCycle(QVariantMap *values,bool required){
+        // Keep received bytes/timestamps for historical evidence, but do
+        // not present the deliberately unpolled RAM cache as a live sample.
+        // A late terminal response may resolve its original context during
+        // an ordinary exchange; no reset or address reassignment occurs.
+        if(!required&&values&&!values->value(QStringLiteral("_ram_field_addresses")).toMap().isEmpty())
+            invalidateRam2JFields(values);
+    }
     // On-demand readback shares the exact same outstanding-request context.
     // It does not insert a second 8-byte window into ordinary rotation.
     QByteArray beginDiscreteOutputRead(const QString &identity,QVariantMap *values){
@@ -1825,7 +1838,8 @@ public:
         return true;
     }
 
-    bool readCycle(const std::function<bool()> &cancelled)
+    bool readCycle(const std::function<bool()> &cancelled,
+                   bool supplementaryRamRequired=true)
     {
         if (!isOpen() || cancelled()) return false;
         const auto before=m_values.value(QStringLiteral("_receipt_sequence")).toULongLong();
@@ -1879,7 +1893,7 @@ public:
             if(m_serial.bytesAvailable()>0)m_receive.append(traceReadAll());
             const bool clearContext=consumeBeforeRam(m_receive,m_lastSent,m_ram,identity,&m_values);
             const auto request=clearContext&&!cancelled()&&transportUsable()&&m_serial.bytesAvailable()==0
-                ?m_ram.begin(identity,&m_values):QByteArray{};
+                ?m_ram.beginBackground(identity,&m_values,supplementaryRamRequired):QByteArray{};
             if(!request.isEmpty()){
                 QByteArray reply;
                 bool mayHaveSent=false;
@@ -1898,6 +1912,7 @@ public:
                 }
             }
         }
+        m_ram.finishBackgroundCycle(&m_values,supplementaryRamRequired);
         return (coverage.responded||m_values.value(QStringLiteral("_receipt_sequence")).toULongLong()>before)
             &&!cancelled()&&transportUsable();
     }
