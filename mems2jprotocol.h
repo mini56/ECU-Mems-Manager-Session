@@ -121,6 +121,38 @@ inline DiscreteOutputReadback decodeDiscreteOutputReadback(const QByteArray &rep
 }
 // Absolute RAM interpretation requires an established layout (lot 141).
 // Missing layout means readback unavailable, never command incompatibility.
+// Lot 143: an ACK is acceptance of a request, never electrical feedback.
+// An ambiguous start may leave the output forced even without a positive ACK.
+struct DiscreteCommandReceipt {
+    bool mayHaveSent=false;
+    bool acknowledged=false;
+    bool refused=false;
+    bool acknowledgementAmbiguous=false;
+    DiscreteOutputState observed=DiscreteOutputState::Unknown;
+    bool logicallyConfirmed(DiscreteOutputState expected) const {
+        return expected!=DiscreteOutputState::Unknown&&observed==expected;
+    }
+};
+struct DiscreteOutputTestResult {
+    bool sessionGranted=false;
+    bool engineStopped=false;
+    bool interrupted=false;
+    bool recoveryRequired=false;
+    DiscreteCommandReceipt start,release;
+    bool releaseAccepted() const {
+        return release.acknowledged&&!release.acknowledgementAmbiguous&&
+            (release.observed==DiscreteOutputState::Unknown||
+             release.logicallyConfirmed(DiscreteOutputState::Normal));
+    }
+};
+// Exact fresh response, not cached values or a firmware list.
+inline bool discreteSessionGranted(const QByteArray &reply){
+    return reply.size()>=3&&byte(reply,0)==0x61&&byte(reply,1)==0x18&&byte(reply,2)==3;
+}
+inline bool discreteEngineStopped(const QByteArray &reply){
+    return reply.size()>=4&&byte(reply,0)==0x61&&byte(reply,1)==0x09&&u16(reply,2)==0;
+}
+
 inline Ram2JRead documentedDiscreteOutputRead(const QString &identity)
 {
     const QString name=identity.trimmed().toUpper();
@@ -1644,6 +1676,68 @@ public:
         return decodeDiscreteOutputReadback(reply);
     }
 
+    // Synchronous test on the existing serial owner; no polling or another
+    // request may run concurrently. The caller must immobilize the vehicle
+    // and satisfy the physical precautions appropriate to the selected output.
+    // The one-second host hold follows the existing actuator delay test.
+    // This is not a guarantee of ECU/physical duration or electrical stop.
+    DiscreteOutputTestResult testDiscreteOutput(quint8 id,DiscreteOutputState forced,
+                                                const std::function<bool()> &cancelled)
+    {
+        DiscreteOutputTestResult result;
+        result.recoveryRequired=m_discreteRecoveryRequired;
+        if(!isOpen()||!transportUsable()||cancelled()||m_discreteRecoveryRequired||
+           discreteOutputBit(id)<0||
+           (forced!=DiscreteOutputState::ForcedOn&&forced!=DiscreteOutputState::ForcedOff))
+            return result;
+        // A fresh session-level measurement is required by the 30/04 mask.
+        // Never elevate access, retry a refused command or depend on identity.
+        QByteArray reply;
+        const auto session=exchange(QByteArray::fromHex("2118"),QByteArray::fromHex("6118"),400,cancelled,&reply);
+        if(session==Status::Positive){
+            decodeMeasurement(0x18,reply,&m_values);
+            result.sessionGranted=discreteSessionGranted(reply);
+        }
+        if(!result.sessionGranted||cancelled()||!transportUsable())return result;
+        reply.clear();
+        const auto speed=exchange(QByteArray::fromHex("2109"),QByteArray::fromHex("6109"),400,cancelled,&reply);
+        if(speed==Status::Positive){
+            decodeMeasurement(0x09,reply,&m_values);
+            result.engineStopped=discreteEngineStopped(reply);
+        }
+        if(!result.engineStopped||cancelled()||!transportUsable())return result;
+
+        QElapsedTimer hold;
+        hold.start();
+        result.start=sendDiscreteOutput(id,forced,cancelled);
+        const bool uncertainStart=result.start.mayHaveSent&&!result.start.acknowledged&&!result.start.refused;
+        if(result.start.acknowledged&&!cancelled()&&transportUsable()){
+            result.start.observed=readDiscreteOutputForcing(cancelled).state(id);
+            if(result.start.observed==DiscreteOutputState::Unknown||
+               result.start.logicallyConfirmed(forced)){
+                while(hold.elapsed()<1000&&!cancelled()&&transportUsable())
+                    QThread::msleep(10);
+            }
+        }
+        result.interrupted=cancelled()||!transportUsable();
+        // An explicitly refused or definitely unsent start does not justify
+        // modifying an existing force. Otherwise attempt individual release
+        // even on manual stop or disconnect request, while the link survives.
+        if(result.start.mayHaveSent&&!result.start.refused){
+            const auto cleanupCancelled=[this](){return !transportUsable();};
+            result.release=sendDiscreteOutput(id,DiscreteOutputState::Normal,cleanupCancelled);
+            // 70/ID does not echo the parameter. A late start ACK could look
+            // exactly like a release ACK: never credit it in this case.
+            result.release.acknowledgementAmbiguous=uncertainStart;
+            if(transportUsable())
+                result.release.observed=readDiscreteOutputForcing(cleanupCancelled).state(id);
+            if(uncertainStart||!result.releaseAccepted())
+                m_discreteRecoveryRequired=true;
+        }
+        result.recoveryRequired=m_discreteRecoveryRequired;
+        return result;
+    }
+
     // C9 resets the learned-data page (lot 122), independently of CB.
     // Explicit user request only; no firmware whitelist or automatic retry.
     ReplyStatus resetLearnedData(const std::function<bool()> &cancelled,QByteArray *reply,bool *mayHaveSent,LearnedResetReadback *readback)
@@ -1734,9 +1828,25 @@ public:
         m_receive.clear(); m_lastSent.clear();
         m_values.clear(); m_faults.clear();
         m_primaryPosition=0; m_extraPosition=0; m_ram.reset();
+        m_discreteRecoveryRequired=false;
     }
 
 private:
+    DiscreteCommandReceipt sendDiscreteOutput(quint8 id,DiscreteOutputState state,
+                                               const std::function<bool()> &cancelled)
+    {
+        DiscreteCommandReceipt result;
+        const auto request=discreteOutputRequest(id,state);
+        if(request.isEmpty()||!isOpen()||cancelled()||!transportUsable())return result;
+        QByteArray prefix;prefix.append(char(0x70));prefix.append(char(id));
+        QByteArray reply;
+        const auto status=exchange(request,prefix,400,cancelled,&reply,&result.mayHaveSent);
+        result.acknowledged=(status==Status::Positive||status==Status::StoppedPositive)&&
+            discreteOutputAcknowledged(id,reply);
+        result.refused=(status==Status::Negative||status==Status::StoppedNegative)&&
+            reply.size()==3&&byte(reply,0)==0x7f&&byte(reply,1)==0x30;
+        return result;
+    }
     qint64 traceWrite(const QByteArray &bytes)
     {
         const qint64 n=m_serial.write(bytes);
@@ -1851,6 +1961,7 @@ private:
     int m_primaryPosition=0, m_extraPosition=0;
     Ram2JTracker m_ram;
     bool m_ready=false;
+    bool m_discreteRecoveryRequired=false;
 };
 }
 #endif // MEMS2JPROTOCOL_H
