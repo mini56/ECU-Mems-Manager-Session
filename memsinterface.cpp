@@ -837,6 +837,22 @@ quint64 MEMSInterface::request2JDiscreteTest(quint8 id,bool forcedOn,bool physic
     return m_discrete2JToken;
 }
 
+quint64 MEMSInterface::request2JPurgeTest(int hundredthsPercent,bool physicalPrecautionsConfirmed)
+{
+    QMutexLocker lock(&m_discrete2JMutex);
+    if(!physicalPrecautionsConfirmed||Mems2JProtocol::purgeForceRequest(hundredthsPercent).isEmpty()||
+       ecuFamily()!=MemsEcuFamily::Mems2J||diagnosticMode()!=MemsDiagnosticMode::Normal||
+       m_connectedState.loadAcquire()==0||m_disconnectRequested.loadAcquire()!=0||
+       m_shutdownRequested.loadAcquire()!=0||m_discrete2JToken!=0)
+        return 0;
+    if(++m_discrete2JSequence==0)++m_discrete2JSequence;
+    m_discrete2JToken=m_discrete2JSequence;
+    m_discrete2JId=0xb1;
+    m_purge2JDuty=hundredthsPercent;
+    m_discrete2JCancelled=false;
+    return m_discrete2JToken;
+}
+
 void MEMSInterface::cancel2JDiscreteTest(quint64 token)
 {
     QMutexLocker lock(&m_discrete2JMutex);
@@ -848,11 +864,13 @@ void MEMSInterface::service2JDiscreteTest()
     quint64 token=0;
     quint8 id=0;
     bool forcedOn=false;
+    int purgeDuty=0;
     {
         QMutexLocker lock(&m_discrete2JMutex);
         token=m_discrete2JToken;
         id=m_discrete2JId;
         forcedOn=m_discrete2JForcedOn;
+        purgeDuty=m_purge2JDuty;
     }
     if(!token)return;
     const auto cancelled=[this,token](){
@@ -865,8 +883,9 @@ void MEMSInterface::service2JDiscreteTest()
     DiscreteOutputTestResult result;
     if(!cancelled()&&m_mems2j&&ecuFamily()==MemsEcuFamily::Mems2J&&
        diagnosticMode()==MemsDiagnosticMode::Normal)
-        result=m_mems2j->testDiscreteOutput(id,forcedOn?DiscreteOutputState::ForcedOn:
-                                           DiscreteOutputState::ForcedOff,cancelled);
+        result=id==0xb1?m_mems2j->testPurgeOutput(purgeDuty,cancelled):
+            m_mems2j->testDiscreteOutput(id,forcedOn?DiscreteOutputState::ForcedOn:
+                                          DiscreteOutputState::ForcedOff,cancelled);
     else result.interrupted=cancelled();
     // Do not conflate an ACK, the logical readback and the physical output.
     const auto receipt=[](const DiscreteCommandReceipt &r){
