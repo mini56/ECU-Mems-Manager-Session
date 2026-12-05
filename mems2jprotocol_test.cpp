@@ -203,6 +203,43 @@ int main(int argc, char **argv)
         ok&=require(!IacControlReadback{}.forceReleased()&&!IacControlReadback{}.normalSelectionConfirmed()&&
             !IacControlReadback{}.noMovementReported(),"2J missing IAC observation never confirms release");
     }
+    // Lots 137/140/149/152: mapped observations and 24-bit active calibration.
+    {
+        const auto key=QStringLiteral("_test2j_calibration_word");
+        IacObservationLayout layout{};
+        ok&=require(documentedIacObservationLayout(QStringLiteral("KSJ3P008"),&layout)&&
+            layout.pointer==0x28&&layout.course==0x26&&layout.speed==0x1c&&
+            layout.force==0xe0&&layout.timeout==0x246&&layout.c2==0x248&&
+            layout.counter==0x14a&&layout.command==0x1ff&&layout.state==0x530&&
+            layout.selected==0xcc&&layout.demanded==0xe8,"2J exact observation map");
+        ok&=require(!documentedIacObservationLayout(QStringLiteral("UNKNOWN"),&layout),
+            "2J unmapped absolute address never guessed");
+        auto window=activeCalibrationWord(key,0x116b00,0x26);
+        ok&=require(ram2JReadPayload(window)==QByteArray::fromHex("23116b2602"),
+            "2J calibration address retains its upper byte");
+        QVariantMap decoded;
+        ok&=require(decodeRam2JRead(window,QByteArray::fromHex("63ffff"),&decoded)&&
+            decoded.value(key).toUInt()==65535,"2J calibration FFFF sentinel retained unsigned");
+        ok&=require(!decodeRam2JRead(window,QByteArray::fromHex("63ff"),&decoded),
+            "2J short calibration reply not accepted");
+        for(quint32 base:{0u,0x0ffffeu,0x100001u,0x120000u,0xffffffffu})
+            ok&=require(activeCalibrationWord(key,base,0x26).count==0,"2J invalid calibration pointer");
+        ok&=require(activeCalibrationWord(key,0x11fffe,2).count==0&&
+            ram2JReadPayload(observationWord(key,0xffff,2)).isEmpty()&&
+            ram2JReadPayload(observationWord(key,0x11ffff,2)).isEmpty(),
+            "2J full requested span must stay in proven address range");
+        Ram2JTracker tracker;
+        QVariantMap values;
+        const auto identity=QStringLiteral("KSJ3P008");
+        ok&=require(!tracker.begin(identity,&values).isEmpty()&&
+            tracker.beginObservationRead(identity,window,&values).isEmpty(),
+            "2J experiment cannot overtake ordinary RAM request");
+        tracker.releaseUnsent();
+        ok&=require(tracker.beginObservationRead(identity,window,&values)==QByteArray::fromHex("23116b2602")&&
+            tracker.begin(identity,&values).isEmpty()&&
+            tracker.accept(QByteArray::fromHex("630123"),identity,&values)&&
+            values.value(key).toUInt()==0x123,"2J experiment uses correlated RAM context");
+    }
     ok&=require(frame(learnedDataResetRequest())==QByteArray::fromHex("0231c9fc"),"2J learned-data reset frame");
     {
         QByteArray payload;
