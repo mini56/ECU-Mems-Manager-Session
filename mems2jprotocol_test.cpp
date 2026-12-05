@@ -1923,6 +1923,64 @@ int main(int argc, char **argv)
             v.value("rpm").toInt()==1268&&tracker.waiting(),
             "354 ordinary measurements recover independently of pending RAM");
     }
+    // Lot 160: actual SESSION 354 truncated/invalid ordinary responses.
+    // The following intact read must not be hidden behind the expired
+    // prefix. No arbitrary packet length or ROM whitelist is introduced.
+    {
+        struct Case{const char *oldTx,*oldRx,*nextTx,*nextRx;};
+        const Case cases[]={
+            {"0221193c","1c6119000042800000180000005a0000000000000000000000000080ca","02210a2d","10610a271007b507b627100000001d00007f"},
+            {"0221072a","825810c9a4ff","0221082b","046108019f0d"},
+            {"02210326","1461030b1588","02210225","0461020b1082"},
+            {"02210528","046141fc66","0221092c","0461090489fb"},
+            {"02210023","1661000d860d860d8608b80bad0bad025110c4fc08b807","02210225","0461020d86fa"},
+            {"0221092c","82584220b5","0221193c","1c6119000042800000180000005a000000000000000000000000000000ca"}
+        };
+        for(const auto &c:cases){
+            const auto oldTx=QByteArray::fromHex(c.oldTx),oldRx=QByteArray::fromHex(c.oldRx);
+            const auto nextTx=QByteArray::fromHex(c.nextTx),nextRx=QByteArray::fromHex(c.nextRx);
+            QVariantMap values;Ram2JTracker tracker;
+            const auto rom=QString();
+            QByteArray buffer=oldTx+oldRx,payload;
+            while(takeFramedPayload(buffer,oldTx,&payload)){
+                ok&=require(!payload.startsWith(QByteArray::fromHex("61")+oldTx.mid(2,1)),
+                    "354 damaged previous read cannot update its measurement");
+            }
+            ok&=require(!unpack(oldRx,nullptr)&&unpack(nextRx,nullptr),
+                "354 captured corrupt then valid envelopes");
+            const auto fragment=buffer;
+            ok&=require(prepareOrdinaryRead(buffer,oldTx,tracker,rom,&values,false)==0&&buffer==fragment,
+                "354 no expiry: preserve remaining fragment");
+            ok&=require(prepareOrdinaryRead(buffer,oldTx,tracker,rom,&values,true)==int(fragment.size())&&buffer.isEmpty(),
+                "354 expired unframed bytes do not block next read");
+            buffer=nextTx+nextRx;
+            ok&=require(takeFramedPayload(buffer,nextTx,&payload)&&
+                payload==nextRx.mid(1,nextRx.size()-2)&&buffer.isEmpty(),
+                "354 exact next ordinary response recovered");
+        }
+        // Complete late frames arriving BEFORE the next TX are consumed
+        // under the previous context, not misattributed to the new read.
+        QVariantMap values;Ram2JTracker tracker;
+        decodeMeasurement(0x09,QByteArray::fromHex("61090064"),&values);
+        decodeMeasurement(0x0e,QByteArray::fromHex("610e616164646a6a6d6d7070303030303232"),&values);
+        const auto rom=MemsStructuredSample::ramIdentity2J(values);
+        const auto request=tracker.begin(rom,&values);
+        const auto echo=frame(request);
+        const auto sequence=MemsStructuredSample::fieldReceiptSequence(values,"rpm");
+        QByteArray buffer=frame(QByteArray::fromHex("61090489"))+QByteArray::fromHex("82584220b5");
+        ok&=require(prepareOrdinaryRead(buffer,echo,tracker,rom,&values,true)==5&&buffer.isEmpty()&&tracker.waiting()&&
+            MemsStructuredSample::fieldReceiptSequence(values,"rpm")==sequence&&values.value("rpm").toInt()==100&&
+            values.value("_unattributed_21").toMap().value("61/09").toString()==QStringLiteral("61090489"),
+            "354 abandoned bytes neither release RAM nor create a fresh ordinary measurement");
+        const auto complete=frame(ramReply);
+        buffer=complete.left(4);
+        ok&=require(prepareOrdinaryRead(buffer,echo,tracker,rom,&values,false)==0&&buffer==complete.left(4),
+            "354 unexpired partial RAM response preserved");
+        buffer+=complete.mid(4);
+        ok&=require(prepareOrdinaryRead(buffer,echo,tracker,rom,&values,true)==0&&buffer.isEmpty()&&
+            !tracker.waiting()&&values.value("injection_base1_ms").toDouble()==3.0,
+            "354 complete late RAM response still resolves its original address before new TX");
+    }
     // Lot 120: old complete frames before a new ordinary read cannot
     // refresh its measurements, including a reply with the same ID.
     {
