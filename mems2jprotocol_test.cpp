@@ -2067,6 +2067,43 @@ int main(int argc, char **argv)
         ok&=require(!drainQueuedWrite(400,queue,[](int){return true;},clock,[](){return true;}),
             "cancellation prevents further blocking writes");
     }
+    // Lot 164: an overview-only pause neither sends nor advances a RAM
+    // request. A previous lost reply remains reserved, including across
+    // a later request to resume full acquisition.
+    {
+        const auto rom=QStringLiteral("ADJMP002");
+        const auto plan=documentedRam2JReads(rom);
+        Ram2JTracker tracker;QVariantMap v;
+        decodeMeasurement(0x09,QByteArray::fromHex("61090064"),&v);
+        tracker.synchronize(rom,&v);
+        ok&=require(!plan.isEmpty()&&tracker.beginBackground(rom,&v,false).isEmpty()&&
+            !tracker.waiting()&&tracker.nextPosition()==0,"overview alone sends no background RAM");
+        const auto first=tracker.beginBackground(rom,&v,true);
+        const auto cursor=tracker.nextPosition();
+        ok&=require(first==ram2JReadPayload(plan.first())&&tracker.waiting(),
+            "recording or other page restores normal RAM request");
+        ok&=require(tracker.beginBackground(rom,&v,false).isEmpty()&&tracker.waiting()&&
+            tracker.nextPosition()==cursor&&tracker.beginBackground(rom,&v,true).isEmpty(),
+            "pause/resume preserves sole pending address");
+        QByteArray payload(1+plan.first().count,char(0));payload[0]=char(0x63);
+        ok&=require(tracker.accept(payload,rom,&v)&&!tracker.waiting(),
+            "late RAM result still belongs to original address");
+        const auto addresses=v.value("_ram_field_addresses").toMap();
+        const auto previousTimes=v.value("_received_at");
+        tracker.finishBackgroundCycle(&v,false);
+        ok&=require(!addresses.isEmpty()&&v.value("_received_at")==previousTimes&&
+            v.value("_ram_field_addresses").toMap()==addresses&&
+            MemsStructuredSample::fieldAvailableForDisplay(v,"rpm",QDateTime::currentMSecsSinceEpoch()),
+            "overview pause keeps history and ordinary measurement");
+        for(auto it=addresses.cbegin();it!=addresses.cend();++it)
+            ok&=require(!MemsStructuredSample::fieldLastAttemptAccepted(v,it.key()),
+                "unpolled RAM field is historical rather than current");
+        ok&=require(tracker.beginBackground(rom,&v,true)==ram2JReadPayload(plan.at(cursor)),
+            "full demand resumes original rotation without dropping a window");
+        tracker.accept(QByteArray::fromHex("7f2331"),rom,&v);
+        ok&=require(tracker.beginBackground(QStringLiteral("UNKNOWN1"),&v,true).isEmpty()&&
+            v.value("rpm").toDouble()==100,"unknown ROM keeps ordinary data");
+    }
     // All cached plans reproduce the original request order over two
     // rotations. Switching ROMs or resetting must not reuse old addresses.
     {
