@@ -646,3 +646,4 @@ jobs:
 
 # Declenchement explicite de la compilation SESSION 354.
 # Relance SESSION 354 après correction de compilation MSVC du test 2J (330d816).
+# Déclenchement autorisé par utilisateur : validation x64 après lot 201 (P12).
