@@ -942,15 +942,13 @@ void SummaryTab::update2JData(const QVariantMap &values, const QString &family,b
     if(table->isRowHidden(row)!=(globalRow>=count))table->setRowHidden(row,globalRow>=count);
     if (globalRow>=count) continue;
     const Field &f=fields[globalRow];
-    if (QTableWidgetItem *item=table->item(row,0))
-    {
-      item->setText(f.rawLabel?QString::fromUtf8(f.rawLabel):f.label?I18n::text(f.label):QString::fromLatin1(f.key));
-    }
     const QString key=QString::fromLatin1(f.key);
+    const QString title=is2J?I18n::mems2JFieldLabel(key,f.label,f.rawLabel):
+        f.rawLabel?QString::fromUtf8(f.rawLabel):f.label?I18n::text(f.label):key;
+    if (QTableWidgetItem *item=table->item(row,0))item->setText(title);
     const bool rawOnly=key.endsWith(QStringLiteral("_raw"),Qt::CaseInsensitive);
     const bool state=is2J&&QString::fromLatin1(f.unit)==QStringLiteral("0/1");
     const QString unit=state?QString():is2J&&key==QStringLiteral("idle_steps")?I18n::text(29065):QString::fromUtf8(f.unit);
-    const QString title=f.rawLabel?QString::fromUtf8(f.rawLabel):f.label?I18n::text(f.label):key;
     QString tip=title+QStringLiteral("\n")+(rawOnly?I18n::text(29112):(unit.isEmpty()?I18n::text(29114):unit));
     const QString packet=is2J?MemsStructuredSample::dataRowPacket2J(values,key,QString::fromLatin1(f.packet)):QString();
     const QString refusal=is2J?MemsStructuredSample::latest2JBlockRefusal(values,packet):QString();

@@ -879,17 +879,22 @@ QString IaMemsService::structuredAnswer(const QString &question) const
     if(dtcRequest&&!history&&!m_structuredReport.isEmpty())return heading+QStringLiteral("\n")+m_structuredReport;
     // Resolve the new output-request fields through the same shared labels
     // as the measurement pages, without calling a request physical feedback.
-    auto extraLabel=[&](const QString &key,QString *unit){
+    auto extraLabel=[&](const QString &key,QString *unit,bool localized=true){
         if(m_structuredFamily==QStringLiteral("MEMS 2J")&&key.startsWith(QStringLiteral("output_request_"))){
             const auto list=MemsStructuredDisplay::additional2JFields();
             for(int i=0;i<list.count;++i){
                 const auto &f=list.rows[i];
                 if(key!=QString::fromLatin1(f.key))continue;
                 if(unit)*unit=QString::fromUtf8(f.unit);
-                return QString::fromUtf8(f.rawLabel);
+                return localized?I18n::mems2JAdditionalLabel(key,QString::fromUtf8(f.rawLabel)):QString::fromUtf8(f.rawLabel);
             }
         }
         return IaMemsNa::commonReceivedFieldLabel(key,unit);
+    };
+    const auto extraMentioned=[&](const QString &key,const QString &label){
+        return IaResponseLogic::structuredFieldMentioned(question,key,label)||
+            (m_structuredFamily==QStringLiteral("MEMS 2J")&&key.startsWith(QStringLiteral("output_request_"))&&
+             IaResponseLogic::structuredFieldMentioned(question,key,extraLabel(key,nullptr,false)));
     };
     // Keep targeted questions about oil, air, cam, injector and other
     // existing fields on the measurement route, not documentary fallback.
@@ -898,7 +903,7 @@ QString IaMemsService::structuredAnswer(const QString &question) const
         if(IaResponseLogic::structuredFieldMentioned(question,QString::fromLatin1(field.key),fieldLabel(field)))named=true;
     for(auto it=m_structuredValues.cbegin();it!=m_structuredValues.cend();++it)
         if(IaMemsNa::structuredExtraField(it.key(),it.value(),MemsStructuredSample::receivedAt(m_structuredValues,it.key()))&&
-           IaResponseLogic::structuredFieldMentioned(question,it.key(),extraLabel(it.key(),nullptr)))named=true;
+           extraMentioned(it.key(),extraLabel(it.key(),nullptr)))named=true;
     if(!named&&!history&&!general&&!dtcRequest&&intent==IaResponseLogic::Intent::None)return QString();
     const bool targeted=named&&!history&&intent==IaResponseLogic::Intent::None;
     auto append=[&](const Field &field){
@@ -928,7 +933,7 @@ QString IaMemsService::structuredAnswer(const QString &question) const
             if(!IaMemsNa::structuredExtraField(it.key(),it.value(),MemsStructuredSample::receivedAt(m_structuredValues,it.key())))continue;
             QString unit;
             const QString label=extraLabel(it.key(),&unit);
-            if(!IaResponseLogic::structuredFieldMentioned(question,it.key(),label)&&
+            if(!extraMentioned(it.key(),label)&&
                (targeted||!IaResponseLogic::structuredFieldSelected(intent,it.key(),history)))continue;
             bool listed=false;for(const auto &field:fields)if(it.key()==QString::fromLatin1(field.key)){listed=true;break;}
             if(listed)continue;

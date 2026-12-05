@@ -2004,6 +2004,29 @@ bool verifyUi(MainWindow &window)
                      "2J six-language DTC components, raw masks, list and report")&&ok;
             updateErrorDetails(&window,false,nullptr);
         }
+        // P09: common field labels share the existing catalogue; test the
+        // measurement widget through its public API, not private renderers.
+        {
+            bool labelsOk=true;int named=0;
+            const auto fields=MemsStructuredDisplay::fields(false);
+            for(int i=0;i<fields.count;++i){
+                const auto &f=fields.rows[i];if(!f.rawLabel)continue;
+                ++named;
+                const auto translated=I18n::mems2JFieldLabel(QString::fromLatin1(f.key),f.label,f.rawLabel);
+                labelsOk=labelsOk&&!translated.isEmpty()&&!translated.startsWith(QLatin1Char('['))&&
+                    (language==QStringLiteral("fr")?translated==QString::fromUtf8(f.rawLabel):true);
+            }
+            SummaryTab probe;
+            probe.update2JData(QVariantMap{},QStringLiteral("MEMS 2J"),false,true);
+            bool injection=false;
+            for(auto *table:probe.findChildren<QTableWidget*>())
+                for(int row=0;row<table->rowCount();++row)
+                    if(!table->isRowHidden(row)&&table->item(row,0)&&table->item(row,0)->text()==I18n::text(297419607))injection=true;
+            ok=check(labelsOk&&named==10&&injection&&
+                I18n::mems2JFieldLabel(QStringLiteral("injection_adaptation_us"))==
+                I18n::mems2JAdditionalLabel(QStringLiteral("injection_adaptation_us"),QStringLiteral("Adaptation injection 1")),
+                "2J common field labels and offline measurement table share existing translations")&&ok;
+        }
         // P09: exercise live and replay labels through the actual Analysis
         // widget, not merely the existence of the translation files.
         {

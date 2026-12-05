@@ -19,6 +19,7 @@ public:
     static QString text(const QString &source);
     static QString text(int key);
     static QString mems2JAdditionalLabel(const QString &key,const QString &fallback);
+    static QString mems2JFieldLabel(const QString &key,int numeric=0,const char *description=nullptr);
     static QString mems2JAdditionalText(const QString &source);
     static QString language();
     static QString disconnectedStatus();

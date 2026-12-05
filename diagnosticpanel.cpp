@@ -820,8 +820,7 @@ void DiagnosticPanel::rebuildStructured(bool offline)
                 const auto &f=list.rows[i];const QString key=QString::fromLatin1(f.key);
                 if(key==QStringLiteral("faults_raw")||(!offline&&!values.contains(key))||shown.contains(key))continue;
                 shown<<key;
-                const QString name=f.rawLabel?(f.label==0?
-                    I18n::mems2JAdditionalLabel(key,QString::fromUtf8(f.rawLabel)):QString::fromUtf8(f.rawLabel)):I18n::text(f.label);
+                const QString name=I18n::mems2JFieldLabel(key,f.label,f.rawLabel);
                 const QString unit=QString::fromUtf8(f.unit);
                 if(offline){
                     addCheck(name,QStringLiteral("--"),I18n::text(29048),QString::fromLatin1(f.packet)+QStringLiteral(" ")+unit);

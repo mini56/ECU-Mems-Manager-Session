@@ -209,39 +209,7 @@ static void configureAnalysisVisibleScroll(QAbstractScrollArea *area, Qt::Scroll
 // named common/legacy fields use the dedicated Analysis translations.
 static QString analysis2JLabel(const QString &key,int numeric=0,const char *description=nullptr)
 {
-    static const struct {const char *key;int id;} labels[]={
-        {"lambda_voltage_v",297419601},
-        {"fuel_temp_c",297419602},
-        {"idle_target_correction_rpm",297419603},
-        {"ignition_correction_deg",297419604},
-        {"coil1_ms",297419605},
-        {"coil2_ms",297419606},
-        {"injection_calculated1_ms",297419607},
-        {"injection_calculated2_ms",297419608},
-        {"injection_calculated3_ms",297419609},
-        {"injection_calculated4_ms",297419610},
-        {"lambda_o2_raw",297419611},
-        {"fuel_raw",297419612},
-        {"idle_target_rpm",297419613},
-        {"idle_offset_raw10",297419614},
-        {"coil1_raw",297419615},
-        {"coil2_raw",297419616},
-        {"injector1_raw",297419617},
-        {"injector2_raw",297419618},
-        {"injector3_raw",297419619},
-        {"injector4_raw",297419620},
-        {"_faults_current",297419621},
-        {"_faults_complete",297419622}
-    };
-    for(const auto &label:labels)
-        if(key==QString::fromLatin1(label.key))return I18n::text(label.id);
-    for(const auto list:{MemsStructuredDisplay::fields(false),MemsStructuredDisplay::additional2JFields()})
-        for(int i=0;i<list.count;++i){
-            const auto &f=list.rows[i];
-            if(key!=QString::fromLatin1(f.key))continue;
-            return f.rawLabel?I18n::mems2JAdditionalLabel(key,QString::fromUtf8(f.rawLabel)):I18n::text(f.label);
-        }
-    return description?QString::fromUtf8(description):numeric?I18n::text(numeric):key;
+    return I18n::mems2JFieldLabel(key,numeric,description);
 }
 
 static QString friendlyColumnName(const QString &rawName)

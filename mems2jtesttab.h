@@ -2,6 +2,7 @@
 #define MEMS2JTESTTAB_H
 #include "memsinterface.h"
 #include "i18n.h"
+#include "mems2jfaultpresentation.h"
 #include "ecucommunicationlog.h"
 #include <QWidget>
 #include <QLabel>
@@ -136,7 +137,7 @@ public:
             ++m_reads;
             const auto field=[&](const char *key){return values.contains(QString::fromLatin1(key))?values.value(QString::fromLatin1(key)).toString():QStringLiteral("--");};
             append(I18n::text(19025).arg(QString::number(m_reads),field("rpm"),field("battery_v"),field("map_kpa")));
-            if(values.contains(QStringLiteral("faults_raw")))append(QStringLiteral("DTC: ")+field("faults_raw")+QStringLiteral(" ")+faults.join(QStringLiteral("; ")));
+            if(values.contains(QStringLiteral("faults_raw")))append(QStringLiteral("DTC: ")+field("faults_raw")+QStringLiteral(" ")+Mems2JFaultPresentation::labels(faults).join(QStringLiteral("; ")));
         });
         connect(m_mems,&MEMSInterface::failedToConnect,this,[this](const QString &port){if(m_active){append(I18n::text(19049).arg(port));finish(19051);}});
         connect(m_mems,&MEMSInterface::readError,this,[this]{if(m_active){append(I18n::text(19053));finish(19053);}});

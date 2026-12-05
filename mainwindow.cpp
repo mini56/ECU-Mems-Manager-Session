@@ -1787,14 +1787,14 @@ void MainWindow::renderStructuredPresentation(MemsEcuFamily sampleFamily,const Q
           setProperty("session2JFuelLabelTip",m_ui->emi_shorttermftrim->toolTip());
           setProperty("session2JLongTrimLabel",m_ui->m_long_trim_label->text());
       }
-      m_ui->emi_shorttermftrim->setText(QStringLiteral("Adaptation injection 1"));
+      m_ui->emi_shorttermftrim->setText(I18n::mems2JFieldLabel(QStringLiteral("injection_adaptation_us")));
       m_ui->emi_shorttermftrim->setToolTip(QStringLiteral("61/3A — fa_adapt_offset[1]"));
       m_ui->e_FuelTrim_lcd->display(number("injection_adaptation_us",0));
       if(auto *unit=findChild<QLabel*>(QStringLiteral("session217InjectionUnit")))unit->setText(QStringLiteral("µs"));
       m_ui->e_IdleDecay_lcd->display(QStringLiteral("--"));
       m_ui->e_IdleSpeed_lcd->display(number("idle_target_correction_rpm",0));
       m_ui->e_IgnitionAdvance_lcd->display(number("ignition_correction_deg",1));
-      m_ui->m_long_trim_label->setText(QStringLiteral("Adaptation injection 1"));
+      m_ui->m_long_trim_label->setText(I18n::mems2JFieldLabel(QStringLiteral("injection_adaptation_us")));
       const QString adaptation=number("injection_adaptation_us",0);
       m_ui->m_long_trim->setText(adaptation==QStringLiteral("--")?adaptation:adaptation+QStringLiteral(" µs"));
       // The actuator position readback is in steps, not a percent of a
@@ -1959,7 +1959,8 @@ void MainWindow::renderStructuredPresentation(MemsEcuFamily sampleFamily,const Q
         const bool state=QString::fromLatin1(f.unit)==QStringLiteral("0/1");
         const QString unit=key==QStringLiteral("idle_steps")?I18n::text(29065):
           state?QString():QString::fromUtf8(f.unit);
-        const QString title=f.rawLabel?QString::fromUtf8(f.rawLabel):I18n::text(f.label);
+        const QString title=is2J?I18n::mems2JFieldLabel(key,f.label,f.rawLabel):
+            f.rawLabel?QString::fromUtf8(f.rawLabel):I18n::text(f.label);
         QString help=rawOnly?I18n::text(29112):unit;
         if(sampleFamily==MemsEcuFamily::Mems2J){
           const QString extra=raw2JTemperatureHelp(key);
