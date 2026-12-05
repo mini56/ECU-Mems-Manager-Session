@@ -703,6 +703,8 @@ void MainWindow::setupWidgets()
   // Ajout de l'onglet "Analyse" (lecture de fichiers CSV enregistrés)
   AnalysisTab *analysisTab = new AnalysisTab(this);
   m_ui->Tab_main->addTab(analysisTab, I18n::text(7018) /* EN: Analysis */);
+  connect(m_ui->Tab_main,&QTabWidget::currentChanged,this,[this](int){update2JAcquisitionNeeds();});
+  update2JAcquisitionNeeds();
 
   // connect menu item signals
   connect(m_ui->m_exitAction, SIGNAL(triggered()), this, SLOT(onExitSelected()));
@@ -1030,8 +1032,20 @@ void MainWindow::onConnectClicked()
   startConnectionAttempt(origin.isEmpty()?QStringLiteral("barre_superieure"):origin);
 }
 
+void MainWindow::update2JAcquisitionNeeds()
+{
+  if(!m_mems||!m_logger||!m_ui->Tab_main)return;
+  auto *page=m_ui->Tab_main->currentWidget();
+  auto *overview=findChild<QWidget*>(QStringLiteral("overview_tab"));
+  // Recognize the actual page, including a possible scroll-area wrapper.
+  // Any unknown page keeps the existing full acquisition.
+  const bool overviewOnly=page&&overview&&(page==overview||page->isAncestorOf(overview));
+  m_mems->set2JAcquisitionNeeds(overviewOnly,m_logger->recordingRequested());
+}
+
 void MainWindow::startConnectionAttempt(const QString &origin)
 {
+  update2JAcquisitionNeeds();
   clearOfflineEcuPresentation();
   m_activeSerialPort.clear();
   m_rawEcuIdText.clear();
@@ -3431,6 +3445,9 @@ void MainWindow::onReadSuccess()
 void MainWindow::onStartLogging()
 {
   m_logger->EcuIdTransmitted(m_recordingEcuIdentity.isEmpty() ? m_ui->m_ecuIdLabel->text() : m_recordingEcuIdentity);
+  // Enable full demand before the file is opened, so a newly started
+  // recording does not intentionally run another overview-only cycle.
+  m_mems->set2JAcquisitionNeeds(false,true);
   if (m_logger->openLog(m_ui->m_logFileNameBox->text()))
   {
 	m_ui->m_startLoggingButton->setEnabled(false);
@@ -3440,6 +3457,7 @@ void MainWindow::onStartLogging()
   }
   else
   {
+    update2JAcquisitionNeeds();
     QMessageBox::warning(this, I18n::text(7054) /* EN: Error */, I18n::text(7055) /* EN: Failed to open log file (%1). */.arg(m_logger->getLogPath()), QMessageBox::Ok);
   }
 }
@@ -3450,6 +3468,7 @@ void MainWindow::onStartLogging()
 void MainWindow::onStopLogging()
 {
   m_logger->closeLog();
+  update2JAcquisitionNeeds();
   m_ui->m_stopLoggingButton->setEnabled(false);
   m_ui->m_startLoggingButton->setStyleSheet("");
   m_ui->m_startLoggingButton->setEnabled(true);
