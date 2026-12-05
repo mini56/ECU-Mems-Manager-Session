@@ -551,6 +551,24 @@ inline QList<Received2JRow> received2JRows(const QVariantMap &values,qint64 now)
 }
 // Additional fully decoded fields share the existing scrolling data rows.
 // Keep the original received bytes as separate evidence, without collapsing them.
+// One passive status for both data pages, distinct from strict diagnostic
+// freshness. Do not equate an ordinary polling interval with a failed read.
+inline bool currentDataRow2J(const QVariantMap &values,const QString &key,qint64 now){
+    if(values.value(QStringLiteral("_terminal_receipt")).toBool())return false;
+    if(key==QStringLiteral("faults_raw"))return currentFaultRead(values,now);
+    if(complementaryDiagnostic2JField(key))return currentComplementaryDiagnostic2J(values,key,now);
+    if(variantLambda2JField(key))return currentVariantLambda2J(values,key,now);
+    return fieldAvailableForDisplay(values,key,now);
+}
+// A grouped 61 reply may supply a common field normally documented under
+// a different ID. Use the actual source for display/refusal attribution.
+inline QString dataRowPacket2J(const QVariantMap &values,const QString &key,const QString &documented){
+    const auto sources=values.value(QStringLiteral("_measurement_sources")).toMap();
+    bool ok=false;
+    const uint id=sources.value(key).toUInt(&ok);
+    return ok&&id<=255u&&receivedAt(values,key)>0?
+        QStringLiteral("61/%1").arg(id,2,16,QLatin1Char('0')).toUpper():documented;
+}
 inline QList<Received2JRow> received2JDisplayRows(const QVariantMap &values,qint64 now){
     QList<Received2JRow> rows;
     const auto fields=MemsStructuredDisplay::additional2JFields();
@@ -558,7 +576,6 @@ inline QList<Received2JRow> received2JDisplayRows(const QVariantMap &values,qint
     const auto sources=values.value(QStringLiteral("_measurement_sources")).toMap();
     const auto ramAddresses=values.value(QStringLiteral("_ram_field_addresses")).toMap();
     const auto fieldTimes=values.value(QStringLiteral("_received_at")).toMap();
-    const auto fieldStatus=values.value(QStringLiteral("_measurement_available")).toMap();
     for(int i=0;i<fields.count;++i){
         const auto &f=fields.rows[i];
         const QString key=QString::fromLatin1(f.key);
@@ -572,9 +589,7 @@ inline QList<Received2JRow> received2JDisplayRows(const QVariantMap &values,qint
             QStringLiteral("0x")+QString::number(raw.value(key).toUInt(),16).toUpper():
             unit==QStringLiteral("0/1")?(values.value(key).toBool()?QStringLiteral("Oui"):QStringLiteral("Non")):
             QString::number(values.value(key).toDouble(),'g',12)+(unit.isEmpty()?QString():QStringLiteral(" ")+unit);
-        // Same passive availability rule as fieldAvailableForDisplay:
-        // explicit last-attempt state takes precedence over legacy age.
-        const bool current=fieldStatus.contains(key)?fieldStatus.value(key).toBool():fresh(at,now);
+        const bool current=currentDataRow2J(values,key,now);
         rows.append(Received2JRow{address,raw.value(key).toString(),interpreted,at,
             current,false,QString::fromUtf8(f.rawLabel),key});
     }

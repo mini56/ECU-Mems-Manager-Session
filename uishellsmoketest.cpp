@@ -686,8 +686,20 @@ bool verifyUi(MainWindow &window)
         sample.insert(QStringLiteral("injector4_raw"),0);
         sample.insert(QStringLiteral("_read_refusals"),QVariantMap{{QStringLiteral("2125"),QStringLiteral("7F2110")}});
         sample.insert(QStringLiteral("_read_refusals_sequence"),QVariantMap{{QStringLiteral("2125"),1}});
+        // The former fixture expected a 0C byte without a 0C packet, and
+        // asserted [4] instead of the renderer's two-digit [04].
+        const auto receiptAt=QDateTime::currentMSecsSinceEpoch();
+        QVariantMap stamps,status;
+        for(const char *key:{"battery_v","DATA_00_RAW","DATA_06_RAW","ignition_on"}){
+            stamps.insert(QString::fromLatin1(key),receiptAt);
+            status.insert(QString::fromLatin1(key),true);
+        }
+        sample.insert(QStringLiteral("_received_at"),stamps);
+        sample.insert(QStringLiteral("_measurement_available"),status);
+        sample.insert(QStringLiteral("_measurement_packets"),QVariantMap{{QStringLiteral("0C"),QByteArray::fromHex("610c00000000")}});
+        sample.insert(QStringLiteral("_measurement_packets_at"),QVariantMap{{QStringLiteral("0C"),receiptAt}});
         summary->update2JData(sample,QStringLiteral("MEMS 2J"));
-        ok=check(visibleRows()==32,"Every decoded 2J field and real refusal must have a row")&&ok;
+        ok=check(visibleRows()==36,"Every decoded 2J field, four received 0C bytes and real refusal must have a row")&&ok;
         bool raw1=false,raw2=false,rawBattery=false,yes=false,extraByte=false,refused=false;
         for(QTableWidget *table:summary->findChildren<QTableWidget*>())
             for(int r=0;r<table->rowCount();++r)if(!table->isRowHidden(r)){
@@ -697,7 +709,7 @@ bool verifyUi(MainWindow &window)
                 rawBattery|=raw==QStringLiteral("12345");
                 const QString title=table->item(r,0)->text();
                 yes|=title==I18n::text(29141)&&table->item(r,3)->text()==I18n::text(29038);
-                extraByte|=title==QStringLiteral("61/0C [4]")&&raw==QStringLiteral("0");
+                extraByte|=title==QStringLiteral("61/0C [04]")&&raw==QStringLiteral("0");
                 refused|=title==I18n::text(29147)&&raw==QStringLiteral("7F2110");
             }
         ok=check(raw1&&raw2&&rawBattery&&yes&&extraByte&&refused,"2J raw groups, values, boolean states and actual refusals preserved")&&ok;
@@ -743,10 +755,14 @@ bool verifyUi(MainWindow &window)
                  throttleLed&&throttleLed->isHidden(),
                  "legacy errors restored after 2J disconnect")&&ok;
         QVariantMap completeReceipt=sample;
-        completeReceipt.insert(QStringLiteral("_measurement_packets"),QVariantMap{{QStringLiteral("00"),QByteArray::fromHex("6100aabb0001")}});
-        completeReceipt.insert(QStringLiteral("_measurement_packets_at"),QVariantMap{{QStringLiteral("00"),qint64(1)}});
+        auto packets=completeReceipt.value(QStringLiteral("_measurement_packets")).toMap();
+        auto packetTimes=completeReceipt.value(QStringLiteral("_measurement_packets_at")).toMap();
+        packets.insert(QStringLiteral("00"),QByteArray::fromHex("6100aabb0001"));
+        packetTimes.insert(QStringLiteral("00"),receiptAt);
+        completeReceipt.insert(QStringLiteral("_measurement_packets"),packets);
+        completeReceipt.insert(QStringLiteral("_measurement_packets_at"),packetTimes);
         summary->update2JData(completeReceipt,QStringLiteral("MEMS 2J"));
-        ok=check(visibleRows()==36,"all four supplementary bytes and refusal remain visible in existing tables")&&ok;
+        ok=check(visibleRows()==40,"four new bytes appended without losing four previous bytes or refusal")&&ok;
         bool zeroByte=false;
         for(auto *table:summary->findChildren<QTableWidget*>())for(int row=0;row<table->rowCount();++row)
             if(!table->isRowHidden(row)&&table->item(row,0)->text()==QStringLiteral("61/00 [04]"))
@@ -757,7 +773,7 @@ bool verifyUi(MainWindow &window)
             int rawRows=0;
             for(auto *panel:raw->findChildren<QWidget*>(QStringLiteral("structured2JBytes")))
                 rawRows+=panel->layout()->count()/4;
-            ok=check(rawRows==5&&raw->property("session2JRawRows").toBool(),"raw data page shows every byte and refusal")&&ok;
+            ok=check(rawRows==9&&raw->property("session2JRawRows").toBool(),"raw data page shows eight actual bytes and refusal")&&ok;
             clearRawData2JBytes(raw);
             ok=check(!raw->property("session2JRawRows").toBool(),"legacy raw data layout restored")&&ok;
         }

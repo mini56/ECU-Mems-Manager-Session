@@ -3053,6 +3053,34 @@ int main(int argc, char **argv)
         ok&=require(recorded.value("_read_refusals").toMap().value("2109").toString()=="7F2131",
             "refusal survives existing journal metadata");
     }
+    // Lot 172: one current/historical decision for the existing data pages.
+    {
+        using namespace MemsStructuredSample;
+        QVariantMap data;
+        decodeMeasurement(0x06,QByteArray::fromHex("61061557156201ce02300397"),&data);
+        const auto at=receivedAt(data,"rpm");
+        ok&=require(dataRowPacket2J(data,"rpm","61/09")=="61/06"&&
+            dataRowPacket2J(data,"battery_v","61/10")=="61/10"&&
+            currentDataRow2J(data,"rpm",at+20000)&&!fieldCurrentForReport(data,"rpm",at+20000),
+            "actual grouped source and passive rotation independent of strict diagnostic age");
+        retainReadRefusal(&data,QByteArray::fromHex("2109"),QByteArray::fromHex("7f2110"));
+        ok&=require(currentDataRow2J(data,"rpm",at+20000)&&
+            latest2JBlockRefusal(data,dataRowPacket2J(data,"rpm","61/09")).isEmpty(),
+            "a different refused block is not the source of the accepted field");
+        beginMeasurementAttempt(&data,0x06);
+        ok&=require(!currentDataRow2J(data,"rpm",at+20000)&&data.contains("rpm")&&receivedAt(data,"rpm")==at,
+            "failed actual source retains evidence but is not current");
+        decodeMeasurement(0x09,QByteArray::fromHex("61090000"),&data);
+        ok&=require(currentDataRow2J(data,"rpm",QDateTime::currentMSecsSinceEpoch())&&
+            data.value("rpm").toDouble()==0&&dataRowPacket2J(data,"rpm","61/09")=="61/09",
+            "real zero and new individual source remain valid");
+        const auto snapshot=readReceivedEvidenceJson(receivedEvidenceJson(data));
+        ok&=require(currentDataRow2J(snapshot,"rpm",QDateTime::currentMSecsSinceEpoch())&&
+            dataRowPacket2J(snapshot,"rpm","61/09")=="61/09","recorded provenance preserved");
+        data.insert("_terminal_receipt",true);
+        ok&=require(!currentDataRow2J(data,"rpm",QDateTime::currentMSecsSinceEpoch()),
+            "terminal evidence is not current passive data");
+    }
     // Lot 171: stable row identity, independent of arrival order or count.
     {
         using namespace MemsStructuredSample;

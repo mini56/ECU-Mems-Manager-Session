@@ -773,6 +773,7 @@ void SummaryTab::update2JData(const QVariantMap &values, const QString &family,b
   const auto protocolFields=MemsStructuredDisplay::fields(is3);
   const Field *fields=partial?fieldsPartial:protocolFields.rows;
   const int count=partial?int(sizeof(fieldsPartial)/sizeof(fieldsPartial[0])):protocolFields.count;
+  const qint64 now=QDateTime::currentMSecsSinceEpoch();
   QVector<int> faultTextRows;
   const bool refreshColumns=!m_showing2J ||
       m_table0->isRowHidden(9)!=(count<=9) ||
@@ -808,12 +809,14 @@ void SummaryTab::update2JData(const QVariantMap &values, const QString &family,b
     const QString unit=state?QString():is2J&&key==QStringLiteral("idle_steps")?I18n::text(29065):QString::fromUtf8(f.unit);
     const QString title=f.rawLabel?QString::fromUtf8(f.rawLabel):f.label?I18n::text(f.label):key;
     QString tip=title+QStringLiteral("\n")+(rawOnly?I18n::text(29112):(unit.isEmpty()?I18n::text(29114):unit));
-    const QString refusal=is2J?MemsStructuredSample::latest2JBlockRefusal(values,QString::fromLatin1(f.packet)):QString();
+    const QString packet=is2J?MemsStructuredSample::dataRowPacket2J(values,key,QString::fromLatin1(f.packet)):QString();
+    const QString refusal=is2J?MemsStructuredSample::latest2JBlockRefusal(values,packet):QString();
     if(!refusal.isEmpty())tip+=QStringLiteral("\n")+refusal;
     const qint64 ms=values.value(QStringLiteral("_received_at")).toMap().value(key).toLongLong();
     if(ms>0)tip+=QStringLiteral("\n")+QDateTime::fromMSecsSinceEpoch(ms).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss"));
-    if(values.contains(key)&&!MemsStructuredSample::fieldCurrentForReport(values,key,QDateTime::currentMSecsSinceEpoch()))
-        tip+=QStringLiteral("\n")+I18n::text(2974001);
+    const bool current=is2J?MemsStructuredSample::currentDataRow2J(values,key,now):
+        MemsStructuredSample::fieldCurrentForReport(values,key,now);
+    if(values.contains(key)&&!current)tip+=QStringLiteral("\n")+I18n::text(2974001);
     setTooltip(globalRow,tip);
     const QString coilWord=is2J?MemsStructuredSample::coilWordWithoutDuration(values,key,QDateTime::currentMSecsSinceEpoch()):QString();
     if(!coilWord.isEmpty()){
@@ -854,6 +857,8 @@ void SummaryTab::update2JData(const QVariantMap &values, const QString &family,b
           QString::number(values.value(key).toDouble(),'f',key==QStringLiteral("battery_v")?3:2);
       setValue(globalRow,raw,unit.isEmpty()?value:QStringLiteral("%1 %2").arg(value,unit));
     }
+    if(is2J&&!offline&&!current&&key!=QStringLiteral("faults_raw"))
+      table->item(row,3)->setText(table->item(row,3)->text()+QStringLiteral(" — ")+I18n::text(2974001));
   }
   if(is2J)update2JReceiptRows(values,count,offline);
   if(refreshColumns)for(QTableWidget *table:{m_table0,m_table1,m_table2})sizeSummaryTable(table);

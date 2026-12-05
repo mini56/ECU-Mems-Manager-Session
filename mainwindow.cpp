@@ -1735,7 +1735,10 @@ void MainWindow::renderStructuredPresentation(MemsEcuFamily sampleFamily,const Q
                                                const QStringList &faults,qint64 now,bool offline)
 {
     const QString family=sampleFamily==MemsEcuFamily::Mems3?QStringLiteral("MEMS 3"):QStringLiteral("MEMS 2J");
-    const auto current=[&](const QString &key){return MemsStructuredSample::fieldCurrentForReport(values,key,now);};
+    const auto current=[&](const QString &key){
+        return sampleFamily==MemsEcuFamily::Mems2J?MemsStructuredSample::currentDataRow2J(values,key,now):
+            MemsStructuredSample::fieldCurrentForReport(values,key,now);
+    };
     const auto available=[&](const QString &key){return MemsStructuredSample::fieldAvailableForDisplay(values,key,now);};
     const auto structuredLamp=[&](const char *name){
         const QString key=QString::fromLatin1(name);
@@ -1939,7 +1942,9 @@ void MainWindow::renderStructuredPresentation(MemsEcuFamily sampleFamily,const Q
           const QString extra=raw2JTemperatureHelp(key);
           if(!extra.isEmpty())help+=(help.isEmpty()?QString():QStringLiteral("\n"))+extra;
         }
-        position->setText(QString::fromLatin1(f.packet));name->setText(title);
+        const QString packet=is2J?MemsStructuredSample::dataRowPacket2J(values,key,QString::fromLatin1(f.packet)):
+            QString::fromLatin1(f.packet);
+        position->setText(packet);name->setText(title);
         name->setProperty("sessionRawStaticHelp",help);
         QString tip=help;
         if(values.contains(key)&&!current(key))tip+=QStringLiteral("\n")+I18n::text(2974001);
@@ -1963,13 +1968,15 @@ void MainWindow::renderStructuredPresentation(MemsEcuFamily sampleFamily,const Q
           raw->setText(QStringLiteral("--"));result->setText(QStringLiteral("--"));
         }
         if(sampleFamily==MemsEcuFamily::Mems2J){
-          const QString refusal=MemsStructuredSample::latest2JBlockRefusal(values,QString::fromLatin1(f.packet));
+          const QString refusal=MemsStructuredSample::latest2JBlockRefusal(values,packet);
           if(!refusal.isEmpty()){
             tip+=QStringLiteral("\n")+refusal;
             if(!values.contains(key)){raw->setText(refusal);result->setText(I18n::text(29000));}
           }
           if(rawOnly&&key!=QStringLiteral("faults_raw")&&values.contains(key))
             result->setText(I18n::text(29002));
+          if(!offline&&values.contains(key)&&!current(key)&&key!=QStringLiteral("faults_raw")&&coilWord.isEmpty())
+            result->setText(result->text()+QStringLiteral(" — ")+I18n::text(2974001));
         }
         name->setToolTip(tip);
       }
