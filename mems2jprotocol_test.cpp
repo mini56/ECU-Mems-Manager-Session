@@ -3053,6 +3053,14 @@ int main(int argc, char **argv)
     // Lot 161: a normal interleaved cycle is not a failed read.
     {
         const double point=MemsStructuredSample::plotReceipt2J(13.9,true,true,true,false);
+        using MemsStructuredSample::plotEventTime2J;
+        ok&=require(plotEventTime2J(0,1250,1000,1.0,0)==0.25&&
+            plotEventTime2J(7,1500,1000,1.0,0)==0.5&&
+            plotEventTime2J(7,750,1000,1.0,0)==-0.25&&
+            plotEventTime2J(MemsStructuredSample::noNewPlotReceipt(),1250,1000,3.0,0.25)==0.25&&
+            plotEventTime2J(std::numeric_limits<double>::quiet_NaN(),1250,1000,3.0,0.25)==3.0&&
+            plotEventTime2J(7,1500,0,1.0,0)==1.0,
+            "2J individual receipt time, cached observation, gap and legacy row fallback");
         const double repeat=MemsStructuredSample::plotReceipt2J(13.9,true,true,false,true);
         const double failed=MemsStructuredSample::plotReceipt2J(13.9,true,false,false,true);
         const double absent=MemsStructuredSample::plotReceipt2J(13.9,false,true,false,true);

@@ -230,7 +230,7 @@ void AnalysisTab::prepareDiagnosticLive()
 {
     resetOrdinaryLiveHistory();
     m_naLiveIdentity.clear();m_naLiveReset=false;
-    m_time.clear();m_columns.clear();m_columnNames.clear();
+    m_time.clear();m_columns.clear();m_plotTimes2J.clear();m_plotEpoch2J=0;m_columnNames.clear();
     m_originalTimeTexts.clear();m_originalColumnTexts.clear();
     const QStringList raw=diagnosticRawNames();
     m_rawColumnNames=raw;
@@ -242,7 +242,7 @@ void AnalysisTab::prepareInjectionLive()
 {
     resetOrdinaryLiveHistory();
     m_naLiveIdentity.clear();m_naLiveReset=true;
-    m_time.clear();m_columns.clear();
+    m_time.clear();m_columns.clear();m_plotTimes2J.clear();m_plotEpoch2J=0;
     m_originalTimeTexts.clear();m_originalColumnTexts.clear();m_rawColumnNames.clear();
     m_columnNames=QStringList()<<I18n::text(7901)<<I18n::text(7902)<<I18n::text(7903)<<I18n::text(7904)<<I18n::text(7920)<<I18n::text(7921);
     m_columns.resize(m_columnNames.size());m_liveClock.restart();rebuildCheckboxes();
@@ -250,7 +250,7 @@ void AnalysisTab::prepareInjectionLive()
 
 void AnalysisTab::prepareNaLive(const Mems16Na::SessionEvidence &na)
 {
-    m_time.clear();m_columns.clear();m_columnNames.clear();
+    m_time.clear();m_columns.clear();m_plotTimes2J.clear();m_plotEpoch2J=0;m_columnNames.clear();
     m_originalTimeTexts.clear();m_originalColumnTexts.clear();
     const bool ordinary=Mems217::ordinary19(na)||!na.identifiedProfile();
     m_rawColumnNames=Mems16Na::Analysis::keys(ordinary);
@@ -388,7 +388,7 @@ void AnalysisTab::appendStructuredDiagnosticData(const QVariantMap &values,const
     else resetOrdinaryLiveHistory();
     if(m_naLiveReset||m_naLiveIdentity!=schema){
         if(partial)saveOrdinaryLiveHistory();
-        m_time.clear();m_columns.clear();m_columnNames.clear();m_rawColumnNames.clear();
+        m_time.clear();m_columns.clear();m_plotTimes2J.clear();m_plotEpoch2J=0;m_columnNames.clear();m_rawColumnNames.clear();
         m_originalTimeTexts.clear();m_originalColumnTexts.clear();
         for(int i=0;i<count;++i){
             m_rawColumnNames<<QString::fromLatin1(fields[i].key);
@@ -401,6 +401,7 @@ void AnalysisTab::appendStructuredDiagnosticData(const QVariantMap &values,const
             m_columnNames<<name;
         }
         m_columns.resize(count);m_liveClock.restart();m_naLiveIdentity=schema;m_naLiveReset=false;
+        if(!partial&&!is3){m_plotEpoch2J=QDateTime::currentMSecsSinceEpoch();m_plotTimes2J.resize(count);}
         m_structuredReceivedAt.clear();m_structuredReceivedValues.clear();m_structuredReceivedSequences.clear();
         if(partial)restoreOrdinaryLiveHistory(family);
         rebuildCheckboxes();m_fileLabel->setText(I18n::text(injection2J?7919:7918)+QStringLiteral(" — ")+family);
@@ -410,6 +411,8 @@ void AnalysisTab::appendStructuredDiagnosticData(const QVariantMap &values,const
     const auto availability=values.value(QStringLiteral("_measurement_available")).toMap();
     const bool is2J=!partial&&!is3;
     QVector<double> row;row.reserve(count);
+    QVector<qint64> receiptTimes;
+    if(is2J)receiptTimes.reserve(count);
     bool anyMeasurement=false,any2JGap=false;
     for(int i=0;i<count;++i){
         const QString key=QString::fromLatin1(fields[i].key);
@@ -431,7 +434,7 @@ void AnalysisTab::appendStructuredDiagnosticData(const QVariantMap &values,const
             const bool same=availability.contains(key)&&availability.value(key).toBool()&&
                 MemsStructuredSample::plotCacheUnchanged(stamp,priorStamp,changed,sequence,priorSequence);
             const double point=MemsStructuredSample::plotReceipt2J(v,valid,current,received,same);
-            row<<point;
+            row<<point;receiptTimes<<stamp;
             if(qIsFinite(point))anyMeasurement=true;
             else if(!MemsStructuredSample::isNoNewPlotReceipt(point)&&priorStamp>0)any2JGap=true;
             if(!qIsFinite(point))continue;
@@ -442,7 +445,7 @@ void AnalysisTab::appendStructuredDiagnosticData(const QVariantMap &values,const
         m_structuredReceivedAt.insert(key,stamp);m_structuredReceivedValues.insert(key,v);
         m_structuredReceivedSequences.insert(key,QVariant::fromValue(sequence));
     }
-    if(anyMeasurement||any2JGap)appendLiveRow(row);
+    if(anyMeasurement||any2JGap)appendLiveRow(row,receiptTimes);
 }
 
 void AnalysisTab::appendInjectionSample(double finalMs,double baseMs,double transientMs,
@@ -453,15 +456,30 @@ void AnalysisTab::appendInjectionSample(double finalMs,double baseMs,double tran
     QVector<double> v;v<<finalMs<<baseMs<<transientMs<<(stateKnown?double(transientActive):qQNaN())<<double(baseRaw)<<(transientRawReceived?double(transientRaw):qQNaN());appendLiveRow(v);
 }
 
-void AnalysisTab::appendLiveRow(const QVector<double> &values)
+const QVector<double> &AnalysisTab::plotTimeForColumn(int index) const
+{
+    return index>=0&&index<m_plotTimes2J.size()?m_plotTimes2J[index]:m_time;
+}
+
+void AnalysisTab::appendLiveRow(const QVector<double> &values,const QVector<qint64> &receiptTimes)
 {
     if(values.size()!=m_columns.size())return;
     if(!m_liveClock.isValid())m_liveClock.start();
     const double now=m_liveClock.elapsed()/1000.0;m_time.append(now);
-    for(int i=0;i<values.size();++i)m_columns[i].append(values[i]);
+    const bool timed=m_plotEpoch2J>0&&receiptTimes.size()==values.size()&&m_plotTimes2J.size()==values.size();
+    const double observed=timed?(QDateTime::currentMSecsSinceEpoch()-m_plotEpoch2J)/1000.0:now;
+    for(int i=0;i<values.size();++i){
+        m_columns[i].append(values[i]);
+        if(timed){
+            auto &times=m_plotTimes2J[i];
+            times.append(MemsStructuredSample::plotEventTime2J(values[i],receiptTimes[i],m_plotEpoch2J,
+                observed,times.isEmpty()?observed:times.last()));
+        }
+    }
     const double cutoff=now-120.0;
     while(!m_time.isEmpty()&&m_time.first()<cutoff){
         m_time.remove(0);for(QVector<double> &c:m_columns)if(!c.isEmpty())c.remove(0);
+        for(auto &c:m_plotTimes2J)if(!c.isEmpty())c.remove(0);
         if(!m_originalTimeTexts.isEmpty())m_originalTimeTexts.removeFirst();
         for(QStringList &c:m_originalColumnTexts)if(!c.isEmpty())c.removeFirst();
     }
@@ -470,8 +488,8 @@ void AnalysisTab::appendLiveRow(const QVector<double> &values)
 
 void AnalysisTab::refreshLiveCharts()
 {
-    m_overlayChart->setData(m_time,m_columns,m_columnNames,m_colors);
-    for(auto it=m_stackedCharts.begin();it!=m_stackedCharts.end();++it){int i=it.key();if(i>=0&&i<m_columns.size())it.value()->setData(m_time,m_columns[i]);}
+    m_overlayChart->setData(m_time,m_columns,m_columnNames,m_colors,m_plotTimes2J);
+    for(auto it=m_stackedCharts.begin();it!=m_stackedCharts.end();++it){int i=it.key();if(i>=0&&i<m_columns.size())it.value()->setData(plotTimeForColumn(i),m_columns[i]);}
     updateChartVisibility();
     if(m_viewModeButton->isChecked())m_valuesModel->dataUpdated();
 }
@@ -644,6 +662,8 @@ void AnalysisTab::parseCsv(const QString &path)
     }
     QVector<double> times;
     QVector<QVector<double>> values(count);
+    const bool timed2J=structured&&structuredFamily==QStringLiteral("MEMS2J");
+    QVector<QVector<double>> plotTimes(timed2J?count:0);
     QVector<QStringList> originals(count);
     QTime firstTime;
     QDateTime firstStamp;
@@ -769,10 +789,12 @@ void AnalysisTab::parseCsv(const QString &path)
                 numeric=normalized.toDouble(&numericOk);
             }
             bool skipRepeated2J=false;
+            qint64 fieldReceiptTime=0;
             if(structured&&structuredTimeColumns.contains(originalNames.at(col))){
                 const QString key=originalNames.at(col);
                 const QString stamp=fields.value(structuredTimeColumns.value(key)).trimmed();
                 bool valid=false;const qint64 received=stamp.toLongLong(&valid);
+                if(valid)fieldReceiptTime=received;
                 const bool changed=previousStructuredValues.contains(key)&&previousStructuredValues.value(key)!=numeric;
                 const bool is2JReplay=structuredFamily==QStringLiteral("MEMS2J");
                 const auto proof=is2JReplay?MemsStructuredSample::recordedPlotEvidence2J(rowEvidence,key,original,received):
@@ -812,8 +834,16 @@ void AnalysisTab::parseCsv(const QString &path)
             // Preserve the original text for the table/export, but never
             // interpret packet hex or epoch metadata as a measured quantity.
             if(!MemsStructuredSample::plotColumn(originalNames.at(col).toStdString())){numericOk=false;skipRepeated2J=false;}
-            values[col].append(skipRepeated2J?MemsStructuredSample::noNewPlotReceipt():
-                numericOk&&qIsFinite(numeric)?numeric:std::numeric_limits<double>::quiet_NaN());
+            const double point=skipRepeated2J?MemsStructuredSample::noNewPlotReceipt():
+                numericOk&&qIsFinite(numeric)?numeric:std::numeric_limits<double>::quiet_NaN();
+            values[col].append(point);
+            if(timed2J){
+                auto &fieldTimes=plotTimes[col];
+                // A legacy time-of-day row has no provable absolute epoch.
+                const qint64 origin=firstStamp.isValid()&&!t.isValid()?firstStamp.toMSecsSinceEpoch():0;
+                fieldTimes.append(MemsStructuredSample::plotEventTime2J(point,fieldReceiptTime,origin,sec,
+                    fieldTimes.isEmpty()?sec:fieldTimes.last()));
+            }
         }
         ++lines;
     }
@@ -822,6 +852,7 @@ void AnalysisTab::parseCsv(const QString &path)
         QMessageBox::warning(this,I18n::text(6456),I18n::text(6457));return;
     }
     m_time=std::move(times);
+    m_plotTimes2J=std::move(plotTimes);m_plotEpoch2J=0;
     m_columns=std::move(values);
     m_columnNames=names;
     m_rawColumnNames=originalNames;
@@ -841,7 +872,7 @@ void AnalysisTab::parseCsv(const QString &path)
     } else if(headers.contains(QStringLiteral("80x01-02_engine-rpm")))
         m_fileLabel->setToolTip(I18n::text(29070));
     else m_fileLabel->setToolTip(QString());
-    m_overlayChart->setData(m_time,m_columns,m_columnNames,m_colors);
+    m_overlayChart->setData(m_time,m_columns,m_columnNames,m_colors,m_plotTimes2J);
     rebuildCheckboxes();
     m_valuesModel->dataUpdated();
 }

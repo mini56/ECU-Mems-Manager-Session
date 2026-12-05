@@ -21,7 +21,7 @@ void AnalysisTab::addStackedChart(int index)
 {
     if(index<0||index>=m_columnNames.size()||m_stackedCharts.contains(index))return;
     SingleChartWidget *chart=new SingleChartWidget(m_columnNames[index],m_colors[index%m_colors.size()],m_stackContainer);
-    if(index<m_columns.size())chart->setData(m_time,m_columns[index]);
+    if(index<m_columns.size())chart->setData(plotTimeForColumn(index),m_columns[index]);
     const int stretchIndex=qMax(0,m_stackLayout->count()-1);m_stackLayout->insertWidget(stretchIndex,chart);m_stackedCharts.insert(index,chart);
 }
 
@@ -51,7 +51,7 @@ void AnalysisTab::onOverlayToggled(bool checked)
 
 void AnalysisTab::rebuildOverlayChart()
 {
-    m_overlayChart->setData(m_time,m_columns,m_columnNames,m_colors);updateChartVisibility();
+    m_overlayChart->setData(m_time,m_columns,m_columnNames,m_colors,m_plotTimes2J);updateChartVisibility();
 }
 
 

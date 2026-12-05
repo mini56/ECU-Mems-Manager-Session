@@ -597,10 +597,11 @@ static void paintAnalysisChart(SingleChartWidget *chart)
 
         const double xFraction = double(cursorX - plotRect.left()) / double(plotRect.width());
         const double tAtCursor = tMin + xFraction * tSpan;
-        int index = 0;
+        int index = -1;
         double best = 1e18;
-        for (int i = 0; i < time.count(); ++i)
+        for (int i = 0; i < qMin(time.count(),values.count()); ++i)
         {
+            if(MemsStructuredSample::isNoNewPlotReceipt(values[i]))continue;
             const double distance = qAbs(time[i] - tAtCursor);
             if (distance < best)
             {
@@ -609,7 +610,7 @@ static void paintAnalysisChart(SingleChartWidget *chart)
             }
         }
 
-        if (index < values.count())
+        if (index >= 0 && index < values.count())
         {
             const int valueDecimals = qMax(1, axis.decimals);
             const QString label = qIsFinite(values[index])?QString::number(values[index], 'f', valueDecimals):I18n::text(29000);

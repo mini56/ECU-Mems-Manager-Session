@@ -56,6 +56,17 @@ inline double plotReceipt2J(double value,bool valid,bool current,bool newlyRecei
     if(newlyReceived)return value;
     return sameReceipt?noNewPlotReceipt():std::numeric_limits<double>::quiet_NaN();
 }
+// A 2J point belongs to its own receipt, not the snapshot carrying it.
+// A skipped cache has no new time; retain the preceding plot-event time
+// so asynchronous fields cannot cause a spurious backwards-time break.
+// Gap markers keep the row's observation time, never a measured value.
+inline double plotEventTime2J(double point,std::int64_t received,std::int64_t origin,
+                              double rowTime,double previousEventTime){
+    if(isNoNewPlotReceipt(point))return previousEventTime;
+    if(std::isfinite(point)&&received>0&&origin>0)
+        return (received-origin)/1000.0;
+    return rowTime;
+}
 // Journal order is acquisition order, not necessarily wall-clock order.
 // Preserve all recorded instants; a backwards clock jump breaks a curve
 // segment rather than deleting the sample or inventing elapsed time.

@@ -59,7 +59,8 @@ public:
     void setData(const QVector<double> &time,
                  const QVector<QVector<double> > &series,
                  const QStringList &names,
-                 const QVector<QColor> &colors);
+                 const QVector<QColor> &colors,
+                 const QVector<QVector<double>> &fieldTimes = {});
     void setVisible(int index, bool visible);
     void clearData();
 protected:
@@ -69,6 +70,7 @@ protected:
 private:
     QVector<double> m_time;
     QVector<QVector<double> > m_series;
+    QVector<QVector<double>> m_fieldTimes;
     QStringList m_names;
     QVector<QColor> m_colors;
     QVector<bool> m_visible;
@@ -152,7 +154,10 @@ private:
     void saveOrdinaryLiveHistory();
     void restoreOrdinaryLiveHistory(const QString &schema);
     void prepareInjectionLive();
-    void appendLiveRow(const QVector<double> &values);
+    void appendLiveRow(const QVector<double> &values,const QVector<qint64> &receiptTimes = {});
+    const QVector<double> &plotTimeForColumn(int index) const;
+    qint64 m_plotEpoch2J = 0;
+    QVector<QVector<double>> m_plotTimes2J;
     void refreshLiveCharts();
     void setLiveButtons(bool diagnostic, bool injection);
 

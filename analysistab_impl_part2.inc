@@ -9,9 +9,10 @@ ChartWidget::ChartWidget(QWidget *parent)
 void ChartWidget::setData(const QVector<double> &time,
                           const QVector<QVector<double> > &series,
                           const QStringList &names,
-                          const QVector<QColor> &colors)
+                          const QVector<QColor> &colors,
+                          const QVector<QVector<double>> &fieldTimes)
 {
-    m_time=time; m_series=series; m_names=names; m_colors=colors;
+    m_time=time; m_series=series; m_names=names; m_colors=colors; m_fieldTimes=fieldTimes;
     m_visible=QVector<bool>(names.count(),false);
     update();
 }
@@ -23,7 +24,7 @@ void ChartWidget::setVisible(int index,bool visible)
 
 void ChartWidget::clearData()
 {
-    m_time.clear();m_series.clear();m_names.clear();m_colors.clear();m_visible.clear();update();
+    m_time.clear();m_series.clear();m_fieldTimes.clear();m_names.clear();m_colors.clear();m_visible.clear();update();
 }
 
 void ChartWidget::mouseMoveEvent(QMouseEvent *event){m_hasCursor=true;m_cursorX=event->pos().x();update();}
@@ -41,25 +42,33 @@ void ChartWidget::paintEvent(QPaintEvent *event)
     for(int i=0;i<=10;++i){int x=plot.left()+plot.width()*i/10;p.drawLine(x,plot.top(),x,plot.bottom());}
     if(m_time.isEmpty()){drawEmptyMessage(p,plot,I18n::text(6468));return;}
 
-    const auto range=MemsStructuredSample::replayTimeRange(m_time);
+    auto range=MemsStructuredSample::replayTimeRange(m_time);
+    bool haveFieldRange=false;
+    for(const auto &times:m_fieldTimes){
+        if(times.isEmpty())continue;
+        const auto r=MemsStructuredSample::replayTimeRange(times);
+        if(!haveFieldRange){range=r;haveFieldRange=true;}
+        else{range.minimum=qMin(range.minimum,r.minimum);range.maximum=qMax(range.maximum,r.maximum);}
+    }
     const double tMin=range.minimum,tMax=range.maximum,tSpan=qMax(0.001,tMax-tMin);
     int visibleCount=0;
     for(int s=0;s<m_series.size();++s){
         if(s>=m_visible.size()||!m_visible[s]||m_series[s].isEmpty())continue;
         const QVector<double> &vals=m_series[s];
+        const auto &times=s<m_fieldTimes.size()?m_fieldTimes[s]:m_time;
         double vMin=0,vMax=0;bool found=false;
         for(double x:vals)if(qIsFinite(x)){if(!found){vMin=vMax=x;found=true;}else{vMin=qMin(vMin,x);vMax=qMax(vMax,x);}}
         if(!found)continue;
         ++visibleCount;
         const double vSpan=qMax(0.001,vMax-vMin);
-        QPolygonF poly; const int n=qMin(m_time.size(),vals.size());
+        QPolygonF poly; const int n=qMin(times.size(),vals.size());
         p.setPen(QPen(m_colors[s%m_colors.size()],1.8));
         auto segment=[&](){if(poly.size()==1)p.drawPoint(poly.first());else if(poly.size()>1)p.drawPolyline(poly);poly.clear();};
         for(int i=0;i<n;++i){
-            if(i>0&&MemsStructuredSample::replayTimeDiscontinuity(m_time[i-1],m_time[i]))segment();
+            if(i>0&&MemsStructuredSample::replayTimeDiscontinuity(times[i-1],times[i]))segment();
             if(MemsStructuredSample::isNoNewPlotReceipt(vals[i]))continue;
             if(!qIsFinite(vals[i])){segment();continue;}
-            const double xf=(m_time[i]-tMin)/tSpan;const double yf=(vals[i]-vMin)/vSpan;
+            const double xf=(times[i]-tMin)/tSpan;const double yf=(vals[i]-vMin)/vSpan;
             poly<<QPointF(plot.left()+xf*plot.width(),plot.bottom()-yf*plot.height());
         }
         segment();
@@ -74,8 +83,19 @@ void ChartWidget::paintEvent(QPaintEvent *event)
         int idx=0;double best=1e99;for(int i=0;i<m_time.size();++i){double d=qAbs(m_time[i]-tAt);if(d<best){best=d;idx=i;}}
         int y=plot.top()+5;
         for(int s=0;s<m_series.size();++s){
-            if(s>=m_visible.size()||!m_visible[s]||idx>=m_series[s].size())continue;
-            QString txt=QString("%1 : %2").arg(m_names[s],qIsFinite(m_series[s][idx])?QString::number(m_series[s][idx],'f',2):I18n::text(29000));
+            if(s>=m_visible.size()||!m_visible[s])continue;
+            int sample=idx;
+            if(s<m_fieldTimes.size()){
+                sample=-1;double distance=1e99;
+                const auto &times=m_fieldTimes[s];
+                for(int i=0;i<qMin(times.size(),m_series[s].size());++i){
+                    if(MemsStructuredSample::isNoNewPlotReceipt(m_series[s][i]))continue;
+                    const double d=qAbs(times[i]-tAt);
+                    if(d<distance){distance=d;sample=i;}
+                }
+            }
+            if(sample<0||sample>=m_series[s].size())continue;
+            QString txt=QString("%1 : %2").arg(m_names[s],qIsFinite(m_series[s][sample])?QString::number(m_series[s][sample],'f',2):I18n::text(29000));
             p.setPen(m_colors[s%m_colors.size()]);p.drawText(QRect(plot.left()+8,y,plot.width()-16,17),Qt::AlignLeft|Qt::AlignVCenter,txt);y+=18;
         }
     }
