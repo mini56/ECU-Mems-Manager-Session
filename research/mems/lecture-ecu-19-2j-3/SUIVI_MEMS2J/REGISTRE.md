@@ -303,3 +303,5 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 - [Lot 173 — Tampon PC 128 Mio](SUIVI_CORRECTIONS_SESSION_354.md#lot-173--tampon-pc-128-mio-et-séparation-de-la-journalisation) : CSV et trace native établie 2J/3, écrivain indépendant, sauvegarde finale, plan de lecture indépendant du CSV; trace legacy DLL et détection inchangées, tests sources non exécutés. Aucun run.
 
 - **Contrôle obligatoire MEMS 1.6 — 05/12/2026 :** essai véhicule du lot 173 à effectuer ; conserver le mode actuel jusqu'au résultat. Si régression prouvée, rétablir le mode d'enregistrement antérieur du 1.6, sans annuler les corrections 2J. [Suivi](SUIVI_CORRECTIONS_SESSION_354.md#contrôle-obligatoire-mems-16--décision-utilisateur-du-05122026). Aucun changement source ni run.
+
+- **Plan de travail obligatoire P01–P12 — décision utilisateur du 05/12/2026 :** [plan unique de fiabilisation SESSION 354](PLAN_TRAVAIL_FIABILISATION_354.md). Ordre fixe, cases cochées uniquement après achèvement prouvé, tableau complet à chaque fin de discussion. Étape courante P01. Documentation uniquement, aucun run.

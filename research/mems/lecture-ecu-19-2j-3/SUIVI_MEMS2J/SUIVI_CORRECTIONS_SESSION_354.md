@@ -199,5 +199,6 @@ AGENTS.md, registre et index consultés. Sources transport, tests, interface et 
 - **Si une régression imputable à la nouvelle journalisation est prouvée, rétablir l'ancien mode d'enregistrement pour le MEMS 1.6**, en conservant les corrections du 2J. Référence source avant le lot 173 : 176daf708d31ef9c0cc7173b105fc9e59a01e220. Ne pas annuler globalement le lot 173 ni modifier la DLL.
 - État : essai matériel non réalisé ; aucune régression du 1.6 établie à ce stade. Décision documentaire uniquement, aucun changement de code ni run.
 
-## Prochaine action
-Priorité R05/R06 : rechercher et corriger la cause des déplacements des lignes/colonnes dans Toutes les données et Toutes les mesures; vérifier R03/R07 et cohérence directe/relecture sur les enregistrements existants. R02 : résoudre le blocage des lectures RAM déjà exploitées sans réattribution ambiguë; R04 : corriger uniquement les interprétations erronées des mesures déjà présentes. R01 et lot 170 : contrôler les corrections sans les refaire. R08–R15 : traiter les anomalies des fonctions existantes, puis non-régression des cinq générations. R16 et toutes nouvelles fonctions suspendues. Aucun run sans ordre explicite.
+## Prochaine action — plan de travail obligatoire
+
+Appliquer le [plan de travail P01–P12](PLAN_TRAVAIL_FIABILISATION_354.md), décision utilisateur du 05/12/2026. Le plan unique remplace l'ancienne liste de priorités; l'inventaire R01–R16 et les preuves historiques restent conservés. Étape courante P01; chaque ligne doit être terminée avant de passer à la suivante, puis cochée avec preuve. Afficher le tableau intégral actualisé à chaque fin de discussion. Aucun changement de programme pour cette décision.
