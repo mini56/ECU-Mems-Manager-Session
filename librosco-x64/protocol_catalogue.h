@@ -252,7 +252,12 @@ MEMS_CODEC_API size_t mems2j_documented_ram_diagnostics(const char* reference,si
 /* Optional documentary numeric RAM fields, including raw enum/stack values.
  * Same reference/count/prefix semantics as the separate bit catalogue.
  * Mask is always zero; width, signedness and factor follow the pinned
- * program. No automatic I/O, address authorization or firmware gate.
+ * program or documented firmware evidence. C1 stored result is a signed
+ * microsecond word only for six independently documented XF3 layouts;
+ * for the other three it is an unsigned raw word, with no physical unit.
+ * A negative signed result is not a valid physical duration. The key
+ * describes stored data, not a fresh test, successful actuation, spark
+ * or energy measurement. No automatic I/O, address authorization or firmware gate.
  * Use mems2j_decode_ram_fields with independently attributed reply evidence. */
 MEMS_CODEC_API size_t mems2j_documented_ram_scalars(const char* reference,size_t length,
     mems_2j_ram_field* fields,size_t capacity);

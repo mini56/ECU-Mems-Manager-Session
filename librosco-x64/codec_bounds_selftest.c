@@ -477,7 +477,9 @@ int main(void)
     /* Numeric catalogue: every documented field, no change to bit catalogue. */
     {
         static const char* const refs[]={"ADJMP002","ADJMP003","KMJ7P003","KMJ7V001","KSJBI009","KSJBP005","KSJBP007","KSJ3P008","KSJ3P010"};
-        static const unsigned counts[]={39,39,42,42,39,39,39,39,39};
+        static const unsigned counts[]={40,40,43,43,40,40,40,40,40};
+        static const uint16_t c1_addresses[]={0x37Cu,0x386u,0x424u,0x41Cu,0x3DAu,0x386u,0x386u,0x398u,0x394u};
+        static const uint8_t c1_raw_only[]={0,0,0,1,0,0,0,1,1};
         static const uint16_t addresses[9][42]={
             {0x280u,0x28Cu,0x284u,0x244u,0x248u,0x24Cu,0x250u,0x254u,0x258u,0x25Cu,0x342u,0x346u,0x34Au,0x535u,0x536u,0x414u,0x416u,0x418u,0x41Au,0x41Cu,0x41Eu,0x42Au,0x42Cu,0x42Eu,0x430u,0x4EDu,0x51Cu,0x523u,0x40u,0x44u,0x2C0u,0x2C2u,0x2C4u,0xC6u,0xCCu,0xD0u,0xBCu,0x3C6u,0x3C8u},
             {0x280u,0x28Cu,0x284u,0x244u,0x248u,0x24Cu,0x250u,0x254u,0x258u,0x25Cu,0x342u,0x346u,0x34Au,0x53Fu,0x540u,0x41Eu,0x420u,0x422u,0x424u,0x426u,0x428u,0x434u,0x436u,0x438u,0x43Au,0x4F7u,0x526u,0x52Du,0x40u,0x44u,0x2C0u,0x2C2u,0x2C4u,0xC6u,0xCCu,0xD0u,0xBCu,0x3D0u,0x3D2u},
@@ -506,15 +508,30 @@ int main(void)
             {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,0,0,0,0,0,0,0,0,0},
         };
         for(unsigned i=0;i<9u;++i){
-            mems_2j_ram_field fields[43];memset(fields,0xA5,sizeof(fields));
-            const unsigned layout=counts[i]==42u;
+            mems_2j_ram_field fields[44];memset(fields,0xA5,sizeof(fields));
+            const unsigned layout=counts[i]==43u;
             CHECK(mems2j_documented_ram_scalars(refs[i],8,NULL,0)==counts[i]);
-            CHECK(mems2j_documented_ram_scalars(refs[i],8,fields,43)==counts[i]);
+            CHECK(mems2j_documented_ram_scalars(refs[i],8,fields,44)==counts[i]);
             for(unsigned j=0;j<counts[i];++j){
                 const mems_2j_ram_field* f=&fields[j];
-                CHECK(!strcmp(f->key,keys[layout][j])&&f->address==addresses[i][j]);
-                CHECK(f->width==widths[layout][j]&&f->factor==factors[layout][j]&&
-                      f->unsigned_value==unsigned_values[layout][j]&&!f->mask&&!f->reserved);
+                if(j+1u==counts[i]){
+                    CHECK(!strcmp(f->key,c1_raw_only[i]?"coil_charge_test_stored_raw":"coil_charge_test_stored_signed_us"));
+                    CHECK(f->address==c1_addresses[i]&&f->width==2u&&f->factor==1.0&&
+                          f->unsigned_value==c1_raw_only[i]&&!f->mask&&!f->reserved);
+                    /* All 16-bit stored values, no assertion of a fresh
+                     * test or a physically valid duration. */
+                    for(unsigned raw=0;raw<65536u;++raw){
+                        uint8_t packet[]={0x63,(uint8_t)(raw>>8),(uint8_t)raw};
+                        mems_2j_ram_value value;mems_2j_ram_evidence evidence;
+                        CHECK(mems2j_decode_ram_fields(packet,sizeof(packet),true,f->address,2,f,1,&value,1,&evidence));
+                        CHECK(value.flags==3u&&value.raw==raw&&value.value==
+                            (c1_raw_only[i]||raw<32768u?(double)raw:(double)raw-65536.0));
+                    }
+                }else{
+                    CHECK(!strcmp(f->key,keys[layout][j])&&f->address==addresses[i][j]);
+                    CHECK(f->width==widths[layout][j]&&f->factor==factors[layout][j]&&
+                          f->unsigned_value==unsigned_values[layout][j]&&!f->mask&&!f->reserved);
+                }
                 for(unsigned k=0;k<j;++k)CHECK(strcmp(fields[k].key,f->key)!=0);
                 uint8_t packet[5]={0x63,0,0,0,0};
                 mems_2j_ram_value v;mems_2j_ram_evidence e;
@@ -540,7 +557,7 @@ int main(void)
             untouched=(const uint8_t*)&prefix[1];
             for(size_t j=0;j<sizeof(*prefix);++j)CHECK(untouched[j]==0xA5);
         }
-        CHECK(mems2j_documented_ram_scalars("adjmp002",8,NULL,0)==39u);
+        CHECK(mems2j_documented_ram_scalars("adjmp002",8,NULL,0)==40u);
         CHECK(!mems2j_documented_ram_scalars("UNKNOWN1",8,NULL,0));
         CHECK(!mems2j_documented_ram_scalars(NULL,8,NULL,0));
         CHECK(!mems2j_documented_ram_scalars("ADJMP002",7,NULL,0));

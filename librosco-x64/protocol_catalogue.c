@@ -931,7 +931,10 @@ size_t mems2j_documented_ram_diagnostics(const char* reference,size_t length,
 
 /* Passive scalar catalogue, matching documentedRam2JReads in the pinned
  * program. Separate from the bit catalogue to preserve its exact contract.
- * These are stored ECU values, not proof of actual output or a DTC. */
+ * These are stored ECU values, not proof of actual output or a DTC.
+ * C1 stored result: lot 135, nine independently identified RAM words;
+ * six XF3s establish signed microseconds, three are raw words only.
+ * A passive read cannot establish freshness or completion of C1. */
 static const mems_2j_ram_field ram_scalar_0[]={
     {0.001,0x280u,4,0,0,0,"injection_corrected1_ms"},
     {0.001,0x28Cu,4,0,0,0,"injection_base1_ms"},
@@ -972,6 +975,7 @@ static const mems_2j_ram_field ram_scalar_0[]={
     {0.01,0xBCu,2,0,0,0,"purge_applied_percent"},
     {1,0x3C6u,2,0,0,0,"purge_on_time_ms"},
     {1,0x3C8u,2,0,0,0,"purge_off_time_ms"},
+    {1,0x37Cu,2,0,0,0,"coil_charge_test_stored_signed_us"},
 };
 static const mems_2j_ram_field ram_scalar_1[]={
     {0.001,0x280u,4,0,0,0,"injection_corrected1_ms"},
@@ -1013,6 +1017,7 @@ static const mems_2j_ram_field ram_scalar_1[]={
     {0.01,0xBCu,2,0,0,0,"purge_applied_percent"},
     {1,0x3D0u,2,0,0,0,"purge_on_time_ms"},
     {1,0x3D2u,2,0,0,0,"purge_off_time_ms"},
+    {1,0x386u,2,0,0,0,"coil_charge_test_stored_signed_us"},
 };
 static const mems_2j_ram_field ram_scalar_2[]={
     {0.001,0x310u,4,0,0,0,"injection_corrected1_ms"},
@@ -1057,6 +1062,7 @@ static const mems_2j_ram_field ram_scalar_2[]={
     {0.01,0xDAu,2,0,0,0,"purge_applied_percent"},
     {1,0x46Eu,2,0,0,0,"purge_on_time_ms"},
     {1,0x470u,2,0,0,0,"purge_off_time_ms"},
+    {1,0x424u,2,0,0,0,"coil_charge_test_stored_signed_us"},
 };
 static const mems_2j_ram_field ram_scalar_3[]={
     {0.001,0x314u,4,0,0,0,"injection_corrected1_ms"},
@@ -1101,6 +1107,7 @@ static const mems_2j_ram_field ram_scalar_3[]={
     {0.01,0xDAu,2,0,0,0,"purge_applied_percent"},
     {1,0x476u,2,0,0,0,"purge_on_time_ms"},
     {1,0x478u,2,0,0,0,"purge_off_time_ms"},
+    {1,0x41Cu,2,0,1,0,"coil_charge_test_stored_raw"},
 };
 static const mems_2j_ram_field ram_scalar_4[]={
     {0.001,0x2E0u,4,0,0,0,"injection_corrected1_ms"},
@@ -1142,6 +1149,7 @@ static const mems_2j_ram_field ram_scalar_4[]={
     {0.01,0x110u,2,0,0,0,"purge_applied_percent"},
     {1,0x422u,2,0,0,0,"purge_on_time_ms"},
     {1,0x424u,2,0,0,0,"purge_off_time_ms"},
+    {1,0x3DAu,2,0,0,0,"coil_charge_test_stored_signed_us"},
 };
 static const mems_2j_ram_field ram_scalar_5[]={
     {0.001,0x28Cu,4,0,0,0,"injection_corrected1_ms"},
@@ -1183,6 +1191,7 @@ static const mems_2j_ram_field ram_scalar_5[]={
     {0.01,0xBCu,2,0,0,0,"purge_applied_percent"},
     {1,0x3CEu,2,0,0,0,"purge_on_time_ms"},
     {1,0x3D0u,2,0,0,0,"purge_off_time_ms"},
+    {1,0x386u,2,0,0,0,"coil_charge_test_stored_signed_us"},
 };
 static const mems_2j_ram_field ram_scalar_6[]={
     {0.001,0x28Cu,4,0,0,0,"injection_corrected1_ms"},
@@ -1224,6 +1233,7 @@ static const mems_2j_ram_field ram_scalar_6[]={
     {0.01,0xBCu,2,0,0,0,"purge_applied_percent"},
     {1,0x3CEu,2,0,0,0,"purge_on_time_ms"},
     {1,0x3D0u,2,0,0,0,"purge_off_time_ms"},
+    {1,0x386u,2,0,0,0,"coil_charge_test_stored_signed_us"},
 };
 static const mems_2j_ram_field ram_scalar_7[]={
     {0.001,0x298u,4,0,0,0,"injection_corrected1_ms"},
@@ -1265,6 +1275,7 @@ static const mems_2j_ram_field ram_scalar_7[]={
     {0.01,0xBCu,2,0,0,0,"purge_applied_percent"},
     {1,0x3E0u,2,0,0,0,"purge_on_time_ms"},
     {1,0x3E2u,2,0,0,0,"purge_off_time_ms"},
+    {1,0x398u,2,0,1,0,"coil_charge_test_stored_raw"},
 };
 static const mems_2j_ram_field ram_scalar_8[]={
     {0.001,0x298u,4,0,0,0,"injection_corrected1_ms"},
@@ -1306,6 +1317,7 @@ static const mems_2j_ram_field ram_scalar_8[]={
     {0.01,0xBCu,2,0,0,0,"purge_applied_percent"},
     {1,0x3DCu,2,0,0,0,"purge_on_time_ms"},
     {1,0x3DEu,2,0,0,0,"purge_off_time_ms"},
+    {1,0x394u,2,0,1,0,"coil_charge_test_stored_raw"},
 };
 static const struct ram_scalar_map {
     char reference[9];const mems_2j_ram_field* fields;size_t count;
