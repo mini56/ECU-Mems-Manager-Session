@@ -223,3 +223,5 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 - [Lot 134](LOT_134_TESTS_INJECTEURS_BOBINES_C1_C2.md) — C1 bobines/mesure de charge et C2 voies d'injection identifiés sur neuf ROM ; quatre/six voies logicielles, deux/trois sélections bobines, contrôle régime nul C1 et accès total. Indice C2 supplémentaire non attribué, durée/calibration, options, retour sûr et validation matérielle encore ouverts. Aucun run.
 
 - [Lot 135](LOT_135_LECTURE_RESULTAT_BOBINES_C1_CALIBRATION_C2.md) — résultat C1 : écriture et lecture RAM 23/63 localisées sur neuf ROM, trois adresses sans symbole XF3 qualifiées par ASM ; séparation code/calibration C2 prouvée sur ADJMP002/KMJ7V001. Durée, achèvement, arrêt individuel IAC et raccordement restent ouverts. Aucun run.
+
+- [Lot 136](LOT_136_FIN_TEST_C1_C2_OPTIONS_ACQUITTEMENT.md) — chaîne synchrone répartiteur/constructeur/TX et refus C1 vérifiés sur neuf ROM ; option haute C1 modifie la condition d'attente sur huit ROM, longueur utile C1/C2 de trois octets sans validation stricte démontrée. ACK C1 corrélé après retour de routine, C2 ne confirme pas la fin de l'impulsion. Aucun run.
