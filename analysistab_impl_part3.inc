@@ -631,7 +631,8 @@ void AnalysisTab::parseCsv(const QString &path)
                 for(int j=0;j<list.count;++j){
                     const auto &f=list.rows[j];
                     if(raw!=QString::fromLatin1(f.key))continue;
-                    display=f.rawLabel?QString::fromUtf8(f.rawLabel):I18n::text(f.label);
+                    display=f.rawLabel?(raw==QStringLiteral("lambda_sensor_estimated_mv")?
+                        I18n::mems2JAdditionalLabel(raw,QString::fromUtf8(f.rawLabel)):QString::fromUtf8(f.rawLabel)):I18n::text(f.label);
                     if(*f.unit&&QString::fromLatin1(f.unit)!=QStringLiteral("0/1"))
                         display+=QStringLiteral(" (")+QString::fromUtf8(f.unit)+QLatin1Char(')');
                 }
@@ -669,6 +670,8 @@ void AnalysisTab::parseCsv(const QString &path)
             rowEvidence=pendingEvidence;
             // The appended 2J columns are backed by the same recorded JSON.
             const bool replay2J=structuredFamily==QStringLiteral("MEMS2J");
+            if(replay2J&&!inputHeaders.contains(QStringLiteral("lambda_sensor_estimated_mv")))
+                rowEvidence=MemsStructuredSample::withLegacyLambdaEstimate2J(rowEvidence);
             fields=MemsStructuredSample::restoreRecordedFields(replay2J?headers:inputHeaders,fields,rowEvidence);
             pendingEvidence.clear();
             if(partialReplay&&fields.size()<=inputHeaders.size()){
