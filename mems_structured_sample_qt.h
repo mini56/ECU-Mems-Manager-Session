@@ -458,7 +458,7 @@ inline QList<Received2JRow> received2JRows(const QVariantMap &values,qint64 now)
         if(request.size()!=5||quint8(request.at(0))!=0x23||
            p.size()!=int(quint8(request.at(4)))+1||quint8(p.at(0))!=0x63)continue;
         const auto at=ramTimes.value(it.key()).toLongLong();
-        const unsigned address=(unsigned(quint8(request.at(2)))<<8)|quint8(request.at(3));
+        const unsigned address=(unsigned(quint8(request.at(1)))<<16)|(unsigned(quint8(request.at(2)))<<8)|quint8(request.at(3));
         bool accepted=false;
         const auto packetSequence=ramSeq.value(it.key()).toULongLong();
         for(auto f=ramAddress.cbegin();f!=ramAddress.cend();++f)
@@ -481,20 +481,20 @@ inline QList<Received2JRow> received2JRows(const QVariantMap &values,qint64 now)
     for(auto it=unmatched.cbegin();it!=unmatched.cend();++it){
         const auto request=it.key();
         const auto p=diagnosticPayload(it.value());
-        if(request.size()!=10||!request.startsWith(QStringLiteral("2300"))||p.isEmpty()||quint8(p.at(0))!=0x63)continue;
+        if(request.size()!=10||!request.startsWith(QStringLiteral("23"))||p.isEmpty()||quint8(p.at(0))!=0x63)continue;
         // Only request context is known for an unexpected-length response.
         // Never show those bytes as decoded RAM or as a current measure.
-        rows.append(Received2JRow{QStringLiteral("23/")+request.mid(4,4),
+        rows.append(Received2JRow{QStringLiteral("23/")+(request.startsWith(QStringLiteral("2300"))?request.mid(4,4):request.mid(2,6)),
             QString::fromLatin1(p.toHex(' ').toUpper()),QString(),unmatchedAt.value(request).toLongLong(),false,false});
     }
     const auto refusals=values.value(QStringLiteral("_read_refusals")).toMap();
     const auto refusalTimes=values.value(QStringLiteral("_read_refusals_at")).toMap();
     for(auto it=refusals.cbegin();it!=refusals.cend();++it){
         const QString request=it.key().toUpper();
-        if(request.size()==10&&request.startsWith(QStringLiteral("2300"))){
+        if(request.size()==10&&request.startsWith(QStringLiteral("23"))){
             const auto p=diagnosticPayload(it.value());
             if(p.size()<3||quint8(p.at(0))!=0x7f||quint8(p.at(1))!=0x23)continue;
-            rows.append(Received2JRow{QStringLiteral("23/")+request.mid(4,4),
+            rows.append(Received2JRow{QStringLiteral("23/")+(request.startsWith(QStringLiteral("2300"))?request.mid(4,4):request.mid(2,6)),
                 QString::fromLatin1(p.toHex(' ').toUpper()),QString(),refusalTimes.value(it.key()).toLongLong(),
                 refusalSeq.value(it.key()).toULongLong()>ramSeq.value(it.key()).toULongLong(),true});
             continue;
