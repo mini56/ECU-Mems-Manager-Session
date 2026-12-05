@@ -188,3 +188,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - [Lot 133](LOT_133_ACTIONNEURS_B5_B6_JATCO_C2.md) — B5 régulation de ralenti, B6 autorisation de régulation de richesse, chaînes homologues neuf ASM ; AF/B0 transfert Jatco sur KMJ7V001. C2 service 31 : accès TPU et sollicitation matérielle établis sur KMJ7V001, attribution des voies et sécurité encore à prouver. Aucun test physique déclaré opérationnel, aucun run.
 
 - [Lot 134](LOT_134_TESTS_INJECTEURS_BOBINES_C1_C2.md) — C1 bobines/mesure de charge et C2 voies d'injection identifiés sur neuf ROM ; quatre/six voies logicielles, deux/trois sélections bobines, contrôle régime nul C1 et accès total. Indice C2 supplémentaire non attribué, durée/calibration, options, retour sûr et validation matérielle encore ouverts. Aucun run.
+
+- [Lot 135](LOT_135_LECTURE_RESULTAT_BOBINES_C1_CALIBRATION_C2.md) — résultat C1 : écriture et lecture RAM 23/63 localisées sur neuf ROM, trois adresses sans symbole XF3 qualifiées par ASM ; séparation code/calibration C2 prouvée sur ADJMP002/KMJ7V001. Durée, achèvement, arrêt individuel IAC et raccordement restent ouverts. Aucun run.
