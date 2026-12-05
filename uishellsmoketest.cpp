@@ -2509,6 +2509,35 @@ int runUiShellSmokeTest(QApplication &app)
             auto *reset=window.findChild<QPushButton*>(QStringLiteral("m_resetECUButton"));
             auto *actuator=window.findChild<QWidget*>(QStringLiteral("actuatorListCard"));
             bool preview=option&&option->count()==5&&summary&&reset&&actuator;
+            // Pure policy checks: no port or recording file is opened.
+            auto *worker=window.memsInterface();
+            worker->set2JAcquisitionNeeds(true,false);
+            preview=preview&&!worker->supplementaryRam2JRequired();
+            worker->set2JAcquisitionNeeds(true,true);
+            preview=preview&&worker->supplementaryRam2JRequired();
+            worker->set2JAcquisitionNeeds(false,false);
+            preview=preview&&worker->supplementaryRam2JRequired();
+            worker->set2JAcquisitionNeeds(false,true);
+            preview=preview&&worker->supplementaryRam2JRequired();
+            if(auto *mainTabs=window.findChild<QTabWidget*>(QStringLiteral("Tab_main"))){
+                auto *overview=window.findChild<QWidget*>(QStringLiteral("overview_tab"));
+                const int old=mainTabs->currentIndex();
+                int overviewIndex=-1,otherIndex=-1;
+                for(int i=0;i<mainTabs->count();++i){
+                    auto *page=mainTabs->widget(i);
+                    if(page&&overview&&(page==overview||page->isAncestorOf(overview)))overviewIndex=i;
+                    else otherIndex=i;
+                }
+                preview=preview&&overviewIndex>=0&&otherIndex>=0;
+                if(overviewIndex>=0&&otherIndex>=0){
+                    mainTabs->setCurrentIndex(otherIndex);
+                    mainTabs->setCurrentIndex(overviewIndex);
+                    preview=preview&&!worker->supplementaryRam2JRequired();
+                    mainTabs->setCurrentIndex(otherIndex);
+                    preview=preview&&worker->supplementaryRam2JRequired();
+                    mainTabs->setCurrentIndex(old);
+                }
+            }else preview=false;
             int starts=0;
             const auto trace=QObject::connect(&window,&MainWindow::requestToStartPolling,&window,[&](){++starts;});
             if(preview)for(const char *selection:{"1.3","1.6","1.9","2J","3","1.9"}){
