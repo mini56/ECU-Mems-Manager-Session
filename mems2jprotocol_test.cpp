@@ -80,6 +80,38 @@ int main(int argc, char **argv)
                 values.value("_actuator_force_value").toUInt()==0x112,"2J correlated logical readback retained");
         }
     }
+    // Lot 143: access and stationary engine checks use fresh responses,
+    // independent of any catalog identity; a command ACK is not state feedback.
+    {
+        using S=DiscreteOutputState;
+        ok&=require(discreteSessionGranted(QByteArray::fromHex("611803"))&&
+            !discreteSessionGranted(QByteArray::fromHex("611802"))&&
+            !discreteSessionGranted(QByteArray::fromHex("611801"))&&
+            !discreteSessionGranted(QByteArray::fromHex("611800"))&&
+            !discreteSessionGranted(QByteArray::fromHex("6118"))&&
+            !discreteSessionGranted(QByteArray::fromHex("611903")),
+            "2J discrete test requires observed total session");
+        ok&=require(discreteEngineStopped(QByteArray::fromHex("61090000"))&&
+            !discreteEngineStopped(QByteArray::fromHex("61090001"))&&
+            !discreteEngineStopped(QByteArray::fromHex("610900"))&&
+            !discreteEngineStopped(QByteArray::fromHex("61060000")),
+            "2J discrete test requires observed zero speed");
+        DiscreteOutputTestResult r;
+        ok&=require(!r.releaseAccepted()&&!r.release.logicallyConfirmed(S::Normal),
+            "2J no response is not a release");
+        r.release.acknowledged=true;
+        ok&=require(r.releaseAccepted()&&!r.release.logicallyConfirmed(S::Normal),
+            "2J ACK without RAM map is accepted but not logically confirmed");
+        r.release.observed=S::ForcedOff;
+        ok&=require(!r.releaseAccepted(),"2J forced OFF is not normal release");
+        r.release.observed=S::ForcedOn;
+        ok&=require(!r.releaseAccepted(),"2J forced ON contradicts release ACK");
+        r.release.observed=S::Normal;
+        ok&=require(r.releaseAccepted()&&r.release.logicallyConfirmed(S::Normal),
+            "2J ACK and logical release readback distinguished");
+        r.release.acknowledgementAmbiguous=true;
+        ok&=require(!r.releaseAccepted(),"2J delayed start ACK cannot confirm release transaction");
+    }
     ok&=require(frame(learnedDataResetRequest())==QByteArray::fromHex("0231c9fc"),"2J learned-data reset frame");
     {
         QByteArray payload;
