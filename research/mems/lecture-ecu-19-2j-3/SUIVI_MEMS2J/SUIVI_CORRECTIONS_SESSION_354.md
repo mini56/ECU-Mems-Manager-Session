@@ -192,5 +192,12 @@ AGENTS.md, registre et index consultés. Sources transport, tests, interface et 
 - Acquisition : même plan 2J quelle que soit la journalisation (Aperçu bit 2; autres pages bit 1), aucun service supplémentaire déclenché par le CSV. Le journal conserve ce qui a réellement été reçu, pas une lecture forcée des champs hors page. Demandes propres aux pages/tests et contextes RAM inchangés. Tests sources adaptés aux quatre états sans demande RAM du CSV.
 - Tests source ECUCommunicationLogSelfTest.cpp : ordre TX/RX/INFO/fin, limite réduite de test sans perte, erreur d'écriture/reprise exacte, contenu CSV identique. Aucun test compilé ni exécuté, aucun run. Vérifications restantes : concurrence effective sous Windows, disque mécanique, RAM maximale et saturation, arrêt brutal, cadence et stabilité visuelle, traces DLL et non-régression des cinq familles. Les autres défauts R02/R03/R04/R05/R06/R07 restent ouverts.
 
+### Contrôle obligatoire MEMS 1.6 — décision utilisateur du 05/12/2026
+
+- **Test sur véhicule MEMS 1.6 à faire.** Le fonctionnement antérieur a été validé sur voiture par l'utilisateur. Conserver le tampon 128 Mio du lot 173 en l'état jusqu'à cet essai ; ne pas rétablir préventivement l'ancien mode.
+- Comparer au fonctionnement antérieur : cadence et stabilité des acquisitions, affichage des cadrans et tableaux, courbes directes et en relecture, journalisation activée et désactivée, intégrité des fichiers et sauvegarde à la déconnexion.
+- **Si une régression imputable à la nouvelle journalisation est prouvée, rétablir l'ancien mode d'enregistrement pour le MEMS 1.6**, en conservant les corrections du 2J. Référence source avant le lot 173 : 176daf708d31ef9c0cc7173b105fc9e59a01e220. Ne pas annuler globalement le lot 173 ni modifier la DLL.
+- État : essai matériel non réalisé ; aucune régression du 1.6 établie à ce stade. Décision documentaire uniquement, aucun changement de code ni run.
+
 ## Prochaine action
 Priorité R05/R06 : rechercher et corriger la cause des déplacements des lignes/colonnes dans Toutes les données et Toutes les mesures; vérifier R03/R07 et cohérence directe/relecture sur les enregistrements existants. R02 : résoudre le blocage des lectures RAM déjà exploitées sans réattribution ambiguë; R04 : corriger uniquement les interprétations erronées des mesures déjà présentes. R01 et lot 170 : contrôler les corrections sans les refaire. R08–R15 : traiter les anomalies des fonctions existantes, puis non-régression des cinq générations. R16 et toutes nouvelles fonctions suspendues. Aucun run sans ordre explicite.
