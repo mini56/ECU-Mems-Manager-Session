@@ -200,3 +200,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - [Lot 139](LOT_139_ECHELLE_TEMPORELLE_C2_INJECTION_ASYNCHRONE.md) — même paramètre TPU et demande HSR pour C2 et injection asynchrone : neuf BIN homologues, sept XF3 à 1 µs en entrée, division par deux avant écriture; échelle nominale candidate C2 de 2 µs/unité, durée physique et fin non démontrées. Aucun run.
 
 - [Lot 140](LOT_140_SURVEILLANCE_TEMPORISATION_ACTIONNEURS.md) — surveillance du délai de libération : compteur restant, octet de commande et état automate localisés par motif sur neuf BIN et dans les bornes 23/63; calibration KSJ3P010 0244 retrouvée. Aucun arrêt individuel garanti ni validation matérielle. Aucun run.
+
+- [Lot 141](LOT_141_RETOUR_FORCAGE_SORTIES_ET_ARRET_IAC.md) — lecture groupée 23/63 des huit octets masque/valeur de forçage sur neuf cartes, signatures binaires et critères de confirmation logique ON/OFF/libération; audit des appels IAC directs sur deux ASM, aucun nouvel arrêt individuel garanti. Aucun run.
