@@ -147,6 +147,39 @@ inline bool numeric2J(const QVariantMap &values,const QString &key,qint64 now,do
     if(!ok||!qIsFinite(v))return false;
     *number=v;return true;
 }
+// Nominal sensor-side estimate, not a direct measurement or fault test.
+inline double lambdaSensorEstimate2J(double internalMv){return internalMv/4.5;}
+// Only for old MEMS2J recording rows with original signed word and matching
+// receipt evidence. Never modify the archived internal channels or reapply
+// gain to an already projected value.
+inline QVariantMap withLegacyLambdaEstimate2J(QVariantMap evidence){
+    const QString key=QStringLiteral("lambda_sensor_estimated_mv");
+    const QString source=QStringLiteral("lambda_voltage_v");
+    if(evidence.contains(key)||!evidence.contains(source))return evidence;
+    auto raw=evidence.value(QStringLiteral("_received")).toMap();
+    auto sources=evidence.value(QStringLiteral("_measurement_sources")).toMap();
+    auto times=evidence.value(QStringLiteral("_received_at")).toMap();
+    auto sequences=evidence.value(QStringLiteral("_measurement_field_sequence")).toMap();
+    auto status=evidence.value(QStringLiteral("_measurement_available")).toMap();
+    bool rawOk=false,valueOk=false;
+    const uint word=raw.value(source).toUInt(&rawOk);
+    const double internalV=evidence.value(source).toDouble(&valueOk);
+    if(!rawOk||word>65535u||!valueOk||!qIsFinite(internalV)||
+       sources.value(source).toUInt()!=0x0au||times.value(source).toLongLong()<=0||
+       !status.contains(source))return evidence;
+    const int internalMv=word<0x8000u?int(word):int(word)-65536;
+    if(qAbs(internalV*1000.0-internalMv)>1e-6)return evidence;
+    evidence.insert(key,lambdaSensorEstimate2J(internalMv));
+    raw.insert(key,word);sources.insert(key,0x0au);times.insert(key,times.value(source));
+    status.insert(key,status.value(source));
+    if(sequences.contains(source))sequences.insert(key,sequences.value(source));
+    evidence.insert(QStringLiteral("_received"),raw);
+    evidence.insert(QStringLiteral("_measurement_sources"),sources);
+    evidence.insert(QStringLiteral("_received_at"),times);
+    evidence.insert(QStringLiteral("_measurement_available"),status);
+    evidence.insert(QStringLiteral("_measurement_field_sequence"),sequences);
+    return evidence;
+}
 inline bool injectionField2J(const QString &key){
     return key.startsWith(QStringLiteral("injection_"))||
            key.startsWith(QStringLiteral("injector"))||
