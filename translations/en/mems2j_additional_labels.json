@@ -145,5 +145,6 @@
   "purge_applied_percent": "Purge duty cycle selected by ECU",
   "purge_output_requested": "Software purge output command",
   "purge_on_time_ms": "Calculated purge opening duration",
-  "purge_off_time_ms": "Calculated purge closing duration"
+  "purge_off_time_ms": "Calculated purge closing duration",
+  "lambda_sensor_estimated_mv": "Estimated oxygen sensor voltage"
 }
