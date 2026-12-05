@@ -2053,17 +2053,20 @@ public:
                     m_values.insert(QStringLiteral("_measurement_available"),available);
                 }
             }
-            const auto finalState=readIacControlState(cancelled);
-            appendIacObservationState(&report,finalState,QStringLiteral("_after"));
-            if(finalState.valid)report.insert(QStringLiteral("_test2j_IAC_state_offset_ms_after"),observationTimer.elapsed());
+            // Compare only observations from the same established address map.
+            if(identity==MemsStructuredSample::ramIdentity2J(m_values)){
+                const auto finalState=readIacControlState(cancelled);
+                appendIacObservationState(&report,finalState,QStringLiteral("_after"));
+                if(finalState.valid)report.insert(QStringLiteral("_test2j_IAC_state_offset_ms_after"),observationTimer.elapsed());
+            }
         } // documented address-dependent observations only
         position(QStringLiteral("_after"));
-        report.insert(QStringLiteral("_test2j_observation_elapsed_ms"),observationTimer.elapsed());
         reply.clear();
         if(!cancelled()&&transportUsable()&&exchange(QByteArray::fromHex("2109"),QByteArray::fromHex("6109"),400,cancelled,&reply)==Status::Positive){
             decodeMeasurement(0x09,reply,&m_values);
             report.insert(QStringLiteral("engine_stopped_after"),discreteEngineStopped(reply));
         }
+        report.insert(QStringLiteral("_test2j_observation_elapsed_ms"),observationTimer.elapsed());
         report.insert(QStringLiteral("interrupted"),cancelled()||!transportUsable());
         return report;
     }
