@@ -117,7 +117,8 @@ protected:
         const bool coolantGauge=(sourceName==QStringLiteral("m_waterTempGauge"));
         const bool batteryGauge=(sourceName==QStringLiteral("m_battery"));
         const bool airGauge=(sourceName==QStringLiteral("m_airTempGauge"));
-        const bool advanceGauge=(sourceName==QStringLiteral("m_ignition_advance"));
+        const bool calculatedInjectionGauge=sourceName==QStringLiteral("m_ignition_advance")&&displayUnit()==QStringLiteral("ms");
+        const bool advanceGauge=sourceName==QStringLiteral("m_ignition_advance")&&!calculatedInjectionGauge;
         const bool fahrenheit=displayUnit()==QStringLiteral("°F");
         auto temp=[&](double c){return fahrenheit?Mems219::celsiusToFahrenheit(c):c;};
 
@@ -278,7 +279,7 @@ protected:
         p.setPen(darkTheme?QColor("#ffffff"):QColor("#101820"));
         const bool oneDecimalValue=batteryGauge || advanceGauge ||
             (qAbs(value)<10.0 && qAbs(maxv-minv)<=40.0);
-        const QString val=offline()?QStringLiteral("0"):unavailable()?QStringLiteral("--"):QString::number(value,'f',oneDecimalValue?1:0);
+        const QString val=offline()?QStringLiteral("0"):unavailable()?QStringLiteral("--"):QString::number(value,'f',calculatedInjectionGauge?2:oneDecimalValue?1:0);
         p.drawText(QRectF(51,124,86,25),Qt::AlignCenter,val);
 
         QFont unitFont=p.font();
