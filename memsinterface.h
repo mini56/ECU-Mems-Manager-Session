@@ -69,6 +69,10 @@ public:
     bool requestInstrumentTest(int action,bool resetOtherActuators=false);
     void cancelInstrumentTest(){m_instrumentCancel.storeRelease(1);}
     int instrumentRequest() const{return m_instrumentRequest.loadAcquire();}
+    // Direct thread-safe API: only the 2J polling worker sends these commands.
+    // A nonzero token identifies an accepted request, not an ECU ACK.
+    quint64 request2JDiscreteTest(quint8 id,bool forcedOn,bool physicalPrecautionsConfirmed);
+    void cancel2JDiscreteTest(quint64 token);
     bool instrumentOtherForced() const{return m_instrumentOtherForced.loadAcquire()!=0;}
     // One finite read-only Mode 4 bench probe. A request token prevents stale
     // starts/results from another tab, run or connection.
@@ -165,6 +169,9 @@ signals:
     void actuatorExchangeFinished(int command,bool received,int reply);
     // 1 complete/restored, 2 cancelled/restored, 3 refused, 4 restoration unconfirmed, 5 start failed/restored.
     void instrumentTestResult(int action,int result);
+    // Separate start/release ACKs, optional logical states and uncertainty.
+    // No electrical confirmation is implied by any field.
+    void discrete2JTestFinished(quint64 token,int id,QVariantMap result);
     void turnO2HeaterOff();
     void fuelPumpTestComplete();
     void ptcRelayTestComplete();
@@ -251,6 +258,11 @@ private:
     QAtomicInteger<int> m_instrumentCancel{0};
     QAtomicInteger<int> m_instrumentOtherForced{0};
     QAtomicInteger<int> m_instrumentResetAuthorized{0};
+    // Protect the request, its token and cancellation as one operation.
+    QMutex m_discrete2JMutex;
+    quint64 m_discrete2JSequence=0,m_discrete2JToken=0;
+    quint8 m_discrete2JId=0;
+    bool m_discrete2JForcedOn=false,m_discrete2JCancelled=false;
     bool m_instrumentActive=false; // worker only
     QElapsedTimer m_instrumentTimer;
     QAtomicInteger<int> m_ecuFamily{static_cast<int>(MemsEcuFamily::Unknown)};
@@ -258,6 +270,8 @@ private:
     uint8_t m_d0_response_buffer[4];
 
     void runServiceLoop();
+    void service2JDiscreteTest();
+    void discardPending2JDiscreteTest();
     void runMode4BenchProbe(quint64 token);
     bool connectToECU();
     bool openRoscoTransport();

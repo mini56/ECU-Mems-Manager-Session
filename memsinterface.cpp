@@ -529,6 +529,10 @@ void MEMSInterface::runServiceLoop()
         return m_disconnectRequested.loadAcquire()!=0 ||
                m_shutdownRequested.loadAcquire()!=0;
       };
+      // Execute the entire active transaction, including release, before polling.
+      // Do not process queued GUI events inside the transaction; cancellation
+      // and disconnect are direct thread-safe requests.
+      if(family==MemsEcuFamily::Mems2J)service2JDiscreteTest();
       const bool ok=(family==MemsEcuFamily::Mems2J)
           ? (m_mems2j && m_mems2j->readCycle(cancelled))
           : (m_mems3 && m_mems3->readCycle(cancelled));
@@ -776,6 +780,7 @@ void MEMSInterface::runServiceLoop()
   }
   // Refuse a new GUI request before the final cancellation/transport close.
   m_connectedState.storeRelease(0);
+  discardPending2JDiscreteTest();
   m_mode4BenchRequest.storeRelease(0);
   if(m_instrumentRequest.loadAcquire()!=0 && !finishInstrumentTest(2))
     transportHealthy = false;
@@ -814,6 +819,95 @@ void MEMSInterface::runServiceLoop()
   {
     QThread::currentThread()->quit();
   }
+}
+
+quint64 MEMSInterface::request2JDiscreteTest(quint8 id,bool forcedOn,bool physicalPrecautionsConfirmed)
+{
+    QMutexLocker lock(&m_discrete2JMutex);
+    if(!physicalPrecautionsConfirmed||Mems2JProtocol::discreteOutputBit(id)<0||
+       ecuFamily()!=MemsEcuFamily::Mems2J||diagnosticMode()!=MemsDiagnosticMode::Normal||
+       m_connectedState.loadAcquire()==0||m_disconnectRequested.loadAcquire()!=0||
+       m_shutdownRequested.loadAcquire()!=0||m_discrete2JToken!=0)
+        return 0;
+    if(++m_discrete2JSequence==0)++m_discrete2JSequence;
+    m_discrete2JToken=m_discrete2JSequence;
+    m_discrete2JId=id;
+    m_discrete2JForcedOn=forcedOn;
+    m_discrete2JCancelled=false;
+    return m_discrete2JToken;
+}
+
+void MEMSInterface::cancel2JDiscreteTest(quint64 token)
+{
+    QMutexLocker lock(&m_discrete2JMutex);
+    if(token!=0&&m_discrete2JToken==token)m_discrete2JCancelled=true;
+}
+
+void MEMSInterface::service2JDiscreteTest()
+{
+    quint64 token=0;
+    quint8 id=0;
+    bool forcedOn=false;
+    {
+        QMutexLocker lock(&m_discrete2JMutex);
+        token=m_discrete2JToken;
+        id=m_discrete2JId;
+        forcedOn=m_discrete2JForcedOn;
+    }
+    if(!token)return;
+    const auto cancelled=[this,token](){
+        if(m_stopPolling||m_shutdownThread||m_disconnectRequested.loadAcquire()!=0||
+           m_shutdownRequested.loadAcquire()!=0)return true;
+        QMutexLocker lock(&m_discrete2JMutex);
+        return m_discrete2JToken!=token||m_discrete2JCancelled;
+    };
+    using namespace Mems2JProtocol;
+    DiscreteOutputTestResult result;
+    if(!cancelled()&&m_mems2j&&ecuFamily()==MemsEcuFamily::Mems2J&&
+       diagnosticMode()==MemsDiagnosticMode::Normal)
+        result=m_mems2j->testDiscreteOutput(id,forcedOn?DiscreteOutputState::ForcedOn:
+                                           DiscreteOutputState::ForcedOff,cancelled);
+    else result.interrupted=cancelled();
+    // Do not conflate an ACK, the logical readback and the physical output.
+    const auto receipt=[](const DiscreteCommandReceipt &r){
+        return QVariantMap{{QStringLiteral("may_have_sent"),r.mayHaveSent},
+                           {QStringLiteral("acknowledged"),r.acknowledged},
+                           {QStringLiteral("refused"),r.refused},
+                           {QStringLiteral("ack_ambiguous"),r.acknowledgementAmbiguous},
+                           {QStringLiteral("observed_state"),int(r.observed)}};
+    };
+    QVariantMap report{{QStringLiteral("session_granted"),result.sessionGranted},
+                       {QStringLiteral("engine_stopped"),result.engineStopped},
+                       {QStringLiteral("interrupted"),result.interrupted},
+                       {QStringLiteral("recovery_required"),result.recoveryRequired},
+                       {QStringLiteral("start"),receipt(result.start)},
+                       {QStringLiteral("release"),receipt(result.release)},
+                       {QStringLiteral("release_accepted"),result.releaseAccepted()},
+                       {QStringLiteral("electrical_confirmed"),false}};
+    {
+        QMutexLocker lock(&m_discrete2JMutex);
+        m_discrete2JToken=0;
+        m_discrete2JCancelled=false;
+    }
+    emit discrete2JTestFinished(token,int(id),report);
+}
+
+void MEMSInterface::discardPending2JDiscreteTest()
+{
+    quint64 token=0;
+    quint8 id=0;
+    {
+        QMutexLocker lock(&m_discrete2JMutex);
+        token=m_discrete2JToken;
+        id=m_discrete2JId;
+        m_discrete2JToken=0;
+        m_discrete2JCancelled=false;
+    }
+    // Called only outside the active transaction, after admission is closed.
+    if(token)emit discrete2JTestFinished(token,int(id),
+        QVariantMap{{QStringLiteral("interrupted"),true},
+                    {QStringLiteral("discarded_before_send"),true},
+                    {QStringLiteral("electrical_confirmed"),false}});
 }
 
 bool MEMSInterface::requestInstrumentTest(int action,bool resetOtherActuators)
