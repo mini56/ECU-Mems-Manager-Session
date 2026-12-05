@@ -425,6 +425,77 @@ int main(void)
         packet[1]=0;CHECK(mems2j_decode_ram_fields(packet,2,true,0x1234,1,fields,1,values,1,&e)&&
             values[0].flags==3u&&values[0].value==0.0);
     }
+    /* Numeric catalogue: every documented field, no change to bit catalogue. */
+    {
+        static const char* const refs[]={"ADJMP002","ADJMP003","KMJ7P003","KMJ7V001","KSJBI009","KSJBP005","KSJBP007","KSJ3P008","KSJ3P010"};
+        static const unsigned counts[]={39,39,42,42,39,39,39,39,39};
+        static const uint16_t addresses[9][42]={
+            {0x280u,0x28Cu,0x284u,0x244u,0x248u,0x24Cu,0x250u,0x254u,0x258u,0x25Cu,0x342u,0x346u,0x34Au,0x535u,0x536u,0x414u,0x416u,0x418u,0x41Au,0x41Cu,0x41Eu,0x42Au,0x42Cu,0x42Eu,0x430u,0x4EDu,0x51Cu,0x523u,0x40u,0x44u,0x2C0u,0x2C2u,0x2C4u,0xC6u,0xCCu,0xD0u,0xBCu,0x3C6u,0x3C8u},
+            {0x280u,0x28Cu,0x284u,0x244u,0x248u,0x24Cu,0x250u,0x254u,0x258u,0x25Cu,0x342u,0x346u,0x34Au,0x53Fu,0x540u,0x41Eu,0x420u,0x422u,0x424u,0x426u,0x428u,0x434u,0x436u,0x438u,0x43Au,0x4F7u,0x526u,0x52Du,0x40u,0x44u,0x2C0u,0x2C2u,0x2C4u,0xC6u,0xCCu,0xD0u,0xBCu,0x3D0u,0x3D2u},
+            {0x310u,0x328u,0x318u,0x314u,0x32Cu,0x31Cu,0x2C4u,0x2C8u,0x2CCu,0x2D0u,0x2D4u,0x2D8u,0x2DCu,0x3EAu,0x3EEu,0x3F2u,0x5FEu,0x5FFu,0x4BCu,0x4BEu,0x4C0u,0x4C2u,0x4C4u,0x4C6u,0x4D2u,0x4D4u,0x4D6u,0x4D8u,0x5B6u,0x5E6u,0x5EFu,0x48u,0x4Cu,0x368u,0x36Au,0x36Cu,0xE2u,0xE8u,0xECu,0xDAu,0x46Eu,0x470u},
+            {0x314u,0x32Cu,0x31Cu,0x318u,0x330u,0x320u,0x2C8u,0x2CCu,0x2D0u,0x2D4u,0x2D8u,0x2DCu,0x2E0u,0x3EEu,0x3F2u,0x3F6u,0x606u,0x607u,0x4C2u,0x4C4u,0x4C6u,0x4C8u,0x4CAu,0x4CCu,0x4D8u,0x4DAu,0x4DCu,0x4DEu,0x5BCu,0x5EEu,0x5F7u,0x48u,0x4Cu,0x36Cu,0x36Eu,0x370u,0xE2u,0xE8u,0xECu,0xDAu,0x476u,0x478u},
+            {0x2E0u,0x2ECu,0x2E4u,0x2A4u,0x2A8u,0x2ACu,0x2B0u,0x2B4u,0x2B8u,0x2BCu,0x3A0u,0x3A4u,0x3A8u,0x596u,0x597u,0x46Eu,0x470u,0x472u,0x474u,0x476u,0x478u,0x484u,0x486u,0x488u,0x48Au,0x551u,0x580u,0x587u,0x94u,0x98u,0x31Eu,0x320u,0x322u,0x118u,0x11Eu,0x122u,0x110u,0x422u,0x424u},
+            {0x28Cu,0x298u,0x290u,0x250u,0x254u,0x258u,0x25Cu,0x260u,0x264u,0x268u,0x34Cu,0x350u,0x354u,0x542u,0x543u,0x41Au,0x41Cu,0x41Eu,0x420u,0x422u,0x424u,0x430u,0x432u,0x434u,0x436u,0x4FDu,0x52Cu,0x533u,0x40u,0x44u,0x2CAu,0x2CCu,0x2CEu,0xC6u,0xCCu,0xD0u,0xBCu,0x3CEu,0x3D0u},
+            {0x28Cu,0x298u,0x290u,0x250u,0x254u,0x258u,0x25Cu,0x260u,0x264u,0x268u,0x34Cu,0x350u,0x354u,0x542u,0x543u,0x41Au,0x41Cu,0x41Eu,0x420u,0x422u,0x424u,0x430u,0x432u,0x434u,0x436u,0x4FDu,0x52Cu,0x533u,0x40u,0x44u,0x2CAu,0x2CCu,0x2CEu,0xC6u,0xCCu,0xD0u,0xBCu,0x3CEu,0x3D0u},
+            {0x298u,0x2A4u,0x29Cu,0x25Cu,0x260u,0x264u,0x268u,0x26Cu,0x270u,0x274u,0x35Au,0x35Eu,0x362u,0x556u,0x557u,0x42Au,0x42Cu,0x42Eu,0x430u,0x432u,0x434u,0x440u,0x442u,0x444u,0x446u,0x510u,0x540u,0x547u,0x40u,0x44u,0x2D8u,0x2DAu,0x2DCu,0xC6u,0xCCu,0xD0u,0xBCu,0x3E0u,0x3E2u},
+            {0x298u,0x2A4u,0x29Cu,0x25Cu,0x260u,0x264u,0x268u,0x26Cu,0x270u,0x274u,0x35Au,0x35Eu,0x362u,0x554u,0x555u,0x428u,0x42Au,0x42Cu,0x42Eu,0x430u,0x432u,0x43Eu,0x440u,0x442u,0x444u,0x50Eu,0x53Eu,0x545u,0x40u,0x44u,0x2D8u,0x2DAu,0x2DCu,0xC6u,0xCCu,0xD0u,0xBCu,0x3DCu,0x3DEu},
+        };
+        static const char* const keys[2][42]={
+            {"injection_corrected1_ms","injection_base1_ms","injection_minimum1_ms","injection_cranking_remaining_ms","injection_electrical1_ms","injection_cranking_base_ms","injection_cranking_battery_ms","injection_cranking_decayed_ms","injection_async_ms","injection_transient_percent","ignition_advance_deg","ignition_base_or_idle_deg","ignition_base_advance_deg","injection_async_state","injection_transient_state","injection_transient_throttle_percent","injection_transient_map_fast_percent","injection_transient_map_medium_percent","injection_transient_map_slow_percent","injection_async_filter_deg","injection_async_count","injection_transient_map_fast_gain","injection_transient_map_medium_gain","injection_transient_map_slow_gain","injection_async_fine_gain","idle_test_phase","throttle_strategy_state","map_strategy_state","cpu32_stack_word0_raw","cpu32_stack_word1_raw","idle_test_speed_difference_rpm","idle_test_max_difference_rpm","idle_test_error_reference_rpm","iac_forced_position_steps","iac_selected_position_steps","iac_commanded_position_steps","purge_applied_percent","purge_on_time_ms","purge_off_time_ms"},
+            {"injection_corrected1_ms","injection_base1_ms","injection_minimum1_ms","injection_corrected2_ms","injection_base2_ms","injection_minimum2_ms","injection_cranking_remaining_ms","injection_electrical1_ms","injection_cranking_base_ms","injection_cranking_battery_ms","injection_cranking_decayed_ms","injection_async_ms","injection_transient_percent","ignition_advance_deg","ignition_base_or_idle_deg","ignition_base_advance_deg","injection_async_state","injection_transient_state","injection_transient_throttle_percent","injection_transient_map_fast_percent","injection_transient_map_medium_percent","injection_transient_map_slow_percent","injection_async_filter_deg","injection_async_count","injection_transient_map_fast_gain","injection_transient_map_medium_gain","injection_transient_map_slow_gain","injection_async_fine_gain","idle_test_phase","throttle_strategy_state","map_strategy_state","cpu32_stack_word0_raw","cpu32_stack_word1_raw","idle_test_speed_difference_rpm","idle_test_max_difference_rpm","idle_test_error_reference_rpm","iac_forced_position_steps","iac_selected_position_steps","iac_commanded_position_steps","purge_applied_percent","purge_on_time_ms","purge_off_time_ms"},
+        };
+        static const uint8_t widths[2][42]={
+            {4,4,4,4,4,4,4,4,4,4,2,2,2,1,1,2,2,2,2,2,2,2,2,2,2,1,1,1,4,4,2,2,2,2,2,2,2,2,2},
+            {4,4,4,4,4,4,4,4,4,4,4,4,4,2,2,2,1,1,2,2,2,2,2,2,2,2,2,2,1,1,1,4,4,2,2,2,2,2,2,2,2,2},
+        };
+        static const double factors[2][42]={
+            {0.001,0.001,0.001,0.001,0.001,0.001,0.001,0.001,0.001,0.01,0.1,0.1,0.1,1,1,0.01,0.01,0.01,0.01,0.01,1,0.01,0.001,0.001,0.001,1,1,1,1,1,1,1,1,0.5,0.5,0.5,0.01,1,1},
+            {0.001,0.001,0.001,0.001,0.001,0.001,0.001,0.001,0.001,0.001,0.001,0.001,0.01,0.1,0.1,0.1,1,1,0.01,0.01,0.01,0.01,0.01,1,0.01,0.001,0.001,0.001,1,1,1,1,1,1,1,1,0.5,0.5,0.5,0.01,1,1},
+        };
+        static const uint8_t unsigned_values[2][42]={
+            {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,0,0,0,0,0,0,0,0,0},
+            {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,0,0,0,0,0,0,0,0,0},
+        };
+        for(unsigned i=0;i<9u;++i){
+            mems_2j_ram_field fields[43];memset(fields,0xA5,sizeof(fields));
+            const unsigned layout=counts[i]==42u;
+            CHECK(mems2j_documented_ram_scalars(refs[i],8,NULL,0)==counts[i]);
+            CHECK(mems2j_documented_ram_scalars(refs[i],8,fields,43)==counts[i]);
+            for(unsigned j=0;j<counts[i];++j){
+                const mems_2j_ram_field* f=&fields[j];
+                CHECK(!strcmp(f->key,keys[layout][j])&&f->address==addresses[i][j]);
+                CHECK(f->width==widths[layout][j]&&f->factor==factors[layout][j]&&
+                      f->unsigned_value==unsigned_values[layout][j]&&!f->mask&&!f->reserved);
+                for(unsigned k=0;k<j;++k)CHECK(strcmp(fields[k].key,f->key)!=0);
+                uint8_t packet[5]={0x63,0,0,0,0};
+                mems_2j_ram_value v;mems_2j_ram_evidence e;
+                const uint64_t modulus=UINT64_C(1)<<(8u*f->width);
+                const uint64_t samples[]={0,1,modulus/2u-1u,modulus/2u,modulus-1u};
+                for(unsigned k=0;k<5u;++k){
+                    for(unsigned b=0;b<f->width;++b)packet[1u+b]=(uint8_t)(samples[k]>>(8u*(f->width-b-1u)));
+                    const double number=f->unsigned_value?(double)samples[k]:
+                        (samples[k]>=modulus/2u?(double)samples[k]-(double)modulus:(double)samples[k]);
+                    CHECK(mems2j_decode_ram_fields(packet,1u+f->width,true,f->address,f->width,f,1,&v,1,&e));
+                    CHECK(v.flags==3u&&v.raw==samples[k]&&v.value==number*f->factor);
+                    CHECK(mems2j_decode_ram_fields(packet,f->width,true,f->address,f->width,f,1,&v,1,&e));
+                    CHECK(!v.flags&&!e.length_matches&&e.length==f->width);
+                    CHECK(mems2j_decode_ram_fields(packet,1u+f->width,false,f->address,f->width,f,1,&v,1,&e));
+                    CHECK(!v.flags&&!e.length_matches&&e.length==1u+f->width);
+                }
+            }
+            const uint8_t* untouched=(const uint8_t*)&fields[counts[i]];
+            for(size_t j=0;j<sizeof(*fields);++j)CHECK(untouched[j]==0xA5);
+            mems_2j_ram_field prefix[2];memset(prefix,0xA5,sizeof(prefix));
+            CHECK(mems2j_documented_ram_scalars(refs[i],8,prefix,1)==counts[i]);
+            CHECK(!memcmp(prefix,fields,sizeof(*fields)));
+            untouched=(const uint8_t*)&prefix[1];
+            for(size_t j=0;j<sizeof(*prefix);++j)CHECK(untouched[j]==0xA5);
+        }
+        CHECK(mems2j_documented_ram_scalars("adjmp002",8,NULL,0)==39u);
+        CHECK(!mems2j_documented_ram_scalars("UNKNOWN1",8,NULL,0));
+        CHECK(!mems2j_documented_ram_scalars(NULL,8,NULL,0));
+        CHECK(!mems2j_documented_ram_scalars("ADJMP002",7,NULL,0));
+    }
     /* MEMS3 evidence is lossless even when the compact projection fails.
      * Check every ID and length, unsigned values and independent raw words. */
     {

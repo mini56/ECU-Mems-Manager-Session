@@ -232,6 +232,14 @@ MEMS_CODEC_API bool mems2j_decode_ram_fields(
 MEMS_CODEC_API size_t mems2j_documented_ram_diagnostics(const char* reference,size_t length,
     mems_2j_ram_field* fields,size_t capacity);
 
+/* Optional documentary numeric RAM fields, including raw enum/stack values.
+ * Same reference/count/prefix semantics as the separate bit catalogue.
+ * Mask is always zero; width, signedness and factor follow the pinned
+ * program. No automatic I/O, address authorization or firmware gate.
+ * Use mems2j_decode_ram_fields with independently attributed reply evidence. */
+MEMS_CODEC_API size_t mems2j_documented_ram_scalars(const char* reference,size_t length,
+    mems_2j_ram_field* fields,size_t capacity);
+
 /* MEMS3: 9600 8E1, B8 13 F7 LEN PAYLOAD XOR.
  * Reply header may differ; framing validates length and XOR.
  */
