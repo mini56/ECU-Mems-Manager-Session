@@ -243,3 +243,5 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 - [Lot 144](LOT_144_DISPATCH_SORTIES_DISCRETES_2J.md) — admission par jeton et annulation directe, exécution exclusive par le worker 2J, libération avant fermeture, rapport séparé des ACK et états; boutons non raccordés, tests non exécutés. Aucun run.
 
 - [Lot 145](LOT_145_RACCORDEMENT_BOUTONS_ACTIONNEURS_2J.md) — huit sorties raccordées à la page Actionneurs 2J, tests marche/arrêt forcés et arrêt individuel de transaction, affichage hors connexion inactif, confirmation physique et résultat par jeton; validation logicielle/matérielle restante. Aucun run.
+
+- [Lot 146](LOT_146_RACCORDEMENT_PURGE_B1_LIBERATION_COURTE.md) — libération courte B1 qualifiée sur neuf ASM, purge proportionnelle 0–100 % raccordée au transport, worker et page, tests sources ajoutés non exécutés; B2 non résolu. Aucun run.
