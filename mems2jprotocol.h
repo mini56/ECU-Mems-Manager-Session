@@ -1893,7 +1893,19 @@ public:
         read(observationWord(QStringLiteral("_test2j_timer_raw"),layout.counter,2,false),&report);
         read(observationWord(QStringLiteral("_test2j_timer_command"),layout.command,1),&report);
         read(observationWord(QStringLiteral("_test2j_timer_state"),layout.state,1),&report);
-        read(observationWord(QStringLiteral("_test2j_iac_selected_half_steps"),layout.selected,2,false),&report);
+        // Lot 110: selected, forced, commanded and estimated positions are distinct.
+        for(const auto &window:documentedRam2JReads(identity)){
+            Ram2JRead positionWindow=window;positionWindow.fields.clear();
+            for(const auto &field:window.fields)
+                if(field.key==QStringLiteral("iac_forced_position_steps")||field.key==QStringLiteral("iac_selected_position_steps")||field.key==QStringLiteral("iac_commanded_position_steps"))positionWindow.fields.append(field);
+            if(positionWindow.fields.size()==3){read(positionWindow,&report);break;}
+        }
+        QByteArray positionReply;
+        if(!cancelled()&&transportUsable()&&exchange(QByteArray::fromHex("2112"),QByteArray::fromHex("6112"),400,cancelled,&positionReply)==Status::Positive&&positionReply.size()>=4){
+            decodeMeasurement(0x12,positionReply,&m_values);
+            const quint16 raw=u16(positionReply,2);
+            report.insert(QStringLiteral("_test2j_iac_estimated_half_steps"),raw>=0x8000?int(raw)-65536:int(raw));
+        }
         read(observationWord(QStringLiteral("_test2j_iac_demanded_half_steps"),layout.demanded,2,false),&report);
         const auto pointer=observationWord(QStringLiteral("_test2j_calibration_pointer"),layout.pointer,4);
         QVariantMap before,after,calibration;
@@ -1908,7 +1920,12 @@ public:
             if(read(pointer,&after)&&before==after&&identity==MemsStructuredSample::ramIdentity2J(m_values)){
                 report.insert(QStringLiteral("calibration_pointer_stable"),true);
                 for(auto it=calibration.cbegin();it!=calibration.cend();++it)report.insert(it.key(),it.value());
-            }else report.insert(QStringLiteral("calibration_pointer_stable"),false);
+            }else{
+                report.insert(QStringLiteral("calibration_pointer_stable"),false);
+                auto available=m_values.value(QStringLiteral("_measurement_available")).toMap();
+                for(auto it=calibration.cbegin();it!=calibration.cend();++it)available.insert(it.key(),false);
+                m_values.insert(QStringLiteral("_measurement_available"),available);
+            }
         }
         reply.clear();
         if(!cancelled()&&transportUsable()&&exchange(QByteArray::fromHex("2109"),QByteArray::fromHex("6109"),400,cancelled,&reply)==Status::Positive){
