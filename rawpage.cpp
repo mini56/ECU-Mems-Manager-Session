@@ -10,6 +10,10 @@
 #include <QLayout>
 #include <QSizePolicy>
 #include <QScrollArea>
+#include <QScrollBar>
+#include <QPointer>
+#include <QTimer>
+#include <QEvent>
 #include <QDateTime>
 #include "i18n.h"
 #include "mems_structured_sample_qt.h"
@@ -66,9 +70,35 @@ void setRawFaultText(QWidget *page,const QStringList &rawIds)
 // Per-page lifetime, cleared on disconnection/family or offline/live transition.
 class Raw2JPresentationState : public QObject {
 public:
-    explicit Raw2JPresentationState(QWidget *parent):QObject(parent){setObjectName(QStringLiteral("raw2JPresentationState"));}
+    explicit Raw2JPresentationState(QWidget *parent):QObject(parent),page(parent){
+        setObjectName(QStringLiteral("raw2JPresentationState"));
+        parent->installEventFilter(this);
+        for(const char *id:{"raw_1","raw_2"})
+            if(auto *block=parent->findChild<QWidget*>(QString::fromLatin1(id)))
+                block->installEventFilter(this);
+    }
     MemsStructuredSample::Stable2JColumns columns;
     bool offline=false;
+    void resetGeometry(){
+        for(auto *grid:page->findChildren<QGridLayout*>())
+            grid->setProperty("session2JHeightContext",QVariant());
+    }
+protected:
+    bool eventFilter(QObject *watched,QEvent *event) override{
+        Q_UNUSED(watched);
+        if(page->property("session2JRawRows").toBool()&&
+           (event->type()==QEvent::Resize||event->type()==QEvent::FontChange)&&!scheduled){
+            scheduled=true;
+            QTimer::singleShot(0,this,[this]{
+                scheduled=false;
+                if(page->property("session2JRawRows").toBool())fitRawDataPage(page);
+            });
+        }
+        return false;
+    }
+private:
+    QWidget *page;
+    bool scheduled=false;
 };
 static Raw2JPresentationState *raw2JState(QWidget *page){
     auto *object=page->findChild<QObject*>(QStringLiteral("raw2JPresentationState"),Qt::FindDirectChildrenOnly);
@@ -76,20 +106,80 @@ static Raw2JPresentationState *raw2JState(QWidget *page){
 }
 // Raw 2J bytes share the two existing data grids. A child layout holds
 // arbitrarily many additional rows without repurposing legacy widgets.
+static QScrollArea *rawScroll(QWidget *page){
+    for(QWidget *parent=page->parentWidget();parent;parent=parent->parentWidget())
+        if(auto *scroll=qobject_cast<QScrollArea*>(parent))
+            if(scroll->widget()==page)return scroll;
+    return nullptr;
+}
 static void set2JScroll(QWidget *page,bool active)
 {
-    for(QWidget *parent=page->parentWidget();parent;parent=parent->parentWidget())
-        if(auto *scroll=qobject_cast<QScrollArea*>(parent)){
-            if(scroll->widget()!=page)continue;
-            scroll->setVerticalScrollBarPolicy(active?Qt::ScrollBarAsNeeded:Qt::ScrollBarAlwaysOff);
-            break;
+    if(auto *scroll=rawScroll(page)){
+        const auto policy=active?Qt::ScrollBarAlwaysOn:Qt::ScrollBarAlwaysOff;
+        if(scroll->verticalScrollBarPolicy()!=policy)scroll->setVerticalScrollBarPolicy(policy);
+    }
+}
+// Preserve the first visible existing row when a new long value expands
+// a preceding row. Never follow the bottom of the growing catalogue.
+class Raw2JScrollAnchor {
+public:
+    explicit Raw2JScrollAnchor(QWidget *p):page(p),scroll(rawScroll(p)){
+        if(!scroll||!page->isVisible())return;
+        old=scroll->verticalScrollBar()->value();
+        if(old<=0)return;
+        for(const char *id:{"raw_1","raw_2"})
+            if(auto *block=page->findChild<QWidget*>(QString::fromLatin1(id)))
+                for(auto *label:block->findChildren<QLabel*>()){
+                    if(!label->isVisible()||label->objectName()==QStringLiteral("_ecuHelpBubble"))continue;
+                    const int y=label->mapTo(page,QPoint()).y();
+                    if(y<=old&&(!anchor||y>top)){anchor=label;top=y;}
+                }
+    }
+    void restore(){
+        if(anchor&&scroll&&anchor->isVisible()){
+            const int y=anchor->mapTo(page,QPoint()).y();
+            scroll->verticalScrollBar()->setValue(old+y-top);
         }
+    }
+private:
+    QWidget *page;
+    QScrollArea *scroll;
+    QPointer<QLabel> anchor;
+    int old=0,top=0;
+};
+// Use the same column ratios as the existing grid. Row minimums may
+// grow for real longer text, but cannot shrink on subsequent receipts.
+// A width/font change is a deliberate new layout context, not a sample.
+static void stabilizeRaw2JRows(QGridLayout *grid,int width,int floor){
+    const QString context=QString::number(width)+QLatin1Char(':')+grid->parentWidget()->font().toString()+QLatin1Char(':')+QString::number(floor);
+    const bool reset=grid->property("session2JHeightContext").toString()!=context;
+    grid->setProperty("session2JHeightContext",context);
+    const int available=qMax(12,width-grid->contentsMargins().left()-grid->contentsMargins().right()-3*grid->horizontalSpacing());
+    const int ratios[]={1,6,2,3};
+    for(int row=0;row<grid->rowCount();++row){
+        int needed=0;
+        for(int col=0;col<4;++col){
+            auto *item=grid->itemAtPosition(row,col);
+            auto *label=item?qobject_cast<QLabel*>(item->widget()):nullptr;
+            if(!label||label->isHidden())continue;
+            // Conservative width; QLabel measures its own actual wrapping.
+            const int cellWidth=qMax(1,available*ratios[col]/12-2);
+            needed=qMax(needed,qMax(floor,label->wordWrap()?label->heightForWidth(cellWidth)+2:label->sizeHint().height()));
+        }
+        // A spanning child panel is handled by the outer layout separately.
+        auto *first=grid->itemAtPosition(row,0);
+        if(first&&first->widget()&&first->widget()->objectName()==QStringLiteral("structured2JBytes"))continue;
+        if(needed==0){grid->setRowMinimumHeight(row,0);continue;}
+        const int height=reset?needed:qMax(needed,grid->rowMinimumHeight(row));
+        if(grid->rowMinimumHeight(row)!=height)grid->setRowMinimumHeight(row,height);
+    }
 }
 void clearRawData2JBytes(QWidget *page)
 {
     if(!page||!page->property("session2JRawRows").toBool())return;
     page->setProperty("session2JRawRows",false);
     raw2JState(page)->columns.clear();
+    raw2JState(page)->resetGeometry();
     for(const char *id:{"raw_1","raw_2"}){
         if(auto *block=page->findChild<QWidget*>(QString::fromLatin1(id))){
             if(auto *panel=block->findChild<QWidget*>(QStringLiteral("structured2JBytes"),Qt::FindDirectChildrenOnly))panel->hide();
@@ -118,7 +208,8 @@ void updateRawData2JBytes(QWidget *page,const QVariantMap &values,bool offline)
     set2JScroll(page,true);
     const auto rows=offline?MemsStructuredSample::catalogue2JDisplayRows():MemsStructuredSample::received2JDisplayRows(values,QDateTime::currentMSecsSinceEpoch());
     auto *state=raw2JState(page);
-    if(state->offline!=offline){state->columns.clear();state->offline=offline;}
+    if(state->offline!=offline){state->columns.clear();state->resetGeometry();state->offline=offline;}
+    Raw2JScrollAnchor anchor(page);
     MemsStructuredSample::updateStable2JColumns(state->columns,rows,{0,0});
     int which=0;
     for(const char *id:{"raw_1","raw_2"}){
@@ -148,8 +239,9 @@ void updateRawData2JBytes(QWidget *page,const QVariantMap &values,bool offline)
             for(int col=0;col<4;++col){
                 auto *cell=grid->itemAtPosition(row,col);
                 if(auto *label=cell?qobject_cast<QLabel*>(cell->widget()):nullptr){
-                    label->setProperty("session2JUnusedRaw",unused);
-                    label->setVisible(!unused);
+                    if(label->property("session2JUnusedRaw").toBool()!=unused)
+                        label->setProperty("session2JUnusedRaw",unused);
+                    if(label->isHidden()!=unused)label->setVisible(!unused);
                 }
             }
         }
@@ -200,9 +292,10 @@ void updateRawData2JBytes(QWidget *page,const QVariantMap &values,bool offline)
                     label->setProperty("sessionRawStaticHelp",tip);
             }
         }
-        panel->setVisible(n>0);
+        if(panel->isHidden()==(n>0))panel->setVisible(n>0);
     }
     fitRawDataPage(page);
+    anchor.restore();
 }
 // The native raw-data page owns both 7D and 80 grids.  Their geometry is
 // determined by one layout, not by the fixed coordinates in the legacy .ui.
@@ -214,6 +307,7 @@ void fitRawDataPage(QWidget *page)
     if (!left || !right) return;
 
     const bool twoJ=page->property("session2JRawRows").toBool();
+    Raw2JScrollAnchor anchor(page);
     page->setMinimumWidth(0);
     if(!twoJ)page->setMinimumHeight(0);
     page->setMaximumSize(QWIDGETSIZE_MAX,QWIDGETSIZE_MAX);
@@ -259,7 +353,8 @@ void fitRawDataPage(QWidget *page)
             auto *widget=item?item->widget():nullptr;
             const bool panel=widget&&widget->objectName()==QStringLiteral("structured2JBytes");
             const bool unused=widget&&widget->property("session2JUnusedRaw").toBool();
-            grid->setRowMinimumHeight(row,unused||panel?0:textHeight+1);
+            if(!twoJ||unused)
+                grid->setRowMinimumHeight(row,unused||panel?0:textHeight+1);
             grid->setRowStretch(row,unused||panel||twoJ?0:1);
         }
 
@@ -273,17 +368,16 @@ void fitRawDataPage(QWidget *page)
             }
             const bool header=name.startsWith(QStringLiteral("header_")) ||
                               name.startsWith(QStringLiteral("Aheader_"));
-            label->setFont(header
-                ? DataPageTypography::header(label->font())
-                : DataPageTypography::body(label->font()));
+            const QFont desired=header?DataPageTypography::header(label->font()):DataPageTypography::body(label->font());
+            if(label->font()!=desired)label->setFont(desired);
             const bool wrap=twoJ&&!header;
-            label->setWordWrap(wrap);
+            if(label->wordWrap()!=wrap)label->setWordWrap(wrap);
             label->setMinimumHeight(textHeight+1);
             label->setMaximumHeight(QWIDGETSIZE_MAX);
             QSizePolicy policy(twoJ?QSizePolicy::Ignored:QSizePolicy::Preferred,
                                twoJ?QSizePolicy::Preferred:QSizePolicy::Expanding);
             policy.setHeightForWidth(wrap);
-            label->setSizePolicy(policy);
+            if(label->sizePolicy()!=policy)label->setSizePolicy(policy);
         }
         if(twoJ){
             // Propagate the full nested grid minimum through every layout level.
@@ -294,9 +388,10 @@ void fitRawDataPage(QWidget *page)
                 if(extra&&!panel->isHidden()){
                     const int count=extra->count()/4;
                     for(int row=0;row<extra->rowCount();++row){
-                        extra->setRowMinimumHeight(row,row<count?textHeight+3:0);
+                        if(row>=count)extra->setRowMinimumHeight(row,0);
                         extra->setRowStretch(row,0);
                     }
+                    stabilizeRaw2JRows(extra,qMax(12,block->width()-grid->contentsMargins().left()-grid->contentsMargins().right()),textHeight+3);
                     extra->invalidate();
                     // Account for wrapping at the available column widths; the
                     // explicit one-line minimum also works before first show.
@@ -309,6 +404,7 @@ void fitRawDataPage(QWidget *page)
                         grid->setRowMinimumHeight(row,height);}
                 }else panel->setMinimumHeight(0);
             }
+            stabilizeRaw2JRows(grid,block->width(),textHeight+1);
             grid->invalidate();
             int height=grid->minimumSize().height();
             if(block->width()>200&&grid->hasHeightForWidth())
@@ -321,6 +417,12 @@ void fitRawDataPage(QWidget *page)
         page->setMinimumHeight(qMax(left->minimumHeight(),right->minimumHeight())+
                                body->contentsMargins().top()+body->contentsMargins().bottom());
         body->activate();
+        for(auto *block:{left,right}){
+            block->layout()->activate();
+            if(auto *panel=block->findChild<QWidget*>(QStringLiteral("structured2JBytes"),Qt::FindDirectChildrenOnly))
+                if(panel->layout())panel->layout()->activate();
+        }
+        anchor.restore();
     }
     applyRawDataVisualTheme(page,qApp && qApp->property("ecuDarkTheme").toBool());
 }

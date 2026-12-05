@@ -9,6 +9,10 @@
 #include <QResizeEvent>
 #include <QTimer>
 #include <QSize>
+#include <QScrollBar>
+#include <QStyle>
+#include <QTextLayout>
+#include <QtMath>
 #include "i18n.h"
 #include "mems16na_presentation.h"
 #include "mems16na_received.h"
@@ -23,12 +27,100 @@
 #include "tooltipbubblemanager.h"
 #define tr I18n::text
 
+// 2J data rows retain a high-water height at a fixed width/font. QTextLayout
+// also wraps long raw tokens, so the complete value can fit without eliding.
+static int wrapped2JHeight(const QString &text,const QFont &font,int width){
+    int height=0;
+    for(const auto &part:text.split(QLatin1Char('\n'))){
+        QTextLayout layout(part,font);
+        QTextOption opt;opt.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
+        layout.setTextOption(opt);
+        layout.beginLayout();
+        qreal h=0;
+        while(true){
+            auto line=layout.createLine();
+            if(!line.isValid())break;
+            line.setLineWidth(qMax(1,width));
+            h+=line.height();
+        }
+        layout.endLayout();
+        height+=qMax(QFontMetrics(font).height(),int(qCeil(h)));
+    }
+    return height;
+}
+static void setSummary2JGeometry(QTableWidget *table,bool active){
+    if(table->property("session2JStableGeometry").toBool()==active)return;
+    const char *role="session2JSavedGeometry";
+    if(active){
+        QVariantList heights,widths;
+        for(int r=0;r<table->rowCount();++r)heights.append(table->verticalHeader()->sectionSize(r));
+        for(int c=0;c<4;++c)widths.append(table->columnWidth(c));
+        table->setProperty(role,QVariantMap{
+            {"heights",heights},{"widths",widths},{"scroll",int(table->verticalScrollBarPolicy())},
+            {"mode",int(table->verticalScrollMode())},{"wrap",table->wordWrap()},
+            {"elide",int(table->textElideMode())}});
+        table->setProperty("session2JStableGeometry",true);
+        table->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOn);
+        table->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+        table->setWordWrap(true);
+        table->setTextElideMode(Qt::ElideNone);
+    }else{
+        const auto saved=table->property(role).toMap();
+        table->setProperty("session2JStableGeometry",false);
+        table->setProperty("session2JHeightContext",QVariant());
+        table->setProperty("session2JRowHeights",QVariant());
+        table->setVerticalScrollBarPolicy(Qt::ScrollBarPolicy(saved.value("scroll").toInt()));
+        table->setVerticalScrollMode(QAbstractItemView::ScrollMode(saved.value("mode").toInt()));
+        table->setWordWrap(saved.value("wrap").toBool());
+        table->setTextElideMode(Qt::TextElideMode(saved.value("elide").toInt()));
+        const auto heights=saved.value("heights").toList(),widths=saved.value("widths").toList();
+        for(int r=0;r<qMin(table->rowCount(),int(heights.size()));++r)
+            table->setRowHeight(r,heights.at(r).toInt());
+        for(int col=0;col<qMin(4,int(widths.size()));++col)table->setColumnWidth(col,widths.at(col).toInt());
+        table->setProperty(role,QVariant());
+    }
+}
+static void sizeStable2JTable(QTableWidget *table){
+    const int width=table->viewport()->width()-2;
+    if(width<=0)return;
+    const int first=table->rowAt(0);
+    const int offset=first>=0?table->rowViewportPosition(first):0;
+    const int help=30,ecu=70;
+    const int interpreted=qMax(106,QFontMetrics(table->horizontalHeader()->font()).horizontalAdvance(
+        table->horizontalHeaderItem(3)?table->horizontalHeaderItem(3)->text():QString())+18);
+    // Keep the existing column roles and minimums, but never derive
+    // widths from a newly arriving parameter name or value.
+    const int parameter=qMax(45,width-help-ecu-interpreted);
+    const int widths[]={parameter,help,ecu,qMax(interpreted,width-parameter-help-ecu)};
+    for(int col=0;col<4;++col)if(table->columnWidth(col)!=widths[col])table->setColumnWidth(col,widths[col]);
+    const QString context=QString::number(width)+QLatin1Char(':')+table->font().toString()+QLatin1Char(':')+QString::number(interpreted);
+    auto heights=table->property("session2JHeightContext").toString()==context?
+        table->property("session2JRowHeights").toList():QVariantList{};
+    while(heights.size()<table->rowCount())heights.append(0);
+    const int floor=table->verticalHeader()->defaultSectionSize();
+    const int pad=2*qMax(2,table->style()->pixelMetric(QStyle::PM_FocusFrameHMargin,nullptr,table)+1)+2;
+    for(int row=0;row<table->rowCount();++row){
+        if(table->isRowHidden(row))continue;
+        int needed=floor;
+        for(int col:{0,2,3})if(auto *item=table->item(row,col))
+            needed=qMax(needed,wrapped2JHeight(item->text(),table->font(),widths[col]-pad)+pad);
+        const int height=qMax(needed,heights.at(row).toInt());
+        heights[row]=height;
+        if(table->rowHeight(row)!=height)table->setRowHeight(row,height);
+    }
+    table->setProperty("session2JHeightContext",context);
+    table->setProperty("session2JRowHeights",heights);
+    if(first>=0&&!table->isRowHidden(first))
+        table->verticalScrollBar()->setValue(table->verticalScrollBar()->value()+table->rowViewportPosition(first)-offset);
+}
+
 // The longest visible Parameter label determines the natural first-column
 // width.  Spare pixels go to "Interpreted", not back into Parameter; no
 // transport values, translations, tooltips or ECU handlers are changed.
 static void sizeSummaryTable(QTableWidget *table)
 {
   if (!table || table->columnCount() < 4) return;
+  if(table->property("session2JStableGeometry").toBool()){sizeStable2JTable(table);return;}
   QHeaderView *header=table->horizontalHeader();
   const int width=table->viewport()->width()-2;
   if(width<=0) return;
@@ -681,6 +773,7 @@ void SummaryTab::clear2JReceiptRows()
     for(auto *table:{m_table0,m_table1,m_table2}){
         const int base=qMin(m_rowsPerTable,qMax(0,m_rowCount-i*m_rowsPerTable));
         if(table->rowCount()>base)table->setRowCount(base);
+        setSummary2JGeometry(table,false);
         ++i;
     }
 }
@@ -699,6 +792,7 @@ void SummaryTab::update2JReceiptRows(const QVariantMap &values,int knownCount,bo
         const int base=qMin(m_rowsPerTable,qMax(0,m_rowCount-i*m_rowsPerTable));
         const auto &stable=m_stable2JColumns.at(i);
         const int n=stable.size();
+        setSummary2JGeometry(table,true);
         if(table->rowCount()!=base+n)table->setRowCount(base+n);
         for(int j=0;j<n;++j){
             const auto &entry=stable.at(j);
@@ -708,7 +802,7 @@ void SummaryTab::update2JReceiptRows(const QVariantMap &values,int knownCount,bo
                 if(col)item->setTextAlignment(Qt::AlignCenter);
                 table->setItem(row,col,item);
             }
-            table->setRowHidden(row,false);
+            if(table->isRowHidden(row))table->setRowHidden(row,false);
             const QString interpreted=entry.refused?I18n::text(29000):
                 entry.hex.isEmpty()?I18n::text(29002):
                 (!entry.translationKey.isEmpty()&&(entry.hex==QStringLiteral("Oui")||entry.hex==QStringLiteral("Non"))
@@ -796,7 +890,7 @@ void SummaryTab::update2JData(const QVariantMap &values, const QString &family,b
     QTableWidget *table=(globalRow/m_rowsPerTable==0)?m_table0:
         (globalRow/m_rowsPerTable==1)?m_table1:m_table2;
     const int row=globalRow%m_rowsPerTable;
-    table->setRowHidden(row,globalRow>=count);
+    if(table->isRowHidden(row)!=(globalRow>=count))table->setRowHidden(row,globalRow>=count);
     if (globalRow>=count) continue;
     const Field &f=fields[globalRow];
     if (QTableWidgetItem *item=table->item(row,0))
@@ -865,7 +959,7 @@ void SummaryTab::update2JData(const QVariantMap &values, const QString &family,b
       table->item(row,3)->setText(table->item(row,3)->text()+QStringLiteral(" — ")+I18n::text(2974001));
   }
   if(is2J)update2JReceiptRows(values,count,offline);
-  if(refreshColumns)for(QTableWidget *table:{m_table0,m_table1,m_table2})sizeSummaryTable(table);
+  if(refreshColumns||is2J)for(QTableWidget *table:{m_table0,m_table1,m_table2})sizeSummaryTable(table);
   setFaultTextRows(faultTextRows);
 }
 

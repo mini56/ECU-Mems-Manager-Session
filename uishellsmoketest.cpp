@@ -777,7 +777,33 @@ bool verifyUi(MainWindow &window)
             clearRawData2JBytes(raw);
             ok=check(!raw->property("session2JRawRows").toBool(),"legacy raw data layout restored")&&ok;
         }
+        // P05: use a genuinely longer received value, then a short one.
+        // The row and column stay at their existing location; wrapping may
+        // grow a row but the following sample must not shrink it.
+        QTableWidget *batteryTable=nullptr;int batteryRow=-1;
+        for(auto *table:summary->findChildren<QTableWidget*>())
+            for(int row=0;row<table->rowCount();++row)
+                if(!table->isRowHidden(row)&&table->item(row,2)->text()==QStringLiteral("12345")){
+                    batteryTable=table;batteryRow=row;
+                }
+        if(batteryTable){
+            auto *identity=batteryTable->item(batteryRow,0);
+            const int width=batteryTable->columnWidth(0);
+            QVariantMap longer=completeReceipt;
+            longer.insert("battery_v",12345.678);
+            auto words=longer.value("_received").toMap();words.insert("battery_v",QString(120,QLatin1Char('A')));
+            longer.insert("_received",words);
+            summary->update2JData(longer,QStringLiteral("MEMS 2J"));
+            const int grown=batteryTable->rowHeight(batteryRow);
+            summary->update2JData(completeReceipt,QStringLiteral("MEMS 2J"));
+            ok=check(batteryTable->item(batteryRow,0)==identity&&batteryTable->columnWidth(0)==width&&
+                     batteryTable->rowHeight(batteryRow)==grown&&
+                     batteryTable->verticalScrollMode()==QAbstractItemView::ScrollPerPixel,
+                     "P05 stable summary row and column after long/short received text")&&ok;
+        }else ok=check(false,"P05 battery row available")&&ok;
         summary->update2JData(QVariantMap(),QStringLiteral("MEMS 3"));
+        for(auto *table:summary->findChildren<QTableWidget*>())
+            ok=check(!table->property("session2JStableGeometry").toBool(),"P05 legacy geometry restored")&&ok;
         ok=check(visibleRows()==12,"Every acquired MEMS 3 field must have a row")&&ok;
         summary->showNaDocumentation();
         ok=check(visibleRows()==56,"All 56 rows restored after family change")&&ok;

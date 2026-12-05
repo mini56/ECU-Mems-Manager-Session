@@ -284,3 +284,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - [Lot 178 — P04 stabilité des cadrans et faux zéros](SUIVI_CORRECTIONS_SESSION_354.md#lot-178--p04--correction-des-dernières-instabilités-de-cadrans-et-des-faux-zéros) : disponibilité numérique unique, échelles non contractantes, papillon degré 2J, aiguille absente si indisponible en live 2J. P04 ouverte, tests non exécutés. Aucun run.
 
 - [Lot 179 — P04 clôturée sur sources](SUIVI_CORRECTIONS_SESSION_354.md#lot-179--p04--clôture-des-conversions-et-des-dernières-incohérences-physiques-sur-sources) : concordance exacte secours 252/593 avec −248/−213,9 °C, contrôle des unités, mots de charge négatifs 1–3 et historique; P05 courante, preuves matérielles P12, aucun run.
+
+- [Lot 180 — P05 géométrie des tableaux](SUIVI_CORRECTIONS_SESSION_354.md#lot-180--p05--stabilisation-de-la-géométrie-des-deux-pages) : minima non contractants, largeur de barre stable, ancrage du défilement, géométrie 2J et restauration. Contrôle de fin restant; aucun run.
