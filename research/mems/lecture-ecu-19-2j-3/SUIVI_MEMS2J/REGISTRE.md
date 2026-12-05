@@ -261,3 +261,5 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 - [Lot 153 — Intégration des essais 2J](LOT_153_INTEGRATION_ESSAIS_2J.md) : intégration partielle, lectures IAC/calibrations et essais instrumentaux, contrôles sources ; compilation et validation physique non effectuées.
 
 - [Lot 154 — Lecture C1 mémorisée et IAC commune](LOT_154_INTEGRATION_LECTURE_C1_ET_IAC_COMMUNE.md) : lecture passive C1 sur neuf cartes, position commune 61/12 sans carte RAM, contrôles sources ajoutés non exécutés ; pas de test actif C1/C2/B2 ni run.
+
+- [Lot 155 — États auxiliaires](LOT_155_INTEGRATION_ETATS_AUXILIAIRES.md) : cinq forçages en observation passive, fraîcheur du retour logique renforcée, tests sources non exécutés ; pas de nouvelles commandes actives ni run.
