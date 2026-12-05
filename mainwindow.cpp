@@ -1105,6 +1105,7 @@ void MainWindow::onDisconnectClicked()
   m_reconnectTimer->stop();
   const bool awaitWorker=m_reconnectPolicy.cancel();
   updateGaugeTestAvailability(this,false,nullptr);
+  update2JActuatorControls(this,false,false);
   updateAdditionalErrors(this,false,nullptr);
   for(const char *name:{"injectorTestReply","coilTestReply"})if(auto *label=findChild<QLabel*>(QString::fromLatin1(name))){label->clear();label->setToolTip(QString());}
   if(m_diagnosticPanel)m_diagnosticPanel->invalidateCoolantTest();
@@ -1598,6 +1599,7 @@ void MainWindow::clearOfflineEcuPresentation()
     setProperty("offlineEcuPresentation",QVariant());
     for(auto it=m_offlineVisibility.cbegin();it!=m_offlineVisibility.cend();++it)it.key()->setVisible(it.value());
     m_offlineVisibility.clear();
+    update2JActuatorControls(this,false,false);
     restoreNaPages();
     m_ui->raw->setProperty("sessionRawOfflineSnapshot",false);
     m_ui->raw->setProperty("sessionRawHasLayout",false);
@@ -1668,7 +1670,8 @@ bool MainWindow::showOfflineEcuPresentation(const QString &selection)
         updateErrorStructuredFaults(this,family,{},false,false,&absent,true);
         // Only existing display widgets are affected. Restore them before
         // detection, including on an ECU of a different generation.
-        for(const char *name:{"actuatorListCard","actuatorRevCounterTestCard","actuatorGaugeTestCard",
+        if(is3)hideNamed("actuatorListCard");
+        for(const char *name:{"actuatorRevCounterTestCard","actuatorGaugeTestCard",
             "m_saveAdjustmentsButton","m_resetAdjustmentsButton","m_fuel_trim_plusButton","m_fuel_trim_minusButton",
             "m_idle_decay_plusButton","m_idle_decay_minusButton","m_idle_speed_plusButton","m_idle_speed_minusButton",
             "m_ignition_advance_plusButton","m_ignition_advance_minusButton","emi_idledecay","e_IdleDecay_lcd",
@@ -1707,6 +1710,7 @@ bool MainWindow::showOfflineEcuPresentation(const QString &selection)
             m_ui->label_0x01->setToolTip(I18n::text(2972307));
         }
     }
+    update2JActuatorControls(this,is2J,false);
     if(m_diagnosticPanel)m_diagnosticPanel->showOfflinePresentation(family);
     setProperty("session221DisplayConnected",false);
     emit offlineEcuPresentationChanged(selection);
@@ -1910,6 +1914,7 @@ void MainWindow::renderStructuredPresentation(MemsEcuFamily sampleFamily,const Q
     m_ui->raw->setProperty("sessionRawHasLayout",!offline);
     if(!offline){
       updateGaugeTestAvailability(this,true,nullptr);
+      update2JActuatorControls(this,is2J,true);
       if(sampleFamily!=MemsEcuFamily::Mems2J)updateAdditionalErrors(this,true,nullptr);
     }
     setRawFaultText(m_ui->raw,faultTextIds);
@@ -3085,6 +3090,7 @@ void MainWindow::onConnect()
   m_ui->m_saveAdjustmentsButton->setEnabled(roscoCommands);
   m_ui->m_resetAdjustmentsButton->setEnabled(roscoCommands);
   m_ui->m_resetECUButton->setEnabled(roscoCommands||family==MemsEcuFamily::Mems2J);
+  update2JActuatorControls(this,family==MemsEcuFamily::Mems2J,true);
   refreshConnectionHeader();
 }
 
@@ -3118,6 +3124,7 @@ void MainWindow::onDisconnect()
   m_ui->m_idleBypassPosBar_2->resetFormat();
   updateSettingsStateIndicators(this);
   updateGaugeTestAvailability(this,false,nullptr);
+  update2JActuatorControls(this,false,false);
   updateAdditionalErrors(this,false,nullptr);
   for(const char *name:{"injectorTestReply","coilTestReply"})if(auto *label=findChild<QLabel*>(QString::fromLatin1(name))){label->clear();label->setToolTip(QString());}
   restoreNaPages();
@@ -3251,6 +3258,7 @@ void MainWindow::onReadError()
   IaMemsService::instance()->clearPartialDiagnostic(true);
   updateSettingsStateIndicators(this);
   updateGaugeTestAvailability(this,false,nullptr);
+  update2JActuatorControls(this,false,false);
   updateAdditionalErrors(this,false,nullptr);
   for(const char *name:{"injectorTestReply","coilTestReply"})if(auto *label=findChild<QLabel*>(QString::fromLatin1(name))){label->clear();label->setToolTip(QString());}
   restoreNaPages();
