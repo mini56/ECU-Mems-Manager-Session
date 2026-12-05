@@ -14,6 +14,8 @@
 #include <QLineEdit>
 #include <QMainWindow>
 #include <QMessageBox>
+#include <QJsonDocument>
+#include "ecucommunicationlog.h"
 #include <QSizePolicy>
 #include <QFontMetrics>
 #include <QPainterPath>
@@ -767,6 +769,7 @@ static void buildDiscrete2JControls(QMainWindow *window,QWidget *page,QFrame *le
                 if(accepted){
                     panel->setProperty("discreteToken",QVariant::fromValue<qulonglong>(accepted));
                     panel->setProperty("discreteId",int(entry.id));
+                    panel->setProperty("discreteLogPath",EcuCommunicationLog::currentPath());
                     status->setText(entry.label+(duty?QStringLiteral(" %1 %").arg(requestedDuty/100.0,0,'f',2):QString())+
                         QStringLiteral(" — ")+I18n::text(2972420));
                 }else status->setText(I18n::text(2972423));
@@ -785,6 +788,11 @@ static void buildDiscrete2JControls(QMainWindow *window,QWidget *page,QFrame *le
             if(token!=panel->property("discreteToken").toULongLong()||
                id!=panel->property("discreteId").toInt())return;
             panel->setProperty("discreteToken",QVariant::fromValue<qulonglong>(0));
+            const auto logPath=panel->property("discreteLogPath").toString();
+            panel->setProperty("discreteLogPath",QVariant());
+            if(!logPath.isEmpty()&&logPath==EcuCommunicationLog::currentPath())
+                EcuCommunicationLog::note(QStringLiteral("MEMS2J actuator %1: ").arg(id,2,16,QLatin1Char('0'))+
+                    QString::fromUtf8(QJsonDocument::fromVariant(result).toJson(QJsonDocument::Compact)));
             panel->setProperty("discreteRecovery",result.value("recovery_required").toBool());
             const auto start=result.value("start").toMap();
             const auto release=result.value("release").toMap();
@@ -1744,6 +1752,12 @@ void update2JActuatorControls(QMainWindow *window,bool show2J,bool connected)
         if(!previousRecovery)if(auto *status=panel->findChild<QLabel*>(QStringLiteral("actuatorDiscrete2JResult")))status->clear();
     }
     panel->setProperty("discreteConnected",connected);
+    // B2/C1/C2 have no qualified active transaction for this test release.
+    // Keep the existing controls, but never arm legacy ROSCO commands for 2J.
+    // Other generations retain their original enable/disable lifecycle.
+    if(show2J)for(const auto *name:{"m_moveIACButton","m_IACMinusButton","m_IACPlusButton",
+                                   "m_testIgnitionCoilButton","m_testFuelInjectorButton"})
+        if(auto *button=window->findChild<QPushButton*>(QString::fromLatin1(name)))button->setEnabled(false);
     const bool previouslyShown=panel->property("discreteShown").toBool();
     if(show2J!=previouslyShown){
         if(auto *legacy=window->findChild<QWidget*>(QStringLiteral("layoutWidget_4")))legacy->setVisible(!show2J);
