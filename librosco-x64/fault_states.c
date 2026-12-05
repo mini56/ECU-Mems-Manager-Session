@@ -277,9 +277,11 @@ bool mems_manager_rosco_decode_qualified_dtc(const uint8_t* frame80,size_t lengt
     if(!valid_frame(frame80,length80)){frame80=NULL;length80=0;}
     if(!valid_frame(frame7d,length7d)){frame7d=NULL;length7d=0;}
     if(!length80&&!length7d)return false;
-    /* An explicit prefix is sufficient for its independent groups.
-     * Counts beyond the ABI's group order have no defined interpretation. */
-    if(!layouts||layout_count>MEMS_ROSCO_DTC_GROUPS)layout_count=0;
+    /* Each of the seven ABI groups has a fixed index. Additional
+     * descriptors have no defined projection in this output, but cannot
+     * invalidate the independently qualified prefix. Never access them. */
+    if(!layouts)layout_count=0;
+    else if(layout_count>MEMS_ROSCO_DTC_GROUPS)layout_count=MEMS_ROSCO_DTC_GROUPS;
     r.length80=(uint8_t)length80;r.length7d=(uint8_t)length7d;
     if(length80)memcpy(r.raw80,frame80,length80);
     if(length7d)memcpy(r.raw7d,frame7d,length7d);

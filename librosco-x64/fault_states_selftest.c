@@ -215,10 +215,35 @@ int main(void)
                 CHECK(e.groups[0].availability==(count?MEMS_DTC_AVAILABLE:MEMS_DTC_UNVERIFIED));
                 CHECK(e.groups[3].availability==MEMS_DTC_UNVERIFIED&&e.groups[3].raw==0xFF&&e.groups[3].unknown_bits==0xFF);
             }
-            CHECK(mems_manager_rosco_decode_qualified_dtc(x,255,y,32,&one,8,&e));
-            CHECK(e.groups[0].availability==MEMS_DTC_UNVERIFIED);
             CHECK(mems_manager_rosco_decode_qualified_dtc(x,255,y,32,NULL,1,&e));
             CHECK(e.groups[0].availability==MEMS_DTC_UNVERIFIED);
+        }
+        /* Additional rules cannot disable the ABI prefix. Compare all
+         * byte values, complete and partial frames, counts from 7 to 64.
+         * Unknown tail is deliberately contradictory and never consumed. */
+        {
+            mems_rosco_dtc_layout extended[64]={0};
+            mems_rosco_dtc_evidence expected;
+            memcpy(extended,rules,sizeof(rules));
+            memset(extended+7,0xFF,sizeof(extended)-sizeof(rules));
+            for(unsigned v=0;v<256u;++v){
+                x[254]=(uint8_t)v;y[14]=(uint8_t)v;
+                for(unsigned side=0;side<3u;++side){
+                    const uint8_t* a80=side==1u?NULL:x;
+                    const uint8_t* a7d=side==2u?NULL:y;
+                    const size_t n80=a80?255u:0u,n7d=a7d?32u:0u;
+                    CHECK(mems_manager_rosco_decode_qualified_dtc(a80,n80,a7d,n7d,rules,7,&expected));
+                    for(size_t count=7;count<=64u;++count){
+                        CHECK(mems_manager_rosco_decode_qualified_dtc(a80,n80,a7d,n7d,extended,count,&e));
+                        CHECK(!memcmp(&expected,&e,sizeof(e)));
+                    }
+                    /* Only seven accessible entries needed: the count
+                     * describes an extended caller format, not a read quota. */
+                    CHECK(mems_manager_rosco_decode_qualified_dtc(a80,n80,a7d,n7d,rules,SIZE_MAX,&e));
+                    CHECK(!memcmp(&expected,&e,sizeof(e)));
+                }
+            }
+            x[254]=0xA5;y[14]=0xFF;
         }
         /* A malformed circuit label cannot suppress independent qualified
          * bits in the same byte. Sweep every value and invalid bit. */

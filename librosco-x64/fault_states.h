@@ -138,11 +138,13 @@ typedef struct mems_rosco_dtc_evidence {
     mems_rosco_dtc_group groups[MEMS_ROSCO_DTC_GROUPS];
 } mems_rosco_dtc_evidence;
 /* layouts=NULL/count=0 preserves raw frames and historical candidate group
- * bytes without asserting their meaning. Otherwise supply up to seven
- * rules in DTC0..5, indirect-group order. A shorter array describes its
- * prefix only; later groups retain raw historical candidates. Counts above
- * seven disable optional rules; structurally invalid rules leave that
- * group unverified. For a structurally valid exact layout, an invalid
+ * bytes without asserting their meaning. Otherwise supply rules in
+ * DTC0..5, indirect-group order. A shorter array describes its prefix
+ * only; later groups retain raw historical candidates. Additional rules
+ * after the first seven are not read and do not invalidate that prefix.
+ * The caller supplies at least min(layout_count,7) readable rules when
+ * layouts is non-NULL. Structurally invalid rules leave their own group
+ * unverified. For a structurally valid exact layout, an invalid
  * circuit mapping, conflicting fault/state masks or polarity on a non-fault
  * bit leaves only the affected bit unclassified; independent valid bit
  * mappings survive, and the group stays UNVERIFIED. Contradictory NOT_USED
