@@ -405,8 +405,10 @@ void AnalysisTab::appendStructuredDiagnosticData(const QVariantMap &values,const
         m_fileLabel->setToolTip(QString());
     }
     const QVariantMap times=values.value(QStringLiteral("_received_at")).toMap();
+    const auto availability=values.value(QStringLiteral("_measurement_available")).toMap();
+    const bool is2J=!partial&&!is3;
     QVector<double> row;row.reserve(count);
-    bool anyMeasurement=false;
+    bool anyMeasurement=false,any2JGap=false;
     for(int i=0;i<count;++i){
         const QString key=QString::fromLatin1(fields[i].key);
         bool ok=false;const double v=values.value(key).toDouble(&ok);
@@ -419,13 +421,26 @@ void AnalysisTab::appendStructuredDiagnosticData(const QVariantMap &values,const
             MemsStructuredSample::currentComplementaryDiagnostic2J(values,key,QDateTime::currentMSecsSinceEpoch());
         const bool variantCurrent=!MemsStructuredSample::variantLambda2JField(key)||
             MemsStructuredSample::currentVariantLambda2J(values,key,QDateTime::currentMSecsSinceEpoch());
-        if(ok&&qIsFinite(v)&&received&&complementaryCurrent&&variantCurrent){
+        const bool valid=ok&&qIsFinite(v)&&complementaryCurrent&&variantCurrent;
+        if(is2J){
+            const auto priorStamp=m_structuredReceivedAt.value(key).toLongLong();
+            const auto priorSequence=m_structuredReceivedSequences.value(key).toULongLong();
+            const bool current=MemsStructuredSample::fieldAvailableForDisplay(values,key,QDateTime::currentMSecsSinceEpoch());
+            const bool same=availability.contains(key)&&availability.value(key).toBool()&&
+                MemsStructuredSample::plotCacheUnchanged(stamp,priorStamp,changed,sequence,priorSequence);
+            const double point=MemsStructuredSample::plotReceipt2J(v,valid,current,received,same);
+            row<<point;
+            if(qIsFinite(point))anyMeasurement=true;
+            else if(!MemsStructuredSample::isNoNewPlotReceipt(point)&&priorStamp>0)any2JGap=true;
+            if(!qIsFinite(point))continue;
+        }else{
+            if(!valid||!received){row<<std::numeric_limits<double>::quiet_NaN();continue;}
             row<<v;anyMeasurement=true;
-            m_structuredReceivedAt.insert(key,stamp);m_structuredReceivedValues.insert(key,v);
-            m_structuredReceivedSequences.insert(key,QVariant::fromValue(sequence));
-        }else row<<std::numeric_limits<double>::quiet_NaN();
+        }
+        m_structuredReceivedAt.insert(key,stamp);m_structuredReceivedValues.insert(key,v);
+        m_structuredReceivedSequences.insert(key,QVariant::fromValue(sequence));
     }
-    if(anyMeasurement)appendLiveRow(row);
+    if(anyMeasurement||any2JGap)appendLiveRow(row);
 }
 
 void AnalysisTab::appendInjectionSample(double finalMs,double baseMs,double transientMs,
@@ -748,6 +763,7 @@ void AnalysisTab::parseCsv(const QString &path)
                 QString normalized=original;normalized.replace(QLatin1Char(','),QLatin1Char('.'));
                 numeric=normalized.toDouble(&numericOk);
             }
+            bool skipRepeated2J=false;
             if(structured&&structuredTimeColumns.contains(originalNames.at(col))){
                 const QString key=originalNames.at(col);
                 const QString stamp=fields.value(structuredTimeColumns.value(key)).trimmed();
@@ -766,8 +782,17 @@ void AnalysisTab::parseCsv(const QString &path)
                 const bool variantCurrent=structuredFamily!=QStringLiteral("MEMS2J")||
                     !MemsStructuredSample::variantLambda2JField(key)||
                     (matching&&MemsStructuredSample::currentVariantLambda2J(rowEvidence,key,received));
-                if(!variantCurrent||!complementaryCurrent||!valid||!MemsStructuredSample::newFieldReceipt(received,previousStructuredTimes.value(key),changed,
-                    sequence,previousStructuredSequences.value(key)))
+                const bool newReceipt=MemsStructuredSample::newFieldReceipt(received,previousStructuredTimes.value(key),changed,
+                    sequence,previousStructuredSequences.value(key));
+                const bool is2JReplay=structuredFamily==QStringLiteral("MEMS2J");
+                const auto availability=rowEvidence.value(QStringLiteral("_measurement_available")).toMap();
+                const bool current=!is2JReplay||!matching||MemsStructuredSample::fieldLastAttemptAccepted(rowEvidence,key);
+                if(is2JReplay&&matching&&availability.contains(key)&&availability.value(key).toBool()&&
+                   variantCurrent&&complementaryCurrent&&valid&&numericOk&&qIsFinite(numeric)&&!newReceipt&&
+                   MemsStructuredSample::plotCacheUnchanged(received,previousStructuredTimes.value(key),changed,
+                       sequence,previousStructuredSequences.value(key)))
+                    skipRepeated2J=true;
+                if(!current||!variantCurrent||!complementaryCurrent||!valid||!newReceipt)
                     numericOk=false;
                 else if(numericOk&&qIsFinite(numeric)&&MemsStructuredSample::plotColumn(key.toStdString())){
                     previousStructuredTimes.insert(key,received);
@@ -777,8 +802,9 @@ void AnalysisTab::parseCsv(const QString &path)
             }
             // Preserve the original text for the table/export, but never
             // interpret packet hex or epoch metadata as a measured quantity.
-            if(!MemsStructuredSample::plotColumn(originalNames.at(col).toStdString()))numericOk=false;
-            values[col].append(numericOk&&qIsFinite(numeric)?numeric:std::numeric_limits<double>::quiet_NaN());
+            if(!MemsStructuredSample::plotColumn(originalNames.at(col).toStdString())){numericOk=false;skipRepeated2J=false;}
+            values[col].append(skipRepeated2J?MemsStructuredSample::noNewPlotReceipt():
+                numericOk&&qIsFinite(numeric)?numeric:std::numeric_limits<double>::quiet_NaN());
         }
         ++lines;
     }
