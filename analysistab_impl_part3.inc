@@ -774,9 +774,13 @@ void AnalysisTab::parseCsv(const QString &path)
                 const QString stamp=fields.value(structuredTimeColumns.value(key)).trimmed();
                 bool valid=false;const qint64 received=stamp.toLongLong(&valid);
                 const bool changed=previousStructuredValues.contains(key)&&previousStructuredValues.value(key)!=numeric;
+                const bool is2JReplay=structuredFamily==QStringLiteral("MEMS2J");
+                const auto proof=is2JReplay?MemsStructuredSample::recordedPlotEvidence2J(rowEvidence,key,original,received):
+                    MemsStructuredSample::RecordedPlotEvidence2J::Absent;
                 // Use a sequence only for the same actual recorded field.
-                // Conflicting CSV values/timestamps retain the old handling.
-                const bool matching=rowEvidence.contains(key)&&rowEvidence.value(key).toString()==original&&
+                // Preserve the old CSV-only path, not a contradictory pair.
+                const bool matching=is2JReplay?proof==MemsStructuredSample::RecordedPlotEvidence2J::Matching:
+                    rowEvidence.contains(key)&&rowEvidence.value(key).toString()==original&&
                     MemsStructuredSample::receivedAt(rowEvidence,key)==received;
                 const auto sequence=matching?MemsStructuredSample::fieldReceiptSequence(rowEvidence,key):qulonglong(0);
                 // Old or pre-clear supplemental diagnostic bytes stay in the
@@ -789,10 +793,10 @@ void AnalysisTab::parseCsv(const QString &path)
                     (matching&&MemsStructuredSample::currentVariantLambda2J(rowEvidence,key,received));
                 const bool newReceipt=MemsStructuredSample::newFieldReceipt(received,previousStructuredTimes.value(key),changed,
                     sequence,previousStructuredSequences.value(key));
-                const bool is2JReplay=structuredFamily==QStringLiteral("MEMS2J");
                 const auto availability=rowEvidence.value(QStringLiteral("_measurement_available")).toMap();
-                const bool current=!is2JReplay||!matching||MemsStructuredSample::fieldLastAttemptAccepted(rowEvidence,key);
-                if(is2JReplay&&matching&&availability.contains(key)&&availability.value(key).toBool()&&
+                const bool current=proof!=MemsStructuredSample::RecordedPlotEvidence2J::Conflict&&
+                    (!is2JReplay||!matching||MemsStructuredSample::fieldLastAttemptAccepted(rowEvidence,key));
+                if(is2JReplay&&current&&matching&&availability.contains(key)&&availability.value(key).toBool()&&
                    variantCurrent&&complementaryCurrent&&valid&&numericOk&&qIsFinite(numeric)&&!newReceipt&&
                    MemsStructuredSample::plotCacheUnchanged(received,previousStructuredTimes.value(key),changed,
                        sequence,previousStructuredSequences.value(key)))

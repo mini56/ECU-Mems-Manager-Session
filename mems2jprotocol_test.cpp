@@ -2285,6 +2285,18 @@ int main(int argc, char **argv)
         ok&=require(restored.size()==3&&restored.at(1)==QStringLiteral("0")&&restored.at(2)==QStringLiteral("1234"),"restore actual recorded zero and timestamp");
         const auto conflict=MemsStructuredSample::restoreRecordedFields(header,{QStringLiteral("12:00:00"),QStringLiteral("9"),QString()},evidence);
         ok&=require(conflict.at(1)==QStringLiteral("9")&&conflict.at(2).isEmpty(),"conflicting original value preserved");
+        using PlotProof=MemsStructuredSample::RecordedPlotEvidence2J;
+        const QString key=QStringLiteral("additional_received_value");
+        const auto proof=[&](const QString &value,qint64 at){
+            return MemsStructuredSample::recordedPlotEvidence2J(evidence,key,value,at);
+        };
+        ok&=require(proof(QStringLiteral("0"),1234)==PlotProof::Matching&&
+            proof(QStringLiteral("0,0"),1234)==PlotProof::Matching&&
+            proof(QStringLiteral("9"),1234)==PlotProof::Conflict&&
+            proof(QStringLiteral("0"),1235)==PlotProof::Conflict&&
+            proof(QStringLiteral("0"),0)==PlotProof::Conflict&&
+            MemsStructuredSample::recordedPlotEvidence2J({},key,QStringLiteral("0"),1234)==PlotProof::Absent,
+            "2J plot distinguishes matching, contradictory and CSV-only evidence");
         ok&=require(MemsStructuredSample::readReceivedEvidenceJson(QByteArray("{invalid")).isEmpty(),"invalid evidence not replayed");
     }
     // Nominal lambda projection preserves the internal word, including

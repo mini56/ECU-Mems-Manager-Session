@@ -325,3 +325,5 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 - [Lot 182 — P05 ancrage avant actualisation](SUIVI_CORRECTIONS_SESSION_354.md#lot-182--p05--ancrage-de-lecture-avant-actualisation) : ancrage Summary avant mutation, description Raw dans le viewport, assertions de défilement; revue de fin restante, aucun run.
 
 - [Lot 183 — P05 clôturée sur sources](SUIVI_CORRECTIONS_SESSION_354.md#lot-183--p05--contrôle-de-fin-sur-sources) : plage de défilement Qt 5, ancrage dans le contexte stable, revue des assertions; P06 courante, validation P12, aucun run.
+
+- [Lot 184 — P06 cohérence CSV/JSON](SUIVI_CORRECTIONS_SESSION_354.md#lot-184--p06--cohérence-des-preuves-csv-et-json-en-relecture) : contradiction exclue du tracé sans altérer la preuve originale; ancien CSV conservé; tests sources non exécutés; P06 ouverte. Aucun run.

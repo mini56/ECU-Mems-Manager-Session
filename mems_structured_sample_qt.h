@@ -761,6 +761,24 @@ inline QVariantMap readReceivedEvidenceJson(const QByteArray &json){
     const auto doc=QJsonDocument::fromJson(json,&error);
     return error.error==QJsonParseError::NoError&&doc.isObject()?doc.toVariant().toMap():QVariantMap{};
 }
+// A 2J CSV cell and its JSON receipt describe the same observation. Old
+// CSV-only rows remain readable; a conflicting recorded pair is not a
+// measured plot point. Keep the original text independently of this check.
+enum class RecordedPlotEvidence2J { Absent, Matching, Conflict };
+inline RecordedPlotEvidence2J recordedPlotEvidence2J(const QVariantMap &evidence,const QString &key,
+                                                     const QString &original,qint64 received){
+    const qint64 at=receivedAt(evidence,key);
+    if(!evidence.contains(key)||at<=0)return RecordedPlotEvidence2J::Absent;
+    if(at!=received)return RecordedPlotEvidence2J::Conflict;
+    const auto recorded=evidence.value(key).toString();
+    if(recorded==original)return RecordedPlotEvidence2J::Matching;
+    bool aOk=false,bOk=false;
+    const double a=recorded.toDouble(&aOk);
+    QString normalized=original;normalized.replace(QLatin1Char(','),QLatin1Char('.'));
+    const double b=normalized.toDouble(&bOk);
+    return aOk&&bOk&&qIsFinite(a)&&qIsFinite(b)&&a==b?
+        RecordedPlotEvidence2J::Matching:RecordedPlotEvidence2J::Conflict;
+}
 // Restore a missing CSV cell from its own recorded evidence, not from a
 // previous measurement. Never overwrite conflicting original values or
 // timestamps, and never create a column or a physical interpretation.
