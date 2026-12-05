@@ -112,6 +112,29 @@ int main(int argc, char **argv)
         r.release.acknowledgementAmbiguous=true;
         ok&=require(!r.releaseAccepted(),"2J delayed start ACK cannot confirm release transaction");
     }
+    // Lot 146: duty word and short release; the discrete value word is
+    // irrelevant to the B1 force state. No firmware identity involved.
+    {
+        using S=DiscreteOutputState;
+        ok&=require(purgeForceRequest(0)==QByteArray::fromHex("30b1ff0000")&&
+            purgeForceRequest(5000)==QByteArray::fromHex("30b1ff1388")&&
+            purgeForceRequest(10000)==QByteArray::fromHex("30b1ff2710")&&
+            purgeForceRequest(-1).isEmpty()&&purgeForceRequest(10001).isEmpty(),
+            "2J purge range and big-endian duty word");
+        ok&=require(frame(purgeForceRequest(5000))==QByteArray::fromHex("0530b1ff138880")&&
+            frame(purgeReleaseRequest())==QByteArray::fromHex("0330b100e4"),
+            "2J purge force and short release wire");
+        ok&=require(outputCommandAcknowledged(0xb1,QByteArray::fromHex("70b1"))&&
+            !outputCommandAcknowledged(0xb1,QByteArray::fromHex("70b100"))&&
+            !outputCommandAcknowledged(0xb1,QByteArray::fromHex("70b2"))&&
+            discreteOutputRequest(0xb1,S::ForcedOn).isEmpty(),
+            "2J purge is not a discrete output");
+        const auto forced=decodeDiscreteOutputReadback(QByteArray::fromHex("630002000000000000"));
+        const auto normal=decodeDiscreteOutputReadback(QByteArray::fromHex("630000000000020000"));
+        ok&=require(forced.state(0xb1)==S::ForcedParameter&&normal.state(0xb1)==S::Normal&&
+            DiscreteOutputReadback{}.state(0xb1)==S::Unknown,
+            "2J purge mask only, not a duty or electrical confirmation");
+    }
     ok&=require(frame(learnedDataResetRequest())==QByteArray::fromHex("0231c9fc"),"2J learned-data reset frame");
     {
         QByteArray payload;
