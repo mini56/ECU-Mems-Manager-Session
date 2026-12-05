@@ -495,6 +495,29 @@ inline QList<Ram2JRead> documentedRam2JReads(const QString &identity)
         {QStringLiteral("purge_off_time_ms"),quint16(purgeOn+2),2,1.0}}});
     return plan;
 }
+// Lot 147: a single coherent snapshot of the IAC command mask and the
+// three independent manager flags. Reuse the proven addresses, not another
+// firmware catalogue; no ordinary read or active command is gated by this.
+inline Ram2JRead documentedIacControlRead(const QString &identity)
+{
+    const auto maskRead=documentedDiscreteOutputRead(identity);
+    if(maskRead.count!=8||maskRead.fields.isEmpty())return {};
+    Ram2JRead result{maskRead.address,4,{maskRead.fields.first()}};
+    int first=maskRead.address,last=first+3;
+    for(const auto &read:documentedRam2JReads(identity))
+        for(const auto &field:read.fields)
+            if(field.key==QStringLiteral("iac_force_requested")||
+               field.key==QStringLiteral("iac_lock_requested")||
+               field.key==QStringLiteral("iac_moving")){
+                result.fields.append(field);
+                first=qMin(first,int(field.address));
+                last=qMax(last,int(field.address)+field.width-1);
+            }
+    if(result.fields.size()!=4||last-first+1>34)return {};
+    result.address=quint16(first);
+    result.count=last-first+1;
+    return result;
+}
 // A short 23 response contains 63 followed by bytes, NOT the address.
 // Build only documented windows; the caller must maintain outstanding
 // request context, and must not relabel a delayed reply as another address.
@@ -528,6 +551,28 @@ inline bool decodeRam2JRead(const Ram2JRead &read,const QByteArray &payload,QVar
     return true;
 }
 
+struct IacControlReadback {
+    bool valid=false;
+    bool maskForced=false,forceRequested=false,lockRequested=false,moving=false;
+    bool forceReleased() const{return valid&&!maskForced&&!forceRequested;}
+    bool normalSelectionConfirmed() const{return forceReleased()&&!lockRequested;}
+    // A normal selection can move the stepper; this is only an ECU state.
+    bool noMovementReported() const{return valid&&!moving;}
+};
+inline IacControlReadback decodeIacControlReadback(const Ram2JRead &read,const QByteArray &payload)
+{
+    QVariantMap decoded;
+    if(!decodeRam2JRead(read,payload,&decoded))return {};
+    for(const auto *key:{"_actuator_force_mask","iac_force_requested","iac_lock_requested","iac_moving"})
+        if(!decoded.contains(QString::fromLatin1(key)))return {};
+    IacControlReadback result;
+    result.valid=true;
+    result.maskForced=(decoded.value(QStringLiteral("_actuator_force_mask")).toUInt()&(quint32(1u)<<18))!=0;
+    result.forceRequested=decoded.value(QStringLiteral("iac_force_requested")).toBool();
+    result.lockRequested=decoded.value(QStringLiteral("iac_lock_requested")).toBool();
+    result.moving=decoded.value(QStringLiteral("iac_moving")).toBool();
+    return result;
+}
 inline QByteArray frame(const QByteArray &payload)
 {
     // The protocol carries an unsigned one-byte payload length.
@@ -1045,6 +1090,12 @@ public:
         synchronize(identity,values);
         if(m_waiting)return {};
         return startRead(documentedDiscreteOutputRead(identity),identity,values);
+    }
+    QByteArray beginIacControlRead(const QString &identity,QVariantMap *values){
+        if(!values)return {};
+        synchronize(identity,values);
+        if(m_waiting)return {};
+        return startRead(documentedIacControlRead(identity),identity,values);
     }
     // Call only if the transport confirms that no bytes were submitted.
     // A write error or an incomplete write is not that confirmation.
@@ -1691,6 +1742,38 @@ public:
         }
         if(status!=Status::Positive||cancelled()||!transportUsable())return {};
         return decodeDiscreteOutputReadback(reply);
+    }
+
+    // On-demand observation only. The future IAC transaction must use this
+    // after release; neither an ACK nor a stale cached zero is sufficient.
+    IacControlReadback readIacControlState(const std::function<bool()> &cancelled)
+    {
+        if(!isOpen()||cancelled()||!transportUsable())return {};
+        const auto identity=MemsStructuredSample::ramIdentity2J(m_values);
+        const auto read=documentedIacControlRead(identity);
+        if(read.count==0)return {};
+        if(m_serial.bytesAvailable()>0)m_receive.append(traceReadAll());
+        if(!consumeBeforeRam(m_receive,m_lastSent,m_ram,identity,&m_values)||
+           cancelled()||!transportUsable()||m_serial.bytesAvailable()!=0)return {};
+        const auto prior=m_values.value(QStringLiteral("_receipt_sequence")).toULongLong();
+        const auto request=m_ram.beginIacControlRead(identity,&m_values);
+        if(request.isEmpty())return {};
+        QByteArray reply;
+        bool mayHaveSent=false;
+        const auto status=exchange(request,QByteArray::fromHex("63"),400,cancelled,&reply,&mayHaveSent);
+        if(status==Status::Timeout){
+            if(!mayHaveSent)m_ram.releaseUnsent();
+            else invalidateRam2JFields(&m_values);
+        }
+        if(status!=Status::Positive||cancelled()||!transportUsable()||
+           identity!=MemsStructuredSample::ramIdentity2J(m_values))return {};
+        const auto sequence=m_values.value(QStringLiteral("_receipt_sequence")).toULongLong();
+        const auto fields=m_values.value(QStringLiteral("_measurement_field_sequence")).toMap();
+        const auto available=m_values.value(QStringLiteral("_measurement_available")).toMap();
+        if(sequence<=prior)return {};
+        for(const auto &field:read.fields)
+            if(!available.value(field.key).toBool()||fields.value(field.key).toULongLong()!=sequence)return {};
+        return decodeIacControlReadback(read,reply);
     }
 
     // Synchronous test on the existing serial owner; no polling or another

@@ -135,6 +135,63 @@ int main(int argc, char **argv)
             DiscreteOutputReadback{}.state(0xb1)==S::Unknown,
             "2J purge mask only, not a duty or electrical confirmation");
     }
+    // Lot 147: the general B2 mask, IAC manager force, lock and motion
+    // are separate observations, all from one correlated RAM response.
+    {
+        struct Window { const char *rom; quint16 base; int count; };
+        const Window windows[]={
+            {"ADJMP002",0x021e,22},{"ADJMP003",0x021e,22},
+            {"KMJ7P003",0x029b,25},{"KMJ7V001",0x029e,18},
+            {"KSJBI009",0x027b,25},{"KSJBP005",0x0229,23},
+            {"KSJBP007",0x0229,23},{"KSJ3P008",0x0232,18},{"KSJ3P010",0x0232,26}
+        };
+        for(const auto &w:windows){
+            const auto identity=QString::fromLatin1(w.rom);
+            const auto read=documentedIacControlRead(identity);
+            ok&=require(read.address==w.base&&read.count==w.count&&read.fields.size()==4,
+                "2J IAC combined documented window");
+            for(int flags=0;flags<16;++flags){
+                QByteArray packet(1+read.count,char(0));packet[0]=char(0x63);
+                for(const auto &field:read.fields){
+                    const int offset=1+int(field.address)-int(read.address);
+                    if(offset<1||offset+field.width>packet.size())continue;
+                    if(field.key==QStringLiteral("_actuator_force_mask")){
+                        if(flags&1)packet[offset+1]=char(4);
+                    }else{
+                        const int bit=field.key==QStringLiteral("iac_force_requested")?2:
+                            field.key==QStringLiteral("iac_lock_requested")?4:8;
+                        if(flags&bit)packet[offset]=char(quint8(packet.at(offset))|field.mask);
+                    }
+                }
+                const auto state=decodeIacControlReadback(read,packet);
+                ok&=require(state.valid&&state.maskForced==bool(flags&1)&&
+                    state.forceRequested==bool(flags&2)&&state.lockRequested==bool(flags&4)&&
+                    state.moving==bool(flags&8)&&state.forceReleased()==!(flags&3)&&
+                    state.normalSelectionConfirmed()==!(flags&7)&&state.noMovementReported()==!(flags&8),
+                    "2J IAC independent state flags");
+                ok&=require(!decodeIacControlReadback(read,packet.left(packet.size()-1)).valid,
+                    "2J IAC truncated observation is unknown");
+            }
+            QVariantMap values;
+            Ram2JTracker tracker;
+            const auto ordinary=tracker.begin(identity,&values);
+            ok&=require(!ordinary.isEmpty()&&tracker.beginIacControlRead(identity,&values).isEmpty(),
+                "2J IAC must not overtake an outstanding RAM request");
+            tracker.releaseUnsent();
+            const auto position=tracker.nextPosition();
+            ok&=require(tracker.beginIacControlRead(identity,&values)==ram2JReadPayload(read)&&
+                tracker.nextPosition()==position&&tracker.begin(identity,&values).isEmpty(),
+                "2J IAC observation shares context without changing rotation");
+        }
+        for(const auto &identity:{QString(),QStringLiteral("UNKNOWN")}){
+            QVariantMap values;Ram2JTracker tracker;
+            ok&=require(documentedIacControlRead(identity).count==0&&
+                tracker.beginIacControlRead(identity,&values).isEmpty()&&!tracker.waiting(),
+                "2J IAC unknown map has no invented address");
+        }
+        ok&=require(!IacControlReadback{}.forceReleased()&&!IacControlReadback{}.normalSelectionConfirmed()&&
+            !IacControlReadback{}.noMovementReported(),"2J missing IAC observation never confirms release");
+    }
     ok&=require(frame(learnedDataResetRequest())==QByteArray::fromHex("0231c9fc"),"2J learned-data reset frame");
     {
         QByteArray payload;
