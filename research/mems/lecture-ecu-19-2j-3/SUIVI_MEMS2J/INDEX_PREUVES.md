@@ -180,3 +180,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - [Lot 129](LOT_129_VERIFICATION_C9_CINQUIEME_HISTORIQUE.md) — preuve croisée du cinquième historique 61/19 octet 27 initialisé à zéro par C9 sur les neuf ROM; correction du prédicat de relecture et tests sources des 15 octets historiques. Aucun nouveau DTC, aucune commande modifiée, aucun run.
 
 - [Lot 130](LOT_130_DEFAUTS_COHERENCE_TEMPERATURES.md) — deux défauts de cohérence huile/liquide : comparaison interne de la température utilisée et acquise, seuil strict de 50 unités brutes (5 °C avec les facteurs XF3), neuf ROM, lecture commune 61/00 déjà disponible. Distinction des défauts électriques et de la mémorisation. Aucun nouveau DTC ajouté, aucune modification d'affichage, aucun run.
+
+- [Lot 131](LOT_131_CONDITIONS_TEST_COHERENCE_TEMPERATURES.md) — conditions d'exécution des comparateurs de cohérence huile/liquide : phase 1 et absence de drapeau défaut de la sonde ; sélection des chemins de secours par le bit moteur démarré. Neuf ASM, sept XF3, lecture 61/14 déjà raccordée. Aucun nouveau DTC, export des phases à vérifier, aucun run.
