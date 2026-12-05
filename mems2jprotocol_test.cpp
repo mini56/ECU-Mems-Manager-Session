@@ -203,6 +203,25 @@ int main(int argc, char **argv)
         ok&=require(!IacControlReadback{}.forceReleased()&&!IacControlReadback{}.normalSelectionConfirmed()&&
             !IacControlReadback{}.noMovementReported(),"2J missing IAC observation never confirms release");
     }
+    // Lot 132: optional instruments are not common discrete outputs.
+    {
+        using S=DiscreteOutputState;
+        ok&=require(experimentalOutputRequest(0xb7,S::ForcedOn)==QByteArray::fromHex("30b7ff")&&
+            experimentalOutputRequest(0xba,S::ForcedOff)==QByteArray::fromHex("30baf0")&&
+            experimentalOutputRequest(0xa2,S::Normal)==QByteArray::fromHex("30a200"),
+            "2J optional instrument modes and individual release");
+        ok&=require(experimentalOutputRequest(0xb2,S::ForcedOn).isEmpty()&&
+            experimentalOutputRequest(0xc2,S::ForcedOn).isEmpty()&&
+            experimentalOutputRequest(0xba,S::Unknown).isEmpty(),"2J no unsafe substitution");
+        ok&=require(outputCommandAcknowledged(0xb7,QByteArray::fromHex("70b7"))&&
+            !outputCommandAcknowledged(0xb7,QByteArray::fromHex("70ba"))&&
+            !outputCommandAcknowledged(0xba,QByteArray::fromHex("70ba00")),"2J optional exact ACK");
+        const auto read=decodeDiscreteOutputReadback(QByteArray::fromHex("630480000404800000"));
+        ok&=require(read.state(0xb7)==S::ForcedOn&&read.state(0xba)==S::ForcedOn&&read.state(0xa2)==S::ForcedOff,
+            "2J separate optional logical output masks");
+        ok&=require(decodeDiscreteOutputReadback(QByteArray::fromHex("630000000004800004")).state(0xba)==S::Normal,
+            "2J cleared mask, not a physical output confirmation");
+    }
     // Lots 137/140/149/152: mapped observations and 24-bit active calibration.
     {
         const auto key=QStringLiteral("_test2j_calibration_word");
