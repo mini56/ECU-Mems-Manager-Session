@@ -339,3 +339,5 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 - [Lot 189 — P07 noms et chemins 2J](SUIVI_CORRECTIONS_SESSION_354.md#lot-189--p07--cohérence-des-chemins-et-des-noms-des-mesures-2j) : date unique du segment, nom personnalisé préservé, résolution du dossier de test et catalogue CSV mis en cache; P07 ouverte, aucun run.
 
 - [Lot 190 — P07 répétitions et sauvegarde](SUIVI_CORRECTIONS_SESSION_354.md#lot-190--p07--répétitions-strictes-et-sauvegarde-des-dossiers-2j) : schéma 1 conservé, doublons stricts de cycles numérotés uniquement, contexte de reconnexion invalidé en cas d'échec CSV; tests sources non exécutés; P07 ouverte. Aucun run.
+
+- [Lot 191 — P07 clôturée sur sources](SUIVI_CORRECTIONS_SESSION_354.md#lot-191--p07--encodage-et-revue-finale-sur-sources) : UTF-8 avec BOM, compatibilité du schéma, revue du cycle des dossiers et tests sources préparés; volume réel et essais P12. P08 courante, aucun run.

@@ -4,6 +4,7 @@
 #include <QVariantMap>
 #include <QStringList>
 #include <QJsonDocument>
+#include <QTextStream>
 #include <QPair>
 #include <QHash>
 #include <QList>
@@ -760,6 +761,13 @@ inline QByteArray receivedEvidenceJson(const QVariantMap &values){
         it.value()=QString::fromLatin1(it.value().toByteArray().toHex().toUpper());
     if(!packets.isEmpty())evidence.insert(QStringLiteral("_measurement_packets"),packets);
     return QJsonDocument::fromVariant(evidence).toJson(QJsonDocument::Compact);
+}
+// New 2J segments are UTF-8 regardless of the Windows ANSI code page.
+// The existing CSV reader auto-detects the BOM and already accepts one
+// at the schema marker. Old files keep their original reading path.
+inline void configureJournalStream2J(QTextStream &stream){
+    stream.setCodec("UTF-8");
+    stream.setGenerateByteOrderMark(true);
 }
 // Same two lines and field order as the structured schema-1 writer.
 // Group the output in a single stream insertion without changing the

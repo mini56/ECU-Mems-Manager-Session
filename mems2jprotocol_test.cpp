@@ -2319,6 +2319,36 @@ int main(int argc, char **argv)
             ok&=require(!duplicateJournalCycle2J(different,1234,event,event),"2J terminal and clear events are retained");
         }
     }
+    // A legacy Qt reader on a different locale must still recover all
+    // Unicode JSON evidence from a new 2J segment, without a schema change.
+    {
+        using namespace MemsStructuredSample;
+        const QString label=QString::fromUtf8("temp\xC3\xA9rature \xCE\xA9");
+        const QString key=QStringLiteral("unknown_note");
+        QVariantMap sample{{key,label},{QStringLiteral("rpm"),0}};
+        QByteArray bytes;
+        {
+            QTextStream writer(&bytes,QIODevice::WriteOnly);
+            writer.setCodec("ISO-8859-1");
+            configureJournalStream2J(writer);
+            writer<<"# STRUCTURED_SCHEMA=1\n# FAMILY=MEMS2J\n#time,rpm,rpm_received_at,_faults_current,_faults_complete\n";
+            writer<<journalRecord2J(sample,QStringList{QStringLiteral("rpm")},QStringLiteral("2026-12-05T19:00:00.123+01:00"));
+            writer.flush();
+            ok&=require(writer.status()==QTextStream::Ok,"2J UTF-8 record stream");
+        }
+        QTextStream reader(&bytes,QIODevice::ReadOnly);
+        reader.setCodec("ISO-8859-1");
+        reader.setAutoDetectUnicode(true);
+        const QString schema=reader.readLine(),family=reader.readLine(),header=reader.readLine();
+        const QString proof=reader.readLine(),row=reader.readLine();
+        ok&=require(bytes.startsWith(QByteArray::fromHex("efbbbf"))&&
+            schema==QStringLiteral("# STRUCTURED_SCHEMA=1")&&family==QStringLiteral("# FAMILY=MEMS2J")&&
+            header==QStringLiteral("#time,rpm,rpm_received_at,_faults_current,_faults_complete")&&
+            proof.startsWith(QStringLiteral("# RECEIVED_JSON="))&&
+            readReceivedEvidenceJson(proof.mid(16).toUtf8()).value(key).toString()==label&&
+            row==QStringLiteral("2026-12-05T19:00:00.123+01:00,0,,0,0"),
+            "2J UTF-8 BOM auto-detection preserves legacy schema, Unicode proof and zero");
+    }
     // Same-row fallback restores an existing column and its actual receipt,
     // including zero, without changing conflicting CSV data or adding columns.
     {

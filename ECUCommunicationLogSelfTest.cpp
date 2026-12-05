@@ -185,11 +185,11 @@ int main(int argc,char **argv)
     const QString originalCsv=buffered.filePath(QStringLiteral("Mesures.txt"));
     QFile originalMeasurement(originalCsv);
     if(!originalMeasurement.open(QIODevice::WriteOnly|QIODevice::NewOnly)||
-       originalMeasurement.write("2J original")!=11)return fail(57,originalCsv);
+       originalMeasurement.write("2J original")!=11)return fail(70,originalCsv);
     originalMeasurement.close();
     for(int i=0;i<2;++i){
         if(!EcuCommunicationLog::beginAttempt(true)||EcuCommunicationLog::currentDirectory()!=group)
-            return fail(58,QStringLiteral("2J retry escaped session folder"));
+            return fail(71,QStringLiteral("2J retry escaped session folder"));
         ecu_trace_bytes("TX",tx,sizeof(tx));
         if(i==0)EcuCommunicationLog::note(QStringLiteral("ECHEC_CONNEXION"));
         else{
@@ -198,27 +198,36 @@ int main(int argc,char **argv)
             ecu_trace_bytes("RX",rx,sizeof(rx));
         }
         if(!EcuCommunicationLog::finish()||EcuCommunicationLog::lastDirectory()!=group)
-            return fail(59,QStringLiteral("2J retry moved session folder"));
+            return fail(72,QStringLiteral("2J retry moved session folder"));
     }
     if(buffered.entryList(QStringList{QStringLiteral("*Communications_ECU*.txt")},QDir::Files).size()!=2||
        buffered.entryList(QStringList{QStringLiteral("*Connexion_non_etablie*.txt")},QDir::Files).size()!=1)
-        return fail(60,QStringLiteral("2J retry trace missing"));
+        return fail(73,QStringLiteral("2J retry trace missing"));
     QFile originalCheck(originalTrace);
     if(!originalCheck.open(QIODevice::ReadOnly)||originalCheck.readAll()!=bufferedText||
        !originalMeasurement.open(QIODevice::ReadOnly)||originalMeasurement.readAll()!=QByteArray("2J original"))
-        return fail(61,QStringLiteral("Prior 2J session evidence changed"));
+        return fail(74,QStringLiteral("Prior 2J session evidence changed"));
     originalCheck.close();originalMeasurement.close();
     if(!EcuCommunicationLog::beginAttempt()||EcuCommunicationLog::currentDirectory()==group||
-       !EcuCommunicationLog::finish())return fail(62,QStringLiteral("Manual connection reused previous session"));
+       !EcuCommunicationLog::finish())return fail(75,QStringLiteral("Manual connection reused previous session"));
     // If the CSV closure failed, even a successful trace finalization
     // must not authorize reusing that directory on the next retry.
-    if(!EcuCommunicationLog::beginAttempt())return fail(63,QStringLiteral("CSV failure fixture"));
+    if(!EcuCommunicationLog::beginAttempt())return fail(76,QStringLiteral("CSV failure fixture"));
     EcuCommunicationLog::confirmSession();
     EcuCommunicationLog::identify(QStringLiteral("MEMS-2J"));
-    if(!EcuCommunicationLog::finish(false))return fail(64,QStringLiteral("CSV failure trace finalization"));
+    if(!EcuCommunicationLog::finish(false))return fail(77,QStringLiteral("CSV failure trace finalization"));
     const QString failedGroup=EcuCommunicationLog::lastDirectory();
     if(!EcuCommunicationLog::beginAttempt(true)||EcuCommunicationLog::currentDirectory()==failedGroup||
-       !EcuCommunicationLog::finish())return fail(65,QStringLiteral("CSV failure reused prior directory"));
+       !EcuCommunicationLog::finish())return fail(78,QStringLiteral("CSV failure reused prior directory"));
+    // The automatic directory grouping must not change the nominal 1.6
+    // lifecycle, even after an established legacy connection was closed.
+    if(!EcuCommunicationLog::beginAttempt())return fail(80,QStringLiteral("Legacy fixture"));
+    EcuCommunicationLog::confirmSession();
+    EcuCommunicationLog::identify(QStringLiteral("MEMS-1.6"));
+    if(!EcuCommunicationLog::finish())return fail(81,QStringLiteral("Legacy fixture closure"));
+    const QString legacyGroup=EcuCommunicationLog::lastDirectory();
+    if(!EcuCommunicationLog::beginAttempt(true)||EcuCommunicationLog::currentDirectory()==legacyGroup||
+       !EcuCommunicationLog::finish())return fail(82,QStringLiteral("Legacy retry directory changed"));
     // A deliberately tiny local budget forces a drain, not a dropped row.
     const QString bufferPath=buffered.filePath(QStringLiteral("buffer_test.bin"));
     QFile reservation(bufferPath);

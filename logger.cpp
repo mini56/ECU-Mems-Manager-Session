@@ -159,6 +159,8 @@ bool Logger::openStructuredSegment(const QString &family)
     m_segmentPaths.append(m_lastAttemptedLog);
     m_logFileStream.setDevice(&m_logFile);m_logFileStream.resetStatus();
     m_naFirmware.clear();m_naIdentity.clear();m_structuredFamily=family;
+    if(family==QStringLiteral("MEMS2J"))
+        MemsStructuredSample::configureJournalStream2J(m_logFileStream);
     const QStringList keys=structuredLogKeys(family);
     m_logFileStream<<"# STRUCTURED_SCHEMA=1\n# FAMILY="<<family
         <<"\n# STARTED="<<now.toOffsetFromUtc(now.offsetFromUtc()).toString(Qt::ISODateWithMs)
