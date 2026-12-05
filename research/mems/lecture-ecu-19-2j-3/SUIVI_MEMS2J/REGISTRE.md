@@ -331,3 +331,5 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 - [Lot 185 — P06 horodatage individuel](SUIVI_CORRECTIONS_SESSION_354.md#lot-185--p06--horodatage-individuel-des-courbes) : temps de réception par champ, direct/relecture et deux modes de tracé; cache sans nouveau point; tests sources préparés, P06 ouverte. Aucun run.
 
 - [Lot 186 — P06 étendue et transitions](SUIVI_CORRECTIONS_SESSION_354.md#lot-186--p06--étendue-temporelle-et-transitions-des-courbes) : cache exclu du domaine temporel, nettoyage du tracé superposé lors des transitions 2J; assertions sources non exécutées; P06 ouverte. Aucun run.
+
+- [Lot 187 — P06 clôturée sur sources](SUIVI_CORRECTIONS_SESSION_354.md#lot-187--p06--contrôle-de-relecture-et-clôture-sur-sources) : fixture CSV synthétique, vecteurs de courbe et transitions direct/relecture; tests non exécutés, archive réelle et essais P12. P07 courante, aucun run.

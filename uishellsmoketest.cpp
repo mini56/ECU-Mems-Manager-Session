@@ -2345,6 +2345,79 @@ bool verifyUi(MainWindow &window)
                                 dataTable->model()->data(dataTable->model()->index(1,1)).toString()!=QStringLiteral("0"),
                                 "Structured CSV must recover the recorded zero only in its own row")&&ok;
                         }else ok=check(false,"Structured CSV test file unavailable")&&ok;
+                        // Synthetic 2J receipts exercise the real CSV loader
+                        // and the data actually passed to the individual chart.
+                        // This is not a recorded vehicle session.
+                        QTemporaryFile replay2J(QDir::tempPath()+QStringLiteral("/session-2j-curves-XXXXXX.csv"));
+                        if(replay2J.open()){
+                            const qint64 origin=QDateTime::fromString(QStringLiteral("2026-12-05T10:00:00.000Z"),Qt::ISODateWithMs).toMSecsSinceEpoch();
+                            const QString rpm=QStringLiteral("rpm"),map=QStringLiteral("map_kpa");
+                            replay2J.write("# STRUCTURED_SCHEMA=1\n# FAMILY=MEMS2J\n#time,rpm,map_kpa,rpm_received_at,map_kpa_received_at\n");
+                            const auto receipt=[&](int row,int value,int rpmOffset,int sequence,bool accepted,int csvValue){
+                                const qint64 at=origin+rpmOffset,mapAt=origin+row*1000+200;
+                                const QVariantMap evidence{{rpm,value},{map,40+row},
+                                    {QStringLiteral("_received_at"),QVariantMap{{rpm,at},{map,mapAt}}},
+                                    {QStringLiteral("_measurement_available"),QVariantMap{{rpm,accepted},{map,true}}},
+                                    {QStringLiteral("_measurement_field_sequence"),QVariantMap{{rpm,sequence},{map,row+1}}}};
+                                replay2J.write("# RECEIVED_JSON=");
+                                replay2J.write(MemsStructuredSample::receivedEvidenceJson(evidence));
+                                const auto stamp=QDateTime::fromMSecsSinceEpoch(origin+row*1000+300,Qt::UTC).toString(Qt::ISODateWithMs);
+                                replay2J.write(QStringLiteral("\n%1,%2,%3,%4,%5\n").arg(stamp).arg(csvValue).arg(40+row).arg(at).arg(mapAt).toUtf8());
+                                return evidence;
+                            };
+                            const auto first=receipt(0,0,100,1,true,0);
+                            const auto repeat=receipt(1,0,100,1,true,0);
+                            const auto failed=receipt(2,0,100,1,false,0);
+                            const auto resumed=receipt(3,1200,3100,4,true,1200);
+                            receipt(4,1200,3100,4,true,1400); // contradictory CSV
+                            receipt(5,1300,5100,6,true,1300);
+                            receipt(6,1300,5100,7,true,1300); // independent same-ms receipt
+                            replay2J.close();
+                            AnalysisTab probe;
+                            const auto rpmChart=[&]()->SingleChartWidget*{
+                                QString label;
+                                for(auto *cb:probe.findChildren<QCheckBox*>()){
+                                    const bool isRpm=cb->toolTip().endsWith(QStringLiteral("[rpm]"))||cb->text()==rpm;
+                                    cb->setChecked(isRpm);
+                                    if(isRpm)label=cb->text();
+                                }
+                                QCoreApplication::sendPostedEvents(nullptr,QEvent::DeferredDelete);
+                                for(auto *chart:probe.findChildren<SingleChartWidget*>())
+                                    if(!label.isEmpty()&&chart->chartName()==label)return chart;
+                                return nullptr;
+                            };
+                            probe.loadFile(replay2J.fileName());
+                            auto *chart=rpmChart();
+                            bool replayOk=chart&&chart->chartValues().size()==7&&chart->chartTime().size()==7;
+                            if(replayOk){
+                                const auto &v=chart->chartValues(),&t=chart->chartTime();
+                                replayOk=v[0]==0&&MemsStructuredSample::isNoNewPlotReceipt(v[1])&&qIsNaN(v[2])&&
+                                    v[3]==1200&&qIsNaN(v[4])&&v[5]==1300&&v[6]==1300&&
+                                    qAbs(t[0]+0.2)<1e-8&&t[1]==t[0]&&qAbs(t[2]-2.0)<1e-8&&
+                                    qAbs(t[3]-2.8)<1e-8&&qAbs(t[4]-4.0)<1e-8&&
+                                    qAbs(t[5]-4.8)<1e-8&&t[6]==t[5];
+                            }
+                            ok=check(replayOk,"2J CSV chart preserves receipt times, zero, cache, real gap, contradiction and equal-ms receipts")&&ok;
+                            probe.setDiagnosticLiveAvailable(true);
+                            probe.selectDiagnosticLive(false);
+                            probe.appendStructuredDiagnosticData(first,QStringLiteral("MEMS 2J"));
+                            probe.appendStructuredDiagnosticData(repeat,QStringLiteral("MEMS 2J"));
+                            probe.appendStructuredDiagnosticData(failed,QStringLiteral("MEMS 2J"));
+                            probe.appendStructuredDiagnosticData(resumed,QStringLiteral("MEMS 2J"));
+                            chart=rpmChart();
+                            bool liveOk=chart&&chart->chartValues().size()==4&&chart->chartTime().size()==4;
+                            if(liveOk){
+                                const auto &v=chart->chartValues(),&t=chart->chartTime();
+                                liveOk=v[0]==0&&MemsStructuredSample::isNoNewPlotReceipt(v[1])&&qIsNaN(v[2])&&v[3]==1200&&
+                                    t[1]==t[0]&&qAbs((t[3]-t[0])-3.0)<1e-6;
+                            }
+                            ok=check(liveOk,"2J live curve uses the same receipts after leaving file replay")&&ok;
+                            probe.loadFile(replay2J.fileName());
+                            chart=rpmChart();
+                            ok=check(chart&&chart->chartValues().size()==7&&chart->chartTime().size()==7&&
+                                qAbs(chart->chartTime().first()+0.2)<1e-8,
+                                "2J file replay replaces live times and values")&&ok;
+                        }else ok=check(false,"2J curve CSV test file unavailable")&&ok;
                         QTemporaryFile reorderedCsv(QDir::tempPath()+QStringLiteral("/session-reordered-csv-XXXXXX.csv"));
                         if(reorderedCsv.open()){
                             reorderedCsv.write("# MEMS80_7D_SCHEMA=3\n#na_frame7d_hex,na_timestamp,time,na_sample_valid,na_frame80_hex\n");
