@@ -275,3 +275,5 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 - [Lot 160 — Isolation des fragments expirés](SUIVI_CORRECTIONS_SESSION_354.md#lot-160--r01--isolation-des-fragments-expirés) : 4 403 échanges relus ; simulation des lectures ordinaires sans propagation des 51 anomalies ; 590 réponses ordinaires récupérées par le modèle, tests C++ non exécutés, R02 ouvert. Aucun run.
 
 - [Lot 161 — Continuité des courbes 2J](SUIVI_CORRECTIONS_SESSION_354.md#lot-161--r02--limite-de-reprise-ram--r07--correction-des-courbes-à-cadences-différentes) : distinction absence de nouvelle mesure/perte réelle en direct et relecture ; R02 sans barrière universelle prouvée. Contrôle de modèle synthétique, tests C++ non exécutés. Aucun run.
+
+- [Lot 162 — Comparaison 1.6/2J et acquisition RAM selon besoin](SUIVI_CORRECTIONS_SESSION_354.md#lot-162--comparaison-162j-et-acquisition-ram-suivant-le-besoin) : preuve du contrôle des lectures RAM par page sur 1.6, rotation 2J indépendante de la page, 14 fenêtres, publication composite ; planification à définir. Aucun correctif source ni run.
