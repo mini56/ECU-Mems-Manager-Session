@@ -2203,6 +2203,36 @@ int main(int argc, char **argv)
         ok&=require(conflict.at(1)==QStringLiteral("9")&&conflict.at(2).isEmpty(),"conflicting original value preserved");
         ok&=require(MemsStructuredSample::readReceivedEvidenceJson(QByteArray("{invalid")).isEmpty(),"invalid evidence not replayed");
     }
+    // Nominal lambda projection preserves the internal word, including
+    // valid zero and negative/over-range evidence, with no second scaling.
+    {
+        const QString key=QStringLiteral("lambda_sensor_estimated_mv");
+        for(int word:{0,499,1973,3745,4357,-1}){
+            QVariantMap sample;
+            QByteArray packet=QByteArray::fromHex("610a27100000");
+            const quint16 raw=quint16(word);
+            packet[4]=char(raw>>8);packet[5]=char(raw&255);
+            decodeMeasurement(0x0a,packet,&sample);
+            const auto time=MemsStructuredSample::receivedAt(sample,key);
+            ok&=require(sample.contains(key)&&qAbs(sample.value(key).toDouble()-word/4.5)<1e-9&&
+                sample.value("lambda_mv").toDouble()==word&&
+                sample.value("_received").toMap().value(key).toUInt()==raw&&time>0&&
+                MemsStructuredSample::fieldReceiptSequence(sample,key)==MemsStructuredSample::fieldReceiptSequence(sample,"lambda_voltage_v"),
+                "lambda estimate preserves original internal measurement and receipt");
+            const auto replay=MemsStructuredSample::readReceivedEvidenceJson(MemsStructuredSample::receivedEvidenceJson(sample));
+            ok&=require(MemsStructuredSample::withLegacyLambdaEstimate2J(replay)==replay,"no double conversion");
+            auto old=replay;old.remove(key);
+            const auto restored=MemsStructuredSample::withLegacyLambdaEstimate2J(old);
+            ok&=require(restored.value(key)==sample.value(key)&&MemsStructuredSample::receivedAt(restored,key)==
+                MemsStructuredSample::receivedAt(old,"lambda_voltage_v"),"old structured evidence yields separate estimate");
+            beginMeasurementAttempt(&sample,0x0a);
+            ok&=require(!MemsStructuredSample::fieldAvailableForDisplay(sample,key,time),"failed read invalidates estimate");
+        }
+        QVariantMap missing;
+        decodeMeasurement(0x0a,QByteArray::fromHex("610a2710"),&missing);
+        ok&=require(!missing.contains(key)&&!MemsStructuredSample::withLegacyLambdaEstimate2J(missing).contains(key),
+            "missing word never fabricates lambda estimate");
+    }
     QVariantMap partial;
     ok &= require(decodeMeasurement(0x0A,QByteArray::fromHex("610a2710"),&partial)&&
         partial.value("lambda_feedback_percent").toDouble()==100&&!partial.contains("lambda_o2_raw"),"partial lambda block");
