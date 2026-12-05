@@ -521,6 +521,11 @@ inline Ram2JRead documentedIacControlRead(const QString &identity)
                 last=qMax(last,int(field.address)+field.width-1);
             }
     if(result.fields.size()!=5||last-first+1>34)return {};
+    // Lot 152: calibration forcing is independent of the diagnostic B2 mask.
+    // All nine proven windows begin at the flag byte; both KMJ maps use bit 6.
+    const quint8 calibrationMask=(first==0x029b||first==0x029e)?0x40:0x10;
+    result.fields.append(Ram2JField{QStringLiteral("_iac_calibration_forced"),
+        quint16(first),1,1.0,calibrationMask});
     for(const auto &field:result.fields)
         if(int(field.address)<first||int(field.address)+field.width-1>last)return {};
     result.address=quint16(first);
@@ -562,8 +567,8 @@ inline bool decodeRam2JRead(const Ram2JRead &read,const QByteArray &payload,QVar
 
 struct IacControlReadback {
     bool valid=false;
-    bool maskForced=false,forceRequested=false,lockRequested=false,moving=false,referencing=false;
-    bool forceReleased() const{return valid&&!maskForced&&!forceRequested;}
+    bool maskForced=false,forceRequested=false,lockRequested=false,moving=false,referencing=false,calibrationForced=false;
+    bool forceReleased() const{return valid&&!maskForced&&!forceRequested&&!calibrationForced;}
     // Referencing is an independent reason the normal idle controller is
     // inhibited. Absence of the three inhibitions is not physical feedback.
     bool normalSelectionConfirmed() const{return forceReleased()&&!lockRequested&&!referencing;}
@@ -574,7 +579,7 @@ inline IacControlReadback decodeIacControlReadback(const Ram2JRead &read,const Q
 {
     QVariantMap decoded;
     if(!decodeRam2JRead(read,payload,&decoded))return {};
-    for(const auto *key:{"_actuator_force_mask","iac_force_requested","iac_lock_requested","iac_moving","_iac_referencing"})
+    for(const auto *key:{"_actuator_force_mask","iac_force_requested","iac_lock_requested","iac_moving","_iac_referencing","_iac_calibration_forced"})
         if(!decoded.contains(QString::fromLatin1(key)))return {};
     IacControlReadback result;
     result.valid=true;
@@ -583,6 +588,7 @@ inline IacControlReadback decodeIacControlReadback(const Ram2JRead &read,const Q
     result.lockRequested=decoded.value(QStringLiteral("iac_lock_requested")).toBool();
     result.moving=decoded.value(QStringLiteral("iac_moving")).toBool();
     result.referencing=decoded.value(QStringLiteral("_iac_referencing")).toBool();
+    result.calibrationForced=decoded.value(QStringLiteral("_iac_calibration_forced")).toBool();
     return result;
 }
 inline QByteArray frame(const QByteArray &payload)
