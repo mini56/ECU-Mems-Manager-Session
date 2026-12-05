@@ -923,6 +923,7 @@ void MainWindow::setupWidgets()
   m_ui->m_faultLedMap->setOffColor2(QColor(90, 0, 2));
 
   m_ui->m_logFileNameBox->setText(QDateTime::currentDateTime().toString("yyyy-MM-dd_hh.mm"));
+  m_ui->m_logFileNameBox->setProperty("initialLogName",m_ui->m_logFileNameBox->text());
 
   m_ui->m_mapGauge->setMinimum(0.0);
   m_ui->m_mapGauge->setMaximum(100.0);
@@ -3537,7 +3538,9 @@ void MainWindow::onStartLogging()
 {
   m_logger->EcuIdTransmitted(m_recordingEcuIdentity.isEmpty() ? m_ui->m_ecuIdLabel->text() : m_recordingEcuIdentity);
   // Recording consumes existing receipts, with no change to the acquisition plan.
-  if (m_logger->openLog(m_ui->m_logFileNameBox->text()))
+  const QString requestedName=m_ui->m_logFileNameBox->text();
+  const bool defaultName=requestedName==m_ui->m_logFileNameBox->property("initialLogName").toString();
+  if (m_logger->openLog(requestedName,defaultName))
   {
 	m_ui->m_startLoggingButton->setEnabled(false);
     m_ui->m_startLoggingButton->setStyleSheet(

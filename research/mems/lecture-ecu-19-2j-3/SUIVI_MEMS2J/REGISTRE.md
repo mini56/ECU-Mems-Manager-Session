@@ -335,3 +335,5 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 - [Lot 187 — P06 clôturée sur sources](SUIVI_CORRECTIONS_SESSION_354.md#lot-187--p06--contrôle-de-relecture-et-clôture-sur-sources) : fixture CSV synthétique, vecteurs de courbe et transitions direct/relecture; tests non exécutés, archive réelle et essais P12. P07 courante, aucun run.
 
 - [Lot 188 — P07 regroupement des reconnexions 2J](SUIVI_CORRECTIONS_SESSION_354.md#lot-188--p07--regroupement-des-reconnexions-automatiques-2j) : dossier initial conservé, traces distinctes, demande manuelle séparée; tests sources préparés; P07 ouverte. Aucun run.
+
+- [Lot 189 — P07 noms et chemins 2J](SUIVI_CORRECTIONS_SESSION_354.md#lot-189--p07--cohérence-des-chemins-et-des-noms-des-mesures-2j) : date unique du segment, nom personnalisé préservé, résolution du dossier de test et catalogue CSV mis en cache; P07 ouverte, aucun run.

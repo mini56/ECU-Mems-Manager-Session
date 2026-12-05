@@ -12,7 +12,7 @@ class Logger
 {
 public:
     Logger(MEMSInterface *memsiface);
-    bool openLog(QString fileName);
+    bool openLog(QString fileName,bool defaultName=false);
     bool closeLog();
     bool recordingRequested() const{return m_recording;} // GUI thread, including across reconnection
     void logData();
@@ -35,6 +35,7 @@ private:
     QTextStream m_logFileStream;
     QString m_lastAttemptedLog;
     QString m_requestedName;
+    bool m_defaultName=false;
     QString m_naFirmware;
     QString m_naIdentity;
     QString m_structuredFamily;

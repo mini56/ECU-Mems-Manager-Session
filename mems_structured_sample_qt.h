@@ -9,6 +9,11 @@
 #include <QList>
 #include <QtGlobal>
 namespace MemsStructuredSample {
+// A generated startup name is not the recording time. Preserve explicit
+// user names and use exactly one actual segment-start stamp for 2J files.
+inline QString logStem2J(const QString &requested,bool defaultName,const QString &segmentStamp){
+    return (defaultName?QStringLiteral("Mesures"):requested)+QStringLiteral("_MEMS2J_")+segmentStamp;
+}
 inline qint64 receivedAt(const QVariantMap &values,const QString &key){
     return values.value(QStringLiteral("_received_at")).toMap().value(key).toLongLong();
 }

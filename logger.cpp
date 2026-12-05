@@ -38,11 +38,12 @@ bool Logger::EcuIdTransmitted(QString id)
  * Attempts to open a log file with the name specified.
  * @return True on success, false otherwise
  */
-bool Logger::openLog(QString fileName)
+bool Logger::openLog(QString fileName,bool defaultName)
 {
   if(m_recording)return false;
   // A blank or path-like name must not select a file outside the log folder.
   m_requestedName=QFileInfo(fileName.trimmed()).fileName();
+  m_defaultName=defaultName||m_requestedName.isEmpty()||m_requestedName==QStringLiteral(".")||m_requestedName==QStringLiteral("..");
   if(m_requestedName.isEmpty()||m_requestedName==QStringLiteral(".")||m_requestedName==QStringLiteral(".."))
     m_requestedName=QStringLiteral("Mesures_")+QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd_HHmmss_zzz"));
   m_forceUnique=false;
@@ -128,29 +129,36 @@ QStringList structuredLogKeys(const QString &family)
     if(family.endsWith(QStringLiteral("_PARTIAL")))return MemsPartial::keys();
     if(family==QStringLiteral("MEMS3"))
         return QStringLiteral("rpm,coolant_c,oil_c,intake_c,map_kpa,throttle_mv,lambda_feedback_percent,lambda_mv,coil1_us,coil2_us,rpm_deviation_raw,faults_raw").split(QLatin1Char(','));
-    auto keys=QStringLiteral("rpm,coolant_c,intake_c,oil_c,map_kpa,throttle_deg,battery_v,lambda_feedback_percent,lambda_o2_raw,fuel_raw,idle_steps,idle_target_rpm,idle_offset_raw10,rpm_error,speed_raw,coil1_raw,coil2_raw,injector1_raw,injector2_raw,injector3_raw,injector4_raw,ignition_on,throttle_closed,ac_requested,primary_sync,secondary_sync,closed_loop,cam_raw,faults_raw,DATA_00_RAW,DATA_06_RAW").split(QLatin1Char(','));
-    if(family==QStringLiteral("MEMS2J")){
+    static const auto baseKeys=QStringLiteral("rpm,coolant_c,intake_c,oil_c,map_kpa,throttle_deg,battery_v,lambda_feedback_percent,lambda_o2_raw,fuel_raw,idle_steps,idle_target_rpm,idle_offset_raw10,rpm_error,speed_raw,coil1_raw,coil2_raw,injector1_raw,injector2_raw,injector3_raw,injector4_raw,ignition_on,throttle_closed,ac_requested,primary_sync,secondary_sync,closed_loop,cam_raw,faults_raw,DATA_00_RAW,DATA_06_RAW").split(QLatin1Char(','));
+    if(family!=QStringLiteral("MEMS2J"))return baseKeys;
+    // The catalogue is immutable. Build the identical ordered column list
+    // once, rather than performing repeated linear searches on each sample.
+    static const auto keys2J=[]{
+        auto keys=baseKeys;
         for(const auto list:{MemsStructuredDisplay::fields(false),MemsStructuredDisplay::additional2JFields()})
             for(int i=0;i<list.count;++i){
                 const QString key=QString::fromLatin1(list.rows[i].key);
                 if(!keys.contains(key))keys<<key;
             }
-    }
-    return keys;
+        return keys;
+    }();
+    return keys2J;
 }
 }
 bool Logger::openStructuredSegment(const QString &family)
 {
     if(!QDir().mkpath(m_logDir))return false;
-    m_lastAttemptedLog=uniqueLogPath(m_requestedName+QStringLiteral("_")+family+QStringLiteral("_")+
-        QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd_HHmmss_zzz")));
+    const auto now=QDateTime::currentDateTime();
+    const QString stem=family==QStringLiteral("MEMS2J")?
+        MemsStructuredSample::logStem2J(m_requestedName,m_defaultName,now.toString(QStringLiteral("yyyyMMdd_HHmmss_zzz"))):
+        m_requestedName+QStringLiteral("_")+family+QStringLiteral("_")+now.toString(QStringLiteral("yyyyMMdd_HHmmss_zzz"));
+    m_lastAttemptedLog=uniqueLogPath(stem);
     m_logFile.setFileName(m_lastAttemptedLog);
     if(!m_logFile.open(QIODevice::WriteOnly|QIODevice::NewOnly))return false;
     m_segmentPaths.append(m_lastAttemptedLog);
     m_logFileStream.setDevice(&m_logFile);m_logFileStream.resetStatus();
     m_naFirmware.clear();m_naIdentity.clear();m_structuredFamily=family;
     const QStringList keys=structuredLogKeys(family);
-    const auto now=QDateTime::currentDateTime();
     m_logFileStream<<"# STRUCTURED_SCHEMA=1\n# FAMILY="<<family
         <<"\n# STARTED="<<now.toOffsetFromUtc(now.offsetFromUtc()).toString(Qt::ISODateWithMs)
         <<"\n#time,"<<keys.join(QLatin1Char(','));

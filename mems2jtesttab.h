@@ -56,6 +56,7 @@ public:
             if(m_active||!m_mems||!button||!button->isEnabled()||m_mems->isConnected()){
                 m_status->setText(I18n::text(19057));return;
             }
+            m_folder.clear();m_open->setEnabled(false);
             m_active=true;m_reads=0;m_events->clear();m_status->setText(I18n::text(19059));m_start->setEnabled(false);m_stop->setEnabled(true);
             button->setProperty("connectionRequestOrigin",QStringLiteral("test2j_demarrer"));
             button->click();button->setProperty("connectionRequestOrigin",QVariant());
@@ -69,7 +70,10 @@ public:
             }
             finish(19047);
         });
-        connect(m_open,&QPushButton::clicked,this,[this]{if(!m_folder.isEmpty())QDesktopServices::openUrl(QUrl::fromLocalFile(m_folder));});
+        connect(m_open,&QPushButton::clicked,this,[this]{
+            const QString folder=EcuCommunicationLog::resolveDirectory(m_folder);
+            if(!folder.isEmpty())QDesktopServices::openUrl(QUrl::fromLocalFile(folder));
+        });
         if(!m_mems){m_start->setEnabled(false);return;}
         // No automatic observation or command: the button is the only entry.
         connect(m_observe,&QPushButton::clicked,this,[this]{

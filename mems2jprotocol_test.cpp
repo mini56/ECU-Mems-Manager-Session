@@ -2275,6 +2275,10 @@ int main(int argc, char **argv)
     ok&=require(stored.contains("additional_received_value")&&stored.value("additional_received_value").toInt()==0&&
         stored.value("_received_at").toMap().value("additional_received_value").toLongLong()==1234,
         "unlisted received zero preserved with receipt");
+    ok&=require(MemsStructuredSample::logStem2J(QStringLiteral("2026-12-04_08.00"),true,QStringLiteral("20261205_190000_123"))==
+        QStringLiteral("Mesures_MEMS2J_20261205_190000_123")&&
+        MemsStructuredSample::logStem2J(QStringLiteral("Essai route"),false,QStringLiteral("20261205_190000_123"))==
+        QStringLiteral("Essai route_MEMS2J_20261205_190000_123"),"2J generated filename uses one actual segment date; custom name retained");
     // Same-row fallback restores an existing column and its actual receipt,
     // including zero, without changing conflicting CSV data or adding columns.
     {
