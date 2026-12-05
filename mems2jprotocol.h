@@ -1362,6 +1362,21 @@ inline bool consumeBeforeRam(QByteArray &buffer,const QByteArray &lastSent,
     }
     return buffer.isEmpty()&&!tracker.waiting();
 }
+// An incomplete prefix must not survive indefinitely across unrelated
+// requests. First drain all complete late frames under the OLD context.
+// Only a previous read whose real receive deadline expired permits
+// abandoning the remaining unframed bytes before another ordinary read.
+// This is not a terminal RAM response: the single address stays reserved.
+// RX bytes are already retained in the raw communications trace.
+inline int prepareOrdinaryRead(QByteArray &buffer,const QByteArray &lastSent,
+                               Ram2JTracker &tracker,const QString &identity,
+                               QVariantMap *values,bool previousReadExpired){
+    consumeBeforeRam(buffer,lastSent,tracker,identity,values);
+    if(!previousReadExpired||buffer.isEmpty())return 0;
+    const int abandoned=int(buffer.size());
+    buffer.clear();
+    return abandoned;
+}
 
 
 // XF3 projection: report 35_MEMS2J_PROJECTION_TRAMES_XF3_20261203.md.
@@ -1735,7 +1750,7 @@ public:
         bool woke=false;
         for(unsigned attempt=0;attempt<2;++attempt){
             if(cancelled())return fail(QStringLiteral("cancelled"));
-            m_receive.clear();m_lastSent.clear();
+            m_receive.clear();m_lastSent.clear();m_readDeadlineExpired=false;
             m_serial.clear(QSerialPort::AllDirections);
             if(!m_serial.setBreakEnabled(false))return fail(QStringLiteral("break-release-failed"));
             // Idle line before each independent wake; allow recovery after
@@ -2201,7 +2216,7 @@ public:
     {
         m_ready = false;
         if (m_serial.isOpen()) m_serial.close();
-        m_receive.clear(); m_lastSent.clear();
+        m_receive.clear(); m_lastSent.clear();m_readDeadlineExpired=false;
         m_values.clear(); m_faults.clear();
         m_primaryPosition=0; m_extraPosition=0; m_ram.reset();
         m_discreteRecoveryRequired=false;
@@ -2319,10 +2334,14 @@ private:
         // Never attribute an already buffered reply to the new request.
         if(m_ready&&byte(command,0)!=0x23){
             if(m_serial.bytesAvailable()>0)m_receive.append(traceReadAll());
-            consumeBeforeRam(m_receive,m_lastSent,m_ram,
-                MemsStructuredSample::ramIdentity2J(m_values),&m_values);
+            const auto identity=MemsStructuredSample::ramIdentity2J(m_values);
+            if(byte(command,0)==0x21)
+                prepareOrdinaryRead(m_receive,m_lastSent,m_ram,identity,&m_values,m_readDeadlineExpired);
+            else
+                consumeBeforeRam(m_receive,m_lastSent,m_ram,identity,&m_values);
             if(cancelled()||!transportUsable())return Status::Timeout;
         }
+        m_readDeadlineExpired=false;
         m_lastSent=framed;
         const auto written=traceWrite(m_lastSent);
         // Negative/partial writes are conservatively ambiguous. Only an
@@ -2387,6 +2406,11 @@ private:
                 m_serial.error()==QSerialPort::DeviceNotFoundError)
                 transportFailed=true;
         }
+        // Cancellation/transport failure is not a proven receive timeout.
+        // Never allow an early exit from an actuator exchange to abandon
+        // its response context as though it were a completed read deadline.
+        m_readDeadlineExpired=(service==0x21||service==0x23)&&
+            !cancelled()&&!transportFailed&&transportUsable()&&timer.elapsed()>=timeout;
         return Status::Timeout;
     }
 
@@ -2397,6 +2421,7 @@ private:
     int m_primaryPosition=0, m_extraPosition=0;
     Ram2JTracker m_ram;
     bool m_ready=false;
+    bool m_readDeadlineExpired=false;
     bool m_discreteRecoveryRequired=false;
 };
 }
