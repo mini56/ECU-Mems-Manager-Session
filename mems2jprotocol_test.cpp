@@ -2279,6 +2279,46 @@ int main(int argc, char **argv)
         QStringLiteral("Mesures_MEMS2J_20261205_190000_123")&&
         MemsStructuredSample::logStem2J(QStringLiteral("Essai route"),false,QStringLiteral("20261205_190000_123"))==
         QStringLiteral("Essai route_MEMS2J_20261205_190000_123"),"2J generated filename uses one actual segment date; custom name retained");
+    // A compact schema-1 record remains independently replayable. Only a
+    // fully identical numbered cycle at the same recorded time is redundant.
+    {
+        const QString rpm=QStringLiteral("rpm"),missing=QStringLiteral("missing");
+        const QStringList keys{rpm,missing};
+        const QString stamp=QStringLiteral("2026-12-05T19:00:00.123+01:00");
+        QVariantMap sample{{rpm,0},
+            {QStringLiteral("_receipt_sequence"),qulonglong(9)},
+            {QStringLiteral("_cycle_received_at"),qint64(1234)},
+            {QStringLiteral("_received_at"),QVariantMap{{rpm,qint64(1200)}}},
+            {QStringLiteral("_measurement_packets"),QVariantMap{{QStringLiteral("09"),QByteArray::fromHex("61090000")}}},
+            {QStringLiteral("_measurement_available"),QVariantMap{{rpm,true}}},
+            {QStringLiteral("_faults_current"),true}};
+        using namespace MemsStructuredSample;
+        const QString first=journalRecord2J(sample,keys,stamp);
+        const QString expected=QStringLiteral("# RECEIVED_JSON=")+QString::fromUtf8(receivedEvidenceJson(sample))+
+            QStringLiteral("\n")+stamp+QStringLiteral(",0,,1200,,1,0\n");
+        ok&=require(first==expected&&duplicateJournalCycle2J(sample,1234,first,first)&&
+            !duplicateJournalCycle2J(sample,1234,first,QString())&&
+            !duplicateJournalCycle2J(sample,1235,first,first),
+            "2J exact old-format record, duplicate only with recorded cycle time and same segment");
+        auto different=sample;different.insert(QStringLiteral("_receipt_sequence"),qulonglong(10));
+        ok&=require(!duplicateJournalCycle2J(different,1234,journalRecord2J(different,keys,stamp),first),
+            "2J identical physical values at same time with new receipt are retained");
+        different=sample;different.insert(QStringLiteral("_measurement_available"),QVariantMap{{rpm,false}});
+        ok&=require(!duplicateJournalCycle2J(different,1234,journalRecord2J(different,keys,stamp),first),
+            "2J changed read status is retained");
+        different=sample;different.insert(QStringLiteral("_measurement_packets"),QVariantMap{{QStringLiteral("09"),QByteArray::fromHex("61090001")}});
+        ok&=require(!duplicateJournalCycle2J(different,1234,journalRecord2J(different,keys,stamp),first),
+            "2J changed raw packet is retained");
+        different=sample;different.remove(QStringLiteral("_receipt_sequence"));
+        const QString unnumbered=journalRecord2J(different,keys,stamp);
+        ok&=require(!duplicateJournalCycle2J(different,1234,unnumbered,unnumbered),
+            "2J unnumbered evidence is never deduplicated");
+        for(const auto &flag:{QStringLiteral("_terminal_receipt"),QStringLiteral("_clear_acknowledged")}){
+            different=sample;different.insert(flag,true);
+            const QString event=journalRecord2J(different,keys,stamp);
+            ok&=require(!duplicateJournalCycle2J(different,1234,event,event),"2J terminal and clear events are retained");
+        }
+    }
     // Same-row fallback restores an existing column and its actual receipt,
     // including zero, without changing conflicting CSV data or adding columns.
     {

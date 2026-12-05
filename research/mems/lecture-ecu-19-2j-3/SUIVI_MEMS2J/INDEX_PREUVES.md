@@ -304,3 +304,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - [Lot 188 — P07 regroupement des reconnexions 2J](SUIVI_CORRECTIONS_SESSION_354.md#lot-188--p07--regroupement-des-reconnexions-automatiques-2j) : dossier initial conservé, traces distinctes, demande manuelle séparée; tests sources préparés; P07 ouverte. Aucun run.
 
 - [Lot 189 — P07 noms et chemins 2J](SUIVI_CORRECTIONS_SESSION_354.md#lot-189--p07--cohérence-des-chemins-et-des-noms-des-mesures-2j) : date unique du segment, nom personnalisé préservé, résolution du dossier de test et catalogue CSV mis en cache; P07 ouverte, aucun run.
+
+- [Lot 190 — P07 répétitions et sauvegarde](SUIVI_CORRECTIONS_SESSION_354.md#lot-190--p07--répétitions-strictes-et-sauvegarde-des-dossiers-2j) : schéma 1 conservé, doublons stricts de cycles numérotés uniquement, contexte de reconnexion invalidé en cas d'échec CSV; tests sources non exécutés; P07 ouverte. Aucun run.

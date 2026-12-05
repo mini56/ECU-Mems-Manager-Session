@@ -147,6 +147,7 @@ QStringList structuredLogKeys(const QString &family)
 }
 bool Logger::openStructuredSegment(const QString &family)
 {
+    m_last2JJournalRecord.clear();
     if(!QDir().mkpath(m_logDir))return false;
     const auto now=QDateTime::currentDateTime();
     const QString stem=family==QStringLiteral("MEMS2J")?
@@ -193,6 +194,7 @@ bool Logger::logMode4Receipt(const QVariantMap &values)
     if(!syncSessionDirectory())return !m_mems->isConnected();
     if(!MemsStructuredSample::hasRecordedReceipt(values))return true;
     if(!m_logFile.isOpen()&&!openMode4EvidenceSegment()){closeLog();return false;}
+    m_last2JJournalRecord.clear(); // a Mode-4 record is a separate observation
     // Keep the existing CSV columns and time series unchanged. The address
     // receipt is a separate comment, never a normal-mode measurement row.
     m_logFileStream<<"# MODE4_RECEIVED_JSON="<<QString::fromUtf8(MemsStructuredSample::receivedEvidenceJson(values))<<"\n";
@@ -217,6 +219,19 @@ bool Logger::logStructuredData(const QVariantMap &values,const QString &family)
     // A partial 80/7D pair, by contrast, has one shared receipt time.
     const qint64 rowTime=MemsStructuredSample::recordTime(values,family,QDateTime::currentMSecsSinceEpoch());
     const auto now=QDateTime::fromMSecsSinceEpoch(rowTime);
+    if(family==QStringLiteral("MEMS2J")){
+        // Keep the legacy schema and full proof on every distinct record.
+        // Only a byte-equivalent repeat of the same numbered cycle is
+        // redundant; equal physical values alone are never sufficient.
+        const QString record=MemsStructuredSample::journalRecord2J(values,keys,
+            now.toOffsetFromUtc(now.offsetFromUtc()).toString(Qt::ISODateWithMs));
+        if(MemsStructuredSample::duplicateJournalCycle2J(values,rowTime,record,m_last2JJournalRecord))return true;
+        m_logFileStream<<record;
+        m_logFileStream.flush();
+        if(m_logFileStream.status()!=QTextStream::Ok||!m_logFile.flush()){closeLog();return false;}
+        m_last2JJournalRecord=record;
+        return true;
+    }
     // Store the complete receipt independently of the fixed display schema.
     // The reader can recover existing missing cells from this same record;
     // additional fields and original packets also remain in the source log.
@@ -343,6 +358,7 @@ bool Logger::closeLog()
   m_logFile.close();
   const bool saved=drainSegments();
   m_recording=false;
+  m_last2JJournalRecord.clear();
   m_naFirmware.clear();m_naIdentity.clear();m_structuredFamily.clear();
   return streamOk&&saved;
 }

@@ -36,6 +36,7 @@ private:
     QString m_lastAttemptedLog;
     QString m_requestedName;
     bool m_defaultName=false;
+    QString m_last2JJournalRecord;
     QString m_naFirmware;
     QString m_naIdentity;
     QString m_structuredFamily;

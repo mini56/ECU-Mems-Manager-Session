@@ -135,13 +135,14 @@ void EcuCommunicationLog::note(const QString &message){
         if(f.open(QIODevice::Append|QIODevice::WriteOnly|QIODevice::Text))f.write(line.toUtf8());
     }))qCritical()<<"Session INFO buffer could not accept data";
 }
-bool EcuCommunicationLog::finish(){
+bool EcuCommunicationLog::finish(bool allowRetryReuse){
+    if(!allowRetryReuse)retryDirectory.clear();
     if(activePath.isEmpty()){setTrace(QString());return true;}
     note(QStringLiteral("SESSION_TERMINEE"));
     setTrace(QString());
     SessionBufferedWriter::instance().setBufferedTrace(QString());
     const QDir dir=QFileInfo(activePath).absoluteDir();
-    const bool retainForRetry=reusedDirectory||(sessionConfirmed&&familyName==QStringLiteral("MEMS-2J"));
+    const bool retainForRetry=allowRetryReuse&&(reusedDirectory||(sessionConfirmed&&familyName==QStringLiteral("MEMS-2J")));
     // A failed save must not attach another attempt to a directory with
     // pending writes or an unresolved provisional trace.
     retryDirectory.clear();

@@ -761,6 +761,30 @@ inline QByteArray receivedEvidenceJson(const QVariantMap &values){
     if(!packets.isEmpty())evidence.insert(QStringLiteral("_measurement_packets"),packets);
     return QJsonDocument::fromVariant(evidence).toJson(QJsonDocument::Compact);
 }
+// Same two lines and field order as the structured schema-1 writer.
+// Group the output in a single stream insertion without changing the
+// decimal conversion, packet representation, empty cells or newline.
+inline QString journalRecord2J(const QVariantMap &values,const QStringList &keys,const QString &stamp){
+    const auto times=values.value(QStringLiteral("_received_at")).toMap();
+    QString record=QStringLiteral("# RECEIVED_JSON=")+QString::fromUtf8(receivedEvidenceJson(values));
+    record+=QLatin1Char('\n');record+=stamp;
+    for(const auto &key:keys){record+=QLatin1Char(',');record+=values.value(key).toString();}
+    for(const auto &key:keys){record+=QLatin1Char(',');record+=times.value(key).toString();}
+    record+=values.value(QStringLiteral("_faults_current")).toBool()?QStringLiteral(",1"):QStringLiteral(",0");
+    record+=values.value(QStringLiteral("_faults_complete")).toBool()?QStringLiteral(",1"):QStringLiteral(",0");
+    record+=QLatin1Char('\n');
+    return record;
+}
+inline bool duplicateJournalCycle2J(const QVariantMap &values,qint64 rowTime,const QString &record,const QString &previous){
+    // No deduplication for unnumbered records, fallback wall-clock times,
+    // terminal events or clear acknowledgements. Do not compare only
+    // measurements: all JSON proof, status flags and CSV text must match.
+    return values.value(QStringLiteral("_receipt_sequence")).toULongLong()>0&&rowTime>0&&
+        values.value(QStringLiteral("_cycle_received_at")).toLongLong()==rowTime&&
+        !values.value(QStringLiteral("_terminal_receipt")).toBool()&&
+        !values.value(QStringLiteral("_clear_acknowledged")).toBool()&&
+        !previous.isEmpty()&&record==previous;
+}
 inline QVariantMap readReceivedEvidenceJson(const QByteArray &json){
     QJsonParseError error;
     const auto doc=QJsonDocument::fromJson(json,&error);

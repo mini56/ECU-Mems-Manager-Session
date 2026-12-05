@@ -210,6 +210,15 @@ int main(int argc,char **argv)
     originalCheck.close();originalMeasurement.close();
     if(!EcuCommunicationLog::beginAttempt()||EcuCommunicationLog::currentDirectory()==group||
        !EcuCommunicationLog::finish())return fail(62,QStringLiteral("Manual connection reused previous session"));
+    // If the CSV closure failed, even a successful trace finalization
+    // must not authorize reusing that directory on the next retry.
+    if(!EcuCommunicationLog::beginAttempt())return fail(63,QStringLiteral("CSV failure fixture"));
+    EcuCommunicationLog::confirmSession();
+    EcuCommunicationLog::identify(QStringLiteral("MEMS-2J"));
+    if(!EcuCommunicationLog::finish(false))return fail(64,QStringLiteral("CSV failure trace finalization"));
+    const QString failedGroup=EcuCommunicationLog::lastDirectory();
+    if(!EcuCommunicationLog::beginAttempt(true)||EcuCommunicationLog::currentDirectory()==failedGroup||
+       !EcuCommunicationLog::finish())return fail(65,QStringLiteral("CSV failure reused prior directory"));
     // A deliberately tiny local budget forces a drain, not a dropped row.
     const QString bufferPath=buffered.filePath(QStringLiteral("buffer_test.bin"));
     QFile reservation(bufferPath);

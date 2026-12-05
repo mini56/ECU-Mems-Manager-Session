@@ -3265,7 +3265,7 @@ void MainWindow::onDisconnect()
   if(m_diagnosticPanel)m_diagnosticPanel->endNaSession();
   IaMemsService::instance()->clearNaDiagnostic(true);
   if(auto *test=dynamic_cast<Mems19TestTab*>(findChild<QWidget*>(QStringLiteral("mems19_test_tab"))))test->prepareSessionClosure();
-  const bool traceSaved=EcuCommunicationLog::finish();
+  const bool traceSaved=EcuCommunicationLog::finish(csvSaved);
   if(!csvSaved||!traceSaved)
     QMessageBox::warning(this,I18n::text(7054),I18n::text(7055).arg(EcuCommunicationLog::lastDirectory()),QMessageBox::Ok);
   setProperty("session2JFirmware",QVariant());
@@ -3594,9 +3594,9 @@ void MainWindow::onHelpContentsClicked()
 void MainWindow::onFailedToConnect(QString dev)
 {
   EcuCommunicationLog::note(QStringLiteral("ECHEC_CONNEXION %1").arg(dev));
-  if(m_logger)m_logger->endNaSession();
+  const bool csvSaved=!m_logger||m_logger->endNaSession();
   if(auto *test=dynamic_cast<Mems19TestTab*>(findChild<QWidget*>(QStringLiteral("mems19_test_tab"))))test->prepareSessionClosure();
-  EcuCommunicationLog::finish();
+  EcuCommunicationLog::finish(csvSaved);
   const auto outcome=m_reconnectPolicy.failed();
   if (!m_reconnectPolicy.connected()) m_activeSerialPort.clear();
   setProperty("ecuConnectInProgress", false);
