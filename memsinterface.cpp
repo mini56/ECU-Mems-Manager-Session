@@ -534,7 +534,7 @@ void MEMSInterface::runServiceLoop()
       // and disconnect are direct thread-safe requests.
       if(family==MemsEcuFamily::Mems2J)service2JDiscreteTest();
       const bool ok=(family==MemsEcuFamily::Mems2J)
-          ? (m_mems2j && m_mems2j->readCycle(cancelled))
+          ? (m_mems2j && m_mems2j->readCycle(cancelled,supplementaryRam2JRequired()))
           : (m_mems3 && m_mems3->readCycle(cancelled));
       if (!ok)
       {
