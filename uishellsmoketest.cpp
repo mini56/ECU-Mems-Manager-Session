@@ -2516,7 +2516,20 @@ int runUiShellSmokeTest(QApplication &app)
                 preview=preview&&window.isEcuDisconnected()&&!window.memsInterface()->isConnected()&&
                     window.property("offlineEcuPresentation").toString()==id&&
                     !window.property("session221DisplayConnected").toBool()&&!reset->isEnabled()&&
-                    actuator->isHidden()==structured&&starts==0;
+                    actuator->isHidden()==(id==QStringLiteral("3"))&&starts==0;
+                auto *discrete=window.findChild<QWidget*>(QStringLiteral("actuatorDiscrete2JControls"));
+                auto *legacy=window.findChild<QWidget*>(QStringLiteral("layoutWidget_4"));
+                preview=preview&&discrete&&legacy&&discrete->isHidden()!=(id==QStringLiteral("2J"));
+                if(id==QStringLiteral("2J")&&discrete&&legacy){
+                    const auto buttons=discrete->findChildren<QPushButton*>();
+                    preview=preview&&legacy->isHidden()&&buttons.size()==26;
+                    for(auto *button:buttons)preview=preview&&!button->isEnabled();
+                    for(const auto *name:{"m_moveIACButton","m_IACMinusButton","m_IACPlusButton",
+                                          "m_testIgnitionCoilButton","m_testFuelInjectorButton"}){
+                        auto *button=window.findChild<QPushButton*>(QString::fromLatin1(name));
+                        preview=preview&&button&&!button->isEnabled();
+                    }
+                }
                 if(structured){
                     int rows=0;
                     for(auto *table:summary->findChildren<QTableWidget*>())
