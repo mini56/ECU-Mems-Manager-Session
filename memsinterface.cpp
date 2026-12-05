@@ -942,6 +942,12 @@ void MEMSInterface::service2JDiscreteTest()
                        {QStringLiteral("release"),receipt(result.release)},
                        {QStringLiteral("release_accepted"),result.releaseAccepted()},
                        {QStringLiteral("electrical_confirmed"),false}};
+    if(result.hostReleaseRequestOffsetMs>=0)
+        report.insert(QStringLiteral("host_release_request_offset_ms"),result.hostReleaseRequestOffsetMs);
+    if(result.hostReleaseExchangeEndOffsetMs>=0)
+        report.insert(QStringLiteral("host_release_exchange_end_offset_ms"),result.hostReleaseExchangeEndOffsetMs);
+    if(result.hostReadbackEndOffsetMs>=0)
+        report.insert(QStringLiteral("host_readback_end_offset_ms"),result.hostReadbackEndOffsetMs);
     {
         QMutexLocker lock(&m_discrete2JMutex);
         m_discrete2JToken=0;
