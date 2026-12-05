@@ -43,6 +43,7 @@ typedef struct {
     bool cancel_pulse_on_keepalive;
     bool cancel_pulse_seen;
     bool pending_first,long_reply;
+    bool force_ram_reply;
     bool advance_reply_clock;
     bool pending_used;
     bool negative_faults,negative_all_reads,quiet_except_id;
@@ -211,7 +212,13 @@ static BOOL WINAPI FakeWriteFile(HANDLE h,LPCVOID bytes,DWORD n,
         g.keepalives++;
         return push_reply(ack,sizeof(ack));
     }
-    if(cmd_n==5&&cmd[0]==0x23) return TRUE; /* intentionally no reply */
+    if(cmd_n==5&&cmd[0]==0x23){
+        if(g.force_ram_reply&&cmd[1]==0&&cmd[2]==2&&cmd[3]==0x30&&cmd[4]==8){
+            const uint8_t payload[]={0x63,0,0,1,0x0A,0,0,1,0x12};
+            return push_reply(payload,sizeof(payload));
+        }
+        return TRUE; /* default intentionally no reply */
+    }
     if (cmd_n>=2 && cmd[0]==0x21) {
         uint8_t reply[]={0x61,0,0x0B,0xB8};
         const uint8_t pending[]={0x7F,0x21,0x78};
@@ -812,6 +819,52 @@ int main(void)
         CHECK(length==999&&report.result==MEMS_MANAGER_2J_NEGATIVE_RESPONSE&&report.negative_response_code==0x31);
     }
     mems_manager_mems2j_close(s);s=NULL;
+    /* Base wire identity and caller data expectations are independent.
+     * Exercise both exported read APIs through the actual native receiver
+     * with fragmented echo and checksum-valid positive payloads. */
+    for(unsigned svc=0;svc<3u;++svc)for(unsigned checked=0;checked<2u;++checked)
+    for(unsigned scenario=0;scenario<3u;++scenario){
+        reset_fake();
+        CHECK(mems_manager_mems2j_connect("COM99",&s,NULL,NULL,NULL,&result));
+        if(!s)continue;
+        const uint8_t requests[3][5]={{0x21,0x09},{0x3E},{0x23,0,2,0x30,8}};
+        const uint8_t replies[3][9]={{0x61,0x09,0x0B,0xB8},{0x7E},{0x63,0,0,1,0x0A,0,0,1,0x12}};
+        const size_t request_sizes[]={2,1,5},reply_sizes[]={4,1,9};
+        const size_t base_prefix=svc==0u?2u:1u;
+        uint8_t prefix[10]={0};
+        memcpy(prefix,replies[svc],reply_sizes[svc]);
+        const size_t prefix_size=scenario==0u?base_prefix:base_prefix+1u;
+        if(scenario==2u)prefix[base_prefix]^=0xFFu;
+        const bool valid=scenario==0u||(scenario==1u&&svc!=1u);
+        g.force_ram_reply=true;
+        const unsigned prior=g.total_writes;
+        length=999;memset(raw,0xCD,sizeof(raw));
+        mems_2j_transaction_report tr;
+        const bool ok=checked?mems_manager_mems2j_transaction_checked(s,requests[svc],request_sizes[svc],
+            prefix,prefix_size,500,prefix_size,sizeof(raw),raw,sizeof(raw),&length,&tr):
+            mems_manager_mems2j_transaction(s,requests[svc],request_sizes[svc],
+            prefix,prefix_size,500,raw,sizeof(raw),&length,&tr);
+        CHECK(ok==valid&&g.total_writes==prior+1u);
+        CHECK(tr.result==(valid?MEMS_MANAGER_2J_OK:MEMS_MANAGER_2J_PROTOCOL_FAILURE)&&!tr.negative_response_code);
+        CHECK(length==(valid?reply_sizes[svc]:999u));
+        CHECK(valid?!memcmp(raw,replies[svc],reply_sizes[svc]):raw[0]==0xCD);
+        mems_manager_exchange_timing tm={0};
+        mems_manager_framed_reply ev={0};
+        CHECK(mems_manager_mems2j_get_exchange_timing(s,&tm)&&mems_manager_mems2j_get_last_reply(s,&ev));
+        CHECK(ev.sequence==tm.sequence&&ev.terminal&&ev.requested_service==requests[svc][0]&&
+            ev.length==reply_sizes[svc]&&!memcmp(ev.bytes,replies[svc],reply_sizes[svc]));
+        CHECK(tm.wire_result==MEMS_MANAGER_2J_OK&&ev.wire_result==MEMS_MANAGER_2J_OK&&ev.call_result==tr.result);
+        CHECK((tm.flags&(MEMS_EXCHANGE_TX_COMPLETE|MEMS_EXCHANGE_TERMINAL|MEMS_EXCHANGE_POSITIVE))==
+            (MEMS_EXCHANGE_TX_COMPLETE|MEMS_EXCHANGE_TERMINAL|MEMS_EXCHANGE_POSITIVE));
+        CHECK(s->rom_reply_uncertain==(svc==2u&&!valid));
+        if(svc==2u&&!valid){
+            const unsigned stopped=g.total_writes;
+            CHECK(!mems_manager_mems2j_transaction(s,requests[svc],5,prefix,1,500,raw,sizeof(raw),&length,&tr));
+            CHECK(tr.result==MEMS_MANAGER_2J_PROTOCOL_FAILURE&&g.total_writes==stopped);
+            CHECK(mems_manager_mems2j_read_measurement(s,0x09,raw,sizeof(raw),&length,NULL));
+        }
+        mems_manager_mems2j_close(s);s=NULL;
+    }
     /* A cancelled request before transmission must not poison ROM reads;
      * a transmitted 23 with no terminal reply must never be retried on
      * the same session, even while ordinary diagnostic reads still work. */

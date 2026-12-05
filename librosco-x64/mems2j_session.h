@@ -158,6 +158,10 @@ ROSCO_API void mems_manager_mems2j_close(
  * 23 address/count requests. The latter is documentary, not a validated
  * ROM reader; the caller establishes address safety and expected reply.
  * A matching positive prefix is NOT proof of semantic completeness.
+ * The wire receiver matches 61/id, 7E or 63. Additional caller prefix
+ * bytes qualify the content after reception; a mismatch is a protocol
+ * failure, not silence. The base-matching payload remains accessible
+ * via get_last_reply, with independent wire and call results.
  * Caller owns non-overlapping outputs, as for the other session APIs.
  * Any nonzero uint32_t timeout_ms is accepted; no 50..3000 ms quota.
  * Session response timeout override, if set, takes precedence.
@@ -184,9 +188,11 @@ ROSCO_API bool mems_manager_mems2j_transaction(mems_manager_mems2j_session* s,
  * Explicit inclusive payload length bounds, including the positive prefix.
  * Exact length: minimum_reply == maximum_reply. The caller establishes the
  * bounds from independent protocol evidence; no ROM layout is inferred.
- * An invalid range is rejected before I/O. A matching prefix with an
- * out-of-range length is a protocol failure; output remains unchanged.
- * The wire trace still receives the actual bytes, including rejected replies.
+ * An invalid range is rejected before I/O. A base-matching response
+ * with an out-of-range length or a mismatching extended prefix is a
+ * protocol failure; output remains unchanged. Its complete payload
+ * remains accessible through get_last_reply, as well as the wire trace.
+ * The address-less 23 uncertainty protections above remain unchanged.
  * No additional ECU command is sent. */
 ROSCO_API bool mems_manager_mems2j_transaction_checked(mems_manager_mems2j_session* s,
     const uint8_t* request,size_t request_length,const uint8_t* prefix,size_t prefix_length,

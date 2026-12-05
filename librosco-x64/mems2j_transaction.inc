@@ -55,9 +55,14 @@ static bool transaction_impl(mems_manager_mems2j_session* s,
         r.result=MEMS_MANAGER_2J_PROTOCOL_FAILURE;goto finish;
     }
     const uint64_t before=s->timing.sequence;
-    ok=exchange(s,command,request_length,expected,prefix_length,timeout_ms,raw,sizeof(raw),&n);
-    /* Independently check the exchange result before publishing bytes.
-     * Raw API still accepts every matching reply from prefix length upwards.
+    /* Service and echoed ID identify the wire reply. Optional extra
+     * prefix bytes qualify its contents, not its transport integrity.
+     * Receive and retain the whole base-matching payload before applying
+     * the caller's content/length contract. Never discard such a reply
+     * as silence just because a data byte differs from an expectation. */
+    const size_t wire_prefix_length=command[0]==0x21u?2u:1u;
+    ok=exchange(s,command,request_length,expected,wire_prefix_length,timeout_ms,raw,sizeof(raw),&n);
+    /* The original application contract and atomic output remain.
      * Checked API uses only the explicit caller-provided reply bounds. */
     if(ok&&(n<minimum_reply||n>maximum_reply||memcmp(raw,expected,prefix_length)!=0)){
         set_result(s,MEMS_MANAGER_2J_PROTOCOL_FAILURE,0,s->last_duration);s->last_reply.call_result=MEMS_MANAGER_2J_PROTOCOL_FAILURE;ok=false;
