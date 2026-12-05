@@ -1887,6 +1887,14 @@ int main(int argc, char **argv)
                 payload==dtc.mid(1,dtc.size()-2)&&buffer.isEmpty(),
                 "354 immediately following actual DTC frame recovered");
         }
+        // If a valid ordinary envelope follows the damaged envelope in
+        // the same RX chunk, preserve it rather than clearing the buffer.
+        {
+            QByteArray combined=captured+rpm,payload;
+            ok&=require(takeFramedPayload(combined,request,&payload)&&
+                payload==QByteArray::fromHex("610904f4")&&combined.isEmpty(),
+                "354 valid trailing frame is not discarded with corrupt RAM");
+        }
         // A valid RAM fragment must still wait for its remaining bytes.
         auto validPayload=damaged.mid(1,damaged.size()-2);
         validPayload[0]=char(0x63);
@@ -1902,8 +1910,10 @@ int main(int argc, char **argv)
         QVariantMap v;Ram2JTracker tracker;
         decodeMeasurement(0x0e,QByteArray::fromHex("610e616164646a6a6d6d7070303030303232"),&v);
         const auto rom=MemsStructuredSample::ramIdentity2J(v);
-        const auto outstanding=tracker.beginObservationRead(rom,observationWord(QStringLiteral("test354"),0x0414,2),&v);
-        ok&=require(!outstanding.isEmpty()&&tracker.waiting(),"354 independent RAM context");
+        auto window=observationWord(QStringLiteral("test354"),0x0414,2);
+        window.count=30; // exact captured request, not a second RAM address
+        const auto outstanding=tracker.beginObservationRead(rom,window,&v);
+        ok&=require(frame(outstanding)==request&&tracker.waiting(),"354 independent RAM context");
         QByteArray buffer=captured,payload;
         ok&=require(!consumeBeforeRam(buffer,request,tracker,rom,&v)&&
             buffer.isEmpty()&&tracker.waiting()&&!v.contains(QStringLiteral("test354")),
