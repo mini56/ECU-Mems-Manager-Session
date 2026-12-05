@@ -200,6 +200,9 @@ private:
     HelpViewer *m_helpViewerDialog;
 
     Logger *m_logger;
+    QObject *m_structuredLogReceiver=nullptr;
+    bool m_final2JLogDrain=false;
+    bool m_final2JLogError=false;
 
     QTimer *m_reconnectTimer;
     EcuReconnectPolicy m_reconnectPolicy;

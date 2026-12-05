@@ -25,7 +25,9 @@ public:
         drainDirectory(QString());
         {
             std::lock_guard<std::mutex> lock(m_mutex);
-            if(m_bytes)qCritical()<<"Unsaved session journal bytes:"<<m_bytes;
+            if(m_bytes||!m_rejected.isEmpty())
+                qCritical()<<"Incomplete session journals; unsaved bytes:"<<m_bytes
+                           <<"paths with rejected data:"<<m_rejected;
             m_stop=true;m_cv.notify_all();
         }
         m_worker.join();
@@ -56,22 +58,35 @@ public:
         std::lock_guard<std::mutex> lock(m_mutex);
         return !m_errors.contains(path)&&!m_rejected.contains(path);
     }
+    // A temporary disk error does not invalidate bytes already accepted
+    // into RAM. The explicit final drain checks disk status separately.
+    bool accepting(const QString &path){
+        std::lock_guard<std::mutex> lock(m_mutex);
+        return !m_rejected.contains(path);
+    }
+    void reject(const QString &path){
+        std::lock_guard<std::mutex> lock(m_mutex);
+        m_rejected.insert(path);
+        m_cv.notify_all();
+    }
     qint64 pendingBytes(){
         std::lock_guard<std::mutex> lock(m_mutex);
         return m_bytes;
     }
     bool drainFiles(const QStringList &paths){
+        // Only one final-drain barrier may clear/retry a prior error at a time.
+        std::lock_guard<std::mutex> drainLock(m_drainMutex);
         std::unique_lock<std::mutex> lock(m_mutex);
         // Retry any retained unwritten suffix on an explicit final save.
         for(const auto &path:paths)m_errors.remove(path);
         m_urgent=true;m_cv.notify_all();
         m_cv.wait(lock,[&]{
-            bool active=false;
-            for(const auto &path:paths){
-                if(m_errors.contains(path))return true;
-                active|=m_pending.contains(path)||m_writing.contains(path);
-            }
-            return !active;
+            // A failed path must never let a healthy path escape this
+            // barrier before its accepted bytes have actually been written.
+            for(const auto &path:paths)
+                if(m_writing.contains(path)||
+                   (m_pending.contains(path)&&!m_errors.contains(path)))return false;
+            return true;
         });
         for(const auto &path:paths)
             if(m_errors.contains(path)||m_rejected.contains(path))return false;
@@ -147,12 +162,12 @@ private:
                     m_pending[path].prepend(bytes);
                     m_errors.insert(path);
                     failed=true;
-                    qWarning()<<"Session journal write incomplete:"<<path;
                 }else m_errors.remove(path);
                 bytes.clear();
                 m_writing.remove(path);
                 m_cv.notify_all();
                 lock.unlock();
+                if(written<total)qWarning()<<"Session journal write incomplete:"<<path;
             }
             lock.lock();
             if(failed&&!m_stop)
@@ -160,7 +175,7 @@ private:
         }
     }
     const qint64 m_capacity;
-    std::mutex m_mutex,m_traceMutex;
+    std::mutex m_mutex,m_traceMutex,m_drainMutex;
     std::condition_variable m_cv;
     QMap<QString,QByteArray> m_pending;
     QSet<QString> m_writing,m_errors,m_rejected;
@@ -184,12 +199,16 @@ public:
         return QIODevice::open(QIODevice::WriteOnly);
     }
     bool isSequential() const override{return true;}
-    bool flush(){return !isOpen()||SessionBufferedWriter::instance().healthy(m_path);}
+    bool flush(){return !isOpen()||SessionBufferedWriter::instance().accepting(m_path);}
 protected:
     qint64 readData(char *,qint64) override{return -1;}
     qint64 writeData(const char *data,qint64 size) override{
-        if(size<0||size>SessionBufferedWriter::capacityBytes())return -1;
-        return SessionBufferedWriter::instance().enqueue(m_path,QByteArray(data,int(size)))?size:-1;
+        auto &writer=SessionBufferedWriter::instance();
+        if(size<0||size>SessionBufferedWriter::capacityBytes()){
+            writer.reject(m_path);
+            return -1;
+        }
+        return writer.enqueue(m_path,QByteArray(data,int(size)))?size:-1;
     }
 private:
     QString m_path;

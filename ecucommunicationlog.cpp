@@ -144,15 +144,20 @@ bool EcuCommunicationLog::finish(){
     // If renaming fails, leave the original .part trace intact.
     const QString natural=dir.filePath(base+QStringLiteral(".txt"));
     const QString target=natural==activePath?activePath:unique(dir,base);
-    if(activePath!=target)QFile::rename(activePath,target);
+    if(activePath!=target&&!QFile::rename(activePath,target)){
+        closedDirectory=dir.absolutePath();
+        activePath.clear();familyName.clear();ecuIdentifier.clear();sessionConfirmed=false;
+        return false;
+    }
     // Rename only after the session writers have closed. A failure preserves
     // the entire provisional directory, never splitting or deleting its data.
     QDir root(rootDirectory());
     const QString folder=QFileInfo(dir.absolutePath()).fileName();
     const QString finalFolder=folder+QLatin1Char('_')+(sessionConfirmed?safe(familyName):QStringLiteral("Connexion_non_etablie"));
     closedDirectory=dir.absolutePath();
-    if(root.rename(folder,finalFolder))closedDirectory=root.filePath(finalFolder);
+    const bool renamed=root.rename(folder,finalFolder);
+    if(renamed)closedDirectory=root.filePath(finalFolder);
     activePath.clear();familyName.clear();ecuIdentifier.clear();sessionConfirmed=false;
-    return true;
+    return renamed;
 }
 QString EcuCommunicationLog::currentPath(){return activePath;}

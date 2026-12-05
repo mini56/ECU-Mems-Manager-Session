@@ -311,3 +311,5 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 - [Lot 175 — P02 reprise bornée par nouvelle session](SUIVI_CORRECTIONS_SESSION_354.md#lot-175--p02--récupération-par-une-nouvelle-session-sans-libération-ambiguë) : quatre chemins 23, état unresolved, quota de reprise, fermeture/reconnexion existante, maintien du contexte et des protections. Contrôle de fin restant, P02 non cochée. Aucun run.
 
 - [Lot 176 — P02 clôturée sur sources](SUIVI_CORRECTIONS_SESSION_354.md#lot-176--p02--contrôle-de-fin-et-correction-des-dernières-conditions-de-reprise) : génération distincte par 23, dernier contrôle RX, retour actionneur incertain, quota partagé avec tests et reconnexion après fermeture. P03 devient courante; essais matériels P12, aucun run.
+
+- [Lot 177 — P03 clôturée sur sources](SUIVI_CORRECTIONS_SESSION_354.md#lot-177--p03--contrôle-de-fin-du-tampon-128-mio-et-de-la-sauvegarde) : barrière multifichier, acceptation RAM pendant erreur transitoire, derniers reçus à la fermeture 2J, erreurs de finalisation et tests ciblés. P04 courante; essais P12, aucun run.

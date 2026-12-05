@@ -206,6 +206,46 @@ int main(int argc,char **argv)
         if(!retry.open(QIODevice::ReadOnly)||retry.readAll()!=QByteArray("retry"))
             return fail(49,QStringLiteral("Retry bytes"));
     }
+    // P03: a failed file must not release the final barrier while another
+    // file still has accepted data. Retry preserves the original order.
+    {
+        const QString bad=buffered.filePath(QStringLiteral("a_missing.bin"));
+        const QString good=buffered.filePath(QStringLiteral("z_present.bin"));
+        QFile goodFile(good);
+        if(!goodFile.open(QIODevice::WriteOnly|QIODevice::NewOnly))return fail(53,good);
+        goodFile.close();
+        SessionBufferedWriter writer(64);
+        if(!writer.enqueue(bad,QByteArray("first"))||
+           !writer.enqueue(good,QByteArray("complete"))||
+           writer.drainFiles(QStringList{bad,good})||
+           writer.pendingBytes()!=5||writer.healthy(bad)||!writer.accepting(bad))
+            return fail(54,QStringLiteral("Failed path must not short-circuit healthy file drain"));
+        if(!goodFile.open(QIODevice::ReadOnly)||goodFile.readAll()!=QByteArray("complete"))
+            return fail(55,QStringLiteral("Healthy bytes not fully saved"));
+        goodFile.close();
+        if(!writer.enqueue(bad,QByteArray("second")))
+            return fail(56,QStringLiteral("Temporary disk failure must not discard new bytes that fit"));
+        QFile restored(bad);
+        if(!restored.open(QIODevice::WriteOnly|QIODevice::NewOnly))return fail(57,bad);
+        restored.close();
+        if(!writer.drainFiles(QStringList{bad,good})||writer.pendingBytes()!=0||
+           !restored.open(QIODevice::ReadOnly)||restored.readAll()!=QByteArray("firstsecond"))
+            return fail(58,QStringLiteral("Retry suffix ordering"));
+    }
+    {
+        const QString full=buffered.filePath(QStringLiteral("buffer_rejected.bin"));
+        QFile file(full);
+        if(!file.open(QIODevice::WriteOnly|QIODevice::NewOnly))return fail(59,full);
+        file.close();
+        SessionBufferedWriter writer(8);
+        if(!writer.enqueue(full,QByteArray("keep"))||
+           writer.enqueue(full,QByteArray("123456789"))||writer.accepting(full)||
+           writer.drainFiles(QStringList{full})||writer.pendingBytes()!=0||
+           !file.open(QIODevice::ReadOnly)||file.readAll()!=QByteArray("keep"))
+            return fail(60,QStringLiteral("Rejected data reported without losing accepted bytes"));
+    }
+    if(SessionBufferedWriter::capacityBytes()!=134217728LL)
+        return fail(61,QStringLiteral("128 MiB shared payload budget"));
     // CSV stream format remains byte-for-byte identical to its RAM input.
     const QString csvPath=buffered.filePath(QStringLiteral("buffer_csv_test.txt"));
     SessionBufferedFile csv;csv.setFileName(csvPath);

@@ -272,6 +272,9 @@ m_mems(0), m_diagnosticPanel(0), m_options(0), m_pleaseWaitBox(0), m_helpViewerD
   m_mems = new MEMSInterface(m_options->getSerialDeviceName());
   qApp->processEvents();
   m_logger = new Logger(m_mems);
+  // A separate GUI-thread receiver lets shutdown drain only logging
+  // callbacks, not arbitrary UI events, after the serial worker has stopped.
+  m_structuredLogReceiver=new QObject(this);
 
   m_reconnectTimer = new QTimer(this);
   m_reconnectTimer->setInterval(3000);
@@ -298,12 +301,13 @@ m_mems(0), m_diagnosticPanel(0), m_options(0), m_pleaseWaitBox(0), m_helpViewerD
   const auto logEvidence=[this](const QVariantMap &values,const QString &family){
       const bool saved=family==QStringLiteral("MODE4")?m_logger->logMode4Receipt(values):m_logger->logStructuredData(values,family);
       if(!saved){
+          if(m_final2JLogDrain){m_final2JLogError=true;return;}
           onStopLogging();
           QMessageBox::warning(this,I18n::text(7054),I18n::text(7055).arg(m_logger->getLogPath()),QMessageBox::Ok);
       }
   };
-  connect(m_mems,&MEMSInterface::terminalDiagnosticEvidence,this,logEvidence,Qt::QueuedConnection);
-  connect(m_mems,&MEMSInterface::structuredDiagnosticReceipt,this,logEvidence,Qt::QueuedConnection);
+  connect(m_mems,&MEMSInterface::terminalDiagnosticEvidence,m_structuredLogReceiver,logEvidence,Qt::QueuedConnection);
+  connect(m_mems,&MEMSInterface::structuredDiagnosticReceipt,m_structuredLogReceiver,logEvidence,Qt::QueuedConnection);
   connect(m_mems,&MEMSInterface::ordinaryDiagnosticReceipt,this,[this](const OrdinaryDiagnosticReceipt &receipt){
       if(!m_logger->logData(&receipt.data,receipt.evidence,receipt.family,receipt.receivedAt)){
           onStopLogging();
@@ -3029,7 +3033,11 @@ void MainWindow::closeEvent(QCloseEvent* event)
   if (m_reconnectTimer)
     m_reconnectTimer->stop();
 
-  const bool csvSaved=m_logger->closeLog();
+  // Only 2J changes its shutdown ordering. Keep the existing CSV open
+  // until the worker has published its final structured/terminal receipts.
+  m_final2JLogDrain=m_mems&&m_mems->ecuFamily()==MemsEcuFamily::Mems2J;
+  m_final2JLogError=false;
+  bool csvSaved=m_final2JLogDrain?true:m_logger->closeLog();
 
   if ((m_memsThread != 0) && m_memsThread->isRunning())
   {
@@ -3037,6 +3045,12 @@ void MainWindow::closeEvent(QCloseEvent* event)
     emit requestThreadShutdown();
     m_memsThread->quit();
     m_memsThread->wait();
+  }
+  if(m_final2JLogDrain){
+    // No serial producer remains. Drain only the immutable receipts
+    // destined for this logger before the final file/directory barrier.
+    QCoreApplication::sendPostedEvents(m_structuredLogReceiver,QEvent::MetaCall);
+    csvSaved=m_logger->closeLog()&&!m_final2JLogError;
   }
   if(auto *test=dynamic_cast<Mems19TestTab*>(findChild<QWidget*>(QStringLiteral("mems19_test_tab"))))test->prepareSessionClosure();
   const bool traceSaved=EcuCommunicationLog::finish();
