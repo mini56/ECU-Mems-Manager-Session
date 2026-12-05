@@ -252,6 +252,41 @@ int main(int argc, char **argv)
                 "2J passive auxiliary observation does not add active commands");
         }
     }
+    // Lot 156: common fresh fields and separate before/after IAC state.
+    {
+        QVariantMap values,report;
+        const QString key=QStringLiteral("idle_steps");
+        const QString first=QStringLiteral("_test2j_idle_steps");
+        const QString after=first+QStringLiteral("_after");
+        ok&=require(decodeMeasurement(0x12,QByteArray::fromHex("61120014"),&values)&&
+            appendFreshObservationFields(values,0x12,0,{key},QString(),&report)&&
+            report.value(first).toDouble()==10.0,"2J experiment common current position");
+        const auto prior=values.value(QStringLiteral("_receipt_sequence")).toULongLong();
+        ok&=require(!appendFreshObservationFields(values,0x12,prior,{key},QStringLiteral("_after"),&report)&&
+            !report.contains(after),"2J no stale second position");
+        ok&=require(decodeMeasurement(0x15,QByteArray::fromHex("61150112"),&values)&&
+            !appendFreshObservationFields(values,0x15,prior,{key},QStringLiteral("_after"),&report)&&
+            !appendFreshObservationFields(values,0x12,prior,{key},QStringLiteral("_after"),&report),
+            "2J other block cannot refresh position");
+        ok&=require(decodeMeasurement(0x12,QByteArray::fromHex("61120016"),&values)&&
+            appendFreshObservationFields(values,0x12,prior,{key},QStringLiteral("_after"),&report)&&
+            report.value(first).toDouble()==10.0&&report.value(after).toDouble()==11.0,
+            "2J separate sequential positions");
+        IacControlReadback state;state.valid=true;state.calibrationForced=true;
+        appendIacObservationState(&report,state);
+        appendIacObservationState(&report,IacControlReadback{},QStringLiteral("_after"));
+        ok&=require(!report.value(QStringLiteral("IAC_force_released")).toBool()&&
+            !report.contains(QStringLiteral("IAC_force_released_after")),"2J unavailable second state not normal");
+        state.calibrationForced=false;state.moving=true;
+        appendIacObservationState(&report,state,QStringLiteral("_after"));
+        ok&=require(report.value(QStringLiteral("IAC_force_released_after")).toBool()&&
+            report.value(QStringLiteral("IAC_moving_after")).toBool()&&
+            !report.value(QStringLiteral("IAC_force_released")).toBool(),
+            "2J after release and movement independent of before state");
+        const DiscreteOutputTestResult unsent;
+        ok&=require(unsent.hostReleaseRequestOffsetMs<0&&unsent.hostReleaseExchangeEndOffsetMs<0&&
+            unsent.hostReadbackEndOffsetMs<0,"2J no host time fabricated for unsent test");
+    }
     // Lot 135: passive C1 stored value, signed and address-qualified.
     {
         const struct {const char *name;const char *request;} cases[]={
