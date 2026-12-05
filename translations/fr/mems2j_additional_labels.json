@@ -145,5 +145,6 @@
   "purge_applied_percent": "Rapport cyclique de purge sélectionné par le calculateur",
   "purge_output_requested": "Commande logicielle de sortie de purge",
   "purge_on_time_ms": "Durée d'ouverture de purge calculée",
-  "purge_off_time_ms": "Durée de fermeture de purge calculée"
+  "purge_off_time_ms": "Durée de fermeture de purge calculée",
+  "lambda_sensor_estimated_mv": "Tension sonde lambda estimée"
 }
