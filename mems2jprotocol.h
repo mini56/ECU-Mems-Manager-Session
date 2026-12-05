@@ -105,8 +105,25 @@ inline QByteArray purgeForceRequest(int hundredthsPercent)
     return request;
 }
 inline QByteArray purgeReleaseRequest(){return QByteArray::fromHex("30b100");}
+// Lot 132: variant-dependent instruments, kept separate from common outputs.
+// A positive response, not a firmware whitelist, establishes acceptance.
+inline int experimentalOutputBit(quint8 id){
+    switch(id){case 0xa2:return 2;case 0xb7:return 23;case 0xba:return 26;default:return -1;}
+}
+inline QByteArray experimentalOutputRequest(quint8 id,DiscreteOutputState state){
+    if(experimentalOutputBit(id)<0)return {};
+    quint8 parameter=0;
+    switch(state){
+    case DiscreteOutputState::Normal:break;
+    case DiscreteOutputState::ForcedOff:parameter=0xf0;break;
+    case DiscreteOutputState::ForcedOn:parameter=0xff;break;
+    default:return {};
+    }
+    QByteArray request;request.append(char(0x30));request.append(char(id));request.append(char(parameter));return request;
+}
 inline bool outputCommandAcknowledged(quint8 id,const QByteArray &reply){
-    return id==0xb1?reply==QByteArray::fromHex("70b1"):discreteOutputAcknowledged(id,reply);
+    if(id==0xb1||experimentalOutputBit(id)>=0)return reply.size()==2&&byte(reply,0)==0x70&&byte(reply,1)==id;
+    return discreteOutputAcknowledged(id,reply);
 }
 // These are logical requests, not independent electrical feedback.
 struct DiscreteOutputReadback {
@@ -117,7 +134,8 @@ struct DiscreteOutputReadback {
             if(!valid)return DiscreteOutputState::Unknown;
             return mask&(quint32(1u)<<17)?DiscreteOutputState::ForcedParameter:DiscreteOutputState::Normal;
         }
-        const int bit=discreteOutputBit(id);
+        const int commonBit=discreteOutputBit(id);
+        const int bit=commonBit>=0?commonBit:experimentalOutputBit(id);
         if(!valid||bit<0)return DiscreteOutputState::Unknown;
         const quint32 flag=quint32(1u)<<bit;
         if(!(mask&flag))return DiscreteOutputState::Normal;
@@ -1947,6 +1965,15 @@ public:
         if(forced!=DiscreteOutputState::ForcedOn&&forced!=DiscreteOutputState::ForcedOff)return {};
         return testOutputRequest(id,discreteOutputRequest(id,forced),
             discreteOutputRequest(id,DiscreteOutputState::Normal),forced,cancelled);
+    }
+    // Instruments use the same timed transaction and independent release readback.
+    // FF/F0 select internal output modes, not a guaranteed RPM/temperature.
+    DiscreteOutputTestResult testExperimentalOutput(quint8 id,DiscreteOutputState forced,
+                                                    const std::function<bool()> &cancelled)
+    {
+        if(forced!=DiscreteOutputState::ForcedOn&&forced!=DiscreteOutputState::ForcedOff)return {};
+        return testOutputRequest(id,experimentalOutputRequest(id,forced),
+            experimentalOutputRequest(id,DiscreteOutputState::Normal),forced,cancelled);
     }
     // Same exclusive worker and recovery latch as discrete outputs. A mask
     // readback confirms forcing only; it does not verify the requested duty.
