@@ -209,6 +209,7 @@ private:
     bool m_recordedAnomalyClearPending=false;
     QString m_recordingEcuIdentity; // Preserve the existing legacy recording metadata.
     void startConnectionAttempt(const QString &origin);
+    void update2JAcquisitionNeeds();
     void handleConnectionOutcome(EcuReconnectPolicy::Outcome outcome,const QString &device=QString());
     bool m_closing = false;
 
