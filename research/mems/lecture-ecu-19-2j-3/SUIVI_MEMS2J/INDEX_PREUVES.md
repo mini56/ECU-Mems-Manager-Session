@@ -236,3 +236,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - [Lot 157 — Clôture version voiture](LOT_157_CLOTURE_VERSION_ESSAI_VOITURE.md) : neutralisation des commandes non qualifiées, journal des actionneurs, contrôle UI ciblé ; préparation SESSION 354, aucune validation matérielle.
 
 - [Lot 158 — Suivi permanent des corrections SESSION 354](SUIVI_CORRECTIONS_SESSION_354.md) : inventaire R01–R16, constats utilisateur, audit initial du transport 2J et ordre de reprise ; aucun correctif source ni run à l'ouverture du chantier.
+
+- [Lot 159 — Correction ciblée R01](SUIVI_CORRECTIONS_SESSION_354.md#lot-159--r01--correction-ciblée-dune-enveloppe-ram-corrompue) : octets et checksum du journal réel, 16 réponses ordinaires récupérées dans le rejeu Python, tests C++ non exécutés ; autres corruptions et reprise du contexte RAM encore ouvertes. Aucun run.
