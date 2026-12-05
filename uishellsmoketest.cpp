@@ -1778,6 +1778,8 @@ bool verifyUi(MainWindow &window)
             ok=check(false,"Six-language translation catalog unavailable") && ok;
             continue;
         }
+        ok=check(!I18n::text(297416301).isEmpty()&&!I18n::text(297416301).startsWith(QLatin1Char('[')),
+                 "2J calculated injection overview title must be translated") && ok;
         QEvent languageChange(QEvent::LanguageChange);
         QCoreApplication::sendEvent(&window,&languageChange);
         QCoreApplication::processEvents();
