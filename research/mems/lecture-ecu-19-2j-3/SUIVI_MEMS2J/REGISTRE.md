@@ -289,3 +289,5 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 - [Lot 167 — Confirmation domaine ADC lambda](SUIVI_CORRECTIONS_SESSION_354.md#lot-167--confirmation-du-domaine-adc-de-la-tension-lambda-adjmp002) : ASM et XF3 publics retrouvés, acquisition 0050 et filtrage vers 0458, 239/239 valeurs acquises exactement sur grille entière 5000*n/1023 ; gain nominal 4,5 corroboré, calibration active et mesure physique non validées. Aucun changement de programme ni run.
 
 - [Lot 168 — Gain nominal constructeur LM1964](SUIVI_CORRECTIONS_SESSION_354.md#lot-168--confirmation-constructeur-du-gain-nominal-et-préparation-de-la-correction-lambda) : gain 4,5 et sortie de remplacement documentés, audit des consommateurs, limites de calibration et intégration à autoriser. Aucun changement de programme ni run.
+
+- [Lot 169 — Correction nominale lambda 2J](SUIVI_CORRECTIONS_SESSION_354.md#lot-169--intégration-de-lestimation-lambda-nominale-mems-2j) : clé distincte, deux cadrans 0–1000 mV, catalogue et journal, relecture sans double conversion, six catalogues vérifiés ; tests C++ non exécutés et mesure physique à valider. Aucun run.
