@@ -105,7 +105,6 @@ int main(void)
         static uint8_t rom[MEMS_FW_2J_ROM_BYTES];
         uint16_t sum=0x1234;bool match=true;
         CHECK(!mems_manager_mems2j_rom_checksum(rom,sizeof(rom)-1,&sum,&match)&&sum==0x1234&&match);
-        CHECK(!mems_manager_mems2j_rom_checksum(rom,sizeof(rom)+1,&sum,&match)&&sum==0x1234&&match);
         CHECK(!mems_manager_mems2j_rom_checksum(NULL,sizeof(rom),&sum,&match)&&sum==0x1234&&match);
         CHECK(!mems_manager_mems2j_rom_checksum(rom,sizeof(rom),NULL,&match)&&match);
         CHECK(!mems_manager_mems2j_rom_checksum(rom,sizeof(rom),&sum,NULL)&&sum==0x1234);
@@ -143,7 +142,6 @@ int main(void)
             CHECK(mems_manager_mems3_region_checksum(kind,region,n,&q)&&q.normalized_sum==expected[j]&&!q.marker_valid&&!q.matches&&!q.marked_verified);
             q.expected_sum=0x1234;
             CHECK(!mems_manager_mems3_region_checksum(kind,region,n-1,&q)&&q.expected_sum==0x1234);
-            CHECK(!mems_manager_mems3_region_checksum(kind,region,n+1,&q)&&q.expected_sum==0x1234);
             CHECK(!mems_manager_mems3_region_checksum(kind,NULL,n,&q)&&q.expected_sum==0x1234);
             CHECK(!mems_manager_mems3_region_checksum(kind,region,n,NULL));
             CHECK(!mems_manager_mems3_region_checksum(0,region,n,&q)&&q.expected_sum==0x1234);
@@ -175,7 +173,6 @@ int main(void)
                     partial.calculated==complete.calculated&&!partial.stored_present&&!partial.matches&&!partial.stored);
             }
         }
-        CHECK(!mems_manager_mems19_rom_checksum(image,0x8001u,0,&q)&&q.calculated==0x1234u);
         CHECK(!mems_manager_mems19_rom_checksum(NULL,0x8000u,0,&q)&&q.calculated==0x1234u);
         CHECK(!mems_manager_mems19_rom_checksum(image,0x8000u,0,NULL));
     }
@@ -372,6 +369,56 @@ int main(void)
             }
             CHECK(mems_manager_firmware_check_covered_region(kind,base,bytes,mask,n,0x4B42,&q)&&q.calculated&&q.comparison_available&&q.matches&&q.first_missing==UINT32_MAX&&q.present_bytes==n);
             CHECK(mems_manager_firmware_check_covered_region(kind,base,bytes,NULL,n,0x4B42,&q)&&q.matches);
+            /* The region really is followed by eight allocated bytes.
+             * Check all six fixed layouts, odd/even capture lengths and
+             * unrelated suffix values, on both matching and mismatching
+             * images. The covered API is the independent addressed path. */
+            {
+                for(unsigned corrupt=0;corrupt<2u;++corrupt){
+                    if(corrupt)bytes[0]^=1u;
+                    mems_fw_covered_checksum baseline;
+                    CHECK(mems_manager_firmware_check_covered_region(kind,base,bytes,NULL,n,0x4B42,&baseline));
+                    CHECK(baseline.calculated&&baseline.comparison_available&&baseline.matches==!corrupt);
+                    for(unsigned tail=0;tail<3u;++tail){
+                        memset(bytes+n,tail==0u?0:tail==1u?0xFF:0xA5,8);
+                        for(size_t extra=0;extra<=8u;++extra){
+                            mems_fw_covered_checksum wide;
+                            CHECK(mems_manager_firmware_check_covered_region(kind,base,bytes,NULL,n+extra,0x4B42,&wide));
+                            CHECK(!memcmp(&wide,&baseline,sizeof(wide)));
+                            if(j==0u){
+                                mems_mems19_checksum_report direct;
+                                CHECK(mems_manager_mems19_rom_checksum(bytes,n+extra,0x4B42,&direct));
+                                CHECK(direct.calculated==baseline.calculated_value&&direct.stored_present&&
+                                      direct.stored==baseline.expected_or_stored&&direct.matches==baseline.matches);
+                            }else if(j==1u){
+                                uint16_t sum;bool match;
+                                CHECK(mems_manager_mems2j_rom_checksum(bytes,n+extra,&sum,&match));
+                                CHECK(sum==baseline.calculated_value&&match==baseline.matches);
+                            }else{
+                                mems_mems3_checksum_report direct;
+                                CHECK(mems_manager_mems3_region_checksum((uint8_t)(j-1u),bytes,n+extra,&direct));
+                                CHECK(direct.raw_sum==baseline.raw_sum&&direct.normalized_sum==baseline.calculated_value&&
+                                      direct.expected_sum==baseline.expected_or_stored&&direct.verification_word==baseline.verification_word&&
+                                      direct.marker_valid==baseline.marker_valid&&direct.matches==baseline.matches);
+                            }
+                        }
+                    }
+                    if(corrupt)bytes[0]^=1u;
+                }
+                /* The caller must still provide the entire arithmetic
+                 * domain; an actual missing last data byte cannot pass. */
+                if(j==0u){
+                    mems_mems19_checksum_report direct={0};
+                    CHECK(!mems_manager_mems19_rom_checksum(bytes,n-3u,0x4B42,&direct));
+                    CHECK(mems_manager_mems19_rom_checksum(bytes,n-2u,0x4B42,&direct)&&!direct.stored_present&&!direct.matches);
+                }else if(j==1u){
+                    uint16_t sum=0x1234;bool match=true;
+                    CHECK(!mems_manager_mems2j_rom_checksum(bytes,n-1u,&sum,&match)&&sum==0x1234&&match);
+                }else{
+                    mems_mems3_checksum_report direct={0};
+                    CHECK(!mems_manager_mems3_region_checksum((uint8_t)(j-1u),bytes,n-1u,&direct));
+                }
+            }
             mask[0]=0;
             CHECK(mems_manager_firmware_check_covered_region(kind,base,bytes,mask,n,0x4B42,&q)&&!q.calculated&&!q.matches&&q.first_missing==base&&q.present_bytes==n-1);
             CHECK(!q.comparison_available);

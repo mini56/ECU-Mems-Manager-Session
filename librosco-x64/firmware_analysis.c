@@ -194,8 +194,10 @@ bool mems_manager_mems2j_rom_checksum(const uint8_t* image,size_t length,
     uint16_t* checksum,bool* matches)
 {
     uint16_t sum=0;
-    if(!image||!checksum||!matches||length!=MEMS_FW_2J_ROM_BYTES)return false;
-    for(size_t i=0;i<length;i+=2u){
+    if(!image||!checksum||!matches||length<MEMS_FW_2J_ROM_BYTES)return false;
+    /* The caller establishes the start of the fixed stock ROM region.
+     * Additional captured bytes are not part of its checksum. */
+    for(size_t i=0;i<MEMS_FW_2J_ROM_BYTES;i+=2u){
         const uint16_t word=(uint16_t)(((uint16_t)image[i]<<8)|image[i+1]);
         sum=(uint16_t)(sum+word);
     }
@@ -216,7 +218,8 @@ bool mems_manager_mems3_region_checksum(uint8_t region,const uint8_t* image,size
     case MEMS_FW_MEMS3_EU4_MAP: size=0x8000u;marker=0x12u;expected=0xC5A5u;break;
     default:return false;
     }
-    if(!image||!out||length!=size)return false;
+    if(!image||!out||length<size)return false;
+    /* Only the selected, independently qualified region contributes. */
     for(size_t i=0;i<size;i+=2u){
         const uint16_t word=(uint16_t)(((uint16_t)image[i]<<8)|image[i+1]);
         r.raw_sum=(uint16_t)(r.raw_sum+word);
@@ -238,14 +241,14 @@ bool mems_manager_mems19_rom_checksum(const uint8_t* image,size_t length,uint16_
     uint16_t crc=qualified_seed;
     /* The complete CRC input is independent of the two-byte comparison
      * word. A single observed byte of that word must not prevent calculation. */
-    if(!image||!out||length<0x7FFEu||length>0x8000u)return false;
+    if(!image||!out||length<0x7FFEu)return false;
     for(size_t i=0;i<0x7FFEu;++i){
         crc^=image[i];
         for(unsigned j=0;j<8u;++j)
             crc=(uint16_t)((crc>>1)^((crc&1u)?0xA001u:0u));
     }
     r.calculated=crc;
-    if(length==0x8000u){
+    if(length>=0x8000u){
         r.stored_present=true;
         r.stored=(uint16_t)(image[0x7FFEu]|((uint16_t)image[0x7FFFu]<<8));
         r.matches=r.stored==crc;

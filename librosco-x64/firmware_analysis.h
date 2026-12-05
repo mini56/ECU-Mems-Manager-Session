@@ -74,8 +74,9 @@ typedef struct mems_legacy_eeprom_checksum_report {
 ROSCO_API bool mems_manager_legacy_eeprom_checksum(uint8_t layout,
     const uint16_t* words,size_t count,mems_legacy_eeprom_checksum_report* out);
 
-/* Offline MEMS 2J full-ROM integrity calculation. Image must contain exactly
+/* Offline MEMS 2J full-ROM integrity calculation. Image must begin with
  * 0x20000 consecutive bytes from physical 0x100000 through 0x11FFFF.
+ * Trailing captured bytes are ignored, never included in the ROM sum.
  * Big-endian 16-bit words, sum modulo 65536, expected 0xAA55.
  * Caller independently establishes family and coverage; no padding or
  * address inference for partial files. True means calculated, not valid:
@@ -85,8 +86,9 @@ ROSCO_API bool mems_manager_legacy_eeprom_checksum(uint8_t layout,
 ROSCO_API bool mems_manager_mems2j_rom_checksum(const uint8_t* image,size_t length,
     uint16_t* checksum,bool* matches);
 /* Stock petrol MEMS3 region layout; no full-flash/coding checksum implied.
- * Caller selects independently established generation and supplies exactly
- * the complete region in natural byte order. No guessed padding, no writes,
+ * Caller selects independently established generation and supplies a buffer
+ * beginning at the complete region in natural byte order. Trailing bytes
+ * beyond the fixed region are ignored. No guessed padding, no writes,
  * no extended/custom layout inference. Return true = calculation completed.
  * matches requires a supported verification marker and the expected sum.
  * marked_verified reports only the stored marker, not actual integrity.
@@ -107,8 +109,9 @@ ROSCO_API bool mems_manager_mems3_region_checksum(uint8_t region,const uint8_t* 
  * Reflected polynomial A001, seed varies by firmware family; no inference
  * from a filename or restriction to a reference list. Caller must establish
  * seed and layout. 32766 or 32767 bytes = calculation only, no complete
- * stored checksum; 32768 bytes = comparison against little-endian word
- * at 0x9FFE. Larger address windows use the covered-region interface.
+ * stored checksum; at least 32768 bytes = comparison against little-endian
+ * word at 0x9FFE. Trailing bytes beyond that word are ignored. If the image
+ * begins at another address or has holes, use the covered-region interface.
  * True means calculated, not verified; matches requires stored_present.
  * No writes or padding. Output unchanged on invalid arguments. */
 typedef struct mems_mems19_checksum_report {
