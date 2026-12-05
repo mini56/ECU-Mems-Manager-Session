@@ -150,13 +150,15 @@ int main(int argc, char **argv)
         for(const auto &w:windows){
             const auto identity=QString::fromLatin1(w.rom);
             const auto read=documentedIacControlRead(identity);
-            ok&=require(read.address==w.base&&read.count==w.count&&read.fields.size()==5,
+            ok&=require(read.address==w.base&&read.count==w.count&&read.fields.size()==6,
                 "2J IAC combined documented window");
-            bool referenceMapped=false;
-            for(const auto &field:read.fields)
+            bool referenceMapped=false,calibrationMapped=false;
+            for(const auto &field:read.fields){
                 if(field.key==QStringLiteral("_iac_referencing"))referenceMapped=field.address==w.refAddress&&field.mask==w.refMask;
-            ok&=require(referenceMapped,"2J IAC exact reference flag map");
-            for(int flags=0;flags<32;++flags){
+                if(field.key==QStringLiteral("_iac_calibration_forced"))calibrationMapped=field.address==w.base&&field.mask==((w.base==0x029b||w.base==0x029e)?0x40:0x10);
+            }
+            ok&=require(referenceMapped&&calibrationMapped,"2J IAC exact reference and calibration flag maps");
+            for(int flags=0;flags<64;++flags){
                 QByteArray packet(1+read.count,char(0));packet[0]=char(0x63);
                 for(const auto &field:read.fields){
                     const int offset=1+int(field.address)-int(read.address);
@@ -166,7 +168,8 @@ int main(int argc, char **argv)
                     }else{
                         const int bit=field.key==QStringLiteral("iac_force_requested")?2:
                             field.key==QStringLiteral("iac_lock_requested")?4:
-                            field.key==QStringLiteral("iac_moving")?8:16;
+                            field.key==QStringLiteral("iac_moving")?8:
+                            field.key==QStringLiteral("_iac_referencing")?16:32;
                         if(flags&bit)packet[offset]=char(quint8(packet.at(offset))|field.mask);
                     }
                 }
@@ -174,8 +177,8 @@ int main(int argc, char **argv)
                 ok&=require(state.valid&&state.maskForced==bool(flags&1)&&
                     state.forceRequested==bool(flags&2)&&state.lockRequested==bool(flags&4)&&
                     state.moving==bool(flags&8)&&state.referencing==bool(flags&16)&&
-                    state.forceReleased()==!(flags&3)&&
-                    state.normalSelectionConfirmed()==!(flags&23)&&state.noMovementReported()==!(flags&8),
+                    state.calibrationForced==bool(flags&32)&&state.forceReleased()==!(flags&35)&&
+                    state.normalSelectionConfirmed()==!(flags&55)&&state.noMovementReported()==!(flags&8),
                     "2J IAC independent state flags");
                 ok&=require(!decodeIacControlReadback(read,packet.left(packet.size()-1)).valid,
                     "2J IAC truncated observation is unknown");
