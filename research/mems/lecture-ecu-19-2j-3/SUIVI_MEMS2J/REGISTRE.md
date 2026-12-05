@@ -241,3 +241,5 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 - [Lot 143](LOT_143_TRANSACTION_TEST_SORTIES_DISCRETES.md) — transaction série des huit sorties, contrôle session/régime, temporisation PC, libération après émission possible et distinction ACK ambigu/retour logique; tests sources non exécutés, dispatch et interface non raccordés. Aucun run.
 
 - [Lot 144](LOT_144_DISPATCH_SORTIES_DISCRETES_2J.md) — admission par jeton et annulation directe, exécution exclusive par le worker 2J, libération avant fermeture, rapport séparé des ACK et états; boutons non raccordés, tests non exécutés. Aucun run.
+
+- [Lot 145](LOT_145_RACCORDEMENT_BOUTONS_ACTIONNEURS_2J.md) — huit sorties raccordées à la page Actionneurs 2J, tests marche/arrêt forcés et arrêt individuel de transaction, affichage hors connexion inactif, confirmation physique et résultat par jeton; validation logicielle/matérielle restante. Aucun run.
