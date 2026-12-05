@@ -145,5 +145,6 @@
   "purge_applied_percent": "Ciclo de trabalho de purga selecionado pela ECU",
   "purge_output_requested": "Comando por software da saída de purga",
   "purge_on_time_ms": "Duração de abertura da purga calculada",
-  "purge_off_time_ms": "Duração de fecho da purga calculada"
+  "purge_off_time_ms": "Duração de fecho da purga calculada",
+  "lambda_sensor_estimated_mv": "Tensão estimada da sonda lambda"
 }
