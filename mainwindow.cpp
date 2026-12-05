@@ -1823,9 +1823,27 @@ void MainWindow::renderStructuredPresentation(MemsEcuFamily sampleFamily,const Q
     m_ui->m_idle_position->setProperty("session219Unit",QStringLiteral(" "));
     m_ui->m_idle_position->setProperty("sessionGaugeMin",0.0);
     m_ui->m_idle_position->setProperty("sessionGaugeMax",qMax(200.0,idle));
-    m_ui->m_ignition_advance->setProperty("session220Unavailable",!advanceAvailable);
-    m_ui->m_ignition_advance->setProperty("sessionCorrectionValue",advanceAvailable?values.value(advanceKey):QVariant());
-    if(advanceAvailable)m_ui->m_ignition_advance->setValue(values.value(advanceKey).toDouble());
+    // Aperçu 2J only: use the same first calculated slot (61/0C) as
+    // Injection. The advance gauge in Réglages retains its RAM source.
+    auto *overviewGauge=m_ui->m_ignition_advance;
+    if(is2J){
+        double injectionMs=0.0;
+        const bool injectionAvailable=MemsStructuredSample::calculatedInjection2J(values,1,now,&injectionMs);
+        overviewGauge->setProperty("sessionGaugeTitle",I18n::text(297416301));
+        overviewGauge->setProperty("session219Unit",QStringLiteral("ms"));
+        overviewGauge->setProperty("sessionGaugeMin",0.0);
+        // Same initial scale as the Injection dashboard. Extend the scale
+        // for a valid larger reading, rather than clipping the needle.
+        overviewGauge->setProperty("sessionGaugeMax",qMax(20.0,20.0*qCeil(injectionMs/20.0)));
+        overviewGauge->setProperty("session220Unavailable",!injectionAvailable);
+        overviewGauge->setProperty("sessionCorrectionValue",injectionAvailable?QVariant(injectionMs):QVariant());
+    }else{
+        for(const char *p:{"sessionGaugeTitle","session219Unit","sessionGaugeMin","sessionGaugeMax"})
+            overviewGauge->setProperty(p,QVariant());
+        overviewGauge->setProperty("session220Unavailable",!advanceAvailable);
+        overviewGauge->setProperty("sessionCorrectionValue",advanceAvailable?values.value(advanceKey):QVariant());
+        if(advanceAvailable)overviewGauge->setValue(values.value(advanceKey).toDouble());
+    }
     // This existing overview gauge is labelled Dwell, not injection pulse.
     if(auto *dwell=findChild<QObject*>(QStringLiteral("m_injector_time"))){
       const bool valid=sampleFamily==MemsEcuFamily::Mems2J&&available(QStringLiteral("coil1_ms"))&&
@@ -2016,7 +2034,10 @@ void MainWindow::displayDiagnosticReceipt(MemsEcuFamily sampleFamily,
     bar->setFormat(bar->property("session2JPositionFormat").toString());
     bar->setProperty("session2JPosition",false);
   }
-  // Do not carry the 2J calculated advance into an ordinary-family gauge.
+  // Restore the original overview semantics before either complete or
+  // partial ordinary-family presentation.
+  for(const char *p:{"sessionGaugeTitle","session219Unit","sessionGaugeMin","sessionGaugeMax"})
+      m_ui->m_ignition_advance->setProperty(p,QVariant());
   m_ui->m_ignition_advance->setProperty("sessionCorrectionValue",QVariant());
   m_ui->e_ignition_advance->setProperty("sessionCorrectionValue",QVariant());
   if(auto *dwell=findChild<QObject*>(QStringLiteral("m_injector_time"))){
@@ -3173,6 +3194,8 @@ void MainWindow::onDisconnect()
   }
   m_ui->m_idle_position->setValue(0);
   m_ui->m_throttle_pos->setValue(0); 
+  for(const char *p:{"sessionGaugeTitle","session219Unit","sessionGaugeMin","sessionGaugeMax"})
+      m_ui->m_ignition_advance->setProperty(p,QVariant());
   m_ui->m_ignition_advance->setProperty("sessionCorrectionValue",QVariant());
   m_ui->e_ignition_advance->setProperty("sessionCorrectionValue",QVariant());
   m_ui->m_ignition_advance->setValue(0);
