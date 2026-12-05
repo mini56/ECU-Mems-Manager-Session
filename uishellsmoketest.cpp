@@ -2513,6 +2513,23 @@ int runUiShellSmokeTest(QApplication &app)
                 const QString id=QString::fromLatin1(selection);
                 preview=window.showOfflineEcuPresentation(id)&&preview;
                 const bool structured=id==QStringLiteral("2J")||id==QStringLiteral("3");
+                // Only 2J Aperçu reuses the advance card for calculated injection.
+                auto *overviewGauge=window.findChild<QObject*>(QStringLiteral("m_ignition_advance"));
+                auto *settingsAdvance=window.findChild<QObject*>(QStringLiteral("e_ignition_advance"));
+                preview=preview&&overviewGauge&&settingsAdvance;
+                if(overviewGauge&&settingsAdvance){
+                    const bool injection=id==QStringLiteral("2J");
+                    preview=preview&&(overviewGauge->property("session219Unit").toString()==QStringLiteral("ms"))==injection&&
+                        settingsAdvance->property("session219Unit").toString()!=QStringLiteral("ms");
+                    if(injection)preview=preview&&
+                        overviewGauge->property("sessionGaugeTitle").toString()==I18n::text(297416301)&&
+                        overviewGauge->property("sessionGaugeMin").toDouble()==0.0&&
+                        overviewGauge->property("sessionGaugeMax").toDouble()==20.0&&
+                        overviewGauge->property("session220Unavailable").toBool()&&
+                        !overviewGauge->property("sessionCorrectionValue").isValid();
+                    else preview=preview&&!overviewGauge->property("sessionGaugeTitle").isValid()&&
+                        !overviewGauge->property("sessionGaugeMax").isValid();
+                }
                 preview=preview&&window.isEcuDisconnected()&&!window.memsInterface()->isConnected()&&
                     window.property("offlineEcuPresentation").toString()==id&&
                     !window.property("session221DisplayConnected").toBool()&&!reset->isEnabled()&&
