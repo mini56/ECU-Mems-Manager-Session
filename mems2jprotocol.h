@@ -1082,6 +1082,15 @@ inline bool overviewFallbackNeeded(quint8 id,const QVariantMap &values,qulonglon
     default:return false;
     }
 }
+// Single selection rule shared by the serial loop and its source tests.
+// A scheduled block supplies its own raw evidence; a fallback outside that
+// rotation is justified only by a missing current-cycle gauge field or by
+// the need to establish communication. Each ID occurs once in the plan.
+inline bool ordinaryPollRequired(const PollCoverage &coverage,int index,int scheduled,
+                                 bool overview,quint8 id,const QVariantMap &values,qulonglong before){
+    return coverage.shouldRequest(index,scheduled)||
+        (overview&&overviewFallbackNeeded(id,values,before));
+}
 // Track each field by the block which actually supplied it, not by
 // firmware or a fixed wall-clock limit. A new attempt invalidates only
 // fields owned by that block; their historical values are preserved.
@@ -1883,8 +1892,9 @@ public:
     {
         if (!isOpen() || cancelled()) return false;
         const auto before=m_values.value(QStringLiteral("_receipt_sequence")).toULongLong();
-        // Recording adds RAM demand but must not remove the ordinary
-        // overview priority. Keep compatibility with overview-only callers.
+        // The worker chooses acquisition according to the active page.
+        // Recording is passive (lot 173). Keep the existing overview-only
+        // caller semantics and the independent RAM safety context.
         const bool overviewOnly=overviewPriority||!supplementaryRamRequired;
         const auto ids=overviewOnly?overviewPollPlan(m_overviewPosition):pollPlan(m_primaryPosition,m_extraPosition);
         const int scheduled=overviewOnly?overviewScheduledPollCount():scheduledPollCount();
@@ -1892,8 +1902,7 @@ public:
         for(int index=0;index<ids.size();++index)
         {
             const quint8 id=ids.at(index);
-            if(!coverage.shouldRequest(index,scheduled)&&
-               !(overviewOnly&&overviewFallbackNeeded(id,m_values,before)))continue;
+            if(!ordinaryPollRequired(coverage,index,scheduled,overviewOnly,id,m_values,before))continue;
             if(cancelled()||!transportUsable())return false;
             QByteArray payload;
             payload.append(char(0x21)); payload.append(char(id));

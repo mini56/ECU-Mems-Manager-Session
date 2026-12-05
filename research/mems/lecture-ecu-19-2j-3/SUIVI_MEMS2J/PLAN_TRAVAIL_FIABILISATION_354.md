@@ -7,7 +7,7 @@ Référence de départ : ecd6f76e3b4cc4b0d0cbb5fdadcc6c2726543b15. Objectif : re
 
 | Fait | Étape | Travail | État initial | Critère de fin de la ligne |
 |---|---|---|---|---|
-| ☐ | P01 | Réception et cadence (R01, R03) | Correctifs sources réalisés; contrôle restant (159–160, 164–165, 170) | Vérifier les correctifs et leurs dépendances sans refaire les recherches; pas de trame invalide acceptée, pas de requête inutile, tests sources ciblés prêts. |
+| ☑ | P01 | Réception et cadence (R01, R03) | Terminé sur sources — lot 174; essai P12 | Vérifier les correctifs et leurs dépendances sans refaire les recherches; pas de trame invalide acceptée, pas de requête inutile, tests sources ciblés prêts. |
 | ☐ | P02 | Récupération des lectures RAM bloquées (R02, R14) | À terminer | Récupération sûre démontrée après une perte de réponse; contexte 23/63 non ambigu, pas de reset arbitraire; contrôle des lectures déjà exploitées. |
 | ☐ | P03 | Journalisation passive et tampon 128 Mio (R11, lot 173) | Intégré; à vérifier | Acquisition indépendante du CSV, audit de concurrence, ordre des octets, sauvegarde finale, erreurs disque et saturation traitées; tests sources prêts. |
 | ☐ | P04 | Mesures physiques et cadrans (R03, R04) | Partiellement corrigé (163, 165, 169–170, 172) | Sources, unités, disponibilité, zéro réel et valeurs historiques cohérents; conversions et valeurs de secours vérifiées sur preuves disponibles; pas de mesure inventée. |
@@ -20,7 +20,7 @@ Référence de départ : ecd6f76e3b4cc4b0d0cbb5fdadcc6c2726543b15. Objectif : re
 | ☐ | P11 | Audit final et non-régression des cinq générations (R15) | À faire | Diff global depuis SESSION 354, dépendances, tests sources, identités inconnues, préservation des autres familles, DLL et affichage non autorisé. |
 | ☐ | P12 | Run et essais sur véhicules (R15) | En attente | Run uniquement sur ordre explicite; livraison EXE si demandée; validation réelle des étapes précédentes par essai 2J; contrôle 1.6 obligatoire avec et sans CSV, sauvegarde et relecture; retour à l'ancien mode 1.6 seulement si régression prouvée, sans annuler les corrections 2J. |
 
-**Étape courante : P01.** Aucune ligne cochée au démarrage : les correctifs existants ne sont pas à refaire, mais leur contrôle de fin n'a pas encore été établi selon ce plan. Les critères P01 à P11 concernent le travail sur les sources et les preuves; la compilation et la validation matérielle restent exclusivement P12, sur ordre utilisateur. La géométrie de P05 a été examinée en lecture seule : recalcul des hauteurs à chaque réception repéré dans rawpage.cpp, aucune correction correspondante enregistrée. R16, nouvelles fonctions et tests actifs expérimentaux, suspendu hors plan.
+**Étape courante : P02.** P01 clôturée sur sources au lot 174 : contrôle des réceptions, de la sélection effective des requêtes et des dépendances. Les essais compilés et matériels ne sont pas déclarés effectués. Les critères P01 à P11 concernent le travail sur les sources et les preuves; la compilation et la validation matérielle restent exclusivement P12, sur ordre utilisateur. La géométrie de P05 a été examinée en lecture seule : recalcul des hauteurs à chaque réception repéré dans rawpage.cpp, aucune correction correspondante enregistrée. R16, nouvelles fonctions et tests actifs expérimentaux, suspendu hors plan.
 
 ## Règles d'exécution
 

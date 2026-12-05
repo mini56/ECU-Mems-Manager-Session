@@ -3168,6 +3168,47 @@ int main(int argc, char **argv)
         beginMeasurementAttempt(&data,0x06);
         ok&=require(overviewFallbackNeeded(0x07,data,before),"a failed source requires real fallback, not stale value");
     }
+    // P01: exercise exactly the request decision used by Session::readCycle,
+    // not just the list generator or the fallback predicate independently.
+    {
+        int position=0;
+        for(int round=0;round<24;++round){
+            const auto plan=overviewPollPlan(position);
+            QVariantMap complete,partial;
+            // Grouped replies supply every ordinary fallback field.
+            decodeMeasurement(0x06,QByteArray::fromHex("61061557156201ce02300397"),&complete);
+            decodeMeasurement(0x00,QByteArray::fromHex("61000db10db10dc808b80c070c070251108800fc08b8"),&complete);
+            // Partial groups really supply MAP, coolant and RPM, not
+            // throttle or intake. 0A is an alternate RPM source.
+            decodeMeasurement(0x06,QByteArray::fromHex("610615571562"),&partial);
+            decodeMeasurement(0x00,QByteArray::fromHex("61000db10db1"),&partial);
+            decodeMeasurement(0x0A,QByteArray::fromHex("610a23790de40c5f2411000000180396"),&partial);
+            PollCoverage linked,refused,silent;
+            linked.observe(true,false);refused.observe(false,true);
+            QList<quint8> normal,missing,negative,noLink;
+            for(int i=0;i<plan.size();++i){
+                const auto id=plan.at(i);
+                if(ordinaryPollRequired(linked,i,overviewScheduledPollCount(),true,id,complete,0))normal<<id;
+                if(ordinaryPollRequired(linked,i,overviewScheduledPollCount(),true,id,partial,0))missing<<id;
+                if(ordinaryPollRequired(refused,i,overviewScheduledPollCount(),true,id,complete,0))negative<<id;
+                if(ordinaryPollRequired(silent,i,overviewScheduledPollCount(),true,id,{},0))noLink<<id;
+            }
+            const auto scheduled=plan.mid(0,overviewScheduledPollCount());
+            ok&=require(normal==scheduled&&negative==scheduled&&noLink==plan,
+                "P01 grouped data needs exactly eleven scheduled reads; silence retains discovery");
+            QList<quint8> expected=scheduled;
+            for(int i=overviewScheduledPollCount();i<plan.size();++i)
+                if(plan.at(i)==0x08||plan.at(i)==0x03)expected<<plan.at(i);
+            ok&=require(missing==expected,
+                "P01 partial reply adds only missing individual fields once, in all rotations");
+            // A refused or failed group does not fabricate current data:
+            // a previously received RPM must not suppress a new fallback.
+            const auto before=complete.value("_receipt_sequence").toULongLong();
+            ok&=require(ordinaryPollRequired(linked,33,overviewScheduledPollCount(),true,0x09,complete,before)&&
+                !ordinaryPollRequired(linked,33,scheduledPollCount(),false,0x09,complete,before),
+                "P01 stale cache cannot substitute for an overview read; ordinary schedule unchanged");
+        }
+    }
     {
         QVariantMap samples;
         decodeMeasurement(0x0a,QByteArray::fromHex("610a27100000"),&samples);
