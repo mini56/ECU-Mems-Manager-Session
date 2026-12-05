@@ -398,8 +398,8 @@ void AnalysisTab::appendStructuredDiagnosticData(const QVariantMap &values,const
             m_rawColumnNames<<QString::fromLatin1(fields[i].key);
             QString name=fields[i].description?QString::fromUtf8(fields[i].description):
                 fields[i].label?I18n::text(fields[i].label):QString::fromLatin1(fields[i].key);
-            if(!partial&&!is3&&QString::fromLatin1(fields[i].key)==QStringLiteral("lambda_sensor_estimated_mv"))
-                name=I18n::mems2JAdditionalLabel(QStringLiteral("lambda_sensor_estimated_mv"),name);
+            if(!partial&&!is3)
+                name=analysis2JLabel(QString::fromLatin1(fields[i].key),fields[i].label,fields[i].description);
             const bool outputRequest2J=!partial&&!is3&&QString::fromLatin1(fields[i].key).startsWith(QStringLiteral("output_request_"));
             if(*fields[i].unit&&!(outputRequest2J&&QString::fromLatin1(fields[i].unit)==QStringLiteral("0/1")))name+=QStringLiteral(" (")+QString::fromUtf8(fields[i].unit)+QLatin1Char(')');
             m_columnNames<<name;
@@ -655,11 +655,13 @@ void AnalysisTab::parseCsv(const QString &path)
                 for(int j=0;j<list.count;++j){
                     const auto &f=list.rows[j];
                     if(raw!=QString::fromLatin1(f.key))continue;
-                    display=f.rawLabel?(raw==QStringLiteral("lambda_sensor_estimated_mv")?
-                        I18n::mems2JAdditionalLabel(raw,QString::fromUtf8(f.rawLabel)):QString::fromUtf8(f.rawLabel)):I18n::text(f.label);
+                    display=analysis2JLabel(raw,f.label,f.rawLabel);
                     if(*f.unit&&QString::fromLatin1(f.unit)!=QStringLiteral("0/1"))
                         display+=QStringLiteral(" (")+QString::fromUtf8(f.unit)+QLatin1Char(')');
                 }
+            if(display.isEmpty()&&raw.endsWith(QStringLiteral("_received_at")))
+                display=I18n::text(297419623).arg(analysis2JLabel(raw.chopped(12)));
+            else if(display.isEmpty())display=analysis2JLabel(raw);
         }
         names.append(display.isEmpty()?friendlyColumnName(raw.isEmpty()
             ?QStringLiteral("Col %1").arg(i):raw):display);

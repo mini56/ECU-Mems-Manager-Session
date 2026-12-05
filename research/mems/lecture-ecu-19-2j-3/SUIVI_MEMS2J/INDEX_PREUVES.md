@@ -316,3 +316,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - [Lot 194 — P08 rapport et relecture CB](SUIVI_CORRECTIONS_SESSION_354.md#lot-194--p08--rapports-et-relecture-après-effacement-cb) : relecture unique, quinze octets historiques contrôlés, rapport ancré sur reçu réel, ACK et état vérifié séparés; tests sources non exécutés; P08 ouverte. Aucun run.
 
 - [Lot 195 — P08 clôturée sur sources](SUIVI_CORRECTIONS_SESSION_354.md#lot-195--p08--revue-finale-des-états-et-alertes) : états issus du même reçu, alertes par position reçue, tests ACK/relecture et octet facultatif; essais réels P12, P09 courante. Aucun run.
+
+- [Lot 196 — P09 Analyse](SUIVI_CORRECTIONS_SESSION_354.md#lot-196--p09--traductions-analyse-2j-direct-et-relecture) : catalogue 148 clés × six langues raccordé, 23 clés spécifiques, assertions direct/relecture; P09 ouverte, aucun run.

@@ -1976,6 +1976,36 @@ bool verifyUi(MainWindow &window)
         }
         ok=check(!I18n::text(297416301).isEmpty()&&!I18n::text(297416301).startsWith(QLatin1Char('[')),
                  "2J calculated injection overview title must be translated") && ok;
+        // P09: exercise live and replay labels through the actual Analysis
+        // widget, not merely the existence of the translation files.
+        {
+            AnalysisTab probe;
+            probe.setDiagnosticLiveAvailable(true);probe.selectDiagnosticLive(false);
+            const auto at=QDateTime::currentMSecsSinceEpoch();
+            const QString rpm=QStringLiteral("rpm");
+            QVariantMap sample{{rpm,1000},{QStringLiteral("_received_at"),QVariantMap{{rpm,at}}},
+                {QStringLiteral("_measurement_available"),QVariantMap{{rpm,true}}}};
+            probe.appendStructuredDiagnosticData(sample,QStringLiteral("MEMS 2J"));
+            auto checkLabel=[&](const QString &raw,const QString &label){
+                for(auto *cb:probe.findChildren<QCheckBox*>())
+                    if(cb->toolTip().endsWith(QStringLiteral("[")+raw+QStringLiteral("]"))&&cb->text()==label)return true;
+                return false;
+            };
+            const QString expected=I18n::mems2JAdditionalLabel(QStringLiteral("coolant_acquired_c"),QStringLiteral("Température liquide acquise"))+QStringLiteral(" (°C)");
+            const QString injection=I18n::text(297419607)+QStringLiteral(" (ms)");
+            ok=check(checkLabel(QStringLiteral("coolant_acquired_c"),expected)&&
+                     checkLabel(QStringLiteral("injection_calculated1_ms"),injection),
+                     "2J live Analysis resolves complementary and calculated-injection labels")&&ok;
+            QTemporaryFile replay(QDir::tempPath()+QStringLiteral("/session-2j-i18n-XXXXXX.csv"));
+            if(replay.open()){
+                replay.write("# STRUCTURED_SCHEMA=1\n# FAMILY=MEMS2J\n#time,rpm,coolant_acquired_c,injection_calculated1_ms,rpm_received_at\n2026-12-05T10:00:00.000Z,1000,80,5,1796464800000\n");
+                replay.close();probe.loadFile(replay.fileName());
+                ok=check(checkLabel(QStringLiteral("coolant_acquired_c"),expected)&&
+                         checkLabel(QStringLiteral("injection_calculated1_ms"),injection)&&
+                         checkLabel(QStringLiteral("rpm_received_at"),I18n::text(297419623).arg(I18n::text(29120))),
+                         "2J replay Analysis resolves the same labels and received timestamp")&&ok;
+            }else ok=check(false,"2J Analysis translation fixture unavailable")&&ok;
+        }
         QEvent languageChange(QEvent::LanguageChange);
         QCoreApplication::sendEvent(&window,&languageChange);
         QCoreApplication::processEvents();

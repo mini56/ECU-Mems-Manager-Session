@@ -178,6 +178,11 @@ bool I18n::verifyEmbeddedCatalogues()
         if(mems2JAdditionalText(QStringLiteral("_unknown_2j_text"))!=QStringLiteral("_unknown_2j_text"))return false;
         for(auto it=expected.cbegin();it!=expected.cend();++it)
             if(!it.value().isEmpty()&&text(it.key())!=it.value())return false;
+        // P09: every dedicated Analysis label must exist in the actual
+        // embedded catalogue, including the timestamp format placeholder.
+        for(int key=297419601;key<=297419623;++key)
+            if(expected.value(key).trimmed().isEmpty()||text(key)!=expected.value(key))return false;
+        if(text(297419623).count(QStringLiteral("%1"))!=1)return false;
         // Exact dialog and Qt button keys reported by the installed 329.
         for(int key=2982000;key<=2982033;++key)
             if(expected.value(key).trimmed().isEmpty()||text(key)==QStringLiteral("[%1]").arg(key))return false;
