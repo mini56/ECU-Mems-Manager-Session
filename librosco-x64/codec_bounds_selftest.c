@@ -477,7 +477,20 @@ int main(void)
     /* Numeric catalogue: every documented field, no change to bit catalogue. */
     {
         static const char* const refs[]={"ADJMP002","ADJMP003","KMJ7P003","KMJ7V001","KSJBI009","KSJBP005","KSJBP007","KSJ3P008","KSJ3P010"};
-        static const unsigned counts[]={40,40,43,43,40,40,40,40,40};
+        static const unsigned counts[]={45,45,48,48,45,45,45,45,45};
+        static const uint16_t actuator_addresses[9][5]={
+            {0x148u,0x1F0u,0x50Cu,0x230u,0x234u},
+            {0x148u,0x1F0u,0x516u,0x230u,0x234u},
+            {0x17Au,0x267u,0x5D6u,0x2B0u,0x2B4u},
+            {0x17Au,0x269u,0x5E2u,0x2ACu,0x2B0u},
+            {0x19Cu,0x24Bu,0x570u,0x290u,0x294u},
+            {0x14Au,0x1F9u,0x51Cu,0x23Cu,0x240u},
+            {0x14Au,0x1F9u,0x51Cu,0x23Cu,0x240u},
+            {0x14Au,0x1FFu,0x530u,0x240u,0x244u},
+            {0x14Au,0x1FFu,0x52Eu,0x248u,0x24Cu},
+        };
+        static const char* const actuator_keys[]={"actuator_timer_remaining_raw_signed","actuator_timer_command_raw","actuator_timer_state_raw","actuator_force_mask_raw","actuator_force_value_raw"};
+        static const uint8_t actuator_widths[]={2,1,1,4,4};
         static const uint16_t c1_addresses[]={0x37Cu,0x386u,0x424u,0x41Cu,0x3DAu,0x386u,0x386u,0x398u,0x394u};
         static const uint8_t c1_raw_only[]={0,0,0,1,0,0,0,1,1};
         static const uint16_t addresses[9][42]={
@@ -508,13 +521,18 @@ int main(void)
             {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,0,0,0,0,0,0,0,0,0},
         };
         for(unsigned i=0;i<9u;++i){
-            mems_2j_ram_field fields[44];memset(fields,0xA5,sizeof(fields));
-            const unsigned layout=counts[i]==43u;
+            mems_2j_ram_field fields[49];memset(fields,0xA5,sizeof(fields));
+            const unsigned layout=counts[i]==48u;
+            const unsigned c1_index=counts[i]-6u;
             CHECK(mems2j_documented_ram_scalars(refs[i],8,NULL,0)==counts[i]);
-            CHECK(mems2j_documented_ram_scalars(refs[i],8,fields,44)==counts[i]);
+            CHECK(mems2j_documented_ram_scalars(refs[i],8,fields,49)==counts[i]);
             for(unsigned j=0;j<counts[i];++j){
                 const mems_2j_ram_field* f=&fields[j];
-                if(j+1u==counts[i]){
+                if(j>c1_index){
+                    const unsigned k=j-c1_index-1u;
+                    CHECK(!strcmp(f->key,actuator_keys[k])&&f->address==actuator_addresses[i][k]);
+                    CHECK(f->width==actuator_widths[k]&&f->factor==1.0&&f->unsigned_value==(k!=0u)&&!f->mask&&!f->reserved);
+                }else if(j==c1_index){
                     CHECK(!strcmp(f->key,c1_raw_only[i]?"coil_charge_test_stored_raw":"coil_charge_test_stored_signed_us"));
                     CHECK(f->address==c1_addresses[i]&&f->width==2u&&f->factor==1.0&&
                           f->unsigned_value==c1_raw_only[i]&&!f->mask&&!f->reserved);
@@ -549,6 +567,27 @@ int main(void)
                     CHECK(!v.flags&&!e.length_matches&&e.length==1u+f->width);
                 }
             }
+            /* The force words belong to one correlated 63 response.
+             * Every bit of both words and independent word patterns.
+             * Raw values only: no inferred electrical state or IAC stop. */
+            {
+                const mems_2j_ram_field* pair=&fields[counts[i]-2u];
+                for(unsigned bit=0;bit<32u;++bit)for(unsigned pattern=0;pattern<4u;++pattern){
+                    const uint32_t mask=(pattern&1u)?(UINT32_C(1)<<bit):0u;
+                    const uint32_t value=(pattern&2u)?(UINT32_C(1)<<bit):0u;
+                    uint8_t packet[9]={0x63};
+                    for(unsigned k=0;k<4u;++k){packet[1u+k]=(uint8_t)(mask>>(24u-8u*k));packet[5u+k]=(uint8_t)(value>>(24u-8u*k));}
+                    mems_2j_ram_value v[2];mems_2j_ram_evidence ev;
+                    CHECK(mems2j_decode_ram_fields(packet,9,true,pair[0].address,8,pair,2,v,2,&ev));
+                    CHECK(ev.length_matches&&v[0].flags==3u&&v[1].flags==3u&&v[0].raw==mask&&v[1].raw==value&&v[0].value==(double)mask&&v[1].value==(double)value);
+                    for(size_t n=1;n<9u;++n){
+                        CHECK(mems2j_decode_ram_fields(packet,n,true,pair[0].address,8,pair,2,v,2,&ev));
+                        CHECK(!ev.length_matches&&!v[0].flags&&!v[1].flags&&!memcmp(ev.raw,packet,n));
+                    }
+                    CHECK(mems2j_decode_ram_fields(packet,9,false,pair[0].address,8,pair,2,v,2,&ev));
+                    CHECK(!ev.length_matches&&!v[0].flags&&!v[1].flags&&!memcmp(ev.raw,packet,9));
+                }
+            }
             const uint8_t* untouched=(const uint8_t*)&fields[counts[i]];
             for(size_t j=0;j<sizeof(*fields);++j)CHECK(untouched[j]==0xA5);
             mems_2j_ram_field prefix[2];memset(prefix,0xA5,sizeof(prefix));
@@ -557,7 +596,7 @@ int main(void)
             untouched=(const uint8_t*)&prefix[1];
             for(size_t j=0;j<sizeof(*prefix);++j)CHECK(untouched[j]==0xA5);
         }
-        CHECK(mems2j_documented_ram_scalars("adjmp002",8,NULL,0)==40u);
+        CHECK(mems2j_documented_ram_scalars("adjmp002",8,NULL,0)==45u);
         CHECK(!mems2j_documented_ram_scalars("UNKNOWN1",8,NULL,0));
         CHECK(!mems2j_documented_ram_scalars(NULL,8,NULL,0));
         CHECK(!mems2j_documented_ram_scalars("ADJMP002",7,NULL,0));

@@ -257,7 +257,15 @@ MEMS_CODEC_API size_t mems2j_documented_ram_diagnostics(const char* reference,si
  * for the other three it is an unsigned raw word, with no physical unit.
  * A negative signed result is not a valid physical duration. The key
  * describes stored data, not a fresh test, successful actuation, spark
- * or energy measurement. No automatic I/O, address authorization or firmware gate.
+ * or energy measurement. The actuator timer fields are raw signed counter
+ * units and raw command/state bytes, not a physical time or stopped-state
+ * confirmation. The two adjacent unsigned 32-bit force words are the
+ * logical mask/value, not actual output levels. Read them together in an
+ * attributed eight-byte response when evaluating a qualified discrete
+ * output: mask clear = released, mask set + value clear/set = forced OFF/ON.
+ * Do not apply this rule to proportional commands, IAC or other commands
+ * without their own independent semantics. No automatic I/O, address
+ * authorization or firmware gate.
  * Use mems2j_decode_ram_fields with independently attributed reply evidence. */
 MEMS_CODEC_API size_t mems2j_documented_ram_scalars(const char* reference,size_t length,
     mems_2j_ram_field* fields,size_t capacity);
