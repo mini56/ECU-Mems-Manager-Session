@@ -1,6 +1,8 @@
 #pragma once
 #include <cstdint>
 #include <string>
+#include <limits>
+#include <cmath>
 namespace MemsStructuredSample {
 inline bool fresh(std::int64_t received,std::int64_t now){
     return received>0&&now>=received&&now-received<=3000;
@@ -21,6 +23,21 @@ inline bool newFieldReceipt(std::int64_t received,std::int64_t previous,bool cha
     if(received<=0)return false;
     if(sequence>0)return sequence>previousSequence;
     return newNumericReceipt(received,previous,changedAtSameTime);
+}
+// Internal plot state: a repeated, still-valid field is not a new
+// sample and is not a failed read. Only explicitly verified cached
+// values may use this marker. It is never a physical measurement.
+inline double noNewPlotReceipt(){return std::numeric_limits<double>::infinity();}
+inline bool isNoNewPlotReceipt(double value){return value==noNewPlotReceipt();}
+inline bool plotCacheUnchanged(std::int64_t received,std::int64_t previous,bool changed,
+                               std::uint64_t sequence,std::uint64_t previousSequence){
+    if(received<=0||received!=previous||changed)return false;
+    return sequence==previousSequence;
+}
+inline double plotReceipt2J(double value,bool valid,bool current,bool newlyReceived,bool sameReceipt){
+    if(!valid||!current||!std::isfinite(value))return std::numeric_limits<double>::quiet_NaN();
+    if(newlyReceived)return value;
+    return sameReceipt?noNewPlotReceipt():std::numeric_limits<double>::quiet_NaN();
 }
 // Journal order is acquisition order, not necessarily wall-clock order.
 // Preserve all recorded instants; a backwards clock jump breaks a curve
