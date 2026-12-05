@@ -732,18 +732,20 @@ static void buildDiscrete2JControls(QMainWindow *window,QWidget *page,QFrame *le
                 if(token||!panel->property("discreteConnected").toBool()||
                    panel->property("discreteRecovery").toBool()||!worker->isConnected()||
                    worker->ecuFamily()!=MemsEcuFamily::Mems2J)return;
+                const auto epoch=panel->property("discreteEpoch").toULongLong();
                 const auto precautions=discrete2JText(
-                    "Véhicule immobilisé, moteur arrêté. Vérifiez le montage, l’absence de fuite, la sécurité des pièces mobiles et des circuits électriques. Prévoyez une coupure d’alimentation sûre en cas de perte de communication. Confirmez uniquement si ces précautions sont satisfaites. Le test est temporisé (1 s côté PC), puis rend la gestion à l’ECU.",
-                    "Immobilize the vehicle and stop the engine. Check the installation, leaks, moving parts and electrical safety. Have a safe power isolation method ready if communication is lost. Confirm only if these precautions are met. The test is timed (1 s on the PC), then returns control to the ECU.",
-                    "Fahrzeug sichern, Motor abstellen. Einbau, Dichtheit, bewegliche Teile und elektrische Sicherheit prüfen. Bei Verbindungsverlust eine sichere Stromabschaltung bereithalten. Nur bei erfüllten Schutzmaßnahmen bestätigen. Testzeit am PC: 1 s, danach übernimmt das Steuergerät.",
-                    "Immobilizzare il veicolo e spegnere il motore. Controllare montaggio, perdite, parti mobili e sicurezza elettrica. Predisporre un isolamento sicuro dell’alimentazione se si perde la comunicazione. Confermare solo se le precauzioni sono rispettate. Test temporizzato (1 s sul PC), poi controllo alla ECU.",
-                    "Inmovilice el vehículo y pare el motor. Compruebe el montaje, fugas, piezas móviles y seguridad eléctrica. Prepare una desconexión segura de la alimentación si se pierde la comunicación. Confirme solo si cumple estas precauciones. Prueba temporizada (1 s en el PC), después control de la ECU.",
-                    "Imobilize o veículo e desligue o motor. Verifique a montagem, fugas, peças móveis e segurança elétrica. Prepare um corte seguro da alimentação se perder a comunicação. Confirme apenas se cumprir estas precauções. Teste temporizado (1 s no PC), depois controlo da ECU.",
-                    "Zet het voertuig vast en stop de motor. Controleer montage, lekkage, bewegende onderdelen en elektrische veiligheid. Zorg voor een veilige stroomonderbreking bij communicatieverlies. Bevestig alleen als aan deze voorwaarden is voldaan. Testtijd op de pc: 1 s, daarna neemt de ECU het over.");
+                    "Véhicule immobilisé, moteur arrêté. Vérifiez le montage, l’absence de fuite, la sécurité des pièces mobiles et des circuits électriques. Prévoyez une coupure d’alimentation sûre en cas de perte de communication. Confirmez uniquement si ces précautions sont satisfaites. Le test est temporisé (1 s côté PC), puis demande le retour à la gestion normale. Vérifiez la sortie physiquement.",
+                    "Immobilize the vehicle and stop the engine. Check the installation, leaks, moving parts and electrical safety. Have a safe power isolation method ready if communication is lost. Confirm only if these precautions are met. The test is timed (1 s on the PC), then requests return to normal control. Check the output physically.",
+                    "Fahrzeug sichern, Motor abstellen. Einbau, Dichtheit, bewegliche Teile und elektrische Sicherheit prüfen. Bei Verbindungsverlust eine sichere Stromabschaltung bereithalten. Nur bei erfüllten Schutzmaßnahmen bestätigen. Testzeit am PC: 1 s, danach wird der Normalbetrieb angefordert. Ausgang physisch prüfen.",
+                    "Immobilizzare il veicolo e spegnere il motore. Controllare montaggio, perdite, parti mobili e sicurezza elettrica. Predisporre un isolamento sicuro dell’alimentazione se si perde la comunicazione. Confermare solo se le precauzioni sono rispettate. Test temporizzato (1 s sul PC), poi viene richiesto il ritorno al controllo normale. Verificare fisicamente l’uscita.",
+                    "Inmovilice el vehículo y pare el motor. Compruebe el montaje, fugas, piezas móviles y seguridad eléctrica. Prepare una desconexión segura de la alimentación si se pierde la comunicación. Confirme solo si cumple estas precauciones. Prueba temporizada (1 s en el PC), después se solicita el retorno al control normal. Compruebe físicamente la salida.",
+                    "Imobilize o veículo e desligue o motor. Verifique a montagem, fugas, peças móveis e segurança elétrica. Prepare um corte seguro da alimentação se perder a comunicação. Confirme apenas se cumprir estas precauções. Teste temporizado (1 s no PC), depois é pedido o retorno ao controlo normal. Verifique fisicamente a saída.",
+                    "Zet het voertuig vast en stop de motor. Controleer montage, lekkage, bewegende onderdelen en elektrische veiligheid. Zorg voor een veilige stroomonderbreking bij communicatieverlies. Bevestig alleen als aan deze voorwaarden is voldaan. Testtijd op de pc: 1 s, daarna wordt terugkeer naar normale regeling gevraagd. Controleer de uitgang fysiek.");
                 if(QMessageBox::question(window,entry.label,precautions,QMessageBox::Yes|QMessageBox::No,
                     QMessageBox::No)!=QMessageBox::Yes)return;
                 // The modal dialog can outlive a connection. Recheck admission.
-                if(!panel->property("discreteConnected").toBool()||panel->property("discreteToken").toULongLong()||
+                if(epoch!=panel->property("discreteEpoch").toULongLong()||
+                    !panel->property("discreteConnected").toBool()||panel->property("discreteToken").toULongLong()||
                     panel->property("discreteRecovery").toBool())return;
                 const auto accepted=worker->request2JDiscreteTest(entry.id,action==0,true);
                 if(accepted){
@@ -762,7 +764,7 @@ static void buildDiscrete2JControls(QMainWindow *window,QWidget *page,QFrame *le
     static_cast<QVBoxLayout*>(left->layout())->addWidget(panel,1);
     panel->hide();
     QObject::connect(worker,&MEMSInterface::discrete2JTestFinished,panel,
-        [panel,worker,status](quint64 token,int id,QVariantMap result){
+        [panel,worker,status,window](quint64 token,int id,QVariantMap result){
             if(token!=panel->property("discreteToken").toULongLong()||
                id!=panel->property("discreteId").toInt())return;
             panel->setProperty("discreteToken",QVariant::fromValue<qulonglong>(0));
@@ -778,6 +780,14 @@ static void buildDiscrete2JControls(QMainWindow *window,QWidget *page,QFrame *le
                     "Control normal no garantizado: asegure el vehículo y compruebe físicamente la salida antes de reconectar.",
                     "Controlo normal não garantido: proteja o veículo e verifique fisicamente a saída antes de voltar a ligar.",
                     "Normale regeling niet gegarandeerd: beveilig het voertuig en controleer de uitgang vóór opnieuw verbinden."));
+                // The result may arrive after the disconnect handler hid the panel.
+                // Keep the safety warning visible even when another page is selected.
+                if(window->isVisible()){
+                    auto *warning=new QMessageBox(QMessageBox::Warning,QStringLiteral("MEMS 2J"),
+                        status->text(),QMessageBox::Ok,window);
+                    warning->setAttribute(Qt::WA_DeleteOnClose);
+                    warning->open();
+                }
             }else if(result.value("release_accepted").toBool()){
                 const bool normal=release.value("observed_state").toInt()==int(Mems2JProtocol::DiscreteOutputState::Normal);
                 status->setText(normal?discrete2JText(
@@ -1705,13 +1715,24 @@ void update2JActuatorControls(QMainWindow *window,bool show2J,bool connected)
     const bool wasConnected=panel->property("discreteConnected").toBool();
     const auto token=panel->property("discreteToken").toULongLong();
     if(!connected&&token)worker->cancel2JDiscreteTest(token);
+    if(connected!=wasConnected){
+        const auto epoch=panel->property("discreteEpoch").toULongLong();
+        panel->setProperty("discreteEpoch",QVariant::fromValue<qulonglong>(epoch+1));
+    }
     if(connected&&!wasConnected&&!token){
+        // A new session resets protocol recovery; retain the warning until
+        // the next explicitly confirmed test, rather than implying physical release.
+        const bool previousRecovery=panel->property("discreteRecovery").toBool();
         panel->setProperty("discreteRecovery",false);
-        if(auto *status=panel->findChild<QLabel*>(QStringLiteral("actuatorDiscrete2JResult")))status->clear();
+        if(!previousRecovery)if(auto *status=panel->findChild<QLabel*>(QStringLiteral("actuatorDiscrete2JResult")))status->clear();
     }
     panel->setProperty("discreteConnected",connected);
-    if(auto *legacy=window->findChild<QWidget*>(QStringLiteral("layoutWidget_4")))legacy->setVisible(!show2J);
-    panel->setVisible(show2J);
+    const bool previouslyShown=panel->property("discreteShown").toBool();
+    if(show2J!=previouslyShown){
+        if(auto *legacy=window->findChild<QWidget*>(QStringLiteral("layoutWidget_4")))legacy->setVisible(!show2J);
+        panel->setVisible(show2J);
+        panel->setProperty("discreteShown",show2J);
+    }
     refreshDiscrete2JButtons(panel,worker);
 }
 
