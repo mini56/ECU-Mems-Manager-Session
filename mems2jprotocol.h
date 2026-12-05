@@ -574,6 +574,22 @@ inline Ram2JRead observationWord(const QString &key,quint32 address,int width=2,
 {
     return {address,width,{{key,address,width,1.0,0,unsignedValue}}};
 }
+// Lot 135: last stored C1 result, NOT proof of a newly completed test.
+// Addresses are local evidence only; never guess one for an unknown ROM.
+inline Ram2JRead documentedStoredCoilResultRead(const QString &identity)
+{
+    const auto name=identity.trimmed().toUpper();
+    quint16 address=0;
+    if(name==QStringLiteral("ADJMP002"))address=0x037c;
+    else if(name==QStringLiteral("ADJMP003")||name==QStringLiteral("KSJBP005")||name==QStringLiteral("KSJBP007"))address=0x0386;
+    else if(name==QStringLiteral("KMJ7P003"))address=0x0424;
+    else if(name==QStringLiteral("KMJ7V001"))address=0x041c;
+    else if(name==QStringLiteral("KSJ3P008"))address=0x0398;
+    else if(name==QStringLiteral("KSJ3P010"))address=0x0394;
+    else if(name==QStringLiteral("KSJBI009"))address=0x03da;
+    else return {};
+    return observationWord(QStringLiteral("_test2j_C1_stored_signed_raw"),address,2,false);
+}
 inline Ram2JRead activeCalibrationWord(const QString &key,quint32 base,quint16 offset)
 {
     const quint64 address=quint64(base)+offset;
@@ -1871,80 +1887,86 @@ public:
         const bool mapped=documentedIacObservationLayout(identity,&layout);
         report.insert(QStringLiteral("firmware"),identity);
         report.insert(QStringLiteral("address_map_available"),mapped);
-        if(!mapped)return report;
-        const auto state=readIacControlState(cancelled);
-        if(state.valid){
-            report.insert(QStringLiteral("B2_mask"),state.maskForced);
-            report.insert(QStringLiteral("IAC_force_requested"),state.forceRequested);
-            report.insert(QStringLiteral("IAC_lock_requested"),state.lockRequested);
-            report.insert(QStringLiteral("IAC_moving"),state.moving);
-            report.insert(QStringLiteral("IAC_referencing"),state.referencing);
-            report.insert(QStringLiteral("IAC_calibration_forced"),state.calibrationForced);
-            report.insert(QStringLiteral("IAC_force_released"),state.forceReleased());
-            report.insert(QStringLiteral("IAC_normal_selection"),state.normalSelectionConfirmed());
-        }
-        const auto read=[&](const Ram2JRead &window,QVariantMap *out){
-            if(!out||window.count==0||cancelled()||!transportUsable()||
-               identity!=MemsStructuredSample::ramIdentity2J(m_values))return false;
-            if(m_serial.bytesAvailable()>0)m_receive.append(traceReadAll());
-            if(!consumeBeforeRam(m_receive,m_lastSent,m_ram,identity,&m_values)||
-               cancelled()||!transportUsable()||m_serial.bytesAvailable()!=0)return false;
-            const auto prior=m_values.value(QStringLiteral("_receipt_sequence")).toULongLong();
-            const auto request=m_ram.beginObservationRead(identity,window,&m_values);
-            if(request.isEmpty())return false;
-            QByteArray packet;bool sent=false;
-            const auto status=exchange(request,QByteArray::fromHex("63"),400,cancelled,&packet,&sent);
-            if(status==Status::Timeout){if(!sent)m_ram.releaseUnsent();else invalidateRam2JFields(&m_values);}
-            if(status!=Status::Positive||cancelled()||!transportUsable()||identity!=MemsStructuredSample::ramIdentity2J(m_values))return false;
-            const auto sequence=m_values.value(QStringLiteral("_receipt_sequence")).toULongLong();
-            const auto fields=m_values.value(QStringLiteral("_measurement_field_sequence")).toMap();
-            const auto available=m_values.value(QStringLiteral("_measurement_available")).toMap();
-            if(sequence<=prior)return false;
-            for(const auto &field:window.fields)
-                if(!available.value(field.key).toBool()||fields.value(field.key).toULongLong()!=sequence)return false;
-            QVariantMap decoded;
-            if(!decodeRam2JRead(window,packet,&decoded))return false;
-            for(const auto &field:window.fields)out->insert(field.key,decoded.value(field.key));
-            return true;
-        };
-        // Raw timer units and state bytes: no promise of physical duration.
-        read(observationWord(QStringLiteral("_test2j_timer_raw"),layout.counter,2,false),&report);
-        read(observationWord(QStringLiteral("_test2j_timer_command"),layout.command,1),&report);
-        read(observationWord(QStringLiteral("_test2j_timer_state"),layout.state,1),&report);
-        // Lot 110: selected, forced, commanded and estimated positions are distinct.
-        for(const auto &window:documentedRam2JReads(identity)){
-            Ram2JRead positionWindow=window;positionWindow.fields.clear();
-            for(const auto &field:window.fields)
-                if(field.key==QStringLiteral("iac_forced_position_steps")||field.key==QStringLiteral("iac_selected_position_steps")||field.key==QStringLiteral("iac_commanded_position_steps"))positionWindow.fields.append(field);
-            if(positionWindow.fields.size()==3){read(positionWindow,&report);break;}
-        }
+        // 61/12 is a common protocol read, independent of absolute RAM maps.
         QByteArray positionReply;
         if(!cancelled()&&transportUsable()&&exchange(QByteArray::fromHex("2112"),QByteArray::fromHex("6112"),400,cancelled,&positionReply)==Status::Positive&&positionReply.size()>=4){
             decodeMeasurement(0x12,positionReply,&m_values);
             const quint16 raw=u16(positionReply,2);
             report.insert(QStringLiteral("_test2j_iac_estimated_half_steps"),raw>=0x8000?int(raw)-65536:int(raw));
         }
-        read(observationWord(QStringLiteral("_test2j_iac_demanded_half_steps"),layout.demanded,2,false),&report);
-        const auto pointer=observationWord(QStringLiteral("_test2j_calibration_pointer"),layout.pointer,4);
-        QVariantMap before,after,calibration;
-        if(read(pointer,&before)){
-            const quint32 base=before.value(pointer.fields.first().key).toUInt();
-            const auto word=[&](const QString &key,quint16 offset){read(activeCalibrationWord(key,base,offset),&calibration);};
-            word(QStringLiteral("_test2j_course_raw_half_steps"),layout.course);
-            word(QStringLiteral("_test2j_speed_raw_steps_s"),layout.speed);
-            word(QStringLiteral("_test2j_calibration_force_raw"),layout.force);
-            word(QStringLiteral("_test2j_timeout_calibration_raw"),layout.timeout);
-            word(QStringLiteral("_test2j_C2_calibration_raw"),layout.c2);
-            if(read(pointer,&after)&&before==after&&identity==MemsStructuredSample::ramIdentity2J(m_values)){
-                report.insert(QStringLiteral("calibration_pointer_stable"),true);
-                for(auto it=calibration.cbegin();it!=calibration.cend();++it)report.insert(it.key(),it.value());
-            }else{
-                report.insert(QStringLiteral("calibration_pointer_stable"),false);
-                auto available=m_values.value(QStringLiteral("_measurement_available")).toMap();
-                for(auto it=calibration.cbegin();it!=calibration.cend();++it)available.insert(it.key(),false);
-                m_values.insert(QStringLiteral("_measurement_available"),available);
+        if(mapped){
+            const auto state=readIacControlState(cancelled);
+            if(state.valid){
+                report.insert(QStringLiteral("B2_mask"),state.maskForced);
+                report.insert(QStringLiteral("IAC_force_requested"),state.forceRequested);
+                report.insert(QStringLiteral("IAC_lock_requested"),state.lockRequested);
+                report.insert(QStringLiteral("IAC_moving"),state.moving);
+                report.insert(QStringLiteral("IAC_referencing"),state.referencing);
+                report.insert(QStringLiteral("IAC_calibration_forced"),state.calibrationForced);
+                report.insert(QStringLiteral("IAC_force_released"),state.forceReleased());
+                report.insert(QStringLiteral("IAC_normal_selection"),state.normalSelectionConfirmed());
             }
-        }
+            const auto read=[&](const Ram2JRead &window,QVariantMap *out){
+                if(!out||window.count==0||cancelled()||!transportUsable()||
+                   identity!=MemsStructuredSample::ramIdentity2J(m_values))return false;
+                if(m_serial.bytesAvailable()>0)m_receive.append(traceReadAll());
+                if(!consumeBeforeRam(m_receive,m_lastSent,m_ram,identity,&m_values)||
+                   cancelled()||!transportUsable()||m_serial.bytesAvailable()!=0)return false;
+                const auto prior=m_values.value(QStringLiteral("_receipt_sequence")).toULongLong();
+                const auto request=m_ram.beginObservationRead(identity,window,&m_values);
+                if(request.isEmpty())return false;
+                QByteArray packet;bool sent=false;
+                const auto status=exchange(request,QByteArray::fromHex("63"),400,cancelled,&packet,&sent);
+                if(status==Status::Timeout){if(!sent)m_ram.releaseUnsent();else invalidateRam2JFields(&m_values);}
+                if(status!=Status::Positive||cancelled()||!transportUsable()||identity!=MemsStructuredSample::ramIdentity2J(m_values))return false;
+                const auto sequence=m_values.value(QStringLiteral("_receipt_sequence")).toULongLong();
+                const auto fields=m_values.value(QStringLiteral("_measurement_field_sequence")).toMap();
+                const auto available=m_values.value(QStringLiteral("_measurement_available")).toMap();
+                if(sequence<=prior)return false;
+                for(const auto &field:window.fields)
+                    if(!available.value(field.key).toBool()||fields.value(field.key).toULongLong()!=sequence)return false;
+                QVariantMap decoded;
+                if(!decodeRam2JRead(window,packet,&decoded))return false;
+                for(const auto &field:window.fields)out->insert(field.key,decoded.value(field.key));
+                return true;
+            };
+            // A passive C1 read can contain an old result, even if never tested
+            // in this session. Keep it raw and explicitly not fresh from a test.
+            report.insert(QStringLiteral("_test2j_C1_current_test_confirmed"),false);
+            read(documentedStoredCoilResultRead(identity),&report);
+            // Raw timer units and state bytes: no promise of physical duration.
+            read(observationWord(QStringLiteral("_test2j_timer_raw"),layout.counter,2,false),&report);
+            read(observationWord(QStringLiteral("_test2j_timer_command"),layout.command,1),&report);
+            read(observationWord(QStringLiteral("_test2j_timer_state"),layout.state,1),&report);
+            // Lot 110: selected, forced, commanded and estimated positions are distinct.
+            for(const auto &window:documentedRam2JReads(identity)){
+                Ram2JRead positionWindow=window;positionWindow.fields.clear();
+                for(const auto &field:window.fields)
+                    if(field.key==QStringLiteral("iac_forced_position_steps")||field.key==QStringLiteral("iac_selected_position_steps")||field.key==QStringLiteral("iac_commanded_position_steps"))positionWindow.fields.append(field);
+                if(positionWindow.fields.size()==3){read(positionWindow,&report);break;}
+            }
+            read(observationWord(QStringLiteral("_test2j_iac_demanded_half_steps"),layout.demanded,2,false),&report);
+            const auto pointer=observationWord(QStringLiteral("_test2j_calibration_pointer"),layout.pointer,4);
+            QVariantMap before,after,calibration;
+            if(read(pointer,&before)){
+                const quint32 base=before.value(pointer.fields.first().key).toUInt();
+                const auto word=[&](const QString &key,quint16 offset){read(activeCalibrationWord(key,base,offset),&calibration);};
+                word(QStringLiteral("_test2j_course_raw_half_steps"),layout.course);
+                word(QStringLiteral("_test2j_speed_raw_steps_s"),layout.speed);
+                word(QStringLiteral("_test2j_calibration_force_raw"),layout.force);
+                word(QStringLiteral("_test2j_timeout_calibration_raw"),layout.timeout);
+                word(QStringLiteral("_test2j_C2_calibration_raw"),layout.c2);
+                if(read(pointer,&after)&&before==after&&identity==MemsStructuredSample::ramIdentity2J(m_values)){
+                    report.insert(QStringLiteral("calibration_pointer_stable"),true);
+                    for(auto it=calibration.cbegin();it!=calibration.cend();++it)report.insert(it.key(),it.value());
+                }else{
+                    report.insert(QStringLiteral("calibration_pointer_stable"),false);
+                    auto available=m_values.value(QStringLiteral("_measurement_available")).toMap();
+                    for(auto it=calibration.cbegin();it!=calibration.cend();++it)available.insert(it.key(),false);
+                    m_values.insert(QStringLiteral("_measurement_available"),available);
+                }
+            }
+        } // documented address-dependent observations only
         reply.clear();
         if(!cancelled()&&transportUsable()&&exchange(QByteArray::fromHex("2109"),QByteArray::fromHex("6109"),400,cancelled,&reply)==Status::Positive){
             decodeMeasurement(0x09,reply,&m_values);
