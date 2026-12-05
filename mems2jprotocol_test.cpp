@@ -3217,6 +3217,39 @@ int main(int argc, char **argv)
         ok&=require(numeric2J(data,QStringLiteral("idle_steps"),QDateTime::currentMSecsSinceEpoch(),&value)&&value==-67,
             "negative IAC observation remains signed, not a fabricated zero");
     }
+    // P04: common measurements require a real finite receipt; a genuine
+    // zero and signed values stay valid. A failed read is not zero.
+    {
+        using namespace MemsStructuredSample;
+        QVariantMap data;
+        decodeMeasurement(0x09,QByteArray::fromHex("61090000"),&data);
+        const auto now=QDateTime::currentMSecsSinceEpoch();
+        double v=42;
+        ok&=require(numeric2J(data,"rpm",now,&v)&&v==0&&
+            drawMeasurementNeedle(true,false),"P04 real zero remains a measured zero");
+        beginMeasurementAttempt(&data,0x09);
+        ok&=require(!numeric2J(data,"rpm",now,&v)&&!drawMeasurementNeedle(true,true)&&
+            drawMeasurementNeedle(false,true),"P04 failed 2J read no false zero needle; legacy rendering unchanged");
+        decodeMeasurement(0x09,QByteArray::fromHex("61090384"),&data);
+        data.insert("rpm",QStringLiteral("not a number"));
+        ok&=require(!numeric2J(data,"rpm",now,&v),"P04 nonnumeric receipt cannot become zero");
+        data.insert("rpm",std::numeric_limits<double>::infinity());
+        ok&=require(!numeric2J(data,"rpm",now,&v),"P04 nonfinite receipt unavailable");
+        data.insert("rpm",QVariant());
+        ok&=require(!numeric2J(data,"rpm",now,&v),"P04 null receipt unavailable");
+        decodeMeasurement(0x09,QByteArray::fromHex("61090384"),&data);
+        data.insert("_terminal_receipt",true);
+        ok&=require(!numeric2J(data,"rpm",now,&v),"P04 terminal receipt is not a live gauge reading");
+        const auto feedback=expandedDisplayMax2J(200,200,210,200,true);
+        const auto error=expandedDisplayMax2J(200,200,350,200,true);
+        const auto throttle=expandedDisplayMax2J(90,90,92,90,true);
+        ok&=require(feedback==400&&expandedDisplayMax2J(200,feedback,100,200,true)==400&&
+            error==400&&expandedDisplayMax2J(200,error,0,200,false)==400&&
+            throttle==180&&expandedDisplayMax2J(90,throttle,5,90,true)==180,
+            "P04 feedback RPM-error and throttle bounds never contract between samples");
+        ok&=require(expandedDisplayMax2J(90,90,5000,90,false)==90,
+            "P04 absent throttle must not acquire a different unit or scale");
+    }
     // Lot 165: actual overview channels are scheduled each cycle, not
     // every 11th/12th cycle. Grouped packets may be shorter or refused.
     {

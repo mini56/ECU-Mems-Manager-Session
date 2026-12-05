@@ -25,6 +25,7 @@
 #include "overviewpage.h"
 #include <qledindicator/qledindicator.h>
 #include "applicationvisualstyle.h"
+#include "mems_structured_sample.h"
 
 namespace {
 
@@ -251,7 +252,9 @@ protected:
         needle.closeSubpath();
         p.setPen(Qt::NoPen);
         p.setBrush(kOrange);
-        p.drawPath(needle);
+        if(MemsStructuredSample::drawMeasurementNeedle(
+               !offline&&!schematic&&window()->property("session2JLiveGauge").toBool(),unavailable))
+            p.drawPath(needle);
         p.setPen(QPen(QColor("#707980"),large?1.3:1.0));
         p.setBrush(QColor("#273038"));
         p.drawEllipse(c,large?10.0:6.0,large?10.0:6.0);

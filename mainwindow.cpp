@@ -1747,13 +1747,22 @@ void MainWindow::renderStructuredPresentation(MemsEcuFamily sampleFamily,const Q
         return sampleFamily==MemsEcuFamily::Mems2J?MemsStructuredSample::currentDataRow2J(values,key,now):
             MemsStructuredSample::fieldCurrentForReport(values,key,now);
     };
+    const bool is2J=sampleFamily==MemsEcuFamily::Mems2J;
     const auto available=[&](const QString &key){return MemsStructuredSample::fieldAvailableForDisplay(values,key,now);};
+    const auto numericAvailable=[&](const QString &key){
+        double number=0;
+        return is2J?MemsStructuredSample::numeric2J(values,key,now,&number):available(key);
+    };
     const auto structuredLamp=[&](const char *name){
         const QString key=QString::fromLatin1(name);
         return available(key)?(values.value(key).toBool()?MemsPartial::Lamp::On:MemsPartial::Lamp::Off):MemsPartial::Lamp::Unknown;
     };
-    const bool is2J=sampleFamily==MemsEcuFamily::Mems2J;
     using Lamp=MemsPartial::Lamp;
+    setProperty("session2JLiveGauge",is2J&&!offline);
+    const auto expandedMax=[&](QObject *g,double base,double value,double step,bool accepted){
+        return MemsStructuredSample::expandedDisplayMax2J(base,
+            offline?base:g->property("sessionGaugeMax").toDouble(),value,step,accepted);
+    };
     double iacSteps=0;
     const bool iacKnown=is2J&&MemsStructuredSample::numeric2J(values,QStringLiteral("idle_steps"),now,&iacSteps);
     // A negative counter may occur during referencing, not proof of a
@@ -1804,7 +1813,7 @@ void MainWindow::renderStructuredPresentation(MemsEcuFamily sampleFamily,const Q
     }
     // The structured protocols already decode a lambda feedback percentage.
     // Keep its own scale and label: it is not the legacy signed trim offset.
-    const bool feedbackAvailable=available(QStringLiteral("lambda_feedback_percent"));
+    const bool feedbackAvailable=numericAvailable(QStringLiteral("lambda_feedback_percent"));
     const double feedback=values.value(QStringLiteral("lambda_feedback_percent")).toDouble();
     for(QObject *g:{static_cast<QObject*>(m_ui->m_short_term_correction),static_cast<QObject*>(m_ui->e_short_term_fuel_trim)}){
       g->setProperty("session220Unavailable",!feedbackAvailable);
@@ -1813,49 +1822,51 @@ void MainWindow::renderStructuredPresentation(MemsEcuFamily sampleFamily,const Q
       g->setProperty("session219Unit",QStringLiteral("%"));
       g->setProperty("sessionGaugeTitle",I18n::text(29127));
       g->setProperty("sessionGaugeMin",0.0);
-      g->setProperty("sessionGaugeMax",qMax(200.0,feedback));
+      g->setProperty("sessionGaugeMax",is2J?expandedMax(g,200.0,feedback,200.0,feedbackAvailable):qMax(200.0,feedback));
     }
     m_ui->e_short_term_fuel_trim->setProperty("session217LambdaUnavailable",!feedbackAvailable);
     m_ui->e_short_term_fuel_trim->setProperty("session217LambdaCorrection",false);
     // The 2J decoder provides a signed RPM deviation; MEMS 3 only a raw word.
-    const bool rpmErrorAvailable=available(QStringLiteral("rpm_error"));
+    const bool rpmErrorAvailable=numericAvailable(QStringLiteral("rpm_error"));
     const double rpmError=values.value(QStringLiteral("rpm_error")).toDouble();
     m_ui->e_idle_error->setProperty("session220Unavailable",!rpmErrorAvailable);
     m_ui->e_idle_error->setProperty("sessionCorrectionValue",rpmErrorAvailable?QVariant(rpmError):QVariant());
     m_ui->e_idle_error->setProperty("sessionGaugeTitle",I18n::text(29133));
-    m_ui->e_idle_error->setProperty("sessionGaugeMin",-qMax(200.0,qAbs(rpmError)));
-    m_ui->e_idle_error->setProperty("sessionGaugeMax",qMax(200.0,qAbs(rpmError)));
+    const double rpmErrorBound=is2J?expandedMax(m_ui->e_idle_error,200.0,qAbs(rpmError),200.0,rpmErrorAvailable):qMax(200.0,qAbs(rpmError));
+    m_ui->e_idle_error->setProperty("sessionGaugeMin",-rpmErrorBound);
+    m_ui->e_idle_error->setProperty("sessionGaugeMax",rpmErrorBound);
     const auto advanceKey=QStringLiteral("ignition_advance_deg");
-    const bool advanceAvailable=sampleFamily==MemsEcuFamily::Mems2J&&available(advanceKey);
+    const bool advanceAvailable=sampleFamily==MemsEcuFamily::Mems2J&&numericAvailable(advanceKey);
     m_ui->e_ignition_advance->setProperty("session220Unavailable",!advanceAvailable);
     m_ui->e_ignition_advance->setProperty("sessionCorrectionValue",advanceAvailable?values.value(advanceKey):QVariant());
     if(advanceAvailable)m_ui->e_ignition_advance->setValue(values.value(advanceKey).toDouble());
     const QString lambdaKey=is2J?QStringLiteral("lambda_sensor_estimated_mv"):QStringLiteral("lambda_mv");
     for(QObject *g:{static_cast<QObject*>(m_ui->m_lambda_voltage),static_cast<QObject*>(m_ui->e_lambda)}){
-        g->setProperty("session220Unavailable",!available(lambdaKey));
+        g->setProperty("session220Unavailable",!numericAvailable(lambdaKey));
         if(is2J){
             g->setProperty("sessionGaugeTitle",I18n::mems2JAdditionalLabel(lambdaKey,QStringLiteral("Tension sonde lambda estimée")));
             g->setProperty("sessionGaugeMin",0.0);
             g->setProperty("sessionGaugeMax",1000.0);
-            g->setProperty("sessionCorrectionValue",available(lambdaKey)?values.value(lambdaKey):QVariant());
+            g->setProperty("sessionCorrectionValue",numericAvailable(lambdaKey)?values.value(lambdaKey):QVariant());
         }else for(const char *p:{"sessionGaugeTitle","sessionGaugeMin","sessionGaugeMax","sessionCorrectionValue"})
             g->setProperty(p,QVariant());
     }
-    m_ui->m_revCounter_exhaust->setProperty("session220Unavailable",!available(QStringLiteral("rpm")));
-    m_ui->m_revCounter->setProperty("session220Unavailable",!available(QStringLiteral("rpm")));
-    m_ui->m_mapGauge->setProperty("session220Unavailable",!available(QStringLiteral("map_kpa")));
-    m_ui->m_battery->setProperty("session220Unavailable",!available(QStringLiteral("battery_v")));
+    m_ui->m_revCounter_exhaust->setProperty("session220Unavailable",!numericAvailable(QStringLiteral("rpm")));
+    m_ui->m_revCounter->setProperty("session220Unavailable",!numericAvailable(QStringLiteral("rpm")));
+    m_ui->m_mapGauge->setProperty("session220Unavailable",!numericAvailable(QStringLiteral("map_kpa")));
+    m_ui->m_battery->setProperty("session220Unavailable",!numericAvailable(QStringLiteral("battery_v")));
     // Both lambda gauges were updated together above.
-    const bool throttleDegrees=offline?is2J:values.contains(QStringLiteral("throttle_deg"));
-    const bool throttleAvailable=available(throttleDegrees?QStringLiteral("throttle_deg"):QStringLiteral("throttle_mv"));
+    const bool throttleDegrees=is2J||(!offline&&values.contains(QStringLiteral("throttle_deg")));
+    const bool throttleAvailable=numericAvailable(throttleDegrees?QStringLiteral("throttle_deg"):QStringLiteral("throttle_mv"));
     const double throttle=values.value(throttleDegrees?QStringLiteral("throttle_deg"):QStringLiteral("throttle_mv")).toDouble();
     m_ui->m_throttle_pos->setProperty("session220Unavailable",!throttleAvailable);
     m_ui->m_throttle_pos->setProperty("sessionCorrectionValue",throttleAvailable?QVariant(throttle):QVariant());
     m_ui->m_throttle_pos->setProperty("sessionGaugeTitle",I18n::text(throttleDegrees?29125:29151));
     m_ui->m_throttle_pos->setProperty("session219Unit",throttleDegrees?QStringLiteral("°"):QStringLiteral("mV"));
     m_ui->m_throttle_pos->setProperty("sessionGaugeMin",0.0);
-    m_ui->m_throttle_pos->setProperty("sessionGaugeMax",qMax(throttleDegrees?90.0:5000.0,throttle));
-    const bool idleAvailable=available(QStringLiteral("idle_steps"));
+    const double throttleBase=throttleDegrees?90.0:5000.0;
+    m_ui->m_throttle_pos->setProperty("sessionGaugeMax",is2J?expandedMax(m_ui->m_throttle_pos,throttleBase,throttle,throttleBase,throttleAvailable):qMax(throttleBase,throttle));
+    const bool idleAvailable=numericAvailable(QStringLiteral("idle_steps"));
     const double idle=values.value(QStringLiteral("idle_steps")).toDouble();
     m_ui->m_idle_position->setProperty("session220Unavailable",!idleAvailable);
     m_ui->m_idle_position->setProperty("sessionCorrectionValue",idleAvailable?QVariant(idle):QVariant());
@@ -1896,14 +1907,14 @@ void MainWindow::renderStructuredPresentation(MemsEcuFamily sampleFamily,const Q
     }
     // This existing overview gauge is labelled Dwell, not injection pulse.
     if(auto *dwell=findChild<QObject*>(QStringLiteral("m_injector_time"))){
-      const bool valid=sampleFamily==MemsEcuFamily::Mems2J&&available(QStringLiteral("coil1_ms"))&&
+      const bool valid=sampleFamily==MemsEcuFamily::Mems2J&&numericAvailable(QStringLiteral("coil1_ms"))&&
         MemsStructuredSample::coilWordWithoutDuration(values,QStringLiteral("coil1_ms"),now).isEmpty();
       dwell->setProperty("session220Unavailable",!valid);
       dwell->setProperty("sessionCorrectionValue",valid?values.value(QStringLiteral("coil1_ms")):QVariant());
       dwell->setProperty("session2JDwell",sampleFamily==MemsEcuFamily::Mems2J);
     }
-    m_ui->m_waterTempGauge->setProperty("session220Unavailable",!available(QStringLiteral("coolant_c")));
-    m_ui->m_airTempGauge->setProperty("session220Unavailable",!available(QStringLiteral("intake_c")));
+    m_ui->m_waterTempGauge->setProperty("session220Unavailable",!numericAvailable(QStringLiteral("coolant_c")));
+    m_ui->m_airTempGauge->setProperty("session220Unavailable",!numericAvailable(QStringLiteral("intake_c")));
     const bool continuing2J=is2J&&!offline&&m_ui->raw->property("session2JRawRows").toBool()&&
         m_ui->raw->property("sessionRawHasLayout").toBool();
     // Do not restore legacy names/placeholders and then overwrite them
@@ -2026,7 +2037,12 @@ void MainWindow::displayDiagnosticReceipt(MemsEcuFamily sampleFamily,
     }
     setProperty("session221DisplayConnected",true);
     const qint64 now=QDateTime::currentMSecsSinceEpoch();
-    const auto available=[&](const QString &key){return MemsStructuredSample::fieldAvailableForDisplay(values,key,now);};
+    const auto available=[&](const QString &key){
+        double number=0;
+        return sampleFamily==MemsEcuFamily::Mems2J?
+            MemsStructuredSample::numeric2J(values,key,now,&number):
+            MemsStructuredSample::fieldAvailableForDisplay(values,key,now);
+    };
     renderStructuredPresentation(sampleFamily,values,faults,now);
 
     if (m_diagnosticPanel) m_diagnosticPanel->update2JData(values,faults,family);
@@ -2085,6 +2101,7 @@ void MainWindow::displayDiagnosticReceipt(MemsEcuFamily sampleFamily,
     // Recording consumes the worker's immutable receipt, not this live cache.
     return;
   }
+  setProperty("session2JLiveGauge",false);
   if(property("session2JAdjustmentLabels").toBool()){
     m_ui->emi_shorttermftrim->setText(property("session2JFuelLabelText").toString());
     m_ui->emi_shorttermftrim->setToolTip(property("session2JFuelLabelTip").toString());
@@ -3140,6 +3157,7 @@ void MainWindow::refreshConnectionHeader()
 
   if(!m_reconnectPolicy.connected()){
     setProperty("session221DisplayConnected",false);
+    setProperty("session2JLiveGauge",false);
     for(QObject *g:{static_cast<QObject*>(m_ui->m_short_term_correction),static_cast<QObject*>(m_ui->m_waterTempGauge),static_cast<QObject*>(m_ui->m_airTempGauge)})g->setProperty("session220Unavailable",true);
   }
   const bool disconnected = isEcuDisconnected();

@@ -313,3 +313,5 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 - [Lot 176 — P02 clôturée sur sources](SUIVI_CORRECTIONS_SESSION_354.md#lot-176--p02--contrôle-de-fin-et-correction-des-dernières-conditions-de-reprise) : génération distincte par 23, dernier contrôle RX, retour actionneur incertain, quota partagé avec tests et reconnexion après fermeture. P03 devient courante; essais matériels P12, aucun run.
 
 - [Lot 177 — P03 clôturée sur sources](SUIVI_CORRECTIONS_SESSION_354.md#lot-177--p03--contrôle-de-fin-du-tampon-128-mio-et-de-la-sauvegarde) : barrière multifichier, acceptation RAM pendant erreur transitoire, derniers reçus à la fermeture 2J, erreurs de finalisation et tests ciblés. P04 courante; essais P12, aucun run.
+
+- [Lot 178 — P04 stabilité des cadrans et faux zéros](SUIVI_CORRECTIONS_SESSION_354.md#lot-178--p04--correction-des-dernières-instabilités-de-cadrans-et-des-faux-zéros) : disponibilité numérique unique, échelles non contractantes, papillon degré 2J, aiguille absente si indisponible en live 2J. P04 ouverte, tests non exécutés. Aucun run.

@@ -25,6 +25,7 @@
 #include "overviewpage.h"
 #include "applicationvisualstyle.h"
 #include "mems219_units.h"
+#include "mems_structured_sample.h"
 
 namespace {
 
@@ -261,7 +262,9 @@ protected:
         needle.closeSubpath();
         p.setPen(Qt::NoPen);
         p.setBrush(QColor("#ff7417"));
-        p.drawPath(needle);
+        if(MemsStructuredSample::drawMeasurementNeedle(
+               !offline()&&m_owner&&m_owner->property("session2JLiveGauge").toBool(),unavailable()))
+            p.drawPath(needle);
 
         p.setPen(QPen(QColor("#77838a"),1.0));
         p.setBrush(QColor("#293239"));

@@ -145,7 +145,9 @@ inline bool numeric2J(const QVariantMap &values,const QString &key,qint64 now,do
     if(!number||values.value(QStringLiteral("_terminal_receipt")).toBool()||
        !fieldAvailableForDisplay(values,key,now))return false;
     bool ok=false;
-    const double v=values.value(key).toDouble(&ok);
+    const QVariant stored=values.value(key);
+    if(!stored.isValid()||stored.isNull())return false;
+    const double v=stored.toDouble(&ok);
     if(!ok||!qIsFinite(v))return false;
     *number=v;return true;
 }

@@ -16,6 +16,11 @@ inline double expandedDisplayMin2J(double base,double previous,double value,doub
     if(accepted&&std::isfinite(value)&&value<bound&&step>0)bound=std::floor(value/step)*step;
     return bound;
 }
+// Preserve the historical resting needle offline and all other ECU families.
+// In a live 2J view an unavailable field is not a measured zero.
+inline bool drawMeasurementNeedle(bool live2J,bool unavailable){
+    return !live2J||!unavailable;
+}
 inline bool fresh(std::int64_t received,std::int64_t now){
     return received>0&&now>=received&&now-received<=3000;
 }
