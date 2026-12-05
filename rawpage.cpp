@@ -128,10 +128,9 @@ static void set2JScroll(QWidget *page,bool active)
 // a preceding row. Never follow the bottom of the growing catalogue.
 class Raw2JScrollAnchor {
 public:
-    explicit Raw2JScrollAnchor(QWidget *p):page(p),scroll(rawScroll(p)){
-        if(!scroll||!page->isVisible())return;
-        old=scroll->verticalScrollBar()->value();
-        if(old<=0)return;
+    explicit Raw2JScrollAnchor(QWidget *p,bool active=true):page(p),scroll(rawScroll(p)){
+        if(!active||!scroll||!page->isVisible())return;
+        if(scroll->verticalScrollBar()->value()<=0)return;
         // Anchor only the description cell of a data row, never a help
         // overlay or a value cell whose alignment can change on wrapping.
         auto inspect=[&](QGridLayout *grid){
@@ -162,7 +161,7 @@ private:
     QWidget *page;
     QScrollArea *scroll;
     QPointer<QLabel> anchor;
-    int old=0,top=0;
+    int top=0;
 };
 // Use the same column ratios as the existing grid. Row minimums may
 // grow for real longer text, but cannot shrink on subsequent receipts.
@@ -232,12 +231,13 @@ QString raw2JTemperatureHelp(const QString &key)
 void updateRawData2JBytes(QWidget *page,const QVariantMap &values,bool offline)
 {
     if(!page)return;
+    auto *state=raw2JState(page);
+    const bool samePresentation=page->property("session2JRawRows").toBool()&&state->offline==offline;
+    Raw2JScrollAnchor anchor(page,samePresentation);
     page->setProperty("session2JRawRows",true);
     set2JScroll(page,true);
     const auto rows=offline?MemsStructuredSample::catalogue2JDisplayRows():MemsStructuredSample::received2JDisplayRows(values,QDateTime::currentMSecsSinceEpoch());
-    auto *state=raw2JState(page);
     if(state->offline!=offline){state->columns.clear();state->resetGeometry();state->offline=offline;}
-    Raw2JScrollAnchor anchor(page);
     MemsStructuredSample::updateStable2JColumns(state->columns,rows,{0,0});
     int which=0;
     for(const char *id:{"raw_1","raw_2"}){
@@ -335,7 +335,7 @@ void fitRawDataPage(QWidget *page)
     if (!left || !right) return;
 
     const bool twoJ=page->property("session2JRawRows").toBool();
-    Raw2JScrollAnchor anchor(page);
+    Raw2JScrollAnchor anchor(page,twoJ);
     page->setMinimumWidth(0);
     if(!twoJ)page->setMinimumHeight(0);
     page->setMaximumSize(QWIDGETSIZE_MAX,QWIDGETSIZE_MAX);

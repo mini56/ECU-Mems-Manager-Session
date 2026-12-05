@@ -69,6 +69,7 @@
 #include <QtMath>
 #include <QScrollArea>
 #include <QScrollBar>
+#include <QPointer>
 #include <QStandardPaths>
 #include <QTabWidget>
 #include <QTimer>
@@ -797,7 +798,7 @@ bool verifyUi(MainWindow &window)
             const int oldMaximum=scroll?scroll->maximumHeight():QWIDGETSIZE_MAX;
             if(scroll){tabs->setCurrentIndex(rawIndex);scroll->setMaximumHeight(120);}
             QCoreApplication::processEvents();fitRawDataPage(raw);QCoreApplication::processEvents();
-            QLabel *readRow=nullptr;int readOffset=0;
+            QPointer<QLabel> readRow;int readOffset=0;
             if(scroll){
                 auto *bar=scroll->verticalScrollBar();
                 bar->setValue(bar->maximum()/2);
@@ -805,13 +806,14 @@ bool verifyUi(MainWindow &window)
                     auto *grid=qobject_cast<QGridLayout*>(panel->layout());
                     for(int row=0;grid&&row<grid->count()/4;++row){
                         auto *label=qobject_cast<QLabel*>(grid->itemAtPosition(row,1)->widget());
+                        if(!label||!label->isVisible())continue;
                         const int y=label->mapTo(scroll->viewport(),QPoint()).y();
-                        if(label->isVisible()&&y<=0&&(!readRow||y>readOffset)){readRow=label;readOffset=y;}
+                        if(y<=0&&(!readRow||y>readOffset)){readRow=label;readOffset=y;}
                     }
                 }
             }
             const auto rawAnchored=[&](){
-                return scroll&&readRow&&scroll->verticalScrollBar()->value()>0&&
+                return scroll&&readRow&&readRow->isVisible()&&scroll->verticalScrollBar()->value()>0&&
                     qAbs(readRow->mapTo(scroll->viewport(),QPoint()).y()-readOffset)<=1;
             };
             const bool initiallyAnchored=rawAnchored();
@@ -855,7 +857,6 @@ bool verifyUi(MainWindow &window)
                 }
         if(batteryTable){
             auto *identity=batteryTable->item(batteryRow,0);
-            const int width=batteryTable->columnWidth(0);
             // Put a real viewport below the row which will grow. Restrict
             // only the test viewport; restore the normal UI afterwards.
             auto *tabs=window.findChild<QTabWidget*>(QStringLiteral("Tab_main"));
@@ -867,6 +868,7 @@ bool verifyUi(MainWindow &window)
             if(summaryIndex>=0)tabs->setCurrentIndex(summaryIndex);
             batteryTable->setMaximumHeight(120);
             QCoreApplication::processEvents();
+            const int width=batteryTable->columnWidth(0);
             int target=batteryRow+1;
             while(target<batteryTable->rowCount()&&batteryTable->isRowHidden(target))++target;
             if(target<batteryTable->rowCount())
@@ -883,8 +885,8 @@ bool verifyUi(MainWindow &window)
             auto words=longer.value("_received").toMap();words.insert("battery_v",QString(120,QLatin1Char('A')));
             longer.insert("_received",words);
             summary->update2JData(longer,QStringLiteral("MEMS 2J"));
-            const int grown=batteryTable->rowHeight(batteryRow);
             QCoreApplication::processEvents();
+            const int grown=batteryTable->rowHeight(batteryRow);
             const auto stillAnchored=[&](){
                 return scrolled&&batteryTable->rowAt(0)==first&&batteryTable->item(first,0)==firstItem&&
                     qAbs(batteryTable->rowViewportPosition(first)-offset)<=1;

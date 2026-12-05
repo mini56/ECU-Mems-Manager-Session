@@ -94,6 +94,11 @@ public:
     void restore() const{
         if(row<0||row>=table->rowCount()||table->isRowHidden(row))return;
         auto *bar=table->verticalScrollBar();
+        if(table->rowViewportPosition(row)==offset)return;
+        // Qt 5 batches section resize geometry; settle the new scrollbar
+        // range before restoring a position beyond the previous maximum.
+        // No relayout for an ordinary sample with an unchanged anchor.
+        table->doItemsLayout();
         const int delta=table->rowViewportPosition(row)-offset;
         if(delta)bar->setValue(bar->value()+delta);
     }
