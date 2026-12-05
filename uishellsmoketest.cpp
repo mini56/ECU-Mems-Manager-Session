@@ -698,6 +698,15 @@ bool verifyUi(MainWindow &window)
         sample.insert(QStringLiteral("_measurement_available"),status);
         sample.insert(QStringLiteral("_measurement_packets"),QVariantMap{{QStringLiteral("0C"),QByteArray::fromHex("610c00000000")}});
         sample.insert(QStringLiteral("_measurement_packets_at"),QVariantMap{{QStringLiteral("0C"),receiptAt}});
+        QVector<QVector<int>> ordinaryHeights;
+        QVector<int> ordinaryModes,ordinaryPolicies;
+        for(auto *table:summary->findChildren<QTableWidget*>()){
+            QVector<int> heights;
+            for(int row=0;row<table->rowCount();++row)heights.append(table->rowHeight(row));
+            ordinaryHeights.append(heights);
+            ordinaryModes.append(int(table->verticalScrollMode()));
+            ordinaryPolicies.append(int(table->verticalScrollBarPolicy()));
+        }
         summary->update2JData(sample,QStringLiteral("MEMS 2J"));
         ok=check(visibleRows()==36,"Every decoded 2J field, four received 0C bytes and real refusal must have a row")&&ok;
         bool raw1=false,raw2=false,rawBattery=false,yes=false,extraByte=false,refused=false;
@@ -774,6 +783,31 @@ bool verifyUi(MainWindow &window)
             for(auto *panel:raw->findChildren<QWidget*>(QStringLiteral("structured2JBytes")))
                 rawRows+=panel->layout()->count()/4;
             ok=check(rawRows==9&&raw->property("session2JRawRows").toBool(),"raw data page shows eight actual bytes and refusal")&&ok;
+            // P05: use a real decoded temperature block with identical row
+            // identities across failure and recovery, not artificial fields.
+            QVariantMap temperatures=completeReceipt;
+            Mems2JProtocol::decodeMeasurement(0x00,QByteArray::fromHex("61000b100b100b1008b80b140b140251108800fc08b8"),&temperatures);
+            updateRawData2JBytes(raw,temperatures);
+            Mems2JProtocol::beginMeasurementAttempt(&temperatures,0x00);
+            updateRawData2JBytes(raw,temperatures);
+            QVector<QLabel*> labels;QVector<int> minima;
+            for(auto *panel:raw->findChildren<QWidget*>(QStringLiteral("structured2JBytes"))){
+                auto *grid=qobject_cast<QGridLayout*>(panel->layout());
+                for(int row=0;grid&&row<grid->count()/4;++row){
+                    labels.append(qobject_cast<QLabel*>(grid->itemAtPosition(row,1)->widget()));
+                    minima.append(grid->rowMinimumHeight(row));
+                }
+            }
+            Mems2JProtocol::decodeMeasurement(0x00,QByteArray::fromHex("61000b100b100b1008b80b140b140251108800fc08b8"),&temperatures);
+            updateRawData2JBytes(raw,temperatures);
+            int i=0;bool stable=true;
+            for(auto *panel:raw->findChildren<QWidget*>(QStringLiteral("structured2JBytes"))){
+                auto *grid=qobject_cast<QGridLayout*>(panel->layout());
+                for(int row=0;grid&&row<grid->count()/4;++row,++i)
+                    stable=stable&&i<labels.size()&&grid->itemAtPosition(row,1)->widget()==labels.at(i)&&
+                        grid->rowMinimumHeight(row)>=minima.at(i);
+            }
+            ok=check(stable&&i==labels.size(),"P05 raw row identity and noncontracting height after read recovery")&&ok;
             clearRawData2JBytes(raw);
             ok=check(!raw->property("session2JRawRows").toBool(),"legacy raw data layout restored")&&ok;
         }
@@ -801,12 +835,24 @@ bool verifyUi(MainWindow &window)
                      batteryTable->verticalScrollMode()==QAbstractItemView::ScrollPerPixel,
                      "P05 stable summary row and column after long/short received text")&&ok;
         }else ok=check(false,"P05 battery row available")&&ok;
+        summary->update2JData(QVariantMap(),QStringLiteral("MEMS 2J"),false,true);
+        summary->update2JData(completeReceipt,QStringLiteral("MEMS 2J"));
         summary->update2JData(QVariantMap(),QStringLiteral("MEMS 3"));
         for(auto *table:summary->findChildren<QTableWidget*>())
             ok=check(!table->property("session2JStableGeometry").toBool(),"P05 legacy geometry restored")&&ok;
         ok=check(visibleRows()==12,"Every acquired MEMS 3 field must have a row")&&ok;
         summary->showNaDocumentation();
         ok=check(visibleRows()==56,"All 56 rows restored after family change")&&ok;
+        int tableIndex=0;
+        for(auto *table:summary->findChildren<QTableWidget*>()){
+            bool same=tableIndex<ordinaryHeights.size()&&table->rowCount()==ordinaryHeights.at(tableIndex).size()&&
+                int(table->verticalScrollMode())==ordinaryModes.at(tableIndex)&&
+                int(table->verticalScrollBarPolicy())==ordinaryPolicies.at(tableIndex);
+            for(int row=0;same&&row<table->rowCount();++row)
+                same=table->rowHeight(row)==ordinaryHeights.at(tableIndex).at(row);
+            ok=check(same,"P05 ordinary row heights and scrolling restored after offline/live 2J")&&ok;
+            ++tableIndex;
+        }
     }
 
 

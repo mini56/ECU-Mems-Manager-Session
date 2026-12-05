@@ -14,6 +14,7 @@
 #include <QPointer>
 #include <QTimer>
 #include <QEvent>
+#include <QResizeEvent>
 #include <QDateTime>
 #include "i18n.h"
 #include "mems_structured_sample_qt.h"
@@ -86,8 +87,12 @@ public:
 protected:
     bool eventFilter(QObject *watched,QEvent *event) override{
         Q_UNUSED(watched);
+        // A change in content height is already handled by fitRawDataPage.
+        // Do not schedule another pass for each such height-only resize.
+        const bool changedWidth=event->type()==QEvent::Resize&&
+            static_cast<QResizeEvent*>(event)->size().width()!=static_cast<QResizeEvent*>(event)->oldSize().width();
         if(page->property("session2JRawRows").toBool()&&
-           (event->type()==QEvent::Resize||event->type()==QEvent::FontChange)&&!scheduled){
+           (changedWidth||event->type()==QEvent::FontChange||event->type()==QEvent::Show)&&!scheduled){
             scheduled=true;
             QTimer::singleShot(0,this,[this]{
                 scheduled=false;
@@ -163,8 +168,19 @@ static void stabilizeRaw2JRows(QGridLayout *grid,int width,int floor){
             auto *label=item?qobject_cast<QLabel*>(item->widget()):nullptr;
             if(!label||label->isHidden())continue;
             // Conservative width; QLabel measures its own actual wrapping.
-            const int cellWidth=qMax(1,available*ratios[col]/12-2);
-            needed=qMax(needed,qMax(floor,label->wordWrap()?label->heightForWidth(cellWidth)+2:label->sizeHint().height()));
+            int cellWidth=qMax(1,available*ratios[col]/12-2);
+            // After layout activation the real cell can be narrower than
+            // the ratio (e.g. minimum width of a neighbouring column).
+            const int actual=grid->cellRect(row,col).width();
+            if(grid->geometry().width()==width&&actual>0)cellWidth=qMin(cellWidth,actual);
+            const QVariantList measureKey{label->text(),label->font().toString(),cellWidth,int(label->wordWrap()),floor};
+            int measured=label->property("session2JMeasuredHeight").toInt();
+            if(measured<=0||label->property("session2JMeasureKey").toList()!=measureKey){
+                measured=qMax(floor,label->wordWrap()?label->heightForWidth(cellWidth)+2:label->sizeHint().height());
+                label->setProperty("session2JMeasureKey",measureKey);
+                label->setProperty("session2JMeasuredHeight",measured);
+            }
+            needed=qMax(needed,measured);
         }
         // A spanning child panel is handled by the outer layout separately.
         auto *first=grid->itemAtPosition(row,0);
@@ -345,6 +361,16 @@ void fitRawDataPage(QWidget *page)
         grid->setColumnStretch(1,6);  // Description
         grid->setColumnStretch(2,2);  // ECU value
         grid->setColumnStretch(3,3);  // Converted value
+        // Do not distribute the surplus height of the taller parallel
+        // column between the shorter column's rows. Restore the original
+        // alignment on return to the historical non-2J grid.
+        if(twoJ&&!grid->property("session2JSavedAlignment").isValid()){
+            grid->setProperty("session2JSavedAlignment",int(grid->alignment()));
+            grid->setAlignment(Qt::AlignTop);
+        }else if(!twoJ&&grid->property("session2JSavedAlignment").isValid()){
+            grid->setAlignment(Qt::Alignment(grid->property("session2JSavedAlignment").toInt()));
+            grid->setProperty("session2JSavedAlignment",QVariant());
+        }
 
         const QFont rowFont=DataPageTypography::body(block->font());
         const int textHeight=QFontMetrics(rowFont).height();

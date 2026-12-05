@@ -319,3 +319,5 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 - [Lot 179 — P04 clôturée sur sources](SUIVI_CORRECTIONS_SESSION_354.md#lot-179--p04--clôture-des-conversions-et-des-dernières-incohérences-physiques-sur-sources) : concordance exacte secours 252/593 avec −248/−213,9 °C, contrôle des unités, mots de charge négatifs 1–3 et historique; P05 courante, preuves matérielles P12, aucun run.
 
 - [Lot 180 — P05 géométrie des tableaux](SUIVI_CORRECTIONS_SESSION_354.md#lot-180--p05--stabilisation-de-la-géométrie-des-deux-pages) : minima non contractants, largeur de barre stable, ancrage du défilement, géométrie 2J et restauration. Contrôle de fin restant; aucun run.
+
+- [Lot 181 — P05 restauration et cache géométrique](SUIVI_CORRECTIONS_SESSION_354.md#lot-181--p05--contrôle-de-restauration-et-réduction-du-coût-de-mise-en-page) : sauvegarde avant masquage, transition offline/live, mesure seulement sur texte/contexte modifié, alignement, tests de restauration. P05 ouverte. Aucun run.

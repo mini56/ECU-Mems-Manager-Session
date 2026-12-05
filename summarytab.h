@@ -45,7 +45,7 @@ protected:
 private:
     int addRow(const QString &label);
     void update2JReceiptRows(const QVariantMap &values,int knownCount,bool offline=false);
-    void clear2JReceiptRows();
+    void clear2JReceiptRows(bool keepGeometry=false);
     MemsStructuredSample::Stable2JColumns m_stable2JColumns;
     bool m_stable2JOffline=false;
     void setFaultTextRows(const QVector<int> &rows);

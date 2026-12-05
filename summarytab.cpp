@@ -53,7 +53,8 @@ static void setSummary2JGeometry(QTableWidget *table,bool active){
     const char *role="session2JSavedGeometry";
     if(active){
         QVariantList heights,widths;
-        for(int r=0;r<table->rowCount();++r)heights.append(table->verticalHeader()->sectionSize(r));
+        for(int r=0;r<table->rowCount();++r)
+            heights.append(table->isRowHidden(r)?table->verticalHeader()->defaultSectionSize():table->rowHeight(r));
         for(int c=0;c<4;++c)widths.append(table->columnWidth(c));
         table->setProperty(role,QVariantMap{
             {"heights",heights},{"widths",widths},{"scroll",int(table->verticalScrollBarPolicy())},
@@ -69,6 +70,7 @@ static void setSummary2JGeometry(QTableWidget *table,bool active){
         table->setProperty("session2JStableGeometry",false);
         table->setProperty("session2JHeightContext",QVariant());
         table->setProperty("session2JRowHeights",QVariant());
+        table->setProperty("session2JRowTexts",QVariant());
         table->setVerticalScrollBarPolicy(Qt::ScrollBarPolicy(saved.value("scroll").toInt()));
         table->setVerticalScrollMode(QAbstractItemView::ScrollMode(saved.value("mode").toInt()));
         table->setWordWrap(saved.value("wrap").toBool());
@@ -94,22 +96,34 @@ static void sizeStable2JTable(QTableWidget *table){
     const int widths[]={parameter,help,ecu,qMax(interpreted,width-parameter-help-ecu)};
     for(int col=0;col<4;++col)if(table->columnWidth(col)!=widths[col])table->setColumnWidth(col,widths[col]);
     const QString context=QString::number(width)+QLatin1Char(':')+table->font().toString()+QLatin1Char(':')+QString::number(interpreted);
-    auto heights=table->property("session2JHeightContext").toString()==context?
-        table->property("session2JRowHeights").toList():QVariantList{};
+    const bool sameContext=table->property("session2JHeightContext").toString()==context;
+    auto heights=sameContext?table->property("session2JRowHeights").toList():QVariantList{};
+    auto texts=sameContext?table->property("session2JRowTexts").toList():QVariantList{};
     while(heights.size()<table->rowCount())heights.append(0);
+    while(texts.size()<table->rowCount())texts.append(QVariant());
     const int floor=table->verticalHeader()->defaultSectionSize();
     const int pad=2*qMax(2,table->style()->pixelMetric(QStyle::PM_FocusFrameHMargin,nullptr,table)+1)+2;
     for(int row=0;row<table->rowCount();++row){
         if(table->isRowHidden(row))continue;
-        int needed=floor;
-        for(int col:{0,2,3})if(auto *item=table->item(row,col))
-            needed=qMax(needed,wrapped2JHeight(item->text(),table->font(),widths[col]-pad)+pad);
-        const int height=qMax(needed,heights.at(row).toInt());
-        heights[row]=height;
+        QStringList rowText;
+        for(int col:{0,2,3})rowText.append(table->item(row,col)?table->item(row,col)->text():QString());
+        int height=heights.at(row).toInt();
+        // Reflow only a changed row or a changed layout context. Receipt
+        // timestamps and help bubbles are not part of the row geometry.
+        if(height<=0||texts.at(row).toStringList()!=rowText){
+            int needed=floor;
+            const int columns[]={0,2,3};
+            for(int i=0;i<3;++i)
+                needed=qMax(needed,wrapped2JHeight(rowText.at(i),table->font(),widths[columns[i]]-pad)+pad);
+            height=qMax(needed,height);
+            heights[row]=height;
+            texts[row]=rowText;
+        }
         if(table->rowHeight(row)!=height)table->setRowHeight(row,height);
     }
     table->setProperty("session2JHeightContext",context);
     table->setProperty("session2JRowHeights",heights);
+    table->setProperty("session2JRowTexts",texts);
     if(first>=0&&!table->isRowHidden(first))
         table->verticalScrollBar()->setValue(table->verticalScrollBar()->value()+table->rowViewportPosition(first)-offset);
 }
@@ -766,21 +780,25 @@ void SummaryTab::updatePartialOrdinaryRows(const QVariantMap &rows,bool partial)
 
 // The legacy tables retain their original row indexes. Only additional
 // received 2J byte rows are appended, distributed across the three tables.
-void SummaryTab::clear2JReceiptRows()
+void SummaryTab::clear2JReceiptRows(bool keepGeometry)
 {
     m_stable2JColumns.clear();
     int i=0;
     for(auto *table:{m_table0,m_table1,m_table2}){
         const int base=qMin(m_rowsPerTable,qMax(0,m_rowCount-i*m_rowsPerTable));
         if(table->rowCount()>base)table->setRowCount(base);
-        setSummary2JGeometry(table,false);
+        if(keepGeometry){
+            table->setProperty("session2JHeightContext",QVariant());
+            table->setProperty("session2JRowHeights",QVariant());
+            table->setProperty("session2JRowTexts",QVariant());
+            table->verticalScrollBar()->setValue(0);
+        }else setSummary2JGeometry(table,false);
         ++i;
     }
 }
 void SummaryTab::update2JReceiptRows(const QVariantMap &values,int knownCount,bool offline)
 {
     const auto rows=offline?MemsStructuredSample::catalogue2JDisplayRows():MemsStructuredSample::received2JDisplayRows(values,QDateTime::currentMSecsSinceEpoch());
-    if(m_stable2JOffline!=offline){clear2JReceiptRows();m_stable2JOffline=offline;}
     QList<int> knownCounts;
     for(int i=0;i<3;++i){
         const int base=qMin(m_rowsPerTable,qMax(0,m_rowCount-i*m_rowsPerTable));
@@ -792,7 +810,6 @@ void SummaryTab::update2JReceiptRows(const QVariantMap &values,int knownCount,bo
         const int base=qMin(m_rowsPerTable,qMax(0,m_rowCount-i*m_rowsPerTable));
         const auto &stable=m_stable2JColumns.at(i);
         const int n=stable.size();
-        setSummary2JGeometry(table,true);
         if(table->rowCount()!=base+n)table->setRowCount(base+n);
         for(int j=0;j<n;++j){
             const auto &entry=stable.at(j);
@@ -864,6 +881,13 @@ void SummaryTab::update2JData(const QVariantMap &values, const QString &family,b
   const bool is3=family==QStringLiteral("MEMS 3");
   const bool is2J=!partial&&!is3;
   if(!is2J)clear2JReceiptRows();
+  else{
+      // Save the historical geometry BEFORE hiding base rows. A 2J
+      // offline/live transition resets only the 2J cache, not the snapshot
+      // of the geometry belonging to the other ECU families.
+      if(m_stable2JOffline!=offline){clear2JReceiptRows(true);m_stable2JOffline=offline;}
+      for(auto *table:{m_table0,m_table1,m_table2})setSummary2JGeometry(table,true);
+  }
   const auto protocolFields=MemsStructuredDisplay::fields(is3);
   const Field *fields=partial?fieldsPartial:protocolFields.rows;
   const int count=partial?int(sizeof(fieldsPartial)/sizeof(fieldsPartial[0])):protocolFields.count;
