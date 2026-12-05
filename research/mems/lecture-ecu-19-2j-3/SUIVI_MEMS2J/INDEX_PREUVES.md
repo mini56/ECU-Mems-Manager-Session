@@ -258,3 +258,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - [Lot 168 — Gain nominal constructeur LM1964](SUIVI_CORRECTIONS_SESSION_354.md#lot-168--confirmation-constructeur-du-gain-nominal-et-préparation-de-la-correction-lambda) : gain 4,5 et sortie de remplacement documentés, audit des consommateurs, limites de calibration et intégration à autoriser. Aucun changement de programme ni run.
 
 - [Lot 169 — Correction nominale lambda 2J](SUIVI_CORRECTIONS_SESSION_354.md#lot-169--intégration-de-lestimation-lambda-nominale-mems-2j) : clé distincte, deux cadrans 0–1000 mV, catalogue et journal, relecture sans double conversion, six catalogues vérifiés ; tests C++ non exécutés et mesure physique à valider. Aucun run.
+
+- [Lot 170 — Audit et corrections stabilité](SUIVI_CORRECTIONS_SESSION_354.md#lot-170--audit-de-la-session-354-et-corrections-ciblées-r03r04) : priorité Aperçu indépendante de la journalisation, échelles injection/IAC sans contraction, affichage signé et demi-pas, preuves ASM du recalage et des angles; R02 et qualification thermique restent ouverts. Tests sources non exécutés, aucun run.

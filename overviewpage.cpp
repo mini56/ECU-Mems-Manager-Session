@@ -279,7 +279,9 @@ protected:
         p.setPen(darkTheme?QColor("#ffffff"):QColor("#101820"));
         const bool oneDecimalValue=batteryGauge || advanceGauge ||
             (qAbs(value)<10.0 && qAbs(maxv-minv)<=40.0);
-        const QString val=offline()?QStringLiteral("0"):unavailable()?QStringLiteral("--"):QString::number(value,'f',calculatedInjectionGauge?2:oneDecimalValue?1:0);
+        const bool signedIacGauge=sourceName==QStringLiteral("m_idle_position")&&m_source&&
+            m_source->property("session2JIacDisplay").toBool();
+        const QString val=offline()?QStringLiteral("0"):unavailable()?QStringLiteral("--"):QString::number(value,'f',calculatedInjectionGauge?2:(oneDecimalValue||signedIacGauge)?1:0);
         p.drawText(QRectF(51,124,86,25),Qt::AlignCenter,val);
 
         QFont unitFont=p.font();

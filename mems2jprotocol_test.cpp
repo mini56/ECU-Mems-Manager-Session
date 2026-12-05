@@ -3053,6 +3053,25 @@ int main(int argc, char **argv)
         ok&=require(recorded.value("_read_refusals").toMap().value("2109").toString()=="7F2131",
             "refusal survives existing journal metadata");
     }
+    // Lot 170: stable passive bounds, independent of physical limits.
+    {
+        using namespace MemsStructuredSample;
+        const double expanded=expandedDisplayMax2J(20,20,20.001,20,true);
+        ok&=require(expanded==40&&expandedDisplayMax2J(20,expanded,19,20,true)==40&&
+            expandedDisplayMax2J(20,expanded,0,20,false)==40,
+            "injection scale grows once, no contraction on lower or absent reading");
+        const double lower=expandedDisplayMin2J(0,0,-67,200,true);
+        ok&=require(lower==-200&&expandedDisplayMin2J(0,lower,-137,200,true)==-200&&
+            expandedDisplayMin2J(0,lower,1,200,true)==-200&&
+            expandedDisplayMin2J(0,0,-137,200,false)==0&&
+            expandedDisplayMax2J(200,200,200.5,200,true)==400,
+            "signed IAC range preserves real negatives and expands only for valid readings");
+        QVariantMap data;
+        decodeMeasurement(0x12,QByteArray::fromHex("6112ff7a"),&data);
+        double value=0;
+        ok&=require(numeric2J(data,QStringLiteral("idle_steps"),QDateTime::currentMSecsSinceEpoch(),&value)&&value==-67,
+            "negative IAC observation remains signed, not a fabricated zero");
+    }
     // Lot 165: actual overview channels are scheduled each cycle, not
     // every 11th/12th cycle. Grouped packets may be shorter or refused.
     {

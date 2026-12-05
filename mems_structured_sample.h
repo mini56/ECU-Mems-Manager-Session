@@ -4,6 +4,18 @@
 #include <limits>
 #include <cmath>
 namespace MemsStructuredSample {
+// Passive display bounds only, not a sensor validity or actuator limit.
+// Expand to cover a received reading; never contract within a session.
+inline double expandedDisplayMax2J(double base,double previous,double value,double step,bool accepted){
+    double bound=std::isfinite(previous)&&previous>base?previous:base;
+    if(accepted&&std::isfinite(value)&&value>bound&&step>0)bound=std::ceil(value/step)*step;
+    return bound;
+}
+inline double expandedDisplayMin2J(double base,double previous,double value,double step,bool accepted){
+    double bound=std::isfinite(previous)&&previous<base?previous:base;
+    if(accepted&&std::isfinite(value)&&value<bound&&step>0)bound=std::floor(value/step)*step;
+    return bound;
+}
 inline bool fresh(std::int64_t received,std::int64_t now){
     return received>0&&now>=received&&now-received<=3000;
 }

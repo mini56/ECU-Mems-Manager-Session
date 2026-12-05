@@ -1879,13 +1879,13 @@ public:
     }
 
     bool readCycle(const std::function<bool()> &cancelled,
-                   bool supplementaryRamRequired=true)
+                   bool supplementaryRamRequired=true,bool overviewPriority=false)
     {
         if (!isOpen() || cancelled()) return false;
         const auto before=m_values.value(QStringLiteral("_receipt_sequence")).toULongLong();
-        // The overview-only policy was already selected by the GUI,
-        // with full coverage retained when recording or another page needs it.
-        const bool overviewOnly=!supplementaryRamRequired;
+        // Recording adds RAM demand but must not remove the ordinary
+        // overview priority. Keep compatibility with overview-only callers.
+        const bool overviewOnly=overviewPriority||!supplementaryRamRequired;
         const auto ids=overviewOnly?overviewPollPlan(m_overviewPosition):pollPlan(m_primaryPosition,m_extraPosition);
         const int scheduled=overviewOnly?overviewScheduledPollCount():scheduledPollCount();
         PollCoverage coverage;

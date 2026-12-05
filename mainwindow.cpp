@@ -1032,7 +1032,7 @@ void MainWindow::onConnectClicked()
   startConnectionAttempt(origin.isEmpty()?QStringLiteral("barre_superieure"):origin);
 }
 
-void MainWindow::update2JAcquisitionNeeds()
+void MainWindow::update2JAcquisitionNeeds(bool recordingOverride)
 {
   if(!m_mems||!m_logger||!m_ui->Tab_main)return;
   auto *page=m_ui->Tab_main->currentWidget();
@@ -1040,7 +1040,7 @@ void MainWindow::update2JAcquisitionNeeds()
   // Recognize the actual page, including a possible scroll-area wrapper.
   // Any unknown page keeps the existing full acquisition.
   const bool overviewOnly=page&&overview&&(page==overview||page->isAncestorOf(overview));
-  m_mems->set2JAcquisitionNeeds(overviewOnly,m_logger->recordingRequested());
+  m_mems->set2JAcquisitionNeeds(overviewOnly,recordingOverride||m_logger->recordingRequested());
 }
 
 void MainWindow::startConnectionAttempt(const QString &origin)
@@ -1674,7 +1674,7 @@ bool MainWindow::showOfflineEcuPresentation(const QString &selection)
                 QVariantMap properties;
                 for(const char *p:{"session220Unavailable","sessionCorrectionHistorical","sessionCorrectionValue",
                     "session219Unit","sessionGaugeTitle","sessionGaugeMin","sessionGaugeMax",
-                    "session217LambdaUnavailable","session217LambdaCorrection","session2JDwell"})
+                    "session217LambdaUnavailable","session217LambdaCorrection","session2JDwell","session2JIacDisplay"})
                     properties.insert(QString::fromLatin1(p),g->property(p));
                 m_offlineGaugeProperties.insert(g,properties);
             }
@@ -1744,8 +1744,11 @@ void MainWindow::renderStructuredPresentation(MemsEcuFamily sampleFamily,const Q
     const bool is2J=sampleFamily==MemsEcuFamily::Mems2J;
     using Lamp=MemsPartial::Lamp;
     double iacSteps=0;
-    const bool iacKnown=is2J&&MemsStructuredSample::numeric2J(values,QStringLiteral("idle_steps"),now,&iacSteps)&&iacSteps>=0;
-    updateSettingsStateIndicators(this,iacKnown?(iacSteps==0?Lamp::On:Lamp::Off):Lamp::Unknown,Lamp::Unknown,
+    const bool iacKnown=is2J&&MemsStructuredSample::numeric2J(values,QStringLiteral("idle_steps"),now,&iacSteps);
+    // A negative counter may occur during referencing, not proof of a
+    // mechanically closed IAC. Keep the existing minimum-state safeguard.
+    const bool iacMinimumKnown=iacKnown&&iacSteps>=0;
+    updateSettingsStateIndicators(this,iacMinimumKnown?(iacSteps==0?Lamp::On:Lamp::Off):Lamp::Unknown,Lamp::Unknown,
         structuredLamp("throttle_closed"),structuredLamp("closed_loop"));
     setPartialLamp(m_ui->m_idleSwitchLed,structuredLamp("throttle_closed"));
     setPartialLamp(m_ui->m_closedLoopLed,structuredLamp("closed_loop"));
@@ -1780,11 +1783,13 @@ void MainWindow::renderStructuredPresentation(MemsEcuFamily sampleFamily,const Q
           bar->setProperty("session2JPositionMin",bar->minimum());
           bar->setProperty("session2JPositionMax",bar->maximum());
           bar->setProperty("session2JPositionFormat",bar->format());
+          bar->setRange(0,200);
       }
-      bar->setRange(0,qMax(200,iacKnown?qCeil(iacSteps):0));
+      bar->setRange(int(MemsStructuredSample::expandedDisplayMin2J(0,offline?0:bar->minimum(),iacSteps,200,iacKnown)),
+                    int(MemsStructuredSample::expandedDisplayMax2J(200,offline?200:bar->maximum(),iacSteps,200,iacKnown)));
       bar->setValue(iacKnown?qRound(iacSteps):0);
       bar->setFormat(iacKnown?QString::number(iacSteps,'f',1)+QStringLiteral(" ")+I18n::text(29065):QStringLiteral("--"));
-      setPartialLamp(m_ui->m_IACMin,iacKnown?(iacSteps==0?Lamp::On:Lamp::Off):Lamp::Unknown);
+      setPartialLamp(m_ui->m_IACMin,iacMinimumKnown?(iacSteps==0?Lamp::On:Lamp::Off):Lamp::Unknown);
     }
     // The structured protocols already decode a lambda feedback percentage.
     // Keep its own scale and label: it is not the legacy signed trim offset.
@@ -1845,8 +1850,17 @@ void MainWindow::renderStructuredPresentation(MemsEcuFamily sampleFamily,const Q
     m_ui->m_idle_position->setProperty("sessionCorrectionValue",idleAvailable?QVariant(idle):QVariant());
     m_ui->m_idle_position->setProperty("sessionGaugeTitle",I18n::text(29130));
     m_ui->m_idle_position->setProperty("session219Unit",QStringLiteral(" "));
-    m_ui->m_idle_position->setProperty("sessionGaugeMin",0.0);
-    m_ui->m_idle_position->setProperty("sessionGaugeMax",qMax(200.0,idle));
+    auto *idleGauge=m_ui->m_idle_position;
+    idleGauge->setProperty("session2JIacDisplay",is2J);
+    if(is2J){
+        idleGauge->setProperty("sessionGaugeMin",MemsStructuredSample::expandedDisplayMin2J(0,
+            offline?0:idleGauge->property("sessionGaugeMin").toDouble(),idle,200,idleAvailable));
+        idleGauge->setProperty("sessionGaugeMax",MemsStructuredSample::expandedDisplayMax2J(200,
+            offline?200:idleGauge->property("sessionGaugeMax").toDouble(),idle,200,idleAvailable));
+    }else{
+        idleGauge->setProperty("sessionGaugeMin",0.0);
+        idleGauge->setProperty("sessionGaugeMax",qMax(200.0,idle));
+    }
     // Aperçu 2J only: use the same first calculated slot (61/0C) as
     // Injection. The advance gauge in Réglages retains its RAM source.
     auto *overviewGauge=m_ui->m_ignition_advance;
@@ -1856,9 +1870,10 @@ void MainWindow::renderStructuredPresentation(MemsEcuFamily sampleFamily,const Q
         overviewGauge->setProperty("sessionGaugeTitle",I18n::text(297416301));
         overviewGauge->setProperty("session219Unit",QStringLiteral("ms"));
         overviewGauge->setProperty("sessionGaugeMin",0.0);
-        // Same initial scale as the Injection dashboard. Extend the scale
-        // for a valid larger reading, rather than clipping the needle.
-        overviewGauge->setProperty("sessionGaugeMax",qMax(20.0,20.0*qCeil(injectionMs/20.0)));
+        // Keep the 20 ms initial scale; extend only for a valid larger
+        // reading, and do not contract on a later sample or a missing reply.
+        overviewGauge->setProperty("sessionGaugeMax",MemsStructuredSample::expandedDisplayMax2J(20,
+            offline?20:overviewGauge->property("sessionGaugeMax").toDouble(),injectionMs,20,injectionAvailable));
         overviewGauge->setProperty("session220Unavailable",!injectionAvailable);
         overviewGauge->setProperty("sessionCorrectionValue",injectionAvailable?QVariant(injectionMs):QVariant());
     }else{
@@ -2063,6 +2078,7 @@ void MainWindow::displayDiagnosticReceipt(MemsEcuFamily sampleFamily,
   for(QObject *g:{static_cast<QObject*>(m_ui->m_lambda_voltage),static_cast<QObject*>(m_ui->e_lambda)})
       for(const char *p:{"sessionGaugeTitle","sessionGaugeMin","sessionGaugeMax","sessionCorrectionValue"})
           g->setProperty(p,QVariant());
+  m_ui->m_idle_position->setProperty("session2JIacDisplay",QVariant());
   // Restore the original overview semantics before either complete or
   // partial ordinary-family presentation.
   for(const char *p:{"sessionGaugeTitle","session219Unit","sessionGaugeMin","sessionGaugeMax"})
@@ -3221,6 +3237,7 @@ void MainWindow::onDisconnect()
       g->setProperty("sessionGaugeMax",QVariant());
       g->setProperty("session219Unit",QVariant());
   }
+  m_ui->m_idle_position->setProperty("session2JIacDisplay",QVariant());
   m_ui->m_idle_position->setValue(0);
   m_ui->m_throttle_pos->setValue(0); 
   for(const char *p:{"sessionGaugeTitle","session219Unit","sessionGaugeMin","sessionGaugeMax"})
@@ -3465,7 +3482,7 @@ void MainWindow::onStartLogging()
   m_logger->EcuIdTransmitted(m_recordingEcuIdentity.isEmpty() ? m_ui->m_ecuIdLabel->text() : m_recordingEcuIdentity);
   // Enable full demand before the file is opened, so a newly started
   // recording does not intentionally run another overview-only cycle.
-  m_mems->set2JAcquisitionNeeds(false,true);
+  update2JAcquisitionNeeds(true);
   if (m_logger->openLog(m_ui->m_logFileNameBox->text()))
   {
 	m_ui->m_startLoggingButton->setEnabled(false);

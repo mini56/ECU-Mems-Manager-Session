@@ -533,8 +533,9 @@ void MEMSInterface::runServiceLoop()
       // Do not process queued GUI events inside the transaction; cancellation
       // and disconnect are direct thread-safe requests.
       if(family==MemsEcuFamily::Mems2J)service2JDiscreteTest();
+      const int needs2J=acquisitionNeeds2J();
       const bool ok=(family==MemsEcuFamily::Mems2J)
-          ? (m_mems2j && m_mems2j->readCycle(cancelled,supplementaryRam2JRequired()))
+          ? (m_mems2j && m_mems2j->readCycle(cancelled,(needs2J&1)!=0,(needs2J&2)!=0))
           : (m_mems3 && m_mems3->readCycle(cancelled));
       if (!ok)
       {

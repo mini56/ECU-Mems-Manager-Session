@@ -51,12 +51,13 @@ public:
     // GUI owner calls this only before an accepted new connection request.
     void prepareConnectionRequest() { m_disconnectRequested.storeRelease(0); }
     void setDirectMems2J(bool enabled){m_directMems2J.storeRelease(enabled?1:0);}
-    // GUI-owned demand; one atomic snapshot per native 2J cycle.
-    // A recording request overrides the overview-only optimization.
+    // Keep ordinary polling priority independent of supplementary RAM demand.
+    // Both flags are published together, and sampled once per 2J cycle.
     void set2JAcquisitionNeeds(bool overviewOnly,bool recording){
-        m_supplementaryRam2J.storeRelease(!overviewOnly||recording?1:0);
+        m_acquisitionNeeds2J.storeRelease((!overviewOnly||recording?1:0)|(overviewOnly?2:0));
     }
-    bool supplementaryRam2JRequired() const{return m_supplementaryRam2J.loadAcquire()!=0;}
+    int acquisitionNeeds2J() const{return m_acquisitionNeeds2J.loadAcquire();}
+    bool supplementaryRam2JRequired() const{return (acquisitionNeeds2J()&1)!=0;}
     void disconnectFromECU();
     void requestShutdown();
     // Null if no complete legacy sample is available in the current session.
@@ -259,7 +260,7 @@ private:
     bool waitMems19QuietLine(const QString &devicePath);
     QAtomicInteger<int> m_disconnectRequested{0};
     QAtomicInteger<int> m_directMems2J{0};
-    QAtomicInteger<int> m_supplementaryRam2J{1}; // conservative until GUI demand is known
+    QAtomicInteger<int> m_acquisitionNeeds2J{1}; // RAM requested, ordinary full plan until GUI demand is known
     QAtomicInteger<int> m_shutdownRequested{0};
     QAtomicInteger<int> m_connectedState{0};
     QAtomicInteger<int> m_mappedInjectionRequested{0};

@@ -2512,13 +2512,13 @@ int runUiShellSmokeTest(QApplication &app)
             // Pure policy checks: no port or recording file is opened.
             auto *worker=window.memsInterface();
             worker->set2JAcquisitionNeeds(true,false);
-            preview=preview&&!worker->supplementaryRam2JRequired();
+            preview=preview&&worker->acquisitionNeeds2J()==2;
             worker->set2JAcquisitionNeeds(true,true);
-            preview=preview&&worker->supplementaryRam2JRequired();
+            preview=preview&&worker->acquisitionNeeds2J()==3;
             worker->set2JAcquisitionNeeds(false,false);
-            preview=preview&&worker->supplementaryRam2JRequired();
+            preview=preview&&worker->acquisitionNeeds2J()==1;
             worker->set2JAcquisitionNeeds(false,true);
-            preview=preview&&worker->supplementaryRam2JRequired();
+            preview=preview&&worker->acquisitionNeeds2J()==1;
             if(auto *mainTabs=window.findChild<QTabWidget*>(QStringLiteral("Tab_main"))){
                 auto *overview=window.findChild<QWidget*>(QStringLiteral("overview_tab"));
                 const int old=mainTabs->currentIndex();
