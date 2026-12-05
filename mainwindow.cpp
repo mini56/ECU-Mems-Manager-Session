@@ -1931,7 +1931,9 @@ void MainWindow::renderStructuredPresentation(MemsEcuFamily sampleFamily,const Q
     int index=0;
     int gridIndex=0;
     QStringList faultTextIds;
-    const bool confirmedFaults=MemsStructuredSample::currentFaultRead(values,now)&&!faults.isEmpty();
+    const auto dtcReceipt=is2J?Mems2JProtocol::faultReportReceipt(values,now):Mems2JProtocol::FaultReportReceipt{};
+    const bool confirmedFaults=is2J?dtcReceipt.current&&!dtcReceipt.faults.isEmpty():
+        MemsStructuredSample::currentFaultRead(values,now)&&!faults.isEmpty();
     for(QGridLayout *grid:{m_ui->HF_table,m_ui->HF_table_2}){
       if(!continuing2J)completeRawCalculatedRows(grid,m_naExtraValues,true);
       auto cell=[&](int row,int column)->QLabel*{
@@ -1981,7 +1983,7 @@ void MainWindow::renderStructuredPresentation(MemsEcuFamily sampleFamily,const Q
           raw->setText(rawValue);
           if(rawOnly&&!rawValue.isEmpty())tip+=QStringLiteral("\n")+rawValue;
           if(key==QStringLiteral("faults_raw"))
-            result->setText(MemsStructuredSample::currentFaultRead(values,now)?I18n::text(29113):I18n::text(2974001));
+            result->setText((is2J?dtcReceipt.current:MemsStructuredSample::currentFaultRead(values,now))?I18n::text(29113):I18n::text(2974001));
           else if(!rawOnly){
             const QString value=state?I18n::text(values.value(key).toBool()?29038:29039):
               QString::number(values.value(key).toDouble(),'f',key==QStringLiteral("battery_v")?3:2);
@@ -2079,14 +2081,20 @@ void MainWindow::displayDiagnosticReceipt(MemsEcuFamily sampleFamily,
       double c=values.value(QStringLiteral("intake_c")).toDouble();
       m_ui->m_airTempGauge->setValue(m_options->getTemperatureUnits()==Fahrenheit ? c*1.8+32.0 : c);
     }
-    updateErrorStructuredFaults(this,family,faults,MemsStructuredSample::currentFaultRead(values,now),values.value(QStringLiteral("_faults_complete")).toBool(),&values);
-    if(MemsStructuredSample::currentFaultRead(values,now)){
+    const bool is2J=sampleFamily==MemsEcuFamily::Mems2J;
+    const auto dtc=is2J?Mems2JProtocol::faultReportReceipt(values,now):Mems2JProtocol::FaultReportReceipt{};
+    const bool faultRead=is2J?dtc.current:MemsStructuredSample::currentFaultRead(values,now);
+    const bool complete=is2J?dtc.complete:values.value(QStringLiteral("_faults_complete")).toBool();
+    updateErrorStructuredFaults(this,family,faults,faultRead,complete,&values);
+    if(is2J&&faultRead){
+      const auto packet=MemsStructuredSample::diagnosticPayload(values.value(QStringLiteral("faults_raw")));
+      if(Mems2JProtocol::updateFaultAlertBaseline(packet,complete,&m_previousStructuredFaults,&m_previousStructuredFaultsValid)){
+        QApplication::beep();QApplication::alert(this,3000);
+      }
+      setPartialLamp(m_ui->m_engine_error,MemsPartial::structuredFaultLamp(true,dtc.interpreted(),!dtc.faults.isEmpty()));
+    }else if(faultRead){
       QSet<QString> currentFaults;
-      // The 2J table contains identical descriptions at different offsets
-      // (27/28). A label cannot identify an independent diagnostic bit.
-      const auto identities=family==QStringLiteral("MEMS 2J")?
-          Mems2JProtocol::faultBitIds(MemsStructuredSample::diagnosticPayload(values.value(QStringLiteral("faults_raw")))):faults;
-      for(const auto &fault:identities)currentFaults.insert(fault);
+      for(const auto &fault:faults)currentFaults.insert(fault);
       if(m_previousStructuredFaultsValid&&!(currentFaults-m_previousStructuredFaults).isEmpty()){
         QApplication::beep();
         QApplication::alert(this,3000);
@@ -3803,15 +3811,23 @@ void MainWindow::onFaultCodeClearComplete()
     QStringList faults;
     const QVariantMap values=m_mems->mems2jValues(&faults);
     if(m_diagnosticPanel)m_diagnosticPanel->update2JData(values,faults,family);
-    m_summaryTab->update2JData(values,family,!faults.isEmpty());
+    const bool is2J=family==QStringLiteral("MEMS 2J");
+    const qint64 now=QDateTime::currentMSecsSinceEpoch();
+    const auto dtc=is2J?Mems2JProtocol::faultReportReceipt(values,now):Mems2JProtocol::FaultReportReceipt{};
+    const bool current=is2J?dtc.current:MemsStructuredSample::currentFaultRead(values,now);
+    const bool complete=is2J?dtc.complete:values.value(QStringLiteral("_faults_complete")).toBool();
+    const bool hasFaults=is2J?!dtc.faults.isEmpty():!faults.isEmpty();
+    m_summaryTab->update2JData(values,family,is2J?current&&hasFaults:hasFaults);
     IaMemsService::instance()->setStructuredDiagnostic(family,values,
         m_diagnosticPanel?m_diagnosticPanel->structuredDiagnosticReport():QString());
     m_previousStructuredFaults.clear();
     m_previousStructuredFaultsValid=false;
-    updateErrorStructuredFaults(this,family,faults,MemsStructuredSample::currentFaultRead(values,QDateTime::currentMSecsSinceEpoch()),values.value(QStringLiteral("_faults_complete")).toBool(),&values);
+    if(is2J&&current)
+        Mems2JProtocol::updateFaultAlertBaseline(MemsStructuredSample::diagnosticPayload(values.value(QStringLiteral("faults_raw"))),
+            complete,&m_previousStructuredFaults,&m_previousStructuredFaultsValid);
+    updateErrorStructuredFaults(this,family,faults,current,complete,&values);
     setPartialLamp(m_ui->m_engine_error,MemsPartial::structuredFaultLamp(
-        MemsStructuredSample::currentFaultRead(values,QDateTime::currentMSecsSinceEpoch()),
-        MemsStructuredSample::faultInterpretationComplete(values),!faults.isEmpty()));
+        current,is2J?dtc.interpreted():MemsStructuredSample::faultInterpretationComplete(values),hasFaults));
     QMessageBox::information(this,I18n::text(7064),
         I18n::text(2982007),QMessageBox::Ok);
     return;

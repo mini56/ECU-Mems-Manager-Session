@@ -619,7 +619,10 @@ QString DiagnosticPanel::buildReport() const
         const bool complete=is2J?receipt.complete:(!partial&&current&&m_mems2jValues.value(QStringLiteral("_faults_complete")).toBool());
         if (!complete)report<<I18n::text(29048);
         const auto unassigned=is2J?receipt.unassigned:m_mems2jValues.value(QStringLiteral("_faults_uninterpreted")).toStringList();
-        if(!unassigned.isEmpty())report<<I18n::text(29002)<<unassigned;
+        if(!unassigned.isEmpty()){
+            if(is2J&&!current)report<<I18n::text(2974001);
+            report<<I18n::text(29002)<<unassigned;
+        }
         if (complete && unassigned.isEmpty() && m_mems2jFaults.isEmpty())
             report << (m_structuredEcuName==QStringLiteral("MEMS 3")?I18n::text(2974302):I18n::text(2982204));
         else if(!m_mems2jFaults.isEmpty()){

@@ -2533,6 +2533,30 @@ int main(int argc, char **argv)
         ok&=require(faultBitIds(variant).isEmpty()&&decodeFaults(variant).isEmpty(),
             "2J wrong service never produces a fault");
     }
+    // Alert baselines track received positions, never absent optional bytes.
+    {
+        QByteArray full(29,char(0));full[0]=char(0x61);full[1]=char(0x19);full[28]=char(1);
+        QSet<QString> baseline;bool valid=false;
+        ok&=require(!updateFaultAlertBaseline(full,true,&baseline,&valid)&&valid&&baseline.contains(QStringLiteral("28_1")),
+            "2J first complete receipt establishes alert baseline");
+        ok&=require(!updateFaultAlertBaseline(full.left(28),true,&baseline,&valid)&&baseline.contains(QStringLiteral("28_1")),
+            "2J absent optional byte does not retire previous alert");
+        ok&=require(!updateFaultAlertBaseline(full,true,&baseline,&valid),"2J optional byte reappears unchanged without false alert");
+        full[28]=char(0);
+        ok&=require(!updateFaultAlertBaseline(full,true,&baseline,&valid)&&!baseline.contains(QStringLiteral("28_1")),
+            "2J actual clear retires the observed alert identity");
+        full[28]=char(1);
+        ok&=require(updateFaultAlertBaseline(full,true,&baseline,&valid),"2J newly asserted optional bit alerts again");
+        full[4]=char(4);
+        ok&=require(updateFaultAlertBaseline(full.left(5),false,&baseline,&valid)&&baseline.contains(QStringLiteral("28_1")),
+            "2J partial positive bit alerts without retiring unreceived bits");
+        full[4]=char(0);
+        ok&=require(!updateFaultAlertBaseline(full.left(5),false,&baseline,&valid)&&!baseline.contains(QStringLiteral("4_4")),
+            "2J partial received clear retires only its own bit");
+        const auto before=baseline;
+        ok&=require(!updateFaultAlertBaseline(QByteArray::fromHex("6319"),true,&baseline,&valid)&&baseline==before,
+            "2J wrong service never alters alert history");
+    }
     // CB readback verifies all five historical masks, not every current
     // bit. An unknown historical bit cannot be ignored as a missing label.
     {

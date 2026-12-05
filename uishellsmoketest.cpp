@@ -775,6 +775,29 @@ bool verifyUi(MainWindow &window)
         updateErrorStructuredFaults(&window,QStringLiteral("MEMS 2J"),dtcs,false,false,&dtcSample);
         ok=check(low&&!low->isChecked()&&low->property("session261Unavailable").toBool(),
                  "2J failed read must not light stale faults")&&ok;
+        // Acknowledgement and readback use the same packet in the report
+        // and the component indicators, even if an old label list is passed.
+        DiagnosticPanel dtcReport;
+        Mems2JProtocol::noteFaultReadSuccess(&dtcSample,mixed,true);
+        const auto ack=MemsStructuredSample::clearAcknowledgementEvidence(dtcSample,QByteArray::fromHex("71cb"),QDateTime::currentMSecsSinceEpoch());
+        updateErrorStructuredFaults(&window,QStringLiteral("MEMS 2J"),dtcs,true,true,&ack);
+        dtcReport.update2JData(ack,dtcs,QStringLiteral("MEMS 2J"));
+        ok=check(clearBit&&!clearBit->isChecked()&&clearBit->property("session261Unavailable").toBool()&&
+                 dtcReport.structuredDiagnosticReport().contains(I18n::text(2974001)),
+                 "2J ACK cannot reactivate pre-clear DTCs even with stale caller flags")&&ok;
+        Mems2JProtocol::archiveFaultReadBeforeClear(&dtcSample);
+        QByteArray readback(28,char(0));readback[0]=char(0x61);readback[1]=char(0x19);readback[12]=char(4);
+        Mems2JProtocol::noteFaultReadSuccess(&dtcSample,readback,true);
+        updateErrorStructuredFaults(&window,QStringLiteral("MEMS 2J"),dtcs,true,true,&dtcSample);
+        dtcReport.update2JData(dtcSample,dtcs,QStringLiteral("MEMS 2J"));
+        const QString report=dtcReport.structuredDiagnosticReport();
+        ok=check(clearBit&&clearBit->isChecked()&&coolant&&coolant->text().contains(QStringLiteral("présent"))&&
+                 !coolant->text().contains(QStringLiteral("tension basse"))&&
+                 report.contains(QStringLiteral("Température liquide : présent"))&&
+                 !report.contains(QStringLiteral("Température liquide : tension basse"))&&
+                 list&&list->toPlainText().contains(QStringLiteral("Température liquide : présent"))&&
+                 !list->toPlainText().contains(QStringLiteral("Température liquide : tension basse")),
+                 "2J post-clear readback preserves the present fault without resurrecting historical labels")&&ok;
         updateErrorDetails(&window,false,nullptr);
         ok=check(stored&&!stored->isHidden()&&legacy&&!legacy->isHidden()&&
                  stored2J&&stored2J->isHidden()&&groups2J&&groups2J->isHidden()&&

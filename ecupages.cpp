@@ -1567,12 +1567,12 @@ void updateErrorStructuredFaults(QMainWindow *window,const QString &family,const
     const bool catalogue3=offline&&family==QStringLiteral("MEMS 3");
     // All existing 2J DTC consumers in this page must use the same receipt.
     // A cached description list is not proof of a set bit in this packet.
-    const QByteArray faultPacket=is2J&&received&&values?
-        MemsStructuredSample::diagnosticPayload(values->value(QStringLiteral("faults_raw"))):QByteArray();
-    const QStringList displayedFaults=is2J?Mems2JProtocol::decodeFaults(faultPacket):faults;
+    const auto receipt=is2J&&values?Mems2JProtocol::faultReportReceipt(*values,QDateTime::currentMSecsSinceEpoch()):
+        Mems2JProtocol::FaultReportReceipt{};
+    const QStringList displayedFaults=is2J?receipt.faults:faults;
     if(is2J){
-        received=received&&Mems2JProtocol::isFaultPayload(faultPacket);
-        complete=received&&complete&&Mems2JProtocol::faultReadComplete(faultPacket);
+        received=received&&receipt.current&&!offline;
+        complete=received&&complete&&receipt.complete;
     }
     // Reuse the same structured DTC widget, without showing 2J bit panels
     // for the MEMS 3 documentary view.
@@ -1611,7 +1611,7 @@ void updateErrorStructuredFaults(QMainWindow *window,const QString &family,const
     if(auto *list=window->findChild<QPlainTextEdit*>(QStringLiteral("errorsStructuredFaultList"))){
         QStringList lines{family+QStringLiteral(" — DTC")};
         if(received)lines<<displayedFaults;
-        const QStringList unassigned=is2J&&received?Mems2JProtocol::unassignedFaultBits(faultPacket):QStringList();
+        const QStringList unassigned=is2J&&received?receipt.unassigned:QStringList();
         if(!unassigned.isEmpty())lines<<I18n::text(29002)<<unassigned;
         if(!received||!complete)lines<<I18n::text(29048);
         else if(displayedFaults.isEmpty()&&unassigned.isEmpty())lines<<I18n::text(29003);

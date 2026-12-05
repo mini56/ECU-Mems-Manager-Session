@@ -11,6 +11,7 @@
 #include <QSerialPort>
 #include "ecucommunicationtraceapp.h"
 #include <QStringList>
+#include <QSet>
 #include <QThread>
 #include <QList>
 #include <QVariantMap>
@@ -1008,6 +1009,22 @@ inline QStringList faultBitIds(const QByteArray &p){
     for(const auto &bit:faultBitLabels())
         if(faultBitState(p,bit)==FaultBitState::Set)result<<faultBitIdentity(bit);
     return result;
+}
+// A received clear bit can retire its own alert identity. An absent byte
+// cannot, including the optional byte 28 of a shorter valid variant.
+inline bool updateFaultAlertBaseline(const QByteArray &p,bool complete,QSet<QString> *baseline,bool *valid){
+    if(!isFaultPayload(p))return false;
+    bool added=false;
+    for(const auto &bit:faultBitLabels()){
+        const auto state=faultBitState(p,bit);
+        const auto id=faultBitIdentity(bit);
+        if(state==FaultBitState::Set){
+            added|=*valid&&!baseline->contains(id);
+            baseline->insert(id);
+        }else if(state==FaultBitState::Clear)baseline->remove(id);
+    }
+    if(complete)*valid=true;
+    return added;
 }
 inline QStringList decodeFaults(const QByteArray &p)
 {
@@ -2431,6 +2448,9 @@ public:
             noteFaultReadSuccess(&m_values,actual,faultReadComplete(actual));
             m_faults=decodeFaults(actual);
             if(status==Status::Positive&&!cancelled()&&transportUsable())return faultClearReadback(actual);
+            // The final bytes are real historical evidence, but an
+            // interrupted readback must not qualify as a live result.
+            noteFaultReadFailure(&m_values);
         }else{
             noteFaultReadFailure(&m_values);
             if(status==Status::Negative||status==Status::StoppedNegative)retainReadRefusal(&m_values,request,actual);
