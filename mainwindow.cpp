@@ -1968,9 +1968,11 @@ void MainWindow::renderStructuredPresentation(MemsEcuFamily sampleFamily,const Q
         QString tip=help;
         if(values.contains(key)&&!current(key))tip+=QStringLiteral("\n")+I18n::text(2974001);
         const QString coilWord=sampleFamily==MemsEcuFamily::Mems2J?
-          MemsStructuredSample::coilWordWithoutDuration(values,key,now):QString();
+          MemsStructuredSample::coilWordWithoutDuration(values,key,now,false):QString();
         if(!coilWord.isEmpty()){
           raw->setText(coilWord);result->setText(I18n::text(29002));
+          if(!offline&&!current(MemsStructuredSample::coilDurationRawKey2J(key)))
+              result->setText(result->text()+QStringLiteral(" — ")+I18n::text(2974001));
         }else if(values.contains(key)){
           const QString rawValue=rawOnly?values.value(key).toString():
             received.contains(key)?received.value(key).toString():QStringLiteral("--");

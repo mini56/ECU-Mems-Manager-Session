@@ -202,12 +202,23 @@ inline bool calculatedInjection2J(const QVariantMap &values,int slot,qint64 now,
     if(!numeric2J(values,QStringLiteral("injection_calculated%1_ms").arg(slot),now,&v)||v<0)return false;
     *ms=v;return true;
 }
-inline QString coilWordWithoutDuration(const QVariantMap &values,const QString &key,qint64 now){
-    if(key!=QStringLiteral("coil1_ms")&&key!=QStringLiteral("coil2_ms"))return {};
-    const QString rawKey=key.left(5)+QStringLiteral("_raw");
-    if(!fieldAvailableForDisplay(values,rawKey,now))return {};
-    const quint32 raw=values.value(rawKey).toUInt();
-    return raw>=0x8000u?QString::number(raw):QString();
+inline QString coilDurationRawKey2J(const QString &key){
+    if(key!=QStringLiteral("coil1_ms")&&key!=QStringLiteral("coil2_ms")&&
+       key!=QStringLiteral("coil3_ms"))return {};
+    return key.left(5)+QStringLiteral("_raw");
+}
+// Latest actual word, even if a later read failed. A historical positive
+// duration must not replace the newer negative word in the data tables.
+// The default remains the live-only check used by the dwell gauge.
+inline QString coilWordWithoutDuration(const QVariantMap &values,const QString &key,qint64 now,
+                                       bool requireCurrent=true){
+    const QString rawKey=coilDurationRawKey2J(key);
+    if(rawKey.isEmpty()||!values.contains(rawKey)||receivedAt(values,rawKey)<=0)return {};
+    if(requireCurrent&&(!fieldAvailableForDisplay(values,rawKey,now)||
+       values.value(QStringLiteral("_terminal_receipt")).toBool()))return {};
+    bool ok=false;
+    const quint32 raw=values.value(rawKey).toUInt(&ok);
+    return ok&&raw>=0x8000u&&raw<=0xffffu?QString::number(raw):QString();
 }
 inline QByteArray diagnosticPayload(const QVariant &stored){
     if(stored.type()==QVariant::ByteArray)return stored.toByteArray();
@@ -581,6 +592,17 @@ inline QList<Received2JRow> received2JDisplayRows(const QVariantMap &values,qint
     for(int i=0;i<fields.count;++i){
         const auto &f=fields.rows[i];
         const QString key=QString::fromLatin1(f.key);
+        const QString coilWord=coilWordWithoutDuration(values,key,now,false);
+        if(!coilWord.isEmpty()){
+            const QString rawKey=coilDurationRawKey2J(key);
+            // Keep the existing third-coil row, even when the first reply
+            // supplies no interpretable duration. An empty interpretation
+            // uses the existing raw/uninterpreted status in both tables.
+            rows.append(Received2JRow{QStringLiteral("61/0B"),coilWord,QString(),
+                receivedAt(values,rawKey),currentDataRow2J(values,rawKey,now),false,
+                QString::fromUtf8(f.rawLabel),key,QString::fromUtf8(f.unit)});
+            continue;
+        }
         const qint64 at=fieldTimes.value(key).toLongLong();
         if(!values.contains(key)||!raw.contains(key)||at<=0)continue;
         const QString address=ramAddresses.contains(key)?

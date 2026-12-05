@@ -3250,6 +3250,54 @@ int main(int argc, char **argv)
         ok&=require(expandedDisplayMax2J(90,90,5000,90,false)==90,
             "P04 absent throttle must not acquire a different unit or scale");
     }
+    // P04: reproduce the exact reference backup words at their temperature
+    // destinations, not ADC input values. This synthetic block is NOT a
+    // capture, and proves no equipment state or calibration identity.
+    {
+        using namespace MemsStructuredSample;
+        const auto reference=miniMpiAnalogReference2J();
+        ok&=require(reference.at(11).backup==252&&reference.at(14).backup==593,
+            "P04 both archived calibration backup words");
+        QVariantMap temperatures;
+        decodeMeasurement(0x00,QByteArray::fromHex("61000b100b100b1008b80b140b140251108800fc08b8"),&temperatures);
+        const auto at=QDateTime::currentMSecsSinceEpoch();
+        double v=0;
+        ok&=require(numeric2J(temperatures,"coolant_c",at,&v)&&qAbs(v-10.0)<1e-8&&
+            numeric2J(temperatures,"ambient_c",at,&v)&&qAbs(v+213.9)<1e-8&&
+            numeric2J(temperatures,"ambient_acquired_c",at,&v)&&qAbs(v-150.0)<1e-8&&
+            numeric2J(temperatures,"fuel_temp_c",at,&v)&&qAbs(v+248.0)<1e-8&&
+            numeric2J(temperatures,"oil_acquired_c",at,&v)&&qAbs(v+50.0)<1e-8&&
+            temperatures.value("_received").toMap().value("fuel_temp_c").toUInt()==252&&
+            temperatures.value("_received").toMap().value("ambient_c").toUInt()==593,
+            "P04 processed and acquired temperature words stay separate, including extreme reference substitutions");
+        ok&=require(ramIdentity2J(temperatures).isEmpty(),
+            "P04 reference match does not infer a firmware or authorize RAM access");
+        // Third-coil layout: 3 charge words, 6 angle words, 1 final byte.
+        const QByteArray negative=QByteArray::fromHex("610bc034ffff800000000000000000000000000000");
+        const QByteArray positive=QByteArray::fromHex("610b00010002000300000000000000000000000000");
+        ok&=require(negative.size()==21&&positive.size()==21,"P04 extended coil fixtures");
+        QVariantMap coils;
+        decodeMeasurement(0x0b,negative,&coils);
+        auto rows=received2JDisplayRows(coils,QDateTime::currentMSecsSinceEpoch());
+        auto coil3=[&](){for(const auto &row:rows)if(row.translationKey=="coil3_ms")return row;
+            return Received2JRow{};};
+        auto third=coil3();
+        ok&=require(third.received=="32768"&&third.hex.isEmpty()&&third.current&&third.at>0&&
+            !coils.contains("coil3_ms")&&coilWordWithoutDuration(coils,"coil3_ms",at)=="32768",
+            "P04 first negative third coil shown raw without inventing milliseconds");
+        decodeMeasurement(0x0b,positive,&coils);
+        ok&=require(numeric2J(coils,"coil3_ms",QDateTime::currentMSecsSinceEpoch(),&v)&&qAbs(v-.006)<1e-9,
+            "P04 real third coil duration restored");
+        decodeMeasurement(0x0b,negative,&coils);
+        beginMeasurementAttempt(&coils,0x0b);
+        rows=received2JDisplayRows(coils,QDateTime::currentMSecsSinceEpoch());
+        third=coil3();
+        ok&=require(third.received=="32768"&&third.hex.isEmpty()&&!third.current&&
+            coilWordWithoutDuration(coils,"coil1_ms",at).isEmpty()&&
+            coilWordWithoutDuration(coils,"coil1_ms",at,false)=="49204"&&
+            !numeric2J(coils,"coil3_ms",at,&v),
+            "P04 failed read keeps last actual raw word historical, never older positive duration as latest");
+    }
     // Lot 165: actual overview channels are scheduled each cycle, not
     // every 11th/12th cycle. Grouped packets may be shorter or refused.
     {

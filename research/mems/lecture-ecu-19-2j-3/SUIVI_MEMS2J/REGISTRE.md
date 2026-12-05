@@ -315,3 +315,5 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 - [Lot 177 — P03 clôturée sur sources](SUIVI_CORRECTIONS_SESSION_354.md#lot-177--p03--contrôle-de-fin-du-tampon-128-mio-et-de-la-sauvegarde) : barrière multifichier, acceptation RAM pendant erreur transitoire, derniers reçus à la fermeture 2J, erreurs de finalisation et tests ciblés. P04 courante; essais P12, aucun run.
 
 - [Lot 178 — P04 stabilité des cadrans et faux zéros](SUIVI_CORRECTIONS_SESSION_354.md#lot-178--p04--correction-des-dernières-instabilités-de-cadrans-et-des-faux-zéros) : disponibilité numérique unique, échelles non contractantes, papillon degré 2J, aiguille absente si indisponible en live 2J. P04 ouverte, tests non exécutés. Aucun run.
+
+- [Lot 179 — P04 clôturée sur sources](SUIVI_CORRECTIONS_SESSION_354.md#lot-179--p04--clôture-des-conversions-et-des-dernières-incohérences-physiques-sur-sources) : concordance exacte secours 252/593 avec −248/−213,9 °C, contrôle des unités, mots de charge négatifs 1–3 et historique; P05 courante, preuves matérielles P12, aucun run.

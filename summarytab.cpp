@@ -818,10 +818,14 @@ void SummaryTab::update2JData(const QVariantMap &values, const QString &family,b
         MemsStructuredSample::fieldCurrentForReport(values,key,now);
     if(values.contains(key)&&!current)tip+=QStringLiteral("\n")+I18n::text(2974001);
     setTooltip(globalRow,tip);
-    const QString coilWord=is2J?MemsStructuredSample::coilWordWithoutDuration(values,key,QDateTime::currentMSecsSinceEpoch()):QString();
+    const QString coilWord=is2J?MemsStructuredSample::coilWordWithoutDuration(values,key,now,false):QString();
     if(!coilWord.isEmpty()){
-      setValue(globalRow,coilWord,I18n::text(29002));
-      table->item(row,3)->setText(I18n::text(29002));
+      const QString rawKey=MemsStructuredSample::coilDurationRawKey2J(key);
+      const bool rawCurrent=MemsStructuredSample::currentDataRow2J(values,rawKey,now);
+      const QString interpretation=I18n::text(29002)+
+          (!offline&&!rawCurrent?QStringLiteral(" — ")+I18n::text(2974001):QString());
+      setValue(globalRow,coilWord,interpretation);
+      table->item(row,3)->setText(interpretation);
       continue;
     }
     if (!values.contains(key))
