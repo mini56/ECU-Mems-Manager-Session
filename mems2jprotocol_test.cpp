@@ -258,6 +258,15 @@ int main(int argc, char **argv)
             tracker.begin(identity,&values).isEmpty()&&
             tracker.accept(QByteArray::fromHex("630123"),identity,&values)&&
             values.value(key).toUInt()==0x123,"2J experiment uses correlated RAM context");
+        values.insert(QStringLiteral("_ram_unmatched"),QVariantMap{{QStringLiteral("23116B2602"),QStringLiteral("6301")}});
+        values.insert(QStringLiteral("_read_refusals"),QVariantMap{{QStringLiteral("23116B2802"),QStringLiteral("7F2331")}});
+        bool fullAddress=false,unmatchedAddress=false,refusedAddress=false;
+        for(const auto &row:MemsStructuredSample::received2JRows(values,QDateTime::currentMSecsSinceEpoch())){
+            fullAddress|=row.address==QStringLiteral("63/116B26 [00]");
+            unmatchedAddress|=row.address==QStringLiteral("23/116B26");
+            refusedAddress|=row.address==QStringLiteral("23/116B28");
+        }
+        ok&=require(fullAddress&&unmatchedAddress&&refusedAddress,"2J experimental evidence never truncates the upper address byte");
     }
     ok&=require(frame(learnedDataResetRequest())==QByteArray::fromHex("0231c9fc"),"2J learned-data reset frame");
     {
