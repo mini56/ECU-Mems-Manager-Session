@@ -194,3 +194,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - [Lot 136](LOT_136_FIN_TEST_C1_C2_OPTIONS_ACQUITTEMENT.md) — chaîne synchrone répartiteur/constructeur/TX et refus C1 vérifiés sur neuf ROM ; option haute C1 modifie la condition d'attente sur huit ROM, longueur utile C1/C2 de trois octets sans validation stricte démontrée. ACK C1 corrélé après retour de routine, C2 ne confirme pas la fin de l'impulsion. Aucun run.
 
 - [Lot 137](LOT_137_LECTURE_CALIBRATION_ACTIVE_C2.md) — lecture de la calibration C2 : pointeur RAM actif et fenêtre 23/63 couvrant les deux octets de calibration sur neuf ROM ; valeur active, conversion temporelle et achèvement matériel non validés. Aucun run.
+
+- [Lot 138](LOT_138_SIGNATURES_GENERIQUES_CALIBRATION_C2.md) — découverte structurelle C2 sans nom firmware : trois signatures uniques sur chacun des neuf BIN, pointeur RAM et offset retrouvés indépendamment des adresses connues; lecture en ligne et durée physique non démontrées. Aucun run.
