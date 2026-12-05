@@ -222,6 +222,26 @@ int main(int argc, char **argv)
         ok&=require(decodeDiscreteOutputReadback(QByteArray::fromHex("630000000004800004")).state(0xba)==S::Normal,
             "2J cleared mask, not a physical output confirmation");
     }
+    // Lot 135: passive C1 stored value, signed and address-qualified.
+    {
+        const struct {const char *name;const char *request;} cases[]={
+            {"ADJMP002","2300037c02"},{"ADJMP003","2300038602"},
+            {"KMJ7P003","2300042402"},{"KMJ7V001","2300041c02"},
+            {"KSJ3P008","2300039802"},{"KSJ3P010","2300039402"},
+            {"KSJBI009","230003da02"},{"KSJBP005","2300038602"},{"KSJBP007","2300038602"}};
+        const auto key=QStringLiteral("_test2j_C1_stored_signed_raw");
+        for(const auto &c:cases){
+            const auto read=documentedStoredCoilResultRead(QString::fromLatin1(c.name));
+            QVariantMap decoded;
+            ok&=require(ram2JReadPayload(read)==QByteArray::fromHex(c.request)&&
+                decodeRam2JRead(read,QByteArray::fromHex("63ffff"),&decoded)&&
+                decoded.value(key).toInt()==-1,"2J C1 stored signed word and proven address");
+            ok&=require(!decodeRam2JRead(read,QByteArray::fromHex("63ff"),&decoded),
+                "2J C1 truncated stored word rejected");
+        }
+        ok&=require(documentedStoredCoilResultRead(QStringLiteral("UNKNOWN")).count==0&&
+            documentedStoredCoilResultRead(QString()).count==0,"2J no guessed C1 address");
+    }
     // Lots 137/140/149/152: mapped observations and 24-bit active calibration.
     {
         const auto key=QStringLiteral("_test2j_calibration_word");
