@@ -1857,6 +1857,62 @@ int main(int argc, char **argv)
         ok&=require(takeFramedPayload(packet,echo,&payload)&&payload==QByteArray::fromHex("61090064")&&packet.isEmpty(),
             "shared parser strips echo without discarding ordinary response");
     }
+    // Lot 159: real SESSION 354 damaged RAM envelope. The service byte
+    // is 67 rather than 63, so the captured checksum fails. Its length
+    // agrees with the actual outstanding 23 request; reject all 33 bytes.
+    // The following captured 61 replies must not be stranded in the buffer.
+    {
+        const auto request=QByteArray::fromHex("05230004141e5e");
+        const auto damaged=QByteArray::fromHex("1f67ffcdff1b0086001201ce0000003400050246001c00e50176074101101b5894");
+        const auto captured=request+damaged;
+        const auto next=QByteArray::fromHex("0221092c");
+        const auto rpm=QByteArray::fromHex("04610904f466");
+        const auto dtcRequest=QByteArray::fromHex("0221193c");
+        const auto dtc=QByteArray::fromHex("1c6119000042800000180000005a000000000000000000000000000000ca");
+        ok&=require(damaged.size()==33&&!unpack(damaged,nullptr)&&
+            unpack(rpm,nullptr)&&unpack(dtc,nullptr),"354 captured envelopes and checksums");
+        for(int split=0;split<=captured.size();++split){
+            QByteArray buffer=captured.left(split),payload;
+            ok&=require(!takeFramedPayload(buffer,request,&payload),
+                "354 corrupt RAM never accepted, including fragmented RX");
+            buffer+=captured.mid(split);
+            ok&=require(!takeFramedPayload(buffer,request,&payload)&&buffer.isEmpty(),
+                "354 damaged known-size RAM envelope discarded in full");
+            buffer+=next+rpm;
+            ok&=require(takeFramedPayload(buffer,next,&payload)&&
+                payload==QByteArray::fromHex("610904f4")&&buffer.isEmpty(),
+                "354 immediately following actual RPM frame recovered");
+            buffer+=dtcRequest+dtc;
+            ok&=require(takeFramedPayload(buffer,dtcRequest,&payload)&&
+                payload==dtc.mid(1,dtc.size()-2)&&buffer.isEmpty(),
+                "354 immediately following actual DTC frame recovered");
+        }
+        // A valid RAM fragment must still wait for its remaining bytes.
+        auto validPayload=damaged.mid(1,damaged.size()-2);
+        validPayload[0]=char(0x63);
+        const auto validFrame=frame(validPayload);
+        for(int split=0;split<validFrame.size();++split){
+            QByteArray buffer=validFrame.left(split),payload;
+            ok&=require(!takeFramedPayload(buffer,request,&payload)&&
+                buffer==validFrame.left(split),"354 valid RAM fragment preserved");
+            buffer+=validFrame.mid(split);
+            ok&=require(takeFramedPayload(buffer,request,&payload)&&
+                payload==validPayload&&buffer.isEmpty(),"354 complete valid RAM preserved");
+        }
+        QVariantMap v;Ram2JTracker tracker;
+        decodeMeasurement(0x0e,QByteArray::fromHex("610e616164646a6a6d6d7070303030303232"),&v);
+        const auto rom=MemsStructuredSample::ramIdentity2J(v);
+        const auto outstanding=tracker.beginObservationRead(rom,observationWord(QStringLiteral("test354"),0x0414,2),&v);
+        ok&=require(!outstanding.isEmpty()&&tracker.waiting(),"354 independent RAM context");
+        QByteArray buffer=captured,payload;
+        ok&=require(!consumeBeforeRam(buffer,request,tracker,rom,&v)&&
+            buffer.isEmpty()&&tracker.waiting()&&!v.contains(QStringLiteral("test354")),
+            "354 corruption does not authorize a new RAM address or a value");
+        buffer=next+rpm;
+        ok&=require(takeFramedPayload(buffer,next,&payload)&&decodeMeasurement(0x09,payload,&v)&&
+            v.value("rpm").toInt()==1268&&tracker.waiting(),
+            "354 ordinary measurements recover independently of pending RAM");
+    }
     // Lot 120: old complete frames before a new ordinary read cannot
     // refresh its measurements, including a reply with the same ID.
     {
