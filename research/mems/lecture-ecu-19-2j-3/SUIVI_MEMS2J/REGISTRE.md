@@ -357,3 +357,5 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 - [Lot 198 — P09 raccordements résiduels (reprise)](SUIVI_CORRECTIONS_SESSION_354.md#lot-198--p09--raccordements-résiduels-reprise-sur-sources) : libellés communs, adaptation, Test 2J et réponses IA; contrôle final restant, P09 ouverte, aucun run.
 
 - [Lot 199 — P09 clôturée sur sources](SUIVI_CORRECTIONS_SESSION_354.md#lot-199--p09--injection-et-contrôle-de-fin-sur-sources) : Injection raccordée, cinq clés × six langues, formats préservés, assertions source préparées. P10 courante; aucun run.
+
+- [Lot 200 — P10 chronologie et annulation](SUIVI_CORRECTIONS_SESSION_354.md#lot-200--p10--chronologie-des-essais-actifs-et-annulation-pendant-la-libération) : B7 audité, preuves ACK et chronologie host, interruption pendant nettoyage corrigée; cause physique et R14 non résolus. Aucun run.

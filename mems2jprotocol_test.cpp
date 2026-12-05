@@ -286,7 +286,18 @@ int main(int argc, char **argv)
             "2J after release and movement independent of before state");
         const DiscreteOutputTestResult unsent;
         ok&=require(unsent.hostReleaseRequestOffsetMs<0&&unsent.hostReleaseExchangeEndOffsetMs<0&&
-            unsent.hostReadbackEndOffsetMs<0,"2J no host time fabricated for unsent test");
+            unsent.hostReadbackEndOffsetMs<0&&unsent.hostStartExchangeEndOffsetMs<0&&
+            unsent.hostStartReadbackEndOffsetMs<0&&unsent.hostPostAckBeforeReleaseMs()<0&&
+            unsent.start.response.isEmpty(),"2J no host time or response fabricated for unsent test");
+        DiscreteOutputTestResult timed;
+        timed.hostStartExchangeEndOffsetMs=350;
+        timed.hostReleaseRequestOffsetMs=1000;
+        ok&=require(timed.hostPostAckBeforeReleaseMs()<0,"2J no post-ACK interval without ACK");
+        timed.start.acknowledged=true;
+        ok&=require(timed.hostPostAckBeforeReleaseMs()==650,
+            "2J actual host post-ACK interval differs from total elapsed time");
+        timed.hostReleaseRequestOffsetMs=349;
+        ok&=require(timed.hostPostAckBeforeReleaseMs()<0,"2J inconsistent host times not reported");
     }
     // Lot 135: passive C1 stored value, signed and address-qualified.
     {

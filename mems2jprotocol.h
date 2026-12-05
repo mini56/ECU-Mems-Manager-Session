@@ -185,6 +185,7 @@ struct DiscreteCommandReceipt {
     bool acknowledged=false;
     bool refused=false;
     bool acknowledgementAmbiguous=false;
+    QByteArray response; // exact received payload, not a physical result
     DiscreteOutputState observed=DiscreteOutputState::Unknown;
     bool logicallyConfirmed(DiscreteOutputState expected) const {
         return expected!=DiscreteOutputState::Unknown&&observed==expected;
@@ -196,7 +197,13 @@ struct DiscreteOutputTestResult {
     bool interrupted=false;
     bool recoveryRequired=false;
     // Monotonic host timings; not an ECU or electrical pulse duration.
+    qint64 hostStartExchangeEndOffsetMs=-1,hostStartReadbackEndOffsetMs=-1;
     qint64 hostReleaseRequestOffsetMs=-1,hostReleaseExchangeEndOffsetMs=-1,hostReadbackEndOffsetMs=-1;
+    qint64 hostPostAckBeforeReleaseMs() const {
+        return start.acknowledged&&hostStartExchangeEndOffsetMs>=0&&
+            hostReleaseRequestOffsetMs>=hostStartExchangeEndOffsetMs?
+            hostReleaseRequestOffsetMs-hostStartExchangeEndOffsetMs:-1;
+    }
     DiscreteCommandReceipt start,release;
     bool releaseAccepted() const {
         return release.acknowledged&&!release.acknowledgementAmbiguous&&
@@ -2502,9 +2509,12 @@ private:
         QElapsedTimer hold;
         hold.start();
         result.start=sendOutputRequest(id,startRequest,cancelled);
+        if(result.start.mayHaveSent)result.hostStartExchangeEndOffsetMs=hold.elapsed();
         const bool uncertainStart=result.start.mayHaveSent&&!result.start.acknowledged&&!result.start.refused;
         if(result.start.acknowledged&&!cancelled()&&transportUsable()){
             result.start.observed=readDiscreteOutputForcing(cancelled).state(id);
+            if(result.start.observed!=DiscreteOutputState::Unknown)
+                result.hostStartReadbackEndOffsetMs=hold.elapsed();
             if(result.start.observed==DiscreteOutputState::Unknown||
                result.start.logicallyConfirmed(forced)){
                 while(hold.elapsed()<1000&&!cancelled()&&transportUsable())
@@ -2538,6 +2548,9 @@ private:
                result.release.observed!=DiscreteOutputState::Normal)
                 m_ramRecoveryUnsafeAfterActuation=true;
         }
+        // A stop can arrive while the mandatory release/readback is running.
+        // Finish cleanup, but do not report the test as uninterrupted.
+        result.interrupted=result.interrupted||cancelled()||!transportUsable();
         result.recoveryRequired=m_discreteRecoveryRequired;
         return result;
     }
@@ -2550,6 +2563,7 @@ private:
         QByteArray prefix;prefix.append(char(0x70));prefix.append(char(id));
         QByteArray reply;
         const auto status=exchange(request,prefix,400,cancelled,&reply,&result.mayHaveSent);
+        result.response=reply;
         result.acknowledged=(status==Status::Positive||status==Status::StoppedPositive)&&
             outputCommandAcknowledged(id,reply);
         result.refused=(status==Status::Negative||status==Status::StoppedNegative)&&

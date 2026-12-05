@@ -949,7 +949,8 @@ void MEMSInterface::service2JDiscreteTest()
                            {QStringLiteral("acknowledged"),r.acknowledged},
                            {QStringLiteral("refused"),r.refused},
                            {QStringLiteral("ack_ambiguous"),r.acknowledgementAmbiguous},
-                           {QStringLiteral("observed_state"),int(r.observed)}};
+                           {QStringLiteral("observed_state"),int(r.observed)},
+                           {QStringLiteral("response_hex"),QString::fromLatin1(r.response.toHex(' ').toUpper())}};
     };
     QVariantMap report{{QStringLiteral("session_granted"),result.sessionGranted},
                        {QStringLiteral("engine_stopped"),result.engineStopped},
@@ -959,6 +960,12 @@ void MEMSInterface::service2JDiscreteTest()
                        {QStringLiteral("release"),receipt(result.release)},
                        {QStringLiteral("release_accepted"),result.releaseAccepted()},
                        {QStringLiteral("electrical_confirmed"),false}};
+    if(result.hostStartExchangeEndOffsetMs>=0)
+        report.insert(QStringLiteral("host_start_exchange_end_offset_ms"),result.hostStartExchangeEndOffsetMs);
+    if(result.hostStartReadbackEndOffsetMs>=0)
+        report.insert(QStringLiteral("host_start_readback_end_offset_ms"),result.hostStartReadbackEndOffsetMs);
+    if(result.hostPostAckBeforeReleaseMs()>=0)
+        report.insert(QStringLiteral("host_post_ack_before_release_ms"),result.hostPostAckBeforeReleaseMs());
     if(result.hostReleaseRequestOffsetMs>=0)
         report.insert(QStringLiteral("host_release_request_offset_ms"),result.hostReleaseRequestOffsetMs);
     if(result.hostReleaseExchangeEndOffsetMs>=0)
