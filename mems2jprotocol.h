@@ -142,6 +142,26 @@ struct DiscreteOutputReadback {
         return value&flag?DiscreteOutputState::ForcedOn:DiscreteOutputState::ForcedOff;
     }
 };
+// Lots 132/133: passive auxiliary override observations only.
+// No new active request is authorized by this readback.
+inline QVariantMap auxiliaryOverrideObservation(const DiscreteOutputReadback &read)
+{
+    QVariantMap report;
+    if(!read.valid)return report;
+    const struct {const char *name;unsigned bit;} fields[]={
+        {"A0_extended_powerdown",0},{"AA_cruise_disable",10},
+        {"B5_idle_control",21},{"B6_lambda_control",22},
+        {"B9_fuel_consumption_output",25}};
+    for(const auto &field:fields){
+        const quint32 flag=quint32(1u)<<field.bit;
+        const QString key=QStringLiteral("_test2j_")+QString::fromLatin1(field.name);
+        const bool forced=(read.mask&flag)!=0;
+        report.insert(key+QStringLiteral("_override_active"),forced);
+        // The value bit is meaningful as a forced request only with mask set.
+        if(forced)report.insert(key+QStringLiteral("_forced_value_bit"),(read.value&flag)!=0);
+    }
+    return report;
+}
 // Only decode after the sole outstanding 23 request has been correlated.
 inline DiscreteOutputReadback decodeDiscreteOutputReadback(const QByteArray &reply)
 {
@@ -1820,10 +1840,12 @@ public:
     {
         if(!isOpen()||cancelled()||!transportUsable())return {};
         const auto identity=MemsStructuredSample::ramIdentity2J(m_values);
-        if(documentedDiscreteOutputRead(identity).count!=8)return {};
+        const auto read=documentedDiscreteOutputRead(identity);
+        if(read.count!=8)return {};
         if(m_serial.bytesAvailable()>0)m_receive.append(traceReadAll());
         if(!consumeBeforeRam(m_receive,m_lastSent,m_ram,identity,&m_values)||
            cancelled()||!transportUsable()||m_serial.bytesAvailable()!=0)return {};
+        const auto prior=m_values.value(QStringLiteral("_receipt_sequence")).toULongLong();
         const auto request=m_ram.beginDiscreteOutputRead(identity,&m_values);
         if(request.isEmpty())return {};
         QByteArray reply;
@@ -1833,7 +1855,14 @@ public:
             if(!mayHaveSent)m_ram.releaseUnsent();
             else invalidateRam2JFields(&m_values);
         }
-        if(status!=Status::Positive||cancelled()||!transportUsable())return {};
+        if(status!=Status::Positive||cancelled()||!transportUsable()||
+           identity!=MemsStructuredSample::ramIdentity2J(m_values))return {};
+        const auto sequence=m_values.value(QStringLiteral("_receipt_sequence")).toULongLong();
+        const auto fields=m_values.value(QStringLiteral("_measurement_field_sequence")).toMap();
+        const auto available=m_values.value(QStringLiteral("_measurement_available")).toMap();
+        if(sequence<=prior)return {};
+        for(const auto &field:read.fields)
+            if(!available.value(field.key).toBool()||fields.value(field.key).toULongLong()!=sequence)return {};
         return decodeDiscreteOutputReadback(reply);
     }
 
@@ -1895,6 +1924,10 @@ public:
             report.insert(QStringLiteral("_test2j_iac_estimated_half_steps"),raw>=0x8000?int(raw)-65536:int(raw));
         }
         if(mapped){
+            // Observe the auxiliary overrides, not a physical output or DTC.
+            const auto outputs=readDiscreteOutputForcing(cancelled);
+            const auto auxiliary=auxiliaryOverrideObservation(outputs);
+            for(auto it=auxiliary.cbegin();it!=auxiliary.cend();++it)report.insert(it.key(),it.value());
             const auto state=readIacControlState(cancelled);
             if(state.valid){
                 report.insert(QStringLiteral("B2_mask"),state.maskForced);
