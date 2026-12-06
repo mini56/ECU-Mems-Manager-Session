@@ -97,14 +97,17 @@ void OptionsDialog::updateAppearance(bool dark)
         m_taskbarAutoHideBox->setStyleSheet(QStringLiteral(
             "QCheckBox{color:%1;background:transparent;font-weight:600;}")
                 .arg(dark?QStringLiteral("#edf2f5"):QStringLiteral("#202936")));
+    const QString warningStyle=dark
+        ?QStringLiteral(
+            "QLabel{color:#e9d6ba;background:#27201a;"
+            "border:1px solid #795028;border-radius:5px;padding:10px;}")
+        :QStringLiteral(
+            "QLabel{color:#553b19;background:#fff3df;"
+            "border:1px solid #e7c18d;border-radius:5px;padding:10px;}");
     if(m_taskbarExplanation)
-        m_taskbarExplanation->setStyleSheet(dark
-            ?QStringLiteral(
-                "QLabel{color:#e9d6ba;background:#27201a;"
-                "border:1px solid #795028;border-radius:5px;padding:10px;}")
-            :QStringLiteral(
-                "QLabel{color:#553b19;background:#fff3df;"
-                "border:1px solid #e7c18d;border-radius:5px;padding:10px;}"));
+        m_taskbarExplanation->setStyleSheet(warningStyle);
+    if(auto *preferenceWarning=findChild<QLabel*>(QStringLiteral("defaultEcuOfflineWarning")))
+        preferenceWarning->setStyleSheet(warningStyle);
     applyNativeTitleBar(this,dark);
 }
 
