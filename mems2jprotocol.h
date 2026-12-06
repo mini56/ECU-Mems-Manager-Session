@@ -1145,12 +1145,15 @@ struct PollCoverage {
 // by the nine archived diagnostic tables (report 36). The ECU decides
 // permissions; a negative reply is not a permanent blacklist.
 inline QList<quint8> pollPlan(int &primaryPosition,int &extraPosition){
-    static const quint8 primary[]={0x01,0x03,0x07,0x08,0x0A,0x0F,0x10,0x12,0x13};
-    static const quint8 extra[]={0x00,0x02,0x05,0x06,0x0B,0x0C,0x0D,0x11,0x21,0x25,0x3A,
+    // Fast physical quantities first: grouped MAP/throttle/RPM, calculated
+    // injection, lambda (also an alternate RPM source). Temperatures and
+    // faults need not be requested at the engine-speed cadence.
+    static const quint8 primary[]={0x00,0x19,0x0B,0x0F,0x10,0x12,0x13};
+    static const quint8 extra[]={0x01,0x03,0x07,0x08,0x09,0x02,0x05,0x0D,0x11,0x21,0x25,0x3A,
         0x04,0x0E,0x14,0x15,0x16,0x17,0x18,0x20,0x24,0x32,0x33,0x35};
     constexpr int np=sizeof(primary)/sizeof(primary[0]),ne=sizeof(extra)/sizeof(extra[0]);
-    QList<quint8> ids={0x09,0x19};
-    for(int i=0;i<4;++i){
+    QList<quint8> ids={0x06,0x0C,0x0A};
+    for(int i=0;i<2;++i){
         ids.append(primary[primaryPosition]);
         primaryPosition=(primaryPosition+1)%np;
     }
@@ -1162,7 +1165,7 @@ inline QList<quint8> pollPlan(int &primaryPosition,int &extraPosition){
     for(quint8 id:extra)if(!ids.contains(id))ids.append(id);
     return ids;
 }
-inline constexpr int scheduledPollCount(){return 8;}
+inline constexpr int scheduledPollCount(){return 7;}
 // All eleven overview gauges and both state lamps are supplied by these
 // ten ordinary blocks. 06 groups MAP, throttle and RPM; 00 groups the
 // temperatures. The complete plan remains discoverable on every ECU.
@@ -1204,9 +1207,17 @@ inline bool overviewFallbackNeeded(quint8 id,const QVariantMap &values,qulonglon
 // rotation is justified only by a missing current-cycle gauge field or by
 // the need to establish communication. Each ID occurs once in the plan.
 inline bool ordinaryPollRequired(const PollCoverage &coverage,int index,int scheduled,
-                                 bool overview,quint8 id,const QVariantMap &values,qulonglong before){
-    return coverage.shouldRequest(index,scheduled)||
-        (overview&&overviewFallbackNeeded(id,values,before));
+                                 bool overview,quint8 id,const QVariantMap &values,qulonglong before,
+                                 bool temperatureGroupScheduled=false){
+    if(coverage.shouldRequest(index,scheduled))return true;
+    // Both page policies require actual fast fields each cycle. Only
+    // demand a temperature fallback in full-page mode when its grouped
+    // request was scheduled. Preserve individual IDs in periodic rotation
+    // for distinct packet evidence and variant discovery.
+    const bool fastFallback=id==0x07||id==0x08||id==0x09;
+    const bool temperatureFallback=id==0x01||id==0x03;
+    return (overview||fastFallback||(temperatureGroupScheduled&&temperatureFallback))&&
+        overviewFallbackNeeded(id,values,before);
 }
 // Track each field by the block which actually supplied it, not by
 // firmware or a fixed wall-clock limit. A new attempt invalidates only
@@ -2259,11 +2270,12 @@ public:
         const bool overviewOnly=overviewPriority||!supplementaryRamRequired;
         const auto ids=overviewOnly?overviewPollPlan(m_overviewPosition):pollPlan(m_primaryPosition,m_extraPosition);
         const int scheduled=overviewOnly?overviewScheduledPollCount():scheduledPollCount();
+        const bool temperatureGroupScheduled=ids.mid(0,scheduled).contains(0x00);
         PollCoverage coverage;
         for(int index=0;index<ids.size();++index)
         {
             const quint8 id=ids.at(index);
-            if(!ordinaryPollRequired(coverage,index,scheduled,overviewOnly,id,m_values,before))continue;
+            if(!ordinaryPollRequired(coverage,index,scheduled,overviewOnly,id,m_values,before,temperatureGroupScheduled))continue;
             if(cancelled()||!transportUsable())return false;
             QByteArray payload;
             payload.append(char(0x21)); payload.append(char(id));

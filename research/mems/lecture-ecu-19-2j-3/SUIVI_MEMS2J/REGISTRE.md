@@ -413,3 +413,5 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 - Lot 224 : lecture automatique 2J 21/23, réception 450 ms dans le même échange (sans retransmission), repos 50 ms après tentative, annulation et commandes actives préservées. Tests source préparés, non exécutés. P04 ouverte : exclusivité après timeout, pending et rotation à examiner; aucun run.
 
 - Lot 225 : pending explicite 21/23 en lecture automatique, même contexte sans retransmission, plafond 900 ms absolu puis arrêt de cycle si irrésolu. Délai normal 450 ms et repos 50 ms conservés; silence sans pending et rotation à examiner. Tests sources non exécutés; aucun run.
+
+- Lot 226 : P04, sept lectures prévues hors Aperçu au lieu de huit, blocs rapides groupés 06/0C/0A à chaque cycle, températures et DTC en rotation; 34 ID conservés et replis sur champs manquants. Tests source 84 cycles non exécutés; silence et Aperçu restant, aucun run.

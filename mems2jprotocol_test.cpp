@@ -2618,8 +2618,9 @@ int main(int argc, char **argv)
         }
     }
     // Lot 213: full-page plan, independently of any firmware identity.
-    // Once communication is established, only the eight scheduled reads
-    // are sent; extra discovery is preserved when there is no response.
+    // Lot 226 changes the scheduled policy to seven grouped-first reads.
+    // With complete grouped replies, extra fallbacks are unnecessary;
+    // discovery is preserved when there is no response.
     {
         int primary=0,extra=0;
         QSet<quint8> covered;
@@ -2627,17 +2628,20 @@ int main(int argc, char **argv)
             const auto plan=pollPlan(primary,extra);
             PollCoverage linked,refused,silent;
             linked.observe(true,false);refused.observe(false,true);
+            QVariantMap complete;
+            decodeMeasurement(0x06,QByteArray::fromHex("61061557156201ce02300397"),&complete);
+            decodeMeasurement(0x00,QByteArray::fromHex("61000db10db10dc808b80c070c070251108800fc08b8"),&complete);
             QList<quint8> normal,negative,noLink;
             QSet<quint8> seen;
             for(int i=0;i<plan.size();++i){
                 const auto id=plan.at(i);
                 ok&=require(!seen.contains(id),"355 full-page plan has no duplicate request");
                 seen.insert(id);
-                if(ordinaryPollRequired(linked,i,scheduledPollCount(),false,id,{},0))normal<<id;
-                if(ordinaryPollRequired(refused,i,scheduledPollCount(),false,id,{},0))negative<<id;
+                if(ordinaryPollRequired(linked,i,scheduledPollCount(),false,id,complete,0,true))normal<<id;
+                if(ordinaryPollRequired(refused,i,scheduledPollCount(),false,id,complete,0,true))negative<<id;
                 if(ordinaryPollRequired(silent,i,scheduledPollCount(),false,id,{},0))noLink<<id;
             }
-            ok&=require(normal.size()==8&&normal==plan.mid(0,8)&&negative==normal&&noLink==plan,
+            ok&=require(normal.size()==7&&normal==plan.mid(0,7)&&negative==normal&&noLink==plan,
                 "355 full-page scheduled reads and silent discovery preserved");
             for(auto id:normal)covered.insert(id);
             if(round==22)ok&=require(covered==seen,"355 full-page rotation covers all established IDs");
@@ -3854,7 +3858,7 @@ int main(int argc, char **argv)
             auto unique=plan;std::sort(unique.begin(),unique.end());
             ok&=require(plan.size()==34&&std::adjacent_find(unique.begin(),unique.end())==unique.end(),
                 "all established blocks covered without duplicates");
-            ok&=require(plan.at(0)==0x09&&plan.at(1)==0x19&&primary>=0&&primary<9&&extra>=0&&extra<23,
+            ok&=require(plan.at(0)==0x06&&plan.at(1)==0x0C&&plan.at(2)==0x0A&&primary>=0&&primary<7&&extra>=0&&extra<24,
                 "usual leading requests and bounded rotation");
             for(int i=0;i<scheduledPollCount();++i)if(!scheduled.contains(plan.at(i)))scheduled.append(plan.at(i));
             if(round==0)first=plan;
@@ -4107,6 +4111,44 @@ int main(int argc, char **argv)
         beginMeasurementAttempt(&data,0x06);
         ok&=require(overviewFallbackNeeded(0x07,data,before),"a failed source requires real fallback, not stale value");
     }
+    // Lot 226: full acquisition prioritizes rapidly changing quantities.
+    // Complete grouped responses limit the normal cycle to seven requests.
+    // Individual measurements remain reachable on incomplete groups, and
+    // all distinct raw service blocks still occur in the periodic schedule.
+    {
+        int primary=0,extra=0;
+        QSet<quint8> scheduledIds;
+        QHash<quint8,int> counts;
+        for(int round=0;round<84;++round){
+            const auto plan=pollPlan(primary,extra);
+            const auto scheduled=plan.mid(0,scheduledPollCount());
+            const bool temperatures=scheduled.contains(0x00);
+            QVariantMap complete,partial;
+            decodeMeasurement(0x06,QByteArray::fromHex("61061557156201ce02300397"),&complete);
+            decodeMeasurement(0x00,QByteArray::fromHex("61000db10db10dc808b80c070c070251108800fc08b8"),&complete);
+            decodeMeasurement(0x06,QByteArray::fromHex("610615571562"),&partial);
+            decodeMeasurement(0x0A,QByteArray::fromHex("610a23790de40c5f2411000000180396"),&partial);
+            PollCoverage linked;linked.observe(true,false);
+            QList<quint8> actual,expected=scheduled;
+            for(int i=0;i<plan.size();++i){
+                const auto id=plan.at(i);
+                if(i<scheduledPollCount()){scheduledIds.insert(id);++counts[id];}
+                if(i>=scheduledPollCount()&&(id==0x08||(temperatures&&(id==0x01||id==0x03))))expected<<id;
+                if(ordinaryPollRequired(linked,i,scheduledPollCount(),false,id,partial,0,temperatures))actual<<id;
+                ok&=require(ordinaryPollRequired(linked,i,scheduledPollCount(),false,id,complete,0,temperatures)==(i<scheduledPollCount()),
+                    "226 full-page complete groups avoid extra fallbacks");
+            }
+            ok&=require(actual==expected,"226 partial groups request only missing fast fields and due temperatures");
+            const auto prior=complete.value("_receipt_sequence").toULongLong();
+            ok&=require(ordinaryPollRequired(linked,33,scheduledPollCount(),false,0x09,complete,prior,false)&&
+                !ordinaryPollRequired(linked,33,scheduledPollCount(),false,0x01,complete,prior,false)&&
+                ordinaryPollRequired(linked,33,scheduledPollCount(),false,0x01,complete,prior,true),
+                "226 stale fast readings require fallback; temperatures only when due");
+        }
+        ok&=require(scheduledIds.size()==34&&counts[0x06]==84&&counts[0x0C]==84&&counts[0x0A]==84&&
+            counts[0x00]==24&&counts[0x19]==24&&counts[0x09]==7&&primary==0&&extra==0,
+            "226 all 34 blocks retained; fast groups prioritized over temperatures and faults");
+    }
     // P01: exercise exactly the request decision used by Session::readCycle,
     // not just the list generator or the fallback predicate independently.
     {
@@ -4144,8 +4186,8 @@ int main(int argc, char **argv)
             // a previously received RPM must not suppress a new fallback.
             const auto before=complete.value("_receipt_sequence").toULongLong();
             ok&=require(ordinaryPollRequired(linked,33,overviewScheduledPollCount(),true,0x09,complete,before)&&
-                !ordinaryPollRequired(linked,33,scheduledPollCount(),false,0x09,complete,before),
-                "P01 stale cache cannot substitute for an overview read; ordinary schedule unchanged");
+                ordinaryPollRequired(linked,33,scheduledPollCount(),false,0x09,complete,before),
+                "P01/226 stale cache cannot substitute for a fast read on either page policy");
         }
     }
     {
