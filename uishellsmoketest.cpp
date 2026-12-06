@@ -3070,6 +3070,28 @@ int runUiShellSmokeTest(QApplication &app)
                 !Mems2JRowHelp::highlight(QStringLiteral("idle_control_abort_flag"),QStringLiteral("1"),QStringLiteral("Oui"),false)&&
                 Mems2JRowHelp::highlight(QStringLiteral("throttle_strategy_state"),QStringLiteral("3"),QStringLiteral("3"),false)&&
                 !Mems2JRowHelp::highlight(QStringLiteral("throttle_strategy_state"),QStringLiteral("2"),QStringLiteral("2"),false);
+            // A present fault must precede stored low/high reports on the
+            // same fixed-width row, without dropping any of the ECU bits.
+            QByteArray priorityPacket(28,char(0));
+            priorityPacket[0]=char(0x61);priorityPacket[1]=char(0x19);
+            priorityPacket[4]=char(0x04);priorityPacket[8]=char(0x04);
+            priorityPacket[12]=char(0x04);priorityPacket[26]=char(0x10);
+            const auto priorityComponents=Mems2JProtocol::faultComponents(priorityPacket);
+            const QString ordered=Mems2JRowHelp::reportedFault(QStringLiteral("coolant_c"),priorityComponents);
+            const QStringList orderedParts=ordered.split(QStringLiteral(" ; "));
+            const QString bank1=Mems2JRowHelp::reportedFault(QStringLiteral("lambda_feedback_percent"),priorityComponents);
+            helpOk=helpOk&&orderedParts.size()==3&&
+                orderedParts.value(0)==Mems2JFaultPresentation::label(QString::fromUtf8("Température liquide : présent"))&&
+                orderedParts.value(1).contains(I18n::text(297419741))&&
+                orderedParts.value(2).contains(I18n::text(297419741))&&
+                !bank1.isEmpty()&&
+                Mems2JRowHelp::reportedFault(QStringLiteral("lambda_bank1_average_percent"),priorityComponents)==bank1&&
+                Mems2JRowHelp::reportedFault(QStringLiteral("lambda_bank1_average_percent"),priorityComponents,false).isEmpty()&&
+                Mems2JRowHelp::reportedFault(QStringLiteral("lambda_other_correction_percent"),priorityComponents).isEmpty()&&
+                Mems2JRowHelp::text(QStringLiteral("injection_async_count")).contains(QStringLiteral("32767"))&&
+                Mems2JRowHelp::text(QStringLiteral("injection_transient_percent")).contains(QStringLiteral("100"))&&
+                Mems2JRowHelp::text(QStringLiteral("lambda_sensor_estimated_mv")).contains(QStringLiteral("900"))&&
+                !Mems2JRowHelp::highlight(QStringLiteral("lambda_sensor_estimated_mv"),QStringLiteral("4500"),QStringLiteral("1000 mV"),false);
             // Exercise the real SummaryTab renderer with a received partial
             // DTC block, without a numeric coolant or ambient measurement.
             {
