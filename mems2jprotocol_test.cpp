@@ -2151,6 +2151,27 @@ int main(int argc, char **argv)
         for(auto status:{ReplyStatus::Positive,ReplyStatus::Negative,ReplyStatus::StoppedPositive,ReplyStatus::StoppedNegative})
             ok&=require(!retryWake(status,cancelled,usable),"never retry wake after a verified reply");
     }
+    // Lot 214: no new wake after an unproved receive boundary.
+    // The production helper preserves the read-before-purge order.
+    {
+        for(bool initialStop:{false,true})for(bool purgeOk:{false,true}){
+            QStringList calls;
+            const bool ready=prepareWakeInput([&](){calls<<QStringLiteral("read");},
+                [&](){calls<<QStringLiteral("purge");return purgeOk;},
+                [&](){return initialStop;});
+            const QStringList expected=initialStop?QStringList{}:
+                QStringList{QStringLiteral("read"),QStringLiteral("purge")};
+            ok&=require(ready==(!initialStop&&purgeOk)&&calls==expected,
+                "2J wake input boundary reads before purge and requires purge success");
+        }
+        bool stopped=false,purged=false;
+        ok&=require(!prepareWakeInput([&](){stopped=true;},
+            [&](){purged=true;return true;},[&](){return stopped;})&&!purged,
+            "2J cancellation after residual read prevents wake purge");
+        stopped=false;
+        ok&=require(!prepareWakeInput([](){},[&](){stopped=true;return true;},
+            [&](){return stopped;}),"2J cancellation during purge prevents wake");
+    }
     // Lot 213: exact corrupted RAM RX from SESSION 355 (lot 207).
     // The following RPM response is a synthetic continuation, not a
     // claim that it followed this capture on the vehicle.
