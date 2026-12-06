@@ -2151,6 +2151,25 @@ int main(int argc, char **argv)
         for(auto status:{ReplyStatus::Positive,ReplyStatus::Negative,ReplyStatus::StoppedPositive,ReplyStatus::StoppedNegative})
             ok&=require(!retryWake(status,cancelled,usable),"never retry wake after a verified reply");
     }
+    // SESSION 355, lot 207: corrupt seed response, then valid seed on a
+    // separate connection. The corrupted reply must never supply a key.
+    {
+        const auto request=QByteArray::fromHex("0227012a");
+        QByteArray rx=request+QByteArray::fromHex("046701315ef9");
+        QByteArray decoded;
+        ok&=require(!unpack(QByteArray::fromHex("046701315ef9"),nullptr)&&
+            !takeFramedPayload(rx,request,&decoded),
+            "SESSION 355 corrupt seed rejected");
+        rx=request+QByteArray::fromHex("04670118ae32");
+        ok&=require(takeFramedPayload(rx,request,&decoded)&&
+            decoded==QByteArray::fromHex("670118ae"),
+            "SESSION 355 valid seed accepted on fresh handshake");
+    }
+    for(unsigned attempt:{0u,1u,2u})
+        for(bool deadline:{false,true})for(bool cancelled:{false,true})
+            ok&=require(retryConnectionBeforeKey(attempt,deadline,cancelled)==
+                (attempt==0&&deadline&&!cancelled),
+                "pre-key retry bounded and requires completed receive deadline");
     // Lot 106: buffered data never needs another blocking wait.
     ok&=require(receiveWaitMs(1,400)==0&&receiveWaitMs(35,60)==0&&
         receiveWaitMs(0,400)==60&&receiveWaitMs(0,17)==17&&
