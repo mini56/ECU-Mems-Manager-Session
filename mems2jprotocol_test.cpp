@@ -1774,6 +1774,66 @@ int main(int argc, char **argv)
         ok&=require(policy.cancel()&&policy.closed()==Outcome::None&&!policy.startRetry(),
             "P02 cancellation suppresses further reconnection");
     }
+    // Lot 217: a second independent loss after productive RAM must not
+    // permanently disable readings. No credit for ordinary traffic or
+    // reconnecting without a complete positive background sweep.
+    {
+        const QString rom=QStringLiteral("ADJMP002");
+        const auto plan=documentedRam2JReads(rom);
+        Ram2JTracker tracker;
+        QVariantMap v;
+        QAtomicInteger<int> allowance{1};
+        ok&=require(plan.size()>1&&consumeRamRecoveryAllowance(allowance,true),
+            "217 first lost RAM consumes credit");
+        tracker.reset(); // new session, never reset an in-flight address
+        ok&=require(!tracker.takeBackgroundRecoveryProgress()&&
+            !replenishRamRecoveryAllowance(allowance,false)&&allowance.loadAcquire()==0,
+            "217 reconnect alone earns no credit");
+        const auto positive=[&](const Ram2JRead &read){
+            QByteArray p(1+read.count,char(0));p[0]=char(0x63);return p;
+        };
+        // On-demand observation of the same window is not a background sweep.
+        ok&=require(!tracker.beginObservationRead(rom,plan.first(),&v).isEmpty()&&
+            tracker.accept(positive(plan.first()),rom,&v)&&!tracker.takeBackgroundRecoveryProgress(),
+            "217 on-demand RAM cannot rearm automatic recovery");
+        for(int i=0;i<plan.size();++i){
+            const auto &read=plan.at(i);
+            ok&=require(tracker.beginBackground(rom,&v,true)==ram2JReadPayload(read)&&
+                tracker.accept(positive(read),rom,&v),"217 valid background window");
+            const bool sweep=tracker.takeBackgroundRecoveryProgress();
+            ok&=require(sweep==(i==plan.size()-1),"217 only full positive sweep earns credit");
+            if(sweep)ok&=require(replenishRamRecoveryAllowance(allowance,sweep)&&
+                !replenishRamRecoveryAllowance(allowance,sweep),"217 one credit, never stacked");
+        }
+        ok&=require(!tracker.takeBackgroundRecoveryProgress()&&
+            consumeRamRecoveryAllowance(allowance,true)&&allowance.loadAcquire()==0,
+            "217 later independent loss can recover once");
+        tracker.reset();
+        for(int i=0;i<plan.size();++i){
+            const auto &read=plan.at(i);
+            ok&=require(tracker.beginBackground(rom,&v,true)==ram2JReadPayload(read),
+                "217 partial sweep request");
+            ok&=require(tracker.accept(i==0?QByteArray::fromHex("7f2331"):positive(read),rom,&v),
+                "217 terminal refusal or positive");
+        }
+        ok&=require(!tracker.takeBackgroundRecoveryProgress()&&allowance.loadAcquire()==0,
+            "217 refusal and partial sweep do not restore credit");
+        const auto request=tracker.beginBackground(rom,&v,true);
+        tracker.finishTimeout(true,&v);
+        ok&=require(!request.isEmpty()&&tracker.waiting()&&tracker.unresolved()&&
+            tracker.beginBackground(rom,&v,true).isEmpty()&&!tracker.takeBackgroundRecoveryProgress(),
+            "217 second no-progress loss stays reserved, no automatic loop");
+        tracker.reset();
+        for(int i=0;i<plan.size()-1;++i){
+            const auto &read=plan.at(i);
+            tracker.beginBackground(rom,&v,true);
+            tracker.accept(positive(read),rom,&v);
+        }
+        tracker.synchronize(QStringLiteral("UNKNOWN1"),&v);
+        ok&=require(!tracker.takeBackgroundRecoveryProgress()&&
+            tracker.beginBackground(QStringLiteral("UNKNOWN1"),&v,true).isEmpty(),
+            "217 changing identity clears partial sweep; no guessed addresses");
+    }
     // Lot 115: delayed ordinary replies survive without changing current values.
     {
         QVariantMap v;
