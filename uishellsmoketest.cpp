@@ -27,6 +27,7 @@
 #include "mems2jprotocol.h"
 #include "mems2jfaultpresentation.h"
 #include "mems2jrowhelp.h"
+#include "mems2jerrorhelp.h"
 #include <qledindicator/qledindicator.h>
 #include "memscorrection_presentation.h"
 #include <algorithm>
@@ -2040,6 +2041,39 @@ bool verifyUi(MainWindow &window)
                     label.contains(QStringLiteral(" : "))&&
                     (language==QStringLiteral("fr")?label==original:label!=original);
             }
+            // All 43 help headings and bodies are fixed within one language,
+            // independently of the DTC packet or state flags.
+            QStringList helpNames;
+            const auto catalogue=Mems2JProtocol::faultComponents(QByteArray());
+            for(auto it=catalogue.cbegin();it!=catalogue.cend();++it)
+                helpNames<<QStringLiteral("errors2JComponentLabel_")+it.key();
+            for(int i=0;i<9;++i)helpNames<<QStringLiteral("errors2JGroupLabel%1").arg(i);
+            for(int i:{1,2,5,6,7,9})helpNames<<QStringLiteral("errorsDetail%1").arg(i);
+            QMap<QString,QStringList> offlineHelp;
+            QVariantMap emptyValues;
+            updateErrorStructuredFaults(&window,QStringLiteral("MEMS 2J"),{},false,false,&emptyValues,true);
+            bool staticHelpOk=helpNames.size()==43;
+            for(const auto &name:helpNames){
+                auto *item=window.findChild<QLabel*>(name);
+                if(!item){staticHelpOk=false;continue;}
+                const QString heading=item->property("session2JErrorHelpTitle").toString();
+                const QString body=item->toolTip();
+                staticHelpOk=staticHelpOk&&!heading.isEmpty()&&!body.trimmed().isEmpty()&&body!=heading;
+                offlineHelp.insert(name,QStringList{heading,body});
+            }
+            for(const auto &bit:Mems2JProtocol::faultBitLabels()){
+                const QString name=QStringLiteral("errors2JComponentLabel_")+Mems2JProtocol::faultComponentId(bit);
+                const QString mask=QStringLiteral("61/19 [%1] / 0x%2").arg(bit.index).arg(unsigned(bit.mask),2,16,QLatin1Char('0'));
+                staticHelpOk=staticHelpOk&&offlineHelp.value(name).value(1).contains(mask);
+            }
+            auto unchangedHelp=[&](){
+                for(const auto &name:helpNames){
+                    auto *item=window.findChild<QLabel*>(name);
+                    if(!item||offlineHelp.value(name)!=QStringList{item->property("session2JErrorHelpTitle").toString(),item->toolTip()})
+                        return false;
+                }
+                return true;
+            };
             QByteArray packet(28,char(0));packet[0]=char(0x61);packet[1]=char(0x19);packet[4]=char(4);
             QVariantMap values;Mems2JProtocol::noteFaultReadSuccess(&values,packet,true);
             const auto canonical=Mems2JProtocol::decodeFaults(packet);
@@ -2054,7 +2088,29 @@ bool verifyUi(MainWindow &window)
                      label->toolTip().contains(QStringLiteral("[4] / 0x04"))&&
                      list&&list->toPlainText().contains(expected)&&probe.structuredDiagnosticReport().contains(expected),
                      "2J six-language DTC components, raw masks, list and report")&&ok;
+            staticHelpOk=staticHelpOk&&unchangedHelp();
+            auto *group=window.findChild<QLabel*>(QStringLiteral("errors2JGroupLabel0"));
+            auto *componentLamp=window.findChild<QLedIndicator*>(QStringLiteral("errors2JComponentLed_analog_4_4"));
+            staticHelpOk=staticHelpOk&&group&&group->text().contains(QStringLiteral("04"))&&componentLamp&&componentLamp->isChecked();
+            Mems2JProtocol::noteFaultReadSuccess(&values,packet.left(5),false);
+            updateErrorStructuredFaults(&window,QStringLiteral("MEMS 2J"),{},true,false,&values);
+            staticHelpOk=staticHelpOk&&unchangedHelp()&&componentLamp&&componentLamp->isChecked()&&
+                list&&list->toPlainText().contains(expected);
+            updateErrorStructuredFaults(&window,QStringLiteral("MEMS 2J"),{},false,false,&values);
+            staticHelpOk=staticHelpOk&&unchangedHelp()&&componentLamp&&!componentLamp->isChecked()&&
+                componentLamp->property("session261Unavailable").toBool();
+            QByteArray healthy(28,char(0));healthy[0]=char(0x61);healthy[1]=char(0x19);
+            Mems2JProtocol::noteFaultReadSuccess(&values,healthy,true);
+            Mems2JProtocol::decodeMeasurement(0x0f,QByteArray::fromHex("610f22"),&values);
+            updateErrorStructuredFaults(&window,QStringLiteral("MEMS 2J"),{},true,true,&values);
+            staticHelpOk=staticHelpOk&&unchangedHelp()&&componentLamp&&!componentLamp->isChecked()&&
+                !componentLamp->property("session261Unavailable").toBool()&&list&&!list->toPlainText().contains(expected);
             updateErrorDetails(&window,false,nullptr);
+            for(int i:{1,2,5,6,7,9}){
+                const auto *item=window.findChild<QLabel*>(QStringLiteral("errorsDetail%1").arg(i));
+                staticHelpOk=staticHelpOk&&item&&!item->property("session2JErrorHelpTitle").isValid();
+            }
+            ok=check(staticHelpOk,"2J 43 permanent error helps, all 81 masks, unchanged on live/partial/missing/clear receipts, legacy restoration")&&ok;
         }
         // P09: common field labels share the existing catalogue; test the
         // measurement widget through its public API, not private renderers.
