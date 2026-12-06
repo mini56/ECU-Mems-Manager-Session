@@ -358,3 +358,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - Lot 213 : P01, réponse RAM corrompue SESSION 355 (5D attendu/3D reçu, 24 octets), fragmentation et reprise de lecture ordinaire synthétique; rotation pleine page sans doublon et découverte conservée. Assertions source préparées non exécutées; aucun changement de production. P01 ouverte, cause physique/cadence réelle non établies; aucun run.
 
 - Lot 214 : P01, frontière RX 2J après attente et avant réveil; résidus visibles tracés, purge d'entrée vérifiée, annulation et échec traités. Ordre 1.9/2J/3 et délais inchangés; lien causal 1.9 non démontré. Tests sources non exécutés. P01 ouverte, aucun run.
+
+- Lot 215 : P01, délais de connexion 2J 100 ms après réveil puis 50 ms entre demandes, fondés sur capture ACR4; temporisation annulable, aucun changement de commande, détection, checksum ni tests actifs. Tests sources non exécutés. Cause physique non établie, P01 ouverte; aucun run.
