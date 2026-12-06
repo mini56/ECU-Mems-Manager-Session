@@ -34,7 +34,17 @@ assert '(stateKnown?double(transientActive):qQNaN())' in analysis
 assert 'injectionStateGaugeMaximum(stateRaw,m_counterMaximum)' in dashboard
 assert 'if(stateReceived){' in dashboard
 assert 'm_counter->setRange(0,m_counterMaximum)' in dashboard
-assert 'clearCurrentValues(false);resetCounterScale();m_time.clear();' in dashboard
+# Verify the reset semantics, not obsolete adjacent source formatting.
+reset=dashboard.split('void clearValues()',1)[1].split('// RAM remains readable',1)[0]
+reset_steps=('clearCurrentValues(false);','resetCounterScale();','m_time.clear();',
+             'm_finalHistory.clear();','m_structuredHistory.reset();',
+             'm_history->setData(m_time,m_finalHistory);')
+assert all(reset.count(step)==1 for step in reset_steps)
+assert [reset.index(step) for step in reset_steps]==sorted(reset.index(step) for step in reset_steps)
+assert 'if(m_structuredPresentation)resetStructured2JScales();' in reset
+assert 'm_structuredHistory.observe(values,now,m_clock.elapsed()/1000.0)' in dashboard
+assert 'm_history->setData(m_structuredHistory.time,m_structuredHistory.points,true);' in dashboard
+assert 'const double maxContinuousGapSeconds=0.5;' in card
 assert 'm_counterMaximum=40u;' in dashboard
 assert 'm_transient->setAvailable(injectionTransientGaugeAvailable(stateReceived,stateKnown));' in dashboard
 controller=(root/'mappedinjection_runtime_part2.inc').read_text(encoding='utf-8').split('static bool responseMode',1)[1]

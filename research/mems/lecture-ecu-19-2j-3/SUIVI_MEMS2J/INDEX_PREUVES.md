@@ -402,3 +402,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - Lot 235 : P06 clôturée sur sources, dossier du dernier fichier de mesures compatible et filtre de contenu par défaut; courbe Injection 2J sur réception réelle, cache sans point, coupure explicite, tracé Mode 4 préservé. Tests sources non exécutés; P08 courante, validation P12, aucun run.
 
 - Lot 236 : P08 clôturée sur sources; état général 2J qualifié avec composants, restauration de routine supprimée, vrais échecs DTC toujours orange, 81 positions et CB préservés. Cause réelle de l'alternance non prouvée, à confirmer en P12; P11 courante. Tests sources non exécutés, aucun run.
+
+- Lot 237 : P11 ouverte; 109 commits/59 fichiers depuis référence 354, DLL et cœurs protocoles non-2J inchangés par empreintes; assertion reset Injection obsolète corrigée sans changement de production. Blocage prouvé du banc C++ extrait dans le workflow 355 (journalisation des ports non déclarée), adaptation ciblée à autoriser; workflow intact, aucun run.
