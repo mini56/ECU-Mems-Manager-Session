@@ -417,3 +417,8 @@ Les points ouverts ne constituent pas une liste limitative : toute condition, to
 ### 2026-12-06 — recentrage strict et plan de débridage par firmware
 
 Ordre utilisateur : supprimer les bridages par firmware exclusivement, établir une liste ordonnée de travail. AGENT.md actualisé et PLAN_DEBRIDAGE_FIRMWARE.md créé sur la base `96b9c63d2f1e4a2c2073388a7e76d41d4612477a`. Ligne 01 contrôlée sur les sources des voies de connexion, sans comparaison du nom/identité à un catalogue. Lignes 02–06 ouvertes. Aucun changement C, export, programme ou workflow ; aucun test exécuté ni run lancé. Checksums et défauts sans rapport mis de côté. Le plan ne constitue pas encore une démonstration exhaustive.
+
+
+### Débridage firmware — étape 02 clôturée statiquement
+
+Preuve 02 ajoutée au plan sur `b7f8cb6655a2be4fb3c25a0ae620acd2c4a6d94e`. Acquisition et décodage commun indépendants de la référence ; aucune correction hors sujet. Étape 03 ouverte. Aucune modification C, aucun export ni run.
