@@ -1370,6 +1370,8 @@ public:
     // release a request that may have been transmitted.
     void finishTimeout(bool mayHaveSent,QVariantMap *values){
         if(!m_waiting)return;
+        // A missing background response is not evidence of a healthy sweep.
+        if(m_backgroundRead)m_backgroundCoverage.clear();
         if(!mayHaveSent){releaseUnsent();return;}
         m_unresolved=true;
         if(values)invalidateRam2JFields(values);
@@ -1383,7 +1385,14 @@ public:
             ordinaryResponded&&required&&!uncertainActuation;
     }
     int nextPosition() const{return m_next;}
-    void reset(){m_waiting=false;m_unresolved=false;m_requestGeneration=0;m_projectionInvalidated=false;m_next=0;m_identity.clear();m_requestedIdentity.clear();m_plan.clear();m_read=Ram2JRead{};}
+    // One consumable proof, never granted by an ordinary reply or by a
+    // reconnect alone. A full valid background sweep is productive RAM.
+    bool takeBackgroundRecoveryProgress(){
+        const bool complete=m_backgroundSweepComplete;
+        m_backgroundSweepComplete=false;
+        return complete;
+    }
+    void reset(){m_waiting=false;m_unresolved=false;m_requestGeneration=0;m_projectionInvalidated=false;m_next=0;m_identity.clear();m_requestedIdentity.clear();m_plan.clear();m_read=Ram2JRead{};m_backgroundRead=false;m_backgroundCoverage.clear();m_backgroundSweepComplete=false;}
     void learnedDataResetAcknowledged(QVariantMap *values){
         invalidateRam2JFields(values);
         if(m_waiting)m_projectionInvalidated=true;
@@ -1407,6 +1416,8 @@ public:
         // Rebuild only on a real identity transition, not on every poll.
         m_plan=documentedRam2JReads(identity);
         m_next=0;
+        m_backgroundCoverage.clear();
+        m_backgroundSweepComplete=false;
     }
     QByteArray begin(const QString &identity,QVariantMap *values){
         if(!values)return {};
@@ -1420,7 +1431,9 @@ public:
     // Page/recording policy affects only the automatic RAM rotation.
     // Pausing must neither advance the cursor nor discard an outstanding 23.
     QByteArray beginBackground(const QString &identity,QVariantMap *values,bool required){
-        return required?begin(identity,values):QByteArray{};
+        const auto request=required?begin(identity,values):QByteArray{};
+        if(!request.isEmpty())m_backgroundRead=true;
+        return request;
     }
     void finishBackgroundCycle(QVariantMap *values,bool required){
         // Keep received bytes/timestamps for historical evidence, but do
@@ -1454,7 +1467,7 @@ public:
     }
     // Call only if the transport confirms that no bytes were submitted.
     // A write error or an incomplete write is not that confirmation.
-    void releaseUnsent(){m_waiting=false;m_unresolved=false;m_projectionInvalidated=false;}
+    void releaseUnsent(){if(m_backgroundRead)m_backgroundCoverage.clear();m_backgroundRead=false;m_waiting=false;m_unresolved=false;m_projectionInvalidated=false;}
     // Returns true only for the terminal reply to the outstanding request.
     bool accept(const QByteArray &reply,const QString &identity,QVariantMap *values){
         if(!values||reply.isEmpty())return false;
@@ -1499,7 +1512,7 @@ public:
         }
         m_waiting=false;
         m_unresolved=false;
-        if(negative){retainReadRefusal(values,request,reply);return true;}
+        if(negative){if(m_backgroundRead)m_backgroundCoverage.clear();retainReadRefusal(values,request,reply);return true;}
         auto packets=values->value(QStringLiteral("_ram_packets")).toMap();
         auto times=values->value(QStringLiteral("_ram_packets_at")).toMap();
         auto sequences=values->value(QStringLiteral("_ram_packets_sequence")).toMap();
@@ -1515,7 +1528,19 @@ public:
         values->insert(QStringLiteral("_ram_packets_identity"),identities);
         // Retain a late reply even if the ROM evidence changed, but never
         // project old absolute addresses into a contradictory identity.
-        if(identity.isEmpty()||identity!=m_requestedIdentity||m_projectionInvalidated)return true;
+        if(identity.isEmpty()||identity!=m_requestedIdentity||m_projectionInvalidated){
+            if(m_backgroundRead)m_backgroundCoverage.clear();
+            return true;
+        }
+        // Count distinct, positively decoded windows of the current plan,
+        // not attempts, stale evidence, refusals or on-demand observations.
+        if(m_backgroundRead&&!m_plan.isEmpty()){
+            m_backgroundCoverage.insert(request);
+            if(m_backgroundCoverage.size()==m_plan.size()){
+                m_backgroundSweepComplete=true;
+                m_backgroundCoverage.clear();
+            }
+        }
         auto raw=values->value(QStringLiteral("_received")).toMap();
         const auto received=decoded.value(QStringLiteral("_received")).toMap();
         auto available=values->value(QStringLiteral("_measurement_available")).toMap();
@@ -1544,6 +1569,7 @@ private:
         const auto request=ram2JReadPayload(read);
         if(request.isEmpty())return {};
         m_read=read;
+        m_backgroundRead=false;
         m_requestedIdentity=identity;
         m_waiting=true;
         m_unresolved=false;
@@ -1562,7 +1588,15 @@ private:
     QString m_identity,m_requestedIdentity;
     QList<Ram2JRead> m_plan;
     Ram2JRead m_read{};
+    bool m_backgroundRead=false;
+    QSet<QByteArray> m_backgroundCoverage;
+    bool m_backgroundSweepComplete=false;
 };
+// Recovery remains a one-credit budget. Only a proven productive RAM
+// sweep may replenish it automatically; no accumulation of credits.
+inline bool replenishRamRecoveryAllowance(QAtomicInteger<int> &allowance,bool fullRamSweep){
+    return fullRamSweep&&allowance.testAndSetOrdered(0,1);
+}
 // Worker calls under the existing test admission mutex. Keep this budget
 // independent of reconnect attempts and successful ordinary replies.
 inline bool consumeRamRecoveryAllowance(QAtomicInteger<int> &allowance,bool eligible){
@@ -2217,6 +2251,8 @@ public:
         return (coverage.responded||m_values.value(QStringLiteral("_receipt_sequence")).toULongLong()>before)
             &&!cancelled()&&transportUsable();
     }
+
+    bool takeRamRecoveryProgress(){return m_ram.takeBackgroundRecoveryProgress();}
 
     // A recommendation to close, not permission to clear or reuse the
     // outstanding RAM address in the current diagnostic session.
