@@ -198,7 +198,8 @@ inline QString text(const QString &key)
 // A component may have a fault even when its numeric measurement is absent.
 // Use the already decoded 61/19 bit roles; do not infer a fault from a range.
 inline QString reportedFault(const QString &key,
-                             const QMap<QString,QList<Mems2JProtocol::FaultBitObservation>> &components)
+                             const QMap<QString,QList<Mems2JProtocol::FaultBitObservation>> &components,
+                             bool includeAliases=true)
 {
     static const struct { const char *key; const char *component; } links[]={
         {"coolant_c","analog_4_4"},{"oil_c","analog_4_16"},
@@ -210,10 +211,26 @@ inline QString reportedFault(const QString &key,
         {"vehicle_speed_kmh","road_speed"},{"lambda_feedback_percent","fuel_feedback_1"},
         {"lambda_bank2_feedback_percent","fuel_feedback_2"}
     };
+    // Acquired/processed views of the same proven channel may also show
+    // its reported fault. Only canonical rows are created in the absence
+    // of measurements, to avoid duplicating a fault across synthetic rows.
+    static const struct {const char *key; const char *component;} aliases[]={
+        {"coolant_acquired_c","analog_4_4"},{"oil_acquired_c","analog_4_16"},
+        {"intake_acquired_c","analog_5_2"},{"map_acquired_kpa","analog_5_1"},
+        {"battery_acquired_v","analog_5_128"},{"throttle_voltage_v","analog_5_4"},
+        {"lambda_acquired_v","analog_5_16"},{"lambda_sensor_estimated_mv","analog_5_16"},
+        {"fuel_acquired_c","analog_4_8"},{"ambient_acquired_c","analog_4_64"},
+        {"lambda2_acquired_v","analog_5_32"}
+    };
+    QString component;
+    for(const auto &link:links)
+        if(key==QString::fromLatin1(link.key)){component=QString::fromLatin1(link.component);break;}
+    if(includeAliases&&component.isEmpty())
+        for(const auto &alias:aliases)
+            if(key==QString::fromLatin1(alias.key)){component=QString::fromLatin1(alias.component);break;}
     QStringList result;
-    for(const auto &link:links){
-        if(key!=QString::fromLatin1(link.key))continue;
-        for(const auto &obs:components.value(QString::fromLatin1(link.component))){
+    if(!component.isEmpty()){
+        for(const auto &obs:components.value(component)){
             if(obs.state!=Mems2JProtocol::FaultBitState::Set)continue;
             QString label=Mems2JFaultPresentation::label(QString::fromUtf8(obs.bit.text));
             if(obs.role==Mems2JProtocol::FaultBitRole::Historical&&obs.bit.index<=9)
@@ -238,7 +255,7 @@ inline void appendFaultOnlyRows(QList<MemsStructuredSample::Received2JRow> &rows
     if(components.isEmpty())return;
     const auto catalogue=MemsStructuredSample::catalogue2JDisplayRows(false);
     for(const auto &candidate:catalogue){
-        if(reportedFault(candidate.translationKey,components).isEmpty())continue;
+        if(reportedFault(candidate.translationKey,components,false).isEmpty())continue;
         bool exists=false;
         for(const auto &row:rows)if(row.translationKey==candidate.translationKey){exists=true;break;}
         if(!exists)rows.append(candidate);
@@ -247,7 +264,10 @@ inline void appendFaultOnlyRows(QList<MemsStructuredSample::Received2JRow> &rows
 inline QString withFault(const QString &value,const QString &fault)
 {
     if(fault.isEmpty())return value;
-    return value.isEmpty()||value==QStringLiteral("--")?fault:value+QStringLiteral(" — ")+fault;
+    // Keep the ECU fault at the beginning of the fixed-width interpreted
+    // cell, including when a numeric reading is unavailable.
+    return value.isEmpty()||value==QStringLiteral("--")||value==I18n::text(29000)?
+        fault:fault+QStringLiteral(" — ")+value;
 }
 // An explicit positive ECU fault/warning flag is evidence independent of
 // sensor ranges. History remains labelled as history; this does not create DTCs.
