@@ -370,3 +370,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - Lot 219 : P02, couverture RAM conservée au timeout transmis sous contexte réservé, crédit uniquement sur terminal valide corrélé; fermeture, non-soumission et identité contradictoire effacent la progression. Tests sources neuf cartes préparés non exécutés. P02 ouverte sur pertes répétées avant un tour productif; aucun run.
 
 - Lot 220 : P02, budget de reprise RAM borné au plafond existant de trois, restauré uniquement par tour productif ou connexion manuelle; reprise de rotation après fenêtre perdue sur nouvelle session confirmée, port et identité concordants, sans transfert d'anciennes valeurs ni contexte. Tests sources neuf cartes préparés non exécutés; P02 ouverte, aucun run.
+
+- Lot 221 : P02 clôturée sur sources. Contrôle de dépendances et scénario source de bout en bout (enveloppe corrompue du lot 207, reste synthétique) : reprise bornée, ordre de rotation, valeurs RAM et ordinaires, preuves JSON et consommateurs numériques. Tests non exécutés; validation réelle et limite du quota en P12. P04 courante; aucun run.

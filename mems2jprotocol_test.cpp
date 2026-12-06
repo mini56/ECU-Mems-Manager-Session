@@ -1986,6 +1986,104 @@ int main(int argc, char **argv)
         ok&=require(old.backgroundRecoveryResumeHint().first.isEmpty(),
             "220 closure removes old tracker context");
     }
+    // Lot 221: reproduce the recorded corrupted RAM envelope from lot 207.
+    // The following fresh replies and reconnection are synthetic, not a
+    // hardware replay of SESSION 355. Exercise the passive consumer and JSON.
+    {
+        using namespace MemsStructuredSample;
+        const auto idPacket=QByteArray::fromHex("610e616164646a6a6d6d7070303030303232");
+        const auto pulsePacket=QByteArray::fromHex("610c07080000372c0000000000000001000000020211");
+        const auto lost=QByteArray::fromHex("2300056c15");
+        const auto corrupt=QByteArray::fromHex("1663081008004c200400001000001040001101000022c03d");
+        const QString rom=QStringLiteral("ADJMP002");
+        const auto plan=documentedRam2JReads(rom);
+        int failed=-1;
+        for(int i=0;i<plan.size();++i)if(ram2JReadPayload(plan.at(i))==lost)failed=i;
+        ok&=require(failed>0&&failed<plan.size()-1,"221 recorded lost window in actual plan");
+        if(failed>0&&failed<plan.size()-1){
+            auto response=[&](int i){
+                const auto &read=plan.at(i);
+                if(i==0)return ramReply;
+                QByteArray packet(read.count+1,char(0));packet[0]=char(0x63);
+                for(const auto &field:read.fields)
+                    if(field.key==QStringLiteral("ignition_advance_deg")){
+                        const int pos=1+int(field.address)-int(read.address);
+                        packet[pos]=char(0);packet[pos+1]=char(84);
+                    }
+                return packet;
+            };
+            QVariantMap previous;
+            decodeMeasurement(0x0e,idPacket,&previous);
+            decodeMeasurement(0x09,QByteArray::fromHex("61090064"),&previous);
+            decodeMeasurement(0x0c,pulsePacket,&previous);
+            Ram2JTracker old;
+            for(int i=0;i<failed;++i){
+                const auto req=old.beginBackground(ramIdentity2J(previous),&previous,true);
+                QByteArray rx=frame(req)+frame(response(i));
+                ok&=require(req==ram2JReadPayload(plan.at(i))&&
+                    consumeBeforeRam(rx,frame(req),old,rom,&previous),
+                    "221 initial positive window through framed receive");
+            }
+            double number=0;
+            const auto time=QDateTime::currentMSecsSinceEpoch();
+            ok&=require(numeric2J(previous,"injection_base1_ms",time,&number)&&qAbs(number-3.0)<1e-9,
+                "221 initial RAM measurement available");
+            const auto request=old.beginBackground(rom,&previous,true);
+            const auto seq=previous.value("_receipt_sequence");
+            QByteArray rx=frame(request)+corrupt;
+            ok&=require(request==lost&&!consumeBeforeRam(rx,frame(request),old,rom,&previous)&&
+                old.waiting()&&previous.value("_receipt_sequence")==seq,
+                "221 corrupt captured response neither projects nor resolves RAM");
+            old.finishTimeout(true,&previous);
+            ok&=require(!numeric2J(previous,"injection_base1_ms",time,&number)&&
+                calculatedInjection2J(previous,1,time,&number)&&qAbs(number-14.124)<1e-9&&
+                numeric2J(previous,"rpm",time,&number)&&number==100,
+                "221 RAM loss does not suppress valid ordinary measures");
+            const auto hint=old.backgroundRecoveryResumeHint();
+            ok&=require(hint.first==rom&&hint.second==ram2JReadPayload(plan.at(failed+1)),
+                "221 resume follows recorded lost window");
+            old.reset();
+            QVariantMap freshValues;
+            Ram2JTracker fresh;
+            decodeMeasurement(0x0e,idPacket,&freshValues);
+            decodeMeasurement(0x09,QByteArray::fromHex("610900c8"),&freshValues);
+            decodeMeasurement(0x0c,pulsePacket,&freshValues);
+            const auto freshRom=ramIdentity2J(freshValues);
+            fresh.synchronize(freshRom,&freshValues);
+            // Old reply before any new request is evidence only.
+            QByteArray orphan=frame(response(failed));
+            ok&=require(consumeBeforeRam(orphan,{},fresh,freshRom,&freshValues)&&
+                freshValues.value("_ram_packets").toMap().isEmpty()&&
+                !freshValues.contains("injection_base1_ms")&&fresh.resumeBackgroundAt(hint),
+                "221 fresh received identity, orphan not projected, resume order only");
+            for(int n=0;n<plan.size();++n){
+                const int i=(failed+1+n)%plan.size();
+                const auto req=fresh.beginBackground(freshRom,&freshValues,true);
+                QByteArray input=frame(req)+frame(response(i));
+                ok&=require(req==ram2JReadPayload(plan.at(i))&&
+                    consumeBeforeRam(input,frame(req),fresh,freshRom,&freshValues)&&
+                    fresh.takeBackgroundRecoveryProgress()==(n==plan.size()-1),
+                    "221 new framed replies cover all windows including the lost one");
+            }
+            const auto stamp=QStringLiteral("2026-12-06T11:53:51.585+01:00");
+            const QStringList keys{"injection_base1_ms","ignition_advance_deg","rpm","injection_calculated1_ms"};
+            const auto record=journalRecord2J(freshValues,keys,stamp);
+            const auto prefix=QStringLiteral("# RECEIVED_JSON=");
+            const auto replay=readReceivedEvidenceJson(record.mid(prefix.size(),record.indexOf(QLatin1Char('\n'))-prefix.size()).toUtf8());
+            const auto now=QDateTime::currentMSecsSinceEpoch();
+            ok&=require(record.startsWith(prefix)&&ramIdentity2J(replay)==rom&&
+                numeric2J(replay,"injection_base1_ms",now,&number)&&qAbs(number-3.0)<1e-9&&
+                numeric2J(replay,"ignition_advance_deg",now,&number)&&qAbs(number-8.4)<1e-9&&
+                numeric2J(replay,"rpm",now,&number)&&number==200&&
+                calculatedInjection2J(replay,1,now,&number)&&qAbs(number-14.124)<1e-9&&
+                replay.value("_ram_packets").toMap().size()==plan.size(),
+                "221 fresh injection and advance usable by passive consumers after journal round trip");
+            auto terminal=replay;terminal.insert("_terminal_receipt",true);
+            ok&=require(!numeric2J(terminal,"injection_base1_ms",now,&number)&&
+                !numeric2J(terminal,"ignition_advance_deg",now,&number),
+                "221 terminal evidence cannot masquerade as a live measurement");
+        }
+    }
     // Lot 115: delayed ordinary replies survive without changing current values.
     {
         QVariantMap v;
