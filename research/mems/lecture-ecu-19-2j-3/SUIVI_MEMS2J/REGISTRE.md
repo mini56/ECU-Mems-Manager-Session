@@ -405,3 +405,5 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 - Lot 220 : P02, budget de reprise RAM borné au plafond existant de trois, restauré uniquement par tour productif ou connexion manuelle; reprise de rotation après fenêtre perdue sur nouvelle session confirmée, port et identité concordants, sans transfert d'anciennes valeurs ni contexte. Tests sources neuf cartes préparés non exécutés; P02 ouverte, aucun run.
 
 - Lot 221 : P02 clôturée sur sources. Contrôle de dépendances et scénario source de bout en bout (enveloppe corrompue du lot 207, reste synthétique) : reprise bornée, ordre de rotation, valeurs RAM et ordinaires, preuves JSON et consommateurs numériques. Tests non exécutés; validation réelle et limite du quota en P12. P04 courante; aucun run.
+
+- Lot 222 : P04, cadrans Injection 2J (aiguille indisponible, stabilité des bornes, source numérique commune) et décimales du diagnostic automatique corrigés, autres familles et données originales préservées. Courbes réservées à P06; tests sources non exécutés; P04 ouverte, aucun run.

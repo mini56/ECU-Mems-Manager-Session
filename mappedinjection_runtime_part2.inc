@@ -15,6 +15,8 @@
         // Restore the original 1.3/1.6/1.9 presentation after a 2J session.
         if(m_structuredPresentation){
             m_structuredPresentation=false;
+            for(auto *card:{m_final,m_base,m_transient,m_counter})card->setLive2J(false);
+            m_final->setRange(0,20);m_base->setRange(0,20);
             m_final->setTitle(I18n::text(7901));
             m_transient->setUnit(QStringLiteral("ms"));m_transient->setRange(0,5);
             m_transient->setToolTip(QString());
@@ -61,7 +63,9 @@
     }
     void clearValues()
     {
-        clearCurrentValues(false);resetCounterScale();m_time.clear();m_finalHistory.clear();if(m_history)m_history->setData(m_time,m_finalHistory);
+        clearCurrentValues(false);resetCounterScale();
+        if(m_structuredPresentation)resetStructured2JScales();
+        m_time.clear();m_finalHistory.clear();if(m_history)m_history->setData(m_time,m_finalHistory);
     }
 
     // RAM remains readable at standstill or with no measured RPM. Keep raw
@@ -96,13 +100,15 @@
         const double now=m_clock.elapsed()/1000.0;m_time.append(now);m_finalHistory.append(finalMs);const double cutoff=now-120.0;while(!m_time.isEmpty()&&m_time.first()<cutoff){m_time.remove(0);m_finalHistory.remove(0);}m_history->setData(m_time,m_finalHistory);refreshRaw();
     }
 
-    void setStructured2JMapping(const QString &firmware,bool received)
+    void setStructured2JMapping(const QString &firmware,bool received,bool live)
     {
         // Identification is asynchronous evidence, not the start of a new
         // acquisition. Do not clear the chart when the ROM name arrives.
         m_firmwareId=firmware;
         m_baseAddr=m_transientAddr=m_counterAddr=0;
+        if(!m_structuredPresentation||!live)resetStructured2JScales();
         m_structuredPresentation=true;
+        for(auto *card:{m_final,m_base,m_transient,m_counter})card->setLive2J(live);
         m_final->setTitle(I18n::text(297419624));
         m_base->setTitle(I18n::text(7902));
         m_transient->setTitle(I18n::text(297419625));
@@ -132,7 +138,9 @@
         const bool stateKnown=MemsStructuredSample::numeric2J(values,stateKey,now,&state)&&receivedRaw.contains(stateKey);
         // Keep a signed percentage distinct from a duration. The state gauge
         // shows the exact received byte (not the legacy 0..40 counter).
-        m_transient->setRange(qMin(-100.0,correction),qMax(100.0,correction));
+        m_transient->setRange(
+            MemsStructuredSample::expandedDisplayMin2J(-100.0,m_transient->minimum(),correction,100.0,correctionKnown),
+            MemsStructuredSample::expandedDisplayMax2J(100.0,m_transient->maximum(),correction,100.0,correctionKnown));
         m_transient->setAvailable(correctionKnown);m_transient->setValue(correctionKnown?correction:0);
         const unsigned stateByte=stateKnown?receivedRaw.value(stateKey).toUInt():0;
         m_counter->setRange(0,255);m_counter->setAvailable(stateKnown);m_counter->setValue(stateByte);
@@ -142,11 +150,12 @@
         m_2JCorrectionRaw=m_transientRawReceived?receivedRaw.value(correctionKey).toUInt():0;
         const auto baseKey=QStringLiteral("injection_base1_ms");
         const auto raw=values.value(QStringLiteral("_received")).toMap();
-        bool baseOk=false;
-        const double base=values.value(baseKey).toDouble(&baseOk);
-        const bool baseReceived=MemsStructuredSample::fieldAvailableForDisplay(values,baseKey,now)&&
-            !values.value(QStringLiteral("_terminal_receipt")).toBool();
-        const bool baseAvailable=baseReceived&&baseOk&&qIsFinite(base)&&base>=0;
+        double base=0;
+        const bool baseReceived=MemsStructuredSample::numeric2J(values,baseKey,now,&base);
+        const bool baseAvailable=baseReceived&&base>=0;
+        // Same initial scales and expansion rule as the 2J overview.
+        m_base->setRange(0,MemsStructuredSample::expandedDisplayMax2J(20,m_base->maximum(),base,20,baseAvailable));
+        m_final->setRange(0,MemsStructuredSample::expandedDisplayMax2J(20,m_final->maximum(),finalMs,20,available));
         m_base->setAvailable(baseAvailable);m_base->setValue(baseAvailable?base:0.0);
         m_rawSampleReceived=baseReceived&&raw.contains(baseKey);
         m_baseRawValue=m_rawSampleReceived?raw.value(baseKey).toUInt():0;
@@ -184,6 +193,11 @@
     }
 
 private:
+    void resetStructured2JScales()
+    {
+        m_final->setRange(0,20);m_base->setRange(0,20);
+        m_transient->setRange(-100,100);m_counter->setRange(0,255);
+    }
     void resetCounterScale()
     {
         m_counterMaximum=40u;
@@ -306,7 +320,7 @@ public:
                 m_firmware=name;
                 double ms=0;
                 const bool available=MemsStructuredSample::calculatedInjection2J(values,1,QDateTime::currentMSecsSinceEpoch(),&ms);
-                m_dashboard->setStructured2JMapping(name,available);
+                m_dashboard->setStructured2JMapping(name,available,true);
                 m_dashboard->appendStructured2J(values);
                 m_analysis->setInjectionRamReadAvailable(true,QString());
                 updateStatusSoon();
@@ -406,7 +420,7 @@ private:
         m_dashboard->setVisible(selection!=QStringLiteral("3"));
         m_dashboard->clearCurrentValues(false);
         if(selection==QStringLiteral("2J")){
-            m_dashboard->setStructured2JMapping(QString(),false);
+            m_dashboard->setStructured2JMapping(QString(),false,false);
             // Same display scales as the live 2J presentation, no sample.
             m_dashboard->appendStructured2J(QVariantMap{});
         }
@@ -425,7 +439,7 @@ private:
             // 2J injection is acquired by its native diagnostic dialogue.
             // Selecting the analysis source never starts legacy Mode 4.
             m_analysis->setInjectionRamReadAvailable(true,QString());
-            m_dashboard->setStructured2JMapping(firmware,false);
+            m_dashboard->setStructured2JMapping(firmware,false,true);
             return;
         }
         m_structured2J=false;

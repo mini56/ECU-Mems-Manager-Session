@@ -826,7 +826,7 @@ void DiagnosticPanel::rebuildStructured(bool offline)
                     addCheck(name,QStringLiteral("--"),I18n::text(29048),QString::fromLatin1(f.packet)+QStringLiteral(" ")+unit);
                     continue;
                 }
-                QString reading=values.value(key).toString();
+                QString reading=MemsStructuredSample::diagnosticNumberText2J(values.value(key));
                 if(unit==QStringLiteral("0/1"))reading=I18n::text(values.value(key).toBool()?29038:29039);
                 else if(!unit.isEmpty())reading+=QStringLiteral(" ")+unit;
                 addCheck(name,reading,stamp(key),QString::fromLatin1(f.packet));

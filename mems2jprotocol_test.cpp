@@ -3946,6 +3946,30 @@ int main(int argc, char **argv)
         ok&=require(expandedDisplayMax2J(90,90,5000,90,false)==90,
             "P04 absent throttle must not acquire a different unit or scale");
     }
+    // Lot 222: same passive presentation controls for Injection and
+    // Diagnostic automatique, no changes to the decoded measurement.
+    {
+        using namespace MemsStructuredSample;
+        const double temperature=21.100000000000023;
+        const QVariant original(temperature);
+        ok&=require(diagnosticNumberText2J(original)==QStringLiteral("21.1")&&
+            original.toDouble()==temperature&&
+            diagnosticNumberText2J(QVariant(-248.0))==QStringLiteral("-248")&&
+            diagnosticNumberText2J(QVariant(0.001))==QStringLiteral("0.001")&&
+            diagnosticNumberText2J(QVariant(quint32(4294967295u)))==QStringLiteral("4294967295")&&
+            diagnosticNumberText2J(QVariant(QStringLiteral("610C00")))==QStringLiteral("610C00"),
+            "222 report removes floating point artifacts without changing original evidence");
+        const auto upper=expandedDisplayMax2J(100,100,125,100,true);
+        const auto lower=expandedDisplayMin2J(-100,-100,-125,100,true);
+        ok&=require(upper==200&&lower==-200&&
+            expandedDisplayMax2J(100,upper,0,100,false)==200&&
+            expandedDisplayMin2J(-100,lower,0,100,false)==-200&&
+            expandedDisplayMax2J(100,upper,50,100,true)==200&&
+            expandedDisplayMin2J(-100,lower,50,100,true)==-200,
+            "222 transient gauge bounds remain stable on missing or smaller readings");
+        ok&=require(drawMeasurementNeedle(true,false)&&!drawMeasurementNeedle(true,true)&&
+            drawMeasurementNeedle(false,true),"222 live missing needle only, real zero and legacy retained");
+    }
     // P04: reproduce the exact reference backup words at their temperature
     // destinations, not ADC input values. This synthetic block is NOT a
     // capture, and proves no equipment state or calibration identity.

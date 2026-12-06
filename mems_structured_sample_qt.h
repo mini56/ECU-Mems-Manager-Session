@@ -157,6 +157,13 @@ inline bool numeric2J(const QVariantMap &values,const QString &key,qint64 now,do
     if(!ok||!qIsFinite(v))return false;
     *number=v;return true;
 }
+// Same precision as the interpreted 2J data rows, without changing
+// the stored double or the original integer/raw representation.
+inline QString diagnosticNumberText2J(const QVariant &value){
+    if(value.type()==QVariant::Double&&!value.isNull()&&qIsFinite(value.toDouble()))
+        return QString::number(value.toDouble(),'g',12);
+    return value.toString();
+}
 // Nominal sensor-side estimate, not a direct measurement or fault test.
 inline double lambdaSensorEstimate2J(double internalMv){return internalMv/4.5;}
 // Only for old MEMS2J recording rows with original signed word and matching
