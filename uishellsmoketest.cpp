@@ -3060,6 +3060,31 @@ int runUiShellSmokeTest(QApplication &app)
                     }
                 }
                 helpOk=helpOk&&count==167;
+                // The documented calibration references are explanatory
+                // only and must be identical without any ECU identification.
+                const struct {const char *first;const char *second;int low,high,backup;} refs[]={
+                    {"map_kpa","map_acquired_kpa",10,940,843},
+                    {"intake_c","intake_acquired_c",31,1001,586},
+                    {"throttle_deg","throttle_voltage_v",46,891,290},
+                    {"battery_v","battery_acquired_v",239,837,558},
+                    {"coolant_c","coolant_acquired_c",31,1001,252},
+                    {"fuel_temp_c","fuel_acquired_c",31,1001,252},
+                    {"oil_c","oil_acquired_c",26,1001,252},
+                    {"ambient_c","ambient_acquired_c",31,1001,593}
+                };
+                for(const auto &ref:refs)for(const char *name:{ref.first,ref.second}){
+                    const QString tip=Mems2JRowHelp::text(QString::fromLatin1(name));
+                    helpOk=helpOk&&tip.contains(QStringLiteral("ADHME002/ADHME005"))&&
+                        tip.contains(QString::number(ref.low))&&tip.contains(QString::number(ref.high))&&
+                        tip.contains(QString::number(ref.backup));
+                }
+                for(const char *name:{"lambda_feedback_percent","lambda_bank1_average_percent"}){
+                    const QString tip=Mems2JRowHelp::text(QString::fromLatin1(name));
+                    helpOk=helpOk&&tip.contains(QStringLiteral("ADHME002/ADHME005"))&&
+                        tip.contains(QStringLiteral("80"))&&tip.contains(QStringLiteral("120"))&&
+                        tip.contains(QStringLiteral("60"));
+                }
+                helpOk=helpOk&&!Mems2JRowHelp::text(QStringLiteral("lambda_bank2_feedback_percent")).contains(QStringLiteral("ADHME002/ADHME005"));
             }
             const bool restored=I18n::load(savedLanguage);
             helpOk=helpOk&&restored&&frenchHelp.size()==167&&
@@ -3129,6 +3154,50 @@ int runUiShellSmokeTest(QApplication &app)
                 const auto *offlineResult=cell(ambientTitle,3);
                 helpOk=helpOk&&offlineAgain&&offlineResult&&offlineAgain->toolTip()==ambientTip&&
                     offlineResult->text()==QStringLiteral("--")&&!offlineResult->data(FaultTextPresentation::FaultRole).toBool();
+
+                // Exercise the complementary raw-row renderer independently
+                // of a serial port, using the same two real layout containers.
+                QWidget rawProbe;
+                rawProbe.setObjectName(QStringLiteral("raw"));
+                for(const char *id:{"raw_1","raw_2"}){
+                    auto *block=new QWidget(&rawProbe);
+                    block->setObjectName(QString::fromLatin1(id));
+                    new QGridLayout(block);
+                }
+                auto rawCell=[&](const QString &title,int col)->QLabel*{
+                    for(auto *panel:rawProbe.findChildren<QWidget*>(QStringLiteral("structured2JBytes"))){
+                        auto *grid=qobject_cast<QGridLayout*>(panel->layout());
+                        if(!grid)continue;
+                        for(int row=0;row<grid->count()/4;++row){
+                            auto *item=grid->itemAtPosition(row,1);
+                            auto *name=item?qobject_cast<QLabel*>(item->widget()):nullptr;
+                            if(name&&name->text()==title){
+                                auto *wanted=grid->itemAtPosition(row,col);
+                                return wanted?qobject_cast<QLabel*>(wanted->widget()):nullptr;
+                            }
+                        }
+                    }
+                    return nullptr;
+                };
+                const auto rawTitle=I18n::mems2JAdditionalLabel(QStringLiteral("ambient_c"),QString::fromUtf8("Température extérieure traitée"));
+                updateRawData2JBytes(&rawProbe,QVariantMap{},true);
+                const auto *offName=rawCell(rawTitle,1);
+                const QString rawTip=offName?offName->toolTip():QString();
+                updateRawData2JBytes(&rawProbe,sample,false);
+                const auto *liveName=rawCell(rawTitle,1);
+                const auto *liveRaw=rawCell(rawTitle,2);
+                const auto *liveResult=rawCell(rawTitle,3);
+                helpOk=helpOk&&!rawTip.isEmpty()&&rawTip==ambientTip&&liveName&&liveRaw&&liveResult&&
+                    liveName->toolTip()==rawTip&&liveRaw->text()==QStringLiteral("--")&&
+                    liveRaw->toolTip().isEmpty()&&liveResult->toolTip().isEmpty()&&
+                    liveResult->text()==ambientFault&&liveResult->property("ecuConfirmedFaultText").toBool();
+                QByteArray healthy(28,char(0));healthy[0]=char(0x61);healthy[1]=char(0x19);
+                Mems2JProtocol::noteFaultReadSuccess(&sample,healthy,true);
+                updateRawData2JBytes(&rawProbe,sample,false);
+                const auto *afterName=rawCell(rawTitle,1);
+                const auto *afterResult=rawCell(rawTitle,3);
+                helpOk=helpOk&&afterName&&afterResult&&afterName->toolTip()==rawTip&&
+                    !afterResult->property("ecuConfirmedFaultText").toBool()&&afterResult->text()!=ambientFault;
             }
             preview=preview&&helpOk;
             logSmoke(helpOk?QStringLiteral("SESSION_356_STATIC_HELP_AND_FAULT_WITHOUT_MEASURE_PASS"):
