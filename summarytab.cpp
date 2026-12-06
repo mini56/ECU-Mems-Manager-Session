@@ -771,7 +771,10 @@ void SummaryTab::clear2JReceiptRows(bool keepGeometry)
 }
 void SummaryTab::update2JReceiptRows(const QVariantMap &values,int knownCount,bool offline)
 {
-    const auto rows=offline?MemsStructuredSample::catalogue2JDisplayRows(false):MemsStructuredSample::received2JDisplayRows(values,QDateTime::currentMSecsSinceEpoch(),false);
+    const qint64 now=QDateTime::currentMSecsSinceEpoch();
+    const auto components=Mems2JRowHelp::reportedComponents(values,now,offline);
+    auto rows=offline?MemsStructuredSample::catalogue2JDisplayRows(false):MemsStructuredSample::received2JDisplayRows(values,now,false);
+    Mems2JRowHelp::appendFaultOnlyRows(rows,components);
     QList<int> knownCounts;
     for(int i=0;i<3;++i){
         const int base=qMin(m_rowsPerTable,qMax(0,m_rowCount-i*m_rowsPerTable));
@@ -797,12 +800,13 @@ void SummaryTab::update2JReceiptRows(const QVariantMap &values,int knownCount,bo
                 entry.hex.isEmpty()?I18n::text(29002):
                 (!entry.translationKey.isEmpty()&&(entry.hex==QStringLiteral("Oui")||entry.hex==QStringLiteral("Non"))
                     ?I18n::mems2JAdditionalText(entry.hex):entry.hex);
+            const QString reported=Mems2JRowHelp::reportedFault(entry.translationKey,components);
             const QString tip=Mems2JRowHelp::text(entry.translationKey);
-            const bool fault=Mems2JRowHelp::highlight(entry.translationKey,entry.received,entry.hex,offline);
+            const bool fault=!reported.isEmpty()||Mems2JRowHelp::highlight(entry.translationKey,entry.received,entry.hex,offline);
             table->item(row,0)->setText(entry.description.isEmpty()?entry.address:I18n::mems2JAdditionalLabel(entry.translationKey,entry.description));
             table->item(row,1)->setIcon(tip.isEmpty()?QIcon():QIcon(":/icons/helpbubble.png"));
             table->item(row,2)->setText(entry.received);
-            table->item(row,3)->setText(offline?QStringLiteral("--"):entry.received==QStringLiteral("--")?I18n::text(29000):entry.current?interpreted:interpreted+QStringLiteral(" — ")+I18n::text(2974001));
+            table->item(row,3)->setText(Mems2JRowHelp::withFault(offline?QStringLiteral("--"):entry.received==QStringLiteral("--")?I18n::text(29000):entry.current?interpreted:interpreted+QStringLiteral(" — ")+I18n::text(2974001),reported));
             for(int col=0;col<4;++col){
                 auto *item=table->item(row,col);
                 item->setToolTip(tip);
@@ -867,6 +871,7 @@ void SummaryTab::update2JData(const QVariantMap &values, const QString &family,b
   const Field *fields=partial?fieldsPartial:protocolFields.rows;
   const int count=partial?int(sizeof(fieldsPartial)/sizeof(fieldsPartial[0])):protocolFields.count;
   const qint64 now=QDateTime::currentMSecsSinceEpoch();
+  const auto components=Mems2JRowHelp::reportedComponents(values,now,offline||!is2J);
   QVector<int> faultTextRows;
   const bool refreshColumns=!m_showing2J ||
       m_table0->isRowHidden(9)!=(count<=9) ||
@@ -893,6 +898,8 @@ void SummaryTab::update2JData(const QVariantMap &values, const QString &family,b
     if (globalRow>=count) continue;
     const Field &f=fields[globalRow];
     const QString key=QString::fromLatin1(f.key);
+    const QString reported=Mems2JRowHelp::reportedFault(key,components);
+    if(!reported.isEmpty())faultTextRows.append(globalRow);
     const QString title=is2J?I18n::mems2JFieldLabel(key,f.label,f.rawLabel):
         f.rawLabel?QString::fromUtf8(f.rawLabel):f.label?I18n::text(f.label):key;
     if (QTableWidgetItem *item=table->item(row,0))item->setText(title);
@@ -920,7 +927,7 @@ void SummaryTab::update2JData(const QVariantMap &values, const QString &family,b
       const QString interpretation=I18n::text(29002)+
           (!offline&&!rawCurrent?QStringLiteral(" — ")+I18n::text(2974001):QString());
       setValue(globalRow,coilWord,interpretation);
-      table->item(row,3)->setText(interpretation);
+      table->item(row,3)->setText(Mems2JRowHelp::withFault(interpretation,reported));
       continue;
     }
     if (!values.contains(key))
@@ -929,7 +936,7 @@ void SummaryTab::update2JData(const QVariantMap &values, const QString &family,b
                refusal.isEmpty()?QStringLiteral("--"):I18n::text(29000));
       // Do not pass real receipt statuses through the legacy placeholder
       // normalizer: it replaces "Non disponible" with "--".
-      if(is2J&&!offline)table->item(row,3)->setText(I18n::text(29000));
+      if(is2J&&!offline)table->item(row,3)->setText(Mems2JRowHelp::withFault(I18n::text(29000),reported));
       continue;
     }
     if (key==QStringLiteral("faults_raw"))
@@ -958,6 +965,7 @@ void SummaryTab::update2JData(const QVariantMap &values, const QString &family,b
     }
     if(is2J&&!offline&&!current&&key!=QStringLiteral("faults_raw"))
       table->item(row,3)->setText(table->item(row,3)->text()+QStringLiteral(" — ")+I18n::text(2974001));
+    if(!reported.isEmpty())table->item(row,3)->setText(Mems2JRowHelp::withFault(table->item(row,3)->text(),reported));
   }
   if(is2J)update2JReceiptRows(values,count,offline);
   if(refreshColumns||is2J)for(QTableWidget *table:{m_table0,m_table1,m_table2})sizeSummaryTable(table);
