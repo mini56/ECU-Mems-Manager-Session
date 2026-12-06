@@ -26,6 +26,8 @@ Référence de départ : ecd6f76e3b4cc4b0d0cbb5fdadcc6c2726543b15. Objectif : re
 
 **Lot 240 : présentation Actionneurs MEMS 2J alignée sur la référence 1.6 : suppression du stretch réservé à la grille historique masquée, titre et lignes réparties, libellés existants Activé/Désactivé/Tester, arrêt individuel distinct du forçage OFF. Ajout visuel des boutons injecteur, bobine et désactivation générale, sans connexion ni activation (exclus du rafraîchissement des commandes). Panneaux instruments et pas-à-pas conservés hors connexion 2J, commandes non qualifiées désactivées; slider 2J désactivé et restauré au changement de famille. Aucun changement de commande, temporisation, protection, DLL ou présentation 1.6. Contrôle sur sources seulement; P10 reportée, P12 en attente, aucun run.**
 
+**Lot 241 : run SESSION 355 n°2 (47678667303) rouge au contrôle SESSION_350_OFFLINE_PRESENTATION_FAIL après compilation x64, audit DLL et protocoles, traductions et géométrie Raw 2J réussis. Assertion historique de 26 boutons incompatible avec les 3 placeholders autorisés au lot 240. Correctif c3404274fad5f66f6f49ef515b607a504cf2248f : 29 boutons exactement, dont 26 commandes et 3 placeholders nommés, visibles, désactivés et sans propriétés discreteAction/discreteId; assertions existantes conservées. Aucun changement de production, DLL ni affichage. Relance x64 autorisée par utilisateur, résultat à vérifier; P10 reportée et P12 non cochée.**
+
 ## Règles d'exécution
 
 - Suivre strictement P01 à P12. Ne pas ouvrir la ligne suivante tant que la ligne courante n'est pas terminée; si un obstacle empêche réellement sa clôture, le documenter, laisser la case vide et ne pas passer à la suite sans décision de l'utilisateur. Ne pas recommencer les travaux déjà prouvés.
