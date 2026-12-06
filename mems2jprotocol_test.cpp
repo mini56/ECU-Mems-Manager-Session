@@ -4241,6 +4241,31 @@ int main(int argc, char **argv)
         const auto ids=scopedCycleIds(partial,0x0C);
         ok&=require(ids==QList<quint8>({0x0C,0x09,0x19}),"231 silent injection never blindly repeats its own request");
     }
+    // Lot 232: the mechanic projection is not a filter on ECU acquisition
+    // or on the complete technical evidence.
+    {
+        using namespace MemsStructuredSample;
+        QVariantMap v;
+        decodeMeasurement(0x00,QByteArray::fromHex("61000b100b100b1008b80b140b140251108800fc08b8"),&v);
+        decodeMeasurement(0x0d,QByteArray::fromHex("610d00"),&v);
+        decodeMeasurement(0x14,QByteArray::fromHex("611420"),&v);
+        const auto before=v;const auto now=QDateTime::currentMSecsSinceEpoch();
+        const auto technical=received2JDisplayRows(v,now);
+        const auto mechanic=received2JDisplayRows(v,now,false);
+        bool speed=false,stopped=false,temperature=false,technicalByte=false,rawStatus=false;
+        QSet<QString> keys;
+        for(const auto &row:mechanic){
+            ok&=require(!row.translationKey.isEmpty()&&mechanic2JField(row.translationKey)&&!keys.contains(row.translationKey),"232 one mechanic row per decoded field");
+            keys.insert(row.translationKey);
+            speed|=row.translationKey=="vehicle_speed_kmh"&&row.received=="0";
+            stopped|=row.translationKey=="engine_stopped"&&row.hex=="Oui";
+            temperature|=row.translationKey=="coolant_acquired_c";
+        }
+        for(const auto &row:technical){technicalByte|=row.rowIdentity.startsWith("ordinary:");rawStatus|=row.translationKey=="engine_status_raw";}
+        ok&=require(speed&&stopped&&temperature&&technicalByte&&rawStatus&&v==before,"232 decoded zero, states and temperatures preserved; all raw evidence unchanged");
+        for(const auto &field:mechanic2JBaseFields())ok&=require(mechanic2JField(QString::fromLatin1(field.key)),"232 no raw-only base row");
+        for(const auto &row:catalogue2JDisplayRows(false))ok&=require(mechanic2JField(row.translationKey),"232 same mechanic policy offline");
+    }
     // Lot 226: full acquisition prioritizes rapidly changing quantities.
     // Complete grouped responses limit the normal cycle to seven requests.
     // Individual measurements remain reachable on incomplete groups, and

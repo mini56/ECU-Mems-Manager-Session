@@ -8,6 +8,7 @@
 #include <QPair>
 #include <QHash>
 #include <QList>
+#include <QVector>
 #include <QtGlobal>
 namespace MemsStructuredSample {
 // A generated startup name is not the recording time. Preserve explicit
@@ -133,13 +134,23 @@ struct Received2JRow {
     QString documentaryUnit; // presentation-only; never a received value
     QString rowIdentity; // stable evidence identity, independent of value and status
 };
+// Only the two mechanic tables use this projection. Raw words remain
+// in the complete diagnostic evidence, reports and session files.
+inline bool mechanic2JField(const QString &key){return !key.endsWith(QStringLiteral("_raw"),Qt::CaseInsensitive);}
+inline QVector<MemsStructuredDisplay::Field> mechanic2JBaseFields(){
+    QVector<MemsStructuredDisplay::Field> result;
+    const auto fields=MemsStructuredDisplay::fields(false);
+    for(int i=0;i<fields.count;++i)if(mechanic2JField(QString::fromLatin1(fields.rows[i].key)))result.append(fields.rows[i]);
+    return result;
+}
 // Presentation-only descriptors, without any received data or timestamp.
 // The existing table renderers use these solely for the disconnected view.
-inline QList<Received2JRow> catalogue2JDisplayRows(){
+inline QList<Received2JRow> catalogue2JDisplayRows(bool includeTechnical=true){
     QList<Received2JRow> rows;
     const auto fields=MemsStructuredDisplay::additional2JFields();
     for(int i=0;i<fields.count;++i){
         const auto &f=fields.rows[i];
+        if(!includeTechnical&&!mechanic2JField(QString::fromLatin1(f.key)))continue;
         rows.append(Received2JRow{QString::fromLatin1(f.packet),QStringLiteral("--"),QStringLiteral("--"),0,false,false,
             QString::fromUtf8(f.rawLabel),QString::fromLatin1(f.key),QString::fromUtf8(f.unit)});
     }
@@ -595,7 +606,7 @@ inline QString dataRowPacket2J(const QVariantMap &values,const QString &key,cons
     return ok&&id<=255u&&receivedAt(values,key)>0?
         QStringLiteral("61/%1").arg(id,2,16,QLatin1Char('0')).toUpper():documented;
 }
-inline QList<Received2JRow> received2JDisplayRows(const QVariantMap &values,qint64 now){
+inline QList<Received2JRow> received2JDisplayRows(const QVariantMap &values,qint64 now,bool includeTechnical=true){
     QList<Received2JRow> rows;
     const auto fields=MemsStructuredDisplay::additional2JFields();
     const auto raw=values.value(QStringLiteral("_received")).toMap();
@@ -605,6 +616,7 @@ inline QList<Received2JRow> received2JDisplayRows(const QVariantMap &values,qint
     for(int i=0;i<fields.count;++i){
         const auto &f=fields.rows[i];
         const QString key=QString::fromLatin1(f.key);
+        if(!includeTechnical&&!mechanic2JField(key))continue;
         const QString coilWord=coilWordWithoutDuration(values,key,now,false);
         if(!coilWord.isEmpty()){
             const QString rawKey=coilDurationRawKey2J(key);
@@ -630,7 +642,7 @@ inline QList<Received2JRow> received2JDisplayRows(const QVariantMap &values,qint
         rows.append(Received2JRow{address,raw.value(key).toString(),interpreted,at,
             current,false,QString::fromUtf8(f.rawLabel),key});
     }
-    rows.append(received2JRows(values,now));
+    if(includeTechnical)rows.append(received2JRows(values,now));
     return rows;
 }
 // Layout state belongs to the current presentation, not the decoder or journal.

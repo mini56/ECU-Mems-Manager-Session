@@ -1942,7 +1942,9 @@ void MainWindow::renderStructuredPresentation(MemsEcuFamily sampleFamily,const Q
     clearNaIdentityStatus();
     // Structured MEMS 2J/3 data have their own packet identifiers.
     // Reuse the existing grids, not the legacy 80/7D byte positions.
-    const auto fields=MemsStructuredDisplay::fields(sampleFamily==MemsEcuFamily::Mems3);
+    const auto mechanicFields=MemsStructuredSample::mechanic2JBaseFields();
+    const auto fields=is2J?MemsStructuredDisplay::List{mechanicFields.constData(),int(mechanicFields.size())}:
+        MemsStructuredDisplay::fields(sampleFamily==MemsEcuFamily::Mems3);
     const QVariantMap received=values.value(QStringLiteral("_received")).toMap();
     int index=0;
     int gridIndex=0;

@@ -710,7 +710,8 @@ bool verifyUi(MainWindow &window)
             ordinaryPolicies.append(int(table->verticalScrollBarPolicy()));
         }
         summary->update2JData(sample,QStringLiteral("MEMS 2J"));
-        ok=check(visibleRows()==36,"Every decoded 2J field, four received 0C bytes and real refusal must have a row")&&ok;
+        const int mechanicBase=MemsStructuredSample::mechanic2JBaseFields().size();
+        ok=check(visibleRows()==mechanicBase,"232 only the interpreted 2J base fields occupy mechanic rows")&&ok;
         bool raw1=false,raw2=false,rawBattery=false,yes=false,extraByte=false,refused=false;
         for(QTableWidget *table:summary->findChildren<QTableWidget*>())
             for(int r=0;r<table->rowCount();++r)if(!table->isRowHidden(r)){
@@ -723,7 +724,8 @@ bool verifyUi(MainWindow &window)
                 extraByte|=title==QStringLiteral("61/0C [04]")&&raw==QStringLiteral("0");
                 refused|=title==I18n::text(29147)&&raw==QStringLiteral("7F2110");
             }
-        ok=check(raw1&&raw2&&rawBattery&&yes&&extraByte&&refused,"2J raw groups, values, boolean states and actual refusals preserved")&&ok;
+        ok=check(!raw1&&!raw2&&rawBattery&&yes&&!extraByte&&!refused,"232 raw packets and standalone refusals no longer clutter mechanic rows; decoded battery and boolean remain")&&ok;
+        ok=check(MemsStructuredSample::received2JRows(sample,receiptAt).size()==5&&sample.value("DATA_00_RAW").toString()==QStringLiteral("61 00 AA BB"),"232 complete original packet and refusal evidence remains accessible")&&ok;
         auto *stored=window.findChild<QWidget*>(QStringLiteral("layoutWidget_3"));
         auto *legacy=window.findChild<QFrame*>(QStringLiteral("errorsCompactSignals"));
         auto *list=window.findChild<QPlainTextEdit*>(QStringLiteral("errorsStructuredFaultList"));
@@ -813,18 +815,21 @@ bool verifyUi(MainWindow &window)
         completeReceipt.insert(QStringLiteral("_measurement_packets"),packets);
         completeReceipt.insert(QStringLiteral("_measurement_packets_at"),packetTimes);
         summary->update2JData(completeReceipt,QStringLiteral("MEMS 2J"));
-        ok=check(visibleRows()==40,"four new bytes appended without losing four previous bytes or refusal")&&ok;
+        ok=check(visibleRows()==mechanicBase,"232 new raw bytes do not append mechanic rows")&&ok;
         bool zeroByte=false;
         for(auto *table:summary->findChildren<QTableWidget*>())for(int row=0;row<table->rowCount();++row)
             if(!table->isRowHidden(row)&&table->item(row,0)->text()==QStringLiteral("61/00 [04]"))
                 zeroByte=table->item(row,2)->text()==QStringLiteral("0")&&table->item(row,3)->text().startsWith(QStringLiteral("0x00"));
-        ok=check(zeroByte,"real zero byte in the received block remains visible")&&ok;
+        bool zeroEvidence=false;
+        for(const auto &row:MemsStructuredSample::received2JRows(completeReceipt,receiptAt))
+            if(row.address==QStringLiteral("61/00 [04]"))zeroEvidence=row.received==QStringLiteral("0")&&row.hex.startsWith(QStringLiteral("0x00"));
+        ok=check(!zeroByte&&zeroEvidence,"232 zero byte remains in technical evidence, not a standalone mechanic row")&&ok;
         if(auto *raw=window.findChild<QWidget*>(QStringLiteral("raw"))){
             updateRawData2JBytes(raw,completeReceipt);
             int rawRows=0;
             for(auto *panel:raw->findChildren<QWidget*>(QStringLiteral("structured2JBytes")))
                 rawRows+=panel->layout()->count()/4;
-            ok=check(rawRows==9&&raw->property("session2JRawRows").toBool(),"raw data page shows eight actual bytes and refusal")&&ok;
+            ok=check(rawRows==0&&raw->property("session2JRawRows").toBool(),"232 raw-only evidence creates no extra mechanic rows")&&ok;
             // P05: use a real decoded temperature block with identical row
             // identities across failure and recovery, not artificial fields.
             QVariantMap temperatures=completeReceipt;
@@ -842,7 +847,17 @@ bool verifyUi(MainWindow &window)
             QPointer<QLabel> readRow;int readOffset=0;
             if(scroll){
                 auto *bar=scroll->verticalScrollBar();
-                bar->setValue(bar->maximum()/2);
+                // With byte rows removed, scroll to the first actual
+                // additional measurement instead of assuming half-page.
+                bar->setValue(0);
+                int firstExtra=-1;
+                for(auto *panel:raw->findChildren<QWidget*>(QStringLiteral("structured2JBytes"))){
+                    auto *grid=qobject_cast<QGridLayout*>(panel->layout());
+                    if(!grid||!grid->count())continue;
+                    auto *label=grid->itemAtPosition(0,1)->widget();
+                    if(label){const int y=label->mapTo(scroll->viewport(),QPoint()).y();if(firstExtra<0||y<firstExtra)firstExtra=y;}
+                }
+                if(firstExtra>=0)bar->setValue(firstExtra+2);
                 for(auto *panel:raw->findChildren<QWidget*>(QStringLiteral("structured2JBytes"))){
                     auto *grid=qobject_cast<QGridLayout*>(panel->layout());
                     for(int row=0;grid&&row<grid->count()/4;++row){
@@ -3026,7 +3041,7 @@ int runUiShellSmokeTest(QApplication &app)
                             preview=preview&&item&&item->text()==QStringLiteral("--");
                         }
                     const int expected=id==QStringLiteral("2J")?
-                        MemsStructuredDisplay::fields(false).count+MemsStructuredDisplay::additional2JFields().count:
+                        MemsStructuredSample::mechanic2JBaseFields().size()+MemsStructuredSample::catalogue2JDisplayRows(false).size():
                         MemsStructuredDisplay::fields(true).count;
                     preview=preview&&rows==expected;
                     if(id==QStringLiteral("2J")){
@@ -3067,7 +3082,7 @@ int runUiShellSmokeTest(QApplication &app)
                                     }
                                 }
                                 auto *scroll=qobject_cast<QScrollArea*>(tabs->widget(rawIndex));
-                                geometry=geometry&&count==MemsStructuredDisplay::additional2JFields().count&&temperatureHelps==2&&
+                                geometry=geometry&&count==MemsStructuredSample::catalogue2JDisplayRows(false).size()&&temperatureHelps==2&&
                                     scroll&&raw->height()>scroll->viewport()->height();
                                 logSmoke(QStringLiteral("SESSION_353 raw 2J %1x%2 rows=%3 height=%4 %5")
                                     .arg(window.width()).arg(window.height()).arg(count).arg(raw->height()).arg(geometry?QStringLiteral("PASS"):QStringLiteral("FAIL")));

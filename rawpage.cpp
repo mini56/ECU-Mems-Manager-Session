@@ -236,7 +236,7 @@ void updateRawData2JBytes(QWidget *page,const QVariantMap &values,bool offline)
     Raw2JScrollAnchor anchor(page,samePresentation);
     page->setProperty("session2JRawRows",true);
     set2JScroll(page,true);
-    const auto rows=offline?MemsStructuredSample::catalogue2JDisplayRows():MemsStructuredSample::received2JDisplayRows(values,QDateTime::currentMSecsSinceEpoch());
+    const auto rows=offline?MemsStructuredSample::catalogue2JDisplayRows(false):MemsStructuredSample::received2JDisplayRows(values,QDateTime::currentMSecsSinceEpoch(),false);
     if(state->offline!=offline){state->columns.clear();state->resetGeometry();state->offline=offline;}
     MemsStructuredSample::updateStable2JColumns(state->columns,rows,{0,0});
     int which=0;

@@ -820,7 +820,7 @@ void SummaryTab::clear2JReceiptRows(bool keepGeometry)
 }
 void SummaryTab::update2JReceiptRows(const QVariantMap &values,int knownCount,bool offline)
 {
-    const auto rows=offline?MemsStructuredSample::catalogue2JDisplayRows():MemsStructuredSample::received2JDisplayRows(values,QDateTime::currentMSecsSinceEpoch());
+    const auto rows=offline?MemsStructuredSample::catalogue2JDisplayRows(false):MemsStructuredSample::received2JDisplayRows(values,QDateTime::currentMSecsSinceEpoch(),false);
     QList<int> knownCounts;
     for(int i=0;i<3;++i){
         const int base=qMin(m_rowsPerTable,qMax(0,m_rowCount-i*m_rowsPerTable));
@@ -913,7 +913,8 @@ void SummaryTab::update2JData(const QVariantMap &values, const QString &family,b
       if(m_stable2JOffline!=offline){clear2JReceiptRows(true);m_stable2JOffline=offline;}
       for(auto *table:{m_table0,m_table1,m_table2})setSummary2JGeometry(table,true);
   }
-  const auto protocolFields=MemsStructuredDisplay::fields(is3);
+  const auto mechanicFields=MemsStructuredSample::mechanic2JBaseFields();
+  const auto protocolFields=is2J?MemsStructuredDisplay::List{mechanicFields.constData(),int(mechanicFields.size())}:MemsStructuredDisplay::fields(is3);
   const Field *fields=partial?fieldsPartial:protocolFields.rows;
   const int count=partial?int(sizeof(fieldsPartial)/sizeof(fieldsPartial[0])):protocolFields.count;
   const qint64 now=QDateTime::currentMSecsSinceEpoch();

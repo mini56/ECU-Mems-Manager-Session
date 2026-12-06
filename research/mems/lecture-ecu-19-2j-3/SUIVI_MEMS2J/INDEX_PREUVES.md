@@ -392,3 +392,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - Lot 230 : P04, curseur par page conservé lors des transitions; cinq pages documentaires/techniques sans mesures moteur directes passent à la surveillance 09/19, enregistrement Full prioritaire; champs ordinaires hors rotation marqués historiques sans perte de preuves. Plans 228/229 inchangés; tests sources non exécutés. P04 ouverte sur pages d'essai et bilan charge/silences, aucun run.
 
 - Lot 231 : P04 clôturée sur sources; deux pages d'essai qualifiées, Test 2J ciblé sur régime/MAP/batterie/DTC, Test 1.9 passif sur liaison 2J; contrôle de liaison supplémentaire uniquement si plan ciblé entièrement silencieux; rotation Full 34 ID en silence conservée pour compatibilité. Bilan charge statique, validation matérielle P12; P05 courante. Tests sources non exécutés, aucun run.
+
+- Lot 232 : P05, projection des deux tableaux 2J sans trames/octet isolé/registres bruts, champs utiles et mots reçus associés préservés, preuves techniques et autres consommateurs inchangés. Tests sources adaptés, non exécutés; hauteur constante/ancrage restant, aucun run.
