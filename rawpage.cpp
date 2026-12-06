@@ -211,7 +211,10 @@ void updateRawData2JBytes(QWidget *page,const QVariantMap &values,bool offline)
     Raw2JScrollAnchor anchor(page,samePresentation);
     page->setProperty("session2JRawRows",true);
     set2JScroll(page,true);
-    const auto rows=offline?MemsStructuredSample::catalogue2JDisplayRows(false):MemsStructuredSample::received2JDisplayRows(values,QDateTime::currentMSecsSinceEpoch(),false);
+    const qint64 now=QDateTime::currentMSecsSinceEpoch();
+    const auto components=Mems2JRowHelp::reportedComponents(values,now,offline);
+    auto rows=offline?MemsStructuredSample::catalogue2JDisplayRows(false):MemsStructuredSample::received2JDisplayRows(values,now,false);
+    Mems2JRowHelp::appendFaultOnlyRows(rows,components);
     if(state->offline!=offline){state->columns.clear();state->offline=offline;}
     MemsStructuredSample::updateStable2JColumns(state->columns,rows,{0,0});
     int which=0;
@@ -273,11 +276,12 @@ void updateRawData2JBytes(QWidget *page,const QVariantMap &values,bool offline)
                     ?I18n::mems2JAdditionalText(entry.hex):entry.hex);
             const QString address=entry.address.section(QLatin1Char(' '),0,0);
             const QString offset=entry.address.section(QLatin1Char(' '),1);
+            const QString reported=Mems2JRowHelp::reportedFault(entry.translationKey,components);
             const QString text[]={address,entry.description.isEmpty()?I18n::text(29063).arg(offset.isEmpty()?entry.address:offset):I18n::mems2JAdditionalLabel(entry.translationKey,entry.description),
-                entry.received,offline?QStringLiteral("--"):entry.received==QStringLiteral("--")?I18n::text(29000):entry.current?interpreted:interpreted+QStringLiteral(" — ")+I18n::text(2974001)};
+                entry.received,Mems2JRowHelp::withFault(offline?QStringLiteral("--"):entry.received==QStringLiteral("--")?I18n::text(29000):entry.current?interpreted:interpreted+QStringLiteral(" — ")+I18n::text(2974001),reported)};
             // Help is permanent and independent of reception or connection.
             const QString tip=Mems2JRowHelp::text(entry.translationKey);
-            const bool fault=Mems2JRowHelp::highlight(entry.translationKey,entry.received,entry.hex,offline);
+            const bool fault=!reported.isEmpty()||Mems2JRowHelp::highlight(entry.translationKey,entry.received,entry.hex,offline);
             for(int col=0;col<4;++col){
                 auto *label=qobject_cast<QLabel*>(layout->itemAtPosition(row,col)->widget());
                 if(label->text()!=text[col])label->setText(text[col]);
