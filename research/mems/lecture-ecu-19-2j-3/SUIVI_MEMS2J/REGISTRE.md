@@ -385,3 +385,5 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 - Lot 210 : régression du choix des courbes confirmée par utilisateur, comparaison à la version antérieure fonctionnelle à faire en P06; P01 prioritaire, aucun run.
 
 - Lot 211 : P01, reprise complète bornée avant clé après expiration réelle de réception 10/A0 ou 27/01, jamais après refus/pending/échec de clé; test source des deux réponses réelles du lot 207 et du budget, non exécuté. P01 ouverte (COM, réception/cadence). Ordre utilisateur : toutes les régressions SESSION 355; P05 doit retrouver la lisibilité 1.6, sans trames brutes ou symboles internes dans les tableaux de diagnostic, preuves conservées. Aucun run.
+
+- Lot 212 : P01, port configuré distinct des candidats réellement tentés dans le journal; vidage complet du réveil 2J via drainQueuedWrite (délai inchangé), tests existants du lot 107 non exécutés. P01 ouverte, cause physique des corruptions non établie; aucun run.

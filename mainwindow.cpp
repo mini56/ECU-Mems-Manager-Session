@@ -332,6 +332,11 @@ m_mems(0), m_diagnosticPanel(0), m_options(0), m_pleaseWaitBox(0), m_helpViewerD
   connect(m_mems, SIGNAL(readError()), this, SLOT(onReadError()));
   connect(m_mems, SIGNAL(readSuccess()), this, SLOT(onReadSuccess()));
   connect(m_mems, SIGNAL(failedToConnect(QString)), this, SLOT(onFailedToConnect(QString)));
+  connect(m_mems,&MEMSInterface::connectionDetectionFailed,this,
+          [](const QString &configuredPort,const QStringList &attemptedPorts){
+              EcuCommunicationLog::note(QStringLiteral("DETECTION_EPUISEE port_configure=%1 ports_tentes=%2")
+                  .arg(configuredPort,attemptedPorts.isEmpty()?QStringLiteral("aucun"):attemptedPorts.join(QLatin1Char(','))));
+          });
   connect(m_mems,&MEMSInterface::mems19WakeupDiagnostic,this,
           [](const QString &port,const QString &detail){
               EcuCommunicationLog::note(QStringLiteral("WAKEUP port=%1 status=%2").arg(port,detail));
@@ -3607,7 +3612,7 @@ void MainWindow::onHelpContentsClicked()
  */
 void MainWindow::onFailedToConnect(QString dev)
 {
-  EcuCommunicationLog::note(QStringLiteral("ECHEC_CONNEXION %1").arg(dev));
+  EcuCommunicationLog::note(QStringLiteral("ECHEC_CONNEXION port_configure=%1").arg(dev));
   const bool csvSaved=!m_logger||m_logger->endNaSession();
   if(auto *test=dynamic_cast<Mems19TestTab*>(findChild<QWidget*>(QStringLiteral("mems19_test_tab"))))test->prepareSessionClosure();
   const bool traceSaved=EcuCommunicationLog::finish(csvSaved);

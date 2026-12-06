@@ -2024,7 +2024,15 @@ private:
                 return fail(QStringLiteral("cancelled"));
             const auto writeStart=now();
             const auto written=traceWrite(m_lastSent);
-            const bool flushed=written==m_lastSent.size()&&m_serial.waitForBytesWritten(400);
+            // As for ordinary exchanges, a write notification is not proof
+            // that the whole host queue is empty; it may already be empty.
+            QElapsedTimer writeTimer;
+            writeTimer.start();
+            const bool flushed=written==m_lastSent.size()&&drainQueuedWrite(400,
+                [this](){return m_serial.bytesToWrite();},
+                [this](int ms){return m_serial.waitForBytesWritten(ms);},
+                [&writeTimer](){return writeTimer.elapsed();},
+                [this,&cancelled](){return cancelled()||!transportUsable();});
             // Log after transmission so journal I/O cannot disturb the pulse.
             const auto ms=[](qint64 ns){return QString::number(double(ns)/1000000.0,'f',3);};
             note(QStringLiteral("host-break-elapsed=%1 host-release-to-write=%2 ms")

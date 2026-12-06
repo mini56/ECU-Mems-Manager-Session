@@ -178,6 +178,8 @@ signals:
     void adjustmentsResetSuccess();
     void ECUResetSuccess();
     void failedToConnect(QString dev);
+    // Journal only: distinguish configured port from attempted candidates.
+    void connectionDetectionFailed(QString configuredPort, QStringList attemptedPorts);
     void interfaceThreadReady();
     void notConnected();
     void gotEcuId(QByteArray id);

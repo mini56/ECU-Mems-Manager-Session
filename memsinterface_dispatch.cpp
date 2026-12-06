@@ -598,6 +598,7 @@ bool MEMSInterface::connectToECU()
     const QString configuredDevice = m_deviceName;
     const QList<DetectedSerialAdapter> adapters =
         SerialAdapterDetector::availableAdapters(configuredDevice);
+    QStringList attemptedPorts;
 
     const auto resetFailedTransport=[this]() {
         if (m_mems2j)
@@ -804,6 +805,9 @@ bool MEMSInterface::connectToECU()
         if (cancelled())
             break;
 
+        // Record the actual candidates attempted, not just the configured port.
+        attemptedPorts.append(adapter.portName);
+
         // The dedicated test explicitly requests only MEMS 2J. Normal
         // toolbar detection and all other ECU families remain unchanged.
         if(m_directMems2J.loadAcquire()!=0){
@@ -850,6 +854,9 @@ bool MEMSInterface::connectToECU()
         }
     }
 
+    if(!cancelled())
+        emit connectionDetectionFailed(SerialAdapterDetector::stripWindowsDevicePrefix(configuredDevice),
+                                       attemptedPorts);
     m_deviceName = configuredDevice;
     m_connectedState.storeRelease(0);
     resetProtocolContext();
