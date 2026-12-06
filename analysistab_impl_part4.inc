@@ -33,14 +33,14 @@ void AnalysisTab::removeStackedChart(int index)
 void AnalysisTab::updateChartVisibility()
 {
     if(m_overlayMode){
-        for(int i=0;i<m_checkboxes.size();++i)m_overlayChart->setVisible(i,m_checkboxes[i]->isChecked());
+        for(int i=0;i<m_checkboxes.size();++i)m_overlayChart->setVisible(i,m_checkboxes[i]&&m_checkboxes[i]->isChecked());
         return;
     }
-    for(int i=0;i<m_checkboxes.size();++i){if(m_checkboxes[i]->isChecked())addStackedChart(i);else removeStackedChart(i);}
+    for(int i=0;i<m_checkboxes.size();++i){if(m_checkboxes[i]&&m_checkboxes[i]->isChecked())addStackedChart(i);else removeStackedChart(i);}
 }
 
-void AnalysisTab::onSelectAllClicked(){for(QCheckBox *cb:m_checkboxes)cb->setChecked(true);}
-void AnalysisTab::onSelectNoneClicked(){for(QCheckBox *cb:m_checkboxes)cb->setChecked(false);}
+void AnalysisTab::onSelectAllClicked(){for(QCheckBox *cb:m_checkboxes)if(cb)cb->setChecked(true);}
+void AnalysisTab::onSelectNoneClicked(){for(QCheckBox *cb:m_checkboxes)if(cb)cb->setChecked(false);}
 
 void AnalysisTab::onOverlayToggled(bool checked)
 {
@@ -60,7 +60,7 @@ void AnalysisTab::syncTableColumns()
     if(!m_valuesModel)return;
     QVector<int> selected;
     for(int i=0;i<m_checkboxes.size();++i)
-        if(m_checkboxes.at(i)->isChecked())selected.append(i);
+        if(m_checkboxes.at(i)&&m_checkboxes.at(i)->isChecked())selected.append(i);
     m_valuesModel->setSelectedChannels(selected);
 }
 

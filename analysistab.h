@@ -203,6 +203,8 @@ private:
     QStringList m_rawColumnNames;
     QStringList m_originalTimeTexts;
     QVector<QStringList> m_originalColumnTexts;
+    // Indexed by the original column; a null slot is non-plot metadata
+    // in 2J replay. Never renumber a measurement after a metadata column.
     QVector<QCheckBox*> m_checkboxes;
     QVector<QColor> m_colors;
 };

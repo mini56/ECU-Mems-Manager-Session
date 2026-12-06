@@ -2549,10 +2549,11 @@ bool verifyUi(MainWindow &window)
                             replay2J.write("# STRUCTURED_SCHEMA=1\n# FAMILY=MEMS2J\n#time,rpm,map_kpa,rpm_received_at,map_kpa_received_at\n");
                             const auto receipt=[&](int row,int value,int rpmOffset,int sequence,bool accepted,int csvValue){
                                 const qint64 at=origin+rpmOffset,mapAt=origin+row*1000+200;
-                                const QVariantMap evidence{{rpm,value},{map,40+row},
-                                    {QStringLiteral("_received_at"),QVariantMap{{rpm,at},{map,mapAt}}},
-                                    {QStringLiteral("_measurement_available"),QVariantMap{{rpm,accepted},{map,true}}},
-                                    {QStringLiteral("_measurement_field_sequence"),QVariantMap{{rpm,sequence},{map,row+1}}}};
+                                const QString battery=QStringLiteral("battery_v");
+                                const QVariantMap evidence{{rpm,value},{map,40+row},{battery,12.5+row/10.0},
+                                    {QStringLiteral("_received_at"),QVariantMap{{rpm,at},{map,mapAt},{battery,mapAt}}},
+                                    {QStringLiteral("_measurement_available"),QVariantMap{{rpm,accepted},{map,true},{battery,true}}},
+                                    {QStringLiteral("_measurement_field_sequence"),QVariantMap{{rpm,sequence},{map,row+1},{battery,row+1}}}};
                                 replay2J.write("# RECEIVED_JSON=");
                                 replay2J.write(MemsStructuredSample::receivedEvidenceJson(evidence));
                                 const auto stamp=QDateTime::fromMSecsSinceEpoch(origin+row*1000+300,Qt::UTC).toString(Qt::ISODateWithMs);
@@ -2581,6 +2582,38 @@ bool verifyUi(MainWindow &window)
                                 return nullptr;
                             };
                             probe.loadFile(replay2J.fileName());
+                            // 234: recovered battery is located AFTER the
+                            // original receipt-time columns. Verify the same
+                            // field is selected in the chart and value table.
+                            const auto boxes=probe.findChildren<QCheckBox*>();
+                            QCheckBox *batteryBox=nullptr;bool noMetadata=true;
+                            for(auto *cb:boxes){
+                                noMetadata=noMetadata&&!cb->toolTip().contains(QStringLiteral("_received_at]"));
+                                if(cb->toolTip().endsWith(QStringLiteral("[battery_v]")))batteryBox=cb;
+                            }
+                            auto *all=probe.findChild<QPushButton*>(QStringLiteral("analysisSelectAllButton"));
+                            auto *none=probe.findChild<QPushButton*>(QStringLiteral("analysisSelectNoneButton"));
+                            auto *overlayProbe=probe.findChild<QPushButton*>(QStringLiteral("analysisOverlayButton"));
+                            auto *tableProbe=probe.findChild<QTableView*>(QStringLiteral("analysisValuesTable"));
+                            bool selectorOk=noMetadata&&batteryBox&&all&&none&&overlayProbe&&tableProbe&&tableProbe->model();
+                            if(selectorOk){
+                                none->click();selectorOk=tableProbe->model()->columnCount()==1;
+                                batteryBox->setChecked(true);
+                                selectorOk=selectorOk&&tableProbe->model()->columnCount()==2&&
+                                    tableProbe->model()->data(tableProbe->model()->index(0,1)).toString().toDouble()==12.5;
+                                QCoreApplication::sendPostedEvents(nullptr,QEvent::DeferredDelete);
+                                bool batteryChart=false;
+                                for(auto *plot:probe.findChildren<SingleChartWidget*>())
+                                    batteryChart|=plot->chartName()==batteryBox->text()&&plot->chartValues().size()==7&&plot->chartValues().first()==12.5;
+                                selectorOk=selectorOk&&batteryChart;
+                                overlayProbe->setChecked(true);all->click();
+                                selectorOk=selectorOk&&tableProbe->model()->columnCount()==boxes.size()+1;
+                                for(auto *cb:boxes)selectorOk=selectorOk&&cb->isChecked();
+                                none->click();selectorOk=selectorOk&&tableProbe->model()->columnCount()==1;
+                                for(auto *cb:boxes)selectorOk=selectorOk&&!cb->isChecked();
+                                overlayProbe->setChecked(false);batteryBox->setChecked(true);
+                            }
+                            ok=check(selectorOk,"234 replay selector excludes receipt metadata, preserves column identity, individual/all/none and overlay")&&ok;
                             auto *chart=rpmChart();
                             bool replayOk=chart&&chart->chartValues().size()==7&&chart->chartTime().size()==7;
                             if(replayOk){

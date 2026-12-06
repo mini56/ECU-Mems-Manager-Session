@@ -396,3 +396,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - Lot 232 : P05, projection des deux tableaux 2J sans trames/octet isolé/registres bruts, champs utiles et mots reçus associés préservés, preuves techniques et autres consommateurs inchangés. Tests sources adaptés, non exécutés; hauteur constante/ancrage restant, aucun run.
 
 - Lot 233 : P05 clôturée sur sources, hauteur fixe identique par tableau 2J indépendamment des valeurs et de leur état, ancrages conservés, texte complet au survol en cas de débordement sans nouvelle bulle. Référence Portman déjà archivée, SHA identiques. P06 courante; essais visuels P12; aucun run.
+
+- Lot 234 : P06, sélecteur relecture 2J aligné sur plotColumn, métadonnées non traçables exclues sans renuméroter les mesures ni perdre les preuves; comparaison sources historiques, tests sélection individuelle/tout/rien/superposition préparés. P06 ouverte sur choix fichier et Injection. Aucun run.

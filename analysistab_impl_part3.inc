@@ -888,14 +888,22 @@ void AnalysisTab::parseCsv(const QString &path)
 
 void AnalysisTab::rebuildCheckboxes()
 {
-    for(QCheckBox *cb:m_checkboxes){m_checkboxLayout->removeWidget(cb);delete cb;}m_checkboxes.clear();
+    for(QCheckBox *cb:m_checkboxes)if(cb){m_checkboxLayout->removeWidget(cb);delete cb;}
+    m_checkboxes.clear();
     qDeleteAll(m_stackedCharts);m_stackedCharts.clear();
     QLayoutItem *stretch=nullptr;if(m_checkboxLayout->count()>0)stretch=m_checkboxLayout->takeAt(m_checkboxLayout->count()-1);
+    const bool replay2J=m_liveSource==FileSource&&!m_plotTimes2J.isEmpty();
     for(int i=0;i<m_columnNames.size();++i){
+        const QString raw=i<m_rawColumnNames.size()?m_rawColumnNames[i]:QString();
+        // In 2J replay the parser already rejects metadata as plot points.
+        // Do not offer those columns as selectable curves. Keep the original
+        // index (including holes), exact text, receipt evidence and times.
+        if(replay2J&&!MemsStructuredSample::plotColumn(raw.toStdString())){
+            m_checkboxes.append(nullptr);continue;
+        }
         QCheckBox *cb=new QCheckBox(m_columnNames[i],m_checkboxContainer);const QColor c=m_colors[i%m_colors.size()];
         // Full name and original CSV identifier are readable on hover,
         // without modifying the existing right-side layout or checkbox text.
-        const QString raw=i<m_rawColumnNames.size()?m_rawColumnNames[i]:QString();
         cb->setToolTip(raw.isEmpty() || raw==m_columnNames[i]
             ?m_columnNames[i]:(m_columnNames[i]+QStringLiteral("\n[")+raw+QStringLiteral("]")));
         cb->setAccessibleName(m_columnNames[i]);
