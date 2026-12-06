@@ -1956,6 +1956,7 @@ void MainWindow::renderStructuredPresentation(MemsEcuFamily sampleFamily,const Q
     int index=0;
     int gridIndex=0;
     QStringList faultTextIds;
+    const auto components=Mems2JRowHelp::reportedComponents(values,now,offline||!is2J);
     const auto dtcReceipt=is2J?Mems2JProtocol::faultReportReceipt(values,now):Mems2JProtocol::FaultReportReceipt{};
     const bool confirmedFaults=is2J?dtcReceipt.current&&!dtcReceipt.faults.isEmpty():
         MemsStructuredSample::currentFaultRead(values,now)&&!faults.isEmpty();
@@ -1979,7 +1980,8 @@ void MainWindow::renderStructuredPresentation(MemsEcuFamily sampleFamily,const Q
         }
         const auto &f=fields.rows[index++];
         const QString key=QString::fromLatin1(f.key);
-        if(key==QStringLiteral("faults_raw")&&confirmedFaults&&values.contains(key))faultTextIds.append(raw->objectName());
+        const QString reported=Mems2JRowHelp::reportedFault(key,components);
+        if(!reported.isEmpty()||(key==QStringLiteral("faults_raw")&&confirmedFaults&&values.contains(key)))faultTextIds.append(raw->objectName());
         const bool rawOnly=key.endsWith(QStringLiteral("_raw"),Qt::CaseInsensitive);
         const bool state=QString::fromLatin1(f.unit)==QStringLiteral("0/1");
         const QString unit=key==QStringLiteral("idle_steps")?I18n::text(29065):
@@ -2026,6 +2028,7 @@ void MainWindow::renderStructuredPresentation(MemsEcuFamily sampleFamily,const Q
           if(!offline&&values.contains(key)&&!current(key)&&key!=QStringLiteral("faults_raw")&&coilWord.isEmpty())
             result->setText(result->text()+QStringLiteral(" — ")+I18n::text(2974001));
         }
+        if(!reported.isEmpty())result->setText(Mems2JRowHelp::withFault(result->text(),reported));
         name->setToolTip(is2J?help:tip);
       }
     }
