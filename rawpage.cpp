@@ -80,10 +80,6 @@ public:
     }
     MemsStructuredSample::Stable2JColumns columns;
     bool offline=false;
-    void resetGeometry(){
-        for(auto *grid:page->findChildren<QGridLayout*>())
-            grid->setProperty("session2JHeightContext",QVariant());
-    }
 protected:
     bool eventFilter(QObject *watched,QEvent *event) override{
         Q_UNUSED(watched);
@@ -163,42 +159,21 @@ private:
     QPointer<QLabel> anchor;
     int top=0;
 };
-// Use the same column ratios as the existing grid. Row minimums may
-// grow for real longer text, but cannot shrink on subsequent receipts.
-// A width/font change is a deliberate new layout context, not a sample.
-static void stabilizeRaw2JRows(QGridLayout *grid,int width,int floor){
-    const QString context=QString::number(width)+QLatin1Char(':')+grid->parentWidget()->font().toString()+QLatin1Char(':')+QString::number(floor);
-    const bool reset=grid->property("session2JHeightContext").toString()!=context;
-    grid->setProperty("session2JHeightContext",context);
-    const int available=qMax(12,width-grid->contentsMargins().left()-grid->contentsMargins().right()-3*grid->horizontalSpacing());
-    const int ratios[]={1,6,2,3};
+// A 2J receipt must never change the height of a data row. Keep the
+// existing cells, and expose any clipped text through the help presenter.
+static void sizeFixedRaw2JRows(QGridLayout *grid,int height){
     for(int row=0;row<grid->rowCount();++row){
-        int needed=0;
+        auto *first=grid->itemAtPosition(row,0);
+        if(first&&first->widget()&&first->widget()->objectName()==QStringLiteral("structured2JBytes"))continue;
+        bool shown=false;
         for(int col=0;col<4;++col){
             auto *item=grid->itemAtPosition(row,col);
             auto *label=item?qobject_cast<QLabel*>(item->widget()):nullptr;
-            if(!label||label->isHidden())continue;
-            // Conservative width; QLabel measures its own actual wrapping.
-            int cellWidth=qMax(1,available*ratios[col]/12-2);
-            // After layout activation the real cell can be narrower than
-            // the ratio (e.g. minimum width of a neighbouring column).
-            const int actual=grid->cellRect(row,col).width();
-            if(grid->geometry().width()==width&&actual>0)cellWidth=qMin(cellWidth,actual);
-            const QVariantList measureKey{label->text(),label->font().toString(),cellWidth,int(label->wordWrap()),floor};
-            int measured=label->property("session2JMeasuredHeight").toInt();
-            if(measured<=0||label->property("session2JMeasureKey").toList()!=measureKey){
-                measured=qMax(floor,label->wordWrap()?label->heightForWidth(cellWidth)+2:label->sizeHint().height());
-                label->setProperty("session2JMeasureKey",measureKey);
-                label->setProperty("session2JMeasuredHeight",measured);
-            }
-            needed=qMax(needed,measured);
+            if(label&&!label->isHidden())shown=true;
         }
-        // A spanning child panel is handled by the outer layout separately.
-        auto *first=grid->itemAtPosition(row,0);
-        if(first&&first->widget()&&first->widget()->objectName()==QStringLiteral("structured2JBytes"))continue;
-        if(needed==0){grid->setRowMinimumHeight(row,0);continue;}
-        const int height=reset?needed:qMax(needed,grid->rowMinimumHeight(row));
-        if(grid->rowMinimumHeight(row)!=height)grid->setRowMinimumHeight(row,height);
+        const int minimum=shown?height:0;
+        if(grid->rowMinimumHeight(row)!=minimum)grid->setRowMinimumHeight(row,minimum);
+        grid->setRowStretch(row,0);
     }
 }
 void clearRawData2JBytes(QWidget *page)
@@ -206,7 +181,6 @@ void clearRawData2JBytes(QWidget *page)
     if(!page||!page->property("session2JRawRows").toBool())return;
     page->setProperty("session2JRawRows",false);
     raw2JState(page)->columns.clear();
-    raw2JState(page)->resetGeometry();
     for(const char *id:{"raw_1","raw_2"}){
         if(auto *block=page->findChild<QWidget*>(QString::fromLatin1(id))){
             if(auto *panel=block->findChild<QWidget*>(QStringLiteral("structured2JBytes"),Qt::FindDirectChildrenOnly))panel->hide();
@@ -237,7 +211,7 @@ void updateRawData2JBytes(QWidget *page,const QVariantMap &values,bool offline)
     page->setProperty("session2JRawRows",true);
     set2JScroll(page,true);
     const auto rows=offline?MemsStructuredSample::catalogue2JDisplayRows(false):MemsStructuredSample::received2JDisplayRows(values,QDateTime::currentMSecsSinceEpoch(),false);
-    if(state->offline!=offline){state->columns.clear();state->resetGeometry();state->offline=offline;}
+    if(state->offline!=offline){state->columns.clear();state->offline=offline;}
     MemsStructuredSample::updateStable2JColumns(state->columns,rows,{0,0});
     int which=0;
     for(const char *id:{"raw_1","raw_2"}){
@@ -386,6 +360,7 @@ void fitRawDataPage(QWidget *page)
 
         const QFont rowFont=DataPageTypography::body(block->font());
         const int textHeight=QFontMetrics(rowFont).height();
+        const int fixedHeight=qMax(24,textHeight+6);
         for(int row=0;row<grid->rowCount();++row){
             auto *item=grid->itemAtPosition(row,0);
             auto *widget=item?item->widget():nullptr;
@@ -408,13 +383,17 @@ void fitRawDataPage(QWidget *page)
                               name.startsWith(QStringLiteral("Aheader_"));
             const QFont desired=header?DataPageTypography::header(label->font()):DataPageTypography::body(label->font());
             if(label->font()!=desired)label->setFont(desired);
-            const bool wrap=twoJ&&!header;
-            if(label->wordWrap()!=wrap)label->setWordWrap(wrap);
-            label->setMinimumHeight(textHeight+1);
-            label->setMaximumHeight(QWIDGETSIZE_MAX);
+            if(label->wordWrap())label->setWordWrap(false);
+            if(twoJ){
+                if(label->minimumHeight()!=fixedHeight||label->maximumHeight()!=fixedHeight)
+                    label->setFixedHeight(fixedHeight);
+            }else{
+                label->setMinimumHeight(textHeight+1);
+                label->setMaximumHeight(QWIDGETSIZE_MAX);
+            }
             QSizePolicy policy(twoJ?QSizePolicy::Ignored:QSizePolicy::Preferred,
-                               twoJ?QSizePolicy::Preferred:QSizePolicy::Expanding);
-            policy.setHeightForWidth(wrap);
+                               twoJ?QSizePolicy::Fixed:QSizePolicy::Expanding);
+            policy.setHeightForWidth(false);
             if(label->sizePolicy()!=policy)label->setSizePolicy(policy);
         }
         if(twoJ){
@@ -429,24 +408,23 @@ void fitRawDataPage(QWidget *page)
                         if(row>=count)extra->setRowMinimumHeight(row,0);
                         extra->setRowStretch(row,0);
                     }
-                    stabilizeRaw2JRows(extra,qMax(12,block->width()-grid->contentsMargins().left()-grid->contentsMargins().right()),textHeight+3);
+                    sizeFixedRaw2JRows(extra,fixedHeight);
                     extra->invalidate();
-                    // Account for wrapping at the available column widths; the
-                    // explicit one-line minimum also works before first show.
-                    int height=extra->minimumSize().height();
-                    if(panel->width()>200&&extra->hasHeightForWidth())
-                        height=qMax(height,extra->heightForWidth(panel->width()));
+                    const int height=extra->minimumSize().height();
                     panel->setMinimumHeight(height);
                     const int index=grid->indexOf(panel);
                     if(index>=0){int row,col,rs,cs;grid->getItemPosition(index,&row,&col,&rs,&cs);
                         grid->setRowMinimumHeight(row,height);}
-                }else panel->setMinimumHeight(0);
+                }else{
+                    panel->setMinimumHeight(0);
+                    const int index=grid->indexOf(panel);
+                    if(index>=0){int row,col,rs,cs;grid->getItemPosition(index,&row,&col,&rs,&cs);
+                        grid->setRowMinimumHeight(row,0);}
+                }
             }
-            stabilizeRaw2JRows(grid,block->width(),textHeight+1);
+            sizeFixedRaw2JRows(grid,fixedHeight);
             grid->invalidate();
-            int height=grid->minimumSize().height();
-            if(block->width()>200&&grid->hasHeightForWidth())
-                height=qMax(height,grid->heightForWidth(block->width()));
+            const int height=grid->minimumSize().height();
             block->setMinimumHeight(height);
         }
     }

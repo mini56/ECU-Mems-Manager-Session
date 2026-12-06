@@ -11,7 +11,6 @@
 #include <QSize>
 #include <QScrollBar>
 #include <QStyle>
-#include <QTextLayout>
 #include <QtMath>
 #include "i18n.h"
 #include "mems16na_presentation.h"
@@ -27,27 +26,7 @@
 #include "tooltipbubblemanager.h"
 #define tr I18n::text
 
-// 2J data rows retain a high-water height at a fixed width/font. QTextLayout
-// also wraps long raw tokens, so the complete value can fit without eliding.
-static int wrapped2JHeight(const QString &text,const QFont &font,int width){
-    int height=0;
-    for(const auto &part:text.split(QLatin1Char('\n'))){
-        QTextLayout layout(part,font);
-        QTextOption opt;opt.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
-        layout.setTextOption(opt);
-        layout.beginLayout();
-        qreal h=0;
-        while(true){
-            auto line=layout.createLine();
-            if(!line.isValid())break;
-            line.setLineWidth(qMax(1,width));
-            h+=line.height();
-        }
-        layout.endLayout();
-        height+=qMax(QFontMetrics(font).height(),int(qCeil(h)));
-    }
-    return height;
-}
+// Fixed, content-independent row height for 2J only.
 static void setSummary2JGeometry(QTableWidget *table,bool active){
     if(table->property("session2JStableGeometry").toBool()==active)return;
     const char *role="session2JSavedGeometry";
@@ -63,14 +42,11 @@ static void setSummary2JGeometry(QTableWidget *table,bool active){
         table->setProperty("session2JStableGeometry",true);
         table->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOn);
         table->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
-        table->setWordWrap(true);
-        table->setTextElideMode(Qt::ElideNone);
+        table->setWordWrap(false);
+        table->setTextElideMode(Qt::ElideRight);
     }else{
         const auto saved=table->property(role).toMap();
         table->setProperty("session2JStableGeometry",false);
-        table->setProperty("session2JHeightContext",QVariant());
-        table->setProperty("session2JRowHeights",QVariant());
-        table->setProperty("session2JRowTexts",QVariant());
         table->setVerticalScrollBarPolicy(Qt::ScrollBarPolicy(saved.value("scroll").toInt()));
         table->setVerticalScrollMode(QAbstractItemView::ScrollMode(saved.value("mode").toInt()));
         table->setWordWrap(saved.value("wrap").toBool());
@@ -118,35 +94,12 @@ static void sizeStable2JTable(QTableWidget *table){
     const int parameter=qMax(45,width-help-ecu-interpreted);
     const int widths[]={parameter,help,ecu,qMax(interpreted,width-parameter-help-ecu)};
     for(int col=0;col<4;++col)if(table->columnWidth(col)!=widths[col])table->setColumnWidth(col,widths[col]);
-    const QString context=QString::number(width)+QLatin1Char(':')+table->font().toString()+QLatin1Char(':')+QString::number(interpreted);
-    const bool sameContext=table->property("session2JHeightContext").toString()==context;
-    auto heights=sameContext?table->property("session2JRowHeights").toList():QVariantList{};
-    auto texts=sameContext?table->property("session2JRowTexts").toList():QVariantList{};
-    while(heights.size()<table->rowCount())heights.append(0);
-    while(texts.size()<table->rowCount())texts.append(QVariant());
-    const int floor=table->verticalHeader()->defaultSectionSize();
-    const int pad=2*qMax(2,table->style()->pixelMetric(QStyle::PM_FocusFrameHMargin,nullptr,table)+1)+2;
-    for(int row=0;row<table->rowCount();++row){
-        if(table->isRowHidden(row))continue;
-        QStringList rowText;
-        for(int col:{0,2,3})rowText.append(table->item(row,col)?table->item(row,col)->text():QString());
-        int height=heights.at(row).toInt();
-        // Reflow only a changed row or a changed layout context. Receipt
-        // timestamps and help bubbles are not part of the row geometry.
-        if(height<=0||texts.at(row).toStringList()!=rowText){
-            int needed=floor;
-            const int columns[]={0,2,3};
-            for(int i=0;i<3;++i)
-                needed=qMax(needed,wrapped2JHeight(rowText.at(i),table->font(),widths[columns[i]]-pad)+pad);
-            height=qMax(needed,height);
-            heights[row]=height;
-            texts[row]=rowText;
-        }
-        if(table->rowHeight(row)!=height)table->setRowHeight(row,height);
-    }
-    table->setProperty("session2JHeightContext",context);
-    table->setProperty("session2JRowHeights",heights);
-    table->setProperty("session2JRowTexts",texts);
+    // Font/DPI may determine the single common height, never the received
+    // text, measurement state, timestamp or language-specific word length.
+    const int height=qMax(table->verticalHeader()->minimumSectionSize(),
+                          qMax(24,QFontMetrics(table->font()).height()+6));
+    for(int row=0;row<table->rowCount();++row)
+        if(!table->isRowHidden(row)&&table->rowHeight(row)!=height)table->setRowHeight(row,height);
     anchor.restore();
 }
 
@@ -810,9 +763,6 @@ void SummaryTab::clear2JReceiptRows(bool keepGeometry)
         const int base=qMin(m_rowsPerTable,qMax(0,m_rowCount-i*m_rowsPerTable));
         if(table->rowCount()>base)table->setRowCount(base);
         if(keepGeometry){
-            table->setProperty("session2JHeightContext",QVariant());
-            table->setProperty("session2JRowHeights",QVariant());
-            table->setProperty("session2JRowTexts",QVariant());
             table->verticalScrollBar()->setValue(0);
         }else setSummary2JGeometry(table,false);
         ++i;

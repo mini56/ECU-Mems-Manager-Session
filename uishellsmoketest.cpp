@@ -891,9 +891,9 @@ bool verifyUi(MainWindow &window)
                 auto *grid=qobject_cast<QGridLayout*>(panel->layout());
                 for(int row=0;grid&&row<grid->count()/4;++row,++i)
                     stable=stable&&i<labels.size()&&grid->itemAtPosition(row,1)->widget()==labels.at(i)&&
-                        grid->rowMinimumHeight(row)>=minima.at(i);
+                        grid->rowMinimumHeight(row)==minima.at(i);
             }
-            ok=check(stable&&i==labels.size(),"P05 raw row identity and noncontracting height after read recovery")&&ok;
+            ok=check(stable&&i==labels.size(),"233 raw row identity and identical height after read recovery")&&ok;
             QCoreApplication::processEvents();
             ok=check(initiallyAnchored&&afterFailure&&rawAnchored(),"P05 raw viewport keeps the same description and pixel offset on failure and recovery")&&ok;
             if(scroll)scroll->setMaximumHeight(oldMaximum);
@@ -902,9 +902,8 @@ bool verifyUi(MainWindow &window)
             clearRawData2JBytes(raw);
             ok=check(!raw->property("session2JRawRows").toBool(),"legacy raw data layout restored")&&ok;
         }
-        // P05: use a genuinely longer received value, then a short one.
-        // The row and column stay at their existing location; wrapping may
-        // grow a row but the following sample must not shrink it.
+        // P05: even a very long received value must not grow a row.
+        // Original full text remains available in the cell and hover help.
         QTableWidget *batteryTable=nullptr;int batteryRow=-1;
         for(auto *table:summary->findChildren<QTableWidget*>())
             for(int row=0;row<table->rowCount();++row)
@@ -913,7 +912,7 @@ bool verifyUi(MainWindow &window)
                 }
         if(batteryTable){
             auto *identity=batteryTable->item(batteryRow,0);
-            // Put a real viewport below the row which will grow. Restrict
+            // Put a real viewport below the row under test. Restrict
             // only the test viewport; restore the normal UI afterwards.
             auto *tabs=window.findChild<QTabWidget*>(QStringLiteral("Tab_main"));
             const int previous=tabs?tabs->currentIndex():-1;
@@ -942,7 +941,20 @@ bool verifyUi(MainWindow &window)
             longer.insert("_received",words);
             summary->update2JData(longer,QStringLiteral("MEMS 2J"));
             QCoreApplication::processEvents();
-            const int grown=batteryTable->rowHeight(batteryRow);
+            const int duringLong=batteryTable->rowHeight(batteryRow);
+            const bool fullTextRetained=batteryTable->item(batteryRow,2)->text()==QString(120,QLatin1Char('A'));
+            bool uniform=true;
+            for(int row=0;row<batteryTable->rowCount();++row)
+                if(!batteryTable->isRowHidden(row))uniform=uniform&&batteryTable->rowHeight(row)==originalHeight;
+            // Scroll the long cell into view and verify actual hover text;
+            // restore the captured position before checking the next sample.
+            const int savedScroll=bar->value();
+            batteryTable->scrollToItem(batteryTable->item(batteryRow,2),QAbstractItemView::PositionAtTop);
+            const QPoint hover=batteryTable->visualItemRect(batteryTable->item(batteryRow,2)).center();
+            QHelpEvent longHelp(QEvent::ToolTip,hover,batteryTable->viewport()->mapToGlobal(hover));
+            QApplication::sendEvent(batteryTable->viewport(),&longHelp);
+            const bool fullHelp=QToolTip::text().contains(QString(120,QLatin1Char('A')));
+            QToolTip::hideText();bar->setValue(savedScroll);
             const auto stillAnchored=[&](){
                 return scrolled&&batteryTable->rowAt(0)==first&&batteryTable->item(first,0)==firstItem&&
                     qAbs(batteryTable->rowViewportPosition(first)-offset)<=1;
@@ -951,10 +963,11 @@ bool verifyUi(MainWindow &window)
             summary->update2JData(completeReceipt,QStringLiteral("MEMS 2J"));
             QCoreApplication::processEvents();
             ok=check(batteryTable->item(batteryRow,0)==identity&&batteryTable->columnWidth(0)==width&&
-                     grown>originalHeight&&batteryTable->rowHeight(batteryRow)==grown&&
+                     duringLong==originalHeight&&batteryTable->rowHeight(batteryRow)==originalHeight&&
+                     uniform&&fullTextRetained&&fullHelp&&!batteryTable->wordWrap()&&
                      batteryTable->verticalScrollMode()==QAbstractItemView::ScrollPerPixel,
-                     "P05 stable summary row and column after long/short received text")&&ok;
-            ok=check(afterGrowth&&stillAnchored(),"P05 summary preserves the visible row and pixel offset after preceding row growth")&&ok;
+                     "233 fixed summary row heights and full overflow help after long/short received text")&&ok;
+            ok=check(afterGrowth&&stillAnchored(),"233 summary preserves visible row and pixel offset despite long/short received text")&&ok;
             batteryTable->setMaximumHeight(oldMaximum);
             if(previous>=0)tabs->setCurrentIndex(previous);
             QCoreApplication::processEvents();
@@ -3065,6 +3078,8 @@ int runUiShellSmokeTest(QApplication &app)
                                     auto *grid=qobject_cast<QGridLayout*>(panel->layout());
                                     if(!grid){geometry=false;continue;}
                                     const int n=grid->count()/4;count+=n;
+                                    const int fixed=n?grid->rowMinimumHeight(0):0;
+                                    for(int row=0;row<n;++row)geometry=geometry&&grid->rowMinimumHeight(row)==fixed;
                                     for(int col=0;col<4;++col){
                                         int bottom=-1;
                                         for(int row=0;row<n;++row){
@@ -3073,7 +3088,8 @@ int runUiShellSmokeTest(QApplication &app)
                                             if(!label){geometry=false;continue;}
                                             const QRect rect=label->geometry();
                                             geometry=geometry&&label->isVisibleTo(&window)&&rect.top()>bottom&&
-                                                rect.height()>=label->fontMetrics().height()&&panel->rect().contains(rect);
+                                                rect.height()==fixed&&rect.height()>=label->fontMetrics().height()&&
+                                                !label->wordWrap()&&panel->rect().contains(rect);
                                             bottom=rect.bottom();
                                             const auto *bubble=label->findChild<QLabel*>(QStringLiteral("_ecuHelpBubble"),Qt::FindDirectChildrenOnly);
                                             if(col!=1)geometry=geometry&&label->toolTip().isEmpty()&&(!bubble||bubble->isHidden());

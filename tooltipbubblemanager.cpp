@@ -91,12 +91,19 @@ protected:
         QWidget *widget=qobject_cast<QWidget*>(watched);
         if(!widget)return false;
         auto *help=static_cast<QHelpEvent*>(event);
-        QString detail=widget->toolTip(),title;
+        QString detail=widget->toolTip(),title,overflow;
         QRect region=widget->rect();
         if(auto *view=qobject_cast<QAbstractItemView*>(widget->parentWidget())) {
             if(view->viewport()==widget) {
                 const QModelIndex index=view->indexAt(help->pos());
                 if(index.isValid()) {
+                    if(view->property("session2JStableGeometry").toBool()){
+                        const QString full=index.data(Qt::DisplayRole).toString();
+                        const int width=qMax(1,view->visualRect(index).width()-8);
+                        if(QFontMetrics(view->font()).horizontalAdvance(full)>width)overflow=full;
+                        region=view->visualRect(index);
+                        title=index.sibling(index.row(),0).data(Qt::DisplayRole).toString();
+                    }
                     const QString itemHelp=index.data(Qt::ToolTipRole).toString();
                     if(!itemHelp.isEmpty()) {
                         detail=itemHelp;
@@ -106,22 +113,39 @@ protected:
                 }
             }
         }
+        if(auto *label=qobject_cast<QLabel*>(widget)){
+            for(auto *parent=label->parentWidget();parent;parent=parent->parentWidget()){
+                if(parent->objectName()!=QStringLiteral("raw"))continue;
+                if(parent->property("session2JRawRows").toBool()&&label->objectName()!=kBubbleObjectName){
+                    const int width=qMax(1,label->contentsRect().width()-2*label->margin()-qMax(0,label->indent()));
+                    if(QFontMetrics(label->font()).horizontalAdvance(label->text())>width)overflow=label->text();
+                }
+                break;
+            }
+        }
         if(auto *icon=widget->findChild<QLabel*>(kBubbleObjectName,Qt::FindDirectChildrenOnly)) {
             if(!icon->isHidden() && qobject_cast<QLabel*>(widget)) {
                 region=icon->geometry().intersected(widget->rect());
                 if(!region.contains(help->pos())) {
-                    QToolTip::hideText();event->accept();return true;
+                    if(overflow.isEmpty()){QToolTip::hideText();event->accept();return true;}
+                    region=widget->rect();
                 }
             }
         }
-        if(detail.trimmed().isEmpty())return false;
+        if(detail.trimmed().isEmpty()&&overflow.isEmpty())return false;
         if(title.isEmpty()) {
             if(auto *label=qobject_cast<QLabel*>(widget))title=label->text();
             else if(auto *button=qobject_cast<QAbstractButton*>(widget))title=button->text();
         }
         // Convert existing rich help to text, then escape all content exactly once.
         title=plainHelp(title).trimmed();
-        const QStringList lines=helpLines(widget,detail,title);
+        QStringList lines=helpLines(widget,detail,title);
+        // No new bubble or modified cell value: only show the original
+        // complete text on hover when the fixed-width cell clips it.
+        if(!overflow.isEmpty()){
+            if(title==overflow)title.clear();
+            if(!lines.contains(overflow))lines.prepend(overflow);
+        }
         if(lines.isEmpty()&&isRawDataLabel(widget)){
             QToolTip::hideText();event->accept();return true;
         }
