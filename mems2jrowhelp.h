@@ -10,11 +10,12 @@ namespace Mems2JRowHelp {
 // Languages follow the actual six embedded catalogues: FR EN DE ES IT PT.
 inline QString text(const QString &key)
 {
-    if(key==QStringLiteral("coolant_c")||key==QStringLiteral("oil_c")||
-       key==QStringLiteral("coolant_acquired_c")||key==QStringLiteral("oil_acquired_c"))
-        return I18n::text(2983530);
     struct Entry { const char *key; const char *help[6]; };
     static const Entry entries[]={
+        {"coolant_c", {"Température du liquide de refroidissement acquise ou utilisée par le calculateur. Sert à adapter le démarrage, la gestion moteur à froid et les commandes dépendant de la température. Unité : °C.", "Coolant temperature acquired or used by the ECU. Used to adapt starting, cold engine management and temperature-dependent commands. Unit: °C.", "Erfasste oder verwendete Kühlmitteltemperatur. Dient der Anpassung von Start, Kaltlauf und temperaturabhängigen Ansteuerungen. Einheit: °C.", "Temperatura del refrigerante adquirida o utilizada por la ECU. Adapta el arranque, la gestión en frío y los mandos dependientes de temperatura. Unidad: °C.", "Temperatura del liquido di raffreddamento acquisita o utilizzata dalla ECU. Adatta l’avviamento, la gestione a freddo e i comandi dipendenti dalla temperatura. Unità: °C.", "Temperatura do líquido de refrigeração adquirida ou utilizada pela ECU. Adapta o arranque, a gestão a frio e os comandos dependentes da temperatura. Unidade: °C."}},
+        {"coolant_acquired_c", {"Température du liquide de refroidissement acquise ou utilisée par le calculateur. Sert à adapter le démarrage, la gestion moteur à froid et les commandes dépendant de la température. Unité : °C.", "Coolant temperature acquired or used by the ECU. Used to adapt starting, cold engine management and temperature-dependent commands. Unit: °C.", "Erfasste oder verwendete Kühlmitteltemperatur. Dient der Anpassung von Start, Kaltlauf und temperaturabhängigen Ansteuerungen. Einheit: °C.", "Temperatura del refrigerante adquirida o utilizada por la ECU. Adapta el arranque, la gestión en frío y los mandos dependientes de temperatura. Unidad: °C.", "Temperatura del liquido di raffreddamento acquisita o utilizzata dalla ECU. Adatta l’avviamento, la gestione a freddo e i comandi dipendenti dalla temperatura. Unità: °C.", "Temperatura do líquido de refrigeração adquirida ou utilizada pela ECU. Adapta o arranque, a gestão a frio e os comandos dependentes da temperatura. Unidade: °C."}},
+        {"oil_c", {"Température de l’huile moteur acquise ou utilisée par le calculateur. Sert aux fonctions de gestion dépendant de l’état thermique de l’huile. Unité : °C.", "Engine-oil temperature acquired or used by the ECU. Used by management functions that depend on oil thermal state. Unit: °C.", "Erfasste oder verwendete Motoröltemperatur. Dient Motorsteuerungsfunktionen, die vom thermischen Zustand des Öls abhängen. Einheit: °C.", "Temperatura del aceite del motor adquirida o utilizada por la ECU. Se usa en funciones dependientes del estado térmico del aceite. Unidad: °C.", "Temperatura olio motore acquisita o utilizzata dalla ECU. Serve alle funzioni dipendenti dallo stato termico dell’olio. Unità: °C.", "Temperatura do óleo do motor adquirida ou utilizada pela ECU. Serve às funções dependentes do estado térmico do óleo. Unidade: °C."}},
+        {"oil_acquired_c", {"Température de l’huile moteur acquise ou utilisée par le calculateur. Sert aux fonctions de gestion dépendant de l’état thermique de l’huile. Unité : °C.", "Engine-oil temperature acquired or used by the ECU. Used by management functions that depend on oil thermal state. Unit: °C.", "Erfasste oder verwendete Motoröltemperatur. Dient Motorsteuerungsfunktionen, die vom thermischen Zustand des Öls abhängen. Einheit: °C.", "Temperatura del aceite del motor adquirida o utilizada por la ECU. Se usa en funciones dependientes del estado térmico del aceite. Unidad: °C.", "Temperatura olio motore acquisita o utilizzata dalla ECU. Serve alle funzioni dipendenti dallo stato termico dell’olio. Unità: °C.", "Temperatura do óleo do motor adquirida ou utilizada pela ECU. Serve às funções dependentes do estado térmico do óleo. Unidade: °C."}},
         {"injection_adaptation_us", {"Correction adaptative de la durée d’injection, mémorisée par le calculateur. Unité : µs. Les deux indices désignent des valeurs internes, pas nécessairement deux injecteurs.", "Learned correction to injection duration, stored by the ECU. Unit: µs. The two indices denote internal values, not necessarily two injectors.", "Vom Steuergerät gelernte Korrektur der Einspritzdauer. Einheit: µs. Die beiden Indizes bezeichnen interne Werte, nicht zwingend zwei Einspritzventile.", "Corrección adaptativa de la duración de inyección memorizada por la ECU. Unidad: µs. Los dos índices son valores internos, no necesariamente dos inyectores.", "Correzione adattativa della durata di iniezione memorizzata dalla ECU. Unità: µs. I due indici identificano valori interni, non necessariamente due iniettori.", "Correção adaptativa da duração da injeção memorizada pela ECU. Unidade: µs. Os dois índices identificam valores internos, não necessariamente dois injetores."}},
         {"injection_adaptation2_us", {"Correction adaptative de la durée d’injection, mémorisée par le calculateur. Unité : µs. Les deux indices désignent des valeurs internes, pas nécessairement deux injecteurs.", "Learned correction to injection duration, stored by the ECU. Unit: µs. The two indices denote internal values, not necessarily two injectors.", "Vom Steuergerät gelernte Korrektur der Einspritzdauer. Einheit: µs. Die beiden Indizes bezeichnen interne Werte, nicht zwingend zwei Einspritzventile.", "Corrección adaptativa de la duración de inyección memorizada por la ECU. Unidad: µs. Los dos índices son valores internos, no necesariamente dos inyectores.", "Correzione adattativa della durata di iniezione memorizzata dalla ECU. Unità: µs. I due indici identificano valori interni, non necessariamente due iniettori.", "Correção adaptativa da duração da injeção memorizada pela ECU. Unidade: µs. Os dois índices identificam valores internos, não necessariamente dois injetores."}},
         {"injection_deadtime_ms", {"Compensation du délai de réaction électrique et mécanique de l’injecteur dans le calcul de sa durée de commande. Unité : ms.", "Compensates for the injector's electrical and mechanical response delay when calculating command duration. Unit: ms.", "Kompensiert die elektrische und mechanische Reaktionsverzögerung des Einspritzventils bei der Berechnung der Ansteuerdauer. Einheit: ms.", "Compensa el retardo de respuesta eléctrico y mecánico del inyector al calcular la duración de mando. Unidad: ms.", "Compensa il ritardo di risposta elettrica e meccanica dell’iniettore nel calcolo della durata di comando. Unità: ms.", "Compensa o atraso de resposta elétrico e mecânico do injetor no cálculo da duração do comando. Unidade: ms."}},
@@ -181,8 +182,16 @@ inline QString text(const QString &key)
     };
     const QString lang=I18n::language();
     const int index=lang=="en"?1:lang=="de"?2:lang=="es"?3:lang=="it"?4:lang=="pt"?5:0;
-    for(const auto &entry:entries)
-        if(key==QString::fromLatin1(entry.key))return QString::fromUtf8(entry.help[index]);
+    for(const auto &entry:entries){
+        if(key!=QString::fromLatin1(entry.key))continue;
+        QString help=QString::fromUtf8(entry.help[index]);
+        // Existing documented internal comparison remains static and is not
+        // used to produce any live fault or infer an instantaneous threshold.
+        if(key==QStringLiteral("coolant_c")||key==QStringLiteral("oil_c")||
+           key==QStringLiteral("coolant_acquired_c")||key==QStringLiteral("oil_acquired_c"))
+            help+=QStringLiteral("\n")+I18n::text(2983530);
+        return help;
+    }
     // No invented explanation, generic label, or changing receipt metadata.
     return {};
 }
@@ -260,7 +269,6 @@ inline bool explicitFaultFlag(const QString &key)
         QStringLiteral("ecu_serial_data_loss_flag"),
         QStringLiteral("ecu_serial_frame_error_flag"),
         QStringLiteral("ecu_serial_unexpected_interrupt_flag"),
-        QStringLiteral("idle_control_abort_flag"),
         QStringLiteral("adaptation_disabled_fault_flag"),
         QStringLiteral("ecu_message_contents_error_flag"),
         QStringLiteral("ecu_saved_data_defaults_warning"),
@@ -270,7 +278,11 @@ inline bool explicitFaultFlag(const QString &key)
 }
 inline bool highlight(const QString &key,const QString &received,const QString &interpreted,bool offline)
 {
-    return !offline&&received!=QStringLiteral("--")&&!received.isEmpty()&&
-        interpreted==QStringLiteral("Oui")&&explicitFaultFlag(key);
+    if(offline||received==QStringLiteral("--")||received.isEmpty())return false;
+    // Lot 78: the ECU's own state 3 means recognized potentiometer fault,
+    // not a threshold calculated by the PC. Idle-control suspension is a
+    // normal strategy under some conditions (lot 85), not a fault flag.
+    if(key==QStringLiteral("throttle_strategy_state"))return interpreted==QStringLiteral("3");
+    return interpreted==QStringLiteral("Oui")&&explicitFaultFlag(key);
 }
 }
