@@ -52,6 +52,7 @@
 #include "ecupages.h"
 #include "summarytab.h"
 #include "rawpage.h"
+#include "mems2jrowhelp.h"
 #include <qapplication.h>
 #include <QLCDNumber>
 #include <QDir>
@@ -1986,10 +1987,7 @@ void MainWindow::renderStructuredPresentation(MemsEcuFamily sampleFamily,const Q
         const QString title=is2J?I18n::mems2JFieldLabel(key,f.label,f.rawLabel):
             f.rawLabel?QString::fromUtf8(f.rawLabel):I18n::text(f.label);
         QString help=rawOnly?I18n::text(29112):unit;
-        if(sampleFamily==MemsEcuFamily::Mems2J){
-          const QString extra=raw2JTemperatureHelp(key);
-          if(!extra.isEmpty())help+=(help.isEmpty()?QString():QStringLiteral("\n"))+extra;
-        }
+        if(sampleFamily==MemsEcuFamily::Mems2J)help=Mems2JRowHelp::text(key);
         const QString packet=is2J?MemsStructuredSample::dataRowPacket2J(values,key,QString::fromLatin1(f.packet)):
             QString::fromLatin1(f.packet);
         position->setText(packet);name->setText(title);
@@ -2028,7 +2026,7 @@ void MainWindow::renderStructuredPresentation(MemsEcuFamily sampleFamily,const Q
           if(!offline&&values.contains(key)&&!current(key)&&key!=QStringLiteral("faults_raw")&&coilWord.isEmpty())
             result->setText(result->text()+QStringLiteral(" — ")+I18n::text(2974001));
         }
-        name->setToolTip(tip);
+        name->setToolTip(is2J?help:tip);
       }
     }
     if(sampleFamily==MemsEcuFamily::Mems2J)updateRawData2JBytes(m_ui->raw,values,offline);
