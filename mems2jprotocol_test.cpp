@@ -2151,6 +2151,55 @@ int main(int argc, char **argv)
         for(auto status:{ReplyStatus::Positive,ReplyStatus::Negative,ReplyStatus::StoppedPositive,ReplyStatus::StoppedNegative})
             ok&=require(!retryWake(status,cancelled,usable),"never retry wake after a verified reply");
     }
+    // Lot 213: exact corrupted RAM RX from SESSION 355 (lot 207).
+    // The following RPM response is a synthetic continuation, not a
+    // claim that it followed this capture on the vehicle.
+    {
+        const auto request=QByteArray::fromHex("052300056c15ae");
+        const auto damaged=QByteArray::fromHex("1663081008004c200400001000001040001101000022c03d");
+        const auto ordinary=frame(QByteArray::fromHex("610904f4"));
+        unsigned sum=0;
+        for(int i=0;i<damaged.size()-1;++i)sum+=Mems2JProtocol::byte(damaged,i);
+        ok&=require(damaged.size()==24&&(sum&255u)==0x5d&&
+            Mems2JProtocol::byte(damaged,damaged.size()-1)==0x3d&&
+            !unpack(damaged,nullptr),"355 exact damaged RAM checksum 5D versus 3D");
+        const auto captured=request+damaged;
+        for(int split=0;split<=captured.size();++split){
+            QByteArray buffer=captured.left(split),payload;
+            ok&=require(!takeFramedPayload(buffer,request,&payload),
+                "355 corrupt RAM never accepted at any RX split");
+            buffer+=captured.mid(split)+ordinary;
+            ok&=require(takeFramedPayload(buffer,request,&payload)&&
+                payload==QByteArray::fromHex("610904f4")&&buffer.isEmpty(),
+                "355 damaged RAM does not hide trailing valid ordinary frame");
+        }
+    }
+    // Lot 213: full-page plan, independently of any firmware identity.
+    // Once communication is established, only the eight scheduled reads
+    // are sent; extra discovery is preserved when there is no response.
+    {
+        int primary=0,extra=0;
+        QSet<quint8> covered;
+        for(int round=0;round<23;++round){
+            const auto plan=pollPlan(primary,extra);
+            PollCoverage linked,refused,silent;
+            linked.observe(true,false);refused.observe(false,true);
+            QList<quint8> normal,negative,noLink;
+            QSet<quint8> seen;
+            for(int i=0;i<plan.size();++i){
+                const auto id=plan.at(i);
+                ok&=require(!seen.contains(id),"355 full-page plan has no duplicate request");
+                seen.insert(id);
+                if(ordinaryPollRequired(linked,i,scheduledPollCount(),false,id,{},0))normal<<id;
+                if(ordinaryPollRequired(refused,i,scheduledPollCount(),false,id,{},0))negative<<id;
+                if(ordinaryPollRequired(silent,i,scheduledPollCount(),false,id,{},0))noLink<<id;
+            }
+            ok&=require(normal.size()==8&&normal==plan.mid(0,8)&&negative==normal&&noLink==plan,
+                "355 full-page scheduled reads and silent discovery preserved");
+            for(auto id:normal)covered.insert(id);
+            if(round==22)ok&=require(covered==seen,"355 full-page rotation covers all established IDs");
+        }
+    }
     // SESSION 355, lot 207: corrupt seed response, then valid seed on a
     // separate connection. The corrupted reply must never supply a key.
     {
