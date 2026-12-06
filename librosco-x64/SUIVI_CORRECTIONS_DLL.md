@@ -437,3 +437,8 @@ Base `ecb54d2127cd5b8340fd6b5906188aeefc99d9c8`. Suppression du filtrage des mas
 ### Débridage firmware — étape 03, correction 03 et clôture statique
 
 Base `43dd5ce3223970e68fda9dbb0d9cf77c6d7a9fb4`. Les 39 indicateurs filaires de l'export 61/19 ne dépendent plus d'une référence XF3. 39/39 offset/masque concordent avec les positions DOCUMENTED du décodeur commun existant. Les attributions RAM spécifiques demeurent séparées. Contrôles de clôture DTC et justification des restrictions sémantiques restantes inscrits dans PLAN_DEBRIDAGE_FIRMWARE.md. 267 exports inchangés. Tests préparés, non exécutés. Aucun programme, compilation ou run. Avancement 3/6 statique ; étape 04 suivante.
+
+
+### Débridage firmware — étape 04, correction 01
+
+Base `f42a4b398e0ead89fedead3d2ce10772d3b76430`. Suppression du dernier lookup DTC dans le test instrument et de la sélection du contrôle 80/1B par firmware. Même comportement pour mêmes trames, quel que soit le nom ou l'identité ; maintien des sécurités de test actif. Descripteurs d'injection indépendants de tout nom ; commentaire corrigé. Plan mis à jour avec preuves et décision conservative de sécurité sur OFF non nul présent. Tests sources 1 200 cas + trois arrêts anonymes, non exécutés. 267 exports préservés, aucune modification du programme, aucun run. Étape 04 ouverte.

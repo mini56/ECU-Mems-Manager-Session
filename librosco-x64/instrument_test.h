@@ -6,8 +6,14 @@ extern "C" {
 #endif
 /* Caller has established the compatible transport family: ROSCO 1.3/1.6
  * for gauge or MEMS 1.9 K-Line for tachometer, matching build 322.
- * Firmware identity is optional documentary evidence; when known NA it
- * selects the additional ignition-off safety interlock, never eligibility.
+ * Firmware/length/identity are retained for ABI compatibility only and
+ * never consulted. Safety requirements are identical for the same
+ * received sample. The direct 7D/01 ignition-on value 01 is independent
+ * of an absent 80/1B OFF byte; alternate K-Line value 40 requires that
+ * byte. On this compatible instrument path, a received nonzero OFF byte
+ * is insufficient safety evidence, irrespective of name or catalogue.
+ * This is a conservative interlock for an active test, not a universal
+ * interpretation of byte 27 on arbitrary legacy layouts.
  * Caller guarantees exclusive session ownership, stationary vehicle,
  * compatible diagnostic command family and absence of other forced outputs.
  * Eligibility is not proof of physical output on every variant. No auto reset.

@@ -7,7 +7,7 @@ static struct {
     uint64_t clock;
     unsigned locks,unlocks,reads,writes,disconnects,cancel_at,unsafe_at,fail_at,short_at,slow_at;
     bool connected,kline,echo,lock_ok,start_ok,stop_ok,extra;
-    uint8_t mode,expected_cmd,unsafe_field,bytes[2],ignition,len80;
+    uint8_t mode,expected_cmd,unsafe_field,bytes[2],ignition,len80,off;
 } g;
 static bool fake_cancel(void* user){(void)user;return g.cancel_at&&g.clock>=g.cancel_at;}
 static uint64_t fake_clock(void){return g.clock;}
@@ -21,6 +21,7 @@ bool mems_read_frames(mems_info* i,bool k,bool e,mems_raw_frames* f){
     CHECK(i&&f&&k==g.kline&&e==g.echo&&g.locks==g.unlocks+1);++g.reads;g.clock+=g.reads==g.slow_at?401u:10u;
     if(g.reads==g.fail_at)return false;
     memset(f,0,sizeof(*f));f->frame80[0]=g.reads==g.short_at?25u:g.len80;f->frame7d[0]=32;f->frame7d[1]=g.ignition;
+    if(f->frame80[0]>=28u)f->frame80[27]=g.off;
     if(g.reads==g.unsafe_at){if(g.unsafe_field==3)f->frame7d[1]=0;else f->frame80[g.unsafe_field==0?1:g.unsafe_field==1?2:g.unsafe_field==2?25:27]=1;}
     return true;
 }
@@ -74,6 +75,37 @@ int main(void){
     reset(false,false,1);g.ignition=64;
     CHECK(mems_manager_rosco_test_rpm_gauge(&info,false,false,NULL,0,0,1,true,&r,NULL,NULL)==MEMS_DIAG_INVALID&&!g.writes);
     const instrument_path* x=&paths[2];CHECK(x->check_ignition_off==1);
+    /* Identical observed safety fields must produce identical results,
+     * even if the optional identity is absent, malformed, contradictory
+     * or unknown. Direct ignition on is independent of an absent OFF
+     * field; do not treat an inconsistent present field as safe. */
+    const uint8_t lengths[]={25,26,27,28,29};
+    const uint8_t ignition[]={0,1,64,255};
+    const uint8_t off[]={0,1,2,255};
+    for(uint8_t a=1;a<=3u;++a)
+    for(unsigned n=0;n<sizeof(lengths);++n)
+    for(unsigned on=0;on<sizeof(ignition);++on)
+    for(unsigned o=0;o<sizeof(off);++o)
+    for(unsigned name=0;name<5u;++name){
+        const bool k=a==3u,alternate=k&&ignition[on]==64u;
+        const char* fw=name==0||name==4?NULL:name==1?"UNKNOWN!":x->firmware;
+        const size_t fwlen=name==0?0u:8u;
+        const uint32_t id=name==2?x->identity:x->identity^1u;
+        reset(k,false,a);g.len80=lengths[n];g.ignition=ignition[on];g.off=off[o];
+        const mems_diagnostic_result expected=g.len80<26u||(alternate&&g.len80<28u)?MEMS_DIAG_BAD_REPLY:
+            ((g.ignition!=1u&&!alternate)||(g.len80>=28u&&g.off!=0u))?MEMS_DIAG_INVALID:MEMS_DIAG_OK;
+        CHECK(mems_manager_rosco_test_rpm_gauge(&info,k,false,fw,fwlen,id,a,true,&r,NULL,NULL)==expected);
+        CHECK(g.writes==(expected==MEMS_DIAG_OK?2u:0u)&&g.locks==g.unlocks);
+        if(expected==MEMS_DIAG_OK)CHECK(r.start_ack&&r.stop_ack);
+        else CHECK(!r.start_attempted&&!r.stop_attempted&&g.reads==1u);
+    }
+    /* A contradictory OFF field arising during an anonymous test still
+     * causes the existing mandatory STOP/restore path. */
+    for(uint8_t a=1;a<=3u;++a){
+        reset(a==3u,false,a);g.unsafe_field=4;g.unsafe_at=2;
+        CHECK(mems_manager_rosco_test_rpm_gauge(&info,a==3u,false,NULL,0,0,a,true,&r,NULL,NULL)==MEMS_DIAG_INVALID);
+        CHECK(g.writes==2u&&r.start_ack&&r.stop_ack&&g.connected&&g.locks==g.unlocks);
+    }
     for(unsigned field=0;field<5;++field)for(unsigned at=1;at<=10;++at){
         reset(false,false,1);g.unsafe_field=(uint8_t)field;g.unsafe_at=at;
         CHECK(mems_manager_rosco_test_rpm_gauge(&info,false,false,x->firmware,8,x->identity,1,true,&r,fake_cancel,NULL)==MEMS_DIAG_INVALID);

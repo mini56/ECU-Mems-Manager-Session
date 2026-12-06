@@ -6,7 +6,10 @@
 extern "C" {
 #endif
 /* One bounded sample, not a continuous acquisition. Caller establishes the
- * identity/profile, support for Mode 4 and exclusive ownership of the session.
+ * address/algorithm descriptor, support for Mode 4 and exclusive session
+ * ownership. No ECU name, D0/D1 identity, or catalogue membership is needed.
+ * The descriptor may be independently supplied; never guess RAM addresses
+ * or scale factors when no qualified descriptor is available.
  * No settings writes. A fresh normal-mode RPM sample is metadata; zero
  * is a valid stopped-engine reading, never an access restriction.
  * Raw RAM values at standstill are not proof of actual injector actuation.

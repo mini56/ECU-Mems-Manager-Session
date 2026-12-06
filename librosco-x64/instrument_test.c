@@ -1,9 +1,7 @@
 #include "instrument_test.h"
-#include "fault_states.h"
 
-/* Firmware documentation is not an eligibility list. The calling program
- * has already established the transport family. NA catalogue evidence
- * qualifies the additional ignition-off interlock, not the command access. */
+/* Safety is evaluated from the current ordinary-frame sample on the
+ * compatible instrument path, never from firmware catalogue membership. */
 
 static bool cancelled(mems_diagnostic_cancel_fn cancel,void* user)
 {
@@ -16,7 +14,7 @@ static bool send_ack(mems_info* info,bool kline,bool echo,uint8_t cmd)
         mems_test_actuator(info,(actuator_cmd)cmd,&reply);
     return ok&&reply==0u;
 }
-static mems_diagnostic_result safe_sample(mems_info* info,bool kline,bool echo,bool extra)
+static mems_diagnostic_result safe_sample(mems_info* info,bool kline,bool echo)
 {
     mems_raw_frames raw;
     const ULONGLONG start=GetTickCount64();
@@ -24,10 +22,16 @@ static mems_diagnostic_result safe_sample(mems_info* info,bool kline,bool echo,b
     if(GetTickCount64()-start>400u)return MEMS_DIAG_TIMEOUT;
     if(raw.frame80[0]<26u||raw.frame7d[0]<2u)return MEMS_DIAG_BAD_REPLY;
     const bool alternate_ignition=kline&&raw.frame7d[1]==64u;
-    if((extra||alternate_ignition)&&raw.frame80[0]<28u)return MEMS_DIAG_BAD_REPLY;
+    const bool have_off=raw.frame80[0]>=28u;
+    /* The historical direct ignition-on byte 01 is sufficient when the
+     * independent OFF field is absent. The alternate mask still requires
+     * the complementary field. When the OFF field is present on the
+     * compatible instrument path, do not ignore inconsistent or
+     * unqualified safety evidence merely because the ECU has no name. */
+    if(alternate_ignition&&!have_off)return MEMS_DIAG_BAD_REPLY;
     if(raw.frame80[1]||raw.frame80[2]||raw.frame80[25]||
        (raw.frame7d[1]!=1u&&!alternate_ignition)||
-       ((extra||alternate_ignition)&&raw.frame80[27]))return MEMS_DIAG_INVALID;
+       (have_off&&raw.frame80[27]!=0u))return MEMS_DIAG_INVALID;
     return MEMS_DIAG_OK;
 }
 mems_diagnostic_result mems_manager_rosco_test_rpm_gauge(
@@ -37,20 +41,20 @@ mems_diagnostic_result mems_manager_rosco_test_rpm_gauge(
 {
     mems_instrument_report r={0};
     mems_diagnostic_result status=MEMS_DIAG_INVALID;
-    mems_rosco_dtc_profile na_profile;
-    bool extra;
     bool close_link=false;
     uint8_t mode=0;
-    if(!info||!report||(!firmware&&length)||!no_other_forced||(!kline&&local_echo)||
+    /* Retain the public ABI. Optional identity metadata is not read,
+     * validated, or used to select a different safety policy. */
+    (void)firmware;(void)length;(void)identity;
+    if(!info||!report||!no_other_forced||(!kline&&local_echo)||
        action<1u||action>3u||kline!=(action==MEMS_INSTRUMENT_TACHOMETER))return status;
-    extra=mems_manager_rosco_get_dtc_profile(!kline,firmware,length,true,identity,&na_profile);
     if(cancelled(cancel,user)){*report=r;return MEMS_DIAG_CANCELLED;}
     if(!mems_lock(info)){*report=r;return MEMS_DIAG_IO_FAILED;}
     status=mems_manager_rosco_read_f0(info,local_echo,&mode,cancel,user);
     if(status!=MEMS_DIAG_OK){close_link=status==MEMS_DIAG_RESTORE_FAILED;goto done;}
     if(mode!=0x50u){status=MEMS_DIAG_WRONG_MODE;goto done;}
     if(cancelled(cancel,user)){status=MEMS_DIAG_CANCELLED;goto done;}
-    status=safe_sample(info,kline,local_echo,extra);
+    status=safe_sample(info,kline,local_echo);
     if(status!=MEMS_DIAG_OK)goto done;
     ++r.safe_samples;
     if(cancelled(cancel,user)){status=MEMS_DIAG_CANCELLED;goto done;}
@@ -68,7 +72,7 @@ mems_diagnostic_result mems_manager_rosco_test_rpm_gauge(
         Sleep(delay>50u?50u:delay);
         if(cancelled(cancel,user)){status=MEMS_DIAG_CANCELLED;break;}
         if(GetTickCount64()-start>=1500u)break;
-        status=safe_sample(info,kline,local_echo,extra);
+        status=safe_sample(info,kline,local_echo);
         if(status!=MEMS_DIAG_OK){close_link=status!=MEMS_DIAG_INVALID;break;}
         ++r.safe_samples;
     }
