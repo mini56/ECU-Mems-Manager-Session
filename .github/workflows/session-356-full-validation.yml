@@ -698,3 +698,5 @@ jobs:
 # SESSION 356 : corrections cumulées après la SESSION 355; lancement P12.
 
 # P12 : lancement x64 explicitement autorise apres les lots 239 et 240 (06/12/2026).
+
+# Relance autorisee du 06/12/2026 : nouvel essai du meme contenu apres liberation du stockage des artefacts.
