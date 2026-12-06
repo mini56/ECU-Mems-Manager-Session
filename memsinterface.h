@@ -51,7 +51,8 @@ public:
     // GUI owner calls this only before an accepted new connection request.
     void prepareConnectionRequest() { m_disconnectRequested.storeRelease(0); }
     // A user-initiated connection permits one RAM-specific session recovery.
-    // Automatic retries never replenish this allowance.
+    // Automatic retries alone never replenish it; a complete positive RAM
+    // background sweep may restore one consumed credit on the worker.
     void arm2JRamRecovery() { m_ramRecoveryAllowance.storeRelease(1); }
     void setDirectMems2J(bool enabled){m_directMems2J.storeRelease(enabled?1:0);}
     // Keep ordinary polling priority independent of supplementary RAM demand.
