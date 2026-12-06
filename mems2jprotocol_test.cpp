@@ -1816,8 +1816,11 @@ int main(int argc, char **argv)
             ok&=require(tracker.accept(i==0?QByteArray::fromHex("7f2331"):positive(read),rom,&v),
                 "217 terminal refusal or positive");
         }
-        ok&=require(!tracker.takeBackgroundRecoveryProgress()&&allowance.loadAcquire()==0,
-            "217 refusal and partial sweep do not restore credit");
+        // Lot 218: a real refusal is terminal, not a lost response. One
+        // refused window must not prevent recovery of the other windows.
+        ok&=require(replenishRamRecoveryAllowance(allowance,tracker.takeBackgroundRecoveryProgress())&&
+            consumeRamRecoveryAllowance(allowance,true)&&allowance.loadAcquire()==0,
+            "218 complete mixed sweep permits later recovery without stacking credits");
         const auto request=tracker.beginBackground(rom,&v,true);
         tracker.finishTimeout(true,&v);
         ok&=require(!request.isEmpty()&&tracker.waiting()&&tracker.unresolved()&&
@@ -1833,6 +1836,51 @@ int main(int argc, char **argv)
         ok&=require(!tracker.takeBackgroundRecoveryProgress()&&
             tracker.beginBackground(QStringLiteral("UNKNOWN1"),&v,true).isEmpty(),
             "217 changing identity clears partial sweep; no guessed addresses");
+    }
+    // Lot 218: exercise the real background tracker on all documented
+    // maps; terminal refusal is not positive data or a timeout.
+    for(const auto &rom:ramNames){
+        const auto plan=documentedRam2JReads(rom);
+        QSet<QByteArray> distinct;
+        for(const auto &read:plan)distinct.insert(ram2JReadPayload(read));
+        ok&=require(!plan.isEmpty()&&distinct.size()==plan.size(),
+            "218 every background window has a distinct request");
+        for(int mode=0;mode<3;++mode){
+            Ram2JTracker tracker;
+            QVariantMap v;
+            for(int i=0;i<plan.size();++i){
+                const auto &read=plan.at(i);
+                const auto request=tracker.beginBackground(rom,&v,true);
+                ok&=require(request==ram2JReadPayload(read)&&!request.isEmpty(),
+                    "218 request order unchanged");
+                const int cursor=tracker.nextPosition();
+                ok&=require(tracker.beginBackground(rom,&v,false).isEmpty()&&
+                    tracker.nextPosition()==cursor&&tracker.waiting(),
+                    "218 overview pause preserves outstanding request");
+                ok&=require(!tracker.accept(QByteArray::fromHex("7f2378"),rom,&v)&&
+                    !tracker.takeBackgroundRecoveryProgress(),
+                    "218 pending is never terminal progress");
+                if(mode==2&&i==plan.size()-1){
+                    tracker.finishTimeout(true,&v);
+                    ok&=require(tracker.waiting()&&tracker.unresolved()&&
+                        tracker.beginBackground(rom,&v,true).isEmpty()&&
+                        !tracker.takeBackgroundRecoveryProgress(),
+                        "218 missing response cannot complete a sweep");
+                    break;
+                }
+                const bool positive=mode!=0&&i==0;
+                QByteArray packet=QByteArray::fromHex("7f2331");
+                if(positive){packet=QByteArray(read.count+1,char(0));packet[0]=char(0x63);}
+                ok&=require(tracker.accept(packet,rom,&v)&&!tracker.waiting(),
+                    "218 terminal positive or refusal releases only its own context");
+                const bool complete=tracker.takeBackgroundRecoveryProgress();
+                ok&=require(complete==(mode==1&&i==plan.size()-1),
+                    "218 all refusals or incomplete sweep cannot rearm; mixed productive sweep can");
+                if(!positive)for(const auto &field:read.fields)
+                    ok&=require(!v.value("_measurement_available").toMap().value(field.key).toBool(),
+                        "218 refused window never creates a current measurement");
+            }
+        }
     }
     // Lot 115: delayed ordinary replies survive without changing current values.
     {
