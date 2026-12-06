@@ -1581,6 +1581,17 @@ inline bool consumeBeforeRam(QByteArray &buffer,const QByteArray &lastSent,
     }
     return buffer.isEmpty()&&!tracker.waiting();
 }
+// The connection handshake has no outstanding RAM address. Bytes
+// already received before the next TX belong to the previous context,
+// including fragments. The raw RX trace retains the acquired bytes.
+// Keep complete ordinary/unsolicited RAM evidence without projecting it.
+inline bool prepareConnectionRequest(QByteArray &buffer,const QByteArray &lastSent,
+                                     Ram2JTracker &tracker,QVariantMap *values){
+    if(tracker.waiting())return false;
+    consumeBeforeRam(buffer,lastSent,tracker,MemsStructuredSample::ramIdentity2J(*values),values);
+    buffer.clear();
+    return true;
+}
 // An incomplete prefix must not survive indefinitely across unrelated
 // requests. First drain all complete late frames under the OLD context.
 // Only a previous read whose real receive deadline expired permits
@@ -2683,7 +2694,13 @@ private:
         // For ordinary reads and explicit clear, process complete bytes
         // already received BEFORE replacing the previous request context.
         // Never attribute an already buffered reply to the new request.
-        if(m_ready&&byte(command,0)!=0x23){
+        if(!m_ready){
+            // In particular, consume bytes received during the connection
+            // pacing interval before replacing the previous echo/context.
+            if(m_serial.bytesAvailable()>0)m_receive.append(traceReadAll());
+            if(!prepareConnectionRequest(m_receive,m_lastSent,m_ram,&m_values)||
+               cancelled()||!transportUsable())return Status::Timeout;
+        }else if(byte(command,0)!=0x23){
             if(m_serial.bytesAvailable()>0)m_receive.append(traceReadAll());
             const auto identity=MemsStructuredSample::ramIdentity2J(m_values);
             if(byte(command,0)==0x21)
