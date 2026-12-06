@@ -1963,6 +1963,19 @@ inline bool prepareWakeInput(Read read,Purge purge,Stop stop){
     read();
     return !stop()&&purge()&&!stop();
 }
+// ACR4 traces on MEMS 2J show 100 ms after wake reply and 50 ms
+// between subsequent exchanges (not a universal proven ECU limit).
+// Limit this pacing to connection; do not alter active test timing.
+inline constexpr int connectionGapMs(bool afterWake){return afterWake?100:50;}
+template<class Clock,class Pause,class Stop>
+inline bool waitConnectionGap(int minimumMs,Clock elapsed,Pause pause,Stop stop){
+    while(!stop()){
+        const qint64 remaining=qint64(minimumMs)-elapsed();
+        if(remaining<=0)return !stop();
+        pause(int(qMin<qint64>(10,remaining)));
+    }
+    return false;
+}
 class Session
 {
 public:
@@ -2062,12 +2075,21 @@ private:
             if(!retryWake(status,cancelled(),transportUsable()))break;
         }
         if(!woke)return fail(QStringLiteral("wake-failed"));
+        const auto pauseBeforeRequest=[this,&cancelled](bool afterWake){
+            QElapsedTimer gap;gap.start();
+            return waitConnectionGap(connectionGapMs(afterWake),
+                [&gap](){return gap.elapsed();},
+                [](int ms){QThread::msleep(static_cast<unsigned long>(ms));},
+                [this,&cancelled](){return cancelled()||!transportUsable();});
+        };
+        if(!pauseBeforeRequest(true))return fail(QStringLiteral("connection-gap-interrupted"));
         bool receiveDeadline=false;
         if(exchange(QByteArray::fromHex("10a0"),QByteArray::fromHex("50"),900,cancelled,&reply,nullptr,&receiveDeadline)!=Status::Positive){
             retryableBeforeKey=receiveDeadline;
             return fail(QStringLiteral("diagnostic-session-not-confirmed"));
         }
         note(QStringLiteral("diagnostic-session-confirmed"));
+        if(!pauseBeforeRequest(false))return fail(QStringLiteral("connection-gap-interrupted"));
         if(exchange(QByteArray::fromHex("2701"),QByteArray::fromHex("6701"),900,cancelled,&reply,nullptr,&receiveDeadline)!=Status::Positive||reply.size()<4){
             retryableBeforeKey=receiveDeadline;
             return fail(QStringLiteral("seed-response-not-confirmed"));
@@ -2077,6 +2099,7 @@ private:
         const quint16 key = seed ? generateKey(seed) : 0;
         QByteArray sendKey = QByteArray::fromHex("2702");
         sendKey.append(char(key>>8)); sendKey.append(char(key&0xFFu));
+        if(!pauseBeforeRequest(false))return fail(QStringLiteral("connection-gap-interrupted"));
         if (exchange(sendKey,QByteArray::fromHex("6702"),900,cancelled,&reply) != Status::Positive)
             return fail(QStringLiteral("session-key-not-confirmed"));
         note(QStringLiteral("session-key-confirmed"));
@@ -2084,8 +2107,9 @@ private:
         // The ECU has already confirmed wake-up, session, seed and key.
         // Some 2J variants can reject an individual sensor such as 21 09;
         // it must not invalidate a successfully established ECU session.
+        if(!pauseBeforeRequest(false))return fail(QStringLiteral("connection-gap-interrupted"));
         exchange(QByteArray::fromHex("3e"),QByteArray::fromHex("7e"),350,cancelled,&reply);
-        if (cancelled()) { close(); return false; }
+        if(!pauseBeforeRequest(false))return fail(QStringLiteral("connection-gap-interrupted"));
         const Status initialStatus=exchange(QByteArray::fromHex("2109"),QByteArray::fromHex("6109"),
                                             900,cancelled,&reply);
         if(initialStatus==Status::Positive||initialStatus==Status::StoppedPositive)
