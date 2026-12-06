@@ -3254,6 +3254,29 @@ int runUiShellSmokeTest(QApplication &app)
                 const auto *afterResult=rawCell(rawTitle,3);
                 helpOk=helpOk&&afterName&&afterResult&&afterName->toolTip()==rawTip&&
                     !afterResult->property("ecuConfirmedFaultText").toBool()&&afterResult->text()!=ambientFault;
+                // A stored synchronization event is still shown when its
+                // reading becomes unavailable, but not coloured as a new
+                // qualified ECU observation. A real fresh set bit remains orange.
+                const bool syncDecoded=Mems2JProtocol::decodeMeasurement(0x11,QByteArray::fromHex("611104"),&sample);
+                const QString syncKey=QStringLiteral("sync_loss_logged");
+                const QString syncTitle=I18n::mems2JAdditionalLabel(syncKey,QString::fromUtf8("Perte de synchronisation moteur mémorisée"));
+                probe.update2JData(sample,QStringLiteral("MEMS 2J"),false,false);
+                updateRawData2JBytes(&rawProbe,sample,false);
+                auto *syncSummary=cell(syncTitle,3);
+                auto *syncRaw=rawCell(syncTitle,3);
+                helpOk=helpOk&&syncDecoded&&syncSummary&&syncRaw&&
+                    syncSummary->data(FaultTextPresentation::FaultRole).toBool()&&
+                    syncRaw->property("ecuConfirmedFaultText").toBool();
+                auto availability=sample.value(QStringLiteral("_measurement_available")).toMap();
+                availability.insert(syncKey,false);
+                sample.insert(QStringLiteral("_measurement_available"),availability);
+                probe.update2JData(sample,QStringLiteral("MEMS 2J"),false,false);
+                updateRawData2JBytes(&rawProbe,sample,false);
+                syncSummary=cell(syncTitle,3);syncRaw=rawCell(syncTitle,3);
+                helpOk=helpOk&&syncSummary&&syncRaw&&
+                    syncSummary->text().contains(I18n::text(2974001))&&syncRaw->text().contains(I18n::text(2974001))&&
+                    !syncSummary->data(FaultTextPresentation::FaultRole).toBool()&&
+                    !syncRaw->property("ecuConfirmedFaultText").toBool();
             }
             preview=preview&&helpOk;
             logSmoke(helpOk?QStringLiteral("SESSION_356_STATIC_HELP_AND_FAULT_WITHOUT_MEASURE_PASS"):
