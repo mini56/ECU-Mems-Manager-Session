@@ -110,6 +110,20 @@ inline QMap<QString,QList<Mems2JProtocol::FaultBitObservation>> reportedComponen
     return Mems2JProtocol::faultComponents(MemsStructuredSample::diagnosticPayload(
         values.value(QStringLiteral("faults_raw"))));
 }
+// Add a row only when an actual ECU fault exists for a documented field
+// not yet received. Never synthesize a measurement or its receipt.
+inline void appendFaultOnlyRows(QList<MemsStructuredSample::Received2JRow> &rows,
+        const QMap<QString,QList<Mems2JProtocol::FaultBitObservation>> &components)
+{
+    if(components.isEmpty())return;
+    const auto catalogue=MemsStructuredSample::catalogue2JDisplayRows(false);
+    for(const auto &candidate:catalogue){
+        if(reportedFault(candidate.translationKey,components).isEmpty())continue;
+        bool exists=false;
+        for(const auto &row:rows)if(row.translationKey==candidate.translationKey){exists=true;break;}
+        if(!exists)rows.append(candidate);
+    }
+}
 inline QString withFault(const QString &value,const QString &fault)
 {
     if(fault.isEmpty())return value;
