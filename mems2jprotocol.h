@@ -1948,6 +1948,12 @@ inline bool waitWakeDeadline(qint64 deadline,const Now &now,const Cancelled &can
 inline bool retryWake(ReplyStatus status,bool cancelled,bool usable){
     return status==ReplyStatus::Timeout&&!cancelled&&usable;
 }
+// At most one new complete handshake, only after an actual receive
+// deadline before submitting a key. Never retry a confirmed refusal,
+// response pending, cancellation, write failure or key exchange.
+inline bool retryConnectionBeforeKey(unsigned attempt,bool receiveDeadline,bool cancelled){
+    return attempt==0&&receiveDeadline&&!cancelled;
+}
 class Session
 {
 public:
@@ -1955,6 +1961,23 @@ public:
                    QVariantMap *initialReceipt=nullptr,
                    const std::function<void(const QString&)> &report={})
     {
+        for(unsigned attempt=0;;++attempt){
+            bool retryableBeforeKey=false;
+            if(connectOnce(portName,cancelled,initialReceipt,report,retryableBeforeKey))
+                return true;
+            if(!retryConnectionBeforeKey(attempt,retryableBeforeKey,cancelled()))
+                return false;
+            if(report)report(QStringLiteral("pre-key-receive-timeout-restart"));
+        }
+    }
+
+private:
+    bool connectOnce(const QString &portName,const std::function<bool()> &cancelled,
+                     QVariantMap *initialReceipt,
+                     const std::function<void(const QString&)> &report,
+                     bool &retryableBeforeKey)
+    {
+        retryableBeforeKey=false;
         if(initialReceipt)initialReceipt->clear();
         close();
         const auto note=[&](const QString &s){if(report)report(s);};
@@ -2015,11 +2038,16 @@ public:
             if(!retryWake(status,cancelled(),transportUsable()))break;
         }
         if(!woke)return fail(QStringLiteral("wake-failed"));
-        if(exchange(QByteArray::fromHex("10a0"),QByteArray::fromHex("50"),900,cancelled,&reply)!=Status::Positive)
+        bool receiveDeadline=false;
+        if(exchange(QByteArray::fromHex("10a0"),QByteArray::fromHex("50"),900,cancelled,&reply,nullptr,&receiveDeadline)!=Status::Positive){
+            retryableBeforeKey=receiveDeadline;
             return fail(QStringLiteral("diagnostic-session-not-confirmed"));
+        }
         note(QStringLiteral("diagnostic-session-confirmed"));
-        if(exchange(QByteArray::fromHex("2701"),QByteArray::fromHex("6701"),900,cancelled,&reply)!=Status::Positive||reply.size()<4)
+        if(exchange(QByteArray::fromHex("2701"),QByteArray::fromHex("6701"),900,cancelled,&reply,nullptr,&receiveDeadline)!=Status::Positive||reply.size()<4){
+            retryableBeforeKey=receiveDeadline;
             return fail(QStringLiteral("seed-response-not-confirmed"));
+        }
         note(QStringLiteral("seed-response-confirmed"));
         const quint16 seed = u16(reply,2);
         const quint16 key = seed ? generateKey(seed) : 0;
@@ -2048,6 +2076,7 @@ public:
         return true;
     }
 
+public:
     bool readCycle(const std::function<bool()> &cancelled,
                    bool supplementaryRamRequired=true,bool overviewPriority=false)
     {
@@ -2594,8 +2623,10 @@ private:
     }
     Status exchange(const QByteArray &command, const QByteArray &positive,
                     int timeout, const std::function<bool()> &cancelled,
-                    QByteArray *reply,bool *mayHaveSent=nullptr)
+                    QByteArray *reply,bool *mayHaveSent=nullptr,
+                    bool *receiveDeadline=nullptr)
     {
+        if(receiveDeadline)*receiveDeadline=false;
         if(mayHaveSent)*mayHaveSent=false;
         if(cancelled()||!transportUsable())return Status::Timeout;
         const auto framed=frame(command);
@@ -2628,14 +2659,17 @@ private:
             [&writeTimer](){return writeTimer.elapsed();},
             [this,&cancelled](){return cancelled()||!transportUsable();});
         if(!drained)return Status::Timeout;
-        return receive(positive,byte(command,0),timeout,cancelled,reply);
+        return receive(positive,byte(command,0),timeout,cancelled,reply,receiveDeadline);
     }
     Status receive(const QByteArray &positive, quint8 service, int timeout,
-                   const std::function<bool()> &cancelled, QByteArray *reply)
+                   const std::function<bool()> &cancelled, QByteArray *reply,
+                   bool *receiveDeadline=nullptr)
     {
+        if(receiveDeadline)*receiveDeadline=false;
         QElapsedTimer timer;
         timer.start();
         bool transportFailed=false;
+        bool responsePending=false;
         for(;;)
         {
             const bool stopped=transportFailed||timer.elapsed()>=timeout||cancelled();
@@ -2658,6 +2692,7 @@ private:
                     byte(payload,1)==service)
                 {
                     if (byte(payload,2)==0x78){
+                        responsePending=true;
                         retainUnattributed21(&m_values,payload);
                         continue; // response pending, never terminal
                     }
@@ -2683,6 +2718,8 @@ private:
         // its response context as though it were a completed read deadline.
         m_readDeadlineExpired=(service==0x21||service==0x23)&&
             !cancelled()&&!transportFailed&&transportUsable()&&timer.elapsed()>=timeout;
+        if(receiveDeadline)*receiveDeadline=!responsePending&&!cancelled()&&
+            !transportFailed&&transportUsable()&&timer.elapsed()>=timeout;
         return Status::Timeout;
     }
 
