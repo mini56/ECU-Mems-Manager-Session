@@ -6,6 +6,48 @@
 #include <QStringList>
 
 namespace Mems2JRowHelp {
+// Lot 87: two archived Mini MPI calibrations (ADHME002/ADHME005).
+// These are static documentary references, never the active calibration
+// and never a threshold applied to the displayed converted measurement.
+inline QString miniMpiReferenceHelp(const QString &key,int language)
+{
+    static const struct {const char *key;int index;} channels[]={
+        {"map_kpa",0},{"map_acquired_kpa",0},
+        {"intake_c",1},{"intake_acquired_c",1},
+        {"throttle_deg",2},{"throttle_voltage_v",2},
+        {"battery_v",7},{"battery_acquired_v",7},
+        {"coolant_c",10},{"coolant_acquired_c",10},
+        {"fuel_temp_c",11},{"fuel_acquired_c",11},
+        {"oil_c",12},{"oil_acquired_c",12},
+        {"ambient_c",14},{"ambient_acquired_c",14}
+    };
+    static const char *analog[6]={
+        "Référence Mini MPI ADHME002/ADHME005 uniquement : seuils électriques bruts ADC %1 à %2 (sur 1023), valeur de secours brute %3. Ce ne sont pas les limites de la mesure convertie affichée, ni les seuils garantis du calculateur connecté.",
+        "Mini MPI ADHME002/ADHME005 reference only: raw electrical ADC thresholds %1 to %2 (out of 1023), raw substitute value %3. Not limits of the displayed converted measurement or guaranteed thresholds of the connected ECU.",
+        "Nur Referenz Mini MPI ADHME002/ADHME005: elektrische ADC-Rohschwellen %1 bis %2 (von 1023), roher Ersatzwert %3. Keine Grenzen der angezeigten umgerechneten Messgröße oder garantierte Schwellen des verbundenen Steuergeräts.",
+        "Solo referencia Mini MPI ADHME002/ADHME005: umbrales eléctricos ADC brutos %1 a %2 (de 1023), valor bruto de sustitución %3. No son límites de la medida convertida mostrada ni umbrales garantizados de la ECU conectada.",
+        "Solo riferimento Mini MPI ADHME002/ADHME005: soglie elettriche ADC grezze da %1 a %2 (su 1023), valore sostitutivo grezzo %3. Non sono limiti della misura convertita visualizzata né soglie garantite della ECU collegata.",
+        "Apenas referência Mini MPI ADHME002/ADHME005: limites elétricos ADC brutos %1 a %2 (de 1023), valor bruto de substituição %3. Não são limites da medida convertida apresentada nem limites garantidos da ECU ligada."
+    };
+    for(const auto &channel:channels){
+        if(key!=QString::fromLatin1(channel.key))continue;
+        const auto references=MemsStructuredSample::miniMpiAnalogReference2J();
+        const auto &ref=references.at(channel.index);
+        return QString::fromUtf8(analog[language]).arg(ref.low).arg(ref.high).arg(ref.backup);
+    }
+    if(key==QStringLiteral("lambda_feedback_percent")||key==QStringLiteral("lambda_bank1_average_percent")){
+        static const char *feedback[6]={
+            "Référence Mini MPI ADHME002/ADHME005 uniquement : limites de correction calibrées 80 % et 120 %, temporisations associées 60 s (bas) et 120 s (haut). Le diagnostic dépend des conditions d'activation de l'ECU ; aucun défaut instantané ne peut être déduit de ces seuls nombres.",
+            "Mini MPI ADHME002/ADHME005 reference only: calibrated correction limits 80% and 120%, associated delays 60 s (low) and 120 s (high). Diagnosis depends on ECU enabling conditions; these numbers alone cannot establish an instantaneous fault.",
+            "Nur Referenz Mini MPI ADHME002/ADHME005: kalibrierte Korrekturgrenzen 80 % und 120 %, zugehörige Zeiten 60 s (unten) und 120 s (oben). Diagnose abhängig von Freigabebedingungen des Steuergeräts; allein daraus kein sofortiger Fehler ableitbar.",
+            "Solo referencia Mini MPI ADHME002/ADHME005: límites de corrección calibrados 80 % y 120 %, temporizaciones asociadas 60 s (bajo) y 120 s (alto). El diagnóstico depende de las condiciones de activación de la ECU; estos números no bastan para declarar un fallo instantáneo.",
+            "Solo riferimento Mini MPI ADHME002/ADHME005: limiti di correzione calibrati 80% e 120%, temporizzazioni associate 60 s (basso) e 120 s (alto). La diagnosi dipende dalle condizioni di attivazione ECU; questi numeri non bastano per stabilire un guasto istantaneo.",
+            "Apenas referência Mini MPI ADHME002/ADHME005: limites de correção calibrados 80% e 120%, temporizações associadas 60 s (baixo) e 120 s (alto). O diagnóstico depende das condições de ativação da ECU; estes números não bastam para declarar uma falha instantânea."
+        };
+        return QString::fromUtf8(feedback[language]);
+    }
+    return {};
+}
 // Presentation only. Keys, not received data, select the explanation.
 // Languages follow the actual six embedded catalogues: FR EN DE ES IT PT.
 inline QString text(const QString &key)
@@ -190,6 +232,8 @@ inline QString text(const QString &key)
         if(key==QStringLiteral("coolant_c")||key==QStringLiteral("oil_c")||
            key==QStringLiteral("coolant_acquired_c")||key==QStringLiteral("oil_acquired_c"))
             help+=QStringLiteral("\n")+I18n::text(2983530);
+        const QString reference=miniMpiReferenceHelp(key,index);
+        if(!reference.isEmpty())help+=QStringLiteral("\n")+reference;
         return help;
     }
     // No invented explanation, generic label, or changing receipt metadata.
