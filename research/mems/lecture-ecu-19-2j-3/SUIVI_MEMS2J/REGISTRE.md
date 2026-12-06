@@ -437,3 +437,5 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 - Lot 236 : P08 clôturée sur sources; état général 2J qualifié avec composants, restauration de routine supprimée, vrais échecs DTC toujours orange, 81 positions et CB préservés. Cause réelle de l'alternance non prouvée, à confirmer en P12; P11 courante. Tests sources non exécutés, aucun run.
 
 - Lot 237 : P11 ouverte; 109 commits/59 fichiers depuis référence 354, DLL et cœurs protocoles non-2J inchangés par empreintes; assertion reset Injection obsolète corrigée sans changement de production. Blocage prouvé du banc C++ extrait dans le workflow 355 (journalisation des ports non déclarée), adaptation ciblée à autoriser; workflow intact, aucun run.
+
+- Lot 238 : P11 clôturée sur audit ciblé des sources; banc 355 adapté à la journalisation des ports, contrôle de notification et cas multiports, assertions antérieures préservées. Seul bloc test du workflow modifié; déclencheurs, x64, livrable et autres validations intacts. [skip ci], aucun run demandé; P12 attend autorisation explicite. Tests non compilés/non exécutés.

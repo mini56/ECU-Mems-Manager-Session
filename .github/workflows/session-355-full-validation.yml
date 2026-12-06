@@ -40,22 +40,57 @@ jobs:
           #include <cassert>
           #include <vector>
           #include <cstddef>
-          struct DetectedSerialAdapter { bool kline; bool explicitKLine; };
+          #include <string>
+          struct DetectedSerialAdapter { bool kline; bool explicitKLine; std::string portName; };
+          struct FakePortList {
+            std::vector<std::string> values;
+            void append(const std::string &name){values.push_back(name);}
+          };
           namespace SerialAdapterDetector {
             bool prefersKLineFirst(const DetectedSerialAdapter &a){return a.kline;}
             bool explicitlyKLine(const DetectedSerialAdapter &a){return a.explicitKLine;}
+            std::string stripWindowsDevicePrefix(const std::string &name){
+              return name.compare(0,4,"\\\\.\\")==0?name.substr(4):name;
+            }
           }
-          static bool check(bool kline,bool explicitKLine,int success,int cancelAfter,std::vector<int>& calls,bool direct2J=false){
+          #define emit
+          static bool check(bool kline,bool explicitKLine,int success,int cancelAfter,std::vector<int>& calls,bool direct2J=false,int portCount=1){
             // Mirror the production atomic flag's read, not the protocol logic.
             struct DirectFlag { bool enabled; int loadAcquire() const { return enabled?1:0; } };
             const DirectFlag m_directMems2J{direct2J};
-            const std::vector<DetectedSerialAdapter> adapters{{kline,explicitKLine}};
+            std::vector<DetectedSerialAdapter> adapters;
+            if(portCount>0)adapters.push_back({kline,explicitKLine,"COM6"});
+            if(portCount>1)adapters.push_back({kline,explicitKLine,"COM8"});
+            const std::string configuredDevice="\\\\.\\COM6";
+            FakePortList attemptedPorts;
+            std::vector<std::string> actualPorts;
+            unsigned notifications=0;
             auto cancelled=[&](){return cancelAfter>=0 && calls.size()>=static_cast<std::size_t>(cancelAfter);};
-            auto attempt=[&](int protocol){calls.push_back(protocol);return success==protocol;};
-            auto connectMems19=[&](const DetectedSerialAdapter&){return attempt(19);};
-            auto connectMems2J=[&](const DetectedSerialAdapter&){return attempt(2);};
-            auto connectMems3=[&](const DetectedSerialAdapter&){return attempt(3);};
-            auto connectRosco=[&](const DetectedSerialAdapter&){return attempt(16);};
+            auto attempt=[&](int protocol,const DetectedSerialAdapter &adapter){
+              if(actualPorts.empty()||actualPorts.back()!=adapter.portName)actualPorts.push_back(adapter.portName);
+              calls.push_back(protocol);return success==protocol;
+            };
+            auto connectMems19=[&](const DetectedSerialAdapter &a){return attempt(19,a);};
+            auto connectMems2J=[&](const DetectedSerialAdapter &a){return attempt(2,a);};
+            auto connectMems3=[&](const DetectedSerialAdapter &a){return attempt(3,a);};
+            auto connectRosco=[&](const DetectedSerialAdapter &a){return attempt(16,a);};
+            auto connectionDetectionFailed=[&](const std::string &configured,const FakePortList &ports){
+              assert(configured=="COM6");
+              assert(ports.values==actualPorts);
+              ++notifications;
+            };
+            // Verify also early success and cancellation returns from the
+            // extracted production loop, without changing its control flow.
+            struct VerifyReport {
+              const unsigned &count;
+              const std::vector<int> &calls;
+              int success,cancelAfter;
+              ~VerifyReport(){
+                const bool connected=success>=0&&!calls.empty()&&calls.back()==success;
+                const bool cancelled=cancelAfter>=0&&calls.size()>=static_cast<std::size_t>(cancelAfter);
+                assert(count==((connected||cancelled)?0u:1u));
+              }
+            } verify{notifications,calls,success,cancelAfter};
           '''+loop+r'''
             return false;
           }
@@ -86,8 +121,20 @@ jobs:
               }
               calls.clear();
               assert(!check(kline,explicitKLine,2,0,calls,true)&&calls.empty());
+              // Empty adapter list, two attempted ports, and cancellation
+              // between ports: verify the failure report and original order.
+              calls.clear();
+              assert(!check(kline,explicitKLine,-1,-1,calls,false,0)&&calls.empty());
+              calls.clear();
+              std::vector<int> twice=order;twice.insert(twice.end(),order.begin(),order.end());
+              assert(!check(kline,explicitKLine,-1,-1,calls,false,2)&&calls==twice);
+              calls.clear();
+              assert(!check(kline,explicitKLine,-1,static_cast<int>(order.size()),calls,false,2)&&calls==order);
+              calls.clear();
+              assert(!check(kline,explicitKLine,-1,-1,calls,true,2)&&(calls==std::vector<int>{2,2}));
             }
           }
+          #undef emit
           '''
           Path("/tmp/mems-order.cpp").write_text(harness)
           PY
