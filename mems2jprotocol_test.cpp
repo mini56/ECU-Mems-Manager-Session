@@ -2151,6 +2151,36 @@ int main(int argc, char **argv)
         for(auto status:{ReplyStatus::Positive,ReplyStatus::Negative,ReplyStatus::StoppedPositive,ReplyStatus::StoppedNegative})
             ok&=require(!retryWake(status,cancelled,usable),"never retry wake after a verified reply");
     }
+    // Lot 216: old bytes queued during a connection gap cannot satisfy
+    // a request which has not yet been sent. Synthetic continuation.
+    {
+        QVariantMap values;Ram2JTracker tracker;
+        const auto oldTx=frame(QByteArray::fromHex("10a0"));
+        const auto nextTx=frame(QByteArray::fromHex("2701"));
+        const auto oldSeed=frame(QByteArray::fromHex("6701315e"));
+        const auto oldRpm=frame(QByteArray::fromHex("61090064"));
+        const auto newSeed=frame(QByteArray::fromHex("670118ae"));
+        for(int fragment=0;fragment<oldSeed.size();++fragment){
+            QByteArray buffered=oldTx+frame(QByteArray::fromHex("50"))+
+                oldSeed+oldRpm+oldSeed.left(fragment);
+            ok&=require(prepareConnectionRequest(buffered,oldTx,tracker,&values)&&
+                buffered.isEmpty()&&!values.contains("rpm")&&
+                values.value("_unattributed_21").toMap().value("61/09").toString()==QStringLiteral("61090064"),
+                "2J pre-key boundary retains old ordinary proof but never projects it");
+            QByteArray decoded;
+            buffered=nextTx+newSeed;
+            ok&=require(takeFramedPayload(buffered,nextTx,&decoded)&&
+                decoded==QByteArray::fromHex("670118ae")&&buffered.isEmpty(),
+                "2J subsequent seed originates from the new response");
+        }
+        const QString rom=QStringLiteral("ADJMP002");
+        const auto pending=tracker.begin(rom,&values);
+        QByteArray buffered=oldSeed;
+        ok&=require(!pending.isEmpty()&&tracker.waiting()&&
+            !prepareConnectionRequest(buffered,oldTx,tracker,&values)&&
+            buffered==oldSeed&&tracker.waiting(),
+            "2J connection boundary cannot discard an outstanding RAM context");
+    }
     // Lot 215: observed ACR4 connection pacing, deterministic clock.
     {
         ok&=require(connectionGapMs(true)==100&&connectionGapMs(false)==50,
