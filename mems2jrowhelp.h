@@ -1,5 +1,7 @@
 #pragma once
 #include "i18n.h"
+#include "mems2jprotocol.h"
+#include "mems2jfaultpresentation.h"
 #include <QString>
 #include <QStringList>
 
@@ -72,6 +74,46 @@ inline QString text(const QString &key)
         if(key==QString::fromLatin1(entry.key))return QString::fromUtf8(entry.help[index]);
     // No invented explanation, generic label, or changing receipt metadata.
     return {};
+}
+// A component may have a fault even when its numeric measurement is absent.
+// Use the already decoded 61/19 bit roles; do not infer a fault from a range.
+inline QString reportedFault(const QString &key,
+                             const QMap<QString,QList<Mems2JProtocol::FaultBitObservation>> &components)
+{
+    static const struct { const char *key; const char *component; } links[]={
+        {"coolant_c","analog_4_4"},{"oil_c","analog_4_16"},
+        {"intake_c","analog_5_2"},{"map_kpa","analog_5_1"},
+        {"battery_v","analog_5_128"},{"throttle_deg","analog_5_4"},
+        {"lambda_voltage_v","analog_5_16"},{"fuel_temp_c","analog_4_8"},
+        {"ambient_c","analog_4_64"},{"purge_diag_v","analog_4_128"},
+        {"vis1_diag_v","analog_3_1"},{"lambda_bank2_voltage_v","analog_5_32"},
+        {"vehicle_speed_kmh","road_speed"},{"lambda_feedback_percent","fuel_feedback_1"},
+        {"lambda_bank2_feedback_percent","fuel_feedback_2"}
+    };
+    QStringList result;
+    for(const auto &link:links){
+        if(key!=QString::fromLatin1(link.key))continue;
+        for(const auto &obs:components.value(QString::fromLatin1(link.component))){
+            if(obs.state!=Mems2JProtocol::FaultBitState::Set)continue;
+            QString label=Mems2JFaultPresentation::label(QString::fromUtf8(obs.bit.text));
+            if(obs.role==Mems2JProtocol::FaultBitRole::Historical&&obs.bit.index<=9)
+                label+=QStringLiteral(" (")+I18n::text(297419741)+QStringLiteral(")");
+            if(!result.contains(label))result<<label;
+        }
+    }
+    return result.join(QStringLiteral(" ; "));
+}
+inline QMap<QString,QList<Mems2JProtocol::FaultBitObservation>> reportedComponents(
+        const QVariantMap &values,qint64 now,bool offline)
+{
+    if(offline||!MemsStructuredSample::currentFaultRead(values,now))return {};
+    return Mems2JProtocol::faultComponents(MemsStructuredSample::diagnosticPayload(
+        values.value(QStringLiteral("faults_raw"))));
+}
+inline QString withFault(const QString &value,const QString &fault)
+{
+    if(fault.isEmpty())return value;
+    return value.isEmpty()||value==QStringLiteral("--")?fault:value+QStringLiteral(" — ")+fault;
 }
 // An explicit positive ECU fault/warning flag is evidence independent of
 // sensor ranges. History remains labelled as history; this does not create DTCs.
