@@ -8,7 +8,7 @@ Base : `96b9c63d2f1e4a2c2073388a7e76d41d4612477a`, branche `dll-manager`. Ordre 
 | [x] | 02 | Acquisition et décodage commun | Aucun filtrage de réception, de conservation ou de projection commune par nom/identité/profil, sur tous les chemins et dépendances. |
 | [x] | 03 | DTC historiques et 2J/3 | Supprimer les conditions de firmware qui masquent des interprétations communes démontrées. Préserver les données brutes et les distinctions réellement spécifiques aux layouts. |
 | [x] | 04 | Commandes existantes, tests, réglages, effacement, RAM et injection | Aucun droit d'accès basé sur la seule référence ou présence au catalogue. Examiner les dépendances des profils d'injection et de l'interlock instruments. Conserver la compatibilité des commandes, la qualification des adresses et la sécurité matérielle. |
-| [ ] | 05 | Contrôle final des 267 exports et de leurs dépendances | Recenser chaque condition liée au firmware, établir sa suppression ou sa justification documentaire/technique, vérifier qu'aucun résultat de catalogue ne devient un droit d'accès. Préserver ABI et exports. |
+| [x] | 05 | Contrôle final des 267 exports et de leurs dépendances | Recenser chaque condition liée au firmware, établir sa suppression ou sa justification documentaire/technique, vérifier qu'aucun résultat de catalogue ne devient un droit d'accès. Préserver ABI et exports. |
 | [ ] | 06 | Non-régression et validation | Cas connu, absent, inconnu, contradictoire sur les fonctions concernées. Tests préparés puis compilés/exécutés x64 et x86 seulement dans le cadre des autorisations et conditions préalables existantes. Validation matérielle au stade convenu. |
 
 ## Preuve 01 — connexion (contrôle statique sur la base indiquée)
@@ -23,9 +23,9 @@ Base : `96b9c63d2f1e4a2c2073388a7e76d41d4612477a`, branche `dll-manager`. Ordre 
 
 ## Règles d'exécution
 
-Une seule ligne ouverte à la fois, preuve enregistrée avant de la cocher ; pas de répétition des contrôles déjà démontrés sans changement de la source concernée. La ligne 05 reste ouverte : ne pas les déclarer terminées sur une simple recherche de mots-clés. Les listes documentaires restent disponibles ; aucune interprétation ou adresse spécifique ne doit être inventée pour un firmware inconnu. Les checksums et toutes les corrections sans rapport avec le débridage par firmware sont mis de côté. Aucun changement de programme, nouvelle fonction, compilation ou run. La liste ne déroge pas aux protections ni à la condition préalable de compilation d'AGENT.md.
+Une seule ligne ouverte à la fois, preuve enregistrée avant de la cocher ; pas de répétition des contrôles déjà démontrés sans changement de la source concernée. La ligne 06 reste ouverte : ne pas les déclarer terminées sur une simple recherche de mots-clés. Les listes documentaires restent disponibles ; aucune interprétation ou adresse spécifique ne doit être inventée pour un firmware inconnu. Les checksums et toutes les corrections sans rapport avec le débridage par firmware sont mis de côté. Aucun changement de programme, nouvelle fonction, compilation ou run. La liste ne déroge pas aux protections ni à la condition préalable de compilation d'AGENT.md.
 
-**Avancement : 4/6 lignes, exclusivement statique. Étape suivante : 05.**
+**Avancement : 5/6 lignes, exclusivement statique. Étape suivante : 06 (validation non exécutée).**
 
 
 ## Preuve 02 — acquisition et décodage commun
@@ -88,3 +88,63 @@ Révision contrôlée `0472ca65adfb17f258c0fa61292dfde18ac948bb`. La correction 
 | RC5 et Lucas 5AS | rc5_session.c a2bc9055e7bd9d3a6c87a69bb8f1ef808715dc58 (277) : ready et confirmation explicite de l'effacement. lucas5as_output.c 20d0714cee237cfd1201bb47b867f02eaaef1232 : état connecté, exclusivité, état apprentissage, paire START/STOP ; lucas5as_learning.c c0f70a3323c6041b0de00ec3f69b6c25661ad073 : état de session et phase d'apprentissage, aucun identifiant de firmware. |
 
 Le dispatch automatique (auto_connect.c 74d974367157a89326d44bd7bb3bf7526fdefab5) ne conditionne le keepalive et les lectures qu'à la famille de transport, echo, état et résultats réels ; le champ identity y contient notamment la famille et les octets D0 conservés, mais aucune comparaison de valeur D0 n'autorise ou refuse une commande. Les commandes 2J/3 spécialisées restent sur les sessions natives. Les restrictions de service, d'adresse et de sécurité ne sont pas supprimées arbitrairement : elles ne constituent pas une liste de firmwares. Les preuves exactes des protections restantes doivent encore être consolidées en 05 ; ce contrôle 04 ne certifie pas tous les services ni le comportement matériel de tout ECU. Les 267 exports actifs sont toujours présents dans le DEF. Aucun autre bridage par firmware établi dans les voies de commandes examinées après correction 01 ; aucune modification C sans défaut démontré. Étape 04 clôturée statiquement, étape 05 ouverte. Aucun run ou test C exécuté.
+
+
+## Étape 05 — contrôle final statique des dépendances firmware
+
+Révision de source contrôlée : `16cb6bece1ad7b189936fd5112fc3cd5a5a2f121`. Le tableau ci-dessous complète les preuves 01–04 sans répéter les recherches. Extraction depuis le véritable add_library de CMake : 33 unités C et le fichier transaction.inc inclus. Correspondance de chaque ordinal DEF avec sa définition (y compris les wrappers historiques) ; partition contrôlée en JavaScript : 267 ordinaux, 267 distincts, exactement les ordinaux du DEF. Recherche des appels aux sept points d'accès documentaires (get_dtc_profile, injection_read_firmware_profile, firmware_documented_capabilities, dtc_find_identity, firmware_find_reference et les deux documented_ram_*), puis confrontation aux conditions dans les fonctions et dépendances examinées. Ce contrôle ne consiste pas à considérer l'absence de mots-clés comme une preuve de fonctionnement matériel.
+
+A : transport, lecture, observation et traitement sans condition de nom ; B : commande/traitement par descripteur indépendant ou état réel ; C : interprétation passive, commun indépendant et compléments spécifiques ; D : consultation documentaire exacte ; E : traitement de fichier/ROM hors ligne, aucune autorisation ECU. Les ordinaux identifient les noms sans ambiguïté dans le DEF de la révision indiquée.
+
+| Source | Blob Git | Ordinaux | Nature |
+|---|---|---|---|
+| setup.c | `7bb4caf79d365e638be817030dcd3d7a7a072119` | 1,3-5,7,9,12 | A |
+| mems19_recovery.c | `b921b031e56fc46a3e1711f985e74d8265cf512e` | interne | A |
+| protocol.c | `ef1d915594a6558b542eca4d9e51eb545a4d0f62` | 2,6,8,10-11,13-54,150-153,216,245-246 | A |
+| legacy_trace.c | `55d7faf60902cb20890a6050614a001c3df3e00f` | interne | A |
+| family.c | `3b2c3ad5ef3a9a806fc0b9f41e40e397d974490c` | 55-65 | A |
+| transient_injection.c | `765c322cc9b8fad74bfd38a965d956d14ef9f90f` | 66,68-69,154 | A |
+| diagnostic_reads.c | `ecde1c50f433225a10700b7e8709b9cd42f46872` | 155-157,238 | A |
+| mode4_memory.c | `50acc8ed3aac2ccd8ea009c11db9615bde1244f2` | 158,212,229-230 | B |
+| adjustment_snapshot.c | `69e79131dace33130b74a0b5d9f5f392de9c2259` | 159-160,228 | A |
+| fault_states.c | `02f8726a58d889bae22b63be0de82e614a5b6f35` | 161-162,207,214-215,256,258-259 | C |
+| dtc_profiles.c | `1a37d0fd3ab18e1db0ad849a44585a50b8946d28` | 175 | D |
+| firmware_library.c | `ed0d9bc2cceceaf92bf508256fed2a66e77852f6` | 176-185 | D |
+| firmware_io.c | `3865ce047d1cb9fb4c0cbb6fcfdd9294b3fd08eb` | 186-191,233 | E |
+| peta_tables.c | `21f6de3d271f019b5ce44867ca173a46b737df62` | 192-196,247-249 | E |
+| firmware_analysis.c | `1c93e71f07ffb55934e138dec9e89287af26a917` | 197-203,209-211,221-222,225-227,254-255 | E |
+| timed_actuator.c | `d06ed8617be49347ce611b9ac12c3dadf61e6977` | 163 | B |
+| instrument_test.c | `c05bd270d2ca3c38799ee7c392a74cbfdb3c462c` | 172 | B |
+| injection_profiles.c | `92d2bd434b826bc281e44a7bac5a79ba44c96ad0` | 164-165 | D/B |
+| injection_acquisition.c | `135dece2a91acf06552ff19cce78c6ee5ceb2987` | 166,231,241 | B |
+| injection_series.c | `042a6a48aaeb4be09ef34e7a4b71382a3c45b1cb` | 167,234,243 | B |
+| injection_burst.c | `c89e89e6416798f41c51e0b1736f10429be3d2a2` | 174,232,242 | B |
+| protocol_catalogue.c | `f346c448485be60c1b4238e9186dc0f90a7d19ad` | 72-91,257,263,265-270 | A/C/D |
+| lucas5as_codec.c | `b18566bc5664d27bac6ce3e365dc570bd7581934` | 92-96,213 | A |
+| lucas5as_session.c | `88a9e9a99bd9ca4c3fe43fb306f7f9e9179cdd94` | 97-100,237,253 | A |
+| lucas5as_output.c | `20d0714cee237cfd1201bb47b867f02eaaef1232` | 168 | B |
+| lucas5as_learning.c | `c0f70a3323c6041b0de00ec3f69b6c25661ad073` | 169-171 | B |
+| mems19_wakeup_codec.c | `178aa13aed905e3e0a8e39d167d2b622e63042fa` | 101-103 | A |
+| mems19_wakeup.c | `e889b2f5b191f7bd37556c19fecf974a4afb6b11` | 104-105 | A |
+| mems2j_session.c | `be0c2feeaf5e08ecb7f3ffa8b817c68c420ba660` | 106-114,218,239,261 | A/B |
+| mems3_session.c | `696508374aa559b5ea98c9aaa1829b9bf5fee096` | 115-123,219,240,262 | A/B |
+| rc5_session.c | `a2bc9055e7bd9d3a6c87a69bb8f1ef808715dc58` | 124-130,244 | A/B |
+| serial_adapters.c | `f5bc1ca8fe31d6081c3ca621f6056aa94c10b977` | 131-133 | A |
+| auto_connect.c | `74d974367157a89326d44bd7bb3bf7526fdefab5` | 134-149,204-205,217,220,223-224,236,250-252,260,264 | A |
+| mems2j_transaction.inc | `f8a909b9a1bba4d6ec82971d88ac9056adcf9c2b` | 173,206,208,235 | B |
+
+### Conditions de nom ou de profil conservées et justification
+
+- Ordinal 175 : get_dtc_profile est une demande de profil exact NA indépendamment qualifié (nom, et D0 s'il est fourni). La consultation peut échouer ; seul appel interne en fault_states.c:374 dans 215, après conservation des trames, avec repli commun 03/A2 indépendant de l'identité. Les trois bits NA supplémentaires ne sont pas universels : la preuve de conflit 7D/05 est enregistrée en 03. Le profil absent ne doit pas produire NOT_USED ni une interprétation inventée. L'export 161 prend un descripteur facultatif, 214 des règles exactes indépendantes ; en cas de disposition contradictoire la signification spécialisée est écartée, les trames restent brutes. 258 ajoute les circuits dont les offsets, polarités ou constantes sont documentés par référence ; le commun reste indépendant. 162 conserve confirmed_mpi uniquement en provenance. 207 publie les 39 bits communs et leur présence sans nom, ne réserve à la référence que l'attribution spécifique RAM et la provenance XF3. 256 et 259 ne reçoivent pas de nom. Pas de nouvelle interprétation non prouvée.
+- Ordinal 164 : recherche d'un descripteur injection par nom, sans I/O ; aucun appel depuis les autres unités C. 165 et 166/167/174/231/232/234/241/242/243 acceptent les paramètres d'algorithme et adresses établis indépendamment, sans comparaison avec le catalogue. Le refus d'un descripteur invalide n'est pas un refus d'un firmware.
+- Ordinaux 176–185 : catalogue hors ligne. 181 renvoie des preuves documentaires séparées (archive, nom, candidat identité, correspondance ou divergence), jamais un droit d'accès ; 180 permet d'énumérer toutes les identités candidates, pas de sélectionner une famille automatiquement. Aucun appel de ces consultations depuis les transports/commandes. 188 et 203 vérifient le contenu d'un fichier par empreinte et taille : leur résultat concerne l'identification du fichier, pas l'autorisation de dialogue. Les 123, 296 et 1326 entrées des trois .inc sont uniquement des initialiseurs de données, blobs 032f343abf14f1e58aa2415a5e1510316b6d5af7, c9d5b0c477614458d86f773bb85caf80837c42eb, a6d743d174732f7f07c7baad0f9cb7594b98e462. Aucun code de filtrage dans ces fichiers.
+- Ordinaux 268–269 : consultations de cartes d'adresses RAM spécifiques ; absence de référence = absence de carte documentaire, pas interdiction de lecture. 267 utilise des descripteurs fournis indépendamment avec attribution et couverture, 173/206 utilisent la transaction réelle sans lookup, 208/235 la plage qualifiée. 265/270 prennent des contextes de layout indépendants de tout nom ; la projection commune et les octets bruts restent disponibles. 266 conserve les identités candidates et les divergences au lieu d'imposer un résultat. Le mot « catalogue » du module de codecs n'en fait pas une liste d'autorisation.
+- Ordinal 172 : aucun appel de profil depuis 0472ca65adfb17f258c0fa61292dfde18ac948bb ; la décision conservative sur le complément OFF présent est documentée en 04. Les paramètres firmware restent ABI et sont ignorés. Les autres protections de commandes sont détaillées en 04. La compatibilité du chemin physique reste à établir par le client ; aucune affirmation de mouvement d'instrument sur tout ECU.
+- Dépendances internes vérifiées : mems19_recovery_internal.h (711c88746a333df4a4359c6556031edabb8dc743), legacy_trace.h (256cda543a29bca2162ad88b6e8e90a06c51a770), manager_trace_io.h (6f4764b47cd56a2fcd20f68dee48b73f823e88a7), native_trace_sink.h (c5e15ac60043886404f0152f8c19941b5d38ee4a), lucas5as_internal.h (0f18b6cae8900606a8c4c941671968ccada73763), session_timeouts_internal.h (8c8aab23571e206b3fb306f6af79687e95ad359f), mode4_transport_internal.h (c370830733292f292f37ad6e8f8ff9d13d40a042) : aucun lookup de nom ou de firmware. Les états, délais, traces, bornes et qualifications portent sur le dialogue ou le buffer. Les deux architectures utilisent les mêmes unités C et ordinaux ; la génération du DEF x86 ne remplace que LIBRARY et la convention d'appel, sans politique firmware séparée.
+
+### Compatibilité source et preuves de contrôle
+
+- Contrôle JavaScript des déclarations : 200 dans les 13 premiers en-têtes et 67 dans les 12 suivants, 267 correspondances au DEF ; les 34 sources sont recensées ci-dessus. Liste ordonnée du garde validate_protocol_guards.py exactement égale au DEF, 267 noms ; abi_selftest.c exactement 270 emplacements, seuls 67, 70, 71 réservés. Aucun changement de DEF depuis le début de ce plan. Ce sont des contrôles de sources, pas des résultats du script Python ni du test ABI compilé.
+- Programme actuel contrôlé à `c30c92886a914d91f68b25f064b691e1b85bda18` : DEF (31c6767922b5b73aafdbe7e7f587569ca69ec40d) contient 54 noms/ordinaux tous présents et identiques ; en-tête natif librosco-x64/rosco.h (aed62f70f02cbfb6722b1d55258345fa3171980c) : 54 signatures ROSCO_API, structures anonymes et constantes de commandes comparées, aucun écart détecté. L'en-tête racine (33751f46242d0b419195f2cb630f5feb0b562783) possède une autre déclaration conditionnelle Win32/POSIX de mems_info ; il n'est pas une preuve d'ABI Windows intégrale et n'a pas été modifié. La comparaison fonctionnelle et la validation binaire restent à effectuer.
+
+**Conclusion de 05, limitée aux bridages par firmware :** aucun autre verrou de nom démontré sur les voies opérationnelles de la DLL après les corrections enregistrées. Les consultations exactes et les interprétations spécifiques ne sont pas des autorisations de connexion/commande. Les 267 exports et les dépendances décrites sont recensés. Les contradictions de layout, la sécurité de commandes et les adresses inconnues ne sont pas résolues en inventant une valeur. Les protections non liées au firmware et les checksums historiques ne sont pas clôturés par ce plan. Les tests de non-régression C n'ont pas été exécutés, aucune certification d'absence de toutes restrictions ni de compatibilité physique universelle. Étape 06 non terminée ; condition préalable générale d'AGENT.md et autorisation explicite toujours nécessaires avant compilation. Aucun run ou modification du programme.

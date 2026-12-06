@@ -447,3 +447,8 @@ Base `f42a4b398e0ead89fedead3d2ce10772d3b76430`. Suppression du dernier lookup D
 ### Débridage firmware — étape 04 clôturée statiquement
 
 Contrôle des dépendances de commandes sur `0472ca65adfb17f258c0fa61292dfde18ac948bb` : ROSCO et K-Line, IAC, réglages, effacement/réinitialisations, temporisation, injection et Mode4, sessions natives 2J/3, RC5 et Lucas 5AS. Le lookup DTC de l'instrument a déjà été supprimé dans la base. Aucun autre verrou de nom démontré sur ces chemins. Preuves par source et blob dans PLAN_DEBRIDAGE_FIRMWARE.md. Aucun code C changé dans cette clôture ; 267 exports conservés. Étape 05 ouverte, 4/6 statique ; aucun run, compilation ou validation matérielle.
+
+
+### Débridage firmware — étape 05 clôturée statiquement dans son périmètre
+
+Base `16cb6bece1ad7b189936fd5112fc3cd5a5a2f121`. Partition exacte de 267 ordinaux dans 33 unités C + transaction.inc, 25 en-têtes, garde et table ABI sources conformes. Conditions restantes de nom/identité recensées et distinguées des autorisations opérationnelles. Programme actuel c30c92886a914d91f68b25f064b691e1b85bda18 : 54 noms/ordinaux et signatures de l'en-tête natif identiques. Aucun code modifié dans ce contrôle ; étape 06 reste non exécutée. Les vérifications statiques n'établissent ni ABI binaire ni validation physique. Pas de compilation ni run ; condition préalable générale conservée. Plan 5/6 dans le seul périmètre firmware.
