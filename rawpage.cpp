@@ -281,7 +281,7 @@ void updateRawData2JBytes(QWidget *page,const QVariantMap &values,bool offline)
                 entry.received,Mems2JRowHelp::withFault(offline?QStringLiteral("--"):entry.received==QStringLiteral("--")?I18n::text(29000):entry.current?interpreted:interpreted+QStringLiteral(" — ")+I18n::text(2974001),reported)};
             // Help is permanent and independent of reception or connection.
             const QString tip=Mems2JRowHelp::text(entry.translationKey);
-            const bool fault=!reported.isEmpty()||Mems2JRowHelp::highlight(entry.translationKey,entry.received,entry.hex,offline);
+            const bool fault=!reported.isEmpty()||(entry.current&&Mems2JRowHelp::highlight(entry.translationKey,entry.received,entry.hex,offline));
             for(int col=0;col<4;++col){
                 auto *label=qobject_cast<QLabel*>(layout->itemAtPosition(row,col)->widget());
                 if(label->text()!=text[col])label->setText(text[col]);
