@@ -26,6 +26,7 @@
 #include "mems_structured_sample_qt.h"
 #include "mems2jprotocol.h"
 #include "mems2jfaultpresentation.h"
+#include "mems2jrowhelp.h"
 #include <qledindicator/qledindicator.h>
 #include "memscorrection_presentation.h"
 #include <algorithm>
@@ -3014,6 +3015,31 @@ int runUiShellSmokeTest(QApplication &app)
             auto *reset=window.findChild<QPushButton*>(QStringLiteral("m_resetECUButton"));
             auto *actuator=window.findChild<QWidget*>(QStringLiteral("actuatorListCard"));
             bool preview=option&&option->count()==5&&summary&&reset&&actuator;
+            // Help is selected by field key only, with no live receipt input.
+            const QString adaptationHelp=Mems2JRowHelp::text(QStringLiteral("injection_adaptation_us"));
+            const QString purgeHelp=Mems2JRowHelp::text(QStringLiteral("purge_requested_percent"));
+            bool helpOk=!adaptationHelp.isEmpty()&&purgeHelp.contains(QStringLiteral("100"))&&
+                Mems2JRowHelp::text(QStringLiteral("_unknown_2j_help")).isEmpty();
+            // The ECU reports two component faults without a single numeric measurement.
+            QByteArray faultPacket(14,char(0));
+            faultPacket[0]=char(0x61);faultPacket[1]=char(0x19);faultPacket[12]=char(0x44);
+            const auto componentBits=Mems2JProtocol::faultComponents(faultPacket);
+            const QString coolantFault=Mems2JRowHelp::reportedFault(QStringLiteral("coolant_c"),componentBits);
+            const QString ambientFault=Mems2JRowHelp::reportedFault(QStringLiteral("ambient_c"),componentBits);
+            QList<MemsStructuredSample::Received2JRow> faultOnly;
+            Mems2JRowHelp::appendFaultOnlyRows(faultOnly,componentBits);
+            helpOk=helpOk&&!coolantFault.isEmpty()&&!ambientFault.isEmpty()&&
+                Mems2JRowHelp::reportedFault(QStringLiteral("oil_c"),componentBits).isEmpty()&&
+                Mems2JRowHelp::withFault(QStringLiteral("--"),coolantFault)==coolantFault&&
+                faultOnly.size()==1&&faultOnly.constFirst().translationKey==QStringLiteral("ambient_c")&&
+                faultOnly.constFirst().received==QStringLiteral("--")&&faultOnly.constFirst().at==0&&
+                Mems2JRowHelp::highlight(QStringLiteral("lambda_fault1_present"),QStringLiteral("1"),QStringLiteral("Oui"),false)&&
+                !Mems2JRowHelp::highlight(QStringLiteral("lambda_fault1_present"),QStringLiteral("1"),QStringLiteral("Oui"),true)&&
+                !Mems2JRowHelp::highlight(QStringLiteral("engine_started"),QStringLiteral("1"),QStringLiteral("Oui"),false)&&
+                !Mems2JRowHelp::highlight(QStringLiteral("lambda_fault1_present"),QStringLiteral("--"),QStringLiteral("Oui"),false);
+            preview=preview&&helpOk;
+            logSmoke(helpOk?QStringLiteral("SESSION_356_STATIC_HELP_AND_FAULT_WITHOUT_MEASURE_PASS"):
+                            QStringLiteral("SESSION_356_STATIC_HELP_AND_FAULT_WITHOUT_MEASURE_FAIL"));
             // Pure policy checks: no port or recording file is opened.
             auto *worker=window.memsInterface();
             worker->set2JAcquisitionNeeds(true,false);
