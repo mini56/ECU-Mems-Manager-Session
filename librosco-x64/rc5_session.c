@@ -210,8 +210,12 @@ bool mems_manager_rc5_wakeup(mems_manager_rc5_session *s)
     static const uint8_t wake[]={0x55,0x06,0x3B};
     size_t i; ULONGLONG start;
     if(!s||!port_ok(s->port))return false;
+    /* Before a wake starts there is nothing to restore. Do not clear
+     * BREAK or invalidate an existing diagnostic session merely because
+     * the caller cancelled before the first serial operation. */
+    if(is_cancelled(s))return false;
     s->awake=s->ready=false;s->received_count=0;
-    if(is_cancelled(s)||!PurgeComm(s->port,PURGE_RXCLEAR|PURGE_TXCLEAR))goto fail;
+    if(!PurgeComm(s->port,PURGE_RXCLEAR|PURGE_TXCLEAR))goto fail;
     for(i=0;i<sizeof(levels)/sizeof(levels[0]);++i) {
         if(is_cancelled(s)||!(levels[i]?SetCommBreak(s->port):ClearCommBreak(s->port))||
            !delay_cancelable(s,times[i]))goto fail;

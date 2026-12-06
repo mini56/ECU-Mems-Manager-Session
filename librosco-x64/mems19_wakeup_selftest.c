@@ -27,7 +27,8 @@ typedef struct {
     bool failed_init;
     bool cancel_on_failed_open;
     bool cancel_on_link;
-    ULONGLONG cancel_after;
+    ULONGLONG cancel_after,lock_wait;
+    unsigned lock_calls;
     bool keys_offered;
     bool cancel_once_on_keys;
     bool cancel_seen;
@@ -128,7 +129,11 @@ static BOOL WINAPI MockWrite(HANDLE h,LPCVOID buffer,DWORD count,
 
 static unsigned lock_depth;
 static bool refuse_lock;
-bool mems_lock(mems_info* info){if(!info||!info->mutex||refuse_lock)return false;++lock_depth;return true;}
+bool mems_lock(mems_info* info){
+    ++g.lock_calls;g.tick+=g.lock_wait;
+    if(!info||!info->mutex||refuse_lock)return false;
+    ++lock_depth;return true;
+}
 void mems_unlock(mems_info* info){(void)info;CHECK(lock_depth>0);if(lock_depth)--lock_depth;}
 
 bool mems_is_connected(mems_info* info)
@@ -409,6 +414,22 @@ int main(void)
     CHECK(g.purge_calls==0&&lock_depth==0);
     CHECK(!mems_manager_mems19_connect_identify(&info,"COM99",id,&echo,&status,NULL,NULL));
     CHECK(g.opens==0&&lock_depth==0);
+    refuse_lock=false;
+    /* Cancellation before waiting or while the recursive mutex is
+     * being acquired must never cause port opening, purge or BREAK. */
+    for(unsigned api=0;api<2u;++api)
+    for(unsigned when=0;when<2u;++when)
+    for(unsigned denied=0;denied<2u;++denied)
+    for(unsigned already_open=0;already_open<2u;++already_open){
+        reset_fake();g.connected=already_open!=0;refuse_lock=denied!=0;
+        g.cancel_after=1;g.tick=when?0:1;g.lock_wait=when?10:0;
+        echo=true;memset(id,0xAA,sizeof(id));
+        CHECK(!(api?mems_manager_mems19_connect_identify(&info,"COM99",id,&echo,&status,simulated_cancel,NULL):
+            mems_manager_mems19_wakeup(&info,&echo,&status,simulated_cancel,NULL)));
+        CHECK(status==MEMS_MANAGER_MEMS19_WAKE_CANCELLED&&!echo&&lock_depth==0);
+        CHECK(g.lock_calls==(when?1u:0u)&&!g.opens&&!g.closes&&!g.purge_calls&&!g.break_cells&&!g.nsent&&!g.init_calls);
+        CHECK(g.connected==(already_open!=0)&&id[0]==0xAA&&id[3]==0xAA);
+    }
     refuse_lock=false;
     if(failures)return 1;
     puts("MEMS19_WAKE_SELFTEST_PASS: full same-handle 5baud, keys, echo, D0, cancellation and errors");

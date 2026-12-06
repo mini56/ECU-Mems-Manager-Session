@@ -24,7 +24,10 @@ typedef void (*mems_manager_rc5_trace_fn)(void *user,int direction,
 ROSCO_API bool mems_manager_rc5_open_transport(const char *device_path,
     mems_manager_rc5_session **out_session,mems_manager_rc5_cancel_fn cancel,
     mems_manager_rc5_trace_fn trace,void *user);
-/* Documented BREAK sequence + actual wake signature. No DTC mutation. */
+/* Documented BREAK sequence + actual wake signature. No DTC mutation.
+ * Cancellation before the first serial operation leaves the existing
+ * session untouched. Once a wake is attempted, failure invalidates
+ * readiness and releases BREAK as before. */
 ROSCO_API bool mems_manager_rc5_wakeup(mems_manager_rc5_session *s);
 /* Require exact positive ECU ping; enables diagnostic transactions. */
 ROSCO_API bool mems_manager_rc5_ping(mems_manager_rc5_session *s);

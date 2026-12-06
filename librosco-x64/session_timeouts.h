@@ -32,7 +32,11 @@ typedef struct mems_manager_exchange_timing {
  * positive, terminal negative and pending replies; no semantic inference.
  * sequence identifies the same exchange as mems_manager_exchange_timing.
  * wire_result and call_result distinguish wire success from later failure.
- * An attempted exchange resets the record; pre-I/O rejected calls do not.
+ * A new exchange with driver-reported transmitted bytes resets the record.
+ * Pre-I/O rejected calls and attempts with zero reported TX bytes retain
+ * the previous record and its original sequence, even if timing advances.
+ * The native getter exposes this historical record; the auto-session
+ * current-exchange getter additionally requires matching sequence.
  * No payload from unrelated traffic is attributed to the request. */
 typedef struct mems_manager_framed_reply {
     uint64_t sequence;

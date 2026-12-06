@@ -226,6 +226,29 @@ int main(void){
         else CHECK(mems_manager_rc5_get_last_fault_packet(s,p,sizeof(p),&n)&&n==9&&!memcmp(saved,p,9));
         mems_manager_rc5_close_session(s);s=NULL;
     }
+    /* A cancelled wake that never started must not change the line,
+     * reset the confirmed session, or discard the last fault packet.
+     * Once purge starts, retain the established fail-closed behaviour. */
+    for(unsigned ready=0;ready<2u;++ready)
+    for(unsigned echo=0;echo<2u;++echo)
+    for(unsigned after_purge=0;after_purge<2u;++after_purge){
+        reset();g.echo=echo!=0;
+        CHECK(mems_manager_rc5_open_transport("COM99",&s,cancelled,trace,NULL));
+        if(ready){
+            CHECK(mems_manager_rc5_wakeup(s)&&mems_manager_rc5_ping(s));
+            CHECK(mems_manager_rc5_read_faults(s,p,sizeof(p),&n)&&n==9);
+        }
+        const unsigned prior_levels=g.levels,prior_reads=g.reads,prior_tx=g.tx;
+        const ULONGLONG prior_time=g.clock;
+        g.cancel=!after_purge;g.cancel_on_purge=after_purge!=0;
+        CHECK(!mems_manager_rc5_wakeup(s));
+        CHECK(s->awake==(ready&&!after_purge)&&s->ready==(ready&&!after_purge));
+        CHECK(g.levels==prior_levels+(after_purge?1u:0u)&&g.reads==prior_reads&&g.tx==prior_tx&&g.clock==prior_time);
+        if(ready)CHECK(mems_manager_rc5_get_last_fault_packet(s,p,sizeof(p),&n)&&n==9&&mems_rc5_validate_frame(p,n));
+        g.cancel=g.cancel_on_purge=false;
+        if(ready&&!after_purge)CHECK(mems_manager_rc5_read_faults(s,p,sizeof(p),&n)&&n==9);
+        mems_manager_rc5_close_session(s);s=NULL;
+    }
     reset();g.no_wake=true;
     CHECK(mems_manager_rc5_open_transport("COM99",&s,NULL,NULL,NULL));
     CHECK(!mems_manager_rc5_wakeup(s)&&!mems_manager_rc5_ping(s)&&g.pings==0);

@@ -259,8 +259,16 @@ bool mems_manager_mems19_wakeup(mems_info* info,bool* local_echo,
 {
     if(result)*result=MEMS_MANAGER_MEMS19_WAKE_INVALID_ARGUMENT;
     if(local_echo)*local_echo=false;
-    if(!info||!local_echo||!mems_lock(info))return false;
+    if(!info||!local_echo)return false;
     wake_cancel_state cancel={callback,data,false};
+    if(latched_cancel(&cancel)){
+        if(result)*result=MEMS_MANAGER_MEMS19_WAKE_CANCELLED;
+        return false;
+    }
+    if(!mems_lock(info)){
+        if(latched_cancel(&cancel)&&result)*result=MEMS_MANAGER_MEMS19_WAKE_CANCELLED;
+        return false;
+    }
     bool ok=wakeup_locked(info,local_echo,result,latched_cancel,&cancel);
     mems_unlock(info);
     return ok;
@@ -287,7 +295,17 @@ bool mems_manager_mems19_connect_identify(
         return false;
     }
     /* Hold the recursive Win32 mutex across open, wake and D0; no interleave. */
-    if(!mems_lock(info))return false;
+    if(!mems_lock(info)){
+        if(latched_cancel(&cancel)&&result)*result=MEMS_MANAGER_MEMS19_WAKE_CANCELLED;
+        return false;
+    }
+    /* Acquiring the mutex can block. Recheck before any port open or
+     * session takeover decision; cancellation must not start a new wake. */
+    if(latched_cancel(&cancel)){
+        mems_unlock(info);
+        if(result)*result=MEMS_MANAGER_MEMS19_WAKE_CANCELLED;
+        return false;
+    }
     if (mems_is_connected(info)) {
         mems_unlock(info);
         if (result) *result = MEMS_MANAGER_MEMS19_WAKE_NO_OPEN_PORT;
