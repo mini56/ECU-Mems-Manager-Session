@@ -422,3 +422,8 @@ Ordre utilisateur : supprimer les bridages par firmware exclusivement, établir 
 ### Débridage firmware — étape 02 clôturée statiquement
 
 Preuve 02 ajoutée au plan sur `b7f8cb6655a2be4fb3c25a0ae620acd2c4a6d94e`. Acquisition et décodage commun indépendants de la référence ; aucune correction hors sujet. Étape 03 ouverte. Aucune modification C, aucun export ni run.
+
+
+### Débridage firmware — étape 03, correction 01
+
+Base `7a22454e2d2eaaaf24691e746028d4a491f5aca7`. Trois interprétations communes NA jusqu'ici masquées par l'absence de profil exact rétablies dans mems_manager_rosco_decode_catalogued_dtc. Preuve et cas de non-régression inscrits dans PLAN_DEBRIDAGE_FIRMWARE.md. Les octets bruts, variantes connues, absence de confirmation NA, groupes constants et bits réellement variables restent préservés. 267 exports inchangés. Aucun enrichissement, compilation, run ou modification programme. Étape 03 ouverte.

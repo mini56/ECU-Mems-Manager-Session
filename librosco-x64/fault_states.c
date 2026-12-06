@@ -360,6 +360,27 @@ bool mems_manager_rosco_decode_catalogued_dtc(const uint8_t* frame80,size_t leng
      * The separate caller-defined exact-layout API is unchanged. */
     if(!mems_manager_rosco_decode_variant_dtc(evidence.raw80,evidence.length80,
         evidence.raw7d,evidence.length7d,known?&p:NULL,evidence.groups,MEMS_ROSCO_DTC_GROUPS))return false;
+    /* A confirmed NA transport/layout family already qualifies the
+     * common NA bits. A name match is only needed for the bits whose
+     * circuit differs between variants and for the constant groups.
+     * Keep incomplete/unknown groups unverified, never infer an entire
+     * variant layout from a family or an unknown firmware name. */
+    if(confirmed_na&&!known){
+        mems_rosco_dtc_group* g=&evidence.groups[1];
+        if(g->availability!=MEMS_DTC_MISSING){
+            g->circuit[4]=MEMS_DTC_CANISTER;
+            g->fault_bits|=g->raw&0x10u;
+            g->unknown_bits&=(uint8_t)~0x10u;
+        }
+        g=&evidence.groups[2];
+        if(g->availability!=MEMS_DTC_MISSING){
+            g->circuit[4]=MEMS_DTC_SYNC;
+            g->circuit[6]=MEMS_DTC_THROTTLE_SWITCH;
+            g->fault_bits|=g->raw&0x10u;
+            g->state_bits|=g->raw&0x40u;
+            g->unknown_bits&=(uint8_t)~0x50u;
+        }
+    }
     *out=evidence;return true;
 }
 

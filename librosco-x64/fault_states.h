@@ -159,6 +159,12 @@ ROSCO_API bool mems_manager_rosco_decode_qualified_dtc(const uint8_t* frame80,si
  * Unknown/absent name, identity mismatch or unconfirmed NA family is not
  * an error: all complete raw frames and available candidate bytes survive.
  * DTC0..2 receive catalogue semantics independently of total frame length.
+ * With confirmed_na but no matching profile, also retain the common
+ * NA DTC1/10 canister fault, DTC2/10 sync fault and DTC2/40 throttle
+ * switch state when present. These are common across the documented NA
+ * layouts, not proof of an unknown ECU's complete variant map. Do not
+ * infer variable circuit mappings or constant groups from family alone.
+ * Without confirmed_na, only the ordinary common masks apply.
  * The established NA constant groups 3..6 are NOT_USED only for received
  * FF. Unknown profiles do not establish this meaning. Contradictory bytes
  * remain unclassified and every raw byte is retained.
