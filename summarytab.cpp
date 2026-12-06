@@ -809,7 +809,7 @@ void SummaryTab::update2JReceiptRows(const QVariantMap &values,int knownCount,bo
             table->item(row,3)->setText(Mems2JRowHelp::withFault(offline?QStringLiteral("--"):entry.received==QStringLiteral("--")?I18n::text(29000):entry.current?interpreted:interpreted+QStringLiteral(" — ")+I18n::text(2974001),reported));
             for(int col=0;col<4;++col){
                 auto *item=table->item(row,col);
-                item->setToolTip(tip);
+                item->setToolTip(col==1?tip:QString());
                 item->setData(FaultTextPresentation::FaultRole,fault&&col!=1);
             }
         }
@@ -918,6 +918,7 @@ void SummaryTab::update2JData(const QVariantMap &values, const QString &family,b
     if(is2J){
       tip=Mems2JRowHelp::text(key);
       setTooltip(globalRow,tip);
+      for(int col:{0,2,3})table->item(row,col)->setToolTip(QString());
       table->item(row,1)->setIcon(tip.isEmpty()?QIcon():QIcon(":/icons/helpbubble.png"));
     }else setTooltip(globalRow,tip);
     const QString coilWord=is2J?MemsStructuredSample::coilWordWithoutDuration(values,key,now,false):QString();
