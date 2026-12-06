@@ -1371,7 +1371,7 @@ public:
     void finishTimeout(bool mayHaveSent,QVariantMap *values){
         if(!m_waiting)return;
         // A missing background response is not evidence of a healthy sweep.
-        if(m_backgroundRead)m_backgroundCoverage.clear();
+        if(m_backgroundRead)clearBackgroundCoverage();
         if(!mayHaveSent){releaseUnsent();return;}
         m_unresolved=true;
         if(values)invalidateRam2JFields(values);
@@ -1386,13 +1386,14 @@ public:
     }
     int nextPosition() const{return m_next;}
     // One consumable proof, never granted by an ordinary reply or by a
-    // reconnect alone. A full valid background sweep is productive RAM.
+    // reconnect alone. Every window must terminate and at least one
+    // must supply decoded data; an explicit refusal is not a lost reply.
     bool takeBackgroundRecoveryProgress(){
         const bool complete=m_backgroundSweepComplete;
         m_backgroundSweepComplete=false;
         return complete;
     }
-    void reset(){m_waiting=false;m_unresolved=false;m_requestGeneration=0;m_projectionInvalidated=false;m_next=0;m_identity.clear();m_requestedIdentity.clear();m_plan.clear();m_read=Ram2JRead{};m_backgroundRead=false;m_backgroundCoverage.clear();m_backgroundSweepComplete=false;}
+    void reset(){m_waiting=false;m_unresolved=false;m_requestGeneration=0;m_projectionInvalidated=false;m_next=0;m_identity.clear();m_requestedIdentity.clear();m_plan.clear();m_read=Ram2JRead{};m_backgroundRead=false;clearBackgroundCoverage();m_backgroundSweepComplete=false;}
     void learnedDataResetAcknowledged(QVariantMap *values){
         invalidateRam2JFields(values);
         if(m_waiting)m_projectionInvalidated=true;
@@ -1416,7 +1417,7 @@ public:
         // Rebuild only on a real identity transition, not on every poll.
         m_plan=documentedRam2JReads(identity);
         m_next=0;
-        m_backgroundCoverage.clear();
+        clearBackgroundCoverage();
         m_backgroundSweepComplete=false;
     }
     QByteArray begin(const QString &identity,QVariantMap *values){
@@ -1467,7 +1468,7 @@ public:
     }
     // Call only if the transport confirms that no bytes were submitted.
     // A write error or an incomplete write is not that confirmation.
-    void releaseUnsent(){if(m_backgroundRead)m_backgroundCoverage.clear();m_backgroundRead=false;m_waiting=false;m_unresolved=false;m_projectionInvalidated=false;}
+    void releaseUnsent(){if(m_backgroundRead)clearBackgroundCoverage();m_backgroundRead=false;m_waiting=false;m_unresolved=false;m_projectionInvalidated=false;}
     // Returns true only for the terminal reply to the outstanding request.
     bool accept(const QByteArray &reply,const QString &identity,QVariantMap *values){
         if(!values||reply.isEmpty())return false;
@@ -1512,7 +1513,16 @@ public:
         }
         m_waiting=false;
         m_unresolved=false;
-        if(negative){if(m_backgroundRead)m_backgroundCoverage.clear();retainReadRefusal(values,request,reply);return true;}
+        if(negative){
+            // A correlated terminal refusal releases this address, but
+            // never supplies a value or a positive RAM progress proof.
+            if(m_backgroundRead){
+                if(identity==m_requestedIdentity&&!identity.isEmpty()&&!m_projectionInvalidated)
+                    recordBackgroundTerminal(request,false);
+                else clearBackgroundCoverage();
+            }
+            retainReadRefusal(values,request,reply);return true;
+        }
         auto packets=values->value(QStringLiteral("_ram_packets")).toMap();
         auto times=values->value(QStringLiteral("_ram_packets_at")).toMap();
         auto sequences=values->value(QStringLiteral("_ram_packets_sequence")).toMap();
@@ -1529,18 +1539,13 @@ public:
         // Retain a late reply even if the ROM evidence changed, but never
         // project old absolute addresses into a contradictory identity.
         if(identity.isEmpty()||identity!=m_requestedIdentity||m_projectionInvalidated){
-            if(m_backgroundRead)m_backgroundCoverage.clear();
+            if(m_backgroundRead)clearBackgroundCoverage();
             return true;
         }
-        // Count distinct, positively decoded windows of the current plan,
-        // not attempts, stale evidence, refusals or on-demand observations.
-        if(m_backgroundRead&&!m_plan.isEmpty()){
-            m_backgroundCoverage.insert(request);
-            if(m_backgroundCoverage.size()==m_plan.size()){
-                m_backgroundSweepComplete=true;
-                m_backgroundCoverage.clear();
-            }
-        }
+        // Count only an attributable terminal background reply. A
+        // positive response must have actual decoded fields to establish
+        // productive RAM; on-demand observations do not count.
+        if(m_backgroundRead)recordBackgroundTerminal(request,!m_read.fields.isEmpty());
         auto raw=values->value(QStringLiteral("_received")).toMap();
         const auto received=decoded.value(QStringLiteral("_received")).toMap();
         auto available=values->value(QStringLiteral("_measurement_available")).toMap();
@@ -1565,6 +1570,19 @@ public:
         return true;
     }
 private:
+    void clearBackgroundCoverage(){
+        m_backgroundCoverage.clear();
+        m_backgroundHasDecodedData=false;
+    }
+    void recordBackgroundTerminal(const QByteArray &request,bool decodedData){
+        if(m_plan.isEmpty())return;
+        m_backgroundCoverage.insert(request);
+        m_backgroundHasDecodedData=m_backgroundHasDecodedData||decodedData;
+        if(m_backgroundCoverage.size()==m_plan.size()){
+            if(m_backgroundHasDecodedData)m_backgroundSweepComplete=true;
+            clearBackgroundCoverage();
+        }
+    }
     QByteArray startRead(const Ram2JRead &read,const QString &identity,QVariantMap *values){
         const auto request=ram2JReadPayload(read);
         if(request.isEmpty())return {};
@@ -1590,6 +1608,7 @@ private:
     Ram2JRead m_read{};
     bool m_backgroundRead=false;
     QSet<QByteArray> m_backgroundCoverage;
+    bool m_backgroundHasDecodedData=false;
     bool m_backgroundSweepComplete=false;
 };
 // Recovery remains a one-credit budget. Only a proven productive RAM
