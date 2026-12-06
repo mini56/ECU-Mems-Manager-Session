@@ -2174,8 +2174,10 @@ bool verifyUi(MainWindow &window)
         // P09: actual installed Injection panel; restore previous preview.
         {
             const QString previous=window.property("offlineEcuPresentation").toString();
-            window.clearOfflineEcuPresentation();
-            const bool preview=window.showOfflineEcuPresentation(QStringLiteral("2J"));
+            // Enter 2J through the public presentation API even if it was
+            // already selected, so the language-dependent labels refresh.
+            const bool initial=window.showOfflineEcuPresentation(QStringLiteral("1.9"));
+            const bool preview=window.showOfflineEcuPresentation(QStringLiteral("2J"))&&initial;
             const auto *raw=window.findChild<QWidget*>(QStringLiteral("injectionRawPanel"));
             const auto contains=[&](const QString &expected){
                 if(!raw)return false;
@@ -2191,7 +2193,7 @@ bool verifyUi(MainWindow &window)
                      contains(I18n::text(7915).arg(QStringLiteral("--")))&&
                      !contains(I18n::text(297419627)),
                      "Leaving 2J restores legacy Injection raw labels")&&ok;
-            if(previous.isEmpty())window.clearOfflineEcuPresentation();
+            if(previous.isEmpty())window.refreshOfflineEcuPresentation();
             else window.showOfflineEcuPresentation(previous);
         }
     }

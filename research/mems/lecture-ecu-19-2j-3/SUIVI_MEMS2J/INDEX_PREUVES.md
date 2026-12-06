@@ -336,3 +336,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - Lot 202 : P12 run 47580859515, raw-audit vert, erreur C1083 QSerialPort du test autonome; dépendance CMake corrigée, relance x64, validation restante.
 
 - Lot 203 : P12 run 47581212166, tests 1.6 autonomes verts; fixture RAM du lot 114 complétée par identité reçue, assertions existantes conservées, contrôle négatif ajouté. Relance x64.
+
+- Lot 204 : P12 run 47581737488, test RAM 2J franchi; C2248 du smoke test UI corrigée en utilisant les transitions publiques existantes; relance x64.
