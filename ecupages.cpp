@@ -1491,7 +1491,8 @@ void updateErrorDetails(QMainWindow *window,bool connected,const Mems16Na::Sessi
     for(int i=0;i<12;++i){
         if(auto *label=window->findChild<QLabel*>(QStringLiteral("errorsDetail%1").arg(i))){
             // Shared state labels revert to their original help for non-2J.
-            label->setProperty("session2JErrorHelpTitle",QVariant());
+            if(label->property("session2JErrorHelpTitle").isValid())
+                label->setProperty("session2JErrorHelpTitle",QVariant());
             const QString title=i==0?QStringLiteral("7D/10 — ")+I18n::text(kErrorDetailKeys[i]):I18n::text(titles[i]?titles[i]:kErrorDetailKeys[i]);
             const QString shown=title+QStringLiteral(" : ")+values[i];
             if(label->text()!=shown)label->setText(shown);
