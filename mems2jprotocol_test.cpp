@@ -2151,6 +2151,32 @@ int main(int argc, char **argv)
         for(auto status:{ReplyStatus::Positive,ReplyStatus::Negative,ReplyStatus::StoppedPositive,ReplyStatus::StoppedNegative})
             ok&=require(!retryWake(status,cancelled,usable),"never retry wake after a verified reply");
     }
+    // Lot 215: observed ACR4 connection pacing, deterministic clock.
+    {
+        ok&=require(connectionGapMs(true)==100&&connectionGapMs(false)==50,
+            "2J connection gaps match observed ACR4 pacing");
+        for(bool afterWake:{false,true}){
+            const int minimum=connectionGapMs(afterWake);
+            qint64 elapsed=0;
+            int calls=0;
+            bool bounded=true;
+            ok&=require(waitConnectionGap(minimum,[&](){return elapsed;},
+                [&](int ms){bounded=bounded&&ms>0&&ms<=10;elapsed+=ms;++calls;},
+                [](){return false;})&&elapsed==minimum&&bounded&&calls==minimum/10,
+                "2J connection gap monotonic bounded waits");
+            elapsed=minimum;calls=0;
+            ok&=require(waitConnectionGap(minimum,[&](){return elapsed;},
+                [&](int){++calls;},[](){return false;})&&calls==0,
+                "2J elapsed connection gap needs no additional pause");
+            elapsed=0;calls=0;
+            ok&=require(!waitConnectionGap(minimum,[&](){return elapsed;},
+                [&](int ms){elapsed+=ms;++calls;},[](){return true;})&&calls==0,
+                "2J cancelled connection never waits or permits next request");
+            ok&=require(!waitConnectionGap(minimum,[&](){return elapsed;},
+                [&](int ms){elapsed+=ms;++calls;},[&](){return elapsed>=20;})&&elapsed==20,
+                "2J cancelled during connection gap prevents next request");
+        }
+    }
     // Lot 214: no new wake after an unproved receive boundary.
     // The production helper preserves the read-before-purge order.
     {
