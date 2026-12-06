@@ -442,3 +442,8 @@ Base `43dd5ce3223970e68fda9dbb0d9cf77c6d7a9fb4`. Les 39 indicateurs filaires de 
 ### Débridage firmware — étape 04, correction 01
 
 Base `f42a4b398e0ead89fedead3d2ce10772d3b76430`. Suppression du dernier lookup DTC dans le test instrument et de la sélection du contrôle 80/1B par firmware. Même comportement pour mêmes trames, quel que soit le nom ou l'identité ; maintien des sécurités de test actif. Descripteurs d'injection indépendants de tout nom ; commentaire corrigé. Plan mis à jour avec preuves et décision conservative de sécurité sur OFF non nul présent. Tests sources 1 200 cas + trois arrêts anonymes, non exécutés. 267 exports préservés, aucune modification du programme, aucun run. Étape 04 ouverte.
+
+
+### Débridage firmware — étape 04 clôturée statiquement
+
+Contrôle des dépendances de commandes sur `0472ca65adfb17f258c0fa61292dfde18ac948bb` : ROSCO et K-Line, IAC, réglages, effacement/réinitialisations, temporisation, injection et Mode4, sessions natives 2J/3, RC5 et Lucas 5AS. Le lookup DTC de l'instrument a déjà été supprimé dans la base. Aucun autre verrou de nom démontré sur ces chemins. Preuves par source et blob dans PLAN_DEBRIDAGE_FIRMWARE.md. Aucun code C changé dans cette clôture ; 267 exports conservés. Étape 05 ouverte, 4/6 statique ; aucun run, compilation ou validation matérielle.
