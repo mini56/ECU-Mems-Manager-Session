@@ -2057,7 +2057,7 @@ inline bool prepareWakeInput(Read read,Purge purge,Stop stop){
 }
 // ACR4 traces on MEMS 2J show 100 ms after wake reply and 50 ms
 // between subsequent exchanges (not a universal proven ECU limit).
-// Limit this pacing to connection; do not alter active test timing.
+// Connection pacing; passive polling has a separate policy.
 inline constexpr int connectionGapMs(bool afterWake){return afterWake?100:50;}
 template<class Clock,class Pause,class Stop>
 inline bool waitConnectionGap(int minimumMs,Clock elapsed,Pause pause,Stop stop){
@@ -2067,6 +2067,23 @@ inline bool waitConnectionGap(int minimumMs,Clock elapsed,Pause pause,Stop stop)
         pause(int(qMin<qint64>(10,remaining)));
     }
     return false;
+}
+// Initial empirical pacing for automatic read-only polling, not a
+// universal ECU requirement. Extend the original receive deadline without
+// retransmitting or replacing the request/response context.
+inline constexpr int passiveReadGapMs(){return connectionGapMs(false);}
+inline constexpr int passiveReadTimeoutMs(){return 400+passiveReadGapMs();}
+template<class Exchange,class Pause,class Stop>
+inline ReplyStatus runPassiveRead(Exchange exchange,Pause pause,Stop stop){
+    if(stop())return ReplyStatus::Timeout;
+    const auto status=exchange(passiveReadTimeoutMs());
+    if(status==ReplyStatus::StoppedPositive||status==ReplyStatus::StoppedNegative)return status;
+    // The full receive window also covers the extra 50 ms on a timeout.
+    // Allow a quiet interval after completion (including failed attempts).
+    if(!stop()&&pause(passiveReadGapMs())&&!stop())return status;
+    if(status==ReplyStatus::Positive||status==ReplyStatus::Negative)
+        return validatedReplyStatus(status==ReplyStatus::Positive,true,false);
+    return status;
 }
 class Session
 {
@@ -2239,7 +2256,7 @@ public:
             QByteArray payload;
             payload.append(char(0x21)); payload.append(char(id));
             QByteArray reply;
-            const Status status = exchange(payload,payloadPrefix(id),400,cancelled,&reply);
+            const Status status = passiveReadExchange(payload,payloadPrefix(id),cancelled,&reply);
             const bool received=status==Status::Positive||status==Status::StoppedPositive;
             if(!received){
                 if(id==0x19)noteFaultReadFailure(&m_values);
@@ -2290,7 +2307,7 @@ public:
             if(!request.isEmpty()){
                 QByteArray reply;
                 bool mayHaveSent=false;
-                const auto status=exchange(request,QByteArray::fromHex("63"),400,cancelled,&reply,&mayHaveSent);
+                const auto status=passiveReadExchange(request,QByteArray::fromHex("63"),cancelled,&reply,&mayHaveSent);
                 if(status==Status::Timeout)m_ram.finishTimeout(mayHaveSent,&m_values);
             }
         }
@@ -2773,6 +2790,21 @@ private:
     {
         QByteArray p;
         p.append(char(0x61)); p.append(char(id)); return p;
+    }
+    // Only automatic readCycle uses this wrapper; do not change the
+    // timing of the handshake, actuator commands or on-demand readback.
+    Status passiveReadExchange(const QByteArray &command,const QByteArray &positive,
+                               const std::function<bool()> &cancelled,
+                               QByteArray *reply,bool *mayHaveSent=nullptr){
+        if(mayHaveSent)*mayHaveSent=false;
+        const auto stop=[this,&cancelled](){return cancelled()||!transportUsable();};
+        return runPassiveRead([&](int timeout){
+            return exchange(command,positive,timeout,cancelled,reply,mayHaveSent);
+        },[&](int ms){
+            QElapsedTimer gap;gap.start();
+            return waitConnectionGap(ms,[&gap](){return gap.elapsed();},
+                [](int part){QThread::msleep(static_cast<unsigned long>(part));},stop);
+        },stop);
     }
     Status exchange(const QByteArray &command, const QByteArray &positive,
                     int timeout, const std::function<bool()> &cancelled,

@@ -2491,6 +2491,35 @@ int main(int argc, char **argv)
             buffered==oldSeed&&tracker.waiting(),
             "2J connection boundary cannot discard an outstanding RAM context");
     }
+    // Lot 224: exactly one exchange, including the receive extension,
+    // before a cancellable quiet interval. No resend during the grace.
+    {
+        using R=ReplyStatus;
+        ok&=require(passiveReadGapMs()==50&&passiveReadTimeoutMs()==450,
+            "224 passive pacing independent of active command deadlines");
+        for(const auto status:{R::Positive,R::Negative,R::Timeout,R::StoppedPositive,R::StoppedNegative}){
+            QStringList calls;
+            bool durations=true;
+            const auto result=runPassiveRead(
+                [&](int ms){durations=durations&&ms==450;calls<<"exchange";return status;},
+                [&](int ms){durations=durations&&ms==50;calls<<"pause";return true;},
+                [](){return false;});
+            QStringList expected{QStringLiteral("exchange")};
+            if(status!=R::StoppedPositive&&status!=R::StoppedNegative)expected<<"pause";
+            ok&=require(result==status&&calls==expected&&durations,
+                "224 one exchange retains same receive context, pause follows completion");
+        }
+        int writes=0,pauses=0;
+        ok&=require(runPassiveRead(
+            [&](int){++writes;return R::Positive;},
+            [&](int){++pauses;return true;},[](){return true;})==R::Timeout&&
+            writes==0&&pauses==0,"224 cancellation before write prevents traffic");
+        bool cancelled=false;
+        ok&=require(runPassiveRead(
+            [&](int){++writes;return R::Positive;},
+            [&](int){++pauses;cancelled=true;return false;},[&](){return cancelled;})==R::StoppedPositive&&
+            writes==1&&pauses==1,"224 cancelled quiet interval retains terminal evidence and stops cycle");
+    }
     // Lot 215: observed ACR4 connection pacing, deterministic clock.
     {
         ok&=require(connectionGapMs(true)==100&&connectionGapMs(false)==50,
