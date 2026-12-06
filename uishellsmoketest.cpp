@@ -3119,8 +3119,25 @@ int runUiShellSmokeTest(QApplication &app)
                 preview=preview&&discrete&&legacy&&discrete->isHidden()!=(id==QStringLiteral("2J"));
                 if(id==QStringLiteral("2J")&&discrete&&legacy){
                     const auto buttons=discrete->findChildren<QPushButton*>();
-                    preview=preview&&legacy->isHidden()&&buttons.size()==26;
-                    for(auto *button:buttons)preview=preview&&!button->isEnabled();
+                    preview=preview&&legacy->isHidden()&&buttons.size()==29;
+                    int commandButtons=0,placeholderButtons=0;
+                    for(auto *button:buttons){
+                        preview=preview&&!button->isEnabled();
+                        if(button->property("discreteAction").isValid())++commandButtons;
+                        else ++placeholderButtons;
+                    }
+                    preview=preview&&commandButtons==26&&placeholderButtons==3;
+                    for(const char *name:{"actuator2JInjectorPlaceholder","actuator2JCoilPlaceholder",
+                                          "actuator2JResetPlaceholder"}){
+                        const auto matches=discrete->findChildren<QPushButton*>(QString::fromLatin1(name));
+                        preview=preview&&matches.size()==1;
+                        if(matches.size()==1){
+                            const auto *button=matches.constFirst();
+                            preview=preview&&!button->isHidden()&&!button->isEnabled()&&
+                                !button->property("discreteAction").isValid()&&
+                                !button->property("discreteId").isValid();
+                        }
+                    }
                     for(const auto *name:{"m_moveIACButton","m_IACMinusButton","m_IACPlusButton",
                                           "m_testIgnitionCoilButton","m_testFuelInjectorButton"}){
                         auto *button=window.findChild<QPushButton*>(QString::fromLatin1(name));
