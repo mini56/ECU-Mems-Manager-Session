@@ -373,3 +373,5 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 - Lot 204 : P12 run 47581737488, test RAM 2J franchi; C2248 du smoke test UI corrigée en utilisant les transitions publiques existantes; relance x64.
 
 - Lot 205 : SESSION 354 déjà validée (run 47525971496, artifact 15935347428); nouvelle livraison SESSION 355, workflow distinct et numéro de compilation 355; P12 en cours.
+
+- Lot 206 : SESSION 355 verte, run 47630760718, trois jobs success, artefact 15979668891 disponible. P12 reste ouverte jusqu'aux essais physiques 2J et 1.6.
