@@ -88,9 +88,18 @@ ROSCO_API bool mems_manager_mems2j_decode_fault_states(const uint8_t* payload,si
  * Firmware reference is independently established by caller; this API
  * does not identify a live ECU, send commands or grant access.
  * Unknown/absent firmware or conflicting payload length still returns every
- * raw byte (2..255), accessible independently of this exact ROM table.
- * An oversized packet is not proof of the same block offsets; do not attach
- * these firmware-specific labels without matching layout evidence.
+ * raw byte (2..255) and all 39 documented common wire-symbol positions.
+ * Each offset/mask is also documented in the independent 81-label decoder.
+ * The canonical XF3 symbol is a documentary wire label, not a claim that
+ * an unidentified ECU uses that internal variable or has that equipment.
+ * layout_known/length_matches/rom_table_row retain their exact-table
+ * meaning; documented_flags indicates the matching reference has an XF3
+ * description, not whether common wire bits can be read.
+ * An oversized packet is not proof of the same RAM block addresses.
+ * A flag ram_address of zero means no specific symbol-to-RAM attribution.
+ * Nonzero flag RAM addresses require an exact described table and a
+ * non-oversized response. flag_count/described_mask describe wire labels
+ * independently of these optional provenance fields.
  * present[] records the received payload positions 2..27 independently
  * of reference, address mapping or total payload length. For longer replies
  * the complete raw payload remains available. RAM addresses and symbols

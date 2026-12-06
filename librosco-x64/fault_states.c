@@ -244,27 +244,32 @@ bool mems_manager_mems2j_decode_firmware_faults(const uint8_t* payload,size_t le
         r.layout_known=1;r.rom_table_row=p->rom_table_row;
         r.documented_flags=(uint8_t)p->described;
         r.length_matches=length==MEMS_2J_TABLE_PAYLOAD_BYTES;
-        /* An oversized reply contradicts this table: retain it but do not
-         * assign its bytes or labels to the known RAM locations. */
+        /* An oversized reply contradicts this exact RAM table. Do not
+         * assign addresses, but the independent common wire labels below
+         * remain available. */
         if(length<=MEMS_2J_TABLE_PAYLOAD_BYTES){
             size_t pos=0;
             for(size_t i=0;i<sizeof(block_size)/sizeof(block_size[0]);++i)
                 for(unsigned j=0;j<block_size[i];++j){
                     r.ram_address[pos++]=(uint16_t)(p->ram[i]+j);
                 }
-            if(p->described){
-                r.flag_count=MEMS_2J_TABLE_FLAG_COUNT;
-                for(size_t i=0;i<MEMS_2J_TABLE_FLAG_COUNT;++i){
-                    const table19_flag* source=&table19_flags[i];mems_2j_table_flag* dest=&r.flags[i];
-                    dest->offset=source->offset;dest->mask=source->mask;
-                    dest->ram_address=r.ram_address[source->offset-2u];
-                    memcpy(dest->symbol,source->symbol,sizeof(dest->symbol));
-                    if(source->offset<length){
-                        dest->present=1;dest->bit_set=(uint8_t)((payload[source->offset]&source->mask)!=0);
-                        r.described_mask[source->offset]|=source->mask;
-                    }
-                }
-            }
+        }
+    }
+    /* Every one of these 39 wire offset/mask pairs is independently
+     * DOCUMENTED in common19_labels. The seven XF3 descriptions give
+     * their canonical symbols, not an eligibility list. Publish the
+     * common wire evidence without requiring a name or RAM address.
+     * Only an exact described table can attribute the symbol to RAM. */
+    r.flag_count=MEMS_2J_TABLE_FLAG_COUNT;
+    for(size_t i=0;i<MEMS_2J_TABLE_FLAG_COUNT;++i){
+        const table19_flag* source=&table19_flags[i];mems_2j_table_flag* dest=&r.flags[i];
+        dest->offset=source->offset;dest->mask=source->mask;
+        if(p&&p->described&&length<=MEMS_2J_TABLE_PAYLOAD_BYTES)
+            dest->ram_address=r.ram_address[source->offset-2u];
+        memcpy(dest->symbol,source->symbol,sizeof(dest->symbol));
+        if(source->offset<length){
+            dest->present=1;dest->bit_set=(uint8_t)((payload[source->offset]&source->mask)!=0);
+            r.described_mask[source->offset]|=source->mask;
         }
     }
     *out=r;return true;

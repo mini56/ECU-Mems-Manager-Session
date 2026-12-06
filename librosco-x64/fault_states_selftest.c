@@ -151,29 +151,47 @@ int main(void)
             CHECK(mems_manager_mems2j_decode_firmware_faults(p,n,refs[i],8,&v));
             CHECK(v.layout_known&&v.rom_table_row==rows[i]&&v.documented_flags==described);
             CHECK(v.length==n&&v.length_matches==(n==28)&&!memcmp(p,v.raw,n));
-            CHECK(v.flag_count==(described&&n<=28?39u:0u));
+            CHECK(v.flag_count==MEMS_2J_TABLE_FLAG_COUNT);
             size_t pos=0;
             for(unsigned k=0;k<9;++k)for(unsigned j=0;j<sizes[k];++j,++pos){
                 CHECK(v.ram_address[pos]==(n<=28?starts[i][k]+j:0u));
                 CHECK(v.present[pos]==(pos+2<n));
             }
-            for(unsigned j=0;j<255;++j)CHECK(v.described_mask[j]==(described&&n<=28&&j<n&&j<28?masks[j]:0));
+            for(unsigned j=0;j<255;++j)CHECK(v.described_mask[j]==(j<n&&j<28?masks[j]:0));
             for(unsigned j=0;j<v.flag_count;++j){
                 const mems_2j_table_flag* flag=&v.flags[j];
-                CHECK(flag->ram_address==v.ram_address[flag->offset-2]);
+                CHECK(flag->ram_address==(described&&n<=28?v.ram_address[flag->offset-2]:0u));
                 CHECK(flag->present==(flag->offset<n));
                 CHECK(flag->bit_set==(flag->offset<n&&(flag->mask&(1u<<bit))!=0));
                 CHECK(flag->symbol[0]!=0);
             }
         }
         CHECK(mems_manager_mems2j_decode_firmware_faults(p,28,"adjmp003",8,&v)&&v.layout_known&&v.ram_address[0]==0x594);
-        CHECK(mems_manager_mems2j_decode_firmware_faults(p,28,"unlisted",8,&v)&&!v.layout_known&&!v.flag_count&&!memcmp(p,v.raw,28));
+        CHECK(mems_manager_mems2j_decode_firmware_faults(p,28,"unlisted",8,&v)&&!v.layout_known&&v.flag_count==39u&&!memcmp(p,v.raw,28));
         CHECK(mems_manager_mems2j_decode_firmware_faults(p,28,NULL,0,&v)&&!v.layout_known&&!memcmp(p,v.raw,28));
-        for(unsigned n=2;n<=255u;++n)for(unsigned ref=0;ref<3u;++ref){
+        for(unsigned n=2;n<=255u;++n)for(unsigned ref=0;ref<3u;++ref)
+        for(unsigned bit=0;bit<8u;++bit){
+            mems_2j_common_faults common;
+            memset(p+2,1u<<bit,n-2u);
             CHECK(mems_manager_mems2j_decode_firmware_faults(p,n,ref==0?NULL:ref==1?"UNKNOWN!":"unlisted",ref?8u:0u,&v));
-            CHECK(!v.layout_known&&!v.flag_count&&!v.documented_flags&&!v.length_matches&&!memcmp(v.raw,p,n));
+            CHECK(!v.layout_known&&v.flag_count==39u&&!v.documented_flags&&!v.length_matches&&!memcmp(v.raw,p,n));
             for(unsigned pos=0;pos<MEMS_2J_TABLE_DATA_BYTES;++pos)
                 CHECK(v.present[pos]==(pos+2u<n)&&!v.ram_address[pos]);
+            CHECK(mems_manager_mems2j_decode_common_faults(p,n,&common));
+            for(unsigned j=0;j<255u;++j)CHECK(v.described_mask[j]==(j<n&&j<28?masks[j]:0));
+            for(unsigned j=0;j<v.flag_count;++j){
+                const mems_2j_table_flag* flag=&v.flags[j];
+                CHECK(!flag->ram_address&&flag->symbol[0]);
+                unsigned matches=0;
+                for(unsigned k=0;k<common.count;++k){
+                    const mems_2j_common_label* label=&common.entries[k];
+                    if(label->offset==flag->offset&&label->mask==flag->mask){
+                        ++matches;
+                        CHECK(label->evidence==MEMS_2J_LABEL_DOCUMENTED&&label->present==flag->present&&label->bit_set==flag->bit_set);
+                    }
+                }
+                CHECK(matches==1u);
+            }
         }
         CHECK(mems_manager_mems2j_decode_firmware_faults(p,28,NULL,0,&v));
         mems_2j_firmware_dtc copy;memcpy(&copy,&v,sizeof(v));

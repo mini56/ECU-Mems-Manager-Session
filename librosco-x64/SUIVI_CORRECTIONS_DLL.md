@@ -432,3 +432,8 @@ Base `7a22454e2d2eaaaf24691e746028d4a491f5aca7`. Trois interprétations communes
 ### Débridage firmware — étape 03, correction 02
 
 Base `ecb54d2127cd5b8340fd6b5906188aeefc99d9c8`. Suppression du filtrage des masques ordinaires par absence de layout dans decode_qualified_dtc et des indicateurs de présence des octets 61/19 par absence de référence dans decode_firmware_faults. Correction du commentaire trompeur sur la confirmation NA : elle n'est pas produite par une connexion ROSCO_1X. Le décodeur ordinaire ne l'exige pas. Aucune attribution universelle des trois bits NA non démontrée. Plan actualisé, aucun nouvel export, aucun changement programme ou compilation. Tests écrits non exécutés.
+
+
+### Débridage firmware — étape 03, correction 03 et clôture statique
+
+Base `43dd5ce3223970e68fda9dbb0d9cf77c6d7a9fb4`. Les 39 indicateurs filaires de l'export 61/19 ne dépendent plus d'une référence XF3. 39/39 offset/masque concordent avec les positions DOCUMENTED du décodeur commun existant. Les attributions RAM spécifiques demeurent séparées. Contrôles de clôture DTC et justification des restrictions sémantiques restantes inscrits dans PLAN_DEBRIDAGE_FIRMWARE.md. 267 exports inchangés. Tests préparés, non exécutés. Aucun programme, compilation ou run. Avancement 3/6 statique ; étape 04 suivante.
