@@ -375,3 +375,5 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 - Lot 205 : SESSION 354 déjà validée (run 47525971496, artifact 15935347428); nouvelle livraison SESSION 355, workflow distinct et numéro de compilation 355; P12 en cours.
 
 - Lot 206 : SESSION 355 verte, run 47630760718, trois jobs success, artefact 15979668891 disponible. P12 reste ouverte jusqu'aux essais physiques 2J et 1.6.
+
+- Lot 207 : archive Session0612.7z, échec de connexion COM6 sur checksum de sécurité (FB attendu/F9 reçu), seconde connexion journalisée barre supérieure, reprise RAM sur enveloppe corrompue (5D attendu/3D reçu), 44 checksums invalides en session, aucun test actif. Voir rapport permanent; P12 ouverte, aucune modification de code ni run.
