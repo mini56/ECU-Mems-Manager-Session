@@ -802,7 +802,7 @@ void SummaryTab::update2JReceiptRows(const QVariantMap &values,int knownCount,bo
                     ?I18n::mems2JAdditionalText(entry.hex):entry.hex);
             const QString reported=Mems2JRowHelp::reportedFault(entry.translationKey,components);
             const QString tip=Mems2JRowHelp::text(entry.translationKey);
-            const bool fault=!reported.isEmpty()||Mems2JRowHelp::highlight(entry.translationKey,entry.received,entry.hex,offline);
+            const bool fault=!reported.isEmpty()||(entry.current&&Mems2JRowHelp::highlight(entry.translationKey,entry.received,entry.hex,offline));
             table->item(row,0)->setText(entry.description.isEmpty()?entry.address:I18n::mems2JAdditionalLabel(entry.translationKey,entry.description));
             table->item(row,1)->setIcon(tip.isEmpty()?QIcon():QIcon(":/icons/helpbubble.png"));
             table->item(row,2)->setText(entry.received);
