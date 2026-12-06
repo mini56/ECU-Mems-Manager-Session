@@ -348,3 +348,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - Lot 208 : captures 1263–1276 SESSION 355 et CSV réel 187 × 381, 187 JSON valides; RAM non actualisée durant tout l'enregistrement; relecture refusée, lisibilité, cadrans et état système non validés. P01/P02/P04/P05/P06/P08/P11 rouvertes; retour P01. Voir rapport permanent. Aucun run.
 
 - Lot 209 : captures 1277–1278, relecture réelle réussie; sélection directe des fichiers de mesures et exclusion des horodatages des voies graphiques à traiter en P06. Dossier unique conservé, P01 prioritaire. Aucun run.
+
+- Lot 210 : régression du choix des courbes confirmée par utilisateur, comparaison à la version antérieure fonctionnelle à faire en P06; P01 prioritaire, aucun run.
