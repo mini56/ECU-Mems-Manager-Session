@@ -692,3 +692,5 @@ jobs:
           echo 'SESSION_355_D1_POST_BUILD_STRESS_PASS'
 
 # SESSION 355 : corrections P01-P11 après la SESSION 354 validée; lancement P12.
+
+# P12 : lancement x64 explicitement autorise apres les lots 239 et 240 (06/12/2026).
