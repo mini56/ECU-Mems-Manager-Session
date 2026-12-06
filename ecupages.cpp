@@ -42,6 +42,7 @@
 #include "mems_structured_sample_qt.h"
 #include "mems2jprotocol.h"
 #include "mems2jfaultpresentation.h"
+#include "mems2jerrorhelp.h"
 #include "mems3protocol.h"
 #include "mems220_presentation.h"
 #include <QDateTime>
@@ -286,10 +287,12 @@ static QLedIndicator *additionalLed(QWidget *parent,const QString &name,bool sta
 }
 // Group only the explicitly authorized MEMS 2J DTC rows. Keep the
 // existing cards, LED style, register panel and independent live signals.
-static QString fault2JCoherenceHelp(const Mems2JProtocol::FaultBitLabel &bit)
+// The presenter must not use the changing diagnostic label as a help heading.
+static void set2JErrorHelp(QLabel *label,const QString &title,const QString &help)
 {
-    return (bit.index==23||bit.index==25)&&(bit.mask==0x01||bit.mask==0x04)
-        ?I18n::text(2983530):QString();
+    if(label->property("session2JErrorHelpTitle").toString()!=title)
+        label->setProperty("session2JErrorHelpTitle",title);
+    if(label->toolTip()!=help)label->setToolTip(help);
 }
 static QString fault2JComponentTitle(const QList<Mems2JProtocol::FaultBitObservation> &bits)
 {
@@ -320,15 +323,7 @@ static QWidget *build2JFaultPanel(QWidget *parent)
         label->setWordWrap(true);label->setMinimumWidth(0);
         label->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);
         label->setProperty("helpBubbleLeft",true);
-        QStringList details;
-        for(const auto &obs:bits){
-            const auto &bit=obs.bit;
-            details<<Mems2JFaultPresentation::label(QString::fromUtf8(bit.text))+QStringLiteral("\n61/19 [%1] / 0x%2 — ").arg(bit.index)
-                .arg(unsigned(bit.mask),2,16,QLatin1Char('0'))+I18n::text(29048);
-            const auto coherence=fault2JCoherenceHelp(bit);
-            if(!coherence.isEmpty())details<<coherence;
-        }
-        label->setToolTip(details.join(QLatin1Char('\n')));
+        set2JErrorHelp(label,fault2JComponentTitle(bits),Mems2JErrorHelp::component(id));
         const int row=i%rows,col=2*(i/rows);
         grid->addWidget(led,row,col,Qt::AlignCenter);
         grid->addWidget(label,row,col+1);
@@ -358,8 +353,8 @@ static QWidget *build2JGroups(QWidget *parent)
         label->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);
         label->setObjectName(QStringLiteral("errors2JGroupLabel%1").arg(i));
         label->setWordWrap(true);label->setProperty("helpBubbleLeft",true);
-        label->setToolTip(QStringLiteral("61/19 [%1-%2]").arg(kError2JGroups[i].offset)
-            .arg(kError2JGroups[i].offset+kError2JGroups[i].length-1)+QStringLiteral("\n")+I18n::text(29048));
+        set2JErrorHelp(label,QStringLiteral("DTC %1").arg(i),
+            Mems2JErrorHelp::group(i,kError2JGroups[i].offset,kError2JGroups[i].length));
         grid->addWidget(led,i,0,Qt::AlignCenter);grid->addWidget(label,i,1);
     }
     grid->setColumnStretch(1,1);
@@ -1495,6 +1490,8 @@ void updateErrorDetails(QMainWindow *window,bool connected,const Mems16Na::Sessi
     }
     for(int i=0;i<12;++i){
         if(auto *label=window->findChild<QLabel*>(QStringLiteral("errorsDetail%1").arg(i))){
+            // Shared state labels revert to their original help for non-2J.
+            label->setProperty("session2JErrorHelpTitle",QVariant());
             const QString title=i==0?QStringLiteral("7D/10 — ")+I18n::text(kErrorDetailKeys[i]):I18n::text(titles[i]?titles[i]:kErrorDetailKeys[i]);
             const QString shown=title+QStringLiteral(" : ")+values[i];
             if(label->text()!=shown)label->setText(shown);
@@ -1535,16 +1532,13 @@ static void update2JFaultIndicators(QMainWindow *window,bool received,const QVar
         updateLamp(QStringLiteral("errors2JComponentLed_")+it.key(),state!=State::Unavailable,state==State::Set);
         if(auto *label=window->findChild<QLabel*>(QStringLiteral("errors2JComponentLabel_")+it.key())){
             const QString title=fault2JComponentTitle(it.value());
-            QStringList active,details;
+            QStringList active;
             bool missing=false;
             for(const auto &obs:it.value()){
                 const auto &bit=obs.bit;
                 const QString description=Mems2JFaultPresentation::label(QString::fromUtf8(bit.text));
                 const bool known=obs.state!=State::Unavailable;
                 const bool historical=obs.role==Role::Historical||obs.role==Role::VariantHistorical;
-                const QString role=historical?I18n::text(7136):I18n::text(7137);
-                const QString position=QStringLiteral("61/19 [%1] / 0x%2").arg(bit.index)
-                    .arg(unsigned(bit.mask),2,16,QLatin1Char('0'));
                 if(obs.state==State::Set){
                     QString nature=description.section(QStringLiteral(" : "),1);
                     if(nature.isEmpty())nature=description;
@@ -1553,31 +1547,24 @@ static void update2JFaultIndicators(QMainWindow *window,bool received,const QVar
                     active<<nature;
                 }
                 if(!known&&obs.role!=Role::VariantHistorical)missing=true;
-                details<<description+QStringLiteral(" — ")+role+QStringLiteral("\n")+position+QStringLiteral(" — ")+
-                    (known?I18n::text(obs.state==State::Set?29038:29039)+QStringLiteral(" / 0x%1").arg(unsigned(Mems2JProtocol::byte(packet,bit.index)),2,16,QLatin1Char('0')).toUpper():I18n::text(29048));
-                const auto coherence=fault2JCoherenceHelp(bit);
-                if(!coherence.isEmpty())details<<coherence;
             }
             if(missing||state==State::Unavailable)active<<QStringLiteral("--");
             const QString shown=active.isEmpty()?title:title+QStringLiteral(" : ")+active.join(QStringLiteral(" ; "));
-            details<<I18n::text(29002)+QStringLiteral(" — Mini MPi / XF3");
-            const QString tip=details.join(QLatin1Char('\n'));
             if(label->text()!=shown)label->setText(shown);
-            if(label->toolTip()!=tip)label->setToolTip(tip);
+            set2JErrorHelp(label,title,Mems2JErrorHelp::component(it.key()));
         }
     }
     for(int i=0;i<9;++i){
         const auto &g=kError2JGroups[i];
         const QByteArray raw=packet.size()>g.offset?packet.mid(g.offset,g.length):QByteArray();
         bool fault=false,unknown=false,hasMapped=false;
-        QStringList details;
         for(int j=0;j<raw.size();++j){
             const int index=g.offset+j;
             unsigned mapped=0;
             const unsigned data=Mems2JProtocol::byte(raw,j);
             for(const auto &bit:Mems2JProtocol::faultBitLabels())if(bit.index==index){
                 mapped|=bit.mask;hasMapped=true;
-                if(data&bit.mask){fault=true;details<<Mems2JFaultPresentation::label(QString::fromUtf8(bit.text));}
+                if(data&bit.mask)fault=true;
             }
             if(data&~mapped)unknown=true;
         }
@@ -1586,12 +1573,8 @@ static void update2JFaultIndicators(QMainWindow *window,bool received,const QVar
         if(auto *label=window->findChild<QLabel*>(QStringLiteral("errors2JGroupLabel%1").arg(i))){
             const QString hex=raw.isEmpty()?QStringLiteral("--"):QString::fromLatin1(raw.toHex(' ').toUpper());
             const QString shown=QStringLiteral("DTC %1 : %2").arg(i).arg(hex);
-            if(!full)details<<I18n::text(29048);
-            if(unknown||!hasMapped)details<<I18n::text(29002);
-            const QString tip=QStringLiteral("61/19 [%1-%2]").arg(g.offset).arg(g.offset+g.length-1)
-                +QStringLiteral("\n")+QString::fromLatin1(g.key)+QStringLiteral("\n")+details.join(QLatin1Char('\n'));
             if(label->text()!=shown)label->setText(shown);
-            if(label->toolTip()!=tip)label->setToolTip(tip);
+            set2JErrorHelp(label,QStringLiteral("DTC %1").arg(i),Mems2JErrorHelp::group(i,g.offset,g.length));
         }
     }
 }
@@ -1644,8 +1627,7 @@ void updateErrorStructuredFaults(QMainWindow *window,const QString &family,const
                 const QString title=I18n::text(s.key);
                 const QString shown=title+QStringLiteral(" : ")+(valid?I18n::text(values->value(key).toBool()?29038:29039):QStringLiteral("--"));
                 if(label->text()!=shown)label->setText(shown);
-                const QString tip=title+QStringLiteral("\n")+(valid?I18n::text(values->value(key).toBool()?29038:29039):I18n::text(29048));
-                if(label->toolTip()!=tip)label->setToolTip(tip);
+                set2JErrorHelp(label,title,Mems2JRowHelp::text(key));
                 if(auto *led=window->findChild<QLedIndicator*>(QStringLiteral("errors2JStateLed%1").arg(s.row))){
                     if(led->property("session261Unavailable").toBool()!=!valid){
                         led->setProperty("session261Unavailable",!valid);led->update();
