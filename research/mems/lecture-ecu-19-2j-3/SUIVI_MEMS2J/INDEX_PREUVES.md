@@ -388,3 +388,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - Lot 228 : acquisition 2J par page (Aperçu, Injection, Réglages, Erreurs, Actionneurs), sélection des fenêtres RAM, enregistrement explicite complet, aucun balayage général en pages ciblées; tests sources préparés non exécutés. Transitions et autres onglets à contrôler. 1.6 exclu, aucun run.
 
 - Lot 229 : P04, Analyse fichier auparavant Full; nouveau périmètre relecture limité à 09/19 et découverte d'identité si nécessaire, sans RAM; changements de source publiés même silencieux, enregistrement Full prioritaire. Deux modes directs et cinq plans 228 conservés. Tests sources non exécutés; P04 ouverte, aucun run.
+
+- Lot 230 : P04, curseur par page conservé lors des transitions; cinq pages documentaires/techniques sans mesures moteur directes passent à la surveillance 09/19, enregistrement Full prioritaire; champs ordinaires hors rotation marqués historiques sans perte de preuves. Plans 228/229 inchangés; tests sources non exécutés. P04 ouverte sur pages d'essai et bilan charge/silences, aucun run.

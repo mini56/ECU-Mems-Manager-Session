@@ -12,6 +12,7 @@
 #include "ecucommunicationtraceapp.h"
 #include <QStringList>
 #include <QSet>
+#include <QHash>
 #include <QPair>
 #include <QThread>
 #include <QList>
@@ -1235,7 +1236,8 @@ inline ScopedPollPlan scopedPollPlan(int scope,unsigned cycle,bool needIdentity)
     case Actuators:p.ids={0x06,0x12};slow={0x00,0x19};break;
     // File playback has no live measurement demand. Keep only the
     // established connection/RPM check and global fault notifications.
-    case AnalysisFile:p.ids={0x09,0x19};break;
+    case AnalysisFile:
+    case PassivePage:p.ids={0x09,0x19};break;
     default:return p;
     }
     if(!slow.isEmpty()){
@@ -1259,6 +1261,44 @@ inline ScopedPollPlan scopedPollPlan(int scope,unsigned cycle,bool needIdentity)
         if(scope==Overview&&!p.ids.contains(0x03))p.ids.append(0x03);
     }
     return p;
+}
+// Keep each page's existing rotation across navigation and recording.
+// A new connection, not a tab change, resets the ordinary cursor.
+class ScopedPollCursor {
+public:
+    unsigned next(int scope){return m_cycles[scope]++;}
+    void reset(){m_cycles.clear();}
+private:
+    QHash<int,unsigned> m_cycles;
+};
+// 12 cycles cover the existing 2/4/6 slow rotations and all three
+// identity slots. Include optional fallbacks, not only scheduled IDs.
+inline QSet<quint8> scopedOrdinarySources(int scope){
+    QSet<quint8> ids;
+    for(unsigned cycle=0;cycle<12;++cycle)
+        for(quint8 id:scopedPollPlan(scope,cycle,true).ids)ids.insert(id);
+    return ids;
+}
+// Do not claim a cached ordinary measurement is still live after moving
+// to a page that no longer reads its actual source. The raw packet,
+// timestamp, value and sequence remain historical evidence. Do not age
+// fields whose source is still scheduled, or touch RAM and DTC metadata.
+inline void retireUnpolledOrdinaryOnScopeChange(QVariantMap *values,int scope){
+    if(!values||scope==Mems2JAcquisition::Full)return;
+    const auto ids=scopedOrdinarySources(scope);
+    if(ids.isEmpty())return;
+    const auto sources=values->value(QStringLiteral("_measurement_sources")).toMap();
+    const auto ram=values->value(QStringLiteral("_ram_field_addresses")).toMap();
+    auto available=values->value(QStringLiteral("_measurement_available")).toMap();
+    bool changed=false;
+    for(auto it=sources.cbegin();it!=sources.cend();++it){
+        bool ok=false;const unsigned id=it.value().toUInt(&ok);
+        if(ok&&id<=255u&&!ids.contains(quint8(id))&&!ram.contains(it.key())&&
+           available.value(it.key()).toBool()){
+            available.insert(it.key(),false);changed=true;
+        }
+    }
+    if(changed)values->insert(QStringLiteral("_measurement_available"),available);
 }
 inline bool scopedOrdinaryRequired(const ScopedPollPlan &p,int index,const QVariantMap &values,qulonglong before){
     return index<p.scheduled||overviewFallbackNeeded(p.ids.at(index),values,before);
@@ -2351,8 +2391,11 @@ public:
         using namespace Mems2JAcquisition;
         const int scope=requestedScope?requestedScope:(overviewPriority||!supplementaryRamRequired?Overview:Full);
         const bool scoped=scope!=Full;
-        if(scope!=m_lastAcquisitionScope){m_scopeCycle=0;m_lastAcquisitionScope=scope;}
-        const auto pagePlan=scoped?scopedPollPlan(scope,m_scopeCycle++,ramIdentityMissing()):ScopedPollPlan{};
+        if(scope!=m_lastAcquisitionScope){
+            retireUnpolledOrdinaryOnScopeChange(&m_values,scope);
+            m_lastAcquisitionScope=scope;
+        }
+        const auto pagePlan=scoped?scopedPollPlan(scope,m_scopeCursor.next(scope),ramIdentityMissing()):ScopedPollPlan{};
         const auto ids=scoped?pagePlan.ids:pollPlan(m_primaryPosition,m_extraPosition);
         const int scheduled=scoped?pagePlan.scheduled:scheduledPollCount();
         const bool overviewOnly=scope==Overview;
@@ -2788,7 +2831,7 @@ public:
         if (m_serial.isOpen()) m_serial.close();
         m_receive.clear(); m_lastSent.clear();m_readDeadlineExpired=false;
         m_values.clear(); m_faults.clear();
-        m_primaryPosition=0; m_extraPosition=0; m_overviewPosition=0; m_scopeCycle=0;m_lastAcquisitionScope=0;m_ram.reset();
+        m_primaryPosition=0; m_extraPosition=0; m_overviewPosition=0; m_scopeCursor.reset();m_lastAcquisitionScope=0;m_ram.reset();
         m_ramResumeHint=QPair<QString,QByteArray>{};
         m_ramRecoveryReady=false;
         m_passivePendingExpired=false;
@@ -3043,7 +3086,7 @@ private:
     QStringList m_faults;
     int m_primaryPosition=0, m_extraPosition=0;
     int m_overviewPosition=0;
-    unsigned m_scopeCycle=0;
+    ScopedPollCursor m_scopeCursor;
     int m_lastAcquisitionScope=0;
     bool ramIdentityMissing() const{return MemsStructuredSample::ramIdentity2J(m_values).isEmpty();}
     Ram2JTracker m_ram;

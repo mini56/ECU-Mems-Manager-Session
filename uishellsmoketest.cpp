@@ -2940,6 +2940,18 @@ int runUiShellSmokeTest(QApplication &app)
                     preview=preview&&!worker->supplementaryRam2JRequired();
                     mainTabs->setCurrentIndex(otherIndex);
                     preview=preview&&worker->acquisitionNeeds2J()!=Mems2JAcquisition::Overview;
+                    // Real installed pages, not an artificial page index.
+                    for(const char *name:{"database_tab","usb_cable_diagnostic_tab","other_ecus_tab","ecu_rosco_tab","ECU"}){
+                        auto *target=window.findChild<QWidget*>(QString::fromLatin1(name));
+                        int index=-1;
+                        for(int i=0;i<mainTabs->count();++i){
+                            auto *candidate=mainTabs->widget(i);
+                            if(candidate&&target&&(candidate==target||candidate->isAncestorOf(target))){index=i;break;}
+                        }
+                        preview=preview&&index>=0;
+                        if(index>=0){mainTabs->setCurrentIndex(index);
+                            preview=preview&&worker->acquisitionNeeds2J()==Mems2JAcquisition::PassivePage;}
+                    }
                     mainTabs->setCurrentIndex(old);
                 }
             }else preview=false;

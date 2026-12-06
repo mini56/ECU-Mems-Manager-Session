@@ -4165,6 +4165,50 @@ int main(int argc, char **argv)
         for(const auto &window:documentedRam2JReads(QStringLiteral("ADJMP002")))
             ok&=require(!ramWindowNeededByScope(window,AnalysisFile),"229 no automatic RAM during file playback");
     }
+    // Lot 230: repeated navigation never restarts the page rotation.
+    {
+        using namespace Mems2JAcquisition;
+        ScopedPollCursor cursor;
+        QSet<quint8> overviewIds,settingsIds,injectionIds;
+        for(unsigned i=0;i<12;++i){
+            const auto o=scopedPollPlan(Overview,cursor.next(Overview),true);
+            const auto s=scopedPollPlan(Settings,cursor.next(Settings),true);
+            const auto f=scopedPollPlan(Injection,cursor.next(Injection),true);
+            for(quint8 id:o.ids)overviewIds.insert(id);
+            for(quint8 id:s.ids)settingsIds.insert(id);
+            for(quint8 id:f.ids)injectionIds.insert(id);
+            // File replay/recording selection never consumes these cursors.
+            const auto passive=scopedPollPlan(PassivePage,cursor.next(PassivePage),false);
+            ok&=require(passive.ids==QList<quint8>({0x09,0x19})&&passive.scheduled==2&&
+                !ramRequired(PassivePage)&&requestedScope(PassivePage,true)==Full,
+                "230 passive pages retain monitoring and recording override");
+        }
+        ok&=require(overviewIds==scopedOrdinarySources(Overview)&&overviewIds.contains(0x12)&&overviewIds.contains(0x13)&&
+            settingsIds.contains(0x3A)&&settingsIds.contains(0x19)&&injectionIds.contains(0x19)&&
+            injectionIds.contains(0x0e)&&injectionIds.contains(0x32)&&injectionIds.contains(0x33),
+            "230 every page progresses despite intervening page changes");
+        cursor.reset();ok&=require(cursor.next(Overview)==0&&cursor.next(Settings)==0,"230 new connection resets rotation");
+        QVariantMap v;
+        decodeMeasurement(0x09,QByteArray::fromHex("61090000"),&v);
+        decodeMeasurement(0x10,QByteArray::fromHex("61102ee0"),&v);
+        decodeMeasurement(0x3A,QByteArray::fromHex("613a000a00000001"),&v);
+        const auto previous=v;
+        retireUnpolledOrdinaryOnScopeChange(&v,PassivePage);
+        const auto now=QDateTime::currentMSecsSinceEpoch();double n=0;
+        ok&=require(MemsStructuredSample::numeric2J(v,"rpm",now,&n)&&n==0&&
+            !MemsStructuredSample::numeric2J(v,"battery_v",now,&n)&&
+            !MemsStructuredSample::numeric2J(v,"ignition_correction_deg",now,&n)&&
+            v.value("battery_v")==previous.value("battery_v")&&
+            v.value("_received_at")==previous.value("_received_at")&&
+            v.value("_measurement_field_sequence")==previous.value("_measurement_field_sequence")&&
+            v.value("_measurement_packets")==previous.value("_measurement_packets"),
+            "230 unpolled values remain historical without inventing a receipt");
+        retireUnpolledOrdinaryOnScopeChange(&v,Full);
+        ok&=require(!MemsStructuredSample::numeric2J(v,"battery_v",now,&n),"230 full scope cannot revive old samples");
+        decodeMeasurement(0x10,QByteArray::fromHex("611032c8"),&v);
+        ok&=require(MemsStructuredSample::numeric2J(v,"battery_v",QDateTime::currentMSecsSinceEpoch(),&n)&&qAbs(n-13.0)<1e-8,
+            "230 only an actual renewed reply restores ordinary availability");
+    }
     // Lot 226: full acquisition prioritizes rapidly changing quantities.
     // Complete grouped responses limit the normal cycle to seven requests.
     // Individual measurements remain reachable on incomplete groups, and

@@ -1059,9 +1059,13 @@ void MainWindow::update2JAcquisitionNeeds(bool recordingOverride)
   using namespace Mems2JAcquisition;
   auto *analysis=findChild<AnalysisTab*>();
   const bool fileAnalysis=page&&analysis&&(page==analysis||page->isAncestorOf(analysis))&&analysis->fileSourceSelected();
+  // These pages consume documentation, port status or their own explicit
+  // transactions, not the motor ECU's complete live measurement stream.
+  const bool passive=contains("database_tab")||contains("usb_cable_diagnostic_tab")||
+      contains("other_ecus_tab")||contains("ecu_rosco_tab")||contains("ECU");
   const int scope=contains("overview_tab")?Overview:contains("injection_tab")?Injection:
       contains("emission_tab")?Settings:contains("errors")?Errors:contains("actuators")?Actuators:
-      fileAnalysis?AnalysisFile:Full;
+      fileAnalysis?AnalysisFile:passive?PassivePage:Full;
   m_mems->set2JAcquisitionScope(scope,recordingOverride||m_logger->recordingRequested());
 }
 
