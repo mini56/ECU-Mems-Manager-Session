@@ -716,6 +716,7 @@ void MainWindow::setupWidgets()
   // Ajout de l'onglet "Analyse" (lecture de fichiers CSV enregistrés)
   AnalysisTab *analysisTab = new AnalysisTab(this);
   m_ui->Tab_main->addTab(analysisTab, I18n::text(7018) /* EN: Analysis */);
+  connect(analysisTab,&AnalysisTab::acquisitionSourceChanged,this,[this](){update2JAcquisitionNeeds();});
   connect(m_ui->Tab_main,&QTabWidget::currentChanged,this,[this](int){update2JAcquisitionNeeds();});
   update2JAcquisitionNeeds();
 
@@ -1056,8 +1057,11 @@ void MainWindow::update2JAcquisitionNeeds(bool recordingOverride)
       return page&&target&&(page==target||page->isAncestorOf(target));
   };
   using namespace Mems2JAcquisition;
+  auto *analysis=findChild<AnalysisTab*>();
+  const bool fileAnalysis=page&&analysis&&(page==analysis||page->isAncestorOf(analysis))&&analysis->fileSourceSelected();
   const int scope=contains("overview_tab")?Overview:contains("injection_tab")?Injection:
-      contains("emission_tab")?Settings:contains("errors")?Errors:contains("actuators")?Actuators:Full;
+      contains("emission_tab")?Settings:contains("errors")?Errors:contains("actuators")?Actuators:
+      fileAnalysis?AnalysisFile:Full;
   m_mems->set2JAcquisitionScope(scope,recordingOverride||m_logger->recordingRequested());
 }
 

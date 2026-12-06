@@ -2233,6 +2233,26 @@ bool verifyUi(MainWindow &window)
                 sample.flush();
                 sample.close();
                 analysis->loadFile(sample.fileName());
+                // Test the installed page and source transitions without
+                // connecting an ECU or emitting legacy mode-4 requests.
+                auto *worker=window.memsInterface();
+                auto *diag=analysis->findChild<QPushButton*>(QStringLiteral("analysisDiagnosticLiveButton"));
+                auto *inj=analysis->findChild<QPushButton*>(QStringLiteral("analysisInjectionLiveButton"));
+                const bool diagWasEnabled=diag&&diag->isEnabled(),injWasEnabled=inj&&inj->isEnabled();
+                ok=check(worker&&diag&&inj&&worker->acquisitionNeeds2J()==Mems2JAcquisition::AnalysisFile,
+                    "229 installed Analysis file scope")&&ok;
+                if(worker&&diag&&inj){
+                    analysis->setDiagnosticLiveAvailable(true);
+                    analysis->setInjectionRamReadAvailable(true);
+                    analysis->selectDiagnosticLive(false);
+                    ok=check(worker->acquisitionNeeds2J()==Mems2JAcquisition::Full,"229 silent diagnostic source transition")&&ok;
+                    analysis->selectInjectionLive(false);
+                    ok=check(worker->acquisitionNeeds2J()==Mems2JAcquisition::Full,"229 preserve all live injection analysis channels")&&ok;
+                    analysis->loadFile(sample.fileName());
+                    ok=check(worker->acquisitionNeeds2J()==Mems2JAcquisition::AnalysisFile,"229 file loaded from live mode")&&ok;
+                    analysis->setDiagnosticLiveAvailable(diagWasEnabled);
+                    analysis->setInjectionRamReadAvailable(injWasEnabled);
+                }
                 QCoreApplication::processEvents();
                 QCoreApplication::processEvents();
             }

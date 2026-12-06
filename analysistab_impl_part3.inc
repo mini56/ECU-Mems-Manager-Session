@@ -161,6 +161,7 @@ void AnalysisTab::selectDiagnosticLive(bool notify)
         m_fileLabel->setText(I18n::text(7918));
         m_fileLabel->setToolTip(QString());
     }
+    emit acquisitionSourceChanged();
     if(notify) emit liveSourceRequested(false);
 }
 
@@ -171,6 +172,7 @@ void AnalysisTab::selectInjectionLive(bool notify)
     m_liveSource=InjectionLiveSource;setProperty("analysisSourceFile",QString());setLiveButtons(false,true);
     m_fileLabel->setText(I18n::text(7919));
     m_fileLabel->setToolTip(QString());
+    emit acquisitionSourceChanged();
     if(notify) emit liveSourceRequested(true);
 }
 
@@ -869,6 +871,7 @@ void AnalysisTab::parseCsv(const QString &path)
     m_naLiveIdentity.clear();m_naLiveReset=true;
     setProperty("analysisSourceFile",QFileInfo(path).fileName());
     setLiveButtons(false,false);
+    emit acquisitionSourceChanged();
     emit liveSourceRequested(false);
     m_fileLabel->setText(QFileInfo(path).fileName()+
         QStringLiteral(" (%1 points)").arg(lines));

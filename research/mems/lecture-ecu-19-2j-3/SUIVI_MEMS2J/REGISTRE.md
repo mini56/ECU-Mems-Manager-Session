@@ -419,3 +419,5 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 - Lot 227 : ordre utilisateur 06/12 — en mode normal, acquisition limitée à la page et tampon PC passif permanent; fonction Enregistrement explicite = acquisition complète, arrêt = retour à la page. Première correction : demande d'enregistrement prise en compte et publiée à l'ouverture réussie, contrôle source préparé. Sélection des autres pages encore à terminer P04. Aucun run.
 
 - Lot 228 : acquisition 2J par page (Aperçu, Injection, Réglages, Erreurs, Actionneurs), sélection des fenêtres RAM, enregistrement explicite complet, aucun balayage général en pages ciblées; tests sources préparés non exécutés. Transitions et autres onglets à contrôler. 1.6 exclu, aucun run.
+
+- Lot 229 : P04, Analyse fichier auparavant Full; nouveau périmètre relecture limité à 09/19 et découverte d'identité si nécessaire, sans RAM; changements de source publiés même silencieux, enregistrement Full prioritaire. Deux modes directs et cinq plans 228 conservés. Tests sources non exécutés; P04 ouverte, aucun run.

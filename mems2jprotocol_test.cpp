@@ -4149,6 +4149,22 @@ int main(int argc, char **argv)
             "228 changing page cannot replace an outstanding RAM request");
         ok&=require(first==ram2JReadPayload(plan.at(2)),"228 settings requests actual advance window");
     }
+    // Lot 229: replay does not request live measurement groups or RAM.
+    {
+        using namespace Mems2JAcquisition;
+        ok&=require(!ramRequired(AnalysisFile)&&requestedScope(AnalysisFile,false)==AnalysisFile&&
+            requestedScope(AnalysisFile,true)==Full,"229 file playback remains passive except connection/fault monitoring");
+        for(unsigned i=0;i<12;++i){
+            const auto file=scopedPollPlan(AnalysisFile,i,false);
+            ok&=require(file.ids==QList<quint8>({0x09,0x19})&&file.scheduled==2,
+                "229 file playback does not scan measurement blocks");
+            const auto unidentified=scopedPollPlan(AnalysisFile,i,true);
+            ok&=require(unidentified.ids.size()==(i%4==0?3:2)&&unidentified.ids.mid(0,2)==file.ids,
+                "229 file playback preserves existing identity discovery cadence");
+        }
+        for(const auto &window:documentedRam2JReads(QStringLiteral("ADJMP002")))
+            ok&=require(!ramWindowNeededByScope(window,AnalysisFile),"229 no automatic RAM during file playback");
+    }
     // Lot 226: full acquisition prioritizes rapidly changing quantities.
     // Complete grouped responses limit the normal cycle to seven requests.
     // Individual measurements remain reachable on incomplete groups, and

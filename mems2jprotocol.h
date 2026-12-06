@@ -1233,6 +1233,9 @@ inline ScopedPollPlan scopedPollPlan(int scope,unsigned cycle,bool needIdentity)
     case Settings:p.ids={0x06,0x0A,0x21,0x12};slow={0x3A,0x0F,0x13,0x19};break;
     case Errors:p.ids={0x19,0x11,0x0F,0x13};break;
     case Actuators:p.ids={0x06,0x12};slow={0x00,0x19};break;
+    // File playback has no live measurement demand. Keep only the
+    // established connection/RPM check and global fault notifications.
+    case AnalysisFile:p.ids={0x09,0x19};break;
     default:return p;
     }
     if(!slow.isEmpty()){

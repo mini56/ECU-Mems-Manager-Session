@@ -107,6 +107,9 @@ public:
 
 signals:
     void liveSourceRequested(bool injectionMode);
+    // Separate from the legacy mode-4 request: also emitted for silent
+    // source selection on a tab transition and for successful file loads.
+    void acquisitionSourceChanged();
 
 protected:
     void showEvent(QShowEvent *event) override;
