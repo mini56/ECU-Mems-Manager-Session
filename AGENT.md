@@ -6,6 +6,11 @@
 
 Ce fichier fixe les règles de travail du chantier DLL sur cette branche. Il doit être relu avant toute intervention. Les instructions explicites ultérieures du responsable du projet priment sur ce document ; aucune autorisation ne doit être extrapolée.
 
+
+## ORDRE DE REPRISE — 6 décembre 2026 : débridage par firmware exclusivement
+
+Le chantier actuel est limité à la suppression des bridages par nom, identité ou profil de firmware, conformément à la dernière instruction du responsable. Suivre [le plan numéroté](librosco-x64/PLAN_DEBRIDAGE_FIRMWARE.md) dans l'ordre et cocher une ligne uniquement lorsque sa preuve de clôture est enregistrée. Réutiliser les preuves déjà établies. Ne pas traiter les checksums, les anomalies sans rapport avec le firmware, les enrichissements, la détection COM ni les travaux du programme principal dans ce chantier. Les protections protocolaires, d'intégrité et de sécurité matérielle démontrées restent obligatoires. Aucun nouveau développement, aucune suppression de fonction, aucune compilation ni run sans autorisation et respect de la condition préalable existante. Ne pas élargir le chantier sans ordre explicite.
+
 ## PRIORITÉ ABSOLUE — INTERDICTION DE TOUT BRIDAGE INJUSTIFIÉ DANS LA DLL
 
 **ORDRE IMPÉRATIF, PERMANENT ET PRIORITAIRE DU RESPONSABLE DU PROJET — 2 décembre 2026.** Supprimer tous les bridages injustifiés déjà introduits dans la DLL et interdire leur réintroduction, dans toutes les architectures (x86 et x64), toutes les fonctions, tous les chemins de traitement et toutes les familles et variantes essence compatibles, sans exception.
