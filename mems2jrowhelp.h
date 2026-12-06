@@ -37,12 +37,12 @@ inline QString miniMpiReferenceHelp(const QString &key,int language)
     }
     if(key==QStringLiteral("lambda_feedback_percent")||key==QStringLiteral("lambda_bank1_average_percent")){
         static const char *feedback[6]={
-            "Référence Mini MPI ADHME002/ADHME005 uniquement : limites de correction calibrées 80 % et 120 %, temporisations associées 60 s (bas) et 120 s (haut). Le diagnostic dépend des conditions d'activation de l'ECU ; aucun défaut instantané ne peut être déduit de ces seuls nombres.",
-            "Mini MPI ADHME002/ADHME005 reference only: calibrated correction limits 80% and 120%, associated delays 60 s (low) and 120 s (high). Diagnosis depends on ECU enabling conditions; these numbers alone cannot establish an instantaneous fault.",
-            "Nur Referenz Mini MPI ADHME002/ADHME005: kalibrierte Korrekturgrenzen 80 % und 120 %, zugehörige Zeiten 60 s (unten) und 120 s (oben). Diagnose abhängig von Freigabebedingungen des Steuergeräts; allein daraus kein sofortiger Fehler ableitbar.",
-            "Solo referencia Mini MPI ADHME002/ADHME005: límites de corrección calibrados 80 % y 120 %, temporizaciones asociadas 60 s (bajo) y 120 s (alto). El diagnóstico depende de las condiciones de activación de la ECU; estos números no bastan para declarar un fallo instantáneo.",
-            "Solo riferimento Mini MPI ADHME002/ADHME005: limiti di correzione calibrati 80% e 120%, temporizzazioni associate 60 s (basso) e 120 s (alto). La diagnosi dipende dalle condizioni di attivazione ECU; questi numeri non bastano per stabilire un guasto istantaneo.",
-            "Apenas referência Mini MPI ADHME002/ADHME005: limites de correção calibrados 80% e 120%, temporizações associadas 60 s (baixo) e 120 s (alto). O diagnóstico depende das condições de ativação da ECU; estes números não bastam para declarar uma falha instantânea."
+            "Référence Mini MPI ADHME002/ADHME005 uniquement : limites de correction calibrées 80 % et 120 %, temporisations associées 60 s (bas) et 120 s (haut). Ces limites concernent la boucle de correction, pas nécessairement sa moyenne affichée. Le diagnostic dépend des conditions d'activation de l'ECU.",
+            "Mini MPI ADHME002/ADHME005 reference only: calibrated correction limits 80% and 120%, associated delays 60 s (low) and 120 s (high). These limits concern the correction loop, not necessarily its displayed average. Diagnosis depends on ECU enabling conditions.",
+            "Nur Referenz Mini MPI ADHME002/ADHME005: kalibrierte Korrekturgrenzen 80 % und 120 %, zugehörige Zeiten 60 s (unten) und 120 s (oben). Diese Grenzen betreffen den Regelkreis, nicht zwingend den angezeigten Mittelwert. Diagnose abhängig von den Freigabebedingungen des Steuergeräts.",
+            "Solo referencia Mini MPI ADHME002/ADHME005: límites de corrección calibrados 80 % y 120 %, temporizaciones asociadas 60 s (bajo) y 120 s (alto). Estos límites corresponden al bucle de corrección, no necesariamente a su promedio mostrado. El diagnóstico depende de las condiciones de activación de la ECU.",
+            "Solo riferimento Mini MPI ADHME002/ADHME005: limiti di correzione calibrati 80% e 120%, temporizzazioni associate 60 s (basso) e 120 s (alto). Questi limiti riguardano l’anello di correzione, non necessariamente la media visualizzata. La diagnosi dipende dalle condizioni di attivazione ECU.",
+            "Apenas referência Mini MPI ADHME002/ADHME005: limites de correção calibrados 80% e 120%, temporizações associadas 60 s (baixo) e 120 s (alto). Estes limites referem-se à malha de correção, não necessariamente à média apresentada. O diagnóstico depende das condições de ativação da ECU."
         };
         return QString::fromUtf8(feedback[language]);
     }
