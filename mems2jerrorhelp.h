@@ -67,12 +67,18 @@ inline QString component(const QString &id)
 }
 inline QString group(int index,int offset,int length)
 {
-    QStringList lines{registerHelp(index),QStringLiteral("61/19 [%1-%2]").arg(offset).arg(offset+length-1)};
-    for(const auto &bit:Mems2JProtocol::faultBitLabels()){
-        if(bit.index<offset||bit.index>=offset+length)continue;
-        lines<<Mems2JFaultPresentation::label(QString::fromUtf8(bit.text))+
-            QStringLiteral(" [%1] / 0x%2").arg(bit.index).arg(unsigned(bit.mask),2,16,QLatin1Char('0'));
-    }
-    return lines.join(QLatin1Char('\n'));
+    // Keep this group explanation short on small screens. All individual
+    // masks remain in the corresponding component help; actual fault names
+    // remain in the live fault list and the received bytes on the DTC row.
+    static const char *legend[6]={
+        "La ligne affiche les octets reçus en hexadécimal. -- signifie indisponible, pas absence de défaut. Les défauts reconnus sont détaillés dans la liste et les lignes des composants.",
+        "The row displays received bytes in hexadecimal. -- means unavailable, not no fault. Recognized faults are detailed in the list and component rows.",
+        "Die Zeile zeigt empfangene Bytes hexadezimal. -- bedeutet nicht verfügbar, nicht fehlerfrei. Erkannte Fehler stehen in der Liste und den Komponenten-Zeilen.",
+        "La línea muestra los bytes recibidos en hexadecimal. -- significa no disponible, no ausencia de fallo. Los fallos reconocidos se detallan en la lista y las líneas de componentes.",
+        "La riga mostra i byte ricevuti in esadecimale. -- significa non disponibile, non assenza di guasti. I guasti riconosciuti sono descritti nell’elenco e nelle righe dei componenti.",
+        "A linha mostra os bytes recebidos em hexadecimal. -- significa indisponível, não ausência de falhas. As falhas reconhecidas constam da lista e das linhas dos componentes."
+    };
+    return registerHelp(index)+QStringLiteral("\n61/19 [%1-%2]\n").arg(offset).arg(offset+length-1)+
+        QString::fromUtf8(legend[languageIndex()]);
 }
 }
