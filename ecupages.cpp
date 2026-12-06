@@ -23,6 +23,7 @@
 #include <QtMath>
 #include <QPushButton>
 #include <QDoubleSpinBox>
+#include <QSlider>
 #include <QTabWidget>
 #include <QTimer>
 #include <QTextDocument>
