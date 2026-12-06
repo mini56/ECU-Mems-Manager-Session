@@ -12,6 +12,7 @@
 #include "ecucommunicationtraceapp.h"
 #include <QStringList>
 #include <QSet>
+#include <QPair>
 #include <QThread>
 #include <QList>
 #include <QVariantMap>
@@ -1387,6 +1388,19 @@ public:
             ordinaryResponded&&required&&!uncertainActuation;
     }
     int nextPosition() const{return m_next;}
+    // Scheduling hint only, never an old response or an outstanding address.
+    QPair<QString,QByteArray> backgroundRecoveryResumeHint() const{
+        if(!unresolved()||!m_backgroundRead||m_projectionInvalidated||m_identity.isEmpty()||
+           m_identity!=m_requestedIdentity||m_plan.isEmpty())return {};
+        return {m_identity,ram2JReadPayload(m_plan.at(m_next%m_plan.size()))};
+    }
+    bool resumeBackgroundAt(const QPair<QString,QByteArray> &hint){
+        if(m_waiting||m_requestGeneration!=0||hint.first.isEmpty()||hint.first!=m_identity||hint.second.isEmpty())return false;
+        for(int i=0;i<m_plan.size();++i)if(ram2JReadPayload(m_plan.at(i))==hint.second){
+            m_next=i;return true;
+        }
+        return false;
+    }
     // One consumable proof, never granted by an ordinary reply or by a
     // reconnect alone. Every window must terminate and at least one
     // must supply decoded data; an explicit refusal is not a lost reply.
@@ -1613,15 +1627,27 @@ private:
     bool m_backgroundHasDecodedData=false;
     bool m_backgroundSweepComplete=false;
 };
-// Recovery remains a one-credit budget. Only a proven productive RAM
-// sweep may replenish it automatically; no accumulation of credits.
-inline bool replenishRamRecoveryAllowance(QAtomicInteger<int> &allowance,bool fullRamSweep){
-    return fullRamSweep&&allowance.testAndSetOrdered(0,1);
+// A bounded burst, independently of the GUI's connection retry counter.
+// A complete productive RAM sweep restores the limit, never stacks credits.
+inline bool replenishRamRecoveryAllowance(QAtomicInteger<int> &allowance,bool fullRamSweep,int limit=1){
+    if(!fullRamSweep||limit<=0)return false;
+    int before=allowance.loadAcquire();
+    while(before<limit){
+        if(allowance.testAndSetOrdered(before,limit))return true;
+        before=allowance.loadAcquire();
+    }
+    return false;
 }
-// Worker calls under the existing test admission mutex. Keep this budget
-// independent of reconnect attempts and successful ordinary replies.
+// Worker calls under the existing test admission mutex. Reconnection or
+// ordinary traffic alone cannot replenish this independent budget.
 inline bool consumeRamRecoveryAllowance(QAtomicInteger<int> &allowance,bool eligible){
-    return eligible&&allowance.testAndSetOrdered(1,0);
+    if(!eligible)return false;
+    int before=allowance.loadAcquire();
+    while(before>0){
+        if(allowance.testAndSetOrdered(before,before-1))return true;
+        before=allowance.loadAcquire();
+    }
+    return false;
 }
 // Consume frames that arrived BEFORE opening a new absolute RAM request.
 // In particular an already buffered 7F 23 has no address and must never
@@ -2253,6 +2279,12 @@ public:
             // bytes, using the previous echo/context, before starting 23.
             if(m_serial.bytesAvailable()>0)m_receive.append(traceReadAll());
             const bool clearContext=consumeBeforeRam(m_receive,m_lastSent,m_ram,identity,&m_values);
+            if(clearContext&&supplementaryRamRequired&&!identity.isEmpty()&&!m_ramResumeHint.first.isEmpty()){
+                // Freshly received identity and a freshly built address plan
+                // must agree. Failure simply leaves the normal rotation.
+                m_ram.resumeBackgroundAt(m_ramResumeHint);
+                m_ramResumeHint=QPair<QString,QByteArray>{};
+            }
             const auto request=clearContext&&!cancelled()&&transportUsable()&&m_serial.bytesAvailable()==0
                 ?m_ram.beginBackground(identity,&m_values,supplementaryRamRequired):QByteArray{};
             if(!request.isEmpty()){
@@ -2274,6 +2306,10 @@ public:
     }
 
     bool takeRamRecoveryProgress(){return m_ram.takeBackgroundRecoveryProgress();}
+    QPair<QString,QByteArray> ramRecoveryResumeHint() const{return m_ram.backgroundRecoveryResumeHint();}
+    void setRamRecoveryResumeHint(const QPair<QString,QByteArray> &hint){
+        if(isOpen())m_ramResumeHint=hint;
+    }
 
     // A recommendation to close, not permission to clear or reuse the
     // outstanding RAM address in the current diagnostic session.
@@ -2620,6 +2656,7 @@ public:
         m_receive.clear(); m_lastSent.clear();m_readDeadlineExpired=false;
         m_values.clear(); m_faults.clear();
         m_primaryPosition=0; m_extraPosition=0; m_overviewPosition=0; m_ram.reset();
+        m_ramResumeHint=QPair<QString,QByteArray>{};
         m_ramRecoveryReady=false;
         m_ramRecoveryUnsafeAfterActuation=false;
         m_discreteRecoveryRequired=false;
@@ -2852,6 +2889,7 @@ private:
     int m_primaryPosition=0, m_extraPosition=0;
     int m_overviewPosition=0;
     Ram2JTracker m_ram;
+    QPair<QString,QByteArray> m_ramResumeHint;
     bool m_ready=false;
     bool m_readDeadlineExpired=false;
     bool m_discreteRecoveryRequired=false;

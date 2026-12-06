@@ -12,6 +12,8 @@
 #include <QHash>
 #include <QByteArray>
 #include <QAtomicInteger>
+#include <QPair>
+#include "ecureconnectpolicy.h"
 #include <QElapsedTimer>
 #include "mems218_tests.h"
 #include <QMutex>
@@ -50,10 +52,12 @@ public:
     bool isConnected();
     // GUI owner calls this only before an accepted new connection request.
     void prepareConnectionRequest() { m_disconnectRequested.storeRelease(0); }
-    // A user-initiated connection permits one RAM-specific session recovery.
-    // Automatic retries alone never replenish it; a complete terminal RAM
-    // background sweep with decoded data may restore one consumed credit.
-    void arm2JRamRecovery() { m_ramRecoveryAllowance.storeRelease(1); }
+    // New manual connection: bounded RAM recovery burst, using the existing
+    // reconnect limit. Only a productive RAM sweep can restore this budget.
+    void arm2JRamRecovery() {
+        m_ramRecoveryManualReset.storeRelease(1);
+        m_ramRecoveryAllowance.storeRelease(EcuReconnectPolicy::maxRetries);
+    }
     void setDirectMems2J(bool enabled){m_directMems2J.storeRelease(enabled?1:0);}
     // Keep ordinary polling priority independent of supplementary RAM demand.
     // Both flags are published together, and sampled once per 2J cycle.
@@ -271,6 +275,11 @@ private:
     QAtomicInteger<int> m_directMems2J{0};
     QAtomicInteger<int> m_acquisitionNeeds2J{1}; // RAM requested, ordinary full plan until GUI demand is known
     QAtomicInteger<int> m_ramRecoveryAllowance{0};
+    QAtomicInteger<int> m_ramRecoveryManualReset{0};
+    // Worker-owned, one-shot scheduling hint after a RAM-specific closure.
+    QString m_ramResumePort;
+    QPair<QString,QByteArray> m_ramResumeHint;
+    void clearRamResumeHint(){m_ramResumePort.clear();m_ramResumeHint=QPair<QString,QByteArray>{};}
     QAtomicInteger<int> m_shutdownRequested{0};
     QAtomicInteger<int> m_connectedState{0};
     QAtomicInteger<int> m_mappedInjectionRequested{0};

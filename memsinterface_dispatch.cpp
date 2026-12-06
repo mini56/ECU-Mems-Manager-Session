@@ -595,6 +595,7 @@ bool MEMSInterface::connectToECU()
     if (cancelled())
         return false;
 
+    if(m_ramRecoveryManualReset.testAndSetOrdered(1,0))clearRamResumeHint();
     const QString configuredDevice = m_deviceName;
     const QList<DetectedSerialAdapter> adapters =
         SerialAdapterDetector::availableAdapters(configuredDevice);
@@ -649,6 +650,7 @@ bool MEMSInterface::connectToECU()
         emit serialInterfaceDetected(adapter.portName,
                                      adapter.adapterFamily,
                                      QStringLiteral("ROSCO 1.3/1.6"));
+        clearRamResumeHint();
         return true;
     };
 
@@ -728,6 +730,7 @@ bool MEMSInterface::connectToECU()
         emit serialInterfaceDetected(adapter.portName,
                                      adapter.adapterFamily,
                                      QStringLiteral("MEMS 1.9 K-Line"));
+        clearRamResumeHint();
         return true;
     };
 
@@ -748,6 +751,10 @@ bool MEMSInterface::connectToECU()
             delete session;
             return false;
         }
+        // Only a new confirmed 2J session on the same port may receive
+        // the old scheduling hint; it never receives old measurements.
+        if(m_ramResumePort==adapter.devicePath)session->setRamRecoveryResumeHint(m_ramResumeHint);
+        clearRamResumeHint();
         m_mems2j=session;
         m_deviceName=adapter.devicePath;
         {
@@ -790,6 +797,7 @@ bool MEMSInterface::connectToECU()
         emit serialInterfaceDetected(adapter.portName,
                                      adapter.adapterFamily,
                                      QStringLiteral("MEMS 3 K-Line"));
+        clearRamResumeHint();
         return true;
     };
 

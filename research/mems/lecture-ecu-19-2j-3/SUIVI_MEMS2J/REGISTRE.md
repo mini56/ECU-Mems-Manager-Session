@@ -401,3 +401,5 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 - Lot 218 : P02, un tour RAM terminal complet avec au moins une réponse décodée peut restaurer un crédit même si certaines fenêtres sont refusées; refus seuls, pending, timeout, requête non soumise et contexte invalide ne suffisent pas. Assertions sources sur neuf cartes, non exécutées; P02 ouverte, aucun run.
 
 - Lot 219 : P02, couverture RAM conservée au timeout transmis sous contexte réservé, crédit uniquement sur terminal valide corrélé; fermeture, non-soumission et identité contradictoire effacent la progression. Tests sources neuf cartes préparés non exécutés. P02 ouverte sur pertes répétées avant un tour productif; aucun run.
+
+- Lot 220 : P02, budget de reprise RAM borné au plafond existant de trois, restauré uniquement par tour productif ou connexion manuelle; reprise de rotation après fenêtre perdue sur nouvelle session confirmée, port et identité concordants, sans transfert d'anciennes valeurs ni contexte. Tests sources neuf cartes préparés non exécutés; P02 ouverte, aucun run.

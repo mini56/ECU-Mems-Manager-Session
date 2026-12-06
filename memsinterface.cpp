@@ -538,12 +538,12 @@ void MEMSInterface::runServiceLoop()
           ? (m_mems2j && m_mems2j->readCycle(cancelled,(needs2J&1)!=0,(needs2J&2)!=0))
           : (m_mems3 && m_mems3->readCycle(cancelled));
       bool recoverRam=false;
-      // A genuinely productive background RAM sweep permits one further
-      // recovery after a later independent loss. A reconnect or ordinary
-      // data alone can never restore this credit.
+      // A genuinely productive background RAM sweep restores the bounded
+      // burst after a later independent loss. Reconnects or ordinary data
+      // alone can never restore this budget.
       if(ok&&family==MemsEcuFamily::Mems2J&&m_mems2j&&
          m_mems2j->takeRamRecoveryProgress()&&!cancelled())
-          Mems2JProtocol::replenishRamRecoveryAllowance(m_ramRecoveryAllowance,true);
+          Mems2JProtocol::replenishRamRecoveryAllowance(m_ramRecoveryAllowance,true,EcuReconnectPolicy::maxRetries);
       if(ok&&family==MemsEcuFamily::Mems2J&&m_mems2j&&m_mems2j->ramRecoveryReady()&&
          supplementaryRam2JRequired()&&!cancelled()&&diagnosticMode()==MemsDiagnosticMode::Normal){
           // This is a complete worker transaction boundary. Do not interrupt
@@ -553,6 +553,9 @@ void MEMSInterface::runServiceLoop()
           const bool eligible=m_discrete2JToken==0&&m_instrumentRequest.loadAcquire()==0&&
              !cancelled()&&supplementaryRam2JRequired();
           if(Mems2JProtocol::consumeRamRecoveryAllowance(m_ramRecoveryAllowance,eligible)){
+              clearRamResumeHint();
+              m_ramResumeHint=m_mems2j->ramRecoveryResumeHint();
+              if(!m_ramResumeHint.first.isEmpty())m_ramResumePort=m_deviceName;
               m_connectedState.storeRelease(0);
               recoverRam=true;
           }

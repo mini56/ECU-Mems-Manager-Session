@@ -1928,6 +1928,64 @@ int main(int argc, char **argv)
             }
         }
     }
+    // Lot 220: bounded repeated losses and rotation order after a fresh
+    // session. The previous request and its data are never transferred.
+    {
+        const int limit=EcuReconnectPolicy::maxRetries;
+        QAtomicInteger<int> allowance{limit};
+        for(int i=0;i<limit;++i){
+            ok&=require(!consumeRamRecoveryAllowance(allowance,false)&&
+                allowance.loadAcquire()==limit-i,"220 deferred recovery consumes no budget");
+            ok&=require(consumeRamRecoveryAllowance(allowance,true)&&
+                allowance.loadAcquire()==limit-i-1,"220 bounded burst consumes one credit");
+            ok&=require(!replenishRamRecoveryAllowance(allowance,false,limit),
+                "220 reconnect/ordinary data never rearm");
+        }
+        ok&=require(!consumeRamRecoveryAllowance(allowance,true)&&allowance.loadAcquire()==0,
+            "220 repeated losses without productive sweep stop recovery");
+        ok&=require(replenishRamRecoveryAllowance(allowance,true,limit)&&
+            allowance.loadAcquire()==limit&&!replenishRamRecoveryAllowance(allowance,true,limit),
+            "220 productive sweep restores bounded budget, never stacks");
+        ok&=require(consumeRamRecoveryAllowance(allowance,true)&&
+            replenishRamRecoveryAllowance(allowance,true,limit)&&allowance.loadAcquire()==limit,
+            "220 productive sweep restores partly spent burst");
+    }
+    for(const auto &rom:ramNames){
+        const auto plan=documentedRam2JReads(rom);
+        Ram2JTracker old;
+        QVariantMap previous;
+        const auto first=old.beginBackground(rom,&previous,true);
+        old.finishTimeout(true,&previous);
+        const auto hint=old.backgroundRecoveryResumeHint();
+        ok&=require(plan.size()>1&&first==ram2JReadPayload(plan.first())&&
+            hint.first==rom&&hint.second==ram2JReadPayload(plan.at(1))&&
+            !old.resumeBackgroundAt(hint)&&old.waiting(),
+            "220 hint cannot release pending address in old session");
+        Ram2JTracker fresh;
+        QVariantMap values;
+        fresh.synchronize(rom,&values);
+        ok&=require(!fresh.resumeBackgroundAt({QStringLiteral("UNKNOWN1"),hint.second})&&
+            !fresh.resumeBackgroundAt({rom,QByteArray::fromHex("2300000000")})&&
+            fresh.resumeBackgroundAt(hint)&&!fresh.waiting()&&values.value("_ram_packets").toMap().isEmpty(),
+            "220 fresh matching plan only, no old packet or guessed address");
+        for(int i=0;i<plan.size();++i){
+            const auto &read=plan.at((i+1)%plan.size());
+            ok&=require(fresh.beginBackground(rom,&values,true)==ram2JReadPayload(read),
+                "220 resume after lost window, eventually revisit every window");
+            QByteArray packet(read.count+1,char(0));packet[0]=char(0x63);
+            ok&=require(fresh.accept(packet,rom,&values)&&
+                fresh.takeBackgroundRecoveryProgress()==(i==plan.size()-1),
+                "220 only fresh terminal replies establish productive sweep");
+        }
+        Ram2JTracker other;
+        QVariantMap unknown;
+        other.synchronize(QStringLiteral("UNKNOWN1"),&unknown);
+        ok&=require(!other.resumeBackgroundAt(hint)&&other.beginBackground(QStringLiteral("UNKNOWN1"),&unknown,true).isEmpty(),
+            "220 unknown identity never inherits absolute address");
+        old.reset();
+        ok&=require(old.backgroundRecoveryResumeHint().first.isEmpty(),
+            "220 closure removes old tracker context");
+    }
     // Lot 115: delayed ordinary replies survive without changing current values.
     {
         QVariantMap v;
