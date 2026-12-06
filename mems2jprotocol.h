@@ -1370,8 +1370,10 @@ public:
     // release a request that may have been transmitted.
     void finishTimeout(bool mayHaveSent,QVariantMap *values){
         if(!m_waiting)return;
-        // A missing background response is not evidence of a healthy sweep.
-        if(m_backgroundRead)clearBackgroundCoverage();
+        // A sent request remains reserved after its deadline. Keep the
+        // earlier terminal coverage until this request actually resolves
+        // or the session closes. No progress is credited at timeout.
+        // A proved unsent request still interrupts the partial sweep.
         if(!mayHaveSent){releaseUnsent();return;}
         m_unresolved=true;
         if(values)invalidateRam2JFields(values);
