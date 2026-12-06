@@ -3556,11 +3556,13 @@ void MainWindow::onReadSuccess()
 void MainWindow::onStartLogging()
 {
   m_logger->EcuIdTransmitted(m_recordingEcuIdentity.isEmpty() ? m_ui->m_ecuIdLabel->text() : m_recordingEcuIdentity);
-  // Recording consumes existing receipts, with no change to the acquisition plan.
+  // An explicit successful recording request selects full 2J acquisition.
+  // Automatic communication buffering remains independent of this request.
   const QString requestedName=m_ui->m_logFileNameBox->text();
   const bool defaultName=requestedName==m_ui->m_logFileNameBox->property("initialLogName").toString();
   if (m_logger->openLog(requestedName,defaultName))
   {
+    update2JAcquisitionNeeds();
 	m_ui->m_startLoggingButton->setEnabled(false);
     m_ui->m_startLoggingButton->setStyleSheet(
       "QPushButton:disabled { background-color: #22c55e; color: #ffffff; border: 1px solid #16803c; }");

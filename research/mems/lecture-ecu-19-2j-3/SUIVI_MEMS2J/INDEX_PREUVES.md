@@ -382,3 +382,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - Lot 225 : pending explicite 21/23 en lecture automatique, même contexte sans retransmission, plafond 900 ms absolu puis arrêt de cycle si irrésolu. Délai normal 450 ms et repos 50 ms conservés; silence sans pending et rotation à examiner. Tests sources non exécutés; aucun run.
 
 - Lot 226 : P04, sept lectures prévues hors Aperçu au lieu de huit, blocs rapides groupés 06/0C/0A à chaque cycle, températures et DTC en rotation; 34 ID conservés et replis sur champs manquants. Tests source 84 cycles non exécutés; silence et Aperçu restant, aucun run.
+
+- Lot 227 : ordre utilisateur 06/12 — en mode normal, acquisition limitée à la page et tampon PC passif permanent; fonction Enregistrement explicite = acquisition complète, arrêt = retour à la page. Première correction : demande d'enregistrement prise en compte et publiée à l'ouverture réussie, contrôle source préparé. Sélection des autres pages encore à terminer P04. Aucun run.
