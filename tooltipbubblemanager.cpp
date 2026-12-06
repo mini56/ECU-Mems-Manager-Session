@@ -140,6 +140,10 @@ protected:
             }
         }
         if(detail.trimmed().isEmpty()&&overflow.isEmpty())return false;
+        // MEMS 2J error labels contain changing observations. Their help
+        // heading, like the explanatory text, must be independent of them.
+        const QString fixedErrorTitle=widget->property("session2JErrorHelpTitle").toString();
+        if(!fixedErrorTitle.isEmpty())title=fixedErrorTitle;
         if(title.isEmpty()) {
             if(auto *label=qobject_cast<QLabel*>(widget))title=label->text();
             else if(auto *button=qobject_cast<QAbstractButton*>(widget))title=button->text();
