@@ -92,6 +92,7 @@ protected:
         if(!widget)return false;
         auto *help=static_cast<QHelpEvent*>(event);
         QString detail=widget->toolTip(),title,overflow;
+        bool fixed2JRawLabel=false;
         QRect region=widget->rect();
         if(auto *view=qobject_cast<QAbstractItemView*>(widget->parentWidget())) {
             if(view->viewport()==widget) {
@@ -103,9 +104,13 @@ protected:
                         if(QFontMetrics(view->font()).horizontalAdvance(full)>width)overflow=full;
                         region=view->visualRect(index);
                         title=index.sibling(index.row(),0).data(Qt::DisplayRole).toString();
+                        // The help column is permanent; elsewhere show only
+                        // the full clipped text, never mix it into help.
+                        if(index.column()==1)overflow.clear();
+                        else {detail.clear();title.clear();}
                     }
                     const QString itemHelp=index.data(Qt::ToolTipRole).toString();
-                    if(!itemHelp.isEmpty()) {
+                    if(!itemHelp.isEmpty()&&(!view->property("session2JStableGeometry").toBool()||index.column()==1)) {
                         detail=itemHelp;
                         region=view->visualRect(index);
                         title=index.sibling(index.row(),0).data(Qt::DisplayRole).toString();
@@ -117,6 +122,7 @@ protected:
             for(auto *parent=label->parentWidget();parent;parent=parent->parentWidget()){
                 if(parent->objectName()!=QStringLiteral("raw"))continue;
                 if(parent->property("session2JRawRows").toBool()&&label->objectName()!=kBubbleObjectName){
+                    fixed2JRawLabel=true;
                     const int width=qMax(1,label->contentsRect().width()-2*label->margin()-qMax(0,label->indent()));
                     if(QFontMetrics(label->font()).horizontalAdvance(label->text())>width)overflow=label->text();
                 }
@@ -129,7 +135,8 @@ protected:
                 if(!region.contains(help->pos())) {
                     if(overflow.isEmpty()){QToolTip::hideText();event->accept();return true;}
                     region=widget->rect();
-                }
+                    if(fixed2JRawLabel)detail.clear();
+                }else if(fixed2JRawLabel)overflow.clear();
             }
         }
         if(detail.trimmed().isEmpty()&&overflow.isEmpty())return false;
