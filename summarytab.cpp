@@ -23,6 +23,7 @@
 #include "memsextendeddtc_presentation.h"
 #include "mems_partial_state.h"
 #include "faulttextpresentation.h"
+#include "mems2jrowhelp.h"
 #include "tooltipbubblemanager.h"
 #define tr I18n::text
 
@@ -796,19 +797,17 @@ void SummaryTab::update2JReceiptRows(const QVariantMap &values,int knownCount,bo
                 entry.hex.isEmpty()?I18n::text(29002):
                 (!entry.translationKey.isEmpty()&&(entry.hex==QStringLiteral("Oui")||entry.hex==QStringLiteral("Non"))
                     ?I18n::mems2JAdditionalText(entry.hex):entry.hex);
-            QString tip=I18n::text(29062).arg(entry.address)+QStringLiteral("\n")+entry.received;
-            if(entry.at>0)tip+=QStringLiteral("\n")+QDateTime::fromMSecsSinceEpoch(entry.at).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss.zzz"));
-            if(offline){
-                if(!entry.documentaryUnit.isEmpty()&&entry.documentaryUnit!=QStringLiteral("0/1"))
-                    tip+=QStringLiteral("\n")+entry.documentaryUnit;
-                tip+=QStringLiteral("\n")+I18n::text(29048);
-            }
-            else if(!entry.current)tip+=QStringLiteral("\n")+I18n::text(2974001);
+            const QString tip=Mems2JRowHelp::text(entry.translationKey);
+            const bool fault=Mems2JRowHelp::highlight(entry.translationKey,entry.received,entry.hex,offline);
             table->item(row,0)->setText(entry.description.isEmpty()?entry.address:I18n::mems2JAdditionalLabel(entry.translationKey,entry.description));
-            table->item(row,1)->setIcon(QIcon(":/icons/helpbubble.png"));
+            table->item(row,1)->setIcon(tip.isEmpty()?QIcon():QIcon(":/icons/helpbubble.png"));
             table->item(row,2)->setText(entry.received);
             table->item(row,3)->setText(offline?QStringLiteral("--"):entry.received==QStringLiteral("--")?I18n::text(29000):entry.current?interpreted:interpreted+QStringLiteral(" — ")+I18n::text(2974001));
-            for(int col=0;col<4;++col)table->item(row,col)->setToolTip(tip);
+            for(int col=0;col<4;++col){
+                auto *item=table->item(row,col);
+                item->setToolTip(tip);
+                item->setData(FaultTextPresentation::FaultRole,fault&&col!=1);
+            }
         }
         ++i;
     }
@@ -909,7 +908,11 @@ void SummaryTab::update2JData(const QVariantMap &values, const QString &family,b
     const bool current=is2J?MemsStructuredSample::currentDataRow2J(values,key,now):
         MemsStructuredSample::fieldCurrentForReport(values,key,now);
     if(values.contains(key)&&!current)tip+=QStringLiteral("\n")+I18n::text(2974001);
-    setTooltip(globalRow,tip);
+    if(is2J){
+      tip=Mems2JRowHelp::text(key);
+      setTooltip(globalRow,tip);
+      table->item(row,1)->setIcon(tip.isEmpty()?QIcon():QIcon(":/icons/helpbubble.png"));
+    }else setTooltip(globalRow,tip);
     const QString coilWord=is2J?MemsStructuredSample::coilWordWithoutDuration(values,key,now,false):QString();
     if(!coilWord.isEmpty()){
       const QString rawKey=MemsStructuredSample::coilDurationRawKey2J(key);
@@ -933,7 +936,7 @@ void SummaryTab::update2JData(const QVariantMap &values, const QString &family,b
     {
       const QString raw=values.value(key).toString();
       setValue(globalRow,raw,MemsStructuredSample::currentFaultRead(values,QDateTime::currentMSecsSinceEpoch())?I18n::text(29113):I18n::text(2974001));
-      table->item(row,2)->setToolTip(raw);
+      if(!is2J)table->item(row,2)->setToolTip(raw);
       if(confirmedFaults&&MemsStructuredSample::currentFaultRead(values,QDateTime::currentMSecsSinceEpoch()))faultTextRows.append(globalRow);
     }
     else if(rawOnly)
@@ -942,7 +945,7 @@ void SummaryTab::update2JData(const QVariantMap &values, const QString &family,b
       const QString interpreted=key==QStringLiteral("throttle_pot_raw")&&values.contains(QStringLiteral("throttle_voltage_v"))?QString::number(values.value(QStringLiteral("throttle_voltage_v")).toDouble(),'f',2)+QStringLiteral(" V"):is2J?I18n::text(29002):QStringLiteral("--");
       setValue(globalRow,raw,interpreted);
       if(is2J)table->item(row,3)->setText(interpreted);
-      table->item(row,2)->setToolTip(raw);
+      else table->item(row,2)->setToolTip(raw);
     }
     else
     {
