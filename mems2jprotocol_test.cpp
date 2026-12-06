@@ -55,6 +55,31 @@ int main(int argc, char **argv)
         history.reset();ok&=require(history.points.isEmpty()&&history.lastAt==0&&history.sequence==0,
             "235 session reset clears only its history");
     }
+    // Lot 236: lack of a scheduled DTC request is not a failed DTC read.
+    {
+        QVariantMap v;
+        QByteArray fault(28,char(0));fault[0]=char(0x61);fault[1]=char(0x19);fault[12]=char(4);
+        noteFaultReadSuccess(&v,fault,true);
+        const auto stamp=MemsStructuredSample::receivedAt(v,QStringLiteral("faults_raw"));
+        const auto seq=v.value("_faults_receipt_sequence");
+        for(int i=0;i<8;++i){
+            decodeMeasurement(0x09,QByteArray::fromHex("61090384"),&v);
+            beginMeasurementAttempt(&v,0x06);
+            auto report=faultReportReceipt(v,QDateTime::currentMSecsSinceEpoch());
+            ok&=require(report.current&&report.complete&&!report.faults.isEmpty()&&
+                v.value("_faults_receipt_sequence")==seq&&
+                MemsStructuredSample::receivedAt(v,QStringLiteral("faults_raw"))==stamp,
+                "236 unrelated successful or failed requests do not invalidate or renew DTC receipt");
+        }
+        noteFaultReadFailure(&v);
+        auto report=faultReportReceipt(v,QDateTime::currentMSecsSinceEpoch());
+        ok&=require(!report.current&&!report.complete&&!report.faults.isEmpty(),
+            "236 actual DTC failure retains history without asserting current fault");
+        noteFaultReadSuccess(&v,fault,true);
+        report=faultReportReceipt(v,QDateTime::currentMSecsSinceEpoch());
+        ok&=require(report.current&&report.complete&&!report.faults.isEmpty(),
+            "236 a real DTC response restores current evidence");
+    }
     // Lots 132/141: eight common discrete outputs, three distinct states.
     {
         using S=DiscreteOutputState;

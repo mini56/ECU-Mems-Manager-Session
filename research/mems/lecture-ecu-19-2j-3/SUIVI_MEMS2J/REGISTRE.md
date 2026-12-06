@@ -433,3 +433,5 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 - Lot 234 : P06, sélecteur relecture 2J aligné sur plotColumn, métadonnées non traçables exclues sans renuméroter les mesures ni perdre les preuves; comparaison sources historiques, tests sélection individuelle/tout/rien/superposition préparés. P06 ouverte sur choix fichier et Injection. Aucun run.
 
 - Lot 235 : P06 clôturée sur sources, dossier du dernier fichier de mesures compatible et filtre de contenu par défaut; courbe Injection 2J sur réception réelle, cache sans point, coupure explicite, tracé Mode 4 préservé. Tests sources non exécutés; P08 courante, validation P12, aucun run.
+
+- Lot 236 : P08 clôturée sur sources; état général 2J qualifié avec composants, restauration de routine supprimée, vrais échecs DTC toujours orange, 81 positions et CB préservés. Cause réelle de l'alternance non prouvée, à confirmer en P12; P11 courante. Tests sources non exécutés, aucun run.

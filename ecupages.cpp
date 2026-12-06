@@ -1574,6 +1574,19 @@ void updateErrorStructuredFaults(QMainWindow *window,const QString &family,const
     if(is2J){
         received=received&&receipt.current&&!offline;
         complete=received&&complete&&receipt.complete;
+        // One qualification for the three system previews (they share
+        // m_engine_error), component lamps and fault list. Do not clear
+        // and reapply a lamp on cached, unchanged observations.
+        const auto state=MemsPartial::structuredFaultLamp(received,
+            complete&&receipt.interpreted(),!receipt.faults.isEmpty());
+        if(auto *system=window->findChild<QLedIndicator*>(QStringLiteral("m_engine_error"))){
+            const bool unknown=state==MemsPartial::Lamp::Unknown;
+            const bool on=state==MemsPartial::Lamp::On;
+            if(system->property("session261Unavailable").toBool()!=unknown){
+                system->setProperty("session261Unavailable",unknown);system->update();
+            }
+            if(system->isChecked()!=on)system->setChecked(on);
+        }
     }
     // Reuse the same structured DTC widget, without showing 2J bit panels
     // for the MEMS 3 documentary view.

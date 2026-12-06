@@ -2044,7 +2044,11 @@ void MainWindow::displayDiagnosticReceipt(MemsEcuFamily sampleFamily,
      m_mems->ecuFamily()!=sampleFamily)return;
   if (sampleFamily==MemsEcuFamily::Mems2J || sampleFamily==MemsEcuFamily::Mems3)
   {
-    restorePartialLamps(this);
+    // 2J updates its own lamps directly from each qualified receipt.
+    // Do not temporarily restore all unknown lamps to the legacy state
+    // before applying the same 2J observation again. Family/session
+    // transitions retain their existing restoration paths.
+    if(sampleFamily!=MemsEcuFamily::Mems2J)restorePartialLamps(this);
     // Each K-Line ECU has its own frame and decoder: neither uses ROSCO
     // 0x80/0x7D, and legacy adjustments must never be sent to these ECUs.
     const QString family=sampleFamily==MemsEcuFamily::Mems3
@@ -2105,12 +2109,15 @@ void MainWindow::displayDiagnosticReceipt(MemsEcuFamily sampleFamily,
     const bool faultRead=is2J?dtc.current:MemsStructuredSample::currentFaultRead(values,now);
     const bool complete=is2J?dtc.complete:values.value(QStringLiteral("_faults_complete")).toBool();
     updateErrorStructuredFaults(this,family,faults,faultRead,complete,&values);
-    if(is2J&&faultRead){
+    if(is2J){
+      if(faultRead){
       const auto packet=MemsStructuredSample::diagnosticPayload(values.value(QStringLiteral("faults_raw")));
       if(Mems2JProtocol::updateFaultAlertBaseline(packet,complete,&m_previousStructuredFaults,&m_previousStructuredFaultsValid)){
         QApplication::beep();QApplication::alert(this,3000);
       }
-      setPartialLamp(m_ui->m_engine_error,MemsPartial::structuredFaultLamp(true,dtc.interpreted(),!dtc.faults.isEmpty()));
+      }
+      // The 2J general lamp was updated with the component lamps by
+      // updateErrorStructuredFaults, from the very same qualified packet.
     }else if(faultRead){
       QSet<QString> currentFaults;
       for(const auto &fault:faults)currentFaults.insert(fault);
@@ -3849,8 +3856,8 @@ void MainWindow::onFaultCodeClearComplete()
         Mems2JProtocol::updateFaultAlertBaseline(MemsStructuredSample::diagnosticPayload(values.value(QStringLiteral("faults_raw"))),
             complete,&m_previousStructuredFaults,&m_previousStructuredFaultsValid);
     updateErrorStructuredFaults(this,family,faults,current,complete,&values);
-    setPartialLamp(m_ui->m_engine_error,MemsPartial::structuredFaultLamp(
-        current,is2J?dtc.interpreted():MemsStructuredSample::faultInterpretationComplete(values),hasFaults));
+    if(!is2J)setPartialLamp(m_ui->m_engine_error,MemsPartial::structuredFaultLamp(
+        current,MemsStructuredSample::faultInterpretationComplete(values),hasFaults));
     QMessageBox::information(this,I18n::text(7064),
         I18n::text(2982007),QMessageBox::Ok);
     return;

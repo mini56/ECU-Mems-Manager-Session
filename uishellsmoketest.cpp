@@ -741,6 +741,9 @@ bool verifyUi(MainWindow &window)
         const QByteArray packet=QByteArray::fromHex("6119000042800000180000005a000000000000000000000000000000");
         Mems2JProtocol::noteFaultReadSuccess(&dtcSample,packet,true);
         const auto dtcs=Mems2JProtocol::decodeFaults(packet);
+        auto *systemLamp=window.findChild<QLedIndicator*>(QStringLiteral("m_engine_error"));
+        const auto systemState=[&](bool on,bool unavailable){return systemLamp&&systemLamp->isChecked()==on&&
+            systemLamp->property("session261Unavailable").toBool()==unavailable;};
         Mems2JProtocol::decodeMeasurement(0x0f,QByteArray::fromHex("610f22"),&dtcSample);
         auto *throttleLed=window.findChild<QLedIndicator*>(QStringLiteral("errors2JStateLed5"));
         updateErrorStructuredFaults(&window,QStringLiteral("MEMS 2J"),dtcs,true,true,&dtcSample);
@@ -755,6 +758,18 @@ bool verifyUi(MainWindow &window)
                  help&&!help->toolTip().isEmpty()&&help->property("helpBubbleLeft").toBool()&&
                  throttleLed&&!throttleLed->isHidden()&&throttleLed->isChecked(),
                  "2J received active and inactive lamps, group indicator and help")&&ok;
+        ok=check(systemState(true,false),"236 global state uses the same positive DTC receipt")&&ok;
+        const auto faultStamp=MemsStructuredSample::receivedAt(dtcSample,QStringLiteral("faults_raw"));
+        int toggles=0;
+        const auto watch=QObject::connect(systemLamp,&QLedIndicator::toggled,systemLamp,[&](bool){++toggles;});
+        for(int i=0;i<8;++i){
+            Mems2JProtocol::decodeMeasurement(0x09,QByteArray::fromHex("61090384"),&dtcSample);
+            updateErrorStructuredFaults(&window,QStringLiteral("MEMS 2J"),{},true,true,&dtcSample);
+            ok=check(systemState(true,false),"236 ordinary updates cannot reset a known fault")&&ok;
+        }
+        QObject::disconnect(watch);
+        ok=check(toggles==0&&MemsStructuredSample::receivedAt(dtcSample,QStringLiteral("faults_raw"))==faultStamp,
+            "236 no false lamp transitions or new DTC receipt on ordinary measurements")&&ok;
         // All three analog natures and both coherence positions share ONE
         // coolant indicator. Verify actual displayed values and raw help.
         QByteArray mixed(28,char(0));mixed[0]=char(0x61);mixed[1]=char(0x19);
@@ -779,6 +794,7 @@ bool verifyUi(MainWindow &window)
         updateErrorStructuredFaults(&window,QStringLiteral("MEMS 2J"),dtcs,false,false,&dtcSample);
         ok=check(low&&!low->isChecked()&&low->property("session261Unavailable").toBool(),
                  "2J failed read must not light stale faults")&&ok;
+        ok=check(systemState(false,true),"236 unavailable read is not a healthy system or a current fault")&&ok;
         // Acknowledgement and readback use the same packet in the report
         // and the component indicators, even if an old label list is passed.
         DiagnosticPanel dtcReport;
@@ -789,6 +805,7 @@ bool verifyUi(MainWindow &window)
         ok=check(clearBit&&!clearBit->isChecked()&&clearBit->property("session261Unavailable").toBool()&&
                  dtcReport.structuredDiagnosticReport().contains(I18n::text(2974001)),
                  "2J ACK cannot reactivate pre-clear DTCs even with stale caller flags")&&ok;
+        ok=check(systemState(false,true),"236 clear ACK alone leaves general state unknown")&&ok;
         Mems2JProtocol::archiveFaultReadBeforeClear(&dtcSample);
         QByteArray readback(28,char(0));readback[0]=char(0x61);readback[1]=char(0x19);readback[12]=char(4);
         Mems2JProtocol::noteFaultReadSuccess(&dtcSample,readback,true);
@@ -802,6 +819,11 @@ bool verifyUi(MainWindow &window)
                  list&&list->toPlainText().contains(QStringLiteral("Température liquide : présent"))&&
                  !list->toPlainText().contains(QStringLiteral("Température liquide : tension basse")),
                  "2J post-clear readback preserves the present fault without resurrecting historical labels")&&ok;
+        ok=check(systemState(true,false),"236 persistent present fault keeps general state red")&&ok;
+        QByteArray healthy(28,char(0));healthy[0]=char(0x61);healthy[1]=char(0x19);
+        Mems2JProtocol::noteFaultReadSuccess(&dtcSample,healthy,true);
+        updateErrorStructuredFaults(&window,QStringLiteral("MEMS 2J"),dtcs,true,true,&dtcSample);
+        ok=check(systemState(false,false),"236 only a complete interpreted zero DTC reply establishes healthy state")&&ok;
         updateErrorDetails(&window,false,nullptr);
         ok=check(stored&&!stored->isHidden()&&legacy&&!legacy->isHidden()&&
                  stored2J&&stored2J->isHidden()&&groups2J&&groups2J->isHidden()&&
