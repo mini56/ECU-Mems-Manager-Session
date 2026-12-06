@@ -3037,6 +3037,77 @@ int runUiShellSmokeTest(QApplication &app)
                 !Mems2JRowHelp::highlight(QStringLiteral("lambda_fault1_present"),QStringLiteral("1"),QStringLiteral("Oui"),true)&&
                 !Mems2JRowHelp::highlight(QStringLiteral("engine_started"),QStringLiteral("1"),QStringLiteral("Oui"),false)&&
                 !Mems2JRowHelp::highlight(QStringLiteral("lambda_fault1_present"),QStringLiteral("--"),QStringLiteral("Oui"),false);
+            // Exact coverage of the documented mechanic catalogue in all
+            // six distributed languages, with no generic label-only bubbles.
+            const QString savedLanguage=I18n::language();
+            QHash<QString,QString> frenchHelp;
+            for(const QString &language:{QStringLiteral("fr"),QStringLiteral("en"),QStringLiteral("de"),
+                                         QStringLiteral("es"),QStringLiteral("it"),QStringLiteral("pt")}){
+                const bool loaded=I18n::load(language);
+                helpOk=helpOk&&loaded;
+                int count=0;
+                for(const auto list:{MemsStructuredDisplay::fields(false),MemsStructuredDisplay::additional2JFields()}){
+                    for(int i=0;i<list.count;++i){
+                        const auto &field=list.rows[i];
+                        const QString key=QString::fromLatin1(field.key);
+                        if(!MemsStructuredSample::mechanic2JField(key))continue;
+                        const QString tip=Mems2JRowHelp::text(key);
+                        const QString label=I18n::mems2JFieldLabel(key,field.label,field.rawLabel);
+                        helpOk=helpOk&&!tip.trimmed().isEmpty()&&tip.simplified()!=label.simplified();
+                        if(language==QStringLiteral("fr"))frenchHelp.insert(key,tip);
+                        else helpOk=helpOk&&frenchHelp.contains(key)&&tip!=frenchHelp.value(key);
+                        ++count;
+                    }
+                }
+                helpOk=helpOk&&count==167;
+            }
+            const bool restored=I18n::load(savedLanguage);
+            helpOk=helpOk&&restored&&frenchHelp.size()==167&&
+                Mems2JRowHelp::reportedFault(QStringLiteral("coolant_acquired_c"),componentBits)==coolantFault&&
+                Mems2JRowHelp::reportedFault(QStringLiteral("ambient_acquired_c"),componentBits)==ambientFault&&
+                Mems2JRowHelp::withFault(I18n::text(29000),coolantFault)==coolantFault&&
+                Mems2JRowHelp::withFault(QStringLiteral("90 °C"),coolantFault).startsWith(coolantFault)&&
+                !Mems2JRowHelp::highlight(QStringLiteral("idle_control_abort_flag"),QStringLiteral("1"),QStringLiteral("Oui"),false)&&
+                Mems2JRowHelp::highlight(QStringLiteral("throttle_strategy_state"),QStringLiteral("3"),QStringLiteral("3"),false)&&
+                !Mems2JRowHelp::highlight(QStringLiteral("throttle_strategy_state"),QStringLiteral("2"),QStringLiteral("2"),false);
+            // Exercise the real SummaryTab renderer with a received partial
+            // DTC block, without a numeric coolant or ambient measurement.
+            {
+                SummaryTab probe;
+                probe.update2JData(QVariantMap{},QStringLiteral("MEMS 2J"),false,true);
+                const QString ambientTitle=I18n::mems2JFieldLabel(QStringLiteral("ambient_c"));
+                const QString purgeTitle=I18n::mems2JFieldLabel(QStringLiteral("purge_requested_percent"));
+                auto cell=[&](const QString &title,int col)->QTableWidgetItem*{
+                    for(auto *table:probe.findChildren<QTableWidget*>())
+                        for(int row=0;row<table->rowCount();++row)
+                            if(!table->isRowHidden(row)&&table->item(row,0)&&table->item(row,0)->text()==title)
+                                return table->item(row,col);
+                    return nullptr;
+                };
+                const auto *ambientOffline=cell(ambientTitle,1);
+                const auto *purgeOffline=cell(purgeTitle,1);
+                const QString ambientTip=ambientOffline?ambientOffline->toolTip():QString();
+                const QString purgeTip=purgeOffline?purgeOffline->toolTip():QString();
+                QVariantMap sample;
+                Mems2JProtocol::noteFaultReadSuccess(&sample,faultPacket,false);
+                const bool decoded=Mems2JProtocol::decodeMeasurement(0x16,QByteArray::fromHex("61161388"),&sample);
+                probe.update2JData(sample,QStringLiteral("MEMS 2J"),true,false);
+                const auto *ambientLive=cell(ambientTitle,1);
+                const auto *purgeLive=cell(purgeTitle,1);
+                const auto *ambientRaw=cell(ambientTitle,2);
+                const auto *ambientResult=cell(ambientTitle,3);
+                helpOk=helpOk&&decoded&&!ambientTip.isEmpty()&&!purgeTip.isEmpty()&&
+                    ambientLive&&purgeLive&&ambientRaw&&ambientResult&&
+                    ambientLive->toolTip()==ambientTip&&purgeLive->toolTip()==purgeTip&&
+                    ambientRaw->text()==QStringLiteral("--")&&ambientRaw->toolTip().isEmpty()&&
+                    ambientResult->text()==ambientFault&&ambientResult->toolTip().isEmpty()&&
+                    ambientResult->data(FaultTextPresentation::FaultRole).toBool();
+                probe.update2JData(QVariantMap{},QStringLiteral("MEMS 2J"),false,true);
+                const auto *offlineAgain=cell(ambientTitle,1);
+                const auto *offlineResult=cell(ambientTitle,3);
+                helpOk=helpOk&&offlineAgain&&offlineResult&&offlineAgain->toolTip()==ambientTip&&
+                    offlineResult->text()==QStringLiteral("--")&&!offlineResult->data(FaultTextPresentation::FaultRole).toBool();
+            }
             preview=preview&&helpOk;
             logSmoke(helpOk?QStringLiteral("SESSION_356_STATIC_HELP_AND_FAULT_WITHOUT_MEASURE_PASS"):
                             QStringLiteral("SESSION_356_STATIC_HELP_AND_FAULT_WITHOUT_MEASURE_FAIL"));
@@ -3196,7 +3267,7 @@ int runUiShellSmokeTest(QApplication &app)
                             for(const QSize size:{QSize(1024,768),QSize(1366,768)}){
                                 window.resize(size);QCoreApplication::processEvents();
                                 fitRawDataPage(raw);QCoreApplication::processEvents();
-                                int count=0,temperatureHelps=0;
+                                int count=0,temperatureHelps=0,documentedHelps=0;
                                 const auto panels=raw->findChildren<QWidget*>(QStringLiteral("structured2JBytes"));
                                 geometry=geometry&&panels.size()==2;
                                 for(auto *panel:panels){
@@ -3218,12 +3289,13 @@ int runUiShellSmokeTest(QApplication &app)
                                             bottom=rect.bottom();
                                             const auto *bubble=label->findChild<QLabel*>(QStringLiteral("_ecuHelpBubble"),Qt::FindDirectChildrenOnly);
                                             if(col!=1)geometry=geometry&&label->toolTip().isEmpty()&&(!bubble||bubble->isHidden());
+                                            if(col==1&&!label->toolTip().trimmed().isEmpty())++documentedHelps;
                                             if(col==1&&label->toolTip().contains(I18n::text(2983530)))++temperatureHelps;
                                         }
                                     }
                                 }
                                 auto *scroll=qobject_cast<QScrollArea*>(tabs->widget(rawIndex));
-                                geometry=geometry&&count==MemsStructuredSample::catalogue2JDisplayRows(false).size()&&temperatureHelps==2&&
+                                geometry=geometry&&count==MemsStructuredSample::catalogue2JDisplayRows(false).size()&&documentedHelps==count&&temperatureHelps==2&&
                                     scroll&&raw->height()>scroll->viewport()->height();
                                 logSmoke(QStringLiteral("SESSION_353 raw 2J %1x%2 rows=%3 height=%4 %5")
                                     .arg(window.width()).arg(window.height()).arg(count).arg(raw->height()).arg(geometry?QStringLiteral("PASS"):QStringLiteral("FAIL")));
