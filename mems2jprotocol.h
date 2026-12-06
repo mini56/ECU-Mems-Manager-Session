@@ -1954,6 +1954,15 @@ inline bool retryWake(ReplyStatus status,bool cancelled,bool usable){
 inline bool retryConnectionBeforeKey(unsigned attempt,bool receiveDeadline,bool cancelled){
     return attempt==0&&receiveDeadline&&!cancelled;
 }
+// The idle interval can accumulate bytes from a previous initialization.
+// Preserve host-visible RX in the trace and purge input immediately before
+// beginning a new wake. A failed purge is not a clean receive boundary.
+template<class Read,class Purge,class Stop>
+inline bool prepareWakeInput(Read read,Purge purge,Stop stop){
+    if(stop())return false;
+    read();
+    return !stop()&&purge()&&!stop();
+}
 class Session
 {
 public:
@@ -1997,7 +2006,7 @@ private:
         for(unsigned attempt=0;attempt<2;++attempt){
             if(cancelled())return fail(QStringLiteral("cancelled"));
             m_receive.clear();m_lastSent.clear();m_readDeadlineExpired=false;
-            m_serial.clear(QSerialPort::AllDirections);
+            if(!m_serial.clear(QSerialPort::AllDirections))return fail(QStringLiteral("wake-initial-purge-failed"));
             if(!m_serial.setBreakEnabled(false))return fail(QStringLiteral("break-release-failed"));
             // Idle line before each independent wake; allow recovery after
             // another protocol or failed initialisation, without ECU writes.
@@ -2006,6 +2015,13 @@ private:
                 QThread::msleep(50);
             }
             note(QStringLiteral("fast-init attempt=%1 low=25 high=%2").arg(attempt+1).arg(wakeHighMs(attempt)));
+            // Bytes arriving during idle precede the new request. Keep
+            // visible residual bytes in the trace but never parse them as
+            // its response. Purge any driver-side input before asserting BREAK.
+            if(!prepareWakeInput([this](){traceReadAll();},
+                    [this](){return m_serial.clear(QSerialPort::Input);},
+                    [this,&cancelled](){return cancelled()||!transportUsable();}))
+                return fail(QStringLiteral("wake-input-boundary-failed"));
             // Prepare bytes before the time-critical interval. The timer
             // measures host API boundaries, not physical K-Line transitions.
             m_lastSent=QByteArray::fromHex("8113f7810c");
