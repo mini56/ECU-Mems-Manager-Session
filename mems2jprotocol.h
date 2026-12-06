@@ -2073,6 +2073,18 @@ inline bool waitConnectionGap(int minimumMs,Clock elapsed,Pause pause,Stop stop)
 // retransmitting or replacing the request/response context.
 inline constexpr int passiveReadGapMs(){return connectionGapMs(false);}
 inline constexpr int passiveReadTimeoutMs(){return 400+passiveReadGapMs();}
+// A checksum-validated pending reply is not a terminal refusal. Extend
+// only this same passive request, with one absolute ceiling (not a
+// deadline restarted by each additional pending reply).
+inline bool responsePendingForService(const QByteArray &payload,quint8 service){
+    return payload.size()>=3&&byte(payload,0)==0x7f&&byte(payload,1)==service&&byte(payload,2)==0x78;
+}
+inline int passiveReceiveBudget(int normal,bool pending,bool passive){
+    return pending&&passive?2*normal:normal;
+}
+inline bool passivePendingExpired(bool passive,bool pending,bool receiveExpired){
+    return passive&&pending&&receiveExpired;
+}
 template<class Exchange,class Pause,class Stop>
 inline ReplyStatus runPassiveRead(Exchange exchange,Pause pause,Stop stop){
     if(stop())return ReplyStatus::Timeout;
@@ -2265,6 +2277,9 @@ public:
             const bool refused=status==Status::Negative||status==Status::StoppedNegative;
             if(refused)retainReadRefusal(&m_values,payload,reply);
             coverage.observe(received,refused);
+            // Explicit processing-in-progress is not permission to submit
+            // another command after the extended receive window expires.
+            if(m_passivePendingExpired)return false;
             if(!received){
                 // A refusal is not a transport failure or a permanent blacklist.
                 if(status==Status::StoppedNegative||cancelled()||!transportUsable())return false;
@@ -2309,6 +2324,7 @@ public:
                 bool mayHaveSent=false;
                 const auto status=passiveReadExchange(request,QByteArray::fromHex("63"),cancelled,&reply,&mayHaveSent);
                 if(status==Status::Timeout)m_ram.finishTimeout(mayHaveSent,&m_values);
+                if(m_passivePendingExpired)return false;
             }
         }
         m_ram.finishBackgroundCycle(&m_values,supplementaryRamRequired);
@@ -2675,6 +2691,7 @@ public:
         m_primaryPosition=0; m_extraPosition=0; m_overviewPosition=0; m_ram.reset();
         m_ramResumeHint=QPair<QString,QByteArray>{};
         m_ramRecoveryReady=false;
+        m_passivePendingExpired=false;
         m_ramRecoveryUnsafeAfterActuation=false;
         m_discreteRecoveryRequired=false;
     }
@@ -2797,9 +2814,10 @@ private:
                                const std::function<bool()> &cancelled,
                                QByteArray *reply,bool *mayHaveSent=nullptr){
         if(mayHaveSent)*mayHaveSent=false;
+        m_passivePendingExpired=false;
         const auto stop=[this,&cancelled](){return cancelled()||!transportUsable();};
         return runPassiveRead([&](int timeout){
-            return exchange(command,positive,timeout,cancelled,reply,mayHaveSent);
+            return exchange(command,positive,timeout,cancelled,reply,mayHaveSent,nullptr,&m_passivePendingExpired);
         },[&](int ms){
             QElapsedTimer gap;gap.start();
             return waitConnectionGap(ms,[&gap](){return gap.elapsed();},
@@ -2809,9 +2827,10 @@ private:
     Status exchange(const QByteArray &command, const QByteArray &positive,
                     int timeout, const std::function<bool()> &cancelled,
                     QByteArray *reply,bool *mayHaveSent=nullptr,
-                    bool *receiveDeadline=nullptr)
+                    bool *receiveDeadline=nullptr,bool *pendingExpired=nullptr)
     {
         if(receiveDeadline)*receiveDeadline=false;
+        if(pendingExpired)*pendingExpired=false;
         if(mayHaveSent)*mayHaveSent=false;
         if(cancelled()||!transportUsable())return Status::Timeout;
         const auto framed=frame(command);
@@ -2850,26 +2869,28 @@ private:
             [&writeTimer](){return writeTimer.elapsed();},
             [this,&cancelled](){return cancelled()||!transportUsable();});
         if(!drained)return Status::Timeout;
-        return receive(positive,byte(command,0),timeout,cancelled,reply,receiveDeadline);
+        return receive(positive,byte(command,0),timeout,cancelled,reply,receiveDeadline,pendingExpired);
     }
     Status receive(const QByteArray &positive, quint8 service, int timeout,
                    const std::function<bool()> &cancelled, QByteArray *reply,
-                   bool *receiveDeadline=nullptr)
+                   bool *receiveDeadline=nullptr,bool *pendingExpired=nullptr)
     {
         if(receiveDeadline)*receiveDeadline=false;
+        if(pendingExpired)*pendingExpired=false;
         QElapsedTimer timer;
         timer.start();
         bool transportFailed=false;
         bool responsePending=false;
         for(;;)
         {
-            const bool stopped=transportFailed||timer.elapsed()>=timeout||cancelled();
             // Validate bytes already acquired even if the request has stopped.
             // Never perform an additional serial read after that boundary.
             QByteArray payload;
             while(takeFramedPayload(m_receive,m_lastSent,&payload))
             {
                 if(isRamReply(payload)){
+                    if(service==0x23&&m_ram.waiting()&&responsePendingForService(payload,service))
+                        responsePending=true;
                     if(m_ram.accept(payload,MemsStructuredSample::ramIdentity2J(m_values),&m_values)&&service==0x23){
                         if(reply)*reply=payload;
                         return validatedReplyStatus(byte(payload,0)==0x63,cancelled(),transportFailed||!transportUsable());
@@ -2882,7 +2903,7 @@ private:
                 if (payload.size()>=3 && byte(payload,0)==0x7F &&
                     byte(payload,1)==service)
                 {
-                    if (byte(payload,2)==0x78){
+                    if(responsePendingForService(payload,service)){
                         responsePending=true;
                         retainUnattributed21(&m_values,payload);
                         continue; // response pending, never terminal
@@ -2893,8 +2914,9 @@ private:
                 // Retain a late ordinary read without changing current fields.
                 retainUnattributed21(&m_values,payload);
             }
-            const int remaining=timeout-int(timer.elapsed());
-            if (stopped||cancelled()||remaining<=0) break;
+            const int budget=passiveReceiveBudget(timeout,responsePending,pendingExpired!=nullptr);
+            const int remaining=budget-int(timer.elapsed());
+            if(transportFailed||cancelled()||remaining<=0)break;
             // waitForBytesWritten or an earlier read can already have
             // queued RX bytes. Consume them before waiting for another event.
             const int wait=receiveWaitMs(m_serial.bytesAvailable(),remaining);
@@ -2907,10 +2929,11 @@ private:
         // Cancellation/transport failure is not a proven receive timeout.
         // Never allow an early exit from an actuator exchange to abandon
         // its response context as though it were a completed read deadline.
-        m_readDeadlineExpired=(service==0x21||service==0x23)&&
-            !cancelled()&&!transportFailed&&transportUsable()&&timer.elapsed()>=timeout;
-        if(receiveDeadline)*receiveDeadline=!responsePending&&!cancelled()&&
-            !transportFailed&&transportUsable()&&timer.elapsed()>=timeout;
+        const bool expired=!cancelled()&&!transportFailed&&transportUsable()&&
+            timer.elapsed()>=passiveReceiveBudget(timeout,responsePending,pendingExpired!=nullptr);
+        m_readDeadlineExpired=(service==0x21||service==0x23)&&expired;
+        if(receiveDeadline)*receiveDeadline=!responsePending&&expired;
+        if(pendingExpired)*pendingExpired=passivePendingExpired(true,responsePending,expired);
         return Status::Timeout;
     }
 
@@ -2926,6 +2949,7 @@ private:
     bool m_readDeadlineExpired=false;
     bool m_discreteRecoveryRequired=false;
     bool m_ramRecoveryReady=false;
+    bool m_passivePendingExpired=false;
     bool m_ramRecoveryUnsafeAfterActuation=false;
 };
 }

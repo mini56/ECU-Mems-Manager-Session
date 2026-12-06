@@ -2491,6 +2491,33 @@ int main(int argc, char **argv)
             buffered==oldSeed&&tracker.waiting(),
             "2J connection boundary cannot discard an outstanding RAM context");
     }
+    // Lot 225: pending is not permission to start another request.
+    {
+        const int base=passiveReadTimeoutMs();
+        for(quint8 service:{quint8(0x21),quint8(0x23)}){
+            const auto pending=QByteArray::fromHex(service==0x21?"7f2178":"7f2378");
+            QByteArray input=frame(pending),decoded;
+            ok&=require(takeFramedPayload(input,{},&decoded)&&
+                responsePendingForService(decoded,service)&&
+                !responsePendingForService(decoded,service==0x21?0x23:0x21),
+                "225 only a validated pending for current service extends its deadline");
+            ok&=require(!responsePendingForService(QByteArray::fromHex("7f21"),service)&&
+                !responsePendingForService(QByteArray::fromHex("7f2331"),service),
+                "225 incomplete or terminal negative never extends deadline");
+            ok&=require(passiveReceiveBudget(base,false,true)==450&&
+                passiveReceiveBudget(base,true,true)==900&&
+                passiveReceiveBudget(base,true,false)==450,
+                "225 one absolute pending ceiling for passive reads only");
+            for(int n=0;n<8;++n)
+                ok&=require(passiveReceiveBudget(base,true,true)==900,
+                    "225 repeated pending never pushes absolute deadline");
+            ok&=require(!passivePendingExpired(true,true,false)&&
+                !passivePendingExpired(true,false,true)&&
+                !passivePendingExpired(false,true,true)&&
+                passivePendingExpired(true,true,true),
+                "225 persistent pending at passive deadline requires stop");
+        }
+    }
     // Lot 224: exactly one exchange, including the receive extension,
     // before a cancellable quiet interval. No resend during the grace.
     {

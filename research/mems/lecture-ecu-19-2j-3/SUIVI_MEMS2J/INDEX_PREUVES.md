@@ -378,3 +378,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - Lot 223 : retrait ciblé du masquage de l'aiguille Injection refusé par l'utilisateur; recherche de la cause des valeurs indisponibles (RAM, invalidation, cadence RX→TX, volume de requêtes). 50 ms ACR4 documentés, pas de changement de temporisation sans décision ni preuve d'efficacité. P04 ouverte, aucun run.
 
 - Lot 224 : lecture automatique 2J 21/23, réception 450 ms dans le même échange (sans retransmission), repos 50 ms après tentative, annulation et commandes actives préservées. Tests source préparés, non exécutés. P04 ouverte : exclusivité après timeout, pending et rotation à examiner; aucun run.
+
+- Lot 225 : pending explicite 21/23 en lecture automatique, même contexte sans retransmission, plafond 900 ms absolu puis arrêt de cycle si irrésolu. Délai normal 450 ms et repos 50 ms conservés; silence sans pending et rotation à examiner. Tests sources non exécutés; aucun run.
