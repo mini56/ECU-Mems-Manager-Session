@@ -1710,15 +1710,21 @@ bool MainWindow::showOfflineEcuPresentation(const QString &selection)
         updateErrorStructuredFaults(this,family,{},false,false,&absent,true);
         // Only existing display widgets are affected. Restore them before
         // detection, including on an ECU of a different generation.
-        if(is3)hideNamed("actuatorListCard");
-        for(const char *name:{"actuatorRevCounterTestCard","actuatorGaugeTestCard",
-            "m_saveAdjustmentsButton","m_resetAdjustmentsButton","m_fuel_trim_plusButton","m_fuel_trim_minusButton",
+        if(is3){
+            hideNamed("actuatorListCard");
+            for(const char *name:{"actuatorRevCounterTestCard","actuatorGaugeTestCard",
+                "m_IACMinusButton","m_IACPlusButton","m_moveIACButton"})
+                hideNamed(name);
+            if(auto *section=findChild<QWidget*>(QStringLiteral("actuatorStepperControls")))
+                for(auto *slider:section->findChildren<QSlider*>())hide(slider);
+        }
+        // 2J retains the existing instrument and stepper presentation offline.
+        // Their unsupported commands remain disabled by the existing eligibility checks.
+        for(const char *name:{"m_saveAdjustmentsButton","m_resetAdjustmentsButton","m_fuel_trim_plusButton","m_fuel_trim_minusButton",
             "m_idle_decay_plusButton","m_idle_decay_minusButton","m_idle_speed_plusButton","m_idle_speed_minusButton",
             "m_ignition_advance_plusButton","m_ignition_advance_minusButton","emi_idledecay","e_IdleDecay_lcd",
-            "m_IACMinusButton","m_IACPlusButton","m_moveIACButton","lineEdit_3"})
+            "lineEdit_3"})
             hideNamed(name);
-        if(auto *section=findChild<QWidget*>(QStringLiteral("actuatorStepperControls")))
-            for(auto *slider:section->findChildren<QSlider*>())hide(slider);
         if(auto *page=findChild<QWidget*>(QStringLiteral("ecu_rosco_tab")))
             for(auto *box:page->findChildren<QGroupBox*>())hide(box);
         if(is3){

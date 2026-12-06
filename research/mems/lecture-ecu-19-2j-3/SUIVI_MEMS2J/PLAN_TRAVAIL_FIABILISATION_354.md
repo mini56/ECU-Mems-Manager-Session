@@ -24,6 +24,8 @@ Référence de départ : ecd6f76e3b4cc4b0d0cbb5fdadcc6c2726543b15. Objectif : re
 
 **Lot 239 — correction de présentation explicitement autorisée :** statut 2J dans À propos et encadré de l'avertissement ECU par défaut. P01–P12 inchangées; validation visuelle réservée à P12.
 
+**Lot 240 : présentation Actionneurs MEMS 2J alignée sur la référence 1.6 : suppression du stretch réservé à la grille historique masquée, titre et lignes réparties, libellés existants Activé/Désactivé/Tester, arrêt individuel distinct du forçage OFF. Ajout visuel des boutons injecteur, bobine et désactivation générale, sans connexion ni activation (exclus du rafraîchissement des commandes). Panneaux instruments et pas-à-pas conservés hors connexion 2J, commandes non qualifiées désactivées; slider 2J désactivé et restauré au changement de famille. Aucun changement de commande, temporisation, protection, DLL ou présentation 1.6. Contrôle sur sources seulement; P10 reportée, P12 en attente, aucun run.**
+
 ## Règles d'exécution
 
 - Suivre strictement P01 à P12. Ne pas ouvrir la ligne suivante tant que la ligne courante n'est pas terminée; si un obstacle empêche réellement sa clôture, le documenter, laisser la case vide et ne pas passer à la suite sans décision de l'utilisateur. Ne pas recommencer les travaux déjà prouvés.

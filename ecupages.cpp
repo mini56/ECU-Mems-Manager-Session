@@ -682,6 +682,11 @@ static void refreshDiscrete2JButtons(QWidget *panel,MEMSInterface *worker)
         !token&&!panel->property("discreteRecovery").toBool();
     if(auto *duty=panel->findChild<QDoubleSpinBox*>(QStringLiteral("actuator2JPurgeDuty")))duty->setEnabled(ready);
     for(auto *button:panel->findChildren<QPushButton*>()){
+        // Pure presentation placeholders must never enter the live command path.
+        if(!button->property("discreteAction").isValid()){
+            button->setEnabled(false);
+            continue;
+        }
         const bool stop=button->property("discreteAction").toInt()==2;
         button->setEnabled(stop?(live&&token&&button->property("discreteId").toInt()==activeId):ready);
     }
@@ -697,7 +702,12 @@ static void buildDiscrete2JControls(QMainWindow *window,QWidget *page,QFrame *le
     layout->setContentsMargins(6,4,6,4);
     layout->setSpacing(4);
     auto *grid=new QGridLayout;
-    grid->setHorizontalSpacing(5);grid->setVerticalSpacing(3);
+    grid->setHorizontalSpacing(9);grid->setVerticalSpacing(2);
+    panel->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Expanding);
+    auto *title=new QLabel(I18n::text(4002),panel);
+    title->setAlignment(Qt::AlignCenter);
+    title->setFixedHeight(title->fontMetrics().height()+10);
+    layout->addWidget(title);
     auto *status=new QLabel(panel);
     status->setObjectName(QStringLiteral("actuatorDiscrete2JResult"));
     status->setWordWrap(true);
@@ -717,6 +727,8 @@ static void buildDiscrete2JControls(QMainWindow *window,QWidget *page,QFrame *le
     for(const auto &entry:rows){
         auto *label=new QLabel(entry.label,panel);
         label->setWordWrap(true);
+        label->setAlignment(Qt::AlignLeft|Qt::AlignVCenter);
+        label->setMinimumHeight(26);
         grid->addWidget(label,row,0);
         const bool purge=entry.id==0xb1;
         QDoubleSpinBox *duty=nullptr;
@@ -729,16 +741,14 @@ static void buildDiscrete2JControls(QMainWindow *window,QWidget *page,QFrame *le
         }
         for(int action=0;action<3;++action){
             if(purge&&action==1)continue;
-            const auto title=purge&&action==0?discrete2JText("Tester","Test","Testen","Test","Probar","Testar","Testen"):
-                action==0?discrete2JText("Test marche","Test ON","Test EIN","Test ON","Prueba ON","Teste ON","Test AAN"):
-                action==1?discrete2JText("Test arrêt","Test OFF","Test AUS","Test OFF","Prueba OFF","Teste OFF","Test UIT"):
-                I18n::text(2971804);
+            // Reuse the legacy vocabulary, keeping release distinct from forced OFF.
+            const auto title=I18n::text(action==2?2971804:purge?4012:action==0?4009:4010);
             auto *button=new QPushButton(title,panel);
             button->setObjectName(QStringLiteral("discrete2J_%1_%2").arg(entry.id,2,16,QChar('0')).arg(action));
             button->setProperty("discreteId",int(entry.id));
             button->setProperty("discreteAction",action);
             button->setMinimumHeight(26);
-            button->setSizePolicy(QSizePolicy::Preferred,QSizePolicy::Preferred);
+            button->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Preferred);
             button->setEnabled(false);
             grid->addWidget(button,row,purge&&action==0?2:action+1);
             QObject::connect(button,&QPushButton::clicked,panel,[panel,worker,status,window,entry,action,duty](){
@@ -780,9 +790,32 @@ static void buildDiscrete2JControls(QMainWindow *window,QWidget *page,QFrame *le
         }
         ++row;
     }
+    // Display the three requested controls without any ECU signal or command.
+    const auto placeholder=[&](int labelKey,int buttonKey,const char *name,int span){
+        auto *label=new QLabel(I18n::text(labelKey),panel);
+        label->setWordWrap(true);
+        label->setAlignment(Qt::AlignLeft|Qt::AlignVCenter);
+        auto *button=new QPushButton(I18n::text(buttonKey),panel);
+        button->setObjectName(QString::fromLatin1(name));
+        button->setMinimumHeight(26);
+        button->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Preferred);
+        button->setEnabled(false);
+        grid->addWidget(label,row,0);
+        grid->addWidget(button,row,1,1,span);
+        ++row;
+    };
+    placeholder(4040,4041,"actuator2JInjectorPlaceholder",1);
+    placeholder(4042,4043,"actuator2JCoilPlaceholder",1);
+    placeholder(4044,2972418,"actuator2JResetPlaceholder",3);
     grid->setColumnStretch(0,2);
     for(int col=1;col<=3;++col)grid->setColumnStretch(col,1);
-    layout->addLayout(grid);layout->addWidget(status);layout->addStretch(1);
+    const int rowMinimum=qMax(28,2*panel->fontMetrics().lineSpacing()+4);
+    for(int i=0;i<row;++i){
+        grid->setRowMinimumHeight(i,rowMinimum);
+        grid->setRowStretch(i,1);
+    }
+    layout->addLayout(grid,1);
+    layout->addWidget(status);
     static_cast<QVBoxLayout*>(left->layout())->addWidget(panel,1);
     panel->hide();
     QObject::connect(worker,&MEMSInterface::discrete2JTestFinished,panel,
@@ -1808,6 +1841,15 @@ void update2JActuatorControls(QMainWindow *window,bool show2J,bool connected)
     const bool previouslyShown=panel->property("discreteShown").toBool();
     if(show2J!=previouslyShown){
         if(auto *legacy=window->findChild<QWidget*>(QStringLiteral("layoutWidget_4")))legacy->setVisible(!show2J);
+        // The hidden legacy grid sits inside a stretched horizontal layout.
+        // Remove its vertical stretch only in the 2J presentation.
+        if(auto *leftLayout=qobject_cast<QVBoxLayout*>(panel->parentWidget()->layout())){
+            const int index=leftLayout->indexOf(panel);
+            if(index>0&&leftLayout->itemAt(index-1)->layout())
+                leftLayout->setStretch(index-1,show2J?0:1);
+        }
+        if(auto *slider=window->findChild<QSlider*>(QStringLiteral("m_iacPositionSlider")))
+            slider->setEnabled(!show2J);
         panel->setVisible(show2J);
         panel->setProperty("discreteShown",show2J);
     }
