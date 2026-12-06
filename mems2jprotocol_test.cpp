@@ -3967,8 +3967,6 @@ int main(int argc, char **argv)
             expandedDisplayMax2J(100,upper,50,100,true)==200&&
             expandedDisplayMin2J(-100,lower,50,100,true)==-200,
             "222 transient gauge bounds remain stable on missing or smaller readings");
-        ok&=require(drawMeasurementNeedle(true,false)&&!drawMeasurementNeedle(true,true)&&
-            drawMeasurementNeedle(false,true),"222 live missing needle only, real zero and legacy retained");
     }
     // P04: reproduce the exact reference backup words at their temperature
     // destinations, not ADC input values. This synthetic block is NOT a

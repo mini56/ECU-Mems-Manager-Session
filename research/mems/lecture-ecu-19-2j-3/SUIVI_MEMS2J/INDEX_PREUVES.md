@@ -374,3 +374,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - Lot 221 : P02 clôturée sur sources. Contrôle de dépendances et scénario source de bout en bout (enveloppe corrompue du lot 207, reste synthétique) : reprise bornée, ordre de rotation, valeurs RAM et ordinaires, preuves JSON et consommateurs numériques. Tests non exécutés; validation réelle et limite du quota en P12. P04 courante; aucun run.
 
 - Lot 222 : P04, cadrans Injection 2J (aiguille indisponible, stabilité des bornes, source numérique commune) et décimales du diagnostic automatique corrigés, autres familles et données originales préservées. Courbes réservées à P06; tests sources non exécutés; P04 ouverte, aucun run.
+
+- Lot 223 : retrait ciblé du masquage de l'aiguille Injection refusé par l'utilisateur; recherche de la cause des valeurs indisponibles (RAM, invalidation, cadence RX→TX, volume de requêtes). 50 ms ACR4 documentés, pas de changement de temporisation sans décision ni preuve d'efficacité. P04 ouverte, aucun run.

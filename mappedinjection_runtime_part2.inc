@@ -15,7 +15,6 @@
         // Restore the original 1.3/1.6/1.9 presentation after a 2J session.
         if(m_structuredPresentation){
             m_structuredPresentation=false;
-            for(auto *card:{m_final,m_base,m_transient,m_counter})card->setLive2J(false);
             m_final->setRange(0,20);m_base->setRange(0,20);
             m_final->setTitle(I18n::text(7901));
             m_transient->setUnit(QStringLiteral("ms"));m_transient->setRange(0,5);
@@ -108,7 +107,6 @@
         m_baseAddr=m_transientAddr=m_counterAddr=0;
         if(!m_structuredPresentation||!live)resetStructured2JScales();
         m_structuredPresentation=true;
-        for(auto *card:{m_final,m_base,m_transient,m_counter})card->setLive2J(live);
         m_final->setTitle(I18n::text(297419624));
         m_base->setTitle(I18n::text(7902));
         m_transient->setTitle(I18n::text(297419625));
