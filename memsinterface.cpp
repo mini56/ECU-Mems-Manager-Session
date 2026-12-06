@@ -538,6 +538,12 @@ void MEMSInterface::runServiceLoop()
           ? (m_mems2j && m_mems2j->readCycle(cancelled,(needs2J&1)!=0,(needs2J&2)!=0))
           : (m_mems3 && m_mems3->readCycle(cancelled));
       bool recoverRam=false;
+      // A genuinely productive background RAM sweep permits one further
+      // recovery after a later independent loss. A reconnect or ordinary
+      // data alone can never restore this credit.
+      if(ok&&family==MemsEcuFamily::Mems2J&&m_mems2j&&
+         m_mems2j->takeRamRecoveryProgress()&&!cancelled())
+          Mems2JProtocol::replenishRamRecoveryAllowance(m_ramRecoveryAllowance,true);
       if(ok&&family==MemsEcuFamily::Mems2J&&m_mems2j&&m_mems2j->ramRecoveryReady()&&
          supplementaryRam2JRequired()&&!cancelled()&&diagnosticMode()==MemsDiagnosticMode::Normal){
           // This is a complete worker transaction boundary. Do not interrupt
