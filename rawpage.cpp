@@ -18,6 +18,7 @@
 #include <QDateTime>
 #include "i18n.h"
 #include "mems_structured_sample_qt.h"
+#include "mems2jrowhelp.h"
 #include <QWidget>
 #include <QtMath>
 
@@ -194,14 +195,6 @@ void clearRawData2JBytes(QWidget *page)
     set2JScroll(page,false);
     fitRawDataPage(page);
 }
-// Lot 130: describe the ECU's internal coherence check without inferring a DTC from live values.
-QString raw2JTemperatureHelp(const QString &key)
-{
-    if(key==QStringLiteral("coolant_c")||key==QStringLiteral("oil_c")||
-       key==QStringLiteral("coolant_acquired_c")||key==QStringLiteral("oil_acquired_c"))
-        return I18n::text(2983530);
-    return {};
-}
 void updateRawData2JBytes(QWidget *page,const QVariantMap &values,bool offline)
 {
     if(!page)return;
@@ -274,20 +267,17 @@ void updateRawData2JBytes(QWidget *page,const QVariantMap &values,bool offline)
             const QString offset=entry.address.section(QLatin1Char(' '),1);
             const QString text[]={address,entry.description.isEmpty()?I18n::text(29063).arg(offset.isEmpty()?entry.address:offset):I18n::mems2JAdditionalLabel(entry.translationKey,entry.description),
                 entry.received,offline?QStringLiteral("--"):entry.received==QStringLiteral("--")?I18n::text(29000):entry.current?interpreted:interpreted+QStringLiteral(" — ")+I18n::text(2974001)};
-            // Only the description can own help. Do not repeat received/calculated
-            // values or an offline placeholder in four identical bubbles.
-            QStringList help;
-            const QString temperatureHelp=raw2JTemperatureHelp(entry.translationKey);
-            if(!temperatureHelp.isEmpty())help<<temperatureHelp;
-            if(entry.address!=address)help<<I18n::text(29062).arg(entry.address);
-            if(offline&&!entry.documentaryUnit.isEmpty()&&entry.documentaryUnit!=QStringLiteral("0/1"))
-                help<<entry.documentaryUnit;
-            if(!offline&&entry.at>0)help<<QDateTime::fromMSecsSinceEpoch(entry.at).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss.zzz"));
-            if(!offline&&!entry.current)help<<I18n::text(2974001);
-            const QString tip=help.join(QLatin1Char('\n'));
+            // Help is permanent and independent of reception or connection.
+            const QString tip=Mems2JRowHelp::text(entry.translationKey);
+            const bool fault=Mems2JRowHelp::highlight(entry.translationKey,entry.received,entry.hex,offline);
             for(int col=0;col<4;++col){
                 auto *label=qobject_cast<QLabel*>(layout->itemAtPosition(row,col)->widget());
                 if(label->text()!=text[col])label->setText(text[col]);
+                const bool cellFault=fault&&col!=0;
+                if(label->property("ecuConfirmedFaultText").toBool()!=cellFault){
+                    label->setProperty("ecuConfirmedFaultText",cellFault);
+                    applyRawLabelColor(label,FaultTextPresentation::darkTheme());
+                }
                 const QString cellTip=col==1?tip:QString();
                 if(label->toolTip()!=cellTip)label->setToolTip(cellTip);
                 if(col==1&&label->property("sessionRawStaticHelp").toString()!=tip)
