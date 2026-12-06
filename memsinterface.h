@@ -25,6 +25,7 @@
 #include "protocolcontext.h"
 #include "mems16na_session_evidence.h"
 #include "mems_sample_availability.h"
+#include "mems2j_acquisition_scope.h"
 
 // The recording consumer receives a value copy, not a notification to
 // reread the mutable live cache after the worker has acquired another sample.
@@ -61,10 +62,11 @@ public:
     void setDirectMems2J(bool enabled){m_directMems2J.storeRelease(enabled?1:0);}
     // Keep ordinary polling priority independent of supplementary RAM demand.
     // Both flags are published together, and sampled once per 2J cycle.
+    void set2JAcquisitionScope(int scope,bool recording){
+        m_acquisitionNeeds2J.storeRelease(Mems2JAcquisition::requestedScope(scope,recording));
+    }
     void set2JAcquisitionNeeds(bool overviewOnly,bool recording){
-        // Automatic PC buffering is passive. Only the explicit recording
-        // request expands acquisition to the complete measurement plan.
-        m_acquisitionNeeds2J.storeRelease(overviewOnly&&!recording?2:1);
+        set2JAcquisitionScope(overviewOnly?Mems2JAcquisition::Overview:Mems2JAcquisition::Full,recording);
     }
     int acquisitionNeeds2J() const{return m_acquisitionNeeds2J.loadAcquire();}
     bool supplementaryRam2JRequired() const{return (acquisitionNeeds2J()&1)!=0;}

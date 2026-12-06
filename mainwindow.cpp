@@ -1051,11 +1051,14 @@ void MainWindow::update2JAcquisitionNeeds(bool recordingOverride)
 {
   if(!m_mems||!m_logger||!m_ui->Tab_main)return;
   auto *page=m_ui->Tab_main->currentWidget();
-  auto *overview=findChild<QWidget*>(QStringLiteral("overview_tab"));
-  // Recognize the actual page, including a possible scroll-area wrapper.
-  // Any unknown page keeps the existing full acquisition.
-  const bool overviewOnly=page&&overview&&(page==overview||page->isAncestorOf(overview));
-  m_mems->set2JAcquisitionNeeds(overviewOnly,recordingOverride||m_logger->recordingRequested());
+  const auto contains=[&](const char *name){
+      auto *target=findChild<QWidget*>(QString::fromLatin1(name));
+      return page&&target&&(page==target||page->isAncestorOf(target));
+  };
+  using namespace Mems2JAcquisition;
+  const int scope=contains("overview_tab")?Overview:contains("injection_tab")?Injection:
+      contains("emission_tab")?Settings:contains("errors")?Errors:contains("actuators")?Actuators:Full;
+  m_mems->set2JAcquisitionScope(scope,recordingOverride||m_logger->recordingRequested());
 }
 
 void MainWindow::startConnectionAttempt(const QString &origin)

@@ -417,3 +417,5 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 - Lot 226 : P04, sept lectures prévues hors Aperçu au lieu de huit, blocs rapides groupés 06/0C/0A à chaque cycle, températures et DTC en rotation; 34 ID conservés et replis sur champs manquants. Tests source 84 cycles non exécutés; silence et Aperçu restant, aucun run.
 
 - Lot 227 : ordre utilisateur 06/12 — en mode normal, acquisition limitée à la page et tampon PC passif permanent; fonction Enregistrement explicite = acquisition complète, arrêt = retour à la page. Première correction : demande d'enregistrement prise en compte et publiée à l'ouverture réussie, contrôle source préparé. Sélection des autres pages encore à terminer P04. Aucun run.
+
+- Lot 228 : acquisition 2J par page (Aperçu, Injection, Réglages, Erreurs, Actionneurs), sélection des fenêtres RAM, enregistrement explicite complet, aucun balayage général en pages ciblées; tests sources préparés non exécutés. Transitions et autres onglets à contrôler. 1.6 exclu, aucun run.

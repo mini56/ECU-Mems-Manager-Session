@@ -19,6 +19,7 @@
 #include <QtGlobal>
 #include <functional>
 #include "mems_structured_sample_qt.h"
+#include "mems2j_acquisition_scope.h"
 
 namespace Mems2JProtocol {
 
@@ -1219,6 +1220,65 @@ inline bool ordinaryPollRequired(const PollCoverage &coverage,int index,int sche
     return (overview||fastFallback||(temperatureGroupScheduled&&temperatureFallback))&&
         overviewFallbackNeeded(id,values,before);
 }
+// Page-specific polling is a separate plan, not a filter on an already
+// advanced complete rotation. No background scan of unrelated block IDs.
+struct ScopedPollPlan {QList<quint8> ids;int scheduled=0;};
+inline ScopedPollPlan scopedPollPlan(int scope,unsigned cycle,bool needIdentity){
+    using namespace Mems2JAcquisition;
+    ScopedPollPlan p;
+    QList<quint8> slow;
+    switch(scope){
+    case Overview:p.ids={0x06,0x0C,0x0A,0x0B};slow={0x00,0x10,0x12,0x0F,0x13,0x19};break;
+    case Injection:p.ids={0x0C};break;
+    case Settings:p.ids={0x06,0x0A,0x21,0x12};slow={0x3A,0x0F,0x13,0x19};break;
+    case Errors:p.ids={0x19,0x11,0x0F,0x13};break;
+    case Actuators:p.ids={0x06,0x12};slow={0x00,0x19};break;
+    default:return p;
+    }
+    if(!slow.isEmpty()){
+        const unsigned n=unsigned(slow.size());
+        for(unsigned i=0;i<2&&i<n;++i)p.ids.append(slow.at((cycle*2+i)%n));
+    }
+    // Preserve global new-fault notifications on Injection at reduced
+    // frequency; identification is requested only while evidence is missing.
+    if(scope==Injection&&cycle%4==0)p.ids.append(0x19);
+    if(needIdentity&&cycle%4==0){
+        static const quint8 identities[]={0x0e,0x32,0x33};
+        p.ids.append(identities[(cycle/4)%3]);
+    }
+    p.scheduled=p.ids.size();
+    if(scope==Overview||scope==Settings||scope==Actuators){
+        for(quint8 id:{quint8(0x07),quint8(0x08),quint8(0x09)})
+            if((scope==Overview||id==0x09)&&!p.ids.contains(id))p.ids.append(id);
+    }
+    if((scope==Overview||scope==Actuators)&&p.ids.contains(0x00)){
+        if(!p.ids.contains(0x01))p.ids.append(0x01);
+        if(scope==Overview&&!p.ids.contains(0x03))p.ids.append(0x03);
+    }
+    return p;
+}
+inline bool scopedOrdinaryRequired(const ScopedPollPlan &p,int index,const QVariantMap &values,qulonglong before){
+    return index<p.scheduled||overviewFallbackNeeded(p.ids.at(index),values,before);
+}
+inline bool ramFieldNeededByScope(const QString &key,int scope){
+    using namespace Mems2JAcquisition;
+    switch(scope){
+    case Full:return true;
+    case Injection:return key.startsWith(QStringLiteral("injection_"));
+    case Settings:return key.startsWith(QStringLiteral("ignition_"))&&key.endsWith(QStringLiteral("_deg"));
+    case Errors:return MemsStructuredSample::complementaryLambda2JField(key)||
+        MemsStructuredSample::complementaryBackup2JField(key)||
+        MemsStructuredSample::complementaryCommunication2JField(key)||
+        MemsStructuredSample::complementaryStorage2JField(key)||
+        MemsStructuredSample::complementaryEngine2JField(key);
+    default:return false;
+    }
+}
+inline bool ramWindowNeededByScope(const Ram2JRead &read,int scope){
+    if(scope==Mems2JAcquisition::Full)return true;
+    for(const auto &field:read.fields)if(ramFieldNeededByScope(field.key,scope))return true;
+    return false;
+}
 // Track each field by the block which actually supplied it, not by
 // firmware or a fixed wall-clock limit. A new attempt invalidates only
 // fields owned by that block; their historical values are preserved.
@@ -1447,29 +1507,47 @@ public:
         clearBackgroundCoverage();
         m_backgroundSweepComplete=false;
     }
-    QByteArray begin(const QString &identity,QVariantMap *values){
+    QByteArray begin(const QString &identity,QVariantMap *values,int scope=Mems2JAcquisition::Full){
         if(!values)return {};
         synchronize(identity,values);
-        if(m_waiting)return {};
-        if(m_plan.isEmpty())return {};
-        const auto request=startRead(m_plan.at(m_next%m_plan.size()),identity,values);
-        if(!request.isEmpty())m_next=(m_next+1)%m_plan.size();
-        return request;
+        if(m_waiting||m_plan.isEmpty())return {};
+        for(int i=0;i<m_plan.size();++i){
+            const int pos=(m_next+i)%m_plan.size();
+            if(!ramWindowNeededByScope(m_plan.at(pos),scope))continue;
+            const auto request=startRead(m_plan.at(pos),identity,values);
+            if(!request.isEmpty())m_next=(pos+1)%m_plan.size();
+            return request;
+        }
+        return {};
     }
     // Page/recording policy affects only the automatic RAM rotation.
     // Pausing must neither advance the cursor nor discard an outstanding 23.
-    QByteArray beginBackground(const QString &identity,QVariantMap *values,bool required){
-        const auto request=required?begin(identity,values):QByteArray{};
+    QByteArray beginBackground(const QString &identity,QVariantMap *values,bool required,int scope=Mems2JAcquisition::Full){
+        if(!required||m_waiting)return {};
+        if(scope!=m_backgroundScope){
+            clearBackgroundCoverage();
+            m_backgroundSweepComplete=false;
+            m_backgroundScope=scope;
+        }
+        const auto request=begin(identity,values,scope);
         if(!request.isEmpty())m_backgroundRead=true;
         return request;
     }
-    void finishBackgroundCycle(QVariantMap *values,bool required){
+    void finishBackgroundCycle(QVariantMap *values,bool required,int scope=Mems2JAcquisition::Full){
         // Keep received bytes/timestamps for historical evidence, but do
         // not present the deliberately unpolled RAM cache as a live sample.
         // A late terminal response may resolve its original context during
         // an ordinary exchange; no reset or address reassignment occurs.
-        if(!required&&values&&!values->value(QStringLiteral("_ram_field_addresses")).toMap().isEmpty())
-            invalidateRam2JFields(values);
+        if(!values)return;
+        if(!required){
+            if(!values->value(QStringLiteral("_ram_field_addresses")).toMap().isEmpty())invalidateRam2JFields(values);
+        }else if(scope!=Mems2JAcquisition::Full){
+            auto available=values->value(QStringLiteral("_measurement_available")).toMap();
+            const auto addresses=values->value(QStringLiteral("_ram_field_addresses")).toMap();
+            for(auto it=addresses.cbegin();it!=addresses.cend();++it)
+                if(!ramFieldNeededByScope(it.key(),scope))available.insert(it.key(),false);
+            values->insert(QStringLiteral("_measurement_available"),available);
+        }
     }
     // On-demand readback shares the exact same outstanding-request context.
     // It does not insert a second 8-byte window into ordinary rotation.
@@ -1605,7 +1683,9 @@ private:
         if(m_plan.isEmpty())return;
         m_backgroundCoverage.insert(request);
         m_backgroundHasDecodedData=m_backgroundHasDecodedData||decodedData;
-        if(m_backgroundCoverage.size()==m_plan.size()){
+        int expected=0;
+        for(const auto &window:m_plan)if(ramWindowNeededByScope(window,m_backgroundScope))++expected;
+        if(expected>0&&m_backgroundCoverage.size()==expected){
             if(m_backgroundHasDecodedData)m_backgroundSweepComplete=true;
             clearBackgroundCoverage();
         }
@@ -1634,6 +1714,7 @@ private:
     QList<Ram2JRead> m_plan;
     Ram2JRead m_read{};
     bool m_backgroundRead=false;
+    int m_backgroundScope=Mems2JAcquisition::Full;
     QSet<QByteArray> m_backgroundCoverage;
     bool m_backgroundHasDecodedData=false;
     bool m_backgroundSweepComplete=false;
@@ -2258,24 +2339,28 @@ private:
 
 public:
     bool readCycle(const std::function<bool()> &cancelled,
-                   bool supplementaryRamRequired=true,bool overviewPriority=false)
+                   bool supplementaryRamRequired=true,bool overviewPriority=false,int requestedScope=0)
     {
         m_ramRecoveryReady=false;
         if (!isOpen() || cancelled()) return false;
         const auto unresolvedAtStart=m_ram.unresolvedGeneration();
         const auto before=m_values.value(QStringLiteral("_receipt_sequence")).toULongLong();
-        // The worker chooses acquisition according to the active page.
-        // Recording is passive (lot 173). Keep the existing overview-only
-        // caller semantics and the independent RAM safety context.
-        const bool overviewOnly=overviewPriority||!supplementaryRamRequired;
-        const auto ids=overviewOnly?overviewPollPlan(m_overviewPosition):pollPlan(m_primaryPosition,m_extraPosition);
-        const int scheduled=overviewOnly?overviewScheduledPollCount():scheduledPollCount();
+        using namespace Mems2JAcquisition;
+        const int scope=requestedScope?requestedScope:(overviewPriority||!supplementaryRamRequired?Overview:Full);
+        const bool scoped=scope!=Full;
+        if(scope!=m_lastAcquisitionScope){m_scopeCycle=0;m_lastAcquisitionScope=scope;}
+        const auto pagePlan=scoped?scopedPollPlan(scope,m_scopeCycle++,ramIdentityMissing()):ScopedPollPlan{};
+        const auto ids=scoped?pagePlan.ids:pollPlan(m_primaryPosition,m_extraPosition);
+        const int scheduled=scoped?pagePlan.scheduled:scheduledPollCount();
+        const bool overviewOnly=scope==Overview;
         const bool temperatureGroupScheduled=ids.mid(0,scheduled).contains(0x00);
         PollCoverage coverage;
         for(int index=0;index<ids.size();++index)
         {
             const quint8 id=ids.at(index);
-            if(!ordinaryPollRequired(coverage,index,scheduled,overviewOnly,id,m_values,before,temperatureGroupScheduled))continue;
+            const bool required=scoped?scopedOrdinaryRequired(pagePlan,index,m_values,before):
+                ordinaryPollRequired(coverage,index,scheduled,overviewOnly,id,m_values,before,temperatureGroupScheduled);
+            if(!required)continue;
             if(cancelled()||!transportUsable())return false;
             QByteArray payload;
             payload.append(char(0x21)); payload.append(char(id));
@@ -2330,7 +2415,7 @@ public:
                 m_ramResumeHint=QPair<QString,QByteArray>{};
             }
             const auto request=clearContext&&!cancelled()&&transportUsable()&&m_serial.bytesAvailable()==0
-                ?m_ram.beginBackground(identity,&m_values,supplementaryRamRequired):QByteArray{};
+                ?m_ram.beginBackground(identity,&m_values,supplementaryRamRequired,scope):QByteArray{};
             if(!request.isEmpty()){
                 QByteArray reply;
                 bool mayHaveSent=false;
@@ -2339,7 +2424,7 @@ public:
                 if(m_passivePendingExpired)return false;
             }
         }
-        m_ram.finishBackgroundCycle(&m_values,supplementaryRamRequired);
+        m_ram.finishBackgroundCycle(&m_values,supplementaryRamRequired,scope);
         // Give a late reply the following ordinary cycle to resolve its
         // original address. Ordinary replies do NOT authorize clearing it.
         // Ask the owner for the existing close/reconnect path only if RAM
@@ -2700,7 +2785,7 @@ public:
         if (m_serial.isOpen()) m_serial.close();
         m_receive.clear(); m_lastSent.clear();m_readDeadlineExpired=false;
         m_values.clear(); m_faults.clear();
-        m_primaryPosition=0; m_extraPosition=0; m_overviewPosition=0; m_ram.reset();
+        m_primaryPosition=0; m_extraPosition=0; m_overviewPosition=0; m_scopeCycle=0;m_lastAcquisitionScope=0;m_ram.reset();
         m_ramResumeHint=QPair<QString,QByteArray>{};
         m_ramRecoveryReady=false;
         m_passivePendingExpired=false;
@@ -2955,6 +3040,9 @@ private:
     QStringList m_faults;
     int m_primaryPosition=0, m_extraPosition=0;
     int m_overviewPosition=0;
+    unsigned m_scopeCycle=0;
+    int m_lastAcquisitionScope=0;
+    bool ramIdentityMissing() const{return MemsStructuredSample::ramIdentity2J(m_values).isEmpty();}
     Ram2JTracker m_ram;
     QPair<QString,QByteArray> m_ramResumeHint;
     bool m_ready=false;

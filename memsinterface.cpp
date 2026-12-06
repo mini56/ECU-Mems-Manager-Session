@@ -535,7 +535,7 @@ void MEMSInterface::runServiceLoop()
       if(family==MemsEcuFamily::Mems2J)service2JDiscreteTest();
       const int needs2J=acquisitionNeeds2J();
       const bool ok=(family==MemsEcuFamily::Mems2J)
-          ? (m_mems2j && m_mems2j->readCycle(cancelled,(needs2J&1)!=0,(needs2J&2)!=0))
+          ? (m_mems2j && m_mems2j->readCycle(cancelled,Mems2JAcquisition::ramRequired(needs2J),needs2J==Mems2JAcquisition::Overview,needs2J))
           : (m_mems3 && m_mems3->readCycle(cancelled));
       bool recoverRam=false;
       // A genuinely productive background RAM sweep restores the bounded

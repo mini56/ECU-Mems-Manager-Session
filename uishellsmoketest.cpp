@@ -2897,6 +2897,13 @@ int runUiShellSmokeTest(QApplication &app)
             preview=preview&&worker->acquisitionNeeds2J()==1;
             worker->set2JAcquisitionNeeds(false,true);
             preview=preview&&worker->acquisitionNeeds2J()==1;
+            for(int scope:{int(Mems2JAcquisition::Injection),int(Mems2JAcquisition::Settings),
+                           int(Mems2JAcquisition::Errors),int(Mems2JAcquisition::Actuators)}){
+                worker->set2JAcquisitionScope(scope,false);
+                preview=preview&&worker->acquisitionNeeds2J()==scope;
+                worker->set2JAcquisitionScope(scope,true);
+                preview=preview&&worker->acquisitionNeeds2J()==Mems2JAcquisition::Full;
+            }
             if(auto *mainTabs=window.findChild<QTabWidget*>(QStringLiteral("Tab_main"))){
                 auto *overview=window.findChild<QWidget*>(QStringLiteral("overview_tab"));
                 const int old=mainTabs->currentIndex();
@@ -2912,7 +2919,7 @@ int runUiShellSmokeTest(QApplication &app)
                     mainTabs->setCurrentIndex(overviewIndex);
                     preview=preview&&!worker->supplementaryRam2JRequired();
                     mainTabs->setCurrentIndex(otherIndex);
-                    preview=preview&&worker->supplementaryRam2JRequired();
+                    preview=preview&&worker->acquisitionNeeds2J()!=Mems2JAcquisition::Overview;
                     mainTabs->setCurrentIndex(old);
                 }
             }else preview=false;

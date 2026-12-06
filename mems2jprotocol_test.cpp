@@ -4111,6 +4111,44 @@ int main(int argc, char **argv)
         beginMeasurementAttempt(&data,0x06);
         ok&=require(overviewFallbackNeeded(0x07,data,before),"a failed source requires real fallback, not stale value");
     }
+    // Lot 228: page demand and explicit recording select disjoint plans.
+    {
+        using namespace Mems2JAcquisition;
+        ok&=require(requestedScope(Injection,false)==Injection&&requestedScope(Injection,true)==Full&&
+            requestedScope(Settings,true)==Full&&ramRequired(Errors)&&!ramRequired(Overview)&&!ramRequired(Actuators),
+            "228 page demand and explicit recording");
+        for(unsigned i=0;i<12;++i){
+            const auto injection=scopedPollPlan(Injection,i,false);
+            ok&=require(injection.ids.contains(0x0C)&&injection.ids.size()==(i%4==0?2:1)&&
+                !injection.ids.contains(0x00)&&!injection.ids.contains(0x06),
+                "228 injection never polls unrelated ordinary blocks");
+            const auto settings=scopedPollPlan(Settings,i,false);
+            ok&=require(settings.ids.contains(0x21)&&settings.ids.contains(0x0A)&&!settings.ids.contains(0x0C),
+                "228 settings reads its own parameters");
+            const auto overview=scopedPollPlan(Overview,i,false);
+            ok&=require(overview.scheduled==6&&overview.ids.size()<=11&&!overview.ids.contains(0x32),
+                "228 overview reduces scheduled requests and avoids background scan");
+            const auto errors=scopedPollPlan(Errors,i,false);
+            ok&=require(errors.ids.size()==4&&errors.ids.contains(0x19)&&!errors.ids.contains(0x0C),
+                "228 faults read only required ordinary blocks");
+        }
+        const auto plan=documentedRam2JReads(QStringLiteral("ADJMP002"));
+        int fuel=0,advance=0;
+        for(const auto &window:plan){
+            if(ramWindowNeededByScope(window,Injection))++fuel;
+            if(ramWindowNeededByScope(window,Settings))++advance;
+            ok&=require(ramWindowNeededByScope(window,Full)&&!ramWindowNeededByScope(window,Overview)&&
+                !ramWindowNeededByScope(window,Actuators),"228 full RAM coverage retained; no idle background RAM");
+        }
+        ok&=require(fuel==4&&advance==1,"228 only relevant injection and advance windows selected");
+        Ram2JTracker tracker;QVariantMap values;
+        const QString identity=QStringLiteral("ADJMP002");
+        const auto first=tracker.beginBackground(identity,&values,true,Settings);
+        ok&=require(!first.isEmpty()&&tracker.waiting()&&
+            tracker.beginBackground(identity,&values,true,Injection).isEmpty(),
+            "228 changing page cannot replace an outstanding RAM request");
+        ok&=require(first==ram2JReadPayload(plan.at(2)),"228 settings requests actual advance window");
+    }
     // Lot 226: full acquisition prioritizes rapidly changing quantities.
     // Complete grouped responses limit the normal cycle to seven requests.
     // Individual measurements remain reachable on incomplete groups, and
