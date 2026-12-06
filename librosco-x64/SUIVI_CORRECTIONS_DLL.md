@@ -457,3 +457,8 @@ Base `16cb6bece1ad7b189936fd5112fc3cd5a5a2f121`. Partition exacte de 267 ordinau
 ### Débridage firmware — étape 06, préparation des régressions de session
 
 Base `d8a78a592355973140fa1d95a91b71abbbd764d1`. Quatre suites sources renforcées : 35 scénarios historiques de dialogue/commandes, 14 de dispatch, 12 MEMS 2J et 10 MEMS 3, soit 71 scénarios synthétiques préparés. Contrôle de présence des cibles CTest concernées ; aucune compilation ni exécution. Les cas DTC/instrument préparés antérieurement sont conservés. Sources de production, 267 exports, programme et workflows inchangés. Étape 06 non terminée ; validation soumise à l'autorisation et aux conditions AGENT.md.
+
+
+### Étape 06 — lancement explicite du test x64 sur GitHub Actions
+
+Autorisation utilisateur du 6 décembre 2026 : « LANCE LE TEST ». Run n°47, ID 47646440142, révision `ee9efb9fce761ac7245719697caf1321c56d372e`, état observé in_progress. Sources C et tests identiques à 79958616a7a095ee46fd26638999297b108366f4. Déclencheur push temporaire limité au fichier du workflow et à dll-manager, en raison de l'absence de commande de dispatch dans la connexion GitHub ; retour immédiat au workflow manuel d'origine après confirmation du lancement. Uniquement x64 pour cet essai, x86 non lancé. Aucune intégration ni publication, aucun résultat de validation acquis. Étape 06 reste ouverte.

@@ -160,3 +160,8 @@ Base `d8a78a592355973140fa1d95a91b71abbbd764d1`. Compléter les tests existants 
 - Cibles CTest déjà déclarées pour les six suites concernées, sans changement CMake. Les commandes actives sont exclusivement simulées, aucune requête envoyée à un ECU. Total du lot : 71 scénarios de session préparés (35+14+12+10), incluant les cas de référence préexistants élargis. Aucune exécution C. Les tests ne sont pas un nouveau mécanisme de production.
 
 Étape 06 reste non cochée. La validation compilée x64/x86 et matérielle n'a pas eu lieu ; aucune compilation sans autorisation explicite et respect des conditions d'AGENT.md. Pas de modification programme, exports ou workflow.
+
+
+### Étape 06 — lancement explicite du test x64 sur GitHub Actions
+
+Autorisation utilisateur du 6 décembre 2026 : « LANCE LE TEST ». Run n°47, ID 47646440142, révision `ee9efb9fce761ac7245719697caf1321c56d372e`, état observé in_progress. Sources C et tests identiques à 79958616a7a095ee46fd26638999297b108366f4. Déclencheur push temporaire limité au fichier du workflow et à dll-manager, en raison de l'absence de commande de dispatch dans la connexion GitHub ; retour immédiat au workflow manuel d'origine après confirmation du lancement. Uniquement x64 pour cet essai, x86 non lancé. Aucune intégration ni publication, aucun résultat de validation acquis. Étape 06 reste ouverte.
