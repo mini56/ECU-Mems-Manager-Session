@@ -63,7 +63,7 @@ class InjectionHistoryWidget : public QWidget
 {
 public:
     explicit InjectionHistoryWidget(QWidget *parent=nullptr):QWidget(parent){setMinimumHeight(170);setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Expanding);}
-    void setData(const QVector<double> &time,const QVector<double> &values){m_time=time;m_values=values;update();}
+    void setData(const QVector<double> &time,const QVector<double> &values,bool structured2J=false){m_time=time;m_values=values;m_structured2J=structured2J;update();}
 protected:
     void paintEvent(QPaintEvent*) override
     {
@@ -74,6 +74,10 @@ protected:
         QRect plot(48,34,qMax(1,width()-62),qMax(1,height()-58));p.setPen(QPen(darkTheme?QColor("#26313b"):QColor("#bfcad4"),1));p.setBrush(darkTheme?QColor("#090e13"):QColor("#ffffff"));p.drawRect(plot);
         for(int i=0;i<=4;++i){int y=plot.top()+plot.height()*i/4;p.setPen(darkTheme?QColor("#233047"):QColor("#dae2e9"));p.drawLine(plot.left(),y,plot.right(),y);}
         for(int i=0;i<=6;++i){int x=plot.left()+plot.width()*i/6;p.drawLine(x,plot.top(),x,plot.bottom());}
+        if(m_structured2J){
+            paintStructuredHistory(p,plot,darkTheme);
+            return;
+        }
         if(m_time.size()<2||m_values.size()<2){p.setPen(darkTheme?QColor("#8a93a6"):QColor("#475564"));p.drawText(plot,Qt::AlignCenter,I18n::text(6440));return;}
         const double tMin=m_time.first(),tMax=m_time.last(),tSpan=qMax(.001,tMax-tMin);double vMin=m_values.first(),vMax=vMin;for(double v:m_values){vMin=qMin(vMin,v);vMax=qMax(vMax,v);}if(qAbs(vMax-vMin)<.01){vMin-=.5;vMax+=.5;}const double vm=(vMax-vMin)*.1;vMin=qMax(0.0,vMin-vm);vMax+=vm;const double vSpan=vMax-vMin;
         // Never invent a continuous slope across a period where no Injection
@@ -87,7 +91,39 @@ protected:
         for(int i=0;i<=6;++i){int x=plot.left()+plot.width()*i/6;double t=tMin+tSpan*i/6.0;p.drawText(QRect(x-28,plot.bottom()+3,56,17),Qt::AlignCenter,QString("%1 s").arg(t-tMax,0,'f',0));}
     }
 private:
+    void paintStructuredHistory(QPainter &p,const QRect &plot,bool darkTheme){
+        const int n=qMin(m_time.size(),m_values.size());
+        MemsStructuredSample::ReplayTimeRange range;
+        const bool timed=MemsStructuredSample::plotEventRange2J(m_time,m_values,range);
+        bool found=false;double vMin=0,vMax=0;
+        for(int i=0;i<n;++i){
+            if(!qIsFinite(m_time[i])||!qIsFinite(m_values[i]))continue;
+            if(!found){vMin=vMax=m_values[i];found=true;}
+            else{vMin=qMin(vMin,m_values[i]);vMax=qMax(vMax,m_values[i]);}
+        }
+        if(!timed||!found){p.setPen(darkTheme?QColor("#8a93a6"):QColor("#475564"));p.drawText(plot,Qt::AlignCenter,I18n::text(6440));return;}
+        const double tMin=range.minimum,tMax=range.maximum,tSpan=qMax(.001,tMax-tMin);
+        if(qAbs(vMax-vMin)<.01){vMin-=.5;vMax+=.5;}
+        const double vm=(vMax-vMin)*.1;vMin=qMax(0.0,vMin-vm);vMax+=vm;const double vSpan=qMax(.001,vMax-vMin);
+        QPainterPath historyPath;QVector<QPointF> samples;
+        bool connected=false;double priorTime=0;
+        for(int i=0;i<n;++i){
+            if(!qIsFinite(m_time[i])||!qIsFinite(m_values[i])){connected=false;continue;}
+            const QPointF point(plot.left()+(m_time[i]-tMin)/tSpan*plot.width(),plot.bottom()-(m_values[i]-vMin)/vSpan*plot.height());
+            if(!connected||MemsStructuredSample::replayTimeDiscontinuity(priorTime,m_time[i]))historyPath.moveTo(point);
+            else historyPath.lineTo(point);
+            samples.append(point);connected=true;priorTime=m_time[i];
+        }
+        p.save();p.setClipRect(plot.adjusted(-1,-1,1,1));
+        p.setPen(QPen(QColor("#ff7a00"),1.8));p.drawPath(historyPath);
+        p.setPen(QPen(QColor("#ff7a00"),2.8,Qt::SolidLine,Qt::RoundCap));
+        p.drawPoints(samples.constData(),samples.size());p.restore();
+        QFont af=p.font();af.setBold(false);af.setPointSize(7);p.setFont(af);p.setPen(darkTheme?QColor("#9aa4ad"):QColor("#344250"));
+        for(int i=0;i<=4;++i){double v=vMax-vSpan*i/4.0;int y=plot.top()+plot.height()*i/4;p.drawText(QRect(0,y-8,43,16),Qt::AlignRight|Qt::AlignVCenter,QString::number(v,'f',2));}
+        for(int i=0;i<=6;++i){int x=plot.left()+plot.width()*i/6;double t=tMin+tSpan*i/6.0;p.drawText(QRect(x-28,plot.bottom()+3,56,17),Qt::AlignCenter,QString("%1 s").arg(t-tMax,0,'f',0));}
+    }
     QVector<double> m_time,m_values;
+    bool m_structured2J=false;
 };
 
 class InjectionDashboard : public QWidget

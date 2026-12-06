@@ -15,6 +15,8 @@
 #include <QAbstractScrollArea>
 #include <QFile>
 #include <QFileDialog>
+#include <QFileSystemModel>
+#include <QSortFilterProxyModel>
 #include <QDir>
 #include "ecucommunicationlog.h"
 #include <QFileInfo>

@@ -15,6 +15,7 @@
         // Restore the original 1.3/1.6/1.9 presentation after a 2J session.
         if(m_structuredPresentation){
             m_structuredPresentation=false;
+            m_structuredHistory.reset();m_history->setData(m_time,m_finalHistory);
             m_final->setRange(0,20);m_base->setRange(0,20);
             m_final->setTitle(I18n::text(7901));
             m_transient->setUnit(QStringLiteral("ms"));m_transient->setRange(0,5);
@@ -49,7 +50,7 @@
 
     void clearCurrentValues(bool available)
     {
-        m_final->setToolTip(QString());m_lastStructuredInjectionSequence=0;
+        m_final->setToolTip(QString());
         m_rawSampleReceived=false;
         m_transientRawReceived=false;
         m_stateReceived=false;
@@ -64,7 +65,7 @@
     {
         clearCurrentValues(false);resetCounterScale();
         if(m_structuredPresentation)resetStructured2JScales();
-        m_time.clear();m_finalHistory.clear();if(m_history)m_history->setData(m_time,m_finalHistory);
+        m_time.clear();m_finalHistory.clear();m_structuredHistory.reset();if(m_history)m_history->setData(m_time,m_finalHistory);
     }
 
     // RAM remains readable at standstill or with no measured RPM. Keep raw
@@ -167,15 +168,8 @@
                 details<<QStringLiteral("sf_pw_final[%1] : %2 ms").arg(slot).arg(ms,0,'f',3);
         }
         m_final->setToolTip(details.join(QLatin1Char('\n')));
-        const auto seq=MemsStructuredSample::fieldReceiptSequence(values,QStringLiteral("injection_calculated1_ms"));
-        if(available&&seq&&seq!=m_lastStructuredInjectionSequence){
-            m_lastStructuredInjectionSequence=seq;
-            const double at=m_clock.elapsed()/1000.0;
-            m_time.append(at);m_finalHistory.append(finalMs);
-            const double cutoff=at-120.0;
-            while(!m_time.isEmpty()&&m_time.first()<cutoff){m_time.remove(0);m_finalHistory.remove(0);}
-            m_history->setData(m_time,m_finalHistory);
-        }
+        if(m_structuredHistory.observe(values,now,m_clock.elapsed()/1000.0))
+            m_history->setData(m_structuredHistory.time,m_structuredHistory.points,true);
         refreshRaw();
          QStringList correctionDetails;
         for(const auto list:{MemsStructuredDisplay::fields(false),MemsStructuredDisplay::additional2JFields()})
@@ -235,7 +229,7 @@ private:
     double m_2JCorrection=0;
     quint32 m_2JCorrectionRaw=0;
     unsigned m_counterMaximum=40u;
-    qulonglong m_lastStructuredInjectionSequence=0;
+    MemsStructuredSample::InjectionPlotHistory2J m_structuredHistory;
     bool m_rawSampleReceived=false,m_transientRawReceived=false,m_stateReceived=false;
     QElapsedTimer m_clock;QVector<double> m_time,m_finalHistory;QString m_firmwareId,m_modeText;quint16 m_baseAddr=0,m_transientAddr=0,m_counterAddr=0;quint32 m_baseRawValue=0;quint16 m_transientRawValue=0;quint16 m_counterValue=0;double m_finalValue=0,m_baseValue=0,m_transientValue=0;
 };

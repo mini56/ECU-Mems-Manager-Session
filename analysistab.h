@@ -18,6 +18,7 @@
 #include <QMap>
 #include <QVariantMap>
 #include <QElapsedTimer>
+#include <QFileInfo>
 #include "rosco.h"
 #include "mems16na_session_evidence.h"
 
@@ -90,6 +91,9 @@ public:
 
     explicit AnalysisTab(QWidget *parent = 0);
     void loadFile(const QString &path);
+    // Initial picker only; manual imports still use the existing parser.
+    static bool isMeasurementFile(const QString &path);
+    static QString latestMeasurementDirectory(const QFileInfoList &newestFirst,const QString &fallback);
 
     bool diagnosticLiveSelected() const { return m_liveSource == DiagnosticLiveSource; }
     bool injectionLiveSelected() const { return m_liveSource == InjectionLiveSource; }

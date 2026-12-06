@@ -80,6 +80,7 @@
 #include <QDir>
 #include <QDateTime>
 #include <QTemporaryFile>
+#include <QTemporaryDir>
 
 namespace {
 
@@ -2539,6 +2540,32 @@ bool verifyUi(MainWindow &window)
                                 dataTable->model()->data(dataTable->model()->index(1,1)).toString()!=QStringLiteral("0"),
                                 "Structured CSV must recover the recorded zero only in its own row")&&ok;
                         }else ok=check(false,"Structured CSV test file unavailable")&&ok;
+                        // 235: session selection uses file content, not a
+                        // guessed filename or a broad TXT extension.
+                        QTemporaryDir folders;
+                        bool pickerOk=folders.isValid();
+                        if(pickerOk){
+                            QDir root(folders.path());
+                            pickerOk=root.mkdir(QStringLiteral("older"))&&root.mkdir(QStringLiteral("newer"));
+                            const auto write=[&](const QString &name,const QByteArray &data){
+                                QFile f(root.filePath(name));
+                                return f.open(QIODevice::WriteOnly)&&f.write(data)==data.size();
+                            };
+                            const QString newer=QStringLiteral("newer/trace.txt"),older=QStringLiteral("older/custom.txt");
+                            const QString empty=QStringLiteral("newer/empty.txt"),mode4=QStringLiteral("newer/mode4.txt");
+                            pickerOk=pickerOk&&write(newer,"2026-12-06 RX 61 19\n")&&
+                                write(older,"# STRUCTURED_SCHEMA=1\n# FAMILY=MEMS2J\n#time,rpm\n2026-12-06T10:00:00.000Z,0\n")&&
+                                write(empty,"#time,rpm\n")&&write(mode4,"# FAMILY=MODE4\n# MODE4_RECEIVED_JSON={}\n");
+                            const QFileInfoList candidates{QFileInfo(root.filePath(newer)),QFileInfo(root.filePath(empty)),
+                                QFileInfo(root.filePath(mode4)),QFileInfo(root.filePath(older))};
+                            pickerOk=pickerOk&&!AnalysisTab::isMeasurementFile(root.filePath(newer))&&
+                                !AnalysisTab::isMeasurementFile(root.filePath(empty))&&!AnalysisTab::isMeasurementFile(root.filePath(mode4))&&
+                                AnalysisTab::isMeasurementFile(root.filePath(older))&&
+                                AnalysisTab::latestMeasurementDirectory(candidates,root.path())==root.filePath(QStringLiteral("older"))&&
+                                AnalysisTab::latestMeasurementDirectory(QFileInfoList{},root.path())==root.path()&&
+                                AnalysisTab::isMeasurementFile(frenchCsv.fileName());
+                        }
+                        ok=check(pickerOk,"235 latest usable measurement folder, custom names, legacy CSV and no communication/evidence-only files")&&ok;
                         // Synthetic 2J receipts exercise the real CSV loader
                         // and the data actually passed to the individual chart.
                         // This is not a recorded vehicle session.

@@ -500,13 +500,6 @@ void AnalysisTab::refreshLiveCharts()
     if(m_viewModeButton->isChecked())m_valuesModel->dataUpdated();
 }
 
-void AnalysisTab::onLoadFileClicked()
-{
-    const QString logDir=EcuCommunicationLog::rootDirectory();
-    const QString path=QFileDialog::getOpenFileName(this,I18n::text(6448),logDir,I18n::text(6449));
-    if(!path.isEmpty())loadFile(path);
-}
-
 void AnalysisTab::loadFile(const QString &path){parseCsv(path);}
 
 // Parse normal CSV, quoted fields, French semicolon-separated exports and tabs.
@@ -549,6 +542,108 @@ static QStringList analysisCsvFields(const QString &line,QChar delimiter)
     }
     fields.append(current.trimmed());
     return fields;
+}
+
+// Identify the measurement header and a first data row without reading
+// the whole session. Custom/legacy imports remain available via the other
+// existing filters; this check is not an authorization gate in parseCsv.
+bool AnalysisTab::isMeasurementFile(const QString &path)
+{
+    const QFileInfo info(path);
+    if(!info.isFile()||info.isSymLink())return false;
+    const QString suffix=info.suffix().toLower();
+    if(suffix!=QStringLiteral("txt")&&suffix!=QStringLiteral("csv"))return false;
+    QFile file(path);
+    if(!file.open(QIODevice::ReadOnly|QIODevice::Text))return false;
+    QChar separator=QLatin1Char(',');
+    int timeColumn=-1;
+    for(int lineNumber=0;lineNumber<32&&!file.atEnd();++lineNumber){
+        const QByteArray bytes=file.readLine(256*1024);
+        if(!bytes.endsWith('\n')&&!file.atEnd())return false;
+        QString line=QString::fromUtf8(bytes).trimmed();
+        if(line.startsWith(QChar::ByteOrderMark))line.remove(0,1);
+        if(line.isEmpty())continue;
+        if(timeColumn<0){
+            if(line.startsWith(QLatin1Char('#')))line=line.mid(1).trimmed();
+            const auto delim=analysisCsvSeparator(line);
+            const auto fields=analysisCsvFields(line,delim);
+            if(fields.size()<2)continue;
+            const QString first=fields.first().toLower();
+            const int naTime=fields.indexOf(QStringLiteral("na_timestamp"));
+            if(naTime>=0&&fields.contains(QStringLiteral("time")))timeColumn=naTime;
+            else if(first.startsWith(QStringLiteral("time"))||first.startsWith(QStringLiteral("temps"))||
+                    first.startsWith(QStringLiteral("heure"))||first.startsWith(QStringLiteral("date")))
+                timeColumn=0;
+            if(timeColumn>=0)separator=delim;
+            continue;
+        }
+        if(line.startsWith(QLatin1Char('#')))continue;
+        const auto fields=analysisCsvFields(line,separator);
+        if(fields.size()<2||timeColumn>=fields.size())return false;
+        const QString stamp=fields.at(timeColumn);
+        bool numeric=false;stamp.toDouble(&numeric);
+        return (numeric&&!stamp.isEmpty())||QDateTime::fromString(stamp,Qt::ISODateWithMs).isValid()||
+            QTime::fromString(stamp,QStringLiteral("hh:mm:ss.zzz")).isValid()||
+            QTime::fromString(stamp,QStringLiteral("hh:mm:ss")).isValid();
+    }
+    return false;
+}
+
+QString AnalysisTab::latestMeasurementDirectory(const QFileInfoList &newestFirst,const QString &fallback)
+{
+    for(const auto &file:newestFirst)
+        if(isMeasurementFile(file.absoluteFilePath()))return file.absolutePath();
+    return fallback;
+}
+
+namespace {
+class AnalysisMeasurementFileFilter final : public QSortFilterProxyModel
+{
+public:
+    explicit AnalysisMeasurementFileFilter(QObject *parent):QSortFilterProxyModel(parent){}
+    void setMeasurementsOnly(bool active){if(active!=m_measurementsOnly){m_measurementsOnly=active;invalidateFilter();}}
+protected:
+    bool filterAcceptsRow(int row,const QModelIndex &parent) const override{
+        if(!m_measurementsOnly)return true;
+        const auto *files=qobject_cast<const QFileSystemModel*>(sourceModel());
+        if(!files)return true;
+        const auto info=files->fileInfo(files->index(row,0,parent));
+        return info.isDir()||AnalysisTab::isMeasurementFile(info.absoluteFilePath());
+    }
+private:
+    bool m_measurementsOnly=true;
+};
+}
+
+void AnalysisTab::onLoadFileClicked()
+{
+    const QString root=EcuCommunicationLog::rootDirectory();
+    const QStringList extensions{QStringLiteral("*.csv"),QStringLiteral("*.txt")};
+    const auto sessions=EcuCommunicationLog::sessionFiles(extensions);
+    QString directory=latestMeasurementDirectory(sessions,QString());
+    if(directory.isEmpty()){
+        const auto legacy=QDir(EcuCommunicationLog::legacyDirectory()).entryInfoList(
+            extensions,QDir::Files|QDir::NoSymLinks,QDir::Time);
+        directory=latestMeasurementDirectory(legacy,root);
+    }
+    QFileDialog dialog(this);
+    // Qt's native dialog cannot install a content filter. Retain the
+    // existing translated filters, with the first one measurement-only.
+    dialog.setOption(QFileDialog::DontUseNativeDialog,true);
+    dialog.setWindowTitle(I18n::text(6448));
+    dialog.setFileMode(QFileDialog::ExistingFile);
+    dialog.setAcceptMode(QFileDialog::AcceptOpen);
+    dialog.setDirectory(directory);
+    const QStringList filters=I18n::text(6449).split(QStringLiteral(";;"));
+    dialog.setNameFilters(filters);
+    if(!filters.isEmpty())dialog.selectNameFilter(filters.first());
+    auto *proxy=new AnalysisMeasurementFileFilter(&dialog);
+    dialog.setProxyModel(proxy);
+    connect(&dialog,&QFileDialog::filterSelected,proxy,[proxy,filters](const QString &filter){
+        proxy->setMeasurementsOnly(!filters.isEmpty()&&filter==filters.first());
+    });
+    if(dialog.exec()==QDialog::Accepted&&!dialog.selectedFiles().isEmpty())
+        loadFile(dialog.selectedFiles().first());
 }
 
 void AnalysisTab::parseCsv(const QString &path)

@@ -226,6 +226,41 @@ inline bool calculatedInjection2J(const QVariantMap &values,int slot,qint64 now,
     if(!numeric2J(values,QStringLiteral("injection_calculated%1_ms").arg(slot),now,&v)||v<0)return false;
     *ms=v;return true;
 }
+// The existing Injection page has its own rolling curve. Store actual
+// receipt times and one discontinuity per observed loss; do not apply the
+// Mode-4 polling interval to the slower ordinary 2J diagnostic dialogue.
+struct InjectionPlotHistory2J {
+    QVector<double> time,points,observed;
+    qint64 origin=0,lastAt=0;
+    qulonglong sequence=0;
+    double lastValue=0;
+    bool gap=false;
+    void reset(){*this=InjectionPlotHistory2J{};}
+    bool observe(const QVariantMap &values,qint64 wallNow,double monotonicNow){
+        const QString key=QStringLiteral("injection_calculated1_ms");
+        if(origin<=0)origin=wallNow-qint64(monotonicNow*1000.0);
+        const qint64 stamp=receivedAt(values,key);
+        const auto seq=fieldReceiptSequence(values,key);
+        double value=0;
+        const bool available=calculatedInjection2J(values,1,wallNow,&value);
+        const bool renewed=available&&newFieldReceipt(stamp,lastAt,lastAt>0&&value!=lastValue,seq,sequence);
+        bool changed=false;
+        if(renewed){
+            time.append((stamp-origin)/1000.0);points.append(value);observed.append(monotonicNow);
+            lastAt=stamp;sequence=seq;lastValue=value;gap=false;changed=true;
+        }else if(!available&&lastAt>0&&!gap){
+            time.append((wallNow-origin)/1000.0);
+            points.append(std::numeric_limits<double>::quiet_NaN());
+            observed.append(monotonicNow);gap=true;changed=true;
+        }
+        // Keep the existing 120-second window by monotonic observation
+        // time even if a real receipt's wall clock moved backwards.
+        while(!observed.isEmpty()&&observed.first()<monotonicNow-120.0){
+            time.removeFirst();points.removeFirst();observed.removeFirst();changed=true;
+        }
+        return changed;
+    }
+};
 inline QString coilDurationRawKey2J(const QString &key){
     if(key!=QStringLiteral("coil1_ms")&&key!=QStringLiteral("coil2_ms")&&
        key!=QStringLiteral("coil3_ms"))return {};

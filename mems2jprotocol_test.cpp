@@ -20,6 +20,41 @@ int main(int argc, char **argv)
     };
     using namespace Mems2JProtocol;
     bool ok=true;
+    // Lot 235: existing Injection dashboard history, actual receipts and
+    // explicit loss rather than the legacy 0.5 s Mode-4 polling interval.
+    {
+        using namespace MemsStructuredSample;
+        const QString key=QStringLiteral("injection_calculated1_ms");
+        const qint64 epoch=1700000000000LL;
+        const auto sample=[&](double value,int offset,int seq,bool available){
+            return QVariantMap{{key,value},{"_received_at",QVariantMap{{key,epoch+offset}}},
+                {"_measurement_available",QVariantMap{{key,available}}},
+                {"_measurement_field_sequence",QVariantMap{{key,seq}}}};
+        };
+        InjectionPlotHistory2J history;
+        ok&=require(history.observe(sample(0,100,1,true),epoch+300,0.3)&&
+            !history.observe(sample(0,100,1,true),epoch+1000,1.0)&&
+            history.observe(sample(2.5,2100,2,true),epoch+2300,2.3)&&
+            history.points.size()==2&&history.points[0]==0&&history.points[1]==2.5&&
+            qAbs(history.time[1]-history.time[0]-2.0)<1e-8,
+            "235 real zero and two valid slow receipts without manufactured intermediate points");
+        ok&=require(history.observe(sample(2.5,2100,2,false),epoch+3000,3.0)&&
+            !history.observe(sample(2.5,2100,2,false),epoch+3500,3.5)&&
+            !history.observe(sample(2.5,2100,2,true),epoch+4000,4.0)&&
+            history.observe(sample(3.0,4100,3,true),epoch+4300,4.3)&&
+            history.points.size()==4&&qIsNaN(history.points[2])&&history.points[3]==3.0,
+            "235 real unavailable observation is one gap, cache cannot restart it");
+        ok&=require(history.observe(sample(3.0,4100,4,true),epoch+4400,4.4)&&
+            history.time[4]==history.time[3]&&history.points[4]==3.0&&
+            history.observe(sample(4.0,900,5,true),epoch+1000,4.5)&&
+            replayTimeDiscontinuity(history.time[4],history.time[5]),
+            "235 independent equal-time receipt and wall-clock rollback preserved");
+        ok&=require(history.observe(sample(4.0,900,5,true),epoch+122000,123.0)&&
+            history.points.size()==4&&qIsNaN(history.points.first()),
+            "235 rolling window evicts by monotonic observation");
+        history.reset();ok&=require(history.points.isEmpty()&&history.lastAt==0&&history.sequence==0,
+            "235 session reset clears only its history");
+    }
     // Lots 132/141: eight common discrete outputs, three distinct states.
     {
         using S=DiscreteOutputState;
