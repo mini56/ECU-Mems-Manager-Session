@@ -397,3 +397,5 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 - Lot 216 : P01 clôturée sur sources, traitement des octets déjà reçus avant chaque demande de connexion, aucune attribution prématurée ni libération RAM, tests source préparés. Espacement inter-octets et cadence ordinaire inchangés faute de preuve de nécessité; essai comparatif et cause physique à vérifier P12. P02 courante. Aucun run.
 
 - Lot 217 : P02, crédit de reprise RAM non cumulable restauré après un tour complet de fenêtres distinctes positivement décodées en fond, jamais par reconnexion ou lectures ordinaires seules; protections 23/63 et actionneurs maintenues. Tests sources non exécutés. P02 ouverte, efficacité réelle à vérifier; aucun run.
+
+- Lot 218 : P02, un tour RAM terminal complet avec au moins une réponse décodée peut restaurer un crédit même si certaines fenêtres sont refusées; refus seuls, pending, timeout, requête non soumise et contexte invalide ne suffisent pas. Assertions sources sur neuf cartes, non exécutées; P02 ouverte, aucun run.
