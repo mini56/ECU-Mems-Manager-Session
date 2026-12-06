@@ -1882,6 +1882,52 @@ int main(int argc, char **argv)
             }
         }
     }
+    // Lot 219: a transmitted timeout does not erase the preceding
+    // terminal coverage when its own late reply is still attributable.
+    for(const auto &rom:ramNames){
+        const auto plan=documentedRam2JReads(rom);
+        for(int mode=0;mode<4;++mode){
+            Ram2JTracker tracker;
+            QVariantMap v;
+            for(int i=0;i<plan.size();++i){
+                const auto &read=plan.at(i);
+                ok&=require(tracker.beginBackground(rom,&v,true)==ram2JReadPayload(read),
+                    "219 original window order");
+                QByteArray packet(read.count+1,char(0));packet[0]=char(0x63);
+                if(i==plan.size()-1){
+                    tracker.finishTimeout(mode!=2,&v);
+                    ok&=require(!tracker.takeBackgroundRecoveryProgress(),
+                        "219 timeout alone never grants recovery credit");
+                    if(mode==2){
+                        ok&=require(!tracker.waiting(),"219 proved unsent releases context");
+                        break;
+                    }
+                    const auto generation=tracker.unresolvedGeneration();
+                    ok&=require(generation!=0&&tracker.beginBackground(rom,&v,true).isEmpty()&&
+                        !tracker.accept(QByteArray::fromHex("7f2378"),rom,&v)&&
+                        !tracker.accept(QByteArray::fromHex("63"),rom,&v)&&
+                        !tracker.takeBackgroundRecoveryProgress(),
+                        "219 pending and wrong length cannot resolve address or grant credit");
+                    if(mode==3){
+                        tracker.reset();
+                        ok&=require(!tracker.takeBackgroundRecoveryProgress()&&
+                            !tracker.accept(packet,rom,&v),
+                            "219 session close drops old coverage and rejects orphan projection");
+                        break;
+                    }
+                    if(mode==1)packet=QByteArray::fromHex("7f2331");
+                    ok&=require(tracker.accept(packet,rom,&v)&&
+                        !tracker.recoveryNeeded(generation,true,true,false)&&
+                        tracker.takeBackgroundRecoveryProgress()&&
+                        !tracker.takeBackgroundRecoveryProgress(),
+                        "219 correlated late terminal finishes productive sweep once");
+                }else{
+                    ok&=require(tracker.accept(packet,rom,&v)&&!tracker.takeBackgroundRecoveryProgress(),
+                        "219 preceding valid windows recorded without premature credit");
+                }
+            }
+        }
+    }
     // Lot 115: delayed ordinary replies survive without changing current values.
     {
         QVariantMap v;
