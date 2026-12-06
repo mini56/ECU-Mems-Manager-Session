@@ -4209,6 +4209,38 @@ int main(int argc, char **argv)
         ok&=require(MemsStructuredSample::numeric2J(v,"battery_v",QDateTime::currentMSecsSinceEpoch(),&n)&&qAbs(n-13.0)<1e-8,
             "230 only an actual renewed reply restores ordinary availability");
     }
+    // Lot 231: guide reads only its displayed fields. An ECU that ignores
+    // a page-specific ID must not be disconnected before a link check.
+    {
+        using namespace Mems2JAcquisition;
+        for(unsigned cycle=0;cycle<12;++cycle){
+            const auto test=scopedPollPlan(ConnectionTest,cycle,false);
+            ok&=require(test.scheduled==3&&test.ids==QList<quint8>({0x06,0x10,0x19,0x07,0x09})&&
+                !ramRequired(ConnectionTest)&&requestedScope(ConnectionTest,true)==Full,
+                "231 connection test requests only RPM/MAP/battery/faults with grouped fallbacks");
+            const auto injection=scopedPollPlan(Injection,cycle,false);
+            const auto ids=scopedCycleIds(injection,0x06);
+            QSet<quint8> distinct;for(quint8 id:ids)distinct.insert(id);
+            ok&=require(distinct.size()==ids.size()&&ids.contains(0x06)&&ids.contains(0x09)&&ids.contains(0x19),
+                "231 silent-page probes include actual responsive ID without duplicate requests");
+            PollCoverage silent,positive,negative;
+            positive.observe(true,false);negative.observe(false,true);
+            for(int i=injection.ids.size();i<ids.size();++i)
+                ok&=require(scopedCycleRequired(injection,i,silent,{},0)&&
+                    !scopedCycleRequired(injection,i,positive,{},0)&&!scopedCycleRequired(injection,i,negative,{},0),
+                    "231 probes only on total silence, stop on a positive or terminal refusal");
+            ok&=require(scopedCycleIds(test,0x06)==test.ids,"231 do not repeat already planned link probes");
+        }
+        QVariantMap v;
+        decodeMeasurement(0x06,QByteArray::fromHex("610600640064000000000000"),&v);
+        const auto test=scopedPollPlan(ConnectionTest,0,false);
+        PollCoverage linked;linked.observe(true,false);
+        ok&=require(!scopedCycleRequired(test,3,linked,v,0)&&!scopedCycleRequired(test,4,linked,v,0),
+            "231 grouped MAP/RPM answer avoids both individual fallback reads");
+        const auto partial=scopedPollPlan(Injection,1,false);
+        const auto ids=scopedCycleIds(partial,0x0C);
+        ok&=require(ids==QList<quint8>({0x0C,0x09,0x19}),"231 silent injection never blindly repeats its own request");
+    }
     // Lot 226: full acquisition prioritizes rapidly changing quantities.
     // Complete grouped responses limit the normal cycle to seven requests.
     // Individual measurements remain reachable on incomplete groups, and

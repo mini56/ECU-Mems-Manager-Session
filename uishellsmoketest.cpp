@@ -2941,7 +2941,7 @@ int runUiShellSmokeTest(QApplication &app)
                     mainTabs->setCurrentIndex(otherIndex);
                     preview=preview&&worker->acquisitionNeeds2J()!=Mems2JAcquisition::Overview;
                     // Real installed pages, not an artificial page index.
-                    for(const char *name:{"database_tab","usb_cable_diagnostic_tab","other_ecus_tab","ecu_rosco_tab","ECU"}){
+                    for(const char *name:{"database_tab","usb_cable_diagnostic_tab","other_ecus_tab","ecu_rosco_tab","ECU","mems19_test_tab"}){
                         auto *target=window.findChild<QWidget*>(QString::fromLatin1(name));
                         int index=-1;
                         for(int i=0;i<mainTabs->count();++i){
@@ -2952,6 +2952,13 @@ int runUiShellSmokeTest(QApplication &app)
                         if(index>=0){mainTabs->setCurrentIndex(index);
                             preview=preview&&worker->acquisitionNeeds2J()==Mems2JAcquisition::PassivePage;}
                     }
+                    auto *test2J=window.findChild<QWidget*>(QStringLiteral("mems2j_test_tab"));
+                    int testIndex=-1;
+                    for(int i=0;i<mainTabs->count();++i){auto *candidate=mainTabs->widget(i);
+                        if(candidate&&test2J&&(candidate==test2J||candidate->isAncestorOf(test2J))){testIndex=i;break;}}
+                    preview=preview&&testIndex>=0;
+                    if(testIndex>=0){mainTabs->setCurrentIndex(testIndex);
+                        preview=preview&&worker->acquisitionNeeds2J()==Mems2JAcquisition::ConnectionTest;}
                     mainTabs->setCurrentIndex(old);
                 }
             }else preview=false;

@@ -1234,6 +1234,8 @@ inline ScopedPollPlan scopedPollPlan(int scope,unsigned cycle,bool needIdentity)
     case Settings:p.ids={0x06,0x0A,0x21,0x12};slow={0x3A,0x0F,0x13,0x19};break;
     case Errors:p.ids={0x19,0x11,0x0F,0x13};break;
     case Actuators:p.ids={0x06,0x12};slow={0x00,0x19};break;
+    // Guided 2J connection test displays RPM, MAP, battery and DTC.
+    case ConnectionTest:p.ids={0x06,0x10,0x19};break;
     // File playback has no live measurement demand. Keep only the
     // established connection/RPM check and global fault notifications.
     case AnalysisFile:
@@ -1256,6 +1258,7 @@ inline ScopedPollPlan scopedPollPlan(int scope,unsigned cycle,bool needIdentity)
         for(quint8 id:{quint8(0x07),quint8(0x08),quint8(0x09)})
             if((scope==Overview||id==0x09)&&!p.ids.contains(id))p.ids.append(id);
     }
+    if(scope==ConnectionTest){p.ids.append(0x07);p.ids.append(0x09);}
     if((scope==Overview||scope==Actuators)&&p.ids.contains(0x00)){
         if(!p.ids.contains(0x01))p.ids.append(0x01);
         if(scope==Overview&&!p.ids.contains(0x03))p.ids.append(0x03);
@@ -1302,6 +1305,21 @@ inline void retireUnpolledOrdinaryOnScopeChange(QVariantMap *values,int scope){
 }
 inline bool scopedOrdinaryRequired(const ScopedPollPlan &p,int index,const QVariantMap &values,qulonglong before){
     return index<p.scheduled||overviewFallbackNeeded(p.ids.at(index),values,before);
+}
+// A scoped page may select a block that a particular ECU ignores.
+// Probe an actual previously responsive ID, then the existing RPM/DTC
+// monitoring IDs only if the entire page plan has produced no terminal
+// response. Never duplicate a request or expand a responsive cycle.
+inline QList<quint8> scopedCycleIds(const ScopedPollPlan &plan,int lastResponsive){
+    auto ids=plan.ids;
+    if(lastResponsive>=0&&lastResponsive<=255&&!ids.contains(quint8(lastResponsive)))
+        ids.append(quint8(lastResponsive));
+    for(quint8 id:{quint8(0x09),quint8(0x19)})if(!ids.contains(id))ids.append(id);
+    return ids;
+}
+inline bool scopedCycleRequired(const ScopedPollPlan &plan,int index,const PollCoverage &coverage,
+                                const QVariantMap &values,qulonglong before){
+    return index<plan.ids.size()?scopedOrdinaryRequired(plan,index,values,before):!coverage.responded;
 }
 inline bool ramFieldNeededByScope(const QString &key,int scope){
     using namespace Mems2JAcquisition;
@@ -2396,7 +2414,7 @@ public:
             m_lastAcquisitionScope=scope;
         }
         const auto pagePlan=scoped?scopedPollPlan(scope,m_scopeCursor.next(scope),ramIdentityMissing()):ScopedPollPlan{};
-        const auto ids=scoped?pagePlan.ids:pollPlan(m_primaryPosition,m_extraPosition);
+        const auto ids=scoped?scopedCycleIds(pagePlan,m_lastResponsiveOrdinary):pollPlan(m_primaryPosition,m_extraPosition);
         const int scheduled=scoped?pagePlan.scheduled:scheduledPollCount();
         const bool overviewOnly=scope==Overview;
         const bool temperatureGroupScheduled=ids.mid(0,scheduled).contains(0x00);
@@ -2404,7 +2422,7 @@ public:
         for(int index=0;index<ids.size();++index)
         {
             const quint8 id=ids.at(index);
-            const bool required=scoped?scopedOrdinaryRequired(pagePlan,index,m_values,before):
+            const bool required=scoped?scopedCycleRequired(pagePlan,index,coverage,m_values,before):
                 ordinaryPollRequired(coverage,index,scheduled,overviewOnly,id,m_values,before,temperatureGroupScheduled);
             if(!required)continue;
             if(cancelled()||!transportUsable())return false;
@@ -2420,6 +2438,7 @@ public:
             const bool refused=status==Status::Negative||status==Status::StoppedNegative;
             if(refused)retainReadRefusal(&m_values,payload,reply);
             coverage.observe(received,refused);
+            if(received||(refused&&m_lastResponsiveOrdinary<0))m_lastResponsiveOrdinary=int(id);
             // Explicit processing-in-progress is not permission to submit
             // another command after the extended receive window expires.
             if(m_passivePendingExpired)return false;
@@ -2831,7 +2850,7 @@ public:
         if (m_serial.isOpen()) m_serial.close();
         m_receive.clear(); m_lastSent.clear();m_readDeadlineExpired=false;
         m_values.clear(); m_faults.clear();
-        m_primaryPosition=0; m_extraPosition=0; m_overviewPosition=0; m_scopeCursor.reset();m_lastAcquisitionScope=0;m_ram.reset();
+        m_primaryPosition=0; m_extraPosition=0; m_overviewPosition=0; m_scopeCursor.reset();m_lastAcquisitionScope=0;m_lastResponsiveOrdinary=-1;m_ram.reset();
         m_ramResumeHint=QPair<QString,QByteArray>{};
         m_ramRecoveryReady=false;
         m_passivePendingExpired=false;
@@ -3088,6 +3107,7 @@ private:
     int m_overviewPosition=0;
     ScopedPollCursor m_scopeCursor;
     int m_lastAcquisitionScope=0;
+    int m_lastResponsiveOrdinary=-1;
     bool ramIdentityMissing() const{return MemsStructuredSample::ramIdentity2J(m_values).isEmpty();}
     Ram2JTracker m_ram;
     QPair<QString,QByteArray> m_ramResumeHint;
