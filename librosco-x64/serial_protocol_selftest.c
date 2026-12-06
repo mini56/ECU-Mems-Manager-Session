@@ -693,7 +693,8 @@ int main(void)
             /* Distinct synthetic identities; no particular firmware is
              * required to establish a link and read generic measurements. */
             {
-                const uint8_t ids[][4]={{0x21,0x32,0x43,0x54},{0xA5,0xC3,0x7E,0x19},{0x90,0x08,0x72,0x01}};
+                const uint8_t ids[][4]={{0x21,0x32,0x43,0x54},{0xA5,0xC3,0x7E,0x19},{0x90,0x08,0x72,0x01},
+                    {0,0,0,0},{255,255,255,255},{0x98,0,2,0},{0x98,0,2,255}};
                 for(size_t k=0;k<sizeof(ids)/sizeof(ids[0]);++k){
                     for(unsigned mode=0;mode<(family==MEMS_MANAGER_FAMILY_19?2u:1u);++mode){
                         mock_reset();g.local_echo=mode!=0;
@@ -704,6 +705,12 @@ int main(void)
                         CHECK(family_data.engine_rpm==0x1234);
                         CHECK(mems_manager_family_read_iac(&info,family,&family_reply,g.local_echo));
                         CHECK(family_reply==10&&g.lock_depth==0);
+                        CHECK(mems_manager_family_clear_faults(&info,family,g.local_echo));
+                        CHECK(mems_manager_family_reset_adjustments(&info,family,g.local_echo));
+                        CHECK(mems_manager_family_reset_ecu(&info,family,g.local_echo));
+                        CHECK(mems_manager_family_save_adjustments(&info,family,g.local_echo,&family_reply));
+                        CHECK(g.sent_count==11u&&g.sent[7]==0xCC&&g.sent[8]==0x0F&&
+                            g.sent[9]==0xFA&&g.sent[10]==0x81&&g.lock_depth==0);
                     }
                 }
             }

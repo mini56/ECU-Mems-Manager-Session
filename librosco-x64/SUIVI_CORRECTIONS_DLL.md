@@ -452,3 +452,8 @@ Contrôle des dépendances de commandes sur `0472ca65adfb17f258c0fa61292dfde18ac
 ### Débridage firmware — étape 05 clôturée statiquement dans son périmètre
 
 Base `16cb6bece1ad7b189936fd5112fc3cd5a5a2f121`. Partition exacte de 267 ordinaux dans 33 unités C + transaction.inc, 25 en-têtes, garde et table ABI sources conformes. Conditions restantes de nom/identité recensées et distinguées des autorisations opérationnelles. Programme actuel c30c92886a914d91f68b25f064b691e1b85bda18 : 54 noms/ordinaux et signatures de l'en-tête natif identiques. Aucun code modifié dans ce contrôle ; étape 06 reste non exécutée. Les vérifications statiques n'établissent ni ABI binaire ni validation physique. Pas de compilation ni run ; condition préalable générale conservée. Plan 5/6 dans le seul périmètre firmware.
+
+
+### Débridage firmware — étape 06, préparation des régressions de session
+
+Base `d8a78a592355973140fa1d95a91b71abbbd764d1`. Quatre suites sources renforcées : 35 scénarios historiques de dialogue/commandes, 14 de dispatch, 12 MEMS 2J et 10 MEMS 3, soit 71 scénarios synthétiques préparés. Contrôle de présence des cibles CTest concernées ; aucune compilation ni exécution. Les cas DTC/instrument préparés antérieurement sont conservés. Sources de production, 267 exports, programme et workflows inchangés. Étape 06 non terminée ; validation soumise à l'autorisation et aux conditions AGENT.md.

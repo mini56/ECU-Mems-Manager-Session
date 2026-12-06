@@ -46,6 +46,7 @@ typedef struct {
     bool force_ram_reply;
     bool advance_reply_clock;
     bool pending_used;
+    unsigned identity_fixture; /* Only synthetic test replies, zero disables. */
     bool negative_faults,negative_all_reads,quiet_except_id;
     uint8_t only_read_id;
     bool extended_negative;
@@ -237,6 +238,19 @@ static BOOL WINAPI FakeWriteFile(HANDLE h,LPCVOID bytes,DWORD n,
             const uint8_t extended[]={0x7F,0x21,0x31,0x01};
             return g.extended_negative?push_reply(extended,sizeof(extended)):push_reply(denied,sizeof(denied));
         }
+        if(g.identity_fixture&&(cmd[1]==0x0Eu||cmd[1]==0x32u||cmd[1]==0x33u)){
+            uint8_t id[18]={0x61,cmd[1]};
+            if(g.identity_fixture==1u)return push_reply(denied,sizeof(denied));
+            if(g.identity_fixture==2u)return push_reply(id,2);
+            if(g.identity_fixture==3u){memset(id+2,0xFF,16);return push_reply(id,sizeof(id));}
+            const char* name=g.identity_fixture==6u?"ADJMP002":
+                g.identity_fixture==5u&&cmd[1]==0x33u?"OTHER001":"UNKNOWN1";
+            if(cmd[1]==0x0Eu){
+                for(unsigned k=0;k<8u;++k)id[2u+2u*k]=id[3u+2u*k]=(uint8_t)name[k];
+            }else if(cmd[1]==0x32u){memcpy(id+2,name,8);memcpy(id+10,"CALIB001",8);}
+            else {memcpy(id+2,"CALIB001",8);memcpy(id+10,name,8);}
+            return push_reply(id,sizeof(id));
+        }
         if(g.long_reply){
             uint8_t long_reply[MEMS_CODEC_MAX_PAYLOAD]={0x61,0};
             long_reply[1]=cmd[1];
@@ -409,6 +423,39 @@ int main(void)
         CHECK(!t.sequence&&!ev.length);
         report_io(&probe,1,tx,sizeof(tx));
         CHECK(direct_tx==1&&direct_rx==1);
+    }
+
+    /* A session uses actual protocol replies, never documentary identity.
+     * Exercise optional identity requests through the real native receiver
+     * before measurements, DTC, keepalive and the existing clear command. */
+    for(unsigned fixture=1;fixture<=6u;++fixture)for(unsigned echo=0;echo<2u;++echo){
+        static const uint8_t ids[]={0x0E,0x32,0x33};
+        uint8_t packets[3][MEMS_CODEC_MAX_PAYLOAD];
+        size_t lengths[3]={0};
+        mems_2j_identity_evidence identity={0};
+        reset_fake();g.echo=echo!=0;g.identity_fixture=fixture;
+        CHECK(mems_manager_mems2j_connect("COM99",&s,NULL,collect_trace,NULL,&result)&&s&&result==MEMS_MANAGER_2J_OK);
+        if(!s)continue;
+        CHECK(g.reading_count==1u&&g.readings[0]==0x09u);
+        for(unsigned k=0;k<3u;++k){
+            const bool ok=mems_manager_mems2j_read_measurement(s,ids[k],packets[k],sizeof(packets[k]),&lengths[k],NULL);
+            CHECK(ok==(fixture!=1u));
+            CHECK(mems_manager_mems2j_is_open(s));
+            if(ok)CHECK(lengths[k]==(fixture==2u?2u:18u)&&packets[k][0]==0x61u&&packets[k][1]==ids[k]);
+            else CHECK(!lengths[k]&&mems_manager_mems2j_last_transaction(s,&result,&neg,NULL)&&result==MEMS_MANAGER_2J_NEGATIVE_RESPONSE&&neg==0x31u);
+        }
+        CHECK(mems2j_decode_identity_evidence(packets[0],lengths[0],packets[1],lengths[1],packets[2],lengths[2],&identity)==(fixture!=1u));
+        if(fixture!=1u){
+            CHECK(identity.packet_mask==7u&&identity.candidate_mask==(fixture>=4u?7u:0u));
+            CHECK(identity.conflict==(fixture==5u));
+            CHECK(identity.candidate_count==(fixture>=4u?3u:0u));
+            for(unsigned k=0;k<3u;++k)CHECK(identity.length[k]==lengths[k]&&!memcmp(identity.raw[k],packets[k],lengths[k]));
+            if(fixture>=4u)CHECK(!strcmp(identity.display_name,fixture==6u?"ADJMP002":"UNKNOWN1"));
+        }
+        CHECK(mems_manager_mems2j_read_measurement(s,0x09,raw,sizeof(raw),&length,&decoded)&&length==4u&&decoded.count==1u&&decoded.metrics[0].value==3000);
+        CHECK(mems_manager_mems2j_read_faults(s,raw,sizeof(raw),&length)&&length==5u&&raw[4]==0x12u);
+        CHECK(mems_manager_mems2j_keepalive(s)&&mems_manager_mems2j_clear_faults(s)&&g.clear_count==1u);
+        mems_manager_mems2j_close(s);s=NULL;CHECK(g.closes==1u);
     }
 
     reset_fake();

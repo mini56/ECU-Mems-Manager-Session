@@ -331,7 +331,8 @@ int main(void){
     mems_manager_disconnect_auto(s);s=NULL;CHECK(!g.live);
     {
         const unsigned families[]={1,19};
-        const uint8_t ids[][4]={{0x21,0x32,0x43,0x54},{0xA5,0xC3,0x7E,0x19},{0x90,0x08,0x72,0x01}};
+        const uint8_t ids[][4]={{0x21,0x32,0x43,0x54},{0xA5,0xC3,0x7E,0x19},{0x90,0x08,0x72,0x01},
+                    {0,0,0,0},{255,255,255,255},{0x98,0,2,0},{0x98,0,2,255}};
         for(size_t i=0;i<sizeof(families)/sizeof(families[0]);++i){
             for(size_t j=0;j<sizeof(ids)/sizeof(ids[0]);++j){
                 mems_data data;

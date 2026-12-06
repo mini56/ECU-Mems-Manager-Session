@@ -47,6 +47,7 @@ typedef struct {
     bool pending_first,long_reply;
     bool advance_reply_clock;
     bool pending_used;
+    unsigned wake_metadata_fixture; /* Optional opaque synthetic suffix. */
     bool negative_faults,negative_all_reads,quiet_all_reads;
     bool extended_negative;
     bool partial_faults;
@@ -190,9 +191,17 @@ static BOOL WINAPI FakeWriteFile(HANDLE h,LPCVOID bytes,DWORD n,
         if(!push_bytes(cmd,cmd_n)) return FALSE;
     } else if(g.echo && !push_bytes(wire,n)) return FALSE;
     if (cmd_n==2 && cmd[0]==0x1A && cmd[1]==0x9A) {
-        const uint8_t ack[]={0x5A,0x9A};
+        uint8_t ack[18]={0x5A,0x9A};
+        size_t ack_length=2u;
+        if(g.wake_metadata_fixture){
+            ack_length=sizeof(ack);
+            if(g.wake_metadata_fixture==1u)memset(ack+2,0xFF,16);
+            else if(g.wake_metadata_fixture==2u)memcpy(ack+2,"UNKNOWN1UNKNOWN2",16);
+            else if(g.wake_metadata_fixture==3u)memcpy(ack+2,"ABCD1234ABCD1234",16);
+            /* fixture 4 deliberately supplies zero bytes after the prefix. */
+        }
         g.init_count++;
-        if (!g.no_wake && !push_reply(ack,sizeof(ack)))return FALSE;
+        if (!g.no_wake && !push_reply(ack,ack_length))return FALSE;
         return TRUE;
     }
     if (cmd_n>=2 && cmd[0]==0x10 && cmd[1]==0xA0) {
@@ -409,6 +418,20 @@ int main(void)
         CHECK(!t.sequence&&!ev.length);
         report_io(&probe,1,tx,sizeof(tx));
         CHECK(direct_tx==1&&direct_rx==1);
+    }
+
+    /* The 5A/9A prefix establishes the protocol exchange; the opaque
+     * suffix is not a firmware whitelist. These are synthetic bytes, not
+     * a claim about the meaning of any real ECU's identity layout. */
+    for(unsigned fixture=0;fixture<=4u;++fixture)for(unsigned echo=0;echo<2u;++echo){
+        reset_fake();g.echo=echo!=0;g.wake_metadata_fixture=fixture;
+        CHECK(mems_manager_mems3_connect("COM99",&s,NULL,collect_trace,NULL,&result)&&s&&result==MEMS_MANAGER_3_OK);
+        if(!s)continue;
+        CHECK(g.init_count==1u&&g.start_count==1u&&g.seed_count==1u&&g.key_count==1u);
+        CHECK(mems_manager_mems3_read_measurement(s,0x06,raw,sizeof(raw),&length,&decoded)&&length==12u&&decoded.count==3u&&decoded.metrics[2].value==3000);
+        CHECK(mems_manager_mems3_read_faults(s,raw,sizeof(raw),&length)&&length==5u&&raw[4]==0x61u);
+        CHECK(mems_manager_mems3_keepalive(s)&&mems_manager_mems3_clear_faults(s)&&g.clear_count==1u);
+        mems_manager_mems3_close(s);s=NULL;CHECK(g.closes==1u);
     }
 
     reset_fake();
