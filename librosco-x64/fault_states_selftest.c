@@ -155,7 +155,7 @@ int main(void)
             size_t pos=0;
             for(unsigned k=0;k<9;++k)for(unsigned j=0;j<sizes[k];++j,++pos){
                 CHECK(v.ram_address[pos]==(n<=28?starts[i][k]+j:0u));
-                CHECK(v.present[pos]==(n<=28&&pos+2<n));
+                CHECK(v.present[pos]==(pos+2<n));
             }
             for(unsigned j=0;j<255;++j)CHECK(v.described_mask[j]==(described&&n<=28&&j<n&&j<28?masks[j]:0));
             for(unsigned j=0;j<v.flag_count;++j){
@@ -169,6 +169,13 @@ int main(void)
         CHECK(mems_manager_mems2j_decode_firmware_faults(p,28,"adjmp003",8,&v)&&v.layout_known&&v.ram_address[0]==0x594);
         CHECK(mems_manager_mems2j_decode_firmware_faults(p,28,"unlisted",8,&v)&&!v.layout_known&&!v.flag_count&&!memcmp(p,v.raw,28));
         CHECK(mems_manager_mems2j_decode_firmware_faults(p,28,NULL,0,&v)&&!v.layout_known&&!memcmp(p,v.raw,28));
+        for(unsigned n=2;n<=255u;++n)for(unsigned ref=0;ref<3u;++ref){
+            CHECK(mems_manager_mems2j_decode_firmware_faults(p,n,ref==0?NULL:ref==1?"UNKNOWN!":"unlisted",ref?8u:0u,&v));
+            CHECK(!v.layout_known&&!v.flag_count&&!v.documented_flags&&!v.length_matches&&!memcmp(v.raw,p,n));
+            for(unsigned pos=0;pos<MEMS_2J_TABLE_DATA_BYTES;++pos)
+                CHECK(v.present[pos]==(pos+2u<n)&&!v.ram_address[pos]);
+        }
+        CHECK(mems_manager_mems2j_decode_firmware_faults(p,28,NULL,0,&v));
         mems_2j_firmware_dtc copy;memcpy(&copy,&v,sizeof(v));
         CHECK(mems_manager_mems2j_decode_firmware_faults(p,28,NULL,8,&v)&&!memcmp(&copy,&v,sizeof(v)));
         p[0]=0x62;CHECK(!mems_manager_mems2j_decode_firmware_faults(p,28,NULL,0,&v)&&!memcmp(&copy,&v,sizeof(v)));
@@ -187,7 +194,8 @@ int main(void)
             CHECK(e.groups[0].fault_bits==((v^2u)&3u)&&e.groups[0].state_bits==(v&4u)&&e.groups[0].unknown_bits==(v&248u));
             CHECK(e.groups[3].availability==MEMS_DTC_NOT_USED&&e.groups[3].raw==v);
             CHECK(mems_manager_rosco_decode_qualified_dtc(x,28,y,32,NULL,0,&e));
-            CHECK(e.groups[0].availability==MEMS_DTC_UNVERIFIED&&e.groups[0].unknown_bits==v);
+            CHECK(e.groups[0].availability==((v&~3u)?MEMS_DTC_UNVERIFIED:MEMS_DTC_AVAILABLE)&&
+                e.groups[0].unknown_bits==(v&~3u)&&e.groups[0].fault_bits==(v&3u));
             CHECK(e.groups[3].availability==MEMS_DTC_UNVERIFIED&&e.groups[3].raw==v);
         }
         /* Different lengths/offsets: only the independently qualified layout
@@ -209,14 +217,31 @@ int main(void)
         {
             /* Actual one-element buffer: no access to omitted rules. */
             mems_rosco_dtc_layout one=rules[0];
-            y[0]=32;y[14]=0xFF;
+            y[0]=32;y[14]=0xFF;x[13]=0xFF;
             for(size_t count=0;count<=1u;++count){
                 CHECK(mems_manager_rosco_decode_qualified_dtc(x,255,y,32,&one,count,&e));
                 CHECK(e.groups[0].availability==(count?MEMS_DTC_AVAILABLE:MEMS_DTC_UNVERIFIED));
                 CHECK(e.groups[3].availability==MEMS_DTC_UNVERIFIED&&e.groups[3].raw==0xFF&&e.groups[3].unknown_bits==0xFF);
             }
             CHECK(mems_manager_rosco_decode_qualified_dtc(x,255,y,32,NULL,1,&e));
-            CHECK(e.groups[0].availability==MEMS_DTC_UNVERIFIED);
+            CHECK(e.groups[0].availability==MEMS_DTC_UNVERIFIED&&e.groups[0].fault_bits==3u);
+        }
+        /* No subtype/firmware and no layout: the established ordinary
+         * bits must survive in all legacy decoder entry points. */
+        {
+            uint8_t aa[28]={28},bb[32]={32};
+            mems_rosco_dtc_layout empty[7]={0};
+            mems_rosco_dtc_group generic[7];
+            for(unsigned val=0;val<256u;++val)for(unsigned side=0;side<3u;++side){
+                for(unsigned j=0;j<7u;++j)(j<2?aa:bb)[offsets[j]]=(uint8_t)val;
+                const uint8_t* a80=side==1u?NULL:aa;
+                const uint8_t* b7d=side==2u?NULL:bb;
+                const size_t n80=a80?sizeof(aa):0u,n7d=b7d?sizeof(bb):0u;
+                CHECK(mems_manager_rosco_decode_variant_dtc(a80,n80,b7d,n7d,NULL,generic,7));
+                CHECK(mems_manager_rosco_decode_qualified_dtc(a80,n80,b7d,n7d,NULL,0,&e)&&!memcmp(e.groups,generic,sizeof(generic)));
+                CHECK(mems_manager_rosco_decode_qualified_dtc(a80,n80,b7d,n7d,empty,7,&e)&&!memcmp(e.groups,generic,sizeof(generic)));
+                CHECK(mems_manager_rosco_decode_catalogued_dtc(a80,n80,b7d,n7d,false,NULL,0,false,0,&e)&&!memcmp(e.groups,generic,sizeof(generic)));
+            }
         }
         /* Additional rules cannot disable the ABI prefix. Compare all
          * byte values, complete and partial frames, counts from 7 to 64.

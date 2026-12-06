@@ -91,6 +91,10 @@ ROSCO_API bool mems_manager_mems2j_decode_fault_states(const uint8_t* payload,si
  * raw byte (2..255), accessible independently of this exact ROM table.
  * An oversized packet is not proof of the same block offsets; do not attach
  * these firmware-specific labels without matching layout evidence.
+ * present[] records the received payload positions 2..27 independently
+ * of reference, address mapping or total payload length. For longer replies
+ * the complete raw payload remains available. RAM addresses and symbols
+ * are only attributed for a qualified table; presence is not attribution.
  * A short reply projects only the available prefix, with presence flags.
  * Flag symbols and bit positions are documentary (XF3 row positions,
  * corroborated in part by code and existing descriptions), not a physical
@@ -118,8 +122,8 @@ ROSCO_API bool mems_manager_mems2j_decode_firmware_faults(const uint8_t* payload
     const char* reference,size_t reference_length,mems_2j_firmware_dtc* out);
 /* Independently qualified passive layouts, for all legacy families and
  * variants. Each rule describes one group, not a firmware identity.
- * frame=0 selects no interpretation, retaining the historical raw group
- * location; all other fields must then be zero. Otherwise frame=80h/7Dh,
+ * frame=0 selects the ordinary common interpretation at the historical
+ * raw group location; all other fields must then be zero. Otherwise frame=80h/7Dh,
  * exact_length includes the length byte, offset is nonzero and within it.
  * Each classified bit must belong to exactly one of fault_mask/state_mask;
  * active_low_mask applies only to fault bits. Circuit IDs for classified
@@ -138,9 +142,10 @@ typedef struct mems_rosco_dtc_evidence {
     mems_rosco_dtc_group groups[MEMS_ROSCO_DTC_GROUPS];
 } mems_rosco_dtc_evidence;
 /* layouts=NULL/count=0 preserves raw frames and historical candidate group
- * bytes without asserting their meaning. Otherwise supply rules in
+ * bytes with the established ordinary DTC0/1 masks 03/A2, without any
+ * firmware or subtype confirmation. Otherwise supply rules in
  * DTC0..5, indirect-group order. A shorter array describes its prefix
- * only; later groups retain raw historical candidates. Additional rules
+ * only; later groups retain the same ordinary fallback. Additional rules
  * after the first seven are not read and do not invalidate that prefix.
  * The caller supplies at least min(layout_count,7) readable rules when
  * layouts is non-NULL. Structurally invalid rules leave their own group
@@ -164,7 +169,10 @@ ROSCO_API bool mems_manager_rosco_decode_qualified_dtc(const uint8_t* frame80,si
  * switch state when present. These are common across the documented NA
  * layouts, not proof of an unknown ECU's complete variant map. Do not
  * infer variable circuit mappings or constant groups from family alone.
- * Without confirmed_na, only the ordinary common masks apply.
+ * confirmed_na is optional caller-established subtype/layout evidence,
+ * not a result of a ROSCO 1.x link or a prerequisite for ordinary decoding.
+ * Without it, the established ordinary common masks apply unconditionally.
+ * The three extra NA meanings are not established across all 1.x variants.
  * The established NA constant groups 3..6 are NOT_USED only for received
  * FF. Unknown profiles do not establish this meaning. Contradictory bytes
  * remain unclassified and every raw byte is retained.

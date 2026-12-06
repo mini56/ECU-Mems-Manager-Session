@@ -234,6 +234,10 @@ bool mems_manager_mems2j_decode_firmware_faults(const uint8_t* payload,size_t le
        payload[0]!=0x61u||payload[1]!=0x19u)return false;
     memset(&r,0,sizeof(r));
     r.length=(uint16_t)length;memcpy(r.raw,payload,length);
+    /* Presence describes the actual wire prefix, not whether its RAM
+     * source is known. A longer packet also contains these wire bytes. */
+    for(size_t i=0;i<MEMS_2J_TABLE_DATA_BYTES;++i)
+        r.present[i]=(uint8_t)(i+2u<length);
     for(size_t i=0;i<sizeof(table19_profiles)/sizeof(table19_profiles[0]);++i)
         if(table19_equal(reference,table19_profiles[i].reference,reference_length)){p=&table19_profiles[i];break;}
     if(p){
@@ -246,8 +250,7 @@ bool mems_manager_mems2j_decode_firmware_faults(const uint8_t* payload,size_t le
             size_t pos=0;
             for(size_t i=0;i<sizeof(block_size)/sizeof(block_size[0]);++i)
                 for(unsigned j=0;j<block_size[i];++j){
-                    r.ram_address[pos]=(uint16_t)(p->ram[i]+j);
-                    r.present[pos]=(uint8_t)(pos+2u<length);++pos;
+                    r.ram_address[pos++]=(uint16_t)(p->ram[i]+j);
                 }
             if(p->described){
                 r.flag_count=MEMS_2J_TABLE_FLAG_COUNT;
@@ -285,6 +288,12 @@ bool mems_manager_rosco_decode_qualified_dtc(const uint8_t* frame80,size_t lengt
     r.length80=(uint8_t)length80;r.length7d=(uint8_t)length7d;
     if(length80)memcpy(r.raw80,frame80,length80);
     if(length7d)memcpy(r.raw7d,frame7d,length7d);
+    /* The established ordinary masks need neither an identity nor an
+     * exact-layout descriptor. Use the same common engine as the other
+     * legacy DTC entry points, not an additional firmware selector. */
+    mems_rosco_dtc_group common[MEMS_ROSCO_DTC_GROUPS];
+    if(!mems_manager_rosco_decode_variant_dtc(frame80,length80,frame7d,length7d,NULL,
+        common,MEMS_ROSCO_DTC_GROUPS))return false;
     for(size_t i=0;i<MEMS_ROSCO_DTC_GROUPS;++i){
         const mems_rosco_dtc_layout* p=i<layout_count?&layouts[i]:NULL;
         mems_rosco_dtc_group* g=&r.groups[i];
@@ -320,9 +329,13 @@ bool mems_manager_rosco_decode_qualified_dtc(const uint8_t* frame80,size_t lengt
                     usable_states|=(uint8_t)(p->state_mask&mask);
                 }
             }
+            /* An explicitly empty, valid descriptor means there is no
+             * specialised mapping; it cannot erase the ordinary mapping.
+             * Invalid/contradictory or alternate layouts are not inferred. */
+            if(!p->frame&&valid&&!incomplete_mapping){*g=common[i];continue;}
             qualified=qualified&&valid;
             if(qualified){frame=p->frame;offset=p->offset;}
-        }
+        }else{*g=common[i];continue;}
         const size_t n=frame==0x80u?length80:length7d;
         const uint8_t* raw=frame==0x80u?r.raw80:r.raw7d;
         if(offset>=n)continue;
@@ -360,11 +373,12 @@ bool mems_manager_rosco_decode_catalogued_dtc(const uint8_t* frame80,size_t leng
      * The separate caller-defined exact-layout API is unchanged. */
     if(!mems_manager_rosco_decode_variant_dtc(evidence.raw80,evidence.length80,
         evidence.raw7d,evidence.length7d,known?&p:NULL,evidence.groups,MEMS_ROSCO_DTC_GROUPS))return false;
-    /* A confirmed NA transport/layout family already qualifies the
-     * common NA bits. A name match is only needed for the bits whose
-     * circuit differs between variants and for the constant groups.
-     * Keep incomplete/unknown groups unverified, never infer an entire
-     * variant layout from a family or an unknown firmware name. */
+    /* Optional caller-established NA interpretation only. ROSCO 1.x
+     * transport does NOT establish NA; no internal detection may set
+     * this flag from a successful link, frame length or missing name.
+     * Ordinary common decoding above runs regardless of this flag.
+     * These three additional meanings are not proven universal across
+     * 1.2/1.3, Turbo and 1.9; do not promote them on an unknown subtype. */
     if(confirmed_na&&!known){
         mems_rosco_dtc_group* g=&evidence.groups[1];
         if(g->availability!=MEMS_DTC_MISSING){
