@@ -195,6 +195,14 @@ void clearRawData2JBytes(QWidget *page)
     set2JScroll(page,false);
     fitRawDataPage(page);
 }
+// Preserve the existing public temperature-help entry point.
+QString raw2JTemperatureHelp(const QString &key)
+{
+    if(key==QStringLiteral("coolant_c")||key==QStringLiteral("oil_c")||
+       key==QStringLiteral("coolant_acquired_c")||key==QStringLiteral("oil_acquired_c"))
+        return Mems2JRowHelp::text(key);
+    return {};
+}
 void updateRawData2JBytes(QWidget *page,const QVariantMap &values,bool offline)
 {
     if(!page)return;
