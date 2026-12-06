@@ -1,6 +1,10 @@
 name: DLL MEMS - compilation autonome
-run-name: DLL TEST ${{ inputs.architecture }} / ${{ github.sha }}
+run-name: DLL TEST ${{ inputs.architecture || 'x64' }} / ${{ github.sha }}
 on:
+  push:
+    branches: [dll-manager]
+    paths:
+      - '.github/workflows/rosco-45-exports-x64-audit.yml'
   workflow_dispatch:
     inputs:
       architecture:
