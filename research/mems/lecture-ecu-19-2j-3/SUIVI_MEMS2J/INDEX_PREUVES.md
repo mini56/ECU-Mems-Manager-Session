@@ -366,3 +366,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - Lot 217 : P02, crédit de reprise RAM non cumulable restauré après un tour complet de fenêtres distinctes positivement décodées en fond, jamais par reconnexion ou lectures ordinaires seules; protections 23/63 et actionneurs maintenues. Tests sources non exécutés. P02 ouverte, efficacité réelle à vérifier; aucun run.
 
 - Lot 218 : P02, un tour RAM terminal complet avec au moins une réponse décodée peut restaurer un crédit même si certaines fenêtres sont refusées; refus seuls, pending, timeout, requête non soumise et contexte invalide ne suffisent pas. Assertions sources sur neuf cartes, non exécutées; P02 ouverte, aucun run.
+
+- Lot 219 : P02, couverture RAM conservée au timeout transmis sous contexte réservé, crédit uniquement sur terminal valide corrélé; fermeture, non-soumission et identité contradictoire effacent la progression. Tests sources neuf cartes préparés non exécutés. P02 ouverte sur pertes répétées avant un tour productif; aucun run.
