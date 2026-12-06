@@ -360,3 +360,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - Lot 214 : P01, frontière RX 2J après attente et avant réveil; résidus visibles tracés, purge d'entrée vérifiée, annulation et échec traités. Ordre 1.9/2J/3 et délais inchangés; lien causal 1.9 non démontré. Tests sources non exécutés. P01 ouverte, aucun run.
 
 - Lot 215 : P01, délais de connexion 2J 100 ms après réveil puis 50 ms entre demandes, fondés sur capture ACR4; temporisation annulable, aucun changement de commande, détection, checksum ni tests actifs. Tests sources non exécutés. Cause physique non établie, P01 ouverte; aucun run.
+
+- Lot 216 : P01 clôturée sur sources, traitement des octets déjà reçus avant chaque demande de connexion, aucune attribution prématurée ni libération RAM, tests source préparés. Espacement inter-octets et cadence ordinaire inchangés faute de preuve de nécessité; essai comparatif et cause physique à vérifier P12. P02 courante. Aucun run.
