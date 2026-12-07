@@ -543,3 +543,8 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 ## F02-C3 — Format CB et relectures non résolues (07/12/2026)
 
 [Plan 356](PLAN_TRAVAIL_FIABILISATION_356.md). Rapport 46 déjà prouvé : ACK CB 02 71 CB 3E, format exact raccordé, pas de nouveau décompte de recherches. Correction 9f065e44236907bc25481997b0c256b4f0ac5be5 ; tests 2342aa9b003442817575453b70ec51dffa7c354a. Lecture préalable ou post-ACK possiblement émise sans terminal : arrêt de chemin, aucune réémission mutation. RAM non résolue : attendre terminal ou nouvelle session sûre, limite de disponibilité à examiner sans supprimer la protection. Corrélation tardive des lectures ordinaires à poursuivre. F02 ouverte 1/14 ; aucun run, aucun test exécuté.
+
+
+## F02-D1 — Réception tardive et attente RAM (07/12/2026)
+
+[Plan 356](PLAN_TRAVAIL_FIABILISATION_356.md). Corrections 10fd7292f4448c9a4891eed09666cd0d99512201 et 8cb3480fd9099dc63ed83b92ee0100cfc8012719, tests c90003f22dc9e856615efd59858427acda4f06b9. Réponse 21 arrivée dans intervalle avant autre TX traitée sous contexte encore inchangé ; attente CB/C9 RX seule max 400 ms si RAM non résolue, adresse conservée, aucun nouveau TX sans terminal valide. Pas de nouvelle règle de reconnexion. Corrélation des réponses d'une demande 21 plus ancienne après autre TX et disponibilité si silence RAM permanent restent ouvertes ; ne pas refaire D1 sans preuve nouvelle. 1/14, aucun run ni test exécuté.
