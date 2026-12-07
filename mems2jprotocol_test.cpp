@@ -1899,6 +1899,43 @@ int main(int argc, char **argv)
             ok&=require(!ordinaryCorruptionRetryAllowed(status,true,true,false,false,false,false,false),
                 "F01-D no retry after a terminal response");
     }
+    // F01-E: actual incomplete ordinary replies with intact service and ID.
+    // These are not measurements. Only a genuinely expired request may be
+    // retried under the existing single-retry and transport safety guards.
+    {
+        struct Case{const char *tx,*rx;};
+        const Case cases[]={
+            {"02210629","0c61062854945a404e30000081"},
+            {"02210a2d","10610a27100fc248ee820000000e04d67b"},
+            {"02210326","8461030b0073"},
+            {"02210629","0d610614ef14fa01f00240045813"},
+            {"02210c2f","16610c1c20000006bc000678000006780000067801550d"},
+        };
+        for(const auto &c:cases){
+            const auto tx=QByteArray::fromHex(c.tx),rx=QByteArray::fromHex(c.rx);
+            QByteArray buf=tx+rx,payload;
+            bool corrupt=false;
+            ok&=require(!takeFramedPayload(buf,tx,&payload,&corrupt)&&!corrupt&&buf==rx&&
+                incompleteExpectedOrdinary(buf,tx),"F01-E captured matching incomplete frame is retry evidence only");
+            using R=ReplyStatus;
+            ok&=require(!ordinaryCorruptionRetryAllowed(R::Timeout,false,true,false,false,false,false,false)&&
+                ordinaryCorruptionRetryAllowed(R::Timeout,true,true,false,false,false,false,false),
+                "F01-E incomplete evidence requires a genuine expired receive window");
+        }
+        const auto tx=QByteArray::fromHex("02210629");
+        const auto wrongId=QByteArray::fromHex("0c610728");
+        const auto wrongService=QByteArray::fromHex("0c630628");
+        const auto ramTx=QByteArray::fromHex("05230005350264");
+        const auto ramFragment=QByteArray::fromHex("036301");
+        ok&=require(!incompleteExpectedOrdinary({},tx)&&
+            !incompleteExpectedOrdinary(QByteArray::fromHex("0c61"),tx)&&
+            !incompleteExpectedOrdinary(wrongId,tx)&&
+            !incompleteExpectedOrdinary(wrongService,tx)&&
+            !incompleteExpectedOrdinary(ramFragment,ramTx)&&
+            !incompleteExpectedOrdinary(frame(QByteArray::fromHex("610600")),tx)&&
+            !incompleteExpectedOrdinary(QByteArray::fromHex("0c6106"),QByteArray::fromHex("02210600")),
+            "F01-E missing ID, wrong ID/service, RAM, complete response and invalid TX are excluded");
+    }
     // P02: an unresolved sent request can request a session recovery,
     // but no ordinary reply, timeout, pending or incorrect length is an
     // authority to assign its eventual answer to another RAM address.
