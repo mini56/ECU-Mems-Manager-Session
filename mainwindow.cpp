@@ -3203,6 +3203,9 @@ QString MainWindow::communicationPortForDisplay() const
 
 void MainWindow::refreshConnectionHeader()
 {
+  // Show only during an actual connection/reconnection sequence; cancellation
+  // hides it immediately, even while the worker is acknowledging closure.
+  setUiConnectionProgress(this,!m_closing&&(m_reconnectPolicy.starting()||m_reconnectPolicy.waiting()));
   // Single owner of the port labels after the shell is constructed.
   const QString port = communicationPortForDisplay();
 
