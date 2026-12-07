@@ -65,18 +65,47 @@ inline QString component(const QString &id)
     }
     return lines.join(QLatin1Char('\n'));
 }
+inline QString groupTitle(int index)
+{
+    static const char *titles[9][6]={
+        {"Tensions basses mémorisées","Stored low voltages","Gespeicherte Unterspannungen","Tensiones bajas memorizadas","Tensioni basse memorizzate","Tensões baixas memorizadas"},
+        {"Tensions hautes mémorisées","Stored high voltages","Gespeicherte Überspannungen","Tensiones altas memorizadas","Tensioni alte memorizzate","Tensões altas memorizadas"},
+        {"Défauts capteurs présents","Present sensor faults","Aktuelle Sensorfehler","Fallos actuales de sensores","Guasti sensori presenti","Falhas atuais de sensores"},
+        {"Défauts de commande détectés","Detected output faults","Erkannte Endstufenfehler","Fallos de mando detectados","Guasti di comando rilevati","Falhas de comando detetadas"},
+        {"Défauts de commande mémorisés","Stored output faults","Gespeicherte Endstufenfehler","Fallos de mando memorizados","Guasti di comando memorizzati","Falhas de comando memorizadas"},
+        {"Contrôles capteurs détectés","Detected sensor checks","Erkannte Sensorprüfungen","Controles de sensores detectados","Controlli sensori rilevati","Controlos de sensores detetados"},
+        {"Capteurs et synchronisation : historique","Sensor and sync history","Sensor- und Synchronhistorie","Historial de sensores y sincronización","Storico sensori e sincronizzazione","Histórico de sensores e sincronização"},
+        {"Défauts fonctionnels présents","Present functional faults","Aktuelle Funktionsfehler","Fallos funcionales actuales","Guasti funzionali presenti","Falhas funcionais atuais"},
+        {"Défauts fonctionnels mémorisés","Stored functional faults","Gespeicherte Funktionsfehler","Fallos funcionales memorizados","Guasti funzionali memorizzati","Falhas funcionais memorizadas"}
+    };
+    return index>=0&&index<9?QString::fromUtf8(titles[index][languageIndex()]):QString();
+}
+inline QString groupStatus(int count,bool complete,bool mapped,bool unknown)
+{
+    static const char *labels[4][6]={
+        {"%1 indicateur(s) de défaut","%1 fault indicator(s)","%1 Fehlerindikator(en)","%1 indicador(es) de fallo","%1 indicatore/i di guasto","%1 indicador(es) de falha"},
+        {"Aucun défaut reconnu","No recognized fault","Kein erkannter Fehler","Sin fallo reconocido","Nessun guasto riconosciuto","Sem falha reconhecida"},
+        {"Bits non interprétés","Uninterpreted bits","Nicht interpretierte Bits","Bits sin interpretar","Bit non interpretati","Bits não interpretados"},
+        {"Lecture incomplète","Incomplete reading","Unvollständige Lesung","Lectura incompleta","Lettura incompleta","Leitura incompleta"}
+    };
+    const int lang=languageIndex();
+    QStringList parts;
+    if(count>0)parts<<QString::fromUtf8(labels[0][lang]).arg(count);
+    if(unknown)parts<<QString::fromUtf8(labels[2][lang]);
+    if(!complete&&(!parts.isEmpty()||mapped))parts<<QString::fromUtf8(labels[3][lang]);
+    if(parts.isEmpty()&&complete&&mapped)parts<<QString::fromUtf8(labels[1][lang]);
+    return parts.isEmpty()?QStringLiteral("--"):parts.join(QStringLiteral(" ; "));
+}
 inline QString group(int index,int offset,int length)
 {
-    // Keep this group explanation short on small screens. All individual
-    // masks remain in the corresponding component help; actual fault names
-    // remain in the live fault list and the received bytes on the DTC row.
+    // Static reference only: the row shows interpreted status, not bytes.
     static const char *legend[6]={
-        "La ligne affiche les octets reçus en hexadécimal. -- signifie indisponible, pas absence de défaut. Les défauts reconnus sont détaillés dans la liste et les lignes des composants.",
-        "The row displays received bytes in hexadecimal. -- means unavailable, not no fault. Recognized faults are detailed in the list and component rows.",
-        "Die Zeile zeigt empfangene Bytes hexadezimal. -- bedeutet nicht verfügbar, nicht fehlerfrei. Erkannte Fehler stehen in der Liste und den Komponenten-Zeilen.",
-        "La línea muestra los bytes recibidos en hexadecimal. -- significa no disponible, no ausencia de fallo. Los fallos reconocidos se detallan en la lista y las líneas de componentes.",
-        "La riga mostra i byte ricevuti in esadecimale. -- significa non disponibile, non assenza di guasti. I guasti riconosciuti sono descritti nell’elenco e nelle righe dei componenti.",
-        "A linha mostra os bytes recebidos em hexadecimal. -- significa indisponível, não ausência de falhas. As falhas reconhecidas constam da lista e das linhas dos componentes."
+        "Le nombre indique les bits de défaut reconnus, pas le nombre de pièces en panne. -- signifie indisponible. Les défauts détaillés figurent dans les lignes des composants. Les octets reçus restent conservés dans le journal.",
+        "The count denotes recognized fault bits, not failed parts. -- means unavailable. Component rows identify the faults. Received bytes remain in the log.",
+        "Die Anzahl bezeichnet erkannte Fehlerbits, nicht defekte Teile. -- bedeutet nicht verfügbar. Komponenten-Zeilen zeigen die Fehler. Empfangene Bytes bleiben im Protokoll.",
+        "El número indica bits de fallo reconocidos, no piezas averiadas. -- significa no disponible. Las filas de componentes detallan los fallos. Los bytes se conservan en el registro.",
+        "Il numero indica i bit di guasto riconosciuti, non i componenti guasti. -- significa non disponibile. Le righe dei componenti dettagliano i guasti. I byte restano nel registro.",
+        "O número indica bits de falha reconhecidos, não peças avariadas. -- significa indisponível. As linhas dos componentes detalham as falhas. Os bytes ficam no registo."
     };
     return registerHelp(index)+QStringLiteral("\n61/19 [%1-%2]\n").arg(offset).arg(offset+length-1)+
         QString::fromUtf8(legend[languageIndex()]);
