@@ -483,3 +483,8 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 ## T08-D — Couverture des lectures passives existantes (07/12/2026)
 
 [Plan T08-D](PLAN_RECHERCHE_TESTS_ACTIFS_2J.md), commit 5af6ab1383bf7c95c55d275f198b0a398acc16dd. Sept XF3 et 14 fenêtres RAM déclarées par variante dans SESSION 356 : 196 comparaisons des intervalles des deux variables d'état et de résultat ; aucune intersection, même partielle. Ne pas répéter ce calcul, ne pas déduire une absence de retour standard ou indirect. Deux ROM sans XF3, indicateurs binaires de T08-C et signification des valeurs finales non couverts par ce contrôle. Aucune nouvelle requête ni intégration proposée. T08 ouverte, 6/12 clôturées documentaire. Aucun run.
+
+
+## T08-E — Retour standard antidémarrage (07/12/2026)
+
+[Plan T08-E](PLAN_RECHERCHE_TESTS_ACTIFS_2J.md), commit 6c1bac26404aaea156a871fa7a95a54e64c0258b. Sept BIN/XF3, 230 descripteurs, 626 segments dont 479 RAM directs, 958 comparaisons sans intersection des deux variables T08-B. Parseur corrigé après deux essais rejetés, sept terminateurs vérifiés. Ne pas répéter le contrôle T08-D ni ce parcours ; aucun retour direct standard démontré. Copies indirectes, service spécialisé, deux ROM sans XF3 et valeurs finales non établis. T08 ouverte, 6/12 clôturées documentaire. Aucun run ni intégration.
