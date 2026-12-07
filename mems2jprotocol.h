@@ -2591,8 +2591,9 @@ public:
                status==Status::StoppedNegative||cancelled()||!transportUsable())return false;
         }
         m_ram.finishBackgroundCycle(&m_values,supplementaryRamRequired,scope);
+        m_ramRecoveryBefore=before;
         m_ramRecoveryReady=recoveryCandidate()
-            &&ramRecoveryEngineStopped(m_values,before,QDateTime::currentMSecsSinceEpoch());
+            &&ramRecoveryEngineStopped(m_values,m_ramRecoveryBefore,QDateTime::currentMSecsSinceEpoch());
         return (coverage.responded||m_values.value(QStringLiteral("_receipt_sequence")).toULongLong()>before)
             &&!cancelled()&&transportUsable();
     }
@@ -2618,7 +2619,8 @@ public:
         // closure. No new request and no arbitrary clearing of a fragment.
         if(m_serial.bytesAvailable()>0)m_receive.append(traceReadAll());
         consumeBeforeRam(m_receive,m_lastSent,m_ram,MemsStructuredSample::ramIdentity2J(m_values),&m_values);
-        return m_ram.unresolved()&&transportUsable();
+        return m_ram.unresolved()&&transportUsable()&&
+            ramRecoveryEngineStopped(m_values,m_ramRecoveryBefore,QDateTime::currentMSecsSinceEpoch());
     }
     // Optional on-demand logical return, not part of ordinary polling.
     // A previous 23 must terminate before another address can be requested.
@@ -2955,6 +2957,7 @@ public:
         m_primaryPosition=0; m_extraPosition=0; m_overviewPosition=0; m_scopeCursor.reset();m_lastAcquisitionScope=0;m_lastResponsiveOrdinary=-1;m_ram.reset();
         m_ramResumeHint=QPair<QString,QByteArray>{};
         m_ramRecoveryReady=false;
+        m_ramRecoveryBefore=0;
         m_ramRecoveryProbeTimer.invalidate();
         m_passivePendingExpired=false;
         m_passivePortFailure=false;
@@ -3262,6 +3265,7 @@ private:
     bool m_readDeadlineExpired=false;
     bool m_discreteRecoveryRequired=false;
     bool m_ramRecoveryReady=false;
+    qulonglong m_ramRecoveryBefore=0;
     QElapsedTimer m_ramRecoveryProbeTimer;
     bool m_passivePendingExpired=false;
     bool m_corruptExpectedOrdinary=false;
