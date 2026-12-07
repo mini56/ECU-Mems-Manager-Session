@@ -8,7 +8,7 @@
 |---|---|---|---|---|
 | ☑ | T01 | Inventaire exhaustif des services 30/31/32 et des autres services pouvant lancer/lire un test | T01-G : inventaire documentaire clôturé ; 234/234 entrées 31 classées par format utile, 36 appels complémentaires résolus ; tri général et piste C8 contrôle ROM ; limites des longueurs strictes et fonctions à qualifier conservées | Relever tous les sélecteurs, variantes, pointeurs, formats, masques de session ; identifier les lacunes et doublons. |
 | ☑ | T02 | Déclenchement direct du test de régulation du ralenti | T02-B : clôture documentaire négative bornée ; neuf BIN, 432 sites directs contrôlés dont 270 nouveaux sites des trois états parents/alternatif ; pas de commande dédiée démontrée ; effets indirects à T03 | Tracer tous les chemins diagnostiques candidats, y compris routines en blocs de données ; prouver la commande ou documenter précisément les limites de la recherche. |
-| ☐ | T03 | Déclenchement indirect / répétition du test de ralenti | T03-C : analyse statique des deux compteurs et de la fraîcheur du résultat achevée 9/9 ; B5 ne garantit ni répétition ni arrêt individuel ; lecture active des calibrations possible statiquement ; cinq MM2 localisés mais octets non accessibles ; seuils actifs et répétition matérielle non validés | Démontrer transitions, redéclenchement, conditions, temporisations, seuils actifs, arrêt et retour normal ; comparer les autres voies. |
+| ☐ | T03 | Déclenchement indirect / répétition du test de ralenti | T03-D : 13 MM2 accessibles sur main, 10 images distinctes, 24 blocs lus, 7/9 ROM couvertes ; valeurs de référence relevées (500 ms par phase et forçage, mode principal sélectionné, seuils 40–350 ou 55–150/200 tr/min) ; valeurs en service et répétition matérielle non validées | Démontrer transitions, redéclenchement, conditions, temporisations, seuils actifs, arrêt et retour normal ; comparer les autres voies. |
 | ☐ | T04 | Test interne moteur pas à pas et distinction du forçage B2 | Sept XF3 : id_stest_entry_posn/speed ; lots 147–154 : forçage et retour IAC | Distinguer autotest, position, forçage et résultat ; rechercher un déclenchement diagnostique et un arrêt sûr. |
 | ☐ | T05 | Tests d'accélération, décélération et détection du débrayage | Sept XF3 : id_atest_ctrl_sv et id_dtest_ctrl_sv ; pas de commande active démontrée | Qualifier rôle, conditions, résultats et possibilité de sollicitation diagnostique, sans confondre stratégie normale et test atelier. |
 | ☐ | T06 | Test de charge inconnue au ralenti / apprentissage position de base | Sept XF3 : id_dbpos_load_tst_sv | Prouver rôle et résultat, voies de lecture et éventuelle commande de test distincte de l'apprentissage. |
@@ -19,7 +19,7 @@
 | ☐ | T11 | Arrêt, libération, service 32 et retour normal | Rapports 44/49 et lots 126–128, 141–152 : mécanismes déjà partiellement prouvés | Associer chaque test exploitable à un arrêt/libération sûr, vérifier session, timeout, ACK et retour d'état sans refaire les preuves existantes. |
 | ☐ | T12 | Bilan et proposition d'intégration | Non commencé | Classer toutes les fonctions distinctes : déclenchement prouvé, lecture seulement, non applicable, piste non prouvée ; citer les preuves et les validations réelles restantes. Aucune intégration sans accord. |
 
-Avancement : 2/12 étapes clôturées. T01 clôturée sur inventaire documentaire (T01-A à T01-G), T02 clôturée sur constat négatif borné (T02-A/B) ; T03 courante — T03-A/B/C enregistrés ; analyse statique achevée dans le corpus, clôture complète en attente des valeurs actives et de la répétition réelle ou d'une décision de report. Les résultats des travaux antérieurs sont des points de départ, pas de nouvelles découvertes ni des preuves de validation matérielle.
+Avancement : 2/12 étapes clôturées. T01 clôturée sur inventaire documentaire (T01-A à T01-G), T02 clôturée sur constat négatif borné (T02-A/B) ; T03 courante — T03-A/B/C/D enregistrés ; accès aux MM2 débloqué par le dépôt utilisateur, valeurs de référence extraites, clôture complète en attente des valeurs en service et de la répétition réelle ou d'une décision de report. Les résultats des travaux antérieurs sont des points de départ, pas de nouvelles découvertes ni des preuves de validation matérielle.
 
 ## Registre permanent des résultats
 
@@ -39,6 +39,7 @@ Avancement : 2/12 étapes clôturées. T01 clôturée sur inventaire documentair
 | T03 | 07/12, T03-A | 9 BIN, ASM ADJMP002/KMJ7V001/KSJ3P008, XF3 ADJMP002, acquis 47/49/52/85/133 | B5 : forçage, abandon, refus et phase | OFF accepté force abandon et inhibe demande/conditions ; phase principale remise à zéro si état 4 ; garde refuse toute valeur lorsque abandon actif, 9/9 | Libération individuelle susceptible d'être refusée ; ON peut éviter le test ; retour normal par mécanismes globaux à confirmer | Statique ; pas de séquence active recommandée ; T03 ouverte | T03-A ci-dessous |
 | T03 | 07/12, T03-B | 9 BIN, ASM/XF3 ADJMP002, acquis 47/52/122/127/133 | Libération globale B5, C5/C6, temporisations des deux modes | Masque B5 effacé 9/9, deux corrections bornées et sauvegarde demandée ; calibrations relevées, valeurs actives absentes | Retour de gestion naturelle conditionnel, pas garantie de succès du test ; ACK distinct | Statique ; pas de délai arbitraire, pas de séquence active validée | T03-B ci-dessous |
 | T03 | 07/12, T03-C | 9 BIN, 7 XF3, ASM ADJMP002/KMJ7V001 ; acquis 87/101/102/137/140/150 | Compteurs et fraîcheur, calibrations actives | Groupe 10 ms nominal et groupe tours distincts, mêmes instructions génériques 9/9 ; résultat alternatif amplitude/période avec signal de nouvelle mesure | Signal alternatif non effacé à chaque calcul, ne pas interpréter ancien succès ; lecture 23/63 possible sur carte établie | Cinq MM2 localisés mais accès aux octets refusé ; valeurs actives et validation physique manquantes | T03-C ci-dessous |
+| T03 | 07/12, T03-D | 13 MM2 / 10 blobs, main 69d6bffd7cd044a165ce87f1bdcac4d800cd8b71 ; comparaison 7 BIN archive | Valeurs réelles de fichiers, mode, délais et seuils | 24 blocs ; mode 255 partout, forçage 500 ms nominal, phases 500/500 ms sélectionnables, seuils distincts KV6 ; NOSELECT distinct | 0 tentative sans offset sur Mini/VVC, 2/3 KV6 si garde immédiate inactive | Lecture hors ECU ; 2 ROM sans MM2, un préfixe modifié, calibration en service et répétition non validées | T03-D ci-dessous |
 | T04–T08 | 06/12, état initial | 7 XF3 de l'archive primaire | Non établi | Symboles des tests internes recensés dans le tableau | À rechercher | Symboles uniquement pour les nouvelles pistes ; distinguer présence d'un symbole et fonction prouvée | Archive primaire |
 | T09–T11 | 06/12, état initial | Rapports et lots cités dans le tableau | 30/31/32 | Acquis antérieurs à conserver | Selon les lots | Pas de nouveau test matériel | [44](../44_MEMS2J_COMMANDES_ACTIVES_20261203.md), [49](../49_MEMS2J_SESSIONS_LONGUEURS_COMMANDES_20261203.md), [132](LOT_132_COMMANDES_ACTIONNEURS_SORTIES_INSTRUMENTS.md), [134](LOT_134_TESTS_INJECTEURS_BOBINES_C1_C2.md) |
 
@@ -705,3 +706,69 @@ Alternative documentée : réutiliser le pointeur RAM actif et les bornes du ser
 ### 4. Bilan T03
 
 Travail statique du corpus : B5 OFF peut interrompre le test principal et permettre son réarmement conditionnel ; une libération individuelle peut être refusée par la garde d'abandon sur neuf ROM ; le nettoyage global efface le masque, sans garantie de retour immédiat au régime cible ; ON peut privilégier le retour direct à la régulation. Les commandes C5/C6 modifient des corrections et demandent leur mémorisation, C9 réinitialise une page ; aucune n'est un ordre de lancement dédié. Les bases de comptage, modes, limites, observables et mécanismes de fraîcheur sont documentés. Les conditions de validation réelle exigent les valeurs de calibration active, la lecture fraîche de l'état de régulation et du masque de forçage, la distinction du mode en cours et l'observation d'un cycle complet, avec retour normal confirmé. Ne pas proposer une séquence active B5 prête à l'emploi sur cette seule preuve. T03 demeure non cochée : son critère exige les seuils actifs et la répétition, qui ne sont pas validés. Ne pas répéter l'étude statique en l'absence de donnée nouvelle. Un report explicite de la validation restante permettrait de poursuivre T04 sans déclarer T03 terminée. Aucun changement de programme, DLL, affichage, test ou workflow ; aucun envoi ECU, run, compilation ou validation matérielle.
+
+
+## T03-D — MM2 fournis sur GitHub : extraction des calibrations du ralenti (07/12/2026)
+
+Nouvelle source apportée par l'utilisateur : [Rover MEMS 2J sur main](https://github.com/mini56/ECU-Mems-Manager-Session/tree/69d6bffd7cd044a165ce87f1bdcac4d800cd8b71/Rover%20MEMS%202J). AGENTS.md, REGISTRE.md et plan relus sur la branche de travail. Réutilisation des offsets T03-B et des bases de sélection du lot 137. Le blocage d'accès aux octets signalé à T03-C est désormais levé pour les MM2 déposés sur GitHub. Les fichiers sources restent sur main, sans copie ni fusion sur la branche de travail. Aucun accès aux EEPROM ou bootloaders nécessaire pour cette recherche.
+
+### 1. Inventaire et identité des images
+
+13 noms MM2, 10 blobs distincts (déduplication par SHA Git) ; lecture effective en base64, décodage intégral, contrôle des longueurs et SHA renvoyés par GitHub au commit source fixé. Comparaison octet par octet du préfixe de chaque blob avec la longueur complète du BIN homologue de l'archive ef3a6a52844fa535f903e58dc3a177de55db6ac3.
+
+| Image / référence | ROM | SHA Git du MM2 | Octets | Différences préfixe BIN |
+|---|---|---|---:|---:|
+| Lotus MKC104001 Kumschick modifiée | KSJ3P010 | 28d359fc3f8d407fe81252332b7a407ac71ce183 | 131756 | 2 (première à 0412 hex) |
+| Lotus / MG F MKC104001 d'origine (2 noms) | KSJ3P010 | 9c81f1104f9b67c61e7408a29014ce4cb5a085f9 | 131744 | 0 |
+| MG F MKC103720 | KSJ3P008 | 80aff3f7dd7e951c31fe465622535e3ec64cc428 | 131744 | 0 |
+| MG F MKC103860 | KSJBP005 | 832ec2d0aebe2e24ce06fbae989e075fc9ebe800 | 131744 | 0 |
+| MG F MKC104000 | KSJ3P010 | 4c31825a79bdeed57d7e589156a5528f0be1010d | 131756 | 0 |
+| Rover 200 Coupé MKC103981 | KSJBP007 | 58f5c340dea1335db5aae943d77f0a5336ce45de | 131756 | 0 |
+| Rover 200 Vi MKC103981 | KSJBP007 | 3b3adf5f037d578c0a076bfb2df597a8c21480ab | 131744 | 0 |
+| Rover 825 MKC103990/991 (2 noms) | KMJ7P003 | 7c2d6625a1ba47830387b65b932f7343bd26d6bd | 131744 | 0 |
+| Mini MKC104290/291 (2 noms) | ADJMP002 | 6d40d80c3ce4ac99f34bd25db45178e1f8153bb4 | 131744 | 0 |
+| Mini MKC104292 | ADJMP003 | 97354e851a777c751aa39c4eb28abe93caa48f27 | 131744 | 0 |
+
+Neuf images distinctes ont un préfixe strictement identique au BIN de référence. La version Kumschick présente deux octets différents ; les valeurs ciblées sont identiques à KSJ3P010 d'origine, mais cette image n'est pas comptée comme preuve d'identité du code entier. Sept ROM couvertes sur neuf ; aucun MM2 KMJ7V001 ou KSJBI009 dans le dossier. Les deux restent dans le périmètre protocolaire, aucune restriction de connexion.
+
+### 2. Blocs de calibration et valeurs extraites
+
+Recherche des en-têtes de blocs après le préfixe code, longueur mot big endian, identifiant ASCII sur huit octets, bornes internes à 0x20000. Recoupement avec les bases par défaut NOSELECT et bases de sélection du lot 137 ; pour ADJMP002, KMJ7P003 et KSJ3P010, sélection relue dans les ASM aux plages 1017D8–101834, 101ED0–101F2C, 1017DA–101836. Les blocs nommés sont successifs selon la longueur déclarée ; NOSELECT est la base par défaut, pas une preuve de configuration effectivement sélectionnée.
+
+24 blocs lus sur les dix images : 14 blocs nommés (10 identifiants distincts) et 10 blocs NOSELECT. Offsets de fichier hexadécimaux (adresse ROM=100000+offset) ; lecture signée big endian des mots de T03-B, hors programme et hors ECU. Groupement des blocs dont les paramètres ciblés concordent :
+
+| ROM | Bloc(s) nommé(s) / offset fichier | Longueur déclarée hex | NOSELECT offset |
+|---|---|---|---|
+| ADJMP002 | adhme002 / 14600 | 1DE0 | 16400 |
+| ADJMP003 | adhme005 / 14700 | 1E7E | 16600 |
+| KMJ7P003 | knh7e012 / 15C00 ; kph7e012 / 17A78 | 1E78 | 19900 |
+| KSJ3P008 | ksh3e005 / 14D00 | 1DA8 | 16B00 |
+| KSJ3P010 (3 blobs) | ksh3e007 / 14E00 | 1DA6 | 16C00 |
+| KSJBP005 | ksh8e005 / 14A00 ; kshbe005 / 16792 | 1D92 | 18600 |
+| KSJBP007 (2 blobs) | ksh8e008 / 14A00 ; kshbe008 / 16792 | 1D92 | 18600 |
+
+| Calibration | Durée base / différence brute | Tentatives avant offset | Ecart min/max tr/min | Amplitude min/max tr/min | Période min/max tours | Sélecteur de mode | Délai forçage brut |
+|---|---|---:|---|---|---|---:|---:|
+| Mini MPI adhme002/005 | 50/50 | 0 | 40/350 | 0/0 | 0/0 | 255 | 50 |
+| VVC ksh3e005/007, ksh8e005/008, kshbe005/008 | 50/50 | 0 | 40/350 | 0/0 | 0/0 | 255 | 50 |
+| KV6 knh7e012 | 50/50 | 2 | 55/150 | 20/240 | 20/50 | 255 | 50 |
+| KV6 kph7e012 | 50/50 | 3 | 55/200 | 20/240 | 20/50 | 255 | 50 |
+| NOSELECT (10 blocs) | 125/700 | 3 | 40/350 | 0/0 | 0/0 | 255 | 50 |
+
+Les 24 blocs ont aussi le seuil de variation alternatif brut 15 tr/min. Le facteur nominal 10 ms pour les deux durées et le délai de forçage est celui des XF3 et groupes de compteurs qualifiés T03-C/lot 140 (KSJ3 homologie). Donc les blocs nommés donnent 500 ms pour chaque phase temporisée, NOSELECT 1250/7000 ms, et le délai de forçage nominal 500 ms sur tous les blocs. Ce n'est pas une durée totale de test, ni une garantie de durée physique de forçage/retour normal ; une boucle d'essais ou un réarmement peut prolonger le temps. Ne pas mettre 500 ms en constante universelle dans le logiciel.
+
+Mots supplémentaires contigus des calibrations (offset relatif à durée base : -4 température, +4/+6/+8 corrections d'avance sans charge / boîte automatique / climatisation ; facteur température 0,1 K avec -273,2 °C, corrections 0,1° selon cinq XF3 relus, KSJ3 homologues) :
+
+| Bloc | Température brute / °C | Corrections d'avance brutes / ° |
+|---|---|---|
+| Mini MPI nommé | 3532 / 80 | 30/0/0 = 3/0/0 |
+| VVC nommé | 3532 / 80 | 25/40/40 = 2,5/4/4 |
+| KV6 knh7e012 | 3532 / 80 | 20/20/20 = 2/2/2 |
+| KV6 kph7e012 | 3532 / 80 | 10/20/30 = 1/2/3 |
+| NOSELECT | 3300 / 56,8 | 20/30/30 = 2/3/3 |
+
+La température est la condition de choix d'offset immédiat, non un seuil universel d'autorisation du test. Exemple ADJMP002 108ACA–108AFA : bit offset immédiat posé si température moteur <= seuil ou autres conditions de charge/boîte ; 10889A–1088C8 : passage vers phase 3 si bit immédiat actif ou compteur de tentatives >= calibration. Compteur initialisé à 0 en phase 0. Avec une calibration d'activation à 0 (Mini/VVC nommés), la phase 1 passe à la phase 3 dès la prochaine exécution de cette branche ; les phases sans correction ne doivent pas être exigées comme preuve de déroulement. KV6 peut effectuer 2 ou 3 tentatives sans offset lorsque la garde d'offset immédiat est inactive ; nombre maximal total de cycles non garanti. Le mot de sélection 255 est non nul dans 24/24 blocs : chemin principal sélectionné pour ces valeurs ; le second mode reste présent dans le code 9/9, mais aucun bloc de ce dépôt ne le sélectionne. Ne pas retirer ce mode ni extrapoler ces valeurs à d'autres calibrations.
+
+### 3. Bilan et limites
+
+Source documentaire désormais exploitable pour les recherches suivantes. La lecture active du pointeur/calibration et du compteur réel sur le calculateur connecté reste nécessaire pour confirmer la configuration en service, en particulier la sélection entre blocs et les modifications ultérieures. Aucun envoi ECU. Pas de validation matérielle de la répétition ni d'arrêt individuel B5. T03 reste non cochée selon son critère complet. Le nouveau travail est l'extraction de valeurs de fichiers réellement lus, et non une répétition des preuves statiques déjà inscrites. Aucun changement de programme, DLL, affichage, test ou workflow, aucun run. Aucune modification du dossier source ni lecture des données d'antidémarrage.
