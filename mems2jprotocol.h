@@ -1149,6 +1149,11 @@ inline bool mutationReadInterrupted(ReplyStatus status,bool mayHaveSent,bool sto
     return stopped||status==ReplyStatus::StoppedPositive||status==ReplyStatus::StoppedNegative||
         (status==ReplyStatus::Timeout&&mayHaveSent);
 }
+// An explicit request may wait for the already submitted RAM read, but
+// the wait never releases its address or submits another request.
+inline bool explicitRamWaitAllowed(bool unresolved,qint64 txQueued,bool stopped,bool recoveryRequired,int remaining){
+    return unresolved&&txQueued==0&&!stopped&&!recoveryRequired&&remaining>0;
+}
 inline bool mutationPreflightReady(bool contextResolved,qint64 rxQueued,qint64 txQueued,bool stopped,bool recoveryRequired){
     return contextResolved&&rxQueued==0&&txQueued==0&&!stopped&&!recoveryRequired;
 }
@@ -2295,6 +2300,9 @@ inline constexpr int passiveReadTimeoutMs(){return 400+passiveReadGapMs();}
 // permit at most one retry per cycle of an already scheduled ordinary
 // read whose matching envelope failed checksum validation. No 23 resend,
 // no retry of a refusal, pending request, partial write or silent timeout.
+inline bool passiveLateReadEligible(ReplyStatus status,bool expired,bool pendingExpired,bool stopped,bool queuedRx){
+    return status==ReplyStatus::Timeout&&expired&&!pendingExpired&&!stopped&&queuedRx;
+}
 inline bool ordinaryCorruptionRetryAllowed(ReplyStatus status,bool expired,bool corrupt,
                                           bool pendingExpired,bool ramWaiting,bool used,
                                           bool stop,bool queuedRx){
@@ -2872,7 +2880,7 @@ public:
         if(reply)reply->clear();
         if(mayHaveSent)*mayHaveSent=false;
         if(readback)*readback=LearnedResetReadback{};
-        if(!prepareExplicitMutation(cancelled))return Status::Timeout;
+        if(!prepareExplicitMutation(cancelled,true))return Status::Timeout;
         // 61/18 exposes the ECU session level (lot 65). Observe it, never
         // use it as a new authorization gate or force another session.
         QByteArray sessionReply;
@@ -2945,7 +2953,7 @@ public:
         if(acknowledgement)acknowledgement->clear();
         if(receipt)*receipt=Status::Timeout;
         if(mayHaveSent)*mayHaveSent=false;
-        if(!prepareExplicitMutation(cancelled))return false;
+        if(!prepareExplicitMutation(cancelled,true))return false;
         QByteArray command=QByteArray::fromHex("31cb");
         command.append(QByteArray(15,char(0)));
         QByteArray reply;
@@ -3017,11 +3025,26 @@ public:
     }
 
 private:
-    bool prepareExplicitMutation(const std::function<bool()> &cancelled){
+    bool prepareExplicitMutation(const std::function<bool()> &cancelled,bool awaitRam=false){
         if(!isOpen()||cancelled()||!transportUsable()||manualReconnectRequiredAfterActuation())return false;
-        if(m_serial.bytesAvailable()>0)m_receive.append(traceReadAll());
-        const bool resolved=consumeBeforeRam(m_receive,m_lastSent,m_ram,
-            MemsStructuredSample::ramIdentity2J(m_values),&m_values);
+        const auto drain=[&](){
+            if(!cancelled()&&transportUsable()&&m_serial.bytesAvailable()>0)m_receive.append(traceReadAll());
+            return consumeBeforeRam(m_receive,m_lastSent,m_ram,
+                MemsStructuredSample::ramIdentity2J(m_values),&m_values);
+        };
+        bool resolved=drain();
+        if(awaitRam&&!resolved&&m_ram.unresolved()){
+            // Use one existing 400 ms read window, RX only, no TX or
+            // automatic reinitialization. The original 23 stays reserved.
+            QElapsedTimer wait;wait.start();
+            while(explicitRamWaitAllowed(m_ram.unresolved(),m_serial.bytesToWrite(),
+                cancelled()||!transportUsable(),manualReconnectRequiredAfterActuation(),
+                qMax(0,400-int(wait.elapsed())))){
+                if(m_serial.bytesAvailable()==0)m_serial.waitForReadyRead(qMin(60,qMax(1,400-int(wait.elapsed()))));
+                resolved=drain();
+                if(resolved||passiveSerialFatal(m_serial.error()))break;
+            }
+        }
         return mutationPreflightReady(resolved,m_serial.bytesAvailable(),m_serial.bytesToWrite(),
             cancelled()||!transportUsable(),manualReconnectRequiredAfterActuation());
     }
@@ -3178,13 +3201,26 @@ private:
                 }
             },Qt::DirectConnection);
         const auto stop=[this,&cancelled](){return cancelled()||m_passivePortFailure||!transportUsable();};
-        const auto result=runPassiveRead([&](int timeout){
+        auto result=runPassiveRead([&](int timeout){
             return exchange(command,positive,timeout,cancelled,reply,mayHaveSent,nullptr,&m_passivePendingExpired);
         },[&](int ms){
             QElapsedTimer gap;gap.start();
             return waitConnectionGap(ms,[&gap](){return gap.elapsed();},
                 [](int part){QThread::msleep(static_cast<unsigned long>(part));},stop);
         },stop);
+        // A terminal ordinary response may have arrived in the quiet
+        // interval after its deadline. Consume it before another TX,
+        // under the still unchanged request context. No extra wait.
+        if(byte(command,0)==0x21&&passiveLateReadEligible(result,m_readDeadlineExpired,
+                m_passivePendingExpired,stop(),m_serial.bytesAvailable()>0)){
+            m_receive.append(traceReadAll());
+            const auto late=receive(positive,0x21,0,cancelled,reply,nullptr,&m_passivePendingExpired);
+            if(late!=Status::Timeout){
+                result=late;
+                m_readDeadlineExpired=false;
+                notePassiveTransport(command,QStringLiteral("reponse-terminale-dans-intervalle"));
+            }
+        }
         QObject::disconnect(errorConnection);
         return result;
     }
