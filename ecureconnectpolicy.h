@@ -57,7 +57,19 @@ public:
         if(m_state==State::Cancelling)m_state=State::Idle;
         return Outcome::None;
     }
+    // Called only for a 2J closure following an explicitly uncertain
+    // active transaction. Do not retry until the operator requests it.
+    void requireManualAfterClose(){
+        if(m_state==State::Connected||m_state==State::LostClosing)
+            m_manualAfterClose=true;
+    }
     Outcome closed() {
+        if(m_manualAfterClose){
+            m_manualAfterClose=false;
+            m_attempts=0;
+            m_state=State::Idle;
+            return Outcome::None;
+        }
         if(m_state==State::LostClosing || m_state==State::Connected ||
            m_state==State::Reconnecting)return nextRetry();
         if(m_state==State::Connecting) {
@@ -83,5 +95,6 @@ private:
     }
     State m_state=State::Idle;
     int m_attempts=0;
+    bool m_manualAfterClose=false;
 };
 #endif
