@@ -1785,6 +1785,40 @@ int main(int argc, char **argv)
                     unpack(QByteArray::fromHex("037f2110b3"),nullptr),
                     "F01 recorded damaged RAM envelopes rejected; ordinary refusal remains valid");
     }
+    // F01-B: a safety probe must not expand the normal page rotation.
+    {
+        ok&=require(ramRecoveryProbeRequired(true,true,false,false,-1)&&
+                    ramRecoveryProbeRequired(true,true,false,false,3000),
+                    "F01-B unresolved candidate can acquire missing RPM at bounded interval");
+        ok&=require(!ramRecoveryProbeRequired(false,true,false,false,-1)&&
+                    !ramRecoveryProbeRequired(true,false,false,false,-1)&&
+                    !ramRecoveryProbeRequired(true,true,true,false,-1)&&
+                    !ramRecoveryProbeRequired(true,true,false,true,-1)&&
+                    !ramRecoveryProbeRequired(true,true,false,false,2999),
+                    "F01-B no probe without candidate, allowance or missing unattempted RPM, no rapid retry");
+        QVariantMap v;
+        Ram2JTracker tracker;
+        const QString rom=QStringLiteral("ADJMP002");
+        const auto request=tracker.beginBackground(rom,&v,true);
+        tracker.finishTimeout(true,&v);
+        const auto generation=tracker.unresolvedGeneration();
+        const auto before=v.value("_receipt_sequence").toULongLong();
+        ok&=require(!request.isEmpty()&&tracker.recoveryNeeded(generation,true,true,false)&&
+                    !ramRecoveryEngineStopped(v,before,QDateTime::currentMSecsSinceEpoch()),
+                    "F01-B injection page without RPM cannot restart session");
+        decodeMeasurement(0x09,QByteArray::fromHex("610904A7"),&v);
+        ok&=require(!ramRecoveryEngineStopped(v,before,QDateTime::currentMSecsSinceEpoch())&&
+                    tracker.waiting()&&tracker.beginBackground(rom,&v,true).isEmpty(),
+                    "F01-B running probe keeps RAM reserved");
+        const auto next=v.value("_receipt_sequence").toULongLong();
+        decodeMeasurement(0x09,QByteArray::fromHex("61090000"),&v);
+        ok&=require(ramRecoveryEngineStopped(v,next,QDateTime::currentMSecsSinceEpoch())&&
+                    tracker.recoveryNeeded(generation,true,true,false),
+                    "F01-B fresh stopped probe permits existing recovery path");
+        ok&=require(tracker.accept(QByteArray::fromHex("7F2310"),rom,&v)&&
+                    !tracker.recoveryNeeded(generation,true,true,false),
+                    "F01-B late terminal response cancels recovery");
+    }
     // P02: an unresolved sent request can request a session recovery,
     // but no ordinary reply, timeout, pending or incorrect length is an
     // authority to assign its eventual answer to another RAM address.
