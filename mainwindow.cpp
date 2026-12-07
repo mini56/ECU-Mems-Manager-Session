@@ -3149,9 +3149,18 @@ void MainWindow::IACMinOnce()
 void MainWindow::clearRecordedAnomalies()
 {
     if(m_recordedAnomalyClearPending || !m_reconnectPolicy.connected() || !m_mems->isConnected())return;
+    if(m_mems->ecuFamily()==MemsEcuFamily::Mems2J){
+        // The 2J historical DTCs are ECU registers, not the legacy local
+        // NA observations. Both clear buttons use the same proven 31 CB
+        // path, including serial isolation, exact ACK and 21/19 readback.
+        EcuCommunicationLog::note(QStringLiteral("CLEAR2J_ORIGINE_ANOMALIES_ENREGISTREES"));
+        if(!QMetaObject::invokeMethod(m_mems,"onFaultCodesClearRequested",Qt::QueuedConnection))
+            onCommandError();
+        return;
+    }
     m_recordedAnomalyClearPending=true;
-    // The worker owns the session evidence. Clear it on its own thread, not
-    // by modifying the GUI snapshot or sending an ECU clear/reset command.
+    // Preserve the legacy local history path on the other generations.
+    // The worker owns the session evidence; never erase ECU data here.
     if(!QMetaObject::invokeMethod(m_mems,"clearLocalRecordedAnomalies",Qt::QueuedConnection))
         m_recordedAnomalyClearPending=false;
 }
