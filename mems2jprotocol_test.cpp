@@ -1844,6 +1844,44 @@ int main(int argc, char **argv)
         ok&=require(consumeBeforeRam(buffer,lastSent,noOutstanding,QString(),&unknown),
             "F02-A empty context is not gated by firmware identity");
     }
+    // F02-D1: waiting for a terminal RAM response before an explicit
+    // mutation does not authorize retransmission or discard its context.
+    {
+        ok&=require(explicitRamWaitAllowed(true,0,false,false,400)&&
+            !explicitRamWaitAllowed(false,0,false,false,400)&&
+            !explicitRamWaitAllowed(true,1,false,false,400)&&
+            !explicitRamWaitAllowed(true,0,true,false,400)&&
+            !explicitRamWaitAllowed(true,0,false,true,400)&&
+            !explicitRamWaitAllowed(true,0,false,false,0),
+            "F02-D1 bounded RX-only wait requires original unresolved RAM and empty TX");
+        Ram2JTracker tracker;
+        QVariantMap v;
+        const QString rom=QStringLiteral("ADJMP002");
+        const auto request=tracker.begin(rom,&v);
+        tracker.finishTimeout(true,&v);
+        const auto generation=tracker.unresolvedGeneration();
+        const auto echo=frame(QByteArray::fromHex("2109"));
+        QByteArray rx=frame(QByteArray::fromHex("7f2378"));
+        ok&=require(!request.isEmpty()&&generation!=0&&
+            !consumeBeforeRam(rx,echo,tracker,rom,&v)&&tracker.unresolvedGeneration()==generation,
+            "F02-D1 pending RAM during explicit wait retains original generation");
+        const auto terminal=frame(QByteArray::fromHex("7f2310"));
+        rx=terminal.left(2);
+        ok&=require(!consumeBeforeRam(rx,echo,tracker,rom,&v)&&tracker.unresolvedGeneration()==generation,
+            "F02-D1 fragmented RAM reply cannot release original generation");
+        rx+=terminal.mid(2);
+        ok&=require(consumeBeforeRam(rx,echo,tracker,rom,&v)&&
+            mutationPreflightReady(true,0,0,false,false)&&!tracker.waiting(),
+            "F02-D1 terminal RAM resolves preflight without another request");
+        using S=ReplyStatus;
+        ok&=require(passiveLateReadEligible(S::Timeout,true,false,false,true)&&
+            !passiveLateReadEligible(S::Timeout,false,false,false,true)&&
+            !passiveLateReadEligible(S::Timeout,true,true,false,true)&&
+            !passiveLateReadEligible(S::Timeout,true,false,true,true)&&
+            !passiveLateReadEligible(S::Timeout,true,false,false,false)&&
+            !passiveLateReadEligible(S::Positive,true,false,false,true),
+            "F02-D1 only a real deadline with buffered RX allows late parsing before next TX");
+    }
     // F01: optional RAM recovery must not close a responsive session
     // while the engine is running or its stopped state is unproved.
     {
