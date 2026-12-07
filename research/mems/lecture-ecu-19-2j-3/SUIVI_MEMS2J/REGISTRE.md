@@ -478,3 +478,8 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 ## T08-C — Indicateurs et DTC antidémarrage (07/12/2026)
 
 [Plan T08-C](PLAN_RECHERCHE_TESTS_ACTIFS_2J.md), commit d580de6e1cd2be948ff7fee49e6e4b23de860f33. Tables d'énumérations des sept XF3 lues : dernier niveau et test en cours décrits 7/7, signal de test décrit 6/7. Audit des 81 libellés DTC du décodeur : aucun explicitement antidémarrage, bits inconnus conservés sans attribution. Ne pas répéter ces contrôles ni confondre indicateurs, résultat et DTC. Aucun nouveau retour indépendant, aucune interprétation 0–7, aucun essai réel. T08 ouverte, 6/12 clôturées documentaire. Aucun run.
+
+
+## T08-D — Couverture des lectures passives existantes (07/12/2026)
+
+[Plan T08-D](PLAN_RECHERCHE_TESTS_ACTIFS_2J.md), commit 5af6ab1383bf7c95c55d275f198b0a398acc16dd. Sept XF3 et 14 fenêtres RAM déclarées par variante dans SESSION 356 : 196 comparaisons des intervalles des deux variables d'état et de résultat ; aucune intersection, même partielle. Ne pas répéter ce calcul, ne pas déduire une absence de retour standard ou indirect. Deux ROM sans XF3, indicateurs binaires de T08-C et signification des valeurs finales non couverts par ce contrôle. Aucune nouvelle requête ni intégration proposée. T08 ouverte, 6/12 clôturées documentaire. Aucun run.
