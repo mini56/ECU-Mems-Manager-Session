@@ -3065,6 +3065,18 @@ int runUiShellSmokeTest(QApplication &app)
         const bool instrumentsOnly=app.arguments().contains(QStringLiteral("--session224-instruments"));
         const bool layoutOk=(settingsOnly?verifySettingsLayout(window):(instrumentsOnly?verifyInstrumentLayout224(window):verifyUi(window)))&&startupMenu;
         bool ok=layoutOk&&(settingsOnly||!instrumentsOnly||verifyDiagnosticFaultText(window));
+        // No ECU request: verify the actual header indicator is initially
+        // hidden, shown during connection and hidden again on completion.
+        auto *connectionProgress=window.findChild<QWidget*>(QStringLiteral("uiConnectionProgress"));
+        bool progressOk=connectionProgress&&connectionProgress->isHidden();
+        setUiConnectionProgress(&window,true);
+        QApplication::processEvents();
+        progressOk=progressOk&&connectionProgress&&connectionProgress->isVisible()&&
+            connectionProgress->width()>0&&connectionProgress->height()>0;
+        setUiConnectionProgress(&window,false);
+        progressOk=progressOk&&connectionProgress&&connectionProgress->isHidden();
+        logSmoke(progressOk?QStringLiteral("CONNECTION_PROGRESS_HEADER_PASS"):QStringLiteral("CONNECTION_PROGRESS_HEADER_FAIL"));
+        ok=ok&&progressOk;
         if(!settingsOnly){
             auto *option=window.findChild<QComboBox*>(QStringLiteral("defaultEcuSelection"));
             auto *summary=window.findChild<SummaryTab*>();
