@@ -327,6 +327,9 @@ m_mems(0), m_diagnosticPanel(0), m_options(0), m_pleaseWaitBox(0), m_helpViewerD
           });
   connect(m_mems, SIGNAL(connected()), this, SLOT(onConnect()));
   connect(m_mems, SIGNAL(disconnected()), this, SLOT(onDisconnect()));
+  connect(m_mems,&MEMSInterface::mems2jTransportDiagnostic,this,[](const QString &detail){
+      EcuCommunicationLog::note(detail);
+  },Qt::QueuedConnection);
   connect(m_mems,&MEMSInterface::ram2JRecoveryRequested,this,[](){
       EcuCommunicationLog::note(QStringLiteral("MEMS2J_RAM_REPRISE_SESSION"));
   },Qt::QueuedConnection);
