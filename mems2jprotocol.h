@@ -750,6 +750,7 @@ inline FaultClearReadback faultClearReadback(const QByteArray &payload){
 struct LearnedResetReadback {
     int sessionLevel=-1;
     QByteArray adaptations, faults;
+    bool faultsLive=false, adaptationsLive=false, interrupted=false;
     bool adaptationsAtDefaults() const{return learnedAdaptationsAtDefaults(adaptations);}
     bool faultsRead() const{return faults.size()>=28&&faults.startsWith(QByteArray::fromHex("6119"));}
     // Current faults may persist or reappear. The five historical masks
@@ -758,6 +759,7 @@ struct LearnedResetReadback {
         return faultClearReadback(faults)==FaultClearReadback::HistoriesCleared;
     }
     bool consistent() const{return adaptationsAtDefaults()&&historiesAtDefaults();}
+    bool liveConfirmed() const{return !interrupted&&faultsLive&&adaptationsLive&&consistent();}
 };
 inline bool unpack(const QByteArray &packet, QByteArray *payload)
 {
@@ -1133,6 +1135,16 @@ inline bool retainUnattributed21(QVariantMap *out,const QByteArray &reply){
 // A deadline limits additional I/O; cancellation or a failed transport
 // still prevents continuing the session even when a final reply exists.
 enum class ReplyStatus { Timeout, Positive, Negative, StoppedPositive, StoppedNegative };
+inline bool mutationRefused(ReplyStatus status,const QByteArray &reply){
+    return (status==ReplyStatus::Negative||status==ReplyStatus::StoppedNegative)&&
+        reply.size()==3&&byte(reply,0)==0x7f&&byte(reply,1)==0x31&&byte(reply,2)!=0x78;
+}
+inline bool mutationUncertain(bool mayHaveSent,bool acknowledged,ReplyStatus status,const QByteArray &reply){
+    return mayHaveSent&&!acknowledged&&!mutationRefused(status,reply);
+}
+inline bool mutationPreflightReady(bool contextResolved,qint64 rxQueued,qint64 txQueued,bool stopped,bool recoveryRequired){
+    return contextResolved&&rxQueued==0&&txQueued==0&&!stopped&&!recoveryRequired;
+}
 inline ReplyStatus validatedReplyStatus(bool positive,bool cancelled,bool transportFailed){
     if(cancelled||transportFailed)
         return positive?ReplyStatus::StoppedPositive:ReplyStatus::StoppedNegative;
@@ -2605,7 +2617,7 @@ public:
     }
     // Existing latch for an ambiguous start or unconfirmed release.
     // Missing optional readback alone does not require manual reconnection.
-    bool manualReconnectRequiredAfterActuation() const{return m_discreteRecoveryRequired;}
+    bool manualReconnectRequiredAfterActuation() const{return m_discreteRecoveryRequired||m_mutationRecoveryRequired;}
     bool takeRamRecoveryProgress(){return m_ram.takeBackgroundRecoveryProgress();}
     QPair<QString,QByteArray> ramRecoveryResumeHint() const{return m_ram.backgroundRecoveryResumeHint();}
     void setRamRecoveryResumeHint(const QPair<QString,QByteArray> &hint){
@@ -2853,7 +2865,7 @@ public:
         if(reply)reply->clear();
         if(mayHaveSent)*mayHaveSent=false;
         if(readback)*readback=LearnedResetReadback{};
-        if(!isOpen()||cancelled())return Status::Timeout;
+        if(!prepareExplicitMutation(cancelled))return Status::Timeout;
         // 61/18 exposes the ECU session level (lot 65). Observe it, never
         // use it as a new authorization gate or force another session.
         QByteArray sessionReply;
@@ -2868,10 +2880,14 @@ public:
         }
         if(cancelled()||!transportUsable())return Status::Timeout;
         QByteArray response;
-        const auto status=exchange(learnedDataResetRequest(),QByteArray::fromHex("71c9"),1000,cancelled,&response,mayHaveSent);
+        bool sent=false;
+        const auto status=exchange(learnedDataResetRequest(),QByteArray::fromHex("71c9"),1000,cancelled,&response,&sent);
+        if(mayHaveSent)*mayHaveSent=sent;
         if(reply)*reply=response;
-        if(status!=Status::Positive&&status!=Status::StoppedPositive)return status;
-        if(!Mems2JProtocol::learnedDataResetAcknowledged(response))return Status::Timeout;
+        const bool acknowledged=(status==Status::Positive||status==Status::StoppedPositive)&&
+            Mems2JProtocol::learnedDataResetAcknowledged(response);
+        if(mutationUncertain(sent,acknowledged,status,response))m_mutationRecoveryRequired=true;
+        if(!acknowledged)return mutationRefused(status,response)?status:Status::Timeout;
         // Only the learned adaptations and fault history are known to be
         // reset. Keep independently received sensor/identity blocks intact.
         beginMeasurementAttempt(&m_values,0x3A);
@@ -2881,13 +2897,14 @@ public:
         // Read back before reporting completion. Use the same decoder and
         // retain real partial/refused replies; never retransmit the mutation.
         if(status==Status::Positive&&!cancelled()&&transportUsable()){
-            const auto readBlock=[&](quint8 id,QByteArray *observed){
-                if(cancelled()||!transportUsable())return;
+            const auto readBlock=[&](quint8 id,QByteArray *observed,bool *live){
+                if(cancelled()||!transportUsable()){if(readback)readback->interrupted=true;return;}
                 QByteArray request;request.append(char(0x21));request.append(char(id));
                 QByteArray actual;
                 const auto result=exchange(request,payloadPrefix(id),400,cancelled,&actual);
                 if(result==Status::Positive||result==Status::StoppedPositive){
                     if(observed)*observed=actual;
+                    if(live)*live=result==Status::Positive&&!cancelled()&&transportUsable();
                     if(id==0x19){noteFaultReadSuccess(&m_values,actual,faultReadComplete(actual));m_faults=decodeFaults(actual);}
                     else decodeMeasurement(id,actual,&m_values);
                 }else{
@@ -2895,10 +2912,14 @@ public:
                     else beginMeasurementAttempt(&m_values,id);
                     if(result==Status::Negative||result==Status::StoppedNegative)retainReadRefusal(&m_values,request,actual);
                 }
+                if(readback&&(result==Status::StoppedPositive||result==Status::StoppedNegative||cancelled()||!transportUsable()))
+                    readback->interrupted=true;
             };
-            readBlock(0x19,readback?&readback->faults:nullptr);
-            readBlock(0x3A,readback?&readback->adaptations:nullptr);
+            readBlock(0x19,readback?&readback->faults:nullptr,readback?&readback->faultsLive:nullptr);
+            if(!readback||!readback->interrupted)
+                readBlock(0x3A,readback?&readback->adaptations:nullptr,readback?&readback->adaptationsLive:nullptr);
         }
+        if(readback&&(status==Status::StoppedPositive||cancelled()||!transportUsable()))readback->interrupted=true;
         // Next ordinary cycle also includes 19 and 3A.
         m_extraPosition=10;
         return status;
@@ -2906,17 +2927,24 @@ public:
 
     // RoverMEMS 2J routine 31 CB + 15 zero bytes; acknowledgement 71 CB.
     // Never used during connection, only on explicit clear-fault request.
-    bool clearFaults(const std::function<bool()> &cancelled,QByteArray *acknowledgement=nullptr)
+    bool clearFaults(const std::function<bool()> &cancelled,QByteArray *acknowledgement=nullptr,
+                     ReplyStatus *receipt=nullptr,bool *mayHaveSent=nullptr)
     {
         if(acknowledgement)acknowledgement->clear();
-        if (!isOpen() || cancelled()) return false;
+        if(receipt)*receipt=Status::Timeout;
+        if(mayHaveSent)*mayHaveSent=false;
+        if(!prepareExplicitMutation(cancelled))return false;
         QByteArray command=QByteArray::fromHex("31cb");
         command.append(QByteArray(15,char(0)));
         QByteArray reply;
-        const Status status=exchange(command,QByteArray::fromHex("71cb"),1000,cancelled,&reply);
+        bool sent=false;
+        const Status status=exchange(command,QByteArray::fromHex("71cb"),1000,cancelled,&reply,&sent);
+        if(receipt)*receipt=status;
+        if(mayHaveSent)*mayHaveSent=sent;
+        if(acknowledgement)*acknowledgement=reply;
         const bool ok=status==Status::Positive||status==Status::StoppedPositive;
+        if(mutationUncertain(sent,ok,status,reply))m_mutationRecoveryRequired=true;
         if(ok){
-            if(acknowledgement)*acknowledgement=reply;
             // A clear acknowledgement is not a fresh fault read. Invalidate
             // only the previous fault data, retaining all other measurements.
             m_faults.clear();
@@ -2929,11 +2957,16 @@ public:
     // Called once after an explicit CB ACK, after the ACK itself has been
     // recorded by the worker. This is the existing passive 21/19 read;
     // never resend the mutation or treat missing bytes as cleared masks.
-    FaultClearReadback readFaultsAfterClear(const std::function<bool()> &cancelled){
-        if(!isOpen()||cancelled()||!transportUsable())return FaultClearReadback::Unavailable;
+    FaultClearReadback readFaultsAfterClear(const std::function<bool()> &cancelled,bool *interrupted=nullptr){
+        if(interrupted)*interrupted=false;
+        if(!isOpen()||cancelled()||!transportUsable()){
+            if(interrupted)*interrupted=true;
+            return FaultClearReadback::Unavailable;
+        }
         const QByteArray request=QByteArray::fromHex("2119");
         QByteArray actual;
         const auto status=exchange(request,payloadPrefix(0x19),400,cancelled,&actual);
+        if(interrupted)*interrupted=status==Status::StoppedPositive||status==Status::StoppedNegative||cancelled()||!transportUsable();
         if(status==Status::Positive||status==Status::StoppedPositive){
             noteFaultReadSuccess(&m_values,actual,faultReadComplete(actual));
             m_faults=decodeFaults(actual);
@@ -2967,9 +3000,18 @@ public:
         m_passiveTransportNotes.clear();
         m_ramRecoveryUnsafeAfterActuation=false;
         m_discreteRecoveryRequired=false;
+        m_mutationRecoveryRequired=false;
     }
 
 private:
+    bool prepareExplicitMutation(const std::function<bool()> &cancelled){
+        if(!isOpen()||cancelled()||!transportUsable()||manualReconnectRequiredAfterActuation())return false;
+        if(m_serial.bytesAvailable()>0)m_receive.append(traceReadAll());
+        const bool resolved=consumeBeforeRam(m_receive,m_lastSent,m_ram,
+            MemsStructuredSample::ramIdentity2J(m_values),&m_values);
+        return mutationPreflightReady(resolved,m_serial.bytesAvailable(),m_serial.bytesToWrite(),
+            cancelled()||!transportUsable(),manualReconnectRequiredAfterActuation());
+    }
     DiscreteOutputTestResult testOutputRequest(quint8 id,const QByteArray &startRequest,
         const QByteArray &releaseRequest,DiscreteOutputState forced,const std::function<bool()> &cancelled)
     {
@@ -3144,6 +3186,9 @@ private:
         if(cancelled()||!transportUsable())return Status::Timeout;
         const auto framed=frame(command);
         if(framed.isEmpty())return Status::Timeout;
+        // CB/C9 must not overwrite an unresolved transaction context.
+        const bool explicitMutation=command==learnedDataResetRequest()||command.startsWith(QByteArray::fromHex("31cb"));
+        if(explicitMutation&&!prepareExplicitMutation(cancelled))return Status::Timeout;
         // The RAM request already has its own preflight before begin().
         // For ordinary reads and explicit clear, process complete bytes
         // already received BEFORE replacing the previous request context.
@@ -3159,8 +3204,11 @@ private:
             const auto identity=MemsStructuredSample::ramIdentity2J(m_values);
             if(byte(command,0)==0x21)
                 prepareOrdinaryRead(m_receive,m_lastSent,m_ram,identity,&m_values,m_readDeadlineExpired);
-            else
-                consumeBeforeRam(m_receive,m_lastSent,m_ram,identity,&m_values);
+            else {
+                const bool resolved=consumeBeforeRam(m_receive,m_lastSent,m_ram,identity,&m_values);
+                if(explicitMutation&&!mutationPreflightReady(resolved,m_serial.bytesAvailable(),m_serial.bytesToWrite(),
+                    cancelled()||!transportUsable(),manualReconnectRequiredAfterActuation()))return Status::Timeout;
+            }
             if(cancelled()||!transportUsable())return Status::Timeout;
         }
         // Passive exchange must never append a new command to an
@@ -3277,6 +3325,7 @@ private:
     bool m_ready=false;
     bool m_readDeadlineExpired=false;
     bool m_discreteRecoveryRequired=false;
+    bool m_mutationRecoveryRequired=false;
     bool m_ramRecoveryReady=false;
     qulonglong m_ramRecoveryBefore=0;
     QElapsedTimer m_ramRecoveryProbeTimer;
