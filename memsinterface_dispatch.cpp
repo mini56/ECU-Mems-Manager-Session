@@ -103,18 +103,26 @@ bool MEMSInterface::guardedClearFaults()
     // KWP-like MEMS 2J and MEMS 3 have their own framed clear-DTC service,
     // never pass them to the one-byte historical ROSCO implementation.
     const auto family=ecuFamily();
+    if(family==MemsEcuFamily::Mems2J&&(m_stopPolling||cancelled()))return false;
     if (family==MemsEcuFamily::Mems2J || family==MemsEcuFamily::Mems3) {
         const QVariantMap prior=family==MemsEcuFamily::Mems2J
             ? (m_mems2j?m_mems2j->values():QVariantMap())
             : (m_mems3?m_mems3->values():QVariantMap());
         QByteArray acknowledgement;
+        using Status=Mems2JProtocol::ReplyStatus;
+        Status receipt=Status::Timeout;
+        bool sent=false;
         const bool ok=family==MemsEcuFamily::Mems2J
-            ? (m_mems2j && m_mems2j->clearFaults(cancelled,&acknowledgement))
+            ? (m_mems2j && m_mems2j->clearFaults(cancelled,&acknowledgement,&receipt,&sent))
             : (m_mems3 && m_mems3->clearFaults(cancelled,&acknowledgement));
         // A 2J clear exchange can also receive late 21/23 frames. Preserve
         // new evidence before the successful-clear cache update, or before
         // cancellation bypasses the next polling cycle. Never publish it live.
-        if(family==MemsEcuFamily::Mems2J&&m_mems2j&&(ok||cancelled())){
+        if(family==MemsEcuFamily::Mems2J&&m_mems2j){
+            if(m_mems2j->manualReconnectRequiredAfterActuation()||receipt==Status::StoppedPositive||receipt==Status::StoppedNegative)m_stopPolling=true;
+            if(!ok)emit resetCommandDiagnostic(Mems2JProtocol::mutationRefused(receipt,acknowledgement)?
+                QStringLiteral("CLEAR2J_CB_REFUS_TERMINAL"):sent?
+                QStringLiteral("CLEAR2J_CB_EMISSION_INCERTAINE"):QStringLiteral("CLEAR2J_CB_NON_EMIS"));
             const auto after=m_mems2j->values();
             if(MemsStructuredSample::hasNewEvidence(after,prior))
                 publishTerminalEvidence(after,QStringLiteral("MEMS2J"));
@@ -130,7 +138,9 @@ bool MEMSInterface::guardedClearFaults()
                 // Keep the existing user-facing ACK message (it explicitly
                 // says the result must be confirmed by a new reading).
                 const auto beforeRead=m_mems2j->values();
-                const auto result=m_mems2j->readFaultsAfterClear(cancelled);
+                bool interrupted=false;
+                const auto result=m_mems2j->readFaultsAfterClear([&](){return m_stopPolling||cancelled();},&interrupted);
+                if(interrupted)m_stopPolling=true;
                 const auto afterRead=m_mems2j->values();
                 const auto faults=m_mems2j->faults();
                 {
@@ -138,7 +148,7 @@ bool MEMSInterface::guardedClearFaults()
                     m_mems2jValues=afterRead;m_mems2jFaults=faults;
                 }
                 if(MemsStructuredSample::hasNewEvidence(afterRead,beforeRead)){
-                    if(cancelled())publishTerminalEvidence(afterRead,QStringLiteral("MEMS2J"));
+                    if(interrupted||cancelled())publishTerminalEvidence(afterRead,QStringLiteral("MEMS2J"));
                     else{
                         auto record=afterRead;
                         record.insert(QStringLiteral("_cycle_received_at"),QDateTime::currentMSecsSinceEpoch());
