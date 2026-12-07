@@ -279,11 +279,12 @@ void MEMSInterface::onResetECURequested()
     const auto after=m_mems2j->values();
     if(MemsStructuredSample::hasNewEvidence(after,prior))publishTerminalEvidence(after,QStringLiteral("MEMS2J"));
     if(acknowledged){
+        if(status==Status::StoppedPositive||readback.interrupted)m_stopPolling=true;
         {QMutexLocker locker(&m_dataMutex);m_mems2jValues=after;m_mems2jFaults=m_mems2j->faults();}
         emit resetCommandDiagnostic(QStringLiteral("RESET2J_C9_ACK_71C9_SESSION=%1_613A=%2_6119=%3")
             .arg(readback.sessionLevel).arg(QString::fromLatin1(readback.adaptations.toHex().toUpper()))
             .arg(QString::fromLatin1(readback.faults.toHex().toUpper())));
-        if(status==Status::Positive&&!cancelled()&&readback.consistent()){
+        if(status==Status::Positive&&!cancelled()&&readback.liveConfirmed()){
             emit resetCommandDiagnostic(QStringLiteral("RESET2J_C9_RELECTURE_CONFORME_ADAPTATIONS_HISTORIQUES"));
             emit ECUResetSuccess();
         }else{
@@ -294,7 +295,7 @@ void MEMSInterface::onResetECURequested()
         return;
     }
     // A missing or malformed ACK after submission is ambiguous; no retry.
-    if(status==Status::Timeout&&mayHaveSent)m_stopPolling=true;
+    if(m_mems2j->manualReconnectRequiredAfterActuation()||status==Status::StoppedNegative)m_stopPolling=true;
     emit resetCommandDiagnostic(QStringLiteral("RESET2J_C9_CONFIRMATION_NON_RECUE_SESSION=%1_REPONSE=%2").arg(readback.sessionLevel).arg(QString::fromLatin1(reply.toHex().toUpper())));
     if(!cancelled())emit errorSendingCommand();
 }
