@@ -2869,7 +2869,7 @@ public:
         // 61/18 exposes the ECU session level (lot 65). Observe it, never
         // use it as a new authorization gate or force another session.
         QByteArray sessionReply;
-        const auto sessionStatus=exchange(QByteArray::fromHex("2118"),QByteArray::fromHex("6118"),400,cancelled,&sessionReply);
+        const auto sessionStatus=exchange(QByteArray::fromHex("2118"),QByteArray::fromHex("6118"),400,cancelled,&sessionReply,nullptr,nullptr,nullptr,true);
         if(sessionStatus==Status::Positive||sessionStatus==Status::StoppedPositive){
             decodeMeasurement(0x18,sessionReply,&m_values);
             if(readback&&sessionReply.size()>=3)readback->sessionLevel=byte(sessionReply,2);
@@ -2878,7 +2878,10 @@ public:
             if(sessionStatus==Status::Negative||sessionStatus==Status::StoppedNegative)
                 retainReadRefusal(&m_values,QByteArray::fromHex("2118"),sessionReply);
         }
-        if(cancelled()||!transportUsable())return Status::Timeout;
+        if(sessionStatus==Status::StoppedPositive||sessionStatus==Status::StoppedNegative||cancelled()||!transportUsable()){
+            if(readback)readback->interrupted=true;
+            return Status::Timeout;
+        }
         QByteArray response;
         bool sent=false;
         const auto status=exchange(learnedDataResetRequest(),QByteArray::fromHex("71c9"),1000,cancelled,&response,&sent);
@@ -2898,10 +2901,10 @@ public:
         // retain real partial/refused replies; never retransmit the mutation.
         if(status==Status::Positive&&!cancelled()&&transportUsable()){
             const auto readBlock=[&](quint8 id,QByteArray *observed,bool *live){
-                if(cancelled()||!transportUsable()){if(readback)readback->interrupted=true;return;}
+                if(cancelled()||!transportUsable()){if(readback)readback->interrupted=true;return false;}
                 QByteArray request;request.append(char(0x21));request.append(char(id));
                 QByteArray actual;
-                const auto result=exchange(request,payloadPrefix(id),400,cancelled,&actual);
+                const auto result=exchange(request,payloadPrefix(id),400,cancelled,&actual,nullptr,nullptr,nullptr,true);
                 if(result==Status::Positive||result==Status::StoppedPositive){
                     if(observed)*observed=actual;
                     if(live)*live=result==Status::Positive&&!cancelled()&&transportUsable();
@@ -2914,9 +2917,9 @@ public:
                 }
                 if(readback&&(result==Status::StoppedPositive||result==Status::StoppedNegative||cancelled()||!transportUsable()))
                     readback->interrupted=true;
+                return result==Status::Positive||result==Status::Negative;
             };
-            readBlock(0x19,readback?&readback->faults:nullptr,readback?&readback->faultsLive:nullptr);
-            if(!readback||!readback->interrupted)
+            if(readBlock(0x19,readback?&readback->faults:nullptr,readback?&readback->faultsLive:nullptr)&&(!readback||!readback->interrupted))
                 readBlock(0x3A,readback?&readback->adaptations:nullptr,readback?&readback->adaptationsLive:nullptr);
         }
         if(readback&&(status==Status::StoppedPositive||cancelled()||!transportUsable()))readback->interrupted=true;
@@ -2965,7 +2968,7 @@ public:
         }
         const QByteArray request=QByteArray::fromHex("2119");
         QByteArray actual;
-        const auto status=exchange(request,payloadPrefix(0x19),400,cancelled,&actual);
+        const auto status=exchange(request,payloadPrefix(0x19),400,cancelled,&actual,nullptr,nullptr,nullptr,true);
         if(interrupted)*interrupted=status==Status::StoppedPositive||status==Status::StoppedNegative||cancelled()||!transportUsable();
         if(status==Status::Positive||status==Status::StoppedPositive){
             noteFaultReadSuccess(&m_values,actual,faultReadComplete(actual));
@@ -3178,7 +3181,7 @@ private:
     Status exchange(const QByteArray &command, const QByteArray &positive,
                     int timeout, const std::function<bool()> &cancelled,
                     QByteArray *reply,bool *mayHaveSent=nullptr,
-                    bool *receiveDeadline=nullptr,bool *pendingExpired=nullptr)
+                    bool *receiveDeadline=nullptr,bool *pendingExpired=nullptr,bool strictContext=false)
     {
         if(receiveDeadline)*receiveDeadline=false;
         if(pendingExpired)*pendingExpired=false;
@@ -3187,7 +3190,7 @@ private:
         const auto framed=frame(command);
         if(framed.isEmpty())return Status::Timeout;
         // CB/C9 must not overwrite an unresolved transaction context.
-        const bool explicitMutation=command==learnedDataResetRequest()||command.startsWith(QByteArray::fromHex("31cb"));
+        const bool explicitMutation=strictContext||command==learnedDataResetRequest()||command.startsWith(QByteArray::fromHex("31cb"));
         if(explicitMutation&&!prepareExplicitMutation(cancelled))return Status::Timeout;
         // The RAM request already has its own preflight before begin().
         // For ordinary reads and explicit clear, process complete bytes
@@ -3202,7 +3205,7 @@ private:
         }else if(byte(command,0)!=0x23){
             if(m_serial.bytesAvailable()>0)m_receive.append(traceReadAll());
             const auto identity=MemsStructuredSample::ramIdentity2J(m_values);
-            if(byte(command,0)==0x21)
+            if(byte(command,0)==0x21&&!explicitMutation)
                 prepareOrdinaryRead(m_receive,m_lastSent,m_ram,identity,&m_values,m_readDeadlineExpired);
             else {
                 const bool resolved=consumeBeforeRam(m_receive,m_lastSent,m_ram,identity,&m_values);
