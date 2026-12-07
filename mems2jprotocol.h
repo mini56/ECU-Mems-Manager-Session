@@ -3042,7 +3042,8 @@ private:
                 qMax(0,400-int(wait.elapsed())))){
                 if(m_serial.bytesAvailable()==0)m_serial.waitForReadyRead(qMin(60,qMax(1,400-int(wait.elapsed()))));
                 resolved=drain();
-                if(resolved||passiveSerialFatal(m_serial.error()))break;
+                if(passiveSerialFatal(m_serial.error()))return false;
+                if(resolved)break;
             }
         }
         return mutationPreflightReady(resolved,m_serial.bytesAvailable(),m_serial.bytesToWrite(),
