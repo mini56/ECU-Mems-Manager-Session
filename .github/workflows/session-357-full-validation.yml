@@ -165,7 +165,8 @@ jobs:
           '''
           Path("/tmp/mems-order.cpp").write_text(harness)
           PY
-          g++ -std=c++11 -Wall -Wextra -Werror -pedantic /tmp/mems-order.cpp -o /tmp/mems-order
+          # Default lambda parameters mirror the production dispatcher (C++14).
+          g++ -std=c++14 -Wall -Wextra -Werror -pedantic /tmp/mems-order.cpp -o /tmp/mems-order
           /tmp/mems-order
           echo 'SESSION_357_PROTOCOL_ORDER_STOP_CANCEL_PASS'
           python - <<'PY'
