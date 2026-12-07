@@ -508,3 +508,7 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 ## T09-C — AF/B0 et cycle de réponse Jatco (07/12/2026)
 
 [Plan T09-C](PLAN_RECHERCHE_TESTS_ACTIFS_2J.md), commit 01cfbf91384a53046d4399481038c2964f095007. BIN P003 et ASM/XF3 P003/V001 : sélections internes AF=17 hex/B0=0D hex, constructeurs de commande et libération, attente et expiration vérifiés 2/2. Retour disponibilité après réponse ou expiration : ne pas assimiler à réussite physique. Attribution précise des périphériques et unité de durée non établies, aucun nouveau DTC. Ne pas répéter lot 133 ni T09-C, pas de test moteur proposé. T09 ouverte, 7/12 clôturées documentaire. Aucun run ni intégration.
+
+## T09-D — Clôture documentaire du service 30 (07/12/2026)
+
+[Plan T09-D](PLAN_RECHERCHE_TESTS_ACTIFS_2J.md), commit cf906c2b1756874358948cc0d1ac14bfea97751d. Recompte de la matrice T01-B : 153 entrées sur neuf tables, 20/20 sélecteurs classés, 16 communs et quatre variables. Audit du code SESSION 356 : 12 voies actives existantes, 5 observations auxiliaires passives, B2 lecture seule dans le répartiteur examiné, 2 délégations Jatco. Aucun nouveau DTC. Ne pas refaire T01-B, lots 132/133 ni T09-A à D ; B7 et T03 restent reportés. Périphériques AF/B0 non identifiés, état physique et arrêt/libération à qualifier, états candidats A0/B9 non intégrés ; réserves T11/T12. 8/12 étapes clôturées documentairement, T10 courante. Aucun changement de programme, DLL, affichage, test ou workflow ; aucun run ni commande ECU.
