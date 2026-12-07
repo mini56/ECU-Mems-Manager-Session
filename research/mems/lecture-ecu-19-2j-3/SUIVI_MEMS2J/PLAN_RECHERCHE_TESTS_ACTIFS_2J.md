@@ -6,7 +6,7 @@
 
 | Fait | Étape | Recherche | Résultat initial / preuve existante | Critère de clôture |
 |---|---|---|---|---|
-| ☐ | T01 | Inventaire exhaustif des services 30/31/32 et des autres services pouvant lancer/lire un test | T01-B : matrice 30/31/32/33 sur neuf ASM ; formats de réponse 33 KMJ7V001 établis ; réception et autres variantes à terminer | Relever tous les sélecteurs, variantes, pointeurs, formats, masques de session ; identifier les lacunes et doublons. |
+| ☐ | T01 | Inventaire exhaustif des services 30/31/32 et des autres services pouvant lancer/lire un test | T01-C : matrice 30/31/32/33 et formats de réponse 33 établis statiquement sur neuf ROM ; longueurs de demande 31/33 et autres services à qualifier | Relever tous les sélecteurs, variantes, pointeurs, formats, masques de session ; identifier les lacunes et doublons. |
 | ☐ | T02 | Déclenchement direct du test de régulation du ralenti | Lots 101/102 : lecture ; neuf ASM : une voie d'appel directe de l'automate par ROM, aucune commande dédiée démontrée | Tracer tous les chemins diagnostiques candidats, y compris routines en blocs de données ; prouver la commande ou documenter précisément les limites de la recherche. |
 | ☐ | T03 | Déclenchement indirect / répétition du test de ralenti | B5 : action sur autorisation de régulation (lot 133), pas un ordre de test prouvé ; C5/C6 : corrections avance/consigne régime, pas un lancement prouvé | Démontrer transitions, redéclenchement, conditions, temporisations, seuils actifs, arrêt et retour normal ; comparer les autres voies. |
 | ☐ | T04 | Test interne moteur pas à pas et distinction du forçage B2 | Sept XF3 : id_stest_entry_posn/speed ; lots 147–154 : forçage et retour IAC | Distinguer autotest, position, forçage et résultat ; rechercher un déclenchement diagnostique et un arrêt sûr. |
@@ -19,7 +19,7 @@
 | ☐ | T11 | Arrêt, libération, service 32 et retour normal | Rapports 44/49 et lots 126–128, 141–152 : mécanismes déjà partiellement prouvés | Associer chaque test exploitable à un arrêt/libération sûr, vérifier session, timeout, ACK et retour d'état sans refaire les preuves existantes. |
 | ☐ | T12 | Bilan et proposition d'intégration | Non commencé | Classer toutes les fonctions distinctes : déclenchement prouvé, lecture seulement, non applicable, piste non prouvée ; citer les preuves et les validations réelles restantes. Aucune intégration sans accord. |
 
-Avancement : 0/12 étapes clôturées. T01 courante — T01-A et T01-B enregistrés. Les résultats des travaux antérieurs sont des points de départ, pas de nouvelles découvertes ni des preuves de validation matérielle.
+Avancement : 0/12 étapes clôturées. T01 courante — T01-A, T01-B et T01-C enregistrés. Les résultats des travaux antérieurs sont des points de départ, pas de nouvelles découvertes ni des preuves de validation matérielle.
 
 ## Registre permanent des résultats
 
@@ -27,6 +27,7 @@ Avancement : 0/12 étapes clôturées. T01 courante — T01-A et T01-B enregistr
 |---|---|---|---|---|---|---|---|
 | T01 | 06/12, T01-A | 9 ASM, tables générales et 30/31/32/33 | Inventaire des sélecteurs et variantes ; service 33 masque 04 | 33 : lecture de résultats de routines ; huit chemins distincts | Réponse 73 avec sélecteur et données, exemples C0/C1/C8 | Statique ; matrice complète et formats à terminer | T01-A ci-dessous |
 | T01 | 07/12, T01-B | 9 ASM, matrice des pointeurs ; KMJ7V001 10D1F2–10D496 | 30/31/32/33 ; CA/CE refus | 33 C1 transporte le mot de charge bobine ; D7 statut sans mesure | 73 : 0/1/2/3/8 octets de données selon ID, voir détail | Statique ; réception et formats des huit autres ROM à contrôler | T01-B ci-dessous |
+| T01 | 07/12, T01-C | 8 BIN supplémentaires, adresses T01-A ; 64 constructeurs, 8 cibles D7 | 33 C0/C1/C8/D2/D4/D5/D7/DA | Structures de réponse homologues à KMJ7V001 ; D2 et DA lisent la même source | 73 : 1/3/1/2/8/1/0/2 octets de données ; D7 sans sélecteur | Statique 9/9 avec T01-B ; réception et autres services à qualifier | T01-C ci-dessous |
 | T02 | 06/12, état initial | 9 ASM, adresses du lot 102 ; ADJMP002 10A394–10A41C, 10881E–1089DE | Non établi | Automate appelé par la stratégie de ralenti ; 12 écritures directes de phase par ROM (8 progression, 4 remise à zéro) | Signal et phase lisibles ; aucune commande directe prouvée | Analyse statique ; pas de validation physique ; les accès indirects ne sont pas exclus | [101](LOT_101_INTEGRATION_TEST_RALENTI.md), [102](LOT_102_INTEGRATION_PHASE_MESURES_RALENTI.md) |
 | T03 | 06/12, état initial | 9 ASM, lot 133 ; ADJMP002 10A61A, 10A66C, 10A6DE | 30 B5 | Forçage de l'autorisation de régulation, pas de lancement dédié établi | Libération logique ; redéclenchement et arrêt du test non démontrés | Analyse statique ; pas de preuve matérielle | [133](LOT_133_ACTIONNEURS_B5_B6_JATCO_C2.md) |
 | T04–T08 | 06/12, état initial | 7 XF3 de l'archive primaire | Non établi | Symboles des tests internes recensés dans le tableau | À rechercher | Symboles uniquement pour les nouvelles pistes ; distinguer présence d'un symbole et fonction prouvée | Archive primaire |
@@ -179,3 +180,51 @@ C1 : le mot 041C est la destination réelle du résultat de charge bobine démon
 ### Limites T01
 
 Matrice 30/31/32 et pointeurs 33 désormais consignés pour les neuf ASM. Restent : validation de la structure de réponse 33 sur les huit autres ROM (blocs de données), qualification des longueurs de demande 31/33 au récepteur et tri des services hors 30–33. Les fonctions détaillées seront attribuées dans les étapes dédiées, pas par simple comptage des pointeurs. T01 non clôturée ; T02 non commencée. Aucun code, DLL, affichage, test, workflow modifié ; aucune commande, compilation, run ou validation matérielle.
+
+
+## T01-C — Validation croisée des constructeurs de résultat 33 (07/12/2026)
+
+Sources : fichiers BIN des huit autres ROM dans `firmwares-extraits/Firmware Archive/Rover MEMS 2J/`, commit primaire ef3a6a52844fa535f903e58dc3a177de55db6ac3. AGENTS.md et début du REGISTRE.md relus, rapport 49 et T01-A/B consultés. Méthode indépendante des adresses répétées dans les directives ASM : lecture directe du binaire, base 100000 hex, extraction à chacun des 64 pointeurs T01-A jusqu'au RTS aligné. Vérification des écritures de longueur, des copies et de l'addition 40 hex au SID ; comparaison avec KMJ7V001 de T01-B. Pour D7, calcul signé de la destination BSR.L depuis PC+2 et lecture du constructeur appelé. Aucune commande réelle.
+
+| ROM | C0 source | C1 sources (octet, mot BE) | C8 source | D2/DA mot BE et début D4 | D5 source | D7 adresse BSR.L → constructeur |
+|---|---|---|---|---|---|---|
+| ADJMP002 | 03D9 | 04FF, 037C | 050A | 04AA | 01A5 | 112406 → 10BD48 |
+| ADJMP003 | 03E3 | 0509, 0386 | 0514 | 04B4 | 01A5 | 1124F8 → 10BE50 |
+| KMJ7P003 | 0481 | 05C8, 0424 | 05D4 | 0562 | 01E4 | 113980 → 10D0C0 |
+| KSJ3P008 | 03F1 | 0522, 0398 | 052D | 04CA | 01B1 | 112B9E → 10C2C0 |
+| KSJ3P010 | 03EF | 0520, 0394 | 052B | 04C8 | 01B1 | 112BCA → 10C2FE |
+| KSJBI009 | 0435 | 0563, 03DA | 056E | 050E | 01FD | 1127B2 → 10BF02 |
+| KSJBP005 | 03E1 | 050F, 0386 | 051A | 04BA | 01AB | 11276A → 10BEDC |
+| KSJBP007 | 03E1 | 050F, 0386 | 051A | 04BA | 01AB | 1127C8 → 10BF02 |
+| KMJ7V001 (T01-B, rappel) | 0487 | 05CE, 041C | 05E1 | 0568 | 01E6 | 10D542–10D568 |
+
+Les adresses RAM sont des preuves locales, jamais des paramètres génériques ni une liste d'autorisation par firmware.
+
+| Sélecteur | Longueur du contenu positif (SID compris) | Données après SID et sélecteur | Preuve |
+|---|---:|---|---|
+| C0 | 3 | 1 octet | 8/8 : copie 13F8 depuis RAM source |
+| C1 | 5 | 3 octets | 8/8 : trois copies 13F8 ; les deux derniers octets adjacents forment le mot de résultat bobine documenté au lot 135 |
+| C8 | 3 | 1 octet | 8/8 : copie 13F8 |
+| D2 | 4 | 1 mot BE | 8/8 : 3238 puis extraction des deux octets |
+| D4 | 10 | 4 mots BE | 8/8 : boucle D2 index 0 à 3, 3230 23A0 ; mêmes 8 octets contigus |
+| D5 | 3 | 1 octet | 8/8 : copie 13F8 |
+| D7 | 1 | Aucun, pas de sélecteur | 8/8 : constructeur commun écrit longueur 1, SID + 40 et taille interne 3 ; garde à cinq tests de bits avant BSR |
+| DA | 4 | 1 mot BE | 8/8 : corps binaire identique octet pour octet à D2 dans chaque ROM examinée |
+
+Le résultat combiné est 9/9 pour chaque structure en incluant KMJ7V001 déjà étudié, soit huit formats de sélection, pas huit nouveaux tests physiques. D2 et DA lisent le même mot ; D4 inclut ce mot et trois suivants. Leur distinction fonctionnelle doit être prouvée côté service 31, sans compter les octets deux fois. D7 ne fournit ni mesure ni sélecteur, uniquement un retour positif conditionnel ; un retour positif seul ne prouve pas l'achèvement physique ni la fraîcheur. Le premier octet C1 reste à qualifier.
+
+Gardes locales constatées dans les huit BIN (bit devant être à zéro pour construire la réponse de données) :
+
+| ROM | C0 | C8 | D2/D4/DA |
+|---|---|---|---|
+| ADJMP002 | 0572.5 | 0576.4 | 057A.5 |
+| ADJMP003 | 057C.5 | 0580.4 | 0584.5 |
+| KMJ7P003 | 0647.5 | 064B.4 | 064F.5 |
+| KSJ3P008 | 0596.6 | 059A.5 | 059E.7 |
+| KSJ3P010 | 0594.6 | 0598.5 | 059C.7 |
+| KSJBI009 | 05D6.6 | 05DA.5 | 05DE.7 |
+| KSJBP005 / 007 | 0582.6 | 0586.5 | 058A.7 |
+
+C1 et D5 : pas de garde locale dans le constructeur extrait ; les contrôles du répartiteur et de la session restent applicables. Exemples reproductibles ADJMP002 : 111D3E commence par 0839000500000572 663C ; 112102 par 13FC000500000546 ; 111FD6 par 083900050000057A 666A ; D7 112406 appelle 10BD48 dont le début est 13FC000100000546. Aucun octet de transport ni sens des états non démontré n'est ajouté par extrapolation.
+
+Limite : les longueurs de demande 31/33 et leur validation amont, ainsi que le tri des autres services, restent à établir. Rapport 49 ne suffit pas : il porte principalement sur les longueurs du service 30. T01 reste ouverte ; T02–T12 non commencées dans ce chantier. Aucun changement de programme, DLL, affichage, test ou workflow, aucune compilation, commande ECU ni run déclenché. Validation matérielle non réalisée.
