@@ -538,3 +538,8 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 ## F02-C2 — Corrections sources CB/C9 (07/12/2026)
 
 [Plan 356](PLAN_TRAVAIL_FIABILISATION_356.md). Six commits sources/tests edaa7e067849c23c472d7604f54c7f585a1addc2 à 7ed5cf65e56392896e68e2fb089384f5cacc5d69 : frontière RX/RAM/TX, distinction refus/non-émis/incertain, verrou de reprise manuelle, relecture C9 fraîche, préservation preuves. Tests préparés non exécutés. Ne pas répéter les corrections F02-C2 sans nouvelle preuve ; format CB et frontières de reprise restent à vérifier. F02 ouverte, 1/14, aucun run.
+
+
+## F02-C3 — Format CB et relectures non résolues (07/12/2026)
+
+[Plan 356](PLAN_TRAVAIL_FIABILISATION_356.md). Rapport 46 déjà prouvé : ACK CB 02 71 CB 3E, format exact raccordé, pas de nouveau décompte de recherches. Correction 9f065e44236907bc25481997b0c256b4f0ac5be5 ; tests 2342aa9b003442817575453b70ec51dffa7c354a. Lecture préalable ou post-ACK possiblement émise sans terminal : arrêt de chemin, aucune réémission mutation. RAM non résolue : attendre terminal ou nouvelle session sûre, limite de disponibilité à examiner sans supprimer la protection. Corrélation tardive des lectures ordinaires à poursuivre. F02 ouverte 1/14 ; aucun run, aucun test exécuté.
