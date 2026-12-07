@@ -2092,29 +2092,42 @@ bool verifyUi(MainWindow &window)
             auto *group=window.findChild<QLabel*>(QStringLiteral("errors2JGroupLabel0"));
             auto *componentLamp=window.findChild<QLedIndicator*>(QStringLiteral("errors2JComponentLed_analog_4_4"));
             const QString groupTitle=Mems2JErrorHelp::groupTitle(0)+QStringLiteral(" : ");
-            const auto groupTextIs=[&](int count,bool complete,bool mapped,bool unknown){
-                return group&&group->text()==groupTitle+Mems2JErrorHelp::groupStatus(count,complete,mapped,unknown);
+            const auto groupTextIs=[&](const QStringList &names,bool complete,bool mapped,bool unknown){
+                return group&&group->text()==groupTitle+Mems2JErrorHelp::groupStatus(names,complete,mapped,unknown);
             };
-            staticHelpOk=staticHelpOk&&groupTextIs(1,true,true,false)&&componentLamp&&componentLamp->isChecked()&&
+            staticHelpOk=staticHelpOk&&groupTextIs(QStringList{expected},true,true,false)&&componentLamp&&componentLamp->isChecked()&&
                 !group->text().contains(QStringLiteral("00 00 04 00"));
             Mems2JProtocol::noteFaultReadSuccess(&values,packet.left(5),false);
             updateErrorStructuredFaults(&window,QStringLiteral("MEMS 2J"),{},true,false,&values);
-            staticHelpOk=staticHelpOk&&unchangedHelp()&&groupTextIs(1,false,true,false)&&componentLamp&&componentLamp->isChecked()&&
+            staticHelpOk=staticHelpOk&&unchangedHelp()&&groupTextIs(QStringList{expected},false,true,false)&&componentLamp&&componentLamp->isChecked()&&
                 list&&list->toPlainText().contains(expected);
             updateErrorStructuredFaults(&window,QStringLiteral("MEMS 2J"),{},false,false,&values);
-            staticHelpOk=staticHelpOk&&unchangedHelp()&&groupTextIs(0,false,false,false)&&componentLamp&&!componentLamp->isChecked()&&
+            staticHelpOk=staticHelpOk&&unchangedHelp()&&groupTextIs({},false,false,false)&&componentLamp&&!componentLamp->isChecked()&&
                 componentLamp->property("session261Unavailable").toBool();
             QByteArray healthy(28,char(0));healthy[0]=char(0x61);healthy[1]=char(0x19);
             Mems2JProtocol::noteFaultReadSuccess(&values,healthy,true);
             Mems2JProtocol::decodeMeasurement(0x0f,QByteArray::fromHex("610f22"),&values);
             updateErrorStructuredFaults(&window,QStringLiteral("MEMS 2J"),{},true,true,&values);
-            staticHelpOk=staticHelpOk&&unchangedHelp()&&groupTextIs(0,true,true,false)&&componentLamp&&!componentLamp->isChecked()&&
+            staticHelpOk=staticHelpOk&&unchangedHelp()&&groupTextIs({},true,true,false)&&componentLamp&&!componentLamp->isChecked()&&
                 !componentLamp->property("session261Unavailable").toBool()&&list&&!list->toPlainText().contains(expected);
+            // Exact screenshot pattern: DTC 0 = 00 00 02 05.
+            // Verify that the three named defects, not merely their count, appear.
+            QByteArray three=healthy;three[4]=char(0x02);three[5]=char(0x05);
+            Mems2JProtocol::noteFaultReadSuccess(&values,three,true);
+            updateErrorStructuredFaults(&window,QStringLiteral("MEMS 2J"),{},true,true,&values);
+            const QStringList threeNames{
+                Mems2JFaultPresentation::label(QStringLiteral("Pression atmosphérique : tension basse")),
+                Mems2JFaultPresentation::label(QStringLiteral("MAP : tension basse")),
+                Mems2JFaultPresentation::label(QStringLiteral("Papillon : tension basse"))};
+            staticHelpOk=staticHelpOk&&unchangedHelp()&&group;
+            for(const auto &name:threeNames)
+                staticHelpOk=staticHelpOk&&group&&group->text().contains(name);
+            staticHelpOk=staticHelpOk&&group&&!group->text().contains(QStringLiteral("00 00 02 05"));
             QByteArray unknown=healthy;unknown[2]=char(0x80);
             Mems2JProtocol::noteFaultReadSuccess(&values,unknown,true);
             updateErrorStructuredFaults(&window,QStringLiteral("MEMS 2J"),{},true,true,&values);
-            staticHelpOk=staticHelpOk&&unchangedHelp()&&groupTextIs(0,true,true,true)&&
-                list&&list->toPlainText().contains(Mems2JErrorHelp::groupStatus(0,true,false,true))&&
+            staticHelpOk=staticHelpOk&&unchangedHelp()&&groupTextIs({},true,true,true)&&
+                list&&list->toPlainText().contains(Mems2JErrorHelp::groupStatus({},true,false,true))&&
                 !Mems2JProtocol::unassignedFaultBits(unknown).isEmpty();
             QByteArray optional=healthy;optional.append(char(0x10));
             Mems2JProtocol::noteFaultReadSuccess(&values,optional,true);
@@ -2122,7 +2135,7 @@ bool verifyUi(MainWindow &window)
             auto *lastGroup=window.findChild<QLabel*>(QStringLiteral("errors2JGroupLabel8"));
             auto *lastLed=window.findChild<QLedIndicator*>(QStringLiteral("errors2JGroupLed8"));
             staticHelpOk=staticHelpOk&&unchangedHelp()&&lastGroup&&lastLed&&lastLed->isChecked()&&
-                lastGroup->text()==Mems2JErrorHelp::groupTitle(8)+QStringLiteral(" : ")+Mems2JErrorHelp::groupStatus(1,true,true,false);
+                lastGroup->text()==Mems2JErrorHelp::groupTitle(8)+QStringLiteral(" : ")+Mems2JErrorHelp::groupStatus(QStringList{Mems2JFaultPresentation::label(QStringLiteral("Correction carburant : historique"))},true,true,false);
             updateErrorDetails(&window,false,nullptr);
             for(int i:{1,2,5,6,7,9}){
                 const auto *item=window.findChild<QLabel*>(QStringLiteral("errorsDetail%1").arg(i));
