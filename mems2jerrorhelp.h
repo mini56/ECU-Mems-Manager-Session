@@ -78,7 +78,7 @@ inline QString groupTitle(int index)
         {"Défauts fonctionnels présents","Present functional faults","Aktuelle Funktionsfehler","Fallos funcionales actuales","Guasti funzionali presenti","Falhas funcionais atuais"},
         {"Défauts fonctionnels mémorisés","Stored functional faults","Gespeicherte Funktionsfehler","Fallos funcionales memorizados","Guasti funzionali memorizzati","Falhas funcionais memorizadas"}
     };
-    return index>=0&&index<9?QString::fromUtf8(titles[index][languageIndex()]):QString();
+    return index>=0&&index<9?QStringLiteral("DTC %1 — ").arg(index)+QString::fromUtf8(titles[index][languageIndex()]):QString();
 }
 inline QString groupStatus(int count,bool complete,bool mapped,bool unknown)
 {
@@ -107,7 +107,7 @@ inline QString group(int index,int offset,int length)
         "Il numero indica i bit di guasto riconosciuti, non i componenti guasti. -- significa non disponibile. Le righe dei componenti dettagliano i guasti. I byte restano nel registro.",
         "O número indica bits de falha reconhecidos, não peças avariadas. -- significa indisponível. As linhas dos componentes detalham as falhas. Os bytes ficam no registo."
     };
-    return registerHelp(index)+QStringLiteral("\n61/19 [%1-%2]\n").arg(offset).arg(offset+length-1)+
+    return registerHelp(index)+QStringLiteral("\n61/19 [%1-%2]\n").arg(offset).arg(index==8?28:offset+length-1)+
         QString::fromUtf8(legend[languageIndex()]);
 }
 }
