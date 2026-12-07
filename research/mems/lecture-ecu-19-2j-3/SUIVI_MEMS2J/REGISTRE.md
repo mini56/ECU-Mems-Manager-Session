@@ -498,3 +498,8 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 ## T09-A — B9 demande normale et état logique de sortie (07/12/2026)
 
 [Plan T09-A](PLAN_RECHERCHE_TESTS_ACTIFS_2J.md), commit 29b5117bce04660f0740b43d520122c6a69a9ad0. Neuf ASM et sept XF3 ; demande normale et état logiciel B9 distincts du masque/valeur déjà étudiés ; 18/18 cibles dans fenêtres existantes, sélection par calibration lorsque forçage diagnostique absent. Pas de preuve électrique, de mesure de consommation ni de calibration active. Ne pas répéter le lot 132 ni reprendre B7 reporté après lot 200. T09 ouverte, 7/12 clôturées documentaire. Aucun run ni intégration.
+
+
+## T09-B — Maintien alimentation A0 et régulateur AA (07/12/2026)
+
+[Plan T09-B](PLAN_RECHERCHE_TESTS_ACTIFS_2J.md), commit da40c76261eb72e1f8f82984b4beaf6e04399813. Neuf ASM et sept XF3, 18 chaînes de sélection masque/valeur/calibration/demande, 27/27 cibles RAM dans fenêtres existantes. Demandes A0/AA déjà décodées par 61/15, ne pas dupliquer. Sortie logicielle A0 nouvelle observation candidate sans requête supplémentaire. AA registre matériel de polarité inverse à la demande ; aucun retour électrique ni lecture complémentaire sûre démontrés. Ne pas répéter lot 132 ni T09-B ; ne pas reprendre B7 reporté. T09 ouverte, 7/12 clôturées documentaire. Aucun run ni intégration.
