@@ -29,6 +29,7 @@
 #include <QTableWidget>
 #include <QTextEdit>
 #include <QTimer>
+#include <QElapsedTimer>
 #include <QVBoxLayout>
 #include <QWidget>
 #include "i18n.h"
@@ -898,6 +899,51 @@ static void composeGenericPage(QWidget *page, const QString &title, int index)
     prepareViewWidgets(page);
 }
 
+// An indeterminate indicator, independent of the serial worker and of
+// platform-specific progress bar animation. The orange segment travels RTL.
+class ConnectionProgressTrack final : public QWidget {
+public:
+    explicit ConnectionProgressTrack(QWidget *parent):QWidget(parent) {
+        setObjectName(QStringLiteral("uiConnectionProgress"));
+        setFixedHeight(32);
+        setMinimumWidth(146);
+        setSizePolicy(QSizePolicy::Preferred,QSizePolicy::Fixed);
+        m_timer.setInterval(25);
+        connect(&m_timer,&QTimer::timeout,this,[this]{update();});
+        hide();
+    }
+    void setActive(bool active) {
+        if(active){
+            if(!m_timer.isActive()){m_clock.start();m_timer.start();}
+            show();update();
+        }else{
+            m_timer.stop();hide();
+        }
+    }
+protected:
+    void paintEvent(QPaintEvent *) override {
+        const QString lang=I18n::language().left(2);
+        const QString text=lang==QStringLiteral("fr")?QStringLiteral("Connexion en cours"):
+            lang==QStringLiteral("de")?QStringLiteral("Verbindung wird aufgebaut"):
+            lang==QStringLiteral("es")?QStringLiteral("Conectando"):
+            lang==QStringLiteral("it")?QStringLiteral("Connessione in corso"):
+            lang==QStringLiteral("pt")?QStringLiteral("A ligar"):QStringLiteral("Connecting");
+        QPainter p(this);
+        p.setPen(QColor("#e7ecef"));
+        p.drawText(QRect(0,0,width(),20),Qt::AlignCenter,text);
+        const QRect track(0,23,width(),7);
+        p.fillRect(track,QColor("#29343e"));
+        p.save();p.setClipRect(track);
+        const int segment=qMax(24,track.width()/3);
+        const int x=track.right()+1-int((m_clock.elapsed()%700)*(track.width()+segment)/700);
+        p.fillRect(QRect(x,track.top(),segment,track.height()),QColor("#ff7a00"));
+        p.restore();
+    }
+private:
+    QTimer m_timer;
+    QElapsedTimer m_clock;
+};
+
 static QFrame *buildHeader(QMainWindow *window, QWidget *legacy)
 {
     if (!window || !legacy) return nullptr;
@@ -930,6 +976,8 @@ static QFrame *buildHeader(QMainWindow *window, QWidget *legacy)
     h->addWidget(programUpdate);
     ecu->setParent(header); ecu->setStyleSheet(QStringLiteral("color:#dfe4e8;font-weight:700;padding:0 8px;")); h->addWidget(ecu);
     h->addStretch(1);
+    auto *progress=new ConnectionProgressTrack(header);
+    h->addWidget(progress);
     QWidget *commBox=new QWidget(header); QHBoxLayout *ch=new QHBoxLayout(commBox); ch->setContentsMargins(0,0,0,0); ch->setSpacing(5); comm->setParent(commBox); comm->setStyleSheet(QStringLiteral("color:#cbd3d9;font-weight:700;")); ch->addWidget(comm); if(good){good->setParent(commBox);ch->addWidget(good);} if(bad){bad->setParent(commBox);ch->addWidget(bad);} h->addWidget(commBox);
     // Connection buttons are styled once in their original header construction.
     const QString connectionButtonStyle = QStringLiteral(
@@ -1198,6 +1246,12 @@ bool uiShellNavigationReady(QMainWindow *window, bool requireVisible)
     if(requireVisible && (!window->isVisible()||!nav->isVisibleTo(window)||
                           !nav->viewport()->isVisible()||nav->viewport()->height()<=0))return false;
     return true;
+}
+
+void setUiConnectionProgress(QMainWindow *window,bool active)
+{
+    if(window)if(auto *track=dynamic_cast<ConnectionProgressTrack*>(window->findChild<QWidget*>(QStringLiteral("uiConnectionProgress"))))
+        track->setActive(active);
 }
 
 void resizeUiShell(QMainWindow *window)
