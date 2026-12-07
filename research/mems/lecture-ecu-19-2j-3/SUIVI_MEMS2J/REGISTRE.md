@@ -553,3 +553,8 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 ## P08 — Détail gauche, DTC droite (07/12/2026)
 
 Ordre utilisateur, capture 1.9 : présentation 2J seule corrigée dans 475491e96d359a4d07c7594a9c65e0008ec901c5, contrôles 6a6fef8f471113d3e93acb1b0e01c4a6e1ceab26. Noms exacts par DTC à gauche, état interprété et voyants à droite, journaux inchangés. Ne pas refaire sans nouvelle preuve. P08 ouverte, aucun run.
+
+
+## P08 — Deux boutons d'effacement 2J (07/12/2026)
+
+Correction 5b746d5c89ad8bff030e2ed5b1772d45b54bc76d, contrôle préparé 0598d6a44280f0a8fa229e02c62a9d65b62d52ee. Les deux boutons envoient CB par le worker existant, relecture des cinq historiques ; chemin local legacy préservé. P08 ouverte, aucun run ni validation matérielle. Ne pas refaire sans preuve nouvelle.
