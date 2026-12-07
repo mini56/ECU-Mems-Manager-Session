@@ -528,3 +528,8 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 ## Fiabilisation SESSION 356 — F01, F02-A/B (07/12/2026)
 
 [Plan permanent](PLAN_TRAVAIL_FIABILISATION_356.md). Recherches T10 suspendues. F01 clôturée sur sources seulement : reprises RAM provoquant les trois fermetures, 34 anomalies de réponse, garde régime nul frais, retry borné des lectures ordinaires identifiables, garde émission et journal série. F02-A : audit des émissions et garde avant nouveau forçage avec RAM réservée. Aucune conclusion sur l'accélération signalée, instant inconnu et accélérations volontaires confirmées. F02-B : propagation de l'incertitude d'une commande active à la politique de fermeture, reprise manuelle dans ce cas seulement ; reconnexions ordinaires inchangées. Tests source eb198906d09d8788b5f83ea2e83781e234acbcdf. Ne pas refaire F01 et F02-A/B sans élément nouveau. F02 ouverte, 1/14, aucune compilation ni run.
+
+
+## F02-C — Audit CB/C9 (07/12/2026)
+
+[Plan 356](PLAN_TRAVAIL_FIABILISATION_356.md#f02-c--audit-des-commandes-cbc9-et-réponses-07122026). Audit sur sources : CB sans ACK peut reprendre polling ; preflight CB/C9 incomplet ; relecture C9 StoppedPositive peut qualifier un résultat historique ; longueur CB à confirmer sans inventer de restriction. Ne pas refaire les lots 70/124 ni F02-A/B. Corrections et tests à poursuivre F02-C ; 1/14, aucun run, aucun changement de production.
