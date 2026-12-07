@@ -533,3 +533,8 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 ## F02-C — Audit CB/C9 (07/12/2026)
 
 [Plan 356](PLAN_TRAVAIL_FIABILISATION_356.md#f02-c--audit-des-commandes-cbc9-et-réponses-07122026). Audit sur sources : CB sans ACK peut reprendre polling ; preflight CB/C9 incomplet ; relecture C9 StoppedPositive peut qualifier un résultat historique ; longueur CB à confirmer sans inventer de restriction. Ne pas refaire les lots 70/124 ni F02-A/B. Corrections et tests à poursuivre F02-C ; 1/14, aucun run, aucun changement de production.
+
+
+## F02-C2 — Corrections sources CB/C9 (07/12/2026)
+
+[Plan 356](PLAN_TRAVAIL_FIABILISATION_356.md). Six commits sources/tests edaa7e067849c23c472d7604f54c7f585a1addc2 à 7ed5cf65e56392896e68e2fb089384f5cacc5d69 : frontière RX/RAM/TX, distinction refus/non-émis/incertain, verrou de reprise manuelle, relecture C9 fraîche, préservation preuves. Tests préparés non exécutés. Ne pas répéter les corrections F02-C2 sans nouvelle preuve ; format CB et frontières de reprise restent à vérifier. F02 ouverte, 1/14, aucun run.
