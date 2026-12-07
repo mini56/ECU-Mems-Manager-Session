@@ -1154,6 +1154,16 @@ inline bool drainQueuedWrite(int budget,Pending pending,Wait wait,Clock elapsed,
     }
     return !stop();
 }
+// A read timeout is not a port I/O failure. Only hard errors reported
+// by the serial API terminate passive acquisition immediately.
+inline bool passiveSerialFatal(QSerialPort::SerialPortError error){
+    return error==QSerialPort::ResourceError||error==QSerialPort::DeviceNotFoundError||
+        error==QSerialPort::NotOpenError||error==QSerialPort::PermissionError||
+        error==QSerialPort::ReadError||error==QSerialPort::WriteError;
+}
+inline bool passiveWriteConfirmed(qint64 expected,qint64 written,bool drained,qint64 queued){
+    return expected>0&&written==expected&&drained&&queued==0;
+}
 struct PollCoverage {
     bool responded=false;
     void observe(bool positive,bool refused){responded=responded||positive||refused;}
@@ -2480,6 +2490,7 @@ public:
             payload.append(char(0x21)); payload.append(char(id));
             QByteArray reply;
             Status status=passiveReadExchange(payload,payloadPrefix(id),cancelled,&reply);
+            if(m_passivePortFailure)return false;
             if(ordinaryCorruptionRetryAllowed(status,m_readDeadlineExpired,
                     m_corruptExpectedOrdinary||incompleteExpectedOrdinary(m_receive,m_lastSent),
                     m_passivePendingExpired,m_ram.waiting(),corruptionRetryUsed,
@@ -2487,6 +2498,7 @@ public:
                 corruptionRetryUsed=true;
                 reply.clear();
                 status=passiveReadExchange(payload,payloadPrefix(id),cancelled,&reply);
+                if(m_passivePortFailure)return false;
             }
             const bool received=status==Status::Positive||status==Status::StoppedPositive;
             if(!received){
@@ -2544,7 +2556,7 @@ public:
                 bool mayHaveSent=false;
                 const auto status=passiveReadExchange(request,QByteArray::fromHex("63"),cancelled,&reply,&mayHaveSent);
                 if(status==Status::Timeout)m_ram.finishTimeout(mayHaveSent,&m_values);
-                if(m_passivePendingExpired)return false;
+                if(m_passivePortFailure||m_passivePendingExpired)return false;
             }
         }
         // Give a late reply the following ordinary cycle to resolve its
@@ -2575,7 +2587,7 @@ public:
                 if(status==Status::Negative||status==Status::StoppedNegative)
                     retainReadRefusal(&m_values,request,reply);
             }
-            if(m_passivePendingExpired||status==Status::StoppedPositive||
+            if(m_passivePortFailure||m_passivePendingExpired||status==Status::StoppedPositive||
                status==Status::StoppedNegative||cancelled()||!transportUsable())return false;
         }
         m_ram.finishBackgroundCycle(&m_values,supplementaryRamRequired,scope);
@@ -2585,6 +2597,11 @@ public:
             &&!cancelled()&&transportUsable();
     }
 
+    QStringList takePassiveTransportNotes(){
+        const auto notes=m_passiveTransportNotes;
+        m_passiveTransportNotes.clear();
+        return notes;
+    }
     bool takeRamRecoveryProgress(){return m_ram.takeBackgroundRecoveryProgress();}
     QPair<QString,QByteArray> ramRecoveryResumeHint() const{return m_ram.backgroundRecoveryResumeHint();}
     void setRamRecoveryResumeHint(const QPair<QString,QByteArray> &hint){
@@ -2940,6 +2957,8 @@ public:
         m_ramRecoveryReady=false;
         m_ramRecoveryProbeTimer.invalidate();
         m_passivePendingExpired=false;
+        m_passivePortFailure=false;
+        m_passiveTransportNotes.clear();
         m_ramRecoveryUnsafeAfterActuation=false;
         m_discreteRecoveryRequired=false;
     }
@@ -3051,6 +3070,16 @@ private:
             m_serial.error()!=QSerialPort::DeviceNotFoundError;
     }
     using Status=ReplyStatus;
+    void notePassiveTransport(const QByteArray &command,const QString &detail){
+        m_passiveTransportNotes.append(QStringLiteral("MEMS2J_SERIE t_ms=%1 commande=%2 %3")
+            .arg(QDateTime::currentMSecsSinceEpoch())
+            .arg(QString::fromLatin1(command.toHex().toUpper()),detail));
+    }
+    void failPassiveWrite(const QByteArray &command,const QString &stage,qint64 written,qint64 expected){
+        m_passivePortFailure=true;
+        notePassiveTransport(command,QStringLiteral("etape=%1 ecrits=%2 attendus=%3 tampon_tx=%4 erreur_qt=%5")
+            .arg(stage).arg(written).arg(expected).arg(m_serial.bytesToWrite()).arg(int(m_serial.error())));
+    }
     static QByteArray payloadPrefix(quint8 id)
     {
         QByteArray p;
@@ -3064,14 +3093,29 @@ private:
         if(mayHaveSent)*mayHaveSent=false;
         m_passivePendingExpired=false;
         m_corruptExpectedOrdinary=false;
-        const auto stop=[this,&cancelled](){return cancelled()||!transportUsable();};
-        return runPassiveRead([&](int timeout){
+        m_passivePortFailure=false;
+        // Observe actual driver errors at the time they occur. Normal
+        // short wait timeouts are not hardware errors or extra log lines.
+        QSet<int> observed;
+        const auto errorConnection=QObject::connect(&m_serial,&QSerialPort::errorOccurred,&m_serial,
+            [&](QSerialPort::SerialPortError error){
+                if(error==QSerialPort::NoError||error==QSerialPort::TimeoutError)return;
+                if(passiveSerialFatal(error))m_passivePortFailure=true;
+                if(!observed.contains(int(error))){
+                    observed.insert(int(error));
+                    notePassiveTransport(command,QStringLiteral("erreur_qt=%1").arg(int(error)));
+                }
+            },Qt::DirectConnection);
+        const auto stop=[this,&cancelled](){return cancelled()||m_passivePortFailure||!transportUsable();};
+        const auto result=runPassiveRead([&](int timeout){
             return exchange(command,positive,timeout,cancelled,reply,mayHaveSent,nullptr,&m_passivePendingExpired);
         },[&](int ms){
             QElapsedTimer gap;gap.start();
             return waitConnectionGap(ms,[&gap](){return gap.elapsed();},
                 [](int part){QThread::msleep(static_cast<unsigned long>(part));},stop);
         },stop);
+        QObject::disconnect(errorConnection);
+        return result;
     }
     Status exchange(const QByteArray &command, const QByteArray &positive,
                     int timeout, const std::function<bool()> &cancelled,
@@ -3103,20 +3147,36 @@ private:
                 consumeBeforeRam(m_receive,m_lastSent,m_ram,identity,&m_values);
             if(cancelled()||!transportUsable())return Status::Timeout;
         }
+        // Passive exchange must never append a new command to an
+        // unfinished transmission. Do not clear the driver's TX queue
+        // or guess which bytes actually reached the ECU.
+        if(pendingExpired&&m_passivePortFailure)return Status::Timeout;
+        if(pendingExpired&&m_serial.bytesToWrite()!=0){
+            failPassiveWrite(command,QStringLiteral("tx-precedent-non-vide"),0,framed.size());
+            return Status::Timeout;
+        }
         m_readDeadlineExpired=false;
         m_lastSent=framed;
         const auto written=traceWrite(m_lastSent);
         // Negative/partial writes are conservatively ambiguous. Only an
         // explicit zero or an early return before write proves no submission.
         if(mayHaveSent)*mayHaveSent=written!=0;
-        if(written!=m_lastSent.size())return Status::Timeout;
+        if(written!=m_lastSent.size()){
+            if(pendingExpired)failPassiveWrite(command,QStringLiteral("ecriture-incomplete"),written,m_lastSent.size());
+            return Status::Timeout;
+        }
         QElapsedTimer writeTimer;
         writeTimer.start();
         const bool drained=drainQueuedWrite(400,
             [this](){return m_serial.bytesToWrite();},
             [this](int ms){return m_serial.waitForBytesWritten(ms);},
             [&writeTimer](){return writeTimer.elapsed();},
-            [this,&cancelled](){return cancelled()||!transportUsable();});
+            [this,&cancelled,pendingExpired](){return cancelled()||!transportUsable()||
+                (pendingExpired&&m_passivePortFailure);});
+        if(pendingExpired&&!passiveWriteConfirmed(m_lastSent.size(),written,drained,m_serial.bytesToWrite())){
+            if(!cancelled())failPassiveWrite(command,QStringLiteral("vidage-tx-incomplet"),written,m_lastSent.size());
+            return Status::Timeout;
+        }
         if(!drained)return Status::Timeout;
         return receive(positive,byte(command,0),timeout,cancelled,reply,receiveDeadline,pendingExpired);
     }
@@ -3172,8 +3232,7 @@ private:
             const int wait=receiveWaitMs(m_serial.bytesAvailable(),remaining);
             if(wait>0)m_serial.waitForReadyRead(wait);
             m_receive.append(traceReadAll());
-            if (!m_serial.isOpen() || m_serial.error()==QSerialPort::ResourceError ||
-                m_serial.error()==QSerialPort::DeviceNotFoundError)
+            if(!transportUsable()||(pendingExpired&&m_passivePortFailure))
                 transportFailed=true;
         }
         // Cancellation/transport failure is not a proven receive timeout.
@@ -3206,6 +3265,8 @@ private:
     QElapsedTimer m_ramRecoveryProbeTimer;
     bool m_passivePendingExpired=false;
     bool m_corruptExpectedOrdinary=false;
+    bool m_passivePortFailure=false;
+    QStringList m_passiveTransportNotes;
     bool m_ramRecoveryUnsafeAfterActuation=false;
 };
 }
