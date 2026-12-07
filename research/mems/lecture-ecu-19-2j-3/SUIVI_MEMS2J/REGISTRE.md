@@ -516,3 +516,7 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 ## T09-E — Reprise B7 sur ordre utilisateur (07/12/2026)
 
 [Plan T09-E](PLAN_RECHERCHE_TESTS_ACTIFS_2J.md#t09-e--b7--calibrations-du-signal-compte-tours-et-cadence-07122026). Neuf ASM, dix MM2 distincts (24 blocs, 48 mots) : tous les blocs 9/9, quotient 4 et 5+5 appels, rapport cyclique logique 50 %. Branche double écriture quotient 6 non sélectionnée dans ces références. Appels ISR et configuration PICR/PITR 9/9 ; 100 Hz seulement sous hypothèse 1 ms/appel. Retour logique distinct de la mesure de sortie. R13 physique non résolu ; pas d'augmentation de durée ni réarmement. Ne pas refaire lot 132/140/200 ou T09-E sans nouvelle preuve. T09 documentaire clôturée, 8/12 ; T10 courante. Aucun run ni intégration.
+
+## T10-A — D3, réapprentissage configuration ventilateurs (07/12/2026)
+
+[Plan T10-A](PLAN_RECHERCHE_TESTS_ACTIFS_2J.md#t10-a--d3--réapprentissage-de-la-configuration-des-ventilateurs-07122026). Neuf BIN et ASM, sept XF3 : D3 pose un bit, consommateur homologue efface la demande et réinitialise configuration simple et état double vitesse sur 9/9 ; noms des trois états sur 7/7 XF3, signal explicitement nommé sur 6/7. Conditions de consommation, accès diagnostic et résultat final à qualifier. Ne pas refaire T01-F ni l'extraction D3. Aucun nouveau DTC, aucun run ni intégration. T10 ouverte, 8/12.
