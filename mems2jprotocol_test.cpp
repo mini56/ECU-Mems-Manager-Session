@@ -1751,6 +1751,33 @@ int main(int argc, char **argv)
         ok&=require(local.accept(QByteArray::fromHex("7f2310"),rom,&v)&&!local.waiting(),
             "attributed terminal refusal still releases request");
     }
+    // F02-B: only the explicit active-transaction uncertainty signal
+    // prevents the next automatic reconnect. Manual connection remains
+    // possible; a normal loss keeps the original retry policy.
+    {
+        using P=EcuReconnectPolicy;
+        for(bool lostBeforeSignal:{false,true}){
+            P policy;
+            ok&=require(policy.startManual()&&policy.established(),"F02-B established session");
+            if(lostBeforeSignal)ok&=require(policy.lost(),"F02-B loss before signal");
+            policy.requireManualAfterClose();
+            if(!lostBeforeSignal)ok&=require(policy.lost(),"F02-B loss after signal");
+            ok&=require(policy.closed()==P::Outcome::None&&policy.idle()&&!policy.startRetry(),
+                "F02-B no automatic wake after uncertain active command");
+            ok&=require(policy.startManual()&&policy.established()&&policy.lost()&&
+                policy.closed()==P::Outcome::Retry&&policy.startRetry(),
+                "F02-B explicit manual request allowed; later ordinary loss retries normally");
+        }
+        P cancelled;
+        ok&=require(cancelled.startManual()&&cancelled.established(),"F02-B cancel fixture");
+        cancelled.requireManualAfterClose();
+        ok&=require(cancelled.cancel()&&cancelled.closed()==P::Outcome::None&&cancelled.idle()&&
+            cancelled.startManual(),"F02-B manual cancellation still finalizes normally");
+        P idle;
+        idle.requireManualAfterClose();
+        ok&=require(idle.startManual()&&idle.established()&&idle.lost()&&
+            idle.closed()==P::Outcome::Retry,"F02-B signal outside an established session is ignored");
+    }
     // F02-A: before a new force, the existing RAM transaction must be
     // resolved. This does not depend on firmware identity or disable
     // mandatory release of an already started actuator test.
