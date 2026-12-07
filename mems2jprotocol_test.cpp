@@ -1936,6 +1936,27 @@ int main(int argc, char **argv)
             !incompleteExpectedOrdinary(QByteArray::fromHex("0c6106"),QByteArray::fromHex("02210600")),
             "F01-E missing ID, wrong ID/service, RAM, complete response and invalid TX are excluded");
     }
+    // F01-F: a driver timeout is distinct from a hard I/O failure.
+    {
+        for(auto error:{QSerialPort::ResourceError,QSerialPort::DeviceNotFoundError,
+                QSerialPort::NotOpenError,QSerialPort::PermissionError,
+                QSerialPort::ReadError,QSerialPort::WriteError})
+            ok&=require(passiveSerialFatal(error),"F01-F hard driver error stops passive acquisition");
+        for(auto error:{QSerialPort::NoError,QSerialPort::TimeoutError,
+                QSerialPort::UnknownError,QSerialPort::UnsupportedOperationError})
+            ok&=require(!passiveSerialFatal(error),"F01-F no false hard failure from wait timeout or unqualified error");
+        ok&=require(passiveWriteConfirmed(4,4,true,0)&&
+            !passiveWriteConfirmed(4,-1,false,0)&&
+            !passiveWriteConfirmed(4,0,false,0)&&
+            !passiveWriteConfirmed(4,2,true,0)&&
+            !passiveWriteConfirmed(4,4,false,0)&&
+            !passiveWriteConfirmed(4,4,true,1)&&
+            !passiveWriteConfirmed(0,0,true,0),
+            "F01-F full confirmed write and empty queue required");
+        using R=ReplyStatus;
+        ok&=require(!ordinaryCorruptionRetryAllowed(R::Timeout,true,true,false,false,false,true,false),
+            "F01-F stopped transport cannot authorize ordinary retry");
+    }
     // P02: an unresolved sent request can request a session recovery,
     // but no ordinary reply, timeout, pending or incorrect length is an
     // authority to assign its eventual answer to another RAM address.
