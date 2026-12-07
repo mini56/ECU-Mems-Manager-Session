@@ -447,3 +447,6 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 
 
 - [F02-C3 — format CB et relectures non résolues](PLAN_TRAVAIL_FIABILISATION_356.md) : [rapport 46](../46_MEMS2J_ACQUITTEMENTS_ARRETS_20261203.md), [diff](https://github.com/mini56/ECU-Mems-Manager-Session/compare/1e1874037c2edffd0081c3135075522a34f629b1...2342aa9b003442817575453b70ec51dffa7c354a). ACK CB exact, arrêt sur lecture possiblement émise sans terminal, tests préparés non exécutés ; disponibilité RAM et corrélation polling encore ouvertes, 1/14.
+
+
+- [F02-D1 — réception tardive et attente RAM](PLAN_TRAVAIL_FIABILISATION_356.md) : [diff sources et tests](https://github.com/mini56/ECU-Mems-Manager-Session/compare/5deaebe646c6bf88b1283c6934457989169b40e1...8cb3480fd9099dc63ed83b92ee0100cfc8012719), deux fichiers, tests source préparés, aucun run. Attente RX bornée sans libération arbitraire, réponse avant autre TX ; ancienne corrélation 21 et silence RAM persistant non résolus. F02 ouverte 1/14.
