@@ -665,14 +665,13 @@ bool MEMSInterface::connectToECU()
     };
 
     const auto connectMems19=[this, &cancelled, &resetFailedTransport](
-        const DetectedSerialAdapter &adapter,int maxAttempts=2,bool *deferNoKeysRetry=nullptr) -> bool {
-        if(deferNoKeysRetry)*deferNoKeysRetry=false;
+        const DetectedSerialAdapter &adapter) -> bool {
         QString detail;
         bool linked = false;
         // One shared retry budget for the complete handshake on this adapter.
         // Retry the observed missing-key or ECU-link failure, not cancellation,
         // port-open errors or hardware-control failures. No firmware filter.
-        for (int attempt = 0; attempt < maxAttempts && !cancelled(); ++attempt)
+        for (int attempt = 0; attempt < 2 && !cancelled(); ++attempt)
         {
             const bool awake = performMems19Wakeup(adapter.devicePath, &detail);
             emit mems19WakeupDiagnostic(adapter.portName, detail);
@@ -684,16 +683,8 @@ bool MEMSInterface::connectToECU()
                 // incomplete. Give its retry the same quiet recovery.
                 const bool recoverable=Mems19Protocol::retryableWakeFailure(detail);
                 if(recoverable)noteMems19Closure(adapter.devicePath);
-                if (attempt+1<maxAttempts && recoverable && !cancelled())
+                if (attempt == 0 && recoverable && !cancelled())
                 {
-                    // On the automatic K-Line path, a silent 1.9 address
-                    // must not delay the first 2J attempt by another full
-                    // slow initialization. Retain the 1.9 retry if 2J fails.
-                    if(deferNoKeysRetry&&detail==QStringLiteral("no-iso9141-key-bytes")){
-                        *deferNoKeysRetry=true;
-                        emit mems19WakeupDiagnostic(adapter.portName,QStringLiteral("iso9141-wakeup-retry-after-2j"));
-                        return false;
-                    }
                     emit mems19WakeupDiagnostic(adapter.portName, QStringLiteral("iso9141-wakeup-retry"));
                     continue;
                 }
@@ -706,7 +697,7 @@ bool MEMSInterface::connectToECU()
                 emit mems19WakeupDiagnostic(adapter.portName, QStringLiteral("kline-ecu-init-failed"));
                 resetFailedTransport();
                 noteMems19Closure(adapter.devicePath);
-                if (attempt+1<maxAttempts && !cancelled())
+                if (attempt == 0 && !cancelled())
                 {
                     emit mems19WakeupDiagnostic(adapter.portName, QStringLiteral("kline-ecu-init-retry"));
                     continue;
@@ -845,16 +836,15 @@ bool MEMSInterface::connectToECU()
 
         if (preferKLine)
         {
-            bool retry19After2J=false;
-            if (connectMems19(adapter,2,&retry19After2J))
-                return true;
-            if (cancelled())
-                break;
+            // Use the same independent 2J initialization as Test ECU 2J,
+            // before any 1.9 slow wakeup can disturb the K-Line. The
+            // confirmed protocol alone selects the ECU; all fallbacks
+            // remain available and no default ECU or firmware is required.
             if (connectMems2J(adapter))
                 return true;
             if (cancelled())
                 break;
-            if (retry19After2J && connectMems19(adapter,1))
+            if (connectMems19(adapter))
                 return true;
             if (cancelled())
                 break;
