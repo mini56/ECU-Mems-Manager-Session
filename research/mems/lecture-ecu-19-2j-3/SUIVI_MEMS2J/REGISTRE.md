@@ -503,3 +503,8 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 ## T09-B — Maintien alimentation A0 et régulateur AA (07/12/2026)
 
 [Plan T09-B](PLAN_RECHERCHE_TESTS_ACTIFS_2J.md), commit da40c76261eb72e1f8f82984b4beaf6e04399813. Neuf ASM et sept XF3, 18 chaînes de sélection masque/valeur/calibration/demande, 27/27 cibles RAM dans fenêtres existantes. Demandes A0/AA déjà décodées par 61/15, ne pas dupliquer. Sortie logicielle A0 nouvelle observation candidate sans requête supplémentaire. AA registre matériel de polarité inverse à la demande ; aucun retour électrique ni lecture complémentaire sûre démontrés. Ne pas répéter lot 132 ni T09-B ; ne pas reprendre B7 reporté. T09 ouverte, 7/12 clôturées documentaire. Aucun run ni intégration.
+
+
+## T09-C — AF/B0 et cycle de réponse Jatco (07/12/2026)
+
+[Plan T09-C](PLAN_RECHERCHE_TESTS_ACTIFS_2J.md), commit 01cfbf91384a53046d4399481038c2964f095007. BIN P003 et ASM/XF3 P003/V001 : sélections internes AF=17 hex/B0=0D hex, constructeurs de commande et libération, attente et expiration vérifiés 2/2. Retour disponibilité après réponse ou expiration : ne pas assimiler à réussite physique. Attribution précise des périphériques et unité de durée non établies, aucun nouveau DTC. Ne pas répéter lot 133 ni T09-C, pas de test moteur proposé. T09 ouverte, 7/12 clôturées documentaire. Aucun run ni intégration.
