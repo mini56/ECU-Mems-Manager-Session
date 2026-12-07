@@ -76,7 +76,11 @@ assert "family==MemsEcuFamily::Rosco13_16 ||" in w and "family==MemsEcuFamily::M
 reset2j=m.split("void MEMSInterface::onResetECURequested()",1)[1].split("\n}",1)[0]
 assert "if(ecuFamily()!=MemsEcuFamily::Mems2J){executeResetCommand(0xFAu);return;}" in reset2j
 assert reset2j.count("m_mems2j->resetLearnedData(")==1
-assert reset2j.index("readback.consistent()")<reset2j.index("emit ECUResetSuccess();")
+assert reset2j.index("if(status==Status::Positive&&!cancelled()&&readback.liveConfirmed())")<reset2j.index("emit ECUResetSuccess();")
+assert reset2j.count("emit ECUResetSuccess();")==1
+protocol2j=(root/"mems2jprotocol.h").read_text(encoding="utf8")
+assert "bool consistent() const{return adaptationsAtDefaults()&&historiesAtDefaults();}" in protocol2j
+assert "bool liveConfirmed() const{return !interrupted&&faultsLive&&adaptationsLive&&consistent();}" in protocol2j
 settings=(root/"settingspage.cpp").read_text(encoding="utf8")
 assert "content.width()+40" in settings
 assert "QStyle::CT_PushButton" in settings
