@@ -1751,6 +1751,35 @@ int main(int argc, char **argv)
         ok&=require(local.accept(QByteArray::fromHex("7f2310"),rom,&v)&&!local.waiting(),
             "attributed terminal refusal still releases request");
     }
+    // F02-A: before a new force, the existing RAM transaction must be
+    // resolved. This does not depend on firmware identity or disable
+    // mandatory release of an already started actuator test.
+    {
+        QVariantMap v;
+        Ram2JTracker tracker;
+        const QString rom=QStringLiteral("ADJMP002");
+        const auto request=tracker.begin(rom,&v);
+        tracker.finishTimeout(true,&v);
+        const auto lastSent=frame(QByteArray::fromHex("2109"));
+        QByteArray buffer;
+        ok&=require(!request.isEmpty()&&tracker.waiting()&&
+            !consumeBeforeRam(buffer,lastSent,tracker,rom,&v),
+            "F02-A unresolved RAM blocks a new force even with an empty RX buffer");
+        buffer=frame(QByteArray::fromHex("7f2378"));
+        ok&=require(!consumeBeforeRam(buffer,lastSent,tracker,rom,&v)&&tracker.waiting(),
+            "F02-A pending response cannot authorize new force");
+        const auto refusal=frame(QByteArray::fromHex("7f2310"));
+        buffer=refusal.left(2);
+        ok&=require(!consumeBeforeRam(buffer,lastSent,tracker,rom,&v)&&tracker.waiting(),
+            "F02-A partial terminal reply cannot authorize new force");
+        buffer+=refusal.mid(2);
+        ok&=require(consumeBeforeRam(buffer,lastSent,tracker,rom,&v)&&!tracker.waiting()&&buffer.isEmpty(),
+            "F02-A correlated terminal reply resolves context before new force");
+        QVariantMap unknown;
+        Ram2JTracker noOutstanding;
+        ok&=require(consumeBeforeRam(buffer,lastSent,noOutstanding,QString(),&unknown),
+            "F02-A empty context is not gated by firmware identity");
+    }
     // F01: optional RAM recovery must not close a responsive session
     // while the engine is running or its stopped state is unproved.
     {
