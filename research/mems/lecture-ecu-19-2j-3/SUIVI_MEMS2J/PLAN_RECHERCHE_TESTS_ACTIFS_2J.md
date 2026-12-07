@@ -6,7 +6,7 @@
 
 | Fait | Étape | Recherche | Résultat initial / preuve existante | Critère de clôture |
 |---|---|---|---|---|
-| ☐ | T01 | Inventaire exhaustif des services 30/31/32 et des autres services pouvant lancer/lire un test | T01-A : neuf ASM, services 30–33 recensés ; voie de résultat 33 incluse ; pointeurs et formats restant à compléter | Relever tous les sélecteurs, variantes, pointeurs, formats, masques de session ; identifier les lacunes et doublons. |
+| ☐ | T01 | Inventaire exhaustif des services 30/31/32 et des autres services pouvant lancer/lire un test | T01-B : matrice 30/31/32/33 sur neuf ASM ; formats de réponse 33 KMJ7V001 établis ; réception et autres variantes à terminer | Relever tous les sélecteurs, variantes, pointeurs, formats, masques de session ; identifier les lacunes et doublons. |
 | ☐ | T02 | Déclenchement direct du test de régulation du ralenti | Lots 101/102 : lecture ; neuf ASM : une voie d'appel directe de l'automate par ROM, aucune commande dédiée démontrée | Tracer tous les chemins diagnostiques candidats, y compris routines en blocs de données ; prouver la commande ou documenter précisément les limites de la recherche. |
 | ☐ | T03 | Déclenchement indirect / répétition du test de ralenti | B5 : action sur autorisation de régulation (lot 133), pas un ordre de test prouvé ; C5/C6 : corrections avance/consigne régime, pas un lancement prouvé | Démontrer transitions, redéclenchement, conditions, temporisations, seuils actifs, arrêt et retour normal ; comparer les autres voies. |
 | ☐ | T04 | Test interne moteur pas à pas et distinction du forçage B2 | Sept XF3 : id_stest_entry_posn/speed ; lots 147–154 : forçage et retour IAC | Distinguer autotest, position, forçage et résultat ; rechercher un déclenchement diagnostique et un arrêt sûr. |
@@ -19,13 +19,14 @@
 | ☐ | T11 | Arrêt, libération, service 32 et retour normal | Rapports 44/49 et lots 126–128, 141–152 : mécanismes déjà partiellement prouvés | Associer chaque test exploitable à un arrêt/libération sûr, vérifier session, timeout, ACK et retour d'état sans refaire les preuves existantes. |
 | ☐ | T12 | Bilan et proposition d'intégration | Non commencé | Classer toutes les fonctions distinctes : déclenchement prouvé, lecture seulement, non applicable, piste non prouvée ; citer les preuves et les validations réelles restantes. Aucune intégration sans accord. |
 
-Avancement : 0/12 étapes clôturées. T01 courante — T01-A enregistré. Les résultats des travaux antérieurs sont des points de départ, pas de nouvelles découvertes ni des preuves de validation matérielle.
+Avancement : 0/12 étapes clôturées. T01 courante — T01-A et T01-B enregistrés. Les résultats des travaux antérieurs sont des points de départ, pas de nouvelles découvertes ni des preuves de validation matérielle.
 
 ## Registre permanent des résultats
 
 | Étape | Date / lot | ROM / source et adresse ou ligne | Service / sélecteur / format | Fonction et conditions | Retour ECU / arrêt | État de preuve et limite | Référence |
 |---|---|---|---|---|---|---|---|
 | T01 | 06/12, T01-A | 9 ASM, tables générales et 30/31/32/33 | Inventaire des sélecteurs et variantes ; service 33 masque 04 | 33 : lecture de résultats de routines ; huit chemins distincts | Réponse 73 avec sélecteur et données, exemples C0/C1/C8 | Statique ; matrice complète et formats à terminer | T01-A ci-dessous |
+| T01 | 07/12, T01-B | 9 ASM, matrice des pointeurs ; KMJ7V001 10D1F2–10D496 | 30/31/32/33 ; CA/CE refus | 33 C1 transporte le mot de charge bobine ; D7 statut sans mesure | 73 : 0/1/2/3/8 octets de données selon ID, voir détail | Statique ; réception et formats des huit autres ROM à contrôler | T01-B ci-dessous |
 | T02 | 06/12, état initial | 9 ASM, adresses du lot 102 ; ADJMP002 10A394–10A41C, 10881E–1089DE | Non établi | Automate appelé par la stratégie de ralenti ; 12 écritures directes de phase par ROM (8 progression, 4 remise à zéro) | Signal et phase lisibles ; aucune commande directe prouvée | Analyse statique ; pas de validation physique ; les accès indirects ne sont pas exclus | [101](LOT_101_INTEGRATION_TEST_RALENTI.md), [102](LOT_102_INTEGRATION_PHASE_MESURES_RALENTI.md) |
 | T03 | 06/12, état initial | 9 ASM, lot 133 ; ADJMP002 10A61A, 10A66C, 10A6DE | 30 B5 | Forçage de l'autorisation de régulation, pas de lancement dédié établi | Libération logique ; redéclenchement et arrêt du test non démontrés | Analyse statique ; pas de preuve matérielle | [133](LOT_133_ACTIONNEURS_B5_B6_JATCO_C2.md) |
 | T04–T08 | 06/12, état initial | 7 XF3 de l'archive primaire | Non établi | Symboles des tests internes recensés dans le tableau | À rechercher | Symboles uniquement pour les nouvelles pistes ; distinguer présence d'un symbole et fonction prouvée | Archive primaire |
@@ -91,3 +92,90 @@ KMJ7V001 : table de saut 10D186, mêmes huit chemins distincts C0=10D1F2, C1=10D
 ### Limites et prochaine action
 
 T01 reste ouverte : compléter la matrice des pointeurs 30/31 pour chaque ROM, qualifier les chemins de refus et variantes directes, vérifier les formats réels de réception 31/33 et les éventuels autres services de tests. Les sélecteurs recensés ne sont pas une preuve de fonctions nouvelles ni de succès matériel. Aucun changement de programme, DLL, affichage, test, workflow; aucun run ou essai physique. T02 non commencée dans ce lot.
+
+## T01-B — Matrice des pointeurs 30/31/32 et qualification initiale 33 (07/12/2026)
+
+Sources : neuf ASM de l'archive primaire ef3a6a52844fa535f903e58dc3a177de55db6ac3 ; lot T01-A, AGENTS.md, REGISTRE.md et lot 135 relus. Reconstruction big-endian des tables dc.b/w/l ; contrôle de cardinalité des huit tables 31 et des 27 entrées indexées KMJ7V001. Les valeurs sont des adresses ROM, non des commandes RAM. Les acquis ne sont pas recomptés.
+
+### Matrice des huit répartiteurs à tables 31
+
+Notation service 30 = sélecteur/index:pointeur ; services 31/32 = sélecteur/masque:pointeur. KSJ3P008 utilise des indices pour 30 et des branches directes pour 32 ; les pointeurs ne sont donc pas inventés.
+
+**ADJMP002**
+
+- 30 (17) : `B7/17:11245A A0/00:11245A A1/01:11245A A3/03:11245A A4/04:11245A A5/05:11245A A6/06:11245A A9/09:11245A AA/0A:11245A B9/19:11245A A7/07:11245A A8/08:11245A B6/16:111C5E B5/15:111CD8 BA/1A:11245A B1/11:1124F0 B2/12:112520`
+- 31 (26) : `D5/04:111AD2 C0/04:111D36 C8/04:111D8C C9/04:111DF4 CC/04:111E02 CD/04:111EA2 D0/04:111EFE D1/04:111F18 D2/04:111F20 D4/04:111FC2 D9/04:112054 DA/04:112088 C1/04:10AF32 C2/04:112154 C4/04:112192 C3/04:11219A C5/04:1121A2 C6/04:1121D8 C7/04:11220E CB/06:112290 CF/04:1122FA D3/04:112348 D6/04:112350 D7/04:112370 D8/04:112416 DB/04:1124A6`
+- 32 : `C3/04:11244A C4/04:112452`
+
+**ADJMP003**
+
+- 30 (17) : `B7/17:11254C A0/00:11254C A1/01:11254C A3/03:11254C A4/04:11254C A5/05:11254C A6/06:11254C A9/09:11254C AA/0A:11254C B9/19:11254C A7/07:11254C A8/08:11254C B6/16:111D50 B5/15:111DCA BA/1A:11254C B1/11:1125E2 B2/12:112612`
+- 31 (26) : `D5/04:111BC4 C0/04:111E28 C8/04:111E7E C9/04:111EE6 CC/04:111EF4 CD/04:111F94 D0/04:111FF0 D1/04:11200A D2/04:112012 D4/04:1120B4 D9/04:112146 DA/04:11217A C1/04:10AF3C C2/04:112246 C4/04:112284 C3/04:11228C C5/04:112294 C6/04:1122CA C7/04:112300 CB/06:112382 CF/04:1123EC D3/04:11243A D6/04:112442 D7/04:112462 D8/04:112508 DB/04:112598`
+- 32 : `C3/04:11253C C4/04:112544`
+
+**KMJ7P003**
+
+- 30 (18) : `B7/17:1139D4 A0/00:1139D4 A1/01:1139D4 A3/03:1139D4 A4/04:1139D4 A5/05:1139D4 A6/06:1139D4 A9/09:1139D4 AA/0A:1139D4 B9/19:1139D4 A7/07:1139D4 A8/08:1139D4 B6/16:1130AC B5/15:113126 AF/0F:113184 B0/10:11321A B1/11:113A6A B2/12:113A9A`
+- 31 (26) : `D5/04:112F20 C0/04:1132B0 C8/04:113306 C9/04:11336E CC/04:11337C CD/04:11341C D0/04:113478 D1/04:113492 D2/04:11349A D4/04:11353C D9/04:1135CE DA/04:113602 C1/04:10C2AA C2/04:1136CE C4/04:11370C C3/04:113714 C5/04:11371C C6/04:113752 C7/04:113788 CB/06:11380A CF/04:113874 D3/04:1138C2 D6/04:1138CA D7/04:1138EA D8/04:113990 DB/04:113A20`
+- 32 : `C3/04:1139C4 C4/04:1139CC`
+
+**KSJ3P008**
+
+- 30 (17) : `B7/17 A0/00 A1/01 A2/02 A3/03 A4/04 A5/05 A6/06 A9/09 AA/0A B9/19 A7/07 A8/08 B6/16 B5/15 B1/11 B2/12`
+- 31 (25) : `D5/04:11233E C0/04:1124CA C3/04:112520 C8/04:11252A C9/04:112592 CC/04:1125A0 CD/04:112640 D0/04:11269C D1/04:1126B6 D2/04:1126BE D4/04:112760 D9/04:1127F2 DA/04:112826 C1/04:10B4A6 C2/04:1128F2 C4/04:112930 C5/04:11293A C6/04:112970 C7/04:1129A6 CB/06:112A28 CF/04:112A92 D3/04:112AE0 D6/04:112AE8 D7/04:112B08 D8/04:112BAE`
+- 32 : C3/C4, branches 10C96E–10C98A
+
+**KSJ3P010**
+
+- 30 (17) : `B7/17:112C1E A2/02:112C1E A0/00:112C1E A1/01:112C1E A3/03:112C1E A4/04:112C1E A5/05:112C1E A6/06:112C1E A9/09:112C1E AA/0A:112C1E B9/19:112C1E A7/07:112C1E A8/08:112C1E B6/16:112422 B5/15:11249C B1/11:112CB4 B2/12:112CE4`
+- 31 (26) : `D5/04:112296 C0/04:1124FA C8/04:112550 C9/04:1125B8 CC/04:1125C6 CD/04:112666 D0/04:1126C2 D1/04:1126DC D2/04:1126E4 D4/04:112786 D9/04:112818 DA/04:11284C C1/04:10B4E8 C2/04:112918 C4/04:112956 C3/04:11295E C5/04:112966 C6/04:11299C C7/04:1129D2 CB/06:112A54 CF/04:112ABE D3/04:112B0C D6/04:112B14 D7/04:112B34 D8/04:112BDA DB/04:112C6A`
+- 32 : `C3/04:112C0E C4/04:112C16`
+
+**KSJBI009**
+
+- 30 (16) : `B7/17:112806 A0/00:112806 A1/01:112806 A3/03:112806 A4/04:112806 A5/05:112806 A6/06:112806 A9/09:112806 AA/0A:112806 B9/19:112806 A7/07:112806 A8/08:112806 B6/16:11200A B5/15:112084 B1/11:11289C B2/12:1128CC`
+- 31 (26) : `D5/04:111E7E C0/04:1120E2 C8/04:112138 C9/04:1121A0 CC/04:1121AE CD/04:11224E D0/04:1122AA D1/04:1122C4 D2/04:1122CC D4/04:11236E D9/04:112400 DA/04:112434 C1/04:10B0EC C2/04:112500 C4/04:11253E C3/04:112546 C5/04:11254E C6/04:112584 C7/04:1125BA CB/06:11263C CF/04:1126A6 D3/04:1126F4 D6/04:1126FC D7/04:11271C D8/04:1127C2 DB/04:112852`
+- 32 : `C3/04:1127F6 C4/04:1127FE`
+
+**KSJBP005**
+
+- 30 (16) : `B7/17:1127BE A0/00:1127BE A1/01:1127BE A3/03:1127BE A4/04:1127BE A5/05:1127BE A6/06:1127BE A9/09:1127BE AA/0A:1127BE B9/19:1127BE A7/07:1127BE A8/08:1127BE B6/16:111FC2 B5/15:11203C B1/11:112854 B2/12:112884`
+- 31 (26) : `D5/04:111E36 C0/04:11209A C8/04:1120F0 C9/04:112158 CC/04:112166 CD/04:112206 D0/04:112262 D1/04:11227C D2/04:112284 D4/04:112326 D9/04:1123B8 DA/04:1123EC C1/04:10B0C6 C2/04:1124B8 C4/04:1124F6 C3/04:1124FE C5/04:112506 C6/04:11253C C7/04:112572 CB/06:1125F4 CF/04:11265E D3/04:1126AC D6/04:1126B4 D7/04:1126D4 D8/04:11277A DB/04:11280A`
+- 32 : `C3/04:1127AE C4/04:1127B6`
+
+**KSJBP007**
+
+- 30 (16) : `B7/17:11281C A0/00:11281C A1/01:11281C A3/03:11281C A4/04:11281C A5/05:11281C A6/06:11281C A9/09:11281C AA/0A:11281C B9/19:11281C A7/07:11281C A8/08:11281C B6/16:112020 B5/15:11209A B1/11:1128B2 B2/12:1128E2`
+- 31 (26) : `D5/04:111E94 C0/04:1120F8 C8/04:11214E C9/04:1121B6 CC/04:1121C4 CD/04:112264 D0/04:1122C0 D1/04:1122DA D2/04:1122E2 D4/04:112384 D9/04:112416 DA/04:11244A C1/04:10B0EC C2/04:112516 C4/04:112554 C3/04:11255C C5/04:112564 C6/04:11259A C7/04:1125D0 CB/06:112652 CF/04:1126BC D3/04:11270A D6/04:112712 D7/04:112732 D8/04:1127D8 DB/04:112868`
+- 32 : `C3/04:11280C C4/04:112814`
+
+### KMJ7V001 : répartiteur direct
+
+30 : 19 entrées d'indices à 113756 : A0/00 A1/01 A2/02 A3/03 A4/04 A5/05 A6/06 A7/07 A8/08 A9/09 AA/0A AF/0F B0/10 B1/11 B2/12 B5/15 B6/16 B7/17 B9/19. Traitements spécifiques B5=10F204, B6=10F218, AF=10F05E/10F0CA/10F136, B0=10F094/10F100/10F160, B1=10F012, B2=10F018/10F030 ; logique générique des masques à 10DDE2–10DE62. 32 C3/C4 : 10DF58–10DF74.
+
+31 : table 1134D4, masque général 06 ; contrôle supplémentaire à 10DF0C–10DF30, CB excepté. Notation masque effectif de la sélection, pas une table de masques stockée :
+
+`C0/04:10E0AA C1/04:10ED48 C2/04:10ED50 C3/04:10E0B2 C4/04:10ED8E C5/04:10ED98 C6/04:10EDCE C7/04:10EE04 C8/04:10E0BC C9/04:10E0D6 CA/04:10EE86 CB/06:10EE90 CC/04:10E0E4 CD/04:10E184 CE/04:10EEFA CF/04:10EF04 D0/04:10E1E0 D1/04:10E1FA D2/04:10E202 D3/04:10EF52 D4/04:10E244 D5/04:10E258 D6/04:10EF5A D7/04:10EF7A D8/04:10EFDE D9/04:10E260 DA/04:10E294`
+
+CA et CE sont des refus explicites : 10EE86–10EE8E et 10EEFA–10EF02 posent exactement le même bit d'erreur RAM 0659.4 puis retournent. La présence d'un pointeur ne prouve donc pas une fonction active. Restent 25 chemins autres que ces deux refus ; leur sens, restrictions internes et formats doivent être qualifiés. DB n'a pas d'entrée dans cette table. Aucun nouveau test déclaré opérationnel.
+
+### Service 33 : formats de réponse sur KMJ7V001
+
+| ID | Constructeur ROM | Données après service positif 73 et sélecteur | Condition vérifiée dans ce constructeur |
+|---|---|---|---|
+| C0 | 10D1F2–10D23C | 1 octet RAM 0487 | 064F.5 à zéro |
+| C1 | 10D23E–10D28E | 3 octets RAM 05CE, 041C, 041D | Pas de garde locale visible |
+| C8 | 10D290–10D2D8 | 1 octet RAM 05E1 | 0653.4 à zéro |
+| D2 | 10D2DA–10D338 | 1 mot RAM 0568, big-endian | 0657.6 à zéro |
+| D4 | 10D33A–10D3B6 | 4 mots RAM 0568–056F, big-endian | 0657.6 à zéro |
+| D5 | 10D3B8–10D3F2 | 1 octet RAM 01E6 | Pas de garde locale visible |
+| D7 | 10D3F4–10D430 et 10D542–10D568 | Aucun : service positif seul, sans sélecteur | Cinq tests de bits 029D/029F/02A5/02A0 ; sens à qualifier |
+| DA | 10D432–10D490 | 1 mot RAM 0568, big-endian | 0657.6 à zéro |
+
+D7 est une réponse de statut/acquittement et non une mesure. Les autres 19 indices de C0 à DA mènent à 10D492 qui appelle le constructeur négatif 10D56A (service 7F écrit à 10D598). Correction de la formulation T01-A : le retour 73 ne contient pas toujours le sélecteur. Les huit chemins sont des possibilités de lecture/contrôle de résultat, pas huit nouveaux tests physiques.
+
+C1 : le mot 041C est la destination réelle du résultat de charge bobine démontrée au lot 135 (écriture 10C62E). Le constructeur 33 C1 copie directement ses deux octets. C'est une voie de lecture supplémentaire par rapport à 23/63, sans devoir adresser la RAM depuis le PC. Le lot 135 prouvait 23/63, et non ce constructeur 33 ; rectification de la mention antérieure T01-A. La nature du premier octet 05CE et les conditions de fraîcheur ne sont pas établies par cette seule copie. Ne pas déduire une mesure fraîche de la réponse seule.
+
+### Limites T01
+
+Matrice 30/31/32 et pointeurs 33 désormais consignés pour les neuf ASM. Restent : validation de la structure de réponse 33 sur les huit autres ROM (blocs de données), qualification des longueurs de demande 31/33 au récepteur et tri des services hors 30–33. Les fonctions détaillées seront attribuées dans les étapes dédiées, pas par simple comptage des pointeurs. T01 non clôturée ; T02 non commencée. Aucun code, DLL, affichage, test, workflow modifié ; aucune commande, compilation, run ou validation matérielle.
