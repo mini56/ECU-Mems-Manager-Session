@@ -295,7 +295,10 @@ void MEMSInterface::onResetECURequested()
         return;
     }
     // A missing or malformed ACK after submission is ambiguous; no retry.
-    if(m_mems2j->manualReconnectRequiredAfterActuation()||status==Status::StoppedNegative)m_stopPolling=true;
+    if(m_mems2j->manualReconnectRequiredAfterActuation()||status==Status::StoppedNegative||readback.interrupted)m_stopPolling=true;
+    emit resetCommandDiagnostic(Mems2JProtocol::mutationRefused(status,reply)?
+        QStringLiteral("RESET2J_C9_REFUS_TERMINAL"):mayHaveSent?
+        QStringLiteral("RESET2J_C9_EMISSION_INCERTAINE"):QStringLiteral("RESET2J_C9_NON_EMIS"));
     emit resetCommandDiagnostic(QStringLiteral("RESET2J_C9_CONFIRMATION_NON_RECUE_SESSION=%1_REPONSE=%2").arg(readback.sessionLevel).arg(QString::fromLatin1(reply.toHex().toUpper())));
     if(!cancelled())emit errorSendingCommand();
 }
