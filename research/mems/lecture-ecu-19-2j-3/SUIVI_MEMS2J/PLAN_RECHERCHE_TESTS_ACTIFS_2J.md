@@ -10,7 +10,7 @@
 | ☑ | T02 | Déclenchement direct du test de régulation du ralenti | T02-B : clôture documentaire négative bornée ; neuf BIN, 432 sites directs contrôlés dont 270 nouveaux sites des trois états parents/alternatif ; pas de commande dédiée démontrée ; effets indirects à T03 | Tracer tous les chemins diagnostiques candidats, y compris routines en blocs de données ; prouver la commande ou documenter précisément les limites de la recherche. |
 | ☐ | T03 | Déclenchement indirect / répétition du test de ralenti | T03-D : 13 MM2 accessibles sur main, 10 images distinctes, 24 blocs lus, 7/9 ROM couvertes ; valeurs de référence relevées (500 ms par phase et forçage, mode principal sélectionné, seuils 40–350 ou 55–150/200 tr/min) ; T03-E : fenêtre de 30 octets calculée et transport SESSION 356 audité ; T03-F : cinq fenêtres de surveillance et limite de cadence établies ; validation matérielle reportée (T03 reste ouverte) | Démontrer transitions, redéclenchement, conditions, temporisations, seuils actifs, arrêt et retour normal ; comparer les autres voies. |
 | ☑ | T04 | Test interne moteur pas à pas et distinction du forçage B2 | T04-A : automate à cinq états, indicateurs distincts réussite/abandon, deux seuils et asymétrie des calculs établis 9/9 ; T04-B : 24 blocs MM2, deux indicateurs déjà dans la fenêtre 21 octets, état à +13 de la fenêtre lambda ; T04-C : chaîne naturelle et deux consommateurs des résultats 9/9 ; T04-D : 295 entrées/805 segments 21 contrôlés, lecture complémentaire et recherche de transfert négative bornée ; clôture documentaire, lancement et arrêt indépendants non démontrés | Distinguer autotest, position, forçage et résultat ; rechercher un déclenchement diagnostique et un arrêt sûr. |
-| ☐ | T05 | Tests d'accélération, décélération et détection du débrayage | T05-A : deux automates et cinq signaux 9/9 ; quatre paramètres extraits de 24 blocs MM2 ; conditions, voies de lecture et commande à compléter | Qualifier rôle, conditions, résultats et possibilité de sollicitation diagnostique, sans confondre stratégie normale et test atelier. |
+| ☐ | T05 | Tests d'accélération, décélération et détection du débrayage | T05-A : deux automates et cinq signaux 9/9 ; quatre paramètres extraits de 24 blocs MM2 ; T05-B : compteurs synchronisés aux PMH 9/9 ; 295 descripteurs/805 segments ; 45 bits dans fenêtre existante, extensions communes T04/T05 proposées ; tables et commande à compléter | Qualifier rôle, conditions, résultats et possibilité de sollicitation diagnostique, sans confondre stratégie normale et test atelier. |
 | ☐ | T06 | Test de charge inconnue au ralenti / apprentissage position de base | Sept XF3 : id_dbpos_load_tst_sv | Prouver rôle et résultat, voies de lecture et éventuelle commande de test distincte de l'apprentissage. |
 | ☐ | T07 | Autotest du calculateur | T01-G : C8 contrôle de somme ROM sur neuf BIN, lecture 33 C8 ; symbole kp_self_test_in_progress dans six XF3 ; portée, fraîcheur et autres autotests à qualifier | Identifier le service éventuel, contrôles réalisés, résultats, conditions et limites. |
 | ☐ | T08 | Test antidémarrage | Sept XF3 : ri_ctrl_diag_test_sv ; aucun déclenchement nouveau démontré | Qualifier exclusivement le diagnostic autorisé et ses retours ; aucune neutralisation ni contournement de sécurité. |
@@ -19,7 +19,7 @@
 | ☐ | T11 | Arrêt, libération, service 32 et retour normal | Rapports 44/49 et lots 126–128, 141–152 : mécanismes déjà partiellement prouvés | Associer chaque test exploitable à un arrêt/libération sûr, vérifier session, timeout, ACK et retour d'état sans refaire les preuves existantes. |
 | ☐ | T12 | Bilan et proposition d'intégration | Non commencé | Classer toutes les fonctions distinctes : déclenchement prouvé, lecture seulement, non applicable, piste non prouvée ; citer les preuves et les validations réelles restantes. Aucune intégration sans accord. |
 
-Avancement : 3/12 étapes clôturées. T01 clôturée sur inventaire documentaire (T01-A à T01-G), T02 clôturée sur constat négatif borné (T02-A/B) ; T03 reportée non cochée — T03-A/B/C/D/E/F enregistrés ; T04 clôturée sur constat documentaire borné (T04-A/B/C/D) ; T05 courante (T05-A enregistré) ; accès aux MM2 débloqué par le dépôt utilisateur, valeurs de référence extraites, clôture complète en attente des valeurs en service et de la répétition réelle ou d'une décision de report. Les résultats des travaux antérieurs sont des points de départ, pas de nouvelles découvertes ni des preuves de validation matérielle.
+Avancement : 3/12 étapes clôturées. T01 clôturée sur inventaire documentaire (T01-A à T01-G), T02 clôturée sur constat négatif borné (T02-A/B) ; T03 reportée non cochée — T03-A/B/C/D/E/F enregistrés ; T04 clôturée sur constat documentaire borné (T04-A/B/C/D) ; T05 courante (T05-A/B enregistrés) ; accès aux MM2 débloqué par le dépôt utilisateur, valeurs de référence extraites, clôture complète en attente des valeurs en service et de la répétition réelle ou d'une décision de report. Les résultats des travaux antérieurs sont des points de départ, pas de nouvelles découvertes ni des preuves de validation matérielle.
 
 ## Registre permanent des résultats
 
@@ -47,6 +47,7 @@ Avancement : 3/12 étapes clôturées. T01 clôturée sur inventaire documentair
 | T04 | 07/12, T04-C | Neuf BIN, ASM/XF3 ADJMP002 ef3a6a52844 | Appels et états internes | Appel naturel 9/9, deux resets collectifs par ROM, abandon/réussite consommés par régulation | Aucun lancement ou arrêt indépendant démontré | Statique ; voie 21 et références indirectes à qualifier | T04-C ci-dessous |
 | T04 | 07/12, T04-D | Neuf BIN archive ef3a6a52844 ; ASM ADJMP003 ; mems2jprotocol.h b730dcc4 | 21/61 et 23/63 | 295 entrées / 805 segments sans export direct des cibles ; trois fenêtres existantes, +23 octets théoriques ; aucun transfert externe supplémentaire | Lancement/arrêt individuel non prouvés | Recherche documentaire clôturée, validation réelle non faite | T04-D ci-dessous |
 | T05 | 07/12, T05-A | Neuf BIN, sept XF3, ASM ADJMP002 ef3a6a52844 ; dix MM2 main 69d6bffd | Moniteurs internes decel/accel | Deux automates, cinq signaux, quatre mots de calibration dans 24 blocs ; KV6 délais distincts | Détection estimée de débrayage, aucun lancement indépendant établi | Statique, tables et compteurs à qualifier | T05-A ci-dessous |
+| T05 | 07/12, T05-B | Neuf BIN, ASM/XF3 ADJMP002 ; rapport 36 ; mems2jprotocol.h b730dcc4 | Compteurs angulaires et lectures | Compteurs TDCS 9/9 ; 295 descripteurs/805 segments sans export direct ; 45 cibles déjà dans fenêtre 21 octets ; extensions communes proposées | Pas de durée fixe, pas de test commandé démontré | Statique ; tables, consommateurs et commandes à qualifier | T05-B ci-dessous |
 | T04–T08 | 06/12, état initial | 7 XF3 de l'archive primaire | Non établi | Symboles des tests internes recensés dans le tableau | À rechercher | Symboles uniquement pour les nouvelles pistes ; distinguer présence d'un symbole et fonction prouvée | Archive primaire |
 | T09–T11 | 06/12, état initial | Rapports et lots cités dans le tableau | 30/31/32 | Acquis antérieurs à conserver | Selon les lots | Pas de nouveau test matériel | [44](../44_MEMS2J_COMMANDES_ACTIVES_20261203.md), [49](../49_MEMS2J_SESSIONS_LONGUEURS_COMMANDES_20261203.md), [132](LOT_132_COMMANDES_ACTIONNEURS_SORTIES_INSTRUMENTS.md), [134](LOT_134_TESTS_INJECTEURS_BOBINES_C1_C2.md) |
 
@@ -1025,3 +1026,50 @@ Extraction BE16 signée à base calibration + offset du tableau (huit octets con
 | NOSELECT, toutes images distinctes | 10 | 100 | 300 | 300 | 300 |
 
 Valeurs de fichiers, non valeurs actives. Les deux calibrations KV6 du même MM2 diffèrent fortement sur le compteur decel (300 contre 6, facteur 50) : ne pas appliquer un délai universel. Le seuil decel n'est pas un mot constant, il dépend d'une table selon le régime. Les valeurs de table, la cadence réelle des compteurs, les consommateurs du résultat et les voies 21/23 restent à rechercher. KMJ7V001 et KSJBI009 sans MM2. Aucun déclenchement diagnostique indépendant ni arrêt sûr prouvé. Ne pas solliciter le moteur ou l'embrayage sur cette seule preuve. Aucun programme, DLL, affichage, test ou workflow modifié ; aucune commande ECU, compilation ou run. T05 reste ouverte.
+
+
+## T05-B — Compteurs synchronisés au moteur et voies de lecture des moniteurs (07/12/2026)
+
+Base ded92794f4bfab183772092e804f2b5d07624d18. AGENTS.md et REGISTRE.md consultés (blobs c6b9c71075ef938562e89a6aec0f1278adf59c15 / bf6b7a63afd3928d771277d1df85e029c464c5ca), T05-A, T03-C, T04-D et rapport 36 consultés. Neuf BIN, ASM et XF3 ADJMP002 de l'archive ef3a6a52844fa535f903e58dc3a177de55db6ac3 effectivement lus ; sources SESSION 356 mems2jprotocol.h b730dcc4bda22d59bda0d73517c1fab3e3221ad3. Aucun nouveau calcul MM2.
+
+### 1. Base des compteurs : événements angulaires, pas temps fixe
+
+Recherche du motif d'appel de groupe déjà caractérisé T03-C, cette fois avec correspondance simultanée des deux compteurs et commandes T05-A : index=(adresse compteur-base A1)/2 ; commande=A0 initial-nombre+index. Un seul groupe correspondant aux deux compteurs sur chaque BIN, indices 0 et 1. Cela confirme aussi les commandes decel des deux KSJ3 par le groupement. Même fonction générique de 52 octets sur 9/9 : 7200 0320 56C8 FFFC 5340 6D26 0810 0001 6712 5271 0200 6808 33BC 7FFF 0200 4210 6000 000E 5371 0200 6A06 4271 0200 4210 60D0 4E75. Commande 1 décrémente, saturation à zéro et désarmement si négatif ; voir T03-C, sans compter une nouvelle découverte de cette fonction générique.
+
+| ROM | Chargement groupe | Routine commune | Appel externe du parent du groupe | Garde angulaire RAM | Nombre compteurs groupe |
+|---|---|---|---|---|---:|
+| ADJMP002 | 1059E0 | 105A7C | 101122 | 0078 | 7 |
+| ADJMP003 | 1059E0 | 105A7C | 101122 | 0078 | 7 |
+| KMJ7P003 | 10690C | 1069A8 | 10181A | 0092 | 7 |
+| KMJ7V001 | 106A00 | 106A9C | 1017E2 | 0092 | 7 |
+| KSJ3P008 | 105BF2 | 105C8E | 101112 | 0078 | 6 |
+| KSJ3P010 | 105BC6 | 105C62 | 101124 | 0078 | 6 |
+| KSJBI009 | 105BC6 | 105C62 | 101124 | 00CC | 6 |
+| KSJBP005 | 105BA2 | 105C3E | 101112 | 0078 | 6 |
+| KSJBP007 | 105BC6 | 105C62 | 101124 | 0078 | 6 |
+
+Les neuf groupes sont conditionnés par CMPi.W #0, adresse angulaire (0078/0092/00CC), suivi de BNE.s +10 hex. Le parent (groupe-5C hex) est appelé par BSR.L derrière une seconde garde homologue (CMPi.W #0, BNE.s +0C). ADJMP002 ASM 1010D4–1010DC : division signée par 12 hex (=18), reste stocké en 0078 ; XF3 cr_cylinder_position, facteur 10 degrés. 101114–101122 : appel lorsque reste nul ; 1059D8–1059EC : garde répétée puis groupe. Les XF3 définissent les trois délais en tdcs, événements de point mort haut. Le compteur ne représente pas des millisecondes et ne doit pas être multiplié par le pas nominal 10 ms du test T03. La durée réelle dépend du régime et du nombre d'événements angulaires ; aucune conversion universelle en secondes, fréquence physique ou cadence sur véhicule revendiquée. Le délai inhibition et le compteur accel partagent le même registre (T05-A), mais sont chargés à des phases distinctes.
+
+### 2. Voie 21/61 et réutilisation des fenêtres 23/63
+
+Contrôle ciblé des 295 descripteurs / 805 segments du rapport 36 avec les nouvelles cibles T05-A uniquement : deux états, cinq indicateurs (octets sources), quatre octets de compteurs, deux commandes, deux octets seuil decel calculé, quatre octets vitesse/position feed-off, deux octets du taux de régime, et huit octets de calibration A5. Format ID/masque/nombre BE16 puis segments adresse BE16/espace/longueur, terminateurs FFFF vérifiés. Aucun chevauchement avec segment RAM direct (espace 0) ni A5 pour les mots de calibration. Ce constat est borné aux descripteurs, ne couvre pas les copies indirectes ou chemins spéciaux. Pas de nouveau balayage des cibles T04.
+
+Les cinq octets indicateurs sont déjà inclus dans la fenêtre 21 octets programmée, 45/45 cibles (bits distincts, éventuels octets partagés). Les deux états sont à +11/+12 de la base lambda ; la proposition T04 d'étendre 11 à 14 octets suffit donc également à T05. Les trois mots complémentaires sont situés dans les 30 premiers octets depuis la base de la fenêtre des écarts de régulation, seuil à +16, vitesse à +26, position à +28. La fenêtre de 26 octets proposée T04 ne couvre pas les deux derniers mots. Une longueur 30 entrerait en collision avec la fenêtre injection transitoire de 30 octets ; 31 octets évite toutes les tailles existantes et couvre les trois mots, ainsi que les quatre mots T04, avec un octet terminal non interprété.
+
+| ROM | Offsets des cinq indicateurs (décimaux, dans 21 octets) | Fenêtre combinée proposée 31 octets |
+|---|---|---|
+| ADJMP002 | 2/14/6/18/20 | 02C0–02DE |
+| ADJMP003 | 2/14/6/18/20 | 02C0–02DE |
+| KMJ7P003 | 2/14/6/18/20 | 0368–0386 |
+| KMJ7V001 | 2/14/6/18/20 | 036C–038A |
+| KSJ3P008 | 2/14/6/18/20 | 02D8–02F6 |
+| KSJ3P010 | 2/14/6/18/20 | 02D8–02F6 |
+| KSJBI009 | 2/14/6/18/20 | 031E–033C |
+| KSJBP005 | 2/14/6/18/20 | 02CA–02E8 |
+| KSJBP007 | 2/14/6/18/20 | 02CA–02E8 |
+
+Les deux extensions combinées 11→14 et 6→31 représentent +28 octets sur une rotation complète existante, sans nouvelle demande pour les états, indicateurs et trois mots T05, ni les mots T04 ; elles restent des propositions documentaires, pas des changements de SESSION 356. La taille 31 distincte doit rester compatible avec la corrélation, les bornes, la portée par page et la fraîcheur. Pour les deux compteurs, commandes et taux de régime, des lectures complémentaires séparées restent à examiner ; ne pas annoncer tous les champs disponibles sans nouvelle interrogation. Les quatre mots de calibration contigus pourraient être lus en huit octets avec la base active vérifiée avant/après, sous réserve de plage et session valides. Aucune adresse extrapolée, aucun bridage.
+
+### 3. Suite
+
+Restent les tables calibrées id_dtest_enbd et id_atest_ff, consommateurs des résultats, vérification des déclenchements diagnostiques et sorties sûres. Aucun envoi ECU ; aucune validation matérielle. T05 reste ouverte ; T03 reportée non cochée. Aucun programme, DLL, affichage, test ou workflow modifié ; aucune compilation ni run.
