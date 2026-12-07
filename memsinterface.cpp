@@ -538,6 +538,8 @@ void MEMSInterface::runServiceLoop()
           ? (m_mems2j && m_mems2j->readCycle(cancelled,Mems2JAcquisition::ramRequired(needs2J),needs2J==Mems2JAcquisition::Overview,needs2J,
               m_ramRecoveryAllowance.loadAcquire()>0&&diagnosticMode()==MemsDiagnosticMode::Normal))
           : (m_mems3 && m_mems3->readCycle(cancelled));
+      if(family==MemsEcuFamily::Mems2J&&m_mems2j)
+          for(const auto &detail:m_mems2j->takePassiveTransportNotes())emit mems2jTransportDiagnostic(detail);
       bool recoverRam=false;
       // A genuinely productive background RAM sweep restores the bounded
       // burst after a later independent loss. Reconnects or ordinary data
