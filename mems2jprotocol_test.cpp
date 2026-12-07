@@ -1751,6 +1751,40 @@ int main(int argc, char **argv)
         ok&=require(local.accept(QByteArray::fromHex("7f2310"),rom,&v)&&!local.waiting(),
             "attributed terminal refusal still releases request");
     }
+    // F01: optional RAM recovery must not close a responsive session
+    // while the engine is running or its stopped state is unproved.
+    {
+        const QString key=QStringLiteral("rpm");
+        const qint64 now=1700000000000LL;
+        const qulonglong before=10;
+        QVariantMap v;
+        ok&=require(!ramRecoveryEngineStopped(v,before,now),"F01 absent RPM cannot authorize recovery");
+        v.insert(key,1774);
+        v.insert("_received_at",QVariantMap{{key,now}});
+        v.insert("_measurement_available",QVariantMap{{key,true}});
+        v.insert("_measurement_field_sequence",QVariantMap{{key,qulonglong(11)}});
+        ok&=require(!ramRecoveryEngineStopped(v,before,now),"F01 running RPM cannot authorize recovery");
+        v.insert(key,1195);
+        ok&=require(!ramRecoveryEngineStopped(v,before,now),"F01 second recorded running RPM");
+        v.insert(key,0);
+        ok&=require(ramRecoveryEngineStopped(v,before,now),"F01 current valid stopped RPM");
+        ok&=require(!ramRecoveryEngineStopped(v,11,now),"F01 previous cycle zero is not proof");
+        ok&=require(!ramRecoveryEngineStopped(v,before,now+3001),"F01 stale zero is not proof");
+        v.insert("_measurement_available",QVariantMap{{key,false}});
+        ok&=require(!ramRecoveryEngineStopped(v,before,now),"F01 invalidated zero is not proof");
+        v.remove("_measurement_available");
+        ok&=require(!ramRecoveryEngineStopped(v,before,now),"F01 missing explicit availability is not proof");
+        v.insert("_measurement_available",QVariantMap{{key,true}});
+        v.insert(key,QStringLiteral("invalid"));
+        ok&=require(!ramRecoveryEngineStopped(v,before,now),"F01 nonnumeric RPM is not proof");
+        // Preserve the protocol checksum/length protections for the
+        // actual three failed RAM envelopes, and ordinary reply acceptance.
+        ok&=require(!unpack(QByteArray::fromHex("0d63010301010101010289010593"),nullptr)&&
+                    !unpack(QByteArray::fromHex("1163020006e9000006e90000248e000006dae4"),nullptr)&&
+                    !unpack(QByteArray::fromHex("03630103b5"),nullptr)&&
+                    unpack(QByteArray::fromHex("037f2110b3"),nullptr),
+                    "F01 recorded damaged RAM envelopes rejected; ordinary refusal remains valid");
+    }
     // P02: an unresolved sent request can request a session recovery,
     // but no ordinary reply, timeout, pending or incorrect length is an
     // authority to assign its eventual answer to another RAM address.
