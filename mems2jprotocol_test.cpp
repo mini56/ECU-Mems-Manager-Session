@@ -453,6 +453,23 @@ int main(int argc, char **argv)
             !mutationPreflightReady(true,0,1,false,false)&&!mutationPreflightReady(true,0,0,true,false)&&
             !mutationPreflightReady(true,0,0,false,true),"CB/C9 unresolved context or serial queue prevents TX");
     }
+    // Report 46: CB and C9 share the short positive response constructor.
+    {
+        QByteArray payload;
+        ok&=require(unpack(QByteArray::fromHex("0271cb3e"),&payload)&&faultClearAcknowledged(payload),"CB exact framed ACK");
+        ok&=require(!faultClearAcknowledged(QByteArray::fromHex("71cb00"))&&
+            !faultClearAcknowledged(QByteArray::fromHex("71c9"))&&
+            !faultClearAcknowledged(QByteArray::fromHex("7f3110"))&&
+            !unpack(QByteArray::fromHex("0271cb3f"),&payload),"CB nonmatching or corrupt ACK cannot confirm clear");
+        using S=ReplyStatus;
+        ok&=require(mutationReadInterrupted(S::Timeout,true,false)&&
+            !mutationReadInterrupted(S::Timeout,false,false)&&
+            mutationReadInterrupted(S::StoppedPositive,true,false)&&
+            mutationReadInterrupted(S::StoppedNegative,true,false)&&
+            mutationReadInterrupted(S::Positive,true,true)&&
+            !mutationReadInterrupted(S::Positive,true,false)&&
+            !mutationReadInterrupted(S::Negative,true,false),"CB/C9 no next exchange after an unresolved submitted read");
+    }
     // Fresh readback, not ACK or a cached zero, authorizes completion.
     {
         LearnedResetReadback r;
