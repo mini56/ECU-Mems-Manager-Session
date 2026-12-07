@@ -1191,6 +1191,18 @@ inline bool overviewFieldReceivedThisCycle(const QVariantMap &values,const char 
     return values.contains(key)&&MemsStructuredSample::fieldLastAttemptAccepted(values,key)&&
         MemsStructuredSample::fieldReceiptSequence(values,key)>before;
 }
+// Automatic session reinitialization is not an ordinary read. Do not
+// interrupt a working ordinary diagnostic link for a missing supplementary
+// RAM response while the engine is running or its speed is unknown.
+inline bool ramRecoveryEngineStopped(const QVariantMap &values,qulonglong before,qint64 now){
+    const QString key=QStringLiteral("rpm");
+    if(!values.value(QStringLiteral("_measurement_available")).toMap().value(key).toBool()||
+       !overviewFieldReceivedThisCycle(values,"rpm",before)||
+       !MemsStructuredSample::fieldFresh(values,key,now))return false;
+    bool ok=false;
+    const double rpm=values.value(key).toDouble(&ok);
+    return ok&&rpm==0.0;
+}
 inline bool overviewFallbackNeeded(quint8 id,const QVariantMap &values,qulonglong before){
     // Use individual blocks if the grouped response did not actually
     // supply the required field this cycle. No length or firmware
@@ -2495,7 +2507,8 @@ public:
         // Ask the owner for the existing close/reconnect path only if RAM
         // is actually requested and no uncertain actuator release exists.
         m_ramRecoveryReady=m_ram.recoveryNeeded(unresolvedAtStart,coverage.responded,
-            supplementaryRamRequired,m_discreteRecoveryRequired||m_ramRecoveryUnsafeAfterActuation);
+            supplementaryRamRequired,m_discreteRecoveryRequired||m_ramRecoveryUnsafeAfterActuation)
+            &&ramRecoveryEngineStopped(m_values,before,QDateTime::currentMSecsSinceEpoch());
         return (coverage.responded||m_values.value(QStringLiteral("_receipt_sequence")).toULongLong()>before)
             &&!cancelled()&&transportUsable();
     }
