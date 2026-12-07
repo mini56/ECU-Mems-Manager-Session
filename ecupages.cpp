@@ -1569,7 +1569,7 @@ static void update2JFaultIndicators(QMainWindow *window,bool received,const QVar
         // prerequisite for the ordinary 28-byte reply.
         const int length=g.length+(i==8&&packet.size()>28?1:0);
         const QByteArray raw=packet.size()>g.offset?packet.mid(g.offset,length):QByteArray();
-        int count=0;
+        QStringList namedFaults;
         bool unknown=false,hasMapped=false;
         for(int j=0;j<raw.size();++j){
             const int index=g.offset+j;
@@ -1577,16 +1577,16 @@ static void update2JFaultIndicators(QMainWindow *window,bool received,const QVar
             const unsigned data=Mems2JProtocol::byte(raw,j);
             for(const auto &bit:Mems2JProtocol::faultBitLabels())if(bit.index==index){
                 mapped|=bit.mask;hasMapped=true;
-                if(data&bit.mask)++count;
+                if(data&bit.mask)namedFaults<<Mems2JFaultPresentation::label(QString::fromUtf8(bit.text));
             }
             if(data&~mapped)unknown=true;
         }
         const bool full=raw.size()==length;
-        const bool fault=count>0;
+        const bool fault=!namedFaults.isEmpty();
         updateLamp(QStringLiteral("errors2JGroupLed%1").arg(i),fault||(full&&hasMapped&&!unknown),fault);
         if(auto *label=window->findChild<QLabel*>(QStringLiteral("errors2JGroupLabel%1").arg(i))){
             const QString title=Mems2JErrorHelp::groupTitle(i);
-            const QString shown=title+QStringLiteral(" : ")+Mems2JErrorHelp::groupStatus(count,full,hasMapped,unknown);
+            const QString shown=title+QStringLiteral(" : ")+Mems2JErrorHelp::groupStatus(namedFaults,full,hasMapped,unknown);
             if(label->text()!=shown)label->setText(shown);
             set2JErrorHelp(label,title,Mems2JErrorHelp::group(i,g.offset,g.length));
         }
@@ -1656,7 +1656,7 @@ void updateErrorStructuredFaults(QMainWindow *window,const QString &family,const
         QStringList lines{family+QStringLiteral(" — DTC")};
         if(received)lines<<displayedFaults;
         const QStringList unassigned=is2J&&received?receipt.unassigned:QStringList();
-        if(!unassigned.isEmpty())lines<<Mems2JErrorHelp::groupStatus(0,true,false,true);
+        if(!unassigned.isEmpty())lines<<Mems2JErrorHelp::groupStatus({},true,false,true);
         if(!received||!complete)lines<<I18n::text(29048);
         else if(displayedFaults.isEmpty()&&unassigned.isEmpty())lines<<I18n::text(29003);
         if(catalogue3){
