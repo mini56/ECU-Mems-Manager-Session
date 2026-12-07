@@ -728,6 +728,9 @@ inline QByteArray frame(const QByteArray &payload)
 // Service 31 dispatch uses byte 2; C9 consumes no additional argument.
 inline QByteArray learnedDataResetRequest(){return QByteArray::fromHex("31c9");}
 inline bool learnedDataResetAcknowledged(const QByteArray &payload){return payload==QByteArray::fromHex("71c9");}
+// Report 46: the common service 31 positive constructor returns two bytes.
+// A different payload is retained as evidence, not proof of this clear.
+inline bool faultClearAcknowledged(const QByteArray &payload){return payload==QByteArray::fromHex("71cb");}
 // Lot 122: these three (or four) words are zero in the initial learned page.
 // A fresh matching readback is evidence of the resulting state, not proof
 // of persistence or of every internal byte having been reset.
@@ -1141,6 +1144,10 @@ inline bool mutationRefused(ReplyStatus status,const QByteArray &reply){
 }
 inline bool mutationUncertain(bool mayHaveSent,bool acknowledged,ReplyStatus status,const QByteArray &reply){
     return mayHaveSent&&!acknowledged&&!mutationRefused(status,reply);
+}
+inline bool mutationReadInterrupted(ReplyStatus status,bool mayHaveSent,bool stopped){
+    return stopped||status==ReplyStatus::StoppedPositive||status==ReplyStatus::StoppedNegative||
+        (status==ReplyStatus::Timeout&&mayHaveSent);
 }
 inline bool mutationPreflightReady(bool contextResolved,qint64 rxQueued,qint64 txQueued,bool stopped,bool recoveryRequired){
     return contextResolved&&rxQueued==0&&txQueued==0&&!stopped&&!recoveryRequired;
@@ -2869,7 +2876,8 @@ public:
         // 61/18 exposes the ECU session level (lot 65). Observe it, never
         // use it as a new authorization gate or force another session.
         QByteArray sessionReply;
-        const auto sessionStatus=exchange(QByteArray::fromHex("2118"),QByteArray::fromHex("6118"),400,cancelled,&sessionReply,nullptr,nullptr,nullptr,true);
+        bool sessionSent=false;
+        const auto sessionStatus=exchange(QByteArray::fromHex("2118"),QByteArray::fromHex("6118"),400,cancelled,&sessionReply,&sessionSent,nullptr,nullptr,true);
         if(sessionStatus==Status::Positive||sessionStatus==Status::StoppedPositive){
             decodeMeasurement(0x18,sessionReply,&m_values);
             if(readback&&sessionReply.size()>=3)readback->sessionLevel=byte(sessionReply,2);
@@ -2878,7 +2886,7 @@ public:
             if(sessionStatus==Status::Negative||sessionStatus==Status::StoppedNegative)
                 retainReadRefusal(&m_values,QByteArray::fromHex("2118"),sessionReply);
         }
-        if(sessionStatus==Status::StoppedPositive||sessionStatus==Status::StoppedNegative||cancelled()||!transportUsable()){
+        if(mutationReadInterrupted(sessionStatus,sessionSent,cancelled()||!transportUsable())){
             if(readback)readback->interrupted=true;
             return Status::Timeout;
         }
@@ -2904,7 +2912,8 @@ public:
                 if(cancelled()||!transportUsable()){if(readback)readback->interrupted=true;return false;}
                 QByteArray request;request.append(char(0x21));request.append(char(id));
                 QByteArray actual;
-                const auto result=exchange(request,payloadPrefix(id),400,cancelled,&actual,nullptr,nullptr,nullptr,true);
+                bool readSent=false;
+                const auto result=exchange(request,payloadPrefix(id),400,cancelled,&actual,&readSent,nullptr,nullptr,true);
                 if(result==Status::Positive||result==Status::StoppedPositive){
                     if(observed)*observed=actual;
                     if(live)*live=result==Status::Positive&&!cancelled()&&transportUsable();
@@ -2915,7 +2924,7 @@ public:
                     else beginMeasurementAttempt(&m_values,id);
                     if(result==Status::Negative||result==Status::StoppedNegative)retainReadRefusal(&m_values,request,actual);
                 }
-                if(readback&&(result==Status::StoppedPositive||result==Status::StoppedNegative||cancelled()||!transportUsable()))
+                if(readback&&mutationReadInterrupted(result,readSent,cancelled()||!transportUsable()))
                     readback->interrupted=true;
                 return result==Status::Positive||result==Status::Negative;
             };
@@ -2945,7 +2954,7 @@ public:
         if(receipt)*receipt=status;
         if(mayHaveSent)*mayHaveSent=sent;
         if(acknowledgement)*acknowledgement=reply;
-        const bool ok=status==Status::Positive||status==Status::StoppedPositive;
+        const bool ok=(status==Status::Positive||status==Status::StoppedPositive)&&faultClearAcknowledged(reply);
         if(mutationUncertain(sent,ok,status,reply))m_mutationRecoveryRequired=true;
         if(ok){
             // A clear acknowledgement is not a fresh fault read. Invalidate
@@ -2968,8 +2977,9 @@ public:
         }
         const QByteArray request=QByteArray::fromHex("2119");
         QByteArray actual;
-        const auto status=exchange(request,payloadPrefix(0x19),400,cancelled,&actual,nullptr,nullptr,nullptr,true);
-        if(interrupted)*interrupted=status==Status::StoppedPositive||status==Status::StoppedNegative||cancelled()||!transportUsable();
+        bool readSent=false;
+        const auto status=exchange(request,payloadPrefix(0x19),400,cancelled,&actual,&readSent,nullptr,nullptr,true);
+        if(interrupted)*interrupted=mutationReadInterrupted(status,readSent,cancelled()||!transportUsable());
         if(status==Status::Positive||status==Status::StoppedPositive){
             noteFaultReadSuccess(&m_values,actual,faultReadComplete(actual));
             m_faults=decodeFaults(actual);
