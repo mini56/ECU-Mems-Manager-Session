@@ -723,3 +723,5 @@ jobs:
           echo 'SESSION_357_D1_POST_BUILD_STRESS_PASS'
 
 # SESSION 357 : essai x64 autorisé par utilisateur le 07/12/2026.
+
+# Relance apres adaptation du test source C9, EXE inchange.
