@@ -343,19 +343,27 @@ static QWidget *build2JGroups(QWidget *parent)
 {
     auto *panel=new QFrame(parent);
     panel->setObjectName(QStringLiteral("errors2JGroups"));
-    panel->setMinimumWidth(170);panel->setMaximumWidth(300);
+    panel->setFrameShape(QFrame::StyledPanel);
+    panel->setMinimumWidth(180);
+    panel->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Expanding);
     auto *grid=new QGridLayout(panel);
-    grid->setContentsMargins(0,0,0,0);grid->setHorizontalSpacing(8);grid->setVerticalSpacing(3);
+    grid->setContentsMargins(10,4,10,4);grid->setHorizontalSpacing(8);grid->setVerticalSpacing(3);
     for(int i=0;i<9;++i){
         auto *led=additionalLed(panel,QStringLiteral("errors2JGroupLed%1").arg(i));
         led->setProperty("session261Unavailable",true);
-        auto *label=new QLabel(QStringLiteral("DTC %1 : --").arg(i),panel);
-        label->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);
+        const QString title=Mems2JErrorHelp::groupTitle(i);
+        auto *label=new QLabel(title+QStringLiteral(" : --"),panel);
+        label->setMinimumWidth(0);
+        label->setMinimumHeight(24);
+        label->setAlignment(Qt::AlignLeft|Qt::AlignVCenter);
+        label->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Preferred);
         label->setObjectName(QStringLiteral("errors2JGroupLabel%1").arg(i));
         label->setWordWrap(true);label->setProperty("helpBubbleLeft",true);
-        set2JErrorHelp(label,QStringLiteral("DTC %1").arg(i),
+        set2JErrorHelp(label,title,
             Mems2JErrorHelp::group(i,kError2JGroups[i].offset,kError2JGroups[i].length));
         grid->addWidget(led,i,0,Qt::AlignCenter);grid->addWidget(label,i,1);
+        grid->setRowMinimumHeight(i,24);
+        grid->setRowStretch(i,1);
     }
     grid->setColumnStretch(1,1);
     panel->hide();
@@ -611,7 +619,7 @@ static void rebuildLivePanel(QMainWindow *w,QFrame *bottom)
     body->setContentsMargins(0,0,0,0);
     body->setSpacing(8);
     body->addWidget(signalPanel,1);
-    body->addWidget(build2JGroups(bottom),0);
+    body->addWidget(build2JGroups(bottom),1);
     body->addWidget(preview,0);
     bv->addLayout(body,1);
     addErrorDetails(bottom,bv);
@@ -1557,25 +1565,30 @@ static void update2JFaultIndicators(QMainWindow *window,bool received,const QVar
     }
     for(int i=0;i<9;++i){
         const auto &g=kError2JGroups[i];
-        const QByteArray raw=packet.size()>g.offset?packet.mid(g.offset,g.length):QByteArray();
-        bool fault=false,unknown=false,hasMapped=false;
+        // Byte 28 is an optional additional historical register, not a
+        // prerequisite for the ordinary 28-byte reply.
+        const int length=g.length+(i==8&&packet.size()>28?1:0);
+        const QByteArray raw=packet.size()>g.offset?packet.mid(g.offset,length):QByteArray();
+        int count=0;
+        bool unknown=false,hasMapped=false;
         for(int j=0;j<raw.size();++j){
             const int index=g.offset+j;
             unsigned mapped=0;
             const unsigned data=Mems2JProtocol::byte(raw,j);
             for(const auto &bit:Mems2JProtocol::faultBitLabels())if(bit.index==index){
                 mapped|=bit.mask;hasMapped=true;
-                if(data&bit.mask)fault=true;
+                if(data&bit.mask)++count;
             }
             if(data&~mapped)unknown=true;
         }
-        const bool full=raw.size()==g.length;
+        const bool full=raw.size()==length;
+        const bool fault=count>0;
         updateLamp(QStringLiteral("errors2JGroupLed%1").arg(i),fault||(full&&hasMapped&&!unknown),fault);
         if(auto *label=window->findChild<QLabel*>(QStringLiteral("errors2JGroupLabel%1").arg(i))){
-            const QString hex=raw.isEmpty()?QStringLiteral("--"):QString::fromLatin1(raw.toHex(' ').toUpper());
-            const QString shown=QStringLiteral("DTC %1 : %2").arg(i).arg(hex);
+            const QString title=Mems2JErrorHelp::groupTitle(i);
+            const QString shown=title+QStringLiteral(" : ")+Mems2JErrorHelp::groupStatus(count,full,hasMapped,unknown);
             if(label->text()!=shown)label->setText(shown);
-            set2JErrorHelp(label,QStringLiteral("DTC %1").arg(i),Mems2JErrorHelp::group(i,g.offset,g.length));
+            set2JErrorHelp(label,title,Mems2JErrorHelp::group(i,g.offset,g.length));
         }
     }
 }
@@ -1643,7 +1656,7 @@ void updateErrorStructuredFaults(QMainWindow *window,const QString &family,const
         QStringList lines{family+QStringLiteral(" — DTC")};
         if(received)lines<<displayedFaults;
         const QStringList unassigned=is2J&&received?receipt.unassigned:QStringList();
-        if(!unassigned.isEmpty())lines<<I18n::text(29002)<<unassigned;
+        if(!unassigned.isEmpty())lines<<Mems2JErrorHelp::groupStatus(0,true,false,true);
         if(!received||!complete)lines<<I18n::text(29048);
         else if(displayedFaults.isEmpty()&&unassigned.isEmpty())lines<<I18n::text(29003);
         if(catalogue3){
