@@ -80,32 +80,30 @@ inline QString groupTitle(int index)
     };
     return index>=0&&index<9?QStringLiteral("DTC %1 — ").arg(index)+QString::fromUtf8(titles[index][languageIndex()]):QString();
 }
-inline QString groupStatus(int count,bool complete,bool mapped,bool unknown)
+inline QString groupStatus(const QStringList &faults,bool complete,bool mapped,bool unknown)
 {
-    static const char *labels[4][6]={
-        {"%1 indicateur(s) de défaut","%1 fault indicator(s)","%1 Fehlerindikator(en)","%1 indicador(es) de fallo","%1 indicatore/i di guasto","%1 indicador(es) de falha"},
+    static const char *labels[3][6]={
         {"Aucun défaut reconnu","No recognized fault","Kein erkannter Fehler","Sin fallo reconocido","Nessun guasto riconosciuto","Sem falha reconhecida"},
         {"Bits non interprétés","Uninterpreted bits","Nicht interpretierte Bits","Bits sin interpretar","Bit non interpretati","Bits não interpretados"},
         {"Lecture incomplète","Incomplete reading","Unvollständige Lesung","Lectura incompleta","Lettura incompleta","Leitura incompleta"}
     };
     const int lang=languageIndex();
-    QStringList parts;
-    if(count>0)parts<<QString::fromUtf8(labels[0][lang]).arg(count);
-    if(unknown)parts<<QString::fromUtf8(labels[2][lang]);
-    if(!complete&&(!parts.isEmpty()||mapped))parts<<QString::fromUtf8(labels[3][lang]);
-    if(parts.isEmpty()&&complete&&mapped)parts<<QString::fromUtf8(labels[1][lang]);
+    QStringList parts=faults;
+    if(unknown)parts<<QString::fromUtf8(labels[1][lang]);
+    if(!complete&&(!parts.isEmpty()||mapped))parts<<QString::fromUtf8(labels[2][lang]);
+    if(parts.isEmpty()&&complete&&mapped)parts<<QString::fromUtf8(labels[0][lang]);
     return parts.isEmpty()?QStringLiteral("--"):parts.join(QStringLiteral(" ; "));
 }
 inline QString group(int index,int offset,int length)
 {
     // Static reference only: the row shows interpreted status, not bytes.
     static const char *legend[6]={
-        "Le nombre indique les bits de défaut reconnus, pas le nombre de pièces en panne. -- signifie indisponible. Les défauts détaillés figurent dans les lignes des composants. Les octets reçus restent conservés dans le journal.",
-        "The count denotes recognized fault bits, not failed parts. -- means unavailable. Component rows identify the faults. Received bytes remain in the log.",
-        "Die Anzahl bezeichnet erkannte Fehlerbits, nicht defekte Teile. -- bedeutet nicht verfügbar. Komponenten-Zeilen zeigen die Fehler. Empfangene Bytes bleiben im Protokoll.",
-        "El número indica bits de fallo reconocidos, no piezas averiadas. -- significa no disponible. Las filas de componentes detallan los fallos. Los bytes se conservan en el registro.",
-        "Il numero indica i bit di guasto riconosciuti, non i componenti guasti. -- significa non disponibile. Le righe dei componenti dettagliano i guasti. I byte restano nel registro.",
-        "O número indica bits de falha reconhecidos, não peças avariadas. -- significa indisponível. As linhas dos componentes detalham as falhas. Os bytes ficam no registo."
+        "Les défauts reconnus sont nommés selon les bits reçus. -- signifie indisponible. Les bits sans interprétation démontrée restent signalés. Les octets reçus sont conservés dans le journal.",
+        "Recognized faults are named from received bits. -- means unavailable. Uninterpreted bits are flagged. Received bytes remain in the log.",
+        "Erkannte Fehler werden anhand empfangener Bits benannt. -- bedeutet nicht verfügbar. Nicht interpretierte Bits werden angezeigt. Empfangene Bytes bleiben im Protokoll.",
+        "Los fallos reconocidos se nombran según los bits recibidos. -- significa no disponible. Se señalan los bits sin interpretar. Los bytes se conservan en el registro.",
+        "I guasti riconosciuti sono nominati secondo i bit ricevuti. -- significa non disponibile. I bit non interpretati sono segnalati. I byte restano nel registro.",
+        "As falhas reconhecidas são nomeadas segundo os bits recebidos. -- significa indisponível. Os bits não interpretados são assinalados. Os bytes ficam no registo."
     };
     return registerHelp(index)+QStringLiteral("\n61/19 [%1-%2]\n").arg(offset).arg(index==8?28:offset+length-1)+
         QString::fromUtf8(legend[languageIndex()]);
