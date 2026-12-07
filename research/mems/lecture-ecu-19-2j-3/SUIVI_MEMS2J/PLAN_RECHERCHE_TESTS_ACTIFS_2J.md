@@ -7,8 +7,8 @@
 | Fait | Étape | Recherche | Résultat initial / preuve existante | Critère de clôture |
 |---|---|---|---|---|
 | ☑ | T01 | Inventaire exhaustif des services 30/31/32 et des autres services pouvant lancer/lire un test | T01-G : inventaire documentaire clôturé ; 234/234 entrées 31 classées par format utile, 36 appels complémentaires résolus ; tri général et piste C8 contrôle ROM ; limites des longueurs strictes et fonctions à qualifier conservées | Relever tous les sélecteurs, variantes, pointeurs, formats, masques de session ; identifier les lacunes et doublons. |
-| ☐ | T02 | Déclenchement direct du test de régulation du ralenti | T02-A : remontée des appels sur neuf BIN jusqu'à la chaîne normale de régulation ; choix entre deux modes par calibration id_spd_fluct_if_0 ; aucune commande directe démontrée, recherche des chemins diagnostiques indirects à poursuivre | Tracer tous les chemins diagnostiques candidats, y compris routines en blocs de données ; prouver la commande ou documenter précisément les limites de la recherche. |
-| ☐ | T03 | Déclenchement indirect / répétition du test de ralenti | B5 : action sur autorisation de régulation (lot 133), pas un ordre de test prouvé ; C5/C6 : corrections avance/consigne régime, pas un lancement prouvé | Démontrer transitions, redéclenchement, conditions, temporisations, seuils actifs, arrêt et retour normal ; comparer les autres voies. |
+| ☑ | T02 | Déclenchement direct du test de régulation du ralenti | T02-B : clôture documentaire négative bornée ; neuf BIN, 432 sites directs contrôlés dont 270 nouveaux sites des trois états parents/alternatif ; pas de commande dédiée démontrée ; effets indirects à T03 | Tracer tous les chemins diagnostiques candidats, y compris routines en blocs de données ; prouver la commande ou documenter précisément les limites de la recherche. |
+| ☐ | T03 | Déclenchement indirect / répétition du test de ralenti | Priorité : B5 agit sur autorisation de régulation (lot 133) ; exploiter les transitions et deux modes de T02-A/B. C5/C6 et C9 à distinguer d'un lancement dédié ; effets indirects non démontrés | Démontrer transitions, redéclenchement, conditions, temporisations, seuils actifs, arrêt et retour normal ; comparer les autres voies. |
 | ☐ | T04 | Test interne moteur pas à pas et distinction du forçage B2 | Sept XF3 : id_stest_entry_posn/speed ; lots 147–154 : forçage et retour IAC | Distinguer autotest, position, forçage et résultat ; rechercher un déclenchement diagnostique et un arrêt sûr. |
 | ☐ | T05 | Tests d'accélération, décélération et détection du débrayage | Sept XF3 : id_atest_ctrl_sv et id_dtest_ctrl_sv ; pas de commande active démontrée | Qualifier rôle, conditions, résultats et possibilité de sollicitation diagnostique, sans confondre stratégie normale et test atelier. |
 | ☐ | T06 | Test de charge inconnue au ralenti / apprentissage position de base | Sept XF3 : id_dbpos_load_tst_sv | Prouver rôle et résultat, voies de lecture et éventuelle commande de test distincte de l'apprentissage. |
@@ -19,7 +19,7 @@
 | ☐ | T11 | Arrêt, libération, service 32 et retour normal | Rapports 44/49 et lots 126–128, 141–152 : mécanismes déjà partiellement prouvés | Associer chaque test exploitable à un arrêt/libération sûr, vérifier session, timeout, ACK et retour d'état sans refaire les preuves existantes. |
 | ☐ | T12 | Bilan et proposition d'intégration | Non commencé | Classer toutes les fonctions distinctes : déclenchement prouvé, lecture seulement, non applicable, piste non prouvée ; citer les preuves et les validations réelles restantes. Aucune intégration sans accord. |
 
-Avancement : 1/12 étapes clôturées. T01 clôturée sur inventaire documentaire (T01-A à T01-G) ; T02 courante — T02-A enregistré. Les résultats des travaux antérieurs sont des points de départ, pas de nouvelles découvertes ni des preuves de validation matérielle.
+Avancement : 2/12 étapes clôturées. T01 clôturée sur inventaire documentaire (T01-A à T01-G), T02 clôturée sur constat négatif borné (T02-A/B) ; T03 courante, non commencée. Les résultats des travaux antérieurs sont des points de départ, pas de nouvelles découvertes ni des preuves de validation matérielle.
 
 ## Registre permanent des résultats
 
@@ -34,6 +34,7 @@ Avancement : 1/12 étapes clôturées. T01 clôturée sur inventaire documentair
 | T01 | 07/12, T01-G | 9 BIN, 108 corps complets et 36 appels ; acquis et tri SID | 31 sans paramètre supplémentaire, C8 contrôle ROM | 81 corps sans appel, 27 avec quatre appels par ROM ; comparaison AA55 et résultat RAM C8 | 12 sélecteurs × 9 : contenu utile 2 ; 33 C8 voie de résultat ; limites de fraîcheur et longueurs strictes | Statique ; inventaire documentaire clôturé, aucun test physique | T01-G ci-dessous |
 | T02 | 06/12, état initial | 9 ASM, adresses du lot 102 ; ADJMP002 10A394–10A41C, 10881E–1089DE | Non établi | Automate appelé par la stratégie de ralenti ; 12 écritures directes de phase par ROM (8 progression, 4 remise à zéro) | Signal et phase lisibles ; aucune commande directe prouvée | Analyse statique ; pas de validation physique ; les accès indirects ne sont pas exclus | [101](LOT_101_INTEGRATION_TEST_RALENTI.md), [102](LOT_102_INTEGRATION_PHASE_MESURES_RALENTI.md) |
 | T02 | 07/12, T02-A | 9 BIN, 7 XF3, ASM ADJMP002 ; chaîne d'appels et mode de calibration ci-dessous | Test interne de régulation, pas de SID dédié prouvé | Deux modes sélectionnés par id_spd_fluct_if_0, appel normal conditionnel ; remontée des références uniques sur plusieurs niveaux | Phase 0–5 pour branche non nulle, autre voie de contrôle pour zéro ; signal de réussite commun | Statique ; appels calculés et effets des commandes sur les conditions encore à vérifier | T02-A ci-dessous |
+| T02 | 07/12, T02-B | 9 BIN, 7 XF3, lot 122 ; 432 sites d'écriture ciblés, dont 270 sites des états supplémentaires | Aucun SID de lancement direct démontré | 48 sites/ROM, tous dans la chaîne interne ; C9 copie une plage disjointe ; bits diagnostiques voisins distingués | Signal et états internes ; lecture seule acquise, B5 indirect à T03 | Constat négatif borné aux formes et chemins examinés ; clôture documentaire, pas preuve absolue d'absence | T02-B ci-dessous |
 | T03 | 06/12, état initial | 9 ASM, lot 133 ; ADJMP002 10A61A, 10A66C, 10A6DE | 30 B5 | Forçage de l'autorisation de régulation, pas de lancement dédié établi | Libération logique ; redéclenchement et arrêt du test non démontrés | Analyse statique ; pas de preuve matérielle | [133](LOT_133_ACTIONNEURS_B5_B6_JATCO_C2.md) |
 | T04–T08 | 06/12, état initial | 7 XF3 de l'archive primaire | Non établi | Symboles des tests internes recensés dans le tableau | À rechercher | Symboles uniquement pour les nouvelles pistes ; distinguer présence d'un symbole et fonction prouvée | Archive primaire |
 | T09–T11 | 06/12, état initial | Rapports et lots cités dans le tableau | 30/31/32 | Acquis antérieurs à conserver | Selon les lots | Pas de nouveau test matériel | [44](../44_MEMS2J_COMMANDES_ACTIVES_20261203.md), [49](../49_MEMS2J_SESSIONS_LONGUEURS_COMMANDES_20261203.md), [132](LOT_132_COMMANDES_ACTIONNEURS_SORTIES_INSTRUMENTS.md), [134](LOT_134_TESTS_INJECTEURS_BOBINES_C1_C2.md) |
@@ -473,3 +474,56 @@ L'enveloppe 10A29C appelle 10A420 (conditions du lot 101) avant le dispatch. ADJ
 ### 3. Limites et prochaine recherche T02-B
 
 La chaîne connue appartient à la stratégie de régulation. Aucun appel explicite depuis les gestionnaires 30/31/32/33 vers ces entrées n'a été retrouvé par les recherches de références indiquées. Cela ne constitue pas une preuve d'absence de commande : sauts calculés, adresses construites autrement, accès indirects aux états et drapeaux et réinitialisations générales doivent être examinés. Ne pas traiter B5, C5/C6 ou C9 comme une commande de test direct sans preuve. T02-B : comparer les corps diagnostiques et sous-routines candidates aux destinations de phase, états parents, signal de conditions et sélection de mode ; qualifier les écritures indirectes pertinentes, puis seulement clôturer T02 avec les limites. B5 et le redéclenchement indirect restent à T03. Aucune commande réelle, modification de programme, DLL, affichage, test ou workflow, compilation ou run. Validation matérielle non réalisée.
+
+
+## T02-B — Audit des écritures des états du ralenti et clôture documentaire (07/12/2026)
+
+AGENTS.md, REGISTRE.md, T01-A à G, T02-A, acquis 101/102/122/133 consultés. Sources primaires : neuf BIN de l'archive ef3a6a52844fa535f903e58dc3a177de55db6ac3 ; sept XF3 du même répertoire. Objectif : distinguer une demande directe du test d'une action sur la régulation ou d'un reset général. Pas d'envoi ECU.
+
+### 1. Trois états supplémentaires dans la chaîne du lot T02-A
+
+Les sept XF3 définissent id_spd_fluct_sv (0 inactif, 1 recherche du maximum, 2 recherche du minimum), id_idle_run_sv (0 inactif, 1 régulation avec rampe de consigne, 2 consigne finale, 3 attente du prochain ralenti possible, 4 attente du résultat du test) et id_crank_run_sv (0 inactif, 1 moteur non démarré, 2 attente ralenti accéléré, 3 maintien ralenti accéléré, 4 conditions de régulation fermée, 5 contact coupé). Les deux KSJ3 sans XF3 sont attribuées par séquences homologues, pas par symbole indépendant. Le mode alternatif de T02-A utilise id_spd_fluct_sv, distinct de la phase id_ctrl_test_sv.
+
+| ROM | Phase principale | Fluctuations | Etat ralenti | Etat démarrage/ralenti accéléré | Conditions (bit) | Réussite (bit) |
+|---|---|---|---|---|---|---|
+| ADJMP002 | 04ED | 04EE | 04FB | 04FC | 0570.0 | 057B.7 |
+| ADJMP003 | 04F7 | 04F8 | 0505 | 0506 | 057A.0 | 0585.7 |
+| KMJ7P003 | 05B6 | 05B7 | 05C4 | 05C5 | 0644.7 | 0650.7 |
+| KMJ7V001 | 05BC | 05BD | 05CA | 05CB | 064C.7 | 0659.0 |
+| KSJ3P008 | 0510 | 0511 | 051E | 051F | 0594.1 | 05A0.1 |
+| KSJ3P010 | 050E | 050F | 051C | 051D | 0592.1 | 059E.1 |
+| KSJBI009 | 0551 | 0552 | 055F | 0560 | 05D4.1 | 05E0.1 |
+| KSJBP005 | 04FD | 04FE | 050B | 050C | 0580.1 | 058C.1 |
+| KSJBP007 | 04FD | 04FE | 050B | 050C | 0580.1 | 058C.1 |
+
+### 2. Balayage des écritures directes, y compris les zones en données
+
+Décodage des neuf BIN base64, base ROM 100000, recherche alignée à deux octets sur la totalité des images. Pour conditions/réussite, motifs BSET/BCLR immédiats absolus courts et longs (08F8/08B8/08F9/08B9) et vérification des autres formes immédiates 0878/0879 recherchées. Sélection sur adresse ET indice de bit exact. Pour les quatre états, MOVE.B immédiat et CLR.B absolus courts/longs (11FC/13FC/4238/4239). Chaque ROM présente exactement 2/4/12/7/10/13 correspondances respectivement, soit 48 par ROM, 432 en tout. Les 18 sites par ROM conditions/réussite/phase étaient acquis 101/102 ; 30 sites supplémentaires par ROM (270) relèvent des trois autres états. Ne pas recompter les 162 correspondances acquises comme nouvelles découvertes.
+
+| ROM | Fluctuations : premier / dernier site (7) | Etat ralenti : premier / dernier (10) | Etat démarrage : premier / dernier (13) |
+|---|---|---|---|
+| ADJMP002/003 | 108B70 / 10A940 | 10A2F0 / 10A922 | 10A784 / 10A98E |
+| KMJ7P003 | 109EE8 / 10BCB8 | 10B668 / 10BC9A | 10BAFC / 10BD06 |
+| KMJ7V001 | 10A0CA / 10BE9A | 10B84A / 10BE7C | 10BCDE / 10BEE8 |
+| KSJ3P008 | 1090F2 / 10AEB4 | 10A864 / 10AE96 | 10ACF8 / 10AF02 |
+| KSJ3P010 | 109126 / 10AEF6 | 10A8A6 / 10AED8 | 10AD3A / 10AF44 |
+| KSJBI009 | 108D2A / 10AAFA | 10A4AA / 10AADC | 10A93E / 10AB48 |
+| KSJBP005 | 108D04 / 10AAD4 | 10A484 / 10AAB6 | 10A918 / 10AB22 |
+| KSJBP007 | 108D2A / 10AAFA | 10A4AA / 10AADC | 10A93E / 10AB48 |
+
+Exemple reproductible ADJMP002 :
+- fluctuations 108B70=1, 108B92=1, 108BDA=2, 108BFC=2, 108C26=1, 10A8EE=0, 10A940=0 ;
+- état ralenti 10A2F0=1, 10A318=3, 10A334=2, 10A360=3, 10A38C=1, 10A3A2=4, 10A3E6=1, 10A40A=3, 10A8D0=0, 10A922=0 ;
+- état démarrage 10A784=1, 10A7A0=5, 10A7C8=2, 10A7FA=3, 10A820=4, 10A846=5, 10A864=1, 10A88C=5, 10A89E=4, 10A8BA=1, 10A90E=1, 10A96C=5, 10A98E=1.
+
+Les six ensembles de sites appartiennent à la chaîne de contrôle interne identifiée à T02-A ou aux routines de calcul de ses conditions/résultats. Aucun site de ces formes directes ne correspond à une entrée de lancement diagnostique dans les tables T01-B. Recherche complémentaire des MOVE.B/W/L vers destination absolue courte/longue dont l'intervalle de destination recouvre les quatre octets d'état (décodage de la taille et des modes source usuels, extension indexée simple), hors MOVE.B immédiats déjà comptés : aucun nouveau candidat dans les neuf BIN. Cette recherche de motifs ne constitue pas un désassemblage complet de tous les modes 68k, ni une preuve d'absence d'une écriture calculée, d'une écriture par autre instruction ou d'une initialisation RAM générale.
+
+### 3. Confrontation aux gestionnaires diagnostiques et à la réinitialisation
+
+Balayage complémentaire depuis les pointeurs des routines 31 de T01-B, et entrées 32 à tables incluses lorsqu'extraites dans la matrice, jusqu'au premier RTS ou pointeur suivant/650 octets ; D5 direct KMJ7V001 résolu vers 101EF6. Recherche des opérandes contenant les adresses de phase, états et deux octets de drapeaux. Aucun opérande brut correspondant aux quatre états repéré dans les corps ainsi examinés. Les correspondances de drapeaux ne portent pas sur les bits du test. Exemples ADJMP002 : C3 écrit 0570.5 (11219A), CC/ CD/D2/D4/D9/DA modifient 0570.7, D6/D7 modifient 057B.6, mais conditions=0570.0 et réussite=057B.7. Les XF3 distinguent notamment les bits d'accès EEPROM et de désactivation carburant du bit de conditions. KMJ7V001 : 0659.4 utilisé pour refus (exemple C2 10ED60), réussite=0659.0. Les écritures exactes de bits du paragraphe 2 excluent ces confusions sur les neuf ROM. Le balayage borné des corps ne couvre pas toutes les branches ni tous les appels transitifs, et ne doit pas servir de preuve absolue d'inexistence d'un service.
+
+C9 : réutilisation de la preuve du lot 122 (copie de page, 44/46 octets selon ROM). Comparaison des intervalles de copie aux six adresses ci-dessus : 0 intersection sur neuf ROM. Exemple ADJMP002, copie 0588–05B3 : hors 04ED/04EE/04FB/04FC/0570/057B. Les deux signaux C9 ne sont pas un ordre direct de changement de phase. La réinitialisation peut modifier la consigne de régime, l'avance, la position apprise et d'autres variables ; son effet indirect sur le test reste possible mais non démontré. Ne pas utiliser C9 comme substitut au test de ralenti.
+
+### 4. Clôture bornée de T02 et passage à T03
+
+T02 est clôturée au sens de son critère documentaire : aucune commande dédiée démontrée dans le corpus ; limites précises enregistrées (références d'appel direct T02-A, deux voies de contrôle, six cibles d'écriture, recoupement des gestionnaires candidats et de C9). La clôture est une conclusion négative bornée, pas la preuve mathématique qu'aucune commande de ce type ne peut exister. Les accès indirects non résolus, éventuels déclenchements par modification des conditions, réarmement et effets de B5, C5/C6 et C9 sont le périmètre de T03 ; ne pas répéter le balayage direct sans nouvelle preuve. Les valeurs de calibration actives et les observations sur véhicule restent à acquérir. Aucune commande nouvelle à intégrer ni à envoyer. Aucun changement de programme, DLL, affichage, test ou workflow, compilation, run ou validation matérielle. Aucun bridage par firmware.
