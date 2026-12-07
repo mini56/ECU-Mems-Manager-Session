@@ -558,3 +558,6 @@ Ordre utilisateur, capture 1.9 : présentation 2J seule corrigée dans 475491e96
 ## P08 — Deux boutons d'effacement 2J (07/12/2026)
 
 Correction 5b746d5c89ad8bff030e2ed5b1772d45b54bc76d, contrôle préparé 0598d6a44280f0a8fa229e02c62a9d65b62d52ee. Les deux boutons envoient CB par le worker existant, relecture des cinq historiques ; chemin local legacy préservé. P08 ouverte, aucun run ni validation matérielle. Ne pas refaire sans preuve nouvelle.
+
+
+P08 — Comparaison MM2/BIN : 10 blobs distincts, sept firmware, CB identique 10/10 ; 9 BIN égaux sur leur longueur, 2 octets différents dans le MM2 Kumschick. Agent indépendant confirme CB. Journal 20h43 : C9 seul, CB non testé. Voir [plan permanent](PLAN_TRAVAIL_FIABILISATION_354.md). Aucun changement source ni run ; ne pas répéter cette comparaison sans nouveaux fichiers.
