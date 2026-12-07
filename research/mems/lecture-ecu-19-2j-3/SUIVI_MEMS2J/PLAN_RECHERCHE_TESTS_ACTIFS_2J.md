@@ -8,7 +8,7 @@
 |---|---|---|---|---|
 | ☑ | T01 | Inventaire exhaustif des services 30/31/32 et des autres services pouvant lancer/lire un test | T01-G : inventaire documentaire clôturé ; 234/234 entrées 31 classées par format utile, 36 appels complémentaires résolus ; tri général et piste C8 contrôle ROM ; limites des longueurs strictes et fonctions à qualifier conservées | Relever tous les sélecteurs, variantes, pointeurs, formats, masques de session ; identifier les lacunes et doublons. |
 | ☑ | T02 | Déclenchement direct du test de régulation du ralenti | T02-B : clôture documentaire négative bornée ; neuf BIN, 432 sites directs contrôlés dont 270 nouveaux sites des trois états parents/alternatif ; pas de commande dédiée démontrée ; effets indirects à T03 | Tracer tous les chemins diagnostiques candidats, y compris routines en blocs de données ; prouver la commande ou documenter précisément les limites de la recherche. |
-| ☐ | T03 | Déclenchement indirect / répétition du test de ralenti | T03-A : B5 OFF accepté réarme la phase principale par abandon ; garde de refus sur abandon actif, y compris libération B5, 9/9 ; ON peut privilégier régulation directe ; délai réel, retour normal et redéclenchement des deux modes à qualifier | Démontrer transitions, redéclenchement, conditions, temporisations, seuils actifs, arrêt et retour normal ; comparer les autres voies. |
+| ☐ | T03 | Déclenchement indirect / répétition du test de ralenti | T03-B : libération globale efface le masque B5 sur 9/9, réarmement prioritaire ; C5/C6 sont des corrections bornées et persistantes, pas des ordres de test ; paramètres des deux modes relevés sur 9/9 ; valeurs actives absentes du corpus, répétition réelle non validée | Démontrer transitions, redéclenchement, conditions, temporisations, seuils actifs, arrêt et retour normal ; comparer les autres voies. |
 | ☐ | T04 | Test interne moteur pas à pas et distinction du forçage B2 | Sept XF3 : id_stest_entry_posn/speed ; lots 147–154 : forçage et retour IAC | Distinguer autotest, position, forçage et résultat ; rechercher un déclenchement diagnostique et un arrêt sûr. |
 | ☐ | T05 | Tests d'accélération, décélération et détection du débrayage | Sept XF3 : id_atest_ctrl_sv et id_dtest_ctrl_sv ; pas de commande active démontrée | Qualifier rôle, conditions, résultats et possibilité de sollicitation diagnostique, sans confondre stratégie normale et test atelier. |
 | ☐ | T06 | Test de charge inconnue au ralenti / apprentissage position de base | Sept XF3 : id_dbpos_load_tst_sv | Prouver rôle et résultat, voies de lecture et éventuelle commande de test distincte de l'apprentissage. |
@@ -19,7 +19,7 @@
 | ☐ | T11 | Arrêt, libération, service 32 et retour normal | Rapports 44/49 et lots 126–128, 141–152 : mécanismes déjà partiellement prouvés | Associer chaque test exploitable à un arrêt/libération sûr, vérifier session, timeout, ACK et retour d'état sans refaire les preuves existantes. |
 | ☐ | T12 | Bilan et proposition d'intégration | Non commencé | Classer toutes les fonctions distinctes : déclenchement prouvé, lecture seulement, non applicable, piste non prouvée ; citer les preuves et les validations réelles restantes. Aucune intégration sans accord. |
 
-Avancement : 2/12 étapes clôturées. T01 clôturée sur inventaire documentaire (T01-A à T01-G), T02 clôturée sur constat négatif borné (T02-A/B) ; T03 courante — T03-A enregistré. Les résultats des travaux antérieurs sont des points de départ, pas de nouvelles découvertes ni des preuves de validation matérielle.
+Avancement : 2/12 étapes clôturées. T01 clôturée sur inventaire documentaire (T01-A à T01-G), T02 clôturée sur constat négatif borné (T02-A/B) ; T03 courante — T03-A/B enregistrés. Les résultats des travaux antérieurs sont des points de départ, pas de nouvelles découvertes ni des preuves de validation matérielle.
 
 ## Registre permanent des résultats
 
@@ -37,6 +37,7 @@ Avancement : 2/12 étapes clôturées. T01 clôturée sur inventaire documentair
 | T02 | 07/12, T02-B | 9 BIN, 7 XF3, lot 122 ; 432 sites d'écriture ciblés, dont 270 sites des états supplémentaires | Aucun SID de lancement direct démontré | 48 sites/ROM, tous dans la chaîne interne ; C9 copie une plage disjointe ; bits diagnostiques voisins distingués | Signal et états internes ; lecture seule acquise, B5 indirect à T03 | Constat négatif borné aux formes et chemins examinés ; clôture documentaire, pas preuve absolue d'absence | T02-B ci-dessous |
 | T03 | 06/12, état initial | 9 ASM, lot 133 ; ADJMP002 10A61A, 10A66C, 10A6DE | 30 B5 | Forçage de l'autorisation de régulation, pas de lancement dédié établi | Libération logique ; redéclenchement et arrêt du test non démontrés | Analyse statique ; pas de preuve matérielle | [133](LOT_133_ACTIONNEURS_B5_B6_JATCO_C2.md) |
 | T03 | 07/12, T03-A | 9 BIN, ASM ADJMP002/KMJ7V001/KSJ3P008, XF3 ADJMP002, acquis 47/49/52/85/133 | B5 : forçage, abandon, refus et phase | OFF accepté force abandon et inhibe demande/conditions ; phase principale remise à zéro si état 4 ; garde refuse toute valeur lorsque abandon actif, 9/9 | Libération individuelle susceptible d'être refusée ; ON peut éviter le test ; retour normal par mécanismes globaux à confirmer | Statique ; pas de séquence active recommandée ; T03 ouverte | T03-A ci-dessous |
+| T03 | 07/12, T03-B | 9 BIN, ASM/XF3 ADJMP002, acquis 47/52/122/127/133 | Libération globale B5, C5/C6, temporisations des deux modes | Masque B5 effacé 9/9, deux corrections bornées et sauvegarde demandée ; calibrations relevées, valeurs actives absentes | Retour de gestion naturelle conditionnel, pas garantie de succès du test ; ACK distinct | Statique ; pas de délai arbitraire, pas de séquence active validée | T03-B ci-dessous |
 | T04–T08 | 06/12, état initial | 7 XF3 de l'archive primaire | Non établi | Symboles des tests internes recensés dans le tableau | À rechercher | Symboles uniquement pour les nouvelles pistes ; distinguer présence d'un symbole et fonction prouvée | Archive primaire |
 | T09–T11 | 06/12, état initial | Rapports et lots cités dans le tableau | 30/31/32 | Acquis antérieurs à conserver | Selon les lots | Pas de nouveau test matériel | [44](../44_MEMS2J_COMMANDES_ACTIVES_20261203.md), [49](../49_MEMS2J_SESSIONS_LONGUEURS_COMMANDES_20261203.md), [132](LOT_132_COMMANDES_ACTIONNEURS_SORTIES_INSTRUMENTS.md), [134](LOT_134_TESTS_INJECTEURS_BOBINES_C1_C2.md) |
 
@@ -579,3 +580,64 @@ ADJMP002, exemple complet (autres ROM homologues) :
 ### 3. Temporisations et seuils encore ouverts
 
 Le délai d'abandon après ouverture du papillon (id_ctrl_thrt_delay, ADJMP002 a5+0204, unité tdcs) est indépendant de la durée du forçage (rapports 47/52). Les temporisations des phases du test (id_ctest_base_time et id_ctest_dif_time, unité 10 ms selon XF3) sont également indépendantes. Les valeurs actives ne sont pas présentes dans les images de code de l'archive selon les preuves précédentes d'adressage de calibration ; les définitions XF3 ne sont pas des valeurs mesurées. Aucun délai fixe de relance ou seuil de décision inventé. La voie de retour normal doit être confirmée à T03-B : effet de l'expiration/libération globale sur masque B5, abandon et état parent, puis distinction des corrections C5/C6 et C9. Pas de séquence OFF/ON proposée comme test prêt à intégrer : refus de libération individuelle identifié 9/9, durée réelle inconnue, second mode non réarmé par ce chemin. T03 reste ouverte. Aucune modification du programme, DLL, affichage, test ou workflow, compilation, run ou commande réelle. Validation matérielle non réalisée.
+
+
+## T03-B — Libération B5, comparaison C5/C6 et paramètres du test (07/12/2026)
+
+AGENTS.md, REGISTRE.md, T03-A, acquis 47/49/51/52/85/122/127/133 consultés. Sources : neuf BIN de l'archive ef3a6a52844fa535f903e58dc3a177de55db6ac3, ASM/XF3 ADJMP002. Les voies de cancellation et la base nominale de temps des rapports antérieurs sont réutilisées, pas recomptées.
+
+### 1. Le nettoyage global libère effectivement B5 au niveau du masque (9/9)
+
+Le bit 5 de l'octet base masque+1 (indice 15 hex) appartient au long effacé lors de la libération globale, sur les neuf ROM. Les deux causes (échéance, cancellation de session) convergent vers ce même effacement. Comparaison des BIN depuis les adresses du lot 127, résolution des BSR longs et vérification de CLR.L absolu court 42B8.
+
+| ROM | Test compteur <=0 | Appel sur expiration / cancellation, ou effacement direct commun | Adresse du CLR.L / long RAM effacé | Offset A5 du délai |
+|---|---|---|---|---|
+| ADJMP002 | 10C4E4 | 10C4EC / 10C512 | 112498 / 0230 | 022E |
+| ADJMP003 | 10C5EC | 10C5F4 / 10C61A | 11258A / 0230 | 0234 |
+| KMJ7P003 | 10D85C | 10D864 / 10D88A | 113A12 / 02B0 | 0256 |
+| KMJ7V001 | 10E05E | commun direct | 10E07E / 02AC | 025C |
+| KSJ3P008 | 10CA74 | commun direct | 10CA94 / 0240 | 0246 |
+| KSJ3P010 | 10CA9A | 10CAA2 / 10CAC8 | 112C5C / 0248 | 0244 |
+| KSJBI009 | 10C69E | 10C6A6 / 10C6CC | 112844 / 0290 | 0230 |
+| KSJBP005 | 10C678 | 10C680 / 10C6A6 | 1127FC / 023C | 0230 |
+| KSJBP007 | 10C69E | 10C6A6 / 10C6CC | 11285A / 023C | 0230 |
+
+Exemple ADJMP002 : 112498 = 42B8 0230 6100 AEC6 6100 AED0 4E75. Le long de valeur n'a pas besoin d'être effacé pour retirer le forçage, puisque les trois consommateurs B5 testent d'abord le masque. Après effacement du masque, les branches naturelles de 10A5E8 et 10A66C reprennent leur rôle ; l'abandon ne s'efface que lorsque les conditions naturelles et le compteur le permettent. L'entrée en état 4 dépend ensuite de la demande de régulation basse, des conditions réunies, de l'état de la stratégie supérieure, et du mode choisi (T02-A/B, T03-A). Ce n'est pas une garantie de répétition réussie ni de retour instantané au régime cible.
+
+Attention : l'automate traite le réarmement avant expiration/cancellation (exemple 10C4C2–10C4E2 puis 10C4E4–10C518). Le service 30 peut poser ce signal avant le refus propre à B5 (ADJMP002 10C2BC avant JSR 10C2D8 ; deux variantes directes, acquis 52). Par conséquent une répétition de commandes B5 refusées peut prolonger le forçage global. Ne pas automatiser ces répétitions. La sortie de session affecte l'ensemble des forçages ; elle ne remplace pas un arrêt individuel et son ACK ne prouve pas l'effacement effectif. Aucun ordre réel proposé sur cette seule preuve.
+
+### 2. C5 et C6 : comparaison complète des producteurs et consommateurs directs
+
+Les deux corps de 54 octets par ROM ont une séquence homologue : assemblage de deux octets de demande en mot, comparaison aux deux limites signées de calibration, écriture RAM sur chemin autorisé, positionnement d'une demande de mise à jour des données non volatiles (bit 1 du même octet que le second signal C9 du lot 122) ; sinon positionnement du bit d'erreur. Le contrôle 9/9 confirme une addition en aval à chaque destination. Les plages effectives restent propres à la calibration, ne pas utiliser les maxima XF3 comme seuils actifs.
+
+| ROM | C5 écriture / RAM / addition | C6 écriture / RAM / addition | Bornes C5 (A5+) | Bornes C6 (A5+) |
+|---|---|---|---|---|
+| ADJMP002 | 1121C0 / 05A6 / 10ADA8 | 1121F6 / 059E / 109880 | 023A/023C | 023E/0240 |
+| ADJMP003 | 1122B2 / 05AE / 10ADAE | 1122E8 / 05A6 / 109880 | 0240/0242 | 0244/0246 |
+| KMJ7P003 | 11373A / 067A / 10C120 | 113770 / 0672 / 10ABF8 | 0262/0264 | 0266/0268 |
+| KMJ7V001 | 10EDB6 / 0682 / 10C302 | 10EDEC / 067A / 10ADDA | 026A/026C | 026E/0270 |
+| KSJ3P008 | 112958 / 05CA / 10B31C | 11298E / 05C2 / 109E02 | 0252/0254 | 0256/0258 |
+| KSJ3P010 | 112984 / 05C6 / 10B35E | 1129BA / 05BE / 109E36 | 0250/0252 | 0254/0256 |
+| KSJBI009 | 11256C / 060A / 10AF62 | 1125A2 / 0602 / 109A3A | 023C/023E | 0240/0242 |
+| KSJBP005 | 112524 / 05B6 / 10AF3C | 11255A / 05AE / 109A14 | 023C/023E | 0240/0242 |
+| KSJBP007 | 112582 / 05B6 / 10AF62 | 1125B8 / 05AE / 109A3A | 023C/023E | 0240/0242 |
+
+ADJMP002, C5 1121A2–1121D6, C6 1121D8–11220C : 322D [borne haute] 342D [borne basse] B240 6C12 B440 6F0E 31C0 [destination] 08F9 0001 0000021D 6008 08F9 0003 0000057C 4E75. Comparaisons CMP.W D0,D1 puis CMP.W D0,D2 : rejet si D0 dépasse strictement la première borne ou est strictement sous la seconde. XF3 dg_ign_ofst (0,1°) et dg_eng_spd_sp_ofst (1 tr/min). C5 : 10AD84–10ADC0 ajoute la correction à la valeur de base d'allumage sous condition de pression, avec autre branche qui rétablit la base. C6 : 10987C–109880 ajoute la correction au régime de base avant les contributions de charge. Les signatures d'addition D278/D078 à ces RAM sont retrouvées 9/9. Aucun des deux corps ne lance ni ne réinitialise directement un automate de test. Un effet indirect sur le régime reste possible ; ce ne sont pas des commandes de perturbation temporaire garanties. Les corrections demandent une mise à jour de la page non volatile (persistance matérielle non testée), ce qui les distingue d'un forçage B5 temporisé. Le test interne utilise ses propres offsets de calibration et son mot temporaire 0340 sur ADJMP002 (108AA2–108AC8), distinct de 05A6. C9 réinitialise également les corrections apprises, mais pas directement les états du test (T02-B, lot 122) ; ne pas en faire un substitut au test de ralenti.
+
+### 3. Paramètres des deux modes : adresses actives non assimilables aux valeurs
+
+Balayage des neuf BIN, depuis l'entrée du test T02-A jusqu'à +044A : 23 occurrences homologues de chargement/addition/soustraction des offsets A5 retenus. Les deux KSJ3 sont identifiées par homologie. Tableau des mots relatifs à A5, en hexadécimal. Les deux premières durées sont des unités nominales de 10 ms (sept XF3), le compteur de tentatives est un nombre, les limites d'écart sont en tr/min. Aucune valeur active déduite des noms ou des plages.
+
+| ROM | Durée base / différence | Compteur activation offset | Limites écart min/max | Mode fluctuations : seuil de variation | Quatre seuils du résultat alternatif |
+|---|---|---|---|---|---|
+| ADJMP002/003 | 0176/0178 | 0174 | 0180/0182 | 0170 | 0184/0186/0188/018A |
+| KMJ7P003 | 0192/0194 | 0190 | 019C/019E | 018C | 01A0/01A2/01A4/01A6 |
+| KMJ7V001 | 019A/019C | 0198 | 01A4/01A6 | 0194 | 01A8/01AA/01AC/01AE |
+| KSJ3P008 | 0190/0192 | 018E | 019A/019C | 018A | 019E/01A0/01A2/01A4 |
+| KSJ3P010 | 018C/018E | 018A | 0196/0198 | 0186 | 019A/019C/019E/01A0 |
+| KSJBI009 | 0178/017A | 0176 | 0182/0184 | 0172 | 0186/0188/018A/018C |
+| KSJBP005/007 | 0178/017A | 0176 | 0182/0184 | 0172 | 0186/0188/018A/018C |
+
+Exemple ADJMP002 : phase principale charge durée base à 10887E/1088B0/108938/108998 et durée différence à 1088D6/108960 ; 10889A lit le compteur de tentatives avant passage au chemin avec offset. La comparaison min/max de 108A1C–108A38 est inclusive (acquis 101). Mode alternatif 108B7A–108C66 : recherche des extrema du régime, seuil de franchissement depuis A5+0170, enregistrement de l'écart de régime et de deux durées en tours (compteur croissant 0186, octet d'état 020F=3 selon XF3). 108AFC–108B32 valide si le signal de nouvelle mesure 056C.0 est actif et les deux mesures RAM 02C6/02C8 sont chacune entre leurs deux limites inclusives. Pas de preuve qu'une nouvelle entrée dans ce mode remet à zéro ses extrema si son état n'est pas inactif (T03-A). Les modes ne doivent pas être confondus : temps en ms dans le principal, tours moteur dans l'alternatif.
+
+Le listing récursif complet de l'archive primaire (1707 chemins, truncated=false) ne contient aucun .mm2 ; le dossier Rover MEMS 2J contient les neuf BIN, neuf ASM, sept XF3 et index.html. Les bases A5 et emplacements de forçage hors images sont déjà documentés aux rapports 47/52 pour huit variantes ; KSJ3P010 offset délai 0244 repéré ici, adresse effective encore à vérifier. Pas de valeur de calibration active accessible dans le corpus consulté. Le délai et les limites physiques ne sont donc pas chiffrés. T03 reste ouverte : confirmer les sources possibles de calibration, vérifier les temporisateurs et la fraîcheur du résultat alternatif, puis établir les limites finales d'une éventuelle répétition et d'une validation sur véhicule. Aucune modification du programme, DLL, affichage, tests ou workflow. Aucune commande réelle, compilation, run ou validation matérielle.
