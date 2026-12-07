@@ -473,3 +473,8 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 ## T08-B — États du test antidémarrage (07/12/2026)
 
 [Plan T08-B](PLAN_RECHERCHE_TESTS_ACTIFS_2J.md#t08-b--états-documentés-du-test-et-distinction-du-résultat-07122026), commit ba825f9e430b2fee4cfd3e1479142fb159b4eab1. Sept XF3 lus, trois états du test explicitement documentés 7/7 ; variable de statut distincte plage déclarée 0–7 sans énumération. Aucun nouveau DTC, déclenchement ou format de réponse établi. Pas de déduction des résultats à partir de l'état du test ; deux ROM non couvertes ; aucun essai réel. Ne pas répéter les lectures du lot 103, ni la corroboration T08-A, ni les descriptions XF3 T08-B. Suite : voie de lecture diagnostique autorisée et interprétation vérifiable des retours, sans modification de sécurité. T08 ouverte, 6/12 clôturées documentaire. Aucun run.
+
+
+## T08-C — Indicateurs et DTC antidémarrage (07/12/2026)
+
+[Plan T08-C](PLAN_RECHERCHE_TESTS_ACTIFS_2J.md), commit d580de6e1cd2be948ff7fee49e6e4b23de860f33. Tables d'énumérations des sept XF3 lues : dernier niveau et test en cours décrits 7/7, signal de test décrit 6/7. Audit des 81 libellés DTC du décodeur : aucun explicitement antidémarrage, bits inconnus conservés sans attribution. Ne pas répéter ces contrôles ni confondre indicateurs, résultat et DTC. Aucun nouveau retour indépendant, aucune interprétation 0–7, aucun essai réel. T08 ouverte, 6/12 clôturées documentaire. Aucun run.
