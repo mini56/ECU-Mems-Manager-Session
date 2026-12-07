@@ -176,6 +176,7 @@ signals:
     void disconnected();
     void readError();
     void ram2JRecoveryRequested();
+    void mems2jManualReconnectRequired();
     void mems2jTransportDiagnostic(QString detail);
     void readSuccess();
     void faultCodesClearSuccess();
