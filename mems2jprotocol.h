@@ -2603,6 +2603,9 @@ public:
         m_passiveTransportNotes.clear();
         return notes;
     }
+    // Existing latch for an ambiguous start or unconfirmed release.
+    // Missing optional readback alone does not require manual reconnection.
+    bool manualReconnectRequiredAfterActuation() const{return m_discreteRecoveryRequired;}
     bool takeRamRecoveryProgress(){return m_ram.takeBackgroundRecoveryProgress();}
     QPair<QString,QByteArray> ramRecoveryResumeHint() const{return m_ram.backgroundRecoveryResumeHint();}
     void setRamRecoveryResumeHint(const QPair<QString,QByteArray> &hint){
