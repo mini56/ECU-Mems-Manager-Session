@@ -468,3 +468,8 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 ## T08-A — Diagnostic passif antidémarrage (07/12/2026)
 
 [Plan T08-A](PLAN_RECHERCHE_TESTS_ACTIFS_2J.md#t08-a--qualification-documentaire-de-la-lecture-de-sécurité-et-contrôle-de-non-répétition-07122026), commit 947176f76b95d3db616e55d09a488335350f7abd. Deux sources d'outils confirment la lecture de l'entrée ; les deux observations du lot 103 restent distinctes dans le code courant. Ne pas répéter le lot 103 ni assimiler cette corroboration à une nouvelle fonction ou un DTC. Reprise uniquement pour preuve nouvelle d'un retour diagnostique indépendant, sa signification et sa validité ; aucune modification de sécurité. T08 ouverte, 6/12 clôturées documentaire. Aucun run.
+
+
+## T08-B — États du test antidémarrage (07/12/2026)
+
+[Plan T08-B](PLAN_RECHERCHE_TESTS_ACTIFS_2J.md#t08-b--états-documentés-du-test-et-distinction-du-résultat-07122026), commit ba825f9e430b2fee4cfd3e1479142fb159b4eab1. Sept XF3 lus, trois états du test explicitement documentés 7/7 ; variable de statut distincte plage déclarée 0–7 sans énumération. Aucun nouveau DTC, déclenchement ou format de réponse établi. Pas de déduction des résultats à partir de l'état du test ; deux ROM non couvertes ; aucun essai réel. Ne pas répéter les lectures du lot 103, ni la corroboration T08-A, ni les descriptions XF3 T08-B. Suite : voie de lecture diagnostique autorisée et interprétation vérifiable des retours, sans modification de sécurité. T08 ouverte, 6/12 clôturées documentaire. Aucun run.
