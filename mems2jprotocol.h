@@ -2991,6 +2991,16 @@ private:
             result.engineStopped=discreteEngineStopped(reply);
         }
         if(!result.engineStopped||cancelled()||!transportUsable())return result;
+        // A previously submitted RAM read must be resolved before a new
+        // force: otherwise its address-free response could prevent the
+        // independent start/release readback. Drain already received bytes
+        // under their old context, without sending or clearing anything.
+        // This is a transaction interlock, not a firmware or profile gate.
+        if(m_serial.bytesAvailable()>0)m_receive.append(traceReadAll());
+        if(!consumeBeforeRam(m_receive,m_lastSent,m_ram,
+                MemsStructuredSample::ramIdentity2J(m_values),&m_values)||
+           cancelled()||!transportUsable()||m_serial.bytesAvailable()!=0||
+           m_serial.bytesToWrite()!=0)return result;
 
         QElapsedTimer hold;
         hold.start();
