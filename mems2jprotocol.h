@@ -2490,7 +2490,7 @@ public:
             payload.append(char(0x21)); payload.append(char(id));
             QByteArray reply;
             Status status=passiveReadExchange(payload,payloadPrefix(id),cancelled,&reply);
-            if(m_passivePortFailure)return false;
+            if(m_passivePortFailure&&status==Status::Timeout)return false;
             if(ordinaryCorruptionRetryAllowed(status,m_readDeadlineExpired,
                     m_corruptExpectedOrdinary||incompleteExpectedOrdinary(m_receive,m_lastSent),
                     m_passivePendingExpired,m_ram.waiting(),corruptionRetryUsed,
@@ -2498,7 +2498,7 @@ public:
                 corruptionRetryUsed=true;
                 reply.clear();
                 status=passiveReadExchange(payload,payloadPrefix(id),cancelled,&reply);
-                if(m_passivePortFailure)return false;
+                if(m_passivePortFailure&&status==Status::Timeout)return false;
             }
             const bool received=status==Status::Positive||status==Status::StoppedPositive;
             if(!received){
@@ -2514,7 +2514,7 @@ public:
             if(m_passivePendingExpired)return false;
             if(!received){
                 // A refusal is not a transport failure or a permanent blacklist.
-                if(status==Status::StoppedNegative||cancelled()||!transportUsable())return false;
+                if(m_passivePortFailure||status==Status::StoppedNegative||cancelled()||!transportUsable())return false;
                 continue;
             }
             if (id==0x19)
@@ -2531,7 +2531,7 @@ public:
                 if(id==0x0e||id==0x32||id==0x33)
                     m_ram.synchronize(MemsStructuredSample::ramIdentity2J(m_values),&m_values);
             }
-            if(status==Status::StoppedPositive||cancelled()||!transportUsable())return false;
+            if(m_passivePortFailure||status==Status::StoppedPositive||cancelled()||!transportUsable())return false;
         }
         // At most one supplementary RAM request per ordinary cycle. The
         // ordinary schedule, its refusals and connection proof are unchanged.
