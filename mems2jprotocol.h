@@ -817,6 +817,15 @@ inline bool takeFramedPayload(QByteArray &buffer,const QByteArray &lastSent,QByt
     }
     return false;
 }
+// A response prefix can prove that a scheduled ordinary reply started,
+// even if a damaged length byte or a lost byte prevents completion.
+// It is only retry evidence after a genuine deadline, never a value.
+inline bool incompleteExpectedOrdinary(const QByteArray &buffer,const QByteArray &lastSent){
+    return lastSent.size()==4&&byte(lastSent,0)==2&&byte(lastSent,1)==0x21&&
+        unpack(lastSent,nullptr)&&buffer.size()>=3&&byte(buffer,0)>=2&&
+        buffer.size()<int(byte(buffer,0))+2&&byte(buffer,1)==0x61&&
+        byte(buffer,2)==byte(lastSent,2);
+}
 inline bool isRamReply(const QByteArray &payload){
     return !payload.isEmpty()&&(byte(payload,0)==0x63||
         (payload.size()>=3&&byte(payload,0)==0x7f&&byte(payload,1)==0x23));
@@ -2471,7 +2480,8 @@ public:
             payload.append(char(0x21)); payload.append(char(id));
             QByteArray reply;
             Status status=passiveReadExchange(payload,payloadPrefix(id),cancelled,&reply);
-            if(ordinaryCorruptionRetryAllowed(status,m_readDeadlineExpired,m_corruptExpectedOrdinary,
+            if(ordinaryCorruptionRetryAllowed(status,m_readDeadlineExpired,
+                    m_corruptExpectedOrdinary||incompleteExpectedOrdinary(m_receive,m_lastSent),
                     m_passivePendingExpired,m_ram.waiting(),corruptionRetryUsed,
                     cancelled()||!transportUsable(),m_serial.bytesAvailable()>0)){
                 corruptionRetryUsed=true;
