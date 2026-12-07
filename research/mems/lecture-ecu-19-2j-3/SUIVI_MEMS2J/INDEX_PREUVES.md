@@ -457,3 +457,6 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 
 
 P08 — Comparaison MM2/BIN : 10 blobs distincts, sept firmware, CB identique 10/10 ; 9 BIN égaux sur leur longueur, 2 octets différents dans le MM2 Kumschick. Agent indépendant confirme CB. Journal 20h43 : C9 seul, CB non testé. Voir [plan permanent](PLAN_TRAVAIL_FIABILISATION_354.md). Aucun changement source ni run ; ne pas répéter cette comparaison sans nouveaux fichiers.
+
+
+P08 — Divergence MEMS Mapper 26/27 : neuf BIN contrôlés directement (descripteurs, AND.B CB et paires BSET #4/#5) et sept XF3 (vs_sensor_fault/log, jl_link_failure/log). Octet 26 courant, 27 historique, code actuel conforme. Les deux octets étaient nuls dans la relecture 20h43 ; n'explique pas les historiques analogiques. Voir [plan permanent](PLAN_TRAVAIL_FIABILISATION_354.md). Aucun changement source ni run ; ne pas répéter sans nouvelle preuve. Interprétation exacte de la table Mapper encore à vérifier.
