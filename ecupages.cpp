@@ -344,8 +344,8 @@ static QWidget *build2JGroups(QWidget *parent)
     auto *panel=new QFrame(parent);
     panel->setObjectName(QStringLiteral("errors2JGroups"));
     panel->setFrameShape(QFrame::StyledPanel);
-    panel->setMinimumWidth(180);
-    panel->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Expanding);
+    panel->setMinimumWidth(180);panel->setMaximumWidth(340);
+    panel->setSizePolicy(QSizePolicy::Preferred,QSizePolicy::Expanding);
     auto *grid=new QGridLayout(panel);
     grid->setContentsMargins(10,4,10,4);grid->setHorizontalSpacing(8);grid->setVerticalSpacing(3);
     for(int i=0;i<9;++i){
@@ -618,8 +618,20 @@ static void rebuildLivePanel(QMainWindow *w,QFrame *bottom)
     QHBoxLayout *body=new QHBoxLayout;
     body->setContentsMargins(0,0,0,0);
     body->setSpacing(8);
+    body->setObjectName(QStringLiteral("errorsLiveBody"));
     body->addWidget(signalPanel,1);
-    body->addWidget(build2JGroups(bottom),1);
+    // 2J only: replace the legacy signals pane with the existing detailed
+    // fault list on the left. The group indicators stay beside the shield.
+    auto *details2J=new QFrame(bottom);
+    details2J->setObjectName(QStringLiteral("errors2JDetailedFaults"));
+    details2J->setFrameShape(QFrame::StyledPanel);
+    details2J->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Expanding);
+    auto *detailLayout=new QVBoxLayout(details2J);
+    detailLayout->setContentsMargins(0,0,0,0);
+    detailLayout->setSpacing(0);
+    body->addWidget(details2J,1);
+    details2J->hide();
+    body->addWidget(build2JGroups(bottom),0);
     body->addWidget(preview,0);
     bv->addLayout(body,1);
     addErrorDetails(bottom,bv);
@@ -1392,7 +1404,7 @@ void updateDtcGroupErrors(QMainWindow *window,bool connected,const Mems16Na::Ses
 // Reuse the existing headers, clear buttons and system shield.
 // Switch protocol-specific LED grids inside the same two cards.
 // Restore the identical original widgets when leaving the 2J family.
-static void setMems2JErrorLayout(QMainWindow *window,bool active){
+static void setMems2JErrorLayout(QMainWindow *window,bool active,bool detailed2J=false){
     const bool wasActive=window->property("mems2jErrorsLayout").toBool();
     if(!active&&!wasActive)return;
     if(!active)if(auto *title=cardTitle(window->findChild<QFrame*>(QStringLiteral("errorsStored"))))
@@ -1401,7 +1413,8 @@ static void setMems2JErrorLayout(QMainWindow *window,bool active){
     auto *stored=window->findChild<QWidget*>(QStringLiteral("layoutWidget_3"));
     auto *legacySignals=window->findChild<QFrame*>(QStringLiteral("errorsCompactSignals"));
     auto *list=window->findChild<QPlainTextEdit*>(QStringLiteral("errorsStructuredFaultList"));
-    auto *destination=bottom;
+    auto *details2J=window->findChild<QFrame*>(QStringLiteral("errors2JDetailedFaults"));
+    QWidget *destination=detailed2J&&details2J?static_cast<QWidget*>(details2J):static_cast<QWidget*>(bottom);
     auto *layout=destination?qobject_cast<QVBoxLayout*>(destination->layout()):nullptr;
     if(!layout)return;
     // The existing structured DTC widget must not depend on either legacy grid.
@@ -1415,8 +1428,9 @@ static void setMems2JErrorLayout(QMainWindow *window,bool active){
         if(auto *old=list->parentWidget())if(old->layout())old->layout()->removeWidget(list);
         list->setParent(destination);
     }
-    if(layout->indexOf(list)<0)layout->addWidget(list,0);
-    list->setMaximumHeight(100);
+    if(layout->indexOf(list)<0)layout->addWidget(list,detailed2J?1:0);
+    list->setMaximumHeight(detailed2J?QWIDGETSIZE_MAX:100);
+    if(details2J)details2J->setVisible(detailed2J);
     if(stored)stored->setVisible(!active);
     if(legacySignals)legacySignals->setVisible(!active);
     for(const char *name:{"errors2JStored","errors2JGroups"})
@@ -1518,8 +1532,9 @@ void updateErrorDetails(QMainWindow *window,bool connected,const Mems16Na::Sessi
 }
 
 // Keep observed set, clear and missing bits separate, including short replies.
-static void update2JFaultIndicators(QMainWindow *window,bool received,const QVariantMap *values)
+static QStringList update2JFaultIndicators(QMainWindow *window,bool received,const QVariantMap *values)
 {
+    QStringList details;
     QByteArray packet;
     if(received&&values)
         packet=MemsStructuredSample::diagnosticPayload(values->value(QStringLiteral("faults_raw")));
@@ -1583,14 +1598,20 @@ static void update2JFaultIndicators(QMainWindow *window,bool received,const QVar
         }
         const bool full=raw.size()==length;
         const bool fault=!namedFaults.isEmpty();
+        const QString title=Mems2JErrorHelp::groupTitle(i);
+        if(fault){
+            details<<title;
+            details<<namedFaults;
+        }
         updateLamp(QStringLiteral("errors2JGroupLed%1").arg(i),fault||(full&&hasMapped&&!unknown),fault);
         if(auto *label=window->findChild<QLabel*>(QStringLiteral("errors2JGroupLabel%1").arg(i))){
-            const QString title=Mems2JErrorHelp::groupTitle(i);
-            const QString shown=title+QStringLiteral(" : ")+Mems2JErrorHelp::groupStatus(namedFaults,full,hasMapped,unknown);
+            const QStringList summary=fault?QStringList{I18n::text(7144)}:QStringList{};
+            const QString shown=title+QStringLiteral(" : ")+Mems2JErrorHelp::groupStatus(summary,full,hasMapped,unknown);
             if(label->text()!=shown)label->setText(shown);
             set2JErrorHelp(label,title,Mems2JErrorHelp::group(i,g.offset,g.length));
         }
     }
+    return details;
 }
 void updateErrorStructuredFaults(QMainWindow *window,const QString &family,const QStringList &faults,bool received,bool complete,const QVariantMap *values,bool offline)
 {
@@ -1621,15 +1642,16 @@ void updateErrorStructuredFaults(QMainWindow *window,const QString &family,const
     }
     // Reuse the same structured DTC widget, without showing 2J bit panels
     // for the MEMS 3 documentary view.
-    setMems2JErrorLayout(window,is2J||catalogue3);
+    setMems2JErrorLayout(window,is2J||catalogue3,is2J);
     if(is2J||catalogue3)if(auto *title=cardTitle(window->findChild<QFrame*>(QStringLiteral("errorsStored"))))
         title->setText(is2J?QStringLiteral("DTC MEMS 2J"):I18n::text(7136));
     if(catalogue3){
         for(const char *name:{"errors2JStored","errors2JGroups"})
             if(auto *panel=window->findChild<QWidget*>(QString::fromLatin1(name)))panel->hide();
     }
+    QStringList detailedFaults2J;
     if(is2J){
-        update2JFaultIndicators(window,received,values);
+        detailedFaults2J=update2JFaultIndicators(window,received,values);
         struct State {int row,key;const char *field;};
         const State states[]={{1,29144,"primary_sync"},{2,29145,"secondary_sync"},
                              {5,29142,"throttle_closed"},{6,29146,"closed_loop"},
@@ -1654,7 +1676,7 @@ void updateErrorStructuredFaults(QMainWindow *window,const QString &family,const
     }
     if(auto *list=window->findChild<QPlainTextEdit*>(QStringLiteral("errorsStructuredFaultList"))){
         QStringList lines{family+QStringLiteral(" — DTC")};
-        if(received)lines<<displayedFaults;
+        if(received)lines<<(is2J?detailedFaults2J:displayedFaults);
         const QStringList unassigned=is2J&&received?receipt.unassigned:QStringList();
         if(!unassigned.isEmpty())lines<<Mems2JErrorHelp::groupStatus({},true,false,true);
         if(!received||!complete)lines<<I18n::text(29048);
