@@ -6,7 +6,7 @@
 
 | Fait | Étape | Recherche | Résultat initial / preuve existante | Critère de clôture |
 |---|---|---|---|---|
-| ☐ | T01 | Inventaire exhaustif des services 30/31/32 et des autres services pouvant lancer/lire un test | T01-D : répartiteurs 31/33 vérifiés sur neuf BIN ; absence de comparaison locale de longueur exacte ; validation amont, formats par routine et autres services à qualifier | Relever tous les sélecteurs, variantes, pointeurs, formats, masques de session ; identifier les lacunes et doublons. |
+| ☐ | T01 | Inventaire exhaustif des services 30/31/32 et des autres services pouvant lancer/lire un test | T01-E : réception amont consolidée par acquis 50/124/136 ; 13/14 relayés vers Jatco sur les deux ROM déclarantes ; autres services et formats par routine à qualifier | Relever tous les sélecteurs, variantes, pointeurs, formats, masques de session ; identifier les lacunes et doublons. |
 | ☐ | T02 | Déclenchement direct du test de régulation du ralenti | Lots 101/102 : lecture ; neuf ASM : une voie d'appel directe de l'automate par ROM, aucune commande dédiée démontrée | Tracer tous les chemins diagnostiques candidats, y compris routines en blocs de données ; prouver la commande ou documenter précisément les limites de la recherche. |
 | ☐ | T03 | Déclenchement indirect / répétition du test de ralenti | B5 : action sur autorisation de régulation (lot 133), pas un ordre de test prouvé ; C5/C6 : corrections avance/consigne régime, pas un lancement prouvé | Démontrer transitions, redéclenchement, conditions, temporisations, seuils actifs, arrêt et retour normal ; comparer les autres voies. |
 | ☐ | T04 | Test interne moteur pas à pas et distinction du forçage B2 | Sept XF3 : id_stest_entry_posn/speed ; lots 147–154 : forçage et retour IAC | Distinguer autotest, position, forçage et résultat ; rechercher un déclenchement diagnostique et un arrêt sûr. |
@@ -19,7 +19,7 @@
 | ☐ | T11 | Arrêt, libération, service 32 et retour normal | Rapports 44/49 et lots 126–128, 141–152 : mécanismes déjà partiellement prouvés | Associer chaque test exploitable à un arrêt/libération sûr, vérifier session, timeout, ACK et retour d'état sans refaire les preuves existantes. |
 | ☐ | T12 | Bilan et proposition d'intégration | Non commencé | Classer toutes les fonctions distinctes : déclenchement prouvé, lecture seulement, non applicable, piste non prouvée ; citer les preuves et les validations réelles restantes. Aucune intégration sans accord. |
 
-Avancement : 0/12 étapes clôturées. T01 courante — T01-A, T01-B, T01-C et T01-D enregistrés. Les résultats des travaux antérieurs sont des points de départ, pas de nouvelles découvertes ni des preuves de validation matérielle.
+Avancement : 0/12 étapes clôturées. T01 courante — T01-A, T01-B, T01-C, T01-D et T01-E enregistrés. Les résultats des travaux antérieurs sont des points de départ, pas de nouvelles découvertes ni des preuves de validation matérielle.
 
 ## Registre permanent des résultats
 
@@ -29,6 +29,7 @@ Avancement : 0/12 étapes clôturées. T01 courante — T01-A, T01-B, T01-C et T
 | T01 | 07/12, T01-B | 9 ASM, matrice des pointeurs ; KMJ7V001 10D1F2–10D496 | 30/31/32/33 ; CA/CE refus | 33 C1 transporte le mot de charge bobine ; D7 statut sans mesure | 73 : 0/1/2/3/8 octets de données selon ID, voir détail | Statique ; réception et formats des huit autres ROM à contrôler | T01-B ci-dessous |
 | T01 | 07/12, T01-C | 8 BIN supplémentaires, adresses T01-A ; 64 constructeurs, 8 cibles D7 | 33 C0/C1/C8/D2/D4/D5/D7/DA | Structures de réponse homologues à KMJ7V001 ; D2 et DA lisent la même source | 73 : 1/3/1/2/8/1/0/2 octets de données ; D7 sans sélecteur | Statique 9/9 avec T01-B ; réception et autres services à qualifier | T01-C ci-dessous |
 | T01 | 07/12, T01-D | 9 BIN, adresses ci-dessous | 31/33, sélection et contrôle de session | 18 répartiteurs sans comparaison locale de longueur exacte ; 8 à tables et 1 direct par service | Contrôle de longueur amont non établi ; formats par routine à qualifier | Statique, aucun nouveau test physique | T01-D ci-dessous |
+| T01 | 07/12, T01-E | 9 BIN (branches 13/14), 2 BIN et 2 XF3 (chaîne Jatco) ; acquis 50/124/136 | 13/14, réception amont 31/33 | 13/14 : relais de diagnostic Jatco, 2/9 déclarés ; récepteur vérifie enveloppe, pas longueur spécifique établie | 13 : construction depuis tampon Jatco ; 14 : sens exact à qualifier | Statique ; pas de nouveau test moteur ; acquis RX non recomptés | T01-E ci-dessous |
 | T02 | 06/12, état initial | 9 ASM, adresses du lot 102 ; ADJMP002 10A394–10A41C, 10881E–1089DE | Non établi | Automate appelé par la stratégie de ralenti ; 12 écritures directes de phase par ROM (8 progression, 4 remise à zéro) | Signal et phase lisibles ; aucune commande directe prouvée | Analyse statique ; pas de validation physique ; les accès indirects ne sont pas exclus | [101](LOT_101_INTEGRATION_TEST_RALENTI.md), [102](LOT_102_INTEGRATION_PHASE_MESURES_RALENTI.md) |
 | T03 | 06/12, état initial | 9 ASM, lot 133 ; ADJMP002 10A61A, 10A66C, 10A6DE | 30 B5 | Forçage de l'autorisation de régulation, pas de lancement dédié établi | Libération logique ; redéclenchement et arrêt du test non démontrés | Analyse statique ; pas de preuve matérielle | [133](LOT_133_ACTIONNEURS_B5_B6_JATCO_C2.md) |
 | T04–T08 | 06/12, état initial | 7 XF3 de l'archive primaire | Non établi | Symboles des tests internes recensés dans le tableau | À rechercher | Symboles uniquement pour les nouvelles pistes ; distinguer présence d'un symbole et fonction prouvée | Archive primaire |
@@ -254,3 +255,44 @@ Sources : neuf fichiers BIN de l'archive primaire ef3a6a52844fa535f903e58dc3a177
 Contre-exemple utile : les neuf BIN présentent une comparaison explicite de longueur dans la branche 21 de lecture de données, signature 1039 0000 xxxx 0200 003F 0C00 0002, aux adresses 10BAA8 / 10BBB0 / 10CE20 / 10CFC4 / 10C020 / 10C05E / 10BC62 / 10BC3C / 10BC62 (ordre du tableau). ADJMP002 : comparaison SID 21 à 10BA94, puis lecture du premier octet, masque 3F et comparaison à 2. La longueur de cette branche 21 ne doit pas être transposée à 31/33.
 
 Bilan : 18 répartiteurs locaux contrôlés, aucune nouvelle fonction déclarée. Le format utile SID + sélecteur est le minimum structurel pour la sélection 31/33 ; certaines routines 31 utilisent des paramètres supplémentaires (C1/C2 déjà étudiées au lot 134), donc ce minimum n'est pas une longueur universelle de demande. La validation amont, les formats par routine et la qualification des autres services restent à terminer. T01 non clôturée ; T02 non commencée. Aucune commande réelle, modification de production, DLL, affichage, test, workflow, compilation ou run. Validation matérielle non réalisée.
+
+
+## T01-E — Consolidation de la réception et tri des services 13/14 (07/12/2026)
+
+AGENTS.md, REGISTRE.md, T01-A à D, rapports 50, lots 124, 136, 151 et 127 relus. La réception amont est un acquis, non une nouvelle découverte : le rapport [50](../50_MEMS2J_RECEPTION_LIBERATION_IAC_20261203.md) donne les neuf adresses d'extraction L, stockage cible L+2, comparaison du compteur et checksum. Le récepteur valide l'enveloppe courte déclarée, pas à lui seul la longueur sémantique du service. Le [lot 124](LOT_124_PREUVE_RECEPTION_C9.md) applique cette preuve à C9 (contenu 2, total 4). Le [lot 136](LOT_136_FIN_TEST_C1_C2_OPTIONS_ACQUITTEMENT.md) établit le contenu utile C1/C2 de 3 octets (total 5 en format court). Ces preuves complètent T01-D sans démontrer le rejet systématique des demandes de longueur différente. Les autres sélecteurs seront qualifiés par leurs accès aux paramètres et leurs gardes, sans envoyer de trame malformée. Aucun nouveau contrôle de longueur ajouté au programme.
+
+### Services supplémentaires 13 et 14 : distinguer code présent et service déclaré
+
+Sources primaires : neuf BIN, commit ef3a6a52844fa535f903e58dc3a177de55db6ac3, répertoire `firmwares-extraits/Firmware Archive/Rover MEMS 2J/`. Recherche alignée des signatures 0C00 0013 et 0C00 0014, suivies des appels relatifs ; vérification des deux variantes dont la table générale déclare 13/07 et 14/06 (T01-A). Adresses ROM, non paramètres de commande RAM.
+
+| ROM | Comparaison SID 13 | Comparaison SID 14 | Présence dans table générale (T01-A) |
+|---|---|---|---|
+| ADJMP002 | 10C428 | 10C436 | Non |
+| ADJMP003 | 10C530 | 10C53E | Non |
+| KMJ7P003 | 10D7A0 | 10D7AE | Oui |
+| KMJ7V001 | 10DFB4 | 10DFC2 | Oui |
+| KSJ3P008 | 10C9CA | 10C9D8 | Non |
+| KSJ3P010 | 10C9DE | 10C9EC | Non |
+| KSJBI009 | 10C5E2 | 10C5F0 | Non |
+| KSJBP005 | 10C5BC | 10C5CA | Non |
+| KSJBP007 | 10C5E2 | 10C5F0 | Non |
+
+### Attribution fonctionnelle des deux variantes déclarantes
+
+| Étape | KMJ7P003 | KMJ7V001 |
+|---|---|---|
+| Appel 13 -> gestionnaire | 10D7A6 -> 10E72E | 10DFBA -> 10F1AE |
+| Appel 14 -> gestionnaire | 10D7B4 -> 10E70A | 10DFC8 -> 10F18A |
+| Octet dg_diag_request (XF3) | 05CE | 05D4 |
+| Lecture de dg_diag_request | 1045D8 | 1046E4 |
+| Comparaison 13 -> constructeur | 104698 -> 1048EE | 1047A4 -> 1049FA |
+| Comparaison 14 -> constructeur | 1046DC -> 1048D2 | 1047E8 -> 1049DE |
+| Constructeur de réponse 13 | 10CEC0 | 10D064 |
+| Base du tampon jl_rxd_buf (XF3) | 0210 | 0212 |
+| Octet de ce tampon lu pour construire la réponse 13 | 0213 (index 3) | 0215 (index 3) |
+
+Les appels BSR.L sont résolus depuis PC+2 avec déplacement signé. Exemple KMJ7P003 : 10D7A6 = 61FF 00000F86, cible 10E72E. Les gestionnaires 13/14 testent et consomment un même bit RAM (02A5.1 / 02A8.1), puis écrivent respectivement 13/14 dans dg_diag_request, sinon posent un bit d'erreur. Le consommateur charge cet octet et compare 13/14, appelle un constructeur et écrit la valeur 2 dans jl_diag_req_sv (01FA/01FC), explicitement défini dans les deux XF3 comme attente de réponse. Les constructeurs commencent par 11FC 0013 022E / 11FC 0014 022E pour KMJ7P003 et 11FC 0013 0230 / 11FC 0014 0230 pour KMJ7V001. Ils écrivent ensuite 1 dans le champ adjacent de commande (01F9/01FB) puis retournent. La réponse 13 lit le tampon jl_rxd_buf et construit des groupes de deux octets avec longueur et somme (10CEF0–10CF58 / 10D094–10D0FC). Les XF3 définissent aussi les états jl_requested_data_fail, jl_requested_data_ready et jl_obdii_fault en lien explicite avec Jatco. Ces recoupements démontrent un relais de diagnostic Jatco, pas une routine de test moteur. L'attribution précise de 13 à une liste de DTC et de 14 à un effacement ne sera pas déclarée confirmée sans qualification de la transaction Jatco, de son résultat et des conditions d'acceptation. Ne pas envoyer ces commandes pour tester leur effet. Le code présent mais non déclaré dans sept tables ne démontre pas une voie de diagnostic accessible ; aucune restriction par firmware à introduire côté logiciel.
+
+### Bilan
+
+Deux services classés hors des tests moteur démontrés, pas deux nouvelles fonctions moteur ni une preuve de disponibilité physique. La réception générale est consolidée à partir des acquis ; les longueurs par routine, le tri des autres services et les contrôles complémentaires restent ouverts. T01 non clôturée ; T02 non commencée. Aucune modification du programme, DLL, affichage, test ou workflow, aucune commande ECU, compilation ou run. Validation matérielle non réalisée.
