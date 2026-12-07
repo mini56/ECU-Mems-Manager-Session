@@ -6,7 +6,7 @@
 
 | Fait | Étape | Recherche | Résultat initial / preuve existante | Critère de clôture |
 |---|---|---|---|---|
-| ☐ | T01 | Inventaire exhaustif des services 30/31/32 et des autres services pouvant lancer/lire un test | T01-C : matrice 30/31/32/33 et formats de réponse 33 établis statiquement sur neuf ROM ; longueurs de demande 31/33 et autres services à qualifier | Relever tous les sélecteurs, variantes, pointeurs, formats, masques de session ; identifier les lacunes et doublons. |
+| ☐ | T01 | Inventaire exhaustif des services 30/31/32 et des autres services pouvant lancer/lire un test | T01-D : répartiteurs 31/33 vérifiés sur neuf BIN ; absence de comparaison locale de longueur exacte ; validation amont, formats par routine et autres services à qualifier | Relever tous les sélecteurs, variantes, pointeurs, formats, masques de session ; identifier les lacunes et doublons. |
 | ☐ | T02 | Déclenchement direct du test de régulation du ralenti | Lots 101/102 : lecture ; neuf ASM : une voie d'appel directe de l'automate par ROM, aucune commande dédiée démontrée | Tracer tous les chemins diagnostiques candidats, y compris routines en blocs de données ; prouver la commande ou documenter précisément les limites de la recherche. |
 | ☐ | T03 | Déclenchement indirect / répétition du test de ralenti | B5 : action sur autorisation de régulation (lot 133), pas un ordre de test prouvé ; C5/C6 : corrections avance/consigne régime, pas un lancement prouvé | Démontrer transitions, redéclenchement, conditions, temporisations, seuils actifs, arrêt et retour normal ; comparer les autres voies. |
 | ☐ | T04 | Test interne moteur pas à pas et distinction du forçage B2 | Sept XF3 : id_stest_entry_posn/speed ; lots 147–154 : forçage et retour IAC | Distinguer autotest, position, forçage et résultat ; rechercher un déclenchement diagnostique et un arrêt sûr. |
@@ -19,7 +19,7 @@
 | ☐ | T11 | Arrêt, libération, service 32 et retour normal | Rapports 44/49 et lots 126–128, 141–152 : mécanismes déjà partiellement prouvés | Associer chaque test exploitable à un arrêt/libération sûr, vérifier session, timeout, ACK et retour d'état sans refaire les preuves existantes. |
 | ☐ | T12 | Bilan et proposition d'intégration | Non commencé | Classer toutes les fonctions distinctes : déclenchement prouvé, lecture seulement, non applicable, piste non prouvée ; citer les preuves et les validations réelles restantes. Aucune intégration sans accord. |
 
-Avancement : 0/12 étapes clôturées. T01 courante — T01-A, T01-B et T01-C enregistrés. Les résultats des travaux antérieurs sont des points de départ, pas de nouvelles découvertes ni des preuves de validation matérielle.
+Avancement : 0/12 étapes clôturées. T01 courante — T01-A, T01-B, T01-C et T01-D enregistrés. Les résultats des travaux antérieurs sont des points de départ, pas de nouvelles découvertes ni des preuves de validation matérielle.
 
 ## Registre permanent des résultats
 
@@ -28,6 +28,7 @@ Avancement : 0/12 étapes clôturées. T01 courante — T01-A, T01-B et T01-C en
 | T01 | 06/12, T01-A | 9 ASM, tables générales et 30/31/32/33 | Inventaire des sélecteurs et variantes ; service 33 masque 04 | 33 : lecture de résultats de routines ; huit chemins distincts | Réponse 73 avec sélecteur et données, exemples C0/C1/C8 | Statique ; matrice complète et formats à terminer | T01-A ci-dessous |
 | T01 | 07/12, T01-B | 9 ASM, matrice des pointeurs ; KMJ7V001 10D1F2–10D496 | 30/31/32/33 ; CA/CE refus | 33 C1 transporte le mot de charge bobine ; D7 statut sans mesure | 73 : 0/1/2/3/8 octets de données selon ID, voir détail | Statique ; réception et formats des huit autres ROM à contrôler | T01-B ci-dessous |
 | T01 | 07/12, T01-C | 8 BIN supplémentaires, adresses T01-A ; 64 constructeurs, 8 cibles D7 | 33 C0/C1/C8/D2/D4/D5/D7/DA | Structures de réponse homologues à KMJ7V001 ; D2 et DA lisent la même source | 73 : 1/3/1/2/8/1/0/2 octets de données ; D7 sans sélecteur | Statique 9/9 avec T01-B ; réception et autres services à qualifier | T01-C ci-dessous |
+| T01 | 07/12, T01-D | 9 BIN, adresses ci-dessous | 31/33, sélection et contrôle de session | 18 répartiteurs sans comparaison locale de longueur exacte ; 8 à tables et 1 direct par service | Contrôle de longueur amont non établi ; formats par routine à qualifier | Statique, aucun nouveau test physique | T01-D ci-dessous |
 | T02 | 06/12, état initial | 9 ASM, adresses du lot 102 ; ADJMP002 10A394–10A41C, 10881E–1089DE | Non établi | Automate appelé par la stratégie de ralenti ; 12 écritures directes de phase par ROM (8 progression, 4 remise à zéro) | Signal et phase lisibles ; aucune commande directe prouvée | Analyse statique ; pas de validation physique ; les accès indirects ne sont pas exclus | [101](LOT_101_INTEGRATION_TEST_RALENTI.md), [102](LOT_102_INTEGRATION_PHASE_MESURES_RALENTI.md) |
 | T03 | 06/12, état initial | 9 ASM, lot 133 ; ADJMP002 10A61A, 10A66C, 10A6DE | 30 B5 | Forçage de l'autorisation de régulation, pas de lancement dédié établi | Libération logique ; redéclenchement et arrêt du test non démontrés | Analyse statique ; pas de preuve matérielle | [133](LOT_133_ACTIONNEURS_B5_B6_JATCO_C2.md) |
 | T04–T08 | 06/12, état initial | 7 XF3 de l'archive primaire | Non établi | Symboles des tests internes recensés dans le tableau | À rechercher | Symboles uniquement pour les nouvelles pistes ; distinguer présence d'un symbole et fonction prouvée | Archive primaire |
@@ -228,3 +229,28 @@ Gardes locales constatées dans les huit BIN (bit devant être à zéro pour con
 C1 et D5 : pas de garde locale dans le constructeur extrait ; les contrôles du répartiteur et de la session restent applicables. Exemples reproductibles ADJMP002 : 111D3E commence par 0839000500000572 663C ; 112102 par 13FC000500000546 ; 111FD6 par 083900050000057A 666A ; D7 112406 appelle 10BD48 dont le début est 13FC000100000546. Aucun octet de transport ni sens des états non démontré n'est ajouté par extrapolation.
 
 Limite : les longueurs de demande 31/33 et leur validation amont, ainsi que le tri des autres services, restent à établir. Rapport 49 ne suffit pas : il porte principalement sur les longueurs du service 30. T01 reste ouverte ; T02–T12 non commencées dans ce chantier. Aucun changement de programme, DLL, affichage, test ou workflow, aucune compilation, commande ECU ni run déclenché. Validation matérielle non réalisée.
+
+
+## T01-D — Contrôle local de réception des services 31 et 33 (07/12/2026)
+
+Sources : neuf fichiers BIN de l'archive primaire ef3a6a52844fa535f903e58dc3a177de55db6ac3, répertoire `firmwares-extraits/Firmware Archive/Rover MEMS 2J/`. AGENTS.md, début du REGISTRE.md, rapports 44/49, lot 134 et T01-A à C consultés. Lecture des BIN en base64, décodage et extraction big-endian alignée à deux octets, base ROM 100000 hex. Comparaison des branches SID 31 (0C00 0031) et 33 (0C30 0033 01A0), jusqu'à sélection de routine.
+
+| ROM | Comparaison SID 31 | Comparaison SID 33 | Début du tampon | Octet de sélecteur |
+|---|---|---|---|---|
+| ADJMP002 | 10C31A | 10BC32 | 0546 | 0548 |
+| ADJMP003 | 10C422 | 10BD3A | 0550 | 0552 |
+| KMJ7P003 | 10D692 | 10CFAA | 061B | 061D |
+| KMJ7V001 | 10DEE2 | 10D14E | 0623 | 0625 |
+| KSJ3P008 | 10C8EE | 10C1AA | 056A | 056C |
+| KSJ3P010 | 10C8D0 | 10C1E8 | 0568 | 056A |
+| KSJBI009 | 10C4D4 | 10BDEC | 05AA | 05AC |
+| KSJBP005 | 10C4AE | 10BDC6 | 0556 | 0558 |
+| KSJBP007 | 10C4D4 | 10BDEC | 0556 | 0558 |
+
+31 : huit répartiteurs à tables commencent, après le test du SID, par 4241 1639 0000 xxxx (lecture du sélecteur), puis recherchent l'entrée, testent le masque de session et appellent le pointeur. ADJMP002 10C31A–10C386 : aucune comparaison de la longueur du contenu dans ce répartiteur local. Les huit signatures concordent. KMJ7V001 10DEE2 : 4247 1E39 0000 0625 0447 00C0 0C47 001A ; contrôle d'index, puis contrôle de session et table directe (T01-B). Ce n'est pas un test de longueur.
+
+33 : huit répartiteurs à tables commencent par 4241 1639 0000 xxxx et suivent une recherche de sélecteur, un test de masque de session et un appel de pointeur ; ADJMP002 10BC32–10BC96. KMJ7V001 10D14E–10D184 utilise un index borné (0447 00C0 0C47 001A) et la table à 10D186. Aucun des neuf répartiteurs de ce service n'impose localement une longueur exacte. Ceci ne prouve pas l'acceptation d'une trame tronquée ou trop longue, ni l'absence de contrôle ailleurs.
+
+Contre-exemple utile : les neuf BIN présentent une comparaison explicite de longueur dans la branche 21 de lecture de données, signature 1039 0000 xxxx 0200 003F 0C00 0002, aux adresses 10BAA8 / 10BBB0 / 10CE20 / 10CFC4 / 10C020 / 10C05E / 10BC62 / 10BC3C / 10BC62 (ordre du tableau). ADJMP002 : comparaison SID 21 à 10BA94, puis lecture du premier octet, masque 3F et comparaison à 2. La longueur de cette branche 21 ne doit pas être transposée à 31/33.
+
+Bilan : 18 répartiteurs locaux contrôlés, aucune nouvelle fonction déclarée. Le format utile SID + sélecteur est le minimum structurel pour la sélection 31/33 ; certaines routines 31 utilisent des paramètres supplémentaires (C1/C2 déjà étudiées au lot 134), donc ce minimum n'est pas une longueur universelle de demande. La validation amont, les formats par routine et la qualification des autres services restent à terminer. T01 non clôturée ; T02 non commencée. Aucune commande réelle, modification de production, DLL, affichage, test, workflow, compilation ou run. Validation matérielle non réalisée.
