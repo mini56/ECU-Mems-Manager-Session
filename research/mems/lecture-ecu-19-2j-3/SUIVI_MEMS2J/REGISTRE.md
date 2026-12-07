@@ -564,3 +564,6 @@ P08 — Comparaison MM2/BIN : 10 blobs distincts, sept firmware, CB identique 10
 
 
 P08 — Divergence MEMS Mapper 26/27 : neuf BIN contrôlés directement (descripteurs, AND.B CB et paires BSET #4/#5) et sept XF3 (vs_sensor_fault/log, jl_link_failure/log). Octet 26 courant, 27 historique, code actuel conforme. Les deux octets étaient nuls dans la relecture 20h43 ; n'explique pas les historiques analogiques. Voir [plan permanent](PLAN_TRAVAIL_FIABILISATION_354.md). Aucun changement source ni run ; ne pas répéter sans nouvelle preuve. Interprétation exacte de la table Mapper encore à vérifier.
+
+
+P08 — MEMSTools(7).zip / MEMS Mapper EU2.32 analysé directement, SHA256 cd0c9f784fe6cd055fe688817a3acb323010695314d4923cf93dda88ebae9384. Clic AB99D0, boucle 9BD146 renouvelle 10 A0 puis 27 01 et 27 02 si graine non nulle avant CB (9BD156, VMT 708EE4, 726A14) ; relecture cyclique 9BD203. Notre code fait CB directement après préflight RX/RAM, authentification à connexion seulement. Différence démontrée, cause matérielle non prouvée. Ne pas refaire l'extraction ou le décodage CB ; voir [plan permanent](PLAN_TRAVAIL_FIABILISATION_354.md). Aucun changement source ni run.
