@@ -488,3 +488,13 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 ## T08-E — Retour standard antidémarrage (07/12/2026)
 
 [Plan T08-E](PLAN_RECHERCHE_TESTS_ACTIFS_2J.md), commit 6c1bac26404aaea156a871fa7a95a54e64c0258b. Sept BIN/XF3, 230 descripteurs, 626 segments dont 479 RAM directs, 958 comparaisons sans intersection des deux variables T08-B. Parseur corrigé après deux essais rejetés, sept terminateurs vérifiés. Ne pas répéter le contrôle T08-D ni ce parcours ; aucun retour direct standard démontré. Copies indirectes, service spécialisé, deux ROM sans XF3 et valeurs finales non établis. T08 ouverte, 6/12 clôturées documentaire. Aucun run ni intégration.
+
+
+## T08-F — Clôture documentaire antidémarrage (07/12/2026)
+
+[Plan T08-F](PLAN_RECHERCHE_TESTS_ACTIFS_2J.md), commit 874dd7e3d31c3b9a1c31fdf2613c63ab885f36df. Clôture documentaire bornée inscrite au plan ; aucun nouveau retour indépendant exploitable. Résultat final, deux ROM sans XF3, copies indirectes et matériel non établis. Ne rouvrir que sur preuve nouvelle. T09 courante, 7/12 clôturées documentaire. Aucun run.
+
+
+## T09-A — B9 demande normale et état logique de sortie (07/12/2026)
+
+[Plan T09-A](PLAN_RECHERCHE_TESTS_ACTIFS_2J.md), commit 29b5117bce04660f0740b43d520122c6a69a9ad0. Neuf ASM et sept XF3 ; demande normale et état logiciel B9 distincts du masque/valeur déjà étudiés ; 18/18 cibles dans fenêtres existantes, sélection par calibration lorsque forçage diagnostique absent. Pas de preuve électrique, de mesure de consommation ni de calibration active. Ne pas répéter le lot 132 ni reprendre B7 reporté après lot 200. T09 ouverte, 7/12 clôturées documentaire. Aucun run ni intégration.
