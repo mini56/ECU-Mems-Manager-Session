@@ -454,3 +454,6 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - [P08 — détail gauche, groupes DTC droite](PLAN_TRAVAIL_FIABILISATION_354.md) : [diff sources et tests](https://github.com/mini56/ECU-Mems-Manager-Session/compare/313117090de31811a07aa9663ad4bbe9dac70176...6a6fef8f471113d3e93acb1b0e01c4a6e1ceab26). Présentation 2J seule, contrôles préparés non exécutés ; pas de compteur seul ni hexadécimal visible.
 
 - [P08 — deux boutons effacement 2J](PLAN_TRAVAIL_FIABILISATION_354.md) : [diff sources et contrôle préparé](https://github.com/mini56/ECU-Mems-Manager-Session/compare/442f5d4a3a72eef245936a0c88b4757ee31cf82d...0598d6a44280f0a8fa229e02c62a9d65b62d52ee). Raccordement CB et relecture, autres générations inchangées, aucun run.
+
+
+P08 — Comparaison MM2/BIN : 10 blobs distincts, sept firmware, CB identique 10/10 ; 9 BIN égaux sur leur longueur, 2 octets différents dans le MM2 Kumschick. Agent indépendant confirme CB. Journal 20h43 : C9 seul, CB non testé. Voir [plan permanent](PLAN_TRAVAIL_FIABILISATION_354.md). Aucun changement source ni run ; ne pas répéter cette comparaison sans nouveaux fichiers.
