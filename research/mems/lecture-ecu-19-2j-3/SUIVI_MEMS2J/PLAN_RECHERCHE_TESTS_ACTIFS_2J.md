@@ -9,7 +9,7 @@
 | ☑ | T01 | Inventaire exhaustif des services 30/31/32 et des autres services pouvant lancer/lire un test | T01-G : inventaire documentaire clôturé ; 234/234 entrées 31 classées par format utile, 36 appels complémentaires résolus ; tri général et piste C8 contrôle ROM ; limites des longueurs strictes et fonctions à qualifier conservées | Relever tous les sélecteurs, variantes, pointeurs, formats, masques de session ; identifier les lacunes et doublons. |
 | ☑ | T02 | Déclenchement direct du test de régulation du ralenti | T02-B : clôture documentaire négative bornée ; neuf BIN, 432 sites directs contrôlés dont 270 nouveaux sites des trois états parents/alternatif ; pas de commande dédiée démontrée ; effets indirects à T03 | Tracer tous les chemins diagnostiques candidats, y compris routines en blocs de données ; prouver la commande ou documenter précisément les limites de la recherche. |
 | ☐ | T03 | Déclenchement indirect / répétition du test de ralenti | T03-D : 13 MM2 accessibles sur main, 10 images distinctes, 24 blocs lus, 7/9 ROM couvertes ; valeurs de référence relevées (500 ms par phase et forçage, mode principal sélectionné, seuils 40–350 ou 55–150/200 tr/min) ; T03-E : fenêtre de 30 octets calculée et transport SESSION 356 audité ; T03-F : cinq fenêtres de surveillance et limite de cadence établies ; validation matérielle reportée (T03 reste ouverte) | Démontrer transitions, redéclenchement, conditions, temporisations, seuils actifs, arrêt et retour normal ; comparer les autres voies. |
-| ☐ | T04 | Test interne moteur pas à pas et distinction du forçage B2 | T04-A : automate à cinq états, indicateurs distincts réussite/abandon, deux seuils et asymétrie des calculs établis 9/9 ; commande de lancement non démontrée | Distinguer autotest, position, forçage et résultat ; rechercher un déclenchement diagnostique et un arrêt sûr. |
+| ☐ | T04 | Test interne moteur pas à pas et distinction du forçage B2 | T04-A : automate à cinq états, indicateurs distincts réussite/abandon, deux seuils et asymétrie des calculs établis 9/9 ; T04-B : 24 blocs MM2, deux indicateurs déjà dans la fenêtre 21 octets, état à +13 de la fenêtre lambda ; commande de lancement non démontrée | Distinguer autotest, position, forçage et résultat ; rechercher un déclenchement diagnostique et un arrêt sûr. |
 | ☐ | T05 | Tests d'accélération, décélération et détection du débrayage | Sept XF3 : id_atest_ctrl_sv et id_dtest_ctrl_sv ; pas de commande active démontrée | Qualifier rôle, conditions, résultats et possibilité de sollicitation diagnostique, sans confondre stratégie normale et test atelier. |
 | ☐ | T06 | Test de charge inconnue au ralenti / apprentissage position de base | Sept XF3 : id_dbpos_load_tst_sv | Prouver rôle et résultat, voies de lecture et éventuelle commande de test distincte de l'apprentissage. |
 | ☐ | T07 | Autotest du calculateur | T01-G : C8 contrôle de somme ROM sur neuf BIN, lecture 33 C8 ; symbole kp_self_test_in_progress dans six XF3 ; portée, fraîcheur et autres autotests à qualifier | Identifier le service éventuel, contrôles réalisés, résultats, conditions et limites. |
@@ -19,7 +19,7 @@
 | ☐ | T11 | Arrêt, libération, service 32 et retour normal | Rapports 44/49 et lots 126–128, 141–152 : mécanismes déjà partiellement prouvés | Associer chaque test exploitable à un arrêt/libération sûr, vérifier session, timeout, ACK et retour d'état sans refaire les preuves existantes. |
 | ☐ | T12 | Bilan et proposition d'intégration | Non commencé | Classer toutes les fonctions distinctes : déclenchement prouvé, lecture seulement, non applicable, piste non prouvée ; citer les preuves et les validations réelles restantes. Aucune intégration sans accord. |
 
-Avancement : 2/12 étapes clôturées. T01 clôturée sur inventaire documentaire (T01-A à T01-G), T02 clôturée sur constat négatif borné (T02-A/B) ; T03 reportée non cochée — T03-A/B/C/D/E/F enregistrés ; T04 courante (T04-A enregistré) ; accès aux MM2 débloqué par le dépôt utilisateur, valeurs de référence extraites, clôture complète en attente des valeurs en service et de la répétition réelle ou d'une décision de report. Les résultats des travaux antérieurs sont des points de départ, pas de nouvelles découvertes ni des preuves de validation matérielle.
+Avancement : 2/12 étapes clôturées. T01 clôturée sur inventaire documentaire (T01-A à T01-G), T02 clôturée sur constat négatif borné (T02-A/B) ; T03 reportée non cochée — T03-A/B/C/D/E/F enregistrés ; T04 courante (T04-A/B enregistrés) ; accès aux MM2 débloqué par le dépôt utilisateur, valeurs de référence extraites, clôture complète en attente des valeurs en service et de la répétition réelle ou d'une décision de report. Les résultats des travaux antérieurs sont des points de départ, pas de nouvelles découvertes ni des preuves de validation matérielle.
 
 ## Registre permanent des résultats
 
@@ -43,6 +43,7 @@ Avancement : 2/12 étapes clôturées. T01 clôturée sur inventaire documentair
 | T03 | 07/12, T03-E | mems2jprotocol.h blob b730dcc4bda22d59bda0d73517c1fab3e3221ad3 ; offsets T02-A/T03-B | Lecture 23/63 existante | Fenêtre de 30 octets / 15 mots calculée sur neuf cartes ; expérience existante moteur arrêté seulement | Pointeur avant/après, corrélation et fraîcheur ; masque B5 distinct de B2 | Statique, pas de lecture ECU ni répétition validée | T03-E ci-dessous |
 | T03 | 07/12, T03-F | Adresses T02-B/T03-A/C/140 ; mems2jprotocol.h blob b730dcc4bda22d59bda0d73517c1fab3e3221ad3 | 23/63, cinq fenêtres de surveillance | 45/45 fenêtres dans les bornes ; 68–71 octets utiles ; minimum série 113,46–116,35 ms | Cycles et fraîcheur à observer ; pas de garantie de capture | Calcul documentaire, validation matérielle restante | T03-F ci-dessous |
 | T04 | 07/12, T04-A | Neuf BIN, sept XF3 archive ef3a6a52844fa535f903e58dc3a177de55db6ac3 | Moniteur interne id_mon_step_resp_sv | Cinq états, deux indicateurs, deux seuils, asymétrie des opérandes du calcul sur neuf BIN | Déclenchement/arrêt diagnostic non établis | Statique ; voie de lecture et valeurs actives à qualifier | T04-A ci-dessous |
+| T04 | 07/12, T04-B | Dix blobs MM2 main 69d6bffd ; 24 blocs ; mems2jprotocol.h b730dcc4 | 23/63 existant | 12 blocs 250/1, 2 blocs 255/1, 10 NOSELECT 10/10 ; 18/18 bits dans fenêtre existante, état à +13 de lambda | Aucun déclenchement ni arrêt prouvé | Valeurs de fichiers, pas de lecture réelle ; intégration non effectuée | T04-B ci-dessous |
 | T04–T08 | 06/12, état initial | 7 XF3 de l'archive primaire | Non établi | Symboles des tests internes recensés dans le tableau | À rechercher | Symboles uniquement pour les nouvelles pistes ; distinguer présence d'un symbole et fonction prouvée | Archive primaire |
 | T09–T11 | 06/12, état initial | Rapports et lots cités dans le tableau | 30/31/32 | Acquis antérieurs à conserver | Selon les lots | Pas de nouveau test matériel | [44](../44_MEMS2J_COMMANDES_ACTIVES_20261203.md), [49](../49_MEMS2J_SESSIONS_LONGUEURS_COMMANDES_20261203.md), [132](LOT_132_COMMANDES_ACTIONNEURS_SORTIES_INSTRUMENTS.md), [134](LOT_134_TESTS_INJECTEURS_BOBINES_C1_C2.md) |
 
@@ -871,3 +872,46 @@ Point important à vérifier avant toute interprétation : dans les neuf calculs
 ### 3. Suite ciblée
 
 Les adresses des indicateurs, état et mots d'entrée sont établies statiquement ; vérifier la voie 21/61 ou 23/63 et la présence éventuelle dans la SESSION 356, les producteurs des conditions, les chemins d'appel et l'existence d'une sollicitation diagnostique indépendante. Les deux seuils de calibration sont désormais localisés, valeurs MM2 à extraire dans le lot suivant sans refaire T03-D. Ne pas traiter B2 comme déclencheur du moniteur ni promettre un arrêt individuel. T04 ouverte. T03 reste reportée et non cochée. Aucun programme, DLL, affichage, test ou workflow modifié ; aucune commande ECU, compilation ou run.
+
+
+## T04-B — Valeurs MM2 du moniteur IAC et réutilisation des lectures existantes (07/12/2026)
+
+Base 6922099b924995a3f3330bcc5c5a5710555fc270. AGENTS.md et REGISTRE.md consultés (blobs inchangés c6b9c71075ef938562e89a6aec0f1278adf59c15 et bf6b7a63afd3928d771277d1df85e029c464c5ca), T04-A, lots 101/102 et 147–154 conservés. Sources : dix blobs MM2 distincts sur main au commit 69d6bffd7cd044a165ce87f1bdcac4d800cd8b71, offsets et bases déjà établis à T03-D et T04-A ; SESSION 356, mems2jprotocol.h blob b730dcc4bda22d59bda0d73517c1fab3e3221ad3. Nouveau travail limité aux deux mots du moniteur de réponse et à leurs voies de lecture ; pas de reprise des calibrations de régulation T03 ni des forçages B2.
+
+### 1. Deux seuils spécifiques dans les 24 blocs
+
+Lecture effective des dix MM2 en base64, contrôle SHA Git déclaré et longueur par rapport à l'inventaire T03-D. Décodage signé big endian des quatre octets aux bases connues + offset T04-A ; identifiants des blocs vérifiés dans leurs en-têtes. Sept ROM couvertes, deux sans image MM2 (KMJ7V001 et KSJBI009). Regroupement des résultats identiques ; chaque SHA et base reste traçable dans T03-D.
+
+| ROM | Offset A5+ (déplacement / facteur) | Blocs nommés (nombre avec doublons de blocs entre images distinctes) | Quatre octets nommés | Brut déplacement / facteur | NOSELECT |
+|---|---|---|---|---|---|
+| ADJMP002 | 0196/0198 | adhme002 (1) | 00 FA 00 01 | 250 / 1 | 10 / 10 |
+| ADJMP003 | 0196/0198 | adhme005 (1) | 00 FA 00 01 | 250 / 1 | 10 / 10 |
+| KMJ7P003 | 01B2/01B4 | knh7e012, kph7e012 (2) | 00 FF 00 01 | 255 / 1 | 10 / 10 |
+| KSJ3P008 | 01B0/01B2 | ksh3e005 (1) | 00 FA 00 01 | 250 / 1 | 10 / 10 |
+| KSJ3P010 | 01AC/01AE | ksh3e007 (3) | 00 FA 00 01 | 250 / 1 | 10 / 10 |
+| KSJBP005 | 0198/019A | ksh8e005, kshbe005 (2) | 00 FA 00 01 | 250 / 1 | 10 / 10 |
+| KSJBP007 | 0198/019A | ksh8e008, kshbe008 (4) | 00 FA 00 01 | 250 / 1 | 10 / 10 |
+
+Bilan : 12 blocs nommés à 250/1, deux à 255/1 ; dix NOSELECT à 10/10 (00 0A 00 0A). Le calcul de T04-A exige une différence interne de position strictement supérieure au seuil pour entrer dans la comparaison de régime. Le code multiplie cette différence brute par le second mot. Ne pas traiter 250 comme une course mécanique ni une valeur universelle : le XF3 de position donne 0,5 pas/unité, mais les définitions de calibration de ce moniteur donnent un facteur 1 et l'opérande asymétrique du calcul de réussite reste non expliqué. Les données brutes sont conservées sans transformation arbitraire. Ces valeurs ne sont pas un ordre de déplacement ni des seuils de panne PC. La sélection NOSELECT n'est pas présumée active. Les deux mots contigus pourraient être lus par une seule fenêtre 23/63 de quatre octets avec contrôle du pointeur avant/après (acquis 137/T03-E), sous réserve de plage et contexte valides ; aucune lecture réelle.
+
+### 2. Deux indicateurs déjà contenus dans la fenêtre courante
+
+Comparaison des adresses de T04-A aux fenêtres de mems2jprotocol.h 308–326, 344–402. Les 18/18 cibles (réussite et abandon sur neuf cartes) sont incluses dans les 21 octets déjà demandés lorsque la fenêtre est interrogée. Le code ne déclare pas de champs dédiés à ces deux bits dans le catalogue examiné ; le décodage de ces octets ne nécessiterait pas d'interrogation supplémentaire, sans présumer une réponse effectivement reçue ou une acquisition permanente. Les masques exacts restent ceux de T04-A. Ne pas les confondre avec idle_control_abort_flag, idle_test_pass_signal ou fuel_cranking_inhibited.
+
+| ROM | Fenêtre existante 21 octets | Offsets décimaux réussite/abandon | Base fenêtre lambda existante | Etat moniteur | Longueur minimale pour inclure état |
+|---|---|---|---|---|---:|
+| ADJMP002 | 056C–0580 | 12/12 | 04E4 | 04F1 | 14 |
+| ADJMP003 | 0576–058A | 12/12 | 04EE | 04FB | 14 |
+| KMJ7P003 | 0641–0655 | 12/12 | 05AD | 05BA | 14 |
+| KMJ7V001 | 0649–065D | 13/12 | 05B3 | 05C0 | 14 |
+| KSJ3P008 | 0590–05A4 | 13/12 | 0507 | 0514 | 14 |
+| KSJ3P010 | 058E–05A2 | 13/12 | 0505 | 0512 | 14 |
+| KSJBI009 | 05D0–05E4 | 13/12 | 0548 | 0555 | 14 |
+| KSJBP005 | 057C–0590 | 13/12 | 04F4 | 0501 | 14 |
+| KSJBP007 | 057C–0590 | 13/12 | 04F4 | 0501 | 14 |
+
+L'état du moniteur est systématiquement à +13 de la base lambda (lignes 285–306), quatre octets après la phase de régulation à +9. La fenêtre actuelle de 11 octets ne l'inclut pas ; une extension à 14 octets suffirait sur les neuf cartes. Ce n'est qu'une proposition documentaire, à contrôler contre les contraintes de rotation, corrélation, portée par page et longueurs des autres fenêtres avant une intégration autorisée. Les mots de position/régime d'entrée et résultats intermédiaires ne sont pas ajoutés ici. Ne pas augmenter le polling normal sans besoin démontré.
+
+### 3. Limites et prochaine recherche
+
+Deux paramètres extraits, deux indicateurs exploitables dans une fenêtre déjà existante, une piste de lecture de l'état sans nouvelle demande. Aucun DTC, déclenchement actif ou arrêt individuel démontré. Recherche directe 21/61 encore à qualifier (rapport 36 retrouvé : 36_MEMS2J_LECTURES_LAYOUTS_20261203.md, bases des 295 descripteurs ; pas de nouveau balayage effectué ici). Suite : vérifier les appels du moniteur, la relation exacte avec B2 et les producteurs des conditions, puis contrôler les voies 21 et les mesures restantes. Aucun code, DLL, affichage, test ou workflow modifié ; aucune commande ECU, compilation ou run. T03 demeure reportée non cochée ; T04 ouverte.
