@@ -6,7 +6,7 @@
 
 | Fait | Étape | Recherche | Résultat initial / preuve existante | Critère de clôture |
 |---|---|---|---|---|
-| ☐ | T01 | Inventaire exhaustif des services 30/31/32 et des autres services pouvant lancer/lire un test | T01-E : réception amont consolidée par acquis 50/124/136 ; 13/14 relayés vers Jatco sur les deux ROM déclarantes ; autres services et formats par routine à qualifier | Relever tous les sélecteurs, variantes, pointeurs, formats, masques de session ; identifier les lacunes et doublons. |
+| ☐ | T01 | Inventaire exhaustif des services 30/31/32 et des autres services pouvant lancer/lire un test | T01-F : balayage des 234 entrées 31 et accès aux paramètres, 124 positifs, 108 sans accès supplémentaire repéré, 2 refus ; appels indirects et tri final des services restant à qualifier | Relever tous les sélecteurs, variantes, pointeurs, formats, masques de session ; identifier les lacunes et doublons. |
 | ☐ | T02 | Déclenchement direct du test de régulation du ralenti | Lots 101/102 : lecture ; neuf ASM : une voie d'appel directe de l'automate par ROM, aucune commande dédiée démontrée | Tracer tous les chemins diagnostiques candidats, y compris routines en blocs de données ; prouver la commande ou documenter précisément les limites de la recherche. |
 | ☐ | T03 | Déclenchement indirect / répétition du test de ralenti | B5 : action sur autorisation de régulation (lot 133), pas un ordre de test prouvé ; C5/C6 : corrections avance/consigne régime, pas un lancement prouvé | Démontrer transitions, redéclenchement, conditions, temporisations, seuils actifs, arrêt et retour normal ; comparer les autres voies. |
 | ☐ | T04 | Test interne moteur pas à pas et distinction du forçage B2 | Sept XF3 : id_stest_entry_posn/speed ; lots 147–154 : forçage et retour IAC | Distinguer autotest, position, forçage et résultat ; rechercher un déclenchement diagnostique et un arrêt sûr. |
@@ -19,7 +19,7 @@
 | ☐ | T11 | Arrêt, libération, service 32 et retour normal | Rapports 44/49 et lots 126–128, 141–152 : mécanismes déjà partiellement prouvés | Associer chaque test exploitable à un arrêt/libération sûr, vérifier session, timeout, ACK et retour d'état sans refaire les preuves existantes. |
 | ☐ | T12 | Bilan et proposition d'intégration | Non commencé | Classer toutes les fonctions distinctes : déclenchement prouvé, lecture seulement, non applicable, piste non prouvée ; citer les preuves et les validations réelles restantes. Aucune intégration sans accord. |
 
-Avancement : 0/12 étapes clôturées. T01 courante — T01-A, T01-B, T01-C, T01-D et T01-E enregistrés. Les résultats des travaux antérieurs sont des points de départ, pas de nouvelles découvertes ni des preuves de validation matérielle.
+Avancement : 0/12 étapes clôturées. T01 courante — T01-A, T01-B, T01-C, T01-D, T01-E et T01-F enregistrés. Les résultats des travaux antérieurs sont des points de départ, pas de nouvelles découvertes ni des preuves de validation matérielle.
 
 ## Registre permanent des résultats
 
@@ -30,6 +30,7 @@ Avancement : 0/12 étapes clôturées. T01 courante — T01-A, T01-B, T01-C, T01
 | T01 | 07/12, T01-C | 8 BIN supplémentaires, adresses T01-A ; 64 constructeurs, 8 cibles D7 | 33 C0/C1/C8/D2/D4/D5/D7/DA | Structures de réponse homologues à KMJ7V001 ; D2 et DA lisent la même source | 73 : 1/3/1/2/8/1/0/2 octets de données ; D7 sans sélecteur | Statique 9/9 avec T01-B ; réception et autres services à qualifier | T01-C ci-dessous |
 | T01 | 07/12, T01-D | 9 BIN, adresses ci-dessous | 31/33, sélection et contrôle de session | 18 répartiteurs sans comparaison locale de longueur exacte ; 8 à tables et 1 direct par service | Contrôle de longueur amont non établi ; formats par routine à qualifier | Statique, aucun nouveau test physique | T01-D ci-dessous |
 | T01 | 07/12, T01-E | 9 BIN (branches 13/14), 2 BIN et 2 XF3 (chaîne Jatco) ; acquis 50/124/136 | 13/14, réception amont 31/33 | 13/14 : relais de diagnostic Jatco, 2/9 déclarés ; récepteur vérifie enveloppe, pas longueur spécifique établie | 13 : construction depuis tampon Jatco ; 14 : sens exact à qualifier | Statique ; pas de nouveau test moteur ; acquis RX non recomptés | T01-E ci-dessous |
+| T01 | 07/12, T01-F | 9 BIN, 234 entrées 31, pointeurs T01-B et preuves ci-dessous | Paramètres 31, accès absolus longs, indexés, D5 indirect | 124 entrées avec accès repéré, 108 sans accès repéré, 2 refus ; CC deux branches | Longueurs utiles 3/4/5/7/11/17, pas preuve de validation stricte | Statique, balayage local non exhaustif transitivement ; aucun nouveau test physique | T01-F ci-dessous |
 | T02 | 06/12, état initial | 9 ASM, adresses du lot 102 ; ADJMP002 10A394–10A41C, 10881E–1089DE | Non établi | Automate appelé par la stratégie de ralenti ; 12 écritures directes de phase par ROM (8 progression, 4 remise à zéro) | Signal et phase lisibles ; aucune commande directe prouvée | Analyse statique ; pas de validation physique ; les accès indirects ne sont pas exclus | [101](LOT_101_INTEGRATION_TEST_RALENTI.md), [102](LOT_102_INTEGRATION_PHASE_MESURES_RALENTI.md) |
 | T03 | 06/12, état initial | 9 ASM, lot 133 ; ADJMP002 10A61A, 10A66C, 10A6DE | 30 B5 | Forçage de l'autorisation de régulation, pas de lancement dédié établi | Libération logique ; redéclenchement et arrêt du test non démontrés | Analyse statique ; pas de preuve matérielle | [133](LOT_133_ACTIONNEURS_B5_B6_JATCO_C2.md) |
 | T04–T08 | 06/12, état initial | 7 XF3 de l'archive primaire | Non établi | Symboles des tests internes recensés dans le tableau | À rechercher | Symboles uniquement pour les nouvelles pistes ; distinguer présence d'un symbole et fonction prouvée | Archive primaire |
@@ -296,3 +297,65 @@ Les appels BSR.L sont résolus depuis PC+2 avec déplacement signé. Exemple KMJ
 ### Bilan
 
 Deux services classés hors des tests moteur démontrés, pas deux nouvelles fonctions moteur ni une preuve de disponibilité physique. La réception générale est consolidée à partir des acquis ; les longueurs par routine, le tri des autres services et les contrôles complémentaires restent ouverts. T01 non clôturée ; T02 non commencée. Aucune modification du programme, DLL, affichage, test ou workflow, aucune commande ECU, compilation ou run. Validation matérielle non réalisée.
+
+
+## T01-F — Inventaire des paramètres utiles du service 31 (07/12/2026)
+
+AGENTS.md, REGISTRE.md, T01-A à E, lots 70 et 120 consultés. Sources primaires : neuf BIN de l'archive ef3a6a52844fa535f903e58dc3a177de55db6ac3. Les longueurs des C1/C2 et CB sont des acquis des lots 134/136 et 70 ; ne pas les compter comme découvertes nouvelles.
+
+Méthode : extraction des 234 entrées depuis les matrices T01-B (7 × 26 + 25 + 27). Lecture directe des BIN décodés depuis base64, base ROM 100000 hex. Balayage aligné des opérandes absolus longs correspondant aux indices 3 à 12 des tampons (bases T01-D), puis recherche d'opérandes indexés à base courte pour indices 0 à 20, depuis le pointeur de routine jusqu'au premier RTS aligné, prochain pointeur ou limite de 650 octets. Vérification des deux appels C1 et D5 de KMJ7V001, des accès indexés C7 et CC et des lectures séquentielles CB/D5. Ce n'est pas un désassemblage transitif exhaustif : les branches au-delà du premier RTS, les autres sous-routines, les accès indirects et d'autres modes d'adressage peuvent contenir des paramètres supplémentaires. L'absence de motif n'est donc pas une preuve de format minimal ni de rejet des autres longueurs.
+
+### Résultats
+
+| Sélecteur(s) | Couverture des accès identifiés | Plus grand indice du tampon constaté | Contenu utile correspondant (SID inclus, hors longueur/checksum) |
+|---|---:|---:|---|
+| C1/C2 | 9/9 chacun | 3 | 3 (acquis 134/136) |
+| C5/C6 | 9/9 chacun | 4 | 4 |
+| C7 | 9/9 | 3 (indexé) | 3 |
+| CB | 9/9 | 17 (15 masques séquentiels, lot 70) | 17 (acquis 70) |
+| CC | 9/9 | 5 ou 11, selon branche | 5 ou 11 |
+| CD | 9/9 | 7 | 7 |
+| D2 | 9/9 | 5 | 5 |
+| D5 | 9/9 | 3 | 3 (lecture répétée du même octet) |
+| D7 | 9/9 | 4 | 4 |
+| D8 | 9/9 | 3 | 3 |
+| D9 | 9/9 | 4 | 4 |
+| DB | 7/7 entrées déclarées | 4 | 4 |
+| C0/C3/C4/C8/C9/CF/D0/D1/D3/D4/D6/DA | 9/9 chacun | Aucun accès supplémentaire repéré dans corps local | Non conclu par ce balayage (C9 déjà prouvé : 2 au lot 124) |
+| CA/CE | 2 entrées KMJ7V001 | Refus explicite (T01-B) | Sans objet |
+
+Bilan de couverture : 13 sélecteurs communs avec accès supplémentaire repéré × 9 ROM + 7 entrées DB = 124 ; 12 sélecteurs communs sans motif supplémentaire repéré × 9 = 108 ; 2 refus explicites = 234. Aucune conclusion de sécurité ou de disponibilité matérielle ne découle de ce comptage. Le nombre d'entrées ne représente pas le nombre de nouveaux tests. Les indices 0/1/2 désignent longueur/SID/sélecteur. Les indices utiles les plus élevés définissent la longueur minimale nécessaire pour les accès repérés, pas une validation stricte de cette longueur. Pour CD et D2, l'indice 3 n'est pas interprété à partir de ces seules lectures.
+
+### Adresses probantes : accès aux paramètres (exemples reproductibles)
+
+| ROM | C5 | C6 | C7 (opérande indexé) | CC (premier opérande indexé de boucle) | CD (dernier octet) | D2 (dernier octet) | D9 (dernier octet) |
+|---|---|---|---|---|---|---|---|
+| ADJMP002 | 1121A2 | 1121D8 | 112216 | 111E34 | 111ECA | 111F34 | 11206E |
+| ADJMP003 | 112294 | 1122CA | 112308 | 111F26 | 111FBC | 112026 | 112160 |
+| KMJ7P003 | 11371C | 113752 | 113790 | 1133AE | 113444 | 1134AE | 1135E8 |
+| KMJ7V001 | 10ED98 | 10EDCE | 10EE0C | 10E116 | 10E1AC | 10E216 | 10E27A |
+| KSJ3P008 | 11293A | 112970 | 1129AE | 1125D2 | 112668 | 1126D2 | 11280C |
+| KSJ3P010 | 112966 | 11299C | 1129DA | 1125F8 | 11268E | 1126F8 | 112832 |
+| KSJBI009 | 11254E | 112584 | 1125C2 | 1121E0 | 112276 | 1122E0 | 11241A |
+| KSJBP005 | 112506 | 11253C | 11257A | 112198 | 11222E | 112298 | 1123D2 |
+| KSJBP007 | 112564 | 11259A | 1125D8 | 1121F6 | 11228C | 1122F6 | 112430 |
+
+Les colonnes C7/CC donnent l'adresse du mot d'extension indexé (11A0/41A0), non le début de l'instruction. Exemples ADJMP002 : C7 à 11220E commence par 323C 0003 0C30 00FF 11A0 0546 ; l'index vaut 3. La deuxième comparaison porte aussi sur cet index. KSJBP007 : début réel 1125D0 (1125CE est le RTS précédent). CC : le pointeur 111E02 lit l'indice 3, puis la branche à quatre mots commence par 343C0000 6004 06420001 0C420003 6E24 3802 E34C 06440004 103041A00546 E148 06440001 123041A00546. Signature homologue constatée dans les neuf BIN. L'index de mot 0..3 est doublé, augmenté de 4, puis le second octet est lu à l'indice suivant, soit indices 4..11. L'autre branche lit l'indice 3 puis 4/5. L'effet exact de CC n'est pas attribué ici. C7 était déjà associé à la correction de richesse au lot 120.
+
+| ROM | D5 (début accès) | D7 (premier accès) | D8 (premier accès) | DB (premier accès) |
+|---|---|---|---|---|
+| ADJMP002 | 111AD4 | 112370 | 112416 | 1124A6 |
+| ADJMP003 | 111BC6 | 112462 | 112508 | 112598 |
+| KMJ7P003 | 112F22 | 1138EA | 113990 | 113A20 |
+| KMJ7V001 | 101EF8 | 10EF7A | 10EFDE | absent |
+| KSJ3P008 | 112340 | 112B08 | 112BAE | absent |
+| KSJ3P010 | 112298 | 112B34 | 112BDA | 112C6A |
+| KSJBI009 | 111E80 | 11271C | 1127C2 | 112852 |
+| KSJBP005 | 111E38 | 1126D4 | 11277A | 11280A |
+| KSJBP007 | 111E96 | 112732 | 1127D8 | 112868 |
+
+D5 KMJ7V001 : entrée 10E258 = 61FF FFFF3C9C 4E75 ; déplacement signé depuis PC+2 conduit à 101EF6, dont 4280 207C 00000626 1210 lit l'indice 3. Le corps homologue aux huit autres utilise cet octet plusieurs fois et une table ROM ; ne pas le confondre avec une lecture de données supplémentaire du message. D7 ADJMP002 : 112370 123900000549 E149 C2390000054A ; D8 : 112416 123900000549. CB : les 15 octets et les cinq masques sont établis dans le lot 70, pas de nouveau décompte.
+
+### Limites et suite
+
+La qualification de longueur par accès local est bien avancée ; il reste à établir les appels indirects pertinents pour les 108 entrées sans motif, à trier les autres services non 30–33 et à vérifier les éventuels doublons et dépendances. Les fonctions détaillées (notamment CC) relèvent des étapes dédiées T02–T11. T01 non clôturée. Aucun code, DLL, affichage, test ou workflow modifié. Aucun run, compilation, émission de commande ECU ni validation matérielle. Les adresses de preuve ne constituent pas une liste d'autorisation par firmware.
