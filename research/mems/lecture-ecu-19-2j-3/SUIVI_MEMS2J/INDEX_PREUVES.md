@@ -441,3 +441,6 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 
 
 - [F02-C — audit CB/C9](PLAN_TRAVAIL_FIABILISATION_356.md#f02-c--audit-des-commandes-cbc9-et-réponses-07122026) : mems2jprotocol.h 7f0f7a5c2cb9e030cdcbf34d9adff30b3fa6539e, memsinterface.cpp 60009cf370894e357db11bdacc12fd590dee0b31, memsinterface_dispatch.cpp 94–171. Anomalies de qualification des réponses et de séquencement, corrections à poursuivre. Aucun essai ni run.
+
+
+- [F02-C2 — corrections CB/C9](PLAN_TRAVAIL_FIABILISATION_356.md) : [diff sources et tests](https://github.com/mini56/ECU-Mems-Manager-Session/compare/86a99cb03eb49f058e50770ffd2215cb20d3060a...7ed5cf65e56392896e68e2fb089384f5cacc5d69), six commits source/test, contrôles ciblés préparés, aucun test exécuté. Format CB non contraint arbitrairement, F02 ouverte 1/14.
