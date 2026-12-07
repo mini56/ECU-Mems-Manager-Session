@@ -7,6 +7,7 @@ bool uiShellNavigationReady(QMainWindow *window, bool requireVisible);
 // The MainWindow owns the UI shell lifecycle; this module builds and sizes it.
 void buildUiShell(QMainWindow *window);
 void resizeUiShell(QMainWindow *window);
+void setUiConnectionProgress(QMainWindow *window,bool active);
 void retranslateUiShell(QMainWindow *window);
 void refreshUiShellTheme(QMainWindow *window);
 #endif
