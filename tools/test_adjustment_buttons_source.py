@@ -88,3 +88,28 @@ assert 'button->maximumWidth()-24' not in settings
 assert '?208:' not in settings
 assert "fitSettingsControlText(page,adjust);" in settings
 print("RESET_SAVE_BUTTONS_PROTOCOL_ELIGIBILITY_AND_TRANSLATED_WIDTH_SOURCE_PASS")
+
+# MEMS 2J historical ECU DTCs must not be confused with legacy local history.
+clear_recorded=w.split("void MainWindow::clearRecordedAnomalies()",1)[1].split("void MainWindow::onRecordedAnomaliesCleared(",1)[0]
+assert 'm_clearRecordedAnomalies, SIGNAL(clicked()), this, SLOT(clearRecordedAnomalies())' in w
+assert 'm_clearFaultsButton, SIGNAL(clicked()), m_mems, SLOT(onFaultCodesClearRequested())' in w
+route_2j, legacy=clear_recorded.split("m_recordedAnomalyClearPending=true;",1)
+assert "m_mems->ecuFamily()==MemsEcuFamily::Mems2J" in route_2j
+assert route_2j.count('QMetaObject::invokeMethod(m_mems,"onFaultCodesClearRequested",Qt::QueuedConnection)')==1
+assert route_2j.index("!m_mems->isConnected()")<route_2j.index("MemsEcuFamily::Mems2J")
+assert "clearLocalRecordedAnomalies" not in route_2j
+assert route_2j.index("onFaultCodesClearRequested")<route_2j.rindex("return;")
+assert 'QMetaObject::invokeMethod(m_mems,"clearLocalRecordedAnomalies",Qt::QueuedConnection)' in legacy
+clear_worker=m.split("void MEMSInterface::onFaultCodesClearRequested()",1)[1].split("void MEMSInterface::onSaveAdjustmentsRequested()",1)[0]
+assert clear_worker.count("guardedClearFaults()")==1
+assert "if (!isConnected())" in clear_worker
+clear_dispatch=dispatcher.split("bool MEMSInterface::guardedClearFaults()",1)[1].split("bool MEMSInterface::guardedResetCommand(",1)[0]
+assert clear_dispatch.count("m_mems2j->clearFaults(")==1
+assert clear_dispatch.count("m_mems2j->readFaultsAfterClear(")==1
+assert clear_dispatch.index("m_mems2j->clearFaults(")<clear_dispatch.index("if(ok)")<clear_dispatch.index("m_mems2j->readFaultsAfterClear(")
+assert "CLEAR2J_CB_ACK_RELECTURE_5_HISTORIQUES_ZERO" in clear_dispatch
+assert "CLEAR2J_CB_ACK_RELECTURE_HISTORIQUES_NON_NULS" in clear_dispatch
+assert "CLEAR2J_CB_ACK_RELECTURE_NON_CONCLUANTE" in clear_dispatch
+assert 'QByteArray command=QByteArray::fromHex("31cb");' in protocol2j
+assert 'faultClearAcknowledged(reply)' in protocol2j
+print("MEMS2J_BOTH_CLEAR_BUTTONS_ECU_CB_READBACK_SOURCE_PASS")
