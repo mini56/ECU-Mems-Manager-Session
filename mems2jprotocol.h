@@ -777,7 +777,8 @@ inline bool unpack(const QByteArray &packet, QByteArray *payload)
 }
 // Shared parser: preserve incomplete frames, strip the last echo and
 // accept only an envelope with a verified length and checksum.
-inline bool takeFramedPayload(QByteArray &buffer,const QByteArray &lastSent,QByteArray *payload)
+inline bool takeFramedPayload(QByteArray &buffer,const QByteArray &lastSent,QByteArray *payload,
+                              bool *corruptExpectedOrdinary=nullptr)
 {
     while(!buffer.isEmpty()){
         if(!lastSent.isEmpty()&&buffer.startsWith(lastSent)){
@@ -790,6 +791,12 @@ inline bool takeFramedPayload(QByteArray &buffer,const QByteArray &lastSent,QByt
         const auto candidate=buffer.left(n+2);
         QByteArray decoded;
         if(!unpack(candidate,&decoded)){
+            // Only a complete envelope with the expected ordinary service
+            // and ID is evidence for a bounded retry. Never accept its data.
+            if(corruptExpectedOrdinary&&lastSent.size()==4&&byte(lastSent,0)==2&&
+               byte(lastSent,1)==0x21&&unpack(lastSent,nullptr)&&n>=2&&
+               byte(candidate,1)==0x61&&byte(candidate,2)==byte(lastSent,2))
+                *corruptExpectedOrdinary=true;
             // A service 23 positive envelope has a payload length of
             // 1 + the requested byte count. If that independent length
             // agrees, discard the entire damaged envelope instead of
@@ -2246,6 +2253,16 @@ inline bool waitConnectionGap(int minimumMs,Clock elapsed,Pause pause,Stop stop)
 // retransmitting or replacing the request/response context.
 inline constexpr int passiveReadGapMs(){return connectionGapMs(false);}
 inline constexpr int passiveReadTimeoutMs(){return 400+passiveReadGapMs();}
+// F01-D: after a real receive deadline and the existing quiet interval,
+// permit at most one retry per cycle of an already scheduled ordinary
+// read whose matching envelope failed checksum validation. No 23 resend,
+// no retry of a refusal, pending request, partial write or silent timeout.
+inline bool ordinaryCorruptionRetryAllowed(ReplyStatus status,bool expired,bool corrupt,
+                                          bool pendingExpired,bool ramWaiting,bool used,
+                                          bool stop,bool queuedRx){
+    return status==ReplyStatus::Timeout&&expired&&corrupt&&!pendingExpired&&
+        !ramWaiting&&!used&&!stop&&!queuedRx;
+}
 // A checksum-validated pending reply is not a terminal refusal. Extend
 // only this same passive request, with one absolute ceiling (not a
 // deadline restarted by each additional pending reply).
@@ -2441,6 +2458,7 @@ public:
         const bool temperatureGroupScheduled=ids.mid(0,scheduled).contains(0x00);
         PollCoverage coverage;
         bool rpmAttempted=false;
+        bool corruptionRetryUsed=false;
         for(int index=0;index<ids.size();++index)
         {
             const quint8 id=ids.at(index);
@@ -2452,7 +2470,14 @@ public:
             QByteArray payload;
             payload.append(char(0x21)); payload.append(char(id));
             QByteArray reply;
-            const Status status = passiveReadExchange(payload,payloadPrefix(id),cancelled,&reply);
+            Status status=passiveReadExchange(payload,payloadPrefix(id),cancelled,&reply);
+            if(ordinaryCorruptionRetryAllowed(status,m_readDeadlineExpired,m_corruptExpectedOrdinary,
+                    m_passivePendingExpired,m_ram.waiting(),corruptionRetryUsed,
+                    cancelled()||!transportUsable(),m_serial.bytesAvailable()>0)){
+                corruptionRetryUsed=true;
+                reply.clear();
+                status=passiveReadExchange(payload,payloadPrefix(id),cancelled,&reply);
+            }
             const bool received=status==Status::Positive||status==Status::StoppedPositive;
             if(!received){
                 if(id==0x19)noteFaultReadFailure(&m_values);
@@ -3028,6 +3053,7 @@ private:
                                QByteArray *reply,bool *mayHaveSent=nullptr){
         if(mayHaveSent)*mayHaveSent=false;
         m_passivePendingExpired=false;
+        m_corruptExpectedOrdinary=false;
         const auto stop=[this,&cancelled](){return cancelled()||!transportUsable();};
         return runPassiveRead([&](int timeout){
             return exchange(command,positive,timeout,cancelled,reply,mayHaveSent,nullptr,&m_passivePendingExpired);
@@ -3099,7 +3125,8 @@ private:
             // Validate bytes already acquired even if the request has stopped.
             // Never perform an additional serial read after that boundary.
             QByteArray payload;
-            while(takeFramedPayload(m_receive,m_lastSent,&payload))
+            while(takeFramedPayload(m_receive,m_lastSent,&payload,
+                    service==0x21&&pendingExpired?&m_corruptExpectedOrdinary:nullptr))
             {
                 if(isRamReply(payload)){
                     if(service==0x23&&m_ram.waiting()&&responsePendingForService(payload,service))
@@ -3168,6 +3195,7 @@ private:
     bool m_ramRecoveryReady=false;
     QElapsedTimer m_ramRecoveryProbeTimer;
     bool m_passivePendingExpired=false;
+    bool m_corruptExpectedOrdinary=false;
     bool m_ramRecoveryUnsafeAfterActuation=false;
 };
 }
