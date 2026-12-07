@@ -463,3 +463,6 @@ P08 — Divergence MEMS Mapper 26/27 : neuf BIN contrôlés directement (descrip
 
 
 P08 — MEMSTools(7).zip / MEMS Mapper EU2.32 analysé directement, SHA256 cd0c9f784fe6cd055fe688817a3acb323010695314d4923cf93dda88ebae9384. Clic AB99D0, boucle 9BD146 renouvelle 10 A0 puis 27 01 et 27 02 si graine non nulle avant CB (9BD156, VMT 708EE4, 726A14) ; relecture cyclique 9BD203. Notre code fait CB directement après préflight RX/RAM, authentification à connexion seulement. Différence démontrée, cause matérielle non prouvée. Ne pas refaire l'extraction ou le décodage CB ; voir [plan permanent](PLAN_TRAVAIL_FIABILISATION_354.md). Aucun changement source ni run.
+
+
+P08 — Correction autorisée de l'effacement MEMS 2J : renouvellement 10A0/2701/2702 si nécessaire avant CB, délai NRC 78 effectivement prolongé (10000 ms par défaut, délai ECU si présent, plafond), ACK 71CB et relecture conservés. Preuves Mapper relues, voir [plan permanent](PLAN_TRAVAIL_FIABILISATION_354.md). Sources et tests préparés, sans run, sans validation matérielle. Ne pas répéter le décodage CB ; vérifier le résultat sur calculateur.

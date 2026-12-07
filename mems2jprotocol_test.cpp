@@ -453,6 +453,54 @@ int main(int argc, char **argv)
             !mutationPreflightReady(true,0,1,false,false)&&!mutationPreflightReady(true,0,0,true,false)&&
             !mutationPreflightReady(true,0,0,false,true),"CB/C9 unresolved context or serial queue prevents TX");
     }
+    // Mapper comparison: exercise the exact CB preflight helper with a fake
+    // exchange. These are synthetic responses, not a physical ECU test.
+    {
+        using S=ReplyStatus;
+        const auto exercise=[&](const QList<QByteArray> &responses,int failAt,bool stopAtPause,
+                                QList<QByteArray> &requests,bool &recovery){
+            int i=0;
+            return renewFaultClearSession(
+                [&](const QByteArray &request,const QByteArray &,QByteArray *reply,bool *sent){
+                    requests.append(request);*sent=true;
+                    const int at=i++;
+                    if(at==failAt)return S::Timeout;
+                    *reply=responses.value(at);
+                    return reply->startsWith(QByteArray::fromHex("7f"))?S::Negative:S::Positive;
+                },[&](){return !stopAtPause;},[](){return false;},&recovery);
+        };
+        QList<QByteArray> req;bool recovery=false;
+        const auto session=QByteArray::fromHex("50a0");
+        const auto nonzero=QByteArray::fromHex("67011234");
+        const auto zero=QByteArray::fromHex("67010000");
+        const auto keyOk=QByteArray::fromHex("6702");
+        ok&=require(exercise({session,nonzero,keyOk},-1,false,req,recovery)&&!recovery&&
+            req==QList<QByteArray>{QByteArray::fromHex("10a0"),QByteArray::fromHex("2701"),QByteArray::fromHex("27028247")},
+            "CB renew session then seed then computed key");
+        req.clear();
+        ok&=require(exercise({session,zero},-1,false,req,recovery)&&!recovery&&req.size()==2,
+            "CB zero seed skips key");
+        req.clear();
+        ok&=require(!exercise({QByteArray::fromHex("7f1010")},-1,false,req,recovery)&&!recovery&&req.size()==1,
+            "CB terminal session refusal prevents security and clear");
+        req.clear();
+        ok&=require(!exercise({},0,false,req,recovery)&&recovery&&req.size()==1,
+            "CB uncertain session request requires recovery");
+        req.clear();
+        ok&=require(!exercise({session,QByteArray::fromHex("670112")},-1,false,req,recovery)&&recovery&&req.size()==2,
+            "CB truncated seed stops transaction");
+        req.clear();
+        ok&=require(!exercise({session,nonzero,QByteArray::fromHex("7f2735")},-1,false,req,recovery)&&recovery&&req.size()==3,
+            "CB key refused prevents clear");
+        req.clear();
+        ok&=require(!exercise({session},-1,true,req,recovery)&&recovery&&req.size()==1,
+            "CB cancelled between stages prevents clear");
+        ok&=require(faultClearPendingWindow(QByteArray::fromHex("7f3178"))==10000&&
+            faultClearPendingWindow(QByteArray::fromHex("7f317800fa"))==250&&
+            faultClearPendingDeadline(900,66435,QByteArray::fromHex("7f3178"))==10900&&
+            faultClearPendingDeadline(66000,66435,QByteArray::fromHex("7f3178"))==66435,
+            "CB pending extends same receive window with absolute ceiling");
+    }
     // Report 46: CB and C9 share the short positive response constructor.
     {
         QByteArray payload;

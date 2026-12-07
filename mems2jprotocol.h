@@ -2315,6 +2315,53 @@ inline bool ordinaryCorruptionRetryAllowed(ReplyStatus status,bool expired,bool 
 inline bool responsePendingForService(const QByteArray &payload,quint8 service){
     return payload.size()>=3&&byte(payload,0)==0x7f&&byte(payload,1)==service&&byte(payload,2)==0x78;
 }
+// Explicit CB transaction only: Mapper waits 10 s for a pending answer,
+// or uses a two-byte time advertised by the ECU. A single absolute ceiling
+// prevents a permanently pending transaction from holding the worker forever.
+inline int faultClearPendingWindow(const QByteArray &payload){
+    return payload.size()>=5?int(u16(payload,3)):10000;
+}
+inline int faultClearPendingDeadline(int now,int ceiling,const QByteArray &payload){
+    return qMin(ceiling,now+faultClearPendingWindow(payload));
+}
+// The same session/access negotiation used at connection, but repeated
+// immediately before the explicit clear. No firmware whitelist, no retry.
+template<class Exchange,class Pause,class Stop>
+inline bool renewFaultClearSession(Exchange exchange,Pause pause,Stop stop,bool *recovery){
+    using S=ReplyStatus;
+    if(recovery)*recovery=false;
+    bool sessionChanged=false;
+    QByteArray reply;
+    const auto fail=[&](){if(recovery&&sessionChanged)*recovery=true;return false;};
+    const auto stage=[&](const QByteArray &request,const QByteArray &positive){
+        if(stop())return fail();
+        reply.clear();
+        bool sent=false;
+        const auto status=exchange(request,positive,&reply,&sent);
+        if(status!=S::Positive||!reply.startsWith(positive)||stop()){
+            const bool refused=status==S::Negative&&reply.size()==3&&
+                byte(reply,0)==0x7f&&byte(reply,1)==byte(request,0)&&byte(reply,2)!=0x78;
+            if(recovery&&(sessionChanged||(sent&&!refused)))*recovery=true;
+            return false;
+        }
+        sessionChanged=true;
+        return true;
+    };
+    if(!stage(QByteArray::fromHex("10a0"),QByteArray::fromHex("50")))return false;
+    if(!pause()||stop())return fail();
+    if(!stage(QByteArray::fromHex("2701"),QByteArray::fromHex("6701")))return false;
+    if(reply.size()<4)return fail();
+    const quint16 seed=u16(reply,2);
+    if(!pause()||stop())return fail();
+    if(seed!=0){
+        const quint16 key=generateKey(seed);
+        QByteArray request=QByteArray::fromHex("2702");
+        request.append(char(key>>8));request.append(char(key&0xffu));
+        if(!stage(request,QByteArray::fromHex("6702")))return false;
+        if(!pause()||stop())return fail();
+    }
+    return true;
+}
 inline int passiveReceiveBudget(int normal,bool pending,bool passive){
     return pending&&passive?2*normal:normal;
 }
@@ -2954,11 +3001,30 @@ public:
         if(receipt)*receipt=Status::Timeout;
         if(mayHaveSent)*mayHaveSent=false;
         if(!prepareExplicitMutation(cancelled,true))return false;
+        // Match the explicit diagnostic-clear sequence observed in Mapper.
+        // Each stage must terminate before another request can be submitted.
+        const auto stopped=[&](){return cancelled()||!transportUsable()||
+            manualReconnectRequiredAfterActuation();};
+        const auto pause=[&](){
+            QElapsedTimer gap;gap.start();
+            return waitConnectionGap(connectionGapMs(false),[&](){return gap.elapsed();},
+                [](int ms){QThread::msleep(static_cast<unsigned long>(ms));},stopped);
+        };
+        bool recovery=false;
+        const bool renewed=renewFaultClearSession(
+            [&](const QByteArray &request,const QByteArray &positive,QByteArray *response,bool *sent){
+                return exchange(request,positive,900,cancelled,response,sent,nullptr,nullptr,true,true);
+            },pause,stopped,&recovery);
+        if(!renewed){
+            if(recovery)m_mutationRecoveryRequired=true;
+            return false;
+        }
         QByteArray command=QByteArray::fromHex("31cb");
         command.append(QByteArray(15,char(0)));
         QByteArray reply;
         bool sent=false;
-        const Status status=exchange(command,QByteArray::fromHex("71cb"),1000,cancelled,&reply,&sent);
+        const Status status=exchange(command,QByteArray::fromHex("71cb"),1000,cancelled,&reply,&sent,
+            nullptr,nullptr,true,true);
         if(receipt)*receipt=status;
         if(mayHaveSent)*mayHaveSent=sent;
         if(acknowledgement)*acknowledgement=reply;
@@ -3228,7 +3294,8 @@ private:
     Status exchange(const QByteArray &command, const QByteArray &positive,
                     int timeout, const std::function<bool()> &cancelled,
                     QByteArray *reply,bool *mayHaveSent=nullptr,
-                    bool *receiveDeadline=nullptr,bool *pendingExpired=nullptr,bool strictContext=false)
+                    bool *receiveDeadline=nullptr,bool *pendingExpired=nullptr,bool strictContext=false,
+                    bool explicitClearPending=false)
     {
         if(receiveDeadline)*receiveDeadline=false;
         if(pendingExpired)*pendingExpired=false;
@@ -3292,11 +3359,11 @@ private:
             return Status::Timeout;
         }
         if(!drained)return Status::Timeout;
-        return receive(positive,byte(command,0),timeout,cancelled,reply,receiveDeadline,pendingExpired);
+        return receive(positive,byte(command,0),timeout,cancelled,reply,receiveDeadline,pendingExpired,explicitClearPending);
     }
     Status receive(const QByteArray &positive, quint8 service, int timeout,
                    const std::function<bool()> &cancelled, QByteArray *reply,
-                   bool *receiveDeadline=nullptr,bool *pendingExpired=nullptr)
+                   bool *receiveDeadline=nullptr,bool *pendingExpired=nullptr,bool explicitClearPending=false)
     {
         if(receiveDeadline)*receiveDeadline=false;
         if(pendingExpired)*pendingExpired=false;
@@ -3304,6 +3371,11 @@ private:
         timer.start();
         bool transportFailed=false;
         bool responsePending=false;
+        int clearPendingCeiling=-1,clearPendingUntil=-1;
+        const auto receiveBudget=[&](){
+            return explicitClearPending&&clearPendingUntil>=0?clearPendingUntil:
+                passiveReceiveBudget(timeout,responsePending,pendingExpired!=nullptr);
+        };
         for(;;)
         {
             // Validate bytes already acquired even if the request has stopped.
@@ -3329,6 +3401,11 @@ private:
                 {
                     if(responsePendingForService(payload,service)){
                         responsePending=true;
+                        if(explicitClearPending){
+                            const int now=int(timer.elapsed());
+                            if(clearPendingCeiling<0)clearPendingCeiling=now+65535;
+                            clearPendingUntil=faultClearPendingDeadline(now,clearPendingCeiling,payload);
+                        }
                         retainUnattributed21(&m_values,payload);
                         continue; // response pending, never terminal
                     }
@@ -3338,7 +3415,7 @@ private:
                 // Retain a late ordinary read without changing current fields.
                 retainUnattributed21(&m_values,payload);
             }
-            const int budget=passiveReceiveBudget(timeout,responsePending,pendingExpired!=nullptr);
+            const int budget=receiveBudget();
             const int remaining=budget-int(timer.elapsed());
             if(transportFailed||cancelled()||remaining<=0)break;
             // waitForBytesWritten or an earlier read can already have
@@ -3353,7 +3430,7 @@ private:
         // Never allow an early exit from an actuator exchange to abandon
         // its response context as though it were a completed read deadline.
         const bool expired=!cancelled()&&!transportFailed&&transportUsable()&&
-            timer.elapsed()>=passiveReceiveBudget(timeout,responsePending,pendingExpired!=nullptr);
+            timer.elapsed()>=receiveBudget();
         m_readDeadlineExpired=(service==0x21||service==0x23)&&expired;
         if(receiveDeadline)*receiveDeadline=!responsePending&&expired;
         if(pendingExpired)*pendingExpired=passivePendingExpired(true,responsePending,expired);
