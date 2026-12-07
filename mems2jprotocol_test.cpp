@@ -1819,6 +1819,86 @@ int main(int argc, char **argv)
                     !tracker.recoveryNeeded(generation,true,true,false),
                     "F01-B late terminal response cancels recovery");
     }
+    // F01-D: all 34 actual corrupt RX envelopes from SESSION 356,
+    // with the next actual valid response. No reconstructed measurements.
+    {
+        struct Case{const char *tx,*rx,*nextTx,*nextRx;bool retryEvidence;};
+        const Case cases[]={
+            {"02210629","0c61062854286901ce0238000081","02211033","0661102f052ebe97",true},
+            {"02210629","0c61062854945a404e30000081","02210c2f","16610c0708000080ec000080ec000080ec000080ec022569",false},
+            {"0221193c","1c6119000042800000180000005a000000000010000000000000000000ca","02210c2f","16610c07080000810c0000810c0000810c0000810c0225ed",true},
+            {"02210c2f","16610c0708000080ec000080ec800080ec000080ec022569","0221193c","1c6119000042800000180000005a000000000000000000000000000000ca",true},
+            {"0221193c","1c6119000042800000180000005a000000000000000000002000000000ca","02210629","0c61062854286901ce0230000081",true},
+            {"02210a2d","1061851274b507bb27100000001300007a","02212144","046121000086",false},
+            {"0221193c","1c6119000042800000180000005a000000000000000000000000000800ca","02211134","07611103fffffffa73",true},
+            {"0221193c","1c611d000042800000180000005a000000000000000000000000000000ca","02211134","07611103fffffffa73",false},
+            {"02210f32","03610f02dd","02211336","0361130077",true},
+            {"02210023","1661200aed0aed0aed08b80af30af30251108800fc08b8bd","0221193c","1c6119000042800000180000005a000000000000000000000000000000ca",false},
+            {"02210326","0461030afb65","02210629","0c61062854286901ce0230000081",true},
+            {"02210629","865810490ae915ce023000006d","02210c2f","16610c0708000084f8000084f8000084f8000084f803b237",false},
+            {"02210a2d","10610a10b3bb1000045d006201b800000048","02210b2e","0f610b089808981b50144806380d400f1c",true},
+            {"02211235","04611202d74e","02210f32","03610f2295",true},
+            {"02210c2f","16610c1c6000000acc00000acc00000acc00000acc014f67","02210a2d","10610a27100963096e27100000000904eac3",true},
+            {"02210c2f","16610c20000a000a000a000a01c273034e58480058585800","02210a2d","10610a271009da09ed2710000000040622ee",true},
+            {"02210c2f","16610c1ca000000807000008070000080700000807015652","02210a2d","10610a27100a630a7627100000000906ebd0",true},
+            {"052300051c0c55","0d63010301010101010289010593","02210629","0c61061311131b01f0024006f6f4",false},
+            {"02210a2d","10610b27100fc70ff6271000000013055d39","02210f32","03610f2295",false},
+            {"02210c2f","16610c1c20000008ad000008ad000088ad000008ad0156ea","02210a2d","10610a27100fc30fd3271000000013050bc0",true},
+            {"02210a2d","10610a27100fc248ee820000000e04d67b","0221193c","1c6119000042800000180000005a000000000000000000000000000000ca",false},
+            {"0221193c","1c6119000042800000180000005a000000000000000000000000000002ca","02213356","1261335450554d3031303161646a6d703030324c",true},
+            {"02210326","8461030b0073","02210629","0c6106159415a001f0024004e2ea",false},
+            {"02210c2f","16610c1c20000006ca000006ca200006ca000006ca015555","02210a2d","10610a20e60791064822660000000e04d1d2",true},
+            {"02211336","0361130978","02210023","1661000c000c000b6f08b80b070b070251108800fc08b894",true},
+            {"02210a2d","10610a26eb032e041a226d0000000904ba2d","0221193c","1c6119000042800000180000005a000000000000000000000000000000ca",true},
+            {"02210c2f","16610c1c20000006f9000006f9000006f9004006f9015612","02210a2d","10610a231505b40598229100000009049962",true},
+            {"052300028010ba","1163020006e9000006e90000248e000006dae4","02210629","0c610615d315df01f0024004a72d",false},
+            {"02210a2d","10610a62763a30000080009a56000000ca58","02210b2e","0f610b06a406d61bdb14d306c30dcb0f8e",true},
+            {"02210629","0d610614ef14fa01f00240045813","02210c2f","16610c1c200000067c0000067c0000067c0000067c01571f",false},
+            {"02210c2f","16610c1c20000006bc000678000006780000067801550d","02210a2d","10610a22d904110365226a00000004047a01",false},
+            {"02211336","03611340ff","0221193c","1c6119000042800000180000005a000000000000000000000000000000ca",true},
+            {"02210c2f","16610c1c240000088d0000088d0000088d0000088d01586c","0221092c","0461090563d6",true},
+            {"05230005350264","03630103b5","02210c2f","16610c1c20000005f2000005f2000005f2000005f20157f3",false},
+        };
+        int evidence=0;
+        for(const auto &c:cases){
+            const auto tx=QByteArray::fromHex(c.tx),rx=QByteArray::fromHex(c.rx);
+            const auto nextTx=QByteArray::fromHex(c.nextTx),nextRx=QByteArray::fromHex(c.nextRx);
+            const auto captured=tx+rx;
+            ok&=require(!unpack(rx,nullptr)&&unpack(nextRx,nullptr),"356 corrupt envelope and following valid reply");
+            evidence+=c.retryEvidence?1:0;
+            for(int split=0;split<=captured.size();++split){
+                QVariantMap v;Ram2JTracker tracker;
+                QByteArray buf=captured.left(split),payload;
+                bool corrupt=false;
+                ok&=require(!takeFramedPayload(buf,tx,&payload,&corrupt),"356 damaged first fragment not accepted");
+                buf+=captured.mid(split);
+                ok&=require(!takeFramedPayload(buf,tx,&payload,&corrupt)&&corrupt==c.retryEvidence,
+                    "356 complete damaged RX never accepted; retry evidence requires matching complete ordinary envelope");
+                prepareOrdinaryRead(buf,tx,tracker,QString(),&v,true);
+                ok&=require(buf.isEmpty(),"356 residual expired fragment removed");
+                buf=nextTx+nextRx;
+                bool nextCorrupt=false;
+                ok&=require(takeFramedPayload(buf,nextTx,&payload,&nextCorrupt)&&!nextCorrupt&&
+                    payload==nextRx.mid(1,nextRx.size()-2)&&buf.isEmpty(),
+                    "356 actual subsequent valid response remains intact");
+            }
+        }
+        ok&=require(sizeof(cases)/sizeof(cases[0])==34&&evidence==21,"356 exact captured coverage");
+        using R=ReplyStatus;
+        ok&=require(ordinaryCorruptionRetryAllowed(R::Timeout,true,true,false,false,false,false,false),
+            "F01-D bounded retry after genuine expiry and matching corrupt envelope");
+        ok&=require(!ordinaryCorruptionRetryAllowed(R::Timeout,false,true,false,false,false,false,false)&&
+            !ordinaryCorruptionRetryAllowed(R::Timeout,true,false,false,false,false,false,false)&&
+            !ordinaryCorruptionRetryAllowed(R::Timeout,true,true,true,false,false,false,false)&&
+            !ordinaryCorruptionRetryAllowed(R::Timeout,true,true,false,true,false,false,false)&&
+            !ordinaryCorruptionRetryAllowed(R::Timeout,true,true,false,false,true,false,false)&&
+            !ordinaryCorruptionRetryAllowed(R::Timeout,true,true,false,false,false,true,false)&&
+            !ordinaryCorruptionRetryAllowed(R::Timeout,true,true,false,false,false,false,true),
+            "F01-D no retry without expiry, corruption, safety, budget, or empty incoming queue");
+        for(const auto status:{R::Positive,R::Negative,R::StoppedPositive,R::StoppedNegative})
+            ok&=require(!ordinaryCorruptionRetryAllowed(status,true,true,false,false,false,false,false),
+                "F01-D no retry after a terminal response");
+    }
     // P02: an unresolved sent request can request a session recovery,
     // but no ordinary reply, timeout, pending or incorrect length is an
     // authority to assign its eventual answer to another RAM address.
