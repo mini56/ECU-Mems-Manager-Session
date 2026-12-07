@@ -440,13 +440,33 @@ int main(int argc, char **argv)
         !learnedDataResetAcknowledged(QByteArray::fromHex("71cb"))&&
         !learnedDataResetAcknowledged(QByteArray::fromHex("7f3110"))&&
         !learnedDataResetAcknowledged(QByteArray::fromHex("71c900")),"2J reset exact acknowledgement distinct from clear faults");
+    {
+        using S=ReplyStatus;
+        ok&=require(!mutationUncertain(false,false,S::Timeout,{})&&
+            mutationUncertain(true,false,S::Timeout,{})&&
+            !mutationUncertain(true,true,S::StoppedPositive,QByteArray::fromHex("71cb")),"CB/C9 submission uncertainty");
+        ok&=require(!mutationUncertain(true,false,S::Negative,QByteArray::fromHex("7f3110"))&&
+            mutationUncertain(true,false,S::Negative,QByteArray::fromHex("7f3178"))&&
+            mutationUncertain(true,false,S::Negative,QByteArray::fromHex("7f311000")),"CB/C9 only terminal refusal resolves mutation");
+        ok&=require(mutationPreflightReady(true,0,0,false,false)&&
+            !mutationPreflightReady(false,0,0,false,false)&&!mutationPreflightReady(true,1,0,false,false)&&
+            !mutationPreflightReady(true,0,1,false,false)&&!mutationPreflightReady(true,0,0,true,false)&&
+            !mutationPreflightReady(true,0,0,false,true),"CB/C9 unresolved context or serial queue prevents TX");
+    }
     // Fresh readback, not ACK or a cached zero, authorizes completion.
     {
         LearnedResetReadback r;
         ok&=require(!r.consistent(),"C9 ACK alone is not readback");
         r.adaptations=QByteArray::fromHex("613a000000000000");
         r.faults=QByteArray::fromHex("6119")+QByteArray(26,char(0));
-        ok&=require(r.consistent(),"C9 one-bank readback");
+        ok&=require(r.consistent()&&!r.liveConfirmed(),"C9 historical bytes alone not live confirmation");
+        r.faultsLive=true;
+        ok&=require(!r.liveConfirmed(),"C9 one live block insufficient");
+        r.adaptationsLive=true;
+        ok&=require(r.liveConfirmed(),"C9 both live blocks confirm");
+        r.interrupted=true;
+        ok&=require(r.consistent()&&!r.liveConfirmed(),"C9 interrupted final reply is evidence only");
+        r.interrupted=false;
         r.adaptations=QByteArray::fromHex("613a0000000000000000");
         r.faults[10]=char(1);r.faults[14]=char(1);r.faults[22]=char(1);r.faults[26]=char(1);
         ok&=require(r.consistent(),"C9 two-bank readback with current faults");
