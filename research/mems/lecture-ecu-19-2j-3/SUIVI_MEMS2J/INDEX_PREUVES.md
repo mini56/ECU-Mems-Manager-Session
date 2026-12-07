@@ -436,3 +436,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - [T10-A — D3 réapprentissage configuration ventilateurs](PLAN_RECHERCHE_TESTS_ACTIFS_2J.md#t10-a--d3--réapprentissage-de-la-configuration-des-ventilateurs-07122026) : neuf gestionnaires et consommateurs, sept XF3 ; retour diagnostic et validation matérielle non établis. Aucun run.
 
 - [T10-B — Conditions D3 et couverture RAM](PLAN_RECHERCHE_TESTS_ACTIFS_2J.md) : neuf ASM, sept XF3, tableau des six cibles par ROM, 756 comparaisons aux fenêtres de SESSION 356 ; 18/54 cibles couvertes, 36 non couvertes ; aucun résultat physique démontré. Aucun run.
+
+- [Fiabilisation après SESSION 356 — F01 et F02-A/B](PLAN_TRAVAIL_FIABILISATION_356.md) : preuve des reprises RAM, erreurs de communication, corrections sources et tests préparés ; F02-B, commits 51fe9e56426465ca7497d17510f4c2ac8cc34b0c à eb198906d09d8788b5f83ea2e83781e234acbcdf, six fichiers 53 ajouts, distinction reconnexion ordinaire et commande active incertaine. Incident d'accélération non datable, aucune attribution. 1/14, aucun run ni validation matérielle.
