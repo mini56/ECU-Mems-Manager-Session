@@ -8,7 +8,7 @@
 |---|---|---|---|---|
 | ☑ | T01 | Inventaire exhaustif des services 30/31/32 et des autres services pouvant lancer/lire un test | T01-G : inventaire documentaire clôturé ; 234/234 entrées 31 classées par format utile, 36 appels complémentaires résolus ; tri général et piste C8 contrôle ROM ; limites des longueurs strictes et fonctions à qualifier conservées | Relever tous les sélecteurs, variantes, pointeurs, formats, masques de session ; identifier les lacunes et doublons. |
 | ☑ | T02 | Déclenchement direct du test de régulation du ralenti | T02-B : clôture documentaire négative bornée ; neuf BIN, 432 sites directs contrôlés dont 270 nouveaux sites des trois états parents/alternatif ; pas de commande dédiée démontrée ; effets indirects à T03 | Tracer tous les chemins diagnostiques candidats, y compris routines en blocs de données ; prouver la commande ou documenter précisément les limites de la recherche. |
-| ☐ | T03 | Déclenchement indirect / répétition du test de ralenti | T03-D : 13 MM2 accessibles sur main, 10 images distinctes, 24 blocs lus, 7/9 ROM couvertes ; valeurs de référence relevées (500 ms par phase et forçage, mode principal sélectionné, seuils 40–350 ou 55–150/200 tr/min) ; valeurs en service et répétition matérielle non validées | Démontrer transitions, redéclenchement, conditions, temporisations, seuils actifs, arrêt et retour normal ; comparer les autres voies. |
+| ☐ | T03 | Déclenchement indirect / répétition du test de ralenti | T03-D : 13 MM2 accessibles sur main, 10 images distinctes, 24 blocs lus, 7/9 ROM couvertes ; valeurs de référence relevées (500 ms par phase et forçage, mode principal sélectionné, seuils 40–350 ou 55–150/200 tr/min) ; T03-E : fenêtre de 30 octets calculée et transport SESSION 356 audité ; valeurs en service et répétition matérielle non validées | Démontrer transitions, redéclenchement, conditions, temporisations, seuils actifs, arrêt et retour normal ; comparer les autres voies. |
 | ☐ | T04 | Test interne moteur pas à pas et distinction du forçage B2 | Sept XF3 : id_stest_entry_posn/speed ; lots 147–154 : forçage et retour IAC | Distinguer autotest, position, forçage et résultat ; rechercher un déclenchement diagnostique et un arrêt sûr. |
 | ☐ | T05 | Tests d'accélération, décélération et détection du débrayage | Sept XF3 : id_atest_ctrl_sv et id_dtest_ctrl_sv ; pas de commande active démontrée | Qualifier rôle, conditions, résultats et possibilité de sollicitation diagnostique, sans confondre stratégie normale et test atelier. |
 | ☐ | T06 | Test de charge inconnue au ralenti / apprentissage position de base | Sept XF3 : id_dbpos_load_tst_sv | Prouver rôle et résultat, voies de lecture et éventuelle commande de test distincte de l'apprentissage. |
@@ -19,7 +19,7 @@
 | ☐ | T11 | Arrêt, libération, service 32 et retour normal | Rapports 44/49 et lots 126–128, 141–152 : mécanismes déjà partiellement prouvés | Associer chaque test exploitable à un arrêt/libération sûr, vérifier session, timeout, ACK et retour d'état sans refaire les preuves existantes. |
 | ☐ | T12 | Bilan et proposition d'intégration | Non commencé | Classer toutes les fonctions distinctes : déclenchement prouvé, lecture seulement, non applicable, piste non prouvée ; citer les preuves et les validations réelles restantes. Aucune intégration sans accord. |
 
-Avancement : 2/12 étapes clôturées. T01 clôturée sur inventaire documentaire (T01-A à T01-G), T02 clôturée sur constat négatif borné (T02-A/B) ; T03 courante — T03-A/B/C/D enregistrés ; accès aux MM2 débloqué par le dépôt utilisateur, valeurs de référence extraites, clôture complète en attente des valeurs en service et de la répétition réelle ou d'une décision de report. Les résultats des travaux antérieurs sont des points de départ, pas de nouvelles découvertes ni des preuves de validation matérielle.
+Avancement : 2/12 étapes clôturées. T01 clôturée sur inventaire documentaire (T01-A à T01-G), T02 clôturée sur constat négatif borné (T02-A/B) ; T03 courante — T03-A/B/C/D/E enregistrés ; accès aux MM2 débloqué par le dépôt utilisateur, valeurs de référence extraites, clôture complète en attente des valeurs en service et de la répétition réelle ou d'une décision de report. Les résultats des travaux antérieurs sont des points de départ, pas de nouvelles découvertes ni des preuves de validation matérielle.
 
 ## Registre permanent des résultats
 
@@ -40,6 +40,7 @@ Avancement : 2/12 étapes clôturées. T01 clôturée sur inventaire documentair
 | T03 | 07/12, T03-B | 9 BIN, ASM/XF3 ADJMP002, acquis 47/52/122/127/133 | Libération globale B5, C5/C6, temporisations des deux modes | Masque B5 effacé 9/9, deux corrections bornées et sauvegarde demandée ; calibrations relevées, valeurs actives absentes | Retour de gestion naturelle conditionnel, pas garantie de succès du test ; ACK distinct | Statique ; pas de délai arbitraire, pas de séquence active validée | T03-B ci-dessous |
 | T03 | 07/12, T03-C | 9 BIN, 7 XF3, ASM ADJMP002/KMJ7V001 ; acquis 87/101/102/137/140/150 | Compteurs et fraîcheur, calibrations actives | Groupe 10 ms nominal et groupe tours distincts, mêmes instructions génériques 9/9 ; résultat alternatif amplitude/période avec signal de nouvelle mesure | Signal alternatif non effacé à chaque calcul, ne pas interpréter ancien succès ; lecture 23/63 possible sur carte établie | Cinq MM2 localisés mais accès aux octets refusé ; valeurs actives et validation physique manquantes | T03-C ci-dessous |
 | T03 | 07/12, T03-D | 13 MM2 / 10 blobs, main 69d6bffd7cd044a165ce87f1bdcac4d800cd8b71 ; comparaison 7 BIN archive | Valeurs réelles de fichiers, mode, délais et seuils | 24 blocs ; mode 255 partout, forçage 500 ms nominal, phases 500/500 ms sélectionnables, seuils distincts KV6 ; NOSELECT distinct | 0 tentative sans offset sur Mini/VVC, 2/3 KV6 si garde immédiate inactive | Lecture hors ECU ; 2 ROM sans MM2, un préfixe modifié, calibration en service et répétition non validées | T03-D ci-dessous |
+| T03 | 07/12, T03-E | mems2jprotocol.h blob b730dcc4bda22d59bda0d73517c1fab3e3221ad3 ; offsets T02-A/T03-B | Lecture 23/63 existante | Fenêtre de 30 octets / 15 mots calculée sur neuf cartes ; expérience existante moteur arrêté seulement | Pointeur avant/après, corrélation et fraîcheur ; masque B5 distinct de B2 | Statique, pas de lecture ECU ni répétition validée | T03-E ci-dessous |
 | T04–T08 | 06/12, état initial | 7 XF3 de l'archive primaire | Non établi | Symboles des tests internes recensés dans le tableau | À rechercher | Symboles uniquement pour les nouvelles pistes ; distinguer présence d'un symbole et fonction prouvée | Archive primaire |
 | T09–T11 | 06/12, état initial | Rapports et lots cités dans le tableau | 30/31/32 | Acquis antérieurs à conserver | Selon les lots | Pas de nouveau test matériel | [44](../44_MEMS2J_COMMANDES_ACTIVES_20261203.md), [49](../49_MEMS2J_SESSIONS_LONGUEURS_COMMANDES_20261203.md), [132](LOT_132_COMMANDES_ACTIONNEURS_SORTIES_INSTRUMENTS.md), [134](LOT_134_TESTS_INJECTEURS_BOBINES_C1_C2.md) |
 
@@ -772,3 +773,35 @@ La température est la condition de choix d'offset immédiat, non un seuil unive
 ### 3. Bilan et limites
 
 Source documentaire désormais exploitable pour les recherches suivantes. La lecture active du pointeur/calibration et du compteur réel sur le calculateur connecté reste nécessaire pour confirmer la configuration en service, en particulier la sélection entre blocs et les modifications ultérieures. Aucun envoi ECU. Pas de validation matérielle de la répétition ni d'arrêt individuel B5. T03 reste non cochée selon son critère complet. Le nouveau travail est l'extraction de valeurs de fichiers réellement lus, et non une répétition des preuves statiques déjà inscrites. Aucun changement de programme, DLL, affichage, test ou workflow, aucun run. Aucune modification du dossier source ni lecture des données d'antidémarrage.
+
+
+## T03-E — Exploitation du transport existant SESSION 356 et fenêtre de calibration du ralenti (07/12/2026)
+
+Base 879d8f7078b0abc17b2a4fb04c3966cf7220b644, branche fix-documentary-additive-session-161-20261118. AGENTS.md et REGISTRE.md consultés ; plan et sections T02-A/B, T03-B/C/D, rapports 137/140 consultés. Référence programme : workflow SESSION 356, version 1.3.56, blob 089e23285ef5dbd51f24906949f907783ac0848d. Audit statique de mems2jprotocol.h (blob b730dcc4bda22d59bda0d73517c1fab3e3221ad3).
+
+### 1. Mécanismes existants, à ne pas redévelopper
+
+- Lignes 304–306, 384–402 et 507–520 : phase, conditions, réussite, écart dans les limites et trois mots signés du test automatique déjà présents. Ces observations ne constituent pas une commande de lancement ni une preuve de répétition.
+- Lignes 627–665 : construction 23 sur adresse 24 bits, plage ROM 100000–11FFFF, 1 à 34 octets, réponse 63 de longueur exacte, décodage big endian signé ou non selon le champ. Lignes 1627–1634 : contexte exclusif de lecture.
+- Lignes 2583–2597 : readStoppedIacObservation exige moteur arrêté avant les lectures spécialisées. Lignes 2634–2656 : corrélation, fraîcheur de séquence par champ et vérification de disponibilité. Lignes 2674–2693 : lecture du pointeur, cinq mots de calibration IAC/temporisation/C2, relecture du pointeur et invalidation si changement. Aucun mot spécifique du test de ralenti dans ces cinq lectures. Cette expérience moteur arrêté ne permet pas de confirmer un cycle moteur tournant ; ne pas supprimer sa protection pour contourner cette limite.
+- Lignes 228–239 : la lecture du masque et de la valeur de forçage existe. B5 correspond au bit 21 du long big endian du masque (octet base+1 bit 5, T03-A/B), distinct du bit 18 B2. Le retour électrique ou mécanique n'est pas prouvé par ce masque.
+
+### 2. Nouvelle optimisation documentaire : une fenêtre de 30 octets par carte
+
+Recoupement des offsets T02-A et T03-B : le seuil de variation alternatif et le sélecteur de mode encadrent les autres paramètres du ralenti. Calcul vérifié : fin inclusive = offset du sélecteur +1, longueur = 30 octets pour les neuf cartes, compatible avec la limite de 34 octets du constructeur de requête existant.
+
+| ROM | Pointeur RAM | Premier offset A5 | Offset du sélecteur | Dernier octet relatif | Octets |
+|---|---|---|---|---|---:|
+| ADJMP002/003 | 0028 | 0170 | 018C | 018D | 30 |
+| KMJ7P003 | 0030 | 018C | 01A8 | 01A9 | 30 |
+| KMJ7V001 | 0030 | 0194 | 01B0 | 01B1 | 30 |
+| KSJ3P008 | 0028 | 018A | 01A6 | 01A7 | 30 |
+| KSJ3P010 | 0028 | 0186 | 01A2 | 01A3 | 30 |
+| KSJBI009 | 007C | 0172 | 018E | 018F | 30 |
+| KSJBP005/007 | 0028 | 0172 | 018E | 018F | 30 |
+
+Cette fenêtre contient 15 mots contigus : variation alternative, température de choix d'offset, tentatives, durée base, durée différence, trois corrections d'avance, écart min/max, amplitude min/max, période min/max et sélecteur. La temporisation générale du forçage reste un mot distinct, déjà lu par l'expérience existante. En lecture seule, pointeur avant/après et fenêtre centrale corrélée donnent trois transactions pour ces 15 mots, sous réserve d'adresses établies et de bornes contrôlées. La stabilité des deux lectures du pointeur n'est pas une garantie d'instantanéité physique. La fenêtre est une proposition documentaire calculée, non une nouvelle fonction implémentée ni une lecture exécutée sur ECU. Les adresses prouvées ne sont pas une liste d'autorisation de connexion.
+
+### 3. Limites et reprise
+
+T03 reste ouverte : aucune calibration active ni répétition matérielle validée. La confirmation nécessite des observations fraîches moteur tournant, sans réutiliser l'expérience moteur arrêté comme test actif. Ne pas répéter l'analyse T03-D. Aucun changement de programme, DLL, affichage, tests ou workflow, aucune commande ECU, aucun run.
