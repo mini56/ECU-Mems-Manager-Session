@@ -826,8 +826,8 @@ bool MEMSInterface::connectToECU()
         // Record the actual candidates attempted, not just the configured port.
         attemptedPorts.append(adapter.portName);
 
-        // The dedicated test explicitly requests only MEMS 2J. Normal
-        // toolbar detection and all other ECU families remain unchanged.
+        // The dedicated test explicitly requests only MEMS 2J. The normal
+        // toolbar reuses that same handshake and retains automatic fallback.
         if(m_directMems2J.loadAcquire()!=0){
             if(connectMems2J(adapter))return true;
             continue;
