@@ -11,7 +11,7 @@
 | ☐ | T03 | Déclenchement indirect / répétition du test de ralenti | T03-D : 13 MM2 accessibles sur main, 10 images distinctes, 24 blocs lus, 7/9 ROM couvertes ; valeurs de référence relevées (500 ms par phase et forçage, mode principal sélectionné, seuils 40–350 ou 55–150/200 tr/min) ; T03-E : fenêtre de 30 octets calculée et transport SESSION 356 audité ; T03-F : cinq fenêtres de surveillance et limite de cadence établies ; validation matérielle reportée (T03 reste ouverte) | Démontrer transitions, redéclenchement, conditions, temporisations, seuils actifs, arrêt et retour normal ; comparer les autres voies. |
 | ☑ | T04 | Test interne moteur pas à pas et distinction du forçage B2 | T04-A : automate à cinq états, indicateurs distincts réussite/abandon, deux seuils et asymétrie des calculs établis 9/9 ; T04-B : 24 blocs MM2, deux indicateurs déjà dans la fenêtre 21 octets, état à +13 de la fenêtre lambda ; T04-C : chaîne naturelle et deux consommateurs des résultats 9/9 ; T04-D : 295 entrées/805 segments 21 contrôlés, lecture complémentaire et recherche de transfert négative bornée ; clôture documentaire, lancement et arrêt indépendants non démontrés | Distinguer autotest, position, forçage et résultat ; rechercher un déclenchement diagnostique et un arrêt sûr. |
 | ☑ | T05 | Tests d'accélération, décélération et détection du débrayage | T05-A : deux automates et cinq signaux 9/9 ; quatre paramètres extraits de 24 blocs MM2 ; T05-B : compteurs synchronisés aux PMH 9/9 ; 295 descripteurs/805 segments ; 45 bits dans fenêtre existante, extensions communes T04/T05 proposées ; T05-C : 48 tables extraites, consommateurs 9/9, aucun transfert direct supplémentaire ; T05-D : trois gardes homologues, resets collectifs, 27 fenêtres complémentaires ; clôture documentaire, lancement/arrêt indépendants non démontrés | Qualifier rôle, conditions, résultats et possibilité de sollicitation diagnostique, sans confondre stratégie normale et test atelier. |
-| ☐ | T06 | Test de charge inconnue au ralenti / apprentissage position de base | T06-A : test tension batterie et signaux transitoires 9/9, lien apprentissage IAC ; trois bits dans fenêtre existante | Prouver rôle et résultat, voies de lecture et éventuelle commande de test distincte de l'apprentissage. |
+| ☐ | T06 | Test de charge inconnue au ralenti / apprentissage position de base | T06-A : test tension batterie et signaux transitoires 9/9, lien apprentissage IAC ; trois bits dans fenêtre existante ; T06-B : six états apprentissage, gardes 9/9 et 264 mots MM2, état apprentissage dans fenêtre lambda | Prouver rôle et résultat, voies de lecture et éventuelle commande de test distincte de l'apprentissage. |
 | ☐ | T07 | Autotest du calculateur | T01-G : C8 contrôle de somme ROM sur neuf BIN, lecture 33 C8 ; symbole kp_self_test_in_progress dans six XF3 ; portée, fraîcheur et autres autotests à qualifier | Identifier le service éventuel, contrôles réalisés, résultats, conditions et limites. |
 | ☐ | T08 | Test antidémarrage | Sept XF3 : ri_ctrl_diag_test_sv ; aucun déclenchement nouveau démontré | Qualifier exclusivement le diagnostic autorisé et ses retours ; aucune neutralisation ni contournement de sécurité. |
 | ☐ | T09 | Autres commandes du service 30 | Lots 132/133, 142–146 : sorties, instruments, purge, IAC et B5/B6 déjà partiellement qualifiés | Réutiliser les preuves ; attribuer les sélecteurs restants et distinguer tests, sorties et réglages. |
@@ -19,7 +19,7 @@
 | ☐ | T11 | Arrêt, libération, service 32 et retour normal | Rapports 44/49 et lots 126–128, 141–152 : mécanismes déjà partiellement prouvés | Associer chaque test exploitable à un arrêt/libération sûr, vérifier session, timeout, ACK et retour d'état sans refaire les preuves existantes. |
 | ☐ | T12 | Bilan et proposition d'intégration | Non commencé | Classer toutes les fonctions distinctes : déclenchement prouvé, lecture seulement, non applicable, piste non prouvée ; citer les preuves et les validations réelles restantes. Aucune intégration sans accord. |
 
-Avancement : 4/12 étapes clôturées. T01 clôturée sur inventaire documentaire (T01-A à T01-G), T02 clôturée sur constat négatif borné (T02-A/B) ; T03 reportée non cochée — T03-A/B/C/D/E/F enregistrés ; T04 clôturée sur constat documentaire borné (T04-A/B/C/D) ; T05 clôturée sur constat documentaire borné (T05-A/B/C/D) ; T06 courante (T06-A enregistré) ; accès aux MM2 débloqué par le dépôt utilisateur, valeurs de référence extraites, clôture complète en attente des valeurs en service et de la répétition réelle ou d'une décision de report. Les résultats des travaux antérieurs sont des points de départ, pas de nouvelles découvertes ni des preuves de validation matérielle.
+Avancement : 4/12 étapes clôturées. T01 clôturée sur inventaire documentaire (T01-A à T01-G), T02 clôturée sur constat négatif borné (T02-A/B) ; T03 reportée non cochée — T03-A/B/C/D/E/F enregistrés ; T04 clôturée sur constat documentaire borné (T04-A/B/C/D) ; T05 clôturée sur constat documentaire borné (T05-A/B/C/D) ; T06 courante (T06-A/B enregistrés) ; accès aux MM2 débloqué par le dépôt utilisateur, valeurs de référence extraites, clôture complète en attente des valeurs en service et de la répétition réelle ou d'une décision de report. Les résultats des travaux antérieurs sont des points de départ, pas de nouvelles découvertes ni des preuves de validation matérielle.
 
 ## Registre permanent des résultats
 
@@ -51,6 +51,7 @@ Avancement : 4/12 étapes clôturées. T01 clôturée sur inventaire documentair
 | T05 | 07/12, T05-C | Neuf BIN, ASM/XF3 ADJMP002 ef3a6a52844 ; dix MM2 main 69d6bffd | Tables et consommateurs | 48 tables, seuil dynamique, correction table nulle sur blocs nommés ; demande de régulation et feed-off, coupure carburant ; aucun transfert externe supplémentaire | Aucun lancement indépendant démontré | Statique ; lectures complémentaires et dépendances indirectes à finaliser | T05-C ci-dessous |
 | T05 | 07/12, T05-D | Neuf BIN ef3a6a52844 ; mems2jprotocol.h b730dcc4 | Gardes et lectures 23/63 | Trois gardes par ROM, deux resets collectifs ; 27/27 fenêtres valides, lectures à la demande | Lancement et arrêt indépendants non démontrés | Clôture documentaire, validation matérielle absente | T05-D ci-dessous |
 | T06 | 07/12, T06-A | Neuf BIN, sept XF3, ASM ADJMP002 ef3a6a52844 ; mems2jprotocol.h b730dcc4 | Test de charge inconnue / apprentissage | Comparaison tension batterie/référence, quatre états, impulsions réussite/échec, trois bits dans fenêtre existante ; lien apprentissage | Aucun lancement indépendant démontré | Statique ; calibrations, voies complémentaires et variantes à qualifier | T06-A ci-dessous |
+| T06 | 07/12, T06-B | Neuf BIN, ASM/XF3 ADJMP002 ef3a6a52844 ; dix MM2 main 69d6bffd | Apprentissage et calibrations | Six états, gardes homologues, 264 mots sur 24 blocs, état à +8 lambda | Valeurs actives et commande indépendante non démontrées | Statique ; compteurs et lectures complémentaires à qualifier | T06-B ci-dessous |
 | T04–T08 | 06/12, état initial | 7 XF3 de l'archive primaire | Non établi | Symboles des tests internes recensés dans le tableau | À rechercher | Symboles uniquement pour les nouvelles pistes ; distinguer présence d'un symbole et fonction prouvée | Archive primaire |
 | T09–T11 | 06/12, état initial | Rapports et lots cités dans le tableau | 30/31/32 | Acquis antérieurs à conserver | Selon les lots | Pas de nouveau test matériel | [44](../44_MEMS2J_COMMANDES_ACTIVES_20261203.md), [49](../49_MEMS2J_SESSIONS_LONGUEURS_COMMANDES_20261203.md), [132](LOT_132_COMMANDES_ACTIONNEURS_SORTIES_INSTRUMENTS.md), [134](LOT_134_TESTS_INJECTEURS_BOBINES_C1_C2.md) |
 
@@ -1209,3 +1210,56 @@ Contrôle ciblé des BCLR/BSET et BTST immédiats absolus courts/longs des trois
 ### 3. Première possibilité de lecture
 
 Les trois indicateurs requête/réussite/échec sont dans la fenêtre RAM 21 octets existante de SESSION 356, mems2jprotocol.h b730dcc4bda22d59bda0d73517c1fab3e3221ad3, lignes 308–326, pour les neuf cartes (27/27 cibles). Ne pas confondre les signaux fugitifs avec un DTC ou un échec persistant. L'état du test est à +25 de la base lambda pour les neuf cartes ; la fenêtre actuelle de 11 octets ne le contient pas. L'état de l'apprentissage est nommé sur sept XF3, sa carte complète et les voies 21/23, les calibrations actives et les valeurs des MM2 restent à qualifier. Aucun changement de lecture ni d'affichage effectué. T06 ouverte. T03 reportée non cochée. Aucun programme, DLL, test ou workflow modifié ; aucune commande ECU, compilation ou run.
+
+
+## T06-B — Calibrations de charge et conditions d'apprentissage IAC (07/12/2026)
+
+Base 3f1d4503a179c8d3ad0e454c7ba47e79d190b096. AGENTS.md et REGISTRE.md consultés (blobs c6b9c71075ef938562e89a6aec0f1278adf59c15 / bf6b7a63afd3928d771277d1df85e029c464c5ca), T06-A et travaux antérieurs conservés. Neuf BIN, ASM et XF3 ADJMP002 de l'archive ef3a6a52844fa535f903e58dc3a177de55db6ac3 et dix MM2 distincts sur main 69d6bffd7cd044a165ce87f1bdcac4d800cd8b71 effectivement lus. Nouveau travail : automate d'apprentissage, producteurs de l'autorisation, onze mots de calibration ; pas de reprise des MM2 T03–T05.
+
+### 1. Carte d'apprentissage sur neuf firmwares
+
+À partir du BCLR de requête T06-A, le répartiteur à +6 hex comporte CLR.W D1, MOVE.B état,D1, CMPi.W #6,D1 et table de six cibles. Les fenêtres homologues +40 et +15A hex identifient les chargements des deux délais, l'autorisation, les positions de base/résidu, les deux fenêtres de calibration et les gardes. Concordance des sept définitions XF3 du lot T06-A ; deux KSJ3 par homologie. Les adresses de compteurs/commandes sont distinctes des mots de calibration portant parfois la même adresse numérique.
+
+| ROM | BCLR requête ROM | Etat apprentissage RAM | Etat test RAM | Autorisation RAM.bit | Base/résidu RAM | Compteur initial/commande | Compteur stabilité/commande | A5+ huit mots | A5+ trois mots tension |
+|---|---|---|---|---|---|---|---|---|---|
+| ADJMP002 | 108592 | 04EC | 04FD | 0578.1 | 059A/059C | 0160/01FC | 013A/01E9 | 0160–016F | 020C–0211 |
+| ADJMP003 | 108592 | 04F6 | 0507 | 0582.1 | 05A2/05A4 | 0160/01FC | 013A/01E9 | 0160–016F | 020C–0211 |
+| KMJ7P003 | 10990A | 05B5 | 05C6 | 064D.1 | 066E/0670 | 0198/0276 | 016A/025F | 017C–018B | 0228–022D |
+| KMJ7V001 | 109AEC | 05BB | 05CC | 0655.2 | 0676/0678 | 019A/0279 | 016A/0261 | 0184–0193 | 0230–0235 |
+| KSJ3P008 | 108B14 | 050F | 0520 | 059C.3 | 05BE/05C0 | 016A/020F | 013C/01F8 | 017A–0189 | 0224–0229 |
+| KSJ3P010 | 108B48 | 050D | 051E | 059A.3 | 05BA/05BC | 016A/020F | 013C/01F8 | 0176–0185 | 0222–0227 |
+| KSJBI009 | 10874C | 0550 | 0561 | 05DC.3 | 05FE/0600 | 01B6/0258 | 018E/0244 | 0162–0171 | 020E–0213 |
+| KSJBP005 | 108726 | 04FC | 050D | 0588.3 | 05AA/05AC | 0164/0206 | 013C/01F2 | 0162–0171 | 020E–0213 |
+| KSJBP007 | 10874C | 04FC | 050D | 0588.3 | 05AA/05AC | 0164/0206 | 013C/01F2 | 0162–0171 | 020E–0213 |
+
+### 2. Conditions d'autorisation (exemple ASM ADJMP002)
+
+108712–1087A0 calcule le bit id_dbpos_learn_status, avec les gardes suivantes identifiées par XF3 RAM :
+- paramètre frc_id_dbpos nul ; papillon fermé ; huile complètement chaude ;
+- aucune demande de climatisation ni de compensation batterie, adaptation non inhibée par défaut ;
+- si capteur de vitesse véhicule présent : véhicule immobile et vitesse valide ;
+- température liquide supérieure ou égale à la limite basse, strictement inférieure à la limite haute ;
+- vitesse de déplacement IAC demandée (id_req_step_speed) nulle ; bit défaut VVT non posé.
+
+Les mêmes séquences de comparaisons et branches des gardes sont homologues 9/9, signification des noms contrôlée directement sur ADJMP002. L'état 1 attend la fin des rampes de consigne ralenti, charge le délai initial ; état 2 attend son expiration et l'autorisation, charge le délai de stabilité ; état 3 à expiration pose la requête ; les contrôles de boucle fermée, de perte d'autorisation et de sortie de l'état 4 sont détaillés T06-A. L'autorisation seule n'est pas une preuve d'apprentissage achevé. 1086EC initialise la position de base à min(défaut,max) si le bit d'utilisation des données par défaut au démarrage est posé (pd_data_default_warning 0221.1). 1087A2–1087D2 impose également cette valeur lorsque frc_id_dbpos est non nul ou lorsque la garde interne 021F.7 est posée (symbolique NULL, signification non inventée). Cette voie de calibration n'est pas un ordre diagnostique ni une autorisation de modifier la calibration.
+
+### 3. Extraction de onze mots par bloc (264 mots)
+
+Décodage signé BE16 des huit mots contigus à A5+base du tableau, puis trois mots contigus de tension ; contrôle des SHA déclarés, tailles et identifiants de blocs T03-D. Ordre des huit mots : filtre, température basse, température haute, délai stabilité, délai initial, maximum position de base, défaut position de base, paramètre force. Trois mots tension : référence par défaut, incrément, hystérésis. Les deux ROM sans MM2 restent sans valeur de référence.
+
+| Blocs (nombre) | Huit mots bruts | Trois mots tension bruts |
+|---|---|---|
+| Mini MPI adhme002/005 (2) | 800,3532,3752,300,8,80,40,0 | 13500,10,52 |
+| VVC KSJ3 ksh3e005/007 (4) | 800,3532,3732,100,20,130,80,0 | 13500,10,52 |
+| VVC KSJBP ksh8e005/008, kshbe005/008 (6) | 800,3532,3772,100,20,130,80,0 | 13500,10,52 |
+| KV6 knh7e012 (1) | 400,3582,3732,100,20,100,56,0 | 13500,5,80 |
+| KV6 kph7e012 (1) | 400,3582,3732,100,20,100,50,0 | 13500,5,80 |
+| NOSELECT (10) | 400,3332,3632,500,30,160,60,0 | 14000,10,52 |
+
+Conversion XF3 (définitions ADJMP002 et T06-A) : température brute ×0,1 −273,2 °C ; délai stabilité ×0,01 s, délai initial ×1 s (bases physiques des compteurs à confirmer dans le prochain lot) ; position de base ×0,5 pas ; tension ×0,001 V. Mini MPI : plage 80 ≤ T <102 °C, 3 s stabilité, 8 s délai initial, maximum de base 40 pas, défaut 20 pas. VVC : 80 ≤ T <100/104 °C, 1 s stabilité, 20 s délai initial, maximum 65 pas, défaut 40 pas. KV6 : 85 ≤ T <100 °C, 1 s stabilité, 20 s délai initial, maximum 50 pas, défaut 28/25 pas. NOSELECT : 60 ≤ T <90 °C, 5 s stabilité, 30 s délai initial, maximum 80 pas, défaut 30 pas. Ces maxima sont des limites de l'apprentissage de base et non des courses mécaniques ou des limites à imposer par le PC. Tous les blocs ont force à zéro ; ne pas en déduire une valeur active universelle.
+
+Référence tension des blocs nommés 13,5 V, incrément 10 mV Mini/VVC ou 5 mV KV6, hystérésis 52 mV Mini/VVC ou 80 mV KV6. NOSELECT 14 V, 10 mV, 52 mV. Référence adaptative : ne pas traiter 13,5 V comme seuil de panne ou condition fixe du véhicule. Routine de filtre ADJMP002 103ECC–103EDE : D4=D2+100*tronc((D1-D2)/D3) avec opérations signées 32 bits ; D3 est le mot filtre brut 800 ou 400, équivalent nominal respectivement à un diviseur de 8 ou 4 en négligeant la troncature. Le mot XF3 affiché 8/4 n'est pas une constante de temps en secondes. Pas d'implantation PC du filtre, ni de division avec calibration non vérifiée.
+
+### 4. Lecture et suite
+
+Les neuf états apprentissage sont à +8 de la base lambda déjà programmée (11 octets SESSION 356, preuve T06-A/B), donc disponibles dans la réponse existante si reçue, mais pas décodés en champ dédié. L'état du test reste à +25 ; ne pas confondre les deux automates. Les deux fenêtres de calibration 16 et 6 octets respectent la taille maximale 34 ; lecture possible à la demande via pointeur actif et contrôle des bornes/fraîcheur/stabilité avant et après (T03-E), aucune lecture réelle. Reste à confirmer les groupes de compteurs, voies 21/23 de l'ensemble, lancement indépendant et arrêt. T06 reste ouverte, T03 reportée non cochée. Aucun programme, DLL, affichage, test ou workflow modifié ; aucune commande ECU, compilation ou run.
