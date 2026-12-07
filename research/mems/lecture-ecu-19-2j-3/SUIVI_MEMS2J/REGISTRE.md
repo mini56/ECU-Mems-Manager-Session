@@ -520,3 +520,7 @@ Traitement de l'ancien tampon avant les échanges ordinaires 2J et effacement, s
 ## T10-A — D3, réapprentissage configuration ventilateurs (07/12/2026)
 
 [Plan T10-A](PLAN_RECHERCHE_TESTS_ACTIFS_2J.md#t10-a--d3--réapprentissage-de-la-configuration-des-ventilateurs-07122026). Neuf BIN et ASM, sept XF3 : D3 pose un bit, consommateur homologue efface la demande et réinitialise configuration simple et état double vitesse sur 9/9 ; noms des trois états sur 7/7 XF3, signal explicitement nommé sur 6/7. Conditions de consommation, accès diagnostic et résultat final à qualifier. Ne pas refaire T01-F ni l'extraction D3. Aucun nouveau DTC, aucun run ni intégration. T10 ouverte, 8/12.
+
+## T10-B — Conditions D3 et couverture RAM (07/12/2026)
+
+[Plan T10-B](PLAN_RECHERCHE_TESTS_ACTIFS_2J.md). Neuf ASM, sept XF3, 756 comparaisons : demande D3 et condition binaire couvertes 18/18, trois états et indicateur mémorisé absents des 14 fenêtres ordinaires 36/36. Priorité calibration 1, retour possible à état 2 sur calibration 2 ; ACK et disparition du bit ne prouvent pas le résultat physique. Ne pas répéter T10-A/B. Producteur de condition, MM2, voies standard et matériel restent à qualifier. T10 ouverte, 8/12. Aucun run ni intégration.
