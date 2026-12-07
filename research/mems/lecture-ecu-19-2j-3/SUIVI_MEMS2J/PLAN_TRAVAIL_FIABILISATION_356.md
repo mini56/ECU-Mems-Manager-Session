@@ -7,7 +7,7 @@ Ordre utilisateur : suspendre toutes les recherches de nouvelles fonctions au T1
 | F01 | Pertes de connexion, reprise RAM | Cause établie, correction source et tests ciblés préparés, limites indiquées | ☐ En cours |
 | F02 | Innocuité, accélération spontanée signalée, séquencement et intégrité des échanges | Audit commandes effectivement envoyées, absence de chevauchement, récupération sûre; origine de l'accélération non présumée | ☐ |
 | F03 | Bouton Connecter principal | Comparaison chemins bouton supérieur / Test 2J, résultat correct et demande unique | ☐ |
-| F04 | Indication de connexion | Texte exact « Connexion en cours », barre orange animée rapidement de droite à gauche, sans pourcentage, visible durant toute tentative, retirée sur résultat/annulation | ☐ |
+| F04 | Indication de connexion | Texte exact « Connexion en cours », barre orange animée rapidement de droite à gauche, sans pourcentage, visible durant toute tentative, retirée sur résultat/annulation; message explicite en cas d'échec de connexion, sans assimiler une tentative intermédiaire ou une annulation volontaire à un échec final | ☐ |
 | F05 | Acquisition et cadence | Vérifier réponses corrompues, refus 21 17/25, interrogations nécessaires à la page sauf enregistrement complet, sans restriction firmware | ☐ |
 | F06 | Aiguilles disparaissant/réapparaissant | Cause des indisponibilités intermittentes prouvée, pas de fausse mesure | ☐ |
 | F07 | Actualisation des cadrans | Données réelles disponibles et correctement actualisées, pas de zéro inventé ni gel artificiel | ☐ |
