@@ -570,3 +570,6 @@ P08 — MEMSTools(7).zip / MEMS Mapper EU2.32 analysé directement, SHA256 cd0c9
 
 
 P08 — Correction autorisée de l'effacement MEMS 2J : renouvellement 10A0/2701/2702 si nécessaire avant CB, délai NRC 78 effectivement prolongé (10000 ms par défaut, délai ECU si présent, plafond), ACK 71CB et relecture conservés. Preuves Mapper relues, voir [plan permanent](PLAN_TRAVAIL_FIABILISATION_354.md). Sources et tests préparés, sans run, sans validation matérielle. Ne pas répéter le décodage CB ; vérifier le résultat sur calculateur.
+
+
+T08-G — Lecture de l'état de sécurité : MEMS Mapper EU2.32, GetImmobiliserStatus 728650, 21 24 à 7288EF–72890C, enum 0 non déterminé / 1 insecure / 2 secure. Descripteurs de lecture contrôlés dans neuf BIN originaux, 9/9. Programme actuel conserve service24_raw sans interpréter. Distinct de ecu_immobilised, entrée 5AS et diagnostic de signal. Voir [plan T08-G](PLAN_RECHERCHE_TESTS_ACTIFS_2J.md#t08-g--mems-mapper--lecture-distincte-de-létat-de-sécurité-08122026). Aucun changement source ni nouveau run, validation matérielle restante.
