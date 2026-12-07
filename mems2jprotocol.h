@@ -1203,6 +1203,14 @@ inline bool ramRecoveryEngineStopped(const QVariantMap &values,qulonglong before
     const double rpm=values.value(key).toDouble(&ok);
     return ok&&rpm==0.0;
 }
+// Only a real unresolved recovery candidate can require an RPM check
+// outside the normal page plan. Use the existing 3 s freshness horizon
+// as a minimum interval for this exceptional, read-only check.
+inline bool ramRecoveryProbeRequired(bool candidate,bool permitted,bool rpmAttempted,bool currentRpm,
+                                     qint64 elapsedSinceProbe){
+    return candidate&&permitted&&!rpmAttempted&&!currentRpm&&
+        (elapsedSinceProbe<0||elapsedSinceProbe>=3000);
+}
 inline bool overviewFallbackNeeded(quint8 id,const QVariantMap &values,qulonglong before){
     // Use individual blocks if the grouped response did not actually
     // supply the required field this cycle. No length or firmware
@@ -2412,7 +2420,8 @@ private:
 
 public:
     bool readCycle(const std::function<bool()> &cancelled,
-                   bool supplementaryRamRequired=true,bool overviewPriority=false,int requestedScope=0)
+                   bool supplementaryRamRequired=true,bool overviewPriority=false,int requestedScope=0,
+                   bool permitRecoveryProbe=false)
     {
         m_ramRecoveryReady=false;
         if (!isOpen() || cancelled()) return false;
@@ -2431,6 +2440,7 @@ public:
         const bool overviewOnly=scope==Overview;
         const bool temperatureGroupScheduled=ids.mid(0,scheduled).contains(0x00);
         PollCoverage coverage;
+        bool rpmAttempted=false;
         for(int index=0;index<ids.size();++index)
         {
             const quint8 id=ids.at(index);
@@ -2438,6 +2448,7 @@ public:
                 ordinaryPollRequired(coverage,index,scheduled,overviewOnly,id,m_values,before,temperatureGroupScheduled);
             if(!required)continue;
             if(cancelled()||!transportUsable())return false;
+            if(id==0x06||id==0x09||id==0x0A)rpmAttempted=true;
             QByteArray payload;
             payload.append(char(0x21)); payload.append(char(id));
             QByteArray reply;
@@ -2501,13 +2512,39 @@ public:
                 if(m_passivePendingExpired)return false;
             }
         }
-        m_ram.finishBackgroundCycle(&m_values,supplementaryRamRequired,scope);
         // Give a late reply the following ordinary cycle to resolve its
         // original address. Ordinary replies do NOT authorize clearing it.
-        // Ask the owner for the existing close/reconnect path only if RAM
-        // is actually requested and no uncertain actuator release exists.
-        m_ramRecoveryReady=m_ram.recoveryNeeded(unresolvedAtStart,coverage.responded,
-            supplementaryRamRequired,m_discreteRecoveryRequired||m_ramRecoveryUnsafeAfterActuation)
+        const auto recoveryCandidate=[&](){
+            return m_ram.recoveryNeeded(unresolvedAtStart,coverage.responded,
+                supplementaryRamRequired,m_discreteRecoveryRequired||m_ramRecoveryUnsafeAfterActuation);
+        };
+        // Injection and Errors may legitimately have no RPM source in
+        // their ordinary page plan. Without this bounded safety read, an
+        // unresolved RAM address could never recover on those pages.
+        // No probe in a normal cycle, after an RPM-source attempt, or
+        // without an armed recovery budget. The address stays reserved.
+        const bool candidate=recoveryCandidate();
+        if(!candidate)m_ramRecoveryProbeTimer.invalidate();
+        if(ramRecoveryProbeRequired(candidate,permitRecoveryProbe,rpmAttempted,
+                overviewFieldReceivedThisCycle(m_values,"rpm",before),
+                m_ramRecoveryProbeTimer.isValid()?m_ramRecoveryProbeTimer.elapsed():-1)
+                &&!cancelled()&&transportUsable()){
+            m_ramRecoveryProbeTimer.start();
+            QByteArray reply;
+            const auto request=QByteArray::fromHex("2109");
+            const auto status=passiveReadExchange(request,payloadPrefix(0x09),cancelled,&reply);
+            if(status==Status::Positive||status==Status::StoppedPositive)
+                decodeMeasurement(0x09,reply,&m_values);
+            else{
+                beginMeasurementAttempt(&m_values,0x09);
+                if(status==Status::Negative||status==Status::StoppedNegative)
+                    retainReadRefusal(&m_values,request,reply);
+            }
+            if(m_passivePendingExpired||status==Status::StoppedPositive||
+               status==Status::StoppedNegative||cancelled()||!transportUsable())return false;
+        }
+        m_ram.finishBackgroundCycle(&m_values,supplementaryRamRequired,scope);
+        m_ramRecoveryReady=recoveryCandidate()
             &&ramRecoveryEngineStopped(m_values,before,QDateTime::currentMSecsSinceEpoch());
         return (coverage.responded||m_values.value(QStringLiteral("_receipt_sequence")).toULongLong()>before)
             &&!cancelled()&&transportUsable();
@@ -2866,6 +2903,7 @@ public:
         m_primaryPosition=0; m_extraPosition=0; m_overviewPosition=0; m_scopeCursor.reset();m_lastAcquisitionScope=0;m_lastResponsiveOrdinary=-1;m_ram.reset();
         m_ramResumeHint=QPair<QString,QByteArray>{};
         m_ramRecoveryReady=false;
+        m_ramRecoveryProbeTimer.invalidate();
         m_passivePendingExpired=false;
         m_ramRecoveryUnsafeAfterActuation=false;
         m_discreteRecoveryRequired=false;
@@ -3128,6 +3166,7 @@ private:
     bool m_readDeadlineExpired=false;
     bool m_discreteRecoveryRequired=false;
     bool m_ramRecoveryReady=false;
+    QElapsedTimer m_ramRecoveryProbeTimer;
     bool m_passivePendingExpired=false;
     bool m_ramRecoveryUnsafeAfterActuation=false;
 };
