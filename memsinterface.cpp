@@ -817,6 +817,11 @@ void MEMSInterface::runServiceLoop()
 
   if (m_mems2j)
   {
+    // Do not lose the active-transaction safety latch when destroying
+    // the session. The GUI receives this before disconnected().
+    if(family==MemsEcuFamily::Mems2J&&m_mems2j->manualReconnectRequiredAfterActuation()&&
+       m_disconnectRequested.loadAcquire()==0&&m_shutdownRequested.loadAcquire()==0)
+        emit mems2jManualReconnectRequired();
     m_mems2j->close();
     delete m_mems2j;
     m_mems2j=nullptr;
