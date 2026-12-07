@@ -434,3 +434,5 @@ Base vérifiée : `7742e75c5e59087fb7035b969be2c94f463c5ac0`. Les 27 rapports d'
 - T09-E — B7 compte-tours : [plan de recherche](PLAN_RECHERCHE_TESTS_ACTIFS_2J.md#t09-e--b7--calibrations-du-signal-compte-tours-et-cadence-07122026). 9 ASM, 10 MM2/24 blocs, 48 mots de calibration, quotient 4 et 5+5 appels ; cadence et R13 matériels non validés. Reprise explicitement autorisée, aucune modification de production ni run.
 
 - [T10-A — D3 réapprentissage configuration ventilateurs](PLAN_RECHERCHE_TESTS_ACTIFS_2J.md#t10-a--d3--réapprentissage-de-la-configuration-des-ventilateurs-07122026) : neuf gestionnaires et consommateurs, sept XF3 ; retour diagnostic et validation matérielle non établis. Aucun run.
+
+- [T10-B — Conditions D3 et couverture RAM](PLAN_RECHERCHE_TESTS_ACTIFS_2J.md) : neuf ASM, sept XF3, tableau des six cibles par ROM, 756 comparaisons aux fenêtres de SESSION 356 ; 18/54 cibles couvertes, 36 non couvertes ; aucun résultat physique démontré. Aucun run.
