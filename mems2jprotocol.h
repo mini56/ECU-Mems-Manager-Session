@@ -1266,6 +1266,33 @@ inline FaultBitState faultComponentState(const QList<FaultBitObservation> &bits)
     }
     return observed&&!missing?FaultBitState::Clear:FaultBitState::Unavailable;
 }
+// Compare actual DTC bits before and after the existing explicit CB clear.
+// Never infer that a retained history was never erased, or that a cleared
+// history proves a repair. Optional historical byte 28 is not a CB target.
+struct FaultClearComparison {
+    QStringList clearedHistories, remainingHistories, newlyObservedHistories;
+    QStringList presentAfter, detectedAfter, unavailableHistories;
+};
+inline FaultClearComparison compareFaultsAfterClear(const QByteArray &before,const QByteArray &after){
+    FaultClearComparison result;
+    for(const auto &bit:faultBitLabels()){
+        const auto oldState=faultBitState(before,bit),newState=faultBitState(after,bit);
+        const auto role=faultBitRole(bit.index);
+        const QString label=QString::fromUtf8(bit.text);
+        if(role==FaultBitRole::Historical){
+            if(oldState==FaultBitState::Set&&newState==FaultBitState::Clear)result.clearedHistories<<label;
+            else if(newState==FaultBitState::Set){
+                result.remainingHistories<<label;
+                if(oldState==FaultBitState::Clear)result.newlyObservedHistories<<label;
+            }else if(oldState==FaultBitState::Set&&newState==FaultBitState::Unavailable)
+                result.unavailableHistories<<label;
+        }else if(newState==FaultBitState::Set){
+            if(role==FaultBitRole::Present)result.presentAfter<<label;
+            else if(role==FaultBitRole::Detected)result.detectedAfter<<label;
+        }
+    }
+    return result;
+}
 inline QStringList faultBitIds(const QByteArray &p){
     QStringList result;
     for(const auto &bit:faultBitLabels())

@@ -4106,6 +4106,29 @@ int main(int argc, char **argv)
         ok&=require(faultClearReadback(cleared.left(27))==Result::Unavailable&&
             faultClearReadback(QByteArray::fromHex("71cb"))==Result::Unavailable&&
             faultClearReadback(QByteArray::fromHex("7f2110"))==Result::Unavailable,"CB ACK, refusal and short readback do not prove clear");
+        // Reproduce the observed LDR repair: its two histories disappear,
+        // other histories and a detected check can still be asserted.
+        QByteArray before(28,char(0));before[0]=char(0x61);before[1]=char(0x19);
+        before[8]=char(0x04);before[25]=char(0x01);before[4]=char(0x02);
+        QByteArray after=before;after[8]=char(0);after[25]=char(0);
+        after[23]=char(0x01);after[12]=char(0x02);
+        const auto compared=compareFaultsAfterClear(before,after);
+        ok&=require(compared.clearedHistories.size()==2&&compared.remainingHistories.size()==1&&
+            compared.presentAfter.size()==1&&compared.detectedAfter.size()==1&&
+            compared.newlyObservedHistories.isEmpty(),"CB component-level repair check independent of other stored faults");
+        const auto missing=compareFaultsAfterClear(before,QByteArray());
+        ok&=require(missing.clearedHistories.isEmpty()&&missing.unavailableHistories.size()==3,
+            "CB no missing reply can prove a history disappeared");
+        const auto partial=compareFaultsAfterClear(before,after.left(9));
+        ok&=require(partial.clearedHistories.size()==1&&partial.unavailableHistories.size()==1,
+            "CB partial result only proves received bits");
+        const auto noBefore=compareFaultsAfterClear(QByteArray(),after);
+        ok&=require(noBefore.clearedHistories.isEmpty()&&noBefore.remainingHistories.size()==1&&
+            noBefore.newlyObservedHistories.isEmpty(),"CB absent baseline never fabricates transitions");
+        auto newHistory=after;newHistory[8]=char(0x08);
+        const auto newly=compareFaultsAfterClear(before,newHistory);
+        ok&=require(newly.newlyObservedHistories.size()==1&&newly.remainingHistories.size()==2,
+            "CB new bit after clear is an observation, not proof of cause");
         QVariantMap sample;
         noteFaultReadSuccess(&sample,capturedFaults,true);
         const auto prior=sample;

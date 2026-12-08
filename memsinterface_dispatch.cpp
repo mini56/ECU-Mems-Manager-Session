@@ -108,6 +108,10 @@ bool MEMSInterface::guardedClearFaults()
         const QVariantMap prior=family==MemsEcuFamily::Mems2J
             ? (m_mems2j?m_mems2j->values():QVariantMap())
             : (m_mems3?m_mems3->values():QVariantMap());
+        // Capture the qualified pre-clear snapshot before changing the ECU.
+        const QByteArray beforeFaults=family==MemsEcuFamily::Mems2J&&
+            Mems2JProtocol::faultReportReceipt(prior,QDateTime::currentMSecsSinceEpoch()).current?
+            MemsStructuredSample::diagnosticPayload(prior.value(QStringLiteral("faults_raw"))):QByteArray();
         QByteArray acknowledgement;
         using Status=Mems2JProtocol::ReplyStatus;
         Status receipt=Status::Timeout;
@@ -161,7 +165,29 @@ bool MEMSInterface::guardedClearFaults()
                     result==Result::HistoriesRemain?
                     QStringLiteral("CLEAR2J_CB_ACK_RELECTURE_HISTORIQUES_NON_NULS"):
                     QStringLiteral("CLEAR2J_CB_ACK_RELECTURE_NON_CONCLUANTE"));
-                // No claim about nonvolatile persistence or current faults.
+                // A failed/partial read cannot turn an old stored bit into a
+                // cleared bit. Journal the component-specific observations
+                // without a second command or a new interpretation of CB.
+                const bool fresh=!interrupted&&!cancelled()&&
+                    Mems2JProtocol::faultReportReceipt(afterRead,QDateTime::currentMSecsSinceEpoch()).current;
+                const auto afterFaults=fresh?
+                    MemsStructuredSample::diagnosticPayload(afterRead.value(QStringLiteral("faults_raw"))):QByteArray();
+                const auto comparison=Mems2JProtocol::compareFaultsAfterClear(beforeFaults,afterFaults);
+                const auto logList=[&](const QString &category,const QStringList &items){
+                    for(const auto &item:items)emit resetCommandDiagnostic(
+                        QStringLiteral("CLEAR2J_COMPARAISON_%1 : %2").arg(category,item));
+                };
+                if(beforeFaults.isEmpty())emit resetCommandDiagnostic(QStringLiteral("CLEAR2J_COMPARAISON_AVANT_INDISPONIBLE"));
+                if(afterFaults.isEmpty())emit resetCommandDiagnostic(QStringLiteral("CLEAR2J_COMPARAISON_APRES_INDISPONIBLE"));
+                logList(QStringLiteral("HISTORIQUE_DISPARU"),comparison.clearedHistories);
+                logList(QStringLiteral("HISTORIQUE_ENCORE_SIGNALE"),comparison.remainingHistories);
+                logList(QStringLiteral("HISTORIQUE_NOUVELLEMENT_OBSERVE"),comparison.newlyObservedHistories);
+                logList(QStringLiteral("DEFAUT_PRESENT_APRES"),comparison.presentAfter);
+                logList(QStringLiteral("DEFAUT_DETECTE_APRES"),comparison.detectedAfter);
+                logList(QStringLiteral("HISTORIQUE_NON_VERIFIABLE"),comparison.unavailableHistories);
+                logList(QStringLiteral("BITS_NON_INTERPRETES_AVANT"),Mems2JProtocol::unassignedFaultBits(beforeFaults));
+                logList(QStringLiteral("BITS_NON_INTERPRETES_APRES"),Mems2JProtocol::unassignedFaultBits(afterFaults));
+                // No claim about nonvolatile persistence or physical repair.
                 return true; // ACK only, existing message remains accurate
             }
             QMutexLocker locker(&m_dataMutex);
