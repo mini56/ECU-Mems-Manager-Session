@@ -18,6 +18,8 @@
 #include <QMetaObject>
 #include <QMessageBox>
 #include <QPlainTextEdit>
+#include <QPointer>
+#include "memsinterface.h"
 #include <QPushButton>
 #include <QResizeEvent>
 #include <QSerialPortInfo>
@@ -39,8 +41,8 @@
 class OtherControlUnitsTab final : public QWidget
 {
 public:
-    explicit OtherControlUnitsTab(QWidget *parent=nullptr)
-        : QWidget(parent)
+    explicit OtherControlUnitsTab(QWidget *parent=nullptr,MEMSInterface *engine=nullptr)
+        : QWidget(parent),m_engine(engine)
     {
         setObjectName(QStringLiteral("other_ecus_tab"));
         setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Expanding);
@@ -313,6 +315,23 @@ public:
         });
         m_5asThread.start();
 
+        // Engine ECU status uses the main connection, not the Lucas 5AS port.
+        QObject::connect(m_engineImmobiliserTest,&QPushButton::clicked,this,[this](){testEngineImmobiliser();});
+        if(m_engine){
+            QObject::connect(m_engine.data(),&MEMSInterface::discrete2JTestFinished,this,
+                [this](quint64 token,int id,const QVariantMap &report){
+                    if(id!=0xfe||!m_engineImmobiliserToken||token!=m_engineImmobiliserToken)return;
+                    m_engineImmobiliserToken=0;
+                    refreshEngineImmobiliserButton();
+                    showEngineImmobiliserResult(report);
+                });
+        }
+        auto *engineRefresh=new QTimer(this);
+        engineRefresh->setInterval(250);
+        QObject::connect(engineRefresh,&QTimer::timeout,this,[this](){refreshEngineImmobiliserButton();});
+        engineRefresh->start();
+        refreshEngineImmobiliserButton();
+
         retranslate();
         refreshTheme();
         updateButtons();
@@ -321,6 +340,7 @@ public:
 
     ~OtherControlUnitsTab() override
     {
+        if(m_engine&&m_engineImmobiliserToken)m_engine->cancel2JDiscreteTest(m_engineImmobiliserToken);
         if(m_worker)m_worker->requestCancel();
         m_rc5Thread.quit();
         m_rc5Thread.wait();
@@ -342,6 +362,11 @@ public:
         m_5asConnect->setText(I18n::text(16805));
         m_5asDisconnect->setText(I18n::text(16806));
         m_5asRead->setText(I18n::text(16906));
+        m_engineImmobiliserTest->setText(immobiliserText(
+            "Tester l’antidémarrage (ECU moteur)","Test immobiliser (engine ECU)",
+            "Wegfahrsperre testen (Motorsteuergerät)","Test immobilizzatore (ECU motore)",
+            "Probar inmovilizador (ECU motor)","Testar imobilizador (ECU motor)",
+            "Startonderbreker testen (motor-ECU)"));
         m_5asLive->setText(I18n::text(m_5asLiveActive?16941:16940));
         m_5asHorn->setText(I18n::text(16924));
         m_5asLed->setText(I18n::text(16925));
@@ -408,7 +433,7 @@ public:
               dark?QStringLiteral("#5d6870"):QStringLiteral("#aab4be"));
         for(QPushButton *button:{m_connect,m_disconnect,m_read,m_clear,
                                   m_5asConnect,m_5asDisconnect,m_5asRead,m_5asLive,
-                                   m_5asHorn,m_5asLed,m_5asHazards,m_5asSaveLog,
+                                   m_5asHorn,m_5asLed,m_5asHazards,m_5asSaveLog,m_engineImmobiliserTest,
                                    m_plipControl,m_plipReset,
                                    m_plipLearnStart,m_plipLearnStop})
             button->setStyleSheet(buttonStyle);
@@ -814,6 +839,12 @@ private:
         commands->setColumnStretch(0,1);
         commands->setColumnStretch(1,1);
         root->addLayout(commands);
+        m_engineImmobiliserTest=new QPushButton(parent);
+        m_engineImmobiliserTest->setObjectName(QStringLiteral("mems2jImmobiliserStatusButton"));
+        m_engineImmobiliserTest->setMinimumHeight(32);
+        m_engineImmobiliserTest->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);
+        m_engineImmobiliserTest->setEnabled(false);
+        root->addWidget(m_engineImmobiliserTest);
 
         QHBoxLayout *outputTests=new QHBoxLayout;
         outputTests->setSpacing(5);
@@ -863,6 +894,84 @@ private:
         m_5asCableNote->setWordWrap(true);
         root->addWidget(m_5asCableNote);
     }
+    static QString immobiliserText(const char *fr,const char *en,const char *de,const char *it,
+                                  const char *es,const char *pt,const char *nl)
+    {
+        const auto lang=I18n::language();
+        return QString::fromUtf8(lang==QStringLiteral("fr")?fr:lang==QStringLiteral("de")?de:
+            lang==QStringLiteral("it")?it:lang==QStringLiteral("es")?es:
+            lang==QStringLiteral("pt")?pt:lang==QStringLiteral("nl")?nl:en);
+    }
+    bool engineImmobiliserConnected() const
+    {
+        return m_engine&&m_engine->isConnected()&&m_engine->ecuFamily()==MemsEcuFamily::Mems2J&&
+            m_engine->diagnosticMode()==MemsDiagnosticMode::Normal;
+    }
+    void refreshEngineImmobiliserButton()
+    {
+        m_engineImmobiliserTest->setEnabled(engineImmobiliserConnected()&&!m_engineImmobiliserToken);
+    }
+    void testEngineImmobiliser()
+    {
+        if(!engineImmobiliserConnected()||m_engineImmobiliserToken)return;
+        const auto instruction=immobiliserText(
+            "Moteur arrêté. Coupez le contact en conservant l’alimentation permanente du calculateur. Confirmez pour lire son état. Si la communication est perdue, aucun état ne sera déduit.",
+            "Engine stopped. Switch the ignition off while keeping permanent ECU power. Confirm to read its status. If communication is lost, no status will be inferred.",
+            "Motor aus. Zündung ausschalten, Dauerstrom des Steuergeräts beibehalten. Zum Lesen bestätigen. Bei Kommunikationsverlust wird kein Zustand abgeleitet.",
+            "Motore spento. Spegnere il quadro mantenendo l’alimentazione permanente della ECU. Confermare la lettura. Se si perde la comunicazione, non verrà dedotto alcuno stato.",
+            "Motor parado. Quite el contacto manteniendo la alimentación permanente de la ECU. Confirme la lectura. Si se pierde la comunicación, no se deducirá ningún estado.",
+            "Motor parado. Desligue a ignição mantendo a alimentação permanente da ECU. Confirme a leitura. Se a comunicação se perder, nenhum estado será deduzido.",
+            "Motor uit. Zet het contact uit met behoud van permanente ECU-voeding. Bevestig de uitlezing. Bij verbindingsverlies wordt geen status afgeleid.");
+        if(QMessageBox::question(this,QStringLiteral("MEMS 2J"),instruction,
+            QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;
+        if(engineImmobiliserConnected()&&!m_engineImmobiliserToken)
+            m_engineImmobiliserToken=m_engine->request2JImmobiliserStatus();
+        refreshEngineImmobiliserButton();
+        if(!m_engineImmobiliserToken)showEngineImmobiliserResult(QVariantMap{});
+    }
+    void showEngineImmobiliserResult(const QVariantMap &report)
+    {
+        const auto tr=immobiliserText;
+        const bool interrupted=report.value(QStringLiteral("interrupted")).toBool();
+        QString text=tr("État de sécurité du calculateur : ","ECU security status: ",
+            "Sicherheitszustand des Steuergeräts: ","Stato di sicurezza ECU: ",
+            "Estado de seguridad de la ECU: ","Estado de segurança da ECU: ","ECU-beveiligingsstatus: ");
+        const int state=interrupted?-1:report.value(QStringLiteral("security_status"),-1).toInt();
+        switch(state){
+        case 1:text+=tr("Non sécurisé","Insecure","Nicht gesichert","Non protetto","No protegido","Não protegido","Onbeveiligd");break;
+        case 2:text+=tr("Sécurisé","Secure","Gesichert","Protetto","Protegido","Protegido","Beveiligd");break;
+        case 0:text+=tr("Indéterminé","Undetermined","Unbestimmt","Indeterminato","Indeterminado","Indeterminado","Onbepaald");break;
+        default:text+=tr("Non disponible / non reconnu","Unavailable / unrecognised","Nicht verfügbar / unbekannt",
+            "Non disponibile / sconosciuto","No disponible / desconocido","Indisponível / desconhecido","Niet beschikbaar / onbekend");break;
+        }
+        if(!interrupted&&report.contains(QStringLiteral("security_status_raw")))
+            text+=QStringLiteral(" (0x%1)").arg(report.value(QStringLiteral("security_status_raw")).toInt(),2,16,QLatin1Char('0'));
+        text+=QStringLiteral("\n")+tr("Contact lu : ","Ignition read: ","Zündung gelesen: ","Quadro letto: ","Contacto leído: ","Ignição lida: ","Contact uitgelezen: ");
+        const QString unknown=tr("Non disponible","Unavailable","Nicht verfügbar","Non disponibile","No disponible","Indisponível","Niet beschikbaar");
+        if(interrupted||!report.contains(QStringLiteral("ignition_on")))text+=unknown;
+        else text+=report.value(QStringLiteral("ignition_on")).toBool()?
+            tr("Mis","On","Ein","Acceso","Conectado","Ligada","Aan"):
+            tr("Coupé","Off","Aus","Spento","Quitado","Desligada","Uit");
+        text+=QStringLiteral("\n")+tr("Niveau instantané de la ligne 5AS : ","Instantaneous 5AS line level: ","Momentanpegel der 5AS-Leitung: ",
+            "Livello istantaneo linea 5AS: ","Nivel instantáneo de línea 5AS: ","Nível instantâneo da linha 5AS: ","Direct niveau 5AS-lijn: ");
+        if(interrupted||!report.contains(QStringLiteral("security_input_high")))text+=unknown;
+        else text+=report.value(QStringLiteral("security_input_high")).toBool()?
+            tr("Haut","High","High","Alto","Alto","Alto","Hoog"):
+            tr("Bas","Low","Low","Basso","Bajo","Baixo","Laag");
+        if(interrupted||!report.contains(QStringLiteral("security_status_raw")))
+            text+=QStringLiteral("\n\n")+tr("Lecture non confirmée. Vérifiez la connexion au calculateur.",
+                "Read not confirmed. Check the ECU connection.","Lesung nicht bestätigt. Steuergeräteverbindung prüfen.",
+                "Lettura non confermata. Verificare la connessione ECU.","Lectura no confirmada. Compruebe la conexión de la ECU.",
+                "Leitura não confirmada. Verifique a ligação à ECU.","Uitlezing niet bevestigd. Controleer de ECU-verbinding.");
+        // This is a read of the ECU state, not a proof of engine start
+        // or a timed test of the signal from the immobiliser.
+        text+=QStringLiteral("\n\n")+tr("Lecture seule. Aucun changement de sécurité ni essai de démarrage.",
+            "Read only. No security change or starting test.","Nur Lesen. Keine Sicherheitsänderung oder Startprüfung.",
+            "Sola lettura. Nessuna modifica di sicurezza o prova di avviamento.","Solo lectura. Sin cambio de seguridad ni prueba de arranque.",
+            "Só leitura. Sem alteração de segurança ou teste de arranque.","Alleen lezen. Geen beveiligingswijziging of starttest.");
+        QMessageBox::information(this,QStringLiteral("MEMS 2J"),text);
+    }
+
     void set5AsStatus(int key,const QString &arg=QString())
     {
         m_5asStatusKey=key;
@@ -1137,6 +1246,10 @@ private:
     bool m_connected=false;
     bool m_busy=false;
     bool m_cancelRequested=false;
+
+    QPointer<MEMSInterface> m_engine;
+    QPushButton *m_engineImmobiliserTest=nullptr;
+    quint64 m_engineImmobiliserToken=0;
 
     // Lucas 5AS owns its independent thread/serial port/diagnostic workspace.
     QThread m_5asThread;

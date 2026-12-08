@@ -20,6 +20,38 @@ int main(int argc, char **argv)
     };
     using namespace Mems2JProtocol;
     bool ok=true;
+    // T08-H: fresh reply parsing, no inference from a missing or unknown value.
+    {
+        for(int i=0;i<256;++i){
+            QByteArray packet=QByteArray::fromHex("612400");packet[2]=char(i);
+            QVariantMap report;
+            ok&=require(appendImmobiliserSecurityReply(packet,&report)&&
+                report.value("security_status_raw").toInt()==i&&
+                report.contains("security_status")== (i<=2)&&
+                (i>2||report.value("security_status").toInt()==i),
+                "immobiliser security state preserves every received byte");
+        }
+        for(const auto &packet:{QByteArray(),QByteArray::fromHex("6124"),QByteArray::fromHex("61240100"),
+                QByteArray::fromHex("610f01"),QByteArray::fromHex("7f2110")}){
+            QVariantMap report;
+            ok&=require(!appendImmobiliserSecurityReply(packet,&report)&&report.isEmpty(),
+                "invalid or absent security reply is not insecure");
+        }
+        for(int i=0;i<256;++i){
+            QByteArray packet=QByteArray::fromHex("610f00");packet[2]=char(i);
+            QVariantMap report;
+            ok&=require(appendImmobiliserInputReply(packet,&report)&&
+                report.value("ignition_on").toBool()==bool(i&2)&&
+                report.value("security_input_high").toBool()==bool(i&0x20)&&
+                !report.contains("security_status"),"contact and line distinct from ECU security");
+        }
+        QVariantMap empty;
+        ok&=require(!appendImmobiliserInputReply(QByteArray::fromHex("610f"),&empty)&&empty.isEmpty(),
+            "absent contact and line not inferred");
+        ok&=require(discreteOutputBit(immobiliserStatusObservationId())<0&&
+            experimentalOutputBit(immobiliserStatusObservationId())<0,
+            "immobiliser status host token is not an output command");
+    }
     // Lot 235: existing Injection dashboard history, actual receipts and
     // explicit loss rather than the legacy 0.5 s Mode-4 polling interval.
     {

@@ -1039,8 +1039,8 @@ bool verifyUi(MainWindow &window)
     if(otherPage){
         // PLIP monitoring shares the 5AS worker, with no second ECU connection.
         const QList<QPushButton*> actions=otherPage->findChildren<QPushButton*>();
-        ok=check(actions.size()==19,
-                 "Four RC5, eight Lucas 5AS, four PLIP and three cable-help buttons required") && ok;
+        ok=check(actions.size()==20,
+                 "Four RC5, eight Lucas 5AS, one engine ECU status, four PLIP and three cable-help buttons required") && ok;
         const char *const ids[]={
             "rc5ConnectButton","rc5DisconnectButton",
             "rc5ReadFaultsButton","rc5ClearFaultsButton"
@@ -1128,9 +1128,13 @@ bool verifyUi(MainWindow &window)
                  fiveTable->verticalScrollBarPolicy()==Qt::ScrollBarAlwaysOn &&
                  fiveLog && fiveLog->isReadOnly(),
                  "Lucas 5AS starts disconnected, no automatic command, with a read-only log") && ok;
-        if(immobiliserPanel)
-            ok=check(immobiliserPanel->findChildren<QPushButton*>().size()==9,
-                     "Lucas 5AS needs eight diagnostic buttons and its cable help") && ok;
+        if(immobiliserPanel){
+            ok=check(immobiliserPanel->findChildren<QPushButton*>().size()==10,
+                     "Lucas 5AS retains eight diagnostic buttons and cable help; one engine ECU test added") && ok;
+            auto *engineTest=immobiliserPanel->findChild<QPushButton*>(QStringLiteral("mems2jImmobiliserStatusButton"));
+            ok=check(engineTest&&!engineTest->isEnabled()&&!engineTest->text().isEmpty(),
+                "MEMS 2J security read button exists and starts disabled without engine connection") && ok;
+        }
         const char *const extraIds[]={
             "lucas5asLiveStatusButton","lucas5asTestHornButton",
             "lucas5asTestLedButton","lucas5asTestHazardsButton",

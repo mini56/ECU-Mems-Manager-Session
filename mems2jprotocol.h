@@ -32,6 +32,25 @@ inline quint16 u16(const QByteArray &s, int i)
 {
     return quint16((quint16(byte(s, i)) << 8) | byte(s, i + 1));
 }
+// T08-G/H: read-only ECU security status. Unknown enum values stay raw;
+// a missing, refused or malformed reply cannot become an "insecure" result.
+inline constexpr quint8 immobiliserStatusObservationId(){return 0xfe;} // host-only token, never transmitted
+inline bool appendImmobiliserSecurityReply(const QByteArray &reply,QVariantMap *report)
+{
+    if(!report||reply.size()!=3||byte(reply,0)!=0x61||byte(reply,1)!=0x24)return false;
+    const int value=byte(reply,2);
+    report->insert(QStringLiteral("security_status_raw"),value);
+    if(value<=2)report->insert(QStringLiteral("security_status"),value);
+    return true;
+}
+inline bool appendImmobiliserInputReply(const QByteArray &reply,QVariantMap *report)
+{
+    if(!report||reply.size()<3||byte(reply,0)!=0x61||byte(reply,1)!=0x0f)return false;
+    const auto value=byte(reply,2);
+    report->insert(QStringLiteral("ignition_on"),bool(value&0x02u));
+    report->insert(QStringLiteral("security_input_high"),bool(value&0x20u));
+    return true;
+}
 // Direct RAM read (23/63), distinct from ordinary 21/61 acquisition.
 // Only the interpretation of absolute RAM addresses needs matching ROM
 // evidence. An absent map must never disable normal diagnostic functions.
@@ -2756,6 +2775,28 @@ public:
         for(const auto &field:read.fields)
             if(!available.value(field.key).toBool()||fields.value(field.key).toULongLong()!=sequence)return {};
         return decodeIacControlReadback(read,reply);
+    }
+
+    // Explicit, read-only status check on the existing serial owner.
+    // No programming, session change, access elevation or output control.
+    // The result is independent of cached measurements and firmware identity.
+    QVariantMap readImmobiliserStatus(const std::function<bool()> &cancelled)
+    {
+        QVariantMap report;
+        if(!prepareExplicitMutation(cancelled,true))return report;
+        QByteArray reply;
+        const auto status=exchange(QByteArray::fromHex("2124"),QByteArray::fromHex("6124"),
+            400,cancelled,&reply,nullptr,nullptr,nullptr,true);
+        if(status==Status::Positive&&!cancelled())
+            appendImmobiliserSecurityReply(reply,&report);
+        if(status!=Status::Positive&&status!=Status::Negative)return report;
+        if(cancelled()||!transportUsable())return report;
+        reply.clear();
+        const auto inputs=exchange(QByteArray::fromHex("210f"),QByteArray::fromHex("610f"),
+            400,cancelled,&reply,nullptr,nullptr,nullptr,true);
+        if(inputs==Status::Positive&&!cancelled())
+            appendImmobiliserInputReply(reply,&report);
+        return report;
     }
 
     // Experimental read-only transaction, isolated from normal acquisition.

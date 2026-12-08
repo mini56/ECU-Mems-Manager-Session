@@ -94,6 +94,7 @@ public:
     quint64 request2JPurgeTest(int hundredthsPercent,bool physicalPrecautionsConfirmed);
     // Read-only stopped-engine observation, shares the 2J transaction token.
     quint64 request2JIacObservation();
+    quint64 request2JImmobiliserStatus();
     quint64 request2JInstrumentExperiment(quint8 id,bool highMode,bool physicalPrecautionsConfirmed);
     void cancel2JDiscreteTest(quint64 token);
     bool instrumentOtherForced() const{return m_instrumentOtherForced.loadAcquire()!=0;}

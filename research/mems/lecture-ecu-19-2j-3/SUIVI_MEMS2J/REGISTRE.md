@@ -573,3 +573,6 @@ P08 — Correction autorisée de l'effacement MEMS 2J : renouvellement 10A0/2701
 
 
 T08-G — Lecture de l'état de sécurité : MEMS Mapper EU2.32, GetImmobiliserStatus 728650, 21 24 à 7288EF–72890C, enum 0 non déterminé / 1 insecure / 2 secure. Descripteurs de lecture contrôlés dans neuf BIN originaux, 9/9. Programme actuel conserve service24_raw sans interpréter. Distinct de ecu_immobilised, entrée 5AS et diagnostic de signal. Voir [plan T08-G](PLAN_RECHERCHE_TESTS_ACTIFS_2J.md#t08-g--mems-mapper--lecture-distincte-de-létat-de-sécurité-08122026). Aucun changement source ni nouveau run, validation matérielle restante.
+
+
+T08-H — Intégration autorisée du bouton de lecture seule de l'état de sécurité MEMS 2J dans Autres calculateurs. Voir [plan T08-H](PLAN_RECHERCHE_TESTS_ACTIFS_2J.md). Contact coupé demandé, lectures fraîches via worker moteur, signal instantané et sécurité séparés, aucun run ni validation matérielle.

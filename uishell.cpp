@@ -564,7 +564,7 @@ static void ensureDynamicPages(MainWindow *window, QTabWidget *tabs)
     {
         // Reserved layout only: the independent RC5, immobiliser and key
         // protocols will be connected in later, separately reviewed work.
-        OtherControlUnitsTab *other = new OtherControlUnitsTab(tabs);
+        OtherControlUnitsTab *other = new OtherControlUnitsTab(tabs,window->memsInterface());
         tabs->addTab(other, translatedTitle(15));
     }
     if (!findTabByRank(tabs,16) && window->memsInterface()){

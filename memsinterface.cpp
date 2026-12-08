@@ -917,6 +917,19 @@ quint64 MEMSInterface::request2JIacObservation()
     return m_discrete2JToken;
 }
 
+quint64 MEMSInterface::request2JImmobiliserStatus()
+{
+    QMutexLocker lock(&m_discrete2JMutex);
+    if(ecuFamily()!=MemsEcuFamily::Mems2J||diagnosticMode()!=MemsDiagnosticMode::Normal||
+       m_connectedState.loadAcquire()==0||m_disconnectRequested.loadAcquire()!=0||
+       m_shutdownRequested.loadAcquire()!=0||m_discrete2JToken!=0)return 0;
+    if(++m_discrete2JSequence==0)++m_discrete2JSequence;
+    m_discrete2JToken=m_discrete2JSequence;
+    m_discrete2JId=Mems2JProtocol::immobiliserStatusObservationId();
+    m_discrete2JCancelled=false;
+    return m_discrete2JToken;
+}
+
 void MEMSInterface::cancel2JDiscreteTest(quint64 token)
 {
     QMutexLocker lock(&m_discrete2JMutex);
@@ -944,6 +957,18 @@ void MEMSInterface::service2JDiscreteTest()
         return m_discrete2JToken!=token||m_discrete2JCancelled;
     };
     using namespace Mems2JProtocol;
+    if(id==immobiliserStatusObservationId()){
+        QVariantMap report;
+        if(!cancelled()&&m_mems2j&&ecuFamily()==MemsEcuFamily::Mems2J&&diagnosticMode()==MemsDiagnosticMode::Normal)
+            report=m_mems2j->readImmobiliserStatus(cancelled);
+        if(cancelled())report.insert(QStringLiteral("interrupted"),true);
+        {
+            QMutexLocker lock(&m_discrete2JMutex);
+            m_discrete2JToken=0;m_discrete2JCancelled=false;
+        }
+        emit discrete2JTestFinished(token,int(id),report);
+        return;
+    }
     if(id==0){
         QVariantMap report;
         if(!cancelled()&&m_mems2j&&ecuFamily()==MemsEcuFamily::Mems2J&&diagnosticMode()==MemsDiagnosticMode::Normal)
