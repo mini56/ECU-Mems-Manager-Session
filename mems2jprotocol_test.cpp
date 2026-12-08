@@ -590,6 +590,54 @@ int main(int argc, char **argv)
             iacRenewalRemainingMs(32767,32767,0,0)==327660,
             "2J IAC renewal budget charges read duration and original elapsed time");
     }
+    // P10-IAC-O: the calibrated selector may renew at target, with fresh
+    // exclusive state and stopped engine, bounded by one absolute host limit.
+    {
+        IacMovePlan plan;plan.valid=true;plan.initialHalfSteps=248;plan.courseHalfSteps=360;plan.targetHalfSteps=360;
+        DiscreteCommandReceipt ack;ack.mayHaveSent=true;ack.acknowledged=true;
+        IacControlReadback state;state.valid=true;state.maskForced=true;state.forceRequested=true;
+        const auto allowed=[&](int previous,int observed,bool stopped=true,bool cancel=false,
+                               int count=1,qint64 now=641,qint64 remaining=164){
+            return iacMaintainedRenewalAllowed(plan,ack,state,previous,observed,stopped,cancel,count,now,remaining);
+        };
+        ok&=require(allowed(277,360)&&allowed(360,360)&&!allowed(360,359)&&!allowed(277,277)&&
+            !allowed(277,361)&&!allowed(-1,360)&&!allowed(248,277),
+            "2J IAC hold requires exact target or genuine movement");
+        state.moving=true;
+        ok&=require(allowed(248,277)&&!allowed(277,276)&&!allowed(277,277)&&!allowed(360,359),
+            "2J IAC hold never renews a stalled, reverse or drifting position");
+        ok&=require(!allowed(360,360,false)&&!allowed(360,360,true,true)&&
+            !allowed(360,360,true,false,8)&&!allowed(360,360,true,false,-1)&&
+            !allowed(360,360,true,false,7,2900,164)&&!allowed(360,360,true,false,1,641,100)&&
+            allowed(360,360,true,false,7,2899,101),
+            "2J IAC hold hard count/deadline and strict safety margin");
+        state.otherOutputForced=true;ok&=require(!allowed(360,360),"2J hold no other override");state.otherOutputForced=false;
+        state.lockRequested=true;ok&=require(!allowed(360,360),"2J hold no lock");state.lockRequested=false;
+        state.referencing=true;ok&=require(!allowed(360,360),"2J hold no referencing");state.referencing=false;
+        state.calibrationForced=true;ok&=require(!allowed(360,360),"2J hold no calibration override");state.calibrationForced=false;
+        state.maskForced=false;ok&=require(!allowed(360,360),"2J hold never restarts released B2");state.maskForced=true;
+        state.valid=false;ok&=require(!allowed(360,360),"2J hold missing state");state.valid=true;
+        ack.acknowledgementAmbiguous=true;ok&=require(!allowed(360,360),"2J hold ambiguous ACK");ack.acknowledgementAmbiguous=false;
+        ack.refused=true;ok&=require(!allowed(360,360),"2J hold refusal");ack.refused=false;
+        ack.acknowledged=false;ok&=require(!allowed(360,360),"2J hold missing ACK");ack.acknowledged=true;
+        plan.targetHalfSteps=90;
+        ok&=require(allowed(248,219)&&allowed(126,90)&&allowed(90,90)&&!allowed(90,91)&&!allowed(219,220),
+            "2J IAC hold checks descending course as well");
+        ok&=require(iacRenewalRemainingFromMs(50,43,322,385,641)==164&&
+            iacRenewalRemainingFromMs(50,43,322,385,705)==100&&
+            iacRenewalRemainingFromMs(50,43,322,385,812)==0&&
+            iacRenewalRemainingFromMs(50,43,322,321,641)==0&&
+            iacRenewalRemainingFromMs(50,51,322,385,641)==0&&
+            iacRenewalRemainingFromMs(50,0,322,385,641)==0,
+            "2J IAC budget reanchors only on validated reload");
+        ok&=require(iacCounterReloadObserved(50,25,322,322,43)&&
+            iacCounterReloadObserved(50,43,449,641,43)&&
+            !iacCounterReloadObserved(50,43,449,641,25)&&
+            !iacCounterReloadObserved(50,43,449,448,43)&&
+            !iacCounterReloadObserved(50,43,449,641,51)&&
+            !iacCounterReloadObserved(50,43,449,641,0),
+            "2J IAC repeated ACK needs new counter evidence, not just a successful frame");
+    }
     // Lot 132: optional instruments are not common discrete outputs.
     {
         using S=DiscreteOutputState;

@@ -782,12 +782,33 @@ inline IacMovePlan planIacMove(const QVariantMap &observation,IacTargetMode mode
 // a tick for phase. Also charge time since the original TX to the nominal limit.
 inline constexpr int iacFirstHoldDeadlineMs(){return 1000;}
 inline constexpr int iacRenewalMarginMs(){return 100;}
-inline qint64 iacRenewalRemainingMs(int calibrationRaw,int counterRaw,qint64 counterReadStartMs,qint64 nowMs)
+inline qint64 iacRenewalRemainingFromMs(int calibrationRaw,int counterRaw,qint64 lastTxMs,
+                                      qint64 counterReadStartMs,qint64 nowMs)
 {
     if(calibrationRaw<=0||calibrationRaw>32767||counterRaw<=0||counterRaw>calibrationRaw||
-       counterReadStartMs<0||nowMs<counterReadStartMs)return 0;
-    return qMax(qint64(0),qMin(qint64(calibrationRaw-1)*10-nowMs,
+       lastTxMs<0||counterReadStartMs<lastTxMs||nowMs<counterReadStartMs)return 0;
+    return qMax(qint64(0),qMin(qint64(calibrationRaw-1)*10-(nowMs-lastTxMs),
         qint64(counterRaw-1)*10-(nowMs-counterReadStartMs)));
+}
+inline qint64 iacRenewalRemainingMs(int calibrationRaw,int counterRaw,qint64 counterReadStartMs,qint64 nowMs)
+{
+    return iacRenewalRemainingFromMs(calibrationRaw,counterRaw,0,counterReadStartMs,nowMs);
+}
+// P10-IAC-O: experimental bounded maintenance for the absolute quarter
+// selector only. Never extend the deadline or renewal limit on another ACK.
+inline constexpr int iacMaintainedDeadlineMs(){return 3000;}
+inline constexpr int iacMaintainedRenewalLimit(){return 8;}
+// A read after a renewal must demonstrate a counter reload above the upper
+// bound of the previous counter at TX. Charge only whole elapsed ticks since
+// the previous RX (latest possible sample time) and allow one tick for phase.
+// This is a conservative nominal-clock check, not a physical guarantee.
+inline bool iacCounterReloadObserved(int calibrationRaw,int previousCounter,qint64 previousReadEndMs,
+                                    qint64 renewalTxMs,int afterCounter)
+{
+    if(calibrationRaw<=0||calibrationRaw>32767||previousCounter<=0||previousCounter>calibrationRaw||
+       afterCounter<=0||afterCounter>calibrationRaw||previousReadEndMs<0||renewalTxMs<previousReadEndMs)return false;
+    const qint64 upper=qMax(qint64(0),qint64(previousCounter)+1-(renewalTxMs-previousReadEndMs)/10);
+    return qint64(afterCounter)>upper;
 }
 inline bool iacProgressTowardTarget(const IacMovePlan &plan,int previous,int observed)
 {
@@ -804,6 +825,23 @@ inline bool iacFirstRenewalAllowed(const IacMovePlan &plan,const DiscreteCommand
         state.exclusiveDiagnosticForce()&&state.moving&&engineStopped&&!cancelled&&renewalCount==0&&
         observed!=plan.targetHalfSteps&&iacProgressTowardTarget(plan,plan.initialHalfSteps,observed)&&
         nowMs>=0&&nowMs<iacFirstHoldDeadlineMs()-iacRenewalMarginMs()&&remainingMs>iacRenewalMarginMs();
+}
+// A maintenance renewal is admitted at the observed target, or while
+// freshly progressing toward it. A stationary sample elsewhere, reversal,
+// overshoot, lost exclusive force, cancellation or late budget ends renewal.
+inline bool iacMaintainedRenewalAllowed(const IacMovePlan &plan,const DiscreteCommandReceipt &prior,
+    const IacControlReadback &state,int previous,int observed,bool engineStopped,bool cancelled,int renewalCount,
+    qint64 nowMs,qint64 remainingMs)
+{
+    if(!plan.valid||plan.courseHalfSteps<=0||plan.initialHalfSteps<0||plan.initialHalfSteps>plan.courseHalfSteps||
+       plan.targetHalfSteps<0||plan.targetHalfSteps>plan.courseHalfSteps||plan.initialHalfSteps==plan.targetHalfSteps||
+       !prior.mayHaveSent||!prior.acknowledged||prior.refused||prior.acknowledgementAmbiguous||
+       !state.exclusiveDiagnosticForce()||!engineStopped||cancelled||renewalCount<0||
+       renewalCount>=iacMaintainedRenewalLimit()||nowMs<0||
+       nowMs>=iacMaintainedDeadlineMs()-iacRenewalMarginMs()||remainingMs<=iacRenewalMarginMs())return false;
+    const bool progress=iacProgressTowardTarget(plan,previous,observed);
+    if(observed==plan.targetHalfSteps)return previous==observed||progress;
+    return state.moving&&progress;
 }
 // A normal state after an observed active force, before any release TX,
 // demonstrates logical automatic release. Do not rearm the ECU timer
@@ -3250,15 +3288,139 @@ public:
         QVariantList samples;
         QString renewalReason=QStringLiteral("start_not_confirmed");
         const int timeoutRaw=initial.value(QStringLiteral("_test2j_timeout_calibration_raw")).toInt();
+        const bool maintain=mode==IacTargetMode::CalibratedQuarter;
+        const int deadline=maintain?iacMaintainedDeadlineMs():iacFirstHoldDeadlineMs();
+        QVariantList renewalHistory;
+        qint64 firstTargetMs=-1,lastTargetMs=-1;
+        report.insert(QStringLiteral("maintenance_requested"),maintain);
+        report.insert(QStringLiteral("host_force_deadline_ms"),deadline);
         const auto sample=[&](int observed){
             samples.append(QVariantMap{{QStringLiteral("elapsed_ms"),hold.elapsed()},
                 {QStringLiteral("estimated_half_steps"),observed}});
             if(iacProgressTowardTarget(plan,furthest,observed))furthest=observed;
-            if(observed==plan.targetHalfSteps)targetObserved=true;
+            if(observed==plan.targetHalfSteps){
+                targetObserved=true;
+                if(firstTargetMs<0)firstTargetMs=hold.elapsed();
+                lastTargetMs=hold.elapsed();
+            }
         };
         // This stop predicate is only for observations/renewal, never for cleanup.
-        const auto observeStop=[&](){return cancelled()||!transportUsable()||hold.elapsed()>=iacFirstHoldDeadlineMs();};
-        if(start.acknowledged&&!observeStop()){
+        const auto observeStop=[&](){return cancelled()||!transportUsable()||hold.elapsed()>=deadline;};
+        if(maintain&&start.acknowledged&&!observeStop()){
+            active=readIacControlState(observeStop);
+            appendIacObservationState(&report,active,QStringLiteral("_during"));
+            if(active.valid)report.insert(QStringLiteral("during_state_ms"),hold.elapsed());
+            int observed=0,previous=plan.initialHalfSteps,counter=0;
+            bool monitor=active.exclusiveDiagnosticForce()&&!observeStop()&&position(observeStop,&observed);
+            IacControlReadback snapshot=active;
+            auto prior=start;
+            qint64 lastTxMs=0,counterReadStartMs=0,counterReadEndMs=0;
+            const auto stoppedEngine=[&](const std::function<bool()> &stop){
+                QByteArray rpm;
+                return !stop()&&exchange(QByteArray::fromHex("2109"),QByteArray::fromHex("6109"),
+                    400,stop,&rpm,nullptr,nullptr,nullptr,true)==Status::Positive&&discreteEngineStopped(rpm);
+            };
+            bool stopped=false;
+            if(monitor){
+                sample(observed);
+                report.insert(QStringLiteral("position_during_half_steps"),observed);
+                report.insert(QStringLiteral("position_during_ms"),hold.elapsed());
+                stopped=stoppedEngine(observeStop);
+                counterReadStartMs=hold.elapsed();
+                monitor=stopped&&!observeStop()&&readIacRemainingCounter(observeStop,&counter);
+                counterReadEndMs=hold.elapsed();
+                renewalReason=monitor?QStringLiteral("insufficient_budget_or_state"):
+                    QStringLiteral("engine_or_counter_unavailable");
+            }else renewalReason=QStringLiteral("active_state_or_position_unavailable");
+            while(monitor&&!observeStop()){
+                const auto budget=[&](){return iacRenewalRemainingFromMs(timeoutRaw,counter,lastTxMs,
+                    counterReadStartMs,hold.elapsed());};
+                const auto allowed=[&](bool stop){return iacMaintainedRenewalAllowed(plan,prior,snapshot,
+                    previous,observed,stopped,stop,renewalCount,hold.elapsed(),budget());};
+                if(!allowed(observeStop())){
+                    renewalReason=QStringLiteral("maintenance_limit_budget_or_state");break;
+                }
+                const qint64 expiry=hold.elapsed()+budget();
+                const auto renewStop=[&](){return observeStop()||hold.elapsed()>=expiry-10;};
+                if(renewStop()||!prepareExplicitMutation(renewStop)||!allowed(renewStop())){
+                    renewalReason=QStringLiteral("maintenance_preflight_or_budget");break;
+                }
+                const qint64 tx=hold.elapsed();
+                const auto remaining=budget();
+                ++renewalCount;
+                if(renewalCount==1){
+                    report.insert(QStringLiteral("renewal_engine_stopped"),stopped);
+                    report.insert(QStringLiteral("renewal_counter_before"),counter);
+                    report.insert(QStringLiteral("renewal_counter_before_ms"),counterReadEndMs);
+                    report.insert(QStringLiteral("renewal_budget_ms"),remaining);
+                    report.insert(QStringLiteral("renewal_request_ms"),tx);
+                }
+                auto renewed=send(forceRequest,renewStop);
+                renewed.acknowledgementAmbiguous=renewed.mayHaveSent&&!renewed.acknowledged&&!renewed.refused;
+                const qint64 ackMs=hold.elapsed();
+                uncertain=uncertain||renewed.acknowledgementAmbiguous;
+                QVariantMap history{{QStringLiteral("attempt"),renewalCount},
+                    {QStringLiteral("request_ms"),tx},{QStringLiteral("exchange_end_ms"),ackMs},
+                    {QStringLiteral("counter_prior"),counter},{QStringLiteral("counter_prior_read_end_ms"),counterReadEndMs},
+                    {QStringLiteral("budget_ms"),remaining},{QStringLiteral("position_half_steps"),observed},
+                    {QStringLiteral("at_target"),observed==plan.targetHalfSteps},
+                    {QStringLiteral("acknowledged"),renewed.acknowledged},{QStringLiteral("may_have_sent"),renewed.mayHaveSent},
+                    {QStringLiteral("refused"),renewed.refused},{QStringLiteral("ack_ambiguous"),renewed.acknowledgementAmbiguous},
+                    {QStringLiteral("response_hex"),QString::fromLatin1(renewed.response.toHex().toUpper())}};
+                if(renewalCount==1){
+                    record(QStringLiteral("renewal"),renewed);
+                    report.insert(QStringLiteral("renewal_exchange_end_ms"),ackMs);
+                }
+                monitor=renewed.acknowledged&&!renewed.acknowledgementAmbiguous&&!observeStop();
+                int afterCounter=0;
+                const qint64 afterStart=hold.elapsed();
+                if(monitor&&readIacRemainingCounter(observeStop,&afterCounter)){
+                    const qint64 afterEnd=hold.elapsed();
+                    const bool reloaded=iacCounterReloadObserved(timeoutRaw,counter,counterReadEndMs,tx,afterCounter);
+                    history.insert(QStringLiteral("counter_after"),afterCounter);
+                    history.insert(QStringLiteral("counter_after_ms"),afterEnd);
+                    history.insert(QStringLiteral("counter_reload_observed"),reloaded);
+                    if(renewalCount==1){
+                        report.insert(QStringLiteral("renewal_counter_after"),afterCounter);
+                        report.insert(QStringLiteral("renewal_counter_after_ms"),afterEnd);
+                        report.insert(QStringLiteral("renewal_counter_increased"),afterCounter>counter);
+                    }
+                    monitor=reloaded;
+                    if(monitor){
+                        lastTxMs=tx;counter=afterCounter;counterReadStartMs=afterStart;
+                        counterReadEndMs=afterEnd;prior=renewed;
+                    }
+                }else monitor=false;
+                renewalHistory.append(history);
+                renewalReason=monitor?QStringLiteral("counter_reload_observed"):
+                    QStringLiteral("renewal_ack_or_reload_unconfirmed");
+                if(!monitor||observeStop()||renewalCount>=iacMaintainedRenewalLimit())break;
+                // Reuse only the fresh counter just read after ACK. Re-reading
+                // it again would consume the budget. Every renewal still needs
+                // new engine, exclusive-control and position observations.
+                const auto cycleStop=[&](){return observeStop()||budget()<=0;};
+                stopped=stoppedEngine(cycleStop);
+                if(!stopped||cycleStop()){
+                    renewalReason=QStringLiteral("engine_or_budget_unconfirmed");break;
+                }
+                snapshot=readIacControlState(cycleStop);
+                if(snapshot.normalSelectionConfirmed()){beforeRelease=snapshot;break;}
+                if(!snapshot.exclusiveDiagnosticForce()||cycleStop()){
+                    renewalReason=QStringLiteral("exclusive_force_unconfirmed");break;
+                }
+                previous=observed;
+                if(!position(cycleStop,&observed)){
+                    renewalReason=QStringLiteral("position_unconfirmed");break;
+                }
+                sample(observed);
+                // The next admission check refuses drift away from a target,
+                // or no progress before target. No force is restarted.
+            }
+            if(!beforeRelease.valid&&!cancelled()&&transportUsable()&&!uncertain)
+                beforeRelease=readIacControlState(cancelled);
+            appendIacObservationState(&report,beforeRelease,QStringLiteral("_before_release"));
+            if(beforeRelease.valid)report.insert(QStringLiteral("before_release_state_ms"),hold.elapsed());
+        }else if(!maintain&&start.acknowledged&&!observeStop()){
             active=readIacControlState(observeStop);
             appendIacObservationState(&report,active,QStringLiteral("_during"));
             if(active.valid)report.insert(QStringLiteral("during_state_ms"),hold.elapsed());
@@ -3346,6 +3508,12 @@ public:
         }
         report.insert(QStringLiteral("renewal_attempts"),renewalCount);
         report.insert(QStringLiteral("renewal_reason"),renewalReason);
+        if(maintain)report.insert(QStringLiteral("renewal_history"),renewalHistory);
+        if(firstTargetMs>=0){
+            report.insert(QStringLiteral("first_target_observed_ms"),firstTargetMs);
+            report.insert(QStringLiteral("last_target_observed_ms"),lastTargetMs);
+            report.insert(QStringLiteral("target_observation_span_ms"),lastTargetMs-firstTargetMs);
+        }
         report.insert(QStringLiteral("position_samples"),samples);
         if(!samples.isEmpty())report.insert(QStringLiteral("furthest_estimated_half_steps"),furthest);
         report.insert(QStringLiteral("target_estimated_observed"),targetObserved);

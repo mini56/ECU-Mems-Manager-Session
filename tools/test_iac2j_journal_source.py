@@ -53,11 +53,23 @@ assert update.index("if(connected!=wasConnected)")<update.index('panel->setPrope
 assert 'if(result.value("recovery_required").toBool())panel->setProperty("iac2JPrecautionsConfirmed",false);' in p
 protocol = source("mems2jprotocol.h")
 move = section(protocol,"QVariantMap testIacMove(","// Synchronous test on the existing serial owner")
-assert move.count("send(forceRequest,")==2
-assert move.count("++renewalCount;")==1
-assert move.index("iacFirstRenewalAllowed(")<move.index("++renewalCount;")<move.index("send(forceRequest,renewStop)")
-assert move.index("readIacRemainingCounter(observeStop,&counter)")<move.index("send(forceRequest,renewStop)")
-assert move.index("send(forceRequest,renewStop)")<move.index("readIacRemainingCounter(observeStop,&afterCounter)")
+assert move.count("send(forceRequest,")==3
+assert move.count("++renewalCount;")==2
+maintained = section(move,"if(maintain&&start.acknowledged","}else if(!maintain&&start.acknowledged")
+relative = section(move,"}else if(!maintain&&start.acknowledged",'report.insert(QStringLiteral("renewal_attempts")')
+assert relative.index("iacFirstRenewalAllowed(")<relative.index("++renewalCount;")<relative.index("send(forceRequest,renewStop)")
+assert relative.index("readIacRemainingCounter(observeStop,&counter)")<relative.index("send(forceRequest,renewStop)")
+assert relative.index("send(forceRequest,renewStop)")<relative.index("readIacRemainingCounter(observeStop,&afterCounter)")
+assert maintained.count("send(forceRequest,renewStop)")==1
+assert maintained.index("iacMaintainedRenewalAllowed(")<maintained.index("++renewalCount;")<maintained.index("send(forceRequest,renewStop)")
+assert maintained.index("readIacRemainingCounter(observeStop,&counter)")<maintained.index("send(forceRequest,renewStop)")
+assert maintained.index("send(forceRequest,renewStop)")<maintained.index("readIacRemainingCounter(observeStop,&afterCounter)")<maintained.index("iacCounterReloadObserved(")<maintained.index("lastTxMs=tx;")
+assert maintained.index("stopped=stoppedEngine(cycleStop)")<maintained.index("snapshot=readIacControlState(cycleStop)")<maintained.index("position(cycleStop,&observed)")
+assert "renewalCount>=iacMaintainedRenewalLimit()" in maintained
+assert 'const bool maintain=mode==IacTargetMode::CalibratedQuarter;' in move
+assert 'const int deadline=maintain?iacMaintainedDeadlineMs():iacFirstHoldDeadlineMs();' in move
+assert 'report.insert(QStringLiteral("renewal_history"),renewalHistory)' in move
 assert "completeIacRelease(uncertain," in move
 assert 'report.insert(QStringLiteral("physical_confirmed"),false);' in move
 print("IAC_FIRST_SUPERVISED_RENEWAL_AND_CONNECTION_CONFIRMATION_SOURCE_PASS")
+print("IAC_BOUNDED_MAINTENANCE_SOURCE_PASS")
