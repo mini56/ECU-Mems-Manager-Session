@@ -1106,7 +1106,7 @@ int main(int argc, char **argv)
         ok&=require(!decodeRam2JRead(pwm,QByteArray::fromHex("63001900"),&pwmValues),"truncated PWM response refused");
         const int airAddresses[]={0x056c,0x0576,0x0641,0x0649,0x05d0,0x057c,0x057c,0x0590,0x058e};
         const auto &backup=plan.at(6);
-        ok&=require(backup.address==airAddresses[i]&&backup.count==21&&backup.fields.size()==(i<4?23:22),"documented backup window");
+        ok&=require(backup.address==airAddresses[i]&&backup.count==21&&backup.fields.size()==(i<4?25:24),"documented backup window");
         const unsigned masks[]={i<4?2u:4u,i<4?8u:16u,(i==2||i==3)?128u:1u,
             (i==2||i==3)?128u:(i<2?1u:2u),i<4?2u:4u};
         const int offsets[]={0,0,(i==2||i==3)?1:2,(i==2||i==3)?4:5,9};
@@ -1118,7 +1118,7 @@ int main(int argc, char **argv)
         const int monitorOffsets[]={12,i<3?12:13,12};
         const unsigned monitorMasks[]={i<3?2u:i==3?4u:8u,i<3?0x80u:i==3?1u:2u,i<3?4u:i==3?8u:0x10u};
         for(int j=0;j<3;++j){
-            const auto &f=backup.fields.at(backup.fields.size()-3+j);
+            const auto &f=backup.fields.at(backup.fields.size()-5+j);
             ok&=require(f.key==QString::fromLatin1(monitorKeys[j])&&f.address==backup.address+monitorOffsets[j]&&f.mask==monitorMasks[j],
                 "exact learning and IAC monitor addresses and masks");
             QByteArray bits(22,char(0));bits[0]=char(0x63);bits[1+monitorOffsets[j]]=char(monitorMasks[j]);
@@ -1126,6 +1126,32 @@ int main(int argc, char **argv)
             ok&=require(decodeRam2JRead(backup,bits,&decoded),"monitor bit response");
             for(int k=0;k<3;++k)ok&=require(decoded.value(QString::fromLatin1(monitorKeys[k])).toBool()==(j==k),"monitor bits independent");
         }
+        // T07-D/G: separate result and guard, exact per-map masks and offsets.
+        const auto &ramPositive=backup.fields.at(backup.fields.size()-2);
+        const auto &readGuard=backup.fields.last();
+        const unsigned ramMask=i<2?0x40u:i<4?0x20u:0x80u;
+        const unsigned guardMask=i<4?0x10u:0x20u;
+        ok&=require(ramPositive.key==QStringLiteral("ecu_self_test_ram_positive_flag")&&
+            ramPositive.address==backup.address+5&&ramPositive.mask==ramMask&&
+            readGuard.key==QStringLiteral("ecu_self_test_read_guard")&&
+            readGuard.address==backup.address+10&&readGuard.mask==guardMask,
+            "T07 exact independent RAM result and read guard");
+        for(unsigned bits=0;bits<256;++bits){
+            QByteArray packet(22,char(0));packet[0]=char(0x63);
+            packet[6]=char(bits);packet[11]=char(bits^0xffu);
+            QVariantMap decoded;
+            ok&=require(decodeRam2JRead(backup,packet,&decoded)&&
+                decoded.contains(ramPositive.key)&&decoded.value(ramPositive.key).toBool()==bool(bits&ramMask)&&
+                decoded.contains(readGuard.key)&&decoded.value(readGuard.key).toBool()==bool((bits^0xffu)&guardMask)&&
+                decoded.value("_received").toMap().value(ramPositive.key).toUInt()==bits&&
+                decoded.value("_received").toMap().value(readGuard.key).toUInt()==(bits^0xffu),
+                "T07 raw byte and masked signals retained, not an ECU verdict");
+        }
+        ok&=require(ramFieldNeededByScope(ramPositive.key,Mems2JAcquisition::Errors)&&
+            ramFieldNeededByScope(readGuard.key,Mems2JAcquisition::Full)&&
+            !ramFieldNeededByScope(readGuard.key,Mems2JAcquisition::Actuators)&&
+            !ramFieldNeededByScope(ramPositive.key,Mems2JAcquisition::Overview),
+            "T07 scoped acquisition, no new window or global polling");
         const int throttle[]={0x051c,0x0526,0x05e6,0x05ee,0x0580,0x052c,0x052c,0x0540,0x053e};
         const int validation[]={0x021e,0x021e,0x029b,0x029e,0x027b,0x0229,0x0229,0x0232,0x0232};
         const bool kmj=i==2||i==3;
@@ -1169,7 +1195,7 @@ int main(int argc, char **argv)
         const int internalAddresses[]={noise[i],noise[i]+1,noise[i]+4,idle[i],idle[i]};
         const unsigned internalMasks[]={i<4?0x20u:0x40u,i<4?0x20u:0x40u,i<4?1u:4u,
             i<3?0x20u:i==3?0x40u:0x80u,i<3?8u:i==3?0x10u:0x20u};
-        if(backup.fields.size()==idx+17)for(int j=0;j<5;++j){
+        if(backup.fields.size()==idx+19)for(int j=0;j<5;++j){
             const auto &field=backup.fields.at(idx+j);
             ok&=require(field.key==QString::fromLatin1(internalKeys[j])&&field.address==internalAddresses[j]&&
                 field.mask==internalMasks[j],"exact SCI/idle/adaptation source");
@@ -1269,8 +1295,8 @@ int main(int argc, char **argv)
         const int ignDisableAddr[]={0x0572,0x057c,0x0647,0x064f,0x05d6,0x0582,0x0582,0x0596,0x0594};
         const unsigned fuelDisableMask=i<2?0x20u:kmj?0x10u:0x40u;
         const unsigned ignDisableMask=i<4?1u:2u;
-        const auto &fuelDisable=backup.fields.at(backup.fields.size()-6);
-        const auto &ignDisable=backup.fields.at(backup.fields.size()-5);
+        const auto &fuelDisable=backup.fields.at(backup.fields.size()-8);
+        const auto &ignDisable=backup.fields.at(backup.fields.size()-7);
         ok&=require(fuelDisable.key==QStringLiteral("diagnostic_fuel_disable")&&
             fuelDisable.address==fuelDisableAddr[i]&&fuelDisable.mask==fuelDisableMask&&
             ignDisable.key==QStringLiteral("diagnostic_ignition_disable")&&
@@ -1289,7 +1315,7 @@ int main(int argc, char **argv)
                 decoded.value("_received").toMap().value("diagnostic_ignition_disable").toUInt()==(0xffu^bits),
                 "independent raw diagnostic overrides");
         }
-        const auto &imm=backup.fields.at(backup.fields.size()-4);
+        const auto &imm=backup.fields.at(backup.fields.size()-6);
         ok&=require(imm.key==QStringLiteral("ecu_immobilised")&&imm.address==immAddresses[i]&&
             imm.mask==immMask,"exact ECU immobilisation source");
         for(unsigned bits=0;bits<256;++bits){
@@ -1387,7 +1413,7 @@ int main(int argc, char **argv)
             "truncated copied stack not decoded");
         const char *backupKeys[]={"intake_air_backup_active","ambient_air_failure_flag",
             "map_range_backup_logged","map_variation_backup_logged","map_backup_active"};
-        if(backup.fields.size()==(i<4?23:22))for(int j=0;j<5;++j){
+        if(backup.fields.size()==(i<4?25:24))for(int j=0;j<5;++j){
             ok&=require(backup.fields.at(j).address==backup.address+offsets[j]&&
                 backup.fields.at(j).mask==masks[j]&&backup.fields.at(j).key==QString::fromLatin1(backupKeys[j]),
                 "exact sensor backup mask and address");

@@ -592,6 +592,15 @@ inline QList<Ram2JRead> documentedRam2JReads(const QString &identity)
         fields.append(Ram2JField{QStringLiteral("iac_monitor_pass_signal"),quint16(b.air+(early?12:13)),1,1.0,quint8(early?0x80:v?1:2)});
         fields.append(Ram2JField{QStringLiteral("iac_monitor_abort_signal"),quint16(b.air+12),1,1.0,quint8(early?4:v?8:0x10)});
     }
+    // T07-D/G: independent RAM-test positive signal and C8 read guard.
+    // These are observations only, never a global ECU pass or running state.
+    if(b.air){
+        auto &fields=plan[6].fields;
+        const bool early=name==QStringLiteral("ADJMP002")||name==QStringLiteral("ADJMP003");
+        const bool kmj=name==QStringLiteral("KMJ7P003")||name==QStringLiteral("KMJ7V001");
+        fields.append(Ram2JField{QStringLiteral("ecu_self_test_ram_positive_flag"),quint16(b.air+5),1,1.0,quint8(early?0x40:kmj?0x20:0x80)});
+        fields.append(Ram2JField{QStringLiteral("ecu_self_test_read_guard"),quint16(b.air+10),1,1.0,quint8(early||kmj?0x10:0x20)});
+    }
     // T06-A/B: learned base position, signed word in half steps. Three bytes
     // distinguish this window from the two-byte injection and four-byte purge
     // windows. The adjacent byte remains raw evidence only.
@@ -1720,7 +1729,8 @@ inline bool ramFieldNeededByScope(const QString &key,int scope){
         MemsStructuredSample::complementaryBackup2JField(key)||
         MemsStructuredSample::complementaryCommunication2JField(key)||
         MemsStructuredSample::complementaryStorage2JField(key)||
-        MemsStructuredSample::complementaryEngine2JField(key);
+        MemsStructuredSample::complementaryEngine2JField(key)||
+        MemsStructuredSample::ecuSelfTest2JRamField(key);
     default:return false;
     }
 }

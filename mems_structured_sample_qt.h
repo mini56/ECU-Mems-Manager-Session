@@ -417,8 +417,12 @@ inline bool idleMonitoring2JField(const QString &key){
         key==QStringLiteral("iac_monitor_pass_signal")||key==QStringLiteral("iac_monitor_abort_signal")||
         key==QStringLiteral("iac_monitor_phase")||key==QStringLiteral("idle_learned_base_steps");
 }
+inline bool ecuSelfTest2JRamField(const QString &key){
+    return key==QStringLiteral("ecu_self_test_ram_positive_flag")||
+        key==QStringLiteral("ecu_self_test_read_guard");
+}
 inline bool complementaryDiagnostic2JField(const QString &key){
-    if(idleMonitoring2JField(key))return true;
+    if(idleMonitoring2JField(key)||ecuSelfTest2JRamField(key))return true;
     return complementaryLambda2JField(key)||complementaryBackup2JField(key)||complementaryEngine2JField(key)||
            complementaryCommunication2JField(key)||complementaryStorage2JField(key)||
            key==QStringLiteral("throttle_strategy_state")||key==QStringLiteral("map_strategy_state")||
