@@ -5,7 +5,10 @@ name: SESSION 361 - Validation complete x64
 run-name: SESSION 361 - Validation complete x64 et traductions - ${{ github.sha }}
 on:
   workflow_dispatch:
-# Préparation uniquement : déclenchement push à rétablir sur ordre explicite.
+  push:
+    branches: [fix-documentary-additive-session-161-20261118]
+    paths:
+      - '.github/workflows/session-361-full-validation.yml'
 concurrency:
   group: session-361-cumulative
   cancel-in-progress: false
@@ -584,6 +587,6 @@ jobs:
           /tmp/mems-session-stress tools/testdata/mems16na-session-206.txt
           echo 'SESSION_361_D1_POST_BUILD_STRESS_PASS'
 
-# SESSION 361 : préparation x64 le 08/12/2026 ; lancement non autorisé.
+# SESSION 361 : essai x64 autorisé par utilisateur le 08/12/2026.
 
-# SESSION 361 : déclenchement sur ordre explicite uniquement.
+# SESSION 361 : lancement explicite utilisateur « OK GO ».
