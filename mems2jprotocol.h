@@ -1437,6 +1437,11 @@ inline bool immobiliserSignalResult(const QByteArray &reply,int *value){
     *value=byte(reply,2);
     return true;
 }
+// A diagnostic request that may have left the host without any terminal
+// reply cannot safely be repeated within the same serial context.
+inline bool immobiliserObservationUnresolved(ReplyStatus status,bool mayHaveSent){
+    return mayHaveSent&&status==ReplyStatus::Timeout;
+}
 inline constexpr int immobiliserSignalWindowMs(){return 5000;}
 inline constexpr int immobiliserSignalGapMs(){return 50;} // host pacing, not a firmware constraint
 template<class Exchange,class Elapsed,class Pause,class Stop>
@@ -3230,16 +3235,26 @@ public:
     {
         QVariantMap report;
         if(!prepareExplicitMutation(cancelled,true))return report;
+        // Track whether the existing diagnostic request was actually
+        // submitted. Do not equate preflight rejection with a lost reply.
+        const auto observedExchange=[&](const QByteArray &request,const QByteArray &positive,
+                                       int timeout,QByteArray *response){
+            bool sent=false;
+            const auto result=exchange(request,positive,timeout,cancelled,response,&sent,nullptr,nullptr,true);
+            if(immobiliserObservationUnresolved(result,sent)){
+                m_mutationRecoveryRequired=true;
+                report.insert(QStringLiteral("recovery_required"),true);
+            }
+            return result;
+        };
         QByteArray reply;
-        const auto status=exchange(QByteArray::fromHex("2124"),QByteArray::fromHex("6124"),
-            400,cancelled,&reply,nullptr,nullptr,nullptr,true);
+        const auto status=observedExchange(QByteArray::fromHex("2124"),QByteArray::fromHex("6124"),400,&reply);
         if(status==Status::Positive&&!cancelled())
             appendImmobiliserSecurityReply(reply,&report);
         if(status!=Status::Positive&&status!=Status::Negative)return report;
         if(cancelled()||!transportUsable())return report;
         reply.clear();
-        const auto inputs=exchange(QByteArray::fromHex("210f"),QByteArray::fromHex("610f"),
-            400,cancelled,&reply,nullptr,nullptr,nullptr,true);
+        const auto inputs=observedExchange(QByteArray::fromHex("210f"),QByteArray::fromHex("610f"),400,&reply);
         if(inputs==Status::Positive&&!cancelled())
             appendImmobiliserInputReply(reply,&report);
         if(inputs!=Status::Positive&&inputs!=Status::Negative)return report;
@@ -3252,11 +3267,8 @@ public:
         // If the ECU does not export the contact state, retain it as
         // unavailable; the user has explicitly confirmed the physical step.
         QElapsedTimer timer;timer.start();
-        const auto stop=[&](){return cancelled()||!transportUsable()||manualReconnectRequiredAfterActuation();};
-        runImmobiliserSignalTest(
-            [&](const QByteArray &request,const QByteArray &positive,int timeout,QByteArray *response){
-                return exchange(request,positive,timeout,cancelled,response,nullptr,nullptr,nullptr,true);
-            },
+        const auto stop=[&](){return cancelled()||!transportUsable();};
+        runImmobiliserSignalTest(observedExchange,
             [&](){return timer.elapsed();},
             [&](int ms){
                 QElapsedTimer gap;gap.start();

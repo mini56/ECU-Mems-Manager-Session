@@ -537,6 +537,9 @@ void MEMSInterface::runServiceLoop()
       // Do not process queued GUI events inside the transaction; cancellation
       // and disconnect are direct thread-safe requests.
       if(family==MemsEcuFamily::Mems2J)service2JDiscreteTest();
+      // A test that lost its terminal response may require session closure.
+      // Do not immediately overwrite that context with an ordinary poll.
+      if(m_stopPolling)break;
       const int needs2J=acquisitionNeeds2J();
       const bool ok=(family==MemsEcuFamily::Mems2J)
           ? (m_mems2j && m_mems2j->readCycle(cancelled,Mems2JAcquisition::ramRequired(needs2J),needs2J==Mems2JAcquisition::Overview,needs2J,
@@ -984,6 +987,7 @@ void MEMSInterface::service2JDiscreteTest()
         if(!cancelled()&&m_mems2j&&ecuFamily()==MemsEcuFamily::Mems2J&&diagnosticMode()==MemsDiagnosticMode::Normal)
             report=m_mems2j->readImmobiliserStatus(cancelled);
         if(cancelled())report.insert(QStringLiteral("interrupted"),true);
+        if(report.value(QStringLiteral("recovery_required")).toBool())m_stopPolling=true;
         {
             QMutexLocker lock(&m_discrete2JMutex);
             m_discrete2JToken=0;m_discrete2JCancelled=false;

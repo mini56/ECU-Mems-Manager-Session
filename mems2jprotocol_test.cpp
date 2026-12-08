@@ -48,6 +48,16 @@ int main(int argc, char **argv)
         QVariantMap empty;
         ok&=require(!appendImmobiliserInputReply(QByteArray::fromHex("610f"),&empty)&&empty.isEmpty(),
             "absent contact and line not inferred");
+        // A missing terminal reply after possible TX is ambiguous; an
+        // unsent request and correlated terminal replies are not.
+        for(const auto status:{ReplyStatus::Positive,ReplyStatus::Negative,
+                              ReplyStatus::StoppedPositive,ReplyStatus::StoppedNegative,
+                              ReplyStatus::Timeout}){
+            for(bool sent:{false,true})
+                ok&=require(immobiliserObservationUnresolved(status,sent)==
+                    (sent&&status==ReplyStatus::Timeout),
+                    "immobiliser observation reserves unresolved sent requests only");
+        }
         ok&=require(discreteOutputBit(immobiliserStatusObservationId())<0&&
             experimentalOutputBit(immobiliserStatusObservationId())<0,
             "immobiliser status host token is not an output command");
