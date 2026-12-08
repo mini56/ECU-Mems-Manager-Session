@@ -899,8 +899,8 @@ static void composeGenericPage(QWidget *page, const QString &title, int index)
     prepareViewWidgets(page);
 }
 
-// An indeterminate indicator, independent of the serial worker and of
-// platform-specific progress bar animation. The orange segment travels RTL.
+// A persistent connection-state indicator, independent of serial traffic.
+// The coloured segment travels right to left while connecting or connected.
 class ConnectionProgressTrack final : public QWidget {
 public:
     explicit ConnectionProgressTrack(QWidget *parent):QWidget(parent) {
@@ -910,36 +910,56 @@ public:
         setSizePolicy(QSizePolicy::Preferred,QSizePolicy::Fixed);
         m_timer.setInterval(25);
         connect(&m_timer,&QTimer::timeout,this,[this]{update();});
-        hide();
+        setState(UiConnectionState::Disconnected);
     }
-    void setActive(bool active) {
-        if(active){
-            if(!m_timer.isActive()){m_clock.start();m_timer.start();}
-            show();update();
-        }else{
-            m_timer.stop();hide();
+    void setState(UiConnectionState state) {
+        const bool changed=m_state!=state;
+        m_state=state;
+        if(state==UiConnectionState::Disconnected){
+            m_timer.stop();
+        }else if(changed||!m_timer.isActive()){
+            m_clock.start();
+            m_timer.start();
         }
+        setProperty("connectionState",static_cast<int>(m_state));
+        setProperty("connectionAnimationActive",m_timer.isActive());
+        if(changed)update();
     }
 protected:
     void paintEvent(QPaintEvent *) override {
         const QString lang=I18n::language().left(2);
-        const QString text=lang==QStringLiteral("fr")?QStringLiteral("Connexion en cours"):
-            lang==QStringLiteral("de")?QStringLiteral("Verbindung wird aufgebaut"):
-            lang==QStringLiteral("es")?QStringLiteral("Conectando"):
-            lang==QStringLiteral("it")?QStringLiteral("Connessione in corso"):
-            lang==QStringLiteral("pt")?QStringLiteral("A ligar"):QStringLiteral("Connecting");
+        const bool connecting=m_state==UiConnectionState::Connecting;
+        const bool connected=m_state==UiConnectionState::Connected;
+        QString text;
+        if(connecting){
+            text=lang==QStringLiteral("fr")?QStringLiteral("Connexion en cours"):
+                lang==QStringLiteral("de")?QStringLiteral("Verbindung wird aufgebaut"):
+                lang==QStringLiteral("es")?QStringLiteral("Conectando"):
+                lang==QStringLiteral("it")?QStringLiteral("Connessione in corso"):
+                lang==QStringLiteral("pt")?QStringLiteral("A ligar"):
+                lang==QStringLiteral("nl")?QStringLiteral("Verbinden"):QStringLiteral("Connecting");
+        }else if(connected){
+            text=lang==QStringLiteral("fr")?QStringLiteral("Connecté"):
+                lang==QStringLiteral("de")?QStringLiteral("Verbunden"):
+                lang==QStringLiteral("es")?QStringLiteral("Conectado"):
+                lang==QStringLiteral("it")?QStringLiteral("Connesso"):
+                lang==QStringLiteral("pt")?QStringLiteral("Ligado"):
+                lang==QStringLiteral("nl")?QStringLiteral("Verbonden"):QStringLiteral("Connected");
+        }
         QPainter p(this);
         p.setPen(QColor("#e7ecef"));
         p.drawText(QRect(0,0,width(),20),Qt::AlignCenter,text);
         const QRect track(0,23,width(),7);
         p.fillRect(track,QColor("#29343e"));
+        if(!connecting&&!connected)return;
         p.save();p.setClipRect(track);
         const int segment=qMax(24,track.width()/3);
         const int x=track.right()+1-int((m_clock.elapsed()%700)*(track.width()+segment)/700);
-        p.fillRect(QRect(x,track.top(),segment,track.height()),QColor("#ff7a00"));
+        p.fillRect(QRect(x,track.top(),segment,track.height()),connecting?QColor("#ff7a00"):QColor("#22c55e"));
         p.restore();
     }
 private:
+    UiConnectionState m_state=UiConnectionState::Disconnected;
     QTimer m_timer;
     QElapsedTimer m_clock;
 };
@@ -978,7 +998,12 @@ static QFrame *buildHeader(QMainWindow *window, QWidget *legacy)
     h->addStretch(1);
     auto *progress=new ConnectionProgressTrack(header);
     h->addWidget(progress);
-    QWidget *commBox=new QWidget(header); QHBoxLayout *ch=new QHBoxLayout(commBox); ch->setContentsMargins(0,0,0,0); ch->setSpacing(5); comm->setParent(commBox); comm->setStyleSheet(QStringLiteral("color:#cbd3d9;font-weight:700;")); ch->addWidget(comm); if(good){good->setParent(commBox);ch->addWidget(good);} if(bad){bad->setParent(commBox);ch->addWidget(bad);} h->addWidget(commBox);
+    // The persistent track replaces only the two legacy communication lamps
+    // and their redundant label. Keep the legacy widgets alive for existing
+    // MainWindow references, but never insert them into the visible header.
+    comm->hide();
+    if(good)good->hide();
+    if(bad)bad->hide();
     // Connection buttons are styled once in their original header construction.
     const QString connectionButtonStyle = QStringLiteral(
         "QPushButton{background:#ff7a00;color:#11161a;border:1px solid #ff9828;border-radius:3px;padding:6px 11px;font-weight:800;}"
@@ -1248,10 +1273,10 @@ bool uiShellNavigationReady(QMainWindow *window, bool requireVisible)
     return true;
 }
 
-void setUiConnectionProgress(QMainWindow *window,bool active)
+void setUiConnectionProgress(QMainWindow *window,UiConnectionState state)
 {
     if(window)if(auto *track=dynamic_cast<ConnectionProgressTrack*>(window->findChild<QWidget*>(QStringLiteral("uiConnectionProgress"))))
-        track->setActive(active);
+        track->setState(state);
 }
 
 void resizeUiShell(QMainWindow *window)

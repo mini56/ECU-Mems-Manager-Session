@@ -3106,16 +3106,33 @@ int runUiShellSmokeTest(QApplication &app)
         const bool instrumentsOnly=app.arguments().contains(QStringLiteral("--session224-instruments"));
         const bool layoutOk=(settingsOnly?verifySettingsLayout(window):(instrumentsOnly?verifyInstrumentLayout224(window):verifyUi(window)))&&startupMenu;
         bool ok=layoutOk&&(settingsOnly||!instrumentsOnly||verifyDiagnosticFaultText(window));
-        // No ECU request: verify the actual header indicator is initially
-        // hidden, shown during connection and hidden again on completion.
+        // No ECU request: the same track remains visible in all three
+        // states. Verify the animation lifecycle and hidden legacy lamps.
         auto *connectionProgress=window.findChild<QWidget*>(QStringLiteral("uiConnectionProgress"));
-        bool progressOk=connectionProgress&&connectionProgress->isHidden();
-        setUiConnectionProgress(&window,true);
+        auto *good=window.findChild<QWidget*>(QStringLiteral("m_commsGoodLed"));
+        auto *bad=window.findChild<QWidget*>(QStringLiteral("m_commsBadLed"));
+        auto *comm=window.findChild<QWidget*>(QStringLiteral("m_communicationsStatusLabel"));
+        const auto trackState=[&](UiConnectionState state,bool animated){
+            return connectionProgress&&connectionProgress->isVisible()&&
+                connectionProgress->width()>0&&connectionProgress->height()>0&&
+                connectionProgress->property("connectionState").toInt()==static_cast<int>(state)&&
+                connectionProgress->property("connectionAnimationActive").toBool()==animated;
+        };
+        bool progressOk=trackState(UiConnectionState::Disconnected,false)&&
+            good&&good->isHidden()&&bad&&bad->isHidden()&&comm&&comm->isHidden();
+        const QSize trackSize=connectionProgress?connectionProgress->size():QSize();
+        setUiConnectionProgress(&window,UiConnectionState::Connecting);
         QApplication::processEvents();
-        progressOk=progressOk&&connectionProgress&&connectionProgress->isVisible()&&
-            connectionProgress->width()>0&&connectionProgress->height()>0;
-        setUiConnectionProgress(&window,false);
-        progressOk=progressOk&&connectionProgress&&connectionProgress->isHidden();
+        progressOk=progressOk&&trackState(UiConnectionState::Connecting,true)&&connectionProgress->size()==trackSize;
+        setUiConnectionProgress(&window,UiConnectionState::Connected);
+        QApplication::processEvents();
+        progressOk=progressOk&&trackState(UiConnectionState::Connected,true)&&connectionProgress->size()==trackSize;
+        setUiConnectionProgress(&window,UiConnectionState::Connected);
+        progressOk=progressOk&&trackState(UiConnectionState::Connected,true);
+        setUiConnectionProgress(&window,UiConnectionState::Disconnected);
+        QApplication::processEvents();
+        progressOk=progressOk&&trackState(UiConnectionState::Disconnected,false)&&connectionProgress->size()==trackSize&&
+            good->isHidden()&&bad->isHidden();
         logSmoke(progressOk?QStringLiteral("CONNECTION_PROGRESS_HEADER_PASS"):QStringLiteral("CONNECTION_PROGRESS_HEADER_FAIL"));
         ok=ok&&progressOk;
         if(!settingsOnly){

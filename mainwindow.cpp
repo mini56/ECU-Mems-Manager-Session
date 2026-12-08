@@ -3110,6 +3110,7 @@ void MainWindow::closeEvent(QCloseEvent* event)
     return;
   }
   m_closing = true;
+  setUiConnectionProgress(this,UiConnectionState::Disconnected);
   finishIacMoveUi();
   m_reconnectPolicy.cancel();
   setProperty("ecuConnectInProgress", false);
@@ -3223,9 +3224,13 @@ QString MainWindow::communicationPortForDisplay() const
 
 void MainWindow::refreshConnectionHeader()
 {
-  // Show only during an actual connection/reconnection sequence; cancellation
-  // hides it immediately, even while the worker is acknowledging closure.
-  setUiConnectionProgress(this,!m_closing&&(m_reconnectPolicy.starting()||m_reconnectPolicy.waiting()));
+  // State only: no additional polling, no dependence on packet cadence.
+  // Cancellation or loss clears green immediately; a retry uses orange.
+  const auto connectionState=m_closing?UiConnectionState::Disconnected:
+      (m_reconnectPolicy.starting()||m_reconnectPolicy.waiting())?UiConnectionState::Connecting:
+      (m_reconnectPolicy.connected()&&m_mems->isConnected())?UiConnectionState::Connected:
+      UiConnectionState::Disconnected;
+  setUiConnectionProgress(this,connectionState);
   // Single owner of the port labels after the shell is constructed.
   const QString port = communicationPortForDisplay();
 
