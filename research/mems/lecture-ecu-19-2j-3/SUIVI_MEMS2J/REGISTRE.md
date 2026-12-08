@@ -579,3 +579,6 @@ T08-H — Intégration autorisée du bouton de lecture seule de l'état de sécu
 
 
 T08-I — Test temporisé du signal 5AS raccordé au bouton existant ; huit états RTTI vérifiés, lancement et résultat 9/9 documentés, attente bornée et erreurs séparées, tests sources et traductions prêts. Voir [plan T08-I](PLAN_RECHERCHE_TESTS_ACTIFS_2J.md). Aucun run ni validation matérielle.
+
+
+T08-J — SESSION 360 verte, preuve matérielle sur KSJ3P010 sans 5AS : sécurité non sécurisée, contact coupé, ligne haute permanente, 15 réponses intermédiaires valides puis résultat final, 2,115 s, retour acquisition normale. Voir PLAN_RECHERCHE_TESTS_ACTIFS_2J.md T08-J (SHA256 et lignes de journal). Autres résultats et essai avec 5AS non validés. Aucun run supplémentaire.

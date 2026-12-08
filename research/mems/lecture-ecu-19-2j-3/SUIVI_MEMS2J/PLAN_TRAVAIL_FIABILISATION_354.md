@@ -167,3 +167,8 @@ Ajout du bouton de lecture de l'état de sécurité MEMS 2J dans Autres calculat
 ### Hors plan fiabilisation — T08-I, ordre utilisateur 08/12/2026
 
 Complément du bouton antidémarrage : test temporisé et interprétation du signal 5AS intégrés aux sources, tests synthétiques préparés, voir plan des tests actifs T08-I. P01–P12 inchangées ; SESSION 359 verte, ne contient pas T08-H/I. SESSION 360 non lancée, validation compilée et matérielle réservée au run autorisé et à l'essai réel.
+
+
+### Hors plan fiabilisation — T08-J, 08/12/2026
+
+SESSION 360 (run 48043458808) verte ; test antidémarrage validé sur banc KSJ3P010 sans 5AS pour le chemin observé, preuves T08-J. P01–P12 inchangées : ne pas confondre cet essai ciblé avec validation intégrale des générations ou des tests avec 5AS. Aucun nouveau run.
