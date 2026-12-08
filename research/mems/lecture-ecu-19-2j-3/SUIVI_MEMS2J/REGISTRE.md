@@ -585,3 +585,6 @@ T08-J — SESSION 360 verte, preuve matérielle sur KSJ3P010 sans 5AS : sécurit
 
 
 P08 — SESSION 360 : trois CB acquittés après renouvellement, mais six bits historiques restent non nuls aux six relectures ; un septième revient entre deux lectures espacées de 62–64 ms. Effacement complet non validé, cause non déterminée. Preuves détaillées, SHA256 et lignes dans PLAN_TRAVAIL_FIABILISATION_354.md. Comparaison réelle Mapper à faire ; ne pas répéter la correction de session. Connexion principale confirmée sur banc. Aucun run.
+
+
+P08 — Essai LDR SESSION 360 : 113 lectures valides ; défaut primaire disparaît au rebranchement, deux historiques LDR restent présents puis effacés par CB acquitté, restent nuls 24 lectures / 14,259 s. Bit détecté second groupe reste 1. Preuves horodatées et SHA256 dans PLAN_TRAVAIL_FIABILISATION_354.md. Effacement ciblé validé KSJ3P010, pas tous historiques ni persistance après coupure. Aucun changement source ni run.
