@@ -52,6 +52,46 @@ int main(int argc, char **argv)
             experimentalOutputBit(immobiliserStatusObservationId())<0,
             "immobiliser status host token is not an output command");
     }
+    // T07: all result bytes, unknown bits, exact selector/length and refusal.
+    {
+        for(int raw=0;raw<256;++raw){
+            QByteArray packet=QByteArray::fromHex("73c800");packet[2]=char(raw);
+            QVariantMap report;
+            ok&=require(appendEcuSelfTest2JReply(packet,&report)&&
+                report.value("ecu_self_test_raw").toInt()==raw&&
+                report.value("ecu_self_test_rom_failure_flag").toBool()==bool(raw&1)&&
+                report.value("ecu_self_test_analog_failure_flag").toBool()==bool(raw&4)&&
+                report.value("ecu_self_test_unknown_bits").toInt()==(raw&0xfa)&&
+                !report.contains("ecu_self_test_pass"),"C8 flags and unknown bits without success inference");
+        }
+        for(const auto &packet:{QByteArray::fromHex("73c8"),QByteArray::fromHex("73c000"),
+                               QByteArray::fromHex("73c80000"),QByteArray::fromHex("7f3310")}){
+            QVariantMap report;
+            ok&=require(!appendEcuSelfTest2JReply(packet,&report)&&report.isEmpty(),"C8 malformed payload has no result");
+        }
+        const auto run=[&](ReplyStatus status,const char *hex,bool cancelled){
+            int calls=0;
+            auto report=readEcuSelfTest2JResult([&](const QByteArray &request,const QByteArray &prefix,int timeout,QByteArray *reply){
+                ++calls;
+                ok&=require(request==QByteArray::fromHex("33c8")&&prefix==QByteArray::fromHex("73c8")&&timeout==400,
+                    "C8 result only; no active start");
+                *reply=QByteArray::fromHex(hex);return status;
+            },[&](){return cancelled;});
+            ok&=require(calls==(cancelled?0:1),"C8 one request at most");
+            return report;
+        };
+        const auto zero=run(ReplyStatus::Positive,"73c800",false);
+        ok&=require(zero.value("ecu_self_test_read_state").toString()=="received"&&zero.contains("ecu_self_test_raw"),
+            "C8 received zero is not a completion verdict");
+        const auto refusal=run(ReplyStatus::Negative,"7f3310",false);
+        ok&=require(refusal.value("ecu_self_test_read_state").toString()=="refused"&&
+            refusal.value("ecu_self_test_nrc").toInt()==0x10&&!refusal.contains("ecu_self_test_raw"),"C8 refusal is not a test result");
+        for(const auto &report:{run(ReplyStatus::Positive,"73c8",false),
+                                run(ReplyStatus::Timeout,"",false),
+                                run(ReplyStatus::StoppedPositive,"73c805",false),
+                                run(ReplyStatus::Positive,"73c805",true)})
+            ok&=require(!report.contains("ecu_self_test_raw"),"C8 no result on malformed, timeout or interruption");
+    }
     // T08-I: scripted signal observations; no physical ECU or serial port.
     {
         for(int i=0;i<256;++i){

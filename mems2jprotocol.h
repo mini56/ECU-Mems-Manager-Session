@@ -1360,6 +1360,39 @@ inline bool retainUnattributed21(QVariantMap *out,const QByteArray &reply){
 // A deadline limits additional I/O; cancellation or a failed transport
 // still prevents continuing the session even when a final reply exists.
 enum class ReplyStatus { Timeout, Positive, Negative, StoppedPositive, StoppedNegative };
+// T07-A/G: C8 exposes a shared, potentially historical result byte.
+// A cleared bit is not proof of a completed test; unknown bits stay raw.
+inline bool appendEcuSelfTest2JReply(const QByteArray &reply,QVariantMap *report){
+    if(!report||reply.size()!=3||byte(reply,0)!=0x73||byte(reply,1)!=0xc8)return false;
+    const int raw=byte(reply,2);
+    report->insert(QStringLiteral("ecu_self_test_raw"),raw);
+    report->insert(QStringLiteral("ecu_self_test_rom_failure_flag"),bool(raw&0x01));
+    report->insert(QStringLiteral("ecu_self_test_analog_failure_flag"),bool(raw&0x04));
+    report->insert(QStringLiteral("ecu_self_test_unknown_bits"),raw&0xfa);
+    return true;
+}
+template<class Exchange,class Stop>
+inline QVariantMap readEcuSelfTest2JResult(Exchange exchange,Stop stop){
+    QVariantMap report;
+    const auto state=[&](const char *name){report.insert(QStringLiteral("ecu_self_test_read_state"),QString::fromLatin1(name));};
+    if(stop()){state("interrupted");return report;}
+    QByteArray reply;
+    const auto status=exchange(QByteArray::fromHex("33c8"),QByteArray::fromHex("73c8"),400,&reply);
+    if(stop()||status==ReplyStatus::StoppedPositive||status==ReplyStatus::StoppedNegative){
+        state("interrupted");return report;
+    }
+    if(status==ReplyStatus::Negative){
+        if(reply.size()==3&&byte(reply,0)==0x7f&&byte(reply,1)==0x33){
+            report.insert(QStringLiteral("ecu_self_test_nrc"),byte(reply,2));
+            state("refused");
+        }else state("malformed");
+        return report;
+    }
+    if(status!=ReplyStatus::Positive){state("no_response");return report;}
+    if(!appendEcuSelfTest2JReply(reply,&report)){state("malformed");return report;}
+    state("received"); // receipt, not execution or completion of any test
+    return report;
+}
 // T08-I: one explicit diagnostic signal observation. The start only
 // requests the ECU's signal test; never changes the immobiliser configuration.
 // The ECU's reported outcome is separate from the security configuration.
@@ -3084,6 +3117,18 @@ public:
         QVariantMap decoded;
         if(!decodeRam2JRead(read,reply,&decoded)||!decoded.contains(key))return false;
         *counter=decoded.value(key).toInt();return true;
+    }
+
+    // T07: explicit result read on the serial owner. No 31 C8 start,
+    // no firmware prerequisite, no background polling or actuator command.
+    QVariantMap readEcuSelfTestResult(const std::function<bool()> &cancelled)
+    {
+        if(!prepareExplicitMutation(cancelled,true))return QVariantMap{};
+        const auto stop=[&](){return cancelled()||!transportUsable()||manualReconnectRequiredAfterActuation();};
+        return readEcuSelfTest2JResult(
+            [&](const QByteArray &request,const QByteArray &positive,int timeout,QByteArray *response){
+                return exchange(request,positive,timeout,cancelled,response,nullptr,nullptr,nullptr,true);
+            },stop);
     }
 
     // Explicit status reads and ECU diagnostic signal observation on the
