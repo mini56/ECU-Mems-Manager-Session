@@ -172,3 +172,14 @@ Complément du bouton antidémarrage : test temporisé et interprétation du sig
 ### Hors plan fiabilisation — T08-J, 08/12/2026
 
 SESSION 360 (run 48043458808) verte ; test antidémarrage validé sur banc KSJ3P010 sans 5AS pour le chemin observé, preuves T08-J. P01–P12 inchangées : ne pas confondre cet essai ciblé avec validation intégrale des générations ou des tests avec 5AS. Aucun nouveau run.
+
+
+### P08 — Échec réel de l'effacement complet SESSION 360 (08/12/2026)
+
+Archive utilisateur 2026-12-08_12-24-13-627_fd6578fc898e49afa0e5997c803c0ad8_MEMS-2J.zip, SHA256 4b653ab7c44b3712d3591e4b0dab7880d21413b2f9e9a8f6a39b0dba37e6e5d5. Deux journaux lus directement : 12-22-36-064 (1207 lignes, SHA256 a0c3106618d697f4d8e04c1a323799f568ccffec8ea9783d24ce0d8b893f1567), 12-24-13-627 (278 lignes, SHA256 c42924d49a9cefa73c9d423ab69e76c919322fc94c8f9bac756521e39e4d30f4). Banc KSJ3P010, connexion principale COM6, état contact mis (61 0F 23). Trois CB dans le premier journal, aucun dans le second. Renouvellement 10 A0 positif, 27 01 graine nulle, 27 02 correctement omis, CB + 15 zéros acquitté 71 CB à chaque fois ; aucun NRC 78 dans ces trois transactions. Correction précédente effectivement exécutée mais insuffisante.
+| Essai | Lignes CB TX/RX | Relectures 61 19 | Historiques non nuls (offset payload base 0) |
+|---|---|---|---|
+| 1 | 309–310 (12:22:56.332–.396) | 312, 315 | 4=02,5=05,8=58 constants ; 19=00 puis 01 |
+| 2 | 628–629 (12:23:16.659–.724) | 631, 633 | 4=02,5=05,8=58,19=01 aux deux lectures |
+| 3 | 828–829 (12:23:29.231–.295) | 831, 834 | 4=02,5=05,8=58 constants ; 19=00 puis 01 |
+Vérification selon faultClearReadback dans mems2jprotocol.h (15 offsets historiques). Six bits historiques restent non nuls dans les six relectures ; septième bit (offset 19) revient en 62–64 ms entre les deux lectures aux essais 1 et 3. Aucun historique intégralement nul observé. Le bit présent offset 13 varie aussi, à ne pas confondre avec historique. Diagnostic CLEAR2J_CB_ACK_RELECTURE_HISTORIQUES_NON_NULS aux lignes 314, 634, 833 ; ne pas assimiler ACK à effacement. Aucun échec de transport démontré dans ces transactions. Impossible de départager effacement suivi de réinscription avant première lecture, effacement partiel ou autre condition avec ces seules captures. Prochaine comparaison discriminante proposée : même banc, même câblage, MEMS Mapper Clear Diagnostic Information, relever historiques avant/après et journal brut si disponible, sans Clear Adaptations/C9. Ne pas répéter l'ajout du renouvellement déjà démontré. P08 reste ouverte. Connexion principale observée dans les deux journaux, utilisateur confirme son fonctionnement sur banc. Aucun changement de programme, DLL, affichage ni run.

@@ -582,3 +582,6 @@ T08-I — Test temporisé du signal 5AS raccordé au bouton existant ; huit éta
 
 
 T08-J — SESSION 360 verte, preuve matérielle sur KSJ3P010 sans 5AS : sécurité non sécurisée, contact coupé, ligne haute permanente, 15 réponses intermédiaires valides puis résultat final, 2,115 s, retour acquisition normale. Voir PLAN_RECHERCHE_TESTS_ACTIFS_2J.md T08-J (SHA256 et lignes de journal). Autres résultats et essai avec 5AS non validés. Aucun run supplémentaire.
+
+
+P08 — SESSION 360 : trois CB acquittés après renouvellement, mais six bits historiques restent non nuls aux six relectures ; un septième revient entre deux lectures espacées de 62–64 ms. Effacement complet non validé, cause non déterminée. Preuves détaillées, SHA256 et lignes dans PLAN_TRAVAIL_FIABILISATION_354.md. Comparaison réelle Mapper à faire ; ne pas répéter la correction de session. Connexion principale confirmée sur banc. Aucun run.
