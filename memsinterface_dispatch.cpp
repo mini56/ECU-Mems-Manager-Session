@@ -187,8 +187,22 @@ bool MEMSInterface::guardedClearFaults()
                 logList(QStringLiteral("HISTORIQUE_NON_VERIFIABLE"),comparison.unavailableHistories);
                 logList(QStringLiteral("BITS_NON_INTERPRETES_AVANT"),Mems2JProtocol::unassignedFaultBits(beforeFaults));
                 logList(QStringLiteral("BITS_NON_INTERPRETES_APRES"),Mems2JProtocol::unassignedFaultBits(afterFaults));
+                // Immutable receipt from this exact transaction, not a
+                // later poll or the mutable current GUI measurement cache.
+                emit faultClear2JComparisonReady(QVariantMap{
+                    {QStringLiteral("before_available"),!beforeFaults.isEmpty()},
+                    {QStringLiteral("before_complete"),Mems2JProtocol::faultReadComplete(beforeFaults)},
+                    {QStringLiteral("after_available"),!afterFaults.isEmpty()},
+                    {QStringLiteral("after_complete"),Mems2JProtocol::faultReadComplete(afterFaults)},
+                    {QStringLiteral("cleared"),comparison.clearedHistories},
+                    {QStringLiteral("remaining"),comparison.remainingHistories},
+                    {QStringLiteral("newly_observed"),comparison.newlyObservedHistories},
+                    {QStringLiteral("present"),comparison.presentAfter},
+                    {QStringLiteral("detected"),comparison.detectedAfter},
+                    {QStringLiteral("unavailable"),comparison.unavailableHistories},
+                    {QStringLiteral("unknown"),!Mems2JProtocol::unassignedFaultBits(afterFaults).isEmpty()}});
                 // No claim about nonvolatile persistence or physical repair.
-                return true; // ACK only, existing message remains accurate
+                return true; // ACK only; exact result is supplied separately
             }
             QMutexLocker locker(&m_dataMutex);
             m_mems2jValues=m_mems3->values();

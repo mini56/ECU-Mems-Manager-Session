@@ -2114,6 +2114,20 @@ bool verifyUi(MainWindow &window)
                     label.contains(QStringLiteral(" : "))&&
                     (language==QStringLiteral("fr")?label==original:label!=original);
             }
+            // A clear receipt must use the exact named indications and selected
+            // language, with unavailable readback explicitly different from zero.
+            const QString source=QString::fromUtf8("Température liquide : tension haute");
+            QVariantMap clearReport{{QStringLiteral("before_available"),true},
+                {QStringLiteral("before_complete"),true},{QStringLiteral("after_available"),true},
+                {QStringLiteral("after_complete"),true},{QStringLiteral("cleared"),QStringList{source}}};
+            const auto clearText=Mems2JFaultPresentation::clearComparisonText(clearReport);
+            clearReport.insert(QStringLiteral("after_available"),false);
+            clearReport.insert(QStringLiteral("after_complete"),false);
+            clearReport.remove(QStringLiteral("cleared"));
+            const auto unavailableText=Mems2JFaultPresentation::clearComparisonText(clearReport);
+            ok=check(clearText.details.contains(Mems2JFaultPresentation::label(source))&&
+                clearText.summary!=unavailableText.summary&&unavailableText.details.isEmpty(),
+                "2J clear comparison displays translated named receipt, unavailable distinct")&&ok;
             // All 43 help headings and bodies are fixed within one language,
             // independently of the DTC packet or state flags.
             QStringList helpNames;

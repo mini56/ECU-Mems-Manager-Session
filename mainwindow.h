@@ -220,6 +220,7 @@ private:
     Mems16Na::FaultAlertHistory m_faultAlertHistory;
     QSet<QString> m_previousStructuredFaults;
     bool m_previousStructuredFaultsValid=false;
+    QVariantMap m_pending2JClearComparison;
     QHash<QLabel*, QStringList> m_naOriginalLabels;
     QHash<QLabel*, QMargins> m_naOriginalMargins;
     QHash<QLabel*, QLabel*> m_naExtraValues;

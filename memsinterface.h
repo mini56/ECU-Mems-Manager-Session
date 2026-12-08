@@ -183,6 +183,7 @@ signals:
     void mems2jTransportDiagnostic(QString detail);
     void readSuccess();
     void faultCodesClearSuccess();
+    void faultClear2JComparisonReady(QVariantMap report);
     void recordedAnomaliesCleared(bool hadHistory);
     void adjustmentsSaveAcknowledged();
     void adjustmentsSaveDiagnostic(QString detail);

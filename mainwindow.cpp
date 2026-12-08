@@ -54,6 +54,7 @@
 #include "summarytab.h"
 #include "rawpage.h"
 #include "mems2jrowhelp.h"
+#include "mems2jfaultpresentation.h"
 #include <qapplication.h>
 #include <QLCDNumber>
 #include <QDir>
@@ -478,6 +479,9 @@ m_mems(0), m_diagnosticPanel(0), m_options(0), m_pleaseWaitBox(0), m_helpViewerD
   connect(this, SIGNAL(ResetAdjustmentsRequested()), m_mems, SLOT(onResetAdjustmentsRequested()));
   connect(this, SIGNAL(ResetECURequested()), m_mems, SLOT(onResetECURequested()));
 
+  connect(m_mems,&MEMSInterface::faultClear2JComparisonReady,this,[this](const QVariantMap &report){
+      m_pending2JClearComparison=report;
+  },Qt::QueuedConnection);
   connect(m_mems, SIGNAL(faultCodesClearSuccess()), this, SLOT(onFaultCodeClearComplete()));
   connect(m_mems, SIGNAL(adjustmentsResetSuccess()), this, SLOT(onAdjustmentsResetComplete()));
   connect(m_mems, SIGNAL(ECUResetSuccess()), this, SLOT(onECUResetComplete()));
@@ -3883,6 +3887,21 @@ void MainWindow::onCommandError()
 
 void MainWindow::onFaultCodeClearComplete()
 {
+  // Both signals originate in the same worker transaction and are queued
+  // in order. Consume once; never reconstruct the result from a later poll.
+  const QVariantMap comparison=m_pending2JClearComparison;
+  m_pending2JClearComparison.clear();
+  const auto showReceipt=[&](){
+      if(comparison.isEmpty()){
+          QMessageBox::information(this,I18n::text(7064),I18n::text(2982007),QMessageBox::Ok);
+          return;
+      }
+      const auto receipt=Mems2JFaultPresentation::clearComparisonText(comparison);
+      QMessageBox box(QMessageBox::Information,I18n::text(7064),receipt.summary,QMessageBox::Ok,this);
+      box.setTextFormat(Qt::PlainText);
+      if(!receipt.details.isEmpty())box.setDetailedText(receipt.details);
+      box.exec();
+  };
   if(m_mems->ecuFamily()==MemsEcuFamily::Mems2J||m_mems->ecuFamily()==MemsEcuFamily::Mems3){
     const QString family=m_mems->ecuFamily()==MemsEcuFamily::Mems3?QStringLiteral("MEMS 3"):QStringLiteral("MEMS 2J");
     QStringList faults;
@@ -3905,12 +3924,10 @@ void MainWindow::onFaultCodeClearComplete()
     updateErrorStructuredFaults(this,family,faults,current,complete,&values);
     if(!is2J)setPartialLamp(m_ui->m_engine_error,MemsPartial::structuredFaultLamp(
         current,MemsStructuredSample::faultInterpretationComplete(values),hasFaults));
-    QMessageBox::information(this,I18n::text(7064),
-        I18n::text(2982007),QMessageBox::Ok);
+    showReceipt();
     return;
   }
-  QMessageBox::information(this,I18n::text(7064),
-      I18n::text(2982007),QMessageBox::Ok);
+  showReceipt();
 }
 
 void MainWindow::onAdjustmentsResetComplete()

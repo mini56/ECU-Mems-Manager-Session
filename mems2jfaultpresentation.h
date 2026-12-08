@@ -1,6 +1,7 @@
 #pragma once
 #include "i18n.h"
 #include <QStringList>
+#include <QVariantMap>
 
 // Presentation only. The canonical decoder labels, packet bytes and
 // offset/mask identities remain independent of the selected language.
@@ -63,5 +64,45 @@ inline QStringList labels(const QStringList &source){
     QStringList result;
     for(const auto &value:source)result<<label(value);
     return result;
+}
+
+// Report the exact before/after DTC comparison in the existing clear dialog.
+// Counts are counts of decoded indications, not a count of broken parts.
+struct ClearComparisonText {QString summary,details;};
+inline ClearComparisonText clearComparisonText(const QVariantMap &report){
+    const QString lang=I18n::language();
+    const int l=lang=="en"?1:lang=="de"?2:lang=="es"?3:lang=="it"?4:lang=="pt"?5:0;
+    static const char *messages[][6]={
+        {"Effacement MEMS 2J acquitté. Bilan du dernier relevé avant et de la relecture après :","MEMS 2J clear acknowledged. Last reading before and readback after:","MEMS 2J Löschung bestätigt. Letzte vorherige und nachfolgende Abfrage:","Borrado MEMS 2J aceptado. Última lectura anterior y lectura posterior:","Cancellazione MEMS 2J accettata. Ultima lettura prima e rilettura dopo:","Limpeza MEMS 2J aceite. Última leitura anterior e leitura posterior:"},
+        {"Relevé avant indisponible ou incomplet : comparaison limitée.","Previous reading missing or incomplete: comparison is limited.","Vorherige Abfrage fehlt oder ist unvollständig: Vergleich eingeschränkt.","Lectura anterior ausente o incompleta: comparación limitada.","Lettura precedente assente o incompleta: confronto limitato.","Leitura anterior ausente ou incompleta: comparação limitada."},
+        {"Relecture après indisponible ou incomplète : effacement complet non vérifiable.","Readback missing or incomplete: full clearing cannot be verified.","Nachfolgende Abfrage fehlt oder ist unvollständig: vollständige Löschung nicht prüfbar.","Lectura posterior ausente o incompleta: no se puede verificar el borrado completo.","Rilettura assente o incompleta: cancellazione completa non verificabile.","Leitura posterior ausente ou incompleta: limpeza completa não verificável."},
+        {"Historiques disparus","Stored indications no longer reported","Nicht mehr gemeldete gespeicherte Einträge","Registros históricos desaparecidos","Segnalazioni memorizzate non più presenti","Registos históricos desaparecidos"},
+        {"Historiques encore signalés","Stored indications still reported","Weiterhin gemeldete gespeicherte Einträge","Registros históricos aún indicados","Segnalazioni ancora memorizzate","Registos históricos ainda indicados"},
+        {"Historiques nouvellement observés","Newly observed stored indications","Neu beobachtete gespeicherte Einträge","Registros históricos nuevos observados","Segnalazioni memorizzate appena osservate","Registos históricos recém-observados"},
+        {"Défauts présents après","Present faults after clearing","Aktuelle Fehler nach Löschung","Fallos presentes después","Guasti presenti dopo","Falhas presentes após"},
+        {"Contrôles détectés après","Detected indications after clearing","Erkannte Einträge nach Löschung","Indicaciones detectadas después","Segnalazioni rilevate dopo","Indicações detetadas após"},
+        {"Historiques non vérifiables","Stored indications not verifiable","Nicht prüfbare gespeicherte Einträge","Registros históricos no verificables","Segnalazioni memorizzate non verificabili","Registos históricos não verificáveis"},
+        {"Des bits restent non interprétés.","Some bits remain uninterpreted.","Einige Bits sind nicht interpretiert.","Quedan bits sin interpretar.","Alcuni bit non sono interpretati.","Há bits por interpretar."},
+        {"Un défaut disparu ne prouve pas une réparation durable. Vérifiez le composant puis relisez les défauts après fonctionnement.","A missing fault does not prove a lasting repair. Check the component and read faults again after operation.","Ein verschwundener Fehler beweist keine dauerhafte Reparatur. Bauteil prüfen und Fehler nach Betrieb erneut auslesen.","Un fallo desaparecido no demuestra una reparación duradera. Compruebe el componente y vuelva a leer los fallos tras el funcionamiento.","Un guasto scomparso non prova una riparazione duratura. Controllare il componente e rileggere i guasti dopo il funzionamento.","Uma falha desaparecida não prova uma reparação duradoura. Verifique o componente e releia as falhas após funcionamento."},
+        {"Détail des indications :","Indication details:","Einzelheiten der Einträge:","Detalle de las indicaciones:","Dettaglio delle segnalazioni:","Detalhes das indicações:"}
+    };
+    const auto t=[&](int i){return QString::fromUtf8(messages[i][l]);};
+    QStringList summary{t(0)},details{t(11)};
+    if(!report.value(QStringLiteral("before_complete")).toBool())summary<<t(1);
+    if(!report.value(QStringLiteral("after_complete")).toBool())summary<<t(2);
+    const char *keys[]={"cleared","remaining","newly_observed","present","detected","unavailable"};
+    for(int i=0;i<6;++i){
+        const auto entries=report.value(QString::fromLatin1(keys[i])).toStringList();
+        const bool verifiable= i==0||i==2?
+            report.value(QStringLiteral("before_available")).toBool()&&report.value(QStringLiteral("after_available")).toBool():
+            i==5?report.value(QStringLiteral("before_available")).toBool():report.value(QStringLiteral("after_available")).toBool();
+        if(!entries.isEmpty()||verifiable){
+            summary<<t(3+i)+QStringLiteral(" : ")+QString::number(entries.size());
+            if(!entries.isEmpty())details<<QString()<<t(3+i)<<labels(entries);
+        }
+    }
+    if(report.value(QStringLiteral("unknown")).toBool())summary<<t(9);
+    summary<<t(10);
+    return {summary.join(QLatin1Char('\n')),details.size()>1?details.join(QLatin1Char('\n')):QString()};
 }
 }
