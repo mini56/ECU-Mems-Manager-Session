@@ -1923,3 +1923,25 @@ Confirmation IAC unique par connexion : cache uniquement après admission du pre
 ### P10-IAC-M — contrôle différentiel et préparation SESSION 362 (08/12/2026)
 
 SESSION 361 : run 48062241645 success, commit a3607a6202b3fb2cac32be884f3add338ceb9882, artefact 16168538166 SESSION-361-EXE-X64-TRADUCTIONS non expiré. Diff exact entre ce commit et ecf9c0c586f12950ca0942ad67558a13acc1de62 : neuf fichiers (ecupages.cpp, mems2jprotocol.h, mems2jprotocol_test.cpp, tools/test_iac2j_journal_source.py et cinq suivis). Pas de DLL, commandes 1.6, modification de géométrie, transport générique ni CMake. Relecture du patch L : un seul renouvellement possible, marge strictement supérieure à 100 ms, échéance initiale 1000 ms, sens et course active, état exclusif B2 et régime nul, ACK exact, arrêt et retour logique séparés, confirmation IAC par connexion remise à zéro sur transition ou récupération. Limites : preuves temporelles nominales et échantillonnées ; aucune garantie de renouvellement ou de course complète, aucun test compilé ni matériel exécuté. Contrôles de décision et de journalisation présents. Derniers runs du dépôt et répertoire workflows de la branche vérifiés : 361 dernière session observée, 362 absente. Nouveau workflow .github/workflows/session-362-full-validation.yml dérivé du 361, MEMS_BUILD_NUMBER=362 -> 1.3.62, x64, archive SESSION-362-EXE-X64-TRADUCTIONS (EXE et traductions seulement), validations cumulatives conservées. Déclenchement manuel uniquement, aucun push automatique ajouté, aucun lancement, Setup ou publication. P10 et P12 non cochées ; autres cases inchangées. Prochaine étape : lancement uniquement sur ordre explicite utilisateur, puis contrôle du résultat et essai réel ciblé.
+
+### P10-IAC-N — SESSION 362, course logique atteinte et limite de maintien (08/12/2026)
+
+Run 48071189565 terminé success, commit `2d4920f84f94efbc5935bbc7472f5785a96965e8`, artefact 16173552615. Archive utilisateur `2026-12-08_15-03-52-084_42f9a3cd3f924b2faf213973fc6ef943_MEMS-2J.zip`, SHA256 `b56a4c8dd1558444a434d352a82cad052608dc096b07cd4d6fc08b80494ad813`, journal SHA256 `979d356e6238802f3e51e7a8ad0e06373f893526977b0f7a3cc75529619b0577`. KSJ3P010, COM7. Neuf comptes rendus B2 JSON : 9/9 ACK, 9/9 cible estimée observée, 9/9 retour naturel logique, 3/3 renouvellements acquittés (compteur 25 -> 43), aucun physical_confirmed. Course calibrée 360 demi-pas, position normale 248 demi-pas.
+
+| Heure du reçu | Cible (pas) | Dernière position du test (pas) | Renouvellement |
+|---|---:|---:|---:|
+|15:04:23.589|125|124|0|
+|15:04:28.163|125|124|0|
+|15:04:36.809|45|74,5|1|
+|15:04:44.419|90|119,5|1|
+|15:04:53.629|135|124|0|
+|15:05:03.275|180|150,5|1|
+|15:05:20.702|125|124|0|
+|15:05:24.714|125|124|0|
+|15:05:33.429|125|124|0|
+
+Preuve brute 100 % : première TX 15:05:02.132 `05 30 B2 FF 01 68 4F`, ACK 02.196 ; RX 02.325 `04 61 12 01 15 8D` (138,5 pas) ; renouvellement même cible TX 02.454, ACK 02.517 ; RX 02.711 `04 61 12 01 68 E0` (180 pas, journal hôte 578 ms) ; RX 03.275 `04 61 12 01 2D A5` (150,5) ; RX 03.467 `04 61 12 00 FE 75` (127) ; RX 03.977 `04 61 12 00 F8 6F` (124), puis stable. Le retour logique et le mouvement physique sont distincts. Aucune durée exacte de présence à 180 pas mesurée entre les échantillons.
+
+Audit source du commit compilé : mainwindow.cpp 1808–1854 affiche idle_steps issu de 61/12, facteur 0,5 (mems2jprotocol.h 2345), échelle de base 200 pas et non course calibrée 180. La lecture 124 après stabilisation est réelle, ne pas la remplacer par la consigne. testIacMove 3185–3400 : les lectures pendant le test sont décodées dans m_values et consignées ; le moniteur quitte la boucle à targetObserved, puis attend la limite hôte 1000 ms, le firmware pouvant libérer avant. iacFirstRenewalAllowed exige mouvement, cible non atteinte et renewalCount==0 ; iacRenewalRemainingMs borne le budget depuis la première TX. Pour le renouvellement à 100 %, TX hôte 322 ms, ACK 385 ms, compteur relu à 449 ms (43), cible observée 578 ms, retour normal constaté 1078 ms. Un simple allongement de la limite hôte ou la répétition de B2 après cible sans nouvelle admission ne suffit pas. Le budget 500 ms nominal et le coût des échanges (environ 64 ms chacun dans ce test) interdisent de présumer qu'un nouveau contrôle complet à partir de la cible permettra un renouvellement fiable.
+
+Suite P10-IAC-O : établir un budget réarmé à chaque ACK avec lecture du compteur et marge réelle ; distinguer progression de maintien à cible, régime nul et état exclusif, bornage explicite de la durée/nombre de renouvellements, arrêt manuel et libération vérifiée sur le même propriétaire série. Étudier une publication passive des seules positions déjà reçues sans interrogation additionnelle. Tester les cas de réponse tardive, cible non atteinte, compteur expiré, arrêt, mouvement moteur et échec de libération avant modification du maintien. Ne pas augmenter la course ni imposer 180 pas aux autres ECU. Aucune preuve mécanique ni validation arrêt manuel dans cette archive. Aucun changement de programme, DLL, affichage, 1.6 ou workflow dans N ; aucun run lancé. P10 et P12 restent ouvertes, plan 7/12.
