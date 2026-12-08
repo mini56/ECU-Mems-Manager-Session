@@ -52,6 +52,82 @@ int main(int argc, char **argv)
             experimentalOutputBit(immobiliserStatusObservationId())<0,
             "immobiliser status host token is not an output command");
     }
+    // T08-I: scripted signal observations; no physical ECU or serial port.
+    {
+        for(int i=0;i<256;++i){
+            QByteArray packet=QByteArray::fromHex("73c000");packet[2]=char(i);
+            int value=-1;
+            ok&=require(immobiliserSignalResult(packet,&value)&&value==i,"C0 preserves raw result byte");
+        }
+        int value=-1;
+        ok&=require(!immobiliserSignalResult(QByteArray::fromHex("73c0"),&value)&&
+            !immobiliserSignalResult(QByteArray::fromHex("73c101"),&value)&&
+            !immobiliserSignalResult(QByteArray::fromHex("73c00100"),&value)&&value==-1,
+            "C0 rejects wrong selector or length");
+        struct Step{QByteArray request;ReplyStatus status;QByteArray response;};
+        const auto make=[](const char *request,ReplyStatus status,const char *response){
+            return Step{QByteArray::fromHex(request),status,QByteArray::fromHex(response)};
+        };
+        const auto ack=make("31c0",ReplyStatus::Positive,"71c0");
+        const auto pending=make("33c0",ReplyStatus::Positive,"73c007");
+        const auto busy=make("33c0",ReplyStatus::Negative,"7f3310");
+        const auto run=[&](QList<Step> script,bool repeatLast=false,int cancelAt=-1){
+            QVariantMap report;
+            qint64 clock=0;int calls=0;
+            runImmobiliserSignalTest([&](const QByteArray &request,const QByteArray &prefix,int timeout,QByteArray *reply){
+                const int index=calls++;
+                ok&=require(!script.isEmpty()&&(index<script.size()||repeatLast),"C0 no unexpected repeated request");
+                if(script.isEmpty()||(index>=script.size()&&!repeatLast))return ReplyStatus::Timeout;
+                const auto step=script.at(qMin(index,script.size()-1));
+                ok&=require(request==step.request&&prefix==QByteArray::fromHex(index==0?"71c0":"73c0")&&
+                    timeout>0&&timeout<=400,"C0 order, exact correlated response and bounded RX");
+                *reply=step.response;clock+=10;
+                return step.status;
+            },[&](){return clock;},[&](int ms){clock+=ms;return true;},
+                [&](){return cancelAt>=0&&clock>=cancelAt;},&report);
+            report.insert("test_calls",calls);report.insert("test_clock",clock);
+            return report;
+        };
+        for(int i=0;i<7;++i){
+            auto final=make("33c0",ReplyStatus::Positive,"73c000");final.response[2]=char(i);
+            const auto report=run({ack,busy,pending,final});
+            ok&=require(report.value("signal_test_state").toString()=="completed"&&
+                report.value("signal_test_result").toInt()==i&&report.value("signal_test_pending_seen").toBool()&&
+                report.value("test_calls").toInt()==4,"C0 waits for actual final result, no repeated start");
+        }
+        for(const auto &start:{make("31c0",ReplyStatus::Negative,"7f3110"),make("31c0",ReplyStatus::Timeout,""),
+            make("31c0",ReplyStatus::Positive,"71c000")}){
+            const auto report=run({start});
+            ok&=require(!report.contains("signal_test_result")&&report.value("test_calls").toInt()==1,
+                "C0 missing/refused/malformed start never produces a result");
+        }
+        for(const auto &result:{make("33c0",ReplyStatus::Negative,"7f3333"),
+            make("33c0",ReplyStatus::Timeout,""),make("33c0",ReplyStatus::Positive,"73c0"),
+            make("33c0",ReplyStatus::Positive,"73c0ff")}){
+            const auto report=run({ack,result});
+            ok&=require(!report.contains("signal_test_result")&&report.value("test_calls").toInt()==2,
+                "C0 refused, absent, malformed or unknown result stops without false diagnosis");
+        }
+        for(const auto &last:{pending,busy}){
+            const auto report=run({ack,last},true);
+            ok&=require(report.value("signal_test_state").toString()=="deadline"&&
+                !report.contains("signal_test_result")&&report.value("test_clock").toLongLong()<=5010,
+                "C0 repeated pending or general reject has one finite host deadline");
+        }
+        const auto malformedAfterPending=run({ack,pending,make("33c0",ReplyStatus::Positive,"73c0")});
+        ok&=require(malformedAfterPending.value("signal_test_state").toString()=="malformed"&&
+            !malformedAfterPending.contains("signal_test_result_raw")&&
+            !malformedAfterPending.contains("signal_test_result"),
+            "C0 malformed reply never displays stale pending byte");
+        const auto completedAfterReject=run({ack,busy,make("33c0",ReplyStatus::Positive,"73c001")});
+        ok&=require(completedAfterReject.value("signal_test_result").toInt()==1&&
+            !completedAfterReject.contains("signal_test_last_nrc"),
+            "C0 final result does not retain prior NRC");
+        const auto cancelled=run({ack,pending},true,60);
+        ok&=require(cancelled.value("signal_test_state").toString()=="interrupted"&&
+            cancelled.value("test_calls").toInt()==1&&!cancelled.contains("signal_test_result"),
+            "C0 cancellation during spacing prevents next request");
+    }
     // Lot 235: existing Injection dashboard history, actual receipts and
     // explicit loss rather than the legacy 0.5 s Mode-4 polling interval.
     {

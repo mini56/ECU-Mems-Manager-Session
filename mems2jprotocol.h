@@ -1157,6 +1157,69 @@ inline bool retainUnattributed21(QVariantMap *out,const QByteArray &reply){
 // A deadline limits additional I/O; cancellation or a failed transport
 // still prevents continuing the session even when a final reply exists.
 enum class ReplyStatus { Timeout, Positive, Negative, StoppedPositive, StoppedNegative };
+// T08-I: one explicit diagnostic signal observation. The start only
+// requests the ECU's signal test; never changes the immobiliser configuration.
+// The ECU's reported outcome is separate from the security configuration.
+inline bool immobiliserSignalResult(const QByteArray &reply,int *value){
+    if(!value||reply.size()!=3||byte(reply,0)!=0x73||byte(reply,1)!=0xc0)return false;
+    *value=byte(reply,2);
+    return true;
+}
+inline constexpr int immobiliserSignalWindowMs(){return 5000;}
+inline constexpr int immobiliserSignalGapMs(){return 50;} // host pacing, not a firmware constraint
+template<class Exchange,class Elapsed,class Pause,class Stop>
+inline void runImmobiliserSignalTest(Exchange exchange,Elapsed elapsed,Pause pause,Stop stop,QVariantMap *report)
+{
+    if(!report)return;
+    const auto state=[&](const char *name){report->insert(QStringLiteral("signal_test_state"),QString::fromLatin1(name));};
+    if(stop()){state("interrupted");return;}
+    QByteArray reply;
+    const auto start=exchange(QByteArray::fromHex("31c0"),QByteArray::fromHex("71c0"),400,&reply);
+    if(stop()||start==ReplyStatus::StoppedPositive||start==ReplyStatus::StoppedNegative){state("interrupted");return;}
+    if(start==ReplyStatus::Negative){
+        state("start_refused");
+        if(reply.size()>=3)report->insert(QStringLiteral("signal_test_last_nrc"),byte(reply,2));
+        return;
+    }
+    if(start!=ReplyStatus::Positive){state("no_response");return;}
+    if(reply!=QByteArray::fromHex("71c0")){state("malformed");return;}
+    report->insert(QStringLiteral("signal_test_acknowledged"),true);
+    const qint64 deadline=elapsed()+immobiliserSignalWindowMs();
+    for(;;){
+        if(stop()){state("interrupted");return;}
+        // exchange() can spend up to 400 ms draining TX in addition to
+        // its RX window. Reserve that time within the host deadline.
+        const qint64 remaining=deadline-elapsed();
+        if(remaining<=400+immobiliserSignalGapMs()){state("deadline");return;}
+        if(!pause(immobiliserSignalGapMs())||stop()){state("interrupted");return;}
+        const qint64 receiveBudget=deadline-elapsed()-400;
+        if(receiveBudget<=0){state("deadline");return;}
+        reply.clear();
+        // Keep only the latest result attempt's raw byte/NRC. A previous
+        // pending result must not be presented as a later malformed reply.
+        report->remove(QStringLiteral("signal_test_result_raw"));
+        report->remove(QStringLiteral("signal_test_last_nrc"));
+        const auto result=exchange(QByteArray::fromHex("33c0"),QByteArray::fromHex("73c0"),
+                                   int(qMin<qint64>(400,receiveBudget)),&reply);
+        if(stop()||result==ReplyStatus::StoppedPositive||result==ReplyStatus::StoppedNegative){state("interrupted");return;}
+        if(result==ReplyStatus::Negative){
+            if(reply.size()>=3)report->insert(QStringLiteral("signal_test_last_nrc"),byte(reply,2));
+            // The original result handler uses general reject while the
+            // signal test is running. It is not proof of readiness or failure.
+            if(reply==QByteArray::fromHex("7f3310"))continue;
+            state("result_refused");return;
+        }
+        // Never submit a new request after an unresolved timeout.
+        if(result!=ReplyStatus::Positive){state("no_response");return;}
+        int value=-1;
+        if(!immobiliserSignalResult(reply,&value)){state("malformed");return;}
+        report->insert(QStringLiteral("signal_test_result_raw"),value);
+        if(value==7){report->insert(QStringLiteral("signal_test_pending_seen"),true);continue;}
+        if(value>7){state("unknown_result");return;}
+        report->insert(QStringLiteral("signal_test_result"),value);
+        state("completed");return;
+    }
+}
 inline bool mutationRefused(ReplyStatus status,const QByteArray &reply){
     return (status==ReplyStatus::Negative||status==ReplyStatus::StoppedNegative)&&
         reply.size()==3&&byte(reply,0)==0x7f&&byte(reply,1)==0x31&&byte(reply,2)!=0x78;
@@ -2777,9 +2840,9 @@ public:
         return decodeIacControlReadback(read,reply);
     }
 
-    // Explicit, read-only status check on the existing serial owner.
-    // No programming, session change, access elevation or output control.
-    // The result is independent of cached measurements and firmware identity.
+    // Explicit status reads and ECU diagnostic signal observation on the
+    // existing serial owner. No programming, session change, access
+    // elevation or output control; no dependence on firmware identity.
     QVariantMap readImmobiliserStatus(const std::function<bool()> &cancelled)
     {
         QVariantMap report;
@@ -2796,6 +2859,27 @@ public:
             400,cancelled,&reply,nullptr,nullptr,nullptr,true);
         if(inputs==Status::Positive&&!cancelled())
             appendImmobiliserInputReply(reply,&report);
+        if(inputs!=Status::Positive&&inputs!=Status::Negative)return report;
+        // The user explicitly requested ignition off. A fresh contrary
+        // reading stops only this diagnostic test, never ECU connection.
+        if(report.value(QStringLiteral("ignition_on")).toBool()){
+            report.insert(QStringLiteral("signal_test_state"),QStringLiteral("contact_on"));
+            return report;
+        }
+        // If the ECU does not export the contact state, retain it as
+        // unavailable; the user has explicitly confirmed the physical step.
+        QElapsedTimer timer;timer.start();
+        const auto stop=[&](){return cancelled()||!transportUsable()||manualReconnectRequiredAfterActuation();};
+        runImmobiliserSignalTest(
+            [&](const QByteArray &request,const QByteArray &positive,int timeout,QByteArray *response){
+                return exchange(request,positive,timeout,cancelled,response,nullptr,nullptr,nullptr,true);
+            },
+            [&](){return timer.elapsed();},
+            [&](int ms){
+                QElapsedTimer gap;gap.start();
+                return waitConnectionGap(ms,[&](){return gap.elapsed();},
+                    [](int part){QThread::msleep(static_cast<unsigned long>(part));},stop);
+            },stop,&report);
         return report;
     }
 

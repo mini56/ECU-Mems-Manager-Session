@@ -162,3 +162,8 @@ Correction limitée à mems2jprotocol.h et mems2jprotocol_test.cpp : renouveler 
 ### Hors plan fiabilisation — T08-H, ordre utilisateur 08/12/2026
 
 Ajout du bouton de lecture de l'état de sécurité MEMS 2J dans Autres calculateurs (voir PLAN_RECHERCHE_TESTS_ACTIFS_2J.md). Aucune case P01–P12 modifiée ; nouvelle validation réservée à un prochain run autorisé, puis essai réel. SESSION 359 déjà lancée avant ce lot.
+
+
+### Hors plan fiabilisation — T08-I, ordre utilisateur 08/12/2026
+
+Complément du bouton antidémarrage : test temporisé et interprétation du signal 5AS intégrés aux sources, tests synthétiques préparés, voir plan des tests actifs T08-I. P01–P12 inchangées ; SESSION 359 verte, ne contient pas T08-H/I. SESSION 360 non lancée, validation compilée et matérielle réservée au run autorisé et à l'essai réel.

@@ -576,3 +576,6 @@ T08-G — Lecture de l'état de sécurité : MEMS Mapper EU2.32, GetImmobiliserS
 
 
 T08-H — Intégration autorisée du bouton de lecture seule de l'état de sécurité MEMS 2J dans Autres calculateurs. Voir [plan T08-H](PLAN_RECHERCHE_TESTS_ACTIFS_2J.md). Contact coupé demandé, lectures fraîches via worker moteur, signal instantané et sécurité séparés, aucun run ni validation matérielle.
+
+
+T08-I — Test temporisé du signal 5AS raccordé au bouton existant ; huit états RTTI vérifiés, lancement et résultat 9/9 documentés, attente bornée et erreurs séparées, tests sources et traductions prêts. Voir [plan T08-I](PLAN_RECHERCHE_TESTS_ACTIFS_2J.md). Aucun run ni validation matérielle.

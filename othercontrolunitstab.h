@@ -915,13 +915,13 @@ private:
     {
         if(!engineImmobiliserConnected()||m_engineImmobiliserToken)return;
         const auto instruction=immobiliserText(
-            "Moteur arrêté. Coupez le contact en conservant l’alimentation permanente du calculateur. Confirmez pour lire son état. Si la communication est perdue, aucun état ne sera déduit.",
-            "Engine stopped. Switch the ignition off while keeping permanent ECU power. Confirm to read its status. If communication is lost, no status will be inferred.",
-            "Motor aus. Zündung ausschalten, Dauerstrom des Steuergeräts beibehalten. Zum Lesen bestätigen. Bei Kommunikationsverlust wird kein Zustand abgeleitet.",
-            "Motore spento. Spegnere il quadro mantenendo l’alimentazione permanente della ECU. Confermare la lettura. Se si perde la comunicazione, non verrà dedotto alcuno stato.",
-            "Motor parado. Quite el contacto manteniendo la alimentación permanente de la ECU. Confirme la lectura. Si se pierde la comunicación, no se deducirá ningún estado.",
-            "Motor parado. Desligue a ignição mantendo a alimentação permanente da ECU. Confirme a leitura. Se a comunicação se perder, nenhum estado será deduzido.",
-            "Motor uit. Zet het contact uit met behoud van permanente ECU-voeding. Bevestig de uitlezing. Bij verbindingsverlies wordt geen status afgeleid.");
+            "Moteur arrêté. Coupez le contact en conservant l’alimentation permanente du calculateur. Confirmez pour lire son état et tester le signal 5AS. Si la communication est perdue, aucun état ne sera déduit.",
+            "Engine stopped. Switch the ignition off while keeping permanent ECU power. Confirm to read its status and test the 5AS signal. If communication is lost, no status will be inferred.",
+            "Motor aus. Zündung ausschalten, Dauerstrom des Steuergeräts beibehalten. Zum Lesen und Prüfen des 5AS-Signals bestätigen. Bei Kommunikationsverlust wird kein Zustand abgeleitet.",
+            "Motore spento. Spegnere il quadro mantenendo l’alimentazione permanente della ECU. Confermare la lettura e il test del segnale 5AS. Se si perde la comunicazione, non verrà dedotto alcuno stato.",
+            "Motor parado. Quite el contacto manteniendo la alimentación permanente de la ECU. Confirme la lectura y la prueba de la señal 5AS. Si se pierde la comunicación, no se deducirá ningún estado.",
+            "Motor parado. Desligue a ignição mantendo a alimentação permanente da ECU. Confirme a leitura e o teste do sinal 5AS. Se a comunicação se perder, nenhum estado será deduzido.",
+            "Motor uit. Zet het contact uit met behoud van permanente ECU-voeding. Bevestig de uitlezing en de 5AS-signaaltest. Bij verbindingsverlies wordt geen status afgeleid.");
         if(QMessageBox::question(this,QStringLiteral("MEMS 2J"),instruction,
             QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;
         if(engineImmobiliserConnected()&&!m_engineImmobiliserToken)
@@ -963,12 +963,63 @@ private:
                 "Read not confirmed. Check the ECU connection.","Lesung nicht bestätigt. Steuergeräteverbindung prüfen.",
                 "Lettura non confermata. Verificare la connessione ECU.","Lectura no confirmada. Compruebe la conexión de la ECU.",
                 "Leitura não confirmada. Verifique a ligação à ECU.","Uitlezing niet bevestigd. Controleer de ECU-verbinding.");
-        // This is a read of the ECU state, not a proof of engine start
-        // or a timed test of the signal from the immobiliser.
-        text+=QStringLiteral("\n\n")+tr("Lecture seule. Aucun changement de sécurité ni essai de démarrage.",
-            "Read only. No security change or starting test.","Nur Lesen. Keine Sicherheitsänderung oder Startprüfung.",
-            "Sola lettura. Nessuna modifica di sicurezza o prova di avviamento.","Solo lectura. Sin cambio de seguridad ni prueba de arranque.",
-            "Só leitura. Sem alteração de segurança ou teste de arranque.","Alleen lezen. Geen beveiligingswijziging of starttest.");
+        text+=QStringLiteral("\n\n")+tr("Signal 5AS (test temporisé) : ","5AS signal (timed test): ",
+            "5AS-Signal (Zeitprüfung): ","Segnale 5AS (test temporizzato): ","Señal 5AS (prueba temporizada): ",
+            "Sinal 5AS (teste temporizado): ","5AS-signaal (getimede test): ");
+        const QString testState=interrupted?QStringLiteral("interrupted"):report.value(QStringLiteral("signal_test_state")).toString();
+        if(testState==QStringLiteral("completed")){
+            switch(report.value(QStringLiteral("signal_test_result"),-1).toInt()){
+            case 0:text+=tr("Signal incohérent reçu","Invalid signal received","Ungültiges Signal empfangen",
+                "Segnale non valido ricevuto","Señal no válida recibida","Sinal inválido recebido","Ongeldig signaal ontvangen");break;
+            case 1:text+=tr("Niveau haut permanent","Line continuously high","Leitung dauerhaft High",
+                "Linea sempre alta","Línea permanentemente alta","Linha permanentemente alta","Lijn continu hoog");break;
+            case 2:text+=tr("Niveau bas permanent","Line continuously low","Leitung dauerhaft Low",
+                "Linea sempre bassa","Línea permanentemente baja","Linha permanentemente baixa","Lijn continu laag");break;
+            case 3:text+=tr("Code correct reçu","Correct code received","Korrekter Code empfangen",
+                "Codice corretto ricevuto","Código correcto recibido","Código correto recebido","Correcte code ontvangen");break;
+            case 4:text+=tr("Code incorrect reçu","Incorrect code received","Falscher Code empfangen",
+                "Codice errato ricevuto","Código incorrecto recibido","Código incorreto recebido","Onjuiste code ontvangen");break;
+            case 5:text+=tr("Code de test reçu","Test code received","Testcode empfangen",
+                "Codice di test ricevuto","Código de prueba recibido","Código de teste recebido","Testcode ontvangen");break;
+            case 6:text+=tr("Code réservé reçu","Reserved code received","Reservierter Code empfangen",
+                "Codice riservato ricevuto","Código reservado recibido","Código reservado recebido","Gereserveerde code ontvangen");break;
+            default:text+=unknown;break;
+            }
+        }else if(testState==QStringLiteral("contact_on")){
+            text+=tr("Contact encore mis — coupez-le puis recommencez.","Ignition still on — switch off and retry.",
+                "Zündung noch ein — ausschalten und erneut testen.","Quadro ancora acceso — spegnere e riprovare.",
+                "Contacto aún conectado — quítelo y repita.","Ignição ainda ligada — desligue e repita.","Contact nog aan — zet uit en probeer opnieuw.");
+        }else if(testState==QStringLiteral("deadline")){
+            text+=tr("Aucun résultat final dans le délai","No final result within the time limit",
+                "Kein Endergebnis innerhalb der Frist","Nessun risultato finale entro il limite","Sin resultado final dentro del plazo",
+                "Sem resultado final no prazo","Geen eindresultaat binnen de tijdslimiet");
+        }else if(testState==QStringLiteral("start_refused")||testState==QStringLiteral("result_refused")){
+            text+=tr("Requête refusée par le calculateur","Request refused by ECU","Anfrage vom Steuergerät abgelehnt",
+                "Richiesta rifiutata dalla ECU","Solicitud rechazada por la ECU","Pedido recusado pela ECU","Verzoek geweigerd door ECU");
+        }else if(testState==QStringLiteral("no_response")){
+            text+=tr("Absence de réponse","No response","Keine Antwort","Nessuna risposta","Sin respuesta","Sem resposta","Geen antwoord");
+        }else if(testState==QStringLiteral("interrupted")){
+            text+=tr("Test interrompu","Test interrupted","Test unterbrochen","Test interrotto","Prueba interrumpida","Teste interrompido","Test onderbroken");
+        }else if(testState==QStringLiteral("malformed")||testState==QStringLiteral("unknown_result")){
+            text+=tr("Réponse non interprétable","Unrecognised response","Nicht interpretierbare Antwort",
+                "Risposta non interpretabile","Respuesta no interpretable","Resposta não interpretável","Onherkenbaar antwoord");
+            if(report.contains(QStringLiteral("signal_test_result_raw")))
+                text+=QStringLiteral(" (0x%1)").arg(report.value(QStringLiteral("signal_test_result_raw")).toInt(),2,16,QLatin1Char('0'));
+        }else{
+            text+=tr("Test non effectué","Test not performed","Test nicht ausgeführt","Test non eseguito",
+                "Prueba no realizada","Teste não realizado","Test niet uitgevoerd");
+        }
+        if(testState==QStringLiteral("deadline")&&report.value(QStringLiteral("signal_test_pending_seen")).toBool())
+            text+=QStringLiteral("\n")+tr("État en attente observé","Pending state observed","Wartezustand beobachtet",
+                "Stato di attesa osservato","Estado de espera observado","Estado pendente observado","Wachtstatus waargenomen");
+        if((testState==QStringLiteral("start_refused")||testState==QStringLiteral("result_refused")||testState==QStringLiteral("deadline"))&&
+            report.contains(QStringLiteral("signal_test_last_nrc")))
+            text+=QStringLiteral(" (NRC 0x%1)").arg(report.value(QStringLiteral("signal_test_last_nrc")).toInt(),2,16,QLatin1Char('0'));
+        // A diagnostic result is not proof of starting or a configuration change.
+        text+=QStringLiteral("\n\n")+tr("Diagnostic uniquement. Aucun changement de sécurité ni essai de démarrage.",
+            "Diagnostics only. No security change or starting test.","Nur Diagnose. Keine Sicherheitsänderung oder Startprüfung.",
+            "Solo diagnosi. Nessuna modifica di sicurezza o prova di avviamento.","Solo diagnóstico. Sin cambio de seguridad ni prueba de arranque.",
+            "Só diagnóstico. Sem alteração de segurança ou teste de arranque.","Alleen diagnose. Geen beveiligingswijziging of starttest.");
         QMessageBox::information(this,QStringLiteral("MEMS 2J"),text);
     }
 
