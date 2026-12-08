@@ -448,6 +448,112 @@ int main(int argc, char **argv)
             !iacNaturalReleaseVerified(true,active,state),
             "2J IAC natural release requires active and normal evidence before stop TX");
     }
+    // P10-IAC-F: the real termination decision and release coordinator are
+    // exercised with synthetic receipts and the existing RAM tracker.
+    // No serial port or mechanical movement is claimed by these vectors.
+    {
+        IacControlReadback active,normal,movingNormal;
+        active.valid=true;active.forceRequested=true;
+        normal.valid=true;movingNormal=normal;movingNormal.moving=true;
+        DiscreteCommandReceipt absent,refused,accepted,uncertain;
+        refused.mayHaveSent=true;refused.refused=true;
+        accepted.mayHaveSent=true;accepted.acknowledged=true;
+        uncertain.mayHaveSent=true;
+        using A=IacFinishAction;
+        ok&=require(iacFinishAction(absent,{}, {})==A::None&&
+            iacFinishAction(refused,{}, {})==A::None&&
+            iacFinishAction(accepted,active,normal)==A::Natural&&
+            iacFinishAction(accepted,active,active)==A::Release&&
+            iacFinishAction(accepted,active,{})==A::Release&&
+            iacFinishAction(accepted,{},normal)==A::Release&&
+            iacFinishAction(uncertain,active,normal)==A::Release,
+            "2J IAC no stop before start or after proven natural release; one cleanup otherwise");
+        ok&=require(iacFinishAction(accepted,active,movingNormal)==A::Natural&&
+            !movingNormal.noMovementReported(),
+            "2J IAC normal controller selection is not physical stop feedback");
+
+        // Test actual tracker and framing with delayed 63, negative terminal,
+        // pending/fragmented/missing reply, and loss of transport.
+        const QString rom=QStringLiteral("KSJ3P010");
+        const auto window=documentedIacControlRead(rom);
+        QByteArray payload(1+window.count,char(0));payload[0]=char(0x63);
+        const auto terminal=frame(payload);
+        for(int scenario=0;scenario<7;++scenario){
+            QVariantMap values;Ram2JTracker tracker;
+            const auto read=tracker.beginIacControlRead(rom,&values);
+            tracker.finishTimeout(true,&values);
+            const auto generation=tracker.unresolvedGeneration();
+            const auto lastSent=frame(read);
+            QByteArray rx;
+            int preparations=0,sends=0,reads=0;
+            QStringList order;
+            bool reservedUntilTerminal=false;
+            const bool expectReady=scenario==0||scenario==1||scenario==2;
+            const auto outcome=completeIacRelease(false,[&](){
+                ++preparations;order.append(QStringLiteral("prepare"));
+                // Simulate cancellation after TX 23. The cleanup itself is
+                // independent of that cancellation; transport loss is not.
+                const bool initiallyBlocked=!consumeBeforeRam(rx,lastSent,tracker,rom,&values);
+                reservedUntilTerminal=initiallyBlocked&&generation!=0&&
+                    tracker.unresolvedGeneration()==generation;
+                if(scenario==6)return false; // transport unusable
+                if(scenario==0)rx=terminal;
+                if(scenario==1)rx=frame(QByteArray::fromHex("7f2310"));
+                if(scenario==2||scenario==4){
+                    rx=terminal.left(2);
+                    reservedUntilTerminal=reservedUntilTerminal&&
+                        !consumeBeforeRam(rx,lastSent,tracker,rom,&values)&&
+                        tracker.unresolvedGeneration()==generation;
+                    if(scenario==2)rx+=terminal.mid(2);
+                }
+                if(scenario==3)rx=frame(QByteArray::fromHex("7f2378"));
+                // Scenario 5: no bytes; original 400 ms budget exhausted.
+                return mutationPreflightReady(consumeBeforeRam(rx,lastSent,tracker,rom,&values),
+                    0,0,false,false);
+            },[&](const QByteArray &request){
+                ++sends;order.append(QStringLiteral("send"));
+                ok&=require(request==iacReleaseRequest()&&!tracker.waiting()&&rx.isEmpty(),
+                    "2J IAC release TX only after original RAM context resolves");
+                return accepted;
+            },[&](){
+                ++reads;order.append(QStringLiteral("read"));
+                return normal;
+            });
+            ok&=require(!read.isEmpty()&&reservedUntilTerminal&&preparations==1&&
+                outcome.contextReady==expectReady&&outcome.verified==expectReady&&
+                sends==int(expectReady)&&reads==int(expectReady)&&
+                tracker.waiting()!=expectReady&&
+                order==(expectReady?QStringList{QStringLiteral("prepare"),QStringLiteral("send"),QStringLiteral("read")}:
+                    QStringList{QStringLiteral("prepare")}),
+                "2J IAC cleanup waits for original RAM terminal, no extra TX on failure");
+        }
+        // Once the context is clear, no retry is permitted if the stop
+        // reply is absent/refused/ambiguous or if the fresh state is forced.
+        for(int scenario=0;scenario<7;++scenario){
+            int preparations=0,sends=0,reads=0;
+            const bool ambiguousStart=scenario==1;
+            const bool expected=scenario==0||scenario==6;
+            const auto outcome=completeIacRelease(ambiguousStart,
+                [&](){++preparations;return true;},
+                [&](const QByteArray &request){
+                    ++sends;
+                    ok&=require(request==iacReleaseRequest(),"2J IAC exact long stop");
+                    if(scenario==2)return refused;
+                    if(scenario==3)return uncertain;
+                    return accepted;
+                },
+                [&](){
+                    ++reads;
+                    if(scenario==4)return active;
+                    if(scenario==5)return IacControlReadback{};
+                    if(scenario==6)return movingNormal;
+                    return normal;
+                });
+            ok&=require(preparations==1&&sends==1&&reads==1&&outcome.contextReady&&
+                outcome.verified==expected&&outcome.receipt.acknowledgementAmbiguous==ambiguousStart,
+                "2J IAC stop receipt and fresh logical state, no retry or false verification");
+        }
+    }
     // Lot 132: optional instruments are not common discrete outputs.
     {
         using S=DiscreteOutputState;

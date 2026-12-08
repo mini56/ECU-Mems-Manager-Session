@@ -782,6 +782,35 @@ inline bool iacReleaseVerified(bool startUncertain,const DiscreteCommandReceipt 
 {
     return !startUncertain&&release.acknowledged&&!release.acknowledgementAmbiguous&&state.normalSelectionConfirmed();
 }
+// Termination is based on the actual start receipt, never on a UI timer.
+enum class IacFinishAction { None, Natural, Release };
+inline IacFinishAction iacFinishAction(const DiscreteCommandReceipt &start,
+                                      const IacControlReadback &active,const IacControlReadback &after)
+{
+    if(iacNaturalReleaseVerified(start.acknowledged,active,after))return IacFinishAction::Natural;
+    return start.mayHaveSent&&!start.refused?IacFinishAction::Release:IacFinishAction::None;
+}
+struct IacReleaseOutcome {
+    bool contextReady=false,verified=false;
+    DiscreteCommandReceipt receipt;
+    IacControlReadback state;
+};
+// The caller owns the serial port throughout. Resolve an outstanding RAM
+// reply in the original context before the single release. Never transmit
+// or start another read if the preflight cannot establish that context.
+template<class Prepare,class Send,class Read>
+inline IacReleaseOutcome completeIacRelease(bool startUncertain,Prepare prepare,Send send,Read read)
+{
+    IacReleaseOutcome result;
+    result.receipt.acknowledgementAmbiguous=startUncertain;
+    result.contextReady=prepare();
+    if(!result.contextReady)return result;
+    result.receipt=send(iacReleaseRequest());
+    result.receipt.acknowledgementAmbiguous=startUncertain;
+    result.state=read();
+    result.verified=iacReleaseVerified(startUncertain,result.receipt,result.state);
+    return result;
+}
 // Flatten observations for the existing text/JSON experiment report.
 // A missing second snapshot never confirms persistence or normal selection.
 inline void appendIacObservationState(QVariantMap *report,const IacControlReadback &state,
@@ -3086,8 +3115,8 @@ public:
         return report;
     }
 
-    // Dedicated B2 transaction. No caller yet: the existing legacy IAC
-    // controls must not dispatch ROSCO commands to this protocol.
+    // Dedicated B2 transaction, called by the existing IAC controls for 2J.
+    // These controls must not dispatch ROSCO commands to this protocol.
     QVariantMap testIacMove(IacTargetMode mode,int requested,const std::function<bool()> &cancelled)
     {
         QVariantMap report;
@@ -3170,7 +3199,8 @@ public:
         }
         const bool interrupted=cancelled()||!transportUsable();
         report.insert(QStringLiteral("interrupted"),interrupted);
-        const bool naturalRelease=iacNaturalReleaseVerified(start.acknowledged,active,beforeRelease);
+        const auto finishAction=iacFinishAction(start,active,beforeRelease);
+        const bool naturalRelease=finishAction==IacFinishAction::Natural;
         report.insert(QStringLiteral("natural_release_verified"),naturalRelease);
         if(naturalRelease){
             // Already released in a fresh observation, without a host stop.
@@ -3180,23 +3210,29 @@ public:
             int finalPosition=0;
             if(!cancelled()&&position(cancelled,&finalPosition))
                 report.insert(QStringLiteral("position_final_half_steps"),finalPosition);
-        }else if(start.mayHaveSent&&!start.refused){
-            // Cleanup survives user cancellation but never overrides transport
-            // integrity. One long release only, no automatic global release.
+        }else if(finishAction==IacFinishAction::Release){
+            // Cancellation can leave a submitted 23 awaiting its terminal 63.
+            // Reuse the bounded RX-only wait, not the user's cancellation.
+            // One long release only, no context reset or automatic global release.
             const auto cleanup=[this](){return !transportUsable();};
-            report.insert(QStringLiteral("release_request_ms"),hold.elapsed());
-            auto release=send(iacReleaseRequest(),cleanup);
-            release.acknowledgementAmbiguous=uncertain;
-            record(QStringLiteral("release"),release);
-            report.insert(QStringLiteral("release_exchange_end_ms"),hold.elapsed());
-            const auto finalState=readIacControlState(cleanup);
-            appendIacObservationState(&report,finalState,QStringLiteral("_final"));
-            const bool verified=iacReleaseVerified(uncertain,release,finalState);
-            report.insert(QStringLiteral("release_verified"),verified);
+            report.insert(QStringLiteral("release_preflight_start_ms"),hold.elapsed());
+            const auto outcome=completeIacRelease(uncertain,
+                [&](){return prepareExplicitMutation(cleanup,true);},
+                [&](const QByteArray &request){
+                    report.insert(QStringLiteral("release_request_ms"),hold.elapsed());
+                    const auto release=send(request,cleanup);
+                    report.insert(QStringLiteral("release_exchange_end_ms"),hold.elapsed());
+                    return release;
+                },
+                [&](){return readIacControlState(cleanup);});
+            report.insert(QStringLiteral("release_context_ready"),outcome.contextReady);
+            record(QStringLiteral("release"),outcome.receipt);
+            appendIacObservationState(&report,outcome.state,QStringLiteral("_final"));
+            report.insert(QStringLiteral("release_verified"),outcome.verified);
             int finalPosition=0;
-            if(finalState.valid&&position(cleanup,&finalPosition))
+            if(outcome.state.valid&&position(cleanup,&finalPosition))
                 report.insert(QStringLiteral("position_final_half_steps"),finalPosition);
-            if(!verified){m_discreteRecoveryRequired=true;m_ramRecoveryUnsafeAfterActuation=true;}
+            if(!outcome.verified){m_discreteRecoveryRequired=true;m_ramRecoveryUnsafeAfterActuation=true;}
         }
         report.insert(QStringLiteral("interrupted"),interrupted||cancelled()||!transportUsable());
         report.insert(QStringLiteral("recovery_required"),manualReconnectRequiredAfterActuation());
