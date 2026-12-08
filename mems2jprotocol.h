@@ -333,6 +333,8 @@ inline QList<Ram2JRead> documentedRam2JReads(const QString &identity)
             if(name!=QStringLiteral("KSJ3P008")&&name!=QStringLiteral("KSJ3P010"))
                 lambda.fields.append(Ram2JField{QStringLiteral("lambda_fitted%1").arg(bank),quint16(address+2),1,1.0,mask});
         }
+        // T06-B/C: learning phase at +8, independent of the idle test.
+        lambda.fields.append(Ram2JField{QStringLiteral("idle_learning_phase"),quint16(address+8),1,1.0,0,true});
         // Phase byte is at lambda base + 9 in all nine documented maps.
         lambda.fields.append(Ram2JField{QStringLiteral("idle_test_phase"),quint16(address+9),1,1.0,0,true});
         plan.append(lambda);
@@ -577,6 +579,17 @@ inline QList<Ram2JRead> documentedRam2JReads(const QString &identity)
     if(purgeOn)plan.append(Ram2JRead{purgeOn,4,{
         {QStringLiteral("purge_on_time_ms"),purgeOn,2,1.0},
         {QStringLiteral("purge_off_time_ms"),quint16(purgeOn+2),2,1.0}}});
+    // T04-A/B and T06-B/C: exact independent bits in existing 21-byte
+    // window. No new address request, no change to the B2 actuator command.
+    if(b.air){
+        auto &fields=plan[6].fields;
+        const bool early=name==QStringLiteral("ADJMP002")||name==QStringLiteral("ADJMP003")||
+            name==QStringLiteral("KMJ7P003");
+        const bool v=name==QStringLiteral("KMJ7V001");
+        fields.append(Ram2JField{QStringLiteral("idle_learning_authorized"),quint16(b.air+12),1,1.0,quint8(early?2:v?4:8)});
+        fields.append(Ram2JField{QStringLiteral("iac_monitor_pass_signal"),quint16(b.air+(early?12:13)),1,1.0,quint8(early?0x80:v?1:2)});
+        fields.append(Ram2JField{QStringLiteral("iac_monitor_abort_signal"),quint16(b.air+12),1,1.0,quint8(early?4:v?8:0x10)});
+    }
     return plan;
 }
 // Lot 147: a single coherent snapshot of the IAC command mask and the
@@ -1653,6 +1666,7 @@ inline bool ramFieldNeededByScope(const QString &key,int scope){
     case Full:return true;
     case Injection:return key.startsWith(QStringLiteral("injection_"));
     case Settings:return key.startsWith(QStringLiteral("ignition_"))&&key.endsWith(QStringLiteral("_deg"));
+    case Actuators:return MemsStructuredSample::idleMonitoring2JField(key);
     case Errors:return MemsStructuredSample::complementaryLambda2JField(key)||
         MemsStructuredSample::complementaryBackup2JField(key)||
         MemsStructuredSample::complementaryCommunication2JField(key)||

@@ -1130,6 +1130,103 @@ static void buildDiscrete2JControls(QMainWindow *window,QWidget *page,QFrame *le
         });
 }
 
+struct IdleMonitor2JRow {
+    const char *key;
+    int type; // 0 boolean, 1 code, 2 signed rpm
+    const char *fr,*en,*de,*it,*es,*pt,*nl;
+};
+static const IdleMonitor2JRow kIdleMonitor2JRows[]={
+    {"idle_test_conditions_met",0,"Conditions du test réunies","Test conditions met","Testbedingungen erfüllt","Condizioni del test soddisfatte","Condiciones de prueba cumplidas","Condições do teste cumpridas","Testvoorwaarden vervuld"},
+    {"idle_test_phase",1,"Phase du test automatique (code ECU)","Automatic test phase (ECU code)","Automatische Testphase (ECU-Code)","Fase test automatico (codice ECU)","Fase de prueba automática (código ECU)","Fase de teste automático (código ECU)","Automatische testfase (ECU-code)"},
+    {"idle_test_pass_signal",0,"Signal de réussite du test","Test pass signal","Testerfolgssignal","Segnale di riuscita test","Señal de éxito de prueba","Sinal de sucesso do teste","Signaal geslaagde test"},
+    {"idle_test_speed_difference_in_range",0,"Écart maximal dans la plage","Maximum difference in range","Maximale Abweichung im Bereich","Scarto massimo nell'intervallo","Diferencia máxima dentro del rango","Diferença máxima no intervalo","Maximale afwijking binnen bereik"},
+    {"idle_test_speed_difference_rpm",2,"Écart de régime du test","Test speed difference","Test-Drehzahlabweichung","Scarto regime del test","Diferencia de régimen de prueba","Diferença de rotação do teste","Toerentalverschil test"},
+    {"idle_test_max_difference_rpm",2,"Écart maximal de régime","Maximum speed difference","Maximale Drehzahlabweichung","Scarto massimo di regime","Diferencia máxima de régimen","Diferença máxima de rotação","Maximaal toerentalverschil"},
+    {"idle_test_error_reference_rpm",2,"Référence interne du test","Internal test reference","Interne Testreferenz","Riferimento interno test","Referencia interna de prueba","Referência interna do teste","Interne testreferentie"},
+    {"iac_monitor_pass_signal",0,"Surveillance IAC : signal de réussite","IAC monitor: pass signal","IAC-Überwachung: Erfolgssignal","Monitor IAC: segnale riuscita","Monitor IAC: señal de éxito","Monitor IAC: sinal de sucesso","IAC-bewaking: geslaagd-signaal"},
+    {"iac_monitor_abort_signal",0,"Surveillance IAC : abandon","IAC monitor: abort","IAC-Überwachung: Abbruch","Monitor IAC: interruzione","Monitor IAC: abandono","Monitor IAC: interrupção","IAC-bewaking: afgebroken"},
+    {"idle_learning_authorized",0,"Conditions d'apprentissage réunies","Learning conditions met","Lernbedingungen erfüllt","Condizioni apprendimento soddisfatte","Condiciones de aprendizaje cumplidas","Condições de aprendizagem cumpridas","Leervoorwaarden vervuld"},
+    {"idle_learning_phase",1,"Phase d'apprentissage (code ECU)","Learning phase (ECU code)","Lernphase (ECU-Code)","Fase apprendimento (codice ECU)","Fase de aprendizaje (código ECU)","Fase de aprendizagem (código ECU)","Leerfase (ECU-code)"}
+};
+static QString idleMonitor2JTitle(const IdleMonitor2JRow &row){
+    return discrete2JText(row.fr,row.en,row.de,row.it,row.es,row.pt,row.nl);
+}
+static QString idleMonitor2JHelp(const QString &key){
+    if(key==QStringLiteral("idle_learning_authorized"))return discrete2JText(
+        "Autorisation interne d'apprendre la position de base du ralenti. Non ne signifie pas un échec.",
+        "Internal permission to learn the base idle position. No does not mean failure.",
+        "Interne Freigabe zum Lernen der Leerlauf-Grundposition. Nein bedeutet keinen Fehler.",
+        "Autorizzazione interna ad apprendere la posizione base del minimo. No non indica un guasto.",
+        "Autorización interna para aprender la posición base del ralentí. No no indica fallo.",
+        "Autorização interna para aprender a posição base do ralenti. Não não indica falha.",
+        "Interne toestemming om de basisstationairpositie te leren. Nee betekent geen storing.");
+    if(key==QStringLiteral("idle_learning_phase"))return discrete2JText(
+        "Code de l'automate d'apprentissage (0 à 5 documentés). Un code seul ne prouve pas une position apprise.",
+        "Learning state-machine code (0 to 5 documented). A code alone does not prove a learned position.",
+        "Code des Lernautomaten (0 bis 5 dokumentiert). Ein Code allein beweist keine gelernte Position.",
+        "Codice automa apprendimento (0–5 documentati). Il codice non prova una posizione appresa.",
+        "Código del autómata de aprendizaje (0 a 5 documentados). No demuestra una posición aprendida.",
+        "Código do autómato de aprendizagem (0 a 5 documentados). Não prova uma posição aprendida.",
+        "Code van leerautomaat (0–5 gedocumenteerd). De code bewijst geen aangeleerde positie.");
+    if(key==QStringLiteral("iac_monitor_pass_signal")||key==QStringLiteral("iac_monitor_abort_signal"))
+        return discrete2JText(
+        "Signal du moniteur interne de réponse du moteur pas à pas. Distinct du déplacement forcé B2 et du test de régulation. Ni mesure mécanique ni DTC autonome.",
+        "Internal stepper response monitor signal. Separate from B2 forced movement and idle-control test. Neither mechanical feedback nor a standalone DTC.",
+        "Signal des internen Schrittmotor-Monitors. Getrennt von B2-Zwangsbewegung und Leerlauftest. Keine mechanische Rückmeldung und kein eigener DTC.",
+        "Segnale del monitor interno del passo-passo. Distinto da forzatura B2 e test minimo. Non è misura meccanica né DTC autonomo.",
+        "Señal del monitor interno del motor paso a paso. Distinta del forzado B2 y la prueba de ralentí. No es medida mecánica ni DTC independiente.",
+        "Sinal do monitor interno do motor passo a passo. Distinto do forçamento B2 e teste de ralenti. Não é medida mecânica nem DTC independente.",
+        "Signaal van interne stappenmotorbewaking. Los van B2-forcering en stationairtest. Geen mechanische meting of zelfstandige DTC.");
+    return Mems2JRowHelp::text(key);
+}
+static QString idleMonitor2JSection(bool learning){
+    return learning?discrete2JText("APPRENTISSAGE DU RALENTI","IDLE LEARNING","LEERLAUFLERNEN","APPRENDIMENTO MINIMO","APRENDIZAJE DEL RALENTÍ","APRENDIZAGEM DO RALENTI","STATIONAIR LEREN"):
+        discrete2JText("SURVEILLANCE DU RALENTI","IDLE MONITORING","LEERLAUFÜBERWACHUNG","MONITORAGGIO MINIMO","SUPERVISIÓN DEL RALENTÍ","MONITORIZAÇÃO DO RALENTI","STATIONAIRBEWAKING");
+}
+static QWidget *build2JIdleMonitor(QWidget *parent){
+    auto *panel=new QScrollArea(parent);
+    panel->setObjectName(QStringLiteral("actuator2JIdleMonitor"));
+    panel->setWidgetResizable(true);
+    panel->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    panel->setMinimumHeight(100);
+    auto *body=new QWidget;
+    auto *grid=new QGridLayout(body);
+    grid->setContentsMargins(8,3,8,3);grid->setHorizontalSpacing(8);grid->setVerticalSpacing(2);
+    int line=0;
+    for(const auto &row:kIdleMonitor2JRows){
+        const QString key=QString::fromLatin1(row.key);
+        const bool learning=key==QStringLiteral("idle_learning_authorized");
+        if(line==0||learning){
+            auto *heading=new QLabel(idleMonitor2JSection(learning),body);
+            heading->setObjectName(learning?QStringLiteral("idle2JLearningHeading"):QStringLiteral("idle2JMonitorHeading"));
+            heading->setStyleSheet(QStringLiteral("font-weight:600;"));
+            grid->addWidget(heading,line++,0,1,3);
+        }
+        auto *led=additionalLed(body,QStringLiteral("idle2JLed_")+key,true);
+        led->setProperty("session261Unavailable",true);
+        led->setVisible(row.type==0);
+        auto *label=new QLabel(idleMonitor2JTitle(row),body);
+        label->setObjectName(QStringLiteral("idle2JLabel_")+key);
+        label->setWordWrap(true);
+        label->setMinimumWidth(0);
+        label->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);
+        label->setProperty("helpBubbleLeft",true);
+        set2JErrorHelp(label,label->text(),idleMonitor2JHelp(key));
+        auto *value=new QLabel(QStringLiteral("--"),body);
+        value->setObjectName(QStringLiteral("idle2JValue_")+key);
+        value->setAlignment(Qt::AlignRight|Qt::AlignVCenter);
+        value->setMinimumWidth(82);
+        grid->addWidget(led,line,0,Qt::AlignCenter);
+        grid->addWidget(label,line,1);
+        grid->addWidget(value,line,2);
+        grid->setRowMinimumHeight(line++,26);
+    }
+    grid->setColumnStretch(1,1);
+    grid->setRowStretch(line,1);
+    panel->setWidget(body);
+    panel->hide();
+    return panel;
+}
 static void composeActuators(QMainWindow *window)
 {
     QWidget *page=pageFor(window,QStringLiteral("actuators"));
@@ -1413,6 +1510,7 @@ static void composeActuators(QMainWindow *window)
     observePolicy.setHeightForWidth(true);
     observe->setSizePolicy(observePolicy);
     rv->addWidget(observe);
+    rv->addWidget(build2JIdleMonitor(right),1);
     if(worker){
         QObject::connect(worker,&MEMSInterface::instrumentTestResult,window,[window,worker](int,int result){
             if(auto *label=window->findChild<QLabel*>(QStringLiteral("instrumentTestResult"))){
@@ -2020,6 +2118,36 @@ void updateGaugeTestAvailability(QMainWindow *window,bool connected,const Mems16
     update(false);update(true);
 }
 
+void update2JIdleMonitoring(QMainWindow *window,const QVariantMap &values,bool offline){
+    if(!window)return;
+    const auto now=QDateTime::currentMSecsSinceEpoch();
+    for(bool learning:{false,true})
+        if(auto *heading=window->findChild<QLabel*>(learning?QStringLiteral("idle2JLearningHeading"):QStringLiteral("idle2JMonitorHeading")))
+            heading->setText(idleMonitor2JSection(learning));
+    for(const auto &row:kIdleMonitor2JRows){
+        const QString key=QString::fromLatin1(row.key);
+        const bool known=!offline&&MemsStructuredSample::currentComplementaryDiagnostic2J(values,key,now);
+        const bool asserted=known&&values.value(key).toBool();
+        if(auto *label=window->findChild<QLabel*>(QStringLiteral("idle2JLabel_")+key)){
+            const auto title=idleMonitor2JTitle(row);
+            if(label->text()!=title)label->setText(title);
+            set2JErrorHelp(label,title,idleMonitor2JHelp(key));
+        }
+        if(auto *led=window->findChild<QLedIndicator*>(QStringLiteral("idle2JLed_")+key)){
+            if(led->property("session261Unavailable").toBool()!=!known){
+                led->setProperty("session261Unavailable",!known);led->update();
+            }
+            if(led->isChecked()!=(row.type==0&&asserted))led->setChecked(row.type==0&&asserted);
+        }
+        if(auto *label=window->findChild<QLabel*>(QStringLiteral("idle2JValue_")+key)){
+            QString shown=QStringLiteral("--");
+            if(known)shown=row.type==0?I18n::text(asserted?29038:29039):
+                QString::number(values.value(key).toInt());
+            if(known&&row.type==2)shown+=QStringLiteral(" ")+discrete2JText("tr/min","rpm","U/min","giri/min","rpm","rpm","t/min");
+            if(label->text()!=shown)label->setText(shown);
+        }
+    }
+}
 void update2JActuatorControls(QMainWindow *window,bool show2J,bool connected)
 {
     if(!window)return;
@@ -2044,6 +2172,12 @@ void update2JActuatorControls(QMainWindow *window,bool show2J,bool connected)
         if(!previousRecovery)if(auto *status=panel->findChild<QLabel*>(QStringLiteral("actuatorDiscrete2JResult")))status->clear();
     }
     panel->setProperty("discreteConnected",connected);
+    // Only the 2J presentation changes. The original widgets and their
+    // wiring stay installed for all other generations.
+    for(const char *name:{"actuatorGaugeTestCard","actuatorRevCounterTestCard","instrumentTestResult"})
+        if(auto *widget=window->findChild<QWidget*>(QString::fromLatin1(name)))widget->setVisible(!show2J);
+    if(auto *monitor=window->findChild<QWidget*>(QStringLiteral("actuator2JIdleMonitor")))monitor->setVisible(show2J);
+    if(!connected)update2JIdleMonitoring(window,QVariantMap{},true);
     // C1/C2 remain unchanged; B2 uses the separate 2J transaction token.
     // Other generations retain their original enable/disable lifecycle.
     if(show2J)for(const auto *name:{"m_testIgnitionCoilButton","m_testFuelInjectorButton"})

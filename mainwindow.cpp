@@ -2051,6 +2051,7 @@ void MainWindow::renderStructuredPresentation(MemsEcuFamily sampleFamily,const Q
     }
     if(sampleFamily==MemsEcuFamily::Mems2J)updateRawData2JBytes(m_ui->raw,values,offline);
     m_ui->raw->setProperty("sessionRawHasLayout",!offline);
+    if(is2J)update2JIdleMonitoring(this,values,offline);
     if(!offline){
       updateGaugeTestAvailability(this,true,nullptr);
       update2JActuatorControls(this,is2J,true);

@@ -11,6 +11,7 @@ void updateErrorDetails(QMainWindow *window,bool connected,const Mems16Na::Sessi
 void updateErrorStructuredFaults(QMainWindow *window,const QString &family,const QStringList &faults,bool received,bool complete,const QVariantMap *values=nullptr,bool offline=false);
 void updateGaugeTestAvailability(QMainWindow *window,bool connected,const Mems16Na::SessionEvidence *evidence,const mems_data *received=nullptr);
 void update2JActuatorControls(QMainWindow *window,bool show2J,bool connected);
+void update2JIdleMonitoring(QMainWindow *window,const QVariantMap &values,bool offline=false);
 // Native Errors and Actuators pages; retains the original ECU controls.
 void buildEcuControlPages(QMainWindow *window);
 #endif

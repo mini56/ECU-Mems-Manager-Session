@@ -411,7 +411,13 @@ inline bool complementaryCommunication2JField(const QString &key){
 inline bool complementaryStorage2JField(const QString &key){
     return key==QStringLiteral("ecu_saved_data_defaults_warning")||key==QStringLiteral("ecu_saved_data_not_latest_warning");
 }
+inline bool idleMonitoring2JField(const QString &key){
+    return key.startsWith(QStringLiteral("idle_test_"))||
+        key==QStringLiteral("idle_learning_phase")||key==QStringLiteral("idle_learning_authorized")||
+        key==QStringLiteral("iac_monitor_pass_signal")||key==QStringLiteral("iac_monitor_abort_signal");
+}
 inline bool complementaryDiagnostic2JField(const QString &key){
+    if(idleMonitoring2JField(key))return true;
     return complementaryLambda2JField(key)||complementaryBackup2JField(key)||complementaryEngine2JField(key)||
            complementaryCommunication2JField(key)||complementaryStorage2JField(key)||
            key==QStringLiteral("throttle_strategy_state")||key==QStringLiteral("map_strategy_state")||

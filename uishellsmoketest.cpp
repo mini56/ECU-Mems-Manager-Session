@@ -3512,7 +3512,20 @@ int runUiShellSmokeTest(QApplication &app)
                     actuator->isHidden()==(id==QStringLiteral("3"))&&starts==0;
                 auto *discrete=window.findChild<QWidget*>(QStringLiteral("actuatorDiscrete2JControls"));
                 auto *legacy=window.findChild<QWidget*>(QStringLiteral("layoutWidget_4"));
-                preview=preview&&discrete&&legacy&&discrete->isHidden()!=(id==QStringLiteral("2J"));
+                auto *idleMonitor=window.findChild<QWidget*>(QStringLiteral("actuator2JIdleMonitor"));
+                auto *gaugeCard=window.findChild<QWidget*>(QStringLiteral("actuatorGaugeTestCard"));
+                auto *tachCard=window.findChild<QWidget*>(QStringLiteral("actuatorRevCounterTestCard"));
+                const bool preview2J=id==QStringLiteral("2J");
+                preview=preview&&idleMonitor&&gaugeCard&&tachCard&&idleMonitor->isHidden()!=preview2J&&
+                    gaugeCard->isHidden()==preview2J&&tachCard->isHidden()==preview2J;
+                if(preview2J){
+                    for(const auto *key:{"idle_test_phase","idle_learning_phase","idle_learning_authorized","iac_monitor_pass_signal","iac_monitor_abort_signal"}){
+                        const auto *v=window.findChild<QLabel*>(QStringLiteral("idle2JValue_")+QString::fromLatin1(key));
+                        const auto *l=window.findChild<QLabel*>(QStringLiteral("idle2JLabel_")+QString::fromLatin1(key));
+                        preview=preview&&v&&v->text()==QStringLiteral("--")&&l&&!l->toolTip().isEmpty();
+                    }
+                }
+                preview=preview&&discrete&&legacy&&discrete->isHidden()!=preview2J;
                 if(id==QStringLiteral("2J")&&discrete&&legacy){
                     const auto buttons=discrete->findChildren<QPushButton*>();
                     preview=preview&&legacy->isHidden()&&buttons.size()==29;
