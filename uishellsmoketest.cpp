@@ -1190,11 +1190,16 @@ bool verifyUi(MainWindow &window)
                  fiveLog && fiveLog->isReadOnly(),
                  "Lucas 5AS starts disconnected, no automatic command, with a read-only log") && ok;
         if(immobiliserPanel){
-            ok=check(immobiliserPanel->findChildren<QPushButton*>().size()==10,
-                     "Lucas 5AS retains eight diagnostic buttons and cable help; one engine ECU test added") && ok;
+            ok=check(immobiliserPanel->findChildren<QPushButton*>().size()==12,
+                     "Lucas 5AS retains eight diagnostic buttons, cable help, engine ECU test and two reserved controls") && ok;
             auto *engineTest=immobiliserPanel->findChild<QPushButton*>(QStringLiteral("mems2jImmobiliserStatusButton"));
             ok=check(engineTest&&!engineTest->isEnabled()&&!engineTest->text().isEmpty(),
                 "MEMS 2J security read button exists and starts disabled without engine connection") && ok;
+            auto *engineEnable=immobiliserPanel->findChild<QPushButton*>(QStringLiteral("mems2jImmobiliserEnableButton"));
+            auto *engineDisable=immobiliserPanel->findChild<QPushButton*>(QStringLiteral("mems2jImmobiliserDisableButton"));
+            ok=check(engineEnable&&!engineEnable->isEnabled()&&!engineEnable->text().isEmpty()&&
+                     engineDisable&&!engineDisable->isEnabled()&&!engineDisable->text().isEmpty(),
+                     "Reserved ECU security controls are present, labelled and disabled") && ok;
         }
         const char *const extraIds[]={
             "lucas5asLiveStatusButton","lucas5asTestHornButton",
