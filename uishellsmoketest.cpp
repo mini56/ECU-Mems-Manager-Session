@@ -765,6 +765,66 @@ bool verifyUi(MainWindow &window)
                  throttleLed&&!throttleLed->isHidden()&&throttleLed->isChecked(),
                  "2J received active and inactive lamps, group indicator and help")&&ok;
         ok=check(systemState(true,false),"236 global state uses the same positive DTC receipt")&&ok;
+        {
+            // Synthetic receipt only: exercise the existing qualification,
+            // not a new RAM address or a command sent to an ECU.
+            auto *scroll=detail2J?detail2J->findChild<QScrollArea*>(QStringLiteral("errors2JSupplementScroll")):nullptr;
+            const QString presentKey=QStringLiteral("lambda_fault1_present");
+            const QString loggedKey=QStringLiteral("lambda_fault1_logged");
+            const QString camKey=QStringLiteral("cam_signal_ok");
+            const QString suspendKey=QStringLiteral("idle_control_abort_flag");
+            auto lampFor=[&](const QString &key){return window.findChild<QLedIndicator*>(QStringLiteral("errors2JSupplementLed_")+key);};
+            auto valueFor=[&](const QString &key){return window.findChild<QLabel*>(QStringLiteral("errors2JSupplementValue_")+key);};
+            auto *present=lampFor(presentKey);
+            auto *logged=lampFor(loggedKey);
+            auto *cam=lampFor(camKey);
+            auto *suspend=lampFor(suspendKey);
+            auto *title=window.findChild<QLabel*>(QStringLiteral("errors2JSupplementLabel_")+presentKey);
+            const QString permanentHelp=title?title->toolTip():QString();
+            const auto stableRows=scroll&&scroll->widget()?scroll->widget()->findChildren<QLedIndicator*>():QList<QLedIndicator*>{};
+            ok=check(scroll&&stableRows.size()==24&&present&&logged&&cam&&suspend&&title&&
+                !permanentHelp.isEmpty()&&present->property("session261Unavailable").toBool(),
+                "2J complementary catalogue built once, 24 independent signals, missing is unknown")&&ok;
+            QVariantMap sample2J=dtcSample;
+            auto packets=sample2J.value(QStringLiteral("_measurement_packets")).toMap();
+            packets.insert(QStringLiteral("32"),QByteArray::fromHex("6132")+QByteArray("KSJ3P010"));
+            sample2J.insert(QStringLiteral("_measurement_packets"),packets);
+            QVariantMap addresses,raw,available;
+            for(const auto &key:QStringList{presentKey,loggedKey,camKey,suspendKey}){
+                const bool on=key!=loggedKey;
+                sample2J.insert(key,on);
+                Mems2JProtocol::noteReceivedAt(&sample2J,key);
+                addresses.insert(key,1); // synthetic availability metadata
+                raw.insert(key,on?1:0);
+                available.insert(key,true);
+            }
+            sample2J.insert(QStringLiteral("_ram_field_addresses"),addresses);
+            sample2J.insert(QStringLiteral("_received"),raw);
+            sample2J.insert(QStringLiteral("_measurement_available"),available);
+            updateErrorStructuredFaults(&window,QStringLiteral("MEMS 2J"),{},true,true,&sample2J);
+            ok=check(present&&present->isChecked()&&!present->property("session261Unavailable").toBool()&&
+                logged&&!logged->isChecked()&&!logged->property("session261Unavailable").toBool()&&
+                cam&&cam->isChecked()&&suspend&&suspend->isChecked()&&
+                valueFor(presentKey)&&valueFor(presentKey)->text()==I18n::text(29038)&&
+                valueFor(loggedKey)&&valueFor(loggedKey)->text()==I18n::text(29039)&&
+                systemState(true,false),
+                "2J present and logged faults remain distinct from normal ECU states")&&ok;
+            int scrollBefore=0;
+            if(scroll){
+                scroll->verticalScrollBar()->setValue(scroll->verticalScrollBar()->maximum()/2);
+                scrollBefore=scroll->verticalScrollBar()->value();
+            }
+            available.insert(presentKey,false);
+            sample2J.insert(QStringLiteral("_measurement_available"),available);
+            updateErrorStructuredFaults(&window,QStringLiteral("MEMS 2J"),{},true,true,&sample2J);
+            ok=check(scroll&&scroll->verticalScrollBar()->value()==scrollBefore&&
+                scroll->widget()->findChildren<QLedIndicator*>()==stableRows&&
+                present==lampFor(presentKey)&&present&&!present->isChecked()&&
+                present->property("session261Unavailable").toBool()&&valueFor(presentKey)&&
+                valueFor(presentKey)->text()==QStringLiteral("--")&&title&&title->toolTip()==permanentHelp,
+                "2J complementary refresh preserves widgets, scroll and static help; unavailable is not clear")&&ok;
+            updateErrorStructuredFaults(&window,QStringLiteral("MEMS 2J"),dtcs,true,true,&dtcSample);
+        }
         const auto faultStamp=MemsStructuredSample::receivedAt(dtcSample,QStringLiteral("faults_raw"));
         int toggles=0;
         const auto watch=QObject::connect(systemLamp,&QLedIndicator::toggled,systemLamp,[&](bool){++toggles;});
