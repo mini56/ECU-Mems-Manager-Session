@@ -414,7 +414,8 @@ inline bool complementaryStorage2JField(const QString &key){
 inline bool idleMonitoring2JField(const QString &key){
     return key.startsWith(QStringLiteral("idle_test_"))||
         key==QStringLiteral("idle_learning_phase")||key==QStringLiteral("idle_learning_authorized")||
-        key==QStringLiteral("iac_monitor_pass_signal")||key==QStringLiteral("iac_monitor_abort_signal");
+        key==QStringLiteral("iac_monitor_pass_signal")||key==QStringLiteral("iac_monitor_abort_signal")||
+        key==QStringLiteral("iac_monitor_phase")||key==QStringLiteral("idle_learned_base_steps");
 }
 inline bool complementaryDiagnostic2JField(const QString &key){
     if(idleMonitoring2JField(key))return true;

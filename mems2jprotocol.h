@@ -324,7 +324,7 @@ inline QList<Ram2JRead> documentedRam2JReads(const QString &identity)
     else if(name==QStringLiteral("KSJ3P008"))address=0x0507;
     else if(name==QStringLiteral("KSJ3P010"))address=0x0505;
     if(address){
-        Ram2JRead lambda{address,11,{}};
+        Ram2JRead lambda{address,14,{}};
         for(int bank=1;bank<=m.banks;++bank){
             const quint8 mask=quint8(1u<<(bank-1));
             lambda.fields.append(Ram2JField{QStringLiteral("lambda_fault%1_present").arg(bank),address,1,1.0,mask});
@@ -337,6 +337,8 @@ inline QList<Ram2JRead> documentedRam2JReads(const QString &identity)
         lambda.fields.append(Ram2JField{QStringLiteral("idle_learning_phase"),quint16(address+8),1,1.0,0,true});
         // Phase byte is at lambda base + 9 in all nine documented maps.
         lambda.fields.append(Ram2JField{QStringLiteral("idle_test_phase"),quint16(address+9),1,1.0,0,true});
+        // T04-A/B: independent response monitor phase at +13 (unsigned raw state).
+        lambda.fields.append(Ram2JField{QStringLiteral("iac_monitor_phase"),quint16(address+13),1,1.0,0,true});
         plan.append(lambda);
     }
     // Lots 76/77/65/85: one bounded read-only window for air/MAP,
@@ -590,6 +592,20 @@ inline QList<Ram2JRead> documentedRam2JReads(const QString &identity)
         fields.append(Ram2JField{QStringLiteral("iac_monitor_pass_signal"),quint16(b.air+(early?12:13)),1,1.0,quint8(early?0x80:v?1:2)});
         fields.append(Ram2JField{QStringLiteral("iac_monitor_abort_signal"),quint16(b.air+12),1,1.0,quint8(early?4:v?8:0x10)});
     }
+    // T06-A/B: learned base position, signed word in half steps. Three bytes
+    // distinguish this window from the two-byte injection and four-byte purge
+    // windows. The adjacent byte remains raw evidence only.
+    quint16 learnedBase=0;
+    if(name==QStringLiteral("ADJMP002"))learnedBase=0x059a;
+    else if(name==QStringLiteral("ADJMP003"))learnedBase=0x05a2;
+    else if(name==QStringLiteral("KMJ7P003"))learnedBase=0x066e;
+    else if(name==QStringLiteral("KMJ7V001"))learnedBase=0x0676;
+    else if(name==QStringLiteral("KSJ3P008"))learnedBase=0x05be;
+    else if(name==QStringLiteral("KSJ3P010"))learnedBase=0x05ba;
+    else if(name==QStringLiteral("KSJBI009"))learnedBase=0x05fe;
+    else if(name==QStringLiteral("KSJBP005")||name==QStringLiteral("KSJBP007"))learnedBase=0x05aa;
+    if(learnedBase)plan.append(Ram2JRead{learnedBase,3,{
+        {QStringLiteral("idle_learned_base_steps"),learnedBase,2,0.5}}});
     return plan;
 }
 // Lot 147: a single coherent snapshot of the IAC command mask and the

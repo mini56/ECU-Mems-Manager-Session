@@ -3524,7 +3524,7 @@ int runUiShellSmokeTest(QApplication &app)
                 preview=preview&&idleMonitor&&gaugeCard&&tachCard&&idleMonitor->isHidden()!=preview2J&&
                     gaugeCard->isHidden()==preview2J&&tachCard->isHidden()==preview2J;
                 if(preview2J){
-                    for(const auto *key:{"idle_test_phase","idle_learning_phase","idle_learning_authorized","iac_monitor_pass_signal","iac_monitor_abort_signal"}){
+                    for(const auto *key:{"idle_test_phase","idle_learning_phase","idle_learning_authorized","iac_monitor_pass_signal","iac_monitor_abort_signal","iac_monitor_phase","idle_learned_base_steps"}){
                         const auto *v=window.findChild<QLabel*>(QStringLiteral("idle2JValue_")+QString::fromLatin1(key));
                         const auto *l=window.findChild<QLabel*>(QStringLiteral("idle2JLabel_")+QString::fromLatin1(key));
                         preview=preview&&v&&v->text()==QStringLiteral("--")&&l&&!l->toolTip().isEmpty();

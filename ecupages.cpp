@@ -1132,7 +1132,7 @@ static void buildDiscrete2JControls(QMainWindow *window,QWidget *page,QFrame *le
 
 struct IdleMonitor2JRow {
     const char *key;
-    int type; // 0 boolean, 1 code, 2 signed rpm
+    int type; // 0 boolean, 1 code, 2 signed rpm, 3 half steps
     const char *fr,*en,*de,*it,*es,*pt,*nl;
 };
 static const IdleMonitor2JRow kIdleMonitor2JRows[]={
@@ -1143,15 +1143,33 @@ static const IdleMonitor2JRow kIdleMonitor2JRows[]={
     {"idle_test_speed_difference_rpm",2,"Écart de régime du test","Test speed difference","Test-Drehzahlabweichung","Scarto regime del test","Diferencia de régimen de prueba","Diferença de rotação do teste","Toerentalverschil test"},
     {"idle_test_max_difference_rpm",2,"Écart maximal de régime","Maximum speed difference","Maximale Drehzahlabweichung","Scarto massimo di regime","Diferencia máxima de régimen","Diferença máxima de rotação","Maximaal toerentalverschil"},
     {"idle_test_error_reference_rpm",2,"Référence interne du test","Internal test reference","Interne Testreferenz","Riferimento interno test","Referencia interna de prueba","Referência interna do teste","Interne testreferentie"},
+    {"iac_monitor_phase",1,"Phase de surveillance IAC (code ECU)","IAC monitor phase (ECU code)","IAC-Überwachungsphase (ECU-Code)","Fase monitor IAC (codice ECU)","Fase de supervisión IAC (código ECU)","Fase de monitorização IAC (código ECU)","IAC-bewakingsfase (ECU-code)"},
     {"iac_monitor_pass_signal",0,"Surveillance IAC : signal de réussite","IAC monitor: pass signal","IAC-Überwachung: Erfolgssignal","Monitor IAC: segnale riuscita","Monitor IAC: señal de éxito","Monitor IAC: sinal de sucesso","IAC-bewaking: geslaagd-signaal"},
     {"iac_monitor_abort_signal",0,"Surveillance IAC : abandon","IAC monitor: abort","IAC-Überwachung: Abbruch","Monitor IAC: interruzione","Monitor IAC: abandono","Monitor IAC: interrupção","IAC-bewaking: afgebroken"},
     {"idle_learning_authorized",0,"Conditions d'apprentissage réunies","Learning conditions met","Lernbedingungen erfüllt","Condizioni apprendimento soddisfatte","Condiciones de aprendizaje cumplidas","Condições de aprendizagem cumpridas","Leervoorwaarden vervuld"},
-    {"idle_learning_phase",1,"Phase d'apprentissage (code ECU)","Learning phase (ECU code)","Lernphase (ECU-Code)","Fase apprendimento (codice ECU)","Fase de aprendizaje (código ECU)","Fase de aprendizagem (código ECU)","Leerfase (ECU-code)"}
+    {"idle_learning_phase",1,"Phase d'apprentissage (code ECU)","Learning phase (ECU code)","Lernphase (ECU-Code)","Fase apprendimento (codice ECU)","Fase de aprendizaje (código ECU)","Fase de aprendizagem (código ECU)","Leerfase (ECU-code)"},
+    {"idle_learned_base_steps",3,"Position de base apprise","Learned base position","Gelernte Grundposition","Posizione base appresa","Posición base aprendida","Posição base aprendida","Aangeleerde basispositie"}
 };
 static QString idleMonitor2JTitle(const IdleMonitor2JRow &row){
     return discrete2JText(row.fr,row.en,row.de,row.it,row.es,row.pt,row.nl);
 }
 static QString idleMonitor2JHelp(const QString &key){
+    if(key==QStringLiteral("iac_monitor_phase"))return discrete2JText(
+        "0 inactif ; 1 sans contrôle de réponse ; 2 recherche hausse régime ; 3 recherche baisse régime ; 4 ralenti stabilisé. Autre code conservé sans interprétation.",
+        "0 inactive; 1 without response check; 2 seeking speed increase; 3 seeking speed decrease; 4 idle stabilized. Other codes retained without interpretation.",
+        "0 inaktiv; 1 ohne Antwortprüfung; 2 Drehzahlerhöhung gesucht; 3 Drehzahlsenkung gesucht; 4 Leerlauf stabilisiert. Andere Codes ohne Interpretation.",
+        "0 inattivo; 1 senza controllo risposta; 2 ricerca aumento giri; 3 ricerca riduzione giri; 4 minimo stabilizzato. Altri codici non interpretati.",
+        "0 inactivo; 1 sin control de respuesta; 2 busca aumento de régimen; 3 busca descenso de régimen; 4 ralentí estabilizado. Otros códigos sin interpretar.",
+        "0 inativo; 1 sem controlo de resposta; 2 procura aumento de rotação; 3 procura redução de rotação; 4 ralenti estabilizado. Outros códigos sem interpretação.",
+        "0 inactief; 1 zonder responscontrole; 2 zoekt toerentalstijging; 3 zoekt toerentaldaling; 4 stationair gestabiliseerd. Andere codes zonder interpretatie.");
+    if(key==QStringLiteral("idle_learned_base_steps"))return discrete2JText(
+        "Position de base mémorisée par l’apprentissage du ralenti, en pas. Distincte de la position instantanée ; ne mesure pas la course mécanique.",
+        "Base position stored by idle learning, in steps. Separate from current position; not a measurement of mechanical travel.",
+        "Beim Leerlauflernen gespeicherte Grundposition in Schritten. Nicht die aktuelle Position oder der gemessene mechanische Weg.",
+        "Posizione base memorizzata dall’apprendimento minimo, in passi. Distinta dalla posizione attuale; non misura la corsa meccanica.",
+        "Posición base memorizada por el aprendizaje del ralentí, en pasos. Distinta de la posición actual; no mide el recorrido mecánico.",
+        "Posição base memorizada pela aprendizagem do ralenti, em passos. Distinta da posição atual; não mede o curso mecânico.",
+        "Door stationair leren opgeslagen basispositie, in stappen. Niet de actuele positie of een meting van de mechanische slag.");
     if(key==QStringLiteral("idle_learning_authorized"))return discrete2JText(
         "Autorisation interne d'apprendre la position de base du ralenti. Non ne signifie pas un échec.",
         "Internal permission to learn the base idle position. No does not mean failure.",
@@ -2144,6 +2162,8 @@ void update2JIdleMonitoring(QMainWindow *window,const QVariantMap &values,bool o
             if(known)shown=row.type==0?I18n::text(asserted?29038:29039):
                 QString::number(values.value(key).toInt());
             if(known&&row.type==2)shown+=QStringLiteral(" ")+discrete2JText("tr/min","rpm","U/min","giri/min","rpm","rpm","t/min");
+            if(known&&row.type==3)shown=QString::number(values.value(key).toDouble(),'f',1)+QStringLiteral(" ")+
+                discrete2JText("pas","steps","Schritte","passi","pasos","passos","stappen");
             if(label->text()!=shown)label->setText(shown);
         }
     }

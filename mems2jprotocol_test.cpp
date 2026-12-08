@@ -972,27 +972,47 @@ int main(int argc, char **argv)
     const int stateAddresses[]={0x0536,0x0540,0x05ff,0x0607,0x0597,0x0543,0x0543,0x0557,0x0555};
     for(int i=0;i<ramNames.size();++i){
         const auto plan=documentedRam2JReads(ramNames.at(i));
-        ok&=require(plan.size()==14,"fourteen documented RAM windows");
-        if(plan.size()!=14)continue;
+        ok&=require(plan.size()==15,"fifteen documented RAM windows");
+        if(plan.size()!=15)continue;
         const int lambdaAddresses[]={0x04e4,0x04ee,0x05ad,0x05b3,0x0548,0x04f4,0x04f4,0x0507,0x0505};
-        ok&=require(plan.at(5).address==lambdaAddresses[i]&&plan.at(5).count==11,"documented lambda and idle phase window");
+        ok&=require(plan.at(5).address==lambdaAddresses[i]&&plan.at(5).count==14,"documented lambda and idle phase window");
         const int idleSpeedAddresses[]={0x02c0,0x02c0,0x0368,0x036c,0x031e,0x02ca,0x02ca,0x02d8,0x02d8};
         const int phaseAddresses[]={0x04ed,0x04f7,0x05b6,0x05bc,0x0551,0x04fd,0x04fd,0x0510,0x050e};
         const auto &phaseWindow=plan.at(5);
         const auto &speedWindow=plan.at(11);
-        ok&=require(phaseWindow.fields.last().address==phaseAddresses[i]&&
-            phaseWindow.fields.last().key==QStringLiteral("idle_test_phase")&&
-            phaseWindow.fields.last().unsignedValue,"exact phase address and unsigned byte");
+        ok&=require(phaseWindow.fields.at(phaseWindow.fields.size()-2).address==phaseAddresses[i]&&
+            phaseWindow.fields.at(phaseWindow.fields.size()-2).key==QStringLiteral("idle_test_phase")&&
+            phaseWindow.fields.at(phaseWindow.fields.size()-2).unsignedValue,"exact phase address and unsigned byte");
         ok&=require(speedWindow.address==idleSpeedAddresses[i]&&speedWindow.count==6&&speedWindow.fields.size()==3,
             "exact three-word idle-test window");
         for(unsigned b=0;b<256;++b){
-            QByteArray packet(12,char(0));packet[0]=char(0x63);packet[10]=char(b);
+            QByteArray packet(15,char(0));packet[0]=char(0x63);packet[10]=char(b);packet[14]=char(255-b);
             QVariantMap decoded;
             ok&=require(decodeRam2JRead(phaseWindow,packet,&decoded)&&
                 decoded.value("idle_test_phase").toUInt()==b&&
-                decoded.value("_received").toMap().value("idle_test_phase").toUInt()==b,
+                decoded.value("_received").toMap().value("idle_test_phase").toUInt()==b&&
+                decoded.value("iac_monitor_phase").toUInt()==255-b&&
+                decoded.value("_received").toMap().value("iac_monitor_phase").toUInt()==255-b,
                 "phase byte including unrecognized states");
         }
+        const auto &monitor=phaseWindow.fields.last();
+        ok&=require(monitor.key==QStringLiteral("iac_monitor_phase")&&monitor.address==phaseWindow.address+13&&monitor.unsignedValue,
+            "independent response monitor phase address");
+        const int baseLearned[]={0x059a,0x05a2,0x066e,0x0676,0x05fe,0x05aa,0x05aa,0x05be,0x05ba};
+        const auto &baseWindow=plan.at(14);
+        ok&=require(baseWindow.address==baseLearned[i]&&baseWindow.count==3&&baseWindow.fields.size()==1&&
+            baseWindow.fields.first().address==baseLearned[i]&&baseWindow.fields.first().key==QStringLiteral("idle_learned_base_steps"),
+            "exact learned base address and unique response length");
+        QVariantMap learned;
+        ok&=require(decodeRam2JRead(baseWindow,QByteArray::fromHex("6300f9ff"),&learned)&&
+            learned.value("idle_learned_base_steps").toDouble()==124.5&&
+            learned.value("_received").toMap().value("idle_learned_base_steps").toUInt()==249u&&
+            !learned.contains("idle_steps"),"learned half steps independent of live position");
+        ok&=require(decodeRam2JRead(baseWindow,QByteArray::fromHex("630000ff"),&learned)&&
+            learned.value("idle_learned_base_steps").toDouble()==0&&
+            !decodeRam2JRead(baseWindow,QByteArray::fromHex("630000"),&learned), "real zero and truncated learned reply");
+        ok&=require(!decodeRam2JRead(phaseWindow,QByteArray::fromHex("630000000000000000000000"),&learned),
+            "old short phase reply not attributed to extended window");
         QVariantMap speedTest;
         ok&=require(decodeRam2JRead(speedWindow,QByteArray::fromHex("630064012cd120"),&speedTest)&&
             speedTest.value("idle_test_speed_difference_rpm").toInt()==100&&
@@ -1051,7 +1071,7 @@ int main(int argc, char **argv)
             (i==2||i==3)?128u:(i<2?1u:2u),i<4?2u:4u};
         const int offsets[]={0,0,(i==2||i==3)?1:2,(i==2||i==3)?4:5,9};
         // T04/T06: one phase byte and three independent bits in the same windows.
-        const auto &learnPhase=phaseWindow.fields.at(phaseWindow.fields.size()-2);
+        const auto &learnPhase=phaseWindow.fields.at(phaseWindow.fields.size()-3);
         ok&=require(learnPhase.key==QStringLiteral("idle_learning_phase")&&learnPhase.address==phaseWindow.address+8&&
             learnPhase.unsignedValue,"learning phase uses the independently proven byte");
         const char *monitorKeys[]={"idle_learning_authorized","iac_monitor_pass_signal","iac_monitor_abort_signal"};
@@ -1380,7 +1400,7 @@ int main(int argc, char **argv)
     // every window, rather than only the newest fields of one ROM.
     for(const auto &rom:ramNames){
         const auto plan=documentedRam2JReads(rom);
-        if(plan.size()!=14){ok&=require(false,"complete RAM rotation");continue;}
+        if(plan.size()!=15){ok&=require(false,"complete RAM rotation");continue;}
         Ram2JTracker audit;
         QVariantMap evidence;
         // The real session derives its RAM identity from received packets.
@@ -1489,7 +1509,7 @@ int main(int argc, char **argv)
     }
 
     const auto miniRam=documentedRam2JReads(QStringLiteral("ADJMP002"));
-    if(miniRam.size()==14){
+    if(miniRam.size()==15){
         QVariantMap count;
         ok&=require(decodeRam2JRead(miniRam.at(4),QByteArray::fromHex("63ff9c00c8fed4000004d20028a1a2a3a4a5a6a7a8a9aa007b01c80315ff06"),&count)&&
                     count.value("injection_async_count").toDouble()==40&&
@@ -1771,14 +1791,14 @@ int main(int argc, char **argv)
             !v.value("closed_loop").toBool()&&!v.value("lambda_feedback_bit1").toBool(),"reserved feedback bit not a state");
         const auto km=documentedRam2JReads("KMJ7P003");
         const auto ks=documentedRam2JReads("KSJ3P008");
-        ok&=require(km.size()==14&&decodeRam2JRead(km.at(5),(QByteArray::fromHex("6302a50301")+QByteArray(7,char(0))),&v)&&
+        ok&=require(km.size()==15&&decodeRam2JRead(km.at(5),(QByteArray::fromHex("6302a50301")+QByteArray(10,char(0))),&v)&&
             !v.value("lambda_fault1_present").toBool()&&v.value("lambda_fault2_present").toBool()&&
             v.value("lambda_fault1_logged").toBool()&&!v.value("lambda_fault2_logged").toBool()&&
             v.value("lambda_fitted1").toBool()&&v.value("lambda_fitted2").toBool(),"independent lambda bank masks");
-        ok&=require(miniRam.size()==14&&decodeRam2JRead(miniRam.at(5),(QByteArray::fromHex("63807f8080")+QByteArray(7,char(0))),&v)&&
+        ok&=require(miniRam.size()==15&&decodeRam2JRead(miniRam.at(5),(QByteArray::fromHex("63807f8080")+QByteArray(10,char(0))),&v)&&
             !v.value("lambda_fault1_present").toBool()&&!v.value("lambda_fault1_logged").toBool()&&
             !v.value("lambda_fitted1").toBool()&&!v.contains("lambda_fault2_present"),"reserved bits and undocumented bank not projected");
-        ok&=require(ks.size()==14&&decodeRam2JRead(ks.at(5),(QByteArray::fromHex("6301000101")+QByteArray(7,char(0))),&v)&&
+        ok&=require(ks.size()==15&&decodeRam2JRead(ks.at(5),(QByteArray::fromHex("6301000101")+QByteArray(10,char(0))),&v)&&
             v.value("lambda_fault1_present").toBool()&&!v.contains("lambda_fitted1"),"KSJ3 fitted not guessed");
         Ram2JTracker lambdaTracker;
         QVariantMap evidence;
@@ -1788,8 +1808,8 @@ int main(int argc, char **argv)
             ok&=require(!lambdaTracker.begin(rom,&evidence).isEmpty(),"advance RAM plan");
             ok&=require(lambdaTracker.accept(QByteArray::fromHex("7f2331"),rom,&evidence),"terminal refusal advances");
         }
-        ok&=require(lambdaTracker.begin(rom,&evidence)==QByteArray::fromHex("230004e40b"),"lambda read starts");
-        ok&=require(lambdaTracker.accept((QByteArray::fromHex("6301000101")+QByteArray(7,char(0))),rom,&evidence)&&
+        ok&=require(lambdaTracker.begin(rom,&evidence)==QByteArray::fromHex("230004e40e"),"lambda read starts");
+        ok&=require(lambdaTracker.accept((QByteArray::fromHex("6301000101")+QByteArray(10,char(0))),rom,&evidence)&&
             evidence.value("lambda_fault1_present").toBool(),"lambda receipt projected");
         const auto now=QDateTime::currentMSecsSinceEpoch();
         const auto active=MemsStructuredSample::complementaryLambda2JFaults(evidence,now);
@@ -1817,7 +1837,7 @@ int main(int argc, char **argv)
         }
         lambdaTracker.begin(rom,&evidence);
         lambdaTracker.faultClearAcknowledged(&evidence);
-        ok&=require(lambdaTracker.accept((QByteArray::fromHex("6300000100")+QByteArray(7,char(0))),rom,&evidence)&&
+        ok&=require(lambdaTracker.accept((QByteArray::fromHex("6300000100")+QByteArray(10,char(0))),rom,&evidence)&&
             evidence.value("lambda_fault1_present").toBool()&&
             !MemsStructuredSample::fieldAvailableForDisplay(evidence,"lambda_fault1_present",QDateTime::currentMSecsSinceEpoch()),
             "late pre-clear lambda reply retained but not projected");
@@ -2026,8 +2046,8 @@ int main(int argc, char **argv)
         decodeMeasurement(0x0e,QByteArray::fromHex("610e616164646a6a6d6d7070303030303232"),&v);
         Ram2JTracker tracker;
         for(int j=0;j<5;++j){tracker.begin(rom,&v);tracker.accept(QByteArray::fromHex("7f2331"),rom,&v);}
-        ok&=require(tracker.begin(rom,&v)==QByteArray::fromHex("230004e40b"),"phase read with lambda");
-        QByteArray phase(12,char(0));phase[0]=char(0x63);phase[10]=char(5);
+        ok&=require(tracker.begin(rom,&v)==QByteArray::fromHex("230004e40e"),"phase read with lambda");
+        QByteArray phase(15,char(0));phase[0]=char(0x63);phase[10]=char(5);phase[14]=char(4);
         ok&=require(tracker.accept(phase,rom,&v)&&v.value("idle_test_phase").toUInt()==5,"phase receipt");
         for(int j=0;j<5;++j){tracker.begin(rom,&v);tracker.accept(QByteArray::fromHex("7f2331"),rom,&v);}
         ok&=require(tracker.begin(rom,&v)==QByteArray::fromHex("230002c006"),"three idle-test words requested");
@@ -2037,7 +2057,7 @@ int main(int argc, char **argv)
         const auto replay=MemsStructuredSample::readReceivedEvidenceJson(MemsStructuredSample::receivedEvidenceJson(v));
         const auto rows=MemsStructuredSample::received2JDisplayRows(replay,now);
         const auto catalog=MemsStructuredDisplay::additional2JFields();
-        const char *keys[]={"idle_test_phase","idle_test_speed_difference_rpm","idle_test_max_difference_rpm","idle_test_error_reference_rpm"};
+        const char *keys[]={"idle_test_phase","iac_monitor_phase","idle_test_speed_difference_rpm","idle_test_max_difference_rpm","idle_test_error_reference_rpm"};
         for(const auto *k:keys){
             const auto key=QString::fromLatin1(k);
             bool shown=false;
@@ -5006,11 +5026,11 @@ int main(int argc, char **argv)
             if(ramWindowNeededByScope(window,Settings))++advance;
             if(ramWindowNeededByScope(window,Actuators)){
                 ++idle;
-                ok&=require(window.count==6||window.count==11||window.count==21,"only the three proven idle windows");
+                ok&=require(window.count==3||window.count==6||window.count==14||window.count==21,"only the four proven idle windows");
             }
             ok&=require(ramWindowNeededByScope(window,Full)&&!ramWindowNeededByScope(window,Overview),"228 full RAM coverage retained; no overview background RAM");
         }
-        ok&=require(fuel==4&&advance==1&&idle==3,"228 only relevant injection, advance and idle windows selected");
+        ok&=require(fuel==4&&advance==1&&idle==4,"228 only relevant injection, advance and idle windows selected");
         Ram2JTracker tracker;QVariantMap values;
         const QString identity=QStringLiteral("ADJMP002");
         const auto first=tracker.beginBackground(identity,&values,true,Settings);
