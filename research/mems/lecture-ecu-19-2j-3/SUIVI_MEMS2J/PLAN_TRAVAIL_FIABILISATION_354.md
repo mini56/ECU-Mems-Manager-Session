@@ -208,3 +208,23 @@ Ordre utilisateur : « OK MOTEUR PAS APAS ALORS GO ». P10 reprise exclusivement
 Audit ciblé du raccordement existant : ecupages.cpp 1855–1871 maintient les trois commandes IAC historiques et curseur inactifs en 2J ; ne pas activer les chemins ROSCO. mems2jtesttab.h 79–87, 102–113, 149, 165 : bouton « Lire IAC et calibrations (moteur arrêté) » déjà raccordé au worker, utilisable connecté normalement en 2J, rapport texte et JSON inscrit dans le journal courant sous « MEMS2J experiment 00: ». mems2jprotocol.h 2889–3005 : contrôle régime nul, lecture commune 21/12 indépendante de l'identité, puis lectures complémentaires sur adresses justifiées, état logique avant/après, positions estimée/forcée/sélectionnée/demandée/commandée, compteur, état et commande du temporisateur, pointeur actif lu deux fois, course et vitesse calibrées, forçage calibration et délai brut. Les mesures sont séquentielles, non simultanées ; lecture seule, pas de déplacement ni d'arrêt actif. Aucun besoin de nouveau run pour cette observation.
 
 Prochaine preuve discriminante : lire IAC et calibrations sur banc KSJ3P010, contact mis, moteur pas à pas raccordé, attendre la fin sans changer d'onglet, recueillir rapport journal. Vérifier course/vitesse, délai brut sans inventer son unité, forçage calibration, stabilité pointeur, position initiale, état du masque/gestionnaire et régime. Ne pas choisir une course arbitraire ni déclarer l'arrêt universel. Ensuite préparer transaction B2 séquencée avec retour logique, temporisation hôte distincte du délai ECU, arrêt manuel et traitement de l'incertitude ; ne pas assimiler libération globale à individuelle. Aucun code, DLL, affichage, test source, workflow ou run modifié dans ce lot ; aucun mouvement commandé. P10 non cochée.
+
+
+### P10-IAC-B — lecture matérielle des calibrations KSJ3P010 (08/12/2026)
+
+Source : rapport texte transmis directement par utilisateur, SESSION 360, demande 13:09:35.490, résultat 13:09:37.105–.122. Journal brut de cette transaction non encore transmis ; pas de contrôle indépendant des enveloppes série. Observation en lecture seule, durée interne 1481 ms, interrupted=false, engine_stopped=true avant/après, carte disponible, pointeur actif stable.
+| Information | Valeur rapportée |
+|---|---|
+| Course calibrée | 360 demi-pas = 180 pas |
+| Vitesse calibrée | 125 pas/s |
+| Position estimée, sélectionnée, demandée, commandée | 124 pas chacune ; estimation et demande brutes 248 demi-pas |
+| Position estimée finale | 124 pas |
+| Consigne de forçage stockée | 0 pas ; ne signifie pas position actuelle |
+| Forçage par calibration | FFFF (65535), inactif |
+| Temporisation calibrée | 50 brut |
+| Compteur / commande / état de temporisateur | 0 / 0 / 1 |
+| Masque B2, demande de force, verrou, mouvement, recalage | false avant/après |
+| Libération et sélection normale | true avant/après |
+| Autres forçages A0, AA, B5, B6, B9 observés | false |
+
+Lots 45, 50, 51, 140 et 127 relus : facteur nominal 10 ms/unité documenté sur six XF3 et les deux variantes directes ; groupe temporel KSJ3P010 non vérifié séparément. 50 correspond donc à 500 ms sous cette hypothèse, non durée mesurée sur banc. Ne pas imposer 180 pas en dur à tous les calculateurs ; course logicielle active différente d'une limite mécanique. Positions estimées et états logiques ne prouvent pas le déplacement physique. État de référence acquis par le lecteur existant ; aucune commande B2 envoyée, aucun arrêt actif démontré. Prochaine étape : préparer transaction B2 avec petit déplacement relatif depuis position fraîche, respect de course active, un seul lancement, arrêt manuel sans répétition, contrôle retour normal et traitement du délai ECU ; séparer essai de l'expiration naturelle du test à arrêt hôte. Aucun changement de programme, DLL, affichage ou workflow ; aucun run. P10 reste ouverte.

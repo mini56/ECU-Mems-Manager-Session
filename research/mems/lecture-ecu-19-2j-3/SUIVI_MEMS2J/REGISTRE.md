@@ -591,3 +591,6 @@ P08 — Essai LDR SESSION 360 : 113 lectures valides ; défaut primaire dispara�
 
 
 P10-IAC-A — Reprise IAC autorisée ; audit SESSION 360 : lecture IAC/calibrations existante dans Test ECU 2J, rapport journal MEMS2J experiment 00 ; boutons actifs B2 non raccordés. Prochaine preuve : lire valeurs actives sur banc, sans commande ni nouveau run. Voir PLAN_TRAVAIL_FIABILISATION_354.md. P08 persistance LDR corroborée par capture après coupure, sans trames jointes.
+
+
+P10-IAC-B — Rapport utilisateur 13:09:35–37, KSJ3P010 : course 180 pas, vitesse 125 pas/s, position 124 pas, pointeur stable, aucun forçage, temporisation 50 brute (500 ms hypothétiques, facteur propre KSJ3P010 à confirmer). Lecture matérielle de référence acquise, journal brut non transmis ; déplacement/arrêt actifs à préparer. Voir PLAN_TRAVAIL_FIABILISATION_354.md. Aucun code ni run.
