@@ -588,3 +588,6 @@ P08 — SESSION 360 : trois CB acquittés après renouvellement, mais six bits h
 
 
 P08 — Essai LDR SESSION 360 : 113 lectures valides ; défaut primaire disparaît au rebranchement, deux historiques LDR restent présents puis effacés par CB acquitté, restent nuls 24 lectures / 14,259 s. Bit détecté second groupe reste 1. Preuves horodatées et SHA256 dans PLAN_TRAVAIL_FIABILISATION_354.md. Effacement ciblé validé KSJ3P010, pas tous historiques ni persistance après coupure. Aucun changement source ni run.
+
+
+P10-IAC-A — Reprise IAC autorisée ; audit SESSION 360 : lecture IAC/calibrations existante dans Test ECU 2J, rapport journal MEMS2J experiment 00 ; boutons actifs B2 non raccordés. Prochaine preuve : lire valeurs actives sur banc, sans commande ni nouveau run. Voir PLAN_TRAVAIL_FIABILISATION_354.md. P08 persistance LDR corroborée par capture après coupure, sans trames jointes.
