@@ -904,6 +904,23 @@ quint64 MEMSInterface::request2JInstrumentExperiment(quint8 id,bool highMode,boo
     return m_discrete2JToken;
 }
 
+quint64 MEMSInterface::request2JIacMove(bool relative,int requested,bool physicalPrecautionsConfirmed)
+{
+    QMutexLocker lock(&m_discrete2JMutex);
+    if(!physicalPrecautionsConfirmed||
+       (relative?(requested!=2&&requested!=-2):(requested<0||requested>4))||
+       ecuFamily()!=MemsEcuFamily::Mems2J||diagnosticMode()!=MemsDiagnosticMode::Normal||
+       m_connectedState.loadAcquire()==0||m_disconnectRequested.loadAcquire()!=0||
+       m_shutdownRequested.loadAcquire()!=0||m_discrete2JToken!=0||
+       m_instrumentRequest.loadAcquire()!=0||m_mappedInjectionRequested.loadAcquire()!=0)return 0;
+    if(++m_discrete2JSequence==0)++m_discrete2JSequence;
+    m_discrete2JToken=m_discrete2JSequence;
+    m_discrete2JId=0xb2;
+    m_iac2JRelative=relative;m_iac2JRequested=requested;
+    m_discrete2JCancelled=false;
+    return m_discrete2JToken;
+}
+
 quint64 MEMSInterface::request2JIacObservation()
 {
     QMutexLocker lock(&m_discrete2JMutex);
@@ -942,12 +959,15 @@ void MEMSInterface::service2JDiscreteTest()
     quint8 id=0;
     bool forcedOn=false;
     int purgeDuty=0;
+    bool iacRelative=false;
+    int iacRequested=0;
     {
         QMutexLocker lock(&m_discrete2JMutex);
         token=m_discrete2JToken;
         id=m_discrete2JId;
         forcedOn=m_discrete2JForcedOn;
         purgeDuty=m_purge2JDuty;
+        iacRelative=m_iac2JRelative;iacRequested=m_iac2JRequested;
     }
     if(!token)return;
     const auto cancelled=[this,token](){
@@ -979,6 +999,19 @@ void MEMSInterface::service2JDiscreteTest()
             m_discrete2JToken=0;m_discrete2JCancelled=false;
         }
         emit discrete2JTestFinished(token,0,report);
+        return;
+    }
+    if(id==0xb2){
+        QVariantMap report;
+        if(!cancelled()&&m_mems2j&&ecuFamily()==MemsEcuFamily::Mems2J&&diagnosticMode()==MemsDiagnosticMode::Normal)
+            report=m_mems2j->testIacMove(iacRelative?IacTargetMode::RelativeHalfSteps:IacTargetMode::CalibratedQuarter,
+                                        iacRequested,cancelled);
+        if(cancelled())report.insert(QStringLiteral("interrupted"),true);
+        {
+            QMutexLocker lock(&m_discrete2JMutex);
+            m_discrete2JToken=0;m_discrete2JCancelled=false;
+        }
+        emit discrete2JTestFinished(token,int(id),report);
         return;
     }
     DiscreteOutputTestResult result;

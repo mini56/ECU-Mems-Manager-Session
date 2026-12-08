@@ -94,6 +94,8 @@ public:
     quint64 request2JPurgeTest(int hundredthsPercent,bool physicalPrecautionsConfirmed);
     // Read-only stopped-engine observation, shares the 2J transaction token.
     quint64 request2JIacObservation();
+    // Existing IAC controls: relative +/- one step, or a calibrated slider detent.
+    quint64 request2JIacMove(bool relative,int requested,bool physicalPrecautionsConfirmed);
     quint64 request2JImmobiliserStatus();
     quint64 request2JInstrumentExperiment(quint8 id,bool highMode,bool physicalPrecautionsConfirmed);
     void cancel2JDiscreteTest(quint64 token);
@@ -299,6 +301,8 @@ private:
     quint64 m_discrete2JSequence=0,m_discrete2JToken=0;
     quint8 m_discrete2JId=0;
     int m_purge2JDuty=0;
+    bool m_iac2JRelative=false;
+    int m_iac2JRequested=0;
     bool m_discrete2JForcedOn=false,m_discrete2JCancelled=false;
     bool m_instrumentActive=false; // worker only
     QElapsedTimer m_instrumentTimer;

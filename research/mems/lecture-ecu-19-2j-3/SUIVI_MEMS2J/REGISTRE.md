@@ -600,3 +600,6 @@ P10-IAC-C — Noyau B2 préparé dans mems2jprotocol.h, tests sources ciblés : 
 
 
 P10-IAC-C complément — retour normal spontané après forçage observé : pas de commande d'arrêt supplémentaire, tests sources et distinction de la preuve logique ; aucun run.
+
+
+P10-IAC-D — B2 raccordé au worker et boutons existants +/−/curseur/arrêt central temporaire ; même token, une cible par demande, course active, autres générations conservées. Tests sources curseur, journal et statut existants. Voir PLAN_TRAVAIL_FIABILISATION_354.md. Pas de compilation ni run ni validation physique.

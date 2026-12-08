@@ -411,6 +411,18 @@ int main(int argc, char **argv)
             !planIacMove(observation,IacTargetMode::RelativeHalfSteps,0).valid&&
             !planIacMove(observation,IacTargetMode::RelativeHalfSteps,2147483647).valid,
             "2J IAC bounded absolute and relative targets, no overflow");
+        ok&=require(planIacMove(observation,IacTargetMode::CalibratedQuarter,0).valid&&
+            planIacMove(observation,IacTargetMode::CalibratedQuarter,1).targetHalfSteps==90&&
+            planIacMove(observation,IacTargetMode::CalibratedQuarter,2).targetHalfSteps==180&&
+            planIacMove(observation,IacTargetMode::CalibratedQuarter,3).targetHalfSteps==270&&
+            planIacMove(observation,IacTargetMode::CalibratedQuarter,4).targetHalfSteps==360&&
+            !planIacMove(observation,IacTargetMode::CalibratedQuarter,-1).valid&&
+            !planIacMove(observation,IacTargetMode::CalibratedQuarter,5).valid,
+            "2J IAC original slider detents map to calibrated course");
+        auto differentCourse=observation;differentCourse.insert("_test2j_course_raw_half_steps",501);
+        ok&=require(planIacMove(differentCourse,IacTargetMode::CalibratedQuarter,2).targetHalfSteps==251&&
+            planIacMove(differentCourse,IacTargetMode::CalibratedQuarter,4).targetHalfSteps==501,
+            "2J IAC slider uses fresh course not fixed 180 steps");
         for(const auto &key:observation.keys()){
             auto missing=observation;missing.remove(key);
             ok&=require(!planIacMove(missing,IacTargetMode::RelativeHalfSteps,2).valid,

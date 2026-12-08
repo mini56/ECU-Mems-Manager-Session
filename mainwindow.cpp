@@ -3832,6 +3832,8 @@ void MainWindow::onOffPTCRelayClicked()
 
 void MainWindow::onMoveIACClicked()
 {
+  // 2J uses the exclusive B2 transaction in the actuator page.
+  if(m_mems->ecuFamily()==MemsEcuFamily::Mems2J)return;
   if(m_iacMovePending)return;
   m_iacMovePending=true;
   m_ui->m_moveIACButton->setEnabled(false);
@@ -4111,11 +4113,13 @@ void MainWindow::on_m_Fan3_OffButton_clicked()
 
 void MainWindow::on_m_IACMinusButton_clicked()
 {
+    if(m_mems->ecuFamily()==MemsEcuFamily::Mems2J)return;
 	emit CloseIAC();
 }
 
 void MainWindow::on_m_IACPlusButton_clicked()
 {
+    if(m_mems->ecuFamily()==MemsEcuFamily::Mems2J)return;
 	emit OpenIAC();
 }
 

@@ -696,6 +696,27 @@ static void refreshDiscrete2JButtons(QWidget *panel,MEMSInterface *worker)
         worker->ecuFamily()==MemsEcuFamily::Mems2J;
     const bool ready=live&&worker->diagnosticMode()==MemsDiagnosticMode::Normal&&
         !token&&!panel->property("discreteRecovery").toBool();
+    // Use the existing stepper controls; the central button is Stop only
+    // while this panel owns a B2 token. Restore the original text afterwards.
+    if(auto *window=panel->window()){
+        const bool shown=panel->property("discreteShown").toBool();
+        const bool active=live&&token&&activeId==0xb2;
+        if(auto *move=window->findChild<QPushButton*>(QStringLiteral("m_moveIACButton"))){
+            if(shown){
+                move->setText(I18n::text(active?2971804:2972417));
+                move->setProperty("iac2JStopPresentation",active);
+                move->setEnabled(active||ready);
+            }else if(move->property("iac2JStopPresentation").toBool()){
+                move->setText(I18n::text(2972417));
+                move->setProperty("iac2JStopPresentation",false);
+            }
+        }
+        if(shown){
+            for(const auto *name:{"m_IACMinusButton","m_IACPlusButton"})
+                if(auto *button=window->findChild<QPushButton*>(QString::fromLatin1(name)))button->setEnabled(ready);
+            if(auto *slider=window->findChild<QSlider*>(QStringLiteral("m_iacPositionSlider")))slider->setEnabled(ready);
+        }
+    }
     if(auto *duty=panel->findChild<QDoubleSpinBox*>(QStringLiteral("actuator2JPurgeDuty")))duty->setEnabled(ready);
     for(auto *button:panel->findChildren<QPushButton*>()){
         // Pure presentation placeholders must never enter the live command path.
@@ -834,6 +855,57 @@ static void buildDiscrete2JControls(QMainWindow *window,QWidget *page,QFrame *le
     layout->addWidget(status);
     static_cast<QVBoxLayout*>(left->layout())->addWidget(panel,1);
     panel->hide();
+    // Existing buttons only. The legacy MainWindow slots return immediately
+    // on MEMS 2J; no ROSCO signal is emitted in parallel.
+    const auto requestIac=[panel,worker,status,window](bool relative,int direction){
+        if(!panel->property("discreteShown").toBool()||
+           worker->ecuFamily()!=MemsEcuFamily::Mems2J||!worker->isConnected())return;
+        const auto token=panel->property("discreteToken").toULongLong();
+        if(token){
+            if(!relative&&panel->property("discreteId").toInt()==0xb2)
+                worker->cancel2JDiscreteTest(token);
+            return;
+        }
+        if(!panel->property("discreteConnected").toBool()||
+           panel->property("discreteRecovery").toBool()||
+           worker->diagnosticMode()!=MemsDiagnosticMode::Normal)return;
+        auto *slider=window->findChild<QSlider*>(QStringLiteral("m_iacPositionSlider"));
+        if(!relative&&!slider)return;
+        const int requested=relative?direction:slider->value();
+        const auto epoch=panel->property("discreteEpoch").toULongLong();
+        const auto precautions=discrete2JText(
+            "Contact mis, véhicule immobilisé ou banc sécurisé, moteur arrêté. Vérifiez que le moteur pas à pas est correctement monté, que sa course est libre et que vous pouvez couper son alimentation en sécurité. Le test demande ensuite le retour à la gestion normale. Vérifiez le mouvement physiquement.",
+            "Ignition on, vehicle immobilized or bench secured, engine stopped. Check that the stepper is correctly mounted, its travel is clear and power can be safely isolated. The test then requests normal control. Check movement physically.",
+            "Zündung ein, Fahrzeug oder Prüfstand sichern, Motor aus. Korrekten Einbau, freie Bewegung und sichere Stromabschaltung prüfen. Danach wird der Normalbetrieb angefordert. Bewegung physisch prüfen.",
+            "Quadro acceso, veicolo o banco in sicurezza, motore spento. Controllare montaggio, corsa libera e interruzione sicura dell'alimentazione. Il test richiede poi il controllo normale. Verificare fisicamente il movimento.",
+            "Contacto puesto, vehículo o banco asegurado, motor parado. Compruebe montaje, recorrido libre y desconexión segura. Después se solicita control normal. Verifique físicamente el movimiento.",
+            "Ignição ligada, veículo ou bancada seguros, motor parado. Verifique montagem, curso livre e corte seguro da alimentação. Depois é pedido o controlo normal. Verifique fisicamente o movimento.",
+            "Contact aan, voertuig of testbank beveiligd, motor uit. Controleer montage, vrije slag en veilige stroomonderbreking. Daarna wordt normale regeling gevraagd. Controleer de beweging fysiek.");
+        if(QMessageBox::question(window,QStringLiteral("IAC — MEMS 2J"),precautions,
+                    QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;
+        auto *tabs=window->findChild<QTabWidget*>(QStringLiteral("Tab_main"));
+        if(!tabs)return;
+        QWidget *visible=tabs->currentWidget();
+        if(auto *scroll=qobject_cast<QScrollArea*>(visible))visible=scroll->widget();
+        auto *actuatorPage=pageFor(window,QStringLiteral("actuators"));
+        if(visible!=actuatorPage||epoch!=panel->property("discreteEpoch").toULongLong()||
+           !panel->property("discreteConnected").toBool()||
+           panel->property("discreteToken").toULongLong()||panel->property("discreteRecovery").toBool())return;
+        const auto accepted=worker->request2JIacMove(relative,requested,true);
+        if(accepted){
+            panel->setProperty("discreteToken",QVariant::fromValue<qulonglong>(accepted));
+            panel->setProperty("discreteId",0xb2);
+            panel->setProperty("discreteLogPath",EcuCommunicationLog::currentPath());
+            status->setText(QStringLiteral("IAC — ")+I18n::text(2972420));
+        }else status->setText(I18n::text(2972423));
+        refreshDiscrete2JButtons(panel,worker);
+    };
+    if(auto *button=window->findChild<QPushButton*>(QStringLiteral("m_IACMinusButton")))
+        QObject::connect(button,&QPushButton::clicked,panel,[requestIac]{requestIac(true,-2);});
+    if(auto *button=window->findChild<QPushButton*>(QStringLiteral("m_IACPlusButton")))
+        QObject::connect(button,&QPushButton::clicked,panel,[requestIac]{requestIac(true,2);});
+    if(auto *button=window->findChild<QPushButton*>(QStringLiteral("m_moveIACButton")))
+        QObject::connect(button,&QPushButton::clicked,panel,[requestIac]{requestIac(false,0);});
     QObject::connect(worker,&MEMSInterface::discrete2JTestFinished,panel,
         [panel,worker,status,window](quint64 token,int id,QVariantMap result){
             if(token!=panel->property("discreteToken").toULongLong()||
@@ -864,6 +936,15 @@ static void buildDiscrete2JControls(QMainWindow *window,QWidget *page,QFrame *le
                     warning->setAttribute(Qt::WA_DeleteOnClose);
                     warning->open();
                 }
+            }else if(id==0xb2&&result.value("release_verified").toBool()){
+                status->setText(discrete2JText(
+                    "Retour normal IAC confirmé logiquement. Déplacement physique à vérifier.",
+                    "Normal IAC control confirmed logically. Physical movement must be checked.",
+                    "IAC-Normalbetrieb logisch bestätigt. Bewegung physisch prüfen.",
+                    "Controllo normale IAC confermato logicamente. Verificare il movimento fisico.",
+                    "Control normal IAC confirmado lógicamente. Verificar el movimiento físico.",
+                    "Controlo normal IAC confirmado logicamente. Verificar o movimento físico.",
+                    "Normale IAC-regeling logisch bevestigd. Fysieke beweging controleren."));
             }else if(result.value("release_accepted").toBool()){
                 const bool normal=release.value("observed_state").toInt()==int(Mems2JProtocol::DiscreteOutputState::Normal);
                 status->setText(normal?discrete2JText(
@@ -1851,11 +1932,9 @@ void update2JActuatorControls(QMainWindow *window,bool show2J,bool connected)
         if(!previousRecovery)if(auto *status=panel->findChild<QLabel*>(QStringLiteral("actuatorDiscrete2JResult")))status->clear();
     }
     panel->setProperty("discreteConnected",connected);
-    // B2/C1/C2 have no qualified active transaction for this test release.
-    // Keep the existing controls, but never arm legacy ROSCO commands for 2J.
+    // C1/C2 remain unchanged; B2 uses the separate 2J transaction token.
     // Other generations retain their original enable/disable lifecycle.
-    if(show2J)for(const auto *name:{"m_moveIACButton","m_IACMinusButton","m_IACPlusButton",
-                                   "m_testIgnitionCoilButton","m_testFuelInjectorButton"})
+    if(show2J)for(const auto *name:{"m_testIgnitionCoilButton","m_testFuelInjectorButton"})
         if(auto *button=window->findChild<QPushButton*>(QString::fromLatin1(name)))button->setEnabled(false);
     const bool previouslyShown=panel->property("discreteShown").toBool();
     if(show2J!=previouslyShown){

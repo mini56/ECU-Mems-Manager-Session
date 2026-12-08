@@ -724,7 +724,7 @@ inline IacControlReadback decodeIacControlReadback(const Ram2JRead &read,const Q
     result.calibrationForced=decoded.value(QStringLiteral("_iac_calibration_forced")).toBool();
     return result;
 }
-enum class IacTargetMode { RelativeHalfSteps, AbsoluteHalfSteps };
+enum class IacTargetMode { RelativeHalfSteps, AbsoluteHalfSteps, CalibratedQuarter };
 struct IacMovePlan {
     bool valid=false;
     int initialHalfSteps=0,courseHalfSteps=0,targetHalfSteps=0;
@@ -756,7 +756,15 @@ inline IacMovePlan planIacMove(const QVariantMap &observation,IacTargetMode mode
         bool ok=false;const double position=observation.value(QString::fromLatin1(key)).toDouble(&ok);
         if(!ok||position*2.0!=initial)return {};
     }
-    const qint64 target=mode==IacTargetMode::RelativeHalfSteps?qint64(initial)+requested:qint64(requested);
+    qint64 target=0;
+    switch(mode){
+    case IacTargetMode::RelativeHalfSteps:target=qint64(initial)+requested;break;
+    case IacTargetMode::AbsoluteHalfSteps:target=requested;break;
+    case IacTargetMode::CalibratedQuarter:
+        if(requested<0||requested>4)return {};
+        target=(qint64(course)*requested+2)/4;break;
+    default:return {};
+    }
     if(target<0||target>course||target==initial)return {};
     IacMovePlan plan;plan.valid=true;plan.initialHalfSteps=initial;
     plan.courseHalfSteps=course;plan.targetHalfSteps=int(target);return plan;
