@@ -73,3 +73,27 @@ assert "completeIacRelease(uncertain," in move
 assert 'report.insert(QStringLiteral("physical_confirmed"),false);' in move
 print("IAC_FIRST_SUPERVISED_RENEWAL_AND_CONNECTION_CONFIRMATION_SOURCE_PASS")
 print("IAC_BOUNDED_MAINTENANCE_SOURCE_PASS")
+
+# P10-IAC-P: only forward a validated read from the transaction already in
+# progress. No extra exchange, general receipt, fabricated target or slider.
+position = section(move,"const auto position=","reply.clear();")
+assert position.count('QByteArray::fromHex("2112")')==1
+assert position.count("exchange(")==1
+assert position.index("Status::Positive")<position.index("publishIacPositionReadback(")
+publisher=section(protocol,"inline bool publishIacPositionReadback(","// Export only fields actually projected")
+assert publisher.index("decodeMeasurement(0x12,packet,values)")<publisher.index("positionObserved(*raw)")
+assert "exchange(" not in publisher and "target" not in publisher
+assert "void iac2JPositionObserved(quint64 token,int halfSteps);" in h
+assert b2.count("emit iac2JPositionObserved(token,halfSteps);")==1
+assert b2.index("emit iac2JPositionObserved(")<b2.index("emit discrete2JTestFinished(")
+assert 'panel->setProperty("iac2JPositionEpoch",QVariant::fromValue<qulonglong>(epoch));' in iac
+progress=section(p,"QObject::connect(worker,&MEMSInterface::iac2JPositionObserved,panel,","if(auto *tabs=window->findChild<QTabWidget*>")
+assert "token!=panel->property" in progress and 'panel->property("discreteId").toInt()!=0xb2' in progress
+assert 'panel->property("iac2JPositionEpoch").toULongLong()!=panel->property("discreteEpoch").toULongLong()' in progress
+assert "!worker->isConnected()" in progress and "worker->ecuFamily()!=MemsEcuFamily::Mems2J" in progress
+assert "visible!=page" in progress and "Qt::QueuedConnection" in progress
+assert 'const double steps=halfSteps*0.5;' in progress
+assert "bar->setValue(qRound(steps));" in progress and "I18n::text(29065)" in progress
+assert "request2J" not in progress and "exchange(" not in progress and "setSlider" not in progress
+assert 'm_idleBypassPosBar_2' in progress and "structuredDiagnosticReceipt" not in progress
+print("IAC_PASSIVE_POSITION_DISPLAY_SOURCE_PASS")

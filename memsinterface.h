@@ -204,6 +204,8 @@ signals:
     // No electrical confirmation is implied by any field.
     void discrete2JTestFinished(quint64 token,int id,QVariantMap result);
     void iac2JJournalReceipt(QString logPath,QVariantMap result);
+    // Passive B2 readback only, tagged with the existing transaction token.
+    void iac2JPositionObserved(quint64 token,int halfSteps);
     void turnO2HeaterOff();
     void fuelPumpTestComplete();
     void ptcRelayTestComplete();

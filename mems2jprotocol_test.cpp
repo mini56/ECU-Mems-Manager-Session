@@ -687,6 +687,38 @@ int main(int argc, char **argv)
                 "2J passive auxiliary observation does not add active commands");
         }
     }
+    // P10-IAC-P: an observer sees each actually received signed half-step
+    // value, including initial, target and return. No cached fallback.
+    {
+        QVariantMap values;
+        QList<int> observed;
+        int raw=999;
+        const auto observer=[&](int halfSteps){observed.append(halfSteps);};
+        ok&=require(publishIacPositionReadback(QByteArray::fromHex("611200f8"),&values,&raw,observer)&&
+            raw==248&&values.value("idle_steps").toDouble()==124.0,
+            "2J IAC passive progress initial");
+        ok&=require(publishIacPositionReadback(QByteArray::fromHex("61120115"),&values,&raw,observer)&&
+            raw==277&&values.value("idle_steps").toDouble()==138.5,
+            "2J IAC passive progress preserves half steps");
+        ok&=require(publishIacPositionReadback(QByteArray::fromHex("61120168"),&values,&raw,observer)&&
+            raw==360&&values.value("idle_steps").toDouble()==180.0,
+            "2J IAC passive progress actual target");
+        ok&=require(!publishIacPositionReadback(QByteArray::fromHex("611201"),&values,&raw,observer)&&
+            !publishIacPositionReadback(QByteArray::fromHex("61130168"),&values,&raw,observer)&&
+            !publishIacPositionReadback(QByteArray::fromHex("7f2178"),&values,&raw,observer)&&
+            raw==360&&observed.size()==3,
+            "2J IAC no publication for a truncated, foreign or negative reply");
+        ok&=require(publishIacPositionReadback(QByteArray::fromHex("6112012d"),&values,&raw,observer)&&
+            raw==301&&values.value("idle_steps").toDouble()==150.5&&
+            publishIacPositionReadback(QByteArray::fromHex("6112ff7a"),&values,&raw,observer)&&
+            raw==-134&&values.value("idle_steps").toDouble()==-67.0&&
+            publishIacPositionReadback(QByteArray::fromHex("61120000"),&values,&raw,observer)&&raw==0&&
+            observed==QList<int>({248,277,360,301,-134,0}),
+            "2J IAC publication keeps actual return, negative and real zero");
+        ok&=require(publishIacPositionReadback(QByteArray::fromHex("611200f8"),&values,&raw,{})&&
+            raw==248&&observed.size()==6,
+            "2J IAC optional observer does not change decoder");
+    }
     // Lot 156: common fresh fields and separate before/after IAC state.
     {
         QVariantMap values,report;

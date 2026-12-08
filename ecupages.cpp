@@ -23,6 +23,7 @@
 #include <QtMath>
 #include <QPushButton>
 #include <QDoubleSpinBox>
+#include <QProgressBar>
 #include <QSlider>
 #include <QTabWidget>
 #include <QTimer>
@@ -899,6 +900,7 @@ static void buildDiscrete2JControls(QMainWindow *window,QWidget *page,QFrame *le
             panel->setProperty("iac2JPrecautionsConfirmed",true);
             panel->setProperty("discreteToken",QVariant::fromValue<qulonglong>(accepted));
             panel->setProperty("discreteId",0xb2);
+            panel->setProperty("iac2JPositionEpoch",QVariant::fromValue<qulonglong>(epoch));
             status->setText(QStringLiteral("IAC — ")+I18n::text(2972420));
         }else status->setText(I18n::text(2972423));
         refreshDiscrete2JButtons(panel,worker);
@@ -974,6 +976,38 @@ static void buildDiscrete2JControls(QMainWindow *window,QWidget *page,QFrame *le
             }else status->setText(I18n::text(2972424));
             refreshDiscrete2JButtons(panel,worker);
         });
+    // This queued signal is a copy of an already accepted 61/12 sample,
+    // never a new ECU read. Do not feed a partial sample into other pages,
+    // the logger, the general acquisition cache or the requested slider.
+    QObject::connect(worker,&MEMSInterface::iac2JPositionObserved,panel,
+        [panel,worker,window,page](quint64 token,int halfSteps){
+            if(!token||token!=panel->property("discreteToken").toULongLong()||
+               panel->property("discreteId").toInt()!=0xb2||
+               panel->property("iac2JPositionEpoch").toULongLong()!=panel->property("discreteEpoch").toULongLong()||
+               !panel->property("discreteShown").toBool()||!panel->property("discreteConnected").toBool()||
+               !worker->isConnected()||worker->ecuFamily()!=MemsEcuFamily::Mems2J)return;
+            auto *tabs=window->findChild<QTabWidget*>(QStringLiteral("Tab_main"));
+            if(!tabs)return;
+            QWidget *visible=tabs->currentWidget();
+            if(auto *scroll=qobject_cast<QScrollArea*>(visible))visible=scroll->widget();
+            if(visible!=page)return;
+            auto *bar=window->findChild<QProgressBar*>(QStringLiteral("m_idleBypassPosBar_2"));
+            if(!bar)return;
+            // Keep the existing renderer's scale, precision and restoration
+            // metadata; do not make a calibrated target into a measurement.
+            if(!bar->property("session2JPosition").toBool()){
+                bar->setProperty("session2JPosition",true);
+                bar->setProperty("session2JPositionMin",bar->minimum());
+                bar->setProperty("session2JPositionMax",bar->maximum());
+                bar->setProperty("session2JPositionFormat",bar->format());
+                bar->setRange(0,200);
+            }
+            const double steps=halfSteps*0.5;
+            bar->setRange(int(MemsStructuredSample::expandedDisplayMin2J(0,bar->minimum(),steps,200,true)),
+                          int(MemsStructuredSample::expandedDisplayMax2J(200,bar->maximum(),steps,200,true)));
+            bar->setValue(qRound(steps));
+            bar->setFormat(QString::number(steps,'f',1)+QStringLiteral(" ")+I18n::text(29065));
+        },Qt::QueuedConnection);
     if(auto *tabs=window->findChild<QTabWidget*>(QStringLiteral("Tab_main")))
         QObject::connect(tabs,&QTabWidget::currentChanged,panel,[tabs,page,panel,worker](int index){
             QWidget *visible=tabs->widget(index);

@@ -1007,7 +1007,9 @@ void MEMSInterface::service2JDiscreteTest()
         QVariantMap report;
         if(!cancelled()&&m_mems2j&&ecuFamily()==MemsEcuFamily::Mems2J&&diagnosticMode()==MemsDiagnosticMode::Normal)
             report=m_mems2j->testIacMove(iacRelative?IacTargetMode::RelativeHalfSteps:IacTargetMode::CalibratedQuarter,
-                                        iacRequested,cancelled);
+                                        iacRequested,cancelled,[this,token](int halfSteps){
+                emit iac2JPositionObserved(token,halfSteps);
+            });
         if(cancelled())report.insert(QStringLiteral("interrupted"),true);
         {
             QMutexLocker lock(&m_discrete2JMutex);

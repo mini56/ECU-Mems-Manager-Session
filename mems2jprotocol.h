@@ -2481,6 +2481,19 @@ inline bool decodeMeasurement(quint8 id, const QByteArray &p, QVariantMap *out)
     return decoded;
 }
 
+// P10-IAC-P: publish the very same signed 61/12 measurement used by
+// the transaction. This helper has no transport, timer or command access.
+// A failed/foreign/truncated reply cannot produce a displayed sample.
+inline bool publishIacPositionReadback(const QByteArray &packet,QVariantMap *values,int *raw,
+    const std::function<void(int)> &positionObserved)
+{
+    if(!raw||packet.size()<4||!decodeMeasurement(0x12,packet,values))return false;
+    const int n=u16(packet,2);
+    *raw=n>=32768?n-65536:n;
+    if(positionObserved)positionObserved(*raw);
+    return true;
+}
+
 // Export only fields actually projected by the current ordinary 61 reply.
 // Reuse the normal decoder, with no second interpretation or cached fallback.
 inline bool appendFreshObservationFields(const QVariantMap &values,quint8 id,
@@ -3220,7 +3233,8 @@ public:
 
     // Dedicated B2 transaction, called by the existing IAC controls for 2J.
     // These controls must not dispatch ROSCO commands to this protocol.
-    QVariantMap testIacMove(IacTargetMode mode,int requested,const std::function<bool()> &cancelled)
+    QVariantMap testIacMove(IacTargetMode mode,int requested,const std::function<bool()> &cancelled,
+                            const std::function<void(int)> &positionObserved={})
     {
         QVariantMap report;
         report.insert(QStringLiteral("recovery_required"),manualReconnectRequiredAfterActuation());
@@ -3246,8 +3260,7 @@ public:
             QByteArray packet;
             if(exchange(QByteArray::fromHex("2112"),QByteArray::fromHex("6112"),400,stop,&packet,
                         nullptr,nullptr,nullptr,true)!=Status::Positive||packet.size()<4)return false;
-            const int n=u16(packet,2);*raw=n>=32768?n-65536:n;
-            decodeMeasurement(0x12,packet,&m_values);return true;
+            return publishIacPositionReadback(packet,&m_values,raw,positionObserved);
         };
         reply.clear();
         const auto state=readIacControlState(cancelled);
