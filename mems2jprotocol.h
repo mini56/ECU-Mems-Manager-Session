@@ -1476,6 +1476,48 @@ inline bool mutationReadInterrupted(ReplyStatus status,bool mayHaveSent,bool sto
     return stopped||status==ReplyStatus::StoppedPositive||status==ReplyStatus::StoppedNegative||
         (status==ReplyStatus::Timeout&&mayHaveSent);
 }
+// T07: explicitly requested ROM checksum only. Analog/RAM startup
+// checks are independent. Never retry a start with an ambiguous receipt.
+template<class Exchange,class Stop>
+inline QVariantMap runEcuRomChecksum2J(bool confirmed,Exchange exchange,Stop stop){
+    QVariantMap report;
+    const auto state=[&](const char *name){report.insert(QStringLiteral("ecu_self_test_start_state"),QString::fromLatin1(name));};
+    if(!confirmed){state("not_confirmed");return report;}
+    if(stop()){state("interrupted");return report;}
+    QByteArray reply;
+    bool sent=false;
+    const auto speed=exchange(QByteArray::fromHex("2109"),QByteArray::fromHex("6109"),400,&reply,&sent);
+    if(stop()||speed==ReplyStatus::StoppedPositive||speed==ReplyStatus::StoppedNegative){
+        state("interrupted");return report;
+    }
+    if(speed!=ReplyStatus::Positive||!discreteEngineStopped(reply)){
+        state("engine_stop_not_confirmed");return report;
+    }
+    if(stop()){state("interrupted");return report;}
+    reply.clear();sent=false;
+    const auto start=exchange(QByteArray::fromHex("31c8"),QByteArray::fromHex("71c8"),1000,&reply,&sent);
+    const bool ack=(start==ReplyStatus::Positive||start==ReplyStatus::StoppedPositive)&&
+        reply==QByteArray::fromHex("71c8");
+    report.insert(QStringLiteral("ecu_self_test_start_may_have_sent"),sent);
+    report.insert(QStringLiteral("ecu_self_test_start_acknowledged"),ack);
+    report.insert(QStringLiteral("ecu_self_test_start_uncertain"),mutationUncertain(sent,ack,start,reply));
+    if(stop()||start==ReplyStatus::StoppedPositive||start==ReplyStatus::StoppedNegative){
+        state("interrupted");return report;
+    }
+    if(mutationRefused(start,reply)){
+        report.insert(QStringLiteral("ecu_self_test_start_nrc"),byte(reply,2));
+        state("refused");return report;
+    }
+    if(!ack){state("not_acknowledged");return report;}
+    state("acknowledged");
+    const auto result=readEcuSelfTest2JResult(
+        [&](const QByteArray &request,const QByteArray &positive,int timeout,QByteArray *response){
+            return exchange(request,positive,timeout,response,nullptr);
+        },stop);
+    for(auto it=result.cbegin();it!=result.cend();++it)report.insert(it.key(),it.value());
+    // An acknowledgement and a received zero are NOT a pass/freshness proof.
+    return report;
+}
 // An explicit request may wait for the already submitted RAM read, but
 // the wait never releases its address or submits another request.
 inline bool explicitRamWaitAllowed(bool unresolved,qint64 txQueued,bool stopped,bool recoveryRequired,int remaining){
@@ -3139,6 +3181,19 @@ public:
             [&](const QByteArray &request,const QByteArray &positive,int timeout,QByteArray *response){
                 return exchange(request,positive,timeout,cancelled,response,nullptr,nullptr,nullptr,true);
             },stop);
+    }
+
+    // Manual ROM integrity request. Never called by background acquisition.
+    QVariantMap runEcuRomChecksum(bool confirmed,const std::function<bool()> &cancelled)
+    {
+        if(!confirmed||!prepareExplicitMutation(cancelled,true))return QVariantMap{};
+        const auto stop=[&](){return cancelled()||!transportUsable()||manualReconnectRequiredAfterActuation();};
+        auto report=runEcuRomChecksum2J(confirmed,
+            [&](const QByteArray &request,const QByteArray &positive,int timeout,QByteArray *response,bool *sent){
+                return exchange(request,positive,timeout,cancelled,response,sent,nullptr,nullptr,true);
+            },stop);
+        if(report.value(QStringLiteral("ecu_self_test_start_uncertain")).toBool())m_mutationRecoveryRequired=true;
+        return report;
     }
 
     // Explicit status reads and ECU diagnostic signal observation on the

@@ -92,6 +92,44 @@ int main(int argc, char **argv)
                                 run(ReplyStatus::Positive,"73c805",true)})
             ok&=require(!report.contains("ecu_self_test_raw"),"C8 no result on malformed, timeout or interruption");
     }
+    // T07: manual checksum sequencing; no start on stale/missing RPM,
+    // refusal, cancellation or absent confirmation. No retry on ambiguity.
+    {
+        struct Step{const char *request;ReplyStatus status;const char *reply;bool sent;};
+        const Step stopped={"2109",ReplyStatus::Positive,"61090000",true};
+        const Step running={"2109",ReplyStatus::Positive,"61090001",true};
+        const Step ack={"31c8",ReplyStatus::Positive,"71c8",true};
+        const Step result={"33c8",ReplyStatus::Positive,"73c805",true};
+        const auto run=[&](bool confirmed,QList<Step> script){
+            int calls=0;
+            auto report=runEcuRomChecksum2J(confirmed,
+                [&](const QByteArray &request,const QByteArray &prefix,int timeout,QByteArray *reply,bool *sent){
+                    if(calls>=script.size()){ok&=require(false,"T07 unexpected extra request");return ReplyStatus::Timeout;}
+                    const auto step=script.at(calls++);
+                    ok&=require(request==QByteArray::fromHex(step.request)&&
+                        prefix==QByteArray::fromHex(request==QByteArray::fromHex("2109")?"6109":
+                            request==QByteArray::fromHex("31c8")?"71c8":"73c8")&&timeout>0,"T07 ordered request");
+                    *reply=QByteArray::fromHex(step.reply);if(sent)*sent=step.sent;return step.status;
+                },[](){return false;});
+            ok&=require(calls==script.size(),"T07 no missing or repeated request");
+            return report;
+        };
+        ok&=require(run(false,{}).value("ecu_self_test_start_state").toString()=="not_confirmed","T07 explicit confirmation required");
+        for(const auto &speed:{running,Step{"2109",ReplyStatus::Timeout,"",true},Step{"2109",ReplyStatus::Positive,"610900",true}})
+            ok&=require(run(true,{speed}).value("ecu_self_test_start_state").toString()=="engine_stop_not_confirmed","T07 fresh zero RPM required");
+        const auto complete=run(true,{stopped,ack,result});
+        ok&=require(complete.value("ecu_self_test_start_acknowledged").toBool()&&
+            complete.value("ecu_self_test_raw").toInt()==5&&!complete.contains("ecu_self_test_pass"),
+            "T07 receipt and result distinct, no success verdict");
+        const auto refused=run(true,{stopped,{"31c8",ReplyStatus::Negative,"7f3110",true}});
+        ok&=require(refused.value("ecu_self_test_start_state").toString()=="refused"&&
+            !refused.value("ecu_self_test_start_uncertain").toBool()&&!refused.contains("ecu_self_test_raw"),"T07 refusal terminal");
+        const auto ambiguous=run(true,{stopped,{"31c8",ReplyStatus::Timeout,"",true}});
+        ok&=require(ambiguous.value("ecu_self_test_start_uncertain").toBool()&&!ambiguous.contains("ecu_self_test_raw"),"T07 ambiguous start no further request");
+        const auto interrupted=run(true,{stopped,{"31c8",ReplyStatus::StoppedPositive,"71c8",true}});
+        ok&=require(interrupted.value("ecu_self_test_start_state").toString()=="interrupted"&&
+            !interrupted.contains("ecu_self_test_raw"),"T07 interruption no result request");
+    }
     // T08-I: scripted signal observations; no physical ECU or serial port.
     {
         for(int i=0;i<256;++i){
