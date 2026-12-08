@@ -427,6 +427,14 @@ int main(int argc, char **argv)
         ok&=require(!iacReleaseVerified(false,release,state),"2J IAC force still requested is not released");
         state.forceRequested=false;state.lockRequested=true;
         ok&=require(!iacReleaseVerified(false,release,state),"2J IAC locked is not normal selection");
+        IacControlReadback active,normal;active.valid=true;active.forceRequested=true;normal.valid=true;
+        ok&=require(iacNaturalReleaseVerified(true,active,normal)&&
+            !iacNaturalReleaseVerified(false,active,normal)&&
+            !iacNaturalReleaseVerified(true,normal,normal)&&
+            !iacNaturalReleaseVerified(true,active,IacControlReadback{})&&
+            !iacNaturalReleaseVerified(true,active,active)&&
+            !iacNaturalReleaseVerified(true,active,state),
+            "2J IAC natural release requires active and normal evidence before stop TX");
     }
     // Lot 132: optional instruments are not common discrete outputs.
     {

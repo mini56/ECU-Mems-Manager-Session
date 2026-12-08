@@ -761,6 +761,15 @@ inline IacMovePlan planIacMove(const QVariantMap &observation,IacTargetMode mode
     IacMovePlan plan;plan.valid=true;plan.initialHalfSteps=initial;
     plan.courseHalfSteps=course;plan.targetHalfSteps=int(target);return plan;
 }
+// A normal state after an observed active force, before any release TX,
+// demonstrates logical automatic release. Do not rearm the ECU timer
+// with an unnecessary stop request (lot 151).
+inline bool iacNaturalReleaseVerified(bool acknowledged,const IacControlReadback &active,
+                                      const IacControlReadback &after)
+{
+    return acknowledged&&active.valid&&(active.maskForced||active.forceRequested)&&
+        !active.calibrationForced&&after.normalSelectionConfirmed();
+}
 inline bool iacReleaseVerified(bool startUncertain,const DiscreteCommandReceipt &release,const IacControlReadback &state)
 {
     return !startUncertain&&release.acknowledged&&!release.acknowledgementAmbiguous&&state.normalSelectionConfirmed();
@@ -3132,8 +3141,9 @@ public:
         record(QStringLiteral("start"),start);
         report.insert(QStringLiteral("start_exchange_end_ms"),hold.elapsed());
         const bool uncertain=start.mayHaveSent&&!start.acknowledged&&!start.refused;
+        IacControlReadback active,beforeRelease;
         if(start.acknowledged&&!cancelled()&&transportUsable()){
-            const auto active=readIacControlState(cancelled);
+            active=readIacControlState(cancelled);
             appendIacObservationState(&report,active,QStringLiteral("_during"));
             if(active.valid)report.insert(QStringLiteral("during_state_ms"),hold.elapsed());
             int observed=0;
@@ -3145,14 +3155,24 @@ public:
             // This is a software test deadline, not a measured physical hold.
             while(hold.elapsed()<1000&&!cancelled()&&transportUsable())QThread::msleep(10);
             if(!cancelled()&&transportUsable()){
-                const auto beforeRelease=readIacControlState(cancelled);
+                beforeRelease=readIacControlState(cancelled);
                 appendIacObservationState(&report,beforeRelease,QStringLiteral("_before_release"));
                 if(beforeRelease.valid)report.insert(QStringLiteral("before_release_state_ms"),hold.elapsed());
             }
         }
         const bool interrupted=cancelled()||!transportUsable();
         report.insert(QStringLiteral("interrupted"),interrupted);
-        if(start.mayHaveSent&&!start.refused){
+        const bool naturalRelease=iacNaturalReleaseVerified(start.acknowledged,active,beforeRelease);
+        report.insert(QStringLiteral("natural_release_verified"),naturalRelease);
+        if(naturalRelease){
+            // Already released in a fresh observation, without a host stop.
+            // Neither an extra B2 nor a change of session is justified.
+            appendIacObservationState(&report,beforeRelease,QStringLiteral("_final"));
+            report.insert(QStringLiteral("release_verified"),true);
+            int finalPosition=0;
+            if(!cancelled()&&position(cancelled,&finalPosition))
+                report.insert(QStringLiteral("position_final_half_steps"),finalPosition);
+        }else if(start.mayHaveSent&&!start.refused){
             // Cleanup survives user cancellation but never overrides transport
             // integrity. One long release only, no automatic global release.
             const auto cleanup=[this](){return !transportUsable();};

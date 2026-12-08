@@ -597,3 +597,6 @@ P10-IAC-B — Rapport utilisateur 13:09:35–37, KSJ3P010 : course 180 pas, vite
 
 
 P10-IAC-C — Noyau B2 préparé dans mems2jprotocol.h, tests sources ciblés : course active, cible relative/absolue, libération longue, retour logique frais, délai hôte distinct, arrêt sans répétition. Pas encore appelé par worker/UI ; aucun run ni validation physique. Voir PLAN_TRAVAIL_FIABILISATION_354.md.
+
+
+P10-IAC-C complément — retour normal spontané après forçage observé : pas de commande d'arrêt supplémentaire, tests sources et distinction de la preuve logique ; aucun run.
