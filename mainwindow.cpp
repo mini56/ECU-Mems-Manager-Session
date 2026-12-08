@@ -5,6 +5,7 @@
 #include <QShowEvent>
 #include <QResizeEvent>
 #include <QEvent>
+#include <QJsonDocument>
 #include <QAbstractButton>
 #include <QMessageBox>
 #include <QProcess>
@@ -277,6 +278,15 @@ m_mems(0), m_diagnosticPanel(0), m_options(0), m_pleaseWaitBox(0), m_helpViewerD
   // A separate GUI-thread receiver lets shutdown drain only logging
   // callbacks, not arbitrary UI events, after the serial worker has stopped.
   m_structuredLogReceiver=new QObject(this);
+  // B2 evidence is independent of the actuator panel and its lifetime.
+  // Drain this receiver even if the worker has already reset its family.
+  m_iac2JLogReceiver=new QObject(this);
+  connect(m_mems,&MEMSInterface::iac2JJournalReceipt,m_iac2JLogReceiver,
+      [](const QString &logPath,const QVariantMap &result){
+          if(!logPath.isEmpty()&&logPath==EcuCommunicationLog::currentPath())
+              EcuCommunicationLog::note(QStringLiteral("MEMS2J actuator b2: ")+
+                  QString::fromUtf8(QJsonDocument::fromVariant(result).toJson(QJsonDocument::Compact)));
+      },Qt::QueuedConnection);
 
   m_reconnectTimer = new QTimer(this);
   m_reconnectTimer->setInterval(3000);
@@ -3126,6 +3136,7 @@ void MainWindow::closeEvent(QCloseEvent* event)
     csvSaved=m_logger->closeLog()&&!m_final2JLogError;
   }
   if(auto *test=dynamic_cast<Mems19TestTab*>(findChild<QWidget*>(QStringLiteral("mems19_test_tab"))))test->prepareSessionClosure();
+  QCoreApplication::sendPostedEvents(m_iac2JLogReceiver,QEvent::MetaCall);
   const bool traceSaved=EcuCommunicationLog::finish();
   if(!csvSaved||!traceSaved)
     QMessageBox::warning(this,I18n::text(7054),I18n::text(7055).arg(EcuCommunicationLog::lastDirectory()),QMessageBox::Ok);
@@ -3330,6 +3341,7 @@ void MainWindow::onDisconnect()
   if(m_diagnosticPanel)m_diagnosticPanel->endNaSession();
   IaMemsService::instance()->clearNaDiagnostic(true);
   if(auto *test=dynamic_cast<Mems19TestTab*>(findChild<QWidget*>(QStringLiteral("mems19_test_tab"))))test->prepareSessionClosure();
+  QCoreApplication::sendPostedEvents(m_iac2JLogReceiver,QEvent::MetaCall);
   const bool traceSaved=EcuCommunicationLog::finish(csvSaved);
   if(!csvSaved||!traceSaved)
     QMessageBox::warning(this,I18n::text(7054),I18n::text(7055).arg(EcuCommunicationLog::lastDirectory()),QMessageBox::Ok);
@@ -3663,6 +3675,7 @@ void MainWindow::onFailedToConnect(QString dev)
   EcuCommunicationLog::note(QStringLiteral("ECHEC_CONNEXION port_configure=%1").arg(dev));
   const bool csvSaved=!m_logger||m_logger->endNaSession();
   if(auto *test=dynamic_cast<Mems19TestTab*>(findChild<QWidget*>(QStringLiteral("mems19_test_tab"))))test->prepareSessionClosure();
+  QCoreApplication::sendPostedEvents(m_iac2JLogReceiver,QEvent::MetaCall);
   const bool traceSaved=EcuCommunicationLog::finish(csvSaved);
   if(!csvSaved||!traceSaved)
     QMessageBox::warning(this,I18n::text(7054),I18n::text(7055).arg(EcuCommunicationLog::lastDirectory()),QMessageBox::Ok);

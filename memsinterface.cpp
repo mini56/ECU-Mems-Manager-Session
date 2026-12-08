@@ -904,7 +904,7 @@ quint64 MEMSInterface::request2JInstrumentExperiment(quint8 id,bool highMode,boo
     return m_discrete2JToken;
 }
 
-quint64 MEMSInterface::request2JIacMove(bool relative,int requested,bool physicalPrecautionsConfirmed)
+quint64 MEMSInterface::request2JIacMove(bool relative,int requested,bool physicalPrecautionsConfirmed,const QString &logPath)
 {
     QMutexLocker lock(&m_discrete2JMutex);
     if(!physicalPrecautionsConfirmed||
@@ -916,7 +916,7 @@ quint64 MEMSInterface::request2JIacMove(bool relative,int requested,bool physica
     if(++m_discrete2JSequence==0)++m_discrete2JSequence;
     m_discrete2JToken=m_discrete2JSequence;
     m_discrete2JId=0xb2;
-    m_iac2JRelative=relative;m_iac2JRequested=requested;
+    m_iac2JRelative=relative;m_iac2JRequested=requested;m_iac2JLogPath=logPath;
     m_discrete2JCancelled=false;
     return m_discrete2JToken;
 }
@@ -961,6 +961,7 @@ void MEMSInterface::service2JDiscreteTest()
     int purgeDuty=0;
     bool iacRelative=false;
     int iacRequested=0;
+    QString iacLogPath;
     {
         QMutexLocker lock(&m_discrete2JMutex);
         token=m_discrete2JToken;
@@ -968,6 +969,7 @@ void MEMSInterface::service2JDiscreteTest()
         forcedOn=m_discrete2JForcedOn;
         purgeDuty=m_purge2JDuty;
         iacRelative=m_iac2JRelative;iacRequested=m_iac2JRequested;
+        if(id==0xb2)iacLogPath=m_iac2JLogPath;
     }
     if(!token)return;
     const auto cancelled=[this,token](){
@@ -1010,7 +1012,9 @@ void MEMSInterface::service2JDiscreteTest()
         {
             QMutexLocker lock(&m_discrete2JMutex);
             m_discrete2JToken=0;m_discrete2JCancelled=false;
+            m_iac2JLogPath.clear();
         }
+        emit iac2JJournalReceipt(iacLogPath,report);
         emit discrete2JTestFinished(token,int(id),report);
         return;
     }
@@ -1063,18 +1067,24 @@ void MEMSInterface::discardPending2JDiscreteTest()
 {
     quint64 token=0;
     quint8 id=0;
+    QString iacLogPath;
     {
         QMutexLocker lock(&m_discrete2JMutex);
         token=m_discrete2JToken;
         id=m_discrete2JId;
+        if(token&&id==0xb2)iacLogPath=m_iac2JLogPath;
+        m_iac2JLogPath.clear();
         m_discrete2JToken=0;
         m_discrete2JCancelled=false;
     }
     // Called only outside the active transaction, after admission is closed.
-    if(token)emit discrete2JTestFinished(token,int(id),
-        QVariantMap{{QStringLiteral("interrupted"),true},
+    if(token){
+        const QVariantMap report{{QStringLiteral("interrupted"),true},
                     {QStringLiteral("discarded_before_send"),true},
-                    {QStringLiteral("electrical_confirmed"),false}});
+                    {QStringLiteral("electrical_confirmed"),false}};
+        if(id==0xb2)emit iac2JJournalReceipt(iacLogPath,report);
+        emit discrete2JTestFinished(token,int(id),report);
+    }
 }
 
 bool MEMSInterface::requestInstrumentTest(int action,bool resetOtherActuators)

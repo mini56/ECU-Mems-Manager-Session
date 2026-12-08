@@ -891,11 +891,10 @@ static void buildDiscrete2JControls(QMainWindow *window,QWidget *page,QFrame *le
         if(visible!=actuatorPage||epoch!=panel->property("discreteEpoch").toULongLong()||
            !panel->property("discreteConnected").toBool()||
            panel->property("discreteToken").toULongLong()||panel->property("discreteRecovery").toBool())return;
-        const auto accepted=worker->request2JIacMove(relative,requested,true);
+        const auto accepted=worker->request2JIacMove(relative,requested,true,EcuCommunicationLog::currentPath());
         if(accepted){
             panel->setProperty("discreteToken",QVariant::fromValue<qulonglong>(accepted));
             panel->setProperty("discreteId",0xb2);
-            panel->setProperty("discreteLogPath",EcuCommunicationLog::currentPath());
             status->setText(QStringLiteral("IAC — ")+I18n::text(2972420));
         }else status->setText(I18n::text(2972423));
         refreshDiscrete2JButtons(panel,worker);
@@ -913,7 +912,7 @@ static void buildDiscrete2JControls(QMainWindow *window,QWidget *page,QFrame *le
             panel->setProperty("discreteToken",QVariant::fromValue<qulonglong>(0));
             const auto logPath=panel->property("discreteLogPath").toString();
             panel->setProperty("discreteLogPath",QVariant());
-            if(!logPath.isEmpty()&&logPath==EcuCommunicationLog::currentPath())
+            if(id!=0xb2&&!logPath.isEmpty()&&logPath==EcuCommunicationLog::currentPath())
                 EcuCommunicationLog::note(QStringLiteral("MEMS2J actuator %1: ").arg(id,2,16,QLatin1Char('0'))+
                     QString::fromUtf8(QJsonDocument::fromVariant(result).toJson(QJsonDocument::Compact)));
             panel->setProperty("discreteRecovery",result.value("recovery_required").toBool());
