@@ -372,6 +372,62 @@ int main(int argc, char **argv)
         ok&=require(!IacControlReadback{}.forceReleased()&&!IacControlReadback{}.normalSelectionConfirmed()&&
             !IacControlReadback{}.noMovementReported(),"2J missing IAC observation never confirms release");
     }
+    // P10-IAC-C: no identity gate, active course and correlated logical state
+    // rather than a fixed 180-step limit or a release inferred from an ACK.
+    {
+        ok&=require(iacForceRequest(250,360)==QByteArray::fromHex("30b2ff00fa")&&
+            iacForceRequest(360,360)==QByteArray::fromHex("30b2ff0168")&&
+            iacForceRequest(400,500)==QByteArray::fromHex("30b2ff0190")&&
+            iacForceRequest(-1,360).isEmpty()&&iacForceRequest(361,360).isEmpty()&&
+            iacForceRequest(0,0).isEmpty()&&iacForceRequest(0,32768).isEmpty(),
+            "2J IAC uses active half-step course and signed word limits");
+        ok&=require(frame(iacReleaseRequest())==QByteArray::fromHex("0530b2000000e7")&&
+            iacReleaseRequest().size()==5&&iacCommandAcknowledged(QByteArray::fromHex("70b2"))&&
+            !iacCommandAcknowledged(QByteArray::fromHex("70b200"))&&
+            !iacCommandAcknowledged(QByteArray::fromHex("70b1")),"2J IAC long release and exact ACK");
+        QVariantMap observation;
+        for(const auto *key:{"engine_stopped","engine_stopped_after","calibration_pointer_stable",
+                "IAC_normal_selection","IAC_normal_selection_after","IAC_force_released","IAC_force_released_after"})
+            observation.insert(QString::fromLatin1(key),true);
+        for(const auto *key:{"interrupted","IAC_moving","IAC_moving_after"})
+            observation.insert(QString::fromLatin1(key),false);
+        observation.insert("_test2j_course_raw_half_steps",360);
+        observation.insert("_test2j_iac_estimated_half_steps",248);
+        observation.insert("_test2j_iac_estimated_half_steps_after",248);
+        observation.insert("_test2j_iac_demanded_half_steps",248);
+        observation.insert("_test2j_speed_raw_steps_s",125);
+        observation.insert("_test2j_calibration_force_raw",65535);
+        observation.insert("_test2j_timer_raw",0);
+        observation.insert("_test2j_timer_state",1);
+        observation.insert("_test2j_timer_command",0);
+        observation.insert("_test2j_timeout_calibration_raw",50);
+        observation.insert("iac_selected_position_steps",124.0);
+        observation.insert("iac_commanded_position_steps",124.0);
+        const auto positive=planIacMove(observation,IacTargetMode::RelativeHalfSteps,2);
+        const auto negative=planIacMove(observation,IacTargetMode::RelativeHalfSteps,-2);
+        ok&=require(positive.valid&&positive.targetHalfSteps==250&&negative.valid&&negative.targetHalfSteps==246&&
+            planIacMove(observation,IacTargetMode::AbsoluteHalfSteps,360).valid&&
+            !planIacMove(observation,IacTargetMode::AbsoluteHalfSteps,361).valid&&
+            !planIacMove(observation,IacTargetMode::RelativeHalfSteps,0).valid&&
+            !planIacMove(observation,IacTargetMode::RelativeHalfSteps,2147483647).valid,
+            "2J IAC bounded absolute and relative targets, no overflow");
+        for(const auto &key:observation.keys()){
+            auto missing=observation;missing.remove(key);
+            ok&=require(!planIacMove(missing,IacTargetMode::RelativeHalfSteps,2).valid,
+                "2J IAC missing preflight field is not a valid zero");
+        }
+        auto inconsistent=observation;inconsistent.insert("_test2j_iac_estimated_half_steps_after",249);
+        ok&=require(!planIacMove(inconsistent,IacTargetMode::RelativeHalfSteps,2).valid,
+            "2J IAC changed position is not a settled baseline");
+        IacControlReadback state;state.valid=true;
+        DiscreteCommandReceipt release;release.acknowledged=true;
+        ok&=require(iacReleaseVerified(false,release,state)&&!iacReleaseVerified(true,release,state)&&
+            !iacReleaseVerified(false,release,IacControlReadback{}),"2J IAC release needs fresh state and correlated ACK");
+        state.forceRequested=true;
+        ok&=require(!iacReleaseVerified(false,release,state),"2J IAC force still requested is not released");
+        state.forceRequested=false;state.lockRequested=true;
+        ok&=require(!iacReleaseVerified(false,release,state),"2J IAC locked is not normal selection");
+    }
     // Lot 132: optional instruments are not common discrete outputs.
     {
         using S=DiscreteOutputState;

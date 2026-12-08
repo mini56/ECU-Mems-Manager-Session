@@ -129,6 +129,19 @@ inline QByteArray purgeForceRequest(int hundredthsPercent)
     return request;
 }
 inline QByteArray purgeReleaseRequest(){return QByteArray::fromHex("30b100");}
+// B2 is a signed position word in half-steps, not a discrete output.
+// A valid target is bounded by the active calibration, not a ROM list.
+inline QByteArray iacForceRequest(int targetHalfSteps,int courseHalfSteps)
+{
+    if(courseHalfSteps<=0||courseHalfSteps>32767||targetHalfSteps<0||targetHalfSteps>courseHalfSteps)return {};
+    QByteArray request=QByteArray::fromHex("30b2ff");
+    request.append(char(targetHalfSteps>>8));request.append(char(targetHalfSteps&0xff));
+    return request;
+}
+// Long release selects the word branch on both dispatcher architectures.
+// It requests unforce, not a movement to zero. Readback is mandatory.
+inline QByteArray iacReleaseRequest(){return QByteArray::fromHex("30b2000000");}
+inline bool iacCommandAcknowledged(const QByteArray &reply){return reply==QByteArray::fromHex("70b2");}
 // Lot 132: variant-dependent instruments, kept separate from common outputs.
 // A positive response, not a firmware whitelist, establishes acceptance.
 inline int experimentalOutputBit(quint8 id){
@@ -710,6 +723,47 @@ inline IacControlReadback decodeIacControlReadback(const Ram2JRead &read,const Q
     result.referencing=decoded.value(QStringLiteral("_iac_referencing")).toBool();
     result.calibrationForced=decoded.value(QStringLiteral("_iac_calibration_forced")).toBool();
     return result;
+}
+enum class IacTargetMode { RelativeHalfSteps, AbsoluteHalfSteps };
+struct IacMovePlan {
+    bool valid=false;
+    int initialHalfSteps=0,courseHalfSteps=0,targetHalfSteps=0;
+};
+inline IacMovePlan planIacMove(const QVariantMap &observation,IacTargetMode mode,int requested)
+{
+    // Missing evidence never converts to a zero position or an idle flag.
+    for(const auto *key:{"engine_stopped","engine_stopped_after","calibration_pointer_stable",
+                        "IAC_normal_selection","IAC_normal_selection_after","IAC_force_released","IAC_force_released_after"})
+        if(!observation.contains(QString::fromLatin1(key))||!observation.value(QString::fromLatin1(key)).toBool())return {};
+    for(const auto *key:{"interrupted","IAC_moving","IAC_moving_after"})
+        if(!observation.contains(QString::fromLatin1(key))||observation.value(QString::fromLatin1(key)).toBool())return {};
+    const auto number=[&](const char *key,int *out){
+        bool ok=false;const auto v=observation.value(QString::fromLatin1(key));
+        const int n=v.toInt(&ok);
+        if(!ok||v.toDouble()!=double(n))return false;
+        *out=n;return true;
+    };
+    int course=0,initial=0,final=0,demand=0,speed=0,force=0,counter=0,timerState=0,timerCommand=0,timeout=0;
+    if(!number("_test2j_course_raw_half_steps",&course)||!number("_test2j_iac_estimated_half_steps",&initial)||
+       !number("_test2j_iac_estimated_half_steps_after",&final)||!number("_test2j_iac_demanded_half_steps",&demand)||
+       !number("_test2j_speed_raw_steps_s",&speed)||!number("_test2j_calibration_force_raw",&force)||
+       !number("_test2j_timer_raw",&counter)||!number("_test2j_timer_state",&timerState)||
+       !number("_test2j_timer_command",&timerCommand)||!number("_test2j_timeout_calibration_raw",&timeout))return {};
+    if(course<=0||course>32767||initial<0||initial>course||final!=initial||demand!=initial||
+       speed<=0||speed>32767||force!=65535||counter!=0||timerState!=1||timerCommand!=0||
+       timeout<=0||timeout>32767)return {};
+    for(const auto *key:{"iac_selected_position_steps","iac_commanded_position_steps"}){
+        bool ok=false;const double position=observation.value(QString::fromLatin1(key)).toDouble(&ok);
+        if(!ok||position*2.0!=initial)return {};
+    }
+    const qint64 target=mode==IacTargetMode::RelativeHalfSteps?qint64(initial)+requested:qint64(requested);
+    if(target<0||target>course||target==initial)return {};
+    IacMovePlan plan;plan.valid=true;plan.initialHalfSteps=initial;
+    plan.courseHalfSteps=course;plan.targetHalfSteps=int(target);return plan;
+}
+inline bool iacReleaseVerified(bool startUncertain,const DiscreteCommandReceipt &release,const IacControlReadback &state)
+{
+    return !startUncertain&&release.acknowledged&&!release.acknowledgementAmbiguous&&state.normalSelectionConfirmed();
 }
 // Flatten observations for the existing text/JSON experiment report.
 // A missing second snapshot never confirms persistence or normal selection.
@@ -3012,6 +3066,113 @@ public:
         }
         report.insert(QStringLiteral("_test2j_observation_elapsed_ms"),observationTimer.elapsed());
         report.insert(QStringLiteral("interrupted"),cancelled()||!transportUsable());
+        return report;
+    }
+
+    // Dedicated B2 transaction. No caller yet: the existing legacy IAC
+    // controls must not dispatch ROSCO commands to this protocol.
+    QVariantMap testIacMove(IacTargetMode mode,int requested,const std::function<bool()> &cancelled)
+    {
+        QVariantMap report;
+        report.insert(QStringLiteral("recovery_required"),manualReconnectRequiredAfterActuation());
+        if(!prepareExplicitMutation(cancelled,true))return report;
+        QByteArray reply;
+        if(exchange(QByteArray::fromHex("2118"),QByteArray::fromHex("6118"),400,cancelled,&reply,
+                    nullptr,nullptr,nullptr,true)!=Status::Positive||!discreteSessionGranted(reply)){
+            report.insert(QStringLiteral("reason"),QStringLiteral("session_not_confirmed"));return report;
+        }
+        const auto initial=readStoppedIacObservation(cancelled);
+        report.insert(QStringLiteral("initial"),initial);
+        const auto plan=planIacMove(initial,mode,requested);
+        if(!plan.valid){
+            report.insert(QStringLiteral("reason"),QStringLiteral("safe_calibrated_target_not_confirmed"));return report;
+        }
+        report.insert(QStringLiteral("target_half_steps"),plan.targetHalfSteps);
+        // Natural timeout is global: do not disturb other existing overrides.
+        const auto outputs=readDiscreteOutputForcing(cancelled);
+        if(!outputs.valid||outputs.mask!=0){
+            report.insert(QStringLiteral("reason"),QStringLiteral("existing_force_or_unavailable"));return report;
+        }
+        const auto position=[&](const std::function<bool()> &stop,int *raw){
+            QByteArray packet;
+            if(exchange(QByteArray::fromHex("2112"),QByteArray::fromHex("6112"),400,stop,&packet,
+                        nullptr,nullptr,nullptr,true)!=Status::Positive||packet.size()<4)return false;
+            const int n=u16(packet,2);*raw=n>=32768?n-65536:n;
+            decodeMeasurement(0x12,packet,&m_values);return true;
+        };
+        reply.clear();
+        const auto state=readIacControlState(cancelled);
+        int current=0;
+        if(!state.normalSelectionConfirmed()||!state.noMovementReported()||
+           !position(cancelled,&current)||current!=plan.initialHalfSteps||
+           exchange(QByteArray::fromHex("2109"),QByteArray::fromHex("6109"),400,cancelled,&reply,
+                    nullptr,nullptr,nullptr,true)!=Status::Positive||!discreteEngineStopped(reply)||
+           !prepareExplicitMutation(cancelled,true)){
+            report.insert(QStringLiteral("reason"),QStringLiteral("initial_state_changed_or_unavailable"));return report;
+        }
+        const auto send=[&](const QByteArray &request,const std::function<bool()> &stop){
+            DiscreteCommandReceipt receipt;
+            QByteArray response;
+            const auto status=exchange(request,QByteArray::fromHex("70b2"),400,stop,&response,
+                                       &receipt.mayHaveSent,nullptr,nullptr,true);
+            receipt.response=response;
+            receipt.acknowledged=(status==Status::Positive||status==Status::StoppedPositive)&&iacCommandAcknowledged(response);
+            receipt.refused=(status==Status::Negative||status==Status::StoppedNegative)&&
+                response.size()==3&&byte(response,0)==0x7f&&byte(response,1)==0x30&&byte(response,2)!=0x78;
+            return receipt;
+        };
+        const auto record=[&](const QString &key,const DiscreteCommandReceipt &r){
+            report.insert(key,QVariantMap{{QStringLiteral("may_have_sent"),r.mayHaveSent},
+                {QStringLiteral("acknowledged"),r.acknowledged},{QStringLiteral("refused"),r.refused},
+                {QStringLiteral("ack_ambiguous"),r.acknowledgementAmbiguous},
+                {QStringLiteral("response_hex"),QString::fromLatin1(r.response.toHex().toUpper())}});
+        };
+        QElapsedTimer hold;hold.start();
+        const auto start=send(iacForceRequest(plan.targetHalfSteps,plan.courseHalfSteps),cancelled);
+        record(QStringLiteral("start"),start);
+        report.insert(QStringLiteral("start_exchange_end_ms"),hold.elapsed());
+        const bool uncertain=start.mayHaveSent&&!start.acknowledged&&!start.refused;
+        if(start.acknowledged&&!cancelled()&&transportUsable()){
+            const auto active=readIacControlState(cancelled);
+            appendIacObservationState(&report,active,QStringLiteral("_during"));
+            if(active.valid)report.insert(QStringLiteral("during_state_ms"),hold.elapsed());
+            int observed=0;
+            if(!cancelled()&&position(cancelled,&observed)){
+                report.insert(QStringLiteral("position_during_half_steps"),observed);
+                report.insert(QStringLiteral("position_during_ms"),hold.elapsed());
+            }
+            // One host interval, no refresh of B2 or extension of ECU timer.
+            // This is a software test deadline, not a measured physical hold.
+            while(hold.elapsed()<1000&&!cancelled()&&transportUsable())QThread::msleep(10);
+            if(!cancelled()&&transportUsable()){
+                const auto beforeRelease=readIacControlState(cancelled);
+                appendIacObservationState(&report,beforeRelease,QStringLiteral("_before_release"));
+                if(beforeRelease.valid)report.insert(QStringLiteral("before_release_state_ms"),hold.elapsed());
+            }
+        }
+        const bool interrupted=cancelled()||!transportUsable();
+        report.insert(QStringLiteral("interrupted"),interrupted);
+        if(start.mayHaveSent&&!start.refused){
+            // Cleanup survives user cancellation but never overrides transport
+            // integrity. One long release only, no automatic global release.
+            const auto cleanup=[this](){return !transportUsable();};
+            report.insert(QStringLiteral("release_request_ms"),hold.elapsed());
+            auto release=send(iacReleaseRequest(),cleanup);
+            release.acknowledgementAmbiguous=uncertain;
+            record(QStringLiteral("release"),release);
+            report.insert(QStringLiteral("release_exchange_end_ms"),hold.elapsed());
+            const auto finalState=readIacControlState(cleanup);
+            appendIacObservationState(&report,finalState,QStringLiteral("_final"));
+            const bool verified=iacReleaseVerified(uncertain,release,finalState);
+            report.insert(QStringLiteral("release_verified"),verified);
+            int finalPosition=0;
+            if(finalState.valid&&position(cleanup,&finalPosition))
+                report.insert(QStringLiteral("position_final_half_steps"),finalPosition);
+            if(!verified){m_discreteRecoveryRequired=true;m_ramRecoveryUnsafeAfterActuation=true;}
+        }
+        report.insert(QStringLiteral("interrupted"),interrupted||cancelled()||!transportUsable());
+        report.insert(QStringLiteral("recovery_required"),manualReconnectRequiredAfterActuation());
+        report.insert(QStringLiteral("physical_confirmed"),false);
         return report;
     }
 

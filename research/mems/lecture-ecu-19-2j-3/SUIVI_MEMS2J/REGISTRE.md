@@ -594,3 +594,6 @@ P10-IAC-A — Reprise IAC autorisée ; audit SESSION 360 : lecture IAC/calibrati
 
 
 P10-IAC-B — Rapport utilisateur 13:09:35–37, KSJ3P010 : course 180 pas, vitesse 125 pas/s, position 124 pas, pointeur stable, aucun forçage, temporisation 50 brute (500 ms hypothétiques, facteur propre KSJ3P010 à confirmer). Lecture matérielle de référence acquise, journal brut non transmis ; déplacement/arrêt actifs à préparer. Voir PLAN_TRAVAIL_FIABILISATION_354.md. Aucun code ni run.
+
+
+P10-IAC-C — Noyau B2 préparé dans mems2jprotocol.h, tests sources ciblés : course active, cible relative/absolue, libération longue, retour logique frais, délai hôte distinct, arrêt sans répétition. Pas encore appelé par worker/UI ; aucun run ni validation physique. Voir PLAN_TRAVAIL_FIABILISATION_354.md.
