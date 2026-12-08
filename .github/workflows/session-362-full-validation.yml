@@ -5,6 +5,10 @@ name: SESSION 362 - Validation complete x64
 run-name: SESSION 362 - Validation complete x64 et traductions - ${{ github.sha }}
 on:
   workflow_dispatch:
+  push:
+    branches: [fix-documentary-additive-session-161-20261118]
+    paths:
+      - '.github/workflows/session-362-full-validation.yml'
 concurrency:
   group: session-362-cumulative
   cancel-in-progress: false
@@ -583,4 +587,4 @@ jobs:
           /tmp/mems-session-stress tools/testdata/mems16na-session-206.txt
           echo 'SESSION_362_D1_POST_BUILD_STRESS_PASS'
 
-# Préparation uniquement : aucun lancement autorisé à ce stade.
+# SESSION 362 : lancement explicite utilisateur « OK GO » ; déclenchement ciblé sur ce fichier uniquement.
