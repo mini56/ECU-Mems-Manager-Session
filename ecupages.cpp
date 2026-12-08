@@ -340,13 +340,117 @@ static const Error2JGroup kError2JGroups[]={
     {14,4,""},{18,4,"drive_log"},{22,2,""},{24,2,"sensor_log"},
     {26,1,"deduced_current"},{27,1,"deduced_log"}
 };
+// The existing 23/63 diagnostic observations are a fixed catalogue, not DTCs.
+struct Error2JSupplementGroup { const char *title; };
+static const Error2JSupplementGroup kError2JSupplementGroups[]={
+    {"Lambda — 23/63"},{"Secours capteurs — 23/63"},
+    {"Démarrage et synchronisation — 23/63"},
+    {"Communication interne ECU — 23/63"},{"Avertissements de sauvegarde — 23/63"}
+};
+static QList<MemsStructuredSample::ComplementaryLambda2JFault> error2JSupplementRows(
+    int group,const QVariantMap &values,qint64 now,bool offline)
+{
+    switch(group){
+    case 0:return MemsStructuredSample::complementaryLambda2JFaults(values,now,offline);
+    case 1:return MemsStructuredSample::complementaryBackup2JStates(values,now,offline);
+    case 2:return MemsStructuredSample::complementaryEngine2JStates(values,now,offline);
+    case 3:return MemsStructuredSample::complementaryCommunication2JStates(values,now,offline);
+    case 4:return MemsStructuredSample::complementaryStorage2JStates(values,now,offline);
+    default:return {};
+    }
+}
+static QWidget *build2JSupplementPanel(QWidget *parent)
+{
+    auto *scroll=new QScrollArea(parent);
+    scroll->setObjectName(QStringLiteral("errors2JSupplementScroll"));
+    scroll->setWidgetResizable(true);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    scroll->setMinimumHeight(120);
+    auto *body=new QWidget;
+    auto *layout=new QVBoxLayout(body);
+    layout->setContentsMargins(8,4,8,4);layout->setSpacing(3);
+    for(int group=0;group<5;++group){
+        auto *heading=new QLabel(body);
+        heading->setObjectName(QStringLiteral("errors2JSupplementHeading%1").arg(group));
+        heading->setText(I18n::mems2JAdditionalText(QString::fromUtf8(kError2JSupplementGroups[group].title)));
+        heading->setStyleSheet(QStringLiteral("font-weight:600;"));
+        heading->setFixedHeight(24);
+        layout->addWidget(heading);
+        for(const auto &row:error2JSupplementRows(group,QVariantMap{},0,true)){
+            auto *line=new QWidget(body);
+            auto *lineLayout=new QHBoxLayout(line);
+            lineLayout->setContentsMargins(0,0,0,0);lineLayout->setSpacing(8);
+            line->setFixedHeight(28);
+            const bool fault=Mems2JRowHelp::explicitFaultFlag(row.key);
+            auto *led=additionalLed(line,QStringLiteral("errors2JSupplementLed_")+row.key,!fault);
+            led->setProperty("session261Unavailable",true);
+            auto *label=new QLabel(line);
+            label->setObjectName(QStringLiteral("errors2JSupplementLabel_")+row.key);
+            label->setMinimumWidth(0);
+            label->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);
+            label->setProperty("helpBubbleLeft",true);
+            auto *status=new QLabel(QStringLiteral("--"),line);
+            status->setObjectName(QStringLiteral("errors2JSupplementValue_")+row.key);
+            status->setAlignment(Qt::AlignRight|Qt::AlignVCenter);
+            status->setFixedWidth(64);
+            const QString title=I18n::mems2JAdditionalLabel(row.key,row.label);
+            label->setText(title);
+            set2JErrorHelp(label,title,Mems2JRowHelp::text(row.key));
+            lineLayout->addWidget(led);lineLayout->addWidget(label,1);lineLayout->addWidget(status);
+            layout->addWidget(line);
+        }
+    }
+    layout->addStretch(1);
+    layout->setSizeConstraint(QLayout::SetMinimumSize);
+    scroll->setWidget(body);
+    return scroll;
+}
+static void update2JSupplementPanel(QMainWindow *window,const QVariantMap *values,bool offline)
+{
+    const QVariantMap empty;
+    const auto &sample=values?*values:empty;
+    const qint64 now=QDateTime::currentMSecsSinceEpoch();
+    // Build the catalogue with the existing offline path; look up the live
+    // observations separately. Absent, invalid or stale values remain --.
+    for(int group=0;group<5;++group){
+        if(auto *heading=window->findChild<QLabel*>(QStringLiteral("errors2JSupplementHeading%1").arg(group))){
+            const auto title=I18n::mems2JAdditionalText(QString::fromUtf8(kError2JSupplementGroups[group].title));
+            if(heading->text()!=title)heading->setText(title);
+        }
+        const auto live=error2JSupplementRows(group,sample,now,offline);
+        for(const auto &row:error2JSupplementRows(group,empty,0,true)){
+            bool known=false,asserted=false;
+            for(const auto &observation:live)if(observation.key==row.key){
+                known=observation.current;asserted=known&&observation.asserted;break;
+            }
+            if(auto *led=window->findChild<QLedIndicator*>(QStringLiteral("errors2JSupplementLed_")+row.key)){
+                if(led->property("session261Unavailable").toBool()!=!known){
+                    led->setProperty("session261Unavailable",!known);led->update();
+                }
+                if(led->isChecked()!=asserted)led->setChecked(asserted);
+            }
+            if(auto *label=window->findChild<QLabel*>(QStringLiteral("errors2JSupplementLabel_")+row.key)){
+                const auto title=I18n::mems2JAdditionalLabel(row.key,row.label);
+                if(label->text()!=title)label->setText(title);
+                set2JErrorHelp(label,title,Mems2JRowHelp::text(row.key));
+            }
+            if(auto *status=window->findChild<QLabel*>(QStringLiteral("errors2JSupplementValue_")+row.key)){
+                const auto shown=known?I18n::text(asserted?29038:29039):QStringLiteral("--");
+                if(status->text()!=shown)status->setText(shown);
+            }
+        }
+    }
+}
 static QWidget *build2JGroups(QWidget *parent)
 {
-    auto *panel=new QFrame(parent);
-    panel->setObjectName(QStringLiteral("errors2JGroups"));
-    panel->setFrameShape(QFrame::StyledPanel);
-    panel->setMinimumWidth(180);panel->setMaximumWidth(340);
-    panel->setSizePolicy(QSizePolicy::Preferred,QSizePolicy::Expanding);
+    auto *scroll=new QScrollArea(parent);
+    scroll->setObjectName(QStringLiteral("errors2JGroups"));
+    scroll->setFrameShape(QFrame::StyledPanel);
+    scroll->setWidgetResizable(true);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    scroll->setMinimumWidth(180);scroll->setMaximumWidth(340);
+    scroll->setSizePolicy(QSizePolicy::Preferred,QSizePolicy::Expanding);
+    auto *panel=new QWidget;
     auto *grid=new QGridLayout(panel);
     grid->setContentsMargins(10,4,10,4);grid->setHorizontalSpacing(8);grid->setVerticalSpacing(3);
     for(int i=0;i<9;++i){
@@ -366,9 +470,15 @@ static QWidget *build2JGroups(QWidget *parent)
         grid->setRowMinimumHeight(i,24);
         grid->setRowStretch(i,1);
     }
+    auto *unassigned=new QLabel(panel);
+    unassigned->setObjectName(QStringLiteral("errors2JUnassigned"));
+    unassigned->setFixedHeight(24);
+    grid->addWidget(unassigned,9,0,1,2);
     grid->setColumnStretch(1,1);
-    panel->hide();
-    return panel;
+    grid->setSizeConstraint(QLayout::SetMinimumSize);
+    scroll->setWidget(panel);
+    scroll->hide();
+    return scroll;
 }
 static void compactStoredPanel(QMainWindow *w,QFrame *top)
 {
@@ -621,8 +731,8 @@ static void rebuildLivePanel(QMainWindow *w,QFrame *bottom)
     body->setSpacing(8);
     body->setObjectName(QStringLiteral("errorsLiveBody"));
     body->addWidget(signalPanel,1);
-    // 2J only: replace the legacy signals pane with the existing detailed
-    // fault list on the left. The group indicators stay beside the shield.
+    // 2J only: complementary fixed rows at left, named DTCs at right.
+    // No repeated plain-text DTC list or changing row order.
     auto *details2J=new QFrame(bottom);
     details2J->setObjectName(QStringLiteral("errors2JDetailedFaults"));
     details2J->setFrameShape(QFrame::StyledPanel);
@@ -630,6 +740,7 @@ static void rebuildLivePanel(QMainWindow *w,QFrame *bottom)
     auto *detailLayout=new QVBoxLayout(details2J);
     detailLayout->setContentsMargins(0,0,0,0);
     detailLayout->setSpacing(0);
+    detailLayout->addWidget(build2JSupplementPanel(details2J),1);
     body->addWidget(details2J,1);
     details2J->hide();
     body->addWidget(build2JGroups(bottom),0);
@@ -1533,7 +1644,7 @@ static void setMems2JErrorLayout(QMainWindow *window,bool active,bool detailed2J
     auto *legacySignals=window->findChild<QFrame*>(QStringLiteral("errorsCompactSignals"));
     auto *list=window->findChild<QPlainTextEdit*>(QStringLiteral("errorsStructuredFaultList"));
     auto *details2J=window->findChild<QFrame*>(QStringLiteral("errors2JDetailedFaults"));
-    QWidget *destination=detailed2J&&details2J?static_cast<QWidget*>(details2J):static_cast<QWidget*>(bottom);
+    QWidget *destination=bottom;
     auto *layout=destination?qobject_cast<QVBoxLayout*>(destination->layout()):nullptr;
     if(!layout)return;
     // The existing structured DTC widget must not depend on either legacy grid.
@@ -1547,14 +1658,14 @@ static void setMems2JErrorLayout(QMainWindow *window,bool active,bool detailed2J
         if(auto *old=list->parentWidget())if(old->layout())old->layout()->removeWidget(list);
         list->setParent(destination);
     }
-    if(layout->indexOf(list)<0)layout->addWidget(list,detailed2J?1:0);
-    list->setMaximumHeight(detailed2J?QWIDGETSIZE_MAX:100);
+    if(layout->indexOf(list)<0)layout->addWidget(list,0);
+    list->setMaximumHeight(100);
     if(details2J)details2J->setVisible(detailed2J);
     if(stored)stored->setVisible(!active);
     if(legacySignals)legacySignals->setVisible(!active);
     for(const char *name:{"errors2JStored","errors2JGroups"})
         if(auto *panel=window->findChild<QWidget*>(QString::fromLatin1(name)))panel->setVisible(active);
-    list->setVisible(active);
+    list->setVisible(active&&!detailed2J);
     window->setProperty("mems2jErrorsLayout",active);
     for(int i=0;i<12;++i){
         if(auto *label=window->findChild<QLabel*>(QStringLiteral("errorsDetail%1").arg(i)))
@@ -1651,9 +1762,8 @@ void updateErrorDetails(QMainWindow *window,bool connected,const Mems16Na::Sessi
 }
 
 // Keep observed set, clear and missing bits separate, including short replies.
-static QStringList update2JFaultIndicators(QMainWindow *window,bool received,const QVariantMap *values)
+static void update2JFaultIndicators(QMainWindow *window,bool received,const QVariantMap *values)
 {
-    QStringList details;
     QByteArray packet;
     if(received&&values)
         packet=MemsStructuredSample::diagnosticPayload(values->value(QStringLiteral("faults_raw")));
@@ -1718,19 +1828,20 @@ static QStringList update2JFaultIndicators(QMainWindow *window,bool received,con
         const bool full=raw.size()==length;
         const bool fault=!namedFaults.isEmpty();
         const QString title=Mems2JErrorHelp::groupTitle(i);
-        if(fault){
-            details<<title;
-            details<<namedFaults;
-        }
         updateLamp(QStringLiteral("errors2JGroupLed%1").arg(i),fault||(full&&hasMapped&&!unknown),fault);
         if(auto *label=window->findChild<QLabel*>(QStringLiteral("errors2JGroupLabel%1").arg(i))){
-            const QStringList summary=fault?QStringList{I18n::text(7144)}:QStringList{};
-            const QString shown=title+QStringLiteral(" : ")+Mems2JErrorHelp::groupStatus(summary,full,hasMapped,unknown);
+            const QString shown=title+QStringLiteral(" : ")+Mems2JErrorHelp::groupStatus(namedFaults,full,hasMapped,unknown);
             if(label->text()!=shown)label->setText(shown);
             set2JErrorHelp(label,title,Mems2JErrorHelp::group(i,g.offset,g.length));
         }
     }
-    return details;
+    if(auto *label=window->findChild<QLabel*>(QStringLiteral("errors2JUnassigned"))){
+        // Preserve notice of any uninterpreted bits, including extra bytes
+        // outside the displayed group ranges. Raw evidence stays in the log.
+        const QString shown=Mems2JProtocol::unassignedFaultBits(packet).isEmpty()?QString():
+            Mems2JErrorHelp::groupStatus({},true,false,true);
+        if(label->text()!=shown)label->setText(shown);
+    }
 }
 void updateErrorStructuredFaults(QMainWindow *window,const QString &family,const QStringList &faults,bool received,bool complete,const QVariantMap *values,bool offline)
 {
@@ -1768,9 +1879,9 @@ void updateErrorStructuredFaults(QMainWindow *window,const QString &family,const
         for(const char *name:{"errors2JStored","errors2JGroups"})
             if(auto *panel=window->findChild<QWidget*>(QString::fromLatin1(name)))panel->hide();
     }
-    QStringList detailedFaults2J;
     if(is2J){
-        detailedFaults2J=update2JFaultIndicators(window,received,values);
+        update2JFaultIndicators(window,received,values);
+        update2JSupplementPanel(window,values,offline);
         struct State {int row,key;const char *field;};
         const State states[]={{1,29144,"primary_sync"},{2,29145,"secondary_sync"},
                              {5,29142,"throttle_closed"},{6,29146,"closed_loop"},
@@ -1793,56 +1904,18 @@ void updateErrorStructuredFaults(QMainWindow *window,const QString &family,const
             }
         }
     }
+    // The 2J panel updates labels in place; no text document reset.
+    if(is2J)return;
     if(auto *list=window->findChild<QPlainTextEdit*>(QStringLiteral("errorsStructuredFaultList"))){
         QStringList lines{family+QStringLiteral(" — DTC")};
-        if(received)lines<<(is2J?detailedFaults2J:displayedFaults);
-        const QStringList unassigned=is2J&&received?receipt.unassigned:QStringList();
-        if(!unassigned.isEmpty())lines<<Mems2JErrorHelp::groupStatus({},true,false,true);
+        if(received)lines<<displayedFaults;
         if(!received||!complete)lines<<I18n::text(29048);
-        else if(displayedFaults.isEmpty()&&unassigned.isEmpty())lines<<I18n::text(29003);
+        else if(displayedFaults.isEmpty())lines<<I18n::text(29003);
         if(catalogue3){
             // Exact IDs already implemented by Mems3Protocol::faultDescription.
             // These are descriptions, never present/stored fault observations.
             for(quint16 code:{quint16(0x1232),quint16(0x0650),quint16(0x0481),quint16(0x1508),quint16(0x1186),quint16(0x1185),quint16(0x1192),quint16(0x0445),quint16(0x0480),quint16(0x1610),quint16(0x0113),quint16(0x0118),quint16(0x0122),quint16(0x0562),quint16(0x0197),quint16(0x0462),quint16(0x0340),quint16(0x0106),quint16(0x1316),quint16(0x0170),quint16(0x0655)})
                 lines<<QStringLiteral("%1 : %2 — --").arg(QStringLiteral("%1").arg(code,4,16,QChar('0')).toUpper(),Mems3Protocol::faultDescription(code));
-        }
-        if(is2J&&values){
-            // Reuse the existing scrollable fault list; never merge 63 flags
-            // into 61/19 counts or infer a healthy sensor from no response.
-            lines<<I18n::mems2JAdditionalText(QStringLiteral("Lambda — 23/63"));
-            const auto supplemental=MemsStructuredSample::complementaryLambda2JFaults(*values,QDateTime::currentMSecsSinceEpoch(),offline);
-            if(supplemental.isEmpty())lines<<I18n::text(29048);
-            for(const auto &fault:supplemental)
-                lines<<I18n::mems2JAdditionalLabel(fault.key,fault.label)+QStringLiteral(" : ")+(fault.current?
-                    I18n::text(fault.asserted?29038:29039):QStringLiteral("--"));
-            const auto backup=MemsStructuredSample::complementaryBackup2JStates(*values,QDateTime::currentMSecsSinceEpoch(),offline);
-            if(!backup.isEmpty()){
-                lines<<I18n::mems2JAdditionalText(QStringLiteral("Secours capteurs — 23/63"));
-                for(const auto &state:backup)
-                    lines<<I18n::mems2JAdditionalLabel(state.key,state.label)+QStringLiteral(" : ")+(state.current?
-                        I18n::text(state.asserted?29038:29039):QStringLiteral("--"));
-            }
-            const auto communication=MemsStructuredSample::complementaryCommunication2JStates(*values,QDateTime::currentMSecsSinceEpoch(),offline);
-            if(!communication.isEmpty()){
-                lines<<I18n::mems2JAdditionalText(QStringLiteral("Communication interne ECU — 23/63"));
-                for(const auto &state:communication)
-                    lines<<I18n::mems2JAdditionalLabel(state.key,state.label)+QStringLiteral(" : ")+(state.current?
-                        I18n::text(state.asserted?29038:29039):QStringLiteral("--"));
-            }
-            const auto storage=MemsStructuredSample::complementaryStorage2JStates(*values,QDateTime::currentMSecsSinceEpoch(),offline);
-            if(!storage.isEmpty()){
-                lines<<I18n::mems2JAdditionalText(QStringLiteral("Avertissements de sauvegarde — 23/63"));
-                for(const auto &state:storage)
-                    lines<<I18n::mems2JAdditionalLabel(state.key,state.label)+QStringLiteral(" : ")+(state.current?
-                        I18n::text(state.asserted?29038:29039):QStringLiteral("--"));
-            }
-            const auto engine=MemsStructuredSample::complementaryEngine2JStates(*values,QDateTime::currentMSecsSinceEpoch(),offline);
-            if(!engine.isEmpty()){
-                lines<<I18n::mems2JAdditionalText(QStringLiteral("Démarrage et synchronisation — 23/63"));
-                for(const auto &state:engine)
-                    lines<<I18n::mems2JAdditionalLabel(state.key,state.label)+QStringLiteral(" : ")+(state.current?
-                        I18n::text(state.asserted?29038:29039):QStringLiteral("--"));
-            }
         }
         const QString content=lines.join(QLatin1Char('\n'));
         if(list->toPlainText()!=content)list->setPlainText(content);
