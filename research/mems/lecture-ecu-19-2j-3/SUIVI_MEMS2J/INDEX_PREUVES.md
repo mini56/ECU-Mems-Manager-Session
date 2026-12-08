@@ -499,3 +499,5 @@ P10-IAC-C complément — retour normal spontané après forçage observé : pas
 
 
 P10-IAC-D — B2 raccordé au worker et boutons existants +/−/curseur/arrêt central temporaire ; même token, une cible par demande, course active, autres générations conservées. Tests sources curseur, journal et statut existants. Voir PLAN_TRAVAIL_FIABILISATION_354.md. Pas de compilation ni run ni validation physique.
+
+P10-IAC-E — contrôle source du cycle B2 : lacune d'arrêt pendant lecture RAM 23/63 non résolue (mems2jprotocol.h:1727–1735, 2032–2039, 2897–2904, 3183–3200, 3408–3430, 3617–3622). Matrice de 12 cas et proposition RX seule bornée dans PLAN_TRAVAIL_FIABILISATION_354.md. Pas de modification fonctionnelle, de run ni de validation matérielle. P10 ouverte.
