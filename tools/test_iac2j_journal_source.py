@@ -39,3 +39,25 @@ assert close.index("m_memsThread->wait();")<close.index(drain)<close.index("EcuC
 assert disconnect.index(drain)<disconnect.index("EcuCommunicationLog::finish(csvSaved)")
 assert m.count(drain)==3
 print("SESSION_361_IAC_JOURNAL_SOURCE_PASS")
+
+# P10-IAC-L: the confirmation is scoped to the same connection epoch.
+iac = section(p, "const auto requestIac=", "QObject::connect(worker,&MEMSInterface::discrete2JTestFinished")
+assert iac.index("worker->cancel2JDiscreteTest(token)") < iac.index('panel->property("iac2JPrecautionsConfirmed")')
+assert iac.count("QMessageBox::question(")==1
+assert iac.index('panel->property("iac2JPrecautionsConfirmed")')<iac.index("QMessageBox::question(")
+assert iac.index('epoch!=panel->property("discreteEpoch")')<iac.index("worker->request2JIacMove(")
+assert iac.index("if(accepted){")<iac.index('panel->setProperty("iac2JPrecautionsConfirmed",true)')
+update = section(p,"void update2JActuatorControls(","void buildEcuControlPages(")
+assert 'panel->setProperty("iac2JPrecautionsConfirmed",false);' in update
+assert update.index("if(connected!=wasConnected)")<update.index('panel->setProperty("iac2JPrecautionsConfirmed",false);')
+assert 'if(result.value("recovery_required").toBool())panel->setProperty("iac2JPrecautionsConfirmed",false);' in p
+protocol = source("mems2jprotocol.h")
+move = section(protocol,"QVariantMap testIacMove(","// Synchronous test on the existing serial owner")
+assert move.count("send(forceRequest,")==2
+assert move.count("++renewalCount;")==1
+assert move.index("iacFirstRenewalAllowed(")<move.index("++renewalCount;")<move.index("send(forceRequest,renewStop)")
+assert move.index("readIacRemainingCounter(observeStop,&counter)")<move.index("send(forceRequest,renewStop)")
+assert move.index("send(forceRequest,renewStop)")<move.index("readIacRemainingCounter(observeStop,&afterCounter)")
+assert "completeIacRelease(uncertain," in move
+assert 'report.insert(QStringLiteral("physical_confirmed"),false);' in move
+print("IAC_FIRST_SUPERVISED_RENEWAL_AND_CONNECTION_CONFIRMATION_SOURCE_PASS")

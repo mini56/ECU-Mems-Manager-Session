@@ -554,6 +554,42 @@ int main(int argc, char **argv)
                 "2J IAC stop receipt and fresh logical state, no retry or false verification");
         }
     }
+    // P10-IAC-L: first renewal is admitted only by the actual production
+    // decision helper, never by a fixed keepalive or a firmware whitelist.
+    {
+        IacMovePlan up;up.valid=true;up.initialHalfSteps=248;up.courseHalfSteps=360;up.targetHalfSteps=360;
+        IacMovePlan down=up;down.targetHalfSteps=0;
+        DiscreteCommandReceipt start;start.mayHaveSent=true;start.acknowledged=true;
+        IacControlReadback state;state.valid=true;state.maskForced=true;state.forceRequested=true;state.moving=true;
+        auto allow=[&](const IacMovePlan &plan,int position,bool stopped=true,bool cancelled=false,int renewals=0,
+                      qint64 now=320,qint64 budget=150){
+            return iacFirstRenewalAllowed(plan,start,state,position,stopped,cancelled,renewals,now,budget);
+        };
+        ok&=require(allow(up,276)&&allow(down,220)&&!allow(up,248)&&!allow(up,247)&&!allow(up,361)&&
+            !allow(up,360)&&!allow(down,0)&&!allow(down,249)&&!allow(down,-1),
+            "2J IAC renewal requires progress in requested direction, within course and short of target");
+        ok&=require(!allow(up,276,false)&&!allow(up,276,true,true)&&!allow(up,276,true,false,1)&&
+            !allow(up,276,true,false,0,900,150)&&!allow(up,276,true,false,0,320,100),
+            "2J IAC renewal refuses running engine, stop, second renewal or insufficient time");
+        state.otherOutputForced=true;ok&=require(!allow(up,276),"2J IAC no renewal during other override");state.otherOutputForced=false;
+        state.lockRequested=true;ok&=require(!allow(up,276),"2J IAC no renewal while locked");state.lockRequested=false;
+        state.referencing=true;ok&=require(!allow(up,276),"2J IAC no renewal during reference");state.referencing=false;
+        state.calibrationForced=true;ok&=require(!allow(up,276),"2J IAC no renewal during calibration force");state.calibrationForced=false;
+        state.maskForced=false;ok&=require(!allow(up,276),"2J IAC no renewal after mask cleared");state.maskForced=true;
+        state.forceRequested=false;ok&=require(!allow(up,276),"2J IAC no renewal after internal release");state.forceRequested=true;
+        state.moving=false;ok&=require(!allow(up,276),"2J IAC no renewal without movement flag");state.moving=true;
+        state.valid=false;ok&=require(!allow(up,276),"2J IAC no renewal on missing state");state.valid=true;
+        start.acknowledged=false;ok&=require(!allow(up,276),"2J IAC no renewal without ACK");start.acknowledged=true;
+        start.acknowledgementAmbiguous=true;ok&=require(!allow(up,276),"2J IAC no renewal after ambiguous ACK");
+        ok&=require(iacRenewalRemainingMs(50,22,260,320)==150&&
+            iacRenewalRemainingMs(50,18,260,330)==100&&
+            iacRenewalRemainingMs(50,50,260,490)==0&&
+            iacRenewalRemainingMs(50,51,260,320)==0&&
+            iacRenewalRemainingMs(50,0,260,320)==0&&
+            iacRenewalRemainingMs(50,22,330,320)==0&&
+            iacRenewalRemainingMs(32767,32767,0,0)==327660,
+            "2J IAC renewal budget charges read duration and original elapsed time");
+    }
     // Lot 132: optional instruments are not common discrete outputs.
     {
         using S=DiscreteOutputState;

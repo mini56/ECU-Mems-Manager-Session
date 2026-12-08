@@ -881,7 +881,10 @@ static void buildDiscrete2JControls(QMainWindow *window,QWidget *page,QFrame *le
             "Contacto puesto, vehículo o banco asegurado, motor parado. Compruebe montaje, recorrido libre y desconexión segura. Después se solicita control normal. Verifique físicamente el movimiento.",
             "Ignição ligada, veículo ou bancada seguros, motor parado. Verifique montagem, curso livre e corte seguro da alimentação. Depois é pedido o controlo normal. Verifique fisicamente o movimento.",
             "Contact aan, voertuig of testbank beveiligd, motor uit. Controleer montage, vrije slag en veilige stroomonderbreking. Daarna wordt normale regeling gevraagd. Controleer de beweging fysiek.");
-        if(QMessageBox::question(window,QStringLiteral("IAC — MEMS 2J"),precautions,
+        // One explicit physical-safety confirmation per live connection.
+        // Do not persist it across an epoch change or a recovery warning.
+        if(!panel->property("iac2JPrecautionsConfirmed").toBool()&&
+           QMessageBox::question(window,QStringLiteral("IAC — MEMS 2J"),precautions,
                     QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;
         auto *tabs=window->findChild<QTabWidget*>(QStringLiteral("Tab_main"));
         if(!tabs)return;
@@ -893,6 +896,7 @@ static void buildDiscrete2JControls(QMainWindow *window,QWidget *page,QFrame *le
            panel->property("discreteToken").toULongLong()||panel->property("discreteRecovery").toBool())return;
         const auto accepted=worker->request2JIacMove(relative,requested,true,EcuCommunicationLog::currentPath());
         if(accepted){
+            panel->setProperty("iac2JPrecautionsConfirmed",true);
             panel->setProperty("discreteToken",QVariant::fromValue<qulonglong>(accepted));
             panel->setProperty("discreteId",0xb2);
             status->setText(QStringLiteral("IAC — ")+I18n::text(2972420));
@@ -916,6 +920,7 @@ static void buildDiscrete2JControls(QMainWindow *window,QWidget *page,QFrame *le
                 EcuCommunicationLog::note(QStringLiteral("MEMS2J actuator %1: ").arg(id,2,16,QLatin1Char('0'))+
                     QString::fromUtf8(QJsonDocument::fromVariant(result).toJson(QJsonDocument::Compact)));
             panel->setProperty("discreteRecovery",result.value("recovery_required").toBool());
+            if(result.value("recovery_required").toBool())panel->setProperty("iac2JPrecautionsConfirmed",false);
             const auto start=result.value("start").toMap();
             const auto release=result.value("release").toMap();
             if(result.value("recovery_required").toBool()){
@@ -1922,6 +1927,7 @@ void update2JActuatorControls(QMainWindow *window,bool show2J,bool connected)
     if(connected!=wasConnected){
         const auto epoch=panel->property("discreteEpoch").toULongLong();
         panel->setProperty("discreteEpoch",QVariant::fromValue<qulonglong>(epoch+1));
+        panel->setProperty("iac2JPrecautionsConfirmed",false);
     }
     if(connected&&!wasConnected&&!token){
         // A new session resets protocol recovery; retain the warning until
