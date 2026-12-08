@@ -367,6 +367,30 @@ public:
             "Wegfahrsperre testen (Motorsteuergerät)","Test immobilizzatore (ECU motore)",
             "Probar inmovilizador (ECU motor)","Testar imobilizador (ECU motor)",
             "Startonderbreker testen (motor-ECU)"));
+        m_engineImmobiliserEnable->setText(immobiliserText(
+            "Activer l’antidémarrage","Enable immobiliser",
+            "Wegfahrsperre aktivieren","Attivare immobilizzatore",
+            "Activar inmovilizador","Ativar imobilizador","Startonderbreker activeren"));
+        m_engineImmobiliserDisable->setText(immobiliserText(
+            "Désactiver l’antidémarrage","Disable immobiliser",
+            "Wegfahrsperre deaktivieren","Disattivare immobilizzatore",
+            "Desactivar inmovilizador","Desativar imobilizador","Startonderbreker deactiveren"));
+        m_engineImmobiliserEnable->setToolTip(immobiliserText(
+            "Commande d’activation non validée. Aucun envoi au calculateur.",
+            "Activation command not validated. Nothing is sent to the ECU.",
+            "Aktivierungsbefehl nicht validiert. Keine Übertragung an das Steuergerät.",
+            "Comando di attivazione non validato. Nessun invio alla ECU.",
+            "Comando de activación no validado. No se envía nada a la ECU.",
+            "Comando de ativação não validado. Nada é enviado à ECU.",
+            "Activeringsopdracht niet gevalideerd. Er wordt niets naar de ECU verzonden."));
+        m_engineImmobiliserDisable->setToolTip(immobiliserText(
+            "Emplacement réservé. Aucune commande raccordée.",
+            "Reserved control. No command connected.",
+            "Reservierte Schaltfläche. Kein Befehl verbunden.",
+            "Controllo riservato. Nessun comando collegato.",
+            "Control reservado. Ningún comando conectado.",
+            "Controlo reservado. Nenhum comando ligado.",
+            "Gereserveerde bediening. Geen opdracht gekoppeld."));
         m_5asLive->setText(I18n::text(m_5asLiveActive?16941:16940));
         m_5asHorn->setText(I18n::text(16924));
         m_5asLed->setText(I18n::text(16925));
@@ -434,6 +458,7 @@ public:
         for(QPushButton *button:{m_connect,m_disconnect,m_read,m_clear,
                                   m_5asConnect,m_5asDisconnect,m_5asRead,m_5asLive,
                                    m_5asHorn,m_5asLed,m_5asHazards,m_5asSaveLog,m_engineImmobiliserTest,
+                                    m_engineImmobiliserEnable,m_engineImmobiliserDisable,
                                    m_plipControl,m_plipReset,
                                    m_plipLearnStart,m_plipLearnStop})
             button->setStyleSheet(buttonStyle);
@@ -845,6 +870,23 @@ private:
         m_engineImmobiliserTest->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);
         m_engineImmobiliserTest->setEnabled(false);
         root->addWidget(m_engineImmobiliserTest);
+
+        // Separate reserved controls; neither sends a security configuration command.
+        // The existing status observation remains independent and fully functional.
+        auto *securityControls=new QHBoxLayout;
+        securityControls->setSpacing(5);
+        m_engineImmobiliserEnable=new QPushButton(parent);
+        m_engineImmobiliserEnable->setObjectName(QStringLiteral("mems2jImmobiliserEnableButton"));
+        m_engineImmobiliserDisable=new QPushButton(parent);
+        m_engineImmobiliserDisable->setObjectName(QStringLiteral("mems2jImmobiliserDisableButton"));
+        for(QPushButton *button:{m_engineImmobiliserEnable,m_engineImmobiliserDisable}){
+            button->setMinimumWidth(0);
+            button->setMinimumHeight(32);
+            button->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);
+            button->setEnabled(false);
+            securityControls->addWidget(button,1);
+        }
+        root->addLayout(securityControls);
 
         QHBoxLayout *outputTests=new QHBoxLayout;
         outputTests->setSpacing(5);
@@ -1300,6 +1342,8 @@ private:
 
     QPointer<MEMSInterface> m_engine;
     QPushButton *m_engineImmobiliserTest=nullptr;
+    QPushButton *m_engineImmobiliserEnable=nullptr;
+    QPushButton *m_engineImmobiliserDisable=nullptr;
     quint64 m_engineImmobiliserToken=0;
 
     // Lucas 5AS owns its independent thread/serial port/diagnostic workspace.
