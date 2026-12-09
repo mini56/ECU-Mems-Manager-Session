@@ -20,6 +20,7 @@
 #include <QPlainTextEdit>
 #include <QPointer>
 #include "memsinterface.h"
+#include "ecucommunicationlog.h"
 #include <QPushButton>
 #include <QResizeEvent>
 #include <QSerialPortInfo>
@@ -967,7 +968,7 @@ private:
         if(QMessageBox::question(this,QStringLiteral("MEMS 2J"),instruction,
             QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;
         if(engineImmobiliserConnected()&&!m_engineImmobiliserToken)
-            m_engineImmobiliserToken=m_engine->request2JImmobiliserStatus();
+            m_engineImmobiliserToken=m_engine->request2JImmobiliserStatus(EcuCommunicationLog::currentPath());
         refreshEngineImmobiliserButton();
         if(!m_engineImmobiliserToken)showEngineImmobiliserResult(QVariantMap{});
     }

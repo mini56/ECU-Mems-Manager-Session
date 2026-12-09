@@ -96,7 +96,7 @@ public:
     quint64 request2JIacObservation();
     // Existing IAC controls: relative +/- one step, or a calibrated slider detent.
     quint64 request2JIacMove(bool relative,int requested,bool physicalPrecautionsConfirmed,const QString &logPath);
-    quint64 request2JImmobiliserStatus();
+    quint64 request2JImmobiliserStatus(const QString &logPath);
     quint64 request2JInstrumentExperiment(quint8 id,bool highMode,bool physicalPrecautionsConfirmed);
     void cancel2JDiscreteTest(quint64 token);
     bool instrumentOtherForced() const{return m_instrumentOtherForced.loadAcquire()!=0;}
@@ -206,6 +206,7 @@ signals:
     // No electrical confirmation is implied by any field.
     void discrete2JTestFinished(quint64 token,int id,QVariantMap result);
     void iac2JJournalReceipt(QString logPath,QVariantMap result);
+    void immobiliser2JJournalReceipt(QString logPath,QVariantMap result);
     // Passive B2 readback only, tagged with the existing transaction token.
     void iac2JPositionObserved(quint64 token,int halfSteps);
     void turnO2HeaterOff();
@@ -309,6 +310,7 @@ private:
     bool m_iac2JRelative=false;
     int m_iac2JRequested=0;
     QString m_iac2JLogPath;
+    QString m_immobiliser2JLogPath;
     bool m_discrete2JForcedOn=false,m_discrete2JCancelled=false;
     bool m_instrumentActive=false; // worker only
     QElapsedTimer m_instrumentTimer;

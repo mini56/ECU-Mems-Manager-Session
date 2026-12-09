@@ -97,3 +97,27 @@ assert "bar->setValue(qRound(steps));" in progress and "I18n::text(29065)" in pr
 assert "request2J" not in progress and "exchange(" not in progress and "setSlider" not in progress
 assert 'm_idleBypassPosBar_2' in progress and "structuredDiagnosticReceipt" not in progress
 print("IAC_PASSIVE_POSITION_DISPLAY_SOURCE_PASS")
+
+# T08: retain a diagnostic receipt even when the dialog is dismissed or the
+# transaction is cancelled. Same session only; preserve existing IAC path.
+other = source("othercontrolunitstab.h")
+security_admission=section(w,"quint64 MEMSInterface::request2JImmobiliserStatus(","void MEMSInterface::cancel2JDiscreteTest(")
+security_service=section(service,"if(id==immobiliserStatusObservationId()){","if(id==0){")
+assert "request2JImmobiliserStatus(const QString &logPath);" in h
+assert "m_engine->request2JImmobiliserStatus(EcuCommunicationLog::currentPath())" in other
+assert security_admission.index("m_discrete2JToken!=0")<security_admission.index("m_immobiliser2JLogPath=logPath;")
+assert "if(id==Mems2JProtocol::immobiliserStatusObservationId())immobiliserLogPath=m_immobiliser2JLogPath;" in service
+assert security_service.count("emit immobiliser2JJournalReceipt(immobiliserLogPath,report);")==1
+assert security_service.index("readImmobiliserStatus(cancelled)")<security_service.index("m_immobiliser2JLogPath.clear();")<security_service.index("emit immobiliser2JJournalReceipt(")<security_service.index("emit discrete2JTestFinished(")
+assert 'if(cancelled())report.insert(QStringLiteral("interrupted"),true);' in security_service
+assert 'if(report.value(QStringLiteral("recovery_required")).toBool())m_stopPolling=true;' in security_service
+assert "if(token&&id==Mems2JProtocol::immobiliserStatusObservationId())immobiliserLogPath=m_immobiliser2JLogPath;" in discard
+assert discard.index("m_immobiliser2JLogPath.clear();")<discard.index("if(token){")<discard.index("emit immobiliser2JJournalReceipt(")
+assert discard.count("if(id==Mems2JProtocol::immobiliserStatusObservationId())emit immobiliser2JJournalReceipt(immobiliserLogPath,report);")==1
+assert "void immobiliser2JJournalReceipt(QString logPath,QVariantMap result);" in h
+assert m.count("connect(m_mems,&MEMSInterface::immobiliser2JJournalReceipt,m_iac2JLogReceiver,")==1
+security_log=section(m,"connect(m_mems,&MEMSInterface::immobiliser2JJournalReceipt,m_iac2JLogReceiver,","  m_reconnectTimer =")
+assert "if(!logPath.isEmpty()&&logPath==EcuCommunicationLog::currentPath())" in security_log
+assert "QJsonDocument::fromVariant(result).toJson(QJsonDocument::Compact)" in security_log
+assert "Qt::QueuedConnection" in security_log
+print("MEMS2J_IMMOBILISER_DIAGNOSTIC_JOURNAL_SOURCE_PASS")
