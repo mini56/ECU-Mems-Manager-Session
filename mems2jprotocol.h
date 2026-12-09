@@ -1508,6 +1508,91 @@ inline bool mutationReadInterrupted(ReplyStatus status,bool mayHaveSent,bool sto
     return stopped||status==ReplyStatus::StoppedPositive||status==ReplyStatus::StoppedNegative||
         (status==ReplyStatus::Timeout&&mayHaveSent);
 }
+// Settings: 31 C5/C6 set signed 16-bit learned ignition/RPM offsets;
+// 31 DB sets fuel adaptation on supporting ECUs. No firmware whitelist.
+// DB changes every bank on dual-bank firmware, so it cannot implement the
+// existing single-bank adjustment button without a different user action.
+enum class LearnedSettingOutcome {
+    NotSent, BeforeUnavailable, MultiBank, Limit, Refused, Uncertain,
+    ReadbackUnconfirmed, Confirmed, ResetReadbackUnconfirmed, ResetAdaptationsConfirmed
+};
+struct LearnedSettingResult {
+    LearnedSettingOutcome outcome=LearnedSettingOutcome::NotSent;
+    QByteArray before,after,ack;
+    int target=0;
+    bool recoveryRequired=false;
+};
+inline bool fullLearnedSettings(const QByteArray &p){
+    return (p.size()==8||p.size()==10)&&p.startsWith(QByteArray::fromHex("613a"));
+}
+inline int learnedSettingOffset(quint8 id){
+    return id==0xc5?2:id==0xc6?4:id==0xdb?6:-1;
+}
+inline QByteArray learnedSettingStepRequest(quint8 id,int direction,const QByteArray &before,int *target,
+                                          LearnedSettingOutcome *failure){
+    if(failure)*failure=LearnedSettingOutcome::NotSent;
+    const int offset=learnedSettingOffset(id);
+    if(offset<0||(direction!=1&&direction!=-1))return {};
+    if(!fullLearnedSettings(before)){
+        if(failure)*failure=LearnedSettingOutcome::BeforeUnavailable;return {};
+    }
+    if(id==0xdb&&before.size()!=8){
+        if(failure)*failure=LearnedSettingOutcome::MultiBank;return {};
+    }
+    const auto raw=u16(before,offset);
+    const int current=raw<0x8000u?int(raw):int(raw)-65536;
+    const int requested=current+direction; // one raw count per explicit click
+    if(requested<-32768||requested>32767){
+        if(failure)*failure=LearnedSettingOutcome::Limit;return {};
+    }
+    if(target)*target=requested;
+    const quint16 encoded=quint16(requested&0xffff);
+    QByteArray request;request.append(char(0x31));request.append(char(id));
+    request.append(char(encoded>>8));request.append(char(encoded&255));
+    return request;
+}
+inline bool learnedSettingMatches(quint8 id,int target,const QByteArray &before,const QByteArray &after){
+    const int offset=learnedSettingOffset(id);
+    return offset>=0&&fullLearnedSettings(before)&&fullLearnedSettings(after)&&
+        before.size()==after.size()&&u16(after,offset)==quint16(target&0xffff);
+}
+// A single explicit read-write-read transaction. ACK is not success.
+// No automatic retries, guessed calibration limits, RAM writes or session changes.
+template<class Exchange,class Stop>
+inline LearnedSettingResult adjustLearnedSetting2J(quint8 id,int direction,Exchange exchange,Stop stop){
+    using O=LearnedSettingOutcome;
+    using S=ReplyStatus;
+    LearnedSettingResult result;
+    if(learnedSettingOffset(id)<0||(direction!=1&&direction!=-1)||stop())return result;
+    const QByteArray read=QByteArray::fromHex("213a"),prefix=QByteArray::fromHex("613a");
+    bool sent=false;
+    const auto initial=exchange(read,prefix,400,&result.before,&sent);
+    if(initial!=S::Positive||stop()){
+        result.outcome=O::BeforeUnavailable;
+        result.recoveryRequired=initial==S::Timeout&&sent;
+        return result;
+    }
+    const auto request=learnedSettingStepRequest(id,direction,result.before,&result.target,&result.outcome);
+    if(request.isEmpty()||stop())return result;
+    QByteArray expected;expected.append(char(0x71));expected.append(char(id));
+    sent=false;
+    const auto status=exchange(request,expected,1000,&result.ack,&sent);
+    const bool acknowledged=(status==S::Positive||status==S::StoppedPositive)&&result.ack==expected;
+    result.recoveryRequired=mutationUncertain(sent,acknowledged,status,result.ack);
+    if(!acknowledged){
+        result.outcome=mutationRefused(status,result.ack)?O::Refused:sent?O::Uncertain:O::NotSent;
+        return result;
+    }
+    result.outcome=O::ReadbackUnconfirmed;
+    if(status!=S::Positive||stop())return result;
+    sent=false;
+    const auto verify=exchange(read,prefix,400,&result.after,&sent);
+    if(verify==S::Timeout&&sent)result.recoveryRequired=true;
+    if(verify==S::Positive&&!stop()&&learnedSettingMatches(id,result.target,result.before,result.after))
+        result.outcome=O::Confirmed;
+    return result;
+}
+
 // T07: explicitly requested ROM checksum only. Analog/RAM startup
 // checks are independent. Never retry a start with an ambiguous receipt.
 template<class Exchange,class Stop>
@@ -1797,7 +1882,8 @@ inline bool ramFieldNeededByScope(const QString &key,int scope){
     switch(scope){
     case Full:return true;
     case Injection:return key.startsWith(QStringLiteral("injection_"));
-    case Settings:return key.startsWith(QStringLiteral("ignition_"))&&key.endsWith(QStringLiteral("_deg"));
+    case Settings:return (key.startsWith(QStringLiteral("ignition_"))&&key.endsWith(QStringLiteral("_deg")))||
+        key==QStringLiteral("idle_learned_base_steps");
     case Actuators:return MemsStructuredSample::idleMonitoring2JField(key);
     case Errors:return MemsStructuredSample::complementaryLambda2JField(key)||
         MemsStructuredSample::complementaryBackup2JField(key)||
@@ -3780,6 +3866,31 @@ public:
     {
         return testOutputRequest(0xb1,purgeForceRequest(hundredthsPercent),
             purgeReleaseRequest(),DiscreteOutputState::ForcedParameter,cancelled);
+    }
+
+    // Keep the entire adjustment on this serial owner, between polling cycles.
+    LearnedSettingResult adjustLearnedSetting(quint8 id,int direction,const std::function<bool()> &cancelled)
+    {
+        if(!prepareExplicitMutation(cancelled,true))return {};
+        const auto stop=[&](){return cancelled()||!transportUsable()||manualReconnectRequiredAfterActuation();};
+        const auto result=adjustLearnedSetting2J(id,direction,
+            [&](const QByteArray &request,const QByteArray &positive,int timeout,QByteArray *response,bool *sent){
+                const bool reading=request==QByteArray::fromHex("213a");
+                if(reading)beginMeasurementAttempt(&m_values,0x3A);
+                const auto status=exchange(request,positive,timeout,cancelled,response,sent,nullptr,nullptr,true);
+                if(reading){
+                    if(status==Status::Positive||status==Status::StoppedPositive)
+                        decodeMeasurement(0x3A,*response,&m_values);
+                    else if(status==Status::Negative||status==Status::StoppedNegative)
+                        retainReadRefusal(&m_values,request,*response);
+                }else if(*sent&&!mutationRefused(status,*response)){
+                    // A submitted write invalidates the old values until readback.
+                    beginMeasurementAttempt(&m_values,0x3A);
+                }
+                return status;
+            },stop);
+        if(result.recoveryRequired)m_mutationRecoveryRequired=true;
+        return result;
     }
 
     // C9 resets the learned-data page (lot 122), independently of CB.

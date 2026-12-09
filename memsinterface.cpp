@@ -291,6 +291,12 @@ void MEMSInterface::onResetECURequested()
             // ACK is not proof of completed reset. No false success or
             // false assertion that the ECU did not execute the command.
             emit resetCommandDiagnostic(QStringLiteral("RESET2J_C9_ACQUITTE_RELECTURE_NON_CONCLUANTE"));
+            if(!cancelled()){
+                emit dataReady();
+                emit settings2JResult(int(readback.adaptationsLive&&readback.adaptationsAtDefaults()?
+                    Mems2JProtocol::LearnedSettingOutcome::ResetAdaptationsConfirmed:
+                    Mems2JProtocol::LearnedSettingOutcome::ResetReadbackUnconfirmed));
+            }
         }
         return;
     }
@@ -1344,8 +1350,32 @@ void MEMSInterface::onFuelInjectorTest()
     if(!received)emit errorSendingCommand();
   }
 }
+void MEMSInterface::adjustLearnedSetting2J(uint8_t id,int direction)
+{
+    using O=Mems2JProtocol::LearnedSettingOutcome;
+    const auto cancelled=[this](){return m_shutdownRequested.loadAcquire()!=0||m_disconnectRequested.loadAcquire()!=0;};
+    if(ecuFamily()!=MemsEcuFamily::Mems2J||!isConnected()||!m_mems2j||!m_mems2j->isOpen()||
+       m_stopPolling||cancelled()||property("injectionRamTestRunning").toBool()||
+       property("mappedInjectionModeActive").toBool()){
+        if(!cancelled())emit settings2JResult(int(O::NotSent));
+        return;
+    }
+    const auto result=m_mems2j->adjustLearnedSetting(id,direction,cancelled);
+    const auto after=m_mems2j->values();
+    {QMutexLocker locker(&m_dataMutex);m_mems2jValues=after;m_mems2jFaults=m_mems2j->faults();}
+    emit resetCommandDiagnostic(QStringLiteral("REGLAGE2J_31%1_ETAT=%2_CIBLE=%3_AVANT=%4_ACK=%5_APRES=%6")
+        .arg(id,2,16,QLatin1Char('0')).arg(int(result.outcome)).arg(result.target)
+        .arg(QString::fromLatin1(result.before.toHex()),QString::fromLatin1(result.ack.toHex()),QString::fromLatin1(result.after.toHex())));
+    if(result.recoveryRequired||m_mems2j->manualReconnectRequiredAfterActuation())m_stopPolling=true;
+    if(!cancelled()){
+        emit dataReady();
+        emit settings2JResult(int(result.outcome));
+    }
+}
+
 void MEMSInterface::on_m_fuel_trim_plusButton_clicked()
 {
+ if(ecuFamily()==MemsEcuFamily::Mems2J){adjustLearnedSetting2J(0xdb,+1);return;}
  if (m_initComplete && mems_is_connected(&m_memsinfo))
  {
      if (!guardedMemsTestActuator(MEMS_FuelTrimPlus,NULL))
@@ -1358,6 +1388,7 @@ void MEMSInterface::on_m_fuel_trim_plusButton_clicked()
 
  void MEMSInterface::on_m_fuel_trim_minusButton_clicked()
  {
+     if(ecuFamily()==MemsEcuFamily::Mems2J){adjustLearnedSetting2J(0xdb,-1);return;}
   if (m_initComplete && mems_is_connected(&m_memsinfo))
   {
       if (!guardedMemsTestActuator( MEMS_FuelTrimMinus, NULL))
@@ -1391,6 +1422,7 @@ void MEMSInterface::on_m_fuel_trim_plusButton_clicked()
 
     void MEMSInterface::on_m_idle_speed_plusButton_clicked()
     {
+     if(ecuFamily()==MemsEcuFamily::Mems2J){adjustLearnedSetting2J(0xc6,+1);return;}
      if (m_initComplete && mems_is_connected(&m_memsinfo))
      {
          if (!guardedMemsTestActuator(MEMS_IdleSpeedPlus, NULL))
@@ -1402,6 +1434,7 @@ void MEMSInterface::on_m_fuel_trim_plusButton_clicked()
 
     void MEMSInterface::on_m_idle_speed_minusButton_clicked()
     {
+     if(ecuFamily()==MemsEcuFamily::Mems2J){adjustLearnedSetting2J(0xc6,-1);return;}
      if (m_initComplete && mems_is_connected(&m_memsinfo))
      {
          if (!guardedMemsTestActuator(MEMS_IdleSpeedMinus, NULL))
@@ -1412,6 +1445,7 @@ void MEMSInterface::on_m_fuel_trim_plusButton_clicked()
     }
     void MEMSInterface::on_m_ignition_advance_plusButton_clicked()
     {
+     if(ecuFamily()==MemsEcuFamily::Mems2J){adjustLearnedSetting2J(0xc5,+1);return;}
      if (m_initComplete && mems_is_connected(&m_memsinfo))
      {
          if (!guardedMemsTestActuator(MEMS_IgnitionAdvancePlus, NULL))
@@ -1422,6 +1456,7 @@ void MEMSInterface::on_m_fuel_trim_plusButton_clicked()
     }
     void MEMSInterface::on_m_ignition_advance_minusButton_clicked()
     {
+     if(ecuFamily()==MemsEcuFamily::Mems2J){adjustLearnedSetting2J(0xc5,-1);return;}
      if (m_initComplete && mems_is_connected(&m_memsinfo))
      {
          if (!guardedMemsTestActuator(MEMS_IgnitionAdvanceMinus, NULL))

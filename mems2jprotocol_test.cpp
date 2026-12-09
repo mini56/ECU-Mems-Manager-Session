@@ -919,6 +919,47 @@ int main(int argc, char **argv)
         }
         ok&=require(fullAddress&&unmatchedAddress&&refusedAddress,"2J experimental evidence never truncates the upper address byte");
     }
+    // Real learned-setting requests use signed raw counts and one fresh
+    // 61/3A before/after, independent of firmware identification.
+    {
+        using O=LearnedSettingOutcome;using S=ReplyStatus;
+        const QByteArray before=QByteArray::fromHex("613affff00000000");
+        int target=0;O failure=O::NotSent;
+        ok&=require(learnedSettingStepRequest(0xc5,+1,before,&target,&failure)==QByteArray::fromHex("31c50000")&&target==0&&
+            learnedSettingStepRequest(0xc6,-1,before,&target,&failure)==QByteArray::fromHex("31c6ffff")&&target==-1&&
+            learnedSettingStepRequest(0xdb,+1,before,&target,&failure)==QByteArray::fromHex("31db0001")&&target==1,
+            "2J signed settings C5/C6/DB one raw step, big endian");
+        ok&=require(learnedSettingStepRequest(0xdb,+1,before+QByteArray::fromHex("0000"),&target,&failure).isEmpty()&&failure==O::MultiBank,
+            "2J DB cannot silently change second injection bank");
+        ok&=require(learnedSettingStepRequest(0xc5,+1,QByteArray::fromHex("613a7fff00000000"),&target,&failure).isEmpty()&&failure==O::Limit&&
+            learnedSettingStepRequest(0xc5,-1,QByteArray::fromHex("613a800000000000"),&target,&failure).isEmpty()&&failure==O::Limit&&
+            learnedSettingStepRequest(0xc5,+1,before.left(6),&target,&failure).isEmpty()&&failure==O::BeforeUnavailable,
+            "2J settings no overflow or write from incomplete read");
+        const auto run=[&](S mutation,const QByteArray &ack,S verify,const QByteArray &after,bool firstValid=true){
+            QList<QByteArray> requests;
+            auto result=adjustLearnedSetting2J(0xc6,+1,[&](const QByteArray &request,const QByteArray &,int,QByteArray *response,bool *sent){
+                requests.append(request);*sent=true;
+                if(requests.size()==1){*response=firstValid?before:before.left(6);return S::Positive;}
+                if(requests.size()==2){*response=ack;return mutation;}
+                *response=after;return verify;
+            },[](){return false;});
+            return qMakePair(result,requests);
+        };
+        const auto good=run(S::Positive,QByteArray::fromHex("71c6"),S::Positive,QByteArray::fromHex("613affff00010000"));
+        ok&=require(good.first.outcome==O::Confirmed&&good.second==QList<QByteArray>{QByteArray::fromHex("213a"),QByteArray::fromHex("31c60001"),QByteArray::fromHex("213a")},
+            "2J settings fresh read exact write exact readback, no repeated mutation");
+        const auto unchanged=run(S::Positive,QByteArray::fromHex("71c6"),S::Positive,before);
+        const auto refusal=run(S::Negative,QByteArray::fromHex("7f3110"),S::Positive,before);
+        const auto lost=run(S::Timeout,{},S::Positive,before);
+        const auto invalid=run(S::Positive,QByteArray::fromHex("71c6"),S::Positive,before,false);
+        const auto lostRead=run(S::Positive,QByteArray::fromHex("71c6"),S::Timeout,{});
+        ok&=require(unchanged.first.outcome==O::ReadbackUnconfirmed&&unchanged.second.size()==3&&
+            refusal.first.outcome==O::Refused&&refusal.second.size()==2&&!refusal.first.recoveryRequired&&
+            lost.first.outcome==O::Uncertain&&lost.first.recoveryRequired&&lost.second.size()==2&&
+            invalid.first.outcome==O::BeforeUnavailable&&invalid.second.size()==1&&
+            lostRead.first.outcome==O::ReadbackUnconfirmed&&lostRead.first.recoveryRequired,
+            "2J settings refusal, ACK without change, lost ACK and readback kept distinct");
+    }
     ok&=require(frame(learnedDataResetRequest())==QByteArray::fromHex("0231c9fc"),"2J learned-data reset frame");
     {
         QByteArray payload;
@@ -5167,7 +5208,7 @@ int main(int argc, char **argv)
             }
             ok&=require(ramWindowNeededByScope(window,Full)&&!ramWindowNeededByScope(window,Overview),"228 full RAM coverage retained; no overview background RAM");
         }
-        ok&=require(fuel==4&&advance==1&&idle==4,"228 only relevant injection, advance and idle windows selected");
+        ok&=require(fuel==4&&advance==2&&idle==4,"228 only relevant injection, advance, learned hot idle and idle windows selected");
         Ram2JTracker tracker;QVariantMap values;
         const QString identity=QStringLiteral("ADJMP002");
         const auto first=tracker.beginBackground(identity,&values,true,Settings);

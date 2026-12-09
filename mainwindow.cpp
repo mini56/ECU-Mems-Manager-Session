@@ -769,6 +769,28 @@ void MainWindow::setupWidgets()
           [](const QString &detail) { EcuCommunicationLog::note(detail); });
   connect(m_mems, &MEMSInterface::resetCommandDiagnostic, this,
           [](const QString &detail) { EcuCommunicationLog::note(detail); });
+  connect(m_mems,&MEMSInterface::settings2JResult,this,[this](int outcome){
+      if(m_closing||m_mems->ecuFamily()!=MemsEcuFamily::Mems2J)return;
+      using O=Mems2JProtocol::LearnedSettingOutcome;
+      const QString lang=I18n::language();
+      const int l=lang=="en"?1:lang=="de"?2:lang=="es"?3:lang=="it"?4:lang=="pt"?5:0;
+      static const char *messages[][6]={
+          {"Commande non envoyée.","Command not sent.","Befehl nicht gesendet.","Orden no enviada.","Comando non inviato.","Comando não enviado."},
+          {"Lecture préalable 61/3A indisponible : aucune modification envoyée.","Initial 61/3A reading unavailable: no change sent.","Vorherige Abfrage 61/3A fehlt: keine Änderung gesendet.","Lectura previa 61/3A no disponible: no se envió ningún cambio.","Lettura iniziale 61/3A non disponibile: nessuna modifica inviata.","Leitura inicial 61/3A indisponível: nenhuma alteração enviada."},
+          {"Adaptation sur deux bancs : cette commande ne règle pas uniquement le banc 1.","Two-bank adaptation: this command does not adjust bank 1 alone.","Zweibank-Adaption: dieser Befehl ändert nicht nur Bank 1.","Adaptación de dos bancos: esta orden no ajusta solo el banco 1.","Adattamento a due banchi: il comando non regola solo il banco 1.","Adaptação de dois bancos: este comando não regula apenas o banco 1."},
+          {"Limite du mot de réglage atteinte.","Setting word limit reached.","Grenze des Einstellworts erreicht.","Límite de la palabra de ajuste alcanzado.","Limite della parola di regolazione raggiunto.","Limite da palavra de ajuste atingido."},
+          {"Modification refusée par le calculateur.","Change refused by ECU.","Änderung vom Steuergerät abgelehnt.","Cambio rechazado por la ECU.","Modifica rifiutata dalla centralina.","Alteração recusada pela ECU."},
+          {"Émission incertaine : aucune répétition automatique.","Submission uncertain: no automatic retry.","Übertragung ungewiss: keine automatische Wiederholung.","Envío incierto: sin reintento automático.","Invio incerto: nessun nuovo tentativo automatico.","Envio incerto: sem repetição automática."},
+          {"Commande acquittée, modification non confirmée par relecture.","Command acknowledged, change not confirmed by readback.","Befehl quittiert, Änderung durch Rücklesen nicht bestätigt.","Orden aceptada, cambio no confirmado por relectura.","Comando accettato, modifica non confermata dalla rilettura.","Comando aceite, alteração não confirmada pela releitura."},
+          {"Réglage confirmé par relecture ECU.","Setting confirmed by ECU readback.","Einstellung durch Rücklesen bestätigt.","Ajuste confirmado por relectura de la ECU.","Regolazione confermata dalla rilettura ECU.","Ajuste confirmado pela releitura da ECU."},
+          {"Réinitialisation acquittée, résultat non confirmé par relecture.","Reset acknowledged, result not confirmed by readback.","Rücksetzung quittiert, Ergebnis nicht durch Rücklesen bestätigt.","Reinicio aceptado, resultado no confirmado por relectura.","Ripristino accettato, risultato non confermato dalla rilettura.","Reposição aceite, resultado não confirmado pela releitura."},
+          {"Adaptations relues à zéro ; effacement des historiques non confirmé.","Adaptations read back as zero; clearing stored faults not confirmed.","Adaptionen als null gelesen; Löschen der gespeicherten Fehler nicht bestätigt.","Adaptaciones releídas a cero; borrado de históricos no confirmado.","Adattamenti riletti a zero; cancellazione dello storico non confermata.","Adaptações relidas a zero; limpeza do histórico não confirmada."}
+      };
+      if(outcome<0||outcome>=int(sizeof(messages)/sizeof(messages[0])))return;
+      const QString message=QString::fromUtf8(messages[outcome][l]);
+      statusBar()->showMessage(message,6000);
+      if(outcome!=int(O::Confirmed))QMessageBox::information(this,QStringLiteral("MEMS 2J"),message,QMessageBox::Ok);
+  });
   connect(m_mems, &MEMSInterface::adjustmentsSaveAcknowledged, this, [this]() {
       QMessageBox::information(this, I18n::text(7080), I18n::text(7081));
   });
@@ -1823,7 +1845,7 @@ void MainWindow::renderStructuredPresentation(MemsEcuFamily sampleFamily,const Q
     setPartialLamp(m_ui->m_idleSwitchLed,structuredLamp("throttle_closed"));
     setPartialLamp(m_ui->m_closedLoopLed,structuredLamp("closed_loop"));
     if(is2J){
-      // Read-only adjustment values from 61/3A, not ROSCO commands or scales.
+      // Read back actual adjustment values from 61/3A, not ROSCO scales.
       const auto number=[&](const char *name,int decimals){
           double v=0;
           return MemsStructuredSample::numeric2J(values,QString::fromLatin1(name),now,&v)?
@@ -1839,7 +1861,7 @@ void MainWindow::renderStructuredPresentation(MemsEcuFamily sampleFamily,const Q
       m_ui->emi_shorttermftrim->setToolTip(QStringLiteral("61/3A — fa_adapt_offset[1]"));
       m_ui->e_FuelTrim_lcd->display(number("injection_adaptation_us",0));
       if(auto *unit=findChild<QLabel*>(QStringLiteral("session217InjectionUnit")))unit->setText(QStringLiteral("µs"));
-      m_ui->e_IdleDecay_lcd->display(QStringLiteral("--"));
+      m_ui->e_IdleDecay_lcd->display(number("idle_learned_base_steps",1));
       m_ui->e_IdleSpeed_lcd->display(number("idle_target_correction_rpm",0));
       m_ui->e_IgnitionAdvance_lcd->display(number("ignition_correction_deg",1));
       m_ui->m_long_trim_label->setText(I18n::mems2JFieldLabel(QStringLiteral("injection_adaptation_us")));
@@ -3301,6 +3323,14 @@ void MainWindow::onConnect()
   m_ui->m_saveAdjustmentsButton->setEnabled(roscoCommands);
   m_ui->m_resetAdjustmentsButton->setEnabled(roscoCommands);
   m_ui->m_resetECUButton->setEnabled(roscoCommands||family==MemsEcuFamily::Mems2J);
+  if(family==MemsEcuFamily::Mems2J){
+      // These six existing buttons now dispatch C5/C6/DB in the serial worker.
+      // No legacy commands, firmware gate or speculative save/reset operation.
+      for(auto *button:{m_ui->m_fuel_trim_plusButton,m_ui->m_fuel_trim_minusButton,
+                        m_ui->m_idle_speed_plusButton,m_ui->m_idle_speed_minusButton,
+                        m_ui->m_ignition_advance_plusButton,m_ui->m_ignition_advance_minusButton})
+          button->setEnabled(true);
+  }
   update2JActuatorControls(this,family==MemsEcuFamily::Mems2J,true);
   refreshConnectionHeader();
 }

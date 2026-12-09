@@ -188,6 +188,7 @@ signals:
     void adjustmentsSaveAcknowledged();
     void adjustmentsSaveDiagnostic(QString detail);
     void resetCommandDiagnostic(QString detail);
+    void settings2JResult(int outcome);
     void adjustmentsResetSuccess();
     void ECUResetSuccess();
     void failedToConnect(QString dev);
@@ -338,6 +339,7 @@ private:
     bool guardedClearFaults();
     bool guardedResetCommand(uint8_t command, uint8_t *reply);
     void executeResetCommand(uint8_t command);
+    void adjustLearnedSetting2J(uint8_t id,int direction);
 };
 
 #endif // MEMSINTERFACE_H
