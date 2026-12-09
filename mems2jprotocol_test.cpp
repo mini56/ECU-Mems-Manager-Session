@@ -969,7 +969,7 @@ int main(int argc, char **argv)
             auto result=manageLearnedSettings2J(operation,[&](const QByteArray &request,const QByteArray &,int,QByteArray *response,bool *sent){
                 requests.append(request);*sent=true;
                 if(request==QByteArray::fromHex("213a")){*response=current;return S::Positive;}
-                const int id=byte(request,1);
+                const int id=Mems2JProtocol::byte(request,1);
                 if(id==failId){*response=timeout?QByteArray{}:QByteArray::fromHex("7f3110");return timeout?S::Timeout:S::Negative;}
                 const int offset=learnedSettingOffset(quint8(id));
                 current[offset]=request.at(2);current[offset+1]=request.at(3);
