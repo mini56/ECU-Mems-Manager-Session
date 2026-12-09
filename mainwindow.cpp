@@ -784,7 +784,10 @@ void MainWindow::setupWidgets()
           {"Commande acquittée, modification non confirmée par relecture.","Command acknowledged, change not confirmed by readback.","Befehl quittiert, Änderung durch Rücklesen nicht bestätigt.","Orden aceptada, cambio no confirmado por relectura.","Comando accettato, modifica non confermata dalla rilettura.","Comando aceite, alteração não confirmada pela releitura."},
           {"Réglage confirmé par relecture ECU.","Setting confirmed by ECU readback.","Einstellung durch Rücklesen bestätigt.","Ajuste confirmado por relectura de la ECU.","Regolazione confermata dalla rilettura ECU.","Ajuste confirmado pela releitura da ECU."},
           {"Réinitialisation acquittée, résultat non confirmé par relecture.","Reset acknowledged, result not confirmed by readback.","Rücksetzung quittiert, Ergebnis nicht durch Rücklesen bestätigt.","Reinicio aceptado, resultado no confirmado por relectura.","Ripristino accettato, risultato non confermato dalla rilettura.","Reposição aceite, resultado não confirmado pela releitura."},
-          {"Adaptations relues à zéro ; effacement des historiques non confirmé.","Adaptations read back as zero; clearing stored faults not confirmed.","Adaptionen als null gelesen; Löschen der gespeicherten Fehler nicht bestätigt.","Adaptaciones releídas a cero; borrado de históricos no confirmado.","Adattamenti riletti a zero; cancellazione dello storico non confermata.","Adaptações relidas a zero; limpeza do histórico não confirmada."}
+          {"Adaptations relues à zéro ; effacement des historiques non confirmé.","Adaptations read back as zero; clearing stored faults not confirmed.","Adaptionen als null gelesen; Löschen der gespeicherten Fehler nicht bestätigt.","Adaptaciones releídas a cero; borrado de históricos no confirmado.","Adattamenti riletti a zero; cancellazione dello storico non confermata.","Adaptações relidas a zero; limpeza do histórico não confirmada."},
+          {"Demande de sauvegarde acquittée, corrections relues inchangées. Écriture non volatile non vérifiée.","Save request acknowledged, corrections read back unchanged. Nonvolatile write not verified.","Speicheranforderung quittiert, Korrekturen unverändert zurückgelesen. Nichtflüchtiger Schreibvorgang nicht bestätigt.","Solicitud de guardado aceptada, correcciones releídas sin cambios. Escritura no volátil no verificada.","Richiesta di salvataggio accettata, correzioni rilette invariate. Scrittura non volatile non verificata.","Pedido de gravação aceite, correções relidas sem alterações. Escrita não volátil não verificada."},
+          {"Corrections d'allumage, régime et injection relues à zéro. Position de base apprise non réinitialisée.","Ignition, idle-speed and injection corrections read back as zero. Learned base position not reset.","Zündungs-, Leerlaufdrehzahl- und Einspritzkorrekturen als null zurückgelesen. Erlernte Grundposition nicht zurückgesetzt.","Correcciones de encendido, ralentí e inyección releídas a cero. Posición base aprendida no reiniciada.","Correzioni di accensione, regime minimo e iniezione rilette a zero. Posizione base appresa non azzerata.","Correções de ignição, ralenti e injeção relidas a zero. Posição base aprendida não reiniciada."},
+          {"Réinitialisation des corrections incomplète ou non confirmée. Consulter les valeurs relues.","Correction reset incomplete or unconfirmed. Check the readback values.","Rücksetzung der Korrekturen unvollständig oder unbestätigt. Rücklesewerte prüfen.","Reinicio de correcciones incompleto o no confirmado. Consulte los valores releídos.","Azzeramento delle correzioni incompleto o non confermato. Controllare i valori riletti.","Reposição das correções incompleta ou não confirmada. Consulte os valores relidos."}
       };
       if(outcome<0||outcome>=int(sizeof(messages)/sizeof(messages[0])))return;
       const QString message=QString::fromUtf8(messages[outcome][l]);
@@ -3320,12 +3323,12 @@ void MainWindow::onConnect()
                            family==MemsEcuFamily::Mems19;
   m_ui->m_clearFaultsButton->setEnabled(true);
   m_ui->m_clearRecordedAnomalies->setEnabled(true);
-  m_ui->m_saveAdjustmentsButton->setEnabled(roscoCommands);
-  m_ui->m_resetAdjustmentsButton->setEnabled(roscoCommands);
+  m_ui->m_saveAdjustmentsButton->setEnabled(roscoCommands||family==MemsEcuFamily::Mems2J);
+  m_ui->m_resetAdjustmentsButton->setEnabled(roscoCommands||family==MemsEcuFamily::Mems2J);
   m_ui->m_resetECUButton->setEnabled(roscoCommands||family==MemsEcuFamily::Mems2J);
   if(family==MemsEcuFamily::Mems2J){
       // These six existing buttons now dispatch C5/C6/DB in the serial worker.
-      // No legacy commands, firmware gate or speculative save/reset operation.
+      // No legacy commands or firmware gate; save/reset corrections use the same serial owner.
       for(auto *button:{m_ui->m_fuel_trim_plusButton,m_ui->m_fuel_trim_minusButton,
                         m_ui->m_idle_speed_plusButton,m_ui->m_idle_speed_minusButton,
                         m_ui->m_ignition_advance_plusButton,m_ui->m_ignition_advance_minusButton})

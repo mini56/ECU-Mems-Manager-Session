@@ -960,6 +960,47 @@ int main(int argc, char **argv)
             lostRead.first.outcome==O::ReadbackUnconfirmed&&lostRead.first.recoveryRequired,
             "2J settings refusal, ACK without change, lost ACK and readback kept distinct");
     }
+    // Explicit save reasserts the current ignition correction to request
+    // storage. Explicit correction reset never sends C9 or clears DTCs.
+    {
+        using O=LearnedSettingOutcome;using S=ReplyStatus;using P=LearnedSettingsOperation;
+        const auto run=[&](P operation,QByteArray current,int failId=-1,bool timeout=false,bool changedSave=false){
+            QList<QByteArray> requests;
+            auto result=manageLearnedSettings2J(operation,[&](const QByteArray &request,const QByteArray &,int,QByteArray *response,bool *sent){
+                requests.append(request);*sent=true;
+                if(request==QByteArray::fromHex("213a")){*response=current;return S::Positive;}
+                const int id=byte(request,1);
+                if(id==failId){*response=timeout?QByteArray{}:QByteArray::fromHex("7f3110");return timeout?S::Timeout:S::Negative;}
+                const int offset=learnedSettingOffset(quint8(id));
+                current[offset]=request.at(2);current[offset+1]=request.at(3);
+                if(id==0xdb&&current.size()==10){current[8]=request.at(2);current[9]=request.at(3);}
+                if(changedSave&&operation==P::Save)current[5]=char(1);
+                *response=QByteArray::fromHex("71")+request.mid(1,1);return S::Positive;
+            },[](){return false;});
+            return qMakePair(result,requests);
+        };
+        const auto save=run(P::Save,QByteArray::fromHex("613affff00000005"));
+        ok&=require(save.first.outcome==O::SaveRequested&&save.second==QList<QByteArray>{
+            QByteArray::fromHex("213a"),QByteArray::fromHex("31c5ffff"),QByteArray::fromHex("213a")},
+            "2J save requests storage without altering a correction");
+        const auto drift=run(P::Save,QByteArray::fromHex("613affff00000005"),-1,false,true);
+        const auto lost=run(P::Save,QByteArray::fromHex("613affff00000005"),0xc5,true);
+        ok&=require(drift.first.outcome==O::ReadbackUnconfirmed&&lost.first.outcome==O::Uncertain&&
+            lost.first.recoveryRequired&&lost.second.size()==2,"2J save does not claim persistence or retry ambiguous ACK");
+        const auto reset=run(P::ResetCorrections,QByteArray::fromHex("613affff000200030004"));
+        ok&=require(reset.first.outcome==O::ResetCorrectionsConfirmed&&reset.second==QList<QByteArray>{
+            QByteArray::fromHex("213a"),QByteArray::fromHex("31c50000"),QByteArray::fromHex("213a"),
+            QByteArray::fromHex("31c60000"),QByteArray::fromHex("213a"),QByteArray::fromHex("31db0000"),
+            QByteArray::fromHex("213a")}&&learnedAdaptationsAtDefaults(reset.first.after),
+            "2J targeted reset both banks, readback each, no C9");
+        const auto refused=run(P::ResetCorrections,QByteArray::fromHex("613affff00020003"),0xdb);
+        const auto already=run(P::ResetCorrections,QByteArray::fromHex("613a000000000000"));
+        const auto invalid=run(P::ResetCorrections,QByteArray::fromHex("613a0000"));
+        ok&=require(refused.first.outcome==O::ResetCorrectionsIncomplete&&!refused.first.recoveryRequired&&
+            refused.second.size()==6&&already.first.outcome==O::ResetCorrectionsConfirmed&&already.second.size()==1&&
+            invalid.first.outcome==O::BeforeUnavailable&&invalid.second.size()==1,
+            "2J targeted reset partial, already default and invalid read distinguished");
+    }
     ok&=require(frame(learnedDataResetRequest())==QByteArray::fromHex("0231c9fc"),"2J learned-data reset frame");
     {
         QByteArray payload;

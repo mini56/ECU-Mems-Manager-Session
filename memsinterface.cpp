@@ -93,6 +93,7 @@ void MEMSInterface::onSaveAdjustmentsRequested()
     }
 
     const MemsEcuFamily family = ecuFamily();
+    if(family==MemsEcuFamily::Mems2J){manageLearnedSettings2J(false);return;}
     if (family != MemsEcuFamily::Rosco13_16 && family != MemsEcuFamily::Mems19) {
         emit errorSendingCommand();
         return;
@@ -254,6 +255,7 @@ void MEMSInterface::executeResetCommand(uint8_t command)
  */
 void MEMSInterface::onResetAdjustmentsRequested()
 {
+    if(ecuFamily()==MemsEcuFamily::Mems2J){manageLearnedSettings2J(true);return;}
     executeResetCommand(0x0Fu);
 }
 
@@ -1366,6 +1368,33 @@ void MEMSInterface::adjustLearnedSetting2J(uint8_t id,int direction)
     emit resetCommandDiagnostic(QStringLiteral("REGLAGE2J_31%1_ETAT=%2_CIBLE=%3_AVANT=%4_ACK=%5_APRES=%6")
         .arg(id,2,16,QLatin1Char('0')).arg(int(result.outcome)).arg(result.target)
         .arg(QString::fromLatin1(result.before.toHex()),QString::fromLatin1(result.ack.toHex()),QString::fromLatin1(result.after.toHex())));
+    if(result.recoveryRequired||m_mems2j->manualReconnectRequiredAfterActuation())m_stopPolling=true;
+    if(!cancelled()){
+        emit dataReady();
+        emit settings2JResult(int(result.outcome));
+    }
+}
+
+void MEMSInterface::manageLearnedSettings2J(bool reset)
+{
+    using O=Mems2JProtocol::LearnedSettingOutcome;
+    using Operation=Mems2JProtocol::LearnedSettingsOperation;
+    const auto cancelled=[this](){return m_shutdownRequested.loadAcquire()!=0||m_disconnectRequested.loadAcquire()!=0;};
+    if(ecuFamily()!=MemsEcuFamily::Mems2J||!isConnected()||!m_mems2j||!m_mems2j->isOpen()||
+       m_stopPolling||cancelled()||property("injectionRamTestRunning").toBool()||
+       property("mappedInjectionModeActive").toBool()){
+        if(!cancelled())emit settings2JResult(int(O::NotSent));
+        return;
+    }
+    const auto result=m_mems2j->adjustLearnedSetting(0,0,cancelled,
+        reset?Operation::ResetCorrections:Operation::Save);
+    const auto after=m_mems2j->values();
+    {QMutexLocker locker(&m_dataMutex);m_mems2jValues=after;m_mems2jFaults=m_mems2j->faults();}
+    const QString detail=QStringLiteral("REGLAGE2J_%1_ETAT=%2_AVANT=%3_ACK=%4_DERNIERE_RELECTURE=%5")
+        .arg(reset?QStringLiteral("RESET_CORRECTIONS"):QStringLiteral("SAVE_REQUEST"))
+        .arg(int(result.outcome)).arg(QString::fromLatin1(result.before.toHex()),
+        QString::fromLatin1(result.ack.toHex()),QString::fromLatin1(result.after.toHex()));
+    if(reset)emit resetCommandDiagnostic(detail);else emit adjustmentsSaveDiagnostic(detail);
     if(result.recoveryRequired||m_mems2j->manualReconnectRequiredAfterActuation())m_stopPolling=true;
     if(!cancelled()){
         emit dataReady();

@@ -1514,8 +1514,10 @@ inline bool mutationReadInterrupted(ReplyStatus status,bool mayHaveSent,bool sto
 // existing single-bank adjustment button without a different user action.
 enum class LearnedSettingOutcome {
     NotSent, BeforeUnavailable, MultiBank, Limit, Refused, Uncertain,
-    ReadbackUnconfirmed, Confirmed, ResetReadbackUnconfirmed, ResetAdaptationsConfirmed
+    ReadbackUnconfirmed, Confirmed, ResetReadbackUnconfirmed, ResetAdaptationsConfirmed,
+    SaveRequested, ResetCorrectionsConfirmed, ResetCorrectionsIncomplete
 };
+enum class LearnedSettingsOperation { Step, Save, ResetCorrections };
 struct LearnedSettingResult {
     LearnedSettingOutcome outcome=LearnedSettingOutcome::NotSent;
     QByteArray before,after,ack;
@@ -1590,6 +1592,70 @@ inline LearnedSettingResult adjustLearnedSetting2J(quint8 id,int direction,Excha
     if(verify==S::Timeout&&sent)result.recoveryRequired=true;
     if(verify==S::Positive&&!stop()&&learnedSettingMatches(id,result.target,result.before,result.after))
         result.outcome=O::Confirmed;
+    return result;
+}
+
+// C5 requests a nonvolatile page update even when writing its current value
+// (T03-B: all nine examined handlers). A matching 61/3A is not EEPROM proof.
+// ResetCorrections uses the individual setters, NOT C9 (which also resets
+// history and other learned data). DB may reset both banks because this
+// explicit operation targets every correction, not just bank 1.
+template<class Exchange,class Stop>
+inline LearnedSettingResult manageLearnedSettings2J(LearnedSettingsOperation operation,Exchange exchange,Stop stop){
+    using O=LearnedSettingOutcome;
+    using S=ReplyStatus;
+    LearnedSettingResult result;
+    if((operation!=LearnedSettingsOperation::Save&&operation!=LearnedSettingsOperation::ResetCorrections)||stop())return result;
+    const bool reset=operation==LearnedSettingsOperation::ResetCorrections;
+    const QByteArray read=QByteArray::fromHex("213a"),prefix=QByteArray::fromHex("613a");
+    bool sent=false;
+    const auto first=exchange(read,prefix,400,&result.before,&sent);
+    if(first!=S::Positive||stop()||!fullLearnedSettings(result.before)){
+        result.outcome=O::BeforeUnavailable;
+        result.recoveryRequired=first==S::Timeout&&sent;
+        return result;
+    }
+    result.after=result.before;
+    bool submitted=false;
+    const auto fail=[&](O outcome){
+        result.outcome=reset&&submitted?O::ResetCorrectionsIncomplete:outcome;
+        return result;
+    };
+    for(const quint8 id:{quint8(0xc5),quint8(0xc6),quint8(0xdb)}){
+        if(!reset&&id!=0xc5)break;
+        if(stop())return fail(O::NotSent);
+        const int offset=learnedSettingOffset(id);
+        const quint16 current=u16(result.after,offset);
+        const bool secondBank=id==0xdb&&result.after.size()==10;
+        if(reset&&current==0&&(!secondBank||u16(result.after,8)==0))continue;
+        const quint16 target=reset?0:current;
+        result.target=target<0x8000u?int(target):int(target)-65536;
+        QByteArray request;request.append(char(0x31));request.append(char(id));
+        request.append(char(target>>8));request.append(char(target&255));
+        QByteArray expected;expected.append(char(0x71));expected.append(char(id));
+        sent=false;result.ack.clear();
+        const auto status=exchange(request,expected,1000,&result.ack,&sent);
+        const bool acknowledged=(status==S::Positive||status==S::StoppedPositive)&&result.ack==expected;
+        const bool refused=mutationRefused(status,result.ack);
+        result.recoveryRequired=mutationUncertain(sent,acknowledged,status,result.ack);
+        submitted|=acknowledged||(sent&&!refused);
+        if(!acknowledged)return fail(refused?O::Refused:sent?O::Uncertain:O::NotSent);
+        if(status!=S::Positive||stop())return fail(O::ReadbackUnconfirmed);
+        QByteArray observed;
+        sent=false;
+        const auto verify=exchange(read,prefix,400,&observed,&sent);
+        if(verify==S::Timeout&&sent)result.recoveryRequired=true;
+        if(verify!=S::Positive||stop()||!fullLearnedSettings(observed)||
+           observed.size()!=result.before.size())return fail(O::ReadbackUnconfirmed);
+        result.after=observed;
+        if(u16(observed,offset)!=target||(secondBank&&u16(observed,8)!=target))
+            return fail(O::ReadbackUnconfirmed);
+        if(!reset){
+            result.outcome=observed==result.before?O::SaveRequested:O::ReadbackUnconfirmed;
+            return result;
+        }
+    }
+    result.outcome=learnedAdaptationsAtDefaults(result.after)?O::ResetCorrectionsConfirmed:O::ResetCorrectionsIncomplete;
     return result;
 }
 
@@ -3869,12 +3935,12 @@ public:
     }
 
     // Keep the entire adjustment on this serial owner, between polling cycles.
-    LearnedSettingResult adjustLearnedSetting(quint8 id,int direction,const std::function<bool()> &cancelled)
+    LearnedSettingResult adjustLearnedSetting(quint8 id,int direction,const std::function<bool()> &cancelled,
+                                             LearnedSettingsOperation operation=LearnedSettingsOperation::Step)
     {
         if(!prepareExplicitMutation(cancelled,true))return {};
         const auto stop=[&](){return cancelled()||!transportUsable()||manualReconnectRequiredAfterActuation();};
-        const auto result=adjustLearnedSetting2J(id,direction,
-            [&](const QByteArray &request,const QByteArray &positive,int timeout,QByteArray *response,bool *sent){
+        const auto settingExchange=[&](const QByteArray &request,const QByteArray &positive,int timeout,QByteArray *response,bool *sent){
                 const bool reading=request==QByteArray::fromHex("213a");
                 if(reading)beginMeasurementAttempt(&m_values,0x3A);
                 const auto status=exchange(request,positive,timeout,cancelled,response,sent,nullptr,nullptr,true);
@@ -3888,7 +3954,10 @@ public:
                     beginMeasurementAttempt(&m_values,0x3A);
                 }
                 return status;
-            },stop);
+            };
+        const auto result=operation==LearnedSettingsOperation::Step?
+            adjustLearnedSetting2J(id,direction,settingExchange,stop):
+            manageLearnedSettings2J(operation,settingExchange,stop);
         if(result.recoveryRequired)m_mutationRecoveryRequired=true;
         return result;
     }

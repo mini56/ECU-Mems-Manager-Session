@@ -340,6 +340,7 @@ private:
     bool guardedResetCommand(uint8_t command, uint8_t *reply);
     void executeResetCommand(uint8_t command);
     void adjustLearnedSetting2J(uint8_t id,int direction);
+    void manageLearnedSettings2J(bool reset);
 };
 
 #endif // MEMSINTERFACE_H
