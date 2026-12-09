@@ -3540,6 +3540,62 @@ int runUiShellSmokeTest(QApplication &app)
                 const bool preview2J=id==QStringLiteral("2J");
                 preview=preview&&idleMonitor&&gaugeCard&&tachCard&&idleMonitor->isHidden()!=preview2J&&
                     gaugeCard->isHidden()==preview2J&&tachCard->isHidden()==preview2J;
+                // Real 2J control pages, with restoration of the legacy layout.
+                {
+                    auto *top=window.findChild<QWidget*>(QStringLiteral("errorsStored"));
+                    auto *bottom=window.findChild<QWidget*>(QStringLiteral("errorsLive"));
+                    auto *right=window.findChild<QWidget*>(QStringLiteral("actuatorIacCard"));
+                    auto *stepper=window.findChild<QWidget*>(QStringLiteral("actuatorStepperControls"));
+                    auto *instruments=window.findChild<QLayout*>(QStringLiteral("actuatorInstrumentLayout"));
+                    auto *el=top?qobject_cast<QVBoxLayout*>(top->parentWidget()->layout()):nullptr;
+                    auto *rl=right?qobject_cast<QVBoxLayout*>(right->layout()):nullptr;
+                    auto *idle=qobject_cast<QScrollArea*>(idleMonitor);
+                    auto *supplement=window.findChild<QScrollArea*>(QStringLiteral("errors2JSupplementScroll"));
+                    auto *groups=window.findChild<QScrollArea*>(QStringLiteral("errors2JGroups"));
+                    bool fit=el&&rl&&top&&bottom&&stepper&&instruments&&idle&&supplement&&groups;
+                    if(fit){
+                        fit=el->stretch(el->indexOf(top))==(preview2J?0:7)&&
+                            el->stretch(el->indexOf(bottom))==(preview2J?1:5)&&
+                            rl->stretch(rl->indexOf(instruments))==(preview2J?0:1)&&
+                            stepper->sizePolicy().verticalPolicy()==(preview2J?QSizePolicy::Fixed:QSizePolicy::Preferred);
+                        for(auto *scroll:{idle,supplement,groups})
+                            fit=fit&&scroll->verticalScrollBarPolicy()==(preview2J?Qt::ScrollBarAsNeeded:Qt::ScrollBarAlwaysOff);
+                    }
+                    if(preview2J&&fit){
+                        auto *tabs=window.findChild<QTabWidget*>(QStringLiteral("Tab_main"));
+                        const int previous=tabs?tabs->currentIndex():-1;
+                        const QSize oldSize=window.size();
+                        for(const char *name:{"actuators","errors"}){
+                            auto *page=window.findChild<QWidget*>(QString::fromLatin1(name));
+                            int index=-1;
+                            if(tabs)for(int i=0;i<tabs->count();++i)
+                                if(actualPage(tabs->widget(i))==page){index=i;break;}
+                            if(index<0){fit=false;continue;}
+                            tabs->setCurrentIndex(index);
+                            for(const QSize size:{QSize(1024,768),QSize(1649,928)}){
+                                window.resize(size);QCoreApplication::processEvents();
+                                auto *outer=qobject_cast<QScrollArea*>(tabs->widget(index));
+                                fit=fit&&outer&&outer->verticalScrollBarPolicy()==Qt::ScrollBarAsNeeded;
+                                const bool act=QString::fromLatin1(name)==QStringLiteral("actuators");
+                                if(act){
+                                    const int gap=idle->geometry().top()-stepper->geometry().bottom()-1;
+                                    fit=fit&&gap>=0&&gap<=24;
+                                }else fit=fit&&bottom->geometry().top()>top->geometry().bottom();
+                                auto *area=act?idle:groups;
+                                auto *last=window.findChild<QLabel*>(act?QStringLiteral("idle2JValue_idle_learned_base_steps"):QStringLiteral("errors2JGroupLabel5"));
+                                if(last){
+                                    area->ensureWidgetVisible(last,0,0);
+                                    const QRect rect(last->mapTo(area->viewport(),QPoint(0,0)),last->size());
+                                    fit=fit&&rect.top()>=0&&rect.bottom()<area->viewport()->height();
+                                }else fit=false;
+                            }
+                        }
+                        if(tabs&&previous>=0)tabs->setCurrentIndex(previous);
+                        window.resize(oldSize);QCoreApplication::processEvents();
+                    }
+                    logSmoke(fit?QStringLiteral("2J_CONTROL_LAYOUT_PASS"):QStringLiteral("2J_CONTROL_LAYOUT_FAIL"));
+                    preview=preview&&fit;
+                }
                 if(preview2J){
                     for(const auto *key:{"idle_test_phase","idle_learning_phase","idle_learning_authorized","iac_monitor_pass_signal","iac_monitor_abort_signal","iac_monitor_phase","idle_learned_base_steps"}){
                         const auto *v=window.findChild<QLabel*>(QStringLiteral("idle2JValue_")+QString::fromLatin1(key));

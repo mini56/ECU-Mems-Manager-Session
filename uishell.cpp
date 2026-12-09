@@ -1119,7 +1119,9 @@ static void applyResponsive(QMainWindow *window)
     const QList<QScrollArea*> scrolls=window->findChildren<QScrollArea*>();
     for(QScrollArea *scroll:scrolls){
         scroll->setWidgetResizable(true);
-        scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        const bool control2J=scroll->property("session2JControlScroll").toBool();
+        const bool inner2J=scroll->property("session2JInnerScroll").toBool();
+        scroll->setHorizontalScrollBarPolicy(control2J?Qt::ScrollBarAsNeeded:Qt::ScrollBarAlwaysOff);
         // Les deux listes de la page Analyse doivent rester défilantes.
         // Ne pas appliquer la règle générale "sans scroll" à leurs QScrollArea.
         const QString scrollName=scroll->objectName();
@@ -1127,7 +1129,8 @@ static void applyResponsive(QMainWindow *window)
                                    scrollName==QStringLiteral("analysisStackScroll"));
         const bool raw2J=scroll->widget()&&scroll->widget()->property("session2JRawRows").toBool();
         scroll->setVerticalScrollBarPolicy(analysisScroll?Qt::ScrollBarAlwaysOn:
-                                           raw2J?Qt::ScrollBarAlwaysOn:Qt::ScrollBarAlwaysOff);
+                                           raw2J?Qt::ScrollBarAlwaysOn:
+                                           (control2J||inner2J)?Qt::ScrollBarAsNeeded:Qt::ScrollBarAlwaysOff);
         if(scroll->widget()){
             scroll->widget()->setMinimumWidth(0);
             scroll->widget()->setMaximumWidth(QWIDGETSIZE_MAX);

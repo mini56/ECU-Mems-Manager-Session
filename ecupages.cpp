@@ -1237,7 +1237,7 @@ static QWidget *build2JIdleMonitor(QWidget *parent){
         grid->addWidget(led,line,0,Qt::AlignCenter);
         grid->addWidget(label,line,1);
         grid->addWidget(value,line,2);
-        grid->setRowMinimumHeight(line++,26);
+        grid->setRowMinimumHeight(line++,qMax(20,body->fontMetrics().height()+4));
     }
     grid->setColumnStretch(1,1);
     grid->setRowStretch(line,1);
@@ -1438,6 +1438,7 @@ static void composeActuators(QMainWindow *window)
     auto *main=qobject_cast<MainWindow*>(window);
     auto *worker=main?main->memsInterface():nullptr;
     auto *instruments=new QHBoxLayout;
+    instruments->setObjectName(QStringLiteral("actuatorInstrumentLayout"));
     instruments->setSpacing(6);
     auto makeInstrument=[&](bool tachometer){
         QFrame *panel=card(right,tachometer?QStringLiteral("actuatorRevCounterTestCard"):
@@ -1750,8 +1751,42 @@ void updateDtcGroupErrors(QMainWindow *window,bool connected,const Mems16Na::Ses
 // Reuse the existing headers, clear buttons and system shield.
 // Switch protocol-specific LED grids inside the same two cards.
 // Restore the identical original widgets when leaving the 2J family.
+// Preserve the legacy scroll policy except on the two MEMS 2J pages.
+static void set2JScroll(QScrollArea *scroll,bool active,bool outer=false)
+{
+    if(!scroll)return;
+    const char *key=outer?"session2JControlScroll":"session2JInnerScroll";
+    if(scroll->property(key).toBool()==active)return;
+    scroll->setProperty(key,active);
+    scroll->setVerticalScrollBarPolicy(active?Qt::ScrollBarAsNeeded:Qt::ScrollBarAlwaysOff);
+    if(outer)scroll->setHorizontalScrollBarPolicy(active?Qt::ScrollBarAsNeeded:Qt::ScrollBarAlwaysOff);
+}
+static void set2JPageScroll(QMainWindow *window,const char *name,bool active)
+{
+    auto *page=pageFor(window,QString::fromLatin1(name));
+    if(!page)return;
+    for(QWidget *parent=page->parentWidget();parent;parent=parent->parentWidget()){
+        auto *scroll=qobject_cast<QScrollArea*>(parent);
+        if(scroll&&scroll->widget()==page){set2JScroll(scroll,active,true);break;}
+    }
+}
 static void setMems2JErrorLayout(QMainWindow *window,bool active,bool detailed2J=false){
     const bool wasActive=window->property("mems2jErrorsLayout").toBool();
+    // MEMS 3 also uses active=true but retains its original geometry.
+    if(window->property("session2JCompactErrors").toBool()!=detailed2J){
+        auto *top=window->findChild<QFrame*>(QStringLiteral("errorsStored"));
+        auto *bottom=window->findChild<QFrame*>(QStringLiteral("errorsLive"));
+        if(top&&bottom){
+            if(auto *root=qobject_cast<QVBoxLayout*>(top->parentWidget()->layout())){
+                root->setStretch(root->indexOf(top),detailed2J?0:7);
+                root->setStretch(root->indexOf(bottom),detailed2J?1:5);
+            }
+        }
+        window->setProperty("session2JCompactErrors",detailed2J);
+    }
+    set2JPageScroll(window,"errors",detailed2J);
+    for(const char *name:{"errors2JSupplementScroll","errors2JGroups"})
+        set2JScroll(window->findChild<QScrollArea*>(QString::fromLatin1(name)),detailed2J);
     if(!active&&!wasActive)return;
     if(!active)if(auto *title=cardTitle(window->findChild<QFrame*>(QStringLiteral("errorsStored"))))
         title->setText(I18n::text(7136));
@@ -2196,7 +2231,28 @@ void update2JActuatorControls(QMainWindow *window,bool show2J,bool connected)
     // wiring stay installed for all other generations.
     for(const char *name:{"actuatorGaugeTestCard","actuatorRevCounterTestCard","instrumentTestResult"})
         if(auto *widget=window->findChild<QWidget*>(QString::fromLatin1(name)))widget->setVisible(!show2J);
-    if(auto *monitor=window->findChild<QWidget*>(QStringLiteral("actuator2JIdleMonitor")))monitor->setVisible(show2J);
+    if(auto *monitor=window->findChild<QScrollArea*>(QStringLiteral("actuator2JIdleMonitor"))){
+        monitor->setVisible(show2J);
+        set2JScroll(monitor,show2J);
+    }
+    set2JPageScroll(window,"actuators",show2J);
+    // Hidden instruments must not reserve vertical space in the 2J card.
+    // Restore the original stretch and size policy for every other ECU.
+    if(auto *right=window->findChild<QFrame*>(QStringLiteral("actuatorIacCard"))){
+        if(auto *rv=qobject_cast<QVBoxLayout*>(right->layout())){
+            if(auto *instruments=right->findChild<QLayout*>(QStringLiteral("actuatorInstrumentLayout"))){
+                const int index=rv->indexOf(instruments);
+                if(index>=0&&rv->stretch(index)!=(show2J?0:1))rv->setStretch(index,show2J?0:1);
+            }
+            if(auto *stepper=right->findChild<QWidget*>(QStringLiteral("actuatorStepperControls"))){
+                const auto vertical=show2J?QSizePolicy::Fixed:QSizePolicy::Preferred;
+                if(stepper->sizePolicy().verticalPolicy()!=vertical){
+                    stepper->setSizePolicy(QSizePolicy::Expanding,vertical);
+                    stepper->updateGeometry();
+                }
+            }
+        }
+    }
     if(!connected)update2JIdleMonitoring(window,QVariantMap{},true);
     // C1/C2 remain unchanged; B2 uses the separate 2J transaction token.
     // Other generations retain their original enable/disable lifecycle.
