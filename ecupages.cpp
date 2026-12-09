@@ -396,14 +396,8 @@ static QWidget *build2JSupplementPanel(QWidget *parent)
             auto *lineLayout=new QHBoxLayout(line);
             lineLayout->setContentsMargins(0,0,0,0);lineLayout->setSpacing(8);
             line->setFixedHeight(28);
-            const bool fault=Mems2JRowHelp::explicitFaultFlag(row.key);
-            auto *led=additionalLed(line,QStringLiteral("errors2JSupplementLed_")+row.key,!fault);
-            // Active fallback is a degraded operating state, not a healthy green
-            // indication and not a newly inferred DTC.
-            if(row.key==QStringLiteral("map_backup_active")||row.key==QStringLiteral("intake_air_backup_active")){
-                led->setOnColor1(QColor("#ff9828"));
-                led->setOnColor2(QColor("#b85c00"));
-            }
+            // All indicators in the 2J error lists are red or unlit.
+            auto *led=additionalLed(line,QStringLiteral("errors2JSupplementLed_")+row.key);
             led->setProperty("session261Unavailable",true);
             auto *label=new QLabel(line);
             label->setObjectName(QStringLiteral("errors2JSupplementLabel_")+row.key);
@@ -448,7 +442,14 @@ static void update2JSupplementPanel(QMainWindow *window,const QVariantMap *value
                 if(led->property("session261Unavailable").toBool()!=!known){
                     led->setProperty("session261Unavailable",!known);led->update();
                 }
-                if(led->isChecked()!=asserted)led->setChecked(asserted);
+                // The text still reports the actual observed boolean. Normal
+                // states (including fitment, valid cam signal and idle suspension)
+                // never light an error lamp. Active fallback is an anomaly,
+                // without promoting it to an inferred ECU DTC.
+                const bool anomaly=Mems2JRowHelp::explicitFaultFlag(row.key)||
+                    row.key==QStringLiteral("map_backup_active")||row.key==QStringLiteral("intake_air_backup_active");
+                const bool lit=known&&asserted&&anomaly;
+                if(led->isChecked()!=lit)led->setChecked(lit);
             }
             if(auto *label=window->findChild<QLabel*>(QStringLiteral("errors2JSupplementLabel_")+row.key)){
                 const auto title=I18n::mems2JAdditionalLabel(row.key,row.label);
@@ -632,7 +633,7 @@ static void addErrorDetails(QFrame *bottom,QVBoxLayout *layout)
             led->setProperty("session261Unavailable",true);row->addWidget(led);
         }
         if(i==1||i==2||i==5||i==6||i==7||i==9){
-            auto *led=additionalLed(cell,QStringLiteral("errors2JStateLed%1").arg(i),true);
+            auto *led=additionalLed(cell,QStringLiteral("errors2JStateLed%1").arg(i));
             led->setProperty("session261Unavailable",true);
             row->addWidget(led);led->hide();
         }
@@ -2140,8 +2141,10 @@ void updateErrorStructuredFaults(QMainWindow *window,const QString &family,const
                     if(led->property("session261Unavailable").toBool()!=!valid){
                         led->setProperty("session261Unavailable",!valid);led->update();
                     }
-                    const bool on=valid&&values->value(key).toBool();
-                    if(led->isChecked()!=on)led->setChecked(on);
+                    // These six observations are operating states, not
+                    // independently established faults. Retain the unlit lamp
+                    // and the decoded state text, regardless of its boolean.
+                    if(led->isChecked())led->setChecked(false);
                 }
             }
         }

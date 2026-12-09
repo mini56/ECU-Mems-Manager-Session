@@ -762,8 +762,11 @@ bool verifyUi(MainWindow &window)
                  stored2J&&stored2J->findChildren<QLedIndicator*>().size()==Mems2JProtocol::faultComponents(packet).size()&&
                  current&&current->isChecked()&&group&&group->isChecked()&&
                  help&&!help->toolTip().isEmpty()&&help->property("helpBubbleLeft").toBool()&&
-                 throttleLed&&!throttleLed->isHidden()&&throttleLed->isChecked(),
-                 "2J received active and inactive lamps, group indicator and help")&&ok;
+                 throttleLed&&!throttleLed->isHidden()&&!throttleLed->isChecked()&&
+                 !throttleLed->property("session261Unavailable").toBool()&&
+                 window.findChild<QLabel*>(QStringLiteral("errorsDetail5"))&&
+                 window.findChild<QLabel*>(QStringLiteral("errorsDetail5"))->text().endsWith(I18n::text(29038)),
+                 "2J received active and inactive fault lamps, normal throttle state unlit with live text, group indicator and help")&&ok;
         ok=check(systemState(true,false),"236 global state uses the same positive DTC receipt")&&ok;
         {
             // Synthetic receipt only: exercise the existing qualification,
@@ -773,6 +776,8 @@ bool verifyUi(MainWindow &window)
             const QString loggedKey=QStringLiteral("lambda_fault1_logged");
             const QString camKey=QStringLiteral("cam_signal_ok");
             const QString suspendKey=QStringLiteral("idle_control_abort_flag");
+            const QString mapKey=QStringLiteral("map_backup_active");
+            const QString airKey=QStringLiteral("intake_air_backup_active");
             auto lampFor=[&](const QString &key){return window.findChild<QLedIndicator*>(QStringLiteral("errors2JSupplementLed_")+key);};
             auto valueFor=[&](const QString &key){return window.findChild<QLabel*>(QStringLiteral("errors2JSupplementValue_")+key);};
             auto *present=lampFor(presentKey);
@@ -790,7 +795,7 @@ bool verifyUi(MainWindow &window)
             packets.insert(QStringLiteral("32"),QByteArray::fromHex("6132")+QByteArray("KSJ3P010"));
             sample2J.insert(QStringLiteral("_measurement_packets"),packets);
             QVariantMap addresses,raw,available;
-            for(const auto &key:QStringList{presentKey,loggedKey,camKey,suspendKey}){
+            for(const auto &key:QStringList{presentKey,loggedKey,camKey,suspendKey,mapKey,airKey}){
                 const bool on=key!=loggedKey;
                 sample2J.insert(key,on);
                 Mems2JProtocol::noteReceivedAt(&sample2J,key);
@@ -804,11 +809,44 @@ bool verifyUi(MainWindow &window)
             updateErrorStructuredFaults(&window,QStringLiteral("MEMS 2J"),{},true,true,&sample2J);
             ok=check(present&&present->isChecked()&&!present->property("session261Unavailable").toBool()&&
                 logged&&!logged->isChecked()&&!logged->property("session261Unavailable").toBool()&&
-                cam&&cam->isChecked()&&suspend&&suspend->isChecked()&&
+                cam&&!cam->isChecked()&&!cam->property("session261Unavailable").toBool()&&
+                suspend&&!suspend->isChecked()&&!suspend->property("session261Unavailable").toBool()&&
+                valueFor(camKey)&&valueFor(camKey)->text()==I18n::text(29038)&&
+                valueFor(suspendKey)&&valueFor(suspendKey)->text()==I18n::text(29038)&&
+                lampFor(mapKey)&&lampFor(mapKey)->isChecked()&&!lampFor(mapKey)->property("session261Unavailable").toBool()&&
+                lampFor(airKey)&&lampFor(airKey)->isChecked()&&!lampFor(airKey)->property("session261Unavailable").toBool()&&
                 valueFor(presentKey)&&valueFor(presentKey)->text()==I18n::text(29038)&&
                 valueFor(loggedKey)&&valueFor(loggedKey)->text()==I18n::text(29039)&&
                 systemState(true,false),
                 "2J present and logged faults remain distinct from normal ECU states")&&ok;
+            bool redOnly=true;
+            for(auto *led:stableRows)
+                redOnly=redOnly&&led->getOnColor1()==QColor(255,0,0)&&led->getOnColor2()==QColor(176,0,2);
+            for(const auto &name:{"errors2JStored","errors2JGroups","errorsReceivedDetails"}){
+                auto *panel=window.findChild<QWidget*>(QString::fromLatin1(name));
+                redOnly=redOnly&&panel;
+                if(panel)for(auto *led:panel->findChildren<QLedIndicator*>()){
+                    if(led->objectName().startsWith(QStringLiteral("errors2J")))
+                        redOnly=redOnly&&led->getOnColor1()==QColor(255,0,0)&&led->getOnColor2()==QColor(176,0,2);
+                    if(led->objectName().startsWith(QStringLiteral("errors2JStateLed")))
+                        redOnly=redOnly&&!led->isChecked();
+                }
+            }
+            ok=check(redOnly,"2J error lists red lenses only; normal states stay unlit")&&ok;
+            // A fallback going inactive or unavailable must extinguish its lamp.
+            sample2J.insert(mapKey,false);
+            raw.insert(mapKey,0);
+            available.insert(airKey,false);
+            sample2J.insert(QStringLiteral("_received"),raw);
+            sample2J.insert(QStringLiteral("_measurement_available"),available);
+            updateErrorStructuredFaults(&window,QStringLiteral("MEMS 2J"),{},true,true,&sample2J);
+            ok=check(lampFor(mapKey)&&!lampFor(mapKey)->isChecked()&&
+                !lampFor(mapKey)->property("session261Unavailable").toBool()&&
+                valueFor(mapKey)&&valueFor(mapKey)->text()==I18n::text(29039)&&
+                lampFor(airKey)&&!lampFor(airKey)->isChecked()&&
+                lampFor(airKey)->property("session261Unavailable").toBool()&&
+                valueFor(airKey)&&valueFor(airKey)->text()==QStringLiteral("--"),
+                "2J fallback inactive and unavailable lamps unlit, different text")&&ok;
             int scrollBefore=0;
             if(scroll){
                 scroll->verticalScrollBar()->setValue(scroll->verticalScrollBar()->maximum()/2);
