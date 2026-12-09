@@ -2121,6 +2121,14 @@ bool verifyUi(MainWindow &window)
                 {QStringLiteral("before_complete"),true},{QStringLiteral("after_available"),true},
                 {QStringLiteral("after_complete"),true},{QStringLiteral("cleared"),QStringList{source}}};
             const auto clearText=Mems2JFaultPresentation::clearComparisonText(clearReport);
+            QVariantMap unchanged=clearReport;
+            unchanged.remove(QStringLiteral("cleared"));
+            unchanged.insert(QStringLiteral("remaining"),QStringList{source});
+            const auto unchangedText=Mems2JFaultPresentation::clearComparisonText(unchanged);
+            ok=check(!Mems2JFaultPresentation::clearComparisonTitle().isEmpty()&&
+                unchangedText.summary!=clearText.summary&&unchangedText.details.contains(Mems2JFaultPresentation::label(source))&&
+                (language!=QStringLiteral("fr")||unchangedText.summary.contains(QStringLiteral("Aucun historique disparu lors de la relecture"))),
+                "2J acknowledged clear with no disappeared history is explicitly distinguished")&&ok;
             clearReport.insert(QStringLiteral("after_available"),false);
             clearReport.insert(QStringLiteral("after_complete"),false);
             clearReport.remove(QStringLiteral("cleared"));
@@ -3554,8 +3562,8 @@ int runUiShellSmokeTest(QApplication &app)
                     auto *groups=window.findChild<QScrollArea*>(QStringLiteral("errors2JGroups"));
                     bool fit=el&&rl&&top&&bottom&&stepper&&instruments&&idle&&supplement&&groups;
                     if(fit){
-                        fit=el->stretch(el->indexOf(top))==(preview2J?0:7)&&
-                            el->stretch(el->indexOf(bottom))==(preview2J?1:5)&&
+                        fit=el->stretch(el->indexOf(top))==(preview2J?2:7)&&
+                            el->stretch(el->indexOf(bottom))==(preview2J?3:5)&&
                             rl->stretch(rl->indexOf(instruments))==(preview2J?0:1)&&
                             stepper->sizePolicy().verticalPolicy()==(preview2J?QSizePolicy::Fixed:QSizePolicy::Preferred);
                         for(auto *scroll:{idle,supplement,groups})
@@ -3575,12 +3583,40 @@ int runUiShellSmokeTest(QApplication &app)
                             for(const QSize size:{QSize(1024,768),QSize(1649,928)}){
                                 window.resize(size);QCoreApplication::processEvents();
                                 auto *outer=qobject_cast<QScrollArea*>(tabs->widget(index));
-                                fit=fit&&outer&&outer->verticalScrollBarPolicy()==Qt::ScrollBarAsNeeded;
                                 const bool act=QString::fromLatin1(name)==QStringLiteral("actuators");
+                                fit=fit&&outer&&outer->verticalScrollBarPolicy()==(act?Qt::ScrollBarAsNeeded:Qt::ScrollBarAlwaysOff);
                                 if(act){
                                     const int gap=idle->geometry().top()-stepper->geometry().bottom()-1;
                                     fit=fit&&gap>=0&&gap<=24;
-                                }else fit=fit&&bottom->geometry().top()>top->geometry().bottom();
+                                }else {
+                                    // Reproduce received DTCs, not just empty offline labels.
+                                    QByteArray packet(28,char(0));packet[0]=char(0x61);packet[1]=char(0x19);
+                                    packet[4]=char(0x02);packet[5]=char(0x05);packet[8]=char(0x18);
+                                    packet[12]=char(0x1a);packet[13]=char(0x05);
+                                    QVariantMap values;Mems2JProtocol::noteFaultReadSuccess(&values,packet,true);
+                                    updateErrorStructuredFaults(&window,QStringLiteral("MEMS 2J"),Mems2JProtocol::decodeFaults(packet),true,true,&values);
+                                    QCoreApplication::processEvents();
+                                    auto *system=window.findChild<QWidget*>(QStringLiteral("errors2JSystemState"));
+                                    auto *footer=window.findChild<QWidget*>(QStringLiteral("errorsReceivedDetails"));
+                                    auto *clear=window.findChild<QPushButton*>(QStringLiteral("m_clearFaultsButton"));
+                                    auto *clearLive=window.findChild<QPushButton*>(QStringLiteral("m_clearRecordedAnomalies"));
+                                    const auto contained=[&](QWidget *w){
+                                        return outer&&w&&w->isVisibleTo(&window)&&outer->viewport()->rect().contains(
+                                            QRect(w->mapTo(outer->viewport(),QPoint(0,0)),w->size()));
+                                    };
+                                    fit=fit&&outer&&outer->verticalScrollBar()->maximum()==0&&
+                                        bottom->geometry().top()>top->geometry().bottom()&&contained(top)&&contained(bottom)&&
+                                        contained(system)&&contained(footer)&&contained(clear)&&contained(clearLive)&&
+                                        groups->width()>=supplement->width()*2/3;
+                                    const int saved=supplement->verticalScrollBar()->maximum()/2;
+                                    supplement->verticalScrollBar()->setValue(saved);
+                                    Mems2JProtocol::noteFaultReadSuccess(&values,packet,true);
+                                    updateErrorStructuredFaults(&window,QStringLiteral("MEMS 2J"),{},true,true,&values);
+                                    QCoreApplication::processEvents();
+                                    fit=fit&&supplement->verticalScrollBar()->value()==saved;
+                                    QVariantMap empty;
+                                    updateErrorStructuredFaults(&window,QStringLiteral("MEMS 2J"),{},false,false,&empty,true);
+                                }
                                 auto *area=act?idle:groups;
                                 auto *last=window.findChild<QLabel*>(act?QStringLiteral("idle2JValue_idle_learned_base_steps"):QStringLiteral("errors2JGroupLabel5"));
                                 if(last){

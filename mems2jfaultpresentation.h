@@ -68,6 +68,12 @@ inline QStringList labels(const QStringList &source){
 
 // Report the exact before/after DTC comparison in the existing clear dialog.
 // Counts are counts of decoded indications, not a count of broken parts.
+inline QString clearComparisonTitle(){
+    const QString lang=I18n::language();
+    const int l=lang=="en"?1:lang=="de"?2:lang=="es"?3:lang=="it"?4:lang=="pt"?5:0;
+    static const char *titles[]={"Bilan de l’effacement MEMS 2J","MEMS 2J clear result","MEMS 2J Löschergebnis","Resultado del borrado MEMS 2J","Esito cancellazione MEMS 2J","Resultado da limpeza MEMS 2J"};
+    return QString::fromUtf8(titles[l]);
+}
 struct ClearComparisonText {QString summary,details;};
 inline ClearComparisonText clearComparisonText(const QVariantMap &report){
     const QString lang=I18n::language();
@@ -84,10 +90,15 @@ inline ClearComparisonText clearComparisonText(const QVariantMap &report){
         {"Historiques non vérifiables","Stored indications not verifiable","Nicht prüfbare gespeicherte Einträge","Registros históricos no verificables","Segnalazioni memorizzate non verificabili","Registos históricos não verificáveis"},
         {"Des bits restent non interprétés.","Some bits remain uninterpreted.","Einige Bits sind nicht interpretiert.","Quedan bits sin interpretar.","Alcuni bit non sono interpretati.","Há bits por interpretar."},
         {"Un défaut disparu ne prouve pas une réparation durable. Vérifiez le composant puis relisez les défauts après fonctionnement.","A missing fault does not prove a lasting repair. Check the component and read faults again after operation.","Ein verschwundener Fehler beweist keine dauerhafte Reparatur. Bauteil prüfen und Fehler nach Betrieb erneut auslesen.","Un fallo desaparecido no demuestra una reparación duradera. Compruebe el componente y vuelva a leer los fallos tras el funcionamiento.","Un guasto scomparso non prova una riparazione duratura. Controllare il componente e rileggere i guasti dopo il funzionamento.","Uma falha desaparecida não prova uma reparação duradoura. Verifique o componente e releia as falhas após funcionamento."},
-        {"Détail des indications :","Indication details:","Einzelheiten der Einträge:","Detalle de las indicaciones:","Dettaglio delle segnalazioni:","Detalhes das indicações:"}
+        {"Détail des indications :","Indication details:","Einzelheiten der Einträge:","Detalle de las indicaciones:","Dettaglio delle segnalazioni:","Detalhes das indicações:"},
+        {"Aucun historique disparu lors de la relecture. Des défauts mémorisés restent signalés.","No stored indication disappeared on readback. Stored faults are still reported.","Bei der Nachabfrage ist kein gespeicherter Eintrag verschwunden. Gespeicherte Fehler werden weiterhin gemeldet.","No desapareció ningún registro en la relectura. Siguen indicándose fallos memorizados.","Nessuna segnalazione memorizzata è scomparsa alla rilettura. Sono ancora presenti guasti memorizzati.","Nenhum registo desapareceu na releitura. Continuam a ser indicadas falhas memorizadas."}
     };
     const auto t=[&](int i){return QString::fromUtf8(messages[i][l]);};
     QStringList summary{t(0)},details{t(11)};
+    if(report.value(QStringLiteral("before_available")).toBool()&&report.value(QStringLiteral("after_available")).toBool()&&
+       report.value(QStringLiteral("before_complete")).toBool()&&report.value(QStringLiteral("after_complete")).toBool()&&
+       report.value(QStringLiteral("cleared")).toStringList().isEmpty()&&!report.value(QStringLiteral("remaining")).toStringList().isEmpty())
+        summary<<t(12);
     if(!report.value(QStringLiteral("before_complete")).toBool())summary<<t(1);
     if(!report.value(QStringLiteral("after_complete")).toBool())summary<<t(2);
     const char *keys[]={"cleared","remaining","newly_observed","present","detected","unavailable"};

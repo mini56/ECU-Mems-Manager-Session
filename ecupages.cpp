@@ -228,7 +228,8 @@ protected:
         const bool unavailable=m_source&&m_source->property("session261Unavailable").toBool();
         const QColor state=(disconnected||unavailable)?QColor("#ff9828"):(fault?QColor("#ff4b3b"):QColor("#6bdd45"));
 
-        const bool compact=objectName()==QStringLiteral("actuatorSystemState");
+        const bool compact=objectName()==QStringLiteral("actuatorSystemState")||
+                           objectName()==QStringLiteral("errors2JSystemState");
         const QPointF c(compact?width()*0.22:width()/2.0,compact?height()*0.64:height()*0.48);
         const qreal rr=compact?qMin(27.0,height()*0.26):qMin(width()*0.19,height()*0.16);
         QPainterPath shield;
@@ -331,8 +332,19 @@ static QWidget *build2JFaultPanel(QWidget *parent)
         grid->setColumnStretch(col+1,1);
         grid->setRowMinimumHeight(row,kErrorLedSize);
     }
+    // Keep the 2J card inside its viewport even with lengthy live fault labels.
+    grid->setSizeConstraint(QLayout::SetMinimumSize);
+    auto *scroll=new QScrollArea(parent);
+    scroll->setObjectName(QStringLiteral("errors2JStoredScroll"));
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    scroll->setMinimumHeight(72);
+    scroll->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Ignored);
+    scroll->setWidget(panel);
     panel->hide();
-    return panel;
+    scroll->hide();
+    return scroll;
 }
 struct Error2JGroup {int offset,length;const char *key;};
 static const Error2JGroup kError2JGroups[]={
@@ -383,6 +395,12 @@ static QWidget *build2JSupplementPanel(QWidget *parent)
             line->setFixedHeight(28);
             const bool fault=Mems2JRowHelp::explicitFaultFlag(row.key);
             auto *led=additionalLed(line,QStringLiteral("errors2JSupplementLed_")+row.key,!fault);
+            // Active fallback is a degraded operating state, not a healthy green
+            // indication and not a newly inferred DTC.
+            if(row.key==QStringLiteral("map_backup_active")||row.key==QStringLiteral("intake_air_backup_active")){
+                led->setOnColor1(QColor("#ff9828"));
+                led->setOnColor2(QColor("#b85c00"));
+            }
             led->setProperty("session261Unavailable",true);
             auto *label=new QLabel(line);
             label->setObjectName(QStringLiteral("errors2JSupplementLabel_")+row.key);
@@ -448,8 +466,8 @@ static QWidget *build2JGroups(QWidget *parent)
     scroll->setFrameShape(QFrame::StyledPanel);
     scroll->setWidgetResizable(true);
     scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    scroll->setMinimumWidth(180);scroll->setMaximumWidth(340);
-    scroll->setSizePolicy(QSizePolicy::Preferred,QSizePolicy::Expanding);
+    scroll->setMinimumWidth(180);scroll->setMaximumWidth(QWIDGETSIZE_MAX);
+    scroll->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Expanding);
     auto *panel=new QWidget;
     auto *grid=new QGridLayout(panel);
     grid->setContentsMargins(10,4,10,4);grid->setHorizontalSpacing(8);grid->setVerticalSpacing(3);
@@ -724,6 +742,7 @@ static void rebuildLivePanel(QMainWindow *w,QFrame *bottom)
 
     QObject *sys=w->findChild<QObject*>(QStringLiteral("m_engine_error"));
     SystemStatePreview *preview=new SystemStatePreview(qobject_cast<MainWindow*>(w),sys,bottom);
+    preview->setObjectName(QStringLiteral("errorsLegacySystemState"));
     preview->setMinimumWidth(190);preview->setMaximumWidth(220);
 
     QHBoxLayout *body=new QHBoxLayout;
@@ -747,6 +766,14 @@ static void rebuildLivePanel(QMainWindow *w,QFrame *bottom)
     body->addWidget(preview,0);
     bv->addLayout(body,1);
     addErrorDetails(bottom,bv);
+    // A separate compact preview uses the same lamp, with no change to legacy geometry.
+    auto *compact=new SystemStatePreview(qobject_cast<MainWindow*>(w),sys,bottom);
+    compact->setObjectName(QStringLiteral("errors2JSystemState"));
+    compact->setMinimumSize(200,64);
+    compact->setMaximumSize(QWIDGETSIZE_MAX,64);
+    compact->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);
+    bv->addWidget(compact);
+    compact->hide();
 }
 
 static void rebalanceErrorsHeight(QFrame *top,QFrame *bottom)
@@ -1237,10 +1264,11 @@ static QWidget *build2JIdleMonitor(QWidget *parent){
         grid->addWidget(led,line,0,Qt::AlignCenter);
         grid->addWidget(label,line,1);
         grid->addWidget(value,line,2);
-        grid->setRowMinimumHeight(line++,qMax(20,body->fontMetrics().height()+4));
+        grid->setRowMinimumHeight(line,qMax(22,body->fontMetrics().height()+4));
+        grid->setRowStretch(line++,1);
     }
     grid->setColumnStretch(1,1);
-    grid->setRowStretch(line,1);
+    grid->setRowStretch(line,0);
     panel->setWidget(body);
     panel->hide();
     return panel;
@@ -1778,15 +1806,51 @@ static void setMems2JErrorLayout(QMainWindow *window,bool active,bool detailed2J
         auto *bottom=window->findChild<QFrame*>(QStringLiteral("errorsLive"));
         if(top&&bottom){
             if(auto *root=qobject_cast<QVBoxLayout*>(top->parentWidget()->layout())){
-                root->setStretch(root->indexOf(top),detailed2J?0:7);
-                root->setStretch(root->indexOf(bottom),detailed2J?1:5);
+                root->setStretch(root->indexOf(top),detailed2J?2:7);
+                root->setStretch(root->indexOf(bottom),detailed2J?3:5);
+                root->setContentsMargins(detailed2J?6:15,detailed2J?5:12,detailed2J?6:15,detailed2J?5:12);
+                root->setSpacing(detailed2J?4:10);
+            }
+            for(auto *card:{top,bottom}){
+                if(auto *v=card->layout()){
+                    v->setContentsMargins(detailed2J?8:14,detailed2J?6:12,detailed2J?8:14,detailed2J?6:14);
+                    v->setSpacing(detailed2J?4:8);
+                }
+            }
+            if(auto *body=window->findChild<QHBoxLayout*>(QStringLiteral("errorsLiveBody"))){
+                if(auto *groups=window->findChild<QWidget*>(QStringLiteral("errors2JGroups"))){
+                    const int index=body->indexOf(groups);
+                    if(index>=0)body->setStretch(index,detailed2J?1:0);
+                }
+            }
+            // Pack the six existing 2J state cells into two rows; restore all 12
+            // original grid positions for the other families.
+            if(auto *details=window->findChild<QFrame*>(QStringLiteral("errorsReceivedDetails"))){
+                if(auto *grid=qobject_cast<QGridLayout*>(details->layout())){
+                    const int order[]={1,2,5,6,7,9,0,3,4,8,10,11};
+                    for(int i=0;i<12;++i)
+                        if(auto *label=details->findChild<QLabel*>(QStringLiteral("errorsDetail%1").arg(i)))
+                            grid->removeWidget(label->parentWidget());
+                    for(int i=0;i<12;++i){
+                        const int key=detailed2J?order[i]:i;
+                        if(auto *label=details->findChild<QLabel*>(QStringLiteral("errorsDetail%1").arg(key)))
+                            grid->addWidget(label->parentWidget(),i/3,i%3);
+                    }
+                }
             }
         }
         window->setProperty("session2JCompactErrors",detailed2J);
     }
-    set2JPageScroll(window,"errors",detailed2J);
-    for(const char *name:{"errors2JSupplementScroll","errors2JGroups"})
+    // The title bars and footer are fixed in the viewport. Only content lists scroll.
+    set2JPageScroll(window,"errors",false);
+    for(const char *name:{"errors2JStoredScroll","errors2JSupplementScroll","errors2JGroups"})
         set2JScroll(window->findChild<QScrollArea*>(QString::fromLatin1(name)),detailed2J);
+    if(auto *scroll=window->findChild<QWidget*>(QStringLiteral("errors2JStoredScroll")))
+        scroll->setVisible(detailed2J);
+    if(auto *legacy=window->findChild<QWidget*>(QStringLiteral("errorsLegacySystemState")))
+        legacy->setVisible(!detailed2J);
+    if(auto *compact=window->findChild<QWidget*>(QStringLiteral("errors2JSystemState")))
+        compact->setVisible(detailed2J);
     if(!active&&!wasActive)return;
     if(!active)if(auto *title=cardTitle(window->findChild<QFrame*>(QStringLiteral("errorsStored"))))
         title->setText(I18n::text(7136));

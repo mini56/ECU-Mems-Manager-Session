@@ -8,6 +8,9 @@
 #include <QJsonDocument>
 #include <QAbstractButton>
 #include <QMessageBox>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QTextEdit>
 #include <QProcess>
 #include <QList>
 #include <QLabel>
@@ -3897,10 +3900,25 @@ void MainWindow::onFaultCodeClearComplete()
           return;
       }
       const auto receipt=Mems2JFaultPresentation::clearComparisonText(comparison);
-      QMessageBox box(QMessageBox::Information,I18n::text(7064),receipt.summary,QMessageBox::Ok,this);
-      box.setTextFormat(Qt::PlainText);
-      if(!receipt.details.isEmpty())box.setDetailedText(receipt.details);
-      box.exec();
+      // A real resizable report, not a tiny collapsed native details field.
+      // Only a 2J comparison reaches this branch; other receipts stay unchanged.
+      QDialog report(this);
+      report.setObjectName(QStringLiteral("mems2JClearReceiptDialog"));
+      report.setWindowTitle(Mems2JFaultPresentation::clearComparisonTitle());
+      auto *layout=new QVBoxLayout(&report);
+      auto *body=new QTextEdit(&report);
+      body->setObjectName(QStringLiteral("mems2JClearReceiptText"));
+      body->setReadOnly(true);
+      body->setAcceptRichText(false);
+      body->setPlainText(receipt.summary+(receipt.details.isEmpty()?QString():QStringLiteral("\n\n")+receipt.details));
+      body->moveCursor(QTextCursor::Start);
+      layout->addWidget(body,1);
+      auto *buttons=new QDialogButtonBox(QDialogButtonBox::Ok,&report);
+      QObject::connect(buttons,&QDialogButtonBox::accepted,&report,&QDialog::accept);
+      layout->addWidget(buttons);
+      const QRect available=QApplication::desktop()->availableGeometry(this);
+      report.resize(qMin(780,available.width()-40),qMin(560,available.height()-60));
+      report.exec();
   };
   if(m_mems->ecuFamily()==MemsEcuFamily::Mems2J||m_mems->ecuFamily()==MemsEcuFamily::Mems3){
     const QString family=m_mems->ecuFamily()==MemsEcuFamily::Mems3?QStringLiteral("MEMS 3"):QStringLiteral("MEMS 2J");
