@@ -1457,6 +1457,12 @@ inline bool immobiliserProtectionObserved(const QVariantMap &report){
 inline bool immobiliserObservationUnresolved(ReplyStatus status,bool mayHaveSent){
     return mayHaveSent&&status==ReplyStatus::Timeout;
 }
+// Preserve partial evidence in the journal, but never treat it as a valid
+// observation once cancellation or a lost transport has been detected.
+inline bool immobiliserObservationInterrupted(ReplyStatus status,bool mayHaveSent,bool stopped){
+    return stopped||status==ReplyStatus::StoppedPositive||status==ReplyStatus::StoppedNegative||
+           immobiliserObservationUnresolved(status,mayHaveSent);
+}
 inline constexpr int immobiliserSignalWindowMs(){return 5000;}
 inline constexpr int immobiliserSignalGapMs(){return 50;} // host pacing, not a firmware constraint
 template<class Exchange,class Elapsed,class Pause,class Stop>
@@ -3401,13 +3407,20 @@ public:
     QVariantMap readImmobiliserStatus(const std::function<bool()> &cancelled)
     {
         QVariantMap report;
-        if(!prepareExplicitMutation(cancelled,true))return report;
+        const auto stop=[&](){return cancelled()||!transportUsable();};
+        const auto finalise=[&](){
+            if(stop())report.insert(QStringLiteral("interrupted"),true);
+            return report;
+        };
+        if(!prepareExplicitMutation(cancelled,true))return finalise();
         // Track whether the existing diagnostic request was actually
         // submitted. Do not equate preflight rejection with a lost reply.
         const auto observedExchange=[&](const QByteArray &request,const QByteArray &positive,
                                        int timeout,QByteArray *response){
             bool sent=false;
             const auto result=exchange(request,positive,timeout,cancelled,response,&sent,nullptr,nullptr,true);
+            if(immobiliserObservationInterrupted(result,sent,stop()))
+                report.insert(QStringLiteral("interrupted"),true);
             if(immobiliserObservationUnresolved(result,sent)){
                 m_mutationRecoveryRequired=true;
                 report.insert(QStringLiteral("recovery_required"),true);
@@ -3416,25 +3429,25 @@ public:
         };
         QByteArray reply;
         const auto status=observedExchange(QByteArray::fromHex("2124"),QByteArray::fromHex("6124"),400,&reply);
-        if(status==Status::Positive&&!cancelled())
+        if(status==Status::Positive&&!report.value(QStringLiteral("interrupted")).toBool()&&!stop())
             appendImmobiliserSecurityReply(reply,&report);
-        if(status!=Status::Positive&&status!=Status::Negative)return report;
-        if(cancelled()||!transportUsable())return report;
+        if(status!=Status::Positive&&status!=Status::Negative)return finalise();
+        if(report.value(QStringLiteral("interrupted")).toBool()||stop())return finalise();
         reply.clear();
         const auto inputs=observedExchange(QByteArray::fromHex("210f"),QByteArray::fromHex("610f"),400,&reply);
-        if(inputs==Status::Positive&&!cancelled())
+        if(inputs==Status::Positive&&!report.value(QStringLiteral("interrupted")).toBool()&&!stop())
             appendImmobiliserInputReply(reply,&report);
-        if(inputs!=Status::Positive&&inputs!=Status::Negative)return report;
+        if(inputs!=Status::Positive&&inputs!=Status::Negative)return finalise();
+        if(report.value(QStringLiteral("interrupted")).toBool()||stop())return finalise();
         // The user explicitly requested ignition off. A fresh contrary
         // reading stops only this diagnostic test, never ECU connection.
         if(report.value(QStringLiteral("ignition_on")).toBool()){
             report.insert(QStringLiteral("signal_test_state"),QStringLiteral("contact_on"));
-            return report;
+            return finalise();
         }
         // If the ECU does not export the contact state, retain it as
         // unavailable; the user has explicitly confirmed the physical step.
         QElapsedTimer timer;timer.start();
-        const auto stop=[&](){return cancelled()||!transportUsable();};
         runImmobiliserSignalTest(observedExchange,
             [&](){return timer.elapsed();},
             [&](int ms){
@@ -3442,7 +3455,9 @@ public:
                 return waitConnectionGap(ms,[&](){return gap.elapsed();},
                     [](int part){QThread::msleep(static_cast<unsigned long>(part));},stop);
             },stop,&report);
-        return report;
+        if(report.value(QStringLiteral("signal_test_state")).toString()==QStringLiteral("interrupted"))
+            report.insert(QStringLiteral("interrupted"),true);
+        return finalise();
     }
 
     // Experimental read-only transaction, isolated from normal acquisition.

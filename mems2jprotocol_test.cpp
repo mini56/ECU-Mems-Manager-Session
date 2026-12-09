@@ -58,6 +58,17 @@ int main(int argc, char **argv)
                     (sent&&status==ReplyStatus::Timeout),
                     "immobiliser observation reserves unresolved sent requests only");
         }
+        // A terminal response received during cancellation is not a valid
+        // observation. A refusal with a healthy transport is not an interruption.
+        for(const auto status:{ReplyStatus::Positive,ReplyStatus::Negative,
+                              ReplyStatus::StoppedPositive,ReplyStatus::StoppedNegative,
+                              ReplyStatus::Timeout})
+            for(bool sent:{false,true})
+                for(bool stopped:{false,true})
+                    ok&=require(immobiliserObservationInterrupted(status,sent,stopped)==
+                        (stopped||status==ReplyStatus::StoppedPositive||
+                         status==ReplyStatus::StoppedNegative||(sent&&status==ReplyStatus::Timeout)),
+                        "immobiliser observation interruption classification");
         ok&=require(discreteOutputBit(immobiliserStatusObservationId())<0&&
             experimentalOutputBit(immobiliserStatusObservationId())<0,
             "immobiliser status host token is not an output command");
