@@ -1437,6 +1437,21 @@ inline bool immobiliserSignalResult(const QByteArray &reply,int *value){
     *value=byte(reply,2);
     return true;
 }
+// A point-in-time check of restored factory protection, based only on
+// fresh diagnostic observations. It never writes security configuration
+// and cannot establish persistence across a power cycle.
+inline bool immobiliserProtectionObserved(const QVariantMap &report){
+    return !report.value(QStringLiteral("interrupted")).toBool()&&
+           !report.value(QStringLiteral("recovery_required")).toBool()&&
+           report.value(QStringLiteral("security_status"),-1).toInt()==2&&
+           report.value(QStringLiteral("security_status_raw"),-1).toInt()==2&&
+           report.contains(QStringLiteral("ignition_on"))&&
+           !report.value(QStringLiteral("ignition_on")).toBool()&&
+           report.value(QStringLiteral("signal_test_acknowledged")).toBool()&&
+           report.value(QStringLiteral("signal_test_state")).toString()==QStringLiteral("completed")&&
+           report.value(QStringLiteral("signal_test_result"),-1).toInt()==3&&
+           report.value(QStringLiteral("signal_test_result_raw"),-1).toInt()==3;
+}
 // A diagnostic request that may have left the host without any terminal
 // reply cannot safely be repeated within the same serial context.
 inline bool immobiliserObservationUnresolved(ReplyStatus status,bool mayHaveSent){

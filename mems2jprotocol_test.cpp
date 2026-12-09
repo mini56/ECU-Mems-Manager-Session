@@ -62,6 +62,40 @@ int main(int argc, char **argv)
             experimentalOutputBit(immobiliserStatusObservationId())<0,
             "immobiliser status host token is not an output command");
     }
+    // T08: verification of protection after an authorised repair; no write.
+    {
+        const QVariantMap valid{{"security_status",2},{"security_status_raw",2},
+            {"ignition_on",false},{"signal_test_acknowledged",true},
+            {"signal_test_state",QStringLiteral("completed")},
+            {"signal_test_result",3},{"signal_test_result_raw",3}};
+        ok&=require(immobiliserProtectionObserved(valid),"secure ECU with confirmed valid signal");
+        for(auto it=valid.cbegin();it!=valid.cend();++it){
+            QVariantMap incomplete=valid;incomplete.remove(it.key());
+            ok&=require(!immobiliserProtectionObserved(incomplete),"missing observation cannot confirm protection");
+        }
+        for(int state=0;state<256;++state){
+            QVariantMap report=valid;
+            report["security_status"]=state;report["security_status_raw"]=state;
+            ok&=require(immobiliserProtectionObserved(report)==(state==2),"security state must be explicit Secure");
+        }
+        for(int result=0;result<256;++result){
+            QVariantMap report=valid;
+            report["signal_test_result"]=result;report["signal_test_result_raw"]=result;
+            ok&=require(immobiliserProtectionObserved(report)==(result==3),"signal result must be explicit correct code");
+        }
+        for(const auto &key:{QStringLiteral("ignition_on"),QStringLiteral("interrupted"),QStringLiteral("recovery_required")}){
+            QVariantMap report=valid;report[key]=true;
+            ok&=require(!immobiliserProtectionObserved(report),"contact on or interrupted diagnostic cannot confirm protection");
+        }
+        QVariantMap noAck=valid;noAck["signal_test_acknowledged"]=false;
+        ok&=require(!immobiliserProtectionObserved(noAck),"no acknowledgement cannot confirm protection");
+        QVariantMap pending=valid;pending["signal_test_state"]=QStringLiteral("deadline");
+        ok&=require(!immobiliserProtectionObserved(pending),"no final result cannot confirm protection");
+        QVariantMap contradictory=valid;contradictory["security_status_raw"]=1;
+        ok&=require(!immobiliserProtectionObserved(contradictory),"contradictory security report cannot confirm protection");
+        contradictory=valid;contradictory["signal_test_result_raw"]=4;
+        ok&=require(!immobiliserProtectionObserved(contradictory),"contradictory signal report cannot confirm protection");
+    }
     // T07: all result bytes, unknown bits, exact selector/length and refusal.
     {
         for(int raw=0;raw<256;++raw){

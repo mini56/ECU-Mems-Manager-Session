@@ -1000,6 +1000,9 @@ void MEMSInterface::service2JDiscreteTest()
         if(report.value(QStringLiteral("recovery_required")).toBool())m_stopPolling=true;
         {
             QMutexLocker lock(&m_discrete2JMutex);
+            // Finalise cancellation under the same lock as request completion.
+            if(m_discrete2JCancelled)report.insert(QStringLiteral("interrupted"),true);
+            report.insert(QStringLiteral("protection_observed_now"),immobiliserProtectionObserved(report));
             m_discrete2JToken=0;m_discrete2JCancelled=false;
             m_immobiliser2JLogPath.clear();
         }
