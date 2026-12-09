@@ -233,6 +233,10 @@ public:
                          [this](bool ok,const QVariantMap &fields,
                                 const QString &trace){
             if(!m_5asConnected)return;
+            if(m_5asCancelRequested){
+                if(!trace.isEmpty())m_5asTrace->appendPlainText(trace.trimmed());
+                return;
+            }
             m_5asBusy=false;
             // RX evidence belongs to the existing trace even when the status
             // decoder refuses the frame. Do not publish failed status fields.
@@ -243,6 +247,9 @@ public:
                 set5AsStatus(16907);
                 recordPlipSnapshot(fields);
             }else{
+                // Failed read: do not leave a previous snapshot as current.
+                m_5asFields.clear();
+                show5AsFields();
                 m_5asLiveActive=false;
                 if(m_plipMonitoring){
                     m_plipMonitoring=false;
@@ -267,9 +274,12 @@ public:
             if(!m_5asConnected)return;
             const bool starting=m_plipLearningPending &&
                                 m_plipLearningActionStart;
-            m_plipLearningPending=false;
+            const bool finishing=m_plipLearningPending &&
+                                 !m_plipLearningActionStart;
             if(!trace.isEmpty())
                 m_5asTrace->appendPlainText(trace.trimmed());
+            if(m_5asCancelRequested)return;
+            m_plipLearningPending=false;
             if(sent){
                 m_plipLearning=active;
                 setPlipLearningStatus(active?16967:16968);
@@ -280,6 +290,12 @@ public:
                 setPlipLearningStatus(starting?16969:16970);
             }
             m_5asBusy=false;
+            // A successful STOP transmission is not proof of pairing.
+            // Refresh the existing status table using normal diagnostics.
+            if(finishing&&sent&&!active){
+                read5As();
+                return;
+            }
             update5AsButtons();
         });
         QObject::connect(m_5asConnect,&QPushButton::clicked,
@@ -745,6 +761,10 @@ private:
         m_5asLiveActive=false;
         m_plipMonitoring=false;
         sync5AsPolling();
+        // Pre-learning snapshots must not be presented as current afterward.
+        m_5asFields.clear();
+        show5AsFields();
+        resetPlipObservations();
         m_plipLearningPending=true;
         m_plipLearningActionStart=true;
         m_5asBusy=true;

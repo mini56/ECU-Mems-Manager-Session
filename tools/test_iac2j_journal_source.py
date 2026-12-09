@@ -121,3 +121,16 @@ assert "if(!logPath.isEmpty()&&logPath==EcuCommunicationLog::currentPath())" in 
 assert "QJsonDocument::fromVariant(result).toJson(QJsonDocument::Compact)" in security_log
 assert "Qt::QueuedConnection" in security_log
 print("MEMS2J_IMMOBILISER_DIAGNOSTIC_JOURNAL_SOURCE_PASS")
+
+# 5AS: refresh ordinary observations after the existing explicit learning
+# cycle, without treating a transmitted STOP as successful pairing.
+plip_start=section(other,"void startPlipLearning()","void finishPlipLearning()")
+assert plip_start.index("confirmation.exec()")<plip_start.index("m_5asFields.clear();")<plip_start.index("resetPlipObservations();")<plip_start.index('invokeMethod(m_5asWorker,"startFobLearning"')
+learning=section(other,"QObject::connect(m_5asWorker,&Lucas5AsWorker::fobLearningChanged","QObject::connect(m_5asConnect")
+assert learning.index("if(m_5asCancelRequested)return;")<learning.index("m_plipLearningPending=false;")
+assert learning.count("read5As();")==1
+assert learning.index("m_5asBusy=false;")<learning.index("if(finishing&&sent&&!active)")<learning.index("read5As();")
+status=section(other,"QObject::connect(m_5asWorker,&Lucas5AsWorker::statusRead","QObject::connect(m_5asWorker,&Lucas5AsWorker::outputTested")
+assert status.index("if(m_5asCancelRequested)")<status.index("m_5asBusy=false;")
+assert status.index("}else{")<status.index("m_5asFields.clear();")<status.index("show5AsFields();",status.index("m_5asFields.clear();"))
+print("LUCAS_5AS_POST_LEARNING_REFRESH_SOURCE_PASS")
