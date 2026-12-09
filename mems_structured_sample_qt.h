@@ -136,7 +136,9 @@ struct Received2JRow {
 };
 // Only the two mechanic tables use this projection. Raw words remain
 // in the complete diagnostic evidence, reports and session files.
-inline bool mechanic2JField(const QString &key){return !key.endsWith(QStringLiteral("_raw"),Qt::CaseInsensitive);}
+inline bool mechanic2JField(const QString &key){
+    return !internalSelfTest2JField(key.toStdString())&&!key.endsWith(QStringLiteral("_raw"),Qt::CaseInsensitive);
+}
 inline QVector<MemsStructuredDisplay::Field> mechanic2JBaseFields(){
     QVector<MemsStructuredDisplay::Field> result;
     const auto fields=MemsStructuredDisplay::fields(false);
@@ -418,8 +420,7 @@ inline bool idleMonitoring2JField(const QString &key){
         key==QStringLiteral("iac_monitor_phase")||key==QStringLiteral("idle_learned_base_steps");
 }
 inline bool ecuSelfTest2JRamField(const QString &key){
-    return key==QStringLiteral("ecu_self_test_ram_positive_flag")||
-        key==QStringLiteral("ecu_self_test_read_guard");
+    return internalSelfTest2JField(key.toStdString());
 }
 inline bool complementaryDiagnostic2JField(const QString &key){
     if(idleMonitoring2JField(key)||ecuSelfTest2JRamField(key))return true;

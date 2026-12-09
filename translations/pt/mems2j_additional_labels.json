@@ -146,5 +146,13 @@
   "purge_output_requested": "Comando por software da saída de purga",
   "purge_on_time_ms": "Duração de abertura da purga calculada",
   "purge_off_time_ms": "Duração de fecho da purga calculada",
-  "lambda_sensor_estimated_mv": "Tensão estimada da sonda lambda"
+  "lambda_sensor_estimated_mv": "Tensão estimada da sonda lambda",
+  "iac_monitor_phase": "Fase de monitorização IAC (código ECU)",
+  "idle_learned_base_steps": "Posição base aprendida",
+  "idle_learning_phase": "Fase de aprendizagem (código ECU)",
+  "idle_learning_authorized": "Condições de aprendizagem cumpridas",
+  "iac_monitor_pass_signal": "Monitor IAC: sinal de sucesso",
+  "iac_monitor_abort_signal": "Monitor IAC: interrupção",
+  "ecu_self_test_ram_positive_flag": "Sinal positivo da verificação RAM no arranque",
+  "ecu_self_test_read_guard": "Indicador interno de controlo de leitura do autodiagnóstico ECU"
 }

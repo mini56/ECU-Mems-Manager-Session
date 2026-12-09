@@ -146,5 +146,13 @@
   "purge_output_requested": "Softwareansteuerung des Tankentlüftungsausgangs",
   "purge_on_time_ms": "Berechnete Öffnungsdauer der Tankentlüftung",
   "purge_off_time_ms": "Berechnete Schließdauer der Tankentlüftung",
-  "lambda_sensor_estimated_mv": "Geschätzte Lambdasondenspannung"
+  "lambda_sensor_estimated_mv": "Geschätzte Lambdasondenspannung",
+  "iac_monitor_phase": "IAC-Überwachungsphase (ECU-Code)",
+  "idle_learned_base_steps": "Gelernte Grundposition",
+  "idle_learning_phase": "Lernphase (ECU-Code)",
+  "idle_learning_authorized": "Lernbedingungen erfüllt",
+  "iac_monitor_pass_signal": "IAC-Überwachung: Erfolgssignal",
+  "iac_monitor_abort_signal": "IAC-Überwachung: Abbruch",
+  "ecu_self_test_ram_positive_flag": "Positives Signal der RAM-Startprüfung",
+  "ecu_self_test_read_guard": "Interne Lesesperre des Steuergeräte-Selbsttests"
 }

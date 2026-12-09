@@ -164,7 +164,10 @@ inline List additional2JFields(){
     {"purge_applied_percent",0,"%","63","Rapport cyclique de purge sélectionné par le calculateur"},
     {"purge_output_requested",0,"0/1","63","Commande logicielle de sortie de purge"},
     {"purge_on_time_ms",0,"ms","63","Durée d'ouverture de purge calculée"},
-    {"purge_off_time_ms",0,"ms","63","Durée de fermeture de purge calculée"}
+    {"purge_off_time_ms",0,"ms","63","Durée de fermeture de purge calculée"},
+    // T07-D/G: technical observations, not a global self-test verdict.
+    {"ecu_self_test_ram_positive_flag",0,"0/1","63","Signal positif du contrôle RAM au démarrage"},
+    {"ecu_self_test_read_guard",0,"0/1","63","Indicateur interne de garde de lecture de l’autodiagnostic ECU"}
   };
   return List{rows,int(sizeof(rows)/sizeof(rows[0]))};
 }

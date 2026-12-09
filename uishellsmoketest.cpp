@@ -3263,7 +3263,10 @@ int runUiShellSmokeTest(QApplication &app)
                         ++count;
                     }
                 }
-                helpOk=helpOk&&count==167;
+                // The six T04/T06 monitoring rows already added to the
+                // mechanic catalogue must also pass the full six-language
+                // help audit. Preserve the exact coverage assertion.
+                helpOk=helpOk&&count==173;
                 // The documented calibration references are explanatory
                 // only and must be identical without any ECU identification.
                 const struct {const char *first;const char *second;int low,high,backup;} refs[]={
@@ -3291,7 +3294,7 @@ int runUiShellSmokeTest(QApplication &app)
                 helpOk=helpOk&&!Mems2JRowHelp::text(QStringLiteral("lambda_bank2_feedback_percent")).contains(QStringLiteral("ADHME002/ADHME005"));
             }
             const bool restored=I18n::load(savedLanguage);
-            helpOk=helpOk&&restored&&frenchHelp.size()==167&&
+            helpOk=helpOk&&restored&&frenchHelp.size()==173&&
                 Mems2JRowHelp::reportedFault(QStringLiteral("coolant_acquired_c"),componentBits)==coolantFault&&
                 Mems2JRowHelp::reportedFault(QStringLiteral("ambient_acquired_c"),componentBits)==ambientFault&&
                 Mems2JRowHelp::withFault(I18n::text(29000),coolantFault)==coolantFault&&

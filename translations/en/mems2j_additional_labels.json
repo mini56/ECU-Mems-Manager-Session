@@ -146,5 +146,13 @@
   "purge_output_requested": "Software purge output command",
   "purge_on_time_ms": "Calculated purge opening duration",
   "purge_off_time_ms": "Calculated purge closing duration",
-  "lambda_sensor_estimated_mv": "Estimated oxygen sensor voltage"
+  "lambda_sensor_estimated_mv": "Estimated oxygen sensor voltage",
+  "iac_monitor_phase": "IAC monitor phase (ECU code)",
+  "idle_learned_base_steps": "Learned base position",
+  "idle_learning_phase": "Learning phase (ECU code)",
+  "idle_learning_authorized": "Learning conditions met",
+  "iac_monitor_pass_signal": "IAC monitor: pass signal",
+  "iac_monitor_abort_signal": "IAC monitor: abort",
+  "ecu_self_test_ram_positive_flag": "Startup RAM check positive signal",
+  "ecu_self_test_read_guard": "Internal ECU self-test read guard"
 }

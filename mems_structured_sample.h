@@ -97,9 +97,14 @@ template<class Times,class Values> inline bool plotEventRange2J(const Times &tim
 inline bool replayTimeDiscontinuity(double previous,double current){
     return current<previous;
 }
+// Preserve the two internal T07 observations in the technical catalogue
+// and session evidence; their mechanic-facing projection is not yet approved.
+inline bool internalSelfTest2JField(const std::string &key){
+    return key=="ecu_self_test_ram_positive_flag"||key=="ecu_self_test_read_guard";
+}
 inline bool plotColumn(const std::string &key){
     const std::string suffix="_received_at";
-    return key!="frame80_raw"&&key!="frame7d_raw"&&key!="faults_raw"&&
+    return !internalSelfTest2JField(key)&&key!="frame80_raw"&&key!="frame7d_raw"&&key!="faults_raw"&&
         key!="_faults_current"&&key!="_faults_complete"&&key!="DATA_00_RAW"&&key!="DATA_06_RAW"&&
         key!="cpu32_stack_word0_raw"&&key!="cpu32_stack_word1_raw"&&
         key!="_measurement_packets"&&key!="_measurement_packets_at"&&key!="_receipt_sequence"&&
