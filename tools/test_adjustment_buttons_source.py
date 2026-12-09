@@ -37,6 +37,28 @@ for name,(constant,hexval) in command_map.items():
     assert not re.search(r"connect\s*\(\s*m_ui->"+widget+r"\s*,\s*SIGNAL\s*\(\s*clicked",w), name
 assert "saveTimeouts.ReadTotalTimeoutConstant = 700;" in m
 assert "SAVE81_ACK_00_DUREE_TRANSACTION_MS=%1" in m
+# Preserve every legacy route above, and check the new 2J routes per slot.
+routes_2j = {
+    "fuel_trim_plus": (0xdb, "+1"),
+    "fuel_trim_minus": (0xdb, "-1"),
+    "idle_speed_plus": (0xc6, "+1"),
+    "idle_speed_minus": (0xc6, "-1"),
+    "ignition_advance_plus": (0xc5, "+1"),
+    "ignition_advance_minus": (0xc5, "-1"),
+}
+for name,(constant,_) in command_map.items():
+    slot = "void MEMSInterface::on_m_"+name+"Button_clicked()"
+    body = re.split(r"\bvoid MEMSInterface::", m.split(slot,1)[1], maxsplit=1)[0]
+    flat = re.sub(r"\s+", "", body)
+    legacy_call = "guardedMemsTestActuator("+constant+",NULL)"
+    assert flat.count(legacy_call)==1, name
+    if name in routes_2j:
+        ident,direction=routes_2j[name]
+        route="if(ecuFamily()==MemsEcuFamily::Mems2J){adjustLearnedSetting2J("+hex(ident)+","+direction+");return;}"
+        assert flat.count(route)==1 and flat.index(route)<flat.index(legacy_call), name
+    else:
+        assert "adjustLearnedSetting2J(" not in flat, name
+print("ADJUSTMENTS_SIX_2J_ROUTES_AND_TWO_LEGACY_ONLY_PASS")
 print("ADJUSTMENTS_EIGHT_SINGLE_QT_SLOT_CONNECTIONS_PASS")
 print("SAVE81_CONFIRMED_PATH_PRESERVED")
 
@@ -68,9 +90,17 @@ print("RESET_0F_FA_ACK_AND_SERIAL_ISOLATION_SOURCE_CONTRACT_PASS")
 actuator_enable=w.split("void MainWindow::setActuatorTestsEnabled(bool enabled)",1)[1].split("void MainWindow::setActuatorsOffEnabled",1)[0]
 for widget in ("m_saveAdjustmentsButton","m_resetAdjustmentsButton","m_resetECUButton"):
     assert widget not in actuator_enable
-    expected = "roscoCommands||family==MemsEcuFamily::Mems2J" if widget=="m_resetECUButton" else "roscoCommands"
+    expected = "roscoCommands||family==MemsEcuFamily::Mems2J"
     assert w.count(widget+"->setEnabled("+expected+")")==1, widget
     assert w.count(widget+"->setEnabled(false)")>=3
+# Save/reset corrections have their own 2J route; retain legacy commands.
+save2j=m.split("void MEMSInterface::onSaveAdjustmentsRequested()",1)[1].split("\n}",1)[0]
+reset_adj=m.split("void MEMSInterface::onResetAdjustmentsRequested()",1)[1].split("\n}",1)[0]
+assert save2j.count("manageLearnedSettings2J(false)")==1
+assert save2j.index("if(family==MemsEcuFamily::Mems2J){manageLearnedSettings2J(false);return;}")<save2j.index("guardedMemsTestActuator(saveAdjustments, &reply)")
+assert reset_adj.count("manageLearnedSettings2J(true)")==1
+assert reset_adj.index("if(ecuFamily()==MemsEcuFamily::Mems2J){manageLearnedSettings2J(true);return;}")<reset_adj.index("executeResetCommand(0x0Fu)")
+print("MEMS2J_SAVE_RESET_CORRECTIONS_ROUTES_PASS")
 # The added MEMS 2J reset must use its own command and verified readback.
 assert "family==MemsEcuFamily::Rosco13_16 ||" in w and "family==MemsEcuFamily::Mems19;" in w
 reset2j=m.split("void MEMSInterface::onResetECURequested()",1)[1].split("\n}",1)[0]

@@ -1,6 +1,7 @@
 # SESSION 371 : version 1.3.71, validation cumulative des sources actuelles.
 # SESSION 371 : tests de diagnostic, de non-regression et d'interface.
 # SESSION 371 : EXE x64 et traductions; aucun Setup ni publication.
+# Relance : adaptation des tests SAVE81 et des raccordements de reglages 2J.
 name: SESSION 371 - Validation complete x64
 run-name: SESSION 371 - Validation complete x64 et traductions - ${{ github.sha }}
 on:

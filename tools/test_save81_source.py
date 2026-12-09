@@ -105,6 +105,9 @@ struct MEMSInterface {
     MemsEcuFamily family=MemsEcuFamily::Mems19;
     MemsDiagnosticMode mode=MemsDiagnosticMode::Normal;
     unsigned success=0,errors=0,notConnectedCount=0,diagnostics=0;
+    unsigned learnedCalls=0;
+    bool learnedReset=false;
+    void manageLearnedSettings2J(bool reset){++learnedCalls;learnedReset=reset;}
     bool isConnected() const{return connected;}
     MemsEcuFamily ecuFamily() const{return family;}
     MemsDiagnosticMode diagnosticMode() const{return mode;}
@@ -156,9 +159,14 @@ int main(){
         assert(!sends&&!sets&&mode.errors==1);
     }
     reset();MEMSInterface other;other.family=MemsEcuFamily::Mems2J;
-    other.onSaveAdjustmentsRequested();assert(!sends&&!sets&&other.errors==1);
+    other.onSaveAdjustmentsRequested();
+    assert(!sends&&!sets&&!other.errors&&!other.success&&other.learnedCalls==1&&!other.learnedReset);
+    reset();MEMSInterface unsupported;unsupported.family=MemsEcuFamily::Mems3;
+    unsupported.onSaveAdjustmentsRequested();assert(!sends&&!sets&&unsupported.errors==1&&!unsupported.learnedCalls);
     reset();MEMSInterface closed;closed.connected=false;
-    closed.onSaveAdjustmentsRequested();assert(!sends&&!sets&&closed.notConnectedCount==1);
+    closed.onSaveAdjustmentsRequested();assert(!sends&&!sets&&closed.notConnectedCount==1&&!closed.learnedCalls);
+    reset();MEMSInterface closed2j;closed2j.family=MemsEcuFamily::Mems2J;closed2j.connected=false;
+    closed2j.onSaveAdjustmentsRequested();assert(!sends&&!sets&&closed2j.notConnectedCount==1&&!closed2j.learnedCalls);
 }
 '''
 with tempfile.TemporaryDirectory() as tmp:
