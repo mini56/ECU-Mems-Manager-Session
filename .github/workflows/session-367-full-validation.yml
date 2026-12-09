@@ -486,7 +486,7 @@ jobs:
           $trace=Get-Content "$dist/session_ui_smoke_trace.log" -Raw
           if($trace -notmatch 'CONNECTION_PROGRESS_HEADER_PASS' -or $trace -match 'CONNECTION_PROGRESS_HEADER_FAIL'){throw 'SESSION_367_CONNECTION_PROGRESS_FAILED'}
           if($trace -notmatch 'SESSION_356_STATIC_HELP_AND_FAULT_WITHOUT_MEASURE_PASS' -or $trace -match 'SESSION_356_STATIC_HELP_AND_FAULT_WITHOUT_MEASURE_FAIL'){throw 'SESSION_367_STATIC_HELP_VALIDATION_FAILED'}
-          foreach($w in 1200,1367,1920){
+          foreach($w in 1200,1366,1920){
             if(-not(Test-Path "$dist/session224-visual/actionneurs-$w.png")){throw "INSTRUMENT_CAPTURE_MISSING_$w"}
             if(-not(Test-Path "$dist/session224-visual/reglages-$w.png")){throw "SETTINGS_CAPTURE_MISSING_$w"}
           }
