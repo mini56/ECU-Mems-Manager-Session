@@ -339,8 +339,9 @@ static QWidget *build2JFaultPanel(QWidget *parent)
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
     scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    scroll->setMinimumHeight(72);
-    scroll->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Ignored);
+    scroll->setMinimumSize(100,72);
+    scroll->setSizeAdjustPolicy(QAbstractScrollArea::AdjustIgnored);
+    scroll->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Ignored);
     scroll->setWidget(panel);
     panel->hide();
     scroll->hide();
@@ -377,7 +378,9 @@ static QWidget *build2JSupplementPanel(QWidget *parent)
     scroll->setObjectName(QStringLiteral("errors2JSupplementScroll"));
     scroll->setWidgetResizable(true);
     scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    scroll->setMinimumHeight(120);
+    scroll->setMinimumSize(120,72);
+    scroll->setSizeAdjustPolicy(QAbstractScrollArea::AdjustIgnored);
+    scroll->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Ignored);
     auto *body=new QWidget;
     auto *layout=new QVBoxLayout(body);
     layout->setContentsMargins(8,4,8,4);layout->setSpacing(3);
@@ -466,8 +469,10 @@ static QWidget *build2JGroups(QWidget *parent)
     scroll->setFrameShape(QFrame::StyledPanel);
     scroll->setWidgetResizable(true);
     scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    scroll->setMinimumWidth(180);scroll->setMaximumWidth(QWIDGETSIZE_MAX);
-    scroll->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Expanding);
+    scroll->setMinimumSize(120,72);
+    scroll->setMaximumWidth(QWIDGETSIZE_MAX);
+    scroll->setSizeAdjustPolicy(QAbstractScrollArea::AdjustIgnored);
+    scroll->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Ignored);
     auto *panel=new QWidget;
     auto *grid=new QGridLayout(panel);
     grid->setContentsMargins(10,4,10,4);grid->setHorizontalSpacing(8);grid->setVerticalSpacing(3);
@@ -479,7 +484,9 @@ static QWidget *build2JGroups(QWidget *parent)
         label->setMinimumWidth(0);
         label->setMinimumHeight(24);
         label->setAlignment(Qt::AlignLeft|Qt::AlignVCenter);
-        label->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Preferred);
+        QSizePolicy policy(QSizePolicy::Ignored,QSizePolicy::Preferred);
+        policy.setHeightForWidth(true);
+        label->setSizePolicy(policy);
         label->setObjectName(QStringLiteral("errors2JGroupLabel%1").arg(i));
         label->setWordWrap(true);label->setProperty("helpBubbleLeft",true);
         set2JErrorHelp(label,title,
@@ -755,7 +762,8 @@ static void rebuildLivePanel(QMainWindow *w,QFrame *bottom)
     auto *details2J=new QFrame(bottom);
     details2J->setObjectName(QStringLiteral("errors2JDetailedFaults"));
     details2J->setFrameShape(QFrame::StyledPanel);
-    details2J->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Expanding);
+    details2J->setMinimumSize(120,72);
+    details2J->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Ignored);
     auto *detailLayout=new QVBoxLayout(details2J);
     detailLayout->setContentsMargins(0,0,0,0);
     detailLayout->setSpacing(0);
@@ -1234,6 +1242,8 @@ static QWidget *build2JIdleMonitor(QWidget *parent){
     panel->setWidgetResizable(true);
     panel->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     panel->setMinimumHeight(100);
+    panel->setSizeAdjustPolicy(QAbstractScrollArea::AdjustIgnored);
+    panel->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Ignored);
     auto *body=new QWidget;
     auto *grid=new QGridLayout(body);
     grid->setContentsMargins(8,3,8,3);grid->setHorizontalSpacing(8);grid->setVerticalSpacing(2);
@@ -1269,6 +1279,7 @@ static QWidget *build2JIdleMonitor(QWidget *parent){
     }
     grid->setColumnStretch(1,1);
     grid->setRowStretch(line,0);
+    grid->setSizeConstraint(QLayout::SetMinimumSize);
     panel->setWidget(body);
     panel->hide();
     return panel;
@@ -1805,6 +1816,20 @@ static void setMems2JErrorLayout(QMainWindow *window,bool active,bool detailed2J
         auto *top=window->findChild<QFrame*>(QStringLiteral("errorsStored"));
         auto *bottom=window->findChild<QFrame*>(QStringLiteral("errorsLive"));
         if(top&&bottom){
+            // Preserve each original policy/minimum; do not carry a 2J constraint into another ECU.
+            for(auto *card:{top,bottom}){
+                if(detailed2J){
+                    card->setProperty("before2JSizePolicy",QVariant::fromValue(card->sizePolicy()));
+                    card->setProperty("before2JMinimum",card->minimumSize());
+                    card->setMinimumSize(0,0);
+                    card->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Expanding);
+                }else if(card->property("before2JSizePolicy").isValid()){
+                    card->setSizePolicy(card->property("before2JSizePolicy").value<QSizePolicy>());
+                    card->setMinimumSize(card->property("before2JMinimum").toSize());
+                    card->setProperty("before2JSizePolicy",QVariant());
+                    card->setProperty("before2JMinimum",QVariant());
+                }
+            }
             if(auto *root=qobject_cast<QVBoxLayout*>(top->parentWidget()->layout())){
                 root->setStretch(root->indexOf(top),detailed2J?2:7);
                 root->setStretch(root->indexOf(bottom),detailed2J?3:5);

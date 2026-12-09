@@ -3584,10 +3584,16 @@ int runUiShellSmokeTest(QApplication &app)
                                 window.resize(size);QCoreApplication::processEvents();
                                 auto *outer=qobject_cast<QScrollArea*>(tabs->widget(index));
                                 const bool act=QString::fromLatin1(name)==QStringLiteral("actuators");
-                                fit=fit&&outer&&outer->verticalScrollBarPolicy()==(act?Qt::ScrollBarAsNeeded:Qt::ScrollBarAlwaysOff);
+                                const QString tag=QStringLiteral("2J_LAYOUT %1 requested=%2x%3 actual=%4x%5")
+                                    .arg(QString::fromLatin1(name)).arg(size.width()).arg(size.height()).arg(window.width()).arg(window.height());
+                                auto require=[&](bool passed,const QString &what){
+                                    logSmoke(tag+QStringLiteral(" ")+what+(passed?QStringLiteral(" PASS"):QStringLiteral(" FAIL")));
+                                    fit=passed&&fit;
+                                };
+                                require(outer&&outer->verticalScrollBarPolicy()==(act?Qt::ScrollBarAsNeeded:Qt::ScrollBarAlwaysOff),QStringLiteral("outer policy"));
                                 if(act){
                                     const int gap=idle->geometry().top()-stepper->geometry().bottom()-1;
-                                    fit=fit&&gap>=0&&gap<=24;
+                                    require(gap>=0&&gap<=24,QStringLiteral("IAC gap=%1").arg(gap));
                                 }else {
                                     // Reproduce received DTCs, not just empty offline labels.
                                     QByteArray packet(28,char(0));packet[0]=char(0x61);packet[1]=char(0x19);
@@ -3604,16 +3610,21 @@ int runUiShellSmokeTest(QApplication &app)
                                         return outer&&w&&w->isVisibleTo(&window)&&outer->viewport()->rect().contains(
                                             QRect(w->mapTo(outer->viewport(),QPoint(0,0)),w->size()));
                                     };
-                                    fit=fit&&outer&&outer->verticalScrollBar()->maximum()==0&&
-                                        bottom->geometry().top()>top->geometry().bottom()&&contained(top)&&contained(bottom)&&
-                                        contained(system)&&contained(footer)&&contained(clear)&&contained(clearLive)&&
-                                        groups->width()>=supplement->width()*2/3;
+                                    require(outer&&outer->verticalScrollBar()->maximum()==0,QStringLiteral("outer scroll=%1").arg(outer?outer->verticalScrollBar()->maximum():-1));
+                                    require(bottom->geometry().top()>top->geometry().bottom(),QStringLiteral("card separation"));
+                                    for(auto *w:{top,bottom,system,footer,static_cast<QWidget*>(clear),static_cast<QWidget*>(clearLive)}){
+                                        const QRect rr=w&&outer?QRect(w->mapTo(outer->viewport(),QPoint(0,0)),w->size()):QRect();
+                                        require(contained(w),QStringLiteral("%1 rect=%2,%3 %4x%5 viewport=%6x%7")
+                                            .arg(w?w->objectName():QStringLiteral("missing")).arg(rr.x()).arg(rr.y()).arg(rr.width()).arg(rr.height())
+                                            .arg(outer?outer->viewport()->width():-1).arg(outer?outer->viewport()->height():-1));
+                                    }
+                                    require(groups->width()>=supplement->width()*2/3,QStringLiteral("DTC width=%1 supplement width=%2").arg(groups->width()).arg(supplement->width()));
                                     const int saved=supplement->verticalScrollBar()->maximum()/2;
                                     supplement->verticalScrollBar()->setValue(saved);
                                     Mems2JProtocol::noteFaultReadSuccess(&values,packet,true);
                                     updateErrorStructuredFaults(&window,QStringLiteral("MEMS 2J"),{},true,true,&values);
                                     QCoreApplication::processEvents();
-                                    fit=fit&&supplement->verticalScrollBar()->value()==saved;
+                                    require(supplement->verticalScrollBar()->value()==saved,QStringLiteral("scroll anchor %1 -> %2").arg(saved).arg(supplement->verticalScrollBar()->value()));
                                     QVariantMap empty;
                                     updateErrorStructuredFaults(&window,QStringLiteral("MEMS 2J"),{},false,false,&empty,true);
                                 }
@@ -3622,8 +3633,8 @@ int runUiShellSmokeTest(QApplication &app)
                                 if(last){
                                     area->ensureWidgetVisible(last,0,0);
                                     const QRect rect(last->mapTo(area->viewport(),QPoint(0,0)),last->size());
-                                    fit=fit&&rect.top()>=0&&rect.bottom()<area->viewport()->height();
-                                }else fit=false;
+                                    require(rect.top()>=0&&rect.bottom()<area->viewport()->height(),QStringLiteral("last row %1 top=%2 bottom=%3 viewport=%4").arg(last->objectName()).arg(rect.top()).arg(rect.bottom()).arg(area->viewport()->height()));
+                                }else require(false,QStringLiteral("missing last row"));
                             }
                         }
                         if(tabs&&previous>=0)tabs->setCurrentIndex(previous);
