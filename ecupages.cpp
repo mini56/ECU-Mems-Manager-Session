@@ -2011,7 +2011,9 @@ static void update2JFaultIndicators(QMainWindow *window,bool received,const QVar
                     QString nature=description.section(QStringLiteral(" : "),1);
                     if(nature.isEmpty())nature=description;
                     // The low/high voltage bits are memorized, not live.
-                    if(historical&&bit.index<10)nature+=QStringLiteral(" (")+I18n::text(7136)+QLatin1Char(')');
+                    // Short translated historical marker; the DTC groups retain
+                    // the full descriptions and the help retains the exact masks.
+                    if(historical&&bit.index<10)nature+=QStringLiteral(" (")+I18n::text(297419741)+QLatin1Char(')');
                     active<<nature;
                 }
                 if(!known&&obs.role!=Role::VariantHistorical)missing=true;

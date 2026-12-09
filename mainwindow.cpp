@@ -11,6 +11,7 @@
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QTextEdit>
+#include <QTextCursor>
 #include <QProcess>
 #include <QList>
 #include <QLabel>
@@ -3900,6 +3901,14 @@ void MainWindow::onFaultCodeClearComplete()
           return;
       }
       const auto receipt=Mems2JFaultPresentation::clearComparisonText(comparison);
+      if(m_mems->ecuFamily()!=MemsEcuFamily::Mems2J){
+          // Preserve the legacy dialog even if a pending comparison is present.
+          QMessageBox box(QMessageBox::Information,I18n::text(7064),receipt.summary,QMessageBox::Ok,this);
+          box.setTextFormat(Qt::PlainText);
+          if(!receipt.details.isEmpty())box.setDetailedText(receipt.details);
+          box.exec();
+          return;
+      }
       // A real resizable report, not a tiny collapsed native details field.
       // Only a 2J comparison reaches this branch; other receipts stay unchanged.
       QDialog report(this);
