@@ -1790,13 +1790,30 @@ bool MainWindow::showOfflineEcuPresentation(const QString &selection)
             if(auto *section=findChild<QWidget*>(QStringLiteral("actuatorStepperControls")))
                 for(auto *slider:section->findChildren<QSlider*>())hide(slider);
         }
-        // 2J retains the existing instrument and stepper presentation offline.
-        // Their unsupported commands remain disabled by the existing eligibility checks.
-        for(const char *name:{"m_saveAdjustmentsButton","m_resetAdjustmentsButton","m_fuel_trim_plusButton","m_fuel_trim_minusButton",
-            "m_idle_decay_plusButton","m_idle_decay_minusButton","m_idle_speed_plusButton","m_idle_speed_minusButton",
-            "m_ignition_advance_plusButton","m_ignition_advance_minusButton","emi_idledecay","e_IdleDecay_lcd",
-            "lineEdit_3"})
-            hideNamed(name);
+        // The 2J Settings page must retain its complete existing layout
+        // offline. Visibility is independent of permission to send commands.
+        // Only MEMS 3 keeps the existing unsupported-settings exclusions.
+        if(is3){
+            for(const char *name:{"m_saveAdjustmentsButton","m_resetAdjustmentsButton","m_fuel_trim_plusButton","m_fuel_trim_minusButton",
+                "m_idle_decay_plusButton","m_idle_decay_minusButton","m_idle_speed_plusButton","m_idle_speed_minusButton",
+                "m_ignition_advance_plusButton","m_ignition_advance_minusButton","emi_idledecay","e_IdleDecay_lcd",
+                "lineEdit_3"})
+                hideNamed(name);
+        }else{
+            for(auto *button:{m_ui->m_saveAdjustmentsButton,m_ui->m_resetAdjustmentsButton,m_ui->m_resetECUButton,
+                m_ui->m_fuel_trim_plusButton,m_ui->m_fuel_trim_minusButton,
+                m_ui->m_idle_decay_plusButton,m_ui->m_idle_decay_minusButton,
+                m_ui->m_idle_speed_plusButton,m_ui->m_idle_speed_minusButton,
+                m_ui->m_ignition_advance_plusButton,m_ui->m_ignition_advance_minusButton}){
+                if(!m_offlineVisibility.contains(button))m_offlineVisibility.insert(button,!button->isHidden());
+                button->show();
+                button->setEnabled(false);
+            }
+            for(QWidget *widget:{static_cast<QWidget*>(m_ui->emi_idledecay),static_cast<QWidget*>(m_ui->e_IdleDecay_lcd)}){
+                if(!m_offlineVisibility.contains(widget))m_offlineVisibility.insert(widget,!widget->isHidden());
+                widget->show();
+            }
+        }
         if(auto *page=findChild<QWidget*>(QStringLiteral("ecu_rosco_tab")))
             for(auto *box:page->findChildren<QGroupBox*>())hide(box);
         if(is3){

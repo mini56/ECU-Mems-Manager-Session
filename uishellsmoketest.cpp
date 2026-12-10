@@ -3691,6 +3691,23 @@ int runUiShellSmokeTest(QApplication &app)
                     preview=preview&&fit;
                 }
                 if(preview2J){
+                    auto *adjust=window.findChild<QWidget*>(QStringLiteral("settingsAdjust"));
+                    preview=preview&&adjust&&!adjust->isHidden();
+                    for(const char *name:{"m_fuel_trim_plusButton","m_fuel_trim_minusButton",
+                        "m_idle_decay_plusButton","m_idle_decay_minusButton",
+                        "m_idle_speed_plusButton","m_idle_speed_minusButton",
+                        "m_ignition_advance_plusButton","m_ignition_advance_minusButton",
+                        "m_saveAdjustmentsButton","m_resetAdjustmentsButton","m_resetECUButton"}){
+                        auto *button=adjust?adjust->findChild<QPushButton*>(QString::fromLatin1(name)):nullptr;
+                        const bool present=button&&!button->isHidden()&&!button->isEnabled();
+                        logSmoke(QStringLiteral("2J_OFFLINE_SETTINGS %1 %2").arg(QString::fromLatin1(name),
+                            present?QStringLiteral("PASS"):QStringLiteral("FAIL")));
+                        preview=preview&&present;
+                    }
+                    for(const char *name:{"emi_idledecay","e_IdleDecay_lcd"}){
+                        auto *widget=adjust?adjust->findChild<QWidget*>(QString::fromLatin1(name)):nullptr;
+                        preview=preview&&widget&&!widget->isHidden();
+                    }
                     for(const auto *key:{"idle_test_phase","idle_learning_phase","idle_learning_authorized","iac_monitor_pass_signal","iac_monitor_abort_signal","iac_monitor_phase","idle_learned_base_steps"}){
                         const auto *v=window.findChild<QLabel*>(QStringLiteral("idle2JValue_")+QString::fromLatin1(key));
                         const auto *l=window.findChild<QLabel*>(QStringLiteral("idle2JLabel_")+QString::fromLatin1(key));
