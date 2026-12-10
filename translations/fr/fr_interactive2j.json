@@ -8,7 +8,7 @@
   "297760007": "Exemple : 21 06",
   "297760008": "Réponse reçue de l’ECU",
   "297760009": "Copier le texte",
-  "297760010": "Lectures, résultats de routines, entretien et tests d’actionneurs 2J raccordés. Simple : déconnecter d’abord l’ECU. Sécurisée : session authentifiée.",
+  "297760010": "Lectures expérimentales, réponses brutes, résultats de routines, entretien et tests d’actionneurs 2J raccordés. Simple : déconnecter d’abord l’ECU. Sécurisée : session authentifiée.",
   "297760011": "Demande en cours…",
   "297760012": "Demande non admise : vérifier le port et l’état de connexion.",
   "297760013": "Commande non transmise.",
@@ -20,6 +20,6 @@
   "297760019": "Session 2J indisponible.",
   "297760020": "Commande non prise en charge par ce mode interactif.",
   "297760021": "Cette opération nécessite une connexion sécurisée.",
-  "297760022": "Adresse de mesure non validée pour le calculateur identifié.",
+  "297760022": "Adresse ou longueur hors des plages de lecture établies.",
   "297760023": "Retour à la gestion normale non confirmé ou transaction interrompue : vérifier le montage et rétablir la session."
 }

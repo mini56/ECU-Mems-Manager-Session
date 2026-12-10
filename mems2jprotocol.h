@@ -742,7 +742,9 @@ inline Ram2JRead interactiveMeasurementWindow(const QString &identity,const QByt
                 result.fields.append(field);
         return result;
     }
-    return {};
+    // A valid read interval without a measurement definition is still
+    // an experiment. Its bytes have no inferred sensor meaning or map.
+    return result;
 }
 inline bool decodeRam2JRead(const Ram2JRead &read,const QByteArray &payload,QVariantMap *decoded)
 {
@@ -991,10 +993,20 @@ inline QByteArray parseInteractiveRequest(const QString &text)
 // existing dedicated implementations instead of the read exchange.
 inline QByteArray interactiveReadPrefix(const QByteArray &request)
 {
-    if(request.size()==2&&(byte(request,0)==0x21||byte(request,0)==0x33))
-        return QByteArray(1,char(byte(request,0)+0x40))+request.mid(1,1);
+    if(request.isEmpty()||request.size()>255)return {};
+    const auto service=byte(request,0);
+    // Exploration of read-oriented KWP services: do not require a known
+    // identifier, a known ECU, or the automatic poll's fixed payload size.
+    // These prefixes are hypotheses for correlation, not evidence that
+    // MEMS implements the requested service; negative replies are real too.
+    if(request.size()>=2&&(service==0x21||service==0x33||service==0x1a))
+        return QByteArray(1,char(service+0x40))+request.mid(1,1);
+    if(request.size()>=3&&service==0x22)
+        return QByteArray(1,char(0x62))+request.mid(1,2);
+    if(service==0x17||service==0x18||service==0x19)
+        return QByteArray(1,char(service+0x40));
     if(request==QByteArray::fromHex("3e"))return QByteArray::fromHex("7e");
-    if(request.size()==5&&byte(request,0)==0x23)return QByteArray::fromHex("63");
+    if(request.size()==5&&service==0x23)return QByteArray::fromHex("63");
     return {};
 }
 inline bool interactiveIgnitionRequest(const QByteArray &request)
@@ -2427,6 +2439,15 @@ public:
         if(m_waiting||identity.isEmpty())return {};
         return startRead(read,identity,values);
     }
+    // A manual read can have no ROM identity when it carries no decoded
+    // fields. The single outstanding address still owns its 63 reply.
+    // Keep the existing identity requirement for interpreted measurements.
+    QByteArray beginInteractiveRead(const QString &identity,const Ram2JRead &read,QVariantMap *values){
+        if(!values||(!read.fields.isEmpty()&&identity.isEmpty()))return {};
+        synchronize(identity,values);
+        if(m_waiting)return {};
+        return startRead(read,identity,values);
+    }
     // Call only if the transport confirms that no bytes were submitted.
     // A write error or an incomplete write is not that confirmation.
     void releaseUnsent(){if(m_backgroundRead)clearBackgroundCoverage();m_backgroundRead=false;m_waiting=false;m_unresolved=false;m_projectionInvalidated=false;}
@@ -3124,11 +3145,11 @@ public:
     bool connectTo(const QString &portName, const std::function<bool()> &cancelled,
                    QVariantMap *initialReceipt=nullptr,
                    const std::function<void(const QString&)> &report={},
-                   bool authenticate=true)
+                   bool authenticate=true,bool probeInitialMeasurements=true)
     {
         for(unsigned attempt=0;;++attempt){
             bool retryableBeforeKey=false;
-            if(connectOnce(portName,cancelled,initialReceipt,report,retryableBeforeKey,authenticate))
+            if(connectOnce(portName,cancelled,initialReceipt,report,retryableBeforeKey,authenticate,probeInitialMeasurements))
                 return true;
             if(!retryConnectionBeforeKey(attempt,retryableBeforeKey,cancelled()))
                 return false;
@@ -3140,7 +3161,7 @@ private:
     bool connectOnce(const QString &portName,const std::function<bool()> &cancelled,
                      QVariantMap *initialReceipt,
                      const std::function<void(const QString&)> &report,
-                     bool &retryableBeforeKey,bool authenticate)
+                     bool &retryableBeforeKey,bool authenticate,bool probeInitialMeasurements)
     {
         retryableBeforeKey=false;
         if(initialReceipt)initialReceipt->clear();
@@ -3254,6 +3275,12 @@ private:
         if (exchange(sendKey,QByteArray::fromHex("6702"),900,cancelled,&reply) != Status::Positive)
             return fail(QStringLiteral("session-key-not-confirmed"));
         note(QStringLiteral("session-key-confirmed"));
+        if(!probeInitialMeasurements){
+            if(!pauseBeforeRequest(false)||cancelled()||!transportUsable())return fail(QStringLiteral("cancelled"));
+            m_ready=true;
+            note(QStringLiteral("interactive-authenticated-session"));
+            return true;
+        }
 
         // The ECU has already confirmed wake-up, session, seed and key.
         // Some 2J variants can reject an individual sensor such as 21 09;
@@ -4377,9 +4404,9 @@ public:
         if(interactiveMaintenanceRequest(request)&&confirmedTopology==0)return 0;
         if(!isOpen()||m_readDeadlineExpired||!prepareExplicitMutation(cancelled,true))return 0;
         // A one-shot session does not run the background identity cycle.
-        // Fetch the same ordinary identity blocks when a measurement
-        // address or an actuator's independent readback needs them.
-        if((byte(request,0)==0x23||interactiveActuatorRequest(request))&&
+        // Only active actuator readback may need the identity map.
+        // Raw interactive reads must not depend on these optional probes.
+        if(interactiveActuatorRequest(request)&&
            MemsStructuredSample::ramIdentity2J(m_values).isEmpty()){
             for(const quint8 id:{quint8(0x0e),quint8(0x32),quint8(0x33)}){
                 QByteArray identify=QByteArray(1,char(0x21))+QByteArray(1,char(id));
@@ -4469,17 +4496,17 @@ public:
             else if(start.value(QStringLiteral("refused")).toBool())status=Status::Negative;
         }else if(byte(request,0)==0x23){
             // The address is absent from the reply. Reserve the exact
-            // requested interval, including a validated partial window.
+            // requested interval whether decoded or purely raw.
             const auto identity=MemsStructuredSample::ramIdentity2J(m_values);
             const auto window=interactiveMeasurementWindow(identity,request);
             if(window.count==0)return 9;
-            if(m_ram.beginObservationRead(identity,window,&m_values)!=request)return 0;
+            if(m_ram.beginInteractiveRead(identity,window,&m_values)!=request)return 0;
             status=exchange(request,interactiveReadPrefix(request),900,cancelled,&actual,&sent);
             if(status==Status::Timeout)m_ram.finishTimeout(sent,&m_values);
         }else{
             status=exchange(request,interactiveReadPrefix(request),900,
                 cancelled,&actual,&sent,nullptr,nullptr,true);
-            if(byte(request,0)==0x21&&status==Status::Positive){
+            if(request.size()==2&&byte(request,0)==0x21&&status==Status::Positive){
                 if(byte(request,1)==0x19){
                     noteFaultReadSuccess(&m_values,actual,faultReadComplete(actual));
                     m_faults=decodeFaults(actual);

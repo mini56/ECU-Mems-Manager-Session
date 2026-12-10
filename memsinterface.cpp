@@ -1755,7 +1755,7 @@ void MEMSInterface::onInteractive2JRequested(QByteArray request,bool secure,QStr
         finish(6);return;
     }
     Mems2JProtocol::Session session;
-    if(!session.connectTo(port,cancelled,nullptr,{},secure)){
+    if(!session.connectTo(port,cancelled,nullptr,{},secure,false)){
         finish(4);return;
     }
     QByteArray reply,cleanup;

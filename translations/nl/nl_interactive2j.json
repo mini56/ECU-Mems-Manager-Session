@@ -8,7 +8,7 @@
   "297760007": "Voorbeeld: 21 06",
   "297760008": "Antwoord ontvangen van de ECU",
   "297760009": "Tekst kopiëren",
-  "297760010": "2J-leesopdrachten, routineresultaten, onderhoud en ondersteunde actuatortests. Eenvoudig: verbreek eerst de ECU-verbinding. Beveiligd: geauthenticeerde sessie.",
+  "297760010": "Experimentele leesopdrachten, ruwe antwoorden, routineresultaten, onderhoud en ondersteunde 2J-actuatortests. Eenvoudig: verbreek eerst de ECU-verbinding. Beveiligd: geauthenticeerde sessie.",
   "297760011": "Verzoek wordt uitgevoerd…",
   "297760012": "Verzoek niet toegestaan: controleer de poort en verbindingsstatus.",
   "297760013": "Opdracht niet verzonden.",
@@ -20,6 +20,6 @@
   "297760019": "2J-sessie niet beschikbaar.",
   "297760020": "Opdracht wordt niet ondersteund in deze interactieve modus.",
   "297760021": "Deze bewerking vereist een beveiligde verbinding.",
-  "297760022": "Meetadres niet gevalideerd voor de geïdentificeerde ECU.",
+  "297760022": "Adres of lengte buiten de vastgestelde leesbereiken.",
   "297760023": "Terugkeer naar normale regeling niet bevestigd of transactie onderbroken: controleer de opstelling en herstel de sessie."
 }

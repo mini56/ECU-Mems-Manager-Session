@@ -8,7 +8,7 @@
   "297760007": "Beispiel: 21 06",
   "297760008": "Antwort des Steuergeräts",
   "297760009": "Text kopieren",
-  "297760010": "2J-Lesezugriffe, Routinen-Ergebnisse, Wartung und unterstützte Stellgliedtests. Einfach: Steuergerät zuerst trennen. Gesichert: authentifizierte Sitzung.",
+  "297760010": "Experimentelle Lesezugriffe, Rohantworten, Routinen-Ergebnisse, Wartung und unterstützte 2J-Stellgliedtests. Einfach: Steuergerät zuerst trennen. Gesichert: authentifizierte Sitzung.",
   "297760011": "Anfrage läuft…",
   "297760012": "Anfrage nicht zugelassen: Port und Verbindungsstatus prüfen.",
   "297760013": "Befehl nicht gesendet.",
@@ -20,6 +20,6 @@
   "297760019": "2J-Sitzung nicht verfügbar.",
   "297760020": "Befehl wird in diesem interaktiven Modus nicht unterstützt.",
   "297760021": "Dieser Vorgang erfordert eine gesicherte Verbindung.",
-  "297760022": "Messadresse für das erkannte Steuergerät nicht validiert.",
+  "297760022": "Adresse oder Länge außerhalb der nachgewiesenen Lesebereiche.",
   "297760023": "Normalbetrieb nicht bestätigt oder Transaktion unterbrochen: Aufbau prüfen und Sitzung wiederherstellen."
 }

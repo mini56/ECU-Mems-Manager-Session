@@ -30,7 +30,7 @@ int main(int argc, char **argv)
     for(const char *bad:{"","2","21 gg","0x2106","210"})
         ok&=require(parseInteractiveRequest(QString::fromLatin1(bad)).isEmpty(),
                     "interactive malformed syntax rejected");
-    for(const char *unsupported:{"21","21 06 00","30 b2","27 02","23 00","31 cb"})
+    for(const char *unsupported:{"21","33","1a","22 01","30 b2","27 02","23 00","31 cb"})
         ok&=require(!interactiveSupportedRequest(parseInteractiveRequest(QString::fromLatin1(unsupported))),
                     "interactive unsupported payload rejected explicitly");
     ok&=require(interactiveReadPrefix(QByteArray::fromHex("3e"))==QByteArray::fromHex("7e")&&
@@ -71,13 +71,45 @@ int main(int argc, char **argv)
             }
         }
     }
-    // An unknown firmware does not prevent ordinary diagnostic reads.
-    // It does prevent attributing an arbitrary absolute memory address
-    // to a documented measurement. Keep that distinction explicit.
-    const auto unmapped=interactiveMeasurementWindow(QStringLiteral("UNKNOWN"),
-        QByteArray::fromHex("2300010001"));
-    ok&=require(unmapped.count==0&&ram2JReadPayload(unmapped).isEmpty(),
-        "interactive unmapped memory interval has no validated measurement context");
+    // Valid raw read intervals do not depend on firmware identity or
+    // a measurement definition. An unlabelled byte remains unlabelled.
+    const auto rawRequest=QByteArray::fromHex("2300010001");
+    const auto unmapped=interactiveMeasurementWindow(QStringLiteral("UNKNOWN"),rawRequest);
+    ok&=require(unmapped.count==1&&unmapped.fields.isEmpty()&&ram2JReadPayload(unmapped)==rawRequest,
+        "interactive unmapped memory interval accepted without projection");
+    {
+        Ram2JTracker tracker;
+        QVariantMap values;
+        ok&=require(tracker.beginInteractiveRead(QString(),unmapped,&values)==rawRequest&&tracker.waiting(),
+            "interactive raw read requires no known ECU identity");
+        ok&=require(tracker.beginInteractiveRead(QString(),unmapped,&values).isEmpty(),
+            "interactive second request cannot replace outstanding address");
+        ok&=require(!tracker.accept(QByteArray::fromHex("630102"),QString(),&values)&&tracker.waiting(),
+            "wrong length does not complete raw read");
+        ok&=require(!tracker.accept(QByteArray::fromHex("7f2378"),QString(),&values)&&tracker.waiting(),
+            "pending response does not release raw read context");
+        ok&=require(tracker.accept(QByteArray::fromHex("63ab"),QString(),&values)&&!tracker.waiting()&&
+            values.value(QStringLiteral("_ram_packets")).toMap().value(QStringLiteral("2300010001")).toString()==QStringLiteral("63AB")&&
+            values.value(QStringLiteral("_measurement_available")).toMap().isEmpty(),
+            "actual raw bytes retained without invented measurements");
+        ok&=require(tracker.beginInteractiveRead(QString(),unmapped,&values)==rawRequest&&
+            tracker.accept(QByteArray::fromHex("7f2331"),QString(),&values)&&!tracker.waiting(),
+            "ECU refusal is the actual terminal result of raw read");
+        ok&=require(tracker.beginInteractiveRead(QString(),unmapped,&values)==rawRequest,
+            "raw request can follow correlated terminal refusal");
+        tracker.finishTimeout(true,&values);
+        ok&=require(tracker.unresolved()&&tracker.beginInteractiveRead(QString(),unmapped,&values).isEmpty(),
+            "raw timeout cannot authorize a second outstanding memory request");
+    }
+    for(const auto &pair:{qMakePair(QByteArray::fromHex("21e50102"),QByteArray::fromHex("61e5")),
+        qMakePair(QByteArray::fromHex("33a001"),QByteArray::fromHex("73a0")),
+        qMakePair(QByteArray::fromHex("1a9f"),QByteArray::fromHex("5a9f")),
+        qMakePair(QByteArray::fromHex("22f190"),QByteArray::fromHex("62f190")),
+        qMakePair(QByteArray::fromHex("1700"),QByteArray::fromHex("57")),
+        qMakePair(QByteArray::fromHex("1800"),QByteArray::fromHex("58")),
+        qMakePair(QByteArray::fromHex("1901"),QByteArray::fromHex("59"))})
+        ok&=require(interactiveSupportedRequest(pair.first)&&interactiveReadPrefix(pair.first)==pair.second,
+            "experimental diagnostic read accepts new identifier and correlates response");
     for(int id=0;id<256;++id){
         const QByteArray request=QByteArray(1,char(0x21))+QByteArray(1,char(id));
         ok&=require(interactiveSupportedRequest(request)&&
