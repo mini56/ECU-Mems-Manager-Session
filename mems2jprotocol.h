@@ -714,6 +714,36 @@ inline QByteArray ram2JReadPayload(const Ram2JRead &read)
     request.append(char(read.address>>8));request.append(char(read.address&0xffu));
     request.append(char(read.count));return request;
 }
+// Interactive diagnostics may request a smaller slice of an established
+// measurement window. The background acquisition plan is not a mandatory
+// packet shape for manual reads. Preserve only fields wholly contained
+// in the requested interval; partial fields remain uninterpreted bytes.
+inline Ram2JRead interactiveMeasurementWindow(const QString &identity,const QByteArray &request)
+{
+    if(request.size()!=5||byte(request,0)!=0x23)return {};
+    const quint32 address=(quint32(byte(request,1))<<16)|
+        (quint32(byte(request,2))<<8)|quint32(byte(request,3));
+    const int count=byte(request,4);
+    Ram2JRead result{address,count,{}};
+    if(ram2JReadPayload(result)!=request)return {};
+    auto windows=documentedRam2JReads(identity);
+    windows.append(documentedDiscreteOutputRead(identity));
+    windows.append(documentedIacControlRead(identity));
+    windows.append(documentedStoredCoilResultRead(identity));
+    const quint64 end=quint64(address)+quint64(count);
+    // Keep an exact established window unchanged when one exists.
+    for(const auto &candidate:windows)
+        if(ram2JReadPayload(candidate)==request)return candidate;
+    for(const auto &candidate:windows){
+        if(candidate.count<=0||ram2JReadPayload(candidate).isEmpty())continue;
+        if(address<candidate.address||end>quint64(candidate.address)+quint64(candidate.count))continue;
+        for(const auto &field:candidate.fields)
+            if(field.address>=address&&quint64(field.address)+quint64(field.width)<=end)
+                result.fields.append(field);
+        return result;
+    }
+    return {};
+}
 inline bool decodeRam2JRead(const Ram2JRead &read,const QByteArray &payload,QVariantMap *decoded)
 {
     if(!decoded||ram2JReadPayload(read).isEmpty()||payload.size()!=read.count+1||byte(payload,0)!=0x63)return false;
@@ -4438,12 +4468,10 @@ public:
             if(start.value(QStringLiteral("acknowledged")).toBool())status=Status::Positive;
             else if(start.value(QStringLiteral("refused")).toBool())status=Status::Negative;
         }else if(byte(request,0)==0x23){
-            // The address is absent from the reply. Match a documented
-            // measurement window and reserve its exact context before TX.
+            // The address is absent from the reply. Reserve the exact
+            // requested interval, including a validated partial window.
             const auto identity=MemsStructuredSample::ramIdentity2J(m_values);
-            Ram2JRead window{};
-            for(const auto &candidate:documentedRam2JReads(identity))
-                if(ram2JReadPayload(candidate)==request){window=candidate;break;}
+            const auto window=interactiveMeasurementWindow(identity,request);
             if(window.count==0)return 9;
             if(m_ram.beginObservationRead(identity,window,&m_values)!=request)return 0;
             status=exchange(request,interactiveReadPrefix(request),900,cancelled,&actual,&sent);

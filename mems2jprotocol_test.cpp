@@ -43,6 +43,37 @@ int main(int argc, char **argv)
         "interactive variable payloads and dedicated diagnostic routes");
     ok&=require(frame(parseInteractiveRequest(QStringLiteral("21 06")))==QByteArray::fromHex("02210629"),
                 "interactive example uses real 2J framing");
+    // Manual measurement reads are not restricted to the automatic
+    // acquisition packet shapes; partial fields must not be decoded.
+    for(const auto *name:{"ADJMP002","ADJMP003","KMJ7P003","KMJ7V001","KSJBI009",
+                          "KSJBP005","KSJBP007","KSJ3P008","KSJ3P010"}){
+        const auto identity=QString::fromLatin1(name);
+        auto windows=documentedRam2JReads(identity);
+        windows.append(documentedDiscreteOutputRead(identity));
+        windows.append(documentedIacControlRead(identity));
+        windows.append(documentedStoredCoilResultRead(identity));
+        for(const auto &window:windows){
+            const auto full=ram2JReadPayload(window);
+            if(full.isEmpty())continue;
+            ok&=require(ram2JReadPayload(interactiveMeasurementWindow(identity,full))==full,
+                "interactive exact observation window");
+            for(int offset=0;offset<window.count;++offset){
+                const auto part=ram2JReadPayload(Ram2JRead{window.address+quint32(offset),1,{}});
+                const auto selected=interactiveMeasurementWindow(identity,part);
+                ok&=require(ram2JReadPayload(selected)==part,
+                    "interactive individual byte inside validated window");
+                QVariantMap decoded;
+                ok&=require(decodeRam2JRead(selected,QByteArray::fromHex("6300"),&decoded),
+                    "interactive partial read preserves actual byte");
+                for(const auto &field:selected.fields)
+                    ok&=require(field.width==1&&field.address==selected.address,
+                        "interactive partial read cannot invent a complete field");
+            }
+        }
+    }
+    ok&=require(interactiveMeasurementWindow(QStringLiteral("UNKNOWN"),
+        QByteArray::fromHex("2300010001")).count==0,
+        "interactive unmapped address remains unvalidated");
     // Interactive actuator requests must use the existing bounded tests.
     for(const auto &request:{discreteOutputRequest(0xa1,DiscreteOutputState::ForcedOn),
         discreteOutputRequest(0xa1,DiscreteOutputState::Normal),
