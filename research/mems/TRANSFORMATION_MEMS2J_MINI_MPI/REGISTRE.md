@@ -23,3 +23,5 @@ Lire RESULTATS_CONFIRMES et RECHERCHES_RESTANTES avant chaque nouveau lot. Ajout
 | 20 | Bibliothèque en ligne Andrew Revill : 13 MM2 identifiés dont 3 Mini MPI, références firmware/calibration retrouvées ; contenu binaire à analyser. Voir LOT_20_BIBLIOTHEQUE_ANDREW_REVILL.md |
 
 | 21 | Documentation NOSELECT et cartographies multiples confirmée ; téléchargement MM2 bloqué, contenu non analysé. Voir LOT_21_ORGANISATION_CARTOGRAPHIES.md |
+
+| 22 | Analyse des 13 MM2 fournis : huit images ROM distinctes, sept firmwares, identifiants et tailles de calibration vérifiés, cylindrées extraites avec XF3 ; aucune calibration Mini sélectionnable dans les images non Mini étudiées. Voir LOT_22_ANALYSE_MM2.md |

@@ -12,3 +12,5 @@ Lot 19 : recherche dans les deux arbres terminée. Prochaine cible : bibliothèq
 Lot 20 : source MM2 retrouvée. Priorité au format et contenu réel des MM2 Mini/VVC, puis vérification des calibrations présentes et du sélecteur. Ne pas reprendre les inventaires déjà effectués.
 
 Lot 21 : récupérer les MM2 réels (téléchargement utilisateur si accès direct indisponible), analyser conteneur et calibrations ; ne pas répéter les tentatives de lecture brute des BIN code.
+
+Lot 22 : acquisition MM2 terminée pour les 13 fichiers fournis. Comparaison moteur : identifier les écarts de code et paramètres Mini/VVC, origine et persistance du sélecteur, voie de transfert native éventuelle. Ne pas répéter l'inventaire des blocs MM2. Deux firmwares restent sans image complète.

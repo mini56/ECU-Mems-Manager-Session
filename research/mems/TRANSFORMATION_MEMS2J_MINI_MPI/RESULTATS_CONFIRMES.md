@@ -8,3 +8,5 @@ Lot 19 : absence de fichier de calibration 2J séparé identifié dans les deux 
 Lot 20 : index public MM2 confirme trois références Mini associées à ADJMP002/003 ; documentation Andrew confirme l'existence de deux cartographies d'usine sur certains ECU. Contenu des fichiers et conversion inter-application non démontrés.
 
 Lot 21 : NOSELECT et une/deux cartographies moteur d'origine documentées par Andrew ; correspondance avec les tailles de zones plausible, contenu effectif non vérifié.
+
+Lot 22 : fichiers MM2 réels analysés, une/deux cartographies + NOSELECT confirmées sur sept firmwares. ADHME002/005 = 1275 cc, KSH8/KSHB = 1797 cc, KNH/KPH = 2497 cc selon XF3. Aucune calibration Mini dans les zones sélectionnables non Mini du corpus. Deux firmwares absents du ZIP ; cylindrées KSJ3 non extraites. Pas de conclusion universelle.
