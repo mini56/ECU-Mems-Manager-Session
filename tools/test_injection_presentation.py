@@ -67,4 +67,22 @@ for lang in ('fr','en','de','es','it','pt'):
     for key in (297419624,297419625,297419627):
         assert not re.search(r'%[12]',j[str(key)])
     if lang=='fr':
-        assert [j[str(key)] for key in range(297419624,297419629)]==["Injection calculée 1","Correction transitoire","Correction transitoire : %1 % (0x%2)","Correction transitoire : --","État transitoire : %1"]
+        assert [j[str(key)] for key in range(297419624,297419629)]==["Injection calculée","Correction transitoire","Correction transitoire : %1 % (0x%2)","Correction transitoire : --","État transitoire : %1"]
+
+# The single-value gauge titles are unnumbered in all six languages.
+expected_titles = {
+    'fr': ('Injection calculée', 'Injection calculée', 'Tension sonde lambda'),
+    'en': ('Calculated injection', 'Calculated injection', 'Lambda sensor voltage'),
+    'de': ('Berechnete Einspritzzeit', 'Berechnete Einspritzung', 'Lambdasondenspannung'),
+    'es': ('Tiempo de inyección calculado', 'Inyección calculada', 'Tensión sonda lambda'),
+    'it': ('Tempo di iniezione calcolato', 'Iniezione calcolata', 'Tensione sonda lambda'),
+    'pt': ('Tempo de injeção calculado', 'Injeção calculada', 'Tensão sonda lambda'),
+}
+for lang, (overview, injection, lambda_title) in expected_titles.items():
+    folder = root/'translations'/lang
+    o = json.loads((folder/f'{lang}_session163_overview.json').read_text(encoding='utf-8'))
+    j = json.loads((folder/f'{lang}_analysis_2j_196.json').read_text(encoding='utf-8'))
+    assert o['297416301'] == overview, lang
+    assert j['297419624'] == injection, lang
+    assert o['297416302'] == lambda_title, lang
+print('GAUGE_TITLES_SIX_LANGUAGES_PASS')
