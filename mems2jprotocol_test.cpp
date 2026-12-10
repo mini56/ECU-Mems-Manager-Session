@@ -71,9 +71,23 @@ int main(int argc, char **argv)
             }
         }
     }
-    ok&=require(interactiveMeasurementWindow(QStringLiteral("UNKNOWN"),
-    QByteArray::fromHex("2300010001")).count==1,
-    "interactive unmapped address is now accepted raw");
+    // An unknown firmware does not prevent ordinary diagnostic reads.
+    // It does prevent attributing an arbitrary absolute memory address
+    // to a documented measurement. Keep that distinction explicit.
+    const auto unmapped=interactiveMeasurementWindow(QStringLiteral("UNKNOWN"),
+        QByteArray::fromHex("2300010001"));
+    ok&=require(unmapped.count==0&&ram2JReadPayload(unmapped).isEmpty(),
+        "interactive unmapped memory interval has no validated measurement context");
+    for(int id=0;id<256;++id){
+        const QByteArray request=QByteArray(1,char(0x21))+QByteArray(1,char(id));
+        ok&=require(interactiveSupportedRequest(request)&&
+            interactiveReadPrefix(request)==QByteArray(1,char(0x61))+request.mid(1),
+            "interactive ordinary diagnostic request needs no firmware identity");
+    }
+    for(const auto &request:{QByteArray::fromHex("2300000000"),
+        QByteArray::fromHex("2300000023"),QByteArray::fromHex("23")})
+        ok&=require(interactiveMeasurementWindow(QStringLiteral("ADJMP002"),request).count==0,
+            "interactive invalid measurement window rejected before transport");
     // Interactive actuator requests must use the existing bounded tests.
     for(const auto &request:{discreteOutputRequest(0xa1,DiscreteOutputState::ForcedOn),
         discreteOutputRequest(0xa1,DiscreteOutputState::Normal),
