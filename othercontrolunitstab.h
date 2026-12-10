@@ -338,7 +338,7 @@ public:
         if(m_engine){
             QObject::connect(m_engine.data(),&MEMSInterface::discrete2JTestFinished,this,
                 [this](quint64 token,int id,const QVariantMap &report){
-                    if((id!=0xfe&&id!=0xfd)||!m_engineImmobiliserToken||token!=m_engineImmobiliserToken)return;
+                    if((id!=0xfe&&id!=0xfc)||!m_engineImmobiliserToken||token!=m_engineImmobiliserToken)return;
                     m_engineImmobiliserToken=0;
                     refreshEngineImmobiliserButton();
                     showEngineImmobiliserResult(report);

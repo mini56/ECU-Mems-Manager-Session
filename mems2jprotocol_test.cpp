@@ -321,6 +321,8 @@ int main(int argc, char **argv)
         ok&=require(interrupted.value("ecu_self_test_start_state").toString()=="interrupted"&&
             !interrupted.contains("ecu_self_test_raw"),"T07 interruption no result request");
     }
+    static_assert(immobiliserAssociationId()!=globalActuatorReleaseId()&&
+        immobiliserAssociationId()!=immobiliserStatusObservationId(),"Distinct host transaction selectors");
     // Normal 5AS association uses the ECU learning routine and C0 result,
     // not the diagnostic-only C0 start. Verify no second learning request.
     {

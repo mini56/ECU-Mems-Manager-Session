@@ -35,7 +35,7 @@ inline quint16 u16(const QByteArray &s, int i)
 // T08-G/H: read-only ECU security status. Unknown enum values stay raw;
 // a missing, refused or malformed reply cannot become an "insecure" result.
 inline constexpr quint8 immobiliserStatusObservationId(){return 0xfe;} // host-only token, never transmitted
-inline constexpr quint8 immobiliserAssociationId(){return 0xfd;} // host-only token, never transmitted
+inline constexpr quint8 immobiliserAssociationId(){return 0xfc;} // host-only token, never transmitted
 inline bool appendImmobiliserSecurityReply(const QByteArray &reply,QVariantMap *report)
 {
     if(!report||reply.size()!=3||byte(reply,0)!=0x61||byte(reply,1)!=0x24)return false;
