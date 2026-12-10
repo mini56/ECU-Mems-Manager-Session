@@ -92,8 +92,7 @@ protected:
 
         const QString overrideTitle=m_source?m_source->property("sessionGaugeTitle").toString():QString();
         const QString gaugeTitle=(overrideTitle.isEmpty()?m_title:overrideTitle).toUpper();
-        const QFont titleFont=GaugeHeading::styledFont(p.font(),overrideTitle.isEmpty()?m_titleSize:
-            qMin(m_titleSize,GaugeHeading::sharedPointSize(font(),QStringList{gaugeTitle},164.0)));
+        const QFont titleFont=GaugeHeading::styledFont(p.font(),m_titleSize);
         p.setFont(titleFont);
         p.setPen(darkTheme?QColor("#edf2f4"):QColor("#101820"));
         p.drawText(QRectF(6,5,176,18),Qt::AlignCenter,gaugeTitle);
@@ -365,7 +364,7 @@ private:
 class SystemStateCard : public QWidget
 {
 public:
-    explicit SystemStateCard(MainWindow *window,QObject *source,QWidget *parent=nullptr,bool embedded=false):QWidget(parent),m_window(window),m_source(source),m_embedded(embedded)
+    explicit SystemStateCard(MainWindow *window,QObject *source,QWidget *parent=nullptr,bool embedded=false,qreal titleSize=8.2):QWidget(parent),m_window(window),m_source(source),m_embedded(embedded),m_titleSize(titleSize)
     {
         setMinimumSize(64,88);
         setMaximumSize(QWIDGETSIZE_MAX,QWIDGETSIZE_MAX);
@@ -393,9 +392,7 @@ protected:
         p.setBrush(darkTheme?QColor("#0c1217"):QColor("#ffffff"));
         p.drawRoundedRect(card.adjusted(.5,.5,-.5,-.5),5.0,5.0);
 
-        QFont f=p.font();
-        f.setBold(true);
-        f.setPointSizeF(8.2);
+        const QFont f=GaugeHeading::styledFont(p.font(),m_titleSize);
         p.setFont(f);
         p.setPen(darkTheme?QColor("#edf2f4"):QColor("#101820"));
         p.drawText(QRectF(6,5,176,18),Qt::AlignCenter,I18n::text(7149));
@@ -446,6 +443,7 @@ private:
     MainWindow *m_window=nullptr;
     QObject *m_source=nullptr;
     bool m_embedded=false;
+    qreal m_titleSize=8.2;
 };
 
 // Overview page owns responsive spacing and its 12 cards. The old
@@ -545,6 +543,10 @@ static void buildOverviewCards(QMainWindow *w,QWidget *overview)
 
         QStringList titles;
         for(const G &g:gauges)titles.append(I18n::text(g.titleKey));
+        // Include all dynamic family-dependent headings before fitting the
+        // common font; no individual card may shrink its title afterward.
+        for(int key:{29127,29125,29151,29130,297416301,297416302,7149})
+            titles.append(I18n::text(key));
         const qreal titleSize=GaugeHeading::sharedPointSize(w->font(),titles,164.0);
         QVector<RebuildGaugeCard*> cards;
         for(const G &g:gauges) {
@@ -563,12 +565,15 @@ static void buildOverviewCards(QMainWindow *w,QWidget *overview)
             }
             RebuildGaugeCard *gaugeCard=new RebuildGaugeCard(w,src,I18n::text(g.titleKey),QString::fromUtf8(g.unit),titleSize,overview);
             gaugeCard->setObjectName(QStringLiteral("overviewGauge_")+QString::fromLatin1(g.name));
+            gaugeCard->setProperty("sessionGaugeHeadingSize",titleSize);
             grid->addWidget(gaugeCard,g.row,g.col);
             cards.append(gaugeCard);
         }
 
         QObject *sys=w->findChild<QObject*>(QStringLiteral("m_engine_error"));
-        SystemStateCard *systemCard=new SystemStateCard(qobject_cast<MainWindow*>(w),sys,overview);
+        SystemStateCard *systemCard=new SystemStateCard(qobject_cast<MainWindow*>(w),sys,overview,false,titleSize);
+        systemCard->setObjectName(QStringLiteral("overviewSystemCard"));
+        systemCard->setProperty("sessionGaugeHeadingSize",titleSize);
         grid->addWidget(systemCard,1,5);
         root->addLayout(grid,1);
 

@@ -115,7 +115,7 @@ protected:
         if(parentWidget())for(auto *g:parentWidget()->findChildren<QWidget*>())
             if(g->objectName().startsWith(QStringLiteral("darkTuneGauge"))&&g->width()>0)
                 titleWidth=qMin(titleWidth,qreal(g->width()-12));
-        const QStringList titles{I18n::text(7139),I18n::text(1011),I18n::text(2972101),I18n::text(29127),I18n::text(7141),I18n::text(7142)};
+        const QStringList titles{I18n::text(7139),I18n::text(1011),I18n::text(2972101),I18n::text(29127),I18n::text(7141),I18n::text(7142),I18n::text(297416302)};
         const qreal headingSize=GaugeHeading::sharedPointSize(font(),titles,titleWidth,m_titleSize);
         p.setFont(GaugeHeading::styledFont(font(),headingSize));
         p.setPen(darkTheme?kText:QColor("#101820"));
@@ -398,7 +398,7 @@ static void rebuildGaugeArea(QWidget *page,QFrame *metrics)
 
     const qreal titleSize=GaugeHeading::sharedPointSize(page->font(),
         QStringList{I18n::text(7139),I18n::text(1011),I18n::text(2972101),
-                    I18n::text(7141),I18n::text(7142)},164.0,10.0);
+                    I18n::text(7141),I18n::text(7142),I18n::text(297416302)},164.0,10.0);
     SettingsGauge *idle=new SettingsGauge(idleSrc,I18n::text(7139),QStringLiteral("tr/min"),SettingsGauge::IdleError,titleSize,metrics);
     SettingsGauge *rpm=new SettingsGauge(rpmSrc,I18n::text(1011),QStringLiteral("tr/min"),SettingsGauge::EngineRpm,titleSize,metrics);
     SettingsGauge *trim=new SettingsGauge(trimSrc,I18n::text(2972101),QStringLiteral("%"),SettingsGauge::FuelTrim,titleSize,metrics);

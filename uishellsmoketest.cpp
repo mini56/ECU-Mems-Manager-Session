@@ -3550,13 +3550,22 @@ int runUiShellSmokeTest(QApplication &app)
                     if(id==QStringLiteral("2J")){
                         preview=preview&&g->property("sessionGaugeMin").toDouble()==0.0&&
                             g->property("sessionGaugeMax").toDouble()==1000.0&&
-                            g->property("sessionGaugeTitle").toString()==I18n::mems2JAdditionalLabel(
-                                QStringLiteral("lambda_sensor_estimated_mv"),QStringLiteral("Tension sonde lambda estimée"))&&
+                            g->property("sessionGaugeTitle").toString()==I18n::text(297416302)&&
                             g->property("session220Unavailable").toBool()&&
                             !g->property("sessionCorrectionValue").isValid();
                     }else preview=preview&&!g->property("sessionGaugeMax").isValid()&&
                         !g->property("sessionCorrectionValue").isValid();
                 }
+                // All eleven overview dials and the status card share one title size.
+                auto *overviewStatus=window.findChild<QWidget*>(QStringLiteral("overviewSystemCard"));
+                int sharedHeadings=0;
+                for(auto *card:window.findChildren<QWidget*>()){
+                    if(!card->objectName().startsWith(QStringLiteral("overviewGauge_")))continue;
+                    ++sharedHeadings;
+                    preview=preview&&overviewStatus&&card->property("sessionGaugeHeadingSize").isValid()&&
+                        card->property("sessionGaugeHeadingSize")==overviewStatus->property("sessionGaugeHeadingSize");
+                }
+                preview=preview&&sharedHeadings==11;
                 // Only 2J Aperçu reuses the advance card for calculated injection.
                 auto *overviewGauge=window.findChild<QObject*>(QStringLiteral("m_ignition_advance"));
                 auto *settingsAdvance=window.findChild<QObject*>(QStringLiteral("e_ignition_advance"));

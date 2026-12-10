@@ -1940,7 +1940,7 @@ void MainWindow::renderStructuredPresentation(MemsEcuFamily sampleFamily,const Q
     for(QObject *g:{static_cast<QObject*>(m_ui->m_lambda_voltage),static_cast<QObject*>(m_ui->e_lambda)}){
         g->setProperty("session220Unavailable",!numericAvailable(lambdaKey));
         if(is2J){
-            g->setProperty("sessionGaugeTitle",I18n::mems2JAdditionalLabel(lambdaKey,QStringLiteral("Tension sonde lambda estimée")));
+            g->setProperty("sessionGaugeTitle",I18n::text(297416302));
             g->setProperty("sessionGaugeMin",0.0);
             g->setProperty("sessionGaugeMax",1000.0);
             g->setProperty("sessionCorrectionValue",numericAvailable(lambdaKey)?values.value(lambdaKey):QVariant());
