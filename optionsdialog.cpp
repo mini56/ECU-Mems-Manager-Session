@@ -221,6 +221,7 @@ void OptionsDialog::setupWidgets()
   m_languageBox->addItem(QIcon(":/flags/pt.png"), QString::fromUtf8("Português"), "pt");
   m_languageBox->addItem(QIcon(":/flags/de.png"), QStringLiteral("Deutsch"), "de");
     m_languageBox->addItem(QIcon(":/flags/nl.png"), QStringLiteral("Nederlands"), "nl");
+    m_languageBox->addItem(QIcon(":/flags/ja.png"), QStringLiteral("日本語"), "ja");
   int languageIndex = m_languageBox->findData(m_language);
   if (languageIndex < 0) languageIndex = 0;
   m_languageBox->setCurrentIndex(languageIndex);
@@ -397,7 +398,7 @@ void OptionsDialog::readSettings()
   if (m_theme == "Sombre") m_theme = "dark";
   m_themeChanged = false;
   m_language = settings.value(m_settingLanguage, "fr").toString().toLower();
-  const QStringList supportedLanguages = QStringList() << "fr" << "en" << "es" << "it" << "pt" << "de" << "nl";
+  const QStringList supportedLanguages = QStringList() << "fr" << "en" << "es" << "it" << "pt" << "de" << "nl" << "ja";
   if (!supportedLanguages.contains(m_language)) m_language = "fr";
   m_languageChanged = false;
   m_desktopShortcut = settings.value(m_settingDesktopShortcut, false).toBool();

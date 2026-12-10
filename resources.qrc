@@ -13,6 +13,7 @@
         <file alias="pt.png">flags/pt.png</file>
         <file alias="de.png">flags/de.png</file>
         <file alias="nl.png">flags/nl.png</file>
+        <file alias="ja.png">flags/ja.png</file>
     </qresource>
     <qresource prefix="/help">
         <file>help.html</file>
@@ -22,5 +23,6 @@
         <file>help_pt.html</file>
         <file>help_de.html</file>
         <file>help_nl.html</file>
+        <file>help_ja.html</file>
     </qresource>
 </RCC>

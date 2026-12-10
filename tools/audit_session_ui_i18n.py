@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""SESSION seven-language UI regression gate; no modification of program data."""
+"""SESSION eight-language UI regression gate; no modification of program data."""
 import json
 import re
 import sys
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
-langs = ('fr', 'en', 'es', 'it', 'pt', 'de', 'nl')
+langs = ('fr', 'en', 'es', 'it', 'pt', 'de', 'nl', 'ja')
 tabs = (1001,7900,2001,4001,3001,7013,7940,7018,7017,7012,5001,7152,6002,19000,16200,16800)
 keys = (list(range(2982500,2982534))+list(range(2982400,2982426))+list(range(2982300,2982342))+list(range(2982200,2982238))+list(range(2981000,2981097))+list(range(2982000,2982034))+list(range(2982100,2982163))+list(range(16200,16220))+list(range(16300,16336))+
         list(range(16400,16425))+list(range(16500,16507))+
@@ -46,7 +46,7 @@ for key in keys:
         actual = sorted(re.findall(r'%[1-9]',all_text[lang].get(str(key),'')))
         check(actual == expected, f'{lang}: placeholders in {key}')
 cmake,qrc,guide = map(read,('CMakeLists.txt','resources.qrc','helpviewer.cpp'))
-for lang in ('es','it','pt','de','nl'):
+for lang in ('es','it','pt','de','nl','ja'):
     check(f'help_{lang}.html.in' in cmake and f'<file>help_{lang}.html</file>' in qrc,
           f'{lang}: guide not bundled')
     check(f':/help/help_{lang}.html' in guide, f'{lang}: guide not loaded')
@@ -163,5 +163,5 @@ check('MemsDocumentaryUpdateDialog::ui(' not in updater and 'documentaryErrorTex
 if errors:
     for problem in errors: print('I18N_AUDIT_FAILED:',problem,file=sys.stderr)
     sys.exit(1)
-print('SESSION_UI_I18N_AUDIT_OK','languages=7','tabs=16',
+print('SESSION_UI_I18N_AUDIT_OK','languages=8','tabs=16',
       f'new_keys={len(keys)}','guide_chapters=24')

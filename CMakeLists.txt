@@ -76,6 +76,7 @@ configure_file("${CMAKE_SOURCE_DIR}/help.html.in" "${CMAKE_SOURCE_DIR}/help.html
 configure_file("${CMAKE_SOURCE_DIR}/help_en.html.in" "${CMAKE_SOURCE_DIR}/help_en.html")
 configure_file("${CMAKE_SOURCE_DIR}/help_de.html.in" "${CMAKE_SOURCE_DIR}/help_de.html")
 configure_file("${CMAKE_SOURCE_DIR}/help_nl.html.in" "${CMAKE_SOURCE_DIR}/help_nl.html")
+configure_file("${CMAKE_SOURCE_DIR}/help_ja.html.in" "${CMAKE_SOURCE_DIR}/help_ja.html")
 configure_file("${CMAKE_SOURCE_DIR}/help_pt.html.in" "${CMAKE_SOURCE_DIR}/help_pt.html")
 configure_file("${CMAKE_SOURCE_DIR}/help_it.html.in" "${CMAKE_SOURCE_DIR}/help_it.html")
 configure_file("${CMAKE_SOURCE_DIR}/help_es.html.in" "${CMAKE_SOURCE_DIR}/help_es.html")
@@ -111,7 +112,7 @@ set(SOURCES
     settingspage.cpp settingspage.h
     singleinstance.cpp singleinstance.h nativewindowstyle.cpp nativewindowstyle.h)
 add_executable(${PNAME} ${SOURCES})
-# The program's six keyed catalogues travel with its EXE. An older installation
+# The program's keyed catalogues travel with its EXE. An older installation
 # can still supply additional external entries, but cannot replace current UI keys.
 file(GLOB_RECURSE SESSION_I18N_FILES CONFIGURE_DEPENDS
     RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}/translations"
@@ -436,6 +437,7 @@ add_custom_command(TARGET ${PNAME} POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_SOURCE_DIR}/translations/pt" "$<TARGET_FILE_DIR:${PNAME}>/translations/pt"
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_SOURCE_DIR}/translations/de" "$<TARGET_FILE_DIR:${PNAME}>/translations/de"
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_SOURCE_DIR}/translations/nl" "$<TARGET_FILE_DIR:${PNAME}>/translations/nl"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_SOURCE_DIR}/translations/ja" "$<TARGET_FILE_DIR:${PNAME}>/translations/ja"
     COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:${PNAME}>/database"
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_SOURCE_DIR}/database/reference" "$<TARGET_FILE_DIR:${PNAME}>/database/reference"
     COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:${PNAME}>/ai"

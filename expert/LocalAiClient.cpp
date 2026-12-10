@@ -53,7 +53,7 @@ QString activeLanguageCode()
 {
     QString code = I18n::language().trimmed().toLower();
     const QStringList supported = {QStringLiteral("fr"), QStringLiteral("en"), QStringLiteral("es"),
-                                   QStringLiteral("it"), QStringLiteral("pt"), QStringLiteral("de"), QStringLiteral("nl")};
+                                   QStringLiteral("it"), QStringLiteral("pt"), QStringLiteral("de"), QStringLiteral("nl"), QStringLiteral("ja")};
     if (!supported.contains(code))
         code = QStringLiteral("fr");
     return code;
@@ -67,6 +67,7 @@ QString activeLanguageName(const QString &code)
     if (code == QStringLiteral("pt")) return QStringLiteral("Português");
     if (code == QStringLiteral("de")) return QStringLiteral("Deutsch");
     if (code == QStringLiteral("nl")) return QStringLiteral("Nederlands");
+    if (code == QStringLiteral("ja")) return QStringLiteral("日本語");
     return QStringLiteral("Français");
 }
 
@@ -181,7 +182,10 @@ bool asksCurrentDate(const QString &question)
         || plain.contains(QStringLiteral("welches datum"))
         || plain.contains(QStringLiteral("welke dag"))
         || plain.contains(QStringLiteral("welke datum"))
-        || plain.contains(QStringLiteral("datum vandaag"));
+        || plain.contains(QStringLiteral("datum vandaag"))
+        || plain.contains(QStringLiteral("今日は何日"))
+        || plain.contains(QStringLiteral("今日は何曜日"))
+        || plain.contains(QStringLiteral("今日の日付"));
 }
 
 QString currentDateAnswer()
@@ -213,6 +217,11 @@ QString currentDateAnswer()
     if (code == QStringLiteral("nl")) {
         const QLocale locale(QLocale::Dutch, QLocale::Netherlands);
         return QStringLiteral("Vandaag is het %1.").arg(locale.toString(today, QStringLiteral("dddd d MMMM yyyy")));
+    }
+
+    if (code == QStringLiteral("ja")) {
+        const QLocale locale(QLocale::Japanese, QLocale::Japan);
+        return QStringLiteral("今日は%1です。").arg(locale.toString(today, QStringLiteral("yyyy年M月d日 dddd")));
     }
 
     const QLocale locale(QLocale::French, QLocale::France);
@@ -284,6 +293,8 @@ QString controlledTechnicalAnswer(const QString &question)
             return QStringLiteral("IAC bedeutet Idle Air Control. Damit regelt das ECU-System die Leerlaufluft, um die Leerlaufdrehzahl zu stabilisieren. Der konkrete Leerlaufsteller kann je nach MEMS-Ausführung unterschiedlich sein.");
         if (code == QStringLiteral("nl"))
             return QStringLiteral("IAC staat voor Idle Air Control. Dit is de stationaire luchtregeling waarmee de ECU het stationaire toerental stabiliseert. De fysieke actuator kan per MEMS-uitvoering verschillen.");
+        if (code == QStringLiteral("ja"))
+            return QStringLiteral("IACはIdle Air Control（アイドル空気量制御）の略です。ECUがアイドル回転数を安定させるために吸入空気量を調整する仕組みです。実際のアクチュエーターはMEMSの仕様によって異なります。");
         return QStringLiteral("IAC signifie « Idle Air Control » : c'est le système de régulation de l'air de ralenti utilisé par l'ECU pour stabiliser le régime. L'actionneur physique de ralenti peut varier selon le montage MEMS.");
     }
 
