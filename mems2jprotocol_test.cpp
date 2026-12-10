@@ -393,6 +393,29 @@ int main(int argc, char **argv)
             ignitionInjectionTestRequest(0xc1,3,4).isEmpty()&&ignitionInjectionTestRequest(0xc2,5,4).isEmpty()&&
             ignitionInjectionTestRequest(0xc2,0,4).isEmpty()&&ignitionInjectionTestRequest(0xc2,1,0).isEmpty(),
             "2J verified logical channel selection");
+        // EU2 Mapper 10.39 x64: six one-shot call sites AF9B06–AF9E5D.
+        // Payload constructors 8850E0 / 885430 send only 31, ID, channel.
+        // No duration parameter and no physical measurement is required
+        // for the request to be accepted.
+        const struct {quint8 id;int channel;const char *payload;} mapperCases[]={
+            {0xc1,1,"31c101"},{0xc1,2,"31c102"},
+            {0xc2,1,"31c201"},{0xc2,2,"31c202"},{0xc2,3,"31c203"},{0xc2,4,"31c204"}
+        };
+        for(const auto &c:mapperCases){
+            QList<QByteArray> requests;
+            const auto report=runIgnitionInjectionTest2J(c.id,c.channel,4,
+                [&](const QByteArray &request,const QByteArray &positive,int,QByteArray *reply,bool *sent){
+                    requests.append(request);*sent=true;
+                    if(requests.size()==1)*reply=QByteArray::fromHex("611803");
+                    else if(requests.size()==2)*reply=QByteArray::fromHex("61090000");
+                    else *reply=positive;
+                    return S::Positive;
+                },[](){return false;});
+            ok&=require(requests.size()==3&&requests.last()==QByteArray::fromHex(c.payload)&&
+                report.value("start").toMap().value("acknowledged").toBool()&&
+                !report.value("recovery_required").toBool()&&!report.value("electrical_confirmed").toBool(),
+                "2J Mapper parity: exact one-shot payload, no duration or physical measurement prerequisite");
+        }
         for(quint8 id:{quint8(0xc1),quint8(0xc2)}){
             for(int scenario=0;scenario<5;++scenario){
                 QList<QByteArray> requests;
