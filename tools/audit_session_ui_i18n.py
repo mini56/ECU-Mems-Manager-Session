@@ -124,9 +124,18 @@ for lang in langs:
     help_catalog = json.loads(read(f'translations/{lang}/{lang}_other_ecus.json'))
     for key in (16892,16894,16896):
         help_text = help_catalog.get(str(key),'')
+        # Japanese expresses the same information with fewer characters.
+        # Count CJK characters as two units for the existing length heuristic,
+        # and require the complete section/paragraph structure in every language.
+        cjk = len(re.findall(r'[\u3040-\u30ff\u3400-\u9fff]', help_text)) if lang == 'ja' else 0
+        paragraphs, sections = {16892:(10,5), 16894:(17,14), 16896:(8,4)}[key]
         check(help_text.startswith('<html><body>') and
               help_text.endswith('</body></html>') and
-              len(help_text)>900,
+              len(help_text)+cjk>900 and
+              help_text.count('<p>') >= paragraphs and
+              help_text.count('</p>') == help_text.count('<p>') and
+              help_text.count('<b>') >= sections and
+              help_text.count('</b>') == help_text.count('<b>'),
               f'{lang}: missing substantive offline cable text {key}')
     rc5_help=help_catalog.get('16892','')
     five_help=help_catalog.get('16894','')
