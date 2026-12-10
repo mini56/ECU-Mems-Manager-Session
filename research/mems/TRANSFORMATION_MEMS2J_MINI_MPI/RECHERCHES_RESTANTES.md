@@ -10,3 +10,5 @@ Ne pas refaire les scans bruts ni lire les offsets XF3 comme offsets ROM. Pas d'
 Lot 19 : recherche dans les deux arbres terminée. Prochaine cible : bibliothèque externe et images complètes, puis éventuelle acquisition sur banc en lecture seule. Ne pas refaire les lots 137/138.
 
 Lot 20 : source MM2 retrouvée. Priorité au format et contenu réel des MM2 Mini/VVC, puis vérification des calibrations présentes et du sélecteur. Ne pas reprendre les inventaires déjà effectués.
+
+Lot 21 : récupérer les MM2 réels (téléchargement utilisateur si accès direct indisponible), analyser conteneur et calibrations ; ne pas répéter les tentatives de lecture brute des BIN code.

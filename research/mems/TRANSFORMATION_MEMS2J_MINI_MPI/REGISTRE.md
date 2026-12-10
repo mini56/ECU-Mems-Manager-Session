@@ -21,3 +21,5 @@ Lire RESULTATS_CONFIRMES et RECHERCHES_RESTANTES avant chaque nouveau lot. Ajout
 | 19 | Inventaire des deux arbres GitHub : aucune calibration 2J séparée identifiée ; rapprochement avec lots antérieurs 137/138, voie de lecture native déjà étudiée. Voir LOT_19_INVENTAIRE_CARTOGRAPHIES.md |
 
 | 20 | Bibliothèque en ligne Andrew Revill : 13 MM2 identifiés dont 3 Mini MPI, références firmware/calibration retrouvées ; contenu binaire à analyser. Voir LOT_20_BIBLIOTHEQUE_ANDREW_REVILL.md |
+
+| 21 | Documentation NOSELECT et cartographies multiples confirmée ; téléchargement MM2 bloqué, contenu non analysé. Voir LOT_21_ORGANISATION_CARTOGRAPHIES.md |
