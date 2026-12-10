@@ -3698,7 +3698,7 @@ int runUiShellSmokeTest(QApplication &app)
                         if(button->property("discreteAction").isValid())++commandButtons;
                         else ++placeholderButtons;
                     }
-                    preview=preview&&commandButtons==26&&placeholderButtons==3;
+                    preview=preview&&commandButtons==29&&placeholderButtons==0;
                     for(const char *name:{"actuator2JInjectorPlaceholder","actuator2JCoilPlaceholder",
                                           "actuator2JResetPlaceholder"}){
                         const auto matches=discrete->findChildren<QPushButton*>(QString::fromLatin1(name));
@@ -3706,8 +3706,8 @@ int runUiShellSmokeTest(QApplication &app)
                         if(matches.size()==1){
                             const auto *button=matches.constFirst();
                             preview=preview&&!button->isHidden()&&!button->isEnabled()&&
-                                !button->property("discreteAction").isValid()&&
-                                !button->property("discreteId").isValid();
+                                button->property("discreteAction").toInt()==3&&
+                                button->property("discreteId").isValid();
                         }
                     }
                     for(const auto *name:{"m_moveIACButton","m_IACMinusButton","m_IACPlusButton",

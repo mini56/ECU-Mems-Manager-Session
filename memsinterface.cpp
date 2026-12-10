@@ -902,6 +902,22 @@ quint64 MEMSInterface::request2JPurgeTest(int hundredthsPercent,bool physicalPre
     return m_discrete2JToken;
 }
 
+quint64 MEMSInterface::request2JMaintenanceActuator(quint8 id,int channel,int topology,bool physicalPrecautionsConfirmed)
+{
+    QMutexLocker lock(&m_discrete2JMutex);
+    if(!physicalPrecautionsConfirmed||
+       (id!=Mems2JProtocol::globalActuatorReleaseId()&&Mems2JProtocol::ignitionInjectionTestRequest(id,channel,topology).isEmpty())||
+       ecuFamily()!=MemsEcuFamily::Mems2J||diagnosticMode()!=MemsDiagnosticMode::Normal||
+       m_connectedState.loadAcquire()==0||m_disconnectRequested.loadAcquire()!=0||
+       m_shutdownRequested.loadAcquire()!=0||m_discrete2JToken!=0||
+       m_instrumentRequest.loadAcquire()!=0||m_mappedInjectionRequested.loadAcquire()!=0)return 0;
+    if(++m_discrete2JSequence==0)++m_discrete2JSequence;
+    m_discrete2JToken=m_discrete2JSequence;m_discrete2JId=id;
+    m_maintenance2JChannel=channel;m_maintenance2JTopology=topology;
+    m_discrete2JCancelled=false;
+    return m_discrete2JToken;
+}
+
 quint64 MEMSInterface::request2JInstrumentExperiment(quint8 id,bool highMode,bool physicalPrecautionsConfirmed)
 {
     QMutexLocker lock(&m_discrete2JMutex);
@@ -971,6 +987,7 @@ void MEMSInterface::service2JDiscreteTest()
     quint8 id=0;
     bool forcedOn=false;
     int purgeDuty=0;
+    int maintenanceChannel=0,maintenanceTopology=0;
     bool iacRelative=false;
     int iacRequested=0;
     QString iacLogPath,immobiliserLogPath;
@@ -980,6 +997,7 @@ void MEMSInterface::service2JDiscreteTest()
         id=m_discrete2JId;
         forcedOn=m_discrete2JForcedOn;
         purgeDuty=m_purge2JDuty;
+        maintenanceChannel=m_maintenance2JChannel;maintenanceTopology=m_maintenance2JTopology;
         iacRelative=m_iac2JRelative;iacRequested=m_iac2JRequested;
         if(id==0xb2)iacLogPath=m_iac2JLogPath;
         if(id==Mems2JProtocol::immobiliserStatusObservationId())immobiliserLogPath=m_immobiliser2JLogPath;
@@ -1036,6 +1054,25 @@ void MEMSInterface::service2JDiscreteTest()
             m_iac2JLogPath.clear();
         }
         emit iac2JJournalReceipt(iacLogPath,report);
+        emit discrete2JTestFinished(token,int(id),report);
+        return;
+    }
+    if(id==0xc1||id==0xc2||id==globalActuatorReleaseId()){
+        QVariantMap report;
+        if(!cancelled()&&m_mems2j&&ecuFamily()==MemsEcuFamily::Mems2J&&diagnosticMode()==MemsDiagnosticMode::Normal)
+            report=id==globalActuatorReleaseId()?m_mems2j->releaseAllActuators(cancelled):
+                m_mems2j->testIgnitionInjection(id,maintenanceChannel,maintenanceTopology,cancelled);
+        const bool close=report.value(QStringLiteral("session_closure_required")).toBool();
+        if(cancelled())report.insert(QStringLiteral("interrupted"),true);
+        {
+            QMutexLocker lock(&m_discrete2JMutex);
+            if(m_discrete2JCancelled)report.insert(QStringLiteral("interrupted"),true);
+            if(close||report.value(QStringLiteral("recovery_required")).toBool()){
+                m_stopPolling=true;
+                m_connectedState.storeRelease(0);
+            }
+            m_discrete2JToken=0;m_discrete2JCancelled=false;
+        }
         emit discrete2JTestFinished(token,int(id),report);
         return;
     }

@@ -1529,6 +1529,69 @@ inline bool mutationReadInterrupted(ReplyStatus status,bool mayHaveSent,bool sto
     return stopped||status==ReplyStatus::StoppedPositive||status==ReplyStatus::StoppedNegative||
         (status==ReplyStatus::Timeout&&mayHaveSent);
 }
+// Explicit maintenance actuator transactions (lots 127, 134–139).
+// FD is a host-only request token; never transmit it to the ECU.
+inline constexpr quint8 globalActuatorReleaseId(){return 0xfd;}
+inline QByteArray ignitionInjectionTestRequest(quint8 id,int channel,int topology){
+    if(topology!=4&&topology!=6)return {};
+    const int limit=id==0xc1?topology/2:id==0xc2?topology:0;
+    if(channel<1||channel>limit)return {};
+    QByteArray request;request.append(char(0x31));request.append(char(id));request.append(char(channel));
+    return request;
+}
+template<class Exchange,class Stop>
+inline QVariantMap runIgnitionInjectionTest2J(quint8 id,int channel,int topology,Exchange exchange,Stop stop){
+    QVariantMap report;
+    const auto request=ignitionInjectionTestRequest(id,channel,topology);
+    if(request.isEmpty()||stop())return report;
+    report.insert(QStringLiteral("channel"),channel);
+    report.insert(QStringLiteral("logical_topology"),topology);
+    QByteArray reply;bool sent=false;
+    const auto session=exchange(QByteArray::fromHex("2118"),QByteArray::fromHex("6118"),400,&reply,&sent);
+    const bool granted=session==ReplyStatus::Positive&&discreteSessionGranted(reply);
+    report.insert(QStringLiteral("session_granted"),granted);
+    if(!granted||stop()){if(session==ReplyStatus::Timeout&&sent)report.insert(QStringLiteral("recovery_required"),true);return report;}
+    sent=false;reply.clear();
+    const auto speed=exchange(QByteArray::fromHex("2109"),QByteArray::fromHex("6109"),400,&reply,&sent);
+    const bool stopped=speed==ReplyStatus::Positive&&discreteEngineStopped(reply);
+    report.insert(QStringLiteral("engine_stopped"),stopped);
+    if(!stopped||stop()){if(speed==ReplyStatus::Timeout&&sent)report.insert(QStringLiteral("recovery_required"),true);return report;}
+    QByteArray positive;positive.append(char(0x71));positive.append(char(id));
+    sent=false;reply.clear();
+    // Communication budget only; it is NOT a physical pulse or cutoff timer.
+    const auto status=exchange(request,positive,2000,&reply,&sent);
+    const bool ack=(status==ReplyStatus::Positive||status==ReplyStatus::StoppedPositive)&&reply==positive;
+    const bool refused=mutationRefused(status,reply);
+    report.insert(QStringLiteral("start"),QVariantMap{{QStringLiteral("may_have_sent"),sent},
+        {QStringLiteral("acknowledged"),ack},{QStringLiteral("refused"),refused},
+        {QStringLiteral("response_hex"),QString::fromLatin1(reply.toHex(' ').toUpper())}});
+    const bool interrupted=stop()||status==ReplyStatus::StoppedPositive||status==ReplyStatus::StoppedNegative;
+    report.insert(QStringLiteral("interrupted"),interrupted);
+    report.insert(QStringLiteral("recovery_required"),mutationUncertain(sent,ack,status,reply)||(interrupted&&sent&&!refused));
+    // C1 returns from the routine before ACK. C2 merely requests a hardware
+    // service; neither proves a physical spark or injection pulse.
+    report.insert(QStringLiteral("routine_return_confirmed"),id==0xc1&&ack&&!interrupted);
+    report.insert(QStringLiteral("electrical_confirmed"),false);
+    return report;
+}
+template<class Exchange,class Stop>
+inline QVariantMap requestGlobalActuatorRelease2J(Exchange exchange,Stop stop){
+    QVariantMap report;
+    if(stop())return report;
+    QByteArray reply;bool sent=false;
+    const auto status=exchange(QByteArray::fromHex("20"),QByteArray::fromHex("60"),1000,&reply,&sent);
+    const bool ack=(status==ReplyStatus::Positive||status==ReplyStatus::StoppedPositive)&&reply==QByteArray::fromHex("60");
+    const bool refused=(status==ReplyStatus::Negative||status==ReplyStatus::StoppedNegative)&&
+        reply.size()==3&&byte(reply,0)==0x7f&&byte(reply,1)==0x20&&byte(reply,2)!=0x78;
+    report.insert(QStringLiteral("start"),QVariantMap{{QStringLiteral("may_have_sent"),sent},
+        {QStringLiteral("acknowledged"),ack},{QStringLiteral("refused"),refused},
+        {QStringLiteral("response_hex"),QString::fromLatin1(reply.toHex(' ').toUpper())}});
+    report.insert(QStringLiteral("session_closure_required"),sent&&!refused);
+    report.insert(QStringLiteral("recovery_required"),sent&&!refused&&!ack);
+    report.insert(QStringLiteral("interrupted"),stop()||status==ReplyStatus::StoppedPositive||status==ReplyStatus::StoppedNegative);
+    report.insert(QStringLiteral("electrical_confirmed"),false);
+    return report;
+}
 // Settings: 31 C5/C6 set signed 16-bit learned ignition/RPM offsets;
 // 31 DB sets fuel adaptation on supporting ECUs. No firmware whitelist.
 // DB changes every bank on dual-bank firmware, so it cannot implement the
@@ -3962,6 +4025,74 @@ public:
     {
         return testOutputRequest(0xb1,purgeForceRequest(hundredthsPercent),
             purgeReleaseRequest(),DiscreteOutputState::ForcedParameter,cancelled);
+    }
+
+    // Explicit, one-shot service tests on the same exclusive serial owner.
+    QVariantMap testIgnitionInjection(quint8 id,int channel,int topology,const std::function<bool()> &cancelled)
+    {
+        if(!prepareExplicitMutation(cancelled,true))return {};
+        const auto stop=[&](){return cancelled()||!transportUsable()||manualReconnectRequiredAfterActuation();};
+        auto report=runIgnitionInjectionTest2J(id,channel,topology,
+            [&](const QByteArray &request,const QByteArray &positive,int timeout,QByteArray *response,bool *sent){
+                return exchange(request,positive,timeout,cancelled,response,sent,nullptr,nullptr,true);
+            },stop);
+        if(report.value(QStringLiteral("recovery_required")).toBool())m_mutationRecoveryRequired=true;
+        if(report.value(QStringLiteral("routine_return_confirmed")).toBool()&&!stop()){
+            // Read only a proven result address; lack of a map does not block C1.
+            const auto identity=MemsStructuredSample::ramIdentity2J(m_values);
+            const auto read=documentedStoredCoilResultRead(identity);
+            if(read.count==2&&prepareExplicitMutation(cancelled,true)){
+                const auto prior=m_values.value(QStringLiteral("_receipt_sequence")).toULongLong();
+                const auto request=m_ram.beginObservationRead(identity,read,&m_values);
+                if(!request.isEmpty()){
+                    QByteArray packet;bool sent=false;
+                    const auto status=exchange(request,QByteArray::fromHex("63"),400,cancelled,&packet,&sent);
+                    if(status==Status::Timeout)m_ram.finishTimeout(sent,&m_values);
+                    const auto sequence=m_values.value(QStringLiteral("_receipt_sequence")).toULongLong();
+                    const auto key=read.fields.first().key;
+                    QVariantMap decoded;
+                    if(status==Status::Positive&&!stop()&&identity==MemsStructuredSample::ramIdentity2J(m_values)&&
+                       sequence>prior&&m_values.value(QStringLiteral("_measurement_available")).toMap().value(key).toBool()&&
+                       m_values.value(QStringLiteral("_measurement_field_sequence")).toMap().value(key).toULongLong()==sequence&&
+                       decodeRam2JRead(read,packet,&decoded)&&decoded.contains(key))
+                        report.insert(QStringLiteral("coil_charge_raw"),decoded.value(key));
+                }
+            }
+        }
+        if(cancelled()||!transportUsable())report.insert(QStringLiteral("interrupted"),true);
+        return report;
+    }
+    QVariantMap releaseAllActuators(const std::function<bool()> &cancelled)
+    {
+        if(!prepareExplicitMutation(cancelled,true))return {};
+        const auto stop=[&](){return cancelled()||!transportUsable()||manualReconnectRequiredAfterActuation();};
+        auto report=requestGlobalActuatorRelease2J(
+            [&](const QByteArray &request,const QByteArray &positive,int timeout,QByteArray *response,bool *sent){
+                return exchange(request,positive,timeout,cancelled,response,sent,nullptr,nullptr,true);
+            },stop);
+        const bool ack=report.value(QStringLiteral("start")).toMap().value(QStringLiteral("acknowledged")).toBool();
+        if(ack&&!stop()){
+            // 60 precedes cancellation in the ROM. Observe the actual new
+            // session and mask only if the ECU still permits reads.
+            QByteArray packet;
+            if(exchange(QByteArray::fromHex("2118"),QByteArray::fromHex("6118"),400,cancelled,&packet,nullptr,nullptr,nullptr,true)==Status::Positive&&
+               packet.size()>=3&&packet.startsWith(QByteArray::fromHex("6118"))){
+                report.insert(QStringLiteral("session_level_after"),int(byte(packet,2)));
+                if(byte(packet,2)<3&&!stop()){
+                    const auto outputs=readDiscreteOutputForcing(cancelled);
+                    if(outputs.valid)report.insert(QStringLiteral("force_mask_after"),qulonglong(outputs.mask));
+                    if(outputs.valid&&outputs.mask==0&&!stop()){
+                        const auto iac=readIacControlState(cancelled);
+                        report.insert(QStringLiteral("release_verified"),iac.normalSelectionConfirmed());
+                    }
+                }
+            }
+        }
+        if(report.value(QStringLiteral("session_closure_required")).toBool()&&
+           !report.value(QStringLiteral("release_verified")).toBool())
+            report.insert(QStringLiteral("recovery_required"),true);
+        if(report.value(QStringLiteral("recovery_required")).toBool())m_mutationRecoveryRequired=true;
+        return report;
     }
 
     // Keep the entire adjustment on this serial owner, between polling cycles.

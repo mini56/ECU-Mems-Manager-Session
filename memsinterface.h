@@ -92,6 +92,7 @@ public:
     // A nonzero token identifies an accepted request, not an ECU ACK.
     quint64 request2JDiscreteTest(quint8 id,bool forcedOn,bool physicalPrecautionsConfirmed);
     quint64 request2JPurgeTest(int hundredthsPercent,bool physicalPrecautionsConfirmed);
+    quint64 request2JMaintenanceActuator(quint8 id,int channel,int topology,bool physicalPrecautionsConfirmed);
     // Read-only stopped-engine observation, shares the 2J transaction token.
     quint64 request2JIacObservation();
     // Existing IAC controls: relative +/- one step, or a calibrated slider detent.
@@ -307,6 +308,7 @@ private:
     quint64 m_discrete2JSequence=0,m_discrete2JToken=0;
     quint8 m_discrete2JId=0;
     int m_purge2JDuty=0;
+    int m_maintenance2JChannel=0,m_maintenance2JTopology=0;
     bool m_iac2JRelative=false;
     int m_iac2JRequested=0;
     QString m_iac2JLogPath;

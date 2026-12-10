@@ -14,6 +14,7 @@
 #include <QLineEdit>
 #include <QMainWindow>
 #include <QMessageBox>
+#include <QInputDialog>
 #include <QJsonDocument>
 #include "ecucommunicationlog.h"
 #include <QSizePolicy>
@@ -867,7 +868,7 @@ static void refreshDiscrete2JButtons(QWidget *panel,MEMSInterface *worker)
     }
     if(auto *duty=panel->findChild<QDoubleSpinBox*>(QStringLiteral("actuator2JPurgeDuty")))duty->setEnabled(ready);
     for(auto *button:panel->findChildren<QPushButton*>()){
-        // Pure presentation placeholders must never enter the live command path.
+        // Only controls with an assigned action can enter the live command path.
         if(!button->property("discreteAction").isValid()){
             button->setEnabled(false);
             continue;
@@ -975,8 +976,9 @@ static void buildDiscrete2JControls(QMainWindow *window,QWidget *page,QFrame *le
         }
         ++row;
     }
-    // Display the three requested controls without any ECU signal or command.
-    const auto placeholder=[&](int labelKey,int buttonKey,const char *name,int span){
+    // Keep the existing three controls and geometry; connect each to the
+    // same exclusive worker/token path used by other 2J action tests.
+    const auto maintenance=[&](int labelKey,int buttonKey,const char *name,int span,quint8 id){
         auto *label=new QLabel(I18n::text(labelKey),panel);
         label->setWordWrap(true);
         label->setAlignment(Qt::AlignLeft|Qt::AlignVCenter);
@@ -986,12 +988,60 @@ static void buildDiscrete2JControls(QMainWindow *window,QWidget *page,QFrame *le
         button->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Preferred);
         button->setEnabled(false);
         grid->addWidget(label,row,0);
+        button->setProperty("discreteId",int(id));
+        button->setProperty("discreteAction",3);
         grid->addWidget(button,row,1,1,span);
+        QObject::connect(button,&QPushButton::clicked,panel,[panel,worker,status,window,button,id](){
+            const auto ready=[&](){return panel->property("discreteConnected").toBool()&&
+                !panel->property("discreteToken").toULongLong()&&!panel->property("discreteRecovery").toBool()&&
+                worker->isConnected()&&worker->ecuFamily()==MemsEcuFamily::Mems2J;};
+            if(!ready())return;
+            const auto epoch=panel->property("discreteEpoch").toULongLong();
+            const bool global=id==Mems2JProtocol::globalActuatorReleaseId();
+            int topology=0,channel=0;
+            if(!global){
+                bool ok=false;
+                const auto prompt=discrete2JText("Montage vérifié : nombre de voies logiques d'injection","Verified installation: number of logical injection channels","Geprüfter Aufbau: Anzahl logischer Einspritzkanäle","Impianto verificato: numero di canali logici di iniezione","Montaje verificado: número de canales lógicos de inyección","Montagem verificada: número de canais lógicos de injeção","Gecontroleerde opstelling: aantal logische injectiekanalen");
+                const QStringList choices{QStringLiteral("4"),QStringLiteral("6")};
+                const auto selected=QInputDialog::getItem(window,button->text(),prompt,choices,0,false,&ok);
+                if(!ok||!ready()||epoch!=panel->property("discreteEpoch").toULongLong())return;
+                topology=selected.toInt();
+                const auto label=discrete2JText("Voie logique vérifiée (pas un numéro de cylindre)","Verified logical channel (not a cylinder number)","Geprüfter logischer Kanal (keine Zylindernummer)","Canale logico verificato (non numero cilindro)","Canal lógico verificado (no número de cilindro)","Canal lógico verificado (não número de cilindro)","Gecontroleerd logisch kanaal (geen cilindernummer)");
+                channel=QInputDialog::getInt(window,button->text(),label,1,1,id==0xc1?topology/2:topology,1,&ok);
+                if(!ok||!ready()||epoch!=panel->property("discreteEpoch").toULongLong())return;
+            }
+            const auto precautions=global?discrete2JText(
+                "Demander le retour global à la gestion normale et fermer la session de diagnostic ? Ce n'est pas une coupure électrique.",
+                "Request global return to normal control and close the diagnostic session? This is not electrical isolation.",
+                "Globalen Normalbetrieb anfordern und Diagnosesitzung beenden? Keine elektrische Abschaltung.",
+                "Richiedere il ritorno globale al controllo normale e chiudere la sessione diagnostica? Non è un isolamento elettrico.",
+                "¿Solicitar el retorno global al control normal y cerrar la sesión de diagnóstico? No es aislamiento eléctrico.",
+                "Solicitar o retorno global ao controlo normal e fechar a sessão de diagnóstico? Não é isolamento elétrico.",
+                "Globale normale regeling aanvragen en diagnosesessie sluiten? Dit is geen elektrische uitschakeling."):
+                discrete2JText(
+                "Moteur arrêté, véhicule immobilisé, montage et voie vérifiés. Utiliser une charge de test adaptée, alimentation carburant neutralisée, protection indépendante contre une activation prolongée et coupure électrique sûre. Un clic = une demande, sans répétition automatique. Confirmer ces conditions.",
+                "Engine stopped, vehicle immobilised, verified circuit and channel. Use a suitable test load, disable fuel supply, use independent protection against prolonged activation and safe power isolation. One click = one request, no automatic retry. Confirm these conditions.",
+                "Motor aus, Fahrzeug gesichert, Schaltung und Kanal geprüft. Geeignete Prüflast, Kraftstoffzufuhr deaktiviert, unabhängiger Schutz gegen Daueransteuerung und sichere Stromabschaltung. Ein Klick = eine Anfrage, keine Wiederholung. Bedingungen bestätigen.",
+                "Motore spento, veicolo immobilizzato, circuito e canale verificati. Carico di prova adeguato, alimentazione carburante disattivata, protezione indipendente contro attivazione prolungata e isolamento sicuro. Una richiesta per clic, nessuna ripetizione. Confermare.",
+                "Motor parado, vehículo inmovilizado, circuito y canal verificados. Carga de prueba adecuada, alimentación de combustible desactivada, protección independiente contra activación prolongada y corte eléctrico seguro. Una solicitud por clic, sin repetición. Confirmar.",
+                "Motor parado, veículo imobilizado, circuito e canal verificados. Carga de teste adequada, alimentação de combustível desativada, proteção independente contra ativação prolongada e corte elétrico seguro. Um pedido por clique, sem repetição. Confirmar.",
+                "Motor uit, voertuig vastgezet, circuit en kanaal gecontroleerd. Geschikte testbelasting, brandstoftoevoer uitgeschakeld, onafhankelijke bescherming tegen langdurige activering en veilige stroomonderbreking. Eén aanvraag per klik, geen herhaling. Bevestig.");
+            if(QMessageBox::question(window,button->text(),precautions,QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;
+            if(!ready()||epoch!=panel->property("discreteEpoch").toULongLong())return;
+            const auto accepted=worker->request2JMaintenanceActuator(id,channel,topology,true);
+            if(accepted){
+                panel->setProperty("discreteToken",QVariant::fromValue<qulonglong>(accepted));
+                panel->setProperty("discreteId",int(id));
+                panel->setProperty("discreteLogPath",EcuCommunicationLog::currentPath());
+                status->setText(button->text()+QStringLiteral(" — ")+I18n::text(2972420));
+            }else status->setText(I18n::text(2972423));
+            refreshDiscrete2JButtons(panel,worker);
+        });
         ++row;
     };
-    placeholder(4040,4041,"actuator2JInjectorPlaceholder",1);
-    placeholder(4042,4043,"actuator2JCoilPlaceholder",1);
-    placeholder(4044,2972418,"actuator2JResetPlaceholder",3);
+    maintenance(4040,4041,"actuator2JInjectorPlaceholder",1,0xc2);
+    maintenance(4042,4043,"actuator2JCoilPlaceholder",1,0xc1);
+    maintenance(4044,2972418,"actuator2JResetPlaceholder",3,Mems2JProtocol::globalActuatorReleaseId());
     grid->setColumnStretch(0,2);
     for(int col=1;col<=3;++col)grid->setColumnStretch(col,1);
     const int rowMinimum=qMax(28,2*panel->fontMetrics().lineSpacing()+4);
@@ -1089,6 +1139,17 @@ static void buildDiscrete2JControls(QMainWindow *window,QWidget *page,QFrame *le
                     warning->setAttribute(Qt::WA_DeleteOnClose);
                     warning->open();
                 }
+            }else if(id==Mems2JProtocol::globalActuatorReleaseId()&&result.value("release_verified").toBool()){
+                status->setText(discrete2JText("Libération globale confirmée logiquement. Session fermée.","Global release logically confirmed. Session closed.","Globale Freigabe logisch bestätigt. Sitzung beendet.","Rilascio globale confermato logicamente. Sessione chiusa.","Liberación global confirmada lógicamente. Sesión cerrada.","Libertação global confirmada logicamente. Sessão fechada.","Globale vrijgave logisch bevestigd. Sessie gesloten."));
+                if(window->isVisible()){
+                    auto *notice=new QMessageBox(QMessageBox::Information,QStringLiteral("MEMS 2J"),status->text(),QMessageBox::Ok,window);
+                    notice->setAttribute(Qt::WA_DeleteOnClose);notice->open();
+                }
+            }else if((id==0xc1||id==0xc2)&&start.value("acknowledged").toBool()){
+                status->setText(id==0xc1?discrete2JText("Routine bobine terminée. Effet électrique non vérifié.","Coil routine returned. Electrical effect not verified.","Spulenroutine beendet. Elektrische Wirkung nicht geprüft.","Routine bobina terminata. Effetto elettrico non verificato.","Rutina de bobina terminada. Efecto eléctrico no verificado.","Rotina da bobina concluída. Efeito elétrico não verificado.","Bobineroutine beëindigd. Elektrisch effect niet gecontroleerd."):
+                    discrete2JText("Demande injecteur acquittée. Fin de l'impulsion non vérifiée.","Injector request acknowledged. End of pulse not verified.","Einspritzanforderung quittiert. Impulsende nicht geprüft.","Richiesta iniettore accettata. Fine impulso non verificata.","Solicitud de inyector aceptada. Fin del impulso no verificado.","Pedido de injetor aceite. Fim do impulso não verificado.","Injectoraanvraag bevestigd. Einde puls niet gecontroleerd."));
+                if(result.contains("coil_charge_raw"))
+                    status->setText(status->text()+QStringLiteral(" C1: ")+QString::number(result.value("coil_charge_raw").toInt()));
             }else if(id==0xb2&&result.value("release_verified").toBool()){
                 status->setText(discrete2JText(
                     "Retour normal IAC confirmé logiquement. Déplacement physique à vérifier.",

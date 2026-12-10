@@ -382,6 +382,52 @@ int main(int argc, char **argv)
                 values.value("_actuator_force_value").toUInt()==0x112,"2J correlated logical readback retained");
         }
     }
+    // Maintenance actuator paths: no firmware allowlist; topology is
+    // operator-verified logical wiring, not a cylinder mapping.
+    {
+        using S=ReplyStatus;
+        ok&=require(ignitionInjectionTestRequest(0xc1,2,4)==QByteArray::fromHex("31c102")&&
+            ignitionInjectionTestRequest(0xc1,3,6)==QByteArray::fromHex("31c103")&&
+            ignitionInjectionTestRequest(0xc2,4,4)==QByteArray::fromHex("31c204")&&
+            ignitionInjectionTestRequest(0xc2,6,6)==QByteArray::fromHex("31c206")&&
+            ignitionInjectionTestRequest(0xc1,3,4).isEmpty()&&ignitionInjectionTestRequest(0xc2,5,4).isEmpty()&&
+            ignitionInjectionTestRequest(0xc2,0,4).isEmpty()&&ignitionInjectionTestRequest(0xc2,1,0).isEmpty(),
+            "2J verified logical channel selection");
+        for(quint8 id:{quint8(0xc1),quint8(0xc2)}){
+            for(int scenario=0;scenario<5;++scenario){
+                QList<QByteArray> requests;
+                const auto report=runIgnitionInjectionTest2J(id,1,4,
+                    [&](const QByteArray &request,const QByteArray &positive,int,QByteArray *reply,bool *sent){
+                        requests.append(request);*sent=true;
+                        if(requests.size()==1){*reply=QByteArray::fromHex(scenario==1?"611802":"611803");return S::Positive;}
+                        if(requests.size()==2){*reply=QByteArray::fromHex(scenario==2?"61090001":"61090000");return S::Positive;}
+                        if(scenario==3){reply->clear();return S::Timeout;}
+                        if(scenario==4){*reply=QByteArray::fromHex("7f3110");return S::Negative;}
+                        *reply=positive;return S::Positive;
+                    },[](){return false;});
+                ok&=require(requests.size()==(scenario==1?1:scenario==2?2:3)&&
+                    report.value("routine_return_confirmed").toBool()==(scenario==0&&id==0xc1)&&
+                    report.value("recovery_required").toBool()==(scenario==3)&&
+                    !report.value("electrical_confirmed").toBool(),
+                    "2J C1/C2 one fresh session/speed, one test, refusal/timeout and completion distinct");
+            }
+        }
+        for(int scenario=0;scenario<3;++scenario){
+            QList<QByteArray> requests;
+            const auto report=requestGlobalActuatorRelease2J(
+                [&](const QByteArray &request,const QByteArray &,int,QByteArray *reply,bool *sent){
+                    requests.append(request);*sent=true;
+                    if(scenario==1){*reply=QByteArray::fromHex("7f2010");return S::Negative;}
+                    if(scenario==2){reply->clear();return S::Timeout;}
+                    *reply=QByteArray::fromHex("60");return S::Positive;
+                },[](){return false;});
+            ok&=require(requests==QList<QByteArray>{QByteArray::fromHex("20")}&&
+                report.value("session_closure_required").toBool()==(scenario!=1)&&
+                report.value("recovery_required").toBool()==(scenario==2)&&
+                !report.value("release_verified").toBool(),
+                "2J global release submits 20 once; ACK does not prove release");
+        }
+    }
     // Lot 143: access and stationary engine checks use fresh responses,
     // independent of any catalog identity; a command ACK is not state feedback.
     {
