@@ -8,7 +8,7 @@
   "297760007": "Beispiel: 21 06",
   "297760008": "Antwort des Steuergeräts",
   "297760009": "Text kopieren",
-  "297760010": "Lesezugriffe 21 XX. Einfach: Steuergerät zuerst trennen; keine Authentifizierungsanfrage. Gesichert: bestehende authentifizierte 2J-Sitzung oder neue Sitzung am ausgewählten Port.",
+  "297760010": "Lesezugriffe 21/23, Ergebnisse 33, Sitzungserhalt 3E, Wartung 31 und Sitzungsende 20. Einfach: Steuergerät zuerst trennen. Gesichert: authentifizierte Sitzung.",
   "297760011": "Anfrage läuft…",
   "297760012": "Anfrage nicht zugelassen: Port und Verbindungsstatus prüfen.",
   "297760013": "Befehl nicht gesendet.",
@@ -17,5 +17,8 @@
   "297760016": "Befehl gesendet, keine abschließende Antwort empfangen.",
   "297760017": "Verbindung zu MEMS 2J fehlgeschlagen.",
   "297760018": "Für eine einfache Verbindung zuerst das Steuergerät trennen.",
-  "297760019": "2J-Sitzung nicht verfügbar."
+  "297760019": "2J-Sitzung nicht verfügbar.",
+  "297760020": "Befehl wird in diesem interaktiven Modus nicht unterstützt.",
+  "297760021": "Dieser Vorgang erfordert eine gesicherte Verbindung.",
+  "297760022": "Messadresse für das erkannte Steuergerät nicht validiert."
 }

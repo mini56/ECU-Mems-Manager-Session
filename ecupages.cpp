@@ -1829,11 +1829,11 @@ static void composeInteractive(QMainWindow *window)
     copy->setEnabled(false);
     const auto updateSend=[send,command,worker](){
         send->setEnabled(worker&&!send->property("interactive2JPending").toBool()&&
-            !Mems2JProtocol::parseInteractiveRead(command->text()).isEmpty());
+            !Mems2JProtocol::parseInteractiveRequest(command->text()).isEmpty());
     };
     QObject::connect(command,&QLineEdit::textChanged,panel,updateSend);
     QObject::connect(send,&QPushButton::clicked,panel,[=](){
-        const auto request=Mems2JProtocol::parseInteractiveRead(command->text());
+        const auto request=Mems2JProtocol::parseInteractiveRequest(command->text());
         if(request.isEmpty()||!main)return;
         response->setPlainText(I18n::text(297760011));
         if(!main->requestInteractive2J(request,secure->isChecked())){
@@ -1846,7 +1846,7 @@ static void composeInteractive(QMainWindow *window)
         QObject::connect(worker,&MEMSInterface::interactive2JFinished,panel,
             [=](int status,const QByteArray &request,const QByteArray &reply){
                 if(!send->property("interactive2JPending").toBool())return;
-                const int key=status>=0&&status<=6?297760013+status:297760013;
+                const int key=status>=0&&status<=9?297760013+status:297760013;
                 // Display actual validated response bytes only; REQ is the
                 // requested payload, not proof it reached the serial link.
                 QString result=I18n::text(key);

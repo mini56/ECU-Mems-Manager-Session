@@ -20,16 +20,28 @@ int main(int argc, char **argv)
     };
     using namespace Mems2JProtocol;
     bool ok=true;
-    // Interactive 2J: all local read IDs, strict hexadecimal syntax, no writes.
-    for(int id=0;id<256;++id){
-        const QByteArray command=QByteArray(1,char(0x21))+QByteArray(1,char(id));
-        ok&=require(parseInteractiveRead(QString::fromLatin1(command.toHex(' ')))==command,
-                    "interactive local read identifier preserved");
+    // Interactive 2J: parsing, dispatch and reply correlation are separate.
+    for(int service:{0x21,0x33})for(int id=0;id<256;++id){
+        const QByteArray command=QByteArray(1,char(service))+QByteArray(1,char(id));
+        ok&=require(parseInteractiveRequest(QString::fromLatin1(command.toHex(' ')))==command&&
+            interactiveReadPrefix(command)==QByteArray(1,char(service+0x40))+command.mid(1),
+            "interactive read or result identifier and reply prefix preserved");
     }
-    for(const char *bad:{"","2","21","21 gg","21 06 00","30 b2","27 02","23 00","0x2106"})
-        ok&=require(parseInteractiveRead(QString::fromLatin1(bad)).isEmpty(),
-                    "interactive malformed or non-read request rejected");
-    ok&=require(frame(parseInteractiveRead(QStringLiteral("21 06")))==QByteArray::fromHex("02210629"),
+    for(const char *bad:{"","2","21 gg","0x2106","210"})
+        ok&=require(parseInteractiveRequest(QString::fromLatin1(bad)).isEmpty(),
+                    "interactive malformed syntax rejected");
+    for(const char *unsupported:{"21","21 06 00","30 b2","27 02","23 00","31 cb"})
+        ok&=require(!interactiveSupportedRequest(parseInteractiveRequest(QString::fromLatin1(unsupported))),
+                    "interactive unsupported payload rejected explicitly");
+    ok&=require(interactiveReadPrefix(QByteArray::fromHex("3e"))==QByteArray::fromHex("7e")&&
+        interactiveReadPrefix(QByteArray::fromHex("2300000001"))==QByteArray::fromHex("63")&&
+        interactiveMaintenanceRequest(QByteArray::fromHex("31c9"))&&
+        interactiveMaintenanceRequest(QByteArray::fromHex("31cb")+QByteArray(15,char(0)))&&
+        interactiveMaintenanceRequest(QByteArray::fromHex("20"))&&
+        parseInteractiveRequest(QString(510,QLatin1Char('a'))).size()==255&&
+        parseInteractiveRequest(QString(512,QLatin1Char('a'))).isEmpty(),
+        "interactive variable payloads and dedicated diagnostic routes");
+    ok&=require(frame(parseInteractiveRequest(QStringLiteral("21 06")))==QByteArray::fromHex("02210629"),
                 "interactive example uses real 2J framing");
     // T08-H: fresh reply parsing, no inference from a missing or unknown value.
     {

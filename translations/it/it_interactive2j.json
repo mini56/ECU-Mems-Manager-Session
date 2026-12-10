@@ -8,7 +8,7 @@
   "297760007": "Esempio: 21 06",
   "297760008": "Risposta ricevuta dalla ECU",
   "297760009": "Copia testo",
-  "297760010": "Letture 21 XX. Semplice: scollegare prima la ECU; nessuna richiesta di autenticazione. Sicura: sessione 2J autenticata esistente o aperta sulla porta selezionata.",
+  "297760010": "Letture 21/23, risultati 33, mantenimento sessione 3E, manutenzione 31 e fine sessione 20. Semplice: scollegare prima la ECU. Sicura: sessione autenticata.",
   "297760011": "Richiesta in corso…",
   "297760012": "Richiesta non ammessa: controllare la porta e lo stato della connessione.",
   "297760013": "Comando non trasmesso.",
@@ -17,5 +17,8 @@
   "297760016": "Comando trasmesso, nessuna risposta finale ricevuta.",
   "297760017": "Connessione a MEMS 2J non riuscita.",
   "297760018": "Scollegare prima la ECU per una connessione semplice.",
-  "297760019": "Sessione 2J non disponibile."
+  "297760019": "Sessione 2J non disponibile.",
+  "297760020": "Comando non supportato da questa modalità interattiva.",
+  "297760021": "Questa operazione richiede una connessione sicura.",
+  "297760022": "Indirizzo di misura non validato per la ECU identificata."
 }

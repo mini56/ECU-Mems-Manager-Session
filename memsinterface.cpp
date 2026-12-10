@@ -1728,9 +1728,9 @@ void MEMSInterface::onInteractive2JRequested(QByteArray request,bool secure,QStr
     const auto finish=[this,&request](int status,const QByteArray &reply=QByteArray()){
         emit interactive2JFinished(status,request,reply);
     };
-    if(request.size()!=2||quint8(request.at(0))!=0x21||cancelled()){
-        finish(0);return;
-    }
+    if(cancelled()){finish(0);return;}
+    if(!Mems2JProtocol::interactiveSupportedRequest(request)){finish(7);return;}
+    if(!secure&&Mems2JProtocol::interactiveMaintenanceRequest(request)){finish(8);return;}
     if(port.isEmpty()){
         if(!secure){finish(5);return;}
         if(!isConnected()||ecuFamily()!=MemsEcuFamily::Mems2J||
@@ -1744,7 +1744,8 @@ void MEMSInterface::onInteractive2JRequested(QByteArray request,bool secure,QStr
         }
         QByteArray reply;
         const int status=m_mems2j->interactiveRead(request,cancelled,&reply);
-        if(status==3)m_stopPolling=true;
+        if(status==3||m_mems2j->manualReconnectRequiredAfterActuation()||
+           (request==QByteArray::fromHex("20")&&status==1))m_stopPolling=true;
         finish(status,reply);
         return;
     }
