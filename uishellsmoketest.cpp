@@ -1248,8 +1248,11 @@ bool verifyUi(MainWindow &window)
                  fiveLog && fiveLog->isReadOnly(),
                  "Lucas 5AS starts disconnected, no automatic command, with a read-only log") && ok;
         if(immobiliserPanel){
-            ok=check(immobiliserPanel->findChildren<QPushButton*>().size()==12,
-                     "Lucas 5AS retains eight diagnostic buttons, cable help, engine ECU test and two reserved controls") && ok;
+            ok=check(immobiliserPanel->findChildren<QPushButton*>().size()==13,
+                     "Lucas 5AS retains existing controls and adds ECU association") && ok;
+            auto *engineAssociate=immobiliserPanel->findChild<QPushButton*>(QStringLiteral("mems2jImmobiliserAssociateButton"));
+            ok=check(engineAssociate&&!engineAssociate->isEnabled()&&!engineAssociate->text().isEmpty(),
+                "MEMS 2J association button is visible and labelled, disabled without engine connection") && ok;
             auto *engineTest=immobiliserPanel->findChild<QPushButton*>(QStringLiteral("mems2jImmobiliserStatusButton"));
             ok=check(engineTest&&!engineTest->isEnabled()&&!engineTest->text().isEmpty(),
                 "MEMS 2J security read button exists and starts disabled without engine connection") && ok;

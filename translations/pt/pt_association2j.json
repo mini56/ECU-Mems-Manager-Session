@@ -1,0 +1,11 @@
+{
+  "297761001": "Associar 5AS ao MEMS 2J",
+  "297761002": "A ECU do motor aprende o código do 5AS ligado.",
+  "297761003": "Motor parado, ignição ligada, 5AS ligado e desarmado com o comando já associado. A aprendizagem substitui a associação anterior. Confirmar?",
+  "297761004": "Regime zero não confirmado: aprendizagem não iniciada.",
+  "297761005": "Ignição desligada: aprendizagem não iniciada.",
+  "297761006": "Associação observada: código correto e ECU protegida.",
+  "297761007": "Associação não confirmada.",
+  "297761008": "Desligue e volte a ligar a ignição e verifique a proteção. A persistência após esse ciclo ainda não foi confirmada.",
+  "297761009": "Transação incerta: verifique a montagem e restabeleça a ligação antes de repetir."
+}

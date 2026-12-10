@@ -1,0 +1,11 @@
+{
+  "297761001": "5AS koppelen aan MEMS 2J",
+  "297761002": "De motor-ECU leert de code van de aangesloten 5AS.",
+  "297761003": "Motor uit, contact aan, 5AS aangesloten en uitgeschakeld met de reeds gekoppelde afstandsbediening. Het aanleren vervangt de vorige koppeling. Beide modules koppelen?",
+  "297761004": "Nul toerental niet bevestigd: aanleren niet gestart.",
+  "297761005": "Contact uit: aanleren niet gestart.",
+  "297761006": "Koppeling waargenomen: juiste code en beveiligde ECU.",
+  "297761007": "Koppeling niet bevestigd.",
+  "297761008": "Zet het contact uit en weer aan en controleer de beveiliging opnieuw. Blijvende opslag na deze cyclus is nog niet bevestigd.",
+  "297761009": "Onzekere transactie: controleer de opstelling en herstel de verbinding vóór een nieuwe aanvraag."
+}

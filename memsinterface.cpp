@@ -975,6 +975,21 @@ quint64 MEMSInterface::request2JImmobiliserStatus(const QString &logPath)
     return m_discrete2JToken;
 }
 
+quint64 MEMSInterface::request2JImmobiliserAssociation(const QString &logPath)
+{
+    QMutexLocker lock(&m_discrete2JMutex);
+    if(ecuFamily()!=MemsEcuFamily::Mems2J||diagnosticMode()!=MemsDiagnosticMode::Normal||
+       m_connectedState.loadAcquire()==0||m_disconnectRequested.loadAcquire()!=0||
+       m_shutdownRequested.loadAcquire()!=0||m_discrete2JToken!=0||
+       m_instrumentRequest.loadAcquire()!=0||m_mappedInjectionRequested.loadAcquire()!=0)return 0;
+    if(++m_discrete2JSequence==0)++m_discrete2JSequence;
+    m_discrete2JToken=m_discrete2JSequence;
+    m_discrete2JId=Mems2JProtocol::immobiliserAssociationId();
+    m_immobiliser2JLogPath=logPath;
+    m_discrete2JCancelled=false;
+    return m_discrete2JToken;
+}
+
 void MEMSInterface::cancel2JDiscreteTest(quint64 token)
 {
     QMutexLocker lock(&m_discrete2JMutex);
@@ -1000,7 +1015,8 @@ void MEMSInterface::service2JDiscreteTest()
         maintenanceChannel=m_maintenance2JChannel;maintenanceTopology=m_maintenance2JTopology;
         iacRelative=m_iac2JRelative;iacRequested=m_iac2JRequested;
         if(id==0xb2)iacLogPath=m_iac2JLogPath;
-        if(id==Mems2JProtocol::immobiliserStatusObservationId())immobiliserLogPath=m_immobiliser2JLogPath;
+        if(id==Mems2JProtocol::immobiliserStatusObservationId()||id==Mems2JProtocol::immobiliserAssociationId())
+            immobiliserLogPath=m_immobiliser2JLogPath;
     }
     if(!token)return;
     const auto cancelled=[this,token](){
@@ -1010,17 +1026,22 @@ void MEMSInterface::service2JDiscreteTest()
         return m_discrete2JToken!=token||m_discrete2JCancelled;
     };
     using namespace Mems2JProtocol;
-    if(id==immobiliserStatusObservationId()){
+    if(id==immobiliserStatusObservationId()||id==immobiliserAssociationId()){
+        const bool association=id==immobiliserAssociationId();
         QVariantMap report;
         if(!cancelled()&&m_mems2j&&ecuFamily()==MemsEcuFamily::Mems2J&&diagnosticMode()==MemsDiagnosticMode::Normal)
-            report=m_mems2j->readImmobiliserStatus(cancelled);
+            report=association?m_mems2j->associateImmobiliser(cancelled):m_mems2j->readImmobiliserStatus(cancelled);
+        if(association)report.insert(QStringLiteral("association"),true);
         if(cancelled())report.insert(QStringLiteral("interrupted"),true);
         if(report.value(QStringLiteral("recovery_required")).toBool())m_stopPolling=true;
         {
             QMutexLocker lock(&m_discrete2JMutex);
             // Finalise cancellation under the same lock as request completion.
             if(m_discrete2JCancelled)report.insert(QStringLiteral("interrupted"),true);
-            report.insert(QStringLiteral("protection_observed_now"),immobiliserProtectionObserved(report));
+            if(association){
+                if(report.value(QStringLiteral("interrupted")).toBool())
+                    report.insert(QStringLiteral("association_observed_now"),false);
+            }else report.insert(QStringLiteral("protection_observed_now"),immobiliserProtectionObserved(report));
             m_discrete2JToken=0;m_discrete2JCancelled=false;
             m_immobiliser2JLogPath.clear();
         }
@@ -1131,7 +1152,8 @@ void MEMSInterface::discardPending2JDiscreteTest()
         token=m_discrete2JToken;
         id=m_discrete2JId;
         if(token&&id==0xb2)iacLogPath=m_iac2JLogPath;
-        if(token&&id==Mems2JProtocol::immobiliserStatusObservationId())immobiliserLogPath=m_immobiliser2JLogPath;
+        if(token&&(id==Mems2JProtocol::immobiliserStatusObservationId()||id==Mems2JProtocol::immobiliserAssociationId()))
+            immobiliserLogPath=m_immobiliser2JLogPath;
         m_iac2JLogPath.clear();
         m_immobiliser2JLogPath.clear();
         m_discrete2JToken=0;
@@ -1139,11 +1161,13 @@ void MEMSInterface::discardPending2JDiscreteTest()
     }
     // Called only outside the active transaction, after admission is closed.
     if(token){
-        const QVariantMap report{{QStringLiteral("interrupted"),true},
+        QVariantMap report{{QStringLiteral("interrupted"),true},
                     {QStringLiteral("discarded_before_send"),true},
                     {QStringLiteral("electrical_confirmed"),false}};
+        if(id==Mems2JProtocol::immobiliserAssociationId())report.insert(QStringLiteral("association"),true);
         if(id==0xb2)emit iac2JJournalReceipt(iacLogPath,report);
-        if(id==Mems2JProtocol::immobiliserStatusObservationId())emit immobiliser2JJournalReceipt(immobiliserLogPath,report);
+        if(id==Mems2JProtocol::immobiliserStatusObservationId()||id==Mems2JProtocol::immobiliserAssociationId())
+            emit immobiliser2JJournalReceipt(immobiliserLogPath,report);
         emit discrete2JTestFinished(token,int(id),report);
     }
 }

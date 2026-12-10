@@ -35,6 +35,7 @@ inline quint16 u16(const QByteArray &s, int i)
 // T08-G/H: read-only ECU security status. Unknown enum values stay raw;
 // a missing, refused or malformed reply cannot become an "insecure" result.
 inline constexpr quint8 immobiliserStatusObservationId(){return 0xfe;} // host-only token, never transmitted
+inline constexpr quint8 immobiliserAssociationId(){return 0xfd;} // host-only token, never transmitted
 inline bool appendImmobiliserSecurityReply(const QByteArray &reply,QVariantMap *report)
 {
     if(!report||reply.size()!=3||byte(reply,0)!=0x61||byte(reply,1)!=0x24)return false;
@@ -1598,13 +1599,19 @@ inline bool immobiliserObservationInterrupted(ReplyStatus status,bool mayHaveSen
 inline constexpr int immobiliserSignalWindowMs(){return 5000;}
 inline constexpr int immobiliserSignalGapMs(){return 50;} // host pacing, not a firmware constraint
 template<class Exchange,class Elapsed,class Pause,class Stop>
-inline void runImmobiliserSignalTest(Exchange exchange,Elapsed elapsed,Pause pause,Stop stop,QVariantMap *report)
+inline void runImmobiliserSignalTest(Exchange exchange,Elapsed elapsed,Pause pause,Stop stop,QVariantMap *report,
+                                    bool association=false)
 {
     if(!report)return;
     const auto state=[&](const char *name){report->insert(QStringLiteral("signal_test_state"),QString::fromLatin1(name));};
     if(stop()){state("interrupted");return;}
     QByteArray reply;
-    const auto start=exchange(QByteArray::fromHex("31c0"),QByteArray::fromHex("71c0"),400,&reply);
+    // EU2 Mapper LearnImmobiliserCode: starts normal EMS-code learning,
+    // then reads the same C0 signal result. No supplied code, security
+    // disable, EEPROM write service or alternate authentication is used.
+    const auto startRequest=QByteArray::fromHex(association?"31d1":"31c0");
+    const auto startPrefix=QByteArray::fromHex(association?"71d1":"71c0");
+    const auto start=exchange(startRequest,startPrefix,400,&reply);
     if(stop()||start==ReplyStatus::StoppedPositive||start==ReplyStatus::StoppedNegative){state("interrupted");return;}
     if(start==ReplyStatus::Negative){
         state("start_refused");
@@ -1612,7 +1619,7 @@ inline void runImmobiliserSignalTest(Exchange exchange,Elapsed elapsed,Pause pau
         return;
     }
     if(start!=ReplyStatus::Positive){state("no_response");return;}
-    if(reply!=QByteArray::fromHex("71c0")){state("malformed");return;}
+    if(reply!=startPrefix){state("malformed");return;}
     report->insert(QStringLiteral("signal_test_acknowledged"),true);
     const qint64 deadline=elapsed()+immobiliserSignalWindowMs();
     for(;;){
@@ -1636,7 +1643,8 @@ inline void runImmobiliserSignalTest(Exchange exchange,Elapsed elapsed,Pause pau
             if(reply.size()>=3)report->insert(QStringLiteral("signal_test_last_nrc"),byte(reply,2));
             // The original result handler uses general reject while the
             // signal test is running. It is not proof of readiness or failure.
-            if(reply==QByteArray::fromHex("7f3310"))continue;
+            if(reply==QByteArray::fromHex("7f3310")||
+               (association&&reply.size()==3&&byte(reply,0)==0x7f&&byte(reply,1)==0x33&&byte(reply,2)==0x21))continue;
             state("result_refused");return;
         }
         // Never submit a new request after an unresolved timeout.
@@ -3678,6 +3686,72 @@ public:
         if(report.value(QStringLiteral("signal_test_state")).toString()==QStringLiteral("interrupted"))
             report.insert(QStringLiteral("interrupted"),true);
         return finalise();
+    }
+
+    // Normal replacement-module association, on the already established
+    // engine diagnostic session. The physical 5AS supplies its own EMS code.
+    // A terminal result is not proof of persistence after ignition cycling.
+    QVariantMap associateImmobiliser(const std::function<bool()> &cancelled)
+    {
+        QVariantMap report{{QStringLiteral("association"),true}};
+        const auto stop=[&](){return cancelled()||!transportUsable();};
+        const auto state=[&](const char *name){report.insert(QStringLiteral("signal_test_state"),QString::fromLatin1(name));};
+        const auto finish=[&](){
+            if(stop())report.insert(QStringLiteral("interrupted"),true);
+            if(m_mutationRecoveryRequired)report.insert(QStringLiteral("recovery_required"),true);
+            return report;
+        };
+        if(!prepareExplicitMutation(cancelled,true))return finish();
+        bool learningSent=false;
+        const auto observedExchange=[&](const QByteArray &request,const QByteArray &prefix,int timeout,QByteArray *response){
+            bool sent=false;
+            const auto result=exchange(request,prefix,timeout,cancelled,response,&sent,nullptr,nullptr,true);
+            if(request==QByteArray::fromHex("31d1")){
+                learningSent=sent;
+                if(result==Status::Negative&&response->size()==3&&byte(*response,0)==0x7f&&byte(*response,1)==0x31)
+                    learningSent=false; // terminal refusal, not accepted
+            }
+            if(immobiliserObservationInterrupted(result,sent,stop()))
+                report.insert(QStringLiteral("interrupted"),true);
+            if(immobiliserObservationUnresolved(result,sent))m_mutationRecoveryRequired=true;
+            return result;
+        };
+        QByteArray reply;
+        const auto speed=observedExchange(QByteArray::fromHex("2109"),QByteArray::fromHex("6109"),400,&reply);
+        if(speed!=Status::Positive||!discreteEngineStopped(reply)||stop()){
+            state("engine_not_confirmed_stopped");return finish();
+        }
+        report.insert(QStringLiteral("engine_stopped"),true);
+        reply.clear();
+        const auto input=observedExchange(QByteArray::fromHex("210f"),QByteArray::fromHex("610f"),400,&reply);
+        if(input!=Status::Positive&&input!=Status::Negative)return finish();
+        if(input==Status::Positive)appendImmobiliserInputReply(reply,&report);
+        if(report.contains(QStringLiteral("ignition_on"))&&!report.value(QStringLiteral("ignition_on")).toBool()){
+            state("contact_off");return finish();
+        }
+        if(stop())return finish();
+        QElapsedTimer timer;timer.start();
+        runImmobiliserSignalTest(observedExchange,[&](){return timer.elapsed();},
+            [&](int ms){
+                QElapsedTimer gap;gap.start();
+                return waitConnectionGap(ms,[&](){return gap.elapsed();},
+                    [](int part){QThread::msleep(static_cast<unsigned long>(part));},stop);
+            },stop,&report,true);
+        const bool terminal=report.value(QStringLiteral("signal_test_state")).toString()==QStringLiteral("completed");
+        // Never repeat learning automatically or resume polling after an
+        // unresolved state-changing transaction.
+        if(learningSent&&(!terminal||stop()))m_mutationRecoveryRequired=true;
+        if(!terminal||stop())return finish();
+        reply.clear();
+        const auto status=observedExchange(QByteArray::fromHex("2124"),QByteArray::fromHex("6124"),400,&reply);
+        if(status==Status::Positive&&!stop())appendImmobiliserSecurityReply(reply,&report);
+        report.insert(QStringLiteral("association_observed_now"),
+            !stop()&&!m_mutationRecoveryRequired&&
+            report.value(QStringLiteral("signal_test_result"),-1).toInt()==3&&
+            report.value(QStringLiteral("security_status"),-1).toInt()==2);
+        // Persistence requires the user's separate off/on cycle and
+        // existing independent security observation; never claim it here.
+        return finish();
     }
 
     // Experimental read-only transaction, isolated from normal acquisition.

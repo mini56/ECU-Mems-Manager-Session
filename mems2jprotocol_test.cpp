@@ -321,6 +321,34 @@ int main(int argc, char **argv)
         ok&=require(interrupted.value("ecu_self_test_start_state").toString()=="interrupted"&&
             !interrupted.contains("ecu_self_test_raw"),"T07 interruption no result request");
     }
+    // Normal 5AS association uses the ECU learning routine and C0 result,
+    // not the diagnostic-only C0 start. Verify no second learning request.
+    {
+        for(int mode=0;mode<5;++mode){
+            qint64 clock=0;int calls=0;QVariantMap report;
+            runImmobiliserSignalTest([&](const QByteArray &request,const QByteArray &prefix,int timeout,QByteArray *reply){
+                const int step=calls++;
+                ok&=require(request==QByteArray::fromHex(step==0?"31d1":"33c0")&&
+                    prefix==QByteArray::fromHex(step==0?"71d1":"73c0")&&timeout>0&&timeout<=400,
+                    "5AS association sends one normal learn start then correlated result reads");
+                clock+=10;
+                if(step==0){
+                    if(mode==1){*reply=QByteArray::fromHex("7f3110");return ReplyStatus::Negative;}
+                    if(mode==2)return ReplyStatus::Timeout;
+                    *reply=QByteArray::fromHex("71d1");return ReplyStatus::Positive;
+                }
+                if(mode==3)return ReplyStatus::Timeout;
+                *reply=QByteArray::fromHex(mode==4||step==1?"73c007":"73c003");
+                return ReplyStatus::Positive;
+            },[&](){return clock;},[&](int ms){clock+=ms;return true;},[](){return false;},&report,true);
+            ok&=require((report.value("signal_test_state").toString()=="completed")==(mode==0)&&
+                (report.value("signal_test_result",-1).toInt()==3)==(mode==0),
+                "5AS association only reports a final result from the actual ECU reply");
+            if(mode==1||mode==2)ok&=require(calls==1,"refused or unresolved learn start is never retried");
+            if(mode==3)ok&=require(calls==2,"unresolved result is never retried");
+            if(mode==4)ok&=require(clock<=5010&&!report.contains("signal_test_result"),"learning deadline is bounded");
+        }
+    }
     // T08-I: scripted signal observations; no physical ECU or serial port.
     {
         for(int i=0;i<256;++i){

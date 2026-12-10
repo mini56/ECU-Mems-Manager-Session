@@ -1,0 +1,11 @@
+{
+  "297761001": "5AS mit MEMS 2J koppeln",
+  "297761002": "Das Motorsteuergerät lernt den Code des angeschlossenen 5AS.",
+  "297761003": "Motor aus, Zündung ein, 5AS angeschlossen und mit seiner bereits angelernten Fernbedienung entschärft. Das Anlernen ersetzt die bisherige Zuordnung. Beide Geräte koppeln?",
+  "297761004": "Drehzahl null nicht bestätigt: Anlernen nicht gestartet.",
+  "297761005": "Zündung aus: Anlernen nicht gestartet.",
+  "297761006": "Zuordnung beobachtet: korrekter Code und gesichertes Steuergerät.",
+  "297761007": "Zuordnung nicht bestätigt.",
+  "297761008": "Zündung aus- und wieder einschalten und Schutzstatus erneut prüfen. Dauerhafte Speicherung ist noch nicht bestätigt.",
+  "297761009": "Unklarer Vorgang: Aufbau prüfen und Verbindung vor erneuter Anfrage wiederherstellen."
+}

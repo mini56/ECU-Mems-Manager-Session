@@ -334,10 +334,11 @@ public:
 
         // Engine ECU status uses the main connection, not the Lucas 5AS port.
         QObject::connect(m_engineImmobiliserTest,&QPushButton::clicked,this,[this](){testEngineImmobiliser();});
+        QObject::connect(m_engineImmobiliserAssociate,&QPushButton::clicked,this,[this](){associateEngineImmobiliser();});
         if(m_engine){
             QObject::connect(m_engine.data(),&MEMSInterface::discrete2JTestFinished,this,
                 [this](quint64 token,int id,const QVariantMap &report){
-                    if(id!=0xfe||!m_engineImmobiliserToken||token!=m_engineImmobiliserToken)return;
+                    if((id!=0xfe&&id!=0xfd)||!m_engineImmobiliserToken||token!=m_engineImmobiliserToken)return;
                     m_engineImmobiliserToken=0;
                     refreshEngineImmobiliserButton();
                     showEngineImmobiliserResult(report);
@@ -384,6 +385,8 @@ public:
             "Wegfahrsperre testen (Motorsteuergerät)","Test immobilizzatore (ECU motore)",
             "Probar inmovilizador (ECU motor)","Testar imobilizador (ECU motor)",
             "Startonderbreker testen (motor-ECU)"));
+        m_engineImmobiliserAssociate->setText(I18n::text(297761001));
+        m_engineImmobiliserAssociate->setToolTip(I18n::text(297761002));
         m_engineImmobiliserEnable->setText(immobiliserText(
             "Activer l’antidémarrage","Enable immobiliser",
             "Wegfahrsperre aktivieren","Attivare immobilizzatore",
@@ -475,7 +478,7 @@ public:
         for(QPushButton *button:{m_connect,m_disconnect,m_read,m_clear,
                                   m_5asConnect,m_5asDisconnect,m_5asRead,m_5asLive,
                                    m_5asHorn,m_5asLed,m_5asHazards,m_5asSaveLog,m_engineImmobiliserTest,
-                                    m_engineImmobiliserEnable,m_engineImmobiliserDisable,
+                                    m_engineImmobiliserEnable,m_engineImmobiliserDisable,m_engineImmobiliserAssociate,
                                    m_plipControl,m_plipReset,
                                    m_plipLearnStart,m_plipLearnStop})
             button->setStyleSheet(buttonStyle);
@@ -908,6 +911,12 @@ private:
             securityControls->addWidget(button,1);
         }
         root->addLayout(securityControls);
+        m_engineImmobiliserAssociate=new QPushButton(parent);
+        m_engineImmobiliserAssociate->setObjectName(QStringLiteral("mems2jImmobiliserAssociateButton"));
+        m_engineImmobiliserAssociate->setMinimumHeight(32);
+        m_engineImmobiliserAssociate->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);
+        m_engineImmobiliserAssociate->setEnabled(false);
+        root->addWidget(m_engineImmobiliserAssociate);
 
         QHBoxLayout *outputTests=new QHBoxLayout;
         outputTests->setSpacing(5);
@@ -972,7 +981,22 @@ private:
     }
     void refreshEngineImmobiliserButton()
     {
-        m_engineImmobiliserTest->setEnabled(engineImmobiliserConnected()&&!m_engineImmobiliserToken);
+        const bool available=engineImmobiliserConnected()&&!m_engineImmobiliserToken;
+        m_engineImmobiliserTest->setEnabled(available);
+        // No second PC connection or known firmware is required: the 5AS
+        // communicates with the engine ECU on its existing physical line.
+        m_engineImmobiliserAssociate->setEnabled(available&&!m_plipLearning&&!m_5asBusy);
+    }
+    void associateEngineImmobiliser()
+    {
+        if(!engineImmobiliserConnected()||m_engineImmobiliserToken||m_plipLearning||m_5asBusy)return;
+        if(QMessageBox::question(this,QStringLiteral("MEMS 2J"),I18n::text(297761003),
+                QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;
+        if(engineImmobiliserConnected()&&!m_engineImmobiliserToken&&!m_plipLearning&&!m_5asBusy)
+            m_engineImmobiliserToken=m_engine->request2JImmobiliserAssociation(EcuCommunicationLog::currentPath());
+        refreshEngineImmobiliserButton();
+        if(!m_engineImmobiliserToken)
+            showEngineImmobiliserResult(QVariantMap{{QStringLiteral("association"),true}});
     }
     void testEngineImmobiliser()
     {
@@ -1048,6 +1072,10 @@ private:
                 "Codice riservato ricevuto","Código reservado recibido","Código reservado recebido","Gereserveerde code ontvangen");break;
             default:text+=unknown;break;
             }
+        }else if(testState==QStringLiteral("engine_not_confirmed_stopped")){
+            text+=I18n::text(297761004);
+        }else if(testState==QStringLiteral("contact_off")){
+            text+=I18n::text(297761005);
         }else if(testState==QStringLiteral("contact_on")){
             text+=tr("Contact encore mis — coupez-le puis recommencez.","Ignition still on — switch off and retry.",
                 "Zündung noch ein — ausschalten und erneut testen.","Quadro ancora acceso — spegnere e riprovare.",
@@ -1078,6 +1106,16 @@ private:
         if((testState==QStringLiteral("start_refused")||testState==QStringLiteral("result_refused")||testState==QStringLiteral("deadline"))&&
             report.contains(QStringLiteral("signal_test_last_nrc")))
             text+=QStringLiteral(" (NRC 0x%1)").arg(report.value(QStringLiteral("signal_test_last_nrc")).toInt(),2,16,QLatin1Char('0'));
+        if(report.value(QStringLiteral("association")).toBool()){
+            const bool observed=!interrupted&&report.value(QStringLiteral("association_observed_now")).toBool();
+            text=I18n::text(observed?297761006:297761007)+QStringLiteral("\n\n")+text;
+            if(report.value(QStringLiteral("signal_test_acknowledged")).toBool())
+                text+=QStringLiteral("\n\n")+I18n::text(297761008);
+            if(report.value(QStringLiteral("recovery_required")).toBool())
+                text+=QStringLiteral("\n\n")+I18n::text(297761009);
+            QMessageBox::information(this,QStringLiteral("MEMS 2J"),text);
+            return;
+        }
         // A diagnostic result is not proof of starting or a configuration change.
         text+=QStringLiteral("\n\n")+tr("Diagnostic uniquement. Aucun changement de sécurité ni essai de démarrage.",
             "Diagnostics only. No security change or starting test.","Nur Diagnose. Keine Sicherheitsänderung oder Startprüfung.",
@@ -1363,6 +1401,7 @@ private:
 
     QPointer<MEMSInterface> m_engine;
     QPushButton *m_engineImmobiliserTest=nullptr;
+    QPushButton *m_engineImmobiliserAssociate=nullptr;
     QPushButton *m_engineImmobiliserEnable=nullptr;
     QPushButton *m_engineImmobiliserDisable=nullptr;
     quint64 m_engineImmobiliserToken=0;

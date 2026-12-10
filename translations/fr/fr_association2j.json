@@ -1,0 +1,11 @@
+{
+  "297761001": "Associer le 5AS au MEMS 2J",
+  "297761002": "Apprentissage du code du boîtier 5AS par le calculateur moteur.",
+  "297761003": "Moteur arrêté, contact mis, 5AS raccordé et désarmé avec sa télécommande déjà associée. L'apprentissage remplace l'association précédente. Confirmer l'association de ces deux boîtiers ?",
+  "297761004": "Régime nul non confirmé : apprentissage non lancé.",
+  "297761005": "Contact coupé : apprentissage non lancé.",
+  "297761006": "Association observée : code correct et ECU sécurisé.",
+  "297761007": "Association non confirmée.",
+  "297761008": "Coupez puis remettez le contact et vérifiez de nouveau l'état de protection. La mémorisation après ce cycle n'est pas encore confirmée.",
+  "297761009": "Transaction incertaine : vérifiez le montage et rétablissez la connexion avant une nouvelle demande."
+}

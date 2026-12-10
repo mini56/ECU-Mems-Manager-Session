@@ -1,0 +1,11 @@
+{
+  "297761001": "Associare 5AS a MEMS 2J",
+  "297761002": "La centralina motore apprende il codice del 5AS collegato.",
+  "297761003": "Motore spento, quadro acceso, 5AS collegato e disarmato con il suo telecomando già associato. L'apprendimento sostituisce l'associazione precedente. Confermare?",
+  "297761004": "Regime zero non confermato: apprendimento non avviato.",
+  "297761005": "Quadro spento: apprendimento non avviato.",
+  "297761006": "Associazione osservata: codice corretto e centralina protetta.",
+  "297761007": "Associazione non confermata.",
+  "297761008": "Spegnere e riaccendere il quadro, quindi verificare la protezione. La persistenza dopo il ciclo non è ancora confermata.",
+  "297761009": "Transazione incerta: verificare il montaggio e ripristinare il collegamento prima di ripetere."
+}

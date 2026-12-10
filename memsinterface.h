@@ -98,6 +98,7 @@ public:
     // Existing IAC controls: relative +/- one step, or a calibrated slider detent.
     quint64 request2JIacMove(bool relative,int requested,bool physicalPrecautionsConfirmed,const QString &logPath);
     quint64 request2JImmobiliserStatus(const QString &logPath);
+    quint64 request2JImmobiliserAssociation(const QString &logPath);
     quint64 request2JInstrumentExperiment(quint8 id,bool highMode,bool physicalPrecautionsConfirmed);
     void cancel2JDiscreteTest(quint64 token);
     bool instrumentOtherForced() const{return m_instrumentOtherForced.loadAcquire()!=0;}

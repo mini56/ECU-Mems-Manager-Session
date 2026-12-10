@@ -1,0 +1,11 @@
+{
+  "297761001": "Pair 5AS with MEMS 2J",
+  "297761002": "Engine ECU learns the connected 5AS code.",
+  "297761003": "Engine stopped, ignition on, 5AS connected and disarmed with its already paired remote. Learning replaces the previous association. Confirm pairing these two units?",
+  "297761004": "Zero engine speed not confirmed: learning not started.",
+  "297761005": "Ignition off: learning not started.",
+  "297761006": "Association observed: correct code and secure ECU.",
+  "297761007": "Association not confirmed.",
+  "297761008": "Cycle the ignition and check protection again. Persistence after that cycle has not yet been confirmed.",
+  "297761009": "Uncertain transaction: check the installation and reconnect before requesting again."
+}
