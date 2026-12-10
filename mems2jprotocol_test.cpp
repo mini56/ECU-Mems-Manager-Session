@@ -30,9 +30,32 @@ int main(int argc, char **argv)
     for(const char *bad:{"","2","21 gg","0x2106","210"})
         ok&=require(parseInteractiveRequest(QString::fromLatin1(bad)).isEmpty(),
                     "interactive malformed syntax rejected");
-    for(const char *unsupported:{"21","33","1a","22 01","30 b2","27 02","23 00","31 cb"})
+    for(const char *unsupported:{"30 b2","23 00"})
         ok&=require(!interactiveSupportedRequest(parseInteractiveRequest(QString::fromLatin1(unsupported))),
-                    "interactive unsupported payload rejected explicitly");
+                    "interactive established actuator and memory structure safeguards preserved");
+    // All service bytes without a dedicated route can be examined on the
+    // exclusive raw path, rather than being refused by a service list.
+    for(int service=0;service<256;++service){
+        const QByteArray request(1,char(service));
+        if(service==0x23)continue; // address/length must be present
+        ok&=require(interactiveSupportedRequest(request),"interactive arbitrary service identifier accepted");
+        if(interactiveReadPrefix(request).isEmpty()&&!interactiveMaintenanceRequest(request))
+            ok&=require(interactiveExperimentalRequest(request)&&interactiveRequiresConfirmation(request),
+                "interactive raw path requires explicit confirmation, not a service catalogue");
+    }
+    for(const auto &request:{QByteArray::fromHex("31e50102"),QByteArray::fromHex("30e701"),
+        QByteArray::fromHex("32f9"),QByteArray::fromHex("2ef10102"),
+        QByteArray::fromHex("21"),QByteArray::fromHex("33")})
+        ok&=require(interactiveSupportedRequest(request)&&interactiveExperimentalRequest(request)&&
+            interactiveRequiresConfirmation(request),
+            "interactive unregistered active or experimental payload has a real raw route");
+    ok&=require(interactiveExperimentalPrefix(QByteArray::fromHex("31e50102"))==QByteArray::fromHex("71")&&
+        interactiveExperimentalPrefix(QByteArray::fromHex("3f")).isEmpty()&&
+        interactiveExperimentalPrefix(QByteArray::fromHex("fe")).isEmpty()&&
+        interactiveSupportedRequest(QByteArray(255,char(0xfe)))&&
+        !interactiveSupportedRequest(QByteArray(256,char(0xfe)))&&
+        !interactiveSupportedRequest(QByteArray()),
+        "interactive raw correlation and physical frame-size bounds");
     ok&=require(interactiveReadPrefix(QByteArray::fromHex("3e"))==QByteArray::fromHex("7e")&&
         interactiveReadPrefix(QByteArray::fromHex("2300000001"))==QByteArray::fromHex("63")&&
         interactiveMaintenanceRequest(QByteArray::fromHex("31c9"))&&

@@ -21,5 +21,6 @@
   "297760020": "Comando non supportato da questa modalità interattiva.",
   "297760021": "Questa operazione richiede una connessione sicura.",
   "297760022": "Indirizzo o lunghezza fuori dagli intervalli di lettura accertati.",
-  "297760023": "Ritorno al controllo normale non confermato o transazione interrotta: controllare il montaggio e ristabilire la sessione."
+  "297760023": "Ritorno al controllo normale non confermato o transazione interrotta: controllare il montaggio e ristabilire la sessione.",
+  "297760024": "Trama valida ricevuta; risposta terminale non identificata."
 }

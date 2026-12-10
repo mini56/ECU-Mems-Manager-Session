@@ -1837,7 +1837,8 @@ static void composeInteractive(QMainWindow *window)
         if(request.isEmpty()||!main)return;
         int confirmedTopology=0;
         const bool authenticated=secure->isChecked();
-        if(authenticated&&Mems2JProtocol::interactiveMaintenanceRequest(request)){
+        if((authenticated&&Mems2JProtocol::interactiveMaintenanceRequest(request))||
+           Mems2JProtocol::interactiveExperimentalRequest(request)){
             if(Mems2JProtocol::interactiveIgnitionRequest(request)){
                 bool ok=false;
                 const auto prompt=discrete2JText("Montage vérifié : nombre de voies logiques d'injection","Verified installation: number of logical injection channels","Geprüfter Aufbau: Anzahl logischer Einspritzkanäle","Impianto verificato: numero di canali logici di iniezione","Montaje verificado: número de canales lógicos de inyección","Montagem verificada: número de canais lógicos de injeção","Gecontroleerde opstelling: aantal logische injectiekanalen");
@@ -1868,7 +1869,7 @@ static void composeInteractive(QMainWindow *window)
         QObject::connect(worker,&MEMSInterface::interactive2JFinished,panel,
             [=](int status,const QByteArray &request,const QByteArray &reply,const QByteArray &cleanup){
                 if(!send->property("interactive2JPending").toBool())return;
-                const int key=status>=0&&status<=10?297760013+status:297760013;
+                const int key=status>=0&&status<=11?297760013+status:297760013;
                 // Display actual validated response bytes only; REQ is the
                 // requested payload, not proof it reached the serial link.
                 QString result=I18n::text(key);

@@ -21,5 +21,6 @@
   "297760020": "Befehl wird in diesem interaktiven Modus nicht unterstützt.",
   "297760021": "Dieser Vorgang erfordert eine gesicherte Verbindung.",
   "297760022": "Adresse oder Länge außerhalb der nachgewiesenen Lesebereiche.",
-  "297760023": "Normalbetrieb nicht bestätigt oder Transaktion unterbrochen: Aufbau prüfen und Sitzung wiederherstellen."
+  "297760023": "Normalbetrieb nicht bestätigt oder Transaktion unterbrochen: Aufbau prüfen und Sitzung wiederherstellen.",
+  "297760024": "Gültiger Rahmen empfangen; abschließende Antwort nicht identifiziert."
 }

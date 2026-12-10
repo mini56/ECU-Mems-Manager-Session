@@ -1034,9 +1034,42 @@ inline bool interactiveMaintenanceRequest(const QByteArray &request)
         request==QByteArray::fromHex("31cb")+QByteArray(15,char(0))||
         request==QByteArray::fromHex("20");
 }
+// A known actuator's invalid parameter must not bypass its established
+// bounded transaction by falling through to an experimental command.
+inline bool interactiveInvalidKnownActuator(const QByteArray &request)
+{
+    if(request.size()<2)return false;
+    const auto service=byte(request,0),id=byte(request,1);
+    if(service==0x30&&(discreteOutputBit(id)>=0||experimentalOutputBit(id)>=0||id==0xb1||id==0xb2))
+        return !interactiveActuatorRequest(request);
+    if(service==0x31&&(id==0xc1||id==0xc2))
+        return !interactiveIgnitionRequest(request);
+    return false;
+}
 inline bool interactiveSupportedRequest(const QByteArray &request)
 {
-    return !interactiveReadPrefix(request).isEmpty()||interactiveMaintenanceRequest(request);
+    if(request.isEmpty()||request.size()>255)return false;
+    if(byte(request,0)==0x23&&request.size()!=5)return false;
+    return !interactiveInvalidKnownActuator(request);
+}
+inline bool interactiveExperimentalRequest(const QByteArray &request)
+{
+    return interactiveSupportedRequest(request)&&interactiveReadPrefix(request).isEmpty()&&
+        !interactiveMaintenanceRequest(request);
+}
+inline bool interactiveRequiresConfirmation(const QByteArray &request)
+{
+    return interactiveMaintenanceRequest(request)||interactiveExperimentalRequest(request);
+}
+// Raw service exploration does not assume a documented subfunction.
+// The ordinary KWP positive-service convention is a correlation hint;
+// a nonmatching validated frame remains raw evidence, not a success.
+inline QByteArray interactiveExperimentalPrefix(const QByteArray &request)
+{
+    if(!interactiveExperimentalRequest(request))return {};
+    const int service=int(byte(request,0));
+    if(service>0xbf||service+0x40==0x7f||service+0x40==0x63)return {};
+    return QByteArray(1,char(service+0x40));
 }
 inline QByteArray frame(const QByteArray &payload)
 {
@@ -4401,7 +4434,7 @@ public:
         if(reply)reply->clear();
         if(cleanupReply)cleanupReply->clear();
         if(!interactiveSupportedRequest(request))return 7;
-        if(interactiveMaintenanceRequest(request)&&confirmedTopology==0)return 0;
+        if(interactiveRequiresConfirmation(request)&&confirmedTopology==0)return 0;
         if(!isOpen()||m_readDeadlineExpired||!prepareExplicitMutation(cancelled,true))return 0;
         // A one-shot session does not run the background identity cycle.
         // Only active actuator readback may need the identity map.
@@ -4503,6 +4536,24 @@ public:
             if(m_ram.beginInteractiveRead(identity,window,&m_values)!=request)return 0;
             status=exchange(request,interactiveReadPrefix(request),900,cancelled,&actual,&sent);
             if(status==Status::Timeout)m_ram.finishTimeout(sent,&m_values);
+        }else if(interactiveExperimentalRequest(request)){
+            // Send the operator's exact payload once, with the normal
+            // framing and exclusive serial owner. No service catalogue
+            // or firmware identity is required for this path.
+            QByteArray unmatched;
+            status=exchange(request,interactiveExperimentalPrefix(request),900,
+                cancelled,&actual,&sent,nullptr,nullptr,true,false,&unmatched);
+            if(actual.isEmpty())actual=unmatched;
+            if(reply)*reply=actual;
+            // A possibly state-changing experimental command must not
+            // be followed automatically by normal acquisition in the
+            // previous session. A terminal refusal is not such a change.
+            const bool refused=status==Status::Negative||status==Status::StoppedNegative;
+            if(sent&&!refused)m_mutationRecoveryRequired=true;
+            if(status==Status::Positive||status==Status::StoppedPositive)return 1;
+            if(refused)return 2;
+            if(!actual.isEmpty())return 11; // validated, not classified
+            return sent?3:0;
         }else{
             status=exchange(request,interactiveReadPrefix(request),900,
                 cancelled,&actual,&sent,nullptr,nullptr,true);
@@ -4748,8 +4799,9 @@ private:
                     int timeout, const std::function<bool()> &cancelled,
                     QByteArray *reply,bool *mayHaveSent=nullptr,
                     bool *receiveDeadline=nullptr,bool *pendingExpired=nullptr,bool strictContext=false,
-                    bool explicitClearPending=false)
+                    bool explicitClearPending=false,QByteArray *unmatchedInteractive=nullptr)
     {
+        if(unmatchedInteractive)unmatchedInteractive->clear();
         if(receiveDeadline)*receiveDeadline=false;
         if(pendingExpired)*pendingExpired=false;
         if(mayHaveSent)*mayHaveSent=false;
@@ -4812,11 +4864,12 @@ private:
             return Status::Timeout;
         }
         if(!drained)return Status::Timeout;
-        return receive(positive,byte(command,0),timeout,cancelled,reply,receiveDeadline,pendingExpired,explicitClearPending);
+        return receive(positive,byte(command,0),timeout,cancelled,reply,receiveDeadline,pendingExpired,explicitClearPending,unmatchedInteractive);
     }
     Status receive(const QByteArray &positive, quint8 service, int timeout,
                    const std::function<bool()> &cancelled, QByteArray *reply,
-                   bool *receiveDeadline=nullptr,bool *pendingExpired=nullptr,bool explicitClearPending=false)
+                   bool *receiveDeadline=nullptr,bool *pendingExpired=nullptr,bool explicitClearPending=false,
+                   QByteArray *unmatchedInteractive=nullptr)
     {
         if(receiveDeadline)*receiveDeadline=false;
         if(pendingExpired)*pendingExpired=false;
@@ -4845,9 +4898,12 @@ private:
                         return validatedReplyStatus(byte(payload,0)==0x63,cancelled(),transportFailed||!transportUsable());
                     }
                     // A late RAM result is not the answer to an ordinary poll.
+                    // Retain it as unclassified evidence only for a raw
+                    // experiment; never project it into the new request.
+                    if(unmatchedInteractive)*unmatchedInteractive=payload;
                     continue;
                 }
-                if (payload.startsWith(positive))
+                if (!positive.isEmpty()&&payload.startsWith(positive))
                 { if(reply)*reply=payload; return validatedReplyStatus(true,cancelled(),transportFailed||!transportUsable()); }
                 if (payload.size()>=3 && byte(payload,0)==0x7F &&
                     byte(payload,1)==service)
@@ -4859,6 +4915,7 @@ private:
                             if(clearPendingCeiling<0)clearPendingCeiling=now+65535;
                             clearPendingUntil=faultClearPendingDeadline(now,clearPendingCeiling,payload);
                         }
+                        if(unmatchedInteractive)*unmatchedInteractive=payload;
                         retainUnattributed21(&m_values,payload);
                         continue; // response pending, never terminal
                     }
@@ -4866,6 +4923,10 @@ private:
                     return validatedReplyStatus(false,cancelled(),transportFailed||!transportUsable());
                 }
                 // Retain a late ordinary read without changing current fields.
+                // For an experimental transaction, preserve a validated
+                // unclassified frame for display, without claiming it is
+                // the correlated terminal response.
+                if(unmatchedInteractive)*unmatchedInteractive=payload;
                 retainUnattributed21(&m_values,payload);
             }
             const int budget=receiveBudget();

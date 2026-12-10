@@ -1731,7 +1731,7 @@ void MEMSInterface::onInteractive2JRequested(QByteArray request,bool secure,QStr
     if(cancelled()){finish(0);return;}
     if(!Mems2JProtocol::interactiveSupportedRequest(request)){finish(7);return;}
     if(!secure&&Mems2JProtocol::interactiveMaintenanceRequest(request)){finish(8);return;}
-    if(Mems2JProtocol::interactiveMaintenanceRequest(request)&&confirmedTopology==0){finish(0);return;}
+    if(Mems2JProtocol::interactiveRequiresConfirmation(request)&&confirmedTopology==0){finish(0);return;}
     if(port.isEmpty()){
         if(!secure){finish(5);return;}
         if(!isConnected()||ecuFamily()!=MemsEcuFamily::Mems2J||

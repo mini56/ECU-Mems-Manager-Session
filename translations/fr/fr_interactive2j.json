@@ -21,5 +21,6 @@
   "297760020": "Commande non prise en charge par ce mode interactif.",
   "297760021": "Cette opération nécessite une connexion sécurisée.",
   "297760022": "Adresse ou longueur hors des plages de lecture établies.",
-  "297760023": "Retour à la gestion normale non confirmé ou transaction interrompue : vérifier le montage et rétablir la session."
+  "297760023": "Retour à la gestion normale non confirmé ou transaction interrompue : vérifier le montage et rétablir la session.",
+  "297760024": "Trame valide reçue, réponse terminale non identifiée."
 }

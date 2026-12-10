@@ -21,5 +21,6 @@
   "297760020": "Command not supported by this interactive mode.",
   "297760021": "This operation requires a secure connection.",
   "297760022": "Address or length outside the established read ranges.",
-  "297760023": "Return to normal control not confirmed or transaction interrupted: check the installation and re-establish the session."
+  "297760023": "Return to normal control not confirmed or transaction interrupted: check the installation and re-establish the session.",
+  "297760024": "Valid frame received; terminal response not identified."
 }

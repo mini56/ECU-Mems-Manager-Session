@@ -21,5 +21,6 @@
   "297760020": "Opdracht wordt niet ondersteund in deze interactieve modus.",
   "297760021": "Deze bewerking vereist een beveiligde verbinding.",
   "297760022": "Adres of lengte buiten de vastgestelde leesbereiken.",
-  "297760023": "Terugkeer naar normale regeling niet bevestigd of transactie onderbroken: controleer de opstelling en herstel de sessie."
+  "297760023": "Terugkeer naar normale regeling niet bevestigd of transactie onderbroken: controleer de opstelling en herstel de sessie.",
+  "297760024": "Geldig frame ontvangen; afsluitend antwoord niet geïdentificeerd."
 }
