@@ -16,3 +16,5 @@ Lot 21 : récupérer les MM2 réels (téléchargement utilisateur si accès dire
 Lot 22 : acquisition MM2 terminée pour les 13 fichiers fournis. Comparaison moteur : identifier les écarts de code et paramètres Mini/VVC, origine et persistance du sélecteur, voie de transfert native éventuelle. Ne pas répéter l'inventaire des blocs MM2. Deux firmwares restent sans image complète.
 
 Lot 23 : paramètres de base comparés ; poursuivre par comparaison des tables et routines moteur homologues, et provenance/persistance du sélecteur. Ne pas répéter le comptage de blocs exacts sans question nouvelle.
+
+Lot 24 : ne pas répéter la comparaison des états 1/2/3 ; poursuivre vers les tables de canaux et routines TPU, vérifier l'échelle de correction 1000/10000 avant interprétation.
