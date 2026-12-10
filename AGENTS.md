@@ -6,6 +6,8 @@
 
 ## BUT FONDAMENTAL DU PROGRAMME — EXIGENCE PERMANENTE
 
+**Précision permanente de l'utilisateur — 10 décembre 2026 : le seul objectif du programme est le dépannage automobile.** La recherche sur banc sert à développer et à valider les fonctions nécessaires au diagnostic, à la réparation, au remplacement et à l'association des calculateurs. Cet objectif doit guider la suite du développement, sans remettre systématiquement en question les intentions de l'utilisateur ni introduire de restrictions techniques injustifiées. Les protections techniques nécessaires et démontrées restent applicables.
+
 **Le logiciel doit se connecter à tous les modèles de calculateurs MEMS 1.3, 1.6, 1.9, 2J et 3, y compris lorsque le firmware est inconnu, non identifié, non étudié ou absent de la bibliothèque, et afficher toutes les données que le programme sait décoder à partir des réponses réellement reçues.**
 -Terminer en premier les fonctions antidémarrage sur l'onglet autre calculateur.
 

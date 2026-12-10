@@ -101,26 +101,37 @@ print("IAC_PASSIVE_POSITION_DISPLAY_SOURCE_PASS")
 # T08: retain a diagnostic receipt even when the dialog is dismissed or the
 # transaction is cancelled. Same session only; preserve existing IAC path.
 other = source("othercontrolunitstab.h")
-security_admission=section(w,"quint64 MEMSInterface::request2JImmobiliserStatus(","void MEMSInterface::cancel2JDiscreteTest(")
-security_service=section(service,"if(id==immobiliserStatusObservationId()){","if(id==0){")
+security_admission=section(w,"quint64 MEMSInterface::request2JImmobiliserStatus(","quint64 MEMSInterface::request2JImmobiliserAssociation(")
+association_admission=section(w,"quint64 MEMSInterface::request2JImmobiliserAssociation(","void MEMSInterface::cancel2JDiscreteTest(")
+security_service=section(service,"if(id==immobiliserStatusObservationId()||id==immobiliserAssociationId()){","if(id==0){")
 assert "request2JImmobiliserStatus(const QString &logPath);" in h
 assert "m_engine->request2JImmobiliserStatus(EcuCommunicationLog::currentPath())" in other
 assert security_admission.index("m_discrete2JToken!=0")<security_admission.index("m_immobiliser2JLogPath=logPath;")
-assert "if(id==Mems2JProtocol::immobiliserStatusObservationId())immobiliserLogPath=m_immobiliser2JLogPath;" in service
+assert "if(id==Mems2JProtocol::immobiliserStatusObservationId()||id==Mems2JProtocol::immobiliserAssociationId())\n            immobiliserLogPath=m_immobiliser2JLogPath;" in service
 assert security_service.count("emit immobiliser2JJournalReceipt(immobiliserLogPath,report);")==1
 assert security_service.index("readImmobiliserStatus(cancelled)")<security_service.index("m_immobiliser2JLogPath.clear();")<security_service.index("emit immobiliser2JJournalReceipt(")<security_service.index("emit discrete2JTestFinished(")
 assert 'if(cancelled())report.insert(QStringLiteral("interrupted"),true);' in security_service
 assert 'if(report.value(QStringLiteral("recovery_required")).toBool())m_stopPolling=true;' in security_service
-assert "if(token&&id==Mems2JProtocol::immobiliserStatusObservationId())immobiliserLogPath=m_immobiliser2JLogPath;" in discard
+assert "if(token&&(id==Mems2JProtocol::immobiliserStatusObservationId()||id==Mems2JProtocol::immobiliserAssociationId()))\n            immobiliserLogPath=m_immobiliser2JLogPath;" in discard
 assert discard.index("m_immobiliser2JLogPath.clear();")<discard.index("if(token){")<discard.index("emit immobiliser2JJournalReceipt(")
-assert discard.count("if(id==Mems2JProtocol::immobiliserStatusObservationId())emit immobiliser2JJournalReceipt(immobiliserLogPath,report);")==1
+assert discard.count("if(id==Mems2JProtocol::immobiliserStatusObservationId()||id==Mems2JProtocol::immobiliserAssociationId())\n            emit immobiliser2JJournalReceipt(immobiliserLogPath,report);")==1
 assert "void immobiliser2JJournalReceipt(QString logPath,QVariantMap result);" in h
 assert m.count("connect(m_mems,&MEMSInterface::immobiliser2JJournalReceipt,m_iac2JLogReceiver,")==1
 security_log=section(m,"connect(m_mems,&MEMSInterface::immobiliser2JJournalReceipt,m_iac2JLogReceiver,","  m_reconnectTimer =")
 assert "if(!logPath.isEmpty()&&logPath==EcuCommunicationLog::currentPath())" in security_log
 assert "QJsonDocument::fromVariant(result).toJson(QJsonDocument::Compact)" in security_log
 assert "Qt::QueuedConnection" in security_log
+assert "request2JImmobiliserAssociation(const QString &logPath);" in h
+assert "m_engine->request2JImmobiliserAssociation(EcuCommunicationLog::currentPath())" in other
+assert association_admission.index("m_discrete2JToken!=0")<association_admission.index("m_immobiliser2JLogPath=logPath;")
+assert "m_discrete2JId=Mems2JProtocol::immobiliserAssociationId();" in association_admission
+assert "association?m_mems2j->associateImmobiliser(cancelled):m_mems2j->readImmobiliserStatus(cancelled)" in security_service
+assert security_service.index("associateImmobiliser(cancelled)")<security_service.index("m_immobiliser2JLogPath.clear();")<security_service.index("emit immobiliser2JJournalReceipt(")
+assert 'if(association)report.insert(QStringLiteral("association"),true);' in security_service
+assert 'if(id==Mems2JProtocol::immobiliserAssociationId())report.insert(QStringLiteral("association"),true);' in discard
+assert "else report.insert(QStringLiteral(\"protection_observed_now\"),immobiliserProtectionObserved(report));" in security_service
 print("MEMS2J_IMMOBILISER_DIAGNOSTIC_JOURNAL_SOURCE_PASS")
+print("MEMS2J_IMMOBILISER_ASSOCIATION_JOURNAL_SOURCE_PASS")
 
 # 5AS: refresh ordinary observations after the existing explicit learning
 # cycle, without treating a transmitted STOP as successful pairing.
