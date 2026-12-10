@@ -349,6 +349,8 @@ m_mems(0), m_diagnosticPanel(0), m_options(0), m_pleaseWaitBox(0), m_helpViewerD
           });
   connect(m_mems, SIGNAL(connected()), this, SLOT(onConnect()));
   connect(m_mems, SIGNAL(disconnected()), this, SLOT(onDisconnect()));
+  connect(m_mems,&MEMSInterface::interactive2JFinished,this,
+      [this](int,QByteArray,QByteArray){m_interactive2JPending=false;},Qt::QueuedConnection);
   connect(m_mems,&MEMSInterface::mems2jTransportDiagnostic,this,[](const QString &detail){
       EcuCommunicationLog::note(detail);
   },Qt::QueuedConnection);
@@ -1113,7 +1115,7 @@ void MainWindow::setupWidgets()
 void MainWindow::onConnectClicked()
 {
   const QString origin=m_ui->m_connectButton->property("connectionRequestOrigin").toString();
-  if (m_closing || !m_reconnectPolicy.startManual())
+  if (m_closing || m_interactive2JPending || !m_reconnectPolicy.startManual())
     return;
   m_mems->arm2JRamRecovery();
   m_mems->setDirectMems2J(origin==QStringLiteral("test2j_demarrer"));
@@ -3275,6 +3277,31 @@ bool MainWindow::isEcuDisconnected() const
 {
   return m_ui->m_connectButton->isEnabled() &&
          !m_ui->m_disconnectButton->isEnabled();
+}
+
+bool MainWindow::requestInteractive2J(const QByteArray &request,bool secure)
+{
+  if(m_closing||m_interactive2JPending)return false;
+  QString port;
+  if(m_reconnectPolicy.connected()){
+    if(!m_mems->isConnected()||m_mems->ecuFamily()!=MemsEcuFamily::Mems2J)return false;
+  }else{
+    if(!m_reconnectPolicy.idle()||m_mems->isConnected())return false;
+    port=communicationPortForDisplay();
+    if(port.isEmpty()||port==QStringLiteral("--"))return false;
+    m_mems->prepareConnectionRequest();
+  }
+  if(!m_memsThread){
+    m_memsThread=new QThread(this);
+    m_mems->moveToThread(m_memsThread);
+    connect(m_memsThread,SIGNAL(started()),m_mems,SLOT(onParentThreadStarted()));
+  }
+  if(!m_memsThread->isRunning())m_memsThread->start();
+  m_interactive2JPending=true;
+  const bool queued=QMetaObject::invokeMethod(m_mems,"onInteractive2JRequested",Qt::QueuedConnection,
+      Q_ARG(QByteArray,request),Q_ARG(bool,secure),Q_ARG(QString,port));
+  if(!queued)m_interactive2JPending=false;
+  return queued;
 }
 
 QString MainWindow::communicationPortForDisplay() const

@@ -64,6 +64,7 @@ public:
     MEMSInterface *memsInterface() const { return m_mems; }
     bool isEcuDisconnected() const;
     QString communicationPortForDisplay() const;
+    bool requestInteractive2J(const QByteArray &request,bool secure);
     void refreshOfflineEcuPresentation();
     bool showOfflineEcuPresentation(const QString &selection);
 
@@ -216,6 +217,7 @@ private:
     void update2JAcquisitionNeeds(bool recordingOverride=false);
     void handleConnectionOutcome(EcuReconnectPolicy::Outcome outcome,const QString &device=QString());
     bool m_closing = false;
+    bool m_interactive2JPending = false;
 
     Mems16Na::FaultAlertHistory m_faultAlertHistory;
     QSet<QString> m_previousStructuredFaults;

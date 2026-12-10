@@ -1,0 +1,21 @@
+{
+  "297760001": "MEMS 2J",
+  "297760002": "Etichetta del pulsante",
+  "297760003": "Tipo di connessione",
+  "297760004": "Connessione semplice",
+  "297760005": "Connessione sicura",
+  "297760006": "Funzione da inviare alla ECU",
+  "297760007": "Esempio: 21 06",
+  "297760008": "Risposta ricevuta dalla ECU",
+  "297760009": "Copia testo",
+  "297760010": "Letture 21 XX. Semplice: scollegare prima la ECU; nessuna richiesta di autenticazione. Sicura: sessione 2J autenticata esistente o aperta sulla porta selezionata.",
+  "297760011": "Richiesta in corso…",
+  "297760012": "Richiesta non ammessa: controllare la porta e lo stato della connessione.",
+  "297760013": "Comando non trasmesso.",
+  "297760014": "Risposta positiva ricevuta.",
+  "297760015": "Risposta negativa ricevuta.",
+  "297760016": "Comando trasmesso, nessuna risposta finale ricevuta.",
+  "297760017": "Connessione a MEMS 2J non riuscita.",
+  "297760018": "Scollegare prima la ECU per una connessione semplice.",
+  "297760019": "Sessione 2J non disponibile."
+}

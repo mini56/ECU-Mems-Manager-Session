@@ -8,6 +8,8 @@
 #include <QGroupBox>
 #include <QHBoxLayout>
 #include <QPlainTextEdit>
+#include <QRadioButton>
+#include <QClipboard>
 #include <QSettings>
 #include <QLabel>
 #include <QLCDNumber>
@@ -1689,6 +1691,7 @@ static void composeInteractive(QMainWindow *window)
         layout->setSpacing(12);
     }
 
+    QList<QWidget*> legacyWidgets;
     const char *texts[]={
         "label_23", // Readmems prerequisite
         "label_24", // Open a command prompt
@@ -1717,6 +1720,7 @@ static void composeInteractive(QMainWindow *window)
         label->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Preferred);
         label->show();
         layout->addWidget(label);
+        legacyWidgets.append(label);
     }
 
     // Preserve the original text and purpose of the 0x0F field.
@@ -1732,6 +1736,7 @@ static void composeInteractive(QMainWindow *window)
         note->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);
         note->show();
         layout->addWidget(note);
+        legacyWidgets.append(note);
     }
 
     if(QLabel *warning=page->findChild<QLabel*>(QStringLiteral("label_22"))){
@@ -1752,6 +1757,7 @@ static void composeInteractive(QMainWindow *window)
         warning->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Preferred);
         warning->show();
         layout->addWidget(warning);
+        legacyWidgets.append(warning);
     }
 
     if(QPushButton *button=page->findChild<QPushButton*>(QStringLiteral("interactive_push_button"))){
@@ -1763,7 +1769,107 @@ static void composeInteractive(QMainWindow *window)
         button->setSizePolicy(QSizePolicy::Preferred,QSizePolicy::Fixed);
         button->show();
         layout->addWidget(button,0,Qt::AlignLeft);
+        legacyWidgets.append(button);
     }
+
+    // The 2J form is independent of the legacy ROSCO controls.
+    auto *main=qobject_cast<MainWindow*>(window);
+    auto *worker=main?main->memsInterface():nullptr;
+    auto *panel=new QGroupBox(I18n::text(297760001),page);
+    panel->setObjectName(QStringLiteral("interactive2JPanel"));
+    auto *form=new QVBoxLayout(panel);
+    auto *send=new QPushButton(panel);
+    send->setObjectName(QStringLiteral("interactive2JSend"));
+    send->setMinimumSize(220,34);
+    send->setText(QString());
+    form->addWidget(send,0,Qt::AlignLeft);
+    auto *name=new QLineEdit(panel);
+    name->setObjectName(QStringLiteral("interactive2JButtonTitle"));
+    form->addWidget(new QLabel(I18n::text(297760002),panel));
+    form->addWidget(name);
+    form->addWidget(new QLabel(I18n::text(297760003),panel));
+    auto *choices=new QHBoxLayout;
+    auto *simple=new QRadioButton(I18n::text(297760004),panel);
+    simple->setObjectName(QStringLiteral("interactive2JSimple"));
+    auto *secure=new QRadioButton(I18n::text(297760005),panel);
+    secure->setObjectName(QStringLiteral("interactive2JSecure"));
+    simple->setChecked(true);
+    choices->addWidget(simple);
+    choices->addWidget(secure);
+    choices->addStretch();
+    form->addLayout(choices);
+    auto *command=new QLineEdit(panel);
+    command->setObjectName(QStringLiteral("interactive2JCommand"));
+    command->setPlaceholderText(I18n::text(297760007));
+    form->addWidget(new QLabel(I18n::text(297760006),panel));
+    form->addWidget(command);
+    auto *responseRow=new QHBoxLayout;
+    responseRow->addWidget(new QLabel(I18n::text(297760008),panel));
+    responseRow->addStretch();
+    auto *copy=new QPushButton(I18n::text(297760009),panel);
+    copy->setObjectName(QStringLiteral("interactive2JCopy"));
+    responseRow->addWidget(copy);
+    form->addLayout(responseRow);
+    auto *response=new QPlainTextEdit(panel);
+    response->setObjectName(QStringLiteral("interactive2JResponse"));
+    response->setReadOnly(true);
+    response->setMinimumHeight(100);
+    form->addWidget(response,1);
+    auto *hint=new QLabel(I18n::text(297760010),panel);
+    hint->setWordWrap(true);
+    form->addWidget(hint);
+    layout->addWidget(panel,2);
+    QObject::connect(name,&QLineEdit::textChanged,send,&QPushButton::setText);
+    QObject::connect(copy,&QPushButton::clicked,panel,[response](){
+        QApplication::clipboard()->setText(response->toPlainText());
+    });
+    QObject::connect(response,&QPlainTextEdit::textChanged,panel,[copy,response](){
+        copy->setEnabled(!response->toPlainText().isEmpty());
+    });
+    copy->setEnabled(false);
+    const auto updateSend=[send,command,worker](){
+        send->setEnabled(worker&&!send->property("interactive2JPending").toBool()&&
+            !Mems2JProtocol::parseInteractiveRead(command->text()).isEmpty());
+    };
+    QObject::connect(command,&QLineEdit::textChanged,panel,updateSend);
+    QObject::connect(send,&QPushButton::clicked,panel,[=](){
+        const auto request=Mems2JProtocol::parseInteractiveRead(command->text());
+        if(request.isEmpty()||!main)return;
+        response->setPlainText(I18n::text(297760011));
+        if(!main->requestInteractive2J(request,secure->isChecked())){
+            response->setPlainText(I18n::text(297760012));return;
+        }
+        send->setProperty("interactive2JPending",true);
+        updateSend();
+    });
+    if(worker){
+        QObject::connect(worker,&MEMSInterface::interactive2JFinished,panel,
+            [=](int status,const QByteArray &request,const QByteArray &reply){
+                if(!send->property("interactive2JPending").toBool())return;
+                const int key=status>=0&&status<=6?297760013+status:297760013;
+                // Display actual validated response bytes only; REQ is the
+                // requested payload, not proof it reached the serial link.
+                QString result=I18n::text(key);
+                result+=QStringLiteral("\nREQ: ")+QString::fromLatin1(request.toHex(' ').toUpper());
+                if(!reply.isEmpty())result+=QStringLiteral("\nRX: ")+QString::fromLatin1(reply.toHex(' ').toUpper());
+                response->setPlainText(result);
+                send->setProperty("interactive2JPending",false);
+                updateSend();
+            },Qt::QueuedConnection);
+        const auto refresh=[=](){
+            const bool connected=worker->isConnected();
+            const bool show=!connected||worker->ecuFamily()==MemsEcuFamily::Mems2J;
+            const QString offline=window->property("offlineEcuPresentation").toString();
+            panel->setVisible(show);
+            const bool legacy=!show||(!connected&&!offline.isEmpty()&&offline!=QStringLiteral("2J"));
+            for(auto *w:legacyWidgets)w->setVisible(legacy);
+        };
+        QObject::connect(worker,&MEMSInterface::connected,panel,refresh,Qt::QueuedConnection);
+        QObject::connect(worker,&MEMSInterface::disconnected,panel,refresh,Qt::QueuedConnection);
+        QObject::connect(main,&MainWindow::offlineEcuPresentationChanged,panel,refresh);
+        refresh();
+    }
+    updateSend();
     // Keep the original interactive command instructions and button intact.
     // Add the editable report-style notepad below them, in their own page.
     QGroupBox *notesBox = new QGroupBox(I18n::text(18120), page);

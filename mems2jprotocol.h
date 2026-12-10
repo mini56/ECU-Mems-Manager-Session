@@ -941,6 +941,20 @@ inline void appendIacObservationState(QVariantMap *report,const IacControlReadba
     put("IAC_force_released",state.forceReleased());
     put("IAC_normal_selection",state.normalSelectionConfirmed());
 }
+// Interactive local-data reads: preserve any identifier, reject malformed input.
+inline QByteArray parseInteractiveRead(const QString &text)
+{
+    QByteArray hex;
+    for(const QChar ch:text){
+        if(ch.isSpace())continue;
+        const ushort c=ch.unicode();
+        if(!((c>='0'&&c<='9')||(c>='A'&&c<='F')||(c>='a'&&c<='f')))return {};
+        hex.append(char(c));
+    }
+    if(hex.size()!=4)return {};
+    const QByteArray request=QByteArray::fromHex(hex);
+    return request.size()==2&&byte(request,0)==0x21?request:QByteArray{};
+}
 inline QByteArray frame(const QByteArray &payload)
 {
     // The protocol carries an unsigned one-byte payload length.
@@ -3037,11 +3051,12 @@ class Session
 public:
     bool connectTo(const QString &portName, const std::function<bool()> &cancelled,
                    QVariantMap *initialReceipt=nullptr,
-                   const std::function<void(const QString&)> &report={})
+                   const std::function<void(const QString&)> &report={},
+                   bool authenticate=true)
     {
         for(unsigned attempt=0;;++attempt){
             bool retryableBeforeKey=false;
-            if(connectOnce(portName,cancelled,initialReceipt,report,retryableBeforeKey))
+            if(connectOnce(portName,cancelled,initialReceipt,report,retryableBeforeKey,authenticate))
                 return true;
             if(!retryConnectionBeforeKey(attempt,retryableBeforeKey,cancelled()))
                 return false;
@@ -3053,7 +3068,7 @@ private:
     bool connectOnce(const QString &portName,const std::function<bool()> &cancelled,
                      QVariantMap *initialReceipt,
                      const std::function<void(const QString&)> &report,
-                     bool &retryableBeforeKey)
+                     bool &retryableBeforeKey,bool authenticate)
     {
         retryableBeforeKey=false;
         if(initialReceipt)initialReceipt->clear();
@@ -3145,6 +3160,14 @@ private:
             return fail(QStringLiteral("diagnostic-session-not-confirmed"));
         }
         note(QStringLiteral("diagnostic-session-confirmed"));
+        // Only a one-shot interactive read opts out. Normal connections
+        // still require the existing authenticated handshake.
+        if(!authenticate){
+            if(!pauseBeforeRequest(false)||cancelled()||!transportUsable())return fail(QStringLiteral("cancelled"));
+            m_ready=true;
+            note(QStringLiteral("interactive-session-without-authentication-request"));
+            return true;
+        }
         if(!pauseBeforeRequest(false))return fail(QStringLiteral("connection-gap-interrupted"));
         if(exchange(QByteArray::fromHex("2701"),QByteArray::fromHex("6701"),900,cancelled,&reply,nullptr,&receiveDeadline)!=Status::Positive||reply.size()<4){
             retryableBeforeKey=receiveDeadline;
@@ -4269,6 +4292,24 @@ public:
             if(status==Status::Negative||status==Status::StoppedNegative)retainReadRefusal(&m_values,request,actual);
         }
         return FaultClearReadback::Unavailable;
+    }
+
+    // One explicit interactive read on the serial owner.
+    // 0: not sent, 1: positive, 2: negative, 3: no terminal response.
+    int interactiveRead(const QByteArray &request,const std::function<bool()> &cancelled,
+                        QByteArray *reply)
+    {
+        if(reply)reply->clear();
+        if(request.size()!=2||byte(request,0)!=0x21||!isOpen()||
+           m_readDeadlineExpired||!prepareExplicitMutation(cancelled,true))return 0;
+        bool sent=false;
+        QByteArray actual;
+        const auto status=exchange(request,payloadPrefix(byte(request,1)),900,
+            cancelled,&actual,&sent,nullptr,nullptr,true);
+        if(reply)*reply=actual;
+        if(status==Status::Positive||status==Status::StoppedPositive)return 1;
+        if(status==Status::Negative||status==Status::StoppedNegative)return 2;
+        return sent?3:0;
     }
 
     QVariantMap values() const { return m_values; }

@@ -20,6 +20,17 @@ int main(int argc, char **argv)
     };
     using namespace Mems2JProtocol;
     bool ok=true;
+    // Interactive 2J: all local read IDs, strict hexadecimal syntax, no writes.
+    for(int id=0;id<256;++id){
+        const QByteArray command=QByteArray(1,char(0x21))+QByteArray(1,char(id));
+        ok&=require(parseInteractiveRead(QString::fromLatin1(command.toHex(' ')))==command,
+                    "interactive local read identifier preserved");
+    }
+    for(const char *bad:{"","2","21","21 gg","21 06 00","30 b2","27 02","23 00","0x2106"})
+        ok&=require(parseInteractiveRead(QString::fromLatin1(bad)).isEmpty(),
+                    "interactive malformed or non-read request rejected");
+    ok&=require(frame(parseInteractiveRead(QStringLiteral("21 06")))==QByteArray::fromHex("02210629"),
+                "interactive example uses real 2J framing");
     // T08-H: fresh reply parsing, no inference from a missing or unknown value.
     {
         for(int i=0;i<256;++i){

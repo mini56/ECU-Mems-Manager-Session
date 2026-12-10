@@ -59,6 +59,7 @@
 #include <QLabel>
 #include <QLCDNumber>
 #include <QLineEdit>
+#include <QRadioButton>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QImage>
@@ -596,6 +597,25 @@ bool verifyApprovedVisualRules(MainWindow &window)
             QLabel *label=interactive->findChild<QLabel*>(QString::fromLatin1(id));
             ok=check(label && label->wordWrap() && tenPointSegoe(label->font()),
                      "Interactive ECU text styling regressed") && ok;
+        }
+        auto *send=interactive->findChild<QPushButton*>(QStringLiteral("interactive2JSend"));
+        auto *name=interactive->findChild<QLineEdit*>(QStringLiteral("interactive2JButtonTitle"));
+        auto *command=interactive->findChild<QLineEdit*>(QStringLiteral("interactive2JCommand"));
+        auto *simple=interactive->findChild<QRadioButton*>(QStringLiteral("interactive2JSimple"));
+        auto *secure=interactive->findChild<QRadioButton*>(QStringLiteral("interactive2JSecure"));
+        auto *answer=interactive->findChild<QPlainTextEdit*>(QStringLiteral("interactive2JResponse"));
+        auto *copy=interactive->findChild<QPushButton*>(QStringLiteral("interactive2JCopy"));
+        ok=check(send&&name&&command&&simple&&secure&&answer&&copy&&
+                 send->text().isEmpty()&&!send->isEnabled()&&simple->isChecked()&&
+                 answer->isReadOnly()&&!copy->isEnabled(),
+                 "interactive 2J real form and empty initial button")&&ok;
+        if(send&&name&&command&&simple&&secure){
+            name->setText(QStringLiteral("Read"));
+            command->setText(QStringLiteral("21 06"));
+            secure->setChecked(true);
+            ok=check(send->text()==QStringLiteral("Read")&&send->isEnabled()&&!simple->isChecked(),
+                     "interactive title, command and mutually exclusive mode are wired")&&ok;
+            command->clear();name->clear();simple->setChecked(true);
         }
         QGroupBox *notesBox=interactive->findChild<QGroupBox*>(
             QStringLiteral("interactiveNotesBox"));

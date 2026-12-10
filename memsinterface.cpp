@@ -1720,6 +1720,48 @@ void MEMSInterface::on_m_fuel_trim_plusButton_clicked()
     }
     }
 
+// This slot runs only on the serial worker, never inside a receive loop.
+void MEMSInterface::onInteractive2JRequested(QByteArray request,bool secure,QString port)
+{
+    const auto cancelled=[this](){return m_shutdownRequested.loadAcquire()!=0||
+        m_disconnectRequested.loadAcquire()!=0;};
+    const auto finish=[this,&request](int status,const QByteArray &reply=QByteArray()){
+        emit interactive2JFinished(status,request,reply);
+    };
+    if(request.size()!=2||quint8(request.at(0))!=0x21||cancelled()){
+        finish(0);return;
+    }
+    if(port.isEmpty()){
+        if(!secure){finish(5);return;}
+        if(!isConnected()||ecuFamily()!=MemsEcuFamily::Mems2J||
+           !m_mems2j||!m_mems2j->isOpen()||m_stopPolling||
+           diagnosticMode()!=MemsDiagnosticMode::Normal){finish(6);return;}
+        {
+            QMutexLocker lock(&m_discrete2JMutex);
+            if(m_discrete2JToken!=0||m_instrumentRequest.loadAcquire()!=0){
+                finish(0);return;
+            }
+        }
+        QByteArray reply;
+        const int status=m_mems2j->interactiveRead(request,cancelled,&reply);
+        if(status==3)m_stopPolling=true;
+        finish(status,reply);
+        return;
+    }
+    // A standalone session is permitted only while the normal worker is idle.
+    if(m_connectionAttemptActive||m_serviceLoopRunning||isConnected()||cancelled()){
+        finish(6);return;
+    }
+    Mems2JProtocol::Session session;
+    if(!session.connectTo(port,cancelled,nullptr,{},secure)){
+        finish(4);return;
+    }
+    QByteArray reply;
+    const int status=session.interactiveRead(request,cancelled,&reply);
+    session.close();
+    finish(status,reply);
+}
+
     void MEMSInterface::on_interactive_push_button_clicked()
     {
      if (m_initComplete && mems_is_connected(&m_memsinfo))

@@ -1,0 +1,21 @@
+{
+  "297760001": "MEMS 2J",
+  "297760002": "Schaltflächenbeschriftung",
+  "297760003": "Verbindungstyp",
+  "297760004": "Einfache Verbindung",
+  "297760005": "Gesicherte Verbindung",
+  "297760006": "An das Steuergerät zu sendende Funktion",
+  "297760007": "Beispiel: 21 06",
+  "297760008": "Antwort des Steuergeräts",
+  "297760009": "Text kopieren",
+  "297760010": "Lesezugriffe 21 XX. Einfach: Steuergerät zuerst trennen; keine Authentifizierungsanfrage. Gesichert: bestehende authentifizierte 2J-Sitzung oder neue Sitzung am ausgewählten Port.",
+  "297760011": "Anfrage läuft…",
+  "297760012": "Anfrage nicht zugelassen: Port und Verbindungsstatus prüfen.",
+  "297760013": "Befehl nicht gesendet.",
+  "297760014": "Positive Antwort empfangen.",
+  "297760015": "Negative Antwort empfangen.",
+  "297760016": "Befehl gesendet, keine abschließende Antwort empfangen.",
+  "297760017": "Verbindung zu MEMS 2J fehlgeschlagen.",
+  "297760018": "Für eine einfache Verbindung zuerst das Steuergerät trennen.",
+  "297760019": "2J-Sitzung nicht verfügbar."
+}

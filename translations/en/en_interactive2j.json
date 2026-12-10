@@ -1,0 +1,21 @@
+{
+  "297760001": "MEMS 2J",
+  "297760002": "Button label",
+  "297760003": "Connection type",
+  "297760004": "Simple connection",
+  "297760005": "Secure connection",
+  "297760006": "Function to send to the ECU",
+  "297760007": "Example: 21 06",
+  "297760008": "Response received from the ECU",
+  "297760009": "Copy text",
+  "297760010": "21 XX reads. Simple: disconnect the ECU first; no authentication request. Secure: existing authenticated 2J session or one opened on the selected port.",
+  "297760011": "Request in progress…",
+  "297760012": "Request not admitted: check port and connection state.",
+  "297760013": "Command not transmitted.",
+  "297760014": "Positive response received.",
+  "297760015": "Negative response received.",
+  "297760016": "Command transmitted, no terminal response received.",
+  "297760017": "MEMS 2J connection failed.",
+  "297760018": "Disconnect the ECU first for a simple connection.",
+  "297760019": "2J session unavailable."
+}

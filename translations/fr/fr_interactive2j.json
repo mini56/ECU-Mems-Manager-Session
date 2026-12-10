@@ -1,0 +1,21 @@
+{
+  "297760001": "MEMS 2J",
+  "297760002": "Intitulé du bouton",
+  "297760003": "Type de connexion",
+  "297760004": "Connexion simple",
+  "297760005": "Connexion sécurisée",
+  "297760006": "Fonction à envoyer à l’ECU",
+  "297760007": "Exemple : 21 06",
+  "297760008": "Réponse reçue de l’ECU",
+  "297760009": "Copier le texte",
+  "297760010": "Lectures 21 XX. Simple : déconnecter d’abord le calculateur ; aucune demande d’authentification. Sécurisée : session 2J authentifiée, existante ou ouverte sur le port sélectionné.",
+  "297760011": "Demande en cours…",
+  "297760012": "Demande non admise : vérifier le port et l’état de connexion.",
+  "297760013": "Commande non transmise.",
+  "297760014": "Réponse positive reçue.",
+  "297760015": "Réponse négative reçue.",
+  "297760016": "Commande transmise, aucune réponse terminale reçue.",
+  "297760017": "Échec de connexion au MEMS 2J.",
+  "297760018": "Déconnecter d’abord le calculateur pour une connexion simple.",
+  "297760019": "Session 2J indisponible."
+}
