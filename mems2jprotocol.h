@@ -1059,7 +1059,9 @@ inline bool interactiveExperimentalRequest(const QByteArray &request)
 }
 inline bool interactiveRequiresConfirmation(const QByteArray &request)
 {
-    return interactiveMaintenanceRequest(request)||interactiveExperimentalRequest(request);
+    // Only the dedicated maintenance routes use physical confirmation and
+    // topology. Experimental transport retains its existing serial checks.
+    return interactiveMaintenanceRequest(request);
 }
 // Raw service exploration does not assume a documented subfunction.
 // The ordinary KWP positive-service convention is a correlation hint;

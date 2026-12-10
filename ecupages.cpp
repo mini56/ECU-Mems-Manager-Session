@@ -1837,8 +1837,10 @@ static void composeInteractive(QMainWindow *window)
         if(request.isEmpty()||!main)return;
         int confirmedTopology=0;
         const bool authenticated=secure->isChecked();
-        if((authenticated&&Mems2JProtocol::interactiveMaintenanceRequest(request))||
-           Mems2JProtocol::interactiveExperimentalRequest(request)){
+        // A raw experiment is deliberately submitted by the send button.
+        // Do not display actuator-specific precautions for an unknown service.
+        // Preserve the dedicated confirmation of already implemented tests.
+        if(authenticated&&Mems2JProtocol::interactiveRequiresConfirmation(request)){
             if(Mems2JProtocol::interactiveIgnitionRequest(request)){
                 bool ok=false;
                 const auto prompt=discrete2JText("Montage vérifié : nombre de voies logiques d'injection","Verified installation: number of logical injection channels","Geprüfter Aufbau: Anzahl logischer Einspritzkanäle","Impianto verificato: numero di canali logici di iniezione","Montaje verificado: número de canales lógicos de inyección","Montagem verificada: número de canais lógicos de injeção","Gecontroleerde opstelling: aantal logische injectiekanalen");

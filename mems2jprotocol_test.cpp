@@ -40,15 +40,15 @@ int main(int argc, char **argv)
         if(service==0x23)continue; // address/length must be present
         ok&=require(interactiveSupportedRequest(request),"interactive arbitrary service identifier accepted");
         if(interactiveReadPrefix(request).isEmpty()&&!interactiveMaintenanceRequest(request))
-            ok&=require(interactiveExperimentalRequest(request)&&interactiveRequiresConfirmation(request),
-                "interactive raw path requires explicit confirmation, not a service catalogue");
+            ok&=require(interactiveExperimentalRequest(request)&&!interactiveRequiresConfirmation(request),
+                "interactive raw path has no per-command actuator confirmation");
     }
     for(const auto &request:{QByteArray::fromHex("31e50102"),QByteArray::fromHex("30e701"),
         QByteArray::fromHex("32f9"),QByteArray::fromHex("2ef10102"),
         QByteArray::fromHex("21"),QByteArray::fromHex("33")})
         ok&=require(interactiveSupportedRequest(request)&&interactiveExperimentalRequest(request)&&
-            interactiveRequiresConfirmation(request),
-            "interactive unregistered active or experimental payload has a real raw route");
+            !interactiveRequiresConfirmation(request),
+            "interactive experimental payload has a raw route without the actuator dialog");
     ok&=require(interactiveExperimentalPrefix(QByteArray::fromHex("31e50102"))==QByteArray::fromHex("71")&&
         interactiveExperimentalPrefix(QByteArray::fromHex("3f")).isEmpty()&&
         interactiveExperimentalPrefix(QByteArray::fromHex("fe")).isEmpty()&&
@@ -150,8 +150,9 @@ int main(int argc, char **argv)
         purgeForceRequest(5000),purgeReleaseRequest(),iacForceRequest(100,200),iacReleaseRequest(),
         ignitionInjectionTestRequest(0xc1,2,4),ignitionInjectionTestRequest(0xc2,4,4),
         QByteArray::fromHex("31c8")})
-        ok&=require(interactiveSupportedRequest(request)&&interactiveMaintenanceRequest(request),
-            "interactive existing active function uses confirmed transaction");
+        ok&=require(interactiveSupportedRequest(request)&&interactiveMaintenanceRequest(request)&&
+            interactiveRequiresConfirmation(request),
+            "interactive existing active function retains dedicated physical confirmation");
     for(const auto &request:{QByteArray::fromHex("30b1ff2711"),QByteArray::fromHex("30b2ffff00"),
         QByteArray::fromHex("30a101"),QByteArray::fromHex("31c100"),QByteArray::fromHex("31c207")})
         ok&=require(!interactiveSupportedRequest(request),"interactive invalid active parameter rejected");
