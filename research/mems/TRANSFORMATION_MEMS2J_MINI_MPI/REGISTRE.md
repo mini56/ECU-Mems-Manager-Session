@@ -19,3 +19,5 @@ Objectif autorisé : déterminer si un MEMS 2J d'une autre application peut deve
 Lire RESULTATS_CONFIRMES et RECHERCHES_RESTANTES avant chaque nouveau lot. Ajouter les résultats positifs et négatifs avec source et statut, sans refaire les lots clos. Les numéros 1–5 regroupent rétrospectivement les échanges préliminaires, pas des rapports antérieurs distincts.
 
 | 19 | Inventaire des deux arbres GitHub : aucune calibration 2J séparée identifiée ; rapprochement avec lots antérieurs 137/138, voie de lecture native déjà étudiée. Voir LOT_19_INVENTAIRE_CARTOGRAPHIES.md |
+
+| 20 | Bibliothèque en ligne Andrew Revill : 13 MM2 identifiés dont 3 Mini MPI, références firmware/calibration retrouvées ; contenu binaire à analyser. Voir LOT_20_BIBLIOTHEQUE_ANDREW_REVILL.md |

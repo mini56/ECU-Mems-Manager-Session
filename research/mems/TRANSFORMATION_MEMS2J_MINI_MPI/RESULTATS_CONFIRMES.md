@@ -4,3 +4,5 @@ Documentaire préliminaire : connecteurs et brochages proches Mini/VVC, Tune Sel
 Non démontré : présence d'une calibration Mini dans une autre application, nombre effectif de calibrations, sélection persistante EEPROM, écriture de calibration sur ECU de série, compatibilité matérielle universelle. Les occurrences brutes de 1275 ne prouvent rien sur la cylindrée. L'objectif de transformation n'est pas atteint.
 
 Lot 19 : absence de fichier de calibration 2J séparé identifié dans les deux arbres inspectés ; voie de lecture native documentée antérieurement (lots 137/138), validation matérielle absente.
+
+Lot 20 : index public MM2 confirme trois références Mini associées à ADJMP002/003 ; documentation Andrew confirme l'existence de deux cartographies d'usine sur certains ECU. Contenu des fichiers et conversion inter-application non démontrés.
