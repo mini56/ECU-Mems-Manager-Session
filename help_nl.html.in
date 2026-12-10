@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>@PROJECTNAME@ — Gebruikershandleiding</title>
+<style>
+body{font-family:"Segoe UI",Arial,sans-serif;background:#0e171d;color:#e3ebf1;margin:17px;line-height:1.56;font-size:12pt}
+h1{color:#ff9828;border-bottom:2px solid #ff7a00;padding-bottom:13px;margin-top:3px;font-size:23pt}
+h2{color:#ffad58;background:#17242c;border-left:3px solid #ff7a00;padding:11px;margin-top:25px;font-size:16pt}
+h3{color:#ffae58;margin-top:15px;font-size:13pt}
+p,li{color:#e3ebf1;margin-bottom:11px}
+b,strong{color:#f6f9fc}
+table{border-collapse:collapse;width:100%;margin:13px 0}
+th,td{border:1px solid #344854;padding:9px;text-align:left}
+th{background:#263843;color:#ffad58}
+td{background:#121e25;color:#e3ebf1}
+.warn{background:#342317;border:1px solid #b06b1d;color:#ffe7cc;padding:13px}
+.tip{background:#172a24;border:1px solid #3f7763;color:#ddf3e9;padding:12px}
+.card{background:#17232b;border:1px solid #354852;padding:13px}
+code{background:#26313b;color:#ffd79b;padding:3px}
+a{color:#ffae52;text-decoration:none}
+small{color:#aebcc5}
+</style>
+</head>
+<body>
+<h1>ECU MEMS Manager — Gebruikershandleiding</h1>
+<p><b>Versie @APP_VERSION@</b> — Diagnosesoftware voor Rover MEMS-regeleenheden.</p>
+<div class="card"><p><b>EEN PRAKTISCHE OFFLINEHANDLEIDING</b></p><p>Gebruik het navigatiepaneel om een onderwerp te openen. De handleiding wordt meegeleverd met het programma en werkt zonder internetverbinding. Deze handleiding bevat schermafbeeldingen van SESSION. De instructies beschrijven de beschikbare functies van de toepassing en blijven offline toegankelijk. Afbeeldingen van fabrikantdocumentatie kunnen in de database en IA MEMS worden geraadpleegd wanneer het betreffende documentatiepakket is geïnstalleerd.</p></div>
+<div class="warn"><b>Veiligheid:</b> actuatortests kunnen pompen, ventilatoren, kleppen, injectoren en ontstekingscomponenten aansturen. Voer tests alleen uit wanneer het voertuig veilig is opgesteld en u de gevolgen van de gekozen opdracht begrijpt.</div>
+<h2 id="chapter-1">1. Verbinding</h2>
+<p>Sluit de ondersteunde diagnose-interface aan op het voertuig en selecteer de juiste seriële poort via <b>Opties → Instellingen wijzigen</b>. Zet het contact aan en klik op <b>Verbinden</b>. De communicatie-indicatoren tonen de actuele verbindingsstatus. Gebruik <b>Verbinding verbreken</b> voordat u een sessie bewust beëindigt.</p>
+<p>Als het contact wordt uitgeschakeld en de communicatie wegvalt, stopt de software de uitleescyclus netjes en kan deze opnieuw verbinding maken wanneer communicatie weer mogelijk is.</p>
+<div class="tip"><b>ECU-identificatie:</b> Windows kan de USB-adapter en COM-poort herkennen, maar alleen een <b>geslaagde ECU-verbinding</b> bevestigt communicatie met de regeleenheid. De ECU-identificatie en actuele gegevens helpen vervolgens de MEMS-familie en beschikbare functies vast te stellen. De onderstaande USB-controle verstuurt geen ECU-opdracht.</div>
+<h2 id="chapter-usb">USB-kabeltest — detectie van adapter en COM-poort</h2>
+<p>Open <b>USB-kabeltest</b> in het linkernavigatiepaneel. De tabel toont door Windows gedetecteerde seriële interfaces: poortnummer (COM3, COM4…), adapter-/chipfamilie, <b>VID/PID</b>-identificatie en beschrijving. De toepassing kan onder meer FTDI FT232, Prolific PL2303, CH340/CH341 en Silicon Labs CP210x herkennen wanneer de informatie beschikbaar is.</p>
+<table><tr><th>Bediening</th><th>Werking</th></tr>
+<tr><td><b>Vernieuwen</b></td><td>Leest de momenteel gedetecteerde adapters en poorten opnieuw uit.</td></tr>
+<tr><td><b>Aansluiting bewaken (15 s)</b></td><td>Start de bewaking en sluit daarna de USB-kabel aan. Nieuw gedetecteerde COM-poorten en adapterfamilies worden gemeld.</td></tr>
+<tr><td><b>Poortopening testen</b></td><td>Selecteer een rij in de tabel en voer de controle uit. Hiermee wordt uitsluitend gecontroleerd of Windows de seriële poort kan openen. Verbreek eerst de ECU-verbinding als dezelfde poort in gebruik is.</td></tr></table>
+<p>Selecteer vervolgens de bijbehorende COM-poort via <b>Opties → Instellingen wijzigen</b>. De lijst gebruikt de door Windows gemelde adapters en houdt rekening met een gewijzigd COM-nummer. Handmatige invoer blijft indien nodig mogelijk.</p>
+<div class="tip"><b>Drie verschillende controles:</b> gedetecteerde adapter = zichtbaar in Windows; poort kan worden geopend = toegankelijke seriële verbinding; <b>geslaagde verbinding</b> = werkelijke ECU-communicatie. Een geslaagde USB-test bevestigt niet de interne bedrading van de kabel of de ECU-respons.</div>
+<p><b>Schermafbeelding — USB-kabeltest met een FTDI FT232-adapter op COM4 (voorbeeld).</b></p>
+<p><img src=":/help/images/Capture d’écran (905).png" width="550"></p>
+<h2 id="chapter-2">2. Overzicht</h2>
+<p>Het tabblad Overzicht wordt standaard bij het opstarten getoond. Het bevat de belangrijkste actuele meters en statusindicatoren voor snelle diagnose: motortoerental, inlaatspruitstukdruk, koelvloeistof- en inlaatluchttemperatuur, accuspanning, gasklepinformatie, lambda-informatie, stationairregeling en ontstekingswaarden.</p>
+<p>De interface blijft reageren. Het donkere thema behoudt rode waarschuwingsgebieden en groene normale gebieden en past de meters en tekst aan de donkere achtergrond aan.</p>
+<p>Elke meter toont een meetwaarde en de bijbehorende eenheid. De kleine grafieken onder de meters tonen ongeveer twee minuten recente geschiedenis; het systeemstatuspaneel vat de actuele toestand samen. Dit zijn ontvangen of geïnterpreteerde waarden, geen aanbevolen instellingen.</p>
+<p><b>Schermafbeelding — Overzichtsmeters, recente trends en systeemstatus.</b></p>
+<p><img src=":/help/images/Capture d’écran (901).png" width="550"></p>
+<h2 id="chapter-3">3. Injectie</h2>
+<p>Het tabblad Injectie toont de uiteindelijke injectieduur, basisinjectieduur, overgangscorrectie en overgangsstatus. De grafiek toont de uiteindelijke injectieduur in de tijd. Het zijpaneel toont firmware, ruwe waarden en uitleesstatus. Deze gegevens zijn alleen-lezen wanneer ze beschikbaar zijn.</p>
+<h2 id="chapter-4">4. Afstellingen</h2>
+<p>Het tabblad Afstellingen bevat serviceafstellingen, zoals correcties voor stationair toerental, brandstof en ontsteking. Tooltips leggen het doel en de risico's van elke afstelling uit.</p>
+<p>De afwijking van het stationaire toerental wordt weergegeven in omw/min; de interpretatie hangt af van de geïdentificeerde ECU.</p>
+<p>De grote centrale meter toont het motortoerental. Met de onderste bedieningen worden door de ECU ondersteunde waarden aangepast; de indicatoren <b>stationaircontact</b> en <b>gesloten regelkring</b> geven context. Controleer de weergegeven afstelwaarden voordat u ze wijzigt.</p>
+<p><b>Schermafbeelding — ECU-afstellingen: stationair toerental, brandstofcorrectie en ontstekingstijdstip.</b></p>
+<p><img src=":/help/images/Capture d’écran (896).png" width="550"></p>
+<h2 id="chapter-5">5. Storingen</h2>
+<p><a href="#chapter-mems16na">Zie het hoofdstuk over atmosferische MEMS 1.6 voor meetwaarden, storingen en opnamen.</a></p>
+<p>Dit tabblad toont ECU-storingsinformatie, geregistreerde afwijkingen en statuscontroles. Lees en begrijp storingen voordat u ze wist. Voor sommige tellers of statusvelden kan een volledige ECU-reset nodig zijn om de standaardtoestand te herstellen.</p>
+<p>Het bovenste paneel bevat <b>opgeslagen storingen</b> en een afzonderlijke wisknop. Het onderste paneel toont <b>actuele afwijkingen en signalen</b>, hun statusindicatoren en een afzonderlijke wisactie. Een vermelde storingsnaam bewijst niet dat de storing actief is: controleer de indicator en systeemstatus.</p>
+<p><b>Schermafbeelding — Opgeslagen storingen en actuele afwijkingen.</b></p>
+<p><img src=":/help/images/Capture d’écran (897).png" width="550"></p>
+<h2 id="chapter-6">6. Actuatoren</h2>
+<p>Gebruik dit tabblad om ondersteunde actuatoren te testen. De beschikbare functies hangen af van de ECU en protocolstatus. Voer geen injector-, ontstekings- of verwarmingstests uit tenzij het voertuig zich in een veilige toestand bevindt.</p>
+<p>Het linkerpaneel groepeert tests voor de pomp, ventilatoren, kleppen en andere door het protocol ondersteunde actuatoren. Het rechterpaneel biedt bediening van de positie van de stationairstappenmotor wanneer de ECU dit ondersteunt. Onder de lijst bevindt zich een bediening om de actuatoren te resetten.</p>
+<p><b>Schermafbeelding — Actuatortests en bediening van de stationairstappenmotor.</b></p>
+<p><img src=":/help/images/Capture d’écran (907).png" width="550"></p>
+<h2 id="chapter-7">7. Alle metingen</h2>
+<p><a href="#chapter-mems16na">Zie het hoofdstuk over atmosferische MEMS 1.6 voor meetwaarden, storingen en opnamen.</a></p>
+<p>Het tabblad <b>Alle metingen</b> toont gedetailleerde parameters en hun toelichting, samen met de ruwe ECU-waarde en de geïnterpreteerde waarde wanneer de decodering bekend is.</p>
+<p>Niet-gedocumenteerde velden blijven zichtbaar zonder een omrekening te verzinnen.</p>
+<p>De kolommen Ontvangen van ECU en Geïnterpreteerd onderscheiden ruwe uitlezingen van fysieke meetwaarden. Help-pictogrammen lichten de parameters toe; onbekende informatie blijft als zodanig aangegeven.</p>
+<p><b>Schermafbeelding — Alle metingen: ruwe en geïnterpreteerde waarden.</b></p>
+<p><img src=":/help/images/Capture d’écran (899).png" width="550"></p>
+<h2 id="chapter-8">8. Alle gegevens</h2>
+<p>De tabellen tonen ontvangen waarden en hun interpretatie wanneer deze beschikbaar is. Een ruwe waarde mag niet worden verward met een fysieke meetwaarde.</p>
+<p><b>Schermafbeelding — Alle gegevens: offset, beschrijving, ontvangen en berekend.</b></p>
+<p><img src=":/help/images/Capture d’écran (900).png" width="550"></p>
+<h2 id="chapter-mems16na">Atmosferische MEMS 1.6 — firmwareafhankelijke meetwaarden en storingen</h2>
+<p>Manager past metingen en storingen aan de geïdentificeerde ECU aan. Handmatige profielkeuze is niet nodig. Niet-beschikbare of onbevestigde informatie wordt aangegeven.</p>
+<h3>Metingen: eenheden en beschikbaarheid</h3>
+<table>
+<tr><th>Meetwaarde</th><th>Eenheid / toestand</th></tr>
+<tr><td>Omgevingstemperatuur</td><td>°C</td></tr>
+<tr><td>Brandstoftemperatuur</td><td>°C</td></tr>
+<tr><td>Schakelaar automatische transmissie (P/N)</td><td>Afhankelijk van uitrusting en beschikbaarheid</td></tr>
+<tr><td>Aircoschakelaar</td><td>Afhankelijk van uitrusting en beschikbaarheid</td></tr>
+<tr><td>Spanning gaskleppotentiometer (V)</td><td>V</td></tr>
+<tr><td>Grootte stationaircorrectie</td><td>omw/min</td></tr>
+<tr><td>Positie stappenmotor bij warme motor</td><td>stappen</td></tr>
+<tr><td>Maximale inleerspanning stationair (V)</td><td>V</td></tr>
+<tr><td>Contact uit</td><td>Afhankelijk van uitrusting en beschikbaarheid</td></tr>
+<tr><td>Gasklephoek (°)</td><td>°</td></tr>
+<tr><td>Correctie injectieduur (µs)</td><td>µs</td></tr>
+<tr><td>Basispositie stappenmotor</td><td>stappen</td></tr>
+<tr><td>Stationairtoerentalcorrectie met teken</td><td>omw/min</td></tr>
+<tr><td>Afwijking stationair toerental (omw/min)</td><td>omw/min</td></tr>
+<tr><td>Referentiepositie gasklep 1–4</td><td>TPS</td></tr>
+<tr><td>Aantal inleerbewerkingen gasklep</td><td>aantal</td></tr>
+</table>
+<p>Ontbrekende, ongebruikte of niet-geverifieerde waarden zijn geen nulmetingen. De weergegeven eenheden maken vergelijking mogelijk; er wordt geen extra storingsdrempel afgeleid.</p>
+<h3>Storingen en permanente tooltips</h3>
+<p>Elke DTC-groep heeft een permanente tooltip met de bewaakte circuits, ook als er geen storing aanwezig is. Ontvangen behoudt de ruwe waarde; Berekend / Geïnterpreteerd beschrijft elke storing en toestand. Opgeslagen elektrische storingen duiden op een circuit, niet noodzakelijk op een defect onderdeel of actuele storing. Niet-geïdentificeerde indicatoren worden niet als bekende storingen behandeld.</p>
+<table>
+<tr><th>Groep</th><th>Mogelijke circuits / toestanden</th></tr>
+<tr><td>DTC 0</td><td>Storing koelvloeistoftemperatuursensor; storing brandstoftemperatuursensor; storing inlaatluchttemperatuursensor</td></tr>
+<tr><td>DTC 1</td><td>Storing aircocircuit; storing tankontluchtingsventiel; storing aansturing koelventilator; storing brandstofpompcircuit; storing inlaatverwarming; storing MAP-sensor; storing PTC-aanstuuruitgang; storing gaskleppotentiometer</td></tr>
+<tr><td>DTC 2</td><td>Storing motorsynchronisatie; storing lambdasondeverwarming; gasklepschakelaar: beide toestanden gedetecteerd (informatie)</td></tr>
+<tr><td>DTC 3, 4, 5</td><td>Deze groep wordt bij de gedocumenteerde varianten niet gebruikt. Dit bewijst niet dat er geen storingen zijn.</td></tr>
+</table>
+<p>Fysieke uitrusting niet bevestigd. Deze storing duidt op een aanstuuruitgang, niet noodzakelijk op een gemonteerde verwarming. Bewaakte circuits verschillen per ECU en uitrusting. Storingen worden niet automatisch gewist.</p>
+<h3>Opname en analyse</h3>
+<p>TXT-/CSV-opnamen behouden ECU-identificatie, meetwaarden en beschikbaarheid. Historische bestanden blijven leesbaar. Analysegrafieken slaan ontbrekende meetwaarden over; Kolommen toont meetwaarden en storingen. ECU-communicatielogboeken blijven afzonderlijk.</p>
+<h2 id="chapter-9">9. ECU / ROSCO</h2>
+<p>Deze pagina biedt de beschikbare geavanceerde diagnosefuncties voor ervaren gebruikers. Herprogrammering van de ECU blijft uitgeschakeld.</p>
+<h2 id="chapter-interactive">Interactieve modus — geavanceerde opdrachten</h2>
+<p>Deze pagina is bedoeld voor ervaren gebruikers. Verstuur geen opdrachten waarvan u de gevolgen niet begrijpt. Gebruik voor normale diagnose <b>Verbinden</b> en de meetpagina's.</p>
+<h2 id="chapter-ecu19">ECU 1.9-test — communicatiecontroles</h2>
+<p>De ECU 1.9-test controleert de verbinding en uitlezingen. Gebruik de start- en stopknoppen en open vervolgens de resultatenmap om het logboek te bekijken. Deze test staat los van de USB-kabeltest.</p>
+<h2 id="chapter-mems2j">MEMS 2J — automatische verbinding en diagnose</h2>
+<p>Sluit een geschikte diagnosekabel aan, zet het contact aan en klik op <b>Verbinden</b>. Manager identificeert de ECU automatisch. Gebruik <b>Overzicht</b>, <b>Alle metingen</b> en <b>Automatische diagnose</b> voor de beschikbare functies.</p>
+<p>Storingen worden uitsluitend op uw verzoek gewist. Dit wijzigt de opgeslagen storingsinformatie: bekijk de storingen voordat u ze wist. Afstellingen en actuatortests zijn alleen beschikbaar voor compatibele ECU's. Sommige storingen zijn specifiek voor de Mini MPi.</p>
+<h3>MEMS 3 — automatische verbinding, actuele gegevens en storingscodes</h3>
+<p>Sluit een geschikte diagnosekabel aan, zet het contact aan en klik op <b>Verbinden</b>. Manager identificeert de ECU automatisch. Gebruik <b>Overzicht</b>, <b>Alle metingen</b> en <b>Automatische diagnose</b> voor de beschikbare functies.</p>
+<p>Storingen worden uitsluitend op uw verzoek gewist. Dit wijzigt de opgeslagen storingsinformatie: bekijk de storingen voordat u ze wist. Afstellingen en actuatortests zijn alleen beschikbaar voor compatibele ECU's. Sommige storingen zijn specifiek voor de Mini MPi.</p>
+<p>Verbindingen en het wissen van storingen voor MEMS 2J en MEMS 3 moeten nog op echte ECU's worden gevalideerd. RC5-airbagdiagnose staat los van motordiagnose.</p>
+<h2 id="chapter-10">10. Automatische diagnose</h2>
+<p><a href="#chapter-mems16na">Zie het hoofdstuk over atmosferische MEMS 1.6 voor meetwaarden, storingen en opnamen.</a></p>
+<p>Het automatische diagnosepaneel beoordeelt actuele ECU-waarden en meldt normale waarden, waarschuwingen en afwijkingen. Een rapport kan worden geëxporteerd. De bobinelaadtijd wordt gecontroleerd aan de hand van het door deze toepassing gebruikte verwachte bereik.</p>
+<p>Voor elke controle toont de tabel een waarde, status en interpretatie of voorgesteld onderzoek. Beoordeel een afzonderlijke afwijkende waarde in haar context. Met <b>Rapport exporteren</b> onderaan de pagina worden diagnosebevindingen bewaard.</p>
+<p><b>Schermafbeelding — Automatische diagnose: controles en rapport.</b></p>
+<p><img src=":/help/images/Capture d’écran (898).png" width="550"></p>
+<h2 id="chapter-11">11. Logboekanalyse</h2>
+<p><a href="#chapter-mems16na">Zie het hoofdstuk over atmosferische MEMS 1.6 voor meetwaarden, storingen en opnamen.</a></p>
+<p>Het tabblad Analyse kan ondersteunde CSV-/TXT-diagnoselogboeken lezen, gekozen kanalen tonen en grafieken over elkaar leggen. Gebruik de kanaallijst om de getoonde meetwaarden te kiezen en hun verloop te vergelijken.</p>
+<p>Laad een <b>CSV- of TXT</b>-logboek met de bovenste knop. Selecteer gegevenskanalen in de schuifbare lijst <b>Beschikbare kanalen</b>. Gebruik <b>Alles selecteren</b>, <b>Alles deselecteren</b> of <b>Grafieken overlappen</b> om het verloop van meetwaarden te vergelijken.</p>
+<p><b>Schermafbeelding — Analyse: logboekgrafieken en selecteerbare kanalen.</b></p>
+<p><b>Grafieken / Kolommen:</b> op dezelfde rij als <b>CSV-/TXT-bestand laden</b> staan twee afzonderlijke, horizontaal gecentreerde knoppen <b>Grafieken</b> en <b>Kolommen</b>. De actieve knop is oranje; het help-pictogram staat achter beide knoppen zonder tekst te bedekken. Grafieken toont de bestaande grafieken; Kolommen toont het meettijdstip en één kolom per gekozen kanaal. De kanaalselectie en hulpmiddelen rechts blijven ongewijzigd. Beweeg de aanwijzer boven kanaalnamen voor de volledige beschrijvingen. De tabel kan in beide richtingen worden verschoven en accepteert CSV-/TXT-kopregels met komma's of puntkomma's.</p>
+<p><img src=":/help/images/Capture d’écran (911).png" width="550"></p>
+<h2 id="chapter-12">12. IA MEMS</h2>
+<p>IA MEMS helpt meetwaarden te interpreteren en beschikbare documentatie offline te raadplegen. Eén enkele meetwaarde bewijst niet dat een onderdeel defect is. Controleer de bronnen, het voertuig en ontbrekende informatie. IA MEMS verstuurt geen aanvullende ECU-opdrachten.</p>
+<p>Stel een specifieke vraag of zoek een handeling (bijvoorbeeld demontage van de dynamo). Als de geïnstalleerde documentatie de procedure bevat, kan IA MEMS genummerde stappen, documentreferenties en bijbehorende fabrikantpagina's tonen. Open bronpagina's op volledige grootte om schema's te controleren. De resultaten hangen af van de geïnstalleerde bronnen en het betreffende voertuig.</p>
+<p><b>Schermafbeelding — IA MEMS: procedurestappen en fabrikantpagina.</b></p>
+<p><img src=":/help/images/Capture d’écran (914).png" width="550"></p>
+<h2 id="chapter-13">13. Schermafbeeldingen</h2>
+<p>In het paneel <b>Hulpmiddelen</b> start <b>Opnemen</b> de diagnoseregistratie en beëindigt <b>Stoppen</b> deze. <b>Schermafbeelding</b> maakt een afbeelding van het venster; <b>Opnamen bekijken</b> opent de viewer om afbeeldingen te bekijken, vergroten of verwijderen. Verwijderen vereist bevestiging.</p>
+<p>De naam van het opnamebestand kan in de onderste statusbalk worden gewijzigd.</p>
+<h2 id="chapter-14">14. Tooltips en helpballonnen</h2>
+<p><img src=":/icons/helpbubble.png" width="14" height="14"> Een klein oranje omcirkeld vraagteken duidt op contextuele hulp. Beweeg de aanwijzer erboven om de uitleg bij de betreffende parameter te lezen. Het symbool is gelijk in het lichte en donkere thema en heeft geen gekleurde achtergrond. Illustratieve schermafbeeldingen kunnen het eerdere symbool tonen.</p>
+<h2 id="chapter-15">15. Opties</h2>
+<p>Opties omvatten de seriële interface, temperatuureenheden, interfacethema, taal en instellingen voor de bureaubladsnelkoppeling. De bureaubladsnelkoppeling kan automatisch worden gemaakt en onderhouden.</p>
+<h2 id="chapter-16">16. Thema's</h2>
+<p><b>Licht:</b> lichte interface en wijzerplaten.</p>
+<p><b>Donker:</b> donkere interface en wijzerplaten met contrastrijke tekst, schaalverdelingen en wijzers. Tabellen worden eveneens aangepast voor de leesbaarheid.</p>
+<p>Bevestig een thema- of taalwijziging in Opties: Manager wordt automatisch opnieuw gestart. Bevestiging is vereist als een ECU verbonden is of een opname actief is.</p>
+<h2 id="chapter-17">17. Taal</h2>
+<p>De interface ondersteunt Frans, Engels, Spaans, Italiaans, Portugees, Duits en Nederlands. De gekozen taal wordt opgeslagen in de toepassingsinstellingen. Voor Nederlands worden de bestaande Engelstalige ECU-referentiegegevens gebruikt zolang er geen afzonderlijk Nederlandstalig referentiepakket beschikbaar is.</p>
+<h2 id="chapter-18">18. Ondersteunde ECU-families</h2>
+<p>Manager ondersteunt Rover MEMS <b>1.2, 1.3, 1.6, 1.9, 2J en 3</b>. Klik op <b>Verbinden</b>; de beschikbare functies hangen af van de verbonden ECU. Hardwarevalidatie van de nieuwere families moet nog plaatsvinden.</p>
+<div class="tip"><b>Lucas 5AS-startonderbreker:</b> open <b>Andere regeleenheden</b>, kies <b>Verbinden</b> en vervolgens <b>Status uitlezen</b> of <b>Livebewaking</b>. Tests van claxon, led en alarmlichten vereisen een bevestiging die het effect uitlegt. <b>Diagnoselogboek opslaan</b> registreert de uitwisseling. Fysieke tests moeten nog plaatsvinden; raadpleeg de beschikbare functies van uw programmaversie voor het koppelen van afstandsbedieningen.</div>
+<h2 id="chapter-19">19. Basisrichtlijnen voor diagnose</h2>
+<table>
+<tr><th>Symptoom</th><th>Controles</th></tr>
+<tr><td>Geen communicatie</td><td>Contact, juiste seriële poort, diagnosekabel, ECU-voeding en massa-aansluitingen.</td></tr>
+<tr><td>Afwijkende MAP-waarde</td><td>Vacuümslang, spruitstukaansluiting en MAP-meting.</td></tr>
+<tr><td>Onstabiel stationair toerental</td><td>Stationairschakelaar, IAC-positie, luchtlekkage, koelvloeistoftemperatuur en brandstofcorrecties.</td></tr>
+<tr><td>Lambdastoring</td><td>Opwarming sonde, bedrading, spanningsverloop en toestand gesloten regelkring.</td></tr>
+<tr><td>Afwijkende bobinelaadtijd</td><td>Accuspanning, primair circuit, bobine en bedrading.</td></tr>
+</table>
+<h2 id="chapter-20">20. Toepassing afsluiten</h2>
+<p>De toepassing stopt automatisch opnieuw verbinden tijdens het afsluiten, zodat een verloren ECU-verbinding niet verhindert dat het venster normaal wordt gesloten.</p>
+<h2 id="chapter-21">21. Documentatiedatabase</h2>
+<p>De pagina <b>Database</b> doorzoekt ECU-referenties, voertuigen, opdrachten en beschikbare technische documenten. Zoek- en generatiefilters staan boven de resultaten; gekozen fabrikantpagina's en bewijsmateriaal worden in het rechter detailpaneel weergegeven.</p>
+<p>Documentatiepakketten zijn <b>onafhankelijk van het geïnstalleerde programma</b>. Nieuwe PDF's en doorzoekbare indexen kunnen worden geïnstalleerd zonder het SESSION-programma opnieuw te bouwen.</p>
+<p>Een pakket kan verschillende PDF-documenten en hun zoekindexen bevatten. ECU-gegevens en ECU-databases blijven afzonderlijk.</p>
+<div class="tip"><b>Onthoud:</b> een document dat ontbreekt in de geïnstalleerde database mag niet worden verzonnen. IA MEMS toont de relevante gevonden bronnen en geeft de beperkingen van transcripties aan.</div>
+<p>Voer een trefwoord in bij <b>Database doorzoeken</b>, kies eventueel een generatie en selecteer een resultaat. Het paneel <b>ECU-details</b> toont brondocument, taal, paginaverwijzing en afbeelding en heeft een eigen schuifbalk. De kolom Generatie helpt relevante documentatie te vinden; het filter Alles behoudt de volledige resultatenlijst.</p>
+<p><b>Schermafbeelding — Documentatiedatabase: zoeken naar remmen, resultaten en fabrikantbron.</b></p>
+<p><img src=":/help/images/Capture d’écran (912).png" width="550"></p>
+<h2 id="chapter-22">22. Documentatie-updates zoeken</h2>
+<p>Open <b>Database</b> en klik op <b>Zoeken naar database-updates</b> in de onderste statusbalk naast het label voor online-updates. Hiermee wordt het beheer van documentatiepakketten geopend.</p>
+<table><tr><th>Stap</th><th>Wat gebeurt er?</th></tr>
+<tr><td>Controleren</td><td>De updatecatalogus wordt online gecontroleerd; een netwerkverbinding is vereist.</td></tr>
+<tr><td>2. Selecteren</td><td>Het aanbod geldt voor de taal van het documentatiepakket. Mogelijk is geen nieuwe versie beschikbaar.</td></tr>
+<tr><td>Downloaden</td><td>Als een geschikt pakket voor de taal beschikbaar is, wordt de download gecontroleerd met SHA-256.</td></tr>
+<tr><td>Installeren</td><td>Voer het wachtwoord van het beveiligde pakket in. Het installatieprogramma controleert de database, geïndexeerde pagina's en herkomst van de bronnen.</td></tr>
+<tr><td>Gebruiken</td><td>Goedgekeurde bronnen worden beschikbaar in Database en IA MEMS, onafhankelijk van ECU-opdrachten.</td></tr></table>
+<p>Gebruik <b>Lokaal versleuteld pakket installeren</b> om een reeds gedownload pakket te laden. Bij een netwerk-, wachtwoord- of integriteitsfout wordt installatie geweigerd en blijft de vorige database behouden.</p>
+<div class="warn"><b>Belangrijk:</b> controleren op updates garandeert niet dat er onmiddellijk een nieuw pakket beschikbaar is. Gebruik een PDF voor een andere motorvariant of in een andere taal niet als bewijs van toepasbaarheid.</div>
+<h2 id="chapter-program-update">SESSION-programma-updates</h2>
+<p>Bij het opstarten controleert SESSION op de achtergrond of in de openbare update-repository een nieuwere <b>programmaversie</b> beschikbaar is. Zo ja, verschijnt een oranje knop naast de geïnstalleerde versie in de bovenste balk. Hiermee wordt de officiële Windows Setup-download in uw browser geopend; u houdt zelf controle over de installatie.</p>
+<p>Kies <b>Help → Zoeken naar programma-updates</b> voor een handmatige controle. Zonder internet blijft de diagnose werken zonder automatische waarschuwing. Updates van de documentatiedatabase blijven afzonderlijk op de databasepagina.</p>
+<p><b>Helpafbeeldingen vergroten:</b> klik op een schermafbeelding om deze op volledige grootte in een aanpasbaar venster te openen, met +, −, 100% en schuifbalken. De afbeeldingen blijven offline beschikbaar.</p>
+<h2 id="chapter-23">23. Weergave van de Windows-taakbalk</h2>
+<p>De optionele instelling <b>Windows-taakbalk automatisch verbergen</b> via Opties → Weergave is standaard uitgeschakeld. Bij inschakeling verandert het gedrag van de Windows-taakbalk voor het volledige bureaublad zolang SESSION draait. Beweeg de aanwijzer naar de betreffende schermrand om de taakbalk te tonen.</p>
+<p>SESSION herstelt de vorige instelling wanneer het normaal wordt afgesloten. Een afzonderlijke bewaking kan de instelling na een onverwachte afsluiting herstellen, met een extra herstelcontrole bij de volgende start. Windows-beleid kan de handeling verhinderen; het programma meldt de fout.</p>
+<h2 id="chapter-24">24. Illustraties en fabrikantpagina's</h2>
+<p>De schermafbeeldingen in deze handleiding zijn afkomstig uit de werkelijke SESSION-interface. Ze worden <b>meegeleverd met de Windows Setup</b> en vereisen geen internetverbinding. Indelingsdetails kunnen per programmaversie verschillen. Fabrikantschema's in Database of IA MEMS komen uit geïnstalleerde documentatiepakketten; gebruik de weergave op volledige grootte om de originele bron te raadplegen. De schermafbeeldingen tonen Franstalige bedieningselementen, terwijl de handleidingstekst Nederlands is.</p>
+<p><b>Schermafbeelding — Startvenster: laadvoortgang en detectie van seriële poorten.</b></p>
+<p><img src=":/help/images/Capture d’écran (915).png" width="550"></p>
+<h3 id="credits-mems">Dankbetuigingen en credits</h3>
+<p>ECU MEMS Manager SESSION bouwt voort op jaren onderzoek en softwareontwikkeling door liefhebbers van Rover MEMS-motormanagementsystemen.</p>
+<p><b>Bijzondere dank aan:</b></p>
+<ul>
+<li><b>Leopold Gunther — mems-rosco</b><p>Voor zijn werk aan uitlees- en diagnosesoftware voor MEMS-ECU's.</p></li>
+<li><b>James Portman — rovermems.com</b><p>Voor zijn onderzoek naar Rover MEMS-protocollen en de ontwikkeling van diagnosehulpmiddelen.</p></li>
+<li><b>Colin Bourassa — memsgauge / memsreader</b><p>Voor zijn baanbrekende werk aan MEMS-ECU-communicatie en visualisatie van motorgegevens.</p></li>
+<li><b>Andrew Revill — MEMS Mapper / MEMSTools</b><p>Voor zijn onderzoek naar Rover MEMS-firmware, kenvelden en ECU-families.</p></li>
+<li><b>haro78 — MEMSScan</b><p>Voor de ontwikkeling van MEMSScan, een diagnose- en uitleeshulpmiddel dat gedeeltelijk is gebaseerd op MEMSGauge en MEMSrosco.</p></li>
+</ul>
+<p>Hun werk en bereidheid om kennis te delen hebben bijgedragen aan de ontwikkeling van MEMS-diagnosehulpmiddelen voor de bredere gemeenschap.</p>
+</body>
+</html>

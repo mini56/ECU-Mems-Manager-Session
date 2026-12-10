@@ -1,0 +1,13 @@
+{
+  "0033": "ECU MEMS Manager verwijderen",
+  "0034": "Deze bewerking verwijdert alleen de door ECU MEMS Manager geïnstalleerde bestanden en de snelkoppeling. Persoonlijke bestanden in dezelfde map worden niet verwijderd.",
+  "0035": "Mijn profiel en lokale gegevens behouden (aanbevolen)",
+  "0036": "Als dit vakje aangevinkt blijft, worden uw voorkeuren, profiel en lokale MEMS-cache behouden voor een toekomstige herinstallatie. Als u het uitvinkt, worden deze lokale gegevens verwijderd.",
+  "0037": "Verwijderen",
+  "0038": "Annuleren",
+  "0039": "Verwijdering van ECU MEMS Manager bevestigen? Uw gebruikersprofiel blijft behouden.",
+  "0040": "Het installatiemanifest ontbreekt of is ongeldig. Uit veiligheid worden geen bestanden verwijderd.",
+  "0041": "Kan verwijdering niet starten. Er zijn geen bestanden verwijderd.",
+  "0042": "ECU MEMS Manager is nog actief. Sluit het programma volledig voordat u het verwijdert.",
+  "0043": "U hebt ervoor gekozen ook profiel, voorkeuren en lokale MEMS-cache te verwijderen. Dit is onomkeerbaar. Volledige verwijdering bevestigen?"
+}

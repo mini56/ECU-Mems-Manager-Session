@@ -1,0 +1,20 @@
+{
+  "2019": "Toerentalafstelling in stappen van 25 omw/min op de geverifieerde profielen; 0 komt overeen met de kalibratiestreefwaarde.",
+  "2021": "Hiermee kan de injectieduur in stappen van 8 µs op geverifieerde profielen worden aangepast. Bij motoren met lambdaregeling kan de ECU deze correctie automatisch aanpassen wanneer aan de inleervoorwaarden is voldaan. Bij AANMP002 en KBHBG009 gaat een nominale wachttijd van circa 23 seconden vooraf aan het verzamelen van 10 lambdawisselingen per evaluatie. De totale duur hangt af van de omstandigheden en de reactie van de sonde. De overige profielen behouden hun oorspronkelijke weergave.",
+  "2023": "Opgeslagen warme stationairpositie: absolute waarde in stappen voor geverifieerde profielen, afwijking ten opzichte van 35 stappen voor overige profielen. De ECU kan deze positie opnieuw inleren.",
+  "2971701": "Injectiecorrectie",
+  "2971703": "Momentane lambdacorrectie",
+  "2971704": "Warme stationairpositie (absoluut)",
+  "2971705": "Afwezigheid van een herkende storing bewijst niet dat de TPS goed werkt; controleer het verloop.",
+  "2971710": "Lambdareactie (passief)",
+  "2971711": "Motortemperatuurreactie (passief)",
+  "2971712": "Reactie waargenomen",
+  "2971713": "Recente gegevens en een draaiende motor vereist.",
+  "2971714": "Regelafwijking gemeld door ECU; controleer sonde, kabelboom en mengsel.",
+  "2971715": "Gesloten regelkring niet actief: test niet doorslaggevend.",
+  "2971716": "Wisselingen tussen rijk en arm waargenomen; dit alleen bewijst niet dat de sonde goed werkt.",
+  "2971717": "Observeer de wisselingen in gesloten regelkring; uitblijven van reactie is niet doorslaggevend.",
+  "2971718": "Temperatuurcircuitstoring opgeslagen; een vervangingswaarde is mogelijk.",
+  "2971719": "Temperatuurverandering waargenomen; vergelijk indien nodig met een onafhankelijke thermometer.",
+  "2971720": "Observeer natuurlijke opwarming; een stabiele temperatuur is niet doorslaggevend."
+}

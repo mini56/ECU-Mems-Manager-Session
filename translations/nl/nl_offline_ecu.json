@@ -1,0 +1,6 @@
+{
+  "2982600": "Weergavevoorkeur",
+  "2982601": "Standaard-ECU",
+  "2982602": "Bepaalt de weergave van de tabbladen zonder verbinding. Deze keuze heeft geen invloed op de automatische detectie of de werking van de verbonden ECU.",
+  "2982603": "De offlineweergave omvat alle beschikbare functies voor de geselecteerde ECU-generatie. De werkelijk beschikbare metingen, afstellingen en tests kunnen variëren afhankelijk van het voertuig en de daadwerkelijk verbonden ECU."
+}

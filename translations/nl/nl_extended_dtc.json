@@ -1,0 +1,18 @@
+{
+  "29240": "Recente detectie van krukastanden (status)",
+  "29241": "Nokkenassynchronisatie-indicator (toewijzing te bevestigen)",
+  "29242": "Interne circuitstoring 34h",
+  "29243": "Interne circuitstoring 29h",
+  "29244": "Circuitindicator DA (onderdeel niet bevestigd)",
+  "29245": "Storing elektrisch injectiekanaal AA",
+  "29246": "Storing elektrisch injectiekanaal AB",
+  "29247": "Circuitstoring temperatuurwaarschuwingslampje motorruimte",
+  "29248": "Storing aansturing motorruimteventilator",
+  "29249": "Circuitstoring motorsignaal naar HDC",
+  "29250": "Circuitstoring cruisecontrolaansturing",
+  "29251": "Uitgangsstoring BD (ventilator, toewijzing te bevestigen)",
+  "29252": "Uitgangsstoring AD (ventilator, toewijzing te bevestigen)",
+  "29253": "03 - Storing drukleiding",
+  "29254": "03 - Niet bruikbaar op dit model",
+  "29255": "03 - Niet gebruikt op dit model"
+}

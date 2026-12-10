@@ -120,7 +120,7 @@ bool I18n::load(const QString &languageCode)
 bool I18n::verifyEmbeddedCatalogues()
 {
     const QStringList languages={QStringLiteral("fr"),QStringLiteral("en"),QStringLiteral("de"),
-        QStringLiteral("es"),QStringLiteral("it"),QStringLiteral("pt")};
+        QStringLiteral("es"),QStringLiteral("it"),QStringLiteral("pt"),QStringLiteral("nl")};
     for(const QString &lang:languages){
         const QDir folder(QStringLiteral(":/session-translations/")+lang);
         QStringList names{lang+QStringLiteral(".json")};

@@ -13,6 +13,8 @@ namespace {
 QString referenceLanguage()
 {
     const QString language=I18n::language().left(2).toLower();
+    // Dutch UI has no separate manufacturer-reference pack yet.
+    if(language==QStringLiteral("nl")) return QStringLiteral("en");
     static const QSet<QString> supported={QStringLiteral("fr"),QStringLiteral("en"),QStringLiteral("es"),
                                            QStringLiteral("it"),QStringLiteral("pt"),QStringLiteral("de")};
     return supported.contains(language)?language:QString();

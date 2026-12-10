@@ -1,0 +1,20 @@
+{
+  "2972301": "D/N-ingang (ECU-status)",
+  "2972302": "Airco-ingang (ECU-status)",
+  "2972303": "Contactschakelaar (ECU-status)",
+  "2972304": "Ventilatorverzoek (ECU-status)",
+  "2972305": "Actieve status",
+  "2972306": "Inactieve status",
+  "2972307": "Interne logische status van de ECU. De polariteit van de fysieke schakelaar en de werking van de uitrusting zijn niet uit deze informatie alleen af te leiden.",
+  "2972308": "Op de gedocumenteerde profielen telt deze teller de ingeleerde gasklepwaarden en niet de ECU-resets. Geen interpretatie bij een niet-geïdentificeerd profiel.",
+  "2972309": "De injectiecorrectie kan automatisch worden aangepast wanneer aan de regelvoorwaarden is voldaan. Bij de twee onderzochte kalibraties AANMP002 en KBHBG009 is de nominale wachttijd 22,528 s, gevolgd door evaluaties gekoppeld aan lambdawisselingen. Dit is geen gegarandeerde wachttijd na het starten of convergentietijd.",
+  "2972310": "Betekenis niet geïdentificeerd",
+  "2972311": "Analoge ingangsstoring (sensor niet geïdentificeerd)",
+  "2972312": "Gefilterde analoge ingang 0",
+  "2972313": "Op de drie gedocumenteerde MEMS 1.3-profielen is deze ingang gekoppeld aan analoge ingangsstoring 18. Verzonden waarde van 0 tot 159; sensor en fysieke eenheid niet geïdentificeerd. Een vervangingswaarde kan worden gebruikt.",
+  "2972314": "MEMS 1.9: 80/0F is de in één byte gecodeerde amplitude; 7D/13 verzendt de correctie met teken. Als de waarden niet overeenkomen of 7D/13 ontbreekt, worden mogelijke amplitudes met een schuine streep gescheiden. Dit is niet het motortoerental.",
+  "2972315": "MEMS 1.9: ontstekingscorrectie met teken, gereconstrueerd uit de kwantisering van 7D/12 en amplitude 80/15 indien ontvangen. Een bereik betekent dat meerdere bronwaarden met de ontvangen bytes overeenkomen.",
+  "2972316": "Voor de gedocumenteerde ROM's: 80/0B masker aanwezig = P/N, masker nul = buiten P/N; 80/0C 0 = aircoverzoek, 1 = geen verzoek. Deze ECU-statussen bewijzen niet de mechanische positie of voertuiguitrusting.",
+  "2972317": "De kolom Ontvangen bevat DTC0 en DTC1 in hexadecimale vorm. De geïnterpreteerde kolom bevat het berekende historiemasker voor vier storingen; het is geen ECU-byte of volledige storingslijst.",
+  "2972318": "7D/20: ventilatorverzoek op de gedocumenteerde varianten. Het veld is alleen beschikbaar als het frame deze byte daadwerkelijk bevat. Dit bewijst niet dat de ventilator draait."
+}

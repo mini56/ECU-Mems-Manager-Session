@@ -1,0 +1,12 @@
+{
+  "2971901": "Eenheid µs alleen als de omzetting voor de ECU is bevestigd; anders waarde niet beschikbaar.",
+  "2971902": "Injectiecorrectie (ruw)",
+  "2971903": "Motortemperatuur (°C)",
+  "2971904": "Min.: %1 | Max.: %2",
+  "2971905": "Gaskleppotentiometerspanning (V)",
+  "2971906": "Stappenmotorpositie (stappen)",
+  "2971907": "Gasklephoek (ruw)",
+  "2971908": "Momentane lambdacorrectie (ruw)",
+  "2971909": "Ontstekingsafstelling (ruw)",
+  "2971910": "Stationairtoerentalafstelling (ruw)"
+}

@@ -179,6 +179,8 @@ void HelpViewer::loadDocument()
         resource=QStringLiteral(":/help/help_pt.html");
     else if(lang==QStringLiteral("de"))
         resource=QStringLiteral(":/help/help_de.html");
+    else if(lang==QStringLiteral("nl"))
+        resource=QStringLiteral(":/help/help_nl.html");
     QFile document(resource);
     if(!document.open(QIODevice::ReadOnly)){
         m_viewer->setPlainText(I18n::text(16506));

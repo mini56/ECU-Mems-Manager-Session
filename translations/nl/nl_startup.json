@@ -1,0 +1,20 @@
+{
+  "0015": "Gebruikersprofiel laden...",
+  "0016": "Gebruikersprofiel geladen",
+  "0017": "MEMS-database controleren...",
+  "0018": "MEMS-database installeren...",
+  "0019": "MEMS-database bijwerken...",
+  "0020": "MEMS-database up-to-date",
+  "0021": "Zoekindex opbouwen...",
+  "0022": "Zoekindex gereed",
+  "0023": "Detectie seriële poorten: %1 %",
+  "0024": "Seriële poorten gedetecteerd",
+  "0025": "Interface laden...",
+  "0026": "Interface gereed",
+  "0027": "Kan de MEMS-database niet voorbereiden.",
+  "0028": "Kan de zoekindex niet opbouwen.",
+  "0029": "Detectie van seriële poorten in afwachting",
+  "0030": "Interface in afwachting",
+  "0031": "MEMS-database in afwachting",
+  "0032": "Zoekindex in afwachting"
+}

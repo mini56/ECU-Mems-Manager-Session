@@ -1,0 +1,23 @@
+{
+  "7216": "ZOEKEN IN DE DATABASE",
+  "7217": "Bijv. ECU, 1.3, MNE101351, Mini, Rover, Japan…",
+  "7285": "Voorgestelde resultaten voor \"%1\"",
+  "7286": "Tolerant zoeken: hoofdletters/kleine letters, accenten en O/0 worden genegeerd.",
+  "7287": "XML-gegevensblad bekijken",
+  "7288": "DOCUMENTATIE",
+  "7289": "DIRECTE TOEGANG",
+  "7290": "Alle ECU's",
+  "7291": "MEMS 1.2",
+  "7292": "MEMS 1.3",
+  "7293": "MEMS 1.6",
+  "7294": "MEMS 1.9",
+  "7295": "Typ een referentie, voertuig of generatie, of gebruik de directe toegang.",
+  "7296": "%1 — generatiegegevensblad",
+  "7297": "%1 ECU's in deze generatie.",
+  "7298": "Geen specifiek XML-/PDF-gegevensblad beschikbaar voor deze generatie.",
+  "7299": "Selecteer een ECU in de lijst om het volledige gegevensblad te bekijken.",
+  "7300": "GENERATIEDOCUMENTATIE",
+  "7301": "Lokale gegevensbladen beschikbaar voor MEMS 1.3, 1.6 en 1.9.",
+  "7302": "\"ECU\" toont de ECU's; \"1.3\" opent direct het MEMS 1.3-gegevensblad.",
+  "7303": "Geen resultaten. Typ verder of kies directe toegang."
+}

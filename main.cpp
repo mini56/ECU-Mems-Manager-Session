@@ -154,7 +154,8 @@ QString chooseInitialLanguage()
         {"es", "Español",   ":/flags/es.png"},
         {"it", "Italiano",  ":/flags/it.png"},
         {"pt", "Português", ":/flags/pt.png"},
-        {"de", "Deutsch",   ":/flags/de.png"}
+        {"de", "Deutsch",   ":/flags/de.png"},
+        {"nl", "Nederlands", ":/flags/nl.png"}
     };
 
     QString selected;
@@ -414,7 +415,7 @@ int main(int argc, char *argv[])
 
     const QStringList supportedLanguages = {
         QStringLiteral("fr"), QStringLiteral("en"), QStringLiteral("es"),
-        QStringLiteral("it"), QStringLiteral("pt"), QStringLiteral("de")
+        QStringLiteral("it"), QStringLiteral("pt"), QStringLiteral("de"), QStringLiteral("nl")
     };
     if (!supportedLanguages.contains(language))
         language = QStringLiteral("fr");
@@ -444,7 +445,7 @@ int main(int argc, char *argv[])
 
     I18n::load(language);
     I18n::install(&app);
-    app.setProperty("memsPreparedReferenceLanguage",language);
+    app.setProperty("memsPreparedReferenceLanguage",language == QStringLiteral("nl") ? QStringLiteral("en") : language);
 
     DesktopShortcut::ensureIfEnabled();
 

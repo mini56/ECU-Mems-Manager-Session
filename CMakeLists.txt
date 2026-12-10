@@ -75,6 +75,7 @@ endif()
 configure_file("${CMAKE_SOURCE_DIR}/help.html.in" "${CMAKE_SOURCE_DIR}/help.html")
 configure_file("${CMAKE_SOURCE_DIR}/help_en.html.in" "${CMAKE_SOURCE_DIR}/help_en.html")
 configure_file("${CMAKE_SOURCE_DIR}/help_de.html.in" "${CMAKE_SOURCE_DIR}/help_de.html")
+configure_file("${CMAKE_SOURCE_DIR}/help_nl.html.in" "${CMAKE_SOURCE_DIR}/help_nl.html")
 configure_file("${CMAKE_SOURCE_DIR}/help_pt.html.in" "${CMAKE_SOURCE_DIR}/help_pt.html")
 configure_file("${CMAKE_SOURCE_DIR}/help_it.html.in" "${CMAKE_SOURCE_DIR}/help_it.html")
 configure_file("${CMAKE_SOURCE_DIR}/help_es.html.in" "${CMAKE_SOURCE_DIR}/help_es.html")
@@ -434,6 +435,7 @@ add_custom_command(TARGET ${PNAME} POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_SOURCE_DIR}/translations/it" "$<TARGET_FILE_DIR:${PNAME}>/translations/it"
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_SOURCE_DIR}/translations/pt" "$<TARGET_FILE_DIR:${PNAME}>/translations/pt"
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_SOURCE_DIR}/translations/de" "$<TARGET_FILE_DIR:${PNAME}>/translations/de"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_SOURCE_DIR}/translations/nl" "$<TARGET_FILE_DIR:${PNAME}>/translations/nl"
     COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:${PNAME}>/database"
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_SOURCE_DIR}/database/reference" "$<TARGET_FILE_DIR:${PNAME}>/database/reference"
     COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:${PNAME}>/ai"

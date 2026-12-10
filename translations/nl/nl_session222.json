@@ -1,0 +1,18 @@
+{
+  "2972201": "Niet bruikbaar op dit model",
+  "2972202": "ECU-antwoord: %1",
+  "2972203": "Geen ECU-antwoord",
+  "2972204": "Antwoord ontvangen — activering niet bevestigd",
+  "2972205": "Het ECU-antwoord alleen bewijst niet dat het onderdeel elektrisch of mechanisch werkt.",
+  "2972206": "Observatie inlaatluchttemperatuursensor",
+  "2972207": "Observatie gaskleppotentiometer",
+  "2972208": "Observatie stationairschakelaar",
+  "2972209": "Observatie inlaatspruitstukdruk (MAP)",
+  "2972210": "Circuitstoring opgeslagen; vervangingswaarde mogelijk. Controleer het circuit en vergelijk met een onafhankelijke meting.",
+  "2972211": "Natuurlijke temperatuurverandering: een stabiele waarde bewijst geen storing.",
+  "2972212": "Motor uit, contact aan: open en sluit de gasklep langzaam. Een waargenomen verandering garandeert geen continuïteit over het gehele bereik.",
+  "2972213": "%1 overgang(en)",
+  "2972214": "Stationairstatus gebruikt door de ECU, niet de afzonderlijke fysieke schakelaar. Twee overgangen met TPS-verandering: reactie waargenomen.",
+  "2972215": "MAP-storing opgeslagen: controleer ook leiding, drukaansluiting en kabelboom. Vervangingswaarde mogelijk.",
+  "2972216": "Drukverandering waargenomen of nog te observeren. Op grond van deze ene meting kan geen uitspraak over de toestand worden gedaan."
+}

@@ -1,0 +1,11 @@
+{
+  "6200": "Compatibel met:",
+  "6201": "Protocol:",
+  "6202": "Ontwikkeling:",
+  "6203": "Over ECU Mems Manager",
+  "6204": "Bijzondere dank aan:",
+  "6205": "Voor hun eerdere werk aan uitlees- en diagnosehulpmiddelen voor Rover MEMS-regeleenheden.",
+  "6206": "nog te testen",
+  "6207": "MEMS 2J en MEMS 3: uitlezen van metingen en motorstoringen; storingen alleen op verzoek wissen. Experimentele kalibratie- en startonderbrekerfuncties zijn niet geactiveerd. Tests op een echte ECU blijven nodig.",
+  "6208": "Lucas 5AS: live diagnose en uitgangstests met bevestiging. Validatie op een echte regeleenheid moet nog plaatsvinden."
+}

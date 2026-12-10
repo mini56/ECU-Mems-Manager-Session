@@ -185,7 +185,7 @@ int main(int argc, char *argv[])
     languageSettings.endGroup();
     const QStringList supported = QStringList()
         << QStringLiteral("fr") << QStringLiteral("en") << QStringLiteral("es")
-        << QStringLiteral("it") << QStringLiteral("pt") << QStringLiteral("de");
+        << QStringLiteral("it") << QStringLiteral("pt") << QStringLiteral("de") << QStringLiteral("nl");
     if (!supported.contains(language))
         language = QStringLiteral("fr");
     I18n::load(language);
