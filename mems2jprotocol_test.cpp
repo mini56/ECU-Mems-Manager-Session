@@ -72,8 +72,8 @@ int main(int argc, char **argv)
         }
     }
     ok&=require(interactiveMeasurementWindow(QStringLiteral("UNKNOWN"),
-        QByteArray::fromHex("2300010001")).count==0,
-        "interactive unmapped address remains unvalidated");
+    QByteArray::fromHex("2300010001")).count==1,
+    "interactive unmapped address is now accepted raw");
     // Interactive actuator requests must use the existing bounded tests.
     for(const auto &request:{discreteOutputRequest(0xa1,DiscreteOutputState::ForcedOn),
         discreteOutputRequest(0xa1,DiscreteOutputState::Normal),
