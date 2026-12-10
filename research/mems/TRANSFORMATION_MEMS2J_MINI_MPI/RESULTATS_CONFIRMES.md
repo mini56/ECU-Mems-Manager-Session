@@ -10,3 +10,5 @@ Lot 20 : index public MM2 confirme trois références Mini associées à ADJMP00
 Lot 21 : NOSELECT et une/deux cartographies moteur d'origine documentées par Andrew ; correspondance avec les tailles de zones plausible, contenu effectif non vérifié.
 
 Lot 22 : fichiers MM2 réels analysés, une/deux cartographies + NOSELECT confirmées sur sept firmwares. ADHME002/005 = 1275 cc, KSH8/KSHB = 1797 cc, KNH/KPH = 2497 cc selon XF3. Aucune calibration Mini dans les zones sélectionnables non Mini du corpus. Deux firmwares absents du ZIP ; cylindrées KSJ3 non extraites. Pas de conclusion universelle.
+
+Lot 23 : Mini et VVC KSJBP partagent les angles des quatre cylindres et corrections 100%, mais la fin de cycle vaut 200 contre 540 degrés. Zones code distinctes ; similarité sémantique non mesurée. Transfert de calibration non validé.
