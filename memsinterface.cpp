@@ -1372,6 +1372,7 @@ void MEMSInterface::adjustLearnedSetting2J(uint8_t id,int direction)
         if(!cancelled())emit settings2JResult(int(O::NotSent));
         return;
     }
+    const auto prior=mems2jValues();
     const auto result=m_mems2j->adjustLearnedSetting(id,direction,cancelled);
     const auto after=m_mems2j->values();
     {QMutexLocker locker(&m_dataMutex);m_mems2jValues=after;m_mems2jFaults=m_mems2j->faults();}
@@ -1379,6 +1380,17 @@ void MEMSInterface::adjustLearnedSetting2J(uint8_t id,int direction)
         .arg(id,2,16,QLatin1Char('0')).arg(int(result.outcome)).arg(result.target)
         .arg(QString::fromLatin1(result.before.toHex()),QString::fromLatin1(result.ack.toHex()),QString::fromLatin1(result.after.toHex())));
     if(result.recoveryRequired||m_mems2j->manualReconnectRequiredAfterActuation())m_stopPolling=true;
+    // dataReady alone no longer feeds the main window. Publish the immutable
+    // receipt used by live displays, before the result message, without a new
+    // serial request. Interrupted receipts remain historical evidence only.
+    if(MemsStructuredSample::hasNewEvidence(after,prior)){
+        if(cancelled()||m_stopPolling)publishTerminalEvidence(after,QStringLiteral("MEMS2J"));
+        else{
+            auto record=after;
+            record.insert(QStringLiteral("_cycle_received_at"),QDateTime::currentMSecsSinceEpoch());
+            emit structuredDiagnosticReceipt(record,QStringLiteral("MEMS2J"),m_mems2j->faults());
+        }
+    }
     if(!cancelled()){
         emit dataReady();
         emit settings2JResult(int(result.outcome));
@@ -1396,6 +1408,7 @@ void MEMSInterface::manageLearnedSettings2J(bool reset)
         if(!cancelled())emit settings2JResult(int(O::NotSent));
         return;
     }
+    const auto prior=mems2jValues();
     const auto result=m_mems2j->adjustLearnedSetting(0,0,cancelled,
         reset?Operation::ResetCorrections:Operation::Save);
     const auto after=m_mems2j->values();
@@ -1406,6 +1419,17 @@ void MEMSInterface::manageLearnedSettings2J(bool reset)
         QString::fromLatin1(result.ack.toHex()),QString::fromLatin1(result.after.toHex()));
     if(reset)emit resetCommandDiagnostic(detail);else emit adjustmentsSaveDiagnostic(detail);
     if(result.recoveryRequired||m_mems2j->manualReconnectRequiredAfterActuation())m_stopPolling=true;
+    // dataReady alone no longer feeds the main window. Publish the immutable
+    // receipt used by live displays, before the result message, without a new
+    // serial request. Interrupted receipts remain historical evidence only.
+    if(MemsStructuredSample::hasNewEvidence(after,prior)){
+        if(cancelled()||m_stopPolling)publishTerminalEvidence(after,QStringLiteral("MEMS2J"));
+        else{
+            auto record=after;
+            record.insert(QStringLiteral("_cycle_received_at"),QDateTime::currentMSecsSinceEpoch());
+            emit structuredDiagnosticReceipt(record,QStringLiteral("MEMS2J"),m_mems2j->faults());
+        }
+    }
     if(!cancelled()){
         emit dataReady();
         emit settings2JResult(int(result.outcome));

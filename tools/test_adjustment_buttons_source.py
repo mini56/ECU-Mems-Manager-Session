@@ -58,6 +58,21 @@ for name,(constant,_) in command_map.items():
         assert flat.count(route)==1 and flat.index(route)<flat.index(legacy_call), name
     else:
         assert "adjustLearnedSetting2J(" not in flat, name
+# Explicit typed widget binding replaces the six auto-connections, not the
+# worker dispatch. The two legacy hot-position controls remain unchanged.
+binding=w.split("const auto bindMaintenanceButton=",1)[1].split("connect(this, SIGNAL(interactive_mode())",1)[0]
+assert "QObject::disconnect(button,nullptr,this,nullptr);" in binding
+assert "QObject::connect(button,&QPushButton::clicked,this,handler,Qt::UniqueConnection);" in binding
+for name in routes_2j:
+    assert binding.count("bindMaintenanceButton(m_ui->m_"+name+"Button,&MainWindow::on_m_"+name+"Button_clicked);")==1, name
+assert "idle_decay" not in binding
+for method in ("adjustLearnedSetting2J","manageLearnedSettings2J"):
+    transaction=m.split("void MEMSInterface::"+method+"(",1)[1].split("\nvoid MEMSInterface::",1)[0]
+    assert transaction.count("const auto prior=mems2jValues();")==1, method
+    assert transaction.count('emit structuredDiagnosticReceipt(record,QStringLiteral("MEMS2J"),m_mems2j->faults());')==1, method
+    assert transaction.index("MemsStructuredSample::hasNewEvidence(after,prior)")<transaction.index("emit structuredDiagnosticReceipt(")<transaction.rindex("emit settings2JResult("), method
+    assert 'if(cancelled()||m_stopPolling)publishTerminalEvidence(after,QStringLiteral("MEMS2J"));' in transaction, method
+print("MEMS2J_EXPLICIT_SINGLE_CLICK_AND_IMMEDIATE_RECEIPT_SOURCE_PASS")
 print("ADJUSTMENTS_SIX_2J_ROUTES_AND_TWO_LEGACY_ONLY_PASS")
 print("ADJUSTMENTS_EIGHT_SINGLE_QT_SLOT_CONNECTIONS_PASS")
 print("SAVE81_CONFIRMED_PATH_PRESERVED")

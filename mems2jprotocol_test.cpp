@@ -974,6 +974,13 @@ int main(int argc, char **argv)
             learnedSettingStepRequest(0xc6,-1,before,&target,&failure)==QByteArray::fromHex("31c6ffff")&&target==-1&&
             learnedSettingStepRequest(0xdb,+1,before,&target,&failure)==QByteArray::fromHex("31db0001")&&target==1,
             "2J signed settings C5/C6/DB one raw step, big endian");
+        // MEMS Mapper 10.39: 61 3A 00 00 00 03 00 01 (10 Dec 2026).
+        const auto mapper=QByteArray::fromHex("613a000000030001");
+        ok&=require(learnedSettingStepRequest(0xc6,+1,mapper,&target,&failure)==QByteArray::fromHex("31c60004")&&target==4&&
+            learnedSettingStepRequest(0xc6,-1,mapper,&target,&failure)==QByteArray::fromHex("31c60002")&&target==2&&
+            learnedSettingStepRequest(0xc5,-1,mapper,&target,&failure)==QByteArray::fromHex("31c5ffff")&&target==-1&&
+            learnedSettingStepRequest(0xdb,-1,mapper,&target,&failure)==QByteArray::fromHex("31db0000")&&target==0,
+            "2J maintenance controls use actual signed 61/3A values; Mapper reference sample");
         ok&=require(learnedSettingStepRequest(0xdb,+1,before+QByteArray::fromHex("0000"),&target,&failure).isEmpty()&&failure==O::MultiBank,
             "2J DB cannot silently change second injection bank");
         ok&=require(learnedSettingStepRequest(0xc5,+1,QByteArray::fromHex("613a7fff00000000"),&target,&failure).isEmpty()&&failure==O::Limit&&

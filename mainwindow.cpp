@@ -530,6 +530,20 @@ m_mems(0), m_diagnosticPanel(0), m_options(0), m_pleaseWaitBox(0), m_helpViewerD
   connect(this, SIGNAL(idle_speed_minus()), m_mems, SLOT(on_m_idle_speed_minusButton_clicked()));
   connect(this, SIGNAL(ignition_advance_plus()), m_mems, SLOT(on_m_ignition_advance_plusButton_clicked()));
   connect(this, SIGNAL(ignition_advance_minus()), m_mems, SLOT(on_m_ignition_advance_minusButton_clicked()));
+  // Explicit single click route for the six maintenance correction controls.
+  // setupUi may already have connected the same named slots. Remove only
+  // the existing connections from these specific buttons to this window,
+  // then install one typed connection; the worker route above is unchanged.
+  const auto bindMaintenanceButton=[this](QPushButton *button,void (MainWindow::*handler)()){
+      QObject::disconnect(button,nullptr,this,nullptr);
+      QObject::connect(button,&QPushButton::clicked,this,handler,Qt::UniqueConnection);
+  };
+  bindMaintenanceButton(m_ui->m_fuel_trim_plusButton,&MainWindow::on_m_fuel_trim_plusButton_clicked);
+  bindMaintenanceButton(m_ui->m_fuel_trim_minusButton,&MainWindow::on_m_fuel_trim_minusButton_clicked);
+  bindMaintenanceButton(m_ui->m_idle_speed_plusButton,&MainWindow::on_m_idle_speed_plusButton_clicked);
+  bindMaintenanceButton(m_ui->m_idle_speed_minusButton,&MainWindow::on_m_idle_speed_minusButton_clicked);
+  bindMaintenanceButton(m_ui->m_ignition_advance_plusButton,&MainWindow::on_m_ignition_advance_plusButton_clicked);
+  bindMaintenanceButton(m_ui->m_ignition_advance_minusButton,&MainWindow::on_m_ignition_advance_minusButton_clicked);
   connect(this, SIGNAL(interactive_mode()),m_mems,SLOT(on_interactive_push_button_clicked()));
  setWindowIcon(QIcon(":/icons/key.png"));
 
