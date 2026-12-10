@@ -1721,16 +1721,17 @@ void MEMSInterface::on_m_fuel_trim_plusButton_clicked()
     }
 
 // This slot runs only on the serial worker, never inside a receive loop.
-void MEMSInterface::onInteractive2JRequested(QByteArray request,bool secure,QString port)
+void MEMSInterface::onInteractive2JRequested(QByteArray request,bool secure,QString port,int confirmedTopology)
 {
     const auto cancelled=[this](){return m_shutdownRequested.loadAcquire()!=0||
         m_disconnectRequested.loadAcquire()!=0;};
-    const auto finish=[this,&request](int status,const QByteArray &reply=QByteArray()){
-        emit interactive2JFinished(status,request,reply);
+    const auto finish=[this,&request](int status,const QByteArray &reply=QByteArray(),const QByteArray &cleanup=QByteArray()){
+        emit interactive2JFinished(status,request,reply,cleanup);
     };
     if(cancelled()){finish(0);return;}
     if(!Mems2JProtocol::interactiveSupportedRequest(request)){finish(7);return;}
     if(!secure&&Mems2JProtocol::interactiveMaintenanceRequest(request)){finish(8);return;}
+    if(Mems2JProtocol::interactiveMaintenanceRequest(request)&&confirmedTopology==0){finish(0);return;}
     if(port.isEmpty()){
         if(!secure){finish(5);return;}
         if(!isConnected()||ecuFamily()!=MemsEcuFamily::Mems2J||
@@ -1742,11 +1743,11 @@ void MEMSInterface::onInteractive2JRequested(QByteArray request,bool secure,QStr
                 finish(0);return;
             }
         }
-        QByteArray reply;
-        const int status=m_mems2j->interactiveRead(request,cancelled,&reply);
-        if(status==3||m_mems2j->manualReconnectRequiredAfterActuation()||
+        QByteArray reply,cleanup;
+        const int status=m_mems2j->interactiveRead(request,cancelled,&reply,confirmedTopology,&cleanup);
+        if(status==3||status==10||m_mems2j->manualReconnectRequiredAfterActuation()||
            (request==QByteArray::fromHex("20")&&status==1))m_stopPolling=true;
-        finish(status,reply);
+        finish(status,reply,cleanup);
         return;
     }
     // A standalone session is permitted only while the normal worker is idle.
@@ -1757,10 +1758,10 @@ void MEMSInterface::onInteractive2JRequested(QByteArray request,bool secure,QStr
     if(!session.connectTo(port,cancelled,nullptr,{},secure)){
         finish(4);return;
     }
-    QByteArray reply;
-    const int status=session.interactiveRead(request,cancelled,&reply);
+    QByteArray reply,cleanup;
+    const int status=session.interactiveRead(request,cancelled,&reply,confirmedTopology,&cleanup);
     session.close();
-    finish(status,reply);
+    finish(status,reply,cleanup);
 }
 
     void MEMSInterface::on_interactive_push_button_clicked()

@@ -967,9 +967,28 @@ inline QByteArray interactiveReadPrefix(const QByteArray &request)
     if(request.size()==5&&byte(request,0)==0x23)return QByteArray::fromHex("63");
     return {};
 }
+inline bool interactiveIgnitionRequest(const QByteArray &request)
+{
+    return request.size()==3&&byte(request,0)==0x31&&
+        (byte(request,1)==0xc1||byte(request,1)==0xc2)&&byte(request,2)>=1&&
+        byte(request,2)<=(byte(request,1)==0xc1?3:6);
+}
+inline bool interactiveActuatorRequest(const QByteArray &request)
+{
+    if(request.size()<3||byte(request,0)!=0x30)return false;
+    const auto id=byte(request,1),mode=byte(request,2);
+    if(request.size()==3&&(discreteOutputBit(id)>=0||experimentalOutputBit(id)>=0))
+        return mode==0||mode==0xf0||mode==0xff;
+    if(id==0xb1)return request==purgeReleaseRequest()||
+        (request.size()==5&&request==purgeForceRequest(u16(request,3)));
+    if(id==0xb2)return request==iacReleaseRequest()||
+        (request.size()==5&&mode==0xff&&u16(request,3)<=32767);
+    return false;
+}
 inline bool interactiveMaintenanceRequest(const QByteArray &request)
 {
-    return request==QByteArray::fromHex("31c9")||
+    return interactiveActuatorRequest(request)||interactiveIgnitionRequest(request)||
+        request==QByteArray::fromHex("31c8")||request==QByteArray::fromHex("31c9")||
         request==QByteArray::fromHex("31cb")+QByteArray(15,char(0))||
         request==QByteArray::fromHex("20");
 }
@@ -1801,6 +1820,7 @@ inline QVariantMap runEcuRomChecksum2J(bool confirmed,Exchange exchange,Stop sto
     const auto start=exchange(QByteArray::fromHex("31c8"),QByteArray::fromHex("71c8"),1000,&reply,&sent);
     const bool ack=(start==ReplyStatus::Positive||start==ReplyStatus::StoppedPositive)&&
         reply==QByteArray::fromHex("71c8");
+    report.insert(QStringLiteral("ecu_self_test_start_response_hex"),QString::fromLatin1(reply.toHex()));
     report.insert(QStringLiteral("ecu_self_test_start_may_have_sent"),sent);
     report.insert(QStringLiteral("ecu_self_test_start_acknowledged"),ack);
     report.insert(QStringLiteral("ecu_self_test_start_uncertain"),mutationUncertain(sent,ack,start,reply));
@@ -4319,15 +4339,88 @@ public:
     // All exchanges remain on the existing serial owner. 0: not sent,
     // 1: positive, 2: negative, 3: no terminal response, 7: unsupported.
     int interactiveRead(const QByteArray &request,const std::function<bool()> &cancelled,
-                        QByteArray *reply)
+                        QByteArray *reply,int confirmedTopology=0,QByteArray *cleanupReply=nullptr)
     {
         if(reply)reply->clear();
+        if(cleanupReply)cleanupReply->clear();
         if(!interactiveSupportedRequest(request))return 7;
+        if(interactiveMaintenanceRequest(request)&&confirmedTopology==0)return 0;
         if(!isOpen()||m_readDeadlineExpired||!prepareExplicitMutation(cancelled,true))return 0;
+        // A one-shot session does not run the background identity cycle.
+        // Fetch the same ordinary identity blocks when a measurement
+        // address or an actuator's independent readback needs them.
+        if((byte(request,0)==0x23||interactiveActuatorRequest(request))&&
+           MemsStructuredSample::ramIdentity2J(m_values).isEmpty()){
+            for(const quint8 id:{quint8(0x0e),quint8(0x32),quint8(0x33)}){
+                QByteArray identify=QByteArray(1,char(0x21))+QByteArray(1,char(id));
+                QByteArray identityReply;
+                bool identitySent=false;
+                const auto received=exchange(identify,payloadPrefix(id),400,cancelled,
+                    &identityReply,&identitySent,nullptr,nullptr,true);
+                if(received==Status::Positive)decodeMeasurement(id,identityReply,&m_values);
+                else if(received==Status::Negative)retainReadRefusal(&m_values,identify,identityReply);
+                else return identitySent&&received==Status::Timeout?3:0;
+                if(cancelled())return 0;
+            }
+        }
         bool sent=false;
         QByteArray actual;
         Status status=Status::Timeout;
-        if(request==QByteArray::fromHex("31c9")){
+        const auto receiptStatus=[&](const QVariantMap &receipt){
+            sent=receipt.value(QStringLiteral("may_have_sent")).toBool();
+            actual=QByteArray::fromHex(receipt.value(QStringLiteral("response_hex")).toString().toLatin1());
+            if(receipt.value(QStringLiteral("acknowledged")).toBool())status=Status::Positive;
+            else if(receipt.value(QStringLiteral("refused")).toBool())status=Status::Negative;
+        };
+        if(interactiveActuatorRequest(request)){
+            const auto id=byte(request,1),mode=byte(request,2);
+            if(mode==0){
+                // Explicit release uses the same serial owner, exact ACK
+                // and independent logical readback; no physical success inferred.
+                QByteArray level;
+                bool levelSent=false;
+                const auto levelStatus=exchange(QByteArray::fromHex("2118"),QByteArray::fromHex("6118"),
+                    400,cancelled,&level,&levelSent,nullptr,nullptr,true);
+                if(levelStatus!=Status::Positive||!discreteSessionGranted(level))
+                    return levelSent&&levelStatus==Status::Timeout?3:0;
+                if(!prepareExplicitMutation(cancelled,true))return 0;
+                const auto released=sendOutputRequest(id,request,cancelled);
+                sent=released.mayHaveSent;actual=released.response;
+                const bool ack=id==0xb2?iacCommandAcknowledged(actual):released.acknowledged;
+                status=ack?Status::Positive:released.refused?Status::Negative:Status::Timeout;
+                if(sent&&!released.refused){
+                    const bool verified=ack&&!cancelled()&&(id==0xb2?
+                        readIacControlState(cancelled).normalSelectionConfirmed():
+                        readDiscreteOutputForcing(cancelled).state(id)==DiscreteOutputState::Normal);
+                    if(!verified)m_discreteRecoveryRequired=true;
+                }
+            }else if(id==0xb2){
+                const auto report=testIacMove(IacTargetMode::AbsoluteHalfSteps,u16(request,3),cancelled);
+                receiptStatus(report.value(QStringLiteral("start")).toMap());
+                if(cleanupReply)*cleanupReply=QByteArray::fromHex(report.value(QStringLiteral("release")).toMap()
+                    .value(QStringLiteral("response_hex")).toString().toLatin1());
+            }else{
+                const auto forced=mode==0xff?DiscreteOutputState::ForcedOn:DiscreteOutputState::ForcedOff;
+                const auto result=id==0xb1?testPurgeOutput(u16(request,3),cancelled):
+                    discreteOutputBit(id)>=0?testDiscreteOutput(id,forced,cancelled):
+                    testExperimentalOutput(id,forced,cancelled);
+                sent=result.start.mayHaveSent;actual=result.start.response;
+                if(result.start.acknowledged)status=Status::Positive;
+                else if(result.start.refused)status=Status::Negative;
+                if(cleanupReply)*cleanupReply=result.release.response;
+            }
+        }else if(interactiveIgnitionRequest(request)){
+            const auto id=byte(request,1),channel=byte(request,2);
+            if(ignitionInjectionTestRequest(id,channel,confirmedTopology)!=request)return 0;
+            const auto report=testIgnitionInjection(id,channel,confirmedTopology,cancelled);
+            receiptStatus(report.value(QStringLiteral("start")).toMap());
+        }else if(request==QByteArray::fromHex("31c8")){
+            const auto report=runEcuRomChecksum(true,cancelled);
+            sent=report.value(QStringLiteral("ecu_self_test_start_may_have_sent")).toBool();
+            actual=QByteArray::fromHex(report.value(QStringLiteral("ecu_self_test_start_response_hex")).toString().toLatin1());
+            if(report.value(QStringLiteral("ecu_self_test_start_acknowledged")).toBool())status=Status::Positive;
+            else if(actual.size()==3&&byte(actual,0)==0x7f&&byte(actual,1)==0x31)status=Status::Negative;
+        }else if(request==QByteArray::fromHex("31c9")){
             LearnedResetReadback readback;
             status=resetLearnedData(cancelled,&actual,&sent,&readback);
             if(readback.interrupted)m_mutationRecoveryRequired=true;
@@ -4358,8 +4451,16 @@ public:
         }else{
             status=exchange(request,interactiveReadPrefix(request),900,
                 cancelled,&actual,&sent,nullptr,nullptr,true);
+            if(byte(request,0)==0x21&&status==Status::Positive){
+                if(byte(request,1)==0x19){
+                    noteFaultReadSuccess(&m_values,actual,faultReadComplete(actual));
+                    m_faults=decodeFaults(actual);
+                }else decodeMeasurement(byte(request,1),actual,&m_values);
+            }else if(byte(request,0)==0x21&&status==Status::Negative)
+                retainReadRefusal(&m_values,request,actual);
         }
         if(reply)*reply=actual;
+        if(manualReconnectRequiredAfterActuation())return 10;
         if(status==Status::Positive||status==Status::StoppedPositive)return 1;
         if(status==Status::Negative||status==Status::StoppedNegative)return 2;
         return sent?3:0;

@@ -1835,8 +1835,30 @@ static void composeInteractive(QMainWindow *window)
     QObject::connect(send,&QPushButton::clicked,panel,[=](){
         const auto request=Mems2JProtocol::parseInteractiveRequest(command->text());
         if(request.isEmpty()||!main)return;
+        int confirmedTopology=0;
+        const bool authenticated=secure->isChecked();
+        if(authenticated&&Mems2JProtocol::interactiveMaintenanceRequest(request)){
+            if(Mems2JProtocol::interactiveIgnitionRequest(request)){
+                bool ok=false;
+                const auto prompt=discrete2JText("Montage vérifié : nombre de voies logiques d'injection","Verified installation: number of logical injection channels","Geprüfter Aufbau: Anzahl logischer Einspritzkanäle","Impianto verificato: numero di canali logici di iniezione","Montaje verificado: número de canales lógicos de inyección","Montagem verificada: número de canais lógicos de injeção","Gecontroleerde opstelling: aantal logische injectiekanalen");
+                const auto selected=QInputDialog::getItem(window,QStringLiteral("MEMS 2J"),prompt,
+                    QStringList{QStringLiteral("4"),QStringLiteral("6")},0,false,&ok);
+                if(!ok)return;
+                confirmedTopology=selected.toInt();
+            }else confirmedTopology=1;
+            const auto precautions=discrete2JText(
+                "Moteur arrêté, véhicule immobilisé ou banc sécurisé. Montage, voie et course vérifiés. Charge de test adaptée, alimentation carburant neutralisée, protection indépendante contre une activation prolongée et coupure électrique sûre. Les opérations d’entretien peuvent effacer les défauts ou adaptations. Confirmer ces conditions et la commande saisie.",
+                "Engine stopped, vehicle immobilised or bench secured. Circuit, channel and travel verified. Suitable test load, fuel supply disabled, independent protection against prolonged activation and safe power isolation. Maintenance may clear faults or adaptations. Confirm these conditions and the entered command.",
+                "Motor aus, Fahrzeug oder Prüfstand gesichert. Schaltung, Kanal und Weg geprüft. Geeignete Prüflast, Kraftstoffzufuhr deaktiviert, unabhängiger Schutz gegen Daueransteuerung und sichere Stromabschaltung. Wartung kann Fehler oder Anpassungen löschen. Bedingungen und Befehl bestätigen.",
+                "Motore spento, veicolo o banco in sicurezza. Circuito, canale e corsa verificati. Carico adeguato, carburante disattivato, protezione indipendente contro attivazione prolungata e isolamento sicuro. La manutenzione può cancellare errori o adattamenti. Confermare condizioni e comando.",
+                "Motor parado, vehículo o banco asegurado. Circuito, canal y recorrido verificados. Carga adecuada, combustible desactivado, protección independiente contra activación prolongada y corte eléctrico seguro. El mantenimiento puede borrar fallos o adaptaciones. Confirme condiciones y comando.",
+                "Motor parado, veículo ou bancada seguros. Circuito, canal e curso verificados. Carga adequada, combustível desativado, proteção independente contra ativação prolongada e corte seguro. A manutenção pode apagar falhas ou adaptações. Confirme condições e comando.",
+                "Motor uit, voertuig of testbank beveiligd. Circuit, kanaal en slag gecontroleerd. Geschikte testbelasting, brandstoftoevoer uitgeschakeld, onafhankelijke bescherming tegen langdurige activering en veilige stroomonderbreking. Onderhoud kan fouten of aanpassingen wissen. Bevestig voorwaarden en opdracht.");
+            if(QMessageBox::question(window,QString::fromLatin1(request.toHex(' ').toUpper()),
+                precautions,QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;
+        }
         response->setPlainText(I18n::text(297760011));
-        if(!main->requestInteractive2J(request,secure->isChecked())){
+        if(!main->requestInteractive2J(request,authenticated,confirmedTopology)){
             response->setPlainText(I18n::text(297760012));return;
         }
         send->setProperty("interactive2JPending",true);
@@ -1844,14 +1866,15 @@ static void composeInteractive(QMainWindow *window)
     });
     if(worker){
         QObject::connect(worker,&MEMSInterface::interactive2JFinished,panel,
-            [=](int status,const QByteArray &request,const QByteArray &reply){
+            [=](int status,const QByteArray &request,const QByteArray &reply,const QByteArray &cleanup){
                 if(!send->property("interactive2JPending").toBool())return;
-                const int key=status>=0&&status<=9?297760013+status:297760013;
+                const int key=status>=0&&status<=10?297760013+status:297760013;
                 // Display actual validated response bytes only; REQ is the
                 // requested payload, not proof it reached the serial link.
                 QString result=I18n::text(key);
                 result+=QStringLiteral("\nREQ: ")+QString::fromLatin1(request.toHex(' ').toUpper());
                 if(!reply.isEmpty())result+=QStringLiteral("\nRX: ")+QString::fromLatin1(reply.toHex(' ').toUpper());
+                if(!cleanup.isEmpty())result+=QStringLiteral("\nRX (stop): ")+QString::fromLatin1(cleanup.toHex(' ').toUpper());
                 response->setPlainText(result);
                 send->setProperty("interactive2JPending",false);
                 updateSend();

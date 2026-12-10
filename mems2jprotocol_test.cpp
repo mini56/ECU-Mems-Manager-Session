@@ -43,6 +43,18 @@ int main(int argc, char **argv)
         "interactive variable payloads and dedicated diagnostic routes");
     ok&=require(frame(parseInteractiveRequest(QStringLiteral("21 06")))==QByteArray::fromHex("02210629"),
                 "interactive example uses real 2J framing");
+    // Interactive actuator requests must use the existing bounded tests.
+    for(const auto &request:{discreteOutputRequest(0xa1,DiscreteOutputState::ForcedOn),
+        discreteOutputRequest(0xa1,DiscreteOutputState::Normal),
+        experimentalOutputRequest(0xb7,DiscreteOutputState::ForcedOff),
+        purgeForceRequest(5000),purgeReleaseRequest(),iacForceRequest(100,200),iacReleaseRequest(),
+        ignitionInjectionTestRequest(0xc1,2,4),ignitionInjectionTestRequest(0xc2,4,4),
+        QByteArray::fromHex("31c8")})
+        ok&=require(interactiveSupportedRequest(request)&&interactiveMaintenanceRequest(request),
+            "interactive existing active function uses confirmed transaction");
+    for(const auto &request:{QByteArray::fromHex("30b1ff2711"),QByteArray::fromHex("30b2ffff00"),
+        QByteArray::fromHex("30a101"),QByteArray::fromHex("31c100"),QByteArray::fromHex("31c207")})
+        ok&=require(!interactiveSupportedRequest(request),"interactive invalid active parameter rejected");
     // T08-H: fresh reply parsing, no inference from a missing or unknown value.
     {
         for(int i=0;i<256;++i){

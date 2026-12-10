@@ -158,7 +158,7 @@ public slots:
     void on_m_IACPlusButton_clicked();
     void on_m_AllActuatorsOffButton_clicked();
     void on_interactive_push_button_clicked();
-    void onInteractive2JRequested(QByteArray request,bool secure,QString port);
+    void onInteractive2JRequested(QByteArray request,bool secure,QString port,int confirmedTopology);
     void onProtocolCommandRequested(quint8 command);
     void onInjectionRamTestRequested();
     void onOverviewLiveModeRequested(bool enabled);
@@ -233,7 +233,7 @@ signals:
     void ignition_advance_plus();
     void ignition_advance_minus();
     void interactive_mode();
-    void interactive2JFinished(int status,QByteArray request,QByteArray response);
+    void interactive2JFinished(int status,QByteArray request,QByteArray response,QByteArray cleanup);
     void protocolResponse(quint8 command, QByteArray response);
     void serialInterfaceDetected(QString portName, QString adapterFamily, QString protocolName);
     void mems19WakeupDiagnostic(QString portName, QString detail);

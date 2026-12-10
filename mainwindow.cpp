@@ -350,7 +350,7 @@ m_mems(0), m_diagnosticPanel(0), m_options(0), m_pleaseWaitBox(0), m_helpViewerD
   connect(m_mems, SIGNAL(connected()), this, SLOT(onConnect()));
   connect(m_mems, SIGNAL(disconnected()), this, SLOT(onDisconnect()));
   connect(m_mems,&MEMSInterface::interactive2JFinished,this,
-      [this](int,QByteArray,QByteArray){m_interactive2JPending=false;},Qt::QueuedConnection);
+      [this](int,QByteArray,QByteArray,QByteArray){m_interactive2JPending=false;},Qt::QueuedConnection);
   connect(m_mems,&MEMSInterface::mems2jTransportDiagnostic,this,[](const QString &detail){
       EcuCommunicationLog::note(detail);
   },Qt::QueuedConnection);
@@ -3279,7 +3279,7 @@ bool MainWindow::isEcuDisconnected() const
          !m_ui->m_disconnectButton->isEnabled();
 }
 
-bool MainWindow::requestInteractive2J(const QByteArray &request,bool secure)
+bool MainWindow::requestInteractive2J(const QByteArray &request,bool secure,int confirmedTopology)
 {
   if(m_closing||m_interactive2JPending)return false;
   QString port;
@@ -3299,7 +3299,7 @@ bool MainWindow::requestInteractive2J(const QByteArray &request,bool secure)
   if(!m_memsThread->isRunning())m_memsThread->start();
   m_interactive2JPending=true;
   const bool queued=QMetaObject::invokeMethod(m_mems,"onInteractive2JRequested",Qt::QueuedConnection,
-      Q_ARG(QByteArray,request),Q_ARG(bool,secure),Q_ARG(QString,port));
+      Q_ARG(QByteArray,request),Q_ARG(bool,secure),Q_ARG(QString,port),Q_ARG(int,confirmedTopology));
   if(!queued)m_interactive2JPending=false;
   return queued;
 }

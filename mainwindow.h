@@ -64,7 +64,7 @@ public:
     MEMSInterface *memsInterface() const { return m_mems; }
     bool isEcuDisconnected() const;
     QString communicationPortForDisplay() const;
-    bool requestInteractive2J(const QByteArray &request,bool secure);
+    bool requestInteractive2J(const QByteArray &request,bool secure,int confirmedTopology);
     void refreshOfflineEcuPresentation();
     bool showOfflineEcuPresentation(const QString &selection);
 

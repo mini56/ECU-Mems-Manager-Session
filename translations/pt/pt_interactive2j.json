@@ -8,7 +8,7 @@
   "297760007": "Exemplo: 21 06",
   "297760008": "Resposta recebida da ECU",
   "297760009": "Copiar texto",
-  "297760010": "Leituras 21/23, resultados 33, manutenção da sessão 3E, manutenção 31 e fim da sessão 20. Simples: desligar primeiro a ECU. Segura: sessão autenticada.",
+  "297760010": "Leituras 2J, resultados de rotinas, manutenção e testes de atuadores suportados. Simples: desligar primeiro a ECU. Segura: sessão autenticada.",
   "297760011": "Pedido em curso…",
   "297760012": "Pedido não admitido: verificar a porta e o estado da ligação.",
   "297760013": "Comando não enviado.",
@@ -20,5 +20,6 @@
   "297760019": "Sessão 2J indisponível.",
   "297760020": "Comando não suportado por este modo interativo.",
   "297760021": "Esta operação requer uma ligação segura.",
-  "297760022": "Endereço de medição não validado para a ECU identificada."
+  "297760022": "Endereço de medição não validado para a ECU identificada.",
+  "297760023": "Retorno ao controlo normal não confirmado ou transação interrompida: verificar a montagem e restabelecer a sessão."
 }
