@@ -1,0 +1,4 @@
+# Résultats et niveaux de preuve
+Confirmé statiquement : 9/9 routines homologues de sélection, 9/9 BIN limités à la frontière de calibration, 7/7 XF3 définissent la cylindrée et les paramètres d'injection, ADJMP002 lit effectivement la cylindrée via A5. Deux groupes de tailles d'intervalles ROM. Aucune validation matérielle.
+Documentaire préliminaire : connecteurs et brochages proches Mini/VVC, Tune Select TestBook pour certaines VVC, différence de circuit lambda rapportée. Sources publiques exactes à revalider.
+Non démontré : présence d'une calibration Mini dans une autre application, nombre effectif de calibrations, sélection persistante EEPROM, écriture de calibration sur ECU de série, compatibilité matérielle universelle. Les occurrences brutes de 1275 ne prouvent rien sur la cylindrée. L'objectif de transformation n'est pas atteint.

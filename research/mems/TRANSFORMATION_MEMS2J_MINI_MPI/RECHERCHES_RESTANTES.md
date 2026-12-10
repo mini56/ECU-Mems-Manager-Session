@@ -1,0 +1,8 @@
+# File de recherche
+1. Chercher dans toute l'archive GitHub les fichiers de cartographies séparés, images ROM complètes, formats de calibration et index.
+2. Associer les fichiers aux firmwares par identifiants, taille, en-tête et références documentées.
+3. Extraire la cylindrée et les paramètres réels depuis les zones validées, identifier chaque calibration Mini et les alternatives.
+4. Déterminer le nombre effectif de calibrations et la provenance/persistance du sélecteur à l'initialisation.
+5. Documenter les possibilités natives de lecture et sélection K-Line, puis vérifier si un transfert permanent est possible sur matériel d'origine.
+6. Comparer les cartes et brochages restants, particulièrement lambda et injection ; validation sur banc seulement après accord.
+Ne pas refaire les scans bruts ni lire les offsets XF3 comme offsets ROM. Pas d'intégration, DLL, affichage ou CI sans ordre.

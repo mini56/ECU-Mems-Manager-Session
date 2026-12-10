@@ -1,0 +1,19 @@
+# Registre — 10 décembre 2026
+Objectif autorisé : déterminer si un MEMS 2J d'une autre application peut devenir un ECU Mini MPI 1275, sans modification électronique si possible, par diagnostic K-Line. Recherche documentaire et statique, aucune intégration ni essai matériel.
+| Lot | Résultat |
+|---|---|
+| 1–5 | Comparaison préliminaire des connecteurs Mini/MGF, hypothèse de plateforme commune ; voir BROCHAGES |
+| 6 | Tune Select documenté pour certaines applications VVC ; source publique à revalider |
+| 7 | Lecture/transfert de calibration documentés sous conditions ; écriture permanente sur ECU standard non démontrée |
+| 8 | Comparaison MKC104292/MKC104001 ; différence lambda rapportée |
+| 9 | Sept XF3, structures et tailles de calibration |
+| 10 | États d'injection et variables communes |
+| 11 | Cylindrée classée constante de calibration |
+| 12 | 4 positions/corrections cylindres dans cinq XF3, 6 dans deux KMJ |
+| 13 | Échec du calcul direct adresse XF3 + offset dans BIN |
+| 14 | Recherche brute de 1275 dans neuf BIN : six positifs, non probants |
+| 15 | Recherche de pointeurs naïve : candidats ADJMP003 non validés, ne pas réutiliser comme preuve |
+| 16 | A5 et routine de sélection identifiés dans ADJMP002 |
+| 17 | Routine homologue confirmée dans les neuf ASM |
+| 18 | BIN tronqués à la frontière code/calibration identifiée ; cartographies à rechercher |
+Lire RESULTATS_CONFIRMES et RECHERCHES_RESTANTES avant chaque nouveau lot. Ajouter les résultats positifs et négatifs avec source et statut, sans refaire les lots clos. Les numéros 1–5 regroupent rétrospectivement les échanges préliminaires, pas des rapports antérieurs distincts.
