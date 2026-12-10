@@ -595,4 +595,4 @@ jobs:
           /tmp/mems-session-stress tools/testdata/mems16na-session-206.txt
           echo 'SESSION_380_D1_POST_BUILD_STRESS_PASS'
 
-# SESSION 380 : lancement explicite utilisateur pour compiler les modifications deja enregistrees.
+# SESSION 380 : relance utilisateur sur le commit corrige du test de journalisation.
