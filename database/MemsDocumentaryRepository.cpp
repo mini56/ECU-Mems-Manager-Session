@@ -351,20 +351,20 @@ bool MemsDocumentaryRepository::open()
            : (locations.isEmpty() ? databasePath() : locations.first()))
         : m_explicitPath);
     if (!file.isFile()) {
-        m_error = QStringLiteral("Base documentaire Rover absente.");
+        m_error = QCoreApplication::translate("MemsDocumentaryPresentation","Base documentaire Rover absente.");
         return false;
     }
     m_database = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), m_connectionName);
     m_database.setConnectOptions(QStringLiteral("QSQLITE_OPEN_READONLY"));
     m_database.setDatabaseName(file.absoluteFilePath());
     if (!m_database.open()) {
-        m_error = QStringLiteral("Ouverture SQLite impossible : %1")
+        m_error = QCoreApplication::translate("MemsDocumentaryPresentation","Ouverture SQLite impossible : %1")
                       .arg(m_database.lastError().text());
         return false;
     }
     QSqlQuery pragma(m_database);
     if (!pragma.exec(QStringLiteral("PRAGMA query_only=ON"))) {
-        m_error = QStringLiteral("Lecture seule documentaire non garantie.");
+        m_error = QCoreApplication::translate("MemsDocumentaryPresentation","Lecture seule documentaire non garantie.");
         m_database.close();
         return false;
     }
@@ -394,8 +394,7 @@ bool MemsDocumentaryRepository::open()
         for (const QString &name : requiredNative) {
             check.bindValue(0,name);
             if (!check.exec() || !check.next() || check.value(0).toInt()!=1)
-                return rejectNative(QStringLiteral(
-                    "Schéma documentaire natif incomplet : %1").arg(name));
+                return rejectNative(QCoreApplication::translate("MemsDocumentaryPresentation","Schéma documentaire natif incomplet : %1").arg(name));
         }
         QSqlQuery meta(m_database);
         if (!meta.exec(QStringLiteral(
@@ -406,8 +405,7 @@ bool MemsDocumentaryRepository::open()
             !QStringList{QStringLiteral("source_inventory"),
                          QStringLiteral("validated")}
                 .contains(meta.value(2).toString()) || meta.next())
-            return rejectNative(QStringLiteral(
-                "Métadonnées documentaires invalides."));
+            return rejectNative(QCoreApplication::translate("MemsDocumentaryPresentation","Métadonnées documentaires invalides."));
         QSqlQuery document(m_database);
         if (!document.exec(QStringLiteral(
               "SELECT COUNT(*),MIN(language),MAX(language) "
@@ -415,7 +413,7 @@ bool MemsDocumentaryRepository::open()
             !document.next() || document.value(0).toInt()<1 ||
             document.value(1).toString()!=MemsDocumentaryPackCatalog::selectedLanguage() ||
             document.value(2).toString()!=MemsDocumentaryPackCatalog::selectedLanguage())
-            return rejectNative(QStringLiteral("Langues des sources incohérentes."));
+            return rejectNative(QCoreApplication::translate("MemsDocumentaryPresentation","Langues des sources incohérentes."));
         QSqlQuery counts(m_database);
         if (!counts.exec(QStringLiteral(
               "SELECT (SELECT COUNT(*) FROM documentary_entries), "
@@ -424,18 +422,15 @@ bool MemsDocumentaryRepository::open()
             !counts.next() || counts.value(0).toInt()<=0 ||
             counts.value(0).toInt()!=counts.value(1).toInt() ||
             counts.value(2).toInt()<=0)
-            return rejectNative(QStringLiteral(
-                "Index documentaire natif incomplet."));
+            return rejectNative(QCoreApplication::translate("MemsDocumentaryPresentation","Index documentaire natif incomplet."));
         QSqlQuery integrity(m_database);
         if (!integrity.exec(QStringLiteral("PRAGMA quick_check")) ||
             !integrity.next() || integrity.value(0).toString()!=QStringLiteral("ok"))
-            return rejectNative(QStringLiteral(
-                "Intégrité SQLite documentaire non conforme."));
+            return rejectNative(QCoreApplication::translate("MemsDocumentaryPresentation","Intégrité SQLite documentaire non conforme."));
         QSqlQuery foreignKeys(m_database);
         if (!foreignKeys.exec(QStringLiteral("PRAGMA foreign_key_check")) ||
             foreignKeys.next())
-            return rejectNative(QStringLiteral(
-                "Références documentaires incohérentes."));
+            return rejectNative(QCoreApplication::translate("MemsDocumentaryPresentation","Références documentaires incohérentes."));
         m_nativeDocumentary = true;
         m_frenchComplete = MemsDocumentaryPackCatalog::selectedLanguage()==QStringLiteral("fr");
         openExtraReaders();
@@ -459,7 +454,7 @@ bool MemsDocumentaryRepository::open()
     for (const QString &name : required) {
         tables.bindValue(0, name);
         if (!tables.exec() || !tables.next()) {
-            m_error = QStringLiteral("Schéma documentaire incomplet : %1").arg(name);
+            m_error = QCoreApplication::translate("MemsDocumentaryPresentation","Schéma documentaire incomplet : %1").arg(name);
             m_database.close();
             return false;
         }
@@ -485,7 +480,7 @@ bool MemsDocumentaryRepository::open()
         !QRegularExpression(QStringLiteral("^[a-f0-9]{64}$"))
             .match(validation.value(4).toString()).hasMatch() ||
         validation.next()) {
-        m_error = QStringLiteral("Corpus Rover incomplet ou provenance invalide (482 pages requises).");
+        m_error = QCoreApplication::translate("MemsDocumentaryPresentation","Corpus Rover incomplet ou provenance invalide (482 pages requises).");
         m_database.close();
         return false;
     }
@@ -496,7 +491,7 @@ bool MemsDocumentaryRepository::open()
             "SELECT key,value FROM documentary_language_meta "
             "WHERE key IN ('schema_version','original_sqlite_sha256')")) ||
         !localeMeta.isActive()) {
-        m_error = QStringLiteral("Métadonnées multilingues Rover absentes.");
+        m_error = QCoreApplication::translate("MemsDocumentaryPresentation","Métadonnées multilingues Rover absentes.");
         m_database.close();
         return false;
     }
@@ -507,7 +502,7 @@ bool MemsDocumentaryRepository::open()
     if (localeIdentity.value(QStringLiteral("schema_version")) != QStringLiteral("1") ||
         !QRegularExpression(QStringLiteral("^[a-f0-9]{64}$"))
             .match(localeIdentity.value(QStringLiteral("original_sqlite_sha256"))).hasMatch()) {
-        m_error = QStringLiteral("Version ou provenance multilingue incorrecte.");
+        m_error = QCoreApplication::translate("MemsDocumentaryPresentation","Version ou provenance multilingue incorrecte.");
         m_database.close();
         return false;
     }
@@ -515,14 +510,14 @@ bool MemsDocumentaryRepository::open()
     if (!integrity.exec(QStringLiteral("PRAGMA quick_check")) ||
         !integrity.next() ||
         integrity.value(0).toString() != QStringLiteral("ok")) {
-        m_error = QStringLiteral("Intégrité SQLite documentaire non conforme.");
+        m_error = QCoreApplication::translate("MemsDocumentaryPresentation","Intégrité SQLite documentaire non conforme.");
         m_database.close();
         return false;
     }
     QSqlQuery foreignKeys(m_database);
     if (!foreignKeys.exec(QStringLiteral("PRAGMA foreign_key_check")) ||
         foreignKeys.next()) {
-        m_error = QStringLiteral("Références de la base documentaire incohérentes.");
+        m_error = QCoreApplication::translate("MemsDocumentaryPresentation","Références de la base documentaire incohérentes.");
         m_database.close();
         return false;
     }
@@ -539,7 +534,7 @@ bool MemsDocumentaryRepository::open()
             "LEFT JOIN documentary_translations t "
             "ON t.unit_id=u.unit_id AND t.language='fr'")) ||
         !frenchPublication.next()) {
-        m_error = QStringLiteral("Vérification de la couverture française impossible.");
+        m_error = QCoreApplication::translate("MemsDocumentaryPresentation","Vérification de la couverture française impossible.");
         m_database.close();
         return false;
     }
@@ -1172,28 +1167,26 @@ QString MemsDocumentaryRepository::numberedMenu(
 {
     Q_UNUSED(french);
     QStringList lines;
-    lines << QStringLiteral("Rubriques retrouvées pour « %1 » :").arg(question);
+    lines << QCoreApplication::translate("MemsDocumentaryPresentation","Rubriques retrouvées pour « %1 » :").arg(question);
     for (int index = 0; index < choices.size(); ++index) {
         const QVariantMap row=choices.at(index).toMap();
         QString title=readableDocumentaryTitle(row);
         if(row.value(QStringLiteral("iaMemsMentionOnly")).toBool())
-            title+=QStringLiteral(" [mention dans le document]");
+            title+=QCoreApplication::translate("MemsDocumentaryPresentation"," [mention dans le document]");
         const QVariantList group=row.value(QStringLiteral("iaMemsGroupRows")).toList();
         if(!group.isEmpty())
-            title+=QStringLiteral(" — %1 références").arg(group.size());
+            title+=QCoreApplication::translate("MemsDocumentaryPresentation"," — %1 références").arg(group.size());
         if(row.value(QStringLiteral("iaMemsGroupChild")).toBool()){
             const int page=row.value(QStringLiteral("source_page")).toInt();
             if(page>0)
-                title+=QStringLiteral(" — page %1").arg(page);
+                title+=QCoreApplication::translate("MemsDocumentaryPresentation"," — page %1").arg(page);
             const QString type=row.value(QStringLiteral("entry_type")).toString();
             if(!type.isEmpty() && type!=QStringLiteral("reference"))
                 title+=QStringLiteral(" (%1)").arg(type);
         }
         lines<<QStringLiteral("%1. %2").arg(index+1).arg(title);
     }
-    lines << QStringLiteral(
-        "Réponds par le numéro de la rubrique à consulter, "
-        "ou écris une autre recherche.");
+    lines << QCoreApplication::translate("MemsDocumentaryPresentation","Réponds par le numéro de la rubrique à consulter, ou écris une autre recherche.");
     return lines.join(QLatin1Char('\n'));
 }
 
@@ -1899,8 +1892,7 @@ QString MemsDocumentaryRepository::procedureAnswer(
 
         QStringList answer;
         answer << title;
-        answer << QStringLiteral(
-            "Manuel constructeur %1 — %2 étapes disponibles dans l'ordre.")
+        answer << QCoreApplication::translate("MemsDocumentaryPresentation","Manuel constructeur %1 — %2 étapes disponibles dans l'ordre.")
             .arg(document).arg(linked.size());
 
         QSqlQuery precautions(m_database);
@@ -1920,10 +1912,10 @@ QString MemsDocumentaryRepository::procedureAnswer(
             if(page>0)pages.insert(page);
         }
         if(!notices.isEmpty()){
-            answer << QStringLiteral("Précautions constructeur :");
+            answer << QCoreApplication::translate("MemsDocumentaryPresentation","Précautions constructeur :");
             answer << notices;
         }
-        answer << QStringLiteral("Étapes de l'opération :");
+        answer << QCoreApplication::translate("MemsDocumentaryPresentation","Étapes de l'opération :");
         QString lastPhase;
         for(int i=0;i<linked.size();++i){
             const LinkedStep &item=linked.at(i);
@@ -1931,14 +1923,14 @@ QString MemsDocumentaryRepository::procedureAnswer(
                 QString label=item.phase;
                 if(item.phase==QStringLiteral("remove") ||
                    item.phase==QStringLiteral("depose"))
-                    label=QStringLiteral("Dépose");
+                    label=QCoreApplication::translate("MemsDocumentaryPresentation","Dépose");
                 else if(item.phase==QStringLiteral("refit") ||
                         item.phase==QStringLiteral("repose"))
-                    label=QStringLiteral("Repose");
+                    label=QCoreApplication::translate("MemsDocumentaryPresentation","Repose");
                 else if(item.phase==QStringLiteral("check"))
-                    label=QStringLiteral("Contrôle");
+                    label=QCoreApplication::translate("MemsDocumentaryPresentation","Contrôle");
                 else if(item.phase==QStringLiteral("adjust"))
-                    label=QStringLiteral("Réglage");
+                    label=QCoreApplication::translate("MemsDocumentaryPresentation","Réglage");
                 answer << label+QLatin1Char(':');
                 lastPhase=item.phase;
             }
@@ -2098,24 +2090,23 @@ QString MemsDocumentaryRepository::procedureAnswer(
 
     QStringList answer;
     answer << title;
-    answer << QStringLiteral(
-        "Manuel constructeur %1 — %2 étapes conservées dans l'ordre d'origine.")
+    answer << QCoreApplication::translate("MemsDocumentaryPresentation","Manuel constructeur %1 — %2 étapes conservées dans l'ordre d'origine.")
         .arg(document).arg(steps.size());
     if(!requirements.isEmpty()){
-        answer << QStringLiteral("Précautions et conditions documentaires :");
+        answer << QCoreApplication::translate("MemsDocumentaryPresentation","Précautions et conditions documentaires :");
         for(const WorkshopStep &requirement:requirements)
             answer << QStringLiteral("• %1").arg(requirement.text);
     }
-    answer << QStringLiteral("Étapes de l'opération :");
+    answer << QCoreApplication::translate("MemsDocumentaryPresentation","Étapes de l'opération :");
     QString lastPhase;
     for(int i=0;i<steps.size();++i){
         const WorkshopStep &step=steps.at(i);
         if(!step.phase.isEmpty() && step.phase!=lastPhase){
             QString name=step.phase;
-            if(step.phase==QStringLiteral("remove"))name=QStringLiteral("Dépose");
-            else if(step.phase==QStringLiteral("refit"))name=QStringLiteral("Repose");
-            else if(step.phase==QStringLiteral("check"))name=QStringLiteral("Contrôle");
-            else if(step.phase==QStringLiteral("adjust"))name=QStringLiteral("Réglage");
+            if(step.phase==QStringLiteral("remove"))name=QCoreApplication::translate("MemsDocumentaryPresentation","Dépose");
+            else if(step.phase==QStringLiteral("refit"))name=QCoreApplication::translate("MemsDocumentaryPresentation","Repose");
+            else if(step.phase==QStringLiteral("check"))name=QCoreApplication::translate("MemsDocumentaryPresentation","Contrôle");
+            else if(step.phase==QStringLiteral("adjust"))name=QCoreApplication::translate("MemsDocumentaryPresentation","Réglage");
             answer << name+QLatin1Char(':');
             lastPhase=step.phase;
         }
@@ -2133,7 +2124,7 @@ QString MemsDocumentaryRepository::procedureAnswer(
         QStringList pageNumbers;
         for(int page:pages)
             pageNumbers.append(QString::number(page));
-        answer << QStringLiteral("Pages constructeur associées : %1.")
+        answer << QCoreApplication::translate("MemsDocumentaryPresentation","Pages constructeur associées : %1.")
             .arg(pageNumbers.join(QStringLiteral(", ")));
     }
     return answer.join(QLatin1Char('\n'));
@@ -2150,14 +2141,14 @@ QString MemsDocumentaryRepository::answerFromHits(const QVariantList &hits)
         const int page=selected.value(QStringLiteral("source_page")).toInt();
         const QString subject=selected.value(QStringLiteral("iaMemsMentionSubject")).toString();
         QStringList answer{
-            QStringLiteral("Mention de « %1 » dans la documentation :").arg(subject),
+            QCoreApplication::translate("MemsDocumentaryPresentation","Mention de « %1 » dans la documentation :").arg(subject),
             selected.value(QStringLiteral("title")).toString()
         };
         answer<<readableReferenceLayout(
             selected.value(QStringLiteral("iaMemsMentionExcerpt")).toString());
         if(!document.isEmpty())
-            answer<<QStringLiteral("Source constructeur : %1%2").arg(document,
-                page>0?QStringLiteral(", page %1").arg(page):QString());
+            answer<<QCoreApplication::translate("MemsDocumentaryPresentation","Source constructeur : %1%2").arg(document,
+                page>0?QCoreApplication::translate("MemsDocumentaryPresentation",", page %1").arg(page):QString());
         return answer.join(QLatin1Char('\n'));
     }
     const QString nativeKey=hits.first().toMap()
@@ -2200,14 +2191,13 @@ QString MemsDocumentaryRepository::answerFromHits(const QVariantList &hits)
             if(!title.isEmpty() && !internalId.match(title).hasMatch())
                 section=title+QStringLiteral("\n");
             section+=body;
-            section+=QStringLiteral("\nSource constructeur : %1").arg(document);
+            section+=QCoreApplication::translate("MemsDocumentaryPresentation","\nSource constructeur : %1").arg(document);
             if(page>0)
-                section+=QStringLiteral(", page %1").arg(page);
+                section+=QCoreApplication::translate("MemsDocumentaryPresentation",", page %1").arg(page);
             sections.append(section);
         }
         if(sections.isEmpty()){
-            return QStringLiteral(
-                "Aucun texte disponible pour cette rubrique.");
+            return QCoreApplication::translate("MemsDocumentaryPresentation","Aucun texte disponible pour cette rubrique.");
         }
         return sections.join(QStringLiteral("\n\n"));
     }

@@ -337,6 +337,49 @@ public:
         Q_UNUSED(disambiguation)
         Q_UNUSED(n)
         const QByteArray ctx(context);
+        if(ctx=="MemsDocumentaryPresentation") {
+            static const struct { const char *source; int key; } messages[]={
+                {"Base documentaire Rover absente.",299810200},
+                {"Ouverture SQLite impossible : %1",299810201},
+                {"Lecture seule documentaire non garantie.",299810202},
+                {"Schéma documentaire natif incomplet : %1",299810203},
+                {"Métadonnées documentaires invalides.",299810204},
+                {"Langues des sources incohérentes.",299810205},
+                {"Index documentaire natif incomplet.",299810206},
+                {"Intégrité SQLite documentaire non conforme.",299810207},
+                {"Références documentaires incohérentes.",299810208},
+                {"Schéma documentaire incomplet : %1",299810209},
+                {"Corpus Rover incomplet ou provenance invalide (482 pages requises).",299810210},
+                {"Métadonnées multilingues Rover absentes.",299810211},
+                {"Version ou provenance multilingue incorrecte.",299810212},
+                {"Références de la base documentaire incohérentes.",299810213},
+                {"Vérification de la couverture française impossible.",299810214},
+                {"Rubriques retrouvées pour « %1 » :",299810215},
+                {" [mention dans le document]",299810216},
+                {" — %1 références",299810217},
+                {" — page %1",299810218},
+                {"Réponds par le numéro de la rubrique à consulter, ou écris une autre recherche.",299810219},
+                {"Manuel constructeur %1 — %2 étapes disponibles dans l'ordre.",299810220},
+                {"Précautions constructeur :",299810221},
+                {"Étapes de l'opération :",299810222},
+                {"Dépose",299810223},
+                {"Repose",299810224},
+                {"Contrôle",299810225},
+                {"Réglage",299810226},
+                {"Manuel constructeur %1 — %2 étapes conservées dans l'ordre d'origine.",299810227},
+                {"Précautions et conditions documentaires :",299810228},
+                {"Pages constructeur associées : %1.",299810229},
+                {"Mention de « %1 » dans la documentation :",299810230},
+                {"Source constructeur : %1%2",299810231},
+                {", page %1",299810232},
+                {"\nSource constructeur : %1",299810233},
+                {"Aucun texte disponible pour cette rubrique.",299810234}
+            };
+            const QString source=QString::fromUtf8(sourceText);
+            for(const auto &item:messages)
+                if(source==QString::fromUtf8(item.source))return I18n::text(item.key);
+            return QString();
+        }
         if(ctx!="QPlatformTheme" && ctx!="QDialogButtonBox" && ctx!="QMessageBox" &&
            ctx!="QFileDialog" && ctx!="QInputDialog" && ctx!="QFileSystemModel" &&
            ctx!="QDirModel" && ctx!="QLineEdit" && ctx!="QTextControl" &&
