@@ -34,3 +34,5 @@ Lot 30 : recherche du schéma complet sans résultat dans les sources consultée
 Lot 31 : structures analogiques identifiées ; ne pas refaire. Lot 32 : extraction des valeurs des MM2 si disponibles, sinon comparaison du chemin MAP KSJ3P010. Ne pas transposer les offsets KSJBP à MKC104001.
 
 Lot 32 : chemin MAP KSJ3 et offsets analogiques identifiés ; ne pas refaire. Lot 33 : rechercher la sélection ou la spécificité du code de stratégie VVC dans KSJ3 par comparaison Mini, sans reprendre les lots injection/TPU. Valeurs MM2 à extraire si images disponibles.
+
+Lot 33 : automate et conditions immédiates étudiés, ne pas refaire. Lot 34 : impacts VVC sur charge, ralenti et diagnostics de phase même si électrovannes inactives ; rechercher sélection amont par calibration. Valeurs MM2 restent à extraire.

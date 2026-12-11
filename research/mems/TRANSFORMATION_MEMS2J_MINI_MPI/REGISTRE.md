@@ -45,3 +45,5 @@ Lire RESULTATS_CONFIRMES et RECHERCHES_RESTANTES avant chaque nouveau lot. Ajout
 | 31 | Quatre XF3 et ASM : six tableaux de 32 mots pour entrées analogiques, conversion linéaire commune vérifiée, paramètres de multiplexage/ventilateurs/vitesse lus par code. Valeurs MM2 indisponibles. Voir LOT_31_CONFIGURATION_ENTREES_SORTIES.md |
 
 | 32 | Deux ASM KSJ3 : six tableaux analogiques retrouvés par homologie, chemin MAP et paramètres multiplexage/ventilateurs/vitesse localisés. Valeurs MM2 toujours non extraites. Voir LOT_32_CONFIGURATION_KSJ3.md |
+
+| 33 | Six ASM : automate VVC appelé dans quatre ROM, appel homologue vide dans deux Mini ; états immédiats RAM, pas de commutateur de calibration démontré. Voir LOT_33_STRATEGIE_VVC.md |
