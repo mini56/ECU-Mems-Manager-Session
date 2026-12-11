@@ -18,3 +18,5 @@ Lot 22 : acquisition MM2 terminée pour les 13 fichiers fournis. Comparaison mot
 Lot 23 : paramètres de base comparés ; poursuivre par comparaison des tables et routines moteur homologues, et provenance/persistance du sélecteur. Ne pas répéter le comptage de blocs exacts sans question nouvelle.
 
 Lot 24 : ne pas répéter la comparaison des états 1/2/3 ; poursuivre vers les tables de canaux et routines TPU, vérifier l'échelle de correction 1000/10000 avant interprétation.
+
+Lot 25 : poursuivre sur initialisation TPU, masques d'activation et correspondance physique ; distinction matériel/configuration non résolue.

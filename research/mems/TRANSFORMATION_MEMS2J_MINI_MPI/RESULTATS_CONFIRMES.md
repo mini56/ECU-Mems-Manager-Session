@@ -14,3 +14,5 @@ Lot 22 : fichiers MM2 réels analysés, une/deux cartographies + NOSELECT confir
 Lot 23 : Mini et VVC KSJBP partagent les angles des quatre cylindres et corrections 100%, mais la fin de cycle vaut 200 contre 540 degrés. Zones code distinctes ; similarité sémantique non mesurée. Transfert de calibration non validé.
 
 Lot 24 : trois modes d'injection avec mêmes constantes internes et logique de sélection homologue sur quatre ROM Mini/VVC. Le nombre de sorties et la correspondance des canaux physiques restent à démontrer.
+
+Lot 25 : traitement interne de quatre canaux TPU (4–7) dans les routines Mini/VVC comparées ; intervalles 180/360/720 degrés confirmés. Ne démontre pas quatre sorties physiques ni conversion réalisable.

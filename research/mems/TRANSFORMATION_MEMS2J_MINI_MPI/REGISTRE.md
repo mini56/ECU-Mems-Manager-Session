@@ -29,3 +29,5 @@ Lire RESULTATS_CONFIRMES et RECHERCHES_RESTANTES avant chaque nouveau lot. Ajout
 | 23 | Extraction des paramètres moteur de huit calibrations et comparaison de blocs du code de sept firmwares ; différences de fin de cycle et de code établies. Voir LOT_23_COMPARAISON_MOTEUR.md |
 
 | 24 | Comparaison de quatre ASM Mini/VVC : sélection des trois modes et intervalles internes homologues ; affectation physique des sorties non résolue. Voir LOT_24_STRATEGIES_INJECTION.md |
+
+| 25 | Quatre canaux internes TPU et routines homologues Mini/VVC ; échelle angulaire confirmée par XF3 ; câblage réel non résolu. Voir LOT_25_CANAUX_TPU.md |
