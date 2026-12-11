@@ -274,12 +274,12 @@ public:
     {
         MemsReferenceDatabase bootstrap;
         if (!bootstrap.open()) {
-            m_error = QStringLiteral("Base documentaire de référence indisponible");
+            m_error = I18n::text(299810000);
             return;
         }
         const QString databasePath = bootstrap.databasePath();
         if (databasePath.isEmpty() || !QFileInfo::exists(databasePath)) {
-            m_error = QStringLiteral("Cache documentaire de référence absent");
+            m_error = I18n::text(299810001);
             return;
         }
 
@@ -289,7 +289,7 @@ public:
         m_database.setConnectOptions(QStringLiteral("QSQLITE_OPEN_READONLY"));
         m_database.setDatabaseName(databasePath);
         if (!m_database.open()) {
-            m_error = QStringLiteral("Ouverture de la base documentaire impossible");
+            m_error = I18n::text(299810002);
             return;
         }
 
@@ -297,7 +297,7 @@ public:
         if (!check.exec(QStringLiteral(
                 "SELECT 1 FROM sqlite_master WHERE type='table' AND name='mems_knowledge_item'"))
             || !check.next()) {
-            m_error = QStringLiteral("Tables documentaires structurées absentes");
+            m_error = I18n::text(299810003);
             m_database.close();
             return;
         }
@@ -391,7 +391,7 @@ public:
                             continue;
                         QString line = QStringLiteral("%1. %2").arg(stepNo).arg(instruction);
                         if (!condition.isEmpty())
-                            line += QStringLiteral(" — condition : %1").arg(condition);
+                            line += I18n::text(299810004).arg(condition);
                         output << line;
                     }
                 }
@@ -413,14 +413,14 @@ public:
                         QStringList fields;
                         if (!type.isEmpty()) fields << type;
                         if (!text.isEmpty()) fields << text;
-                        if (!part.isEmpty()) fields << QStringLiteral("réf. %1").arg(part);
+                        if (!part.isEmpty()) fields << I18n::text(299810005).arg(part);
                         if (!quantity.isEmpty()) fields << QStringLiteral("%1 %2").arg(quantity, unit).trimmed();
                         if (!fields.isEmpty())
                             requirementLines << QStringLiteral("• %1").arg(fields.join(QStringLiteral(" — ")));
                     }
                 }
                 if (!requirementLines.isEmpty()) {
-                    output << QStringLiteral("Avertissements / exigences :");
+                    output << I18n::text(299810006);
                     output.append(requirementLines);
                 }
             }
@@ -444,9 +444,9 @@ public:
                 if (!operation.isEmpty())
                     heading = heading.isEmpty() ? operation : QStringLiteral("%1 — %2").arg(operation, heading);
                 if (!heading.isEmpty())
-                    output << QStringLiteral("\nSpécification : %1").arg(heading);
+                    output << I18n::text(299810007).arg(heading);
                 if (!condition.isEmpty())
-                    output << QStringLiteral("Condition : %1").arg(condition);
+                    output << I18n::text(299810008).arg(condition);
 
                 QSqlQuery values(m_database);
                 values.prepare(QStringLiteral(
@@ -469,13 +469,13 @@ public:
                         if (!valueText.isEmpty()) {
                             value = valueText;
                         } else if (!minValue.isNull() && !maxValue.isNull()) {
-                            value = QStringLiteral("%1 à %2 %3")
+                            value = I18n::text(299810009)
                                 .arg(minValue.toString(), maxValue.toString(), unit).trimmed();
                         } else if (!numeric.isNull()) {
                             value = QStringLiteral("%1 %2").arg(numeric.toString(), unit).trimmed();
                         }
 
-                        QString line = QStringLiteral("• Séquence %1").arg(sequence);
+                        QString line = I18n::text(299810010).arg(sequence);
                         if (!value.isEmpty())
                             line += QStringLiteral(" : %1").arg(value);
                         if (!instruction.isEmpty())
@@ -676,10 +676,10 @@ void clearStructuredMenuState(IaMemsService *service)
 
 QString structuredMenuText(const QList<ReferenceChoice> &choices)
 {
-    QString text = QStringLiteral("J'ai trouvé plusieurs rubriques documentaires correspondantes. Laquelle recherchez-vous ?");
+    QString text = I18n::text(299810011);
     for (int i = 0; i < choices.size(); ++i)
         text += QStringLiteral("\n%1. %2").arg(i + 1).arg(choices.at(i).label);
-    text += QStringLiteral("\nRépondez par le numéro.");
+    text += I18n::text(299810012);
     return text;
 }
 
@@ -746,8 +746,7 @@ void IaMemsService::askWithLibrary(const QString &question)
         if (numeric) {
             if (selected < 1 || selected > roverChoices.size()) {
                 m_pendingGrounding.clear();
-                emit responseReady(QStringLiteral(
-                    "Choisis un numéro entre 1 et %1, ou saisis une nouvelle recherche.")
+                emit responseReady(I18n::text(299810013)
                     .arg(roverChoices.size()));
                 emit statusChanged();
                 return;
@@ -755,9 +754,7 @@ void IaMemsService::askWithLibrary(const QString &question)
             const QVariantMap chosen =
                 MemsDocumentaryRepository::choiceForNumber(roverChoices,trimmed);
             if(chosen.isEmpty()){
-                emit responseReady(QStringLiteral(
-                    "Ce numéro ne correspond à aucune source affichée. "
-                    "Relance une recherche documentaire."));
+                emit responseReady(I18n::text(299810014));
                 emit statusChanged();
                 return;
             }
@@ -794,8 +791,7 @@ void IaMemsService::askWithLibrary(const QString &question)
             MemsDocumentaryRepository documentary;
             if (!documentary.open()) {
                 m_pendingGrounding.clear();
-                emit responseReady(QStringLiteral(
-                    "La base documentaire Rover est indisponible : %1.")
+                emit responseReady(I18n::text(299810015)
                     .arg(documentary.lastError()));
                 emit statusChanged();
                 return;
@@ -827,9 +823,7 @@ void IaMemsService::askWithLibrary(const QString &question)
     if(isNumericSelection && !resolvedDocumentary &&
        !currentComponent.trimmed().isEmpty()){
         m_pendingGrounding.clear();
-        emit responseReady(QStringLiteral(
-            "Ce numéro ne correspond à aucune source affichée. "
-            "Relance une recherche documentaire."));
+        emit responseReady(I18n::text(299810014));
         emit statusChanged();
         return;
     }
@@ -988,8 +982,7 @@ void IaMemsService::askWithLibrary(const QString &question)
         MemsDocumentaryRepository documentary;
         if (!documentary.open()) {
             m_pendingGrounding.clear();
-            emit responseReady(QStringLiteral(
-                "Base documentaire indisponible : %1.")
+            emit responseReady(I18n::text(299810016)
                 .arg(documentary.lastError()));
             emit statusChanged();
             return;
@@ -1067,8 +1060,7 @@ void IaMemsService::askWithLibrary(const QString &question)
             }
             if (choices.isEmpty()) {
                 m_pendingGrounding.clear();
-                emit responseReady(QStringLiteral(
-                    "Aucune rubrique correspondante pour « %1 ».").arg(trimmed));
+                emit responseReady(I18n::text(299810017).arg(trimmed));
                 emit statusChanged();
                 return;
             }
@@ -1096,8 +1088,7 @@ void IaMemsService::askWithLibrary(const QString &question)
         const bool documentaryIntent=explicitDocumentaryRequest || referenceNumber;
         if (documentaryIntent) {
             m_pendingGrounding.clear();
-            emit responseReady(QStringLiteral(
-                "Aucune information correspondante dans la base documentaire installée."));
+            emit responseReady(I18n::text(299810018));
             emit statusChanged();
             return;
         }
@@ -1114,8 +1105,7 @@ void IaMemsService::askWithLibrary(const QString &question)
 
         if (evidence.isEmpty()) {
             m_pendingGrounding.clear();
-            emit responseReady(QStringLiteral(
-                "Aucun texte disponible pour cette rubrique."));
+            emit responseReady(I18n::text(299810019));
             emit statusChanged();
             return;
         }
@@ -1163,8 +1153,7 @@ void IaMemsService::askWithLibrary(const QString &question)
                 const QString emptySubject = selected - 1 < pendingLabels.size()
                     ? pendingLabels.at(selected - 1) : choice.label;
                 m_pendingGrounding.clear();
-                emit responseReady(QStringLiteral(
-                    "Aucun texte disponible pour cette rubrique."));
+                emit responseReady(I18n::text(299810019));
                 emit statusChanged();
                 return;
             }
@@ -1177,8 +1166,7 @@ void IaMemsService::askWithLibrary(const QString &question)
     // menus is active. Never run it as a fresh free-text or ECU query.
     if (isNumericSelection && property("iaStructuredMenuKeys").toStringList().isEmpty()){
         m_pendingGrounding.clear();
-        emit responseReady(QStringLiteral(
-            "Aucun menu numéroté n'est actif. Saisis un sujet pour afficher ses rubriques."));
+        emit responseReady(I18n::text(299810020));
         emit statusChanged();
         return;
     }
@@ -1231,8 +1219,7 @@ void IaMemsService::askWithLibrary(const QString &question)
         !diagnosticRequest && !requestsLiveEcuData && !softwareHelpRequest &&
         !MemsDocumentaryRepository::subjectTerms(trimmed).isEmpty()) {
         m_pendingGrounding.clear();
-        emit responseReady(QStringLiteral(
-            "Aucune rubrique trouvée pour « %1 ».").arg(trimmed));
+        emit responseReady(I18n::text(299810021).arg(trimmed));
         emit statusChanged();
         return;
     }
@@ -1270,7 +1257,7 @@ void IaMemsService::askWithLibrary(const QString &question)
     }
 
     const QString fallback = m_pendingGrounding.trimmed().isEmpty()
-        ? QStringLiteral("L'IA locale n'est pas encore prête.")
+        ? I18n::text(299810022)
         : m_pendingGrounding;
     m_pendingGrounding.clear();
     emit responseReady(fallback);
