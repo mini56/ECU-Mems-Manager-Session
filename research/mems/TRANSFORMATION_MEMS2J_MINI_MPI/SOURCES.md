@@ -6,3 +6,5 @@ Sources publiques évoquées dans les échanges : manuels électriques Rover Min
 Sources retrouvées le 10/12/2026 : https://andrewrevill.co.uk/MapFirmwareLibrary/Rover%20MEMS%202J/ ; https://andrewrevill.co.uk/MEMSMapperEU2.htm (lecture/écriture et cartographies EU2).
 
 Lot 28 : liens primaires Rover Mini, MGF, NXP et photos Revill, témoignage original et limites détaillés dans LOT_28_PREUVES_MATERIELLES.md.
+
+Lot 29 : publication originale Revill 31/05/2025 et fil de décembre 2025, référence LM1964V et Mini Spares : liens et niveaux de preuve dans LOT_29_COMPARAISON_CARTES.md.

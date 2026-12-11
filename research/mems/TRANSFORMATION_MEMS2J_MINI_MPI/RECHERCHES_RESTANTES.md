@@ -26,3 +26,5 @@ Lot 26 : comparer documentation matérielle et faisceaux Mini/VVC ; ne pas assim
 Lot 27 : retrouver les références exactes des schémas et du témoignage, comparer photographies des cartes et références des composants de puissance, tracer TPU 4–7 vers C158. Ne pas traiter les brochages provisoires comme instructions de câblage validées.
 
 Lot 28 : sources Mini et témoignage retrouvés, ne pas refaire. Lot 29 : vues recto/verso complètes de cartes Mini/VVC identifiées ; références drivers, tracé TPU vers C158, fil original différence lambda. Schéma VVC capture indisponible ; numérotation individuelle à vérifier.
+
+Lot 29 : fil lambda original retrouvé, ne pas refaire. Lot 30 : chercher le schéma usine MEMS 2J cité par Revill ; compléter par vues identifiées des cartes si disponibles. Références drivers et tracé TPU/C158 toujours ouverts.

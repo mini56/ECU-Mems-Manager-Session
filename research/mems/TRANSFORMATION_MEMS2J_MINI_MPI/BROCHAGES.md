@@ -31,3 +31,5 @@ Relevés de conversation, à recouper avec les schémas Rover exacts avant tout 
 MKC104292 Mini et MKC104001 MGF : différence de liaison masse signal lambda rapportée dans les travaux Andrew Revill ; pas de contrôle physique ici. Ne pas conclure à l'interchangeabilité. Brochages Rover 200 Vi/BRM, Lotus, Caterham non comparés. Les références web historiques de la conversation ne sont pas des liens persistants ; voir SOURCES.
 
 Lot 28 : confirmation visuelle Rover Mini page 20.2 : 12/13 YN via SJ3 -> C522-2 ; 14/35 YR via SJ1 -> C523-2. MGF quatre injecteurs distincts documentés, numérotation individuelle non vérifiée visuellement. Voir LOT_28_PREUVES_MATERIELLES.md.
+
+Lot 29 : différence lambda MKC104292/MKC104001 documentée par comparaison physique rapportée par Revill le 31/05/2025. Ne pas extrapoler aux autres références ; voir LOT_29_COMPARAISON_CARTES.md.

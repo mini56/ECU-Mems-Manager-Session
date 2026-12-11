@@ -22,3 +22,5 @@ Lot 26 : initialisation identique de quatre canaux TPU dans quatre ASM. Le masqu
 Lot 27 : brochages et regroupement externe rapportés dans le compte rendu du 11/12 ; sources primaires exactes non récupérées dans cette session d'enregistrement. Statut documentaire provisoire, pas de validation physique. Correspondance TPU/broches et identité des étages non démontrées.
 
 Lot 28 : regroupement Mini C158-12/13 via SJ3 et 14/35 via SJ1 confirmé sur image Rover ; quatre injecteurs VVC indépendants documentés par Rover ; témoignage Mini retrouvé (non validation indépendante). NXP figure 11 : TPU4/5/6/7 = broches CPU 12/11/10/9 pour boîtier 132. Photo Revill : NND 100520 Issue A, référence ECU non établie. Drivers et correspondance de bout en bout inconnus.
+
+Lot 29 : témoignage direct publié de Revill sur différence de peuplement lambda entre MKC104292 et MKC104001 retrouvé et lu ; validation indépendante absente. Existence d'un extrait de schéma usine et LM1964V rapportés dans un fil indexé, schéma complet non obtenu. Ne démontre pas l'identité des autres étages ni la conversion.
