@@ -832,11 +832,11 @@ static void composeErrors(QMainWindow *window)
 // Its controls are isolated inside the existing actuator card; the ROSCO
 // controls retain their original labels, wiring and behaviour.
 static QString discrete2JText(const char *fr,const char *en,const char *de,
-    const char *it,const char *es,const char *pt,const char *nl)
+    const char *it,const char *es,const char *pt,const char *nl,const char *ja)
 {
     const QString lang=I18n::language();
     return QString::fromUtf8(lang=="fr"?fr:lang=="de"?de:lang=="it"?it:
-        lang=="es"?es:lang=="pt"?pt:lang=="nl"?nl:en);
+        lang=="es"?es:lang=="pt"?pt:lang=="nl"?nl:lang=="ja"?ja:en);
 }
 static void refreshDiscrete2JButtons(QWidget *panel,MEMSInterface *worker)
 {
@@ -901,15 +901,15 @@ static void buildDiscrete2JControls(QMainWindow *window,QWidget *page,QFrame *le
     status->setWordWrap(true);
     struct Row { quint8 id; QString label; };
     const QList<Row> rows={
-        {0xa1,discrete2JText("Pompe à carburant","Fuel pump","Kraftstoffpumpe","Pompa carburante","Bomba de combustible","Bomba de combustível","Brandstofpomp")},
-        {0xa3,discrete2JText("Relais de climatisation","A/C relay","Klimaanlagenrelais","Relè climatizzatore","Relé de climatización","Relé do ar condicionado","Aircorelais")},
-        {0xa4,discrete2JText("Ventilateur radiateur","Radiator fan","Kühlerlüfter","Ventola radiatore","Ventilador del radiador","Ventoinha do radiador","Radiatorventilator")},
-        {0xa5,discrete2JText("Ventilateur auxiliaire","Auxiliary fan","Zusatzlüfter","Ventola ausiliaria","Ventilador auxiliar","Ventoinha auxiliar","Hulpventilator")},
-        {0xa6,discrete2JText("Chauffage lambda","Lambda heater","Lambdasondenheizung","Riscaldatore lambda","Calefactor lambda","Aquecedor lambda","Lambdaverwarming")},
+        {0xa1,discrete2JText("Pompe à carburant","Fuel pump","Kraftstoffpumpe","Pompa carburante","Bomba de combustible","Bomba de combustível","Brandstofpomp","燃料ポンプ")},
+        {0xa3,discrete2JText("Relais de climatisation","A/C relay","Klimaanlagenrelais","Relè climatizzatore","Relé de climatización","Relé do ar condicionado","Aircorelais","エアコンリレー")},
+        {0xa4,discrete2JText("Ventilateur radiateur","Radiator fan","Kühlerlüfter","Ventola radiatore","Ventilador del radiador","Ventoinha do radiador","Radiatorventilator","ラジエーターファン")},
+        {0xa5,discrete2JText("Ventilateur auxiliaire","Auxiliary fan","Zusatzlüfter","Ventola ausiliaria","Ventilador auxiliar","Ventoinha auxiliar","Hulpventilator","補助ファン")},
+        {0xa6,discrete2JText("Chauffage lambda","Lambda heater","Lambdasondenheizung","Riscaldatore lambda","Calefactor lambda","Aquecedor lambda","Lambdaverwarming","ラムダセンサーヒーター")},
         {0xa7,QStringLiteral("VIS / VVT 1")},
         {0xa8,QStringLiteral("VIS / VVT 2")},
-        {0xa9,discrete2JText("Ventilateur compartiment moteur","Engine bay fan","Motorraumlüfter","Ventola vano motore","Ventilador del vano motor","Ventoinha do compartimento do motor","Motorruimteventilator")},
-        {0xb1,discrete2JText("Purge canister","Canister purge","Aktivkohlebehälter-Spülung","Spurgo canister","Purga del cánister","Purga do canister","Koolstoffilterspoeling")}
+        {0xa9,discrete2JText("Ventilateur compartiment moteur","Engine bay fan","Motorraumlüfter","Ventola vano motore","Ventilador del vano motor","Ventoinha do compartimento do motor","Motorruimteventilator","エンジンルームファン")},
+        {0xb1,discrete2JText("Purge canister","Canister purge","Aktivkohlebehälter-Spülung","Spurgo canister","Purga del cánister","Purga do canister","Koolstoffilterspoeling","キャニスターパージ")}
     };
     int row=0;
     for(const auto &entry:rows){
@@ -957,7 +957,7 @@ static void buildDiscrete2JControls(QMainWindow *window,QWidget *page,QFrame *le
                     "Immobilizzare il veicolo e spegnere il motore. Controllare montaggio, perdite, parti mobili e sicurezza elettrica. Predisporre un isolamento sicuro dell’alimentazione se si perde la comunicazione. Confermare solo se le precauzioni sono rispettate. Test temporizzato (1 s sul PC), poi viene richiesto il ritorno al controllo normale. Verificare fisicamente l’uscita.",
                     "Inmovilice el vehículo y pare el motor. Compruebe el montaje, fugas, piezas móviles y seguridad eléctrica. Prepare una desconexión segura de la alimentación si se pierde la comunicación. Confirme solo si cumple estas precauciones. Prueba temporizada (1 s en el PC), después se solicita el retorno al control normal. Compruebe físicamente la salida.",
                     "Imobilize o veículo e desligue o motor. Verifique a montagem, fugas, peças móveis e segurança elétrica. Prepare um corte seguro da alimentação se perder a comunicação. Confirme apenas se cumprir estas precauções. Teste temporizado (1 s no PC), depois é pedido o retorno ao controlo normal. Verifique fisicamente a saída.",
-                    "Zet het voertuig vast en stop de motor. Controleer montage, lekkage, bewegende onderdelen en elektrische veiligheid. Zorg voor een veilige stroomonderbreking bij communicatieverlies. Bevestig alleen als aan deze voorwaarden is voldaan. Testtijd op de pc: 1 s, daarna wordt terugkeer naar normale regeling gevraagd. Controleer de uitgang fysiek.");
+                    "Zet het voertuig vast en stop de motor. Controleer montage, lekkage, bewegende onderdelen en elektrische veiligheid. Zorg voor een veilige stroomonderbreking bij communicatieverlies. Bevestig alleen als aan deze voorwaarden is voldaan. Testtijd op de pc: 1 s, daarna wordt terugkeer naar normale regeling gevraagd. Controleer de uitgang fysiek.","車両を固定し、エンジンを停止してください。取り付け状態、漏れがないこと、可動部と電気回路の安全を確認してください。通信が失われた場合に安全に電源を遮断できるようにしてください。これらの条件を満たす場合のみ確認してください。テストはPC側で1秒間実行し、その後通常制御への復帰を要求します。出力を実際に確認してください。");
                 if(QMessageBox::question(window,entry.label,precautions,QMessageBox::Yes|QMessageBox::No,
                     QMessageBox::No)!=QMessageBox::Yes)return;
                 // The modal dialog can outlive a connection. Recheck admission.
@@ -1003,12 +1003,12 @@ static void buildDiscrete2JControls(QMainWindow *window,QWidget *page,QFrame *le
             int topology=0,channel=0;
             if(!global){
                 bool ok=false;
-                const auto prompt=discrete2JText("Montage vérifié : nombre de voies logiques d'injection","Verified installation: number of logical injection channels","Geprüfter Aufbau: Anzahl logischer Einspritzkanäle","Impianto verificato: numero di canali logici di iniezione","Montaje verificado: número de canales lógicos de inyección","Montagem verificada: número de canais lógicos de injeção","Gecontroleerde opstelling: aantal logische injectiekanalen");
+                const auto prompt=discrete2JText("Montage vérifié : nombre de voies logiques d'injection","Verified installation: number of logical injection channels","Geprüfter Aufbau: Anzahl logischer Einspritzkanäle","Impianto verificato: numero di canali logici di iniezione","Montaje verificado: número de canales lógicos de inyección","Montagem verificada: número de canais lógicos de injeção","Gecontroleerde opstelling: aantal logische injectiekanalen","取り付け確認済み：論理噴射チャンネル数");
                 const QStringList choices{QStringLiteral("4"),QStringLiteral("6")};
                 const auto selected=QInputDialog::getItem(window,button->text(),prompt,choices,0,false,&ok);
                 if(!ok||!ready()||epoch!=panel->property("discreteEpoch").toULongLong())return;
                 topology=selected.toInt();
-                const auto label=discrete2JText("Voie logique vérifiée (pas un numéro de cylindre)","Verified logical channel (not a cylinder number)","Geprüfter logischer Kanal (keine Zylindernummer)","Canale logico verificato (non numero cilindro)","Canal lógico verificado (no número de cilindro)","Canal lógico verificado (não número de cilindro)","Gecontroleerd logisch kanaal (geen cilindernummer)");
+                const auto label=discrete2JText("Voie logique vérifiée (pas un numéro de cylindre)","Verified logical channel (not a cylinder number)","Geprüfter logischer Kanal (keine Zylindernummer)","Canale logico verificato (non numero cilindro)","Canal lógico verificado (no número de cilindro)","Canal lógico verificado (não número de cilindro)","Gecontroleerd logisch kanaal (geen cilindernummer)","確認済みの論理チャンネル（気筒番号ではありません）");
                 channel=QInputDialog::getInt(window,button->text(),label,1,1,id==0xc1?topology/2:topology,1,&ok);
                 if(!ok||!ready()||epoch!=panel->property("discreteEpoch").toULongLong())return;
             }
@@ -1019,7 +1019,7 @@ static void buildDiscrete2JControls(QMainWindow *window,QWidget *page,QFrame *le
                 "Richiedere il ritorno globale al controllo normale e chiudere la sessione diagnostica? Non è un isolamento elettrico.",
                 "¿Solicitar el retorno global al control normal y cerrar la sesión de diagnóstico? No es aislamiento eléctrico.",
                 "Solicitar o retorno global ao controlo normal e fechar a sessão de diagnóstico? Não é isolamento elétrico.",
-                "Globale normale regeling aanvragen en diagnosesessie sluiten? Dit is geen elektrische uitschakeling."):
+                "Globale normale regeling aanvragen en diagnosesessie sluiten? Dit is geen elektrische uitschakeling.","全体を通常制御に戻し、診断セッションを終了しますか？ 電源の遮断ではありません。"):
                 discrete2JText(
                 "Moteur arrêté, véhicule immobilisé, montage et voie vérifiés. Utiliser une charge de test adaptée, alimentation carburant neutralisée, protection indépendante contre une activation prolongée et coupure électrique sûre. Un clic = une demande, sans répétition automatique. Confirmer ces conditions.",
                 "Engine stopped, vehicle immobilised, verified circuit and channel. Use a suitable test load, disable fuel supply, use independent protection against prolonged activation and safe power isolation. One click = one request, no automatic retry. Confirm these conditions.",
@@ -1027,7 +1027,7 @@ static void buildDiscrete2JControls(QMainWindow *window,QWidget *page,QFrame *le
                 "Motore spento, veicolo immobilizzato, circuito e canale verificati. Carico di prova adeguato, alimentazione carburante disattivata, protezione indipendente contro attivazione prolungata e isolamento sicuro. Una richiesta per clic, nessuna ripetizione. Confermare.",
                 "Motor parado, vehículo inmovilizado, circuito y canal verificados. Carga de prueba adecuada, alimentación de combustible desactivada, protección independiente contra activación prolongada y corte eléctrico seguro. Una solicitud por clic, sin repetición. Confirmar.",
                 "Motor parado, veículo imobilizado, circuito e canal verificados. Carga de teste adequada, alimentação de combustível desativada, proteção independente contra ativação prolongada e corte elétrico seguro. Um pedido por clique, sem repetição. Confirmar.",
-                "Motor uit, voertuig vastgezet, circuit en kanaal gecontroleerd. Geschikte testbelasting, brandstoftoevoer uitgeschakeld, onafhankelijke bescherming tegen langdurige activering en veilige stroomonderbreking. Eén aanvraag per klik, geen herhaling. Bevestig.");
+                "Motor uit, voertuig vastgezet, circuit en kanaal gecontroleerd. Geschikte testbelasting, brandstoftoevoer uitgeschakeld, onafhankelijke bescherming tegen langdurige activering en veilige stroomonderbreking. Eén aanvraag per klik, geen herhaling. Bevestig.","エンジン停止、車両固定、取り付けとチャンネル確認済み。適切な試験負荷を使用し、燃料供給を停止し、長時間の作動に対する独立した保護と安全な電源遮断手段を用意してください。1クリックにつき1回の要求で、自動再送はありません。これらの条件を確認してください。");
             if(QMessageBox::question(window,button->text(),precautions,QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;
             if(!ready()||epoch!=panel->property("discreteEpoch").toULongLong())return;
             const auto accepted=worker->request2JMaintenanceActuator(id,channel,topology,true);
@@ -1080,7 +1080,7 @@ static void buildDiscrete2JControls(QMainWindow *window,QWidget *page,QFrame *le
             "Quadro acceso, veicolo o banco in sicurezza, motore spento. Controllare montaggio, corsa libera e interruzione sicura dell'alimentazione. Il test richiede poi il controllo normale. Verificare fisicamente il movimento.",
             "Contacto puesto, vehículo o banco asegurado, motor parado. Compruebe montaje, recorrido libre y desconexión segura. Después se solicita control normal. Verifique físicamente el movimiento.",
             "Ignição ligada, veículo ou bancada seguros, motor parado. Verifique montagem, curso livre e corte seguro da alimentação. Depois é pedido o controlo normal. Verifique fisicamente o movimento.",
-            "Contact aan, voertuig of testbank beveiligd, motor uit. Controleer montage, vrije slag en veilige stroomonderbreking. Daarna wordt normale regeling gevraagd. Controleer de beweging fysiek.");
+            "Contact aan, voertuig of testbank beveiligd, motor uit. Controleer montage, vrije slag en veilige stroomonderbreking. Daarna wordt normale regeling gevraagd. Controleer de beweging fysiek.","イグニッションON、車両固定または安全な試験台、エンジン停止。ステッピングモーターが正しく取り付けられ、自由に動き、安全に電源を遮断できることを確認してください。テスト後は通常制御への復帰を要求します。実際の動きを確認してください。");
         // One explicit physical-safety confirmation per live connection.
         // Do not persist it across an epoch change or a recovery warning.
         if(!panel->property("iac2JPrecautionsConfirmed").toBool()&&
@@ -1132,7 +1132,7 @@ static void buildDiscrete2JControls(QMainWindow *window,QWidget *page,QFrame *le
                     "Controllo normale non garantito: mettere in sicurezza il veicolo e verificare fisicamente l’uscita prima di ricollegarsi.",
                     "Control normal no garantizado: asegure el vehículo y compruebe físicamente la salida antes de reconectar.",
                     "Controlo normal não garantido: proteja o veículo e verifique fisicamente a saída antes de voltar a ligar.",
-                    "Normale regeling niet gegarandeerd: beveilig het voertuig en controleer de uitgang vóór opnieuw verbinden."));
+                    "Normale regeling niet gegarandeerd: beveilig het voertuig en controleer de uitgang vóór opnieuw verbinden.","通常制御への復帰は保証されません。再接続する前に車両を安全な状態にし、出力を実際に確認してください。"));
                 // The result may arrive after the disconnect handler hid the panel.
                 // Keep the safety warning visible even when another page is selected.
                 if(window->isVisible()){
@@ -1142,14 +1142,14 @@ static void buildDiscrete2JControls(QMainWindow *window,QWidget *page,QFrame *le
                     warning->open();
                 }
             }else if(id==Mems2JProtocol::globalActuatorReleaseId()&&result.value("release_verified").toBool()){
-                status->setText(discrete2JText("Libération globale confirmée logiquement. Session fermée.","Global release logically confirmed. Session closed.","Globale Freigabe logisch bestätigt. Sitzung beendet.","Rilascio globale confermato logicamente. Sessione chiusa.","Liberación global confirmada lógicamente. Sesión cerrada.","Libertação global confirmada logicamente. Sessão fechada.","Globale vrijgave logisch bevestigd. Sessie gesloten."));
+                status->setText(discrete2JText("Libération globale confirmée logiquement. Session fermée.","Global release logically confirmed. Session closed.","Globale Freigabe logisch bestätigt. Sitzung beendet.","Rilascio globale confermato logicamente. Sessione chiusa.","Liberación global confirmada lógicamente. Sesión cerrada.","Libertação global confirmada logicamente. Sessão fechada.","Globale vrijgave logisch bevestigd. Sessie gesloten.","全体の解除を論理的に確認しました。セッションを終了しました。"));
                 if(window->isVisible()){
                     auto *notice=new QMessageBox(QMessageBox::Information,QStringLiteral("MEMS 2J"),status->text(),QMessageBox::Ok,window);
                     notice->setAttribute(Qt::WA_DeleteOnClose);notice->open();
                 }
             }else if((id==0xc1||id==0xc2)&&start.value("acknowledged").toBool()){
-                status->setText(id==0xc1?discrete2JText("Routine bobine terminée. Effet électrique non vérifié.","Coil routine returned. Electrical effect not verified.","Spulenroutine beendet. Elektrische Wirkung nicht geprüft.","Routine bobina terminata. Effetto elettrico non verificato.","Rutina de bobina terminada. Efecto eléctrico no verificado.","Rotina da bobina concluída. Efeito elétrico não verificado.","Bobineroutine beëindigd. Elektrisch effect niet gecontroleerd."):
-                    discrete2JText("Demande injecteur acquittée. Fin de l'impulsion non vérifiée.","Injector request acknowledged. End of pulse not verified.","Einspritzanforderung quittiert. Impulsende nicht geprüft.","Richiesta iniettore accettata. Fine impulso non verificata.","Solicitud de inyector aceptada. Fin del impulso no verificado.","Pedido de injetor aceite. Fim do impulso não verificado.","Injectoraanvraag bevestigd. Einde puls niet gecontroleerd."));
+                status->setText(id==0xc1?discrete2JText("Routine bobine terminée. Effet électrique non vérifié.","Coil routine returned. Electrical effect not verified.","Spulenroutine beendet. Elektrische Wirkung nicht geprüft.","Routine bobina terminata. Effetto elettrico non verificato.","Rutina de bobina terminada. Efecto eléctrico no verificado.","Rotina da bobina concluída. Efeito elétrico não verificado.","Bobineroutine beëindigd. Elektrisch effect niet gecontroleerd.","点火コイルのルーチンが終了しました。電気的な作動は未確認です。"):
+                    discrete2JText("Demande injecteur acquittée. Fin de l'impulsion non vérifiée.","Injector request acknowledged. End of pulse not verified.","Einspritzanforderung quittiert. Impulsende nicht geprüft.","Richiesta iniettore accettata. Fine impulso non verificata.","Solicitud de inyector aceptada. Fin del impulso no verificado.","Pedido de injetor aceite. Fim do impulso não verificado.","Injectoraanvraag bevestigd. Einde puls niet gecontroleerd.","インジェクター要求は受理されました。パルスの終了は未確認です。"));
                 if(result.contains("coil_charge_raw"))
                     status->setText(status->text()+QStringLiteral(" C1: ")+QString::number(result.value("coil_charge_raw").toInt()));
             }else if(id==0xb2&&result.value("release_verified").toBool()){
@@ -1160,7 +1160,7 @@ static void buildDiscrete2JControls(QMainWindow *window,QWidget *page,QFrame *le
                     "Controllo normale IAC confermato logicamente. Verificare il movimento fisico.",
                     "Control normal IAC confirmado lógicamente. Verificar el movimiento físico.",
                     "Controlo normal IAC confirmado logicamente. Verificar o movimento físico.",
-                    "Normale IAC-regeling logisch bevestigd. Fysieke beweging controleren."));
+                    "Normale IAC-regeling logisch bevestigd. Fysieke beweging controleren.","IACの通常制御への復帰を論理的に確認しました。実際の移動は要確認です。"));
             }else if(result.value("release_accepted").toBool()){
                 const bool normal=release.value("observed_state").toInt()==int(Mems2JProtocol::DiscreteOutputState::Normal);
                 status->setText(normal?discrete2JText(
@@ -1170,7 +1170,7 @@ static void buildDiscrete2JControls(QMainWindow *window,QWidget *page,QFrame *le
                     "Controllo normale confermato logicamente. Stato elettrico non verificato.",
                     "Control normal confirmado lógicamente. Estado eléctrico no verificado.",
                     "Controlo normal confirmado logicamente. Estado elétrico não verificado.",
-                    "Normale regeling logisch bevestigd. Elektrische toestand niet gecontroleerd."):
+                    "Normale regeling logisch bevestigd. Elektrische toestand niet gecontroleerd.","通常制御への復帰を論理的に確認しました。電気的な状態は未確認です。"):
                     discrete2JText(
                     "Retour normal acquitté. État logique et électrique non vérifiés.",
                     "Return to normal acknowledged. Logical and electrical state not verified.",
@@ -1178,10 +1178,10 @@ static void buildDiscrete2JControls(QMainWindow *window,QWidget *page,QFrame *le
                     "Ritorno al normale controllo accettato. Stato logico ed elettrico non verificato.",
                     "Retorno al control normal aceptado. Estado lógico y eléctrico no verificado.",
                     "Retorno ao controlo normal aceite. Estado lógico e elétrico não verificado.",
-                    "Terugkeer naar normale regeling bevestigd. Logische en elektrische toestand niet gecontroleerd."));
+                    "Terugkeer naar normale regeling bevestigd. Logische en elektrische toestand niet gecontroleerd.","通常制御への復帰要求は受理されました。論理状態と電気状態は未確認です。"));
             }else if(!start.value("may_have_sent").toBool()||start.value("refused").toBool()){
                 status->setText(result.value("interrupted").toBool()?
-                    discrete2JText("Test annulé avant activation.","Test cancelled before activation.","Test vor Aktivierung abgebrochen.","Test annullato prima dell’attivazione.","Prueba cancelada antes de la activación.","Teste cancelado antes da ativação.","Test geannuleerd vóór activering."):
+                    discrete2JText("Test annulé avant activation.","Test cancelled before activation.","Test vor Aktivierung abgebrochen.","Test annullato prima dell’attivazione.","Prueba cancelada antes de la activación.","Teste cancelado antes da ativação.","Test geannuleerd vóór activering.","作動前にテストが中止されました。"):
                     I18n::text(2972423));
             }else status->setText(I18n::text(2972424));
             refreshDiscrete2JButtons(panel,worker);
@@ -1260,7 +1260,7 @@ static QString idleMonitor2JHelp(const QString &key){
         "0 inattivo; 1 senza controllo risposta; 2 ricerca aumento giri; 3 ricerca riduzione giri; 4 minimo stabilizzato. Altri codici non interpretati.",
         "0 inactivo; 1 sin control de respuesta; 2 busca aumento de régimen; 3 busca descenso de régimen; 4 ralentí estabilizado. Otros códigos sin interpretar.",
         "0 inativo; 1 sem controlo de resposta; 2 procura aumento de rotação; 3 procura redução de rotação; 4 ralenti estabilizado. Outros códigos sem interpretação.",
-        "0 inactief; 1 zonder responscontrole; 2 zoekt toerentalstijging; 3 zoekt toerentaldaling; 4 stationair gestabiliseerd. Andere codes zonder interpretatie.");
+        "0 inactief; 1 zonder responscontrole; 2 zoekt toerentalstijging; 3 zoekt toerentaldaling; 4 stationair gestabiliseerd. Andere codes zonder interpretatie.","0：非作動、1：応答監視なし、2：回転数上昇を探索、3：回転数低下を探索、4：アイドル安定。その他のコードは解釈せず保持します。");
     if(key==QStringLiteral("idle_learned_base_steps"))return discrete2JText(
         "Position de base mémorisée par l’apprentissage du ralenti, en pas. Distincte de la position instantanée ; ne mesure pas la course mécanique.",
         "Base position stored by idle learning, in steps. Separate from current position; not a measurement of mechanical travel.",
@@ -1268,7 +1268,7 @@ static QString idleMonitor2JHelp(const QString &key){
         "Posizione base memorizzata dall’apprendimento minimo, in passi. Distinta dalla posizione attuale; non misura la corsa meccanica.",
         "Posición base memorizada por el aprendizaje del ralentí, en pasos. Distinta de la posición actual; no mide el recorrido mecánico.",
         "Posição base memorizada pela aprendizagem do ralenti, em passos. Distinta da posição atual; não mede o curso mecânico.",
-        "Door stationair leren opgeslagen basispositie, in stappen. Niet de actuele positie of een meting van de mechanische slag.");
+        "Door stationair leren opgeslagen basispositie, in stappen. Niet de actuele positie of een meting van de mechanische slag.","アイドル学習で記憶された基準位置（ステップ）。現在位置とは異なり、機械的なストロークを測定するものではありません。");
     if(key==QStringLiteral("idle_learning_authorized"))return discrete2JText(
         "Autorisation interne d'apprendre la position de base du ralenti. Non ne signifie pas un échec.",
         "Internal permission to learn the base idle position. No does not mean failure.",
@@ -1276,7 +1276,7 @@ static QString idleMonitor2JHelp(const QString &key){
         "Autorizzazione interna ad apprendere la posizione base del minimo. No non indica un guasto.",
         "Autorización interna para aprender la posición base del ralentí. No no indica fallo.",
         "Autorização interna para aprender a posição base do ralenti. Não não indica falha.",
-        "Interne toestemming om de basisstationairpositie te leren. Nee betekent geen storing.");
+        "Interne toestemming om de basisstationairpositie te leren. Nee betekent geen storing.","アイドル基準位置の学習に対する内部許可。「いいえ」は学習失敗を意味しません。");
     if(key==QStringLiteral("idle_learning_phase"))return discrete2JText(
         "Code de l'automate d'apprentissage (0 à 5 documentés). Un code seul ne prouve pas une position apprise.",
         "Learning state-machine code (0 to 5 documented). A code alone does not prove a learned position.",
@@ -1284,7 +1284,7 @@ static QString idleMonitor2JHelp(const QString &key){
         "Codice automa apprendimento (0–5 documentati). Il codice non prova una posizione appresa.",
         "Código del autómata de aprendizaje (0 a 5 documentados). No demuestra una posición aprendida.",
         "Código do autómato de aprendizagem (0 a 5 documentados). Não prova uma posição aprendida.",
-        "Code van leerautomaat (0–5 gedocumenteerd). De code bewijst geen aangeleerde positie.");
+        "Code van leerautomaat (0–5 gedocumenteerd). De code bewijst geen aangeleerde positie.","学習ステートマシンのコード（0～5は確認済み）。コードだけでは位置の学習完了を証明できません。");
     if(key==QStringLiteral("iac_monitor_pass_signal")||key==QStringLiteral("iac_monitor_abort_signal"))
         return discrete2JText(
         "Signal du moniteur interne de réponse du moteur pas à pas. Distinct du déplacement forcé B2 et du test de régulation. Ni mesure mécanique ni DTC autonome.",
@@ -1293,12 +1293,12 @@ static QString idleMonitor2JHelp(const QString &key){
         "Segnale del monitor interno del passo-passo. Distinto da forzatura B2 e test minimo. Non è misura meccanica né DTC autonomo.",
         "Señal del monitor interno del motor paso a paso. Distinta del forzado B2 y la prueba de ralentí. No es medida mecánica ni DTC independiente.",
         "Sinal do monitor interno do motor passo a passo. Distinto do forçamento B2 e teste de ralenti. Não é medida mecânica nem DTC independente.",
-        "Signaal van interne stappenmotorbewaking. Los van B2-forcering en stationairtest. Geen mechanische meting of zelfstandige DTC.");
+        "Signaal van interne stappenmotorbewaking. Los van B2-forcering en stationairtest. Geen mechanische meting of zelfstandige DTC.","ステッピングモーター応答の内部監視信号。B2の強制作動や制御テストとは異なります。機械的測定でも独立したDTCでもありません。");
     return Mems2JRowHelp::text(key);
 }
 static QString idleMonitor2JSection(bool learning){
-    return learning?discrete2JText("APPRENTISSAGE DU RALENTI","IDLE LEARNING","LEERLAUFLERNEN","APPRENDIMENTO MINIMO","APRENDIZAJE DEL RALENTÍ","APRENDIZAGEM DO RALENTI","STATIONAIR LEREN"):
-        discrete2JText("SURVEILLANCE DU RALENTI","IDLE MONITORING","LEERLAUFÜBERWACHUNG","MONITORAGGIO MINIMO","SUPERVISIÓN DEL RALENTÍ","MONITORIZAÇÃO DO RALENTI","STATIONAIRBEWAKING");
+    return learning?discrete2JText("APPRENTISSAGE DU RALENTI","IDLE LEARNING","LEERLAUFLERNEN","APPRENDIMENTO MINIMO","APRENDIZAJE DEL RALENTÍ","APRENDIZAGEM DO RALENTI","STATIONAIR LEREN","アイドル学習"):
+        discrete2JText("SURVEILLANCE DU RALENTI","IDLE MONITORING","LEERLAUFÜBERWACHUNG","MONITORAGGIO MINIMO","SUPERVISIÓN DEL RALENTÍ","MONITORIZAÇÃO DO RALENTI","STATIONAIRBEWAKING","アイドル監視");
 }
 static QWidget *build2JIdleMonitor(QWidget *parent){
     auto *panel=new QScrollArea(parent);
@@ -1843,7 +1843,7 @@ static void composeInteractive(QMainWindow *window)
         if(authenticated&&Mems2JProtocol::interactiveRequiresConfirmation(request)){
             if(Mems2JProtocol::interactiveIgnitionRequest(request)){
                 bool ok=false;
-                const auto prompt=discrete2JText("Montage vérifié : nombre de voies logiques d'injection","Verified installation: number of logical injection channels","Geprüfter Aufbau: Anzahl logischer Einspritzkanäle","Impianto verificato: numero di canali logici di iniezione","Montaje verificado: número de canales lógicos de inyección","Montagem verificada: número de canais lógicos de injeção","Gecontroleerde opstelling: aantal logische injectiekanalen");
+                const auto prompt=discrete2JText("Montage vérifié : nombre de voies logiques d'injection","Verified installation: number of logical injection channels","Geprüfter Aufbau: Anzahl logischer Einspritzkanäle","Impianto verificato: numero di canali logici di iniezione","Montaje verificado: número de canales lógicos de inyección","Montagem verificada: número de canais lógicos de injeção","Gecontroleerde opstelling: aantal logische injectiekanalen","取り付け確認済み：論理噴射チャンネル数");
                 const auto selected=QInputDialog::getItem(window,QStringLiteral("MEMS 2J"),prompt,
                     QStringList{QStringLiteral("4"),QStringLiteral("6")},0,false,&ok);
                 if(!ok)return;
@@ -1856,7 +1856,7 @@ static void composeInteractive(QMainWindow *window)
                 "Motore spento, veicolo o banco in sicurezza. Circuito, canale e corsa verificati. Carico adeguato, carburante disattivato, protezione indipendente contro attivazione prolungata e isolamento sicuro. La manutenzione può cancellare errori o adattamenti. Confermare condizioni e comando.",
                 "Motor parado, vehículo o banco asegurado. Circuito, canal y recorrido verificados. Carga adecuada, combustible desactivado, protección independiente contra activación prolongada y corte eléctrico seguro. El mantenimiento puede borrar fallos o adaptaciones. Confirme condiciones y comando.",
                 "Motor parado, veículo ou bancada seguros. Circuito, canal e curso verificados. Carga adequada, combustível desativado, proteção independente contra ativação prolongada e corte seguro. A manutenção pode apagar falhas ou adaptações. Confirme condições e comando.",
-                "Motor uit, voertuig of testbank beveiligd. Circuit, kanaal en slag gecontroleerd. Geschikte testbelasting, brandstoftoevoer uitgeschakeld, onafhankelijke bescherming tegen langdurige activering en veilige stroomonderbreking. Onderhoud kan fouten of aanpassingen wissen. Bevestig voorwaarden en opdracht.");
+                "Motor uit, voertuig of testbank beveiligd. Circuit, kanaal en slag gecontroleerd. Geschikte testbelasting, brandstoftoevoer uitgeschakeld, onafhankelijke bescherming tegen langdurige activering en veilige stroomonderbreking. Onderhoud kan fouten of aanpassingen wissen. Bevestig voorwaarden en opdracht.","エンジン停止、車両固定または安全な試験台。取り付け、チャンネル、ストロークを確認済み。適切な試験負荷、燃料供給停止、長時間の作動に対する独立した保護、安全な電源遮断手段を用意してください。整備操作によって故障履歴や学習値が消去される場合があります。これらの条件と入力したコマンドを確認してください。");
             if(QMessageBox::question(window,QString::fromLatin1(request.toHex(' ').toUpper()),
                 precautions,QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;
         }
@@ -2483,9 +2483,9 @@ void update2JIdleMonitoring(QMainWindow *window,const QVariantMap &values,bool o
             QString shown=QStringLiteral("--");
             if(known)shown=row.type==0?I18n::text(asserted?29038:29039):
                 QString::number(values.value(key).toInt());
-            if(known&&row.type==2)shown+=QStringLiteral(" ")+discrete2JText("tr/min","rpm","U/min","giri/min","rpm","rpm","t/min");
+            if(known&&row.type==2)shown+=QStringLiteral(" ")+discrete2JText("tr/min","rpm","U/min","giri/min","rpm","rpm","t/min","rpm");
             if(known&&row.type==3)shown=QString::number(values.value(key).toDouble(),'f',1)+QStringLiteral(" ")+
-                discrete2JText("pas","steps","Schritte","passi","pasos","passos","stappen");
+                discrete2JText("pas","steps","Schritte","passi","pasos","passos","stappen","ステップ");
             if(label->text()!=shown)label->setText(shown);
         }
     }
