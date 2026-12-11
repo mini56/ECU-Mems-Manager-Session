@@ -16,3 +16,5 @@ Lot 23 : Mini et VVC KSJBP partagent les angles des quatre cylindres et correcti
 Lot 24 : trois modes d'injection avec mêmes constantes internes et logique de sélection homologue sur quatre ROM Mini/VVC. Le nombre de sorties et la correspondance des canaux physiques restent à démontrer.
 
 Lot 25 : traitement interne de quatre canaux TPU (4–7) dans les routines Mini/VVC comparées ; intervalles 180/360/720 degrés confirmés. Ne démontre pas quatre sorties physiques ni conversion réalisable.
+
+Lot 26 : initialisation identique de quatre canaux TPU dans quatre ASM. Le masque sf_inj_firing_pos n'est pas un masque de présence physique (XF3 + ASM ADJMP002/KSJBP007). Câblage et étages de puissance non démontrés.

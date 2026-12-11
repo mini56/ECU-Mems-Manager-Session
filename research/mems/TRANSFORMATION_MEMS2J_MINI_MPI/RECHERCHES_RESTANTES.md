@@ -20,3 +20,5 @@ Lot 23 : paramètres de base comparés ; poursuivre par comparaison des tables e
 Lot 24 : ne pas répéter la comparaison des états 1/2/3 ; poursuivre vers les tables de canaux et routines TPU, vérifier l'échelle de correction 1000/10000 avant interprétation.
 
 Lot 25 : poursuivre sur initialisation TPU, masques d'activation et correspondance physique ; distinction matériel/configuration non résolue.
+
+Lot 26 : comparer documentation matérielle et faisceaux Mini/VVC ; ne pas assimiler sf_inj_firing_pos à un masque de peuplement. Écriture permanente de calibration toujours non démontrée.

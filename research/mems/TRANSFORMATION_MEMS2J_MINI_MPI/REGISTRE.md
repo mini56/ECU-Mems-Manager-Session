@@ -31,3 +31,5 @@ Lire RESULTATS_CONFIRMES et RECHERCHES_RESTANTES avant chaque nouveau lot. Ajout
 | 24 | Comparaison de quatre ASM Mini/VVC : sélection des trois modes et intervalles internes homologues ; affectation physique des sorties non résolue. Voir LOT_24_STRATEGIES_INJECTION.md |
 
 | 25 | Quatre canaux internes TPU et routines homologues Mini/VVC ; échelle angulaire confirmée par XF3 ; câblage réel non résolu. Voir LOT_25_CANAUX_TPU.md |
+
+| 26 | Initialisation TPU commune 4/4 ; masque candidat identifié comme sélection début/fin d'injection et non présence physique. Voir LOT_26_INITIALISATION_TPU.md |
