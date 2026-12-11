@@ -33,3 +33,5 @@ Lire RESULTATS_CONFIRMES et RECHERCHES_RESTANTES avant chaque nouveau lot. Ajout
 | 25 | Quatre canaux internes TPU et routines homologues Mini/VVC ; échelle angulaire confirmée par XF3 ; câblage réel non résolu. Voir LOT_25_CANAUX_TPU.md |
 
 | 26 | Initialisation TPU commune 4/4 ; masque candidat identifié comme sélection début/fin d'injection et non présence physique. Voir LOT_26_INITIALISATION_TPU.md |
+
+| 27 | Comparaison documentaire des faisceaux : quatre broches injection C158 12/13/14/35, regroupement Mini rapporté ; étages internes non identifiés. Voir LOT_27_ETAGES_PUISSANCE.md |

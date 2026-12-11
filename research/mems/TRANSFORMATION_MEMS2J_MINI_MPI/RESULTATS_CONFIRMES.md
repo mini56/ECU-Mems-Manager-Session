@@ -18,3 +18,5 @@ Lot 24 : trois modes d'injection avec mêmes constantes internes et logique de s
 Lot 25 : traitement interne de quatre canaux TPU (4–7) dans les routines Mini/VVC comparées ; intervalles 180/360/720 degrés confirmés. Ne démontre pas quatre sorties physiques ni conversion réalisable.
 
 Lot 26 : initialisation identique de quatre canaux TPU dans quatre ASM. Le masque sf_inj_firing_pos n'est pas un masque de présence physique (XF3 + ASM ADJMP002/KSJBP007). Câblage et étages de puissance non démontrés.
+
+Lot 27 : brochages et regroupement externe rapportés dans le compte rendu du 11/12 ; sources primaires exactes non récupérées dans cette session d'enregistrement. Statut documentaire provisoire, pas de validation physique. Correspondance TPU/broches et identité des étages non démontrées.

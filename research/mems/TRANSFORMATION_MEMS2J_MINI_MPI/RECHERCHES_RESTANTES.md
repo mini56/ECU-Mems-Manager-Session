@@ -22,3 +22,5 @@ Lot 24 : ne pas répéter la comparaison des états 1/2/3 ; poursuivre vers les 
 Lot 25 : poursuivre sur initialisation TPU, masques d'activation et correspondance physique ; distinction matériel/configuration non résolue.
 
 Lot 26 : comparer documentation matérielle et faisceaux Mini/VVC ; ne pas assimiler sf_inj_firing_pos à un masque de peuplement. Écriture permanente de calibration toujours non démontrée.
+
+Lot 27 : retrouver les références exactes des schémas et du témoignage, comparer photographies des cartes et références des composants de puissance, tracer TPU 4–7 vers C158. Ne pas traiter les brochages provisoires comme instructions de câblage validées.
