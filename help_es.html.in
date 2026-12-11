@@ -31,6 +31,8 @@ small{color:#aebcc5}
 <p>Conecte una interfaz de diagnóstico compatible al vehículo y seleccione el puerto serie correcto en Opciones → Modificar ajustes. Ponga el contacto y pulse Conectar. Los indicadores muestran el estado de comunicación. Pulse Desconectar para terminar la sesión. Si se pierde la comunicación al quitar el contacto, el programa detiene la consulta y puede volver a conectar.</p>
 
 
+<div class="tip"><b>Identificación de la ECU:</b> Windows reconoce el adaptador USB y el puerto COM, pero solo una <b>conexión correcta con la ECU</b> confirma la comunicación con la centralita. Tras conectar, el identificador de la ECU y los datos recibidos permiten identificar la familia MEMS y las funciones disponibles. La prueba USB siguiente no envía comandos a la ECU.</div>
+
 <h2 id="chapter-usb">Prueba del cable USB — reconocimiento del adaptador y del puerto COM</h2>
 <p>Abra <b>Prueba de cable USB</b> en el menú lateral. La tabla muestra el puerto COM, el tipo de adaptador, los identificadores <b>VID/PID</b> y la descripción facilitada por Windows. Se reconocen, cuando hay datos disponibles, familias como FTDI FT232, Prolific PL2303, CH340/CH341 y Silicon Labs CP210x.</p>
 <p><b>Actualizar</b> renueva la lista. <b>Vigilar una conexión (15 s)</b> detecta el nuevo puerto al conectar el cable. Para <b>Probar la apertura del puerto</b>, seleccione una fila y realice la prueba con la sesión ECU desconectada. Esta prueba no envía comandos a la ECU.</p>
@@ -41,6 +43,7 @@ small{color:#aebcc5}
 
 <h2 id="chapter-2">2. Pestaña Vista general</h2>
 <p>Es la pantalla inicial. Muestra indicadores en directo del régimen, presión del colector, temperaturas, tensión de batería, mariposa, sonda lambda, ralentí y encendido. Los colores de advertencia se mantienen en el tema oscuro.</p>
+<p>La interfaz sigue siendo adaptable. El tema oscuro conserva las zonas rojas de advertencia y las zonas verdes de funcionamiento normal, adaptando los indicadores y el texto al fondo oscuro. Las temperaturas corresponden al refrigerante y al aire de admisión. Los valores recibidos e interpretados no son consignas que se deban aplicar.</p>
 
 
 <p>Los indicadores muestran las medidas recibidas, sus unidades y un historial corto de aproximadamente dos minutos. El estado general aparece en un panel específico.</p><p><b>Indicadores de la vista general</b></p>
@@ -185,13 +188,20 @@ small{color:#aebcc5}
 <p>Confirme el cambio de tema o idioma en Opciones: Manager se reinicia automáticamente. Se solicita confirmación si hay una ECU conectada o una grabación activa.</p>
 
 <h2 id="chapter-17">17. Idioma</h2>
-<p>La interfaz admite francés, inglés, español, italiano, portugués y alemán. La elección se guarda en los ajustes de SESSION.</p>
+<p>La interfaz admite francés, inglés, español, italiano, portugués, alemán, neerlandés y japonés. La elección se guarda en los ajustes de SESSION.</p>
 
 <h2 id="chapter-18">18. Familias ECU admitidas</h2>
 <p>Manager admite Rover MEMS <b>1.2, 1.3, 1.6, 1.9, 2J y 3</b>. Pulse <b>Conectar</b>; las funciones disponibles dependen de la ECU conectada. Queda pendiente la validación física de las familias más recientes.</p>
 <div class="tip"><b>Inmovilizador Lucas 5AS:</b> en <b>Otros calculadores</b>, pulse <b>Conectar</b> y después <b>Leer estados</b> o <b>Seguimiento en directo</b>. Las pruebas del claxon, LED y luces de emergencia piden una confirmación que explica su efecto. Puede guardar el registro. Falta validar el hardware; la programación de mandos aún no está disponible.</div>
 <h2 id="chapter-19">19. Guía básica de diagnóstico</h2>
-<p>Sin comunicación: comprobar contacto, puerto, cable, alimentación y masas de la ECU. MAP anómalo: comprobar manguera de vacío, colector y sensor. Ralentí inestable: revisar interruptor, IAC, fugas, temperatura y correcciones de combustible. Fallo lambda: comprobar calentamiento, cableado, tensión y bucle cerrado. Bobina: comprobar batería, primario y conexiones.</p>
+<table>
+<tr><th>Síntoma</th><th>Comprobaciones</th></tr>
+<tr><td>Sin comunicación</td><td>Contacto, puerto serie correcto, cable de diagnóstico, alimentación y masas de la ECU.</td></tr>
+<tr><td>MAP anómalo</td><td>Manguera de vacío, conexión al colector y medición MAP.</td></tr>
+<tr><td>Ralentí inestable</td><td>Interruptor de ralentí, posición IAC, entradas de aire, temperatura del motor y correcciones de combustible.</td></tr>
+<tr><td>Fallo lambda</td><td>Calentamiento de la sonda, cableado, actividad de tensión y estado del bucle cerrado.</td></tr>
+<tr><td>Tiempo de carga de bobina anómalo</td><td>Tensión de batería, circuito primario, bobina y cableado.</td></tr>
+</table>
 
 <h2 id="chapter-20">20. Cierre del programa</h2>
 <p>El programa interrumpe los intentos automáticos de reconexión durante el cierre para evitar bloqueos por pérdida de comunicación.</p>
@@ -224,7 +234,9 @@ small{color:#aebcc5}
 <p><b>Ampliar imágenes:</b> haga clic en una captura para abrirla en una ventana ajustable; utilice +, −, 100 % y las barras de desplazamiento, también sin conexión.</p>
 
 <h2 id="chapter-23">23. Barra de tareas de Windows</h2>
-<p>La opción Ocultar automáticamente la barra de tareas de Windows está desactivada por defecto. Si se activa, afecta al escritorio mientras SESSION está abierto. El programa restaura el ajuste al cerrar y cuenta con comprobaciones de recuperación después de un cierre inesperado. La política de Windows puede impedir el cambio.</p>
+<p>En <b>Opciones → Pantalla</b>, la opción <b>Ocultar automáticamente la barra de tareas de Windows</b> puede liberar altura para los indicadores y las tablas. Está desactivada por defecto.</p>
+<p>Al activarla, el programa solicita a Windows que oculte su barra de tareas. Mueva el puntero al borde de la pantalla correspondiente para mostrarla y aléjelo para ocultarla. El comportamiento exacto depende de los ajustes y de la versión de Windows.</p>
+<p>Este ajuste afecta temporalmente a <b>todo Windows</b>, no solo a la ventana del programa. Al cerrar normalmente, SESSION restaura el ajuste anterior. Tras un cierre inesperado, un proceso de supervisión puede restaurarlo y al siguiente inicio se realiza otra comprobación de recuperación. Si Windows rechaza el cambio, se indica que no se ha aplicado.</p>
 
 <h2 id="chapter-24">24. Ilustraciones y páginas del fabricante</h2>
 <p>Las 12 capturas de este manual son imágenes locales incluidas en el instalador de SESSION; no requieren Internet. Las capturas muestran la interfaz francesa, pero estas explicaciones están en español. Las ilustraciones técnicas del fabricante proceden de los paquetes documentales instalados.</p>

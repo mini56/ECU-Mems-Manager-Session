@@ -26,6 +26,8 @@ small{color:#aebcc5}
 <p>Ligue uma interface de diagnóstico compatível ao veículo e escolha a porta série em Opções → Editar definições. Ligue a ignição e prima Ligar. Os indicadores mostram o estado da comunicação. Prima Desligar para terminar a sessão. Quando a ignição é desligada, o programa interrompe a leitura de forma segura e pode voltar a ligar.</p>
 
 
+<div class="tip"><b>Identificação da centralina:</b> o Windows reconhece o adaptador USB e a porta COM, mas só uma <b>ligação ECU bem-sucedida</b> confirma a comunicação com a centralina. Depois da ligação, o identificador ECU e os dados recebidos permitem identificar a família MEMS e as funções disponíveis. O teste USB seguinte não envia comandos à ECU.</div>
+
 <h2 id="chapter-usb">Teste do cabo USB — identificação do adaptador e da porta COM</h2>
 <p>Abra <b>Teste do cabo USB</b> na navegação lateral. A tabela apresenta a porta COM, a família do adaptador, os identificadores <b>VID/PID</b> e a descrição fornecida pelo Windows. Quando os dados estão disponíveis, são reconhecidos FTDI FT232, Prolific PL2303, CH340/CH341 e Silicon Labs CP210x.</p>
 <p><b>Atualizar</b> renova a lista. <b>Monitorizar ligação (15 s)</b> identifica uma nova porta ao ligar o cabo. <b>Testar abertura da porta</b> verifica apenas se o Windows permite abrir a porta selecionada; desligue primeiro a sessão ECU quando utiliza essa porta. O teste não envia comandos à ECU.</p>
@@ -36,6 +38,7 @@ small{color:#aebcc5}
 
 <h2 id="chapter-2">2. Separador Visão geral</h2>
 <p>É a página inicial. Mostra conta-rotações e indicadores em tempo real de pressão no coletor, temperaturas, tensão da bateria, borboleta, lambda, ralenti e ignição. Os avisos conservam as cores no tema escuro.</p>
+<p>A interface continua adaptável. O tema escuro conserva as zonas vermelhas de aviso e as zonas verdes de funcionamento normal, adaptando os mostradores e os textos ao fundo escuro. As temperaturas correspondem ao líquido de refrigeração e ao ar de admissão. Os valores recebidos e interpretados não são valores-alvo a aplicar.</p>
 
 
 <p>Os mostradores apresentam os valores recebidos e as unidades. Pequenos gráficos indicam aproximadamente dois minutos de histórico; o estado geral aparece num painel próprio.</p><p><b>Visão geral dos mostradores</b></p>
@@ -180,13 +183,20 @@ small{color:#aebcc5}
 <p>Confirme a alteração de tema ou idioma nas Opções: Manager reinicia automaticamente. É solicitada confirmação se uma ECU estiver ligada ou uma gravação estiver ativa.</p>
 
 <h2 id="chapter-17">17. Idioma</h2>
-<p>A interface suporta francês, inglês, espanhol, italiano, português e alemão. O idioma selecionado fica guardado nas definições de SESSION.</p>
+<p>A interface suporta francês, inglês, espanhol, italiano, português, alemão, neerlandês e japonês. O idioma selecionado fica guardado nas definições de SESSION.</p>
 
 <h2 id="chapter-18">18. Famílias ECU suportadas</h2>
 <p>Manager suporta Rover MEMS <b>1.2, 1.3, 1.6, 1.9, 2J e 3</b>. Prima <b>Ligar</b>; as funções disponíveis dependem da ECU ligada. A validação em hardware das famílias mais recentes continua pendente.</p>
 <div class="tip"><b>Imobilizador Lucas 5AS:</b> em <b>Outras unidades</b>, selecione <b>Ligar</b>, depois <b>Ler estados</b> ou <b>Monitorização em direto</b>. Os testes da buzina, LED e luzes de emergência pedem confirmação e explicam o efeito. Pode guardar o registo. Falta validação num módulo real; a programação de telecomandos ainda não está disponível.</div>
 <h2 id="chapter-19">19. Orientações de diagnóstico</h2>
-<p>Sem comunicação: verificar ignição, porta, cabo, alimentação e massas ECU. MAP anormal: verificar tubo de vácuo, coletor e sensor. Ralenti instável: verificar interruptor, IAC, fugas, temperatura e correções de combustível. Avaria lambda: verificar aquecimento, fios, tensão e circuito fechado. Bobina: verificar bateria, circuito primário e fios.</p>
+<table>
+<tr><th>Sintoma</th><th>Verificações</th></tr>
+<tr><td>Sem comunicação</td><td>Ignição, porta série correta, cabo de diagnóstico, alimentação e massas ECU.</td></tr>
+<tr><td>MAP anormal</td><td>Tubo de vácuo, ligação ao coletor e medição MAP.</td></tr>
+<tr><td>Ralenti instável</td><td>Interruptor de ralenti, posição IAC, entradas de ar, temperatura do motor e correções de combustível.</td></tr>
+<tr><td>Avaria lambda</td><td>Aquecimento da sonda, cablagem, atividade da tensão e estado do circuito fechado.</td></tr>
+<tr><td>Tempo de carga da bobina anormal</td><td>Tensão da bateria, circuito primário, bobina e cablagem.</td></tr>
+</table>
 
 <h2 id="chapter-20">20. Encerrar o programa</h2>
 <p>O programa interrompe as tentativas automáticas de reconexão ao fechar, evitando bloqueios quando a ECU fica indisponível.</p>
@@ -219,7 +229,9 @@ small{color:#aebcc5}
 <p><b>Ampliar imagens:</b> clique numa captura para abrir numa janela redimensionável, usando +, −, 100 % e as barras de deslocamento, mesmo offline.</p>
 
 <h2 id="chapter-23">23. Barra de tarefas do Windows</h2>
-<p>A opção Ocultar automaticamente a barra de tarefas do Windows vem desativada. Se for ativada, altera o comportamento do ambiente de trabalho enquanto SESSION está aberto. O programa repõe a definição ao sair e tem verificações de recuperação após um fecho inesperado. As políticas do Windows podem impedir a alteração.</p>
+<p>Em <b>Opções → Apresentação</b>, a opção <b>Ocultar automaticamente a barra de tarefas do Windows</b> pode libertar espaço vertical para os mostradores e tabelas. Está desativada por predefinição.</p>
+<p>Quando é ativada, o programa pede ao Windows que oculte a barra de tarefas. Mova o ponteiro para a margem correspondente do ecrã para mostrar a barra e afaste-o para a ocultar. O comportamento exato depende das definições e da versão do Windows.</p>
+<p>Esta definição afeta temporariamente <b>todo o Windows</b>, não apenas a janela do programa. No fecho normal, SESSION repõe a definição anterior. Após um fecho inesperado, um processo de monitorização pode repô-la; no arranque seguinte é efetuada outra verificação de recuperação. Se o Windows recusar a alteração, o programa indica que não foi aplicada.</p>
 
 <h2 id="chapter-24">24. Ilustrações do fabricante</h2>
 <p>As 12 capturas deste guia estão integradas no instalador SESSION e são consultadas sem Internet. As imagens mostram a interface em francês; as instruções estão em português. Os desenhos do fabricante provêm dos pacotes documentais instalados.</p>

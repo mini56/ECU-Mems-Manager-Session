@@ -26,6 +26,8 @@ small{color:#aebcc5}
 <p>Schließen Sie eine geeignete Diagnoseschnittstelle an und wählen Sie unter Optionen → Einstellungen den richtigen seriellen Port. Schalten Sie die Zündung ein und klicken Sie auf Verbinden. Die Anzeigen melden den Verbindungsstatus. Mit Trennen beenden Sie die Sitzung. Bei ausgeschalteter Zündung beendet das Programm die Abfrage ordnungsgemäß und kann sich später neu verbinden.</p>
 
 
+<div class="tip"><b>Steuergerät identifizieren:</b> Windows erkennt den USB-Adapter und den COM-Port, aber nur eine <b>erfolgreiche Verbindung zum Steuergerät</b> bestätigt die Kommunikation. Nach dem Verbindungsaufbau helfen die ECU-Kennung und die empfangenen Daten, die MEMS-Familie und verfügbare Funktionen zu bestimmen. Der folgende USB-Test sendet keine ECU-Befehle.</div>
+
 <h2 id="chapter-usb">USB-Kabeltest — Adapter und COM-Anschluss erkennen</h2>
 <p>Öffnen Sie <b>USB-Kabeltest</b> in der linken Navigation. Die Tabelle zeigt den COM-Port, den Adaptertyp, <b>VID/PID</b> und die Windows-Gerätebeschreibung. Bei verfügbaren Geräteinformationen erkennt das Programm beispielsweise FTDI FT232, Prolific PL2303, CH340/CH341 und Silicon Labs CP210x.</p>
 <p><b>Aktualisieren</b> liest die Portliste erneut ein. <b>Anschluss überwachen (15 s)</b> meldet einen neu angeschlossenen Adapter. Mit <b>Portöffnung testen</b> wird nur geprüft, ob Windows den ausgewählten Anschluss öffnen kann. Trennen Sie zuvor die ECU-Sitzung, falls diese den Port verwendet. Der Test sendet keine ECU-Befehle.</p>
@@ -36,6 +38,7 @@ small{color:#aebcc5}
 
 <h2 id="chapter-2">2. Übersicht</h2>
 <p>Die Startseite zeigt Motordrehzahl, Saugrohrdruck, Temperaturen, Batteriespannung, Drosselklappe, Lambda, Leerlauf und Zündungswerte in Echtzeit. Warnfarben bleiben auch im dunklen Design sichtbar.</p>
+<p>Die Oberfläche bleibt reaktionsfähig. Das dunkle Design behält die roten Warnbereiche und grünen Normalbereiche bei und passt Instrumente und Beschriftungen an den dunklen Hintergrund an. Die Temperaturanzeigen betreffen Kühlmittel und Ansaugluft. Die Werte werden empfangen und interpretiert; sie sind keine einzustellenden Sollwerte.</p>
 
 
 <p>Die Anzeigen zeigen Messwerte und Einheiten. Kleine Diagramme darunter stellen einen Verlauf von ungefähr zwei Minuten dar; ein separates Feld zeigt den Systemstatus.</p><p><b>Übersicht mit Messinstrumenten</b></p>
@@ -180,13 +183,20 @@ small{color:#aebcc5}
 <p>Bestätigen Sie den Wechsel der Darstellung oder Sprache in den Optionen: Manager startet automatisch neu. Bei verbundenem Steuergerät oder laufender Aufzeichnung ist eine Bestätigung erforderlich.</p>
 
 <h2 id="chapter-17">17. Sprache</h2>
-<p>Die Oberfläche unterstützt Französisch, Englisch, Spanisch, Italienisch, Portugiesisch und Deutsch. Die Auswahl wird in SESSION gespeichert.</p>
+<p>Die Oberfläche unterstützt Französisch, Englisch, Spanisch, Italienisch, Portugiesisch, Deutsch, Niederländisch und Japanisch. Die Auswahl wird in SESSION gespeichert.</p>
 
 <h2 id="chapter-18">18. Unterstützte ECU-Familien</h2>
 <p>Manager unterstützt Rover MEMS <b>1.2, 1.3, 1.6, 1.9, 2J und 3</b>. Wählen Sie <b>Verbinden</b>; die verfügbaren Funktionen hängen vom Steuergerät ab. Die Hardwareprüfung der neueren Familien steht noch aus.</p>
 <div class="tip"><b>Lucas-5AS-Wegfahrsperre:</b> unter <b>Weitere Steuergeräte</b> zuerst <b>Verbinden</b>, danach <b>Status lesen</b> oder <b>Live-Überwachung</b> wählen. Tests für Hupe, LED und Warnblinker erfordern eine Bestätigung mit Erklärung. Das Diagnoseprotokoll kann gespeichert werden. Prüfung am echten Gerät steht aus; Fernbedienungen können noch nicht angelernt werden.</div>
 <h2 id="chapter-19">19. Grundlegende Diagnosehinweise</h2>
-<p>Keine Verbindung: Zündung, Port, Kabel, ECU-Versorgung und Masse prüfen. MAP auffällig: Unterdruckschlauch, Saugrohr und Sensor prüfen. Unruhiger Leerlauf: Leerlaufschalter, IAC, Nebenluft, Temperatur und Kraftstoffkorrekturen prüfen. Lambdafehler: Heizung, Kabel, Spannung und Regelkreis prüfen. Spule: Batterie, Primärkreis und Kabel prüfen.</p>
+<table>
+<tr><th>Symptom</th><th>Prüfungen</th></tr>
+<tr><td>Keine Kommunikation</td><td>Zündung, richtiger serieller Port, Diagnosekabel, ECU-Versorgung und Masseanschlüsse.</td></tr>
+<tr><td>Ungewöhnlicher MAP-Wert</td><td>Unterdruckschlauch, Anschluss am Saugrohr und MAP-Messung.</td></tr>
+<tr><td>Unruhiger Leerlauf</td><td>Leerlaufschalter, IAC-Position, Nebenluft, Motortemperatur und Kraftstoffkorrekturen.</td></tr>
+<tr><td>Lambdafehler</td><td>Aufwärmen der Sonde, Verkabelung, Spannungsverlauf und Zustand des geschlossenen Regelkreises.</td></tr>
+<tr><td>Ungewöhnliche Spulenladezeit</td><td>Batteriespannung, Primärkreis, Zündspule und Verkabelung.</td></tr>
+</table>
 
 <h2 id="chapter-20">20. Programm schließen</h2>
 <p>Beim Beenden stoppt das Programm automatische Wiederverbindungsversuche, damit ein ECU-Verbindungsverlust das Schließen nicht blockiert.</p>
@@ -219,7 +229,9 @@ small{color:#aebcc5}
 <p><b>Hilfebilder vergrößern:</b> Klicken Sie auf ein Bildschirmfoto, um es in einem skalierbaren Fenster mit +, −, 100 % und Bildlaufleisten zu öffnen — auch offline.</p>
 
 <h2 id="chapter-23">23. Windows-Taskleiste</h2>
-<p>Windows-Taskleiste automatisch ausblenden ist standardmäßig deaktiviert. Wenn aktiviert, betrifft dies die gesamte Windows-Arbeitsfläche während SESSION läuft. Beim normalen Schließen wird die Einstellung wiederhergestellt; nach einem unerwarteten Abbruch greifen Wiederherstellungsprüfungen. Windows-Richtlinien können Änderungen verhindern.</p>
+<p>Unter <b>Optionen → Anzeige</b> kann die Option <b>Windows-Taskleiste automatisch ausblenden</b> zusätzlichen Platz für Instrumente und Tabellen schaffen. Sie ist standardmäßig deaktiviert.</p>
+<p>Bei Aktivierung fordert das Programm Windows auf, die Taskleiste auszublenden. Bewegen Sie die Maus an den entsprechenden Bildschirmrand, um die Leiste einzublenden, und wieder weg, um sie auszublenden. Das genaue Verhalten hängt von den Windows-Einstellungen und der Version ab.</p>
+<p>Diese Einstellung betrifft vorübergehend <b>ganz Windows</b>, nicht nur das Programmfenster. Beim normalen Schließen stellt SESSION die vorherige Einstellung wieder her. Nach einem unerwarteten Abbruch kann ein Überwachungsprozess die Einstellung wiederherstellen; beim nächsten Start erfolgt eine weitere Wiederherstellungsprüfung. Lehnt Windows die Änderung ab, meldet das Programm, dass sie nicht angewendet wurde.</p>
 
 <h2 id="chapter-24">24. Herstellerabbildungen</h2>
 <p>Alle 12 Bildschirmaufnahmen dieses Handbuchs sind im SESSION-Installationspaket enthalten und offline verfügbar. Die Abbildungen zeigen die französische Programmoberfläche; dieser Hilfetext ist auf Deutsch. Herstellerzeichnungen stammen aus den installierten Dokumentationspaketen.</p>

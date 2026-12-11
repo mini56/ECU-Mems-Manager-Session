@@ -203,7 +203,7 @@ small{color:#aebcc5}
 <p>Confirm a theme or language change in Options: Manager restarts automatically. Confirmation is required if an ECU is connected or recording is active.</p>
 
 <h2 id="chapter-17">17. Language</h2>
-<p>The interface supports French, English, Spanish, Italian, Portuguese and German. The selected language is stored in the application settings.</p>
+<p>The interface supports French, English, Spanish, Italian, Portuguese, German, Dutch and Japanese. The selected language is stored in the application settings.</p>
 
 <h2 id="chapter-18">18. Supported ECU families</h2>
 <p>Manager supports Rover MEMS <b>1.2, 1.3, 1.6, 1.9, 2J and 3</b>. Press <b>Connect</b>; available functions depend on the connected ECU. Hardware validation of the newer families remains outstanding.</p>

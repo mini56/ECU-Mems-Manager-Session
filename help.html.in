@@ -203,7 +203,7 @@ small{color:#aebcc5}
 <p>Validez le changement de thème ou de langue dans Options : Manager redémarre automatiquement. Une confirmation est demandée si un calculateur est connecté ou si un enregistrement est actif.</p>
 
 <h2 id="chapter-17">17. Langues</h2>
-<p>L’interface prend en charge le français, l’anglais, l’espagnol, l’italien, le portugais et l’allemand. La langue choisie est enregistrée dans les réglages de l’application.</p>
+<p>L’interface prend en charge le français, l’anglais, l’espagnol, l’italien, le portugais, l’allemand, le néerlandais et le japonais. La langue choisie est enregistrée dans les réglages de l’application.</p>
 
 <h2 id="chapter-18">18. Familles ECU prises en charge</h2>
 <p>Manager prend en charge les familles Rover MEMS <b>1.2, 1.3, 1.6, 1.9, 2J et 3</b>. Cliquez sur <b>Connecter</b> ; les fonctions proposées dépendent du calculateur connecté. La validation matérielle des familles les plus récentes reste à compléter.</p>

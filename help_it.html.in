@@ -28,6 +28,8 @@ small{color:#aebcc5}
 <p>Collegare un'interfaccia diagnostica compatibile e scegliere la porta seriale corretta in Opzioni → Modifica impostazioni. Accendere il quadro e premere Connetti. Gli indicatori mostrano lo stato. Usare Disconnetti per terminare la sessione. Se si perde il collegamento quando si spegne il quadro, il programma interrompe correttamente l'acquisizione e può riconnettersi.</p>
 
 
+<div class="tip"><b>Identificazione della centralina:</b> Windows riconosce l'adattatore USB e la porta COM, ma solo una <b>connessione ECU riuscita</b> conferma la comunicazione con la centralina. Dopo la connessione, l'identificativo ECU e i dati ricevuti permettono di identificare la famiglia MEMS e le funzioni disponibili. Il test USB seguente non invia comandi alla ECU.</div>
+
 <h2 id="chapter-usb">Test cavo USB — riconoscimento dell'adattatore e della porta COM</h2>
 <p>Aprire <b>Test cavo USB</b> nel menu laterale. La tabella mostra porta COM, famiglia dell'adattatore, identificatori <b>VID/PID</b> e descrizione di Windows. Quando i dati sono disponibili, il programma riconosce FTDI FT232, Prolific PL2303, CH340/CH341 e Silicon Labs CP210x.</p>
 <p><b>Aggiorna</b> rilegge le porte. <b>Monitora il collegamento (15 s)</b> individua una nuova porta dopo aver collegato il cavo. <b>Prova apertura porta</b> verifica che Windows permetta di aprire la porta selezionata; scollegare prima la sessione ECU se utilizza la stessa porta. Non viene inviato alcun comando ECU.</p>
@@ -38,6 +40,7 @@ small{color:#aebcc5}
 
 <h2 id="chapter-2">2. Scheda Panoramica</h2>
 <p>La schermata iniziale mostra i valori in tempo reale di regime, pressione collettore, temperature, tensione batteria, farfalla, lambda, minimo e accensione. Le aree di avviso rimangono riconoscibili nel tema scuro.</p>
+<p>L'interfaccia resta adattabile. Il tema scuro conserva le zone rosse di avviso e le zone verdi di funzionamento normale, adattando strumenti e testi allo sfondo scuro. Le temperature sono quelle del liquido di raffreddamento e dell'aria aspirata. I valori ricevuti e interpretati non sono valori obiettivo da impostare.</p>
 
 
 <p>I quadranti mostrano i valori ricevuti e le unità. Sotto ciascuno è visibile un andamento recente di circa due minuti; un pannello riepiloga lo stato del sistema.</p><p><b>Panoramica dei quadranti</b></p>
@@ -182,13 +185,20 @@ small{color:#aebcc5}
 <p>Confermare il cambio di tema o lingua nelle Opzioni: Manager si riavvia automaticamente. È richiesta conferma se una centralina è collegata o la registrazione è attiva.</p>
 
 <h2 id="chapter-17">17. Lingua</h2>
-<p>L'interfaccia supporta francese, inglese, spagnolo, italiano, portoghese e tedesco. La scelta viene salvata nelle impostazioni SESSION.</p>
+<p>L'interfaccia supporta francese, inglese, spagnolo, italiano, portoghese, tedesco, olandese e giapponese. La scelta viene salvata nelle impostazioni SESSION.</p>
 
 <h2 id="chapter-18">18. Famiglie ECU supportate</h2>
 <p>Manager supporta Rover MEMS <b>1.2, 1.3, 1.6, 1.9, 2J e 3</b>. Premere <b>Connetti</b>; le funzioni dipendono dalla centralina collegata. La verifica hardware delle famiglie più recenti resta da completare.</p>
 <div class="tip"><b>Immobilizer Lucas 5AS:</b> in <b>Altre centraline</b> premere <b>Connetti</b>, poi <b>Leggi stati</b> o <b>Monitoraggio in tempo reale</b>. I test di clacson, LED e luci di emergenza richiedono una conferma che ne spiega l'effetto. È possibile salvare il registro. I test reali sono da confermare; l'abbinamento telecomandi non è disponibile.</div>
 <h2 id="chapter-19">19. Guida diagnostica di base</h2>
-<p>Nessuna comunicazione: controllare quadro, porta, cavo, alimentazione e masse ECU. MAP anomalo: verificare tubo depressione, collettore e sensore. Minimo instabile: verificare interruttore, IAC, perdite d'aria, temperatura e correzioni carburante. Guasto lambda: controllare riscaldamento, cablaggio, tensione e ciclo chiuso. Bobina: controllare batteria, circuito primario e cablaggio.</p>
+<table>
+<tr><th>Sintomo</th><th>Controlli</th></tr>
+<tr><td>Nessuna comunicazione</td><td>Quadro acceso, porta seriale corretta, cavo diagnostico, alimentazione e masse ECU.</td></tr>
+<tr><td>MAP anomalo</td><td>Tubo della depressione, raccordo al collettore e misura MAP.</td></tr>
+<tr><td>Minimo instabile</td><td>Interruttore del minimo, posizione IAC, infiltrazioni d'aria, temperatura motore e correzioni carburante.</td></tr>
+<tr><td>Guasto lambda</td><td>Riscaldamento della sonda, cablaggio, attività della tensione e stato del ciclo chiuso.</td></tr>
+<tr><td>Tempo di carica bobina anomalo</td><td>Tensione batteria, circuito primario, bobina e cablaggio.</td></tr>
+</table>
 
 <h2 id="chapter-20">20. Chiusura del programma</h2>
 <p>Alla chiusura il programma interrompe i tentativi automatici di riconnessione per evitare blocchi dopo la perdita del collegamento ECU.</p>
@@ -221,7 +231,9 @@ small{color:#aebcc5}
 <p><b>Ingrandire le immagini:</b> fare clic su una schermata per aprirla in una finestra ridimensionabile, usando +, −, 100 % e le barre di scorrimento, anche offline.</p>
 
 <h2 id="chapter-23">23. Barra delle applicazioni di Windows</h2>
-<p>L'opzione Nascondi automaticamente la barra delle applicazioni di Windows è disattivata per impostazione predefinita. Se attivata, modifica il desktop mentre SESSION è aperto. Il programma ripristina l'impostazione alla chiusura e dispone di controlli di recupero dopo un arresto inatteso. Le politiche Windows possono impedirlo.</p>
+<p>In <b>Opzioni → Visualizzazione</b>, l'opzione <b>Nascondi automaticamente la barra delle applicazioni di Windows</b> può liberare spazio verticale per strumenti e tabelle. È disattivata per impostazione predefinita.</p>
+<p>Quando viene attivata, il programma chiede a Windows di nascondere la barra delle applicazioni. Spostare il puntatore sul bordo corrispondente dello schermo per visualizzarla e allontanarlo per nasconderla. Il comportamento preciso dipende dalle impostazioni e dalla versione di Windows.</p>
+<p>L'impostazione riguarda temporaneamente <b>l'intero Windows</b>, non solo la finestra del programma. Alla chiusura normale, SESSION ripristina l'impostazione precedente. Dopo una chiusura anomala, un processo di monitoraggio può ripristinarla; al successivo avvio viene eseguito un ulteriore controllo di recupero. Se Windows rifiuta la modifica, il programma indica che non è stata applicata.</p>
 
 <h2 id="chapter-24">24. Illustrazioni del costruttore</h2>
 <p>Le 12 schermate sono già integrate nel pacchetto di installazione di SESSION e sono disponibili senza Internet. Le immagini mostrano l'interfaccia francese, mentre questo testo è in italiano. I disegni tecnici del costruttore provengono invece dai pacchetti documentali installati.</p>
