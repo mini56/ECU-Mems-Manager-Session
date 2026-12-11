@@ -39,3 +39,5 @@ Lire RESULTATS_CONFIRMES et RECHERCHES_RESTANTES avant chaque nouveau lot. Ajout
 | 28 | Schéma Mini contrôlé visuellement, jonctions SJ3/SJ1 confirmées ; témoignage original retrouvé ; broches CPU TPU4–7 identifiées pour QFP132, photo carte NND 100520 Issue A ; étages et pistes non établis. Voir LOT_28_PREUVES_MATERIELLES.md |
 
 | 29 | Publication originale Revill 31/05/2025 retrouvée : comparaison physique MKC104292/MKC104001 et différence lambda 0 Ω ; existence d'un extrait de schéma usine LM1964V signalée dans un fil ultérieur. Drivers injection non identifiés. Voir LOT_29_COMPARAISON_CARTES.md |
+
+| 30 | Index Revill et arbres GitHub contrôlés ; schéma interne complet non retrouvé. Document Rover 90172 : philosophie modulaire confirmée pour MEMS 1.2 ; PETA d'origine mentionné par Revill, fichiers bruts non acquis. Repère MAP Mini 0,896 publié par Portman. Voir LOT_30_SCHEMA_USINE.md |
