@@ -36,3 +36,5 @@ Lot 31 : structures analogiques identifiées ; ne pas refaire. Lot 32 : extracti
 Lot 32 : chemin MAP KSJ3 et offsets analogiques identifiés ; ne pas refaire. Lot 33 : rechercher la sélection ou la spécificité du code de stratégie VVC dans KSJ3 par comparaison Mini, sans reprendre les lots injection/TPU. Valeurs MM2 à extraire si images disponibles.
 
 Lot 33 : automate et conditions immédiates étudiés, ne pas refaire. Lot 34 : impacts VVC sur charge, ralenti et diagnostics de phase même si électrovannes inactives ; rechercher sélection amont par calibration. Valeurs MM2 restent à extraire.
+
+Lot 34 : correction de remplissage et consommation injection établies sur six ROM ; ne pas répéter. Lot 35 : origine du bit d'élévation de ralenti Mini, comparaison de la synchronisation arbre à cames et des seuils de coupure haut régime sur six ROM ; configuration amont éventuelle et valeurs MM2 réelles si accessibles. Indicateur VVC interne distinct d'un DTC lisible.

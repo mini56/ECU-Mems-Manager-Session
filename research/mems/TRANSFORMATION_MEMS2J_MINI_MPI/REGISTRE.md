@@ -47,3 +47,5 @@ Lire RESULTATS_CONFIRMES et RECHERCHES_RESTANTES avant chaque nouveau lot. Ajout
 | 32 | Deux ASM KSJ3 : six tableaux analogiques retrouvés par homologie, chemin MAP et paramètres multiplexage/ventilateurs/vitesse localisés. Valeurs MM2 toujours non extraites. Voir LOT_32_CONFIGURATION_KSJ3.md |
 
 | 33 | Six ASM : automate VVC appelé dans quatre ROM, appel homologue vide dans deux Mini ; états immédiats RAM, pas de commutateur de calibration démontré. Voir LOT_33_STRATEGIE_VVC.md |
+
+| 34 | Six ASM : correction du remplissage dans quatre VVC, copie directe dans deux Mini et consommation par l'injection ; paramètres ralenti communs, coupure haut régime et indicateur VVC étudiés. Aucun sélecteur général démontré. Voir LOT_34_INFLUENCES_VVC.md |
