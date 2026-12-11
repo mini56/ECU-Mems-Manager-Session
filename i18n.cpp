@@ -338,7 +338,9 @@ public:
         Q_UNUSED(n)
         const QByteArray ctx(context);
         if(ctx!="QPlatformTheme" && ctx!="QDialogButtonBox" && ctx!="QMessageBox" &&
-           ctx!="QFileDialog" && ctx!="QInputDialog") return QString();
+           ctx!="QFileDialog" && ctx!="QInputDialog" && ctx!="QFileSystemModel" &&
+           ctx!="QDirModel" && ctx!="QLineEdit" && ctx!="QTextControl" &&
+           ctx!="QWidgetTextControl" && ctx!="QAbstractSpinBox") return QString();
         const QString source=QString::fromUtf8(sourceText);
         QString plain=source;
         plain.remove(QLatin1Char('&'));
@@ -346,7 +348,55 @@ public:
             {"Yes",2982002},{"No",2982003},{"Cancel",2982024},
             {"Open",2982025},{"Save",2982026},{"Close",2982027},
             {"Apply",2982028},{"Retry",2982029},{"Ignore",2982030},
-            {"Abort",2982031},{"Help",2982032},{"OK",2982033}
+            {"Abort",2982031},{"Help",2982032},{"OK",2982033},
+            {"File name:",299810100},
+            {"Files of type:",299810101},
+            {"Look in:",299810102},
+            {"Save in:",299810103},
+            {"File",299810104},
+            {"Folder",299810105},
+            {"Name",299810106},
+            {"Size",299810107},
+            {"Type",299810108},
+            {"Date Modified",299810109},
+            {"All Files (*)",299810110},
+            {"All Files (*.*)",299810111},
+            {"New Folder",299810112},
+            {"Computer",299810113},
+            {"This PC",299810114},
+            {"My Computer",299810115},
+            {"Parent Directory",299810116},
+            {"List View",299810117},
+            {"Detail View",299810118},
+            {"Back",299810119},
+            {"Forward",299810120},
+            {"Show hidden files",299810121},
+            {"Select All",299810122},
+            {"Rename",299810123},
+            {"Delete",299810124},
+            {"Refresh",299810125},
+            {"Yes to All",299810126},
+            {"No to All",299810127},
+            {"Save All",299810128},
+            {"Discard",299810129},
+            {"Reset",299810130},
+            {"Restore Defaults",299810131},
+            {"Don't Save",299810132},
+            {"Select",299810133},
+            {"Choose",299810134},
+            {"Undo",299810135},
+            {"Redo",299810136},
+            {"Cut",299810137},
+            {"Copy",299810138},
+            {"Paste",299810139},
+            {"Are you sure you want to delete '%1'?",299810140},
+            {"File not found.\nPlease verify the correct file name was given.",299810141},
+            {"The file already exists.\nDo you want to replace it?",299810142},
+            {"%1 already exists.\nDo you want to replace it?",299810143},
+            {"Open File",299810144},
+            {"Save As",299810145},
+            {"Find Directory",299810146},
+            {"New folder",299810147}
         };
         for(const auto &button:buttons)
             if(plain==QString::fromLatin1(button.text)) {
