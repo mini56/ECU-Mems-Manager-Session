@@ -51,3 +51,5 @@ Lire RESULTATS_CONFIRMES et RECHERCHES_RESTANTES avant chaque nouveau lot. Ajout
 | 34 | Six ASM : correction du remplissage dans quatre VVC, copie directe dans deux Mini et consommation par l'injection ; paramètres ralenti communs, coupure haut régime et indicateur VVC étudiés. Aucun sélecteur général démontré. Voir LOT_34_INFLUENCES_VVC.md |
 
 | 35 | Six ASM : reconnaissance des dents paramétrée, effacement explicite de la demande d'élévation VVC dans Mini, seuil haut régime fixe Mini/table VVC. Recentrage sur transfert calibration/firmware et compatibilité matérielle. Voir LOT_35_SYNCHRONISATION.md |
+
+| 36 | ROM AT27C1024 OTP et absence de chargeur autonome sur ECU standard documentées ; adaptation AT29C1024 de Revill permet écriture firmware/cartographies K-Line après modification. Conversion précise donneur/Mini non prouvée. Voir LOT_36_REPROGRAMMATION_ROM.md |
