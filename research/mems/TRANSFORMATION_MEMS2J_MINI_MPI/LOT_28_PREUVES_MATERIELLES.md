@@ -1,0 +1,16 @@
+# Lot 28 — Sources primaires, points TPU et identification de carte
+11/12/2026. Suite lot 27. Recherche documentaire uniquement.
+
+## Faisceaux et preuves
+- Rover Mini Electrical Circuit Diagrams, 3e édition, page 20.2 (PDF p17, image contrôlée) : https://www.goclassic.eu/upload/content/e68ce7_9c0fd6a5b3a14a3585ecddb02b3ceb9d.pdf#page=17 . C158-12/13 YN réunies en SJ3 vers C522-2 injecteur 1 ; C158-14/35 YR réunies en SJ1 vers C523-2 injecteur 2. Alimentation commune NK. Regroupement extérieur confirmé.
+- MGF manuel Rover VVC : https://www.mgfcar.de/library/ENGINE_MANAGEMENT_SYSTEM_VVC_MEMS_2J.htm : quatre injecteurs commandés individuellement après démarrage. Schéma MGF 20.10, https://trading1617.internet-box.ch/trading1617/home/pdf/mg/mgf-manuel-atelier_e_2202.pdf#page=1232 : quatre broches citées dans le texte indexé ; capture impossible. Numérotation individuelle VVC non confirmée visuellement.
+- Blackbox SM072 : https://tmsmini.com/old_content/cooper/BlackBox/LUCAS%20MEMS%202J%20%28SM072%29.htm : quatre broches rouges 12/13/14/35 identifiées injection.
+- Dylan8660, 18/03/2012 : https://www.theminiforum.co.uk/forums/topic/219176-4-injector-mpi-manifold/ : indique B12/13/14/35 pour injecteurs 1/2/3/4 dans son montage Mini, plus de mille miles, mauvais fonctionnement à bas régime. Témoignage retrouvé, non essai indépendant.
+
+## Carte et processeur
+Andrew Revill https://andrewrevill.co.uk/EcuModificationsmfRoverMems2J.htm identifie MC68332, ROM d'origine généralement AT27C1024, emplacement Intel 82527 généralement vide. Les images https://andrewrevill.co.uk/EcuModificationsmfRoverMems2J_files/image002.png et https://andrewrevill.co.uk/EcuModificationsmfRoverMems2J_files/image003.png ont été vues. Marquage au verso lisible NND 100520 Issue A, LAYER 6-AE. Référence ECU exacte de cette carte non établie ; clichés localisés, pas de vue complète des étages. Ne pas déduire le nombre de couches du seul marquage.
+NXP/Freescale https://www.nxp.com/docs/en/application-note/M68331_332TUT.pdf#page=16 figure 11 contrôlée visuellement : MC68332 boîtier 132 broches : TPU4=12, TPU5=11, TPU6=10, TPU7=9. Broche 74 PF4/IRQ4 concorde avec le repère donné par Revill, indice du boîtier 132 ; contrôler sur chaque carte. La correspondance TPU -> étage -> C158 reste inconnue, ne pas confondre numéros CPU et connecteur.
+Autre différence matérielle signalée par Revill : résistance 0 ohm sur liaison lambda présente MKC104292, absente MKC104001 (résultat indexé https://www.caterhamlotus7.club/profile/630-revilla/content/page/2/?all_activity=1 ; ouverture directe inaccessible, à retrouver dans le fil original). N'est pas une preuve d'identité des autres circuits.
+
+## Limites / suite
+Nombre fonctionnel de sorties fortement étayé, références des drivers et pistes non établies. Aucun test matériel. Les documents Revill et Portman (https://rovermems.com/mems-2j/index.html) décrivent des adaptations matérielles pour écriture permanente : ne prouvent pas la possibilité de conversion native sans modification. Lot 29 : identifier références de cartes par ECU, obtenir vues complètes recto/verso des deux références, examiner raccordement des quatre broches CPU vers drivers et C158 ; rechercher fil lambda original. Pas de modification programme/DLL/affichage ni run.

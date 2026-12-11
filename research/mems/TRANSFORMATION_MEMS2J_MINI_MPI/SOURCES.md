@@ -4,3 +4,5 @@ Fichiers adjmp002, adjmp003, kmj7p003, kmj7v001, ksj3p008, ksj3p010, ksjbi009, k
 Sources publiques évoquées dans les échanges : manuels électriques Rover Mini 1997 et MGF 1999, manuel atelier Rover VVC (Tune Select), documentation James Portman, travaux Andrew Revill MKC104292/MKC104001. Les liens précis de ces sources ne sont pas disponibles dans les résultats d'outils de cette étape : à retrouver et vérifier avant de traiter ces éléments comme preuves primaires.
 
 Sources retrouvées le 10/12/2026 : https://andrewrevill.co.uk/MapFirmwareLibrary/Rover%20MEMS%202J/ ; https://andrewrevill.co.uk/MEMSMapperEU2.htm (lecture/écriture et cartographies EU2).
+
+Lot 28 : liens primaires Rover Mini, MGF, NXP et photos Revill, témoignage original et limites détaillés dans LOT_28_PREUVES_MATERIELLES.md.

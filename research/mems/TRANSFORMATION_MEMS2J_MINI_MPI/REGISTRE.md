@@ -35,3 +35,5 @@ Lire RESULTATS_CONFIRMES et RECHERCHES_RESTANTES avant chaque nouveau lot. Ajout
 | 26 | Initialisation TPU commune 4/4 ; masque candidat identifié comme sélection début/fin d'injection et non présence physique. Voir LOT_26_INITIALISATION_TPU.md |
 
 | 27 | Comparaison documentaire des faisceaux : quatre broches injection C158 12/13/14/35, regroupement Mini rapporté ; étages internes non identifiés. Voir LOT_27_ETAGES_PUISSANCE.md |
+
+| 28 | Schéma Mini contrôlé visuellement, jonctions SJ3/SJ1 confirmées ; témoignage original retrouvé ; broches CPU TPU4–7 identifiées pour QFP132, photo carte NND 100520 Issue A ; étages et pistes non établis. Voir LOT_28_PREUVES_MATERIELLES.md |
