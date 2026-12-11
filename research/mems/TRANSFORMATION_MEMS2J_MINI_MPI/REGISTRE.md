@@ -43,3 +43,5 @@ Lire RESULTATS_CONFIRMES et RECHERCHES_RESTANTES avant chaque nouveau lot. Ajout
 | 30 | Index Revill et arbres GitHub contrôlés ; schéma interne complet non retrouvé. Document Rover 90172 : philosophie modulaire confirmée pour MEMS 1.2 ; PETA d'origine mentionné par Revill, fichiers bruts non acquis. Repère MAP Mini 0,896 publié par Portman. Voir LOT_30_SCHEMA_USINE.md |
 
 | 31 | Quatre XF3 et ASM : six tableaux de 32 mots pour entrées analogiques, conversion linéaire commune vérifiée, paramètres de multiplexage/ventilateurs/vitesse lus par code. Valeurs MM2 indisponibles. Voir LOT_31_CONFIGURATION_ENTREES_SORTIES.md |
+
+| 32 | Deux ASM KSJ3 : six tableaux analogiques retrouvés par homologie, chemin MAP et paramètres multiplexage/ventilateurs/vitesse localisés. Valeurs MM2 toujours non extraites. Voir LOT_32_CONFIGURATION_KSJ3.md |

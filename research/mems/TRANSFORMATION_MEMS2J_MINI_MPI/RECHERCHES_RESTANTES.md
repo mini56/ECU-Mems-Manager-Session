@@ -32,3 +32,5 @@ Lot 29 : fil lambda original retrouvé, ne pas refaire. Lot 30 : chercher le sch
 Lot 30 : recherche du schéma complet sans résultat dans les sources consultées ; ne pas répéter sans nouvelle source. Lot 31 : cibler les paramètres MAP et configuration E/S des calibrations Mini/VVC déjà acquises, sans refaire les lots 19–26. Schéma ou cartes physiques nécessaires à la preuve de câblage interne.
 
 Lot 31 : structures analogiques identifiées ; ne pas refaire. Lot 32 : extraction des valeurs des MM2 si disponibles, sinon comparaison du chemin MAP KSJ3P010. Ne pas transposer les offsets KSJBP à MKC104001.
+
+Lot 32 : chemin MAP KSJ3 et offsets analogiques identifiés ; ne pas refaire. Lot 33 : rechercher la sélection ou la spécificité du code de stratégie VVC dans KSJ3 par comparaison Mini, sans reprendre les lots injection/TPU. Valeurs MM2 à extraire si images disponibles.
