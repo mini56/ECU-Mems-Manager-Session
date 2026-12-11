@@ -57,3 +57,5 @@ Lire RESULTATS_CONFIRMES et RECHERCHES_RESTANTES avant chaque nouveau lot. Ajout
 **Rectification utilisateur du 11/12/2026 après lot 36 :** transformation exclusivement logicielle sur calculateur de série intact, par utilisation d'un autre firmware ou d'une configuration compatible. Remplacement mémoire, soudures, composants et modifications physiques exclus. Les solutions matérielles du lot 36 sont hors périmètre et ne doivent pas être poursuivies.
 
 | 37 | RAM interne 2 Kio, initialisation mémoire commune Mini/KSJ3P010, fenêtre externe 512 Kio non preuve de RAM installée ; mode développement avec RAM supplémentaire documenté et dumps EEPROM série 512 octets. Pas de voie native de substitution démontrée. Voir LOT_37_SUBSTITUTION_NATIVE.md |
+
+| 38 | Périmètre strict : remplacement firmware à sa place ROM d'origine, sans modification physique. Comparaison binaire 8/8 paires VVC/Mini : passages 0->1 nécessaires, OTP déjà programmée incompatible. Variante usine réinscriptible non identifiée. Voir LOT_38_ROM_ORIGINE.md |
