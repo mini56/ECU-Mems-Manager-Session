@@ -38,3 +38,5 @@ Lot 32 : chemin MAP KSJ3 et offsets analogiques identifiés ; ne pas refaire. Lo
 Lot 33 : automate et conditions immédiates étudiés, ne pas refaire. Lot 34 : impacts VVC sur charge, ralenti et diagnostics de phase même si électrovannes inactives ; rechercher sélection amont par calibration. Valeurs MM2 restent à extraire.
 
 Lot 34 : correction de remplissage et consommation injection établies sur six ROM ; ne pas répéter. Lot 35 : origine du bit d'élévation de ralenti Mini, comparaison de la synchronisation arbre à cames et des seuils de coupure haut régime sur six ROM ; configuration amont éventuelle et valeurs MM2 réelles si accessibles. Indicateur VVC interne distinct d'un DTC lisible.
+
+Lot 35 : synchronisation, ralenti et seuils haut régime comparés. Recentrage utilisateur : priorité lot 36 à la faisabilité concrète de transfert de calibration ou remplacement du firmware complet sur ECU 2J de série par K-Line, type mémoire, compatibilité matérielle MKC104001/Mini. Ne pas poursuivre les détails VVC sans lien direct avec la conversion. Réutiliser lots 6–7, 16–18, 22, 27–30 ; ne pas répéter les recherches closes.

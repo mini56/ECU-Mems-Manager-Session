@@ -34,3 +34,5 @@ Lot 32 : KSJ3P008/010 étendent à six firmwares la conversion analogique linéa
 Lot 33 : quatre VVC avec automate électrovannes à cinq états et appels effectifs ; deux Mini avec fonction vide à l'emplacement homologue selon IDA. Conditions immédiates KSJBP007 vvt_drive_to_min/vvt_cam_status sont des états RAM, KSJ3 homologues. Désactivation permanente par calibration non démontrée. Aucune validation physique.
 
 Lot 34 : six ASM confirment correction de remplissage VVC 4/4 et copie directe Mini 2/2, sortie consommée par injection. Deux paramètres de ralenti existent également dans Mini et sont lus par le code ; ne pas les classer comme exclusifs VVC. Coupure carburant haut régime dépendant de période caméra KSJBP007 et indicateur interne vvt_fault_active établis. Valeurs des calibrations, sélecteur général et équivalence fonctionnelle non démontrés.
+
+Lot 35 : reconnaissance angulaire des dents paramétrée 6/6 ; deux Mini effacent explicitement la demande d'élévation de ralenti VVC ; seuil de coupure haut régime fixe Mini 2/2 et table/constante de repli VVC 4/4. Pas de preuve de cible physiquement compatible ni de sélecteur global.
