@@ -9,6 +9,7 @@
 #include "../database/MemsDocumentaryRepository.h"
 #include "../i18n.h"
 
+#include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
 #include <QRegularExpression>

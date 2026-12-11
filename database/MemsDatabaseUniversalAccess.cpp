@@ -24,7 +24,8 @@ QString activeLanguage()
 {
     const QString language=I18n::language().left(2).toLower();
     static const QSet<QString> supported={QStringLiteral("fr"),QStringLiteral("en"),QStringLiteral("es"),
-                                           QStringLiteral("it"),QStringLiteral("pt"),QStringLiteral("de")};
+                                           QStringLiteral("it"),QStringLiteral("pt"),QStringLiteral("de"),
+                                           QStringLiteral("nl"),QStringLiteral("ja")};
     return supported.contains(language)?language:QStringLiteral("en");
 }
 
@@ -133,12 +134,25 @@ QHash<QString,FieldValue> parseIndexedContent(const QString &content,QStringList
 
 bool splitLanguageField(const QString &field,QString *base,QString *language)
 {
-    static const QRegularExpression expression(QStringLiteral("^(.+)_(fr|en|es|it|pt|de)$"),QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression expression(QStringLiteral("^(.+)_(fr|en|es|it|pt|de|nl|ja)$"),QRegularExpression::CaseInsensitiveOption);
     const QRegularExpressionMatch match=expression.match(field);
     if(!match.hasMatch()) return false;
     if(base) *base=match.captured(1).toLower();
     if(language) *language=match.captured(2).toLower();
     return true;
+}
+
+// Prefer a real translation in the selected language. Preserve the existing
+// English reference fallback for Dutch/Japanese fields lacking a translation.
+QString localizedFieldName(const QHash<QString,FieldValue> &fields,const QString &base,const QString &language)
+{
+    const QString selected=base+QLatin1Char('_')+language;
+    if(fields.contains(selected) && !fields.value(selected).value.isEmpty())return selected;
+    if(language==QStringLiteral("nl") || language==QStringLiteral("ja")){
+        const QString english=base+QStringLiteral("_en");
+        if(fields.contains(english) && !fields.value(english).value.isEmpty())return english;
+    }
+    return base;
 }
 
 QString localizedTitleImpl(const QString &content,const QString &fallback)
@@ -156,7 +170,7 @@ QString localizedTitleImpl(const QString &content,const QString &fallback)
     };
 
     for(const QString &base:preferred){
-        const QString localized=base+QLatin1Char('_')+language;
+        const QString localized=localizedFieldName(fields,base,language);
         if(fields.contains(localized) && !fields.value(localized).value.isEmpty()) return fields.value(localized).value;
         if(fields.contains(base) && !fields.value(base).value.isEmpty()) return fields.value(base).value;
     }
@@ -245,16 +259,10 @@ QString localizedContentTable(const QString &content)
         QString base=field;
         QString suffixLanguage;
         const bool languageVariant=splitLanguageField(field,&base,&suffixLanguage);
-        if(languageVariant && suffixLanguage!=language) continue;
-
-        // If an explicit translation for the active language exists, the
-        // unsuffixed/source-language field must never be displayed beside it.
-        if(!languageVariant && fields.contains(field+QLatin1Char('_')+language)) continue;
+        const QString selectedField=localizedFieldName(fields,base,language);
+        if(languageVariant && field!=selectedField) continue;
+        if(!languageVariant && field!=selectedField) continue;
         if(emittedBases.contains(base)) continue;
-
-        QString selectedField=field;
-        const QString localizedField=base+QLatin1Char('_')+language;
-        if(fields.contains(localizedField)) selectedField=localizedField;
         if(!fields.contains(selectedField)) continue;
 
         const QString value=fields.value(selectedField).value.trimmed();
