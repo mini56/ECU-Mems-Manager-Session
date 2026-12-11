@@ -171,17 +171,17 @@ BridgeRuntime &runtime()
         QDir(root).filePath(QStringLiteral("MEMSLibrary_Pack_001")));
 
     if (!QFileInfo::exists(dllPath) || !QFileInfo(dllPath).isFile()) {
-        state.error = QStringLiteral("MEMSLibrary.dll absente.");
+        state.error = QCoreApplication::translate("MemsDocumentaryPresentation","MEMSLibrary.dll absente.");
         return state;
     }
     if (!QFileInfo(state.packDirectory).isDir()) {
-        state.error = QStringLiteral("MEMSLibrary_Pack_001 absent.");
+        state.error = QCoreApplication::translate("MemsDocumentaryPresentation","MEMSLibrary_Pack_001 absent.");
         return state;
     }
 
     state.library.setFileName(dllPath);
     if (!state.library.load()) {
-        state.error = QStringLiteral("Chargement MEMSLibrary.dll impossible : %1").arg(state.library.errorString());
+        state.error = QCoreApplication::translate("MemsDocumentaryPresentation","Chargement MEMSLibrary.dll impossible : %1").arg(state.library.errorString());
         return state;
     }
 
@@ -196,13 +196,13 @@ BridgeRuntime &runtime()
     // The additive export remains optional for backward compatibility. The
     // corrected runtime uses it; an older ABI2 DLL keeps the historical path.
     if (!state.abi || !state.name || !state.role || !state.validate || !state.search) {
-        state.error = QStringLiteral("ABI2 MEMSLibrary incomplète.");
+        state.error = QCoreApplication::translate("MemsDocumentaryPresentation","ABI2 MEMSLibrary incomplète.");
         return state;
     }
     if (state.abi() != MEMSLIBRARY_ABI_VERSION
         || std::strcmp(state.name(), "MEMSLibrary") != 0
         || std::strcmp(state.role(), "generic_knowledge_library_engine") != 0) {
-        state.error = QStringLiteral("Identité ABI2 MEMSLibrary invalide.");
+        state.error = QCoreApplication::translate("MemsDocumentaryPresentation","Identité ABI2 MEMSLibrary invalide.");
         return state;
     }
 
@@ -211,11 +211,11 @@ BridgeRuntime &runtime()
     const std::wstring packWide = state.packDirectory.toStdWString();
     const std::int32_t status = state.validate(packWide.c_str(), &info);
     if (status != MEMSLIBRARY_OK) {
-        state.error = QStringLiteral("Validation du pack MEMSLibrary impossible (code %1).").arg(status);
+        state.error = QCoreApplication::translate("MemsDocumentaryPresentation","Validation du pack MEMSLibrary impossible (code %1).").arg(status);
         return state;
     }
     if (std::strcmp(info.pack_id, "MEMSLibrary_Pack_001") != 0 || info.document_count != 47u) {
-        state.error = QStringLiteral("Le pack MEMSLibrary chargé n'est pas le Pack001 validé.");
+        state.error = QCoreApplication::translate("MemsDocumentaryPresentation","Le pack MEMSLibrary chargé n'est pas le Pack001 validé.");
         return state;
     }
 
@@ -492,17 +492,17 @@ void copyFilterText(char (&destination)[N], const QString &value)
 QString evidenceText(const EvidenceCandidate &result)
 {
     const QString page = result.page >= 0
-        ? QStringLiteral("page %1").arg(result.page)
-        : QStringLiteral("page non indiquée");
+        ? QCoreApplication::translate("MemsDocumentaryPresentation","page %1").arg(result.page)
+        : QCoreApplication::translate("MemsDocumentaryPresentation","page non indiquée");
 
-    QString line = QStringLiteral("Source %1, %2").arg(result.document, page);
+    QString line = QCoreApplication::translate("MemsDocumentaryPresentation","Source %1, %2").arg(result.document, page);
     QStringList provenance;
     if (!result.revision.isEmpty())
-        provenance.append(QStringLiteral("révision %1").arg(result.revision));
+        provenance.append(QCoreApplication::translate("MemsDocumentaryPresentation","révision %1").arg(result.revision));
     if (!result.sourceLanguage.isEmpty())
-        provenance.append(QStringLiteral("langue %1").arg(result.sourceLanguage));
+        provenance.append(QCoreApplication::translate("MemsDocumentaryPresentation","langue %1").arg(result.sourceLanguage));
     if (!result.entityKind.isEmpty())
-        provenance.append(QStringLiteral("type %1").arg(result.entityKind));
+        provenance.append(QCoreApplication::translate("MemsDocumentaryPresentation","type %1").arg(result.entityKind));
     if (!provenance.isEmpty())
         line += QStringLiteral(" [%1]").arg(provenance.join(QStringLiteral(", ")));
     if (!result.title.isEmpty())

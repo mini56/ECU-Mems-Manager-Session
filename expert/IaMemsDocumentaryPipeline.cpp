@@ -175,7 +175,7 @@ public:
         const QString path = QDir(QCoreApplication::applicationDirPath())
                                  .filePath(QStringLiteral("MEMSLibrary_Pack_001/knowledge.sqlite"));
         if (!QFileInfo::exists(path) || !QFileInfo(path).isFile()) {
-            m_error = QStringLiteral("Pack001 absent");
+            m_error = QCoreApplication::translate("MemsDocumentaryPresentation","Pack001 absent");
             return;
         }
         m_database.setDatabaseName(path);
@@ -186,7 +186,7 @@ public:
         }
         QSqlQuery check(m_database);
         if (!check.exec(QStringLiteral("SELECT COUNT(*) FROM memslibrary_search")) || !check.next()) {
-            m_error = QStringLiteral("Index documentaire Pack001 indisponible");
+            m_error = QCoreApplication::translate("MemsDocumentaryPresentation","Index documentaire Pack001 indisponible");
             m_database.close();
             return;
         }

@@ -939,11 +939,11 @@ void IaMemsService::askWithLibrary(const QString &question)
                     QString item=QStringLiteral("• %1").arg(fact.statement.trimmed());
                     if(!fact.family.trimmed().isEmpty() &&
                        fact.family.trimmed()!=QStringLiteral("*"))
-                        item+=QStringLiteral(" [famille : %1]").arg(fact.family.trimmed());
+                        item+=QCoreApplication::translate("MemsDocumentaryPresentation"," [famille : %1]").arg(fact.family.trimmed());
                     if(!fact.sourceKey.trimmed().isEmpty())
-                        item+=QStringLiteral(" (source : %1)").arg(fact.sourceKey.trimmed());
+                        item+=QCoreApplication::translate("MemsDocumentaryPresentation"," (source : %1)").arg(fact.sourceKey.trimmed());
                     if(!fact.verificationLevel.trimmed().isEmpty())
-                        item+=QStringLiteral(" [preuve : %1]").arg(
+                        item+=QCoreApplication::translate("MemsDocumentaryPresentation"," [preuve : %1]").arg(
                             fact.verificationLevel.trimmed());
                     if(!facts.contains(item))facts.append(item);
                     if(facts.size()>=5)break;
@@ -952,8 +952,7 @@ void IaMemsService::askWithLibrary(const QString &question)
             }
             if(!facts.isEmpty()){
                 if(!answer.isEmpty())answer+=QStringLiteral("\n\n");
-                answer+=QStringLiteral(
-                    "Informations supplémentaires de la base experte :\n")+
+                answer+=QCoreApplication::translate("MemsDocumentaryPresentation","Informations supplémentaires de la base experte :\n")+
                     facts.join(QLatin1Char('\n'));
             }
         }

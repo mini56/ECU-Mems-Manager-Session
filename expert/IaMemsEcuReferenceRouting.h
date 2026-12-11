@@ -1,6 +1,7 @@
 #ifndef IAMEMSECUREFERENCEROUTING_H
 #define IAMEMSECUREFERENCEROUTING_H
 
+#include <QCoreApplication>
 #include <QString>
 #include <QStringList>
 #include <QRegularExpression>
@@ -139,7 +140,7 @@ inline QString exactEcuSummary(const QString &code,
     if(ecu.isEmpty())
         return QString();
     QStringList lines;
-    lines<<QStringLiteral("Référence ECU retrouvée dans la base locale : %1.")
+    lines<<QCoreApplication::translate("MemsDocumentaryPresentation","Référence ECU retrouvée dans la base locale : %1.")
              .arg(code);
     const struct Info{const char *key;const char *label;} infos[]={
         {"brand","Marque"},
@@ -152,19 +153,19 @@ inline QString exactEcuSummary(const QString &code,
         const QString value=field(ecu,QString::fromLatin1(info.key));
         if(!value.isEmpty())
             lines<<QStringLiteral("%1 : %2")
-                .arg(QString::fromUtf8(info.label),value);
+                .arg(QCoreApplication::translate("MemsDocumentaryPresentation",info.label),value);
     }
     const QString from=field(ecu,QStringLiteral("year_from"));
     const QString to=field(ecu,QStringLiteral("year_to"));
     if(!from.isEmpty() || !to.isEmpty())
-        lines<<QStringLiteral("Années répertoriées : %1")
+        lines<<QCoreApplication::translate("MemsDocumentaryPresentation","Années répertoriées : %1")
                  .arg(from==to?from:from+QStringLiteral("–")+to);
     const QString notes=field(ecu,QStringLiteral("notes"));
     if(!notes.isEmpty())
-        lines<<QStringLiteral("Notes de référence : %1").arg(notes);
+        lines<<QCoreApplication::translate("MemsDocumentaryPresentation","Notes de référence : %1").arg(notes);
 
     if(!fitments.isEmpty()){
-        lines<<QStringLiteral("Affectations enregistrées :");
+        lines<<QCoreApplication::translate("MemsDocumentaryPresentation","Affectations enregistrées :");
         for(int i=0;i<qMin(5,fitments.size());++i){
             const QVariantMap row=fitments.at(i).toMap();
             QStringList detail;
@@ -178,31 +179,22 @@ inline QString exactEcuSummary(const QString &code,
                 lines<<QStringLiteral("• %1").arg(detail.join(QStringLiteral(" — ")));
         }
         if(fitments.size()>5)
-            lines<<QStringLiteral("%1 autres affectations consultables dans « Base de données ».")
+            lines<<QCoreApplication::translate("MemsDocumentaryPresentation","%1 autres affectations consultables dans « Base de données ».")
                      .arg(fitments.size()-5);
     }
     if(!files.isEmpty())
-        lines<<QStringLiteral("%1 fichier(s) associé(s) dans la base.")
+        lines<<QCoreApplication::translate("MemsDocumentaryPresentation","%1 fichier(s) associé(s) dans la base.")
                  .arg(files.size());
 
-    lines<<QStringLiteral("Source : base ECU locale de SESSION, en lecture seule.");
+    lines<<QCoreApplication::translate("MemsDocumentaryPresentation","Source : base ECU locale de SESSION, en lecture seule.");
     return lines.join(QLatin1Char('\n'));
 }
 
 inline QString notFound(const QString &code,bool databaseAvailable)
 {
     if(!databaseAvailable)
-        return QStringLiteral(
-            "La base des références ECU n'a pas pu être ouverte. "
-            "Je ne peux pas vérifier « %1 » actuellement. "
-            "Aucune identification n'est inventée.").arg(code);
-    return QStringLiteral(
-        "La référence « %1 » n'a pas été identifiée dans les "
-        "références ECU et les faits experts actuellement disponibles. "
-        "Ce résultat ne prouve pas qu'elle n'existe pas ; "
-        "il ne s'agit pas d'une recherche de procédure RAVE. "
-        "Vérifie le code complet inscrit sur le calculateur "
-        "ou consulte la page « Base de données ».").arg(code);
+        return QCoreApplication::translate("MemsDocumentaryPresentation","La base des références ECU n'a pas pu être ouverte. Je ne peux pas vérifier « %1 » actuellement. Aucune identification n'est inventée.").arg(code);
+    return QCoreApplication::translate("MemsDocumentaryPresentation","La référence « %1 » n'a pas été identifiée dans les références ECU et les faits experts actuellement disponibles. Ce résultat ne prouve pas qu'elle n'existe pas ; il ne s'agit pas d'une recherche de procédure RAVE. Vérifie le code complet inscrit sur le calculateur ou consulte la page « Base de données ».").arg(code);
 }
 
 } // namespace IaMemsEcuReferenceRouting
