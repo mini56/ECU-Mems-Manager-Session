@@ -30,3 +30,5 @@ Lot 28 : sources Mini et témoignage retrouvés, ne pas refaire. Lot 29 : vues r
 Lot 29 : fil lambda original retrouvé, ne pas refaire. Lot 30 : chercher le schéma usine MEMS 2J cité par Revill ; compléter par vues identifiées des cartes si disponibles. Références drivers et tracé TPU/C158 toujours ouverts.
 
 Lot 30 : recherche du schéma complet sans résultat dans les sources consultées ; ne pas répéter sans nouvelle source. Lot 31 : cibler les paramètres MAP et configuration E/S des calibrations Mini/VVC déjà acquises, sans refaire les lots 19–26. Schéma ou cartes physiques nécessaires à la preuve de câblage interne.
+
+Lot 31 : structures analogiques identifiées ; ne pas refaire. Lot 32 : extraction des valeurs des MM2 si disponibles, sinon comparaison du chemin MAP KSJ3P010. Ne pas transposer les offsets KSJBP à MKC104001.

@@ -41,3 +41,5 @@ Lire RESULTATS_CONFIRMES et RECHERCHES_RESTANTES avant chaque nouveau lot. Ajout
 | 29 | Publication originale Revill 31/05/2025 retrouvée : comparaison physique MKC104292/MKC104001 et différence lambda 0 Ω ; existence d'un extrait de schéma usine LM1964V signalée dans un fil ultérieur. Drivers injection non identifiés. Voir LOT_29_COMPARAISON_CARTES.md |
 
 | 30 | Index Revill et arbres GitHub contrôlés ; schéma interne complet non retrouvé. Document Rover 90172 : philosophie modulaire confirmée pour MEMS 1.2 ; PETA d'origine mentionné par Revill, fichiers bruts non acquis. Repère MAP Mini 0,896 publié par Portman. Voir LOT_30_SCHEMA_USINE.md |
+
+| 31 | Quatre XF3 et ASM : six tableaux de 32 mots pour entrées analogiques, conversion linéaire commune vérifiée, paramètres de multiplexage/ventilateurs/vitesse lus par code. Valeurs MM2 indisponibles. Voir LOT_31_CONFIGURATION_ENTREES_SORTIES.md |
