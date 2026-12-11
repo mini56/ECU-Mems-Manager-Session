@@ -80,11 +80,26 @@ for lang in LANGS:
 
 # Only literal IDs can be established statically; computed IDs remain subject
 # to the existing targeted selftests and real UI checks. Ignore commented code.
+# Start from production CMake sources, then follow project-local includes.
+# The diagnostic test tabs are production UI, not excluded test files.
+cmake = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
+source_block = re.search(r"set\(SOURCES\s+([\s\S]*?)\)\s*add_executable", cmake)
+check(source_block is not None, "CMake production source list not found")
+pending = [ROOT / name for name in re.findall(r"[^\s()]+\.(?:cpp|h|inc)", source_block.group(1) if source_block else "")]
+pending.append(ROOT / "uninstaller.cpp")
 sources = []
-for directory in (ROOT, ROOT / "database", ROOT / "expert", ROOT / "analogwidgets"):
-    for file in directory.iterdir():
-        if file.suffix in (".cpp", ".h", ".inc") and "test" not in file.stem.lower():
-            sources.append(file)
+seen = set()
+while pending:
+    file = pending.pop().resolve()
+    if file in seen or not file.is_file() or ROOT not in file.parents:
+        continue
+    seen.add(file)
+    sources.append(file)
+    for name in re.findall(r'^\s*#\s*include\s*"([^"]+)"', file.read_text(encoding="utf-8"), re.M):
+        for candidate in (file.parent / name, ROOT / name):
+            if candidate.is_file() and candidate.suffix in (".cpp", ".h", ".inc"):
+                pending.append(candidate)
+                break
 literal_ids = set()
 comment_or_literal = re.compile(r'//[^\n]*|/\*[\s\S]*?\*/|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'')
 for file in sources:
