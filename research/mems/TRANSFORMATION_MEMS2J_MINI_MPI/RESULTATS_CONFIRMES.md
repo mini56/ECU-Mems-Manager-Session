@@ -38,3 +38,5 @@ Lot 34 : six ASM confirment correction de remplissage VVC 4/4 et copie directe M
 Lot 35 : reconnaissance angulaire des dents paramétrée 6/6 ; deux Mini effacent explicitement la demande d'élévation de ralenti VVC ; seuil de coupure haut régime fixe Mini 2/2 et table/constante de repli VVC 4/4. Pas de preuve de cible physiquement compatible ni de sélecteur global.
 
 Lot 36 : constructeur et Revill confirment mémoire OTP AT27C1024 (128 Kio) habituelle sur 2J et absence de réécriture ROM usine. Revill documente adaptation flash et chargeur autonome pour programmation K-Line ultérieure ; programmation externe après remplacement mémoire également documentée par rovermems.com. Mémoire exacte du donneur et compatibilité firmware Mini non validées.
+
+Lot 37 : démarrage ROM et VBR ROM confirmés dans ADJMP002/KSJ3P010, RAM interne 2 Kio ; sélection externe 2006 ne prouve pas peuplement. Retour d'expérience Revill : mode développement 2J obtenu avec RAM ajoutée (hors périmètre). Bibliothèque EEPROM sérielle : dumps donneur et Mini 512 octets. Aucune voie de chargement de firmware complet sur matériel intact établie.

@@ -55,3 +55,5 @@ Lire RESULTATS_CONFIRMES et RECHERCHES_RESTANTES avant chaque nouveau lot. Ajout
 | 36 | ROM AT27C1024 OTP et absence de chargeur autonome sur ECU standard documentées ; adaptation AT29C1024 de Revill permet écriture firmware/cartographies K-Line après modification. Conversion précise donneur/Mini non prouvée. Voir LOT_36_REPROGRAMMATION_ROM.md |
 
 **Rectification utilisateur du 11/12/2026 après lot 36 :** transformation exclusivement logicielle sur calculateur de série intact, par utilisation d'un autre firmware ou d'une configuration compatible. Remplacement mémoire, soudures, composants et modifications physiques exclus. Les solutions matérielles du lot 36 sont hors périmètre et ne doivent pas être poursuivies.
+
+| 37 | RAM interne 2 Kio, initialisation mémoire commune Mini/KSJ3P010, fenêtre externe 512 Kio non preuve de RAM installée ; mode développement avec RAM supplémentaire documenté et dumps EEPROM série 512 octets. Pas de voie native de substitution démontrée. Voir LOT_37_SUBSTITUTION_NATIVE.md |
