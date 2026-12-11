@@ -25,7 +25,8 @@ QString normalizedLanguage(const QString &language)
     const QString code=language.left(2).toLower();
     static const QStringList supported={
         QStringLiteral("fr"),QStringLiteral("en"),QStringLiteral("pt"),
-        QStringLiteral("es"),QStringLiteral("it"),QStringLiteral("de")
+        QStringLiteral("es"),QStringLiteral("it"),QStringLiteral("de"),
+        QStringLiteral("nl"),QStringLiteral("ja")
     };
     return supported.contains(code) ? code : QString();
 }

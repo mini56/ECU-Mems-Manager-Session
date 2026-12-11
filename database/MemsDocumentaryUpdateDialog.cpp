@@ -136,6 +136,8 @@ QString languageName(const QString &language)
     if (language == QStringLiteral("es")) return QStringLiteral("Español");
     if (language == QStringLiteral("it")) return QStringLiteral("Italiano");
     if (language == QStringLiteral("de")) return QStringLiteral("Deutsch");
+    if (language == QStringLiteral("nl")) return QStringLiteral("Nederlands");
+    if (language == QStringLiteral("ja")) return QStringLiteral("日本語");
     return QStringLiteral("English");
 }
 }
@@ -150,7 +152,9 @@ MemsDocumentaryUpdateDialog::MemsDocumentaryUpdateDialog(
         m_language != QStringLiteral("pt") &&
         m_language != QStringLiteral("es") &&
         m_language != QStringLiteral("it") &&
-        m_language != QStringLiteral("de"))
+        m_language != QStringLiteral("de") &&
+        m_language != QStringLiteral("nl") &&
+        m_language != QStringLiteral("ja"))
         m_language = QStringLiteral("fr");
 
     setWindowTitle(I18n::text(16300));

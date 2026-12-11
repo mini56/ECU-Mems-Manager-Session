@@ -73,6 +73,15 @@ int main(int argc,char **argv)
                 "LANGUAGE_DATABASES_ARE_SEPARATE"))
         return 1;
 
+    for (const QString &lang : {QStringLiteral("nl"), QStringLiteral("ja")}) {
+        if (!expect(MemsDocumentaryPackCatalog::installedDatabasePath(lang).endsWith(
+                        QStringLiteral("mems_documentary_%1.sqlite").arg(lang)),
+                    "NEW_LANGUAGE_MUST_HAVE_OWN_DATABASE_PATH")) return 1;
+        const auto missing = MemsDocumentaryPackCatalog::parseManifest(json(manifest),lang);
+        if (!expect(missing.language==lang && !missing.available && missing.error.isEmpty(),
+                    "MISSING_NEW_LANGUAGE_MUST_NOT_FALL_BACK")) return 1;
+    }
+
     QJsonObject bases=manifest.value(QStringLiteral("documentary_bases")).toObject();
     QJsonObject entry=bases.value(QStringLiteral("fr")).toObject();
     entry.insert(QStringLiteral("available"),true);

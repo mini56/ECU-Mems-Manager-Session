@@ -17,7 +17,8 @@ QString normalizedLanguage(QString language)
     language = language.left(2).toLower();
     static const QStringList supported = {
         QStringLiteral("fr"), QStringLiteral("en"), QStringLiteral("pt"),
-        QStringLiteral("es"), QStringLiteral("it"), QStringLiteral("de")
+        QStringLiteral("es"), QStringLiteral("it"), QStringLiteral("de"),
+        QStringLiteral("nl"), QStringLiteral("ja")
     };
     return supported.contains(language) ? language : QStringLiteral("fr");
 }
@@ -119,6 +120,11 @@ MemsDocumentaryOffer MemsDocumentaryPackCatalog::parseManifest(
         return offer;
     }
     const QJsonObject bases = root.value(QStringLiteral("documentary_bases")).toObject();
+    // Older manifests have no Dutch or Japanese entry. Report unavailable,
+    // never substitute a French or English pack for the requested language.
+    if (!bases.contains(offer.language) &&
+        (offer.language == QStringLiteral("nl") || offer.language == QStringLiteral("ja")))
+        return offer;
     const QJsonObject entry = bases.value(offer.language).toObject();
     if (entry.value(QStringLiteral("language")).toString() != offer.language ||
         entry.value(QStringLiteral("database_file")).toString() !=
