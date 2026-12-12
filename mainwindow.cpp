@@ -44,6 +44,7 @@
 #include "analysistab.h"
 #include "ecucommunicationlog.h"
 #include "mems19testtab.h"
+#include "mems19protocol.h"
 #include <QFileInfo>
 #include "ecuidentification.h"
 #include "mems217_passive.h"
@@ -4337,6 +4338,13 @@ void MainWindow::makeFixedTabsScrollable()
 
 void MainWindow::onProtocolResponse(quint8 command, QByteArray response)
 {
+  // Preserve the raw display and existing serial dialogue. A decoded
+  // legacy signal receipt is neither a protection state nor a resume proof.
+  if(command==quint8(0xD2) && m_reconnectPolicy.connected() &&
+     (m_mems->ecuFamily()==MemsEcuFamily::Rosco13_16 ||
+      m_mems->ecuFamily()==MemsEcuFamily::Mems19))
+    EcuCommunicationLog::note(Mems19Protocol::signalObservationJournal(response));
+
   if (command == quint8(0xD1) && m_reconnectPolicy.connected() && !m_rawEcuIdText.isEmpty())
   {
     const QString firmware = EcuIdentification::extendedIdentifierFromReply(response);
