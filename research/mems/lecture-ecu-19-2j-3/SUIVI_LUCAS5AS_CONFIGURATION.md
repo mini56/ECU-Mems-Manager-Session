@@ -1,4 +1,4 @@
-# Suivi de la configuration Lucas 5AS — lots 01–05 — 12 décembre 2026
+# Suivi de la configuration Lucas 5AS — lots 01–06 — 12 décembre 2026
 
 Base : branche fix/session380-traductions-integrales, commit 8e31d37c9c24d527f63f612a6c77030adf58af61.
 Sources analysées localement, sans exécuter les binaires :
@@ -10,7 +10,7 @@ Le type interne 0A est celui du Lucas 5AS (lecture normale 83); le type 0B relè
 Sources complémentaires : registre 31_ARCHIVE_LUCAS5AS_EEPROM_ANDREW_REVILL_20261121.md, documentation Portman diagnostics and configuring.md.
 Aucune donnée EEPROM réelle, code de sécurité ou donnée de télécommande enregistrée.
 
-## Tableau de suivi cumulatif (25 lignes)
+## Tableau de suivi cumulatif (26 lignes)
 
 | Fonction | Preuve | Code métier | Raccordement écran | Tests compilés / banc |
 |---|---|---|---|---|
@@ -27,9 +27,10 @@ Aucune donnée EEPROM réelle, code de sécurité ou donnée de télécommande e
 | Motif LED armé | [x] | [x] | [ ] | [ ] |
 | Motif LED désarmé | [x] | [x] | [ ] | [ ] |
 | Lecture directe des six réglages nommés (transport ajouté, retour normal à vérifier sur banc) | [~] | [x] | [ ] | [ ] |
-| Verrouillage centralisé (descripteur principal 10AS ; superverrouillage 5AS à distinguer) | [ ] | [ ] | [ ] | [ ] |
+| Verrouillage centralisé (descripteur principal 10AS ; preuve spécifique 5AS manquante) | [ ] | [ ] | [ ] | [ ] |
+| Cohérence des champs de superverrouillage 5AS (lecture locale ; état activé non conclu) | [x] | [x] | [ ] | [ ] |
 | Configuration du klaxon (Alarm Sound du binaire appartient au 10AS) | [ ] | [ ] | [ ] | [ ] |
-| Configuration des temporisations | [ ] | [ ] | [ ] | [ ] |
+| Lecture locale des trois temporisations (secondes ; lecture directe et édition non réalisées) | [x] | [x] | [ ] | [ ] |
 | Historique des alarmes 5AS (les cinq descripteurs Live retrouvés sont 10AS) | [ ] | [ ] | [ ] | [ ] |
 | Sauvegarde locale des six paramètres nommés (JSON) | [x] | [x] | [ ] | [ ] |
 | Modification des paramètres | [ ] | [ ] | [ ] | [ ] |
@@ -143,3 +144,22 @@ Intégration :
 - La ligne de lecture directe est cochée uniquement dans la colonne code métier, preuve de sortie de mode partielle. Les six réglages existants sont le périmètre de cette lecture, pas une lecture complète de l'EEPROM.
 
 Bilan : 17/25 lignes code métier (16 complètement documentées + 1 implémentation de lecture partiellement prouvée) ; 0/25 écran et 0/25 validation matérielle. Aucun changement de DLL, affichage, workflow ou version livrable. Aucun run lancé.
+
+## Lot 06 — temporisations et cohérence du superverrouillage
+
+Base : b02095c30f0f33251504f6a917b261673dfb165d. Les exécutables joints ont été rouverts dans le conteneur le 12 décembre 2026 ; SHA-256 recalculés, identiques à ceux du lot 01. Lecture statique des descripteurs PE : pointeurs UTF-16, type à l'offset relatif 56 et unité. Les adresses de fichiers ci-dessous sont celles des descripteurs, non des commandes de communication.
+
+| Descripteur | Lucas5asTools, offset PE | MemsMapper, offset PE | Type |
+|---|---|---|---|
+| Passive Arm Timer - No Ignition Cycle | 0x6B4B50 | 0xA1F958 | 0A / 5AS |
+| Passive Arm Timer - Ignition Cycled Only | 0x6B4B90 | 0xA1F998 | 0A / 5AS |
+| Passive Arm Timer - Ignition Cycled & Door Opened | 0x6B4BD0 | 0xA1F9D8 | 0A / 5AS |
+| Superlocking Enabled | 0x6B4C10 | 0xA1FA18 | 0A / 5AS |
+| Central Door Locking when Alarm Armed | 0x6B5410 | 0xA20218 | 0B / 10AS |
+| Alarm Sound | 0x6B57D0 | 0xA205D8 | 0B / 10AS |
+
+Les trois premiers descripteurs portent l'unité Seconds. La documentation https://andrewrevill.co.uk/5ASCloningPart2.htm, sections Passive Arm Time, confirme deux résolutions à la seconde et une à huit secondes, ainsi que l'interprétation de zéro. Les sections Superlocking Enabled 1/2 se contredisent sur la polarité active mais concordent sur la complémentarité : le nouveau contrôle ne conclut donc pas à un état activé/désactivé. Les deux derniers descripteurs sont confirmés 10AS ; le mode Pulsed/Continuous et le réglage de verrouillage centralisé ne sont pas extrapolés au 5AS.
+
+Intégration : deux sous-ensembles informatifs (trois temporisations et cohérence du superverrouillage) retournés par le worker d'analyse locale. Les six champs du format JSON et la lecture série du lot 05 restent inchangés. Aucun accès mémoire supplémentaire en direct, aucune écriture, aucun changement du mode de protection. Les tests synthétiques ajoutés vérifient les 256 valeurs des compteurs, leur indépendance, les quatre combinaisons de complémentarité, les tailles invalides et la non-régression du schéma de sauvegarde. Non compilés, non exécutés.
+
+Bilan : 19/26 lignes de code métier cochées, dont la lecture directe du lot 05 à preuve partielle. L'augmentation de deux lignes codées correspond à la lecture locale des temporisations (ligne existante, précisée) et à une nouvelle ligne distincte de cohérence du superverrouillage. La configuration complète du verrouillage centralisé, du klaxon et l'édition physique des temporisations restent non réalisées. 0/26 raccordement écran et 0/26 validation matérielle. Aucun changement de DLL, affichage, workflow ou version livrable. Aucun run lancé.
