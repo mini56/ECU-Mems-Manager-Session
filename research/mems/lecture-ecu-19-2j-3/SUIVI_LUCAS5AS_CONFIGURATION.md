@@ -1,4 +1,4 @@
-# Suivi de la configuration Lucas 5AS — lots 01–02 — 12 décembre 2026
+# Suivi de la configuration Lucas 5AS — lots 01–03 — 12 décembre 2026
 
 Base : branche fix/session380-traductions-integrales, commit 8e31d37c9c24d527f63f612a6c77030adf58af61.
 Sources analysées localement, sans exécuter les binaires :
@@ -10,32 +10,38 @@ Le type interne 0A est celui du Lucas 5AS (lecture normale 83); le type 0B relè
 Sources complémentaires : registre 31_ARCHIVE_LUCAS5AS_EEPROM_ANDREW_REVILL_20261121.md, documentation Portman diagnostics and configuring.md.
 Aucune donnée EEPROM réelle, code de sécurité ou donnée de télécommande enregistrée.
 
-## Tableau de suivi
+## Tableau de suivi cumulatif (25 lignes)
 
 | Fonction | Preuve | Code métier | Raccordement écran | Tests compilés / banc |
 |---|---|---|---|---|
-| Clignotants au déclenchement de l'alarme (lecture) | [x] | [x] | [ ] | [ ] |
-| Voyant pile faible au déverrouillage (lecture) | [x] | [x] | [ ] | [ ] |
-| Double appui en cas de pile faible (lecture) | [x] | [x] | [ ] | [ ] |
-| Polarité du contacteur de capot (lecture) | [x] | [x] | [ ] | [ ] |
-| Ouverture locale d'une image 5AS identifiée (256 octets) | [x] | [x] | [ ] | [ ] |
+| Clignotants au déclenchement de l'alarme | [x] | [x] | [ ] | [ ] |
+| Voyant de pile faible | [x] | [x] | [ ] | [ ] |
+| Double appui en cas de pile faible | [x] | [x] | [ ] | [ ] |
+| Polarité du contacteur de capot (preuve Revill 5AS, descripteur binaire 10AS) | [x] | [x] | [ ] | [ ] |
+| Lecture locale d'un fichier 5AS identifié | [x] | [x] | [ ] | [ ] |
 | Comparaison des six réglages | [x] | [x] | [ ] | [ ] |
-| Motif LED désarmé (lecture) | [x] | [x] | [ ] | [ ] |
-| Motif LED armé (lecture) | [x] | [x] | [ ] | [ ] |
-| Lecture série de configuration 5AS | [ ] | [ ] | [ ] | [ ] |
 | Numéro de série interne (fichier) | [x] | [x] | [ ] | [ ] |
-| Numéro de série externe 98MY+ (candidat, génération à confirmer) | [x] | [x] | [ ] | [ ] |
-| Semaine de fabrication (fichier) | [x] | [x] | [ ] | [ ] |
-| Année de fabrication (fichier) | [x] | [x] | [ ] | [ ] |
-| Autres réglages de carrosserie effectivement 5AS | [ ] | [ ] | [ ] | [ ] |
-| Historique des alarmes spécifique au 5AS | [ ] | [ ] | [ ] | [ ] |
-| Sauvegarde des paramètres nommés | [ ] | [ ] | [ ] | [ ] |
-| Écriture et vérification de paramètres compatibles | [ ] | [ ] | [ ] | [ ] |
-| Restauration des paramètres compatibles | [ ] | [ ] | [ ] | [ ] |
-| Traductions de la future page | [ ] | [ ] | [ ] | [ ] |
+| Numéro de série externe 98MY+ (candidat) | [x] | [x] | [ ] | [ ] |
+| Semaine de fabrication | [x] | [x] | [ ] | [ ] |
+| Année de fabrication | [x] | [x] | [ ] | [ ] |
+| Motif LED armé | [x] | [x] | [ ] | [ ] |
+| Motif LED désarmé | [x] | [x] | [ ] | [ ] |
+| Lecture directe de la configuration | [ ] | [ ] | [ ] | [ ] |
+| Verrouillage centralisé | [ ] | [ ] | [ ] | [ ] |
+| Configuration du klaxon | [ ] | [ ] | [ ] | [ ] |
+| Configuration des temporisations | [ ] | [ ] | [ ] | [ ] |
+| Historique des alarmes | [ ] | [ ] | [ ] | [ ] |
+| Sauvegarde locale des six paramètres nommés (JSON) | [x] | [x] | [ ] | [ ] |
+| Modification des paramètres | [ ] | [ ] | [ ] | [ ] |
+| Écriture de la configuration sur boîtier | [ ] | [ ] | [ ] | [ ] |
+| Vérification après écriture sur boîtier | [ ] | [ ] | [ ] | [ ] |
+| Restauration sur boîtier | [ ] | [ ] | [ ] | [ ] |
+| Nombre de télécommandes enregistrées (diagnostic, sans identifiants) | [x] | [x] | [ ] | [ ] |
+| Interprétation temporelle des deux motifs LED | [x] | [x] | [ ] | [ ] |
+| Réouverture et validation de la sauvegarde nommée (locale) | [x] | [x] | [ ] | [ ] |
 
 ## Résultats
-- Les quatre réglages ci-dessus sont décodés dans lucas5asconfiguration.h ; deux polarités directes de pile, polarité inversée des clignotants, polarité du capot. Vérification des quatre descripteurs dans les deux exécutables.
+- Les quatre réglages ci-dessus sont décodés dans lucas5asconfiguration.h ; deux polarités directes de pile, polarité inversée des clignotants, polarité du capot. Correction de provenance (lot 03) : les trois premiers descripteurs sont de type 0A; le capot est de type 0B dans les exécutables mais est indépendamment documenté pour le 5AS par Revill.
 - Le lecteur local est raccordé au worker 5AS dans lucas5asreader.h, mais aucun contrôle graphique ne l'appelle encore.
 - La comparaison ne retourne que les champs modifiés ; aucune copie brute de l'image ni sauvegarde complète.
 - Les tests synthétiques du décodeur sont ajoutés au selftest 5AS existant. Non compilés, non exécutés. Aucun essai matériel.
@@ -64,3 +70,16 @@ Le worker de lecture locale retourne les six réglages et le sous-ensemble ident
 Bilan cumulatif : 12 lignes de code métier cochées (6 du lot 01 + 6 du lot 02), zéro nouvel écran et zéro validation compilée ou matérielle. La lecture physique de configuration reste non raccordée : les preuves d'une transaction complète et de sa sortie de mode n'ont pas été établies dans ce lot.
 Commits code : 57b64100015018182ab6df32765b0e1508d4e0e5, 296352d142578aa47fd3701cec45b5a78d23c3a0, 3f5d2d8851f4051d0a97b507ccf59fbf4db01e83.
 Aucun changement d'affichage, de DLL, de workflow ou de version livrable; aucun run lancé.
+
+## Lot 03 — sauvegarde nommée, diagnostic LED, nombre de télécommandes
+
+Base contrôlée : 1a15e764b46f73115ec92b07528afad81322470b. Les quatre fichiers du lot 02 sont présents et les empreintes des deux exécutables locaux sont identiques aux empreintes enregistrées au lot 01. Aucun réenregistrement identique nécessaire.
+
+- Vérification directe des tables PE : Number of Fobs est un descripteur 0A/5AS (Lucas5asTools, offset fichier 0x6B48D0 ; concordance dans MemsMapper). Seul le nombre de télécommandes enregistrées, de 1 à 4, est interprété. Le code ne lit ni ne restitue leurs identifiants.
+- Correction de provenance : Bonnet Switch Grounded When Bonnet, offsets fichier 0x6B4C90 et 0xA1FA98, est de type 0B dans les deux exécutables. Revill, https://andrewrevill.co.uk/5ASCloningPart2.htm, section Switch Closed When Bonnet Open, établit indépendamment le même paramètre pour le 5AS. Le décodage existant est conservé sur cette preuve, pas sur une extrapolation 10AS.
+- La même source (LED Pattern Mask, Number of Key Fobs) documente la durée du cycle LED et ses états. Le décodeur produit les durées cumulées ON/OFF et le nombre d'impulsions, séparément pour les deux motifs.
+- Ajout d'une sauvegarde JSON versionnée de six paramètres nommés uniquement, et de sa réouverture avec validation stricte des champs et types. Ce n'est pas une sauvegarde brute ni une restauration EEPROM. Aucun identifiant n'est exporté. QSaveFile pour écriture locale transactionnelle ; un fichier de destination déjà présent est refusé.
+- Raccordement des opérations au worker ; pas d'appel graphique, pas de transaction série supplémentaire. Les fonctions locales restent utilisables après déconnexion série. Tests synthétiques ajoutés (valeurs de compteur, 256 masques LED, aller-retour JSON, types et tailles invalides). Tests non exécutés.
+- Code enregistré : 580a563a42a17ab462f35445159396b350d71d6d, ddf3c67d839ef5dcb06b56913a678247159500cd, 1b9b4bca1e387974d4bd9d656d821f3db88483f2.
+
+Bilan : 16/25 lignes code métier (contre 12/22 dans le tableau utilisateur précédent), 0/25 raccordement graphique et 0/25 validation matérielle. L'augmentation du dénominateur correspond à trois fonctions supplémentaires; la sauvegarde locale remplit une ligne déjà existante. Aucune modification DLL, affichage, workflow ou version livrable. Aucun run demandé. Lecture série et écriture sur calculateur non implémentées dans ce lot.
