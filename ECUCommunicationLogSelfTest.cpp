@@ -149,6 +149,21 @@ int main(int argc,char **argv)
     if(!policy.startManual() || !policy.cancel() || policy.established() ||
        policy.closed()!=Outcome::None || !policy.idle())
         return fail(25,QStringLiteral("Queued initial connection must remain cancelled"));
+    // A worker-initiated orderly closure may occur without a read error.
+    // Reuse the existing lifecycle; no second transport or retry owner.
+    EcuReconnectPolicy closedSession;
+    if(!closedSession.startManual() || !closedSession.established() ||
+       closedSession.startRetry() || closedSession.closed()!=Outcome::Retry ||
+       !closedSession.waiting() || !closedSession.startRetry() ||
+       closedSession.attempts()!=1 || !closedSession.established() ||
+       closedSession.attempts()!=1)
+        return fail(83,QStringLiteral("Worker closure must wait for acknowledgement; handshake is not fresh data"));
+    closedSession.receivedData();
+    if(closedSession.attempts()!=0 || !closedSession.connected())
+        return fail(84,QStringLiteral("Fresh read must complete the existing retry lifecycle"));
+    if(closedSession.closed()!=Outcome::Retry || closedSession.cancel() ||
+       closedSession.startRetry() || !closedSession.idle())
+        return fail(85,QStringLiteral("Operator cancellation must stop retry after worker closure"));
     if(!EcuCommunicationLog::beginAttempt())return fail(26,QStringLiteral("New successful session trace failed"));
     EcuCommunicationLog::identify(QStringLiteral("MEMS-1.6"),QStringLiteral("AANMP002"));
     ecu_trace_bytes("TX",tx,sizeof(tx));
