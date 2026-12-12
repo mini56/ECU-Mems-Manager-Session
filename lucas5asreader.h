@@ -559,6 +559,46 @@ public slots:
         const bool ok=loadNamedSettings(path,&settings);
         emit namedConfigurationRead(ok,ok?configurationPresentation(settings):QVariantMap());
     }
+    // Preview a named-settings document edit. Source stays untouched.
+    // The returned result is a local proposal, not a controller state.
+    void previewNamedConfigurationEdit(const QString &source,const QJsonObject &patch)
+    {
+        Lucas5AsConfiguration::Settings original,edited;
+        QVariantMap changes;
+        const bool ok=loadNamedSettings(source,&original) &&
+            Lucas5AsConfiguration::previewLocalSettingsEdit(original,patch,&edited,&changes);
+        emit namedConfigurationEditPreview(ok,
+            ok?configurationPresentation(edited):QVariantMap(),
+            ok?changes:QVariantMap());
+    }
+    // Save a validated edited JSON copy, not an EEPROM image. Open with
+    // NewOnly so an existing destination cannot be silently replaced.
+    void saveEditedNamedConfiguration(const QString &source,const QJsonObject &patch,
+                                      const QString &destination)
+    {
+        Lucas5AsConfiguration::Settings original,edited;
+        QVariantMap changes;
+        bool ok=loadNamedSettings(source,&original) &&
+            Lucas5AsConfiguration::previewLocalSettingsEdit(original,patch,&edited,&changes) &&
+            !changes.isEmpty() && !destination.isEmpty() &&
+            !QFileInfo(destination).isSymLink() &&
+            QFileInfo(source).absoluteFilePath()!=QFileInfo(destination).absoluteFilePath();
+        if(ok){
+            const QByteArray data=Lucas5AsConfiguration::namedSettingsSnapshot(edited);
+            QFile file(destination);
+            ok=file.open(QIODevice::WriteOnly|QIODevice::NewOnly);
+            if(ok){
+                const bool written=file.write(data)==data.size() && file.flush();
+                file.close();
+                Lucas5AsConfiguration::Settings readback;
+                ok=written && loadNamedSettings(destination,&readback) &&
+                    Lucas5AsConfiguration::differences(edited,readback).isEmpty();
+                // Only remove a file newly created by this operation.
+                if(!ok)file.remove();
+            }
+        }
+        emit editedNamedConfigurationSaved(ok,destination,ok?changes:QVariantMap());
+    }
     // Compare two previously saved named configurations, without opening
     // the serial port or exposing raw EEPROM / identity information.
     void compareNamedConfigurations(const QString &beforePath,const QString &afterPath)
@@ -604,6 +644,8 @@ signals:
     void namedConfigurationSaved(bool ok,const QString &path);
     void namedConfigurationRead(bool ok,const QVariantMap &fields);
     void namedConfigurationsCompared(bool ok,const QVariantMap &differences);
+    void namedConfigurationEditPreview(bool ok,const QVariantMap &proposed,const QVariantMap &differences);
+    void editedNamedConfigurationSaved(bool ok,const QString &path,const QVariantMap &differences);
     void fobLearningChanged(bool active,bool commandSent,
                             const QString &trace);
 
