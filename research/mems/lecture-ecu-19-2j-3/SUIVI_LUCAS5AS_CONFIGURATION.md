@@ -426,14 +426,14 @@ Décision utilisateur du 12 décembre 2026 : achever le chantier 5AS sur toutes 
 | P5AS-02 Configuration sonore | [ ] Commande et encodage 5AS à établir |
 | P5AS-03 Historique d'alarmes | [ ] Lecture et décodage 5AS à établir |
 | P5AS-04 Diagnostic direct indépendant de la génération moteur | [~] Code indépendant, câbles et variantes à valider physiquement |
-| P5AS-05 Compatibilité MEMS 1.6 | [ ] Contrôle des fonctions d'association légitime après remplacement et des états diagnostic |
-| P5AS-06 Compatibilité MEMS 1.9 | [ ] Même contrôle, priorité explicite utilisateur |
-| P5AS-07 Compatibilité MEMS 2J | [~] Interface moteur déjà raccordée, validation physique non démontrée |
-| P5AS-08 Compatibilité MEMS 3 | [ ] Contrôle selon système réellement monté |
+| P5AS-05 Compatibilité MEMS 1.6 | [~] Priorité active : terminer les fonctions spécifiques et leurs contrôles avant P5AS-06 |
+| P5AS-06 Compatibilité MEMS 1.9 | [~] Après clôture P5AS-05 ; audit lot 29 conservé |
+| P5AS-07 Compatibilité MEMS 2J | [~] Après clôture P5AS-06 ; interface existante et corrections lot 30 à valider |
+| P5AS-08 Compatibilité MEMS 3 | Différé dans un chantier séparé : rétablir d'abord la communication réelle MEMS3, puis reprendre les fonctions 5AS compatibles |
 | P5AS-09 MEMS 1.3 | Hors périmètre — décision explicite utilisateur du 12/12/2026 : ne plus rechercher le 5AS pour le MEMS 1.3 |
-| P5AS-10 Validation transversale et traductions | [ ] Tests de connexion, lecture, configuration, retours d'état, non-régression, banc/véhicule |
+| P5AS-10 Validation transversale et traductions | [ ] Contrôles par génération au fur et à mesure ; clôture du périmètre actif 1.6/1.9/2J, hors chantier MEMS3 différé |
 | PRC5-01 Audit SRS-RC5/EC5 | [~] Premier inventaire ci-dessous |
-| P10AS-01 Développement 10AS | [ ] Différé jusqu'à achèvement du 5AS et contrôle RC5 |
+| P10AS-01 Développement 10AS | [ ] Différé jusqu'à achèvement du chantier 5AS actif et contrôle RC5 |
 
 Sources de compatibilité consultées : https://pscan.uk/features/mems16.html ; https://pscan.uk/features/mems19.html ; https://pscan.uk/features/mems2j.html ; https://pscan.uk/features/mems3.html ; https://pscan.uk/features/mgf.html ; https://pscan.uk/features/elises1.html ; https://pscan.uk/features/mini.html. Les montages dépendent des véhicules, marchés et variantes ; la génération moteur ne suffit pas à identifier le système d'alarme. Les pages 1.6/1.9/2J/3 annoncent la fonction d'apprentissage du code EMS du 5AS (ou autre système selon véhicule pour MEMS3). Aucun montage d'origine MEMS1.3 + 5AS démontré par ces sources.
 
@@ -670,3 +670,16 @@ Bilan : P5AS-07 partiel, couverture des diagnostics existants confirmée statiqu
 P5AS-09 est exclue sur ordre utilisateur ; passer à P5AS-10 : matrice transversale des fonctions et essais existants, audit des traductions et inventaire des corrections nécessaires. Ne pas déclarer les étapes 05–08 terminées à partir de la seule compatibilité documentaire. SRS-RC5 puis 10AS restent en attente jusqu'à la clôture du chantier 5AS.
 
 Bilan : 24/27 lignes historiques raccordées, sans nouvelle validation compilée ou physique. Aucun changement de programme, DLL, affichage, workflow ou version. Aucun nouveau run ni publication.
+
+
+## Révision de l'ordre des travaux — décision utilisateur du 12 décembre 2026
+
+L'utilisateur demande de terminer successivement MEMS 1.6, MEMS 1.9, MEMS 2J, puis de traiter le MEMS 3 dans un chantier séparé, car la communication réelle avec le MEMS3 n'est pas encore fonctionnelle. Cette décision remplace la prochaine étape proposée à la fin du lot 31 ; elle ne supprime aucune preuve ni fonction existante.
+
+- Reprendre P5AS-05 immédiatement au prochain lot 32. Achever les fonctions spécifiques, les raccordements et les contrôles réalisables avant de passer au 1.9. Distinguer une validation logicielle d'un essai physique indisponible ; ne jamais déclarer une fonction achevée sans preuve suffisante.
+- Ensuite P5AS-06 (MEMS1.9), puis P5AS-07 (MEMS2J), dans cet ordre. Les audits précédents sont conservés comme points de départ, et non comme preuves de clôture.
+- Les lacunes communes P5AS-01/02/03 et les corrections P5AS-04 restent ouvertes ; traiter leur incidence sur les générations actives sans refaire la recherche CD ni les travaux déjà consignés. Maintenir les contrôles transversaux et huit langues.
+- P5AS-08 est différé : chantier distinct de fiabilisation de la communication MEMS3, suivi des fonctions 5AS propres aux véhicules compatibles. Le code MEMS3 existant reste en place ; aucun retrait de prise en charge.
+- P5AS-09 (MEMS1.3) reste exclu uniquement du chantier 5AS. RC5 et 10AS restent en attente de clôture du chantier 5AS actif, sans nouvel ordre de développement à ce stade.
+
+Aucune modification de code, DLL, interface, workflow ou version. Aucun nouveau run ni intervention sur SESSION 384.
