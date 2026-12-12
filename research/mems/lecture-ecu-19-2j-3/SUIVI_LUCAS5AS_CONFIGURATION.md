@@ -735,3 +735,8 @@ Bilan : 24/27 lignes historiques de configuration inchangées ; aucune nouvelle 
 - Critère d'intégration commun 1.6/1.9 : identifier une lecture effectivement documentée et distinguer un état valide, une donnée non disponible et une défaillance de communication. Aucun nouveau DTC ni format de réponse établi. Pas d'affectation spéculative d'un bit inconnu.
 
 Suite prioritaire : éviter de répéter les recherches de disponibilité déjà confirmées par pscan, Revill et Faultmate ; concentrer les prochains travaux sur les preuves techniques nouvelles ou les corrections communes de communication identifiées au lot 27. Ne pas déclarer P5AS-05 achevé. 24/27 lignes historiques inchangées. Aucun code, DLL, affichage, workflow, nouveau run ni publication modifié ou lancé.
+
+
+## Décision utilisateur — fiabilité des sources (12 décembre 2026)
+
+L'utilisateur indique que MemsFCR n'est pas fiable et demande de ne pas s'y fier. À compter de ce lot, exclure MemsFCR comme source de validation des commandes, décodages, états et fonctions, pour toutes les générations étudiées dans ce chantier. Le relevé historique du lot 34 est conservé pour traçabilité, mais ne constitue plus une preuve exploitable ; son absence de champ 5AS ne permet aucune conclusion sur les capacités du MEMS. Privilégier les documents constructeur Rover/TestBook, les preuves techniques reproductibles, les captures réelles et les sources indépendantes recoupées (notamment Revill, pscan et Faultmate). Une concordance commerciale ne remplace pas une preuve de protocole. Priorité MEMS1.6 inchangée, puis 1.9 et 2J ; MEMS3 séparé. Aucun changement de programme, DLL, affichage ou workflow ; aucun run lancé.
