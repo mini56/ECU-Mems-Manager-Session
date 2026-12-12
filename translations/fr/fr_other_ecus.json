@@ -219,5 +219,19 @@
   "297762182": "Ordre d'arrêt envoyé. Vérifiez le retour de la sortie à l'état normal.",
   "297762183": "Arrêt non confirmé. Si la sortie reste active, interrompez son alimentation en sécurité.",
   "297762184": "Marche non confirmée. Un arrêt a été tenté. Vérifiez le voyant.",
-  "297762185": "Envoyer l'ordre d'arrêt de la sortie sélectionnée."
+  "297762185": "Envoyer l'ordre d'arrêt de la sortie sélectionnée.",
+  "297762186": "Contact d'allumage",
+  "297762187": "Contacteur de serrure",
+  "297762188": "Contacteur porte conducteur",
+  "297762189": "Contacteur porte passager",
+  "297762190": "Bouton conducteur relevé",
+  "297762191": "Bouton conducteur abaissé",
+  "297762192": "Bouton passager relevé",
+  "297762193": "Contacteur de capot",
+  "297762194": "Contacteur de coffre",
+  "297762195": "Contacteur d'inertie",
+  "297762196": "Capteur volumétrique",
+  "297762197": "Niveau logique 0",
+  "297762198": "Niveau logique 1",
+  "297762199": "Bit lu dans la réponse 5AS. La correspondance avec l'état mécanique et la polarité électrique doit être vérifiée sur le véhicule ou le banc."
 }

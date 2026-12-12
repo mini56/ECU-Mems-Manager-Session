@@ -219,5 +219,19 @@
   "297762182": "Stoppbefehl gesendet. Rückkehr des Ausgangs zum Normalzustand prüfen.",
   "297762183": "Stopp nicht bestätigt. Bleibt der Ausgang aktiv, Versorgung sicher unterbrechen.",
   "297762184": "Start nicht bestätigt. Stopp versucht. Kontrollleuchte prüfen.",
-  "297762185": "Stoppbefehl für den gewählten Ausgang senden."
+  "297762185": "Stoppbefehl für den gewählten Ausgang senden.",
+  "297762186": "Zündschalter",
+  "297762187": "Türschlossschalter",
+  "297762188": "Fahrertürkontakt",
+  "297762189": "Beifahrertürkontakt",
+  "297762190": "Fahrertürknopf oben",
+  "297762191": "Fahrertürknopf unten",
+  "297762192": "Beifahrertürknopf oben",
+  "297762193": "Motorhaubenkontakt",
+  "297762194": "Kofferraumkontakt",
+  "297762195": "Trägheitsschalter",
+  "297762196": "Innenraumsensor",
+  "297762197": "Logikpegel 0",
+  "297762198": "Logikpegel 1",
+  "297762199": "Bit aus der 5AS-Antwort. Zuordnung zum mechanischen Zustand und elektrische Polarität am Fahrzeug oder Prüfstand prüfen."
 }

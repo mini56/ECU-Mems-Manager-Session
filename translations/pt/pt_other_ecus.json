@@ -219,5 +219,19 @@
   "297762182": "Ordem de paragem enviada. Verifique o retorno da saída ao estado normal.",
   "297762183": "Paragem não confirmada. Se a saída permanecer ativa, interrompa a alimentação em segurança.",
   "297762184": "Início não confirmado. Foi tentada a paragem. Verifique a luz.",
-  "297762185": "Enviar a ordem de paragem da saída selecionada."
+  "297762185": "Enviar a ordem de paragem da saída selecionada.",
+  "297762186": "Interruptor de ignição",
+  "297762187": "Contacto da fechadura",
+  "297762188": "Interruptor porta condutor",
+  "297762189": "Interruptor porta passageiro",
+  "297762190": "Botão do condutor levantado",
+  "297762191": "Botão do condutor baixado",
+  "297762192": "Botão do passageiro levantado",
+  "297762193": "Interruptor do capô",
+  "297762194": "Interruptor da bagageira",
+  "297762195": "Interruptor de inércia",
+  "297762196": "Sensor volumétrico",
+  "297762197": "Nível lógico 0",
+  "297762198": "Nível lógico 1",
+  "297762199": "Bit lido na resposta do 5AS. Verifique o estado mecânico correspondente e a polaridade elétrica no veículo ou bancada."
 }

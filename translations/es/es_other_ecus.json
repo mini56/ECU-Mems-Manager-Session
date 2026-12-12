@@ -219,5 +219,19 @@
   "297762182": "Orden de parada enviada. Compruebe que la salida vuelve al estado normal.",
   "297762183": "Parada no confirmada. Si la salida sigue activa, interrumpa su alimentación de forma segura.",
   "297762184": "Inicio no confirmado. Se intentó parar. Compruebe el testigo.",
-  "297762185": "Enviar la orden de parada de la salida seleccionada."
+  "297762185": "Enviar la orden de parada de la salida seleccionada.",
+  "297762186": "Interruptor de contacto",
+  "297762187": "Contacto de cerradura",
+  "297762188": "Interruptor puerta conductor",
+  "297762189": "Interruptor puerta pasajero",
+  "297762190": "Seguro conductor levantado",
+  "297762191": "Seguro conductor bajado",
+  "297762192": "Seguro pasajero levantado",
+  "297762193": "Interruptor del capó",
+  "297762194": "Interruptor del maletero",
+  "297762195": "Interruptor de inercia",
+  "297762196": "Sensor volumétrico",
+  "297762197": "Nivel lógico 0",
+  "297762198": "Nivel lógico 1",
+  "297762199": "Bit leído en la respuesta del 5AS. Verifique la correspondencia con el estado mecánico y la polaridad eléctrica en el vehículo o banco."
 }

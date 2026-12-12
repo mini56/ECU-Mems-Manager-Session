@@ -219,5 +219,19 @@
   "297762182": "Comando di arresto inviato. Verificare il ritorno dell'uscita allo stato normale.",
   "297762183": "Arresto non confermato. Se l'uscita resta attiva, interrompere l'alimentazione in sicurezza.",
   "297762184": "Avvio non confermato. Tentato arresto. Verificare la spia.",
-  "297762185": "Inviare il comando di arresto dell'uscita selezionata."
+  "297762185": "Inviare il comando di arresto dell'uscita selezionata.",
+  "297762186": "Interruttore accensione",
+  "297762187": "Contatto cilindro serratura",
+  "297762188": "Contatto porta conducente",
+  "297762189": "Contatto porta passeggero",
+  "297762190": "Pulsante porta conducente alzato",
+  "297762191": "Pulsante porta conducente abbassato",
+  "297762192": "Pulsante porta passeggero alzato",
+  "297762193": "Contatto cofano",
+  "297762194": "Contatto bagagliaio",
+  "297762195": "Interruttore inerziale",
+  "297762196": "Sensore volumetrico",
+  "297762197": "Livello logico 0",
+  "297762198": "Livello logico 1",
+  "297762199": "Bit letto nella risposta 5AS. Verificare lo stato meccanico corrispondente e la polarità elettrica sul veicolo o sul banco."
 }

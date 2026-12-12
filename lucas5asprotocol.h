@@ -172,9 +172,11 @@ inline SwitchField switchAt(const QByteArray &p, int offset)
 }
 
 // Type 0A live-input descriptors in both supplied Revill executables.
-// Offsets are candidate indices in the 83 frame, consistent with the
-// existing counter/serial indices. Do not equate an electrical level
-// with an open/closed door or mechanical latch before bench validation.
+// Lot 17: ReadParameters in both binaries reconstructs a buffer with
+// the length byte at index 0 before extracting the descriptor's bit.
+// Both 5AS descriptor position columns agree. These indices are therefore
+// supported by the reference software, but physical polarity remains
+// to be validated. Do not infer open/closed or mechanical latch states.
 // Keep the original Portman fields separate; no new serial commands.
 inline QVariantMap decodeRevillInputLevels(const QByteArray &packet)
 {

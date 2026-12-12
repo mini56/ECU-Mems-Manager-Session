@@ -1603,8 +1603,21 @@ private:
             "model","serial","ignition","doors","bonnet","possibleBoot",
             "plip1","plip2","plip3","plip4"
         };
+        // Preserve the ten existing rows and append only input levels
+        // actually present in the most recent coherent status reply.
+        // Missing data is not a low level. No extra serial request.
+        static const char *const inputNames[]={
+            "ignitionSwitchInput","lockBarrelInput","driverDoorSwitchInput",
+            "passengerDoorSwitchInput","driverSillUpInput","driverSillDownInput",
+            "passengerSillUpInput","bonnetSwitchInput","bootSwitchInput",
+            "inertiaSwitchInput","volumetricSensorInput"
+        };
+        const auto inputs=m_5asFields.value(QStringLiteral("revillInputLevels")).toMap();
+        int available=0;
+        for(const auto *name:inputNames)
+            if(inputs.contains(QString::fromLatin1(name)))++available;
         const int rows=m_5asFields.isEmpty()?0:10;
-        m_5asTable->setRowCount(rows);
+        m_5asTable->setRowCount(rows+available);
         for(int row=0;row<rows;++row){
             const QString label=I18n::text(16910+row);
             const QString value=m_5asFields.value(
@@ -1615,6 +1628,21 @@ private:
             right->setToolTip(value);
             m_5asTable->setItem(row,0,left);
             m_5asTable->setItem(row,1,right);
+        }
+        int row=rows;
+        for(int i=0;i<11;++i){
+            const QString key=QString::fromLatin1(inputNames[i]);
+            if(!inputs.contains(key))continue;
+            const QString label=I18n::text(297762186+i);
+            const QString value=I18n::text(inputs.value(key).toBool()?297762198:297762197);
+            auto *left=new QTableWidgetItem(label);
+            auto *right=new QTableWidgetItem(value);
+            const QString help=label+QStringLiteral("\n")+I18n::text(297762199);
+            left->setToolTip(help);
+            right->setToolTip(value+QStringLiteral("\n")+I18n::text(297762199));
+            m_5asTable->setItem(row,0,left);
+            m_5asTable->setItem(row,1,right);
+            ++row;
         }
     }
     void connect5As()

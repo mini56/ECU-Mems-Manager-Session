@@ -219,5 +219,19 @@
   "297762182": "Stopopdracht verzonden. Controleer of de uitgang terugkeert naar de normale toestand.",
   "297762183": "Stop niet bevestigd. Blijft de uitgang actief, onderbreek de voeding veilig.",
   "297762184": "Start niet bevestigd. Er is geprobeerd te stoppen. Controleer het lampje.",
-  "297762185": "Verzend de stopopdracht voor de geselecteerde uitgang."
+  "297762185": "Verzend de stopopdracht voor de geselecteerde uitgang.",
+  "297762186": "Contactschakelaar",
+  "297762187": "Slotcilinderschakelaar",
+  "297762188": "Bestuurdersdeurschakelaar",
+  "297762189": "Passagiersdeurschakelaar",
+  "297762190": "Bestuurdersknop omhoog",
+  "297762191": "Bestuurdersknop omlaag",
+  "297762192": "Passagiersknop omhoog",
+  "297762193": "Motorkapschakelaar",
+  "297762194": "Bagageklepschakelaar",
+  "297762195": "Traagheidsschakelaar",
+  "297762196": "Volumetrische sensor",
+  "297762197": "Logisch niveau 0",
+  "297762198": "Logisch niveau 1",
+  "297762199": "Bit gelezen uit het 5AS-antwoord. Controleer de bijbehorende mechanische toestand en elektrische polariteit op het voertuig of de testbank."
 }

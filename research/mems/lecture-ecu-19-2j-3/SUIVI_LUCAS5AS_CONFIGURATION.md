@@ -1,4 +1,4 @@
-# Suivi de la configuration Lucas 5AS — lots 01–16 — 12 décembre 2026
+# Suivi de la configuration Lucas 5AS — lots 01–17 — 12 décembre 2026
 
 Base : branche fix/session380-traductions-integrales, commit 8e31d37c9c24d527f63f612a6c77030adf58af61.
 Sources analysées localement, sans exécuter les binaires :
@@ -364,3 +364,25 @@ Les 900 ms existantes des trois autres tests restent une durée d'interface hist
 Contrôles prévus : banc — mesurer la durée et les niveaux des sorties en fonctionnement normal et en diagnostic, contrôler l'arrêt effectif ; véhicule — vérifier les sorties effectivement installées, les états réels et le retour à l'état normal. Tant que la durée admissible du moteur et le comportement de forçage ne sont pas établis, la validation sous charge moteur reste ouverte. Le logiciel ne fournit pas de preuve d'action physique à partir d'une transmission série.
 
 Traductions : actualisation de six clés existantes par langue (174, 178, 179, 181, 182, 183 de la série 297762xxx) dans les huit langues. Aucune nouvelle clé, 688 entrées cumulées. Aucun changement de disposition, protocole, DLL, workflow, numéro de version ou publication. Aucun run ou compilation lancé. Bilan inchangé 24/27 lignes de configuration, trois fonctions de configuration encore ouvertes.
+
+## Lot 17 — entrées de diagnostic : confirmation du repérage et raccordement écran
+
+Base : 83900af753d4592f0ee2a606166018ca6f4ab76a. Les deux fichiers fournis ont été relus directement ; SHA-256 recalculés identiques au lot 01. Lecture statique de la table des paramètres de 50 entrées (pas de 104 octets, bases fichier 0x6B3278 et 0xA1E080) et désassemblage de ReadParameters dans les deux PE.
+
+### Preuve nouvelle concernant les indices de trame
+
+- Lucas5asTools : ReadParameters à 0x875F50. Les instructions 0x876110 et 0x876161 distinguent les requêtes des familles 0A et 0B. 0x8761ED–0x876246 copient le premier octet reçu dans un tableau d'un octet, lisent le reste de longueur moins un puis concatènent les tableaux. Le tampon décodé inclut donc l'octet de longueur à l'indice zéro. 0x876377–0x876395 indexent le descripteur sur 104 octets. 0x876494–0x8764AC lisent l'octet sélectionné, le décalent selon le bit du descripteur et le masquent par 1.
+- MemsMapper : ReadParameters à 0x8A4470. Même construction du tampon aux instructions 0x8A4714–0x8A4766 ; même choix de colonne selon la longueur à 0x8A4786–0x8A47EC ; même indexation à 0x8A4897–0x8A48B5.
+- Les onze descripteurs 0A, identifiants 08–12 hex, ont chacun deux colonnes de position identiques. Les positions utilisées dans notre décodeur (14 et 15) concordent donc avec les deux logiciels pour les deux variantes de longueur. Cette preuve statique ne démontre ni les niveaux réels sur la Mini, ni la polarité mécanique. Les valeurs sont présentées comme des bits logiques lus et non comme portes ouvertes/fermées.
+
+### Recherche des trois fonctions restantes
+
+Nouvelle vérification des symboles et des 50 entrées dans les deux binaires : les cinq descripteurs Alarm Event 1–5 sont 0B et non 0A ; aucune entrée Live 0A ne porte ces libellés. La documentation officielle du produit Faultmate SM034 (https://www.blackbox-solutions.com/site/product?sku=SM034, aide 1.22, rubriques Settings/Read Fault Codes/Inputs) confirme deux variantes 5AS et une disponibilité variable des fonctions, le choix du son continu/pulsé et les cinq événements. Elle ne donne pas les commandes ou l'encodage. Revill, https://andrewrevill.co.uk/5ASCloningPart2.htm, paragraphe précédant la liste des propriétés, confirme l'historique mais indique ne pas avoir décodé les octets correspondants. Il mentionne également une modification de sortie moteur dont les effets parasites sur la LED ne permettent pas de conclure à un réglage fiable de centralisation. Les seuls symboles des deux EXE concernant le mode sonore et l'historique portent e1/l1 (famille 10AS d'après les descripteurs). Le dépôt Portman ne contient pas de dump de firmware 5AS exploitable dans son dossier 5AS (inventaire de l'arbre HEAD). Aucune nouvelle commande ni adresse spécifique 5AS démontrée pour ces trois fonctions. Ne pas les déclarer terminées.
+
+### Intégration effective
+
+Les onze champs déjà calculés par decodeRevillInputLevels et transmis par packetValues étaient absents de show5AsFields. Ajout des lignes disponibles à la suite des dix lignes historiques de la table 5AS, sans supprimer ou renommer ces dernières. Niveau 0/1 explicite et aide commune sur la polarité non validée. Un champ absent ne crée pas une ligne ni une valeur par défaut. Les données sont effacées par les mécanismes existants sur lecture échouée et déconnexion. Les mises à jour utilisent la lecture normale existante, sans requête supplémentaire. Les tests synthétiques du lot 04/07 couvrent déjà les onze bits, leur indépendance et les trames partielles ; aucune modification des tests ni exécution dans ce lot.
+
+14 textes nouveaux (297762186–297762199) par langue, 112 entrées nouvelles, total 100 clés par langue, 800 traductions cumulées. Contrôler la lisibilité réelle après compilation. Ce diagnostic d'entrées aide à rechercher les causes de fausses alarmes mais ne remplace pas l'historique stocké.
+
+Bilan configuration inchangé : 24/27 lignes de code et écran. Trois fonctions restent à résoudre. Complément distinct : 11 entrées désormais raccordées à la table existante, 0 validation physique. Aucun changement de DLL, workflow, version, publication ou temporisation. Aucun run ni compilation.

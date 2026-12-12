@@ -219,5 +219,19 @@
   "297762182": "Stop command sent. Check that the output returns to normal.",
   "297762183": "Stop not confirmed. If the output remains active, safely isolate its power.",
   "297762184": "Start not confirmed. A stop was attempted. Check the indicator.",
-  "297762185": "Send the stop command for the selected output."
+  "297762185": "Send the stop command for the selected output.",
+  "297762186": "Ignition switch",
+  "297762187": "Lock barrel switch",
+  "297762188": "Driver's door switch",
+  "297762189": "Passenger's door switch",
+  "297762190": "Driver's sill up",
+  "297762191": "Driver's sill down",
+  "297762192": "Passenger's sill up",
+  "297762193": "Bonnet switch",
+  "297762194": "Boot switch",
+  "297762195": "Inertia switch",
+  "297762196": "Volumetric sensor",
+  "297762197": "Logic level 0",
+  "297762198": "Logic level 1",
+  "297762199": "Bit read from the 5AS reply. Verify the corresponding mechanical state and electrical polarity on the vehicle or bench."
 }
