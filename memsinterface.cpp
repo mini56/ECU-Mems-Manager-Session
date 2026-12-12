@@ -706,6 +706,9 @@ void MEMSInterface::runServiceLoop()
         identityDiscovery.noteDiagnosticReceipt();
         emit readSuccess();
         emit dataReady();
+        const auto frame=m_naSession.frame80();
+        serviceLegacySignalRead(frame.bytes&&frame.size>25&&
+            frame.bytes[1]==0&&frame.bytes[2]==0&&frame.bytes[25]==0);
         if(!m_stopPolling&&m_instrumentRequest.loadAcquire()==0)QCoreApplication::processEvents();
         continue;
     }
@@ -781,6 +784,7 @@ void MEMSInterface::runServiceLoop()
       identityDiscovery.noteDiagnosticReceipt();
       emit readSuccess();
       emit dataReady();
+      serviceLegacySignalRead(nextData.engine_rpm==0&&nextData.uk3==0);
     }
     else
     {
@@ -825,6 +829,7 @@ void MEMSInterface::runServiceLoop()
   // Refuse a new GUI request before the final cancellation/transport close.
   m_connectedState.storeRelease(0);
   discardPending2JDiscreteTest();
+  discardLegacySignalRead();
   m_mode4BenchRequest.storeRelease(0);
   if(m_instrumentRequest.loadAcquire()!=0 && !finishInstrumentTest(2))
     transportHealthy = false;
@@ -1140,6 +1145,110 @@ void MEMSInterface::service2JDiscreteTest()
         m_discrete2JCancelled=false;
     }
     emit discrete2JTestFinished(token,int(id),report);
+}
+
+// Admission and cancellation are thread-safe; only the polling worker
+// performs the existing read-only exchange, after a newly received sample.
+bool MEMSInterface::legacySignalReadAvailable() const
+{
+    const auto family=ecuFamily();
+    return (family==MemsEcuFamily::Rosco13_16||family==MemsEcuFamily::Mems19)&&
+        instrumentNormalMode()&&m_disconnectRequested.loadAcquire()==0&&
+        m_shutdownRequested.loadAcquire()==0&&m_instrumentRequest.loadAcquire()==0&&
+        m_instrumentOtherForced.loadAcquire()==0&&m_mode4BenchRequest.loadAcquire()==0;
+}
+
+quint64 MEMSInterface::requestLegacySignalRead()
+{
+    QMutexLocker lock(&m_legacySignalMutex);
+    if(m_legacySignalToken||!legacySignalReadAvailable())return 0;
+    if(++m_legacySignalSequence==0)++m_legacySignalSequence;
+    m_legacySignalToken=m_legacySignalSequence;
+    m_legacySignalCancelled=false;
+    return m_legacySignalToken;
+}
+
+void MEMSInterface::cancelLegacySignalRead(quint64 token)
+{
+    QMutexLocker lock(&m_legacySignalMutex);
+    if(token&&m_legacySignalToken==token)m_legacySignalCancelled=true;
+}
+
+void MEMSInterface::serviceLegacySignalRead(bool engineStopped)
+{
+    quint64 token=0;
+    {
+        QMutexLocker lock(&m_legacySignalMutex);
+        token=m_legacySignalToken;
+    }
+    if(!token)return;
+    const auto cancelled=[this,token](){
+        if(m_shutdownThread||m_disconnectRequested.loadAcquire()!=0||
+           m_shutdownRequested.loadAcquire()!=0)return true;
+        QMutexLocker lock(&m_legacySignalMutex);
+        return m_legacySignalToken!=token||m_legacySignalCancelled;
+    };
+    const auto family=ecuFamily();
+    QVariantMap report{{QStringLiteral("legacy_read"),true},
+        {QStringLiteral("legacy_family"),family==MemsEcuFamily::Mems19?QStringLiteral("MEMS 1.9"):QStringLiteral("MEMS 1.3 / 1.6")}};
+    Mems19Protocol::SignalReadCycleResult observation;
+    if(cancelled())observation.state=QStringLiteral("interrupted");
+    else if(!legacySignalReadAvailable()||m_stopPolling||
+            property("injectionRamTestRunning").toBool()||
+            property("mappedInjectionModeActive").toBool())
+        observation.state=QStringLiteral("not_performed");
+    else if(!engineStopped)observation.state=QStringLiteral("engine_not_confirmed_stopped");
+    else {
+        QElapsedTimer clock;
+        clock.start();
+        observation=Mems19Protocol::observeSignalCycle(
+            [this](QByteArray &reply){return sendRoscoReadCommand(0xD2u,&reply);},
+            cancelled,[&clock](){return clock.elapsed();});
+    }
+    // A result does not prove that the ECU is ready for ordinary polling.
+    // Once an exchange was attempted, close this transport via the existing
+    // worker lifecycle. Its normal reconnect owner waits for disconnected().
+    // No new diagnostic-mode or security-setting command is sent.
+    if(observation.attempted){
+        m_stopPolling=true;
+        m_connectedState.storeRelease(0);
+        setDiagnosticMode(MemsDiagnosticMode::Unknown);
+        m_naSession.discardPair();
+        QMutexLocker lock(&m_dataMutex);
+        m_naSnapshot.discardPair();
+        m_sampleAvailability.invalidate();
+    }
+    {
+        QMutexLocker lock(&m_legacySignalMutex);
+        if(m_legacySignalCancelled||m_disconnectRequested.loadAcquire()!=0||
+           m_shutdownRequested.loadAcquire()!=0){
+            observation.state=QStringLiteral("interrupted");
+            observation.result=-1;
+        }
+        m_legacySignalToken=0;
+        m_legacySignalCancelled=false;
+    }
+    report.insert(QStringLiteral("signal_test_state"),observation.state);
+    report.insert(QStringLiteral("signal_test_pending_seen"),observation.pendingSeen);
+    report.insert(QStringLiteral("legacy_exchange_attempted"),observation.attempted);
+    if(observation.state==QStringLiteral("completed"))
+        report.insert(QStringLiteral("signal_test_result"),observation.result);
+    emit legacySignalReadFinished(token,report);
+}
+
+void MEMSInterface::discardLegacySignalRead()
+{
+    quint64 token=0;
+    {
+        QMutexLocker lock(&m_legacySignalMutex);
+        token=m_legacySignalToken;
+        m_legacySignalToken=0;
+        m_legacySignalCancelled=false;
+    }
+    if(token)emit legacySignalReadFinished(token,QVariantMap{
+        {QStringLiteral("legacy_read"),true},
+        {QStringLiteral("legacy_family"),ecuFamily()==MemsEcuFamily::Mems19?QStringLiteral("MEMS 1.9"):QStringLiteral("MEMS 1.3 / 1.6")},
+        {QStringLiteral("signal_test_state"),QStringLiteral("interrupted")}});
 }
 
 void MEMSInterface::discardPending2JDiscreteTest()
@@ -1808,15 +1917,17 @@ void MEMSInterface::onInteractive2JRequested(QByteArray request,bool secure,QStr
  * writes (for example D3) are not exposed here because their semantics are
  * not sufficiently documented for safe automatic use.
  */
-void MEMSInterface::sendRoscoReadCommand(quint8 command)
+bool MEMSInterface::sendRoscoReadCommand(quint8 command,QByteArray *captured)
 {
-  if (m_shutdownRequested.loadAcquire() != 0)
-    return;
+  if(captured)captured->clear();
+  if (m_shutdownRequested.loadAcquire() != 0 ||
+      (captured&&m_disconnectRequested.loadAcquire()!=0))
+    return false;
 
   if (!(m_initComplete && mems_is_connected(&m_memsinfo)))
   {
-    emit notConnected();
-    return;
+    if(!captured)emit notConnected();
+    return false;
   }
 
   QByteArray response;
@@ -1825,16 +1936,16 @@ void MEMSInterface::sendRoscoReadCommand(quint8 command)
   HANDLE h = m_memsinfo.sd;
   if (h == INVALID_HANDLE_VALUE || h == NULL)
   {
-    emit notConnected();
-    return;
+    if(!captured)emit notConnected();
+    return false;
   }
 
   COMMTIMEOUTS oldTimeouts;
   COMMTIMEOUTS timeouts;
   if (!GetCommTimeouts(h, &oldTimeouts))
   {
-    emit errorSendingCommand();
-    return;
+    if(!captured)emit errorSendingCommand();
+    return false;
   }
 
   memset(&timeouts, 0, sizeof(timeouts));
@@ -1845,8 +1956,8 @@ void MEMSInterface::sendRoscoReadCommand(quint8 command)
   timeouts.WriteTotalTimeoutMultiplier = 5;
   if (!SetCommTimeouts(h, &timeouts))
   {
-    emit errorSendingCommand();
-    return;
+    if(!captured)emit errorSendingCommand();
+    return false;
   }
 
   PurgeComm(h, PURGE_RXCLEAR);
@@ -1857,8 +1968,8 @@ void MEMSInterface::sendRoscoReadCommand(quint8 command)
   {
     if(!SetCommTimeouts(h, &oldTimeouts))
       m_stopPolling=true;
-    emit errorSendingCommand();
-    return;
+    if(!captured)emit errorSendingCommand();
+    return false;
   }
 
   // Responses are short single-frame ROSCO replies. Read until the
@@ -1887,8 +1998,8 @@ void MEMSInterface::sendRoscoReadCommand(quint8 command)
     // The original polling timings could not be restored. Do not continue
     // silently with the temporary read configuration.
     m_stopPolling=true;
-    emit errorSendingCommand();
-    return;
+    if(!captured)emit errorSendingCommand();
+    return false;
   }
 
   // Remove only the extra cable-local echo. Preserve the ECU response
@@ -1900,15 +2011,15 @@ void MEMSInterface::sendRoscoReadCommand(quint8 command)
   int fd = m_memsinfo.sd;
   if (fd < 0)
   {
-    emit notConnected();
-    return;
+    if(!captured)emit notConnected();
+    return false;
   }
 
   unsigned char tx = command;
   if (write(fd, &tx, 1) != 1)
   {
-    emit errorSendingCommand();
-    return;
+    if(!captured)emit errorSendingCommand();
+    return false;
   }
 
   QElapsedTimer timer;
@@ -1950,6 +2061,9 @@ void MEMSInterface::sendRoscoReadCommand(quint8 command)
         m_sampleAvailability.invalidate();
       }
     }
+    if(captured)*captured=response;
     emit protocolResponse(command, response);
+    return m_disconnectRequested.loadAcquire()==0;
   }
+  return false;
 }
