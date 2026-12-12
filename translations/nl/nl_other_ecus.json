@@ -173,5 +173,13 @@
   "297762136": "Lucas 5AS-image (*.bin)",
   "297762137": "Lucas 5AS-configuratie (*.json)",
   "297762138": "Kopie opgeslagen en geverifieerd.",
-  "297762139": "Opslaan mislukt: bestand bestaat of schrijffout."
+  "297762139": "Opslaan mislukt: bestand bestaat of schrijffout.",
+  "297762140": "Back-up van 5AS maken",
+  "297762141": "Lokale wijzigingen ongedaan maken",
+  "297762142": "Back-up van de zes 5AS-instellingen opgeslagen en geverifieerd.",
+  "297762143": "Back-up mislukt: lees-, bestands- of lokale schrijffout.",
+  "297762144": "Beginwaarden in het project hersteld. Niets naar de 5AS geschreven.",
+  "297762145": "Leesfout of ongeldig bestand. Vorig project behouden.",
+  "297762146": "Lees de zes instellingen opnieuw uit de module en sla ze op in een nieuw bestand.",
+  "297762147": "Herstel de oorspronkelijk geladen waarden in het lokale project."
 }
