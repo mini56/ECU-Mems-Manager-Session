@@ -3697,14 +3697,7 @@ void MainWindow::finishLegacyResume(const QString &result)
   // Preserve the original finalized TX/RX trace. The outcome is a small
   // companion record in its directory, even when cancellation occurs
   // between attempts and no communication journal is open.
-  const QString directory=EcuCommunicationLog::resolveDirectory(m_legacyResumeDirectory);
-  bool saved=false;
-  if(!directory.isEmpty()){
-      QFile file(QDir(directory).filePath(QStringLiteral("Reprise_acquisitions_%1.txt").arg(m_legacyResumeToken)));
-      const QByteArray bytes=(QDateTime::currentDateTime().toString(Qt::ISODateWithMs)+
-          QStringLiteral(" | INFO | ")+line+QStringLiteral("\r\n")).toUtf8();
-      saved=file.open(QIODevice::WriteOnly|QIODevice::NewOnly)&&file.write(bytes)==bytes.size()&&file.flush();
-  }
+  const bool saved=EcuCommunicationLog::saveAcquisitionResume(m_legacyResumeDirectory,m_legacyResumeToken,line);
   if(!saved){
       EcuCommunicationLog::note(QStringLiteral("ROSCO_ACQUISITION_RESUME_SAVE_FAILED"));
       qWarning("Could not save legacy acquisition recovery companion record");
