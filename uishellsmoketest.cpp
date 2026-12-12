@@ -1844,6 +1844,13 @@ bool verifyUi(MainWindow &window)
                  navigation->selectedItems().first()==
                     navigation->item(tabs->currentIndex()),
                  "Navigation visual selection desynchronized on resize") && ok;
+        const int scrollBefore=navigation->verticalScrollBar()->value();
+        const int pageBefore=tabs->currentIndex();
+        ok=check(uiShellNavigationReady(&window,true),
+                 "Every official page must be reachable on the actual viewport") && ok;
+        ok=check(navigation->verticalScrollBar()->value()==scrollBefore &&
+                 tabs->currentIndex()==pageBefore,
+                 "Navigation reachability check must preserve scroll and current page") && ok;
         if(sidebar)
             ok=check(sidebar->width()==expandedWidth &&
                      navigation->width()==expandedWidth,
