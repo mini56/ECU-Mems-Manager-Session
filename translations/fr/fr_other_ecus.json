@@ -173,5 +173,13 @@
   "297762136": "Image Lucas 5AS (*.bin)",
   "297762137": "Configuration Lucas 5AS (*.json)",
   "297762138": "Copie enregistrée et vérifiée.",
-  "297762139": "Enregistrement impossible : fichier existant ou erreur d’écriture."
+  "297762139": "Enregistrement impossible : fichier existant ou erreur d’écriture.",
+  "297762140": "Sauvegarder le 5AS",
+  "297762141": "Annuler les modifications locales",
+  "297762142": "Sauvegarde des six réglages du 5AS enregistrée et vérifiée.",
+  "297762143": "Sauvegarde impossible : lecture, fichier ou écriture locale en échec.",
+  "297762144": "Valeurs initiales rétablies dans le projet. Aucune écriture sur le 5AS.",
+  "297762145": "Échec de lecture ou fichier invalide. Projet précédent conservé.",
+  "297762146": "Relire les six réglages du boîtier et les enregistrer dans un nouveau fichier.",
+  "297762147": "Rétablir les valeurs initialement chargées dans le projet local."
 }
