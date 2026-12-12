@@ -358,10 +358,20 @@ public slots:
     {
         QFile file(path);
         Lucas5AsConfiguration::Settings settings;
-        const bool ok=!m_cancel.load(std::memory_order_relaxed) &&
-            file.open(QIODevice::ReadOnly) && file.size()==256 &&
-            Lucas5AsConfiguration::decode5AsImage(file.read(257),&settings);
-        emit configurationImageRead(ok,ok?Lucas5AsConfiguration::values(settings):QVariantMap());
+        QVariantMap fields,identity;
+        bool ok=false;
+        if(!m_cancel.load(std::memory_order_relaxed) &&
+           file.open(QIODevice::ReadOnly) && file.size()==256){
+            const QByteArray image=file.read(257);
+            ok=Lucas5AsConfiguration::decode5AsImage(image,&settings) &&
+               Lucas5AsConfiguration::identification(image,&identity) &&
+               !m_cancel.load(std::memory_order_relaxed);
+            if(ok){
+                fields=Lucas5AsConfiguration::values(settings);
+                fields.insert(QStringLiteral("identification"),identity);
+            }
+        }
+        emit configurationImageRead(ok,fields);
     }
     void pulseOutput(int output)
     {
