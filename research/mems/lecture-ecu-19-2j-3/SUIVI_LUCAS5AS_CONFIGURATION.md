@@ -519,3 +519,17 @@ Bilan : 24/27 raccordées, les trois fonctions restent ouvertes ; aucune nouvell
 ## Décision utilisateur — périmètre 5AS (12 décembre 2026)
 
 Le MEMS 1.3 est retiré du chantier Lucas 5AS sur ordre explicite de l'utilisateur. Clôture de P5AS-09 comme hors périmètre, sans la compter comme une fonction implémentée. Poursuivre les étapes relatives aux MEMS 1.6, 1.9, 2J et 3 selon les montages réellement compatibles. Cette décision ne change ni la compatibilité générale MEMS 1.3 du programme ni le diagnostic autonome du 5AS. Aucun changement de code, DLL, affichage, workflow ou version ; aucun run ni publication.
+
+
+## Lot 24 — bulletin constructeur M6928BU et identification du CD DRM0009
+
+12 décembre 2026. Base du plan : c3a64dd695dbcd1d0868edc254c119a17316354f. P5AS-09 (MEMS1.3) reste hors périmètre sur ordre utilisateur.
+
+Source primaire reproduite : https://workshop-manuals.com/mg/mgf-technical-bulletins/electrical_and_instruments/alarm_sensitivity_error_sensor_range/alarm_sensitivity_error_sensor_range/ — bulletin MGF 0007, M6928BU, 04/03/1998. Texte consulté.
+- P5AS-03 : le constructeur confirme que les versions récentes du 5AS MGF disposent d'un journal de déclenchements, consultable avec le CD DRM0009. Un déclenchement produit par un essai d'atelier peut devenir la dernière entrée : distinguer événement d'essai et événement à l'origine de la plainte. Aucun format ni encodage de réponse publié. Ne pas imposer quatre entrées à la MGF sur la seule preuve 200/400.
+- Piste réglage volumétrique MGF, issue du lot 23 : le bulletin identifie le menu Security Information / Volumetric Adjust sur DRM0009. Il précise que le réglage de sensibilité est programmé par le 5AS et qu'aucune valeur chiffrée universelle de sensibilité n'est spécifiée. Nouveau capteur YWC105910 à partir du VIN 030082, adaptation possible des véhicules antérieurs avec YMQ103410. Ne pas inventer d'échelle de réglage, de commande ni de conversion. Piste distincte à instruire, hors compteur historique 27.
+- P5AS-01/02 : le bulletin ne donne aucun encodage individuel de centralisation ou de mode sonore. Le guide TestBook 1 (https://www.uscars.biz/uscars/mini-documents/Rave_CD_tb12212e.pdf, PDF p.56, imprimée section Diagnostics p.16, capture visuelle vérifiée) situe le diagnostic Security de la MGF sur le raccordement P. La mention Sensitivity au bas de cette page concerne le MG RV8 et ne doit pas être attribuée à la MGF. Le bulletin M6928BU est la preuve spécifique MGF.
+- Ressources à localiser : DRM0009 pour MGF en priorité historique et volumétrie ; DRE0008 (anglais) et DREF008 (français) pour Mini/100/200/400. Références commerciales DRE0008 et DREF008 recoupées sur https://www.britsdoc.com/brits-diagnostic-adaptor-list/ et https://www.diag-auto.com/fr/mg-rover-appareil-diagnostic/352-cd-dref008-mg-rover-12.html ; aucun contenu CD téléchargé ni étudié. Ne pas confondre DRM0009 avec DRMG009 allemand.
+- Écart documentaire à conserver : le bulletin M6928BU atteste le journal sans préciser son nombre ; les tableaux du manuel 1999 donnent quatre événements pour les versions tardives 200/400, et une disponibilité MGF à partir du VIN 25462. Les cinq événements de Faultmate ne sont pas une preuve de format commun.
+
+Bilan : 24/27 lignes de configuration raccordées, P5AS-01/02/03 toujours ouvertes. Le CD exact pour la fonction historique MGF est désormais identifié par Rover. Aucun nouveau code ni essai matériel ou compilé. Aucun changement de programme, DLL, affichage, workflow ou version ; aucun nouveau run ni publication.
