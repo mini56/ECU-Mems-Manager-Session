@@ -181,5 +181,16 @@
   "297762144": "Valeurs initiales rétablies dans le projet. Aucune écriture sur le 5AS.",
   "297762145": "Échec de lecture ou fichier invalide. Projet précédent conservé.",
   "297762146": "Relire les six réglages du boîtier et les enregistrer dans un nouveau fichier.",
-  "297762147": "Rétablir les valeurs initialement chargées dans le projet local."
+  "297762147": "Rétablir les valeurs initialement chargées dans le projet local.",
+  "297762148": "Contrôler après interruption",
+  "297762149": "Comparer les six réglages relus avec les fichiers d’origine et cible. Aucune écriture.",
+  "297762150": "Choisir la sauvegarde d’origine",
+  "297762151": "Choisir la configuration cible",
+  "297762152": "Lecture impossible. État indéterminé.",
+  "297762153": "Les six réglages correspondent à l’origine.",
+  "297762154": "Les six réglages correspondent à la cible.",
+  "297762155": "État mixte : certaines valeurs correspondent à l’origine, d’autres à la cible.",
+  "297762156": "Écart inattendu : valeur différente des deux références.",
+  "297762157": "Les références sont identiques et correspondent aux valeurs lues. Impossible de déterminer une progression.",
+  "297762158": "Origine / Cible / Valeur lue"
 }
