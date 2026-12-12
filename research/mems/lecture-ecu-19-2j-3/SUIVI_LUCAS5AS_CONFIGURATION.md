@@ -1,4 +1,4 @@
-# Suivi de la configuration Lucas 5AS — lot 01 — 12 décembre 2026
+# Suivi de la configuration Lucas 5AS — lots 01–02 — 12 décembre 2026
 
 Base : branche fix/session380-traductions-integrales, commit 8e31d37c9c24d527f63f612a6c77030adf58af61.
 Sources analysées localement, sans exécuter les binaires :
@@ -19,9 +19,14 @@ Aucune donnée EEPROM réelle, code de sécurité ou donnée de télécommande e
 | Double appui en cas de pile faible (lecture) | [x] | [x] | [ ] | [ ] |
 | Polarité du contacteur de capot (lecture) | [x] | [x] | [ ] | [ ] |
 | Ouverture locale d'une image 5AS identifiée (256 octets) | [x] | [x] | [ ] | [ ] |
-| Comparaison de ces quatre réglages | [x] | [x] | [ ] | [ ] |
+| Comparaison des six réglages | [x] | [x] | [ ] | [ ] |
+| Motif LED désarmé (lecture) | [x] | [x] | [ ] | [ ] |
+| Motif LED armé (lecture) | [x] | [x] | [ ] | [ ] |
 | Lecture série de configuration 5AS | [ ] | [ ] | [ ] | [ ] |
-| Identification interne/externe et date de fabrication | [ ] | [ ] | [ ] | [ ] |
+| Numéro de série interne (fichier) | [x] | [x] | [ ] | [ ] |
+| Numéro de série externe 98MY+ (candidat, génération à confirmer) | [x] | [x] | [ ] | [ ] |
+| Semaine de fabrication (fichier) | [x] | [x] | [ ] | [ ] |
+| Année de fabrication (fichier) | [x] | [x] | [ ] | [ ] |
 | Autres réglages de carrosserie effectivement 5AS | [ ] | [ ] | [ ] | [ ] |
 | Historique des alarmes spécifique au 5AS | [ ] | [ ] | [ ] | [ ] |
 | Sauvegarde des paramètres nommés | [ ] | [ ] | [ ] | [ ] |
@@ -39,3 +44,23 @@ Aucune donnée EEPROM réelle, code de sécurité ou donnée de télécommande e
 - Règle AGENTS.md : aucune modification d'affichage, de DLL ou de workflow. Aucun run ni compilation demandé.
 
 Les cases de code métier cochées ne signifient ni fonctionnalité accessible à l'écran ni validation matérielle. Prochain lot : lecture physique limitée aux paramètres de configuration identifiés, contrôle de fin de session et raccordement d'une page après autorisation précise de l'affichage.
+
+## Lot 02 — identification et deux motifs LED
+
+Base : aa2e64396a2d2de35ee44cbc48c147204c9f64d9. Les deux binaires originaux ont été rouverts localement (SHA-256 identiques au lot 01).
+Les descripteurs du type 0A se recoupent dans les deux fichiers. Positions des pointeurs de libellés, en offsets de fichiers PE, non en adresses de calculateur :
+
+| Champ | Lucas5asTools.64.exe | MemsMapper.EU2.64.exe | Taille |
+|---|---|---|---|
+| Internal Serial Number | 0x6B4750 | 0xA1F558 | 3 |
+| External Serial Number (98MY+) | 0x6B4790 | 0xA1F598 | 3 |
+| Week of Manufacture | 0x6B47D0 | 0xA1F5D8 | 1 |
+| Year of Manufacture | 0x6B4810 | 0xA1F618 | 2 |
+| LED Flash Pattern - Disarmed | 0x6B4A10 | 0xA1F818 | 1 |
+| LED Flash Pattern - Armed | 0x6B4A50 | 0xA1F858 | 1 |
+
+La documentation d'Andrew Revill (https://andrewrevill.co.uk/5ASCloningPart2.htm, sections Alarm Serial Number, Week/Year of Manufacture, LED Pattern Mask) confirme l'ordre des octets et le codage BCD de la date, ainsi que les deux champs LED. Deux numéros différents sont conservés sans supposer un défaut. Le numéro externe reste un candidat tant que la génération 98MY+ n'est pas établie. Les dates invalides ne sont pas interprétées. L'image n'est pas exportée ni journalisée; les identifiants sont séparés des réglages comparables.
+Le worker de lecture locale retourne les six réglages et le sous-ensemble identification. La comparaison couvre maintenant les six réglages. Les tests synthétiques couvrent les deux numéros, les semaines 48 et 53, les années 1998 et 2000, les BCD invalides, les longueurs erronées et les deux masques LED.
+Bilan cumulatif : 12 lignes de code métier cochées (6 du lot 01 + 6 du lot 02), zéro nouvel écran et zéro validation compilée ou matérielle. La lecture physique de configuration reste non raccordée : les preuves d'une transaction complète et de sa sortie de mode n'ont pas été établies dans ce lot.
+Commits code : 57b64100015018182ab6df32765b0e1508d4e0e5, 296352d142578aa47fd3701cec45b5a78d23c3a0, 3f5d2d8851f4051d0a97b507ccf59fbf4db01e83.
+Aucun changement d'affichage, de DLL, de workflow ou de version livrable; aucun run lancé.
