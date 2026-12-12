@@ -3,10 +3,15 @@
 
 // Lucas 5AS (not 10AS), configuration diagnostics, lot 01.
 // Evidence: matching parameter tables in Lucas5asTools.64.exe and
-// MemsMapper.EU2.64.exe. Lot 02 adds two LED patterns and identification.
+// MemsMapper.EU2.64.exe. Lots 02–03 add LED patterns, identification,
+// count of registered remotes and named-settings backup.
+// Bonnet polarity is independently documented by Revill for 5AS; its
+// descriptor in the two executable tables belongs to type 0B (10AS).
 // This module never writes the ECU or exports a raw image.
 #include <QByteArray>
 #include <QVariantMap>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <functional>
 
 namespace Lucas5AsConfiguration {
@@ -91,6 +96,90 @@ inline bool identification(const QByteArray &image,QVariantMap *out)
     *out=fields;
     return true;
 }
+// Diagnostic count only, not remote identities or credentials.
+// Source: Number of Fobs, type 0A; documented valid range 1..4.
+// A zero or out-of-range count is reported as unavailable.
+inline int registeredRemoteCount(const QByteArray &image)
+{
+    if(image.size()!=256)return -1;
+    const int count=quint8(image.at(0x53));
+    return count>=1 && count<=4 ? count : -1;
+}
+
+// Interpret the LED pattern using Revill's documented 128-step cycle.
+// This is descriptive only; no physical output or settings change.
+inline QVariantMap ledTiming(quint8 mask)
+{
+    int on=0,transitions=0;
+    const auto state=[mask](int tick){
+        const bool zero=(tick & (mask&0x7fu))==0;
+        return zero ? (mask&0x80u)!=0 : (mask&0x80u)==0;
+    };
+    bool previous=state(127);
+    for(int tick=0;tick<128;++tick){
+        const bool current=state(tick);
+        if(current)++on;
+        if(current!=previous)++transitions;
+        previous=current;
+    }
+    return {
+        {QStringLiteral("cycleMs"),1024},
+        {QStringLiteral("onMsPerCycle"),on*8},
+        {QStringLiteral("offMsPerCycle"),(128-on)*8},
+        {QStringLiteral("pulsesPerCycle"),transitions/2},
+        {QStringLiteral("constantOn"),on==128},
+        {QStringLiteral("constantOff"),on==0}
+    };
+}
+
+// A portable, named-settings snapshot, not an EEPROM image. No identity,
+// security data, raw memory or arbitrary keys are serialized.
+inline QByteArray namedSettingsSnapshot(const Settings &s)
+{
+    const QJsonObject root{
+        {QStringLiteral("format"),QStringLiteral("lucas5as-named-settings")},
+        {QStringLiteral("schema"),1},
+        {QStringLiteral("settings"),QJsonObject::fromVariantMap(values(s))}
+    };
+    return QJsonDocument(root).toJson(QJsonDocument::Indented);
+}
+
+// Strict local parsing: no write to a controller, no family inference.
+inline bool parseNamedSettingsSnapshot(const QByteArray &data,Settings *out)
+{
+    if(!out || data.isEmpty() || data.size()>4096)return false;
+    QJsonParseError error;
+    const QJsonDocument doc=QJsonDocument::fromJson(data,&error);
+    if(error.error!=QJsonParseError::NoError || !doc.isObject())return false;
+    const QJsonObject root=doc.object();
+    if(root.size()!=3 ||
+       root.value(QStringLiteral("format")).toString()!=QStringLiteral("lucas5as-named-settings") ||
+       root.value(QStringLiteral("schema")).toDouble(-1)!=1.0 ||
+       !root.value(QStringLiteral("settings")).isObject())return false;
+    const QJsonObject fields=root.value(QStringLiteral("settings")).toObject();
+    if(fields.size()!=6)return false;
+    Settings s;
+    const auto readBool=[&](const QString &name,bool &value){
+        const QJsonValue v=fields.value(name);
+        if(!v.isBool())return false;
+        value=v.toBool();return true;
+    };
+    const auto readByte=[&](const QString &name,quint8 &value){
+        const QJsonValue v=fields.value(name);
+        if(!v.isDouble())return false;
+        const double n=v.toDouble();
+        if(n<0 || n>255 || n!=int(n))return false;
+        value=quint8(n);return true;
+    };
+    if(!readBool(QStringLiteral("flashHazardsOnAlarm"),s.flashHazardsOnAlarm) ||
+       !readBool(QStringLiteral("lowBatteryLedOnUnlock"),s.lowBatteryLedOnUnlock) ||
+       !readBool(QStringLiteral("lowBatteryDoublePressOnUnlock"),s.lowBatteryDoublePressOnUnlock) ||
+       !readBool(QStringLiteral("bonnetGroundedWhenOpen"),s.bonnetGroundedWhenOpen) ||
+       !readByte(QStringLiteral("ledPatternDisarmed"),s.ledPatternDisarmed) ||
+       !readByte(QStringLiteral("ledPatternArmed"),s.ledPatternArmed))return false;
+    *out=s;return true;
+}
+
 inline QVariantMap differences(const Settings &before,const Settings &after)
 {
     const QVariantMap a=values(before),b=values(after);
