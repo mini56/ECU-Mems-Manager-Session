@@ -309,5 +309,45 @@ inline VerificationResult verifyReference(const Settings &expected,
     return result;
 }
 
+// Lot 12: diagnose a possible interrupted configuration operation from
+// fresh settings, not from a last transmitted byte or a progress count.
+// The comparison covers the six named values only, not module identity.
+enum class RecoveryState {
+    Unavailable=0, Original=1, Target=2, Mixed=3, Unexpected=4, IdenticalReferences=5
+};
+struct RecoveryResult {
+    RecoveryState state=RecoveryState::Unavailable;
+    QVariantMap fields;
+};
+inline RecoveryResult inspectRecovery(const Settings &original,const Settings &target,
+                                      const SettingsRead &acquire)
+{
+    RecoveryResult result;
+    Settings actual;
+    if(!acquire || !acquire(&actual))return result;
+    const auto a=values(original),b=values(target),c=values(actual);
+    bool originalSeen=false,targetSeen=false,unexpected=false,changed=false;
+    for(auto it=a.cbegin();it!=a.cend();++it){
+        const auto key=it.key();
+        const auto before=it.value(),after=b.value(key),read=c.value(key);
+        if(before!=after)changed=true;
+        if(read!=before && read!=after)unexpected=true;
+        else if(before!=after){
+            if(read==before)originalSeen=true;
+            else targetSeen=true;
+        }
+        result.fields.insert(key,QVariantMap{
+            {QStringLiteral("original"),before},
+            {QStringLiteral("target"),after},
+            {QStringLiteral("actual"),read}});
+    }
+    if(unexpected)result.state=RecoveryState::Unexpected;
+    else if(!changed)result.state=RecoveryState::IdenticalReferences;
+    else if(originalSeen && targetSeen)result.state=RecoveryState::Mixed;
+    else if(targetSeen)result.state=RecoveryState::Target;
+    else result.state=RecoveryState::Original;
+    return result;
+}
+
 } // namespace Lucas5AsConfiguration
 #endif
