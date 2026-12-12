@@ -1213,7 +1213,10 @@ private:
         const char *names[]={"flashHazardsOnAlarm","lowBatteryLedOnUnlock",
             "lowBatteryDoublePressOnUnlock","bonnetGroundedWhenOpen",
             "ledPatternDisarmed","ledPatternArmed"};
-        auto *form=new QFormLayout;
+        auto *formPanel=new QWidget(&dialog);
+        auto *form=new QFormLayout(formPanel);
+        form->setContentsMargins(0,0,0,0);
+        form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
         QComboBox *flags[4];
         QSpinBox *masks[2];
         for(int i=0;i<4;++i){
@@ -1226,7 +1229,7 @@ private:
             masks[i]=new QSpinBox(&dialog);masks[i]->setRange(0,255);
             form->addRow(I18n::text(297762115+i),masks[i]);
         }
-        root->addLayout(form);
+        root->addWidget(formPanel);
         auto *details=new QPlainTextEdit(&dialog);
         details->setReadOnly(true);
         details->setObjectName(QStringLiteral("lucas5asConfigurationDetails"));
@@ -1256,6 +1259,7 @@ private:
             verifyLive->setEnabled(idle&&connected);
             openImage->setEnabled(idle);openJson->setEnabled(idle);
             saveJson->setEnabled(idle&&loaded);compareJson->setEnabled(idle&&loaded);
+            formPanel->setVisible(loaded);
             for(auto *w:flags)w->setEnabled(idle&&loaded);
             for(auto *w:masks)w->setEnabled(idle&&loaded);
             closeButton->setEnabled(idle);
