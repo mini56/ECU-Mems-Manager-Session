@@ -224,10 +224,10 @@ public:
             m_5asTrace->appendPlainText(QStringLiteral("%1 : %2 [QSerialPort=%3]").arg(port,reason).arg(serialError));
             update5AsButtons();
         });
-        QObject::connect(m_5asWorker,&Lucas5AsWorker::connectionChanged,this,
-                         [this](bool connected,const QString &port){
-            // A late successful probe must not turn green after cancellation.
-            if(connected && m_5asCancelRequested)return;
+        const auto fiveConnectionChanged=[this](bool connected,const QString &port,bool explicitClosure){
+            // Ignore every ordinary notification until the explicit close
+            // has finished, including a failed/cancelled candidate probe.
+            if(!Lucas5AsProtocol::acceptConnectionEvent(m_5asCancelRequested,explicitClosure))return;
             const bool wasConnected=m_5asConnected;
             m_5asBusy=false;
             m_5asConnecting=false;
@@ -265,6 +265,14 @@ public:
             update5AsPort();
             sync5AsPolling();
             update5AsButtons();
+        };
+        QObject::connect(m_5asWorker,&Lucas5AsWorker::connectionChanged,this,
+                         [fiveConnectionChanged](bool connected,const QString &port){
+            fiveConnectionChanged(connected,port,false);
+        });
+        QObject::connect(m_5asWorker,&Lucas5AsWorker::disconnectFinished,this,
+                         [fiveConnectionChanged](){
+            fiveConnectionChanged(false,QString(),true);
         });
         QObject::connect(m_5asWorker,&Lucas5AsWorker::statusRead,this,
                          [this](bool ok,const QVariantMap &fields,
@@ -300,9 +308,9 @@ public:
         QObject::connect(m_5asWorker,&Lucas5AsWorker::outputTested,this,
                          [this](bool ok,int output,const QString &trace){
             Q_UNUSED(output)
-            if(!m_5asConnected)return;
-            m_5asBusy=false;
             if(!trace.isEmpty())m_5asTrace->appendPlainText(trace.trimmed());
+            if(!m_5asConnected||m_5asCancelRequested)return;
+            m_5asBusy=false;
             set5AsStatus(ok?16927:16928);
             update5AsButtons();
         });
@@ -1281,9 +1289,9 @@ private:
         updateUiConnectionProgress(m_5asProgress,m_5asConnected?UiConnectionState::Connected:
             (m_5asConnecting?UiConnectionState::Connecting:UiConnectionState::Disconnected));
         m_5asConnect->setEnabled(!m_5asConnected && !m_5asBusy);
-        m_5asDisconnect->setEnabled(m_5asConnected || m_5asBusy);
+        m_5asDisconnect->setEnabled(!m_5asCancelRequested && (m_5asConnected || m_5asBusy));
         m_5asRead->setEnabled(m_5asConnected && !m_5asBusy && !m_plipLearning && m_5asActiveLockOutput<0);
-        m_5asLive->setEnabled(m_5asConnected && !m_plipLearning && m_5asActiveLockOutput<0);
+        m_5asLive->setEnabled(!m_5asCancelRequested && m_5asConnected && !m_plipLearning && m_5asActiveLockOutput<0);
         m_5asLive->setText(I18n::text(m_5asLiveActive?16941:16940));
         for(QPushButton *button:{m_5asHorn,m_5asLed,m_5asHazards})
             button->setEnabled(m_5asConnected && !m_5asBusy && !m_plipLearning && m_5asActiveLockOutput<0);
@@ -1768,7 +1776,7 @@ private:
     }
     void disconnect5As()
     {
-        if(!m_5asBusy && !m_5asConnected)return;
+        if(m_5asCancelRequested||(!m_5asBusy && !m_5asConnected))return;
         // Only cancel in-flight work after the closing request was accepted
         // by the worker queue. Otherwise keep its real current state.
         if(!QMetaObject::invokeMethod(m_5asWorker,"disconnectModule",
@@ -1810,7 +1818,7 @@ private:
 
     void toggle5AsLive()
     {
-        if(!m_5asConnected || m_plipLearning)return;
+        if(m_5asCancelRequested||!m_5asConnected || m_plipLearning)return;
         m_5asLiveActive=!m_5asLiveActive;
         sync5AsPolling();
         if(m_5asLiveActive && !m_5asBusy)read5As();
