@@ -219,11 +219,11 @@ int main()
         require(differences(first,second).size()==4 &&
                 differences(second,second).isEmpty(),
                 "Comparison lists changed settings only");
-        require(values(second).size()==4,"Only four named settings exported");
+        require(values(second).size()==6,"Only six named settings exported");
         require(!decode5AsImage(image.left(255),&second) &&
                 !decode5AsImage(image+QByteArray(1,char(0)),&second) &&
                 !decode5AsImage(image,nullptr),"Invalid image length or destination");
-        require(values(second).size()==4 && second.lowBatteryLedOnUnlock,
+        require(values(second).size()==6 && second.lowBatteryLedOnUnlock,
                 "Failed decode must not alter prior result");
         for(int mask=0;mask<256;++mask){
             const auto v=decode(quint8(mask),quint8(mask),quint8(mask));
@@ -233,6 +233,52 @@ int main()
                     v.bonnetGroundedWhenOpen==((mask&1)!=0),
                     "All byte values and unrelated bits");
         }
+    }
+
+    // Lot 02: synthetic 5AS file fields; no serial transaction.
+    {
+        using namespace Lucas5AsConfiguration;
+        QByteArray image(256,char(0));
+        Settings initial,changed;
+        require(decode5AsImage(image,&initial),"Read baseline settings");
+        image[0x89]=char(0x12);
+        image[0x90]=char(0x34);
+        require(decode5AsImage(image,&changed),"Read LED masks");
+        require(changed.ledPatternDisarmed==0x12 &&
+                changed.ledPatternArmed==0x34 &&
+                differences(initial,changed).size()==2,
+                "Distinct LED masks are compared independently");
+        require(values(changed).value(QStringLiteral("ledPatternArmed")).toInt()==0x34,
+                "Named LED value");
+        QVariantMap fields;
+        require(identification(image,&fields) && fields.isEmpty(),
+                "Erased/zero identity not reported as known");
+        image.replace(0xc7,3,QByteArray::fromHex("563412"));
+        image.replace(0x9c,3,QByteArray::fromHex("214365"));
+        image.replace(0xcf,3,QByteArray::fromHex("482000"));
+        require(identification(image,&fields) && fields.size()==4,
+                "Read all informational fields");
+        require(fields.value(QStringLiteral("internalSerial")).toUInt()==0x123456u &&
+                fields.value(QStringLiteral("externalSerial98MyCandidate")).toUInt()==0x654321u,
+                "Little endian serial fields kept independently");
+        require(fields.value(QStringLiteral("manufactureWeek")).toInt()==48 &&
+                fields.value(QStringLiteral("manufactureYear")).toInt()==2000,
+                "Manufacture date packed BCD, not binary integer");
+        image.replace(0xcf,3,QByteArray::fromHex("531998"));
+        require(identification(image,&fields) &&
+                fields.value(QStringLiteral("manufactureWeek")).toInt()==53 &&
+                fields.value(QStringLiteral("manufactureYear")).toInt()==1998,
+                "Upper week and earlier year");
+        image.replace(0xcf,3,QByteArray::fromHex("5420fa"));
+        require(identification(image,&fields) && fields.size()==2 &&
+                !fields.contains(QStringLiteral("manufactureWeek")) &&
+                !fields.contains(QStringLiteral("manufactureYear")),
+                "Out of range week and invalid BCD never become a date");
+        const QVariantMap before=fields;
+        require(!identification(image.left(255),&fields) && fields==before &&
+                !identification(image,nullptr),"Invalid image leaves previous result intact");
+        require(differences(initial,changed).size()==2,
+                "Identity data is excluded from configuration differences");
     }
 
     qInfo().noquote()
