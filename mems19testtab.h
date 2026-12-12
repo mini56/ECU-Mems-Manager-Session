@@ -30,6 +30,7 @@
 
 #include "i18n.h"
 #include "memsinterface.h"
+#include "mems19protocol.h"
 #include "overviewpage.h"
 #include "mems217_passive.h"
 #include "mems219_units.h"
@@ -866,8 +867,15 @@ private:
         }
         else if (command == 0xD2)
         {
-            setState(m_d2, response.isEmpty() ? I18n::text(19051) : hex, response.isEmpty() ? StateColor::Warning : StateColor::Good);
-            if (response.isEmpty()) m_partial = true; if (m_running && m_step == Step::D2) requestF0();
+            // A nonempty reply is not necessarily a completed observation.
+            // Keep the existing raw trace and test sequence; only a recognized
+            // terminal receipt qualifies as a completed diagnostic read.
+            const auto observation=Mems19Protocol::decodeSignalObservation(response);
+            const bool terminal=observation.receipt==Mems19Protocol::SignalReceipt::Terminal;
+            setState(m_d2, response.isEmpty() ? I18n::text(19051) : hex,
+                     terminal ? StateColor::Good : StateColor::Warning);
+            if(!terminal)m_partial=true;
+            if(m_running && m_step==Step::D2)requestF0();
         }
         else if (command == 0xF0)
         {
