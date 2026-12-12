@@ -173,5 +173,13 @@
   "297762136": "Immagine Lucas 5AS (*.bin)",
   "297762137": "Configurazione Lucas 5AS (*.json)",
   "297762138": "Copia salvata e verificata.",
-  "297762139": "Salvataggio impossibile: file esistente o errore di scrittura."
+  "297762139": "Salvataggio impossibile: file esistente o errore di scrittura.",
+  "297762140": "Salva backup 5AS",
+  "297762141": "Annulla modifiche locali",
+  "297762142": "Backup delle sei impostazioni 5AS salvato e verificato.",
+  "297762143": "Backup non riuscito: errore di lettura, file o scrittura locale.",
+  "297762144": "Valori iniziali ripristinati nel progetto. Nessuna scrittura sul 5AS.",
+  "297762145": "Lettura fallita o file non valido. Progetto precedente conservato.",
+  "297762146": "Rileggere le sei impostazioni dal modulo e salvarle in un nuovo file.",
+  "297762147": "Ripristinare i valori caricati inizialmente nel progetto locale."
 }
