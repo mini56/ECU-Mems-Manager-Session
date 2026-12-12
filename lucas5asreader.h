@@ -56,23 +56,31 @@ public:
 
     bool connectTo(const QString &port, const Cancelled &cancelled,
                    Lucas5AsProtocol::StatusPacket *initial,
-                   QString *trace)
+                   QString *trace,QString *failureStage=nullptr,int *serialError=nullptr)
     {
+        if(failureStage)failureStage->clear();
+        if(serialError)*serialError=0;
         close();
-        if(cancelled())return false;
+        // Keep the failure before close() can clear the serial API error.
+        const auto fail=[&](const char *stage){
+            if(failureStage)*failureStage=cancelled()?QStringLiteral("cancelled"):QString::fromLatin1(stage);
+            if(serialError)*serialError=static_cast<int>(m_port.error());
+            close();
+            return false;
+        };
+        if(cancelled())return fail("cancelled");
         m_port.setPortName(port);
         if(!m_port.setBaudRate(Lucas5AsProtocol::kNormalBaud) ||
            !m_port.setDataBits(QSerialPort::Data8) ||
            !m_port.setParity(QSerialPort::NoParity) ||
            !m_port.setStopBits(QSerialPort::OneStop) ||
-           !m_port.setFlowControl(QSerialPort::NoFlowControl) ||
-           !m_port.open(QIODevice::ReadWrite)){
-            close();
-            return false;
-        }
+           !m_port.setFlowControl(QSerialPort::NoFlowControl))
+            return fail("serial_parameters");
+        if(!m_port.open(QIODevice::ReadWrite))
+            return fail("port_open");
         m_port.clear(QSerialPort::AllDirections);
         if(!m_port.setBreakEnabled(false) || !pause(300,cancelled)){
-            close();return false;
+            return fail("serial_initialisation");
         }
 
         // Reuse only the *transport principle* from MEMS 1.9: BREAK low
@@ -84,30 +92,28 @@ public:
         for(int bit=0;bit<Lucas5AsProtocol::kSlowBitCount;++bit){
             if(cancelled() ||
                !m_port.setBreakEnabled(!Lucas5AsProtocol::slowBitHigh(bit))){
-                close();return false;
+                return fail("serial_initialisation");
             }
             const qint64 deadline=qint64(bit+1)*
                 Lucas5AsProtocol::kSlowBitDurationMs;
             if(!pauseUntil(bitClock,deadline,cancelled)){
-                close();return false;
+                return fail("serial_initialisation");
             }
         }
-        if(!m_port.setBreakEnabled(false)){close();return false;}
+        if(!m_port.setBreakEnabled(false))return fail("serial_initialisation");
         if(trace)
             *trace=QStringLiteral("TX @5Bd 1C (10 bits, 200 ms/bit)\n");
 
         // The Lucas 5AS normal wake is 55 83 76. Do not transmit a
         // hypothetical ISO9141 key-byte ACK: the Andrew Revill binary
         // analysis shows no such ACK in its normal-mode SlowInit routine.
-        if(!waitForWake(2200,cancelled)){
-            close();return false;
-        }
+        if(!waitForWake(2200,cancelled))
+            return fail("wake_not_confirmed");
         if(trace)trace->append(QStringLiteral("RX @9600 55 83 76\n"));
 
         Lucas5AsProtocol::StatusPacket packet;
-        if(!requestStatus(&packet,cancelled,trace)){
-            close();return false;
-        }
+        if(!requestStatus(&packet,cancelled,trace))
+            return fail("status_not_confirmed");
         m_ready=true; // Actual wake AND a length-framed status from an ECU.
         if(initial)*initial=packet;
         return true;
@@ -536,8 +542,12 @@ public slots:
             std::unique_ptr<Lucas5AsReader::Session> candidate(
                 new Lucas5AsReader::Session);
             Lucas5AsProtocol::StatusPacket status;
-            QString trace;
-            if(!candidate->connectTo(port,cancelled,&status,&trace))continue;
+            QString trace,failureStage;
+            int serialError=0;
+            if(!candidate->connectTo(port,cancelled,&status,&trace,&failureStage,&serialError)){
+                emit candidateRejected(port,failureStage,serialError,trace);
+                continue;
+            }
             if(cancelled())break;
             m_session=std::move(candidate);
             emit connectionChanged(true,port);
@@ -779,6 +789,7 @@ public slots:
 
 signals:
     void probingPort(const QString &port);
+    void candidateRejected(const QString &port,const QString &stage,int serialError,const QString &trace);
     void connectionChanged(bool connected,const QString &port);
     void statusRead(bool ok,const QVariantMap &fields,const QString &trace);
     void outputTested(bool ok,int output,const QString &trace);
