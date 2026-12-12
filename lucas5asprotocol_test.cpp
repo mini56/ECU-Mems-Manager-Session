@@ -346,6 +346,57 @@ int main()
                 "Unknown fields, oversized input and null output rejected");
     }
 
+    // Lot 04: additional live-input levels from the type 0A descriptors.
+    // These are synthetic frames, not a physical 5AS capture.
+    {
+        QByteArray frame(16,char(0));
+        frame[0]=char(frame.size());
+        const char *names[]={
+            "ignitionSwitchInput","lockBarrelInput","driverDoorSwitchInput",
+            "passengerDoorSwitchInput","driverSillUpInput","driverSillDownInput",
+            "passengerSillUpInput","bonnetSwitchInput","bootSwitchInput","inertiaSwitchInput"
+        };
+        const int offsets[]={14,14,14,14,15,15,15,15,14,14};
+        const int bits[]={0,1,3,7,1,3,5,0,5,6};
+        StatusPacket p;
+        for(int i=0;i<10;++i){
+            frame[14]=char(0);frame[15]=char(0);
+            frame[offsets[i]]=char(1u<<bits[i]);
+            require(decodeStatus(frame,&p) && p.revillInputLevels.size()==10,
+                    "Ten separate descriptor-derived input levels");
+            for(int j=0;j<10;++j)
+                require(p.revillInputLevels.value(QString::fromLatin1(names[j])).toBool()==(i==j),
+                        "Each input bit is independent");
+        }
+        QByteArray partial=frame.left(15);partial[0]=char(partial.size());
+        require(decodeStatus(partial,&p) && p.revillInputLevels.size()==6 &&
+                !p.revillInputLevels.contains(QStringLiteral("bonnetSwitchInput")),
+                "Missing byte cannot become a false electrical level");
+        partial=frame.left(14);partial[0]=char(partial.size());
+        require(decodeStatus(partial,&p) && p.revillInputLevels.isEmpty(),
+                "Neither candidate input byte available");
+        require(decodeRevillInputLevels(frame.left(15)).isEmpty(),
+                "Reject inconsistent frame length");
+        frame[1]=char(0x80);frame[15]=char(0);
+        require(decodeStatus(frame,&p) && p.bonnet.bit7High &&
+                !p.revillInputLevels.value(QStringLiteral("bonnetSwitchInput")).toBool(),
+                "Legacy and new electrical fields remain independent");
+    }
+    {
+        using namespace Lucas5AsConfiguration;
+        Settings a,b,first,second;
+        b.ledPatternArmed=0xfc;
+        require(parseNamedSettingsSnapshot(namedSettingsSnapshot(a),&first) &&
+                parseNamedSettingsSnapshot(namedSettingsSnapshot(b),&second),
+                "Read both saved named configurations");
+        const auto diff=differences(first,second);
+        require(diff.size()==1 && diff.contains(QStringLiteral("ledPatternArmed")),
+                "File comparison reports only the changed named field");
+        require(diff.value(QStringLiteral("ledPatternArmed")).toMap()
+                    .value(QStringLiteral("after")).toInt()==252,
+                "Preserve the comparison result value");
+    }
+
     qInfo().noquote()
        <<"LUCAS5AS_PROTOCOL_SELFTEST_PASS 0x1C wake, normal-mode filtering,"
        <<" 0x83 length frame, partial/echo, raw 5AS data and unknown fields";
