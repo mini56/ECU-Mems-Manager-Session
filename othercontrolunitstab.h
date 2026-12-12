@@ -1207,8 +1207,14 @@ private:
         saveJson->setObjectName(QStringLiteral("lucas5asSaveConfigurationButton"));
         compareJson->setObjectName(QStringLiteral("lucas5asCompareConfigurationButton"));
         verifyLive->setObjectName(QStringLiteral("lucas5asVerifyConfigurationButton"));
-        QPushButton *buttons[]={readLive,openImage,openJson,saveJson,compareJson,verifyLive};
-        for(int i=0;i<6;++i)actions->addWidget(buttons[i],i/2,i%2);
+        QPushButton *backupLive=new QPushButton(I18n::text(297762140),&dialog);
+        QPushButton *restoreLocal=new QPushButton(I18n::text(297762141),&dialog);
+        backupLive->setObjectName(QStringLiteral("lucas5asBackupLiveButton"));
+        restoreLocal->setObjectName(QStringLiteral("lucas5asRestoreLocalButton"));
+        backupLive->setToolTip(I18n::text(297762146));
+        restoreLocal->setToolTip(I18n::text(297762147));
+        QPushButton *buttons[]={readLive,openImage,openJson,saveJson,compareJson,verifyLive,backupLive,restoreLocal};
+        for(int i=0;i<8;++i)actions->addWidget(buttons[i],i/2,i%2);
         root->addLayout(actions);
         const char *names[]={"flashHazardsOnAlarm","lowBatteryLedOnUnlock",
             "lowBatteryDoublePressOnUnlock","bonnetGroundedWhenOpen",
@@ -1252,11 +1258,20 @@ private:
             v.ledPatternArmed=quint8(masks[1]->value());
             return v;
         };
+        const auto applyValues=[&](const Settings &v){
+            const auto fields=values(v);
+            for(int i=0;i<4;++i)
+                flags[i]->setCurrentIndex(fields.value(QString::fromLatin1(names[i])).toBool()?1:0);
+            for(int i=0;i<2;++i)
+                masks[i]->setValue(fields.value(QString::fromLatin1(names[4+i])).toInt());
+        };
         const auto update=[&](){
             const bool idle=!dialog.pending;
             const bool connected=m_5asConnected && !m_5asBusy && !m_plipLearning;
             readLive->setEnabled(idle&&connected);
             verifyLive->setEnabled(idle&&connected);
+            backupLive->setEnabled(idle&&connected);
+            restoreLocal->setEnabled(idle&&loaded&&!differences(baseline,current()).isEmpty());
             openImage->setEnabled(idle);openJson->setEnabled(idle);
             saveJson->setEnabled(idle&&loaded);compareJson->setEnabled(idle&&loaded);
             formPanel->setVisible(loaded);
@@ -1313,21 +1328,19 @@ private:
             dialog.pending=false;update();
         };
         const auto loadResult=[&](bool ok,const QVariantMap &fields){
-            loaded=false;sourceDetails.clear();
+            Settings candidate;
+            if(ok)ok=settingsFromFields(fields,&candidate);
             if(ok){
-                for(const char *name:names)if(!fields.contains(QString::fromLatin1(name)))ok=false;
-            }
-            if(ok){
-                for(int i=0;i<4;++i)flags[i]->setCurrentIndex(fields.value(QString::fromLatin1(names[i])).toBool()?1:0);
-                for(int i=0;i<2;++i)masks[i]->setValue(fields.value(QString::fromLatin1(names[4+i])).toInt());
-                baseline=current();sourceDetails=fields;loaded=true;
+                loaded=false;
+                applyValues(candidate);
+                baseline=candidate;sourceDetails=fields;loaded=true;
             }
             showDetails();
-            status->setText(I18n::text(ok?297762131:297762132));
+            status->setText(I18n::text(ok?297762131:(loaded?297762145:297762132)));
             finish();
         };
-        for(auto *w:flags)QObject::connect(w,QOverload<int>::of(&QComboBox::currentIndexChanged),&dialog,[&](int){showDetails();});
-        for(auto *w:masks)QObject::connect(w,QOverload<int>::of(&QSpinBox::valueChanged),&dialog,[&](int){showDetails();});
+        for(auto *w:flags)QObject::connect(w,QOverload<int>::of(&QComboBox::currentIndexChanged),&dialog,[&](int){showDetails();update();});
+        for(auto *w:masks)QObject::connect(w,QOverload<int>::of(&QSpinBox::valueChanged),&dialog,[&](int){showDetails();update();});
         QObject::connect(m_5asWorker,&Lucas5AsWorker::configurationImageRead,&dialog,loadResult);
         QObject::connect(m_5asWorker,&Lucas5AsWorker::namedConfigurationRead,&dialog,loadResult);
         QObject::connect(m_5asWorker,&Lucas5AsWorker::liveConfigurationRead,&dialog,
@@ -1337,6 +1350,11 @@ private:
                 showDetails();
                 status->setText(I18n::text(!ok?297762132:matches?297762133:297762134));
                 if(ok&&!matches)details->appendPlainText(formatDiff(diff));
+                finish();
+            });
+        QObject::connect(m_5asWorker,&Lucas5AsWorker::liveNamedConfigurationSaved,&dialog,
+            [&](bool ok,const QString &,const QString &){
+                status->setText(I18n::text(ok?297762142:297762143));
                 finish();
             });
         const auto begin=[&](){
@@ -1399,6 +1417,26 @@ private:
             if(path.isEmpty())return;
             begin();
             if(!QMetaObject::invokeMethod(m_5asWorker,"verifyLiveConfigurationFile",Qt::QueuedConnection,Q_ARG(QString,path)))failedQueue();
+        });
+        QObject::connect(backupLive,&QPushButton::clicked,&dialog,[&](){
+            if(dialog.pending || !m_5asConnected || m_5asBusy || m_plipLearning)return;
+            auto path=QFileDialog::getSaveFileName(&dialog,I18n::text(297762140),
+                QStringLiteral("Lucas5AS-original.json"),I18n::text(297762137),
+                nullptr,QFileDialog::DontConfirmOverwrite);
+            if(path.isEmpty())return;
+            if(!path.endsWith(QStringLiteral(".json"),Qt::CaseInsensitive))path+=QStringLiteral(".json");
+            begin();
+            if(!QMetaObject::invokeMethod(m_5asWorker,"saveLiveNamedConfiguration",
+                    Qt::QueuedConnection,Q_ARG(QString,path)))failedQueue();
+        });
+        QObject::connect(restoreLocal,&QPushButton::clicked,&dialog,[&](){
+            if(dialog.pending || !loaded)return;
+            loaded=false;
+            applyValues(baseline);
+            loaded=true;
+            showDetails();
+            status->setText(I18n::text(297762144));
+            update();
         });
         update();
         dialog.exec();
