@@ -18,6 +18,7 @@ public:
     static QString currentDirectory();
     static QString lastDirectory();
     static QString resolveDirectory(const QString &path);
+    static bool saveAcquisitionResume(const QString &originDirectory,quint64 token,const QString &message);
     static QFileInfoList sessionFiles(const QStringList &filters,const QString &legacy=QString());
 };
 #endif
