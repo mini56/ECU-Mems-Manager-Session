@@ -97,4 +97,31 @@ private:
     int m_attempts=0;
     bool m_manualAfterClose=false;
 };
+
+// Passive witness of acquisition recovery, separate from the retry policy.
+// A handshake or a receipt belonging to the closing session cannot finish it.
+class EcuAcquisitionResume
+{
+public:
+    enum class Phase { Idle, Closing, Waiting, AwaitReceipt };
+    enum class Result { None, Confirmed, ContextMismatch, IncompleteContext };
+    bool active() const {return m_phase!=Phase::Idle;}
+    Phase phase() const {return m_phase;}
+    void begin(){m_phase=Phase::Closing;}
+    void reset(){m_phase=Phase::Idle;}
+    void retryAfterClose(){
+        if(active())m_phase=Phase::Waiting;
+    }
+    void established(){
+        if(m_phase==Phase::Waiting)m_phase=Phase::AwaitReceipt;
+    }
+    Result receipt(bool freshNormal,bool contextKnown,bool contextMatches) const {
+        if(m_phase!=Phase::AwaitReceipt||!freshNormal)return Result::None;
+        if(!contextKnown)return Result::IncompleteContext;
+        return contextMatches?Result::Confirmed:Result::ContextMismatch;
+    }
+private:
+    Phase m_phase=Phase::Idle;
+};
+
 #endif
