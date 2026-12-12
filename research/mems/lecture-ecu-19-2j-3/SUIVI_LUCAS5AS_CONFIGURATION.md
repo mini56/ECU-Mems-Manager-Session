@@ -1,4 +1,4 @@
-# Suivi de la configuration Lucas 5AS — lots 01–06 — 12 décembre 2026
+# Suivi de la configuration Lucas 5AS — lots 01–07 — 12 décembre 2026
 
 Base : branche fix/session380-traductions-integrales, commit 8e31d37c9c24d527f63f612a6c77030adf58af61.
 Sources analysées localement, sans exécuter les binaires :
@@ -29,9 +29,9 @@ Aucune donnée EEPROM réelle, code de sécurité ou donnée de télécommande e
 | Lecture directe des six réglages nommés (transport ajouté, retour normal à vérifier sur banc) | [~] | [x] | [ ] | [ ] |
 | Verrouillage centralisé (descripteur principal 10AS ; preuve spécifique 5AS manquante) | [ ] | [ ] | [ ] | [ ] |
 | Cohérence des champs de superverrouillage 5AS (lecture locale ; état activé non conclu) | [x] | [x] | [ ] | [ ] |
-| Configuration du klaxon (Alarm Sound du binaire appartient au 10AS) | [ ] | [ ] | [ ] | [ ] |
+| Configuration du klaxon (fonction attestée par Faultmate 5AS ; descripteur binaire 10AS) | [~] | [ ] | [ ] | [ ] |
 | Lecture locale des trois temporisations (secondes ; lecture directe et édition non réalisées) | [x] | [x] | [ ] | [ ] |
-| Historique des alarmes 5AS (les cinq descripteurs Live retrouvés sont 10AS) | [ ] | [ ] | [ ] | [ ] |
+| Historique des alarmes 5AS (fonction attestée ; trame et décodage non établis) | [~] | [ ] | [ ] | [ ] |
 | Sauvegarde locale des six paramètres nommés (JSON) | [x] | [x] | [ ] | [ ] |
 | Modification des paramètres | [ ] | [ ] | [ ] | [ ] |
 | Écriture de la configuration sur boîtier | [ ] | [ ] | [ ] | [ ] |
@@ -163,3 +163,40 @@ Les trois premiers descripteurs portent l'unité Seconds. La documentation https
 Intégration : deux sous-ensembles informatifs (trois temporisations et cohérence du superverrouillage) retournés par le worker d'analyse locale. Les six champs du format JSON et la lecture série du lot 05 restent inchangés. Aucun accès mémoire supplémentaire en direct, aucune écriture, aucun changement du mode de protection. Les tests synthétiques ajoutés vérifient les 256 valeurs des compteurs, leur indépendance, les quatre combinaisons de complémentarité, les tailles invalides et la non-régression du schéma de sauvegarde. Non compilés, non exécutés.
 
 Bilan : 19/26 lignes de code métier cochées, dont la lecture directe du lot 05 à preuve partielle. L'augmentation de deux lignes codées correspond à la lecture locale des temporisations (ligne existante, précisée) et à une nouvelle ligne distincte de cohérence du superverrouillage. La configuration complète du verrouillage centralisé, du klaxon et l'édition physique des temporisations restent non réalisées. 0/26 raccordement écran et 0/26 validation matérielle. Aucun changement de DLL, affichage, workflow ou version livrable. Aucun run lancé.
+
+## Lot 07 — historique des alarmes, entrée volumétrique et préparation du banc
+
+Base contrôlée : 82c2ae3bf78abb20c88a31c3232d9e9e726ab3cb. Les deux fichiers joints ont été rouverts dans le conteneur et leurs SHA-256 recalculés, identiques au lot 01. Lecture des tables PE par translation des pointeurs virtuels en offsets de fichier, chaînes Delphi UTF-16 et identifiant 16 bits précédant le pointeur de libellé. Aucun exécutable lancé.
+
+### Historique des alarmes : preuve de la fonction, pas du transport
+
+Les cinq descripteurs Live ont été contrôlés individuellement dans les deux binaires :
+| Libellé | Identifiant | Offset Lucas5asTools | Offset MemsMapper |
+|---|---|---|---|
+| Alarm Event 1 (Earliest) | 0B2D | 0x6B44C8 | 0xA1F2D0 |
+| Alarm Event 2 | 0B2E | 0x6B4530 | 0xA1F338 |
+| Alarm Event 3 | 0B2F | 0x6B4598 | 0xA1F3A0 |
+| Alarm Event 4 | 0B30 | 0x6B4600 | 0xA1F408 |
+| Alarm Event 5 (Latest) | 0B31 | 0x6B4668 | 0xA1F470 |
+
+Les cinq champs appartiennent à la table 10AS ; aucune transposition vers le paquet 5AS. La documentation Portman (blob 79290af8887cdc1f069d4d86e6f613ccc9e4a978) laisse indéterminées plusieurs positions de la réponse normale. Il n'est pas démontré que ces positions contiennent l'historique.
+
+Sources indépendantes :
+- https://www.blackbox-solutions.com/site/product?sku=SM034 : Faultmate 5AS, version d'aide 1.22, confirme la lecture des cinq causes de déclenchement et le réglage de signal sonore continu/pulsé. Signale deux variantes dont les données disponibles peuvent différer.
+- https://andrewrevill.co.uk/5ASCloningPart2.htm : confirme la mémorisation de cinq déclenchements, mais ne donne pas leur décodage.
+- https://doczz.net/doc/6117716/diagnosehandbuch---miniscene-unterfranken : tableau Rover 200/400, quatre déclenchements lisibles avec TestBook ; historique MGF mentionné avec une limite de VIN. Ne pas imposer arbitrairement cinq événements à toutes les variantes.
+- https://www.the-t-bar.com/forum/pscan-uk-diagnostic-tool-forum/98318-interrogating-lucas-5as : le représentant pscan indique que son logiciel ne fournit pas de lecture d'historique 5AS (témoignage daté, pas vérification de la version actuelle).
+
+Historique et configuration du klaxon : preuve fonctionnelle partielle cochée, code laissé non réalisé. Il manque la commande et la structure de réponse spécifiques au 5AS ainsi que la correspondance des causes. Aucun décodage inventé.
+
+### Complément de diagnostic normal
+
+Le descripteur Volumetric Sensor Input, identifiant 0A12, est présent à 0x6B39D0 dans Lucas5asTools et 0xA1E7D8 dans MemsMapper. Les trois valeurs de description du champ concordent dans les deux fichiers. Blackbox Solutions confirme indépendamment la disponibilité de l'entrée volumétrique en diagnostic 5AS. Ajout du onzième niveau électrique candidat au décodeur existant, sans nouvelle requête. Le worker transmet déjà ce sous-ensemble. Les tests synthétiques du lot 04 sont étendus aux onze entrées et à l'absence de l'octet concerné. Ni la polarité physique ni la présence du capteur sur tous les modèles ne sont affirmées. Aucun test compilé ou matériel exécuté.
+
+### Préparation du banc — proposition utilisateur
+
+Prévoir un tableau de voyants : alimentation permanente, contact, LED d'alarme, clignotants, klaxon, verrouillage, déverrouillage, superverrouillage. Prévoir des interrupteurs pour simuler portes, capot, coffre et, si compatible, capteur volumétrique. Couleurs et disposition à définir avec l'utilisateur. Vérifier la nature électrique et la charge admissible de chaque sortie avant tout raccordement ; protection de l'alimentation par fusible, LED avec limitation de courant ou module adapté, pas de 12 V directement sur une LED nue.
+
+Essais de diagnostic : relever la référence du module et les états de départ ; changer une seule entrée à la fois sur un banc isolé, relever l'état réel et les données de diagnostic ; contrôler le retour à l'état initial. Tester les sorties déjà raccordées séparément. Ne pas confondre les observations du banc avec un historique réellement lu dans le boîtier.
+
+Bilan configuration : 19/26 lignes de code métier (inchangé). Complément diagnostic : 11 niveaux candidats au total, 0 validé sur banc. Le lot 07 ne résout pas la lecture d'historique. Aucune modification de DLL, affichage, workflow ou version livrable ; aucun run lancé.
