@@ -232,6 +232,26 @@ inline bool parseNamedSettingsSnapshot(const QByteArray &data,Settings *out)
     *out=s;return true;
 }
 
+// Extract the six named settings from a diagnostic result without
+// coercing missing or malformed values. Other diagnostic information
+// (identification, timing, etc.) is not part of the editable project.
+inline bool settingsFromFields(const QVariantMap &fields,Settings *out)
+{
+    if(!out)return false;
+    QJsonObject selected;
+    const QVariantMap schema=values(Settings());
+    for(auto it=schema.cbegin();it!=schema.cend();++it){
+        if(!fields.contains(it.key()))return false;
+        selected.insert(it.key(),QJsonValue::fromVariant(fields.value(it.key())));
+    }
+    const QJsonObject root{
+        {QStringLiteral("format"),QStringLiteral("lucas5as-named-settings")},
+        {QStringLiteral("schema"),1},
+        {QStringLiteral("settings"),selected}
+    };
+    return parseNamedSettingsSnapshot(QJsonDocument(root).toJson(QJsonDocument::Compact),out);
+}
+
 inline QVariantMap differences(const Settings &before,const Settings &after)
 {
     const QVariantMap a=values(before),b=values(after);
