@@ -1,0 +1,4 @@
+SESSION 386 / 1.3.86
+Validation x64 des integrations 5AS lots 57-60 et non-regressions.
+EXE + huit langues uniquement. Aucun Setup ni publication.
+Autorisation explicite utilisateur 12/12/2026.
