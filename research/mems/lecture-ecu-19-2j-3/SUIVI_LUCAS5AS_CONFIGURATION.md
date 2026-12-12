@@ -1050,3 +1050,15 @@ Bilan : mécanisme de reconnexion existant identifié et couverture de test ajou
 - Le point de conception relatif au maintien de la demande d'enregistrement est résolu par réutilisation du code existant ; aucune refonte du logger n'est nécessaire. Le raccordement du bouton MEMS1.6 reste ouvert ; traiter uniquement cette lecture dans le propriétaire moteur, puis vérifier le résultat et la reprise séparément. La session auxiliaire 5AS reste indépendante.
 
 Bilan : correction d'une hypothèse du lot précédent, aucune modification du code de production, des tests, de la DLL, de l'affichage ou du workflow. Aucun run ni publication, aucune validation physique. Les 24/27 lignes historiques restent inchangées. Prochaine étape : finaliser le raccordement de la lecture dédiée dans le périmètre autorisé, sans réouvrir la gestion générale des enregistrements.
+
+
+## Lot 57 — intégration du décodage de lecture legacy à la journalisation
+
+12 décembre 2026. P5AS-05 prioritaire. Autorisation utilisateur d'intégrer les éléments exploitables. AGENTS.md et suivi relus. Pas de nouvelle analyse d'EXE.
+- Le bouton de l'onglet Autres calculateurs (othercontrolunitstab.h l.1041–1081) appelle une transaction propre au MEMS2J ; ne pas élargir son prédicat de disponibilité sans une transaction legacy distincte. Le dialogue de résultat 2J attend des champs qui ne sont pas établis sur 1.6/1.9. Le lecteur générique ROSCO existant reste disponible dans son contexte actuel.
+- 72e59028e89444f61f76385252af7a404fd73bad : mems19protocol.h ajoute signalObservationJournal() au décodeur pur déjà en place, pour distinguer réponse absente, mal formée, non reconnue, attente et résultat terminal. Aucun résultat de protection ni de reprise déduit.
+- 0442dbcbd022a725a7efdae7e7b6aed9767fee1d : mainwindow.cpp raccorde ce décodage au journal de communication existant lors d'une réponse de lecture déjà reçue sur la session moteur legacy 1.3/1.6 ou 1.9 connectée. Aucun changement de commande, transport, affichage ni DLL. Les trames brutes existantes sont conservées. Pas de nouvelle lecture automatique.
+- bc92745c078347030c931247f1d6f9814af173f9 : mems19protocol_test.cpp ajoute les contrôles de classification du journal, des sept résultats terminaux, de l'absence de résultat périmé et de l'indépendance du statut de protection et de reprise. Sources relues après écriture, tests non exécutés.
+- Limite : ce raccordement concerne uniquement la lecture générique existante, pas le cycle dédié du bouton. La préparation, l'attente et la fermeture/reconnexion propres au test legacy restent à intégrer sur preuve suffisante. Ne pas annoncer la lecture de protection interne, une restauration de mode ou un essai matériel réussis.
+
+Bilan : deux fichiers de production et un test modifiés ; aucune modification d'affichage, DLL, workflow, aucun run ni publication. Les 24/27 lignes historiques restent inchangées. Prochaine étape : intégration du propriétaire de transaction de lecture dédié, indépendamment de la session auxiliaire.
