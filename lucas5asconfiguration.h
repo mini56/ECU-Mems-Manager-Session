@@ -130,6 +130,34 @@ inline int registeredRemoteCount(const QByteArray &image)
     return count>=1 && count<=4 ? count : -1;
 }
 
+// Lot 06: descriptive checks on a locally supplied, identified 5AS image.
+// The three timer descriptors occur in both binaries, with scaling
+// independently documented by Revill. These values are informational:
+// they are not included in the editable named-settings snapshot.
+inline QVariantMap timerDiagnostics(const QByteArray &image)
+{
+    if(image.size()!=256)return {};
+    return {
+        {QStringLiteral("noIgnitionSeconds"),int(quint8(image.at(0x21)))},
+        {QStringLiteral("ignitionOnlySeconds"),8*int(quint8(image.at(0xad)))},
+        {QStringLiteral("ignitionAndDoorSeconds"),int(quint8(image.at(0x20)))}
+    };
+}
+
+// The source describes complementary superlocking flags but contradicts
+// itself about their enabled polarity. Check consistency only; do not
+// infer the enabled state, or generate a correction or a write.
+inline QVariantMap superlockingDiagnostics(const QByteArray &image)
+{
+    if(image.size()!=256)return {};
+    const bool first=(quint8(image.at(0x36))&4u)!=0;
+    const bool second=(quint8(image.at(0x9a))&4u)!=0;
+    return {
+        {QStringLiteral("complementaryFields"),first!=second},
+        {QStringLiteral("enabledStateConfirmed"),false}
+    };
+}
+
 // Interpret the LED pattern using Revill's documented 128-step cycle.
 // This is descriptive only; no physical output or settings change.
 inline QVariantMap ledTiming(quint8 mask)
