@@ -1,4 +1,5 @@
 #include "lucas5asprotocol.h"
+#include "lucas5asconfiguration.h"
 #include <QByteArray>
 #include <QDebug>
 #include <QString>
@@ -198,6 +199,41 @@ int main()
             "Incomplete received status must never pass");
     require(!extractStatus(QByteArray::fromHex("558376"),&decoded),
             "Handshake alone must never be decoded as a status frame");
+
+    // Configuration lot 01: synthetic bytes only, no live ECU or secret data.
+    {
+        using namespace Lucas5AsConfiguration;
+        Settings first,second;
+        QByteArray image(256,char(0));
+        require(decode5AsImage(image,&first),"5AS image length and decode");
+        require(first.flashHazardsOnAlarm && !first.lowBatteryLedOnUnlock &&
+                !first.lowBatteryDoublePressOnUnlock && !first.bonnetGroundedWhenOpen,
+                "Correct mixed/inverted setting polarity");
+        image[0x36]=char(0x02);
+        image[0x38]=char(0x0c);
+        image[0x3e]=char(0x01);
+        require(decode5AsImage(image,&second),"Four verified configuration settings");
+        require(!second.flashHazardsOnAlarm && second.lowBatteryLedOnUnlock &&
+                second.lowBatteryDoublePressOnUnlock && second.bonnetGroundedWhenOpen,
+                "All four settings independently decoded");
+        require(differences(first,second).size()==4 &&
+                differences(second,second).isEmpty(),
+                "Comparison lists changed settings only");
+        require(values(second).size()==4,"Only four named settings exported");
+        require(!decode5AsImage(image.left(255),&second) &&
+                !decode5AsImage(image+QByteArray(1,char(0)),&second) &&
+                !decode5AsImage(image,nullptr),"Invalid image length or destination");
+        require(values(second).size()==4 && second.lowBatteryLedOnUnlock,
+                "Failed decode must not alter prior result");
+        for(int mask=0;mask<256;++mask){
+            const auto v=decode(quint8(mask),quint8(mask),quint8(mask));
+            require(v.flashHazardsOnAlarm==((mask&2)==0) &&
+                    v.lowBatteryLedOnUnlock==((mask&4)!=0) &&
+                    v.lowBatteryDoublePressOnUnlock==((mask&8)!=0) &&
+                    v.bonnetGroundedWhenOpen==((mask&1)!=0),
+                    "All byte values and unrelated bits");
+        }
+    }
 
     qInfo().noquote()
        <<"LUCAS5AS_PROTOCOL_SELFTEST_PASS 0x1C wake, normal-mode filtering,"

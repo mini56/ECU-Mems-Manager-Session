@@ -3,8 +3,11 @@
 
 // Independent Lucas 5AS diagnostics, output tests and confirmed PLIP learning.
 // The 5AS uses a separate adapted KKL interface (OBD 3 TX / OBD 1 RX).
-// No EEPROM, ECU/immobiliser pairing or motor/RC5 commands.
+// Normal diagnostic transport unchanged; configuration-file analysis is independent.
+// No EEPROM writes, ECU/immobiliser pairing or motor/RC5 commands.
 #include "lucas5asprotocol.h"
+#include "lucas5asconfiguration.h"
+#include <QFile>
 
 #include <QByteArray>
 #include <QElapsedTimer>
@@ -349,6 +352,17 @@ public slots:
             emit statusRead(true,Lucas5AsReader::packetValues(status),trace);
         else emit statusRead(false,QVariantMap(),trace);
     }
+    // Independent, local analysis of an explicitly selected 5AS image.
+    // Never log, retain or return the raw image. No serial traffic.
+    void readConfigurationImage(const QString &path)
+    {
+        QFile file(path);
+        Lucas5AsConfiguration::Settings settings;
+        const bool ok=!m_cancel.load(std::memory_order_relaxed) &&
+            file.open(QIODevice::ReadOnly) && file.size()==256 &&
+            Lucas5AsConfiguration::decode5AsImage(file.read(257),&settings);
+        emit configurationImageRead(ok,ok?Lucas5AsConfiguration::values(settings):QVariantMap());
+    }
     void pulseOutput(int output)
     {
         QString trace;
@@ -380,6 +394,7 @@ signals:
     void connectionChanged(bool connected,const QString &port);
     void statusRead(bool ok,const QVariantMap &fields,const QString &trace);
     void outputTested(bool ok,int output,const QString &trace);
+    void configurationImageRead(bool ok,const QVariantMap &fields);
     void fobLearningChanged(bool active,bool commandSent,
                             const QString &trace);
 
