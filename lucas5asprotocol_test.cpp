@@ -354,23 +354,25 @@ int main()
         const char *names[]={
             "ignitionSwitchInput","lockBarrelInput","driverDoorSwitchInput",
             "passengerDoorSwitchInput","driverSillUpInput","driverSillDownInput",
-            "passengerSillUpInput","bonnetSwitchInput","bootSwitchInput","inertiaSwitchInput"
+            "passengerSillUpInput","bonnetSwitchInput","bootSwitchInput","inertiaSwitchInput",
+            "volumetricSensorInput"
         };
-        const int offsets[]={14,14,14,14,15,15,15,15,14,14};
-        const int bits[]={0,1,3,7,1,3,5,0,5,6};
+        const int offsets[]={14,14,14,14,15,15,15,15,14,14,15};
+        const int bits[]={0,1,3,7,1,3,5,0,5,6,7};
         StatusPacket p;
-        for(int i=0;i<10;++i){
+        for(int i=0;i<11;++i){
             frame[14]=char(0);frame[15]=char(0);
             frame[offsets[i]]=char(1u<<bits[i]);
-            require(decodeStatus(frame,&p) && p.revillInputLevels.size()==10,
-                    "Ten separate descriptor-derived input levels");
-            for(int j=0;j<10;++j)
+            require(decodeStatus(frame,&p) && p.revillInputLevels.size()==11,
+                    "Eleven separate descriptor-derived input levels");
+            for(int j=0;j<11;++j)
                 require(p.revillInputLevels.value(QString::fromLatin1(names[j])).toBool()==(i==j),
                         "Each input bit is independent");
         }
         QByteArray partial=frame.left(15);partial[0]=char(partial.size());
         require(decodeStatus(partial,&p) && p.revillInputLevels.size()==6 &&
-                !p.revillInputLevels.contains(QStringLiteral("bonnetSwitchInput")),
+                !p.revillInputLevels.contains(QStringLiteral("bonnetSwitchInput")) &&
+                !p.revillInputLevels.contains(QStringLiteral("volumetricSensorInput")),
                 "Missing byte cannot become a false electrical level");
         partial=frame.left(14);partial[0]=char(partial.size());
         require(decodeStatus(partial,&p) && p.revillInputLevels.isEmpty(),
