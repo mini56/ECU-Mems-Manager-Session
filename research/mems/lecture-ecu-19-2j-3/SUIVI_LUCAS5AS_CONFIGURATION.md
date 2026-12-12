@@ -590,3 +590,25 @@ Bilan : 24/27 raccordées, preuve documentaire MEMS3 supplémentaire ; pas de va
 4. othercontrolunitstab.h l.1033–1044 : les fonctions liées à la connexion moteur, distinctes du diagnostic autonome, sont encore spécifiques au MEMS2J. Cela confirme que les étapes P5AS-05, 06 et 08 ne sont pas terminées. Aucun mécanisme 2J extrapolé aux autres générations.
 
 P5AS-04 : indépendance et raccordements confirmés statiquement ; reste partiel tant que les défauts de gestion de communication et les essais matériels ne sont pas traités. P5AS-01/02/03 inchangés ; 24/27 lignes de configuration raccordées, sans nouvelle validation physique. Prochaine action proposée : corriger les deux défauts de gestion de connexion/mise en file hors du run 384, après ordre d'intégration ; poursuivre P5AS-05 puis 06/07/08 selon le plan, sans revenir aux CD. Aucun changement de code, DLL, affichage, workflow ou version ; aucun nouveau run ni publication.
+
+
+## Lot 28 — étape P5AS-05, audit du MEMS 1.6
+
+12 décembre 2026. Base source inspectée : 3264c09ea5c5d146f12b47a125ab0c059e90e5ba. Poursuite du plan sur ordre utilisateur, uniquement documentaire pendant SESSION 384 ; aucune intervention sur ce run. Pas de CD, pas d'achat, pas de recherche MEMS1.3.
+
+### Inventaire des fonctions et séparation des diagnostics
+- Le manuel constructeur 1999, déjà contrôlé au lot 23, p.3, 7–8, confirme des montages Mini et Rover 200/400 avec MEMS1.6 et Lucas 5AS. Les différentes versions de véhicule ne doivent pas être assimilées à un seul système.
+- othercontrolunitstab.h l.190–289, 1195–1214, 1645–1709 : le diagnostic autonome 5AS est disponible indépendamment du MEMS, comme établi au lot 27. Ne pas compter une seconde fois les mêmes fonctions pour 1.6.
+- othercontrolunitstab.h l.1033–1044 et memsinterface.h l.100–101 : l'interface des fonctions liées à la liaison moteur/alarme est explicitement limitée au MEMS2J. memsinterface.cpp l.964–1048 et 1149–1170 confirme le routage et les résultats de cette seule famille. L'extension MEMS1.6 n'est pas faite.
+- rosco.h l.99,138–145,176–182,206 et librosco-x64/rosco.h l.91,127–134,162–168,185 : contact, régime et tension d'alimentation disponibles comme données générales moteur. Aucun de ces champs ne démontre à lui seul l'autorisation de démarrage ou un défaut de liaison 5AS. mems16na_decoder.h l.127,151 contient un champ contact coupé dont la preuve de sémantique n'est pas universelle. Ne pas remplacer un état antidémarrage absent par un état calculé à partir du régime nul.
+- Audit ciblé de memsinterface_dispatch.cpp, librosco-x64/protocol.c, scr/ecu/mems16ecu.cpp/h, mems16na_decoder.h et mems16na_presentation.h : aucune voie explicitement nommée de lecture d'état antidémarrage MEMS1.6 trouvée dans ces fichiers. Constat borné aux sources inspectées ; pas une preuve d'absence dans tous les firmwares, DLL ou commandes historiques.
+- Source déjà inventoriée : research/mems/COLIN_BOURASSA_MEMS16_PROTOCOL_COMPARE_20261123.md, lignes 9–31 ; l'interface moteur 1.6 étudiée utilise une liaison TTL distincte de la prise alarme. Ne pas transposer les niveaux électriques ou le câble moteur au diagnostic autonome 5AS. Pas de réouverture de la recherche d'initialisation déjà traitée.
+- Suivi_MEMS16_NA_V0.53_Audit_Final.md : le périmètre historique des 23 choix de décodage ne fournit pas de preuve d'état antidémarrage. Les données moteur restent exploitables pour un diagnostic général sans en déduire une autorisation de démarrage.
+
+### Critères pour terminer P5AS-05
+1. Établir la disponibilité et la provenance d'un état diagnostic côté moteur, indépendamment de la lecture des entrées 5AS.
+2. Distinguer une communication indisponible, une donnée non prise en charge et un défaut réellement signalé ; conserver les mesures moteur générales sans extrapolation des données 2J.
+3. Vérifier la connexion autonome sur les équipements réellement montés et les résultats diagnostiques après réparation ou remplacement suivant la documentation d'atelier.
+4. Valider sur matériel la cohérence des deux diagnostics ; aucun résultat physique revendiqué.
+
+Bilan : P5AS-05 reste ouvert, lacune de routage moteur identifiée. Aucun nouveau décodage suffisamment établi pour intégration. 24/27 lignes de configuration inchangées ; les deux anomalies de communication du lot 27 restent à corriger. Prochain lot : P5AS-06, audit MEMS1.9, avec comparaison des voies diagnostiques existantes. Aucun changement de programme, DLL, affichage, workflow ou version ; aucun nouveau run ni publication.
