@@ -181,5 +181,16 @@
   "297762144": "Valores iniciales restaurados en el proyecto. No se ha escrito en el 5AS.",
   "297762145": "Error de lectura o archivo no válido. Se conserva el proyecto anterior.",
   "297762146": "Volver a leer los seis ajustes del módulo y guardarlos en un archivo nuevo.",
-  "297762147": "Restaurar los valores cargados inicialmente en el proyecto local."
+  "297762147": "Restaurar los valores cargados inicialmente en el proyecto local.",
+  "297762148": "Comprobar tras una interrupción",
+  "297762149": "Comparar los seis ajustes recién leídos con los archivos original y de destino. Sin escritura.",
+  "297762150": "Seleccionar la copia original",
+  "297762151": "Seleccionar la configuración de destino",
+  "297762152": "Error de lectura. Estado indeterminado.",
+  "297762153": "Los seis ajustes coinciden con el original.",
+  "297762154": "Los seis ajustes coinciden con el destino.",
+  "297762155": "Estado mixto: unos valores coinciden con el original y otros con el destino.",
+  "297762156": "Diferencia inesperada: un valor difiere de ambas referencias.",
+  "297762157": "Las referencias son idénticas y coinciden con los valores leídos. No se puede determinar el progreso.",
+  "297762158": "Original / Destino / Valor leído"
 }
