@@ -288,6 +288,7 @@ m_mems(0), m_diagnosticPanel(0), m_options(0), m_pleaseWaitBox(0), m_helpViewerD
   // B2 evidence is independent of the actuator panel and its lifetime.
   // Drain this receiver even if the worker has already reset its family.
   m_iac2JLogReceiver=new QObject(this);
+  m_legacySignalLogReceiver=new QObject(this);
   connect(m_mems,&MEMSInterface::iac2JJournalReceipt,m_iac2JLogReceiver,
       [](const QString &logPath,const QVariantMap &result){
           if(!logPath.isEmpty()&&logPath==EcuCommunicationLog::currentPath())
@@ -359,7 +360,7 @@ m_mems(0), m_diagnosticPanel(0), m_options(0), m_pleaseWaitBox(0), m_helpViewerD
           });
   connect(m_mems, SIGNAL(connected()), this, SLOT(onConnect()));
   connect(m_mems, SIGNAL(disconnected()), this, SLOT(onDisconnect()));
-  connect(m_mems,&MEMSInterface::legacySignalReadFinished,m_iac2JLogReceiver,
+  connect(m_mems,&MEMSInterface::legacySignalReadFinished,m_legacySignalLogReceiver,
       [this](quint64 token,const QVariantMap &report){
           const bool attempted=report.value(QStringLiteral("legacy_exchange_attempted")).toBool();
           const bool follow=attempted&&!m_closing&&m_reconnectPolicy.connected();
@@ -3252,6 +3253,7 @@ void MainWindow::closeEvent(QCloseEvent* event)
   }
   if(auto *test=dynamic_cast<Mems19TestTab*>(findChild<QWidget*>(QStringLiteral("mems19_test_tab"))))test->prepareSessionClosure();
   QCoreApplication::sendPostedEvents(m_iac2JLogReceiver,QEvent::MetaCall);
+  QCoreApplication::sendPostedEvents(m_legacySignalLogReceiver,QEvent::MetaCall);
   const bool traceSaved=EcuCommunicationLog::finish();
   if(!csvSaved||!traceSaved)
     QMessageBox::warning(this,I18n::text(7054),I18n::text(7055).arg(EcuCommunicationLog::lastDirectory()),QMessageBox::Ok);
@@ -3450,6 +3452,9 @@ void MainWindow::onConnect()
  */
 void MainWindow::onDisconnect()
 {
+  // Final legacy results belong to the closing session. Drain them before
+  // clearing its identity, port and journal, not during the next attempt.
+  QCoreApplication::sendPostedEvents(m_legacySignalLogReceiver,QEvent::MetaCall);
   const auto rawSnapshot=m_ui->raw->property("sessionRawHasLayout").toBool()?
       rawLayoutSnapshot(m_ui->HF_table,m_ui->HF_table_2):QHash<QLabel*,QStringList>();
   m_activeSerialPort.clear();
