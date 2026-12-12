@@ -99,6 +99,25 @@ inline SignalObservation decodeSignalObservation(const QByteArray &reply)
     return {SignalReceipt::Terminal,int(result)};
 }
 
+// Journal-only interpretation of an existing read. Receipt, protection
+// configuration and restoration of the acquisition session are independent.
+inline QString signalObservationJournal(const QByteArray &reply)
+{
+    const auto observation=decodeSignalObservation(reply);
+    const char *state="UNRECOGNIZED";
+    switch(observation.receipt){
+    case SignalReceipt::Missing:state="MISSING";break;
+    case SignalReceipt::Malformed:state="MALFORMED";break;
+    case SignalReceipt::Unrecognized:state="UNRECOGNIZED";break;
+    case SignalReceipt::Pending:state="PENDING";break;
+    case SignalReceipt::Terminal:state="TERMINAL";break;
+    }
+    QString line=QStringLiteral("ROSCO_SIGNAL_READ RECEIPT=%1").arg(QString::fromLatin1(state));
+    if(observation.receipt==SignalReceipt::Terminal)
+        line+=QStringLiteral(" RESULT=%1").arg(observation.result);
+    return line+QStringLiteral(" PROTECTION=UNAVAILABLE RESUME=NOT_EVALUATED");
+}
+
 inline bool hasAddressConfirmation(const QByteArray &stream)
 {
     const quint8 expected = static_cast<quint8>(~kAddress); // 0xE9
