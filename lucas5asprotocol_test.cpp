@@ -281,6 +281,71 @@ int main()
                 "Identity data is excluded from configuration differences");
     }
 
+    // Lot 03: local snapshot, LED interpretation and diagnostic count.
+    {
+        using namespace Lucas5AsConfiguration;
+        QByteArray image(256,char(0));
+        require(registeredRemoteCount(image)==-1,"Zero remote count unavailable");
+        for(int n=1;n<=4;++n){
+            image[0x53]=char(n);
+            require(registeredRemoteCount(image)==n,"Valid count only");
+        }
+        image[0x53]=char(5);
+        require(registeredRemoteCount(image)==-1 &&
+                registeredRemoteCount(image.left(255))==-1,
+                "Invalid count or file length");
+        const auto off=ledTiming(0),on=ledTiming(0x80);
+        require(off.value(QStringLiteral("constantOff")).toBool() &&
+                on.value(QStringLiteral("constantOn")).toBool(),
+                "Constant LED states");
+        const auto pulse=ledTiming(0xfc);
+        require(pulse.value(QStringLiteral("onMsPerCycle")).toInt()==32 &&
+                pulse.value(QStringLiteral("offMsPerCycle")).toInt()==992 &&
+                pulse.value(QStringLiteral("pulsesPerCycle")).toInt()==1,
+                "Documented 32 ms example");
+        const auto repeated=ledTiming(0x88);
+        require(repeated.value(QStringLiteral("pulsesPerCycle")).toInt()==8 &&
+                repeated.value(QStringLiteral("onMsPerCycle")).toInt()==512,
+                "Eight equal LED pulses per cycle");
+        for(int mask=0;mask<=255;++mask){
+            const auto v=ledTiming(quint8(mask));
+            require(v.value(QStringLiteral("onMsPerCycle")).toInt()+
+                    v.value(QStringLiteral("offMsPerCycle")).toInt()==1024,
+                    "Complete LED cycle for every mask");
+        }
+        Settings s,roundtrip;
+        s.flashHazardsOnAlarm=true;s.lowBatteryLedOnUnlock=true;
+        s.ledPatternDisarmed=0x12;s.ledPatternArmed=0xfc;
+        const QByteArray snapshot=namedSettingsSnapshot(s);
+        require(parseNamedSettingsSnapshot(snapshot,&roundtrip) &&
+                differences(s,roundtrip).isEmpty(),
+                "Named settings roundtrip");
+        QJsonObject root=QJsonDocument::fromJson(snapshot).object();
+        QJsonObject fields=root.value(QStringLiteral("settings")).toObject();
+        require(fields.size()==6 && !fields.contains(QStringLiteral("identification")),
+                "Snapshot contains six named settings only");
+        fields.insert(QStringLiteral("ledPatternArmed"),256);
+        root.insert(QStringLiteral("settings"),fields);
+        require(!parseNamedSettingsSnapshot(QJsonDocument(root).toJson(),&roundtrip) &&
+                differences(s,roundtrip).isEmpty(),
+                "Invalid byte preserves previous result");
+        fields.insert(QStringLiteral("ledPatternArmed"),1.5);
+        root.insert(QStringLiteral("settings"),fields);
+        require(!parseNamedSettingsSnapshot(QJsonDocument(root).toJson(),&roundtrip),
+                "Fractional mask rejected");
+        fields.insert(QStringLiteral("ledPatternArmed"),1);
+        fields.insert(QStringLiteral("lowBatteryLedOnUnlock"),QStringLiteral("true"));
+        root.insert(QStringLiteral("settings"),fields);
+        require(!parseNamedSettingsSnapshot(QJsonDocument(root).toJson(),&roundtrip),
+                "Wrong boolean type rejected");
+        root=QJsonDocument::fromJson(snapshot).object();
+        root.insert(QStringLiteral("extra"),1);
+        require(!parseNamedSettingsSnapshot(QJsonDocument(root).toJson(),&roundtrip) &&
+                !parseNamedSettingsSnapshot(QByteArray(4097,'x'),&roundtrip) &&
+                !parseNamedSettingsSnapshot(snapshot,nullptr),
+                "Unknown fields, oversized input and null output rejected");
+    }
+
     qInfo().noquote()
        <<"LUCAS5AS_PROTOCOL_SELFTEST_PASS 0x1C wake, normal-mode filtering,"
        <<" 0x83 length frame, partial/echo, raw 5AS data and unknown fields";
