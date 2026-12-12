@@ -488,25 +488,53 @@ public slots:
     // slot until the separate configuration interface is authorized.
     void readLiveConfiguration()
     {
-        if(!m_session || !m_session->isOpen() || m_session->learningActive() ||
-           m_cancel.load(std::memory_order_relaxed)){
-            emit liveConfigurationRead(false,QVariantMap(),QString());
+        Lucas5AsConfiguration::Settings settings;
+        QString trace;
+        const bool ok=readFreshLiveSettings(&settings,&trace);
+        emit liveConfigurationRead(ok,ok?configurationPresentation(settings):QVariantMap(),trace);
+    }
+    // Independent verification of a named reference against the connected
+    // module. The result covers the six settings only; no controller write.
+    void verifyLiveConfigurationFile(const QString &reference)
+    {
+        using namespace Lucas5AsConfiguration;
+        Settings expected;
+        QString trace;
+        if(!loadNamedSettings(reference,&expected)){
+            emit liveConfigurationVerified(false,false,QVariantMap(),QString());
             return;
         }
-        const auto cancelled=[this](){return m_cancel.load(std::memory_order_relaxed);};
-        Lucas5AsConfiguration::Settings settings;
-        Lucas5AsProtocol::StatusPacket freshStatus;
+        const auto result=verifyReference(expected,[this,&trace](Settings *actual){
+            return readFreshLiveSettings(actual,&trace);
+        });
+        emit liveConfigurationVerified(result.status!=VerificationStatus::Unavailable,
+                                      result.status==VerificationStatus::Match,
+                                      result.changes,trace);
+    }
+    // Save a fresh verified six-setting reading, without exporting an
+    // EEPROM image or overwriting an existing file.
+    void saveLiveNamedConfiguration(const QString &destination)
+    {
+        using namespace Lucas5AsConfiguration;
+        Settings actual;
         QString trace;
-        const bool ok=m_session->readLiveSettings(&settings,cancelled,&freshStatus,&trace);
-        if(m_session->isOpen()){
-            // A new normal reply is the only evidence of recovery.
-            if(!freshStatus.raw.isEmpty())
-                emit statusRead(true,Lucas5AsReader::packetValues(freshStatus),QString());
-        }else{
-            m_session.reset();
-            emit connectionChanged(false,QString());
+        bool ok=!destination.isEmpty() && !QFileInfo(destination).exists() &&
+                !QFileInfo(destination).isSymLink() &&
+                readFreshLiveSettings(&actual,&trace);
+        if(ok){
+            const QByteArray data=namedSettingsSnapshot(actual);
+            QFile file(destination);
+            ok=file.open(QIODevice::WriteOnly|QIODevice::NewOnly);
+            if(ok){
+                const bool written=file.write(data)==data.size() && file.flush();
+                file.close();
+                Settings readback;
+                ok=written && loadNamedSettings(destination,&readback) &&
+                    differences(actual,readback).isEmpty();
+                if(!ok)file.remove();
+            }
         }
-        emit liveConfigurationRead(ok,ok?configurationPresentation(settings):QVariantMap(),trace);
+        emit liveNamedConfigurationSaved(ok,destination,trace);
     }
     // Independent, bounded local operations; the cancellation flag for a
     // serial disconnect must not disable later offline file analysis.
@@ -641,6 +669,8 @@ signals:
     void outputTested(bool ok,int output,const QString &trace);
     void configurationImageRead(bool ok,const QVariantMap &fields);
     void liveConfigurationRead(bool ok,const QVariantMap &fields,const QString &trace);
+    void liveConfigurationVerified(bool readOk,bool matches,const QVariantMap &differences,const QString &trace);
+    void liveNamedConfigurationSaved(bool ok,const QString &path,const QString &trace);
     void namedConfigurationSaved(bool ok,const QString &path);
     void namedConfigurationRead(bool ok,const QVariantMap &fields);
     void namedConfigurationsCompared(bool ok,const QVariantMap &differences);
@@ -650,6 +680,24 @@ signals:
                             const QString &trace);
 
 private:
+    // Reuse the same serial path and recovery semantics as lot 05.
+    bool readFreshLiveSettings(Lucas5AsConfiguration::Settings *settings,QString *trace)
+    {
+        if(!settings || !m_session || !m_session->isOpen() ||
+           m_session->learningActive() || m_cancel.load(std::memory_order_relaxed))
+            return false;
+        const auto cancelled=[this](){return m_cancel.load(std::memory_order_relaxed);};
+        Lucas5AsProtocol::StatusPacket freshStatus;
+        const bool ok=m_session->readLiveSettings(settings,cancelled,&freshStatus,trace);
+        if(m_session->isOpen()){
+            if(!freshStatus.raw.isEmpty())
+                emit statusRead(true,Lucas5AsReader::packetValues(freshStatus),QString());
+        }else{
+            m_session.reset();
+            emit connectionChanged(false,QString());
+        }
+        return ok;
+    }
     static bool loadNamedSettings(const QString &path,Lucas5AsConfiguration::Settings *settings)
     {
         QFile file(path);
