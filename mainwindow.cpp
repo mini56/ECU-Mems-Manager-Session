@@ -323,9 +323,14 @@ m_mems(0), m_diagnosticPanel(0), m_options(0), m_pleaseWaitBox(0), m_helpViewerD
   },Qt::QueuedConnection);
   connect(m_mems,&MEMSInterface::structuredDiagnosticReceipt,this,
       [this](const QVariantMap &values,const QString &family,const QStringList &faults){
-          if(family==QStringLiteral("MEMS2J")||family==QStringLiteral("MEMS3"))
+          if(family==QStringLiteral("MEMS2J")||family==QStringLiteral("MEMS3")){
+              // A different negotiated family may have no ordinary ROSCO
+              // receipt. Do not leave a legacy recovery pending indefinitely.
+              if(m_legacyResume.phase()==EcuAcquisitionResume::Phase::AwaitReceipt&&m_reconnectPolicy.connected())
+                  finishLegacyResume(QStringLiteral("CONTEXT_MISMATCH"));
               displayDiagnosticReceipt(family==QStringLiteral("MEMS3")?MemsEcuFamily::Mems3:MemsEcuFamily::Mems2J,
                   Mems16Na::SessionEvidence{},nullptr,values,faults);
+          }
       },Qt::QueuedConnection);
   const auto logEvidence=[this](const QVariantMap &values,const QString &family){
       const bool saved=family==QStringLiteral("MODE4")?m_logger->logMode4Receipt(values):m_logger->logStructuredData(values,family);
