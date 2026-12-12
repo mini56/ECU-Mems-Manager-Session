@@ -836,3 +836,14 @@ Solution proposée par l'utilisateur et approuvée : ajouter une barre de connex
 ### Extension de la règle aux autres blocs — décision utilisateur du 12/12/2026
 
 La barre indépendante devient une règle permanente de l'onglet Autres calculateurs, enregistrée dans AGENTS.md. Appliquer le même modèle à chaque bloc de diagnostic lors de son chantier, en distinguant les sessions réellement indépendantes des fonctions partageant une session. Cette décision étend la règle visuelle au RC5 et aux futurs blocs, sans anticiper leur développement. L'ordre MEMS1.6, 1.9, 2J, contrôle transversal 5AS, RC5 puis 10AS reste inchangé ; MEMS3 séparé. Aucun code, DLL ou workflow modifié et aucun nouveau run.
+
+
+## Lot 41 — état indéterminé : distinction entre résultat et attente diagnostique
+
+12 décembre 2026. Reprise P5AS-05. Les deux fichiers transmis ont été ouverts localement, sans exécution : MEMS Mapper 37 867 821 octets SHA-256 97a2fb47643b4f9ae9c1b9cbbe074c8472b7247c8fca00868b1f8f69ef1c47fc ; Lucas5asTools 27 860 520 octets SHA-256 cc9f57a46367a151e5a67c12a6fda2ffee8598bf5e14073717c4eee3ad3352ab. Extraction des chaînes UTF-16LE imprimables. 
+
+Preuve nouvelle : MEMS Mapper contient deux occurrences d'une explication indiquant que le calculateur peut ne pas avoir encore déterminé son état antidémarrage et que le logiciel attend un résultat définitif ou l'expiration du délai. Cette explication n'a pas été retrouvée dans Lucas5asTools par la même extraction. Les deux EXE contiennent le message de dépassement de délai de la routine, déjà relevé. L'explication est une preuve de sémantique de présentation du logiciel de référence, non une preuve du rattachement à une famille précise, du format de commande ou de la valeur du résultat.
+
+Recoupement avec othercontrolunitstab.h, showEngineImmobiliserResult (l.1080–1182 environ) : le code 2J distingue déjà un état de sécurité indéterminé, une donnée non disponible, un résultat final absent dans le délai et la présence d'un état d'attente. Il possède également les huit traductions de ces catégories. Le contrat de présentation peut être réutilisé pour 1.6/1.9 lorsque leur lecture propre sera établie, sans recopier les encodages ou délais 2J. Ne pas présenter un état transitoire comme un défaut, une mesure absente comme un zéro ou un délai expiré comme une déconnexion avérée. La barre de connexion 5AS reste indépendante de ces résultats, conformément à la décision utilisateur.
+
+Bilan : une concordance sémantique nouvelle, aucune nouvelle commande spécifique 1.6 démontrée ni fonction intégrée. P5AS-05 reste actif ; P5AS-01/02/03 restent ouvertes (24/27). SESSION 385 vérifiée en cours (48985500406) au début du lot. Les corrections de communication et la barre 5AS approuvée restent à intégrer après ce run. Aucun changement de code, DLL, affichage ou workflow ; aucun nouveau run ni publication. Éviter de refaire les extractions de symboles et chaînes déjà consignées. 
