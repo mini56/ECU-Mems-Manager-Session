@@ -200,6 +200,30 @@ public:
             set5AsStatus(16900);
             update5AsPort();
         });
+        QObject::connect(m_5asWorker,&Lucas5AsWorker::candidateRejected,this,
+                         [this](const QString &port,const QString &stage,int serialError,const QString &trace){
+            // Preserve each rejected port in the existing log; the serial API
+            // error is evidence, not proof that another ECU owns the port.
+            const auto tr=immobiliserText;
+            QString reason;
+            if(stage==QStringLiteral("cancelled"))
+                reason=tr("Connexion annulée","Connection cancelled","Verbindung abgebrochen","Connessione annullata","Conexión cancelada","Ligação cancelada","Verbinding geannuleerd","接続をキャンセルしました");
+            else if(stage==QStringLiteral("serial_parameters"))
+                reason=tr("Paramétrage série refusé","Serial settings rejected","Serielle Einstellungen abgelehnt","Parametri seriali rifiutati","Parámetros serie rechazados","Parâmetros série rejeitados","Seriële instellingen geweigerd","シリアル設定が拒否されました");
+            else if(stage==QStringLiteral("port_open"))
+                reason=tr("Ouverture du port impossible","Unable to open port","Port kann nicht geöffnet werden","Impossibile aprire la porta","No se puede abrir el puerto","Não foi possível abrir a porta","Poort kan niet worden geopend","ポートを開けません");
+            else if(stage==QStringLiteral("serial_initialisation"))
+                reason=tr("Initialisation série non confirmée","Serial initialisation not confirmed","Serielle Initialisierung nicht bestätigt","Inizializzazione seriale non confermata","Inicialización serie no confirmada","Inicialização série não confirmada","Seriële initialisatie niet bevestigd","シリアル初期化を確認できません");
+            else if(stage==QStringLiteral("wake_not_confirmed"))
+                reason=tr("Réveil du calculateur non confirmé","ECU wake-up not confirmed","Aufwecken des Steuergeräts nicht bestätigt","Risveglio ECU non confermato","Activación de la ECU no confirmada","Ativação da ECU não confirmada","ECU-ontwaken niet bevestigd","ECUのウェイクアップを確認できません");
+            else if(stage==QStringLiteral("status_not_confirmed"))
+                reason=tr("Réponse de diagnostic non confirmée","Diagnostic response not confirmed","Diagnoseantwort nicht bestätigt","Risposta diagnostica non confermata","Respuesta de diagnóstico no confirmada","Resposta de diagnóstico não confirmada","Diagnoserespons niet bevestigd","診断応答を確認できません");
+            else
+                reason=tr("Échec non précisé","Unspecified failure","Nicht spezifizierter Fehler","Errore non specificato","Fallo no especificado","Falha não especificada","Onbekende fout","原因不明のエラー");
+            if(!trace.isEmpty())m_5asTrace->appendPlainText(trace.trimmed());
+            m_5asTrace->appendPlainText(QStringLiteral("%1 : %2 [QSerialPort=%3]").arg(port,reason).arg(serialError));
+            update5AsButtons();
+        });
         QObject::connect(m_5asWorker,&Lucas5AsWorker::connectionChanged,this,
                          [this](bool connected,const QString &port){
             // A late successful probe must not turn green after cancellation.
