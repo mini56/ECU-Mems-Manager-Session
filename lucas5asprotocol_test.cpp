@@ -529,6 +529,44 @@ int main()
                 "Require both output destinations");
     }
 
+    // Lot 09: verification distinguishes failed acquisition, mismatch
+    // and match. All inputs are synthetic; no serial transaction here.
+    {
+        using namespace Lucas5AsConfiguration;
+        Settings expected;
+        expected.ledPatternArmed=42;
+        int reads=0;
+        auto good=verifyReference(expected,[&](Settings *out){
+            ++reads;*out=expected;return true;
+        });
+        require(reads==1 && good.status==VerificationStatus::Match &&
+                good.changes.isEmpty(),"Fresh matching reference");
+        Settings actual=expected;
+        actual.ledPatternArmed=43;
+        actual.lowBatteryLedOnUnlock=true;
+        const auto bad=verifyReference(expected,[&](Settings *out){
+            ++reads;*out=actual;return true;
+        });
+        require(reads==2 && bad.status==VerificationStatus::Different &&
+                bad.changes.size()==2 &&
+                bad.changes.value(QStringLiteral("ledPatternArmed")).toMap()
+                    .value(QStringLiteral("before")).toInt()==42 &&
+                bad.changes.value(QStringLiteral("ledPatternArmed")).toMap()
+                    .value(QStringLiteral("after")).toInt()==43,
+                "Mismatch reports expected and received values");
+        const auto failed=verifyReference(expected,[&](Settings *out){
+            ++reads;*out=actual;return false;
+        });
+        require(reads==3 && failed.status==VerificationStatus::Unavailable &&
+                failed.changes.isEmpty(),"Failed acquisition never publishes partial values");
+        const auto missing=verifyReference(expected,SettingsRead());
+        require(missing.status==VerificationStatus::Unavailable &&
+                missing.changes.isEmpty(),"Missing acquisition never passes");
+        const auto sameAsDefault=verifyReference(Settings(),[](Settings *){return false;});
+        require(sameAsDefault.status==VerificationStatus::Unavailable,
+                "Default-valued failed acquisition cannot be called a match");
+    }
+
     qInfo().noquote()
        <<"LUCAS5AS_PROTOCOL_SELFTEST_PASS 0x1C wake, normal-mode filtering,"
        <<" 0x83 length frame, partial/echo, raw 5AS data and unknown fields";
