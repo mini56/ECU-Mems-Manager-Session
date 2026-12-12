@@ -5,8 +5,13 @@
 // No automatic programming: explicit warning confirmation is mandatory.
 #include <QApplication>
 #include <QDialog>
+#include <QCloseEvent>
+#include <QComboBox>
+#include <QSpinBox>
+#include <QFormLayout>
 #include <QDateTime>
 #include <QFile>
+#include <QFileInfo>
 #include <QFileDialog>
 #include <QScreen>
 #include <QTextBrowser>
@@ -327,7 +332,7 @@ public:
         m_5asLiveTimer->setInterval(1000);
         QObject::connect(m_5asLiveTimer,&QTimer::timeout,this,
                          [this](){
-            if((m_5asLiveActive || m_plipMonitoring) &&
+            if(!m_5asConfigurationOpen && (m_5asLiveActive || m_plipMonitoring) &&
                m_5asConnected && !m_5asBusy && !m_plipLearning)read5As();
         });
         m_5asThread.start();
@@ -416,6 +421,8 @@ public:
         m_5asLed->setText(I18n::text(16925));
         m_5asHazards->setText(I18n::text(16926));
         m_5asSaveLog->setText(I18n::text(16935));
+        m_5asConfiguration->setText(I18n::text(297762100));
+        m_5asConfiguration->setToolTip(I18n::text(297762101));
         m_plipIntro->setText(I18n::text(16942));
         m_plipWarning->setText(I18n::text(16954));
         m_plipReset->setText(I18n::text(16945));
@@ -477,7 +484,7 @@ public:
               dark?QStringLiteral("#5d6870"):QStringLiteral("#aab4be"));
         for(QPushButton *button:{m_connect,m_disconnect,m_read,m_clear,
                                   m_5asConnect,m_5asDisconnect,m_5asRead,m_5asLive,
-                                   m_5asHorn,m_5asLed,m_5asHazards,m_5asSaveLog,m_engineImmobiliserTest,
+                                   m_5asHorn,m_5asLed,m_5asHazards,m_5asSaveLog,m_5asConfiguration,m_engineImmobiliserTest,
                                     m_engineImmobiliserEnable,m_engineImmobiliserDisable,m_engineImmobiliserAssociate,
                                    m_plipControl,m_plipReset,
                                    m_plipLearnStart,m_plipLearnStop})
@@ -695,7 +702,7 @@ private:
     void sync5AsPolling()
     {
         if(!m_5asLiveTimer)return;
-        if(m_5asConnected && !m_plipLearning &&
+        if(!m_5asConfigurationOpen && m_5asConnected && !m_plipLearning &&
            (m_5asLiveActive || m_plipMonitoring))
             m_5asLiveTimer->start();
         else
@@ -960,6 +967,12 @@ private:
         m_5asSaveLog->setObjectName(QStringLiteral("lucas5asSaveLogButton"));
         m_5asSaveLog->setMinimumHeight(30);
         root->addWidget(m_5asSaveLog);
+        m_5asConfiguration=new QPushButton(parent);
+        m_5asConfiguration->setObjectName(QStringLiteral("lucas5asConfigurationButton"));
+        m_5asConfiguration->setMinimumHeight(30);
+        m_5asConfiguration->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);
+        root->addWidget(m_5asConfiguration);
+        QObject::connect(m_5asConfiguration,&QPushButton::clicked,this,[this](){open5AsConfiguration();});
 
         m_5asCableNote=new QLabel(parent);
         m_5asCableNote->setObjectName(QStringLiteral("lucas5asCableNote"));
@@ -1151,7 +1164,243 @@ private:
         for(QPushButton *button:{m_5asHorn,m_5asLed,m_5asHazards})
             button->setEnabled(m_5asConnected && !m_5asBusy && !m_plipLearning);
         m_5asSaveLog->setEnabled(!m_5asTrace->toPlainText().isEmpty());
+        m_5asConfiguration->setEnabled(!m_5asBusy && !m_plipLearning && !m_plipLearningPending && !m_5asConfigurationOpen);
         updatePlipButtons();
+    }
+    // Configuration is a separate modal workspace. No changes to the
+    // existing 5AS status table, RC5 or engine ECU panels.
+    void open5AsConfiguration()
+    {
+        using namespace Lucas5AsConfiguration;
+        if(m_5asBusy || m_plipLearning || m_plipLearningPending || m_5asConfigurationOpen)return;
+        m_5asConfigurationOpen=true;
+        sync5AsPolling();
+        update5AsButtons();
+        class ConfigurationDialog final : public QDialog {
+        public:
+            explicit ConfigurationDialog(QWidget *parent):QDialog(parent){}
+            bool pending=false;
+            void reject() override {if(!pending)QDialog::reject();}
+        protected:
+            void closeEvent(QCloseEvent *event) override {
+                if(pending)event->ignore();else QDialog::closeEvent(event);
+            }
+        };
+        ConfigurationDialog dialog(this);
+        dialog.setObjectName(QStringLiteral("lucas5asConfigurationDialog"));
+        dialog.setWindowTitle(I18n::text(297762100));
+        dialog.resize(700,560);
+        auto *root=new QVBoxLayout(&dialog);
+        auto *note=new QLabel(I18n::text(297762102),&dialog);
+        note->setWordWrap(true);
+        root->addWidget(note);
+        auto *actions=new QGridLayout;
+        QPushButton *readLive=new QPushButton(I18n::text(297762103),&dialog);
+        QPushButton *openImage=new QPushButton(I18n::text(297762104),&dialog);
+        QPushButton *openJson=new QPushButton(I18n::text(297762105),&dialog);
+        QPushButton *saveJson=new QPushButton(I18n::text(297762106),&dialog);
+        QPushButton *compareJson=new QPushButton(I18n::text(297762107),&dialog);
+        QPushButton *verifyLive=new QPushButton(I18n::text(297762108),&dialog);
+        readLive->setObjectName(QStringLiteral("lucas5asReadConfigurationButton"));
+        openImage->setObjectName(QStringLiteral("lucas5asOpenConfigurationImageButton"));
+        openJson->setObjectName(QStringLiteral("lucas5asOpenConfigurationButton"));
+        saveJson->setObjectName(QStringLiteral("lucas5asSaveConfigurationButton"));
+        compareJson->setObjectName(QStringLiteral("lucas5asCompareConfigurationButton"));
+        verifyLive->setObjectName(QStringLiteral("lucas5asVerifyConfigurationButton"));
+        QPushButton *buttons[]={readLive,openImage,openJson,saveJson,compareJson,verifyLive};
+        for(int i=0;i<6;++i)actions->addWidget(buttons[i],i/2,i%2);
+        root->addLayout(actions);
+        const char *names[]={"flashHazardsOnAlarm","lowBatteryLedOnUnlock",
+            "lowBatteryDoublePressOnUnlock","bonnetGroundedWhenOpen",
+            "ledPatternDisarmed","ledPatternArmed"};
+        auto *form=new QFormLayout;
+        QComboBox *flags[4];
+        QSpinBox *masks[2];
+        for(int i=0;i<4;++i){
+            flags[i]=new QComboBox(&dialog);
+            flags[i]->addItem(I18n::text(297762109),false);
+            flags[i]->addItem(I18n::text(297762110),true);
+            form->addRow(I18n::text(297762111+i),flags[i]);
+        }
+        for(int i=0;i<2;++i){
+            masks[i]=new QSpinBox(&dialog);masks[i]->setRange(0,255);
+            form->addRow(I18n::text(297762115+i),masks[i]);
+        }
+        root->addLayout(form);
+        auto *details=new QPlainTextEdit(&dialog);
+        details->setReadOnly(true);
+        details->setObjectName(QStringLiteral("lucas5asConfigurationDetails"));
+        root->addWidget(details,1);
+        auto *status=new QLabel(I18n::text(297762117),&dialog);
+        status->setWordWrap(true);root->addWidget(status);
+        auto *closeButton=new QPushButton(I18n::text(16897),&dialog);
+        root->addWidget(closeButton);
+        QObject::connect(closeButton,&QPushButton::clicked,&dialog,&QDialog::reject);
+        bool loaded=false;
+        QVariantMap sourceDetails;
+        Settings baseline;
+        const auto current=[&](){
+            Settings v;
+            v.flashHazardsOnAlarm=flags[0]->currentData().toBool();
+            v.lowBatteryLedOnUnlock=flags[1]->currentData().toBool();
+            v.lowBatteryDoublePressOnUnlock=flags[2]->currentData().toBool();
+            v.bonnetGroundedWhenOpen=flags[3]->currentData().toBool();
+            v.ledPatternDisarmed=quint8(masks[0]->value());
+            v.ledPatternArmed=quint8(masks[1]->value());
+            return v;
+        };
+        const auto update=[&](){
+            const bool idle=!dialog.pending;
+            const bool connected=m_5asConnected && !m_5asBusy && !m_plipLearning;
+            readLive->setEnabled(idle&&connected);
+            verifyLive->setEnabled(idle&&connected);
+            openImage->setEnabled(idle);openJson->setEnabled(idle);
+            saveJson->setEnabled(idle&&loaded);compareJson->setEnabled(idle&&loaded);
+            for(auto *w:flags)w->setEnabled(idle&&loaded);
+            for(auto *w:masks)w->setEnabled(idle&&loaded);
+            closeButton->setEnabled(idle);
+        };
+        const auto showDetails=[&](){
+            if(!loaded){details->clear();return;}
+            QStringList lines;
+            const auto add=[&](const QVariantMap &map,const char *key,int label){
+                const auto k=QString::fromLatin1(key);
+                if(map.contains(k))lines<<I18n::text(label)+QStringLiteral(" : ")+map.value(k).toString();
+            };
+            const auto id=sourceDetails.value(QStringLiteral("identification")).toMap();
+            add(id,"internalSerial",297762118);add(id,"externalSerial98MyCandidate",297762119);
+            add(id,"manufactureWeek",297762120);add(id,"manufactureYear",297762121);
+            add(id,"registeredRemoteCount",297762122);
+            const auto timers=sourceDetails.value(QStringLiteral("timerDiagnostics")).toMap();
+            add(timers,"noIgnitionSeconds",297762123);add(timers,"ignitionOnlySeconds",297762124);
+            add(timers,"ignitionAndDoorSeconds",297762125);
+            const auto lock=sourceDetails.value(QStringLiteral("superlockingDiagnostics")).toMap();
+            if(lock.contains(QStringLiteral("complementaryFields")))
+                lines<<I18n::text(297762126)+QStringLiteral(" : ")+
+                    I18n::text(lock.value(QStringLiteral("complementaryFields")).toBool()?297762127:297762128);
+            const auto now=current();
+            for(int i=0;i<2;++i){
+                const auto timing=ledTiming(i==0?now.ledPatternDisarmed:now.ledPatternArmed);
+                lines<<I18n::text(297762115+i)+QStringLiteral(" — ")+I18n::text(297762129)
+                    .arg(timing.value(QStringLiteral("onMsPerCycle")).toInt())
+                    .arg(timing.value(QStringLiteral("offMsPerCycle")).toInt())
+                    .arg(timing.value(QStringLiteral("pulsesPerCycle")).toInt());
+            }
+            const auto diff=differences(baseline,now);
+            lines<<I18n::text(297762130).arg(diff.size());
+            details->setPlainText(lines.join(QLatin1Char('\n')));
+        };
+        const auto formatDiff=[&](const QVariantMap &diff){
+            QStringList lines;
+            for(int i=0;i<6;++i){
+                const QString key=QString::fromLatin1(names[i]);
+                if(!diff.contains(key))continue;
+                const auto pair=diff.value(key).toMap();
+                const auto format=[i](const QVariant &v){
+                    return i<4?I18n::text(v.toBool()?297762110:297762109):v.toString();
+                };
+                lines<<I18n::text(297762111+i)+QStringLiteral(" : ")+
+                    format(pair.value(QStringLiteral("before")))+QStringLiteral(" → ")+
+                    format(pair.value(QStringLiteral("after")));
+            }
+            return lines.join(QLatin1Char('\n'));
+        };
+        const auto finish=[&](){
+            dialog.pending=false;update();
+        };
+        const auto loadResult=[&](bool ok,const QVariantMap &fields){
+            loaded=false;sourceDetails.clear();
+            if(ok){
+                for(const char *name:names)if(!fields.contains(QString::fromLatin1(name)))ok=false;
+            }
+            if(ok){
+                for(int i=0;i<4;++i)flags[i]->setCurrentIndex(fields.value(QString::fromLatin1(names[i])).toBool()?1:0);
+                for(int i=0;i<2;++i)masks[i]->setValue(fields.value(QString::fromLatin1(names[4+i])).toInt());
+                baseline=current();sourceDetails=fields;loaded=true;
+            }
+            showDetails();
+            status->setText(I18n::text(ok?297762131:297762132));
+            finish();
+        };
+        for(auto *w:flags)QObject::connect(w,QOverload<int>::of(&QComboBox::currentIndexChanged),&dialog,[&](int){showDetails();});
+        for(auto *w:masks)QObject::connect(w,QOverload<int>::of(&QSpinBox::valueChanged),&dialog,[&](int){showDetails();});
+        QObject::connect(m_5asWorker,&Lucas5AsWorker::configurationImageRead,&dialog,loadResult);
+        QObject::connect(m_5asWorker,&Lucas5AsWorker::namedConfigurationRead,&dialog,loadResult);
+        QObject::connect(m_5asWorker,&Lucas5AsWorker::liveConfigurationRead,&dialog,
+            [&](bool ok,const QVariantMap &fields,const QString &){loadResult(ok,fields);});
+        QObject::connect(m_5asWorker,&Lucas5AsWorker::liveConfigurationVerified,&dialog,
+            [&](bool ok,bool matches,const QVariantMap &diff,const QString &){
+                showDetails();
+                status->setText(I18n::text(!ok?297762132:matches?297762133:297762134));
+                if(ok&&!matches)details->appendPlainText(formatDiff(diff));
+                finish();
+            });
+        const auto begin=[&](){
+            dialog.pending=true;status->setText(I18n::text(297762135));update();
+        };
+        const auto failedQueue=[&](){
+            status->setText(I18n::text(297762132));finish();
+        };
+        QObject::connect(readLive,&QPushButton::clicked,&dialog,[&](){
+            if(dialog.pending || !m_5asConnected || m_5asBusy)return;
+            begin();
+            if(!QMetaObject::invokeMethod(m_5asWorker,"readLiveConfiguration",Qt::QueuedConnection))failedQueue();
+        });
+        QObject::connect(openImage,&QPushButton::clicked,&dialog,[&](){
+            const auto path=QFileDialog::getOpenFileName(&dialog,I18n::text(297762104),QString(),I18n::text(297762136));
+            if(path.isEmpty())return;
+            begin();
+            if(!QMetaObject::invokeMethod(m_5asWorker,"readConfigurationImage",Qt::QueuedConnection,Q_ARG(QString,path)))failedQueue();
+        });
+        QObject::connect(openJson,&QPushButton::clicked,&dialog,[&](){
+            const auto path=QFileDialog::getOpenFileName(&dialog,I18n::text(297762105),QString(),I18n::text(297762137));
+            if(path.isEmpty())return;
+            begin();
+            if(!QMetaObject::invokeMethod(m_5asWorker,"readNamedConfiguration",Qt::QueuedConnection,Q_ARG(QString,path)))failedQueue();
+        });
+        QObject::connect(saveJson,&QPushButton::clicked,&dialog,[&](){
+            if(!loaded || dialog.pending)return;
+            auto path=QFileDialog::getSaveFileName(&dialog,I18n::text(297762106),QStringLiteral("Lucas5AS.json"),I18n::text(297762137),nullptr,QFileDialog::DontConfirmOverwrite);
+            if(path.isEmpty())return;
+            if(!path.endsWith(QStringLiteral(".json"),Qt::CaseInsensitive))path+=QStringLiteral(".json");
+            const auto edited=current();
+            const auto data=namedSettingsSnapshot(edited);
+            QFile file(path);
+            bool ok=!QFileInfo(path).isSymLink() && file.open(QIODevice::WriteOnly|QIODevice::NewOnly);
+            if(ok){
+                const bool written=file.write(data)==data.size()&&file.flush();file.close();
+                Settings check;
+                ok=written && file.open(QIODevice::ReadOnly) && file.size()<=4096 &&
+                   parseNamedSettingsSnapshot(file.read(4097),&check) && differences(edited,check).isEmpty();
+                file.close();if(!ok)file.remove();
+            }
+            status->setText(I18n::text(ok?297762138:297762139));
+        });
+        QObject::connect(compareJson,&QPushButton::clicked,&dialog,[&](){
+            if(!loaded || dialog.pending)return;
+            const auto path=QFileDialog::getOpenFileName(&dialog,I18n::text(297762107),QString(),I18n::text(297762137));
+            if(path.isEmpty())return;
+            QFile file(path);Settings reference;
+            const bool ok=file.open(QIODevice::ReadOnly)&&file.size()<=4096&&
+                parseNamedSettingsSnapshot(file.read(4097),&reference);
+            showDetails();
+            if(!ok){status->setText(I18n::text(297762132));return;}
+            const auto diff=differences(reference,current());
+            status->setText(I18n::text(diff.isEmpty()?297762133:297762134));
+            if(!diff.isEmpty())details->appendPlainText(formatDiff(diff));
+        });
+        QObject::connect(verifyLive,&QPushButton::clicked,&dialog,[&](){
+            if(dialog.pending || !m_5asConnected || m_5asBusy)return;
+            const auto path=QFileDialog::getOpenFileName(&dialog,I18n::text(297762108),QString(),I18n::text(297762137));
+            if(path.isEmpty())return;
+            begin();
+            if(!QMetaObject::invokeMethod(m_5asWorker,"verifyLiveConfigurationFile",Qt::QueuedConnection,Q_ARG(QString,path)))failedQueue();
+        });
+        update();
+        dialog.exec();
+        m_5asConfigurationOpen=false;
+        sync5AsPolling();
+        update5AsButtons();
     }
     void show5AsFields()
     {
@@ -1420,6 +1669,8 @@ private:
     QPushButton *m_5asLed=nullptr;
     QPushButton *m_5asHazards=nullptr;
     QPushButton *m_5asSaveLog=nullptr;
+    QPushButton *m_5asConfiguration=nullptr;
+    bool m_5asConfigurationOpen=false;
     QTimer *m_5asLiveTimer=nullptr;
     QTableWidget *m_5asTable=nullptr;
     QPlainTextEdit *m_5asTrace=nullptr;
