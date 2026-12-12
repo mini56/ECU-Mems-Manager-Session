@@ -526,6 +526,8 @@ public slots:
                 const int count=Lucas5AsConfiguration::registeredRemoteCount(image);
                 if(count>=0)identity.insert(QStringLiteral("registeredRemoteCount"),count);
                 fields.insert(QStringLiteral("identification"),identity);
+                fields.insert(QStringLiteral("timerDiagnostics"),Lucas5AsConfiguration::timerDiagnostics(image));
+                fields.insert(QStringLiteral("superlockingDiagnostics"),Lucas5AsConfiguration::superlockingDiagnostics(image));
             }
         }
         emit configurationImageRead(ok,fields);
