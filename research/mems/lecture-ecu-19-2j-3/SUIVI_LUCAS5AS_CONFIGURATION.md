@@ -1178,3 +1178,13 @@ Conséquence pour le banc : distinguer le rétablissement du fonctionnement d'or
 - La documentation Rover de remplacement ECM et les notes Lotus déjà consignées aux lots 64–66 confirment l'association de maintenance, pas une activation indépendante. Ne plus compter les confirmations de disponibilité de l'association comme de nouvelles commandes.
 
 Conclusion : activation indépendante non démontrée ; aucun raccordement nouveau. Pour un ensemble d'origine, distinguer la protection déjà présente, l'association de réparation et la vérification effective. Ne pas acheter un boîtier isolé en supposant que l'association par le programme est achevée. Un ensemble d'origine déjà appairé avec sa télécommande permettrait les premiers essais de diagnostic sans dépendre de cette fonction inachevée. Aucun changement de programme, DLL, affichage, workflow, nouveau run ni publication. 24/27 lignes historiques inchangées.
+
+
+## Lot 68 — périmètre utilisateur et distinction du fonctionnement d'origine MGF
+
+12 décembre 2026. Décision explicite de l'utilisateur : mettre de côté le MEMS3. Périmètre actif 1.6, 1.9 et 2J ; ne pas engager de nouvelle recherche ou modification MEMS3 avant nouvel ordre. Ne pas supprimer sa compatibilité existante.
+
+- Documentation technique MGF MPi MEMS1.9, https://mgfcar.de/library/ENGINE_MANAGEMENT_SYSTEM_MPi_MEMS_1.9.htm : texte relu, lignes 7–10 et 43–47. Protection électronique d'origine exigeant le signal reconnu du boîtier antivol ; association de remplacement par TestBook distincte du réglage moteur.
+- Documentation MGF VVC MEMS2J, https://mgfcar.de/library/ENGINE_MANAGEMENT_SYSTEM_VVC_MEMS_2J.htm : lignes 7–11 et 48–52. Même principe de protection d'origine ; remise en service d'un calculateur de remplacement distincte de la sélection du réglage moteur.
+- Les documents ne décrivent pas une commande autonome d'activation de la protection interne. Ils corroborent les procédures déjà recensées, sans nouvelle preuve de protocole ; ne pas les compter comme une nouvelle fonction résolue.
+- Recherche TestBook Systeminfo inaccessible à la consultation ; aucune conclusion tirée de ce document. Aucune nouvelle commande ni raccordement établi. P5AS-05 reste actif ; P5AS-06/07 à terminer, 08 suspendu, 09 exclu. Aucun changement de code, DLL, affichage, workflow, nouveau run ni publication. 24/27 lignes historiques inchangées.
