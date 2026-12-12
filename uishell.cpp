@@ -940,14 +940,16 @@ protected:
                 lang==QStringLiteral("es")?QStringLiteral("Conectando"):
                 lang==QStringLiteral("it")?QStringLiteral("Connessione in corso"):
                 lang==QStringLiteral("pt")?QStringLiteral("A ligar"):
-                lang==QStringLiteral("nl")?QStringLiteral("Verbinden"):QStringLiteral("Connecting");
+                lang==QStringLiteral("nl")?QStringLiteral("Verbinden"):
+                lang==QStringLiteral("ja")?QStringLiteral("接続中"):QStringLiteral("Connecting");
         }else if(connected){
             text=lang==QStringLiteral("fr")?QStringLiteral("Connecté"):
                 lang==QStringLiteral("de")?QStringLiteral("Verbunden"):
                 lang==QStringLiteral("es")?QStringLiteral("Conectado"):
                 lang==QStringLiteral("it")?QStringLiteral("Connesso"):
                 lang==QStringLiteral("pt")?QStringLiteral("Ligado"):
-                lang==QStringLiteral("nl")?QStringLiteral("Verbonden"):QStringLiteral("Connected");
+                lang==QStringLiteral("nl")?QStringLiteral("Verbonden"):
+                lang==QStringLiteral("ja")?QStringLiteral("接続済み"):QStringLiteral("Connected");
         }
         QPainter p(this);
         p.setPen(QColor("#e7ecef"));
@@ -1302,10 +1304,22 @@ bool uiShellNavigationReady(QMainWindow *window, bool requireVisible)
            nav->selectedItems().size()==1&&nav->selectedItems().first()==nav->item(originalRow);
 }
 
+QWidget *createUiConnectionProgress(QWidget *parent,const char *objectName)
+{
+    auto *track=new ConnectionProgressTrack(parent);
+    track->setObjectName(QString::fromLatin1(objectName));
+    return track;
+}
+
+void updateUiConnectionProgress(QWidget *widget,UiConnectionState state)
+{
+    if(auto *track=dynamic_cast<ConnectionProgressTrack*>(widget))
+        track->setState(state);
+}
+
 void setUiConnectionProgress(QMainWindow *window,UiConnectionState state)
 {
-    if(window)if(auto *track=dynamic_cast<ConnectionProgressTrack*>(window->findChild<QWidget*>(QStringLiteral("uiConnectionProgress"))))
-        track->setState(state);
+    if(window)updateUiConnectionProgress(window->findChild<QWidget*>(QStringLiteral("uiConnectionProgress")),state);
 }
 
 void resizeUiShell(QMainWindow *window)
