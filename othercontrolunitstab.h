@@ -1219,6 +1219,14 @@ private:
         inspectRecoveryButton->setObjectName(QStringLiteral("lucas5asInspectRecoveryButton"));
         inspectRecoveryButton->setToolTip(I18n::text(297762149));
         actions->addWidget(inspectRecoveryButton,4,0,1,2);
+        auto *applyLive=new QPushButton(I18n::text(297762159),&dialog);
+        auto *restoreLive=new QPushButton(I18n::text(297762160),&dialog);
+        applyLive->setObjectName(QStringLiteral("lucas5asApplyNamedSettingsButton"));
+        restoreLive->setObjectName(QStringLiteral("lucas5asRestoreNamedSettingsButton"));
+        applyLive->setToolTip(I18n::text(297762161));
+        restoreLive->setToolTip(I18n::text(297762162));
+        actions->addWidget(applyLive,5,0);
+        actions->addWidget(restoreLive,5,1);
         root->addLayout(actions);
         const char *names[]={"flashHazardsOnAlarm","lowBatteryLedOnUnlock",
             "lowBatteryDoublePressOnUnlock","bonnetGroundedWhenOpen",
@@ -1276,6 +1284,8 @@ private:
             verifyLive->setEnabled(idle&&connected);
             backupLive->setEnabled(idle&&connected);
             inspectRecoveryButton->setEnabled(idle&&connected);
+            applyLive->setEnabled(idle&&connected);
+            restoreLive->setEnabled(idle&&connected);
             restoreLocal->setEnabled(idle&&loaded&&!differences(baseline,current()).isEmpty());
             openImage->setEnabled(idle);openJson->setEnabled(idle);
             saveJson->setEnabled(idle&&loaded);compareJson->setEnabled(idle&&loaded);
@@ -1396,6 +1406,21 @@ private:
                 }
                 finish();
             });
+        QObject::connect(m_5asWorker,&Lucas5AsWorker::liveConfigurationApplied,&dialog,
+            [&](int state,bool writeAttempted){
+                int key=297762166;
+                switch(static_cast<ApplyState>(state)){
+                case ApplyState::OriginalMismatch:key=297762167;break;
+                case ApplyState::Unchanged:key=297762168;break;
+                case ApplyState::Unverified:key=297762169;break;
+                case ApplyState::Verified:key=297762170;break;
+                case ApplyState::NormalModeNotRecovered:key=writeAttempted?297762171:297762172;break;
+                case ApplyState::InvalidReferences:key=297762132;break;
+                case ApplyState::Unavailable:break;
+                }
+                status->setText(I18n::text(key));
+                finish();
+            });
         const auto begin=[&](){
             dialog.pending=true;status->setText(I18n::text(297762135));update();
         };
@@ -1487,6 +1512,40 @@ private:
             if(!QMetaObject::invokeMethod(m_5asWorker,"inspectLiveConfigurationRecovery",
                 Qt::QueuedConnection,Q_ARG(QString,original),Q_ARG(QString,target)))failedQueue();
         });
+        const auto chooseAndApply=[&](bool restore){
+            if(dialog.pending || !m_5asConnected || m_5asBusy || m_plipLearning)return;
+            const auto originalPath=QFileDialog::getOpenFileName(&dialog,
+                I18n::text(297762163),QString(),I18n::text(297762137));
+            if(originalPath.isEmpty())return;
+            const auto targetPath=QFileDialog::getOpenFileName(&dialog,
+                I18n::text(restore?297762150:297762151),QString(),I18n::text(297762137));
+            if(targetPath.isEmpty())return;
+            const auto load=[](const QString &path,Settings *out){
+                QFile file(path);
+                return file.open(QIODevice::ReadOnly) && file.size()>0 &&
+                       file.size()<=4096 && parseNamedSettingsSnapshot(file.read(4097),out);
+            };
+            Settings expected,target;
+            if(!load(originalPath,&expected) || !load(targetPath,&target)){
+                status->setText(I18n::text(297762132));return;
+            }
+            const auto diff=differences(expected,target);
+            if(diff.isEmpty()){status->setText(I18n::text(297762173));return;}
+            QMessageBox confirm(QMessageBox::Warning,I18n::text(restore?297762160:297762159),
+                I18n::text(297762164)+QStringLiteral("\n\n")+formatDiff(diff),
+                QMessageBox::Ok|QMessageBox::Cancel,&dialog);
+            confirm.setTextFormat(Qt::PlainText);
+            confirm.setDefaultButton(QMessageBox::Cancel);
+            confirm.button(QMessageBox::Ok)->setText(I18n::text(297762165));
+            confirm.button(QMessageBox::Cancel)->setText(I18n::text(16966));
+            if(confirm.exec()!=QMessageBox::Ok || !m_5asConnected || m_5asBusy)return;
+            begin();
+            if(!QMetaObject::invokeMethod(m_5asWorker,"applyLiveConfiguration",
+                    Qt::QueuedConnection,Q_ARG(QVariantMap,values(expected)),
+                    Q_ARG(QVariantMap,values(target))))failedQueue();
+        };
+        QObject::connect(applyLive,&QPushButton::clicked,&dialog,[&](){chooseAndApply(false);});
+        QObject::connect(restoreLive,&QPushButton::clicked,&dialog,[&](){chooseAndApply(true);});
         update();
         dialog.exec();
         m_5asConfigurationOpen=false;
