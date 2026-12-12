@@ -194,9 +194,10 @@ int main()
     cycle=run([](QByteArray &reply){reply=QByteArray::fromHex("D202FF");return true;});
     require(cycle.state==QStringLiteral("unknown_result")&&cycle.result==-1&&calls==1,
         "unknown read is not retried");
+    calls=0;
     cycle=Mems19Protocol::observeSignalCycle(
         [&](QByteArray &){++calls;return false;},[](){return true;},[](){return qint64(0);});
-    require(cycle.state==QStringLiteral("interrupted")&&!cycle.attempted&&cycle.result==-1&&calls==1,
+    require(cycle.state==QStringLiteral("interrupted")&&!cycle.attempted&&cycle.result==-1&&calls==0,
         "pre-cancelled read never touches transport");
 
     std::cout << "PASS MEMS 1.9 slow init, fragmented ISO9141, cable preference\n";
