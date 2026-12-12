@@ -1234,3 +1234,14 @@ Conclusion : activation indépendante non démontrée ; aucun raccordement nouve
 - Symboles de méthodes identifiés : TMems19.LearnImmobiliserCode et TMems19.GetImmobiliserStatus. Le symbole de base TMems.LearnImmobiliserCode et celui de TMems.GetImmobiliserStatus sont également présents. Ceci établit l'existence des méthodes nommées, pas le détail du protocole ni le résultat sur un ECU réel.
 - Descriptions internes du logiciel : codage antidémarrage annoncé pour 1.9, 1.6 NA et 1.6 Turbo. Les textes de résultat distinguent le code précédemment appris reconnu du nouveau code appris ; ils décrivent aussi l'absence de code valide, un code différent, les anomalies de liaison, un résultat en attente et les délais dépassés. Les textes sont des ressources globales : leur affectation exacte à chaque génération reste à vérifier.
 - Le retour à l'état initial et la récupération après échec ne sont pas démontrés par cette extraction. Pas de preuve nouvelle de la commande d'association exploitable, pas de raccordement effectué. Aucune modification du programme, DLL, affichage, workflow, nouveau run ni publication. 24/27 lignes historiques inchangées.
+
+
+## Lot 74 — distinction des résultats de lecture et d'apprentissage dans MEMS Mapper
+
+Analyse statique du fichier MemsMapper.EU3.64.exe, SHA-256 c9e1ec436b41693432020397809cd4bcdf9218d97167cdc7ddaeba08cc67b2be, de nouveau lu localement. Pas d'exécution de l'EXE.
+
+- Le symbole C++ décoré de TMems19.GetImmobiliserStatus (offset fichier 0x179f9ba, deuxième occurrence 0x221a9ea) contient deux paramètres de sortie par référence de types distincts : TImmobiliserStatus et TSecurityStatus.
+- Les métadonnées des types sont présentes à deux endroits (offsets fichier 0x3e95fa et 0x23dd855). TSecurityStatus contient trois états déclarés : ssNoStatus, ssInsecure, ssSecure. Cette déclaration ne prouve pas que le MEMS1.9 renseigne effectivement les trois états. Ne pas confondre réception du signal et état interne.
+- Deux ensembles distincts de textes UTF-16LE existent : le premier contient Learned EMS code received et New EMS code received (offsets 0x786800, 0x786930), le second Correct EMS code received et Incorrect EMS code received (0x788b20, 0x788c50). La distinction est explicitement présente dans le fichier, mais le rattachement de chaque résultat au protocole du 1.9 n'est pas encore établi.
+- Conséquence pour les essais : une lecture de code déjà reconnu ne doit jamais être comptée comme preuve d'un nouvel apprentissage. L'indisponibilité de l'état de sécurité doit être distinguée d'un état connu. Aucune valeur brute de réponse déduite des noms de types.
+- Aucun nouveau raccordement. Commande d'association 1.9, comportement sur matériel et retour à l'état initial non établis. Priorité 1.9 puis 1.6 ; 2J existant préservé ; MEMS3 suspendu. Aucune modification du programme, DLL, affichage, workflow, nouveau run ni publication.
