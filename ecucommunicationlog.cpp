@@ -3,6 +3,7 @@
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
+#include <QTemporaryFile>
 #include <QFileInfo>
 #include <QStandardPaths>
 #include <QUuid>
@@ -60,6 +61,26 @@ QString EcuCommunicationLog::resolveDirectory(const QString &path){
     if(original.isDir()&&!original.isSymLink())return original.absoluteFilePath();
     const QStringList matches=root.entryList(QStringList{original.fileName()+QStringLiteral("_*")},QDir::Dirs|QDir::NoDotAndDotDot|QDir::NoSymLinks);
     return matches.size()==1?root.filePath(matches.first()):QString();
+}
+bool EcuCommunicationLog::saveAcquisitionResume(const QString &originDirectory,quint64 token,const QString &message){
+    const QString directory=resolveDirectory(originDirectory);
+    if(directory.isEmpty()||!token||message.isEmpty())return false;
+    const QDir dir(directory);
+    const QString target=dir.filePath(QStringLiteral("Reprise_acquisitions_%1.txt").arg(token));
+    const QFileInfo existing(target);
+    if(existing.exists()||existing.isSymLink())return false;
+    // Write in the same directory and publish only a complete record.
+    // QFile::rename refuses an existing target; preserve earlier evidence.
+    QTemporaryFile file(dir.filePath(QStringLiteral(".reprise-XXXXXX")));
+    if(!file.open())return false;
+    const QByteArray bytes=(QDateTime::currentDateTime().toString(Qt::ISODateWithMs)+
+        QStringLiteral(" | INFO | ")+QString(message).replace(QLatin1Char('\n'),QLatin1Char(' '))+
+        QStringLiteral("\r\n")).toUtf8();
+    if(file.write(bytes)!=bytes.size()||!file.flush())return false;
+    file.close();
+    if(!file.rename(target))return false;
+    file.setAutoRemove(false);
+    return true;
 }
 QFileInfoList EcuCommunicationLog::sessionFiles(const QStringList &filters,const QString &legacy){
     QFileInfoList files;
