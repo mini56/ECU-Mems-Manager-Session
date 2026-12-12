@@ -1232,25 +1232,25 @@ static void buildDiscrete2JControls(QMainWindow *window,QWidget *page,QFrame *le
 struct IdleMonitor2JRow {
     const char *key;
     int type; // 0 boolean, 1 code, 2 signed rpm, 3 half steps
-    const char *fr,*en,*de,*it,*es,*pt,*nl;
+    const char *fr,*en,*de,*it,*es,*pt,*nl,*ja;
 };
 static const IdleMonitor2JRow kIdleMonitor2JRows[]={
-    {"idle_test_conditions_met",0,"Conditions du test réunies","Test conditions met","Testbedingungen erfüllt","Condizioni del test soddisfatte","Condiciones de prueba cumplidas","Condições do teste cumpridas","Testvoorwaarden vervuld"},
-    {"idle_test_phase",1,"Phase du test automatique (code ECU)","Automatic test phase (ECU code)","Automatische Testphase (ECU-Code)","Fase test automatico (codice ECU)","Fase de prueba automática (código ECU)","Fase de teste automático (código ECU)","Automatische testfase (ECU-code)"},
-    {"idle_test_pass_signal",0,"Signal de réussite du test","Test pass signal","Testerfolgssignal","Segnale di riuscita test","Señal de éxito de prueba","Sinal de sucesso do teste","Signaal geslaagde test"},
-    {"idle_test_speed_difference_in_range",0,"Écart maximal dans la plage","Maximum difference in range","Maximale Abweichung im Bereich","Scarto massimo nell'intervallo","Diferencia máxima dentro del rango","Diferença máxima no intervalo","Maximale afwijking binnen bereik"},
-    {"idle_test_speed_difference_rpm",2,"Écart de régime du test","Test speed difference","Test-Drehzahlabweichung","Scarto regime del test","Diferencia de régimen de prueba","Diferença de rotação do teste","Toerentalverschil test"},
-    {"idle_test_max_difference_rpm",2,"Écart maximal de régime","Maximum speed difference","Maximale Drehzahlabweichung","Scarto massimo di regime","Diferencia máxima de régimen","Diferença máxima de rotação","Maximaal toerentalverschil"},
-    {"idle_test_error_reference_rpm",2,"Référence interne du test","Internal test reference","Interne Testreferenz","Riferimento interno test","Referencia interna de prueba","Referência interna do teste","Interne testreferentie"},
-    {"iac_monitor_phase",1,"Phase de surveillance IAC (code ECU)","IAC monitor phase (ECU code)","IAC-Überwachungsphase (ECU-Code)","Fase monitor IAC (codice ECU)","Fase de supervisión IAC (código ECU)","Fase de monitorização IAC (código ECU)","IAC-bewakingsfase (ECU-code)"},
-    {"iac_monitor_pass_signal",0,"Surveillance IAC : signal de réussite","IAC monitor: pass signal","IAC-Überwachung: Erfolgssignal","Monitor IAC: segnale riuscita","Monitor IAC: señal de éxito","Monitor IAC: sinal de sucesso","IAC-bewaking: geslaagd-signaal"},
-    {"iac_monitor_abort_signal",0,"Surveillance IAC : abandon","IAC monitor: abort","IAC-Überwachung: Abbruch","Monitor IAC: interruzione","Monitor IAC: abandono","Monitor IAC: interrupção","IAC-bewaking: afgebroken"},
-    {"idle_learning_authorized",0,"Conditions d'apprentissage réunies","Learning conditions met","Lernbedingungen erfüllt","Condizioni apprendimento soddisfatte","Condiciones de aprendizaje cumplidas","Condições de aprendizagem cumpridas","Leervoorwaarden vervuld"},
-    {"idle_learning_phase",1,"Phase d'apprentissage (code ECU)","Learning phase (ECU code)","Lernphase (ECU-Code)","Fase apprendimento (codice ECU)","Fase de aprendizaje (código ECU)","Fase de aprendizagem (código ECU)","Leerfase (ECU-code)"},
-    {"idle_learned_base_steps",3,"Position de base apprise","Learned base position","Gelernte Grundposition","Posizione base appresa","Posición base aprendida","Posição base aprendida","Aangeleerde basispositie"}
+    {"idle_test_conditions_met",0,"Conditions du test réunies","Test conditions met","Testbedingungen erfüllt","Condizioni del test soddisfatte","Condiciones de prueba cumplidas","Condições do teste cumpridas","Testvoorwaarden vervuld","テスト条件成立"},
+    {"idle_test_phase",1,"Phase du test automatique (code ECU)","Automatic test phase (ECU code)","Automatische Testphase (ECU-Code)","Fase test automatico (codice ECU)","Fase de prueba automática (código ECU)","Fase de teste automático (código ECU)","Automatische testfase (ECU-code)","自動テストの段階（ECUコード）"},
+    {"idle_test_pass_signal",0,"Signal de réussite du test","Test pass signal","Testerfolgssignal","Segnale di riuscita test","Señal de éxito de prueba","Sinal de sucesso do teste","Signaal geslaagde test","テスト成功信号"},
+    {"idle_test_speed_difference_in_range",0,"Écart maximal dans la plage","Maximum difference in range","Maximale Abweichung im Bereich","Scarto massimo nell'intervallo","Diferencia máxima dentro del rango","Diferença máxima no intervalo","Maximale afwijking binnen bereik","最大差が許容範囲内"},
+    {"idle_test_speed_difference_rpm",2,"Écart de régime du test","Test speed difference","Test-Drehzahlabweichung","Scarto regime del test","Diferencia de régimen de prueba","Diferença de rotação do teste","Toerentalverschil test","テスト回転数差"},
+    {"idle_test_max_difference_rpm",2,"Écart maximal de régime","Maximum speed difference","Maximale Drehzahlabweichung","Scarto massimo di regime","Diferencia máxima de régimen","Diferença máxima de rotação","Maximaal toerentalverschil","最大回転数差"},
+    {"idle_test_error_reference_rpm",2,"Référence interne du test","Internal test reference","Interne Testreferenz","Riferimento interno test","Referencia interna de prueba","Referência interna do teste","Interne testreferentie","テスト内部基準値"},
+    {"iac_monitor_phase",1,"Phase de surveillance IAC (code ECU)","IAC monitor phase (ECU code)","IAC-Überwachungsphase (ECU-Code)","Fase monitor IAC (codice ECU)","Fase de supervisión IAC (código ECU)","Fase de monitorização IAC (código ECU)","IAC-bewakingsfase (ECU-code)","IAC監視段階（ECUコード）"},
+    {"iac_monitor_pass_signal",0,"Surveillance IAC : signal de réussite","IAC monitor: pass signal","IAC-Überwachung: Erfolgssignal","Monitor IAC: segnale riuscita","Monitor IAC: señal de éxito","Monitor IAC: sinal de sucesso","IAC-bewaking: geslaagd-signaal","IAC監視：成功信号"},
+    {"iac_monitor_abort_signal",0,"Surveillance IAC : abandon","IAC monitor: abort","IAC-Überwachung: Abbruch","Monitor IAC: interruzione","Monitor IAC: abandono","Monitor IAC: interrupção","IAC-bewaking: afgebroken","IAC監視：中止"},
+    {"idle_learning_authorized",0,"Conditions d'apprentissage réunies","Learning conditions met","Lernbedingungen erfüllt","Condizioni apprendimento soddisfatte","Condiciones de aprendizaje cumplidas","Condições de aprendizagem cumpridas","Leervoorwaarden vervuld","学習条件成立"},
+    {"idle_learning_phase",1,"Phase d'apprentissage (code ECU)","Learning phase (ECU code)","Lernphase (ECU-Code)","Fase apprendimento (codice ECU)","Fase de aprendizaje (código ECU)","Fase de aprendizagem (código ECU)","Leerfase (ECU-code)","学習段階（ECUコード）"},
+    {"idle_learned_base_steps",3,"Position de base apprise","Learned base position","Gelernte Grundposition","Posizione base appresa","Posición base aprendida","Posição base aprendida","Aangeleerde basispositie","学習済み基本位置"}
 };
 static QString idleMonitor2JTitle(const IdleMonitor2JRow &row){
-    return discrete2JText(row.fr,row.en,row.de,row.it,row.es,row.pt,row.nl);
+    return discrete2JText(row.fr,row.en,row.de,row.it,row.es,row.pt,row.nl,row.ja);
 }
 static QString idleMonitor2JHelp(const QString &key){
     if(key==QStringLiteral("iac_monitor_phase"))return discrete2JText(
