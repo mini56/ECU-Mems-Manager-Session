@@ -21,6 +21,7 @@
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QScrollBar>
 #include <QSettings>
 #include <QStyle>
 #include <QTabBar>
@@ -206,7 +207,9 @@ static void applySidebarState(QMainWindow *w)
     nav->setFixedWidth(width);
     nav->setIconSize(QSize(22,22));
     nav->setSpacing(0);
-    nav->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    // Keep the existing row heights; on small displays the seventeenth
+    // entry must remain reachable without hiding any official page.
+    nav->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
     nav->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     nav->setStyleSheet(dark
         ?QStringLiteral(
@@ -1268,12 +1271,35 @@ bool uiShellNavigationReady(QMainWindow *window, bool requireVisible)
         QListWidgetItem *item=nav->item(i);
         if(!item||rankForTab(tabs->widget(i))!=i||item->text().trimmed().isEmpty()||
            item->text()!=tabs->tabText(i))return false;
-        if(requireVisible && (item->isHidden()||!nav->visualItemRect(item).intersects(nav->viewport()->rect())))
+        if(requireVisible && (item->isHidden()||!(item->flags() & Qt::ItemIsEnabled)||
+                             !(item->flags() & Qt::ItemIsSelectable)||!tabs->isTabEnabled(i)))
             return false;
     }
-    if(requireVisible && (!window->isVisible()||!nav->isVisibleTo(window)||
-                          !nav->viewport()->isVisible()||nav->viewport()->height()<=0))return false;
-    return true;
+    if(!requireVisible)return true;
+    if(!window->isVisible()||!nav->isVisibleTo(window)||
+       !nav->viewport()->isVisible()||nav->viewport()->height()<=0)return false;
+
+    // At 1024x720 the installed window has a 397px navigation viewport
+    // for 425px of rows. Check actual reachability, not simultaneous
+    // visibility. This test must never change the selected page.
+    auto *bar=nav->verticalScrollBar();
+    const int originalScroll=bar->value();
+    const int originalRow=nav->currentRow();
+    const int originalPage=tabs->currentIndex();
+    nav->doItemsLayout();
+    bool accessible=true;
+    for(int i=0;i<kFinalTabCount;++i){
+        auto *item=nav->item(i);
+        if(!nav->viewport()->rect().contains(nav->visualItemRect(item))){
+            if(nav->verticalScrollBarPolicy()==Qt::ScrollBarAlwaysOff){accessible=false;break;}
+            nav->scrollToItem(item,QAbstractItemView::EnsureVisible);
+        }
+        const QRect rect=nav->visualItemRect(item);
+        if(rect.isEmpty()||!nav->viewport()->rect().contains(rect)){accessible=false;break;}
+    }
+    bar->setValue(originalScroll);
+    return accessible&&nav->currentRow()==originalRow&&tabs->currentIndex()==originalPage&&
+           nav->selectedItems().size()==1&&nav->selectedItems().first()==nav->item(originalRow);
 }
 
 void setUiConnectionProgress(QMainWindow *window,UiConnectionState state)
