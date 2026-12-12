@@ -99,6 +99,39 @@ inline SignalObservation decodeSignalObservation(const QByteArray &reply)
     return {SignalReceipt::Terminal,int(result)};
 }
 
+// Bounded observation using the caller's existing read-only transport.
+// No mode change, protection setting or reconnection is performed here.
+struct SignalReadCycleResult {
+    QString state;
+    int result=-1;
+    bool pendingSeen=false;
+    bool attempted=false;
+};
+constexpr qint64 signalReadWindowMs=5000;
+template<class Read,class Cancelled,class Elapsed>
+SignalReadCycleResult observeSignalCycle(Read read,Cancelled cancelled,Elapsed elapsed)
+{
+    SignalReadCycleResult out;
+    while(true){
+        if(cancelled()){out.state=QStringLiteral("interrupted");return out;}
+        if(elapsed()>=signalReadWindowMs){out.state=QStringLiteral("deadline");return out;}
+        QByteArray reply;
+        out.attempted=true;
+        const bool received=read(reply);
+        if(cancelled()){out.state=QStringLiteral("interrupted");return out;}
+        if(!received){out.state=QStringLiteral("no_response");return out;}
+        const auto observation=decodeSignalObservation(reply);
+        switch(observation.receipt){
+        case SignalReceipt::Missing:out.state=QStringLiteral("no_response");return out;
+        case SignalReceipt::Malformed:out.state=QStringLiteral("malformed");return out;
+        case SignalReceipt::Unrecognized:out.state=QStringLiteral("unknown_result");return out;
+        case SignalReceipt::Pending:out.pendingSeen=true;break;
+        case SignalReceipt::Terminal:
+            out.state=QStringLiteral("completed");out.result=observation.result;return out;
+        }
+    }
+}
+
 // Journal-only interpretation of an existing read. Receipt, protection
 // configuration and restoration of the acquisition session are independent.
 inline QString signalObservationJournal(const QByteArray &reply)
