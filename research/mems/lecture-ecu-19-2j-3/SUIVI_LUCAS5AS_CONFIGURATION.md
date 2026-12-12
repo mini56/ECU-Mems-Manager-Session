@@ -1137,3 +1137,15 @@ Bilan : correction commune de diagnostic de connexion intégrée après le commi
 - cc48891095fd88e0562b234ac8028be240da9fe0 : quatre assertions synthétiques sur l'acceptation des notifications. Elles restent à compiler/exécuter ; la séquence réelle asynchrone reste à valider sur matériel.
 
 Bilan : correction de cycle de connexion autonome, aucun changement de commande ECU, DLL, affichage ou workflow ; aucun nouveau run ni publication. 24/27 lignes historiques inchangées ; P5AS-04/05 non clôturés, pas de passage anticipé au RC5/10AS.
+
+
+## Lot 64 — priorité utilisateur : activation et désactivation, distinction des fonctions
+
+12 décembre 2026. SESSION 386 verte ; essai utilisateur hors connexion uniquement, barre indépendante 5AS présente, échec de recherche sans boîtier attendu. Les deux boutons d'activation/désactivation de la protection moteur ne disposent pas de raccordement. Priorité utilisateur explicite sur ces fonctions.
+
+Sources constructeur recoupées :
+- Rover Mini Electrical Library, MINI 97MY, description 4.2, https://rover.manymanuals.com/cars/mini/user-manual-9647/27 : l'armement et le désarmement ordinaires utilisent la télécommande reconnue ; ces états ne constituent pas une modification de la configuration interne MEMS.
+- Rover Mini Workshop Manual, 5th edition, Engine Management System — MEMS, Repairs p.8, PDF p.128, https://img1.wsimg.com/blobby/go/ddaa615a-fc66-4b68-ab48-3a7d55571ef5/downloads/Rover%20Mini%20Workshop%20Manual.pdf?ver=1675168983856#page=128 : remplacement ECM, association au boîtier antivol avec TestBook avant démarrage. Contrôle de la page illustrée réalisé. Cette procédure ne prouve pas une commande autonome d'activation de la protection interne.
+- Code othercontrolunitstab.h : les deux boutons restent des emplacements visibles non raccordés. Le test du signal et l'association existante sont des fonctions distinctes ; ne pas les présenter comme des commandes d'activation/désactivation interne.
+
+Résultat : rétablissement de la protection par la procédure de réparation constructeur à distinguer d'un changement direct de configuration. Aucune commande autonome d'activation validée par ces sources ; pas d'implémentation de neutralisation de la protection antivol. Ne pas simuler de réussite ni substituer silencieusement une fonction de lecture ou d'association. Pas de modification fonctionnelle, DLL, affichage, workflow, nouveau run ni publication. Les deux fonctions demandées restent non terminées. 24/27 lignes historiques inchangées.
