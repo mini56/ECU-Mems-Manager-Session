@@ -511,6 +511,22 @@ public slots:
                                       result.status==VerificationStatus::Match,
                                       result.changes,trace);
     }
+    // Read-only recovery assessment. Both references must be valid before
+    // touching the serial connection. No automatic replay or restoration.
+    void inspectLiveConfigurationRecovery(const QString &originalPath,const QString &targetPath)
+    {
+        using namespace Lucas5AsConfiguration;
+        Settings original,target;
+        QString trace;
+        if(!loadNamedSettings(originalPath,&original) || !loadNamedSettings(targetPath,&target)){
+            emit liveConfigurationRecoveryInspected(false,int(RecoveryState::Unavailable),QVariantMap());
+            return;
+        }
+        const auto result=inspectRecovery(original,target,[this,&trace](Settings *actual){
+            return readFreshLiveSettings(actual,&trace);
+        });
+        emit liveConfigurationRecoveryInspected(true,int(result.state),result.fields);
+    }
     // Save a fresh verified six-setting reading, without exporting an
     // EEPROM image or overwriting an existing file.
     void saveLiveNamedConfiguration(const QString &destination)
@@ -670,6 +686,7 @@ signals:
     void configurationImageRead(bool ok,const QVariantMap &fields);
     void liveConfigurationRead(bool ok,const QVariantMap &fields,const QString &trace);
     void liveConfigurationVerified(bool readOk,bool matches,const QVariantMap &differences,const QString &trace);
+    void liveConfigurationRecoveryInspected(bool referencesOk,int state,const QVariantMap &fields);
     void liveNamedConfigurationSaved(bool ok,const QString &path,const QString &trace);
     void namedConfigurationSaved(bool ok,const QString &path);
     void namedConfigurationRead(bool ok,const QVariantMap &fields);
