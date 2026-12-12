@@ -22,6 +22,16 @@ def check(ok, msg):
     if not ok:
         errors.append(msg)
 
+def read_source(file):
+    # Older C++ sources contain Windows-1252 comments. Keep their contents
+    # available for scanning rather than skipping the entire source file.
+    raw = file.read_bytes()
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        warnings.append(f"{file.relative_to(ROOT)}: legacy Windows-1252 source encoding")
+        return raw.decode("cp1252", errors="backslashreplace")
+
 def placeholders(text):
     return sorted(re.findall(r"%(?:L?\d+|n)", text))
 
@@ -95,7 +105,7 @@ while pending:
         continue
     seen.add(file)
     sources.append(file)
-    for name in re.findall(r'^\s*#\s*include\s*"([^"]+)"', file.read_text(encoding="utf-8"), re.M):
+    for name in re.findall(r'^\s*#\s*include\s*"([^"]+)"', read_source(file), re.M):
         for candidate in (file.parent / name, ROOT / name):
             if candidate.is_file() and candidate.suffix in (".cpp", ".h", ".inc"):
                 pending.append(candidate)
@@ -103,7 +113,7 @@ while pending:
 literal_ids = set()
 comment_or_literal = re.compile(r'//[^\n]*|/\*[\s\S]*?\*/|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'')
 for file in sources:
-    text = file.read_text(encoding="utf-8")
+    text = read_source(file)
     stripped = comment_or_literal.sub(lambda m: m.group(0) if m.group(0).startswith(('"', "'")) else " ", text)
     literal_ids.update(int(x) for x in re.findall(r"I18n::text\s*\(\s*(\d+)\s*\)", stripped))
     literal_ids.update(int(x) for x in re.findall(r'"@(\d+)"', stripped))

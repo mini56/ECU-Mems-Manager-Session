@@ -862,4 +862,4 @@ jobs:
           /tmp/mems-session-stress tools/testdata/mems16na-session-206.txt
           echo 'SESSION_381_D1_POST_BUILD_STRESS_PASS'
 
-# SESSION 381 : essai utilisateur obligatoire avant toute publication MAJ.
+# SESSION 381 : relance apres correction de la lecture des sources historiques Windows-1252; aucune MAJ.
