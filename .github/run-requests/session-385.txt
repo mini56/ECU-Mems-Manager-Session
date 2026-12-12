@@ -1,0 +1,3 @@
+SESSION 385
+2026-12-12
+Validation complete privee autorisee par utilisateur apres echec SESSION 384. Correction accessibilite des 17 onglets sur petit ecran. EXE x64, Setup, desinstallateur, huit langues, controles existants conserves. Aucune publication.
