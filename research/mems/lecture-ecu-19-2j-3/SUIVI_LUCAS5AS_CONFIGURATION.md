@@ -612,3 +612,26 @@ P5AS-04 : indépendance et raccordements confirmés statiquement ; reste partiel
 4. Valider sur matériel la cohérence des deux diagnostics ; aucun résultat physique revendiqué.
 
 Bilan : P5AS-05 reste ouvert, lacune de routage moteur identifiée. Aucun nouveau décodage suffisamment établi pour intégration. 24/27 lignes de configuration inchangées ; les deux anomalies de communication du lot 27 restent à corriger. Prochain lot : P5AS-06, audit MEMS1.9, avec comparaison des voies diagnostiques existantes. Aucun changement de programme, DLL, affichage, workflow ou version ; aucun nouveau run ni publication.
+
+
+## Lot 29 — étape P5AS-06, audit MEMS 1.9 et lecture de l'entrée 5AS
+
+12 décembre 2026. Base source inspectée : 935984cd6e5b231ef7d9f19d4795028d77785bb5. Poursuite documentaire du plan, sans intervenir sur SESSION 384, sans achat ni recherche de CD. MEMS1.3 exclu du chantier 5AS.
+
+### Nouvelle preuve de disponibilité diagnostique
+- Fiche éditeur pscan MEMS1.9 : https://pscan.uk/features/mems19.html . L'index de recherche consulté le 12/12 reproduit explicitement « Read 5AS input status » dans les fonctions moteur. L'ouverture directe et les miroirs .co.uk/.eu ont échoué ; preuve limitée à l'extrait indexé, à confirmer sur page complète ou capture. Cette lecture n'est pas assimilable à l'état global d'autorisation de démarrage : la sémantique précise du résultat reste à vérifier. Aucun format ni commande déduit.
+- Documentation d'atelier MGF, reproduction HTML effectivement ouverte https://www.mgfcar.de/library/ENGINE_MANAGEMENT_SYSTEM_MPi_MEMS_1.9.htm , sections caractéristiques et ECM : confirme la fonction d'antidémarrage du MEMS1.9, la réception d'un signal du boîtier alarme et le recours à TestBook après remplacement du calculateur. Le texte distingue entrée antidémarrage, signal de démarreur, alimentation, masses et commande de pompe. Aucune spécification de trame de diagnostic pour la lecture de l'état.
+- La documentation indique aussi une phase de gestion après coupure de contact ; la perte de communication une fois le calculateur hors tension ne peut pas être interprétée comme défaut 5AS. Ne pas généraliser les délais propres à la MGF à toutes les variantes.
+
+### Couverture du code
+- mems19protocol.h (91 lignes) : transport, réveil, normalisation des réponses ; pas de décodeur explicitement nommé pour l'état d'entrée 5AS.
+- mems19_field_facts.h (53 lignes) : faits documentaires concernant certains champs constants, ventilateur et entrées P/N et climatisation ; aucun champ identifié 5AS. Un champ inconnu ou constant ne prouve pas l'absence de fonction.
+- mems19testtab.h l.718,793 : le journal moteur contient régime, alimentation, mesures et six groupes DTC ; pas de colonne dédiée à l'état d'entrée 5AS.
+- memsinterface_dispatch.cpp l.301–473 et suite : gestion spécifique de reconnexion et de réveil MEMS1.9 déjà existante. Ne pas modifier le transport validé pour le diagnostic autonome 5AS.
+- memsextendeddtc.h, librosco-x64/ROSCO_COMMAND_CARTOGRAPHY.md et journal 13_JOURNAL_DEVELOPPEMENT_MEMS19_PUIS_2J_20261120.md : audit ciblé des libellés, aucune lecture d'entrée 5AS moteur explicitement identifiée dans ces fichiers. Constat limité aux sources consultées, pas à l'ensemble des ROM ou DLL.
+- Le routage moteur reste limité à MEMS2J comme établi au lot 27. Ne pas étendre le chemin 2J par simple changement de la condition de famille.
+
+### Critères diagnostiques
+Distinguer réponse effectivement reçue, état de l'entrée 5AS, état d'autorisation moteur si disponible, et perte de communication. Préserver les mesures et DTC existants. Une confirmation de présence de la fonction chez pscan ne démontre ni sa commande ni son encodage. Aucun nouveau résultat d'essai matériel ou compilé.
+
+Bilan : P5AS-06 ouvert, nouvelle piste documentée de lecture d'entrée moteur. P5AS-05 reste ouvert. 24/27 lignes de configuration inchangées, deux anomalies de gestion de communication du lot 27 en attente de correction. Prochaine étape P5AS-07 : audit MEMS2J des lectures d'état existantes et du traitement des réponses et erreurs. Aucun changement de programme, DLL, affichage, workflow ou version ; aucun nouveau run ni publication.
