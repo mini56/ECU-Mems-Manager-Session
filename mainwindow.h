@@ -208,6 +208,14 @@ private:
 
     QTimer *m_reconnectTimer;
     EcuReconnectPolicy m_reconnectPolicy;
+    EcuAcquisitionResume m_legacyResume;
+    quint64 m_legacyResumeToken=0;
+    QString m_legacyResumeDirectory,m_legacyResumePort;
+    QByteArray m_legacyResumeId;
+    MemsEcuFamily m_legacyResumeFamily=MemsEcuFamily::Unknown;
+    void observeLegacyResume(const OrdinaryDiagnosticReceipt &receipt,bool complete);
+    void finishLegacyResume(const QString &result);
+    void updateLegacyResumeAfterClosure(EcuReconnectPolicy::Outcome outcome);
     QString m_activeSerialPort; // GUI-thread copy of the confirmed transport port.
     QString m_rawEcuIdText; // D0 identity, independent of the D1 firmware.
     QByteArray m_rawEcuId; // Raw D0 for the confirmed communications log.
