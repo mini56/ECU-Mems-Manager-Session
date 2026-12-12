@@ -1,4 +1,4 @@
-# Suivi de la configuration Lucas 5AS — lots 01–08 — 12 décembre 2026
+# Suivi de la configuration Lucas 5AS — lots 01–09 — 12 décembre 2026
 
 Base : branche fix/session380-traductions-integrales, commit 8e31d37c9c24d527f63f612a6c77030adf58af61.
 Sources analysées localement, sans exécuter les binaires :
@@ -32,10 +32,10 @@ Aucune donnée EEPROM réelle, code de sécurité ou donnée de télécommande e
 | Configuration du klaxon (fonction attestée par Faultmate 5AS ; descripteur binaire 10AS) | [~] | [ ] | [ ] | [ ] |
 | Lecture locale des trois temporisations (secondes ; lecture directe et édition non réalisées) | [x] | [x] | [ ] | [ ] |
 | Historique des alarmes 5AS (fonction attestée ; trame et décodage non établis) | [~] | [ ] | [ ] | [ ] |
-| Sauvegarde locale des six paramètres nommés (JSON) | [x] | [x] | [ ] | [ ] |
+| Sauvegarde locale des six paramètres nommés (JSON, fichier ou lecture fraîche du boîtier) | [x] | [x] | [ ] | [ ] |
 | Modification locale des six paramètres nommés (prévisualisation, validation et copie JSON) | [x] | [x] | [ ] | [ ] |
 | Écriture de la configuration sur boîtier | [ ] | [ ] | [ ] | [ ] |
-| Vérification après écriture sur boîtier | [ ] | [ ] | [ ] | [ ] |
+| Vérification après écriture sur boîtier (comparaison directe fichier/boîtier intégrée ; écriture et essai matériel non réalisés) | [~] | [~] | [ ] | [ ] |
 | Restauration sur boîtier | [ ] | [ ] | [ ] | [ ] |
 | Nombre de télécommandes enregistrées (diagnostic, sans identifiants) | [x] | [x] | [ ] | [ ] |
 | Interprétation temporelle des deux motifs LED | [x] | [x] | [ ] | [ ] |
@@ -211,3 +211,16 @@ Base : dfb0c800ae5bbf4776f5c5c2342c82f019c34d03. Les six champs du schéma JSON 
 - Le schéma reste inchangé à six paramètres. Les temporisations informatives et les champs dont la signification reste incertaine ne sont pas promus en réglages éditables.
 
 Bilan : 20/26 lignes de code métier cochées, dont la lecture physique à preuve partielle. L'édition locale ne constitue pas une reprogrammation du boîtier. Écriture, vérification après écriture physique et restauration sur le 5AS restent non réalisées. 0/26 raccordement écran, 0/26 validation matérielle. Aucun changement de DLL, affichage, workflow ou version livrable ; aucun run lancé.
+
+## Lot 09 — vérification directe et sauvegarde des réglages lus
+
+Base contrôlée : 85429c9c1bee564fe79591afc49456edd5cb86d9. Les deux fichiers joints ont été rouverts le 12 décembre 2026. SHA-256 recalculés identiques au lot 01. Recherche de chaînes ASCII et UTF-16LE sans exécution : ReadEepromByte aux offsets PE 0x4717B3 et 0x49FCD3 ; WriteEeprom aux offsets 0x471903 et 0x49FE23 ; Verifying (UTF-16LE) aux offsets 0x57CFE4 et 0x74E964. Ces chaînes établissent l'existence de noms de méthodes ou textes, pas à elles seules leurs conditions de fonctionnement. Les positions sont des offsets de fichiers, pas des adresses de calculateur.
+Source indépendante : https://andrewrevill.co.uk/MEMS3LucasImmobiliserSupported.htm, sections Read, Verify, Write et Hex : Verify compare le projet avec les données du boîtier ; les messages n'ont pas de checksum et des données invalides peuvent rendre le module inutilisable. Aucun protocole d'écriture nouveau n'est ajouté dans ce lot.
+
+Intégration :
+- verifyReference compare une référence nommée à une acquisition fraîche. Trois résultats distincts : lecture indisponible, divergence (valeurs attendue et lue), concordance. Une lecture échouée ne produit pas de valeurs partielles ni de faux résultat positif.
+- Le worker peut vérifier un fichier JSON existant contre les six réglages relus sur le boîtier, en réutilisant la double lecture et le contrôle de retour au mode normal du lot 05. Aucun accès mémoire supplémentaire, aucune écriture physique.
+- Le worker peut également sauvegarder directement les six réglages relus dans un nouveau JSON, sans passer par un fichier image, puis rouvrir le JSON pour vérifier les valeurs sauvegardées. Destination existante refusée. Aucun identifiant ni donnée brute exporté.
+- Tests synthétiques ajoutés pour les trois résultats de vérification, le contenu des différences, le nombre d'acquisitions et l'absence de faux succès après échec. Pas d'essai de fichier réel ni de transaction physique ; tests non compilés et non exécutés.
+
+Bilan : 20/26 lignes code métier cochées et une ligne supplémentaire partiellement intégrée (vérification après écriture : comparaison fichier/boîtier disponible dans le code, mais aucune écriture ni validation sur boîtier). L'enregistrement de réglages directement lus complète une ligne déjà cochée. Le transport du lot 05 reste non validé physiquement. La séquence complète d'écriture, la préservation des champs non concernés et des données redondantes, ainsi que la récupération après interruption n'ont pas été démontrées dans ce lot. Écriture et restauration physiques non réalisées. 0/26 raccordement écran ; 0/26 validation matérielle. Aucun changement de DLL, affichage, workflow ou version livrable ; aucun run lancé.
