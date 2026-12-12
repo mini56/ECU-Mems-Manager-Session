@@ -4,6 +4,8 @@
 #include <QDebug>
 #include <QStringList>
 #include <QList>
+#include <QTemporaryDir>
+#include <QDir>
 #include <QString>
 #include <cstdlib>
 
@@ -757,6 +759,36 @@ int main()
         result=applyNamedSettings(expected,target,read,falseEcho);
         require(result.state==ApplyState::Unverified && writes==1 && memory==base,
                 "Echo without changed readback is not success");
+    }
+
+    // Lot 18: every named-file save uses the same non-overwriting helper.
+    {
+        using namespace Lucas5AsConfiguration;
+        QTemporaryDir dir;
+        require(dir.isValid(),"Temporary directory for named snapshot test");
+        const QString path=dir.filePath(QStringLiteral("configuration.json"));
+        Settings original,edited,readback;
+        original.ledPatternArmed=42;
+        edited=original;edited.ledPatternArmed=43;
+        require(saveNewNamedSettingsFile(path,original),"Save new verified snapshot");
+        require(loadNamedSettingsFile(path,&readback) &&
+                differences(original,readback).isEmpty(),"Reopen complete snapshot");
+        require(!saveNewNamedSettingsFile(path,edited),"Existing file never overwritten");
+        require(loadNamedSettingsFile(path,&readback) &&
+                differences(original,readback).isEmpty(),"Original contents retained");
+        require(!saveNewNamedSettingsFile(QString(),edited) &&
+                !saveNewNamedSettingsFile(dir.filePath(QStringLiteral("missing/other.json")),edited),
+                "Invalid destination fails");
+        require(QDir(dir.path()).entryList(QDir::Files|QDir::Hidden).size()==1,
+                "No abandoned temporary file on ordinary failure");
+        ApplyResult result;
+        for(int state=0;state<=6;++state){
+            result.state=static_cast<ApplyState>(state);
+            const auto fields=verifiedAppliedFields(result,edited);
+            if(result.state==ApplyState::Verified || result.state==ApplyState::Unchanged)
+                require(fields==values(edited),"Verified values become the displayed reference");
+            else require(fields.isEmpty(),"Unverified operation cannot publish target as actual");
+        }
     }
 
     qInfo().noquote()

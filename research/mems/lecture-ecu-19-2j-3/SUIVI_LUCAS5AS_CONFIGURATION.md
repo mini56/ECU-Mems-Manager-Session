@@ -1,4 +1,4 @@
-# Suivi de la configuration Lucas 5AS — lots 01–17 — 12 décembre 2026
+# Suivi de la configuration Lucas 5AS — lots 01–18 — 12 décembre 2026
 
 Base : branche fix/session380-traductions-integrales, commit 8e31d37c9c24d527f63f612a6c77030adf58af61.
 Sources analysées localement, sans exécuter les binaires :
@@ -386,3 +386,29 @@ Les onze champs déjà calculés par decodeRevillInputLevels et transmis par pac
 14 textes nouveaux (297762186–297762199) par langue, 112 entrées nouvelles, total 100 clés par langue, 800 traductions cumulées. Contrôler la lisibilité réelle après compilation. Ce diagnostic d'entrées aide à rechercher les causes de fausses alarmes mais ne remplace pas l'historique stocké.
 
 Bilan configuration inchangé : 24/27 lignes de code et écran. Trois fonctions restent à résoudre. Complément distinct : 11 entrées désormais raccordées à la table existante, 0 validation physique. Aucun changement de DLL, workflow, version, publication ou temporisation. Aucun run ni compilation.
+
+## Lot 18 — audit avant compilation et limites des sources disponibles
+
+Base : ade5435f1781533977cd3023ce5ab571af2d8bf0. Demande utilisateur : intégrer les fonctions puis lancer un run. Aucun run intermédiaire.
+
+### Recherche ciblée : résultat et limite
+
+Relecture effective des deux EXE joints, SHA-256 inchangés (valeurs du lot 01). Analyse des deux tables de descripteurs de configuration (79 entrées, pas de 64 octets, bases fichier 0x6B46C8 et 0xA1F4D0). Pour les deux exécutables, indices de descripteur identiques : Superlocking Enabled 21 (0A), Bonnet Switch Grounded When Bonnet 23 (0A), Central Door Locking when Alarm Armed 53 (0B), Alarm Sound 68 (0B), Alarm Event 1–5 74–78 (0B). Ces résultats confirment les précédents lots et ne fournissent pas de nouvel encodage 5AS.
+
+Sources réellement consultées :
+- https://www.blackbox-solutions.com/site/product?sku=SM034 : aide 1.22, deux variantes ; cinq événements et choix continu/pulsé attestés, mais aucune adresse ni commande publiée pour ces fonctions.
+- https://andrewrevill.co.uk/5ASCloningPart2.htm : mémoire des cinq événements connue, octets non décodés ; effet de la modification de la sortie moteur non concluant.
+- https://rovermems.com/5as/application.html et https://rovermems.com/5as/index.html : les réglages et la réponse normale publiés ne donnent pas les trois encodages recherchés.
+- https://www.the-t-bar.com/forum/pscan-uk-diagnostic-tool-forum/98318-interrogating-lucas-5as : témoignage du développeur pscan en 2023, historique non proposé.
+- https://workshop-manuals.com/rover/400-technical-bulletins/electrical_and_instruments/alarm_self_test_facility_awareness/alarm_self_test_facility_awareness/ : bulletin Rover 0015 du 20/09/1995, autodiagnostic des entrées pour véhicules 5AS équipés de centralisation, pas de commande de lecture de mémoire d'événements.
+
+Les trois lignes configuration/historique restent ouvertes. Aucun bouton factice et aucune extrapolation des descripteurs 10AS. Une nouvelle source fournissant un échange diagnostic 5AS ou une comparaison contrôlée d'événements serait nécessaire pour poursuivre utilement.
+
+### Corrections effectives dans le programme
+
+- Après écriture/restauration vérifiée (ou paramètres déjà identiques et relus), le worker transmet les six valeurs vérifiées au dialogue, qui actualise les champs, le point de référence et le détail. Les valeurs d'une opération non vérifiée ne sont jamais présentées comme l'état réel. Le projet local précédent reste conservé en cas d'échec.
+- Les quatre voies de sauvegarde (copie depuis la fenêtre, sauvegarde fraîche, copie issue d'une image, copie éditée) réutilisent désormais un seul helper : fichier temporaire voisin, écriture et relecture validée, renommage sans remplacement du fichier existant. Aucun fichier de destination supprimé sur échec. Pas de garantie de persistance matérielle après coupure revendiquée.
+- Tests source ajoutés pour création, réouverture, refus de remplacement, destination invalide, nettoyage des fichiers temporaires et publication des valeurs uniquement en cas de comparaison vérifiée. Aucune exécution.
+- Les messages existants sont réutilisés ; aucune nouvelle clé ni changement de présentation. Total 800 traductions dans huit langues.
+
+Bilan : 24/27 lignes de configuration raccordées ; 6 sorties et 11 entrées intégrées au code, toujours non validées physiquement. Trois fonctions non résolues, donc ne pas qualifier le travail de complet. Aucun run ni compilation, aucun changement de DLL, workflow, numéro de version ou publication.

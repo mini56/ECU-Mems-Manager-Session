@@ -1452,7 +1452,7 @@ private:
                 finish();
             });
         QObject::connect(m_5asWorker,&Lucas5AsWorker::liveConfigurationApplied,&dialog,
-            [&](int state,bool writeAttempted){
+            [&](int state,bool writeAttempted,const QVariantMap &verifiedFields){
                 int key=297762166;
                 switch(static_cast<ApplyState>(state)){
                 case ApplyState::OriginalMismatch:key=297762167;break;
@@ -1462,6 +1462,17 @@ private:
                 case ApplyState::NormalModeNotRecovered:key=writeAttempted?297762171:297762172;break;
                 case ApplyState::InvalidReferences:key=297762132;break;
                 case ApplyState::Unavailable:break;
+                }
+                if(state==int(ApplyState::Verified) || state==int(ApplyState::Unchanged)){
+                    Settings candidate;
+                    if(settingsFromFields(verifiedFields,&candidate)){
+                        loaded=false;
+                        applyValues(candidate);
+                        baseline=candidate;
+                        sourceDetails=verifiedFields;
+                        loaded=true;
+                        showDetails();
+                    }else key=297762132;
                 }
                 status->setText(I18n::text(key));
                 finish();
@@ -1494,17 +1505,7 @@ private:
             auto path=QFileDialog::getSaveFileName(&dialog,I18n::text(297762106),QStringLiteral("Lucas5AS.json"),I18n::text(297762137),nullptr,QFileDialog::DontConfirmOverwrite);
             if(path.isEmpty())return;
             if(!path.endsWith(QStringLiteral(".json"),Qt::CaseInsensitive))path+=QStringLiteral(".json");
-            const auto edited=current();
-            const auto data=namedSettingsSnapshot(edited);
-            QFile file(path);
-            bool ok=!QFileInfo(path).isSymLink() && file.open(QIODevice::WriteOnly|QIODevice::NewOnly);
-            if(ok){
-                const bool written=file.write(data)==data.size()&&file.flush();file.close();
-                Settings check;
-                ok=written && file.open(QIODevice::ReadOnly) && file.size()<=4096 &&
-                   parseNamedSettingsSnapshot(file.read(4097),&check) && differences(edited,check).isEmpty();
-                file.close();if(!ok)file.remove();
-            }
+            const bool ok=saveNewNamedSettingsFile(path,current());
             status->setText(I18n::text(ok?297762138:297762139));
         });
         QObject::connect(compareJson,&QPushButton::clicked,&dialog,[&](){
@@ -1565,13 +1566,8 @@ private:
             const auto targetPath=QFileDialog::getOpenFileName(&dialog,
                 I18n::text(restore?297762150:297762151),QString(),I18n::text(297762137));
             if(targetPath.isEmpty())return;
-            const auto load=[](const QString &path,Settings *out){
-                QFile file(path);
-                return file.open(QIODevice::ReadOnly) && file.size()>0 &&
-                       file.size()<=4096 && parseNamedSettingsSnapshot(file.read(4097),out);
-            };
             Settings expected,target;
-            if(!load(originalPath,&expected) || !load(targetPath,&target)){
+            if(!loadNamedSettingsFile(originalPath,&expected) || !loadNamedSettingsFile(targetPath,&target)){
                 status->setText(I18n::text(297762132));return;
             }
             const auto diff=differences(expected,target);

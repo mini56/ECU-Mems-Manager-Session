@@ -11,7 +11,6 @@
 #include "lucas5asconfiguration.h"
 #include <QFile>
 #include <QFileInfo>
-#include <QSaveFile>
 
 #include <QByteArray>
 #include <QElapsedTimer>
@@ -619,7 +618,7 @@ public slots:
         using namespace Lucas5AsConfiguration;
         Settings expected,desired;
         if(!settingsFromFields(original,&expected) || !settingsFromFields(target,&desired)){
-            emit liveConfigurationApplied(int(ApplyState::InvalidReferences),false);
+            emit liveConfigurationApplied(int(ApplyState::InvalidReferences),false,QVariantMap());
             return;
         }
         ApplyResult result;
@@ -636,7 +635,8 @@ public slots:
                 emit connectionChanged(false,QString());
             }
         }
-        emit liveConfigurationApplied(int(result.state),result.writeAttempted);
+        emit liveConfigurationApplied(int(result.state),result.writeAttempted,
+                                      verifiedAppliedFields(result,desired));
     }
     // Save a fresh verified six-setting reading, without exporting an
     // EEPROM image or overwriting an existing file.
@@ -648,19 +648,7 @@ public slots:
         bool ok=!destination.isEmpty() && !QFileInfo(destination).exists() &&
                 !QFileInfo(destination).isSymLink() &&
                 readFreshLiveSettings(&actual,&trace);
-        if(ok){
-            const QByteArray data=namedSettingsSnapshot(actual);
-            QFile file(destination);
-            ok=file.open(QIODevice::WriteOnly|QIODevice::NewOnly);
-            if(ok){
-                const bool written=file.write(data)==data.size() && file.flush();
-                file.close();
-                Settings readback;
-                ok=written && loadNamedSettings(destination,&readback) &&
-                    differences(actual,readback).isEmpty();
-                if(!ok)file.remove();
-            }
-        }
+        if(ok)ok=saveNewNamedSettingsFile(destination,actual);
         emit liveNamedConfigurationSaved(ok,destination,trace);
     }
     // Independent, bounded local operations; the cancellation flag for a
@@ -698,14 +686,7 @@ public slots:
             target.absoluteFilePath()!=QFileInfo(imagePath).absoluteFilePath() &&
             file.open(QIODevice::ReadOnly) && file.size()==256 &&
             Lucas5AsConfiguration::decode5AsImage(file.read(257),&settings);
-        if(ok){
-            const QByteArray data=Lucas5AsConfiguration::namedSettingsSnapshot(settings);
-            QSaveFile output(destination);
-            output.setDirectWriteFallback(false);
-            ok=output.open(QIODevice::WriteOnly) && output.write(data)==data.size();
-            if(ok)ok=output.commit();
-            else output.cancelWriting();
-        }
+        if(ok)ok=Lucas5AsConfiguration::saveNewNamedSettingsFile(destination,settings);
         emit namedConfigurationSaved(ok,destination);
     }
     void readNamedConfiguration(const QString &path)
@@ -726,8 +707,8 @@ public slots:
             ok?configurationPresentation(edited):QVariantMap(),
             ok?changes:QVariantMap());
     }
-    // Save a validated edited JSON copy, not an EEPROM image. Open with
-    // NewOnly so an existing destination cannot be silently replaced.
+    // Save a validated edited JSON copy, not an EEPROM image.
+    // The shared helper verifies a temporary file before publishing it.
     void saveEditedNamedConfiguration(const QString &source,const QJsonObject &patch,
                                       const QString &destination)
     {
@@ -738,20 +719,7 @@ public slots:
             !changes.isEmpty() && !destination.isEmpty() &&
             !QFileInfo(destination).isSymLink() &&
             QFileInfo(source).absoluteFilePath()!=QFileInfo(destination).absoluteFilePath();
-        if(ok){
-            const QByteArray data=Lucas5AsConfiguration::namedSettingsSnapshot(edited);
-            QFile file(destination);
-            ok=file.open(QIODevice::WriteOnly|QIODevice::NewOnly);
-            if(ok){
-                const bool written=file.write(data)==data.size() && file.flush();
-                file.close();
-                Lucas5AsConfiguration::Settings readback;
-                ok=written && loadNamedSettings(destination,&readback) &&
-                    Lucas5AsConfiguration::differences(edited,readback).isEmpty();
-                // Only remove a file newly created by this operation.
-                if(!ok)file.remove();
-            }
-        }
+        if(ok)ok=Lucas5AsConfiguration::saveNewNamedSettingsFile(destination,edited);
         emit editedNamedConfigurationSaved(ok,destination,ok?changes:QVariantMap());
     }
     // Compare two previously saved named configurations, without opening
@@ -812,7 +780,7 @@ signals:
     void liveConfigurationRead(bool ok,const QVariantMap &fields,const QString &trace);
     void liveConfigurationVerified(bool readOk,bool matches,const QVariantMap &differences,const QString &trace);
     void liveConfigurationRecoveryInspected(bool referencesOk,int state,const QVariantMap &fields);
-    void liveConfigurationApplied(int state,bool writeAttempted);
+    void liveConfigurationApplied(int state,bool writeAttempted,const QVariantMap &verifiedFields);
     void liveNamedConfigurationSaved(bool ok,const QString &path,const QString &trace);
     void namedConfigurationSaved(bool ok,const QString &path);
     void namedConfigurationRead(bool ok,const QVariantMap &fields);
@@ -843,10 +811,7 @@ private:
     }
     static bool loadNamedSettings(const QString &path,Lucas5AsConfiguration::Settings *settings)
     {
-        QFile file(path);
-        return file.open(QIODevice::ReadOnly) && file.size()>0 &&
-            file.size()<=4096 &&
-            Lucas5AsConfiguration::parseNamedSettingsSnapshot(file.read(4097),settings);
+        return Lucas5AsConfiguration::loadNamedSettingsFile(path,settings);
     }
     static QVariantMap configurationPresentation(const Lucas5AsConfiguration::Settings &settings)
     {

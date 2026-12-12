@@ -14,6 +14,9 @@
 #include <QVariantMap>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QFile>
+#include <QFileInfo>
+#include <QTemporaryFile>
 #include <functional>
 #include <array>
 
@@ -266,6 +269,38 @@ inline QVariantMap differences(const Settings &before,const Settings &after)
     return diff;
 }
 
+// A named snapshot is published only after the temporary file was fully
+// written and parsed again. Keep it beside the destination so rename stays
+// on the same filesystem; QTemporaryFile::rename does not replace an
+// existing file. Never remove the destination on failure.
+inline bool loadNamedSettingsFile(const QString &path,Settings *out)
+{
+    QFile file(path);
+    return out && file.open(QIODevice::ReadOnly) && file.size()>0 &&
+           file.size()<=4096 && parseNamedSettingsSnapshot(file.read(4097),out);
+}
+
+inline bool saveNewNamedSettingsFile(const QString &path,const Settings &settings)
+{
+    if(path.isEmpty())return false;
+    const QFileInfo target(path);
+    if(target.exists() || target.isSymLink())return false;
+    const QString destination=target.absoluteFilePath();
+    QTemporaryFile temporary(destination+QStringLiteral(".XXXXXX"));
+    if(!temporary.open())return false;
+    const QByteArray data=namedSettingsSnapshot(settings);
+    Settings check;
+    if(temporary.write(data)!=data.size() || !temporary.flush() ||
+       !temporary.seek(0) ||
+       !parseNamedSettingsSnapshot(temporary.read(4097),&check) ||
+       !differences(settings,check).isEmpty())return false;
+    temporary.close();
+    if(QFileInfo(destination).exists() || QFileInfo(destination).isSymLink() ||
+       !temporary.rename(destination))return false;
+    temporary.setAutoRemove(false);
+    return true;
+}
+
 // Lot 08: preview edits to a local named-settings document only.
 // The original is immutable. No serial operations, memory addresses,
 // controller write payloads or changes to identities are produced.
@@ -362,6 +397,14 @@ struct ApplyResult {
     ApplyState state=ApplyState::Unavailable;
     bool writeAttempted=false;
 };
+// Only a confirmed final comparison (including normal-mode recovery in
+// Session) can publish the target as the verified physical configuration.
+inline QVariantMap verifiedAppliedFields(const ApplyResult &result,const Settings &target)
+{
+    return (result.state==ApplyState::Verified || result.state==ApplyState::Unchanged)
+            ?values(target):QVariantMap();
+}
+
 using NamedWrite=std::function<bool(NamedField,quint8)>;
 using NamedBytes=std::array<quint8,5>;
 
