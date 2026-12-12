@@ -653,3 +653,20 @@ Dans readImmobiliserStatus (mems2jprotocol.h l.3635–3688), un refus ou une ré
 La vérification de protection est une observation ponctuelle, pas une preuve de démarrage ni de persistance après coupure. La présence d'un raccordement logiciel ne vaut pas validation physique du remplacement de calculateur.
 
 Bilan : P5AS-07 partiel, couverture des diagnostics existants confirmée statiquement ; un écart de précision des retours de lecture à traiter. Les étapes 05/06 et les deux anomalies du lot 27 restent ouvertes. 24/27 lignes historiques de configuration inchangées. Prochaine étape P5AS-08 : MEMS3, audit de la couverture diagnostique existante et distinction entre variantes de boîtiers d'alarme. Aucun changement de programme, DLL, affichage, workflow ou version ; aucun nouveau run ni publication.
+
+
+## Lot 31 — P5AS-08, couverture diagnostique MEMS 3
+
+12 décembre 2026. Base source inspectée e650073c908632f9a3e830d2ecbc72842ca26cea. Poursuite documentaire du plan, sans nouveau run, achat ou recherche CD.
+
+- mems3protocol.h l.24–88 : transport et décodage des mesures ; l.92–140 : description et lecture des DTC ; l.143–248 : session, acquisitions et effacement explicite. Aucun champ d'état antidémarrage explicitement nommé dans ce fichier. mems3protocol_test.cpp l.148,195 : contrôles synthétiques des DTC et des refus ; leur exécution n'a pas été vérifiée dans ce lot.
+- memsinterface_dispatch.cpp l.827–844 : connexion MEMS3 distincte ; l.107–139 : effacement des défauts ; memsinterface.cpp l.521–617 : acquisitions et publication des résultats MEMS3. Les demandes spécifiques d'état de sécurité moteur du panneau restent limitées au MEMS2J (othercontrolunitstab.h l.1033–1044, lot 27). Ne pas élargir cette condition sans voie de diagnostic propre à la famille.
+- Nouvelle preuve de disponibilité : fiche pscan https://pscan.uk/features/mems3.html, extrait indexé consulté le 12 décembre 2026, annonce la lecture de l'état antidémarrage. L'ouverture directe a échoué ; même résultat indexé sur https://www.pscan.co.uk/features/mems3.html. Andrew Revill https://andrewrevill.co.uk/MEMS3TestBookT4Support.htm, extrait indexé, confirme également la lecture directe de cet état. La documentation https://andrewrevill.co.uk/MEMS3FamiliesSupported.htm annonce une couverture de cette fonction. Preuves de disponibilité, pas de format de réponse établi. Pas d'analyse des opérations de programmation de sécurité dans ce lot.
+- La fiche pscan signale aussi des occurrences de P1520 sur des moteurs fonctionnant normalement. Ne pas en déduire une panne 5AS ; signification spécifique et conditions à confirmer avant ajout d'un diagnostic. Les listes DTC génériques consultées ne suffisent pas à établir une correspondance fiable.
+- Le registre 19_ETUDE_LUCAS_5AS_PEKTRON_10AS_COMPATIBILITE_ET_LECTURE_20261121.md l.92–110 distingue la transition vers Pektron SCU en 2003. Le MEMS3 n'identifie donc pas à lui seul la famille du boîtier d'alarme. Les autres systèmes d'antidémarrage restent distincts et ne sont pas ajoutés au chantier actuel. Ne pas transformer les dates ou VIN indicatifs en filtre de connexion moteur.
+- P5AS-08 reste ouvert : lecture moteur attestée mais non raccordée, encodage non démontré, essais physiques non réalisés. Les trois fonctions de configuration historiques et les anomalies des lots 27/30 restent ouvertes.
+
+### Étape suivante
+P5AS-09 est exclue sur ordre utilisateur ; passer à P5AS-10 : matrice transversale des fonctions et essais existants, audit des traductions et inventaire des corrections nécessaires. Ne pas déclarer les étapes 05–08 terminées à partir de la seule compatibilité documentaire. SRS-RC5 puis 10AS restent en attente jusqu'à la clôture du chantier 5AS.
+
+Bilan : 24/27 lignes historiques raccordées, sans nouvelle validation compilée ou physique. Aucun changement de programme, DLL, affichage, workflow ou version. Aucun nouveau run ni publication.
