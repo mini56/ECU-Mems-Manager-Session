@@ -1,4 +1,4 @@
-# Suivi de la configuration Lucas 5AS — lots 01–11 — 12 décembre 2026
+# Suivi de la configuration Lucas 5AS — lots 01–12 — 12 décembre 2026
 
 Base : branche fix/session380-traductions-integrales, commit 8e31d37c9c24d527f63f612a6c77030adf58af61.
 Sources analysées localement, sans exécuter les binaires :
@@ -10,7 +10,7 @@ Le type interne 0A est celui du Lucas 5AS (lecture normale 83); le type 0B relè
 Sources complémentaires : registre 31_ARCHIVE_LUCAS5AS_EEPROM_ANDREW_REVILL_20261121.md, documentation Portman diagnostics and configuring.md.
 Aucune donnée EEPROM réelle, code de sécurité ou donnée de télécommande enregistrée.
 
-## Tableau de suivi cumulatif (26 lignes)
+## Tableau de suivi cumulatif (27 lignes)
 
 | Fonction | Preuve | Code métier | Raccordement écran | Tests compilés / banc |
 |---|---|---|---|---|
@@ -37,6 +37,7 @@ Aucune donnée EEPROM réelle, code de sécurité ou donnée de télécommande e
 | Écriture de la configuration sur boîtier (corps de WriteEeprom identifié ; préservation et récupération non démontrées) | [~] | [ ] | [ ] | [ ] |
 | Vérification après écriture sur boîtier (comparaison directe fichier/boîtier intégrée ; écriture et essai matériel non réalisés) | [~] | [~] | [~] | [ ] |
 | Restauration sur boîtier (reprise d'écriture attestée, pas de restauration automatique ; annulation locale disponible séparément) | [~] | [ ] | [ ] | [ ] |
+| Diagnostic après interruption (six valeurs relues, origine/cible/mixte/écart/indéterminé) | [x] | [x] | [x] | [ ] |
 | Nombre de télécommandes enregistrées (diagnostic, sans identifiants) | [x] | [x] | [x] | [ ] |
 | Interprétation temporelle des deux motifs LED | [x] | [x] | [x] | [ ] |
 | Réouverture et validation de la sauvegarde nommée (locale) | [x] | [x] | [x] | [ ] |
@@ -275,3 +276,18 @@ Les suites de mnémoniques des deux corps sont identiques. La routine parcourt l
 - 8 nouveaux textes par langue (clés 297762140–297762147), 64 traductions supplémentaires, total cumulé 48 textes dans huit langues soit 384 entrées. Aucun autre écran modifié.
 
 Bilan : 20/26 lignes code métier et 20/26 raccordement écran ; vérification physique après écriture partielle. Les boutons de sauvegarde et d'annulation complètent les lignes déjà comptées. Écriture et restauration physiques non réalisées : aucune case code cochée pour ces deux fonctions. Aucune validation matérielle ou compilée. Aucun changement de DLL, workflow, numéro de version ou publication. Aucun run lancé.
+
+## Lot 12 — contrôle après interruption, sans réécriture automatique
+
+Base : 2058b5c7bd56ea39c7778e9154508e5fc48c6a23. Les deux exécutables joints ont été rouverts et leurs SHA-256 recalculés, identiques au lot 01. Analyse statique des métadonnées et du code appelant WriteEeprom.
+
+Résultat nouveau vérifié : dans Lucas5asTools, la référence directe à WriteEeprom se trouve à l'adresse virtuelle 0x97D729, dans le corps 0x97D320–0x97D8A2 (adresses PE, pas des adresses de boîtier). Le champ transmis par référence pour la position de reprise est remis à zéro après le retour de la routine et dans un chemin de traitement d'exception (instructions aux adresses virtuelles 0x97D773 et 0x97D793). Ce constat établit que la position n'est pas nécessairement conservée. Il ne démontre ni une reprise après redémarrage, ni une restauration automatique. Dans MemsMapper, la métadonnée de la méthode a été retrouvée, mais aucun appel direct correspondant n'a été établi par cette recherche : pas de conclusion sur son code appelant. La documentation Revill https://andrewrevill.co.uk/MEMS3LucasImmobiliserSupported.htm confirme la vérification par relecture et le risque des écritures invalides.
+
+Intégration effective :
+- inspectRecovery compare une acquisition fraîche aux deux références de six réglages : origine, cible, mélange, valeur inattendue, références identiques ou lecture indisponible. Une valeur modifiée parmi les paramètres supposés inchangés est également détectée. Aucune valeur partielle publiée sur échec de lecture. Comparer les six valeurs ne prouve ni l'identité du boîtier ni l'intégrité de toute sa mémoire.
+- Le worker inspectLiveConfigurationRecovery valide les deux fichiers JSON avant toute transaction, puis réutilise la double lecture existante et le contrôle de retour au mode normal. Aucun nouvel accès mémoire, aucune commande d'écriture, aucune reprise automatique.
+- Bouton « Contrôler après interruption » dans la fenêtre déjà autorisée : choix des deux fichiers, résultat explicite, détail origine/cible/valeur lue des six paramètres. L'opération reste en lecture seule. Pas de modification du projet chargé.
+- Tests synthétiques ajoutés pour les six résultats, les valeurs inattendues sur paramètres supposés inchangés, les références identiques, le nombre de lectures et les échecs. Non compilés, non exécutés.
+- 11 textes nouveaux dans les huit langues (297762148–297762158) : 88 entrées supplémentaires, total cumulé 59 textes par langue, 472 traductions.
+
+Bilan : 21/27 lignes de code métier et 21/27 lignes raccordées à l'écran, dont une nouvelle fonction de diagnostic après interruption. L'écriture et la restauration physiques restent non intégrées ; la vérification après écriture reste partielle. Aucune validation compilée ou matérielle. L'utilisateur a confirmé qu'aucun run ne doit être lancé avant la fin des travaux. Aucune modification DLL, workflow, numéro de version ou publication.
