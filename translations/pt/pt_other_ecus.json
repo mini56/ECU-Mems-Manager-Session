@@ -173,5 +173,13 @@
   "297762136": "Imagem Lucas 5AS (*.bin)",
   "297762137": "Configuração Lucas 5AS (*.json)",
   "297762138": "Cópia guardada e verificada.",
-  "297762139": "Não é possível guardar: ficheiro existente ou erro de escrita."
+  "297762139": "Não é possível guardar: ficheiro existente ou erro de escrita.",
+  "297762140": "Guardar cópia do 5AS",
+  "297762141": "Anular alterações locais",
+  "297762142": "Cópia dos seis parâmetros do 5AS guardada e verificada.",
+  "297762143": "Falha na cópia: erro de leitura, ficheiro ou escrita local.",
+  "297762144": "Valores iniciais repostos no projeto. Nada foi escrito no 5AS.",
+  "297762145": "Falha de leitura ou ficheiro inválido. Projeto anterior mantido.",
+  "297762146": "Voltar a ler os seis parâmetros do módulo e guardá-los num novo ficheiro.",
+  "297762147": "Repor os valores inicialmente carregados no projeto local."
 }
