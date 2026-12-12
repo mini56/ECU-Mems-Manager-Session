@@ -2,6 +2,7 @@
 #include "lucas5asconfiguration.h"
 #include <QByteArray>
 #include <QDebug>
+#include <QList>
 #include <QString>
 #include <cstdlib>
 
@@ -482,6 +483,50 @@ int main()
         Settings settings;
         require(decode5AsImage(image,&settings) && values(settings).size()==6,
                 "Informational fields do not change six-setting snapshot schema");
+    }
+
+    // Lot 08: local JSON proposals, no controller write path.
+    {
+        using namespace Lucas5AsConfiguration;
+        Settings original,edited;
+        original.ledPatternArmed=17;
+        const auto initial=values(original);
+        QVariantMap changes;
+        QJsonObject patch{{QStringLiteral("lowBatteryLedOnUnlock"),true},
+                          {QStringLiteral("ledPatternArmed"),255}};
+        require(previewLocalSettingsEdit(original,patch,&edited,&changes),
+                "Valid named settings proposal");
+        require(values(original)==initial && changes.size()==2 &&
+                edited.lowBatteryLedOnUnlock && edited.ledPatternArmed==255,
+                "Preview leaves original immutable and changes only requested fields");
+        Settings restored;
+        require(parseNamedSettingsSnapshot(namedSettingsSnapshot(edited),&restored) &&
+                differences(edited,restored).isEmpty(),
+                "Proposed local copy survives serialization and re-reading");
+        const auto previous=values(edited);
+        const auto previousChanges=changes;
+        for(const auto &invalid : QList<QJsonObject>{
+            QJsonObject{{QStringLiteral("unknownField"),true}},
+            QJsonObject{{QStringLiteral("ledPatternArmed"),256}},
+            QJsonObject{{QStringLiteral("ledPatternArmed"),-1}},
+            QJsonObject{{QStringLiteral("ledPatternArmed"),1.5}},
+            QJsonObject{{QStringLiteral("lowBatteryLedOnUnlock"),1}},
+            QJsonObject{{QStringLiteral("lowBatteryLedOnUnlock"),QStringLiteral("true")}},
+            QJsonObject{{QStringLiteral("lowBatteryLedOnUnlock"),QJsonValue(QJsonValue::Null)}},
+            QJsonObject{{QStringLiteral("ledPatternArmed"),1},{QStringLiteral("unknownField"),2}},
+            QJsonObject{}
+        }){
+            require(!previewLocalSettingsEdit(original,invalid,&edited,&changes) &&
+                    values(edited)==previous && changes==previousChanges,
+                    "Reject invalid proposal without changing previous result");
+        }
+        require(previewLocalSettingsEdit(original,
+                    QJsonObject{{QStringLiteral("ledPatternArmed"),17}},&edited,&changes) &&
+                changes.isEmpty() && differences(original,edited).isEmpty(),
+                "Unchanged proposal produces no differences");
+        require(!previewLocalSettingsEdit(original,patch,nullptr,&changes) &&
+                !previewLocalSettingsEdit(original,patch,&edited,nullptr),
+                "Require both output destinations");
     }
 
     qInfo().noquote()
