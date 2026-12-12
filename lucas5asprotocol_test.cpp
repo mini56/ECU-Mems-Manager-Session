@@ -20,6 +20,11 @@ static void require(bool ok,const char *description)
 int main()
 {
     using namespace Lucas5AsProtocol;
+    // Ordinary probe/read notifications cannot release an explicit close.
+    require(acceptConnectionEvent(false,false),"Ordinary connection event outside cancellation");
+    require(!acceptConnectionEvent(true,false),"Late probe result must not release pending closure");
+    require(acceptConnectionEvent(true,true),"Explicit worker closure completes cancellation");
+    require(!acceptConnectionEvent(false,true),"Unexpected closure acknowledgement must not reset new state");
     require(kNormalWakeAddress==0x1Cu &&
             kNormalBaud==9600 &&
             kReadStatusCommand==0x83u,
