@@ -173,5 +173,13 @@
   "297762136": "Lucas 5AS-Abbild (*.bin)",
   "297762137": "Lucas 5AS-Konfiguration (*.json)",
   "297762138": "Kopie gespeichert und geprüft.",
-  "297762139": "Speichern nicht möglich: Datei vorhanden oder Schreibfehler."
+  "297762139": "Speichern nicht möglich: Datei vorhanden oder Schreibfehler.",
+  "297762140": "5AS sichern",
+  "297762141": "Lokale Änderungen rückgängig",
+  "297762142": "Sicherung der sechs 5AS-Einstellungen gespeichert und geprüft.",
+  "297762143": "Sicherung fehlgeschlagen: Lese-, Datei- oder lokaler Schreibfehler.",
+  "297762144": "Ausgangswerte im Projekt wiederhergestellt. Nichts auf das 5AS geschrieben.",
+  "297762145": "Lesefehler oder ungültige Datei. Vorheriges Projekt beibehalten.",
+  "297762146": "Die sechs Einstellungen erneut aus dem Steuergerät lesen und in einer neuen Datei speichern.",
+  "297762147": "Die ursprünglich geladenen Werte im lokalen Projekt wiederherstellen."
 }
