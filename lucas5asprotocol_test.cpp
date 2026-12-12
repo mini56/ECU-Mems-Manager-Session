@@ -397,6 +397,49 @@ int main()
                 "Preserve the comparison result value");
     }
 
+    // Lot 05: exercise the exact named-field read sequence with synthetic
+    // transport callbacks; these are not physical serial captures.
+    {
+        using namespace Lucas5AsConfiguration;
+        const NamedField expected[]={NamedField::AlarmIndicators,NamedField::LowBattery,
+            NamedField::Bonnet,NamedField::LedDisarmed,NamedField::LedArmed};
+        const quint8 fixture[]={0x02,0x04,0x01,0x12,0x34};
+        Settings settings;
+        int calls=0;
+        const NamedRead good=[&](NamedField field,quint8 *value){
+            if(calls>=10 || field!=expected[calls%5] || !value)return false;
+            *value=fixture[calls%5];++calls;return true;
+        };
+        require(readVerifiedSettings(good,&settings) && calls==10,
+                "Two complete named-field reads in the same order");
+        require(!settings.flashHazardsOnAlarm && settings.lowBatteryLedOnUnlock &&
+                !settings.lowBatteryDoublePressOnUnlock && settings.bonnetGroundedWhenOpen &&
+                settings.ledPatternDisarmed==0x12 && settings.ledPatternArmed==0x34,
+                "Decode only a verified pair of reads");
+        const auto original=values(settings);
+        for(int failure=0;failure<10;++failure){
+            calls=0;
+            const NamedRead truncated=[&](NamedField field,quint8 *value){
+                if(calls==failure)return false;
+                return good(field,value);
+            };
+            require(!readVerifiedSettings(truncated,&settings) && values(settings)==original,
+                    "Every possible failed read leaves prior result untouched");
+        }
+        for(int changed=0;changed<5;++changed){
+            calls=0;
+            const NamedRead mismatch=[&](NamedField field,quint8 *value){
+                if(!good(field,value))return false;
+                if(calls==6+changed)*value^=1;
+                return true;
+            };
+            require(!readVerifiedSettings(mismatch,&settings) && values(settings)==original,
+                    "Every differing byte rejects the snapshot");
+        }
+        require(!readVerifiedSettings(NamedRead(),&settings) &&
+                !readVerifiedSettings(good,nullptr),"Invalid callback or destination");
+    }
+
     qInfo().noquote()
        <<"LUCAS5AS_PROTOCOL_SELFTEST_PASS 0x1C wake, normal-mode filtering,"
        <<" 0x83 length frame, partial/echo, raw 5AS data and unknown fields";
