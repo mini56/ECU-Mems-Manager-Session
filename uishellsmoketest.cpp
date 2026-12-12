@@ -3290,6 +3290,33 @@ int runUiShellSmokeTest(QApplication &app)
         logSmoke(progressOk?QStringLiteral("CONNECTION_PROGRESS_HEADER_PASS"):QStringLiteral("CONNECTION_PROGRESS_HEADER_FAIL"));
         ok=ok&&progressOk;
         if(!settingsOnly){
+            // Exercise the real two components independently without serial I/O.
+            auto *fivePanel=window.findChild<QWidget*>(QStringLiteral("otherEcusImmobiliser"));
+            auto *fiveTrack=fivePanel?fivePanel->findChild<QWidget*>(QStringLiteral("lucas5asConnectionProgress")):nullptr;
+            const auto fiveState=[&](UiConnectionState state,bool animated){
+                return fiveTrack&&fiveTrack!=connectionProgress&&
+                    fiveTrack->property("connectionState").toInt()==static_cast<int>(state)&&
+                    fiveTrack->property("connectionAnimationActive").toBool()==animated;
+            };
+            bool fiveOk=fiveState(UiConnectionState::Disconnected,false);
+            updateUiConnectionProgress(fiveTrack,UiConnectionState::Connecting);
+            fiveOk=fiveOk&&fiveState(UiConnectionState::Connecting,true)&&
+                trackState(UiConnectionState::Disconnected,false);
+            updateUiConnectionProgress(fiveTrack,UiConnectionState::Connected);
+            setUiConnectionProgress(&window,UiConnectionState::Connecting);
+            fiveOk=fiveOk&&fiveState(UiConnectionState::Connected,true)&&
+                trackState(UiConnectionState::Connecting,true);
+            setUiConnectionProgress(&window,UiConnectionState::Connected);
+            updateUiConnectionProgress(fiveTrack,UiConnectionState::Disconnected);
+            fiveOk=fiveOk&&fiveState(UiConnectionState::Disconnected,false)&&
+                trackState(UiConnectionState::Connected,true);
+            setUiConnectionProgress(&window,UiConnectionState::Disconnected);
+            fiveOk=fiveOk&&trackState(UiConnectionState::Disconnected,false);
+            logSmoke(fiveOk?QStringLiteral("INDEPENDENT_5AS_CONNECTION_PROGRESS_PASS"):
+                            QStringLiteral("INDEPENDENT_5AS_CONNECTION_PROGRESS_FAIL"));
+            ok=ok&&fiveOk;
+        }
+        if(!settingsOnly){
             auto *option=window.findChild<QComboBox*>(QStringLiteral("defaultEcuSelection"));
             auto *summary=window.findChild<SummaryTab*>();
             auto *reset=window.findChild<QPushButton*>(QStringLiteral("m_resetECUButton"));
