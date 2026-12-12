@@ -203,6 +203,7 @@ private:
     Logger *m_logger;
     QObject *m_structuredLogReceiver=nullptr;
     QObject *m_iac2JLogReceiver=nullptr;
+    QObject *m_legacySignalLogReceiver=nullptr;
     bool m_final2JLogDrain=false;
     bool m_final2JLogError=false;
 
