@@ -1225,3 +1225,12 @@ Conclusion : activation indépendante non démontrée ; aucun raccordement nouve
 - Pages PSCAN effectivement retrouvées : https://pscan.uk/features/mems16.html, https://pscan.uk/features/mems19.html, https://pscan.uk/features/mems2j.html : fonction d'apprentissage EMS du 5AS annoncée pour chacune des trois familles. Recoupement de la disponibilité de la fonction, déjà consignée au lot 71 ; ne pas compter comme nouvelle commande.
 - Le retour matériel à un état initial non associé et sa récupération après échec restent non validés. Les essais répétés de communication, de refus et de résultat déjà associé peuvent être réalisés sur des réponses synthétiques sans modifier le matériel ; ils ne remplacent pas une validation physique d'une association nouvelle.
 - Aucun raccordement nouveau, aucune modification du programme, de la DLL, de la disposition, du workflow ni run. Aucun résultat matériel déclaré. 24/27 lignes historiques inchangées.
+
+
+## Lot 73 — analyse statique du fichier MEMS Mapper fourni
+
+12 décembre 2026. Priorité utilisateur : terminer le 1.9 d'abord, puis le 1.6, sans imposer une routine commune. MEMS3 suspendu.
+- Fichier réellement disponible et lu dans le conteneur : MemsMapper.EU3.64.exe, PE32+ Windows x86-64, 38 013 263 octets, SHA-256 c9e1ec436b41693432020397809cd4bcdf9218d97167cdc7ddaeba08cc67b2be. Extraction locale des chaînes ASCII et UTF-16LE, aucune exécution.
+- Symboles de méthodes identifiés : TMems19.LearnImmobiliserCode et TMems19.GetImmobiliserStatus. Le symbole de base TMems.LearnImmobiliserCode et celui de TMems.GetImmobiliserStatus sont également présents. Ceci établit l'existence des méthodes nommées, pas le détail du protocole ni le résultat sur un ECU réel.
+- Descriptions internes du logiciel : codage antidémarrage annoncé pour 1.9, 1.6 NA et 1.6 Turbo. Les textes de résultat distinguent le code précédemment appris reconnu du nouveau code appris ; ils décrivent aussi l'absence de code valide, un code différent, les anomalies de liaison, un résultat en attente et les délais dépassés. Les textes sont des ressources globales : leur affectation exacte à chaque génération reste à vérifier.
+- Le retour à l'état initial et la récupération après échec ne sont pas démontrés par cette extraction. Pas de preuve nouvelle de la commande d'association exploitable, pas de raccordement effectué. Aucune modification du programme, DLL, affichage, workflow, nouveau run ni publication. 24/27 lignes historiques inchangées.
