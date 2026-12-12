@@ -456,3 +456,21 @@ Sources : rc5protocol.h, rc5protocol_test.cpp, othercontrolunitstab.h ; registre
 | Variantes et câbles | Vérifier le boîtier réellement monté et la ligne de diagnostic ; RC5 n'est pas tous les SRS Rover/MG |
 
 Ne pas intervenir sur les circuits pyrotechniques. Contrôler le diagnostic sans déclenchement ni simulation d'activation d'airbag. Distinguer compilation, test synthétique et essai réel. Aucun run, aucune modification DLL, affichage, commandes, version ou publication. Le tableau des 27 fonctions de configuration reste 24/27 ; ce plan étend le périmètre de validation sans compter les tâches nouvelles comme terminées.
+
+
+## Lot 20 — P5AS-01 : preuve constructeur de configuration par véhicule et limites du réglage individuel
+
+Base de travail : 83f801d44d5e78327d3618b05b63434297567000 (run 383 déjà lancé, non modifié). 12 décembre 2026.
+
+- Nouvelle preuve primaire : bulletin Rover 0030, édition 1, référence R8101bu du 01/10/1997, pages 1–2, consultées visuellement dans https://www.uscars.biz/uscars/mini-documents/Rave_CD_Mini_Tech_Bulletins.pdf#page=39 (pages PDF 39–40). Rover indique que deux références non préprogrammées remplacent de nombreuses variantes préprogrammées, avec configuration par modèle et territoire via TestBook. Le bulletin distingue la génération à deux connecteurs (gris 26 voies et blanc 12 voies, parfois inutilisé), et précise l'introduction sur Mini dès MY95, VIN de départ 103113. Il ne publie ni commande de configuration individuelle du verrouillage, ni format des données.
+- Manuel atelier Rover 200 1995–1999, opération 86.26.01 : https://workshop-manuals.com/rover/200/electrical/repairs/central_door_locking_cdl_ecu/ confirme le calculateur commun alarme et centralisation. Cela ne démontre pas un paramètre individuel équivalent au descripteur 10AS.
+- Bulletin Rover 25/MG ZR reproduit à https://rimmerbros.com/c/MG-Rover-200-25-MG-ZR-Vehicle-Information : une incompatibilité de configuration ZCS peut affecter le superverrouillage. Preuve que le codage véhicule affecte cette fonction, pas preuve d'un réglage indépendant de centralisation.
+- La documentation Faultmate SM034, version 1.22, distingue les essais de sorties et les 32 blocs de codage destinés aux variantes véhicule. Aucun champ nommé de centralisation dans sa liste des réglages généraux. Ne pas déduire une absence matérielle de la fonction d'un connecteur non utilisé ou d'une absence d'action mécanique. Ne pas transposer les descripteurs 0B/10AS.
+- P5AS-01 reste ouvert : le paramètre individuel, son existence sur chaque variante et son encodage ne sont pas établis. Prochaine source utile : documentation technique spécifique du réglage ou résultat diagnostic de référence d'un atelier agréé pour le boîtier concerné. Les tests de sorties existants restent distincts.
+
+### Vérification complémentaire de P5AS-02 et P5AS-03 (sans les déclarer achevés)
+
+- P5AS-02 : manuel électrique Rover 200 1996–1999 https://workshop-manuals.com/rover/200-electrical-library/description_and_operation/anti_theft_and_engine_immobilisation_operation/the_perimetric_alarm/ indique une durée de sonnerie de 25–30 secondes en alarme normale. Ce n'est pas une durée de test de sortie, ni le codage continu/pulsé. Faultmate confirme le réglage sonore mais n'en publie pas l'encodage.
+- P5AS-03 : nouvelle divergence à prendre en compte : le Diagnose-Handbuch, pages imprimées 19 et 25 (https://doczz.net/doc/6117716/diagnosehandbuch---miniscene-unterfranken), indique quatre derniers déclenchements lisibles par TestBook pour les Rover 200 et 400 5AS. Faultmate SM034 annonce cinq événements. La différence peut relever de la version de boîtier ou du logiciel de diagnostic ; aucune cause n'est prouvée. Le futur décodeur ne devra pas imposer cinq événements à toutes les variantes et devra distinguer événement absent, inconnu et non lu. Aucune trame spécifique établie.
+
+Bilan : 24/27 lignes de configuration raccordées, 3/27 non intégrées. P5AS-01/02/03 restent ouvertes ; aucun changement de statut du plan 19. Pas de modification de code, d'affichage, de DLL, de workflow ou de version. Aucun nouveau run ni publication. Le prochain lot doit privilégier une source technique nouvelle plutôt que répéter la lecture des deux exécutables.
