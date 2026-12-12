@@ -366,6 +366,13 @@ public:
                     refreshEngineImmobiliserButton();
                     showEngineImmobiliserResult(report);
                 });
+            QObject::connect(m_engine.data(),&MEMSInterface::legacySignalReadFinished,this,
+                [this](quint64 token,const QVariantMap &report){
+                    if(!m_legacySignalToken||token!=m_legacySignalToken)return;
+                    m_legacySignalToken=0;
+                    refreshEngineImmobiliserButton();
+                    showEngineImmobiliserResult(report);
+                });
         }
         auto *engineRefresh=new QTimer(this);
         engineRefresh->setInterval(250);
@@ -382,6 +389,7 @@ public:
     ~OtherControlUnitsTab() override
     {
         if(m_engine&&m_engineImmobiliserToken)m_engine->cancel2JDiscreteTest(m_engineImmobiliserToken);
+        if(m_engine&&m_legacySignalToken)m_engine->cancelLegacySignalRead(m_legacySignalToken);
         if(m_worker)m_worker->requestCancel();
         m_rc5Thread.quit();
         m_rc5Thread.wait();
@@ -1045,18 +1053,20 @@ private:
     }
     void refreshEngineImmobiliserButton()
     {
-        const bool available=engineImmobiliserConnected()&&!m_engineImmobiliserToken;
-        m_engineImmobiliserTest->setEnabled(available);
+        const bool idle=!m_engineImmobiliserToken&&!m_legacySignalToken;
+        const bool available=engineImmobiliserConnected()&&idle;
+        m_engineImmobiliserTest->setEnabled(available||
+            (idle&&m_engine&&m_engine->legacySignalReadAvailable()));
         // No second PC connection or known firmware is required: the 5AS
         // communicates with the engine ECU on its existing physical line.
         m_engineImmobiliserAssociate->setEnabled(available&&!m_plipLearning&&!m_5asBusy);
     }
     void associateEngineImmobiliser()
     {
-        if(!engineImmobiliserConnected()||m_engineImmobiliserToken||m_plipLearning||m_5asBusy)return;
+        if(!engineImmobiliserConnected()||m_engineImmobiliserToken||m_legacySignalToken||m_plipLearning||m_5asBusy)return;
         if(QMessageBox::question(this,QStringLiteral("MEMS 2J"),I18n::text(297761003),
                 QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;
-        if(engineImmobiliserConnected()&&!m_engineImmobiliserToken&&!m_plipLearning&&!m_5asBusy)
+        if(engineImmobiliserConnected()&&!m_engineImmobiliserToken&&!m_legacySignalToken&&!m_plipLearning&&!m_5asBusy)
             m_engineImmobiliserToken=m_engine->request2JImmobiliserAssociation(EcuCommunicationLog::currentPath());
         refreshEngineImmobiliserButton();
         if(!m_engineImmobiliserToken)
@@ -1064,7 +1074,32 @@ private:
     }
     void testEngineImmobiliser()
     {
-        if(!engineImmobiliserConnected()||m_engineImmobiliserToken)return;
+        if(!m_engine||m_engineImmobiliserToken||m_legacySignalToken)return;
+        if(m_engine->legacySignalReadAvailable()){
+            const auto family=m_engine->ecuFamily();
+            const QString title=family==MemsEcuFamily::Mems19?QStringLiteral("MEMS 1.9"):QStringLiteral("MEMS 1.3 / 1.6");
+            const QString path=EcuCommunicationLog::currentPath();
+            const auto instruction=immobiliserText(
+                "Moteur arrêté. Maintenez l’alimentation et la communication du calculateur. Cette lecture utilise le mode diagnostic existant. Une reconnexion moteur sera tentée après la lecture.",
+                "Engine stopped. Maintain ECU power and communication. This read uses the existing diagnostic mode. An engine ECU reconnection will be attempted after the read.",
+                "Motor aus. Stromversorgung und Kommunikation des Steuergeräts aufrechterhalten. Diese Abfrage nutzt den bestehenden Diagnosemodus. Danach wird eine erneute Verbindung zum Motorsteuergerät versucht.",
+                "Motore spento. Mantenere alimentazione e comunicazione della ECU. La lettura usa la modalità diagnostica esistente. Dopo la lettura verrà tentata la riconnessione alla ECU motore.",
+                "Motor parado. Mantenga la alimentación y la comunicación de la ECU. La lectura utiliza el modo de diagnóstico existente. Después se intentará reconectar la ECU del motor.",
+                "Motor parado. Mantenha a alimentação e a comunicação da ECU. A leitura utiliza o modo de diagnóstico existente. Depois será tentada a reconexão à ECU do motor.",
+                "Motor uit. Behoud de voeding en communicatie van de ECU. Deze uitlezing gebruikt de bestaande diagnosemodus. Daarna wordt geprobeerd de motor-ECU opnieuw te verbinden.",
+                "エンジン停止。ECUの電源と通信を維持してください。既存の診断モードで読み出しを行います。読み出し後にエンジンECUへの再接続を試みます。");
+            if(QMessageBox::question(this,title,instruction,
+                QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;
+            if(m_engine&&m_engine->ecuFamily()==family&&EcuCommunicationLog::currentPath()==path&&
+                !m_engineImmobiliserToken&&!m_legacySignalToken)
+                m_legacySignalToken=m_engine->requestLegacySignalRead();
+            refreshEngineImmobiliserButton();
+            if(!m_legacySignalToken)showEngineImmobiliserResult(QVariantMap{
+                {QStringLiteral("legacy_read"),true},{QStringLiteral("legacy_family"),title},
+                {QStringLiteral("signal_test_state"),QStringLiteral("not_performed")}});
+            return;
+        }
+        if(!engineImmobiliserConnected())return;
         const auto instruction=immobiliserText(
             "Moteur arrêté. Coupez le contact en conservant l’alimentation permanente du calculateur. Confirmez pour lire son état et tester le signal 5AS. Si la communication est perdue, aucun état ne sera déduit.",
             "Engine stopped. Switch the ignition off while keeping permanent ECU power. Confirm to read its status and test the 5AS signal. If communication is lost, no status will be inferred.",
@@ -1083,6 +1118,8 @@ private:
     void showEngineImmobiliserResult(const QVariantMap &report)
     {
         const auto tr=immobiliserText;
+        const bool legacy=report.value(QStringLiteral("legacy_read")).toBool();
+        const QString title=legacy?report.value(QStringLiteral("legacy_family"),QStringLiteral("MEMS 1.3 / 1.6 / 1.9")).toString():QStringLiteral("MEMS 2J");
         const bool interrupted=report.value(QStringLiteral("interrupted")).toBool();
         QString text=tr("État de sécurité du calculateur : ","ECU security status: ",
             "Sicherheitszustand des Steuergeräts: ","Stato di sicurezza ECU: ",
@@ -1109,7 +1146,7 @@ private:
         else text+=report.value(QStringLiteral("security_input_high")).toBool()?
             tr("Haut","High","High","Alto","Alto","Alto","Hoog","高"):
             tr("Bas","Low","Low","Basso","Bajo","Baixo","Laag","低");
-        if(interrupted||!report.contains(QStringLiteral("security_status_raw")))
+        if(!legacy&&(interrupted||!report.contains(QStringLiteral("security_status_raw"))))
             text+=QStringLiteral("\n\n")+tr("Lecture non confirmée. Vérifiez la connexion au calculateur.",
                 "Read not confirmed. Check the ECU connection.","Lesung nicht bestätigt. Steuergeräteverbindung prüfen.",
                 "Lettura non confermata. Verificare la connessione ECU.","Lectura no confirmada. Compruebe la conexión de la ECU.",
@@ -1185,7 +1222,17 @@ private:
             "Diagnostics only. No security change or starting test.","Nur Diagnose. Keine Sicherheitsänderung oder Startprüfung.",
             "Solo diagnosi. Nessuna modifica di sicurezza o prova di avviamento.","Solo diagnóstico. Sin cambio de seguridad ni prueba de arranque.",
             "Só diagnóstico. Sem alteração de segurança ou teste de arranque.","Alleen diagnose. Geen beveiligingswijziging of starttest.","診断のみ。セキュリティ状態の変更や始動試験は行いません。");
-        QMessageBox::information(this,QStringLiteral("MEMS 2J"),text);
+        if(legacy&&report.value(QStringLiteral("legacy_exchange_attempted")).toBool())
+            text+=QStringLiteral("\n\n")+tr(
+                "La reprise des mesures moteur n’est pas encore confirmée.",
+                "Resumption of engine measurements is not yet confirmed.",
+                "Die Wiederaufnahme der Motormesswerte ist noch nicht bestätigt.",
+                "La ripresa delle misure del motore non è ancora confermata.",
+                "La reanudación de las mediciones del motor aún no está confirmada.",
+                "A retoma das medições do motor ainda não foi confirmada.",
+                "De hervatting van de motormetingen is nog niet bevestigd.",
+                "エンジン測定の再開はまだ確認されていません。");
+        QMessageBox::information(this,title,text);
     }
 
     void set5AsStatus(int key,const QString &arg=QString())
@@ -1949,7 +1996,7 @@ private:
     QPushButton *m_engineImmobiliserAssociate=nullptr;
     QPushButton *m_engineImmobiliserEnable=nullptr;
     QPushButton *m_engineImmobiliserDisable=nullptr;
-    quint64 m_engineImmobiliserToken=0;
+    quint64 m_engineImmobiliserToken=0,m_legacySignalToken=0;
 
     // Lucas 5AS owns its independent thread/serial port/diagnostic workspace.
     QThread m_5asThread;
