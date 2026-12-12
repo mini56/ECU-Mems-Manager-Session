@@ -1,4 +1,4 @@
-# Suivi de la configuration Lucas 5AS — lots 01–15 — 12 décembre 2026
+# Suivi de la configuration Lucas 5AS — lots 01–16 — 12 décembre 2026
 
 Base : branche fix/session380-traductions-integrales, commit 8e31d37c9c24d527f63f612a6c77030adf58af61.
 Sources analysées localement, sans exécuter les binaires :
@@ -346,3 +346,21 @@ Autorisation explicite utilisateur : ne pas substituer une durée arbitraire aux
 - Six nouveaux textes par langue (297762180–297762185), soit 48 entrées ; six textes du lot 14 actualisés par langue pour supprimer la référence à une impulsion automatique. Total 86 clés par langue, 688 entrées cumulées.
 
 Bilan configuration inchangé : 24/27 lignes, trois fonctions de configuration encore non intégrées. Les trois sorties de verrouillage sont raccordées en marche/arrêt mais non testées sur le banc. Aucun run ni compilation ni modification DLL, workflow, version ou publication.
+
+## Lot 16 — essais sur véhicule et limites des temporisations
+
+Base : 78ebd0d8a4d99dda806822d6875b61a118734c37. Demande utilisateur : les essais doivent aussi pouvoir être validés sur la Mini, sans durée arbitraire ni restriction injustifiée au banc.
+
+Sources publiques relues le 12 décembre 2026 :
+- https://www.blackbox-solutions.com/site/product?sku=SM034, rubrique Outputs : tests ON/OFF séparés pour serrures, feux, LED et avertisseur. Aucun délai constructeur de forçage moteur indiqué.
+- https://andrewrevill.co.uk/MEMS3LucasImmobiliserSupported.htm, rubrique Test Outputs : forçage ON/OFF. Aucune durée admissible de maintien du moteur de serrure établie.
+- https://www.theminiforum.co.uk/forums/topic/351341-remote-central-locking-keyless-entry-kit-that-will-work-with-rover-fob/ : retour d'expérience sur un 5AS de rechange indiquant environ une seconde en fonctionnement normal, pas une spécification constructeur ni une preuve de limitation en mode test.
+- https://doczz.net/doc/6117716/diagnosehandbuch---miniscene-unterfranken : tableau Mini 5AS et TestBook. Ne démontre pas la présence de moteurs de centralisation sur la Mini de l'utilisateur.
+
+Décision : suppression de la mention exclusive « banc » dans les textes des commandes de verrouillage. Les mêmes commandes sont utilisées pour le diagnostic sur véhicule équipé ; aucune détection de banc ou liste de firmwares n'est introduite. Les trois couples Marche/Arrêt, la gestion d'erreur et l'interdiction de chevauchement restent inchangés. Pour un moteur réel, ne pas maintenir une sortie forcée ; vérifier au préalable sa durée admissible et le comportement de la sortie en mode diagnostic, à défaut effectuer le contrôle électrique avec charges témoins adaptées. Ne pas prétendre que le 5AS limite automatiquement la durée d'un forçage. Sur véhicule immobilisé, moteur arrêté, vérifier que les équipements sont présents, garder un accès mécanique, ne laisser personne enfermé, vérifier le retour à l'état normal. Une sortie absente ne constitue pas un échec de la communication.
+
+Les 900 ms existantes des trois autres tests restent une durée d'interface historique et non une valeur constructeur. Ne pas les présenter comme validées. Aucun délai de substitution ajouté, aucune calibration du boîtier modifiée.
+
+Contrôles prévus : banc — mesurer la durée et les niveaux des sorties en fonctionnement normal et en diagnostic, contrôler l'arrêt effectif ; véhicule — vérifier les sorties effectivement installées, les états réels et le retour à l'état normal. Tant que la durée admissible du moteur et le comportement de forçage ne sont pas établis, la validation sous charge moteur reste ouverte. Le logiciel ne fournit pas de preuve d'action physique à partir d'une transmission série.
+
+Traductions : actualisation de six clés existantes par langue (174, 178, 179, 181, 182, 183 de la série 297762xxx) dans les huit langues. Aucune nouvelle clé, 688 entrées cumulées. Aucun changement de disposition, protocole, DLL, workflow, numéro de version ou publication. Aucun run ou compilation lancé. Bilan inchangé 24/27 lignes de configuration, trois fonctions de configuration encore ouvertes.

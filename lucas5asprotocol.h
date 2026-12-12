@@ -63,7 +63,8 @@ private:
 // Normal-mode output tests: the original three are documented by
 // RoverMEMS. Lot 14 identifies three further 5AS motor-output tests
 // in both Revill executables (5AS-specific branches, not 10AS).
-// Locking tests are intended for an isolated bench with indicator loads.
+// The same diagnostic command pairs apply on bench and on equipped vehicles.
+// A forced output does not establish a safe motor energisation duration.
 enum class KnownOutput : quint8 {
     DoorUnlock=1, DoorLock=3, Superlock=7,
     Horn=8, ImmobiliserLed=9, Hazards=13
