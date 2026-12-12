@@ -26,6 +26,8 @@
 #include <QProcess>
 #include <QEventLoop>
 #include <QLayout>
+#include <QListWidget>
+#include <QTabWidget>
 #include "uishell.h"
 #include <QStringList>
 #include "splashprogress.h"
@@ -576,17 +578,52 @@ int main(int argc, char *argv[])
     QTimer::singleShot(0,&window,[&](){
         qInfo()<<"STARTUP_WINDOW_READY_MS"<<startupClock.elapsed();
         if(!startupProbe.isEmpty()){
-            if(!window.property("uiShellReady").toBool()||!uiShellNavigationReady(&window,true)){
+            auto *tabs=window.findChild<QTabWidget*>(QStringLiteral("Tab_main"));
+            auto *nav=window.findChild<QListWidget*>(QStringLiteral("uiRebuildNav"));
+            const bool shellReady=window.property("uiShellReady").toBool();
+            const bool navigationReady=uiShellNavigationReady(&window,true);
+            const int tabCount=tabs?tabs->count():-1;
+            const int navCount=nav?nav->count():-1;
+            // Keep the installed-startup diagnostic separate from the success marker.
+            // Report the actual geometry and all entries, including on failure.
+            QStringList report;
+            report << QStringLiteral("platform=%1 window=%2x%3 shell=%4 navigation=%5 tabs=%6 sidebar=%7")
+                         .arg(QGuiApplication::platformName()).arg(window.width()).arg(window.height())
+                         .arg(shellReady).arg(navigationReady).arg(tabCount).arg(navCount);
+            if(auto *screen=QGuiApplication::primaryScreen())
+                report << QStringLiteral("screenAvailable=%1x%2").arg(screen->availableGeometry().width()).arg(screen->availableGeometry().height());
+            if(nav){
+                const QRect viewport=nav->viewport()->rect();
+                report << QStringLiteral("viewport=%1x%2 current=%3 selected=%4 visible=%5")
+                             .arg(viewport.width()).arg(viewport.height()).arg(nav->currentRow())
+                             .arg(nav->selectedItems().size()).arg(nav->isVisibleTo(&window));
+                for(int i=0;i<navCount;++i){
+                    auto *item=nav->item(i);
+                    if(!item)continue;
+                    const QRect rect=nav->visualItemRect(item);
+                    report << QStringLiteral("row=%1 y=%2 height=%3 visible=%4 hidden=%5 label=%6 tab=%7")
+                                 .arg(i).arg(rect.y()).arg(rect.height()).arg(rect.intersects(viewport))
+                                 .arg(item->isHidden()).arg(item->text())
+                                 .arg(tabs&&i<tabCount?tabs->tabText(i):QString());
+                }
+            }
+            QSaveFile diagnostic(startupProbe+QStringLiteral(".diagnostic"));
+            if(diagnostic.open(QIODevice::WriteOnly)){
+                const QByteArray bytes=report.join(QLatin1Char('\n')).toUtf8();
+                if(diagnostic.write(bytes)==bytes.size())diagnostic.commit();
+            }
+            if(!shellReady||!navigationReady){
                 qCritical()<<"REAL_STARTUP_NAVIGATION_FAILED";
                 window.setProperty("ecuSkipExitConfirmation",true);
                 app.exit(31);
                 return;
             }
-            qInfo()<<"REAL_STARTUP_NAVIGATION_PASS"<<16;
+            qInfo()<<"REAL_STARTUP_NAVIGATION_PASS"<<navCount;
             QSaveFile marker(startupProbe);
             if(marker.open(QIODevice::WriteOnly)){
                 const QByteArray payload=QByteArray::number(startupClock.elapsed())+"\n"+
-                    (memsPreparedReferenceRoot().isEmpty()?"fallback":"prepared")+"\nmenu=16\n";
+                    (memsPreparedReferenceRoot().isEmpty()?"fallback":"prepared")+"\nmenu="+
+                    QByteArray::number(navCount)+"\n";
                 if(marker.write(payload)==payload.size())marker.commit();
             }
         }
