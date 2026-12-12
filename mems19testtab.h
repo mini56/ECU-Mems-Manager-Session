@@ -534,7 +534,14 @@ private:
 
     void beginNormalReads()
     {
-        if (!m_running) return;
+        if (!m_running || m_step != Step::F0) return;
+        // The worker is authoritative; a displayed mode alone is not proof
+        // that the current transport still permits normal acquisition.
+        if (m_readMode != QStringLiteral("diagnostic") || !m_mems ||
+            !m_mems->instrumentNormalMode()) {
+            failTest(I18n::text(19067));
+            return;
+        }
         m_step = Step::NormalReads; m_normalReadStart = m_readCount;
         setState(m_reads, I18n::text(19059), StateColor::Warning); setInstruction(I18n::text(19005).arg(I18n::text(19035)));
         appendEvent(QStringLiteral("STEP"), QStringLiteral("normal-polling-validation"), true); armTimeout(Step::NormalReads, 12000);
@@ -669,7 +676,12 @@ private:
         afterStep(expected, milliseconds, [this, expected]() {
             if (expected == Step::D1) { m_partial = true; setState(m_d1, I18n::text(19051), StateColor::Warning); requestD2(); }
             else if (expected == Step::D2) { m_partial = true; setState(m_d2, I18n::text(19051), StateColor::Warning); requestF0(); }
-            else if (expected == Step::F0) { m_partial = true; setState(m_f0, I18n::text(19051), StateColor::Warning); beginNormalReads(); }
+            else if (expected == Step::F0) {
+                m_partial=true;
+                m_readMode=QStringLiteral("unknown");
+                setState(m_f0,I18n::text(19051),StateColor::Warning);
+                failTest(I18n::text(19067));
+            }
             else if (expected == Step::Injection) injectionTimeout();
             else if (expected == Step::BenchMode4) failTest(I18n::text(19062));
             else if (expected == Step::BenchRestoreReads) failTest(I18n::text(19067));
@@ -890,7 +902,11 @@ private:
             m_readMode=decoded.isEmpty()?QStringLiteral("unknown"):decoded;
             const bool diagnostic=mode==MemsDiagnosticMode::Normal;
             setState(m_f0, decoded.isEmpty() ? hex : QStringLiteral("%1  [%2]").arg(decoded, hex), diagnostic ? StateColor::Good : StateColor::Warning);
-            if (!diagnostic) m_partial = true; if (m_running && m_step == Step::F0) beginNormalReads();
+            if(!diagnostic)m_partial=true;
+            if(m_running && m_step==Step::F0){
+                if(diagnostic)beginNormalReads();
+                else failTest(I18n::text(19067));
+            }
         }
     }
 
