@@ -287,6 +287,8 @@ inline QVariantMap packetValues(const Lucas5AsProtocol::StatusPacket &p)
     data.insert(QStringLiteral("doors"),rawBit(p.doors));
     data.insert(QStringLiteral("possibleBoot"),rawBit(p.possibleBoot));
     data.insert(QStringLiteral("model"),p.unitDescription);
+    // Descriptor-derived levels are kept separately from existing fields.
+    data.insert(QStringLiteral("revillInputLevels"),p.revillInputLevels);
     data.insert(QStringLiteral("serial"),QString::fromLatin1(
         p.serialLittleEndian.toHex(' ').toUpper()));
     for(int n=0;n<4;++n)
@@ -399,12 +401,18 @@ public slots:
     }
     void readNamedConfiguration(const QString &path)
     {
-        QFile file(path);
         Lucas5AsConfiguration::Settings settings;
-        const bool ok=file.open(QIODevice::ReadOnly) && file.size()>0 &&
-            file.size()<=4096 &&
-            Lucas5AsConfiguration::parseNamedSettingsSnapshot(file.read(4097),&settings);
+        const bool ok=loadNamedSettings(path,&settings);
         emit namedConfigurationRead(ok,ok?configurationPresentation(settings):QVariantMap());
+    }
+    // Compare two previously saved named configurations, without opening
+    // the serial port or exposing raw EEPROM / identity information.
+    void compareNamedConfigurations(const QString &beforePath,const QString &afterPath)
+    {
+        Lucas5AsConfiguration::Settings before,after;
+        const bool ok=loadNamedSettings(beforePath,&before) &&
+                      loadNamedSettings(afterPath,&after);
+        emit namedConfigurationsCompared(ok,ok?Lucas5AsConfiguration::differences(before,after):QVariantMap());
     }
     void pulseOutput(int output)
     {
@@ -440,10 +448,18 @@ signals:
     void configurationImageRead(bool ok,const QVariantMap &fields);
     void namedConfigurationSaved(bool ok,const QString &path);
     void namedConfigurationRead(bool ok,const QVariantMap &fields);
+    void namedConfigurationsCompared(bool ok,const QVariantMap &differences);
     void fobLearningChanged(bool active,bool commandSent,
                             const QString &trace);
 
 private:
+    static bool loadNamedSettings(const QString &path,Lucas5AsConfiguration::Settings *settings)
+    {
+        QFile file(path);
+        return file.open(QIODevice::ReadOnly) && file.size()>0 &&
+            file.size()<=4096 &&
+            Lucas5AsConfiguration::parseNamedSettingsSnapshot(file.read(4097),settings);
+    }
     static QVariantMap configurationPresentation(const Lucas5AsConfiguration::Settings &settings)
     {
         QVariantMap fields=Lucas5AsConfiguration::values(settings);
