@@ -683,3 +683,27 @@ L'utilisateur demande de terminer successivement MEMS 1.6, MEMS 1.9, MEMS 2J, pu
 - P5AS-09 (MEMS1.3) reste exclu uniquement du chantier 5AS. RC5 et 10AS restent en attente de clôture du chantier 5AS actif, sans nouvel ordre de développement à ce stade.
 
 Aucune modification de code, DLL, interface, workflow ou version. Aucun nouveau run ni intervention sur SESSION 384.
+
+
+## Lot 32 — MEMS1.6 prioritaire : concordances fonctionnelles 1.6/1.9/2J
+
+12 décembre 2026. Base source contrôlée ae6a7996f08671c5dfaa8a2b687b0310f80d5d79. Précision utilisateur : intégrer les concordances démontrées entre versions sans abandonner l'ordre de clôture 1.6, 1.9, 2J ; MEMS3 reste un chantier séparé.
+
+### Preuves nouvelles
+- Fiches éditeur pscan https://pscan.uk/features/mems16.html, https://pscan.uk/features/mems19.html et https://pscan.uk/features/mems2j.html : le contenu indexé détaillé des trois fiches, consulté le 12/12, donne exactement la même fonction de lecture de l'entrée 5AS. La fiche 1.6 cite des essais sur Mini SPI, Rover 220, 220 Turbo, 820 Turbo et Caterham 7. Les ouvertures directes des pages 1.6/1.9 ont échoué, mais les résultats de recherche reproduisent la liste complète des fonctions. La preuve concerne la disponibilité fonctionnelle, pas une commande ni un encodage commun.
+- Andrew Revill, https://andrewrevill.co.uk/MEMS3FamiliesSupported.htm, page intégralement ouverte, sections 1.6, 1.9, 2J (lignes 99–161) : confirme pour chacune les fonctions de statut antidémarrage et de maintenance. Distingue ROSCO 1.6/1.9 et KWP2000 2J, ainsi que les interfaces physiques 1.6 à trois voies et 1.9/2J K-Line. Ne pas en déduire une identité des transactions spécifiques.
+- Sources Portman archivées dans rovermems-reference/i386-20230128 : ecu-1x.go l.38 et ecu-19.go l.47,116 appellent effectivement la même boucle ecu1xLoop ; ecu-1x-shared.go l.201,215,241,372 contient les parseurs communs des deux blocs de mesures classiques. Il s'agit d'une concordance d'implémentation réelle pour le dialogue général. Aucun champ explicitement nommé état d'entrée 5AS trouvé dans ces trois fichiers. Le partage de boucle ne démontre donc pas une commande supplémentaire commune.
+- Recoupement avec research/mems/COLIN_BOURASSA_PROTOCOLS_KLINE_VS_ROSCO_20261123.md l.40–41 : la DLL du projet partage le dialogue général tout en conservant le réveil spécifique 1.9. Ne pas modifier le transport ou les acquisitions existantes.
+
+### Matrice des concordances à conserver
+| Fonction | 1.6 | 1.9 | 2J |
+|---|---|---|---|
+| Diagnostic autonome du 5AS | Code commun existant | Code commun existant | Code commun existant |
+| Lecture d'entrée 5AS côté moteur | Fonction attestée, voie à établir | Fonction attestée, voie à établir | Déjà intégrée |
+| Statut antidémarrage moteur | Disponibilité attestée par Revill, sémantique à préciser | Idem | Déjà intégré |
+| Lecture des mesures générales | Boucle ROSCO commune | Boucle ROSCO commune | Transport distinct |
+| Gestion d'une absence de réponse ou donnée indisponible | Contrat de présentation commun à conserver | Idem | Code existant, précision des retours à corriger (lot 30) |
+
+Décision : la future présentation et le contrat de résultat peuvent partager les notions documentées, mais aucune valeur de sécurité ne sera déduite d'un champ général ni d'une réponse manquante. Les deux transports ROSCO doivent conserver leur initialisation respective. Les concordances constatées sont ajoutées au registre ; aucune nouvelle commande de diagnostic n'est établie ni intégrée dans ce lot. Pas de nouveau compteur de fonctions en doublon.
+
+P5AS-05 reste la priorité active. Prochain lot : rechercher uniquement la provenance de la lecture diagnostique de l'entrée 5AS sur MEMS1.6, avec recoupement 1.9 si une preuve nouvelle apparaît. Pas de retour aux CD, pas d'achat. 24/27 lignes historiques de configuration inchangées ; aucune modification de code, DLL, affichage, workflow ou version ; aucun nouveau run ni publication.
