@@ -1188,3 +1188,11 @@ Conclusion : activation indépendante non démontrée ; aucun raccordement nouve
 - Documentation MGF VVC MEMS2J, https://mgfcar.de/library/ENGINE_MANAGEMENT_SYSTEM_VVC_MEMS_2J.htm : lignes 7–11 et 48–52. Même principe de protection d'origine ; remise en service d'un calculateur de remplacement distincte de la sélection du réglage moteur.
 - Les documents ne décrivent pas une commande autonome d'activation de la protection interne. Ils corroborent les procédures déjà recensées, sans nouvelle preuve de protocole ; ne pas les compter comme une nouvelle fonction résolue.
 - Recherche TestBook Systeminfo inaccessible à la consultation ; aucune conclusion tirée de ce document. Aucune nouvelle commande ni raccordement établi. P5AS-05 reste actif ; P5AS-06/07 à terminer, 08 suspendu, 09 exclu. Aucun changement de code, DLL, affichage, workflow, nouveau run ni publication. 24/27 lignes historiques inchangées.
+
+
+## Lot 69 — contrôle du manuel ADS106 et critère de résultat
+
+12 décembre 2026. Périmètre 1.6, 1.9, 2J uniquement. MEMS3 suspendu.
+- Manuel ADS106 Rover, version 2.3 mai 2011, p.10–11, reproduction HTML effectivement consultée : https://manualzz.com/doc/22743368/rover-mg--75--mini--100--200--400--mg-f--45--mems-1.6--1.... (lignes 831–901). La fonction de remise en service moteur « RE-CODE ECU » est proposée pour les trois générations étudiées. Le résultat documenté distingue notamment un code déjà identique au code mémorisé. Ce résultat n'est pas une preuve d'activation de la protection interne ; il ne faut pas l'interpréter comme telle.
+- Le document ne fournit pas de commande autonome d'activation ni de contrat de réponse pour celle-ci. Les preuves de disponibilité de l'association sont désormais suffisantes sur le plan documentaire ; inutile de multiplier les manuels qui les répètent. TestBook_Systeminfo.pdf sur allbrit.de demeure inaccessible à la consultation, aucun résultat déduit.
+- Bilan : aucun raccordement nouveau. Le bouton d'activation reste non fonctionnel, la fonction d'association 2J existante reste à valider physiquement. Ne pas ajouter de commande par hypothèse ni confondre une association et une activation. Aucun code, DLL, affichage, workflow, nouveau run ni publication. 24/27 lignes historiques inchangées.
