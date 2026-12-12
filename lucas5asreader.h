@@ -8,6 +8,8 @@
 #include "lucas5asprotocol.h"
 #include "lucas5asconfiguration.h"
 #include <QFile>
+#include <QFileInfo>
+#include <QSaveFile>
 
 #include <QByteArray>
 #include <QElapsedTimer>
@@ -352,26 +354,57 @@ public slots:
             emit statusRead(true,Lucas5AsReader::packetValues(status),trace);
         else emit statusRead(false,QVariantMap(),trace);
     }
-    // Independent, local analysis of an explicitly selected 5AS image.
-    // Never log, retain or return the raw image. No serial traffic.
+    // Independent, bounded local operations; the cancellation flag for a
+    // serial disconnect must not disable later offline file analysis.
+    // Caller selects a known 5AS image. No raw image returned or logged.
     void readConfigurationImage(const QString &path)
     {
         QFile file(path);
         Lucas5AsConfiguration::Settings settings;
         QVariantMap fields,identity;
         bool ok=false;
-        if(!m_cancel.load(std::memory_order_relaxed) &&
-           file.open(QIODevice::ReadOnly) && file.size()==256){
+        if(file.open(QIODevice::ReadOnly) && file.size()==256){
             const QByteArray image=file.read(257);
             ok=Lucas5AsConfiguration::decode5AsImage(image,&settings) &&
-               Lucas5AsConfiguration::identification(image,&identity) &&
-               !m_cancel.load(std::memory_order_relaxed);
+               Lucas5AsConfiguration::identification(image,&identity);
             if(ok){
-                fields=Lucas5AsConfiguration::values(settings);
+                fields=configurationPresentation(settings);
+                const int count=Lucas5AsConfiguration::registeredRemoteCount(image);
+                if(count>=0)identity.insert(QStringLiteral("registeredRemoteCount"),count);
                 fields.insert(QStringLiteral("identification"),identity);
             }
         }
         emit configurationImageRead(ok,fields);
+    }
+    // Save a named-settings snapshot, not an EEPROM backup. Never replace
+    // the source image, nor silently overwrite an existing destination.
+    void saveNamedConfiguration(const QString &imagePath,const QString &destination)
+    {
+        QFile file(imagePath);
+        Lucas5AsConfiguration::Settings settings;
+        const QFileInfo target(destination);
+        bool ok=!destination.isEmpty() && !target.exists() && !target.isSymLink() &&
+            target.absoluteFilePath()!=QFileInfo(imagePath).absoluteFilePath() &&
+            file.open(QIODevice::ReadOnly) && file.size()==256 &&
+            Lucas5AsConfiguration::decode5AsImage(file.read(257),&settings);
+        if(ok){
+            const QByteArray data=Lucas5AsConfiguration::namedSettingsSnapshot(settings);
+            QSaveFile output(destination);
+            output.setDirectWriteFallback(false);
+            ok=output.open(QIODevice::WriteOnly) && output.write(data)==data.size();
+            if(ok)ok=output.commit();
+            else output.cancelWriting();
+        }
+        emit namedConfigurationSaved(ok,destination);
+    }
+    void readNamedConfiguration(const QString &path)
+    {
+        QFile file(path);
+        Lucas5AsConfiguration::Settings settings;
+        const bool ok=file.open(QIODevice::ReadOnly) && file.size()>0 &&
+            file.size()<=4096 &&
+            Lucas5AsConfiguration::parseNamedSettingsSnapshot(file.read(4097),&settings);
+        emit namedConfigurationRead(ok,ok?configurationPresentation(settings):QVariantMap());
     }
     void pulseOutput(int output)
     {
@@ -405,10 +438,19 @@ signals:
     void statusRead(bool ok,const QVariantMap &fields,const QString &trace);
     void outputTested(bool ok,int output,const QString &trace);
     void configurationImageRead(bool ok,const QVariantMap &fields);
+    void namedConfigurationSaved(bool ok,const QString &path);
+    void namedConfigurationRead(bool ok,const QVariantMap &fields);
     void fobLearningChanged(bool active,bool commandSent,
                             const QString &trace);
 
 private:
+    static QVariantMap configurationPresentation(const Lucas5AsConfiguration::Settings &settings)
+    {
+        QVariantMap fields=Lucas5AsConfiguration::values(settings);
+        fields.insert(QStringLiteral("ledTimingDisarmed"),Lucas5AsConfiguration::ledTiming(settings.ledPatternDisarmed));
+        fields.insert(QStringLiteral("ledTimingArmed"),Lucas5AsConfiguration::ledTiming(settings.ledPatternArmed));
+        return fields;
+    }
     void closeSession()
     {
         if(m_session){
