@@ -575,7 +575,7 @@ m_mems(0), m_diagnosticPanel(0), m_options(0), m_pleaseWaitBox(0), m_helpViewerD
   const QList<QPair<QString, quint8> > readCommands = {
       qMakePair(I18n::text(7003) /* EN: D0  • Identification */, quint8(0xD0)),
       qMakePair(I18n::text(7004) /* EN: D1  • Extended identifier */, quint8(0xD1)),
-      qMakePair(I18n::text(7005) /* EN: D2  • Security status */, quint8(0xD2)),
+      qMakePair(I18n::text(7005) /* EN: D2  • Immobiliser signal read */, quint8(0xD2)),
       qMakePair(I18n::text(7006) /* EN: F0  • Status session */, quint8(0xF0))
   };
 
@@ -4368,15 +4368,18 @@ void MainWindow::onProtocolResponse(quint8 command, QByteArray response)
   line += I18n::text(7072) /* EN:   TX: %1    RX: %2 */ .arg(commandText, rxHex);
 
   // Décodages utiles pour les commandes de session.
-  if (command == 0xF0 && !response.isEmpty())
+  if (command == 0xF0)
   {
-    const quint8 status = static_cast<quint8>(response.at(0));
+    // Use the same exact normalized reply as the serial worker.
+    const auto status=MemsProtocolSafety::modeFromNormalizedReply(
+        reinterpret_cast<const std::uint8_t*>(response.constData()),
+        static_cast<std::size_t>(response.size()));
     QString mode = I18n::text(7073) /* EN: unknown */;
-    if (status == 0x14)
+    if (status == MemsDiagnosticMode::Mode3)
       mode = QStringLiteral("3");
-    else if (status == 0x1E)
+    else if (status == MemsDiagnosticMode::Mode4)
       mode = QStringLiteral("4");
-    else if (status == 0x50)
+    else if (status == MemsDiagnosticMode::Normal)
       mode = QStringLiteral("5 / 6");
 
     if (m_protocolModeLabel)
@@ -4395,7 +4398,7 @@ void MainWindow::onProtocolResponse(quint8 command, QByteArray response)
   }
   else if (command == 0xD2 && !response.isEmpty())
   {
-    line += I18n::text(7077) /* EN:     [Security status received] */;
+    line += I18n::text(7077) /* EN:     [D2 diagnostic reply received] */;
   }
   else if (command == 0xD0 && !response.isEmpty())
   {

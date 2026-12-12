@@ -879,13 +879,16 @@ private:
         }
         else if (command == 0xF0)
         {
+            // Do not infer the mode from an arbitrary byte in a malformed reply.
+            const auto mode=MemsProtocolSafety::modeFromNormalizedReply(
+                reinterpret_cast<const std::uint8_t*>(response.constData()),
+                static_cast<std::size_t>(response.size()));
             QString decoded;
-            for (char c : response)
-            {
-                const quint8 v = quint8(c); if (v == 0x14u) decoded = QStringLiteral("mode3"); else if (v == 0x1Eu) decoded = QStringLiteral("injection"); else if (v == 0x50u) decoded = QStringLiteral("diagnostic");
-            }
-            if (!decoded.isEmpty()) m_readMode = decoded;
-            const bool diagnostic = decoded == QStringLiteral("diagnostic");
+            if(mode==MemsDiagnosticMode::Mode3)decoded=QStringLiteral("mode3");
+            else if(mode==MemsDiagnosticMode::Mode4)decoded=QStringLiteral("injection");
+            else if(mode==MemsDiagnosticMode::Normal)decoded=QStringLiteral("diagnostic");
+            m_readMode=decoded.isEmpty()?QStringLiteral("unknown"):decoded;
+            const bool diagnostic=mode==MemsDiagnosticMode::Normal;
             setState(m_f0, decoded.isEmpty() ? hex : QStringLiteral("%1  [%2]").arg(decoded, hex), diagnostic ? StateColor::Good : StateColor::Warning);
             if (!diagnostic) m_partial = true; if (m_running && m_step == Step::F0) beginNormalReads();
         }
