@@ -181,5 +181,16 @@
   "297762144": "Ausgangswerte im Projekt wiederhergestellt. Nichts auf das 5AS geschrieben.",
   "297762145": "Lesefehler oder ungültige Datei. Vorheriges Projekt beibehalten.",
   "297762146": "Die sechs Einstellungen erneut aus dem Steuergerät lesen und in einer neuen Datei speichern.",
-  "297762147": "Die ursprünglich geladenen Werte im lokalen Projekt wiederherstellen."
+  "297762147": "Die ursprünglich geladenen Werte im lokalen Projekt wiederherstellen.",
+  "297762148": "Nach Unterbrechung prüfen",
+  "297762149": "Die sechs neu gelesenen Einstellungen mit Original- und Zieldatei vergleichen. Kein Schreiben.",
+  "297762150": "Ursprüngliche Sicherung auswählen",
+  "297762151": "Zielkonfiguration auswählen",
+  "297762152": "Lesen fehlgeschlagen. Zustand unbekannt.",
+  "297762153": "Alle sechs Einstellungen entsprechen dem Original.",
+  "297762154": "Alle sechs Einstellungen entsprechen dem Ziel.",
+  "297762155": "Gemischter Zustand: Werte entsprechen teils dem Original, teils dem Ziel.",
+  "297762156": "Unerwartete Abweichung: Ein Wert weicht von beiden Referenzen ab.",
+  "297762157": "Die Referenzen sind identisch und stimmen mit den gelesenen Werten überein. Fortschritt nicht bestimmbar.",
+  "297762158": "Original / Ziel / Gelesener Wert"
 }
