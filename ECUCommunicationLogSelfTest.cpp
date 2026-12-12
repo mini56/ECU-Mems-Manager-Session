@@ -164,6 +164,33 @@ int main(int argc,char **argv)
     if(closedSession.closed()!=Outcome::Retry || closedSession.cancel() ||
        closedSession.startRetry() || !closedSession.idle())
         return fail(85,QStringLiteral("Operator cancellation must stop retry after worker closure"));
+    // Passive recovery witness is independent of the existing retry owner.
+    using ResumeResult=EcuAcquisitionResume::Result;
+    EcuAcquisitionResume resume;
+    if(resume.active()||resume.receipt(true,true,true)!=ResumeResult::None)
+        return fail(86,QStringLiteral("No recovery without an originating cycle"));
+    resume.begin();
+    resume.established();
+    if(resume.receipt(true,true,true)!=ResumeResult::None)
+        return fail(87,QStringLiteral("Closing session cannot confirm recovery"));
+    resume.retryAfterClose();
+    if(resume.receipt(true,true,true)!=ResumeResult::None)
+        return fail(88,QStringLiteral("Waiting for handshake is not recovery"));
+    resume.established();
+    if(resume.receipt(false,true,true)!=ResumeResult::None)
+        return fail(89,QStringLiteral("Invalid or non-normal receipt is not recovery"));
+    if(resume.receipt(true,false,true)!=ResumeResult::IncompleteContext||
+       resume.receipt(true,true,false)!=ResumeResult::ContextMismatch)
+        return fail(90,QStringLiteral("Different or unknown context cannot confirm recovery"));
+    if(resume.receipt(true,true,true)!=ResumeResult::Confirmed)
+        return fail(91,QStringLiteral("New ordinary receipt after handshake confirms recovery"));
+    resume.retryAfterClose();
+    if(resume.receipt(true,true,true)!=ResumeResult::None)
+        return fail(92,QStringLiteral("A failed retry must await a new handshake"));
+    resume.reset();
+    resume.established();
+    if(resume.active()||resume.receipt(true,true,true)!=ResumeResult::None)
+        return fail(93,QStringLiteral("Cancellation must not leak into later manual connection"));
     if(!EcuCommunicationLog::beginAttempt())return fail(26,QStringLiteral("New successful session trace failed"));
     EcuCommunicationLog::identify(QStringLiteral("MEMS-1.6"),QStringLiteral("AANMP002"));
     ecu_trace_bytes("TX",tx,sizeof(tx));
