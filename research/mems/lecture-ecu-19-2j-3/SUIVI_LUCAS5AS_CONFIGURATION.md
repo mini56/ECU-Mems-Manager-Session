@@ -1116,3 +1116,13 @@ Bilan : revue statique et corrections ciblées enregistrées, 53 ajouts et 9 sup
 | Annulation/échec | Aucun résultat positif périmé ; aucun succès de reprise annoncé si aucune nouvelle mesure n'est reçue |
 
 La validation du banc MEMS1.9 est distincte de celle du MEMS1.6 ; ne pas valider une génération par l'autre. Aucun essai physique n'a été exécuté dans ce lot. P5AS-05 demeure ouvert, P5AS-06 et P5AS-07 non clôturés, MEMS3 différé, MEMS1.3 hors périmètre de recherche, P5AS-01/02/03 inchangés (24/27). Aucun nouveau run ni changement de code, DLL ou affichage. Les essais de lecture ne comportent aucune programmation de sécurité ni actionnement. Ne pas entamer RC5 ou 10AS avant clôture du chantier actif.
+
+
+## Lot 62 — remontée des causes d'échec de connexion du 5AS autonome
+
+12 décembre 2026. Reprise de la lacune du lot 42 explicitement laissée ouverte au lot 44 ; pas de nouvelle recherche binaire. L'utilisateur surveille le RUN 386, dont le commit cible reste inchangé.
+- 32ab85dfaa4470a64287cba61d3c03597723e3ed : lucas5asreader.h, conserve le stade de l'échec et le code d'erreur QSerialPort avant fermeture. Distinction annulation, paramétrage série, ouverture, initialisation, réveil et réponse de diagnostic non confirmés. Signal du worker par port candidat refusé ; conservation de la trace disponible. Les dialogues, temporisations, conditions de réussite et autres appels au transport restent inchangés.
+- 58aefd9fd7082979c35ee2af92b3fd28f9349044 : othercontrolunitstab.h, motif traduit dans les huit langues et ajouté au journal 5AS existant. Aucun nouveau composant, aucune modification de disposition. Le code d'erreur ne démontre pas à lui seul un port occupé, un câble défectueux ou une panne ECU.
+- Relecture des deux fichiers et comparaison des commits réalisées. Pas de compilation ni de test matériel de cette correction. Cas de validation : port moteur occupé, autre port disponible, absence de réponse, annulation et refus d'ouverture ; vérifier que la session moteur et RC5 ne sont pas affectées. Ne pas déclarer P5AS-04/05 terminés. Les trois fonctions historiques restent ouvertes, 24/27 inchangés.
+
+Bilan : correction commune de diagnostic de connexion intégrée après le commit du RUN 386. Aucun nouveau run, aucune modification DLL, de disposition, de commande ECU ou de publication. Les résultats matériels restent à établir ; aucun passage anticipé au RC5/10AS.
