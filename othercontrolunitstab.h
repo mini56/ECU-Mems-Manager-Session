@@ -202,6 +202,9 @@ public:
         });
         QObject::connect(m_5asWorker,&Lucas5AsWorker::connectionChanged,this,
                          [this](bool connected,const QString &port){
+            // A late successful probe must not turn green after cancellation.
+            if(connected && m_5asCancelRequested)return;
+            const bool wasConnected=m_5asConnected;
             m_5asBusy=false;
             m_5asConnecting=false;
             m_5asConnected=connected;
@@ -230,7 +233,8 @@ public:
                 show5AsFields();
                 m_5asLiveActive=false;
                 if(m_5asLiveTimer)m_5asLiveTimer->stop();
-                set5AsStatus(m_5asActiveLockOutput>=0?297762183:(m_5asCancelRequested?16905:16902));
+                set5AsStatus(m_5asActiveLockOutput>=0?297762183:
+                    (wasConnected?16809:(m_5asCancelRequested?16905:16902)));
                 m_5asActiveLockOutput=-1;
                 m_5asCancelRequested=false;
             }
@@ -1694,6 +1698,13 @@ private:
     void disconnect5As()
     {
         if(!m_5asBusy && !m_5asConnected)return;
+        // Only cancel in-flight work after the closing request was accepted
+        // by the worker queue. Otherwise keep its real current state.
+        if(!QMetaObject::invokeMethod(m_5asWorker,"disconnectModule",
+                                  Qt::QueuedConnection)){
+            set5AsStatus(16904);
+            return;
+        }
         m_5asLiveActive=false;
         m_plipMonitoring=false;
         m_plipPendingConnect=false;
@@ -1703,12 +1714,6 @@ private:
         m_5asWorker->requestCancel();
         m_5asBusy=true;
         update5AsButtons();
-        if(!QMetaObject::invokeMethod(m_5asWorker,"disconnectModule",
-                                  Qt::QueuedConnection)){
-            m_5asBusy=false;
-            set5AsStatus(16904);
-            update5AsButtons();
-        }
     }
     void read5As()
     {
