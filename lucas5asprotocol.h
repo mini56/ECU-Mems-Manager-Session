@@ -151,7 +151,8 @@ inline QVariantMap decodeRevillInputLevels(const QByteArray &packet)
         {"passengerSillUpInput",15,5},
         {"bonnetSwitchInput",15,0},
         {"bootSwitchInput",14,5},
-        {"inertiaSwitchInput",14,6}
+        {"inertiaSwitchInput",14,6},
+        {"volumetricSensorInput",15,7} // Lot 07: matching type 0A descriptors; bench pending.
     };
     QVariantMap fields;
     if(packet.size()<2 || packet.size()>kMaxPacketBytes ||
