@@ -1126,3 +1126,14 @@ La validation du banc MEMS1.9 est distincte de celle du MEMS1.6 ; ne pas valider
 - Relecture des deux fichiers et comparaison des commits réalisées. Pas de compilation ni de test matériel de cette correction. Cas de validation : port moteur occupé, autre port disponible, absence de réponse, annulation et refus d'ouverture ; vérifier que la session moteur et RC5 ne sont pas affectées. Ne pas déclarer P5AS-04/05 terminés. Les trois fonctions historiques restent ouvertes, 24/27 inchangés.
 
 Bilan : correction commune de diagnostic de connexion intégrée après le commit du RUN 386. Aucun nouveau run, aucune modification DLL, de disposition, de commande ECU ou de publication. Les résultats matériels restent à établir ; aucun passage anticipé au RC5/10AS.
+
+
+## Lot 63 — annulation de connexion et confirmation de fermeture 5AS
+
+12 décembre 2026. RUN 386 terminé avec succès (commit 0557800e496e72520b183df512fe3055c2701d3c, artefact 16627565692 EXE x64 et huit langues). Ce résultat ne valide pas les modifications ultérieures des lots 62–63 ni le fonctionnement sur calculateur réel.
+- Risque identifié : l'échec d'une recherche annulée pouvait libérer les boutons avant traitement de la demande de fermeture déjà en file, permettant une nouvelle connexion trop tôt. Des résultats tardifs pouvaient également réactiver les commandes pendant la fermeture.
+- 4f1d765dc9f0673ecadfec3a275d9508a8cb944e et d10932f27f7eb79b4fe8342bf7037a32b8ce51e8 : distinction pure entre notification ordinaire et confirmation de fermeture explicite ; émission de cette dernière après fermeture effective du worker.
+- aab523e5e8c29e5f9ef4e5597fcbdfacd29fdeef : attente de la confirmation explicite, rejet des notifications ordinaires tardives pendant l'annulation, refus des demandes répétées de déconnexion et de réactivation du suivi pendant cette attente. Le journal conserve les traces disponibles. Pas de modification de la disposition ou de la connexion moteur.
+- cc48891095fd88e0562b234ac8028be240da9fe0 : quatre assertions synthétiques sur l'acceptation des notifications. Elles restent à compiler/exécuter ; la séquence réelle asynchrone reste à valider sur matériel.
+
+Bilan : correction de cycle de connexion autonome, aucun changement de commande ECU, DLL, affichage ou workflow ; aucun nouveau run ni publication. 24/27 lignes historiques inchangées ; P5AS-04/05 non clôturés, pas de passage anticipé au RC5/10AS.
