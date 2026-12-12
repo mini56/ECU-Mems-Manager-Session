@@ -75,6 +75,30 @@ inline QByteArray normalizedReply(const QByteArray &received, quint8 command,
     return received;
 }
 
+// Offline decoder for the shared 1.6/1.9 diagnostic signal observation.
+// Reference: SUIVI_LUCAS5AS_CONFIGURATION, lots 43, 44 and 48.
+// This function receives an already normalized ECU reply. It does not send
+// a request, change the diagnostic mode, or interpret the protection setting.
+// Alternative reply shapes described by Portman remain unclassified.
+enum class SignalReceipt { Missing, Malformed, Unrecognized, Pending, Terminal };
+struct SignalObservation {
+    SignalReceipt receipt;
+    int result; // -1 unless a documented terminal result was received.
+};
+
+inline SignalObservation decodeSignalObservation(const QByteArray &reply)
+{
+    if(reply.isEmpty())return {SignalReceipt::Missing,-1};
+    if(reply.size()!=3 || static_cast<quint8>(reply.at(0))!=0xD2u)
+        return {SignalReceipt::Malformed,-1};
+    if(static_cast<quint8>(reply.at(1))!=2u)
+        return {SignalReceipt::Unrecognized,-1};
+    const quint8 result=static_cast<quint8>(reply.at(2));
+    if(result==7u)return {SignalReceipt::Pending,-1};
+    if(result>6u)return {SignalReceipt::Unrecognized,-1};
+    return {SignalReceipt::Terminal,int(result)};
+}
+
 inline bool hasAddressConfirmation(const QByteArray &stream)
 {
     const quint8 expected = static_cast<quint8>(~kAddress); // 0xE9
