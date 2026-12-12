@@ -740,3 +740,19 @@ Suite prioritaire : éviter de répéter les recherches de disponibilité déjà
 ## Décision utilisateur — fiabilité des sources (12 décembre 2026)
 
 L'utilisateur indique que MemsFCR n'est pas fiable et demande de ne pas s'y fier. À compter de ce lot, exclure MemsFCR comme source de validation des commandes, décodages, états et fonctions, pour toutes les générations étudiées dans ce chantier. Le relevé historique du lot 34 est conservé pour traçabilité, mais ne constitue plus une preuve exploitable ; son absence de champ 5AS ne permet aucune conclusion sur les capacités du MEMS. Privilégier les documents constructeur Rover/TestBook, les preuves techniques reproductibles, les captures réelles et les sources indépendantes recoupées (notamment Revill, pscan et Faultmate). Une concordance commerciale ne remplace pas une preuve de protocole. Priorité MEMS1.6 inchangée, puis 1.9 et 2J ; MEMS3 séparé. Aucun changement de programme, DLL, affichage ou workflow ; aucun run lancé.
+
+
+## Lot 35 — retour aux deux exécutables Revill, preuves statiques communes
+
+12 décembre 2026. Deux exécutables retransmis par l'utilisateur et effectivement ouverts dans le conteneur, sans exécution.
+- MemsMapper.EU2.64(1).exe : SHA-256 97a2fb47643b4f9ae9c1b9cbbe074c8472b7247c8fca00868b1f8f69ef1c47fc.
+- Lucas5asTools.64(1).exe : SHA-256 cc9f57a46367a151e5a67c12a6fda2ffee8598bf5e14073717c4eee3ad3352ab.
+- Les deux empreintes concordent avec le lot 01 ; PE32+ Windows x86-64, douze sections chacun.
+
+Extraction ciblée des chaînes ASCII/UTF-16LE et des symboles nommés. Présence de GetImmobiliserStatus dans TMems, TMems19 et TStandardMems3 dans les deux fichiers. Les signatures nomment deux types de résultat, TImmobiliserStatus et TSecurityStatus. Les chaînes de diagnostic de lecture d'état, résultat de routine, état de sécurité et dépassement de délai concordent. Les symboles et chaînes sont des preuves de présence statique, non de disponibilité physique ni de réussite de la fonction.
+
+Table de familles : les descripteurs MEMS1.9, MEMS1.6 NA et MEMS1.6 Turbo sont présents dans les deux binaires. Les pointeurs vers leurs libellés, traduits via les sections PE, désignent trois entrées consécutives de même structure (48 octets par entrée). Leurs attributs de famille concordent entre les deux fichiers. Aucun lien définitif entre ces descripteurs et le chemin d'appel de la méthode de lecture n'est encore établi. Aucune classe autonome TMems16 identifiée par les recherches de symboles ciblées ; les occurrences textuelles TMems16 examinées relèvent notamment du codage de longueur des noms des membres de TMems, et ne prouvent pas l'existence d'une classe de cette appellation.
+
+Le libellé Check Immobiliser Status et son gestionnaire de menu sont présents dans MEMS Mapper ; ils n'ont pas été retrouvés dans Lucas5asTools par la même recherche exacte. Les composants partagés ne constituent donc ni deux implémentations indépendantes ni deux interfaces équivalentes. Les observations des lots précédents sur les trois fonctions 5AS non raccordées restent ouvertes.
+
+Bilan : priorité MEMS1.6 maintenue ; preuve binaire nouvelle d'une méthode diagnostique commune et de deux types de résultats distincts. Le rattachement aux variantes et le comportement complet ne sont pas validés. Aucune nouvelle commande ni donnée d'authentification extraite ou publiée. Aucun changement de programme, DLL, affichage, workflow ou version ; aucun run lancé. Prochaine vérification : couverture des lectures diagnostiques par variante et traitement des états indisponibles, à partir de ces deux fichiers plutôt que de répéter les recherches documentaires. MemsFCR exclu ; MEMS3 différé.
