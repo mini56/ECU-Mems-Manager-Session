@@ -15,6 +15,14 @@
 
 namespace Lucas5AsProtocol {
 
+// GUI receives probe/read results and explicit closure acknowledgements
+// asynchronously. A cancelled probe must not unlock a new connection
+// while the explicitly queued close is still pending.
+inline bool acceptConnectionEvent(bool cancelling,bool explicitClosure)
+{
+    return cancelling==explicitClosure;
+}
+
 constexpr quint8 kNormalWakeAddress = 0x1Cu;
 constexpr int kSlowBitCount = 10;
 constexpr int kSlowBitDurationMs = 200;
