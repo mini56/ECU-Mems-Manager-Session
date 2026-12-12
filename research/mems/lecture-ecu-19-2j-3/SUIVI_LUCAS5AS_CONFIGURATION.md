@@ -1,4 +1,4 @@
-# Suivi de la configuration Lucas 5AS — lots 01–18 — 12 décembre 2026
+# Suivi de la configuration Lucas 5AS — lots 01–19 — 12 décembre 2026
 
 Base : branche fix/session380-traductions-integrales, commit 8e31d37c9c24d527f63f612a6c77030adf58af61.
 Sources analysées localement, sans exécuter les binaires :
@@ -412,3 +412,47 @@ Les trois lignes configuration/historique restent ouvertes. Aucun bouton factice
 - Les messages existants sont réutilisés ; aucune nouvelle clé ni changement de présentation. Total 800 traductions dans huit langues.
 
 Bilan : 24/27 lignes de configuration raccordées ; 6 sorties et 11 entrées intégrées au code, toujours non validées physiquement. Trois fonctions non résolues, donc ne pas qualifier le travail de complet. Aucun run ni compilation, aucun changement de DLL, workflow, numéro de version ou publication.
+
+
+## Lot 19 — ordre de priorité utilisateur : 5AS multigénération, puis contrôle SRS-RC5, puis 10AS
+
+Décision utilisateur du 12 décembre 2026 : achever le chantier 5AS sur toutes les générations MEMS réellement compatibles avant d'entamer le 10AS. Vérifier également l'intégralité du diagnostic SRS-RC5/EC5. Base 6b3dcbe89e441363d4dccd018d3ba2b3b6ab3401. Ce lot est documentaire ; aucune nouvelle commande ni modification du programme.
+
+### Plan de travail prioritaire
+
+| Tâche | État au lot 19 |
+|---|---|
+| P5AS-01 Configuration de centralisation | [ ] Commande et encodage 5AS à établir |
+| P5AS-02 Configuration sonore | [ ] Commande et encodage 5AS à établir |
+| P5AS-03 Historique d'alarmes | [ ] Lecture et décodage 5AS à établir |
+| P5AS-04 Diagnostic direct indépendant de la génération moteur | [~] Code indépendant, câbles et variantes à valider physiquement |
+| P5AS-05 Compatibilité MEMS 1.6 | [ ] Contrôle des fonctions d'association légitime après remplacement et des états diagnostic |
+| P5AS-06 Compatibilité MEMS 1.9 | [ ] Même contrôle, priorité explicite utilisateur |
+| P5AS-07 Compatibilité MEMS 2J | [~] Interface moteur déjà raccordée, validation physique non démontrée |
+| P5AS-08 Compatibilité MEMS 3 | [ ] Contrôle selon système réellement monté |
+| P5AS-09 MEMS 1.3 | [ ] Établir si une association d'origine avec le 5AS existe ; ne pas supposer |
+| P5AS-10 Validation transversale et traductions | [ ] Tests de connexion, lecture, configuration, retours d'état, non-régression, banc/véhicule |
+| PRC5-01 Audit SRS-RC5/EC5 | [~] Premier inventaire ci-dessous |
+| P10AS-01 Développement 10AS | [ ] Différé jusqu'à achèvement du 5AS et contrôle RC5 |
+
+Sources de compatibilité consultées : https://pscan.uk/features/mems16.html ; https://pscan.uk/features/mems19.html ; https://pscan.uk/features/mems2j.html ; https://pscan.uk/features/mems3.html ; https://pscan.uk/features/mgf.html ; https://pscan.uk/features/elises1.html ; https://pscan.uk/features/mini.html. Les montages dépendent des véhicules, marchés et variantes ; la génération moteur ne suffit pas à identifier le système d'alarme. Les pages 1.6/1.9/2J/3 annoncent la fonction d'apprentissage du code EMS du 5AS (ou autre système selon véhicule pour MEMS3). Aucun montage d'origine MEMS1.3 + 5AS démontré par ces sources.
+
+Constat code : othercontrolunitstab.h, construction du worker 5AS vers lignes 190–192, connect5As vers 1644 ; lucas5asreader.h : transport indépendant de la famille MEMS. En revanche engineImmobiliserConnected vers 1033–1036 exige Mems2J pour l'interface d'association côté moteur. Ne pas supprimer cette condition sans disposer des procédures propres aux autres familles. Aucun changement de comportement des calculateurs.
+
+### Premier contrôle RC5/EC5
+
+Sources : rc5protocol.h, rc5protocol_test.cpp, othercontrolunitstab.h ; registre existant 17_COMPLEMENTS_RC5_CABLAGE_VEHICULES_ET_VERIFICATIONS_SESSION187_20261121.md ; https://www.blackbox-solutions.com/site/product?sku=SM040 ; https://pscan.uk/features/mini.html ; https://pscan.uk/features/mgf.html.
+
+| Fonction RC5 | État |
+|---|---|
+| Connexion, ping, déconnexion | Code présent, essai réel non établi |
+| Lecture des défauts | Code présent |
+| Effacement explicite et relecture | Code présent, validation physique ouverte |
+| Distinction présents/mémorisés | Code présent |
+| 24 descriptions connues et variantes historiques | Code présent ; Faultmate annonce jusqu'à 28 types de défauts ; compléter seulement sur preuve |
+| Identification interne ID 1–14, type système, code-barres | Documentée Faultmate, non raccordée dans le lecteur RC5 |
+| Rythme du dialogue | Écart déjà signalé au registre 17 : délai de 200 ms après ping dans la référence RoverMEMS, absent à la connexion actuelle |
+| Contrôle d'intégrité des réponses longues | Somme additive supposée par notre code ; preuve physique à obtenir |
+| Variantes et câbles | Vérifier le boîtier réellement monté et la ligne de diagnostic ; RC5 n'est pas tous les SRS Rover/MG |
+
+Ne pas intervenir sur les circuits pyrotechniques. Contrôler le diagnostic sans déclenchement ni simulation d'activation d'airbag. Distinguer compilation, test synthétique et essai réel. Aucun run, aucune modification DLL, affichage, commandes, version ou publication. Le tableau des 27 fonctions de configuration reste 24/27 ; ce plan étend le périmètre de validation sans compter les tâches nouvelles comme terminées.
