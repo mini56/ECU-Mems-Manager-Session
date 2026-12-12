@@ -1149,3 +1149,12 @@ Sources constructeur recoupées :
 - Code othercontrolunitstab.h : les deux boutons restent des emplacements visibles non raccordés. Le test du signal et l'association existante sont des fonctions distinctes ; ne pas les présenter comme des commandes d'activation/désactivation interne.
 
 Résultat : rétablissement de la protection par la procédure de réparation constructeur à distinguer d'un changement direct de configuration. Aucune commande autonome d'activation validée par ces sources ; pas d'implémentation de neutralisation de la protection antivol. Ne pas simuler de réussite ni substituer silencieusement une fonction de lecture ou d'association. Pas de modification fonctionnelle, DLL, affichage, workflow, nouveau run ni publication. Les deux fonctions demandées restent non terminées. 24/27 lignes historiques inchangées.
+
+
+## Lot 65 — activation de la protection d'origine, distinction des générations
+
+12 décembre 2026. L'utilisateur recentre explicitement le travail sur l'activation de la protection d'origine et l'association nécessaire au banc. Relecture d'AGENTS.md, du suivi et du raccordement des deux boutons dans othercontrolunitstab.h.
+
+Constat documentaire nouveau : les descriptions techniques de MEMS Mapper 1.9 et EU2 ne présentent pas la même architecture de gestion de la protection dans les deux générations. Les opérations de modification décrites concernent des calculateurs modifiés pour la reprogrammation ; elles ne démontrent pas une commande autonome d'activation par le diagnostic ordinaire sur un calculateur intact. Ne pas transposer une fonction d'une génération à l'autre, ni assimiler une modification de calibration à une association constructeur. La documentation du 1.9 précise aussi que l'état diagnostique seul ne constitue pas toujours une preuve du comportement effectif lorsque le firmware a été modifié. Ne pas déduire la capacité réelle de protection d'un seul libellé de statut.
+
+Conséquence pour le banc : distinguer le rétablissement du fonctionnement d'origine, l'association par la procédure de réparation prévue par le constructeur et la vérification effective de la protection. Les essais de lecture de SESSION 386 n'établissent ni une commande autonome d'activation ni une association 1.6/1.9 fonctionnelle. Ne pas prétendre avoir raccordé le bouton. L'association existante 2J reste à valider physiquement. Aucun nouveau code, aucune commande de neutralisation, aucune modification DLL, affichage, workflow, nouveau run ou publication. Les 24/27 lignes historiques restent inchangées.
