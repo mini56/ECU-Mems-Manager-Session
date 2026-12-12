@@ -599,6 +599,47 @@ int main()
         require(!settingsFromFields(good,nullptr),"Invalid result destination");
     }
 
+    // Lot 12: classify the freshly acquired named settings without
+    // treating a failed transfer as an original/target match.
+    {
+        using namespace Lucas5AsConfiguration;
+        Settings a,b,c;
+        a.ledPatternArmed=42;b=a;b.ledPatternArmed=43;
+        b.lowBatteryLedOnUnlock=true;
+        int reads=0;
+        const auto read=[&](Settings *out){++reads;*out=c;return true;};
+        c=a;
+        auto result=inspectRecovery(a,b,read);
+        require(result.state==RecoveryState::Original && result.fields.size()==6,
+                "Recovery comparison matches original");
+        c=b;
+        result=inspectRecovery(a,b,read);
+        require(result.state==RecoveryState::Target,"Recovery comparison matches target");
+        c=a;c.lowBatteryLedOnUnlock=true;
+        result=inspectRecovery(a,b,read);
+        require(result.state==RecoveryState::Mixed,"Partial match is not successful recovery");
+        const auto field=result.fields.value(QStringLiteral("ledPatternArmed")).toMap();
+        require(field.value(QStringLiteral("original")).toInt()==42 &&
+                field.value(QStringLiteral("target")).toInt()==43 &&
+                field.value(QStringLiteral("actual")).toInt()==42,
+                "Report all three named reference values");
+        c=b;c.ledPatternArmed=44;
+        require(inspectRecovery(a,b,read).state==RecoveryState::Unexpected,
+                "Value outside both references is unexpected");
+        c=b;c.bonnetGroundedWhenOpen=true;
+        require(inspectRecovery(a,b,read).state==RecoveryState::Unexpected,
+                "Unexpected change to an unchanged setting is detected");
+        c=a;
+        require(inspectRecovery(a,a,read).state==RecoveryState::IdenticalReferences,
+                "Identical references cannot establish progress");
+        require(reads==6,"One fresh acquisition per assessment");
+        const auto failed=inspectRecovery(a,b,[](Settings *out){*out=Settings();return false;});
+        require(failed.state==RecoveryState::Unavailable && failed.fields.isEmpty(),
+                "Failed acquisition publishes no comparison");
+        require(inspectRecovery(a,b,SettingsRead()).state==RecoveryState::Unavailable,
+                "Missing acquisition is unavailable");
+    }
+
     qInfo().noquote()
        <<"LUCAS5AS_PROTOCOL_SELFTEST_PASS 0x1C wake, normal-mode filtering,"
        <<" 0x83 length frame, partial/echo, raw 5AS data and unknown fields";
