@@ -440,6 +440,48 @@ int main()
                 !readVerifiedSettings(good,nullptr),"Invalid callback or destination");
     }
 
+    // Lot 06: local informational timer and locking consistency checks.
+    {
+        using namespace Lucas5AsConfiguration;
+        QByteArray image(256,char(0));
+        auto timers=timerDiagnostics(image);
+        require(timers.size()==3 &&
+                timers.value(QStringLiteral("noIgnitionSeconds")).toInt()==0 &&
+                timers.value(QStringLiteral("ignitionOnlySeconds")).toInt()==0 &&
+                timers.value(QStringLiteral("ignitionAndDoorSeconds")).toInt()==0,
+                "Zero timer is a literal zero, not a wraparound or default");
+        for(int n=0;n<256;++n){
+            image[0x21]=char(n);image[0xad]=char(n);image[0x20]=char(n);
+            timers=timerDiagnostics(image);
+            require(timers.value(QStringLiteral("noIgnitionSeconds")).toInt()==n &&
+                    timers.value(QStringLiteral("ignitionOnlySeconds")).toInt()==n*8 &&
+                    timers.value(QStringLiteral("ignitionAndDoorSeconds")).toInt()==n,
+                    "Timer scaling over the entire byte range");
+        }
+        image[0x21]=char(11);image[0xad]=char(22);image[0x20]=char(33);
+        timers=timerDiagnostics(image);
+        require(timers.value(QStringLiteral("noIgnitionSeconds")).toInt()==11 &&
+                timers.value(QStringLiteral("ignitionOnlySeconds")).toInt()==176 &&
+                timers.value(QStringLiteral("ignitionAndDoorSeconds")).toInt()==33,
+                "Three independently decoded timers");
+        for(int a=0;a<2;++a)for(int b=0;b<2;++b){
+            image[0x36]=char(0xfb|(a<<2));
+            image[0x9a]=char(0xfb|(b<<2));
+            const auto v=superlockingDiagnostics(image);
+            require(v.size()==2 &&
+                    v.value(QStringLiteral("complementaryFields")).toBool()==(a!=b) &&
+                    !v.value(QStringLiteral("enabledStateConfirmed")).toBool(),
+                    "Check both flags without guessing enabled polarity");
+        }
+        require(timerDiagnostics(image.left(255)).isEmpty() &&
+                superlockingDiagnostics(image.left(255)).isEmpty() &&
+                timerDiagnostics(image+QByteArray(1,char(0))).isEmpty(),
+                "Reject incorrect local image size");
+        Settings settings;
+        require(decode5AsImage(image,&settings) && values(settings).size()==6,
+                "Informational fields do not change six-setting snapshot schema");
+    }
+
     qInfo().noquote()
        <<"LUCAS5AS_PROTOCOL_SELFTEST_PASS 0x1C wake, normal-mode filtering,"
        <<" 0x83 length frame, partial/echo, raw 5AS data and unknown fields";
