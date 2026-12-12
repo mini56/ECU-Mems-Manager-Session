@@ -98,6 +98,10 @@ public:
     // Existing IAC controls: relative +/- one step, or a calibrated slider detent.
     quint64 request2JIacMove(bool relative,int requested,bool physicalPrecautionsConfirmed,const QString &logPath);
     quint64 request2JImmobiliserStatus(const QString &logPath);
+    // Existing legacy read-only diagnostic; independent of 2J and 5AS sessions.
+    bool legacySignalReadAvailable() const;
+    quint64 requestLegacySignalRead();
+    void cancelLegacySignalRead(quint64 token);
     quint64 request2JImmobiliserAssociation(const QString &logPath);
     quint64 request2JInstrumentExperiment(quint8 id,bool highMode,bool physicalPrecautionsConfirmed);
     void cancel2JDiscreteTest(quint64 token);
@@ -208,6 +212,7 @@ signals:
     // Separate start/release ACKs, optional logical states and uncertainty.
     // No electrical confirmation is implied by any field.
     void discrete2JTestFinished(quint64 token,int id,QVariantMap result);
+    void legacySignalReadFinished(quint64 token,QVariantMap result);
     void iac2JJournalReceipt(QString logPath,QVariantMap result);
     void immobiliser2JJournalReceipt(QString logPath,QVariantMap result);
     // Passive B2 readback only, tagged with the existing transaction token.
@@ -317,6 +322,9 @@ private:
     QString m_iac2JLogPath;
     QString m_immobiliser2JLogPath;
     bool m_discrete2JForcedOn=false,m_discrete2JCancelled=false;
+    QMutex m_legacySignalMutex;
+    quint64 m_legacySignalSequence=0,m_legacySignalToken=0;
+    bool m_legacySignalCancelled=false;
     bool m_instrumentActive=false; // worker only
     QElapsedTimer m_instrumentTimer;
     QAtomicInteger<int> m_ecuFamily{static_cast<int>(MemsEcuFamily::Unknown)};
@@ -326,10 +334,12 @@ private:
     void runServiceLoop();
     void service2JDiscreteTest();
     void discardPending2JDiscreteTest();
+    void serviceLegacySignalRead(bool engineStopped);
+    void discardLegacySignalRead();
     void runMode4BenchProbe(quint64 token);
     bool connectToECU();
     bool openRoscoTransport();
-    void sendRoscoReadCommand(quint8 command);
+    bool sendRoscoReadCommand(quint8 command,QByteArray *captured=nullptr);
     bool tryRoscoConnect(const QString &devicePath);
     bool performMems19Wakeup(const QString &devicePath, QString *detail = nullptr);
     bool actuatorOnOffDelayTest(actuator_cmd onCmd, actuator_cmd offCmd);
