@@ -244,5 +244,30 @@ inline QVariantMap differences(const Settings &before,const Settings &after)
     return diff;
 }
 
+// Lot 08: preview edits to a local named-settings document only.
+// The original is immutable. No serial operations, memory addresses,
+// controller write payloads or changes to identities are produced.
+// Reuse the exact schema validator instead of coercing input types.
+inline bool previewLocalSettingsEdit(const Settings &original,
+                                     const QJsonObject &patch,
+                                     Settings *edited,QVariantMap *changes)
+{
+    if(!edited || !changes || patch.isEmpty())return false;
+    QJsonObject root=QJsonDocument::fromJson(namedSettingsSnapshot(original)).object();
+    QJsonObject fields=root.value(QStringLiteral("settings")).toObject();
+    for(auto it=patch.constBegin();it!=patch.constEnd();++it){
+        if(!fields.contains(it.key()))return false;
+        fields.insert(it.key(),it.value());
+    }
+    root.insert(QStringLiteral("settings"),fields);
+    Settings candidate;
+    if(!parseNamedSettingsSnapshot(QJsonDocument(root).toJson(QJsonDocument::Compact),&candidate))
+        return false;
+    const QVariantMap diff=differences(original,candidate);
+    *edited=candidate;
+    *changes=diff;
+    return true;
+}
+
 } // namespace Lucas5AsConfiguration
 #endif
