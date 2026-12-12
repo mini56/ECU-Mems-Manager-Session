@@ -8,6 +8,7 @@
 // Learning is never started automatically: the UI requires confirmation.
 #include <QByteArray>
 #include <QString>
+#include <QVariantMap>
 #include <QVector>
 #include <QtGlobal>
 #include <functional>
@@ -115,6 +116,7 @@ struct StatusPacket {
     QVector<quint8> fobCountersRaw; // Momentary values, not lifetime counts.
     QByteArray serialLittleEndian;  // Only when bytes 20-22 are available.
     QString unitDescription;        // ASCII from 35 onward when available.
+    QVariantMap revillInputLevels; // Additional descriptor-derived electrical levels; bench pending.
 };
 
 inline quint8 octet(const QByteArray &p, int offset)
@@ -129,6 +131,36 @@ inline SwitchField switchAt(const QByteArray &p, int offset)
         field.bit7High = (octet(p,offset)&0x80u) != 0u;
     }
     return field;
+}
+
+// Type 0A live-input descriptors in both supplied Revill executables.
+// Offsets are candidate indices in the 83 frame, consistent with the
+// existing counter/serial indices. Do not equate an electrical level
+// with an open/closed door or mechanical latch before bench validation.
+// Keep the original Portman fields separate; no new serial commands.
+inline QVariantMap decodeRevillInputLevels(const QByteArray &packet)
+{
+    struct Input { const char *name; int offset; int bit; };
+    static const Input inputs[]={
+        {"ignitionSwitchInput",14,0},
+        {"lockBarrelInput",14,1},
+        {"driverDoorSwitchInput",14,3},
+        {"passengerDoorSwitchInput",14,7},
+        {"driverSillUpInput",15,1},
+        {"driverSillDownInput",15,3},
+        {"passengerSillUpInput",15,5},
+        {"bonnetSwitchInput",15,0},
+        {"bootSwitchInput",14,5},
+        {"inertiaSwitchInput",14,6}
+    };
+    QVariantMap fields;
+    if(packet.size()<2 || packet.size()>kMaxPacketBytes ||
+       octet(packet,0)!=packet.size())return fields;
+    for(const auto &input:inputs)
+        if(input.offset<packet.size())
+            fields.insert(QString::fromLatin1(input.name),
+                          (octet(packet,input.offset)&(1u<<input.bit))!=0);
+    return fields;
 }
 
 // The first response byte is the length INCLUDING that length byte.
@@ -146,6 +178,7 @@ inline bool decodeStatus(const QByteArray &packet,StatusPacket *out)
     decoded.ignition=switchAt(packet,6);
     decoded.doors=switchAt(packet,9);
     decoded.possibleBoot=switchAt(packet,11);
+    decoded.revillInputLevels=decodeRevillInputLevels(packet);
     // Counters occupy independent octets. Do not lose earlier counters
     // when a coherent shorter packet lacks one of the later counters.
     for(int i=16;i<=19&&i<packet.size();++i)
