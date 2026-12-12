@@ -562,6 +562,7 @@ public slots:
         requestCancel();
         closeSession();
         emit connectionChanged(false,QString());
+        emit disconnectFinished();
     }
     void readStatus()
     {
@@ -791,6 +792,7 @@ signals:
     void probingPort(const QString &port);
     void candidateRejected(const QString &port,const QString &stage,int serialError,const QString &trace);
     void connectionChanged(bool connected,const QString &port);
+    void disconnectFinished();
     void statusRead(bool ok,const QVariantMap &fields,const QString &trace);
     void outputTested(bool ok,int output,const QString &trace);
     void lockOutputChanged(bool starting,bool sent,int possiblyActive,const QString &trace);
