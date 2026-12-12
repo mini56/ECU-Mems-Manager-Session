@@ -1215,6 +1215,10 @@ private:
         restoreLocal->setToolTip(I18n::text(297762147));
         QPushButton *buttons[]={readLive,openImage,openJson,saveJson,compareJson,verifyLive,backupLive,restoreLocal};
         for(int i=0;i<8;++i)actions->addWidget(buttons[i],i/2,i%2);
+        auto *inspectRecoveryButton=new QPushButton(I18n::text(297762148),&dialog);
+        inspectRecoveryButton->setObjectName(QStringLiteral("lucas5asInspectRecoveryButton"));
+        inspectRecoveryButton->setToolTip(I18n::text(297762149));
+        actions->addWidget(inspectRecoveryButton,4,0,1,2);
         root->addLayout(actions);
         const char *names[]={"flashHazardsOnAlarm","lowBatteryLedOnUnlock",
             "lowBatteryDoublePressOnUnlock","bonnetGroundedWhenOpen",
@@ -1271,6 +1275,7 @@ private:
             readLive->setEnabled(idle&&connected);
             verifyLive->setEnabled(idle&&connected);
             backupLive->setEnabled(idle&&connected);
+            inspectRecoveryButton->setEnabled(idle&&connected);
             restoreLocal->setEnabled(idle&&loaded&&!differences(baseline,current()).isEmpty());
             openImage->setEnabled(idle);openJson->setEnabled(idle);
             saveJson->setEnabled(idle&&loaded);compareJson->setEnabled(idle&&loaded);
@@ -1357,6 +1362,40 @@ private:
                 status->setText(I18n::text(ok?297762142:297762143));
                 finish();
             });
+        QObject::connect(m_5asWorker,&Lucas5AsWorker::liveConfigurationRecoveryInspected,&dialog,
+            [&](bool referencesOk,int state,const QVariantMap &fields){
+                showDetails();
+                if(!referencesOk)status->setText(I18n::text(297762132));
+                else{
+                    const auto recovery=static_cast<RecoveryState>(state);
+                    int key=297762152;
+                    switch(recovery){
+                    case RecoveryState::Original:key=297762153;break;
+                    case RecoveryState::Target:key=297762154;break;
+                    case RecoveryState::Mixed:key=297762155;break;
+                    case RecoveryState::Unexpected:key=297762156;break;
+                    case RecoveryState::IdenticalReferences:key=297762157;break;
+                    case RecoveryState::Unavailable:break;
+                    }
+                    status->setText(I18n::text(key));
+                    if(!fields.isEmpty()){
+                        details->appendPlainText(I18n::text(297762158));
+                        for(int i=0;i<6;++i){
+                            const auto k=QString::fromLatin1(names[i]);
+                            if(!fields.contains(k))continue;
+                            const auto v=fields.value(k).toMap();
+                            const auto format=[i](const QVariant &value){
+                                return i<4?I18n::text(value.toBool()?297762110:297762109):value.toString();
+                            };
+                            details->appendPlainText(I18n::text(297762111+i)+QStringLiteral(" : ")+
+                                format(v.value(QStringLiteral("original")))+QStringLiteral(" / ")+
+                                format(v.value(QStringLiteral("target")))+QStringLiteral(" / ")+
+                                format(v.value(QStringLiteral("actual"))));
+                        }
+                    }
+                }
+                finish();
+            });
         const auto begin=[&](){
             dialog.pending=true;status->setText(I18n::text(297762135));update();
         };
@@ -1437,6 +1476,16 @@ private:
             showDetails();
             status->setText(I18n::text(297762144));
             update();
+        });
+        QObject::connect(inspectRecoveryButton,&QPushButton::clicked,&dialog,[&](){
+            if(dialog.pending || !m_5asConnected || m_5asBusy || m_plipLearning)return;
+            const auto original=QFileDialog::getOpenFileName(&dialog,I18n::text(297762150),QString(),I18n::text(297762137));
+            if(original.isEmpty())return;
+            const auto target=QFileDialog::getOpenFileName(&dialog,I18n::text(297762151),QString(),I18n::text(297762137));
+            if(target.isEmpty())return;
+            begin();
+            if(!QMetaObject::invokeMethod(m_5asWorker,"inspectLiveConfigurationRecovery",
+                Qt::QueuedConnection,Q_ARG(QString,original),Q_ARG(QString,target)))failedQueue();
         });
         update();
         dialog.exec();
