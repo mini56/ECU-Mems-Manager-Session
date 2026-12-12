@@ -1,4 +1,4 @@
-# Suivi de la configuration Lucas 5AS — lots 01–10 — 12 décembre 2026
+# Suivi de la configuration Lucas 5AS — lots 01–11 — 12 décembre 2026
 
 Base : branche fix/session380-traductions-integrales, commit 8e31d37c9c24d527f63f612a6c77030adf58af61.
 Sources analysées localement, sans exécuter les binaires :
@@ -32,11 +32,11 @@ Aucune donnée EEPROM réelle, code de sécurité ou donnée de télécommande e
 | Configuration du klaxon (fonction attestée par Faultmate 5AS ; descripteur binaire 10AS) | [~] | [ ] | [ ] | [ ] |
 | Lecture locale des trois temporisations (secondes ; lecture directe et édition non réalisées) | [x] | [x] | [x] | [ ] |
 | Historique des alarmes 5AS (fonction attestée ; trame et décodage non établis) | [~] | [ ] | [ ] | [ ] |
-| Sauvegarde locale des six paramètres nommés (JSON, fichier ou lecture fraîche du boîtier) | [x] | [x] | [x] | [ ] |
+| Sauvegarde locale des six paramètres nommés (JSON, fichier ou lecture fraîche du boîtier ; bouton dédié lot 11) | [x] | [x] | [x] | [ ] |
 | Modification locale des six paramètres nommés (prévisualisation, validation et copie JSON) | [x] | [x] | [x] | [ ] |
-| Écriture de la configuration sur boîtier | [ ] | [ ] | [ ] | [ ] |
+| Écriture de la configuration sur boîtier (corps de WriteEeprom identifié ; préservation et récupération non démontrées) | [~] | [ ] | [ ] | [ ] |
 | Vérification après écriture sur boîtier (comparaison directe fichier/boîtier intégrée ; écriture et essai matériel non réalisés) | [~] | [~] | [~] | [ ] |
-| Restauration sur boîtier | [ ] | [ ] | [ ] | [ ] |
+| Restauration sur boîtier (reprise d'écriture attestée, pas de restauration automatique ; annulation locale disponible séparément) | [~] | [ ] | [ ] | [ ] |
 | Nombre de télécommandes enregistrées (diagnostic, sans identifiants) | [x] | [x] | [x] | [ ] |
 | Interprétation temporelle des deux motifs LED | [x] | [x] | [x] | [ ] |
 | Réouverture et validation de la sauvegarde nommée (locale) | [x] | [x] | [x] | [ ] |
@@ -251,3 +251,27 @@ Le dialogue modal arrête la scrutation 5AS pendant son ouverture et la rétabli
 ### Bilan
 
 20/26 lignes code métier cochées, 20/26 raccordées à la nouvelle fenêtre au niveau des sources ; vérification physique après écriture partielle (comparaison directe raccordée, pas d'écriture). Les autres fonctions restent non implémentées. Aucune validation compilée ou matérielle. L'interface et ses états doivent être contrôlés sur Windows 1024×768 avant de conclure à leur conformité visuelle. Aucun changement de DLL, workflow, numéro de version ou publication. Aucun run ni compilation lancé.
+
+## Lot 11 — étude du corps d'écriture et sauvegarde avant modification
+
+Base : f2b6bb4cc981dd1a17ba516a07179900f9f5ac1c. Les deux fichiers joints ont été relus directement ; SHA-256 recalculés identiques au lot 01. Analyse statique uniquement : lecture des structures PE, métadonnées Delphi et table .pdata, désassemblage objdump des deux corps WriteEeprom.
+
+| Observation | Lucas5asTools.64.exe | MemsMapper.EU2.64.exe |
+|---|---|---|
+| Métadonnée WriteEeprom (offset de fichier) | 0x471903 | 0x49FE23 |
+| Taille du corps identifié par .pdata | 470 octets | 470 octets |
+| Instructions désassemblées | 92 | 92 |
+| Appels dans le corps | 9 | 9 |
+| Paramètre de reprise identifié | AResumeAddress | AResumeAddress |
+
+Les suites de mnémoniques des deux corps sont identiques. La routine parcourt le contenu de l'image octet par octet ; elle maintient une position de reprise, avance après les quatre appels de transport et met à jour la progression. Ce résultat va au-delà de la simple présence d'un nom de méthode. Il ne prouve ni la persistance de cette position après arrêt du programme, ni l'atomicité du stockage matériel, ni une restauration automatique, ni la préservation des champs non concernés. Aucun protocole d'écriture générique n'est ajouté au logiciel. Source externe relue : https://andrewrevill.co.uk/MEMS3LucasImmobiliserSupported.htm (Read/Verify/Write/Hex), notamment vérification et risque de données invalides.
+
+### Intégration effective
+
+- Bouton « Sauvegarder le 5AS » : appel au worker saveLiveNamedConfiguration du lot 09, acquisition fraîche, sauvegarde nommée des six réglages dans un nouveau fichier et relecture de ce fichier. Ne sauvegarde pas les modifications encore présentes à l'écran comme si elles étaient l'état physique.
+- Bouton « Annuler les modifications locales » : rétablit les valeurs initialement chargées, sans communication ni modification du boîtier. Activé uniquement si le projet est modifié.
+- Un échec de lecture ne détruit plus le projet local précédent. Nouveau validateur settingsFromFields : six valeurs requises, types et limites contrôlés avec le schéma existant, métadonnées ignorées ; aucun remplacement partiel ou ajustement silencieux des valeurs hors limites.
+- Tests synthétiques ajoutés pour les champs manquants, valeurs incorrectes, types et conservation du résultat précédent. Aucune compilation ou exécution de tests.
+- 8 nouveaux textes par langue (clés 297762140–297762147), 64 traductions supplémentaires, total cumulé 48 textes dans huit langues soit 384 entrées. Aucun autre écran modifié.
+
+Bilan : 20/26 lignes code métier et 20/26 raccordement écran ; vérification physique après écriture partielle. Les boutons de sauvegarde et d'annulation complètent les lignes déjà comptées. Écriture et restauration physiques non réalisées : aucune case code cochée pour ces deux fonctions. Aucune validation matérielle ou compilée. Aucun changement de DLL, workflow, numéro de version ou publication. Aucun run lancé.
