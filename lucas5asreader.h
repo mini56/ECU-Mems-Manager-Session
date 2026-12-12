@@ -3,8 +3,9 @@
 
 // Independent Lucas 5AS diagnostics, output tests and confirmed PLIP learning.
 // The 5AS uses a separate adapted KKL interface (OBD 3 TX / OBD 1 RX).
-// Normal diagnostic transport unchanged; configuration-file analysis is independent.
-// No EEPROM writes, ECU/immobiliser pairing or motor/RC5 commands.
+// Normal diagnostic transport unchanged. Lot 05 adds a separate read-only
+// transaction for six named settings, with verified normal reconnection.
+// No EEPROM writes, raw memory API, ECU pairing or motor/RC5 commands.
 #include "lucas5asprotocol.h"
 #include "lucas5asconfiguration.h"
 #include <QFile>
@@ -115,6 +116,48 @@ public:
         return requestStatus(result,cancelled,trace);
     }
 
+    // Read only the six named configuration settings. Never publish raw
+    // memory, and never enter configuration mode during PLIP learning.
+    // Success requires two agreeing reads AND a fresh normal status reply.
+    bool readLiveSettings(Lucas5AsConfiguration::Settings *out,
+                          const Cancelled &cancelled,
+                          Lucas5AsProtocol::StatusPacket *normalStatus,
+                          QString *trace)
+    {
+        if(!out || !normalStatus || !isOpen() || cancelled() ||
+           m_learning.possiblyActive())return false;
+        const QString port=m_port.portName();
+        // Portman documents the normal diagnostic session termination.
+        // Transmission is not treated as an acknowledgement.
+        const bool ended=sendConfigurationTransportByte(
+            Lucas5AsProtocol::kEndSessionCommand,cancelled);
+        close();
+        bool verified=false;
+        Lucas5AsConfiguration::Settings candidate;
+        if(ended && !cancelled() && openConfigurationMode(port,cancelled)){
+            const auto read=[this,&cancelled](Lucas5AsConfiguration::NamedField field,quint8 *value){
+                return readNamedSetting(field,value,cancelled);
+            };
+            verified=Lucas5AsConfiguration::readVerifiedSettings(read,&candidate);
+        }
+        // The configuration-mode exit is not established by the sources.
+        // Do not guess an exit command. Close the transport and try the
+        // existing normal initialization; require a genuine status reply.
+        close();
+        QString normalTrace;
+        const bool restored=!cancelled() &&
+            connectTo(port,cancelled,normalStatus,&normalTrace);
+        if(trace){
+            trace->append(verified?QStringLiteral("5AS named settings: double read agrees.\n"):
+                                   QStringLiteral("5AS named settings: read not verified.\n"));
+            trace->append(restored?QStringLiteral("5AS normal diagnostic session recovered.\n"):
+                                   QStringLiteral("5AS normal diagnostic session not recovered; reconnect required.\n"));
+        }
+        if(!verified || !restored)return false;
+        *out=candidate;
+        return true;
+    }
+
     // One bounded physical output test after an explicit UI confirmation.
     // Always attempt the corresponding STOP, even after cancellation,
     // a failed START transmission or a serial write timeout. Only NORMAL
@@ -162,6 +205,91 @@ public:
     }
 
 private:
+    // Only the private named-field transaction uses this transport.
+    bool sendConfigurationTransportByte(quint8 value,const Cancelled &cancelled)
+    {
+        if(cancelled() || !portUsable())return false;
+        const char byte=char(value);
+        if(m_port.write(&byte,1)!=1)return false;
+        QElapsedTimer timer;timer.start();
+        while(m_port.bytesToWrite()>0 && timer.elapsed()<500 && !cancelled()){
+            m_port.waitForBytesWritten(20);
+            if(!portUsable())return false;
+        }
+        return !cancelled() && portUsable() && m_port.bytesToWrite()==0;
+    }
+    bool readConfigurationReply(int expected,QByteArray *reply,
+                                const Cancelled &cancelled,int timeout=500)
+    {
+        if(!reply || expected<1 || expected>3)return false;
+        QByteArray received;
+        QElapsedTimer timer;timer.start();
+        while(timer.elapsed()<timeout && !cancelled() && portUsable()){
+            received+=m_port.readAll();
+            if(received.size()>expected)return false;
+            if(received.size()==expected){
+                *reply=received;
+                return !cancelled() && portUsable();
+            }
+            m_port.waitForReadyRead(qMin(20,qMax(1,timeout-int(timer.elapsed()))));
+        }
+        return false;
+    }
+    bool openConfigurationMode(const QString &port,const Cancelled &cancelled)
+    {
+        if(cancelled())return false;
+        m_port.setPortName(port);
+        if(!m_port.setBaudRate(Lucas5AsProtocol::kNormalBaud) ||
+           !m_port.setDataBits(QSerialPort::Data8) ||
+           !m_port.setParity(QSerialPort::NoParity) ||
+           !m_port.setStopBits(QSerialPort::OneStop) ||
+           !m_port.setFlowControl(QSerialPort::NoFlowControl) ||
+           !m_port.open(QIODevice::ReadWrite))return false;
+        if(!m_port.clear(QSerialPort::AllDirections) ||
+           !m_port.setBreakEnabled(false) || !pause(300,cancelled))return false;
+        QElapsedTimer clock;clock.start();
+        constexpr quint8 configurationAddress=0x9du;
+        for(int bit=0;bit<Lucas5AsProtocol::kSlowBitCount;++bit){
+            const bool high=bit==9 || (bit>0 && bit<9 &&
+                    (configurationAddress&(1u<<(bit-1)))!=0);
+            if(cancelled() || !m_port.setBreakEnabled(!high) ||
+               !pauseUntil(clock,qint64(bit+1)*Lucas5AsProtocol::kSlowBitDurationMs,cancelled))
+                return false;
+        }
+        if(!m_port.setBreakEnabled(false))return false;
+        QByteArray reply;
+        return readConfigurationReply(3,&reply,cancelled,2200) &&
+               reply==QByteArray::fromHex("5583f7");
+    }
+    // Fixed named fields only. No generic memory read function or public
+    // address argument. Separate K/L wiring: expect the device echo.
+    bool readNamedSetting(Lucas5AsConfiguration::NamedField field,quint8 *value,
+                          const Cancelled &cancelled)
+    {
+        if(!value || !portUsable() || cancelled())return false;
+        unsigned offset=0;
+        using Field=Lucas5AsConfiguration::NamedField;
+        switch(field){
+        case Field::AlarmIndicators:offset=0x36;break;
+        case Field::LowBattery:offset=0x38;break;
+        case Field::Bonnet:offset=0x3e;break;
+        case Field::LedDisarmed:offset=0x89;break;
+        case Field::LedArmed:offset=0x90;break;
+        default:return false;
+        }
+        const unsigned address=0x100u+offset;
+        const quint8 request[]={quint8(0x40u|(address&1u)),quint8(address>>1),0u,0xaau};
+        for(int i=0;i<4;++i){
+            if(m_port.bytesAvailable()!=0 ||
+               !sendConfigurationTransportByte(request[i],cancelled))return false;
+            QByteArray reply;
+            if(!readConfigurationReply(i==3?2:1,&reply,cancelled) ||
+               quint8(reply.at(0))!=request[i])return false;
+            if(i==3)*value=quint8(reply.at(1));
+        }
+        return true;
+    }
+
     bool transmitLearningCommand(quint8 command,QString *trace)
     {
         if(!m_port.isOpen() ||
@@ -356,6 +484,30 @@ public slots:
             emit statusRead(true,Lucas5AsReader::packetValues(status),trace);
         else emit statusRead(false,QVariantMap(),trace);
     }
+    // Explicit invocation only. The existing screen does not call this
+    // slot until the separate configuration interface is authorized.
+    void readLiveConfiguration()
+    {
+        if(!m_session || !m_session->isOpen() || m_session->learningActive() ||
+           m_cancel.load(std::memory_order_relaxed)){
+            emit liveConfigurationRead(false,QVariantMap(),QString());
+            return;
+        }
+        const auto cancelled=[this](){return m_cancel.load(std::memory_order_relaxed);};
+        Lucas5AsConfiguration::Settings settings;
+        Lucas5AsProtocol::StatusPacket freshStatus;
+        QString trace;
+        const bool ok=m_session->readLiveSettings(&settings,cancelled,&freshStatus,&trace);
+        if(m_session->isOpen()){
+            // A new normal reply is the only evidence of recovery.
+            if(!freshStatus.raw.isEmpty())
+                emit statusRead(true,Lucas5AsReader::packetValues(freshStatus),QString());
+        }else{
+            m_session.reset();
+            emit connectionChanged(false,QString());
+        }
+        emit liveConfigurationRead(ok,ok?configurationPresentation(settings):QVariantMap(),trace);
+    }
     // Independent, bounded local operations; the cancellation flag for a
     // serial disconnect must not disable later offline file analysis.
     // Caller selects a known 5AS image. No raw image returned or logged.
@@ -446,6 +598,7 @@ signals:
     void statusRead(bool ok,const QVariantMap &fields,const QString &trace);
     void outputTested(bool ok,int output,const QString &trace);
     void configurationImageRead(bool ok,const QVariantMap &fields);
+    void liveConfigurationRead(bool ok,const QVariantMap &fields,const QString &trace);
     void namedConfigurationSaved(bool ok,const QString &path);
     void namedConfigurationRead(bool ok,const QVariantMap &fields);
     void namedConfigurationsCompared(bool ok,const QVariantMap &differences);
