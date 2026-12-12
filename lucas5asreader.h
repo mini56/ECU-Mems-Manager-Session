@@ -31,7 +31,7 @@ class Session
 public:
     using Cancelled=std::function<bool()>;
     ~Session(){close();}
-    bool isOpen() const {return m_ready && m_port.isOpen();}
+    bool isOpen() const {return m_ready && portUsable();}
     bool learningActive() const {return m_learning.possiblyActive();}
     int activeLockOutput() const {return m_lockOutput.possiblyActiveOutput();}
     void close()
@@ -556,7 +556,8 @@ public slots:
     void readStatus()
     {
         if(!m_session || !m_session->isOpen()){
-            emit statusRead(false,QVariantMap(),QString());
+            closeSession();
+            emit connectionChanged(false,QString());
             return;
         }
         const auto cancelled=[this](){
@@ -564,7 +565,13 @@ public slots:
         };
         Lucas5AsProtocol::StatusPacket status;
         QString trace;
-        if(m_session->readStatus(&status,cancelled,&trace))
+        const bool ok=m_session->readStatus(&status,cancelled,&trace);
+        // Keep isolated invalid replies separate from confirmed port loss.
+        if(!m_session->isOpen()){
+            emit statusRead(false,QVariantMap(),trace);
+            closeSession();
+            emit connectionChanged(false,QString());
+        }else if(ok)
             emit statusRead(true,Lucas5AsReader::packetValues(status),trace);
         else emit statusRead(false,QVariantMap(),trace);
     }
