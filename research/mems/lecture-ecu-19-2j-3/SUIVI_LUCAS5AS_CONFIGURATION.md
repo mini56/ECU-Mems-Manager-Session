@@ -1,4 +1,4 @@
-# Suivi de la configuration Lucas 5AS — lots 01–03 — 12 décembre 2026
+# Suivi de la configuration Lucas 5AS — lots 01–04 — 12 décembre 2026
 
 Base : branche fix/session380-traductions-integrales, commit 8e31d37c9c24d527f63f612a6c77030adf58af61.
 Sources analysées localement, sans exécuter les binaires :
@@ -19,7 +19,7 @@ Aucune donnée EEPROM réelle, code de sécurité ou donnée de télécommande e
 | Double appui en cas de pile faible | [x] | [x] | [ ] | [ ] |
 | Polarité du contacteur de capot (preuve Revill 5AS, descripteur binaire 10AS) | [x] | [x] | [ ] | [ ] |
 | Lecture locale d'un fichier 5AS identifié | [x] | [x] | [ ] | [ ] |
-| Comparaison des six réglages | [x] | [x] | [ ] | [ ] |
+| Comparaison des six réglages (deux fichiers JSON, worker raccordé au lot 04) | [x] | [x] | [ ] | [ ] |
 | Numéro de série interne (fichier) | [x] | [x] | [ ] | [ ] |
 | Numéro de série externe 98MY+ (candidat) | [x] | [x] | [ ] | [ ] |
 | Semaine de fabrication | [x] | [x] | [ ] | [ ] |
@@ -27,10 +27,10 @@ Aucune donnée EEPROM réelle, code de sécurité ou donnée de télécommande e
 | Motif LED armé | [x] | [x] | [ ] | [ ] |
 | Motif LED désarmé | [x] | [x] | [ ] | [ ] |
 | Lecture directe de la configuration | [ ] | [ ] | [ ] | [ ] |
-| Verrouillage centralisé | [ ] | [ ] | [ ] | [ ] |
-| Configuration du klaxon | [ ] | [ ] | [ ] | [ ] |
+| Verrouillage centralisé (descripteur principal 10AS ; superverrouillage 5AS à distinguer) | [ ] | [ ] | [ ] | [ ] |
+| Configuration du klaxon (Alarm Sound du binaire appartient au 10AS) | [ ] | [ ] | [ ] | [ ] |
 | Configuration des temporisations | [ ] | [ ] | [ ] | [ ] |
-| Historique des alarmes | [ ] | [ ] | [ ] | [ ] |
+| Historique des alarmes 5AS (les cinq descripteurs Live retrouvés sont 10AS) | [ ] | [ ] | [ ] | [ ] |
 | Sauvegarde locale des six paramètres nommés (JSON) | [x] | [x] | [ ] | [ ] |
 | Modification des paramètres | [ ] | [ ] | [ ] | [ ] |
 | Écriture de la configuration sur boîtier | [ ] | [ ] | [ ] | [ ] |
@@ -83,3 +83,48 @@ Base contrôlée : 1a15e764b46f73115ec92b07528afad81322470b. Les quatre fichiers
 - Code enregistré : 580a563a42a17ab462f35445159396b350d71d6d, ddf3c67d839ef5dcb06b56913a678247159500cd, 1b9b4bca1e387974d4bd9d656d821f3db88483f2.
 
 Bilan : 16/25 lignes code métier (contre 12/22 dans le tableau utilisateur précédent), 0/25 raccordement graphique et 0/25 validation matérielle. L'augmentation du dénominateur correspond à trois fonctions supplémentaires; la sauvegarde locale remplit une ligne déjà existante. Aucune modification DLL, affichage, workflow ou version livrable. Aucun run demandé. Lecture série et écriture sur calculateur non implémentées dans ce lot.
+
+## Lot 04 — discrimination des variantes, entrées électriques en diagnostic normal et comparaison
+
+Base vérifiée : 4c342b9500828fec52945eaa4e236394123385b0. Les deux fichiers joints ont été rouverts et leurs SHA-256 recalculés, identiques au lot 01. Lecture des tables PE par traduction des adresses virtuelles vers offsets des sections et lecture des chaînes UTF-16 avec leurs longueurs, sans exécution des binaires. Les tables des deux programmes sont concordantes, pas des validations indépendantes.
+
+### Configuration et limites de preuve
+
+| Champ | Lucas5asTools, offset du descripteur dans le fichier | MemsMapper, offset du descripteur dans le fichier | Type |
+|---|---|---|---|
+| Central Door Locking when Alarm Armed | 0x6B5410 | 0xA20218 | 0B/10AS |
+| Alarm Sound | 0x6B57D0 | 0xA205D8 | 0B/10AS |
+| Superlocking Enabled | 0x6B4C10 | 0xA1FA18 | 0A/5AS |
+| Alarm Event 1 (Earliest) | 0x6B44C8 | 0xA1F2D0 | 0B/10AS, live |
+| Alarm Event 5 (Latest) | 0x6B4668 | 0xA1F470 | 0B/10AS, live |
+
+Les trois événements intermédiaires sont également du type 0B. Ce constat ne démontre pas l'absence de ces fonctionnalités sur le 5AS. Revill décrit un historique dans sa documentation 5AS ; sa voie de lecture spécifique reste à trouver. Le superverrouillage existe dans la table 5AS, mais la documentation publique contient une contradiction entre les deux polarités annoncées et sa note explicative ; pas d'interprétation activé/désactivé affirmée à ce stade.
+
+### Complément de diagnostic normal (hors compteur des 25 fonctions de configuration)
+
+Les descripteurs Live de type 0A ont été retrouvés dans les deux exécutables. Les offsets ci-dessous sont ceux des descripteurs dans les fichiers PE, non des adresses ECU. Les niveaux électriques candidats sont décodés dans le paquet normal déjà lu, séparément des champs historiques Portman. Les indices candidats sont cohérents avec les champs de compteurs/numéro de série du même tableau mais restent à confirmer par une capture matérielle. Aucune nouvelle commande envoyée.
+
+| Entrée | Lucas5asTools | MemsMapper | Décodeur / worker | Banc |
+|---|---|---|---|---|
+| Contact | 0x6B35C0 | 0xA1E3C8 | [x] | [ ] |
+| Barillet de serrure | 0x6B3628 | 0xA1E430 | [x] | [ ] |
+| Porte conducteur | 0x6B3690 | 0xA1E498 | [x] | [ ] |
+| Porte passager | 0x6B36F8 | 0xA1E500 | [x] | [ ] |
+| Loquet conducteur haut | 0x6B3760 | 0xA1E568 | [x] | [ ] |
+| Loquet conducteur bas | 0x6B37C8 | 0xA1E5D0 | [x] | [ ] |
+| Loquet passager haut | 0x6B3830 | 0xA1E638 | [x] | [ ] |
+| Capot | 0x6B3898 | 0xA1E6A0 | [x] | [ ] |
+| Coffre | 0x6B3900 | 0xA1E708 | [x] | [ ] |
+| Contacteur à inertie | 0x6B3968 | 0xA1E770 | [x] | [ ] |
+
+Retour dans un sous-ensemble séparé de niveaux binaires candidats ; aucun état ouvert/fermé ou verrouillé/déverrouillé déduit. Les anciennes données, leur interprétation et l'affichage sont inchangés. Si un octet manque, les champs concernés sont absents plutôt que faussement bas.
+
+### Intégration de la comparaison
+
+Le worker sait maintenant charger et valider deux fichiers de sauvegarde nommée, puis retourner seulement les différences entre les six réglages, sans ouvrir de port série. Les tests synthétiques couvrent les dix masques indépendants, les trames partielles et invalides, la conservation des champs historiques et la comparaison de deux sauvegardes. Non compilés, non exécutés.
+
+Sources complémentaires : https://andrewrevill.co.uk/MEMS3LucasImmobiliserSupported.htm (distinction Live Diagnostics / Read / Verify, absence de checksum des échanges de configuration) ; https://andrewrevill.co.uk/5ASCloningPart2.htm (propriétés, historique, ambiguïté superlocking).
+
+Commits code : 85544d76f8c18e0158d6bbe32fa312e79deb72fd, 4a9b09ccbd6c4f4c82806a6bc0fae579dff64081, ff2e5ef80d0133662c1c3663c35cbdf1a16694f2.
+
+Bilan configuration : 16/25 lignes code métier (inchangé ; comparaison désormais raccordée au worker), 0/25 écran, 0/25 validation matérielle. Complément diagnostic : dix champs candidats raccordés au worker, zéro confirmé physiquement ; ne pas les additionner aux fonctions de configuration. La transaction série spécifique de configuration n'est pas implémentée : la structure de réponse, la vérification et le retour au mode normal n'ont pas été démontrés intégralement. Aucune écriture sur boîtier. Aucun changement de DLL, écran, workflow ou version livrable ; aucun run lancé.
