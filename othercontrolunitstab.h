@@ -44,6 +44,7 @@
 #include "lucas5asreader.h"
 #include "lucas5asplipmonitor.h"
 #include "serialadapterdetector.h"
+#include "uishell.h"
 
 class OtherControlUnitsTab final : public QWidget
 {
@@ -202,6 +203,7 @@ public:
         QObject::connect(m_5asWorker,&Lucas5AsWorker::connectionChanged,this,
                          [this](bool connected,const QString &port){
             m_5asBusy=false;
+            m_5asConnecting=false;
             m_5asConnected=connected;
             if(connected){
                 m_5asCancelRequested=false;
@@ -878,6 +880,8 @@ private:
 
     void create5AsPanel(QVBoxLayout *root,QWidget *parent)
     {
+        m_5asProgress=createUiConnectionProgress(parent,"lucas5asConnectionProgress");
+        root->addWidget(m_5asProgress);
         m_5asStatus=new QLabel(parent);
         m_5asStatus->setObjectName(QStringLiteral("lucas5asConnectionStatus"));
         m_5asStatus->setWordWrap(true);
@@ -1199,6 +1203,8 @@ private:
     }
     void update5AsButtons()
     {
+        updateUiConnectionProgress(m_5asProgress,m_5asConnected?UiConnectionState::Connected:
+            (m_5asConnecting?UiConnectionState::Connecting:UiConnectionState::Disconnected));
         m_5asConnect->setEnabled(!m_5asConnected && !m_5asBusy);
         m_5asDisconnect->setEnabled(m_5asConnected || m_5asBusy);
         m_5asRead->setEnabled(m_5asConnected && !m_5asBusy && !m_plipLearning && m_5asActiveLockOutput<0);
@@ -1669,11 +1675,21 @@ private:
         update5AsPort();
         m_5asCancelRequested=false;
         m_5asBusy=true;
+        m_5asConnecting=true;
         m_5asWorker->allowRequests();
         set5AsStatus(16900);
         update5AsButtons();
-        QMetaObject::invokeMethod(m_5asWorker,"connectCandidates",
-                                  Qt::QueuedConnection,Q_ARG(QStringList,ports));
+        if(!QMetaObject::invokeMethod(m_5asWorker,"connectCandidates",
+                                  Qt::QueuedConnection,Q_ARG(QStringList,ports))){
+            m_5asBusy=false;
+            m_5asConnecting=false;
+            m_5asPort.clear();
+            m_plipPendingConnect=false;
+            setPlipStatus(16957);
+            set5AsStatus(16902);
+            update5AsPort();
+            update5AsButtons();
+        }
     }
     void disconnect5As()
     {
@@ -1687,8 +1703,12 @@ private:
         m_5asWorker->requestCancel();
         m_5asBusy=true;
         update5AsButtons();
-        QMetaObject::invokeMethod(m_5asWorker,"disconnectModule",
-                                  Qt::QueuedConnection);
+        if(!QMetaObject::invokeMethod(m_5asWorker,"disconnectModule",
+                                  Qt::QueuedConnection)){
+            m_5asBusy=false;
+            set5AsStatus(16904);
+            update5AsButtons();
+        }
     }
     void read5As()
     {
@@ -1696,8 +1716,20 @@ private:
         m_5asBusy=true;
         set5AsStatus(16903);
         update5AsButtons();
-        QMetaObject::invokeMethod(m_5asWorker,"readStatus",
-                                  Qt::QueuedConnection);
+        if(!QMetaObject::invokeMethod(m_5asWorker,"readStatus",
+                                  Qt::QueuedConnection)){
+            m_5asBusy=false;
+            m_5asFields.clear();
+            show5AsFields();
+            m_5asLiveActive=false;
+            if(m_plipMonitoring){
+                m_plipMonitoring=false;
+                setPlipStatus(16958);
+            }
+            sync5AsPolling();
+            set5AsStatus(16904);
+            update5AsButtons();
+        }
     }
 
     void toggle5AsLive()
@@ -1917,6 +1949,7 @@ private:
     // Lucas 5AS owns its independent thread/serial port/diagnostic workspace.
     QThread m_5asThread;
     Lucas5AsWorker *m_5asWorker=nullptr;
+    QWidget *m_5asProgress=nullptr;
     QLabel *m_5asStatus=nullptr;
     QLabel *m_5asPortLabel=nullptr;
     QLabel *m_5asCableNote=nullptr;
@@ -1940,6 +1973,7 @@ private:
     QString m_5asPort,m_5asStatusArg;
     int m_5asStatusKey=16809;
     bool m_5asConnected=false;
+    bool m_5asConnecting=false;
     bool m_5asBusy=false;
     bool m_5asCancelRequested=false;
     bool m_5asLiveActive=false;
