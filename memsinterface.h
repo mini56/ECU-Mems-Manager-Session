@@ -34,6 +34,7 @@ struct OrdinaryDiagnosticReceipt {
     Mems16Na::SessionEvidence evidence;
     MemsEcuFamily family=MemsEcuFamily::Unknown;
     qint64 receivedAt=0;
+    MemsDiagnosticMode modeAtReceipt=MemsDiagnosticMode::Unknown;
 };
 Q_DECLARE_METATYPE(OrdinaryDiagnosticReceipt)
 
