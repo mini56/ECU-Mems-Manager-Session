@@ -173,5 +173,13 @@
   "297762136": "Lucas 5AS image (*.bin)",
   "297762137": "Lucas 5AS configuration (*.json)",
   "297762138": "Copy saved and verified.",
-  "297762139": "Cannot save: file exists or write error."
+  "297762139": "Cannot save: file exists or write error.",
+  "297762140": "Back up 5AS",
+  "297762141": "Undo local changes",
+  "297762142": "Backup of the six 5AS settings saved and verified.",
+  "297762143": "Backup failed: read, file or local write error.",
+  "297762144": "Initial values restored in the project. Nothing written to the 5AS.",
+  "297762145": "Read failed or invalid file. Previous project retained.",
+  "297762146": "Read the six settings again from the module and save them in a new file.",
+  "297762147": "Restore the values initially loaded into the local project."
 }
