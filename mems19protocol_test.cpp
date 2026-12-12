@@ -143,6 +143,23 @@ int main()
     require(observe("D20203").result==3&&observe("").result==-1,
         "no stale signal observation");
 
+    const auto journal=[](const char *hex){
+        return Mems19Protocol::signalObservationJournal(QByteArray::fromHex(hex));
+    };
+    const QString suffix=QStringLiteral(" PROTECTION=UNAVAILABLE RESUME=NOT_EVALUATED");
+    require(journal("")==QStringLiteral("ROSCO_SIGNAL_READ RECEIPT=MISSING")+suffix,"missing journal observation");
+    require(journal("D2")==QStringLiteral("ROSCO_SIGNAL_READ RECEIPT=MALFORMED")+suffix,"malformed journal observation");
+    require(journal("D20001")==QStringLiteral("ROSCO_SIGNAL_READ RECEIPT=UNRECOGNIZED")+suffix,"unrecognized journal observation");
+    require(journal("D20207")==QStringLiteral("ROSCO_SIGNAL_READ RECEIPT=PENDING")+suffix,"pending is not a result");
+    for(int value=0;value<=6;++value){
+        QByteArray frame=QByteArray::fromHex("D20200");
+        frame[2]=char(value);
+        require(Mems19Protocol::signalObservationJournal(frame)==
+            QStringLiteral("ROSCO_SIGNAL_READ RECEIPT=TERMINAL RESULT=%1").arg(value)+suffix,
+            "terminal receipt must not infer protection or resume");
+    }
+    require(!journal("").contains(QStringLiteral("RESULT=")),"no stale journal result");
+
     std::cout << "PASS MEMS 1.9 slow init, fragmented ISO9141, cable preference\n";
     return 0;
 }
