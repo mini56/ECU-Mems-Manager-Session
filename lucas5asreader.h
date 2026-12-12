@@ -192,8 +192,8 @@ public:
 
     // One bounded physical output test after an explicit UI confirmation.
     // Always attempt the corresponding STOP, even after cancellation,
-    // a failed START transmission or a serial write timeout. Only NORMAL
-    // diagnostic-mode tests 8/9/13 are accepted; no EEPROM or PLIP command.
+    // a failed START transmission or a serial write timeout. Only identified
+    // normal-mode output tests are accepted; no EEPROM or PLIP command.
     bool pulseOutput(int output,const Cancelled &cancelled,QString *trace)
     {
         quint8 start=0,stop=0;
@@ -212,7 +212,7 @@ public:
             return sent;
         };
         const bool started=send(start);
-        const bool completed=started && pause(900,cancelled);
+        const bool completed=started && pause(Lucas5AsProtocol::outputTestPulseMs(output),cancelled);
         const bool stopped=send(stop);
         return started && completed && stopped;
     }

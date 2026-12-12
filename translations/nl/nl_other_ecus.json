@@ -207,5 +207,11 @@
   "297762170": "De zes instellingen zijn teruggelezen en geverifieerd. Normale diagnosemodus hersteld.",
   "297762171": "Schrijfpoging uitgevoerd, maar terugkeer naar normale diagnose niet bevestigd. Verbind opnieuw en controleer de status.",
   "297762172": "Terugkeer naar normale diagnose niet bevestigd. Geen schrijfpoging.",
-  "297762173": "Beide bestanden bevatten identieke instellingen. Schrijven niet nodig."
+  "297762173": "Beide bestanden bevatten identieke instellingen. Schrijven niet nodig.",
+  "297762174": "Vergrendeluitgangen (testbank)",
+  "297762175": "Vergrendeling testen",
+  "297762176": "Ontgrendeling testen",
+  "297762177": "Dubbele vergrendeling testen",
+  "297762178": "Test alleen een geïsoleerde 5AS op de testbank met geschikte controlelampjes en beveiligde voeding. Sluit geen slotmotoren aan. Na een korte puls volgt een stopopdracht; blijft de uitgang actief, schakel de testbankvoeding uit. Test starten?",
+  "297762179": "Test de drie uitgangen afzonderlijk met de controlelampjes van de testbank, zonder de configuratie te wijzigen."
 }

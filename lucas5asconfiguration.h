@@ -6,8 +6,8 @@
 // MemsMapper.EU2.64.exe. Lots 02–03 add LED patterns, identification,
 // count of registered remotes and named-settings backup. Lot 05 adds
 // a double-reading contract for the existing six named settings.
-// Bonnet polarity is independently documented by Revill for 5AS; its
-// descriptor in the two executable tables belongs to type 0B (10AS).
+// Bonnet polarity is documented by Revill for 5AS and its descriptor is
+// type 0A in both executables (lot 14 verified the actual record indexing).
 // This module operates on named settings only and never exports a raw image.
 // Lot 13 restricts the transport callbacks to the same named fields.
 #include <QByteArray>

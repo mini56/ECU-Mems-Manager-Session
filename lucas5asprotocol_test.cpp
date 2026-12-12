@@ -50,10 +50,20 @@ int main()
             "5AS LED test must send documented start then stop");
     require(outputTestCommands(13,&start,&stop) && start==0x3Du && stop==0x2Du,
             "Hazards test must send documented start then stop");
-    require(!outputTestCommands(7,&start,&stop) &&
-            !outputTestCommands(10,&start,&stop) &&
-            !outputTestCommands(15,&start,&stop),
-            "Unknown output test IDs must never be sent");
+    // Lot 14: identified bench motor output pairs, separately from
+    // 10AS branches in the two original Revill executables.
+    require(outputTestCommands(int(KnownOutput::DoorLock),&start,&stop) &&
+            start==0x33u && stop==0x23u,"5AS door lock output pair");
+    require(outputTestCommands(int(KnownOutput::DoorUnlock),&start,&stop) &&
+            start==0x31u && stop==0x21u,"5AS door unlock output pair");
+    require(outputTestCommands(int(KnownOutput::Superlock),&start,&stop) &&
+            start==0x37u && stop==0x27u,"5AS superlock output pair");
+    for(int id=-1;id<=16;++id){
+        const bool motor=id==1||id==3||id==7;
+        const bool known=motor||id==8||id==9||id==13;
+        require(outputTestCommands(id,&start,&stop)==known,"Only identified output tests");
+        if(known)require(outputTestPulseMs(id)==(motor?250:900),"Bounded bench pulse");
+    }
     require(!outputTestCommands(8,nullptr,&stop) &&
             !outputTestCommands(8,&start,nullptr),
             "Output test cannot run without both start and stop");

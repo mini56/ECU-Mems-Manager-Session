@@ -207,5 +207,11 @@
   "297762170": "Les six réglages ont été relus et vérifiés. Mode diagnostic normal rétabli.",
   "297762171": "Écriture tentée, mais retour au diagnostic normal non confirmé. Reconnectez et contrôlez l'état.",
   "297762172": "Retour au diagnostic normal non confirmé. Aucune écriture tentée.",
-  "297762173": "Les deux fichiers contiennent les mêmes réglages. Aucune écriture nécessaire."
+  "297762173": "Les deux fichiers contiennent les mêmes réglages. Aucune écriture nécessaire.",
+  "297762174": "Tests verrouillage (banc)",
+  "297762175": "Tester le verrouillage",
+  "297762176": "Tester le déverrouillage",
+  "297762177": "Tester le superverrouillage",
+  "297762178": "Essai réservé à un 5AS isolé sur banc, avec voyants adaptés et alimentation protégée. Ne branchez pas les moteurs de serrure. Une impulsion brève est suivie d'un ordre d'arrêt ; si la sortie reste active, coupez l'alimentation du banc. Lancer l'essai ?",
+  "297762179": "Tester séparément les trois sorties sur les voyants du banc, sans modifier la configuration."
 }

@@ -22,6 +22,7 @@
 #include <QLabel>
 #include <QMetaObject>
 #include <QMessageBox>
+#include <QMenu>
 #include <QPlainTextEdit>
 #include <QPointer>
 #include "memsinterface.h"
@@ -420,6 +421,8 @@ public:
         m_5asHorn->setText(I18n::text(16924));
         m_5asLed->setText(I18n::text(16925));
         m_5asHazards->setText(I18n::text(16926));
+        m_5asLockTests->setText(I18n::text(297762174));
+        m_5asLockTests->setToolTip(I18n::text(297762179));
         m_5asSaveLog->setText(I18n::text(16935));
         m_5asConfiguration->setText(I18n::text(297762100));
         m_5asConfiguration->setToolTip(I18n::text(297762101));
@@ -484,7 +487,7 @@ public:
               dark?QStringLiteral("#5d6870"):QStringLiteral("#aab4be"));
         for(QPushButton *button:{m_connect,m_disconnect,m_read,m_clear,
                                   m_5asConnect,m_5asDisconnect,m_5asRead,m_5asLive,
-                                   m_5asHorn,m_5asLed,m_5asHazards,m_5asSaveLog,m_5asConfiguration,m_engineImmobiliserTest,
+                                   m_5asHorn,m_5asLed,m_5asHazards,m_5asLockTests,m_5asSaveLog,m_5asConfiguration,m_engineImmobiliserTest,
                                     m_engineImmobiliserEnable,m_engineImmobiliserDisable,m_engineImmobiliserAssociate,
                                    m_plipControl,m_plipReset,
                                    m_plipLearnStart,m_plipLearnStop})
@@ -940,6 +943,23 @@ private:
             outputTests->addWidget(button,1);
         }
         root->addLayout(outputTests);
+        m_5asLockTests=new QPushButton(parent);
+        m_5asLockTests->setObjectName(QStringLiteral("lucas5asBenchLockOutputsButton"));
+        m_5asLockTests->setMinimumHeight(30);
+        m_5asLockTests->setMinimumWidth(0);
+        m_5asLockTests->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);
+        root->addWidget(m_5asLockTests);
+        QObject::connect(m_5asLockTests,&QPushButton::clicked,this,[this](){
+            if(!m_5asConnected || m_5asBusy || m_plipLearning || m_plipLearningPending)return;
+            QMenu choices(this);
+            auto *lock=choices.addAction(I18n::text(297762175));
+            auto *unlock=choices.addAction(I18n::text(297762176));
+            auto *superlock=choices.addAction(I18n::text(297762177));
+            const auto *selected=choices.exec(m_5asLockTests->mapToGlobal(QPoint(0,m_5asLockTests->height())));
+            if(selected==lock)test5AsOutput(int(Lucas5AsProtocol::KnownOutput::DoorLock));
+            else if(selected==unlock)test5AsOutput(int(Lucas5AsProtocol::KnownOutput::DoorUnlock));
+            else if(selected==superlock)test5AsOutput(int(Lucas5AsProtocol::KnownOutput::Superlock));
+        });
 
         m_5asTable=new QTableWidget(0,2,parent);
         m_5asTable->setObjectName(QStringLiteral("lucas5asStatusTable"));
@@ -1163,6 +1183,7 @@ private:
         m_5asLive->setText(I18n::text(m_5asLiveActive?16941:16940));
         for(QPushButton *button:{m_5asHorn,m_5asLed,m_5asHazards})
             button->setEnabled(m_5asConnected && !m_5asBusy && !m_plipLearning);
+        m_5asLockTests->setEnabled(m_5asConnected && !m_5asBusy && !m_plipLearning && !m_plipLearningPending);
         m_5asSaveLog->setEnabled(!m_5asTrace->toPlainText().isEmpty());
         m_5asConfiguration->setEnabled(!m_5asBusy && !m_plipLearning && !m_plipLearningPending && !m_5asConfigurationOpen);
         updatePlipButtons();
@@ -1642,12 +1663,14 @@ private:
 
     void test5AsOutput(int output)
     {
-        if(!m_5asConnected || m_5asBusy || m_plipLearning ||
-           (output!=8 && output!=9 && output!=13))return;
+        quint8 start=0,stop=0;
+        if(!m_5asConnected || m_5asBusy || m_plipLearning || m_plipLearningPending ||
+           !Lucas5AsProtocol::outputTestCommands(output,&start,&stop))return;
         // This physical output may operate audible or visible vehicle
         // equipment. Explain the consequence and require an affirmative
         // choice BEFORE queueing any diagnostic test command.
-        const int warningKey=output==8?16930:(output==9?16931:16932);
+        const int warningKey=Lucas5AsProtocol::isLockOutput(output)?297762178:
+                             (output==8?16930:(output==9?16931:16932));
         QMessageBox confirmation(QMessageBox::Warning,I18n::text(16929),
                                  I18n::text(warningKey),
                                  QMessageBox::Ok|QMessageBox::Cancel,this);
@@ -1655,10 +1678,15 @@ private:
         confirmation.button(QMessageBox::Ok)->setText(I18n::text(16933));
         confirmation.button(QMessageBox::Cancel)->setText(I18n::text(16934));
         if(confirmation.exec()!=QMessageBox::Ok)return;
+        if(!m_5asConnected || m_5asBusy || m_plipLearning || m_plipLearningPending)return;
         m_5asBusy=true;
         update5AsButtons();
-        QMetaObject::invokeMethod(m_5asWorker,"pulseOutput",
-                                  Qt::QueuedConnection,Q_ARG(int,output));
+        if(!QMetaObject::invokeMethod(m_5asWorker,"pulseOutput",
+                                  Qt::QueuedConnection,Q_ARG(int,output))){
+            m_5asBusy=false;
+            set5AsStatus(16928);
+            update5AsButtons();
+        }
     }
 
     void save5AsLog()
@@ -1818,6 +1846,7 @@ private:
     QPushButton *m_5asHorn=nullptr;
     QPushButton *m_5asLed=nullptr;
     QPushButton *m_5asHazards=nullptr;
+    QPushButton *m_5asLockTests=nullptr;
     QPushButton *m_5asSaveLog=nullptr;
     QPushButton *m_5asConfiguration=nullptr;
     bool m_5asConfigurationOpen=false;

@@ -207,5 +207,11 @@
   "297762170": "The six settings were read back and verified. Normal diagnostic mode restored.",
   "297762171": "Write attempted, but return to normal diagnostics not confirmed. Reconnect and check the state.",
   "297762172": "Return to normal diagnostics not confirmed. No write attempted.",
-  "297762173": "Both files contain identical settings. No write needed."
+  "297762173": "Both files contain identical settings. No write needed.",
+  "297762174": "Lock output tests (bench)",
+  "297762175": "Test lock output",
+  "297762176": "Test unlock output",
+  "297762177": "Test superlock output",
+  "297762178": "Only test an isolated 5AS on a bench, using suitable indicator loads and protected power. Do not connect lock motors. A short pulse is followed by a stop command; if the output remains active, switch off bench power. Start the test?",
+  "297762179": "Test the three outputs separately using bench indicators, without changing configuration."
 }

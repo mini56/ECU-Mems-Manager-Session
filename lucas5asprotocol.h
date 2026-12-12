@@ -60,15 +60,28 @@ private:
     Phase m_phase=Phase::Idle;
 };
 
-// Documented NORMAL-mode 5AS output tests (RoverMEMS): 3x starts a
-// physical output, 2x stops it. Only the three *identified* outputs are
-// exposed. Unknown x0..x7, xA..xC, xE..xF are deliberately unavailable.
+// Normal-mode output tests: the original three are documented by
+// RoverMEMS. Lot 14 identifies three further 5AS motor-output tests
+// in both Revill executables (5AS-specific branches, not 10AS).
+// Locking tests are intended for an isolated bench with indicator loads.
 enum class KnownOutput : quint8 {
+    DoorUnlock=1, DoorLock=3, Superlock=7,
     Horn=8, ImmobiliserLed=9, Hazards=13
 };
+inline bool isLockOutput(int output)
+{
+    return output==int(KnownOutput::DoorUnlock) ||
+           output==int(KnownOutput::DoorLock) ||
+           output==int(KnownOutput::Superlock);
+}
+inline int outputTestPulseMs(int output)
+{
+    // Conservative bench observation pulse, not a calibrated motor time.
+    return isLockOutput(output)?250:900;
+}
 inline bool outputTestCommands(int output,quint8 *start,quint8 *stop)
 {
-    if(!start || !stop || (output!=8 && output!=9 && output!=13))
+    if(!start || !stop || (!isLockOutput(output) && output!=8 && output!=9 && output!=13))
         return false;
     *start=static_cast<quint8>(0x30u|quint8(output));
     *stop=static_cast<quint8>(0x20u|quint8(output));

@@ -1,4 +1,4 @@
-# Suivi de la configuration Lucas 5AS — lots 01–13 — 12 décembre 2026
+# Suivi de la configuration Lucas 5AS — lots 01–14 — 12 décembre 2026
 
 Base : branche fix/session380-traductions-integrales, commit 8e31d37c9c24d527f63f612a6c77030adf58af61.
 Sources analysées localement, sans exécuter les binaires :
@@ -17,7 +17,7 @@ Aucune donnée EEPROM réelle, code de sécurité ou donnée de télécommande e
 | Clignotants au déclenchement de l'alarme | [x] | [x] | [x] | [ ] |
 | Voyant de pile faible | [x] | [x] | [x] | [ ] |
 | Double appui en cas de pile faible | [x] | [x] | [x] | [ ] |
-| Polarité du contacteur de capot (preuve Revill 5AS, descripteur binaire 10AS) | [x] | [x] | [x] | [ ] |
+| Polarité du contacteur de capot (descripteur 0A/5AS confirmé au lot 14 et preuve Revill) | [x] | [x] | [x] | [ ] |
 | Lecture locale d'un fichier 5AS identifié | [x] | [x] | [x] | [ ] |
 | Comparaison des six réglages (deux fichiers JSON, worker raccordé au lot 04) | [x] | [x] | [x] | [ ] |
 | Numéro de série interne (fichier) | [x] | [x] | [x] | [ ] |
@@ -27,7 +27,7 @@ Aucune donnée EEPROM réelle, code de sécurité ou donnée de télécommande e
 | Motif LED armé | [x] | [x] | [x] | [ ] |
 | Motif LED désarmé | [x] | [x] | [x] | [ ] |
 | Lecture directe des six réglages nommés (transport ajouté, retour normal à vérifier sur banc) | [~] | [x] | [x] | [ ] |
-| Verrouillage centralisé (descripteur principal 10AS ; preuve spécifique 5AS manquante) | [ ] | [ ] | [ ] | [ ] |
+| Configuration du verrouillage centralisé (descripteur 10AS ; tests de sorties 5AS identifiés au lot 14, réglage non identifié) | [~] | [ ] | [ ] | [ ] |
 | Cohérence des champs de superverrouillage 5AS (lecture locale ; état activé non conclu) | [x] | [x] | [x] | [ ] |
 | Configuration du klaxon (fonction attestée par Faultmate 5AS ; descripteur binaire 10AS) | [~] | [ ] | [ ] | [ ] |
 | Lecture locale des trois temporisations (secondes ; lecture directe et édition non réalisées) | [x] | [x] | [x] | [ ] |
@@ -312,3 +312,25 @@ Base : ede1f5872fe54134719d8c086525b9787d473972. Les quatre sources du lot 13 on
 24/27 lignes disposent d'une implémentation source et d'un raccordement écran ; pour les trois lignes nouvellement cochées, la preuve et la validation physique restent incomplètes. La conservation des bits non concernés est une propriété du calcul logiciel, non une démonstration de la conservation de toute la mémoire physique. La persistance après coupure d'alimentation, les éventuelles copies redondantes, les délais de programmation et le comportement effectif des variantes restent à confirmer avant de considérer les opérations d'écriture comme validées. La reprise après interruption est une nouvelle lecture et un diagnostic, pas une réécriture automatique. Aucun envoi réel au boîtier, aucun run, aucune compilation.
 
 Trois lignes encore sans code : verrouillage centralisé, configuration du klaxon, historique des alarmes. Poursuivre la recherche de preuves propres au 5AS pour ces fonctions sans extrapoler le 10AS. Aucune modification DLL, workflow, numéro de version ou publication.
+
+## Lot 14 — séparation 5AS/10AS et tests des sorties de verrouillage
+
+Base : 768487dfa761611bd785491c9869988d9735c1fe. Les deux binaires fournis ont été rouverts, SHA-256 recalculés identiques au lot 01. Analyse statique Python des sections PE, des pointeurs de chaînes Delphi et des métadonnées, puis désassemblage objdump. Aucun binaire lancé.
+
+### Rectification de provenance (remplace les conclusions antérieures relatives au capot)
+
+Dans Lucas5asTools, les instructions 0x87B933–0x87B94B et 0x87B9A8–0x87B9C0 établissent que le type de famille est lu au début de chaque enregistrement de 64 octets de la table à 0xAB58C8. Le type est donc situé AVANT le pointeur du libellé (8 octets avant), et non 56 octets après ce dernier (qui est le début du record suivant). La table des paramètres Live à 0xAB4478 est indexée avec un pas de 104 octets, démontré à 0x876377–0x876399. Les mêmes structures de données ont été relues dans MemsMapper.
+
+Les deux tables EEPROM comprennent 24 descripteurs de type 0A et 55 de type 0B. Les tables Live comprennent 19 descripteurs 0A et 31 descripteurs 0B. Les descripteurs capot à 0x6B4C90 et 0xA1FA98 (offsets du pointeur dans les fichiers) appartiennent bien au 5AS. Correction du commentaire source et de la ligne du suivi, sans changement du décodage. Le verrouillage centralisé, le mode sonore et les cinq événements restent 0B dans les deux tables ; les descripteurs d'événements existent aussi dans la table EEPROM mais de type 0B, ce qui ne permet pas de transposer leur décodage.
+
+### Nouvelles preuves distinctes : tests de sorties 5AS
+
+Les méthodes ForceDoorLockMotors, ForceDoorUnlockMotors et ForceSuperlockMotors ont été localisées par leurs métadonnées Delphi et leurs corps désassemblés dans les deux exécutables. Entrées des méthodes PE (Lucas5asTools / MemsMapper) : verrouillage 0x878DA0 / 0x8A72C0 ; déverrouillage 0x879040 / 0x8A7560 ; superverrouillage 0x8792E0 / 0x8A7800. Les branches propres au type 0A établissent trois couples de commandes distincts ON/OFF. ForceHorn confirme le test déjà connu. Les deux binaires utilisent du code partagé ; cette concordance ne vaut pas deux validations indépendantes.
+
+La fiche Faultmate SM034 (https://www.blackbox-solutions.com/site/product?sku=SM034, aide 1.22) confirme les tests des sorties de verrouillage et du klaxon pour le 5AS, ainsi que l'existence de l'historique et du mode sonore. Le bulletin Rover « Alarm - self test facility awareness » (https://workshop-manuals.com/rover/400-technical-bulletins/electrical_and_instruments/alarm_self_test_facility_awareness/alarm_self_test_facility_awareness/) confirme le diagnostic des entrées sur les véhicules 5AS équipés de centralisation. La documentation Revill https://andrewrevill.co.uk/5ASCloningPart2.htm confirme les limites du décodage de l'historique. Aucune commande de lecture de cet historique ni adresse 5AS du réglage sonore/centralisation n'a été démontrée.
+
+### Intégration autorisée pour le banc
+
+Ajout d'un bouton de tests des sorties de verrouillage dans le panneau 5AS, menu trois choix, confirmation explicite exigeant un banc isolé et des charges témoins adaptées, aucune utilisation avec les actionneurs mécaniques branchés. Le transport normal existant est réutilisé : un seul test à la fois, durée de 250 ms choisie comme impulsion d'observation des voyants (non une durée moteur constructeur), tentative d'arrêt même en cas d'erreur ou d'annulation. Le message existant ne prétend pas confirmer une action physique. Aucune écriture de configuration associée, aucune nouvelle commande d'association. Tests synthétiques des trois couples, des identifiants non identifiés et de la durée préparés, non exécutés. Six textes dans chacune des huit langues (48 nouvelles entrées, 640 cumulées). Le bouton reste désactivé hors connexion.
+
+Bilan configuration inchangé : 24/27 lignes de code et écran, trois réglages/historiques restent sans implémentation. Les trois nouveaux tests de sorties sont un complément distinct pour le banc, pas un remplacement de la configuration du verrouillage. Aucun essai compilé ou matériel. Aucune modification DLL, workflow, numéro de version ou publication. Aucun run lancé.

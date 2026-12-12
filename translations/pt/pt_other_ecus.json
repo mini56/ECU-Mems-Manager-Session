@@ -207,5 +207,11 @@
   "297762170": "As seis definições foram relidas e verificadas. Modo de diagnóstico normal restabelecido.",
   "297762171": "Tentativa de escrita efetuada, mas retorno ao diagnóstico normal não confirmado. Volte a ligar e verifique o estado.",
   "297762172": "Retorno ao diagnóstico normal não confirmado. Sem tentativa de escrita.",
-  "297762173": "Ambos os ficheiros contêm definições idênticas. Não é necessário escrever."
+  "297762173": "Ambos os ficheiros contêm definições idênticas. Não é necessário escrever.",
+  "297762174": "Saídas de fecho (bancada)",
+  "297762175": "Testar trancamento",
+  "297762176": "Testar destrancamento",
+  "297762177": "Testar bloqueio duplo",
+  "297762178": "Teste apenas um 5AS isolado em bancada, com luzes indicadoras adequadas e alimentação protegida. Não ligue os motores das fechaduras. Um impulso breve é seguido de uma ordem de paragem; se a saída permanecer ativa, desligue a alimentação da bancada. Iniciar o teste?",
+  "297762179": "Testar separadamente as três saídas com as luzes da bancada, sem alterar a configuração."
 }

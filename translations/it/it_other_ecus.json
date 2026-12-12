@@ -207,5 +207,11 @@
   "297762170": "Le sei impostazioni sono state rilette e verificate. Modalità diagnostica normale ripristinata.",
   "297762171": "Scrittura tentata, ma ritorno alla diagnosi normale non confermato. Ricollegare e controllare lo stato.",
   "297762172": "Ritorno alla diagnosi normale non confermato. Nessun tentativo di scrittura.",
-  "297762173": "Entrambi i file contengono impostazioni identiche. Nessuna scrittura necessaria."
+  "297762173": "Entrambi i file contengono impostazioni identiche. Nessuna scrittura necessaria.",
+  "297762174": "Uscite serrature (banco)",
+  "297762175": "Test blocco",
+  "297762176": "Test sblocco",
+  "297762177": "Test superblocco",
+  "297762178": "Test riservato a un 5AS isolato sul banco, con spie adatte e alimentazione protetta. Non collegare i motori delle serrature. Un breve impulso è seguito da un comando di arresto; se l'uscita resta attiva, togliere alimentazione al banco. Avviare il test?",
+  "297762179": "Testare separatamente le tre uscite con le spie del banco, senza modificare la configurazione."
 }
