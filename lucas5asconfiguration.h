@@ -8,12 +8,14 @@
 // a double-reading contract for the existing six named settings.
 // Bonnet polarity is independently documented by Revill for 5AS; its
 // descriptor in the two executable tables belongs to type 0B (10AS).
-// This module never writes the ECU or exports a raw image.
+// This module operates on named settings only and never exports a raw image.
+// Lot 13 restricts the transport callbacks to the same named fields.
 #include <QByteArray>
 #include <QVariantMap>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <functional>
+#include <array>
 
 namespace Lucas5AsConfiguration {
 
@@ -346,6 +348,100 @@ inline RecoveryResult inspectRecovery(const Settings &original,const Settings &t
     else if(originalSeen && targetSeen)result.state=RecoveryState::Mixed;
     else if(targetSeen)result.state=RecoveryState::Target;
     else result.state=RecoveryState::Original;
+    return result;
+}
+
+// Lot 13: read/modify/verify transaction for the existing named settings.
+// No address or arbitrary image is accepted. The transport must implement
+// these fixed fields, serialize exchanges and stop on a failed response.
+enum class ApplyState {
+    Unavailable=0, OriginalMismatch=1, Unchanged=2,
+    Unverified=3, Verified=4, NormalModeNotRecovered=5, InvalidReferences=6
+};
+struct ApplyResult {
+    ApplyState state=ApplyState::Unavailable;
+    bool writeAttempted=false;
+};
+using NamedWrite=std::function<bool(NamedField,quint8)>;
+using NamedBytes=std::array<quint8,5>;
+
+inline Settings decodeNamedBytes(const NamedBytes &b)
+{
+    Settings s=decode(b[0],b[1],b[2]);
+    s.ledPatternDisarmed=b[3];s.ledPatternArmed=b[4];
+    return s;
+}
+
+inline const std::array<NamedField,5> &namedFields()
+{
+    static const std::array<NamedField,5> fields{{
+        NamedField::AlarmIndicators,NamedField::LowBattery,
+        NamedField::Bonnet,NamedField::LedDisarmed,NamedField::LedArmed}};
+    return fields;
+}
+
+inline bool readNamedBytesTwice(const NamedRead &read,NamedBytes *out)
+{
+    if(!read || !out)return false;
+    NamedBytes a{},b{};
+    const auto &fields=namedFields();
+    for(size_t i=0;i<fields.size();++i)
+        if(!read(fields[i],&a[i]))return false;
+    for(size_t i=0;i<fields.size();++i)
+        if(!read(fields[i],&b[i]) || a[i]!=b[i])return false;
+    *out=a;
+    return true;
+}
+
+inline NamedBytes withNamedSettings(const NamedBytes &original,const Settings &target)
+{
+    NamedBytes result=original;
+    // Preserve all unrelated bits in each shared byte.
+    result[0]=quint8((original[0]&0xfdu)|(target.flashHazardsOnAlarm?0u:2u));
+    result[1]=quint8((original[1]&0xf3u)|(target.lowBatteryLedOnUnlock?4u:0u)|
+                     (target.lowBatteryDoublePressOnUnlock?8u:0u));
+    result[2]=quint8((original[2]&0xfeu)|(target.bonnetGroundedWhenOpen?1u:0u));
+    result[3]=target.ledPatternDisarmed;
+    result[4]=target.ledPatternArmed;
+    return result;
+}
+
+inline ApplyResult applyNamedSettings(const Settings &expected,const Settings &target,
+                                      const NamedRead &read,const NamedWrite &write)
+{
+    ApplyResult result;
+    if(!read || !write)return result;
+    NamedBytes original{};
+    if(!readNamedBytesTwice(read,&original))return result;
+    if(!differences(expected,decodeNamedBytes(original)).isEmpty()){
+        result.state=ApplyState::OriginalMismatch;
+        return result;
+    }
+    const NamedBytes desired=withNamedSettings(original,target);
+    if(desired==original){
+        result.state=ApplyState::Unchanged;
+        return result;
+    }
+    const auto &fields=namedFields();
+    for(size_t i=0;i<fields.size();++i){
+        if(original[i]==desired[i])continue;
+        quint8 a=0,b=0;
+        // A fresh check immediately before the write prevents using a stale
+        // read/modify/write byte. Do not retry an uncertain write.
+        if(!read(fields[i],&a) || !read(fields[i],&b) ||
+           a!=original[i] || b!=original[i]){
+            result.state=result.writeAttempted?ApplyState::Unverified:ApplyState::Unavailable;
+            return result;
+        }
+        result.writeAttempted=true;
+        result.state=ApplyState::Unverified;
+        if(!write(fields[i],desired[i]))return result;
+        if(!read(fields[i],&a) || !read(fields[i],&b) ||
+           a!=desired[i] || b!=desired[i])return result;
+    }
+    NamedBytes finalRead{};
+    if(!readNamedBytesTwice(read,&finalRead) || finalRead!=desired)return result;
+    result.state=ApplyState::Verified;
     return result;
 }
 
