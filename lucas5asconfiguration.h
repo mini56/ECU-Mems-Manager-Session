@@ -4,7 +4,8 @@
 // Lucas 5AS (not 10AS), configuration diagnostics, lot 01.
 // Evidence: matching parameter tables in Lucas5asTools.64.exe and
 // MemsMapper.EU2.64.exe. Lots 02–03 add LED patterns, identification,
-// count of registered remotes and named-settings backup.
+// count of registered remotes and named-settings backup. Lot 05 adds
+// a double-reading contract for the existing six named settings.
 // Bonnet polarity is independently documented by Revill for 5AS; its
 // descriptor in the two executable tables belongs to type 0B (10AS).
 // This module never writes the ECU or exports a raw image.
@@ -33,6 +34,29 @@ inline Settings decode(quint8 alarm, quint8 battery, quint8 bonnet)
     s.lowBatteryDoublePressOnUnlock=(battery&0x08u)!=0;
     s.bonnetGroundedWhenOpen=(bonnet&0x01u)!=0;
     return s;
+}
+
+// The physical reader supplies named, fixed fields only. Two complete
+// reads must agree; no partial or stale Settings result is published.
+// No addresses or raw memory interface are exposed to callers.
+enum class NamedField { AlarmIndicators, LowBattery, Bonnet, LedDisarmed, LedArmed };
+using NamedRead=std::function<bool(NamedField,quint8*)>;
+
+inline bool readVerifiedSettings(const NamedRead &read,Settings *out)
+{
+    if(!read || !out)return false;
+    const NamedField fields[]={NamedField::AlarmIndicators,NamedField::LowBattery,
+        NamedField::Bonnet,NamedField::LedDisarmed,NamedField::LedArmed};
+    quint8 first[5]={},second[5]={};
+    for(int i=0;i<5;++i)
+        if(!read(fields[i],&first[i]))return false;
+    for(int i=0;i<5;++i)
+        if(!read(fields[i],&second[i]) || second[i]!=first[i])return false;
+    Settings s=decode(first[0],first[1],first[2]);
+    s.ledPatternDisarmed=first[3];
+    s.ledPatternArmed=first[4];
+    *out=s;
+    return true;
 }
 
 inline QVariantMap values(const Settings &s)
