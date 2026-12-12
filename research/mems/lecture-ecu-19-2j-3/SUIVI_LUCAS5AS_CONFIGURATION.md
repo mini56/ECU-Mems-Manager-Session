@@ -1097,3 +1097,22 @@ Bilan : confirmation logicielle et journalisation de la reprise intégrées. Auc
 - Validation restante : compilation autorisée des sources et exécution des cibles mems19_protocol_selftest et ecu_communication_log_selftest dans le prochain run complet ; essai matériel de lecture et reprise des mesures, contrôle des journaux, annulation et échec. Aucun test compilé ni run lancé dans ce lot. Lecture distincte de la protection interne toujours non résolue.
 
 Bilan : revue statique et corrections ciblées enregistrées, 53 ajouts et 9 suppressions sur cinq fichiers code/tests. Les 24/27 lignes historiques restent inchangées. Aucun changement de DLL, affichage, commandes ECU, workflow ou publication. Prochaine étape : préparation de la version et du run après autorisation explicite, puis validation matérielle. Ne pas déclarer P5AS-05 terminé avant preuve.
+
+
+## Lot 61 — préparation de la validation de SESSION 386
+
+12 décembre 2026. RUN 386 autorisé et lancé sur le commit 0557800e496e72520b183df512fe3055c2701d3c : https://github.com/mini56/ECU-Mems-Manager-Session/actions/runs/48997898420 . Audit brut terminé avec succès ; compilation Windows en cours lors du contrôle. Ne pas modifier le contenu de cette version en cours de validation. Règle du Setup unique enregistrée séparément dans AGENTS.md (35fd00e260365833185834ef3ebd9d52da188969), applicable aux prochains runs complets autorisés, pas au RUN 386.
+
+### Contrôles de réception de la version (diagnostic en lecture seule)
+
+| Contrôle | Critère de validation |
+|---|---|
+| Compilation | Run terminé avec succès, cibles mems19_protocol_selftest et ecu_communication_log_selftest exécutées avec succès ; EXE x64 version 1.3.86 et huit langues dans le livrable |
+| Acquisition ordinaire avant diagnostic | Mesures réellement reçues, moteur arrêté, contexte moteur normal |
+| Diagnostic du signal | Résultat observé ou absence/erreur explicitement indiquée ; pas de déduction sur la configuration interne |
+| Reprise | Après la fermeture et la reconnexion, nouvelles mesures ordinaires effectivement reçues ; distinguer réception complète et partielle |
+| Journal | Conserver ensemble les journaux des sessions avant/après et le compte rendu Reprise_acquisitions ; vérifier le même jeton de lecture et les états de reprise réellement enregistrés |
+| Indépendance des connexions | Si le 5AS est raccordé séparément, vérifier que la reconnexion moteur ne change pas sa barre de connexion |
+| Annulation/échec | Aucun résultat positif périmé ; aucun succès de reprise annoncé si aucune nouvelle mesure n'est reçue |
+
+La validation du banc MEMS1.9 est distincte de celle du MEMS1.6 ; ne pas valider une génération par l'autre. Aucun essai physique n'a été exécuté dans ce lot. P5AS-05 demeure ouvert, P5AS-06 et P5AS-07 non clôturés, MEMS3 différé, MEMS1.3 hors périmètre de recherche, P5AS-01/02/03 inchangés (24/27). Aucun nouveau run ni changement de code, DLL ou affichage. Les essais de lecture ne comportent aucune programmation de sécurité ni actionnement. Ne pas entamer RC5 ou 10AS avant clôture du chantier actif.
