@@ -61,6 +61,29 @@ int main(int argc,char **argv)
     const QByteArray firstText=a.readAll();
     a.close();
     if(!firstText.contains("TX | 81 A5") || !firstText.contains("RX | 81 00"))return fail(6,QString::fromUtf8(firstText));
+    // Recovery outcome belongs to the original (now renamed) directory,
+    // even with no active communication journal.
+    const QString resumeMessage=QStringLiteral("ROSCO_ACQUISITION_RESUME TOKEN=42 RESULT=CANCELLED");
+    if(!EcuCommunicationLog::saveAcquisitionResume(firstDirectory,42,resumeMessage))
+        return fail(94,QStringLiteral("Recovery companion after directory rename"));
+    const QString resumePath=firstFinal.filePath(QStringLiteral("Reprise_acquisitions_42.txt"));
+    QFile resumeFile(resumePath);
+    if(!resumeFile.open(QIODevice::ReadOnly))return fail(95,resumePath);
+    const QByteArray resumeContents=resumeFile.readAll();
+    resumeFile.close();
+    if(!resumeContents.contains(resumeMessage.toUtf8())||
+       EcuCommunicationLog::saveAcquisitionResume(firstDirectory,42,QStringLiteral("replacement")))
+        return fail(96,QStringLiteral("Recovery companion must preserve original outcome"));
+    if(!resumeFile.open(QIODevice::ReadOnly)||resumeFile.readAll()!=resumeContents)
+        return fail(97,QStringLiteral("Existing recovery evidence was modified"));
+    resumeFile.close();
+    if(EcuCommunicationLog::saveAcquisitionResume(firstDirectory,0,resumeMessage)||
+       EcuCommunicationLog::saveAcquisitionResume(QString(),43,resumeMessage)||
+       EcuCommunicationLog::saveAcquisitionResume(firstDirectory,43,QString()))
+        return fail(98,QStringLiteral("Invalid companion context accepted"));
+    if(!a.open(QIODevice::ReadOnly|QIODevice::Text)||a.readAll()!=firstText)
+        return fail(99,QStringLiteral("Original TX/RX evidence changed"));
+    a.close();
     if(!EcuCommunicationLog::beginAttempt())return fail(7,QStringLiteral("Second beginAttempt failed"));
     const QString secondTemp=EcuCommunicationLog::currentPath();
     if(firstPath==secondTemp||EcuCommunicationLog::currentDirectory()==finalDirectory)return fail(8,firstPath);
