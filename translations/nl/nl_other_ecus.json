@@ -181,5 +181,16 @@
   "297762144": "Beginwaarden in het project hersteld. Niets naar de 5AS geschreven.",
   "297762145": "Leesfout of ongeldig bestand. Vorig project behouden.",
   "297762146": "Lees de zes instellingen opnieuw uit de module en sla ze op in een nieuw bestand.",
-  "297762147": "Herstel de oorspronkelijk geladen waarden in het lokale project."
+  "297762147": "Herstel de oorspronkelijk geladen waarden in het lokale project.",
+  "297762148": "Controleren na onderbreking",
+  "297762149": "Vergelijk de zes opnieuw gelezen instellingen met het oorspronkelijke en het doelbestand. Geen schrijfbewerking.",
+  "297762150": "Oorspronkelijke back-up kiezen",
+  "297762151": "Doelconfiguratie kiezen",
+  "297762152": "Leesfout. Status onbekend.",
+  "297762153": "Alle zes instellingen komen overeen met het origineel.",
+  "297762154": "Alle zes instellingen komen overeen met het doel.",
+  "297762155": "Gemengde status: sommige waarden komen overeen met het origineel, andere met het doel.",
+  "297762156": "Onverwacht verschil: een waarde wijkt af van beide referenties.",
+  "297762157": "De referenties zijn identiek en komen overeen met de gelezen waarden. Voortgang niet vast te stellen.",
+  "297762158": "Origineel / Doel / Gelezen waarde"
 }
