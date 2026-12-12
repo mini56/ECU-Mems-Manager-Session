@@ -5,7 +5,8 @@
 // The 5AS uses a separate adapted KKL interface (OBD 3 TX / OBD 1 RX).
 // Normal diagnostic transport unchanged. Lot 05 adds a separate read-only
 // transaction for six named settings, with verified normal reconnection.
-// No EEPROM writes, raw memory API, ECU pairing or motor/RC5 commands.
+// Lot 13 adds explicit, verified writes of the same named settings.
+// No raw memory API, EEPROM-image writes, ECU pairing or motor/RC5 commands.
 #include "lucas5asprotocol.h"
 #include "lucas5asconfiguration.h"
 #include <QFile>
@@ -158,6 +159,37 @@ public:
         return true;
     }
 
+    // The operator supplies a verified original reference and a named
+    // target. No automatic replay, raw image, or arbitrary memory command.
+    Lucas5AsConfiguration::ApplyResult applyLiveSettings(
+        const Lucas5AsConfiguration::Settings &expected,
+        const Lucas5AsConfiguration::Settings &target,
+        const Cancelled &cancelled,Lucas5AsProtocol::StatusPacket *normalStatus)
+    {
+        using namespace Lucas5AsConfiguration;
+        ApplyResult result;
+        if(!normalStatus || !isOpen() || cancelled() || m_learning.possiblyActive())
+            return result;
+        const QString port=m_port.portName();
+        const bool ended=sendConfigurationTransportByte(
+            Lucas5AsProtocol::kEndSessionCommand,cancelled);
+        close();
+        if(ended && !cancelled() && openConfigurationMode(port,cancelled)){
+            const NamedRead read=[this,&cancelled](NamedField field,quint8 *value){
+                return readNamedSetting(field,value,cancelled);
+            };
+            const NamedWrite write=[this,&cancelled](NamedField field,quint8 value){
+                return writeNamedSetting(field,value,cancelled);
+            };
+            result=applyNamedSettings(expected,target,read,write);
+        }
+        close();
+        QString normalTrace;
+        if(cancelled() || !connectTo(port,cancelled,normalStatus,&normalTrace))
+            result.state=ApplyState::NormalModeNotRecovered;
+        return result;
+    }
+
     // One bounded physical output test after an explicit UI confirmation.
     // Always attempt the corresponding STOP, even after cancellation,
     // a failed START transmission or a serial write timeout. Only NORMAL
@@ -261,23 +293,27 @@ private:
         return readConfigurationReply(3,&reply,cancelled,2200) &&
                reply==QByteArray::fromHex("5583f7");
     }
-    // Fixed named fields only. No generic memory read function or public
-    // address argument. Separate K/L wiring: expect the device echo.
+    // All physical operations share the same private fixed-field mapping.
+    static bool namedSettingAddress(Lucas5AsConfiguration::NamedField field,unsigned *address)
+    {
+        if(!address)return false;
+        using Field=Lucas5AsConfiguration::NamedField;
+        switch(field){
+        case Field::AlarmIndicators:*address=0x136;return true;
+        case Field::LowBattery:*address=0x138;return true;
+        case Field::Bonnet:*address=0x13e;return true;
+        case Field::LedDisarmed:*address=0x189;return true;
+        case Field::LedArmed:*address=0x190;return true;
+        default:return false;
+        }
+    }
+    // Fixed named fields only. Separate K/L wiring: expect device echo.
     bool readNamedSetting(Lucas5AsConfiguration::NamedField field,quint8 *value,
                           const Cancelled &cancelled)
     {
-        if(!value || !portUsable() || cancelled())return false;
-        unsigned offset=0;
-        using Field=Lucas5AsConfiguration::NamedField;
-        switch(field){
-        case Field::AlarmIndicators:offset=0x36;break;
-        case Field::LowBattery:offset=0x38;break;
-        case Field::Bonnet:offset=0x3e;break;
-        case Field::LedDisarmed:offset=0x89;break;
-        case Field::LedArmed:offset=0x90;break;
-        default:return false;
-        }
-        const unsigned address=0x100u+offset;
+        unsigned address=0;
+        if(!value || !portUsable() || cancelled() ||
+           !namedSettingAddress(field,&address))return false;
         const quint8 request[]={quint8(0x40u|(address&1u)),quint8(address>>1),0u,0xaau};
         for(int i=0;i<4;++i){
             if(m_port.bytesAvailable()!=0 ||
@@ -286,6 +322,26 @@ private:
             if(!readConfigurationReply(i==3?2:1,&reply,cancelled) ||
                quint8(reply.at(0))!=request[i])return false;
             if(i==3)*value=quint8(reply.at(1));
+        }
+        return true;
+    }
+
+    // Both supplied WriteEeprom routines and Portman's documentation
+    // establish four sequential transmissions with a one-byte echo each.
+    // The caller preserves unrelated bits and verifies fresh readback;
+    // echo alone is never reported as a successful physical change.
+    bool writeNamedSetting(Lucas5AsConfiguration::NamedField field,quint8 value,
+                           const Cancelled &cancelled)
+    {
+        unsigned address=0;
+        if(!portUsable() || cancelled() || !namedSettingAddress(field,&address))return false;
+        const quint8 request[]={quint8(0x60u|(address&1u)),quint8(address>>1),value,0xaau};
+        for(int i=0;i<4;++i){
+            if(m_port.bytesAvailable()!=0 ||
+               !sendConfigurationTransportByte(request[i],cancelled))return false;
+            QByteArray reply;
+            if(!readConfigurationReply(1,&reply,cancelled) ||
+               quint8(reply.at(0))!=request[i])return false;
         }
         return true;
     }
@@ -527,6 +583,32 @@ public slots:
         });
         emit liveConfigurationRecoveryInspected(true,int(result.state),result.fields);
     }
+    // Called only after an operator confirms the displayed named changes.
+    // Values are passed, not reloaded from possibly changed files.
+    void applyLiveConfiguration(const QVariantMap &original,const QVariantMap &target)
+    {
+        using namespace Lucas5AsConfiguration;
+        Settings expected,desired;
+        if(!settingsFromFields(original,&expected) || !settingsFromFields(target,&desired)){
+            emit liveConfigurationApplied(int(ApplyState::InvalidReferences),false);
+            return;
+        }
+        ApplyResult result;
+        if(m_session && m_session->isOpen() && !m_session->learningActive() &&
+           !m_cancel.load(std::memory_order_relaxed)){
+            const auto cancelled=[this](){return m_cancel.load(std::memory_order_relaxed);};
+            Lucas5AsProtocol::StatusPacket freshStatus;
+            result=m_session->applyLiveSettings(expected,desired,cancelled,&freshStatus);
+            if(m_session->isOpen()){
+                if(!freshStatus.raw.isEmpty())
+                    emit statusRead(true,Lucas5AsReader::packetValues(freshStatus),QString());
+            }else{
+                m_session.reset();
+                emit connectionChanged(false,QString());
+            }
+        }
+        emit liveConfigurationApplied(int(result.state),result.writeAttempted);
+    }
     // Save a fresh verified six-setting reading, without exporting an
     // EEPROM image or overwriting an existing file.
     void saveLiveNamedConfiguration(const QString &destination)
@@ -687,6 +769,7 @@ signals:
     void liveConfigurationRead(bool ok,const QVariantMap &fields,const QString &trace);
     void liveConfigurationVerified(bool readOk,bool matches,const QVariantMap &differences,const QString &trace);
     void liveConfigurationRecoveryInspected(bool referencesOk,int state,const QVariantMap &fields);
+    void liveConfigurationApplied(int state,bool writeAttempted);
     void liveNamedConfigurationSaved(bool ok,const QString &path,const QString &trace);
     void namedConfigurationSaved(bool ok,const QString &path);
     void namedConfigurationRead(bool ok,const QVariantMap &fields);
