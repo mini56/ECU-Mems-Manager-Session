@@ -1,0 +1,4 @@
+SESSION 383 — version 1.3.83
+Autorisation utilisateur : GO, 12 décembre 2026.
+Validation complète x64, Setup et désinstallateur privés. Aucune publication ni mise à jour du site.
+Commit de référence : 0d5d92add570e162000d67ad90fa3a80be5e74c9.
