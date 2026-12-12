@@ -117,6 +117,32 @@ int main()
                 QByteArray::fromHex("D1"),
             "incomplete reply must remain unchanged");
 
+    // Offline read-only signal observation: no ECU access or security write.
+    using Mems19Protocol::SignalReceipt;
+    const auto observe=[](const char *hex){
+        return Mems19Protocol::decodeSignalObservation(QByteArray::fromHex(hex));
+    };
+    require(observe("").receipt==SignalReceipt::Missing,"missing reply");
+    for(const char *hex:{"D2","D202","D2020100","D1D202","D2D20201"}){
+        const auto r=observe(hex);
+        require(r.receipt==SignalReceipt::Malformed&&r.result==-1,"malformed normalized signal reply");
+    }
+    for(const char *hex:{"D20001","D20101","D20208","D202FF"}){
+        const auto r=observe(hex);
+        require(r.receipt==SignalReceipt::Unrecognized&&r.result==-1,"unrecognized signal reply");
+    }
+    require(observe("D20207").receipt==SignalReceipt::Pending&&
+        observe("D20207").result==-1,"pending is not a terminal result");
+    for(int value=0;value<=6;++value){
+        QByteArray frame=QByteArray::fromHex("D20200");
+        frame[2]=char(value);
+        const auto r=Mems19Protocol::decodeSignalObservation(frame);
+        require(r.receipt==SignalReceipt::Terminal&&r.result==value,"terminal signal result");
+    }
+    // A previous valid reply must never survive a failed or missing read.
+    require(observe("D20203").result==3&&observe("").result==-1,
+        "no stale signal observation");
+
     std::cout << "PASS MEMS 1.9 slow init, fragmented ISO9141, cable preference\n";
     return 0;
 }
