@@ -181,5 +181,16 @@
   "297762144": "Valori iniziali ripristinati nel progetto. Nessuna scrittura sul 5AS.",
   "297762145": "Lettura fallita o file non valido. Progetto precedente conservato.",
   "297762146": "Rileggere le sei impostazioni dal modulo e salvarle in un nuovo file.",
-  "297762147": "Ripristinare i valori caricati inizialmente nel progetto locale."
+  "297762147": "Ripristinare i valori caricati inizialmente nel progetto locale.",
+  "297762148": "Controlla dopo un’interruzione",
+  "297762149": "Confrontare le sei impostazioni appena lette con i file originale e di destinazione. Nessuna scrittura.",
+  "297762150": "Seleziona il backup originale",
+  "297762151": "Seleziona la configurazione di destinazione",
+  "297762152": "Lettura fallita. Stato indeterminato.",
+  "297762153": "Le sei impostazioni corrispondono all’originale.",
+  "297762154": "Le sei impostazioni corrispondono alla destinazione.",
+  "297762155": "Stato misto: alcuni valori corrispondono all’originale, altri alla destinazione.",
+  "297762156": "Differenza imprevista: un valore differisce da entrambi i riferimenti.",
+  "297762157": "I riferimenti sono identici e corrispondono ai valori letti. Impossibile determinare l’avanzamento.",
+  "297762158": "Originale / Destinazione / Valore letto"
 }
