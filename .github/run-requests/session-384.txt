@@ -1,0 +1,5 @@
+SESSION 384 — version 1.3.84
+Autorisation utilisateur : vérifier les onglets, corriger puis relancer.
+Validation complète x64, Setup et désinstallateur privés. Aucune publication.
+Corrections : 17 onglets réels, plateforme Windows native, diagnostic détaillé, délai 60 secondes conservé.
+Commit de référence : 9372cbea8f680c3df8fae1e020f2472a1eedf681.
