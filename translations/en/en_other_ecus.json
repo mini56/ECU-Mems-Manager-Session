@@ -181,5 +181,16 @@
   "297762144": "Initial values restored in the project. Nothing written to the 5AS.",
   "297762145": "Read failed or invalid file. Previous project retained.",
   "297762146": "Read the six settings again from the module and save them in a new file.",
-  "297762147": "Restore the values initially loaded into the local project."
+  "297762147": "Restore the values initially loaded into the local project.",
+  "297762148": "Check after interruption",
+  "297762149": "Compare the six freshly read settings with the original and target files. No writing.",
+  "297762150": "Select original backup",
+  "297762151": "Select target configuration",
+  "297762152": "Read failed. State unknown.",
+  "297762153": "All six settings match the original.",
+  "297762154": "All six settings match the target.",
+  "297762155": "Mixed state: some values match the original, others the target.",
+  "297762156": "Unexpected difference: a value differs from both references.",
+  "297762157": "The references are identical and match the read values. Progress cannot be determined.",
+  "297762158": "Original / Target / Read value"
 }
