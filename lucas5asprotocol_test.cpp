@@ -640,6 +640,84 @@ int main()
                 "Missing acquisition is unavailable");
     }
 
+    // Lot 13: synthetic named-field write transaction; never opens a port.
+    {
+        using namespace Lucas5AsConfiguration;
+        const NamedBytes base{{0xff,0xf3,0xfe,0x33,0x44}};
+        Settings expected=decodeNamedBytes(base),target=expected;
+        target.flashHazardsOnAlarm=true;
+        target.lowBatteryLedOnUnlock=true;
+        target.lowBatteryDoublePressOnUnlock=true;
+        target.bonnetGroundedWhenOpen=true;
+        target.ledPatternDisarmed=0x55;target.ledPatternArmed=0x66;
+        const NamedBytes desired=withNamedSettings(base,target);
+        require((base[0]^desired[0])==2 && (base[1]^desired[1])==12 &&
+                (base[2]^desired[2])==1 &&
+                differences(target,decodeNamedBytes(desired)).isEmpty(),
+                "Preserve unrelated bits in all three shared bytes");
+        for(int n=0;n<256;++n){
+            const NamedBytes sample{{quint8(n),quint8(n),quint8(n),0,0}};
+            const auto b=withNamedSettings(sample,target);
+            require(((sample[0]^b[0])&0xfd)==0 &&
+                    ((sample[1]^b[1])&0xf3)==0 &&
+                    ((sample[2]^b[2])&0xfe)==0,
+                    "Unrelated bits survive every input byte");
+        }
+        NamedBytes memory=base;
+        int reads=0,writes=0,failWrite=-1,failRead=-1;
+        const auto index=[](NamedField field){
+            const auto &fields=namedFields();
+            for(size_t i=0;i<fields.size();++i)
+                if(fields[i]==field)return int(i);
+            return -1;
+        };
+        const NamedRead read=[&](NamedField field,quint8 *out){
+            const int i=index(field);
+            if(i<0 || !out || reads++==failRead)return false;
+            *out=memory[size_t(i)];return true;
+        };
+        const NamedWrite write=[&](NamedField field,quint8 value){
+            const int i=index(field);
+            if(i<0 || writes++==failWrite)return false;
+            memory[size_t(i)]=value;return true;
+        };
+        auto result=applyNamedSettings(expected,target,read,write);
+        require(result.state==ApplyState::Verified && result.writeAttempted &&
+                writes==5 && memory==desired,"Verified synthetic forward transaction");
+        reads=writes=0;
+        result=applyNamedSettings(target,expected,read,write);
+        require(result.state==ApplyState::Verified && memory==base && writes==5,
+                "Same verified named transaction can restore original settings");
+        reads=writes=0;
+        result=applyNamedSettings(expected,expected,read,write);
+        require(result.state==ApplyState::Unchanged && !result.writeAttempted && writes==0,
+                "Unchanged target sends no write");
+        result=applyNamedSettings(target,expected,read,write);
+        require(result.state==ApplyState::OriginalMismatch && !result.writeAttempted && writes==0,
+                "Stale original sends no write");
+        for(int n=0;n<5;++n){
+            memory=base;reads=writes=0;failWrite=n;
+            result=applyNamedSettings(expected,target,read,write);
+            require(result.state==ApplyState::Unverified && result.writeAttempted &&
+                    writes==n+1,"Stop on first uncertain write; never retry");
+        }
+        failWrite=-1;
+        for(int n=0;n<40;++n){
+            memory=base;reads=writes=0;failRead=n;
+            result=applyNamedSettings(expected,target,read,write);
+            require(result.state!=ApplyState::Verified,
+                    "Every possible failed read rejects verification");
+            if(n<12)require(!result.writeAttempted && writes==0,
+                            "Initial or first pre-write read failure sends no write");
+        }
+        failRead=-1;
+        memory=base;reads=writes=0;
+        const NamedWrite falseEcho=[&](NamedField,quint8){++writes;return true;};
+        result=applyNamedSettings(expected,target,read,falseEcho);
+        require(result.state==ApplyState::Unverified && writes==1 && memory==base,
+                "Echo without changed readback is not success");
+    }
+
     qInfo().noquote()
        <<"LUCAS5AS_PROTOCOL_SELFTEST_PASS 0x1C wake, normal-mode filtering,"
        <<" 0x83 length frame, partial/echo, raw 5AS data and unknown fields";
