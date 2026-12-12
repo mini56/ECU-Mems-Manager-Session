@@ -430,7 +430,7 @@ Décision utilisateur du 12 décembre 2026 : achever le chantier 5AS sur toutes 
 | P5AS-06 Compatibilité MEMS 1.9 | [ ] Même contrôle, priorité explicite utilisateur |
 | P5AS-07 Compatibilité MEMS 2J | [~] Interface moteur déjà raccordée, validation physique non démontrée |
 | P5AS-08 Compatibilité MEMS 3 | [ ] Contrôle selon système réellement monté |
-| P5AS-09 MEMS 1.3 | [ ] Établir si une association d'origine avec le 5AS existe ; ne pas supposer |
+| P5AS-09 MEMS 1.3 | Hors périmètre — décision explicite utilisateur du 12/12/2026 : ne plus rechercher le 5AS pour le MEMS 1.3 |
 | P5AS-10 Validation transversale et traductions | [ ] Tests de connexion, lecture, configuration, retours d'état, non-régression, banc/véhicule |
 | PRC5-01 Audit SRS-RC5/EC5 | [~] Premier inventaire ci-dessous |
 | P10AS-01 Développement 10AS | [ ] Différé jusqu'à achèvement du 5AS et contrôle RC5 |
@@ -514,3 +514,8 @@ Source utilisateur TESTBOOK.pdf, Rover Deutschland GmbH, Diagnose-Handbuch, 3e �
 - Autotest des entrées 5AS documenté pour Rover 200/400 et MGF p.13,19,30,59 : le voyant d'alarme confirme la réception d'un signal correct de microcontact. Ce n'est pas une lecture de l'historique.
 
 Bilan : 24/27 raccordées, les trois fonctions restent ouvertes ; aucune nouvelle validation compilée ou physique. Le manuel est un guide de diagnostic et de raccordement, pas une spécification de trames. PDF non ajouté au dépôt. Aucune modification du programme, de la DLL, de l'affichage, du workflow ou de version. Aucun nouveau run ni publication.
+
+
+## Décision utilisateur — périmètre 5AS (12 décembre 2026)
+
+Le MEMS 1.3 est retiré du chantier Lucas 5AS sur ordre explicite de l'utilisateur. Clôture de P5AS-09 comme hors périmètre, sans la compter comme une fonction implémentée. Poursuivre les étapes relatives aux MEMS 1.6, 1.9, 2J et 3 selon les montages réellement compatibles. Cette décision ne change ni la compatibilité générale MEMS 1.3 du programme ni le diagnostic autonome du 5AS. Aucun changement de code, DLL, affichage, workflow ou version ; aucun run ni publication.
