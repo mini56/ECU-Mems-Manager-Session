@@ -181,5 +181,16 @@
   "297762144": "Valores iniciais repostos no projeto. Nada foi escrito no 5AS.",
   "297762145": "Falha de leitura ou ficheiro inválido. Projeto anterior mantido.",
   "297762146": "Voltar a ler os seis parâmetros do módulo e guardá-los num novo ficheiro.",
-  "297762147": "Repor os valores inicialmente carregados no projeto local."
+  "297762147": "Repor os valores inicialmente carregados no projeto local.",
+  "297762148": "Verificar após interrupção",
+  "297762149": "Comparar as seis definições acabadas de ler com os ficheiros original e de destino. Sem escrita.",
+  "297762150": "Selecionar a cópia original",
+  "297762151": "Selecionar a configuração de destino",
+  "297762152": "Falha de leitura. Estado indeterminado.",
+  "297762153": "As seis definições correspondem ao original.",
+  "297762154": "As seis definições correspondem ao destino.",
+  "297762155": "Estado misto: alguns valores correspondem ao original e outros ao destino.",
+  "297762156": "Diferença inesperada: um valor difere de ambas as referências.",
+  "297762157": "As referências são idênticas e coincidem com os valores lidos. Não é possível determinar o progresso.",
+  "297762158": "Original / Destino / Valor lido"
 }
