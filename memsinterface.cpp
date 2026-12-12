@@ -702,6 +702,7 @@ void MEMSInterface::runServiceLoop()
         receipt.evidence=m_naSession;
         receipt.family=family;
         receipt.receivedAt=m_naSession.rawPairReceivedAt();
+        receipt.modeAtReceipt=diagnosticMode();
         emit partialOrdinaryDiagnosticReceipt(receipt);
         identityDiscovery.noteDiagnosticReceipt();
         emit readSuccess();
@@ -780,6 +781,7 @@ void MEMSInterface::runServiceLoop()
       receipt.evidence=m_naSession;
       receipt.family=family;
       receipt.receivedAt=receivedAt;
+      receipt.modeAtReceipt=diagnosticMode();
       emit ordinaryDiagnosticReceipt(receipt);
       identityDiscovery.noteDiagnosticReceipt();
       emit readSuccess();
@@ -1190,6 +1192,7 @@ void MEMSInterface::serviceLegacySignalRead(bool engineStopped)
     };
     const auto family=ecuFamily();
     QVariantMap report{{QStringLiteral("legacy_read"),true},
+        {QStringLiteral("legacy_family_code"),static_cast<int>(family)},
         {QStringLiteral("legacy_family"),family==MemsEcuFamily::Mems19?QStringLiteral("MEMS 1.9"):QStringLiteral("MEMS 1.3 / 1.6")}};
     Mems19Protocol::SignalReadCycleResult observation;
     if(cancelled())observation.state=QStringLiteral("interrupted");
