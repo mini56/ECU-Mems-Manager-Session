@@ -62,11 +62,42 @@ int main()
         const bool motor=id==1||id==3||id==7;
         const bool known=motor||id==8||id==9||id==13;
         require(outputTestCommands(id,&start,&stop)==known,"Only identified output tests");
-        if(known)require(outputTestPulseMs(id)==(motor?250:900),"Bounded bench pulse");
     }
     require(!outputTestCommands(8,nullptr,&stop) &&
             !outputTestCommands(8,&start,nullptr),
             "Output test cannot run without both start and stop");
+
+    // Lot 15: manual lock-output cycle. No elapsed-time trigger or
+    // invented pulse duration. Explicit STOP and uncertain-state retention.
+    {
+        LockOutputCycle lock;
+        QVector<quint8> sent;
+        const auto send=[&](quint8 command){sent.append(command);return true;};
+        const auto fail=[&](quint8 command){sent.append(command);return false;};
+        const int outputs[]={int(KnownOutput::DoorLock),int(KnownOutput::DoorUnlock),
+                             int(KnownOutput::Superlock)};
+        for(int output:outputs){
+            sent.clear();
+            quint8 on=0,off=0;
+            require(outputTestCommands(output,&on,&off),"Lock command pair");
+            require(lock.begin(output,send) && lock.possiblyActiveOutput()==output &&
+                    sent.size()==1 && sent.at(0)==on,"Manual START only");
+            require(!lock.begin(outputs[0],send) && sent.size()==1,
+                    "No simultaneous lock output");
+            require(!lock.finish(fail) && lock.possiblyActiveOutput()==output &&
+                    sent.size()==2 && sent.at(1)==off,"Failed STOP retains output");
+            require(lock.finish(send) && lock.possiblyActiveOutput()<0 &&
+                    sent.size()==3 && sent.at(2)==off,"Explicit STOP retry");
+            require(!lock.finish(send) && sent.size()==3,"No duplicate STOP when idle");
+        }
+        sent.clear();
+        require(!lock.begin(int(KnownOutput::Horn),send) && sent.isEmpty(),
+                "Manual lock cycle does not change original pulse tests");
+        require(!lock.begin(outputs[0],fail) && lock.possiblyActiveOutput()==outputs[0],
+                "Uncertain START retains output for STOP");
+        require(lock.finish(send) && lock.possiblyActiveOutput()<0,
+                "Uncertain START can be stopped");
+    }
 
     // Documented PLIP learning commands: test pure constants only, no I/O.
     require(kStartFobLearning==0x5Fu && kStopFobLearning==0x6Fu &&

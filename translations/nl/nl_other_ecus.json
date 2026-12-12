@@ -208,10 +208,16 @@
   "297762171": "Schrijfpoging uitgevoerd, maar terugkeer naar normale diagnose niet bevestigd. Verbind opnieuw en controleer de status.",
   "297762172": "Terugkeer naar normale diagnose niet bevestigd. Geen schrijfpoging.",
   "297762173": "Beide bestanden bevatten identieke instellingen. Schrijven niet nodig.",
-  "297762174": "Vergrendeluitgangen (testbank)",
-  "297762175": "Vergrendeling testen",
-  "297762176": "Ontgrendeling testen",
-  "297762177": "Dubbele vergrendeling testen",
-  "297762178": "Test alleen een geïsoleerde 5AS op de testbank met geschikte controlelampjes en beveiligde voeding. Sluit geen slotmotoren aan. Na een korte puls volgt een stopopdracht; blijft de uitgang actief, schakel de testbankvoeding uit. Test starten?",
-  "297762179": "Test de drie uitgangen afzonderlijk met de controlelampjes van de testbank, zonder de configuratie te wijzigen."
+  "297762174": "Vergrendeling starten (testbank)",
+  "297762175": "Start: vergrendelen",
+  "297762176": "Start: ontgrendelen",
+  "297762177": "Start: dubbel vergrendelen",
+  "297762178": "Test alleen een geïsoleerde 5AS op de testbank met geschikte controlelampjes en beveiligde voeding. Sluit geen slotmotoren aan. Start en stop zijn afzonderlijke opdrachten. Gebruik Stop na observatie. Schakel de testbankvoeding uit als stoppen niet kan worden bevestigd. Test starten?",
+  "297762179": "Kies een vergrendeluitgang en gebruik daarna Stop.",
+  "297762180": "Test stoppen",
+  "297762181": "Startopdracht verzonden. Observeer het lampje en gebruik daarna Stop.",
+  "297762182": "Stopopdracht verzonden. Controleer of het lampje uitgaat.",
+  "297762183": "Stop niet bevestigd. Schakel de testbankvoeding uit als de uitgang actief blijft.",
+  "297762184": "Start niet bevestigd. Er is geprobeerd te stoppen. Controleer het lampje.",
+  "297762185": "Verzend de stopopdracht voor de geselecteerde uitgang."
 }

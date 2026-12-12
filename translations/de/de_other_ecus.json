@@ -208,10 +208,16 @@
   "297762171": "Schreiben versucht, Rückkehr zur normalen Diagnose nicht bestätigt. Neu verbinden und Zustand prüfen.",
   "297762172": "Rückkehr zur normalen Diagnose nicht bestätigt. Kein Schreibversuch.",
   "297762173": "Beide Dateien enthalten identische Einstellungen. Kein Schreiben erforderlich.",
-  "297762174": "Verriegelungsausgänge (Prüfstand)",
-  "297762175": "Verriegelung testen",
-  "297762176": "Entriegelung testen",
-  "297762177": "Doppelverriegelung testen",
-  "297762178": "Nur ein isoliertes 5AS am Prüfstand mit geeigneten Kontrollleuchten und abgesicherter Versorgung testen. Keine Schlossmotoren anschließen. Auf einen kurzen Impuls folgt ein Stoppbefehl. Bleibt der Ausgang aktiv, Prüfstandversorgung ausschalten. Test starten?",
-  "297762179": "Die drei Ausgänge einzeln mit Kontrollleuchten testen, ohne die Konfiguration zu ändern."
+  "297762174": "Verriegelung starten (Prüfstand)",
+  "297762175": "Start: Verriegelung",
+  "297762176": "Start: Entriegelung",
+  "297762177": "Start: Doppelverriegelung",
+  "297762178": "Nur ein isoliertes 5AS am Prüfstand mit geeigneten Kontrollleuchten und abgesicherter Versorgung testen. Keine Schlossmotoren anschließen. Start und Stopp sind getrennte Befehle. Nach Beobachtung Stopp drücken. Wenn der Stopp nicht bestätigt werden kann, Prüfstandversorgung ausschalten. Test starten?",
+  "297762179": "Verriegelungsausgang wählen, danach Stopp drücken.",
+  "297762180": "Test stoppen",
+  "297762181": "Startbefehl gesendet. Kontrollleuchte beobachten, dann Stopp drücken.",
+  "297762182": "Stoppbefehl gesendet. Prüfen, ob die Kontrollleuchte erlischt.",
+  "297762183": "Stopp nicht bestätigt. Prüfstandversorgung ausschalten, falls der Ausgang aktiv bleibt.",
+  "297762184": "Start nicht bestätigt. Stopp versucht. Kontrollleuchte prüfen.",
+  "297762185": "Stoppbefehl für den gewählten Ausgang senden."
 }

@@ -74,11 +74,6 @@ inline bool isLockOutput(int output)
            output==int(KnownOutput::DoorLock) ||
            output==int(KnownOutput::Superlock);
 }
-inline int outputTestPulseMs(int output)
-{
-    // Conservative bench observation pulse, not a calibrated motor time.
-    return isLockOutput(output)?250:900;
-}
 inline bool outputTestCommands(int output,quint8 *start,quint8 *stop)
 {
     if(!start || !stop || (!isLockOutput(output) && output!=8 && output!=9 && output!=13))
@@ -87,6 +82,35 @@ inline bool outputTestCommands(int output,quint8 *start,quint8 *stop)
     *stop=static_cast<quint8>(0x20u|quint8(output));
     return true;
 }
+// Lock outputs use distinct manual START/STOP commands. No software
+// pulse duration is inferred from the manufacturer's command pair.
+// Retain a possibly active output when transmission is uncertain.
+class LockOutputCycle
+{
+public:
+    int possiblyActiveOutput() const {return m_output;}
+    bool begin(int output,const std::function<bool(quint8)> &send)
+    {
+        quint8 start=0,stop=0;
+        if(m_output>=0 || !send || !isLockOutput(output) ||
+           !outputTestCommands(output,&start,&stop))return false;
+        m_output=output;
+        return send(start);
+    }
+    bool finish(const std::function<bool(quint8)> &send)
+    {
+        quint8 start=0,stop=0;
+        if(m_output<0 || !send || !outputTestCommands(m_output,&start,&stop))
+            return false;
+        if(!send(stop))return false;
+        m_output=-1;
+        return true;
+    }
+    void forgetAfterPortClosed(){m_output=-1;}
+private:
+    int m_output=-1;
+};
+
 // The unsigned length octet represents up to 255 bytes. This is a
 // framing capacity, not a claim that every length occurs on hardware.
 constexpr int kMaxPacketBytes = 255;

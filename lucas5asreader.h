@@ -34,8 +34,12 @@ public:
     ~Session(){close();}
     bool isOpen() const {return m_ready && m_port.isOpen();}
     bool learningActive() const {return m_learning.possiblyActive();}
+    int activeLockOutput() const {return m_lockOutput.possiblyActiveOutput();}
     void close()
     {
+        // Attempt the corresponding STOP before closing the port.
+        if(activeLockOutput()>=0 && m_port.isOpen())stopLockOutput(nullptr);
+        m_lockOutput.forgetAfterPortClosed();
         // On disconnect retry 6F even if START or STOP was uncertain.
         // The transport can report transmission, never ECU acceptance.
         if(m_learning.possiblyActive() && m_port.isOpen())
@@ -113,7 +117,7 @@ public:
     bool readStatus(Lucas5AsProtocol::StatusPacket *result,
                     const Cancelled &cancelled,QString *trace)
     {
-        if(!isOpen() || cancelled() || m_learning.possiblyActive())return false;
+        if(!isOpen() || cancelled() || m_learning.possiblyActive() || activeLockOutput()>=0)return false;
         return requestStatus(result,cancelled,trace);
     }
 
@@ -126,7 +130,7 @@ public:
                           QString *trace)
     {
         if(!out || !normalStatus || !isOpen() || cancelled() ||
-           m_learning.possiblyActive())return false;
+           m_learning.possiblyActive() || activeLockOutput()>=0)return false;
         const QString port=m_port.portName();
         // Portman documents the normal diagnostic session termination.
         // Transmission is not treated as an acknowledgement.
@@ -168,7 +172,7 @@ public:
     {
         using namespace Lucas5AsConfiguration;
         ApplyResult result;
-        if(!normalStatus || !isOpen() || cancelled() || m_learning.possiblyActive())
+        if(!normalStatus || !isOpen() || cancelled() || m_learning.possiblyActive() || activeLockOutput()>=0)
             return result;
         const QString port=m_port.portName();
         const bool ended=sendConfigurationTransportByte(
@@ -190,31 +194,43 @@ public:
         return result;
     }
 
-    // One bounded physical output test after an explicit UI confirmation.
-    // Always attempt the corresponding STOP, even after cancellation,
-    // a failed START transmission or a serial write timeout. Only identified
-    // normal-mode output tests are accepted; no EEPROM or PLIP command.
+    // Existing horn, LED and hazards test behaviour is unchanged.
+    // Lock outputs are deliberately separate manual START/STOP operations.
     bool pulseOutput(int output,const Cancelled &cancelled,QString *trace)
     {
         quint8 start=0,stop=0;
         if(!isOpen() || cancelled() || m_learning.possiblyActive() ||
+           activeLockOutput()>=0 || Lucas5AsProtocol::isLockOutput(output) ||
            !Lucas5AsProtocol::outputTestCommands(output,&start,&stop))
             return false;
-        const auto send=[this,trace](quint8 command){
-            if(!m_port.isOpen())return false;
-            const char octet=char(command);
-            const bool sent=m_port.write(&octet,1)==1 &&
-                            m_port.waitForBytesWritten(500);
-            if(trace)
-                trace->append(QStringLiteral("TX @9600 %1 (%2)\n")
-                    .arg(qulonglong(command),2,16,QLatin1Char('0'))
-                    .arg(sent?QStringLiteral("sent"):QStringLiteral("error")));
-            return sent;
-        };
-        const bool started=send(start);
-        const bool completed=started && pause(Lucas5AsProtocol::outputTestPulseMs(output),cancelled);
-        const bool stopped=send(stop);
+        const bool started=transmitOutputCommand(start,trace);
+        const bool completed=started && pause(900,cancelled);
+        const bool stopped=transmitOutputCommand(stop,trace);
         return started && completed && stopped;
+    }
+
+    bool startLockOutput(int output,const Cancelled &cancelled,QString *trace)
+    {
+        if(!isOpen() || cancelled() || m_learning.possiblyActive() ||
+           activeLockOutput()>=0 || !Lucas5AsProtocol::isLockOutput(output))return false;
+        const bool started=m_lockOutput.begin(output,[this,trace](quint8 command){
+            return transmitOutputCommand(command,trace);
+        });
+        // On a failed or cancelled START, immediately attempt STOP.
+        // If STOP fails, retain the possibly active output for manual retry.
+        if(!started || cancelled()){
+            if(activeLockOutput()>=0)stopLockOutput(trace);
+            return false;
+        }
+        return true;
+    }
+
+    bool stopLockOutput(QString *trace)
+    {
+        // STOP is never suppressed by the cancellation flag.
+        return m_lockOutput.finish([this,trace](quint8 command){
+            return transmitOutputCommand(command,trace);
+        });
     }
 
     // Only after a full authenticated normal-mode connection, i.e.
@@ -223,7 +239,7 @@ public:
     // return true solely when the USB serial transmission completed.
     bool startFobLearning(QString *trace)
     {
-        if(!isOpen())return false;
+        if(!isOpen() || activeLockOutput()>=0)return false;
         return m_learning.begin([this,trace](quint8 code){
             return transmitLearningCommand(code,trace);
         });
@@ -346,6 +362,18 @@ private:
         return true;
     }
 
+    bool transmitOutputCommand(quint8 command,QString *trace)
+    {
+        if(!m_port.isOpen())return false;
+        const char octet=char(command);
+        const bool sent=m_port.write(&octet,1)==1 && m_port.waitForBytesWritten(500);
+        if(trace)
+            trace->append(QStringLiteral("TX @9600 %1 (%2)\n")
+                .arg(qulonglong(command),2,16,QLatin1Char('0'))
+                .arg(sent?QStringLiteral("sent"):QStringLiteral("error")));
+        return sent;
+    }
+
     bool transmitLearningCommand(quint8 command,QString *trace)
     {
         if(!m_port.isOpen() ||
@@ -454,6 +482,7 @@ private:
     QByteArray m_received;
     bool m_ready=false;
     Lucas5AsProtocol::FobLearningCycle m_learning;
+    Lucas5AsProtocol::LockOutputCycle m_lockOutput;
 };
 
 inline QVariantMap packetValues(const Lucas5AsProtocol::StatusPacket &p)
@@ -744,6 +773,19 @@ public slots:
             m_session->pulseOutput(output,cancelled,&trace);
         emit outputTested(ok,output,trace);
     }
+    void startLockOutput(int output)
+    {
+        QString trace;
+        const auto cancelled=[this](){return m_cancel.load(std::memory_order_relaxed);};
+        const bool ok=m_session && m_session->startLockOutput(output,cancelled,&trace);
+        emit lockOutputChanged(true,ok,m_session?m_session->activeLockOutput():-1,trace);
+    }
+    void stopLockOutput()
+    {
+        QString trace;
+        const bool ok=m_session && m_session->stopLockOutput(&trace);
+        emit lockOutputChanged(false,ok,m_session?m_session->activeLockOutput():-1,trace);
+    }
     void startFobLearning()
     {
         QString trace;
@@ -765,6 +807,7 @@ signals:
     void connectionChanged(bool connected,const QString &port);
     void statusRead(bool ok,const QVariantMap &fields,const QString &trace);
     void outputTested(bool ok,int output,const QString &trace);
+    void lockOutputChanged(bool starting,bool sent,int possiblyActive,const QString &trace);
     void configurationImageRead(bool ok,const QVariantMap &fields);
     void liveConfigurationRead(bool ok,const QVariantMap &fields,const QString &trace);
     void liveConfigurationVerified(bool readOk,bool matches,const QVariantMap &differences,const QString &trace);
@@ -815,6 +858,11 @@ private:
     void closeSession()
     {
         if(m_session){
+            if(m_session->activeLockOutput()>=0){
+                QString trace;
+                const bool stopped=m_session->stopLockOutput(&trace);
+                emit lockOutputChanged(false,stopped,m_session->activeLockOutput(),trace);
+            }
             if(m_session->learningActive()){
                 QString trace;
                 const bool stopped=m_session->stopFobLearning(&trace);

@@ -1,4 +1,4 @@
-# Suivi de la configuration Lucas 5AS — lots 01–14 — 12 décembre 2026
+# Suivi de la configuration Lucas 5AS — lots 01–15 — 12 décembre 2026
 
 Base : branche fix/session380-traductions-integrales, commit 8e31d37c9c24d527f63f612a6c77030adf58af61.
 Sources analysées localement, sans exécuter les binaires :
@@ -334,3 +334,15 @@ La fiche Faultmate SM034 (https://www.blackbox-solutions.com/site/product?sku=SM
 Ajout d'un bouton de tests des sorties de verrouillage dans le panneau 5AS, menu trois choix, confirmation explicite exigeant un banc isolé et des charges témoins adaptées, aucune utilisation avec les actionneurs mécaniques branchés. Le transport normal existant est réutilisé : un seul test à la fois, durée de 250 ms choisie comme impulsion d'observation des voyants (non une durée moteur constructeur), tentative d'arrêt même en cas d'erreur ou d'annulation. Le message existant ne prétend pas confirmer une action physique. Aucune écriture de configuration associée, aucune nouvelle commande d'association. Tests synthétiques des trois couples, des identifiants non identifiés et de la durée préparés, non exécutés. Six textes dans chacune des huit langues (48 nouvelles entrées, 640 cumulées). Le bouton reste désactivé hors connexion.
 
 Bilan configuration inchangé : 24/27 lignes de code et écran, trois réglages/historiques restent sans implémentation. Les trois nouveaux tests de sorties sont un complément distinct pour le banc, pas un remplacement de la configuration du verrouillage. Aucun essai compilé ou matériel. Aucune modification DLL, workflow, numéro de version ou publication. Aucun run lancé.
+
+## Lot 15 — correction des tests de verrouillage : marche et arrêt distincts
+
+Autorisation explicite utilisateur : ne pas substituer une durée arbitraire aux valeurs d'origine ; utiliser Marche et Arrêt. Base f38b90602bdeeb45721d0654a6f14008f40b5661.
+
+- Retrait de la durée logicielle de 250 ms ajoutée au lot 14. Les couples Marche/Arrêt identifiés au lot 14 restent inchangés. Aucune durée constructeur n'est affirmée : les preuves déjà consignées établissent les commandes distinctes, pas une temporisation constructeur.
+- Le bouton Marche propose verrouillage, déverrouillage, superverrouillage. Un bouton Arrêt distinct arrête la sortie sélectionnée. Essais exclusivement sur le banc isolé à voyants et sans moteurs raccordés. Aucun arrêt automatique sur un délai inventé. Un arrêt est tenté sur échec de marche, annulation et avant fermeture du port ; un arrêt dont la transmission échoue laisse la possibilité de réessayer. L'émission d'un ordre ne confirme jamais l'état physique.
+- Pas de chevauchement avec un autre test ou une transaction de configuration/lecture/apprentissage pendant le test actif. Le cycle conserve l'état potentiellement actif, pas une affirmation de l'état réel du relais. Les trois essais historiques klaxon/LED/feux et leur durée logicielle existante de 900 ms restent inchangés ; cette durée n'est pas revendiquée comme constructeur.
+- Tests synthétiques du démarrage, arrêt, absence de deuxième marche, échecs de transmission, possibilité de réessai, isolation des trois essais historiques. Non compilés, non exécutés.
+- Six nouveaux textes par langue (297762180–297762185), soit 48 entrées ; six textes du lot 14 actualisés par langue pour supprimer la référence à une impulsion automatique. Total 86 clés par langue, 688 entrées cumulées.
+
+Bilan configuration inchangé : 24/27 lignes, trois fonctions de configuration encore non intégrées. Les trois sorties de verrouillage sont raccordées en marche/arrêt mais non testées sur le banc. Aucun run ni compilation ni modification DLL, workflow, version ou publication.
