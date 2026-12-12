@@ -1,4 +1,4 @@
-# Suivi de la configuration Lucas 5AS — lots 01–09 — 12 décembre 2026
+# Suivi de la configuration Lucas 5AS — lots 01–10 — 12 décembre 2026
 
 Base : branche fix/session380-traductions-integrales, commit 8e31d37c9c24d527f63f612a6c77030adf58af61.
 Sources analysées localement, sans exécuter les binaires :
@@ -14,32 +14,32 @@ Aucune donnée EEPROM réelle, code de sécurité ou donnée de télécommande e
 
 | Fonction | Preuve | Code métier | Raccordement écran | Tests compilés / banc |
 |---|---|---|---|---|
-| Clignotants au déclenchement de l'alarme | [x] | [x] | [ ] | [ ] |
-| Voyant de pile faible | [x] | [x] | [ ] | [ ] |
-| Double appui en cas de pile faible | [x] | [x] | [ ] | [ ] |
-| Polarité du contacteur de capot (preuve Revill 5AS, descripteur binaire 10AS) | [x] | [x] | [ ] | [ ] |
-| Lecture locale d'un fichier 5AS identifié | [x] | [x] | [ ] | [ ] |
-| Comparaison des six réglages (deux fichiers JSON, worker raccordé au lot 04) | [x] | [x] | [ ] | [ ] |
-| Numéro de série interne (fichier) | [x] | [x] | [ ] | [ ] |
-| Numéro de série externe 98MY+ (candidat) | [x] | [x] | [ ] | [ ] |
-| Semaine de fabrication | [x] | [x] | [ ] | [ ] |
-| Année de fabrication | [x] | [x] | [ ] | [ ] |
-| Motif LED armé | [x] | [x] | [ ] | [ ] |
-| Motif LED désarmé | [x] | [x] | [ ] | [ ] |
-| Lecture directe des six réglages nommés (transport ajouté, retour normal à vérifier sur banc) | [~] | [x] | [ ] | [ ] |
+| Clignotants au déclenchement de l'alarme | [x] | [x] | [x] | [ ] |
+| Voyant de pile faible | [x] | [x] | [x] | [ ] |
+| Double appui en cas de pile faible | [x] | [x] | [x] | [ ] |
+| Polarité du contacteur de capot (preuve Revill 5AS, descripteur binaire 10AS) | [x] | [x] | [x] | [ ] |
+| Lecture locale d'un fichier 5AS identifié | [x] | [x] | [x] | [ ] |
+| Comparaison des six réglages (deux fichiers JSON, worker raccordé au lot 04) | [x] | [x] | [x] | [ ] |
+| Numéro de série interne (fichier) | [x] | [x] | [x] | [ ] |
+| Numéro de série externe 98MY+ (candidat) | [x] | [x] | [x] | [ ] |
+| Semaine de fabrication | [x] | [x] | [x] | [ ] |
+| Année de fabrication | [x] | [x] | [x] | [ ] |
+| Motif LED armé | [x] | [x] | [x] | [ ] |
+| Motif LED désarmé | [x] | [x] | [x] | [ ] |
+| Lecture directe des six réglages nommés (transport ajouté, retour normal à vérifier sur banc) | [~] | [x] | [x] | [ ] |
 | Verrouillage centralisé (descripteur principal 10AS ; preuve spécifique 5AS manquante) | [ ] | [ ] | [ ] | [ ] |
-| Cohérence des champs de superverrouillage 5AS (lecture locale ; état activé non conclu) | [x] | [x] | [ ] | [ ] |
+| Cohérence des champs de superverrouillage 5AS (lecture locale ; état activé non conclu) | [x] | [x] | [x] | [ ] |
 | Configuration du klaxon (fonction attestée par Faultmate 5AS ; descripteur binaire 10AS) | [~] | [ ] | [ ] | [ ] |
-| Lecture locale des trois temporisations (secondes ; lecture directe et édition non réalisées) | [x] | [x] | [ ] | [ ] |
+| Lecture locale des trois temporisations (secondes ; lecture directe et édition non réalisées) | [x] | [x] | [x] | [ ] |
 | Historique des alarmes 5AS (fonction attestée ; trame et décodage non établis) | [~] | [ ] | [ ] | [ ] |
-| Sauvegarde locale des six paramètres nommés (JSON, fichier ou lecture fraîche du boîtier) | [x] | [x] | [ ] | [ ] |
-| Modification locale des six paramètres nommés (prévisualisation, validation et copie JSON) | [x] | [x] | [ ] | [ ] |
+| Sauvegarde locale des six paramètres nommés (JSON, fichier ou lecture fraîche du boîtier) | [x] | [x] | [x] | [ ] |
+| Modification locale des six paramètres nommés (prévisualisation, validation et copie JSON) | [x] | [x] | [x] | [ ] |
 | Écriture de la configuration sur boîtier | [ ] | [ ] | [ ] | [ ] |
-| Vérification après écriture sur boîtier (comparaison directe fichier/boîtier intégrée ; écriture et essai matériel non réalisés) | [~] | [~] | [ ] | [ ] |
+| Vérification après écriture sur boîtier (comparaison directe fichier/boîtier intégrée ; écriture et essai matériel non réalisés) | [~] | [~] | [~] | [ ] |
 | Restauration sur boîtier | [ ] | [ ] | [ ] | [ ] |
-| Nombre de télécommandes enregistrées (diagnostic, sans identifiants) | [x] | [x] | [ ] | [ ] |
-| Interprétation temporelle des deux motifs LED | [x] | [x] | [ ] | [ ] |
-| Réouverture et validation de la sauvegarde nommée (locale) | [x] | [x] | [ ] | [ ] |
+| Nombre de télécommandes enregistrées (diagnostic, sans identifiants) | [x] | [x] | [x] | [ ] |
+| Interprétation temporelle des deux motifs LED | [x] | [x] | [x] | [ ] |
+| Réouverture et validation de la sauvegarde nommée (locale) | [x] | [x] | [x] | [ ] |
 
 ## Résultats
 - Les quatre réglages ci-dessus sont décodés dans lucas5asconfiguration.h ; deux polarités directes de pile, polarité inversée des clignotants, polarité du capot. Correction de provenance (lot 03) : les trois premiers descripteurs sont de type 0A; le capot est de type 0B dans les exécutables mais est indépendamment documenté pour le 5AS par Revill.
@@ -224,3 +224,30 @@ Intégration :
 - Tests synthétiques ajoutés pour les trois résultats de vérification, le contenu des différences, le nombre d'acquisitions et l'absence de faux succès après échec. Pas d'essai de fichier réel ni de transaction physique ; tests non compilés et non exécutés.
 
 Bilan : 20/26 lignes code métier cochées et une ligne supplémentaire partiellement intégrée (vérification après écriture : comparaison fichier/boîtier disponible dans le code, mais aucune écriture ni validation sur boîtier). L'enregistrement de réglages directement lus complète une ligne déjà cochée. Le transport du lot 05 reste non validé physiquement. La séquence complète d'écriture, la préservation des champs non concernés et des données redondantes, ainsi que la récupération après interruption n'ont pas été démontrées dans ce lot. Écriture et restauration physiques non réalisées. 0/26 raccordement écran ; 0/26 validation matérielle. Aucun changement de DLL, affichage, workflow ou version livrable ; aucun run lancé.
+
+## Lot 10 — raccordement graphique et traductions (autorisation utilisateur du 12 décembre)
+
+Base : 583ac391980c142cc73f43f07afc454fe138e421. L'utilisateur autorise explicitement l'ajout des boutons et les modifications visuelles nécessaires au 5AS, avec traductions correspondantes.
+
+### Écriture et restauration
+
+Les deux exécutables joints sont accessibles ; SHA-256 recalculés identiques au lot 01. Recherche statique effective : WriteEeprom (ASCII) aux offsets de fichier 0x471903 et 0x49FE23, ReadEeprom à 0x4717B3 et 0x49FCD3, Verifying (UTF-16LE) à 0x57CFE4 et 0x74E964. Aucun exécutable lancé. Ces occurrences n'établissent ni le corps de la routine, ni la préservation des champs non concernés, ni la récupération après coupure. La documentation publique Revill https://andrewrevill.co.uk/MEMS3LucasImmobiliserSupported.htm confirme lecture, édition, écriture et vérification, et le risque de rendre le module inutilisable avec des données invalides. La séquence complète d'écriture et de restauration n'a pas été établie dans ce lot. Aucun nouveau transport d'écriture et aucun bouton d'écriture factice.
+
+### Présentation autorisée
+
+Ajout dans le panneau Lucas 5AS d'un bouton Configuration Lucas 5AS, qui ouvre une fenêtre séparée avec :
+- Lire le boîtier (worker existant), ouvrir une image locale identifiée, ouvrir un JSON ;
+- six réglages éditables localement, masqués jusqu'à une lecture réussie ; quatre choix oui/non et deux valeurs de motif LED ;
+- sauvegarder une nouvelle copie JSON, sans écrasement, avec contrôle par relecture ; comparer le projet courant à un autre JSON ; vérifier un JSON contre la lecture du 5AS ;
+- informations effectivement disponibles : identifiants, date de fabrication, nombre de télécommandes, trois temporisations, cohérence du superverrouillage, durée des motifs LED et nombre de paramètres modifiés ;
+- message explicite indiquant que les modifications sont locales et que l'écriture sur le boîtier n'est pas disponible.
+
+Le dialogue modal arrête la scrutation 5AS pendant son ouverture et la rétablit à la fermeture selon l'état existant. Les opérations du worker sont mises en file sans lecture concurrente ; la fermeture du dialogue est empêchée pendant une opération en cours. Les contrôles hors connexion restent accessibles. Aucun autre écran ou protocole modifié. Les identifiants et autres informations disponibles à partir d'une image ne sont pas inclus dans le JSON. Aucun nouvel accès aux données sensibles.
+
+### Traductions et contrôle statique
+
+40 clés nouvelles (297762100–297762139) dans chacun des huit catalogues other_ecus.json (FR/EN/DE/IT/ES/PT/NL/JA), soit 320 entrées. Après enregistrement, contrôle des JSON : toutes les clés utilisées sont présentes, les valeurs précédentes sont inchangées, les paramètres %1/%2/%3 sont conservés. Les catalogues existants sont inclus dans la génération des ressources CMake. Les dialogues standard de sélection de fichier restent gérés par Qt/Windows. Les traductions des nouveaux textes propres à la configuration sont présentes ; pas de contrôle visuel des langues sans compilation.
+
+### Bilan
+
+20/26 lignes code métier cochées, 20/26 raccordées à la nouvelle fenêtre au niveau des sources ; vérification physique après écriture partielle (comparaison directe raccordée, pas d'écriture). Les autres fonctions restent non implémentées. Aucune validation compilée ou matérielle. L'interface et ses états doivent être contrôlés sur Windows 1024×768 avant de conclure à leur conformité visuelle. Aucun changement de DLL, workflow, numéro de version ou publication. Aucun run ni compilation lancé.
