@@ -269,5 +269,25 @@ inline bool previewLocalSettingsEdit(const Settings &original,
     return true;
 }
 
+// Lot 09: compare a named reference against a fresh verified acquisition.
+// A failed read is not a mismatch and is never reported as a match.
+enum class VerificationStatus { Unavailable, Different, Match };
+struct VerificationResult {
+    VerificationStatus status=VerificationStatus::Unavailable;
+    QVariantMap changes;
+};
+using SettingsRead=std::function<bool(Settings*)>;
+inline VerificationResult verifyReference(const Settings &expected,
+                                           const SettingsRead &acquire)
+{
+    VerificationResult result;
+    Settings actual;
+    if(!acquire || !acquire(&actual))return result;
+    result.changes=differences(expected,actual);
+    result.status=result.changes.isEmpty()?VerificationStatus::Match:
+                                          VerificationStatus::Different;
+    return result;
+}
+
 } // namespace Lucas5AsConfiguration
 #endif
