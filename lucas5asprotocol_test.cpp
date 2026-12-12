@@ -2,6 +2,7 @@
 #include "lucas5asconfiguration.h"
 #include <QByteArray>
 #include <QDebug>
+#include <QStringList>
 #include <QList>
 #include <QString>
 #include <cstdlib>
@@ -565,6 +566,37 @@ int main()
         const auto sameAsDefault=verifyReference(Settings(),[](Settings *){return false;});
         require(sameAsDefault.status==VerificationStatus::Unavailable,
                 "Default-valued failed acquisition cannot be called a match");
+    }
+
+    // Lot 11: a malformed worker result cannot replace a loaded project.
+    {
+        using namespace Lucas5AsConfiguration;
+        Settings original,received;
+        original.lowBatteryLedOnUnlock=true;
+        original.ledPatternDisarmed=42;
+        QVariantMap fields=values(original);
+        fields.insert(QStringLiteral("identification"),QVariantMap());
+        require(settingsFromFields(fields,&received) &&
+                differences(original,received).isEmpty(),
+                "Extract named fields while ignoring diagnostic metadata");
+        const auto before=values(received);
+        const auto good=fields;
+        const QStringList keys=values(original).keys();
+        for(const auto &key:keys){
+            fields=good;fields.remove(key);
+            require(!settingsFromFields(fields,&received) && values(received)==before,
+                    "Every missing named field preserves the previous result");
+        }
+        fields=good;fields.insert(QStringLiteral("lowBatteryLedOnUnlock"),QStringLiteral("true"));
+        require(!settingsFromFields(fields,&received) && values(received)==before,
+                "No coercion of a string to boolean");
+        fields=good;fields.insert(QStringLiteral("ledPatternArmed"),256);
+        require(!settingsFromFields(fields,&received) && values(received)==before,
+                "No clamping of an invalid mask");
+        fields=good;fields.insert(QStringLiteral("ledPatternArmed"),1.5);
+        require(!settingsFromFields(fields,&received) && values(received)==before,
+                "No truncation of fractional mask");
+        require(!settingsFromFields(good,nullptr),"Invalid result destination");
     }
 
     qInfo().noquote()
