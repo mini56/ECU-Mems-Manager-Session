@@ -1,4 +1,4 @@
-# Suivi de la configuration Lucas 5AS — lots 01–04 — 12 décembre 2026
+# Suivi de la configuration Lucas 5AS — lots 01–05 — 12 décembre 2026
 
 Base : branche fix/session380-traductions-integrales, commit 8e31d37c9c24d527f63f612a6c77030adf58af61.
 Sources analysées localement, sans exécuter les binaires :
@@ -26,7 +26,7 @@ Aucune donnée EEPROM réelle, code de sécurité ou donnée de télécommande e
 | Année de fabrication | [x] | [x] | [ ] | [ ] |
 | Motif LED armé | [x] | [x] | [ ] | [ ] |
 | Motif LED désarmé | [x] | [x] | [ ] | [ ] |
-| Lecture directe de la configuration | [ ] | [ ] | [ ] | [ ] |
+| Lecture directe des six réglages nommés (transport ajouté, retour normal à vérifier sur banc) | [~] | [x] | [ ] | [ ] |
 | Verrouillage centralisé (descripteur principal 10AS ; superverrouillage 5AS à distinguer) | [ ] | [ ] | [ ] | [ ] |
 | Configuration du klaxon (Alarm Sound du binaire appartient au 10AS) | [ ] | [ ] | [ ] | [ ] |
 | Configuration des temporisations | [ ] | [ ] | [ ] | [ ] |
@@ -128,3 +128,18 @@ Sources complémentaires : https://andrewrevill.co.uk/MEMS3LucasImmobiliserSuppo
 Commits code : 85544d76f8c18e0158d6bbe32fa312e79deb72fd, 4a9b09ccbd6c4f4c82806a6bc0fae579dff64081, ff2e5ef80d0133662c1c3663c35cbdf1a16694f2.
 
 Bilan configuration : 16/25 lignes code métier (inchangé ; comparaison désormais raccordée au worker), 0/25 écran, 0/25 validation matérielle. Complément diagnostic : dix champs candidats raccordés au worker, zéro confirmé physiquement ; ne pas les additionner aux fonctions de configuration. La transaction série spécifique de configuration n'est pas implémentée : la structure de réponse, la vérification et le retour au mode normal n'ont pas été démontrés intégralement. Aucune écriture sur boîtier. Aucun changement de DLL, écran, workflow ou version livrable ; aucun run lancé.
+
+## Lot 05 — lecture directe des six réglages et vérification
+
+Base : 19bec716364631d5186b5c6175fb7beeac3864b9. Les deux fichiers réellement rouverts et contrôlés le 12 décembre (SHA-256 conformes au lot 01). Analyse statique, sans exécuter les binaires.
+
+Preuves : les métadonnées des méthodes Delphi désignent ReadEepromByte et ReadEeprom dans les deux exécutables. Les corps de ces méthodes concordent : envoi séquentiel, contrôle de l'écho de chaque octet, dernier échange de deux octets dont le second est la donnée, et comparaison lors de Verify. Le mode de configuration est distinct du mode normal ; la documentation de Portman (blob 79290af8887cdc1f069d4d86e6f613ccc9e4a978) et la branche de connexion du binaire Lucas concordent sur l'initialisation et la réponse attendue. Revill (https://andrewrevill.co.uk/MEMS3LucasImmobiliserSupported.htm) confirme l'absence de checksum et l'intérêt de vérifier par relecture.
+
+Intégration :
+- Nouveau contrat readVerifiedSettings : deux lectures concordantes des cinq champs physiques déjà décodés (six réglages nommés). Aucun résultat partiel et aucun accès mémoire générique proposé à l'utilisateur.
+- Transport dédié à ces champs dans Session, avec contrôle d'écho, longueurs exactes, délais bornés et arrêt sur anomalie. Aucune commande d'écriture. Aucune donnée brute ni identité exportée par cette opération.
+- Le mode normal existant est fermé avant l'opération. La sortie explicite du mode de configuration n'est pas prouvée : fermeture du port et tentative d'initialisation normale existante. Succès annoncé uniquement si une nouvelle réponse normale complète est réellement obtenue. Si elle manque, signalement de déconnexion et aucune publication du résultat comme réussi.
+- Raccordement au worker par readLiveConfiguration, sans appel graphique ni lancement automatique. Tests synthétiques ajoutés pour les dix lectures, les dix points d'échec et les cinq divergences possibles. Aucune compilation ou exécution de tests.
+- La ligne de lecture directe est cochée uniquement dans la colonne code métier, preuve de sortie de mode partielle. Les six réglages existants sont le périmètre de cette lecture, pas une lecture complète de l'EEPROM.
+
+Bilan : 17/25 lignes code métier (16 complètement documentées + 1 implémentation de lecture partiellement prouvée) ; 0/25 écran et 0/25 validation matérielle. Aucun changement de DLL, affichage, workflow ou version livrable. Aucun run lancé.
