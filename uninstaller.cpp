@@ -190,6 +190,8 @@ int main(int argc, char *argv[])
         language = QStringLiteral("fr");
     I18n::load(language);
     I18n::install(&app);
+    if(app.arguments().contains(QStringLiteral("--session-i18n-selftest")))
+        return I18n::verifyEmbeddedCatalogues() ? 0 : 1;
 
     if (mainApplicationRunning())
     {

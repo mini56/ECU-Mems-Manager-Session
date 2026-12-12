@@ -424,7 +424,7 @@ if(WIN32)
     target_link_libraries(${PNAME} PRIVATE ole32 shell32 uuid)
 
     add_executable(ecu_mems_uninstaller WIN32
-        uninstaller.cpp i18n.cpp i18n.h appicon.rc)
+        uninstaller.cpp i18n.cpp i18n.h appicon.rc "${SESSION_I18N_QRC}")
     target_link_libraries(ecu_mems_uninstaller PRIVATE Qt5::Widgets)
 endif()
 
