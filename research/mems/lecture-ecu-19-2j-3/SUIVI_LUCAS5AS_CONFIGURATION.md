@@ -1,4 +1,4 @@
-# Suivi de la configuration Lucas 5AS — lots 01–12 — 12 décembre 2026
+# Suivi de la configuration Lucas 5AS — lots 01–13 — 12 décembre 2026
 
 Base : branche fix/session380-traductions-integrales, commit 8e31d37c9c24d527f63f612a6c77030adf58af61.
 Sources analysées localement, sans exécuter les binaires :
@@ -34,9 +34,9 @@ Aucune donnée EEPROM réelle, code de sécurité ou donnée de télécommande e
 | Historique des alarmes 5AS (fonction attestée ; trame et décodage non établis) | [~] | [ ] | [ ] | [ ] |
 | Sauvegarde locale des six paramètres nommés (JSON, fichier ou lecture fraîche du boîtier ; bouton dédié lot 11) | [x] | [x] | [x] | [ ] |
 | Modification locale des six paramètres nommés (prévisualisation, validation et copie JSON) | [x] | [x] | [x] | [ ] |
-| Écriture de la configuration sur boîtier (corps de WriteEeprom identifié ; préservation et récupération non démontrées) | [~] | [ ] | [ ] | [ ] |
-| Vérification après écriture sur boîtier (comparaison directe fichier/boîtier intégrée ; écriture et essai matériel non réalisés) | [~] | [~] | [~] | [ ] |
-| Restauration sur boîtier (reprise d'écriture attestée, pas de restauration automatique ; annulation locale disponible séparément) | [~] | [ ] | [ ] | [ ] |
+| Écriture des six réglages nommés sur boîtier (implémentation à valider sur banc) | [~] | [x] | [x] | [ ] |
+| Vérification des six réglages après écriture (double relecture et retour au diagnostic ; persistance après coupure à vérifier) | [~] | [x] | [x] | [ ] |
+| Restauration des six réglages sauvegardés (même transaction, référence actuelle et confirmation ; pas de restauration intégrale EEPROM) | [~] | [x] | [x] | [ ] |
 | Diagnostic après interruption (six valeurs relues, origine/cible/mixte/écart/indéterminé) | [x] | [x] | [x] | [ ] |
 | Nombre de télécommandes enregistrées (diagnostic, sans identifiants) | [x] | [x] | [x] | [ ] |
 | Interprétation temporelle des deux motifs LED | [x] | [x] | [x] | [ ] |
@@ -291,3 +291,24 @@ Intégration effective :
 - 11 textes nouveaux dans les huit langues (297762148–297762158) : 88 entrées supplémentaires, total cumulé 59 textes par langue, 472 traductions.
 
 Bilan : 21/27 lignes de code métier et 21/27 lignes raccordées à l'écran, dont une nouvelle fonction de diagnostic après interruption. L'écriture et la restauration physiques restent non intégrées ; la vérification après écriture reste partielle. Aucune validation compilée ou matérielle. L'utilisateur a confirmé qu'aucun run ne doit être lancé avant la fin des travaux. Aucune modification DLL, workflow, numéro de version ou publication.
+
+## Lot 13 — écriture, vérification et restauration des six réglages nommés
+
+Base : ede1f5872fe54134719d8c086525b9787d473972. Les quatre sources du lot 13 ont été enregistrées avant l'interruption de la réponse précédente, jusqu'au commit 96b0868f76c43542663313c19ac73e56c804512e. Relecture de ces sources et comparaison GitHub avec la base, sans compilation ni exécution. La documentation publique Revill (https://andrewrevill.co.uk/5ASCloningPart2.htm, sections relatives aux deux motifs LED, à la pile faible, aux clignotants et au contacteur de capot) a été rouverte et confirme la signification des six réglages. La documentation Portman et les preuves des lots 11–12 décrivent le mode de configuration ; ne pas assimiler ces preuves à une validation matérielle du transport nouvellement intégré.
+
+### Code et écran
+
+- Transaction nommée : double lecture préalable, comparaison avec la référence actuelle, conservation des bits non concernés dans les octets partagés, absence d'écriture si aucune différence, relecture après chaque opération et double contrôle final. Arrêt à la première erreur, sans réessai automatique.
+- Worker et interface : deux commandes explicites d'écriture et de restauration des six valeurs, sélection de la référence actuelle et du fichier cible/sauvegarde, présentation des différences et confirmation. Résultats distincts : référence non conforme, inchangé, échec, vérifié, retour au diagnostic non confirmé.
+- Restauration limitée aux six valeurs nommées ; aucune restauration intégrale de la mémoire, aucun accès générique exposé, aucune modification du code d'association ou des identifiants. Le retour au diagnostic exige une nouvelle réponse normale.
+- Tests synthétiques ajoutés (non exécutés) : conservation des autres bits, transaction aller/retour, absence d'écriture si référence obsolète ou identique, échecs de lecture et d'écriture, écho sans modification effective.
+
+### Traductions et vérifications du 12 décembre
+
+15 nouvelles clés (297762159–297762173) dans chacun des huit catalogues FR/EN/DE/IT/ES/PT/NL/JA, soit 120 nouvelles entrées. Actualisation de la clé 297762102 dans les huit langues pour distinguer modification locale et écriture confirmée, et indiquer la nécessité de validation sur banc. Les 74 clés cumulées par langue sont présentes et non vides (592 entrées au total). Contrôle statique du raccordement des deux boutons au worker et des résultats ; comparaison GitHub du périmètre des sources. Les textes et les tests n'ont pas été contrôlés dans un exécutable.
+
+### Bilan et limites
+
+24/27 lignes disposent d'une implémentation source et d'un raccordement écran ; pour les trois lignes nouvellement cochées, la preuve et la validation physique restent incomplètes. La conservation des bits non concernés est une propriété du calcul logiciel, non une démonstration de la conservation de toute la mémoire physique. La persistance après coupure d'alimentation, les éventuelles copies redondantes, les délais de programmation et le comportement effectif des variantes restent à confirmer avant de considérer les opérations d'écriture comme validées. La reprise après interruption est une nouvelle lecture et un diagnostic, pas une réécriture automatique. Aucun envoi réel au boîtier, aucun run, aucune compilation.
+
+Trois lignes encore sans code : verrouillage centralisé, configuration du klaxon, historique des alarmes. Poursuivre la recherche de preuves propres au 5AS pour ces fonctions sans extrapoler le 10AS. Aucune modification DLL, workflow, numéro de version ou publication.
