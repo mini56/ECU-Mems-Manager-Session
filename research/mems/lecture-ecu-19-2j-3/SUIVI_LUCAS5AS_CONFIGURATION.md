@@ -1,4 +1,4 @@
-# Suivi de la configuration Lucas 5AS — lots 01–07 — 12 décembre 2026
+# Suivi de la configuration Lucas 5AS — lots 01–08 — 12 décembre 2026
 
 Base : branche fix/session380-traductions-integrales, commit 8e31d37c9c24d527f63f612a6c77030adf58af61.
 Sources analysées localement, sans exécuter les binaires :
@@ -33,7 +33,7 @@ Aucune donnée EEPROM réelle, code de sécurité ou donnée de télécommande e
 | Lecture locale des trois temporisations (secondes ; lecture directe et édition non réalisées) | [x] | [x] | [ ] | [ ] |
 | Historique des alarmes 5AS (fonction attestée ; trame et décodage non établis) | [~] | [ ] | [ ] | [ ] |
 | Sauvegarde locale des six paramètres nommés (JSON) | [x] | [x] | [ ] | [ ] |
-| Modification des paramètres | [ ] | [ ] | [ ] | [ ] |
+| Modification locale des six paramètres nommés (prévisualisation, validation et copie JSON) | [x] | [x] | [ ] | [ ] |
 | Écriture de la configuration sur boîtier | [ ] | [ ] | [ ] | [ ] |
 | Vérification après écriture sur boîtier | [ ] | [ ] | [ ] | [ ] |
 | Restauration sur boîtier | [ ] | [ ] | [ ] | [ ] |
@@ -200,3 +200,14 @@ Prévoir un tableau de voyants : alimentation permanente, contact, LED d'alarme,
 Essais de diagnostic : relever la référence du module et les états de départ ; changer une seule entrée à la fois sur un banc isolé, relever l'état réel et les données de diagnostic ; contrôler le retour à l'état initial. Tester les sorties déjà raccordées séparément. Ne pas confondre les observations du banc avec un historique réellement lu dans le boîtier.
 
 Bilan configuration : 19/26 lignes de code métier (inchangé). Complément diagnostic : 11 niveaux candidats au total, 0 validé sur banc. Le lot 07 ne résout pas la lecture d'historique. Aucune modification de DLL, affichage, workflow ou version livrable ; aucun run lancé.
+
+## Lot 08 — édition locale et validation des propositions
+
+Base : dfb0c800ae5bbf4776f5c5c2342c82f019c34d03. Les six champs du schéma JSON existant, le décodeur, le worker, les tests et AGENTS.md ont été relus directement sur GitHub. Pas de nouvelle analyse binaire revendiquée dans ce lot.
+
+- Ajout de previewLocalSettingsEdit dans lucas5asconfiguration.h : validation d'une proposition de modification à partir du schéma nommé existant, copie indépendante, comparaison avant/après, conservation stricte des champs non modifiés. Les champs inconnus, types incorrects et valeurs de masque hors plage sont refusés. Aucun accès mémoire brut et aucune commande au boîtier.
+- Raccordement au worker : prévisualisation de la proposition, sauvegarde dans un nouveau fichier JSON (sans écraser l'original ni un fichier existant), relecture de cette copie et comparaison des six valeurs. Ce contrôle concerne uniquement un fichier local, pas une écriture dans le 5AS. Une proposition identique ne crée pas de nouveau fichier.
+- Tests synthétiques ajoutés pour les propositions valides, le maintien de l'original, la sérialisation/relecture, les valeurs limites, les types erronés, les champs inconnus, les propositions inchangées et les destinations nulles. La sauvegarde physique du fichier et le raccordement graphique ne sont pas testés. Aucun test compilé ni exécuté.
+- Le schéma reste inchangé à six paramètres. Les temporisations informatives et les champs dont la signification reste incertaine ne sont pas promus en réglages éditables.
+
+Bilan : 20/26 lignes de code métier cochées, dont la lecture physique à preuve partielle. L'édition locale ne constitue pas une reprogrammation du boîtier. Écriture, vérification après écriture physique et restauration sur le 5AS restent non réalisées. 0/26 raccordement écran, 0/26 validation matérielle. Aucun changement de DLL, affichage, workflow ou version livrable ; aucun run lancé.
