@@ -160,6 +160,45 @@ int main()
     }
     require(!journal("").contains(QStringLiteral("RESULT=")),"no stale journal result");
 
+    // Exercise the same bounded read-only cycle as the serial worker.
+    int calls=0;
+    qint64 elapsed=0;
+    bool cancelled=false;
+    const auto run=[&](auto read){
+        calls=0;elapsed=0;cancelled=false;
+        return Mems19Protocol::observeSignalCycle(
+            [&](QByteArray &reply){++calls;return read(reply);},
+            [&](){return cancelled;},[&](){return elapsed;});
+    };
+    auto cycle=run([&](QByteArray &reply){
+        reply=QByteArray::fromHex(calls==1?"D20207":"D20203");return true;
+    });
+    require(cycle.state==QStringLiteral("completed")&&cycle.result==3&&
+        cycle.pendingSeen&&cycle.attempted&&calls==2,"pending followed by terminal");
+    cycle=run([&](QByteArray &reply){
+        reply=QByteArray::fromHex("D20207");elapsed+=2500;return true;
+    });
+    require(cycle.state==QStringLiteral("deadline")&&cycle.result==-1&&
+        cycle.pendingSeen&&calls==2,"deadline stops further reads");
+    cycle=run([&](QByteArray &reply){
+        reply=QByteArray::fromHex("D20203");cancelled=true;return true;
+    });
+    require(cycle.state==QStringLiteral("interrupted")&&cycle.result==-1&&calls==1,
+        "cancelled read cannot publish a result");
+    cycle=run([](QByteArray &){return false;});
+    require(cycle.state==QStringLiteral("no_response")&&cycle.result==-1&&calls==1,
+        "transport failure is not retried");
+    cycle=run([](QByteArray &reply){reply=QByteArray::fromHex("D202");return true;});
+    require(cycle.state==QStringLiteral("malformed")&&cycle.result==-1&&calls==1,
+        "malformed read is not retried");
+    cycle=run([](QByteArray &reply){reply=QByteArray::fromHex("D202FF");return true;});
+    require(cycle.state==QStringLiteral("unknown_result")&&cycle.result==-1&&calls==1,
+        "unknown read is not retried");
+    cycle=Mems19Protocol::observeSignalCycle(
+        [&](QByteArray &){++calls;return false;},[](){return true;},[](){return qint64(0);});
+    require(cycle.state==QStringLiteral("interrupted")&&!cycle.attempted&&cycle.result==-1&&calls==1,
+        "pre-cancelled read never touches transport");
+
     std::cout << "PASS MEMS 1.9 slow init, fragmented ISO9141, cable preference\n";
     return 0;
 }
