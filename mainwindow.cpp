@@ -46,6 +46,7 @@
 #include "mems19testtab.h"
 #include "mems19protocol.h"
 #include <QFileInfo>
+#include <QFile>
 #include "ecuidentification.h"
 #include "mems217_passive.h"
 #include "mems219_units.h"
@@ -311,11 +312,14 @@ m_mems(0), m_diagnosticPanel(0), m_options(0), m_pleaseWaitBox(0), m_helpViewerD
   // Use the receipt itself, rather than a delayed read of the mutable cache.
   // This includes data acquired before optional D1 identification completes.
   connect(m_mems,&MEMSInterface::ordinaryDiagnosticReceipt,this,[this](const OrdinaryDiagnosticReceipt &receipt){
+      observeLegacyResume(receipt,true);
       displayDiagnosticReceipt(receipt.family,receipt.evidence,&receipt.data);
   },Qt::QueuedConnection);
   connect(m_mems,&MEMSInterface::partialOrdinaryDiagnosticReceipt,this,[this](const OrdinaryDiagnosticReceipt &receipt){
-      if(receipt.evidence.partialPair())
+      if(receipt.evidence.partialPair()){
+          observeLegacyResume(receipt,false);
           displayDiagnosticReceipt(receipt.family,receipt.evidence,nullptr);
+      }
   },Qt::QueuedConnection);
   connect(m_mems,&MEMSInterface::structuredDiagnosticReceipt,this,
       [this](const QVariantMap &values,const QString &family,const QStringList &faults){
@@ -350,15 +354,29 @@ m_mems(0), m_diagnosticPanel(0), m_options(0), m_pleaseWaitBox(0), m_helpViewerD
           });
   connect(m_mems, SIGNAL(connected()), this, SLOT(onConnect()));
   connect(m_mems, SIGNAL(disconnected()), this, SLOT(onDisconnect()));
-  connect(m_mems,&MEMSInterface::legacySignalReadFinished,this,
-      [](quint64,const QVariantMap &report){
-          QString line=QStringLiteral("ROSCO_SIGNAL_CYCLE STATE=%1 ATTEMPTED=%2 PENDING=%3 PROTECTION=UNAVAILABLE RESUME=NOT_EVALUATED")
+  connect(m_mems,&MEMSInterface::legacySignalReadFinished,m_iac2JLogReceiver,
+      [this](quint64 token,const QVariantMap &report){
+          const bool attempted=report.value(QStringLiteral("legacy_exchange_attempted")).toBool();
+          const bool follow=attempted&&!m_closing&&m_reconnectPolicy.connected();
+          QString line=QStringLiteral("ROSCO_SIGNAL_CYCLE TOKEN=%1 STATE=%2 ATTEMPTED=%3 PENDING=%4 PROTECTION=UNAVAILABLE RESUME=%5")
+              .arg(token)
               .arg(report.value(QStringLiteral("signal_test_state")).toString())
-              .arg(report.value(QStringLiteral("legacy_exchange_attempted")).toBool()?1:0)
-              .arg(report.value(QStringLiteral("signal_test_pending_seen")).toBool()?1:0);
+              .arg(attempted?1:0)
+              .arg(report.value(QStringLiteral("signal_test_pending_seen")).toBool()?1:0)
+              .arg(follow?QStringLiteral("AWAIT_CLOSURE"):attempted?QStringLiteral("CANCELLED"):QStringLiteral("NOT_REQUESTED"));
           if(report.contains(QStringLiteral("signal_test_result")))
               line+=QStringLiteral(" RESULT=%1").arg(report.value(QStringLiteral("signal_test_result")).toInt());
           EcuCommunicationLog::note(line);
+          if(follow){
+              if(m_legacyResume.active())finishLegacyResume(QStringLiteral("SUPERSEDED"));
+              m_legacyResumeToken=token;
+              m_legacyResumeDirectory=EcuCommunicationLog::currentDirectory();
+              m_legacyResumePort=m_activeSerialPort;
+              m_legacyResumeId=m_rawEcuId;
+              m_legacyResumeFamily=static_cast<MemsEcuFamily>(report.value(
+                  QStringLiteral("legacy_family_code"),static_cast<int>(MemsEcuFamily::Unknown)).toInt());
+              m_legacyResume.begin();
+          }
       },Qt::QueuedConnection);
   connect(m_mems,&MEMSInterface::interactive2JFinished,this,
       [this](int,QByteArray,QByteArray,QByteArray){m_interactive2JPending=false;},Qt::QueuedConnection);
@@ -1175,6 +1193,10 @@ void MainWindow::startConnectionAttempt(const QString &origin)
   EcuCommunicationLog::note(QStringLiteral("CONNEXION_ORIGINE=%1 ONGLET=%2 INDEX=%3")
       .arg(origin,page?page->objectName():QStringLiteral("inconnu"))
       .arg(tabs?tabs->currentIndex():-1));
+  if(m_legacyResume.active()&&origin==QStringLiteral("reconnexion_automatique"))
+    EcuCommunicationLog::note(QStringLiteral("ROSCO_ACQUISITION_RESUME TOKEN=%1 ATTEMPT=%2 SOURCE=%3")
+        .arg(m_legacyResumeToken).arg(m_reconnectPolicy.attempts())
+        .arg(QFileInfo(m_legacyResumeDirectory).fileName()));
   m_mems->prepareConnectionRequest();
   setProperty("ecuConnectInProgress", true);
   m_ui->m_connectButton->setEnabled(false);
@@ -1227,6 +1249,7 @@ void MainWindow::onEcuIdReceived(QByteArray id)
  */
 void MainWindow::onDisconnectClicked()
 {
+  finishLegacyResume(QStringLiteral("CANCELLED"));
   m_reconnectTimer->stop();
   const bool awaitWorker=m_reconnectPolicy.cancel();
   updateGaugeTestAvailability(this,false,nullptr);
@@ -3195,6 +3218,7 @@ void MainWindow::closeEvent(QCloseEvent* event)
     return;
   }
   m_closing = true;
+  finishLegacyResume(QStringLiteral("APPLICATION_CLOSED"));
   setUiConnectionProgress(this,UiConnectionState::Disconnected);
   finishIacMoveUi();
   m_reconnectPolicy.cancel();
@@ -3369,6 +3393,7 @@ void MainWindow::refreshConnectionHeader()
 void MainWindow::onConnect()
 {
   if(m_closing || !m_reconnectPolicy.established())return;
+  m_legacyResume.established();
   m_faultAlertHistory.reset();
   m_previousStructuredFaults.clear();
   m_previousStructuredFaultsValid=false;
@@ -3472,6 +3497,7 @@ void MainWindow::onDisconnect()
   if(auto *label=findChild<QLabel*>(QStringLiteral("statusFirmware")))
     label->setText(I18n::text(7916).arg(QStringLiteral("--")));
   const auto outcome=m_reconnectPolicy.closed();
+  updateLegacyResumeAfterClosure(outcome);
   m_ui->m_saveAdjustmentsButton->setEnabled(false);
   m_ui->m_resetAdjustmentsButton->setEnabled(false);
   m_ui->m_resetECUButton->setEnabled(false);
@@ -3620,6 +3646,71 @@ void MainWindow::onReadError()
   m_ui->m_disconnectButton->setEnabled(true);
   m_ui->m_engine_error->setChecked(false);
   refreshConnectionHeader();
+}
+
+// No request is sent by this observer. It consumes only newly delivered
+// ordinary receipts after the existing reconnect lifecycle.
+void MainWindow::observeLegacyResume(const OrdinaryDiagnosticReceipt &receipt,bool complete)
+{
+  if(m_closing||!m_legacyResume.active()||!m_reconnectPolicy.connected())return;
+  const bool freshNormal=receipt.receivedAt>0&&receipt.modeAtReceipt==MemsDiagnosticMode::Normal&&
+      (complete||receipt.evidence.rawPairValid());
+  const bool contextKnown=m_legacyResumeFamily!=MemsEcuFamily::Unknown&&
+      receipt.family!=MemsEcuFamily::Unknown&&!m_legacyResumePort.isEmpty()&&!m_activeSerialPort.isEmpty();
+  const bool idKnown=!m_legacyResumeId.isEmpty()&&!m_rawEcuId.isEmpty();
+  const bool matches=m_legacyResumeFamily==receipt.family&&
+      m_legacyResumePort.compare(m_activeSerialPort,Qt::CaseInsensitive)==0&&
+      (!idKnown||m_legacyResumeId==m_rawEcuId);
+  using Result=EcuAcquisitionResume::Result;
+  switch(m_legacyResume.receipt(freshNormal,contextKnown,matches)){
+  case Result::None:return;
+  case Result::IncompleteContext:
+      finishLegacyResume(QStringLiteral("CONTEXT_UNCONFIRMED"));return;
+  case Result::ContextMismatch:
+      finishLegacyResume(QStringLiteral("CONTEXT_MISMATCH"));return;
+  case Result::Confirmed:
+      finishLegacyResume(QStringLiteral("%1 IDENTITY=%2 RECEIVED_AT=%3")
+          .arg(complete?QStringLiteral("CONFIRMED_COMPLETE"):QStringLiteral("CONFIRMED_PARTIAL"))
+          .arg(idKnown?QStringLiteral("D0_MATCH"):QStringLiteral("D0_UNAVAILABLE"))
+          .arg(receipt.receivedAt));return;
+  }
+}
+
+void MainWindow::finishLegacyResume(const QString &result)
+{
+  if(!m_legacyResume.active())return;
+  const QString current=EcuCommunicationLog::currentDirectory();
+  const QString line=QStringLiteral("ROSCO_ACQUISITION_RESUME TOKEN=%1 RESULT=%2 SESSION=%3")
+      .arg(m_legacyResumeToken).arg(result)
+      .arg(current.isEmpty()?QStringLiteral("NONE"):QFileInfo(current).fileName());
+  EcuCommunicationLog::note(line);
+  // Preserve the original finalized TX/RX trace. The outcome is a small
+  // companion record in its directory, even when cancellation occurs
+  // between attempts and no communication journal is open.
+  const QString directory=EcuCommunicationLog::resolveDirectory(m_legacyResumeDirectory);
+  bool saved=false;
+  if(!directory.isEmpty()){
+      QFile file(QDir(directory).filePath(QStringLiteral("Reprise_acquisitions_%1.txt").arg(m_legacyResumeToken)));
+      const QByteArray bytes=(QDateTime::currentDateTime().toString(Qt::ISODateWithMs)+
+          QStringLiteral(" | INFO | ")+line+QStringLiteral("\r\n")).toUtf8();
+      saved=file.open(QIODevice::WriteOnly|QIODevice::NewOnly)&&file.write(bytes)==bytes.size()&&file.flush();
+  }
+  if(!saved){
+      EcuCommunicationLog::note(QStringLiteral("ROSCO_ACQUISITION_RESUME_SAVE_FAILED"));
+      qWarning("Could not save legacy acquisition recovery companion record");
+  }
+  m_legacyResume.reset();
+  m_legacyResumeToken=0;
+  m_legacyResumeDirectory.clear();m_legacyResumePort.clear();m_legacyResumeId.clear();
+  m_legacyResumeFamily=MemsEcuFamily::Unknown;
+}
+
+void MainWindow::updateLegacyResumeAfterClosure(EcuReconnectPolicy::Outcome outcome)
+{
+  if(!m_legacyResume.active())return;
+  using Outcome=EcuReconnectPolicy::Outcome;
+  if(outcome==Outcome::Retry)m_legacyResume.retryAfterClose();
+  else finishLegacyResume(outcome==Outcome::Alert?QStringLiteral("RETRIES_EXHAUSTED"):QStringLiteral("NOT_RESUMED"));
 }
 
 void MainWindow::onReconnectAttempt()
@@ -3803,6 +3894,7 @@ void MainWindow::onFailedToConnect(QString dev)
   if(!csvSaved||!traceSaved)
     QMessageBox::warning(this,I18n::text(7054),I18n::text(7055).arg(EcuCommunicationLog::lastDirectory()),QMessageBox::Ok);
   const auto outcome=m_reconnectPolicy.failed();
+  updateLegacyResumeAfterClosure(outcome);
   if (!m_reconnectPolicy.connected()) m_activeSerialPort.clear();
   setProperty("ecuConnectInProgress", false);
   m_ui->m_connectButton->setEnabled(!m_closing && m_reconnectPolicy.idle());
