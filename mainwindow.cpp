@@ -350,6 +350,16 @@ m_mems(0), m_diagnosticPanel(0), m_options(0), m_pleaseWaitBox(0), m_helpViewerD
           });
   connect(m_mems, SIGNAL(connected()), this, SLOT(onConnect()));
   connect(m_mems, SIGNAL(disconnected()), this, SLOT(onDisconnect()));
+  connect(m_mems,&MEMSInterface::legacySignalReadFinished,this,
+      [](quint64,const QVariantMap &report){
+          QString line=QStringLiteral("ROSCO_SIGNAL_CYCLE STATE=%1 ATTEMPTED=%2 PENDING=%3 PROTECTION=UNAVAILABLE RESUME=NOT_EVALUATED")
+              .arg(report.value(QStringLiteral("signal_test_state")).toString())
+              .arg(report.value(QStringLiteral("legacy_exchange_attempted")).toBool()?1:0)
+              .arg(report.value(QStringLiteral("signal_test_pending_seen")).toBool()?1:0);
+          if(report.contains(QStringLiteral("signal_test_result")))
+              line+=QStringLiteral(" RESULT=%1").arg(report.value(QStringLiteral("signal_test_result")).toInt());
+          EcuCommunicationLog::note(line);
+      },Qt::QueuedConnection);
   connect(m_mems,&MEMSInterface::interactive2JFinished,this,
       [this](int,QByteArray,QByteArray,QByteArray){m_interactive2JPending=false;},Qt::QueuedConnection);
   connect(m_mems,&MEMSInterface::mems2jTransportDiagnostic,this,[](const QString &detail){
