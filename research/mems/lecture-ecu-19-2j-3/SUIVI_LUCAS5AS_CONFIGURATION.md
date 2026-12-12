@@ -533,3 +533,28 @@ Source primaire reproduite : https://workshop-manuals.com/mg/mgf-technical-bulle
 - Écart documentaire à conserver : le bulletin M6928BU atteste le journal sans préciser son nombre ; les tableaux du manuel 1999 donnent quatre événements pour les versions tardives 200/400, et une disponibilité MGF à partir du VIN 25462. Les cinq événements de Faultmate ne sont pas une preuve de format commun.
 
 Bilan : 24/27 lignes de configuration raccordées, P5AS-01/02/03 toujours ouvertes. Le CD exact pour la fonction historique MGF est désormais identifié par Rover. Aucun nouveau code ni essai matériel ou compilé. Aucun changement de programme, DLL, affichage, workflow ou version ; aucun nouveau run ni publication.
+
+
+## Lot 25 — arrêt de la piste CD ; recoupement constructeur Lotus et distinction des sorties sonores
+
+12 décembre 2026. Décision utilisateur : abandonner la recherche répétitive de CD TestBook et ne pas engager de dépenses. Aucune recherche de CD dans ce lot. P5AS-09 (MEMS1.3) reste exclu.
+
+### P5AS-02 — mode sonore : nouvelle preuve constructeur indépendante
+
+- Lotus Service Notes, section MN.1, p.358, édition 1998/03, reproduites à https://manualzz.com/doc/6280119/lotus-2004-elise-service-notes : la description de l'alarme Lucas 5AS montée de série sur Elise atteste explicitement une sonnerie du klaxon par impulsions. Le texte précise également que le fonctionnement peut varier selon le territoire. Ne pas confondre cette section avec les systèmes Cobra optionnels et leurs codes de clignotement.
+- Rover 200 Electrical Library 1996–1999, https://workshop-manuals.com/rover/200-electrical-library/description_and_operation/anti_theft_and_engine_immobilisation_operation/the_perimetric_alarm/ : certains marchés utilisent un avertisseur distinct du klaxon. La durée totale de 25–30 secondes déjà relevée ne permet pas de déduire le mode continu/pulsé.
+- MGF Electrical Library 2001, https://workshop-manuals.com/mg/mgf-electrical-library-2001/description_and_operation/anti_theft_alarm_and_central_door_locking_cdl/anti_theft_alarm_system_2/ : l'ECU d'alarme commande les avertisseurs par l'intermédiaire du MFU. L'état de la sortie et le comportement de la charge ne doivent donc pas être confondus.
+- Conclusion : le fonctionnement pulsé du 5AS est prouvé en dehors de Faultmate, mais ni la commande de réglage ni le champ propre au 5AS ne sont établis. Le mode continu ne peut pas être déduit de la seule mention de durée. P5AS-02 reste ouvert.
+
+### P5AS-01/03 — inventaire des preuves utilisables
+
+- Relecture du code lucas5asconfiguration.h : six réglages nommés, diagnostics informatifs de temporisation et de cohérence du superverrouillage ; pas de décodeur d'historique ni de champ individuel de mode sonore/centralisation. Aucun de ces réglages existants ne doit être renommé pour simuler l'achèvement.
+- Vérification de l'arbre Git au commit 9199d9862436a96083920c29507668545e513915 : aucun fichier de capture 5AS identifié par un nom contenant 5AS/Lucas/Alarm, hors sources et registres de recherche. Cette recherche par nom ne prouve pas l'absence de captures sous un nom générique.
+- Lotus Service Notes MN.2 p.363–365 : outil constructeur Lotus Check T000T1346, avec diagnostic des contacteurs et du système moteur MEMS1.9. La liste ne documente pas les trois fonctions recherchées. Les indications de diagnostic de l'alarme Cobra ne sont pas transposables au 5AS.
+- Relecture de Faultmate SM034 v1.22 : la configuration sonore est nommée, la centralisation figure dans les sorties testables, mais aucun réglage individuel de centralisation n'est nommé. Le journal est annoncé sans format de réponse. Pas de preuve nouvelle pour P5AS-01 ou P5AS-03. Les 3 fonctions restent ouvertes.
+
+### Suite utile sans achat
+
+Ne plus répéter la recherche de références de CD, ni relire les mêmes descripteurs PE en l'absence de nouvelle donnée. Préparer la validation observable des sorties et entrées déjà intégrées sur un 5AS disponible : identifier le boîtier et son application, vérifier les états et le fonctionnement normal du klaxon avec une charge adaptée, distinguer la présence des équipements de l'état logique. Pour les trois fonctions ouvertes, une nouvelle preuve technique spécifique (documentation détaillée ou résultat d'un diagnostic de référence) est nécessaire avant intégration. Un essai de sortie ne constitue ni une lecture de réglage ni une lecture d'historique. Aucun essai demandé à l'utilisateur dans ce lot.
+
+Bilan : 24/27 raccordées, sans nouvelle validation compilée ou matérielle. Aucun changement de code, DLL, affichage, workflow ou version. Aucun nouveau run ni publication.
