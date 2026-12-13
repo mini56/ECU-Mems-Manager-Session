@@ -1,6 +1,7 @@
 #include <QApplication>
 #include <QCoreApplication>
 #include <QElapsedTimer>
+#include <QDateTime>
 #include <QEvent>
 #include <QFrame>
 #include <QFontMetrics>
@@ -29,6 +30,18 @@
 
 namespace {
 
+QString backupValueWarning()
+{
+    const QString lang=I18n::language().left(2).toLower();
+    if(lang==QStringLiteral("en"))return QStringLiteral("BACKUP VALUE IN USE");
+    if(lang==QStringLiteral("de"))return QStringLiteral("ERSATZWERT AKTIV");
+    if(lang==QStringLiteral("es"))return QStringLiteral("VALOR DE RESPALDO EN USO");
+    if(lang==QStringLiteral("it"))return QStringLiteral("VALORE SOSTITUTIVO IN USO");
+    if(lang==QStringLiteral("pt"))return QStringLiteral("VALOR DE RESERVA EM USO");
+    if(lang==QStringLiteral("nl"))return QStringLiteral("VERVANGINGSWAARDE ACTIEF");
+    if(lang==QStringLiteral("ja"))return QStringLiteral("代替値を使用中");
+    return QStringLiteral("VALEUR DE SECOURS UTILISER");
+}
 class RebuildGaugeCard : public QWidget
 {
 public:
@@ -293,6 +306,29 @@ protected:
         p.setPen(darkTheme?QColor("#d0d8dc"):QColor("#101820"));
         p.drawText(QRectF(48,148,92,14),Qt::AlignCenter,displayUnit());
 
+        const bool live2J=!offline()&&m_owner&&m_owner->property("session2JLiveGauge").toBool();
+        const bool preview2J=offline()&&m_owner&&m_owner->property("offlineEcuPresentation").toString()==QStringLiteral("2J");
+        if((live2J||preview2J)&&(airGauge||sourceName==QStringLiteral("m_mapGauge"))){
+            const bool active=live2J&&MemsStructuredSample::fresh(m_source->property("session2JBackupAt").toLongLong(),
+                                                                  QDateTime::currentMSecsSinceEpoch());
+            p.save();
+            p.setPen(QPen(active?QColor("#b84d00"):QColor("#99704b"),1.0));
+            p.setBrush(active?QColor("#ff8a00"):(darkTheme?QColor("#342a21"):QColor("#e2d9cf")));
+            p.drawEllipse(QPointF(14,177),5.0,5.0);
+            if(active){
+                const QString warning=backupValueWarning();
+                QFont font=unitFont;
+                font.setPixelSize(11);
+                p.setFont(font);
+                p.setPen(darkTheme?QColor("#ffad50"):QColor("#963b00"));
+                const QFontMetricsF metrics(p.font(),p.device());
+                const qreal fit=qMin(1.0,154.0/qMax(1.0,metrics.boundingRect(warning).width()+2.0));
+                p.translate(24,177);
+                p.scale(fit,1.0);
+                p.drawText(QRectF(0,-11,156/fit,22),Qt::AlignLeft|Qt::AlignVCenter|Qt::TextSingleLine,warning);
+            }
+            p.restore();
+        }
         // Compact two-minute trace, leaving maximum height for the dial.
         const QRectF tr(8,192,172,25);
         p.setPen(QPen(darkTheme?QColor("#2d3942"):QColor("#cbd4dc"),.85));

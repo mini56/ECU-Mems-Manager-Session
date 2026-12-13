@@ -2172,6 +2172,7 @@ inline bool ramFieldNeededByScope(const QString &key,int scope){
     using namespace Mems2JAcquisition;
     switch(scope){
     case Full:return true;
+    case Overview:return key==QStringLiteral("map_backup_active")||key==QStringLiteral("intake_air_backup_active");
     case Injection:return key.startsWith(QStringLiteral("injection_"));
     case Settings:return (key.startsWith(QStringLiteral("ignition_"))&&key.endsWith(QStringLiteral("_deg")))||
         key==QStringLiteral("idle_learned_base_steps");

@@ -1914,6 +1914,15 @@ void MainWindow::renderStructuredPresentation(MemsEcuFamily sampleFamily,const Q
     };
     using Lamp=MemsPartial::Lamp;
     setProperty("session2JLiveGauge",is2J&&!offline);
+    const auto backupReceipt=[&](const QString &key)->qint64{
+        if(!is2J||offline||!MemsStructuredSample::currentComplementaryDiagnostic2J(values,key,now)||
+           !values.value(key).toBool())return 0;
+        // During full recording, the validated RAM status spans the complete rotation.
+        if(m_mems&&m_mems->acquisitionNeeds2J()==Mems2JAcquisition::Full)return now;
+        return MemsStructuredSample::receivedAt(values,key);
+    };
+    m_ui->m_mapGauge->setProperty("session2JBackupAt",backupReceipt(QStringLiteral("map_backup_active")));
+    m_ui->m_airTempGauge->setProperty("session2JBackupAt",backupReceipt(QStringLiteral("intake_air_backup_active")));
     const auto expandedMax=[&](QObject *g,double base,double value,double step,bool accepted){
         return MemsStructuredSample::expandedDisplayMax2J(base,
             offline?base:g->property("sessionGaugeMax").toDouble(),value,step,accepted);

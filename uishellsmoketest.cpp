@@ -3543,7 +3543,7 @@ int runUiShellSmokeTest(QApplication &app)
             preview=preview&&worker->acquisitionNeeds2J()==1&&worker->supplementaryRam2JRequired();
             // Stopping explicit recording restores the page-only policy.
             worker->set2JAcquisitionNeeds(true,false);
-            preview=preview&&worker->acquisitionNeeds2J()==2&&!worker->supplementaryRam2JRequired();
+            preview=preview&&worker->acquisitionNeeds2J()==2&&worker->supplementaryRam2JRequired();
             worker->set2JAcquisitionNeeds(false,false);
             preview=preview&&worker->acquisitionNeeds2J()==1;
             worker->set2JAcquisitionNeeds(false,true);
@@ -3568,7 +3568,7 @@ int runUiShellSmokeTest(QApplication &app)
                 if(overviewIndex>=0&&otherIndex>=0){
                     mainTabs->setCurrentIndex(otherIndex);
                     mainTabs->setCurrentIndex(overviewIndex);
-                    preview=preview&&!worker->supplementaryRam2JRequired();
+                    preview=preview&&worker->supplementaryRam2JRequired();
                     mainTabs->setCurrentIndex(otherIndex);
                     preview=preview&&worker->acquisitionNeeds2J()!=Mems2JAcquisition::Overview;
                     // Real installed pages, not an artificial page index.

@@ -1834,6 +1834,8 @@ int main(int argc, char **argv)
             ok&=require(backup.fields.at(j).address==backup.address+offsets[j]&&
                 backup.fields.at(j).mask==masks[j]&&backup.fields.at(j).key==QString::fromLatin1(backupKeys[j]),
                 "exact sensor backup mask and address");
+            ok&=require(ramFieldNeededByScope(backup.fields.at(j).key,Mems2JAcquisition::Overview)==(j==0||j==4),
+                "only live intake and MAP backup bits feed overview lamps");
             QByteArray packet(22,char(0));packet[0]=char(0x63);packet[1+offsets[j]]=char(masks[j]);
             QVariantMap decoded;
             ok&=require(decodeRam2JRead(backup,packet,&decoded),"masked backup reply");
@@ -4064,7 +4066,7 @@ int main(int argc, char **argv)
         ok&=require(!drainQueuedWrite(400,queue,[](int){return true;},clock,[](){return true;}),
             "cancellation prevents further blocking writes");
     }
-    // Lot 164: an overview-only pause neither sends nor advances a RAM
+    // Lot 164: an explicit background pause neither sends nor advances a RAM
     // request. A previous lost reply remains reserved, including across
     // a later request to resume full acquisition.
     {
@@ -4074,7 +4076,7 @@ int main(int argc, char **argv)
         decodeMeasurement(0x09,QByteArray::fromHex("61090064"),&v);
         tracker.synchronize(rom,&v);
         ok&=require(!plan.isEmpty()&&tracker.beginBackground(rom,&v,false).isEmpty()&&
-            !tracker.waiting()&&tracker.nextPosition()==0,"overview alone sends no background RAM");
+            !tracker.waiting()&&tracker.nextPosition()==0,"paused acquisition sends no background RAM");
         const auto first=tracker.beginBackground(rom,&v,true);
         const auto cursor=tracker.nextPosition();
         ok&=require(first==ram2JReadPayload(plan.first())&&tracker.waiting(),
@@ -5508,7 +5510,7 @@ int main(int argc, char **argv)
     {
         using namespace Mems2JAcquisition;
         ok&=require(requestedScope(Injection,false)==Injection&&requestedScope(Injection,true)==Full&&
-            requestedScope(Settings,true)==Full&&ramRequired(Errors)&&!ramRequired(Overview)&&ramRequired(Actuators),
+            requestedScope(Settings,true)==Full&&ramRequired(Errors)&&ramRequired(Overview)&&ramRequired(Actuators),
             "228 page demand and explicit recording");
         for(unsigned i=0;i<12;++i){
             const auto injection=scopedPollPlan(Injection,i,false);
@@ -5526,7 +5528,7 @@ int main(int argc, char **argv)
                 "228 faults read only required ordinary blocks");
         }
         const auto plan=documentedRam2JReads(QStringLiteral("ADJMP002"));
-        int fuel=0,advance=0,idle=0;
+        int fuel=0,advance=0,idle=0,backupWindows=0;
         for(const auto &window:plan){
             if(ramWindowNeededByScope(window,Injection))++fuel;
             if(ramWindowNeededByScope(window,Settings))++advance;
@@ -5534,8 +5536,16 @@ int main(int argc, char **argv)
                 ++idle;
                 ok&=require(window.count==3||window.count==6||window.count==14||window.count==21,"only the four proven idle windows");
             }
-            ok&=require(ramWindowNeededByScope(window,Full)&&!ramWindowNeededByScope(window,Overview),"228 full RAM coverage retained; no overview background RAM");
+            ok&=require(ramWindowNeededByScope(window,Full),"228 full RAM coverage retained");
+            if(ramWindowNeededByScope(window,Overview)){
+                ++backupWindows;
+                QSet<QString> keys;
+                for(const auto &field:window.fields)if(ramFieldNeededByScope(field.key,Overview))keys.insert(field.key);
+                ok&=require(window.count==21&&keys.size()==2&&keys.contains(QStringLiteral("map_backup_active"))&&
+                    keys.contains(QStringLiteral("intake_air_backup_active")),"overview only monitors current backup flags");
+            }
         }
+        ok&=require(backupWindows==1,"one shared overview backup read");
         ok&=require(fuel==4&&advance==2&&idle==4,"228 only relevant injection, advance, learned hot idle and idle windows selected");
         Ram2JTracker tracker;QVariantMap values;
         const QString identity=QStringLiteral("ADJMP002");

@@ -70,7 +70,7 @@ public:
         set2JAcquisitionScope(overviewOnly?Mems2JAcquisition::Overview:Mems2JAcquisition::Full,recording);
     }
     int acquisitionNeeds2J() const{return m_acquisitionNeeds2J.loadAcquire();}
-    bool supplementaryRam2JRequired() const{return (acquisitionNeeds2J()&1)!=0;}
+    bool supplementaryRam2JRequired() const{const int scope=acquisitionNeeds2J();return scope==Mems2JAcquisition::Overview||(scope&1)!=0;}
     void disconnectFromECU();
     void requestShutdown();
     // Null if no complete legacy sample is available in the current session.
