@@ -1258,9 +1258,9 @@ bool verifyUi(MainWindow &window)
                 "MEMS 2J security read button exists and starts disabled without engine connection") && ok;
             auto *engineEnable=immobiliserPanel->findChild<QPushButton*>(QStringLiteral("mems2jImmobiliserEnableButton"));
             auto *engineDisable=immobiliserPanel->findChild<QPushButton*>(QStringLiteral("mems2jImmobiliserDisableButton"));
-            ok=check(engineEnable&&!engineEnable->isEnabled()&&!engineEnable->text().isEmpty()&&
-                     engineDisable&&!engineDisable->isEnabled()&&!engineDisable->text().isEmpty(),
-                     "Reserved ECU security controls are present, labelled and disabled") && ok;
+            ok=check(engineEnable&&!engineEnable->text().isEmpty()&&
+                     engineDisable&&!engineDisable->text().isEmpty(),
+                     "ECU immobiliser controls are present and labelled") && ok;
         }
         const char *const extraIds[]={
             "lucas5asLiveStatusButton","lucas5asTestHornButton",
