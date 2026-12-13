@@ -390,6 +390,8 @@ public:
         // Engine ECU status uses the main connection, not the Lucas 5AS port.
         QObject::connect(m_engineImmobiliserTest,&QPushButton::clicked,this,[this](){testEngineImmobiliser();});
         QObject::connect(m_engineImmobiliserAssociate,&QPushButton::clicked,this,[this](){associateEngineImmobiliser();});
+        QObject::connect(m_engineImmobiliserEnable,&QPushButton::clicked,this,[this](){reservedEngineImmobiliserCommand(true);});
+        QObject::connect(m_engineImmobiliserDisable,&QPushButton::clicked,this,[this](){reservedEngineImmobiliserCommand(false);});
         if(m_engine){
             QObject::connect(m_engine.data(),&MEMSInterface::discrete2JTestFinished,this,
                 [this](quint64 token,int id,const QVariantMap &report){
@@ -1092,6 +1094,32 @@ private:
         // No second PC connection or known firmware is required: the 5AS
         // communicates with the engine ECU on its existing physical line.
         m_engineImmobiliserAssociate->setEnabled(available&&!m_plipLearning&&!m_5asBusy);
+        // Reserved Enable/Disable controls become available as soon as the
+        // engine ECU connection is usable; the command itself remains
+        // unvalidated and nothing is transmitted to the ECU.
+        m_engineImmobiliserEnable->setEnabled(available);
+        m_engineImmobiliserDisable->setEnabled(available);
+    }
+    void reservedEngineImmobiliserCommand(bool enable)
+    {
+        if(!engineImmobiliserConnected())return;
+        const auto tr=immobiliserText;
+        const QString title=enable
+            ?tr("Activer l’antidémarrage","Enable immobiliser","Wegfahrsperre aktivieren",
+                "Attivare immobilizzatore","Activar inmovilizador","Ativar imobilizador",
+                "Startonderbreker activeren","イモビライザー有効化")
+            :tr("Désactiver l’antidémarrage","Disable immobiliser","Wegfahrsperre deaktivieren",
+                "Disattivare immobilizzatore","Desactivar inmovilizador","Desativar imobilizador",
+                "Startonderbreker desactiver","イモビライザー無効化");
+        QMessageBox::warning(this,title,tr(
+            "Commande non validée : aucun protocole d’activation/désactivation confirmé pour ce calculateur. Rien n’est envoyé à l’ECU. Utilisez le test d’état pour observer la sécurité actuelle.",
+            "Command not validated: no confirmed enable/disable protocol exists for this ECU. Nothing is sent to the ECU. Use the status test to observe the current security state.",
+            "Befehl nicht validiert: kein bestätigtes Aktivierungs-/Deaktivierungsprotokoll für dieses Steuergerät. Es wird nichts an die ECU gesendet. Verwenden Sie den Statustest, um den Sicherheitszustand zu beobachten.",
+            "Comando non validato: nessun protocollo di attivazione/disattivazione confermato per questa ECU. Nulla viene inviato alla ECU. Usare il test di stato per osservare la sicurezza attuale.",
+            "Comando no validado: no hay protocolo confirmado de activación/desactivación para esta ECU. No se envía nada a la ECU. Use la prueba de estado para observar la seguridad actual.",
+            "Comando não validado: nenhum protocolo de ativação/desativação confirmado para esta ECU. Nada é enviado à ECU. Use o teste de estado para observar a segurança atual.",
+            "Opdracht niet gevalideerd: geen bevestigd activeer-/deactiveerprotocol voor deze ECU. Er wordt niets naar de ECU verzonden. Gebruik de statustest om de huidige beveiligingsstatus te bekijken.",
+            "コマンドは未検証です。このECUには有効化/無効化の確認済みプロトコルがありません。ECUには何も送信しません。現在のセキュリティ状態はステータステストで確認してください。"));
     }
     void associateEngineImmobiliser()
     {
@@ -2083,3 +2111,4 @@ private:
     bool m_plipLearningActionStart=false;
 };
 #endif // OTHERCONTROLUNITSTAB_H
+
