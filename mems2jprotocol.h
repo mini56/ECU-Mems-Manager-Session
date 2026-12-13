@@ -2071,7 +2071,7 @@ inline bool ordinaryPollRequired(const PollCoverage &coverage,int index,int sche
 // Page-specific polling is a separate plan, not a filter on an already
 // advanced complete rotation. No background scan of unrelated block IDs.
 struct ScopedPollPlan {QList<quint8> ids;int scheduled=0;};
-inline ScopedPollPlan scopedPollPlan(int scope,unsigned cycle,bool needIdentity){
+inline ScopedPollPlan scopedPollPlan(int scope,unsigned cycle,bool needIdentity,bool needFeatures=true){
     using namespace Mems2JAcquisition;
     ScopedPollPlan p;
     QList<quint8> slow;
@@ -2100,6 +2100,8 @@ inline ScopedPollPlan scopedPollPlan(int scope,unsigned cycle,bool needIdentity)
         static const quint8 identities[]={0x0e,0x32,0x33};
         p.ids.append(identities[(cycle/4)%3]);
     }
+    // Static capabilities: one initial read, sparse retries only while unavailable.
+    if(scope==Overview&&needFeatures&&cycle%12==0)p.ids.insert(1,0x20);
     p.scheduled=p.ids.size();
     if(scope==Overview||scope==Settings||scope==Actuators){
         for(quint8 id:{quint8(0x07),quint8(0x08),quint8(0x09)})
@@ -2714,9 +2716,10 @@ inline bool decodeMeasurement(quint8 id, const QByteArray &p, QVariantMap *out)
     retainMeasurementPacket(out,id,p);
     const auto identity=(identityPacket||id==0x0a||id==0x13)?
         MemsStructuredSample::ramIdentity2J(*out):QString();
-    if(identityPacket&&identity!=priorIdentity){
+    if((identityPacket&&identity!=priorIdentity)||(id==0x20&&p.size()>=6&&
+       out->value(QStringLiteral("feature_two_banks")).toBool()!=((byte(p,5)&2u)!=0u))){
         // Keep the historical values and receipt times, but do not
-        // present an interpretation of a previous ROM as current.
+        // present an interpretation of a previous ROM or bank configuration as current.
         auto available=out->value(QStringLiteral("_measurement_available")).toMap();
         for(const auto *k:{"lambda_bank2_feedback_percent","lambda_bank2_voltage_v",
                            "lambda_bank2_closed_loop","lambda_bank1_average_percent"}){
@@ -2725,7 +2728,8 @@ inline bool decodeMeasurement(quint8 id, const QByteArray &p, QVariantMap *out)
         }
         out->insert(QStringLiteral("_measurement_available"),available);
     }
-    const bool twoBankLayout=identity==QStringLiteral("KMJ7P003")||identity==QStringLiteral("KMJ7V001");
+    const bool twoBankLayout=identity==QStringLiteral("KMJ7P003")||identity==QStringLiteral("KMJ7V001")||
+        ((id==0x0a||id==0x13)&&MemsStructuredSample::declaresTwoBanks2J(*out));
     const bool averageLayout=identity==QStringLiteral("ADJMP002")||identity==QStringLiteral("ADJMP003")||
         identity==QStringLiteral("KSJBI009")||identity==QStringLiteral("KSJBP005")||identity==QStringLiteral("KSJBP007");
     const QString block=QStringLiteral("%1").arg(id,2,16,QLatin1Char('0')).toUpper();
@@ -2919,9 +2923,7 @@ inline bool decodeMeasurement(quint8 id, const QByteArray &p, QVariantMap *out)
         if(p.size()>=3){
             const auto v=byte(p,2);
             set(QStringLiteral("closed_loop"),(v&1u)?1:0,v);
-            // Lot 62: second feedback bit exported in nine ROMs; bank 2
-            // semantics established only where documented. Preserve the bit
-            // independently without asserting a second physical sensor.
+            // Preserve the second feedback bit independently of bank identification.
             set(QStringLiteral("lambda_feedback_bit1"),(v&2u)?1:0,v);
             if(twoBankLayout)set(QStringLiteral("lambda_bank2_closed_loop"),(v&2u)?1:0,v);
             decoded=true;
@@ -2971,6 +2973,33 @@ inline bool decodeMeasurement(quint8 id, const QByteArray &p, QVariantMap *out)
         if(p.size()>=6){
             const quint32 raw=(quint32(u16(p,2))<<16)|u16(p,4);
             set(QStringLiteral("features_raw"),raw,raw);decoded=true;
+            // MSB first. Bit 0 is the least significant bit of the last data byte.
+            static const struct {const char *key;unsigned bit;} features[]={
+                {"feature_two_banks",1},
+                {"feature_bay_warning",2},
+                {"feature_automatic",3},
+                {"feature_vvc",4},
+                {"feature_vis",5},
+                {"feature_six_cylinders",6},
+                {"feature_lambda_heaters",8},
+                {"feature_oil_sensor",9},
+                {"feature_fuel_sensor",10},
+                {"feature_ambient_sensor",11},
+                {"feature_full_adaptation",12},
+                {"feature_purge",13},
+                {"feature_bay_fan",14},
+                {"feature_cruise_disable",15},
+                {"feature_twin_speed_fan",16},
+                {"feature_radiator_fan",17},
+                {"feature_speed_sensor",19},
+                {"feature_pwm_gauge",23}};
+            for(const auto &feature:features){
+                // All nine ROMs set bits 16 and 18 together from fan_twin_speed.
+                // Keep a discordant pair raw on other layouts.
+                if(feature.bit==16&&(((raw>>16)^(raw>>18))&1u)!=0u)continue;
+                const quint32 state=(raw>>feature.bit)&1u;
+                set(QString::fromLatin1(feature.key),state,byte(p,5-int(feature.bit/8)));
+            }
             projected.insert(QStringLiteral("2"),QStringLiteral("kp_features_info = 0x%1").arg(raw,8,16,QLatin1Char('0')).toUpper());
         }break;
     case 0x21: decoded=word("rpm_error",2,1,0,"tr/min","id_error_speed");break;
@@ -3362,7 +3391,8 @@ public:
             retireUnpolledOrdinaryOnScopeChange(&m_values,scope);
             m_lastAcquisitionScope=scope;
         }
-        const auto pagePlan=scoped?scopedPollPlan(scope,m_scopeCursor.next(scope),ramIdentityMissing()):ScopedPollPlan{};
+        const auto pagePlan=scoped?scopedPollPlan(scope,m_scopeCursor.next(scope),ramIdentityMissing(),
+            !m_values.value(QStringLiteral("_measurement_available")).toMap().value(QStringLiteral("features_raw")).toBool()):ScopedPollPlan{};
         const auto ids=scoped?scopedCycleIds(pagePlan,m_lastResponsiveOrdinary):pollPlan(m_primaryPosition,m_extraPosition);
         const int scheduled=scoped?pagePlan.scheduled:scheduledPollCount();
         const bool overviewOnly=scope==Overview;

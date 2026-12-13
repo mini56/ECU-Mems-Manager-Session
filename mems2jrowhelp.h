@@ -230,6 +230,19 @@ inline QString text(const QString &key)
     };
     const QString lang=I18n::language();
     const int index=lang=="en"?1:lang=="de"?2:lang=="es"?3:lang=="it"?4:lang=="pt"?5:lang=="nl"?6:lang=="ja"?7:0;
+    if(key.startsWith(QStringLiteral("feature_"))){
+        static const char *description[]={
+            "Le calculateur déclare cette fonction dans sa configuration (61/20). La présence physique et le fonctionnement restent à vérifier.",
+            "The ECU reports this capability in its configuration (61/20). Installation and operation require separate checks.",
+            "Das Steuergerät meldet diese Funktion in seiner Konfiguration (61/20). Einbau und Funktion sind separat zu prüfen.",
+            "La ECU indica esta función en su configuración (61/20). La instalación y el funcionamiento se comprueban por separado.",
+            "La centralina indica questa funzione nella configurazione (61/20). Verificare separatamente installazione e funzionamento.",
+            "A centralina indica esta função na configuração (61/20). Verifique separadamente a instalação e o funcionamento.",
+            "De ECU meldt deze functie in de configuratie (61/20). Controleer de montage en werking afzonderlijk.",
+            "ECUの構成情報（61/20）が示す対応機能です。実際の装着と動作は別途確認してください。"};
+        const auto label=I18n::mems2JAdditionalLabel(key,QString());
+        if(!label.isEmpty())return label+QStringLiteral("\n")+QString::fromUtf8(description[index]);
+    }
     for(const auto &entry:entries){
         if(key!=QString::fromLatin1(entry.key))continue;
         QString help=QString::fromUtf8(entry.help[index]);

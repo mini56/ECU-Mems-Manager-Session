@@ -328,6 +328,13 @@ inline QString ramIdentity2J(const QVariantMap &values){
 }
 // Lot 99: these labels depend on the layout at receipt, not on permission
 // to acquire the common diagnostic data.
+// Service 21/20 describes the ECU configuration, not the physical sensors.
+inline bool declaresTwoBanks2J(const QVariantMap &values){
+    const auto key=QStringLiteral("feature_two_banks");
+    return values.value(key).toBool()&&receivedAt(values,key)>0&&
+        values.value(QStringLiteral("_measurement_available")).toMap().value(key).toBool()&&
+        !values.value(QStringLiteral("_terminal_receipt")).toBool();
+}
 inline bool variantLambda2JField(const QString &key){
     return key==QStringLiteral("lambda_bank2_feedback_percent")||
            key==QStringLiteral("lambda_bank2_voltage_v")||
@@ -343,7 +350,7 @@ inline bool currentVariantLambda2J(const QVariantMap &values,const QString &key,
     if(key==QStringLiteral("lambda_bank1_average_percent"))
         return rom==QStringLiteral("ADJMP002")||rom==QStringLiteral("ADJMP003")||
             rom==QStringLiteral("KSJBI009")||rom==QStringLiteral("KSJBP005")||rom==QStringLiteral("KSJBP007");
-    return rom==QStringLiteral("KMJ7P003")||rom==QStringLiteral("KMJ7V001");
+    return rom==QStringLiteral("KMJ7P003")||rom==QStringLiteral("KMJ7V001")||declaresTwoBanks2J(values);
 }
 // Lot 87: the named MM2 references are documentary, not an authorization
 // list or a measurement of the installed calibration's actual bytes.

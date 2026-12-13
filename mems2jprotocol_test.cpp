@@ -2145,6 +2145,77 @@ int main(int argc, char **argv)
                 "received zero not an absent value");
     }
 
+    // 61/20: unsigned, big-endian feature word. Exercise every bit and both identity paths.
+    {
+        using namespace MemsStructuredSample;
+        const struct {unsigned bit;const char *key;} flags[]={
+            {1,"feature_two_banks"},
+            {2,"feature_bay_warning"},
+            {3,"feature_automatic"},
+            {4,"feature_vvc"},
+            {5,"feature_vis"},
+            {6,"feature_six_cylinders"},
+            {8,"feature_lambda_heaters"},
+            {9,"feature_oil_sensor"},
+            {10,"feature_fuel_sensor"},
+            {11,"feature_ambient_sensor"},
+            {12,"feature_full_adaptation"},
+            {13,"feature_purge"},
+            {14,"feature_bay_fan"},
+            {15,"feature_cruise_disable"},
+            {16,"feature_twin_speed_fan"},
+            {17,"feature_radiator_fan"},
+            {19,"feature_speed_sensor"},
+            {23,"feature_pwm_gauge"}
+        };
+        for(const auto &identity:{QByteArray(),QByteArray("UNKNOWN1"),QByteArray("KSJ3P010")}){
+            QVariantMap v;
+            if(!identity.isEmpty())decodeMeasurement(0x32,QByteArray::fromHex("6132")+identity,&v);
+            for(unsigned bit=0;bit<32;++bit){
+                const quint32 mask=(bit==16||bit==18)?0x50000u:(1u<<bit);
+                QByteArray packet=QByteArray::fromHex("6120");
+                for(int shift=24;shift>=0;shift-=8)packet.append(char((mask>>shift)&255u));
+                ok&=require(decodeMeasurement(0x20,packet,&v)&&v.value("features_raw").toUInt()==mask,
+                    "61/20 entire unsigned word retained");
+                const auto now=QDateTime::currentMSecsSinceEpoch();
+                for(const auto &flag:flags){
+                    const QString k=QString::fromLatin1(flag.key);
+                    ok&=require(currentDataRow2J(v,k,now)&&v.value(k).toBool()==bool(mask&(1u<<flag.bit))&&
+                        v.value("_received").toMap().value(k).toUInt()==((mask>>(8*(flag.bit/8)))&255u)&&
+                        fieldReceiptSequence(v,k)==fieldReceiptSequence(v,"features_raw"),
+                        "61/20 bit, source byte and receipt");
+                }
+            }
+            decodeMeasurement(0x20,QByteArray::fromHex("61200002a763"),&v);
+            const auto journal=readReceivedEvidenceJson(receivedEvidenceJson(v));
+            ok&=require(declaresTwoBanks2J(journal)&&journal.value("feature_six_cylinders").toBool()&&
+                journal.value("feature_vis").toBool()&&!journal.value("feature_vvc").toBool(),"KV6 configuration in journal");
+            int shown=0;
+            for(const auto &row:received2JDisplayRows(v,QDateTime::currentMSecsSinceEpoch(),false))
+                if(row.translationKey.startsWith("feature_")&&row.current)++shown;
+            ok&=require(shown==18,"all configuration rows reach mechanic display");
+            decodeMeasurement(0x20,QByteArray::fromHex("612000010000"),&v);
+            ok&=require(!currentDataRow2J(v,"feature_twin_speed_fan",QDateTime::currentMSecsSinceEpoch()),
+                "discordant fan bits are not interpreted");
+            ok&=require(!decodeMeasurement(0x20,QByteArray::fromHex("61200002a7"),&v)&&
+                !currentDataRow2J(v,"feature_six_cylinders",QDateTime::currentMSecsSinceEpoch()),"truncated config not current");
+            decodeMeasurement(0x20,QByteArray::fromHex("612000000000"),&v);
+            ok&=require(!declaresTwoBanks2J(v)&&currentDataRow2J(v,"feature_two_banks",QDateTime::currentMSecsSinceEpoch()),
+                "a received zero is not a missing response");
+            beginMeasurementAttempt(&v,0x20);
+            ok&=require(!currentDataRow2J(v,"feature_two_banks",QDateTime::currentMSecsSinceEpoch()),"failed config read retired");
+        }
+        QVariantMap v;
+        decodeMeasurement(0x20,QByteArray::fromHex("61200002a763"),&v);
+        ok&=require(!v.contains("lambda_bank2_voltage_v"),"configuration alone never fabricates a voltage");
+        decodeMeasurement(0x0a,QByteArray::fromHex("610a271001f401902762025801c8048e"),&v);
+        decodeMeasurement(0x13,QByteArray::fromHex("611302"),&v);
+        ok&=require(currentVariantLambda2J(v,"lambda_bank2_voltage_v",QDateTime::currentMSecsSinceEpoch())&&
+            v.value("lambda_bank2_closed_loop").toBool(),"second bank from declared layout without firmware identity");
+        decodeMeasurement(0x20,QByteArray::fromHex("612000822701"),&v);
+        ok&=require(!currentVariantLambda2J(v,"lambda_bank2_voltage_v",QDateTime::currentMSecsSinceEpoch())&&
+            v.value("feature_pwm_gauge").toBool(),"Mini MPI configuration retires old bank 2 data");
+    }
     // Lot 99: layout-specific labels never replace common received fields.
     {
         const auto packet=QByteArray::fromHex("610a271001f401902762025801c8048e");
@@ -5521,7 +5592,8 @@ int main(int argc, char **argv)
             ok&=require(settings.ids.contains(0x21)&&settings.ids.contains(0x0A)&&!settings.ids.contains(0x0C),
                 "228 settings reads its own parameters");
             const auto overview=scopedPollPlan(Overview,i,false);
-            ok&=require(overview.scheduled==6&&overview.ids.size()<=11&&!overview.ids.contains(0x32),
+            ok&=require(overview.scheduled==(i==0?7:6)&&overview.ids.size()<=(i==0?12:11)&&!overview.ids.contains(0x32)&&
+                overview.ids.count(0x20)==(i==0?1:0)&&!scopedPollPlan(Overview,i,false,false).ids.contains(0x20),
                 "228 overview reduces scheduled requests and avoids background scan");
             const auto errors=scopedPollPlan(Errors,i,false);
             ok&=require(errors.ids.size()==4&&errors.ids.contains(0x19)&&!errors.ids.contains(0x0C),
