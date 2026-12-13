@@ -1,0 +1,4 @@
+SESSION 387 / 1.3.87
+Validation x64 des modifications 2J sur la base 4def31c342a018384a5bab687f695aa008bf971b.
+EXE et huit langues. Aucun Setup ni publication.
+Lancement demandé le 13/12/2026.
