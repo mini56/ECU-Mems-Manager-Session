@@ -2008,7 +2008,11 @@ void MainWindow::renderStructuredPresentation(MemsEcuFamily sampleFamily,const Q
     }
     m_ui->m_revCounter_exhaust->setProperty("session220Unavailable",!numericAvailable(QStringLiteral("rpm")));
     m_ui->m_revCounter->setProperty("session220Unavailable",!numericAvailable(QStringLiteral("rpm")));
-    m_ui->m_mapGauge->setProperty("session220Unavailable",!numericAvailable(QStringLiteral("map_kpa")));
+    // 2J: use the sensor reading from 61/06, never the ECU substitute in 61/06 or 61/07.
+    const QString mapKey=is2J?QStringLiteral("map_acquired_kpa"):QStringLiteral("map_kpa");
+    const bool mapAvailable=numericAvailable(mapKey)&&(!is2J||MemsStructuredSample::fieldFresh(values,mapKey,now));
+    m_ui->m_mapGauge->setProperty("session220Unavailable",!mapAvailable);
+    if(mapAvailable)m_ui->m_mapGauge->setValue(values.value(mapKey).toDouble());
     m_ui->m_battery->setProperty("session220Unavailable",!numericAvailable(QStringLiteral("battery_v")));
     // Both lambda gauges were updated together above.
     const bool throttleDegrees=is2J||(!offline&&values.contains(QStringLiteral("throttle_deg")));
@@ -2220,8 +2224,6 @@ void MainWindow::displayDiagnosticReceipt(MemsEcuFamily sampleFamily,
       m_ui->m_revCounter->setValue(values.value(QStringLiteral("rpm")).toDouble());
       m_ui->m_revCounter_exhaust->setValue(values.value(QStringLiteral("rpm")).toDouble());
     }
-    if (available(QStringLiteral("map_kpa")))
-      m_ui->m_mapGauge->setValue(values.value(QStringLiteral("map_kpa")).toDouble());
     if (available(QStringLiteral("battery_v")))
       m_ui->m_battery->setValue(values.value(QStringLiteral("battery_v")).toDouble());
     const QString lambdaKey=sampleFamily==MemsEcuFamily::Mems2J?
