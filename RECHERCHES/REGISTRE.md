@@ -71,3 +71,37 @@ Ordre explicite utilisateur : intégrer les trois tests DDBR5101, DDBR5704, DDBR
 - DDBR5704 : assistant contact mis moteur arrêté, cycle complet pédale confirmé par opérateur, maximum sur nouvelles lectures 61/06 ou 08, >=85° dans la référence, <=84° hors référence, intervalle 84–85° non conclu ; aucune qualification de linéarité inventée. Adaptation, pas preuve d'identité du global ID 4012.
 - DDBR5305 : assistant et observation complémentaire du régime et des trois états 61/11 raccordés ; le résultat est explicitement incomplet. Les identifiants 4051/4052 et leurs comparateurs exacts restent non établis ; aucune assimilation ni verdict de panne artificiel. Ne pas déclarer ce test constructeur terminé.
 - Bouton dédié et dialogues dans Diagnostic automatique pour MEMS2J seulement ; aucune modification des widgets antérieurs, des DTC, DLL, trames ou acquisition. Instructions principales dans huit langues ; indications techniques min/max et champs CKP en anglais. Aucun run ni compilation ni essai matériel. Tests synthétiques ajoutés (durée, dédoublonnage, profils, défaut, fraîcheur, seuil ambigu, interruption), non exécutés. Reste à confirmer sur matériel la cadence, l'équivalence des mesures et à terminer la correspondance 4051/4052 ; P12 non clôturée.
+
+## Lot 26 — inventaire de raccordement des 28 entrées TestBook MEMS 2J (14/12/2026)
+Liste fournie par l'utilisateur, 28 entrées (RTI4/RTI6 groupées). Révision code inspectée : d60673bca562f34302491b9dde533fb16cf662a9. I = fonction existante raccordée (pas parité exhaustive avec la carte), A = adaptation guidée raccordée, P = partiel, N = assistant absent. Aucun état ne vaut compilation ou validation matérielle. Aucun nouveau décodage DTC ni changement programme.
+| Carte DDBR | Fonction | État | Preuve / manque |
+|---|---|---|---|
+| 3902 | Identification ECM | I | Identification existante ; acquisition des identifiants 0E/32/33 |
+| 3907 | Batterie | P | 61/10 et cadran mainwindow.cpp 2236–2237 ; procédure constructeur non intégrée |
+| 3915 | Sorties | I | ecupages.cpp 903–968 ; couverture des sorties déjà qualifiées, pas de preuve de parité exhaustive |
+| 3990 | DTC | I | Lecture et présentation existantes ; recherche DTC close |
+| 3600 | Actif/intermittent | I | mems2jprotocol.h 1324–1399 rôles distincts ; détecté non assimilé à présent |
+| 4101 | Injecteurs | P | ecupages.cpp 1003–1045 C2, choix 4/6 voies ; répétition et confirmation auditive guidées non raccordées |
+| 4200 | Sécurité ECM | P | mems2jprotocol.h 3703 et suivants ; lecture de ligne, état interne distinct non démontré |
+| 4403 | Adaptations | I | memsinterface.cpp 256–299 ; C9 et contrôle retour |
+| 4406 | Autotest | P | mems2jprotocol.h 1534–1562,3677–3697,4665 ; route commandes arbitraires C8, assistant absent |
+| 4703 | Avance | I | memsinterface.cpp 1684/1695 C5 +/- |
+| 4704 | Richesse | I | memsinterface.cpp 1614/1627 DB +/- |
+| 5101 | MAP | A | Lot 25 : adaptation guidée ; comparateur/identité exacte du global ID non établis |
+| 5201 | IAC | P | ecupages.cpp 1097 ; position/forçage moteur arrêté ; test régime guidé distinct |
+| 5202 | Correction ralenti | P | memsinterface.cpp 1661/1673 C6 +/- consigne régime ; boutons position de base 1637–1658 sans route 2J ; ne pas assimiler les opérations |
+| 5203 | Butée papillon | N | Assistant constructeur absent ; procédure B5 existante à vérifier avant raccordement |
+| 5305 | Vilebrequin | P | Lot 25 : observation ; 4051/4052 non résolus |
+| 5401 | Pompe et relais | I | ecupages.cpp 903 A1 |
+| 5402 | Chauffage lambda | I | ecupages.cpp 907 A6 |
+| 5405 | Sonde lambda | P | mems2jprotocol.h 2847–2870 mesure et correction ; assistant absent |
+| 5501 | Purge | I | ecupages.cpp 912–968 B1 |
+| 5502 | Rapport cyclique | I | mems2jprotocol.h 3007/579 ; commande et mesures |
+| 5601 | Ventilateurs | I | ecupages.cpp 905–911 A4/A5/A9 |
+| 5602 | Climatisation | I | ecupages.cpp 904 A3 |
+| 5704 | Papillon | A | Lot 25 : adaptation guidée ; comparateur fractionnaire et global ID exact non établis |
+| 5904 | VIS/VVC | P | ecupages.cpp 908–909 A7/A8 ; parité exacte de la carte non vérifiée |
+| 5905 | Vannes VVC | P | A7/A8 et mesures 61/25, mems2jprotocol.h 3042–3054 ; procédure exacte non prouvée |
+| 5913 | Bobines | I | Lots 22–23 ; ecupages.cpp 1154, 33 C1 et conversion µs ; effet matériel non établi |
+| RTI4/RTI6 | Mesures 4/6 cylindres | P | mems2jprotocol.h 2860–2920 ; décodage 4/6 présent, parité exhaustive affichage et cartes non vérifiée |
+Bilan : 14 fonctions existantes raccordées, 2 adaptations guidées intégrées, 11 partielles, 1 assistant absent. Priorité proposée : DDBR4406 (routine existante), DDBR4101 (répétition/confirmation), DDBR3907 et DDBR5405 (procédures et seuils exacts à extraire), DDBR5203, DDBR5201/5202, DDBR5305, DDBR4200 (lecture seule), DDBR5904/5905 et RTI6. Ne pas refaire les fonctions I/A ; compléter uniquement leurs limites établies. Aucun run.
