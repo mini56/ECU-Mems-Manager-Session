@@ -1263,6 +1263,7 @@ void DiagnosticPanel::runTestBookSensor()
     connect(finish,&QPushButton::clicked,&dialog,&QDialog::accept);
     connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
     Series series,primary,secondary,loss;
+    CrankObservation crankTest;crankTest.begin(m_mems2jValues.value(QStringLiteral("_receipt_sequence")).toULongLong());
     auto baseline=[&](Series &s,const QString &k){s.begin(MemsStructuredSample::fieldReceiptSequence(m_mems2jValues,k));};
     baseline(series,key);baseline(primary,QStringLiteral("primary_sync"));baseline(secondary,QStringLiteral("secondary_sync"));baseline(loss,QStringLiteral("sync_loss_logged"));
     QElapsedTimer elapsed;elapsed.start();QTimer timer;timer.setInterval(100);
@@ -1283,13 +1284,14 @@ void DiagnosticPanel::runTestBookSensor()
         if(kind==2){
             const auto collect=[&](Series &s,const char *k){Reading v;if(reading(m_mems2jValues,QString::fromLatin1(k),t,v))s.add(v);};
             collect(primary,"primary_sync");collect(secondary,"secondary_sync");collect(loss,"sync_loss_logged");
+            crankTest.observe(m_mems2jValues,t);
         }
         const QString unit=kind==0?QStringLiteral(" kPa"):kind==1?QStringLiteral(" °"):QStringLiteral(" rpm");
         live.setText(QStringLiteral("%1 ms | n=%2 | min=%3 | max=%4%5").arg(elapsed.elapsed()).arg(series.count)
             .arg(series.count?QString::number(series.minimum,'f',2):QStringLiteral("--"))
             .arg(series.count?QString::number(series.maximum,'f',2):QStringLiteral("--")).arg(unit));
-        if(series.interrupted){interrupted=true;dialog.reject();return;}
-        finish->setEnabled(kind!=0&&series.current(t));
+        if(kind!=2&&series.interrupted){interrupted=true;dialog.reject();return;}
+        finish->setEnabled(kind==2?crankTest.samples>0:kind!=0&&series.current(t));
         if(kind==0&&series.last-series.start>=10000&&series.current(t)){automatic=true;dialog.accept();return;}
         if(elapsed.elapsed()>30000){interrupted=true;dialog.reject();}
     });
@@ -1299,8 +1301,24 @@ void DiagnosticPanel::runTestBookSensor()
     const auto t=now();
     if(kind==2){
         const auto observed=[](const Series &s){return s.count&&!s.interrupted?QStringLiteral("%1 / %2").arg(s.minimum).arg(s.maximum):QStringLiteral("--");};
-        QMessageBox::information(this,choice,tbIncomplete()+QStringLiteral("\n\nRPM max: %1\n61/11 primary sync (min/max): %2\n61/11 secondary sync (min/max): %3\n61/11 sync loss logged (min/max): %4")
-            .arg(series.count?QString::number(series.maximum):QStringLiteral("--")).arg(observed(primary)).arg(observed(secondary)).arg(observed(loss)));return;
+        const bool confirmed=QMessageBox::question(this,choice,
+            tb("Le moteur a-t-il réellement tourné pendant cet essai ?","Did the engine actually rotate during this attempt?","Hat sich der Motor während des Versuchs tatsächlich gedreht?","Il motore ha realmente girato durante la prova?","¿Giró realmente el motor durante la prueba?","O motor rodou realmente durante o ensaio?","Heeft de motor tijdens deze poging daadwerkelijk gedraaid?","試験中にエンジンは実際に回転しましたか？"),
+            QMessageBox::Yes|QMessageBox::No,QMessageBox::No)==QMessageBox::Yes;
+        const auto verdict=crankTest.verdict(confirmed&&diagnosticFresh());
+        QString diagnosis=tbIncomplete();
+        switch(verdict){
+        case CrankVerdict::NoSpeed:diagnosis=tb("Rotation confirmée, régime nul répété : vérifier capteur vilebrequin, câblage et cible.","Rotation confirmed, repeated zero RPM: check crank sensor, wiring and target.","Drehung bestätigt, wiederholt Drehzahl null: Kurbelwellensensor, Kabel und Geberrad prüfen.","Rotazione confermata, giri ripetutamente nulli: controllare sensore, cablaggio e ruota fonica.","Giro confirmado, RPM cero repetidas: comprobar sensor, cableado y rueda fónica.","Rotação confirmada, RPM zero repetidas: verificar sensor, cablagem e roda fónica.","Rotatie bevestigd, herhaald nul toeren: controleer krukassensor, bedrading en triggerwiel.","回転確認、回転数ゼロを繰り返し受信：センサー、配線、ターゲットを点検。");break;
+        case CrankVerdict::NoPrimarySync:diagnosis=tb("Régime détecté, absence répétée de synchronisation primaire : contrôler signal et cible.","RPM detected, repeated absence of primary sync: check signal and target.","Drehzahl erkannt, Primärsynchronisation fehlt wiederholt: Signal und Geberrad prüfen.","Giri rilevati, sincronizzazione primaria ripetutamente assente: controllare segnale e ruota fonica.","RPM detectadas, ausencia repetida de sincronización primaria: comprobar señal y rueda fónica.","RPM detetadas, ausência repetida de sincronização primária: verificar sinal e roda fónica.","Toerental gedetecteerd, herhaald geen primaire sync: controleer signaal en triggerwiel.","回転数検出、一次同期が繰り返し欠落：信号とターゲットを点検。");break;
+        case CrankVerdict::SyncLossObserved:diagnosis=tb("Perte de synchronisation observée ou nouveau signalement mémorisé : rechercher une coupure intermittente.","Observed sync loss or newly logged flag: investigate intermittent signal loss.","Synchronisationsverlust beobachtet oder neu gespeichert: zeitweiligen Signalausfall suchen.","Perdita di sincronizzazione osservata o appena registrata: cercare interruzioni intermittenti.","Pérdida de sincronización observada o recién registrada: buscar interrupciones intermitentes.","Perda de sincronização observada ou recém registada: procurar falha intermitente.","Synchronisatieverlies waargenomen of nieuw opgeslagen: zoek onderbroken signaal.","同期喪失を観察または新規記録：断続的な信号喪失を点検。");break;
+        case CrankVerdict::SyncObserved:diagnosis=tb("Régime et synchronisation primaire observés ; ne garantit pas l'absence de panne intermittente.","RPM and primary sync observed; intermittent faults are not excluded.","Drehzahl und Primärsynchronisation beobachtet; sporadische Fehler nicht ausgeschlossen.","Giri e sincronizzazione primaria osservati; guasti intermittenti non esclusi.","RPM y sincronización primaria observadas; no se excluyen fallos intermitentes.","RPM e sincronização primária observadas; falhas intermitentes não excluídas.","Toerental en primaire sync waargenomen; intermitterende storingen niet uitgesloten.","回転数と一次同期を観察。断続故障は否定できません。");break;
+        case CrankVerdict::SpeedOnly:diagnosis=tb("Régime détecté ; synchronisation insuffisamment observée.","RPM detected; insufficient synchronization observations.","Drehzahl erkannt; Synchronisation unzureichend beobachtet.","Giri rilevati; osservazioni di sincronizzazione insufficienti.","RPM detectadas; observación de sincronización insuficiente.","RPM detetadas; observação de sincronização insuficiente.","Toerental gedetecteerd; onvoldoende synchronisatiewaarnemingen.","回転数検出、同期観察不足。");break;
+        default:break;
+        }
+        const QString details=QStringLiteral("\n\nn=%1 | RPM max=%2 | Sync+ %3 | Sync- %4 | 0 RPM=%5 | 61/11 log=%6")
+            .arg(crankTest.samples).arg(crankTest.maxRpm).arg(crankTest.synchronized).arg(crankTest.unsynchronized)
+            .arg(crankTest.zeroCranking).arg(crankTest.logged?1:0);
+        EcuCommunicationLog::note(QStringLiteral("DDBR5305 observation verdict=%1 confirmed=%2").arg(int(verdict)).arg(confirmed)+details);
+        QMessageBox::information(this,choice,diagnosis+details+QStringLiteral("\n61/11 secondary sync (min/max): %1").arg(observed(secondary)));return;
     }
     const auto verdict=kind==0?(automatic?mapVerdict(series,vehicle,mapFault(m_mems2jValues,t),t):Verdict::Incomplete):throttleVerdict(series,true,t);
     const QString result=verdict==Verdict::Within?

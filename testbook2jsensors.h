@@ -51,6 +51,51 @@ struct Series {
     bool current(qint64 now)const{return !interrupted&&count>=2&&MemsStructuredSample::fresh(last,now);}
     double mean()const{return count?sum/count:0;}
 };
+// A diagnostic observation based on known ECU fields, not a reconstruction
+// of TestBook global identifiers 4051/4052 or their unknown comparators.
+enum class CrankVerdict { Incomplete, NoSpeed, NoPrimarySync, SyncLossObserved, SyncObserved, SpeedOnly };
+struct CrankObservation {
+    qulonglong baseline=0,lastSequence=0;
+    int samples=0,rotating=0,synchronized=0,unsynchronized=0,zeroCranking=0;
+    double maxRpm=0;
+    bool lastSync=false,wasSynchronized=false,lostSync=false,logged=false,loggedTransition=false;
+    int previousLog=-1;
+    void begin(qulonglong seq){*this=CrankObservation{};baseline=seq;lastSequence=seq;}
+    void observe(const QVariantMap &v,qint64 now){
+        Reading crank,started,rpm,primary,loss;
+        const auto sources=v.value(QStringLiteral("_measurement_sources")).toMap();
+        if(!reading(v,QStringLiteral("engine_cranking"),now,crank)||
+           !reading(v,QStringLiteral("engine_started"),now,started)||
+           !reading(v,QStringLiteral("rpm"),now,rpm)||
+           !reading(v,QStringLiteral("primary_sync"),now,primary)||
+           !reading(v,QStringLiteral("sync_loss_logged"),now,loss))return;
+        if(crank.sequence<=baseline||crank.sequence!=started.sequence||
+           rpm.sequence!=crank.sequence+1||primary.sequence!=rpm.sequence+1||
+           loss.sequence!=primary.sequence||primary.sequence<=lastSequence||
+           sources.value(QStringLiteral("rpm")).toUInt()!=0x09u||
+           sources.value(QStringLiteral("engine_cranking")).toUInt()!=0x14u||
+           sources.value(QStringLiteral("primary_sync")).toUInt()!=0x11u)return;
+        if((crank.value!=0&&crank.value!=1)||(started.value!=0&&started.value!=1)||
+           (primary.value!=0&&primary.value!=1)||(loss.value!=0&&loss.value!=1))return;
+        lastSequence=primary.sequence;
+        // A stopped engine never supplies a negative synchronization verdict.
+        if(crank.value==0&&started.value==0){wasSynchronized=false;previousLog=int(loss.value);return;}
+        ++samples;maxRpm=qMax(maxRpm,rpm.value);
+        if(loss.value==1){logged=true;if(previousLog==0)loggedTransition=true;}
+        previousLog=int(loss.value);
+        if(rpm.value==0){if(crank.value==1)++zeroCranking;wasSynchronized=false;return;}
+        ++rotating;lastSync=primary.value==1;
+        if(lastSync)++synchronized;else{++unsynchronized;if(wasSynchronized)lostSync=true;}
+        wasSynchronized=lastSync;
+    }
+    CrankVerdict verdict(bool attemptConfirmed)const{
+        if(!attemptConfirmed||!samples)return CrankVerdict::Incomplete;
+        if(lostSync||loggedTransition)return CrankVerdict::SyncLossObserved;
+        if(!rotating)return zeroCranking>=2?CrankVerdict::NoSpeed:CrankVerdict::Incomplete;
+        if(!synchronized)return unsynchronized>=2?CrankVerdict::NoPrimarySync:CrankVerdict::SpeedOnly;
+        return CrankVerdict::SyncObserved;
+    }
+};
 inline Verdict mapVerdict(const Series &s,Vehicle vehicle,MapFault fault,qint64 now){
     if(!s.current(now)||s.last-s.start<10000||fault!=MapFault::Clear)return Verdict::Incomplete;
     double low=0,high=0;mapLimits(vehicle,low,high);

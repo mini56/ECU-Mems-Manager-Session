@@ -5974,6 +5974,33 @@ int main(int argc, char **argv)
         int p=0,e=0;for(quint8 id:pollPlan(p,e))ok&=require(coverage.contains(id),"workshop: no loss of full ordinary coverage");
         ok&=require(requestedScope(Workshop,true)==Workshop&&ramRequired(Workshop)&&coverage==scopedOrdinarySources(Workshop),"workshop: page and recording keep full coverage");
     }
+    {
+        using namespace TestBook2JSensors;
+        QVariantMap v;CrankObservation test;
+        test.begin(0);
+        const auto sample=[&](const char *state,const char *speed,const char *sync){
+            decodeMeasurement(0x14,QByteArray::fromHex(state),&v);
+            decodeMeasurement(0x09,QByteArray::fromHex(speed),&v);
+            decodeMeasurement(0x11,QByteArray::fromHex(sync),&v);
+            test.observe(v,QDateTime::currentMSecsSinceEpoch());
+        };
+        sample("611400","61090000","611101");
+        ok&=require(test.verdict(true)==CrankVerdict::Incomplete,"CKP: stopped engine is not a failure");
+        sample("611408","61090000","611101");
+        sample("611408","61090000","611101");
+        ok&=require(test.verdict(true)==CrankVerdict::NoSpeed&&test.verdict(false)==CrankVerdict::Incomplete,"CKP: repeated zero with confirmed rotation");
+        test.begin(v.value("_receipt_sequence").toULongLong());
+        sample("611408","610900c8","611101");
+        sample("611408","610900c8","611101");
+        ok&=require(test.verdict(true)==CrankVerdict::NoPrimarySync,"CKP: speed without primary sync");
+        sample("611410","61090384","611100");
+        ok&=require(test.verdict(true)==CrankVerdict::SyncObserved,"CKP: speed and sync observed");
+        sample("611410","61090384","611101");
+        ok&=require(test.verdict(true)==CrankVerdict::SyncLossObserved,"CKP: loss during rotation");
+        const int before=test.samples;
+        test.observe(v,QDateTime::currentMSecsSinceEpoch());
+        ok&=require(test.samples==before,"CKP: cached sample not counted twice");
+    }
     if(ok) {
         std::fprintf(stdout, "PASS MEMS 2J frames, authentication, measurements and Mini fault flags\n");
         std::fflush(stdout);
