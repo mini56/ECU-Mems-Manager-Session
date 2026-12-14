@@ -548,6 +548,48 @@ int main(int argc, char **argv)
                 values.value("_actuator_force_value").toUInt()==0x112,"2J correlated logical readback retained");
         }
     }
+    // TestBook C1 results: strict format and original signed 16-bit arithmetic.
+    {
+        for(unsigned word=0;word<65536u;++word){
+            QByteArray packet=QByteArray::fromHex("73c1a5");
+            packet.append(char(word>>8));packet.append(char(word&255u));
+            QVariantMap result;
+            const int raw=word<32768u?int(word):int(word)-65536;
+            const int twice=raw*2;
+            const int expected=twice>32767?twice-65536:twice< -32768?twice+65536:twice;
+            ok&=require(appendTestBookCoilResult(packet,&result)&&
+                result.value("opaque_result_byte").toInt()==165&&
+                result.value("charge_raw_signed").toInt()==raw&&
+                result.value("charge_testbook_us").toInt()==expected&&
+                !result.value("result_age_known").toBool(),"2J TestBook C1 result arithmetic");
+        }
+        for(const char *hex:{"","73c1","73c10012","73c100123400","73c2001234","71c1001234"}){
+            QVariantMap result;
+            ok&=require(!appendTestBookCoilResult(QByteArray::fromHex(hex),&result)&&result.isEmpty(),
+                "2J TestBook C1 malformed result rejected");
+        }
+        using S=ReplyStatus;
+        for(int scenario=0;scenario<7;++scenario){
+            int calls=0;
+            const auto result=readTestBookCoilResult(
+                [&](const QByteArray &request,const QByteArray &positive,int timeout,QByteArray *reply){
+                    ++calls;
+                    ok&=require(request==QByteArray::fromHex("33c1")&&positive==QByteArray::fromHex("73c1")&&timeout==400,
+                        "2J TestBook C1 exact read-only exchange");
+                    if(scenario==1){*reply=QByteArray::fromHex("7f3310");return S::Negative;}
+                    if(scenario==2)return S::Timeout;
+                    if(scenario==3){*reply=QByteArray::fromHex("73c100");return S::Positive;}
+                    if(scenario==4)return S::StoppedPositive;
+                    if(scenario==5){*reply=QByteArray::fromHex("7f3110");return S::Negative;}
+                    *reply=QByteArray::fromHex("73c1a50064");return S::Positive;
+                },[&](){return scenario==6;});
+            const char *states[]={"received","refused","no_response","malformed","interrupted","malformed","interrupted"};
+            ok&=require(calls==(scenario==6?0:1)&&result.value("read_state").toString()==QString::fromLatin1(states[scenario])&&
+                result.contains("charge_testbook_us")== (scenario==0)&&
+                (scenario!=0||result.value("charge_testbook_us").toInt()==200),
+                "2J TestBook C1 one read and independent result status");
+        }
+    }
     // Maintenance actuator paths: no firmware allowlist; topology is
     // operator-verified logical wiring, not a cylinder mapping.
     {

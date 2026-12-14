@@ -1562,6 +1562,43 @@ inline QVariantMap readEcuSelfTest2JResult(Exchange exchange,Stop stop){
     state("received"); // receipt, not execution or completion of any test
     return report;
 }
+// TestBook DAVP0050: 33 C1 returns an opaque byte and a BE word.
+// Nine ROMs (T01-B/C) establish the five-byte positive payload.
+// The constructor supplies a stored result, not proof of electrical action.
+inline bool appendTestBookCoilResult(const QByteArray &reply,QVariantMap *report){
+    if(!report||reply.size()!=5||byte(reply,0)!=0x73||byte(reply,1)!=0xc1)return false;
+    const unsigned word=(unsigned(byte(reply,3))<<8)|unsigned(byte(reply,4));
+    // DAVP0050 doubles AX and sign-extends the resulting 16-bit word.
+    // Reproduce that arithmetic without implementation-defined signed casts.
+    const unsigned doubled=(word*2u)&0xffffu;
+    report->insert(QStringLiteral("opaque_result_byte"),int(byte(reply,2)));
+    report->insert(QStringLiteral("charge_raw_signed"),word>=0x8000u?int(word)-65536:int(word));
+    report->insert(QStringLiteral("charge_testbook_us"),doubled>=0x8000u?int(doubled)-65536:int(doubled));
+    report->insert(QStringLiteral("result_age_known"),false);
+    return true;
+}
+template<class Exchange,class Stop>
+inline QVariantMap readTestBookCoilResult(Exchange exchange,Stop stop){
+    QVariantMap report;
+    const auto state=[&](const char *name){report.insert(QStringLiteral("read_state"),QString::fromLatin1(name));};
+    if(stop()){state("interrupted");return report;}
+    QByteArray reply;
+    const auto status=exchange(QByteArray::fromHex("33c1"),QByteArray::fromHex("73c1"),400,&reply);
+    report.insert(QStringLiteral("response_hex"),QString::fromLatin1(reply.toHex(' ').toUpper()));
+    if(stop()||status==ReplyStatus::StoppedPositive||status==ReplyStatus::StoppedNegative){
+        state("interrupted");return report;
+    }
+    if(status==ReplyStatus::Negative){
+        if(reply.size()==3&&byte(reply,0)==0x7f&&byte(reply,1)==0x33){
+            report.insert(QStringLiteral("nrc"),int(byte(reply,2)));state("refused");
+        }else state("malformed");
+        return report;
+    }
+    if(status!=ReplyStatus::Positive){state("no_response");return report;}
+    if(!appendTestBookCoilResult(reply,&report)){state("malformed");return report;}
+    state("received");
+    return report;
+}
 // T08-I: one explicit diagnostic signal observation. The start only
 // requests the ECU's signal test; never changes the immobiliser configuration.
 // The ECU's reported outcome is separate from the security configuration.
@@ -4320,6 +4357,19 @@ public:
                         report.insert(QStringLiteral("coil_charge_raw"),decoded.value(key));
                 }
             }
+        }
+        // Preserve the established RAM result and its existing presentation.
+        // TestBook adds a read-only result to the same explicit C1 receipt/log,
+        // never to polling and never to C2. No firmware address is required.
+        if(id==0xc1&&report.value(QStringLiteral("routine_return_confirmed")).toBool()&&!stop()){
+            QVariantMap constructorResult;
+            if(prepareExplicitMutation(cancelled,true)){
+                constructorResult=readTestBookCoilResult(
+                    [&](const QByteArray &request,const QByteArray &positive,int timeout,QByteArray *response){
+                        return exchange(request,positive,timeout,cancelled,response,nullptr,nullptr,nullptr,true);
+                    },stop);
+            }else constructorResult.insert(QStringLiteral("read_state"),QStringLiteral("unavailable"));
+            report.insert(QStringLiteral("coil_testbook_result"),constructorResult);
         }
         if(cancelled()||!transportUsable())report.insert(QStringLiteral("interrupted"),true);
         return report;
