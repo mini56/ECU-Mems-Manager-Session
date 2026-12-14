@@ -660,6 +660,7 @@ m_mems(0), m_diagnosticPanel(0), m_options(0), m_pleaseWaitBox(0), m_helpViewerD
   // Le diagnostic automatique reste volontairement juste à côté de
   // l'onglet ECU / ROSCO : ce sont les deux fonctions avancées du logiciel.
   m_diagnosticPanel = new DiagnosticPanel(this);
+  m_diagnosticPanel->setTestBookWorker(m_mems);
   m_ui->Tab_main->addTab(m_diagnosticPanel, I18n::text(7013) /* EN: Automatic diagnostics */);
 
   // Navigation des onglets : sur les écrans étroits, Qt affiche des

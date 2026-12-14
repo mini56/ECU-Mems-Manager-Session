@@ -99,6 +99,7 @@ public:
     // Existing IAC controls: relative +/- one step, or a calibrated slider detent.
     quint64 request2JIacMove(bool relative,int requested,bool physicalPrecautionsConfirmed,const QString &logPath);
     quint64 request2JImmobiliserStatus(const QString &logPath);
+    quint64 request2JRomChecksum(bool confirmed);
     // Existing legacy read-only diagnostic; independent of 2J and 5AS sessions.
     bool legacySignalReadAvailable() const;
     quint64 requestLegacySignalRead();

@@ -7,6 +7,8 @@
 #include <QDialogButtonBox>
 #include <QInputDialog>
 #include "testbook2jsensors.h"
+#include "memsinterface.h"
+#include <QJsonDocument>
 #include <QApplication>
 #include <QFile>
 #include <QFileDialog>
@@ -1166,12 +1168,15 @@ void DiagnosticPanel::runTestBookSensor()
     const QStringList choices={
         tb("Test MAP","MAP test","MAP-Test","Test MAP","Prueba MAP","Teste MAP","MAP-test","MAP テスト")+QStringLiteral(" — DDBR5101"),
         tb("Test potentiomètre papillon","Throttle potentiometer test","Drosselklappenpotentiometer-Test","Test potenziometro farfalla","Prueba potenciómetro mariposa","Teste potenciómetro borboleta","Gaskleppotentiometertest","スロットルポテンショメータテスト")+QStringLiteral(" — DDBR5704"),
-        tb("Test circuit capteur vilebrequin","Crankshaft sensor circuit test","Kurbelwellensensor-Stromkreistest","Test circuito sensore albero motore","Prueba circuito sensor cigüeñal","Teste circuito sensor cambota","Krukassensorcircuittest","クランク角センサー回路テスト")+QStringLiteral(" — DDBR5305")};
+        tb("Test circuit capteur vilebrequin","Crankshaft sensor circuit test","Kurbelwellensensor-Stromkreistest","Test circuito sensore albero motore","Prueba circuito sensor cigüeñal","Teste circuito sensor cambota","Krukassensorcircuittest","クランク角センサー回路テスト")+QStringLiteral(" — DDBR5305"),
+        tb("Autotest ECM","ECM self-test","ECM-Selbsttest","Autotest ECM","Autoprueba ECM","Autoteste ECM","ECM-zelftest","ECM 自己診断")+QStringLiteral(" — DDBR4406"),
+        tb("Test individuel injecteurs","Individual injector test","Einzelinjektortest","Test singolo iniettore","Prueba individual de inyectores","Teste individual de injetores","Individuele injectortest","インジェクター個別テスト")+QStringLiteral(" — DDBR4101")};
     bool chosen=false;
     const auto choice=QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
     if(!chosen)return;
     const int kind=choices.indexOf(choice);
     if(kind<0)return;
+    if(kind>=3){runTestBookActive(kind,choice);return;}
     Vehicle vehicle=Vehicle::Mini;
     if(kind==0){
         const QStringList profiles={QStringLiteral("Mini (32–48 kPa)"),QStringLiteral("R3R8 (34–44 kPa)"),QStringLiteral("R17KV6 (30–50 kPa)")};
@@ -1252,4 +1257,90 @@ void DiagnosticPanel::runTestBookSensor()
         verdict==Verdict::Outside?
         tb("Mesure hors référence : contrôler le circuit et la mécanique.","Measurement outside reference: check circuit and mechanics.","Messwert außerhalb der Referenz: Stromkreis und Mechanik prüfen.","Misura fuori riferimento: controllare circuito e meccanica.","Medida fuera de referencia: comprobar circuito y mecánica.","Medição fora da referência: verificar circuito e mecânica.","Meting buiten referentie: controleer circuit en mechaniek.","基準外：回路と機械系を点検。"):tbIncomplete();
     QMessageBox::information(this,choice,result+QStringLiteral("\n%1 %2").arg(kind==0?series.mean():series.maximum,0,'f',2).arg(kind==0?QStringLiteral("kPa"):QStringLiteral("°")));
+}
+
+void DiagnosticPanel::runTestBookActive(int kind,const QString &title)
+{
+    auto *worker=m_testBookWorker;
+    const auto ready=[&](){return worker&&worker->isConnected()&&worker->ecuFamily()==MemsEcuFamily::Mems2J&&
+        worker->diagnosticMode()==MemsDiagnosticMode::Normal&&m_showing2J&&
+        m_structuredEcuName==QStringLiteral("MEMS 2J")&&diagnosticFresh();};
+    if(!ready())return;
+    const bool injector=kind==4;
+    int topology=0,channel=0;
+    if(injector){
+        bool ok=false;
+        const QStringList choices{QStringLiteral("4"),QStringLiteral("6")};
+        const auto count=QInputDialog::getItem(this,title,
+            tb("Nombre de voies logiques d'injection vérifié","Verified logical injection channels","Geprüfte logische Einspritzkanäle","Canali logici di iniezione verificati","Canales lógicos de inyección verificados","Canais lógicos de injeção verificados","Gecontroleerde logische injectiekanalen","確認済み論理噴射チャンネル数"),choices,0,false,&ok);
+        if(!ok||!ready())return;
+        topology=count.toInt();
+        channel=QInputDialog::getInt(this,title,
+            tb("Voie logique vérifiée (pas numéro de cylindre)","Verified logical channel (not cylinder number)","Geprüfter logischer Kanal (keine Zylindernummer)","Canale logico verificato (non numero cilindro)","Canal lógico verificado (no número de cilindro)","Canal lógico verificado (não número de cilindro)","Gecontroleerd logisch kanaal (geen cilindernummer)","確認済み論理チャンネル（気筒番号ではない）"),1,1,topology,1,&ok);
+        if(!ok||!ready())return;
+    }
+    const auto precautions=injector?
+        tb("Moteur arrêté, véhicule immobilisé, montage et voie vérifiés. Charge de test adaptée, alimentation carburant neutralisée, protection indépendante contre une activation prolongée et coupure électrique sûre. Confirmer avant chaque impulsion.",
+           "Engine stopped, vehicle secured, circuit and channel verified. Suitable test load, fuel supply disabled, independent protection against prolonged activation and safe power isolation. Confirm before each pulse.",
+           "Motor aus, Fahrzeug gesichert, Schaltung und Kanal geprüft. Geeignete Prüflast, Kraftstoffzufuhr aus, unabhängiger Dauerschutz und sichere Abschaltung. Vor jedem Impuls bestätigen.",
+           "Motore spento, veicolo fermo, circuito e canale verificati. Carico adeguato, carburante disattivato, protezione indipendente da attivazione prolungata e isolamento sicuro. Confermare ogni impulso.",
+           "Motor parado, vehículo inmovilizado, circuito y canal verificados. Carga adecuada, combustible desactivado, protección independiente contra activación prolongada y corte seguro. Confirmar cada pulso.",
+           "Motor parado, veículo imobilizado, circuito e canal verificados. Carga adequada, combustível desativado, proteção independente contra ativação prolongada e corte seguro. Confirmar cada pulso.",
+           "Motor uit, voertuig vastgezet, circuit en kanaal gecontroleerd. Geschikte testbelasting, brandstoftoevoer uit, onafhankelijke bescherming tegen langdurige activering en veilige uitschakeling. Bevestig elke puls.",
+           "エンジン停止、車両固定、回路とチャンネル確認済み。適切な負荷、燃料供給停止、長時間作動への独立保護、安全な電源遮断。各パルス前に確認。"):
+        tb("Moteur arrêté, véhicule immobilisé, alimentation stable. Lancer le contrôle ROM puis lire les indicateurs mémorisés ?","Engine stopped, vehicle secured, stable supply. Start ROM check and read stored flags?","Motor aus, Fahrzeug gesichert, stabile Versorgung. ROM-Prüfung starten und gespeicherte Flags lesen?","Motore spento, veicolo fermo, alimentazione stabile. Avviare controllo ROM e leggere flag memorizzati?","Motor parado, vehículo inmovilizado, alimentación estable. ¿Iniciar comprobación ROM y leer indicadores guardados?","Motor parado, veículo imobilizado, alimentação estável. Iniciar verificação ROM e ler indicadores guardados?","Motor uit, voertuig vastgezet, stabiele voeding. ROM-controle starten en opgeslagen vlaggen lezen?","エンジン停止、車両固定、安定電源。ROM検査と記録フラグ読取を開始しますか？");
+    do{
+        if(!ready()||QMessageBox::question(this,title,precautions,QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes||!ready())return;
+        const auto token=injector?worker->request2JMaintenanceActuator(0xc2,channel,topology,true):worker->request2JRomChecksum(true);
+        if(!token){QMessageBox::information(this,title,tbIncomplete());return;}
+        QDialog pending(this);pending.setWindowTitle(title);
+        QVBoxLayout layout(&pending);
+        QLabel label(tb("Commande en cours…","Request in progress…","Anfrage läuft…","Richiesta in corso…","Solicitud en curso…","Pedido em curso…","Aanvraag bezig…","要求処理中…"),&pending);layout.addWidget(&label);
+        QDialogButtonBox buttons(QDialogButtonBox::Cancel,&pending);layout.addWidget(&buttons);
+        connect(&buttons,&QDialogButtonBox::rejected,&pending,&QDialog::reject);
+        QVariantMap result;bool received=false;
+        connect(worker,&MEMSInterface::discrete2JTestFinished,&pending,[&](quint64 t,int id,QVariantMap report){
+            if(t!=token||id!=(injector?0xc2:0xc8))return;
+            received=true;result=report;pending.accept();
+        },Qt::QueuedConnection);
+        QTimer deadline;deadline.setSingleShot(true);
+        connect(&deadline,&QTimer::timeout,&pending,&QDialog::reject);
+        deadline.start(20000);pending.exec();deadline.stop();
+        if(!received){worker->cancel2JDiscreteTest(token);QMessageBox::information(this,title,tbIncomplete());return;}
+        EcuCommunicationLog::note(QStringLiteral("TestBook ")+(injector?QStringLiteral("DDBR4101 "):QStringLiteral("DDBR4406 "))+
+            QString::fromUtf8(QJsonDocument::fromVariant(result).toJson(QJsonDocument::Compact)));
+        if(result.value("interrupted").toBool()||result.value("recovery_required").toBool()){
+            QMessageBox::information(this,title,tbIncomplete());return;
+        }
+        if(!injector){
+            if(!result.value("ecu_self_test_start_acknowledged").toBool()||
+               result.value("ecu_self_test_read_state").toString()!=QStringLiteral("received")){
+                QMessageBox::information(this,title,tbIncomplete());return;
+            }
+            const auto state=[&](const char *key){
+                return result.value(QString::fromLatin1(key)).toBool()?
+                    tb("signalé","flagged","gemeldet","segnalato","detectado","assinalado","gemeld","検出"):
+                    tb("non signalé","not flagged","nicht gemeldet","non segnalato","no detectado","não assinalado","niet gemeld","未検出");};
+            const QString message=tb("Indicateurs mémorisés, âge inconnu. Ne prouvent pas la réussite de l'autotest complet.",
+                "Stored flags, age unknown. Do not prove full self-test success.","Gespeicherte Flags, Alter unbekannt. Kein Nachweis eines vollständigen Selbsttests.",
+                "Flag memorizzati, età ignota. Non provano il successo dell'autotest completo.","Indicadores guardados, antigüedad desconocida. No prueban el éxito de la autoprueba completa.",
+                "Indicadores guardados, idade desconhecida. Não provam sucesso do autoteste completo.","Opgeslagen vlaggen, ouderdom onbekend. Geen bewijs van volledige zelftest.","記録フラグ、時期不明。自己診断全体の合格を証明しません。");
+            QMessageBox::information(this,title,message+QStringLiteral("\nROM: %1\nADC: %2\nRaw: 0x%3")
+                .arg(state("ecu_self_test_rom_failure_flag"),state("ecu_self_test_analog_failure_flag"))
+                .arg(result.value("ecu_self_test_raw").toInt(),2,16,QLatin1Char('0')));
+            return;
+        }
+        if(!result.value("start").toMap().value("acknowledged").toBool()){
+            QMessageBox::information(this,title,tbIncomplete());return;
+        }
+        const auto heard=QMessageBox::question(this,title,
+            tb("Commande acceptée. As-tu entendu l'injecteur sélectionné ?","Command accepted. Did you hear the selected injector?","Befehl angenommen. War der gewählte Injektor hörbar?","Comando accettato. Hai sentito l'iniettore selezionato?","Orden aceptada. ¿Se oyó el inyector seleccionado?","Comando aceite. Ouviu o injetor selecionado?","Opdracht aanvaard. Heb je de geselecteerde injector gehoord?","要求受理。選択したインジェクターの音を確認しましたか？"),
+            QMessageBox::Yes|QMessageBox::No|QMessageBox::Cancel,QMessageBox::Cancel);
+        EcuCommunicationLog::note(QStringLiteral("DDBR4101 channel=%1 operator_audible=%2").arg(channel).arg(heard==QMessageBox::Yes?"yes":heard==QMessageBox::No?"no":"unknown"));
+        if(heard==QMessageBox::Cancel)return;
+        if(heard==QMessageBox::No)QMessageBox::information(this,title,
+            tb("Aucun bruit confirmé : contrôler le circuit et l'injecteur. La commande seule ne prouve pas l'action physique.","No sound confirmed: check circuit and injector. Command alone does not prove physical action.","Kein Geräusch bestätigt: Schaltung und Injektor prüfen. Befehl allein beweist keine Wirkung.","Nessun rumore confermato: controllare circuito e iniettore. Il comando non prova l'azione fisica.","Sin ruido confirmado: comprobar circuito e inyector. La orden no prueba acción física.","Sem ruído confirmado: verificar circuito e injetor. O comando não prova ação física.","Geen geluid bevestigd: controleer circuit en injector. Opdracht bewijst geen werking.","作動音未確認：回路とインジェクターを点検。要求だけでは実作動を証明しません。"));
+    }while(ready()&&QMessageBox::question(this,title,
+        tb("Répéter sur la même voie ?","Repeat on the same channel?","Auf demselben Kanal wiederholen?","Ripetere sullo stesso canale?","¿Repetir en el mismo canal?","Repetir no mesmo canal?","Herhalen op hetzelfde kanaal?","同じチャンネルで繰り返しますか？"),
+        QMessageBox::Yes|QMessageBox::No,QMessageBox::No)==QMessageBox::Yes);
 }

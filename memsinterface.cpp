@@ -925,6 +925,19 @@ quint64 MEMSInterface::request2JMaintenanceActuator(quint8 id,int channel,int to
     return m_discrete2JToken;
 }
 
+quint64 MEMSInterface::request2JRomChecksum(bool confirmed)
+{
+    QMutexLocker lock(&m_discrete2JMutex);
+    if(!confirmed||ecuFamily()!=MemsEcuFamily::Mems2J||diagnosticMode()!=MemsDiagnosticMode::Normal||
+       m_connectedState.loadAcquire()==0||m_disconnectRequested.loadAcquire()!=0||
+       m_shutdownRequested.loadAcquire()!=0||m_discrete2JToken!=0||
+       m_instrumentRequest.loadAcquire()!=0||m_mappedInjectionRequested.loadAcquire()!=0)return 0;
+    if(++m_discrete2JSequence==0)++m_discrete2JSequence;
+    m_discrete2JToken=m_discrete2JSequence;m_discrete2JId=0xc8;
+    m_discrete2JCancelled=false;
+    return m_discrete2JToken;
+}
+
 quint64 MEMSInterface::request2JInstrumentExperiment(quint8 id,bool highMode,bool physicalPrecautionsConfirmed)
 {
     QMutexLocker lock(&m_discrete2JMutex);
@@ -1053,6 +1066,23 @@ void MEMSInterface::service2JDiscreteTest()
             m_immobiliser2JLogPath.clear();
         }
         emit immobiliser2JJournalReceipt(immobiliserLogPath,report);
+        emit discrete2JTestFinished(token,int(id),report);
+        return;
+    }
+    if(id==0xc8){
+        QVariantMap report;
+        if(!cancelled()&&m_mems2j&&ecuFamily()==MemsEcuFamily::Mems2J&&diagnosticMode()==MemsDiagnosticMode::Normal)
+            report=m_mems2j->runEcuRomChecksum(true,cancelled);
+        if(cancelled())report.insert(QStringLiteral("interrupted"),true);
+        {
+            QMutexLocker lock(&m_discrete2JMutex);
+            if(m_discrete2JCancelled)report.insert(QStringLiteral("interrupted"),true);
+            if(m_mems2j&&m_mems2j->manualReconnectRequiredAfterActuation()){
+                report.insert(QStringLiteral("recovery_required"),true);
+                m_stopPolling=true;m_connectedState.storeRelease(0);
+            }
+            m_discrete2JToken=0;m_discrete2JCancelled=false;
+        }
         emit discrete2JTestFinished(token,int(id),report);
         return;
     }

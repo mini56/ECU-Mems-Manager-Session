@@ -11,6 +11,7 @@
 #include "mems222_sensor_observation.h"
 #include <QElapsedTimer>
 
+class MEMSInterface;
 class QLabel;
 class QPushButton;
 class QTableWidget;
@@ -21,6 +22,7 @@ class DiagnosticPanel : public QWidget
     Q_OBJECT
 public:
     explicit DiagnosticPanel(QWidget *parent = nullptr);
+    void setTestBookWorker(MEMSInterface *worker){m_testBookWorker=worker;}
     void updateData(const mems_data *data, const Mems16Na::SessionEvidence *na = nullptr);
     void endNaSession();
     void showOfflinePresentation(const QString &family);
@@ -47,6 +49,8 @@ private:
     QPushButton *m_export;
     QPushButton *m_testBook;
     void runTestBookSensor();
+    void runTestBookActive(int kind,const QString &title);
+    MEMSInterface *m_testBookWorker=nullptr;
     Mems16Na::SessionEvidence m_naEvidence;
     Mems16Na::SessionEvidence m_observationIdentity;
     void checkObservationIdentity(const Mems16Na::SessionEvidence *evidence);
