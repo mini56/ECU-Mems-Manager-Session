@@ -951,6 +951,19 @@ quint64 MEMSInterface::request2JIdleCorrection(int target,bool automaticGearbox,
     return m_discrete2JToken;
 }
 
+quint64 MEMSInterface::request2JIdleWorkshop(bool adjustment,bool confirmed)
+{
+    QMutexLocker lock(&m_discrete2JMutex);
+    if(!confirmed||ecuFamily()!=MemsEcuFamily::Mems2J||diagnosticMode()!=MemsDiagnosticMode::Normal||
+       m_connectedState.loadAcquire()==0||m_disconnectRequested.loadAcquire()!=0||m_shutdownRequested.loadAcquire()!=0||
+       m_discrete2JToken!=0||m_instrumentRequest.loadAcquire()!=0||m_mappedInjectionRequested.loadAcquire()!=0)return 0;
+    if(++m_discrete2JSequence==0)++m_discrete2JSequence;
+    m_discrete2JToken=m_discrete2JSequence;
+    m_discrete2JId=adjustment?Mems2JProtocol::throttleStopWorkshopId():Mems2JProtocol::idleWorkshopObservationId();
+    m_discrete2JCancelled=false;
+    return m_discrete2JToken;
+}
+
 quint64 MEMSInterface::request2JInstrumentExperiment(quint8 id,bool highMode,bool physicalPrecautionsConfirmed)
 {
     QMutexLocker lock(&m_discrete2JMutex);
@@ -1098,6 +1111,29 @@ void MEMSInterface::service2JDiscreteTest()
             }
             m_discrete2JToken=0;m_discrete2JCancelled=false;
         }
+        emit discrete2JTestFinished(token,int(id),report);
+        return;
+    }
+    if(id==idleWorkshopObservationId()||id==throttleStopWorkshopId()){
+        QVariantMap report;
+        if(!cancelled()&&m_mems2j&&ecuFamily()==MemsEcuFamily::Mems2J&&diagnosticMode()==MemsDiagnosticMode::Normal)
+            report=id==throttleStopWorkshopId()?m_mems2j->runThrottleStopWorkshop(cancelled,[this,token](QVariantMap sample){
+                emit idleWorkshop2JObserved(token,sample);
+            }):m_mems2j->observeIdleWorkshop(cancelled);
+        if(cancelled())report.insert(QStringLiteral("interrupted"),true);
+        {
+            QMutexLocker lock(&m_discrete2JMutex);
+            if(m_discrete2JCancelled)report.insert(QStringLiteral("interrupted"),true);
+            if(m_mems2j&&m_mems2j->manualReconnectRequiredAfterActuation()){
+                report.insert(QStringLiteral("recovery_required"),true);m_stopPolling=true;m_connectedState.storeRelease(0);
+            }
+            m_discrete2JToken=0;m_discrete2JCancelled=false;
+        }
+        emit resetCommandDiagnostic(QStringLiteral("TestBook %1 samples=%2 submitted=%3 released=%4 recovery=%5 reason=%6")
+            .arg(id==throttleStopWorkshopId()?QStringLiteral("DDBR5203"):QStringLiteral("DDBR5201"))
+            .arg(report.value(QStringLiteral("active_samples")).toInt()).arg(report.value(QStringLiteral("force_submitted")).toBool())
+            .arg(report.value(QStringLiteral("release_verified")).toBool()).arg(report.value(QStringLiteral("recovery_required")).toBool())
+            .arg(report.value(QStringLiteral("reason")).toString()));
         emit discrete2JTestFinished(token,int(id),report);
         return;
     }

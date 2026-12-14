@@ -36,6 +36,8 @@ inline quint16 u16(const QByteArray &s, int i)
 // a missing, refused or malformed reply cannot become an "insecure" result.
 inline constexpr quint8 immobiliserStatusObservationId(){return 0xfe;} // host-only token, never transmitted
 inline constexpr quint8 immobiliserAssociationId(){return 0xfc;} // host-only token, never transmitted
+inline constexpr quint8 idleWorkshopObservationId(){return 0xfb;} // host-only token
+inline constexpr quint8 throttleStopWorkshopId(){return 0xfa;} // host-only token
 inline bool appendImmobiliserSecurityReply(const QByteArray &reply,QVariantMap *report)
 {
     if(!report||reply.size()!=3||byte(reply,0)!=0x61||byte(reply,1)!=0x24)return false;
@@ -3955,6 +3957,156 @@ public:
         }
         report.insert(QStringLiteral("_test2j_observation_elapsed_ms"),observationTimer.elapsed());
         report.insert(QStringLiteral("interrupted"),cancelled()||!transportUsable());
+        return report;
+    }
+
+
+    // DDBR5201/5203: read actual 61 replies on the exclusive serial owner.
+    // These are current observations, not the result of the automatic B2 test.
+    QVariantMap readIdleWorkshopSnapshot(const std::function<bool()> &stop,bool includeCorrection)
+    {
+        QVariantMap out;
+        const auto read=[&](quint8 id,const QStringList &keys,int minimum){
+            if(stop()||!transportUsable())return false;
+            QByteArray request;request.append(char(0x21));request.append(char(id));
+            QByteArray reply;
+            const auto prior=m_values.value(QStringLiteral("_receipt_sequence")).toULongLong();
+            if(exchange(request,payloadPrefix(id),400,stop,&reply,nullptr,nullptr,nullptr,true)!=Status::Positive||
+               stop()||reply.size()<minimum||(id==0x3a&&!fullLearnedSettings(reply)))return false;
+            if(!decodeMeasurement(id,reply,&m_values))return false;
+            QVariantMap fields;
+            if(!appendFreshObservationFields(m_values,id,prior,keys,QString(),&fields))return false;
+            for(const auto &key:keys){
+                const auto tagged=QStringLiteral("_test2j_")+key;
+                if(!fields.contains(tagged))return false;
+                out.insert(key,fields.value(tagged));
+            }
+            return true;
+        };
+        bool complete=read(0x09,{QStringLiteral("rpm")},4)&&
+            read(0x0f,{QStringLiteral("throttle_closed"),QStringLiteral("ac_requested")},3)&&
+            read(0x15,{QStringLiteral("output_request_radiator_fan"),QStringLiteral("output_request_auxiliary_fan"),
+                      QStringLiteral("output_request_engine_bay_fan"),QStringLiteral("output_request_ac")},4)&&
+            read(0x12,{QStringLiteral("idle_steps")},4);
+        if(complete&&includeCorrection)complete=read(0x14,{QStringLiteral("idle_control_closed_loop")},3)&&
+            read(0x21,{QStringLiteral("rpm_error")},4)&&read(0x3a,{QStringLiteral("idle_target_correction_rpm")},8);
+        out.insert(QStringLiteral("complete"),complete&&!stop());
+        return out;
+    }
+
+    QVariantMap observeIdleWorkshop(const std::function<bool()> &cancelled)
+    {
+        QVariantMap report;
+        if(!prepareExplicitMutation(cancelled,true))return report;
+        const auto stop=[&](){return cancelled()||!transportUsable();};
+        report=readIdleWorkshopSnapshot(stop,true);
+        report.insert(QStringLiteral("interrupted"),stop());
+        // DDBR5201 distinguishes an error >50 rpm from the 200 rpm active test.
+        if(report.value(QStringLiteral("complete")).toBool()&&report.value(QStringLiteral("rpm")).toInt()>0)
+            report.insert(QStringLiteral("rpm_error_outside_reference"),
+                          qAbs(report.value(QStringLiteral("rpm_error")).toInt())>50);
+        return report;
+    }
+
+    // DDBR5203/DAVP0065 uses IOControl B5; the equivalent 30 B5 FF is
+    // independently established by the MEMS Mapper path. Keep the existing
+    // B2 stopped-engine controls separate. No write to the learned base word.
+    QVariantMap runThrottleStopWorkshop(const std::function<bool()> &cancelled,
+                                         const std::function<void(QVariantMap)> &observed)
+    {
+        QVariantMap report;
+        report.insert(QStringLiteral("force_submitted"),false);
+        report.insert(QStringLiteral("release_verified"),false);
+        report.insert(QStringLiteral("active_samples"),0);
+        const auto reason=[&](const char *why){report.insert(QStringLiteral("reason"),QString::fromLatin1(why));};
+        const auto stop=[&](){return cancelled()||!transportUsable();};
+        if(!prepareExplicitMutation(stop,true)){reason("preflight_unavailable");return report;}
+        auto sample=readIdleWorkshopSnapshot(stop,true);
+        report.insert(QStringLiteral("initial"),sample);
+        const auto safe=[&](const QVariantMap &s){
+            // Deliberately conservative host guard for a running-engine test.
+            // Not a general ECU/firmware limit or a manufacturer pass threshold.
+            return s.value(QStringLiteral("complete")).toBool()&&
+                s.value(QStringLiteral("rpm")).toInt()>500&&s.value(QStringLiteral("rpm")).toInt()<=1000&&
+                s.value(QStringLiteral("idle_steps")).toDouble()>=0&&
+                s.value(QStringLiteral("throttle_closed")).toBool()&&
+                !s.value(QStringLiteral("ac_requested")).toBool()&&
+                !s.value(QStringLiteral("output_request_ac")).toBool()&&
+                !s.value(QStringLiteral("output_request_radiator_fan")).toBool()&&
+                !s.value(QStringLiteral("output_request_auxiliary_fan")).toBool()&&
+                !s.value(QStringLiteral("output_request_engine_bay_fan")).toBool();
+        };
+        if(!safe(sample)||sample.value(QStringLiteral("idle_target_correction_rpm")).toInt()!=0){
+            reason("idle_conditions_or_zero_offset_not_confirmed");return report;
+        }
+        QByteArray reply;
+        if(exchange(QByteArray::fromHex("2118"),QByteArray::fromHex("6118"),400,stop,&reply,
+                    nullptr,nullptr,nullptr,true)!=Status::Positive||!discreteSessionGranted(reply)){
+            reason("session_not_confirmed");return report;
+        }
+        const auto baseline=readDiscreteOutputForcing(stop);
+        // B5 may expire globally; no other overrides may be active. A fresh
+        // independent mask is required before force and again after release.
+        if(!baseline.valid||baseline.mask!=0){reason("existing_force_or_unavailable");return report;}
+        constexpr quint32 b5Bit=quint32(1u)<<21;
+        QElapsedTimer clock;clock.start();
+        const auto timedStop=[&](){return stop()||clock.elapsed()>=15000;};
+        bool possibleForce=false;
+        int count=0;
+        reason("time_limit");
+        while(!timedStop()&&count<60){
+            sample=readIdleWorkshopSnapshot(timedStop,false);
+            report.insert(QStringLiteral("last"),sample);
+            if(!safe(sample)){reason("idle_conditions_lost");break;}
+            if(timedStop())break;
+            reply.clear();bool sent=false;
+            const auto status=exchange(QByteArray::fromHex("30b5ff"),QByteArray::fromHex("70b5"),400,
+                                        timedStop,&reply,&sent,nullptr,nullptr,true);
+            const bool refused=(status==Status::Negative||status==Status::StoppedNegative)&&
+                reply.size()==3&&byte(reply,0)==0x7f&&byte(reply,1)==0x30;
+            possibleForce=possibleForce||(sent&&!refused);
+            report.insert(QStringLiteral("force_submitted"),possibleForce);
+            if(status!=Status::Positive||reply!=QByteArray::fromHex("70b5")){
+                reason(refused?"force_refused":"force_ack_unconfirmed");break;
+            }
+            const auto forced=readDiscreteOutputForcing(timedStop);
+            if(!forced.valid||forced.mask!=b5Bit||(forced.value&b5Bit)==0){
+                reason("active_override_not_confirmed");break;
+            }
+            ++count;report.insert(QStringLiteral("active_samples"),count);
+            sample.insert(QStringLiteral("b5_override_confirmed"),true);
+            sample.insert(QStringLiteral("elapsed_ms"),clock.elapsed());
+            if(observed)observed(sample);
+            if(!timedStop())QThread::msleep(25);
+        }
+        if(cancelled())reason("operator_stop");
+        // Even after the dialog closes, the serial owner performs bounded
+        // cleanup. An ACK alone cannot certify release (B5 may reject 00).
+        if(possibleForce){
+            QElapsedTimer cleanupClock;cleanupClock.start();
+            const auto cleanup=[&](){return !transportUsable()||cleanupClock.elapsed()>=3500;};
+            bool released=false;
+            if(prepareExplicitMutation(cleanup,true)){
+                QByteArray releaseReply;
+                const auto releaseStatus=exchange(QByteArray::fromHex("30b500"),QByteArray::fromHex("70b5"),400,
+                    cleanup,&releaseReply,nullptr,nullptr,nullptr,true);
+                report.insert(QStringLiteral("release_ack"),releaseStatus==Status::Positive&&releaseReply==QByteArray::fromHex("70b5"));
+                // Allow the separately documented natural expiry to take
+                // effect; the elapsed delay itself is never release proof.
+                while(!cleanup()&&cleanupClock.elapsed()<1000)QThread::msleep(25);
+                if(!cleanup()&&prepareExplicitMutation(cleanup,true)){
+                    const auto finalMask=readDiscreteOutputForcing(cleanup);
+                    released=finalMask.valid&&finalMask.mask==0;
+                    if(finalMask.valid)report.insert(QStringLiteral("final_force_mask"),qulonglong(finalMask.mask));
+                }
+            }
+            report.insert(QStringLiteral("release_verified"),released);
+            if(!released){
+                m_discreteRecoveryRequired=true;m_ramRecoveryUnsafeAfterActuation=true;
+                report.insert(QStringLiteral("recovery_required"),true);
+            }
+        }
+        report.insert(QStringLiteral("interrupted"),stop());
         return report;
     }
 

@@ -101,6 +101,7 @@ public:
     quint64 request2JImmobiliserStatus(const QString &logPath);
     quint64 request2JRomChecksum(bool confirmed);
     quint64 request2JIdleCorrection(int target,bool automaticGearbox,bool confirmed);
+    quint64 request2JIdleWorkshop(bool adjustment,bool confirmed);
     // Existing legacy read-only diagnostic; independent of 2J and 5AS sessions.
     bool legacySignalReadAvailable() const;
     quint64 requestLegacySignalRead();
@@ -215,6 +216,7 @@ signals:
     // Separate start/release ACKs, optional logical states and uncertainty.
     // No electrical confirmation is implied by any field.
     void discrete2JTestFinished(quint64 token,int id,QVariantMap result);
+    void idleWorkshop2JObserved(quint64 token,QVariantMap sample);
     void legacySignalReadFinished(quint64 token,QVariantMap result);
     void iac2JJournalReceipt(QString logPath,QVariantMap result);
     void immobiliser2JJournalReceipt(QString logPath,QVariantMap result);

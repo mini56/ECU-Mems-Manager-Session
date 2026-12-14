@@ -1173,13 +1173,16 @@ void DiagnosticPanel::runTestBookSensor()
         tb("Test individuel injecteurs","Individual injector test","Einzelinjektortest","Test singolo iniettore","Prueba individual de inyectores","Teste individual de injetores","Individuele injectortest","インジェクター個別テスト")+QStringLiteral(" — DDBR4101"),
         tb("Test batterie","Battery test","Batterietest","Test batteria","Prueba batería","Teste bateria","Accutest","バッテリーテスト")+QStringLiteral(" — DDBR3907"),
         tb("Test sonde lambda","Oxygen sensor test","Lambdasondentest","Test sonda lambda","Prueba sonda lambda","Teste sonda lambda","Lambdasondetest","酸素センサーテスト")+QStringLiteral(" — DDBR5405"),
-        tb("Correction du régime de ralenti","Idle speed correction","Leerlaufkorrektur","Correzione regime minimo","Corrección del ralentí","Correção do ralenti","Stationaircorrectie","アイドル回転補正")+QStringLiteral(" — DDBR5202")};
+        tb("Correction du régime de ralenti","Idle speed correction","Leerlaufkorrektur","Correzione regime minimo","Corrección del ralentí","Correção do ralenti","Stationaircorrectie","アイドル回転補正")+QStringLiteral(" — DDBR5202"),
+        tb("Contrôle du ralenti et du pas à pas","Idle and stepper check","Leerlauf- und Schrittmotorprüfung","Controllo minimo e motorino passo-passo","Comprobación de ralentí y motor paso a paso","Verificação do ralenti e motor passo a passo","Stationair- en stappenmotorcontrole","アイドル・ステッパー点検")+QStringLiteral(" — DDBR5201"),
+        tb("Assistance au réglage de butée du papillon","Throttle stop adjustment assistance","Hilfe zur Drosselanschlageinstellung","Assistenza regolazione battuta farfalla","Asistencia ajuste tope mariposa","Assistência ajuste batente borboleta","Hulp afstellen gasklepaanslag","スロットルストップ調整支援")+QStringLiteral(" — DDBR5203")};
     bool chosen=false;
     const auto choice=QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
     if(!chosen)return;
     const int kind=choices.indexOf(choice);
     if(kind<0)return;
     if(kind==7){runTestBookIdleCorrection(choice);return;}
+    if(kind==8||kind==9){runTestBookIdleWorkshop(kind==9,choice);return;}
     if(kind>=5){runTestBookElectrical(kind,choice);return;}
     if(kind>=3){runTestBookActive(kind,choice);return;}
     Vehicle vehicle=Vehicle::Mini;
@@ -1514,5 +1517,89 @@ void DiagnosticPanel::runTestBookIdleCorrection(const QString &title)
     else if(outcome==O::Limit)message=tb("Hors plage de cette procédure : aucune modification envoyée.","Outside this procedure's range: no change sent.","Außerhalb des Verfahrensbereichs: keine Änderung gesendet.","Fuori intervallo della procedura: nessuna modifica inviata.","Fuera del rango del procedimiento: no se envió cambio.","Fora do intervalo do procedimento: nenhuma alteração enviada.","Buiten procedurebereik: geen wijziging verzonden.","手順の範囲外：変更未送信。");
     else if(outcome==O::Refused)message=tb("Modification refusée par le calculateur.","Change refused by ECU.","Änderung vom Steuergerät abgelehnt.","Modifica rifiutata dalla centralina.","Cambio rechazado por la ECU.","Alteração recusada pela ECU.","Wijziging geweigerd door ECU.","ECU が変更を拒否しました。");
     else message=tb("Modification non confirmée. Contrôler la relecture avant tout nouvel essai.","Change unconfirmed. Check readback before another attempt.","Änderung unbestätigt. Vor erneutem Versuch Rücklesen prüfen.","Modifica non confermata. Controllare la rilettura prima di riprovare.","Cambio no confirmado. Comprobar relectura antes de repetir.","Alteração não confirmada. Verificar releitura antes de repetir.","Wijziging onbevestigd. Controleer uitlezing voor nieuwe poging.","変更未確認。再試行前に再読取を確認。");
+    QMessageBox::information(this,title,message);
+}
+
+void DiagnosticPanel::runTestBookIdleWorkshop(bool adjustment,const QString &title)
+{
+    auto *worker=m_testBookWorker;
+    const auto ready=[&](){return worker&&worker->isConnected()&&worker->ecuFamily()==MemsEcuFamily::Mems2J&&
+        worker->diagnosticMode()==MemsDiagnosticMode::Normal&&m_showing2J&&
+        m_structuredEcuName==QStringLiteral("MEMS 2J")&&diagnosticFresh();};
+    if(!ready())return;
+    const auto common=tb(
+        "Véhicule immobilisé, frein serré, point mort ou P, local ventilé. Moteur chaud au ralenti, pédale relâchée, consommateurs et climatisation coupés. Ne pas conduire.",
+        "Vehicle stationary, parking brake applied, neutral or P, ventilated area. Warm engine idling, pedal released, electrical loads and A/C off. Do not drive.",
+        "Fahrzeug steht, Feststellbremse, N oder P, belüften. Warmer Motor im Leerlauf, Pedal frei, Verbraucher und Klimaanlage aus. Nicht fahren.",
+        "Veicolo fermo, freno inserito, N o P, area ventilata. Motore caldo al minimo, pedale rilasciato, utenze e clima spenti. Non guidare.",
+        "Vehículo inmóvil, freno aplicado, N o P, zona ventilada. Motor caliente al ralentí, pedal suelto, consumidores y climatización apagados. No conducir.",
+        "Veículo parado, travão acionado, N ou P, local ventilado. Motor quente ao ralenti, pedal solto, consumidores e ar condicionado desligados. Não conduzir.",
+        "Voertuig stil, parkeerrem, N of P, ventilatie. Warme motor stationair, pedaal los, verbruikers en airco uit. Niet rijden.",
+        "車両固定、駐車ブレーキ、N または P、換気。暖機後アイドル、ペダル解放、電装負荷とエアコン停止。走行禁止。");
+    const auto detail=adjustment?tb(
+        "Réservé aux véhicules avec butée réglable (pas KV6). Confirmer la procédure et les limites mécaniques du véhicule. Correction de régime à zéro. Assistance B5 limitée à 15 s, arrêt possible à tout moment. Prévoir une coupure moteur indépendante; si la régulation n'est pas libérée, arrêter le moteur. Aucun réglage automatique ni cible de position universelle.",
+        "For vehicles with an adjustable stop only (not KV6). Confirm the vehicle's procedure and mechanical limits. Idle offset zero. B5 assistance limited to 15 s, stop at any time. Ensure independent engine shutdown; if release is unconfirmed, stop the engine. No automatic adjustment or universal position target.",
+        "Nur Fahrzeuge mit verstellbarem Anschlag (nicht KV6). Fahrzeugverfahren und mechanische Grenzen prüfen. Offset null. B5 maximal 15 s, jederzeit abbrechen. Motor unabhängig abschalten können; bei unbestätigter Freigabe Motor stoppen. Keine Automatik oder universelle Sollposition.",
+        "Solo veicoli con battuta regolabile (non KV6). Verificare procedura e limiti meccanici. Offset zero. B5 massimo 15 s, arrestabile. Predisporre spegnimento indipendente; se rilascio non confermato, spegnere il motore. Nessuna regolazione automatica o posizione universale.",
+        "Solo vehículos con tope ajustable (no KV6). Confirmar procedimiento y límites mecánicos. Offset cero. B5 hasta 15 s, parar en cualquier momento. Prever parada independiente; si no se confirma liberación, apagar motor. Sin ajuste automático ni posición universal.",
+        "Só veículos com batente ajustável (não KV6). Confirmar procedimento e limites mecânicos. Offset zero. B5 até 15 s, interrompível. Prever corte independente; se a libertação não for confirmada, desligar o motor. Sem ajuste automático ou posição universal.",
+        "Alleen voertuigen met verstelbare aanslag (niet KV6). Controleer voertuigprocedure en mechanische grenzen. Offset nul. B5 maximaal 15 s, steeds stopbaar. Zorg voor onafhankelijke motorstop; bij onbevestigde vrijgave motor stoppen. Geen automatische afstelling of universele doelpositie.",
+        "調整可能な車種のみ（KV6除外）。車種別手順と機械的限界を確認。補正ゼロ。B5 は最大15秒、随時停止可。独立したエンジン停止手段を確保し、解除未確認なら停止。自動調整・共通目標位置なし。"):
+        tb("Lecture diagnostique des conditions, du régime, de l'écart de ralenti et de la position. Le test actif constructeur de hausse de 200 tr/min n'est pas exécuté.",
+           "Read diagnostic conditions, RPM, idle error and position. The manufacturer's active 200 rpm rise test is not executed.",
+           "Diagnosebedingungen, Drehzahl, Leerlauffehler und Position lesen. Der aktive Herstellertest mit 200 U/min Erhöhung wird nicht ausgeführt.",
+           "Lettura condizioni, giri, errore minimo e posizione. Il test attivo costruttore di aumento di 200 giri/min non viene eseguito.",
+           "Lectura de condiciones, RPM, error de ralentí y posición. No se ejecuta la prueba activa de aumento de 200 rpm.",
+           "Leitura das condições, RPM, erro de ralenti e posição. O teste ativo de aumento de 200 rpm não é executado.",
+           "Diagnosevoorwaarden, toerental, stationairfout en positie lezen. De actieve 200 rpm verhogingstest wordt niet uitgevoerd.",
+           "条件、回転数、アイドル偏差、位置を読み取ります。メーカーの200 rpm上昇作動テストは実行しません。");
+    if(QMessageBox::question(this,title,common+QStringLiteral("\n\n")+detail,QMessageBox::Ok|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Ok||!ready())return;
+    QDialog pending(this);pending.setWindowTitle(title);
+    QVBoxLayout layout(&pending);
+    QLabel live(tb("Lecture en cours…","Reading…","Lesen…","Lettura…","Lectura…","Leitura…","Uitlezen…","読取中…"),&pending);live.setWordWrap(true);layout.addWidget(&live);
+    QDialogButtonBox buttons(QDialogButtonBox::Cancel,&pending);layout.addWidget(&buttons);
+    quint64 token=0;QVariantMap report;bool received=false;
+    const auto format=[&](const QVariantMap &s){
+        const auto value=[&](const char *key){const auto k=QString::fromLatin1(key);return s.contains(k)?QString::number(s.value(k).toDouble(),'f',1):QStringLiteral("--");};
+        return tb("Régime","Engine speed","Drehzahl","Giri","Régimen","Rotação","Toerental","回転数")+QStringLiteral(": %1 rpm\n").arg(value("rpm"))+
+            tb("Position pas à pas","Stepper position","Schrittmotorposition","Posizione passo-passo","Posición paso a paso","Posição passo a passo","Stappenmotorpositie","ステッパー位置")+QStringLiteral(": %1\n").arg(value("idle_steps"))+
+            tb("Écart de ralenti","Idle error","Leerlauffehler","Errore minimo","Error de ralentí","Erro de ralenti","Stationairfout","アイドル偏差")+QStringLiteral(": %1 rpm\n").arg(value("rpm_error"))+
+            tb("Correction du régime","Idle offset","Leerlaufoffset","Offset minimo","Desfase ralentí","Offset ralenti","Stationairoffset","回転補正")+QStringLiteral(": %1 rpm").arg(value("idle_target_correction_rpm"));
+    };
+    connect(worker,&MEMSInterface::idleWorkshop2JObserved,&pending,[&](quint64 t,QVariantMap sample){
+        if(t!=token||received)return;
+        live.setText(format(sample)+QStringLiteral("\nB5: ")+tb("forçage observé","override observed","Override beobachtet","Forzatura osservata","Forzado observado","Forçamento observado","Override waargenomen","強制作動を観測"));
+    },Qt::QueuedConnection);
+    connect(worker,&MEMSInterface::discrete2JTestFinished,&pending,[&](quint64 t,int id,QVariantMap result){
+        if(t!=token||id!=(adjustment?Mems2JProtocol::throttleStopWorkshopId():Mems2JProtocol::idleWorkshopObservationId()))return;
+        received=true;report=result;pending.accept();
+    },Qt::QueuedConnection);
+    connect(&buttons,&QDialogButtonBox::rejected,&pending,[&](){
+        if(token)worker->cancel2JDiscreteTest(token);buttons.setEnabled(false);
+        live.setText(tb("Arrêt demandé, contrôle de libération…","Stop requested, checking release…","Stopp angefordert, Freigabe wird geprüft…","Arresto richiesto, verifica rilascio…","Parada solicitada, verificando liberación…","Paragem solicitada, a verificar libertação…","Stop gevraagd, vrijgave controleren…","停止要求、解除確認中…"));
+    });
+    token=worker->request2JIdleWorkshop(adjustment,true);
+    if(!token){QMessageBox::information(this,title,tbIncomplete());return;}
+    QTimer deadline;deadline.setSingleShot(true);
+    connect(&deadline,&QTimer::timeout,&pending,&QDialog::reject);
+    deadline.start(30000);pending.exec();deadline.stop();
+    const auto warning=tb("Libération non confirmée : arrêter le moteur avant toute nouvelle intervention.","Release unconfirmed: stop the engine before any further work.","Freigabe unbestätigt: Motor vor weiteren Arbeiten stoppen.","Rilascio non confermato: spegnere il motore prima di altri interventi.","Liberación no confirmada: apagar el motor antes de otra intervención.","Libertação não confirmada: desligar o motor antes de nova intervenção.","Vrijgave onbevestigd: motor stoppen voor verdere werkzaamheden.","解除未確認：次の作業前にエンジンを停止してください。");
+    if(!received){worker->cancel2JDiscreteTest(token);QMessageBox::information(this,title,adjustment?warning:tbIncomplete());return;}
+    EcuCommunicationLog::note(QStringLiteral("TestBook idle workshop ")+QString::fromUtf8(QJsonDocument::fromVariant(report).toJson(QJsonDocument::Compact)));
+    if(adjustment){
+        if(report.value(QStringLiteral("recovery_required")).toBool()||
+           (report.value(QStringLiteral("force_submitted")).toBool()&&!report.value(QStringLiteral("release_verified")).toBool())){
+            QMessageBox::information(this,title,warning);return;
+        }
+        if(!report.value(QStringLiteral("force_submitted")).toBool()||report.value(QStringLiteral("active_samples")).toInt()==0){
+            QMessageBox::information(this,title,tbIncomplete()+QStringLiteral("\n")+format(report.value(QStringLiteral("initial")).toMap())+QStringLiteral("\n")+report.value(QStringLiteral("reason")).toString());return;
+        }
+        QMessageBox::information(this,title,tb("B5 libéré par relecture du masque. Réglage mécanique non certifié.","B5 released by mask readback. Mechanical adjustment not certified.","B5 durch Maskenrücklesen freigegeben. Mechanische Einstellung nicht bestätigt.","B5 rilasciato da rilettura maschera. Regolazione meccanica non certificata.","B5 liberado por relectura de máscara. Ajuste mecánico no certificado.","B5 libertado por releitura da máscara. Ajuste mecânico não certificado.","B5 vrijgegeven volgens maskeruitlezing. Mechanische afstelling niet bevestigd.","マスク再読取でB5解除確認。機械調整の合格は未確認。")+QStringLiteral("\n")+format(report.value(QStringLiteral("last")).toMap()));
+        return;
+    }
+    QString message=format(report);
+    if(!report.value(QStringLiteral("complete")).toBool()||report.value(QStringLiteral("interrupted")).toBool()||report.value(QStringLiteral("rpm")).toInt()<=0)message=tbIncomplete()+QStringLiteral("\n")+message;
+    else if(report.value(QStringLiteral("rpm_error_outside_reference")).toBool())message+=QStringLiteral("\n")+tb("Écart supérieur à 50 tr/min en valeur absolue : contrôler l'admission et le pas à pas.","Absolute idle error over 50 rpm: check intake and stepper.","Absoluter Leerlauffehler über 50 U/min: Ansaugung und Schrittmotor prüfen.","Errore assoluto oltre 50 giri/min: controllare aspirazione e motorino.","Error absoluto superior a 50 rpm: revisar admisión y motor paso a paso.","Erro absoluto superior a 50 rpm: verificar admissão e motor passo a passo.","Absolute fout boven 50 rpm: controleer inlaat en stappenmotor.","絶対偏差50 rpm超：吸気系とステッパーを点検。");
+    message+=QStringLiteral("\n")+detail;
     QMessageBox::information(this,title,message);
 }
