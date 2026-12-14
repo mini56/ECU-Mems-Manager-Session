@@ -1295,7 +1295,11 @@ void DiagnosticPanel::runTestBookSensor()
         if(kind==0&&series.last-series.start>=10000&&series.current(t)){automatic=true;dialog.accept();return;}
         if(elapsed.elapsed()>30000){interrupted=true;dialog.reject();}
     });
+    const int priorScope=m_testBookWorker?m_testBookWorker->acquisitionNeeds2J():0;
+    if(kind==2&&m_testBookWorker)m_testBookWorker->set2JAcquisitionScope(Mems2JAcquisition::WorkshopCrank,false);
     timer.start();const int outcome=dialog.exec();timer.stop();
+    if(kind==2&&m_testBookWorker&&m_testBookWorker->acquisitionNeeds2J()==Mems2JAcquisition::WorkshopCrank)
+        m_testBookWorker->set2JAcquisitionScope(priorScope,false);
     if(interrupted){QMessageBox::information(this,choice,tbIncomplete());return;}
     if(outcome!=QDialog::Accepted)return;
     const auto t=now();

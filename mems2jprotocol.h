@@ -2129,6 +2129,9 @@ inline ScopedPollPlan scopedPollPlan(int scope,unsigned cycle,bool needIdentity,
     switch(scope){
     case Overview:p.ids={0x06,0x0C,0x0A,0x0B};slow={0x00,0x10,0x12,0x0F,0x13,0x19};break;
     case Injection:p.ids={0x0C};break;
+    case WorkshopCrank:
+        if(cycle%4==0)p.ids.append(0x19);
+        p.ids.append(0x14);p.ids.append(0x09);p.ids.append(0x11);break;
     case Workshop:{
         // Keep the entire ordinary diagnostic coverage, but put the
         // starting observation in one consecutive read group at the end.
@@ -2162,7 +2165,7 @@ inline ScopedPollPlan scopedPollPlan(int scope,unsigned cycle,bool needIdentity,
     // Preserve global new-fault notifications on Injection at reduced
     // frequency; identification is requested only while evidence is missing.
     if(scope==Injection&&cycle%4==0)p.ids.append(0x19);
-    if(scope!=Workshop&&needIdentity&&cycle%4==0){
+    if(scope!=Workshop&&scope!=WorkshopCrank&&needIdentity&&cycle%4==0){
         static const quint8 identities[]={0x0e,0x32,0x33};
         p.ids.append(identities[(cycle/4)%3]);
     }
