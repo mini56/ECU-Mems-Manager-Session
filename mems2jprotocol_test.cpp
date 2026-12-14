@@ -5,6 +5,7 @@
 #include <cstdio>
 #include "mems2jprotocol.h"
 #include "testbook2jsensors.h"
+#include "mems2jworkshop.h"
 #include "ecureconnectpolicy.h"
 #include "mems_structured_sample_qt.h"
 
@@ -5918,6 +5919,31 @@ int main(int argc, char **argv)
         t.add({85,3000,3});t.add({0,4000,4});
         ok&=require(throttleVerdict(t,true,4000)==Verdict::Within,"TestBook TPS: maximum 85 degrees");
         t.add({90,8000,5});ok&=require(t.interrupted&&throttleVerdict(t,true,8000)==Verdict::Incomplete,"TestBook TPS: acquisition gap rejected");
+    }
+    {
+        QVariantMap v;
+        decodeMeasurement(0x0c,QByteArray::fromHex("610c0000000003e8000007d000000000000003e80000"),&v);
+        auto now=QDateTime::currentMSecsSinceEpoch();
+        auto spread=Mems2JWorkshop::compare(v,now,true);
+        ok&=require(spread.complete&&spread.count==4&&spread.minimum==0&&spread.maximum==2&&spread.difference()==2,"workshop: four same-packet injection slots, real zero");
+        beginMeasurementAttempt(&v,0x0c);
+        ok&=require(!Mems2JWorkshop::compare(v,now,true).complete,"workshop: failed group not reused");
+        decodeMeasurement(0x0b,QByteArray::fromHex("610b03e807d0000000000000000000"),&v);
+        now=QDateTime::currentMSecsSinceEpoch();
+        spread=Mems2JWorkshop::compare(v,now,false);
+        ok&=require(spread.complete&&spread.count==2&&spread.difference()==2,"workshop: two charge channels");
+        ok&=require(!Mems2JWorkshop::compare(v,now+4000,false).complete,"workshop: stale comparison rejected");
+        decodeMeasurement(0x14,QByteArray::fromHex("611408"),&v);
+        decodeMeasurement(0x09,QByteArray::fromHex("61090000"),&v);
+        now=QDateTime::currentMSecsSinceEpoch();
+        ok&=require(Mems2JWorkshop::starting(v,now)==Mems2JWorkshop::StartEvidence::RpmZero,"workshop: cranking with zero received speed");
+        decodeMeasurement(0x09,QByteArray::fromHex("610900c8"),&v);
+        decodeMeasurement(0x11,QByteArray::fromHex("611101"),&v);
+        now=QDateTime::currentMSecsSinceEpoch();
+        ok&=require(Mems2JWorkshop::starting(v,now)==Mems2JWorkshop::StartEvidence::PrimaryNotSynchronized,"workshop: missing primary sync");
+        decodeMeasurement(0x11,QByteArray::fromHex("611100"),&v);
+        now=QDateTime::currentMSecsSinceEpoch();
+        ok&=require(Mems2JWorkshop::starting(v,now)==Mems2JWorkshop::StartEvidence::PrimarySynchronized,"workshop: sync received");
     }
     if(ok) {
         std::fprintf(stdout, "PASS MEMS 2J frames, authentication, measurements and Mini fault flags\n");

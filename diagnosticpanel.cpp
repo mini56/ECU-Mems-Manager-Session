@@ -7,6 +7,7 @@
 #include <QDialogButtonBox>
 #include <QInputDialog>
 #include "testbook2jsensors.h"
+#include "mems2jworkshop.h"
 #include "memsinterface.h"
 #include <QJsonDocument>
 #include <QApplication>
@@ -43,6 +44,7 @@
 #include <QTextEdit>
 #include <QTextCursor>
 #define tr I18n::text
+static QString tb(const char *,const char *,const char *,const char *,const char *,const char *,const char *,const char *);
 
 namespace {
 // Keep the native group-box title and its existing theme styling.
@@ -849,6 +851,39 @@ void DiagnosticPanel::rebuildStructured(bool offline)
                 else if(!unit.isEmpty())reading+=QStringLiteral(" ")+unit;
                 addCheck(name,reading,stamp(key),QString::fromLatin1(f.packet));
             }
+        // Automatic workshop assessment in the existing diagnostic table.
+        // Do not mix channels from different packets or infer physical faults from commands.
+        if(!offline){
+            using namespace Mems2JWorkshop;
+            const auto observed=tb("Observation calculateur","ECU observation","Steuergerätebeobachtung","Osservazione ECU","Observación ECU","Observação ECU","ECU-waarneming","ECU 観察");
+            const auto unavailable=I18n::text(29048);
+            const auto guidance=tb("Comparer les voies logiques ; confirmer électriquement avant de remplacer une pièce.","Compare logical channels; verify electrically before replacing parts.","Logische Kanäle vergleichen; vor Teiletausch elektrisch prüfen.","Confrontare i canali logici; verificare elettricamente prima di sostituire componenti.","Comparar canales lógicos; comprobar eléctricamente antes de sustituir piezas.","Comparar canais lógicos; verificar eletricamente antes de substituir peças.","Vergelijk logische kanalen; controleer elektrisch vóór vervanging.","論理チャンネルを比較し、部品交換前に電気的に確認。");
+            for(bool injection:{true,false}){
+                const auto spread=compare(values,now,injection);
+                const auto title=injection?tb("Comparaison des voies d'injection","Injection channel comparison","Vergleich Einspritzkanäle","Confronto canali iniezione","Comparación canales de inyección","Comparação canais de injeção","Vergelijking injectiekanalen","噴射チャンネル比較"):
+                    tb("Comparaison des charges de bobines","Coil charge comparison","Vergleich Spulenladezeiten","Confronto carica bobine","Comparación carga de bobinas","Comparação carga de bobinas","Vergelijking bobinelaadtijden","コイル充電時間比較");
+                const auto result=spread.complete?QStringLiteral("n=%1 | min [%2]=%3 ms | max [%4]=%5 ms | Δ=%6 ms")
+                    .arg(spread.count).arg(spread.minSlot).arg(spread.minimum,0,'f',3).arg(spread.maxSlot).arg(spread.maximum,0,'f',3).arg(spread.difference(),0,'f',3):QStringLiteral("--");
+                addCheck(title,result,spread.complete?observed:unavailable,guidance);
+            }
+            const auto start=starting(values,now);
+            QString startText,advice;
+            switch(start){
+            case StartEvidence::RpmZero:
+                startText=tb("Démarrage signalé, régime reçu nul","Cranking reported, received RPM zero","Startvorgang gemeldet, Drehzahl null","Avviamento segnalato, giri nulli","Arranque indicado, RPM cero","Arranque indicado, RPM zero","Start gemeld, toerental nul","始動中、受信回転数ゼロ");
+                advice=tb("Vérifier le signal vilebrequin, son câblage et la rotation réelle.","Check crankshaft signal, wiring and actual rotation.","Kurbelwellensignal, Verkabelung und tatsächliche Drehung prüfen.","Controllare segnale albero motore, cablaggio e rotazione reale.","Comprobar señal del cigüeñal, cableado y giro real.","Verificar sinal da cambota, cablagem e rotação real.","Controleer krukassignaal, bedrading en werkelijke rotatie.","クランク信号、配線、実際の回転を確認。");break;
+            case StartEvidence::PrimaryNotSynchronized:
+                startText=tb("Régime reçu, synchronisation primaire absente","RPM received, primary synchronization absent","Drehzahl empfangen, Primärsynchronisation fehlt","Giri ricevuti, sincronizzazione primaria assente","RPM recibidas, sin sincronización primaria","RPM recebidas, sincronização primária ausente","Toerental ontvangen, primaire synchronisatie ontbreekt","回転数受信、一次同期なし");
+                advice=tb("Contrôler capteur vilebrequin, connectique et cible mécanique.","Check crankshaft sensor, connector and mechanical target.","Kurbelwellensensor, Stecker und Geberrad prüfen.","Controllare sensore albero motore, connettore e ruota fonica.","Comprobar sensor del cigüeñal, conector y rueda fónica.","Verificar sensor da cambota, ficha e roda fónica.","Controleer krukassensor, stekker en triggerwiel.","クランクセンサー、コネクター、ターゲットを確認。");break;
+            case StartEvidence::PrimarySynchronized:
+                startText=tb("Régime et synchronisation primaire reçus","RPM and primary synchronization received","Drehzahl und Primärsynchronisation empfangen","Giri e sincronizzazione primaria ricevuti","RPM y sincronización primaria recibidas","RPM e sincronização primária recebidas","Toerental en primaire synchronisatie ontvangen","回転数と一次同期を受信");
+                advice=tb("Poursuivre les contrôles d'alimentation carburant, d'allumage et de compression si le moteur ne part pas.","If the engine does not start, continue fuel supply, ignition and compression checks.","Bei Nichtstart Kraftstoffversorgung, Zündung und Kompression prüfen.","Se il motore non parte, controllare alimentazione carburante, accensione e compressione.","Si no arranca, comprobar combustible, encendido y compresión.","Se não pegar, verificar combustível, ignição e compressão.","Controleer bij niet starten brandstoftoevoer, ontsteking en compressie.","始動しない場合は燃料供給、点火、圧縮を確認。");break;
+            default:
+                startText=QStringLiteral("--");
+                advice=tb("Observer pendant une tentative de démarrage ; données fraîches nécessaires.","Observe during a start attempt; fresh readings required.","Beim Startversuch beobachten; aktuelle Daten erforderlich.","Osservare durante l'avviamento; servono dati recenti.","Observar durante el arranque; se requieren datos recientes.","Observar durante o arranque; são necessários dados recentes.","Observeer tijdens startpoging; actuele gegevens vereist.","始動試行中に観察。新しいデータが必要。");break;
+            }
+            addCheck(tb("Diagnostic du démarrage","Starting diagnosis","Startdiagnose","Diagnosi avviamento","Diagnóstico de arranque","Diagnóstico de arranque","Startdiagnose","始動診断"),startText,startText==QStringLiteral("--")?unavailable:observed,advice);
+        }
         // A matching advertised calibration name only selects documentary
         // reference values; it never confirms the ECU's calibration bytes.
         const auto reference=MemsStructuredSample::miniMpiReference2J(values,now);
