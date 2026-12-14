@@ -45,6 +45,8 @@ private:
     QTableWidget *m_checks;
     QPlainTextEdit *m_report;
     QPushButton *m_export;
+    QPushButton *m_testBook;
+    void runTestBookSensor();
     Mems16Na::SessionEvidence m_naEvidence;
     Mems16Na::SessionEvidence m_observationIdentity;
     void checkObservationIdentity(const Mems16Na::SessionEvidence *evidence);

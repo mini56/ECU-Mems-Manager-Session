@@ -3,6 +3,10 @@
 
 #include <QDateTime>
 #include <QTimer>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QInputDialog>
+#include "testbook2jsensors.h"
 #include <QApplication>
 #include <QFile>
 #include <QFileDialog>
@@ -95,6 +99,7 @@ QString stateFor(bool ok, bool warn = false)
 }
 }
 
+static QString tbTitle();
 DiagnosticPanel::DiagnosticPanel(QWidget *parent) : QWidget(parent)
 {
     QVBoxLayout *root = new QVBoxLayout(this);
@@ -108,6 +113,11 @@ DiagnosticPanel::DiagnosticPanel(QWidget *parent) : QWidget(parent)
     m_score->setFont(scoreFont);
     top->addWidget(m_status, 1);
     top->addWidget(m_score);
+    m_testBook=new QPushButton(tbTitle(),this);
+    m_testBook->setObjectName(QStringLiteral("testBook2JSensors"));
+    m_testBook->hide();m_testBook->setEnabled(false);
+    top->addWidget(m_testBook);
+    connect(m_testBook,&QPushButton::clicked,this,&DiagnosticPanel::runTestBookSensor);
     root->addLayout(top);
 
     m_checks = new QTableWidget(0, 4, this);
@@ -224,6 +234,7 @@ void DiagnosticPanel::endNaSession()
     m_naEvidence.reset();m_observationIdentity.reset();
     m_mems2jValues.clear();
     m_mems2jFaults.clear();
+    m_testBook->hide();m_testBook->setEnabled(false);
     m_showing2J=false;
     m_haveData=false;
     m_checks->setRowCount(0);
@@ -731,6 +742,9 @@ void DiagnosticPanel::update2JData(const QVariantMap &values, const QStringList 
         return;
     }
     refreshExportButton();
+    m_testBook->setText(tbTitle());
+    m_testBook->setVisible(family==QStringLiteral("MEMS 2J"));
+    m_testBook->setEnabled(family==QStringLiteral("MEMS 2J"));
     rebuildStructured();
 }
 
@@ -739,6 +753,8 @@ void DiagnosticPanel::showOfflinePresentation(const QString &family)
     endNaSession();
     if(family==QStringLiteral("MEMS 2J")||family==QStringLiteral("MEMS 3")){
         m_structuredEcuName=family;
+        m_testBook->setText(tbTitle());
+        m_testBook->setVisible(family==QStringLiteral("MEMS 2J"));
         rebuildStructured(true);
         m_report->clear();
     }else m_status->setText(family+QStringLiteral(" — ")+I18n::text(6803));
@@ -1042,6 +1058,7 @@ void DiagnosticPanel::resetCoolantTest()
 void DiagnosticPanel::invalidateCoolantTest(bool /*connectionLost*/)
 {
     m_coolantConnected=false;m_coolantFresh.invalidate();
+    m_testBook->setEnabled(false);
     m_sensorObservation.reset();m_passive.reset();resetReceivedSensors();m_naEvidence.discardPair();
     if(m_haveData){
         const QString stale=I18n::text(2974001);
@@ -1132,4 +1149,107 @@ QString DiagnosticPanel::buildNaReport() const
     lines<<m_score->text();
     lines<<I18n::text(6890).trimmed();
     return lines.join(QLatin1Char('\n'));
+}
+
+// Only the newly requested TestBook guided tests use these strings.
+static QString tb(const char *fr,const char *en,const char *de,const char *it,const char *es,const char *pt,const char *nl,const char *ja)
+{
+    const auto l=I18n::language();
+    return QString::fromUtf8(l=="fr"?fr:l=="de"?de:l=="it"?it:l=="es"?es:l=="pt"?pt:l=="nl"?nl:l=="ja"?ja:en);
+}
+static QString tbTitle(){return tb("Tests guidés TestBook","TestBook guided tests","TestBook-geführte Tests","Test guidati TestBook","Pruebas guiadas TestBook","Testes guiados TestBook","TestBook-geleide tests","TestBook ガイドテスト");}
+static QString tbIncomplete(){return tb("Test incomplet : aucune conclusion.","Incomplete test: no conclusion.","Test unvollständig: keine Schlussfolgerung.","Test incompleto: nessuna conclusione.","Prueba incompleta: sin conclusión.","Teste incompleto: sem conclusão.","Test onvolledig: geen conclusie.","テスト未完了：判定なし。");}
+void DiagnosticPanel::runTestBookSensor()
+{
+    using namespace TestBook2JSensors;
+    if(!m_showing2J||m_structuredEcuName!=QStringLiteral("MEMS 2J")||!diagnosticFresh())return;
+    const QStringList choices={
+        tb("Test MAP","MAP test","MAP-Test","Test MAP","Prueba MAP","Teste MAP","MAP-test","MAP テスト")+QStringLiteral(" — DDBR5101"),
+        tb("Test potentiomètre papillon","Throttle potentiometer test","Drosselklappenpotentiometer-Test","Test potenziometro farfalla","Prueba potenciómetro mariposa","Teste potenciómetro borboleta","Gaskleppotentiometertest","スロットルポテンショメータテスト")+QStringLiteral(" — DDBR5704"),
+        tb("Test circuit capteur vilebrequin","Crankshaft sensor circuit test","Kurbelwellensensor-Stromkreistest","Test circuito sensore albero motore","Prueba circuito sensor cigüeñal","Teste circuito sensor cambota","Krukassensorcircuittest","クランク角センサー回路テスト")+QStringLiteral(" — DDBR5305")};
+    bool chosen=false;
+    const auto choice=QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
+    if(!chosen)return;
+    const int kind=choices.indexOf(choice);
+    if(kind<0)return;
+    Vehicle vehicle=Vehicle::Mini;
+    if(kind==0){
+        const QStringList profiles={QStringLiteral("Mini (32–48 kPa)"),QStringLiteral("R3R8 (34–44 kPa)"),QStringLiteral("R17KV6 (30–50 kPa)")};
+        const auto profile=QInputDialog::getItem(this,choice,tb("Sélectionner le véhicule réel","Select actual vehicle","Tatsächliches Fahrzeug wählen","Selezionare il veicolo effettivo","Seleccionar vehículo real","Selecionar veículo real","Kies werkelijk voertuig","実車を選択"),profiles,0,false,&chosen);
+        if(!chosen)return;
+        const int index=profiles.indexOf(profile);if(index<0)return;
+        vehicle=static_cast<Vehicle>(index);
+    }
+    const QString safety=tb("Véhicule immobilisé, frein de stationnement serré, point mort ou P, zone ventilée. Ne pas conduire pendant le test.","Vehicle stationary, parking brake applied, neutral or P, ventilated area. Do not drive during test.","Fahrzeug steht, Feststellbremse angezogen, Leerlauf oder P, belüfteter Bereich. Nicht fahren.","Veicolo fermo, freno di stazionamento inserito, folle o P, area ventilata. Non guidare.","Vehículo inmóvil, freno de estacionamiento aplicado, punto muerto o P, zona ventilada. No conducir.","Veículo parado, travão de estacionamento acionado, ponto morto ou P, área ventilada. Não conduzir.","Voertuig stil, parkeerrem aangetrokken, neutraal of P, geventileerde ruimte. Niet rijden.","車両を停止し、駐車ブレーキをかけ、N または P、換気を確保。走行しないでください。");
+    const QString instruction=kind==0?
+        tb("Moteur au ralenti, papillon fermé, climatisation et consommateurs coupés. Maintenir ces conditions pendant 10 secondes.","Engine idling, throttle closed, A/C and electrical loads off. Maintain for 10 seconds.","Motor im Leerlauf, Drosselklappe geschlossen, Klimaanlage und Verbraucher aus. 10 Sekunden halten.","Motore al minimo, farfalla chiusa, climatizzatore e utenze spenti. Mantenere 10 secondi.","Motor al ralentí, mariposa cerrada, climatización y consumidores apagados. Mantener 10 segundos.","Motor ao ralenti, borboleta fechada, ar condicionado e consumidores desligados. Manter 10 segundos.","Motor stationair, gasklep gesloten, airco en verbruikers uit. Houd 10 seconden aan.","アイドル、スロットル閉、エアコンと電装負荷オフ。10 秒維持。"):
+        kind==1?
+        tb("Contact mis, moteur arrêté. Après démarrage du test, enfoncer lentement la pédale à fond puis la relâcher. Terminer après le cycle complet.","Ignition on, engine stopped. After starting test, slowly press pedal fully and release. Finish after complete cycle.","Zündung an, Motor aus. Nach Testbeginn Pedal langsam ganz drücken und loslassen. Nach vollem Zyklus beenden.","Quadro acceso, motore fermo. Dopo avvio test premere lentamente a fondo il pedale e rilasciarlo. Terminare dopo il ciclo completo.","Contacto puesto, motor parado. Tras iniciar, pisar lentamente a fondo y soltar. Terminar tras el ciclo completo.","Ignição ligada, motor parado. Após iniciar, pressionar lentamente o pedal a fundo e soltar. Terminar após o ciclo completo.","Contact aan, motor uit. Na starten test pedaal langzaam volledig indrukken en loslaten. Beëindig na volledige cyclus.","イグニッション ON、エンジン停止。開始後ペダルをゆっくり全開にし、戻す。完了後終了。"):
+        tb("Observer le régime et la synchronisation pendant un essai de démarrage normal. Si le moteur ne démarre pas, ne pas maintenir le démarreur plus de 3 secondes. Les lectures TestBook 4051/4052 ne sont pas identifiées : observation complémentaire uniquement.","Observe RPM and synchronization during a normal start attempt. If engine does not start, do not crank longer than 3 seconds. TestBook readings 4051/4052 are unidentified: supplementary observation only.","Drehzahl und Synchronisation beim normalen Start beobachten. Falls kein Start, höchstens 3 Sekunden anlassen. TestBook 4051/4052 nicht identifiziert: nur ergänzende Beobachtung.","Osservare giri e sincronizzazione durante un avviamento normale. Se non parte, non azionare il motorino oltre 3 secondi. Letture 4051/4052 non identificate: sola osservazione complementare.","Observar RPM y sincronización durante un arranque normal. Si no arranca, no accionar más de 3 segundos. Lecturas 4051/4052 no identificadas: solo observación complementaria.","Observar RPM e sincronização durante um arranque normal. Se não arrancar, não acionar mais de 3 segundos. Leituras 4051/4052 não identificadas: apenas observação complementar.","Observeer toerental en synchronisatie bij normaal starten. Indien motor niet start, maximaal 3 seconden starten. TestBook 4051/4052 niet geïdentificeerd: alleen aanvullende observatie.","通常の始動時の回転数と同期を観察。始動しない場合はクランキングを 3 秒以内に。4051/4052 は未特定：補助観察のみ。");
+    if(QMessageBox::question(this,choice,safety+QStringLiteral("\n\n")+instruction,QMessageBox::Ok|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Ok)return;
+    if(!m_showing2J||m_structuredEcuName!=QStringLiteral("MEMS 2J")||!diagnosticFresh())return;
+    const auto now=[](){return QDateTime::currentMSecsSinceEpoch();};
+    const QString key=kind==0?QStringLiteral("map_kpa"):kind==1?QStringLiteral("throttle_deg"):QStringLiteral("rpm");
+    if(kind==0&&mapFault(m_mems2jValues,now())!=MapFault::Clear){
+        QMessageBox::information(this,choice,tb("Test MAP inhibé : défaut MAP ou état des défauts non confirmé.","MAP test inhibited: MAP fault or fault status unconfirmed.","MAP-Test gesperrt: MAP-Fehler oder Fehlerstatus unbestätigt.","Test MAP inibito: guasto MAP o stato non confermato.","Prueba MAP inhibida: fallo MAP o estado no confirmado.","Teste MAP inibido: avaria MAP ou estado não confirmado.","MAP-test geblokkeerd: MAP-storing of status onbevestigd.","MAP テスト禁止：MAP 故障または故障状態未確認。"));return;
+    }
+    Reading rpm;
+    if(kind!=2&&(!reading(m_mems2jValues,QStringLiteral("rpm"),now(),rpm)||(kind==0?rpm.value<=0:rpm.value!=0))){
+        QMessageBox::information(this,choice,tbIncomplete());return;
+    }
+    QDialog dialog(this);dialog.setWindowTitle(choice);
+    QVBoxLayout layout(&dialog);
+    QLabel instructions(instruction,&dialog);instructions.setWordWrap(true);layout.addWidget(&instructions);
+    QLabel live(QStringLiteral("--"),&dialog);layout.addWidget(&live);
+    QDialogButtonBox buttons(QDialogButtonBox::Cancel,&dialog);layout.addWidget(&buttons);
+    auto *finish=buttons.addButton(tb("Terminer","Finish","Beenden","Termina","Finalizar","Terminar","Voltooien","終了"),QDialogButtonBox::AcceptRole);
+    finish->setEnabled(false);
+    connect(finish,&QPushButton::clicked,&dialog,&QDialog::accept);
+    connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+    Series series,primary,secondary,loss;
+    auto baseline=[&](Series &s,const QString &k){s.begin(MemsStructuredSample::fieldReceiptSequence(m_mems2jValues,k));};
+    baseline(series,key);baseline(primary,QStringLiteral("primary_sync"));baseline(secondary,QStringLiteral("secondary_sync"));baseline(loss,QStringLiteral("sync_loss_logged"));
+    QElapsedTimer elapsed;elapsed.start();QTimer timer;timer.setInterval(100);
+    bool interrupted=false,automatic=false;
+    connect(&timer,&QTimer::timeout,&dialog,[&](){
+        const auto t=now();
+        if(!m_showing2J||m_structuredEcuName!=QStringLiteral("MEMS 2J")||!diagnosticFresh()){
+            interrupted=true;dialog.reject();return;
+        }
+        if(kind==0&&mapFault(m_mems2jValues,t)!=MapFault::Clear){interrupted=true;dialog.reject();return;}
+        Reading r,engine;
+        if(kind!=2&&reading(m_mems2jValues,QStringLiteral("rpm"),t,engine)&&(kind==0?engine.value<=0:engine.value!=0)){
+            interrupted=true;dialog.reject();return;
+        }
+        if(reading(m_mems2jValues,key,t,r)){
+            if(kind==2||reading(m_mems2jValues,QStringLiteral("rpm"),t,engine))series.add(r);
+        }
+        if(kind==2){
+            const auto collect=[&](Series &s,const char *k){Reading v;if(reading(m_mems2jValues,QString::fromLatin1(k),t,v))s.add(v);};
+            collect(primary,"primary_sync");collect(secondary,"secondary_sync");collect(loss,"sync_loss_logged");
+        }
+        const QString unit=kind==0?QStringLiteral(" kPa"):kind==1?QStringLiteral(" °"):QStringLiteral(" rpm");
+        live.setText(QStringLiteral("%1 ms | n=%2 | min=%3 | max=%4%5").arg(elapsed.elapsed()).arg(series.count)
+            .arg(series.count?QString::number(series.minimum,'f',2):QStringLiteral("--"))
+            .arg(series.count?QString::number(series.maximum,'f',2):QStringLiteral("--")).arg(unit));
+        if(series.interrupted){interrupted=true;dialog.reject();return;}
+        finish->setEnabled(kind!=0&&series.current(t));
+        if(kind==0&&series.last-series.start>=10000&&series.current(t)){automatic=true;dialog.accept();return;}
+        if(elapsed.elapsed()>30000){interrupted=true;dialog.reject();}
+    });
+    timer.start();const int outcome=dialog.exec();timer.stop();
+    if(interrupted){QMessageBox::information(this,choice,tbIncomplete());return;}
+    if(outcome!=QDialog::Accepted)return;
+    const auto t=now();
+    if(kind==2){
+        const auto observed=[](const Series &s){return s.count&&!s.interrupted?QStringLiteral("%1 / %2").arg(s.minimum).arg(s.maximum):QStringLiteral("--");};
+        QMessageBox::information(this,choice,tbIncomplete()+QStringLiteral("\n\nRPM max: %1\n61/11 primary sync (min/max): %2\n61/11 secondary sync (min/max): %3\n61/11 sync loss logged (min/max): %4")
+            .arg(series.count?QString::number(series.maximum):QStringLiteral("--")).arg(observed(primary)).arg(observed(secondary)).arg(observed(loss)));return;
+    }
+    const auto verdict=kind==0?(automatic?mapVerdict(series,vehicle,mapFault(m_mems2jValues,t),t):Verdict::Incomplete):throttleVerdict(series,true,t);
+    const QString result=verdict==Verdict::Within?
+        tb("Mesure dans la référence constructeur.","Measurement within manufacturer reference.","Messwert im Herstellerreferenzbereich.","Misura nel riferimento del costruttore.","Medida dentro de referencia del fabricante.","Medição dentro da referência do fabricante.","Meting binnen fabrieksreferentie.","測定値はメーカー基準内。"):
+        verdict==Verdict::Outside?
+        tb("Mesure hors référence : contrôler le circuit et la mécanique.","Measurement outside reference: check circuit and mechanics.","Messwert außerhalb der Referenz: Stromkreis und Mechanik prüfen.","Misura fuori riferimento: controllare circuito e meccanica.","Medida fuera de referencia: comprobar circuito y mecánica.","Medição fora da referência: verificar circuito e mecânica.","Meting buiten referentie: controleer circuit en mechaniek.","基準外：回路と機械系を点検。"):tbIncomplete();
+    QMessageBox::information(this,choice,result+QStringLiteral("\n%1 %2").arg(kind==0?series.mean():series.maximum,0,'f',2).arg(kind==0?QStringLiteral("kPa"):QStringLiteral("°")));
 }

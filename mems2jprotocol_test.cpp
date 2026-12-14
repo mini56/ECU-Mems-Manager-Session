@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cstdio>
 #include "mems2jprotocol.h"
+#include "testbook2jsensors.h"
 #include "ecureconnectpolicy.h"
 #include "mems_structured_sample_qt.h"
 
@@ -5893,6 +5894,22 @@ int main(int argc, char **argv)
         const auto record=MemsStructuredSample::readReceivedEvidenceJson(MemsStructuredSample::receivedEvidenceJson(samples));
         ok&=require(record.value("_measurement_available").toMap()==samples.value("_measurement_available").toMap(),
             "acquisition metadata retained in existing journal");
+    }
+    {
+        using namespace TestBook2JSensors;
+        Series s;s.begin(10);
+        s.add({99,1000,10});
+        for(int i=0;i<=10;++i)s.add({40,1000+i*1000,qulonglong(11+i)});
+        s.add({99,11000,21});
+        ok&=require(s.count==11&&s.mean()==40&&mapVerdict(s,Vehicle::Mini,MapFault::Clear,11000)==Verdict::Within,"TestBook MAP: fresh distinct receipts, 10 seconds, Mini limits");
+        ok&=require(mapVerdict(s,Vehicle::Mini,MapFault::Present,11000)==Verdict::Incomplete&&mapVerdict(s,Vehicle::Mini,MapFault::Clear,15000)==Verdict::Incomplete,"TestBook MAP: fault or stale result inhibits");
+        Series wide;wide.add({46,1000,1});for(int i=1;i<=10;++i)wide.add({46,1000+i*1000,qulonglong(i+1)});
+        ok&=require(mapVerdict(wide,Vehicle::Mini,MapFault::Clear,11000)==Verdict::Within&&mapVerdict(wide,Vehicle::R3R8,MapFault::Clear,11000)==Verdict::Outside,"TestBook MAP: vehicle-dependent reference");
+        Series t;t.add({0,1000,1});t.add({84.5,2000,2});
+        ok&=require(throttleVerdict(t,true,2000)==Verdict::Indeterminate&&throttleVerdict(t,false,2000)==Verdict::Incomplete,"TestBook TPS: ambiguous fractional threshold and incomplete cycle");
+        t.add({85,3000,3});t.add({0,4000,4});
+        ok&=require(throttleVerdict(t,true,4000)==Verdict::Within,"TestBook TPS: maximum 85 degrees");
+        t.add({90,8000,5});ok&=require(t.interrupted&&throttleVerdict(t,true,8000)==Verdict::Incomplete,"TestBook TPS: acquisition gap rejected");
     }
     if(ok) {
         std::fprintf(stdout, "PASS MEMS 2J frames, authentication, measurements and Mini fault flags\n");
