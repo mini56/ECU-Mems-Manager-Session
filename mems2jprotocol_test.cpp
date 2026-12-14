@@ -1265,11 +1265,14 @@ int main(int argc, char **argv)
             learnedSettingStepRequest(0xc5,-1,QByteArray::fromHex("613a800000000000"),&target,&failure).isEmpty()&&failure==O::Limit&&
             learnedSettingStepRequest(0xc5,+1,before.left(6),&target,&failure).isEmpty()&&failure==O::BeforeUnavailable,
             "2J settings no overflow or write from incomplete read");
-        ok&=require(learnedSettingStepRequest(0xc6,+1,mapper,&target,&failure,true)==QByteArray::fromHex("31c6001c")&&target==28&&
-            learnedSettingStepRequest(0xc6,-1,mapper,&target,&failure,true)==QByteArray::fromHex("31c6ffea")&&target==-22&&
-            learnedSettingStepRequest(0xc6,+1,QByteArray::fromHex("613a000000c80000"),&target,&failure,true).isEmpty()&&failure==O::Limit&&
-            learnedSettingStepRequest(0xc5,+1,mapper,&target,&failure,true).isEmpty(),
-            "DDBR5202 guided C6 25 RPM only, bounded manual range, other setters unchanged");
+        ok&=require(guidedIdleTargetValid(50,true)&&!guidedIdleTargetValid(75,true)&&
+            guidedIdleTargetValid(200,false)&&!guidedIdleTargetValid(225,false)&&!guidedIdleTargetValid(-25,false)&&!guidedIdleTargetValid(26,false)&&
+            learnedSettingStepRequest(0xc6,25,mapper,&target,&failure,true)==QByteArray::fromHex("31c60019")&&target==25&&
+            learnedSettingStepRequest(0xc6,0,mapper,&target,&failure,true)==QByteArray::fromHex("31c60000")&&target==0&&
+            learnedSettingStepRequest(0xc6,200,mapper,&target,&failure,true)==QByteArray::fromHex("31c600c8")&&target==200&&
+            learnedSettingStepRequest(0xc6,-25,mapper,&target,&failure,true).isEmpty()&&
+            learnedSettingStepRequest(0xc5,25,mapper,&target,&failure,true).isEmpty(),
+            "DDBR5202 absolute C6 offset; automatic gearbox 0-50, manual 0-200, 25 rpm increments");
         const auto run=[&](S mutation,const QByteArray &ack,S verify,const QByteArray &after,bool firstValid=true){
             QList<QByteArray> requests;
             auto result=adjustLearnedSetting2J(0xc6,+1,[&](const QByteArray &request,const QByteArray &,int,QByteArray *response,bool *sent){

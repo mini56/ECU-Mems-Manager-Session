@@ -938,16 +938,16 @@ quint64 MEMSInterface::request2JRomChecksum(bool confirmed)
     return m_discrete2JToken;
 }
 
-quint64 MEMSInterface::request2JIdleCorrection(int direction,bool confirmed)
+quint64 MEMSInterface::request2JIdleCorrection(int target,bool automaticGearbox,bool confirmed)
 {
     QMutexLocker lock(&m_discrete2JMutex);
-    if(!confirmed||(direction!=1&&direction!=-1)||ecuFamily()!=MemsEcuFamily::Mems2J||
+    if(!confirmed||!Mems2JProtocol::guidedIdleTargetValid(target,automaticGearbox)||ecuFamily()!=MemsEcuFamily::Mems2J||
        diagnosticMode()!=MemsDiagnosticMode::Normal||m_connectedState.loadAcquire()==0||
        m_disconnectRequested.loadAcquire()!=0||m_shutdownRequested.loadAcquire()!=0||
        m_discrete2JToken!=0||m_instrumentRequest.loadAcquire()!=0||m_mappedInjectionRequested.loadAcquire()!=0)return 0;
     if(++m_discrete2JSequence==0)++m_discrete2JSequence;
     m_discrete2JToken=m_discrete2JSequence;m_discrete2JId=0xc6;
-    m_idleCorrection2JDirection=direction;m_discrete2JCancelled=false;
+    m_idleCorrection2JTarget=target;m_discrete2JCancelled=false;
     return m_discrete2JToken;
 }
 
@@ -1036,7 +1036,7 @@ void MEMSInterface::service2JDiscreteTest()
     bool forcedOn=false;
     int purgeDuty=0;
     int maintenanceChannel=0,maintenanceTopology=0;
-    int idleCorrectionDirection=0;
+    int idleCorrectionTarget=0;
     bool iacRelative=false;
     int iacRequested=0;
     QString iacLogPath,immobiliserLogPath;
@@ -1047,7 +1047,7 @@ void MEMSInterface::service2JDiscreteTest()
         forcedOn=m_discrete2JForcedOn;
         purgeDuty=m_purge2JDuty;
         maintenanceChannel=m_maintenance2JChannel;maintenanceTopology=m_maintenance2JTopology;
-        idleCorrectionDirection=m_idleCorrection2JDirection;
+        idleCorrectionTarget=m_idleCorrection2JTarget;
         iacRelative=m_iac2JRelative;iacRequested=m_iac2JRequested;
         if(id==0xb2)iacLogPath=m_iac2JLogPath;
         if(id==Mems2JProtocol::immobiliserStatusObservationId()||id==Mems2JProtocol::immobiliserAssociationId())
@@ -1106,12 +1106,12 @@ void MEMSInterface::service2JDiscreteTest()
         const auto prior=mems2jValues();
         QVariantMap after=prior;
         if(!cancelled()&&m_mems2j&&ecuFamily()==MemsEcuFamily::Mems2J&&diagnosticMode()==MemsDiagnosticMode::Normal){
-            result=m_mems2j->adjustLearnedSetting(id,idleCorrectionDirection,cancelled,LearnedSettingsOperation::GuidedIdleStep);
+            result=m_mems2j->adjustLearnedSetting(id,idleCorrectionTarget,cancelled,LearnedSettingsOperation::GuidedIdleTarget);
             after=m_mems2j->values();
             QMutexLocker locker(&m_dataMutex);m_mems2jValues=after;m_mems2jFaults=m_mems2j->faults();
         }
         QVariantMap report{{QStringLiteral("outcome"),int(result.outcome)},
-            {QStringLiteral("target_rpm"),result.target},{QStringLiteral("delta_rpm"),25*idleCorrectionDirection},
+            {QStringLiteral("target_rpm"),result.target},{QStringLiteral("requested_rpm"),idleCorrectionTarget},
             {QStringLiteral("before_hex"),QString::fromLatin1(result.before.toHex())},
             {QStringLiteral("ack_hex"),QString::fromLatin1(result.ack.toHex())},
             {QStringLiteral("after_hex"),QString::fromLatin1(result.after.toHex())},
@@ -1122,7 +1122,7 @@ void MEMSInterface::service2JDiscreteTest()
             if(result.recoveryRequired||(m_mems2j&&m_mems2j->manualReconnectRequiredAfterActuation())){
                 report.insert(QStringLiteral("recovery_required"),true);m_stopPolling=true;m_connectedState.storeRelease(0);
             }
-            m_discrete2JToken=0;m_discrete2JCancelled=false;m_idleCorrection2JDirection=0;
+            m_discrete2JToken=0;m_discrete2JCancelled=false;m_idleCorrection2JTarget=0;
         }
         if(MemsStructuredSample::hasNewEvidence(after,prior)){
             if(report.value(QStringLiteral("interrupted")).toBool()||m_stopPolling)publishTerminalEvidence(after,QStringLiteral("MEMS2J"));
@@ -1131,8 +1131,8 @@ void MEMSInterface::service2JDiscreteTest()
                 emit structuredDiagnosticReceipt(record,QStringLiteral("MEMS2J"),m_mems2j->faults());
             }
         }
-        emit resetCommandDiagnostic(QStringLiteral("DDBR5202 C6 delta=%1 outcome=%2 target=%3 before=%4 ack=%5 after=%6 interrupted=%7 recovery=%8")
-            .arg(25*idleCorrectionDirection).arg(int(result.outcome)).arg(result.target)
+        emit resetCommandDiagnostic(QStringLiteral("DDBR5202 C6 requested=%1 outcome=%2 target=%3 before=%4 ack=%5 after=%6 interrupted=%7 recovery=%8")
+            .arg(idleCorrectionTarget).arg(int(result.outcome)).arg(result.target)
             .arg(QString::fromLatin1(result.before.toHex()),QString::fromLatin1(result.ack.toHex()),QString::fromLatin1(result.after.toHex()))
             .arg(report.value(QStringLiteral("interrupted")).toBool()).arg(report.value(QStringLiteral("recovery_required")).toBool()));
         emit discrete2JTestFinished(token,int(id),report);

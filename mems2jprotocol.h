@@ -1778,7 +1778,10 @@ enum class LearnedSettingOutcome {
     ReadbackUnconfirmed, Confirmed, ResetReadbackUnconfirmed, ResetAdaptationsConfirmed,
     SaveRequested, ResetCorrectionsConfirmed, ResetCorrectionsIncomplete
 };
-enum class LearnedSettingsOperation { Step, Save, ResetCorrections, GuidedIdleStep };
+enum class LearnedSettingsOperation { Step, Save, ResetCorrections, GuidedIdleTarget };
+inline bool guidedIdleTargetValid(int target,bool automaticGearbox){
+    return target>=0&&target<=(automaticGearbox?50:200)&&target%25==0;
+}
 struct LearnedSettingResult {
     LearnedSettingOutcome outcome=LearnedSettingOutcome::NotSent;
     QByteArray before,after,ack;
@@ -1795,7 +1798,7 @@ inline QByteArray learnedSettingStepRequest(quint8 id,int direction,const QByteA
                                           LearnedSettingOutcome *failure,bool guidedIdle=false){
     if(failure)*failure=LearnedSettingOutcome::NotSent;
     const int offset=learnedSettingOffset(id);
-    if(offset<0||(direction!=1&&direction!=-1)||(guidedIdle&&id!=0xc6))return {};
+    if(offset<0||(guidedIdle?(id!=0xc6||!guidedIdleTargetValid(direction,false)):(direction!=1&&direction!=-1)))return {};
     if(!fullLearnedSettings(before)){
         if(failure)*failure=LearnedSettingOutcome::BeforeUnavailable;return {};
     }
@@ -1804,9 +1807,9 @@ inline QByteArray learnedSettingStepRequest(quint8 id,int direction,const QByteA
     }
     const auto raw=u16(before,offset);
     const int current=raw<0x8000u?int(raw):int(raw)-65536;
-    // DDBR5202 manual-step adaptation: 25 RPM, separate from the legacy one-count controls.
-    const int requested=current+direction*(guidedIdle?25:1);
-    if(requested<-32768||requested>32767||(guidedIdle&&(requested<-200||requested>200))){
+    // DDBR5202 selects an absolute nonnegative offset, not a relative step.
+    const int requested=guidedIdle?direction:current+direction;
+    if(requested<-32768||requested>32767){
         if(failure)*failure=LearnedSettingOutcome::Limit;return {};
     }
     if(target)*target=requested;
@@ -1827,7 +1830,7 @@ inline LearnedSettingResult adjustLearnedSetting2J(quint8 id,int direction,Excha
     using O=LearnedSettingOutcome;
     using S=ReplyStatus;
     LearnedSettingResult result;
-    if(learnedSettingOffset(id)<0||(direction!=1&&direction!=-1)||(guidedIdle&&id!=0xc6)||stop())return result;
+    if(learnedSettingOffset(id)<0||(guidedIdle?(id!=0xc6||!guidedIdleTargetValid(direction,false)):(direction!=1&&direction!=-1))||stop())return result;
     const QByteArray read=QByteArray::fromHex("213a"),prefix=QByteArray::fromHex("613a");
     bool sent=false;
     const auto initial=exchange(read,prefix,400,&result.before,&sent);
@@ -4429,7 +4432,7 @@ public:
                 }
                 return status;
             };
-        const bool guidedIdle=operation==LearnedSettingsOperation::GuidedIdleStep;
+        const bool guidedIdle=operation==LearnedSettingsOperation::GuidedIdleTarget;
         const auto result=(operation==LearnedSettingsOperation::Step||guidedIdle)?
             adjustLearnedSetting2J(id,direction,settingExchange,stop,guidedIdle):
             manageLearnedSettings2J(operation,settingExchange,stop);

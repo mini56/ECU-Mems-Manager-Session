@@ -1173,7 +1173,7 @@ void DiagnosticPanel::runTestBookSensor()
         tb("Test individuel injecteurs","Individual injector test","Einzelinjektortest","Test singolo iniettore","Prueba individual de inyectores","Teste individual de injetores","Individuele injectortest","インジェクター個別テスト")+QStringLiteral(" — DDBR4101"),
         tb("Test batterie","Battery test","Batterietest","Test batteria","Prueba batería","Teste bateria","Accutest","バッテリーテスト")+QStringLiteral(" — DDBR3907"),
         tb("Test sonde lambda","Oxygen sensor test","Lambdasondentest","Test sonda lambda","Prueba sonda lambda","Teste sonda lambda","Lambdasondetest","酸素センサーテスト")+QStringLiteral(" — DDBR5405"),
-        tb("Correction manuelle du régime de ralenti","Manual idle speed correction","Manuelle Leerlaufkorrektur","Correzione manuale regime minimo","Corrección manual del ralentí","Correção manual do ralenti","Handmatige stationaircorrectie","手動アイドル回転補正")+QStringLiteral(" — DDBR5202")};
+        tb("Correction du régime de ralenti","Idle speed correction","Leerlaufkorrektur","Correzione regime minimo","Corrección del ralentí","Correção do ralenti","Stationaircorrectie","アイドル回転補正")+QStringLiteral(" — DDBR5202")};
     bool chosen=false;
     const auto choice=QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
     if(!chosen)return;
@@ -1463,22 +1463,30 @@ void DiagnosticPanel::runTestBookIdleCorrection(const QString &title)
         m_structuredEcuName==QStringLiteral("MEMS 2J")&&diagnosticFresh();};
     if(!ready())return;
     const auto instruction=tb(
-        "Adaptation manuelle : modifier la correction de consigne par pas de 25 tr/min, dans la plage -200 à +200 tr/min. Véhicule immobilisé, frein serré, point mort ou P, zone ventilée. Ne pas conduire. Ce réglage ne modifie pas la position de base du pas à pas et ne lance pas l'ajustement automatique TestBook.",
-        "Manual adaptation: change target correction in 25 rpm steps, within -200 to +200 rpm. Vehicle secured, parking brake applied, neutral or P, ventilated area. Do not drive. This does not change the learned stepper base position or start TestBook automatic adjustment.",
-        "Manuelle Anpassung: Sollwertkorrektur in 25-U/min-Schritten, Bereich -200 bis +200 U/min. Fahrzeug sichern, Feststellbremse, N oder P, belüften. Nicht fahren. Keine Änderung der Schrittmotor-Grundposition oder TestBook-Automatik.",
-        "Adattamento manuale: correzione in passi di 25 giri/min, da -200 a +200. Veicolo fermo, freno inserito, N o P, area ventilata. Non guidare. Non modifica la posizione base del motorino né avvia la regolazione automatica TestBook.",
-        "Adaptación manual: corrección en pasos de 25 rpm, de -200 a +200. Vehículo inmóvil, freno aplicado, N o P, zona ventilada. No conducir. No modifica la posición base ni inicia el ajuste automático TestBook.",
-        "Adaptação manual: correção em passos de 25 rpm, de -200 a +200. Veículo imobilizado, travão acionado, N ou P, zona ventilada. Não conduzir. Não altera a posição base nem inicia o ajuste automático TestBook.",
-        "Handmatige aanpassing: correctie in stappen van 25 rpm, -200 tot +200. Voertuig vastzetten, parkeerrem, N of P, ventilatie. Niet rijden. Wijzigt de basispositie niet en start geen automatische TestBook-afstelling.",
-        "手動補正：25 rpm 刻み、-200～+200 rpm。車両固定、駐車ブレーキ、N または P、換気。走行禁止。学習済み基準位置や TestBook 自動調整は変更しません。");
+        "Véhicule immobilisé, frein serré, point mort ou P, zone ventilée. Ne pas conduire. Un décalage non nul est réservé à la correction de résonances ou de charges électriques supplémentaires. Sélectionner la boîte réelle du véhicule.",
+        "Vehicle secured, parking brake applied, neutral or P, ventilated area. Do not drive. A nonzero offset is reserved for resonance or additional electrical loads. Select the actual gearbox.",
+        "Fahrzeug sichern, Feststellbremse, N oder P, belüften. Nicht fahren. Offset ungleich null nur bei Resonanzen oder zusätzlichen elektrischen Lasten. Tatsächliches Getriebe wählen.",
+        "Veicolo fermo, freno inserito, N o P, area ventilata. Non guidare. Offset non nullo solo per risonanze o carichi elettrici aggiuntivi. Selezionare il cambio reale.",
+        "Vehículo inmóvil, freno aplicado, N o P, zona ventilada. No conducir. Desfase no nulo solo para resonancias o cargas eléctricas adicionales. Seleccionar caja real.",
+        "Veículo imobilizado, travão acionado, N ou P, zona ventilada. Não conduzir. Offset não nulo apenas para ressonâncias ou cargas elétricas adicionais. Selecionar caixa real.",
+        "Voertuig vastzetten, parkeerrem, N of P, ventilatie. Niet rijden. Niet-nul offset alleen bij resonanties of extra elektrische belasting. Kies de werkelijke versnellingsbak.",
+        "車両固定、駐車ブレーキ、N または P、換気。走行禁止。ゼロ以外の補正は共振や追加電装負荷対策用。実車の変速機を選択。");
     bool chosen=false;
-    const QStringList choices{QStringLiteral("-25 rpm"),QStringLiteral("+25 rpm")};
-    const auto choice=QInputDialog::getItem(this,title,instruction,choices,0,false,&chosen);
-    if(!chosen||!ready())return;
-    const int direction=choices.indexOf(choice)==0?-1:1;
+    const QStringList gearboxes{
+        tb("Boîte manuelle","Manual gearbox","Schaltgetriebe","Cambio manuale","Caja manual","Caixa manual","Handbak","手動変速機"),
+        tb("Boîte automatique","Automatic gearbox","Automatikgetriebe","Cambio automatico","Caja automática","Caixa automática","Automaat","自動変速機")};
+    const auto gearbox=QInputDialog::getItem(this,title,instruction,gearboxes,0,false,&chosen);
+    if(!chosen||!ready()||!gearboxes.contains(gearbox))return;
+    const bool automatic=gearboxes.indexOf(gearbox)==1;
+    QStringList choices;
+    for(int rpm=0;rpm<=(automatic?50:200);rpm+=25)choices.append(QString::number(rpm)+QStringLiteral(" rpm"));
+    const auto choice=QInputDialog::getItem(this,title,
+        tb("Choisir la correction absolue (0 = remise à zéro)","Select absolute offset (0 = reset)","Absoluten Offset wählen (0 = Rückstellung)","Scegliere offset assoluto (0 = ripristino)","Elegir desfase absoluto (0 = reinicio)","Selecionar offset absoluto (0 = reposição)","Kies absolute offset (0 = reset)","絶対補正値を選択（0＝リセット）"),choices,0,false,&chosen);
+    if(!chosen||!ready()||!choices.contains(choice))return;
+    const int target=choices.indexOf(choice)*25;
     if(QMessageBox::question(this,title,tb("Confirmer cette modification unique ?","Confirm this single change?","Diese einzelne Änderung bestätigen?","Confermare questa singola modifica?","¿Confirmar este único cambio?","Confirmar esta alteração única?","Deze eenmalige wijziging bevestigen?","この1回の変更を確認しますか？")+QStringLiteral("\n")+choice,
         QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes||!ready())return;
-    const auto token=worker->request2JIdleCorrection(direction,true);
+    const auto token=worker->request2JIdleCorrection(target,automatic,true);
     if(!token){QMessageBox::information(this,title,tbIncomplete());return;}
     QDialog pending(this);pending.setWindowTitle(title);
     QVBoxLayout layout(&pending);
@@ -1497,7 +1505,7 @@ void DiagnosticPanel::runTestBookIdleCorrection(const QString &title)
         worker->cancel2JDiscreteTest(token);
         QMessageBox::information(this,title,tb("Modification non confirmée. Ne pas répéter sans contrôler la valeur relue.","Change unconfirmed. Do not repeat without checking readback.","Änderung unbestätigt. Nicht ohne Rücklesen wiederholen.","Modifica non confermata. Non ripetere senza rilettura.","Cambio no confirmado. No repetir sin relectura.","Alteração não confirmada. Não repetir sem releitura.","Wijziging onbevestigd. Niet herhalen zonder uitlezing.","変更未確認。再読取前に繰り返さないでください。"));return;
     }
-    EcuCommunicationLog::note(QStringLiteral("TestBook DDBR5202 manual C6 ")+QString::fromUtf8(QJsonDocument::fromVariant(report).toJson(QJsonDocument::Compact)));
+    EcuCommunicationLog::note(QStringLiteral("TestBook DDBR5202 absolute C6 ")+QString::fromUtf8(QJsonDocument::fromVariant(report).toJson(QJsonDocument::Compact)));
     using O=Mems2JProtocol::LearnedSettingOutcome;
     const auto outcome=static_cast<O>(report.value(QStringLiteral("outcome")).toInt());
     const bool confirmed=!report.value(QStringLiteral("interrupted")).toBool()&&!report.value(QStringLiteral("recovery_required")).toBool()&&outcome==O::Confirmed;
