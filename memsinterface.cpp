@@ -938,6 +938,19 @@ quint64 MEMSInterface::request2JRomChecksum(bool confirmed)
     return m_discrete2JToken;
 }
 
+quint64 MEMSInterface::request2JIdleCorrection(int direction,bool confirmed)
+{
+    QMutexLocker lock(&m_discrete2JMutex);
+    if(!confirmed||(direction!=1&&direction!=-1)||ecuFamily()!=MemsEcuFamily::Mems2J||
+       diagnosticMode()!=MemsDiagnosticMode::Normal||m_connectedState.loadAcquire()==0||
+       m_disconnectRequested.loadAcquire()!=0||m_shutdownRequested.loadAcquire()!=0||
+       m_discrete2JToken!=0||m_instrumentRequest.loadAcquire()!=0||m_mappedInjectionRequested.loadAcquire()!=0)return 0;
+    if(++m_discrete2JSequence==0)++m_discrete2JSequence;
+    m_discrete2JToken=m_discrete2JSequence;m_discrete2JId=0xc6;
+    m_idleCorrection2JDirection=direction;m_discrete2JCancelled=false;
+    return m_discrete2JToken;
+}
+
 quint64 MEMSInterface::request2JInstrumentExperiment(quint8 id,bool highMode,bool physicalPrecautionsConfirmed)
 {
     QMutexLocker lock(&m_discrete2JMutex);
@@ -1023,6 +1036,7 @@ void MEMSInterface::service2JDiscreteTest()
     bool forcedOn=false;
     int purgeDuty=0;
     int maintenanceChannel=0,maintenanceTopology=0;
+    int idleCorrectionDirection=0;
     bool iacRelative=false;
     int iacRequested=0;
     QString iacLogPath,immobiliserLogPath;
@@ -1033,6 +1047,7 @@ void MEMSInterface::service2JDiscreteTest()
         forcedOn=m_discrete2JForcedOn;
         purgeDuty=m_purge2JDuty;
         maintenanceChannel=m_maintenance2JChannel;maintenanceTopology=m_maintenance2JTopology;
+        idleCorrectionDirection=m_idleCorrection2JDirection;
         iacRelative=m_iac2JRelative;iacRequested=m_iac2JRequested;
         if(id==0xb2)iacLogPath=m_iac2JLogPath;
         if(id==Mems2JProtocol::immobiliserStatusObservationId()||id==Mems2JProtocol::immobiliserAssociationId())
@@ -1082,6 +1097,39 @@ void MEMSInterface::service2JDiscreteTest()
                 m_stopPolling=true;m_connectedState.storeRelease(0);
             }
             m_discrete2JToken=0;m_discrete2JCancelled=false;
+        }
+        emit discrete2JTestFinished(token,int(id),report);
+        return;
+    }
+    if(id==0xc6){
+        LearnedSettingResult result;
+        const auto prior=mems2jValues();
+        QVariantMap after=prior;
+        if(!cancelled()&&m_mems2j&&ecuFamily()==MemsEcuFamily::Mems2J&&diagnosticMode()==MemsDiagnosticMode::Normal){
+            result=m_mems2j->adjustLearnedSetting(id,idleCorrectionDirection,cancelled,LearnedSettingsOperation::GuidedIdleStep);
+            after=m_mems2j->values();
+            QMutexLocker locker(&m_dataMutex);m_mems2jValues=after;m_mems2jFaults=m_mems2j->faults();
+        }
+        QVariantMap report{{QStringLiteral("outcome"),int(result.outcome)},
+            {QStringLiteral("target_rpm"),result.target},{QStringLiteral("delta_rpm"),25*idleCorrectionDirection},
+            {QStringLiteral("before_hex"),QString::fromLatin1(result.before.toHex())},
+            {QStringLiteral("ack_hex"),QString::fromLatin1(result.ack.toHex())},
+            {QStringLiteral("after_hex"),QString::fromLatin1(result.after.toHex())},
+            {QStringLiteral("interrupted"),cancelled()}, {QStringLiteral("recovery_required"),result.recoveryRequired}};
+        {
+            QMutexLocker lock(&m_discrete2JMutex);
+            if(m_discrete2JCancelled)report.insert(QStringLiteral("interrupted"),true);
+            if(result.recoveryRequired||(m_mems2j&&m_mems2j->manualReconnectRequiredAfterActuation())){
+                report.insert(QStringLiteral("recovery_required"),true);m_stopPolling=true;m_connectedState.storeRelease(0);
+            }
+            m_discrete2JToken=0;m_discrete2JCancelled=false;m_idleCorrection2JDirection=0;
+        }
+        if(MemsStructuredSample::hasNewEvidence(after,prior)){
+            if(report.value(QStringLiteral("interrupted")).toBool()||m_stopPolling)publishTerminalEvidence(after,QStringLiteral("MEMS2J"));
+            else{
+                auto record=after;record.insert(QStringLiteral("_cycle_received_at"),QDateTime::currentMSecsSinceEpoch());
+                emit structuredDiagnosticReceipt(record,QStringLiteral("MEMS2J"),m_mems2j->faults());
+            }
         }
         emit discrete2JTestFinished(token,int(id),report);
         return;

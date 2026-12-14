@@ -100,6 +100,7 @@ public:
     quint64 request2JIacMove(bool relative,int requested,bool physicalPrecautionsConfirmed,const QString &logPath);
     quint64 request2JImmobiliserStatus(const QString &logPath);
     quint64 request2JRomChecksum(bool confirmed);
+    quint64 request2JIdleCorrection(int direction,bool confirmed);
     // Existing legacy read-only diagnostic; independent of 2J and 5AS sessions.
     bool legacySignalReadAvailable() const;
     quint64 requestLegacySignalRead();
@@ -319,6 +320,7 @@ private:
     quint8 m_discrete2JId=0;
     int m_purge2JDuty=0;
     int m_maintenance2JChannel=0,m_maintenance2JTopology=0;
+    int m_idleCorrection2JDirection=0;
     bool m_iac2JRelative=false;
     int m_iac2JRequested=0;
     QString m_iac2JLogPath;

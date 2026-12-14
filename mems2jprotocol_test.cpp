@@ -1265,6 +1265,11 @@ int main(int argc, char **argv)
             learnedSettingStepRequest(0xc5,-1,QByteArray::fromHex("613a800000000000"),&target,&failure).isEmpty()&&failure==O::Limit&&
             learnedSettingStepRequest(0xc5,+1,before.left(6),&target,&failure).isEmpty()&&failure==O::BeforeUnavailable,
             "2J settings no overflow or write from incomplete read");
+        ok&=require(learnedSettingStepRequest(0xc6,+1,mapper,&target,&failure,true)==QByteArray::fromHex("31c6001c")&&target==28&&
+            learnedSettingStepRequest(0xc6,-1,mapper,&target,&failure,true)==QByteArray::fromHex("31c6ffea")&&target==-22&&
+            learnedSettingStepRequest(0xc6,+1,QByteArray::fromHex("613a000000c80000"),&target,&failure,true).isEmpty()&&failure==O::Limit&&
+            learnedSettingStepRequest(0xc5,+1,mapper,&target,&failure,true).isEmpty(),
+            "DDBR5202 guided C6 25 RPM only, bounded manual range, other setters unchanged");
         const auto run=[&](S mutation,const QByteArray &ack,S verify,const QByteArray &after,bool firstValid=true){
             QList<QByteArray> requests;
             auto result=adjustLearnedSetting2J(0xc6,+1,[&](const QByteArray &request,const QByteArray &,int,QByteArray *response,bool *sent){

@@ -1172,12 +1172,14 @@ void DiagnosticPanel::runTestBookSensor()
         tb("Autotest ECM","ECM self-test","ECM-Selbsttest","Autotest ECM","Autoprueba ECM","Autoteste ECM","ECM-zelftest","ECM 自己診断")+QStringLiteral(" — DDBR4406"),
         tb("Test individuel injecteurs","Individual injector test","Einzelinjektortest","Test singolo iniettore","Prueba individual de inyectores","Teste individual de injetores","Individuele injectortest","インジェクター個別テスト")+QStringLiteral(" — DDBR4101"),
         tb("Test batterie","Battery test","Batterietest","Test batteria","Prueba batería","Teste bateria","Accutest","バッテリーテスト")+QStringLiteral(" — DDBR3907"),
-        tb("Test sonde lambda","Oxygen sensor test","Lambdasondentest","Test sonda lambda","Prueba sonda lambda","Teste sonda lambda","Lambdasondetest","酸素センサーテスト")+QStringLiteral(" — DDBR5405")};
+        tb("Test sonde lambda","Oxygen sensor test","Lambdasondentest","Test sonda lambda","Prueba sonda lambda","Teste sonda lambda","Lambdasondetest","酸素センサーテスト")+QStringLiteral(" — DDBR5405"),
+        tb("Correction manuelle du régime de ralenti","Manual idle speed correction","Manuelle Leerlaufkorrektur","Correzione manuale regime minimo","Corrección manual del ralentí","Correção manual do ralenti","Handmatige stationaircorrectie","手動アイドル回転補正")+QStringLiteral(" — DDBR5202")};
     bool chosen=false;
     const auto choice=QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
     if(!chosen)return;
     const int kind=choices.indexOf(choice);
     if(kind<0)return;
+    if(kind==7){runTestBookIdleCorrection(choice);return;}
     if(kind>=5){runTestBookElectrical(kind,choice);return;}
     if(kind>=3){runTestBookActive(kind,choice);return;}
     Vehicle vehicle=Vehicle::Mini;
@@ -1451,4 +1453,58 @@ void DiagnosticPanel::runTestBookElectrical(int kind,const QString &title)
             .arg(six?6:4).arg(i+1).arg(b.samples.minimum,0,'f',3).arg(b.samples.maximum,0,'f',3).arg(b.samples.count).arg(b.transitions));
     }
     QMessageBox::information(this,title,report.join(QLatin1Char('\n')));
+}
+
+void DiagnosticPanel::runTestBookIdleCorrection(const QString &title)
+{
+    auto *worker=m_testBookWorker;
+    const auto ready=[&](){return worker&&worker->isConnected()&&worker->ecuFamily()==MemsEcuFamily::Mems2J&&
+        worker->diagnosticMode()==MemsDiagnosticMode::Normal&&m_showing2J&&
+        m_structuredEcuName==QStringLiteral("MEMS 2J")&&diagnosticFresh();};
+    if(!ready())return;
+    const auto instruction=tb(
+        "Adaptation manuelle : modifier la correction de consigne par pas de 25 tr/min, dans la plage -200 à +200 tr/min. Véhicule immobilisé, frein serré, point mort ou P, zone ventilée. Ne pas conduire. Ce réglage ne modifie pas la position de base du pas à pas et ne lance pas l'ajustement automatique TestBook.",
+        "Manual adaptation: change target correction in 25 rpm steps, within -200 to +200 rpm. Vehicle secured, parking brake applied, neutral or P, ventilated area. Do not drive. This does not change the learned stepper base position or start TestBook automatic adjustment.",
+        "Manuelle Anpassung: Sollwertkorrektur in 25-U/min-Schritten, Bereich -200 bis +200 U/min. Fahrzeug sichern, Feststellbremse, N oder P, belüften. Nicht fahren. Keine Änderung der Schrittmotor-Grundposition oder TestBook-Automatik.",
+        "Adattamento manuale: correzione in passi di 25 giri/min, da -200 a +200. Veicolo fermo, freno inserito, N o P, area ventilata. Non guidare. Non modifica la posizione base del motorino né avvia la regolazione automatica TestBook.",
+        "Adaptación manual: corrección en pasos de 25 rpm, de -200 a +200. Vehículo inmóvil, freno aplicado, N o P, zona ventilada. No conducir. No modifica la posición base ni inicia el ajuste automático TestBook.",
+        "Adaptação manual: correção em passos de 25 rpm, de -200 a +200. Veículo imobilizado, travão acionado, N ou P, zona ventilada. Não conduzir. Não altera a posição base nem inicia o ajuste automático TestBook.",
+        "Handmatige aanpassing: correctie in stappen van 25 rpm, -200 tot +200. Voertuig vastzetten, parkeerrem, N of P, ventilatie. Niet rijden. Wijzigt de basispositie niet en start geen automatische TestBook-afstelling.",
+        "手動補正：25 rpm 刻み、-200～+200 rpm。車両固定、駐車ブレーキ、N または P、換気。走行禁止。学習済み基準位置や TestBook 自動調整は変更しません。");
+    bool chosen=false;
+    const QStringList choices{QStringLiteral("-25 rpm"),QStringLiteral("+25 rpm")};
+    const auto choice=QInputDialog::getItem(this,title,instruction,choices,0,false,&chosen);
+    if(!chosen||!ready())return;
+    const int direction=choices.indexOf(choice)==0?-1:1;
+    if(QMessageBox::question(this,title,tb("Confirmer cette modification unique ?","Confirm this single change?","Diese einzelne Änderung bestätigen?","Confermare questa singola modifica?","¿Confirmar este único cambio?","Confirmar esta alteração única?","Deze eenmalige wijziging bevestigen?","この1回の変更を確認しますか？")+QStringLiteral("\n")+choice,
+        QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes||!ready())return;
+    const auto token=worker->request2JIdleCorrection(direction,true);
+    if(!token){QMessageBox::information(this,title,tbIncomplete());return;}
+    QDialog pending(this);pending.setWindowTitle(title);
+    QVBoxLayout layout(&pending);
+    QLabel label(tb("Commande en cours…","Request in progress…","Anfrage läuft…","Richiesta in corso…","Solicitud en curso…","Pedido em curso…","Aanvraag bezig…","要求処理中…"),&pending);layout.addWidget(&label);
+    QDialogButtonBox buttons(QDialogButtonBox::Cancel,&pending);layout.addWidget(&buttons);
+    connect(&buttons,&QDialogButtonBox::rejected,&pending,&QDialog::reject);
+    QVariantMap report;bool received=false;
+    connect(worker,&MEMSInterface::discrete2JTestFinished,&pending,[&](quint64 t,int id,QVariantMap result){
+        if(t!=token||id!=0xc6)return;
+        received=true;report=result;pending.accept();
+    },Qt::QueuedConnection);
+    QTimer deadline;deadline.setSingleShot(true);
+    connect(&deadline,&QTimer::timeout,&pending,&QDialog::reject);
+    deadline.start(20000);pending.exec();deadline.stop();
+    if(!received){
+        worker->cancel2JDiscreteTest(token);
+        QMessageBox::information(this,title,tb("Modification non confirmée. Ne pas répéter sans contrôler la valeur relue.","Change unconfirmed. Do not repeat without checking readback.","Änderung unbestätigt. Nicht ohne Rücklesen wiederholen.","Modifica non confermata. Non ripetere senza rilettura.","Cambio no confirmado. No repetir sin relectura.","Alteração não confirmada. Não repetir sem releitura.","Wijziging onbevestigd. Niet herhalen zonder uitlezing.","変更未確認。再読取前に繰り返さないでください。"));return;
+    }
+    EcuCommunicationLog::note(QStringLiteral("TestBook DDBR5202 manual C6 ")+QString::fromUtf8(QJsonDocument::fromVariant(report).toJson(QJsonDocument::Compact)));
+    using O=Mems2JProtocol::LearnedSettingOutcome;
+    const auto outcome=static_cast<O>(report.value(QStringLiteral("outcome")).toInt());
+    const bool confirmed=!report.value(QStringLiteral("interrupted")).toBool()&&!report.value(QStringLiteral("recovery_required")).toBool()&&outcome==O::Confirmed;
+    QString message;
+    if(confirmed)message=tb("Correction confirmée par relecture ECU. Sauvegarde non volatile non vérifiée.","Correction confirmed by ECU readback. Nonvolatile storage not verified.","Korrektur durch Rücklesen bestätigt. Nichtflüchtige Speicherung ungeprüft.","Correzione confermata da rilettura ECU. Memoria non volatile non verificata.","Corrección confirmada por relectura ECU. Memoria no volátil no verificada.","Correção confirmada por releitura ECU. Memória não volátil não verificada.","Correctie bevestigd door ECU-uitlezing. Niet-vluchtige opslag niet geverifieerd.","ECU 再読取で補正を確認。不揮発性保存は未確認。")+QStringLiteral("\n%1 rpm").arg(report.value(QStringLiteral("target_rpm")).toInt());
+    else if(outcome==O::Limit)message=tb("Hors plage de cette procédure : aucune modification envoyée.","Outside this procedure's range: no change sent.","Außerhalb des Verfahrensbereichs: keine Änderung gesendet.","Fuori intervallo della procedura: nessuna modifica inviata.","Fuera del rango del procedimiento: no se envió cambio.","Fora do intervalo do procedimento: nenhuma alteração enviada.","Buiten procedurebereik: geen wijziging verzonden.","手順の範囲外：変更未送信。");
+    else if(outcome==O::Refused)message=tb("Modification refusée par le calculateur.","Change refused by ECU.","Änderung vom Steuergerät abgelehnt.","Modifica rifiutata dalla centralina.","Cambio rechazado por la ECU.","Alteração recusada pela ECU.","Wijziging geweigerd door ECU.","ECU が変更を拒否しました。");
+    else message=tb("Modification non confirmée. Contrôler la relecture avant tout nouvel essai.","Change unconfirmed. Check readback before another attempt.","Änderung unbestätigt. Vor erneutem Versuch Rücklesen prüfen.","Modifica non confermata. Controllare la rilettura prima di riprovare.","Cambio no confirmado. Comprobar relectura antes de repetir.","Alteração não confirmada. Verificar releitura antes de repetir.","Wijziging onbevestigd. Controleer uitlezing voor nieuwe poging.","変更未確認。再試行前に再読取を確認。");
+    QMessageBox::information(this,title,message);
 }

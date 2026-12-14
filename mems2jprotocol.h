@@ -1778,7 +1778,7 @@ enum class LearnedSettingOutcome {
     ReadbackUnconfirmed, Confirmed, ResetReadbackUnconfirmed, ResetAdaptationsConfirmed,
     SaveRequested, ResetCorrectionsConfirmed, ResetCorrectionsIncomplete
 };
-enum class LearnedSettingsOperation { Step, Save, ResetCorrections };
+enum class LearnedSettingsOperation { Step, Save, ResetCorrections, GuidedIdleStep };
 struct LearnedSettingResult {
     LearnedSettingOutcome outcome=LearnedSettingOutcome::NotSent;
     QByteArray before,after,ack;
@@ -1792,10 +1792,10 @@ inline int learnedSettingOffset(quint8 id){
     return id==0xc5?2:id==0xc6?4:id==0xdb?6:-1;
 }
 inline QByteArray learnedSettingStepRequest(quint8 id,int direction,const QByteArray &before,int *target,
-                                          LearnedSettingOutcome *failure){
+                                          LearnedSettingOutcome *failure,bool guidedIdle=false){
     if(failure)*failure=LearnedSettingOutcome::NotSent;
     const int offset=learnedSettingOffset(id);
-    if(offset<0||(direction!=1&&direction!=-1))return {};
+    if(offset<0||(direction!=1&&direction!=-1)||(guidedIdle&&id!=0xc6))return {};
     if(!fullLearnedSettings(before)){
         if(failure)*failure=LearnedSettingOutcome::BeforeUnavailable;return {};
     }
@@ -1804,8 +1804,9 @@ inline QByteArray learnedSettingStepRequest(quint8 id,int direction,const QByteA
     }
     const auto raw=u16(before,offset);
     const int current=raw<0x8000u?int(raw):int(raw)-65536;
-    const int requested=current+direction; // one raw count per explicit click
-    if(requested<-32768||requested>32767){
+    // DDBR5202 manual-step adaptation: 25 RPM, separate from the legacy one-count controls.
+    const int requested=current+direction*(guidedIdle?25:1);
+    if(requested<-32768||requested>32767||(guidedIdle&&(requested<-200||requested>200))){
         if(failure)*failure=LearnedSettingOutcome::Limit;return {};
     }
     if(target)*target=requested;
@@ -1822,11 +1823,11 @@ inline bool learnedSettingMatches(quint8 id,int target,const QByteArray &before,
 // A single explicit read-write-read transaction. ACK is not success.
 // No automatic retries, guessed calibration limits, RAM writes or session changes.
 template<class Exchange,class Stop>
-inline LearnedSettingResult adjustLearnedSetting2J(quint8 id,int direction,Exchange exchange,Stop stop){
+inline LearnedSettingResult adjustLearnedSetting2J(quint8 id,int direction,Exchange exchange,Stop stop,bool guidedIdle=false){
     using O=LearnedSettingOutcome;
     using S=ReplyStatus;
     LearnedSettingResult result;
-    if(learnedSettingOffset(id)<0||(direction!=1&&direction!=-1)||stop())return result;
+    if(learnedSettingOffset(id)<0||(direction!=1&&direction!=-1)||(guidedIdle&&id!=0xc6)||stop())return result;
     const QByteArray read=QByteArray::fromHex("213a"),prefix=QByteArray::fromHex("613a");
     bool sent=false;
     const auto initial=exchange(read,prefix,400,&result.before,&sent);
@@ -1835,7 +1836,7 @@ inline LearnedSettingResult adjustLearnedSetting2J(quint8 id,int direction,Excha
         result.recoveryRequired=initial==S::Timeout&&sent;
         return result;
     }
-    const auto request=learnedSettingStepRequest(id,direction,result.before,&result.target,&result.outcome);
+    const auto request=learnedSettingStepRequest(id,direction,result.before,&result.target,&result.outcome,guidedIdle);
     if(request.isEmpty()||stop())return result;
     QByteArray expected;expected.append(char(0x71));expected.append(char(id));
     sent=false;
@@ -4428,8 +4429,9 @@ public:
                 }
                 return status;
             };
-        const auto result=operation==LearnedSettingsOperation::Step?
-            adjustLearnedSetting2J(id,direction,settingExchange,stop):
+        const bool guidedIdle=operation==LearnedSettingsOperation::GuidedIdleStep;
+        const auto result=(operation==LearnedSettingsOperation::Step||guidedIdle)?
+            adjustLearnedSetting2J(id,direction,settingExchange,stop,guidedIdle):
             manageLearnedSettings2J(operation,settingExchange,stop);
         if(result.recoveryRequired)m_mutationRecoveryRequired=true;
         return result;
