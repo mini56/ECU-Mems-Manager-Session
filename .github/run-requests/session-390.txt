@@ -1,1 +1,2 @@
 Compilation SESSION 390 x64 et Setup prive autorisee le 14/12/2026. Aucune publication.
+Relance apres correction des 11 erreurs de liaison du test Qt; commit 1346572ce5fe9da79681fcab7159f6ecf422c5e6. Autorisation utilisateur.
