@@ -1331,7 +1331,14 @@ void DiagnosticPanel::runTestBookSensor()
             .arg(crankTest.samples).arg(crankTest.maxRpm).arg(crankTest.synchronized).arg(crankTest.unsynchronized)
             .arg(crankTest.zeroCranking).arg(crankTest.logged?1:0);
         EcuCommunicationLog::note(QStringLiteral("DDBR5305 observation verdict=%1 confirmed=%2").arg(int(verdict)).arg(confirmed)+details+originalDetails);
-        QMessageBox::information(this,choice,diagnosis+details+originalDetails+QStringLiteral("\n61/11 secondary sync (min/max): %1").arg(observed(secondary)));return;
+        const QString constructorLabel=original==ConstructorCrankVerdict::CrankPassed?
+            tb("Branche constructeur : contrôle conforme","Manufacturer branch: check passed","Herstellerzweig: Prüfung bestanden","Ramo costruttore: controllo superato","Rama fabricante: control conforme","Ramo fabricante: verificação conforme","Fabriekstak: controle geslaagd","メーカー分岐：適合"):
+            original==ConstructorCrankVerdict::CrankFailed?
+            tb("Branche constructeur : contrôle non conforme","Manufacturer branch: check failed","Herstellerzweig: Prüfung nicht bestanden","Ramo costruttore: controllo non superato","Rama fabricante: control no conforme","Ramo fabricante: verificação não conforme","Fabriekstak: controle mislukt","メーカー分岐：不適合"):
+            original==ConstructorCrankVerdict::IntermittentFault?
+            tb("Branche constructeur : défaut intermittent","Manufacturer branch: intermittent fault","Herstellerzweig: sporadischer Fehler","Ramo costruttore: guasto intermittente","Rama fabricante: fallo intermitente","Ramo fabricante: falha intermitente","Fabriekstak: intermitterende fout","メーカー分岐：断続故障"):
+            tb("Échantillons constructeur insuffisants","Insufficient manufacturer samples","Nicht genügend Herstellermessungen","Campioni costruttore insufficienti","Muestras del fabricante insuficientes","Amostras do fabricante insuficientes","Onvoldoende fabrieksmetingen","メーカー試験サンプル不足");
+        QMessageBox::information(this,choice,diagnosis+details+QStringLiteral("\n")+constructorLabel+originalDetails+QStringLiteral("\n61/11 secondary sync (min/max): %1").arg(observed(secondary)));return;
     }
     const auto verdict=kind==0?(automatic?mapVerdict(series,vehicle,mapFault(m_mems2jValues,t),t):Verdict::Incomplete):throttleVerdict(series,true,t);
     const QString result=verdict==Verdict::Within?
@@ -1389,7 +1396,7 @@ void DiagnosticPanel::runTestBookActive(int kind,const QString &title)
         connect(&deadline,&QTimer::timeout,&pending,&QDialog::reject);
         deadline.start(20000);pending.exec();deadline.stop();
         if(!received){worker->cancel2JDiscreteTest(token);QMessageBox::information(this,title,tbIncomplete());return;}
-        EcuCommunicationLog::note(QStringLiteral("TestBook ")+(injector?QStringLiteral("DDBR4101 "):QStringLiteral("DDBR4406 "))+
+        if(injector)EcuCommunicationLog::note(QStringLiteral("TestBook DDBR4101 ")+
             QString::fromUtf8(QJsonDocument::fromVariant(result).toJson(QJsonDocument::Compact)));
         if(result.value("interrupted").toBool()||result.value("recovery_required").toBool()){
             QMessageBox::information(this,title,tbIncomplete());return;
@@ -1677,7 +1684,7 @@ void DiagnosticPanel::runTestBookIdleWorkshop(bool adjustment,const QString &tit
     deadline.start(adjustment?30000:45000);pending.exec();deadline.stop();
     const auto warning=tb("Libération non confirmée : arrêter le moteur avant toute nouvelle intervention.","Release unconfirmed: stop the engine before any further work.","Freigabe unbestätigt: Motor vor weiteren Arbeiten stoppen.","Rilascio non confermato: spegnere il motore prima di altri interventi.","Liberación no confirmada: apagar el motor antes de otra intervención.","Libertação não confirmada: desligar o motor antes de nova intervenção.","Vrijgave onbevestigd: motor stoppen voor verdere werkzaamheden.","解除未確認：次の作業前にエンジンを停止してください。");
     if(!received){worker->cancel2JDiscreteTest(token);QMessageBox::information(this,title,warning);return;}
-    EcuCommunicationLog::note(QStringLiteral("TestBook idle workshop ")+QString::fromUtf8(QJsonDocument::fromVariant(report).toJson(QJsonDocument::Compact)));
+    if(adjustment)EcuCommunicationLog::note(QStringLiteral("TestBook idle workshop ")+QString::fromUtf8(QJsonDocument::fromVariant(report).toJson(QJsonDocument::Compact)));
     if(adjustment){
         if(report.value(QStringLiteral("recovery_required")).toBool()||
            (report.value(QStringLiteral("force_submitted")).toBool()&&!report.value(QStringLiteral("release_verified")).toBool())){

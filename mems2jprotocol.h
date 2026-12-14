@@ -3993,7 +3993,7 @@ public:
 
     // DDBR5201/5203: read actual 61 replies on the exclusive serial owner.
     // These are current observations, not the result of the automatic B2 test.
-    QVariantMap readIdleWorkshopSnapshot(const std::function<bool()> &stop,bool includeCorrection)
+    QVariantMap readIdleWorkshopSnapshot(const std::function<bool()> &stop,bool includeCorrection,bool positionFirst=false)
     {
         QVariantMap out;
         const auto read=[&](quint8 id,const QStringList &keys,int minimum){
@@ -4013,11 +4013,14 @@ public:
             }
             return true;
         };
-        bool complete=read(0x09,{QStringLiteral("rpm")},4)&&
+        const auto position=[&](){return read(0x12,{QStringLiteral("idle_steps")},4);};
+        // For B2 the RPM measurement must follow the actual position,
+        // never precede the arrival at the last target.
+        bool complete=(!positionFirst||position())&&read(0x09,{QStringLiteral("rpm")},4)&&
             read(0x0f,{QStringLiteral("throttle_closed"),QStringLiteral("ac_requested")},3)&&
             read(0x15,{QStringLiteral("output_request_radiator_fan"),QStringLiteral("output_request_auxiliary_fan"),
                       QStringLiteral("output_request_engine_bay_fan"),QStringLiteral("output_request_ac")},4)&&
-            read(0x12,{QStringLiteral("idle_steps")},4);
+            (positionFirst||position());
         if(complete&&includeCorrection)complete=read(0x14,{QStringLiteral("idle_control_closed_loop")},3)&&
             read(0x21,{QStringLiteral("rpm_error")},4)&&read(0x3a,{QStringLiteral("idle_target_correction_rpm")},8);
         out.insert(QStringLiteral("complete"),complete&&!stop());
@@ -4138,7 +4141,11 @@ public:
             uncertain=uncertain||(receipt.mayHaveSent&&!receipt.acknowledged&&!receipt.refused);
             report.insert(QStringLiteral("force_submitted"),possibleForce);
             if(!receipt.acknowledged||timedStop()){reason(receipt.refused?"force_refused":"force_ack_unconfirmed");break;}
-            auto sample=readIdleWorkshopSnapshot(timedStop,false);
+            // The final negative result requires the full native step
+            // interval, actual target position and a later RPM reading.
+            if(i==limit)while(!timedStop()&&interval.elapsed()<150)QThread::msleep(10);
+            if(timedStop()||interval.elapsed()>=timeout*10-100){reason("native_expiry_budget");break;}
+            auto sample=readIdleWorkshopSnapshot(timedStop,false,true);
             if(!safe(sample,1300)){reason("idle_conditions_or_speed_limit_lost");break;}
             const auto current=readIacControlState(timedStop);
             if(!current.exclusiveDiagnosticForce()){reason("active_override_not_confirmed");break;}

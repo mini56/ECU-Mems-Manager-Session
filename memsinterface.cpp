@@ -1,6 +1,7 @@
 #include <QThread>
 #include <QDateTime>
 #include <QElapsedTimer>
+#include <QJsonDocument>
 #include <QCoreApplication>
 #include <QMutexLocker>
 #include <string.h>
@@ -1113,6 +1114,7 @@ void MEMSInterface::service2JDiscreteTest()
             }
             m_discrete2JToken=0;m_discrete2JCancelled=false;
         }
+        emit resetCommandDiagnostic(QStringLiteral("DDBR4406 C8 ")+QString::fromUtf8(QJsonDocument::fromVariant(report).toJson(QJsonDocument::Compact)));
         emit discrete2JTestFinished(token,int(id),report);
         return;
     }
@@ -1133,6 +1135,8 @@ void MEMSInterface::service2JDiscreteTest()
             }
             m_discrete2JToken=0;m_discrete2JCancelled=false;
         }
+        if(id==idleWorkshopObservationId()&&idleWorkshopSteps>0)
+            emit resetCommandDiagnostic(QStringLiteral("DDBR5201 B2 ")+QString::fromUtf8(QJsonDocument::fromVariant(report).toJson(QJsonDocument::Compact)));
         emit resetCommandDiagnostic(QStringLiteral("TestBook %1 samples=%2 submitted=%3 released=%4 recovery=%5 reason=%6")
             .arg(id==throttleStopWorkshopId()?QStringLiteral("DDBR5203"):QStringLiteral("DDBR5201"))
             .arg(report.value(QStringLiteral("active_samples")).toInt()).arg(report.value(QStringLiteral("force_submitted")).toBool())
