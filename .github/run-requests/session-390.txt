@@ -1,3 +1,4 @@
 Compilation SESSION 390 x64 et Setup prive autorisee le 14/12/2026. Aucune publication.
 Relance apres correction des 11 erreurs de liaison du test Qt; commit 1346572ce5fe9da79681fcab7159f6ecf422c5e6. Autorisation utilisateur.
 Relance apres liaison complete des slots Qt du worker reel (overview, injection RAM et mode4); aucune neutralisation des tests. Autorisation utilisateur.
+Relance autorisee : correction du test Qt des deux boutons du diagnostic et coherence version Setup 1.3.90. Aucun changement de code de production.

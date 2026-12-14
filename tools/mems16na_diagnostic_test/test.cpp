@@ -505,11 +505,16 @@ int main(int argc,char **argv) {
     const QByteArray sameId=QByteArray::fromHex("98000202");
     panel.setEcuId(sameId);panel.updateData(&d,&na);
     const auto buttons=panel.findChildren<QPushButton*>();
-    CHECK(buttons.size()==1);
-    auto *exportButton=buttons.first();
-    CHECK(exportButton->text()==I18n::text(6807)&&exportButton->isEnabled());
+    CHECK(buttons.size()==2);
+    auto *testBookButton=panel.findChild<QPushButton*>(QStringLiteral("testBook2JSensors"));
+    CHECK(testBookButton&&testBookButton->isHidden()&&!testBookButton->isEnabled());
     auto *reportBox=qobject_cast<QGroupBox*>(report->parentWidget());
-    CHECK(reportBox&&exportButton->parentWidget()==reportBox);
+    CHECK(reportBox);
+    const auto reportButtons=reportBox->findChildren<QPushButton*>(QString(),Qt::FindDirectChildrenOnly);
+    CHECK(reportButtons.size()==1);
+    auto *exportButton=reportButtons.first();
+    CHECK(exportButton!=testBookButton&&exportButton->text()==I18n::text(6807)&&exportButton->isEnabled());
+    CHECK(exportButton->parentWidget()==reportBox);
     auto *reportLayout=qobject_cast<QVBoxLayout*>(reportBox->layout());
     CHECK(reportLayout&&reportLayout->count()==1&&reportLayout->itemAt(0)->widget()==report);
     CHECK(reportBox->title()==I18n::text(6812));
@@ -634,11 +639,20 @@ int main(int argc,char **argv) {
         values.insert(QStringLiteral("_received_at"),times);
         return values;
     };
+    panel.showOfflinePresentation(QStringLiteral("MEMS 2J"));
+    CHECK(!testBookButton->isHidden()&&!testBookButton->isEnabled());
+    panel.showOfflinePresentation(QStringLiteral("MEMS 3"));
+    CHECK(testBookButton->isHidden()&&!testBookButton->isEnabled());
     panel.update2JData(structured(),QStringList(),QStringLiteral("MEMS 2J"));
+    CHECK(!testBookButton->isHidden()&&testBookButton->isEnabled());
     CHECK(!report->toPlainText().contains(QStringLiteral("Référence enregistrée le")));
+    panel.invalidateCoolantTest(false);
+    CHECK(!testBookButton->isEnabled());
     panel.update2JData(structured(),QStringList(),QStringLiteral("MEMS 2J"));
+    CHECK(!testBookButton->isHidden()&&testBookButton->isEnabled());
     CHECK(!report->toPlainText().contains(QStringLiteral("Référence enregistrée le")));
     panel.update2JData(structured(),QStringList(),QStringLiteral("MEMS 3"));
+    CHECK(testBookButton->isHidden()&&!testBookButton->isEnabled());
     CHECK(!report->toPlainText().contains(QStringLiteral("Référence enregistrée le")));
     panel.endNaSession();
     panel.update2JData(structured(),QStringList(),QStringLiteral("MEMS 3"));
@@ -646,6 +660,7 @@ int main(int argc,char **argv) {
     panel.endNaSession();
     // The last report is not a live diagnosis after loss of communications.
     CHECK(!exportButton->isEnabled());
+    CHECK(testBookButton->isHidden()&&!testBookButton->isEnabled());
     // Undated and expired data must not appear as a live diagnosis.
     QVariantMap undated;undated.insert(QStringLiteral("rpm"),900);
     panel.update2JData(undated,QStringList(),QStringLiteral("MEMS 2J"));

@@ -1,4 +1,4 @@
-# SESSION 390 : version 1.3.89, validation cumulative des sources actuelles.
+# SESSION 390 : version 1.3.90, validation cumulative des sources actuelles.
 # SESSION 390 : tests de diagnostic, de non-regression et d'interface.
 # SESSION 390 : EXE x64, huit langues, Setup et desinstallateur; essai prive, aucune publication.
 name: SESSION 390 - Validation complete x64 et Setup prive
@@ -664,7 +664,7 @@ jobs:
           if(-not $compiler){throw 'INNO_COMPILER_MISSING'}
           $iss=@'
           #define MyAppName "ECU MEMS Manager SESSION"
-          #define MyAppVersion "1.3.89"
+          #define MyAppVersion "1.3.90"
           [Setup]
           AppId={{BC7FAF73-5BCF-49FC-8513-9D9C7B08F133}
           AppName={#MyAppName}
