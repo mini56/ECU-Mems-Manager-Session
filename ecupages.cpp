@@ -1150,8 +1150,30 @@ static void buildDiscrete2JControls(QMainWindow *window,QWidget *page,QFrame *le
             }else if((id==0xc1||id==0xc2)&&start.value("acknowledged").toBool()){
                 status->setText(id==0xc1?discrete2JText("Routine bobine terminée. Effet électrique non vérifié.","Coil routine returned. Electrical effect not verified.","Spulenroutine beendet. Elektrische Wirkung nicht geprüft.","Routine bobina terminata. Effetto elettrico non verificato.","Rutina de bobina terminada. Efecto eléctrico no verificado.","Rotina da bobina concluída. Efeito elétrico não verificado.","Bobineroutine beëindigd. Elektrisch effect niet gecontroleerd.","点火コイルのルーチンが終了しました。電気的な作動は未確認です。"):
                     discrete2JText("Demande injecteur acquittée. Fin de l'impulsion non vérifiée.","Injector request acknowledged. End of pulse not verified.","Einspritzanforderung quittiert. Impulsende nicht geprüft.","Richiesta iniettore accettata. Fine impulso non verificata.","Solicitud de inyector aceptada. Fin del impulso no verificado.","Pedido de injetor aceite. Fim do impulso não verificado.","Injectoraanvraag bevestigd. Einde puls niet gecontroleerd.","インジェクター要求は受理されました。パルスの終了は未確認です。"));
-                if(result.contains("coil_charge_raw"))
-                    status->setText(status->text()+QStringLiteral(" C1: ")+QString::number(result.value("coil_charge_raw").toInt()));
+                if(id==0xc1){
+                    const auto read=result.value("coil_testbook_result").toMap();
+                    const bool received=!result.value("interrupted").toBool()&&
+                        read.value("read_state").toString()==QStringLiteral("received")&&
+                        read.contains("charge_testbook_us");
+                    if(received){
+                        status->setText(status->text()+QStringLiteral(" C1: ")+
+                            QString::number(read.value("charge_testbook_us").toInt())+QStringLiteral(" µs ")+
+                            discrete2JText("(résultat mémorisé, âge inconnu).","(stored result, age unknown).",
+                                "(gespeichertes Ergebnis, Alter unbekannt).","(risultato memorizzato, età sconosciuta).",
+                                "(resultado almacenado, antigüedad desconocida).","(resultado armazenado, idade desconhecida).",
+                                "(opgeslagen resultaat, ouderdom onbekend).","（保存結果、記録時期不明）。"));
+                    }else{
+                        status->setText(status->text()+QStringLiteral(" ")+
+                            discrete2JText("Temps de charge : indisponible.","Charge time: unavailable.",
+                                "Ladezeit: nicht verfügbar.","Tempo di carica: non disponibile.",
+                                "Tiempo de carga: no disponible.","Tempo de carga: indisponível.",
+                                "Laadtijd: niet beschikbaar.","充電時間：取得不可。"));
+                        if(result.contains("coil_charge_raw"))
+                            status->setText(status->text()+QStringLiteral(" C1 (")+
+                                discrete2JText("brut","raw","roh","grezzo","bruto","bruto","ruw","生値")+
+                                QStringLiteral("): ")+QString::number(result.value("coil_charge_raw").toInt()));
+                    }
+                }
             }else if(id==0xb2&&result.value("release_verified").toBool()){
                 status->setText(discrete2JText(
                     "Retour normal IAC confirmé logiquement. Déplacement physique à vérifier.",

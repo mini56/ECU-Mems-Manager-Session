@@ -3818,6 +3818,54 @@ int runUiShellSmokeTest(QApplication &app)
                         else ++placeholderButtons;
                     }
                     preview=preview&&commandButtons==29&&placeholderButtons==0;
+                    // Exercise the real existing result signal and label offline:
+                    // no serial operation, no ECU activation, no new widget.
+                    auto *resultLabel=discrete->findChild<QLabel*>(QStringLiteral("actuatorDiscrete2JResult"));
+                    auto *resultWorker=window.memsInterface();
+                    bool coilUi=resultLabel&&resultWorker;
+                    if(coilUi){
+                        const QString savedText=resultLabel->text(),savedLanguage=I18n::language();
+                        const auto savedToken=discrete->property("discreteToken"),savedId=discrete->property("discreteId"),
+                            savedLog=discrete->property("discreteLogPath"),savedRecovery=discrete->property("discreteRecovery");
+                        const auto deliver=[&](int routine,const QVariantMap &report){
+                            discrete->setProperty("discreteToken",QVariant::fromValue<qulonglong>(123456));
+                            discrete->setProperty("discreteId",routine);
+                            discrete->setProperty("discreteLogPath",QVariant());
+                            resultWorker->discrete2JTestFinished(123456,routine,report);
+                            QCoreApplication::processEvents();
+                            return resultLabel->text();
+                        };
+                        const QVariantMap ack{{QStringLiteral("acknowledged"),true}};
+                        for(const QString &language:{QStringLiteral("fr"),QStringLiteral("en"),QStringLiteral("de"),
+                            QStringLiteral("it"),QStringLiteral("es"),QStringLiteral("pt"),QStringLiteral("nl"),QStringLiteral("ja")}){
+                            coilUi=I18n::load(language)&&coilUi;
+                            QVariantMap report{{QStringLiteral("start"),ack},{QStringLiteral("coil_charge_raw"),77}};
+                            QVariantMap read{{QStringLiteral("read_state"),QStringLiteral("received")},
+                                {QStringLiteral("charge_testbook_us"),200}};
+                            report.insert(QStringLiteral("coil_testbook_result"),read);
+                            const auto valid=deliver(0xc1,report);
+                            coilUi=coilUi&&valid.contains(QStringLiteral("200 µs"))&&!valid.contains(QStringLiteral("77"));
+                            read.insert(QStringLiteral("charge_testbook_us"),0);
+                            report.insert(QStringLiteral("coil_testbook_result"),read);
+                            coilUi=coilUi&&deliver(0xc1,report).contains(QStringLiteral("0 µs"));
+                            read.insert(QStringLiteral("read_state"),QStringLiteral("refused"));
+                            report.insert(QStringLiteral("coil_testbook_result"),read);
+                            const auto refused=deliver(0xc1,report);
+                            coilUi=coilUi&&!refused.contains(QStringLiteral("µs"))&&refused.contains(QStringLiteral("77"));
+                            read.insert(QStringLiteral("read_state"),QStringLiteral("received"));
+                            report.insert(QStringLiteral("coil_testbook_result"),read);
+                            report.insert(QStringLiteral("interrupted"),true);
+                            coilUi=coilUi&&!deliver(0xc1,report).contains(QStringLiteral("µs"));
+                            report.remove(QStringLiteral("interrupted"));
+                            coilUi=coilUi&&!deliver(0xc2,report).contains(QStringLiteral("µs"));
+                        }
+                        coilUi=I18n::load(savedLanguage)&&coilUi;
+                        discrete->setProperty("discreteToken",savedToken);discrete->setProperty("discreteId",savedId);
+                        discrete->setProperty("discreteLogPath",savedLog);discrete->setProperty("discreteRecovery",savedRecovery);
+                        resultLabel->setText(savedText);
+                    }
+                    logSmoke(coilUi?QStringLiteral("2J_TESTBOOK_C1_RESULT_UI_PASS"):QStringLiteral("2J_TESTBOOK_C1_RESULT_UI_FAIL"));
+                    preview=preview&&coilUi;
                     for(const char *name:{"actuator2JInjectorPlaceholder","actuator2JCoilPlaceholder",
                                           "actuator2JResetPlaceholder"}){
                         const auto matches=discrete->findChildren<QPushButton*>(QString::fromLatin1(name));
