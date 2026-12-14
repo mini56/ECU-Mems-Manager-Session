@@ -1158,14 +1158,14 @@ bool verifyUi(MainWindow &window)
     if(otherPage){
         // PLIP monitoring shares the 5AS worker, with no second ECU connection.
         const QList<QPushButton*> actions=otherPage->findChildren<QPushButton*>();
-        ok=check(actions.size()==20,
-                 "Four RC5, eight Lucas 5AS, one engine ECU status, four PLIP and three cable-help buttons required") && ok;
+        ok=check(actions.size()==27,
+                 "Five RC5, fifteen 5AS and immobiliser, four PLIP and three cable-help buttons required") && ok;
         const char *const ids[]={
             "rc5ConnectButton","rc5DisconnectButton",
-            "rc5ReadFaultsButton","rc5ClearFaultsButton"
+            "rc5ReadFaultsButton","rc5ClearFaultsButton","rc5SaveLogButton"
         };
-        for(int i=0;i<4;++i)
-            ok=check(otherPage->findChild<QPushButton*>(QString::fromLatin1(ids[i]))
+        for(const char *id:ids)
+            ok=check(rc5Panel && rc5Panel->findChild<QPushButton*>(QString::fromLatin1(id))
                      !=nullptr,"Required RC5 action missing") && ok;
         QPushButton *connectAction=otherPage->findChild<QPushButton*>(
             QStringLiteral("rc5ConnectButton"));
@@ -1175,11 +1175,14 @@ bool verifyUi(MainWindow &window)
             QStringLiteral("rc5ReadFaultsButton"));
         QPushButton *clearAction=otherPage->findChild<QPushButton*>(
             QStringLiteral("rc5ClearFaultsButton"));
+        QPushButton *saveAction=otherPage->findChild<QPushButton*>(
+            QStringLiteral("rc5SaveLogButton"));
         ok=check(connectAction && connectAction->isEnabled() &&
                  disconnectAction && !disconnectAction->isEnabled() &&
                  readAction && !readAction->isEnabled() &&
-                 clearAction && !clearAction->isEnabled(),
-                 "RC5 must start disconnected with no automatic ECU command") && ok;
+                 clearAction && !clearAction->isEnabled() &&
+                 saveAction && !saveAction->isEnabled(),
+                 "RC5 must start disconnected with no automatic ECU command or trace") && ok;
         QTableWidget *faultGrid=otherPage->findChild<QTableWidget*>(
             QStringLiteral("rc5FaultsTable"));
         ok=check(faultGrid && faultGrid->columnCount()==3 &&
@@ -2396,6 +2399,9 @@ bool verifyUi(MainWindow &window)
             ok=check(button && button->text()==I18n::text(16805+i),
                      "RC5 button must follow the six selected languages") && ok;
         }
+        auto *rc5Save=window.findChild<QPushButton*>(QStringLiteral("rc5SaveLogButton"));
+        ok=check(rc5Save && rc5Save->text()==I18n::text(16935),
+                 "RC5 log action must follow the selected language") && ok;
         const char *const cableIds[]={
             "rc5CableInfoButton","immobiliserCableInfoButton",
             "keysCableInfoButton"
@@ -3290,7 +3296,7 @@ int runUiShellSmokeTest(QApplication &app)
         logSmoke(progressOk?QStringLiteral("CONNECTION_PROGRESS_HEADER_PASS"):QStringLiteral("CONNECTION_PROGRESS_HEADER_FAIL"));
         ok=ok&&progressOk;
         if(!settingsOnly){
-            // Exercise the real two components independently without serial I/O.
+            // Exercise each module's connection bar independently without serial I/O.
             auto *fivePanel=window.findChild<QWidget*>(QStringLiteral("otherEcusImmobiliser"));
             auto *fiveTrack=fivePanel?fivePanel->findChild<QWidget*>(QStringLiteral("lucas5asConnectionProgress")):nullptr;
             const auto fiveState=[&](UiConnectionState state,bool animated){
@@ -3315,6 +3321,30 @@ int runUiShellSmokeTest(QApplication &app)
             logSmoke(fiveOk?QStringLiteral("INDEPENDENT_5AS_CONNECTION_PROGRESS_PASS"):
                             QStringLiteral("INDEPENDENT_5AS_CONNECTION_PROGRESS_FAIL"));
             ok=ok&&fiveOk;
+            auto *rc5Panel=window.findChild<QWidget*>(QStringLiteral("otherEcusAirbagRc5"));
+            auto *rc5Track=rc5Panel?rc5Panel->findChild<QWidget*>(QStringLiteral("rc5ConnectionProgress")):nullptr;
+            const auto rc5State=[&](UiConnectionState state,bool animated){
+                return rc5Track && rc5Track!=fiveTrack && rc5Track!=connectionProgress &&
+                    rc5Track->height()==trackSize.height() &&
+                    rc5Track->property("connectionState").toInt()==static_cast<int>(state) &&
+                    rc5Track->property("connectionAnimationActive").toBool()==animated;
+            };
+            bool rc5Ok=rc5State(UiConnectionState::Disconnected,false);
+            updateUiConnectionProgress(rc5Track,UiConnectionState::Connecting);
+            rc5Ok=rc5Ok&&rc5State(UiConnectionState::Connecting,true)&&
+                fiveState(UiConnectionState::Disconnected,false)&&trackState(UiConnectionState::Disconnected,false);
+            updateUiConnectionProgress(rc5Track,UiConnectionState::Connected);
+            updateUiConnectionProgress(fiveTrack,UiConnectionState::Connecting);
+            setUiConnectionProgress(&window,UiConnectionState::Connected);
+            rc5Ok=rc5Ok&&rc5State(UiConnectionState::Connected,true);
+            updateUiConnectionProgress(rc5Track,UiConnectionState::Disconnected);
+            rc5Ok=rc5Ok&&rc5State(UiConnectionState::Disconnected,false)&&
+                fiveState(UiConnectionState::Connecting,true)&&trackState(UiConnectionState::Connected,true);
+            updateUiConnectionProgress(fiveTrack,UiConnectionState::Disconnected);
+            setUiConnectionProgress(&window,UiConnectionState::Disconnected);
+            logSmoke(rc5Ok?QStringLiteral("INDEPENDENT_RC5_CONNECTION_PROGRESS_PASS"):
+                           QStringLiteral("INDEPENDENT_RC5_CONNECTION_PROGRESS_FAIL"));
+            ok=ok&&rc5Ok;
         }
         if(!settingsOnly){
             auto *option=window.findChild<QComboBox*>(QStringLiteral("defaultEcuSelection"));

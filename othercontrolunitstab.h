@@ -29,6 +29,7 @@
 #include "ecucommunicationlog.h"
 #include <QPushButton>
 #include <QResizeEvent>
+#include <QSaveFile>
 #include <QSerialPortInfo>
 #include <QSizePolicy>
 #include <QString>
@@ -124,40 +125,26 @@ public:
                          m_worker,&QObject::deleteLater);
         QObject::connect(m_worker,&Rc5Worker::probingPort,this,
                          [this](const QString &port){
-            if(!m_busy)return;
+            if(!m_rc5Connecting || m_cancelRequested)return;
             m_port=port;
             setStatus(16810);
             updatePortLabels();
         });
         QObject::connect(m_worker,&Rc5Worker::connectionChanged,this,
                          [this](bool connected,const QString &port){
-            m_busy=false;
-            m_connected=connected;
-            if(connected){
-                m_cancelRequested=false;
-                m_port=port;
-                setStatus(16811,port);
-            } else {
-                m_port.clear();
-                m_raw.clear();
-                m_faults.clear();
-                showFaults();
-                setStatus(m_cancelRequested?16826:16812);
-                m_cancelRequested=false;
-            }
-            updatePortLabels();
-            updateButtons();
+            if(!m_cancelRequested)applyRc5Connection(connected,port);
         });
+        QObject::connect(m_worker,&Rc5Worker::disconnectFinished,this,
+                         [this](){applyRc5Connection(false,QString());});
         QObject::connect(m_worker,&Rc5Worker::faultsRead,this,
                          [this](bool ok,const QVariantList &faults,
                                 const QString &raw){
-            if(!m_connected)return;
+            if(!m_connected || m_cancelRequested)return;
             m_busy=false;
-            if(!raw.isEmpty())m_raw=raw; // Validated wire evidence, even if incomplete.
+            m_faults=faults;
+            m_raw=raw;
+            showFaults();
             if(ok){
-                m_faults=faults;
-                m_raw=raw;
-                showFaults();
                 setStatus(faults.isEmpty()?16814:16815,
                           faults.isEmpty()?QString():QString::number(faults.size()));
             } else {
@@ -168,7 +155,7 @@ public:
         });
         QObject::connect(m_worker,&Rc5Worker::faultsCleared,this,
                          [this](bool ok){
-            if(!m_connected)return;
+            if(!m_connected || m_cancelRequested)return;
             if(ok){
                 setStatus(16818);
                 // Worker immediately re-reads faults before becoming idle.
@@ -178,6 +165,13 @@ public:
                 updateButtons();
             }
         });
+        QObject::connect(m_worker,&Rc5Worker::diagnosticTrace,this,
+                         [this](const QString &line){
+            if(m_rc5Trace.size()>=256)m_rc5Trace.removeFirst();
+            const QString timestamp=QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
+            m_rc5Trace.append(QStringLiteral("%1 %2").arg(timestamp,line));
+            m_saveRc5Log->setEnabled(true);
+        });
         QObject::connect(m_connect,&QPushButton::clicked,this,
                          [this](){connectRc5();});
         QObject::connect(m_disconnect,&QPushButton::clicked,this,
@@ -186,6 +180,8 @@ public:
                          [this](){readRc5();});
         QObject::connect(m_clear,&QPushButton::clicked,this,
                          [this](){clearRc5();});
+        QObject::connect(m_saveRc5Log,&QPushButton::clicked,this,
+                         [this](){saveRc5Log();});
         m_rc5Thread.start();
 
         // 5AS runs independently: no shared serial handle or RC5 commands.
@@ -442,6 +438,7 @@ public:
         m_disconnect->setText(I18n::text(16806));
         m_read->setText(I18n::text(16807));
         m_clear->setText(I18n::text(16808));
+        m_saveRc5Log->setText(I18n::text(16935));
         m_5asConnect->setText(I18n::text(16805));
         m_5asDisconnect->setText(I18n::text(16806));
         m_5asRead->setText(I18n::text(16906));
@@ -546,7 +543,7 @@ public:
               highlight,
               dark?QStringLiteral("#19130a"):QStringLiteral("#fff0dd"),
               dark?QStringLiteral("#5d6870"):QStringLiteral("#aab4be"));
-        for(QPushButton *button:{m_connect,m_disconnect,m_read,m_clear,
+        for(QPushButton *button:{m_connect,m_disconnect,m_read,m_clear,m_saveRc5Log,
                                   m_5asConnect,m_5asDisconnect,m_5asRead,m_5asLive,
                                    m_5asHorn,m_5asLed,m_5asHazards,m_5asLockTests,m_5asLockStop,m_5asSaveLog,m_5asConfiguration,m_engineImmobiliserTest,
                                     m_engineImmobiliserEnable,m_engineImmobiliserDisable,m_engineImmobiliserAssociate,
@@ -861,6 +858,8 @@ private:
 
     void createRc5Panel(QVBoxLayout *root,QWidget *parent)
     {
+        m_rc5Progress=createUiConnectionProgress(parent,"rc5ConnectionProgress");
+        root->addWidget(m_rc5Progress);
         m_status=new QLabel(parent);
         m_status->setObjectName(QStringLiteral("rc5ConnectionStatus"));
         m_status->setWordWrap(true);
@@ -882,7 +881,9 @@ private:
         m_read->setObjectName(QStringLiteral("rc5ReadFaultsButton"));
         m_clear=new QPushButton(parent);
         m_clear->setObjectName(QStringLiteral("rc5ClearFaultsButton"));
-        for(QPushButton *button:{m_connect,m_disconnect,m_read,m_clear}){
+        m_saveRc5Log=new QPushButton(parent);
+        m_saveRc5Log->setObjectName(QStringLiteral("rc5SaveLogButton"));
+        for(QPushButton *button:{m_connect,m_disconnect,m_read,m_clear,m_saveRc5Log}){
             button->setMinimumWidth(0);
             button->setMinimumHeight(32);
             button->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);
@@ -891,6 +892,7 @@ private:
         commands->addWidget(m_disconnect,0,1);
         commands->addWidget(m_read,1,0);
         commands->addWidget(m_clear,1,1);
+        commands->addWidget(m_saveRc5Log,2,0,1,2);
         commands->setColumnStretch(0,1);
         commands->setColumnStretch(1,1);
         root->addLayout(commands);
@@ -1950,10 +1952,33 @@ private:
     }
     void updateButtons()
     {
+        updateUiConnectionProgress(m_rc5Progress,m_connected?UiConnectionState::Connected:
+            (m_rc5Connecting?UiConnectionState::Connecting:UiConnectionState::Disconnected));
         m_connect->setEnabled(!m_connected && !m_busy);
-        m_disconnect->setEnabled(m_connected || m_busy);
+        m_disconnect->setEnabled(!m_cancelRequested && (m_connected || m_busy));
         m_read->setEnabled(m_connected && !m_busy);
         m_clear->setEnabled(m_connected && !m_busy);
+        m_saveRc5Log->setEnabled(!m_rc5Trace.isEmpty());
+    }
+    void applyRc5Connection(bool connected,const QString &port)
+    {
+        const bool closedSession=m_connected;
+        const bool cancelledProbe=m_rc5Connecting && m_cancelRequested;
+        m_busy=connected; // The worker performs the first read before going idle.
+        m_connected=connected;
+        m_rc5Connecting=false;
+        m_cancelRequested=false;
+        m_port=port;
+        if(connected){
+            setStatus(16811,port);
+        }else{
+            m_raw.clear();
+            m_faults.clear();
+            showFaults();
+            setStatus(closedSession?16809:(cancelledProbe?16826:16812));
+        }
+        updatePortLabels();
+        updateButtons();
     }
     void showFaults()
     {
@@ -1993,46 +2018,70 @@ private:
         m_faults.clear();
         m_raw.clear();
         m_port.clear();
+        m_rc5Trace.clear();
         showFaults();
         updatePortLabels();
         m_cancelRequested=false;
         m_busy=true;
+        m_rc5Connecting=true;
         m_worker->allowRequests();
         setStatus(16810);
         updateButtons();
-        QMetaObject::invokeMethod(m_worker,"connectCandidates",Qt::QueuedConnection,
-                                  Q_ARG(QStringList,ports));
+        if(!QMetaObject::invokeMethod(m_worker,"connectCandidates",Qt::QueuedConnection,
+                                     Q_ARG(QStringList,ports)))
+            applyRc5Connection(false,QString());
     }
     void disconnectRc5()
     {
-        if(!m_busy && !m_connected)return;
+        if(m_cancelRequested || (!m_busy && !m_connected))return;
+        if(!QMetaObject::invokeMethod(m_worker,"disconnectModule",Qt::QueuedConnection))return;
         m_cancelRequested=true;
         m_worker->requestCancel();
         m_busy=true;
         updateButtons();
-        QMetaObject::invokeMethod(m_worker,"disconnectModule",Qt::QueuedConnection);
     }
     void readRc5()
     {
         if(!m_connected || m_busy)return;
+        if(!QMetaObject::invokeMethod(m_worker,"readFaults",Qt::QueuedConnection)){
+            setStatus(16816);
+            return;
+        }
         m_busy=true;
         setStatus(16813);
         updateButtons();
-        QMetaObject::invokeMethod(m_worker,"readFaults",Qt::QueuedConnection);
     }
     void clearRc5()
     {
         if(!m_connected || m_busy)return;
+        if(!QMetaObject::invokeMethod(m_worker,"clearFaults",Qt::QueuedConnection)){
+            setStatus(16819);
+            return;
+        }
         m_busy=true;
         setStatus(16817);
         updateButtons();
-        QMetaObject::invokeMethod(m_worker,"clearFaults",Qt::QueuedConnection);
+    }
+    void saveRc5Log()
+    {
+        if(m_rc5Trace.isEmpty())return;
+        const QString path=QFileDialog::getSaveFileName(this,I18n::text(16935),
+            QStringLiteral("SRS-RC5-Diagnostic.log"),QStringLiteral("SRS-RC5 (*.log)"));
+        if(path.isEmpty())return;
+        const QByteArray content=(m_rc5Trace.join(QLatin1Char('\n'))+QLatin1Char('\n')).toUtf8();
+        QSaveFile file(path);
+        if(!file.open(QIODevice::WriteOnly) || file.write(content)!=content.size() || !file.commit()){
+            setStatus(16938);
+            return;
+        }
+        setStatus(16937,path);
     }
 
     QFrame *m_panels[3]={nullptr,nullptr,nullptr};
     QLabel *m_headings[3]={nullptr,nullptr,nullptr};
     QFrame *m_dividers[3]={nullptr,nullptr,nullptr};
     QPushButton *m_cableHelpButtons[3]={nullptr,nullptr,nullptr};
+    QWidget *m_rc5Progress=nullptr;
     QLabel *m_status=nullptr;
     QLabel *m_portLabel=nullptr;
     QLabel *m_rawLabel=nullptr;
@@ -2041,13 +2090,16 @@ private:
     QPushButton *m_disconnect=nullptr;
     QPushButton *m_read=nullptr;
     QPushButton *m_clear=nullptr;
+    QPushButton *m_saveRc5Log=nullptr;
     QTableWidget *m_table=nullptr;
     QThread m_rc5Thread;
     Rc5Worker *m_worker=nullptr;
     QVariantList m_faults;
     QString m_port,m_raw,m_statusArg;
+    QStringList m_rc5Trace;
     int m_statusKey=16809;
     bool m_connected=false;
+    bool m_rc5Connecting=false;
     bool m_busy=false;
     bool m_cancelRequested=false;
 

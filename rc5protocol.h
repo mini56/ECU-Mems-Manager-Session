@@ -9,12 +9,14 @@
 #include <QSerialPort>
 #include <QStringList>
 #include <QThread>
+#include <QTimer>
 #include <QVariantList>
 #include <QVariantMap>
 #include <QtGlobal>
 #include <atomic>
 #include <functional>
 #include <memory>
+#include <utility>
 
 namespace Rc5Protocol {
 inline quint8 byte(const QByteArray &p,int i)
@@ -42,6 +44,10 @@ inline QByteArray request(quint8 command)
     p.append(char(command));
     p.append(char((0xFFu-0x82u-command)&0xFFu));
     return p;
+}
+inline QString hexBytes(const QByteArray &bytes)
+{
+    return QString::fromLatin1(bytes.toHex(' ').toUpper());
 }
 inline int descriptionKey(quint16 code)
 {
@@ -87,6 +93,8 @@ class Session
 {
 public:
     using Cancelled=std::function<bool()>;
+    using Trace=std::function<void(const QString &)>;
+    explicit Session(Trace trace=Trace()):m_trace(std::move(trace)){}
     ~Session(){close();}
     bool connectTo(const QString &port,const Cancelled &cancelled)
     {
@@ -98,6 +106,8 @@ public:
            !m_serial.setStopBits(QSerialPort::OneStop) ||
            !m_serial.setFlowControl(QSerialPort::NoFlowControl) ||
            !m_serial.open(QIODevice::ReadWrite)){
+            log(QStringLiteral("SERIAL OPEN FAILED (%1): %2")
+                .arg(int(m_serial.error())).arg(m_serial.errorString()));
             close();return false;
         }
         m_serial.clear(QSerialPort::AllDirections);
@@ -106,16 +116,23 @@ public:
         const unsigned long times[]={2000,200,400,400,400,400,200};
         for(int i=0;i<7;++i){
             if(cancelled() || !m_serial.setBreakEnabled(levels[i]) ||
-               !pause(times[i],cancelled)){close();return false;}
+               !pause(times[i],cancelled)){
+                log(cancelled()?QStringLiteral("WAKE CANCELLED"):
+                    QStringLiteral("WAKE BREAK FAILED: %1").arg(m_serial.errorString()));
+                close();return false;
+            }
         }
         if(!waitWake(1100,cancelled) || !pause(700,cancelled)){
             close();return false;
         }
-        QByteArray rx;
-        if(!exchange(request(0x00),QByteArray::fromHex("c2003d"),
-                     false,1100,cancelled,&rx)){close();return false;}
+        if(!ping(cancelled)){close();return false;}
         m_ready=true; // Confirmed by ECU response, never just COM presence.
         return true;
+    }
+    bool ping(const Cancelled &cancelled,bool logSuccess=true)
+    {
+        return exchange(request(0x00),QByteArray::fromHex("c2003d"),
+                        false,1100,cancelled,nullptr,logSuccess);
     }
     bool readFaults(QVariantList *faults,QString *raw,const Cancelled &cancelled)
     {
@@ -125,7 +142,7 @@ public:
             return false;
         // A validated raw reply remains evidence even when its record
         // sequence is incomplete. Never report incomplete as zero faults.
-        if(raw)*raw=QString::fromLatin1(rx.toHex(' ').toUpper());
+        if(raw)*raw=hexBytes(rx);
         QVariantList decoded;bool complete=false;
         if(!decodeFaultPacket(rx,&decoded,&complete))return false;
         if(faults)*faults=decoded;
@@ -135,14 +152,14 @@ public:
     bool clearFaults(const Cancelled &cancelled)
     {
         if(!isOpen() || cancelled())return false;
-        QByteArray rx;
         return exchange(request(0xC3),QByteArray::fromHex("c2c37a"),
-                        false,1300,cancelled,&rx);
+                        false,1300,cancelled,nullptr);
     }
-    bool isOpen()const{return m_ready && m_serial.isOpen();}
+    bool isOpen()const{return m_ready && serialAvailable();}
     void close()
     {
         m_ready=false;
+        m_lastReply.invalidate();
         if(m_serial.isOpen()){
             m_serial.setBreakEnabled(false);
             m_serial.close();
@@ -150,6 +167,15 @@ public:
         m_rx.clear();
     }
 private:
+    void log(const QString &line)const
+    {
+        if(m_trace)m_trace(line);
+    }
+    bool serialAvailable()const
+    {
+        return m_serial.isOpen() && m_serial.error()!=QSerialPort::ResourceError &&
+            m_serial.error()!=QSerialPort::DeviceNotFoundError;
+    }
     bool pause(unsigned long ms,const Cancelled &cancelled)
     {
         unsigned long done=0;
@@ -167,27 +193,62 @@ private:
         while(timer.elapsed()<timeout && !cancelled()){
             m_rx.append(m_serial.readAll());
             const int at=m_rx.indexOf(wake);
-            if(at>=0){m_rx.remove(0,at+wake.size());return true;}
+            if(at>=0){
+                log(QStringLiteral("WAKE RX %1").arg(hexBytes(wake)));
+                m_rx.remove(0,at+wake.size());
+                return true;
+            }
             if(m_rx.size()>96)m_rx.remove(0,m_rx.size()-96);
             const int left=timeout-int(timer.elapsed());
             if(left<=0)break;
             m_serial.waitForReadyRead(qMin(60,left));
-            if(!m_serial.isOpen() ||
-               m_serial.error()==QSerialPort::ResourceError ||
-               m_serial.error()==QSerialPort::DeviceNotFoundError)return false;
+            if(!serialAvailable())break;
         }
+        log(QStringLiteral("WAKE UNCONFIRMED | RX [%1]").arg(hexBytes(m_rx)));
         return false;
     }
     bool exchange(const QByteArray &sent,const QByteArray &expect,
                   bool faults,int timeout,const Cancelled &cancelled,
-                  QByteArray *response)
+                  QByteArray *response,bool logSuccess=true)
     {
-        if(cancelled() || !validPacket(sent) ||
-           m_serial.write(sent)!=sent.size() ||
-           !m_serial.waitForBytesWritten(400))return false;
+        // The RC5 reference leaves 200 ms between a reply and the next request.
+        const qint64 remaining=m_lastReply.isValid()?200-m_lastReply.elapsed():0;
+        if(remaining>0 && !pause(static_cast<unsigned long>(remaining),cancelled))return false;
+        if(cancelled() || !serialAvailable() || !validPacket(sent))return false;
+        m_rx.clear();
+        m_serial.readAll(); // Bytes buffered before the request cannot acknowledge it.
+        if(!writeRequest(sent,cancelled)){
+            log(QStringLiteral("TX [%1] UNCONFIRMED: %2").arg(hexBytes(sent),m_serial.errorString()));
+            close();
+            return false;
+        }
+        QByteArray received;
+        const bool ok=readResponse(sent,expect,faults,timeout,cancelled,response,received);
+        if(ok)m_lastReply.start();
+        if(logSuccess || !ok)
+            log(QStringLiteral("TX [%1] | RX [%2] | %3")
+                .arg(hexBytes(sent),hexBytes(received),ok?QStringLiteral("OK"):QStringLiteral("UNCONFIRMED")));
+        return ok;
+    }
+    bool writeRequest(const QByteArray &request,const Cancelled &cancelled)
+    {
+        if(m_serial.write(request)!=request.size())return false;
+        QElapsedTimer timer;timer.start();
+        while(m_serial.bytesToWrite()>0){
+            const int remaining=400-int(timer.elapsed());
+            if(cancelled() || remaining<=0 || !m_serial.waitForBytesWritten(remaining))return false;
+        }
+        return true;
+    }
+    bool readResponse(const QByteArray &sent,const QByteArray &expect,
+                      bool faults,int timeout,const Cancelled &cancelled,
+                      QByteArray *response,QByteArray &received)
+    {
         QElapsedTimer timer;timer.start();
         while(timer.elapsed()<timeout && !cancelled()){
-            m_rx.append(m_serial.readAll());
+            const QByteArray bytes=m_serial.readAll();
+            received.append(bytes.left(512-received.size()));
+            m_rx.append(bytes);
             while(!m_rx.isEmpty()){
                 if(m_rx.startsWith(sent)){m_rx.remove(0,sent.size());continue;}
                 if(sent.startsWith(m_rx))break; // Partial local cable echo.
@@ -211,40 +272,42 @@ private:
             const int left=timeout-int(timer.elapsed());
             if(left<=0)break;
             m_serial.waitForReadyRead(qMin(60,left));
-            if(!m_serial.isOpen() ||
-               m_serial.error()==QSerialPort::ResourceError ||
-               m_serial.error()==QSerialPort::DeviceNotFoundError)return false;
+            if(!serialAvailable())return false;
         }
         return false;
     }
     QSerialPort m_serial; // Session instantiated on worker thread.
     QByteArray m_rx;
+    QElapsedTimer m_lastReply;
+    Trace m_trace;
     bool m_ready=false;
 };
 } // namespace Rc5Protocol
 
-// One independent worker for the Airbag column. Blocking wake timings run
-// off the GUI thread; other two columns stay reserved.
+// The Airbag worker serializes wake, diagnostic requests and idle pings.
 class Rc5Worker final : public QObject
 {
     Q_OBJECT
 public:
-    explicit Rc5Worker(QObject *parent=nullptr):QObject(parent){}
+    explicit Rc5Worker(QObject *parent=nullptr):QObject(parent),m_keepAlive(new QTimer(this))
+    {
+        m_keepAlive->setSingleShot(true);
+        m_keepAlive->setInterval(500);
+        connect(m_keepAlive,&QTimer::timeout,this,&Rc5Worker::checkLink);
+    }
     void allowRequests(){m_cancel.store(false,std::memory_order_relaxed);}
     void requestCancel(){m_cancel.store(true,std::memory_order_relaxed);}
 public slots:
     void connectCandidates(const QStringList &ports)
     {
         closeSession();
-        const auto cancelled=[this](){
-            return m_cancel.load(std::memory_order_relaxed);
-        };
         for(const QString &port:ports){
             if(cancelled())break;
             emit probingPort(port);
+            emit diagnosticTrace(QStringLiteral("PORT %1").arg(port));
             std::unique_ptr<Rc5Protocol::Session> candidate(
-                new Rc5Protocol::Session);
-            if(!candidate->connectTo(port,cancelled))continue;
+                new Rc5Protocol::Session([this](const QString &line){emit diagnosticTrace(line);}));
+            if(!candidate->connectTo(port,[this](){return cancelled();}))continue;
             if(cancelled())break;
             m_session=std::move(candidate);
             emit connectionChanged(true,port);
@@ -256,52 +319,73 @@ public slots:
     }
     void disconnectModule()
     {
-        requestCancel();closeSession();
-        emit connectionChanged(false,QString());
+        requestCancel();
+        closeSession();
+        emit diagnosticTrace(QStringLiteral("DISCONNECTED"));
+        emit disconnectFinished();
     }
     void readFaults()
     {
-        if(!m_session || !m_session->isOpen()){
-            emit faultsRead(false,QVariantList(),QString());return;
-        }
-        const auto cancelled=[this](){
-            return m_cancel.load(std::memory_order_relaxed);
-        };
+        if(!m_session || cancelled())return;
+        m_keepAlive->stop();
         QVariantList faults;
         QString raw;
-        if(m_session->readFaults(&faults,&raw,cancelled))
-            emit faultsRead(true,faults,raw);
-        else emit faultsRead(false,faults,raw);
+        const bool complete=m_session->readFaults(&faults,&raw,[this](){return cancelled();});
+        if(cancelled())return;
+        if(!raw.isEmpty())m_missedPings=0;
+        emit faultsRead(complete,faults,raw);
+        continueMonitoring();
     }
     void clearFaults()
     {
-        const auto cancelled=[this](){
-            return m_cancel.load(std::memory_order_relaxed);
-        };
-        if(!m_session || !m_session->isOpen() || cancelled()){
-            emit faultsCleared(false);return;
-        }
-        const bool success=m_session->clearFaults(cancelled);
+        if(!m_session || cancelled())return;
+        m_keepAlive->stop();
+        const bool success=m_session->clearFaults([this](){return cancelled();});
+        if(cancelled())return;
         emit faultsCleared(success);
-        if(success && !cancelled()){
-            QThread::msleep(200);
+        if(success){
+            m_missedPings=0;
             readFaults();
+        }else{
+            continueMonitoring();
         }
     }
 signals:
     void probingPort(const QString &port);
     void connectionChanged(bool connected,const QString &port);
+    void disconnectFinished();
     void faultsRead(bool success,const QVariantList &faults,const QString &raw);
     void faultsCleared(bool success);
+    void diagnosticTrace(const QString &line);
 private:
-    void closeSession()
+    bool cancelled()const{return m_cancel.load(std::memory_order_relaxed);}
+    void checkLink()
     {
-        if(m_session){
-            m_session->close();
-            m_session.reset();
+        if(!m_session || cancelled())return;
+        const bool ok=m_session->isOpen() && m_session->ping([this](){return cancelled();},false);
+        m_missedPings=ok?0:m_missedPings+1;
+        continueMonitoring();
+    }
+    void continueMonitoring()
+    {
+        if(cancelled())return;
+        if(!m_session->isOpen() || m_missedPings>=2){
+            emit diagnosticTrace(QStringLiteral("LINK LOST"));
+            closeSession();
+            emit connectionChanged(false,QString());
+        }else{
+            m_keepAlive->start();
         }
     }
+    void closeSession()
+    {
+        m_keepAlive->stop();
+        m_missedPings=0;
+        m_session.reset();
+    }
+    QTimer *const m_keepAlive;
     std::unique_ptr<Rc5Protocol::Session> m_session;
+    int m_missedPings=0;
     std::atomic<bool> m_cancel{false};
 };
 #endif // RC5PROTOCOL_H
