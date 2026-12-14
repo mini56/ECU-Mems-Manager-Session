@@ -4069,6 +4069,10 @@ public:
             if(status!=Status::Positive||reply!=QByteArray::fromHex("70b5")){
                 reason(refused?"force_refused":"force_ack_unconfirmed");break;
             }
+            // Display measurements acquired after the accepted force, not the preflight sample.
+            sample=readIdleWorkshopSnapshot(timedStop,false);
+            report.insert(QStringLiteral("last"),sample);
+            if(!safe(sample)){reason("idle_conditions_lost_after_force");break;}
             const auto forced=readDiscreteOutputForcing(timedStop);
             if(!forced.valid||forced.mask!=b5Bit||(forced.value&b5Bit)==0){
                 reason("active_override_not_confirmed");break;
