@@ -951,7 +951,7 @@ quint64 MEMSInterface::request2JIdleCorrection(int target,bool automaticGearbox,
     return m_discrete2JToken;
 }
 
-quint64 MEMSInterface::request2JIdleWorkshop(bool adjustment,bool confirmed)
+quint64 MEMSInterface::request2JIdleWorkshop(bool adjustment,bool confirmed,int testSteps)
 {
     QMutexLocker lock(&m_discrete2JMutex);
     if(!confirmed||ecuFamily()!=MemsEcuFamily::Mems2J||diagnosticMode()!=MemsDiagnosticMode::Normal||
@@ -959,6 +959,8 @@ quint64 MEMSInterface::request2JIdleWorkshop(bool adjustment,bool confirmed)
        m_discrete2JToken!=0||m_instrumentRequest.loadAcquire()!=0||m_mappedInjectionRequested.loadAcquire()!=0)return 0;
     if(++m_discrete2JSequence==0)++m_discrete2JSequence;
     m_discrete2JToken=m_discrete2JSequence;
+    if((adjustment&&testSteps!=0)||(!adjustment&&testSteps!=0&&testSteps!=13&&testSteps!=25&&testSteps!=50)){m_discrete2JToken=0;return 0;}
+    m_idleWorkshop2JSteps=testSteps;
     m_discrete2JId=adjustment?Mems2JProtocol::throttleStopWorkshopId():Mems2JProtocol::idleWorkshopObservationId();
     m_discrete2JCancelled=false;
     return m_discrete2JToken;
@@ -1051,7 +1053,7 @@ void MEMSInterface::service2JDiscreteTest()
     int maintenanceChannel=0,maintenanceTopology=0;
     int idleCorrectionTarget=0;
     bool iacRelative=false;
-    int iacRequested=0;
+    int iacRequested=0,idleWorkshopSteps=0;
     QString iacLogPath,immobiliserLogPath;
     {
         QMutexLocker lock(&m_discrete2JMutex);
@@ -1061,7 +1063,7 @@ void MEMSInterface::service2JDiscreteTest()
         purgeDuty=m_purge2JDuty;
         maintenanceChannel=m_maintenance2JChannel;maintenanceTopology=m_maintenance2JTopology;
         idleCorrectionTarget=m_idleCorrection2JTarget;
-        iacRelative=m_iac2JRelative;iacRequested=m_iac2JRequested;
+        iacRelative=m_iac2JRelative;iacRequested=m_iac2JRequested;idleWorkshopSteps=m_idleWorkshop2JSteps;
         if(id==0xb2)iacLogPath=m_iac2JLogPath;
         if(id==Mems2JProtocol::immobiliserStatusObservationId()||id==Mems2JProtocol::immobiliserAssociationId())
             immobiliserLogPath=m_immobiliser2JLogPath;
@@ -1118,6 +1120,8 @@ void MEMSInterface::service2JDiscreteTest()
         QVariantMap report;
         if(!cancelled()&&m_mems2j&&ecuFamily()==MemsEcuFamily::Mems2J&&diagnosticMode()==MemsDiagnosticMode::Normal)
             report=id==throttleStopWorkshopId()?m_mems2j->runThrottleStopWorkshop(cancelled,[this,token](QVariantMap sample){
+                emit idleWorkshop2JObserved(token,sample);
+            }):idleWorkshopSteps>0?m_mems2j->runIdleStepperWorkshop(idleWorkshopSteps,cancelled,[this,token](QVariantMap sample){
                 emit idleWorkshop2JObserved(token,sample);
             }):m_mems2j->observeIdleWorkshop(cancelled);
         if(cancelled())report.insert(QStringLiteral("interrupted"),true);

@@ -1617,6 +1617,17 @@ void DiagnosticPanel::runTestBookIdleWorkshop(bool adjustment,const QString &tit
         "Veículo parado, travão acionado, N ou P, local ventilado. Motor quente ao ralenti, pedal solto, consumidores e ar condicionado desligados. Não conduzir.",
         "Voertuig stil, parkeerrem, N of P, ventilatie. Warme motor stationair, pedaal los, verbruikers en airco uit. Niet rijden.",
         "車両固定、駐車ブレーキ、N または P、換気。暖機後アイドル、ペダル解放、電装負荷とエアコン停止。走行禁止。");
+    int testSteps=0;
+    if(!adjustment){
+        bool chosen=false;
+        const QStringList profiles{QStringLiteral("Mini — 50"),QStringLiteral("PR3 — 25"),QStringLiteral("KV6 — 13")};
+        const auto profile=QInputDialog::getItem(this,title,
+            tb("Véhicule réel : limite constructeur en pas","Actual vehicle: manufacturer step limit","Tatsächliches Fahrzeug: Herstellerschrittgrenze","Veicolo reale: limite passi costruttore","Vehículo real: límite de pasos del fabricante","Veículo real: limite de passos do fabricante","Werkelijk voertuig: fabriekslimiet stappen","実車：メーカーのステップ上限"),
+            profiles,0,false,&chosen);
+        if(!chosen||!ready())return;
+        const int index=profiles.indexOf(profile);if(index<0)return;
+        testSteps=index==0?50:index==1?25:13;
+    }
     const auto detail=adjustment?tb(
         "Réservé aux véhicules avec butée réglable (pas KV6). Confirmer la procédure et les limites mécaniques du véhicule. Correction de régime à zéro. Assistance B5 limitée à 15 s, arrêt possible à tout moment. Prévoir une coupure moteur indépendante; si la régulation n'est pas libérée, arrêter le moteur. Aucun réglage automatique ni cible de position universelle.",
         "For vehicles with an adjustable stop only (not KV6). Confirm the vehicle's procedure and mechanical limits. Idle offset zero. B5 assistance limited to 15 s, stop at any time. Ensure independent engine shutdown; if release is unconfirmed, stop the engine. No automatic adjustment or universal position target.",
@@ -1626,14 +1637,14 @@ void DiagnosticPanel::runTestBookIdleWorkshop(bool adjustment,const QString &tit
         "Só veículos com batente ajustável (não KV6). Confirmar procedimento e limites mecânicos. Offset zero. B5 até 15 s, interrompível. Prever corte independente; se a libertação não for confirmada, desligar o motor. Sem ajuste automático ou posição universal.",
         "Alleen voertuigen met verstelbare aanslag (niet KV6). Controleer voertuigprocedure en mechanische grenzen. Offset nul. B5 maximaal 15 s, steeds stopbaar. Zorg voor onafhankelijke motorstop; bij onbevestigde vrijgave motor stoppen. Geen automatische afstelling of universele doelpositie.",
         "調整可能な車種のみ（KV6除外）。車種別手順と機械的限界を確認。補正ゼロ。B5 は最大15秒、随時停止可。独立したエンジン停止手段を確保し、解除未確認なら停止。自動調整・共通目標位置なし。"):
-        tb("Lecture diagnostique des conditions, du régime, de l'écart de ralenti et de la position. Le test actif constructeur de hausse de 200 tr/min n'est pas exécuté.",
-           "Read diagnostic conditions, RPM, idle error and position. The manufacturer's active 200 rpm rise test is not executed.",
-           "Diagnosebedingungen, Drehzahl, Leerlauffehler und Position lesen. Der aktive Herstellertest mit 200 U/min Erhöhung wird nicht ausgeführt.",
-           "Lettura condizioni, giri, errore minimo e posizione. Il test attivo costruttore di aumento di 200 giri/min non viene eseguito.",
-           "Lectura de condiciones, RPM, error de ralentí y posición. No se ejecuta la prueba activa de aumento de 200 rpm.",
-           "Leitura das condições, RPM, erro de ralenti e posição. O teste ativo de aumento de 200 rpm não é executado.",
-           "Diagnosevoorwaarden, toerental, stationairfout en positie lezen. De actieve 200 rpm verhogingstest wordt niet uitgevoerd.",
-           "条件、回転数、アイドル偏差、位置を読み取ります。メーカーの200 rpm上昇作動テストは実行しません。");
+        tb("Test actif B2 : augmentation progressive de la position, recherche d'une hausse de 200 tr/min, puis contrôle de libération et du retour au ralenti. Correction de régime à zéro. Arrêt à tout moment. Prévoir une coupure indépendante du moteur ; arrêter si la libération n'est pas confirmée.",
+           "Active B2 test: progressively increase position, check for a 200 rpm rise, then verify release and return to idle. Idle offset zero. Stop at any time. Ensure independent engine shutdown; stop if release is unconfirmed.",
+           "Aktiver B2-Test: Position schrittweise erhöhen, Anstieg um 200 U/min prüfen, Freigabe und Rückkehr zum Leerlauf kontrollieren. Offset null. Jederzeit abbrechbar. Motor unabhängig abschalten; bei unbestätigter Freigabe stoppen.",
+           "Test attivo B2: aumentare gradualmente la posizione, verificare aumento di 200 giri/min, rilascio e ritorno al minimo. Offset zero. Arrestabile. Predisporre spegnimento indipendente; fermare il motore se rilascio non confermato.",
+           "Prueba activa B2: aumentar gradualmente la posición, comprobar subida de 200 rpm, liberación y retorno al ralentí. Offset cero. Parar en cualquier momento. Prever parada independiente; apagar si liberación no confirmada.",
+           "Teste ativo B2: aumentar progressivamente a posição, verificar subida de 200 rpm, libertação e retorno ao ralenti. Offset zero. Parar a qualquer momento. Prever corte independente; parar se libertação não confirmada.",
+           "Actieve B2-test: positie stapsgewijs verhogen, stijging 200 rpm controleren, vrijgave en terugkeer naar stationair. Offset nul. Steeds stopbaar. Zorg voor onafhankelijke motorstop; stop bij onbevestigde vrijgave.",
+           "B2作動試験：位置を段階的に増やし、200rpm上昇、解除とアイドル復帰を確認。補正ゼロ。随時停止可。独立停止手段を確保し、解除未確認ならエンジン停止。");
     if(QMessageBox::question(this,title,common+QStringLiteral("\n\n")+detail,QMessageBox::Ok|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Ok||!ready())return;
     QDialog pending(this);pending.setWindowTitle(title);
     QVBoxLayout layout(&pending);
@@ -1649,7 +1660,7 @@ void DiagnosticPanel::runTestBookIdleWorkshop(bool adjustment,const QString &tit
     };
     connect(worker,&MEMSInterface::idleWorkshop2JObserved,&pending,[&](quint64 t,QVariantMap sample){
         if(t!=token||received)return;
-        live.setText(format(sample)+QStringLiteral("\nB5: ")+tb("forçage observé","override observed","Override beobachtet","Forzatura osservata","Forzado observado","Forçamento observado","Override waargenomen","強制作動を観測"));
+        live.setText(format(sample)+QStringLiteral("\n")+(adjustment?QStringLiteral("B5: "):QStringLiteral("B2: "))+tb("forçage observé","override observed","Override beobachtet","Forzatura osservata","Forzado observado","Forçamento observado","Override waargenomen","強制作動を観測"));
     },Qt::QueuedConnection);
     connect(worker,&MEMSInterface::discrete2JTestFinished,&pending,[&](quint64 t,int id,QVariantMap result){
         if(t!=token||id!=(adjustment?Mems2JProtocol::throttleStopWorkshopId():Mems2JProtocol::idleWorkshopObservationId()))return;
@@ -1659,13 +1670,13 @@ void DiagnosticPanel::runTestBookIdleWorkshop(bool adjustment,const QString &tit
         if(token)worker->cancel2JDiscreteTest(token);buttons.setEnabled(false);
         live.setText(tb("Arrêt demandé, contrôle de libération…","Stop requested, checking release…","Stopp angefordert, Freigabe wird geprüft…","Arresto richiesto, verifica rilascio…","Parada solicitada, verificando liberación…","Paragem solicitada, a verificar libertação…","Stop gevraagd, vrijgave controleren…","停止要求、解除確認中…"));
     });
-    token=worker->request2JIdleWorkshop(adjustment,true);
+    token=worker->request2JIdleWorkshop(adjustment,true,testSteps);
     if(!token){QMessageBox::information(this,title,tbIncomplete());return;}
     QTimer deadline;deadline.setSingleShot(true);
     connect(&deadline,&QTimer::timeout,&pending,&QDialog::reject);
-    deadline.start(30000);pending.exec();deadline.stop();
+    deadline.start(adjustment?30000:45000);pending.exec();deadline.stop();
     const auto warning=tb("Libération non confirmée : arrêter le moteur avant toute nouvelle intervention.","Release unconfirmed: stop the engine before any further work.","Freigabe unbestätigt: Motor vor weiteren Arbeiten stoppen.","Rilascio non confermato: spegnere il motore prima di altri interventi.","Liberación no confirmada: apagar el motor antes de otra intervención.","Libertação não confirmada: desligar o motor antes de nova intervenção.","Vrijgave onbevestigd: motor stoppen voor verdere werkzaamheden.","解除未確認：次の作業前にエンジンを停止してください。");
-    if(!received){worker->cancel2JDiscreteTest(token);QMessageBox::information(this,title,adjustment?warning:tbIncomplete());return;}
+    if(!received){worker->cancel2JDiscreteTest(token);QMessageBox::information(this,title,warning);return;}
     EcuCommunicationLog::note(QStringLiteral("TestBook idle workshop ")+QString::fromUtf8(QJsonDocument::fromVariant(report).toJson(QJsonDocument::Compact)));
     if(adjustment){
         if(report.value(QStringLiteral("recovery_required")).toBool()||
@@ -1678,9 +1689,21 @@ void DiagnosticPanel::runTestBookIdleWorkshop(bool adjustment,const QString &tit
         QMessageBox::information(this,title,tb("B5 libéré par relecture du masque. Réglage mécanique non certifié.","B5 released by mask readback. Mechanical adjustment not certified.","B5 durch Maskenrücklesen freigegeben. Mechanische Einstellung nicht bestätigt.","B5 rilasciato da rilettura maschera. Regolazione meccanica non certificata.","B5 liberado por relectura de máscara. Ajuste mecánico no certificado.","B5 libertado por releitura da máscara. Ajuste mecânico não certificado.","B5 vrijgegeven volgens maskeruitlezing. Mechanische afstelling niet bevestigd.","マスク再読取でB5解除確認。機械調整の合格は未確認。")+QStringLiteral("\n")+format(report.value(QStringLiteral("last")).toMap()));
         return;
     }
-    QString message=format(report);
-    if(!report.value(QStringLiteral("complete")).toBool()||report.value(QStringLiteral("interrupted")).toBool()||report.value(QStringLiteral("rpm")).toInt()<=0)message=tbIncomplete()+QStringLiteral("\n")+message;
-    else if(report.value(QStringLiteral("rpm_error_outside_reference")).toBool())message+=QStringLiteral("\n")+tb("Écart supérieur à 50 tr/min en valeur absolue : contrôler l'admission et le pas à pas.","Absolute idle error over 50 rpm: check intake and stepper.","Absoluter Leerlauffehler über 50 U/min: Ansaugung und Schrittmotor prüfen.","Errore assoluto oltre 50 giri/min: controllare aspirazione e motorino.","Error absoluto superior a 50 rpm: revisar admisión y motor paso a paso.","Erro absoluto superior a 50 rpm: verificar admissão e motor passo a passo.","Absolute fout boven 50 rpm: controleer inlaat en stappenmotor.","絶対偏差50 rpm超：吸気系とステッパーを点検。");
-    message+=QStringLiteral("\n")+detail;
-    QMessageBox::information(this,title,message);
+    if(report.value(QStringLiteral("recovery_required")).toBool()||
+       (report.value(QStringLiteral("force_submitted")).toBool()&&!report.value(QStringLiteral("release_verified")).toBool())){
+        QMessageBox::information(this,title,warning);return;
+    }
+    QString result=tbIncomplete();
+    if(report.value(QStringLiteral("complete")).toBool()&&!report.value(QStringLiteral("interrupted")).toBool()){
+        result=report.value(QStringLiteral("rpm_rise_reached")).toBool()?
+            tb("Hausse de 200 tr/min observée, libération et retour au ralenti confirmés.","200 rpm rise observed, release and idle return confirmed.","Anstieg um 200 U/min beobachtet, Freigabe und Leerlaufrückkehr bestätigt.","Aumento di 200 giri/min osservato, rilascio e ritorno al minimo confermati.","Subida de 200 rpm observada, liberación y retorno al ralentí confirmados.","Subida de 200 rpm observada, libertação e retorno ao ralenti confirmados.","Stijging van 200 rpm waargenomen, vrijgave en stationair bevestigd.","200rpm上昇、解除、アイドル復帰を確認。"):
+            tb("Hausse de 200 tr/min non atteinte à la limite constructeur : contrôler le pas à pas et l'admission.","200 rpm rise not reached at manufacturer step limit: check stepper and intake.","200 U/min Anstieg an Herstellerschrittgrenze nicht erreicht: Schrittmotor und Ansaugung prüfen.","Aumento di 200 giri/min non raggiunto al limite passi: controllare motorino e aspirazione.","Subida de 200 rpm no alcanzada en límite de pasos: comprobar motor y admisión.","Subida de 200 rpm não atingida no limite de passos: verificar motor e admissão.","200 rpm stijging niet bereikt bij fabriekslimiet: controleer stappenmotor en inlaat.","メーカー上限で200rpm未達：ステッパーと吸気を点検。");
+    }
+    const QString numbers=QStringLiteral("\nRPM initial=%1 | max=%2 | Δ=%3 | n=%4")
+        .arg(report.value(QStringLiteral("baseline_rpm"),QStringLiteral("--")).toString())
+        .arg(report.value(QStringLiteral("peak_rpm"),QStringLiteral("--")).toString())
+        .arg(report.value(QStringLiteral("rpm_rise"),QStringLiteral("--")).toString())
+        .arg(report.value(QStringLiteral("active_samples")).toInt());
+    QMessageBox::information(this,title,result+numbers+QStringLiteral("\n")+format(report.value(QStringLiteral("final")).toMap())+
+        QStringLiteral("\n")+report.value(QStringLiteral("reason")).toString());
 }

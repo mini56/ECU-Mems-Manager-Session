@@ -6024,6 +6024,17 @@ int main(int argc, char **argv)
                 "DDBR4406 all result bytes select original branches");
         }
     }
+    {
+        using namespace Mems2JAcquisition;
+        for(unsigned c=0;c<12;++c){
+            const auto p=scopedPollPlan(WorkshopCrank,c,true);
+            ok&=require(p.ids.mid(p.ids.size()-3)==QList<quint8>({0x14,0x09,0x11})&&p.scheduled==p.ids.size()&&
+                p.ids.size()==(c%4==0?4:3)&&!ramRequired(WorkshopCrank),"CKP transient scope provides ordered starting reads");
+        }
+        ok&=require(iacForceRequest(102,360)==QByteArray::fromHex("30b2ff0066")&&
+            iacForceRequest(362,360).isEmpty()&&iacReleaseRequest()==QByteArray::fromHex("30b2000000"),
+            "DDBR5201 absolute half-step word and explicit release");
+    }
     if(ok) {
         std::fprintf(stdout, "PASS MEMS 2J frames, authentication, measurements and Mini fault flags\n");
         std::fflush(stdout);

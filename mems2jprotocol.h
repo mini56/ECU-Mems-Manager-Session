@@ -3858,7 +3858,7 @@ public:
     // Experimental read-only transaction, isolated from normal acquisition.
     // Each field is returned only after a correlated fresh reply; the several
     // windows are sequential observations, not a simultaneous snapshot.
-    QVariantMap readStoppedIacObservation(const std::function<bool()> &cancelled)
+    QVariantMap readStoppedIacObservation(const std::function<bool()> &cancelled,bool runningWorkshop=false)
     {
         QVariantMap report;
         if(!isOpen()||cancelled()||!transportUsable())return report;
@@ -3867,7 +3867,10 @@ public:
         const bool stopped=speed==Status::Positive&&discreteEngineStopped(reply);
         if(speed==Status::Positive)decodeMeasurement(0x09,reply,&m_values);
         report.insert(QStringLiteral("engine_stopped"),stopped);
-        if(!stopped||cancelled()||!transportUsable())return report;
+        // Running-workshop preflight reads state/calibration only.
+        // The default stopped-engine path and planIacMove are unchanged.
+        const bool idleRunning=runningWorkshop&&speed==Status::Positive&&reply.size()>=4&&u16(reply,2)>=500&&u16(reply,2)<=1000;
+        if((!stopped&&!idleRunning)||cancelled()||!transportUsable())return report;
         const auto identity=MemsStructuredSample::ramIdentity2J(m_values);
         IacObservationLayout layout{};
         const bool mapped=documentedIacObservationLayout(identity,&layout);
@@ -4032,6 +4035,175 @@ public:
         if(report.value(QStringLiteral("complete")).toBool()&&report.value(QStringLiteral("rpm")).toInt()>0)
             report.insert(QStringLiteral("rpm_error_outside_reference"),
                           qAbs(report.value(QStringLiteral("rpm_error")).toInt())>50);
+        return report;
+    }
+
+    // DDBR5201/DAVP0058: +1 step, interval 150 ms, vehicle limit
+    // 13/25/50 steps, expected rise 200 rpm, 2 s final settling.
+    // Extra host guards below limit a running-engine test; they are not OEM limits.
+    QVariantMap runIdleStepperWorkshop(int stepLimit,const std::function<bool()> &cancelled,
+                                       const std::function<void(QVariantMap)> &observed)
+    {
+        QVariantMap report;
+        report.insert(QStringLiteral("force_submitted"),false);
+        report.insert(QStringLiteral("release_verified"),false);
+        report.insert(QStringLiteral("active_samples"),0);
+        const auto reason=[&](const char *why){report.insert(QStringLiteral("reason"),QString::fromLatin1(why));};
+        const auto stop=[&](){return cancelled()||!transportUsable();};
+        if((stepLimit!=13&&stepLimit!=25&&stepLimit!=50)||!prepareExplicitMutation(stop,true)){
+            reason("preflight_unavailable");return report;
+        }
+        const auto safe=[&](const QVariantMap &s,int maximum){
+            return s.value(QStringLiteral("complete")).toBool()&&s.value(QStringLiteral("rpm")).toInt()>=500&&
+                s.value(QStringLiteral("rpm")).toInt()<=maximum&&s.value(QStringLiteral("idle_steps")).toDouble()>=0&&
+                s.value(QStringLiteral("throttle_closed")).toBool()&&!s.value(QStringLiteral("ac_requested")).toBool()&&
+                !s.value(QStringLiteral("output_request_ac")).toBool()&&!s.value(QStringLiteral("output_request_radiator_fan")).toBool()&&
+                !s.value(QStringLiteral("output_request_auxiliary_fan")).toBool()&&!s.value(QStringLiteral("output_request_engine_bay_fan")).toBool();
+        };
+        auto initial=readIdleWorkshopSnapshot(stop,true);
+        report.insert(QStringLiteral("initial"),initial);
+        if(!safe(initial,1000)||!initial.value(QStringLiteral("idle_control_closed_loop")).toBool()||
+           initial.value(QStringLiteral("idle_target_correction_rpm")).toInt()!=0){
+            reason("idle_conditions_or_zero_offset_not_confirmed");return report;
+        }
+        const auto calibration=readStoppedIacObservation(stop,true);
+        const int course=calibration.value(QStringLiteral("_test2j_course_raw_half_steps")).toInt();
+        const int timeout=calibration.value(QStringLiteral("_test2j_timeout_calibration_raw")).toInt();
+        if(!calibration.value(QStringLiteral("calibration_pointer_stable")).toBool()||course<=0||course>32767||
+           !calibration.contains(QStringLiteral("_test2j_calibration_force_raw"))||
+           calibration.value(QStringLiteral("_test2j_calibration_force_raw")).toInt()!=65535||timeout<30||timeout>100){
+            reason("active_calibration_or_safe_timeout_not_confirmed");return report;
+        }
+        QElapsedTimer baselineClock;baselineClock.start();
+        const auto baselineStop=[&](){return stop()||baselineClock.elapsed()>=8000;};
+        int sum=0,low=32767,high=0;
+        for(int i=0;i<10;++i){
+            QElapsedTimer sampleClock;sampleClock.start();
+            initial=readIdleWorkshopSnapshot(baselineStop,false);
+            if(!safe(initial,1000)){reason("idle_conditions_lost");return report;}
+            const int rpm=initial.value(QStringLiteral("rpm")).toInt();
+            sum+=rpm;low=qMin(low,rpm);high=qMax(high,rpm);
+            while(!baselineStop()&&sampleClock.elapsed()<200)QThread::msleep(10);
+        }
+        if(baselineStop()||high-low>50){reason("idle_baseline_unstable");return report;}
+        const double baseline=sum/10.0;
+        report.insert(QStringLiteral("baseline_rpm"),baseline);
+        QByteArray reply;
+        if(exchange(QByteArray::fromHex("2118"),QByteArray::fromHex("6118"),400,stop,&reply,
+                    nullptr,nullptr,nullptr,true)!=Status::Positive||!discreteSessionGranted(reply)){
+            reason("session_not_confirmed");return report;
+        }
+        const auto mask=readDiscreteOutputForcing(stop);
+        const auto state=readIacControlState(stop);
+        initial=readIdleWorkshopSnapshot(stop,true);
+        report.insert(QStringLiteral("initial"),initial);
+        if(!mask.valid||mask.mask!=0||!state.normalSelectionConfirmed()||state.otherOutputForced||
+           !safe(initial,1000)||!initial.value(QStringLiteral("idle_control_closed_loop")).toBool()||
+           initial.value(QStringLiteral("idle_target_correction_rpm")).toInt()!=0||
+           qAbs(initial.value(QStringLiteral("rpm")).toDouble()-baseline)>50||
+           !prepareExplicitMutation(stop,true)){
+            reason("initial_state_changed_or_unavailable");return report;
+        }
+        const double rawPosition=initial.value(QStringLiteral("idle_steps")).toDouble()*2.0;
+        const int first=int(rawPosition);
+        if(rawPosition!=double(first)||first<0||first+2>course){reason("no_calibrated_opening_available");return report;}
+        const int limit=qMin(stepLimit,(course-first)/2);
+        report.insert(QStringLiteral("requested_step_limit"),stepLimit);
+        report.insert(QStringLiteral("calibrated_step_limit"),limit);
+        report.insert(QStringLiteral("initial_half_steps"),first);
+        const auto send=[&](const QByteArray &request,const std::function<bool()> &halt){
+            DiscreteCommandReceipt receipt;
+            QByteArray response;
+            const auto status=exchange(request,QByteArray::fromHex("70b2"),400,halt,&response,
+                                       &receipt.mayHaveSent,nullptr,nullptr,true);
+            receipt.response=response;
+            receipt.acknowledged=(status==Status::Positive||status==Status::StoppedPositive)&&iacCommandAcknowledged(response);
+            receipt.refused=(status==Status::Negative||status==Status::StoppedNegative)&&
+                response.size()==3&&byte(response,0)==0x7f&&byte(response,1)==0x30&&byte(response,2)!=0x78;
+            return receipt;
+        };
+        QElapsedTimer clock;clock.start();
+        const auto timedStop=[&](){return stop()||clock.elapsed()>=15000;};
+        bool possibleForce=false,uncertain=false,rise=false,limitObserved=false;
+        IacControlReadback active;
+        double maxRpm=baseline;
+        int count=0,lastPosition=first;
+        QVariantList samples;
+        reason("time_or_step_limit");
+        for(int i=1;i<=limit&&!timedStop();++i){
+            const int target=first+2*i;
+            QElapsedTimer interval;interval.start();
+            const auto receipt=send(iacForceRequest(target,course),timedStop);
+            possibleForce=possibleForce||(receipt.mayHaveSent&&!receipt.refused);
+            uncertain=uncertain||(receipt.mayHaveSent&&!receipt.acknowledged&&!receipt.refused);
+            report.insert(QStringLiteral("force_submitted"),possibleForce);
+            if(!receipt.acknowledged||timedStop()){reason(receipt.refused?"force_refused":"force_ack_unconfirmed");break;}
+            auto sample=readIdleWorkshopSnapshot(timedStop,false);
+            if(!safe(sample,1300)){reason("idle_conditions_or_speed_limit_lost");break;}
+            const auto current=readIacControlState(timedStop);
+            if(!current.exclusiveDiagnosticForce()){reason("active_override_not_confirmed");break;}
+            active=current;
+            const double half=sample.value(QStringLiteral("idle_steps")).toDouble()*2.0;
+            if(half!=double(int(half))||half<first||half>target||half<lastPosition){
+                reason("position_not_progressing_safely");break;
+            }
+            lastPosition=int(half);
+            const double rpm=sample.value(QStringLiteral("rpm")).toDouble();
+            maxRpm=qMax(maxRpm,rpm);
+            sample.insert(QStringLiteral("target_half_steps"),target);
+            sample.insert(QStringLiteral("elapsed_ms"),clock.elapsed());
+            sample.insert(QStringLiteral("rpm_rise"),rpm-baseline);
+            samples.append(sample);report.insert(QStringLiteral("last"),sample);
+            ++count;report.insert(QStringLiteral("active_samples"),count);
+            if(observed)observed(sample);
+            if(rpm-baseline>=200&&lastPosition>first){rise=true;reason("rpm_rise_reached");break;}
+            if(i==limit){limitObserved=lastPosition==target;reason(limitObserved?"step_limit_observed":"target_not_observed");break;}
+            while(!timedStop()&&interval.elapsed()<150)QThread::msleep(10);
+            // Do not renew after the native expiry budget, or while position
+            // has not yet reached the preceding commanded step.
+            if(interval.elapsed()>=timeout*10-100||lastPosition!=target){reason("native_expiry_or_position_budget");break;}
+        }
+        report.insert(QStringLiteral("samples"),samples);
+        report.insert(QStringLiteral("peak_rpm"),maxRpm);
+        report.insert(QStringLiteral("rpm_rise"),maxRpm-baseline);
+        report.insert(QStringLiteral("rpm_rise_reached"),rise);
+        report.insert(QStringLiteral("step_limit_observed"),limitObserved&&limit==stepLimit);
+        if(cancelled())reason("operator_stop");
+        // Cleanup is independent of cancellation. No repeat after ambiguity.
+        if(possibleForce){
+            QElapsedTimer cleanupClock;cleanupClock.start();
+            const auto cleanup=[&](){return !transportUsable()||cleanupClock.elapsed()>=3500;};
+            bool released=false;
+            if(prepareExplicitMutation(cleanup,true)){
+                const auto beforeRelease=readIacControlState(cleanup);
+                if(!uncertain&&iacNaturalReleaseVerified(true,active,beforeRelease)&&!beforeRelease.otherOutputForced)released=true;
+                else{
+                    const auto outcome=completeIacRelease(uncertain,
+                        [&](){return prepareExplicitMutation(cleanup,true);},
+                        [&](const QByteArray &request){return send(request,cleanup);},
+                        [&](){return readIacControlState(cleanup);});
+                    report.insert(QStringLiteral("release_ack"),outcome.receipt.acknowledged);
+                    released=outcome.verified&&!outcome.state.otherOutputForced;
+                }
+            }
+            report.insert(QStringLiteral("release_verified"),released);
+            if(!released){
+                m_discreteRecoveryRequired=true;m_ramRecoveryUnsafeAfterActuation=true;
+                report.insert(QStringLiteral("recovery_required"),true);
+            }else if(!stop()){
+                QElapsedTimer settle;settle.start();
+                while(!stop()&&settle.elapsed()<2000)QThread::msleep(25);
+                if(!stop()){
+                    const auto final=readIdleWorkshopSnapshot(stop,true);
+                    report.insert(QStringLiteral("final"),final);
+                    const bool restored=safe(final,1000)&&final.value(QStringLiteral("idle_control_closed_loop")).toBool()&&
+                        qAbs(final.value(QStringLiteral("rpm")).toDouble()-baseline)<=50;
+                    report.insert(QStringLiteral("idle_restored"),restored);
+                    report.insert(QStringLiteral("complete"),restored&&(rise||(limitObserved&&limit==stepLimit)));
+                }
+            }
+        }
+        report.insert(QStringLiteral("interrupted"),stop());
         return report;
     }
 

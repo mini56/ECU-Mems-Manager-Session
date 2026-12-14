@@ -101,7 +101,7 @@ public:
     quint64 request2JImmobiliserStatus(const QString &logPath);
     quint64 request2JRomChecksum(bool confirmed);
     quint64 request2JIdleCorrection(int target,bool automaticGearbox,bool confirmed);
-    quint64 request2JIdleWorkshop(bool adjustment,bool confirmed);
+    quint64 request2JIdleWorkshop(bool adjustment,bool confirmed,int testSteps=0);
     // Existing legacy read-only diagnostic; independent of 2J and 5AS sessions.
     bool legacySignalReadAvailable() const;
     quint64 requestLegacySignalRead();
@@ -325,6 +325,7 @@ private:
     int m_idleCorrection2JTarget=0;
     bool m_iac2JRelative=false;
     int m_iac2JRequested=0;
+    int m_idleWorkshop2JSteps=0;
     QString m_iac2JLogPath;
     QString m_immobiliser2JLogPath;
     bool m_discrete2JForcedOn=false,m_discrete2JCancelled=false;
