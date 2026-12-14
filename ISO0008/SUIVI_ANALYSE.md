@@ -98,3 +98,32 @@ Les morceaux 4 à 9 (120 000 000 octets) ont été décodés en mémoire et exam
 - DAVP0050.EXE : nom à 109321870, MZ à 109322091, NE à 109323115, nom résident à 109323220. Rover DISCUS 3.11. Chaînes ECU_ROUTINERESULTSBYLOCALID, ECU_STARTROUTINEBYLOCALID, ECU_IOCONTROLBYLOCALID, ECU_GETSCALEDSTRING, ECU_STOPROUTINEBYLOCALID, ECU_GETSCALEDVALUE, ECU_CLEARDIAGINFO, ECU_READDIAGTROUBLECODES. Description MEMS 2J System Test.
 - Les deux modules référencent DAXX0009. Références de versions d'en-têtes davi0022.h,r1.1 à 111785996 et davp0050.h,r1.2 à 111860006 (MEMS2J system test tactic). Il s'agit de références, pas du contenu des en-têtes.
 Limite : les arguments des appels, les trames et les réponses ne sont pas encore décodés ; aucune nouvelle commande validée. Prochaine étape : tables NE de relocalisation et sites d'appel, arguments, correspondance avec DAXX0009. Aucun changement programme/DLL/UI, aucun run demandé.
+
+## Lot 05 — Appels des exécutables (bilan repris de la discussion)
+Deux exécutables analysés ; treize fonctions importées signalées dans le bilan précédent, premiers arguments binaires décodés. Aucun couple complet requête/réponse propre à un test validé. Ce bilan n'avait pas été enregistré. Le lot 06 ci-dessous fournit les preuves binaires vérifiées indépendamment.
+## Lot 06 — Résolution de DAXX0009, services KWP et code-barres
+Sources : ISO0008/part-0001.bin (répertoire ISO9660), part-0002.bin (DLL), part-0003.bin (cartes SML), part-0006.bin (EXE incorporés), lus via GitHub en base64. Analyse statique NE, tables d'exports, relocalisations chaînées et instructions x86 16 bits. Offsets ISO absolus en décimal ; offsets segment en hexadécimal sauf indication contraire.
+### DAXX0009.DLL
+BIN/DAXX0009.DLL : offset ISO 22679552, taille 20480, NE à +128, description « DAXX0009 - Generic ECU DLL ». 50 entrées exportées, dont WEP et stub. Segment 4 à +10752. Les wrappers récupèrent ECU_Handle via DAXX0007, recherchent la routine ECUS_* et transmettent les arguments à un pointeur far (FF 5E FC). Ce module générique ne constitue pas lui-même les trames.
+| API | Ordinal | Segment:offset | Octets d'arguments nettoyés par RETF |
+|---|---:|---|---:|
+| ECU_IOCONTROLBYLOCALID | 12 | 4:04AB | 10 |
+| ECU_STARTROUTINEBYLOCALID | 7 | 4:0642 | 12 |
+| ECU_STOPROUTINEBYLOCALID | 32 | 4:06AC | 6 |
+| ECU_ROUTINERESULTSBYLOCALID | 3 | 4:070C | 14 |
+| ECU_READECUIDENT | 9 | 4:092E | 14 |
+### MEMS 2J : chaîne confirmée
+DAVP0050.EXE (ISO 109322091) -> DAXX0009 -> DAVP0046.DLL (ISO 32397312) -> DAXX0030.DLL (ISO 22835200, 20992 octets). DAVP0050 segment 1 à +2048 : relocalisations d'appels ECU_IOCONTROLBYLOCALID 994 et 1095 ; START 3595 ; STOP 3711 ; RESULTS 3829 (offsets décimaux du champ relocalisé après opcode 9A). Segment 2 à +25088 : @iRoutineID à 0x14A/16B/18C, @iResultsSize à 0x1A7, @iResults%d à 0x1B5, @iCoilTime à 0x1C1. Le wrapper START lit un ID sur un octet et construit un tampon de paramètres de longueur variable ; RESULTS lit l'ID et publie taille/résultats. DAVP0046 segment 3 à +15360 : ECUS_IOCONTROLBYLOCALID 2068, ECUS_STARTROUTINEBYLOCALID 23ED, ECUS_STOPROUTINEBYLOCALID 2462, ECUS_ROUTINERESULTSBYLOCALID 24C7. Appels relocalisés DAXX0030 aux offsets 2248, 2454, 24B9, 2524 respectivement. RESULTS copie les octets reçus à partir de l'index 2 et uniquement lorsque le statut est zéro.
+| Fonction DAXX0030 | Ordinal | Segment:offset | Payload construit | SID positif attendu |
+|---|---:|---|---|---|
+| KW_IOCONTROLBYLOCALID | 19 | 1:200A | 30 ID paramètres | 70 |
+| KW_STARTROUTINEBYLOCALID | 3 | 1:16B0 | 31 ID paramètres | 71 |
+| KW_STOPROUTINEBYLOCALID | 11 | 1:1772 | 32 ID paramètres (wrapper DAVP0046 : aucun paramètre) | 72 |
+| KW_RESULTSBYLOCALID | 29 | 1:1834 | 33 ID | 73 |
+Preuve : instructions MOV byte [BP-0110h],30/31/32 ; copie ID et paramètres ; PUSH 70/71/72 avant appel commun. RESULTS écrit ID dans DS:064F, transmet tampon DS:064E de longueur 2, PUSH 73. Les SID sont établis par analyse statique, pas par capture matérielle. Identifiants individuels, paramètres, longueur et interprétation des réponses propres à chaque routine encore à établir.
+### Cartes SML : nœuds ciblés confirmés
+DDBR4101.SS INJECTOR1–6 : noms internes ISO 48644573, 48646339, 48648105, 48649871, 48651437, 48653203 ; chacun appelle DAVP0050.EXE. DDBR4406.SS ECUTEST 48705254, READRESULTS 48705896, séquence ECUTEST -> READRESULTS -> ANARESULTS. DDBR5913.SS TESTCOIL3/1/2 : 48867474/48869038/48870602 ; READCOIL3/1/2 : 48868258/48869822/48871386. Les paramètres binaires SML n'ont pas encore été décodés ; les valeurs d'en-tête 0x0296, 0x019C, 0x022A/0x0226 ne sont pas démontrées comme identifiants ECU.
+### Airbag EC5/RC5 : reconstruction code-barres établie
+DAVI0022.EXE ISO 104357459, segment 1 à +2048, segment 2 à +19968. Appels relocalisés ECU_GETSCALEDVALUE avec paramètres internes 0x1071, 0x1072, 0x1073, 0x1074 aux offsets décimaux 5990, 6099, 6208, 6317. Les résultats convertis en entiers longs sont stockés dans les locaux BP-24h, BP-20h, BP-1Ch, BP-18h respectivement. Assemblage en ordre inverse avec le format %02lX%02lX%02lX%02lX (segment 2 offset 0x891), publication @sBarCode (0x8A6). Exemple illustratif : 12,34,56,78 -> 78563412. Ces identifiants sont internes à l'API, non des octets de requête RC5. DAVI0021.DLL dépend de DAXX0038 et exporte ECUS_GETSCALEDVALUE (ordinal 21, segment 1:0535) ; prochaine étape : table des quatre paramètres et requête de lecture qui les alimente.
+### Bilan et suite
+Quatre couples de SID génériques confirmés statiquement ; méthode code-barres confirmée ; zéro nouvelle trame complète spécifique à un injecteur, une bobine, un autotest ou au RC5 validée. Pas de test matériel. Lot 07 : comparer les corps binaires des nœuds SML (différences entre injecteurs, entre bobines, entre ECUTEST et READRESULTS), résoudre les variables d'entrée du dispatcher DAVP0050, remonter la table de données DAVI0021 et la liaison DAXX0038 pour les quatre valeurs du code-barres. Comparer aux recherches existantes avant intégration. Aucune modification du programme/DLL/UI, aucun run demandé.
