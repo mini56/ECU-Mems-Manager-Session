@@ -56,6 +56,23 @@ inline Verdict mapVerdict(const Series &s,Vehicle vehicle,MapFault fault,qint64 
     double low=0,high=0;mapLimits(vehicle,low,high);
     return s.mean()>=low&&s.mean()<=high?Verdict::Within:Verdict::Outside;
 }
+inline Verdict batteryVerdict(const Reading &r,qint64 now){
+    if(!r.sequence||!MemsStructuredSample::fresh(r.at,now)||!std::isfinite(r.value)||r.value<0)return Verdict::Incomplete;
+    return r.value>=11.0?Verdict::Within:Verdict::Outside;
+}
+struct LambdaObservation {
+    Series samples;
+    int lastExtreme=0,transitions=0;
+    void begin(qulonglong baseline){*this=LambdaObservation{};samples.begin(baseline);}
+    void add(const Reading &r,bool six){
+        const int before=samples.count;samples.add(r);
+        if(samples.count==before)return;
+        const int extreme=r.value<(six?1.575:1.4)?-1:r.value>(six?2.025:2.2)?1:0;
+        if(extreme){if(lastExtreme&&lastExtreme!=extreme)++transitions;lastExtreme=extreme;}
+    }
+    bool switching(qint64 now)const{return samples.current(now)&&transitions>0;}
+    bool stationaryInOpenCircuitBand(qint64 now)const{return samples.current(now)&&samples.minimum==samples.maximum&&samples.minimum>=1.8&&samples.maximum<=2.2;}
+};
 inline Verdict throttleVerdict(const Series &s,bool cycleConfirmed,qint64 now){
     if(!cycleConfirmed||!s.current(now))return Verdict::Incomplete;
     if(s.maximum>=85)return Verdict::Within;

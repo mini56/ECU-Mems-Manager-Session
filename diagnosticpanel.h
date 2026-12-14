@@ -50,6 +50,7 @@ private:
     QPushButton *m_testBook;
     void runTestBookSensor();
     void runTestBookActive(int kind,const QString &title);
+    void runTestBookElectrical(int kind,const QString &title);
     MEMSInterface *m_testBookWorker=nullptr;
     Mems16Na::SessionEvidence m_naEvidence;
     Mems16Na::SessionEvidence m_observationIdentity;

@@ -1170,12 +1170,15 @@ void DiagnosticPanel::runTestBookSensor()
         tb("Test potentiomètre papillon","Throttle potentiometer test","Drosselklappenpotentiometer-Test","Test potenziometro farfalla","Prueba potenciómetro mariposa","Teste potenciómetro borboleta","Gaskleppotentiometertest","スロットルポテンショメータテスト")+QStringLiteral(" — DDBR5704"),
         tb("Test circuit capteur vilebrequin","Crankshaft sensor circuit test","Kurbelwellensensor-Stromkreistest","Test circuito sensore albero motore","Prueba circuito sensor cigüeñal","Teste circuito sensor cambota","Krukassensorcircuittest","クランク角センサー回路テスト")+QStringLiteral(" — DDBR5305"),
         tb("Autotest ECM","ECM self-test","ECM-Selbsttest","Autotest ECM","Autoprueba ECM","Autoteste ECM","ECM-zelftest","ECM 自己診断")+QStringLiteral(" — DDBR4406"),
-        tb("Test individuel injecteurs","Individual injector test","Einzelinjektortest","Test singolo iniettore","Prueba individual de inyectores","Teste individual de injetores","Individuele injectortest","インジェクター個別テスト")+QStringLiteral(" — DDBR4101")};
+        tb("Test individuel injecteurs","Individual injector test","Einzelinjektortest","Test singolo iniettore","Prueba individual de inyectores","Teste individual de injetores","Individuele injectortest","インジェクター個別テスト")+QStringLiteral(" — DDBR4101"),
+        tb("Test batterie","Battery test","Batterietest","Test batteria","Prueba batería","Teste bateria","Accutest","バッテリーテスト")+QStringLiteral(" — DDBR3907"),
+        tb("Test sonde lambda","Oxygen sensor test","Lambdasondentest","Test sonda lambda","Prueba sonda lambda","Teste sonda lambda","Lambdasondetest","酸素センサーテスト")+QStringLiteral(" — DDBR5405")};
     bool chosen=false;
     const auto choice=QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
     if(!chosen)return;
     const int kind=choices.indexOf(choice);
     if(kind<0)return;
+    if(kind>=5){runTestBookElectrical(kind,choice);return;}
     if(kind>=3){runTestBookActive(kind,choice);return;}
     Vehicle vehicle=Vehicle::Mini;
     if(kind==0){
@@ -1343,4 +1346,109 @@ void DiagnosticPanel::runTestBookActive(int kind,const QString &title)
     }while(ready()&&QMessageBox::question(this,title,
         tb("Répéter sur la même voie ?","Repeat on the same channel?","Auf demselben Kanal wiederholen?","Ripetere sullo stesso canale?","¿Repetir en el mismo canal?","Repetir no mesmo canal?","Herhalen op hetzelfde kanaal?","同じチャンネルで繰り返しますか？"),
         QMessageBox::Yes|QMessageBox::No,QMessageBox::No)==QMessageBox::Yes);
+}
+
+void DiagnosticPanel::runTestBookElectrical(int kind,const QString &title)
+{
+    using namespace TestBook2JSensors;
+    const bool battery=kind==5;
+    const auto now=[](){return QDateTime::currentMSecsSinceEpoch();};
+    const auto ready=[&](){return m_showing2J&&m_structuredEcuName==QStringLiteral("MEMS 2J")&&diagnosticFresh();};
+    if(!ready())return;
+    bool six=false;
+    if(!battery){
+        bool ok=false;
+        const QStringList choices{QStringLiteral("4"),QStringLiteral("6")};
+        const auto count=QInputDialog::getItem(this,title,
+            tb("Nombre de cylindres du moteur","Engine cylinder count","Zylinderzahl","Numero cilindri","Número de cilindros","Número de cilindros","Aantal cilinders","エンジン気筒数"),choices,0,false,&ok);
+        if(!ok||!ready())return;
+        six=count==QStringLiteral("6");
+    }
+    const auto instruction=battery?
+        tb("Contact mis, véhicule immobilisé. Lecture de la tension reçue par le calculateur. Minimum constructeur : 11 V.",
+           "Ignition on, vehicle stationary. Read ECU-reported voltage. Manufacturer minimum: 11 V.",
+           "Zündung ein, Fahrzeug steht. Vom Steuergerät gemeldete Spannung lesen. Herstellerminimum: 11 V.",
+           "Quadro acceso, veicolo fermo. Lettura tensione ricevuta dalla centralina. Minimo costruttore: 11 V.",
+           "Contacto puesto, vehículo inmóvil. Leer tensión recibida por ECU. Mínimo fabricante: 11 V.",
+           "Ignição ligada, veículo parado. Ler tensão recebida pela ECU. Mínimo fabricante: 11 V.",
+           "Contact aan, voertuig stil. Lees ECU-spanning. Fabrieksminimum: 11 V.","イグニッション ON、車両停止。ECU 受信電圧を測定。メーカー下限 11 V。"):
+        tb("Véhicule immobilisé, frein de stationnement serré, point mort ou P, local ventilé. Moteur en marche. La régulation lambda doit être active, liquide de refroidissement >20 °C. Terminer après observation des variations. Tension interne ECM, pas la tension estimée aux bornes de la sonde.",
+           "Vehicle stationary, parking brake applied, neutral or P, ventilated area. Engine running. Lambda feedback must be active, coolant >20 °C. Finish after observing fluctuations. Internal ECM voltage, not estimated sensor-terminal voltage.",
+           "Fahrzeug steht, Feststellbremse an, Leerlauf oder P, belüftet. Motor läuft. Lambda-Regelung aktiv, Kühlmittel >20 °C. Nach Schwankungsbeobachtung beenden. Interne ECM-Spannung, keine geschätzte Sondenspannung.",
+           "Veicolo fermo, freno inserito, folle o P, area ventilata. Motore acceso. Regolazione lambda attiva, liquido >20 °C. Terminare dopo le variazioni. Tensione interna ECM, non tensione stimata della sonda.",
+           "Vehículo inmóvil, freno aplicado, punto muerto o P, lugar ventilado. Motor en marcha. Regulación lambda activa, refrigerante >20 °C. Finalizar tras observar variaciones. Tensión interna ECM, no tensión estimada de sonda.",
+           "Veículo parado, travão acionado, ponto morto ou P, local ventilado. Motor em funcionamento. Regulação lambda ativa, líquido >20 °C. Terminar após observar variações. Tensão interna ECM, não tensão estimada da sonda.",
+           "Voertuig stil, parkeerrem aan, neutraal of P, ventilatie. Motor draait. Lambdaregeling actief, koelmiddel >20 °C. Afronden na waarnemen schommelingen. Interne ECM-spanning, geen geschatte sondespanning.",
+           "車両停止、駐車ブレーキ、N または P、換気。エンジン運転中。ラムダ制御有効、冷却水 >20 °C。変動を観察後終了。ECM 内部電圧でありセンサー端子推定電圧ではありません。");
+    if(QMessageBox::question(this,title,instruction,QMessageBox::Ok|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Ok||!ready())return;
+    QDialog dialog(this);dialog.setWindowTitle(title);
+    QVBoxLayout layout(&dialog);
+    QLabel instructions(instruction,&dialog);instructions.setWordWrap(true);layout.addWidget(&instructions);
+    QLabel live(QStringLiteral("--"),&dialog);live.setWordWrap(true);layout.addWidget(&live);
+    QDialogButtonBox buttons(QDialogButtonBox::Cancel,&dialog);layout.addWidget(&buttons);
+    auto *finish=buttons.addButton(tb("Terminer","Finish","Beenden","Termina","Finalizar","Terminar","Voltooien","終了"),QDialogButtonBox::AcceptRole);
+    finish->setEnabled(false);
+    connect(finish,&QPushButton::clicked,&dialog,&QDialog::accept);
+    connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+    const QString voltage=QStringLiteral("battery_v"),v1=QStringLiteral("lambda_voltage_v"),v2=QStringLiteral("lambda_bank2_voltage_v");
+    Reading batt;
+    const auto baseline=MemsStructuredSample::fieldReceiptSequence(m_mems2jValues,voltage);
+    LambdaObservation banks[2];banks[0].begin(MemsStructuredSample::fieldReceiptSequence(m_mems2jValues,v1));
+    banks[1].begin(MemsStructuredSample::fieldReceiptSequence(m_mems2jValues,v2));
+    QElapsedTimer elapsed;elapsed.start();QTimer timer;timer.setInterval(100);bool interrupted=false;
+    const QString inactive=tb("Régulation non confirmée ou conditions non réunies.","Feedback unconfirmed or conditions unmet.","Regelung unbestätigt oder Bedingungen fehlen.","Regolazione non confermata o condizioni mancanti.","Regulación no confirmada o condiciones no cumplidas.","Regulação não confirmada ou condições não cumpridas.","Regeling onbevestigd of voorwaarden niet vervuld.","制御未確認または条件未成立。");
+    auto collect=[&](int bank,qint64 t){
+        Reading temp,rpm,loop,value;
+        const QString field=bank?v2:v1,active=bank?QStringLiteral("lambda_bank2_closed_loop"):QStringLiteral("closed_loop");
+        const bool valid=reading(m_mems2jValues,QStringLiteral("coolant_c"),t,temp)&&temp.value>20&&
+            reading(m_mems2jValues,QStringLiteral("rpm"),t,rpm)&&rpm.value>0&&
+            reading(m_mems2jValues,active,t,loop)&&loop.value==1&&reading(m_mems2jValues,field,t,value);
+        if(!valid){banks[bank].begin(MemsStructuredSample::fieldReceiptSequence(m_mems2jValues,field));return false;}
+        banks[bank].add(value,six);
+        return !banks[bank].samples.interrupted;
+    };
+    const auto line=[&](int i){
+        const auto &s=banks[i].samples;
+        return QStringLiteral("B%1: %2 — %3 V | n=%4 | ↔ %5").arg(i+1)
+            .arg(s.count?QString::number(s.minimum,'f',3):QStringLiteral("--"))
+            .arg(s.count?QString::number(s.maximum,'f',3):QStringLiteral("--")).arg(s.count).arg(banks[i].transitions);
+    };
+    connect(&timer,&QTimer::timeout,&dialog,[&](){
+        const auto t=now();
+        if(!ready()){interrupted=true;dialog.reject();return;}
+        if(battery){
+            Reading r;if(reading(m_mems2jValues,voltage,t,r)&&r.sequence>baseline){batt=r;dialog.accept();return;}
+        }else{
+            const bool valid1=collect(0,t),valid2=!six||collect(1,t);
+            live.setText((!valid1||!valid2?inactive+QStringLiteral("\n"):QString())+line(0)+(six?QStringLiteral("\n")+line(1):QString())+
+                (six?QStringLiteral("\n< 1.575 V / > 2.025 V"):QStringLiteral("\n< 1.4 V / > 2.2 V")));
+            finish->setEnabled(valid1&&valid2&&banks[0].samples.current(t)&&(!six||banks[1].samples.current(t)));
+        }
+        if(elapsed.elapsed()>=30000){interrupted=true;dialog.reject();}
+    });
+    timer.start();const int outcome=dialog.exec();timer.stop();
+    if(interrupted){QMessageBox::information(this,title,tbIncomplete());return;}
+    if(outcome!=QDialog::Accepted)return;
+    const auto t=now();
+    if(!ready()){QMessageBox::information(this,title,tbIncomplete());return;}
+    if(battery){
+        const auto verdict=batteryVerdict(batt,t);
+        if(verdict==Verdict::Incomplete){QMessageBox::information(this,title,tbIncomplete());return;}
+        const QString result=verdict==Verdict::Within?
+            tb("Tension conforme au minimum TestBook.","Voltage meets TestBook minimum.","Spannung erfüllt TestBook-Mindestwert.","Tensione conforme al minimo TestBook.","Tensión conforme al mínimo TestBook.","Tensão conforme ao mínimo TestBook.","Spanning voldoet aan TestBook-minimum.","TestBook 最低電圧を満たします。"):
+            tb("Tension insuffisante : contrôler batterie, alimentation et masses, puis refaire le test.","Voltage too low: check battery, supply and grounds, then repeat test.","Spannung zu niedrig: Batterie, Versorgung und Masse prüfen, dann erneut testen.","Tensione bassa: controllare batteria, alimentazione e masse, poi ripetere.","Tensión insuficiente: revisar batería, alimentación y masas, repetir prueba.","Tensão insuficiente: verificar bateria, alimentação e massas, repetir teste.","Spanning te laag: controleer accu, voeding en massa, herhaal test.","電圧不足：バッテリー、電源、アースを確認し再試験。");
+        EcuCommunicationLog::note(QStringLiteral("DDBR3907 61/10 V=%1 minimum=11 verdict=%2").arg(batt.value,0,'f',3).arg(verdict==Verdict::Within?"within":"below"));
+        QMessageBox::information(this,title,QStringLiteral("%1 V / 11 V\n").arg(batt.value,0,'f',3)+result);return;
+    }
+    QStringList report;
+    for(int i=0;i<(six?2:1);++i){
+        if(!collect(i,t)||!banks[i].samples.current(t)){report<<tbIncomplete();continue;}
+        const auto &b=banks[i];report<<line(i);
+        if(b.switching(t))report<<tb("Commutation observée dans la plage constructeur.","Switching observed across manufacturer thresholds.","Umschaltung über Herstellerschwellen beobachtet.","Commutazione osservata oltre le soglie del costruttore.","Conmutación observada entre umbrales del fabricante.","Comutação observada entre limites do fabricante.","Omschakeling over fabrieksdrempels waargenomen.","メーカーしきい値をまたぐ切替を確認。");
+        else if(b.stationaryInOpenCircuitBand(t))report<<tb("Échantillons constants entre 1,8 et 2,2 V : suspicion de circuit ouvert, à confirmer au multimètre ou à l'oscilloscope.","Constant samples between 1.8 and 2.2 V: suspected open circuit; verify with meter or oscilloscope.","Konstante Stichproben zwischen 1,8 und 2,2 V: Unterbrechung vermutet; mit Messgerät oder Oszilloskop prüfen.","Campioni costanti tra 1,8 e 2,2 V: sospetto circuito aperto; verificare con multimetro o oscilloscopio.","Muestras constantes entre 1,8 y 2,2 V: posible circuito abierto; verificar con multímetro u osciloscopio.","Amostras constantes entre 1,8 e 2,2 V: suspeita de circuito aberto; verificar com multímetro ou osciloscópio.","Constante monsters tussen 1,8 en 2,2 V: mogelijk open circuit; controleer met meter of oscilloscoop.","1.8〜2.2 V で一定：断線の疑い。計測器またはオシロスコープで確認。");
+        else report<<tb("Commutation complète non observée : vérifier le circuit et la cadence de lecture. Pas de panne certaine.","Full switching not observed: check circuit and sampling rate. No definite fault.","Vollständige Umschaltung nicht beobachtet: Schaltung und Abtastrate prüfen. Kein sicherer Fehler.","Commutazione completa non osservata: verificare circuito e campionamento. Guasto non certo.","Conmutación completa no observada: comprobar circuito y muestreo. Fallo no confirmado.","Comutação completa não observada: verificar circuito e amostragem. Avaria não confirmada.","Volledige omschakeling niet waargenomen: controleer circuit en bemonstering. Geen zekere storing.","完全な切替未観測：回路とサンプリングを確認。故障確定ではありません。");
+        EcuCommunicationLog::note(QStringLiteral("DDBR5405 internal ECM voltage cylinders=%1 bank=%2 min=%3 max=%4 n=%5 transitions=%6")
+            .arg(six?6:4).arg(i+1).arg(b.samples.minimum,0,'f',3).arg(b.samples.maximum,0,'f',3).arg(b.samples.count).arg(b.transitions));
+    }
+    QMessageBox::information(this,title,report.join(QLatin1Char('\n')));
 }
