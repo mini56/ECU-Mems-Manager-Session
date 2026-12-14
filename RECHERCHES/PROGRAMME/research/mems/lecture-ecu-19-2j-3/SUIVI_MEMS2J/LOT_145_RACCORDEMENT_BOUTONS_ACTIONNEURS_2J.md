@@ -1,0 +1,12 @@
+# Lot 145 — raccordement des huit actionneurs à la page
+
+05/12/2026. Base 6a94aac80732542be8e08256ce0274f60cab518f, branche fix-documentary-additive-session-161-20261118. AGENTS.md relu intégralement, lots 132 et 141–144, registre et index consultés. Autorisation utilisateur explicite : raccordement aux boutons de la page Actionneurs.
+
+## Intégration
+- ecupages.cpp/h : panneau exclusivement 2J dans la carte existante, huit lignes A1/A3–A9, trois boutons par sortie : test marche, test arrêt forcé, arrêt du test (demande de libération, pas maintien OFF). Six lignes historiques possèdent des boutons ROSCO incompatibles avec les nouvelles sémantiques; VIS/VVT 1 et 2 n'en possèdent pas. Choix d'un panneau 2J dédié, sans modifier les boutons ou libellés historiques. Textes nouveaux FR/EN/DE/IT/ES/PT/NL; contrôle visuel et linguistique non exécuté.
+- Admission après confirmation physique explicite, liée à la connexion courante; aucune demande hors connexion, hors mode normal, ou par firmware. Une transaction et un jeton, seul l'arrêt de la sortie en cours actif; changement de page annule la transaction. Retour normal demandé par le worker existant, temporisation PC lot 143 inchangée. Aucun envoi depuis le thread graphique.
+- Résultat par jeton et identifiant; distinction retour logique vérifié, ACK seul, absence d'activation, libération non garantie. Alerte de récupération visible même après masquage de la page; pas de réarmement dans la session en défaut. Une nouvelle session autorise une nouvelle demande explicite avec précautions, sans certifier l'état physique antérieur.
+- mainwindow.cpp : visibilité selon préférence 2J hors connexion et selon famille réellement connectée. Hors connexion, boutons inactifs. Désactivation et annulation sur déconnexion/erreur. Les anciennes commandes restent inchangées pour les générations ordinaires.
+
+## Contrôle
+Inspection statique du diff et des points d'entrée et sortie, huit identifiants, trois actions, absence de condition firmware, aucune modification du transport, de la DLL ou des workflows. À tester ultérieurement : compilation et Qt, 24 boutons, annulation manuelle et changement de page, déconnexion pendant confirmation et pendant émission, refus et ACK tardifs, retour logique absent, perte du port, défaut de libération, firmware inconnu, préférence 2J et connexion autre famille, langues et dimensions à 1024×768. Aucun run ni test logiciel ou matériel exécuté. Pas de preuve électrique. IAC, purge, instruments et injecteurs/bobines restent à traiter séparément.

@@ -1,0 +1,6 @@
+# Audit correctif lot 7 — 29 novembre 2026
+Base cc14dd5a3659b40e8fed09383ded2fa14ab29258. Référence Manager d53c8e2e6c560a3ebdad9c399f3665bf685a0932. Aucun run.
+- MEMS 2J : la graine nulle était convertie par l'algorithme en 0001 alors que Manager actuel transmet une clé 0000. Correction du connecteur et test source du cas nul ; MEMS 3 conserve son comportement distinct, pas d'envoi de clé si graine nulle.
+- 2J et 3 : élimination des octets déjà présents AVANT le nouvel envoi ; échec de purge invalide la session. Les quantités impossibles signalées par le pilote deviennent une erreur de port, et une annulation à l'expiration est distinguée d'un timeout. Tests de réponse ancienne en file suivie d'une nouvelle réponse négative. Les anciens tests vérifiaient une variable de résultat non rafraîchie après la réponse pending, corrigés.
+- IAC : ne pas commencer un déplacement à partir d'une position initiale hors plage 0..180 sur ROSCO et 1.9. Pas de changement des octets de commande ni des primitives de lecture.
+- Limites : purge avant émission ne protège pas d'une réponse identique retardée arrivée APRES émission, question à qualifier par temporisation/protocole. Pas de compilation ni test exécuté. Les 153 exports et Manager restent inchangés.

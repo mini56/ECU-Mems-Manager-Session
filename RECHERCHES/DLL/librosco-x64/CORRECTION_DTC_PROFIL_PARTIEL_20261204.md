@@ -1,0 +1,7 @@
+# Conservation des bits DTC non identifiés — 4 décembre 2026
+
+Base DLL : 2366923af09474e84e5ef4791e9c134a567c8a69. Programme actif consulté : 113b289837b39c89a11bb997aa39fcf75cc4c82b. AGENT.md (DLL) et AGENTS.md (programme) relus intégralement.
+
+Défaut établi dans fault_states.c (base, lignes 23–26, 46–50, 60–70) : le circuit zéro, défini MEMS_DTC_UNKNOWN dans fault_states.h, satisfait le seul contrôle de borne supérieure. Un bit non identifié est ainsi classé comme défaut qualifié et retiré du masque inconnu. Le décodeur à dispositions explicites refuse déjà un circuit zéro (base, ligne 292). Les trois champs optionnels du profil sont corrigés conjointement, sans modification de signature ni de table de firmwares. Les bits communs 03/A2 et les mappings indépendants continuent d'être conservés. Une description partielle ne permet pas de déclarer le groupe complet.
+
+Contrôle statique : lecture des trois changements de prédicat, du contrat d'en-tête et des assertions ajoutées pour les 256 valeurs sur quatre cas de profil partiel. Les tests existants de catalogue couvrent les 123 profils (tous les circuits référencés y sont non nuls). Aucun changement de DEF, CMake, workflows, programme ou affichage. Les workflows de compilation autonome et d'audit DLL sont déclenchés par modification de leurs fichiers YAML respectifs, non modifiés ici ; commit [skip ci]. Aucun test exécuté, aucune compilation, aucun run demandé, aucune validation matérielle. Audit exhaustif restant incomplet ; ce lot ne constitue pas une certification.

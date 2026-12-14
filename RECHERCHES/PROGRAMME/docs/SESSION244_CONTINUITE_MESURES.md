@@ -1,0 +1,23 @@
+# SESSION 244 — Continuité des mesures, correction des régressions
+Base : a2f6a37d60ff07b28d88014fcc5530835cfa58b8, SESSION 243 (run 46193273735, conclusion success constatée via API). Ce résultat ne valide pas toutes les fonctions en conditions réelles.
+## Corrections enregistrées
+1. iamemstab.cpp : le signal injectionLiveSample ne faisait que mémoriser les valeurs, sans les publier à l'IA pendant le Mode 4. La capture normale les réinjectait ensuite à chaque trame ordinaire ; la voie NA retournait avant cette publication. Les échantillons Mode 4 alimentent désormais un historique distinct, avec horodatage et lecture directe via les deux chemins IA, sans transformer le dernier temps lu en nouvelle mesure de diagnostic. Les corrections injection en µs du diagnostic normal sont conservées ; pas de commande ou de profil ajouté. Historique effacé à la nouvelle connexion, dernière lecture conservée hors connexion.
+2. analysistab_impl_part3.inc : selectDiagnosticLive marquait une réinitialisation à chaque clic, même si la source était déjà sélectionnée. Le clic répété ne réinitialise plus les données ni le libellé de la source identifiée ; la réinitialisation reste effectuée au changement réel de source/session.
+3. Analyse 2J/3 : les champs acquis par rotation étaient répétés à chaque cycle comme nouvelles mesures. Réutilisation des horodatages déjà présents dans 243 ; seuls les champs réellement reçus alimentent les points numériques, les autres gardent l'état absent pour ce cycle. Valeurs décodées et historiques conservés, aucun seuil ajouté.
+## Limites
+Contrôle statique, aucune compilation 244 ni validation matérielle à ce stade. Aucun nouveau test créé, DLL inchangée. Corrections groupées pour le prochain run, pas de run pour un seul correctif. Le chantier global reste ouvert.
+
+## Rétablissement des deux jauges de correction lambda et cohérence Réglages
+Preuve dans c99fe60409c6f6bd79c3716f1fe2b6e5e6981752 : les décodeurs 2J/3 exposent lambda_feedback_percent, calculé directement en divisant le mot reçu par 100 (mems2jprotocol.h et mems3protocol.h) ; Toutes données et Analyse l'affichent avec la traduction 29127. MainWindow imposait pourtant session220Unavailable à la jauge principale et la jauge Réglages pouvait conserver un état précédent. Raccordement des deux jauges existantes à la valeur décodée, sans soustraire arbitrairement 100 ni appliquer les seuils historiques -20/+20. Échelle de présentation 0–200 %, extensible si nécessaire (choix graphique, pas de seuil de diagnostic). Libellé dédié, rétablissement du libellé et de la plage historiques en session ordinaire. Réglages ne présente plus un faux zéro comme mesure réelle pour les champs non décodés des familles structurées ; aucun bouton ou commande désactivé par ce changement. Aucun run lancé, aucune DLL ni test modifié. Contrôle visuel et matériel à faire.
+
+## Continuité des historiques et état des acquisitions
+D1 identique et conforme dans la même connexion : conservation de l'historique du défaut température. D0, réponse invalide ou différente et reset : effacement maintenu. IA Mode 4 : état actuel uniquement pendant le mode d'acquisition confirmé, dernière lecture datée ensuite. Cache structuré effacé au changement de famille ; les demandes explicites 2J/3 ne peuvent plus utiliser les mesures de l'autre famille dans structuredAnswer. Contrôles statiques, aucun nouveau test ni modification de DLL.
+
+## Validation groupée
+Run 243 terminé success (46193273735), aucun run actif sur la branche lors du déclenchement. Workflow 244 repris du 243 avec le numéro de build et les chemins 244 ; mêmes tests existants, Setup privé uniquement. Résultat 244 non encore connu.
+
+## Run 244 initial — échec 46195590880
+Tous les contrôles C++ exécutés ont passé, mais le remplacement global de 243 par 244 dans le workflow a changé par erreur la borne 2972435 du catalogue historique 224 en 2972445. Les six catalogues ont été relus : exactement 34 clés 2972401 à 2972434 dans chacun. Borne originale restaurée, aucun test retiré ni catalogue modifié. Job Windows non exécuté lors du premier run. Relance du même lot complet, aucun autre run actif.
+
+## Relance sans Setup
+Run 46195982614 annulé par l'utilisateur ; état GitHub vérifié completed/cancelled. Relance sur le code exact 244 (243e86edcd92168fe36d01f789d85d5c570720a7), explicitement fixé dans les deux checkouts. Les corrections 245 demeurent sur la même branche mais ne sont pas incluses dans cette relance. Aucune fabrication, installation, publication ou archive de Setup. Compilation, contrôles automatiques et démarrage direct sur runner uniquement. L'installation et le matériel réel ne sont pas vérifiés.

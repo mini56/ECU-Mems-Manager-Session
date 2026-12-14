@@ -1,0 +1,7 @@
+Source: mini56/ECU-Mems-Manager-Session
+Commit: d77096359d4681ebc1f1111414a79d3fcc7b5a2b
+Program build: 322
+program_rosco.h = exact root rosco.h (549b5607afb55a09dff6153ff5bd300bb973ae3c)
+rosco.h = exact librosco-x64/rosco.h (aed62f70f02cbfb6722b1d55258345fa3171980c)
+mems_manager_x64.def = exact librosco-x64/mems_manager_x64.def (31c6767922b5b73aafdbe7e7f587569ca69ec40d)
+The root header declares mems_interactive_mode but the existing DLL never exports it; no calls were found in memsinterface.cpp or memsinterface_dispatch.cpp. The compiled consumer test links the 48 declared exports, and the internal contract test links all 54 historical exports. These tests are prepared, not executed.

@@ -1,0 +1,9 @@
+# Lot 49 — trace des lectures partielles en échec MEMS 2J et 3
+
+Les deux chemins receive_expected perdaient les octets éventuellement signalés par le pilote lorsque ReadFile échouait. Correction : tracer uniquement un nombre borné d'octets signalés ; ne pas incrémenter le compteur du tampon de réception en cas d'échec. L'échec ferme toujours la session logique et conserve la priorité de l'annulation. Aucun changement du décodage, des commandes, des délais ou de l'ABI.
+
+Production : 6679842f5ca4b3dd0e79b526cfec6e15e2b3cc82 (2J), 159d16557b1cb86341d90cc69c8153b9e5116b02 (3). Tests Windows ajoutés : 0f96bdd3b782cd212c227c49f508c4b1e0bd7c49 et a7e8f8bbdc19ed664f050d81f35ba6ba80c3f614.
+
+Exécution locale effective des extraits de réception, C11 -O1 -Wall -Wextra -Werror -fsanitize=undefined, GCC et Clang. Pour chacun des deux protocoles et des deux compilateurs : RX_TRACE 8192/10240 avant, RX_TRACE 10240/10240 après. Les 10240 scénarios combinent 512 positions dans le tampon, retour succès/échec du pilote, annulation oui/non et cinq valeurs du nombre d'octets déclarés (0, 1, espace restant, espace restant + 1, UINT32_MAX). Vérification du retour, de l'état de session, du compteur, de la trace, du statut et du temps. FNV-1a avant/après : 2J 1359701875/2592278135 (719/767 caractères), 3 3861307819/1536331935 (715/765 caractères). Les empreintes après ont été vérifiées sur GitHub. Ces tests portent sur un bloc de réception simulé, pas sur le protocole entier. Les tests de session Windows ajoutés n'ont pas été exécutés dans ce lot. Pas de preuve que le pilote réel fournisse un nombre non nul lorsqu'une lecture échoue.
+
+Périmètre uniquement librosco-x64. Aucun changement de Manager, des exports, des workflows, des restrictions firmware ou des commandes. Aucun run déclenché manuellement ; compilation Windows et validation matérielle non effectuées.

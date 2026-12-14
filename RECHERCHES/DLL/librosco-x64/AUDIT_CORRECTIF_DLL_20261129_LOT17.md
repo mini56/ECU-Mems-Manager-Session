@@ -1,0 +1,7 @@
+# Audit correctif lot 17 — 29 novembre 2026
+Base 60c487dede93c016b92312bde744ae5db5e65bff. Corrections :
+- RC5 : si une demande d'annulation arrivait pendant l'ouverture/configuration du pilote, la fonction pouvait restituer un transport ouvert malgré l'annulation. Contrôle avant publication du pointeur et fermeture sur annulation. Cas de simulation ajouté.
+- CMake : le nom x64 n'empêchait pas une compilation Windows 32 bits. Refus de la configuration 32 bits et garde de compilation AMD64 (pas ARM64) dans setup.c.
+- Analyse PE : un RVA dans la partie virtuelle non stockée d'une section pouvait être lu comme s'il appartenait au fichier ; le nombre de slots de la table d'exports était ignoré, tout comme les noms dupliqués et les indices ordinaux hors limites. Contrôle des plages physiques, des tailles et indices, conservation de la table complète des slots.
+- Validateur de substitution : contrôle du type DLL/exécutable, absence de slots ordinaux supplémentaires (même sans nom) et présence du code exporté dans une section exécutable. Les références historiques restent distinctes de la DLL actuelle ; aucun changement de protocole, export ou ordinal.
+Tests écrits non exécutés. Aucun run, aucune compilation et aucun changement dans Manager ou workflows. Les modifications du lecteur PE n'ont pas été vérifiées sur les anciens binaires, ni sur une nouvelle DLL compilée.

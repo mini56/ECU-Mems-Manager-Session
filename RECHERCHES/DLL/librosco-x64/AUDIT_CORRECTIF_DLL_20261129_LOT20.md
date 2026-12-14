@@ -1,0 +1,3 @@
+# Audit correctif lot 20
+Base 5089355440a19eb6636b6d771297609e03e3c298.
+Le réveil MEMS 1.9 réinterrogeait la prédication après un refus pendant la réception des clés/confirmation. Une annulation ponctuelle pouvait être rapportée comme absence de réponse et perdre sa signification. Mémorisation locale à une opération wakeup/connect_identify, avec conservation du statut CANCELLED et de la fermeture en cas d'échec de l'identification. Cas de simulation d'une annulation unique pendant la réception des clés, pour les deux API. Aucun changement des octets, du traitement des échos, des délais ou des variantes de calculateurs. Aucun export ajouté ou retiré. Aucun run lancé, tests écrits non exécutés. Manager inchangé.

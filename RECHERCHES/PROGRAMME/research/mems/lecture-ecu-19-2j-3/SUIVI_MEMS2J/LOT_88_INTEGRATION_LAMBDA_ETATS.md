@@ -1,0 +1,8 @@
+# Lot 88 — Intégration des résultats existants (04/12/2026)
+
+Base ace8ec5d4d3d577ee0d62d0fb0d18a471bc970cb. AGENTS.md et registre relus; nouvel ordre explicite de reprise intégration des recherches existantes. Preuves lots 62, 64, 83, 86. Aucun balayage ROM répété.
+
+- mems2jprotocol.h : lecture 61/14 bit 7 (coupure haut régime) et 61/13 bit 1 (second indicateur, sans attribution physique arbitraire). Les octets bruts, la voie 21 et les lectures historiques sont conservés.
+- Sixième fenêtre 23/63 de quatre octets pour neuf ROM : défaut et historique lambda banc 1; banc 2 sur les deux KMJ; état reconnu monté sur sept ROM documentées. Masques non signés; octets réservés conservés. Une lecture en attente maximum; aucune adresse supposée pour une ROM inconnue. Effacement acquitté : invalide les états de la fenêtre lambda (y compris fitted pour éviter de présenter l'octet de défaut brut comme courant) et empêche la projection d'une réponse lambda en attente antérieure à l'acquittement. Pas de nouvelle commande ECU d'écriture.
+- mems_structured_display.h : huit nouvelles clés dans les lignes complémentaires existantes; libellés existants intacts. mems2jprotocol_test.cpp : vecteurs synthétiques de masques, deux bancs, longueur, inconnus, refus, et fraîcheur après effacement. Aucun test exécuté.
+- Limites : page Erreurs spécifique et autres consommateurs (CSV, rapport, Analyse) non audités exhaustivement; traduction des nouveaux libellés non réalisée; aucune validation compilée ou matérielle. 81 DTC 61/19 inchangés. Aucun run manuel, DLL, workflow, Setup, publication ni modification des autres décodeurs.
