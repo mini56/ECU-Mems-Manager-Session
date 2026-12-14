@@ -1,4 +1,5 @@
 #include "diagnosticpanel.h"
+#include "memsinterface.h"
 #include "summarytab.h"
 #include "ecuidentification.h"
 #include "mems_partial_values.h"
@@ -54,7 +55,17 @@ int main(int argc,char **argv) {
             CHECK(EcuIdentification::extendedIdentifierFromReply(conflicting).isEmpty());
         }
     }
+    // Exercise the real worker without opening a serial port or commanding an ECU.
+    MEMSInterface worker(QStringLiteral(""),nullptr);
+    CHECK(!worker.isConnected());
+    CHECK(worker.ecuFamily()==MemsEcuFamily::Unknown);
+    CHECK(worker.diagnosticMode()==MemsDiagnosticMode::Unknown);
+    CHECK(worker.request2JRomChecksum(true)==0);
+    CHECK(worker.request2JIdleCorrection(850,false,true)==0);
+    CHECK(worker.request2JIdleWorkshop(false,true,13)==0);
+    CHECK(worker.request2JMaintenanceActuator(0xc1,1,0,true)==0);
     DiagnosticPanel panel;
+    panel.setTestBookWorker(&worker);
     auto *table=panel.findChild<QTableWidget*>();
     auto *report=panel.findChild<QPlainTextEdit*>();
     CHECK(table&&report);
