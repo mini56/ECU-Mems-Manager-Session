@@ -1,9 +1,13 @@
+#ifndef MEMS_DIAGNOSTIC_WORKER_ONLY
 #include "mainwindow.h"
+#endif
 #include "memsinterface.h"
 #include "mems_partial_values.h"
 #include "mems_structured_sample_qt.h"
 #include "ecuidentification.h"
+#ifndef MEMS_DIAGNOSTIC_WORKER_ONLY
 #include "analysistab.h"
+#endif
 #include "i18n.h"
 #include "applicationvisualstyle.h"
 #include "injectionrapidplan.h"

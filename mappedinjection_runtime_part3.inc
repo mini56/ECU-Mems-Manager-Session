@@ -1,3 +1,4 @@
+#ifndef MEMS_DIAGNOSTIC_WORKER_ONLY
         if(index<0||index>=m_tabs->count())return;QWidget *target=m_tabs->widget(index);
         const bool wasInjection=(m_previous==m_injectionTab)||(m_previous==m_analysis&&m_analysis->injectionLiveSelected());
         if(target==m_injectionTab){
@@ -87,6 +88,7 @@ bool ensureMappedInjectionPage(MainWindow *window)
     return true;
 }
 
+#endif
 void MEMSInterface::onMappedInjectionRequestState(bool enabled)
 {
     m_mappedInjectionRequested.storeRelease(enabled?1:0);

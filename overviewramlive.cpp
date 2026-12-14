@@ -1,4 +1,6 @@
+#ifndef MEMS_DIAGNOSTIC_WORKER_ONLY
 #include "mainwindow.h"
+#endif
 #include "overviewramlive.h"
 #include "memsinterface.h"
 #include "ecuidentification.h"
@@ -22,6 +24,7 @@ void MEMSInterface::onOverviewLiveModeRequested(bool enabled)
     setProperty("overviewLiveModeActive", false);
 }
 
+#ifndef MEMS_DIAGNOSTIC_WORKER_ONLY
 void initializeOverviewLive(MainWindow *window)
 {
     if (!window || !window->memsInterface())
@@ -99,3 +102,4 @@ void initializeOverviewLive(MainWindow *window)
         dwellSource->setProperty("sessionGaugeTitle",QString());
     });
 }
+#endif

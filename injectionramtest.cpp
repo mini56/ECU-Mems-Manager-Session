@@ -1,4 +1,6 @@
+#ifndef MEMS_DIAGNOSTIC_WORKER_ONLY
 #include "mainwindow.h"
+#endif
 #include "injectionramtestui.h"
 #include "injectionramtestlogger.h"
 #include "injectionrapidplan.h"
@@ -998,6 +1000,7 @@ void MEMSInterface::onInjectionRamTestRequested()
     }
 }
 
+#ifndef MEMS_DIAGNOSTIC_WORKER_ONLY
 namespace {
 
 // Keep raw statuses and persisted diagnostic journals stable. Localize only
@@ -1356,3 +1359,4 @@ void initializeInjectionRamTestUi(MainWindow *window)
 {
     installButton(window);
 }
+#endif
