@@ -236,6 +236,7 @@ void DiagnosticPanel::endNaSession()
     restoreNaChecksStyle();
     m_passive.reset();m_sensorObservation.reset();resetReceivedSensors();resetCoolantTest();m_coolantConnected=false;
     m_naEvidence.reset();m_observationIdentity.reset();
+    m_workshopStart.reset();
     m_mems2jValues.clear();
     m_mems2jFaults.clear();
     m_testBook->hide();m_testBook->setEnabled(false);
@@ -738,6 +739,7 @@ void DiagnosticPanel::update2JData(const QVariantMap &values, const QStringList 
     m_structuredEcuName=family;
     m_haveData=true;
     m_mems2jValues=values;
+    if(family==QStringLiteral("MEMS 2J"))m_workshopStart.observe(values,QDateTime::currentMSecsSinceEpoch());
     m_mems2jFaults=family==QStringLiteral("MEMS 2J")?
         Mems2JProtocol::faultReportReceipt(values,QDateTime::currentMSecsSinceEpoch()).faults:faults;
     m_coolantConnected=true;m_coolantFresh.start();
@@ -866,7 +868,9 @@ void DiagnosticPanel::rebuildStructured(bool offline)
                     .arg(spread.count).arg(spread.minSlot).arg(spread.minimum,0,'f',3).arg(spread.maxSlot).arg(spread.maximum,0,'f',3).arg(spread.difference(),0,'f',3):QStringLiteral("--");
                 addCheck(title,result,spread.complete?observed:unavailable,guidance);
             }
-            const auto start=starting(values,now);
+            const auto liveStart=starting(values,now);
+            const bool historical=(liveStart==StartEvidence::Unavailable||liveStart==StartEvidence::NotCranking)&&m_workshopStart.at>0;
+            const auto start=historical?m_workshopStart.evidence:liveStart;
             QString startText,advice;
             switch(start){
             case StartEvidence::RpmZero:
@@ -882,7 +886,10 @@ void DiagnosticPanel::rebuildStructured(bool offline)
                 startText=QStringLiteral("--");
                 advice=tb("Observer pendant une tentative de démarrage ; données fraîches nécessaires.","Observe during a start attempt; fresh readings required.","Beim Startversuch beobachten; aktuelle Daten erforderlich.","Osservare durante l'avviamento; servono dati recenti.","Observar durante el arranque; se requieren datos recientes.","Observar durante o arranque; são necessários dados recentes.","Observeer tijdens startpoging; actuele gegevens vereist.","始動試行中に観察。新しいデータが必要。");break;
             }
-            addCheck(tb("Diagnostic du démarrage","Starting diagnosis","Startdiagnose","Diagnosi avviamento","Diagnóstico de arranque","Diagnóstico de arranque","Startdiagnose","始動診断"),startText,startText==QStringLiteral("--")?unavailable:observed,advice);
+            const auto startStatus=historical?
+                tb("Dernière observation","Last observation","Letzte Beobachtung","Ultima osservazione","Última observación","Última observação","Laatste waarneming","前回の観察")+QStringLiteral(" — ")+QDateTime::fromMSecsSinceEpoch(m_workshopStart.at).toString(QStringLiteral("HH:mm:ss.zzz")):
+                startText==QStringLiteral("--")?unavailable:observed;
+            addCheck(tb("Diagnostic du démarrage","Starting diagnosis","Startdiagnose","Diagnosi avviamento","Diagnóstico de arranque","Diagnóstico de arranque","Startdiagnose","始動診断"),startText,startStatus,advice);
         }
         // A matching advertised calibration name only selects documentary
         // reference values; it never confirms the ECU's calibration bytes.
@@ -1095,6 +1102,7 @@ void DiagnosticPanel::resetCoolantTest()
 void DiagnosticPanel::invalidateCoolantTest(bool /*connectionLost*/)
 {
     m_coolantConnected=false;m_coolantFresh.invalidate();
+    m_workshopStart.reset();
     m_testBook->setEnabled(false);
     m_sensorObservation.reset();m_passive.reset();resetReceivedSensors();m_naEvidence.discardPair();
     if(m_haveData){

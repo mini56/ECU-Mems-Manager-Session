@@ -10,6 +10,7 @@
 #include "mems217_passive.h"
 #include "mems222_sensor_observation.h"
 #include <QElapsedTimer>
+#include "mems2jworkshop.h"
 
 class MEMSInterface;
 class QLabel;
@@ -77,6 +78,7 @@ private:
     bool m_haveData = false;
     bool m_showing2J = false;
     QString m_structuredEcuName = QStringLiteral("MEMS 2J");
+    Mems2JWorkshop::StartHistory m_workshopStart;
     QVariantMap m_mems2jValues;
     QStringList m_mems2jFaults;
     QByteArray m_ecuId;

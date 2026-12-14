@@ -45,8 +45,29 @@ inline StartEvidence starting(const QVariantMap &v,qint64 now){
     if(!currentNumber(v,QStringLiteral("engine_cranking"),now,crank)||(crank!=0&&crank!=1))return StartEvidence::Unavailable;
     if(crank==0)return StartEvidence::NotCranking;
     if(!currentNumber(v,QStringLiteral("rpm"),now,rpm)||rpm<0)return StartEvidence::Unavailable;
+    const auto sources=v.value(QStringLiteral("_measurement_sources")).toMap();
+    const auto crankSeq=MemsStructuredSample::fieldReceiptSequence(v,QStringLiteral("engine_cranking"));
+    const auto rpmSeq=MemsStructuredSample::fieldReceiptSequence(v,QStringLiteral("rpm"));
+    // A previous RPM must not be paired with a later cranking flag.
+    if(sources.value(QStringLiteral("rpm")).toUInt()!=0x09u||rpmSeq<=crankSeq||rpmSeq-crankSeq!=1)return StartEvidence::Unavailable;
     if(rpm==0)return StartEvidence::RpmZero;
     if(!currentNumber(v,QStringLiteral("primary_sync"),now,sync)||(sync!=0&&sync!=1))return StartEvidence::Unavailable;
+    const auto syncSeq=MemsStructuredSample::fieldReceiptSequence(v,QStringLiteral("primary_sync"));
+    if(syncSeq<=rpmSeq||syncSeq-rpmSeq!=1)return StartEvidence::Unavailable;
     return sync==0?StartEvidence::PrimaryNotSynchronized:StartEvidence::PrimarySynchronized;
 }
+struct StartHistory {
+    StartEvidence evidence=StartEvidence::Unavailable;
+    qint64 at=0;
+    qulonglong sequence=0;
+    void reset(){*this=StartHistory{};}
+    void observe(const QVariantMap &v,qint64 now){
+        const auto result=starting(v,now);
+        if(result==StartEvidence::Unavailable||result==StartEvidence::NotCranking)return;
+        const QString key=result==StartEvidence::RpmZero?QStringLiteral("rpm"):QStringLiteral("primary_sync");
+        const auto seq=MemsStructuredSample::fieldReceiptSequence(v,key);
+        if(seq<=sequence)return;
+        evidence=result;at=MemsStructuredSample::receivedAt(v,key);sequence=seq;
+    }
+};
 }

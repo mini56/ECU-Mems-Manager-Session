@@ -2121,6 +2121,21 @@ inline ScopedPollPlan scopedPollPlan(int scope,unsigned cycle,bool needIdentity,
     switch(scope){
     case Overview:p.ids={0x06,0x0C,0x0A,0x0B};slow={0x00,0x10,0x12,0x0F,0x13,0x19};break;
     case Injection:p.ids={0x0C};break;
+    case Workshop:{
+        // Keep the entire ordinary diagnostic coverage, but put the
+        // starting observation in one consecutive read group at the end.
+        static const quint8 rotating[]={0x00,0x10,0x12,0x0F,0x13,0x19,
+            0x01,0x03,0x07,0x08,0x02,0x05,0x0D,0x21,0x25,0x3A,
+            0x04,0x0E,0x15,0x16,0x17,0x18,0x20,0x24,0x32,0x33,0x35};
+        constexpr unsigned n=sizeof(rotating)/sizeof(rotating[0]);
+        for(unsigned i=0;i<3;++i)p.ids.append(rotating[(cycle*3+i)%n]);
+        // Global fault notifications and the guided tests retain their
+        // normal sources; no parallel serial request or new command.
+        for(quint8 id:{quint8(0x19),quint8(0x06),quint8(0x0A),quint8(0x0B),quint8(0x0C),
+                       quint8(0x14),quint8(0x09),quint8(0x11)})
+            if(!p.ids.contains(id))p.ids.append(id);
+        break;
+    }
     case Settings:p.ids={0x06,0x0A,0x21,0x12};slow={0x3A,0x0F,0x13,0x19};break;
     case Errors:p.ids={0x19,0x11,0x0F,0x13};break;
     case Actuators:p.ids={0x06,0x12};slow={0x00,0x19};break;
@@ -2139,7 +2154,7 @@ inline ScopedPollPlan scopedPollPlan(int scope,unsigned cycle,bool needIdentity,
     // Preserve global new-fault notifications on Injection at reduced
     // frequency; identification is requested only while evidence is missing.
     if(scope==Injection&&cycle%4==0)p.ids.append(0x19);
-    if(needIdentity&&cycle%4==0){
+    if(scope!=Workshop&&needIdentity&&cycle%4==0){
         static const quint8 identities[]={0x0e,0x32,0x33};
         p.ids.append(identities[(cycle/4)%3]);
     }
@@ -2216,7 +2231,8 @@ inline bool scopedCycleRequired(const ScopedPollPlan &plan,int index,const PollC
 inline bool ramFieldNeededByScope(const QString &key,int scope){
     using namespace Mems2JAcquisition;
     switch(scope){
-    case Full:return true;
+    case Full:
+    case Workshop:return true;
     case Overview:return key==QStringLiteral("map_backup_active")||key==QStringLiteral("intake_air_backup_active");
     case Injection:return key.startsWith(QStringLiteral("injection_"));
     case Settings:return (key.startsWith(QStringLiteral("ignition_"))&&key.endsWith(QStringLiteral("_deg")))||

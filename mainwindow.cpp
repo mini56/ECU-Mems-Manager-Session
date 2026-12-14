@@ -1173,7 +1173,8 @@ void MainWindow::update2JAcquisitionNeeds(bool recordingOverride)
   // transactions, not the motor ECU's complete live measurement stream.
   const bool passive=contains("database_tab")||contains("usb_cable_diagnostic_tab")||
       contains("other_ecus_tab")||contains("ecu_rosco_tab")||contains("ECU")||contains("mems19_test_tab");
-  const int scope=contains("overview_tab")?Overview:contains("injection_tab")?Injection:
+  const bool workshop=page&&m_diagnosticPanel&&(page==m_diagnosticPanel||page->isAncestorOf(m_diagnosticPanel));
+  const int scope=workshop?Workshop:contains("overview_tab")?Overview:contains("injection_tab")?Injection:
       contains("emission_tab")?Settings:contains("errors")?Errors:contains("actuators")?Actuators:
       fileAnalysis?AnalysisFile:contains("mems2j_test_tab")?ConnectionTest:passive?PassivePage:Full;
   m_mems->set2JAcquisitionScope(scope,recordingOverride||m_logger->recordingRequested());

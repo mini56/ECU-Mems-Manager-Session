@@ -5937,13 +5937,34 @@ int main(int argc, char **argv)
         decodeMeasurement(0x09,QByteArray::fromHex("61090000"),&v);
         now=QDateTime::currentMSecsSinceEpoch();
         ok&=require(Mems2JWorkshop::starting(v,now)==Mems2JWorkshop::StartEvidence::RpmZero,"workshop: cranking with zero received speed");
+        decodeMeasurement(0x14,QByteArray::fromHex("611408"),&v);
         decodeMeasurement(0x09,QByteArray::fromHex("610900c8"),&v);
         decodeMeasurement(0x11,QByteArray::fromHex("611101"),&v);
         now=QDateTime::currentMSecsSinceEpoch();
         ok&=require(Mems2JWorkshop::starting(v,now)==Mems2JWorkshop::StartEvidence::PrimaryNotSynchronized,"workshop: missing primary sync");
+        decodeMeasurement(0x14,QByteArray::fromHex("611408"),&v);
+        decodeMeasurement(0x09,QByteArray::fromHex("610900c8"),&v);
         decodeMeasurement(0x11,QByteArray::fromHex("611100"),&v);
         now=QDateTime::currentMSecsSinceEpoch();
         ok&=require(Mems2JWorkshop::starting(v,now)==Mems2JWorkshop::StartEvidence::PrimarySynchronized,"workshop: sync received");
+        Mems2JWorkshop::StartHistory history;history.observe(v,now);
+        const auto previous=history.sequence;
+        decodeMeasurement(0x14,QByteArray::fromHex("611400"),&v);
+        history.observe(v,QDateTime::currentMSecsSinceEpoch());
+        ok&=require(history.sequence==previous&&history.evidence==Mems2JWorkshop::StartEvidence::PrimarySynchronized,"workshop: preserve last starting observation after release");
+        decodeMeasurement(0x14,QByteArray::fromHex("611408"),&v);
+        ok&=require(Mems2JWorkshop::starting(v,QDateTime::currentMSecsSinceEpoch())==Mems2JWorkshop::StartEvidence::Unavailable,"workshop: refuse prior RPM");
+        history.reset();ok&=require(!history.at&&!history.sequence,"workshop: session history reset");
+        using namespace Mems2JAcquisition;
+        QSet<quint8> coverage;
+        for(unsigned cycle=0;cycle<12;++cycle){
+            const auto plan=scopedPollPlan(Workshop,cycle,true);
+            QSet<quint8> unique;
+            for(quint8 id:plan.ids){unique.insert(id);coverage.insert(id);}
+            ok&=require(plan.ids.mid(plan.ids.size()-3)==QList<quint8>({0x14,0x09,0x11})&&plan.ids.contains(0x0B)&&plan.ids.contains(0x0C)&&plan.ids.contains(0x19)&&plan.scheduled==plan.ids.size()&&unique.size()==plan.ids.size(),"workshop: complete sequential starting reads and both channel groups");
+        }
+        int p=0,e=0;for(quint8 id:pollPlan(p,e))ok&=require(coverage.contains(id),"workshop: no loss of full ordinary coverage");
+        ok&=require(requestedScope(Workshop,true)==Workshop&&ramRequired(Workshop)&&coverage==scopedOrdinarySources(Workshop),"workshop: page and recording keep full coverage");
     }
     if(ok) {
         std::fprintf(stdout, "PASS MEMS 2J frames, authentication, measurements and Mini fault flags\n");
