@@ -275,5 +275,6 @@
   "297763118": "Acelerómetro: fallo funcional",
   "297763119": "Acelerómetro: fallo funcional o de desviación",
   "297763120": "Acelerómetro: fallo de desviación",
-  "297763121": "Fallo de configuración de iniciadores"
+  "297763121": "Fallo de configuración de iniciadores",
+  "297763022": "Valor complementario 3C: %1 (significado y unidad no establecidos)"
 }

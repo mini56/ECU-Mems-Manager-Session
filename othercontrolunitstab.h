@@ -2012,7 +2012,11 @@ private:
             const QStringList values={code,state,details};
             for(int col=0;col<3;++col){
                 QTableWidgetItem *cell=new QTableWidgetItem(values.at(col));
-                cell->setToolTip(values.at(col));
+                QString tooltip=values.at(col);
+                if(col==2 && info.contains(QStringLiteral("supplementaryValue")))
+                    tooltip+=QLatin1Char('\n')+I18n::text(297763022)
+                        .arg(info.value(QStringLiteral("supplementaryValue")).toInt());
+                cell->setToolTip(tooltip);
                 m_table->setItem(row,col,cell);
             }
         }

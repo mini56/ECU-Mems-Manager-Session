@@ -275,5 +275,6 @@
   "297763118": "Accelerometer functional fault",
   "297763119": "Accelerometer functional or deviation fault",
   "297763120": "Accelerometer deviation fault",
-  "297763121": "Squib configuration fault"
+  "297763121": "Squib configuration fault",
+  "297763022": "Supplementary 3C value: %1 (meaning and unit not established)"
 }

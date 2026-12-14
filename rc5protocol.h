@@ -142,6 +142,25 @@ inline bool decodeFaultPacket(const QByteArray &p,QVariantList *faults,bool *com
     return true;
 }
 
+// DAVI0021 code 0x209..0x277: each 3C pair is an unsigned big-endian
+// word associated by its position in the preceding 33 response.
+// Its physical meaning and units are not demonstrated. Never infer them.
+// Only associate a complete, validated reply with an equal record count.
+// A missing, malformed or mismatched 3C must not change any primary DTC.
+inline bool attachSupplementaryFaultValues(const QByteArray &p,QVariantList *faults)
+{
+    if(!faults||!isReply(p,0x3C)||(p.size()-3)%2!=0
+       ||(p.size()-3)/2!=faults->size())return false;
+    for(int i=0;i<faults->size();++i){
+        const int offset=2+2*i;
+        const quint16 value=quint16((quint16(byte(p,offset))<<8)|byte(p,offset+1));
+        QVariantMap fault=faults->at(i).toMap();
+        fault.insert(QStringLiteral("supplementaryValue"),int(value));
+        (*faults)[i]=fault;
+    }
+    return true;
+}
+
 class Session
 {
 public:
@@ -210,16 +229,18 @@ public:
         if(raw)*raw=hexBytes(rx);
         QVariantList decoded;bool complete=false;
         if(!decodeFaultPacket(rx,&decoded,&complete,m_variant))return false;
-        if(faults)*faults=decoded;
         // TestBook follows 33 by 3C for supplementary fault values.
-        // Their units/semantics are not established: retain the reply verbatim,
-        // never turn a missing 3C into a missing or cleared primary DTC.
+        // Preserve the raw reply, even if its record count does not match.
+        // Never turn a missing 3C into a missing or cleared primary DTC.
         if(complete && !decoded.isEmpty() && !cancelled()){
             QByteArray details;
             if(exchange(request(0x3C),QByteArray(),0x3C,1300,cancelled,&details)){
                 if(raw)*raw+=QStringLiteral("\n3C: %1").arg(hexBytes(details));
+                if(!attachSupplementaryFaultValues(details,&decoded))
+                    log(QStringLiteral("3C RECORD COUNT OR STRUCTURE MISMATCH"));
             }
         }
+        if(faults)*faults=decoded;
         return complete;
     }
     // Only called by explicit Airbag "Effacer les défauts" action.

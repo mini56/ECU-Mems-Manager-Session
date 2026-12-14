@@ -275,5 +275,6 @@
   "297763118": "Beschleunigungssensor: Funktionsfehler",
   "297763119": "Beschleunigungssensor: Funktions- oder Abweichungsfehler",
   "297763120": "Beschleunigungssensor: Abweichungsfehler",
-  "297763121": "Zündpillenkonfigurationsfehler"
+  "297763121": "Zündpillenkonfigurationsfehler",
+  "297763022": "3C-Zusatzwert: %1 (Bedeutung und Einheit nicht geklärt)"
 }

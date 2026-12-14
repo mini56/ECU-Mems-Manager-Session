@@ -156,6 +156,31 @@ int main(int argc,char **argv)
           "Variant-dependent TestBook accelerometer/configuration descriptions");
     check(Rc5Protocol::descriptionKey(0x1008)==16880,
           "Ambiguous collision record must remain unknown");
+    // Positional supplementary words, including zero and the full unsigned range.
+    QVariantList supplemented;
+    check(Rc5Protocol::decodeFaultPacket(makeReply(0x33,QByteArray::fromHex("150a250adead")),&supplemented),
+          "Primary DTCs for supplementary association");
+    const QVariantList primary=supplemented;
+    check(!Rc5Protocol::attachSupplementaryFaultValues(makeReply(0x3C,QByteArray::fromHex("00001234")),&supplemented)
+          && supplemented==primary,"Mismatched 3C count must not modify DTCs");
+    check(!Rc5Protocol::attachSupplementaryFaultValues(makeReply(0x3C,QByteArray::fromHex("00001234ff")),&supplemented)
+          && supplemented==primary,"Incomplete 3C word must not modify DTCs");
+    QByteArray bad3c=makeReply(0x3C,QByteArray::fromHex("00001234ffff"));
+    bad3c[bad3c.size()-1]=char(Rc5Protocol::byte(bad3c,bad3c.size()-1)^1);
+    check(!Rc5Protocol::attachSupplementaryFaultValues(bad3c,&supplemented)
+          && !Rc5Protocol::attachSupplementaryFaultValues(makeReply(0x33,QByteArray::fromHex("00001234ffff")),&supplemented)
+          && !Rc5Protocol::attachSupplementaryFaultValues(Rc5Protocol::request(0x3C),&supplemented)
+          && supplemented==primary,"Reject corrupt, unrelated and echoed 3C replies");
+    check(Rc5Protocol::attachSupplementaryFaultValues(makeReply(0x3C,QByteArray::fromHex("00001234ffff")),&supplemented)
+          && supplemented.at(0).toMap().contains("supplementaryValue")
+          && supplemented.at(0).toMap().value("supplementaryValue").toInt()==0
+          && supplemented.at(1).toMap().value("supplementaryValue").toInt()==0x1234
+          && supplemented.at(2).toMap().value("supplementaryValue").toInt()==65535
+          && supplemented.at(2).toMap().value("code").toInt()==0xDEAD
+          && !supplemented.at(2).toMap().value("known").toBool(),
+          "3C words in original order, including unknown fault, zero and 65535");
+    check(Rc5Protocol::descriptionKey(0x2008)==16880,
+          "Collision table alias must not be presented as a proven historical collision");
     QSet<int> descriptions;
     for(quint16 code:standardCodes){
         const int key=Rc5Protocol::descriptionKey(code);

@@ -275,5 +275,6 @@
   "297763118": "Accéléromètre : défaut de fonctionnement",
   "297763119": "Accéléromètre : défaut de fonctionnement ou d’écart",
   "297763120": "Accéléromètre : défaut d’écart",
-  "297763121": "Défaut de configuration des allumeurs"
+  "297763121": "Défaut de configuration des allumeurs",
+  "297763022": "Valeur complémentaire 3C : %1 (signification et unité non établies)"
 }
