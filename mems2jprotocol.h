@@ -1533,10 +1533,18 @@ inline bool retainUnattributed21(QVariantMap *out,const QByteArray &reply){
 enum class ReplyStatus { Timeout, Positive, Negative, StoppedPositive, StoppedNegative };
 // T07-A/G: C8 exposes a shared, potentially historical result byte.
 // A cleared bit is not proof of a completed test; unknown bits stay raw.
+// DDBR4406.SS ANARESULTS/ECUFAULT exact branches (NTB 8/9/10/11/12/13).
+// The constructor labels the returned byte; it does not timestamp the bits.
+inline QString testBookSelfTestResult(int raw){
+    switch(raw){case 0:return QStringLiteral("TESTPASSED");case 1:return QStringLiteral("ROMFAULT");
+    case 4:return QStringLiteral("ADCFAULT");case 5:return QStringLiteral("BOTHFAULTS");
+    default:return QStringLiteral("DISPFAULT");}
+}
 inline bool appendEcuSelfTest2JReply(const QByteArray &reply,QVariantMap *report){
     if(!report||reply.size()!=3||byte(reply,0)!=0x73||byte(reply,1)!=0xc8)return false;
     const int raw=byte(reply,2);
     report->insert(QStringLiteral("ecu_self_test_raw"),raw);
+    report->insert(QStringLiteral("ecu_self_test_testbook_result"),testBookSelfTestResult(raw));
     report->insert(QStringLiteral("ecu_self_test_rom_failure_flag"),bool(raw&0x01));
     report->insert(QStringLiteral("ecu_self_test_analog_failure_flag"),bool(raw&0x04));
     report->insert(QStringLiteral("ecu_self_test_unknown_bits"),raw&0xfa);

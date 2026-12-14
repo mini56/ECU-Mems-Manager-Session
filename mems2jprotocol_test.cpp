@@ -6001,6 +6001,29 @@ int main(int argc, char **argv)
         test.observe(v,QDateTime::currentMSecsSinceEpoch());
         ok&=require(test.samples==before,"CKP: cached sample not counted twice");
     }
+    {
+        using namespace TestBook2JSensors;
+        ok&=require(constructorCrankVerdict(false,4,1,false,0)==ConstructorCrankVerdict::CrankPassed&&
+            constructorCrankVerdict(false,4,0,false,0)==ConstructorCrankVerdict::CrankFailed&&
+            constructorCrankVerdict(false,3,1,false,0)==ConstructorCrankVerdict::Incomplete&&
+            constructorCrankVerdict(true,0,0,true,1)==ConstructorCrankVerdict::CrankPassed&&
+            constructorCrankVerdict(true,0,0,true,0)==ConstructorCrankVerdict::IntermittentFault,
+            "DDBR5305 exact branch table and minimum sample count");
+        for(int raw=0;raw<8;++raw){
+            QVariantMap sample;
+            QByteArray packet=QByteArray::fromHex("611100");packet[2]=char(raw);
+            decodeMeasurement(0x11,packet,&sample);
+            int a=-1,b=-1;qulonglong seq=0;
+            ok&=require(constructorCrankRaw(sample,QDateTime::currentMSecsSinceEpoch(),a,b,seq)&&
+                a==((raw&2)?1:0)&&b==((raw&4)?1:0),"DDBR5305 4051/4052 exact raw masks");
+        }
+        for(int raw=0;raw<256;++raw){
+            QVariantMap result;QByteArray packet=QByteArray::fromHex("73c800");packet[2]=char(raw);
+            const auto expected=raw==0?"TESTPASSED":raw==1?"ROMFAULT":raw==4?"ADCFAULT":raw==5?"BOTHFAULTS":"DISPFAULT";
+            ok&=require(appendEcuSelfTest2JReply(packet,&result)&&result.value("ecu_self_test_testbook_result").toString()==QString::fromLatin1(expected),
+                "DDBR4406 all result bytes select original branches");
+        }
+    }
     if(ok) {
         std::fprintf(stdout, "PASS MEMS 2J frames, authentication, measurements and Mini fault flags\n");
         std::fflush(stdout);

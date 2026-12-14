@@ -51,8 +51,33 @@ struct Series {
     bool current(qint64 now)const{return !interrupted&&count>=2&&MemsStructuredSample::fresh(last,now);}
     double mean()const{return count?sum/count:0;}
 };
-// A diagnostic observation based on known ECU fields, not a reconstruction
-// of TestBook global identifiers 4051/4052 or their unknown comparators.
+// TestBook DAVP0046 descriptor indices 50/51 use 61/11 payload byte
+// zero with masks 02/04 and scaling 1/2, 1/4. These are raw constructor
+// values, NOT the application's inverted secondary_sync interpretation.
+// DDBR5305 ECRANKING uses min(4051)==1; CHECKSYNC uses avg(4052)==1.
+// Keep the original result separate from the independent live signal diagnosis.
+enum class ConstructorCrankVerdict { Incomplete, CrankPassed, CrankFailed, IntermittentFault };
+inline ConstructorCrankVerdict constructorCrankVerdict(bool started,int samples4051,int minimum4051,
+                                                       bool received4052,int value4052){
+    if(started){
+        if(!received4052||(value4052!=0&&value4052!=1))return ConstructorCrankVerdict::Incomplete;
+        return value4052==1?ConstructorCrankVerdict::CrankPassed:ConstructorCrankVerdict::IntermittentFault;
+    }
+    if(samples4051<4||(minimum4051!=0&&minimum4051!=1))return ConstructorCrankVerdict::Incomplete;
+    return minimum4051==1?ConstructorCrankVerdict::CrankPassed:ConstructorCrankVerdict::CrankFailed;
+}
+inline bool constructorCrankRaw(const QVariantMap &v,qint64 now,int &id4051,int &id4052,qulonglong &seq){
+    Reading secondary,loss;
+    if(!reading(v,QStringLiteral("secondary_sync"),now,secondary)||
+       !reading(v,QStringLiteral("sync_loss_logged"),now,loss)||secondary.sequence!=loss.sequence)return false;
+    const auto p=v.value(QStringLiteral("_measurement_packets")).toMap().value(QStringLiteral("11")).toByteArray();
+    seq=v.value(QStringLiteral("_measurement_packets_sequence")).toMap().value(QStringLiteral("11")).toULongLong();
+    if(p.size()<3||quint8(p.at(0))!=0x61||quint8(p.at(1))!=0x11||!seq||seq!=secondary.sequence)return false;
+    id4051=(quint8(p.at(2))&2u)?1:0;id4052=(quint8(p.at(2))&4u)?1:0;
+    return true;
+}
+// Independent live-signal observation; never equate it with the original
+// constructor branch names.
 enum class CrankVerdict { Incomplete, NoSpeed, NoPrimarySync, SyncLossObserved, SyncObserved, SpeedOnly };
 struct CrankObservation {
     qulonglong baseline=0,lastSequence=0;
@@ -60,6 +85,9 @@ struct CrankObservation {
     double maxRpm=0;
     bool lastSync=false,wasSynchronized=false,lostSync=false,logged=false,loggedTransition=false;
     int previousLog=-1;
+    int constructorSamples=0,constructorMinimum=1,constructorLast4052=0;
+    qulonglong constructorSequence=0;
+    bool constructorReceived4052=false,engineStartedObserved=false;
     void begin(qulonglong seq){*this=CrankObservation{};baseline=seq;lastSequence=seq;}
     void observe(const QVariantMap &v,qint64 now){
         Reading crank,started,rpm,primary,loss;
@@ -81,6 +109,12 @@ struct CrankObservation {
         // A stopped engine never supplies a negative synchronization verdict.
         if(crank.value==0&&started.value==0){wasSynchronized=false;previousLog=int(loss.value);return;}
         ++samples;maxRpm=qMax(maxRpm,rpm.value);
+        int a=0,b=0;qulonglong seq=0;
+        if(constructorCrankRaw(v,now,a,b,seq)&&seq==primary.sequence&&seq>constructorSequence){
+            constructorSequence=seq;
+            if(crank.value==1&&constructorSamples<4){++constructorSamples;constructorMinimum=qMin(constructorMinimum,a);}
+            if(started.value==1){engineStartedObserved=true;constructorLast4052=b;constructorReceived4052=true;}
+        }
         if(loss.value==1){logged=true;if(previousLog==0)loggedTransition=true;}
         previousLog=int(loss.value);
         if(rpm.value==0){if(crank.value==1)++zeroCranking;wasSynchronized=false;return;}
