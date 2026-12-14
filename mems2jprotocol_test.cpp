@@ -5928,6 +5928,14 @@ int main(int argc, char **argv)
         ok&=require(spread.complete&&spread.count==4&&spread.minimum==0&&spread.maximum==2&&spread.difference()==2,"workshop: four same-packet injection slots, real zero");
         beginMeasurementAttempt(&v,0x0c);
         ok&=require(!Mems2JWorkshop::compare(v,now,true).complete,"workshop: failed group not reused");
+        QByteArray six=QByteArray::fromHex("610c0000000003e8000007d000000000000003e800000bb800000fa00000");
+        decodeMeasurement(0x0c,six,&v);
+        now=QDateTime::currentMSecsSinceEpoch();
+        spread=Mems2JWorkshop::compare(v,now,true);
+        ok&=require(six.size()==30&&spread.complete&&spread.count==6&&spread.maxSlot==6&&spread.maximum==4,"workshop: six logical injection slots");
+        decodeMeasurement(0x0c,six.left(22),&v);
+        now=QDateTime::currentMSecsSinceEpoch();
+        ok&=require(Mems2JWorkshop::compare(v,now,true).count==4,"workshop: no mixing former six-slot values");
         decodeMeasurement(0x0b,QByteArray::fromHex("610b03e807d0000000000000000000"),&v);
         now=QDateTime::currentMSecsSinceEpoch();
         spread=Mems2JWorkshop::compare(v,now,false);

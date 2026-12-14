@@ -33,6 +33,7 @@
 #include <algorithm>
 #include "mems_partial_values.h"
 #include <QHelpEvent>
+#include <QRegularExpression>
 #include <QToolTip>
 #include <QVBoxLayout>
 #include "i18n.h"
@@ -3626,9 +3627,37 @@ int runUiShellSmokeTest(QApplication &app)
                     preview=preview&&testIndex>=0;
                     if(testIndex>=0){mainTabs->setCurrentIndex(testIndex);
                         preview=preview&&worker->acquisitionNeeds2J()==Mems2JAcquisition::ConnectionTest;}
+                    auto *workshopPanel=window.findChild<DiagnosticPanel*>();
+                    int workshopIndex=-1;
+                    for(int i=0;i<mainTabs->count();++i){auto *candidate=mainTabs->widget(i);
+                        if(candidate&&workshopPanel&&(candidate==workshopPanel||candidate->isAncestorOf(workshopPanel))){workshopIndex=i;break;}}
+                    preview=preview&&workshopIndex>=0;
+                    if(workshopIndex>=0){
+                        mainTabs->setCurrentIndex(workshopIndex);
+                        preview=preview&&worker->acquisitionNeeds2J()==Mems2JAcquisition::Workshop&&worker->supplementaryRam2JRequired();
+                    }
                     mainTabs->setCurrentIndex(old);
                 }
             }else preview=false;
+            {
+                DiagnosticPanel workshop;
+                QVariantMap sample;
+                Mems2JProtocol::decodeMeasurement(0x0C,QByteArray::fromHex("610c0000000003e8000007d000000000000003e80000"),&sample);
+                Mems2JProtocol::decodeMeasurement(0x0B,QByteArray::fromHex("610b03e807d0000000000000000000"),&sample);
+                Mems2JProtocol::decodeMeasurement(0x14,QByteArray::fromHex("611408"),&sample);
+                Mems2JProtocol::decodeMeasurement(0x09,QByteArray::fromHex("610900c8"),&sample);
+                Mems2JProtocol::decodeMeasurement(0x11,QByteArray::fromHex("611101"),&sample);
+                workshop.update2JData(sample,{},QStringLiteral("MEMS 2J"));
+                const auto report=workshop.structuredDiagnosticReport();
+                preview=preview&&report.contains(QStringLiteral("n=4 | min [3]=0.000 ms | max [2]=2.000 ms | Δ=2.000 ms"))&&
+                    report.contains(QStringLiteral("n=2 | min [1]=2.000 ms | max [2]=4.000 ms | Δ=2.000 ms"));
+                Mems2JProtocol::decodeMeasurement(0x14,QByteArray::fromHex("611400"),&sample);
+                workshop.update2JData(sample,{},QStringLiteral("MEMS 2J"));
+                const auto after=workshop.structuredDiagnosticReport();
+                preview=preview&&after.contains(QRegularExpression(QStringLiteral("\\d{2}:\\d{2}:\\d{2}\\.\\d{3}")));
+                workshop.endNaSession();
+                preview=preview&&workshop.structuredDiagnosticReport().isEmpty();
+            }
             int starts=0;
             const auto trace=QObject::connect(&window,&MainWindow::requestToStartPolling,&window,[&](){++starts;});
             if(preview)for(const char *selection:{"1.3","1.6","1.9","2J","3","1.9"}){

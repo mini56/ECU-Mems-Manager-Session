@@ -1099,10 +1099,10 @@ void DiagnosticPanel::resetCoolantTest()
     m_coolantFresh.invalidate();
 }
 
-void DiagnosticPanel::invalidateCoolantTest(bool /*connectionLost*/)
+void DiagnosticPanel::invalidateCoolantTest(bool connectionLost)
 {
     m_coolantConnected=false;m_coolantFresh.invalidate();
-    m_workshopStart.reset();
+    if(connectionLost)m_workshopStart.reset();
     m_testBook->setEnabled(false);
     m_sensorObservation.reset();m_passive.reset();resetReceivedSensors();m_naEvidence.discardPair();
     if(m_haveData){
