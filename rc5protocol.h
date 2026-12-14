@@ -49,9 +49,9 @@ inline QString hexBytes(const QByteArray &bytes)
 {
     return QString::fromLatin1(bytes.toHex(' ').toUpper());
 }
-inline int descriptionKey(quint16 code)
+inline int descriptionKey(quint16 code,int variant=0)
 {
-    const quint16 normal=(code>=0x2500u && code<=0x26FFu)
+    const quint16 normal=(code>=0x2000u && code<=0x2FFFu)
         ? quint16(code-0x1000u) : code;
     static const quint16 ids[]={
         0x150A,0x150B,0x150C,0x150D,0x150E,
@@ -62,13 +62,65 @@ inline int descriptionKey(quint16 code)
     };
     for(int i=0;i<int(sizeof(ids)/sizeof(ids[0]));++i)
         if(normal==ids[i])return 16840+i;
-    return 16880;
+    // TestBook DAVI0021, data segment 0x0490, records 31..55.
+    switch(normal){
+    case 0x1D13:return 297763100;
+    case 0x1D14:return 297763101;
+    case 0x1D09:return 297763102;
+    case 0x1D1E:return 297763103;
+    case 0x1109:return variant==1?297763118:(variant==2?297763119:297763104);
+    case 0x110A:return 297763105;
+    case 0x110B:return variant==1?297763120:(variant==2?297763121:297763106);
+    case 0x1209:return 297763107;
+    case 0x130A:return 297763108;
+    case 0x1A0C:return 297763109;
+    case 0x1A09:return 297763110;
+    case 0x190A:return 297763111;
+    case 0x1909:return 297763112;
+    case 0x1A0A:return 297763113;
+    case 0x1A0B:return 297763114;
+    case 0x120A:return 297763115;
+    case 0x190C:return 297763116;
+    default:return 16880;
+    }
+}
+// Match a validated ECU reply, never a request or a local echo.
+inline bool isReply(const QByteArray &p,quint8 command)
+{
+    return validPacket(p)&&(byte(p,0)&0xC0u)==0xC0u&&p.size()>=3&&byte(p,1)==command;
+}
+// DAVI0021 copies 15 identification bytes after EE.
+// DAVI0022 formats Ident10..13; Ident9 encodes the declared squib configuration.
+// DDJHCOMM PROCESSIDENT uses Ident8: 0x12=EC5, 0x13/0x23=RC5.
+// Ident8=0 requires vehicle context, so it remains unknown here.
+// Preserve all validated bytes even if a field is not available.
+inline bool decodeIdentification(const QByteArray &p,QVariantMap *identity)
+{
+    if(!identity||!isReply(p,0xEE))return false;
+    const QByteArray payload=p.mid(2,p.size()-3);
+    QVariantMap result;
+    result.insert(QStringLiteral("payload"),payload);
+    if(payload.size()>=8){
+        const quint8 id=byte(payload,7);
+        result.insert(QStringLiteral("variant"),id==0x12?1:((id==0x13||id==0x23)?2:0));
+    }
+    if(payload.size()>=9){
+        const quint8 cfg=byte(payload,8);
+        result.insert(QStringLiteral("configuration"),int(cfg));
+        // DAVI0022: >= E0 bit mask; legacy 01 = driver + both pretensioners.
+        // Other legacy values are reported as "all squibs" by TestBook.
+        result.insert(QStringLiteral("circuits"),int(cfg>=0xE0?(cfg&0x1F):(cfg==1?0x19:0x1F)));
+    }
+    if(payload.size()>=13)
+        result.insert(QStringLiteral("barcode"),QString::fromLatin1(payload.mid(9,4).toHex().toUpper()));
+    *identity=result;
+    return true;
 }
 // One fully validated frame only: don't decode the trailing checksum as a DTC.
 inline bool isFaultReceipt(const QByteArray &p){
-    return validPacket(p)&&(byte(p,0)&0xC0u)==0xC0u&&p.size()>=3&&byte(p,1)==0x33;
+    return isReply(p,0x33);
 }
-inline bool decodeFaultPacket(const QByteArray &p,QVariantList *faults,bool *complete=nullptr)
+inline bool decodeFaultPacket(const QByteArray &p,QVariantList *faults,bool *complete=nullptr,int variant=0)
 {
     if(complete)*complete=false;
     if(!faults||!isFaultReceipt(p))return false;
@@ -80,9 +132,10 @@ inline bool decodeFaultPacket(const QByteArray &p,QVariantList *faults,bool *com
         const quint16 id=quint16((quint16(byte(p,i))<<8)|byte(p,i+1));
         QVariantMap f;
         f.insert(QStringLiteral("code"),int(id));
-        f.insert(QStringLiteral("historical"),id>=0x2500u && id<=0x26FFu);
-        f.insert(QStringLiteral("known"),descriptionKey(id)!=16880);
-        f.insert(QStringLiteral("descriptionKey"),descriptionKey(id));
+        const int key=descriptionKey(id,variant);
+        f.insert(QStringLiteral("historical"),id>=0x2000u && id<=0x2FFFu);
+        f.insert(QStringLiteral("known"),key!=16880);
+        f.insert(QStringLiteral("descriptionKey"),key);
         result.append(f);
     }
     *faults=result;
@@ -132,20 +185,41 @@ public:
     bool ping(const Cancelled &cancelled,bool logSuccess=true)
     {
         return exchange(request(0x00),QByteArray::fromHex("c2003d"),
-                        false,1100,cancelled,nullptr,logSuccess);
+                        -1,1100,cancelled,nullptr,logSuccess);
+    }
+    bool readIdentification(QVariantMap *identity,QString *raw,const Cancelled &cancelled)
+    {
+        if(!isOpen() || cancelled())return false;
+        QByteArray rx;
+        if(!exchange(request(0xEE),QByteArray(),0xEE,1300,cancelled,&rx))return false;
+        QVariantMap decoded;
+        if(!decodeIdentification(rx,&decoded))return false;
+        m_variant=decoded.value(QStringLiteral("variant")).toInt();
+        if(identity)*identity=decoded;
+        if(raw)*raw=hexBytes(rx);
+        return true;
     }
     bool readFaults(QVariantList *faults,QString *raw,const Cancelled &cancelled)
     {
         if(!isOpen() || cancelled())return false;
         QByteArray rx;
-        if(!exchange(request(0x33),QByteArray(),true,1300,cancelled,&rx))
+        if(!exchange(request(0x33),QByteArray(),0x33,1300,cancelled,&rx))
             return false;
         // A validated raw reply remains evidence even when its record
         // sequence is incomplete. Never report incomplete as zero faults.
         if(raw)*raw=hexBytes(rx);
         QVariantList decoded;bool complete=false;
-        if(!decodeFaultPacket(rx,&decoded,&complete))return false;
+        if(!decodeFaultPacket(rx,&decoded,&complete,m_variant))return false;
         if(faults)*faults=decoded;
+        // TestBook follows 33 by 3C for supplementary fault values.
+        // Their units/semantics are not established: retain the reply verbatim,
+        // never turn a missing 3C into a missing or cleared primary DTC.
+        if(complete && !decoded.isEmpty() && !cancelled()){
+            QByteArray details;
+            if(exchange(request(0x3C),QByteArray(),0x3C,1300,cancelled,&details)){
+                if(raw)*raw+=QStringLiteral("\n3C: %1").arg(hexBytes(details));
+            }
+        }
         return complete;
     }
     // Only called by explicit Airbag "Effacer les défauts" action.
@@ -153,12 +227,13 @@ public:
     {
         if(!isOpen() || cancelled())return false;
         return exchange(request(0xC3),QByteArray::fromHex("c2c37a"),
-                        false,1300,cancelled,nullptr);
+                        -1,1300,cancelled,nullptr);
     }
     bool isOpen()const{return m_ready && serialAvailable();}
     void close()
     {
         m_ready=false;
+        m_variant=0;
         m_lastReply.invalidate();
         if(m_serial.isOpen()){
             m_serial.setBreakEnabled(false);
@@ -208,7 +283,7 @@ private:
         return false;
     }
     bool exchange(const QByteArray &sent,const QByteArray &expect,
-                  bool faults,int timeout,const Cancelled &cancelled,
+                  int replyCommand,int timeout,const Cancelled &cancelled,
                   QByteArray *response,bool logSuccess=true)
     {
         // The RC5 reference leaves 200 ms between a reply and the next request.
@@ -223,7 +298,7 @@ private:
             return false;
         }
         QByteArray received;
-        const bool ok=readResponse(sent,expect,faults,timeout,cancelled,response,received);
+        const bool ok=readResponse(sent,expect,replyCommand,timeout,cancelled,response,received);
         if(ok)m_lastReply.start();
         if(logSuccess || !ok)
             log(QStringLiteral("TX [%1] | RX [%2] | %3")
@@ -241,7 +316,7 @@ private:
         return true;
     }
     bool readResponse(const QByteArray &sent,const QByteArray &expect,
-                      bool faults,int timeout,const Cancelled &cancelled,
+                      int replyCommand,int timeout,const Cancelled &cancelled,
                       QByteArray *response,QByteArray &received)
     {
         QElapsedTimer timer;timer.start();
@@ -259,8 +334,8 @@ private:
                 if(!validPacket(p)){m_rx.remove(0,1);continue;}
                 m_rx.remove(0,n);
                 if(p==sent || (byte(p,0)&0xC0u)!=0xC0u)continue;
-                if(faults){
-                    if(isFaultReceipt(p)){
+                if(replyCommand>=0){
+                    if(isReply(p,quint8(replyCommand))){
                         if(response)*response=p;
                         return true;
                     }
@@ -281,6 +356,7 @@ private:
     QElapsedTimer m_lastReply;
     Trace m_trace;
     bool m_ready=false;
+    int m_variant=0;
 };
 } // namespace Rc5Protocol
 
@@ -311,6 +387,8 @@ public slots:
             if(cancelled())break;
             m_session=std::move(candidate);
             emit connectionChanged(true,port);
+            // Identification is optional for connection and DTC reception.
+            m_session->readIdentification(nullptr,nullptr,[this](){return cancelled();});
             readFaults();
             return;
         }
@@ -323,6 +401,18 @@ public slots:
         closeSession();
         emit diagnosticTrace(QStringLiteral("DISCONNECTED"));
         emit disconnectFinished();
+    }
+    void readIdentification()
+    {
+        if(!m_session || cancelled())return;
+        m_keepAlive->stop();
+        QVariantMap identity;
+        QString raw;
+        const bool ok=m_session->readIdentification(&identity,&raw,[this](){return cancelled();});
+        if(cancelled())return;
+        if(ok)m_missedPings=0;
+        emit identificationRead(ok,identity,raw);
+        continueMonitoring();
     }
     void readFaults()
     {
@@ -354,6 +444,7 @@ signals:
     void probingPort(const QString &port);
     void connectionChanged(bool connected,const QString &port);
     void disconnectFinished();
+    void identificationRead(bool success,const QVariantMap &identity,const QString &raw);
     void faultsRead(bool success,const QVariantList &faults,const QString &raw);
     void faultsCleared(bool success);
     void diagnosticTrace(const QString &line);

@@ -1158,11 +1158,11 @@ bool verifyUi(MainWindow &window)
     if(otherPage){
         // PLIP monitoring shares the 5AS worker, with no second ECU connection.
         const QList<QPushButton*> actions=otherPage->findChildren<QPushButton*>();
-        ok=check(actions.size()==27,
-                 "Five RC5, fifteen 5AS and immobiliser, four PLIP and three cable-help buttons required") && ok;
+        ok=check(actions.size()==28,
+                 "Six RC5, fifteen 5AS and immobiliser, four PLIP and three cable-help buttons required") && ok;
         const char *const ids[]={
             "rc5ConnectButton","rc5DisconnectButton",
-            "rc5ReadFaultsButton","rc5ClearFaultsButton","rc5SaveLogButton"
+            "rc5ReadFaultsButton","rc5ClearFaultsButton","rc5SaveLogButton","rc5IdentificationButton"
         };
         for(const char *id:ids)
             ok=check(rc5Panel && rc5Panel->findChild<QPushButton*>(QString::fromLatin1(id))
@@ -1177,6 +1177,8 @@ bool verifyUi(MainWindow &window)
             QStringLiteral("rc5ClearFaultsButton"));
         QPushButton *saveAction=otherPage->findChild<QPushButton*>(
             QStringLiteral("rc5SaveLogButton"));
+        QPushButton *identifyAction=otherPage->findChild<QPushButton*>(QStringLiteral("rc5IdentificationButton"));
+        ok=check(identifyAction && !identifyAction->isEnabled(),"RC5 identification starts disconnected") && ok;
         ok=check(connectAction && connectAction->isEnabled() &&
                  disconnectAction && !disconnectAction->isEnabled() &&
                  readAction && !readAction->isEnabled() &&
@@ -2399,6 +2401,10 @@ bool verifyUi(MainWindow &window)
             ok=check(button && button->text()==I18n::text(16805+i),
                      "RC5 button must follow the six selected languages") && ok;
         }
+        auto *rc5Identify=window.findChild<QPushButton*>(QStringLiteral("rc5IdentificationButton"));
+        ok=check(rc5Identify && rc5Identify->text()==I18n::text(297763001)
+                 && rc5Identify->toolTip()==I18n::text(297763021),
+                 "RC5 identification action and help must follow the selected language") && ok;
         auto *rc5Save=window.findChild<QPushButton*>(QStringLiteral("rc5SaveLogButton"));
         ok=check(rc5Save && rc5Save->text()==I18n::text(16935),
                  "RC5 log action must follow the selected language") && ok;

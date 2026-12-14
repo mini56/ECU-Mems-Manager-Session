@@ -136,6 +136,14 @@ public:
         });
         QObject::connect(m_worker,&Rc5Worker::disconnectFinished,this,
                          [this](){applyRc5Connection(false,QString());});
+        QObject::connect(m_worker,&Rc5Worker::identificationRead,this,
+                         [this](bool ok,const QVariantMap &identity,const QString &raw){
+            if(!m_connected || m_cancelRequested)return;
+            m_busy=false;
+            setStatus(ok?16811:297763004,ok?m_port:QString());
+            updateButtons();
+            if(ok)showRc5Identification(identity,raw);
+        });
         QObject::connect(m_worker,&Rc5Worker::faultsRead,this,
                          [this](bool ok,const QVariantList &faults,
                                 const QString &raw){
@@ -176,6 +184,8 @@ public:
                          [this](){connectRc5();});
         QObject::connect(m_disconnect,&QPushButton::clicked,this,
                          [this](){disconnectRc5();});
+        QObject::connect(m_identify,&QPushButton::clicked,this,
+                         [this](){readRc5Identification();});
         QObject::connect(m_read,&QPushButton::clicked,this,
                          [this](){readRc5();});
         QObject::connect(m_clear,&QPushButton::clicked,this,
@@ -439,6 +449,8 @@ public:
         m_read->setText(I18n::text(16807));
         m_clear->setText(I18n::text(16808));
         m_saveRc5Log->setText(I18n::text(16935));
+        m_identify->setText(I18n::text(297763001));
+        m_identify->setToolTip(I18n::text(297763021));
         m_5asConnect->setText(I18n::text(16805));
         m_5asDisconnect->setText(I18n::text(16806));
         m_5asRead->setText(I18n::text(16906));
@@ -543,7 +555,7 @@ public:
               highlight,
               dark?QStringLiteral("#19130a"):QStringLiteral("#fff0dd"),
               dark?QStringLiteral("#5d6870"):QStringLiteral("#aab4be"));
-        for(QPushButton *button:{m_connect,m_disconnect,m_read,m_clear,m_saveRc5Log,
+        for(QPushButton *button:{m_connect,m_disconnect,m_read,m_clear,m_saveRc5Log,m_identify,
                                   m_5asConnect,m_5asDisconnect,m_5asRead,m_5asLive,
                                    m_5asHorn,m_5asLed,m_5asHazards,m_5asLockTests,m_5asLockStop,m_5asSaveLog,m_5asConfiguration,m_engineImmobiliserTest,
                                     m_engineImmobiliserEnable,m_engineImmobiliserDisable,m_engineImmobiliserAssociate,
@@ -883,7 +895,9 @@ private:
         m_clear->setObjectName(QStringLiteral("rc5ClearFaultsButton"));
         m_saveRc5Log=new QPushButton(parent);
         m_saveRc5Log->setObjectName(QStringLiteral("rc5SaveLogButton"));
-        for(QPushButton *button:{m_connect,m_disconnect,m_read,m_clear,m_saveRc5Log}){
+        m_identify=new QPushButton(parent);
+        m_identify->setObjectName(QStringLiteral("rc5IdentificationButton"));
+        for(QPushButton *button:{m_connect,m_disconnect,m_read,m_clear,m_saveRc5Log,m_identify}){
             button->setMinimumWidth(0);
             button->setMinimumHeight(32);
             button->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);
@@ -893,6 +907,7 @@ private:
         commands->addWidget(m_read,1,0);
         commands->addWidget(m_clear,1,1);
         commands->addWidget(m_saveRc5Log,2,0,1,2);
+        commands->addWidget(m_identify,3,0,1,2);
         commands->setColumnStretch(0,1);
         commands->setColumnStretch(1,1);
         root->addLayout(commands);
@@ -1957,6 +1972,7 @@ private:
         m_connect->setEnabled(!m_connected && !m_busy);
         m_disconnect->setEnabled(!m_cancelRequested && (m_connected || m_busy));
         m_read->setEnabled(m_connected && !m_busy);
+        m_identify->setEnabled(m_connected && !m_busy);
         m_clear->setEnabled(m_connected && !m_busy);
         m_saveRc5Log->setEnabled(!m_rc5Trace.isEmpty());
     }
@@ -2040,6 +2056,51 @@ private:
         m_busy=true;
         updateButtons();
     }
+    void readRc5Identification()
+    {
+        if(!m_connected || m_busy)return;
+        if(!QMetaObject::invokeMethod(m_worker,"readIdentification",Qt::QueuedConnection)){
+            setStatus(297763004);
+            return;
+        }
+        m_busy=true;
+        setStatus(297763003);
+        updateButtons();
+    }
+    void showRc5Identification(const QVariantMap &identity,const QString &raw)
+    {
+        const QByteArray payload=identity.value(QStringLiteral("payload")).toByteArray();
+        const QString unavailable=I18n::text(297763011);
+        const int variant=identity.value(QStringLiteral("variant")).toInt();
+        const QString type=variant==1?QStringLiteral("EC5"):(variant==2?QStringLiteral("RC5"):
+            (identity.contains(QStringLiteral("variant"))?I18n::text(16833):unavailable));
+        QStringList lines;
+        if(payload.size()<15)lines<<I18n::text(297763010).arg(payload.size());
+        lines<<I18n::text(297763005).arg(type);
+        lines<<I18n::text(297763006).arg(identity.value(QStringLiteral("barcode"),unavailable).toString());
+        if(identity.contains(QStringLiteral("configuration"))){
+            const int cfg=identity.value(QStringLiteral("configuration")).toInt();
+            const int mask=identity.value(QStringLiteral("circuits")).toInt();
+            QStringList circuits;
+            for(int bit=0;bit<5;++bit)if(mask&(1<<bit))circuits<<I18n::text(297763012+bit);
+            QString configuration=circuits.isEmpty()?I18n::text(297763017):circuits.join(QStringLiteral(", "));
+            if(cfg<0xE0)configuration=cfg==1
+                ?QStringLiteral("%1 (%2)").arg(configuration,I18n::text(297763019))
+                :I18n::text(297763018);
+            lines<<I18n::text(297763007).arg(configuration);
+            lines<<I18n::text(297763008).arg(QStringLiteral("%1").arg(cfg,2,16,QLatin1Char('0')).toUpper());
+        }else{
+            lines<<I18n::text(297763007).arg(unavailable);
+        }
+        lines<<I18n::text(297763009).arg(payload.isEmpty()?unavailable:Rc5Protocol::hexBytes(payload));
+        lines<<I18n::text(297763020).arg(raw);
+        QMessageBox message(QMessageBox::Information,I18n::text(297763002),
+                            QString(),QMessageBox::Ok,this);
+        message.setTextFormat(Qt::PlainText);
+        message.setText(lines.join(QLatin1Char('\n')));
+        message.button(QMessageBox::Ok)->setText(I18n::text(16897));
+        message.exec();
+    }
     void readRc5()
     {
         if(!m_connected || m_busy)return;
@@ -2091,6 +2152,7 @@ private:
     QPushButton *m_read=nullptr;
     QPushButton *m_clear=nullptr;
     QPushButton *m_saveRc5Log=nullptr;
+    QPushButton *m_identify=nullptr;
     QTableWidget *m_table=nullptr;
     QThread m_rc5Thread;
     Rc5Worker *m_worker=nullptr;
