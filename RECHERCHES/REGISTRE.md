@@ -14,8 +14,11 @@ Date : 14 décembre 2026. Ce registre est désormais le point de reprise de tout
 | MEMS 2J | [Registre](PROGRAMME/research/mems/lecture-ecu-19-2j-3/SUIVI_MEMS2J/REGISTRE.md), [index](PROGRAMME/research/mems/lecture-ecu-19-2j-3/SUIVI_MEMS2J/INDEX_PREUVES.md) | C1/C2 déjà intégrés, C8 déjà étudié ; vérifier les écarts et les essais |
 | MEMS 3 | [Dossier protocoles](PROGRAMME/research/mems/lecture-ecu-19-2j-3/) | Pilote déjà présent, audit DTC et intégration à poursuivre |
 | Lucas 5AS | [Suivi](PROGRAMME/research/mems/lecture-ecu-19-2j-3/SUIVI_LUCAS5AS_CONFIGURATION.md) | Lot 75 non retrouvé, preuves matérielles à distinguer |
-| SRS RC5 | [Rapport](PROGRAMME/research/mems/lecture-ecu-19-2j-3/RC5_TESTBOOK_INTEGRATION_20261214.md) | Code-barres déjà intégré ; conflit d'ordre des octets à résoudre |
+| SRS RC5 | [Rapport](PROGRAMME/research/mems/lecture-ecu-19-2j-3/RC5_TESTBOOK_INTEGRATION_20261214.md) | Code-barres intégré ; ordre des octets confirmé statiquement au lot 19 ; essai matériel restant |
 | DLL | [Suivi](DLL/librosco-x64/SUIVI_CORRECTIONS_DLL.md) | Comparer au binaire utilisé, sans modification |
 | Bases | [Audits](PROGRAMME/database/reference/audits/) | Reconstruction actuelle non vérifiée |
 ## Dernier travail
 Centralisation des documents existants sans nouveau décodage. Poursuivre par récupération des preuves manquantes, contrôle des branches historiques et vérification des résultats déjà intégrés. Aucun run lancé.
+
+## Lot 19 — 14/12/2026
+[Rapport et preuves](LOT_19_REPRISE_PREUVES_RC5.md) : conflit d'ordre du code-barres RC5 résolu par relecture originale de DAVI0021/DAVI0022 et convention de pile ; code 389 conforme. 24 documents historiques supplémentaires récupérés dans 14 branches ; ancien audit TestBook retrouvé. Lots manquants non reconstitués au-delà des preuves disponibles. Prochaine étape : DTC des générations historiques, confrontation aux preuves et décodeurs existants. Aucun run ni changement fonctionnel.
