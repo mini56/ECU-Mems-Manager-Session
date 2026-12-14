@@ -71,3 +71,23 @@ ROVER/DREG008Y/ROVER.DAT (147 667 300 octets), ROVER.IDX, GERMAN/ROVER.IDX, GERM
 3. Rechercher les paramètres des tests injecteurs, bobines et autotest du MEMS 2J et les lectures distinctes des états de diagnostic.
 4. Comparer les résultats au code et aux recherches déjà présents dans le dépôt avant toute intégration.
 5. Mettre à jour ce registre avec les preuves, offsets, requêtes/réponses validées et limites.
+
+
+## Lot 03 — Cartes compilées SML et index (premier passage)
+Statut : cartes localisées et appels identifiés ; extraction des trames non terminée.
+Sources : morceaux 1, 2, 3, 10 et 11, décodés en mémoire. Les offsets ci-dessous sont absolus dans l'ISO, base zéro.
+- ROVER/DREG008Y/ROVER.DAT : offset 38471680, 147667300 octets ; en-tête RIFF/key ; cartes .SS compilées Hewlett-Packard SML Version 5.00m.
+- ROVER.IDX : 186945536 ; GERMAN/ROVER.IDX : 193892352 ; GERMAN/MOD1/DER1/ROVER.IDX : 200355840 ; TOPIC1.IDX : 204107776. Les index contiennent des références .SS et .NSG ; format complet non encore décodé.
+### MEMS 2J
+| Carte | Offset nom interne | Éléments identifiés |
+|---|---:|---|
+| DDBR4101.SS | 48643687 | INJECTOR1 à INJECTOR6 ; appels DAVP0050.EXE ; variables INJFAULT, CIRCUITFAULT, FAULTFOUND |
+| DDBR5913.SS | 48866926 | TESTCOIL1 à 3, READCOIL1 à 3 ; appels DAVP0050.EXE ; CHTIMECOIL1 à 3, COILTIME, COILFAULT |
+| DDBR4406.SS | 48704888 | ECUTEST, READRESULTS ; appels DAVP0050.EXE ; TESTPASSED, ECUFAULT, ROMFAULT, ADCFAULT, BOTHFAULTS, DISPFAULT |
+Les six injecteurs et trois bobines correspondent à une carte générique quatre/six cylindres ; ne pas en déduire le nombre de sorties d'un Mini MPI.
+### SRS EC5/RC5
+- DDJHCOMM.SS : nom interne à 50261619. SETEC5 à 50266393, SETRC5 à 50266611 ; RF_EC5 et RF_RC5 à 50267829 et 50268043. WAKECOMMS1, INITCOMMS, SHUTCOMMS, READIDENT appellent DAVI0022.EXE. CLEARFAULTS, READFAULTS, FIRSTFAULT, NEXTFAULT, LISTFAULTS.
+- DDJH1610.SS : nom interne à 50128670 ; GETECUIDENTS, PROCESSIDENT, DISPLAYIDENT ; référence GETECUIDENTS vers DDJHCOMM.SS à 50087007 ; variable $SBARCODE à 50134410. La carte commune expose $SBARCODE à 50274301 et @SBARCODE à 50274323, $IIDENT1 à $IIDENT15, $IALLSQUIBS, $SSRSECUID, FAULTCODE, FAULTSTATUS et FAULTCOUNT. Ceci confirme le lien de la carte d'identification au module commun EC5/RC5, sans prouver une commande spécifique au RC5.
+- Attention : plusieurs libellés allemands parlent d'ABS dans des cartes portant des variables SRS et des nœuds EC5/RC5 ; ne pas se fonder sur ces libellés pour l'identification.
+### Limites et prochaine étape
+Les noms DAVI0022.EXE et DAVP0050.EXE sont des références dans les cartes, mais ne figurent pas comme fichiers autonomes dans l'inventaire ISO9660 de 4482 fichiers. Rechercher leur représentation embarquée ou leur correspondance avec DAVI0021.DLL et DAVP0046.DLL, puis décoder les arguments SML et suivre les appels de communication. Aucun nouvel octet de commande/requête/réponse confirmé. Les morceaux 4 à 9 n'ont pas été examinés dans ce lot. Comparaison avec le code du programme non effectuée : l'arbre GitHub renvoyé n'exposait pas les chemins du code recherchés. Aucune modification du programme, de sa DLL ou de l'affichage, aucun run lancé.
