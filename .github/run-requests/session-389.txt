@@ -1,0 +1,1 @@
+SESSION 389 / 1.3.89 - Setup.exe unique Windows x64, huit langues, bases, DLL et désinstallation. Validation cumulative avec tests RC5. Aucune publication. Source 3b65efbe986ce4967bb1361ea6cb525b5639dffc
