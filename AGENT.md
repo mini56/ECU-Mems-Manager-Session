@@ -117,3 +117,6 @@ La fin du chantier doit faire l'objet d'un bilan final vérifiable, comprenant l
 - Quand je donne un ordre, exécute-le directement, et completement sans me poser de questions inutiles.
 - Si une information manque, fais l'hypothèse la plus raisonnable, dis laquelle, puis continue.
 - Ne refais pas ce que j'ai déjà validé.
+
+## Centralisation des recherches — ordre utilisateur du 14/12/2026
+**Point de reprise unique : [RECHERCHES/REGISTRE.md](https://github.com/mini56/ECU-Mems-Manager-Session/blob/main/RECHERCHES/REGISTRE.md) sur main.** Avant chaque lot, vérifier les preuves centralisées, le registre et le code du dernier build autorisé. Toute nouvelle recherche, preuve et mise à jour de statut doit être enregistrée dans RECHERCHES sur main ; les anciens registres de branche sont des archives, non des suivis parallèles. Ne pas répéter une recherche déjà réalisée sans conflit, régression ou preuve nouvelle documentée. Cet ordre d'organisation ne modifie aucune règle de sécurité, périmètre de développement, autorisation de modification de la DLL ou de lancement de run.
