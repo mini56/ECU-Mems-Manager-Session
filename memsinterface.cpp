@@ -1131,6 +1131,10 @@ void MEMSInterface::service2JDiscreteTest()
                 emit structuredDiagnosticReceipt(record,QStringLiteral("MEMS2J"),m_mems2j->faults());
             }
         }
+        emit resetCommandDiagnostic(QStringLiteral("DDBR5202 C6 delta=%1 outcome=%2 target=%3 before=%4 ack=%5 after=%6 interrupted=%7 recovery=%8")
+            .arg(25*idleCorrectionDirection).arg(int(result.outcome)).arg(result.target)
+            .arg(QString::fromLatin1(result.before.toHex()),QString::fromLatin1(result.ack.toHex()),QString::fromLatin1(result.after.toHex()))
+            .arg(report.value(QStringLiteral("interrupted")).toBool()).arg(report.value(QStringLiteral("recovery_required")).toBool()));
         emit discrete2JTestFinished(token,int(id),report);
         return;
     }
