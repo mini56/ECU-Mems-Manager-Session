@@ -149,6 +149,28 @@ small{color:#aebcc5}
 <p><img src=":/help/images/Capture d’écran (898).png" width="550"></p>
 <p>Ältere Abbildung: aktuelle Anordnung und Schaltflächen können abweichen.</p>
 <p>Der Diagnosebericht beginnt mit Identifikation, Fehlern und Prüfpunkten; danach folgen Sensoren, Einspritzung, Zündung, empfangene Aktuatorzustände, Start und Schlussfolgerungen. Ein Stern (*) kennzeichnet nicht aktuelle Messwerte. Der technische Anhang enthält Messwerte, Zeitpunkte, Referenzen und Rohdaten. Aktive Testergebnisse bleiben in den Sitzungsprotokollen. Bericht exportieren speichert denselben Datensatz als UTF-8-TXT im ursprünglichen Sitzungsordner. Bereits verwendete Namen erhalten einen Zusatz.</p>
+<h3 id="chapter-testbook-legacy">TestBook-geführte Tests — MEMS 1.3, 1.6 und 1.9</h3>
+<p>Unter Automatische Diagnose TestBook-geführte Tests und Verfahren wählen. Offline ist die Schaltfläche deaktiviert. Fahrzeug sichern, Feststellbremse, Leerlauf oder P, ausreichend belüften. Nicht fahren. Ergebnisse werden protokolliert; fehlende Werte oder Abbruch gelten nicht als Erfolg.</p>
+<h4 id="legacy-tps">Drosselklappenpotentiometer — DDBC5704</h4>
+<p>Zündung ein, Motor aus. Pedal loslassen, Messwert abwarten, langsam ganz durchtreten und loslassen. Nach vollständigem Hub regelmäßiges, unregelmäßiges oder unverändertes Signal wählen. Amplitude nur bei bestätigter TestBook-Referenz mit 100 oder 130 Einheiten vergleichen. Sonst keine Referenz. Bei Abweichung Versorgung und Kabel prüfen.</p>
+<h4 id="legacy-battery">Batterie — DDBC3907</h4>
+<p>Zündung ein, Motor aus. Mindestens drei Messungen über mindestens 500 ms; Mittelwert, Minimum und Maximum. Referenz 11–16 V. Außerhalb Versorgung und Masse per Multimeter prüfen; kein Batteriezustandsnachweis.</p>
+<h4 id="legacy-pn">P/N-Schalter — DDBC5703</h4>
+<p>Nur Automatik, Motor aus, Betriebsbremse halten. P, D und P nacheinander bestätigen und stabile Messwerte abwarten. Sperre niemals erzwingen. Auch bei Abbruch nach P zurückkehren. Signalwechsel, nicht Polarität oder mechanische Einstellung.</p>
+<h4 id="legacy-temperature">Temperaturen — DDBC5301</h4>
+<p>Zündung ein. Kühlmittel-, Ansaugluft-, Umgebungs- und Kraftstofftemperatur soweit verfügbar; Extremwerte und interpretierbare Fehler getrennt. Plausible Werte bestätigen den Stromkreis nicht.</p>
+<h4 id="legacy-map">MAP-Druck — DDBC5101</h4>
+<p>Bestätigte oder unbekannte Referenz wählen. Im Leerlauf mit losgelassenem Pedal Messung abwarten, Übergangsmessung starten, kurz im zulässigen Bereich beschleunigen und loslassen. Erfasst über 3500 U/min und Rückkehr zur geschlossenen Klappe. Zulässige Drehzahl nicht überschreiten. Bestätigte Schwellen: Saugmotor Maximum &gt;70 kPa, Turbo &gt;90 kPa, Minimum jeweils &lt;25 kPa. Nicht erfasste Spitze beweist keinen Fehler.</p>
+<h4 id="legacy-stepper">Schrittmotor ohne Bypass — DDBC5704</h4>
+<p>Nur bei direkter Drosselklappenbetätigung. Zündung ein, Motor aus, Pedal und bewegliche Teile nicht berühren. Drei Positionseinheiten, Rückkehr und Freigabe. Ohne Bestätigung nicht starten; Zündung aus und Position prüfen. Kein vollständiger Herstellerscan.</p>
+<h4 id="legacy-recurrence">Temperaturen nach Fehlerlöschung — DAVP0011</h4>
+<p>Zündung ein, Motor aus, nicht starten. Nach ausdrücklicher Bestätigung alle gespeicherten Fehler protokollieren und löschen; Wiederkehr 10 s beobachten. Nicht beobachtete Bits beweisen keine Fehlerfreiheit. Löschen ist nicht rückgängig zu machen.</p>
+<h4 id="legacy-lambda">Lambdasonde</h4>
+<p>Warmer Motor im Leerlauf, ausreichend belüften. Spannung in mV mindestens 5 s erfassen, Extremwerte, offener/geschlossener Regelkreis und Fehlerstatus. Keine MEMS-2J-Schwellen anwenden; Spannungsänderung beweist keinen intakten Sensor.</p>
+<h4 id="legacy-crank">Kurbelwellensignal</h4>
+<p>Zündung ein, Motor aus. Erfassung starten, normal anlassen; bei Nichtstart nach höchstens 3 s loslassen. Versuch sofort bestätigen. Drehzahl und Signal gemeinsam, teilweise oder nicht empfangen; kurze Ereignisse können fehlen. Keine Bestätigung vollständiger Synchronisierung.</p>
+<h3 id="chapter-testbook-mems3">TestBook-geführte Tests — MEMS 3</h3>
+<p>Gleicher Zugang unter Automatische Diagnose, normale Verbindung und aktuelle Messwerte erforderlich. Nur passive Prüfungen, keine Stellgliedsteuerung. Potentiometer: Motor aus, Pedal langsam hin und zurück bewegen, Änderung in mV beurteilen; keine MEMS-1.6/1.9-Schwellen. Weitere Prüfungen: Kühlmittel/Öl/Ansaugluft (°C), MAP (kPa), Drosselklappe (mV), Drehzahl, Lambdakorrektur (%) und Spannung (mV), Ladezeiten zweier Spulen (µs), rohe Drehzahlabweichung (Vorzeichen und Einheit unbekannt). Fehlende Werte bleiben unverfügbar. Kein Herstellerurteil oder aktiver Spulentest. Prüfung am realen Steuergerät erforderlich.</p>
 <h3 id="chapter-testbook-2j">TestBook-geführte Tests — MEMS 2J</h3>
 <p>Unter Automatische Diagnose die TestBook-geführten Tests öffnen und einen Test wählen. In der Offline-Vorschau für MEMS 2J ist die Schaltfläche sichtbar, aber deaktiviert. Aktuelle Messwerte sind erforderlich; aktive Befehle benötigen eine normale MEMS-2J-Verbindung. Diese fünfzehn Verfahren gelten nur für diese Generation.</p>
 <p>Fahrzeug steht, Feststellbremse angezogen, Leerlauf oder P, belüfteter Bereich. Nicht fahren. Test unvollständig: keine Schlussfolgerung.</p>
