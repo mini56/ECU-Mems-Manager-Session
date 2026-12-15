@@ -59,6 +59,70 @@ struct Range {
     }
     bool changed()const{return count>=2&&high>low;}
 };
+// DDBC5301: independent received temperature and historical DTC evidence.
+// A plausible value or a clear historical bit cannot certify a sensor circuit.
+struct TemperatureReading {
+    bool received=false,plausible=false,faultKnown=false,storedFault=false;
+    int celsius=0;
+};
+inline TemperatureReading temperatureReading(const Mems16Na::SessionEvidence &s,const mems_data *complete,bool coolant){
+    const auto a=Mems217::frame80(s);
+    if(s.incompleteReceipt())complete=nullptr;
+    TemperatureReading out;
+    const unsigned offset=coolant?3u:5u,mask=coolant?1u:2u;
+    out.received=Mems217::present(a,offset)||complete;
+    if(out.received){
+        const unsigned raw=Mems217::present(a,offset)?a.bytes[offset]:(coolant?complete->coolant_temp:complete->intake_air_temp);
+        out.plausible=Mems219::temperatureAvailable(raw);
+        out.celsius=Mems219::temperatureC(raw);
+    }
+    out.faultKnown=Mems217::present(a,13)||complete;
+    if(out.faultKnown)out.storedFault=((Mems217::present(a,13)?a.bytes[13]:complete->dtc0)&mask)!=0;
+    return out;
+}
+struct TemperatureObservation {
+    Range coolant,air;
+    unsigned receipts=0,coolantMissing=0,airMissing=0,coolantInvalid=0,airInvalid=0;
+    unsigned coolantDtc=0,airDtc=0;
+    std::int64_t first=0,last=0;
+    bool interrupted=false;
+    void add(const TemperatureReading &c,const TemperatureReading &a,std::int64_t at){
+        if(interrupted||at<=0||(last&&at<=last))return;
+        if(last&&at-last>3000){interrupted=true;return;}
+        if(!receipts)first=at;
+        ++receipts;last=at;
+        auto collect=[](const TemperatureReading &r,Range &range,unsigned &missing,unsigned &invalid,unsigned &dtc){
+            if(r.faultKnown){++dtc;range.stored=range.stored||r.storedFault;}
+            if(!r.received)++missing;
+            else if(!r.plausible)++invalid;
+            else range.add(r.celsius,r.storedFault);
+        };
+        collect(c,coolant,coolantMissing,coolantInvalid,coolantDtc);
+        collect(a,air,airMissing,airInvalid,airDtc);
+    }
+    bool ready(std::int64_t now)const{return !interrupted&&receipts>=3&&last-first>=500&&now>=last&&now-last<=3000;}
+};
+// DDBC5101: received pressure at idle, and during an operator-performed
+// transient. Do not equate packet extrema to unseen ECU internal extrema.
+struct MapTransient {
+    Range idle,pressure,rpm;
+    std::int64_t first=0,last=0;
+    bool started=false,interrupted=false,storedFault=false,faultUnknown=false;
+    void add(bool valid,int kpa,int speed,bool closed,bool faultKnown,bool fault,std::int64_t at){
+        if(interrupted||at<=0||(last&&at<=last))return;
+        if(!valid||speed<=0||(last&&at-last>3000)){interrupted=true;return;}
+        if(!first)first=at;
+        last=at;storedFault=storedFault||fault;faultUnknown=faultUnknown||!faultKnown;
+        if(started){pressure.add(kpa,fault);rpm.add(speed,false);}
+        else if(closed){idle.add(kpa,fault);}
+        else idle.clearMeasurements();
+    }
+    bool start(std::int64_t now){
+        if(interrupted||started||idle.count<3||now<last||now-last>3000)return false;
+        started=true;return true;
+    }
+    bool ready(std::int64_t now)const{return !interrupted&&started&&pressure.count>=3&&rpm.high>3500&&now>=last&&now-last<=3000;}
+};
 // DDBC3907: voltage observation using the received 80/08 byte (0.1 V).
 // Keep the test range distinct from a claim to reproduce the complete OEM tactic.
 inline bool batteryRaw(const Mems16Na::SessionEvidence &s,const mems_data *complete,unsigned &raw){
