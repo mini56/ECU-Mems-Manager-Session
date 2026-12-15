@@ -212,6 +212,21 @@ int main(){
     TemperatureObservation noTemp;noTemp.add(missingTemp,missingTemp,1000);noTemp.add(missingTemp,missingTemp,1300);noTemp.add(missingTemp,missingTemp,1600);
     assert(noTemp.ready(1600)&&noTemp.coolant.count==0&&noTemp.airDtc==0&&noTemp.airMissing==3);
     temps.add(tc,ta,4601);assert(temps.interrupted);
+    // Optional sensors preserve each actual byte, even with no ECU identity.
+    tf[4]=80;tf[6]=100;tf[13]=0x30;te.setExtended80(tf);
+    auto ambient=optionalTemperatureReading(te,nullptr,false),fuel=optionalTemperatureReading(te,nullptr,true);
+    assert(ambient.received&&ambient.plausible&&ambient.celsius==25&&ambient.raw==80&&!ambient.faultKnown);
+    assert(fuel.received&&fuel.plausible&&fuel.celsius==45&&fuel.raw==100&&!fuel.faultKnown);
+    tf[4]=255;te.setExtended80(tf);
+    auto ambientFF=optionalTemperatureReading(te,nullptr,false);
+    assert(ambientFF.received&&!ambientFF.plausible&&ambientFF.raw==255);
+    te.discardPair();auto missingOptional=optionalTemperatureReading(te,nullptr,true);
+    assert(!missingOptional.received&&!missingOptional.faultKnown);
+    TemperatureObservation fourTemps;fourTemps.add(tc,ta,1000,ambient,fuel);
+    fourTemps.add(tc,ta,1300,ambientFF,missingOptional);fourTemps.add(tc,ta,1600,ambient,fuel);
+    assert(fourTemps.ready(1600)&&fourTemps.ambient.count==2&&fourTemps.ambientRaw.high==255);
+    assert(fourTemps.ambientInvalid==1&&fourTemps.ambientDtc==0&&fourTemps.fuel.count==2&&fourTemps.fuelMissing==1);
+    assert(fourTemps.fuelRaw.count==2&&fourTemps.fuelDtc==0&&!fourTemps.fuel.stored);
     MapTransient transient;assert(!transient.start(1000));
     transient.add(true,35,800,true,true,false,1000);transient.add(true,36,810,true,true,false,1300);transient.add(true,35,800,true,true,false,1600);
     assert(transient.start(1600));transient.add(true,95,3600,false,true,false,2000);transient.add(true,22,2600,true,true,false,2300);transient.add(true,35,800,true,true,false,2600);

@@ -64,6 +64,8 @@ struct Range {
 struct TemperatureReading {
     bool received=false,plausible=false,faultKnown=false,storedFault=false;
     int celsius=0;
+    bool notUsed=false;
+    unsigned raw=0;
 };
 inline TemperatureReading temperatureReading(const Mems16Na::SessionEvidence &s,const mems_data *complete,bool coolant){
     const auto a=Mems217::frame80(s);
@@ -80,13 +82,41 @@ inline TemperatureReading temperatureReading(const Mems16Na::SessionEvidence &s,
     if(out.faultKnown)out.storedFault=((Mems217::present(a,13)?a.bytes[13]:complete->dtc0)&mask)!=0;
     return out;
 }
+// Optional sensors are real 80/04 and 80/06 bytes. Preserve even
+// placeholders and unknown equipment without reporting a fictional temperature.
+// The fuel-temperature DTC assignment is only interpreted where proven;
+// there is no qualified ambient-temperature DTC mapping in the current decoder.
+inline TemperatureReading optionalTemperatureReading(const Mems16Na::SessionEvidence &s,const mems_data *complete,bool fuel){
+    using namespace Mems16Na;
+    const auto a=Mems217::frame80(s);
+    if(s.incompleteReceipt())complete=nullptr;
+    TemperatureReading out;
+    const unsigned offset=fuel?6u:4u;
+    out.received=Mems217::present(a,offset)||complete;
+    if(out.received){
+        out.raw=Mems217::present(a,offset)?a.bytes[offset]:(fuel?complete->fuel_temp:complete->ambient_temp);
+        const auto v=Mems219::optionalTemperature(s,out.raw,offset);
+        out.plausible=v.availability==Availability::Available;
+        out.notUsed=v.availability==Availability::NotUsed;
+        if(out.plausible)out.celsius=Mems219::temperatureC(out.raw);
+    }
+    const auto *profile=s.readingProfile().documented;
+    if(fuel&&profile&&circuit(profile,Group::Dtc0,0x20u)==Circuit::FuelTemperatureSensor&&
+        (definition(profile,Group::Dtc0).faultMask&0x20u)!=0u){
+        out.faultKnown=Mems217::present(a,13)||complete;
+        if(out.faultKnown)out.storedFault=((Mems217::present(a,13)?a.bytes[13]:complete->dtc0)&0x20u)!=0;
+    }
+    return out;
+}
 struct TemperatureObservation {
-    Range coolant,air;
+    Range coolant,air,ambient,fuel,ambientRaw,fuelRaw;
     unsigned receipts=0,coolantMissing=0,airMissing=0,coolantInvalid=0,airInvalid=0;
-    unsigned coolantDtc=0,airDtc=0;
+    unsigned ambientMissing=0,fuelMissing=0,ambientInvalid=0,fuelInvalid=0,ambientUnused=0,fuelUnused=0;
+    unsigned coolantDtc=0,airDtc=0,ambientDtc=0,fuelDtc=0;
     std::int64_t first=0,last=0;
     bool interrupted=false;
-    void add(const TemperatureReading &c,const TemperatureReading &a,std::int64_t at){
+    void add(const TemperatureReading &c,const TemperatureReading &a,std::int64_t at,
+             const TemperatureReading &outside=TemperatureReading(),const TemperatureReading &rail=TemperatureReading()){
         if(interrupted||at<=0||(last&&at<=last))return;
         if(last&&at-last>3000){interrupted=true;return;}
         if(!receipts)first=at;
@@ -99,6 +129,15 @@ struct TemperatureObservation {
         };
         collect(c,coolant,coolantMissing,coolantInvalid,coolantDtc);
         collect(a,air,airMissing,airInvalid,airDtc);
+        auto optional=[&](const TemperatureReading &r,Range &physical,Range &raw,unsigned &missing,unsigned &invalid,unsigned &unused,unsigned &dtc){
+            if(r.received)raw.add(int(r.raw),false);
+            if(r.notUsed){
+                ++unused;
+                if(r.faultKnown){++dtc;physical.stored=physical.stored||r.storedFault;}
+            }else collect(r,physical,missing,invalid,dtc);
+        };
+        optional(outside,ambient,ambientRaw,ambientMissing,ambientInvalid,ambientUnused,ambientDtc);
+        optional(rail,fuel,fuelRaw,fuelMissing,fuelInvalid,fuelUnused,fuelDtc);
     }
     bool ready(std::int64_t now)const{return !interrupted&&receipts>=3&&last-first>=500&&now>=last&&now-last<=3000;}
 };

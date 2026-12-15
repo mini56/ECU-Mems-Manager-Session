@@ -1753,7 +1753,8 @@ static void runLegacySensorObservation(QWidget *parent,MEMSInterface *worker,con
             map.add(rpmKnown&&s.mapValid&&s.switchValid,int(s.map),rpm,closedNow,faultKnown,s.mapStored,r.receivedAt);
             if(map.interrupted)abort();
         }else{
-            temperatures.add(temperatureReading(r.evidence,data,true),temperatureReading(r.evidence,data,false),r.receivedAt);
+            temperatures.add(temperatureReading(r.evidence,data,true),temperatureReading(r.evidence,data,false),r.receivedAt,
+                optionalTemperatureReading(r.evidence,data,false),optionalTemperatureReading(r.evidence,data,true));
             if(temperatures.interrupted)abort();
         }
     };
@@ -1763,6 +1764,8 @@ static void runLegacySensorObservation(QWidget *parent,MEMSInterface *worker,con
     QObject::connect(worker,&MEMSInterface::disconnected,&dialog,abort,Qt::QueuedConnection);
     const auto coolantName=tb("Liquide de refroidissement","Coolant","Kühlmittel","Liquido refrigerante","Refrigerante","Líquido de arrefecimento","Koelvloeistof","冷却水");
     const auto airName=tb("Air d'admission","Intake air","Ansaugluft","Aria aspirata","Aire de admisión","Ar de admissão","Inlaatlucht","吸気");
+    const auto ambientName=tb("Température ambiante","Ambient temperature","Umgebungstemperatur","Temperatura ambiente","Temperatura ambiente","Temperatura ambiente","Omgevingstemperatuur","外気温");
+    const auto fuelName=tb("Température carburant","Fuel temperature","Kraftstofftemperatur","Temperatura carburante","Temperatura combustible","Temperatura do combustível","Brandstoftemperatuur","燃料温度");
     const auto rangeText=[](const Range &r,const QString &unit){return r.count?QStringLiteral("%1–%2 %3 | n=%4").arg(r.low).arg(r.high).arg(unit).arg(r.count):QStringLiteral("--");};
     QTimer timer;timer.setInterval(100);
     QObject::connect(&timer,&QTimer::timeout,&dialog,[&](){
@@ -1773,7 +1776,9 @@ static void runLegacySensorObservation(QWidget *parent,MEMSInterface *worker,con
             finish->setEnabled(closedNow&&map.ready(t));
             live.setText(QStringLiteral("MAP: %1 | %2 | RPM: %3").arg(rangeText(map.idle,QStringLiteral("kPa")),rangeText(map.pressure,QStringLiteral("kPa")),rangeText(map.rpm,QStringLiteral("rpm"))));
         }else{
-            live.setText(coolantName+QStringLiteral(": ")+rangeText(temperatures.coolant,QStringLiteral("°C"))+QStringLiteral("\n")+airName+QStringLiteral(": ")+rangeText(temperatures.air,QStringLiteral("°C")));
+            live.setText(coolantName+QStringLiteral(": ")+rangeText(temperatures.coolant,QStringLiteral("°C"))+QStringLiteral("\n")+airName+QStringLiteral(": ")+rangeText(temperatures.air,QStringLiteral("°C"))+
+                QStringLiteral("\n")+ambientName+QStringLiteral(": ")+rangeText(temperatures.ambient,QStringLiteral("°C"))+
+                QStringLiteral("\n")+fuelName+QStringLiteral(": ")+rangeText(temperatures.fuel,QStringLiteral("°C")));
             if(temperatures.ready(t))dialog.accept();
         }
     });
@@ -1814,7 +1819,14 @@ static void runLegacySensorObservation(QWidget *parent,MEMSInterface *worker,con
             return rangeText(r,QStringLiteral("°C"))+QStringLiteral(" | ")+fault+QStringLiteral(" | ")+tb("Absentes","Missing","Fehlend","Mancanti","Ausentes","Ausentes","Ontbrekend","欠落")+QStringLiteral("=%1 | ").arg(missing)+tb("Non plausibles","Implausible","Unplausibel","Non plausibili","No plausibles","Não plausíveis","Onaannemelijk","不妥当")+QStringLiteral("=%1").arg(invalid);
         };
         details=coolantName+QStringLiteral(": ")+sensorText(temperatures.coolant,temperatures.coolantMissing,temperatures.coolantInvalid,temperatures.coolantDtc)+QStringLiteral("\n")+airName+QStringLiteral(": ")+sensorText(temperatures.air,temperatures.airMissing,temperatures.airInvalid,temperatures.airDtc);
-        if(accepted&&temperatures.ready(now())&&(temperatures.coolant.count||temperatures.air.count||temperatures.coolantDtc||temperatures.airDtc))verdict=tb("Contrôle des données reçues terminé ; le résultat ne certifie pas les circuits.","Received data check complete; result does not certify circuits.","Empfangsdatenprüfung beendet; Ergebnis bestätigt die Stromkreise nicht.","Controllo dati ricevuti terminato; il risultato non certifica i circuiti.","Control de datos recibidos terminado; no certifica los circuitos.","Controlo dos dados recebidos concluído; não certifica os circuitos.","Controle van ontvangen gegevens voltooid; certificeert de circuits niet.","受信データ確認完了。回路を保証しない。");
+        const auto optionalText=[&](const Range &r,const Range &raw,unsigned missing,unsigned invalid,unsigned unused,unsigned dtc){
+            return sensorText(r,missing,invalid,dtc)+QStringLiteral(" | ")+
+                tb("Non utilisés","Not used","Nicht verwendet","Non usati","No utilizados","Não utilizados","Niet gebruikt","未使用")+QStringLiteral("=%1 | ").arg(unused)+
+                rangeText(raw,QStringLiteral("raw"));
+        };
+        details+=QStringLiteral("\n")+ambientName+QStringLiteral(": ")+optionalText(temperatures.ambient,temperatures.ambientRaw,temperatures.ambientMissing,temperatures.ambientInvalid,temperatures.ambientUnused,temperatures.ambientDtc)+
+            QStringLiteral("\n")+fuelName+QStringLiteral(": ")+optionalText(temperatures.fuel,temperatures.fuelRaw,temperatures.fuelMissing,temperatures.fuelInvalid,temperatures.fuelUnused,temperatures.fuelDtc);
+        if(accepted&&temperatures.ready(now())&&(temperatures.coolant.count||temperatures.air.count||temperatures.ambient.count||temperatures.fuel.count||temperatures.coolantDtc||temperatures.airDtc||temperatures.fuelDtc))verdict=tb("Contrôle des données reçues terminé ; le résultat ne certifie pas les circuits.","Received data check complete; result does not certify circuits.","Empfangsdatenprüfung beendet; Ergebnis bestätigt die Stromkreise nicht.","Controllo dati ricevuti terminato; il risultato non certifica i circuiti.","Control de datos recibidos terminado; no certifica los circuitos.","Controlo dos dados recebidos concluído; não certifica os circuitos.","Controle van ontvangen gegevens voltooid; certificeert de circuits niet.","受信データ確認完了。回路を保証しない。");
     }
     EcuCommunicationLog::note(QStringLiteral("%1 family=%2 accepted=%3 ").arg(mapTest?QStringLiteral("DDBC5101 observation"):QStringLiteral("DDBC5301 observation")).arg(int(family)).arg(accepted?1:0)+details);
     if(accepted||interrupted)QMessageBox::information(parent,title,verdict+QStringLiteral("\n\n")+details);
