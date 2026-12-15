@@ -1733,6 +1733,72 @@ void DiagnosticPanel::runTestBookLegacyBattery(const QString &title)
     QMessageBox::information(this,title,verdict+QStringLiteral("\n\n")+details);
 }
 template<typename Fresh>
+static void runLegacyLambda(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh)
+{
+    using namespace Mems222;
+    if(!worker||!worker->isConnected()||!fresh())return;
+    const auto family=worker->ecuFamily();
+    if(family!=MemsEcuFamily::Rosco13_16&&family!=MemsEcuFamily::Mems19)return;
+    const auto origin=EcuCommunicationLog::currentPath();
+    const auto ready=[&](){return worker->isConnected()&&worker->ecuFamily()==family&&worker->diagnosticMode()==MemsDiagnosticMode::Normal&&EcuCommunicationLog::currentPath()==origin&&fresh();};
+    const auto instructions=tb("Véhicule immobilisé, ventilation suffisante, moteur chaud au ralenti. Lecture de la tension lambda, de son statut et de la boucle de richesse. Aucun actionneur commandé. Arrêter si les conditions ne sont plus sûres.",
+        "Vehicle stationary, adequate ventilation, warm engine idling. Read lambda voltage, status and fuel loop. No actuator command. Stop if conditions become unsafe.",
+        "Fahrzeug steht, ausreichende Belüftung, warmer Motor im Leerlauf. Lambdaspannung, Status und Regelkreis lesen. Keine Stellgliedsteuerung. Bei unsicheren Bedingungen abbrechen.",
+        "Veicolo fermo, ventilazione adeguata, motore caldo al minimo. Lettura tensione lambda, stato e circuito di regolazione. Nessun comando attuatore. Interrompere se non sicuro.",
+        "Vehículo inmóvil, ventilación suficiente, motor caliente al ralentí. Lectura de tensión lambda, estado y lazo de riqueza. Sin mando de actuadores. Detener si no es seguro.",
+        "Veículo imobilizado, ventilação suficiente, motor quente ao ralenti. Leitura de tensão lambda, estado e malha de mistura. Sem comando de atuadores. Parar se não for seguro.",
+        "Voertuig stil, voldoende ventilatie, warme motor stationair. Lambdaspanning, status en regelkring lezen. Geen actuatorcommando. Stop bij onveilige omstandigheden.",
+        "車両停止、十分な換気、暖機後アイドル。ラムダ電圧、状態、燃調ループを読取。アクチュエータ指令なし。安全でなければ中止。");
+    if(!ready()||QMessageBox::question(parent,title,instructions,QMessageBox::Ok|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Ok||!ready())return;
+    QDialog dialog(parent);dialog.setWindowTitle(title);
+    QVBoxLayout layout(&dialog);
+    QLabel instruction(instructions,&dialog);instruction.setWordWrap(true);layout.addWidget(&instruction);
+    QLabel live(QStringLiteral("--"),&dialog);live.setWordWrap(true);layout.addWidget(&live);
+    QDialogButtonBox buttons(QDialogButtonBox::Cancel,&dialog);layout.addWidget(&buttons);
+    QObject::connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+    const auto now=[](){return QDateTime::currentMSecsSinceEpoch();};
+    const auto started=now();
+    LambdaObservation observation;
+    bool active=true;
+    const auto abort=[&](){observation.interrupted=true;dialog.reject();};
+    const auto receive=[&](const OrdinaryDiagnosticReceipt &r,bool complete){
+        if(!active||r.family!=family||r.receivedAt<=started)return;
+        if(!ready()||r.modeAtReceipt!=MemsDiagnosticMode::Normal){abort();return;}
+        observation.add(lambdaReading(r.evidence,complete?&r.data:nullptr),r.receivedAt);
+        if(observation.interrupted)abort();
+    };
+    QObject::connect(worker,&MEMSInterface::ordinaryDiagnosticReceipt,&dialog,[&](const OrdinaryDiagnosticReceipt &r){receive(r,true);},Qt::QueuedConnection);
+    QObject::connect(worker,&MEMSInterface::partialOrdinaryDiagnosticReceipt,&dialog,[&](const OrdinaryDiagnosticReceipt &r){receive(r,false);},Qt::QueuedConnection);
+    QObject::connect(worker,&MEMSInterface::readError,&dialog,abort,Qt::QueuedConnection);
+    QObject::connect(worker,&MEMSInterface::disconnected,&dialog,abort,Qt::QueuedConnection);
+    const auto details=[&](){
+        const auto range=[](const Range &v){return v.count?QStringLiteral("%1–%2 mV | n=%3").arg(v.low).arg(v.high).arg(v.count):QStringLiteral("--");};
+        return tb("Tension lambda","Lambda voltage","Lambdaspannung","Tensione lambda","Tensión lambda","Tensão lambda","Lambdaspanning","ラムダ電圧")+QStringLiteral(": ")+range(observation.voltage)+QLatin1Char('\n')+
+            tb("En boucle fermée","In closed loop","Im geschlossenen Regelkreis","In circuito chiuso","En lazo cerrado","Em malha fechada","In gesloten regelkring","閉ループ中")+QStringLiteral(": ")+range(observation.closedVoltage)+QLatin1Char('\n')+
+            tb("Boucle ouverte / fermée / absente","Open / closed / missing loop","Offener / geschlossener / fehlender Regelkreis","Circuito aperto / chiuso / assente","Lazo abierto / cerrado / ausente","Malha aberta / fechada / ausente","Open / gesloten / ontbrekende regelkring","開 / 閉 / 欠落ループ")+QStringLiteral(": %1 / %2 / %3\n").arg(observation.openLoop).arg(observation.closedLoop).arg(observation.loopMissing)+
+            tb("Statut défaut / normal / inconnu","Fault / normal / unknown status","Fehler / normal / unbekannter Status","Stato guasto / normale / ignoto","Estado fallo / normal / desconocido","Estado avaria / normal / desconhecido","Status fout / normaal / onbekend","故障 / 正常 / 不明状態")+QStringLiteral(": %1 / %2 / %3").arg(observation.statusFault).arg(observation.statusNormal).arg(observation.statusUnknown);
+    };
+    QTimer timer;timer.setInterval(100);
+    QObject::connect(&timer,&QTimer::timeout,&dialog,[&](){
+        const auto t=now();
+        if(!ready()||t-started>15000||(observation.last&&t-observation.last>3000)){abort();return;}
+        live.setText(details());
+        if(observation.ready(t))dialog.accept();
+    });
+    timer.start();const int outcome=dialog.exec();active=false;timer.stop();
+    const bool accepted=outcome==QDialog::Accepted&&ready()&&observation.ready(now());
+    const auto verdict=accepted?tb("Mesures acquises. La variation de tension et la boucle de richesse ne certifient pas à elles seules le bon état de la sonde.",
+        "Measurements acquired. Voltage variation and fuel loop alone do not certify sensor condition.",
+        "Messwerte erfasst. Spannungsänderung und Regelkreis allein bestätigen den Sensorzustand nicht.",
+        "Misure acquisite. Variazione di tensione e circuito di regolazione non certificano da soli lo stato della sonda.",
+        "Medidas adquiridas. La variación de tensión y el lazo no certifican por sí solos el estado de la sonda.",
+        "Medições adquiridas. A variação de tensão e a malha não certificam por si só o estado da sonda.",
+        "Metingen verkregen. Spanningsvariatie en regelkring alleen bewijzen de sensortoestand niet.",
+        "測定完了。電圧変化と燃調ループだけではセンサー正常を保証しない。"):tbIncomplete();
+    EcuCommunicationLog::note(QStringLiteral("LEGACY LAMBDA 7D observation family=%1 accepted=%2 ").arg(int(family)).arg(accepted?1:0)+details());
+    if(accepted||observation.interrupted)QMessageBox::information(parent,title,verdict+QStringLiteral("\n\n")+details());
+}
+template<typename Fresh>
 static void runLegacyPn(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh)
 {
     using namespace Mems222;
@@ -2117,7 +2183,8 @@ void DiagnosticPanel::runTestBookSensor()
                 tb("Test sondes de température","Temperature sensor test","Temperatursensortest","Test sensori temperatura","Prueba sensores temperatura","Teste sensores temperatura","Temperatuursensortest","温度センサー点検")+QStringLiteral(" — DDBC5301"),
                 tb("Test MAP","MAP test","MAP-Test","Test MAP","Prueba MAP","Teste MAP","MAP-test","MAP テスト")+QStringLiteral(" — DDBC5101"),
                 tb("Contrôle actif du pas-à-pas sans dérivation","Active non-bypass stepper check","Aktive Schrittmotorprüfung ohne Bypass","Controllo attivo motorino senza bypass","Control activo motor paso a paso sin derivación","Controlo ativo motor passo a passo sem derivação","Actieve stappenmotorcontrole zonder bypass","バイパスなしステッパー能動点検"),
-                tb("Test température après effacement des défauts","Temperature test after fault clearing","Temperaturtest nach Fehlerlöschung","Test temperatura dopo cancellazione guasti","Prueba temperatura tras borrar fallos","Teste temperatura após apagar erros","Temperatuurtest na foutwissen","故障消去後温度テスト")+QStringLiteral(" — DAVP0011")};
+                tb("Test température après effacement des défauts","Temperature test after fault clearing","Temperaturtest nach Fehlerlöschung","Test temperatura dopo cancellazione guasti","Prueba temperatura tras borrar fallos","Teste temperatura após apagar erros","Temperatuurtest na foutwissen","故障消去後温度テスト")+QStringLiteral(" — DAVP0011"),
+                tb("Test sonde lambda","Oxygen sensor test","Lambdasondentest","Test sonda lambda","Prueba sonda lambda","Teste sonda lambda","Lambdasondetest","酸素センサーテスト")+QStringLiteral(" — 7D")};
             bool chosen=false;
             const auto choice=QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
             if(chosen){
@@ -2127,6 +2194,7 @@ void DiagnosticPanel::runTestBookSensor()
                 else if(choices.indexOf(choice)==3||choices.indexOf(choice)==4)runLegacySensorObservation(this,m_testBookWorker,choice,choices.indexOf(choice)==4,[this](){return diagnosticFresh();});
                 else if(choices.indexOf(choice)==5)runLegacyStepper(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
                 else if(choices.indexOf(choice)==6)runLegacyTemperatureCycle(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
+                else if(choices.indexOf(choice)==7)runLegacyLambda(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
             }
             return;
         }
