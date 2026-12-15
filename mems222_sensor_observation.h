@@ -82,7 +82,7 @@ struct LegacyCrankObservation {
     bool interrupted=false;
     void baseline(const CrankReading &r,std::int64_t at){
         if(!startedAt&&at>baselineAt)
-            baselineAt=r.rpmKnown&&r.rpm==0&&r.signalKnown&&r.signal==0?at:0;
+            baselineAt=r.rpmKnown&&r.rpm==0&&(!r.signalKnown||r.signal==0)?at:0;
     }
     bool canStart(std::int64_t at)const{
         return !interrupted&&!startedAt&&baselineAt>0&&at>=baselineAt&&at-baselineAt<=1500;
@@ -94,6 +94,7 @@ struct LegacyCrankObservation {
     void add(const CrankReading &r,std::int64_t at){
         if(interrupted||!startedAt||at<=startedAt||(last&&at<=last))return;
         if(last&&at-last>3000){interrupted=true;return;}
+        if(!r.rpmKnown&&!r.signalKnown)return;
         last=at;++receipts;
         if(r.rpmKnown)rpm.add(int(r.rpm),false);
         if(r.signalKnown)signal.add(int(r.signal),false);
@@ -131,7 +132,7 @@ inline LambdaReading lambdaReading(const Mems16Na::SessionEvidence &s,const mems
 struct LambdaObservation {
     Range voltage,closedVoltage;
     unsigned statusFault=0,statusNormal=0,statusUnknown=0,openLoop=0,closedLoop=0,loopMissing=0;
-    std::int64_t first=0,last=0;
+    std::int64_t first=0,last=0,firstVoltage=0,lastVoltage=0;
     bool interrupted=false;
     void add(const LambdaReading &r,std::int64_t at){
         if(interrupted||at<=0||(last&&at<=last))return;
@@ -145,12 +146,14 @@ struct LambdaObservation {
         else if(r.loopRaw==0)++openLoop;
         else ++closedLoop;
         if(r.voltageKnown&&r.voltageRaw<=255){
+            if(!voltage.count)firstVoltage=at;
+            lastVoltage=at;
             voltage.add(int(r.voltageRaw)*5,false);
             if(r.loopKnown&&r.loopRaw!=0)closedVoltage.add(int(r.voltageRaw)*5,false);
         }
     }
     bool ready(std::int64_t now)const{
-        return !interrupted&&voltage.count>=3&&last-first>=5000&&now>=last&&now-last<=3000;
+        return !interrupted&&voltage.count>=3&&lastVoltage-firstVoltage>=5000&&now>=last&&now-lastVoltage<=3000;
     }
 };
 // DDBC5301: independent received temperature and historical DTC evidence.
