@@ -158,6 +158,10 @@ small{color:#aebcc5}
 <p>De vier indicatoren van de procedure worden voor het wissen en bij de laatste meting getoond, met aantal waarnemingen en tijd tot de eerste ontvangen detectie. Koelvloeistof en inlaatlucht zijn geïdentificeerd; brandstof alleen bij bewezen toewijzing. Andere indicatoren blijven onbekend. De tijd betreft ontvangst, niet interne detectie.</p>
 <h4 id="legacy-lambda">Lambdasonde</h4>
 <p>Warme motor stationair, voldoende ventilatie. Spanning in mV minstens 5 s, extrema, open/gesloten regelkring en foutstatus. Geen MEMS 2J-grenzen toepassen; variatie bewijst geen goede sensor.</p>
+<h4 id="legacy-contact">Contact en ECM-antwoord — DDBC4702</h4>
+<p>Contact aan, motor uit. Ontvangen ruwe waarden 7D/01 en 80/1B, extrema en ontbrekende velden. Minstens drie ontvangsten over 500 ms. Geen commando, interne zelftest of afleiding van universele polariteit.</p>
+<h4 id="legacy-lamps">Motorstoringslamp — DDBC5922</h4>
+<p>Zelfde meting met visuele MIL-controle: niet gezien/niet aanwezig, brandt, uit of knippert. Verklaring van bediener, geen ECM-uitgangsmeting. Geen bevestiging van circuit of fabrieksvolgorde.</p>
 <h4 id="legacy-idle">Stationair en stappenmotor — DDBC5201</h4>
 <p>Warme motor stationair, pedaal los, voldoende ventilatie. Observeer minstens 5 s toerental, stappenmotorpositie 80/12, warme positie 80/10 en basispositie 7D/0F, met extrema en ontbrekende gegevens. Geen geforceerde beweging of afstelling. Ontvangen open stationaircontact stopt de test; afwezig contact gemeld. Geen bewijs van mechanische slag of onbewezen fabrieksdrempel.</p>
 <h4 id="legacy-regulation">Lambdaregeling — DDBC5405</h4>
