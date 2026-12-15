@@ -1827,9 +1827,9 @@ static void runMems3Observation(QWidget *parent,MEMSInterface *worker,const QStr
         "Contact aan, voertuig stil. Automatische uitlezing van werkelijk ontvangen metingen. Geen actuatorkommando. Fabrieksgrenzen en elektrische toestand niet gecertificeerd.",
         "イグニッションON、車両停止。実受信測定値を自動取得。アクチュエータ指令なし。メーカー基準と回路状態は未確認。");
     if(!ready()||QMessageBox::question(parent,title,instructions,QMessageBox::Ok|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Ok||!ready())return;
-    const bool mapTest=id==0x06,temperatureTest=id==0x00,lambdaTest=id==0x0a;
-    if(!temperatureTest&&!mapTest&&!lambdaTest&&id!=0x0b)return;
-    const int fieldCount=(temperatureTest||mapTest)?3:2;
+    const bool mapTest=id==0x06,temperatureTest=id==0x00,lambdaTest=id==0x0a,idleDeviationTest=id==0x21;
+    if(!temperatureTest&&!mapTest&&!lambdaTest&&!idleDeviationTest&&id!=0x0b)return;
+    const int fieldCount=idleDeviationTest?1:(temperatureTest||mapTest)?3:2;
     const QString block=QStringLiteral("%1").arg(id,2,16,QLatin1Char('0')).toUpper();
     QString keys[3]={mapTest?QStringLiteral("map_kpa"):QStringLiteral("coolant_c"),mapTest?QStringLiteral("throttle_mv"):QStringLiteral("oil_c"),mapTest?QStringLiteral("rpm"):QStringLiteral("intake_c")};
     QString names[3]={
@@ -1847,6 +1847,9 @@ static void runMems3Observation(QWidget *parent,MEMSInterface *worker,const QStr
         names[0]=tb("Bobine 1","Coil 1","Zündspule 1","Bobina 1","Bobina 1","Bobina 1","Bobine 1","コイル1");
         names[1]=tb("Bobine 2","Coil 2","Zündspule 2","Bobina 2","Bobina 2","Bobina 2","Bobine 2","コイル2");
         offsets[1]=4;
+    }else if(idleDeviationTest){
+        keys[0]=QStringLiteral("rpm_deviation_raw");
+        names[0]=tb("Écart de régime — mot brut (signe et unité non établis)","Engine speed deviation — raw word (sign and unit not established)","Drehzahlabweichung — Rohwort (Vorzeichen und Einheit nicht nachgewiesen)","Scostamento regime — parola grezza (segno e unità non stabiliti)","Desviación de régimen — palabra bruta (signo y unidad no establecidos)","Desvio de rotação — palavra bruta (sinal e unidade não estabelecidos)","Toerentalafwijking — ruw woord (teken en eenheid niet vastgesteld)","回転数偏差 — 生ワード（符号・単位未確定）");
     }
     StructuredRange ranges[3],packets;
     const auto baseline=worker->mems2jValues().value(QStringLiteral("_measurement_packets_sequence")).toMap().value(block).toULongLong();
@@ -1887,7 +1890,7 @@ static void runMems3Observation(QWidget *parent,MEMSInterface *worker,const QStr
         for(int i=0;i<fieldCount;++i){
             const auto &range=ranges[i].raw;
             const auto value=[&](int n){return temperatureTest?mems3Temperature(unsigned(n)):(mapTest||lambdaTest)&&i==0?double(n)/100.0:double(n);};
-            const auto unit=temperatureTest?QStringLiteral("°C"):mapTest?(i==0?QStringLiteral("kPa"):i==1?QStringLiteral("mV"):QStringLiteral("rpm")):lambdaTest?(i==0?QStringLiteral("%"):QStringLiteral("mV")):QStringLiteral("µs");
+            const auto unit=temperatureTest?QStringLiteral("°C"):mapTest?(i==0?QStringLiteral("kPa"):i==1?QStringLiteral("mV"):QStringLiteral("rpm")):lambdaTest?(i==0?QStringLiteral("%"):QStringLiteral("mV")):idleDeviationTest?QString():QStringLiteral("µs");
             const int precision=temperatureTest?1:(mapTest||lambdaTest)&&i==0?2:0;
             const auto line=range.count?QStringLiteral("%1–%2 %3 | n=%4/%5").arg(value(range.low),0,'f',precision).arg(value(range.high),0,'f',precision).arg(unit).arg(range.count).arg(packets.raw.count):QStringLiteral("--");
             result<<names[i]+QStringLiteral(": ")+line;
@@ -1899,10 +1902,10 @@ static void runMems3Observation(QWidget *parent,MEMSInterface *worker,const QStr
         const auto t=now();
         if(!ready()||t-began>15000||(packets.last&&t-packets.last>3000)){abort();return;}
         live.setText(details());
-        if(packets.ready(t))dialog.accept();
+        if(packets.ready(t)&&(!idleDeviationTest||ranges[0].ready(t)))dialog.accept();
     });
     timer.start();const int outcome=dialog.exec();active=false;timer.stop();
-    const bool accepted=outcome==QDialog::Accepted&&!interrupted&&ready()&&packets.ready(now());
+    const bool accepted=outcome==QDialog::Accepted&&!interrupted&&ready()&&packets.ready(now())&&(!idleDeviationTest||ranges[0].ready(now()));
     const auto verdict=accepted?tb("Acquisition terminée. Les valeurs absentes ne sont pas remplacées ; aucun verdict constructeur.","Acquisition complete. Missing values are not substituted; no OEM verdict.","Erfassung beendet. Fehlende Werte werden nicht ersetzt; kein Herstellerurteil.","Acquisizione terminata. Valori mancanti non sostituiti; nessun verdetto costruttore.","Adquisición terminada. Los valores ausentes no se sustituyen; sin veredicto del fabricante.","Aquisição concluída. Valores ausentes não substituídos; sem veredito do fabricante.","Acquisitie voltooid. Ontbrekende waarden niet vervangen; geen fabrieksoordeel.","取得完了。欠落値は補完しない。メーカー判定なし。"):tbIncomplete();
     EcuCommunicationLog::note(QStringLiteral("MEMS3 61/%1 observation accepted=%2 ").arg(block).arg(accepted?1:0)+details());
     if(accepted||interrupted)QMessageBox::information(parent,title,verdict+QStringLiteral("\n\n")+details());
@@ -1917,13 +1920,14 @@ void DiagnosticPanel::runTestBookSensor()
                 tb("Contrôle des températures","Temperature check","Temperaturprüfung","Controllo temperature","Comprobación de temperaturas","Verificação de temperaturas","Temperatuurcontrole","温度確認")+QStringLiteral(" — 61/00"),
                 tb("Contrôle de la pression MAP","MAP pressure check","MAP-Druckprüfung","Controllo pressione MAP","Comprobación presión MAP","Verificação pressão MAP","MAP-drukcontrole","MAP圧力確認")+QStringLiteral(" — 61/06"),
                 tb("Contrôle des mesures lambda","Lambda measurement check","Lambdamesswerte prüfen","Controllo misure lambda","Comprobación de medidas lambda","Verificação das medições lambda","Lambdametingen controleren","ラムダ測定値確認")+QStringLiteral(" — 61/0A"),
-                tb("Contrôle des durées de charge des bobines","Coil charge duration check","Zündspulenladezeit prüfen","Controllo durata carica bobine","Comprobación de duración de carga de bobinas","Verificação da duração de carga das bobinas","Bobinelaadtijden controleren","コイル充電時間確認")+QStringLiteral(" — 61/0B")};
+                tb("Contrôle des durées de charge des bobines","Coil charge duration check","Zündspulenladezeit prüfen","Controllo durata carica bobine","Comprobación de duración de carga de bobinas","Verificação da duração de carga das bobinas","Bobinelaadtijden controleren","コイル充電時間確認")+QStringLiteral(" — 61/0B"),
+                tb("Contrôle de l’écart de régime brut","Raw engine speed deviation check","Rohwert der Drehzahlabweichung prüfen","Controllo scostamento regime grezzo","Comprobación de desviación de régimen bruta","Verificação do desvio de rotação bruto","Ruwe toerentalafwijking controleren","回転数偏差の生値確認")+QStringLiteral(" — 61/21")};
             bool chosen=false;
             const auto choice=QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
             if(chosen){
                 const int index=choices.indexOf(choice);
                 if(index==0)runTestBookThrottleSweep();
-                else if(index>=1&&index<=4){const unsigned ids[]={0x00,0x06,0x0a,0x0b};runMems3Observation(this,m_testBookWorker,choice,ids[index-1],[this](){return diagnosticFresh();});}
+                else if(index>=1&&index<=5){const unsigned ids[]={0x00,0x06,0x0a,0x0b,0x21};runMems3Observation(this,m_testBookWorker,choice,ids[index-1],[this](){return diagnosticFresh();});}
             }
             return;
         }
