@@ -2199,6 +2199,97 @@ static void runLegacyOutput(QWidget *parent,MEMSInterface *worker,const QString 
     QMessageBox::information(parent,title,name+QStringLiteral("\n")+reply+QStringLiteral("\n")+result);
 }
 template<typename Fresh>
+static void runLegacyContactCycle(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh,
+                                  MemsEcuFamily family,const QByteArray &beforeId)
+{
+    using namespace Mems222;
+    using Phase=LegacyContactCycle::Phase;
+    const auto ready=[&](){return worker&&worker->isConnected()&&fresh()&&worker->ecuFamily()==family&&worker->diagnosticMode()==MemsDiagnosticMode::Normal;};
+    if(!ready())return;
+    const auto request=tb("Effectuer aussi le cycle DDBC4702 ? Véhicule immobilisé, moteur arrêté. Conserver le même ECU et câble. Aucun ordre de test mémoire.",
+        "Also perform the DDBC4702 cycle? Secure vehicle, engine stopped. Keep the same ECU and cable. No memory-test command.",
+        "Auch DDBC4702-Zyklus durchführen? Fahrzeug sichern, Motor aus. Gleiches Steuergerät und Kabel. Kein Speichertestbefehl.",
+        "Eseguire anche il ciclo DDBC4702? Veicolo fermo, motore spento. Stessa centralina e cavo. Nessun comando test memoria.",
+        "¿Realizar también el ciclo DDBC4702? Vehículo inmovilizado, motor parado. Mismo ECU y cable. Sin orden de prueba de memoria.",
+        "Efetuar também o ciclo DDBC4702? Veículo imobilizado, motor parado. Mesmo ECU e cabo. Sem comando de teste de memória.",
+        "Ook de DDBC4702-cyclus uitvoeren? Voertuig vast, motor uit. Zelfde ECU en kabel. Geen geheugentestcommando.",
+        "DDBC4702サイクルも実施しますか？車両固定、エンジン停止。同じECUとケーブル。メモリテスト指令なし。");
+    if(QMessageBox::question(parent,title,request,QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes||!ready())return;
+    QDialog dialog(parent);dialog.setWindowTitle(title);
+    QVBoxLayout layout(&dialog);
+    QLabel instruction(tb("Couper le contact. Attendre l'extinction effective du réseau/ECM selon la procédure du véhicule. Ne pas remettre le contact avant confirmation.",
+        "Switch ignition off. Wait for actual network/ECM power-down according to the vehicle procedure. Do not switch on before confirmation.",
+        "Zündung ausschalten. Tatsächliche Netz-/ECM-Abschaltung laut Fahrzeugverfahren abwarten. Vor Bestätigung nicht einschalten.",
+        "Spegnere il quadro. Attendere lo spegnimento effettivo rete/ECM secondo procedura del veicolo. Non riaccendere prima della conferma.",
+        "Quitar contacto. Esperar apagado real de red/ECM según procedimiento del vehículo. No poner contacto antes de confirmar.",
+        "Desligar ignição. Aguardar desligamento efetivo da rede/ECM segundo procedimento do veículo. Não ligar antes de confirmar.",
+        "Contact uit. Wacht op werkelijke uitschakeling netwerk/ECM volgens voertuigprocedure. Niet inschakelen vóór bevestiging.",
+        "イグニッションOFF。車両手順に従いネットワーク／ECMの実際の停止を待つ。確認前にONにしない。"),&dialog);
+    instruction.setWordWrap(true);layout.addWidget(&instruction);
+    QDialogButtonBox buttons(QDialogButtonBox::Cancel,&dialog);layout.addWidget(&buttons);
+    auto *off=buttons.addButton(tb("Extinction physique confirmée","Physical power-down confirmed","Physische Abschaltung bestätigt","Spegnimento fisico confermato","Apagado físico confirmado","Desligamento físico confirmado","Fysieke uitschakeling bevestigd","実際の電源停止を確認"),QDialogButtonBox::ActionRole);
+    off->setEnabled(false);
+    QObject::connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+    LegacyContactCycle cycle;bool identityMatched=false;
+    const auto now=[](){return QDateTime::currentMSecsSinceEpoch();};
+    const auto abort=[&](){cycle.phase=Phase::Failed;dialog.reject();};
+    QObject::connect(worker,&MEMSInterface::disconnected,&dialog,[&](){
+        // Failed automatic attempts may close again before the operator switches on.
+        if(cycle.phase==Phase::AwaitOff||cycle.phase==Phase::AwaitReconnect)return;
+        cycle.closed();if(cycle.phase==Phase::Failed){abort();return;}off->setEnabled(true);
+    },Qt::QueuedConnection);
+    QObject::connect(off,&QPushButton::clicked,&dialog,[&](){
+        if(worker->isConnected()||!cycle.confirmOff(now())){abort();return;}
+        off->setEnabled(false);
+        instruction.setText(tb("Remettre le contact II sans démarrer. Attendre la reconnexion automatique et les nouvelles mesures.",
+            "Switch ignition to II without starting. Wait for automatic reconnect and new readings.",
+            "Zündung auf II ohne Starten. Automatische Wiederverbindung und neue Messwerte abwarten.",
+            "Quadro in posizione II senza avviare. Attendere riconnessione automatica e nuove misure.",
+            "Poner contacto II sin arrancar. Esperar reconexión automática y nuevas medidas.",
+            "Ligar ignição na posição II sem arrancar. Aguardar reconexão automática e novas medições.",
+            "Contact in stand II zonder starten. Wacht op automatische herverbinding en nieuwe metingen.",
+            "始動せずイグニッションIIへ。自動再接続と新しい測定を待つ。"));
+    });
+    QObject::connect(worker,&MEMSInterface::connected,&dialog,[&](){
+        if(worker->ecuFamily()!=family||worker->diagnosticMode()!=MemsDiagnosticMode::Normal){abort();return;}
+        cycle.connected(now());if(cycle.phase==Phase::Failed)abort();
+    },Qt::QueuedConnection);
+    const auto receive=[&](const OrdinaryDiagnosticReceipt &r,bool complete){
+        if(cycle.phase!=Phase::AwaitReceipt||r.receivedAt<=cycle.reconnectAt)return;
+        if(!worker->isConnected()||r.family!=family||r.modeAtReceipt!=MemsDiagnosticMode::Normal){abort();return;}
+        if(r.evidence.hasIdentity()&&!beforeId.isEmpty()){
+            const auto &id=r.evidence.identity();
+            if(QByteArray(reinterpret_cast<const char*>(id.data()),int(id.size()))!=beforeId){abort();return;}
+            identityMatched=true;
+        }
+        cycle.receipt(legacyContactReading(r.evidence,complete?&r.data:nullptr),r.receivedAt);
+        if(cycle.phase==Phase::Failed)abort();
+    };
+    QObject::connect(worker,&MEMSInterface::ordinaryDiagnosticReceipt,&dialog,[&](const OrdinaryDiagnosticReceipt &r){receive(r,true);},Qt::QueuedConnection);
+    QObject::connect(worker,&MEMSInterface::partialOrdinaryDiagnosticReceipt,&dialog,[&](const OrdinaryDiagnosticReceipt &r){receive(r,false);},Qt::QueuedConnection);
+    QTimer timer;timer.setInterval(100);QElapsedTimer elapsed;elapsed.start();
+    QObject::connect(&timer,&QTimer::timeout,&dialog,[&](){
+        if(elapsed.elapsed()>=60000){abort();return;}
+        if(cycle.ready(now())&&ready())dialog.accept();
+    });
+    EcuCommunicationLog::note(QStringLiteral("DDBC4702 ignition cycle started; same ECU/cable requested; no EEPROM test"));
+    timer.start();const int outcome=dialog.exec();timer.stop();
+    const bool success=outcome==QDialog::Accepted&&cycle.ready(now())&&ready();
+    const auto range=[](const Range &r){return r.count?QStringLiteral("%1–%2 | n=%3").arg(r.low).arg(r.high).arg(r.count):QStringLiteral("--");};
+    const QString report=QStringLiteral("7D/01: ")+range(cycle.after.primary)+QStringLiteral("\n80/1B: ")+range(cycle.after.secondary)+
+        QStringLiteral("\nn=%1 | D0: %2").arg(cycle.after.receipts).arg(identityMatched?QStringLiteral("MATCH"):QStringLiteral("--"));
+    EcuCommunicationLog::note(QStringLiteral("DDBC4702 ignition cycle recovery=%1 identity_match=%2 phase=%3 ").arg(success?1:0).arg(identityMatched?1:0).arg(int(cycle.phase))+report);
+    const auto verdict=success?tb("Coupure du dialogue, extinction déclarée et nouvelles réponses ECM observées. Autotest mémoire interne non exécuté ni certifié.",
+        "Link loss, declared power-down and new ECM responses observed. Internal memory self-test neither executed nor certified.",
+        "Verbindungsverlust, bestätigte Abschaltung und neue ECM-Antworten beobachtet. Interner Speichertest weder ausgeführt noch bestätigt.",
+        "Perdita collegamento, spegnimento dichiarato e nuove risposte ECM osservate. Autotest memoria interno non eseguito né certificato.",
+        "Pérdida de enlace, apagado declarado y nuevas respuestas ECM observadas. Autoprueba interna de memoria no ejecutada ni certificada.",
+        "Perda de ligação, desligamento declarado e novas respostas ECM observadas. Autoteste interno de memória não executado nem certificado.",
+        "Verbindingsverlies, verklaarde uitschakeling en nieuwe ECM-antwoorden waargenomen. Interne geheugenzelftest niet uitgevoerd of bevestigd.",
+        "通信切断、申告された電源停止、新規ECM応答を確認。内部メモリ自己診断は未実行・未証明。"):tbIncomplete();
+    QMessageBox::information(parent,title,verdict+QStringLiteral("\n\n")+report);
+}
+template<typename Fresh>
 static void runLegacyContact(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh,bool lamps)
 {
     using namespace Mems222;
@@ -2220,11 +2311,16 @@ static void runLegacyContact(QWidget *parent,MEMSInterface *worker,const QString
     const auto now=[](){return QDateTime::currentMSecsSinceEpoch();};
     const auto started=now();
     LegacyContactObservation observation;
+    QByteArray beforeId;
     bool active=true;
     const auto abort=[&](){observation.interrupted=true;dialog.reject();};
     const auto receive=[&](const OrdinaryDiagnosticReceipt &r,bool complete){
         if(!active||r.family!=family||r.receivedAt<=started)return;
         if(!ready()||r.modeAtReceipt!=MemsDiagnosticMode::Normal){abort();return;}
+        if(r.evidence.hasIdentity()){
+            const auto &id=r.evidence.identity();
+            beforeId=QByteArray(reinterpret_cast<const char*>(id.data()),int(id.size()));
+        }
         observation.add(legacyContactReading(r.evidence,complete?&r.data:nullptr),r.receivedAt);
         if(observation.interrupted)abort();
     };
@@ -2265,6 +2361,7 @@ static void runLegacyContact(QWidget *parent,MEMSInterface *worker,const QString
     const auto verdict=accepted?tb("Réponses ECM reçues, moteur arrêté. Aucune polarité universelle, aucun autotest interne ni bon état du témoin certifiés.","ECM responses received, engine stopped. No universal polarity, internal self-test or correct lamp operation certified.","ECM-Antworten bei stehendem Motor empfangen. Keine universelle Polarität, kein interner Selbsttest und keine Leuchtenfunktion bestätigt.","Risposte ECM ricevute a motore spento. Nessuna polarità universale, autotest interno o funzionalità spia certificati.","Respuestas ECM recibidas con motor parado. Sin certificar polaridad universal, autoprueba interna ni funcionamiento del testigo.","Respostas ECM recebidas com motor parado. Sem certificar polaridade universal, autoteste interno ou funcionamento da luz.","ECM-antwoorden ontvangen bij stilstaande motor. Geen universele polariteit, interne zelftest of lampwerking bevestigd.","停止中のECM応答を受信。共通極性、内部自己診断、警告灯の正常動作は未確認。"):tbIncomplete();
     EcuCommunicationLog::note(QStringLiteral("%1 family=%2 accepted=%3 lamp=%4 ").arg(lamps?QStringLiteral("DDBC5922 visual"):QStringLiteral("DDBC4702 contact observation")).arg(int(family)).arg(accepted?1:0).arg(lampState)+report);
     if(accepted||observation.interrupted)QMessageBox::information(parent,title,verdict+QStringLiteral("\n\n")+report);
+    if(accepted&&!lamps&&ready())runLegacyContactCycle(parent,worker,title,fresh,family,beforeId);
 }
 template<typename Fresh>
 static void runLegacyPn(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh,bool acTest=false)

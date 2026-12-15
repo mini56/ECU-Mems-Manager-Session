@@ -361,6 +361,28 @@ struct LegacyContactObservation {
         return !interrupted&&receipts>=3&&last-first>=500&&now>=last&&now-last<=3000;
     }
 };
+// DDBC4702: observe contact cycle without triggering DAVP0002 EEPROM test.
+struct LegacyContactCycle {
+    enum class Phase {AwaitLoss,AwaitOff,AwaitReconnect,AwaitReceipt,Failed};
+    Phase phase=Phase::AwaitLoss;
+    std::int64_t offAt=0,reconnectAt=0;
+    LegacyContactObservation after;
+    void closed(){phase=phase==Phase::AwaitLoss?Phase::AwaitOff:Phase::Failed;}
+    bool confirmOff(std::int64_t at){
+        if(phase!=Phase::AwaitOff||at<=0)return false;
+        offAt=at;phase=Phase::AwaitReconnect;return true;
+    }
+    void connected(std::int64_t at){
+        if(phase!=Phase::AwaitReconnect||at<offAt){phase=Phase::Failed;return;}
+        reconnectAt=at;phase=Phase::AwaitReceipt;
+    }
+    void receipt(const LegacyContactReading &r,std::int64_t at){
+        if(phase!=Phase::AwaitReceipt||at<=reconnectAt)return;
+        after.add(r,at);
+        if(after.interrupted)phase=Phase::Failed;
+    }
+    bool ready(std::int64_t now)const{return phase==Phase::AwaitReceipt&&after.ready(now);}
+};
 // DDBC5301: independent received temperature and historical DTC evidence.
 // A plausible value or a clear historical bit cannot certify a sensor circuit.
 struct TemperatureReading {
