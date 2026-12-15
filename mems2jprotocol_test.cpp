@@ -6138,6 +6138,31 @@ int main(int argc, char **argv)
             "DDBR4702 intermittent state retained after restart");
         restarted.insert("maximum",2);
         ok&=require(!switchRestartSeries(restarted,resumed),"DDBR4702 invalid report rejected");
+        QVariantMap electrical;
+        Mems2JProtocol::decodeMeasurement(0x10,QByteArray::fromHex("61102af82ee0"),&electrical);
+        Reading actual;
+        const auto electricalNow=QDateTime::currentMSecsSinceEpoch();
+        ok&=require(constructorBatteryReading(electrical,electricalNow,actual)&&qAbs(actual.value-12.0)<0.00001&&
+            batteryVerdict(actual,electricalNow)==Verdict::Within,"DDBR3907 4048 second word not first");
+        Mems2JProtocol::decodeMeasurement(0x10,QByteArray::fromHex("61102ee0"),&electrical);
+        ok&=require(!constructorBatteryReading(electrical,QDateTime::currentMSecsSinceEpoch(),actual),"DDBR3907 missing acquired word rejected");
+        Mems2JProtocol::decodeMeasurement(0x0a,QByteArray::fromHex("610a2710057800002710096000000320"),&electrical);
+        const auto lambdaNow=QDateTime::currentMSecsSinceEpoch();
+        ok&=require(constructorLambdaReading(electrical,0,false,lambdaNow,actual)&&qAbs(actual.value-1.4)<0.00001,
+            "DDBR5405 4016 first bank raw word");
+        ok&=require(constructorLambdaReading(electrical,1,true,lambdaNow,actual)&&qAbs(actual.value-2.4)<0.00001&&
+            !constructorLambdaReading(electrical,1,false,lambdaNow,actual),"DDBR5405 4019 second bank only selected six cylinders");
+        Mems2JProtocol::decodeMeasurement(0x13,QByteArray::fromHex("611302"),&electrical);
+        const auto loopNow=QDateTime::currentMSecsSinceEpoch();
+        ok&=require(constructorLambdaActive(electrical,0,true,loopNow,actual)&&actual.value==0&&
+            constructorLambdaActive(electrical,1,true,loopNow,actual)&&actual.value==1,"DDBR5405 4056/4057 independent bits");
+        electrical.insert("_terminal_receipt",true);
+        ok&=require(!constructorLambdaReading(electrical,0,true,loopNow,actual),"DDBR5405 terminal evidence excluded");
+        const auto batteryPlan=Mems2JProtocol::scopedPollPlan(Mems2JAcquisition::WorkshopBattery,1,true);
+        const auto lambdaPlan=Mems2JProtocol::scopedPollPlan(Mems2JAcquisition::WorkshopLambda,1,true);
+        ok&=require(batteryPlan.ids==QList<quint8>{0x10}&&lambdaPlan.ids==QList<quint8>({0x00,0x0a,0x13})&&
+            !Mems2JAcquisition::ramRequired(Mems2JAcquisition::WorkshopBattery)&&!Mems2JAcquisition::ramRequired(Mems2JAcquisition::WorkshopLambda),
+            "DDBR3907/5405 targeted acquisition without RAM");
         double low=0,high=0;
         ok&=require(currentReference(0,0xa1,low,high)&&low==1&&high==12&&measuredCurrentVerdict(2,3,low,high)==Verdict::Within&&measuredCurrentVerdict(2,14,low,high)==Verdict::Within&&measuredCurrentVerdict(2,14.01,low,high)==Verdict::Outside,"TestBook current inclusive pump limits");
         ok&=require(!currentReference(2,0xa6,low,high)&&!currentReference(0,0xa9,low,high)&&currentReference(1,0xa9,low,high)&&low==0.5&&high==5,"TestBook current profile evidence");

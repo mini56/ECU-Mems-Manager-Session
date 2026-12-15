@@ -252,6 +252,41 @@ inline Verdict mapVerdict(const Series &s,Vehicle vehicle,MapFault fault,qint64 
     double low=0,high=0;mapLimits(vehicle,low,high);
     return s.mean()>=low&&s.mean()<=high?Verdict::Within:Verdict::Outside;
 }
+// TestBook DAVP0046 global IDs 4048, 4016, 4019, 4056, 4057.
+// These workshop readings use the actual retained 61 packet and its receipt,
+// not a similarly named display field or an inferred sensor-side voltage.
+inline bool constructorElectricalPacket(const QVariantMap &v,quint8 id,qint64 now,QByteArray &packet,Reading &out){
+    if(v.value(QStringLiteral("_terminal_receipt")).toBool())return false;
+    const auto key=QStringLiteral("%1").arg(id,2,16,QLatin1Char('0')).toUpper();
+    if(!v.value(QStringLiteral("_measurement_block_available")).toMap().value(key).toBool())return false;
+    packet=v.value(QStringLiteral("_measurement_packets")).toMap().value(key).toByteArray();
+    const auto at=v.value(QStringLiteral("_measurement_packets_at")).toMap().value(key).toLongLong();
+    const auto seq=v.value(QStringLiteral("_measurement_packets_sequence")).toMap().value(key).toULongLong();
+    if(packet.size()<2||quint8(packet.at(0))!=0x61||quint8(packet.at(1))!=id||!seq||
+       !MemsStructuredSample::fresh(at,now))return false;
+    out={0,at,seq};return true;
+}
+inline bool constructorElectricalWord(const QVariantMap &v,quint8 id,int offset,qint64 now,Reading &out){
+    QByteArray packet;
+    if(!constructorElectricalPacket(v,id,now,packet,out)||offset<2||packet.size()<offset+2)return false;
+    const unsigned raw=Mems2JProtocol::u16(packet,offset);
+    // Negative signed readings cannot be a physical voltage.
+    if(raw>=0x8000u)return false;
+    out.value=raw*0.001;return true;
+}
+inline bool constructorBatteryReading(const QVariantMap &v,qint64 now,Reading &out){
+    return constructorElectricalWord(v,0x10,4,now,out);
+}
+inline bool constructorLambdaReading(const QVariantMap &v,int bank,bool six,qint64 now,Reading &out){
+    if(bank<0||bank>1||(bank==1&&!six))return false;
+    return constructorElectricalWord(v,0x0a,bank?10:4,now,out);
+}
+inline bool constructorLambdaActive(const QVariantMap &v,int bank,bool six,qint64 now,Reading &out){
+    if(bank<0||bank>1||(bank==1&&!six))return false;
+    QByteArray packet;
+    if(!constructorElectricalPacket(v,0x13,now,packet,out)||packet.size()<3)return false;
+    out.value=(quint8(packet.at(2))&(1u<<bank))?1:0;return true;
+}
 inline Verdict batteryVerdict(const Reading &r,qint64 now){
     if(!r.sequence||!MemsStructuredSample::fresh(r.at,now)||!std::isfinite(r.value)||r.value<0)return Verdict::Incomplete;
     return r.value>=11.0?Verdict::Within:Verdict::Outside;
