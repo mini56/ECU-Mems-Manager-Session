@@ -629,6 +629,10 @@ enum class LegacyCurrentComparison {Unavailable,Below,Within,Above};
 inline LegacyCurrentRange legacyParallelFanCurrentRange(bool standardParallelReference){
     return standardParallelReference?LegacyCurrentRange{6500,100000}:LegacyCurrentRange{};
 }
+// DDBC5601 MEASUREFAN2: force output 1E, $SPARRFANMIN/MAX.
+inline LegacyCurrentRange legacyActiveParallelFanRange(int output,bool standardParallelReference){
+    return legacyParallelFanCurrentRange(output==3&&standardParallelReference);
+}
 inline LegacyCurrentComparison legacyCurrentComparisonForRange(LegacyCurrentRange range,int beforeMa,int activeMa){
     if(!range.high||beforeMa<0||activeMa<beforeMa||activeMa>500000)return LegacyCurrentComparison::Unavailable;
     const int delta=activeMa-beforeMa;

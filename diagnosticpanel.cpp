@@ -2054,7 +2054,7 @@ static void runLegacyOutput(QWidget *parent,MEMSInterface *worker,const QString 
     const int currentOutputs[]={2,3,4,5,12,13,14,15};
     bool ok=false;
     int output=1;
-    bool standardBatteryReference=false,seriesFans=false,xdevReference=false;
+    bool standardBatteryReference=false,seriesFans=false,parallelFans=false,xdevReference=false;
     QString name=tb("Injecteurs — commande collective F7","Injectors — collective F7 command","Injektoren — Sammelbefehl F7","Iniettori — comando collettivo F7","Inyectores — orden colectiva F7","Injetores — comando coletivo F7","Injectoren — gezamenlijk commando F7","インジェクター一括指令F7");
     if(currentTest){
         name=QInputDialog::getItem(parent,title,tb("Sortie réellement présente","Output actually fitted","Vorhandener Ausgang","Uscita presente","Salida presente","Saída presente","Aanwezige uitgang","実装出力"),labels,0,false,&ok);
@@ -2085,6 +2085,8 @@ static void runLegacyOutput(QWidget *parent,MEMSInterface *worker,const QString 
             tb("Mesure libre / montage inconnu","Free measurement / unknown installation","Freie Messung / unbekannter Aufbau","Misura libera / impianto ignoto","Medición libre / montaje desconocido","Medição livre / montagem desconhecida","Vrije meting / onbekende montage","自由測定／構成不明"),
             tb("Référence standard — ventilateur indépendant ou autre sortie équipée","Standard reference — independent fan or other fitted output","Standardreferenz — unabhängiger Lüfter oder anderer vorhandener Ausgang","Riferimento standard — ventola indipendente o altra uscita presente","Referencia estándar — ventilador independiente u otra salida instalada","Referência padrão — ventilador independente ou outra saída presente","Standaardreferentie — onafhankelijke ventilator of andere aanwezige uitgang","標準基準 — 独立ファンまたは他の実装出力")};
         if(output==2)modes.append(tb("Référence TestBook standard — deux ventilateurs en série (DDBC5601)","Standard TestBook reference — two fans in series (DDBC5601)","Standard-TestBook-Referenz — zwei Lüfter in Reihe (DDBC5601)","Riferimento TestBook standard — due ventole in serie (DDBC5601)","Referencia TestBook estándar — dos ventiladores en serie (DDBC5601)","Referência TestBook padrão — dois ventiladores em série (DDBC5601)","Standaard TestBook-referentie — twee ventilatoren in serie (DDBC5601)","標準TestBook基準 — ファン2基直列 (DDBC5601)"));
+        const auto parallelLabel=tb("Référence TestBook standard — deux ventilateurs en parallèle (DDBC5601)","Standard TestBook reference — two fans in parallel (DDBC5601)","Standard-TestBook-Referenz — zwei Lüfter parallel (DDBC5601)","Riferimento TestBook standard — due ventole in parallelo (DDBC5601)","Referencia TestBook estándar — dos ventiladores en paralelo (DDBC5601)","Referência TestBook padrão — duas ventoinhas em paralelo (DDBC5601)","Standaard TestBook-referentie — twee ventilatoren parallel (DDBC5601)","標準TestBook基準 — ファン2基並列 (DDBC5601)");
+        if(output==3)modes.append(parallelLabel);
         const auto xdevLabel=tb("Référence XDEV — sortie indépendante équipée","XDEV reference — fitted independent output","XDEV-Referenz — vorhandener Einzelkreis","Riferimento XDEV — uscita indipendente presente","Referencia XDEV — salida independiente instalada","Referência XDEV — saída independente presente","XDEV-referentie — aanwezige onafhankelijke uitgang","XDEV基準 — 実装済み独立出力");
         modes.append(xdevLabel);
         const auto mode=QInputDialog::getItem(parent,title,tb("Confirmer la référence réellement applicable et le montage exact : standard CHECKENGINETYPE ou table XDEV. Série uniquement pour la référence standard documentée.","Confirm the applicable reference and exact installation: standard CHECKENGINETYPE or XDEV table. Series only for the documented standard reference.","Anwendbare Referenz und exakten Aufbau bestätigen: Standard CHECKENGINETYPE oder XDEV-Tabelle. Reihe nur für dokumentierte Standardreferenz.","Confermare riferimento applicabile e impianto esatto: standard CHECKENGINETYPE o tabella XDEV. Serie solo per il riferimento standard documentato.","Confirmar referencia aplicable y montaje exacto: estándar CHECKENGINETYPE o tabla XDEV. Serie solo para referencia estándar documentada.","Confirmar referência aplicável e montagem exata: padrão CHECKENGINETYPE ou tabela XDEV. Série apenas para referência padrão documentada.","Bevestig toepasselijke referentie en exacte montage: standaard CHECKENGINETYPE of XDEV-tabel. Serie alleen voor gedocumenteerde standaardreferentie.","適用基準と正確な構成を確認：標準CHECKENGINETYPEまたはXDEV表。直列は文書化済み標準基準のみ。"),modes,0,false,&ok);
@@ -2092,6 +2094,7 @@ static void runLegacyOutput(QWidget *parent,MEMSInterface *worker,const QString 
         xdevReference=mode==xdevLabel;
         standardBatteryReference=mode!=modes.at(0)&&!xdevReference;
         seriesFans=standardBatteryReference&&output==2&&mode==modes.at(2);
+        parallelFans=standardBatteryReference&&output==3&&mode==parallelLabel;
     }else if(lampTest){
         const QStringList lamps={
             tb("Témoin moteur (MIL)","Engine warning lamp (MIL)","Motorkontrollleuchte (MIL)","Spia motore (MIL)","Testigo motor (MIL)","Luz do motor (MIL)","Motorstoringslamp (MIL)","エンジン警告灯（MIL）"),
@@ -2154,10 +2157,10 @@ static void runLegacyOutput(QWidget *parent,MEMSInterface *worker,const QString 
         const double active=QInputDialog::getDouble(parent,title,tb("Courant réellement enregistré pendant l'impulsion (A). Annuler si absent.","Recorded current during pulse (A). Cancel if not measured.","Aufgezeichneter Strom während Impuls (A). Abbrechen falls nicht gemessen.","Corrente registrata durante impulso (A). Annullare se non misurata.","Corriente registrada durante impulso (A). Cancelar si no medida.","Corrente registada durante impulso (A). Cancelar se não medida.","Geregistreerde stroom tijdens puls (A). Annuleer indien niet gemeten.","パルス中実測電流 (A)。未測定なら取消。"),baseline,-500,500,3,&ok);
         if(!ok||!sameSession())return;
         result=QStringLiteral("I0=%1 A | I1=%2 A | ΔI=%3 A").arg(baseline,0,'f',3).arg(active,0,'f',3).arg(active-baseline,0,'f',3);
-        const auto range=xdevReference?Mems222::legacyXdevCurrentRange(output):Mems222::legacyCurrentRange(output,standardBatteryReference,seriesFans);
+        const auto range=xdevReference?Mems222::legacyXdevCurrentRange(output):parallelFans?Mems222::legacyActiveParallelFanRange(output,standardBatteryReference):Mems222::legacyCurrentRange(output,standardBatteryReference,seriesFans);
         const auto comparison=Mems222::legacyCurrentComparisonForRange(range,int(qRound64(baseline*1000.0)),int(qRound64(active*1000.0)));
         if(range.high){
-            result+=QStringLiteral("\n%1: %2–%3 A").arg(xdevReference?QStringLiteral("DDBC3902 / XDEV"):seriesFans?QStringLiteral("DDBC5601 / CHECKENGINETYPE"):QStringLiteral("CHECKENGINETYPE")).arg(range.low/1000.0).arg(range.high/1000.0);
+            result+=QStringLiteral("\n%1: %2–%3 A").arg(xdevReference?QStringLiteral("DDBC3902 / XDEV"):(seriesFans||parallelFans)?QStringLiteral("DDBC5601 / CHECKENGINETYPE"):QStringLiteral("CHECKENGINETYPE")).arg(range.low/1000.0).arg(range.high/1000.0);
             using C=Mems222::LegacyCurrentComparison;
             const QString comparisonText=comparison==C::Below?
                 tb("Sous la plage","Below range","Unterhalb des Bereichs","Sotto intervallo","Por debajo del intervalo","Abaixo do intervalo","Onder bereik","範囲未満"):
