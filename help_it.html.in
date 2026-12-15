@@ -151,6 +151,28 @@ small{color:#aebcc5}
 <p><img src=":/help/images/Capture d’écran (898).png" width="550"></p>
 <p>Illustrazione precedente: disposizione e pulsanti attuali possono essere diversi.</p>
 <p>Il rapporto di diagnosi presenta identificazione, guasti e controlli, poi sensori, iniezione, accensione, stati ricevuti degli attuatori, avviamento e conclusioni. L’asterisco (*) indica una misura non aggiornata. L’appendice tecnica conserva misure, date, riferimenti e dati grezzi. I risultati delle prove attive restano nei registri di sessione. Esporta rapporto salva lo stesso rilevamento in TXT UTF-8 nella cartella originale della sessione. Un nome già usato riceve un suffisso.</p>
+<h3 id="chapter-testbook-legacy">Test guidati TestBook — MEMS 1.3, 1.6 e 1.9</h3>
+<p>In Diagnostica automatica scegliere Test guidati TestBook e la procedura. Pulsante disattivato offline. Immobilizzare il veicolo, freno inserito, folle o P, ventilare. Non guidare durante le prove. Risultati registrati; dati mancanti o interruzione non equivalgono a esito positivo.</p>
+<h4 id="legacy-tps">Potenziometro farfalla — DDBC5704</h4>
+<p>Quadro acceso, motore spento. Pedale rilasciato, attendere una misura, premere lentamente a fondo e rilasciare. Scegliere segnale regolare, irregolare o senza variazione dopo la corsa completa. Confrontare l’ampiezza con 100 o 130 unità solo per il riferimento TestBook confermato; altrimenti nessun riferimento. Controllare alimentazione e cablaggio.</p>
+<h4 id="legacy-battery">Batteria — DDBC3907</h4>
+<p>Quadro acceso, motore spento. Almeno tre misure in almeno 500 ms; media, minimo e massimo. Riferimento 11–16 V. Fuori intervallo verificare alimentazione e masse con multimetro; non certifica la batteria.</p>
+<h4 id="legacy-pn">Interruttore P/N — DDBC5703</h4>
+<p>Solo cambio automatico, motore spento, tenere il freno. Confermare P, D e P e attendere stabilità a ogni posizione. Non forzare il blocco. Tornare in P anche dopo interruzione. Verifica la variazione, non polarità o regolazione meccanica.</p>
+<h4 id="legacy-temperature">Temperature — DDBC5301</h4>
+<p>Quadro acceso. Leggere temperature di liquido, aria aspirata, ambiente e carburante se disponibili; estremi e guasti interpretabili separati. Valore plausibile non certifica il circuito.</p>
+<h4 id="legacy-map">Pressione MAP — DDBC5101</h4>
+<p>Scegliere riferimento confermato o ignoto. Al minimo, pedale rilasciato, attendere acquisizione, avviare transitorio, accelerare brevemente entro i limiti e rilasciare. Rileva oltre 3500 giri/min e ritorno a farfalla chiusa. Non superare regime consentito. Soglie confermate: aspirato massimo &gt;70 kPa, turbo &gt;90 kPa, minimo &lt;25 kPa per entrambi. Picco non ricevuto non prova un guasto.</p>
+<h4 id="legacy-stepper">Motorino senza bypass — DDBC5704</h4>
+<p>Solo quando agisce direttamente sulla farfalla. Quadro acceso, motore spento, non toccare pedale o parti mobili. Tre unità di posizione, ritorno e rilascio. Se non confermati, non avviare; spegnere quadro e controllare posizione. Non è la scansione costruttore completa.</p>
+<h4 id="legacy-recurrence">Temperature dopo cancellazione — DAVP0011</h4>
+<p>Quadro acceso, motore spento, non avviare. Dopo conferma esplicita, registrare e cancellare tutti i guasti memorizzati; osservare ritorno per 10 s. Bit non osservato non prova assenza di guasto. Cancellazione irreversibile.</p>
+<h4 id="legacy-lambda">Sonda lambda</h4>
+<p>Motore caldo al minimo, ventilazione adeguata. Tensione in mV per almeno 5 s, estremi, circuito aperto/chiuso e stato guasto. Non usare soglie MEMS 2J; variazione non certifica la sonda.</p>
+<h4 id="legacy-crank">Segnale albero motore</h4>
+<p>Quadro acceso, motore spento. Avviare acquisizione e tentare avviamento normale; se non parte rilasciare entro 3 s. Confermare subito. Giri e segnale ricevuti insieme, parziali o non osservati; eventi brevi possono sfuggire. Non certifica sincronizzazione completa.</p>
+<h3 id="chapter-testbook-mems3">Test guidati TestBook — MEMS 3</h3>
+<p>Stesso accesso in Diagnostica automatica, connessione normale e misure recenti. Solo controlli passivi, nessun comando attuatore. Potenziometro: motore spento, corsa lenta andata e ritorno, variazione in mV; non applicare soglie MEMS 1.6/1.9. Altri controlli: temperature liquido/olio/aria (°C), MAP (kPa), farfalla (mV), giri/min, correzione lambda (%) e tensione (mV), tempi di carica due bobine (µs), scostamento giri grezzo (segno e unità ignoti). Dati mancanti non sostituiti. Nessun verdetto costruttore o prova attiva bobine. Necessaria validazione su ECU reale.</p>
 <h3 id="chapter-testbook-2j">Test guidati TestBook — MEMS 2J</h3>
 <p>In Diagnostica automatica selezionare Test guidati TestBook e la prova desiderata. Il pulsante è visibile ma disattivato nella presentazione offline MEMS 2J. Sono necessarie misure recenti; i comandi attivi richiedono una connessione normale MEMS 2J. Le quindici procedure valgono solo per questa generazione.</p>
 <p>Veicolo fermo, freno di stazionamento inserito, folle o P, area ventilata. Non guidare. Test incompleto: nessuna conclusione.</p>
