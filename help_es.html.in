@@ -220,6 +220,8 @@ small{color:#aebcc5}
 <h2 id="chapter-18">18. Familias ECU admitidas</h2>
 <p>Manager admite Rover MEMS <b>1.2, 1.3, 1.6, 1.9, 2J y 3</b>. Pulse <b>Conectar</b>; las funciones disponibles dependen de la ECU conectada. Queda pendiente la validación física de las familias más recientes.</p>
 <div class="tip"><b>Inmovilizador Lucas 5AS:</b> en <b>Otros calculadores</b>, pulse <b>Conectar</b> y después <b>Leer estados</b> o <b>Seguimiento en directo</b>. Las pruebas del claxon, LED y luces de emergencia piden una confirmación que explica su efecto. Puede guardar el registro. Falta validar el hardware; la programación de mandos aún no está disponible.</div>
+<h3 id="5as-remote-operation-check">Comprobación tras armado o desarmado</h3>
+<p>En un vehículo con 5AS, Probar tras armado y Probar tras desarmado abren una prueba guiada con el mando asociado y el motor parado, seguida de una lectura de la ECU del motor si hay comunicación. Solo se muestran los datos recibidos. La pérdida de conexión o el nivel instantáneo de señal no demuestran el estado del inmovilizador. El programa no cambia la configuración de seguridad. No aplicable a MEMS 1.3 sin 5AS. Se requiere validación en hardware.</p>
 <h2 id="chapter-19">19. Guía básica de diagnóstico</h2>
 <table>
 <tr><th>Síntoma</th><th>Comprobaciones</th></tr>

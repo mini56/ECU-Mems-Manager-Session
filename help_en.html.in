@@ -235,6 +235,8 @@ small{color:#aebcc5}
 <h2 id="chapter-18">18. Supported ECU families</h2>
 <p>Manager supports Rover MEMS <b>1.2, 1.3, 1.6, 1.9, 2J and 3</b>. Press <b>Connect</b>; available functions depend on the connected ECU. Hardware validation of the newer families remains outstanding.</p>
 <div class="tip"><b>Lucas 5AS immobiliser:</b> open <b>Other control units</b>, choose <b>Connect</b>, then <b>Read status</b> or <b>Live monitoring</b>. Horn, LED and hazard-light tests require confirmation explaining their effect. <b>Save diagnostic log</b> records the exchange. Physical testing is pending; remote pairing is not yet available.</div>
+<h3 id="5as-remote-operation-check">Check after arming or disarming</h3>
+<p>On a 5AS-equipped vehicle, Test after arming and Test after disarming open a guided check using the paired remote with the engine stopped, followed by an engine ECU read if communication is available. The read reports only received data. Connection loss or instantaneous signal level does not prove immobiliser state. The program does not change security configuration. Not applicable to MEMS 1.3 without 5AS. Hardware validation is required.</p>
 <h2 id="chapter-19">19. Basic diagnostic guidance</h2>
 <table>
 <tr><th>Symptom</th><th>Checks</th></tr>

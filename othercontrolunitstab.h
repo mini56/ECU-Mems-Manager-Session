@@ -396,8 +396,8 @@ public:
         // Engine ECU status uses the main connection, not the Lucas 5AS port.
         QObject::connect(m_engineImmobiliserTest,&QPushButton::clicked,this,[this](){testEngineImmobiliser();});
         QObject::connect(m_engineImmobiliserAssociate,&QPushButton::clicked,this,[this](){associateEngineImmobiliser();});
-        QObject::connect(m_engineImmobiliserEnable,&QPushButton::clicked,this,[this](){reservedEngineImmobiliserCommand(true);});
-        QObject::connect(m_engineImmobiliserDisable,&QPushButton::clicked,this,[this](){reservedEngineImmobiliserCommand(false);});
+        QObject::connect(m_engineImmobiliserEnable,&QPushButton::clicked,this,[this](){testEngineImmobiliser(1);});
+        QObject::connect(m_engineImmobiliserDisable,&QPushButton::clicked,this,[this](){testEngineImmobiliser(0);});
         if(m_engine){
             QObject::connect(m_engine.data(),&MEMSInterface::discrete2JTestFinished,this,
                 [this](quint64 token,int id,const QVariantMap &report){
@@ -462,29 +462,22 @@ public:
         m_engineImmobiliserAssociate->setText(I18n::text(297761001));
         m_engineImmobiliserAssociate->setToolTip(I18n::text(297761002));
         m_engineImmobiliserEnable->setText(immobiliserText(
-            "Activer l’antidémarrage","Enable immobiliser",
-            "Wegfahrsperre aktivieren","Attivare immobilizzatore",
-            "Activar inmovilizador","Ativar imobilizador","Startonderbreker activeren","イモビライザー有効化"));
+            "Tester après armement","Test after arming","Nach Scharfschaltung prüfen","Test dopo inserimento",
+            "Probar tras armado","Testar após armar","Test na inschakelen","作動後の確認"));
         m_engineImmobiliserDisable->setText(immobiliserText(
-            "Désactiver l’antidémarrage","Disable immobiliser",
-            "Wegfahrsperre deaktivieren","Disattivare immobilizzatore",
-            "Desactivar inmovilizador","Desativar imobilizador","Startonderbreker deactiveren","イモビライザー無効化"));
-        m_engineImmobiliserEnable->setToolTip(immobiliserText(
-            "Commande d’activation non validée. Aucun envoi au calculateur.",
-            "Activation command not validated. Nothing is sent to the ECU.",
-            "Aktivierungsbefehl nicht validiert. Keine Übertragung an das Steuergerät.",
-            "Comando di attivazione non validato. Nessun invio alla ECU.",
-            "Comando de activación no validado. No se envía nada a la ECU.",
-            "Comando de ativação não validado. Nada é enviado à ECU.",
-            "Activeringsopdracht niet gevalideerd. Er wordt niets naar de ECU verzonden.","有効化コマンドは未検証です。ECUには送信しません。"));
-        m_engineImmobiliserDisable->setToolTip(immobiliserText(
-            "Emplacement réservé. Aucune commande raccordée.",
-            "Reserved control. No command connected.",
-            "Reservierte Schaltfläche. Kein Befehl verbunden.",
-            "Controllo riservato. Nessun comando collegato.",
-            "Control reservado. Ningún comando conectado.",
-            "Controlo reservado. Nenhum comando ligado.",
-            "Gereserveerde bediening. Geen opdracht gekoppeld.","予約項目。コマンドは接続されていません。"));
+            "Tester après désarmement","Test after disarming","Nach Entschärfung prüfen","Test dopo disinserimento",
+            "Probar tras desarmado","Testar após desarmar","Test na uitschakelen","解除後の確認"));
+        const QString remoteHelp=immobiliserText(
+            "Pour un véhicule équipé du 5AS : utilisez la télécommande associée, puis effectuez la lecture du calculateur. Le test ne modifie pas sa configuration de sécurité. Un niveau de signal ou une perte de communication ne confirme pas à lui seul l’état de l’antidémarrage.",
+            "For a 5AS-equipped vehicle: use the paired remote, then read the ECU. The test does not change security configuration. A signal level or communication loss alone does not confirm immobiliser state.",
+            "Bei Fahrzeugen mit 5AS: zugeordnete Fernbedienung verwenden und danach Steuergerät auslesen. Der Test ändert keine Sicherheitskonfiguration. Ein Signalpegel oder Kommunikationsverlust allein bestätigt den Zustand nicht.",
+            "Per veicoli con 5AS: usare il telecomando associato, poi leggere la ECU. Il test non modifica la configurazione di sicurezza. Il livello del segnale o la perdita di comunicazione non confermano da soli lo stato.",
+            "Para vehículos con 5AS: use el mando asociado y lea la ECU. La prueba no cambia la configuración de seguridad. Un nivel de señal o la pérdida de comunicación por sí solos no confirman el estado.",
+            "Para veículos com 5AS: usar o comando associado e ler a ECU. O teste não altera a configuração de segurança. O nível do sinal ou a perda de comunicação por si só não confirma o estado.",
+            "Voor voertuigen met 5AS: gebruik de gekoppelde afstandsbediening en lees de ECU uit. De test wijzigt geen beveiligingsconfiguratie. Alleen een signaalniveau of communicatieverlies bevestigt de toestand niet.",
+            "5AS搭載車では登録済みリモコンを操作してからECUを読み出します。セキュリティ設定は変更しません。信号レベルや通信切断だけでは状態を確認できません。");
+        m_engineImmobiliserEnable->setToolTip(remoteHelp);
+        m_engineImmobiliserDisable->setToolTip(remoteHelp);
         m_5asLive->setText(I18n::text(m_5asLiveActive?16941:16940));
         m_5asHorn->setText(I18n::text(16924));
         m_5asLed->setText(I18n::text(16925));
@@ -985,8 +978,8 @@ private:
         m_engineImmobiliserTest->setEnabled(false);
         root->addWidget(m_engineImmobiliserTest);
 
-        // Separate reserved controls; neither sends a security configuration command.
-        // The existing status observation remains independent and fully functional.
+        // Assisted remote-operation checks; no security-configuration write.
+        // Keep the independent status observation available.
         auto *securityControls=new QHBoxLayout;
         securityControls->setSpacing(5);
         m_engineImmobiliserEnable=new QPushButton(parent);
@@ -1111,32 +1104,12 @@ private:
         // No second PC connection or known firmware is required: the 5AS
         // communicates with the engine ECU on its existing physical line.
         m_engineImmobiliserAssociate->setEnabled(available&&!m_plipLearning&&!m_5asBusy);
-        // Reserved Enable/Disable controls become available as soon as the
-        // engine ECU connection is usable; the command itself remains
-        // unvalidated and nothing is transmitted to the ECU.
-        m_engineImmobiliserEnable->setEnabled(available);
-        m_engineImmobiliserDisable->setEnabled(available);
-    }
-    void reservedEngineImmobiliserCommand(bool enable)
-    {
-        if(!engineImmobiliserConnected())return;
-        const auto tr=immobiliserText;
-        const QString title=enable
-            ?tr("Activer l’antidémarrage","Enable immobiliser","Wegfahrsperre aktivieren",
-                "Attivare immobilizzatore","Activar inmovilizador","Ativar imobilizador",
-                "Startonderbreker activeren","イモビライザー有効化")
-            :tr("Désactiver l’antidémarrage","Disable immobiliser","Wegfahrsperre deaktivieren",
-                "Disattivare immobilizzatore","Desactivar inmovilizador","Desativar imobilizador",
-                "Startonderbreker desactiver","イモビライザー無効化");
-        QMessageBox::warning(this,title,tr(
-            "Commande non validée : aucun protocole d’activation/désactivation confirmé pour ce calculateur. Rien n’est envoyé à l’ECU. Utilisez le test d’état pour observer la sécurité actuelle.",
-            "Command not validated: no confirmed enable/disable protocol exists for this ECU. Nothing is sent to the ECU. Use the status test to observe the current security state.",
-            "Befehl nicht validiert: kein bestätigtes Aktivierungs-/Deaktivierungsprotokoll für dieses Steuergerät. Es wird nichts an die ECU gesendet. Verwenden Sie den Statustest, um den Sicherheitszustand zu beobachten.",
-            "Comando non validato: nessun protocollo di attivazione/disattivazione confermato per questa ECU. Nulla viene inviato alla ECU. Usare il test di stato per osservare la sicurezza attuale.",
-            "Comando no validado: no hay protocolo confirmado de activación/desactivación para esta ECU. No se envía nada a la ECU. Use la prueba de estado para observar la seguridad actual.",
-            "Comando não validado: nenhum protocolo de ativação/desativação confirmado para esta ECU. Nada é enviado à ECU. Use o teste de estado para observar a segurança atual.",
-            "Opdracht niet gevalideerd: geen bevestigd activeer-/deactiveerprotocol voor deze ECU. Er wordt niets naar de ECU verzonden. Gebruik de statustest om de huidige beveiligingsstatus te bekijken.",
-            "コマンドは未検証です。このECUには有効化/無効化の確認済みプロトコルがありません。ECUには何も送信しません。現在のセキュリティ状態はステータステストで確認してください。"));
+        // These are observations after normal remote operation, not
+        // configuration commands. The legacy read is also available
+        // without firmware recognition, for vehicles actually fitted with 5AS.
+        const bool remoteCheck=available||(idle&&m_engine&&m_engine->legacySignalReadAvailable());
+        m_engineImmobiliserEnable->setEnabled(remoteCheck);
+        m_engineImmobiliserDisable->setEnabled(remoteCheck);
     }
     void associateEngineImmobiliser()
     {
@@ -1149,9 +1122,24 @@ private:
         if(!m_engineImmobiliserToken)
             showEngineImmobiliserResult(QVariantMap{{QStringLiteral("association"),true}});
     }
-    void testEngineImmobiliser()
+    void testEngineImmobiliser(int remoteOperation=-1)
     {
         if(!m_engine||m_engineImmobiliserToken||m_legacySignalToken)return;
+        QString prefix;
+        if(remoteOperation>=0){
+            const auto operation=remoteOperation==1?immobiliserText(
+                "Armement","Arming","Scharfschaltung","Inserimento","Armado","Armar","Inschakelen","作動"):
+                immobiliserText("Désarmement","Disarming","Entschärfung","Disinserimento","Desarmado","Desarmar","Uitschakelen","解除");
+            prefix=operation+QStringLiteral(" — ")+immobiliserText(
+                "Sur un véhicule équipé du 5AS, effectuez l’opération normale avec votre télécommande associée, moteur arrêté. Confirmez uniquement après cette action. Si la connexion disparaît, le résultat reste indéterminé. Aucun changement de configuration n’est envoyé.",
+                "On a 5AS-equipped vehicle, perform the normal operation with your paired remote, engine stopped. Confirm only afterwards. If the connection is lost, the result remains undetermined. No configuration change is sent.",
+                "Bei einem Fahrzeug mit 5AS den normalen Vorgang mit der zugeordneten Fernbedienung bei abgestelltem Motor ausführen. Erst danach bestätigen. Bei Verbindungsverlust bleibt das Ergebnis unbestimmt. Keine Konfigurationsänderung wird gesendet.",
+                "Su un veicolo con 5AS eseguire l’operazione normale con il telecomando associato, a motore spento. Confermare solo dopo. Se la connessione cade, il risultato resta indeterminato. Nessuna modifica di configurazione viene inviata.",
+                "En un vehículo con 5AS, realice la operación normal con el mando asociado y el motor parado. Confirme después. Si se pierde la conexión, el resultado queda indeterminado. No se envían cambios de configuración.",
+                "Num veículo com 5AS, efetuar a operação normal com o comando associado e o motor parado. Confirmar depois. Se a ligação se perder, o resultado fica indeterminado. Não é enviada alteração de configuração.",
+                "Voer bij een voertuig met 5AS de normale handeling uit met de gekoppelde afstandsbediening en uitgeschakelde motor. Bevestig pas daarna. Bij verbindingsverlies blijft het resultaat onbepaald. Er wordt geen configuratiewijziging verzonden.",
+                "5AS搭載車でエンジンを停止し、登録済みリモコンで通常の操作を行ってから確認してください。接続が失われた場合は判定不能です。設定変更は送信しません。")+QStringLiteral("\n\n");
+        }
         if(m_engine->legacySignalReadAvailable()){
             const auto family=m_engine->ecuFamily();
             const QString title=family==MemsEcuFamily::Mems19?QStringLiteral("MEMS 1.9"):QStringLiteral("MEMS 1.3 / 1.6");
@@ -1165,7 +1153,7 @@ private:
                 "Motor parado. Mantenha a alimentação e a comunicação da ECU. A leitura utiliza o modo de diagnóstico existente. Depois será tentada a reconexão à ECU do motor.",
                 "Motor uit. Behoud de voeding en communicatie van de ECU. Deze uitlezing gebruikt de bestaande diagnosemodus. Daarna wordt geprobeerd de motor-ECU opnieuw te verbinden.",
                 "エンジン停止。ECUの電源と通信を維持してください。既存の診断モードで読み出しを行います。読み出し後にエンジンECUへの再接続を試みます。");
-            if(QMessageBox::question(this,title,instruction,
+            if(QMessageBox::question(this,title,prefix+instruction,
                 QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;
             if(m_engine&&m_engine->ecuFamily()==family&&EcuCommunicationLog::currentPath()==path&&
                 !m_engineImmobiliserToken&&!m_legacySignalToken)
@@ -1177,6 +1165,7 @@ private:
             return;
         }
         if(!engineImmobiliserConnected())return;
+        const QString path=EcuCommunicationLog::currentPath();
         const auto instruction=immobiliserText(
             "Moteur arrêté. Coupez le contact en conservant l’alimentation permanente du calculateur. Confirmez pour lire son état et tester le signal 5AS. Si la communication est perdue, aucun état ne sera déduit.",
             "Engine stopped. Switch the ignition off while keeping permanent ECU power. Confirm to read its status and test the 5AS signal. If communication is lost, no status will be inferred.",
@@ -1185,10 +1174,11 @@ private:
             "Motor parado. Quite el contacto manteniendo la alimentación permanente de la ECU. Confirme la lectura y la prueba de la señal 5AS. Si se pierde la comunicación, no se deducirá ningún estado.",
             "Motor parado. Desligue a ignição mantendo a alimentação permanente da ECU. Confirme a leitura e o teste do sinal 5AS. Se a comunicação se perder, nenhum estado será deduzido.",
             "Motor uit. Zet het contact uit met behoud van permanente ECU-voeding. Bevestig de uitlezing en de 5AS-signaaltest. Bij verbindingsverlies wordt geen status afgeleid.","エンジン停止。ECUの常時電源を維持したままイグニッションをOFFにしてください。確認すると状態を読み出し、5AS信号をテストします。通信が失われた場合は状態を推定しません。");
-        if(QMessageBox::question(this,QStringLiteral("MEMS 2J"),instruction,
+        if(QMessageBox::question(this,QStringLiteral("MEMS 2J"),prefix+instruction,
             QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;
-        if(engineImmobiliserConnected()&&!m_engineImmobiliserToken)
-            m_engineImmobiliserToken=m_engine->request2JImmobiliserStatus(EcuCommunicationLog::currentPath());
+        if(engineImmobiliserConnected()&&!m_engineImmobiliserToken&&!m_legacySignalToken&&
+            EcuCommunicationLog::currentPath()==path)
+            m_engineImmobiliserToken=m_engine->request2JImmobiliserStatus(path);
         refreshEngineImmobiliserButton();
         if(!m_engineImmobiliserToken)showEngineImmobiliserResult(QVariantMap{});
     }
