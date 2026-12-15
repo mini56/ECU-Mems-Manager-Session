@@ -1985,7 +1985,7 @@ static void runLegacyHotAdjustment(QWidget *parent,MEMSInterface *worker,const Q
     const int output=readOnly?16:5+index;
     QDialog pending(parent);pending.setWindowTitle(title);
     QVBoxLayout layout(&pending);
-    QLabel label(tb("Lecture, réglage, relecture…","Read, adjust, read back…","Lesen, einstellen, rücklesen…","Lettura, regolazione, rilettura…","Lectura, ajuste, relectura…","Leitura, ajuste, releitura…","Lezen, afstellen, teruglezen…","読取・調整・再読取…"),&pending);layout.addWidget(&label);
+    QLabel label(readOnly?tb("Lecture et comparaison…","Read and compare…","Lesen und vergleichen…","Lettura e confronto…","Lectura y comparación…","Leitura e comparação…","Lezen en vergelijken…","読取・比較中…"):tb("Lecture, réglage, relecture…","Read, adjust, read back…","Lesen, einstellen, rücklesen…","Lettura, regolazione, rilettura…","Lectura, ajuste, relectura…","Leitura, ajuste, releitura…","Lezen, afstellen, teruglezen…","読取・調整・再読取…"),&pending);layout.addWidget(&label);
     QDialogButtonBox buttons(QDialogButtonBox::Cancel,&pending);layout.addWidget(&buttons);
     quint64 token=0;QVariantMap report;bool received=false;
     QObject::connect(&buttons,&QDialogButtonBox::rejected,&pending,[&](){if(token)worker->cancelLegacySignalRead(token);buttons.setEnabled(false);});
