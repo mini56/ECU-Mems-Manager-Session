@@ -220,5 +220,17 @@ int main(){
     MapTransient open;open.add(true,35,800,true,true,false,1000);open.add(true,35,800,true,true,false,1300);open.add(true,70,1000,false,true,false,1600);assert(!open.start(1600));
     MapTransient lost;lost.add(true,35,800,true,true,false,1000);lost.add(false,0,800,true,false,false,1300);assert(lost.interrupted);
     MapTransient stop;stop.add(true,35,800,true,true,false,1000);stop.add(true,100,0,true,true,false,1300);assert(stop.interrupted);
+    StructuredRange mems3Temp;mems3Temp.begin(10);
+    mems3Temp.add(2630,10,1000);assert(mems3Temp.raw.count==0);
+    mems3Temp.add(2630,11,1000);mems3Temp.add(2730,12,1300);mems3Temp.add(2830,13,1600);
+    assert(mems3Temp.ready(1600)&&mems3Temperature(unsigned(mems3Temp.raw.low))==-10.0&&mems3Temperature(unsigned(mems3Temp.raw.high))==10.0);
+    mems3Temp.add(65535,13,1700);assert(mems3Temp.raw.count==3&&mems3Temp.raw.high==2830);
+    assert(!mems3Temp.ready(4601)&&mems3Pressure(9500)==95.0);
+    mems3Temp.add(65536,14,1800);assert(mems3Temp.interrupted);
+    StructuredRange mems3Gap;mems3Gap.begin(0);mems3Gap.add(2630,1,1000);mems3Gap.add(2730,2,4001);assert(mems3Gap.interrupted);
+    MapTransient queuedMap;queuedMap.add(true,35,800,true,true,false,1000);queuedMap.add(true,35,800,true,true,false,1300);queuedMap.add(true,35,800,true,true,false,1600);
+    assert(queuedMap.start(1800));queuedMap.add(true,99,4000,false,true,false,1700);assert(queuedMap.pressure.count==0);
+    queuedMap.add(true,90,3600,false,true,false,1900);queuedMap.add(true,20,2500,true,true,false,2200);queuedMap.add(true,35,800,true,true,false,2500);
+    assert(queuedMap.ready(2500)&&queuedMap.pressure.high==90);
     std::cout<<"SESSION_222_PASSIVE_SENSOR_OBSERVATIONS_OK\n";
 }
