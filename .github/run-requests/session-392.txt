@@ -1,0 +1,3 @@
+Compilation SESSION 392 x64 et Setup prive autorisee le 15/12/2026.
+Correction assertion de journal obsolette du RUN 391 et mise a jour de l'aide huit langues ; controles cumulatifs conserves.
+Sources : cfa5dc92f6caef221fb140b3b1c5793eedc5b521. Version 1.3.92. Aucune publication.
