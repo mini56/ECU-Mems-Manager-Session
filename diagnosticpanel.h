@@ -34,7 +34,8 @@ public:
                       const Mems16Na::SessionEvidence *ordinaryEvidence = nullptr);
     void setEcuId(const QByteArray &id);
     void refreshFaultTextColors();
-    // The IA consumes the same report, not a competing set of diagnostic rules.
+    // The IA consumes the same decoded evidence, not a competing set of diagnostic rules.
+    QString formattedDiagnosticReport() const;
     QString naDiagnosticReport() const { return m_coolantFresh.isValid()&&m_coolantFresh.elapsed()<=3000&&m_naEvidence.identifiedProfile()?buildNaReport():QString(); }
     QString structuredDiagnosticReport() const { return m_showing2J&&diagnosticFresh()?buildReport():QString(); }
     QString receivedDiagnosticReport() const { return diagnosticFresh()?buildReport():QString(); }
@@ -87,8 +88,10 @@ private:
     void rebuildStructured(bool offline=false);
     bool diagnosticFresh() const;
     void refreshExportButton();
+    void captureReport(const QString &technical);
+    QString m_reportOriginDirectory,m_reportAppendixTitle,m_reportStaleText;
     void addCheck(const QString &name, const QString &value,
-                  const QString &state, const QString &advice);
+                  const QString &state, const QString &advice,const QString &reportKey=QString());
     QString buildReport() const;
     static QString hexByte(quint8 v);
 };

@@ -1,5 +1,8 @@
 #include "legacyhotidle.h"
 #include "diagnosticpanel.h"
+#include "diagnosticreportfile.h"
+#include "mems_structured_display.h"
+#include <QRegularExpression>
 
 #include <QDateTime>
 #include <QTimer>
@@ -45,6 +48,7 @@
 #include <QTextCursor>
 #define tr I18n::text
 static QString tb(const char *,const char *,const char *,const char *,const char *,const char *,const char *,const char *);
+namespace { constexpr int ReportKeyRole=Qt::UserRole+119; }
 
 namespace {
 // Keep the native group-box title and its existing theme styling.
@@ -246,6 +250,9 @@ void DiagnosticPanel::endNaSession()
     m_status->setText(I18n::text(6803));
     m_score->setText(I18n::text(6804));
     m_report->clear();
+    m_reportOriginDirectory.clear();
+    m_reportAppendixTitle.clear();
+    m_reportStaleText.clear();
     m_report->setExtraSelections({});
     refreshExportButton();
 }
@@ -265,11 +272,12 @@ void DiagnosticPanel::refreshExportButton()
 }
 
 void DiagnosticPanel::addCheck(const QString &name, const QString &value,
-                               const QString &state, const QString &advice)
+                               const QString &state, const QString &advice,const QString &reportKey)
 {
     int row = m_checks->rowCount();
     m_checks->insertRow(row);
     m_checks->setItem(row, 0, new QTableWidgetItem(name));
+    m_checks->item(row,0)->setData(ReportKeyRole,reportKey);
     m_checks->setItem(row, 1, new QTableWidgetItem(value));
     m_checks->setItem(row, 2, new QTableWidgetItem(state));
     m_checks->setItem(row, 3, new QTableWidgetItem(advice));
@@ -299,7 +307,7 @@ void DiagnosticPanel::refreshFaultTextColors()
     // only a foreground selection, without changing its text or the export.
     QList<QTextEdit::ExtraSelection> selections;
     const QString report=m_report->toPlainText();
-    int from=0;
+    int from=m_reportAppendixTitle.isEmpty()?0:qMax(0,report.indexOf(m_reportAppendixTitle));
     auto color=[&](int start,int length){
         if(start<0||length<=0)return;
         QTextEdit::ExtraSelection selection;
@@ -312,7 +320,8 @@ void DiagnosticPanel::refreshFaultTextColors()
     for(int row=0;row<m_checks->rowCount();++row){
         QStringList fields;
         for(int col=0;col<4;++col)if(auto *item=m_checks->item(row,col))fields<<item->text();
-        const QString line=fields.join(QStringLiteral(" | "));
+        QString line=fields.join(QStringLiteral(" | "));
+        if(!m_reportStaleText.isEmpty())line.replace(QStringLiteral(" — ")+m_reportStaleText,QStringLiteral(" *"));
         const int start=report.indexOf(line,from);
         if(start<0)continue;
         if(m_checks->item(row,2)->data(FaultTextPresentation::FaultRole).toBool())color(start,line.size());
@@ -594,7 +603,7 @@ void DiagnosticPanel::rebuild(const mems_data &d)
     m_score->setText(I18n::text(6874) /* EN: Diagnostics : %1  |  %2 anomaly(s), %3 warning(s) */.arg(level).arg(issues).arg(warnings));
     m_status->setText(I18n::text(6875) /* EN: Last analysis : %1  |  score interne=%2 */
                       .arg(QDateTime::currentDateTime().toString("dd/MM/yyyy hh:mm:ss")).arg(total));
-    m_report->setPlainText(buildReport());
+    captureReport(buildReport());
     refreshFaultTextColors();
 }
 
@@ -684,33 +693,186 @@ QString DiagnosticPanel::buildReport() const
     return lines.join(QLatin1Char('\n'));
 }
 
+namespace {
+enum ReportGroup { ReportFaults, ReportSensors, ReportInjection, ReportIgnition, ReportActuators, ReportStarting, ReportOther, ReportGroupCount };
+bool reportNamed(const QString &name,std::initializer_list<int> ids)
+{
+    for(int id:ids)if(name==I18n::text(id))return true;
+    return false;
+}
+int reportGroup(const QString &key,const QString &name)
+{
+    if(key==QStringLiteral("report_dtc")||name.startsWith(QStringLiteral("DTC"))||
+       name==QStringLiteral("7D/10")||reportNamed(name,{6813,297419742,2982225}))return ReportFaults;
+    if(key==QStringLiteral("report_starting")||key==QStringLiteral("rpm")||
+       key==QStringLiteral("primary_sync")||key==QStringLiteral("secondary_sync")||
+       key==QStringLiteral("engine_cranking")||key==QStringLiteral("engine_started")||
+       key==QStringLiteral("sync_loss_logged")||reportNamed(name,{6827}))return ReportStarting;
+    // Keep the main report selective: raw words, calibration references,
+    // undocumented keys and internal strategy details remain in the annex.
+    if(key==QStringLiteral("report_injection_comparison")||
+       key.startsWith(QStringLiteral("injection_calculated"))||
+       key.startsWith(QStringLiteral("injection_electrical"))||
+       key==QStringLiteral("lambda_feedback_percent")||key==QStringLiteral("lambda_other_correction_percent")||
+       key==QStringLiteral("closed_loop")||reportNamed(name,{6845,29029,29055}))return ReportInjection;
+    if(key==QStringLiteral("report_coil_comparison")||
+       (key.startsWith(QStringLiteral("coil"))&&(key.endsWith(QStringLiteral("_ms"))||key.endsWith(QStringLiteral("_us"))))||
+       key==QStringLiteral("ignition_advance_deg")||key==QStringLiteral("ignition_correction_deg")||
+       reportNamed(name,{6857,6643}))return ReportIgnition;
+    if(key==QStringLiteral("idle_steps")||key==QStringLiteral("rpm_error")||
+       key==QStringLiteral("idle_target_correction_rpm")||key==QStringLiteral("purge_requested_percent")||
+       key.startsWith(QStringLiteral("output_request_"))||reportNamed(name,{6859,6861,29025,29030,29031}))return ReportActuators;
+    if(key==QStringLiteral("coolant_c")||key==QStringLiteral("intake_c")||key==QStringLiteral("oil_c")||
+       key==QStringLiteral("ambient_c")||key==QStringLiteral("fuel_temp_c")||
+       key==QStringLiteral("map_kpa")||key==QStringLiteral("throttle_deg")||key==QStringLiteral("throttle_mv")||
+       key==QStringLiteral("battery_v")||key==QStringLiteral("lambda_voltage_v")||key==QStringLiteral("lambda_mv")||
+       reportNamed(name,{6819,2971903,6831,6835,6838,29027,29046,29047}))return ReportSensors;
+    return ReportOther;
+}
+QString reportHeading(int group)
+{
+    switch(group){
+    case ReportFaults:return tb("Défauts et points à contrôler","Faults and checks","Fehler und Prüfpunkte","Guasti e controlli","Fallos y comprobaciones","Avarias e verificações","Storingen en controles","故障と点検項目");
+    case ReportSensors:return tb("Capteurs et alimentation","Sensors and power supply","Sensoren und Versorgung","Sensori e alimentazione","Sensores y alimentación","Sensores e alimentação","Sensoren en voeding","センサーと電源");
+    case ReportInjection:return tb("Injection et richesse","Injection and mixture","Einspritzung und Gemisch","Iniezione e miscela","Inyección y mezcla","Injeção e mistura","Injectie en mengsel","噴射と混合気");
+    case ReportIgnition:return tb("Allumage","Ignition","Zündung","Accensione","Encendido","Ignição","Ontsteking","点火");
+    case ReportActuators:return tb("Actionneurs et ralenti — états reçus","Actuators and idle — received states","Aktuatoren und Leerlauf — empfangene Zustände","Attuatori e minimo — stati ricevuti","Actuadores y ralentí — estados recibidos","Atuadores e ralenti — estados recebidos","Actuatoren en stationair — ontvangen toestanden","アクチュエーターとアイドル — 受信状態");
+    case ReportStarting:return tb("Démarrage et synchronisation","Starting and synchronization","Start und Synchronisation","Avviamento e sincronizzazione","Arranque y sincronización","Arranque e sincronização","Starten en synchronisatie","始動と同期");
+    default:return QString();
+    }
+}
+QString reportFieldLabel(const QString &key,const QString &name,bool mems3)
+{
+    if(key.isEmpty()||key!=name)return name;
+    for(const auto list:{MemsStructuredDisplay::fields(mems3),MemsStructuredDisplay::additional2JFields()})
+        for(int i=0;i<list.count;++i){
+            const auto &f=list.rows[i];
+            if(key==QString::fromLatin1(f.key))
+                return mems3&&f.label?I18n::text(f.label):I18n::mems2JFieldLabel(key,f.label,f.rawLabel);
+        }
+    return name;
+}
+}
+void DiagnosticPanel::captureReport(const QString &technical)
+{
+    m_reportOriginDirectory=EcuCommunicationLog::currentDirectory();
+    m_reportStaleText=I18n::text(2974001);
+    m_reportAppendixTitle=tb("ANNEXE TECHNIQUE — relevé intégral","TECHNICAL APPENDIX — complete record","TECHNISCHER ANHANG — vollständiger Datensatz","APPENDICE TECNICA — registrazione integrale","ANEXO TÉCNICO — registro completo","ANEXO TÉCNICO — registo integral","TECHNISCHE BIJLAGE — volledig verslag","技術付録 — 全記録");
+    QStringList groups[ReportGroupCount];
+    QStringList attention;
+    const QRegularExpression datePrefix(QStringLiteral("^\\d{2}/\\d{2}/\\d{4} \\d{2}:\\d{2}:\\d{2}"));
+    const auto heading=tb("RAPPORT DE DIAGNOSTIC AUTOMOBILE","VEHICLE DIAGNOSTIC REPORT","FAHRZEUGDIAGNOSEBERICHT","RAPPORTO DI DIAGNOSI AUTO","INFORME DE DIAGNÓSTICO DEL VEHÍCULO","RELATÓRIO DE DIAGNÓSTICO AUTOMÓVEL","VOERTUIGDIAGNOSERAPPORT","車両診断レポート");
+    QStringList lines{heading,QString(heading.size(),QLatin1Char('=')),
+        technical.section(QLatin1Char('\n'),0,1),
+        m_score->text(),QString(),
+        tb("* = donnée non actualisée ; date de chaque mesure dans l’annexe. Une absence de défaut signalé ne garantit pas l’absence de panne.",
+           "* = stale reading; each measurement date is in the appendix. No reported fault does not guarantee fault-free operation.",
+           "* = nicht aktueller Messwert; Einzelzeitpunkte im Anhang. Kein gemeldeter Fehler garantiert keine Fehlerfreiheit.",
+           "* = misura non aggiornata; data di ogni misura in appendice. Nessun guasto segnalato non garantisce assenza di guasti.",
+           "* = medición no actualizada; fecha de cada medida en el anexo. Ningún fallo indicado no garantiza ausencia de averías.",
+           "* = medição não atualizada; data de cada medida no anexo. Ausência de avaria assinalada não garante ausência de falhas.",
+           "* = niet-actuele meting; meetdatums in de bijlage. Geen gemelde storing garandeert geen storingsvrije werking.",
+           "* = 未更新の測定値。各測定日時は付録に記載。故障表示なしでも故障がないとは限りません。")};
+    // Keep the existing ECU interpretations and diagnostic states. Do not
+    // derive a new DTC, a physical actuator result or a universal threshold.
+    for(int row=0;row<m_checks->rowCount();++row){
+        const auto *nameItem=m_checks->item(row,0),*valueItem=m_checks->item(row,1),
+                   *stateItem=m_checks->item(row,2),*adviceItem=m_checks->item(row,3);
+        if(!nameItem||!valueItem||!stateItem||!adviceItem)continue;
+        const QString name=nameItem->text(),key=nameItem->data(ReportKeyRole).toString(),
+            value=valueItem->text(),state=stateItem->text(),advice=adviceItem->text();
+        const int group=reportGroup(key,name);
+        const bool fault=stateItem->data(FaultTextPresentation::FaultRole).toBool();
+        const bool warning=state==I18n::text(6801)||state==I18n::text(6855);
+        if(group==ReportOther&&!fault&&!warning)continue;
+        const bool stale=state.contains(m_reportStaleText);
+        const bool dated=datePrefix.match(state).hasMatch();
+        const QString label=reportFieldLabel(key,name,m_showing2J&&m_structuredEcuName==QStringLiteral("MEMS 3"));
+        // In the main body use the actual fault description, not a raw
+        // register dump. The original code and value are in the annex.
+        const bool rawDtc=group==ReportFaults&&key!=QStringLiteral("report_dtc")&&
+            (name.startsWith(QStringLiteral("DTC"))||name==QStringLiteral("7D/10")||name==I18n::text(6813));
+        QString line=QStringLiteral("- ")+label;
+        if(!rawDtc&&!value.isEmpty())line+=QStringLiteral(" : ")+value;
+        if(stale)line+=QStringLiteral(" *");
+        if(!dated&&!state.isEmpty()&&state!=m_reportStaleText)line+=QStringLiteral(" — ")+state;
+        if((group==ReportFaults||fault||warning||key.startsWith(QStringLiteral("report_")))&&!advice.isEmpty()){
+            // Retain full help/detail in the appendix, but make each main
+            // entry readable even when its diagnostic guidance is multiline.
+            QString detail=advice;
+            detail.replace(QLatin1Char('\n'),QStringLiteral("\n  "));
+            line+=QStringLiteral("\n  ")+detail;
+        }
+        if(group==ReportFaults||fault||warning)attention<<line;
+        if(group!=ReportOther&&group!=ReportFaults)groups[group]<<line;
+    }
+    const auto unavailable=tb("Aucune information exploitable dans ce relevé.","No usable information in this record.","Keine auswertbaren Angaben in diesem Datensatz.","Nessuna informazione utilizzabile in questo rilevamento.","Sin información utilizable en este registro.","Sem informação utilizável neste registo.","Geen bruikbare informatie in dit verslag.","この記録に利用可能な情報がありません。");
+    lines<<QString()<<reportHeading(ReportFaults)<<QStringLiteral("----------------------------------------");
+    if(attention.isEmpty())lines<<unavailable;else lines<<attention;
+    for(int g=ReportSensors;g<ReportOther;++g){
+        lines<<QString()<<reportHeading(g)<<QStringLiteral("----------------------------------------");
+        if(groups[g].isEmpty())lines<<unavailable;else lines<<groups[g];
+    }
+    lines<<QString()<<tb("CONCLUSIONS","CONCLUSIONS","SCHLUSSFOLGERUNGEN","CONCLUSIONI","CONCLUSIONES","CONCLUSÕES","CONCLUSIES","結論")
+         <<tb("Vérifier les défauts et les points signalés avant tout remplacement. Les états de commande ne prouvent pas le fonctionnement physique. Consulter les journaux de session pour les essais actifs et l’annexe pour les données non résumées.",
+               "Check reported faults and observations before replacing parts. Command states do not prove physical operation. See session logs for active tests and the appendix for data not summarized.",
+               "Gemeldete Fehler und Prüfpunkte vor Teiletausch prüfen. Befehlszustände beweisen keine physische Funktion. Aktive Tests siehe Sitzungsprotokoll, weitere Daten im Anhang.",
+               "Verificare guasti e osservazioni prima di sostituire componenti. Gli stati dei comandi non provano il funzionamento fisico. Consultare i registri per le prove attive e l’appendice per gli altri dati.",
+               "Comprobar fallos y observaciones antes de sustituir piezas. Los estados de mando no prueban el funcionamiento físico. Consultar registros de sesión para pruebas activas y anexo para otros datos.",
+               "Verificar avarias e observações antes de substituir peças. Estados de comando não provam funcionamento físico. Consultar registos de sessão para testes ativos e anexo para outros dados.",
+               "Controleer gemelde storingen en waarnemingen vóór vervanging. Opdrachttoestanden bewijzen geen fysieke werking. Zie sessielogboeken voor actieve tests en de bijlage voor overige gegevens.",
+               "部品交換前に故障表示と観測結果を確認してください。指令状態は実作動を証明しません。作動試験はセッションログ、その他のデータは付録を参照してください。");
+    QString appendix=technical;
+    if(!m_reportStaleText.isEmpty())appendix.replace(QStringLiteral(" — ")+m_reportStaleText,QStringLiteral(" *"));
+    lines<<QString()<<m_reportAppendixTitle<<QStringLiteral("========================================")<<appendix;
+    m_report->setPlainText(lines.join(QLatin1Char('\n')));
+}
+QString DiagnosticPanel::formattedDiagnosticReport() const
+{
+    // The preview and exported file share the same snapshot. A report that
+    // lost communication keeps its original values and stale warning.
+    return m_reportAppendixTitle.isEmpty()?QString():m_report->toPlainText();
+}
+
 void DiagnosticPanel::exportReport()
 {
     if(m_haveData&&!diagnosticFresh())invalidateCoolantTest(false);
-    if (!m_haveData) {
-        QMessageBox::information(this, I18n::text(6891) /* EN: Diagnostics */, I18n::text(6892) /* EN: No data to export. */);
-        return;
+    const QString snapshot=formattedDiagnosticReport();
+    if(snapshot.isEmpty()){
+        QMessageBox::information(this,I18n::text(6891),I18n::text(6892));return;
     }
-    const QString session=EcuCommunicationLog::currentDirectory();
+    // Freeze both report and session before opening the nested dialog.
+    // Automatic reconnection or a session rename must not mix two ECUs.
+    const QString origin=m_reportOriginDirectory;
+    const QString session=EcuCommunicationLog::resolveDirectory(origin);
+    const auto failure=[&](const QString &detail){
+        QMessageBox::warning(this,I18n::text(6895),I18n::text(6896)+QStringLiteral("\n")+detail);
+    };
     if(session.isEmpty()){
-        QMessageBox::warning(this,I18n::text(6895),I18n::text(6896));return;
-    }
-    const QString fileName = QFileDialog::getSaveFileName(this, I18n::text(6893) /* EN: Export report */,
-        QDir(session).filePath(QStringLiteral("diagnostic_mems_%1.txt").arg(QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd_hhmmss_zzz")))),
-        I18n::text(6894) /* EN: report texte (*.txt) */);
-    if (fileName.isEmpty()||!m_haveData) return;
-    const QString current=EcuCommunicationLog::currentDirectory();
-    if(current!=session || QDir::cleanPath(QFileInfo(fileName).absolutePath())!=QDir::cleanPath(session)){
-        QMessageBox::warning(this,I18n::text(6895),I18n::text(6896));return;
-    }
-    if(!diagnosticFresh())invalidateCoolantTest(false);
-    QFile file(fileName);
-    if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
-        QMessageBox::warning(this, I18n::text(6895) /* EN: Diagnostics */, I18n::text(6896) /* EN: Unable to write report. */);
+        failure(tb("Dossier d’origine du rapport introuvable.","Original report folder unavailable.","Ursprünglicher Berichtsordner nicht verfügbar.","Cartella originale del rapporto non disponibile.","Carpeta original del informe no disponible.","Pasta original do relatório indisponível.","Oorspronkelijke rapportmap niet beschikbaar.","レポートの元フォルダーが見つかりません。"));
         return;
     }
-    file.write(m_report->toPlainText().toUtf8());
-    file.close();
+    const QString suggested=QDir(session).filePath(QStringLiteral("diagnostic_mems_%1.txt").arg(QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd_hhmmss_zzz"))));
+    const QString fileName=QFileDialog::getSaveFileName(this,I18n::text(6893),suggested,I18n::text(6894),nullptr,QFileDialog::DontConfirmOverwrite);
+    if(fileName.isEmpty())return;
+    const QString resolved=EcuCommunicationLog::resolveDirectory(origin);
+    const QString selectedDir=QDir::cleanPath(QFileInfo(fileName).absolutePath());
+#ifdef Q_OS_WIN
+    const auto caseMode=Qt::CaseInsensitive;
+#else
+    const auto caseMode=Qt::CaseSensitive;
+#endif
+    if(resolved.isEmpty()||(selectedDir.compare(QDir::cleanPath(session),caseMode)!=0&&
+                            selectedDir.compare(QDir::cleanPath(resolved),caseMode)!=0)){
+        failure(tb("Le rapport doit rester dans son dossier de session d’origine.","The report must stay in its original session folder.","Der Bericht muss im ursprünglichen Sitzungsordner bleiben.","Il rapporto deve restare nella cartella della sessione originale.","El informe debe permanecer en la carpeta de su sesión original.","O relatório deve permanecer na pasta da sessão original.","Het rapport moet in de oorspronkelijke sessiemap blijven.","レポートは元のセッションフォルダーに保存してください。")+QStringLiteral("\n")+QDir::toNativeSeparators(resolved.isEmpty()?session:resolved));
+        return;
+    }
+    QString saved,error;
+    if(!DiagnosticReportFile::save(resolved,QFileInfo(fileName).fileName(),snapshot,&saved,&error)){
+        failure(QDir::toNativeSeparators(resolved)+QStringLiteral("\n")+error);return;
+    }
+    QMessageBox::information(this,I18n::text(6893),
+        tb("Rapport enregistré :","Report saved:","Bericht gespeichert:","Rapporto salvato:","Informe guardado:","Relatório guardado:","Rapport opgeslagen:","レポートを保存しました：")+QStringLiteral("\n")+QDir::toNativeSeparators(saved));
 }
 
 
@@ -801,7 +963,7 @@ void DiagnosticPanel::rebuildStructured(bool offline)
         addCheck(QStringLiteral("DTC"),faults.isEmpty()?QStringLiteral("--"):QString::number(faults.size())+QStringLiteral("+"),
                  I18n::text(29048),I18n::text(2982213));
         addPassiveChecks();addSensorObservations();
-        m_report->setPlainText(buildReport());
+        captureReport(buildReport());
         refreshFaultTextColors();
         return;
     }
@@ -851,7 +1013,7 @@ void DiagnosticPanel::rebuildStructured(bool offline)
                 QString reading=MemsStructuredSample::diagnosticNumberText2J(values.value(key));
                 if(unit==QStringLiteral("0/1"))reading=I18n::text(values.value(key).toBool()?29038:29039);
                 else if(!unit.isEmpty())reading+=QStringLiteral(" ")+unit;
-                addCheck(name,reading,stamp(key),QString::fromLatin1(f.packet));
+                addCheck(name,reading,stamp(key),QString::fromLatin1(f.packet),key);
             }
         // Automatic workshop assessment in the existing diagnostic table.
         // Do not mix channels from different packets or infer physical faults from commands.
@@ -866,7 +1028,8 @@ void DiagnosticPanel::rebuildStructured(bool offline)
                     tb("Comparaison des charges de bobines","Coil charge comparison","Vergleich Spulenladezeiten","Confronto carica bobine","Comparación carga de bobinas","Comparação carga de bobinas","Vergelijking bobinelaadtijden","コイル充電時間比較");
                 const auto result=spread.complete?QStringLiteral("n=%1 | min [%2]=%3 ms | max [%4]=%5 ms | Δ=%6 ms")
                     .arg(spread.count).arg(spread.minSlot).arg(spread.minimum,0,'f',3).arg(spread.maxSlot).arg(spread.maximum,0,'f',3).arg(spread.difference(),0,'f',3):QStringLiteral("--");
-                addCheck(title,result,spread.complete?observed:unavailable,guidance);
+                addCheck(title,result,spread.complete?observed:unavailable,guidance,
+                    injection?QStringLiteral("report_injection_comparison"):QStringLiteral("report_coil_comparison"));
             }
             const auto liveStart=starting(values,now);
             const bool historical=(liveStart==StartEvidence::Unavailable||liveStart==StartEvidence::NotCranking)&&m_workshopStart.at>0;
@@ -889,7 +1052,7 @@ void DiagnosticPanel::rebuildStructured(bool offline)
             const auto startStatus=historical?
                 tb("Dernière observation","Last observation","Letzte Beobachtung","Ultima osservazione","Última observación","Última observação","Laatste waarneming","前回の観察")+QStringLiteral(" — ")+QDateTime::fromMSecsSinceEpoch(m_workshopStart.at).toString(QStringLiteral("HH:mm:ss.zzz")):
                 startText==QStringLiteral("--")?unavailable:observed;
-            addCheck(tb("Diagnostic du démarrage","Starting diagnosis","Startdiagnose","Diagnosi avviamento","Diagnóstico de arranque","Diagnóstico de arranque","Startdiagnose","始動診断"),startText,startStatus,advice);
+            addCheck(tb("Diagnostic du démarrage","Starting diagnosis","Startdiagnose","Diagnosi avviamento","Diagnóstico de arranque","Diagnóstico de arranque","Startdiagnose","始動診断"),startText,startStatus,advice,QStringLiteral("report_starting"));
         }
         // A matching advertised calibration name only selects documentary
         // reference values; it never confirms the ECU's calibration bytes.
@@ -922,7 +1085,7 @@ void DiagnosticPanel::rebuildStructured(bool offline)
         addCheck(it.key(),it.value().toString(),stamp(it.key()),
                  it.key().endsWith(QStringLiteral("_raw"))
                     ? I18n::text(2982218)
-                    : I18n::text(2982219));
+                    : I18n::text(2982219),it.key());
     }
     addCheck(family==QStringLiteral("MEMS 3")?I18n::text(2982220):
              I18n::text(2982221),
@@ -934,18 +1097,18 @@ void DiagnosticPanel::rebuildStructured(bool offline)
     for (const QString &fault : faults)
         addCheck(family==QStringLiteral("MEMS 3")?QStringLiteral("DTC MEMS 3"):
                  I18n::text(297419742),fault,
-                 currentFaultRead?I18n::text(2982211):I18n::text(2974001),I18n::text(2982224));
+                 currentFaultRead?I18n::text(2982211):I18n::text(2974001),I18n::text(2982224),QStringLiteral("report_dtc"));
     if(!currentFaultRead||!complete)
         addCheck(QStringLiteral("DTC"),QStringLiteral("--"),I18n::text(6849),I18n::text(29048));
     else if (faults.isEmpty()&&interpreted)
         addCheck(family==QStringLiteral("MEMS 3")?QStringLiteral("DTC MEMS 3"):I18n::text(2982225),
                  family==QStringLiteral("MEMS 3")?I18n::text(2974302):I18n::text(2982226),
-                 I18n::text(2982227),I18n::text(2982228));
+                 I18n::text(2982227),I18n::text(2982228),QStringLiteral("report_dtc"));
     const auto unassigned=is2J?receipt.unassigned:values.value(QStringLiteral("_faults_uninterpreted")).toStringList();
     for(const auto &raw:unassigned)
         addCheck(QStringLiteral("61/19"),raw,I18n::text(29002),
                  currentFaultRead?I18n::text(29112):I18n::text(2974001));
-    m_report->setPlainText(buildReport());
+    captureReport(buildReport());
     refreshFaultTextColors();
 }
 
@@ -1090,7 +1253,7 @@ void DiagnosticPanel::rebuildNa(const mems_data &d)
     if(incomplete)level+=QStringLiteral(" — ")+I18n::text(2973301);
     m_score->setText(I18n::text(6874).arg(level).arg(issues).arg(warnings));
     m_status->setText(I18n::text(6875).arg(QDateTime::currentDateTime().toString(QStringLiteral("dd/MM/yyyy hh:mm:ss"))).arg(2*issues+warnings));
-    m_report->setPlainText(buildNaReport());
+    captureReport(buildNaReport());
     refreshFaultTextColors();
 }
 

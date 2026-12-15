@@ -1,4 +1,7 @@
 #include "diagnosticpanel.h"
+#include "diagnosticreportfile.h"
+#include <QTemporaryDir>
+#include <QFile>
 #include "memsinterface.h"
 #include "summarytab.h"
 #include "ecuidentification.h"
@@ -39,6 +42,20 @@ static SessionEvidence evidence(const char *name,std::uint8_t p0,std::uint8_t p1
 int main(int argc,char **argv) {
     QApplication app(argc,argv);
     CHECK(I18n::load(QStringLiteral("fr")));
+    // Real file I/O, UTF-8/CRLF, collision handling and failure preservation.
+    {
+        QTemporaryDir directory;CHECK(directory.isValid());
+        const QString content=QStringLiteral("Diagnostic — électricité\nDeuxième ligne");
+        QString first,second,error;
+        CHECK(DiagnosticReportFile::save(directory.path(),QStringLiteral("rapport.txt"),content,&first,&error));
+        CHECK(DiagnosticReportFile::save(directory.path(),QStringLiteral("rapport.txt"),content+QStringLiteral(" 2"),&second,&error));
+        CHECK(first!=second&&QFileInfo(first).fileName()==QStringLiteral("rapport.txt")&&
+              QFileInfo(second).fileName()==QStringLiteral("rapport_1.txt"));
+        QFile original(first);CHECK(original.open(QIODevice::ReadOnly));
+        CHECK(original.readAll()==QStringLiteral("Diagnostic — électricité\r\nDeuxième ligne").toUtf8());
+        CHECK(!DiagnosticReportFile::save(directory.path(),QStringLiteral("../ailleurs.txt"),content,nullptr,&error));
+        CHECK(!DiagnosticReportFile::save(directory.filePath(QStringLiteral("absent")),QStringLiteral("rapport.txt"),content,nullptr,&error));
+    }
     // Same D1 repetition acceptance in the Qt identification adapter.
     const QByteArray idRecord=QByteArray::fromHex("D14142434445464798000202");
     const bool stress=qgetenv("MEMS_D1_POST_BUILD_STRESS")==QByteArray("1");
@@ -646,7 +663,18 @@ int main(int argc,char **argv) {
     panel.update2JData(structured(),QStringList(),QStringLiteral("MEMS 2J"));
     CHECK(!testBookButton->isHidden()&&testBookButton->isEnabled());
     CHECK(!report->toPlainText().contains(QStringLiteral("Référence enregistrée le")));
+    {
+        const auto raw=panel.structuredDiagnosticReport();
+        const auto formatted=panel.formattedDiagnosticReport();
+        const int annex=formatted.indexOf(QStringLiteral("ANNEXE TECHNIQUE"));
+        CHECK(annex>0&&formatted.startsWith(QStringLiteral("RAPPORT DE DIAGNOSTIC AUTOMOBILE")));
+        CHECK(formatted.indexOf(QStringLiteral("Démarrage et synchronisation"))<annex);
+        CHECK(formatted.left(annex).contains(QStringLiteral("900 tr/min")));
+        CHECK(formatted.mid(annex).contains(raw));
+        CHECK(formatted==report->toPlainText());
+    }
     panel.invalidateCoolantTest(false);
+    CHECK(panel.formattedDiagnosticReport().startsWith(I18n::text(2974001)));
     CHECK(!testBookButton->isEnabled());
     panel.update2JData(structured(),QStringList(),QStringLiteral("MEMS 2J"));
     CHECK(!testBookButton->isHidden()&&testBookButton->isEnabled());
