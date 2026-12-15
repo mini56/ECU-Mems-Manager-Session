@@ -1389,11 +1389,18 @@ void MEMSInterface::serviceLegacySignalRead(bool engineStopped)
 #endif
             return true;
         };
-        unsigned before=0,after=0,seen=0,count=0;
+        unsigned before=0,after=0;
+        Mems222::LegacyTemperatureRecurrence recurrence;
+        const auto *profile=m_naSession.readingProfile().documented;
+        const bool fuelMaskQualified=profile&&
+            Mems16Na::circuit(profile,Mems16Na::Group::Dtc0,0x20u)==Mems16Na::Circuit::FuelTemperatureSensor&&
+            (Mems16Na::definition(profile,Mems16Na::Group::Dtc0).faultMask&0x20u)!=0u;
+        report.insert(QStringLiteral("fuel_mask_qualified"),fuelMaskQualified);
         bool stopped=false;
         if(!engineStopped||stop())interrupted=true;
         else if(!read(true,before,stopped))communicationLost=true;
         else{
+            recurrence.baseline(before);
             report.insert(QStringLiteral("before_dtc0"),before);
             if(!stopped||stop())interrupted=true;
             else{
@@ -1418,8 +1425,8 @@ void MEMSInterface::serviceLegacySignalRead(bool engineStopped)
                             const bool finalSample=observation.elapsed()>=10000;
                             if(!read(false,after,stopped)){communicationLost=true;break;}
                             if(!stopped||stop()){interrupted=true;break;}
-                            seen|=after;++count;
-                            if(finalSample){complete=true;break;}
+                            recurrence.add(after,observation.elapsed());
+                            if(finalSample){complete=recurrence.complete();break;}
                             QThread::msleep(100);
                         }
                         if(!complete&&!communicationLost)interrupted=true;
@@ -1446,8 +1453,23 @@ void MEMSInterface::serviceLegacySignalRead(bool engineStopped)
         report.insert(QStringLiteral("complete"),complete&&!interrupted&&!communicationLost);
         report.insert(QStringLiteral("interrupted"),interrupted);
         report.insert(QStringLiteral("communication_lost"),communicationLost);
-        report.insert(QStringLiteral("samples"),count);
-        if(count){report.insert(QStringLiteral("after_dtc0"),after);report.insert(QStringLiteral("seen_dtc0"),seen);}
+        report.insert(QStringLiteral("samples"),recurrence.samples);
+        if(recurrence.samples){
+            report.insert(QStringLiteral("after_dtc0"),recurrence.after);
+            report.insert(QStringLiteral("seen_dtc0"),recurrence.seen);
+            report.insert(QStringLiteral("observation_ms"),qint64(recurrence.lastMs));
+            QVariantList masks;
+            for(unsigned i=0;i<4;++i){
+                const unsigned mask=Mems222::LegacyTemperatureRecurrence::mask(i);
+                QVariantMap item{{QStringLiteral("mask"),mask},
+                    {QStringLiteral("before"),bool(recurrence.before&mask)},
+                    {QStringLiteral("after"),bool(recurrence.after&mask)},
+                    {QStringLiteral("hits"),recurrence.hits[i]}};
+                if(recurrence.hits[i])item.insert(QStringLiteral("first_ms"),qint64(recurrence.firstMs[i]));
+                masks.append(item);
+            }
+            report.insert(QStringLiteral("temperature_masks"),masks);
+        }
         emit legacyTemperatureTestFinished(token,logPath,report);
         return;
     }
@@ -1527,6 +1549,9 @@ void MEMSInterface::serviceLegacySignalRead(bool engineStopped)
             {QStringLiteral("outward_commands"),result.outward},{QStringLiteral("return_commands"),result.returning},
             {QStringLiteral("tps_count"),result.tps.count}};
         if(result.tps.count){report.insert(QStringLiteral("tps_min"),result.tps.low);report.insert(QStringLiteral("tps_max"),result.tps.high);}
+        if(result.tpsInitial>=0)report.insert(QStringLiteral("tps_initial"),result.tpsInitial);
+        if(result.tpsTarget>=0)report.insert(QStringLiteral("tps_target"),result.tpsTarget);
+        if(result.tpsReturned>=0)report.insert(QStringLiteral("tps_returned"),result.tpsReturned);
         emit legacyStepperTestFinished(token,logPath,report);
         return;
     }
