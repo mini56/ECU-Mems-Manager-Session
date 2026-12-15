@@ -3309,6 +3309,7 @@ void DiagnosticPanel::runTestBookValveClicks(const QString &title,bool purge)
                 return;
             }
             if(EcuCommunicationLog::currentPath()!=origin){QMessageBox::information(this,title,tbIncomplete());return;}
+            if(cancelRequested)report.insert(QStringLiteral("interrupted"),true);
             EcuCommunicationLog::note(QStringLiteral("TestBook ")+card+(purge?QStringLiteral(" duty_requested=50% "):QStringLiteral(" valve=%1 ").arg(valve))+
                 QString::fromUtf8(QJsonDocument::fromVariant(report).toJson(QJsonDocument::Compact)));
             if(cancelRequested||report.value("interrupted").toBool()||report.value("recovery_required").toBool()||
