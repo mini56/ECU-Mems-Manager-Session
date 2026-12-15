@@ -234,6 +234,10 @@ inline LegacyOutputCommands legacyOutputCommands(int output){
     case 9:return {0xda,0xf4}; // GMPI group 1: cylinders 1 and 4
     case 10:return {0xdb,0xf4}; // GMPI group 2: cylinders 2 and 3
     case 11:return {0x30,0x20}; // DDBC5922 base 32 + 16 / base 32
+    case 12:return {0x13,0x03}; // existing A/C relay
+    case 13:return {0x12,0x02}; // existing PTC relay
+    case 14:return {0x1b,0x0b}; // existing wastegate solenoid
+    case 15:return {0x11,0x01}; // existing fuel pump relay
     default:return {0,0};
     }
 }
@@ -547,20 +551,25 @@ struct LegacyTemperatureRecurrence {
 };
 // DDBC3902 CHECKENGINETYPE standard table, not XDEV. Reference only;
 // DDBC6901 uses the negative battery lead, not direct load current.
-// Do not compare dual-fan series/parallel or unidentified installations.
+// DDBC5601 MEASUREDUALFAN selects 1D for the series circuit.
+// Parallel command mapping is not established; unknown installations remain free measurements.
 struct LegacyCurrentRange {int low=0,high=0;};
-inline LegacyCurrentRange legacyCurrentRange(int output,bool standardBatteryReference){
+inline LegacyCurrentRange legacyCurrentRange(int output,bool standardBatteryReference,bool seriesFans=false){
     if(!standardBatteryReference)return {};
+    if(seriesFans)return output==2?LegacyCurrentRange{2000,50000}:LegacyCurrentRange{};
     switch(output){
     case 2:case 3:return {5000,80000};
     case 4:return {500,8000};
-    case 5:return {100,1000};
+    case 5:case 14:return {100,1000};
+    case 12:return {1000,10000};
+    case 13:return {0,10000};
+    case 15:return {2000,10000};
     default:return {};
     }
 }
 enum class LegacyCurrentComparison {Unavailable,Below,Within,Above};
-inline LegacyCurrentComparison legacyCurrentComparison(int output,bool standardBatteryReference,int beforeMa,int activeMa){
-    const auto range=legacyCurrentRange(output,standardBatteryReference);
+inline LegacyCurrentComparison legacyCurrentComparison(int output,bool standardBatteryReference,int beforeMa,int activeMa,bool seriesFans=false){
+    const auto range=legacyCurrentRange(output,standardBatteryReference,seriesFans);
     if(!range.high||beforeMa<0||activeMa<beforeMa||activeMa>500000)return LegacyCurrentComparison::Unavailable;
     const int delta=activeMa-beforeMa;
     return delta<range.low?LegacyCurrentComparison::Below:delta>range.high?LegacyCurrentComparison::Above:LegacyCurrentComparison::Within;
