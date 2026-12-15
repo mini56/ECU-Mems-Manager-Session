@@ -545,6 +545,26 @@ struct LegacyTemperatureRecurrence {
     }
     bool complete()const{return baselineKnown&&samples>=2&&lastMs>=10000;}
 };
+// DDBC3902 CHECKENGINETYPE standard table, not XDEV. Reference only;
+// DDBC6901 uses the negative battery lead, not direct load current.
+// Do not compare dual-fan series/parallel or unidentified installations.
+struct LegacyCurrentRange {int low=0,high=0;};
+inline LegacyCurrentRange legacyCurrentRange(int output,bool standardBatteryReference){
+    if(!standardBatteryReference)return {};
+    switch(output){
+    case 2:case 3:return {5000,80000};
+    case 4:return {500,8000};
+    case 5:return {100,1000};
+    default:return {};
+    }
+}
+enum class LegacyCurrentComparison {Unavailable,Below,Within,Above};
+inline LegacyCurrentComparison legacyCurrentComparison(int output,bool standardBatteryReference,int beforeMa,int activeMa){
+    const auto range=legacyCurrentRange(output,standardBatteryReference);
+    if(!range.high||beforeMa<0||activeMa<beforeMa||activeMa>500000)return LegacyCurrentComparison::Unavailable;
+    const int delta=activeMa-beforeMa;
+    return delta<range.low?LegacyCurrentComparison::Below:delta>range.high?LegacyCurrentComparison::Above:LegacyCurrentComparison::Within;
+}
 // Active host check for the mechanical non-bypass throttle stepper.
 // Existing FB/FD/FE/F4 protocol; three counts is a bounded host choice,
 // not the manufacturer's DAVP0008 scan or a physical end-stop calibration.
