@@ -59,6 +59,51 @@ struct Range {
     }
     bool changed()const{return count>=2&&high>low;}
 };
+// Ordinary 7D lambda voltage, circuit status and loop state. Keep missing
+// fields separate from a genuine zero; a voltage change alone is not a pass.
+struct LambdaReading {
+    bool voltageKnown=false,statusKnown=false,loopKnown=false,rpmKnown=false;
+    unsigned voltageRaw=0,statusRaw=0,loopRaw=0,rpm=0;
+};
+inline LambdaReading lambdaReading(const Mems16Na::SessionEvidence &s,const mems_data *complete=nullptr){
+    const auto a=Mems217::frame80(s),b=Mems217::frame7d(s);
+    if(s.incompleteReceipt())complete=nullptr;
+    LambdaReading r;
+    r.rpmKnown=Mems217::present(a,2)||complete;
+    if(r.rpmKnown)r.rpm=Mems217::present(a,2)?Mems16Na::word(a,1):complete->engine_rpm;
+    r.voltageKnown=Mems217::present(b,6)||complete;
+    if(r.voltageKnown)r.voltageRaw=Mems217::present(b,6)?b.bytes[6]:complete->lambda_voltage;
+    r.statusKnown=Mems217::present(b,9)||complete;
+    if(r.statusKnown)r.statusRaw=Mems217::present(b,9)?b.bytes[9]:complete->lambda_sensor_status;
+    r.loopKnown=Mems217::present(b,10)||complete;
+    if(r.loopKnown)r.loopRaw=Mems217::present(b,10)?b.bytes[10]:complete->closed_loop;
+    return r;
+}
+struct LambdaObservation {
+    Range voltage,closedVoltage;
+    unsigned statusFault=0,statusNormal=0,statusUnknown=0,openLoop=0,closedLoop=0,loopMissing=0;
+    std::int64_t first=0,last=0;
+    bool interrupted=false;
+    void add(const LambdaReading &r,std::int64_t at){
+        if(interrupted||at<=0||(last&&at<=last))return;
+        if(!r.rpmKnown||!r.rpm||(last&&at-last>3000)){interrupted=true;return;}
+        if(!first)first=at;
+        last=at;
+        if(r.statusKnown&&r.statusRaw==0)++statusFault;
+        else if(r.statusKnown&&r.statusRaw==1)++statusNormal;
+        else ++statusUnknown;
+        if(!r.loopKnown)++loopMissing;
+        else if(r.loopRaw==0)++openLoop;
+        else ++closedLoop;
+        if(r.voltageKnown&&r.voltageRaw<=255){
+            voltage.add(int(r.voltageRaw)*5,false);
+            if(r.loopKnown&&r.loopRaw!=0)closedVoltage.add(int(r.voltageRaw)*5,false);
+        }
+    }
+    bool ready(std::int64_t now)const{
+        return !interrupted&&voltage.count>=3&&last-first>=5000&&now>=last&&now-last<=3000;
+    }
+};
 // DDBC5301: independent received temperature and historical DTC evidence.
 // A plausible value or a clear historical bit cannot certify a sensor circuit.
 struct TemperatureReading {
