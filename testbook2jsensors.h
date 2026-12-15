@@ -274,6 +274,22 @@ inline bool constructorElectricalWord(const QVariantMap &v,quint8 id,int offset,
     if(raw>=0x8000u)return false;
     out.value=raw*0.001;return true;
 }
+// DDBR5405 EVALFC1/EVALFC2: DAVP0059 M2JBit25_4/5, current
+// deduced fault byte (61/19 packet index 26), not the historic byte 27.
+enum class LambdaPreflight { Unavailable, Clear, Bank1Clamped, Bank2Clamped };
+inline LambdaPreflight constructorLambdaPreflight(const QVariantMap &v,qint64 now,
+                                                   qulonglong baseline,qint64 startedAt){
+    if(v.value(QStringLiteral("_terminal_receipt")).toBool()||
+       v.value(QStringLiteral("_faults_receipt_sequence")).toULongLong()<=baseline||
+       MemsStructuredSample::receivedAt(v,QStringLiteral("faults_raw"))<startedAt||
+       !Mems2JProtocol::faultReportReceipt(v,now).complete)return LambdaPreflight::Unavailable;
+    const auto packet=MemsStructuredSample::diagnosticPayload(v.value(QStringLiteral("faults_raw")));
+    if(packet.size()<=26)return LambdaPreflight::Unavailable;
+    const auto bits=quint8(packet.at(26));
+    if(bits&0x10u)return LambdaPreflight::Bank1Clamped;
+    if(bits&0x20u)return LambdaPreflight::Bank2Clamped;
+    return LambdaPreflight::Clear;
+}
 inline bool constructorBatteryReading(const QVariantMap &v,qint64 now,Reading &out){
     return constructorElectricalWord(v,0x10,4,now,out);
 }

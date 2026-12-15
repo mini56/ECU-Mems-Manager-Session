@@ -6138,6 +6138,33 @@ int main(int argc, char **argv)
             "DDBR4702 intermittent state retained after restart");
         restarted.insert("maximum",2);
         ok&=require(!switchRestartSeries(restarted,resumed),"DDBR4702 invalid report rejected");
+        QVariantMap lambdaFaults;
+        QByteArray faultPacket(28,char(0));faultPacket[0]=char(0x61);faultPacket[1]=char(0x19);
+        const auto faultStart=QDateTime::currentMSecsSinceEpoch();
+        ok&=require(constructorLambdaPreflight(lambdaFaults,faultStart,0,faultStart)==LambdaPreflight::Unavailable,
+            "DDBR5405 READFAULTS requires actual new receipt");
+        faultPacket[27]=char(0x30);
+        Mems2JProtocol::noteFaultReadSuccess(&lambdaFaults,faultPacket,true);
+        const auto faultNow=QDateTime::currentMSecsSinceEpoch();
+        const auto faultSeq=lambdaFaults.value("_faults_receipt_sequence").toULongLong();
+        ok&=require(constructorLambdaPreflight(lambdaFaults,faultNow,0,faultStart)==LambdaPreflight::Clear&&
+            constructorLambdaPreflight(lambdaFaults,faultNow,faultSeq,faultStart)==LambdaPreflight::Unavailable,
+            "DDBR5405 historical bits do not stop test and old receipt is rejected");
+        faultPacket[26]=char(0x10);Mems2JProtocol::noteFaultReadSuccess(&lambdaFaults,faultPacket,true);
+        ok&=require(constructorLambdaPreflight(lambdaFaults,QDateTime::currentMSecsSinceEpoch(),faultSeq,faultStart)==LambdaPreflight::Bank1Clamped,
+            "DDBR5405 current bank 1 clamp");
+        faultPacket[26]=char(0x20);Mems2JProtocol::noteFaultReadSuccess(&lambdaFaults,faultPacket,true);
+        ok&=require(constructorLambdaPreflight(lambdaFaults,QDateTime::currentMSecsSinceEpoch(),faultSeq,faultStart)==LambdaPreflight::Bank2Clamped,
+            "DDBR5405 current bank 2 clamp");
+        faultPacket[26]=char(0x30);Mems2JProtocol::noteFaultReadSuccess(&lambdaFaults,faultPacket,true);
+        ok&=require(constructorLambdaPreflight(lambdaFaults,QDateTime::currentMSecsSinceEpoch(),faultSeq,faultStart)==LambdaPreflight::Bank1Clamped,
+            "DDBR5405 EVALFC1 before EVALFC2");
+        Mems2JProtocol::noteFaultReadFailure(&lambdaFaults);
+        ok&=require(constructorLambdaPreflight(lambdaFaults,QDateTime::currentMSecsSinceEpoch(),faultSeq,faultStart)==LambdaPreflight::Unavailable,
+            "DDBR5405 failed read cannot reuse stored clamp");
+        Mems2JProtocol::noteFaultReadSuccess(&lambdaFaults,faultPacket.left(26),false);
+        ok&=require(constructorLambdaPreflight(lambdaFaults,QDateTime::currentMSecsSinceEpoch(),faultSeq,faultStart)==LambdaPreflight::Unavailable,
+            "DDBR5405 truncated fault packet cannot establish clear status");
         QVariantMap electrical;
         Mems2JProtocol::decodeMeasurement(0x10,QByteArray::fromHex("61102af82ee0"),&electrical);
         Reading actual;

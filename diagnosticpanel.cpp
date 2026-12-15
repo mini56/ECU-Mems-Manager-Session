@@ -3514,6 +3514,8 @@ void DiagnosticPanel::runTestBookElectrical(int kind,const QString &title)
     const auto baseline=initial.value(QStringLiteral("_receipt_sequence")).toULongLong();
     const auto startedAt=now();
     LambdaObservation banks[2];banks[0].begin(baseline);banks[1].begin(baseline);
+    auto lambdaPreflight=LambdaPreflight::Unavailable;
+    qulonglong lambdaBaseline=baseline;
     bool validBanks[2]={false,false};
     const int priorScope=worker->acquisitionNeeds2J();
     const int scope=battery?Mems2JAcquisition::WorkshopBattery:Mems2JAcquisition::WorkshopLambda;
@@ -3522,7 +3524,7 @@ void DiagnosticPanel::runTestBookElectrical(int kind,const QString &title)
     const QString inactive=tb("Régulation non confirmée ou conditions non réunies.","Feedback unconfirmed or conditions unmet.","Regelung unbestätigt oder Bedingungen fehlen.","Regolazione non confermata o condizioni mancanti.","Regulación no confirmada o condiciones no cumplidas.","Regulação não confirmada ou condições não cumpridas.","Regeling onbevestigd of voorwaarden niet vervuld.","制御未確認または条件未成立。");
     const auto collect=[&](const QVariantMap &values,int bank,qint64 t){
         Reading value;
-        const bool valid=constructorLambdaQualified(values,bank,six,t,baseline,startedAt,value);
+        const bool valid=constructorLambdaQualified(values,bank,six,t,lambdaBaseline,startedAt,value);
         if(!valid){
             // Do not join extremes across an inactive or unqualified interval.
             const auto packetSeq=values.value(QStringLiteral("_measurement_packets_sequence")).toMap().value(QStringLiteral("0A")).toULongLong();
@@ -3548,6 +3550,16 @@ void DiagnosticPanel::runTestBookElectrical(int kind,const QString &title)
             if(battery){
                 Reading r;if(constructorBatteryReading(values,t,r)&&r.sequence>baseline&&r.at>=startedAt){batt=r;dialog.accept();}
             }else{
+                if(lambdaPreflight==LambdaPreflight::Unavailable){
+                    lambdaPreflight=constructorLambdaPreflight(values,t,baseline,startedAt);
+                    if(lambdaPreflight==LambdaPreflight::Unavailable)return;
+                    lambdaBaseline=values.value(QStringLiteral("_faults_receipt_sequence")).toULongLong();
+                    EcuCommunicationLog::note(QStringLiteral("DDBR5405 READFAULTS EVALFC1/EVALFC2 61/19 byte26 sequence=%1 result=%2")
+                        .arg(lambdaBaseline).arg(int(lambdaPreflight)));
+                    if(lambdaPreflight!=LambdaPreflight::Clear){dialog.accept();return;}
+                    banks[0].begin(lambdaBaseline);banks[1].begin(lambdaBaseline);
+                    return;
+                }
                 validBanks[0]=collect(values,0,t);
                 validBanks[1]=six&&collect(values,1,t);
             }
@@ -3578,6 +3590,20 @@ void DiagnosticPanel::runTestBookElectrical(int kind,const QString &title)
         EcuCommunicationLog::note(QStringLiteral("DDBR3907 global=4048 61/10 data_offset=2 V=%1 minimum=11 verdict=%2").arg(batt.value,0,'f',3).arg(verdict==Verdict::Within?"within":"below"));
         QMessageBox::information(this,title,QStringLiteral("%1 V / 11 V\n").arg(batt.value,0,'f',3)+result);return;
     }
+    if(lambdaPreflight==LambdaPreflight::Bank1Clamped||lambdaPreflight==LambdaPreflight::Bank2Clamped){
+        const int bank=lambdaPreflight==LambdaPreflight::Bank1Clamped?1:2;
+        QMessageBox::information(this,title,tb(
+            "Banc %1 : régulation de richesse bloquée en butée, défaut actuel signalé par le calculateur. Diagnostiquer ce défaut avant le test lambda.",
+            "Bank %1: fuel feedback clamped, current fault reported by the ECU. Diagnose this fault before the oxygen sensor test.",
+            "Bank %1: Gemischregelung am Anschlag, aktueller Fehler vom Steuergerät gemeldet. Fehler vor dem Lambdasondentest diagnostizieren.",
+            "Banco %1: regolazione miscela al limite, guasto attuale segnalato dalla centralina. Diagnosticare il guasto prima del test lambda.",
+            "Banco %1: regulación de mezcla en el límite, fallo actual indicado por la ECU. Diagnosticar el fallo antes de probar la sonda lambda.",
+            "Banco %1: regulação da mistura no limite, falha atual indicada pela ECU. Diagnosticar a falha antes do teste lambda.",
+            "Bank %1: mengselregeling op de grens, actuele storing gemeld door ECU. Diagnoseer de storing vóór de lambdasondetest.",
+            "バンク %1：燃料補正が限界に達し、ECU が現在の故障を報告。ラムダセンサー試験前に故障を診断してください。").arg(bank));
+        return;
+    }
+    if(lambdaPreflight!=LambdaPreflight::Clear){QMessageBox::information(this,title,tbIncomplete());return;}
     QStringList report;
     for(int i=0;i<(six?2:1);++i){
         if(!validBanks[i]||!banks[i].samples.current(t)){report<<tbIncomplete();continue;}
