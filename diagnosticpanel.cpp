@@ -1666,7 +1666,7 @@ static void runLegacySensorObservation(QWidget *parent,MEMSInterface *worker,con
     if(family!=MemsEcuFamily::Rosco13_16&&family!=MemsEcuFamily::Mems19)return;
     const auto origin=EcuCommunicationLog::currentPath();
     const auto ready=[&](){return worker->isConnected()&&worker->ecuFamily()==family&&worker->diagnosticMode()==MemsDiagnosticMode::Normal&&EcuCommunicationLog::currentPath()==origin&&fresh();};
-    int mapReference=-1;
+    int mapReference=-1,transientReference=-1;
     const QStringList mapReferences{
         tb("Référence non établie","Reference not established","Referenz nicht nachgewiesen","Riferimento non stabilito","Referencia no establecida","Referência não estabelecida","Referentie niet vastgesteld","基準未確定"),
         QStringLiteral("R17LTI20 MILE1"),QStringLiteral("R17LTI20 MILE2"),QStringLiteral("R17LTI20 MILE3"),
@@ -1681,6 +1681,19 @@ static void runLegacySensorObservation(QWidget *parent,MEMSInterface *worker,con
         if(!chosen||!ready())return;
         mapReference=mapReferences.indexOf(reference);
         if(mapReference<0||mapReference>=7)return;
+    }
+    const QStringList transientReferences{
+        tb("Référence non établie","Reference not established","Referenz nicht nachgewiesen","Riferimento non stabilito","Referencia no establecida","Referência não estabelecida","Referentie niet vastgesteld","基準未確定"),
+        tb("DDBC5101 — atmosphérique","DDBC5101 — naturally aspirated","DDBC5101 — Saugmotor","DDBC5101 — aspirato","DDBC5101 — atmosférico","DDBC5101 — aspirado","DDBC5101 — atmosferisch","DDBC5101 — 自然吸気"),
+        QStringLiteral("DDBC5101 — Turbo")};
+    if(mapTest){
+        bool chosen=false;
+        const auto reference=QInputDialog::getItem(parent,title,
+            tb("Branche TestBook DDBC5101 confirmée pour le véhicule réel","Confirmed TestBook DDBC5101 branch for the actual vehicle","Bestätigter TestBook-Zweig DDBC5101 für das Fahrzeug","Ramo TestBook DDBC5101 confermato per il veicolo","Rama TestBook DDBC5101 confirmada para el vehículo","Ramo TestBook DDBC5101 confirmado para o veículo","Bevestigde TestBook-tak DDBC5101 voor het voertuig","実車で確認済みのTestBook DDBC5101分岐"),
+            transientReferences,0,false,&chosen);
+        if(!chosen||!ready())return;
+        transientReference=transientReferences.indexOf(reference);
+        if(transientReference<0||transientReference>2)return;
     }
     const auto instructions=mapTest?
         tb("Véhicule immobilisé, frein serré, point mort ou P, zone ventilée. Moteur au ralenti, pédale relâchée. Après acquisition du ralenti, démarrer la mesure transitoire puis effectuer une brève accélération adaptée au véhicule et relâcher. Ne jamais dépasser le régime autorisé. Le test relève le passage éventuel au-dessus de 3500 tr/min et les pressions reçues, sans commander le moteur.",
@@ -1772,6 +1785,19 @@ static void runLegacySensorObservation(QWidget *parent,MEMSInterface *worker,con
             }else{
                 details+=QStringLiteral("\n")+tbIncomplete();
             }
+        }
+        if(transientReference>0){
+            // DDBC5101.SS NATASP: 70/25, TURBO: 90/25 kPa.
+            // TSG TESTFAILMX/MN require strictly above/below respectively.
+            // A missed peak in ordinary polling is not an ECU fault verdict.
+            const int upper=transientReference==1?70:90;
+            const int lower=25;
+            details+=QStringLiteral("\n%1 | max > %2 kPa | min < %3 kPa").arg(transientReferences.at(transientReference)).arg(upper).arg(lower);
+            if(accepted&&closedNow&&map.ready(now())&&map.pressure.count>=3&&!map.storedFault&&!map.faultUnknown){
+                const auto observed=tb("Franchissement observé","Crossing observed","Überschreitung beobachtet","Attraversamento osservato","Cruce observado","Cruzamento observado","Grenspassage waargenomen","通過を観測");
+                const auto notObserved=tb("Franchissement non observé ; résultat non concluant","Crossing not observed; inconclusive","Grenzpassage nicht beobachtet; nicht schlüssig","Attraversamento non osservato; esito inconcludente","Cruce no observado; resultado no concluyente","Cruzamento não observado; inconclusivo","Grenspassage niet waargenomen; onbeslist","通過未観測・判定不能");
+                details+=QStringLiteral("\nMAP max: %1 | min: %2").arg(map.pressure.high>upper?observed:notObserved,map.pressure.low<lower?observed:notObserved);
+            }else details+=QStringLiteral("\n")+tbIncomplete();
         }
     }else{
         const auto sensorText=[&](const Range &r,unsigned missing,unsigned invalid,unsigned dtc){
