@@ -1377,6 +1377,7 @@ void MEMSInterface::service2JDiscreteTest()
         report.insert(QStringLiteral("host_readback_end_offset_ms"),result.hostReadbackEndOffsetMs);
     {
         QMutexLocker lock(&m_discrete2JMutex);
+        if(m_discrete2JCancelled)report.insert(QStringLiteral("interrupted"),true);
         m_discrete2JToken=0;
         m_discrete2JCancelled=false;
     }
