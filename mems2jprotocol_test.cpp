@@ -6049,6 +6049,21 @@ int main(int argc, char **argv)
             iacForceRequest(362,360).isEmpty()&&iacReleaseRequest()==QByteArray::fromHex("30b2000000"),
             "DDBR5201 absolute half-step word and explicit release");
     }
+    {
+        using namespace TestBook2JSensors;
+        Series one;one.begin(1);one.add({0,1000,2});
+        ok&=require(switchVerdict(one,false,1)==Verdict::Within&&switchVerdict(one,false,2)==Verdict::Incomplete,"TestBook 5702/4702 distinct receipt count");
+        one.add({1,2000,3});
+        ok&=require(switchVerdict(one,false,2)==Verdict::Indeterminate,"TestBook 4702 intermittent state");
+        Series wrong;wrong.begin(0);wrong.add({1,1000,1});wrong.add({1,1500,2});
+        ok&=require(switchVerdict(wrong,false,2)==Verdict::Outside,"TestBook switch incorrect state");
+        double low=0,high=0;
+        ok&=require(currentReference(0,0xa1,low,high)&&low==1&&high==12&&measuredCurrentVerdict(2,3,low,high)==Verdict::Within&&measuredCurrentVerdict(2,14,low,high)==Verdict::Within&&measuredCurrentVerdict(2,14.01,low,high)==Verdict::Outside,"TestBook current inclusive pump limits");
+        ok&=require(!currentReference(2,0xa6,low,high)&&!currentReference(0,0xa9,low,high)&&currentReference(1,0xa9,low,high)&&low==0.5&&high==5,"TestBook current profile evidence");
+        ok&=require(measuredCurrentVerdict(4,3,1,12)==Verdict::Incomplete&&measuredCurrentVerdict(-1,4,1,12)==Verdict::Incomplete,"TestBook current invalid clamp input");
+        const auto scope=Mems2JProtocol::scopedPollPlan(Mems2JAcquisition::WorkshopSwitch,1,true);
+        ok&=require(scope.ids.size()==1&&scope.ids.at(0)==0x0f&&!Mems2JAcquisition::ramRequired(Mems2JAcquisition::WorkshopSwitch),"TestBook switch targeted acquisition");
+    }
     if(ok) {
         std::fprintf(stdout, "PASS MEMS 2J frames, authentication, measurements and Mini fault flags\n");
         std::fflush(stdout);

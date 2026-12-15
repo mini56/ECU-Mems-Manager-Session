@@ -148,6 +148,40 @@ struct CrankObservation {
         return CrankVerdict::SyncObserved;
     }
 };
+// DAVP0046 descriptors 41/43: local ID 0F, byte 0, masks 02/08.
+inline bool switchReading(const QVariantMap &v,bool ignition,qint64 now,Reading &out){
+    const QString key=ignition?QStringLiteral("ignition_on"):QStringLiteral("ac_requested");
+    if(!reading(v,key,now,out)||(out.value!=0&&out.value!=1))return false;
+    const auto packet=v.value(QStringLiteral("_measurement_packets")).toMap().value(QStringLiteral("0F")).toByteArray();
+    const auto seq=v.value(QStringLiteral("_measurement_packets_sequence")).toMap().value(QStringLiteral("0F")).toULongLong();
+    if(packet.size()<3||quint8(packet.at(0))!=0x61||quint8(packet.at(1))!=0x0f||seq!=out.sequence)return false;
+    return out.value==((quint8(packet.at(2))&(ignition?2u:8u))?1:0);
+}
+inline Verdict switchVerdict(const Series &s,bool expected,int minimumSamples){
+    if(s.interrupted||s.count<minimumSamples||(s.minimum!=0&&s.minimum!=1)||(s.maximum!=0&&s.maximum!=1))return Verdict::Incomplete;
+    if(s.minimum!=s.maximum)return Verdict::Indeterminate;
+    return s.minimum==(expected?1:0)?Verdict::Within:Verdict::Outside;
+}
+// DDBR3902.SS assigns string bounds to these outputs.
+// DDBR6901 uses an external clamp, not amperage returned by the ECU.
+inline bool currentReference(int profile,quint8 output,double &low,double &high){
+    if(profile<0||profile>2)return false; // Mini, PR3, R17KV6
+    switch(output){
+    case 0xa1:low=1;high=12;return true;
+    case 0xa3:low=0.7;high=10;return true;
+    case 0xa4:low=1;high=20;return true;
+    case 0xa5:low=1;high=25;return true;
+    case 0xa6:if(profile==2)return false;low=0.5;high=7;return true;
+    case 0xa9:if(profile!=1)return false;low=0.5;high=5;return true;
+    default:return false;
+    }
+}
+inline Verdict measuredCurrentVerdict(double baseline,double active,double low,double high){
+    if(!std::isfinite(baseline)||!std::isfinite(active)||!std::isfinite(low)||!std::isfinite(high)||
+       baseline<0||active<0||baseline>500||active>500||active<baseline||low<0||high<low)return Verdict::Incomplete;
+    const double change=active-baseline;
+    return change>=low&&change<=high?Verdict::Within:Verdict::Outside;
+}
 inline Verdict mapVerdict(const Series &s,Vehicle vehicle,MapFault fault,qint64 now){
     if(!s.current(now)||s.last-s.start<10000||fault!=MapFault::Clear)return Verdict::Incomplete;
     double low=0,high=0;mapLimits(vehicle,low,high);

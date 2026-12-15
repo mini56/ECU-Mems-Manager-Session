@@ -1411,12 +1411,17 @@ void DiagnosticPanel::runTestBookSensor()
         tb("Contrôle du ralenti et du pas à pas","Idle and stepper check","Leerlauf- und Schrittmotorprüfung","Controllo minimo e motorino passo-passo","Comprobación de ralentí y motor paso a paso","Verificação do ralenti e motor passo a passo","Stationair- en stappenmotorcontrole","アイドル・ステッパー点検")+QStringLiteral(" — DDBR5201"),
         tb("Assistance au réglage de butée du papillon","Throttle stop adjustment assistance","Hilfe zur Drosselanschlageinstellung","Assistenza regolazione battuta farfalla","Asistencia ajuste tope mariposa","Assistência ajuste batente borboleta","Hulp afstellen gasklepaanslag","スロットルストップ調整支援")+QStringLiteral(" — DDBR5203"),
         tb("Test des bobines d’allumage","Ignition coil test","Zündspulentest","Test bobine di accensione","Prueba de bobinas de encendido","Teste das bobinas de ignição","Bobinetest","点火コイルテスト")+QStringLiteral(" — DDBR5913"),
-        tb("Test acoustique des vannes VIS/VVC","VIS/VVC valve click test","VIS/VVC-Ventilklicktest","Test acustico valvole VIS/VVC","Prueba acústica de válvulas VIS/VVC","Teste acústico das válvulas VIS/VVC","VIS/VVC-kleppen kliktest","VIS/VVCバルブ作動音テスト")+QStringLiteral(" — DDBR5904")};
+        tb("Test acoustique des vannes VIS/VVC","VIS/VVC valve click test","VIS/VVC-Ventilklicktest","Test acustico valvole VIS/VVC","Prueba acústica de válvulas VIS/VVC","Teste acústico das válvulas VIS/VVC","VIS/VVC-kleppen kliktest","VIS/VVCバルブ作動音テスト")+QStringLiteral(" — DDBR5904"),
+        tb("Test du contact d’allumage","Ignition switch test","Zündschalterprüfung","Test interruttore accensione","Prueba del contacto","Teste do interruptor de ignição","Contactschakelaartest","イグニッションスイッチテスト")+QStringLiteral(" — DDBR4702"),
+        tb("Test du commutateur de climatisation","A/C switch test","Klimaanlagenschalterprüfung","Test interruttore climatizzatore","Prueba del interruptor del aire acondicionado","Teste do interruptor do ar condicionado","Aircoschakelaartest","エアコンスイッチテスト")+QStringLiteral(" — DDBR5702"),
+        tb("Mesure de courant des actionneurs","Actuator current measurement","Strommessung der Stellglieder","Misura corrente attuatori","Medición de corriente de actuadores","Medição de corrente dos atuadores","Stroommeting actuatoren","アクチュエータ電流測定")+QStringLiteral(" — DDBR6901")};
     bool chosen=false;
     const auto choice=QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
     if(!chosen)return;
     const int kind=choices.indexOf(choice);
     if(kind<0)return;
+    if(kind==14){runTestBookCurrent(choice);return;}
+    if(kind==12||kind==13){runTestBookSwitch(kind==12,choice);return;}
     if(kind==11){runTestBookValveClicks(choice);return;}
     if(kind==10){runTestBookActive(kind,choice);return;}
     if(kind==7){runTestBookIdleCorrection(choice);return;}
@@ -1789,6 +1794,155 @@ void DiagnosticPanel::runTestBookValveClicks(const QString &title)
     QMessageBox::information(this,title,summary.join(QLatin1Char('\n')));
 }
 
+// Read-only adaptation of DDBR4702/5702. No security change.
+void DiagnosticPanel::runTestBookSwitch(bool ignition,const QString &title)
+{
+    using namespace TestBook2JSensors;
+    auto *worker=m_testBookWorker;
+    const QString origin=EcuCommunicationLog::currentPath();
+    const auto ready=[&](){return worker&&worker->isConnected()&&worker->ecuFamily()==MemsEcuFamily::Mems2J&&
+        worker->diagnosticMode()==MemsDiagnosticMode::Normal&&m_showing2J&&
+        m_structuredEcuName==QStringLiteral("MEMS 2J")&&EcuCommunicationLog::currentPath()==origin;};
+    if(!ready()||!diagnosticFresh())return;
+    const QString key=ignition?QStringLiteral("ignition_on"):QStringLiteral("ac_requested");
+    const QString first=ignition?
+        tb("Véhicule immobilisé, moteur arrêté. Couper le contact puis confirmer dans les 5 secondes.","Vehicle stationary, engine stopped. Turn ignition off and confirm within 5 seconds.","Fahrzeug steht, Motor aus. Zündung ausschalten und innerhalb von 5 Sekunden bestätigen.","Veicolo fermo, motore spento. Spegnere il quadro e confermare entro 5 secondi.","Vehículo inmóvil, motor parado. Quitar el contacto y confirmar en 5 segundos.","Veículo parado, motor parado. Desligar a ignição e confirmar em 5 segundos.","Voertuig stil, motor uit. Contact uitzetten en binnen 5 seconden bevestigen.","車両停止、エンジン停止。イグニッションOFF後5秒以内に確認。"):
+        tb("Véhicule immobilisé. Si la climatisation est présente, l'allumer, soufflerie sur 1. Rover 800 KV6 : température sur LO. Confirmer.","Vehicle stationary. If A/C is fitted, switch it on, blower at 1. Rover 800 KV6: temperature at LO. Confirm.","Fahrzeug steht. Falls Klimaanlage vorhanden, einschalten, Gebläse auf 1. Rover 800 KV6: Temperatur auf LO. Bestätigen.","Veicolo fermo. Se presente, accendere il climatizzatore, ventola su 1. Rover 800 KV6: temperatura LO. Confermare.","Vehículo inmóvil. Si tiene aire acondicionado, encenderlo, ventilador en 1. Rover 800 KV6: temperatura LO. Confirmar.","Veículo parado. Se equipado, ligar ar condicionado, ventilador em 1. Rover 800 KV6: temperatura LO. Confirmar.","Voertuig stil. Indien aanwezig, airco aan, aanjager op 1. Rover 800 KV6: temperatuur LO. Bevestig.","車両停止。装備車はエアコンON、送風1。Rover 800 KV6は温度LO。確認。");
+    const QString second=ignition?
+        tb("Remettre le contact en position II sans démarrer, puis confirmer.","Turn ignition to position II without starting, then confirm.","Zündung auf Stellung II, nicht starten, dann bestätigen.","Portare il quadro in posizione II senza avviare, poi confermare.","Poner contacto en posición II sin arrancar y confirmar.","Ligar ignição na posição II sem arrancar e confirmar.","Contact in stand II zonder starten, bevestig.","始動せずイグニッションIIにして確認。"):
+        tb("Couper la climatisation et la soufflerie, puis confirmer.","Switch A/C and blower off, then confirm.","Klimaanlage und Gebläse ausschalten und bestätigen.","Spegnere climatizzatore e ventola, poi confermare.","Apagar aire acondicionado y ventilador y confirmar.","Desligar ar condicionado e ventilador e confirmar.","Airco en aanjager uitzetten en bevestigen.","エアコンと送風をOFFにして確認。");
+    const int prior=worker->acquisitionNeeds2J();
+    worker->set2JAcquisitionScope(Mems2JAcquisition::WorkshopSwitch,false);
+    Series phases[2];bool completed[2]={false,false};
+    const auto collect=[&](int phase,const QString &instruction,int duration){
+        if(!ready()||QMessageBox::question(this,title,instruction,QMessageBox::Ok|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Ok||!ready())return false;
+        auto &series=phases[phase];
+        series.begin(MemsStructuredSample::fieldReceiptSequence(m_mems2jValues,key));
+        const auto start=QDateTime::currentMSecsSinceEpoch();
+        QElapsedTimer elapsed;elapsed.start();
+        QDialog pending(this);pending.setWindowTitle(title);
+        QVBoxLayout layout(&pending);
+        QLabel label(instruction,&pending);label.setWordWrap(true);layout.addWidget(&label);
+        QLabel live(QStringLiteral("--"),&pending);layout.addWidget(&live);
+        QDialogButtonBox buttons(QDialogButtonBox::Cancel,&pending);layout.addWidget(&buttons);
+        connect(&buttons,&QDialogButtonBox::rejected,&pending,&QDialog::reject);
+        QTimer timer;timer.setInterval(40);
+        connect(&timer,&QTimer::timeout,&pending,[&](){
+            if(!ready()){pending.reject();return;}
+            Reading readingNow;
+            const auto t=QDateTime::currentMSecsSinceEpoch();
+            if(switchReading(m_mems2jValues,ignition,t,readingNow)&&readingNow.at>=start&&
+               (!ignition||readingNow.at<=start+duration))series.add(readingNow);
+            if(series.count)live.setText(QStringLiteral("61/0F | n=%1 | min=%2 | max=%3").arg(series.count).arg(series.minimum).arg(series.maximum));
+            if(series.interrupted){pending.reject();return;}
+            if(!ignition&&series.count){pending.accept();return;}
+            if(ignition&&elapsed.elapsed()>=duration+100){
+                if(series.count>=2&&series.start-start<=duration/2&&series.last-start>=duration/2)pending.accept();else pending.reject();
+                return;
+            }
+            if(!ignition&&elapsed.elapsed()>=3000)pending.reject();
+        });
+        timer.start();const int outcome=pending.exec();timer.stop();
+        return outcome==QDialog::Accepted&&ready();
+    };
+    completed[0]=collect(0,first,1000);
+    if(completed[0])completed[1]=collect(1,second,3000);
+    else QMessageBox::information(this,title,second);
+    if(worker->acquisitionNeeds2J()==Mems2JAcquisition::WorkshopSwitch)worker->set2JAcquisitionScope(prior,false);
+    const auto a=completed[0]?switchVerdict(phases[0],!ignition,ignition?2:1):Verdict::Incomplete;
+    const auto b=completed[1]?switchVerdict(phases[1],ignition,ignition?2:1):Verdict::Incomplete;
+    const bool complete=a!=Verdict::Incomplete&&b!=Verdict::Incomplete;
+    const bool passed=a==Verdict::Within&&b==Verdict::Within;
+    const QString result=!complete?tbIncomplete():passed?
+        tb("Les deux états demandés sont reçus correctement.","Both requested states received correctly.","Beide angeforderten Zustände korrekt empfangen.","Entrambi gli stati richiesti ricevuti correttamente.","Los dos estados solicitados se reciben correctamente.","Ambos os estados pedidos recebidos corretamente.","Beide gevraagde toestanden correct ontvangen.","要求した両状態を正常受信。"):
+        tb("État incorrect ou intermittent : contrôler le commutateur, le câblage et l’entrée ECM.","Incorrect or intermittent state: check switch, wiring and ECM input.","Falscher oder sporadischer Zustand: Schalter, Verkabelung und ECM-Eingang prüfen.","Stato errato o intermittente: controllare interruttore, cablaggio e ingresso ECM.","Estado incorrecto o intermitente: comprobar interruptor, cableado y entrada ECM.","Estado incorreto ou intermitente: verificar interruptor, cablagem e entrada ECM.","Onjuiste of wisselende toestand: controleer schakelaar, bedrading en ECM-ingang.","状態異常または断続：スイッチ、配線、ECM入力を点検。");
+    const QString details=QStringLiteral("\n%1 | n=%2 | min=%3 | max=%4\n%5 | n=%6 | min=%7 | max=%8")
+        .arg(ignition?QStringLiteral("OFF"):QStringLiteral("ON")).arg(phases[0].count)
+        .arg(phases[0].count?QString::number(phases[0].minimum):QStringLiteral("--")).arg(phases[0].count?QString::number(phases[0].maximum):QStringLiteral("--"))
+        .arg(ignition?QStringLiteral("ON"):QStringLiteral("OFF")).arg(phases[1].count)
+        .arg(phases[1].count?QString::number(phases[1].minimum):QStringLiteral("--")).arg(phases[1].count?QString::number(phases[1].maximum):QStringLiteral("--"));
+    if(EcuCommunicationLog::currentPath()==origin)EcuCommunicationLog::note(QStringLiteral("%1 phase1=%2 phase2=%3 ").arg(ignition?QStringLiteral("DDBR4702"):QStringLiteral("DDBR5702")).arg(int(a)).arg(int(b))+details);
+    QMessageBox::information(this,title,result+details);
+}
+// DDBR6901: external clamp measurement and existing one-second timed test.
+// This is an indicative comparison, not TestBook's original 2 s acquisition.
+void DiagnosticPanel::runTestBookCurrent(const QString &title)
+{
+    using namespace TestBook2JSensors;
+    auto *worker=m_testBookWorker;
+    const QString origin=EcuCommunicationLog::currentPath();
+    const auto ready=[&](){return worker&&worker->isConnected()&&worker->ecuFamily()==MemsEcuFamily::Mems2J&&
+        worker->diagnosticMode()==MemsDiagnosticMode::Normal&&m_showing2J&&m_structuredEcuName==QStringLiteral("MEMS 2J")&&
+        EcuCommunicationLog::currentPath()==origin;};
+    if(!ready()||!diagnosticFresh())return;
+    const QStringList profiles{QStringLiteral("Mini"),QStringLiteral("PR3"),QStringLiteral("R17KV6"),
+        tb("Autre / inconnu","Other / unknown","Andere / unbekannt","Altro / sconosciuto","Otro / desconocido","Outro / desconhecido","Anders / onbekend","その他 / 不明")};
+    const QStringList labels{
+        tb("Pompe à carburant","Fuel pump","Kraftstoffpumpe","Pompa carburante","Bomba de combustible","Bomba de combustível","Brandstofpomp","燃料ポンプ"),
+        tb("Embrayage climatisation","A/C clutch","Klimakupplung","Frizione climatizzatore","Embrague del aire acondicionado","Embraiagem do ar condicionado","Aircokoppeling","エアコンクラッチ"),
+        tb("Ventilateur 1","Fan 1","Lüfter 1","Ventola 1","Ventilador 1","Ventilador 1","Ventilator 1","ファン1"),
+        tb("Ventilateur 2","Fan 2","Lüfter 2","Ventola 2","Ventilador 2","Ventilador 2","Ventilator 2","ファン2"),
+        tb("Chauffage lambda","Oxygen sensor heater","Lambdasondenheizung","Riscaldatore lambda","Calefactor lambda","Aquecedor lambda","Lambdaverwarming","O2ヒーター"),
+        tb("Ventilateur compartiment moteur","Engine bay fan","Motorraumlüfter","Ventola vano motore","Ventilador compartimento motor","Ventilador compartimento motor","Motorruimteventilator","エンジン室ファン")};
+    const quint8 ids[]={0xa1,0xa3,0xa4,0xa5,0xa6,0xa9};
+    bool ok=false;
+    const QString profile=QInputDialog::getItem(this,title,tb("Véhicule réel","Actual vehicle","Tatsächliches Fahrzeug","Veicolo effettivo","Vehículo real","Veículo real","Werkelijk voertuig","実車"),profiles,0,false,&ok);
+    if(!ok||!ready())return;
+    const QString output=QInputDialog::getItem(this,title,tb("Sortie réellement présente","Output actually fitted","Tatsächlich vorhandener Ausgang","Uscita realmente presente","Salida realmente instalada","Saída realmente presente","Werkelijk aanwezige uitgang","実装出力"),labels,0,false,&ok);
+    const int index=labels.indexOf(output);
+    if(!ok||index<0||!ready())return;
+    const quint8 id=ids[index];
+    const QString precaution=tb(
+        "Moteur arrêté, véhicule immobilisé, frein serré, point mort ou P. Montage et voie vérifiés, charge adaptée, pièces mobiles dégagées, circuit carburant étanche, aucune source d'ignition, protection et coupure électrique indépendantes. Pince CC externe 500 A orientée, mise à zéro, sur un seul conducteur. Ne pas modifier le câblage sous tension. Préparer l'enregistrement durant l'impulsion d'environ une seconde.",
+        "Engine stopped, vehicle stationary, parking brake, neutral or P. Verify installation and channel, suitable load, clear of moving parts, fuel circuit leak-free, no ignition sources, independent protection and electrical isolation. External 500 A DC clamp oriented and zeroed on one conductor. Do not alter live wiring. Prepare recording during the approximately one-second pulse.",
+        "Motor aus, Fahrzeug steht, Feststellbremse, Leerlauf oder P. Aufbau und Kanal prüfen, geeignete Last, bewegliche Teile frei, Kraftstoffsystem dicht, keine Zündquellen, unabhängiger Schutz und Abschaltung. Externe 500-A-DC-Zange ausrichten, nullen, an einem Leiter. Keine Arbeiten an spannungsführender Verkabelung. Messung während des etwa einsekündigen Impulses vorbereiten.",
+        "Motore spento, veicolo fermo, freno, folle o P. Verificare impianto e canale, carico adatto, parti mobili libere, circuito carburante a tenuta, nessuna fonte di accensione, protezione e isolamento indipendenti. Pinza CC esterna 500 A orientata e azzerata su un conduttore. Non modificare cavi sotto tensione. Preparare registrazione durante l'impulso di circa un secondo.",
+        "Motor parado, vehículo inmóvil, freno, punto muerto o P. Verificar instalación y canal, carga adecuada, piezas móviles libres, circuito de combustible estanco, sin fuentes de ignición, protección y corte independientes. Pinza CC externa 500 A orientada y puesta a cero en un conductor. No modificar cableado energizado. Preparar registro durante el impulso de aproximadamente un segundo.",
+        "Motor parado, veículo parado, travão, ponto morto ou P. Verificar montagem e canal, carga adequada, partes móveis livres, circuito de combustível estanque, sem fontes de ignição, proteção e corte independentes. Pinça CC externa 500 A orientada e a zero num condutor. Não alterar cablagem sob tensão. Preparar registo durante impulso de cerca de um segundo.",
+        "Motor uit, voertuig stil, handrem, neutraal of P. Montage en kanaal controleren, geschikte belasting, vrij van bewegende delen, brandstofcircuit lekvrij, geen ontstekingsbronnen, onafhankelijke bescherming en uitschakeling. Externe 500 A DC-stroomtang gericht en genuld om één geleider. Geen bedrading onder spanning wijzigen. Registratie voorbereiden tijdens de puls van circa één seconde.",
+        "エンジン停止、車両停止、駐車ブレーキ、NまたはP。取付と出力確認、適切な負荷、可動部から離れ、燃料漏れと着火源なし、独立保護と遮断。外部500A DCクランプをゼロ調整し単一導線に正しい向きで装着。通電中の配線変更禁止。約1秒のパルス中の記録を準備。");
+    if(QMessageBox::question(this,title,precaution,QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes||!ready())return;
+    const double baseline=QInputDialog::getDouble(this,title,tb("Courant avant activation (A)","Current before activation (A)","Strom vor Aktivierung (A)","Corrente prima dell'attivazione (A)","Corriente antes de activación (A)","Corrente antes da ativação (A)","Stroom vóór activering (A)","作動前電流 (A)"),0,0,500,3,&ok);
+    if(!ok||!ready())return;
+    QDialog pending(this);pending.setWindowTitle(title);
+    QVBoxLayout layout(&pending);
+    QLabel label(output+QStringLiteral(" — ")+tb("Enregistrer le courant pendant l’impulsion.","Record current during the pulse.","Strom während des Impulses aufzeichnen.","Registrare la corrente durante l'impulso.","Registrar la corriente durante el impulso.","Registar corrente durante o impulso.","Registreer stroom tijdens de puls.","パルス中の電流を記録。"),&pending);label.setWordWrap(true);layout.addWidget(&label);
+    QDialogButtonBox buttons(QDialogButtonBox::Cancel,&pending);layout.addWidget(&buttons);
+    quint64 token=0;QVariantMap report;bool received=false;
+    connect(worker,&MEMSInterface::discrete2JTestFinished,&pending,[&](quint64 t,int idReceived,QVariantMap result){
+        if(!token||t!=token||idReceived!=id)return;
+        received=true;report=result;pending.accept();
+    },Qt::QueuedConnection);
+    connect(&buttons,&QDialogButtonBox::rejected,&pending,[&](){if(token)worker->cancel2JDiscreteTest(token);buttons.setEnabled(false);});
+    token=worker->request2JDiscreteTest(id,true,true);
+    if(!token){QMessageBox::information(this,title,tbIncomplete());return;}
+    QTimer deadline;deadline.setSingleShot(true);
+    connect(&deadline,&QTimer::timeout,&pending,&QDialog::reject);
+    deadline.start(20000);pending.exec();deadline.stop();
+    if(!received)worker->cancel2JDiscreteTest(token);
+    const bool released=received&&report.value("release_accepted").toBool()&&!report.value("recovery_required").toBool();
+    const bool acknowledged=received&&report.value("start").toMap().value("acknowledged").toBool()&&!report.value("interrupted").toBool();
+    if(EcuCommunicationLog::currentPath()==origin)EcuCommunicationLog::note(QStringLiteral("DDBR6901 output=%1 ").arg(int(id))+QString::fromUtf8(QJsonDocument::fromVariant(report).toJson(QJsonDocument::Compact)));
+    if(!released||!acknowledged||!ready()){
+        QMessageBox::warning(this,title,tbIncomplete()+QStringLiteral("\n")+tb("Vérifier et sécuriser physiquement la sortie.","Physically verify and secure output.","Ausgang physisch prüfen und sichern.","Verificare fisicamente e mettere in sicurezza l'uscita.","Verificar físicamente y asegurar la salida.","Verificar fisicamente e proteger a saída.","Controleer en beveilig de uitgang fysiek.","出力を実際に確認し安全を確保。"));return;
+    }
+    const auto release=report.value("release").toMap();
+    if(release.value("observed_state",-1).toInt()!=int(Mems2JProtocol::DiscreteOutputState::Normal)&&
+        QMessageBox::question(this,title,tb("Vérifier physiquement que la sortie est revenue à l'état normal. Retour confirmé ?","Physically verify output returned to normal. Confirmed?","Normale Ausgangsstellung physisch prüfen. Bestätigt?","Verificare fisicamente il ritorno normale. Confermato?","Verificar físicamente el retorno normal. ¿Confirmado?","Verificar fisicamente o retorno normal. Confirmado?","Controleer fysiek normale uitgangstoestand. Bevestigd?","通常状態への復帰を実際に確認しましたか？"),QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;
+    const double active=QInputDialog::getDouble(this,title,tb("Courant stable réellement enregistré pendant l’activation (A). Annuler si non mesuré.","Stable current actually recorded during activation (A). Cancel if not measured.","Tatsächlich aufgezeichneter stabiler Strom während Aktivierung (A). Abbrechen, falls nicht gemessen.","Corrente stabile realmente registrata durante l'attivazione (A). Annullare se non misurata.","Corriente estable realmente registrada durante activación (A). Cancelar si no se midió.","Corrente estável realmente registada durante ativação (A). Cancelar se não medida.","Werkelijk geregistreerde stabiele stroom tijdens activering (A). Annuleer indien niet gemeten.","作動中に実測した安定電流 (A)。未測定ならキャンセル。"),baseline,0,500,3,&ok);
+    if(!ok||!ready())return;
+    double low=0,high=0;const bool hasReference=currentReference(profiles.indexOf(profile),id,low,high);
+    const auto verdict=hasReference?measuredCurrentVerdict(baseline,active,low,high):Verdict::Incomplete;
+    const QString details=QStringLiteral("%1 | %2\nI0=%3 A | I1=%4 A | ΔI=%5 A").arg(profile,output).arg(baseline,0,'f',3).arg(active,0,'f',3).arg(active-baseline,0,'f',3)+
+        (hasReference?QStringLiteral("\n%1–%2 A").arg(low).arg(high):QString());
+    const QString result=verdict==Verdict::Within?
+        tb("Variation dans la plage constructeur, comparaison indicative.","Change within manufacturer range, indicative comparison.","Änderung im Herstellerbereich, orientierender Vergleich.","Variazione nel campo costruttore, confronto indicativo.","Variación dentro del intervalo del fabricante, comparación orientativa.","Variação no intervalo do fabricante, comparação indicativa.","Verandering binnen fabrieksbereik, indicatieve vergelijking.","変化量はメーカー範囲内、参考比較。"):
+        verdict==Verdict::Outside?
+        tb("Variation hors plage : contrôler le circuit. Comparaison indicative.","Change outside range: check circuit. Indicative comparison.","Änderung außerhalb des Bereichs: Stromkreis prüfen. Orientierender Vergleich.","Variazione fuori campo: controllare circuito. Confronto indicativo.","Variación fuera de intervalo: comprobar circuito. Comparación orientativa.","Variação fora do intervalo: verificar circuito. Comparação indicativa.","Verandering buiten bereik: controleer circuit. Indicatieve vergelijking.","範囲外：回路を点検。参考比較。"):
+        tb("Mesure consignée, référence ou conditions insuffisantes pour conclure.","Measurement recorded, reference or conditions insufficient to conclude.","Messung protokolliert, Referenz oder Bedingungen unzureichend.","Misura registrata, riferimento o condizioni insufficienti.","Medición registrada, referencia o condiciones insuficientes.","Medição registada, referência ou condições insuficientes.","Meting geregistreerd, referentie of voorwaarden onvoldoende.","測定を記録、基準または条件不足。");
+    EcuCommunicationLog::note(QStringLiteral("DDBR6901 manual_clamp_1s output=%1 comparison=%2 ").arg(int(id)).arg(int(verdict))+details);
+    QMessageBox::information(this,title,result+QStringLiteral("\n")+details);
+}
 void DiagnosticPanel::runTestBookElectrical(int kind,const QString &title)
 {
     using namespace TestBook2JSensors;
