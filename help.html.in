@@ -195,6 +195,8 @@ small{color:#aebcc5}
 <p>Les quatre indicateurs relevés par la procédure sont détaillés avant effacement et à la dernière lecture, avec le nombre d’observations et le délai de première détection reçue. Le liquide et l’admission sont identifiés ; le carburant ne l’est que si son affectation est démontrée. Les autres indicateurs restent non identifiés. Le délai affiché est celui des réceptions, non celui de la détection interne.</p>
 <h4 id="legacy-lambda">Sonde lambda</h4>
 <p>Moteur chaud au ralenti, ventilation suffisante. Acquisition de tension en mV pendant au moins 5 s, minima/maxima, boucle ouverte ou fermée et statut de défaut. Ne pas appliquer les seuils MEMS 2J ; une variation de tension ne certifie pas la sonde.</p>
+<h4 id="legacy-regulation">Régulation lambda — DDBC5405</h4>
+<p>Dans le test de régulation, les lectures en boucle fermée incluent la fréquence brute 7D/07, le rapport cyclique 7D/08 en pourcentage (0–100), leurs extrema et les données manquantes ou invalides. Le compteur de variations compare les tensions successives reçues en boucle fermée, sans relier les lectures séparées par une absence ou une ouverture de boucle. Il ne représente ni la fréquence physique ni un verdict constructeur. Aucun seuil de régulation non démontré n’est appliqué.</p>
 <h4 id="legacy-crank">Signal vilebrequin</h4>
 <p>Contact mis, moteur arrêté. Démarrer l’acquisition puis effectuer une tentative normale ; si le moteur ne part pas, relâcher le démarreur dans les 3 s. Confirmer aussitôt la tentative. Régime et signal reçus ensemble, partiels ou non observés ; un événement bref peut échapper aux lectures. Ne certifie pas la synchronisation complète.</p>
 <h3 id="chapter-testbook-mems3">Tests guidés TestBook — MEMS 3</h3>

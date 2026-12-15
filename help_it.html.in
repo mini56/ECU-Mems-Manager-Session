@@ -176,6 +176,8 @@ small{color:#aebcc5}
 <p>I quattro indicatori della procedura sono dettagliati prima della cancellazione e all’ultima lettura, con numero di osservazioni e tempo alla prima rilevazione ricevuta. Liquido e aspirazione sono identificati; carburante solo se l’associazione è dimostrata. Gli altri indicatori restano non identificati. Il tempo è quello di ricezione, non di rilevamento interno.</p>
 <h4 id="legacy-lambda">Sonda lambda</h4>
 <p>Motore caldo al minimo, ventilazione adeguata. Tensione in mV per almeno 5 s, estremi, circuito aperto/chiuso e stato guasto. Non usare soglie MEMS 2J; variazione non certifica la sonda.</p>
+<h4 id="legacy-regulation">Regolazione lambda — DDBC5405</h4>
+<p>Il test di regolazione include in circuito chiuso frequenza grezza 7D/07, duty cycle 7D/08 in percentuale (0–100), estremi e dati mancanti o non validi. Il contatore confronta tensioni consecutive senza collegare letture mancanti o intervalli in circuito aperto. Non rappresenta frequenza fisica né verdetto del costruttore. Nessuna soglia non dimostrata.</p>
 <h4 id="legacy-crank">Segnale albero motore</h4>
 <p>Quadro acceso, motore spento. Avviare acquisizione e tentare avviamento normale; se non parte rilasciare entro 3 s. Confermare subito. Giri e segnale ricevuti insieme, parziali o non osservati; eventi brevi possono sfuggire. Non certifica sincronizzazione completa.</p>
 <h3 id="chapter-testbook-mems3">Test guidati TestBook — MEMS 3</h3>

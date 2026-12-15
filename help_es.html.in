@@ -179,6 +179,8 @@ small{color:#aebcc5}
 <p>Se detallan los cuatro indicadores del procedimiento antes del borrado y en la última lectura, con número de observaciones y tiempo hasta la primera detección recibida. Se identifican refrigerante y admisión; combustible solo si se demuestra su asignación. Los demás indicadores quedan sin identificar. El tiempo es de recepción, no de detección interna.</p>
 <h4 id="legacy-lambda">Sonda lambda</h4>
 <p>Motor caliente al ralentí, ventilación adecuada. Tensión en mV durante al menos 5 s, extremos, lazo abierto/cerrado y estado de fallo. No aplique umbrales MEMS 2J; variación no certifica sonda.</p>
+<h4 id="legacy-regulation">Regulación lambda — DDBC5405</h4>
+<p>La prueba de regulación incluye en lazo cerrado frecuencia bruta 7D/07, ciclo de trabajo 7D/08 en porcentaje (0–100), extremos y datos ausentes o inválidos. El contador compara tensiones consecutivas sin unir lecturas ausentes ni intervalos de lazo abierto. No representa frecuencia física ni veredicto del fabricante. Sin umbrales no demostrados.</p>
 <h4 id="legacy-crank">Señal cigüeñal</h4>
 <p>Contacto puesto, motor parado. Inicie adquisición e intente arranque normal; si no arranca, suelte antes de 3 s. Confirme enseguida. RPM y señal juntas, parciales o no observadas; eventos breves pueden perderse. No certifica sincronización completa.</p>
 <h3 id="chapter-testbook-mems3">Pruebas guiadas TestBook — MEMS 3</h3>

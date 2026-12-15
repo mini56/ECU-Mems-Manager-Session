@@ -174,6 +174,8 @@ small{color:#aebcc5}
 <p>Os quatro indicadores do procedimento são detalhados antes do apagamento e na última leitura, com número de observações e tempo até à primeira deteção recebida. Identificam-se líquido e admissão; combustível apenas quando a atribuição está demonstrada. Os restantes indicadores ficam não identificados. O tempo é de receção, não de deteção interna.</p>
 <h4 id="legacy-lambda">Sonda lambda</h4>
 <p>Motor quente ao ralenti, ventilação adequada. Tensão em mV durante pelo menos 5 s, extremos, malha aberta/fechada e estado de erro. Não aplicar limites MEMS 2J; variação não certifica sonda.</p>
+<h4 id="legacy-regulation">Regulação lambda — DDBC5405</h4>
+<p>O teste de regulação inclui em malha fechada frequência bruta 7D/07, ciclo de trabalho 7D/08 em percentagem (0–100), extremos e dados ausentes ou inválidos. O contador compara tensões consecutivas sem ligar leituras ausentes ou intervalos de malha aberta. Não representa frequência física nem veredito do fabricante. Sem limiares não demonstrados.</p>
 <h4 id="legacy-crank">Sinal da cambota</h4>
 <p>Ignição ligada, motor parado. Iniciar aquisição e tentativa normal; se não arrancar, soltar em até 3 s. Confirmar logo depois. RPM e sinal juntos, parciais ou não observados; eventos breves podem escapar. Não certifica sincronização completa.</p>
 <h3 id="chapter-testbook-mems3">Testes guiados TestBook — MEMS 3</h3>
