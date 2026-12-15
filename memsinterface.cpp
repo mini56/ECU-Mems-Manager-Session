@@ -1325,7 +1325,7 @@ quint64 MEMSInterface::requestLegacyTemperatureTest(const QString &logPath)
 quint64 MEMSInterface::requestLegacyOutputTest(int output,const QString &logPath)
 {
     QMutexLocker lock(&m_legacySignalMutex);
-    if(m_legacySignalToken||logPath.isEmpty()||!Mems222::legacyOutputCommands(output).on||!legacySignalReadAvailable())return 0;
+    if(m_legacySignalToken||logPath.isEmpty()||(!Mems222::legacyOutputCommands(output).on&&!Mems222::legacyHotCommand(output))||!legacySignalReadAvailable())return 0;
     if(++m_legacySignalSequence==0)++m_legacySignalSequence;
     m_legacySignalToken=m_legacySignalSequence;
     m_legacySignalCancelled=false;m_legacyStepperRequested=false;m_legacyTemperatureRequested=false;m_legacyOutput=0;
@@ -1358,6 +1358,83 @@ void MEMSInterface::serviceLegacySignalRead(bool engineStopped)
         return m_legacySignalToken!=token||m_legacySignalCancelled;
     };
     const auto family=ecuFamily();
+    if(Mems222::legacyHotCommand(output)){
+        const auto command=Mems222::legacyHotCommand(output);
+        QVariantMap report{{QStringLiteral("output"),output},{QStringLiteral("command"),command}};
+        bool attempted=false,received=false,readback=false,interrupted=false,lost=false;
+        uint8_t reply=0xff;
+        const auto stop=[&](){return cancelled()||m_stopPolling||!legacySignalReadAvailable()||
+            ecuFamily()!=family||property("injectionRamTestRunning").toBool()||property("mappedInjectionModeActive").toBool();};
+        const auto read=[&](Mems222::LegacyHotSample &sample){
+#ifdef MEMS_NATIVE_KLINE_19
+            uint8_t raw[255]={0};
+            const bool kline=family==MemsEcuFamily::Mems19;
+            if(!mems_lock(&m_memsinfo))return false;
+            const auto rx=[&](uint8_t *p,uint16_t n){return mems_read_serial(&m_memsinfo,p,n);};
+            const auto tx=[&](uint8_t c){
+                if(!kline)return mems_send_command(&m_memsinfo,c);
+                uint8_t echo=0;
+                if(mems_write_serial(&m_memsinfo,&c,1)!=1)return false;
+                if(m_kline19LocalEcho&&(rx(&echo,1)!=1||echo!=c))return false;
+                return rx(&echo,1)==1&&echo==c;
+            };
+            const bool ok=MemsIndependent::packet(0x80,raw,tx,rx);
+            mems_unlock(&m_memsinfo);
+            if(!ok||raw[0]<=16)return false;
+            sample.rpm=unsigned(raw[1])*256u+raw[2];sample.coolant=raw[3];
+            sample.contact=raw[10];sample.dtc0=raw[13];sample.dtc1=raw[14];sample.hot=raw[16];
+#else
+            mems_data d{};
+            if(!::mems_read(&m_memsinfo,&d))return false;
+            sample.rpm=d.engine_rpm;sample.coolant=d.coolant_temp;sample.contact=d.idle_switch;
+            sample.dtc0=d.dtc0;sample.dtc1=d.dtc1;sample.hot=d.idle_hot;
+#endif
+            sample.valid=true;
+            return true;
+        };
+        Mems222::LegacyHotSample before,after;
+        if(stop())interrupted=true;
+        else if(!read(before))lost=true;
+        else{
+            report.insert(QStringLiteral("before"),before.hot);
+            report.insert(QStringLiteral("before_rpm"),before.rpm);
+            report.insert(QStringLiteral("before_coolant_c"),Mems219::temperatureC(before.coolant));
+            if(!Mems222::legacyHotReady(before)||stop())interrupted=true;
+            else{
+                attempted=true;received=guardedMemsTestActuator(static_cast<actuator_cmd>(command),&reply);
+                if(received){
+                    report.insert(QStringLiteral("reply"),int(reply));
+                    if(!stop()){
+                        readback=read(after);
+                        if(readback){
+                            report.insert(QStringLiteral("after"),after.hot);
+                            report.insert(QStringLiteral("after_rpm"),after.rpm);
+                            report.insert(QStringLiteral("delta"),int(after.hot)-int(before.hot));
+                            report.insert(QStringLiteral("conditions_after"),Mems222::legacyHotReady(after));
+                        }else lost=true;
+                    }else interrupted=true;
+                }else lost=true;
+            }
+        }
+        // Never repeat or save automatically, even if the value is unchanged.
+        if(lost||(attempted&&!readback)){
+            m_stopPolling=true;m_connectedState.storeRelease(0);
+            m_naSession.discardPair();
+            QMutexLocker lock(&m_dataMutex);m_naSnapshot.discardPair();m_sampleAvailability.invalidate();
+        }
+        {
+            QMutexLocker lock(&m_legacySignalMutex);
+            if(m_legacySignalCancelled||m_disconnectRequested.loadAcquire()!=0||m_shutdownRequested.loadAcquire()!=0)interrupted=true;
+            m_legacySignalToken=0;m_legacySignalCancelled=false;m_legacyOutput=0;m_legacyStepperLogPath.clear();
+        }
+        report.insert(QStringLiteral("attempted"),attempted);
+        report.insert(QStringLiteral("received"),received);
+        report.insert(QStringLiteral("readback"),readback);
+        report.insert(QStringLiteral("interrupted"),interrupted);
+        report.insert(QStringLiteral("communication_lost"),lost);
+        emit legacyOutputTestFinished(token,logPath,report);
+        return;
+    }
     if(output){
         const auto commands=Mems222::legacyOutputCommands(output);
         QVariantMap report{{QStringLiteral("output"),output}};

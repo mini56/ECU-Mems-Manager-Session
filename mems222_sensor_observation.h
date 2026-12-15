@@ -233,6 +233,19 @@ inline LegacyOutputCommands legacyOutputCommands(int output){
     default:return {0,0};
     }
 }
+// Existing 89/8A maintenance controls; the measured 80/10 delta is
+// reported, never assumed to equal a constructor HOTDBPOS step.
+inline unsigned legacyHotCommand(int output){return output==6?0x89u:output==7?0x8au:0u;}
+struct LegacyHotSample {
+    unsigned rpm=0,coolant=0,contact=255,hot=0,dtc0=0,dtc1=0;
+    bool valid=false;
+};
+inline bool legacyHotReady(const LegacyHotSample &s){
+    // Host precautions, not TestBook calibration limits.
+    return s.valid&&s.rpm>=500&&s.rpm<=1500&&Mems219::temperatureAvailable(s.coolant)&&
+        Mems219::temperatureC(s.coolant)>=70&&Mems219::temperatureC(s.coolant)<=110&&
+        s.contact==0&&s.hot>0&&s.hot<255&&!(s.dtc0&1u)&&!(s.dtc1&0x80u);
+}
 // Contact observation: no internal self-test or universal polarity inferred.
 struct LegacyContactReading {
     bool rpmKnown=false,primaryKnown=false,secondaryKnown=false;

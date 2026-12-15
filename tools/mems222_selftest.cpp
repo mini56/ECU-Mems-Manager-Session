@@ -406,6 +406,15 @@ int main(){
     assert(legacyOutputCommands(4).on==0x19&&legacyOutputCommands(4).off==0x09);
     assert(legacyOutputCommands(5).on==0x18&&legacyOutputCommands(5).off==0x08);
     assert(legacyOutputCommands(0).on==0&&legacyOutputCommands(6).on==0);
+    assert(legacyHotCommand(6)==0x89&&legacyHotCommand(7)==0x8a&&legacyHotCommand(5)==0);
+    LegacyHotSample hotSample;hotSample.valid=true;hotSample.rpm=800;hotSample.coolant=145;hotSample.contact=0;hotSample.hot=35;
+    assert(legacyHotReady(hotSample));
+    hotSample.contact=1;assert(!legacyHotReady(hotSample));hotSample.contact=0;
+    hotSample.hot=255;assert(!legacyHotReady(hotSample));hotSample.hot=35;
+    hotSample.rpm=0;assert(!legacyHotReady(hotSample));hotSample.rpm=800;
+    hotSample.dtc0=1;assert(!legacyHotReady(hotSample));hotSample.dtc0=0;
+    hotSample.coolant=100;assert(!legacyHotReady(hotSample));hotSample.coolant=145;
+    hotSample.valid=false;assert(!legacyHotReady(hotSample));
     LambdaObservation staleLambda;
     staleLambda.add(lr,1000);staleLambda.add(lr,1500);staleLambda.add(lr,2000);
     staleLambda.add(missingLambda,4000);staleLambda.add(missingLambda,6000);
