@@ -91,6 +91,47 @@ struct BatteryObservation {
         return BatteryResult::WithinReference;
     }
 };
+// DDBC5703: guided observation of the ordinary 80/0B input. The
+// operator identifies selector positions; no assumption about input polarity.
+inline bool pnRaw(const Mems16Na::SessionEvidence &s,const mems_data *complete,unsigned &raw){
+    const auto a=Mems217::frame80(s);
+    if(Mems217::present(a,11))raw=a.bytes[11];
+    else if(complete&&!s.incompleteReceipt())raw=complete->uk1;
+    else return false;
+    return raw<=255u&&(raw&(raw-1u))==0u;
+}
+enum class PnResult { Incomplete, ResponseObserved, NoChange, Inconsistent };
+struct PnObservation {
+    Range range;
+    unsigned stages=0, mask=0;
+    int positions[3]={0,0,0};
+    std::int64_t start=0,last=0;
+    bool interrupted=false, measuring=false, unstable=false;
+    void begin(std::int64_t at){
+        if(interrupted||measuring||stages>=3||at<=0)return;
+        range.clear();start=at;last=0;measuring=true;
+    }
+    void add(bool stopped,bool available,unsigned raw,std::int64_t at){
+        if(interrupted||!measuring||at<=start||(last&&at<=last))return;
+        if(!stopped||!available||raw>255u||(raw&(raw-1u))!=0u||(last&&at-last>3000)){interrupted=true;return;}
+        if(raw&&mask&&raw!=mask){interrupted=true;return;}
+        if(raw)mask=raw;
+        if(range.count&&int(raw)!=range.first)unstable=true;
+        range.add(int(raw),false);last=at;
+    }
+    bool ready(std::int64_t now)const{
+        return measuring&&!interrupted&&range.count>=3&&last-start>=500&&now>=last&&now-last<=3000;
+    }
+    bool finish(std::int64_t now){
+        if(!ready(now)||stages>=3)return false;
+        positions[stages++]=range.last;measuring=false;return true;
+    }
+    PnResult result()const{
+        if(interrupted||stages!=3)return PnResult::Incomplete;
+        if(unstable||positions[0]!=positions[2])return PnResult::Inconsistent;
+        return positions[0]==positions[1]?PnResult::NoChange:PnResult::ResponseObserved;
+    }
+};
 // Operator-confirmed stationary full pedal sweep, independent of ECU identity.
 // DDBC5704 BYPASS: regular, irregular or no signal. This host observer
 // does not invent the vehicle-specific $iThrotPotRange or certify full travel.
