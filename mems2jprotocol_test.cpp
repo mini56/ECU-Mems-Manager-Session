@@ -6108,6 +6108,19 @@ int main(int argc, char **argv)
         auto timed=adjustment;timed.insert("reason",QStringLiteral("time_limit"));
         ok&=require(!throttleStopFinished(timed,30),"TestBook 5203 expiration cannot complete");
         ok&=require(!throttleStopFinished(adjustment,-1)&&!throttleStopFinished(adjustment,20),"TestBook 5203 invalid or wrong target cannot complete");
+        QVariantMap corrective{{"force_submitted",true},{"release_verified",true},{"reason",QStringLiteral("idle_conditions_lost_after_force")},
+            {"last",QVariantMap{{"complete",true},{"throttle_closed",false}}}};
+        ok&=require(throttleStopCorrectiveProcedureNeeded(corrective),"TestBook 5203 lost closed throttle after verified release");
+        auto unsafe=corrective;unsafe.insert("release_verified",false);
+        ok&=require(!throttleStopCorrectiveProcedureNeeded(unsafe),"TestBook 5203 never guide correction with unverified release");
+        unsafe=corrective;unsafe.insert("recovery_required",true);
+        ok&=require(!throttleStopCorrectiveProcedureNeeded(unsafe),"TestBook 5203 recovery overrides corrective advice");
+        auto wrong=corrective;wrong.insert("last",QVariantMap{{"complete",true},{"throttle_closed",true}});
+        ok&=require(!throttleStopCorrectiveProcedureNeeded(wrong),"TestBook 5203 different idle fault not a throttle correction");
+        wrong=corrective;wrong.insert("last",QVariantMap{{"complete",true}});
+        ok&=require(!throttleStopCorrectiveProcedureNeeded(wrong),"TestBook 5203 missing closed-throttle field not evidence");
+        wrong=corrective;wrong.insert("last",QVariantMap{{"complete",false},{"throttle_closed",false}});
+        ok&=require(!throttleStopCorrectiveProcedureNeeded(wrong),"TestBook 5203 incomplete observation not evidence");
         ok&=require(measuredCurrentVerdict(1.0,1.7,0.7,10)==Verdict::Within,"TestBook clamp decimal lower boundary");
         const auto scope=Mems2JProtocol::scopedPollPlan(Mems2JAcquisition::WorkshopSwitch,1,true);
         ok&=require(scope.ids.size()==1&&scope.ids.at(0)==0x0f&&!Mems2JAcquisition::ramRequired(Mems2JAcquisition::WorkshopSwitch),"TestBook switch targeted acquisition");
