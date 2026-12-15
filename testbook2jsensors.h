@@ -131,7 +131,12 @@ struct CrankObservation {
         if(constructorCrankRaw(v,now,a,b,seq)&&seq==primary.sequence&&seq>constructorSequence){
             constructorSequence=seq;
             if(crank.value==1&&constructorSamples<4){++constructorSamples;constructorMinimum=qMin(constructorMinimum,a);}
-            if(started.value==1){engineStartedObserved=true;constructorLast4052=b;constructorReceived4052=true;}
+            if(started.value==1){
+                engineStartedObserved=true;
+                // CHECKSYNC requests one sample. Do not overwrite that
+                // result with a later, potentially intermittent state.
+                if(!constructorReceived4052){constructorLast4052=b;constructorReceived4052=true;}
+            }
         }
         if(loss.value==1){logged=true;if(previousLog==0)loggedTransition=true;}
         previousLog=int(loss.value);
