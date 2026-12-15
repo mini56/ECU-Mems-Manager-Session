@@ -179,6 +179,10 @@ small{color:#aebcc5}
 <p>Se detallan los cuatro indicadores del procedimiento antes del borrado y en la última lectura, con número de observaciones y tiempo hasta la primera detección recibida. Se identifican refrigerante y admisión; combustible solo si se demuestra su asignación. Los demás indicadores quedan sin identificar. El tiempo es de recepción, no de detección interna.</p>
 <h4 id="legacy-lambda">Sonda lambda</h4>
 <p>Motor caliente al ralentí, ventilación adecuada. Tensión en mV durante al menos 5 s, extremos, lazo abierto/cerrado y estado de fallo. No aplique umbrales MEMS 2J; variación no certifica sonda.</p>
+<h4 id="legacy-injectors">Prueba colectiva de inyectores — DDBC4101</h4>
+<p>Motor parado, combustible aislado y sin presión. Una orden colectiva F7, respuesta bruta, liberación F4 y confirmación física y auditiva. Sin selección de grupo MPI o inyector individual.</p>
+<h4 id="legacy-current">Corriente de actuadores — DDBC6901</h4>
+<p>Salida instalada (ventilador 1/2, calefactor lambda, purga), carga protegida, pinza CC externa en un conductor. Medición manual antes y durante el impulso de aproximadamente un segundo, parada y liberación verificadas, diferencia en A. Sin límite del fabricante confirmado.</p>
 <h4 id="legacy-contact">Contacto y respuesta ECM — DDBC4702</h4>
 <p>Contacto puesto, motor parado. Valores brutos recibidos 7D/01 y 80/1B, extremos y ausencias. Al menos tres recepciones en 500 ms. Sin orden, autoprueba interna ni polaridad universal deducida.</p>
 <h4 id="legacy-lamps">Observación del testigo motor — DDBC5922</h4>

@@ -176,6 +176,10 @@ small{color:#aebcc5}
 <p>I quattro indicatori della procedura sono dettagliati prima della cancellazione e all’ultima lettura, con numero di osservazioni e tempo alla prima rilevazione ricevuta. Liquido e aspirazione sono identificati; carburante solo se l’associazione è dimostrata. Gli altri indicatori restano non identificati. Il tempo è quello di ricezione, non di rilevamento interno.</p>
 <h4 id="legacy-lambda">Sonda lambda</h4>
 <p>Motore caldo al minimo, ventilazione adeguata. Tensione in mV per almeno 5 s, estremi, circuito aperto/chiuso e stato guasto. Non usare soglie MEMS 2J; variazione non certifica la sonda.</p>
+<h4 id="legacy-injectors">Test collettivo iniettori — DDBC4101</h4>
+<p>Motore spento, alimentazione carburante isolata e senza pressione. Un comando collettivo F7, risposta grezza, rilascio F4 e conferma fisica e acustica. Nessuna selezione di gruppo MPI o singolo iniettore.</p>
+<h4 id="legacy-current">Corrente attuatori — DDBC6901</h4>
+<p>Uscita presente (ventola 1/2, riscaldatore lambda, spurgo), carico protetto, pinza CC esterna su un conduttore. Misura manuale prima e durante impulso di circa un secondo, arresto e rilascio verificati, differenza in A. Nessun limite costruttore confermato.</p>
 <h4 id="legacy-contact">Quadro e risposta ECM — DDBC4702</h4>
 <p>Quadro acceso, motore spento. Valori grezzi ricevuti 7D/01 e 80/1B, estremi e dati mancanti. Almeno tre ricezioni in 500 ms. Nessun comando, autotest interno o polarità universale dedotta.</p>
 <h4 id="legacy-lamps">Osservazione spia motore — DDBC5922</h4>

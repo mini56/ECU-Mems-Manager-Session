@@ -195,6 +195,10 @@ small{color:#aebcc5}
 <p>Les quatre indicateurs relevés par la procédure sont détaillés avant effacement et à la dernière lecture, avec le nombre d’observations et le délai de première détection reçue. Le liquide et l’admission sont identifiés ; le carburant ne l’est que si son affectation est démontrée. Les autres indicateurs restent non identifiés. Le délai affiché est celui des réceptions, non celui de la détection interne.</p>
 <h4 id="legacy-lambda">Sonde lambda</h4>
 <p>Moteur chaud au ralenti, ventilation suffisante. Acquisition de tension en mV pendant au moins 5 s, minima/maxima, boucle ouverte ou fermée et statut de défaut. Ne pas appliquer les seuils MEMS 2J ; une variation de tension ne certifie pas la sonde.</p>
+<h4 id="legacy-injectors">Test collectif des injecteurs — DDBC4101</h4>
+<p>Moteur arrêté, alimentation carburant isolée et circuit sans pression. Une commande collective F7, réponse brute, libération F4 et confirmation physique puis auditive. Pas de sélection de groupe MPI ou d'injecteur individuel.</p>
+<h4 id="legacy-current">Courant des actionneurs — DDBC6901</h4>
+<p>Sur une sortie équipée (ventilateur 1/2, chauffage lambda, purge), charge protégée, pince CC externe sur un conducteur. Mesure manuelle avant et pendant l'impulsion d'environ une seconde, arrêt et libération vérifiés, différence en A. Aucun seuil constructeur confirmé.</p>
 <h4 id="legacy-contact">Contact et réponse ECM — DDBC4702</h4>
 <p>Contact mis, moteur arrêté. Lecture de 7D/01 et 80/1B lorsqu'ils sont reçus, valeurs brutes, extrema et absences. Au moins trois réceptions sur 500 ms. Aucune commande, aucun autotest interne déclenché ni polarité universelle déduite.</p>
 <h4 id="legacy-lamps">Observation du témoin moteur — DDBC5922</h4>
