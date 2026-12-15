@@ -339,6 +339,11 @@ struct LambdaObservation {
     int lastExtreme=0,transitions=0;
     void begin(qulonglong baseline){*this=LambdaObservation{};samples.begin(baseline);}
     void add(const Reading &r,bool six){
+        // A new qualified receipt may start a fresh observation after a gap.
+        // Never carry extremes or transitions across an interrupted interval.
+        if(samples.count&&r.sequence>samples.sequence&&r.at>=samples.last&&
+           std::isfinite(r.value)&&r.value>=0&&
+           (samples.interrupted||r.at-samples.last>3000))begin(samples.sequence);
         const int before=samples.count;samples.add(r);
         if(samples.count==before)return;
         const int extreme=r.value<(six?1.575:1.4)?-1:r.value>(six?2.025:2.2)?1:0;

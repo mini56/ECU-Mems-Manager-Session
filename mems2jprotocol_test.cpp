@@ -6218,6 +6218,30 @@ int main(int argc, char **argv)
         Mems2JProtocol::decodeMeasurement(0x13,QByteArray::fromHex("611300"),&shortLambda);
         ok&=require(!constructorLambdaQualified(shortLambda,0,false,QDateTime::currentMSecsSinceEpoch(),0,startedAt,actual),
             "DDBR5405 inactive or nonadjacent feedback cannot qualify");
+        LambdaObservation resumedLambda;resumedLambda.begin(0);
+        resumedLambda.add({1.0,1000,1},false);
+        resumedLambda.add({2.5,1500,2},false);
+        ok&=require(resumedLambda.switching(1500),"DDBR5405 initial qualified switching");
+        resumedLambda.add({1.0,4501,3},false);
+        ok&=require(resumedLambda.samples.count==1&&resumedLambda.samples.minimum==1.0&&
+            resumedLambda.samples.maximum==1.0&&resumedLambda.transitions==0&&
+            !resumedLambda.switching(4501)&&!resumedLambda.samples.interrupted,
+            "DDBR5405 new series after acquisition gap without inherited extremes");
+        resumedLambda.add({2.5,4600,3},false);
+        ok&=require(resumedLambda.samples.count==1&&resumedLambda.transitions==0,
+            "DDBR5405 duplicate after gap does not qualify");
+        resumedLambda.add({2.5,5000,4},false);
+        ok&=require(resumedLambda.samples.count==2&&resumedLambda.switching(5000),
+            "DDBR5405 qualified switching recovers after gap");
+        resumedLambda.add({1.0,4900,5},false);
+        ok&=require(resumedLambda.samples.interrupted&&!resumedLambda.switching(5000),
+            "DDBR5405 out of order receipt invalidates the interval");
+        resumedLambda.add({1.0,5100,6},false);
+        ok&=require(resumedLambda.samples.count==1&&resumedLambda.transitions==0&&
+            !resumedLambda.switching(5100),"DDBR5405 valid receipt starts new interval after interruption");
+        LambdaObservation boundaryLambda;boundaryLambda.begin(0);
+        boundaryLambda.add({1.0,1000,1},false);boundaryLambda.add({2.5,4000,2},false);
+        ok&=require(boundaryLambda.switching(4000),"DDBR5405 existing 3000 ms inclusive continuity limit");
         electrical.insert("_terminal_receipt",true);
         ok&=require(!constructorLambdaReading(electrical,0,true,loopNow,actual),"DDBR5405 terminal evidence excluded");
         const auto batteryPlan=Mems2JProtocol::scopedPollPlan(Mems2JAcquisition::WorkshopBattery,1,true);
