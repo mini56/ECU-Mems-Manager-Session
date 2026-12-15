@@ -3275,10 +3275,15 @@ void DiagnosticPanel::runTestBookSwitch(bool ignition,const QString &title)
     using namespace TestBook2JSensors;
     auto *worker=m_testBookWorker;
     const QString origin=EcuCommunicationLog::currentPath();
-    const auto ready=[&](){return worker&&worker->isConnected()&&worker->ecuFamily()==MemsEcuFamily::Mems2J&&
+    bool interrupted=false;
+    QObject receiptGuard;
+    const auto ready=[&](){return !interrupted&&worker&&worker->isConnected()&&worker->ecuFamily()==MemsEcuFamily::Mems2J&&
         worker->diagnosticMode()==MemsDiagnosticMode::Normal&&m_showing2J&&
         m_structuredEcuName==QStringLiteral("MEMS 2J")&&EcuCommunicationLog::currentPath()==origin;};
     if(!ready()||!diagnosticFresh())return;
+    const auto interrupt=[&](){interrupted=true;};
+    connect(worker,&MEMSInterface::readError,&receiptGuard,interrupt,Qt::QueuedConnection);
+    connect(worker,&MEMSInterface::disconnected,&receiptGuard,interrupt,Qt::QueuedConnection);
     const QString key=ignition?QStringLiteral("ignition_on"):QStringLiteral("ac_requested");
     const QString first=ignition?
         tb("Véhicule immobilisé, moteur arrêté. Couper le contact puis confirmer dans les 5 secondes.","Vehicle stationary, engine stopped. Turn ignition off and confirm within 5 seconds.","Fahrzeug steht, Motor aus. Zündung ausschalten und innerhalb von 5 Sekunden bestätigen.","Veicolo fermo, motore spento. Spegnere il quadro e confermare entro 5 secondi.","Vehículo inmóvil, motor parado. Quitar el contacto y confirmar en 5 segundos.","Veículo parado, motor parado. Desligar a ignição e confirmar em 5 segundos.","Voertuig stil, motor uit. Contact uitzetten en binnen 5 seconden bevestigen.","車両停止、エンジン停止。イグニッションOFF後5秒以内に確認。"):
@@ -3292,7 +3297,7 @@ void DiagnosticPanel::runTestBookSwitch(bool ignition,const QString &title)
     const auto collect=[&](int phase,const QString &instruction,int duration){
         if(!ready()||QMessageBox::question(this,title,instruction,QMessageBox::Ok|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Ok||!ready())return false;
         auto &series=phases[phase];
-        series.begin(MemsStructuredSample::fieldReceiptSequence(m_mems2jValues,key));
+        series.begin(MemsStructuredSample::fieldReceiptSequence(worker->mems2jValues(),key));
         const auto start=QDateTime::currentMSecsSinceEpoch();
         QElapsedTimer elapsed;elapsed.start();
         QDialog pending(this);pending.setWindowTitle(title);
@@ -3301,18 +3306,24 @@ void DiagnosticPanel::runTestBookSwitch(bool ignition,const QString &title)
         QLabel live(QStringLiteral("--"),&pending);layout.addWidget(&live);
         QDialogButtonBox buttons(QDialogButtonBox::Cancel,&pending);layout.addWidget(&buttons);
         connect(&buttons,&QDialogButtonBox::rejected,&pending,&QDialog::reject);
+        // Consume immutable worker receipts; the timer is only for the dialog.
+        connect(worker,&MEMSInterface::structuredDiagnosticReceipt,&pending,
+            [&](const QVariantMap &values,const QString &family,const QStringList &){
+                if(!ready()||family!=QStringLiteral("MEMS2J"))return;
+                const auto receivedAt=values.value(QStringLiteral("_cycle_received_at")).toLongLong();
+                Reading readingNow;
+                if(receivedAt<=0||!switchReading(values,ignition,receivedAt,readingNow)||
+                   readingNow.at>receivedAt||!switchWindowContains(readingNow,start,ignition?duration:3000))return;
+                series.add(readingNow);
+            },Qt::QueuedConnection);
         QTimer timer;timer.setInterval(40);
         connect(&timer,&QTimer::timeout,&pending,[&](){
             if(!ready()){pending.reject();return;}
-            Reading readingNow;
-            const auto t=QDateTime::currentMSecsSinceEpoch();
-            if(switchReading(m_mems2jValues,ignition,t,readingNow)&&readingNow.at>=start&&
-               (!ignition||readingNow.at<=start+duration))series.add(readingNow);
             if(series.count)live.setText(QStringLiteral("61/0F | n=%1 | min=%2 | max=%3").arg(series.count).arg(series.minimum).arg(series.maximum));
             if(series.interrupted){pending.reject();return;}
             if(!ignition&&series.count){pending.accept();return;}
             if(ignition&&elapsed.elapsed()>=duration+100){
-                if(series.count>=2&&series.start-start<=duration/2&&series.last-start>=duration/2)pending.accept();else pending.reject();
+                if(switchWindowComplete(series,start,duration))pending.accept();else pending.reject();
                 return;
             }
             if(!ignition&&elapsed.elapsed()>=3000)pending.reject();
@@ -3324,8 +3335,8 @@ void DiagnosticPanel::runTestBookSwitch(bool ignition,const QString &title)
     if(completed[0])completed[1]=collect(1,second,3000);
     else QMessageBox::information(this,title,second);
     if(worker->acquisitionNeeds2J()==Mems2JAcquisition::WorkshopSwitch)worker->set2JAcquisitionScope(prior,false);
-    const auto a=completed[0]?switchVerdict(phases[0],!ignition,ignition?2:1):Verdict::Incomplete;
-    const auto b=completed[1]?switchVerdict(phases[1],ignition,ignition?2:1):Verdict::Incomplete;
+    const auto a=completed[0]&&!interrupted?switchVerdict(phases[0],!ignition,ignition?2:1):Verdict::Incomplete;
+    const auto b=completed[1]&&!interrupted?switchVerdict(phases[1],ignition,ignition?2:1):Verdict::Incomplete;
     const bool complete=a!=Verdict::Incomplete&&b!=Verdict::Incomplete;
     const bool passed=a==Verdict::Within&&b==Verdict::Within;
     const QString result=!complete?tbIncomplete():passed?

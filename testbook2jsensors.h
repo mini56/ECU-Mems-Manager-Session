@@ -162,6 +162,15 @@ inline bool switchReading(const QVariantMap &v,bool ignition,qint64 now,Reading 
     if(packet.size()<3||quint8(packet.at(0))!=0x61||quint8(packet.at(1))!=0x0f||seq!=out.sequence)return false;
     return out.value==((quint8(packet.at(2))&(ignition?2u:8u))?1:0);
 }
+// Count only receipts inside the operator-confirmed acquisition window.
+inline bool switchWindowContains(const Reading &r,qint64 start,int duration){
+    return start>0&&duration>0&&r.at>=start&&r.at-start<=duration;
+}
+inline bool switchWindowComplete(const Series &s,qint64 start,int duration){
+    return start>0&&duration>0&&!s.interrupted&&s.count>=2&&
+        s.start>=start&&s.start-start<=duration/2&&
+        s.last>=s.start&&s.last-start>=duration/2&&s.last-start<=duration;
+}
 inline Verdict switchVerdict(const Series &s,bool expected,int minimumSamples){
     if(s.interrupted||s.count<minimumSamples||(s.minimum!=0&&s.minimum!=1)||(s.maximum!=0&&s.maximum!=1))return Verdict::Incomplete;
     if(s.minimum!=s.maximum)return Verdict::Indeterminate;

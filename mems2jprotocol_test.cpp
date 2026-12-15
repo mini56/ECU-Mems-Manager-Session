@@ -6111,6 +6111,17 @@ int main(int argc, char **argv)
         ok&=require(switchVerdict(one,false,2)==Verdict::Indeterminate,"TestBook 4702 intermittent state");
         Series wrong;wrong.begin(0);wrong.add({1,1000,1});wrong.add({1,1500,2});
         ok&=require(switchVerdict(wrong,false,2)==Verdict::Outside,"TestBook switch incorrect state");
+        ok&=require(!switchWindowContains({0,999,1},1000,1000)&&switchWindowContains({0,1000,2},1000,1000)&&
+            switchWindowContains({0,2000,3},1000,1000)&&!switchWindowContains({0,2001,4},1000,1000),
+            "TestBook switch receipt window boundaries");
+        Series timed;timed.begin(5);timed.add({0,1100,6});timed.add({0,1200,6});
+        ok&=require(!switchWindowComplete(timed,1000,1000),"TestBook switch duplicate cannot complete window");
+        timed.add({0,1600,7});
+        ok&=require(switchWindowComplete(timed,1000,1000),"TestBook switch fresh receipts span window");
+        Series late;late.begin(0);late.add({0,1600,1});late.add({0,1900,2});
+        ok&=require(!switchWindowComplete(late,1000,1000),"TestBook switch late start incomplete");
+        timed.interrupted=true;
+        ok&=require(!switchWindowComplete(timed,1000,1000),"TestBook switch interrupted window incomplete");
         double low=0,high=0;
         ok&=require(currentReference(0,0xa1,low,high)&&low==1&&high==12&&measuredCurrentVerdict(2,3,low,high)==Verdict::Within&&measuredCurrentVerdict(2,14,low,high)==Verdict::Within&&measuredCurrentVerdict(2,14.01,low,high)==Verdict::Outside,"TestBook current inclusive pump limits");
         ok&=require(!currentReference(2,0xa6,low,high)&&!currentReference(0,0xa9,low,high)&&currentReference(1,0xa9,low,high)&&low==0.5&&high==5,"TestBook current profile evidence");
