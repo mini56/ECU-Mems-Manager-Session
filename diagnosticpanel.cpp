@@ -1463,7 +1463,14 @@ static void runLegacyStepper(QWidget *parent,MEMSInterface *worker,const QString
     const auto positions=tb("Position initiale / cible / dernière reçue","Initial / target / last received position","Anfangs- / Ziel- / zuletzt empfangene Position","Posizione iniziale / obiettivo / ultima ricevuta","Posición inicial / objetivo / última recibida","Posição inicial / alvo / última recebida","Begin- / doel- / laatst ontvangen positie","初期位置 / 目標 / 最終受信位置");
     const auto details=positions+QStringLiteral(" (FB): %1 / %2 / %3\nTPS 80/09: %4–%5 | FD/FE: %6/%7")
         .arg(value("initial"),value("target"),value("last_position"),value("tps_min"),value("tps_max"),value("outward_commands"),value("return_commands"));
-    QMessageBox::information(parent,title,result+QStringLiteral("\n\n")+details);
+    const auto tpsEndpoints=tb("TPS initial / cible / retour","TPS initial / target / return","TPS Start / Ziel / Rückkehr","TPS iniziale / obiettivo / ritorno","TPS inicial / objetivo / retorno","TPS inicial / alvo / retorno","TPS begin / doel / terugkeer","TPS 初期 / 目標 / 復帰");
+    QString tpsDetail=tpsEndpoints+QStringLiteral(": %1 / %2 / %3").arg(value("tps_initial"),value("tps_target"),value("tps_returned"));
+    if(report.contains(QStringLiteral("tps_initial"))&&report.contains(QStringLiteral("tps_target"))&&report.contains(QStringLiteral("tps_returned"))){
+        const int initial=report.value(QStringLiteral("tps_initial")).toInt(),target=report.value(QStringLiteral("tps_target")).toInt(),returned=report.value(QStringLiteral("tps_returned")).toInt();
+        tpsDetail+=QStringLiteral(" | Δ: %1 / %2").arg(target-initial).arg(returned-initial);
+        if(initial==target)tpsDetail+=QStringLiteral("\n")+tb("Pas de variation TPS reçue à la cible.","No TPS change received at target.","Keine TPS-Änderung am Ziel empfangen.","Nessuna variazione TPS ricevuta all'obiettivo.","Sin variación TPS recibida en el objetivo.","Sem variação TPS recebida no alvo.","Geen TPS-verandering ontvangen op doel.","目標位置でTPS変化を受信していません。");
+    }
+    QMessageBox::information(parent,title,result+QStringLiteral("\n\n")+details+QStringLiteral("\n")+tpsDetail);
 }
 template<typename Fresh>
 static void runLegacyTemperatureCycle(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh)
@@ -1512,13 +1519,36 @@ static void runLegacyTemperatureCycle(QWidget *parent,MEMSInterface *worker,cons
         "消去後の観察完了。再発ビットは電気的原因を証明しません。"):tbIncomplete();
     const auto mask=[&](const char *name){const auto key=QString::fromLatin1(name);return report.contains(key)?QStringLiteral("%1").arg(report.value(key).toUInt(),2,16,QLatin1Char('0')).toUpper():QStringLiteral("--");};
     const auto detail=QStringLiteral("CC: %1 | 80/0D: %2 → %3 | OR: %4 | n=%5").arg(mask("clear_reply"),mask("before_dtc0"),mask("after_dtc0"),mask("seen_dtc0")).arg(report.value(QStringLiteral("samples")).toUInt());
-    const auto seen=report.value(QStringLiteral("seen_dtc0")).toUInt();
     QStringList sensors;
-    if(complete){
-        const auto result=[&](unsigned bit){return seen&bit?tb("Défaut réapparu","Fault recurred","Fehler erneut","Guasto ricomparso","Fallo reaparecido","Erro reapareceu","Fout teruggekeerd","故障再発"):
-            tb("Bit non observé","Bit not observed","Bit nicht beobachtet","Bit non osservato","Bit no observado","Bit não observado","Bit niet waargenomen","ビット未観測");};
-        sensors<<tb("Liquide de refroidissement","Coolant","Kühlmittel","Liquido refrigerante","Refrigerante","Líquido de arrefecimento","Koelvloeistof","冷却水")+QStringLiteral(": ")+result(1);
-        sensors<<tb("Air d'admission","Intake air","Ansaugluft","Aria aspirata","Aire de admisión","Ar de admissão","Inlaatlucht","吸気")+QStringLiteral(": ")+result(2);
+    const auto present=tb("Présent","Present","Vorhanden","Presente","Presente","Presente","Aanwezig","あり");
+    const auto absent=tb("Non observé","Not observed","Nicht beobachtet","Non osservato","No observado","Não observado","Niet waargenomen","未観測");
+    const auto heading=tb("Avant → dernière lecture | observations | première détection reçue",
+        "Before → last reading | observations | first received detection",
+        "Vorher → letzte Lesung | Beobachtungen | erster empfangener Nachweis",
+        "Prima → ultima lettura | osservazioni | primo rilevamento ricevuto",
+        "Antes → última lectura | observaciones | primera detección recibida",
+        "Antes → última leitura | observações | primeira deteção recebida",
+        "Voor → laatste meting | waarnemingen | eerste ontvangen detectie",
+        "前 → 最終読取 | 観測回数 | 最初の検出受信");
+    const bool fuelKnown=report.value(QStringLiteral("fuel_mask_qualified")).toBool();
+    const auto masks=report.value(QStringLiteral("temperature_masks")).toList();
+    if(!masks.isEmpty())sensors<<heading;
+    for(const auto &entry:masks){
+        const auto item=entry.toMap();
+        const unsigned bit=item.value(QStringLiteral("mask")).toUInt();
+        QString name;
+        switch(bit){
+        case 1:name=tb("Liquide de refroidissement","Coolant","Kühlmittel","Liquido refrigerante","Refrigerante","Líquido de arrefecimento","Koelvloeistof","冷却水");break;
+        case 2:name=tb("Air d'admission","Intake air","Ansaugluft","Aria aspirata","Aire de admisión","Ar de admissão","Inlaatlucht","吸気");break;
+        case 0x20:if(fuelKnown){name=tb("Température carburant","Fuel temperature","Kraftstofftemperatur","Temperatura carburante","Temperatura combustible","Temperatura combustível","Brandstoftemperatuur","燃料温度");break;}Q_FALLTHROUGH();
+        case 0x10:name=tb("Indicateur non identifié","Unidentified indicator","Nicht identifizierte Anzeige","Indicatore non identificato","Indicador no identificado","Indicador não identificado","Onbekende indicator","未特定インジケーター");break;
+        default:continue;
+        }
+        const unsigned hits=item.value(QStringLiteral("hits")).toUInt();
+        const QString first=item.contains(QStringLiteral("first_ms"))?QString::number(item.value(QStringLiteral("first_ms")).toLongLong())+QStringLiteral(" ms"):QStringLiteral("--");
+        sensors<<name+QStringLiteral(" [%1]: %2 → %3 | %4/%5 | %6")
+            .arg(bit,2,16,QLatin1Char('0')).arg(item.value(QStringLiteral("before")).toBool()?present:absent,
+            item.value(QStringLiteral("after")).toBool()?present:absent).arg(hits).arg(report.value(QStringLiteral("samples")).toUInt()).arg(first);
     }
     QMessageBox::information(parent,title,state+QStringLiteral("\n\n")+detail+QStringLiteral("\n")+sensors.join(QLatin1Char('\n')));
 }
