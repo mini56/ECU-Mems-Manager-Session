@@ -246,6 +246,7 @@ inline LegacyOutputCommands legacyOutputCommands(int output){
 inline unsigned legacyHotCommand(int output){return output==6?0x89u:output==7?0x8au:0u;}
 // Local dispatch selector for read-only observation, never an ECU command.
 inline bool legacyHotReadOnly(int output){return output==16;}
+inline bool legacyHotAutomatic(int output){return output==17;}
 struct LegacyHotSample {
     unsigned rpm=0,coolant=0,contact=255,hot=0,dtc0=0,dtc1=0,position=0;
     bool valid=false,positionKnown=false;
@@ -297,6 +298,34 @@ inline bool legacyHotReady(const LegacyHotSample &s){
     return s.valid&&s.rpm>=500&&s.rpm<=1500&&Mems219::temperatureAvailable(s.coolant)&&
         Mems219::temperatureC(s.coolant)>=70&&Mems219::temperatureC(s.coolant)<=110&&
         s.contact==0&&s.hot>0&&s.hot<255&&!(s.dtc0&1u)&&!(s.dtc1&0x80u);
+}
+// DDBC5921 CHECKSTP / FINDERROR. Keep the initial target fixed.
+struct LegacyHotAutoPlan {bool valid=false;unsigned target=0,command=0;};
+inline LegacyHotAutoPlan legacyHotAutoPlan(const LegacyHotSample &s){
+    if(!legacyHotReady(s)||!s.positionKnown||s.position>254)return {};
+    const unsigned target=s.position<5?5:s.position>50?50:s.position;
+    const int initial=int(s.position)-int(s.hot);
+    const int bounded=int(target)-int(s.hot);
+    if((initial>=-3&&initial<=3)||(bounded>=-3&&bounded<=3))return {true,target,0};
+    // Host guard: never adjust if the bounded and original directions disagree.
+    if((initial>0)!=(bounded>0))return {};
+    return {true,target,initial>0?0x89u:0x8au};
+}
+enum class LegacyHotAutoStep {Invalid,Continue,Reached};
+inline LegacyHotAutoStep legacyHotAutoStep(const LegacyHotAutoPlan &plan,unsigned previous,unsigned reply,const LegacyHotSample &after){
+    // DDBC5921 checks zero response and directional error. Additional host
+    // guards require a fresh matching HOTDBPOS and strictly closer movement.
+    if(!plan.valid||(plan.command!=0x89&&plan.command!=0x8a)||plan.target<5||plan.target>50||
+       previous>254||reply==0||reply>254||!legacyHotReady(after)||!after.positionKnown||
+       after.position>254||reply!=after.hot)return LegacyHotAutoStep::Invalid;
+    const int beforeError=int(plan.target)-int(previous),afterError=int(plan.target)-int(reply);
+    const int beforeAbs=beforeError<0?-beforeError:beforeError,afterAbs=afterError<0?-afterError:afterError;
+    if(afterAbs>=beforeAbs||(plan.command==0x89&&reply<=previous)||(plan.command==0x8a&&reply>=previous))
+        return LegacyHotAutoStep::Invalid;
+    if(afterAbs<=3)return LegacyHotAutoStep::Reached;
+    if((plan.command==0x89&&afterError<0)||(plan.command==0x8a&&afterError>0))
+        return LegacyHotAutoStep::Invalid;
+    return LegacyHotAutoStep::Continue;
 }
 // Contact observation: no internal self-test or universal polarity inferred.
 struct LegacyContactReading {

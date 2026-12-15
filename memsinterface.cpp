@@ -1325,7 +1325,7 @@ quint64 MEMSInterface::requestLegacyTemperatureTest(const QString &logPath)
 quint64 MEMSInterface::requestLegacyOutputTest(int output,const QString &logPath)
 {
     QMutexLocker lock(&m_legacySignalMutex);
-    if(m_legacySignalToken||logPath.isEmpty()||(!Mems222::legacyOutputCommands(output).on&&!Mems222::legacyHotCommand(output)&&!Mems222::legacyHotReadOnly(output))||!legacySignalReadAvailable())return 0;
+    if(m_legacySignalToken||logPath.isEmpty()||(!Mems222::legacyOutputCommands(output).on&&!Mems222::legacyHotCommand(output)&&!Mems222::legacyHotReadOnly(output)&&!Mems222::legacyHotAutomatic(output))||!legacySignalReadAvailable())return 0;
     if(++m_legacySignalSequence==0)++m_legacySignalSequence;
     m_legacySignalToken=m_legacySignalSequence;
     m_legacySignalCancelled=false;m_legacyStepperRequested=false;m_legacyTemperatureRequested=false;m_legacyOutput=0;
@@ -1358,7 +1358,8 @@ void MEMSInterface::serviceLegacySignalRead(bool engineStopped)
         return m_legacySignalToken!=token||m_legacySignalCancelled;
     };
     const auto family=ecuFamily();
-    if(Mems222::legacyHotCommand(output)||Mems222::legacyHotReadOnly(output)){
+    if(Mems222::legacyHotCommand(output)||Mems222::legacyHotReadOnly(output)||Mems222::legacyHotAutomatic(output)){
+        const bool automatic=Mems222::legacyHotAutomatic(output);
         const bool readOnly=Mems222::legacyHotReadOnly(output);
         const auto command=Mems222::legacyHotCommand(output);
         QVariantMap report{{QStringLiteral("output"),output},{QStringLiteral("command"),command}};
@@ -1401,6 +1402,7 @@ void MEMSInterface::serviceLegacySignalRead(bool engineStopped)
         };
         Mems222::LegacyHotSample before,after;
         report.insert(QStringLiteral("read_only"),readOnly);
+        report.insert(QStringLiteral("automatic"),automatic);
         if(stop())interrupted=true;
         else if(!read(before))lost=true;
         else{
@@ -1412,6 +1414,51 @@ void MEMSInterface::serviceLegacySignalRead(bool engineStopped)
             report.insert(QStringLiteral("conditions_before"),Mems222::legacyHotReady(before));
             if(stop())interrupted=true;
             else if(readOnly){readback=true;}
+            else if(automatic){
+                using Step=Mems222::LegacyHotAutoStep;
+                const auto plan=Mems222::legacyHotAutoPlan(before);
+                report.insert(QStringLiteral("auto_plan_valid"),plan.valid);
+                bool reached=false,already=false;
+                int count=0;
+                if(plan.valid){
+                    report.insert(QStringLiteral("auto_target"),plan.target);
+                    report.insert(QStringLiteral("command"),plan.command);
+                    if(!plan.command){already=true;readback=true;}
+                    else{
+                        QElapsedTimer clock;clock.start();
+                        unsigned previous=before.hot;
+                        // Bounded host adaptation, not the original tactic's timing.
+                        while(count<50&&clock.elapsed()<15000&&!stop()){
+                            attempted=true;++count;readback=false;
+                            received=guardedMemsTestActuator(static_cast<actuator_cmd>(plan.command),&reply);
+                            if(!received){lost=true;break;}
+                            report.insert(QStringLiteral("reply"),int(reply));
+                            if(stop()){interrupted=true;break;}
+                            readback=read(after);
+                            if(!readback){lost=true;break;}
+                            report.insert(QStringLiteral("after"),after.hot);
+                            report.insert(QStringLiteral("after_rpm"),after.rpm);
+                            report.insert(QStringLiteral("conditions_after"),Mems222::legacyHotReady(after));
+                            putPosition(QStringLiteral("after"),after);
+                            const auto movement=Mems222::legacyHotMovement(before,after);
+                            if(movement.hotKnown)report.insert(QStringLiteral("delta"),movement.hotDelta);
+                            if(movement.positionKnown)report.insert(QStringLiteral("stepper_delta"),movement.positionDelta);
+                            if(movement.gapKnown)report.insert(QStringLiteral("gap_reduction"),movement.gapReduction);
+                            int replyGap=0;
+                            if(Mems222::legacyHotReplyGap(received,reply,after,replyGap))
+                                report.insert(QStringLiteral("reply_stepper_gap"),replyGap);
+                            const auto step=Mems222::legacyHotAutoStep(plan,previous,reply,after);
+                            if(step==Step::Reached){reached=true;break;}
+                            if(step==Step::Invalid||stop()){interrupted=true;break;}
+                            previous=after.hot;
+                        }
+                        if(!reached)interrupted=true;
+                    }
+                }else interrupted=true;
+                report.insert(QStringLiteral("auto_count"),count);
+                report.insert(QStringLiteral("auto_reached"),reached);
+                report.insert(QStringLiteral("auto_already"),already);
+            }
             else if(!Mems222::legacyHotReady(before))interrupted=true;
             else{
                 attempted=true;received=guardedMemsTestActuator(static_cast<actuator_cmd>(command),&reply);
@@ -1436,7 +1483,8 @@ void MEMSInterface::serviceLegacySignalRead(bool engineStopped)
                 }else lost=true;
             }
         }
-        // Never repeat or save automatically, even if the value is unchanged.
+        // Manual adjustment remains single-shot. Automatic mode stops on
+        // nonprogress, invalid readback, cancellation or its host limits; never save.
         if(lost||(attempted&&!readback)){
             m_stopPolling=true;m_connectedState.storeRelease(0);
             m_naSession.discardPair();
