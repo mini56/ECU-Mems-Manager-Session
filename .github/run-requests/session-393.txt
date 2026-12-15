@@ -1,0 +1,3 @@
+Compilation SESSION 393 x64 et Setup prive autorisee le 15/12/2026.
+Version 1.3.93. Integration cumulative jusqu'au lot 76, sources 911a1cb154537741ef57b34d2e15cef197d0df4c.
+Tests cumulatifs conserves, huit langues, Setup.exe unique, aucune publication.
