@@ -1733,6 +1733,75 @@ void DiagnosticPanel::runTestBookLegacyBattery(const QString &title)
     QMessageBox::information(this,title,verdict+QStringLiteral("\n\n")+details);
 }
 template<typename Fresh>
+static void runLegacyCrank(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh)
+{
+    using namespace Mems222;
+    if(!worker||!worker->isConnected()||!fresh())return;
+    const auto family=worker->ecuFamily();
+    if(family!=MemsEcuFamily::Rosco13_16&&family!=MemsEcuFamily::Mems19)return;
+    const auto origin=EcuCommunicationLog::currentPath();
+    const auto ready=[&](){return worker->isConnected()&&worker->ecuFamily()==family&&worker->diagnosticMode()==MemsDiagnosticMode::Normal&&EcuCommunicationLog::currentPath()==origin&&fresh();};
+    const auto instruction=tb("Véhicule immobilisé, frein de stationnement serré, boîte au point mort ou P, ventilation suffisante. Contact mis, moteur arrêté. Démarrer l'acquisition puis effectuer un démarrage normal ; si le moteur ne part pas, relâcher le démarreur après 3 secondes au maximum. Terminer l'essai immédiatement après. Aucun ordre envoyé au démarreur.",
+        "Secure vehicle, parking brake applied, neutral or P, adequate ventilation. Ignition on, engine stopped. Start acquisition then make a normal start attempt; if the engine does not start, release the starter within 3 seconds. Finish immediately afterwards. No starter command sent.",
+        "Fahrzeug sichern, Feststellbremse anziehen, Leerlauf oder P, ausreichend belüften. Zündung ein, Motor aus. Erfassung starten, normal anlassen; bei Nichtstart nach höchstens 3 Sekunden loslassen. Sofort danach beenden. Kein Anlasserbefehl.",
+        "Veicolo fermo, freno di stazionamento inserito, folle o P, ventilazione adeguata. Quadro acceso, motore spento. Avviare acquisizione e tentare avviamento normale; se non parte, rilasciare entro 3 secondi. Terminare subito dopo. Nessun comando al motorino.",
+        "Vehículo inmovilizado, freno de estacionamiento, punto muerto o P, ventilación suficiente. Contacto puesto, motor parado. Iniciar adquisición y arranque normal; si no arranca, soltar antes de 3 segundos. Finalizar inmediatamente después. Sin mando al motor de arranque.",
+        "Veículo imobilizado, travão de estacionamento, ponto morto ou P, ventilação adequada. Ignição ligada, motor parado. Iniciar aquisição e arranque normal; se não pegar, soltar em até 3 segundos. Terminar logo após. Sem comando ao motor de arranque.",
+        "Voertuig vast, parkeerrem aan, neutraal of P, voldoende ventilatie. Contact aan, motor uit. Start meting en start normaal; bij niet aanslaan binnen 3 seconden loslaten. Direct daarna afronden. Geen startercommando.",
+        "車両固定、駐車ブレーキ、ニュートラルまたはP、十分な換気。イグニッションON、エンジン停止。取得開始後通常始動し、始動しなければ3秒以内に停止。直後に終了。スターター指令なし。");
+    QDialog dialog(parent);dialog.setWindowTitle(title);
+    QVBoxLayout layout(&dialog);
+    QLabel instructions(instruction,&dialog);instructions.setWordWrap(true);layout.addWidget(&instructions);
+    QLabel live(QStringLiteral("--"),&dialog);layout.addWidget(&live);
+    QDialogButtonBox buttons(QDialogButtonBox::Cancel,&dialog);layout.addWidget(&buttons);
+    auto *start=buttons.addButton(tb("Démarrer l'acquisition","Start acquisition","Erfassung starten","Avvia acquisizione","Iniciar adquisición","Iniciar aquisição","Meting starten","取得開始"),QDialogButtonBox::ActionRole);
+    auto *finish=buttons.addButton(tb("Tentative effectuée","Attempt performed","Versuch ausgeführt","Tentativo effettuato","Intento realizado","Tentativa realizada","Poging uitgevoerd","試行完了"),QDialogButtonBox::ActionRole);
+    start->setEnabled(false);finish->setEnabled(false);
+    QObject::connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+    const auto now=[](){return QDateTime::currentMSecsSinceEpoch();};
+    const auto began=now();LegacyCrankObservation observation;
+    bool active=true;
+    const auto abort=[&](){observation.interrupted=true;dialog.reject();};
+    QObject::connect(start,&QPushButton::clicked,&dialog,[&](){
+        if(!ready()||!observation.start(now())){abort();return;}start->setEnabled(false);
+    });
+    QObject::connect(finish,&QPushButton::clicked,&dialog,[&](){if(ready()&&observation.receipts>=2)dialog.accept();else abort();});
+    const auto receive=[&](const OrdinaryDiagnosticReceipt &r,bool complete){
+        if(!active||r.family!=family||r.receivedAt<=began)return;
+        if(!ready()||r.modeAtReceipt!=MemsDiagnosticMode::Normal){abort();return;}
+        const auto value=crankReading(r.evidence,complete?&r.data:nullptr);
+        if(observation.startedAt)observation.add(value,r.receivedAt);else observation.baseline(value,r.receivedAt);
+        if(observation.interrupted)abort();
+    };
+    QObject::connect(worker,&MEMSInterface::ordinaryDiagnosticReceipt,&dialog,[&](const OrdinaryDiagnosticReceipt &r){receive(r,true);},Qt::QueuedConnection);
+    QObject::connect(worker,&MEMSInterface::partialOrdinaryDiagnosticReceipt,&dialog,[&](const OrdinaryDiagnosticReceipt &r){receive(r,false);},Qt::QueuedConnection);
+    QObject::connect(worker,&MEMSInterface::readError,&dialog,abort,Qt::QueuedConnection);
+    QObject::connect(worker,&MEMSInterface::disconnected,&dialog,abort,Qt::QueuedConnection);
+    const auto details=[&](){
+        const auto range=[](const Range &v){return v.count?QStringLiteral("%1–%2 | n=%3").arg(v.low).arg(v.high).arg(v.count):QStringLiteral("--");};
+        return QStringLiteral("RPM: %1\n80/19: %2\nn=%3 | paired=%4 | positive=%5").arg(range(observation.rpm),range(observation.signal)).arg(observation.receipts).arg(observation.paired).arg(observation.positivePair);
+    };
+    QTimer timer;timer.setInterval(100);
+    QObject::connect(&timer,&QTimer::timeout,&dialog,[&](){
+        const auto t=now();
+        if(!ready()||t-began>60000||(observation.startedAt&&t-observation.startedAt>15000)||(observation.last&&t-observation.last>3000)){abort();return;}
+        start->setEnabled(observation.canStart(t));
+        finish->setEnabled(observation.startedAt&&observation.receipts>=2&&observation.last&&t-observation.last<=3000);
+        live.setText(details());
+    });
+    timer.start();const int outcome=dialog.exec();active=false;timer.stop();
+    const auto result=observation.result(outcome==QDialog::Accepted&&ready(),now());
+    QString verdict=tbIncomplete();
+    switch(result){
+    case CrankResult::RotationAndSignal:verdict=tb("Régime et signal vilebrequin reçus ensemble. Ne certifie pas la synchronisation complète.","RPM and crank signal received together. Full synchronization not certified.","Drehzahl und Kurbelwellensignal gemeinsam empfangen. Vollständige Synchronisierung nicht bestätigt.","Giri e segnale albero motore ricevuti insieme. Sincronizzazione completa non certificata.","RPM y señal de cigüeñal recibidas juntas. Sincronización completa no certificada.","RPM e sinal da cambota recebidos juntos. Sincronização completa não certificada.","Toerental en krukassignaal samen ontvangen. Volledige synchronisatie niet bevestigd.","回転数とクランク信号を同時受信。完全同期は未確認。");break;
+    case CrankResult::RotationOnly:case CrankResult::SignalOnly:verdict=tb("Indicateurs partiels ou discordants : contrôler les données disponibles et le circuit du capteur.","Partial or inconsistent indicators: check available data and sensor circuit.","Teilweise oder widersprüchliche Anzeigen: Daten und Sensorkreis prüfen.","Indicatori parziali o discordanti: controllare dati e circuito sensore.","Indicadores parciales o discordantes: revisar datos y circuito del sensor.","Indicadores parciais ou discordantes: verificar dados e circuito do sensor.","Gedeeltelijke of afwijkende signalen: controleer gegevens en sensorcircuit.","指標が部分的または不一致。データとセンサー回路を確認。");break;
+    case CrankResult::NeitherObserved:verdict=tb("Ni régime ni signal observés dans les trames reçues. Vérifier la rotation réelle et le circuit ; un événement bref peut échapper aux lectures.","No RPM or signal observed in received frames. Check actual rotation and circuit; a short event may be missed.","Keine Drehzahl und kein Signal empfangen. Reale Drehung und Kreis prüfen; kurzes Ereignis kann fehlen.","Nessun regime o segnale osservato. Verificare rotazione reale e circuito; eventi brevi possono sfuggire.","No se observó RPM ni señal. Verificar giro real y circuito; puede perderse un evento breve.","Sem RPM ou sinal observado. Verificar rotação real e circuito; evento breve pode escapar.","Geen toerental of signaal ontvangen. Controleer werkelijke rotatie en circuit; korte gebeurtenis kan gemist zijn.","回転数・信号なし。実回転と回路を確認。短い事象は取り逃がす可能性あり。");break;
+    default:break;
+    }
+    EcuCommunicationLog::note(QStringLiteral("LEGACY CRANK 80 observation family=%1 result=%2 ").arg(int(family)).arg(int(result))+details());
+    if(outcome==QDialog::Accepted||observation.interrupted)QMessageBox::information(parent,title,verdict+QStringLiteral("\n\n")+details());
+}
+template<typename Fresh>
 static void runLegacyLambda(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh)
 {
     using namespace Mems222;
@@ -2184,7 +2253,8 @@ void DiagnosticPanel::runTestBookSensor()
                 tb("Test MAP","MAP test","MAP-Test","Test MAP","Prueba MAP","Teste MAP","MAP-test","MAP テスト")+QStringLiteral(" — DDBC5101"),
                 tb("Contrôle actif du pas-à-pas sans dérivation","Active non-bypass stepper check","Aktive Schrittmotorprüfung ohne Bypass","Controllo attivo motorino senza bypass","Control activo motor paso a paso sin derivación","Controlo ativo motor passo a passo sem derivação","Actieve stappenmotorcontrole zonder bypass","バイパスなしステッパー能動点検"),
                 tb("Test température après effacement des défauts","Temperature test after fault clearing","Temperaturtest nach Fehlerlöschung","Test temperatura dopo cancellazione guasti","Prueba temperatura tras borrar fallos","Teste temperatura após apagar erros","Temperatuurtest na foutwissen","故障消去後温度テスト")+QStringLiteral(" — DAVP0011"),
-                tb("Test sonde lambda","Oxygen sensor test","Lambdasondentest","Test sonda lambda","Prueba sonda lambda","Teste sonda lambda","Lambdasondetest","酸素センサーテスト")+QStringLiteral(" — 7D")};
+                tb("Test sonde lambda","Oxygen sensor test","Lambdasondentest","Test sonda lambda","Prueba sonda lambda","Teste sonda lambda","Lambdasondetest","酸素センサーテスト")+QStringLiteral(" — 7D"),
+                tb("Test du signal vilebrequin","Crankshaft signal test","Kurbelwellensignaltest","Test segnale albero motore","Prueba señal cigüeñal","Teste sinal cambota","Krukassignaaltest","クランク信号テスト")+QStringLiteral(" — 80")};
             bool chosen=false;
             const auto choice=QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
             if(chosen){
@@ -2195,6 +2265,7 @@ void DiagnosticPanel::runTestBookSensor()
                 else if(choices.indexOf(choice)==5)runLegacyStepper(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
                 else if(choices.indexOf(choice)==6)runLegacyTemperatureCycle(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
                 else if(choices.indexOf(choice)==7)runLegacyLambda(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
+                else if(choices.indexOf(choice)==8)runLegacyCrank(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
             }
             return;
         }
