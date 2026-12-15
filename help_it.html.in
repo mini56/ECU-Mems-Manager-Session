@@ -219,6 +219,7 @@ small{color:#aebcc5}
 <div class="tip"><b>Immobilizer Lucas 5AS:</b> in <b>Altre centraline</b> premere <b>Connetti</b>, poi <b>Leggi stati</b> o <b>Monitoraggio in tempo reale</b>. I test di clacson, LED e luci di emergenza richiedono una conferma che ne spiega l'effetto. È possibile salvare il registro. I test reali sono da confermare; l'abbinamento telecomandi non è disponibile.</div>
 <h3 id="5as-remote-operation-check">Verifica dopo inserimento o disinserimento</h3>
 <p>Su un veicolo con 5AS, Test dopo inserimento e Test dopo disinserimento aprono una prova guidata con il telecomando associato a motore spento, seguita dalla lettura della ECU motore se la comunicazione è disponibile. Si riportano solo i dati ricevuti. La perdita di connessione o il livello istantaneo del segnale non dimostrano lo stato dell’immobilizzatore. Il programma non modifica la configurazione di sicurezza. Non applicabile a MEMS 1.3 senza 5AS. È necessaria la verifica hardware.</p>
+<p>I due pulsanti originali Attivare immobilizzatore e Disattivare immobilizzatore rimangono separati. Attualmente non inviano alcun comando di modifica della sicurezza alla ECU. I due pulsanti di prova guidata sono funzioni distinte.</p>
 <h2 id="chapter-19">19. Guida diagnostica di base</h2>
 <table>
 <tr><th>Sintomo</th><th>Controlli</th></tr>

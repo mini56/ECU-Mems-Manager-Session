@@ -217,6 +217,7 @@ small{color:#aebcc5}
 <div class="tip"><b>Imobilizador Lucas 5AS:</b> em <b>Outras unidades</b>, selecione <b>Ligar</b>, depois <b>Ler estados</b> ou <b>Monitorização em direto</b>. Os testes da buzina, LED e luzes de emergência pedem confirmação e explicam o efeito. Pode guardar o registo. Falta validação num módulo real; a programação de telecomandos ainda não está disponível.</div>
 <h3 id="5as-remote-operation-check">Verificação após armar ou desarmar</h3>
 <p>Num veículo com 5AS, Testar após armar e Testar após desarmar abrem um teste guiado com o comando associado e o motor parado, seguido da leitura da ECU do motor se existir comunicação. São apresentados apenas os dados recebidos. A perda de ligação ou o nível instantâneo do sinal não comprovam o estado do imobilizador. O programa não altera a configuração de segurança. Não aplicável a MEMS 1.3 sem 5AS. É necessária validação em hardware.</p>
+<p>Os dois botões originais Ativar imobilizador e Desativar imobilizador são mantidos separadamente. Atualmente não enviam qualquer comando de alteração da segurança à ECU. Os dois botões de teste guiado são funções distintas.</p>
 <h2 id="chapter-19">19. Orientações de diagnóstico</h2>
 <table>
 <tr><th>Sintoma</th><th>Verificações</th></tr>

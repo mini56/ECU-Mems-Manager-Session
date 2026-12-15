@@ -217,6 +217,7 @@ small{color:#aebcc5}
 <div class="tip"><b>Lucas-5AS-Wegfahrsperre:</b> unter <b>Weitere Steuergeräte</b> zuerst <b>Verbinden</b>, danach <b>Status lesen</b> oder <b>Live-Überwachung</b> wählen. Tests für Hupe, LED und Warnblinker erfordern eine Bestätigung mit Erklärung. Das Diagnoseprotokoll kann gespeichert werden. Prüfung am echten Gerät steht aus; Fernbedienungen können noch nicht angelernt werden.</div>
 <h3 id="5as-remote-operation-check">Prüfung nach Scharfschaltung oder Entschärfung</h3>
 <p>Bei Fahrzeugen mit 5AS öffnen die Schaltflächen Nach Scharfschaltung prüfen und Nach Entschärfung prüfen eine geführte Prüfung mit zugeordneter Fernbedienung bei abgestelltem Motor. Anschließend wird das Motorsteuergerät ausgelesen, sofern die Kommunikation verfügbar ist. Nur empfangene Daten werden angezeigt. Verbindungsverlust oder momentaner Signalpegel beweisen den Zustand der Wegfahrsperre nicht. Das Programm ändert keine Sicherheitskonfiguration. Nicht anwendbar auf MEMS 1.3 ohne 5AS. Hardwareprüfung erforderlich.</p>
+<p>Die beiden ursprünglichen Schaltflächen Wegfahrsperre aktivieren und Wegfahrsperre deaktivieren bleiben getrennt erhalten. Sie senden derzeit keinen Befehl zur Änderung der Sicherheitskonfiguration an das Steuergerät. Die beiden geführten Prüffunktionen sind davon getrennt.</p>
 <h2 id="chapter-19">19. Grundlegende Diagnosehinweise</h2>
 <table>
 <tr><th>Symptom</th><th>Prüfungen</th></tr>

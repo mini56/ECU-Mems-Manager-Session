@@ -396,8 +396,10 @@ public:
         // Engine ECU status uses the main connection, not the Lucas 5AS port.
         QObject::connect(m_engineImmobiliserTest,&QPushButton::clicked,this,[this](){testEngineImmobiliser();});
         QObject::connect(m_engineImmobiliserAssociate,&QPushButton::clicked,this,[this](){associateEngineImmobiliser();});
-        QObject::connect(m_engineImmobiliserEnable,&QPushButton::clicked,this,[this](){testEngineImmobiliser(1);});
-        QObject::connect(m_engineImmobiliserDisable,&QPushButton::clicked,this,[this](){testEngineImmobiliser(0);});
+        QObject::connect(m_engineImmobiliserEnable,&QPushButton::clicked,this,[this](){reservedEngineImmobiliserCommand(true);});
+        QObject::connect(m_engineImmobiliserDisable,&QPushButton::clicked,this,[this](){reservedEngineImmobiliserCommand(false);});
+        QObject::connect(m_engineRemoteArmedTest,&QPushButton::clicked,this,[this](){testEngineImmobiliser(1);});
+        QObject::connect(m_engineRemoteDisarmedTest,&QPushButton::clicked,this,[this](){testEngineImmobiliser(0);});
         if(m_engine){
             QObject::connect(m_engine.data(),&MEMSInterface::discrete2JTestFinished,this,
                 [this](quint64 token,int id,const QVariantMap &report){
@@ -462,9 +464,33 @@ public:
         m_engineImmobiliserAssociate->setText(I18n::text(297761001));
         m_engineImmobiliserAssociate->setToolTip(I18n::text(297761002));
         m_engineImmobiliserEnable->setText(immobiliserText(
+            "Activer l’antidémarrage","Enable immobiliser",
+            "Wegfahrsperre aktivieren","Attivare immobilizzatore",
+            "Activar inmovilizador","Ativar imobilizador","Startonderbreker activeren","イモビライザー有効化"));
+        m_engineImmobiliserDisable->setText(immobiliserText(
+            "Désactiver l’antidémarrage","Disable immobiliser",
+            "Wegfahrsperre deaktivieren","Disattivare immobilizzatore",
+            "Desactivar inmovilizador","Desativar imobilizador","Startonderbreker deactiveren","イモビライザー無効化"));
+        m_engineImmobiliserEnable->setToolTip(immobiliserText(
+            "Commande d’activation non validée. Aucun envoi au calculateur.",
+            "Activation command not validated. Nothing is sent to the ECU.",
+            "Aktivierungsbefehl nicht validiert. Keine Übertragung an das Steuergerät.",
+            "Comando di attivazione non validato. Nessun invio alla ECU.",
+            "Comando de activación no validado. No se envía nada a la ECU.",
+            "Comando de ativação não validado. Nada é enviado à ECU.",
+            "Activeringsopdracht niet gevalideerd. Er wordt niets naar de ECU verzonden.","有効化コマンドは未検証です。ECUには送信しません。"));
+        m_engineImmobiliserDisable->setToolTip(immobiliserText(
+            "Emplacement réservé. Aucune commande raccordée.",
+            "Reserved control. No command connected.",
+            "Reservierte Schaltfläche. Kein Befehl verbunden.",
+            "Controllo riservato. Nessun comando collegato.",
+            "Control reservado. Ningún comando conectado.",
+            "Controlo reservado. Nenhum comando ligado.",
+            "Gereserveerde bediening. Geen opdracht gekoppeld.","予約項目。コマンドは接続されていません。"));
+        m_engineRemoteArmedTest->setText(immobiliserText(
             "Tester après armement","Test after arming","Nach Scharfschaltung prüfen","Test dopo inserimento",
             "Probar tras armado","Testar após armar","Test na inschakelen","作動後の確認"));
-        m_engineImmobiliserDisable->setText(immobiliserText(
+        m_engineRemoteDisarmedTest->setText(immobiliserText(
             "Tester après désarmement","Test after disarming","Nach Entschärfung prüfen","Test dopo disinserimento",
             "Probar tras desarmado","Testar após desarmar","Test na uitschakelen","解除後の確認"));
         const QString remoteHelp=immobiliserText(
@@ -476,8 +502,8 @@ public:
             "Para veículos com 5AS: usar o comando associado e ler a ECU. O teste não altera a configuração de segurança. O nível do sinal ou a perda de comunicação por si só não confirma o estado.",
             "Voor voertuigen met 5AS: gebruik de gekoppelde afstandsbediening en lees de ECU uit. De test wijzigt geen beveiligingsconfiguratie. Alleen een signaalniveau of communicatieverlies bevestigt de toestand niet.",
             "5AS搭載車では登録済みリモコンを操作してからECUを読み出します。セキュリティ設定は変更しません。信号レベルや通信切断だけでは状態を確認できません。");
-        m_engineImmobiliserEnable->setToolTip(remoteHelp);
-        m_engineImmobiliserDisable->setToolTip(remoteHelp);
+        m_engineRemoteArmedTest->setToolTip(remoteHelp);
+        m_engineRemoteDisarmedTest->setToolTip(remoteHelp);
         m_5asLive->setText(I18n::text(m_5asLiveActive?16941:16940));
         m_5asHorn->setText(I18n::text(16924));
         m_5asLed->setText(I18n::text(16925));
@@ -552,6 +578,7 @@ public:
                                   m_5asConnect,m_5asDisconnect,m_5asRead,m_5asLive,
                                    m_5asHorn,m_5asLed,m_5asHazards,m_5asLockTests,m_5asLockStop,m_5asSaveLog,m_5asConfiguration,m_engineImmobiliserTest,
                                     m_engineImmobiliserEnable,m_engineImmobiliserDisable,m_engineImmobiliserAssociate,
+                                    m_engineRemoteArmedTest,m_engineRemoteDisarmedTest,
                                    m_plipControl,m_plipReset,
                                    m_plipLearnStart,m_plipLearnStop})
             button->setStyleSheet(buttonStyle);
@@ -978,8 +1005,7 @@ private:
         m_engineImmobiliserTest->setEnabled(false);
         root->addWidget(m_engineImmobiliserTest);
 
-        // Assisted remote-operation checks; no security-configuration write.
-        // Keep the independent status observation available.
+        // Preserve the original separate activation/deactivation controls.
         auto *securityControls=new QHBoxLayout;
         securityControls->setSpacing(5);
         m_engineImmobiliserEnable=new QPushButton(parent);
@@ -994,6 +1020,20 @@ private:
             securityControls->addWidget(button,1);
         }
         root->addLayout(securityControls);
+        auto *remoteChecks=new QHBoxLayout;
+        remoteChecks->setSpacing(5);
+        m_engineRemoteArmedTest=new QPushButton(parent);
+        m_engineRemoteArmedTest->setObjectName(QStringLiteral("memsRemoteArmedTestButton"));
+        m_engineRemoteDisarmedTest=new QPushButton(parent);
+        m_engineRemoteDisarmedTest->setObjectName(QStringLiteral("memsRemoteDisarmedTestButton"));
+        for(QPushButton *button:{m_engineRemoteArmedTest,m_engineRemoteDisarmedTest}){
+            button->setMinimumWidth(0);
+            button->setMinimumHeight(32);
+            button->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);
+            button->setEnabled(false);
+            remoteChecks->addWidget(button,1);
+        }
+        root->addLayout(remoteChecks);
         m_engineImmobiliserAssociate=new QPushButton(parent);
         m_engineImmobiliserAssociate->setObjectName(QStringLiteral("mems2jImmobiliserAssociateButton"));
         m_engineImmobiliserAssociate->setMinimumHeight(32);
@@ -1108,8 +1148,31 @@ private:
         // configuration commands. The legacy read is also available
         // without firmware recognition, for vehicles actually fitted with 5AS.
         const bool remoteCheck=available||(idle&&m_engine&&m_engine->legacySignalReadAvailable());
-        m_engineImmobiliserEnable->setEnabled(remoteCheck);
-        m_engineImmobiliserDisable->setEnabled(remoteCheck);
+        m_engineRemoteArmedTest->setEnabled(remoteCheck);
+        m_engineRemoteDisarmedTest->setEnabled(remoteCheck);
+        m_engineImmobiliserEnable->setEnabled(available);
+        m_engineImmobiliserDisable->setEnabled(available);
+    }
+    void reservedEngineImmobiliserCommand(bool enable)
+    {
+        if(!engineImmobiliserConnected())return;
+        const auto tr=immobiliserText;
+        const QString title=enable
+            ?tr("Activer l’antidémarrage","Enable immobiliser","Wegfahrsperre aktivieren",
+                "Attivare immobilizzatore","Activar inmovilizador","Ativar imobilizador",
+                "Startonderbreker activeren","イモビライザー有効化")
+            :tr("Désactiver l’antidémarrage","Disable immobiliser","Wegfahrsperre deaktivieren",
+                "Disattivare immobilizzatore","Desactivar inmovilizador","Desativar imobilizador",
+                "Startonderbreker desactiver","イモビライザー無効化");
+        QMessageBox::warning(this,title,tr(
+            "Commande non validée : aucun protocole d’activation/désactivation confirmé pour ce calculateur. Rien n’est envoyé à l’ECU. Utilisez le test d’état pour observer la sécurité actuelle.",
+            "Command not validated: no confirmed enable/disable protocol exists for this ECU. Nothing is sent to the ECU. Use the status test to observe the current security state.",
+            "Befehl nicht validiert: kein bestätigtes Aktivierungs-/Deaktivierungsprotokoll für dieses Steuergerät. Es wird nichts an die ECU gesendet. Verwenden Sie den Statustest, um den Sicherheitszustand zu beobachten.",
+            "Comando non validato: nessun protocollo di attivazione/disattivazione confermato per questa ECU. Nulla viene inviato alla ECU. Usare il test di stato per osservare la sicurezza attuale.",
+            "Comando no validado: no hay protocolo confirmado de activación/desactivación para esta ECU. No se envía nada a la ECU. Use la prueba de estado para observar la seguridad actual.",
+            "Comando não validado: nenhum protocolo de ativação/desativação confirmado para esta ECU. Nada é enviado à ECU. Use o teste de estado para observar a segurança atual.",
+            "Opdracht niet gevalideerd: geen bevestigd activeer-/deactiveerprotocol voor deze ECU. Er wordt niets naar de ECU verzonden. Gebruik de statustest om de huidige beveiligingsstatus te bekijken.",
+            "コマンドは未検証です。このECUには有効化/無効化の確認済みプロトコルがありません。ECUには何も送信しません。現在のセキュリティ状態はステータステストで確認してください。"));
     }
     void associateEngineImmobiliser()
     {
@@ -2164,6 +2227,8 @@ private:
     QPushButton *m_engineImmobiliserAssociate=nullptr;
     QPushButton *m_engineImmobiliserEnable=nullptr;
     QPushButton *m_engineImmobiliserDisable=nullptr;
+    QPushButton *m_engineRemoteArmedTest=nullptr;
+    QPushButton *m_engineRemoteDisarmedTest=nullptr;
     quint64 m_engineImmobiliserToken=0,m_legacySignalToken=0;
 
     // Lucas 5AS owns its independent thread/serial port/diagnostic workspace.

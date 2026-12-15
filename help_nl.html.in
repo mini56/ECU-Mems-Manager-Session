@@ -190,6 +190,7 @@ small{color:#aebcc5}
 <div class="tip"><b>Lucas 5AS-startonderbreker:</b> open <b>Andere regeleenheden</b>, kies <b>Verbinden</b> en vervolgens <b>Status uitlezen</b> of <b>Livebewaking</b>. Tests van claxon, led en alarmlichten vereisen een bevestiging die het effect uitlegt. <b>Diagnoselogboek opslaan</b> registreert de uitwisseling. Fysieke tests moeten nog plaatsvinden; raadpleeg de beschikbare functies van uw programmaversie voor het koppelen van afstandsbedieningen.</div>
 <h3 id="5as-remote-operation-check">Controle na inschakelen of uitschakelen</h3>
 <p>Bij voertuigen met 5AS openen Test na inschakelen en Test na uitschakelen een begeleide controle met de gekoppelde afstandsbediening en uitgeschakelde motor. Daarna wordt de motor-ECU uitgelezen als communicatie beschikbaar is. Alleen ontvangen gegevens worden weergegeven. Verbindingsverlies of een momentaan signaalniveau bewijst de toestand van de startonderbreker niet. Het programma wijzigt geen beveiligingsconfiguratie. Niet van toepassing op MEMS 1.3 zonder 5AS. Hardwarevalidatie vereist.</p>
+<p>De twee oorspronkelijke knoppen Startonderbreker activeren en Startonderbreker deactiveren blijven afzonderlijk behouden. Ze sturen momenteel geen opdracht voor wijziging van de beveiliging naar de ECU. De twee begeleide testknoppen zijn afzonderlijke functies.</p>
 <h2 id="chapter-19">19. Basisrichtlijnen voor diagnose</h2>
 <table>
 <tr><th>Symptoom</th><th>Controles</th></tr>

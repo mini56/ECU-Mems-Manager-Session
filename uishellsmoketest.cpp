@@ -1159,8 +1159,8 @@ bool verifyUi(MainWindow &window)
     if(otherPage){
         // PLIP monitoring shares the 5AS worker, with no second ECU connection.
         const QList<QPushButton*> actions=otherPage->findChildren<QPushButton*>();
-        ok=check(actions.size()==28,
-                 "Six RC5, fifteen 5AS and immobiliser, four PLIP and three cable-help buttons required") && ok;
+        ok=check(actions.size()==30,
+                 "Six RC5, seventeen 5AS and immobiliser, four PLIP and three cable-help buttons required") && ok;
         const char *const ids[]={
             "rc5ConnectButton","rc5DisconnectButton",
             "rc5ReadFaultsButton","rc5ClearFaultsButton","rc5SaveLogButton","rc5IdentificationButton"
@@ -1254,7 +1254,7 @@ bool verifyUi(MainWindow &window)
                  fiveLog && fiveLog->isReadOnly(),
                  "Lucas 5AS starts disconnected, no automatic command, with a read-only log") && ok;
         if(immobiliserPanel){
-            ok=check(immobiliserPanel->findChildren<QPushButton*>().size()==13,
+            ok=check(immobiliserPanel->findChildren<QPushButton*>().size()==15,
                      "Lucas 5AS retains existing controls and adds ECU association") && ok;
             auto *engineAssociate=immobiliserPanel->findChild<QPushButton*>(QStringLiteral("mems2jImmobiliserAssociateButton"));
             ok=check(engineAssociate&&!engineAssociate->isEnabled()&&!engineAssociate->text().isEmpty(),
@@ -1264,11 +1264,17 @@ bool verifyUi(MainWindow &window)
                 "MEMS 2J security read button exists and starts disabled without engine connection") && ok;
             auto *engineEnable=immobiliserPanel->findChild<QPushButton*>(QStringLiteral("mems2jImmobiliserEnableButton"));
             auto *engineDisable=immobiliserPanel->findChild<QPushButton*>(QStringLiteral("mems2jImmobiliserDisableButton"));
-            ok=check(engineEnable&&!engineEnable->isEnabled()&&!engineEnable->text().isEmpty()&&
-                     engineDisable&&!engineDisable->isEnabled()&&!engineDisable->text().isEmpty()&&
-                     engineEnable->text()!=engineDisable->text()&&
-                     !engineEnable->toolTip().isEmpty()&&engineEnable->toolTip()==engineDisable->toolTip(),
-                     "Remote-operation diagnostic checks are labelled and disabled without engine communication") && ok;
+            auto *armed=immobiliserPanel->findChild<QPushButton*>(QStringLiteral("memsRemoteArmedTestButton"));
+            auto *disarmed=immobiliserPanel->findChild<QPushButton*>(QStringLiteral("memsRemoteDisarmedTestButton"));
+            ok=check(engineEnable&&!engineEnable->isEnabled()&&
+                     engineEnable->text()==QStringLiteral("Activer l’antidémarrage")&&
+                     engineDisable&&!engineDisable->isEnabled()&&
+                     engineDisable->text()==QStringLiteral("Désactiver l’antidémarrage"),
+                     "Original immobiliser controls retained without engine connection")&&ok;
+            ok=check(armed&&!armed->isEnabled()&&armed->text()==QStringLiteral("Tester après armement")&&
+                     disarmed&&!disarmed->isEnabled()&&disarmed->text()==QStringLiteral("Tester après désarmement")&&
+                     !armed->toolTip().isEmpty()&&armed->toolTip()==disarmed->toolTip(),
+                     "Separate remote-operation diagnostic checks are present")&&ok;
         }
         const char *const extraIds[]={
             "lucas5asLiveStatusButton","lucas5asTestHornButton",
