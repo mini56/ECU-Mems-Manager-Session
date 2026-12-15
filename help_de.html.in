@@ -174,6 +174,8 @@ small{color:#aebcc5}
 <p>Alle vier Indikatoren der Prozedur werden vor dem Löschen und bei der letzten Lesung mit Beobachtungszahl und Zeit bis zum ersten empfangenen Nachweis angezeigt. Kühlmittel und Ansaugluft sind identifiziert, Kraftstoff nur bei nachgewiesener Zuordnung. Weitere Indikatoren bleiben unidentifiziert. Die Zeit bezieht sich auf den Empfang, nicht die interne Erkennung.</p>
 <h4 id="legacy-lambda">Lambdasonde</h4>
 <p>Warmer Motor im Leerlauf, ausreichend belüften. Spannung in mV mindestens 5 s erfassen, Extremwerte, offener/geschlossener Regelkreis und Fehlerstatus. Keine MEMS-2J-Schwellen anwenden; Spannungsänderung beweist keinen intakten Sensor.</p>
+<h4 id="legacy-idle">Leerlauf und Schrittmotor — DDBC5201</h4>
+<p>Warmer Motor im Leerlauf, Pedal losgelassen, ausreichende Belüftung. Mindestens 5 s Drehzahl, Schrittmotorposition 80/12, Warmposition 80/10 und Grundposition 7D/0F beobachten, mit Extremwerten und fehlenden Daten. Keine Zwangsbewegung oder Einstellung. Empfangener offener Leerlaufkontakt bricht ab; fehlender Kontakt wird gemeldet. Keine Bestätigung mechanischer Bewegung oder unbelegter Herstellergrenzwerte.</p>
 <h4 id="legacy-regulation">Lambdaregelung — DDBC5405</h4>
 <p>Die Regelungsprüfung erfasst im geschlossenen Regelkreis Rohfrequenz 7D/07, Tastgrad 7D/08 in Prozent (0–100), Extremwerte sowie fehlende oder ungültige Daten. Der Änderungszähler vergleicht aufeinanderfolgende Spannungswerte ohne Überbrückung fehlender Werte oder offener Regelkreise. Keine physikalische Frequenz oder Herstellerbewertung. Keine unbelegten Regelungsgrenzwerte.</p>
 <h4 id="legacy-crank">Kurbelwellensignal</h4>

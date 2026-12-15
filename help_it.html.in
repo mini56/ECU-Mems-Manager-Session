@@ -176,6 +176,8 @@ small{color:#aebcc5}
 <p>I quattro indicatori della procedura sono dettagliati prima della cancellazione e all’ultima lettura, con numero di osservazioni e tempo alla prima rilevazione ricevuta. Liquido e aspirazione sono identificati; carburante solo se l’associazione è dimostrata. Gli altri indicatori restano non identificati. Il tempo è quello di ricezione, non di rilevamento interno.</p>
 <h4 id="legacy-lambda">Sonda lambda</h4>
 <p>Motore caldo al minimo, ventilazione adeguata. Tensione in mV per almeno 5 s, estremi, circuito aperto/chiuso e stato guasto. Non usare soglie MEMS 2J; variazione non certifica la sonda.</p>
+<h4 id="legacy-idle">Minimo e motorino passo-passo — DDBC5201</h4>
+<p>Motore caldo al minimo, pedale rilasciato, ventilazione adeguata. Osservare per almeno 5 s regime, posizione motorino 80/12, posizione a caldo 80/10 e base 7D/0F, con estremi e dati mancanti. Nessun movimento forzato o regolazione. Contatto minimo aperto ricevuto interrompe; se assente viene segnalato. Nessuna prova della corsa meccanica o soglia non dimostrata.</p>
 <h4 id="legacy-regulation">Regolazione lambda — DDBC5405</h4>
 <p>Il test di regolazione include in circuito chiuso frequenza grezza 7D/07, duty cycle 7D/08 in percentuale (0–100), estremi e dati mancanti o non validi. Il contatore confronta tensioni consecutive senza collegare letture mancanti o intervalli in circuito aperto. Non rappresenta frequenza fisica né verdetto del costruttore. Nessuna soglia non dimostrata.</p>
 <h4 id="legacy-crank">Segnale albero motore</h4>
