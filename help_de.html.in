@@ -166,8 +166,10 @@ small{color:#aebcc5}
 <p>MILE1 / MILE2 / MILE3: unter 16 km (10 Meilen); zwischen 16 und 850 km (10 und 500 Meilen), ohne Grenzwerte; über 850 km (500 Meilen). CD-Umrechnungen sind nicht exakt; bei Zweifel oder am Grenzwert unbekannte Referenz wählen.</p>
 <h4 id="legacy-stepper">Schrittmotor ohne Bypass — DDBC5704</h4>
 <p>Nur bei direkter Drosselklappenbetätigung. Zündung ein, Motor aus, Pedal und bewegliche Teile nicht berühren. Drei Positionseinheiten, Rückkehr und Freigabe. Ohne Bestätigung nicht starten; Zündung aus und Position prüfen. Kein vollständiger Herstellerscan.</p>
+<p>Die TPS-Werte am Start, Ziel und bei Rückkehr sowie ihre Abweichungen werden getrennt angezeigt. Eine fehlende Änderung wird ohne mechanische Fehlerdiagnose gemeldet.</p>
 <h4 id="legacy-recurrence">Temperaturen nach Fehlerlöschung — DAVP0011</h4>
 <p>Zündung ein, Motor aus, nicht starten. Nach ausdrücklicher Bestätigung alle gespeicherten Fehler protokollieren und löschen; Wiederkehr 10 s beobachten. Nicht beobachtete Bits beweisen keine Fehlerfreiheit. Löschen ist nicht rückgängig zu machen.</p>
+<p>Alle vier Indikatoren der Prozedur werden vor dem Löschen und bei der letzten Lesung mit Beobachtungszahl und Zeit bis zum ersten empfangenen Nachweis angezeigt. Kühlmittel und Ansaugluft sind identifiziert, Kraftstoff nur bei nachgewiesener Zuordnung. Weitere Indikatoren bleiben unidentifiziert. Die Zeit bezieht sich auf den Empfang, nicht die interne Erkennung.</p>
 <h4 id="legacy-lambda">Lambdasonde</h4>
 <p>Warmer Motor im Leerlauf, ausreichend belüften. Spannung in mV mindestens 5 s erfassen, Extremwerte, offener/geschlossener Regelkreis und Fehlerstatus. Keine MEMS-2J-Schwellen anwenden; Spannungsänderung beweist keinen intakten Sensor.</p>
 <h4 id="legacy-crank">Kurbelwellensignal</h4>
