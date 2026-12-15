@@ -123,6 +123,24 @@ struct MapTransient {
     }
     bool ready(std::int64_t now)const{return !interrupted&&started&&pressure.count>=3&&rpm.high>3500&&now>=last&&now-last<=3000;}
 };
+// MEMS 3 block 61/00 temperatures and 61/06 pressure: preserve raw word
+// and signed physical conversion, without assuming an OEM pass threshold.
+struct StructuredRange {
+    Range raw;
+    std::uint64_t sequence=0;
+    std::int64_t first=0,last=0;
+    bool interrupted=false;
+    void begin(std::uint64_t baseline){*this=StructuredRange();sequence=baseline;}
+    void add(unsigned word,std::uint64_t seq,std::int64_t at){
+        if(interrupted||seq<=sequence)return;
+        if(word>65535u||at<=0||(last&&(at<last||at-last>3000))){interrupted=true;return;}
+        if(!raw.count)first=at;
+        raw.add(int(word),false);sequence=seq;last=at;
+    }
+    bool ready(std::int64_t now)const{return !interrupted&&raw.count>=3&&last-first>=500&&now>=last&&now-last<=3000;}
+};
+inline double mems3Temperature(unsigned word){return (double(word)-2730.0)/10.0;}
+inline double mems3Pressure(unsigned word){return double(word)/100.0;}
 // DDBC3907: voltage observation using the received 80/08 byte (0.1 V).
 // Keep the test range distinct from a claim to reproduce the complete OEM tactic.
 inline bool batteryRaw(const Mems16Na::SessionEvidence &s,const mems_data *complete,unsigned &raw){
