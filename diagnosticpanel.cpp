@@ -2200,7 +2200,7 @@ static void runLegacyOutput(QWidget *parent,MEMSInterface *worker,const QString 
 }
 template<typename Fresh>
 static void runLegacyContactCycle(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh,
-                                  MemsEcuFamily family,const QByteArray &beforeId)
+                                  MemsEcuFamily family,const QByteArray &beforeId,const Mems222::LegacyContactObservation &before)
 {
     using namespace Mems222;
     using Phase=LegacyContactCycle::Phase;
@@ -2276,8 +2276,15 @@ static void runLegacyContactCycle(QWidget *parent,MEMSInterface *worker,const QS
     timer.start();const int outcome=dialog.exec();timer.stop();
     const bool success=outcome==QDialog::Accepted&&cycle.ready(now())&&ready();
     const auto range=[](const Range &r){return r.count?QStringLiteral("%1–%2 | n=%3").arg(r.low).arg(r.high).arg(r.count):QStringLiteral("--");};
-    const QString report=QStringLiteral("7D/01: ")+range(cycle.after.primary)+QStringLiteral("\n80/1B: ")+range(cycle.after.secondary)+
+    QString report=QStringLiteral("7D/01: ")+range(cycle.after.primary)+QStringLiteral("\n80/1B: ")+range(cycle.after.secondary)+
         QStringLiteral("\nn=%1 | D0: %2").arg(cycle.after.receipts).arg(identityMatched?QStringLiteral("MATCH"):QStringLiteral("--"));
+    const auto trimState=success?legacyContactTrimComparison(before,cycle.after,identityMatched):LegacyTrimObservation::Unavailable;
+    using Trim=LegacyTrimObservation;
+    const auto trimText=trimState==Trim::Unchanged?tb("Inchangé","Unchanged","Unverändert","Invariato","Sin cambios","Inalterado","Ongewijzigd","変化なし"):
+        trimState==Trim::Changed?tb("Modifié","Changed","Verändert","Variato","Modificado","Alterado","Gewijzigd","変化あり"):
+        trimState==Trim::Variable?tb("Variable","Variable","Variabel","Variabile","Variable","Variável","Variabel","変動あり"):
+        tb("Non comparable","Not comparable","Nicht vergleichbar","Non confrontabile","No comparable","Não comparável","Niet vergelijkbaar","比較不可");
+    report+=QStringLiteral("\n7D/0B: ")+range(before.trim)+QStringLiteral(" -> ")+range(cycle.after.trim)+QStringLiteral(" | ")+trimText;
     EcuCommunicationLog::note(QStringLiteral("DDBC4702 ignition cycle recovery=%1 identity_match=%2 phase=%3 ").arg(success?1:0).arg(identityMatched?1:0).arg(int(cycle.phase))+report);
     const auto verdict=success?tb("Coupure du dialogue, extinction déclarée et nouvelles réponses ECM observées. Autotest mémoire interne non exécuté ni certifié.",
         "Link loss, declared power-down and new ECM responses observed. Internal memory self-test neither executed nor certified.",
@@ -2319,7 +2326,9 @@ static void runLegacyContact(QWidget *parent,MEMSInterface *worker,const QString
         if(!ready()||r.modeAtReceipt!=MemsDiagnosticMode::Normal){abort();return;}
         if(r.evidence.hasIdentity()){
             const auto &id=r.evidence.identity();
-            beforeId=QByteArray(reinterpret_cast<const char*>(id.data()),int(id.size()));
+            const QByteArray observedId(reinterpret_cast<const char*>(id.data()),int(id.size()));
+            if(!beforeId.isEmpty()&&beforeId!=observedId){abort();return;}
+            beforeId=observedId;
         }
         observation.add(legacyContactReading(r.evidence,complete?&r.data:nullptr),r.receivedAt);
         if(observation.interrupted)abort();
@@ -2361,7 +2370,7 @@ static void runLegacyContact(QWidget *parent,MEMSInterface *worker,const QString
     const auto verdict=accepted?tb("Réponses ECM reçues, moteur arrêté. Aucune polarité universelle, aucun autotest interne ni bon état du témoin certifiés.","ECM responses received, engine stopped. No universal polarity, internal self-test or correct lamp operation certified.","ECM-Antworten bei stehendem Motor empfangen. Keine universelle Polarität, kein interner Selbsttest und keine Leuchtenfunktion bestätigt.","Risposte ECM ricevute a motore spento. Nessuna polarità universale, autotest interno o funzionalità spia certificati.","Respuestas ECM recibidas con motor parado. Sin certificar polaridad universal, autoprueba interna ni funcionamiento del testigo.","Respostas ECM recebidas com motor parado. Sem certificar polaridade universal, autoteste interno ou funcionamento da luz.","ECM-antwoorden ontvangen bij stilstaande motor. Geen universele polariteit, interne zelftest of lampwerking bevestigd.","停止中のECM応答を受信。共通極性、内部自己診断、警告灯の正常動作は未確認。"):tbIncomplete();
     EcuCommunicationLog::note(QStringLiteral("%1 family=%2 accepted=%3 lamp=%4 ").arg(lamps?QStringLiteral("DDBC5922 visual"):QStringLiteral("DDBC4702 contact observation")).arg(int(family)).arg(accepted?1:0).arg(lampState)+report);
     if(accepted||observation.interrupted)QMessageBox::information(parent,title,verdict+QStringLiteral("\n\n")+report);
-    if(accepted&&!lamps&&ready())runLegacyContactCycle(parent,worker,title,fresh,family,beforeId);
+    if(accepted&&!lamps&&ready())runLegacyContactCycle(parent,worker,title,fresh,family,beforeId,observation);
 }
 template<typename Fresh>
 static void runLegacyPn(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh,bool acTest=false)

@@ -414,6 +414,25 @@ int main(){
     assert(prematureReconnect.phase==ContactPhase::Failed);
     LegacyContactCycle runningCycle;runningCycle.closed();assert(runningCycle.confirmOff(2500));runningCycle.connected(3000);
     runningCycle.receipt(contactRunning,3100);assert(runningCycle.phase==ContactPhase::Failed);
+    // DDBC4702 raw trim: zero is present, absent data is not zero.
+    contact80.resize(28);contact80[0]=28;contact7d.resize(12);contact7d[0]=12;contact7d[11]=0;
+    assert(contactSession.observeRawPair(contact80.data(),contact80.size(),contact7d.data(),contact7d.size()));
+    const auto zeroTrim=legacyContactReading(contactSession);
+    assert(zeroTrim.trimKnown&&zeroTrim.trim==0&&!contactPartial.trimKnown);
+    using TrimObservation=LegacyTrimObservation;
+    LegacyContactObservation trimBefore,trimAfter,trimChanged,trimVariable,trimAbsent;
+    auto oneTrim=zeroTrim;oneTrim.trim=1;
+    trimBefore.add(zeroTrim,1000);trimBefore.add(zeroTrim,1250);trimBefore.add(zeroTrim,1500);
+    trimAfter.add(zeroTrim,3000);trimAfter.add(zeroTrim,3250);trimAfter.add(zeroTrim,3500);
+    trimChanged.add(oneTrim,3000);trimChanged.add(oneTrim,3250);trimChanged.add(oneTrim,3500);
+    trimVariable.add(zeroTrim,3000);trimVariable.add(oneTrim,3250);trimVariable.add(zeroTrim,3500);
+    trimAbsent.add(zeroTrim,3000);trimAbsent.add(contactPartial,3250);trimAbsent.add(zeroTrim,3500);
+    assert(legacyContactTrimComparison(trimBefore,trimAfter,true)==TrimObservation::Unchanged);
+    assert(legacyContactTrimComparison(trimBefore,trimChanged,true)==TrimObservation::Changed);
+    assert(legacyContactTrimComparison(trimBefore,trimVariable,true)==TrimObservation::Variable);
+    assert(legacyContactTrimComparison(trimBefore,trimAbsent,true)==TrimObservation::Unavailable);
+    assert(legacyContactTrimComparison(trimBefore,trimAfter,false)==TrimObservation::Unavailable);
+    assert(legacyContactTrimComparison(trimBefore,trimBefore,true)==TrimObservation::Unavailable);
     assert(legacyOutputCommands(1).on==0xf7&&legacyOutputCommands(1).off==0xf4);
     assert(legacyOutputCommands(2).on==0x1d&&legacyOutputCommands(2).off==0x0d);
     assert(legacyOutputCommands(3).on==0x1e&&legacyOutputCommands(3).off==0x0e);

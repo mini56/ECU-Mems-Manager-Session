@@ -329,8 +329,8 @@ inline LegacyHotAutoStep legacyHotAutoStep(const LegacyHotAutoPlan &plan,unsigne
 }
 // Contact observation: no internal self-test or universal polarity inferred.
 struct LegacyContactReading {
-    bool rpmKnown=false,primaryKnown=false,secondaryKnown=false;
-    unsigned rpm=0,primary=0,secondary=0;
+    bool rpmKnown=false,primaryKnown=false,secondaryKnown=false,trimKnown=false;
+    unsigned rpm=0,primary=0,secondary=0,trim=0;
 };
 inline LegacyContactReading legacyContactReading(const Mems16Na::SessionEvidence &s,const mems_data *complete=nullptr){
     const auto a=Mems217::frame80(s),b=Mems217::frame7d(s);
@@ -342,11 +342,14 @@ inline LegacyContactReading legacyContactReading(const Mems16Na::SessionEvidence
     if(r.primaryKnown)r.primary=Mems217::present(b,1)?b.bytes[1]:complete->ignition_switch;
     r.secondaryKnown=Mems217::present(a,27)||complete;
     if(r.secondaryKnown)r.secondary=Mems217::present(a,27)?a.bytes[27]:complete->uk5;
+    // Raw 7D/0B: require actual received bytes, not a decoded fallback.
+    r.trimKnown=Mems217::present(b,11);
+    if(r.trimKnown)r.trim=b.bytes[11];
     return r;
 }
 struct LegacyContactObservation {
-    Range primary,secondary;
-    unsigned receipts=0,primaryMissing=0,secondaryMissing=0;
+    Range primary,secondary,trim;
+    unsigned receipts=0,primaryMissing=0,secondaryMissing=0,trimMissing=0;
     std::int64_t first=0,last=0;
     bool interrupted=false;
     void add(const LegacyContactReading &r,std::int64_t at){
@@ -356,11 +359,22 @@ struct LegacyContactObservation {
         last=at;++receipts;
         if(r.primaryKnown)primary.add(int(r.primary),false);else ++primaryMissing;
         if(r.secondaryKnown)secondary.add(int(r.secondary),false);else ++secondaryMissing;
+        if(r.trimKnown)trim.add(int(r.trim),false);else ++trimMissing;
     }
     bool ready(std::int64_t now)const{
         return !interrupted&&receipts>=3&&last-first>=500&&now>=last&&now-last<=3000;
     }
 };
+// Read-only comparison: neither unchanged nor changed trim proves EEPROM integrity.
+enum class LegacyTrimObservation {Unavailable,Variable,Unchanged,Changed};
+inline LegacyTrimObservation legacyContactTrimComparison(const LegacyContactObservation &before,const LegacyContactObservation &after,bool identityMatched){
+    if(!identityMatched||before.interrupted||after.interrupted||before.receipts<3||after.receipts<3||
+       before.last-before.first<500||after.last-after.first<500||after.first<=before.last||
+       before.trimMissing||after.trimMissing||before.trim.count!=before.receipts||after.trim.count!=after.receipts)
+        return LegacyTrimObservation::Unavailable;
+    if(before.trim.changed()||after.trim.changed())return LegacyTrimObservation::Variable;
+    return before.trim.low==after.trim.low?LegacyTrimObservation::Unchanged:LegacyTrimObservation::Changed;
+}
 // DDBC4702: observe contact cycle without triggering DAVP0002 EEPROM test.
 struct LegacyContactCycle {
     enum class Phase {AwaitLoss,AwaitOff,AwaitReconnect,AwaitReceipt,Failed};
