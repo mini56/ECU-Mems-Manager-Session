@@ -206,6 +206,17 @@ inline StopPosition throttleStopPosition(const QVariantMap &sample,int nominal){
     return position<nominal-5?StopPosition::Low:position>nominal+5?StopPosition::High:StopPosition::InRange;
 }
 // A target reached under B5 does not prove that normal idle was restored.
+// DDBR5203 MEMSREJECT3: the closed-throttle state was lost during
+// adjustment. Never recommend the corrective procedure with an unproved release.
+inline bool throttleStopCorrectiveProcedureNeeded(const QVariantMap &report){
+    if(report.value(QStringLiteral("recovery_required")).toBool()||
+       (report.value(QStringLiteral("force_submitted")).toBool()&&!report.value(QStringLiteral("release_verified")).toBool()))return false;
+    const auto reason=report.value(QStringLiteral("reason")).toString();
+    if(reason!=QStringLiteral("idle_conditions_lost")&&reason!=QStringLiteral("idle_conditions_lost_after_force"))return false;
+    const auto last=report.value(QStringLiteral("last")).toMap();
+    return last.value(QStringLiteral("complete")).toBool()&&last.contains(QStringLiteral("throttle_closed"))&&
+        !last.value(QStringLiteral("throttle_closed")).toBool();
+}
 inline bool throttleStopFinished(const QVariantMap &report,int nominal){
     return report.value(QStringLiteral("force_submitted")).toBool()&&
         report.value(QStringLiteral("release_verified")).toBool()&&
