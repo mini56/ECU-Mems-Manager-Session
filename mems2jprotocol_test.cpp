@@ -6061,6 +6061,14 @@ int main(int argc, char **argv)
         ok&=require(currentReference(0,0xa1,low,high)&&low==1&&high==12&&measuredCurrentVerdict(2,3,low,high)==Verdict::Within&&measuredCurrentVerdict(2,14,low,high)==Verdict::Within&&measuredCurrentVerdict(2,14.01,low,high)==Verdict::Outside,"TestBook current inclusive pump limits");
         ok&=require(!currentReference(2,0xa6,low,high)&&!currentReference(0,0xa9,low,high)&&currentReference(1,0xa9,low,high)&&low==0.5&&high==5,"TestBook current profile evidence");
         ok&=require(measuredCurrentVerdict(4,3,1,12)==Verdict::Incomplete&&measuredCurrentVerdict(-1,4,1,12)==Verdict::Incomplete,"TestBook current invalid clamp input");
+        ok&=require(throttleStopNominal(0,0)==30&&throttleStopNominal(0,1)==30&&throttleStopNominal(0,2)==20&&throttleStopNominal(1,0)==30&&throttleStopNominal(1,1)==25&&throttleStopNominal(1,2)==20&&throttleStopNominal(2,0)==-1,"TestBook 5203 nominal vehicle and mileage");
+        QVariantMap sample{{"idle_steps",25.0},{"complete",true},{"b5_override_confirmed",true}};
+        ok&=require(throttleStopPosition(sample,30)==StopPosition::InRange,"TestBook 5203 lower bound inclusive");
+        sample.insert("idle_steps",24.5);ok&=require(throttleStopPosition(sample,30)==StopPosition::Low,"TestBook 5203 half-step low");
+        sample.insert("idle_steps",35.0);ok&=require(throttleStopPosition(sample,30)==StopPosition::InRange,"TestBook 5203 upper bound inclusive");
+        sample.insert("idle_steps",35.5);ok&=require(throttleStopPosition(sample,30)==StopPosition::High,"TestBook 5203 half-step high");
+        sample.insert("b5_override_confirmed",false);ok&=require(throttleStopPosition(sample,30)==StopPosition::Unknown,"TestBook 5203 no stale unconfirmed position");
+        ok&=require(measuredCurrentVerdict(1.0,1.7,0.7,10)==Verdict::Within,"TestBook clamp decimal lower boundary");
         const auto scope=Mems2JProtocol::scopedPollPlan(Mems2JAcquisition::WorkshopSwitch,1,true);
         ok&=require(scope.ids.size()==1&&scope.ids.at(0)==0x0f&&!Mems2JAcquisition::ramRequired(Mems2JAcquisition::WorkshopSwitch),"TestBook switch targeted acquisition");
     }

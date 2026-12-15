@@ -2126,7 +2126,28 @@ void DiagnosticPanel::runTestBookIdleWorkshop(bool adjustment,const QString &tit
         "Veículo parado, travão acionado, N ou P, local ventilado. Motor quente ao ralenti, pedal solto, consumidores e ar condicionado desligados. Não conduzir.",
         "Voertuig stil, parkeerrem, N of P, ventilatie. Warme motor stationair, pedaal los, verbruikers en airco uit. Niet rijden.",
         "車両固定、駐車ブレーキ、N または P、換気。暖機後アイドル、ペダル解放、電装負荷とエアコン停止。走行禁止。");
-    int testSteps=0;
+    using namespace TestBook2JSensors;
+    int testSteps=0,nominal=-1;
+    QString profileLabel,mileageLabel;
+    if(adjustment){
+        bool chosen=false;
+        const QStringList profiles{QStringLiteral("Mini MPI"),QStringLiteral("R3R8 / PR3"),QStringLiteral("Rover 800 KV6"),
+            tb("Autre véhicule à butée réglable","Other vehicle with adjustable stop","Anderes Fahrzeug mit verstellbarem Anschlag","Altro veicolo con battuta regolabile","Otro vehículo con tope ajustable","Outro veículo com batente ajustável","Ander voertuig met verstelbare aanslag","その他の調整可能車両")};
+        profileLabel=QInputDialog::getItem(this,title,
+            tb("Véhicule réel","Actual vehicle","Tatsächliches Fahrzeug","Veicolo effettivo","Vehículo real","Veículo real","Werkelijk voertuig","実車"),profiles,0,false,&chosen);
+        if(!chosen||!ready())return;
+        const int profile=profiles.indexOf(profileLabel);
+        if(profile==2){
+            QMessageBox::information(this,title,tb("Le Rover 800 KV6 n'a pas de butée réglable. Utiliser le test du pas à pas.","The Rover 800 KV6 has no adjustable stop. Use the stepper test.","Der Rover 800 KV6 hat keinen verstellbaren Anschlag. Schrittmotortest verwenden.","Il Rover 800 KV6 non ha battuta regolabile. Usare il test motorino.","El Rover 800 KV6 no tiene tope ajustable. Usar la prueba del motor paso a paso.","O Rover 800 KV6 não tem batente ajustável. Usar teste do motor passo a passo.","De Rover 800 KV6 heeft geen verstelbare aanslag. Gebruik de stappenmotortest.","Rover 800 KV6には調整式ストップなし。ステッパーテストを使用。"));return;
+        }
+        if(profile==0||profile==1){
+            const QStringList bands{QStringLiteral(">500 mi (~850 km)"),QStringLiteral("100–500 mi (~160–850 km)"),QStringLiteral("<100 mi (~160 km)")};
+            mileageLabel=QInputDialog::getItem(this,title,
+                tb("Kilométrage réel du véhicule","Actual vehicle mileage","Tatsächliche Fahrzeuglaufleistung","Chilometraggio effettivo","Kilometraje real","Quilometragem real","Werkelijke kilometerstand","実走行距離"),bands,0,false,&chosen);
+            if(!chosen||!ready())return;
+            nominal=throttleStopNominal(profile,bands.indexOf(mileageLabel));
+        }
+    }
     if(!adjustment){
         bool chosen=false;
         const QStringList profiles{QStringLiteral("Mini — 50"),QStringLiteral("PR3 — 25"),QStringLiteral("KV6 — 13")};
@@ -2159,7 +2180,29 @@ void DiagnosticPanel::runTestBookIdleWorkshop(bool adjustment,const QString &tit
     QVBoxLayout layout(&pending);
     QLabel live(tb("Lecture en cours…","Reading…","Lesen…","Lettura…","Lectura…","Leitura…","Uitlezen…","読取中…"),&pending);live.setWordWrap(true);layout.addWidget(&live);
     QDialogButtonBox buttons(QDialogButtonBox::Cancel,&pending);layout.addWidget(&buttons);
-    quint64 token=0;QVariantMap report;bool received=false;
+    quint64 token=0;QVariantMap report;bool received=false,finishRequested=false;
+    int stableSamples=0;
+    QPushButton *finish=nullptr;
+    if(adjustment&&nominal>=0){
+        finish=buttons.addButton(tb("Terminer le réglage","Finish adjustment","Einstellung beenden","Terminare regolazione","Finalizar ajuste","Terminar ajuste","Afstelling voltooien","調整終了"),QDialogButtonBox::ActionRole);
+        finish->setEnabled(false);
+        connect(finish,&QPushButton::clicked,&pending,[&](){
+            if(!token||received||stableSamples<2)return;
+            finishRequested=true;buttons.setEnabled(false);worker->cancel2JDiscreteTest(token);
+        });
+    }
+    const auto targetText=[&](const QVariantMap &s){
+        if(!adjustment||nominal<0)return QString();
+        QString advice;
+        switch(throttleStopPosition(s,nominal)){
+        case StopPosition::Low:advice=tb("Position trop basse : vis dans le sens antihoraire.","Position too low: turn screw anticlockwise.","Position zu niedrig: Schraube gegen Uhrzeigersinn.","Posizione troppo bassa: vite in senso antiorario.","Posición demasiado baja: tornillo en sentido antihorario.","Posição demasiado baixa: parafuso no sentido anti-horário.","Positie te laag: schroef linksom.","位置が低すぎる：ねじを反時計回り。");break;
+        case StopPosition::High:advice=tb("Position trop haute : vis dans le sens horaire.","Position too high: turn screw clockwise.","Position zu hoch: Schraube im Uhrzeigersinn.","Posizione troppo alta: vite in senso orario.","Posición demasiado alta: tornillo en sentido horario.","Posição demasiado alta: parafuso no sentido horário.","Positie te hoog: schroef rechtsom.","位置が高すぎる：ねじを時計回り。");break;
+        case StopPosition::InRange:advice=tb("Position dans la plage constructeur.","Position within manufacturer range.","Position im Herstellerbereich.","Posizione nell'intervallo costruttore.","Posición en intervalo del fabricante.","Posição na faixa do fabricante.","Positie binnen fabrieksbereik.","位置はメーカー範囲内。");break;
+        default:advice=tbIncomplete();break;
+        }
+        return QStringLiteral("\n%1 | %2 | %3–%4 %5\n").arg(profileLabel,mileageLabel).arg(nominal-5).arg(nominal+5)
+            .arg(tb("pas","steps","Schritte","passi","pasos","passos","stappen","ステップ"))+advice;
+    };
     const auto format=[&](const QVariantMap &s){
         const auto value=[&](const char *key){const auto k=QString::fromLatin1(key);return s.contains(k)?QString::number(s.value(k).toDouble(),'f',1):QStringLiteral("--");};
         return tb("Régime","Engine speed","Drehzahl","Giri","Régimen","Rotação","Toerental","回転数")+QStringLiteral(": %1 rpm\n").arg(value("rpm"))+
@@ -2168,8 +2211,12 @@ void DiagnosticPanel::runTestBookIdleWorkshop(bool adjustment,const QString &tit
             tb("Correction du régime","Idle offset","Leerlaufoffset","Offset minimo","Desfase ralentí","Offset ralenti","Stationairoffset","回転補正")+QStringLiteral(": %1 rpm").arg(value("idle_target_correction_rpm"));
     };
     connect(worker,&MEMSInterface::idleWorkshop2JObserved,&pending,[&](quint64 t,QVariantMap sample){
-        if(t!=token||received)return;
-        live.setText(format(sample)+QStringLiteral("\n")+(adjustment?QStringLiteral("B5: "):QStringLiteral("B2: "))+tb("forçage observé","override observed","Override beobachtet","Forzatura osservata","Forzado observado","Forçamento observado","Override waargenomen","強制作動を観測"));
+        if(t!=token||received||finishRequested)return;
+        if(adjustment&&nominal>=0){
+            stableSamples=throttleStopPosition(sample,nominal)==StopPosition::InRange?stableSamples+1:0;
+            if(finish)finish->setEnabled(stableSamples>=2);
+        }
+        live.setText(format(sample)+QStringLiteral("\n")+(adjustment?QStringLiteral("B5: "):QStringLiteral("B2: "))+tb("forçage observé","override observed","Override beobachtet","Forzatura osservata","Forzado observado","Forçamento observado","Override waargenomen","強制作動を観測")+targetText(sample));
     },Qt::QueuedConnection);
     connect(worker,&MEMSInterface::discrete2JTestFinished,&pending,[&](quint64 t,int id,QVariantMap result){
         if(t!=token||id!=(adjustment?Mems2JProtocol::throttleStopWorkshopId():Mems2JProtocol::idleWorkshopObservationId()))return;
@@ -2186,7 +2233,13 @@ void DiagnosticPanel::runTestBookIdleWorkshop(bool adjustment,const QString &tit
     deadline.start(adjustment?30000:45000);pending.exec();deadline.stop();
     const auto warning=tb("Libération non confirmée : arrêter le moteur avant toute nouvelle intervention.","Release unconfirmed: stop the engine before any further work.","Freigabe unbestätigt: Motor vor weiteren Arbeiten stoppen.","Rilascio non confermato: spegnere il motore prima di altri interventi.","Liberación no confirmada: apagar el motor antes de otra intervención.","Libertação não confirmada: desligar o motor antes de nova intervenção.","Vrijgave onbevestigd: motor stoppen voor verdere werkzaamheden.","解除未確認：次の作業前にエンジンを停止してください。");
     if(!received){worker->cancel2JDiscreteTest(token);QMessageBox::information(this,title,warning);return;}
-    if(adjustment)EcuCommunicationLog::note(QStringLiteral("TestBook idle workshop ")+QString::fromUtf8(QJsonDocument::fromVariant(report).toJson(QJsonDocument::Compact)));
+    if(adjustment){
+        report.insert(QStringLiteral("target_vehicle"),profileLabel);
+        report.insert(QStringLiteral("target_mileage"),mileageLabel);
+        if(nominal>=0){report.insert(QStringLiteral("target_min_steps"),nominal-5);report.insert(QStringLiteral("target_max_steps"),nominal+5);}
+        report.insert(QStringLiteral("operator_finished_in_range"),finishRequested&&stableSamples>=2);
+        EcuCommunicationLog::note(QStringLiteral("TestBook idle workshop ")+QString::fromUtf8(QJsonDocument::fromVariant(report).toJson(QJsonDocument::Compact)));
+    }
     if(adjustment){
         if(report.value(QStringLiteral("recovery_required")).toBool()||
            (report.value(QStringLiteral("force_submitted")).toBool()&&!report.value(QStringLiteral("release_verified")).toBool())){
@@ -2195,7 +2248,13 @@ void DiagnosticPanel::runTestBookIdleWorkshop(bool adjustment,const QString &tit
         if(!report.value(QStringLiteral("force_submitted")).toBool()||report.value(QStringLiteral("active_samples")).toInt()==0){
             QMessageBox::information(this,title,tbIncomplete()+QStringLiteral("\n")+format(report.value(QStringLiteral("initial")).toMap())+QStringLiteral("\n")+report.value(QStringLiteral("reason")).toString());return;
         }
-        QMessageBox::information(this,title,tb("B5 libéré par relecture du masque. Réglage mécanique non certifié.","B5 released by mask readback. Mechanical adjustment not certified.","B5 durch Maskenrücklesen freigegeben. Mechanische Einstellung nicht bestätigt.","B5 rilasciato da rilettura maschera. Regolazione meccanica non certificata.","B5 liberado por relectura de máscara. Ajuste mecánico no certificado.","B5 libertado por releitura da máscara. Ajuste mecânico não certificado.","B5 vrijgegeven volgens maskeruitlezing. Mechanische afstelling niet bevestigd.","マスク再読取でB5解除確認。機械調整の合格は未確認。")+QStringLiteral("\n")+format(report.value(QStringLiteral("last")).toMap()));
+        const auto confirmed=report.value(QStringLiteral("last_confirmed")).toMap();
+        const bool finished=finishRequested&&stableSamples>=2&&report.value(QStringLiteral("release_verified")).toBool()&&
+            report.value(QStringLiteral("reason")).toString()==QStringLiteral("operator_stop")&&throttleStopPosition(confirmed,nominal)==StopPosition::InRange;
+        const QString result=finished?
+            tb("Position constructeur atteinte pendant le forçage, libération B5 confirmée. Vérifier le réglage mécanique après retour au ralenti. TestBook conseille ensuite la réinitialisation des adaptations.","Manufacturer target reached during override, B5 release confirmed. Verify mechanical adjustment after return to idle. TestBook then recommends resetting adaptations.","Herstellersollposition beim Override erreicht, B5-Freigabe bestätigt. Mechanische Einstellung nach Rückkehr zum Leerlauf prüfen. TestBook empfiehlt danach Adaptionsreset.","Posizione costruttore raggiunta durante forzatura, rilascio B5 confermato. Verificare regolazione meccanica al ritorno al minimo. TestBook consiglia poi azzeramento adattamenti.","Posición del fabricante alcanzada durante forzado, liberación B5 confirmada. Verificar ajuste mecánico al volver al ralentí. TestBook recomienda después reiniciar adaptaciones.","Posição do fabricante alcançada durante forçamento, libertação B5 confirmada. Verificar ajuste mecânico após retorno ao ralenti. TestBook recomenda depois repor adaptações.","Fabriekspositie bereikt tijdens override, B5-vrijgave bevestigd. Controleer mechanische afstelling na terugkeer naar stationair. TestBook adviseert daarna adaptaties te resetten.","強制中にメーカー目標到達、B5解除確認。アイドル復帰後に機械調整確認。その後TestBookは学習値リセットを推奨。"):
+            tb("B5 libéré par relecture du masque. Réglage mécanique non certifié.","B5 released by mask readback. Mechanical adjustment not certified.","B5 durch Maskenrücklesen freigegeben. Mechanische Einstellung nicht bestätigt.","B5 rilasciato da rilettura maschera. Regolazione meccanica non certificata.","B5 liberado por relectura de máscara. Ajuste mecánico no certificado.","B5 libertado por releitura da máscara. Ajuste mecânico não certificado.","B5 vrijgegeven volgens maskeruitlezing. Mechanische afstelling niet bevestigd.","マスク再読取でB5解除確認。機械調整の合格は未確認。");
+        QMessageBox::information(this,title,result+QStringLiteral("\n")+format(confirmed)+targetText(confirmed));
         return;
     }
     if(report.value(QStringLiteral("recovery_required")).toBool()||

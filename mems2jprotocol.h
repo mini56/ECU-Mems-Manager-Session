@@ -4288,6 +4288,7 @@ public:
             ++count;report.insert(QStringLiteral("active_samples"),count);
             sample.insert(QStringLiteral("b5_override_confirmed"),true);
             sample.insert(QStringLiteral("elapsed_ms"),clock.elapsed());
+            report.insert(QStringLiteral("last_confirmed"),sample);
             if(observed)observed(sample);
             if(!timedStop())QThread::msleep(25);
         }

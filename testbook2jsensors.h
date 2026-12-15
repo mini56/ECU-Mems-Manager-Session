@@ -179,8 +179,26 @@ inline bool currentReference(int profile,quint8 output,double &low,double &high)
 inline Verdict measuredCurrentVerdict(double baseline,double active,double low,double high){
     if(!std::isfinite(baseline)||!std::isfinite(active)||!std::isfinite(low)||!std::isfinite(high)||
        baseline<0||active<0||baseline>500||active>500||active<baseline||low<0||high<low)return Verdict::Incomplete;
-    const double change=active-baseline;
-    return change>=low&&change<=high?Verdict::Within:Verdict::Outside;
+    // Compare at the entry precision (1 mA), avoiding binary floating-point boundary errors.
+    const auto change=qRound64(active*1000)-qRound64(baseline*1000);
+    return change>=qRound64(low*1000)&&change<=qRound64(high*1000)?Verdict::Within:Verdict::Outside;
+}
+// DDBR3902 mileage bands: >500 mi, 100–500 mi, <100 mi.
+// Mini keeps its nominal for the first two bands; PR3/R3R8 has three.
+inline int throttleStopNominal(int vehicle,int mileage){
+    if(mileage<0||mileage>2)return -1;
+    if(vehicle==0)return mileage==2?20:30;
+    if(vehicle==1)return mileage==0?30:mileage==1?25:20;
+    return -1; // KV6 has no adjustable stop; unknown vehicle has no reference.
+}
+enum class StopPosition { Unknown, Low, InRange, High };
+inline StopPosition throttleStopPosition(const QVariantMap &sample,int nominal){
+    bool ok=false;
+    const double position=sample.value(QStringLiteral("idle_steps")).toDouble(&ok);
+    if(nominal<0||!ok||!std::isfinite(position)||position<0||
+       !sample.value(QStringLiteral("complete")).toBool()||
+       !sample.value(QStringLiteral("b5_override_confirmed")).toBool())return StopPosition::Unknown;
+    return position<nominal-5?StopPosition::Low:position>nominal+5?StopPosition::High:StopPosition::InRange;
 }
 inline Verdict mapVerdict(const Series &s,Vehicle vehicle,MapFault fault,qint64 now){
     if(!s.current(now)||s.last-s.start<10000||fault!=MapFault::Clear)return Verdict::Incomplete;
