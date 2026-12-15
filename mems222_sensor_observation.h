@@ -305,7 +305,7 @@ inline bool legacyHotReady(const LegacyHotSample &s){
         s.contact==0&&s.hot>0&&s.hot<255&&!(s.dtc0&1u)&&!(s.dtc1&0x80u);
 }
 // DDBC5921 CHECKSTP / FINDERROR. Keep the initial target fixed.
-struct LegacyHotAutoPlan {bool valid=false;unsigned target=0,command=0;};
+struct LegacyHotAutoPlan {bool valid;unsigned target,command;constexpr LegacyHotAutoPlan(bool v=false,unsigned t=0,unsigned c=0):valid(v),target(t),command(c){}};
 inline LegacyHotAutoPlan legacyHotAutoPlan(const LegacyHotSample &s){
     if(!legacyHotReady(s)||!s.positionKnown||s.position>254)return {};
     const unsigned target=s.position<5?5:s.position>50?50:s.position;
@@ -667,7 +667,7 @@ struct LegacyTemperatureRecurrence {
 // DDBC6901 uses the negative battery lead, not direct load current.
 // DDBC5601 MEASUREDUALFAN selects 1D for the series circuit.
 // Parallel command mapping is not established. Separate manual comparison only; unknown installations remain free measurements.
-struct LegacyCurrentRange {int low=0,high=0;};
+struct LegacyCurrentRange {int low,high;constexpr LegacyCurrentRange(int l=0,int h=0):low(l),high(h){}};
 inline LegacyCurrentRange legacyCurrentRange(int output,bool standardBatteryReference,bool seriesFans=false){
     if(!standardBatteryReference)return {};
     if(seriesFans)return output==2?LegacyCurrentRange{2000,50000}:LegacyCurrentRange{};

@@ -1,0 +1,2 @@
+Relance autorisee apres echec SESSION 393. SESSION 394 / 1.3.94, x64, Setup prive unique.
+Correction C++11 des deux structures signalees par raw-audit; tests cumulatifs inchanges, huit langues, aucune publication.
