@@ -168,8 +168,10 @@ small{color:#aebcc5}
 <p>MILE1 / MILE2 / MILE3: meno di 16 km (10 miglia); tra 16 e 850 km (10 e 500 miglia), estremi esclusi; oltre 850 km (500 miglia). Conversioni del CD non esatte; in caso di dubbio o al limite scegliere riferimento ignoto.</p>
 <h4 id="legacy-stepper">Motorino senza bypass — DDBC5704</h4>
 <p>Solo quando agisce direttamente sulla farfalla. Quadro acceso, motore spento, non toccare pedale o parti mobili. Tre unità di posizione, ritorno e rilascio. Se non confermati, non avviare; spegnere quadro e controllare posizione. Non è la scansione costruttore completa.</p>
+<p>I valori TPS iniziale, all’obiettivo e al ritorno e le relative differenze sono mostrati separatamente. L’assenza di variazione è indicata senza diagnosticare un guasto meccanico.</p>
 <h4 id="legacy-recurrence">Temperature dopo cancellazione — DAVP0011</h4>
 <p>Quadro acceso, motore spento, non avviare. Dopo conferma esplicita, registrare e cancellare tutti i guasti memorizzati; osservare ritorno per 10 s. Bit non osservato non prova assenza di guasto. Cancellazione irreversibile.</p>
+<p>I quattro indicatori della procedura sono dettagliati prima della cancellazione e all’ultima lettura, con numero di osservazioni e tempo alla prima rilevazione ricevuta. Liquido e aspirazione sono identificati; carburante solo se l’associazione è dimostrata. Gli altri indicatori restano non identificati. Il tempo è quello di ricezione, non di rilevamento interno.</p>
 <h4 id="legacy-lambda">Sonda lambda</h4>
 <p>Motore caldo al minimo, ventilazione adeguata. Tensione in mV per almeno 5 s, estremi, circuito aperto/chiuso e stato guasto. Non usare soglie MEMS 2J; variazione non certifica la sonda.</p>
 <h4 id="legacy-crank">Segnale albero motore</h4>
