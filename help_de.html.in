@@ -178,6 +178,8 @@ small{color:#aebcc5}
 <p>Motor aus, Kraftstoffzufuhr isoliert und drucklos. Ein F7-Sammelbefehl, Rohantwort, F4-Freigabe, physische und akustische Bestätigung. Keine MPI-Gruppen- oder Einzelauswahl.</p>
 <h4 id="legacy-current">Stellgliedstrom — DDBC6901</h4>
 <p>Vorhandener Ausgang (Lüfter 1/2, Lambdasondenheizung, Tankentlüftung), geschützte Last, externe DC-Zange an einem Leiter. Manuelle Messung vor und während des etwa einsekündigen Impulses, Abschaltung und Freigabe geprüft, Differenz in A. Kein bestätigter Herstellergrenzwert.</p>
+<h4 id="legacy-hot-adjustment">Warmleerlaufposition einstellen — DDBC5921</h4>
+<p>Warmer Motor im Leerlauf, Pedal los, Fahrzeug sichern, ausreichende Belüftung. Ein bestehender Einstellbefehl 89 (+) oder 8A (−), 80/10 vorher und nachher lesen. Host-Sicherheitsbedingungen: 70–110 °C, 500–1500 U/min, geschlossener Leerlaufkontakt und kein gespeicherter Kühlmitteltemperatur-/Drosselklappenfehler. Keine automatische Speicherung oder Wiederholung. Eine empfangene Änderung allein belegt keine Gleichwertigkeit mit Hersteller-HOTDBPOS.</p>
 <h4 id="legacy-contact">Zündung und ECM-Antwort — DDBC4702</h4>
 <p>Zündung ein, Motor aus. Empfangene Rohwerte 7D/01 und 80/1B, Extremwerte und fehlende Felder. Mindestens drei Empfänge über 500 ms. Kein Befehl, interner Selbsttest oder Rückschluss auf universelle Polarität.</p>
 <h4 id="legacy-lamps">Motorkontrollleuchte — DDBC5922</h4>

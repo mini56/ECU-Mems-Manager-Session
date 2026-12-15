@@ -180,6 +180,8 @@ small{color:#aebcc5}
 <p>Motore spento, alimentazione carburante isolata e senza pressione. Un comando collettivo F7, risposta grezza, rilascio F4 e conferma fisica e acustica. Nessuna selezione di gruppo MPI o singolo iniettore.</p>
 <h4 id="legacy-current">Corrente attuatori — DDBC6901</h4>
 <p>Uscita presente (ventola 1/2, riscaldatore lambda, spurgo), carico protetto, pinza CC esterna su un conduttore. Misura manuale prima e durante impulso di circa un secondo, arresto e rilascio verificati, differenza in A. Nessun limite costruttore confermato.</p>
+<h4 id="legacy-hot-adjustment">Regolazione posizione a caldo — DDBC5921</h4>
+<p>Motore caldo al minimo, pedale rilasciato, veicolo fermo, ventilazione adeguata. Un comando esistente 89 (+) o 8A (−), lettura 80/10 prima e dopo. Precauzioni host: 70–110 °C, 500–1500 giri/min, contatto minimo chiuso e nessun guasto memorizzato temperatura liquido/farfalla. Nessun salvataggio o ripetizione automatica. La variazione ricevuta non dimostra equivalenza con HOTDBPOS del costruttore.</p>
 <h4 id="legacy-contact">Quadro e risposta ECM — DDBC4702</h4>
 <p>Quadro acceso, motore spento. Valori grezzi ricevuti 7D/01 e 80/1B, estremi e dati mancanti. Almeno tre ricezioni in 500 ms. Nessun comando, autotest interno o polarità universale dedotta.</p>
 <h4 id="legacy-lamps">Osservazione spia motore — DDBC5922</h4>

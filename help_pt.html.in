@@ -178,6 +178,8 @@ small{color:#aebcc5}
 <p>Motor parado, alimentação de combustível isolada e sem pressão. Um comando coletivo F7, resposta bruta, libertação F4 e confirmação física e sonora. Sem seleção de grupo MPI ou injetor individual.</p>
 <h4 id="legacy-current">Corrente dos atuadores — DDBC6901</h4>
 <p>Saída presente (ventilador 1/2, aquecimento lambda, purga), carga protegida, pinça CC externa num condutor. Medição manual antes e durante impulso de cerca de um segundo, paragem e libertação verificadas, diferença em A. Sem limite do fabricante confirmado.</p>
+<h4 id="legacy-hot-adjustment">Ajuste da posição a quente — DDBC5921</h4>
+<p>Motor quente ao ralenti, pedal solto, veículo imobilizado, ventilação adequada. Um comando existente 89 (+) ou 8A (−), leitura 80/10 antes e depois. Precauções host: 70–110 °C, 500–1500 rpm, contacto de ralenti fechado e sem falha memorizada de temperatura do líquido/borboleta. Sem gravação ou repetição automática. A variação recebida não comprova equivalência com HOTDBPOS do fabricante.</p>
 <h4 id="legacy-contact">Ignição e resposta ECM — DDBC4702</h4>
 <p>Ignição ligada, motor parado. Valores brutos recebidos 7D/01 e 80/1B, extremos e ausências. Pelo menos três receções em 500 ms. Sem comando, autoteste interno ou polaridade universal deduzida.</p>
 <h4 id="legacy-lamps">Observação da luz do motor — DDBC5922</h4>
