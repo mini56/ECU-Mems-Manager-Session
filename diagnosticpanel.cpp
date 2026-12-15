@@ -3521,13 +3521,8 @@ void DiagnosticPanel::runTestBookElectrical(int kind,const QString &title)
     QElapsedTimer elapsed;elapsed.start();QTimer timer;timer.setInterval(100);
     const QString inactive=tb("Régulation non confirmée ou conditions non réunies.","Feedback unconfirmed or conditions unmet.","Regelung unbestätigt oder Bedingungen fehlen.","Regolazione non confermata o condizioni mancanti.","Regulación no confirmada o condiciones no cumplidas.","Regulação não confirmada ou condições não cumpridas.","Regeling onbevestigd of voorwaarden niet vervuld.","制御未確認または条件未成立。");
     const auto collect=[&](const QVariantMap &values,int bank,qint64 t){
-        Reading temp,rpm,loop,value;
-        const bool gotVoltage=constructorLambdaReading(values,bank,six,t,value);
-        const bool valid=gotVoltage&&value.sequence>baseline&&value.at>=startedAt&&
-            reading(values,QStringLiteral("coolant_c"),t,temp)&&temp.value>20&&temp.sequence>baseline&&temp.at>=startedAt&&
-            reading(values,QStringLiteral("rpm"),t,rpm)&&rpm.value>0&&rpm.sequence==value.sequence&&
-            constructorLambdaActive(values,bank,six,t,loop)&&loop.value==1&&loop.sequence>baseline&&loop.at>=startedAt&&
-            temp.sequence<value.sequence&&loop.sequence>value.sequence;
+        Reading value;
+        const bool valid=constructorLambdaQualified(values,bank,six,t,baseline,startedAt,value);
         if(!valid){
             // Do not join extremes across an inactive or unqualified interval.
             const auto packetSeq=values.value(QStringLiteral("_measurement_packets_sequence")).toMap().value(QStringLiteral("0A")).toULongLong();

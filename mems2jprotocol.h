@@ -2190,7 +2190,7 @@ inline ScopedPollPlan scopedPollPlan(int scope,unsigned cycle,bool needIdentity,
     case WorkshopBattery:
         p.ids.append(0x10);if(cycle%8==0)p.ids.append(0x19);break;
     case WorkshopLambda:
-        p.ids={0x00,0x0A,0x13};if(cycle%8==0)p.ids.append(0x19);break;
+        p.ids={0x00,0x09,0x0A,0x13};if(cycle%8==0)p.ids.append(0x19);break;
     case WorkshopCrank:
         if(cycle%4==0)p.ids.append(0x19);
         p.ids.append(0x14);p.ids.append(0x09);p.ids.append(0x11);break;

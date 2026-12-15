@@ -6156,11 +6156,25 @@ int main(int argc, char **argv)
         const auto loopNow=QDateTime::currentMSecsSinceEpoch();
         ok&=require(constructorLambdaActive(electrical,0,true,loopNow,actual)&&actual.value==0&&
             constructorLambdaActive(electrical,1,true,loopNow,actual)&&actual.value==1,"DDBR5405 4056/4057 independent bits");
+        QVariantMap shortLambda;
+        const auto startedAt=QDateTime::currentMSecsSinceEpoch();
+        Mems2JProtocol::decodeMeasurement(0x00,QByteArray::fromHex("61000c9c"),&shortLambda);
+        Mems2JProtocol::decodeMeasurement(0x09,QByteArray::fromHex("61090320"),&shortLambda);
+        Mems2JProtocol::decodeMeasurement(0x0a,QByteArray::fromHex("610a27100578"),&shortLambda);
+        Mems2JProtocol::decodeMeasurement(0x13,QByteArray::fromHex("611301"),&shortLambda);
+        const auto shortNow=QDateTime::currentMSecsSinceEpoch();
+        ok&=require(constructorLambdaQualified(shortLambda,0,false,shortNow,0,startedAt,actual)&&qAbs(actual.value-1.4)<0.00001,
+            "DDBR5405 short voltage packet uses fresh independent RPM");
+        ok&=require(!constructorLambdaQualified(shortLambda,1,true,shortNow,0,startedAt,actual),
+            "DDBR5405 absent second voltage is not zero");
+        Mems2JProtocol::decodeMeasurement(0x13,QByteArray::fromHex("611300"),&shortLambda);
+        ok&=require(!constructorLambdaQualified(shortLambda,0,false,QDateTime::currentMSecsSinceEpoch(),0,startedAt,actual),
+            "DDBR5405 inactive or nonadjacent feedback cannot qualify");
         electrical.insert("_terminal_receipt",true);
         ok&=require(!constructorLambdaReading(electrical,0,true,loopNow,actual),"DDBR5405 terminal evidence excluded");
         const auto batteryPlan=Mems2JProtocol::scopedPollPlan(Mems2JAcquisition::WorkshopBattery,1,true);
         const auto lambdaPlan=Mems2JProtocol::scopedPollPlan(Mems2JAcquisition::WorkshopLambda,1,true);
-        ok&=require(batteryPlan.ids==QList<quint8>{0x10}&&lambdaPlan.ids==QList<quint8>({0x00,0x0a,0x13})&&
+        ok&=require(batteryPlan.ids==QList<quint8>{0x10}&&lambdaPlan.ids==QList<quint8>({0x00,0x09,0x0a,0x13})&&
             !Mems2JAcquisition::ramRequired(Mems2JAcquisition::WorkshopBattery)&&!Mems2JAcquisition::ramRequired(Mems2JAcquisition::WorkshopLambda),
             "DDBR3907/5405 targeted acquisition without RAM");
         double low=0,high=0;

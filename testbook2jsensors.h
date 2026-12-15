@@ -287,6 +287,18 @@ inline bool constructorLambdaActive(const QVariantMap &v,int bank,bool six,qint6
     if(!constructorElectricalPacket(v,0x13,now,packet,out)||packet.size()<3)return false;
     out.value=(quint8(packet.at(2))&(1u<<bank))?1:0;return true;
 }
+// The temperature and speed must precede or accompany the voltage; the
+// feedback status must follow it. Independent 61/09 covers short 61/0A.
+inline bool constructorLambdaQualified(const QVariantMap &v,int bank,bool six,qint64 now,
+                                       qulonglong baseline,qint64 startedAt,Reading &value){
+    Reading temp,rpm,loop;
+    return constructorLambdaReading(v,bank,six,now,value)&&value.sequence>baseline&&value.at>=startedAt&&
+        reading(v,QStringLiteral("coolant_c"),now,temp)&&temp.value>20&&temp.sequence>baseline&&temp.at>=startedAt&&
+        reading(v,QStringLiteral("rpm"),now,rpm)&&rpm.value>0&&rpm.at>=startedAt&&
+        rpm.sequence>temp.sequence&&rpm.sequence<=value.sequence&&
+        constructorLambdaActive(v,bank,six,now,loop)&&loop.value==1&&loop.at>=startedAt&&
+        loop.sequence==value.sequence+1;
+}
 inline Verdict batteryVerdict(const Reading &r,qint64 now){
     if(!r.sequence||!MemsStructuredSample::fresh(r.at,now)||!std::isfinite(r.value)||r.value<0)return Verdict::Incomplete;
     return r.value>=11.0?Verdict::Within:Verdict::Outside;
