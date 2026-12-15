@@ -38,6 +38,7 @@ inline constexpr quint8 immobiliserStatusObservationId(){return 0xfe;} // host-o
 inline constexpr quint8 immobiliserAssociationId(){return 0xfc;} // host-only token, never transmitted
 inline constexpr quint8 idleWorkshopObservationId(){return 0xfb;} // host-only token
 inline constexpr quint8 throttleStopWorkshopId(){return 0xfa;} // host-only token
+inline constexpr quint8 switchWorkshopRestartId(){return 0xf9;} // host-only token
 inline bool appendImmobiliserSecurityReply(const QByteArray &reply,QVariantMap *report)
 {
     if(!report||reply.size()!=3||byte(reply,0)!=0x61||byte(reply,1)!=0x24)return false;
@@ -3345,11 +3346,11 @@ public:
     bool connectTo(const QString &portName, const std::function<bool()> &cancelled,
                    QVariantMap *initialReceipt=nullptr,
                    const std::function<void(const QString&)> &report={},
-                   bool authenticate=true,bool probeInitialMeasurements=true)
+                   bool authenticate=true,bool probeInitialMeasurements=true,qulonglong receiptBase=0)
     {
         for(unsigned attempt=0;;++attempt){
             bool retryableBeforeKey=false;
-            if(connectOnce(portName,cancelled,initialReceipt,report,retryableBeforeKey,authenticate,probeInitialMeasurements))
+            if(connectOnce(portName,cancelled,initialReceipt,report,retryableBeforeKey,authenticate,probeInitialMeasurements,receiptBase))
                 return true;
             if(!retryConnectionBeforeKey(attempt,retryableBeforeKey,cancelled()))
                 return false;
@@ -3361,11 +3362,14 @@ private:
     bool connectOnce(const QString &portName,const std::function<bool()> &cancelled,
                      QVariantMap *initialReceipt,
                      const std::function<void(const QString&)> &report,
-                     bool &retryableBeforeKey,bool authenticate,bool probeInitialMeasurements)
+                     bool &retryableBeforeKey,bool authenticate,bool probeInitialMeasurements,qulonglong receiptBase)
     {
         retryableBeforeKey=false;
         if(initialReceipt)initialReceipt->clear();
         close();
+        // A workshop restart remains in the same journal; seed only the
+        // sequence counter, never reuse measurements from the old link.
+        if(receiptBase)m_values.insert(QStringLiteral("_receipt_sequence"),QVariant::fromValue(receiptBase));
         const auto note=[&](const QString &s){if(report)report(s);};
         const auto fail=[&](const QString &s){note(s);close();return false;};
         if(cancelled())return fail(QStringLiteral("cancelled"));
@@ -5218,6 +5222,14 @@ public:
     QVariantMap values() const { return m_values; }
     QStringList faults() const { return m_faults; }
     bool isOpen() const { return m_ready && m_serial.isOpen(); }
+    // Called only by the serial owner at a complete transaction boundary.
+    bool closeForSwitchWorkshop(QString &port,qulonglong &receiptBase){
+        if(!isOpen()||!transportUsable()||manualReconnectRequiredAfterActuation())return false;
+        port=m_serial.portName();
+        if(port.isEmpty())return false;
+        receiptBase=m_values.value(QStringLiteral("_receipt_sequence")).toULongLong();
+        close();return true;
+    }
     void close()
     {
         m_ready = false;

@@ -6122,6 +6122,22 @@ int main(int argc, char **argv)
         ok&=require(!switchWindowComplete(late,1000,1000),"TestBook switch late start incomplete");
         timed.interrupted=true;
         ok&=require(!switchWindowComplete(timed,1000,1000),"TestBook switch interrupted window incomplete");
+        QVariantMap restarted{{"link_closed",true},{"link_reinitialized",true},{"engine_stopped",true},
+            {"phase2_complete",true},{"count",2},{"minimum",1},{"maximum",1}};
+        Series resumed;
+        ok&=require(switchRestartSeries(restarted,resumed)&&switchVerdict(resumed,true,2)==Verdict::Within,
+            "DDBR4702 restarted link and qualified second phase");
+        restarted.insert("link_reinitialized",false);
+        ok&=require(!switchRestartSeries(restarted,resumed),"DDBR4702 no success without reinitialization");
+        restarted.insert("link_reinitialized",true);restarted.insert("engine_stopped",false);
+        ok&=require(!switchRestartSeries(restarted,resumed),"DDBR4702 stopped engine required");
+        restarted.insert("engine_stopped",true);restarted.insert("phase2_complete",false);
+        ok&=require(!switchRestartSeries(restarted,resumed),"DDBR4702 incomplete acquisition rejected");
+        restarted.insert("phase2_complete",true);restarted.insert("minimum",0);
+        ok&=require(switchRestartSeries(restarted,resumed)&&switchVerdict(resumed,true,2)==Verdict::Indeterminate,
+            "DDBR4702 intermittent state retained after restart");
+        restarted.insert("maximum",2);
+        ok&=require(!switchRestartSeries(restarted,resumed),"DDBR4702 invalid report rejected");
         double low=0,high=0;
         ok&=require(currentReference(0,0xa1,low,high)&&low==1&&high==12&&measuredCurrentVerdict(2,3,low,high)==Verdict::Within&&measuredCurrentVerdict(2,14,low,high)==Verdict::Within&&measuredCurrentVerdict(2,14.01,low,high)==Verdict::Outside,"TestBook current inclusive pump limits");
         ok&=require(!currentReference(2,0xa6,low,high)&&!currentReference(0,0xa9,low,high)&&currentReference(1,0xa9,low,high)&&low==0.5&&high==5,"TestBook current profile evidence");

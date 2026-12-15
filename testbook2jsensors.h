@@ -171,6 +171,19 @@ inline bool switchWindowComplete(const Series &s,qint64 start,int duration){
         s.start>=start&&s.start-start<=duration/2&&
         s.last>=s.start&&s.last-start>=duration/2&&s.last-start<=duration;
 }
+// The second ignition phase is accepted only from the same restart token.
+inline bool switchRestartSeries(const QVariantMap &report,Series &out){
+    if(!report.value(QStringLiteral("link_closed")).toBool()||
+       !report.value(QStringLiteral("link_reinitialized")).toBool()||
+       !report.value(QStringLiteral("engine_stopped")).toBool()||
+       !report.value(QStringLiteral("phase2_complete")).toBool())return false;
+    bool n=false,lo=false,hi=false;
+    const int count=report.value(QStringLiteral("count")).toInt(&n);
+    const double minimum=report.value(QStringLiteral("minimum")).toDouble(&lo);
+    const double maximum=report.value(QStringLiteral("maximum")).toDouble(&hi);
+    if(!n||!lo||!hi||count<2||(minimum!=0&&minimum!=1)||(maximum!=0&&maximum!=1)||minimum>maximum)return false;
+    out=Series{};out.count=count;out.minimum=minimum;out.maximum=maximum;return true;
+}
 inline Verdict switchVerdict(const Series &s,bool expected,int minimumSamples){
     if(s.interrupted||s.count<minimumSamples||(s.minimum!=0&&s.minimum!=1)||(s.maximum!=0&&s.maximum!=1))return Verdict::Incomplete;
     if(s.minimum!=s.maximum)return Verdict::Indeterminate;

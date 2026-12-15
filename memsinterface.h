@@ -102,6 +102,8 @@ public:
     quint64 request2JRomChecksum(bool confirmed);
     quint64 request2JIdleCorrection(int target,bool automaticGearbox,bool confirmed);
     quint64 request2JIdleWorkshop(bool adjustment,bool confirmed,int testSteps=0);
+    quint64 request2JWorkshopSwitchRestart();
+    void confirm2JWorkshopSwitchRestart(quint64 token);
     // Existing legacy read-only diagnostic; independent of 2J and 5AS sessions.
     bool legacySignalReadAvailable() const;
     quint64 requestLegacySignalRead();
@@ -220,6 +222,7 @@ signals:
     // No electrical confirmation is implied by any field.
     void discrete2JTestFinished(quint64 token,int id,QVariantMap result);
     void idleWorkshop2JObserved(quint64 token,QVariantMap sample);
+    void workshopSwitch2JLinkClosed(quint64 token);
     void legacySignalReadFinished(quint64 token,QVariantMap result);
     void legacyStepperTestFinished(quint64 token,QString logPath,QVariantMap result);
     void legacyTemperatureTestFinished(quint64 token,QString logPath,QVariantMap result);
@@ -335,6 +338,7 @@ private:
     QString m_iac2JLogPath;
     QString m_immobiliser2JLogPath;
     bool m_discrete2JForcedOn=false,m_discrete2JCancelled=false;
+    bool m_workshopSwitch2JClosed=false,m_workshopSwitch2JConfirmed=false;
     QMutex m_legacySignalMutex;
     quint64 m_legacySignalSequence=0,m_legacySignalToken=0;
     bool m_legacySignalCancelled=false,m_legacyStepperRequested=false,m_legacyTemperatureRequested=false;

@@ -3281,6 +3281,7 @@ void DiagnosticPanel::runTestBookSwitch(bool ignition,const QString &title)
         worker->diagnosticMode()==MemsDiagnosticMode::Normal&&m_showing2J&&
         m_structuredEcuName==QStringLiteral("MEMS 2J")&&EcuCommunicationLog::currentPath()==origin;};
     if(!ready()||!diagnosticFresh())return;
+    if(ignition){Reading speed;if(!reading(worker->mems2jValues(),QStringLiteral("rpm"),QDateTime::currentMSecsSinceEpoch(),speed)||speed.value!=0){QMessageBox::information(this,title,tbIncomplete());return;}}
     const auto interrupt=[&](){interrupted=true;};
     connect(worker,&MEMSInterface::readError,&receiptGuard,interrupt,Qt::QueuedConnection);
     connect(worker,&MEMSInterface::disconnected,&receiptGuard,interrupt,Qt::QueuedConnection);
@@ -3331,9 +3332,39 @@ void DiagnosticPanel::runTestBookSwitch(bool ignition,const QString &title)
         timer.start();const int outcome=pending.exec();timer.stop();
         return outcome==QDialog::Accepted&&ready();
     };
+    QVariantMap restartReport;
+    const auto restartAndCollect=[&](){
+        if(!ready())return false;
+        QDialog pending(this);pending.setWindowTitle(title);
+        QVBoxLayout layout(&pending);
+        QLabel label(second,&pending);label.setWordWrap(true);layout.addWidget(&label);
+        QDialogButtonBox buttons(QDialogButtonBox::Ok|QDialogButtonBox::Cancel,&pending);layout.addWidget(&buttons);
+        auto *confirm=buttons.button(QDialogButtonBox::Ok);confirm->setEnabled(false);
+        quint64 token=0;bool received=false;
+        connect(worker,&MEMSInterface::workshopSwitch2JLinkClosed,&pending,[&](quint64 t){
+            if(t==token&&!interrupted&&EcuCommunicationLog::currentPath()==origin)confirm->setEnabled(true);
+        },Qt::QueuedConnection);
+        connect(&buttons,&QDialogButtonBox::accepted,&pending,[&](){
+            confirm->setEnabled(false);worker->confirm2JWorkshopSwitchRestart(token);
+        });
+        connect(&buttons,&QDialogButtonBox::rejected,&pending,&QDialog::reject);
+        connect(worker,&MEMSInterface::discrete2JTestFinished,&pending,[&](quint64 t,int id,QVariantMap result){
+            if(t!=token||id!=Mems2JProtocol::switchWorkshopRestartId())return;
+            received=true;restartReport=result;pending.accept();
+        },Qt::QueuedConnection);
+        token=worker->request2JWorkshopSwitchRestart();
+        if(!token)return false;
+        QTimer deadline;deadline.setSingleShot(true);
+        connect(&deadline,&QTimer::timeout,&pending,&QDialog::reject);
+        deadline.start(60000);const int outcome=pending.exec();deadline.stop();
+        if(!received)worker->cancel2JDiscreteTest(token);
+        return received&&outcome==QDialog::Accepted&&ready()&&switchRestartSeries(restartReport,phases[1]);
+    };
     completed[0]=collect(0,first,1000);
-    if(completed[0])completed[1]=collect(1,second,3000);
+    if(completed[0])completed[1]=ignition?restartAndCollect():collect(1,second,3000);
     else QMessageBox::information(this,title,second);
+    if(ignition&&EcuCommunicationLog::currentPath()==origin)
+        EcuCommunicationLog::note(QStringLiteral("DDBR4702 link restart ")+QString::fromUtf8(QJsonDocument::fromVariant(restartReport).toJson(QJsonDocument::Compact)));
     if(worker->acquisitionNeeds2J()==Mems2JAcquisition::WorkshopSwitch)worker->set2JAcquisitionScope(prior,false);
     const auto a=completed[0]&&!interrupted?switchVerdict(phases[0],!ignition,ignition?2:1):Verdict::Incomplete;
     const auto b=completed[1]&&!interrupted?switchVerdict(phases[1],ignition,ignition?2:1):Verdict::Incomplete;

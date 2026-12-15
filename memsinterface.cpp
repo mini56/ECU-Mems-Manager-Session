@@ -40,6 +40,7 @@ static bool readIndependentOrdinary(mems_info *info,bool kline,bool localEcho,me
 #include "mems2jprotocol.h"
 #include "mems3protocol.h"
 #include "mems222_sensor_observation.h"
+#include "testbook2jsensors.h"
 
 /**
  * Constructor. Sets the serial device and measurement units.
@@ -1040,6 +1041,23 @@ quint64 MEMSInterface::request2JImmobiliserAssociation(const QString &logPath)
     return m_discrete2JToken;
 }
 
+quint64 MEMSInterface::request2JWorkshopSwitchRestart()
+{
+    QMutexLocker lock(&m_discrete2JMutex);
+    if(ecuFamily()!=MemsEcuFamily::Mems2J||diagnosticMode()!=MemsDiagnosticMode::Normal||
+       !isConnected()||m_disconnectRequested.loadAcquire()!=0||m_shutdownRequested.loadAcquire()!=0||
+       m_discrete2JToken||m_instrumentRequest.loadAcquire()!=0||m_mappedInjectionRequested.loadAcquire()!=0)return 0;
+    if(++m_discrete2JSequence==0)++m_discrete2JSequence;
+    m_discrete2JToken=m_discrete2JSequence;m_discrete2JId=Mems2JProtocol::switchWorkshopRestartId();
+    m_discrete2JCancelled=false;m_workshopSwitch2JClosed=false;m_workshopSwitch2JConfirmed=false;
+    return m_discrete2JToken;
+}
+void MEMSInterface::confirm2JWorkshopSwitchRestart(quint64 token)
+{
+    QMutexLocker lock(&m_discrete2JMutex);
+    if(token&&m_discrete2JToken==token&&m_discrete2JId==Mems2JProtocol::switchWorkshopRestartId()&&
+       m_workshopSwitch2JClosed&&!m_discrete2JCancelled)m_workshopSwitch2JConfirmed=true;
+}
 void MEMSInterface::cancel2JDiscreteTest(quint64 token)
 {
     QMutexLocker lock(&m_discrete2JMutex);
@@ -1078,6 +1096,91 @@ void MEMSInterface::service2JDiscreteTest()
         return m_discrete2JToken!=token||m_discrete2JCancelled;
     };
     using namespace Mems2JProtocol;
+    if(id==switchWorkshopRestartId()){
+        using namespace TestBook2JSensors;
+        QVariantMap report;
+        Series after;
+        QString port;qulonglong baseline=0;
+        bool closed=false,reopened=false,transportOk=false,complete=false;
+        if(!cancelled()&&m_mems2j&&ecuFamily()==MemsEcuFamily::Mems2J&&diagnosticMode()==MemsDiagnosticMode::Normal&&
+           m_instrumentRequest.loadAcquire()==0&&m_mappedInjectionRequested.loadAcquire()==0&&
+           m_mems2j->closeForSwitchWorkshop(port,baseline)){
+            closed=true;m_connectedState.storeRelease(0);
+            {QMutexLocker lock(&m_dataMutex);m_mems2jValues.clear();m_mems2jFaults.clear();}
+            {QMutexLocker lock(&m_discrete2JMutex);m_workshopSwitch2JClosed=true;}
+            emit workshopSwitch2JLinkClosed(token);
+            // No queued command or ordinary read is serviced while the
+            // operator restores contact II. Cancellation remains direct.
+            QElapsedTimer wait;wait.start();
+            bool confirmed=false;
+            while(!cancelled()&&wait.elapsed()<30000){
+                {QMutexLocker lock(&m_discrete2JMutex);confirmed=m_workshopSwitch2JConfirmed;}
+                if(confirmed)break;
+                QThread::msleep(25);
+            }
+            if(confirmed&&!cancelled()){
+                QElapsedTimer wake;wake.start();
+                const auto stopWake=[&](){return cancelled()||wake.elapsed()>=20000;};
+                QVariantMap initial;
+                reopened=m_mems2j->connectTo(port,stopWake,&initial,
+                    [this,&port](const QString &detail){emit mems2jWakeupDiagnostic(port,detail);},
+                    true,true,baseline)&&!stopWake();
+                transportOk=reopened;
+                if(!reopened&&MemsStructuredSample::latestJournalEvidence(initial)>0)
+                    publishTerminalEvidence(initial,QStringLiteral("MEMS2J"));
+                if(reopened){
+                    // Ordinary connection remains available even if 61/09
+                    // is refused; this specific stopped-engine test does not.
+                    const auto start=QDateTime::currentMSecsSinceEpoch();
+                    after.begin(initial.value(QStringLiteral("_receipt_sequence")).toULongLong());
+                    const bool stopped=ramRecoveryEngineStopped(initial,baseline,start);
+                    QElapsedTimer capture;capture.start();
+                    if(stopped){
+                        while(!cancelled()&&capture.elapsed()<3000){
+                            if(!m_mems2j->readCycle(cancelled,false,false,Mems2JAcquisition::WorkshopSwitch,false)){
+                                transportOk=false;break;
+                            }
+                            const auto values=m_mems2j->values();
+                            const auto at=QDateTime::currentMSecsSinceEpoch();
+                            Reading reading;
+                            if(switchReading(values,true,at,reading)&&switchWindowContains(reading,start,3000))after.add(reading);
+                            if(after.interrupted)break;
+                        }
+                        complete=transportOk&&!cancelled()&&switchWindowComplete(after,start,3000);
+                    }
+                    report.insert(QStringLiteral("engine_stopped"),stopped);
+                    const auto values=m_mems2j->values();
+                    if(transportOk&&!cancelled()){
+                        {QMutexLocker lock(&m_dataMutex);m_mems2jValues=values;m_mems2jFaults=m_mems2j->faults();}
+                        m_connectedState.storeRelease(1);
+                        QVariantMap record=values;record.insert(QStringLiteral("_cycle_received_at"),QDateTime::currentMSecsSinceEpoch());
+                        emit structuredDiagnosticReceipt(record,QStringLiteral("MEMS2J"),m_mems2j->faults());
+                        emit readSuccess();emit dataReady();
+                    }else if(MemsStructuredSample::latestJournalEvidence(values)>0)
+                        publishTerminalEvidence(values,QStringLiteral("MEMS2J"));
+                }
+            }
+        }
+        if(closed&&(!transportOk||!isConnected())){
+            // The existing worker lifecycle owns final close and reconnect.
+            m_stopPolling=true;
+            if(m_disconnectRequested.loadAcquire()==0&&m_shutdownRequested.loadAcquire()==0)emit readError();
+        }
+        const bool stoppedOrCancelled=cancelled();
+        {
+            QMutexLocker lock(&m_discrete2JMutex);
+            complete=complete&&!stoppedOrCancelled&&!m_discrete2JCancelled;
+            m_discrete2JToken=0;m_discrete2JCancelled=false;
+            m_workshopSwitch2JClosed=false;m_workshopSwitch2JConfirmed=false;
+        }
+        report.insert(QStringLiteral("link_closed"),closed);
+        report.insert(QStringLiteral("link_reinitialized"),reopened);
+        report.insert(QStringLiteral("phase2_complete"),complete);
+        report.insert(QStringLiteral("count"),after.count);
+        if(after.count){report.insert(QStringLiteral("minimum"),after.minimum);report.insert(QStringLiteral("maximum"),after.maximum);}
+        emit discrete2JTestFinished(token,int(id),report);
+        return;
+    }
     if(id==immobiliserStatusObservationId()||id==immobiliserAssociationId()){
         const bool association=id==immobiliserAssociationId();
         QVariantMap report;
@@ -1931,6 +2034,7 @@ void MEMSInterface::discardPending2JDiscreteTest()
         m_immobiliser2JLogPath.clear();
         m_discrete2JToken=0;
         m_discrete2JCancelled=false;
+        m_workshopSwitch2JClosed=false;m_workshopSwitch2JConfirmed=false;
     }
     // Called only outside the active transaction, after admission is closed.
     if(token){
