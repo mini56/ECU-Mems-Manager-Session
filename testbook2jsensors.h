@@ -200,6 +200,15 @@ inline StopPosition throttleStopPosition(const QVariantMap &sample,int nominal){
        !sample.value(QStringLiteral("b5_override_confirmed")).toBool())return StopPosition::Unknown;
     return position<nominal-5?StopPosition::Low:position>nominal+5?StopPosition::High:StopPosition::InRange;
 }
+// A target reached under B5 does not prove that normal idle was restored.
+inline bool throttleStopFinished(const QVariantMap &report,int nominal){
+    return report.value(QStringLiteral("force_submitted")).toBool()&&
+        report.value(QStringLiteral("release_verified")).toBool()&&
+        report.value(QStringLiteral("idle_restored")).toBool()&&
+        !report.value(QStringLiteral("recovery_required")).toBool()&&
+        report.value(QStringLiteral("reason")).toString()==QStringLiteral("operator_stop")&&
+        throttleStopPosition(report.value(QStringLiteral("last_confirmed")).toMap(),nominal)==StopPosition::InRange;
+}
 inline Verdict mapVerdict(const Series &s,Vehicle vehicle,MapFault fault,qint64 now){
     if(!s.current(now)||s.last-s.start<10000||fault!=MapFault::Clear)return Verdict::Incomplete;
     double low=0,high=0;mapLimits(vehicle,low,high);
