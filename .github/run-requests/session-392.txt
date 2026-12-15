@@ -1,3 +1,4 @@
 Compilation SESSION 392 x64 et Setup prive autorisee le 15/12/2026.
 Correction assertion de journal obsolette du RUN 391 et mise a jour de l'aide huit langues ; controles cumulatifs conserves.
 Sources : cfa5dc92f6caef221fb140b3b1c5793eedc5b521. Version 1.3.92. Aucune publication.
+Relance autorisee : correction des assertions Qt de visibilite TestBook hors connexion et MEMS 3, ajout du controle de fraicheur. Seul le fichier de test change, aucun changement du livrable 1.3.92. Source e0630be3c2973082ecb24a5a8a2a6a5ae3a2cd47.
