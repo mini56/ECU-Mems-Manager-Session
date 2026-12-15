@@ -1574,6 +1574,89 @@ void DiagnosticPanel::runTestBookLegacyBattery(const QString &title)
     }
     QMessageBox::information(this,title,verdict+QStringLiteral("\n\n")+details);
 }
+template<typename Fresh>
+static void runLegacyPn(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh)
+{
+    using namespace Mems222;
+    if(!worker||!worker->isConnected()||!fresh())return;
+    const auto family=worker->ecuFamily();
+    if(family!=MemsEcuFamily::Rosco13_16&&family!=MemsEcuFamily::Mems19)return;
+    const auto origin=EcuCommunicationLog::currentPath();
+    const auto ready=[&](){return worker->isConnected()&&worker->ecuFamily()==family&&worker->diagnosticMode()==MemsDiagnosticMode::Normal&&EcuCommunicationLog::currentPath()==origin&&fresh();};
+    const auto safety=tb("Boîte automatique uniquement. Immobiliser le véhicule, serrer le frein de stationnement et maintenir le frein de service. Contact mis, moteur arrêté. Ne jamais forcer ni contourner le verrouillage du sélecteur. Revenir en P après le test ou son interruption.",
+        "Automatic transmission only. Secure vehicle, apply parking brake and hold service brake. Ignition on, engine stopped. Never force or bypass selector interlock. Return to P after test or interruption.",
+        "Nur Automatikgetriebe. Fahrzeug sichern, Feststellbremse anziehen und Betriebsbremse halten. Zündung ein, Motor aus. Wählhebelsperre niemals umgehen oder erzwingen. Nach Test oder Abbruch auf P stellen.",
+        "Solo cambio automatico. Immobilizzare il veicolo, inserire il freno di stazionamento e tenere premuto il freno. Quadro acceso, motore spento. Non forzare né aggirare il blocco del selettore. Tornare in P dopo la prova o l'interruzione.",
+        "Solo cambio automático. Inmovilizar el vehículo, aplicar el freno de estacionamiento y mantener el freno de servicio. Contacto puesto, motor parado. No forzar ni eludir el bloqueo del selector. Volver a P tras la prueba o interrupción.",
+        "Só caixa automática. Imobilizar o veículo, aplicar o travão de estacionamento e manter o travão de serviço. Ignição ligada, motor parado. Não forçar nem contornar o bloqueio do seletor. Voltar a P após o teste ou interrupção.",
+        "Alleen automaat. Zet het voertuig vast, trek de parkeerrem aan en houd het rempedaal ingedrukt. Contact aan, motor uit. Forceer of omzeil de keuzehendelvergrendeling nooit. Zet na test of onderbreking terug in P.",
+        "AT車のみ。車両を固定し、駐車ブレーキをかけ、ブレーキペダルを保持。イグニッションON、エンジン停止。シフトロックを無理に解除しない。試験終了・中断後はPに戻す。");
+    if(!ready()||QMessageBox::question(parent,title,safety,QMessageBox::Ok|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Ok||!ready())return;
+    const auto stageText=tb("Placer le sélecteur en %1, puis confirmer la mesure sans déplacer le sélecteur.",
+        "Place selector in %1, then confirm measurement without moving the selector.",
+        "Wählhebel auf %1 stellen, dann Messung bestätigen und Wählhebel nicht bewegen.",
+        "Portare il selettore in %1, quindi confermare la misura senza muoverlo.",
+        "Colocar el selector en %1 y confirmar la medida sin moverlo.",
+        "Colocar o seletor em %1 e confirmar a medição sem o mover.",
+        "Zet de keuzehendel in %1 en bevestig de meting zonder de hendel te bewegen.",
+        "セレクターを%1にし、動かさずに測定を確定する。");
+    QDialog dialog(parent);dialog.setWindowTitle(title);
+    QVBoxLayout layout(&dialog);
+    QLabel instructions(safety,&dialog);instructions.setWordWrap(true);layout.addWidget(&instructions);
+    QLabel stage(stageText.arg(QStringLiteral("P")),&dialog);stage.setWordWrap(true);layout.addWidget(&stage);
+    QLabel live(QStringLiteral("--"),&dialog);layout.addWidget(&live);
+    QDialogButtonBox buttons(QDialogButtonBox::Cancel,&dialog);layout.addWidget(&buttons);
+    auto *measure=buttons.addButton(tb("Mesurer","Measure","Messen","Misura","Medir","Medir","Meten","測定"),QDialogButtonBox::ActionRole);
+    QObject::connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+    const auto now=[](){return QDateTime::currentMSecsSinceEpoch();};
+    const auto started=now();
+    PnObservation observation;
+    bool active=true;
+    const auto abort=[&](){observation.interrupted=true;dialog.reject();};
+    QObject::connect(measure,&QPushButton::clicked,&dialog,[&](){
+        if(!ready()){abort();return;}
+        observation.begin(now());measure->setEnabled(false);live.setText(QStringLiteral("--"));
+    });
+    const auto receive=[&](const OrdinaryDiagnosticReceipt &r,bool complete){
+        if(!active||r.family!=family||r.receivedAt<=started)return;
+        if(!ready()||r.modeAtReceipt!=MemsDiagnosticMode::Normal){abort();return;}
+        const auto data=complete?&r.data:nullptr;
+        if(!sample(r.evidence,data).stationary){abort();return;}
+        unsigned raw=0;const bool available=pnRaw(r.evidence,data,raw);
+        observation.add(true,available,raw,r.receivedAt);
+        if(observation.interrupted)abort();
+    };
+    QObject::connect(worker,&MEMSInterface::ordinaryDiagnosticReceipt,&dialog,[&](const OrdinaryDiagnosticReceipt &r){receive(r,true);},Qt::QueuedConnection);
+    QObject::connect(worker,&MEMSInterface::partialOrdinaryDiagnosticReceipt,&dialog,[&](const OrdinaryDiagnosticReceipt &r){receive(r,false);},Qt::QueuedConnection);
+    QObject::connect(worker,&MEMSInterface::readError,&dialog,abort,Qt::QueuedConnection);
+    QObject::connect(worker,&MEMSInterface::disconnected,&dialog,abort,Qt::QueuedConnection);
+    QTimer timer;timer.setInterval(100);
+    QObject::connect(&timer,&QTimer::timeout,&dialog,[&](){
+        const auto t=now();
+        if(!ready()||t-started>60000||observation.interrupted||
+            (observation.measuring&&(t-observation.start>15000||(observation.last&&t-observation.last>3000)))){abort();return;}
+        if(!observation.measuring)return;
+        if(observation.range.count)live.setText(QStringLiteral("%1 | n=%2").arg(observation.range.last!=0?1:0).arg(observation.range.count));
+        if(!observation.finish(t))return;
+        if(observation.stages==3){dialog.accept();return;}
+        stage.setText(stageText.arg(observation.stages==1?QStringLiteral("D"):QStringLiteral("P")));
+        live.setText(QStringLiteral("--"));measure->setEnabled(true);
+    });
+    timer.start();const int outcome=dialog.exec();active=false;timer.stop();
+    const auto result=outcome==QDialog::Accepted&&ready()?observation.result():PnResult::Incomplete;
+    QStringList states;
+    for(unsigned i=0;i<observation.stages;++i)states<<QString::number(observation.positions[i]!=0?1:0);
+    const auto details=QStringLiteral("P / D / P : ")+states.join(QStringLiteral(" / "));
+    EcuCommunicationLog::note(QStringLiteral("DDBC5703 P/N input observation family=%1 result=%2 mask=%3 ").arg(int(family)).arg(int(result)).arg(observation.mask)+details);
+    QString verdict=tbIncomplete();
+    switch(result){
+    case PnResult::ResponseObserved:verdict=tb("Commutation aller-retour observée. La polarité et le réglage constructeur ne sont pas certifiés.","Return switching observed. OEM polarity and adjustment not certified.","Hin- und Rückschaltung beobachtet. Herstellerpolarität und Einstellung nicht bestätigt.","Commutazione di andata e ritorno osservata. Polarità e regolazione del costruttore non certificate.","Conmutación de ida y vuelta observada. Polaridad y ajuste del fabricante no certificados.","Comutação de ida e volta observada. Polaridade e ajuste do fabricante não certificados.","Heen- en terugschakeling waargenomen. Fabriekspolariteit en afstelling niet bevestigd.","往復切替を確認。メーカー指定の極性・調整は未確認。");break;
+    case PnResult::NoChange:verdict=tb("Aucune commutation reçue. Vérifier le contacteur, son réglage et le circuit sur un véhicule équipé.","No switching received. Check switch, adjustment and circuit on equipped vehicle.","Keine Umschaltung empfangen. Schalter, Einstellung und Stromkreis am ausgestatteten Fahrzeug prüfen.","Nessuna commutazione ricevuta. Verificare interruttore, regolazione e circuito sul veicolo equipaggiato.","No se recibió conmutación. Comprobar interruptor, ajuste y circuito en vehículo equipado.","Sem comutação recebida. Verificar interruptor, ajuste e circuito no veículo equipado.","Geen omschakeling ontvangen. Controleer schakelaar, afstelling en circuit bij uitgerust voertuig.","切替信号なし。装備車のスイッチ、調整、回路を確認。");break;
+    case PnResult::Inconsistent:verdict=tb("Signal instable ou retour différent. Contrôler le circuit et répéter le test.","Unstable signal or different return state. Check circuit and repeat test.","Instabiles Signal oder abweichender Rückkehrzustand. Stromkreis prüfen und Test wiederholen.","Segnale instabile o ritorno diverso. Controllare il circuito e ripetere la prova.","Señal inestable o retorno distinto. Comprobar circuito y repetir la prueba.","Sinal instável ou retorno diferente. Verificar circuito e repetir o teste.","Instabiel signaal of afwijkende terugkeer. Controleer circuit en herhaal test.","信号不安定または復帰状態不一致。回路を確認し再試験。");break;
+    default:break;
+    }
+    QMessageBox::information(parent,title,verdict+QStringLiteral("\n\n")+details+QStringLiteral("\n\n")+safety);
+}
 void DiagnosticPanel::runTestBookSensor()
 {
     if(m_testBookWorker){
@@ -1582,12 +1665,14 @@ void DiagnosticPanel::runTestBookSensor()
         if(family==MemsEcuFamily::Rosco13_16||family==MemsEcuFamily::Mems19){
             const QStringList choices={
                 tb("Test potentiomètre papillon","Throttle potentiometer test","Drosselklappenpotentiometer-Test","Test potenziometro farfalla","Prueba potenciómetro mariposa","Teste potenciómetro borboleta","Gaskleppotentiometertest","スロットルポテンショメータテスト"),
-                tb("Test batterie","Battery test","Batterietest","Test batteria","Prueba batería","Teste bateria","Accutest","バッテリーテスト")+QStringLiteral(" — DDBC3907")};
+                tb("Test batterie","Battery test","Batterietest","Test batteria","Prueba batería","Teste bateria","Accutest","バッテリーテスト")+QStringLiteral(" — DDBC3907"),
+                tb("Contrôle du contacteur P/N","P/N switch check","P/N-Schalterprüfung","Controllo interruttore P/N","Comprobación del interruptor P/N","Verificação do interruptor P/N","P/N-schakelaarcontrole","P/Nスイッチ点検")+QStringLiteral(" — DDBC5703")};
             bool chosen=false;
             const auto choice=QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
             if(chosen){
                 if(choices.indexOf(choice)==0)runTestBookThrottleSweep();
                 else if(choices.indexOf(choice)==1)runTestBookLegacyBattery(choice);
+                else if(choices.indexOf(choice)==2)runLegacyPn(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
             }
             return;
         }
