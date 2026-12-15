@@ -5991,6 +5991,12 @@ int main(int argc, char **argv)
         ok&=require(throttleVerdict(up,true,4500)==Verdict::Incomplete&&!up.openingObserved,"DDBR5704 reset and release-only capture cannot pass");
         up.add({90,5000,17});up.add({0,5500,18});
         ok&=require(throttleVerdict(up,true,5500)==Verdict::Within,"DDBR5704 complete later sweep after initial release");
+        ThrottleSweep initialHigh;initialHigh.add({90,1000,1});initialHigh.add({0,1500,2});initialHigh.add({30,2000,3});initialHigh.add({0,2500,4});
+        ok&=require(initialHigh.maximum==90&&initialHigh.openingMaximum==30&&throttleObservation(initialHigh,true,2500)==ThrottleObservation::Incomplete,"DDBR5704 initial high value cannot validate a limited observed opening");
+        initialHigh.add({85,3000,5});initialHigh.add({0,3500,6});
+        ok&=require(initialHigh.openingMaximum==85&&throttleVerdict(initialHigh,true,3500)==Verdict::Within,"DDBR5704 later observed full opening resolves initial high ambiguity");
+        initialHigh.begin(6);initialHigh.add({0,4000,7});initialHigh.add({90,4500,7});initialHigh.add({40,5000,8});initialHigh.add({0,5500,9});
+        ok&=require(initialHigh.openingMaximum==40&&throttleObservation(initialHigh,true,5500)==ThrottleObservation::NotFullyOpened,"DDBR5704 reset and duplicate high receipt cannot contaminate the opening maximum");
     }
     {
         QVariantMap v;

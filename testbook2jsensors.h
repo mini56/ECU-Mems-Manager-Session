@@ -404,7 +404,7 @@ enum class ThrottleObservation { Incomplete, NoMovement, NotFullyOpened, Within 
 // Record the opening and subsequent release from accepted receipts only.
 // No new angle tolerance is imposed; physical completion is still confirmed by the operator.
 struct ThrottleSweep : Series {
-    double previous=0;
+    double previous=0,openingMaximum=0;
     bool openingObserved=false,releaseObserved=false;
     void begin(qulonglong baseline){*this=ThrottleSweep{};sequence=baseline;}
     void add(const Reading &r){
@@ -415,6 +415,7 @@ struct ThrottleSweep : Series {
         if(before){
             if(r.value>previous){
                 openingObserved=true;
+                openingMaximum=qMax(openingMaximum,r.value);
                 releaseObserved=false;
             }else if(r.value<previous&&openingObserved){
                 releaseObserved=true;
@@ -428,7 +429,10 @@ inline ThrottleObservation throttleObservation(const ThrottleSweep &s,bool cycle
     if(!cycleConfirmed||!s.current(now))return ThrottleObservation::Incomplete;
     if(s.minimum==s.maximum)return ThrottleObservation::NoMovement;
     if(!s.openingObserved||!s.releaseObserved)return ThrottleObservation::Incomplete;
-    return s.maximum>=85.0?ThrottleObservation::Within:ThrottleObservation::NotFullyOpened;
+    // A high value captured before an observed rise cannot prove full travel.
+    // If it conflicts with the observed opening, repeat rather than diagnose a limit.
+    if(s.maximum>=85.0&&s.openingMaximum<85.0)return ThrottleObservation::Incomplete;
+    return s.openingMaximum>=85.0?ThrottleObservation::Within:ThrottleObservation::NotFullyOpened;
 }
 inline Verdict throttleVerdict(const ThrottleSweep &s,bool cycleConfirmed,qint64 now){
     switch(throttleObservation(s,cycleConfirmed,now)){
