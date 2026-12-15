@@ -244,10 +244,30 @@ inline LegacyOutputCommands legacyOutputCommands(int output){
 // Existing 89/8A maintenance controls; the measured 80/10 delta is
 // reported, never assumed to equal a constructor HOTDBPOS step.
 inline unsigned legacyHotCommand(int output){return output==6?0x89u:output==7?0x8au:0u;}
+// Local dispatch selector for read-only observation, never an ECU command.
+inline bool legacyHotReadOnly(int output){return output==16;}
 struct LegacyHotSample {
-    unsigned rpm=0,coolant=0,contact=255,hot=0,dtc0=0,dtc1=0;
-    bool valid=false;
+    unsigned rpm=0,coolant=0,contact=255,hot=0,dtc0=0,dtc1=0,position=0;
+    bool valid=false,positionKnown=false;
 };
+// DDBC5921: DAVP0027 global 25/27 = legacy normalized 80/10 and 80/12.
+// Shared scale 0..254, factor 1. 0 is a received value; FF is out of scale.
+inline bool decodeLegacyHotRaw(const std::uint8_t *raw,unsigned count,LegacyHotSample &s){
+    s=LegacyHotSample{};
+    if(!raw||count<=16||raw[0]!=count||count>255)return false;
+    s.rpm=unsigned(raw[1])*256u+raw[2];s.coolant=raw[3];s.contact=raw[10];
+    s.dtc0=raw[13];s.dtc1=raw[14];s.hot=raw[16];s.valid=true;
+    if(count>18){s.positionKnown=true;s.position=raw[18];}
+    return true;
+}
+enum class LegacyHotRelation {Unavailable,Lower,WithinThree,Higher};
+inline LegacyHotRelation legacyHotRelation(const LegacyHotSample &s){
+    if(!s.valid||!s.positionKnown||s.hot>254||s.position>254)return LegacyHotRelation::Unavailable;
+    const int gap=int(s.hot)-int(s.position);
+    // Indicative host boundary: the compiled card contains a difference
+    // reference of three counts, not a certified reproduction of its loop.
+    return gap< -3?LegacyHotRelation::Lower:gap>3?LegacyHotRelation::Higher:LegacyHotRelation::WithinThree;
+}
 inline bool legacyHotReady(const LegacyHotSample &s){
     // Host precautions, not TestBook calibration limits.
     return s.valid&&s.rpm>=500&&s.rpm<=1500&&Mems219::temperatureAvailable(s.coolant)&&

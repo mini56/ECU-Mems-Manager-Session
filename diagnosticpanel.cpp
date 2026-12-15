@@ -1976,12 +1976,13 @@ static void runLegacyHotAdjustment(QWidget *parent,MEMSInterface *worker,const Q
         "Voertuig stil, handrem, N/P, warme motor stationair, pedaal los, voldoende ventilatie. Eén bestaand afstelcommando gevolgd door teruglezing. Geen automatische opslag. Hostvoorwaarden: 70–110 °C, 500–1500 t/min. Geen volledige fabrieksprocedure.",
         "車両固定、駐車ブレーキ、N/P、暖機後アイドル、ペダル解放、十分な換気。既存調整指令1回後に再読取。自動保存なし。ホスト条件70–110 °C、500–1500 rpm。メーカーの完全手順ではない。");
     if(QMessageBox::question(parent,title,instruction,QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes||!ready())return;
-    const QStringList choices={QStringLiteral("+ (89)"),QStringLiteral("− (8A)")};
+    const QStringList choices={tb("Lecture et comparaison seules","Read and compare only","Nur lesen und vergleichen","Solo lettura e confronto","Solo lectura y comparación","Apenas leitura e comparação","Alleen lezen en vergelijken","読取・比較のみ"),QStringLiteral("+ (89)"),QStringLiteral("− (8A)")};
     bool ok=false;
-    const auto choice=QInputDialog::getItem(parent,title,tb("Commande de réglage à envoyer une fois","Adjustment command to send once","Einstellbefehl einmal senden","Comando di regolazione da inviare una volta","Orden de ajuste a enviar una vez","Comando de ajuste a enviar uma vez","Afstelcommando eenmaal verzenden","一度送る調整指令"),choices,0,false,&ok);
+    const auto choice=QInputDialog::getItem(parent,title,tb("Lecture seule ou une commande de réglage","Read only or one adjustment command","Nur lesen oder ein Einstellbefehl","Solo lettura o un comando di regolazione","Solo lectura o una orden de ajuste","Apenas leitura ou um comando de ajuste","Alleen lezen of één afstelcommando","読取のみ、または調整指令1回"),choices,0,false,&ok);
     const int index=choices.indexOf(choice);
     if(!ok||index<0||!ready())return;
-    const int output=6+index;
+    const bool readOnly=index==0;
+    const int output=readOnly?16:5+index;
     QDialog pending(parent);pending.setWindowTitle(title);
     QVBoxLayout layout(&pending);
     QLabel label(tb("Lecture, réglage, relecture…","Read, adjust, read back…","Lesen, einstellen, rücklesen…","Lettura, regolazione, rilettura…","Lectura, ajuste, relectura…","Leitura, ajuste, releitura…","Lezen, afstellen, teruglezen…","読取・調整・再読取…"),&pending);layout.addWidget(&label);
@@ -1999,16 +2000,33 @@ static void runLegacyHotAdjustment(QWidget *parent,MEMSInterface *worker,const Q
     deadline.start(20000);pending.exec();deadline.stop();
     if(!received)worker->cancelLegacySignalRead(token);
     const auto value=[&](const char *key){const auto k=QString::fromLatin1(key);return report.contains(k)?QString::number(report.value(k).toInt()):QStringLiteral("--");};
-    const auto details=choice+QStringLiteral("\n80/10: %1 → %2 | Δ=%3\nRPM: %4 → %5 | °C: %6\n").arg(value("before"),value("after"),value("delta"),value("before_rpm"),value("after_rpm"),value("before_coolant_c"))+
-        tb("Réponse brute ECU","Raw ECU reply","ECU-Rohantwort","Risposta grezza ECU","Respuesta bruta ECU","Resposta bruta ECU","Ruw ECU-antwoord","ECU生応答")+QStringLiteral(": ")+value("reply");
+    const auto relationText=[&](const char *key){
+        using R=Mems222::LegacyHotRelation;
+        const auto relation=static_cast<R>(report.value(QString::fromLatin1(key),int(R::Unavailable)).toInt());
+        if(relation==R::Lower)return tb("Position à chaud inférieure","Hot position lower","Warmposition niedriger","Posizione a caldo inferiore","Posición caliente inferior","Posição a quente inferior","Warme positie lager","暖機位置が低い");
+        if(relation==R::Higher)return tb("Position à chaud supérieure","Hot position higher","Warmposition höher","Posizione a caldo superiore","Posición caliente superior","Posição a quente superior","Warme positie hoger","暖機位置が高い");
+        if(relation==R::WithinThree)return tb("Écart de trois pas ou moins","Difference of three steps or less","Abstand höchstens drei Schritte","Differenza di tre passi o meno","Diferencia de tres pasos o menos","Diferença de três passos ou menos","Verschil maximaal drie stappen","差3ステップ以内");
+        return tb("Comparaison indisponible","Comparison unavailable","Vergleich nicht verfügbar","Confronto non disponibile","Comparación no disponible","Comparação indisponível","Vergelijking niet beschikbaar","比較不可");
+    };
+    QString details=choice+QStringLiteral("\n80/10 HOTDBPOS: %1 | 80/12 IAC: %2 | Δ=%3\n").arg(value("before"),value("before_position"),value("before_gap"))+relationText("before_relation");
+    if(!readOnly){
+        details+=QStringLiteral("\n80/10 HOTDBPOS: %1 → %2 | Δ=%3\n80/12 IAC: %4 → %5 | HOTDBPOS−IAC=%6\n").arg(value("before"),value("after"),value("delta"),value("before_position"),value("after_position"),value("after_gap"))+relationText("after_relation");
+        details+=QStringLiteral("\n")+tb("Réponse brute ECU","Raw ECU reply","ECU-Rohantwort","Risposta grezza ECU","Respuesta bruta ECU","Resposta bruta ECU","Ruw ECU-antwoord","ECU生応答")+QStringLiteral(": ")+value("reply");
+    }
+    details+=QStringLiteral("\nRPM: %1 | °C: %2").arg(value("before_rpm"),value("before_coolant_c"));
+    if(!readOnly)details+=QStringLiteral(" | RPM → %1").arg(value("after_rpm"));
     const auto uncertain=tb("Ne pas répéter ni sauvegarder sans vérifier le réglage.","Do not repeat or save without checking the adjustment.","Nicht wiederholen oder speichern, ohne die Einstellung zu prüfen.","Non ripetere o salvare senza verificare la regolazione.","No repetir ni guardar sin verificar el ajuste.","Não repetir nem guardar sem verificar o ajuste.","Niet herhalen of opslaan zonder afstelling te controleren.","調整を確認せず再送・保存しない。");
     const bool complete=received&&report.value("received").toBool()&&report.value("readback").toBool()&&!report.value("interrupted").toBool()&&report.value("conditions_after").toBool()&&sameSession();
     QString result=tbIncomplete();
-    if(complete){
+    if(readOnly&&received&&report.value("readback").toBool()&&!report.value("interrupted").toBool()&&sameSession()){
+        result=tb("Lecture seule effectuée ; aucune commande de réglage envoyée.","Read-only completed; no adjustment command sent.","Nur gelesen; kein Einstellbefehl gesendet.","Lettura completata; nessun comando di regolazione inviato.","Lectura realizada; no se envió orden de ajuste.","Leitura efetuada; nenhum comando de ajuste enviado.","Alleen gelezen; geen afstelcommando verzonden.","読取完了。調整指令なし。");
+        if(!report.value("conditions_before").toBool())result+=QStringLiteral("\n")+tb("Conditions de réglage non réunies.","Adjustment conditions not met.","Einstellbedingungen nicht erfüllt.","Condizioni di regolazione non soddisfatte.","Condiciones de ajuste no cumplidas.","Condições de ajuste não cumpridas.","Afstelvoorwaarden niet vervuld.","調整条件未成立。");
+    }else if(complete){
         result=report.value("delta").toInt()!=0?
             tb("Variation de la position à chaud reçue après commande.","Change in received hot position after command.","Änderung der empfangenen Warmposition nach Befehl.","Variazione della posizione a caldo ricevuta dopo comando.","Variación de posición en caliente recibida tras orden.","Variação da posição a quente recebida após comando.","Verandering in ontvangen warme positie na commando.","指令後の受信暖機位置の変化あり。"):
             tb("Aucune variation reçue.","No change received.","Keine Änderung empfangen.","Nessuna variazione ricevuta.","Sin variación recibida.","Sem variação recebida.","Geen verandering ontvangen.","受信値変化なし。");
     }
+    result+=QStringLiteral("\n")+tb("Comparaison indicative des deux positions, sans réglage automatique ni certification du cycle TestBook.","Indicative comparison of the two positions, without automatic adjustment or certification of the TestBook cycle.","Orientierender Vergleich beider Positionen, keine automatische Einstellung oder Bestätigung des TestBook-Zyklus.","Confronto indicativo delle due posizioni, senza regolazione automatica né certificazione del ciclo TestBook.","Comparación orientativa de ambas posiciones, sin ajuste automático ni certificación del ciclo TestBook.","Comparação indicativa das duas posições, sem ajuste automático nem certificação do ciclo TestBook.","Indicatieve vergelijking van beide posities, zonder automatische afstelling of certificering van de TestBook-cyclus.","両位置の参考比較。自動調整・TestBookサイクル保証なし。");
     result+=QStringLiteral("\n")+uncertain+QStringLiteral("\n\n")+details;
     if(EcuCommunicationLog::currentPath()==origin)EcuCommunicationLog::note(QStringLiteral("DDBC5921 host adjustment ")+result);
     QMessageBox::information(parent,title,result);

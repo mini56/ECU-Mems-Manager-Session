@@ -1325,7 +1325,7 @@ quint64 MEMSInterface::requestLegacyTemperatureTest(const QString &logPath)
 quint64 MEMSInterface::requestLegacyOutputTest(int output,const QString &logPath)
 {
     QMutexLocker lock(&m_legacySignalMutex);
-    if(m_legacySignalToken||logPath.isEmpty()||(!Mems222::legacyOutputCommands(output).on&&!Mems222::legacyHotCommand(output))||!legacySignalReadAvailable())return 0;
+    if(m_legacySignalToken||logPath.isEmpty()||(!Mems222::legacyOutputCommands(output).on&&!Mems222::legacyHotCommand(output)&&!Mems222::legacyHotReadOnly(output))||!legacySignalReadAvailable())return 0;
     if(++m_legacySignalSequence==0)++m_legacySignalSequence;
     m_legacySignalToken=m_legacySignalSequence;
     m_legacySignalCancelled=false;m_legacyStepperRequested=false;m_legacyTemperatureRequested=false;m_legacyOutput=0;
@@ -1358,7 +1358,8 @@ void MEMSInterface::serviceLegacySignalRead(bool engineStopped)
         return m_legacySignalToken!=token||m_legacySignalCancelled;
     };
     const auto family=ecuFamily();
-    if(Mems222::legacyHotCommand(output)){
+    if(Mems222::legacyHotCommand(output)||Mems222::legacyHotReadOnly(output)){
+        const bool readOnly=Mems222::legacyHotReadOnly(output);
         const auto command=Mems222::legacyHotCommand(output);
         QVariantMap report{{QStringLiteral("output"),output},{QStringLiteral("command"),command}};
         bool attempted=false,received=false,readback=false,interrupted=false,lost=false;
@@ -1380,26 +1381,38 @@ void MEMSInterface::serviceLegacySignalRead(bool engineStopped)
             };
             const bool ok=MemsIndependent::packet(0x80,raw,tx,rx);
             mems_unlock(&m_memsinfo);
-            if(!ok||raw[0]<=16)return false;
-            sample.rpm=unsigned(raw[1])*256u+raw[2];sample.coolant=raw[3];
-            sample.contact=raw[10];sample.dtc0=raw[13];sample.dtc1=raw[14];sample.hot=raw[16];
+            if(!ok||!Mems222::decodeLegacyHotRaw(raw,raw[0],sample))return false;
 #else
             mems_data d{};
             if(!::mems_read(&m_memsinfo,&d))return false;
             sample.rpm=d.engine_rpm;sample.coolant=d.coolant_temp;sample.contact=d.idle_switch;
             sample.dtc0=d.dtc0;sample.dtc1=d.dtc1;sample.hot=d.idle_hot;
+            sample.position=d.iac_position;sample.positionKnown=true;
 #endif
             sample.valid=true;
             return true;
         };
+        const auto putPosition=[&](const QString &phase,const Mems222::LegacyHotSample &s){
+            if(s.positionKnown)report.insert(phase+QStringLiteral("_position"),s.position);
+            const auto relation=Mems222::legacyHotRelation(s);
+            report.insert(phase+QStringLiteral("_relation"),int(relation));
+            if(relation!=Mems222::LegacyHotRelation::Unavailable)
+                report.insert(phase+QStringLiteral("_gap"),int(s.hot)-int(s.position));
+        };
         Mems222::LegacyHotSample before,after;
+        report.insert(QStringLiteral("read_only"),readOnly);
         if(stop())interrupted=true;
         else if(!read(before))lost=true;
         else{
             report.insert(QStringLiteral("before"),before.hot);
             report.insert(QStringLiteral("before_rpm"),before.rpm);
-            report.insert(QStringLiteral("before_coolant_c"),Mems219::temperatureC(before.coolant));
-            if(!Mems222::legacyHotReady(before)||stop())interrupted=true;
+            if(Mems219::temperatureAvailable(before.coolant))
+                report.insert(QStringLiteral("before_coolant_c"),Mems219::temperatureC(before.coolant));
+            putPosition(QStringLiteral("before"),before);
+            report.insert(QStringLiteral("conditions_before"),Mems222::legacyHotReady(before));
+            if(stop())interrupted=true;
+            else if(readOnly){readback=true;}
+            else if(!Mems222::legacyHotReady(before))interrupted=true;
             else{
                 attempted=true;received=guardedMemsTestActuator(static_cast<actuator_cmd>(command),&reply);
                 if(received){
@@ -1411,6 +1424,7 @@ void MEMSInterface::serviceLegacySignalRead(bool engineStopped)
                             report.insert(QStringLiteral("after_rpm"),after.rpm);
                             report.insert(QStringLiteral("delta"),int(after.hot)-int(before.hot));
                             report.insert(QStringLiteral("conditions_after"),Mems222::legacyHotReady(after));
+                            putPosition(QStringLiteral("after"),after);
                         }else lost=true;
                     }else interrupted=true;
                 }else lost=true;
