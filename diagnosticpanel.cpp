@@ -1712,14 +1712,14 @@ static void runLegacySensorObservation(QWidget *parent,MEMSInterface *worker,con
            "Veículo imobilizado, travão aplicado, ponto morto ou P, zona ventilada. Motor ao ralenti, pedal solto. Após a medição ao ralenti, iniciar transiente, acelerar brevemente dentro dos limites e soltar. Não exceder a rotação permitida. Regista eventual passagem de 3500 rpm e pressões recebidas, sem comandar o motor.",
            "Voertuig stil, parkeerrem, neutraal of P, ventilatie. Motor stationair, pedaal los. Start na stationaire meting de overgangsmeting, accelereer kort binnen de voertuiglimieten en laat los. Overschrijd nooit het toegestane toerental. Registreert eventueel boven 3500 t/min en ontvangen drukken, zonder motorsturing.",
            "車両を固定し駐車ブレーキ、NまたはP、換気を確保。アイドル・ペダル解放。測定後、過渡測定を開始し許容範囲内で短く加速して戻す。許容回転数を超えない。3500 rpm超の有無と受信圧力を記録し、エンジンは制御しない。"):
-        tb("Contact mis, véhicule immobilisé. Lecture automatique des températures de liquide et d'air ainsi que des défauts mémorisés reçus. Une valeur plausible ne certifie pas le circuit.",
-           "Ignition on, vehicle stationary. Automatic reading of coolant and air temperatures and received stored faults. A plausible value does not certify the circuit.",
-           "Zündung ein, Fahrzeug steht. Automatische Ablesung von Kühlmittel- und Lufttemperatur sowie empfangenen gespeicherten Fehlern. Ein plausibler Wert bestätigt den Stromkreis nicht.",
-           "Quadro acceso, veicolo fermo. Lettura automatica delle temperature liquido e aria e dei guasti memorizzati ricevuti. Un valore plausibile non certifica il circuito.",
-           "Contacto puesto, vehículo inmóvil. Lectura automática de temperaturas de refrigerante y aire y fallos memorizados recibidos. Un valor plausible no certifica el circuito.",
-           "Ignição ligada, veículo imobilizado. Leitura automática das temperaturas do líquido e ar e falhas memorizadas recebidas. Um valor plausível não certifica o circuito.",
-           "Contact aan, voertuig stil. Automatische uitlezing van koelvloeistof- en luchttemperatuur en ontvangen opgeslagen fouten. Een aannemelijke waarde certificeert het circuit niet.",
-           "イグニッションON、車両停止。冷却水・吸気温度と受信した記憶故障を自動測定。妥当な値でも回路を保証しない。");
+        tb("Contact mis, véhicule immobilisé. Lecture automatique des températures de liquide, d'air, ambiante et de carburant lorsqu'elles sont reçues, ainsi que des défauts mémorisés interprétables. Une valeur plausible ne certifie pas le circuit.",
+           "Ignition on, vehicle stationary. Automatic reading of received coolant, intake air, ambient and fuel temperatures and interpretable stored faults. A plausible value does not certify the circuit.",
+           "Zündung ein, Fahrzeug steht. Automatische Ablesung empfangener Kühlmittel-, Ansaugluft-, Umgebungs- und Kraftstofftemperaturen sowie interpretierbarer gespeicherter Fehler. Ein plausibler Wert bestätigt den Stromkreis nicht.",
+           "Quadro acceso, veicolo fermo. Lettura automatica delle temperature ricevute di liquido, aria aspirata, ambiente e carburante e dei guasti memorizzati interpretabili. Un valore plausibile non certifica il circuito.",
+           "Contacto puesto, vehículo inmóvil. Lectura automática de temperaturas recibidas de refrigerante, aire de admisión, ambiente y combustible y fallos memorizados interpretables. Un valor plausible no certifica el circuito.",
+           "Ignição ligada, veículo imobilizado. Leitura automática das temperaturas recebidas do líquido, ar de admissão, ambiente e combustível e falhas memorizadas interpretáveis. Um valor plausível não certifica o circuito.",
+           "Contact aan, voertuig stil. Automatische uitlezing van ontvangen koelvloeistof-, inlaatlucht-, omgevings- en brandstoftemperaturen en interpreteerbare opgeslagen fouten. Een aannemelijke waarde certificeert het circuit niet.",
+           "イグニッションON、車両停止。受信した冷却水・吸気・外気・燃料温度と解釈可能な記憶故障を自動測定。妥当な値でも回路を保証しない。");
     if(!ready()||QMessageBox::question(parent,title,instructions,QMessageBox::Ok|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Ok||!ready())return;
     QDialog dialog(parent);dialog.setWindowTitle(title);
     QVBoxLayout layout(&dialog);
