@@ -318,6 +318,14 @@ inline bool pnRaw(const Mems16Na::SessionEvidence &s,const mems_data *complete,u
     else return false;
     return raw<=255u&&(raw&(raw-1u))==0u;
 }
+// A/C request observation: ordinary 80/0C; no inferred polarity.
+inline bool acSwitchRaw(const Mems16Na::SessionEvidence &s,const mems_data *complete,unsigned &raw){
+    const auto a=Mems217::frame80(s);
+    if(Mems217::present(a,12))raw=a.bytes[12];
+    else if(complete&&!s.incompleteReceipt())raw=complete->park_neutral_switch;
+    else return false;
+    return raw<=1u;
+}
 enum class PnResult { Incomplete, ResponseObserved, NoChange, Inconsistent };
 struct PnObservation {
     Range range;

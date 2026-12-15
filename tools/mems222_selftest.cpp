@@ -186,10 +186,17 @@ int main(){
     assert(pnRaw(pn,nullptr,pnState)&&pnState==4);
     pnFrame[11]=3;pn.setExtended80(pnFrame);assert(!pnRaw(pn,nullptr,pnState));
     pn.discardPair();assert(!pnRaw(pn,nullptr,pnState));
+    Mems16Na::SessionEvidence ac;std::vector<std::uint8_t> acFrame(28);acFrame[0]=28;acFrame[12]=0;
+    unsigned acState=99;ac.setExtended80(acFrame);assert(acSwitchRaw(ac,nullptr,acState)&&acState==0);
+    acFrame[12]=1;ac.setExtended80(acFrame);assert(acSwitchRaw(ac,nullptr,acState)&&acState==1);
+    acFrame[12]=2;ac.setExtended80(acFrame);assert(!acSwitchRaw(ac,nullptr,acState));
+    ac.discardPair();assert(!acSwitchRaw(ac,nullptr,acState));
     auto stage=[](PnObservation &p,unsigned raw,std::int64_t start){
         p.begin(start);p.add(true,true,raw,start+100);p.add(true,true,raw,start+350);p.add(true,true,raw,start+650);
         assert(p.finish(start+650));
     };
+    PnObservation acGood;stage(acGood,1,1000);stage(acGood,0,3000);stage(acGood,1,5000);
+    assert(acGood.result()==PnResult::ResponseObserved);
     PnObservation pnGood;stage(pnGood,0,1000);stage(pnGood,4,3000);stage(pnGood,0,5000);
     assert(pnGood.result()==PnResult::ResponseObserved);
     PnObservation pnReverse;stage(pnReverse,4,1000);stage(pnReverse,0,3000);stage(pnReverse,4,5000);

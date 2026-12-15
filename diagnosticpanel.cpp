@@ -1898,7 +1898,7 @@ static void runLegacyLambda(QWidget *parent,MEMSInterface *worker,const QString 
     if(accepted||observation.interrupted)QMessageBox::information(parent,title,verdict+QStringLiteral("\n\n")+details());
 }
 template<typename Fresh>
-static void runLegacyPn(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh)
+static void runLegacyPn(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh,bool acTest=false)
 {
     using namespace Mems222;
     if(!worker||!worker->isConnected()||!fresh())return;
@@ -1906,7 +1906,7 @@ static void runLegacyPn(QWidget *parent,MEMSInterface *worker,const QString &tit
     if(family!=MemsEcuFamily::Rosco13_16&&family!=MemsEcuFamily::Mems19)return;
     const auto origin=EcuCommunicationLog::currentPath();
     const auto ready=[&](){return worker->isConnected()&&worker->ecuFamily()==family&&worker->diagnosticMode()==MemsDiagnosticMode::Normal&&EcuCommunicationLog::currentPath()==origin&&fresh();};
-    const auto safety=tb("Boîte automatique uniquement. Immobiliser le véhicule, serrer le frein de stationnement et maintenir le frein de service. Contact mis, moteur arrêté. Ne jamais forcer ni contourner le verrouillage du sélecteur. Revenir en P après le test ou son interruption.",
+    const auto safety=acTest?tb("Véhicule équipé de climatisation uniquement. Immobiliser le véhicule, contact mis, moteur arrêté. Actionner uniquement le commutateur de climatisation. Remettre la climatisation à l'arrêt après le test ou son interruption. Aucune commande forcée au compresseur.","Air-conditioned vehicles only. Secure vehicle, ignition on, engine stopped. Operate only the A/C switch. Turn A/C off after the test or interruption. No forced compressor command.","Nur Fahrzeuge mit Klimaanlage. Fahrzeug sichern, Zündung ein, Motor aus. Nur Klimaschalter betätigen. Nach Test oder Abbruch Klimaanlage ausschalten. Keine Zwangsansteuerung des Kompressors.","Solo veicoli con climatizzatore. Immobilizzare il veicolo, quadro acceso, motore spento. Azionare solo l'interruttore A/C. Spegnere dopo prova o interruzione. Nessun comando forzato del compressore.","Solo vehículos con climatización. Inmovilizar el vehículo, contacto puesto, motor parado. Accionar solo el interruptor A/C. Apagar tras la prueba o interrupción. Sin orden forzada al compresor.","Só veículos com climatização. Imobilizar o veículo, ignição ligada, motor parado. Acionar apenas o interruptor A/C. Desligar após teste ou interrupção. Sem comando forçado do compressor.","Alleen voertuigen met airco. Zet voertuig vast, contact aan, motor uit. Bedien alleen de aircoschakelaar. Zet airco uit na test of afbreken. Geen geforceerde compressoropdracht.","エアコン装備車のみ。車両固定、イグニッションON、エンジン停止。エアコンスイッチのみ操作し、試験後・中断後はOFFに戻す。コンプレッサーの強制作動なし。"):tb("Boîte automatique uniquement. Immobiliser le véhicule, serrer le frein de stationnement et maintenir le frein de service. Contact mis, moteur arrêté. Ne jamais forcer ni contourner le verrouillage du sélecteur. Revenir en P après le test ou son interruption.",
         "Automatic transmission only. Secure vehicle, apply parking brake and hold service brake. Ignition on, engine stopped. Never force or bypass selector interlock. Return to P after test or interruption.",
         "Nur Automatikgetriebe. Fahrzeug sichern, Feststellbremse anziehen und Betriebsbremse halten. Zündung ein, Motor aus. Wählhebelsperre niemals umgehen oder erzwingen. Nach Test oder Abbruch auf P stellen.",
         "Solo cambio automatico. Immobilizzare il veicolo, inserire il freno di stazionamento e tenere premuto il freno. Quadro acceso, motore spento. Non forzare né aggirare il blocco del selettore. Tornare in P dopo la prova o l'interruzione.",
@@ -1915,7 +1915,7 @@ static void runLegacyPn(QWidget *parent,MEMSInterface *worker,const QString &tit
         "Alleen automaat. Zet het voertuig vast, trek de parkeerrem aan en houd het rempedaal ingedrukt. Contact aan, motor uit. Forceer of omzeil de keuzehendelvergrendeling nooit. Zet na test of onderbreking terug in P.",
         "AT車のみ。車両を固定し、駐車ブレーキをかけ、ブレーキペダルを保持。イグニッションON、エンジン停止。シフトロックを無理に解除しない。試験終了・中断後はPに戻す。");
     if(!ready()||QMessageBox::question(parent,title,safety,QMessageBox::Ok|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Ok||!ready())return;
-    const auto stageText=tb("Placer le sélecteur en %1, puis confirmer la mesure sans déplacer le sélecteur.",
+    const auto stageText=acTest?tb("Mettre la climatisation en position %1, puis confirmer la mesure sans changer la position.","Set A/C to %1, then confirm measurement without changing position.","Klimaanlage auf %1 stellen, dann Messung ohne Positionswechsel bestätigen.","Impostare A/C su %1, poi confermare la misura senza cambiare posizione.","Poner A/C en %1 y confirmar la medida sin cambiar la posición.","Colocar A/C em %1 e confirmar a medição sem mudar a posição.","Zet airco op %1 en bevestig de meting zonder de stand te wijzigen.","エアコンを%1にし、状態を変えずに測定を確定する。"):tb("Placer le sélecteur en %1, puis confirmer la mesure sans déplacer le sélecteur.",
         "Place selector in %1, then confirm measurement without moving the selector.",
         "Wählhebel auf %1 stellen, dann Messung bestätigen und Wählhebel nicht bewegen.",
         "Portare il selettore in %1, quindi confermare la misura senza muoverlo.",
@@ -1926,7 +1926,9 @@ static void runLegacyPn(QWidget *parent,MEMSInterface *worker,const QString &tit
     QDialog dialog(parent);dialog.setWindowTitle(title);
     QVBoxLayout layout(&dialog);
     QLabel instructions(safety,&dialog);instructions.setWordWrap(true);layout.addWidget(&instructions);
-    QLabel stage(stageText.arg(QStringLiteral("P")),&dialog);stage.setWordWrap(true);layout.addWidget(&stage);
+    const auto offLabel=acTest?tb("ARRÊT","OFF","AUS","SPENTO","APAGADO","DESLIGADO","UIT","OFF"):QStringLiteral("P");
+    const auto onLabel=acTest?tb("MARCHE","ON","EIN","ACCESO","ENCENDIDO","LIGADO","AAN","ON"):QStringLiteral("D");
+    QLabel stage(stageText.arg(offLabel),&dialog);stage.setWordWrap(true);layout.addWidget(&stage);
     QLabel live(QStringLiteral("--"),&dialog);layout.addWidget(&live);
     QDialogButtonBox buttons(QDialogButtonBox::Cancel,&dialog);layout.addWidget(&buttons);
     auto *measure=buttons.addButton(tb("Mesurer","Measure","Messen","Misura","Medir","Medir","Meten","測定"),QDialogButtonBox::ActionRole);
@@ -1945,7 +1947,7 @@ static void runLegacyPn(QWidget *parent,MEMSInterface *worker,const QString &tit
         if(!ready()||r.modeAtReceipt!=MemsDiagnosticMode::Normal){abort();return;}
         const auto data=complete?&r.data:nullptr;
         if(!sample(r.evidence,data).stationary){abort();return;}
-        unsigned raw=0;const bool available=pnRaw(r.evidence,data,raw);
+        unsigned raw=0;const bool available=acTest?acSwitchRaw(r.evidence,data,raw):pnRaw(r.evidence,data,raw);
         observation.add(true,available,raw,r.receivedAt);
         if(observation.interrupted)abort();
     };
@@ -1962,19 +1964,19 @@ static void runLegacyPn(QWidget *parent,MEMSInterface *worker,const QString &tit
         if(observation.range.count)live.setText(QStringLiteral("%1 | n=%2").arg(observation.range.last!=0?1:0).arg(observation.range.count));
         if(!observation.finish(t))return;
         if(observation.stages==3){dialog.accept();return;}
-        stage.setText(stageText.arg(observation.stages==1?QStringLiteral("D"):QStringLiteral("P")));
+        stage.setText(stageText.arg(observation.stages==1?onLabel:offLabel));
         live.setText(QStringLiteral("--"));measure->setEnabled(true);
     });
     timer.start();const int outcome=dialog.exec();active=false;timer.stop();
     const auto result=outcome==QDialog::Accepted&&ready()?observation.result():PnResult::Incomplete;
     QStringList states;
     for(unsigned i=0;i<observation.stages;++i)states<<QString::number(observation.positions[i]!=0?1:0);
-    const auto details=QStringLiteral("P / D / P : ")+states.join(QStringLiteral(" / "));
-    EcuCommunicationLog::note(QStringLiteral("DDBC5703 P/N input observation family=%1 result=%2 mask=%3 ").arg(int(family)).arg(int(result)).arg(observation.mask)+details);
+    const auto details=offLabel+QStringLiteral(" / ")+onLabel+QStringLiteral(" / ")+offLabel+QStringLiteral(" : ")+states.join(QStringLiteral(" / "));
+    EcuCommunicationLog::note((acTest?QStringLiteral("DDBC5702 A/C input observation family=%1 result=%2 mask=%3 "):QStringLiteral("DDBC5703 P/N input observation family=%1 result=%2 mask=%3 ")).arg(int(family)).arg(int(result)).arg(observation.mask)+details);
     QString verdict=tbIncomplete();
     switch(result){
-    case PnResult::ResponseObserved:verdict=tb("Commutation aller-retour observée. La polarité et le réglage constructeur ne sont pas certifiés.","Return switching observed. OEM polarity and adjustment not certified.","Hin- und Rückschaltung beobachtet. Herstellerpolarität und Einstellung nicht bestätigt.","Commutazione di andata e ritorno osservata. Polarità e regolazione del costruttore non certificate.","Conmutación de ida y vuelta observada. Polaridad y ajuste del fabricante no certificados.","Comutação de ida e volta observada. Polaridade e ajuste do fabricante não certificados.","Heen- en terugschakeling waargenomen. Fabriekspolariteit en afstelling niet bevestigd.","往復切替を確認。メーカー指定の極性・調整は未確認。");break;
-    case PnResult::NoChange:verdict=tb("Aucune commutation reçue. Vérifier le contacteur, son réglage et le circuit sur un véhicule équipé.","No switching received. Check switch, adjustment and circuit on equipped vehicle.","Keine Umschaltung empfangen. Schalter, Einstellung und Stromkreis am ausgestatteten Fahrzeug prüfen.","Nessuna commutazione ricevuta. Verificare interruttore, regolazione e circuito sul veicolo equipaggiato.","No se recibió conmutación. Comprobar interruptor, ajuste y circuito en vehículo equipado.","Sem comutação recebida. Verificar interruptor, ajuste e circuito no veículo equipado.","Geen omschakeling ontvangen. Controleer schakelaar, afstelling en circuit bij uitgerust voertuig.","切替信号なし。装備車のスイッチ、調整、回路を確認。");break;
+    case PnResult::ResponseObserved:verdict=acTest?tb("Commutation aller-retour reçue. La polarité, le compresseur et le fonctionnement frigorifique ne sont pas certifiés.","Return switching received. Polarity, compressor and cooling operation are not certified.","Hin- und Rückschaltung empfangen. Polarität, Kompressor und Kühlfunktion nicht bestätigt.","Commutazione di andata e ritorno ricevuta. Polarità, compressore e funzionamento frigorifero non certificati.","Conmutación de ida y vuelta recibida. Polaridad, compresor y refrigeración no certificados.","Comutação de ida e volta recebida. Polaridade, compressor e refrigeração não certificados.","Heen- en terugschakeling ontvangen. Polariteit, compressor en koelfunctie niet bevestigd.","往復切替を受信。極性、コンプレッサー、冷房動作は未確認。"):tb("Commutation aller-retour observée. La polarité et le réglage constructeur ne sont pas certifiés.","Return switching observed. OEM polarity and adjustment not certified.","Hin- und Rückschaltung beobachtet. Herstellerpolarität und Einstellung nicht bestätigt.","Commutazione di andata e ritorno osservata. Polarità e regolazione del costruttore non certificate.","Conmutación de ida y vuelta observada. Polaridad y ajuste del fabricante no certificados.","Comutação de ida e volta observada. Polaridade e ajuste do fabricante não certificados.","Heen- en terugschakeling waargenomen. Fabriekspolariteit en afstelling niet bevestigd.","往復切替を確認。メーカー指定の極性・調整は未確認。");break;
+    case PnResult::NoChange:verdict=acTest?tb("Aucune commutation reçue. Vérifier le commutateur, le circuit et les conditions de fonctionnement.","No switching received. Check switch, circuit and operating conditions.","Keine Umschaltung empfangen. Schalter, Stromkreis und Betriebsbedingungen prüfen.","Nessuna commutazione ricevuta. Verificare interruttore, circuito e condizioni operative.","No se recibió conmutación. Comprobar interruptor, circuito y condiciones de funcionamiento.","Sem comutação recebida. Verificar interruptor, circuito e condições de funcionamento.","Geen omschakeling ontvangen. Controleer schakelaar, circuit en bedrijfsomstandigheden.","切替信号なし。スイッチ、回路、運転条件を確認。"):tb("Aucune commutation reçue. Vérifier le contacteur, son réglage et le circuit sur un véhicule équipé.","No switching received. Check switch, adjustment and circuit on equipped vehicle.","Keine Umschaltung empfangen. Schalter, Einstellung und Stromkreis am ausgestatteten Fahrzeug prüfen.","Nessuna commutazione ricevuta. Verificare interruttore, regolazione e circuito sul veicolo equipaggiato.","No se recibió conmutación. Comprobar interruptor, ajuste y circuito en vehículo equipado.","Sem comutação recebida. Verificar interruptor, ajuste e circuito no veículo equipado.","Geen omschakeling ontvangen. Controleer schakelaar, afstelling en circuit bij uitgerust voertuig.","切替信号なし。装備車のスイッチ、調整、回路を確認。");break;
     case PnResult::Inconsistent:verdict=tb("Signal instable ou retour différent. Contrôler le circuit et répéter le test.","Unstable signal or different return state. Check circuit and repeat test.","Instabiles Signal oder abweichender Rückkehrzustand. Stromkreis prüfen und Test wiederholen.","Segnale instabile o ritorno diverso. Controllare il circuito e ripetere la prova.","Señal inestable o retorno distinto. Comprobar circuito y repetir la prueba.","Sinal instável ou retorno diferente. Verificar circuito e repetir o teste.","Instabiel signaal of afwijkende terugkeer. Controleer circuit en herhaal test.","信号不安定または復帰状態不一致。回路を確認し再試験。");break;
     default:break;
     }
@@ -2284,7 +2286,8 @@ void DiagnosticPanel::runTestBookSensor()
                 tb("Contrôle actif du pas-à-pas sans dérivation","Active non-bypass stepper check","Aktive Schrittmotorprüfung ohne Bypass","Controllo attivo motorino senza bypass","Control activo motor paso a paso sin derivación","Controlo ativo motor passo a passo sem derivação","Actieve stappenmotorcontrole zonder bypass","バイパスなしステッパー能動点検"),
                 tb("Test température après effacement des défauts","Temperature test after fault clearing","Temperaturtest nach Fehlerlöschung","Test temperatura dopo cancellazione guasti","Prueba temperatura tras borrar fallos","Teste temperatura após apagar erros","Temperatuurtest na foutwissen","故障消去後温度テスト")+QStringLiteral(" — DAVP0011"),
                 tb("Test sonde lambda","Oxygen sensor test","Lambdasondentest","Test sonda lambda","Prueba sonda lambda","Teste sonda lambda","Lambdasondetest","酸素センサーテスト")+QStringLiteral(" — 7D"),
-                tb("Test du signal vilebrequin","Crankshaft signal test","Kurbelwellensignaltest","Test segnale albero motore","Prueba señal cigüeñal","Teste sinal cambota","Krukassignaaltest","クランク信号テスト")+QStringLiteral(" — 80")};
+                tb("Test du signal vilebrequin","Crankshaft signal test","Kurbelwellensignaltest","Test segnale albero motore","Prueba señal cigüeñal","Teste sinal cambota","Krukassignaaltest","クランク信号テスト")+QStringLiteral(" — 80"),
+                tb("Test du commutateur de climatisation","A/C switch test","Klimaanlagenschalterprüfung","Test interruttore climatizzatore","Prueba del interruptor del aire acondicionado","Teste do interruptor do ar condicionado","Aircoschakelaartest","エアコンスイッチテスト")+QStringLiteral(" — DDBC5702")};
             bool chosen=false;
             const auto choice=QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
             if(chosen){
@@ -2296,6 +2299,7 @@ void DiagnosticPanel::runTestBookSensor()
                 else if(choices.indexOf(choice)==6)runLegacyTemperatureCycle(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
                 else if(choices.indexOf(choice)==7)runLegacyLambda(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
                 else if(choices.indexOf(choice)==8)runLegacyCrank(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
+                else if(choices.indexOf(choice)==9)runLegacyPn(this,m_testBookWorker,choice,[this](){return diagnosticFresh();},true);
             }
             return;
         }
