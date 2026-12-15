@@ -6014,6 +6014,23 @@ int main(int argc, char **argv)
         const int before=test.samples;
         test.observe(v,QDateTime::currentMSecsSinceEpoch());
         ok&=require(test.samples==before,"CKP: cached sample not counted twice");
+        test.begin(v.value("_receipt_sequence").toULongLong());
+        for(int i=0;i<4;++i)sample("611408","610900c8","611102");
+        ok&=require(test.constructorSamples==4&&test.constructorMinimum==1&&
+            constructorCrankVerdict(false,test.constructorSamples,test.constructorMinimum,false,0)==ConstructorCrankVerdict::CrankPassed,
+            "CKP: four distinct cranking receipts select manufacturer branch");
+        sample("611410","61090384","611104");
+        sample("611410","61090384","611100");
+        ok&=require(test.constructorReceived4052&&test.constructorLast4052==1&&
+            constructorCrankVerdict(test.engineStartedObserved,test.constructorSamples,test.constructorMinimum,
+                test.constructorReceived4052,test.constructorLast4052)==ConstructorCrankVerdict::CrankPassed,
+            "CKP: CHECKSYNC preserves first started receipt");
+        test.begin(v.value("_receipt_sequence").toULongLong());
+        sample("611410","61090384","611100");
+        sample("611410","61090384","611104");
+        ok&=require(test.constructorReceived4052&&test.constructorLast4052==0&&
+            constructorCrankVerdict(true,0,0,true,test.constructorLast4052)==ConstructorCrankVerdict::IntermittentFault,
+            "CKP: later positive receipt cannot erase initial constructor fault");
     }
     {
         using namespace TestBook2JSensors;
