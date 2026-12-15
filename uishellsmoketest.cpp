@@ -3840,6 +3840,15 @@ int runUiShellSmokeTest(QApplication &app)
                 if(id==QStringLiteral("2J")&&discrete&&legacy){
                     const auto buttons=discrete->findChildren<QPushButton*>();
                     preview=preview&&legacy->isHidden()&&buttons.size()==29;
+                    auto *purgeDuty=discrete->findChild<QWidget*>(QStringLiteral("actuator2JPurgeDuty"));
+                    const int controlHeight=buttons.isEmpty()?0:buttons.constFirst()->height();
+                    bool uniform=controlHeight>=28&&purgeDuty&&purgeDuty->height()==controlHeight&&
+                        purgeDuty->minimumHeight()==controlHeight&&purgeDuty->maximumHeight()==controlHeight;
+                    for(auto *button:buttons)
+                        uniform=uniform&&button->height()==controlHeight&&
+                            button->minimumHeight()==controlHeight&&button->maximumHeight()==controlHeight;
+                    logSmoke(uniform?QStringLiteral("2J_ACTUATOR_EQUAL_HEIGHT_PASS"):QStringLiteral("2J_ACTUATOR_EQUAL_HEIGHT_FAIL"));
+                    preview=preview&&uniform;
                     int commandButtons=0,placeholderButtons=0;
                     for(auto *button:buttons){
                         preview=preview&&!button->isEnabled();

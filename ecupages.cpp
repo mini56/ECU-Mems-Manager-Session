@@ -1046,9 +1046,24 @@ static void buildDiscrete2JControls(QMainWindow *window,QWidget *page,QFrame *le
     maintenance(4044,2972418,"actuator2JResetPlaceholder",3,Mems2JProtocol::globalActuatorReleaseId());
     grid->setColumnStretch(0,2);
     for(int col=1;col<=3;++col)grid->setColumnStretch(col,1);
-    const int rowMinimum=qMax(28,2*panel->fontMetrics().lineSpacing()+4);
+    // A single height for all 2J actuator controls, including the purge
+    // spin box. Row stretching and wrapped labels must not shrink one button.
+    panel->ensurePolished();
+    const auto buttons=panel->findChildren<QPushButton*>();
+    auto *purgeDuty=panel->findChild<QDoubleSpinBox*>(QStringLiteral("actuator2JPurgeDuty"));
+    int controlHeight=qMax(28,2*panel->fontMetrics().lineSpacing()+4);
+    for(auto *button:buttons){
+        button->ensurePolished();
+        controlHeight=qMax(controlHeight,button->sizeHint().height());
+    }
+    if(purgeDuty){
+        purgeDuty->ensurePolished();
+        controlHeight=qMax(controlHeight,purgeDuty->sizeHint().height());
+    }
+    for(auto *button:buttons)button->setFixedHeight(controlHeight);
+    if(purgeDuty)purgeDuty->setFixedHeight(controlHeight);
     for(int i=0;i<row;++i){
-        grid->setRowMinimumHeight(i,rowMinimum);
+        grid->setRowMinimumHeight(i,controlHeight);
         grid->setRowStretch(i,1);
     }
     layout->addLayout(grid,1);
