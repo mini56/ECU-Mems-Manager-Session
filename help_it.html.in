@@ -152,7 +152,7 @@ small{color:#aebcc5}
 <p>Illustrazione precedente: disposizione e pulsanti attuali possono essere diversi.</p>
 <p>Il rapporto di diagnosi presenta identificazione, guasti e controlli, poi sensori, iniezione, accensione, stati ricevuti degli attuatori, avviamento e conclusioni. L’asterisco (*) indica una misura non aggiornata. L’appendice tecnica conserva misure, date, riferimenti e dati grezzi. I risultati delle prove attive restano nei registri di sessione. Esporta rapporto salva lo stesso rilevamento in TXT UTF-8 nella cartella originale della sessione. Un nome già usato riceve un suffisso.</p>
 <h3 id="chapter-testbook-2j">Test guidati TestBook — MEMS 2J</h3>
-<p>In Diagnostica automatica selezionare Test guidati TestBook e la prova desiderata. Il pulsante è visibile ma disattivato nella presentazione offline MEMS 2J. Sono necessarie misure recenti; i comandi attivi richiedono una connessione normale MEMS 2J. Le undici procedure valgono solo per questa generazione.</p>
+<p>In Diagnostica automatica selezionare Test guidati TestBook e la prova desiderata. Il pulsante è visibile ma disattivato nella presentazione offline MEMS 2J. Sono necessarie misure recenti; i comandi attivi richiedono una connessione normale MEMS 2J. Le dodici procedure valgono solo per questa generazione.</p>
 <p>Veicolo fermo, freno di stazionamento inserito, folle o P, area ventilata. Non guidare. Test incompleto: nessuna conclusione.</p>
 <h4 id="testbook-ddbr5101">Test MAP — DDBR5101</h4>
 <p>Selezionare il veicolo effettivo. Media: Mini 32–48 kPa; R3R8 34–44 kPa; R17KV6 30–50 kPa. Motore al minimo, farfalla chiusa, climatizzatore e utenze spenti. Mantenere 10 secondi. Test MAP inibito: guasto MAP o stato non confermato. Misura nel riferimento del costruttore. Misura fuori riferimento: controllare circuito e meccanica.</p>
@@ -166,6 +166,8 @@ small{color:#aebcc5}
 <p>Motore spento, veicolo fermo, circuito e canale verificati. Carico adeguato, carburante disattivato, protezione indipendente da attivazione prolungata e isolamento sicuro. Confermare ogni impulso. Scegliere topologia logica verificata (4 o 6 canali) e canale, non cilindro. Comando accettato. Hai sentito l'iniettore selezionato? Nessun rumore confermato: controllare circuito e iniettore. Il comando non prova l'azione fisica. Ripetere sullo stesso canale? Scegliere 0 per tutti i canali oppure un solo canale; confermare ogni impulso. I risultati vengono registrati.</p>
 <h4 id="testbook-ddbr5913">Test bobine di accensione — DDBR5913</h4>
 <p>Scegliere la topologia verificata: 4 cilindri (2 bobine) o 6 cilindri (3 bobine). Ogni bobina viene provata dopo conferma; i tempi di carica ricevuti sono mostrati in µs. Limiti TestBook: 1300–8400 µs (DDBR5913 v1.15, RESULTS4/RESULTS6). Fuori intervallo: controllare il circuito. I risultati memorizzati di età ignota non provano la scintilla. Motore spento, freno inserito, folle o P, avviamento e carburante disattivati, carico adeguato, protezione indipendente e isolamento sicuro. Non toccare circuiti ad alta tensione. Confermare ogni ripetizione.</p>
+<h4 id="testbook-ddbr5904">Test acustico valvole VIS/VVC — DDBR5904</h4>
+<p>Su un veicolo dotato di entrambe le uscite, provare le valvole 1 e 2 in sequenza a motore spento. Confermare ogni attivazione e ascoltare il clic. Il programma usa il test temporizzato esistente e la richiesta di ritorno normale. Se il rilascio è accettato senza rilettura, verificarlo fisicamente. Se manca il clic, controllare circuito e valvola. Le osservazioni sono registrate. DDBR5905 non contiene ulteriori istruzioni nel file TSG.</p>
 <h4 id="testbook-ddbr3907">Test batteria — DDBR3907</h4>
 <p>Quadro acceso, veicolo fermo. Lettura tensione ricevuta dalla centralina. Minimo costruttore: 11 V. Tensione conforme al minimo TestBook. Tensione bassa: controllare batteria, alimentazione e masse, poi ripetere.</p>
 <h4 id="testbook-ddbr5405">Test sonda lambda — DDBR5405</h4>
@@ -222,6 +224,8 @@ small{color:#aebcc5}
 <h3 id="5as-remote-operation-check">Verifica dopo inserimento o disinserimento</h3>
 <p>Su un veicolo con 5AS, Test dopo inserimento e Test dopo disinserimento aprono una prova guidata con il telecomando associato a motore spento, seguita dalla lettura della ECU motore se la comunicazione è disponibile. Si riportano solo i dati ricevuti. La perdita di connessione o il livello istantaneo del segnale non dimostrano lo stato dell’immobilizzatore. Il programma non modifica la configurazione di sicurezza. Non applicabile a MEMS 1.3 senza 5AS. È necessaria la verifica hardware.</p>
 <p>I due pulsanti originali Attivare immobilizzatore e Disattivare immobilizzatore rimangono separati. Attualmente non inviano alcun comando di modifica della sicurezza alla ECU. I due pulsanti di prova guidata sono funzioni distinte.</p>
+<h3 id="mems3-vin-identification">MEMS 3 — identificazione</h3>
+<p>Il programma tenta una lettura VIN facoltativa per sessione dopo la ricezione delle misure normali. Il VIN letto dalla ECU è mostrato nel rapporto di diagnosi. Le risposte grezze di identificazione e VIN vengono conservate. Rifiuto, mancata risposta o formato non riconosciuto non bloccano la comunicazione normale. Il valore letto non certifica l’identità fisica del veicolo.</p>
 <h2 id="chapter-19">19. Guida diagnostica di base</h2>
 <table>
 <tr><th>Sintomo</th><th>Controlli</th></tr>

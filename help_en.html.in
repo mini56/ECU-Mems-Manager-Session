@@ -171,7 +171,7 @@ small{color:#aebcc5}
 <p>Earlier illustration: the current layout and buttons may differ.</p>
 <p>The diagnostic report begins with identification, faults and checks, followed by sensors, injection, ignition, received actuator states, starting and conclusions. An asterisk (*) marks a stale measurement. The technical appendix retains readings, dates, references and raw data. Active test results remain in the session logs. Export report saves the same record as UTF-8 TXT in its original session folder. Reusing a name adds a suffix to preserve the earlier file.</p>
 <h3 id="chapter-testbook-2j">TestBook guided tests — MEMS 2J</h3>
-<p>In Automatic diagnostics, select TestBook guided tests and choose a test. In the offline MEMS 2J preview the button is visible but disabled. Fresh measurements are required; active commands require a normal MEMS 2J connection. These eleven procedures apply only to this generation.</p>
+<p>In Automatic diagnostics, select TestBook guided tests and choose a test. In the offline MEMS 2J preview the button is visible but disabled. Fresh measurements are required; active commands require a normal MEMS 2J connection. These twelve procedures apply only to this generation.</p>
 <p>Vehicle stationary, parking brake applied, neutral or P, ventilated area. Do not drive during test. Incomplete test: no conclusion.</p>
 <h4 id="testbook-ddbr5101">MAP test — DDBR5101</h4>
 <p>Select the actual vehicle. Mean: Mini 32–48 kPa; R3R8 34–44 kPa; R17KV6 30–50 kPa. Engine idling, throttle closed, A/C and electrical loads off. Maintain for 10 seconds. MAP test inhibited: MAP fault or fault status unconfirmed. Measurement within manufacturer reference. Measurement outside reference: check circuit and mechanics.</p>
@@ -185,6 +185,8 @@ small{color:#aebcc5}
 <p>Engine stopped, vehicle secured, circuit and channel verified. Suitable test load, fuel supply disabled, independent protection against prolonged activation and safe power isolation. Confirm before each pulse. Choose verified logical topology (4 or 6 channels) and channel, not cylinder number. Command accepted. Did you hear the selected injector? No sound confirmed: check circuit and injector. Command alone does not prove physical action. Repeat on the same channel? Select 0 for all channels, or one channel; confirm each pulse. Results are logged.</p>
 <h4 id="testbook-ddbr5913">Ignition coil test — DDBR5913</h4>
 <p>Select the verified topology: 4 cylinders (2 coils) or 6 cylinders (3 coils). Each coil is tested after confirmation, then the received charge times are displayed in µs. TestBook limits: 1300–8400 µs (DDBR5913 v1.15, RESULTS4/RESULTS6). Outside range: check the circuit. Stored results have unknown age and do not prove spark. Engine stopped, parking brake on, neutral or P, starting and fuel supply prevented, suitable load, independent protection and safe power isolation. Do not touch high-voltage circuits. Each repeat requires confirmation.</p>
+<h4 id="testbook-ddbr5904">VIS/VVC valve click test — DDBR5904</h4>
+<p>On a vehicle actually fitted with both outputs, test valves 1 and 2 in sequence with the engine stopped. Confirm each activation and listen for the click. The program uses its existing timed output test and return-to-normal request. An accepted release without readback requires physical verification. If no click is heard, check the circuit and valve. Observations are logged. DDBR5905 contains no additional instruction in the TSG file.</p>
 <h4 id="testbook-ddbr3907">Battery test — DDBR3907</h4>
 <p>Ignition on, vehicle stationary. Read ECU-reported voltage. Manufacturer minimum: 11 V. Voltage meets TestBook minimum. Voltage too low: check battery, supply and grounds, then repeat test.</p>
 <h4 id="testbook-ddbr5405">Oxygen sensor test — DDBR5405</h4>
@@ -240,6 +242,8 @@ small{color:#aebcc5}
 <h3 id="5as-remote-operation-check">Check after arming or disarming</h3>
 <p>On a 5AS-equipped vehicle, Test after arming and Test after disarming open a guided check using the paired remote with the engine stopped, followed by an engine ECU read if communication is available. The read reports only received data. Connection loss or instantaneous signal level does not prove immobiliser state. The program does not change security configuration. Not applicable to MEMS 1.3 without 5AS. Hardware validation is required.</p>
 <p>The two original buttons Enable immobiliser and Disable immobiliser remain separate. They currently send no security modification command to the ECU. The two guided test buttons are distinct functions.</p>
+<h3 id="mems3-vin-identification">MEMS 3 — identification</h3>
+<p>The program attempts one optional VIN read per session after receiving normal measurements. The ECU-reported VIN appears in the diagnostic report. Raw identification and VIN replies are retained. Refusal, no response or an unrecognised format does not block normal communication. The reported value does not certify the physical vehicle identity.</p>
 <h2 id="chapter-19">19. Basic diagnostic guidance</h2>
 <table>
 <tr><th>Symptom</th><th>Checks</th></tr>

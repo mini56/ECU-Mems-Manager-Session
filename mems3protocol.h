@@ -44,6 +44,38 @@ inline bool unpack(const QByteArray &packet, QByteArray *payload)
     if (payload) *payload=packet.mid(4,count);
     return true;
 }
+// TestBook ISO0008 BIN/DAVP0078.DLL, ECUS_READVIN ordinal 5,
+// segment 1:29FA, calls ECUS_READECUIDENT (0D0F) with identifier 87.
+// 2AFA copies 11 characters from response offset 2; 2B0D/68B8
+// expand the following three bytes into six uppercase hex characters.
+// DAXX0030 KW_READECUIDENT 1DFB builds service 1A and expects 5A.
+// Retain the receipt even for a format not yet interpreted.
+inline bool decodeVin(const QByteArray &reply,QString *vin){
+    if(vin)vin->clear();
+    if(!vin||reply.size()!=16||byte(reply,0)!=0x5a||byte(reply,1)!=0x87)return false;
+    const QByteArray prefix=reply.mid(2,11);
+    for(char c:prefix)
+        if(!((c>='0'&&c<='9')||(c>='A'&&c<='Z')))return false;
+    // Preserve the constructor's hexadecimal conversion exactly.
+    // The returned VIN is an ECU observation, not a certificate of validity.
+    const auto suffix=reply.mid(13,3).toHex().toUpper();
+    *vin=QString::fromLatin1(prefix+suffix);
+    return true;
+}
+inline bool retainVinReply(const QByteArray &reply,QVariantMap *values){
+    if(!values||reply.size()<2||byte(reply,0)!=0x5a||byte(reply,1)!=0x87)return false;
+    values->insert(QStringLiteral("VIN_raw"),QString::fromLatin1(reply.toHex(' ').toUpper()));
+    Mems2JProtocol::noteReceivedAt(values,QStringLiteral("VIN_raw"));
+    Mems2JProtocol::notePacketReceipt(values);
+    QString vin;
+    values->remove(QStringLiteral("VIN"));
+    if(decodeVin(reply,&vin)){
+        values->insert(QStringLiteral("VIN"),vin);
+        Mems2JProtocol::noteReceivedAt(values,QStringLiteral("VIN"));
+        return true;
+    }
+    return false;
+}
 inline bool decodeMeasurement(quint8 id, const QByteArray &p, QVariantMap *values)
 {
     if (!values || p.size()<2 || p.size()>255 || byte(p,0)!=0x61 || byte(p,1)!=id) return false;
@@ -156,8 +188,13 @@ public:
         QByteArray reply;
         if (cancelled() ||
             exchange(QByteArray::fromHex("1a9a"),QByteArray::fromHex("5a9a"),
-                     1100,cancelled,&reply)!=Status::Positive ||
-            exchange(QByteArray::fromHex("10a0"),QByteArray::fromHex("50"),
+                     1100,cancelled,&reply)!=Status::Positive){close();return false;}
+        // Preserve the actual identification reply already received, even
+        // if its variant-specific fields have not yet been interpreted.
+        m_values.insert(QStringLiteral("ECU_identification_raw"),QString::fromLatin1(reply.toHex(' ').toUpper()));
+        Mems2JProtocol::noteReceivedAt(&m_values,QStringLiteral("ECU_identification_raw"));
+        Mems2JProtocol::notePacketReceipt(&m_values);
+        if (exchange(QByteArray::fromHex("10a0"),QByteArray::fromHex("50"),
                      900,cancelled,&reply)!=Status::Positive ||
             exchange(QByteArray::fromHex("2701"),QByteArray::fromHex("6701"),
                      900,cancelled,&reply)!=Status::Positive ||
@@ -216,6 +253,18 @@ public:
             }
             if(status==Status::StoppedPositive||cancelled()||!transportUsable())return false;
         }
+        // Once per successfully communicating session, after normal
+        // measurements, try the optional constructor VIN read. A refusal,
+        // timeout or unknown VIN layout is not a connection criterion.
+        if(coverage.responded&&!m_vinAttempted&&!cancelled()&&transportUsable()){
+            m_vinAttempted=true;
+            const auto request=QByteArray::fromHex("1a87");
+            QByteArray reply;
+            const Status status=exchange(request,QByteArray::fromHex("5a87"),600,cancelled,&reply);
+            if(status==Status::Positive||status==Status::StoppedPositive)retainVinReply(reply,&m_values);
+            else if(status==Status::Negative||status==Status::StoppedNegative)
+                Mems2JProtocol::retainReadRefusal(&m_values,request,reply);
+        }
         return coverage.responded&&!cancelled()&&transportUsable();
     }
 
@@ -243,7 +292,7 @@ public:
     QStringList faults() const {return m_faults;}
     void close()
     {
-        m_ready=false;
+        m_ready=false;m_vinAttempted=false;
         if(m_serial.isOpen())m_serial.close();
         m_receive.clear();m_lastSent.clear();m_values.clear();m_faults.clear();
     }
@@ -325,7 +374,7 @@ private:
     QByteArray m_receive,m_lastSent;
     QVariantMap m_values;
     QStringList m_faults;
-    bool m_ready=false;
+    bool m_ready=false,m_vinAttempted=false;
 };
 } // namespace Mems3Protocol
 #endif // MEMS3PROTOCOL_H

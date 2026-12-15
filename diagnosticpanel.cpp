@@ -774,6 +774,8 @@ void DiagnosticPanel::captureReport(const QString &technical)
            "* = medição não atualizada; data de cada medida no anexo. Ausência de avaria assinalada não garante ausência de falhas.",
            "* = niet-actuele meting; meetdatums in de bijlage. Geen gemelde storing garandeert geen storingsvrije werking.",
            "* = 未更新の測定値。各測定日時は付録に記載。故障表示なしでも故障がないとは限りません。")};
+    if(m_showing2J&&m_structuredEcuName==QStringLiteral("MEMS 3")&&m_mems2jValues.contains(QStringLiteral("VIN")))
+        lines.insert(4,QStringLiteral("VIN : ")+m_mems2jValues.value(QStringLiteral("VIN")).toString());
     // Keep the existing ECU interpretations and diagnostic states. Do not
     // derive a new DTC, a physical actuator result or a universal threshold.
     for(int row=0;row<m_checks->rowCount();++row){
@@ -1006,7 +1008,13 @@ void DiagnosticPanel::rebuildStructured(bool offline)
     auto stamp=[&](const QString &key){
         const qint64 ms=MemsStructuredSample::receivedAt(values,key);
         QString result=ms>0?QDateTime::fromMSecsSinceEpoch(ms).toString(QStringLiteral("dd/MM/yyyy HH:mm:ss")):I18n::text(29048);
-        if(!MemsStructuredSample::fieldCurrentForReport(values,key,now))result+=QStringLiteral(" — ")+I18n::text(2974001);
+        // A VIN and the raw identification receipt are fixed to this
+        // connected MEMS 3 session; their timestamps are acquisition dates,
+        // not a periodic sensor freshness requirement.
+        const bool sessionIdentity=family==QStringLiteral("MEMS 3")&&
+            (key==QStringLiteral("VIN")||key==QStringLiteral("VIN_raw")||key==QStringLiteral("ECU_identification_raw"))&&
+            ms>0&&!values.value(QStringLiteral("_terminal_receipt")).toBool();
+        if(!sessionIdentity&&!MemsStructuredSample::fieldCurrentForReport(values,key,now))result+=QStringLiteral(" — ")+I18n::text(2974001);
         return result;
     };
     QStringList shown;
@@ -1402,12 +1410,14 @@ void DiagnosticPanel::runTestBookSensor()
         tb("Correction du régime de ralenti","Idle speed correction","Leerlaufkorrektur","Correzione regime minimo","Corrección del ralentí","Correção do ralenti","Stationaircorrectie","アイドル回転補正")+QStringLiteral(" — DDBR5202"),
         tb("Contrôle du ralenti et du pas à pas","Idle and stepper check","Leerlauf- und Schrittmotorprüfung","Controllo minimo e motorino passo-passo","Comprobación de ralentí y motor paso a paso","Verificação do ralenti e motor passo a passo","Stationair- en stappenmotorcontrole","アイドル・ステッパー点検")+QStringLiteral(" — DDBR5201"),
         tb("Assistance au réglage de butée du papillon","Throttle stop adjustment assistance","Hilfe zur Drosselanschlageinstellung","Assistenza regolazione battuta farfalla","Asistencia ajuste tope mariposa","Assistência ajuste batente borboleta","Hulp afstellen gasklepaanslag","スロットルストップ調整支援")+QStringLiteral(" — DDBR5203"),
-        tb("Test des bobines d’allumage","Ignition coil test","Zündspulentest","Test bobine di accensione","Prueba de bobinas de encendido","Teste das bobinas de ignição","Bobinetest","点火コイルテスト")+QStringLiteral(" — DDBR5913")};
+        tb("Test des bobines d’allumage","Ignition coil test","Zündspulentest","Test bobine di accensione","Prueba de bobinas de encendido","Teste das bobinas de ignição","Bobinetest","点火コイルテスト")+QStringLiteral(" — DDBR5913"),
+        tb("Test acoustique des vannes VIS/VVC","VIS/VVC valve click test","VIS/VVC-Ventilklicktest","Test acustico valvole VIS/VVC","Prueba acústica de válvulas VIS/VVC","Teste acústico das válvulas VIS/VVC","VIS/VVC-kleppen kliktest","VIS/VVCバルブ作動音テスト")+QStringLiteral(" — DDBR5904")};
     bool chosen=false;
     const auto choice=QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
     if(!chosen)return;
     const int kind=choices.indexOf(choice);
     if(kind<0)return;
+    if(kind==11){runTestBookValveClicks(choice);return;}
     if(kind==10){runTestBookActive(kind,choice);return;}
     if(kind==7){runTestBookIdleCorrection(choice);return;}
     if(kind==8||kind==9){runTestBookIdleWorkshop(kind==9,choice);return;}
@@ -1675,6 +1685,93 @@ void DiagnosticPanel::runTestBookActive(int kind,const QString &title)
     if(QMessageBox::question(this,title,details+QStringLiteral("\n\n")+retryText,
         QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;
     }while(sameSession());
+}
+
+// DDBR5904 v1.12: VIS1CLICK/PASSORFAIL1 followed by VIS2CLICK/
+// PASSORFAIL2. Reuse the qualified timed output test and its cleanup;
+// never infer a mechanical response from an acknowledgement.
+void DiagnosticPanel::runTestBookValveClicks(const QString &title)
+{
+    auto *worker=m_testBookWorker;
+    const QString origin=EcuCommunicationLog::currentPath();
+    const auto ready=[&](){return worker&&worker->isConnected()&&worker->ecuFamily()==MemsEcuFamily::Mems2J&&
+        worker->diagnosticMode()==MemsDiagnosticMode::Normal&&m_showing2J&&
+        m_structuredEcuName==QStringLiteral("MEMS 2J")&&diagnosticFresh()&&EcuCommunicationLog::currentPath()==origin;};
+    if(!ready())return;
+    const QString precautions=tb(
+        "Uniquement si le véhicule possède réellement les deux sorties VIS/VVC. Moteur arrêté, frein serré, point mort ou P. Montage et voies vérifiés, pièces mobiles dégagées, charge adaptée, protection et coupure électrique indépendantes. Écouter le clic, qui peut être faible. Confirmer chaque activation.",
+        "Only if the vehicle actually has both VIS/VVC outputs. Engine stopped, parking brake on, neutral or P. Verify installation and channels, keep clear of moving parts, suitable load, independent protection and safe isolation. Listen for a possibly quiet click. Confirm each activation.",
+        "Nur bei tatsächlich vorhandenen beiden VIS/VVC-Ausgängen. Motor aus, Feststellbremse, Leerlauf oder P. Aufbau und Kanäle prüfen, bewegliche Teile freihalten, geeignete Last, unabhängiger Schutz und Abschaltung. Auf das eventuell leise Klicken achten. Jede Aktivierung bestätigen.",
+        "Solo se il veicolo ha entrambe le uscite VIS/VVC. Motore spento, freno inserito, folle o P. Verificare impianto e canali, parti mobili libere, carico adeguato, protezione e isolamento indipendenti. Ascoltare il clic, anche debole. Confermare ogni attivazione.",
+        "Solo si el vehículo tiene ambas salidas VIS/VVC. Motor parado, freno aplicado, punto muerto o P. Verificar instalación y canales, alejarse de piezas móviles, carga adecuada, protección y corte independientes. Escuchar el clic, que puede ser leve. Confirmar cada activación.",
+        "Apenas se o veículo tiver ambas as saídas VIS/VVC. Motor parado, travão acionado, ponto morto ou P. Verificar montagem e canais, afastar-se de peças móveis, carga adequada, proteção e corte independentes. Ouvir o clique, que pode ser fraco. Confirmar cada ativação.",
+        "Alleen als het voertuig beide VIS/VVC-uitgangen heeft. Motor uit, handrem, neutraal of P. Controleer installatie en kanalen, blijf uit de buurt van bewegende delen, geschikte belasting, onafhankelijke bescherming en uitschakeling. Luister naar de mogelijk zachte klik. Bevestig elke activering.",
+        "実際に両方のVIS/VVC出力を備えた車両のみ。エンジン停止、駐車ブレーキ、ニュートラルまたはP。取り付けとチャンネル確認、可動部から離れ、適切な負荷、独立保護と遮断手段。小さな作動音に注意。各作動を確認。");
+    QStringList summary;
+    for(int valve=1;valve<=2;++valve){
+        const quint8 id=valve==1?0xa7:0xa8;
+        const QString label=QStringLiteral("VIS/VVC %1").arg(valve);
+        for(;;){
+            if(!ready()||QMessageBox::question(this,title,label+QStringLiteral("\n\n")+precautions,
+                QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes||!ready())return;
+            QDialog pending(this);pending.setWindowTitle(title);
+            QVBoxLayout layout(&pending);
+            QLabel message(label+QStringLiteral(" — ")+tb("Commande en cours…","Request in progress…","Anfrage läuft…","Richiesta in corso…","Solicitud en curso…","Pedido em curso…","Aanvraag bezig…","要求処理中…"),&pending);layout.addWidget(&message);
+            QDialogButtonBox buttons(QDialogButtonBox::Cancel,&pending);layout.addWidget(&buttons);
+            quint64 token=0;QVariantMap report;bool received=false;
+            connect(worker,&MEMSInterface::discrete2JTestFinished,&pending,[&](quint64 t,int output,QVariantMap result){
+                if(!token||t!=token||output!=id)return;
+                received=true;report=result;pending.accept();
+            },Qt::QueuedConnection);
+            connect(&buttons,&QDialogButtonBox::rejected,&pending,[&](){
+                if(token)worker->cancel2JDiscreteTest(token);
+                buttons.setEnabled(false);
+            });
+            token=worker->request2JDiscreteTest(id,true,true);
+            if(!token){QMessageBox::information(this,title,tbIncomplete());return;}
+            QTimer deadline;deadline.setSingleShot(true);
+            connect(&deadline,&QTimer::timeout,&pending,&QDialog::reject);
+            deadline.start(20000);pending.exec();deadline.stop();
+            if(!received){
+                worker->cancel2JDiscreteTest(token);
+                QMessageBox::warning(this,title,tb("Retour normal non confirmé : vérifier et sécuriser la sortie.","Normal return unconfirmed: verify and secure output.","Normalbetrieb unbestätigt: Ausgang prüfen und sichern.","Ritorno normale non confermato: verificare e mettere in sicurezza l’uscita.","Retorno normal no confirmado: comprobar y asegurar salida.","Retorno normal não confirmado: verificar e proteger saída.","Normale regeling onbevestigd: uitgang controleren en beveiligen.","通常復帰未確認：出力を点検し安全を確保してください。"));
+                return;
+            }
+            if(EcuCommunicationLog::currentPath()!=origin){QMessageBox::information(this,title,tbIncomplete());return;}
+            EcuCommunicationLog::note(QStringLiteral("TestBook DDBR5904 valve=%1 ").arg(valve)+
+                QString::fromUtf8(QJsonDocument::fromVariant(report).toJson(QJsonDocument::Compact)));
+            if(report.value("interrupted").toBool()||report.value("recovery_required").toBool()||
+               !report.value("start").toMap().value("acknowledged").toBool()||!report.value("release_accepted").toBool()){
+                QMessageBox::warning(this,title,tbIncomplete());return;
+            }
+            const auto release=report.value("release").toMap();
+            if(release.value("observed_state",-1).toInt()!=int(Mems2JProtocol::DiscreteOutputState::Normal)){
+                if(QMessageBox::question(this,title,tb(
+                    "Retour normal accepté, non confirmé par relecture. Vérifier physiquement que la sortie est libérée avant de poursuivre.",
+                    "Normal return accepted, not confirmed by readback. Physically verify release before continuing.",
+                    "Normalbetrieb angenommen, nicht durch Rücklesen bestätigt. Freigabe vor Fortsetzung physisch prüfen.",
+                    "Ritorno normale accettato, non confermato dalla rilettura. Verificare fisicamente prima di proseguire.",
+                    "Retorno normal aceptado, no confirmado por lectura. Verificar físicamente la liberación antes de seguir.",
+                    "Retorno normal aceite, não confirmado por releitura. Verificar fisicamente a libertação antes de continuar.",
+                    "Normale regeling aanvaard, niet bevestigd door uitlezing. Controleer fysiek de vrijgave vóór doorgaan.",
+                    "通常復帰は受理済み、再読取未確認。続行前に実際の解除を確認してください。"),
+                    QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;
+            }
+            const auto answer=QMessageBox::question(this,title,label+QStringLiteral(" — ")+tb(
+                "As-tu entendu le clic de la vanne ?","Did you hear the valve click?","War das Ventilklicken hörbar?","Hai sentito il clic della valvola?","¿Se oyó el clic de la válvula?","Ouviu o clique da válvula?","Heb je de klep horen klikken?","バルブの作動音を確認しましたか？"),
+                QMessageBox::Yes|QMessageBox::No|QMessageBox::Cancel,QMessageBox::Cancel);
+            if(EcuCommunicationLog::currentPath()!=origin)return;
+            EcuCommunicationLog::note(QStringLiteral("DDBR5904 valve=%1 operator_audible=%2").arg(valve).arg(answer==QMessageBox::Yes?"yes":answer==QMessageBox::No?"no":"unknown"));
+            if(answer==QMessageBox::Cancel)return;
+            const auto outcome=answer==QMessageBox::Yes?
+                tb("Clic confirmé par l’opérateur.","Click confirmed by operator.","Klicken vom Bediener bestätigt.","Clic confermato dall’operatore.","Clic confirmado por el operador.","Clique confirmado pelo operador.","Klik door gebruiker bevestigd.","操作者が作動音を確認。"):
+                tb("Clic non confirmé : contrôler le circuit et la vanne.","Click not confirmed: check circuit and valve.","Klicken nicht bestätigt: Schaltung und Ventil prüfen.","Clic non confermato: verificare circuito e valvola.","Clic no confirmado: comprobar circuito y válvula.","Clique não confirmado: verificar circuito e válvula.","Klik niet bevestigd: controleer circuit en klep.","作動音未確認：回路とバルブを点検。");
+            if(ready()&&QMessageBox::question(this,title,label+QStringLiteral(" — ")+outcome+QStringLiteral("\n\n")+tb("Répéter cette voie ?","Repeat this channel?","Diesen Kanal wiederholen?","Ripetere questo canale?","¿Repetir este canal?","Repetir este canal?","Dit kanaal herhalen?","このチャンネルを再試験しますか？"),
+                QMessageBox::Yes|QMessageBox::No,QMessageBox::No)==QMessageBox::Yes)continue;
+            summary<<label+QStringLiteral(" — ")+outcome;break;
+        }
+    }
+    QMessageBox::information(this,title,summary.join(QLatin1Char('\n')));
 }
 
 void DiagnosticPanel::runTestBookElectrical(int kind,const QString &title)

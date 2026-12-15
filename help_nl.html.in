@@ -134,7 +134,7 @@ small{color:#aebcc5}
 <p>Eerdere afbeelding: huidige indeling en knoppen kunnen verschillen.</p>
 <p>Het diagnoserapport begint met identificatie, storingen en controles, gevolgd door sensoren, injectie, ontsteking, ontvangen actuatortoestanden, starten en conclusies. Een sterretje (*) markeert een niet-actuele meting. De technische bijlage bewaart meetwaarden, datums, referenties en ruwe gegevens. Resultaten van actieve tests blijven in de sessielogboeken. Rapport exporteren bewaart hetzelfde verslag als UTF-8-TXT in de oorspronkelijke sessiemap. Een hergebruikte naam krijgt een achtervoegsel.</p>
 <h3 id="chapter-testbook-2j">TestBook-geleide tests — MEMS 2J</h3>
-<p>Kies in Automatische diagnose TestBook-geleide tests en vervolgens de gewenste test. In de offline MEMS 2J-weergave is de knop zichtbaar maar uitgeschakeld. Recente metingen zijn vereist; actieve opdrachten vereisen een normale MEMS 2J-verbinding. De elf procedures gelden alleen voor deze generatie.</p>
+<p>Kies in Automatische diagnose TestBook-geleide tests en vervolgens de gewenste test. In de offline MEMS 2J-weergave is de knop zichtbaar maar uitgeschakeld. Recente metingen zijn vereist; actieve opdrachten vereisen een normale MEMS 2J-verbinding. De twaalf procedures gelden alleen voor deze generatie.</p>
 <p>Voertuig stil, parkeerrem aangetrokken, neutraal of P, geventileerde ruimte. Niet rijden. Test onvolledig: geen conclusie.</p>
 <h4 id="testbook-ddbr5101">MAP-test — DDBR5101</h4>
 <p>Kies het werkelijke voertuig. Gemiddelde: Mini 32–48 kPa; R3R8 34–44 kPa; R17KV6 30–50 kPa. Motor stationair, gasklep gesloten, airco en verbruikers uit. Houd 10 seconden aan. MAP-test geblokkeerd: MAP-storing of status onbevestigd. Meting binnen fabrieksreferentie. Meting buiten referentie: controleer circuit en mechaniek.</p>
@@ -148,6 +148,8 @@ small{color:#aebcc5}
 <p>Motor uit, voertuig vastgezet, circuit en kanaal gecontroleerd. Geschikte testbelasting, brandstoftoevoer uit, onafhankelijke bescherming tegen langdurige activering en veilige uitschakeling. Bevestig elke puls. Kies geverifieerde logische topologie (4 of 6 kanalen) en kanaal, niet cilindernummer. Opdracht aanvaard. Heb je de geselecteerde injector gehoord? Geen geluid bevestigd: controleer circuit en injector. Opdracht bewijst geen werking. Herhalen op hetzelfde kanaal? Kies 0 voor alle kanalen of één kanaal; bevestig elke puls. Resultaten worden gelogd.</p>
 <h4 id="testbook-ddbr5913">Bobinetest — DDBR5913</h4>
 <p>Kies de geverifieerde topologie: 4 cilinders (2 bobines) of 6 cilinders (3 bobines). Elke bobine wordt na bevestiging getest; de ontvangen laadtijden worden in µs getoond. TestBook-grenzen: 1300–8400 µs (DDBR5913 v1.15, RESULTS4/RESULTS6). Buiten bereik: controleer circuit. Opgeslagen resultaten van onbekende leeftijd bewijzen geen vonk. Motor uit, handrem, neutraal of P, starten en brandstoftoevoer voorkomen, geschikte belasting, onafhankelijke bescherming en veilige uitschakeling. Hoogspanningscircuits niet aanraken. Elke herhaling bevestigen.</p>
+<h4 id="testbook-ddbr5904">VIS/VVC-kleppen kliktest — DDBR5904</h4>
+<p>Bij een voertuig met beide uitgangen de kleppen 1 en 2 achtereenvolgens testen met uitgeschakelde motor. Bevestig elke activering en luister naar de klik. Het programma gebruikt de bestaande getimede uitgangstest en terugkeer naar normaal. Aanvaarde vrijgave zonder uitlezing moet fysiek worden gecontroleerd. Zonder klik: controleer circuit en klep. Waarnemingen worden gelogd. DDBR5905 bevat geen aanvullende instructies in het TSG-bestand.</p>
 <h4 id="testbook-ddbr3907">Accutest — DDBR3907</h4>
 <p>Contact aan, voertuig stil. Lees ECU-spanning. Fabrieksminimum: 11 V. Spanning voldoet aan TestBook-minimum. Spanning te laag: controleer accu, voeding en massa, herhaal test.</p>
 <h4 id="testbook-ddbr5405">Lambdasondetest — DDBR5405</h4>
@@ -193,6 +195,8 @@ small{color:#aebcc5}
 <h3 id="5as-remote-operation-check">Controle na inschakelen of uitschakelen</h3>
 <p>Bij voertuigen met 5AS openen Test na inschakelen en Test na uitschakelen een begeleide controle met de gekoppelde afstandsbediening en uitgeschakelde motor. Daarna wordt de motor-ECU uitgelezen als communicatie beschikbaar is. Alleen ontvangen gegevens worden weergegeven. Verbindingsverlies of een momentaan signaalniveau bewijst de toestand van de startonderbreker niet. Het programma wijzigt geen beveiligingsconfiguratie. Niet van toepassing op MEMS 1.3 zonder 5AS. Hardwarevalidatie vereist.</p>
 <p>De twee oorspronkelijke knoppen Startonderbreker activeren en Startonderbreker deactiveren blijven afzonderlijk behouden. Ze sturen momenteel geen opdracht voor wijziging van de beveiliging naar de ECU. De twee begeleide testknoppen zijn afzonderlijke functies.</p>
+<h3 id="mems3-vin-identification">MEMS 3 — identificatie</h3>
+<p>Het programma probeert eenmaal per sessie optioneel het VIN uit te lezen na ontvangst van normale metingen. Het ECU-VIN verschijnt in het diagnoserapport. Ruwe identificatie- en VIN-antwoorden blijven behouden. Weigering, geen antwoord of onbekend formaat blokkeert normale communicatie niet. De uitgelezen waarde certificeert de fysieke voertuigidentiteit niet.</p>
 <h2 id="chapter-19">19. Basisrichtlijnen voor diagnose</h2>
 <table>
 <tr><th>Symptoom</th><th>Controles</th></tr>

@@ -52,6 +52,7 @@ private:
     QPushButton *m_testBook;
     void runTestBookSensor();
     void runTestBookActive(int kind,const QString &title);
+    void runTestBookValveClicks(const QString &title);
     void runTestBookElectrical(int kind,const QString &title);
     void runTestBookIdleCorrection(const QString &title);
     void runTestBookIdleWorkshop(bool adjustment,const QString &title);

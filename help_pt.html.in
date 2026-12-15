@@ -150,7 +150,7 @@ small{color:#aebcc5}
 <p>Ilustração anterior: a disposição e os botões atuais podem ser diferentes.</p>
 <p>O relatório de diagnóstico apresenta primeiro a identificação, avarias e verificações, seguidas de sensores, injeção, ignição, estados recebidos dos atuadores, arranque e conclusões. Um asterisco (*) indica uma medição não atualizada. O anexo técnico conserva medições, datas, referências e dados brutos. Os resultados de testes ativos permanecem nos registos de sessão. Exportar relatório guarda o mesmo registo em TXT UTF-8 na pasta original da sessão. Um nome repetido recebe um sufixo.</p>
 <h3 id="chapter-testbook-2j">Testes guiados TestBook — MEMS 2J</h3>
-<p>Em Diagnóstico automático, selecionar Testes guiados TestBook e o teste pretendido. O botão está visível mas desativado na apresentação offline MEMS 2J. São necessárias medições recentes; os comandos ativos exigem ligação normal MEMS 2J. Os onze procedimentos aplicam-se apenas a esta geração.</p>
+<p>Em Diagnóstico automático, selecionar Testes guiados TestBook e o teste pretendido. O botão está visível mas desativado na apresentação offline MEMS 2J. São necessárias medições recentes; os comandos ativos exigem ligação normal MEMS 2J. Os doze procedimentos aplicam-se apenas a esta geração.</p>
 <p>Veículo parado, travão de estacionamento acionado, ponto morto ou P, área ventilada. Não conduzir. Teste incompleto: sem conclusão.</p>
 <h4 id="testbook-ddbr5101">Teste MAP — DDBR5101</h4>
 <p>Selecionar o veículo real. Média: Mini 32–48 kPa; R3R8 34–44 kPa; R17KV6 30–50 kPa. Motor ao ralenti, borboleta fechada, ar condicionado e consumidores desligados. Manter 10 segundos. Teste MAP inibido: avaria MAP ou estado não confirmado. Medição dentro da referência do fabricante. Medição fora da referência: verificar circuito e mecânica.</p>
@@ -164,6 +164,8 @@ small{color:#aebcc5}
 <p>Motor parado, veículo imobilizado, circuito e canal verificados. Carga adequada, combustível desativado, proteção independente contra ativação prolongada e corte seguro. Confirmar cada pulso. Escolher topologia lógica verificada (4 ou 6 canais) e canal, não cilindro. Comando aceite. Ouviu o injetor selecionado? Sem ruído confirmado: verificar circuito e injetor. O comando não prova ação física. Repetir no mesmo canal? Selecionar 0 para todos os canais ou um só canal; confirmar cada pulso. Os resultados são registados.</p>
 <h4 id="testbook-ddbr5913">Teste das bobinas de ignição — DDBR5913</h4>
 <p>Selecionar topologia verificada: 4 cilindros (2 bobinas) ou 6 cilindros (3 bobinas). Cada bobina é testada após confirmação; os tempos de carga recebidos são apresentados em µs. Limites TestBook: 1300–8400 µs (DDBR5913 v1.15, RESULTS4/RESULTS6). Fora do intervalo: verificar circuito. Resultados memorizados de idade desconhecida não provam faísca. Motor parado, travão acionado, ponto morto ou P, impedir arranque e combustível, carga adequada, proteção independente e corte seguro. Não tocar nos circuitos de alta tensão. Confirmar cada repetição.</p>
+<h4 id="testbook-ddbr5904">Teste acústico das válvulas VIS/VVC — DDBR5904</h4>
+<p>Num veículo equipado com ambas as saídas, testar as válvulas 1 e 2 sucessivamente com o motor parado. Confirmar cada ativação e ouvir o clique. O programa usa o teste temporizado e o retorno normal existentes. A libertação aceite sem releitura requer verificação física. Sem clique, verificar circuito e válvula. As observações são registadas. DDBR5905 não contém instruções adicionais no ficheiro TSG.</p>
 <h4 id="testbook-ddbr3907">Teste bateria — DDBR3907</h4>
 <p>Ignição ligada, veículo parado. Ler tensão recebida pela ECU. Mínimo fabricante: 11 V. Tensão conforme ao mínimo TestBook. Tensão insuficiente: verificar bateria, alimentação e massas, repetir teste.</p>
 <h4 id="testbook-ddbr5405">Teste sonda lambda — DDBR5405</h4>
@@ -220,6 +222,8 @@ small{color:#aebcc5}
 <h3 id="5as-remote-operation-check">Verificação após armar ou desarmar</h3>
 <p>Num veículo com 5AS, Testar após armar e Testar após desarmar abrem um teste guiado com o comando associado e o motor parado, seguido da leitura da ECU do motor se existir comunicação. São apresentados apenas os dados recebidos. A perda de ligação ou o nível instantâneo do sinal não comprovam o estado do imobilizador. O programa não altera a configuração de segurança. Não aplicável a MEMS 1.3 sem 5AS. É necessária validação em hardware.</p>
 <p>Os dois botões originais Ativar imobilizador e Desativar imobilizador são mantidos separadamente. Atualmente não enviam qualquer comando de alteração da segurança à ECU. Os dois botões de teste guiado são funções distintas.</p>
+<h3 id="mems3-vin-identification">MEMS 3 — identificação</h3>
+<p>O programa tenta uma leitura VIN opcional por sessão após receber medições normais. O VIN recebido da ECU aparece no relatório de diagnóstico. As respostas brutas de identificação e VIN são conservadas. Recusa, falta de resposta ou formato não reconhecido não bloqueiam a comunicação normal. O valor lido não certifica a identidade física do veículo.</p>
 <h2 id="chapter-19">19. Orientações de diagnóstico</h2>
 <table>
 <tr><th>Sintoma</th><th>Verificações</th></tr>

@@ -23,6 +23,22 @@ int main(int argc,char **argv)
               QByteArray::fromHex("b813f7021a9ade"),"8E1 MEMS3 wake frame");
     ok&=check(frame(QByteArray::fromHex("140000"))==
               QByteArray::fromHex("b813f7031400004b"),"clear faults frame");
+    {
+        const auto packet=QByteArray::fromHex("5a87")+QByteArray("SAXXNNAZEAD",11)+QByteArray::fromHex("123456");
+        QString vin;
+        ok&=check(decodeVin(packet,&vin)&&vin==QStringLiteral("SAXXNNAZEAD123456"),"TestBook MEMS3 packed VIN exact layout");
+        QVariantMap identity;
+        ok&=check(retainVinReply(packet,&identity)&&identity.value("VIN").toString()==vin&&
+            !identity.value("VIN_raw").toString().isEmpty()&&MemsStructuredSample::receivedAt(identity,"VIN")>0,
+            "VIN and raw receipt retained");
+        ok&=check(!retainVinReply(packet.left(15),&identity)&&!identity.contains("VIN")&&identity.contains("VIN_raw"),
+            "partial VIN retained as raw only");
+        ok&=check(decodeVin(packet.left(13)+QByteArray::fromHex("abcdef"),&vin)&&vin==QStringLiteral("SAXXNNAZEADABCDEF"),
+            "constructor uppercase hex conversion retained without certifying VIN validity");
+        ok&=check(!decodeVin(QByteArray::fromHex("5a87")+QByteArray("SAXXNNAZ?OQ",11)+QByteArray::fromHex("123456"),&vin),
+            "unrecognised VIN characters retained as raw only");
+        ok&=check(!decodeVin(QByteArray::fromHex("5a86")+packet.mid(2),&vin),"different identification cannot be VIN");
+    }
     QByteArray payload;
     ok&=check(unpack(QByteArray::fromHex("000000025a9ac2"),&payload) &&
               payload==QByteArray::fromHex("5a9a"),"response framing and XOR");
