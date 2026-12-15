@@ -14,7 +14,7 @@ inline bool save(const QString &directory,const QString &name,const QString &rep
     const QDir dir(directory);
     if(directory.isEmpty()||!dir.exists()||QFileInfo(directory).isSymLink()||
        name.isEmpty()||name==QStringLiteral(".")||name==QStringLiteral("..")||
-       name.contains(QLatin1Char('/'))||name.contains(QLatin1Char('\\'))||
+       name.contains(QLatin1Char('/'))||name.contains(QLatin1Char('\\'))||name.contains(QLatin1Char(':'))||
        QFileInfo(name).fileName()!=name||report.isEmpty())return false;
     QString base=name;
     if(base.endsWith(QStringLiteral(".txt"),Qt::CaseInsensitive))base.chop(4);

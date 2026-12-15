@@ -664,14 +664,34 @@ int main(int argc,char **argv) {
     CHECK(!testBookButton->isHidden()&&testBookButton->isEnabled());
     CHECK(!report->toPlainText().contains(QStringLiteral("Référence enregistrée le")));
     {
-        const auto raw=panel.structuredDiagnosticReport();
-        const auto formatted=panel.formattedDiagnosticReport();
-        const int annex=formatted.indexOf(QStringLiteral("ANNEXE TECHNIQUE"));
-        CHECK(annex>0&&formatted.startsWith(QStringLiteral("RAPPORT DE DIAGNOSTIC AUTOMOBILE")));
-        CHECK(formatted.indexOf(QStringLiteral("Démarrage et synchronisation"))<annex);
-        CHECK(formatted.left(annex).contains(QStringLiteral("900 tr/min")));
-        CHECK(formatted.mid(annex).contains(raw));
-        CHECK(formatted==report->toPlainText());
+        const QStringList languages{QStringLiteral("fr"),QStringLiteral("en"),QStringLiteral("de"),QStringLiteral("it"),
+            QStringLiteral("es"),QStringLiteral("pt"),QStringLiteral("nl"),QStringLiteral("ja")};
+        const QStringList titles{QStringLiteral("RAPPORT DE DIAGNOSTIC AUTOMOBILE"),QStringLiteral("VEHICLE DIAGNOSTIC REPORT"),
+            QStringLiteral("FAHRZEUGDIAGNOSEBERICHT"),QStringLiteral("RAPPORTO DI DIAGNOSI AUTO"),
+            QStringLiteral("INFORME DE DIAGNÓSTICO DEL VEHÍCULO"),QStringLiteral("RELATÓRIO DE DIAGNÓSTICO AUTOMÓVEL"),
+            QStringLiteral("VOERTUIGDIAGNOSERAPPORT"),QStringLiteral("車両診断レポート")};
+        const QStringList appendices{QStringLiteral("ANNEXE TECHNIQUE"),QStringLiteral("TECHNICAL APPENDIX"),
+            QStringLiteral("TECHNISCHER ANHANG"),QStringLiteral("APPENDICE TECNICA"),QStringLiteral("ANEXO TÉCNICO"),
+            QStringLiteral("ANEXO TÉCNICO"),QStringLiteral("TECHNISCHE BIJLAGE"),QStringLiteral("技術付録")};
+        for(int i=0;i<languages.size();++i){
+            CHECK(I18n::load(languages.at(i)));
+            panel.update2JData(structured(),QStringList(),QStringLiteral("MEMS 2J"));
+            QString raw=panel.structuredDiagnosticReport();
+            CHECK(!raw.isEmpty());
+            raw.replace(QStringLiteral(" — ")+I18n::text(2974001),QStringLiteral(" *"));
+            const auto formatted=panel.formattedDiagnosticReport();
+            const int annex=formatted.indexOf(appendices.at(i));
+            CHECK(annex>0&&formatted.startsWith(titles.at(i)));
+            CHECK(formatted.left(annex).contains(QStringLiteral("900 tr/min")));
+            CHECK(formatted.mid(annex).endsWith(raw));
+            CHECK(formatted==report->toPlainText());
+            if(i==0){
+                const int startSection=formatted.indexOf(QStringLiteral("Démarrage et synchronisation"));
+                CHECK(startSection>0&&startSection<annex);
+            }
+        }
+        CHECK(I18n::load(QStringLiteral("fr")));
+        panel.update2JData(structured(),QStringList(),QStringLiteral("MEMS 2J"));
     }
     panel.invalidateCoolantTest(false);
     CHECK(panel.formattedDiagnosticReport().startsWith(I18n::text(2974001)));

@@ -3,6 +3,7 @@
 #include "diagnosticreportfile.h"
 #include "mems_structured_display.h"
 #include <QRegularExpression>
+#include <initializer_list>
 
 #include <QDateTime>
 #include <QTimer>
@@ -787,19 +788,38 @@ void DiagnosticPanel::captureReport(const QString &technical)
         if(group==ReportOther&&!fault&&!warning)continue;
         const bool stale=state.contains(m_reportStaleText);
         const bool dated=datePrefix.match(state).hasMatch();
-        const QString label=reportFieldLabel(key,name,m_showing2J&&m_structuredEcuName==QStringLiteral("MEMS 3"));
+        const bool mems3=m_showing2J&&m_structuredEcuName==QStringLiteral("MEMS 3");
+        const QString label=reportFieldLabel(key,name,mems3);
+        QString displayValue=value;
+        // Generic MEMS 3 rows retain their original raw table value. In
+        // the summary attach only units from its existing field catalogue.
+        if(mems3&&key==name&&!key.isEmpty()){
+            const auto list=MemsStructuredDisplay::fields(true);
+            for(int i=0;i<list.count;++i){
+                const auto &field=list.rows[i];
+                if(key!=QString::fromLatin1(field.key))continue;
+                const QString unit=QString::fromUtf8(field.unit);
+                if(!unit.isEmpty()&&unit!=QStringLiteral("0/1")&&value!=QStringLiteral("--"))
+                    displayValue+=QStringLiteral(" ")+unit;
+                break;
+            }
+        }
         // In the main body use the actual fault description, not a raw
         // register dump. The original code and value are in the annex.
         const bool rawDtc=group==ReportFaults&&key!=QStringLiteral("report_dtc")&&
             (name.startsWith(QStringLiteral("DTC"))||name==QStringLiteral("7D/10")||name==I18n::text(6813));
         QString line=QStringLiteral("- ")+label;
-        if(!rawDtc&&!value.isEmpty())line+=QStringLiteral(" : ")+value;
+        if(!rawDtc&&!displayValue.isEmpty())line+=QStringLiteral(" : ")+displayValue;
         if(stale)line+=QStringLiteral(" *");
         if(!dated&&!state.isEmpty()&&state!=m_reportStaleText)line+=QStringLiteral(" — ")+state;
         if((group==ReportFaults||fault||warning||key.startsWith(QStringLiteral("report_")))&&!advice.isEmpty()){
             // Retain full help/detail in the appendix, but make each main
             // entry readable even when its diagnostic guidance is multiline.
             QString detail=advice;
+            // Legacy DTC advice contains a decoded result followed by a
+            // complete reference guide. Keep the result in the main report,
+            // not the repeated entire guide; the annex retains both.
+            if(rawDtc)detail=detail.section(QLatin1Char('\n'),0,0);
             detail.replace(QLatin1Char('\n'),QStringLiteral("\n  "));
             line+=QStringLiteral("\n  ")+detail;
         }
