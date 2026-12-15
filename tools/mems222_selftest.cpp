@@ -446,6 +446,15 @@ int main(){
     assert(legacyCurrentComparison(2,true,1000,51001,true)==CC::Above);
     assert(legacyCurrentComparison(3,true,1000,3000,true)==CC::Unavailable);
     assert(legacyCurrentComparison(2,false,1000,3000,true)==CC::Unavailable);
+    const auto parallel=legacyParallelFanCurrentRange(true);
+    assert(parallel.low==6500&&parallel.high==100000);
+    assert(legacyCurrentComparisonForRange(parallel,1000,7499)==CC::Below);
+    assert(legacyCurrentComparisonForRange(parallel,1000,7500)==CC::Within);
+    assert(legacyCurrentComparisonForRange(parallel,1000,101000)==CC::Within);
+    assert(legacyCurrentComparisonForRange(parallel,1000,101001)==CC::Above);
+    assert(legacyCurrentComparisonForRange(parallel,1000,999)==CC::Unavailable);
+    assert(legacyCurrentComparisonForRange(parallel,-1,7500)==CC::Unavailable);
+    assert(legacyCurrentComparisonForRange(legacyParallelFanCurrentRange(false),1000,7500)==CC::Unavailable);
     assert(legacyHotCommand(6)==0x89&&legacyHotCommand(7)==0x8a&&legacyHotCommand(5)==0);
     assert(legacyHotReadOnly(16)&&!legacyHotCommand(16)&&!legacyOutputCommands(16).on);
     assert(!legacyHotReadOnly(6)&&!legacyHotReadOnly(7)&&!legacyHotReadOnly(15));

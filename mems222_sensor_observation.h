@@ -572,7 +572,7 @@ struct LegacyTemperatureRecurrence {
 // DDBC3902 CHECKENGINETYPE standard table, not XDEV. Reference only;
 // DDBC6901 uses the negative battery lead, not direct load current.
 // DDBC5601 MEASUREDUALFAN selects 1D for the series circuit.
-// Parallel command mapping is not established; unknown installations remain free measurements.
+// Parallel command mapping is not established. Separate manual comparison only; unknown installations remain free measurements.
 struct LegacyCurrentRange {int low=0,high=0;};
 inline LegacyCurrentRange legacyCurrentRange(int output,bool standardBatteryReference,bool seriesFans=false){
     if(!standardBatteryReference)return {};
@@ -588,11 +588,16 @@ inline LegacyCurrentRange legacyCurrentRange(int output,bool standardBatteryRefe
     }
 }
 enum class LegacyCurrentComparison {Unavailable,Below,Within,Above};
-inline LegacyCurrentComparison legacyCurrentComparison(int output,bool standardBatteryReference,int beforeMa,int activeMa,bool seriesFans=false){
-    const auto range=legacyCurrentRange(output,standardBatteryReference,seriesFans);
+inline LegacyCurrentRange legacyParallelFanCurrentRange(bool standardParallelReference){
+    return standardParallelReference?LegacyCurrentRange{6500,100000}:LegacyCurrentRange{};
+}
+inline LegacyCurrentComparison legacyCurrentComparisonForRange(LegacyCurrentRange range,int beforeMa,int activeMa){
     if(!range.high||beforeMa<0||activeMa<beforeMa||activeMa>500000)return LegacyCurrentComparison::Unavailable;
     const int delta=activeMa-beforeMa;
     return delta<range.low?LegacyCurrentComparison::Below:delta>range.high?LegacyCurrentComparison::Above:LegacyCurrentComparison::Within;
+}
+inline LegacyCurrentComparison legacyCurrentComparison(int output,bool standardBatteryReference,int beforeMa,int activeMa,bool seriesFans=false){
+    return legacyCurrentComparisonForRange(legacyCurrentRange(output,standardBatteryReference,seriesFans),beforeMa,activeMa);
 }
 // Active host check for the mechanical non-bypass throttle stepper.
 // Existing FB/FD/FE/F4 protocol; three counts is a bounded host choice,
