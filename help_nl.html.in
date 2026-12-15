@@ -132,6 +132,7 @@ small{color:#aebcc5}
 <p><b>Schermafbeelding — Automatische diagnose: controles en rapport.</b></p>
 <p><img src=":/help/images/Capture d’écran (898).png" width="550"></p>
 <p>Eerdere afbeelding: huidige indeling en knoppen kunnen verschillen.</p>
+<p>Het diagnoserapport begint met identificatie, storingen en controles, gevolgd door sensoren, injectie, ontsteking, ontvangen actuatortoestanden, starten en conclusies. Een sterretje (*) markeert een niet-actuele meting. De technische bijlage bewaart meetwaarden, datums, referenties en ruwe gegevens. Resultaten van actieve tests blijven in de sessielogboeken. Rapport exporteren bewaart hetzelfde verslag als UTF-8-TXT in de oorspronkelijke sessiemap. Een hergebruikte naam krijgt een achtervoegsel.</p>
 <h3 id="chapter-testbook-2j">TestBook-geleide tests — MEMS 2J</h3>
 <p>Kies in Automatische diagnose TestBook-geleide tests en vervolgens de gewenste test. In de offline MEMS 2J-weergave is de knop zichtbaar maar uitgeschakeld. Recente metingen zijn vereist; actieve opdrachten vereisen een normale MEMS 2J-verbinding. De tien procedures gelden alleen voor deze generatie.</p>
 <p>Voertuig stil, parkeerrem aangetrokken, neutraal of P, geventileerde ruimte. Niet rijden. Test onvolledig: geen conclusie.</p>

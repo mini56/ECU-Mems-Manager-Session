@@ -148,6 +148,7 @@ small{color:#aebcc5}
 <p>Die automatische Diagnose zeigt je Prüfung Wert, Zustand und Auswertung. Eine einzelne Auffälligkeit erfordert weitere Kontrollen. Mit der Schaltfläche <b>Bericht exportieren</b> rechts neben dem Titel des Gruppenfelds für den automatischen Bericht lässt sich das Diagnoseergebnis speichern.</p><p><b>Automatische Diagnose</b></p>
 <p><img src=":/help/images/Capture d’écran (898).png" width="550"></p>
 <p>Ältere Abbildung: aktuelle Anordnung und Schaltflächen können abweichen.</p>
+<p>Der Diagnosebericht beginnt mit Identifikation, Fehlern und Prüfpunkten; danach folgen Sensoren, Einspritzung, Zündung, empfangene Aktuatorzustände, Start und Schlussfolgerungen. Ein Stern (*) kennzeichnet nicht aktuelle Messwerte. Der technische Anhang enthält Messwerte, Zeitpunkte, Referenzen und Rohdaten. Aktive Testergebnisse bleiben in den Sitzungsprotokollen. Bericht exportieren speichert denselben Datensatz als UTF-8-TXT im ursprünglichen Sitzungsordner. Bereits verwendete Namen erhalten einen Zusatz.</p>
 <h3 id="chapter-testbook-2j">TestBook-geführte Tests — MEMS 2J</h3>
 <p>Unter Automatische Diagnose die TestBook-geführten Tests öffnen und einen Test wählen. In der Offline-Vorschau für MEMS 2J ist die Schaltfläche sichtbar, aber deaktiviert. Aktuelle Messwerte sind erforderlich; aktive Befehle benötigen eine normale MEMS-2J-Verbindung. Diese zehn Verfahren gelten nur für diese Generation.</p>
 <p>Fahrzeug steht, Feststellbremse angezogen, Leerlauf oder P, belüfteter Bereich. Nicht fahren. Test unvollständig: keine Schlussfolgerung.</p>

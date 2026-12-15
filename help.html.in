@@ -169,6 +169,7 @@ small{color:#aebcc5}
 <p><b>Capture — Diagnostic automatique : contrôles et rapport.</b></p>
 <p><img src=":/help/images/Capture d’écran (898).png" width="550"></p>
 <p>Illustration antérieure : la disposition et les boutons actuels peuvent différer.</p>
+<p>Le rapport de diagnostic présente d’abord l’identification, les défauts et points à contrôler, puis les capteurs, l’injection, l’allumage, les états reçus des actionneurs, le démarrage et les conclusions. Un astérisque (*) signale une mesure non actualisée. L’annexe technique conserve les mesures, dates, références et données brutes. Les résultats d’essais actifs restent dans les journaux de session. Le bouton Exporter le rapport enregistre le même relevé au format TXT UTF-8 dans son dossier de session d’origine. Un nom déjà utilisé reçoit un suffixe pour préserver le fichier précédent.</p>
 <h3 id="chapter-testbook-2j">Tests guidés TestBook — MEMS 2J</h3>
 <p>Dans Diagnostic automatique, choisir Tests guidés TestBook, puis le test souhaité. En présentation hors connexion MEMS 2J, le bouton est visible mais désactivé. Les tests nécessitent des mesures récentes ; les commandes actives exigent une connexion normale MEMS 2J. Ces dix procédures concernent uniquement cette génération.</p>
 <p>Véhicule immobilisé, frein de stationnement serré, point mort ou P, zone ventilée. Ne pas conduire pendant le test. Test incomplet : aucune conclusion.</p>

@@ -150,6 +150,7 @@ small{color:#aebcc5}
 <p>Ogni controllo presenta il valore, lo stato e un'interpretazione. Un'anomalia isolata richiede ulteriori verifiche. Il pulsante <b>Esporta rapporto</b>, a destra del titolo del riquadro del rapporto automatico, consente di conservare il risultato della diagnosi.</p><p><b>Diagnostica automatica</b></p>
 <p><img src=":/help/images/Capture d’écran (898).png" width="550"></p>
 <p>Illustrazione precedente: disposizione e pulsanti attuali possono essere diversi.</p>
+<p>Il rapporto di diagnosi presenta identificazione, guasti e controlli, poi sensori, iniezione, accensione, stati ricevuti degli attuatori, avviamento e conclusioni. L’asterisco (*) indica una misura non aggiornata. L’appendice tecnica conserva misure, date, riferimenti e dati grezzi. I risultati delle prove attive restano nei registri di sessione. Esporta rapporto salva lo stesso rilevamento in TXT UTF-8 nella cartella originale della sessione. Un nome già usato riceve un suffisso.</p>
 <h3 id="chapter-testbook-2j">Test guidati TestBook — MEMS 2J</h3>
 <p>In Diagnostica automatica selezionare Test guidati TestBook e la prova desiderata. Il pulsante è visibile ma disattivato nella presentazione offline MEMS 2J. Sono necessarie misure recenti; i comandi attivi richiedono una connessione normale MEMS 2J. Le dieci procedure valgono solo per questa generazione.</p>
 <p>Veicolo fermo, freno di stazionamento inserito, folle o P, area ventilata. Non guidare. Test incompleto: nessuna conclusione.</p>

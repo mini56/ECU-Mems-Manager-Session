@@ -153,6 +153,7 @@ small{color:#aebcc5}
 <p>El diagnóstico indica valor, estado e interpretación para cada control. Una anomalía aislada requiere comprobaciones adicionales. El botón <b>Exportar informe</b>, a la derecha del título del bloque de informe automático, permite conservar el resultado del diagnóstico.</p><p><b>Diagnóstico automático</b></p>
 <p><img src=":/help/images/Capture d’écran (898).png" width="550"></p>
 <p>Ilustración anterior: la disposición y los botones actuales pueden ser distintos.</p>
+<p>El informe de diagnóstico presenta primero la identificación, fallos y comprobaciones, seguidos de sensores, inyección, encendido, estados recibidos de los actuadores, arranque y conclusiones. Un asterisco (*) indica una medición no actualizada. El anexo técnico conserva mediciones, fechas, referencias y datos brutos. Los resultados de pruebas activas permanecen en los registros de sesión. Exportar informe guarda el mismo registro en TXT UTF-8 en su carpeta original de sesión. Un nombre repetido recibe un sufijo.</p>
 <h3 id="chapter-testbook-2j">Pruebas guiadas TestBook — MEMS 2J</h3>
 <p>En Diagnóstico automático, seleccione Pruebas guiadas TestBook y la prueba deseada. El botón es visible pero está desactivado en la presentación sin conexión MEMS 2J. Se requieren mediciones recientes; las órdenes activas exigen una conexión normal MEMS 2J. Estas diez pruebas solo se aplican a esta generación.</p>
 <p>Vehículo inmóvil, freno de estacionamiento aplicado, punto muerto o P, zona ventilada. No conducir. Prueba incompleta: sin conclusión.</p>

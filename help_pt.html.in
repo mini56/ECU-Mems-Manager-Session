@@ -148,6 +148,7 @@ small{color:#aebcc5}
 <p>Cada verificação apresenta valor, estado e interpretação. Uma única anomalia exige confirmação adicional. O botão <b>Exportar relatório</b>, à direita do título do bloco do relatório automático, permite conservar o resultado do diagnóstico.</p><p><b>Diagnóstico automático</b></p>
 <p><img src=":/help/images/Capture d’écran (898).png" width="550"></p>
 <p>Ilustração anterior: a disposição e os botões atuais podem ser diferentes.</p>
+<p>O relatório de diagnóstico apresenta primeiro a identificação, avarias e verificações, seguidas de sensores, injeção, ignição, estados recebidos dos atuadores, arranque e conclusões. Um asterisco (*) indica uma medição não atualizada. O anexo técnico conserva medições, datas, referências e dados brutos. Os resultados de testes ativos permanecem nos registos de sessão. Exportar relatório guarda o mesmo registo em TXT UTF-8 na pasta original da sessão. Um nome repetido recebe um sufixo.</p>
 <h3 id="chapter-testbook-2j">Testes guiados TestBook — MEMS 2J</h3>
 <p>Em Diagnóstico automático, selecionar Testes guiados TestBook e o teste pretendido. O botão está visível mas desativado na apresentação offline MEMS 2J. São necessárias medições recentes; os comandos ativos exigem ligação normal MEMS 2J. Os dez procedimentos aplicam-se apenas a esta geração.</p>
 <p>Veículo parado, travão de estacionamento acionado, ponto morto ou P, área ventilada. Não conduzir. Teste incompleto: sem conclusão.</p>
