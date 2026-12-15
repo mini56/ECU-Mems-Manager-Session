@@ -132,5 +132,24 @@ int main(){
     const std::uint8_t isolated7d[]={2,1};
     assert(!shortSession.observeRawPair(nullptr,0,isolated7d,sizeof isolated7d,11));
     assert(!sample(shortSession,&complete).valid);
+    // Guided sweep: only new stationary samples; no invented OEM threshold.
+    ThrottleSweep sweep;
+    sweep.add(true,true,20,1000);sweep.add(true,true,120,1250);
+    sweep.add(true,true,20,1600);
+    assert(sweep.ready(1600)&&sweep.range.count==3&&sweep.range.low==20&&sweep.range.high==120);
+    assert(sweep.result(SweepChoice::Regular,1600)==SweepResult::RegularObserved);
+    assert(sweep.result(SweepChoice::Irregular,1600)==SweepResult::IrregularReported);
+    assert(sweep.result(SweepChoice::NoSignal,1600)==SweepResult::Contradictory);
+    sweep.add(true,true,220,1600);assert(sweep.range.high==120&&sweep.range.count==3);
+    assert(sweep.result(SweepChoice::Regular,4601)==SweepResult::Incomplete);
+    ThrottleSweep noChange;noChange.add(true,true,0,1000);noChange.add(true,true,0,1300);noChange.add(true,true,0,1700);
+    assert(noChange.result(SweepChoice::NoSignal,1700)==SweepResult::NoVariation);
+    assert(noChange.result(SweepChoice::Regular,1700)==SweepResult::Contradictory);
+    ThrottleSweep running;running.add(true,true,0,1000);running.add(false,true,1,1400);
+    assert(running.interrupted&&!running.ready(1400));
+    ThrottleSweep missing;missing.add(true,false,0,1000);assert(missing.interrupted);
+    ThrottleSweep gap;gap.add(true,true,0,1000);gap.add(true,true,20,4001);assert(gap.interrupted);
+    ThrottleSweep rising;rising.add(true,true,0,1000);rising.add(true,true,50,1300);rising.add(true,true,100,1700);
+    assert(rising.result(SweepChoice::Regular,1700)==SweepResult::Contradictory);
     std::cout<<"SESSION_222_PASSIVE_SENSOR_OBSERVATIONS_OK\n";
 }

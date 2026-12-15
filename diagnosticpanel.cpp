@@ -218,6 +218,9 @@ void DiagnosticPanel::updateData(const mems_data *data,const Mems16Na::SessionEv
     m_showing2J=false;
     m_last = *data;
     m_haveData = true;
+    const auto family=m_testBookWorker?m_testBookWorker->ecuFamily():MemsEcuFamily::Unknown;
+    const bool guided=family==MemsEcuFamily::Rosco13_16||family==MemsEcuFamily::Mems19;
+    m_testBook->setText(tbTitle());m_testBook->setVisible(guided);m_testBook->setEnabled(guided);
     refreshExportButton();
     rebuild(m_last);
 }
@@ -933,8 +936,11 @@ void DiagnosticPanel::update2JData(const QVariantMap &values, const QStringList 
     }
     refreshExportButton();
     m_testBook->setText(tbTitle());
-    m_testBook->setVisible(family==QStringLiteral("MEMS 2J"));
-    m_testBook->setEnabled(family==QStringLiteral("MEMS 2J"));
+    const auto protocol=m_testBookWorker?m_testBookWorker->ecuFamily():MemsEcuFamily::Unknown;
+    const bool guided=family==QStringLiteral("MEMS 2J")||family==QStringLiteral("MEMS 3")||
+        (ordinaryEvidence&&(protocol==MemsEcuFamily::Rosco13_16||protocol==MemsEcuFamily::Mems19));
+    m_testBook->setVisible(guided);
+    m_testBook->setEnabled(guided);
     rebuildStructured();
 }
 
@@ -944,10 +950,15 @@ void DiagnosticPanel::showOfflinePresentation(const QString &family)
     if(family==QStringLiteral("MEMS 2J")||family==QStringLiteral("MEMS 3")){
         m_structuredEcuName=family;
         m_testBook->setText(tbTitle());
-        m_testBook->setVisible(family==QStringLiteral("MEMS 2J"));
+        m_testBook->setVisible(true);
+        m_testBook->setEnabled(false);
         rebuildStructured(true);
         m_report->clear();
-    }else m_status->setText(family+QStringLiteral(" — ")+I18n::text(6803));
+    }else{
+        m_status->setText(family+QStringLiteral(" — ")+I18n::text(6803));
+        m_testBook->setVisible(family==QStringLiteral("MEMS 1.3")||family==QStringLiteral("MEMS 1.6")||family==QStringLiteral("MEMS 1.9"));
+        m_testBook->setEnabled(false);
+    }
 }
 
 void DiagnosticPanel::rebuildStructured(bool offline)
@@ -1395,8 +1406,116 @@ static QString tb(const char *fr,const char *en,const char *de,const char *it,co
 }
 static QString tbTitle(){return tb("Tests guidés TestBook","TestBook guided tests","TestBook-geführte Tests","Test guidati TestBook","Pruebas guiadas TestBook","Testes guiados TestBook","TestBook-geleide tests","TestBook ガイドテスト");}
 static QString tbIncomplete(){return tb("Test incomplet : aucune conclusion.","Incomplete test: no conclusion.","Test unvollständig: keine Schlussfolgerung.","Test incompleto: nessuna conclusione.","Prueba incompleta: sin conclusión.","Teste incompleto: sem conclusão.","Test onvolledig: geen conclusie.","テスト未完了：判定なし。");}
+void DiagnosticPanel::runTestBookThrottleSweep()
+{
+    using namespace Mems222;
+    auto *worker=m_testBookWorker;
+    if(!worker||!worker->isConnected()||!diagnosticFresh()||worker->diagnosticMode()!=MemsDiagnosticMode::Normal)return;
+    const auto family=worker->ecuFamily();
+    const bool mems3=family==MemsEcuFamily::Mems3;
+    if(!mems3&&family!=MemsEcuFamily::Rosco13_16&&family!=MemsEcuFamily::Mems19)return;
+    const auto title=tb("Contrôle du potentiomètre papillon","Throttle potentiometer check","Drosselklappenpotentiometer prüfen","Controllo potenziometro farfalla","Comprobación del potenciómetro","Verificação do potenciómetro","Gaskleppotentiometer controleren","スロットルポテンショメータ点検");
+    const auto instruction=tb("Contact mis, moteur arrêté, véhicule immobilisé. Pédale relâchée au départ : attendre une mesure, enfoncer lentement à fond puis relâcher lentement jusqu'en butée. Observer le signal pendant tout le trajet. Choisir le résultat seulement après le cycle complet.",
+        "Ignition on, engine stopped, vehicle stationary. Start with pedal released: wait for a reading, slowly press fully, then slowly release fully. Observe the signal throughout. Select a result only after the complete sweep.",
+        "Zündung ein, Motor aus, Fahrzeug steht. Pedal zunächst loslassen, Messwert abwarten, langsam ganz drücken und ganz loslassen. Signal durchgehend beobachten. Ergebnis erst nach vollständigem Weg wählen.",
+        "Quadro acceso, motore spento, veicolo fermo. Pedale rilasciato: attendere una misura, premere lentamente a fondo e rilasciare lentamente del tutto. Osservare il segnale durante tutta la corsa. Scegliere solo dopo il ciclo completo.",
+        "Contacto puesto, motor parado, vehículo inmóvil. Pedal suelto: esperar una lectura, pisar lentamente a fondo y soltar lentamente por completo. Observar la señal durante todo el recorrido. Elegir solo tras el ciclo completo.",
+        "Ignição ligada, motor parado, veículo imobilizado. Pedal solto: aguardar leitura, pressionar lentamente até ao fundo e soltar lentamente. Observar o sinal durante todo o percurso. Escolher só após o ciclo completo.",
+        "Contact aan, motor uit, voertuig stil. Pedaal los: wacht op een meting, trap langzaam volledig in en laat langzaam geheel los. Observeer het signaal gedurende de hele slag. Kies pas na de volledige cyclus.",
+        "イグニッションON、エンジン停止、車両停止。ペダルを離して測定を待ち、ゆっくり全開にし、ゆっくり完全に戻す。全行程で信号を観察し、完了後に結果を選ぶ。");
+    const auto caution=tb("Observation du signal uniquement : seuil constructeur de course non établi pour ce véhicule.",
+        "Signal observation only: the manufacturer's travel threshold is not established for this vehicle.",
+        "Nur Signalbeobachtung: Herstellergrenzwert für dieses Fahrzeug nicht ermittelt.",
+        "Sola osservazione del segnale: soglia costruttore non stabilita per questo veicolo.",
+        "Solo observación de señal: umbral de recorrido del fabricante no establecido para este vehículo.",
+        "Só observação do sinal: limiar do fabricante não estabelecido para este veículo.",
+        "Alleen signaalobservatie: fabrieksgrens voor deze auto niet vastgesteld.",
+        "信号観察のみ：この車両のメーカー基準値は未確定。");
+    QDialog dialog(this);dialog.setWindowTitle(title);
+    QVBoxLayout layout(&dialog);
+    QLabel instructions(instruction+QStringLiteral("\n\n")+caution,&dialog);instructions.setWordWrap(true);layout.addWidget(&instructions);
+    QLabel live(QStringLiteral("--"),&dialog);layout.addWidget(&live);
+    QDialogButtonBox buttons(QDialogButtonBox::Cancel,&dialog);layout.addWidget(&buttons);
+    auto *regular=buttons.addButton(tb("Signal régulier","Regular signal","Gutes Signal","Segnale regolare","Señal regular","Sinal regular","Regelmatig signaal","正常な信号"),QDialogButtonBox::ActionRole);
+    auto *irregular=buttons.addButton(tb("Signal irrégulier","Irregular signal","Schlechtes Signal","Segnale irregolare","Señal irregular","Sinal irregular","Onregelmatig signaal","不規則な信号"),QDialogButtonBox::ActionRole);
+    auto *noSignal=buttons.addButton(tb("Aucune variation","No variation","Keine Änderung","Nessuna variazione","Sin variación","Sem variação","Geen variatie","変化なし"),QDialogButtonBox::ActionRole);
+    for(auto *button:{regular,irregular,noSignal})button->setEnabled(false);
+    connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+    SweepChoice selection=SweepChoice::Regular;
+    const auto now=[](){return QDateTime::currentMSecsSinceEpoch();};
+    const auto origin=EcuCommunicationLog::currentPath();
+    const auto started=now();
+    const auto ready=[&](){return worker->isConnected()&&worker->ecuFamily()==family&&worker->diagnosticMode()==MemsDiagnosticMode::Normal&&EcuCommunicationLog::currentPath()==origin;};
+    ThrottleSweep sweep;
+    bool active=true;
+    const auto abort=[&](){sweep.interrupted=true;dialog.reject();};
+    const auto choose=[&](SweepChoice choice){if(!ready()||!diagnosticFresh()||!sweep.ready(now())){abort();return;}selection=choice;dialog.accept();};
+    connect(regular,&QPushButton::clicked,&dialog,[&](){choose(SweepChoice::Regular);});
+    connect(irregular,&QPushButton::clicked,&dialog,[&](){choose(SweepChoice::Irregular);});
+    connect(noSignal,&QPushButton::clicked,&dialog,[&](){choose(SweepChoice::NoSignal);});
+    connect(worker,&MEMSInterface::readError,&dialog,abort,Qt::QueuedConnection);
+    connect(worker,&MEMSInterface::disconnected,&dialog,abort,Qt::QueuedConnection);
+    qulonglong sequence=mems3?MemsStructuredSample::fieldReceiptSequence(worker->mems2jValues(),QStringLiteral("throttle_mv")):0;
+    if(mems3){
+        connect(worker,&MEMSInterface::structuredDiagnosticReceipt,&dialog,[&](const QVariantMap &values,const QString &name,const QStringList &){
+            if(!active||name!=QStringLiteral("MEMS3")||!ready())return;
+            const auto t=values.value(QStringLiteral("_cycle_received_at")).toLongLong();
+            if(t<=started||values.value(QStringLiteral("_terminal_receipt")).toBool())return;
+            TestBook2JSensors::Reading throttle,rpm;
+            const bool have=TestBook2JSensors::reading(values,QStringLiteral("throttle_mv"),t,throttle)&&
+                TestBook2JSensors::reading(values,QStringLiteral("rpm"),t,rpm)&&throttle.sequence==rpm.sequence&&throttle.at>started;
+            if(!have){if(sweep.range.count)abort();return;}
+            if(throttle.sequence<=sequence)return;
+            sequence=throttle.sequence;
+            sweep.add(rpm.value==0,true,int(throttle.value),throttle.at);
+            if(sweep.interrupted)abort();
+        },Qt::QueuedConnection);
+    }else{
+        const auto receive=[&](const OrdinaryDiagnosticReceipt &r,bool complete){
+            if(!active||r.family!=family||!ready()||r.receivedAt<=started)return;
+            if(r.modeAtReceipt!=MemsDiagnosticMode::Normal){abort();return;}
+            const auto s=sample(r.evidence,complete?&r.data:nullptr);
+            sweep.add(s.stationary,s.tpsValid,int(s.tps),r.receivedAt);
+            if(sweep.interrupted)abort();
+        };
+        // Both immutable receipt kinds are consumed. A partial packet never
+        // borrows missing fields from the zero-initialized complete structure.
+        connect(worker,&MEMSInterface::ordinaryDiagnosticReceipt,&dialog,[&,receive](const OrdinaryDiagnosticReceipt &r){receive(r,true);},Qt::QueuedConnection);
+        connect(worker,&MEMSInterface::partialOrdinaryDiagnosticReceipt,&dialog,[&,receive](const OrdinaryDiagnosticReceipt &r){receive(r,false);},Qt::QueuedConnection);
+    }
+    const auto unit=mems3?QStringLiteral("mV"):QStringLiteral("80/09 raw");
+    QTimer timer;timer.setInterval(100);
+    connect(&timer,&QTimer::timeout,&dialog,[&](){
+        const auto t=now();
+        if(!ready()||!diagnosticFresh()||t-started>60000||sweep.interrupted||(sweep.last&&t-sweep.last>3000)){abort();return;}
+        const bool canFinish=sweep.ready(t);
+        for(auto *button:{regular,irregular,noSignal})button->setEnabled(canFinish);
+        if(sweep.range.count)live.setText(QStringLiteral("%1 | n=%2 | min=%3 | max=%4 | %5").arg(sweep.range.last).arg(sweep.range.count).arg(sweep.range.low).arg(sweep.range.high).arg(unit));
+    });
+    timer.start();const int outcome=dialog.exec();active=false;timer.stop();
+    const bool accepted=outcome==QDialog::Accepted&&ready()&&diagnosticFresh();
+    const auto result=accepted?sweep.result(selection,now()):SweepResult::Incomplete;
+    const auto details=QStringLiteral("n=%1 | min=%2 | max=%3 | first=%4 | last=%5 | %6").arg(sweep.range.count)
+        .arg(sweep.range.count?QString::number(sweep.range.low):QStringLiteral("--")).arg(sweep.range.count?QString::number(sweep.range.high):QStringLiteral("--"))
+        .arg(sweep.range.count?QString::number(sweep.range.first):QStringLiteral("--")).arg(sweep.range.count?QString::number(sweep.range.last):QStringLiteral("--")).arg(unit);
+    EcuCommunicationLog::note(QStringLiteral("THROTTLE_SWEEP family=%1 procedure=%2 result=%3 operator=%4 ").arg(int(family)).arg(mems3?QStringLiteral("signal_observation"):QStringLiteral("DDBC5704_BYPASS")).arg(int(result)).arg(accepted?int(selection):-1)+details);
+    if(outcome!=QDialog::Accepted&&!sweep.interrupted)return;
+    QString verdict=tbIncomplete();
+    switch(result){
+    case SweepResult::RegularObserved:verdict=tb("Variation aller-retour observée, signal jugé régulier par l'opérateur.","Both directions observed, signal judged regular by operator.","Hin- und Rücklauf beobachtet, Signal vom Bediener als gut beurteilt.","Andata e ritorno osservati, segnale regolare secondo l'operatore.","Ida y vuelta observadas, señal regular según el operador.","Ida e volta observadas, sinal regular segundo o operador.","Heen- en terugloop waargenomen, signaal volgens bediener regelmatig.","往復変化を観察、作業者が信号を正常と判断。");break;
+    case SweepResult::IrregularReported:verdict=tb("Signal irrégulier signalé : vérifier capteur et câblage, puis répéter.","Irregular signal reported: check sensor and wiring, then repeat.","Schlechtes Signal gemeldet: Sensor und Verkabelung prüfen, erneut testen.","Segnale irregolare segnalato: controllare sensore e cablaggio, ripetere.","Señal irregular: comprobar sensor y cableado y repetir.","Sinal irregular: verificar sensor e cablagem e repetir.","Onregelmatig signaal: controleer sensor en bedrading, herhaal.","不規則な信号：センサーと配線を確認し再試験。");break;
+    case SweepResult::NoVariation:verdict=tb("Aucune variation reçue pendant le cycle confirmé. Contrôler le capteur et son alimentation.","No variation received during confirmed sweep. Check sensor and supply.","Keine Änderung beim bestätigten Hub empfangen. Sensor und Versorgung prüfen.","Nessuna variazione ricevuta durante la corsa confermata. Controllare sensore e alimentazione.","Sin variación durante el recorrido confirmado. Comprobar sensor y alimentación.","Sem variação durante o percurso confirmado. Verificar sensor e alimentação.","Geen variatie tijdens bevestigde slag. Controleer sensor en voeding.","確認済みの行程で変化なし。センサーと電源を確認。");break;
+    case SweepResult::Contradictory:verdict=tb("Choix et mesures incompatibles : refaire le cycle complet.","Choice and readings disagree: repeat full sweep.","Auswahl und Messwerte widersprechen sich: vollständigen Hub wiederholen.","Scelta e misure discordanti: ripetere corsa completa.","Elección y lecturas contradictorias: repetir ciclo completo.","Escolha e leituras discordantes: repetir percurso completo.","Keuze en metingen tegenstrijdig: herhaal volledige slag.","選択と測定が矛盾：全行程を再試験。");break;
+    default:break;
+    }
+    QMessageBox::information(this,title,verdict+QStringLiteral("\n\n")+details+QStringLiteral("\n\n")+caution);
+}
 void DiagnosticPanel::runTestBookSensor()
 {
+    if(m_testBookWorker){
+        const auto family=m_testBookWorker->ecuFamily();
+        if(family==MemsEcuFamily::Rosco13_16||family==MemsEcuFamily::Mems19||family==MemsEcuFamily::Mems3){runTestBookThrottleSweep();return;}
+    }
     using namespace TestBook2JSensors;
     if(!m_showing2J||m_structuredEcuName!=QStringLiteral("MEMS 2J")||!diagnosticFresh())return;
     const QStringList choices={

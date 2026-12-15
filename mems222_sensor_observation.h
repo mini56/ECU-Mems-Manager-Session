@@ -59,6 +59,32 @@ struct Range {
     }
     bool changed()const{return count>=2&&high>low;}
 };
+// Operator-confirmed stationary full pedal sweep, independent of ECU identity.
+// DDBC5704 BYPASS: regular, irregular or no signal. This host observer
+// does not invent the vehicle-specific $iThrotPotRange or certify full travel.
+enum class SweepChoice { Regular, Irregular, NoSignal };
+enum class SweepResult { Incomplete, RegularObserved, IrregularReported, NoVariation, Contradictory };
+struct ThrottleSweep {
+    Range range;
+    std::int64_t start=0,last=0;
+    bool rising=false,falling=false,interrupted=false;
+    void add(bool stopped,bool available,int value,std::int64_t at){
+        if(interrupted||at<=0||(last&&at<=last))return;
+        if(!stopped||!available||value<0||(last&&at-last>3000)){interrupted=true;return;}
+        if(!range.count)start=at;
+        else {rising=rising||value>range.last;falling=falling||value<range.last;}
+        range.add(value,false);last=at;
+    }
+    bool ready(std::int64_t now)const{
+        return !interrupted&&range.count>=3&&last-start>=500&&now>=last&&now-last<=3000;
+    }
+    SweepResult result(SweepChoice choice,std::int64_t now)const{
+        if(!ready(now))return SweepResult::Incomplete;
+        if(choice==SweepChoice::NoSignal)return range.changed()?SweepResult::Contradictory:SweepResult::NoVariation;
+        if(choice==SweepChoice::Irregular)return SweepResult::IrregularReported;
+        return rising&&falling?SweepResult::RegularObserved:SweepResult::Contradictory;
+    }
+};
 struct Observation {
     Range air,tps,map;
     bool valid=false,switchKnown=false,lastIdle=false;
