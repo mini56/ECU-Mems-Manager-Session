@@ -176,6 +176,10 @@ small{color:#aebcc5}
 <p>I quattro indicatori della procedura sono dettagliati prima della cancellazione e all’ultima lettura, con numero di osservazioni e tempo alla prima rilevazione ricevuta. Liquido e aspirazione sono identificati; carburante solo se l’associazione è dimostrata. Gli altri indicatori restano non identificati. Il tempo è quello di ricezione, non di rilevamento interno.</p>
 <h4 id="legacy-lambda">Sonda lambda</h4>
 <p>Motore caldo al minimo, ventilazione adeguata. Tensione in mV per almeno 5 s, estremi, circuito aperto/chiuso e stato guasto. Non usare soglie MEMS 2J; variazione non certifica la sonda.</p>
+<h4 id="legacy-contact">Quadro e risposta ECM — DDBC4702</h4>
+<p>Quadro acceso, motore spento. Valori grezzi ricevuti 7D/01 e 80/1B, estremi e dati mancanti. Almeno tre ricezioni in 500 ms. Nessun comando, autotest interno o polarità universale dedotta.</p>
+<h4 id="legacy-lamps">Osservazione spia motore — DDBC5922</h4>
+<p>Stessa acquisizione con osservazione visiva MIL: non osservata/non presente, accesa, spenta o lampeggiante. Dichiarazione dell'operatore, non misura di uscita ECM. Circuito e sequenza costruttore non certificati.</p>
 <h4 id="legacy-idle">Minimo e motorino passo-passo — DDBC5201</h4>
 <p>Motore caldo al minimo, pedale rilasciato, ventilazione adeguata. Osservare per almeno 5 s regime, posizione motorino 80/12, posizione a caldo 80/10 e base 7D/0F, con estremi e dati mancanti. Nessun movimento forzato o regolazione. Contatto minimo aperto ricevuto interrompe; se assente viene segnalato. Nessuna prova della corsa meccanica o soglia non dimostrata.</p>
 <h4 id="legacy-regulation">Regolazione lambda — DDBC5405</h4>

@@ -195,6 +195,10 @@ small{color:#aebcc5}
 <p>All four indicators used by the procedure are detailed before clearing and at the last reading, with observation counts and time to first received detection. Coolant and intake are identified; fuel is identified only when its assignment is established. Other indicators remain unidentified. The displayed time is reception time, not internal detection time.</p>
 <h4 id="legacy-lambda">Oxygen sensor</h4>
 <p>Warm engine idling, adequate ventilation. Voltage in mV over at least 5 s, extrema, open/closed loop and fault status. Do not apply MEMS 2J thresholds; voltage variation does not certify the sensor.</p>
+<h4 id="legacy-contact">Ignition and ECM response — DDBC4702</h4>
+<p>Ignition on, engine stopped. Observe received 7D/01 and 80/1B raw values, extrema and missing fields. At least three receipts over 500 ms. No command, internal self-test trigger or universal polarity inference.</p>
+<h4 id="legacy-lamps">Engine warning lamp observation — DDBC5922</h4>
+<p>Same acquisition with visual MIL observation: not observed/not fitted, lit, unlit or flashing. Operator report, not an ECU output measurement. Does not certify the circuit or OEM sequence.</p>
 <h4 id="legacy-idle">Idle and stepper — DDBC5201</h4>
 <p>Warm engine idling, pedal released, adequate ventilation. Observe engine speed, stepper position 80/12, hot position 80/10 and base position 7D/0F for at least 5 s, with minima, maxima and missing data. No forced movement or adjustment. A received open idle contact stops the test; missing contact is reported. Position values do not prove mechanical travel and no unproven OEM threshold is used.</p>
 <h4 id="legacy-regulation">Lambda regulation — DDBC5405</h4>
