@@ -650,8 +650,9 @@ inline QVariantMap cachedSelfTestObservation(const QVariantMap &values,const QSt
         bool ok=false;
         const auto n=values.value(key).toDouble(&ok);
         if(!available.value(key).toBool()||!MemsStructuredSample::fieldFresh(values,key,now)||
-           !seq||stamp<=0||!ok||(n!=0.0&&n!=1.0)||(sequence&&seq!=sequence)||(at&&stamp!=at))return {};
-        sequence=seq;at=stamp;
+           !seq||stamp<=0||!ok||(n!=0.0&&n!=1.0)||(sequence&&seq!=sequence))return {};
+        // Fields from the same packet may be timestamped across a millisecond boundary.
+        sequence=seq;at=qMax(at,stamp);
         snapshot.insert(key,int(n));
     }
     snapshot.insert(QStringLiteral("identity"),identity);

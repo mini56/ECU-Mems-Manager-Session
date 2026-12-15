@@ -1611,7 +1611,9 @@ int main(int argc, char **argv)
             QVariantMap received{{a,0},{b,1},{QStringLiteral("_measurement_available"),QVariantMap{{a,true},{b,true}}},
                 {QStringLiteral("_received_at"),QVariantMap{{a,qint64(1000)},{b,qint64(1000)}}},
                 {QStringLiteral("_measurement_field_sequence"),QVariantMap{{a,QVariant::fromValue(qulonglong(4))},{b,QVariant::fromValue(qulonglong(4))}}}};
+            received.insert(QStringLiteral("_received_at"),QVariantMap{{a,qint64(1000)},{b,qint64(1001)}});
             const auto prior=cachedSelfTestObservation(received,identity,1100);
+            ok&=require(prior.value(QStringLiteral("received_at")).toLongLong()==1001,"T07 same packet across millisecond boundary");
             ok&=require(!prior.isEmpty()&&prior.value(a).toInt()==0,"T07 coherent cached zero before C8");
             QVariantMap after=prior;
             after.insert(QStringLiteral("receipt_sequence"),QVariant::fromValue(qulonglong(5)));
