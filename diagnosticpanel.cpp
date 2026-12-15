@@ -2846,12 +2846,14 @@ void DiagnosticPanel::runTestBookSensor()
         tb("Test acoustique des vannes VIS/VVC","VIS/VVC valve click test","VIS/VVC-Ventilklicktest","Test acustico valvole VIS/VVC","Prueba acústica de válvulas VIS/VVC","Teste acústico das válvulas VIS/VVC","VIS/VVC-kleppen kliktest","VIS/VVCバルブ作動音テスト")+QStringLiteral(" — DDBR5904"),
         tb("Test du contact d’allumage","Ignition switch test","Zündschalterprüfung","Test interruttore accensione","Prueba del contacto","Teste do interruptor de ignição","Contactschakelaartest","イグニッションスイッチテスト")+QStringLiteral(" — DDBR4702"),
         tb("Test du commutateur de climatisation","A/C switch test","Klimaanlagenschalterprüfung","Test interruttore climatizzatore","Prueba del interruptor del aire acondicionado","Teste do interruptor do ar condicionado","Aircoschakelaartest","エアコンスイッチテスト")+QStringLiteral(" — DDBR5702"),
-        tb("Mesure de courant des actionneurs","Actuator current measurement","Strommessung der Stellglieder","Misura corrente attuatori","Medición de corriente de actuadores","Medição de corrente dos atuadores","Stroommeting actuatoren","アクチュエータ電流測定")+QStringLiteral(" — DDBR6901")};
+        tb("Mesure de courant des actionneurs","Actuator current measurement","Strommessung der Stellglieder","Misura corrente attuatori","Medición de corriente de actuadores","Medição de corrente dos atuadores","Stroommeting actuatoren","アクチュエータ電流測定")+QStringLiteral(" — DDBR6901"),
+        tb("Réglage temporaire de purge à 50 %","Temporary purge duty at 50%","Spülventil vorübergehend auf 50 %","Comando spurgo temporaneo al 50%","Purga temporal al 50%","Purga temporária a 50%","Tijdelijke spoelklepaansturing op 50%","パージ一時制御50%")+QStringLiteral(" — DDBR5502")};
     bool chosen=false;
     const auto choice=QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
     if(!chosen)return;
     const int kind=choices.indexOf(choice);
     if(kind<0)return;
+    if(kind==15){runTestBookValveClicks(choice,true);return;}
     if(kind==14){runTestBookCurrent(choice);return;}
     if(kind==12||kind==13){runTestBookSwitch(kind==12,choice);return;}
     if(kind==11){runTestBookValveClicks(choice);return;}
@@ -3249,7 +3251,7 @@ void DiagnosticPanel::runTestBookActive(int kind,const QString &title)
 // DDBR5904 v1.12: VIS1CLICK/PASSORFAIL1 followed by VIS2CLICK/
 // PASSORFAIL2. Reuse the qualified timed output test and its cleanup;
 // never infer a mechanical response from an acknowledgement.
-void DiagnosticPanel::runTestBookValveClicks(const QString &title)
+void DiagnosticPanel::runTestBookValveClicks(const QString &title,bool purge)
 {
     auto *worker=m_testBookWorker;
     const QString origin=EcuCommunicationLog::currentPath();
@@ -3257,7 +3259,15 @@ void DiagnosticPanel::runTestBookValveClicks(const QString &title)
         worker->diagnosticMode()==MemsDiagnosticMode::Normal&&m_showing2J&&
         m_structuredEcuName==QStringLiteral("MEMS 2J")&&diagnosticFresh()&&EcuCommunicationLog::currentPath()==origin;};
     if(!ready())return;
-    const QString precautions=tb(
+    const QString precautions=purge?tb(
+        "Vanne de purge présente et montage vérifié. Véhicule immobilisé, moteur arrêté, frein serré, point mort ou P, zone ventilée, aucune fuite de carburant. Prévoir une coupure électrique sûre. Commander 50 % pendant le test temporisé existant, puis demander le retour normal.",
+        "Purge valve fitted and installation verified. Vehicle stationary, engine stopped, parking brake on, neutral or P, ventilated area, no fuel leaks. Have safe power isolation ready. Request 50% during the existing timed test, then request normal control.",
+        "Spülventil vorhanden und Einbau geprüft. Fahrzeug steht, Motor aus, Feststellbremse, Leerlauf oder P, belüfteter Bereich, kein Kraftstoffleck. Sichere Abschaltung bereithalten. 50 % im bestehenden Zeit-Test anfordern, danach Normalbetrieb anfordern.",
+        "Valvola di spurgo presente e impianto verificato. Veicolo fermo, motore spento, freno inserito, folle o P, area ventilata, nessuna perdita di carburante. Predisporre isolamento sicuro. Comandare 50% nel test temporizzato esistente, poi richiedere il controllo normale.",
+        "Válvula de purga presente y montaje verificado. Vehículo inmóvil, motor parado, freno aplicado, punto muerto o P, zona ventilada, sin fugas de combustible. Preparar un corte seguro. Solicitar 50% en la prueba temporizada existente y después control normal.",
+        "Válvula de purga presente e montagem verificada. Veículo parado, motor parado, travão acionado, ponto morto ou P, zona ventilada, sem fugas de combustível. Preparar corte seguro. Solicitar 50% no teste temporizado existente e depois controlo normal.",
+        "Spoelklep aanwezig en installatie gecontroleerd. Voertuig stil, motor uit, handrem, neutraal of P, ventilatie, geen brandstoflekkage. Veilige stroomonderbreking beschikbaar. Vraag 50% tijdens de bestaande tijdtest en daarna normale regeling.",
+        "パージバルブ装備と取り付け確認済み。車両停止、エンジン停止、駐車ブレーキ、NまたはP、換気、燃料漏れなし。安全な電源遮断を用意。既存の時間制限テストで50%を要求し、通常制御への復帰を要求します。"):tb(
         "Uniquement si le véhicule possède réellement les deux sorties VIS/VVC. Moteur arrêté, frein serré, point mort ou P. Montage et voies vérifiés, pièces mobiles dégagées, charge adaptée, protection et coupure électrique indépendantes. Écouter le clic, qui peut être faible. Confirmer chaque activation.",
         "Only if the vehicle actually has both VIS/VVC outputs. Engine stopped, parking brake on, neutral or P. Verify installation and channels, keep clear of moving parts, suitable load, independent protection and safe isolation. Listen for a possibly quiet click. Confirm each activation.",
         "Nur bei tatsächlich vorhandenen beiden VIS/VVC-Ausgängen. Motor aus, Feststellbremse, Leerlauf oder P. Aufbau und Kanäle prüfen, bewegliche Teile freihalten, geeignete Last, unabhängiger Schutz und Abschaltung. Auf das eventuell leise Klicken achten. Jede Aktivierung bestätigen.",
@@ -3267,9 +3277,10 @@ void DiagnosticPanel::runTestBookValveClicks(const QString &title)
         "Alleen als het voertuig beide VIS/VVC-uitgangen heeft. Motor uit, handrem, neutraal of P. Controleer installatie en kanalen, blijf uit de buurt van bewegende delen, geschikte belasting, onafhankelijke bescherming en uitschakeling. Luister naar de mogelijk zachte klik. Bevestig elke activering.",
         "実際に両方のVIS/VVC出力を備えた車両のみ。エンジン停止、駐車ブレーキ、ニュートラルまたはP。取り付けとチャンネル確認、可動部から離れ、適切な負荷、独立保護と遮断手段。小さな作動音に注意。各作動を確認。");
     QStringList summary;
-    for(int valve=1;valve<=2;++valve){
-        const quint8 id=valve==1?0xa7:0xa8;
-        const QString label=QStringLiteral("VIS/VVC %1").arg(valve);
+    const QString card=purge?QStringLiteral("DDBR5502"):QStringLiteral("DDBR5904");
+    for(int valve=1;valve<=(purge?1:2);++valve){
+        const quint8 id=purge?0xb1:valve==1?0xa7:0xa8;
+        const QString label=purge?QStringLiteral("DDBR5502 — 50 %"):QStringLiteral("VIS/VVC %1").arg(valve);
         for(;;){
             if(!ready()||QMessageBox::question(this,title,label+QStringLiteral("\n\n")+precautions,
                 QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes||!ready())return;
@@ -3286,7 +3297,7 @@ void DiagnosticPanel::runTestBookValveClicks(const QString &title)
                 if(token)worker->cancel2JDiscreteTest(token);
                 buttons.setEnabled(false);
             });
-            token=worker->request2JDiscreteTest(id,true,true);
+            token=purge?worker->request2JPurgeTest(5000,true):worker->request2JDiscreteTest(id,true,true);
             if(!token){QMessageBox::information(this,title,tbIncomplete());return;}
             QTimer deadline;deadline.setSingleShot(true);
             connect(&deadline,&QTimer::timeout,&pending,&QDialog::reject);
@@ -3297,7 +3308,7 @@ void DiagnosticPanel::runTestBookValveClicks(const QString &title)
                 return;
             }
             if(EcuCommunicationLog::currentPath()!=origin){QMessageBox::information(this,title,tbIncomplete());return;}
-            EcuCommunicationLog::note(QStringLiteral("TestBook DDBR5904 valve=%1 ").arg(valve)+
+            EcuCommunicationLog::note(QStringLiteral("TestBook ")+card+(purge?QStringLiteral(" duty_requested=50% "):QStringLiteral(" valve=%1 ").arg(valve))+
                 QString::fromUtf8(QJsonDocument::fromVariant(report).toJson(QJsonDocument::Compact)));
             if(report.value("interrupted").toBool()||report.value("recovery_required").toBool()||
                !report.value("start").toMap().value("acknowledged").toBool()||!report.value("release_accepted").toBool()){
@@ -3315,6 +3326,19 @@ void DiagnosticPanel::runTestBookValveClicks(const QString &title)
                     "Normale regeling aanvaard, niet bevestigd door uitlezing. Controleer fysiek de vrijgave vóór doorgaan.",
                     "通常復帰は受理済み、再読取未確認。続行前に実際の解除を確認してください。"),
                     QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;
+            }
+            if(purge){
+                if(!ready()){QMessageBox::information(this,title,tbIncomplete());return;}
+                QMessageBox::information(this,title,label+QStringLiteral("\n")+tb(
+                    "Commande 50 % acceptée. Retour normal contrôlé ; effet physique et rapport cyclique réel non mesurés.",
+                    "50% request accepted. Normal return checked; physical effect and actual duty cycle not measured.",
+                    "50-%-Anforderung angenommen. Normalbetrieb geprüft; physische Wirkung und tatsächliches Tastverhältnis nicht gemessen.",
+                    "Comando 50% accettato. Ritorno normale controllato; effetto fisico e duty cycle reale non misurati.",
+                    "Solicitud 50% aceptada. Retorno normal comprobado; efecto físico y ciclo real no medidos.",
+                    "Pedido 50% aceite. Retorno normal verificado; efeito físico e ciclo real não medidos.",
+                    "50%-aanvraag aanvaard. Normale regeling gecontroleerd; fysiek effect en werkelijke dutycycle niet gemeten.",
+                    "50%要求受理。通常復帰を確認。物理的作動と実デューティ比は未測定。"));
+                return;
             }
             const auto answer=QMessageBox::question(this,title,label+QStringLiteral(" — ")+tb(
                 "As-tu entendu le clic de la vanne ?","Did you hear the valve click?","War das Ventilklicken hörbar?","Hai sentito il clic della valvola?","¿Se oyó el clic de la válvula?","Ouviu o clique da válvula?","Heb je de klep horen klikken?","バルブの作動音を確認しましたか？"),

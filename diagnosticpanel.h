@@ -54,7 +54,7 @@ private:
     void runTestBookThrottleSweep();
     void runTestBookLegacyBattery(const QString &title);
     void runTestBookActive(int kind,const QString &title);
-    void runTestBookValveClicks(const QString &title);
+    void runTestBookValveClicks(const QString &title,bool purge=false);
     void runTestBookSwitch(bool ignition,const QString &title);
     void runTestBookCurrent(const QString &title);
     void runTestBookElectrical(int kind,const QString &title);
