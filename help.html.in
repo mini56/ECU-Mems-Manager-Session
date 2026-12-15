@@ -187,8 +187,10 @@ small{color:#aebcc5}
 <p>Tranches MILE1 / MILE2 / MILE3 : moins de 16 km (10 miles) ; entre 16 et 850 km (10 et 500 miles), bornes exclues ; plus de 850 km (500 miles). Les équivalences du CD ne sont pas exactes ; en cas de doute ou d'égalité, choisir référence inconnue.</p>
 <h4 id="legacy-stepper">Pas-à-pas sans dérivation — DDBC5704</h4>
 <p>Uniquement lorsque le moteur pas-à-pas agit directement sur le papillon. Contact mis, moteur arrêté, ne pas toucher pédale ni pièces mobiles. Déplacement de trois unités de position, retour et libération. Si retour ou libération non confirmés, ne pas démarrer ; couper le contact et contrôler la position. Ce n’est pas le balayage constructeur complet.</p>
+<p>Les valeurs TPS initiale, à la cible et au retour sont affichées séparément, ainsi que leurs écarts. Une absence de variation est signalée sans conclure à une panne mécanique.</p>
 <h4 id="legacy-recurrence">Températures après effacement — DAVP0011</h4>
 <p>Contact mis, moteur arrêté, ne pas démarrer. Après confirmation explicite, tous les défauts mémorisés sont enregistrés puis effacés ; observation de leur réapparition pendant 10 s. Un bit non observé ne certifie pas l’absence de panne. L’effacement ne peut pas être annulé.</p>
+<p>Les quatre indicateurs relevés par la procédure sont détaillés avant effacement et à la dernière lecture, avec le nombre d’observations et le délai de première détection reçue. Le liquide et l’admission sont identifiés ; le carburant ne l’est que si son affectation est démontrée. Les autres indicateurs restent non identifiés. Le délai affiché est celui des réceptions, non celui de la détection interne.</p>
 <h4 id="legacy-lambda">Sonde lambda</h4>
 <p>Moteur chaud au ralenti, ventilation suffisante. Acquisition de tension en mV pendant au moins 5 s, minima/maxima, boucle ouverte ou fermée et statut de défaut. Ne pas appliquer les seuils MEMS 2J ; une variation de tension ne certifie pas la sonde.</p>
 <h4 id="legacy-crank">Signal vilebrequin</h4>
