@@ -107,6 +107,7 @@ public:
     quint64 requestLegacySignalRead();
     quint64 requestLegacyStepperTest(const QString &logPath);
     quint64 requestLegacyTemperatureTest(const QString &logPath);
+    quint64 requestLegacyOutputTest(int output,const QString &logPath);
     void cancelLegacySignalRead(quint64 token);
     quint64 request2JImmobiliserAssociation(const QString &logPath);
     quint64 request2JInstrumentExperiment(quint8 id,bool highMode,bool physicalPrecautionsConfirmed);
@@ -222,6 +223,7 @@ signals:
     void legacySignalReadFinished(quint64 token,QVariantMap result);
     void legacyStepperTestFinished(quint64 token,QString logPath,QVariantMap result);
     void legacyTemperatureTestFinished(quint64 token,QString logPath,QVariantMap result);
+    void legacyOutputTestFinished(quint64 token,QString logPath,QVariantMap result);
     void iac2JJournalReceipt(QString logPath,QVariantMap result);
     void immobiliser2JJournalReceipt(QString logPath,QVariantMap result);
     // Passive B2 readback only, tagged with the existing transaction token.
@@ -337,6 +339,7 @@ private:
     quint64 m_legacySignalSequence=0,m_legacySignalToken=0;
     bool m_legacySignalCancelled=false,m_legacyStepperRequested=false,m_legacyTemperatureRequested=false;
     QString m_legacyStepperLogPath;
+    int m_legacyOutput=0;
     bool m_instrumentActive=false; // worker only
     QElapsedTimer m_instrumentTimer;
     QAtomicInteger<int> m_ecuFamily{static_cast<int>(MemsEcuFamily::Unknown)};

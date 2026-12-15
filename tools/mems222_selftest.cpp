@@ -400,6 +400,12 @@ int main(){
     assert(contactMissing.ready(1500)&&contactMissing.primary.count==0&&contactMissing.primaryMissing==3&&contactMissing.secondaryMissing==3);
     auto contactRunning=contact;contactRunning.rpm=800;contactObs.add(contactRunning,1600);assert(contactObs.interrupted&&!contactObs.ready(1600));
     LegacyContactObservation noRpm;noRpm.add(LegacyContactReading{},1000);assert(noRpm.interrupted);
+    assert(legacyOutputCommands(1).on==0xf7&&legacyOutputCommands(1).off==0xf4);
+    assert(legacyOutputCommands(2).on==0x1d&&legacyOutputCommands(2).off==0x0d);
+    assert(legacyOutputCommands(3).on==0x1e&&legacyOutputCommands(3).off==0x0e);
+    assert(legacyOutputCommands(4).on==0x19&&legacyOutputCommands(4).off==0x09);
+    assert(legacyOutputCommands(5).on==0x18&&legacyOutputCommands(5).off==0x08);
+    assert(legacyOutputCommands(0).on==0&&legacyOutputCommands(6).on==0);
     LambdaObservation staleLambda;
     staleLambda.add(lr,1000);staleLambda.add(lr,1500);staleLambda.add(lr,2000);
     staleLambda.add(missingLambda,4000);staleLambda.add(missingLambda,6000);

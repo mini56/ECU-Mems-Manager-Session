@@ -301,6 +301,12 @@ m_mems(0), m_diagnosticPanel(0), m_options(0), m_pleaseWaitBox(0), m_helpViewerD
               EcuCommunicationLog::note(QStringLiteral("ROSCO stepper host check token=%1 ").arg(token)+
                   QString::fromUtf8(QJsonDocument::fromVariant(result).toJson(QJsonDocument::Compact)));
       },Qt::QueuedConnection);
+  connect(m_mems,&MEMSInterface::legacyOutputTestFinished,m_iac2JLogReceiver,
+      [](quint64 token,const QString &logPath,const QVariantMap &result){
+          if(!logPath.isEmpty()&&logPath==EcuCommunicationLog::currentPath())
+              EcuCommunicationLog::note(QStringLiteral("ROSCO output test token=%1 ").arg(token)+
+                  QString::fromUtf8(QJsonDocument::fromVariant(result).toJson(QJsonDocument::Compact)));
+      },Qt::QueuedConnection);
   connect(m_mems,&MEMSInterface::legacyTemperatureTestFinished,m_iac2JLogReceiver,
       [](quint64 token,const QString &logPath,const QVariantMap &result){
           if(!logPath.isEmpty()&&logPath==EcuCommunicationLog::currentPath())

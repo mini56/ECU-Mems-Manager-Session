@@ -220,6 +220,19 @@ struct LegacyIdleObservation {
         return !interrupted&&receipts>=3&&last-first>=5000&&now>=last&&now-last<=3000;
     }
 };
+// Existing ROSCO actuator codes only; index 1 is the collective F7 test.
+// No cylinder or MPI bank assignment is inferred from that response.
+struct LegacyOutputCommands {unsigned on,off;};
+inline LegacyOutputCommands legacyOutputCommands(int output){
+    switch(output){
+    case 1:return {0xf7,0xf4};
+    case 2:return {0x1d,0x0d};
+    case 3:return {0x1e,0x0e};
+    case 4:return {0x19,0x09};
+    case 5:return {0x18,0x08};
+    default:return {0,0};
+    }
+}
 // Contact observation: no internal self-test or universal polarity inferred.
 struct LegacyContactReading {
     bool rpmKnown=false,primaryKnown=false,secondaryKnown=false;

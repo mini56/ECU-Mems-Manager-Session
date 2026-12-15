@@ -1294,7 +1294,7 @@ quint64 MEMSInterface::requestLegacySignalRead()
     if(++m_legacySignalSequence==0)++m_legacySignalSequence;
     m_legacySignalToken=m_legacySignalSequence;
     m_legacySignalCancelled=false;
-    m_legacyStepperRequested=false;m_legacyTemperatureRequested=false;
+    m_legacyStepperRequested=false;m_legacyTemperatureRequested=false;m_legacyOutput=0;
     m_legacyStepperLogPath.clear();
     return m_legacySignalToken;
 }
@@ -1306,7 +1306,7 @@ quint64 MEMSInterface::requestLegacyStepperTest(const QString &logPath)
     if(++m_legacySignalSequence==0)++m_legacySignalSequence;
     m_legacySignalToken=m_legacySignalSequence;
     m_legacySignalCancelled=false;
-    m_legacyStepperRequested=true;m_legacyTemperatureRequested=false;
+    m_legacyStepperRequested=true;m_legacyTemperatureRequested=false;m_legacyOutput=0;
     m_legacyStepperLogPath=logPath;
     return m_legacySignalToken;
 }
@@ -1317,11 +1317,21 @@ quint64 MEMSInterface::requestLegacyTemperatureTest(const QString &logPath)
     if(m_legacySignalToken||logPath.isEmpty()||!legacySignalReadAvailable())return 0;
     if(++m_legacySignalSequence==0)++m_legacySignalSequence;
     m_legacySignalToken=m_legacySignalSequence;
-    m_legacySignalCancelled=false;m_legacyStepperRequested=false;m_legacyTemperatureRequested=true;
+    m_legacySignalCancelled=false;m_legacyStepperRequested=false;m_legacyTemperatureRequested=true;m_legacyOutput=0;
     m_legacyStepperLogPath=logPath;
     return m_legacySignalToken;
 }
 
+quint64 MEMSInterface::requestLegacyOutputTest(int output,const QString &logPath)
+{
+    QMutexLocker lock(&m_legacySignalMutex);
+    if(m_legacySignalToken||logPath.isEmpty()||!Mems222::legacyOutputCommands(output).on||!legacySignalReadAvailable())return 0;
+    if(++m_legacySignalSequence==0)++m_legacySignalSequence;
+    m_legacySignalToken=m_legacySignalSequence;
+    m_legacySignalCancelled=false;m_legacyStepperRequested=false;m_legacyTemperatureRequested=false;m_legacyOutput=0;
+    m_legacyOutput=output;m_legacyStepperLogPath=logPath;
+    return m_legacySignalToken;
+}
 void MEMSInterface::cancelLegacySignalRead(quint64 token)
 {
     QMutexLocker lock(&m_legacySignalMutex);
@@ -1332,12 +1342,13 @@ void MEMSInterface::serviceLegacySignalRead(bool engineStopped)
 {
     quint64 token=0;
     bool stepper=false,temperature=false;
+    int output=0;
     QString logPath;
     {
         QMutexLocker lock(&m_legacySignalMutex);
         token=m_legacySignalToken;
         stepper=m_legacyStepperRequested;temperature=m_legacyTemperatureRequested;
-        logPath=m_legacyStepperLogPath;
+        logPath=m_legacyStepperLogPath;output=m_legacyOutput;
     }
     if(!token)return;
     const auto cancelled=[this,token](){
@@ -1347,6 +1358,53 @@ void MEMSInterface::serviceLegacySignalRead(bool engineStopped)
         return m_legacySignalToken!=token||m_legacySignalCancelled;
     };
     const auto family=ecuFamily();
+    if(output){
+        const auto commands=Mems222::legacyOutputCommands(output);
+        QVariantMap report{{QStringLiteral("output"),output}};
+        bool attempted=false,received=false,offReceived=false,released=false,interrupted=false;
+        uint8_t reply=0xff,offReply=0xff,releaseReply=0xff;
+        const auto stop=[&](){return cancelled()||m_stopPolling||m_instrumentRequest.loadAcquire()!=0||
+            m_mode4BenchRequest.loadAcquire()!=0||m_mappedInjectionRequested.loadAcquire()!=0||
+            diagnosticMode()!=MemsDiagnosticMode::Normal||ecuFamily()!=family;};
+        if(engineStopped&&commands.on&&legacySignalReadAvailable()&&!stop()&&
+           !property("injectionRamTestRunning").toBool()&&!property("mappedInjectionModeActive").toBool()){
+            attempted=true;
+            received=guardedMemsTestActuator(static_cast<actuator_cmd>(commands.on),&reply);
+            // Existing timed output convention: up to one second; no polling
+            // and no event processing while the worker owns the transaction.
+            if(received){
+                QElapsedTimer hold;hold.start();
+                while(hold.elapsed()<1000&&!stop())QThread::msleep(25);
+            }
+            interrupted=stop();
+            if(commands.off!=0xf4)
+                offReceived=guardedMemsTestActuator(static_cast<actuator_cmd>(commands.off),&offReply);
+            // Always release even on cancellation or missing start response.
+            // Admission required no pre-existing forced output.
+            released=guardedMemsTestActuator(MEMS_AllActuatorsOff,&releaseReply)&&releaseReply==0;
+            if(commands.off==0xf4){offReceived=released;offReply=releaseReply;}
+            if(!received||!offReceived||!released){
+                m_stopPolling=true;m_connectedState.storeRelease(0);
+                m_naSession.discardPair();
+                QMutexLocker lock(&m_dataMutex);m_naSnapshot.discardPair();m_sampleAvailability.invalidate();
+            }
+        }else interrupted=true;
+        {
+            QMutexLocker lock(&m_legacySignalMutex);
+            if(m_legacySignalCancelled||m_disconnectRequested.loadAcquire()!=0||m_shutdownRequested.loadAcquire()!=0)interrupted=true;
+            m_legacySignalToken=0;m_legacySignalCancelled=false;m_legacyOutput=0;m_legacyStepperLogPath.clear();
+        }
+        report.insert(QStringLiteral("attempted"),attempted);
+        report.insert(QStringLiteral("received"),received);
+        report.insert(QStringLiteral("off_received"),offReceived);
+        report.insert(QStringLiteral("released"),released);
+        report.insert(QStringLiteral("interrupted"),interrupted);
+        if(received)report.insert(QStringLiteral("reply"),int(reply));
+        if(offReceived)report.insert(QStringLiteral("off_reply"),int(offReply));
+        if(released)report.insert(QStringLiteral("release_reply"),int(releaseReply));
+        emit legacyOutputTestFinished(token,logPath,report);
+        return;
+    }
     if(temperature){
         // DAVP0011 uses CC with zero reply, followed by 80/0D.
         // Operator-approved clear only; retain pre-clear evidence.
@@ -1607,15 +1665,17 @@ void MEMSInterface::discardLegacySignalRead()
 {
     quint64 token=0;
     bool stepper=false,temperature=false;
+    int output=0;
     QString logPath;
     {
         QMutexLocker lock(&m_legacySignalMutex);
         token=m_legacySignalToken;
-        stepper=m_legacyStepperRequested;temperature=m_legacyTemperatureRequested;logPath=m_legacyStepperLogPath;
+        stepper=m_legacyStepperRequested;temperature=m_legacyTemperatureRequested;logPath=m_legacyStepperLogPath;output=m_legacyOutput;
         m_legacySignalToken=0;
         m_legacySignalCancelled=false;
-        m_legacyStepperRequested=false;m_legacyTemperatureRequested=false;m_legacyStepperLogPath.clear();
+        m_legacyStepperRequested=false;m_legacyTemperatureRequested=false;m_legacyOutput=0;m_legacyStepperLogPath.clear();
     }
+    if(token&&output){emit legacyOutputTestFinished(token,logPath,QVariantMap{{QStringLiteral("output"),output},{QStringLiteral("interrupted"),true}});return;}
     if(token&&temperature){emit legacyTemperatureTestFinished(token,logPath,QVariantMap{{QStringLiteral("interrupted"),true}});return;}
     if(token&&stepper){emit legacyStepperTestFinished(token,logPath,QVariantMap{{QStringLiteral("interrupted"),true}});return;}
     if(token)emit legacySignalReadFinished(token,QVariantMap{
