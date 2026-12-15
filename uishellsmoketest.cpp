@@ -2241,6 +2241,31 @@ bool verifyUi(MainWindow &window)
             QVariantMap emptyValues;
             updateErrorStructuredFaults(&window,QStringLiteral("MEMS 2J"),{},false,false,&emptyValues,true);
             bool staticHelpOk=helpNames.size()==43;
+            // A tooltip string alone is not sufficient: verify the actual
+            // icon on every row in both independently adopted scroll areas.
+            bool errorIconsOk=true;
+            const auto iconOk=[](QLabel *label){
+                if(!label||label->toolTip().trimmed().isEmpty())return false;
+                const auto icons=label->findChildren<QLabel*>(QStringLiteral("_ecuHelpBubble"),Qt::FindDirectChildrenOnly);
+                if(icons.size()!=1)return false;
+                auto *icon=icons.constFirst();
+                const auto margins=label->contentsMargins();
+                return !icon->isHidden()&&icon->size()==QSize(18,18)&&
+                    margins.left()>=30&&icon->x()>=0&&icon->geometry().right()<margins.left()&&
+                    label->property("helpBubbleLeft").toBool();
+            };
+            auto *supplementScroll=window.findChild<QScrollArea*>(QStringLiteral("errors2JSupplementScroll"));
+            int supplementIcons=0;
+            if(supplementScroll&&supplementScroll->widget()){
+                for(auto *label:supplementScroll->widget()->findChildren<QLabel*>()){
+                    if(!label->objectName().startsWith(QStringLiteral("errors2JSupplementLabel_")))continue;
+                    ++supplementIcons;errorIconsOk=iconOk(label)&&errorIconsOk;
+                }
+            }
+            errorIconsOk=errorIconsOk&&supplementIcons==24;
+            for(int i=0;i<9;++i)
+                errorIconsOk=iconOk(window.findChild<QLabel*>(QStringLiteral("errors2JGroupLabel%1").arg(i)))&&errorIconsOk;
+            ok=check(errorIconsOk,"2J all 24 supplementary rows and 9 DTC groups have one actual left help icon")&&ok;
             for(const auto &name:helpNames){
                 auto *item=window.findChild<QLabel*>(name);
                 if(!item){staticHelpOk=false;continue;}

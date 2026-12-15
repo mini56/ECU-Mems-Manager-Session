@@ -47,6 +47,7 @@
 #include "mems2jprotocol.h"
 #include "mems2jfaultpresentation.h"
 #include "mems2jerrorhelp.h"
+#include "tooltipbubblemanager.h"
 #include "mems3protocol.h"
 #include "mems220_presentation.h"
 #include <QDateTime>
@@ -346,6 +347,7 @@ static QWidget *build2JFaultPanel(QWidget *parent)
     scroll->setSizeAdjustPolicy(QAbstractScrollArea::AdjustIgnored);
     scroll->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Ignored);
     scroll->setWidget(panel);
+    TooltipBubbleManager::refreshSubtree(panel);
     panel->hide();
     scroll->hide();
     return scroll;
@@ -421,6 +423,7 @@ static QWidget *build2JSupplementPanel(QWidget *parent)
     layout->addStretch(1);
     layout->setSizeConstraint(QLayout::SetMinimumSize);
     scroll->setWidget(body);
+    TooltipBubbleManager::refreshSubtree(body);
     return scroll;
 }
 static void update2JSupplementPanel(QMainWindow *window,const QVariantMap *values,bool offline)
@@ -506,6 +509,7 @@ static QWidget *build2JGroups(QWidget *parent)
     grid->setColumnStretch(1,1);
     grid->setSizeConstraint(QLayout::SetMinimumSize);
     scroll->setWidget(panel);
+    TooltipBubbleManager::refreshSubtree(panel);
     scroll->hide();
     return scroll;
 }
@@ -1382,6 +1386,7 @@ static QWidget *build2JIdleMonitor(QWidget *parent){
     grid->setRowStretch(line,0);
     grid->setSizeConstraint(QLayout::SetMinimumSize);
     panel->setWidget(body);
+    TooltipBubbleManager::refreshSubtree(body);
     panel->hide();
     return panel;
 }

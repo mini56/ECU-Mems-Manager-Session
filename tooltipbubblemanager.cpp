@@ -230,6 +230,26 @@ void TooltipBubbleManager::install(QWidget *root)
     new TooltipBubbleManager(root);
 }
 
+void TooltipBubbleManager::refreshSubtree(QWidget *root)
+{
+    if(!root)return;
+    // QScrollArea adopts an already populated widget. ChildAdded registers
+    // the adopted widget but not the labels constructed before adoption.
+    // Reuse the owning manager after setWidget; never create a second one.
+    for(QWidget *owner=root;owner;owner=owner->parentWidget()){
+        auto *manager=owner->findChild<TooltipBubbleManager*>(QString(),Qt::FindDirectChildrenOnly);
+        if(!manager)continue;
+        manager->registerWidget(root);
+        const auto descendants=root->findChildren<QWidget*>();
+        for(auto *child:descendants)
+            if(child->objectName()!=QString::fromLatin1(kBubbleObjectName))
+                manager->registerWidget(child);
+        return;
+    }
+    // When the main manager has not been installed yet, its constructor
+    // will register the complete existing tree.
+}
+
 void TooltipBubbleManager::registerWidget(QWidget *widget)
 {
     if (!widget)

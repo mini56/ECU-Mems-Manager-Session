@@ -11,6 +11,7 @@ class TooltipBubbleManager : public QObject
 public:
     explicit TooltipBubbleManager(QWidget *root);
     static void install(QWidget *root);
+    static void refreshSubtree(QWidget *root);
     static QPixmap helpBubblePixmap(bool darkTheme);
     static constexpr int helpIconSize() { return 14; }
     static constexpr int helpHitSize() { return 18; }
