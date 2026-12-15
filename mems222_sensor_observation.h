@@ -106,20 +106,20 @@ struct TemperatureObservation {
 // transient. Do not equate packet extrema to unseen ECU internal extrema.
 struct MapTransient {
     Range idle,pressure,rpm;
-    std::int64_t first=0,last=0;
+    std::int64_t first=0,last=0,transientStart=0;
     bool started=false,interrupted=false,storedFault=false,faultUnknown=false;
     void add(bool valid,int kpa,int speed,bool closed,bool faultKnown,bool fault,std::int64_t at){
         if(interrupted||at<=0||(last&&at<=last))return;
         if(!valid||speed<=0||(last&&at-last>3000)){interrupted=true;return;}
         if(!first)first=at;
         last=at;storedFault=storedFault||fault;faultUnknown=faultUnknown||!faultKnown;
-        if(started){pressure.add(kpa,fault);rpm.add(speed,false);}
+        if(started){if(at>transientStart){pressure.add(kpa,fault);rpm.add(speed,false);}}
         else if(closed){idle.add(kpa,fault);}
         else idle.clearMeasurements();
     }
     bool start(std::int64_t now){
         if(interrupted||started||idle.count<3||now<last||now-last>3000)return false;
-        started=true;return true;
+        started=true;transientStart=now;return true;
     }
     bool ready(std::int64_t now)const{return !interrupted&&started&&pressure.count>=3&&rpm.high>3500&&now>=last&&now-last<=3000;}
 };
