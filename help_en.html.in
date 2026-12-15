@@ -165,11 +165,35 @@ small{color:#aebcc5}
 <p>The automatic diagnostic panel evaluates current ECU values and reports normal values, warnings and anomalies. It can export a report. Coil charge time is checked against the expected range used by this application.</p>
 
 
-<p>For each check, the table provides a value, status and interpretation or suggested investigation. A single abnormal reading should be assessed in context. <b>Export report</b>, at the bottom of the page, preserves diagnostic observations.</p>
+<p>For each check, the table provides a value, status and interpretation or suggested investigation. A single abnormal reading should be assessed in context. <b>Export report</b>, to the right of the Automatic report group title, preserves diagnostic observations.</p>
 <p><b>Screenshot — Automatic diagnostics: checks and report.</b></p>
 <p><img src=":/help/images/Capture d’écran (898).png" width="550"></p>
-
-
+<p>Earlier illustration: the current layout and buttons may differ.</p>
+<h3 id="chapter-testbook-2j">TestBook guided tests — MEMS 2J</h3>
+<p>In Automatic diagnostics, select TestBook guided tests and choose a test. In the offline MEMS 2J preview the button is visible but disabled. Fresh measurements are required; active commands require a normal MEMS 2J connection. These ten procedures apply only to this generation.</p>
+<p>Vehicle stationary, parking brake applied, neutral or P, ventilated area. Do not drive during test. Incomplete test: no conclusion.</p>
+<h4 id="testbook-ddbr5101">MAP test — DDBR5101</h4>
+<p>Select the actual vehicle. Mean: Mini 32–48 kPa; R3R8 34–44 kPa; R17KV6 30–50 kPa. Engine idling, throttle closed, A/C and electrical loads off. Maintain for 10 seconds. MAP test inhibited: MAP fault or fault status unconfirmed. Measurement within manufacturer reference. Measurement outside reference: check circuit and mechanics.</p>
+<h4 id="testbook-ddbr5704">Throttle potentiometer test — DDBR5704</h4>
+<p>Ignition on, engine stopped. After starting test, slowly press pedal fully and release. Finish after complete cycle. Maximum ≥85°: within reference; ≤84°: outside reference; between these: indeterminate. Measurement outside reference: check circuit and mechanics.</p>
+<h4 id="testbook-ddbr5305">Crankshaft sensor circuit test — DDBR5305</h4>
+<p>Perform a normal start. If the engine does not start, do not crank for more than 3 seconds. Manufacturer values 4051 and 4052 are read from 61/11. Finish after the attempt. Did the engine actually rotate during this attempt? Rotation confirmed, repeated zero RPM: check crank sensor, wiring and target. RPM detected, repeated absence of primary sync: check signal and target. Observed sync loss or newly logged flag: investigate intermittent signal loss. RPM and primary sync observed; intermittent faults are not excluded. RPM detected; insufficient synchronization observations.</p>
+<h4 id="testbook-ddbr4406">ECM self-test — DDBR4406</h4>
+<p>Engine stopped, vehicle secured, stable supply. Start ROM check and read stored flags? Stored flags, age unknown. Do not prove full self-test success. No fault flagged in the received result ROM fault flagged Analogue fault flagged ROM and analogue faults flagged Other manufacturer result: unassigned code</p>
+<h4 id="testbook-ddbr4101">Individual injector test — DDBR4101</h4>
+<p>Engine stopped, vehicle secured, circuit and channel verified. Suitable test load, fuel supply disabled, independent protection against prolonged activation and safe power isolation. Confirm before each pulse. Choose verified logical topology (4 or 6 channels) and channel, not cylinder number. Command accepted. Did you hear the selected injector? No sound confirmed: check circuit and injector. Command alone does not prove physical action. Repeat on the same channel?</p>
+<h4 id="testbook-ddbr3907">Battery test — DDBR3907</h4>
+<p>Ignition on, vehicle stationary. Read ECU-reported voltage. Manufacturer minimum: 11 V. Voltage meets TestBook minimum. Voltage too low: check battery, supply and grounds, then repeat test.</p>
+<h4 id="testbook-ddbr5405">Oxygen sensor test — DDBR5405</h4>
+<p>Choose cylinder count. Thresholds: 1.4/2.2 V (4 cylinders), 1.575/2.025 V (6 cylinders, two banks). Vehicle stationary, parking brake applied, neutral or P, ventilated area. Engine running. Lambda feedback must be active, coolant &gt;20 °C. Finish after observing fluctuations. Internal ECM voltage, not estimated sensor-terminal voltage. Feedback unconfirmed or conditions unmet. Switching observed across manufacturer thresholds. Constant samples between 1.8 and 2.2 V: suspected open circuit; verify with meter or oscilloscope. Full switching not observed: check circuit and sampling rate. No definite fault.</p>
+<h4 id="testbook-ddbr5202">Idle speed correction — DDBR5202</h4>
+<p>Vehicle secured, parking brake applied, neutral or P, ventilated area. Do not drive. A nonzero offset is reserved for resonance or additional electrical loads. Select the actual gearbox. Absolute offset: manual gearbox 0–200 rpm, automatic 0–50 rpm, in 25 rpm steps; 0 resets. Select absolute offset (0 = reset) Confirm this single change? Correction confirmed by ECU readback. Nonvolatile storage not verified. Outside this procedure's range: no change sent. Change refused by ECU. Change unconfirmed. Check readback before another attempt.</p>
+<h4 id="testbook-ddbr5201">Idle and stepper check — DDBR5201</h4>
+<p>Vehicle stationary, parking brake applied, neutral or P, ventilated area. Warm engine idling, pedal released, electrical loads and A/C off. Do not drive. Actual vehicle limit: Mini 50, PR3 25, KV6 13 steps. Active B2 test: progressively increase position, check for a 200 rpm rise, then verify release and return to idle. Idle offset zero. Stop at any time. Ensure independent engine shutdown; stop if release is unconfirmed. 200 rpm rise observed, release and idle return confirmed. 200 rpm rise not reached at manufacturer step limit: check stepper and intake. Release unconfirmed: stop the engine before any further work.</p>
+<h4 id="testbook-ddbr5203">Throttle stop adjustment assistance — DDBR5203</h4>
+<p>Vehicle stationary, parking brake applied, neutral or P, ventilated area. Warm engine idling, pedal released, electrical loads and A/C off. Do not drive. For vehicles with an adjustable stop only (not KV6). Confirm the vehicle's procedure and mechanical limits. Idle offset zero. B5 assistance limited to 15 s, stop at any time. Ensure independent engine shutdown; if release is unconfirmed, stop the engine. No automatic adjustment or universal position target. B5 released by mask readback. Mechanical adjustment not certified. Release unconfirmed: stop the engine before any further work.</p>
+<p>Injection and coil charge duration comparisons use contemporaneous measurements. Starting diagnosis observes RPM and synchronization. These observations do not replace individual electrical tests. In Actuators, a C1 coil result may be stored and is not proof of physical action.</p>
+<p><b>Procedures described from integrated code; full validation on a real ECU remains necessary.</b></p>
 <h2 id="chapter-11">11. Log analysis</h2>
 <p><a href="#chapter-mems16na">See the naturally aspirated MEMS 1.6 chapter for readings, faults and recordings.</a></p>
 <p>The Analysis tab can read supported CSV/TXT diagnostic logs, display selected channels and overlay curves. Use the channel list to choose which measurements are displayed and compare their evolution over time.</p>

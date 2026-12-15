@@ -147,10 +147,34 @@ small{color:#aebcc5}
 <p>Esamina i valori ECU correnti distinguendo stato normale, avviso e anomalia. Può esportare un rapporto. Controlla anche il tempo di carica della bobina.</p>
 
 
-<p>Ogni controllo presenta il valore, lo stato e un'interpretazione. Un'anomalia isolata richiede ulteriori verifiche. Il pulsante <b>Esporta rapporto</b>, in fondo alla pagina, consente di conservare il risultato della diagnosi.</p><p><b>Diagnostica automatica</b></p>
+<p>Ogni controllo presenta il valore, lo stato e un'interpretazione. Un'anomalia isolata richiede ulteriori verifiche. Il pulsante <b>Esporta rapporto</b>, a destra del titolo del riquadro del rapporto automatico, consente di conservare il risultato della diagnosi.</p><p><b>Diagnostica automatica</b></p>
 <p><img src=":/help/images/Capture d’écran (898).png" width="550"></p>
-
-
+<p>Illustrazione precedente: disposizione e pulsanti attuali possono essere diversi.</p>
+<h3 id="chapter-testbook-2j">Test guidati TestBook — MEMS 2J</h3>
+<p>In Diagnostica automatica selezionare Test guidati TestBook e la prova desiderata. Il pulsante è visibile ma disattivato nella presentazione offline MEMS 2J. Sono necessarie misure recenti; i comandi attivi richiedono una connessione normale MEMS 2J. Le dieci procedure valgono solo per questa generazione.</p>
+<p>Veicolo fermo, freno di stazionamento inserito, folle o P, area ventilata. Non guidare. Test incompleto: nessuna conclusione.</p>
+<h4 id="testbook-ddbr5101">Test MAP — DDBR5101</h4>
+<p>Selezionare il veicolo effettivo. Media: Mini 32–48 kPa; R3R8 34–44 kPa; R17KV6 30–50 kPa. Motore al minimo, farfalla chiusa, climatizzatore e utenze spenti. Mantenere 10 secondi. Test MAP inibito: guasto MAP o stato non confermato. Misura nel riferimento del costruttore. Misura fuori riferimento: controllare circuito e meccanica.</p>
+<h4 id="testbook-ddbr5704">Test potenziometro farfalla — DDBR5704</h4>
+<p>Quadro acceso, motore fermo. Dopo avvio test premere lentamente a fondo il pedale e rilasciarlo. Terminare dopo il ciclo completo. Massimo ≥85°: conforme; ≤84°: fuori riferimento; intermedio indeterminato. Misura fuori riferimento: controllare circuito e meccanica.</p>
+<h4 id="testbook-ddbr5305">Test circuito sensore albero motore — DDBR5305</h4>
+<p>Avviare normalmente. Se non parte, non azionare oltre 3 secondi. Valori costruttore 4051/4052 letti da 61/11. Terminare dopo la prova. Il motore ha realmente girato durante la prova? Rotazione confermata, giri ripetutamente nulli: controllare sensore, cablaggio e ruota fonica. Giri rilevati, sincronizzazione primaria ripetutamente assente: controllare segnale e ruota fonica. Perdita di sincronizzazione osservata o appena registrata: cercare interruzioni intermittenti. Giri e sincronizzazione primaria osservati; guasti intermittenti non esclusi. Giri rilevati; osservazioni di sincronizzazione insufficienti.</p>
+<h4 id="testbook-ddbr4406">Autotest ECM — DDBR4406</h4>
+<p>Motore spento, veicolo fermo, alimentazione stabile. Avviare controllo ROM e leggere flag memorizzati? Flag memorizzati, età ignota. Non provano il successo dell'autotest completo. Nessun guasto nel risultato ricevuto Guasto ROM segnalato Guasto analogico segnalato Guasti ROM e analogico segnalati Altro risultato costruttore: codice non attribuito</p>
+<h4 id="testbook-ddbr4101">Test singolo iniettore — DDBR4101</h4>
+<p>Motore spento, veicolo fermo, circuito e canale verificati. Carico adeguato, carburante disattivato, protezione indipendente da attivazione prolungata e isolamento sicuro. Confermare ogni impulso. Scegliere topologia logica verificata (4 o 6 canali) e canale, non cilindro. Comando accettato. Hai sentito l'iniettore selezionato? Nessun rumore confermato: controllare circuito e iniettore. Il comando non prova l'azione fisica. Ripetere sullo stesso canale?</p>
+<h4 id="testbook-ddbr3907">Test batteria — DDBR3907</h4>
+<p>Quadro acceso, veicolo fermo. Lettura tensione ricevuta dalla centralina. Minimo costruttore: 11 V. Tensione conforme al minimo TestBook. Tensione bassa: controllare batteria, alimentazione e masse, poi ripetere.</p>
+<h4 id="testbook-ddbr5405">Test sonda lambda — DDBR5405</h4>
+<p>Scegliere il numero di cilindri. Soglie: 1,4/2,2 V (4 cilindri), 1,575/2,025 V (6 cilindri, due bancate). Veicolo fermo, freno inserito, folle o P, area ventilata. Motore acceso. Regolazione lambda attiva, liquido &gt;20 °C. Terminare dopo le variazioni. Tensione interna ECM, non tensione stimata della sonda. Regolazione non confermata o condizioni mancanti. Commutazione osservata oltre le soglie del costruttore. Campioni costanti tra 1,8 e 2,2 V: sospetto circuito aperto; verificare con multimetro o oscilloscopio. Commutazione completa non osservata: verificare circuito e campionamento. Guasto non certo.</p>
+<h4 id="testbook-ddbr5202">Correzione regime minimo — DDBR5202</h4>
+<p>Veicolo fermo, freno inserito, N o P, area ventilata. Non guidare. Offset non nullo solo per risonanze o carichi elettrici aggiuntivi. Selezionare il cambio reale. Offset assoluto: manuale 0–200 giri/min, automatico 0–50 giri/min, passi di 25; 0 ripristina. Scegliere offset assoluto (0 = ripristino) Confermare questa singola modifica? Correzione confermata da rilettura ECU. Memoria non volatile non verificata. Fuori intervallo della procedura: nessuna modifica inviata. Modifica rifiutata dalla centralina. Modifica non confermata. Controllare la rilettura prima di riprovare.</p>
+<h4 id="testbook-ddbr5201">Controllo minimo e motorino passo-passo — DDBR5201</h4>
+<p>Veicolo fermo, freno inserito, N o P, area ventilata. Motore caldo al minimo, pedale rilasciato, utenze e clima spenti. Non guidare. Limite del veicolo: Mini 50, PR3 25, KV6 13 passi. Test attivo B2: aumentare gradualmente la posizione, verificare aumento di 200 giri/min, rilascio e ritorno al minimo. Offset zero. Arrestabile. Predisporre spegnimento indipendente; fermare il motore se rilascio non confermato. Aumento di 200 giri/min osservato, rilascio e ritorno al minimo confermati. Aumento di 200 giri/min non raggiunto al limite passi: controllare motorino e aspirazione. Rilascio non confermato: spegnere il motore prima di altri interventi.</p>
+<h4 id="testbook-ddbr5203">Assistenza regolazione battuta farfalla — DDBR5203</h4>
+<p>Veicolo fermo, freno inserito, N o P, area ventilata. Motore caldo al minimo, pedale rilasciato, utenze e clima spenti. Non guidare. Solo veicoli con battuta regolabile (non KV6). Verificare procedura e limiti meccanici. Offset zero. B5 massimo 15 s, arrestabile. Predisporre spegnimento indipendente; se rilascio non confermato, spegnere il motore. Nessuna regolazione automatica o posizione universale. B5 rilasciato da rilettura maschera. Regolazione meccanica non certificata. Rilascio non confermato: spegnere il motore prima di altri interventi.</p>
+<p>I confronti delle durate d'iniezione e di carica bobine usano misure contemporanee. La diagnosi di avviamento osserva giri e sincronizzazione. Non sostituiscono le prove elettriche singole. Negli Attuatori il risultato C1 bobina può essere memorizzato e non prova l'azione fisica.</p>
+<p><b>Procedure descritte dal codice integrato; resta necessaria la validazione completa su ECU reale.</b></p>
 <h2 id="chapter-11">11. Analisi dei registri</h2>
 <p><a href="#chapter-mems16na">Consultare il capitolo MEMS 1.6 aspirato per misure, guasti e registri.</a></p>
 <p>Importa registri CSV/TXT compatibili, visualizza i canali selezionati e sovrappone le curve per confrontare l'andamento nel tempo.</p>
