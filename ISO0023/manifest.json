@@ -1,0 +1,69 @@
+{
+    "format":  "TestBook-ISO-Split-v1",
+    "originalName":  "DRGG023.iso",
+    "originalBytes":  231979008,
+    "chunkBytes":  20000000,
+    "sha256":  "d21d2b0578497c6e524092fc3176db5ee82d81b133ec602d2e7ae20aa38a41f7",
+    "parts":  [
+                  {
+                      "name":  "part-0001.bin",
+                      "bytes":  20000000,
+                      "sha256":  "438bbf6e4619dec3c406c1348912b80084d250be9967cbfb5cdcbf0864de6636"
+                  },
+                  {
+                      "name":  "part-0002.bin",
+                      "bytes":  20000000,
+                      "sha256":  "acb87e90526ed0ecee347837f5b0f0cd4b6979167aad0701947ddd3c73a48a29"
+                  },
+                  {
+                      "name":  "part-0003.bin",
+                      "bytes":  20000000,
+                      "sha256":  "7946926bdaa51b66a7f8a6623a594096b799dba0e1b660cf774ab76fad8ea7f7"
+                  },
+                  {
+                      "name":  "part-0004.bin",
+                      "bytes":  20000000,
+                      "sha256":  "3bc6bb653854e6dd4ef257ecce8a7ef2d905252aedbfb6dba0eb202d38fd8646"
+                  },
+                  {
+                      "name":  "part-0005.bin",
+                      "bytes":  20000000,
+                      "sha256":  "111ff6241c1688e17debfa5aa1451120e76c7cf033f1b4798f1c56e6808dc5ae"
+                  },
+                  {
+                      "name":  "part-0006.bin",
+                      "bytes":  20000000,
+                      "sha256":  "d4588fbc93c92794d6e347a4ae333b770c346dedb7ed85045bdf4e5543fd358a"
+                  },
+                  {
+                      "name":  "part-0007.bin",
+                      "bytes":  20000000,
+                      "sha256":  "44045218f27f60406e6271af91af9d2986b41793b6a771af48087e64597fafd6"
+                  },
+                  {
+                      "name":  "part-0008.bin",
+                      "bytes":  20000000,
+                      "sha256":  "a9e9f6734421142780fbde7d365aa8b4d0aabf0bfe8dd04279b9937671eeafec"
+                  },
+                  {
+                      "name":  "part-0009.bin",
+                      "bytes":  20000000,
+                      "sha256":  "daf26813369ca8e17edd62c8baac8e23f8c774096782fe3d9faca48123f38565"
+                  },
+                  {
+                      "name":  "part-0010.bin",
+                      "bytes":  20000000,
+                      "sha256":  "cc20a86a71377f69332b49b48846cc477b09905b71093ce46597dd036602ecad"
+                  },
+                  {
+                      "name":  "part-0011.bin",
+                      "bytes":  20000000,
+                      "sha256":  "7fa201c04e8c80598f411f6248f33b04beaef1ff1c67f60bcd61b92cddfd8a3d"
+                  },
+                  {
+                      "name":  "part-0012.bin",
+                      "bytes":  11979008,
+                      "sha256":  "14316fb8ce1e1598c9061cc2dd0a694760cfc8e3bc69a70ec95015d846cb46c9"
+                  }
+              ]
+}
