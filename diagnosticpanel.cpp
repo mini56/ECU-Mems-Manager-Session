@@ -1758,11 +1758,107 @@ static void runLegacySensorObservation(QWidget *parent,MEMSInterface *worker,con
     EcuCommunicationLog::note(QStringLiteral("%1 family=%2 accepted=%3 ").arg(mapTest?QStringLiteral("DDBC5101 observation"):QStringLiteral("DDBC5301 observation")).arg(int(family)).arg(accepted?1:0)+details);
     if(accepted||interrupted)QMessageBox::information(parent,title,verdict+QStringLiteral("\n\n")+details);
 }
+template<typename Fresh>
+static void runMems3Observation(QWidget *parent,MEMSInterface *worker,const QString &title,bool mapTest,Fresh fresh)
+{
+    using namespace Mems222;
+    if(!worker||!worker->isConnected()||worker->ecuFamily()!=MemsEcuFamily::Mems3||!fresh())return;
+    const auto origin=EcuCommunicationLog::currentPath();
+    const auto ready=[&](){return worker->isConnected()&&worker->ecuFamily()==MemsEcuFamily::Mems3&&worker->diagnosticMode()==MemsDiagnosticMode::Normal&&EcuCommunicationLog::currentPath()==origin&&fresh();};
+    const auto instructions=tb("Contact mis, véhicule immobilisé. Lecture automatique de mesures réellement reçues. Aucun actionneur commandé. Les limites constructeur et l'état électrique des circuits ne sont pas certifiés.",
+        "Ignition on, vehicle stationary. Automatic reading of actual received measurements. No actuator command. OEM limits and electrical circuit condition not certified.",
+        "Zündung ein, Fahrzeug steht. Automatische Ablesung tatsächlich empfangener Messwerte. Keine Stellgliedsteuerung. Herstellergrenzen und Schaltungszustand nicht bestätigt.",
+        "Quadro acceso, veicolo fermo. Lettura automatica dei valori realmente ricevuti. Nessun comando attuatore. Limiti costruttore e stato elettrico non certificati.",
+        "Contacto puesto, vehículo inmóvil. Lectura automática de medidas realmente recibidas. Sin mando de actuadores. Límites del fabricante y estado eléctrico no certificados.",
+        "Ignição ligada, veículo imobilizado. Leitura automática de medidas efetivamente recebidas. Sem comando de atuadores. Limites do fabricante e estado elétrico não certificados.",
+        "Contact aan, voertuig stil. Automatische uitlezing van werkelijk ontvangen metingen. Geen actuatorkommando. Fabrieksgrenzen en elektrische toestand niet gecertificeerd.",
+        "イグニッションON、車両停止。実受信測定値を自動取得。アクチュエータ指令なし。メーカー基準と回路状態は未確認。");
+    if(!ready()||QMessageBox::question(parent,title,instructions,QMessageBox::Ok|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Ok||!ready())return;
+    const QString block=mapTest?QStringLiteral("06"):QStringLiteral("00");
+    const unsigned id=mapTest?6u:0u;
+    const QString keys[3]={mapTest?QStringLiteral("map_kpa"):QStringLiteral("coolant_c"),mapTest?QStringLiteral("throttle_mv"):QStringLiteral("oil_c"),mapTest?QStringLiteral("rpm"):QStringLiteral("intake_c")};
+    const QString names[3]={
+        mapTest?QStringLiteral("MAP"):tb("Liquide de refroidissement","Coolant","Kühlmittel","Liquido refrigerante","Refrigerante","Líquido de arrefecimento","Koelvloeistof","冷却水"),
+        mapTest?tb("Papillon","Throttle","Drosselklappe","Farfalla","Mariposa","Borboleta","Gasklep","スロットル"):tb("Huile","Oil","Öl","Olio","Aceite","Óleo","Olie","油温"),
+        mapTest?QStringLiteral("RPM"):tb("Air d'admission","Intake air","Ansaugluft","Aria aspirata","Aire de admisión","Ar de admissão","Inlaatlucht","吸気")};
+    const int offsets[3]={2,mapTest?8:6,10};
+    StructuredRange ranges[3],packets;
+    const auto baseline=worker->mems2jValues().value(QStringLiteral("_measurement_packets_sequence")).toMap().value(block).toULongLong();
+    packets.begin(baseline);for(auto &range:ranges)range.begin(baseline);
+    QDialog dialog(parent);dialog.setWindowTitle(title);
+    QVBoxLayout layout(&dialog);
+    QLabel instruction(instructions,&dialog);instruction.setWordWrap(true);layout.addWidget(&instruction);
+    QLabel live(QStringLiteral("--"),&dialog);layout.addWidget(&live);
+    QDialogButtonBox buttons(QDialogButtonBox::Cancel,&dialog);layout.addWidget(&buttons);
+    QObject::connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+    const auto now=[](){return QDateTime::currentMSecsSinceEpoch();};
+    const auto began=now();
+    bool active=true,interrupted=false;
+    const auto abort=[&](){interrupted=true;dialog.reject();};
+    QObject::connect(worker,&MEMSInterface::structuredDiagnosticReceipt,&dialog,[&](const QVariantMap &values,const QString &family,const QStringList &){
+        if(!active||family!=QStringLiteral("MEMS3"))return;
+        if(!ready()||values.value(QStringLiteral("_terminal_receipt")).toBool()){abort();return;}
+        const auto seq=values.value(QStringLiteral("_measurement_packets_sequence")).toMap().value(block).toULongLong();
+        const auto at=values.value(QStringLiteral("_measurement_packets_at")).toMap().value(block).toLongLong();
+        if(seq<=packets.sequence||at<=began)return;
+        if(!values.value(QStringLiteral("_measurement_block_available")).toMap().value(block).toBool())return;
+        const auto p=values.value(QStringLiteral("_measurement_packets")).toMap().value(block).toByteArray();
+        if(p.size()<4||quint8(p.at(0))!=0x61u||quint8(p.at(1))!=id)return;
+        packets.add(0,seq,at);if(packets.interrupted){abort();return;}
+        for(int i=0;i<3;++i){
+            const auto &key=keys[i];const int offset=offsets[i];
+            if(p.size()<offset+2||MemsStructuredSample::fieldReceiptSequence(values,key)!=seq||
+                values.value(QStringLiteral("_measurement_sources")).toMap().value(key).toUInt()!=id||
+                !values.value(QStringLiteral("_measurement_available")).toMap().value(key).toBool())continue;
+            const unsigned word=(unsigned(quint8(p.at(offset)))<<8)|unsigned(quint8(p.at(offset+1)));
+            ranges[i].add(word,seq,at);if(ranges[i].interrupted){abort();return;}
+        }
+    },Qt::QueuedConnection);
+    QObject::connect(worker,&MEMSInterface::readError,&dialog,abort,Qt::QueuedConnection);
+    QObject::connect(worker,&MEMSInterface::disconnected,&dialog,abort,Qt::QueuedConnection);
+    const auto details=[&](){
+        QStringList result;
+        for(int i=0;i<3;++i){
+            const auto &range=ranges[i].raw;
+            const auto value=[&](int n){return !mapTest?mems3Temperature(unsigned(n)):i==0?mems3Pressure(unsigned(n)):double(n);};
+            const auto unit=!mapTest?QStringLiteral("°C"):i==0?QStringLiteral("kPa"):i==1?QStringLiteral("mV"):QStringLiteral("rpm");
+            const int precision=!mapTest?1:i==0?2:0;
+            const auto line=range.count?QStringLiteral("%1–%2 %3 | n=%4/%5").arg(value(range.low),0,'f',precision).arg(value(range.high),0,'f',precision).arg(unit).arg(range.count).arg(packets.raw.count):QStringLiteral("--");
+            result<<names[i]+QStringLiteral(": ")+line;
+        }
+        return result.join(QLatin1Char('\n'));
+    };
+    QTimer timer;timer.setInterval(100);
+    QObject::connect(&timer,&QTimer::timeout,&dialog,[&](){
+        const auto t=now();
+        if(!ready()||t-began>15000||(packets.last&&t-packets.last>3000)){abort();return;}
+        live.setText(details());
+        if(packets.ready(t))dialog.accept();
+    });
+    timer.start();const int outcome=dialog.exec();active=false;timer.stop();
+    const bool accepted=outcome==QDialog::Accepted&&!interrupted&&ready()&&packets.ready(now());
+    const auto verdict=accepted?tb("Acquisition terminée. Les valeurs absentes ne sont pas remplacées ; aucun verdict constructeur.","Acquisition complete. Missing values are not substituted; no OEM verdict.","Erfassung beendet. Fehlende Werte werden nicht ersetzt; kein Herstellerurteil.","Acquisizione terminata. Valori mancanti non sostituiti; nessun verdetto costruttore.","Adquisición terminada. Los valores ausentes no se sustituyen; sin veredicto del fabricante.","Aquisição concluída. Valores ausentes não substituídos; sem veredito do fabricante.","Acquisitie voltooid. Ontbrekende waarden niet vervangen; geen fabrieksoordeel.","取得完了。欠落値は補完しない。メーカー判定なし。"):tbIncomplete();
+    EcuCommunicationLog::note(QStringLiteral("MEMS3 61/%1 observation accepted=%2 ").arg(block).arg(accepted?1:0)+details());
+    if(accepted||interrupted)QMessageBox::information(parent,title,verdict+QStringLiteral("\n\n")+details());
+}
 void DiagnosticPanel::runTestBookSensor()
 {
     if(m_testBookWorker){
         const auto family=m_testBookWorker->ecuFamily();
-        if(family==MemsEcuFamily::Mems3){runTestBookThrottleSweep();return;}
+        if(family==MemsEcuFamily::Mems3){
+            const QStringList choices={
+                tb("Test potentiomètre papillon","Throttle potentiometer test","Drosselklappenpotentiometer-Test","Test potenziometro farfalla","Prueba potenciómetro mariposa","Teste potenciómetro borboleta","Gaskleppotentiometertest","スロットルポテンショメータテスト"),
+                tb("Contrôle des températures","Temperature check","Temperaturprüfung","Controllo temperature","Comprobación de temperaturas","Verificação de temperaturas","Temperatuurcontrole","温度確認")+QStringLiteral(" — 61/00"),
+                tb("Contrôle de la pression MAP","MAP pressure check","MAP-Druckprüfung","Controllo pressione MAP","Comprobación presión MAP","Verificação pressão MAP","MAP-drukcontrole","MAP圧力確認")+QStringLiteral(" — 61/06")};
+            bool chosen=false;
+            const auto choice=QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
+            if(chosen){
+                const int index=choices.indexOf(choice);
+                if(index==0)runTestBookThrottleSweep();
+                else if(index==1||index==2)runMems3Observation(this,m_testBookWorker,choice,index==2,[this](){return diagnosticFresh();});
+            }
+            return;
+        }
         if(family==MemsEcuFamily::Rosco13_16||family==MemsEcuFamily::Mems19){
             const QStringList choices={
                 tb("Test potentiomètre papillon","Throttle potentiometer test","Drosselklappenpotentiometer-Test","Test potenziometro farfalla","Prueba potenciómetro mariposa","Teste potenciómetro borboleta","Gaskleppotentiometertest","スロットルポテンショメータテスト"),
