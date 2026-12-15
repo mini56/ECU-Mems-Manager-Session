@@ -328,5 +328,14 @@ int main(){
     noSignal.add(zeroCrank,1200);noSignal.add(zeroCrank,1500);
     assert(noSignal.result(true,1500)==CrankResult::NeitherObserved);
     noSignal.add(zeroCrank,4501);assert(noSignal.interrupted);
+    auto partialBaseline=zeroCrank;partialBaseline.signalKnown=false;
+    LegacyCrankObservation partialStart;partialStart.baseline(partialBaseline,1000);assert(partialStart.start(1100));
+    partialStart.add(CrankReading{},1200);assert(partialStart.receipts==0);
+    partialStart.add(shortCrank,1300);partialStart.add(shortCrank,1500);
+    assert(partialStart.result(true,1500)==CrankResult::RotationOnly);
+    LambdaObservation staleLambda;
+    staleLambda.add(lr,1000);staleLambda.add(lr,1500);staleLambda.add(lr,2000);
+    staleLambda.add(missingLambda,4000);staleLambda.add(missingLambda,6000);
+    assert(!staleLambda.ready(6000));
     std::cout<<"SESSION_222_PASSIVE_SENSOR_OBSERVATIONS_OK\n";
 }
