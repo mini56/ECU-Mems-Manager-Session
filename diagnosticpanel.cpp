@@ -1684,9 +1684,20 @@ void DiagnosticPanel::runTestBookActive(int kind,const QString &title)
             else if(code==QStringLiteral("ADCFAULT"))classification=tb("Défaut analogique signalé","Analogue fault flagged","Analogfehler gemeldet","Guasto analogico segnalato","Fallo analógico indicado","Falha analógica assinalada","Analoge fout gemeld","アナログ故障表示");
             else if(code==QStringLiteral("BOTHFAULTS"))classification=tb("Défauts ROM et analogique signalés","ROM and analogue faults flagged","ROM- und Analogfehler gemeldet","Guasti ROM e analogico segnalati","Fallos ROM y analógico indicados","Falhas ROM e analógica assinaladas","ROM- en analoge fout gemeld","ROM・アナログ故障表示");
             else classification=tb("Autre résultat constructeur : code non attribué","Other manufacturer result: unassigned code","Anderes Herstellerergebnis: nicht zugeordnet","Altro risultato costruttore: codice non attribuito","Otro resultado del fabricante: código no asignado","Outro resultado do fabricante: código não atribuído","Ander fabrieksresultaat: code niet toegewezen","その他のメーカー結果：未割当コード");
-            const auto details=classification+QStringLiteral(" (DDBR4406: %1)\n").arg(code)+message+QStringLiteral("\nROM: %1\nADC: %2\nRaw: 0x%3")
+            auto details=classification+QStringLiteral(" (DDBR4406: %1)\n").arg(code)+message+QStringLiteral("\nROM: %1\nADC: %2\nRaw: 0x%3")
                 .arg(state("ecu_self_test_rom_failure_flag"),state("ecu_self_test_analog_failure_flag"))
                 .arg(result.value("ecu_self_test_raw").toInt(),2,16,QLatin1Char('0'));
+            const auto startup=result.value(QStringLiteral("ecu_self_test_startup_observations")).toMap();
+            const auto observedFlag=[&](const char *name){
+                const auto key=QString::fromLatin1(name);
+                return startup.contains(key)?QString::number(startup.value(key).toBool()?1:0):QStringLiteral("--");
+            };
+            details+=QStringLiteral("\n")+tb("Indicateurs de démarrage relus (pas un nouvel autotest) :",
+                "Startup flags reread (not a new self-test):","Startflags erneut gelesen (kein neuer Selbsttest):",
+                "Indicatori di avvio riletti (non un nuovo autotest):","Indicadores de arranque releídos (no una nueva autoprueba):",
+                "Indicadores de arranque relidos (não um novo autoteste):","Opstartflags opnieuw gelezen (geen nieuwe zelftest):","起動時フラグ再読取（新規自己診断ではない）：")+
+                QStringLiteral("\nRAM: %1 | C8 guard: %2").arg(observedFlag("ecu_self_test_ram_positive_flag"),
+                    observedFlag("ecu_self_test_read_guard"));
             if(code!=QStringLiteral("TESTPASSED")&&sameSession()){
                 if(QMessageBox::question(this,title,details+QStringLiteral("\n\n")+retryText,
                     QMessageBox::Yes|QMessageBox::No,QMessageBox::No)==QMessageBox::Yes)continue;
