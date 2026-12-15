@@ -133,6 +133,28 @@ small{color:#aebcc5}
 <p><img src=":/help/images/Capture d’écran (898).png" width="550"></p>
 <p>Eerdere afbeelding: huidige indeling en knoppen kunnen verschillen.</p>
 <p>Het diagnoserapport begint met identificatie, storingen en controles, gevolgd door sensoren, injectie, ontsteking, ontvangen actuatortoestanden, starten en conclusies. Een sterretje (*) markeert een niet-actuele meting. De technische bijlage bewaart meetwaarden, datums, referenties en ruwe gegevens. Resultaten van actieve tests blijven in de sessielogboeken. Rapport exporteren bewaart hetzelfde verslag als UTF-8-TXT in de oorspronkelijke sessiemap. Een hergebruikte naam krijgt een achtervoegsel.</p>
+<h3 id="chapter-testbook-legacy">TestBook-geleide tests — MEMS 1.3, 1.6 en 1.9</h3>
+<p>Kies in Automatische diagnose TestBook-geleide tests en de procedure. Offline is de knop uitgeschakeld. Zet voertuig vast, handrem aan, neutraal of P en ventileer. Niet rijden tijdens tests. Resultaten worden gelogd; ontbrekende waarden of afbreken betekenen geen geslaagde test.</p>
+<h4 id="legacy-tps">Gaskleppotentiometer — DDBC5704</h4>
+<p>Contact aan, motor uit. Pedaal los, wacht op meting, trap langzaam volledig in en laat los. Kies regelmatig, onregelmatig of geen verandering na volledige slag. Vergelijk amplitude met 100 of 130 eenheden alleen bij bevestigde TestBook-referentie; anders geen referentie. Controleer voeding en bedrading.</p>
+<h4 id="legacy-battery">Accu — DDBC3907</h4>
+<p>Contact aan, motor uit. Minimaal drie metingen over minstens 500 ms; gemiddelde, minimum en maximum. Referentie 11–16 V. Buiten bereik voeding en massa met multimeter controleren; geen bewijs van accustaat.</p>
+<h4 id="legacy-pn">P/N-schakelaar — DDBC5703</h4>
+<p>Alleen automaat, motor uit, rempedaal ingedrukt houden. Bevestig P, D en P en wacht telkens op stabiele waarden. Forceer vergrendeling nooit. Ook bij afbreken terug naar P. Controleert signaalverandering, geen polariteit of mechanische afstelling.</p>
+<h4 id="legacy-temperature">Temperaturen — DDBC5301</h4>
+<p>Contact aan. Koelvloeistof-, inlaatlucht-, omgevings- en brandstoftemperatuur indien beschikbaar; extrema en interpreteerbare fouten apart. Aannemelijke waarde bewijst geen goed circuit.</p>
+<h4 id="legacy-map">MAP-druk — DDBC5101</h4>
+<p>Kies bevestigde of onbekende referentie. Stationair, pedaal los, wacht op meting, start overgangsmeting, accelereer kort binnen voertuiglimieten en laat los. Doel is boven 3500 rpm en terug naar gesloten gasklep. Toegestaan toerental niet overschrijden. Bevestigde grenzen: atmosferisch maximum &gt;70 kPa, turbo &gt;90 kPa, minimum beide &lt;25 kPa. Gemiste piek bewijst geen storing.</p>
+<h4 id="legacy-stepper">Stappenmotor zonder bypass — DDBC5704</h4>
+<p>Alleen als de stappenmotor rechtstreeks op gasklep werkt. Contact aan, motor uit, pedaal en bewegende delen niet aanraken. Drie positie-eenheden, terugkeer en vrijgave. Niet starten als niet bevestigd; contact uit en positie controleren. Geen volledige fabrieksscan.</p>
+<h4 id="legacy-recurrence">Temperaturen na wissen fouten — DAVP0011</h4>
+<p>Contact aan, motor uit, niet starten. Na uitdrukkelijke bevestiging alle opgeslagen fouten registreren en wissen; terugkeer gedurende 10 s observeren. Niet waargenomen bit bewijst geen afwezigheid van fout. Wissen is onomkeerbaar.</p>
+<h4 id="legacy-lambda">Lambdasonde</h4>
+<p>Warme motor stationair, voldoende ventilatie. Spanning in mV minstens 5 s, extrema, open/gesloten regelkring en foutstatus. Geen MEMS 2J-grenzen toepassen; variatie bewijst geen goede sensor.</p>
+<h4 id="legacy-crank">Krukassignaal</h4>
+<p>Contact aan, motor uit. Start meting, doe normale startpoging; bij niet aanslaan binnen 3 s loslaten. Bevestig direct. Toerental en signaal samen, gedeeltelijk of niet waargenomen; korte gebeurtenissen kunnen ontbreken. Geen bewijs van volledige synchronisatie.</p>
+<h3 id="chapter-testbook-mems3">TestBook-geleide tests — MEMS 3</h3>
+<p>Zelfde toegang in Automatische diagnose, normale verbinding en recente metingen. Alleen passieve controles, geen actuatorcommando. Potentiometer: motor uit, pedaal langzaam heen en terug, variatie in mV; geen MEMS 1.6/1.9-grenzen. Overige controles: temperaturen koelvloeistof/olie/lucht (°C), MAP (kPa), gasklep (mV), rpm, lambdacorrectie (%) en spanning (mV), twee bobinelaadtijden (µs), ruwe toerentalafwijking (teken en eenheid onbekend). Ontbrekende waarden blijven onbeschikbaar. Geen fabrieksoordeel of actieve bobinetest. Validatie op echte ECU nodig.</p>
 <h3 id="chapter-testbook-2j">TestBook-geleide tests — MEMS 2J</h3>
 <p>Kies in Automatische diagnose TestBook-geleide tests en vervolgens de gewenste test. In de offline MEMS 2J-weergave is de knop zichtbaar maar uitgeschakeld. Recente metingen zijn vereist; actieve opdrachten vereisen een normale MEMS 2J-verbinding. De vijftien procedures gelden alleen voor deze generatie.</p>
 <p>Voertuig stil, parkeerrem aangetrokken, neutraal of P, geventileerde ruimte. Niet rijden. Test onvolledig: geen conclusie.</p>
