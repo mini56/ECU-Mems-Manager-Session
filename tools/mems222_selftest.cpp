@@ -502,6 +502,18 @@ int main(){
     replySample.position=255;assert(!legacyHotReplyGap(true,1,replySample,replyGap));
     replySample.position=35;replySample.positionKnown=false;assert(!legacyHotReplyGap(true,35,replySample,replyGap));
     replySample.positionKnown=true;replySample.valid=false;assert(!legacyHotReplyGap(true,35,replySample,replyGap));
+    LegacyHotSample moveA,moveB;
+    moveA.valid=moveB.valid=true;moveA.positionKnown=moveB.positionKnown=true;
+    moveA.hot=40;moveA.position=30;moveB.hot=38;moveB.position=34;
+    auto movement=legacyHotMovement(moveA,moveB);
+    assert(movement.hotKnown&&movement.hotDelta==-2&&movement.positionKnown&&movement.positionDelta==4&&movement.gapKnown&&movement.gapReduction==6);
+    moveB.hot=20;movement=legacyHotMovement(moveA,moveB);assert(movement.gapKnown&&movement.gapReduction==-4);
+    moveB.hot=44;movement=legacyHotMovement(moveA,moveB);assert(movement.gapKnown&&movement.gapReduction==0);
+    moveB.hot=255;movement=legacyHotMovement(moveA,moveB);assert(!movement.hotKnown&&movement.positionKnown&&!movement.gapKnown);
+    moveB.hot=0;moveB.position=0;movement=legacyHotMovement(moveA,moveB);assert(movement.hotKnown&&movement.positionKnown&&movement.gapKnown&&movement.gapReduction==10);
+    moveB.positionKnown=false;movement=legacyHotMovement(moveA,moveB);assert(movement.hotKnown&&!movement.positionKnown&&!movement.gapKnown);
+    moveB.positionKnown=true;moveB.position=255;movement=legacyHotMovement(moveA,moveB);assert(!movement.positionKnown&&!movement.gapKnown);
+    moveB.valid=false;movement=legacyHotMovement(moveA,moveB);assert(!movement.hotKnown&&!movement.positionKnown&&!movement.gapKnown);
     LegacyHotSample hotSample;hotSample.valid=true;hotSample.rpm=800;hotSample.coolant=145;hotSample.contact=0;hotSample.hot=35;
     assert(legacyHotReady(hotSample));
     hotSample.contact=1;assert(!legacyHotReady(hotSample));hotSample.contact=0;

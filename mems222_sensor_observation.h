@@ -275,6 +275,23 @@ inline bool legacyHotReplyGap(bool received,unsigned reply,const LegacyHotSample
     gap=int(reply)-int(s.position);
     return true;
 }
+struct LegacyHotMovement {
+    bool hotKnown=false,positionKnown=false,gapKnown=false;
+    int hotDelta=0,positionDelta=0,gapReduction=0;
+};
+inline LegacyHotMovement legacyHotMovement(const LegacyHotSample &before,const LegacyHotSample &after){
+    LegacyHotMovement r;
+    if(!before.valid||!after.valid)return r;
+    r.hotKnown=before.hot<=254&&after.hot<=254;
+    r.positionKnown=before.positionKnown&&after.positionKnown&&before.position<=254&&after.position<=254;
+    if(r.hotKnown)r.hotDelta=int(after.hot)-int(before.hot);
+    if(r.positionKnown)r.positionDelta=int(after.position)-int(before.position);
+    if(r.hotKnown&&r.positionKnown){
+        const int a=int(before.hot)-int(before.position),b=int(after.hot)-int(after.position);
+        r.gapKnown=true;r.gapReduction=(a<0?-a:a)-(b<0?-b:b);
+    }
+    return r;
+}
 inline bool legacyHotReady(const LegacyHotSample &s){
     // Host precautions, not TestBook calibration limits.
     return s.valid&&s.rpm>=500&&s.rpm<=1500&&Mems219::temperatureAvailable(s.coolant)&&

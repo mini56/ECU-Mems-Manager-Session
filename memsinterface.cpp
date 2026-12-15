@@ -1422,7 +1422,10 @@ void MEMSInterface::serviceLegacySignalRead(bool engineStopped)
                         if(readback){
                             report.insert(QStringLiteral("after"),after.hot);
                             report.insert(QStringLiteral("after_rpm"),after.rpm);
-                            report.insert(QStringLiteral("delta"),int(after.hot)-int(before.hot));
+                            const auto movement=Mems222::legacyHotMovement(before,after);
+                            if(movement.hotKnown)report.insert(QStringLiteral("delta"),movement.hotDelta);
+                            if(movement.positionKnown)report.insert(QStringLiteral("stepper_delta"),movement.positionDelta);
+                            if(movement.gapKnown)report.insert(QStringLiteral("gap_reduction"),movement.gapReduction);
                             report.insert(QStringLiteral("conditions_after"),Mems222::legacyHotReady(after));
                             putPosition(QStringLiteral("after"),after);
                             int replyGap=0;
