@@ -2193,6 +2193,8 @@ inline ScopedPollPlan scopedPollPlan(int scope,unsigned cycle,bool needIdentity,
         p.ids={0x00,0x09,0x0A,0x13};if(cycle%8==0)p.ids.append(0x19);break;
     case WorkshopMap:
         p.ids={0x19,0x09,0x07};break;
+    case WorkshopThrottle:
+        p.ids={0x19,0x09,0x08};break;
     case WorkshopCrank:
         if(cycle%4==0)p.ids.append(0x19);
         p.ids.append(0x14);p.ids.append(0x09);p.ids.append(0x11);break;
@@ -2229,7 +2231,7 @@ inline ScopedPollPlan scopedPollPlan(int scope,unsigned cycle,bool needIdentity,
     // Preserve global new-fault notifications on Injection at reduced
     // frequency; identification is requested only while evidence is missing.
     if(scope==Injection&&cycle%4==0)p.ids.append(0x19);
-    if(scope!=Workshop&&scope!=WorkshopCrank&&scope!=WorkshopSwitch&&scope!=WorkshopBattery&&scope!=WorkshopLambda&&scope!=WorkshopMap&&needIdentity&&cycle%4==0){
+    if(scope!=Workshop&&scope!=WorkshopCrank&&scope!=WorkshopSwitch&&scope!=WorkshopBattery&&scope!=WorkshopLambda&&scope!=WorkshopMap&&scope!=WorkshopThrottle&&needIdentity&&cycle%4==0){
         static const quint8 identities[]={0x0e,0x32,0x33};
         p.ids.append(identities[(cycle/4)%3]);
     }

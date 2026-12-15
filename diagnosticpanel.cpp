@@ -2896,9 +2896,10 @@ void DiagnosticPanel::runTestBookSensor()
     connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
     Series series,primary,secondary,loss;
     auto *crankWorker=kind==2?m_testBookWorker:nullptr;
-    auto *mapWorker=kind==0?m_testBookWorker:nullptr;
-    if(kind==0&&(!mapWorker||!mapWorker->isConnected()||mapWorker->ecuFamily()!=MemsEcuFamily::Mems2J||
-                 mapWorker->diagnosticMode()!=MemsDiagnosticMode::Normal)){
+    auto *sensorWorker=kind!=2?m_testBookWorker:nullptr;
+    const int sensorScope=kind==0?Mems2JAcquisition::WorkshopMap:Mems2JAcquisition::WorkshopThrottle;
+    if(kind!=2&&(!sensorWorker||!sensorWorker->isConnected()||sensorWorker->ecuFamily()!=MemsEcuFamily::Mems2J||
+                 sensorWorker->diagnosticMode()!=MemsDiagnosticMode::Normal)){
         QMessageBox::information(this,choice,tbIncomplete());return;
     }
     if(kind==2&&(!crankWorker||!crankWorker->isConnected()||crankWorker->ecuFamily()!=MemsEcuFamily::Mems2J||
@@ -2909,36 +2910,38 @@ void DiagnosticPanel::runTestBookSensor()
     CrankObservation crankTest;crankTest.begin((crankWorker?crankWorker->mems2jValues():m_mems2jValues).value(QStringLiteral("_receipt_sequence")).toULongLong());
     auto baseline=[&](Series &s,const QString &k){s.begin(MemsStructuredSample::fieldReceiptSequence(m_mems2jValues,k));};
     baseline(series,key);baseline(primary,QStringLiteral("primary_sync"));baseline(secondary,QStringLiteral("secondary_sync"));baseline(loss,QStringLiteral("sync_loss_logged"));
-    const auto mapStarted=now();
-    const auto mapBaseline=mapWorker?mapWorker->mems2jValues().value(QStringLiteral("_receipt_sequence")).toULongLong():0;
+    const auto sensorStarted=now();
+    const auto sensorBaseline=sensorWorker?sensorWorker->mems2jValues().value(QStringLiteral("_receipt_sequence")).toULongLong():0;
     QVariantMap mapLast;
     bool mapRejected=false;
-    const auto mapReady=[&](){return mapWorker&&mapWorker->isConnected()&&
-        mapWorker->ecuFamily()==MemsEcuFamily::Mems2J&&mapWorker->diagnosticMode()==MemsDiagnosticMode::Normal&&
+    const auto sensorReady=[&](){return sensorWorker&&sensorWorker->isConnected()&&
+        sensorWorker->ecuFamily()==MemsEcuFamily::Mems2J&&sensorWorker->diagnosticMode()==MemsDiagnosticMode::Normal&&
         EcuCommunicationLog::currentPath()==crankOrigin;};
-    if(mapWorker)series.begin(mapBaseline);
+    if(sensorWorker)series.begin(sensorBaseline);
     QElapsedTimer elapsed;elapsed.start();QTimer timer;timer.setInterval(100);
     bool interrupted=false,automatic=false,captureActive=true;
-    if(mapWorker){
+    if(sensorWorker){
         const auto abortMap=[&](){interrupted=true;dialog.reject();};
-        connect(mapWorker,&MEMSInterface::readError,&dialog,abortMap,Qt::QueuedConnection);
-        connect(mapWorker,&MEMSInterface::disconnected,&dialog,abortMap,Qt::QueuedConnection);
-        connect(mapWorker,&MEMSInterface::structuredDiagnosticReceipt,&dialog,
+        connect(sensorWorker,&MEMSInterface::readError,&dialog,abortMap,Qt::QueuedConnection);
+        connect(sensorWorker,&MEMSInterface::disconnected,&dialog,abortMap,Qt::QueuedConnection);
+        connect(sensorWorker,&MEMSInterface::structuredDiagnosticReceipt,&dialog,
             [&](const QVariantMap &values,const QString &family,const QStringList &){
-                if(!captureActive||interrupted||family!=QStringLiteral("MEMS2J")||!mapReady()||
-                   mapWorker->acquisitionNeeds2J()!=Mems2JAcquisition::WorkshopMap)return;
+                if(!captureActive||interrupted||family!=QStringLiteral("MEMS2J")||!sensorReady()||
+                   sensorWorker->acquisitionNeeds2J()!=sensorScope)return;
                 const auto t=values.value(QStringLiteral("_cycle_received_at")).toLongLong();
-                if(t<mapStarted||values.value(QStringLiteral("_terminal_receipt")).toBool())return;
+                if(t<sensorStarted||values.value(QStringLiteral("_terminal_receipt")).toBool())return;
                 const auto faultSeq=values.value(QStringLiteral("_faults_receipt_sequence")).toULongLong();
-                if(faultSeq<=mapBaseline||MemsStructuredSample::receivedAt(values,QStringLiteral("faults_raw"))<mapStarted)return;
-                const auto fault=mapFault(values,t);
-                if(fault==MapFault::Present){mapRejected=true;interrupted=true;dialog.reject();return;}
+                if(faultSeq<=sensorBaseline||MemsStructuredSample::receivedAt(values,QStringLiteral("faults_raw"))<sensorStarted)return;
+                const auto fault=kind==0?mapFault(values,t):constructorThrottleFault(values,t);
+                if(fault==MapFault::Present){mapRejected=kind==0;interrupted=true;dialog.reject();return;}
                 Reading value;
-                if(fault!=MapFault::Clear||!constructorMapCycle(values,t,mapBaseline,mapStarted,value)){
+                const bool qualified=kind==0?constructorMapCycle(values,t,sensorBaseline,sensorStarted,value):
+                    constructorThrottleCycle(values,t,sensorBaseline,sensorStarted,value);
+                if(fault!=MapFault::Clear||!qualified){
                     if(series.count){interrupted=true;dialog.reject();}
                     return;
                 }
-                series.add(value);mapLast=values;
+                series.add(value);if(kind==0)mapLast=values;
                 if(series.interrupted){interrupted=true;dialog.reject();}
             },Qt::QueuedConnection);
     }
@@ -2966,15 +2969,14 @@ void DiagnosticPanel::runTestBookSensor()
         if(!m_showing2J||m_structuredEcuName!=QStringLiteral("MEMS 2J")||!diagnosticFresh()){
             interrupted=true;dialog.reject();return;
         }
-        if(kind==0&&(!mapReady()||mapWorker->acquisitionNeeds2J()!=Mems2JAcquisition::WorkshopMap)){
+        if(kind!=2&&(!sensorReady()||sensorWorker->acquisitionNeeds2J()!=sensorScope)){
             interrupted=true;dialog.reject();return;
         }
-        Reading r,engine;
+        Reading engine;
         if(kind==1&&reading(m_mems2jValues,QStringLiteral("rpm"),t,engine)&&engine.value!=0){
             interrupted=true;dialog.reject();return;
         }
         if(kind==2&&!crankReady()){interrupted=true;dialog.reject();return;}
-        if(kind==1&&reading(m_mems2jValues,key,t,r)&&reading(m_mems2jValues,QStringLiteral("rpm"),t,engine))series.add(r);
         const QString unit=kind==0?QStringLiteral(" kPa"):kind==1?QStringLiteral(" °"):QStringLiteral(" rpm");
         live.setText(QStringLiteral("%1 ms | n=%2 | min=%3 | max=%4%5").arg(elapsed.elapsed()).arg(series.count)
             .arg(series.count?QString::number(series.minimum,'f',2):QStringLiteral("--"))
@@ -2984,19 +2986,19 @@ void DiagnosticPanel::runTestBookSensor()
         if(kind==0&&series.last-series.start>=10000&&series.current(t)){automatic=true;dialog.accept();return;}
         if(elapsed.elapsed()>30000){interrupted=true;dialog.reject();}
     });
-    const int priorScope=crankWorker?crankWorker->acquisitionNeeds2J():mapWorker?mapWorker->acquisitionNeeds2J():0;
+    const int priorScope=crankWorker?crankWorker->acquisitionNeeds2J():sensorWorker?sensorWorker->acquisitionNeeds2J():0;
     if(crankWorker)crankWorker->set2JAcquisitionScope(Mems2JAcquisition::WorkshopCrank,false);
-    if(mapWorker)mapWorker->set2JAcquisitionScope(Mems2JAcquisition::WorkshopMap,false);
+    if(sensorWorker)sensorWorker->set2JAcquisitionScope(sensorScope,false);
     timer.start();const int outcome=dialog.exec();timer.stop();captureActive=false;
     if(crankWorker){
         if(!crankReady())interrupted=true;
         if(crankWorker->acquisitionNeeds2J()==Mems2JAcquisition::WorkshopCrank)
             crankWorker->set2JAcquisitionScope(priorScope,false);
     }
-    if(mapWorker){
-        if(!mapReady())interrupted=true;
-        if(mapWorker->acquisitionNeeds2J()==Mems2JAcquisition::WorkshopMap)
-            mapWorker->set2JAcquisitionScope(priorScope,false);
+    if(sensorWorker){
+        if(!sensorReady())interrupted=true;
+        if(sensorWorker->acquisitionNeeds2J()==sensorScope)
+            sensorWorker->set2JAcquisitionScope(priorScope,false);
     }
     if(mapRejected){mapInhibited();return;}
     if(interrupted){QMessageBox::information(this,choice,tbIncomplete());return;}
@@ -3043,6 +3045,8 @@ void DiagnosticPanel::runTestBookSensor()
     const auto verdict=kind==0?(automatic?mapVerdict(series,vehicle,mapFault(mapLast,t),t):Verdict::Incomplete):throttleVerdict(series,true,t);
     if(kind==0)EcuCommunicationLog::note(QStringLiteral("DDBR5101 global=4010 61/07 mean=%1 kPa n=%2 duration=%3 verdict=%4")
         .arg(series.mean(),0,'f',2).arg(series.count).arg(series.last-series.start).arg(int(verdict)));
+    if(kind==1)EcuCommunicationLog::note(QStringLiteral("DDBR5704 global=4012 61/08 max=%1 deg n=%2 verdict=%3")
+        .arg(series.maximum,0,'f',2).arg(series.count).arg(int(verdict)));
     const QString result=verdict==Verdict::Within?
         tb("Mesure dans la référence constructeur.","Measurement within manufacturer reference.","Messwert im Herstellerreferenzbereich.","Misura nel riferimento del costruttore.","Medida dentro de referencia del fabricante.","Medição dentro da referência do fabricante.","Meting binnen fabrieksreferentie.","測定値はメーカー基準内。"):
         verdict==Verdict::Outside?

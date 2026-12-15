@@ -310,6 +310,31 @@ inline bool constructorMapCycle(const QVariantMap &v,qint64 now,qulonglong basel
         mapFault(v,now)==MapFault::Clear&&constructorMapQualified(v,now,baseline,startedAt,out)&&
         out.sequence>faultSeq&&out.sequence-faultSeq==2;
 }
+// DDBR5704 EVALFC1/2: M2JBit9_2 and M2JBit21_4.
+inline MapFault constructorThrottleFault(const QVariantMap &v,qint64 now){
+    const QString key=QStringLiteral("faults_raw");
+    if(!MemsStructuredSample::currentFaultRead(v,now))return MapFault::Unknown;
+    const auto p=MemsStructuredSample::diagnosticPayload(v.value(key));
+    if(!Mems2JProtocol::isFaultPayload(p))return MapFault::Unknown;
+    if((p.size()>13&&(quint8(p.at(13))&4u))||
+       (p.size()>23&&(quint8(p.at(23))&16u)))return MapFault::Present;
+    return Mems2JProtocol::faultReportReceipt(v,now).complete?MapFault::Clear:MapFault::Unknown;
+}
+// DAVP0046 global 4012: descriptor 12, local ID 08, selector 07,
+// unsigned first data word, 0.01 degree; block 06 is not the constructor source.
+inline bool constructorThrottleCycle(const QVariantMap &v,qint64 now,qulonglong baseline,qint64 startedAt,Reading &out){
+    const auto faultSeq=v.value(QStringLiteral("_faults_receipt_sequence")).toULongLong();
+    if(faultSeq<=baseline||MemsStructuredSample::receivedAt(v,QStringLiteral("faults_raw"))<startedAt||
+       constructorThrottleFault(v,now)!=MapFault::Clear)return false;
+    Reading rpm;
+    QByteArray packet;
+    if(!constructorElectricalPacket(v,0x08,now,packet,out)||packet.size()<4||
+       out.at<startedAt||out.sequence<=faultSeq||out.sequence-faultSeq!=2||
+       !reading(v,QStringLiteral("rpm"),now,rpm)||rpm.value!=0||rpm.at<startedAt||
+       rpm.sequence!=faultSeq+1||
+       v.value(QStringLiteral("_measurement_sources")).toMap().value(QStringLiteral("rpm")).toUInt()!=0x09u)return false;
+    out.value=Mems2JProtocol::u16(packet,2)*0.01;return true;
+}
 inline bool constructorBatteryReading(const QVariantMap &v,qint64 now,Reading &out){
     return constructorElectricalWord(v,0x10,4,now,out);
 }

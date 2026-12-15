@@ -6204,6 +6204,36 @@ int main(int argc, char **argv)
         const auto mapPlan=Mems2JProtocol::scopedPollPlan(Mems2JAcquisition::WorkshopMap,4,true);
         ok&=require(mapPlan.ids==QList<quint8>({0x19,0x09,0x07})&&mapPlan.scheduled==3&&
             !Mems2JAcquisition::ramRequired(Mems2JAcquisition::WorkshopMap),"DDBR5101 targeted fault RPM and MAP reads");
+        QVariantMap tpsCycle;
+        const auto tpsStarted=QDateTime::currentMSecsSinceEpoch();
+        Reading tpsValue;
+        QByteArray tpsDtc(28,char(0));tpsDtc[0]=char(0x61);tpsDtc[1]=char(0x19);
+        Mems2JProtocol::noteFaultReadSuccess(&tpsCycle,tpsDtc,true);
+        Mems2JProtocol::decodeMeasurement(0x09,QByteArray::fromHex("61090000"),&tpsCycle);
+        Mems2JProtocol::decodeMeasurement(0x06,QByteArray::fromHex("6106000000002134"),&tpsCycle);
+        ok&=require(!constructorThrottleCycle(tpsCycle,QDateTime::currentMSecsSinceEpoch(),0,tpsStarted,tpsValue),
+            "DDBR5704 4012 cannot use block 06");
+        const auto tpsRead=[&](const QByteArray &faults,const char *rpm,const char *angle){
+            Mems2JProtocol::noteFaultReadSuccess(&tpsCycle,faults,true);
+            Mems2JProtocol::decodeMeasurement(0x09,QByteArray::fromHex(rpm),&tpsCycle);
+            Mems2JProtocol::decodeMeasurement(0x08,QByteArray::fromHex(angle),&tpsCycle);
+            return constructorThrottleCycle(tpsCycle,QDateTime::currentMSecsSinceEpoch(),0,tpsStarted,tpsValue);
+        };
+        ok&=require(tpsRead(tpsDtc,"61090000","61082134")&&qAbs(tpsValue.value-85.0)<0.00001,
+            "DDBR5704 4012 reads 85 degrees from same-cycle 61/08");
+        Mems2JProtocol::decodeMeasurement(0x09,QByteArray::fromHex("61090000"),&tpsCycle);
+        Mems2JProtocol::decodeMeasurement(0x08,QByteArray::fromHex("61082134"),&tpsCycle);
+        ok&=require(!constructorThrottleCycle(tpsCycle,QDateTime::currentMSecsSinceEpoch(),0,tpsStarted,tpsValue),
+            "DDBR5704 previous cycle faults cannot qualify");
+        ok&=require(!tpsRead(tpsDtc,"61090320","61082134"),"DDBR5704 rejects running engine");
+        ok&=require(!tpsRead(tpsDtc,"61090000","6108"),"DDBR5704 rejects truncated angle");
+        tpsDtc[13]=char(4);
+        ok&=require(!tpsRead(tpsDtc,"61090000","61082134"),"DDBR5704 M2JBit9_2 inhibits");
+        tpsDtc[13]=char(0);tpsDtc[23]=char(16);
+        ok&=require(!tpsRead(tpsDtc,"61090000","61082134"),"DDBR5704 M2JBit21_4 inhibits");
+        const auto tpsPlan=Mems2JProtocol::scopedPollPlan(Mems2JAcquisition::WorkshopThrottle,4,true);
+        ok&=require(tpsPlan.ids==QList<quint8>({0x19,0x09,0x08})&&tpsPlan.scheduled==3&&
+            !Mems2JAcquisition::ramRequired(Mems2JAcquisition::WorkshopThrottle),"DDBR5704 targeted DTC RPM TPS reads");
         QVariantMap electrical;
         Mems2JProtocol::decodeMeasurement(0x10,QByteArray::fromHex("61102af82ee0"),&electrical);
         Reading actual;
