@@ -1667,20 +1667,28 @@ static void runLegacySensorObservation(QWidget *parent,MEMSInterface *worker,con
     const auto origin=EcuCommunicationLog::currentPath();
     const auto ready=[&](){return worker->isConnected()&&worker->ecuFamily()==family&&worker->diagnosticMode()==MemsDiagnosticMode::Normal&&EcuCommunicationLog::currentPath()==origin&&fresh();};
     int mapReference=-1,transientReference=-1;
+    // DDBC3902 SETMILEAGE: menu values 1/2/3 are routed to MILE1/2/3.
+    // The original text gives 16 km (10 mi) and 850 km (500 mi);
+    // preserve these as printed, not as an exact conversion.
+    const QString mile1=QStringLiteral(" — < 16 km (10 mi)");
+    const QString mile2=QStringLiteral(" — > 16 km (10 mi), < 850 km (500 mi)");
+    const QString mile3=QStringLiteral(" — > 850 km (500 mi)");
     const QStringList mapReferences{
         tb("Référence non établie","Reference not established","Referenz nicht nachgewiesen","Riferimento non stabilito","Referencia no establecida","Referência não estabelecida","Referentie niet vastgesteld","基準未確定"),
-        QStringLiteral("R17LTI20 MILE1"),QStringLiteral("R17LTI20 MILE2"),QStringLiteral("R17LTI20 MILE3"),
-        QStringLiteral("R17LTI20 AUTO MILE1"),QStringLiteral("R17LTI20 AUTO MILE2"),QStringLiteral("R17LTI20 AUTO MILE3")};
-    const int referenceLow[]={0,37,34,34,37,34,33};
-    const int referenceHigh[]={0,52,48,41,52,48,41};
+        QStringLiteral("R17LTI20 MILE1")+mile1,QStringLiteral("R17LTI20 MILE2")+mile2,QStringLiteral("R17LTI20 MILE3")+mile3,
+        QStringLiteral("R17LTI20 AUTO MILE1")+mile1,QStringLiteral("R17LTI20 AUTO MILE2")+mile2,QStringLiteral("R17LTI20 AUTO MILE3")+mile3,
+        QStringLiteral("R17LTI20_T MILE1")+mile1,QStringLiteral("R17LTI20_T MILE2")+mile2,QStringLiteral("R17LTI20_T MILE3")+mile3,
+        QStringLiteral("R17LTI20_T200PS MILE1")+mile1,QStringLiteral("R17LTI20_T200PS MILE2")+mile2,QStringLiteral("R17LTI20_T200PS MILE3")+mile3};
+    const int referenceLow[]={0,37,34,34,37,34,33,37,33,33,37,33,33};
+    const int referenceHigh[]={0,52,48,41,52,48,41,50,45,38,50,45,38};
     if(mapTest){
         bool chosen=false;
         const auto reference=QInputDialog::getItem(parent,title,
-            tb("Référence TestBook exacte du véhicule, uniquement si confirmée. Ne pas deviner la tranche MILE.","Exact vehicle TestBook reference, only if confirmed. Do not guess the MILE band.","Exakte TestBook-Fahrzeugreferenz nur bei Bestätigung. MILE-Bereich nicht raten.","Riferimento TestBook esatto del veicolo solo se confermato. Non indovinare la fascia MILE.","Referencia TestBook exacta del vehículo solo si está confirmada. No adivinar el tramo MILE.","Referência TestBook exata do veículo apenas se confirmada. Não adivinhar a faixa MILE.","Exacte TestBook-voertuigreferentie alleen indien bevestigd. MILE-klasse niet gokken.","車両のTestBook基準が確認済みの場合のみ選択。MILE区分を推測しない。"),
+            tb("Référence TestBook exacte du véhicule, uniquement si confirmée. Tranches recopiées du CD (km et miles non équivalents). En cas de limite ou de doute, choisir la référence non établie.","Exact vehicle TestBook reference, only if confirmed. Bands copied from the CD (km and miles not equivalent). At a boundary or if in doubt, select reference not established.","Exakte TestBook-Fahrzeugreferenz nur bei Bestätigung. Bereiche laut CD (km und Meilen nicht gleichwertig). Bei Grenzwerten oder Zweifel unbestätigte Referenz wählen.","Riferimento TestBook esatto del veicolo solo se confermato. Fasce dal CD (km e miglia non equivalenti). Al limite o in caso di dubbio scegliere riferimento non stabilito.","Referencia TestBook exacta del vehículo solo si está confirmada. Tramos del CD (km y millas no equivalentes). En un límite o en caso de duda, elegir referencia no establecida.","Referência TestBook exata do veículo apenas se confirmada. Faixas do CD (km e milhas não equivalentes). No limite ou em dúvida, escolher referência não estabelecida.","Exacte TestBook-voertuigreferentie alleen indien bevestigd. Klassen van de cd (km en mijlen niet equivalent). Bij grenswaarde of twijfel onbevestigde referentie kiezen.","車両のTestBook基準が確認済みの場合のみ選択。CD記載の区分（kmとマイルは非等価）。境界値や不明の場合は基準未確定を選択。"),
             mapReferences,0,false,&chosen);
         if(!chosen||!ready())return;
         mapReference=mapReferences.indexOf(reference);
-        if(mapReference<0||mapReference>=7)return;
+        if(mapReference<0||mapReference>=mapReferences.size())return;
     }
     const QStringList transientReferences{
         tb("Référence non établie","Reference not established","Referenz nicht nachgewiesen","Riferimento non stabilito","Referencia no establecida","Referência não estabelecida","Referentie niet vastgesteld","基準未確定"),
