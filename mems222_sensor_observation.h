@@ -387,6 +387,28 @@ struct ThrottleSweep {
         return rising&&falling?SweepResult::RegularObserved:SweepResult::Contradictory;
     }
 };
+// DAVP0011 reads four DTC0 masks (01/02/10/20). Preserve their
+// individual observations without assuming a circuit for an unknown bit.
+// Elapsed times describe received frames, not ECU-internal detection times.
+struct LegacyTemperatureRecurrence {
+    unsigned before=0,after=0,seen=0,samples=0;
+    bool baselineKnown=false;
+    unsigned hits[4]={0,0,0,0};
+    std::int64_t firstMs[4]={-1,-1,-1,-1};
+    std::int64_t lastMs=-1;
+    static unsigned mask(unsigned i){return i==0?1u:i==1?2u:i==2?0x10u:i==3?0x20u:0u;}
+    void baseline(unsigned value){*this=LegacyTemperatureRecurrence();if(value<=255){before=value;baselineKnown=true;}}
+    bool add(unsigned value,std::int64_t elapsed){
+        if(!baselineKnown||value>255||elapsed<0||elapsed<=lastMs)return false;
+        after=value;seen|=value;lastMs=elapsed;++samples;
+        for(unsigned i=0;i<4;++i)if(value&mask(i)){
+            if(!hits[i])firstMs[i]=elapsed;
+            ++hits[i];
+        }
+        return true;
+    }
+    bool complete()const{return baselineKnown&&samples>=2&&lastMs>=10000;}
+};
 // Active host check for the mechanical non-bypass throttle stepper.
 // Existing FB/FD/FE/F4 protocol; three counts is a bounded host choice,
 // not the manufacturer's DAVP0008 scan or a physical end-stop calibration.
@@ -397,6 +419,7 @@ struct LegacyStepperSample {
 struct LegacyStepperCycle {
     bool attempted=false,released=false,positionRestored=false,complete=false,communicationLost=false,interrupted=false;
     int initial=-1,target=-1,position=-1;
+    int tpsInitial=-1,tpsTarget=-1,tpsReturned=-1;
     Range tps;
     unsigned outward=0,returning=0;
 };
@@ -409,13 +432,14 @@ LegacyStepperCycle runLegacyStepperCycle(ReadPosition readPosition,ReadSample re
     const auto fresh=[&](){
         if(cancelled()){out.interrupted=true;return false;}
         if(!readSample(sample)){out.communicationLost=true;return false;}
-        if(cancelled()||!sample.stopped||sample.tps>255){out.interrupted=true;return false;}
+        if(cancelled()||!sample.stopped||sample.tps>254){out.interrupted=true;return false;}
         out.tps.add(int(sample.tps),false);return true;
     };
     if(cancelled()){out.interrupted=true;return out;}
     if(!readPosition(position)){out.communicationLost=true;return out;}
     if(position>IAC_MAXIMUM||!fresh())return out;
     out.initial=out.position=int(position);
+    out.tpsInitial=int(sample.tps);
     out.target=out.initial<=IAC_MAXIMUM-int(travel)?out.initial+int(travel):out.initial-int(travel);
     const auto go=[&](int target,unsigned &commands){
         while(out.position!=target&&commands<travel){
@@ -431,7 +455,13 @@ LegacyStepperCycle runLegacyStepperCycle(ReadPosition readPosition,ReadSample re
         }
         return out.position==target;
     };
-    if(go(out.target,out.outward)&&go(out.initial,out.returning))out.positionRestored=true;
+    if(go(out.target,out.outward)){
+        out.tpsTarget=int(sample.tps);
+        if(go(out.initial,out.returning)){
+            out.positionRestored=true;
+            out.tpsReturned=int(sample.tps);
+        }
+    }
     // Do not move again after cancellation, unexpected position or missing reply.
     // Always try to release our own force, even if a command's receipt was lost.
     if(out.attempted)out.released=release();
