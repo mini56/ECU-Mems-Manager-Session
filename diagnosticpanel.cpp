@@ -1666,6 +1666,22 @@ static void runLegacySensorObservation(QWidget *parent,MEMSInterface *worker,con
     if(family!=MemsEcuFamily::Rosco13_16&&family!=MemsEcuFamily::Mems19)return;
     const auto origin=EcuCommunicationLog::currentPath();
     const auto ready=[&](){return worker->isConnected()&&worker->ecuFamily()==family&&worker->diagnosticMode()==MemsDiagnosticMode::Normal&&EcuCommunicationLog::currentPath()==origin&&fresh();};
+    int mapReference=-1;
+    const QStringList mapReferences{
+        tb("Référence non établie","Reference not established","Referenz nicht nachgewiesen","Riferimento non stabilito","Referencia no establecida","Referência não estabelecida","Referentie niet vastgesteld","基準未確定"),
+        QStringLiteral("R17LTI20 MILE1"),QStringLiteral("R17LTI20 MILE2"),QStringLiteral("R17LTI20 MILE3"),
+        QStringLiteral("R17LTI20 AUTO MILE1"),QStringLiteral("R17LTI20 AUTO MILE2"),QStringLiteral("R17LTI20 AUTO MILE3")};
+    const int referenceLow[]={0,37,34,34,37,34,33};
+    const int referenceHigh[]={0,52,48,41,52,48,41};
+    if(mapTest){
+        bool chosen=false;
+        const auto reference=QInputDialog::getItem(parent,title,
+            tb("Référence TestBook exacte du véhicule, uniquement si confirmée. Ne pas deviner la tranche MILE.","Exact vehicle TestBook reference, only if confirmed. Do not guess the MILE band.","Exakte TestBook-Fahrzeugreferenz nur bei Bestätigung. MILE-Bereich nicht raten.","Riferimento TestBook esatto del veicolo solo se confermato. Non indovinare la fascia MILE.","Referencia TestBook exacta del vehículo solo si está confirmada. No adivinar el tramo MILE.","Referência TestBook exata do veículo apenas se confirmada. Não adivinhar a faixa MILE.","Exacte TestBook-voertuigreferentie alleen indien bevestigd. MILE-klasse niet gokken.","車両のTestBook基準が確認済みの場合のみ選択。MILE区分を推測しない。"),
+            mapReferences,0,false,&chosen);
+        if(!chosen||!ready())return;
+        mapReference=mapReferences.indexOf(reference);
+        if(mapReference<0||mapReference>=7)return;
+    }
     const auto instructions=mapTest?
         tb("Véhicule immobilisé, frein serré, point mort ou P, zone ventilée. Moteur au ralenti, pédale relâchée. Après acquisition du ralenti, démarrer la mesure transitoire puis effectuer une brève accélération adaptée au véhicule et relâcher. Ne jamais dépasser le régime autorisé. Le test relève le passage éventuel au-dessus de 3500 tr/min et les pressions reçues, sans commander le moteur.",
            "Secure vehicle, parking brake, neutral or P, ventilated area. Engine idling, pedal released. After idle acquisition, start transient measurement, briefly accelerate within vehicle limits and release. Never exceed permitted engine speed. The test records any crossing of 3500 rpm and received pressures; no engine control.",
@@ -1746,6 +1762,17 @@ static void runLegacySensorObservation(QWidget *parent,MEMSInterface *worker,con
     if(mapTest){
         details=QStringLiteral("MAP idle: %1 | transient: %2 | RPM: %3 | DTC: %4").arg(rangeText(map.idle,QStringLiteral("kPa")),rangeText(map.pressure,QStringLiteral("kPa")),rangeText(map.rpm,QStringLiteral("rpm")),map.storedFault?QStringLiteral("1"):map.faultUnknown?QStringLiteral("--"):QStringLiteral("0"));
         if(accepted&&closedNow&&map.ready(now()))verdict=tb("Mesures transitoires reçues. Les limites constructeur propres au véhicule et les pointes internes non transmises ne sont pas certifiées.","Transient readings received. Vehicle-specific OEM limits and untransmitted internal peaks are not certified.","Übergangswerte empfangen. Fahrzeugspezifische Herstellergrenzen und nicht übertragene interne Spitzen sind nicht bestätigt.","Misure transitorie ricevute. Limiti specifici del costruttore e picchi interni non trasmessi non certificati.","Medidas transitorias recibidas. Límites específicos del fabricante y picos internos no transmitidos no certificados.","Medições transientes recebidas. Limites específicos do fabricante e picos internos não transmitidos não certificados.","Overgangswaarden ontvangen. Voertuigspecifieke fabrieksgrenzen en niet-verzonden interne pieken niet gecertificeerd.","過渡値受信。車種別基準値と未送信の内部ピークは未確認。");
+        if(mapReference>0){
+            details+=QStringLiteral("\n%1: %2–%3 kPa").arg(mapReferences.at(mapReference)).arg(referenceLow[mapReference]).arg(referenceHigh[mapReference]);
+            if(accepted&&closedNow&&map.ready(now())&&map.idle.count>=3&&!map.storedFault&&!map.faultUnknown){
+                const bool within=map.idle.low>=referenceLow[mapReference]&&map.idle.high<=referenceHigh[mapReference];
+                details+=QStringLiteral("\n")+ (within?
+                    tb("Toutes les mesures reçues au ralenti sont dans la plage de référence.","All received idle readings are within the reference range.","Alle empfangenen Leerlaufwerte liegen im Referenzbereich.","Tutte le misure al minimo ricevute rientrano nel riferimento.","Todas las medidas recibidas al ralentí están en el intervalo de referencia.","Todas as medições recebidas ao ralenti estão no intervalo de referência.","Alle ontvangen stationaire waarden liggen binnen het referentiebereik.","受信したアイドル値はすべて基準範囲内。"):
+                    tb("Au moins une mesure reçue au ralenti est hors de la plage de référence.","At least one received idle reading is outside the reference range.","Mindestens ein empfangener Leerlaufwert liegt außerhalb des Referenzbereichs.","Almeno una misura al minimo ricevuta è fuori riferimento.","Al menos una medida recibida al ralentí está fuera del intervalo de referencia.","Pelo menos uma medição recebida ao ralenti está fora do intervalo de referência.","Minstens één ontvangen stationaire waarde ligt buiten het referentiebereik.","受信アイドル値の少なくとも一つが基準範囲外。"));
+            }else{
+                details+=QStringLiteral("\n")+tbIncomplete();
+            }
+        }
     }else{
         const auto sensorText=[&](const Range &r,unsigned missing,unsigned invalid,unsigned dtc){
             const auto fault=r.stored?tb("Défaut mémorisé reçu","Stored fault received","Gespeicherter Fehler empfangen","Guasto memorizzato ricevuto","Fallo memorizado recibido","Falha memorizada recebida","Opgeslagen fout ontvangen","記憶故障受信"):
