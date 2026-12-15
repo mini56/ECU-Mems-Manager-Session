@@ -208,6 +208,8 @@ small{color:#aebcc5}
 <h2 id="chapter-15">15. Opciones</h2>
 <p>Permite seleccionar interfaz serie, unidades de temperatura, tema, idioma y acceso directo del escritorio. El programa puede mantener el acceso directo automáticamente.</p>
 
+<h3 id="ecu-fault-audible-alarm">Alarma sonora de fallos de la ECU</h3>
+<p>En Opciones, marcar o desmarcar «Activar alarma sonora ante nuevos fallos de la ECU» y confirmar con OK. Activada por defecto, la preferencia se conserva al reiniciar y se aplica sin reconectar la ECU. Un fallo nuevo confirmado genera una señal; los fallos presentes al conectar sirven de referencia y los fallos sin cambios no generan señales repetidas. Los testigos, avisos visuales, lecturas y registros de fallos siguen activos. Cancelar conserva el ajuste anterior.</p>
 <h2 id="chapter-16">16. Temas</h2>
 <p>Claro utiliza fondos y relojes claros. Oscuro utiliza fondos oscuros y texto, agujas y tablas de alto contraste, conservando la legibilidad de las advertencias.</p>
 <p>Confirme el cambio de tema o idioma en Opciones: Manager se reinicia automáticamente. Se solicita confirmación si hay una ECU conectada o una grabación activa.</p>

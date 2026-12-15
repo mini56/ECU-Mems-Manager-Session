@@ -222,6 +222,8 @@ small{color:#aebcc5}
 <h2 id="chapter-15">15. Options</h2>
 <p>Les Options regroupent le port série, les unités de température, le thème, la langue et les réglages d’intégration au bureau. La création et le maintien du raccourci Bureau peuvent également être activés.</p>
 
+<h3 id="ecu-fault-audible-alarm">Alarme sonore des défauts ECU</h3>
+<p>Dans Options, cocher ou décocher « Activer l’alarme sonore en cas de nouveau défaut ECU », puis valider par OK. Activée par défaut, cette préférence est conservée au redémarrage et s’applique sans reconnecter le calculateur. Un nouveau défaut confirmé déclenche un signal sonore ; les défauts déjà présents à la connexion servent de référence et un défaut inchangé ne déclenche pas de signal répété. Les voyants, alertes visuelles, lectures et enregistrements des défauts restent actifs lorsque le son est désactivé. Annuler conserve le réglage précédent.</p>
 <h2 id="chapter-16">16. Thèmes</h2>
 <p><b>Clair :</b> interface et cadrans clairs.</p>
 <p><b>Sombre :</b> interface sombre et cadrans sombres avec textes, graduations et aiguilles contrastés. Les tableaux sont adaptés afin de conserver une bonne lisibilité.</p>

@@ -1693,6 +1693,25 @@ bool verifyUi(MainWindow &window)
     ok=check(window.findChild<QTimer*>(QStringLiteral("statusRefreshTimer"))!=nullptr,
              "Status refresh remains connected after moving the recording editor")&&ok;
     OptionsDialog *options=window.findChild<OptionsDialog*>();
+    auto *faultAlarm=options?options->findChild<QCheckBox*>(QStringLiteral("faultAudibleAlarmCheckbox")):nullptr;
+    ok=check(faultAlarm&&faultAlarm->text()==I18n::text(6110)&&
+             faultAlarm->toolTip()==I18n::text(6111)&&!faultAlarm->toolTip().isEmpty(),
+             "Audible ECU fault alarm control and translated help")&&ok;
+    if(faultAlarm&&options){
+        const bool saved=options->faultAlarmEnabled();
+        options->show();
+        QCoreApplication::processEvents();
+        ok=check(faultAlarm->isVisibleTo(options)&&faultAlarm->isChecked()==saved,
+                 "Audible alarm shows the stored preference")&&ok;
+        faultAlarm->setChecked(!saved);
+        ok=check(options->faultAlarmEnabled()==saved,"Alarm edit requires OK")&&ok;
+        options->reject();
+        options->show();
+        QCoreApplication::processEvents();
+        ok=check(faultAlarm->isChecked()==saved&&options->faultAlarmEnabled()==saved,
+                 "Cancel restores audible alarm preference")&&ok;
+        options->hide();
+    }
     QCheckBox *autoHide=options?options->findChild<QCheckBox*>(
         QStringLiteral("taskbarAutoHideCheckbox")):nullptr;
     QLabel *explanation=options?options->findChild<QLabel*>(

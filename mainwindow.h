@@ -197,6 +197,7 @@ private:
     SummaryTab *m_summaryTab;
     DiagnosticPanel *m_diagnosticPanel;
     OptionsDialog *m_options;
+    void notifyNewEcuFault();
     QMessageBox *m_pleaseWaitBox;
     HelpViewer *m_helpViewerDialog;
 

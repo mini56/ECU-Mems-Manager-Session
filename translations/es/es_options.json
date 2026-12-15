@@ -8,5 +8,7 @@
   "6106": "Idioma:",
   "6107": "Crear y mantener un acceso directo en el Escritorio",
   "6108": "El acceso directo se crea inmediatamente después de la confirmación. Si se elimina, el programa lo volverá a crear automáticamente en el siguiente inicio.",
-  "6109": "El puerto COM y el adaptador serie USB se detectan automáticamente; también puede introducirlos manualmente."
+  "6109": "El puerto COM y el adaptador serie USB se detectan automáticamente; también puede introducirlos manualmente.",
+  "6110": "Activar alarma sonora ante nuevos fallos de la ECU",
+  "6111": "Se emite una señal al detectar un nuevo fallo confirmado de la ECU. Los fallos presentes al conectar sirven de referencia; un fallo sin cambios no genera señales repetidas. Desactivar la opción no modifica los testigos ni los avisos visuales."
 }

@@ -203,6 +203,8 @@ small{color:#aebcc5}
 <h2 id="chapter-15">15. Opções</h2>
 <p>As opções incluem porta série, unidades de temperatura, tema, idioma e atalho no ambiente de trabalho. O atalho pode ser criado e mantido automaticamente.</p>
 
+<h3 id="ecu-fault-audible-alarm">Alarme sonoro de avarias da ECU</h3>
+<p>Em Opções, selecionar ou desmarcar «Ativar alarme sonoro para novas avarias da ECU» e confirmar com OK. Ativa por predefinição, a preferência é mantida após reiniciar e aplica-se sem voltar a ligar a ECU. Uma nova avaria confirmada gera um sinal; as avarias presentes na ligação servem de referência e as inalteradas não geram sinais repetidos. Os indicadores, avisos visuais, leituras e registos de avarias permanecem ativos. Cancelar mantém a definição anterior.</p>
 <h2 id="chapter-16">16. Temas</h2>
 <p>Claro utiliza fundo e mostradores claros. Escuro utiliza fundo escuro com texto, agulhas e tabelas de alto contraste, mantendo os avisos legíveis.</p>
 <p>Confirme a alteração de tema ou idioma nas Opções: Manager reinicia automaticamente. É solicitada confirmação se uma ECU estiver ligada ou uma gravação estiver ativa.</p>

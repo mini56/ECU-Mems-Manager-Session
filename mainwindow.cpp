@@ -2264,7 +2264,7 @@ void MainWindow::displayDiagnosticReceipt(MemsEcuFamily sampleFamily,
       if(faultRead){
       const auto packet=MemsStructuredSample::diagnosticPayload(values.value(QStringLiteral("faults_raw")));
       if(Mems2JProtocol::updateFaultAlertBaseline(packet,complete,&m_previousStructuredFaults,&m_previousStructuredFaultsValid)){
-        QApplication::beep();QApplication::alert(this,3000);
+        notifyNewEcuFault();
       }
       }
       // The 2J general lamp was updated with the component lamps by
@@ -2273,8 +2273,7 @@ void MainWindow::displayDiagnosticReceipt(MemsEcuFamily sampleFamily,
       QSet<QString> currentFaults;
       for(const auto &fault:faults)currentFaults.insert(fault);
       if(m_previousStructuredFaultsValid&&!(currentFaults-m_previousStructuredFaults).isEmpty()){
-        QApplication::beep();
-        QApplication::alert(this,3000);
+        notifyNewEcuFault();
       }
       // Only a complete fault read can establish that a fault disappeared.
       // Preserve a valid baseline across truncated responses, recording new
@@ -2357,8 +2356,7 @@ void MainWindow::displayDiagnosticReceipt(MemsEcuFamily sampleFamily,
     updateAdditionalErrors(this,true,&naEvidence);
     m_previousStructuredFaultsValid=false;
     if(m_faultAlertHistory.observe(naEvidence)){
-      QApplication::beep();
-      QApplication::alert(this,3000);
+      notifyNewEcuFault();
     }
     for(QObject *g:{static_cast<QObject*>(m_ui->m_throttle_pos),static_cast<QObject*>(m_ui->m_idle_position),
         static_cast<QObject*>(m_ui->e_idle_error),static_cast<QObject*>(m_ui->m_short_term_correction),
@@ -2701,8 +2699,7 @@ void MainWindow::displayDiagnosticReceipt(MemsEcuFamily sampleFamily,
   const quint32 currentFaultMask=(quint32)fault0|((quint32)fault1<<8)|
       ((quint32)fault2<<16)|(quint32(extraFaults)<<24)|dtc4Flags;
   if(m_faultAlertHistory.observe(naEvidence,data)){
-    QApplication::beep();
-    QApplication::alert(this,3000);
+    notifyNewEcuFault();
   }
 
  m_ui->m_RPMSensor->setChecked(measurementValid && (data->uk3) != 0);
@@ -3122,10 +3119,19 @@ void MainWindow::displayDiagnosticReceipt(MemsEcuFamily sampleFamily,
  * serial device, timer interval, gauge settings, and
  * correction factors.
  */
+void MainWindow::notifyNewEcuFault()
+{
+  // Preserve all qualified fault detection/baseline updates and visual
+  // notification, even when the user has muted the audible alert.
+  if(m_options->faultAlarmEnabled())QApplication::beep();
+  QApplication::alert(this,3000);
+}
+
 void MainWindow::onEditOptionsClicked()
 {
   // if the user doesn't cancel the options dialog...
   const auto previousUnits=m_options->getTemperatureUnits();
+  const bool previousFaultAlarm=m_options->faultAlarmEnabled();
   if (m_options->exec() == QDialog::Accepted)
   {
     if (m_options->getThemeChanged() || m_options->getLanguageChanged())
@@ -3143,6 +3149,11 @@ void MainWindow::onEditOptionsClicked()
       refreshOfflineEcuPresentation();
       return;
     }
+    // A sound-only change is immediate, including in an active session.
+    // Do not reset gauges or reconnect the ECU for this preference.
+    if(previousFaultAlarm!=m_options->faultAlarmEnabled() &&
+       previousUnits==m_options->getTemperatureUnits() &&
+       !m_options->getSerialDeviceChanged() && !m_options->defaultEcuChanged())return;
     if(!m_offlineEcu.isEmpty())clearOfflineEcuPresentation();
     TemperatureUnits tempUnits = m_options->getTemperatureUnits();
 	LambdaScale LScale= m_options->getLambdaScale();

@@ -8,5 +8,7 @@
   "6106": "Idioma:",
   "6107": "Criar e manter um atalho no Ambiente de Trabalho",
   "6108": "O atalho é criado imediatamente após a confirmação. Se for eliminado, o software irá recriá-lo automaticamente no próximo arranque.",
-  "6109": "A porta COM e o adaptador série USB são detetados automaticamente; a introdução manual continua disponível."
+  "6109": "A porta COM e o adaptador série USB são detetados automaticamente; a introdução manual continua disponível.",
+  "6110": "Ativar alarme sonoro para novas avarias da ECU",
+  "6111": "É emitido um sinal ao detetar uma nova avaria confirmada da ECU. As avarias presentes na ligação servem de referência; uma avaria inalterada não gera sinais repetidos. Desativar a opção não altera os indicadores nem os avisos visuais."
 }

@@ -44,6 +44,7 @@ void OptionsDialog::showEvent(QShowEvent *event)
   const bool connectionInProgress =
       owner && owner->property("ecuConnectInProgress").toBool();
   m_defaultEcuBox->setCurrentIndex(m_defaultEcuBox->findData(m_defaultEcu));
+  m_faultAlarmBox->setChecked(m_faultAlarmEnabled);
   if (m_serialDeviceLabel)
     m_serialDeviceLabel->setEnabled(!connectionInProgress);
   if (m_serialDeviceBox)
@@ -91,6 +92,10 @@ void OptionsDialog::updateAppearance(bool dark)
             "QPushButton:hover{border-color:#f07800;}"));
     if(m_desktopShortcutBox)
         m_desktopShortcutBox->setStyleSheet(QStringLiteral(
+            "QCheckBox{color:%1;background:transparent;}")
+                .arg(dark?QStringLiteral("#e7ecef"):QStringLiteral("#202936")));
+    if(m_faultAlarmBox)
+        m_faultAlarmBox->setStyleSheet(QStringLiteral(
             "QCheckBox{color:%1;background:transparent;}")
                 .arg(dark?QStringLiteral("#e7ecef"):QStringLiteral("#202936")));
     if(m_taskbarAutoHideBox)
@@ -271,6 +276,11 @@ void OptionsDialog::setupWidgets()
   preferenceWarning->setWordWrap(true);
   m_grid->addWidget(preferenceWarning,row++,0,1,2);
 
+  m_faultAlarmBox=new QCheckBox(I18n::text(6110),this);
+  m_faultAlarmBox->setObjectName(QStringLiteral("faultAudibleAlarmCheckbox"));
+  m_faultAlarmBox->setChecked(m_faultAlarmEnabled);
+  m_faultAlarmBox->setToolTip(I18n::text(6111));
+  m_grid->addWidget(m_faultAlarmBox,row++,0,1,2);
   m_grid->addWidget(m_desktopShortcutBox, row++, 0, 1, 2);
 
   // The Windows taskbar is a system-wide setting, so the explanation is
@@ -366,6 +376,7 @@ void OptionsDialog::accept()
       return;
   }
   m_taskbarAutoHide=requestedAutoHide;
+  m_faultAlarmEnabled=m_faultAlarmBox->isChecked();
   const QString chosenEcu=m_defaultEcuBox->currentData().toString();
   m_defaultEcuChanged=m_defaultEcu!=chosenEcu;
   m_defaultEcu=chosenEcu;
@@ -403,6 +414,7 @@ void OptionsDialog::readSettings()
   m_languageChanged = false;
   m_desktopShortcut = settings.value(m_settingDesktopShortcut, false).toBool();
   m_taskbarAutoHide = settings.value(QStringLiteral("TaskbarAutoHide"), false).toBool();
+  m_faultAlarmEnabled = settings.value(QStringLiteral("FaultAudibleAlarm"), true).toBool();
   m_defaultEcu=settings.value(QStringLiteral("DefaultEcu"),QStringLiteral("1.9")).toString();
   if(!QStringList{QStringLiteral("1.3"),QStringLiteral("1.6"),QStringLiteral("1.9"),QStringLiteral("2J"),QStringLiteral("3")}.contains(m_defaultEcu))
       m_defaultEcu=QStringLiteral("1.9");
@@ -426,6 +438,7 @@ void OptionsDialog::writeSettings()
   settings.setValue("LanguageConfigured", true);
   settings.setValue(m_settingDesktopShortcut, m_desktopShortcut);
   settings.setValue(QStringLiteral("TaskbarAutoHide"), m_taskbarAutoHide);
+  settings.setValue(QStringLiteral("FaultAudibleAlarm"),m_faultAlarmEnabled);
   settings.setValue(QStringLiteral("DefaultEcu"),m_defaultEcu);
 
   settings.endGroup();

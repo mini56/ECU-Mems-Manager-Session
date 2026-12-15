@@ -8,5 +8,7 @@
   "6106": "Sprache:",
   "6107": "Desktop-Verknüpfung erstellen und beibehalten",
   "6108": "Die Verknüpfung wird unmittelbar nach der Bestätigung erstellt. Wird sie gelöscht, erstellt die Software sie beim nächsten Start automatisch neu.",
-  "6109": "COM-Anschluss und USB-Seriell-Adapter werden automatisch erkannt; die manuelle Eingabe bleibt möglich."
+  "6109": "COM-Anschluss und USB-Seriell-Adapter werden automatisch erkannt; die manuelle Eingabe bleibt möglich.",
+  "6110": "Akustischen Alarm bei neuen ECU-Fehlern aktivieren",
+  "6111": "Ein Signal ertönt bei einem neu erkannten bestätigten ECU-Fehler. Bereits beim Verbinden vorhandene Fehler bilden die Referenz; unveränderte Fehler lösen keine wiederholten Signale aus. Das Deaktivieren ändert weder Kontrollleuchten noch visuelle Warnungen."
 }

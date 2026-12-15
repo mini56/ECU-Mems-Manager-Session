@@ -203,6 +203,8 @@ small{color:#aebcc5}
 <h2 id="chapter-15">15. Optionen</h2>
 <p>Optionen umfassen seriellen Port, Temperatureinheiten, Darstellung, Sprache und Desktop-Verknüpfung. Die Verknüpfung kann automatisch erstellt und gepflegt werden.</p>
 
+<h3 id="ecu-fault-audible-alarm">Akustischer ECU-Fehleralarm</h3>
+<p>Unter Optionen „Akustischen Alarm bei neuen ECU-Fehlern aktivieren“ ein- oder ausschalten und mit OK bestätigen. Standardmäßig aktiviert; die Einstellung bleibt nach einem Neustart erhalten und gilt ohne erneute ECU-Verbindung. Ein neuer bestätigter Fehler löst ein Signal aus. Bereits beim Verbinden vorhandene Fehler bilden die Referenz; unveränderte Fehler lösen keine wiederholten Signale aus. Kontrollleuchten, visuelle Warnungen, Fehlerabfragen und Protokollierung bleiben aktiv. Abbrechen behält die vorherige Einstellung bei.</p>
 <h2 id="chapter-16">16. Darstellung</h2>
 <p>Hell verwendet helle Flächen und Instrumente. Dunkel verwendet dunkle Hintergründe mit kontrastreichen Beschriftungen, Zeigern und Tabellen. Warnungen bleiben gut sichtbar.</p>
 <p>Bestätigen Sie den Wechsel der Darstellung oder Sprache in den Optionen: Manager startet automatisch neu. Bei verbundenem Steuergerät oder laufender Aufzeichnung ist eine Bestätigung erforderlich.</p>

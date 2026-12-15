@@ -205,6 +205,8 @@ small{color:#aebcc5}
 <h2 id="chapter-15">15. Opzioni</h2>
 <p>Le opzioni includono porta seriale, unità di temperatura, tema, lingua e collegamento sul desktop. Il collegamento può essere mantenuto automaticamente.</p>
 
+<h3 id="ecu-fault-audible-alarm">Allarme acustico guasti ECU</h3>
+<p>In Opzioni selezionare o deselezionare «Attiva allarme acustico per nuovi guasti ECU», quindi confermare con OK. Attiva per impostazione predefinita, la preferenza viene conservata al riavvio e si applica senza riconnettere la centralina. Un nuovo guasto confermato genera un segnale; i guasti già presenti alla connessione costituiscono il riferimento e quelli invariati non generano segnali ripetuti. Spie, avvisi visivi, letture e registrazione guasti rimangono attivi. Annulla mantiene l’impostazione precedente.</p>
 <h2 id="chapter-16">16. Temi</h2>
 <p>Chiaro usa sfondi e strumenti chiari. Scuro usa sfondi scuri e scritte, lancette e tabelle ad alto contrasto, mantenendo leggibili gli avvisi.</p>
 <p>Confermare il cambio di tema o lingua nelle Opzioni: Manager si riavvia automaticamente. È richiesta conferma se una centralina è collegata o la registrazione è attiva.</p>

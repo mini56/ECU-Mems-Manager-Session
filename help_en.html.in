@@ -222,6 +222,8 @@ small{color:#aebcc5}
 <h2 id="chapter-15">15. Options</h2>
 <p>Options include the serial device, temperature units, interface theme, language and Desktop-shortcut settings. The Desktop shortcut can be created and maintained automatically.</p>
 
+<h3 id="ecu-fault-audible-alarm">Audible ECU fault alarm</h3>
+<p>In Options, tick or untick “Enable audible alarm for new ECU faults”, then select OK. Enabled by default, this preference is retained after restart and applies without reconnecting the ECU. A new confirmed fault triggers a sound; faults already present at connection form the baseline and unchanged faults do not trigger repeated sounds. Warning lamps, visual alerts, fault readings and logging remain active when sound is disabled. Cancel retains the previous setting.</p>
 <h2 id="chapter-16">16. Themes</h2>
 <p><b>Light:</b> light interface and gauge faces.</p>
 <p><b>Dark:</b> dark interface and gauge faces with high-contrast text, graduations and needles. Tables are also adapted for readability.</p>

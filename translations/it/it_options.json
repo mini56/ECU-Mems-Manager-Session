@@ -8,5 +8,7 @@
   "6106": "Lingua:",
   "6107": "Crea e mantieni un collegamento sul desktop",
   "6108": "Il collegamento viene creato immediatamente dopo la conferma. Se viene eliminato, il software lo ricreerà automaticamente al successivo avvio.",
-  "6109": "La porta COM e l'adattatore seriale USB vengono rilevati automaticamente; è possibile anche inserirli manualmente."
+  "6109": "La porta COM e l'adattatore seriale USB vengono rilevati automaticamente; è possibile anche inserirli manualmente.",
+  "6110": "Attiva allarme acustico per nuovi guasti ECU",
+  "6111": "Un segnale acustico viene emesso quando viene rilevato un nuovo guasto ECU confermato. I guasti già presenti alla connessione costituiscono il riferimento; i guasti invariati non generano segnali ripetuti. Disattivare l’opzione non modifica spie o avvisi visivi."
 }

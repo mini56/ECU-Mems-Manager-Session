@@ -8,5 +8,7 @@
   "6106": "Taal:",
   "6107": "Een snelkoppeling op het bureaublad maken en behouden",
   "6108": "De snelkoppeling wordt direct na bevestiging gemaakt. Als deze wordt verwijderd, maakt het programma deze bij de volgende start automatisch opnieuw aan.",
-  "6109": "De COM-poort en USB-seriële adapter worden automatisch gedetecteerd; handmatige invoer blijft mogelijk."
+  "6109": "De COM-poort en USB-seriële adapter worden automatisch gedetecteerd; handmatige invoer blijft mogelijk.",
+  "6110": "Geluidsalarm bij nieuwe ECU-storingen inschakelen",
+  "6111": "Bij een nieuwe bevestigde ECU-storing klinkt een signaal. Storingen die bij verbinding al aanwezig zijn, vormen de referentie; ongewijzigde storingen geven geen herhaalde signalen. Uitschakelen verandert de controlelampjes en visuele waarschuwingen niet."
 }

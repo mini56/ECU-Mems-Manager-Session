@@ -33,6 +33,7 @@ public:
     QString getLanguage() const { return m_language; }
     bool getLanguageChanged() const { return m_languageChanged; }
     bool getTaskbarAutoHide() const { return m_taskbarAutoHide; }
+    bool faultAlarmEnabled() const { return m_faultAlarmEnabled; }
     QString defaultEcu() const { return m_defaultEcu; }
     bool defaultEcuChanged() const { return m_defaultEcuChanged; }
 
@@ -61,6 +62,7 @@ private:
     bool m_defaultEcuChanged=false;
     QCheckBox *m_desktopShortcutBox;
     QCheckBox *m_taskbarAutoHideBox;
+    QCheckBox *m_faultAlarmBox=nullptr;
     QLabel *m_taskbarExplanation;
 
     QFrame *m_horizontalLineA;
@@ -79,6 +81,7 @@ private:
     bool m_languageChanged;
     bool m_desktopShortcut;
     bool m_taskbarAutoHide=false;
+    bool m_faultAlarmEnabled=true;
 
     bool m_serialDeviceChanged;
 

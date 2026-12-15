@@ -8,5 +8,7 @@
   "6106": "Langue :",
   "6107": "Créer et maintenir un raccourci sur le Bureau",
   "6108": "Le raccourci est créé immédiatement après validation. S'il est supprimé, le logiciel le recréera automatiquement au prochain démarrage.",
-  "6109": "Le port COM et l'adaptateur série USB sont détectés automatiquement ; la saisie manuelle reste possible."
+  "6109": "Le port COM et l'adaptateur série USB sont détectés automatiquement ; la saisie manuelle reste possible.",
+  "6110": "Activer l’alarme sonore en cas de nouveau défaut ECU",
+  "6111": "Un signal sonore est émis à la détection d’un nouveau défaut ECU confirmé. Les défauts déjà présents à la connexion servent de référence ; aucun signal répété pour un défaut inchangé. Désactiver cette option ne modifie ni les voyants ni les alertes visuelles."
 }
