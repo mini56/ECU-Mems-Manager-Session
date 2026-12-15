@@ -1449,7 +1449,10 @@ void MEMSInterface::serviceLegacySignalRead(bool engineStopped)
             received=guardedMemsTestActuator(static_cast<actuator_cmd>(commands.on),&reply);
             // Existing timed output convention: up to one second; no polling
             // and no event processing while the worker owns the transaction.
-            if(received){
+            // DAVP0003 checks a zero response for EF/DA/DB. Do not
+            // retry automatically or treat a nonzero response as success.
+            const bool injectorGroup=output>=8&&output<=10;
+            if(received&&(!injectorGroup||reply==0)){
                 QElapsedTimer hold;hold.start();
                 while(hold.elapsed()<1000&&!stop())QThread::msleep(25);
             }
@@ -1475,6 +1478,7 @@ void MEMSInterface::serviceLegacySignalRead(bool engineStopped)
         report.insert(QStringLiteral("received"),received);
         report.insert(QStringLiteral("off_received"),offReceived);
         report.insert(QStringLiteral("released"),released);
+        report.insert(QStringLiteral("response_accepted"),received&&((output<8||output>10)||reply==0));
         report.insert(QStringLiteral("interrupted"),interrupted);
         if(received)report.insert(QStringLiteral("reply"),int(reply));
         if(offReceived)report.insert(QStringLiteral("off_reply"),int(offReply));

@@ -220,8 +220,8 @@ struct LegacyIdleObservation {
         return !interrupted&&receipts>=3&&last-first>=5000&&now>=last&&now-last<=3000;
     }
 };
-// Existing ROSCO actuator codes only; index 1 is the collective F7 test.
-// No cylinder or MPI bank assignment is inferred from that response.
+// ROSCO historical outputs plus TestBook DDBC4101 (DAVP0003) and DDBC5922.
+// Group labels describe the documented GMPI layout, not a firmware whitelist.
 struct LegacyOutputCommands {unsigned on,off;};
 inline LegacyOutputCommands legacyOutputCommands(int output){
     switch(output){
@@ -230,6 +230,10 @@ inline LegacyOutputCommands legacyOutputCommands(int output){
     case 3:return {0x1e,0x0e};
     case 4:return {0x19,0x09};
     case 5:return {0x18,0x08};
+    case 8:return {0xef,0xf4}; // MPI, all injectors (DDBC4101)
+    case 9:return {0xda,0xf4}; // GMPI group 1: cylinders 1 and 4
+    case 10:return {0xdb,0xf4}; // GMPI group 2: cylinders 2 and 3
+    case 11:return {0x30,0x20}; // DDBC5922 base 32 + 16 / base 32
     default:return {0,0};
     }
 }

@@ -406,6 +406,11 @@ int main(){
     assert(legacyOutputCommands(4).on==0x19&&legacyOutputCommands(4).off==0x09);
     assert(legacyOutputCommands(5).on==0x18&&legacyOutputCommands(5).off==0x08);
     assert(legacyOutputCommands(0).on==0&&legacyOutputCommands(6).on==0);
+    assert(legacyOutputCommands(8).on==0xef&&legacyOutputCommands(8).off==0xf4);
+    assert(legacyOutputCommands(9).on==0xda&&legacyOutputCommands(9).off==0xf4);
+    assert(legacyOutputCommands(10).on==0xdb&&legacyOutputCommands(10).off==0xf4);
+    assert(legacyOutputCommands(11).on==0x30&&legacyOutputCommands(11).off==0x20);
+    assert(legacyOutputCommands(12).on==0);
     assert(legacyHotCommand(6)==0x89&&legacyHotCommand(7)==0x8a&&legacyHotCommand(5)==0);
     LegacyHotSample hotSample;hotSample.valid=true;hotSample.rpm=800;hotSample.coolant=145;hotSample.contact=0;hotSample.hot=35;
     assert(legacyHotReady(hotSample));

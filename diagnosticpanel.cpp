@@ -2014,7 +2014,7 @@ static void runLegacyHotAdjustment(QWidget *parent,MEMSInterface *worker,const Q
     QMessageBox::information(parent,title,result);
 }
 template<typename Fresh>
-static void runLegacyOutput(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh,bool currentTest)
+static void runLegacyOutput(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh,bool currentTest,bool lampTest=false)
 {
     if(!worker||!fresh()||!worker->legacySignalReadAvailable())return;
     const auto family=worker->ecuFamily();
@@ -2033,6 +2033,22 @@ static void runLegacyOutput(QWidget *parent,MEMSInterface *worker,const QString 
         name=QInputDialog::getItem(parent,title,tb("Sortie réellement présente","Output actually fitted","Vorhandener Ausgang","Uscita presente","Salida presente","Saída presente","Aanwezige uitgang","実装出力"),labels,0,false,&ok);
         if(!ok||labels.indexOf(name)<0||!ready())return;
         output=labels.indexOf(name)+2;
+    }else if(lampTest){
+        const QStringList lamps={
+            tb("Témoin moteur (MIL)","Engine warning lamp (MIL)","Motorkontrollleuchte (MIL)","Spia motore (MIL)","Testigo motor (MIL)","Luz do motor (MIL)","Motorstoringslamp (MIL)","エンジン警告灯（MIL）"),
+            tb("Témoin température extérieure","Ambient temperature warning lamp","Außentemperatur-Warnleuchte","Spia temperatura esterna","Testigo temperatura exterior","Luz de temperatura exterior","Buitentemperatuurwaarschuwing","外気温警告灯")};
+        name=QInputDialog::getItem(parent,title,tb("Témoin réellement équipé à observer","Fitted warning lamp to observe","Vorhandene Warnleuchte beobachten","Spia presente da osservare","Testigo instalado a observar","Luz instalada a observar","Aanwezige lamp observeren","実装警告灯を観察"),lamps,0,false,&ok);
+        if(!ok||!lamps.contains(name)||!ready())return;
+        output=11;
+    }else{
+        const QStringList injectors={name,
+            tb("MPI — tous les injecteurs (EF)","MPI — all injectors (EF)","MPI — alle Injektoren (EF)","MPI — tutti gli iniettori (EF)","MPI — todos los inyectores (EF)","MPI — todos os injetores (EF)","MPI — alle injectoren (EF)","MPI — 全インジェクター (EF)"),
+            tb("GMPI — groupe 1 : cylindres 1 et 4 (DA)","GMPI — bank 1: cylinders 1 and 4 (DA)","GMPI — Gruppe 1: Zylinder 1 und 4 (DA)","GMPI — gruppo 1: cilindri 1 e 4 (DA)","GMPI — grupo 1: cilindros 1 y 4 (DA)","GMPI — grupo 1: cilindros 1 e 4 (DA)","GMPI — groep 1: cilinders 1 en 4 (DA)","GMPI — グループ1：1・4気筒 (DA)"),
+            tb("GMPI — groupe 2 : cylindres 2 et 3 (DB)","GMPI — bank 2: cylinders 2 and 3 (DB)","GMPI — Gruppe 2: Zylinder 2 und 3 (DB)","GMPI — gruppo 2: cilindri 2 e 3 (DB)","GMPI — grupo 2: cilindros 2 y 3 (DB)","GMPI — grupo 2: cilindros 2 e 3 (DB)","GMPI — groep 2: cilinders 2 en 3 (DB)","GMPI — グループ2：2・3気筒 (DB)")};
+        name=QInputDialog::getItem(parent,title,tb("Choisir le montage d'injection réellement présent","Select actual injection layout","Tatsächliche Einspritzanordnung wählen","Selezionare impianto iniezione effettivo","Elegir montaje de inyección real","Escolher montagem de injeção real","Werkelijke injectieopstelling kiezen","実際の噴射構成を選択"),injectors,0,false,&ok);
+        const int index=injectors.indexOf(name);
+        if(!ok||index<0||!ready())return;
+        output=index==0?1:7+index;
     }
     const auto precaution=tb("Moteur arrêté, véhicule immobilisé ou banc sécurisé, charge et câblage vérifiés, protection et coupure électrique indépendantes. Éloigner les pièces mobiles. Pour les injecteurs : alimentation carburant isolée et absence de carburant sous pression. Pour la mesure : pince CC externe sur un seul conducteur, enregistrer pendant l'impulsion. Ne pas modifier le câblage sous tension.",
         "Engine stopped, vehicle secured or safe bench, verified load and wiring, independent electrical protection and cutoff. Keep clear of moving parts. Injectors: isolate fuel supply and remove fuel pressure. Measurement: external DC clamp on one conductor, record during pulse. Do not change live wiring.",
@@ -2065,7 +2081,7 @@ static void runLegacyOutput(QWidget *parent,MEMSInterface *worker,const QString 
     deadline.start(20000);pending.exec();deadline.stop();
     if(!received)worker->cancelLegacySignalRead(token);
     const auto safe=tb("Vérifier physiquement la sortie et la sécuriser avant de reprendre.","Physically verify and secure output before resuming.","Ausgang vor Wiederaufnahme physisch prüfen und sichern.","Verificare fisicamente e mettere in sicurezza l'uscita.","Verificar físicamente y asegurar la salida antes de continuar.","Verificar fisicamente e proteger a saída antes de retomar.","Uitgang fysiek controleren en beveiligen voor hervatten.","再開前に出力を実際に確認し安全を確保。");
-    if(!received||!report.value("received").toBool()||!report.value("off_received").toBool()||!report.value("released").toBool()||report.value("interrupted").toBool()||!sameSession()){
+    if(!received||!report.value("received").toBool()||!report.value("response_accepted").toBool()||!report.value("off_received").toBool()||!report.value("released").toBool()||report.value("interrupted").toBool()||!sameSession()){
         QMessageBox::warning(parent,title,tbIncomplete()+QStringLiteral("\n")+safe);return;
     }
     const auto reply=tb("Réponse brute ECU","Raw ECU reply","ECU-Rohantwort","Risposta grezza ECU","Respuesta bruta ECU","Resposta bruta ECU","Ruw ECU-antwoord","ECU生応答")+QStringLiteral(": %1").arg(report.value("reply").toInt());
@@ -2075,13 +2091,22 @@ static void runLegacyOutput(QWidget *parent,MEMSInterface *worker,const QString 
         const double active=QInputDialog::getDouble(parent,title,tb("Courant réellement enregistré pendant l'impulsion (A). Annuler si absent.","Recorded current during pulse (A). Cancel if not measured.","Aufgezeichneter Strom während Impuls (A). Abbrechen falls nicht gemessen.","Corrente registrata durante impulso (A). Annullare se non misurata.","Corriente registrada durante impulso (A). Cancelar si no medida.","Corrente registada durante impulso (A). Cancelar se não medida.","Geregistreerde stroom tijdens puls (A). Annuleer indien niet gemeten.","パルス中実測電流 (A)。未測定なら取消。"),baseline,-500,500,3,&ok);
         if(!ok||!sameSession())return;
         result=QStringLiteral("I0=%1 A | I1=%2 A | ΔI=%3 A").arg(baseline,0,'f',3).arg(active,0,'f',3).arg(active-baseline,0,'f',3)+QStringLiteral("\n")+tb("Mesure externe ; aucune plage constructeur confirmée.","External measurement; no confirmed OEM range.","Externe Messung; kein bestätigter Herstellerbereich.","Misura esterna; nessun intervallo costruttore confermato.","Medición externa; sin intervalo confirmado del fabricante.","Medição externa; sem intervalo confirmado do fabricante.","Externe meting; geen bevestigd fabrieksbereik.","外部測定。確認済みメーカー範囲なし。");
+    }else if(lampTest){
+        const QStringList answers={
+            tb("Non observé","Not observed","Nicht beobachtet","Non osservato","No observado","Não observado","Niet waargenomen","未観察"),
+            tb("Allumage et extinction observés","On and off observed","Ein- und Ausschalten beobachtet","Accensione e spegnimento osservati","Encendido y apagado observados","Acender e apagar observados","In- en uitschakelen waargenomen","点灯・消灯を確認"),
+            tb("Cycle incomplet ou absent","Incomplete or absent cycle","Zyklus unvollständig oder fehlt","Ciclo incompleto o assente","Ciclo incompleto o ausente","Ciclo incompleto ou ausente","Onvolledige of ontbrekende cyclus","サイクル不完全・なし")};
+        result=QInputDialog::getItem(parent,title,name,answers,0,false,&ok);
+        if(!ok||!sameSession())return;
     }else{
-        const QStringList answers={tb("Non observé","Not observed","Nicht beobachtet","Non osservato","No observado","Não observado","Niet waargenomen","未観察"),tb("Clic entendu","Click heard","Klick gehört","Scatto udito","Clic oído","Clique ouvido","Klik gehoord","作動音あり"),tb("Aucun clic entendu","No click heard","Kein Klick gehört","Nessuno scatto udito","Sin clic oído","Sem clique ouvido","Geen klik gehoord","作動音なし")};
+        const QStringList answers={tb("Non observé","Not observed","Nicht beobachtet","Non osservato","No observado","Não observado","Niet waargenomen","未観察"),
+            tb("Tous les injecteurs sélectionnés ont cliqué","All selected injectors clicked","Alle gewählten Injektoren klickten","Tutti gli iniettori selezionati hanno scattato","Todos los inyectores seleccionados hicieron clic","Todos os injetores selecionados clicaram","Alle gekozen injectoren klikten","選択した全インジェクターの作動音あり"),
+            tb("Un ou plusieurs clics absents","One or more clicks missing","Ein oder mehrere Klicks fehlen","Uno o più scatti mancanti","Falta uno o más clics","Um ou mais cliques ausentes","Een of meer klikken ontbreken","作動音が一つ以上欠落")};
         result=QInputDialog::getItem(parent,title,tb("Observation auditive de la commande collective","Audible observation of collective command","Hörprüfung des Sammelbefehls","Osservazione acustica del comando collettivo","Observación auditiva de orden colectiva","Observação sonora do comando coletivo","Geluidswaarneming gezamenlijke opdracht","一括指令の作動音確認"),answers,0,false,&ok);
         if(!ok||!sameSession())return;
-        result+=QStringLiteral("\n")+tb("Aucune identification individuelle ou de groupe MPI.","No individual or MPI bank identification.","Keine Einzel- oder MPI-Gruppenzuordnung.","Nessuna identificazione individuale o gruppo MPI.","Sin identificación individual o de grupo MPI.","Sem identificação individual ou de grupo MPI.","Geen individuele of MPI-groepsidentificatie.","個別・MPIグループ識別なし。");
+        result+=QStringLiteral("\n")+name;
     }
-    EcuCommunicationLog::note(QStringLiteral("%1 output=%2 ").arg(currentTest?QStringLiteral("DDBC6901"):QStringLiteral("DDBC4101")).arg(output)+reply+QStringLiteral(" | ")+result);
+    EcuCommunicationLog::note(QStringLiteral("%1 output=%2 ").arg(currentTest?QStringLiteral("DDBC6901"):lampTest?QStringLiteral("DDBC5922 active"):QStringLiteral("DDBC4101")).arg(output)+reply+QStringLiteral(" | ")+result);
     QMessageBox::information(parent,title,name+QStringLiteral("\n")+reply+QStringLiteral("\n")+result);
 }
 template<typename Fresh>
@@ -2549,7 +2574,8 @@ void DiagnosticPanel::runTestBookSensor()
                 tb("Observation du témoin moteur","Engine warning lamp observation","Motorkontrollleuchte beobachten","Osservazione spia motore","Observación del testigo motor","Observação da luz do motor","Motorstoringslamp observeren","エンジン警告灯観察")+QStringLiteral(" — DDBC5922"),
                 tb("Test collectif des injecteurs","Collective injector test","Sammeltest Injektoren","Test collettivo iniettori","Prueba colectiva de inyectores","Teste coletivo de injetores","Gezamenlijke injectortest","インジェクター一括テスト")+QStringLiteral(" — DDBC4101"),
                 tb("Courant des actionneurs (pince externe)","Actuator current (external clamp)","Stellgliedstrom (externe Zange)","Corrente attuatori (pinza esterna)","Corriente de actuadores (pinza externa)","Corrente dos atuadores (pinça externa)","Actuatorstroom (externe tang)","アクチュエータ電流（外部クランプ）")+QStringLiteral(" — DDBC6901"),
-                tb("Réglage de la position à chaud","Hot idle position adjustment","Warmleerlaufposition einstellen","Regolazione posizione a caldo","Ajuste de posición en caliente","Ajuste da posição a quente","Warme stationairpositie afstellen","暖機アイドル位置調整")+QStringLiteral(" — DDBC5921")};
+                tb("Réglage de la position à chaud","Hot idle position adjustment","Warmleerlaufposition einstellen","Regolazione posizione a caldo","Ajuste de posición en caliente","Ajuste da posição a quente","Warme stationairpositie afstellen","暖機アイドル位置調整")+QStringLiteral(" — DDBC5921"),
+                tb("Test actif des témoins","Active warning lamp test","Aktiver Warnleuchtentest","Test attivo spie","Prueba activa de testigos","Teste ativo de luzes","Actieve waarschuwingslamptest","警告灯アクティブテスト")+QStringLiteral(" — DDBC5922")};
             bool chosen=false;
             const auto choice=QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
             if(chosen){
@@ -2567,6 +2593,7 @@ void DiagnosticPanel::runTestBookSensor()
                 else if(choices.indexOf(choice)==12||choices.indexOf(choice)==13)runLegacyContact(this,m_testBookWorker,choice,[this](){return diagnosticFresh();},choices.indexOf(choice)==13);
                 else if(choices.indexOf(choice)==14||choices.indexOf(choice)==15)runLegacyOutput(this,m_testBookWorker,choice,[this](){return diagnosticFresh();},choices.indexOf(choice)==15);
                 else if(choices.indexOf(choice)==16)runLegacyHotAdjustment(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
+                else if(choices.indexOf(choice)==17)runLegacyOutput(this,m_testBookWorker,choice,[this](){return diagnosticFresh();},false,true);
             }
             return;
         }
