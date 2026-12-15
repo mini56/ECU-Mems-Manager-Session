@@ -166,8 +166,10 @@ small{color:#aebcc5}
 <p>MILE1 / MILE2 / MILE3: menos de 16 km (10 milhas); entre 16 e 850 km (10 e 500 milhas), limites excluídos; mais de 850 km (500 milhas). Conversões do CD não exatas; em dúvida ou no limite, escolher referência desconhecida.</p>
 <h4 id="legacy-stepper">Motor passo a passo sem derivação — DDBC5704</h4>
 <p>Só quando atua diretamente na borboleta. Ignição ligada, motor parado, não tocar no pedal ou peças móveis. Três unidades de posição, retorno e libertação. Se não confirmados, não arrancar; desligar ignição e verificar posição. Não é o varrimento completo do fabricante.</p>
+<p>Os valores TPS inicial, no alvo e no retorno e as respetivas diferenças são apresentados separadamente. A ausência de variação é indicada sem diagnosticar avaria mecânica.</p>
 <h4 id="legacy-recurrence">Temperaturas após apagar erros — DAVP0011</h4>
 <p>Ignição ligada, motor parado, não arrancar. Após confirmação explícita, registar e apagar todos os erros memorizados; observar retorno durante 10 s. Bit não observado não prova ausência de avaria. Apagamento irreversível.</p>
+<p>Os quatro indicadores do procedimento são detalhados antes do apagamento e na última leitura, com número de observações e tempo até à primeira deteção recebida. Identificam-se líquido e admissão; combustível apenas quando a atribuição está demonstrada. Os restantes indicadores ficam não identificados. O tempo é de receção, não de deteção interna.</p>
 <h4 id="legacy-lambda">Sonda lambda</h4>
 <p>Motor quente ao ralenti, ventilação adequada. Tensão em mV durante pelo menos 5 s, extremos, malha aberta/fechada e estado de erro. Não aplicar limites MEMS 2J; variação não certifica sonda.</p>
 <h4 id="legacy-crank">Sinal da cambota</h4>
