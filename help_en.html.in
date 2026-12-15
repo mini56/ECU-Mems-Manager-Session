@@ -170,6 +170,28 @@ small{color:#aebcc5}
 <p><img src=":/help/images/Capture d’écran (898).png" width="550"></p>
 <p>Earlier illustration: the current layout and buttons may differ.</p>
 <p>The diagnostic report begins with identification, faults and checks, followed by sensors, injection, ignition, received actuator states, starting and conclusions. An asterisk (*) marks a stale measurement. The technical appendix retains readings, dates, references and raw data. Active test results remain in the session logs. Export report saves the same record as UTF-8 TXT in its original session folder. Reusing a name adds a suffix to preserve the earlier file.</p>
+<h3 id="chapter-testbook-legacy">TestBook guided tests — MEMS 1.3, 1.6 and 1.9</h3>
+<p>In Automatic diagnostics, select TestBook guided tests and choose a procedure. The button is disabled offline. Secure the vehicle, apply the parking brake, select neutral or P and ventilate. Do not drive during tests. Results are logged; missing readings or interruption are not a pass.</p>
+<h4 id="legacy-tps">Throttle potentiometer — DDBC5704</h4>
+<p>Ignition on, engine stopped. With pedal released, wait for a reading, slowly press fully and release. Select regular, irregular or no variation after the complete sweep. Compare received amplitude with 100 or 130 units only for the confirmed selected TestBook reference; otherwise no reference. Check supply and wiring if abnormal.</p>
+<h4 id="legacy-battery">Battery — DDBC3907</h4>
+<p>Ignition on, engine stopped. At least three readings over at least 500 ms; mean, minimum and maximum. Reference 11–16 V. Outside range, check supply and grounds with a multimeter; this does not certify battery condition.</p>
+<h4 id="legacy-pn">P/N switch — DDBC5703</h4>
+<p>Automatic transmission only, engine stopped, hold service brake. Confirm P, D then P and wait for stable readings at each position. Never force the interlock. Return to P even after interruption. Checks signal change, not polarity or mechanical adjustment.</p>
+<h4 id="legacy-temperature">Temperatures — DDBC5301</h4>
+<p>Ignition on. Read coolant, intake air, ambient and fuel temperatures when available; extrema and interpretable faults are separate. A plausible value does not certify the circuit.</p>
+<h4 id="legacy-map">MAP pressure — DDBC5101</h4>
+<p>Choose a confirmed reference or unknown. At idle with pedal released, wait for acquisition, start transient measurement, briefly accelerate within vehicle limits and release. The test seeks passage above 3500 rpm and return to closed throttle. Never exceed permitted speed. Confirmed transient thresholds: naturally aspirated maximum &gt;70 kPa, turbo &gt;90 kPa, minimum &lt;25 kPa for both. An unreceived peak does not prove a fault.</p>
+<h4 id="legacy-stepper">Non-bypass stepper — DDBC5704</h4>
+<p>Only for a stepper acting directly on the throttle. Ignition on, engine stopped, keep clear of pedal and moving parts. Three position counts, return and release. If return or release is unconfirmed, do not start; switch off ignition and check position. Not the full OEM scan.</p>
+<h4 id="legacy-recurrence">Temperatures after fault clearing — DAVP0011</h4>
+<p>Ignition on, engine stopped, do not start. After explicit confirmation all stored faults are recorded then cleared; observe recurrence for 10 s. An unobserved bit does not certify absence of a fault. Clearing cannot be undone.</p>
+<h4 id="legacy-lambda">Oxygen sensor</h4>
+<p>Warm engine idling, adequate ventilation. Voltage in mV over at least 5 s, extrema, open/closed loop and fault status. Do not apply MEMS 2J thresholds; voltage variation does not certify the sensor.</p>
+<h4 id="legacy-crank">Crankshaft signal</h4>
+<p>Ignition on, engine stopped. Start acquisition, make a normal start attempt; if the engine does not start, release the starter within 3 s. Confirm the attempt immediately. RPM and signal received together, partial or not observed; short events may be missed. Does not certify full synchronization.</p>
+<h3 id="chapter-testbook-mems3">TestBook guided tests — MEMS 3</h3>
+<p>Same access in Automatic diagnostics, normal connection and fresh readings required. Passive checks only: no actuator commanded. Throttle: engine stopped, slowly sweep pedal out and back, assess variation in mV; do not apply MEMS 1.6/1.9 thresholds. Other checks record coolant/oil/intake temperatures (°C), MAP (kPa), throttle (mV) and RPM, lambda correction (%) and voltage (mV), two coil charge times (µs), and raw RPM deviation (sign and unit unknown). Missing readings remain unavailable. No OEM verdict or active coil test. Real ECU validation is still required.</p>
 <h3 id="chapter-testbook-2j">TestBook guided tests — MEMS 2J</h3>
 <p>In Automatic diagnostics, select TestBook guided tests and choose a test. In the offline MEMS 2J preview the button is visible but disabled. Fresh measurements are required; active commands require a normal MEMS 2J connection. These fifteen procedures apply only to this generation.</p>
 <p>Vehicle stationary, parking brake applied, neutral or P, ventilated area. Do not drive during test. Incomplete test: no conclusion.</p>
