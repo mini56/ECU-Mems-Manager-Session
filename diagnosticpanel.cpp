@@ -1965,7 +1965,8 @@ static void runLegacyHotAdjustment(QWidget *parent,MEMSInterface *worker,const Q
     if(!worker||!fresh()||!worker->legacySignalReadAvailable())return;
     const auto family=worker->ecuFamily();
     const auto origin=EcuCommunicationLog::currentPath();
-    const auto ready=[&](){return worker->isConnected()&&worker->ecuFamily()==family&&worker->legacySignalReadAvailable()&&EcuCommunicationLog::currentPath()==origin&&fresh();};
+    const auto sameSession=[&](){return worker->isConnected()&&worker->ecuFamily()==family&&worker->diagnosticMode()==MemsDiagnosticMode::Normal&&EcuCommunicationLog::currentPath()==origin;};
+    const auto ready=[&](){return sameSession()&&worker->legacySignalReadAvailable()&&fresh();};
     const auto instruction=tb("Véhicule immobilisé, frein serré, N/P, moteur chaud au ralenti, pédale relâchée, ventilation suffisante. Une seule commande de réglage existante, suivie d'une relecture. Aucune sauvegarde automatique. Conditions hôte : 70–110 °C, 500–1500 tr/min. Ce n'est pas la procédure constructeur complète.",
         "Vehicle stationary, parking brake, N/P, warm engine idling, pedal released, adequate ventilation. One existing adjustment command followed by readback. No automatic save. Host conditions: 70–110 °C, 500–1500 rpm. Not the complete OEM procedure.",
         "Fahrzeug steht, Feststellbremse, N/P, warmer Motor im Leerlauf, Pedal los, ausreichend belüftet. Ein bestehender Einstellbefehl mit Rücklesung. Keine automatische Speicherung. Host-Bedingungen: 70–110 °C, 500–1500 U/min. Kein vollständiger Herstellerablauf.",
@@ -2001,7 +2002,7 @@ static void runLegacyHotAdjustment(QWidget *parent,MEMSInterface *worker,const Q
     const auto details=choice+QStringLiteral("\n80/10: %1 → %2 | Δ=%3\nRPM: %4 → %5 | °C: %6\n").arg(value("before"),value("after"),value("delta"),value("before_rpm"),value("after_rpm"),value("before_coolant_c"))+
         tb("Réponse brute ECU","Raw ECU reply","ECU-Rohantwort","Risposta grezza ECU","Respuesta bruta ECU","Resposta bruta ECU","Ruw ECU-antwoord","ECU生応答")+QStringLiteral(": ")+value("reply");
     const auto uncertain=tb("Ne pas répéter ni sauvegarder sans vérifier le réglage.","Do not repeat or save without checking the adjustment.","Nicht wiederholen oder speichern, ohne die Einstellung zu prüfen.","Non ripetere o salvare senza verificare la regolazione.","No repetir ni guardar sin verificar el ajuste.","Não repetir nem guardar sem verificar o ajuste.","Niet herhalen of opslaan zonder afstelling te controleren.","調整を確認せず再送・保存しない。");
-    const bool complete=received&&report.value("received").toBool()&&report.value("readback").toBool()&&!report.value("interrupted").toBool()&&report.value("conditions_after").toBool()&&ready();
+    const bool complete=received&&report.value("received").toBool()&&report.value("readback").toBool()&&!report.value("interrupted").toBool()&&report.value("conditions_after").toBool()&&sameSession();
     QString result=tbIncomplete();
     if(complete){
         result=report.value("delta").toInt()!=0?
@@ -2018,7 +2019,8 @@ static void runLegacyOutput(QWidget *parent,MEMSInterface *worker,const QString 
     if(!worker||!fresh()||!worker->legacySignalReadAvailable())return;
     const auto family=worker->ecuFamily();
     const auto origin=EcuCommunicationLog::currentPath();
-    const auto ready=[&](){return worker->isConnected()&&worker->ecuFamily()==family&&worker->diagnosticMode()==MemsDiagnosticMode::Normal&&EcuCommunicationLog::currentPath()==origin&&fresh();};
+    const auto sameSession=[&](){return worker->isConnected()&&worker->ecuFamily()==family&&worker->diagnosticMode()==MemsDiagnosticMode::Normal&&EcuCommunicationLog::currentPath()==origin;};
+    const auto ready=[&](){return sameSession()&&fresh();};
     const QStringList labels={
         tb("Ventilateur 1","Fan 1","Lüfter 1","Ventola 1","Ventilador 1","Ventilador 1","Ventilator 1","ファン1"),
         tb("Ventilateur 2","Fan 2","Lüfter 2","Ventola 2","Ventilador 2","Ventilador 2","Ventilator 2","ファン2"),
@@ -2063,20 +2065,20 @@ static void runLegacyOutput(QWidget *parent,MEMSInterface *worker,const QString 
     deadline.start(20000);pending.exec();deadline.stop();
     if(!received)worker->cancelLegacySignalRead(token);
     const auto safe=tb("Vérifier physiquement la sortie et la sécuriser avant de reprendre.","Physically verify and secure output before resuming.","Ausgang vor Wiederaufnahme physisch prüfen und sichern.","Verificare fisicamente e mettere in sicurezza l'uscita.","Verificar físicamente y asegurar la salida antes de continuar.","Verificar fisicamente e proteger a saída antes de retomar.","Uitgang fysiek controleren en beveiligen voor hervatten.","再開前に出力を実際に確認し安全を確保。");
-    if(!received||!report.value("received").toBool()||!report.value("off_received").toBool()||!report.value("released").toBool()||report.value("interrupted").toBool()||!ready()){
+    if(!received||!report.value("received").toBool()||!report.value("off_received").toBool()||!report.value("released").toBool()||report.value("interrupted").toBool()||!sameSession()){
         QMessageBox::warning(parent,title,tbIncomplete()+QStringLiteral("\n")+safe);return;
     }
     const auto reply=tb("Réponse brute ECU","Raw ECU reply","ECU-Rohantwort","Risposta grezza ECU","Respuesta bruta ECU","Resposta bruta ECU","Ruw ECU-antwoord","ECU生応答")+QStringLiteral(": %1").arg(report.value("reply").toInt());
-    if(QMessageBox::question(parent,title,safe+QStringLiteral("\n")+tb("Retour physique confirmé ?","Physical return confirmed?","Physische Rückkehr bestätigt?","Ritorno fisico confermato?","¿Retorno físico confirmado?","Retorno físico confirmado?","Fysieke terugkeer bevestigd?","実際の復帰を確認？"),QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes||!ready())return;
+    if(QMessageBox::question(parent,title,safe+QStringLiteral("\n")+tb("Retour physique confirmé ?","Physical return confirmed?","Physische Rückkehr bestätigt?","Ritorno fisico confermato?","¿Retorno físico confirmado?","Retorno físico confirmado?","Fysieke terugkeer bevestigd?","実際の復帰を確認？"),QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes||!sameSession())return;
     QString result;
     if(currentTest){
         const double active=QInputDialog::getDouble(parent,title,tb("Courant réellement enregistré pendant l'impulsion (A). Annuler si absent.","Recorded current during pulse (A). Cancel if not measured.","Aufgezeichneter Strom während Impuls (A). Abbrechen falls nicht gemessen.","Corrente registrata durante impulso (A). Annullare se non misurata.","Corriente registrada durante impulso (A). Cancelar si no medida.","Corrente registada durante impulso (A). Cancelar se não medida.","Geregistreerde stroom tijdens puls (A). Annuleer indien niet gemeten.","パルス中実測電流 (A)。未測定なら取消。"),baseline,-500,500,3,&ok);
-        if(!ok||!ready())return;
+        if(!ok||!sameSession())return;
         result=QStringLiteral("I0=%1 A | I1=%2 A | ΔI=%3 A").arg(baseline,0,'f',3).arg(active,0,'f',3).arg(active-baseline,0,'f',3)+QStringLiteral("\n")+tb("Mesure externe ; aucune plage constructeur confirmée.","External measurement; no confirmed OEM range.","Externe Messung; kein bestätigter Herstellerbereich.","Misura esterna; nessun intervallo costruttore confermato.","Medición externa; sin intervalo confirmado del fabricante.","Medição externa; sem intervalo confirmado do fabricante.","Externe meting; geen bevestigd fabrieksbereik.","外部測定。確認済みメーカー範囲なし。");
     }else{
         const QStringList answers={tb("Non observé","Not observed","Nicht beobachtet","Non osservato","No observado","Não observado","Niet waargenomen","未観察"),tb("Clic entendu","Click heard","Klick gehört","Scatto udito","Clic oído","Clique ouvido","Klik gehoord","作動音あり"),tb("Aucun clic entendu","No click heard","Kein Klick gehört","Nessuno scatto udito","Sin clic oído","Sem clique ouvido","Geen klik gehoord","作動音なし")};
         result=QInputDialog::getItem(parent,title,tb("Observation auditive de la commande collective","Audible observation of collective command","Hörprüfung des Sammelbefehls","Osservazione acustica del comando collettivo","Observación auditiva de orden colectiva","Observação sonora do comando coletivo","Geluidswaarneming gezamenlijke opdracht","一括指令の作動音確認"),answers,0,false,&ok);
-        if(!ok||!ready())return;
+        if(!ok||!sameSession())return;
         result+=QStringLiteral("\n")+tb("Aucune identification individuelle ou de groupe MPI.","No individual or MPI bank identification.","Keine Einzel- oder MPI-Gruppenzuordnung.","Nessuna identificazione individuale o gruppo MPI.","Sin identificación individual o de grupo MPI.","Sem identificação individual ou de grupo MPI.","Geen individuele of MPI-groepsidentificatie.","個別・MPIグループ識別なし。");
     }
     EcuCommunicationLog::note(QStringLiteral("%1 output=%2 ").arg(currentTest?QStringLiteral("DDBC6901"):QStringLiteral("DDBC4101")).arg(output)+reply+QStringLiteral(" | ")+result);
