@@ -59,6 +59,55 @@ struct Range {
     }
     bool changed()const{return count>=2&&high>low;}
 };
+// Ordinary 80 RPM and crank signal, independent of calibration identity.
+struct CrankReading {
+    bool rpmKnown=false,signalKnown=false;
+    unsigned rpm=0,signal=0;
+};
+inline CrankReading crankReading(const Mems16Na::SessionEvidence &s,const mems_data *complete=nullptr){
+    const auto a=Mems217::frame80(s);
+    if(s.incompleteReceipt())complete=nullptr;
+    CrankReading r;
+    r.rpmKnown=Mems217::present(a,2)||complete;
+    r.signalKnown=Mems217::present(a,25)||complete;
+    if(r.rpmKnown)r.rpm=Mems217::present(a,2)?Mems16Na::word(a,1):complete->engine_rpm;
+    if(r.signalKnown)r.signal=Mems217::present(a,25)?a.bytes[25]:complete->uk3;
+    return r;
+}
+enum class CrankResult { Incomplete, RotationAndSignal, RotationOnly, SignalOnly, NeitherObserved };
+struct LegacyCrankObservation {
+    Range rpm,signal;
+    unsigned paired=0,positivePair=0,receipts=0;
+    std::int64_t baselineAt=0,startedAt=0,last=0;
+    bool interrupted=false;
+    void baseline(const CrankReading &r,std::int64_t at){
+        if(!startedAt&&at>baselineAt)
+            baselineAt=r.rpmKnown&&r.rpm==0&&r.signalKnown&&r.signal==0?at:0;
+    }
+    bool canStart(std::int64_t at)const{
+        return !interrupted&&!startedAt&&baselineAt>0&&at>=baselineAt&&at-baselineAt<=1500;
+    }
+    bool start(std::int64_t at){
+        if(!canStart(at))return false;
+        startedAt=at;return true;
+    }
+    void add(const CrankReading &r,std::int64_t at){
+        if(interrupted||!startedAt||at<=startedAt||(last&&at<=last))return;
+        if(last&&at-last>3000){interrupted=true;return;}
+        last=at;++receipts;
+        if(r.rpmKnown)rpm.add(int(r.rpm),false);
+        if(r.signalKnown)signal.add(int(r.signal),false);
+        if(r.rpmKnown&&r.signalKnown){++paired;if(r.rpm>0&&r.signal>0)++positivePair;}
+    }
+    CrankResult result(bool confirmed,std::int64_t now)const{
+        if(!confirmed||interrupted||!last||now<last||now-last>3000||receipts<2)return CrankResult::Incomplete;
+        if(positivePair)return CrankResult::RotationAndSignal;
+        if(rpm.count&&rpm.high>0&&(!signal.count||signal.high==0))return CrankResult::RotationOnly;
+        if(signal.count&&signal.high>0&&(!rpm.count||rpm.high==0))return CrankResult::SignalOnly;
+        if(paired>=2&&rpm.high==0&&signal.high==0)return CrankResult::NeitherObserved;
+        return CrankResult::Incomplete;
+    }
+};
 // Ordinary 7D lambda voltage, circuit status and loop state. Keep missing
 // fields separate from a genuine zero; a voltage change alone is not a pass.
 struct LambdaReading {
