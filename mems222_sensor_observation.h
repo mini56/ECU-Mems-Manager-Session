@@ -587,6 +587,20 @@ inline LegacyCurrentRange legacyCurrentRange(int output,bool standardBatteryRefe
     default:return {};
     }
 }
+// DDBC3902 XDEV ASN assignments 17..32, ISO0008 47550691..47550977.
+// Select only the explicitly confirmed XDEV reference; no combined-fan range is assigned here.
+inline LegacyCurrentRange legacyXdevCurrentRange(int output){
+    switch(output){
+    case 2:case 3:return {10000,100000};
+    case 4:return {500,8000};
+    case 5:return {100,1000};
+    case 12:return {1000,10000};
+    case 13:return {0,10000};
+    case 14:return {400,1000};
+    case 15:return {3000,10000};
+    default:return {};
+    }
+}
 enum class LegacyCurrentComparison {Unavailable,Below,Within,Above};
 inline LegacyCurrentRange legacyParallelFanCurrentRange(bool standardParallelReference){
     return standardParallelReference?LegacyCurrentRange{6500,100000}:LegacyCurrentRange{};
