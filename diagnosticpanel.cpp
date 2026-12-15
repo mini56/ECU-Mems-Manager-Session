@@ -1905,6 +1905,60 @@ static void runLegacyLambda(QWidget *parent,MEMSInterface *worker,const QString 
     if(accepted||observation.interrupted)QMessageBox::information(parent,title,verdict+QStringLiteral("\n\n")+details());
 }
 template<typename Fresh>
+static void runLegacyIdle(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh)
+{
+    using namespace Mems222;
+    if(!worker||!worker->isConnected()||!fresh())return;
+    const auto family=worker->ecuFamily();
+    if(family!=MemsEcuFamily::Rosco13_16&&family!=MemsEcuFamily::Mems19)return;
+    const auto origin=EcuCommunicationLog::currentPath();
+    const auto ready=[&](){return worker->isConnected()&&worker->ecuFamily()==family&&worker->diagnosticMode()==MemsDiagnosticMode::Normal&&EcuCommunicationLog::currentPath()==origin&&fresh();};
+    const auto instructions=tb("Véhicule immobilisé, ventilation suffisante, moteur chaud au ralenti, pédale relâchée. Observer les valeurs reçues pendant cinq secondes, sans commander le moteur pas-à-pas. Interrompre si les conditions changent.","Vehicle stationary, adequate ventilation, warm engine idling, pedal released. Observe received values for five seconds without commanding the stepper. Stop if conditions change.","Fahrzeug steht, ausreichende Belüftung, warmer Motor im Leerlauf, Pedal losgelassen. Empfangene Werte fünf Sekunden ohne Schrittmotorsteuerung beobachten. Bei Änderung der Bedingungen abbrechen.","Veicolo fermo, ventilazione adeguata, motore caldo al minimo, pedale rilasciato. Osservare i valori per cinque secondi senza comandare il motorino. Interrompere se cambiano le condizioni.","Vehículo inmóvil, ventilación suficiente, motor caliente al ralentí, pedal suelto. Observar los valores durante cinco segundos sin mandar el motor paso a paso. Interrumpir si cambian las condiciones.","Veículo imobilizado, ventilação suficiente, motor quente ao ralenti, pedal solto. Observar valores durante cinco segundos sem comandar o motor passo a passo. Interromper se mudarem as condições.","Voertuig stil, voldoende ventilatie, warme motor stationair, pedaal los. Observeer ontvangen waarden vijf seconden zonder de stappenmotor aan te sturen. Stop als omstandigheden veranderen.","車両停止、十分な換気、暖機後アイドル、ペダル解放。ステッパーを指令せず5秒間受信値を観察。条件が変化したら中止。");
+    if(!ready()||QMessageBox::question(parent,title,instructions,QMessageBox::Ok|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Ok||!ready())return;
+    QDialog dialog(parent);dialog.setWindowTitle(title);
+    QVBoxLayout layout(&dialog);
+    QLabel instruction(instructions,&dialog);instruction.setWordWrap(true);layout.addWidget(&instruction);
+    QLabel live(QStringLiteral("--"),&dialog);live.setWordWrap(true);layout.addWidget(&live);
+    QDialogButtonBox buttons(QDialogButtonBox::Cancel,&dialog);layout.addWidget(&buttons);
+    QObject::connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+    const auto now=[](){return QDateTime::currentMSecsSinceEpoch();};
+    const auto started=now();
+    LegacyIdleObservation observation;
+    bool active=true;
+    const auto abort=[&](){observation.interrupted=true;dialog.reject();};
+    const auto receive=[&](const OrdinaryDiagnosticReceipt &r,bool complete){
+        if(!active||r.family!=family||r.receivedAt<=started)return;
+        if(!ready()||r.modeAtReceipt!=MemsDiagnosticMode::Normal){abort();return;}
+        observation.add(legacyIdleReading(r.evidence,complete?&r.data:nullptr),r.receivedAt);
+        if(observation.interrupted)abort();
+    };
+    QObject::connect(worker,&MEMSInterface::ordinaryDiagnosticReceipt,&dialog,[&](const OrdinaryDiagnosticReceipt &r){receive(r,true);},Qt::QueuedConnection);
+    QObject::connect(worker,&MEMSInterface::partialOrdinaryDiagnosticReceipt,&dialog,[&](const OrdinaryDiagnosticReceipt &r){receive(r,false);},Qt::QueuedConnection);
+    QObject::connect(worker,&MEMSInterface::readError,&dialog,abort,Qt::QueuedConnection);
+    QObject::connect(worker,&MEMSInterface::disconnected,&dialog,abort,Qt::QueuedConnection);
+    const auto details=[&](){
+        const auto range=[](const Range &v){return v.count?QStringLiteral("%1–%2 | n=%3").arg(v.low).arg(v.high).arg(v.count):QStringLiteral("--");};
+        const auto missing=tb("Absentes","Missing","Fehlend","Assenti","Ausentes","Ausentes","Ontbrekend","欠落");
+        return tb("Régime moteur (tr/min)","Engine speed (rpm)","Motordrehzahl (U/min)","Regime motore (giri/min)","Régimen motor (rpm)","Regime motor (rpm)","Motortoerental (t/min)","エンジン回転数（rpm）")+QStringLiteral(": ")+range(observation.rpm)+QLatin1Char('\n')+
+            tb("Position pas-à-pas reçue (80/12)","Received stepper position (80/12)","Empfangene Schrittmotorposition (80/12)","Posizione motorino ricevuta (80/12)","Posición paso a paso recibida (80/12)","Posição passo a passo recebida (80/12)","Ontvangen stappenmotorpositie (80/12)","受信ステッパー位置（80/12）")+QStringLiteral(": ")+range(observation.position)+QStringLiteral(" | ")+missing+QStringLiteral(": %1\n").arg(observation.positionMissing)+
+            tb("Position à chaud reçue (80/10)","Received hot position (80/10)","Empfangene Warmposition (80/10)","Posizione a caldo ricevuta (80/10)","Posición en caliente recibida (80/10)","Posição a quente recebida (80/10)","Ontvangen warme positie (80/10)","受信暖機位置（80/10）")+QStringLiteral(": ")+range(observation.hot)+QStringLiteral(" | ")+missing+QStringLiteral(": %1\n").arg(observation.hotMissing)+
+            tb("Position de base reçue (7D/0F)","Received base position (7D/0F)","Empfangene Grundposition (7D/0F)","Posizione base ricevuta (7D/0F)","Posición base recibida (7D/0F)","Posição base recebida (7D/0F)","Ontvangen basispositie (7D/0F)","受信基本位置（7D/0F）")+QStringLiteral(": ")+range(observation.base)+QStringLiteral(" | ")+missing+QStringLiteral(": %1\n").arg(observation.baseMissing)+
+            tb("Contact de ralenti absent / inconnu","Idle contact missing / unknown","Leerlaufkontakt fehlend / unbekannt","Contatto minimo assente / ignoto","Contacto de ralentí ausente / desconocido","Contacto de ralenti ausente / desconhecido","Stationaircontact ontbrekend / onbekend","アイドル接点 欠落／不明")+QStringLiteral(": %1").arg(observation.contactMissing);
+    };
+    QTimer timer;timer.setInterval(100);
+    QObject::connect(&timer,&QTimer::timeout,&dialog,[&](){
+        const auto t=now();
+        if(!ready()||t-started>15000||(observation.last&&t-observation.last>3000)){abort();return;}
+        live.setText(details());
+        if(observation.ready(t))dialog.accept();
+    });
+    timer.start();const int outcome=dialog.exec();active=false;timer.stop();
+    const bool accepted=outcome==QDialog::Accepted&&ready()&&observation.ready(now());
+    const auto verdict=accepted?tb("Mesures reçues. La position et le régime ne certifient pas le déplacement mécanique ni le réglage constructeur. Une voie absente reste non contrôlée.","Measurements received. Position and speed do not certify mechanical travel or OEM adjustment. A missing channel remains unchecked.","Messwerte empfangen. Position und Drehzahl bestätigen weder mechanischen Weg noch Herstellereinstellung. Fehlender Kanal bleibt ungeprüft.","Misure ricevute. Posizione e regime non certificano la corsa meccanica né la regolazione costruttore. Un canale assente resta non controllato.","Medidas recibidas. Posición y régimen no certifican recorrido mecánico ni ajuste del fabricante. Canal ausente sin comprobar.","Medições recebidas. Posição e regime não certificam curso mecânico nem ajuste do fabricante. Canal ausente não verificado.","Metingen ontvangen. Positie en toerental bewijzen geen mechanische slag of fabrieksafstelling. Ontbrekend kanaal blijft ongecontroleerd.","測定受信。位置と回転数は機械的ストロークやメーカー調整を保証しない。欠落項目は未確認。"):tbIncomplete();
+    EcuCommunicationLog::note(QStringLiteral("DDBC5201 idle/stepper observation family=%1 accepted=%2 ").arg(int(family)).arg(accepted?1:0)+details());
+    if(accepted||observation.interrupted)QMessageBox::information(parent,title,verdict+QStringLiteral("\n\n")+details());
+}
+template<typename Fresh>
 static void runLegacyPn(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh,bool acTest=false)
 {
     using namespace Mems222;
@@ -2295,7 +2349,8 @@ void DiagnosticPanel::runTestBookSensor()
                 tb("Test sonde lambda","Oxygen sensor test","Lambdasondentest","Test sonda lambda","Prueba sonda lambda","Teste sonda lambda","Lambdasondetest","酸素センサーテスト")+QStringLiteral(" — 7D"),
                 tb("Test du signal vilebrequin","Crankshaft signal test","Kurbelwellensignaltest","Test segnale albero motore","Prueba señal cigüeñal","Teste sinal cambota","Krukassignaaltest","クランク信号テスト")+QStringLiteral(" — 80"),
                 tb("Test du commutateur de climatisation","A/C switch test","Klimaanlagenschalterprüfung","Test interruttore climatizzatore","Prueba del interruptor del aire acondicionado","Teste do interruptor do ar condicionado","Aircoschakelaartest","エアコンスイッチテスト")+QStringLiteral(" — DDBC5702"),
-                tb("Contrôle de la régulation lambda","Lambda regulation check","Lambdaregelungsprüfung","Controllo regolazione lambda","Comprobación de regulación lambda","Verificação da regulação lambda","Lambdaregelingscontrole","ラムダ制御点検")+QStringLiteral(" — DDBC5405")};
+                tb("Contrôle de la régulation lambda","Lambda regulation check","Lambdaregelungsprüfung","Controllo regolazione lambda","Comprobación de regulación lambda","Verificação da regulação lambda","Lambdaregelingscontrole","ラムダ制御点検")+QStringLiteral(" — DDBC5405"),
+                tb("Contrôle du ralenti et du pas-à-pas","Idle and stepper check","Leerlauf- und Schrittmotorprüfung","Controllo minimo e motorino passo-passo","Comprobación de ralentí y motor paso a paso","Verificação do ralenti e motor passo a passo","Stationair- en stappenmotorcontrole","アイドル・ステッパー点検")+QStringLiteral(" — DDBC5201")};
             bool chosen=false;
             const auto choice=QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
             if(chosen){
@@ -2309,6 +2364,7 @@ void DiagnosticPanel::runTestBookSensor()
                 else if(choices.indexOf(choice)==8)runLegacyCrank(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
                 else if(choices.indexOf(choice)==9)runLegacyPn(this,m_testBookWorker,choice,[this](){return diagnosticFresh();},true);
                 else if(choices.indexOf(choice)==10)runLegacyLambda(this,m_testBookWorker,choice,[this](){return diagnosticFresh();},true);
+                else if(choices.indexOf(choice)==11)runLegacyIdle(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
             }
             return;
         }

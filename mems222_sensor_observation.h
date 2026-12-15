@@ -177,6 +177,49 @@ struct LambdaObservation {
         return !interrupted&&voltage.count>=3&&lastVoltage-firstVoltage>=5000&&now>=last&&now-lastVoltage<=3000;
     }
 };
+// DDBC5201 host observation of actual received idle/stepper fields.
+// Independent availability: no missing field is converted to zero.
+struct LegacyIdleReading {
+    bool rpmKnown=false,contactKnown=false,closed=false;
+    bool positionKnown=false,hotKnown=false,baseKnown=false;
+    unsigned rpm=0,position=0,hot=0,base=0;
+};
+inline LegacyIdleReading legacyIdleReading(const Mems16Na::SessionEvidence &s,const mems_data *complete=nullptr){
+    const auto a=Mems217::frame80(s),b=Mems217::frame7d(s);
+    if(s.incompleteReceipt())complete=nullptr;
+    LegacyIdleReading r;
+    r.rpmKnown=Mems217::present(a,2)||complete;
+    if(r.rpmKnown)r.rpm=Mems217::present(a,2)?Mems16Na::word(a,1):complete->engine_rpm;
+    const auto contact=sample(s,complete);
+    r.contactKnown=contact.switchValid;r.closed=contact.idle;
+    r.positionKnown=Mems217::present(a,18)||complete;
+    if(r.positionKnown)r.position=Mems217::present(a,18)?a.bytes[18]:complete->iac_position;
+    r.hotKnown=Mems217::present(a,16)||complete;
+    if(r.hotKnown)r.hot=Mems217::present(a,16)?a.bytes[16]:complete->idle_hot;
+    r.baseKnown=Mems217::present(b,15)||complete;
+    if(r.baseKnown)r.base=Mems217::present(b,15)?b.bytes[15]:complete->idle_base_pos;
+    return r;
+}
+struct LegacyIdleObservation {
+    Range rpm,position,hot,base;
+    unsigned receipts=0,positionMissing=0,hotMissing=0,baseMissing=0,contactMissing=0;
+    std::int64_t first=0,last=0;
+    bool interrupted=false;
+    void add(const LegacyIdleReading &r,std::int64_t at){
+        if(interrupted||at<=0||(last&&at<=last))return;
+        if(!r.rpmKnown||r.rpm==0||(r.contactKnown&&!r.closed)||(last&&at-last>3000)){interrupted=true;return;}
+        if(!receipts)first=at;
+        last=at;++receipts;
+        rpm.add(int(r.rpm),false);
+        if(!r.contactKnown)++contactMissing;
+        if(r.positionKnown)position.add(int(r.position),false);else ++positionMissing;
+        if(r.hotKnown)hot.add(int(r.hot),false);else ++hotMissing;
+        if(r.baseKnown)base.add(int(r.base),false);else ++baseMissing;
+    }
+    bool ready(std::int64_t now)const{
+        return !interrupted&&receipts>=3&&last-first>=5000&&now>=last&&now-last<=3000;
+    }
+};
 // DDBC5301: independent received temperature and historical DTC evidence.
 // A plausible value or a clear historical bit cannot certify a sensor circuit.
 struct TemperatureReading {
