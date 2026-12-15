@@ -1590,24 +1590,29 @@ void DiagnosticPanel::runTestBookActive(int kind,const QString &title)
     const auto coilWarning=coil?tb("Attention : haute tension d’allumage. Frein serré, point mort ou P. Neutraliser tout démarrage et toute alimentation en carburant ; ne pas toucher les circuits haute tension.","Warning: high ignition voltage. Parking brake on, neutral or P. Prevent starting and disable fuel supply; do not touch high-voltage circuits.","Achtung: Hochspannung. Feststellbremse, Leerlauf oder P. Start und Kraftstoffzufuhr verhindern; Hochspannungskreise nicht berühren.","Attenzione: alta tensione. Freno inserito, folle o P. Impedire avviamento e alimentazione carburante; non toccare circuiti ad alta tensione.","Atención: alta tensión. Freno aplicado, punto muerto o P. Impida el arranque y el suministro de combustible; no toque circuitos de alta tensión.","Atenção: alta tensão. Travão acionado, ponto morto ou P. Impedir arranque e alimentação de combustível; não tocar nos circuitos de alta tensão.","Waarschuwing: hoogspanning. Handrem, neutraal of P. Starten en brandstoftoevoer voorkomen; hoogspanningscircuits niet aanraken.","警告：点火高電圧。駐車ブレーキ、ニュートラルまたはP。始動と燃料供給を防止し、高電圧回路に触れないでください。")+QStringLiteral("\n\n"):QString();
     const auto retryText=tb("Répéter le test ?","Repeat the test?","Prüfung wiederholen?","Ripetere la prova?","¿Repetir la prueba?","Repetir o teste?","Test herhalen?","再試験しますか？");
     do{
-    QMap<int,QString> coilResults;
+    QMap<int,QString> coilResults,injectorResults;
     for(int selected:channels){
     channel=selected;
     for(;;){
         const QString channelText=actuator?QStringLiteral("\n\n")+tb("Voie : ","Channel: ","Kanal: ","Canale: ","Canal: ","Canal: ","Kanaal: ","チャンネル：")+QString::number(channel):QString();
         if(!sameSession()||QMessageBox::question(this,title,coilWarning+precautions+channelText,QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes||!sameSession())return;
-        const auto token=actuator?worker->request2JMaintenanceActuator(coil?0xc1:0xc2,channel,topology,true):worker->request2JRomChecksum(true);
-        if(!token){QMessageBox::information(this,title,tbIncomplete());return;}
+        quint64 token=0;
         QDialog pending(this);pending.setWindowTitle(title);
         QVBoxLayout layout(&pending);
         QLabel label(tb("Commande en cours…","Request in progress…","Anfrage läuft…","Richiesta in corso…","Solicitud en curso…","Pedido em curso…","Aanvraag bezig…","要求処理中…"),&pending);layout.addWidget(&label);
         QDialogButtonBox buttons(QDialogButtonBox::Cancel,&pending);layout.addWidget(&buttons);
-        connect(&buttons,&QDialogButtonBox::rejected,&pending,&QDialog::reject);
+        connect(&buttons,&QDialogButtonBox::rejected,&pending,[&](){
+            if(token)worker->cancel2JDiscreteTest(token);
+            buttons.setEnabled(false);
+        });
         QVariantMap result;bool received=false;
         connect(worker,&MEMSInterface::discrete2JTestFinished,&pending,[&](quint64 t,int id,QVariantMap report){
-            if(t!=token||id!=(coil?0xc1:injector?0xc2:0xc8))return;
+            if(!token||t!=token||id!=(coil?0xc1:injector?0xc2:0xc8))return;
             received=true;result=report;pending.accept();
         },Qt::QueuedConnection);
+        // Subscribe before dispatch so an immediate refusal cannot be lost.
+        token=actuator?worker->request2JMaintenanceActuator(coil?0xc1:0xc2,channel,topology,true):worker->request2JRomChecksum(true);
+        if(!token){QMessageBox::information(this,title,tbIncomplete());return;}
         QTimer deadline;deadline.setSingleShot(true);
         connect(&deadline,&QTimer::timeout,&pending,&QDialog::reject);
         deadline.start(20000);pending.exec();deadline.stop();
@@ -1666,8 +1671,13 @@ void DiagnosticPanel::runTestBookActive(int kind,const QString &title)
         const auto heard=QMessageBox::question(this,title,
             tb("Commande acceptée. As-tu entendu l'injecteur sélectionné ?","Command accepted. Did you hear the selected injector?","Befehl angenommen. War der gewählte Injektor hörbar?","Comando accettato. Hai sentito l'iniettore selezionato?","Orden aceptada. ¿Se oyó el inyector seleccionado?","Comando aceite. Ouviu o injetor selecionado?","Opdracht aanvaard. Heb je de geselecteerde injector gehoord?","要求受理。選択したインジェクターの音を確認しましたか？"),
             QMessageBox::Yes|QMessageBox::No|QMessageBox::Cancel,QMessageBox::Cancel);
+        if(EcuCommunicationLog::currentPath()!=origin){QMessageBox::information(this,title,tbIncomplete());return;}
         EcuCommunicationLog::note(QStringLiteral("DDBR4101 channel=%1 operator_audible=%2").arg(channel).arg(heard==QMessageBox::Yes?"yes":heard==QMessageBox::No?"no":"unknown"));
         if(heard==QMessageBox::Cancel)return;
+        injectorResults.insert(channel,tb("Voie ","Channel ","Kanal ","Canale ","Canal ","Canal ","Kanaal ","チャンネル")+
+            QString::number(channel)+QStringLiteral(" : ")+(heard==QMessageBox::Yes?
+                tb("Clic confirmé","Click confirmed","Klicken bestätigt","Clic confermato","Clic confirmado","Clique confirmado","Klik bevestigd","作動音確認"):
+                tb("Clic non confirmé","Click not confirmed","Klicken nicht bestätigt","Clic non confermato","Clic no confirmado","Clique não confirmado","Klik niet bevestigd","作動音未確認")));
         if(heard==QMessageBox::No)QMessageBox::information(this,title,
             tb("Aucun bruit confirmé : contrôler le circuit et l'injecteur. La commande seule ne prouve pas l'action physique.","No sound confirmed: check circuit and injector. Command alone does not prove physical action.","Kein Geräusch bestätigt: Schaltung und Injektor prüfen. Befehl allein beweist keine Wirkung.","Nessun rumore confermato: controllare circuito e iniettore. Il comando non prova l'azione fisica.","Sin ruido confirmado: comprobar circuito e inyector. La orden no prueba acción física.","Sem ruído confirmado: verificar circuito e injetor. O comando não prova ação física.","Geen geluid bevestigd: controleer circuit en injector. Opdracht bewijst geen werking.","作動音未確認：回路とインジェクターを点検。要求だけでは実作動を証明しません。"));
         if(!sameSession())return;
@@ -1676,7 +1686,12 @@ void DiagnosticPanel::runTestBookActive(int kind,const QString &title)
             QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)break;
     }
     }
-    if(!coil)return;
+    if(!coil){
+        QStringList results;
+        for(auto it=injectorResults.cbegin();it!=injectorResults.cend();++it)results<<it.value();
+        if(!results.isEmpty())QMessageBox::information(this,title,results.join(QLatin1Char('\n')));
+        return;
+    }
     QStringList summary;
     for(auto it=coilResults.cbegin();it!=coilResults.cend();++it)summary<<it.value();
     const QString details=summary.join(QLatin1Char('\n'))+QStringLiteral("\n\n")+coilLimits+QStringLiteral("\n")+
