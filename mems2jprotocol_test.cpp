@@ -6183,6 +6183,27 @@ int main(int argc, char **argv)
         const auto loopNow=QDateTime::currentMSecsSinceEpoch();
         ok&=require(constructorLambdaActive(electrical,0,true,loopNow,actual)&&actual.value==0&&
             constructorLambdaActive(electrical,1,true,loopNow,actual)&&actual.value==1,"DDBR5405 4056/4057 independent bits");
+        Reading status;
+        ok&=require(freshLambdaFeedback(electrical,0,true,loopNow,0,0,status)&&
+            lambdaFeedbackState(status,loopNow)==LambdaFeedbackState::Inactive,
+            "DDBR5405 FBK6INACTIVE explicit bank 1 zero");
+        ok&=require(freshLambdaFeedback(electrical,1,true,loopNow,0,0,status)&&
+            lambdaFeedbackState(status,loopNow)==LambdaFeedbackState::Active,
+            "DDBR5405 bank 2 active independent of bank 1");
+        const auto statusSeq=status.sequence;
+        const auto statusAt=status.at;
+        ok&=require(lambdaFeedbackState(status,statusAt+3001)==LambdaFeedbackState::Unavailable,
+            "DDBR5405 stale status cannot establish inactive or active");
+        ok&=require(!freshLambdaFeedback(electrical,1,true,loopNow,statusSeq,0,status)&&
+            lambdaFeedbackState(status,loopNow)==LambdaFeedbackState::Unavailable,
+            "DDBR5405 status before preflight rejected and cleared");
+        ok&=require(!freshLambdaFeedback(electrical,1,true,loopNow,0,statusAt+1,status)&&
+            !freshLambdaFeedback(electrical,1,false,loopNow,0,0,status),
+            "DDBR5405 pre-start and nonexistent bank rejected");
+        Mems2JProtocol::decodeMeasurement(0x13,QByteArray::fromHex("6113"),&electrical);
+        ok&=require(!freshLambdaFeedback(electrical,0,false,QDateTime::currentMSecsSinceEpoch(),0,0,status)&&
+            lambdaFeedbackState(status,loopNow)==LambdaFeedbackState::Unavailable,
+            "DDBR5405 missing status is not inactive");
         QVariantMap shortLambda;
         const auto startedAt=QDateTime::currentMSecsSinceEpoch();
         Mems2JProtocol::decodeMeasurement(0x00,QByteArray::fromHex("61000c9c"),&shortLambda);

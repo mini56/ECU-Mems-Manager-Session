@@ -303,6 +303,21 @@ inline bool constructorLambdaActive(const QVariantMap &v,int bank,bool six,qint6
     if(!constructorElectricalPacket(v,0x13,now,packet,out)||packet.size()<3)return false;
     out.value=(quint8(packet.at(2))&(1u<<bank))?1:0;return true;
 }
+// DDBR5405 4056/4057: zero selects the inactive branch, not a sensor fault.
+enum class LambdaFeedbackState { Unavailable, Inactive, Active };
+inline LambdaFeedbackState lambdaFeedbackState(const Reading &r,qint64 now){
+    if(!r.sequence||!MemsStructuredSample::fresh(r.at,now))return LambdaFeedbackState::Unavailable;
+    if(r.value==0)return LambdaFeedbackState::Inactive;
+    if(r.value==1)return LambdaFeedbackState::Active;
+    return LambdaFeedbackState::Unavailable;
+}
+inline bool freshLambdaFeedback(const QVariantMap &v,int bank,bool six,qint64 now,
+                                qulonglong baseline,qint64 startedAt,Reading &out){
+    out=Reading{};
+    Reading r;
+    if(!constructorLambdaActive(v,bank,six,now,r)||r.sequence<=baseline||r.at<startedAt)return false;
+    out=r;return true;
+}
 // The temperature and speed must precede or accompany the voltage; the
 // feedback status must follow it. Independent 61/09 covers short 61/0A.
 inline bool constructorLambdaQualified(const QVariantMap &v,int bank,bool six,qint64 now,

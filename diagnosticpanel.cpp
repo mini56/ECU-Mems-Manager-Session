@@ -3517,6 +3517,8 @@ void DiagnosticPanel::runTestBookElectrical(int kind,const QString &title)
     auto lambdaPreflight=LambdaPreflight::Unavailable;
     qulonglong lambdaBaseline=baseline;
     bool validBanks[2]={false,false};
+    Reading feedback[2];
+    bool feedbackLogged[2]={false,false};
     const int priorScope=worker->acquisitionNeeds2J();
     const int scope=battery?Mems2JAcquisition::WorkshopBattery:Mems2JAcquisition::WorkshopLambda;
     worker->set2JAcquisitionScope(scope,false);
@@ -3560,8 +3562,14 @@ void DiagnosticPanel::runTestBookElectrical(int kind,const QString &title)
                     banks[0].begin(lambdaBaseline);banks[1].begin(lambdaBaseline);
                     return;
                 }
-                validBanks[0]=collect(values,0,t);
-                validBanks[1]=six&&collect(values,1,t);
+                for(int i=0;i<(six?2:1);++i){
+                    if(freshLambdaFeedback(values,i,six,t,lambdaBaseline,startedAt,feedback[i])&&!feedbackLogged[i]){
+                        feedbackLogged[i]=true;
+                        EcuCommunicationLog::note(QStringLiteral("DDBR5405 READFBKSTATUS bank=%1 global=%2 value=%3 sequence=%4")
+                            .arg(i+1).arg(i?4057:4056).arg(int(feedback[i].value)).arg(feedback[i].sequence));
+                    }
+                    validBanks[i]=collect(values,i,t);
+                }
             }
         },Qt::QueuedConnection);
     connect(&timer,&QTimer::timeout,&dialog,[&](){
@@ -3571,7 +3579,12 @@ void DiagnosticPanel::runTestBookElectrical(int kind,const QString &title)
             const bool valid1=validBanks[0],valid2=!six||validBanks[1];
             live.setText((!valid1||!valid2?inactive+QStringLiteral("\n"):QString())+line(0)+(six?QStringLiteral("\n")+line(1):QString())+
                 (six?QStringLiteral("\n< 1.575 V / > 2.025 V"):QStringLiteral("\n< 1.4 V / > 2.2 V")));
-            finish->setEnabled(valid1&&valid2&&banks[0].samples.current(t)&&(!six||banks[1].samples.current(t)));
+            const auto finishBank=[&](int i){
+                const auto state=lambdaFeedbackState(feedback[i],t);
+                return state==LambdaFeedbackState::Inactive||
+                    (state==LambdaFeedbackState::Active&&validBanks[i]&&banks[i].samples.current(t));
+            };
+            finish->setEnabled(lambdaPreflight==LambdaPreflight::Clear&&finishBank(0)&&(!six||finishBank(1)));
         }
         if(elapsed.elapsed()>=30000){abort();}
     });
@@ -3606,7 +3619,22 @@ void DiagnosticPanel::runTestBookElectrical(int kind,const QString &title)
     if(lambdaPreflight!=LambdaPreflight::Clear){QMessageBox::information(this,title,tbIncomplete());return;}
     QStringList report;
     for(int i=0;i<(six?2:1);++i){
-        if(!validBanks[i]||!banks[i].samples.current(t)){report<<tbIncomplete();continue;}
+        const auto state=lambdaFeedbackState(feedback[i],t);
+        if(state==LambdaFeedbackState::Inactive){
+            report<<QStringLiteral("B%1: ").arg(i+1)+tb(
+                "Régulation inactive signalée par le calculateur. Liquide de refroidissement >20 °C requis, entre autres conditions. Aucun verdict sur la sonde.",
+                "Inactive feedback reported by the ECU. Coolant >20 °C required, among other conditions. No sensor verdict.",
+                "Steuergerät meldet inaktive Regelung. Unter anderem Kühlmittel >20 °C erforderlich. Keine Beurteilung der Sonde.",
+                "Regolazione inattiva segnalata dalla centralina. Tra le condizioni, liquido >20 °C. Nessun giudizio sulla sonda.",
+                "Regulación inactiva indicada por la ECU. Entre otras condiciones, refrigerante >20 °C. Sin veredicto sobre la sonda.",
+                "Regulação inativa indicada pela ECU. Entre outras condições, líquido >20 °C. Sem conclusão sobre a sonda.",
+                "ECU meldt inactieve regeling. Onder meer koelmiddel >20 °C vereist. Geen oordeel over de sonde.",
+                "ECU が制御無効を報告。条件の一つは冷却水 >20 °C。センサーの判定は行いません。");
+            EcuCommunicationLog::note(QStringLiteral("DDBR5405 %1 bank=%2 sequence=%3 no_sensor_verdict")
+                .arg(six?QStringLiteral("FBK6INACTIVE"):QStringLiteral("FBKINACTIVE")).arg(i+1).arg(feedback[i].sequence));
+            continue;
+        }
+        if(state!=LambdaFeedbackState::Active||!validBanks[i]||!banks[i].samples.current(t)){report<<tbIncomplete();continue;}
         const auto &b=banks[i];report<<line(i);
         if(b.switching(t))report<<tb("Commutation observée dans la plage constructeur.","Switching observed across manufacturer thresholds.","Umschaltung über Herstellerschwellen beobachtet.","Commutazione osservata oltre le soglie del costruttore.","Conmutación observada entre umbrales del fabricante.","Comutação observada entre limites do fabricante.","Omschakeling over fabrieksdrempels waargenomen.","メーカーしきい値をまたぐ切替を確認。");
         else if(b.stationaryInOpenCircuitBand(t))report<<tb("Échantillons constants entre 1,8 et 2,2 V : suspicion de circuit ouvert, à confirmer au multimètre ou à l'oscilloscope.","Constant samples between 1.8 and 2.2 V: suspected open circuit; verify with meter or oscilloscope.","Konstante Stichproben zwischen 1,8 und 2,2 V: Unterbrechung vermutet; mit Messgerät oder Oszilloskop prüfen.","Campioni costanti tra 1,8 e 2,2 V: sospetto circuito aperto; verificare con multimetro o oscilloscopio.","Muestras constantes entre 1,8 y 2,2 V: posible circuito abierto; verificar con multímetro u osciloscopio.","Amostras constantes entre 1,8 e 2,2 V: suspeita de circuito aberto; verificar com multímetro ou osciloscópio.","Constante monsters tussen 1,8 en 2,2 V: mogelijk open circuit; controleer met meter of oscilloscoop.","1.8〜2.2 V で一定：断線の疑い。計測器またはオシロスコープで確認。");
