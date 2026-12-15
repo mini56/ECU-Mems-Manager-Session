@@ -195,8 +195,8 @@ small{color:#aebcc5}
 <p>Les quatre indicateurs relevés par la procédure sont détaillés avant effacement et à la dernière lecture, avec le nombre d’observations et le délai de première détection reçue. Le liquide et l’admission sont identifiés ; le carburant ne l’est que si son affectation est démontrée. Les autres indicateurs restent non identifiés. Le délai affiché est celui des réceptions, non celui de la détection interne.</p>
 <h4 id="legacy-lambda">Sonde lambda</h4>
 <p>Moteur chaud au ralenti, ventilation suffisante. Acquisition de tension en mV pendant au moins 5 s, minima/maxima, boucle ouverte ou fermée et statut de défaut. Ne pas appliquer les seuils MEMS 2J ; une variation de tension ne certifie pas la sonde.</p>
-<h4 id="legacy-injectors">Test collectif des injecteurs — DDBC4101</h4>
-<p>Moteur arrêté, alimentation carburant isolée et circuit sans pression. Une commande collective F7, réponse brute, libération F4 et confirmation physique puis auditive. Pas de sélection de groupe MPI ou d'injecteur individuel.</p>
+<h4 id="legacy-injectors">Tests des injecteurs — DDBC4101</h4>
+<p>Moteur arrêté, alimentation carburant isolée et circuit sans pression. Choisir le montage réel : F7 historique, EF tous les injecteurs MPI, DA groupe 1 (1 et 4), DB groupe 2 (2 et 3). EF/DA/DB exigent une réponse zéro. Une commande, maintien hôte maximal d'une seconde après réponse, F4 et confirmation physique puis auditive. Aucun test individuel ni répétition automatique.</p>
 <h4 id="legacy-current">Courant des actionneurs — DDBC6901</h4>
 <p>Sur une sortie équipée (ventilateur 1/2, chauffage lambda, purge), charge protégée, pince CC externe sur un conducteur. Mesure manuelle avant et pendant l'impulsion d'environ une seconde, arrêt et libération vérifiés, différence en A. Aucun seuil constructeur confirmé.</p>
 <h4 id="legacy-hot-adjustment">Réglage de la position à chaud — DDBC5921</h4>
@@ -205,6 +205,7 @@ small{color:#aebcc5}
 <p>Contact mis, moteur arrêté. Lecture de 7D/01 et 80/1B lorsqu'ils sont reçus, valeurs brutes, extrema et absences. Au moins trois réceptions sur 500 ms. Aucune commande, aucun autotest interne déclenché ni polarité universelle déduite.</p>
 <h4 id="legacy-lamps">Observation du témoin moteur — DDBC5922</h4>
 <p>Même acquisition avec observation visuelle du MIL : non observé/non équipé, allumé, éteint ou clignotant. Le résultat est déclaré par l'opérateur, non une mesure de sortie ECU. Ne certifie pas le circuit ni la séquence constructeur.</p>
+<p>Test actif supplémentaire : sélectionner le témoin réellement équipé (MIL ou température extérieure), moteur arrêté. Les commandes communes 30 et 20 sont envoyées puis F4 ; confirmer visuellement l'allumage et l'extinction. La polarité physique dépend du montage. Aucun verdict électrique automatique.</p>
 <h4 id="legacy-idle">Ralenti et pas-à-pas — DDBC5201</h4>
 <p>Moteur chaud au ralenti, pédale relâchée et ventilation suffisante. Observation pendant au moins 5 s du régime, de la position pas-à-pas 80/12, de la position à chaud 80/10 et de la position de base 7D/0F, avec minima, maxima et absences. Aucun mouvement forcé ni réglage. Si le contact de ralenti reçu indique une ouverture, le test s’interrompt ; un contact absent reste signalé. Les valeurs de position ne prouvent pas le déplacement mécanique et aucun seuil constructeur non démontré n’est appliqué.</p>
 <h4 id="legacy-regulation">Régulation lambda — DDBC5405</h4>

@@ -179,8 +179,8 @@ small{color:#aebcc5}
 <p>Se detallan los cuatro indicadores del procedimiento antes del borrado y en la última lectura, con número de observaciones y tiempo hasta la primera detección recibida. Se identifican refrigerante y admisión; combustible solo si se demuestra su asignación. Los demás indicadores quedan sin identificar. El tiempo es de recepción, no de detección interna.</p>
 <h4 id="legacy-lambda">Sonda lambda</h4>
 <p>Motor caliente al ralentí, ventilación adecuada. Tensión en mV durante al menos 5 s, extremos, lazo abierto/cerrado y estado de fallo. No aplique umbrales MEMS 2J; variación no certifica sonda.</p>
-<h4 id="legacy-injectors">Prueba colectiva de inyectores — DDBC4101</h4>
-<p>Motor parado, combustible aislado y sin presión. Una orden colectiva F7, respuesta bruta, liberación F4 y confirmación física y auditiva. Sin selección de grupo MPI o inyector individual.</p>
+<h4 id="legacy-injectors">Pruebas de inyectores — DDBC4101</h4>
+<p>Motor parado, combustible aislado y sin presión. Elegir montaje real: F7 histórico, EF todos los inyectores MPI, DA grupo 1 (1 y 4), DB grupo 2 (2 y 3). EF/DA/DB requieren respuesta cero. Una orden, espera host de hasta un segundo tras respuesta, F4 y confirmación física y auditiva. Sin prueba individual ni repetición automática.</p>
 <h4 id="legacy-current">Corriente de actuadores — DDBC6901</h4>
 <p>Salida instalada (ventilador 1/2, calefactor lambda, purga), carga protegida, pinza CC externa en un conductor. Medición manual antes y durante el impulso de aproximadamente un segundo, parada y liberación verificadas, diferencia en A. Sin límite del fabricante confirmado.</p>
 <h4 id="legacy-hot-adjustment">Ajuste de posición en caliente — DDBC5921</h4>
@@ -189,6 +189,7 @@ small{color:#aebcc5}
 <p>Contacto puesto, motor parado. Valores brutos recibidos 7D/01 y 80/1B, extremos y ausencias. Al menos tres recepciones en 500 ms. Sin orden, autoprueba interna ni polaridad universal deducida.</p>
 <h4 id="legacy-lamps">Observación del testigo motor — DDBC5922</h4>
 <p>Misma adquisición con observación visual MIL: no observado/no equipado, encendido, apagado o parpadeante. Declaración del operador, no medición de salida ECM. No certifica circuito ni secuencia del fabricante.</p>
+<p>Prueba activa adicional: seleccionar testigo instalado (MIL o temperatura exterior), motor parado. Órdenes comunes 30 y 20, luego F4; confirmar encendido y apagado visualmente. Polaridad física según montaje. Sin veredicto eléctrico automático.</p>
 <h4 id="legacy-idle">Ralentí y motor paso a paso — DDBC5201</h4>
 <p>Motor caliente al ralentí, pedal suelto, ventilación suficiente. Observar al menos 5 s régimen, posición paso a paso 80/12, posición en caliente 80/10 y base 7D/0F, con extremos y ausencias. Sin movimiento forzado ni ajuste. Contacto de ralentí abierto recibido interrumpe; ausencia señalada. Sin prueba de recorrido mecánico ni umbral no demostrado.</p>
 <h4 id="legacy-regulation">Regulación lambda — DDBC5405</h4>

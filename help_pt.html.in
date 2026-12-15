@@ -174,8 +174,8 @@ small{color:#aebcc5}
 <p>Os quatro indicadores do procedimento são detalhados antes do apagamento e na última leitura, com número de observações e tempo até à primeira deteção recebida. Identificam-se líquido e admissão; combustível apenas quando a atribuição está demonstrada. Os restantes indicadores ficam não identificados. O tempo é de receção, não de deteção interna.</p>
 <h4 id="legacy-lambda">Sonda lambda</h4>
 <p>Motor quente ao ralenti, ventilação adequada. Tensão em mV durante pelo menos 5 s, extremos, malha aberta/fechada e estado de erro. Não aplicar limites MEMS 2J; variação não certifica sonda.</p>
-<h4 id="legacy-injectors">Teste coletivo de injetores — DDBC4101</h4>
-<p>Motor parado, alimentação de combustível isolada e sem pressão. Um comando coletivo F7, resposta bruta, libertação F4 e confirmação física e sonora. Sem seleção de grupo MPI ou injetor individual.</p>
+<h4 id="legacy-injectors">Testes de injetores — DDBC4101</h4>
+<p>Motor parado, alimentação de combustível isolada e sem pressão. Escolher montagem real: F7 histórico, EF todos os injetores MPI, DA grupo 1 (1 e 4), DB grupo 2 (2 e 3). EF/DA/DB exigem resposta zero. Uma ordem, espera host até um segundo após resposta, F4 e confirmação física e sonora. Sem teste individual ou repetição automática.</p>
 <h4 id="legacy-current">Corrente dos atuadores — DDBC6901</h4>
 <p>Saída presente (ventilador 1/2, aquecimento lambda, purga), carga protegida, pinça CC externa num condutor. Medição manual antes e durante impulso de cerca de um segundo, paragem e libertação verificadas, diferença em A. Sem limite do fabricante confirmado.</p>
 <h4 id="legacy-hot-adjustment">Ajuste da posição a quente — DDBC5921</h4>
@@ -184,6 +184,7 @@ small{color:#aebcc5}
 <p>Ignição ligada, motor parado. Valores brutos recebidos 7D/01 e 80/1B, extremos e ausências. Pelo menos três receções em 500 ms. Sem comando, autoteste interno ou polaridade universal deduzida.</p>
 <h4 id="legacy-lamps">Observação da luz do motor — DDBC5922</h4>
 <p>Mesma aquisição com observação visual MIL: não observada/não equipada, acesa, apagada ou intermitente. Declaração do operador, não medição da saída ECM. Não certifica circuito nem sequência do fabricante.</p>
+<p>Teste ativo adicional: selecionar luz instalada (MIL ou temperatura exterior), motor parado. Ordens comuns 30 e 20, depois F4; confirmar visualmente acender e apagar. Polaridade física depende da montagem. Sem veredito elétrico automático.</p>
 <h4 id="legacy-idle">Ralenti e motor passo a passo — DDBC5201</h4>
 <p>Motor quente ao ralenti, pedal solto, ventilação suficiente. Observar pelo menos 5 s regime, posição passo a passo 80/12, posição a quente 80/10 e base 7D/0F, com extremos e ausências. Sem movimento forçado nem ajuste. Contacto de ralenti aberto recebido interrompe; ausência assinalada. Sem prova de curso mecânico nem limiar não demonstrado.</p>
 <h4 id="legacy-regulation">Regulação lambda — DDBC5405</h4>

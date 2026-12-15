@@ -176,8 +176,8 @@ small{color:#aebcc5}
 <p>I quattro indicatori della procedura sono dettagliati prima della cancellazione e all’ultima lettura, con numero di osservazioni e tempo alla prima rilevazione ricevuta. Liquido e aspirazione sono identificati; carburante solo se l’associazione è dimostrata. Gli altri indicatori restano non identificati. Il tempo è quello di ricezione, non di rilevamento interno.</p>
 <h4 id="legacy-lambda">Sonda lambda</h4>
 <p>Motore caldo al minimo, ventilazione adeguata. Tensione in mV per almeno 5 s, estremi, circuito aperto/chiuso e stato guasto. Non usare soglie MEMS 2J; variazione non certifica la sonda.</p>
-<h4 id="legacy-injectors">Test collettivo iniettori — DDBC4101</h4>
-<p>Motore spento, alimentazione carburante isolata e senza pressione. Un comando collettivo F7, risposta grezza, rilascio F4 e conferma fisica e acustica. Nessuna selezione di gruppo MPI o singolo iniettore.</p>
+<h4 id="legacy-injectors">Test iniettori — DDBC4101</h4>
+<p>Motore spento, alimentazione carburante isolata e senza pressione. Selezionare impianto reale: F7 storico, EF tutti gli iniettori MPI, DA gruppo 1 (1 e 4), DB gruppo 2 (2 e 3). EF/DA/DB richiedono risposta zero. Un comando, attesa host fino a un secondo dopo risposta, F4 e conferma fisica e acustica. Nessun test individuale o ripetizione automatica.</p>
 <h4 id="legacy-current">Corrente attuatori — DDBC6901</h4>
 <p>Uscita presente (ventola 1/2, riscaldatore lambda, spurgo), carico protetto, pinza CC esterna su un conduttore. Misura manuale prima e durante impulso di circa un secondo, arresto e rilascio verificati, differenza in A. Nessun limite costruttore confermato.</p>
 <h4 id="legacy-hot-adjustment">Regolazione posizione a caldo — DDBC5921</h4>
@@ -186,6 +186,7 @@ small{color:#aebcc5}
 <p>Quadro acceso, motore spento. Valori grezzi ricevuti 7D/01 e 80/1B, estremi e dati mancanti. Almeno tre ricezioni in 500 ms. Nessun comando, autotest interno o polarità universale dedotta.</p>
 <h4 id="legacy-lamps">Osservazione spia motore — DDBC5922</h4>
 <p>Stessa acquisizione con osservazione visiva MIL: non osservata/non presente, accesa, spenta o lampeggiante. Dichiarazione dell'operatore, non misura di uscita ECM. Circuito e sequenza costruttore non certificati.</p>
+<p>Test attivo aggiuntivo: selezionare la spia presente (MIL o temperatura esterna), motore spento. Comandi comuni 30 e 20 poi F4; confermare accensione e spegnimento visivamente. Polarità fisica dipendente dall'impianto. Nessun verdetto elettrico automatico.</p>
 <h4 id="legacy-idle">Minimo e motorino passo-passo — DDBC5201</h4>
 <p>Motore caldo al minimo, pedale rilasciato, ventilazione adeguata. Osservare per almeno 5 s regime, posizione motorino 80/12, posizione a caldo 80/10 e base 7D/0F, con estremi e dati mancanti. Nessun movimento forzato o regolazione. Contatto minimo aperto ricevuto interrompe; se assente viene segnalato. Nessuna prova della corsa meccanica o soglia non dimostrata.</p>
 <h4 id="legacy-regulation">Regolazione lambda — DDBC5405</h4>

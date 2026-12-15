@@ -174,8 +174,8 @@ small{color:#aebcc5}
 <p>Alle vier Indikatoren der Prozedur werden vor dem Löschen und bei der letzten Lesung mit Beobachtungszahl und Zeit bis zum ersten empfangenen Nachweis angezeigt. Kühlmittel und Ansaugluft sind identifiziert, Kraftstoff nur bei nachgewiesener Zuordnung. Weitere Indikatoren bleiben unidentifiziert. Die Zeit bezieht sich auf den Empfang, nicht die interne Erkennung.</p>
 <h4 id="legacy-lambda">Lambdasonde</h4>
 <p>Warmer Motor im Leerlauf, ausreichend belüften. Spannung in mV mindestens 5 s erfassen, Extremwerte, offener/geschlossener Regelkreis und Fehlerstatus. Keine MEMS-2J-Schwellen anwenden; Spannungsänderung beweist keinen intakten Sensor.</p>
-<h4 id="legacy-injectors">Sammeltest Injektoren — DDBC4101</h4>
-<p>Motor aus, Kraftstoffzufuhr isoliert und drucklos. Ein F7-Sammelbefehl, Rohantwort, F4-Freigabe, physische und akustische Bestätigung. Keine MPI-Gruppen- oder Einzelauswahl.</p>
+<h4 id="legacy-injectors">Injektortests — DDBC4101</h4>
+<p>Motor aus, Kraftstoffzufuhr isoliert und drucklos. Tatsächliche Anordnung wählen: historisches F7, EF alle MPI-Injektoren, DA Gruppe 1 (1 und 4), DB Gruppe 2 (2 und 3). EF/DA/DB erfordern Antwort null. Ein Befehl, Host-Haltezeit bis eine Sekunde nach Antwort, F4, physische und akustische Bestätigung. Kein Einzeltest oder automatische Wiederholung.</p>
 <h4 id="legacy-current">Stellgliedstrom — DDBC6901</h4>
 <p>Vorhandener Ausgang (Lüfter 1/2, Lambdasondenheizung, Tankentlüftung), geschützte Last, externe DC-Zange an einem Leiter. Manuelle Messung vor und während des etwa einsekündigen Impulses, Abschaltung und Freigabe geprüft, Differenz in A. Kein bestätigter Herstellergrenzwert.</p>
 <h4 id="legacy-hot-adjustment">Warmleerlaufposition einstellen — DDBC5921</h4>
@@ -184,6 +184,7 @@ small{color:#aebcc5}
 <p>Zündung ein, Motor aus. Empfangene Rohwerte 7D/01 und 80/1B, Extremwerte und fehlende Felder. Mindestens drei Empfänge über 500 ms. Kein Befehl, interner Selbsttest oder Rückschluss auf universelle Polarität.</p>
 <h4 id="legacy-lamps">Motorkontrollleuchte — DDBC5922</h4>
 <p>Gleiche Messung mit Sichtprüfung der MIL: nicht beobachtet/nicht vorhanden, leuchtet, aus oder blinkt. Bedienerangabe, keine ECM-Ausgangsmessung. Stromkreis und Herstellerablauf nicht bestätigt.</p>
+<p>Zusätzlicher aktiver Test: vorhandene Leuchte (MIL oder Außentemperatur) wählen, Motor aus. Gemeinsame Befehle 30 und 20, dann F4; Ein- und Ausschalten visuell bestätigen. Physische Polarität ist einbauabhängig. Keine automatische elektrische Bewertung.</p>
 <h4 id="legacy-idle">Leerlauf und Schrittmotor — DDBC5201</h4>
 <p>Warmer Motor im Leerlauf, Pedal losgelassen, ausreichende Belüftung. Mindestens 5 s Drehzahl, Schrittmotorposition 80/12, Warmposition 80/10 und Grundposition 7D/0F beobachten, mit Extremwerten und fehlenden Daten. Keine Zwangsbewegung oder Einstellung. Empfangener offener Leerlaufkontakt bricht ab; fehlender Kontakt wird gemeldet. Keine Bestätigung mechanischer Bewegung oder unbelegter Herstellergrenzwerte.</p>
 <h4 id="legacy-regulation">Lambdaregelung — DDBC5405</h4>
