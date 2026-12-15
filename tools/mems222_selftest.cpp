@@ -313,7 +313,7 @@ int main(){
     assert(queuedMap.ready(2500)&&queuedMap.pressure.high==90);
     Mems16Na::SessionEvidence lambdaSession;
     std::vector<std::uint8_t> la(3),lb(11);
-    la[0]=3;la[1]=3;la[2]=32;lb[0]=11;lb[6]=100;lb[9]=1;lb[10]=1;
+    la[0]=3;la[1]=3;la[2]=32;lb[0]=11;lb[6]=100;lb[7]=3;lb[8]=42;lb[9]=1;lb[10]=1;
     assert(lambdaSession.observeRawPair(la.data(),la.size(),lb.data(),lb.size()));
     const auto lr=lambdaReading(lambdaSession);
     assert(lr.rpmKnown&&lr.rpm==800&&lr.voltageKnown&&lr.voltageRaw==100&&lr.statusKnown&&lr.statusRaw==1&&lr.loopKnown);
@@ -323,10 +323,18 @@ int main(){
     lo.add(lr2,3500);lo.add(lr,6000);
     assert(lo.ready(6000)&&lo.voltage.low==100&&lo.voltage.high==500&&lo.closedVoltage.count==2&&lo.statusFault==1&&lo.openLoop==1);
     assert(!lo.ready(9001));
+    assert(lr.frequencyKnown&&lr.frequencyRaw==3&&lr.dutyKnown&&lr.dutyRaw==42);
+    assert(lo.closedFrequency.count==2&&lo.closedFrequency.low==3&&lo.closedDuty.count==2&&lo.closedDuty.low==42&&lo.closedVoltageChanges==0);
+    LambdaObservation regulation;regulation.add(lr,1000);
+    auto reg=lr;reg.voltageRaw=20;reg.dutyRaw=101;reg.frequencyKnown=false;regulation.add(reg,1500);
+    assert(regulation.closedVoltageChanges==1&&regulation.closedDutyInvalid==1&&regulation.closedFrequencyMissing==1);
+    reg.voltageKnown=false;reg.dutyKnown=false;regulation.add(reg,2000);regulation.add(lr,2500);
+    assert(regulation.closedVoltageChanges==1&&regulation.closedDutyMissing==1);
+    regulation.add(lr,2500);assert(regulation.closedDuty.count==2);
     lb.resize(6);lb[0]=6;
     assert(lambdaSession.observeRawPair(la.data(),la.size(),lb.data(),lb.size()));
     const auto missingLambda=lambdaReading(lambdaSession,&complete);
-    assert(!missingLambda.voltageKnown&&!missingLambda.statusKnown&&!missingLambda.loopKnown);
+    assert(!missingLambda.voltageKnown&&!missingLambda.statusKnown&&!missingLambda.loopKnown&&!missingLambda.frequencyKnown&&!missingLambda.dutyKnown);
     LambdaObservation missingObs;missingObs.add(missingLambda,1000);missingObs.add(missingLambda,3500);missingObs.add(missingLambda,6000);
     assert(!missingObs.ready(6000)&&missingObs.voltage.count==0);
     LambdaObservation stoppedLambda;auto stoppedReading=lr;stoppedReading.rpm=0;stoppedLambda.add(stoppedReading,1000);

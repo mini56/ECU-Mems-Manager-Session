@@ -1832,7 +1832,7 @@ static void runLegacyCrank(QWidget *parent,MEMSInterface *worker,const QString &
     if(outcome==QDialog::Accepted||observation.interrupted)QMessageBox::information(parent,title,verdict+QStringLiteral("\n\n")+details());
 }
 template<typename Fresh>
-static void runLegacyLambda(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh)
+static void runLegacyLambda(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh,bool regulation=false)
 {
     using namespace Mems222;
     if(!worker||!worker->isConnected()||!fresh())return;
@@ -1872,10 +1872,17 @@ static void runLegacyLambda(QWidget *parent,MEMSInterface *worker,const QString 
     QObject::connect(worker,&MEMSInterface::disconnected,&dialog,abort,Qt::QueuedConnection);
     const auto details=[&](){
         const auto range=[](const Range &v){return v.count?QStringLiteral("%1–%2 mV | n=%3").arg(v.low).arg(v.high).arg(v.count):QStringLiteral("--");};
-        return tb("Tension lambda","Lambda voltage","Lambdaspannung","Tensione lambda","Tensión lambda","Tensão lambda","Lambdaspanning","ラムダ電圧")+QStringLiteral(": ")+range(observation.voltage)+QLatin1Char('\n')+
+        auto report=tb("Tension lambda","Lambda voltage","Lambdaspannung","Tensione lambda","Tensión lambda","Tensão lambda","Lambdaspanning","ラムダ電圧")+QStringLiteral(": ")+range(observation.voltage)+QLatin1Char('\n')+
             tb("En boucle fermée","In closed loop","Im geschlossenen Regelkreis","In circuito chiuso","En lazo cerrado","Em malha fechada","In gesloten regelkring","閉ループ中")+QStringLiteral(": ")+range(observation.closedVoltage)+QLatin1Char('\n')+
             tb("Boucle ouverte / fermée / absente","Open / closed / missing loop","Offener / geschlossener / fehlender Regelkreis","Circuito aperto / chiuso / assente","Lazo abierto / cerrado / ausente","Malha aberta / fechada / ausente","Open / gesloten / ontbrekende regelkring","開 / 閉 / 欠落ループ")+QStringLiteral(": %1 / %2 / %3\n").arg(observation.openLoop).arg(observation.closedLoop).arg(observation.loopMissing)+
             tb("Statut défaut / normal / inconnu","Fault / normal / unknown status","Fehler / normal / unbekannter Status","Stato guasto / normale / ignoto","Estado fallo / normal / desconocido","Estado avaria / normal / desconhecido","Status fout / normaal / onbekend","故障 / 正常 / 不明状態")+QStringLiteral(": %1 / %2 / %3").arg(observation.statusFault).arg(observation.statusNormal).arg(observation.statusUnknown);
+        if(regulation){
+            const auto receivedRange=[](const Range &v){return v.count?QStringLiteral("%1–%2 | n=%3").arg(v.low).arg(v.high).arg(v.count):QStringLiteral("--");};
+            report+=QLatin1Char('\n')+tb("Fréquence lambda reçue (valeur brute)","Received lambda frequency (raw)","Empfangene Lambda-Frequenz (Rohwert)","Frequenza lambda ricevuta (grezza)","Frecuencia lambda recibida (bruta)","Frequência lambda recebida (bruta)","Ontvangen lambdafrequentie (ruw)","受信ラムダ周波数（生値）")+QStringLiteral(": ")+receivedRange(observation.closedFrequency)+QStringLiteral(" | ")+tb("Absentes / invalides","Missing / invalid","Fehlend / ungültig","Assenti / non valide","Ausentes / inválidas","Ausentes / inválidas","Ontbrekend / ongeldig","欠落 / 無効")+QStringLiteral(": %1 / 0").arg(observation.closedFrequencyMissing);
+            report+=QLatin1Char('\n')+tb("Rapport cyclique lambda reçu (%)","Received lambda duty cycle (%)","Empfangener Lambda-Tastgrad (%)","Duty cycle lambda ricevuto (%)","Ciclo de trabajo lambda recibido (%)","Ciclo de trabalho lambda recebido (%)","Ontvangen lambda-dutycycle (%)","受信ラムダデューティ比（%）")+QStringLiteral(": ")+receivedRange(observation.closedDuty)+QStringLiteral(" | ")+tb("Absentes / invalides","Missing / invalid","Fehlend / ungültig","Assenti / non valide","Ausentes / inválidas","Ausentes / inválidas","Ontbrekend / ongeldig","欠落 / 無効")+QStringLiteral(": %1 / %2").arg(observation.closedDutyMissing).arg(observation.closedDutyInvalid);
+            report+=QLatin1Char('\n')+tb("Variations entre lectures consécutives en boucle fermée","Changes between consecutive closed-loop readings","Änderungen zwischen aufeinanderfolgenden Messungen im geschlossenen Regelkreis","Variazioni tra letture consecutive in circuito chiuso","Variaciones entre lecturas consecutivas en lazo cerrado","Variações entre leituras consecutivas em malha fechada","Veranderingen tussen opeenvolgende metingen in gesloten regelkring","閉ループ連続読取間の変化数")+QStringLiteral(": %1").arg(observation.closedVoltageChanges);
+        }
+        return report;
     };
     QTimer timer;timer.setInterval(100);
     QObject::connect(&timer,&QTimer::timeout,&dialog,[&](){
@@ -1894,7 +1901,7 @@ static void runLegacyLambda(QWidget *parent,MEMSInterface *worker,const QString 
         "Medições adquiridas. A variação de tensão e a malha não certificam por si só o estado da sonda.",
         "Metingen verkregen. Spanningsvariatie en regelkring alleen bewijzen de sensortoestand niet.",
         "測定完了。電圧変化と燃調ループだけではセンサー正常を保証しない。"):tbIncomplete();
-    EcuCommunicationLog::note(QStringLiteral("LEGACY LAMBDA 7D observation family=%1 accepted=%2 ").arg(int(family)).arg(accepted?1:0)+details());
+    EcuCommunicationLog::note((regulation?QStringLiteral("DDBC5405 LAMBDA REGULATION observation family=%1 accepted=%2 "):QStringLiteral("LEGACY LAMBDA 7D observation family=%1 accepted=%2 ")).arg(int(family)).arg(accepted?1:0)+details());
     if(accepted||observation.interrupted)QMessageBox::information(parent,title,verdict+QStringLiteral("\n\n")+details());
 }
 template<typename Fresh>
@@ -2287,7 +2294,8 @@ void DiagnosticPanel::runTestBookSensor()
                 tb("Test température après effacement des défauts","Temperature test after fault clearing","Temperaturtest nach Fehlerlöschung","Test temperatura dopo cancellazione guasti","Prueba temperatura tras borrar fallos","Teste temperatura após apagar erros","Temperatuurtest na foutwissen","故障消去後温度テスト")+QStringLiteral(" — DAVP0011"),
                 tb("Test sonde lambda","Oxygen sensor test","Lambdasondentest","Test sonda lambda","Prueba sonda lambda","Teste sonda lambda","Lambdasondetest","酸素センサーテスト")+QStringLiteral(" — 7D"),
                 tb("Test du signal vilebrequin","Crankshaft signal test","Kurbelwellensignaltest","Test segnale albero motore","Prueba señal cigüeñal","Teste sinal cambota","Krukassignaaltest","クランク信号テスト")+QStringLiteral(" — 80"),
-                tb("Test du commutateur de climatisation","A/C switch test","Klimaanlagenschalterprüfung","Test interruttore climatizzatore","Prueba del interruptor del aire acondicionado","Teste do interruptor do ar condicionado","Aircoschakelaartest","エアコンスイッチテスト")+QStringLiteral(" — DDBC5702")};
+                tb("Test du commutateur de climatisation","A/C switch test","Klimaanlagenschalterprüfung","Test interruttore climatizzatore","Prueba del interruptor del aire acondicionado","Teste do interruptor do ar condicionado","Aircoschakelaartest","エアコンスイッチテスト")+QStringLiteral(" — DDBC5702"),
+                tb("Contrôle de la régulation lambda","Lambda regulation check","Lambdaregelungsprüfung","Controllo regolazione lambda","Comprobación de regulación lambda","Verificação da regulação lambda","Lambdaregelingscontrole","ラムダ制御点検")+QStringLiteral(" — DDBC5405")};
             bool chosen=false;
             const auto choice=QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
             if(chosen){
@@ -2300,6 +2308,7 @@ void DiagnosticPanel::runTestBookSensor()
                 else if(choices.indexOf(choice)==7)runLegacyLambda(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
                 else if(choices.indexOf(choice)==8)runLegacyCrank(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
                 else if(choices.indexOf(choice)==9)runLegacyPn(this,m_testBookWorker,choice,[this](){return diagnosticFresh();},true);
+                else if(choices.indexOf(choice)==10)runLegacyLambda(this,m_testBookWorker,choice,[this](){return diagnosticFresh();},true);
             }
             return;
         }

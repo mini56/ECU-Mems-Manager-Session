@@ -114,6 +114,8 @@ struct LegacyCrankObservation {
 struct LambdaReading {
     bool voltageKnown=false,statusKnown=false,loopKnown=false,rpmKnown=false;
     unsigned voltageRaw=0,statusRaw=0,loopRaw=0,rpm=0;
+    bool frequencyKnown=false,dutyKnown=false;
+    unsigned frequencyRaw=0,dutyRaw=0;
 };
 inline LambdaReading lambdaReading(const Mems16Na::SessionEvidence &s,const mems_data *complete=nullptr){
     const auto a=Mems217::frame80(s),b=Mems217::frame7d(s);
@@ -127,10 +129,17 @@ inline LambdaReading lambdaReading(const Mems16Na::SessionEvidence &s,const mems
     if(r.statusKnown)r.statusRaw=Mems217::present(b,9)?b.bytes[9]:complete->lambda_sensor_status;
     r.loopKnown=Mems217::present(b,10)||complete;
     if(r.loopKnown)r.loopRaw=Mems217::present(b,10)?b.bytes[10]:complete->closed_loop;
+    r.frequencyKnown=Mems217::present(b,7)||complete;
+    if(r.frequencyKnown)r.frequencyRaw=Mems217::present(b,7)?b.bytes[7]:complete->lambda_sensor_frequency;
+    r.dutyKnown=Mems217::present(b,8)||complete;
+    if(r.dutyKnown)r.dutyRaw=Mems217::present(b,8)?b.bytes[8]:complete->lambda_sensor_dutycycle;
     return r;
 }
 struct LambdaObservation {
-    Range voltage,closedVoltage;
+    Range voltage,closedVoltage,closedFrequency,closedDuty;
+    unsigned closedVoltageChanges=0,closedFrequencyMissing=0,closedDutyMissing=0,closedDutyInvalid=0;
+    bool previousClosedVoltageKnown=false;
+    unsigned previousClosedVoltage=0;
     unsigned statusFault=0,statusNormal=0,statusUnknown=0,openLoop=0,closedLoop=0,loopMissing=0;
     std::int64_t first=0,last=0,firstVoltage=0,lastVoltage=0;
     bool interrupted=false;
@@ -145,6 +154,18 @@ struct LambdaObservation {
         if(!r.loopKnown)++loopMissing;
         else if(r.loopRaw==0)++openLoop;
         else ++closedLoop;
+        const bool closed=r.loopKnown&&r.loopRaw!=0;
+        if(closed){
+            if(r.frequencyKnown)closedFrequency.add(int(r.frequencyRaw),false);
+            else ++closedFrequencyMissing;
+            if(!r.dutyKnown)++closedDutyMissing;
+            else if(r.dutyRaw<=100u)closedDuty.add(int(r.dutyRaw),false);
+            else ++closedDutyInvalid;
+        }
+        if(closed&&r.voltageKnown&&r.voltageRaw<=255u){
+            if(previousClosedVoltageKnown&&previousClosedVoltage!=r.voltageRaw)++closedVoltageChanges;
+            previousClosedVoltage=r.voltageRaw;previousClosedVoltageKnown=true;
+        }else previousClosedVoltageKnown=false;
         if(r.voltageKnown&&r.voltageRaw<=255){
             if(!voltage.count)firstVoltage=at;
             lastVoltage=at;
