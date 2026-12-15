@@ -1786,7 +1786,7 @@ static void runLegacySensorObservation(QWidget *parent,MEMSInterface *worker,con
     if(accepted||interrupted)QMessageBox::information(parent,title,verdict+QStringLiteral("\n\n")+details);
 }
 template<typename Fresh>
-static void runMems3Observation(QWidget *parent,MEMSInterface *worker,const QString &title,bool mapTest,Fresh fresh)
+static void runMems3Observation(QWidget *parent,MEMSInterface *worker,const QString &title,unsigned id,Fresh fresh)
 {
     using namespace Mems222;
     if(!worker||!worker->isConnected()||worker->ecuFamily()!=MemsEcuFamily::Mems3||!fresh())return;
@@ -1801,14 +1801,27 @@ static void runMems3Observation(QWidget *parent,MEMSInterface *worker,const QStr
         "Contact aan, voertuig stil. Automatische uitlezing van werkelijk ontvangen metingen. Geen actuatorkommando. Fabrieksgrenzen en elektrische toestand niet gecertificeerd.",
         "イグニッションON、車両停止。実受信測定値を自動取得。アクチュエータ指令なし。メーカー基準と回路状態は未確認。");
     if(!ready()||QMessageBox::question(parent,title,instructions,QMessageBox::Ok|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Ok||!ready())return;
-    const QString block=mapTest?QStringLiteral("06"):QStringLiteral("00");
-    const unsigned id=mapTest?6u:0u;
-    const QString keys[3]={mapTest?QStringLiteral("map_kpa"):QStringLiteral("coolant_c"),mapTest?QStringLiteral("throttle_mv"):QStringLiteral("oil_c"),mapTest?QStringLiteral("rpm"):QStringLiteral("intake_c")};
-    const QString names[3]={
+    const bool mapTest=id==0x06,temperatureTest=id==0x00,lambdaTest=id==0x0a;
+    if(!temperatureTest&&!mapTest&&!lambdaTest&&id!=0x0b)return;
+    const int fieldCount=(temperatureTest||mapTest)?3:2;
+    const QString block=QStringLiteral("%1").arg(id,2,16,QLatin1Char('0')).toUpper();
+    QString keys[3]={mapTest?QStringLiteral("map_kpa"):QStringLiteral("coolant_c"),mapTest?QStringLiteral("throttle_mv"):QStringLiteral("oil_c"),mapTest?QStringLiteral("rpm"):QStringLiteral("intake_c")};
+    QString names[3]={
         mapTest?QStringLiteral("MAP"):tb("Liquide de refroidissement","Coolant","Kühlmittel","Liquido refrigerante","Refrigerante","Líquido de arrefecimento","Koelvloeistof","冷却水"),
         mapTest?tb("Papillon","Throttle","Drosselklappe","Farfalla","Mariposa","Borboleta","Gasklep","スロットル"):tb("Huile","Oil","Öl","Olio","Aceite","Óleo","Olie","油温"),
         mapTest?QStringLiteral("RPM"):tb("Air d'admission","Intake air","Ansaugluft","Aria aspirata","Aire de admisión","Ar de admissão","Inlaatlucht","吸気")};
-    const int offsets[3]={2,mapTest?8:6,10};
+    int offsets[3]={2,mapTest?8:6,10};
+    if(lambdaTest){
+        keys[0]=QStringLiteral("lambda_feedback_percent");keys[1]=QStringLiteral("lambda_mv");
+        names[0]=tb("Correction lambda","Lambda feedback","Lambdakorrektur","Correzione lambda","Corrección lambda","Correção lambda","Lambdacorrectie","ラムダ補正");
+        names[1]=tb("Tension lambda","Lambda voltage","Lambdaspannung","Tensione lambda","Tensión lambda","Tensão lambda","Lambdaspanning","ラムダ電圧");
+        offsets[1]=4;
+    }else if(id==0x0b){
+        keys[0]=QStringLiteral("coil1_us");keys[1]=QStringLiteral("coil2_us");
+        names[0]=tb("Bobine 1","Coil 1","Zündspule 1","Bobina 1","Bobina 1","Bobina 1","Bobine 1","コイル1");
+        names[1]=tb("Bobine 2","Coil 2","Zündspule 2","Bobina 2","Bobina 2","Bobina 2","Bobine 2","コイル2");
+        offsets[1]=4;
+    }
     StructuredRange ranges[3],packets;
     const auto baseline=worker->mems2jValues().value(QStringLiteral("_measurement_packets_sequence")).toMap().value(block).toULongLong();
     packets.begin(baseline);for(auto &range:ranges)range.begin(baseline);
@@ -1832,7 +1845,7 @@ static void runMems3Observation(QWidget *parent,MEMSInterface *worker,const QStr
         const auto p=values.value(QStringLiteral("_measurement_packets")).toMap().value(block).toByteArray();
         if(p.size()<4||quint8(p.at(0))!=0x61u||quint8(p.at(1))!=id)return;
         packets.add(0,seq,at);if(packets.interrupted){abort();return;}
-        for(int i=0;i<3;++i){
+        for(int i=0;i<fieldCount;++i){
             const auto &key=keys[i];const int offset=offsets[i];
             if(p.size()<offset+2||MemsStructuredSample::fieldReceiptSequence(values,key)!=seq||
                 values.value(QStringLiteral("_measurement_sources")).toMap().value(key).toUInt()!=id||
@@ -1845,11 +1858,11 @@ static void runMems3Observation(QWidget *parent,MEMSInterface *worker,const QStr
     QObject::connect(worker,&MEMSInterface::disconnected,&dialog,abort,Qt::QueuedConnection);
     const auto details=[&](){
         QStringList result;
-        for(int i=0;i<3;++i){
+        for(int i=0;i<fieldCount;++i){
             const auto &range=ranges[i].raw;
-            const auto value=[&](int n){return !mapTest?mems3Temperature(unsigned(n)):i==0?mems3Pressure(unsigned(n)):double(n);};
-            const auto unit=!mapTest?QStringLiteral("°C"):i==0?QStringLiteral("kPa"):i==1?QStringLiteral("mV"):QStringLiteral("rpm");
-            const int precision=!mapTest?1:i==0?2:0;
+            const auto value=[&](int n){return temperatureTest?mems3Temperature(unsigned(n)):(mapTest||lambdaTest)&&i==0?double(n)/100.0:double(n);};
+            const auto unit=temperatureTest?QStringLiteral("°C"):mapTest?(i==0?QStringLiteral("kPa"):i==1?QStringLiteral("mV"):QStringLiteral("rpm")):lambdaTest?(i==0?QStringLiteral("%"):QStringLiteral("mV")):QStringLiteral("µs");
+            const int precision=temperatureTest?1:(mapTest||lambdaTest)&&i==0?2:0;
             const auto line=range.count?QStringLiteral("%1–%2 %3 | n=%4/%5").arg(value(range.low),0,'f',precision).arg(value(range.high),0,'f',precision).arg(unit).arg(range.count).arg(packets.raw.count):QStringLiteral("--");
             result<<names[i]+QStringLiteral(": ")+line;
         }
@@ -1876,13 +1889,15 @@ void DiagnosticPanel::runTestBookSensor()
             const QStringList choices={
                 tb("Test potentiomètre papillon","Throttle potentiometer test","Drosselklappenpotentiometer-Test","Test potenziometro farfalla","Prueba potenciómetro mariposa","Teste potenciómetro borboleta","Gaskleppotentiometertest","スロットルポテンショメータテスト"),
                 tb("Contrôle des températures","Temperature check","Temperaturprüfung","Controllo temperature","Comprobación de temperaturas","Verificação de temperaturas","Temperatuurcontrole","温度確認")+QStringLiteral(" — 61/00"),
-                tb("Contrôle de la pression MAP","MAP pressure check","MAP-Druckprüfung","Controllo pressione MAP","Comprobación presión MAP","Verificação pressão MAP","MAP-drukcontrole","MAP圧力確認")+QStringLiteral(" — 61/06")};
+                tb("Contrôle de la pression MAP","MAP pressure check","MAP-Druckprüfung","Controllo pressione MAP","Comprobación presión MAP","Verificação pressão MAP","MAP-drukcontrole","MAP圧力確認")+QStringLiteral(" — 61/06"),
+                tb("Contrôle des mesures lambda","Lambda measurement check","Lambdamesswerte prüfen","Controllo misure lambda","Comprobación de medidas lambda","Verificação das medições lambda","Lambdametingen controleren","ラムダ測定値確認")+QStringLiteral(" — 61/0A"),
+                tb("Contrôle des durées de charge des bobines","Coil charge duration check","Zündspulenladezeit prüfen","Controllo durata carica bobine","Comprobación de duración de carga de bobinas","Verificação da duração de carga das bobinas","Bobinelaadtijden controleren","コイル充電時間確認")+QStringLiteral(" — 61/0B")};
             bool chosen=false;
             const auto choice=QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
             if(chosen){
                 const int index=choices.indexOf(choice);
                 if(index==0)runTestBookThrottleSweep();
-                else if(index==1||index==2)runMems3Observation(this,m_testBookWorker,choice,index==2,[this](){return diagnosticFresh();});
+                else if(index>=1&&index<=4){const unsigned ids[]={0x00,0x06,0x0a,0x0b};runMems3Observation(this,m_testBookWorker,choice,ids[index-1],[this](){return diagnosticFresh();});}
             }
             return;
         }
