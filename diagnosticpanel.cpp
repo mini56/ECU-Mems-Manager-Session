@@ -2012,6 +2012,7 @@ static void runLegacyHotAdjustment(QWidget *parent,MEMSInterface *worker,const Q
     if(!readOnly){
         details+=QStringLiteral("\n80/10 HOTDBPOS: %1 → %2 | Δ=%3\n80/12 IAC: %4 → %5 | HOTDBPOS−IAC=%6\n").arg(value("before"),value("after"),value("delta"),value("before_position"),value("after_position"),value("after_gap"))+relationText("after_relation");
         details+=QStringLiteral("\n")+tb("Réponse brute ECU","Raw ECU reply","ECU-Rohantwort","Risposta grezza ECU","Respuesta bruta ECU","Resposta bruta ECU","Ruw ECU-antwoord","ECU生応答")+QStringLiteral(": ")+value("reply");
+        details+=QStringLiteral("\n")+tb("Écart numérique réponse brute − IAC relu (unité non établie)","Numeric raw reply − reread IAC (unit not established)","Numerische Rohantwort − erneut gelesene IAC (Einheit ungeklärt)","Differenza numerica risposta grezza − IAC riletto (unità non stabilita)","Diferencia numérica respuesta bruta − IAC releído (unidad no establecida)","Diferença numérica resposta bruta − IAC relido (unidade não estabelecida)","Numeriek verschil ruw antwoord − herlezen IAC (eenheid onbekend)","生応答−再読取IACの数値差（単位未確定）")+QStringLiteral(": ")+(received&&!report.value("interrupted").toBool()&&sameSession()?value("reply_stepper_gap"):QStringLiteral("--"));
     }
     details+=QStringLiteral("\nRPM: %1 | °C: %2").arg(value("before_rpm"),value("before_coolant_c"));
     if(!readOnly)details+=QStringLiteral(" | RPM → %1").arg(value("after_rpm"));

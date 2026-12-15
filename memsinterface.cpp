@@ -1425,6 +1425,9 @@ void MEMSInterface::serviceLegacySignalRead(bool engineStopped)
                             report.insert(QStringLiteral("delta"),int(after.hot)-int(before.hot));
                             report.insert(QStringLiteral("conditions_after"),Mems222::legacyHotReady(after));
                             putPosition(QStringLiteral("after"),after);
+                            int replyGap=0;
+                            if(Mems222::legacyHotReplyGap(received,reply,after,replyGap))
+                                report.insert(QStringLiteral("reply_stepper_gap"),replyGap);
                         }else lost=true;
                     }else interrupted=true;
                 }else lost=true;

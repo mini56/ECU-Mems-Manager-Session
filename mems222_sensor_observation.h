@@ -268,6 +268,13 @@ inline LegacyHotRelation legacyHotRelation(const LegacyHotSample &s){
     // reference of three counts, not a certified reproduction of its loop.
     return gap< -3?LegacyHotRelation::Lower:gap>3?LegacyHotRelation::Higher:LegacyHotRelation::WithinThree;
 }
+// DDBC5921 compares @iRetByte with @IMemsStepper. Numeric observation only:
+// no reply unit, success criterion or automatic loop inferred.
+inline bool legacyHotReplyGap(bool received,unsigned reply,const LegacyHotSample &s,int &gap){
+    if(!received||reply>254||!s.valid||!s.positionKnown||s.position>254)return false;
+    gap=int(reply)-int(s.position);
+    return true;
+}
 inline bool legacyHotReady(const LegacyHotSample &s){
     // Host precautions, not TestBook calibration limits.
     return s.valid&&s.rpm>=500&&s.rpm<=1500&&Mems219::temperatureAvailable(s.coolant)&&

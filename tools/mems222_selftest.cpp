@@ -490,6 +490,18 @@ int main(){
     hotRaw[16]=35;hotRaw[0]=17;assert(decodeLegacyHotRaw(hotRaw,17,comparisonHot)&&!comparisonHot.positionKnown&&legacyHotRelation(comparisonHot)==HR::Unavailable);
     assert(!decodeLegacyHotRaw(hotRaw,19,comparisonHot)&&!comparisonHot.valid);
     assert(!decodeLegacyHotRaw(nullptr,19,comparisonHot));
+    LegacyHotSample replySample;replySample.valid=true;replySample.positionKnown=true;replySample.position=35;
+    int replyGap=99;
+    assert(legacyHotReplyGap(true,35,replySample,replyGap)&&replyGap==0);
+    assert(legacyHotReplyGap(true,32,replySample,replyGap)&&replyGap==-3);
+    assert(legacyHotReplyGap(true,40,replySample,replyGap)&&replyGap==5);
+    assert(!legacyHotReplyGap(false,35,replySample,replyGap));
+    assert(!legacyHotReplyGap(true,255,replySample,replyGap));
+    replySample.position=0;assert(legacyHotReplyGap(true,0,replySample,replyGap)&&replyGap==0);
+    replySample.position=254;assert(legacyHotReplyGap(true,0,replySample,replyGap)&&replyGap==-254);
+    replySample.position=255;assert(!legacyHotReplyGap(true,1,replySample,replyGap));
+    replySample.position=35;replySample.positionKnown=false;assert(!legacyHotReplyGap(true,35,replySample,replyGap));
+    replySample.positionKnown=true;replySample.valid=false;assert(!legacyHotReplyGap(true,35,replySample,replyGap));
     LegacyHotSample hotSample;hotSample.valid=true;hotSample.rpm=800;hotSample.coolant=145;hotSample.contact=0;hotSample.hot=35;
     assert(legacyHotReady(hotSample));
     hotSample.contact=1;assert(!legacyHotReady(hotSample));hotSample.contact=0;
