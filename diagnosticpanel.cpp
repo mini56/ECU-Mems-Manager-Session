@@ -1960,6 +1960,59 @@ static void runLegacyIdle(QWidget *parent,MEMSInterface *worker,const QString &t
     if(accepted||observation.interrupted)QMessageBox::information(parent,title,verdict+QStringLiteral("\n\n")+details());
 }
 template<typename Fresh>
+static void runLegacyHotAdjustment(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh)
+{
+    if(!worker||!fresh()||!worker->legacySignalReadAvailable())return;
+    const auto family=worker->ecuFamily();
+    const auto origin=EcuCommunicationLog::currentPath();
+    const auto ready=[&](){return worker->isConnected()&&worker->ecuFamily()==family&&worker->legacySignalReadAvailable()&&EcuCommunicationLog::currentPath()==origin&&fresh();};
+    const auto instruction=tb("Véhicule immobilisé, frein serré, N/P, moteur chaud au ralenti, pédale relâchée, ventilation suffisante. Une seule commande de réglage existante, suivie d'une relecture. Aucune sauvegarde automatique. Conditions hôte : 70–110 °C, 500–1500 tr/min. Ce n'est pas la procédure constructeur complète.",
+        "Vehicle stationary, parking brake, N/P, warm engine idling, pedal released, adequate ventilation. One existing adjustment command followed by readback. No automatic save. Host conditions: 70–110 °C, 500–1500 rpm. Not the complete OEM procedure.",
+        "Fahrzeug steht, Feststellbremse, N/P, warmer Motor im Leerlauf, Pedal los, ausreichend belüftet. Ein bestehender Einstellbefehl mit Rücklesung. Keine automatische Speicherung. Host-Bedingungen: 70–110 °C, 500–1500 U/min. Kein vollständiger Herstellerablauf.",
+        "Veicolo fermo, freno, N/P, motore caldo al minimo, pedale rilasciato, ventilazione adeguata. Un comando di regolazione esistente seguito da rilettura. Nessun salvataggio automatico. Condizioni host: 70–110 °C, 500–1500 giri/min. Non è la procedura completa del costruttore.",
+        "Vehículo inmóvil, freno, N/P, motor caliente al ralentí, pedal suelto, ventilación adecuada. Una orden de ajuste existente seguida de relectura. Sin guardado automático. Condiciones host: 70–110 °C, 500–1500 rpm. No es el procedimiento completo del fabricante.",
+        "Veículo imobilizado, travão, N/P, motor quente ao ralenti, pedal solto, ventilação adequada. Um comando de ajuste existente seguido de releitura. Sem gravação automática. Condições host: 70–110 °C, 500–1500 rpm. Não é o procedimento completo do fabricante.",
+        "Voertuig stil, handrem, N/P, warme motor stationair, pedaal los, voldoende ventilatie. Eén bestaand afstelcommando gevolgd door teruglezing. Geen automatische opslag. Hostvoorwaarden: 70–110 °C, 500–1500 t/min. Geen volledige fabrieksprocedure.",
+        "車両固定、駐車ブレーキ、N/P、暖機後アイドル、ペダル解放、十分な換気。既存調整指令1回後に再読取。自動保存なし。ホスト条件70–110 °C、500–1500 rpm。メーカーの完全手順ではない。");
+    if(QMessageBox::question(parent,title,instruction,QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes||!ready())return;
+    const QStringList choices={QStringLiteral("+ (89)"),QStringLiteral("− (8A)")};
+    bool ok=false;
+    const auto choice=QInputDialog::getItem(parent,title,tb("Commande de réglage à envoyer une fois","Adjustment command to send once","Einstellbefehl einmal senden","Comando di regolazione da inviare una volta","Orden de ajuste a enviar una vez","Comando de ajuste a enviar uma vez","Afstelcommando eenmaal verzenden","一度送る調整指令"),choices,0,false,&ok);
+    const int index=choices.indexOf(choice);
+    if(!ok||index<0||!ready())return;
+    const int output=6+index;
+    QDialog pending(parent);pending.setWindowTitle(title);
+    QVBoxLayout layout(&pending);
+    QLabel label(tb("Lecture, réglage, relecture…","Read, adjust, read back…","Lesen, einstellen, rücklesen…","Lettura, regolazione, rilettura…","Lectura, ajuste, relectura…","Leitura, ajuste, releitura…","Lezen, afstellen, teruglezen…","読取・調整・再読取…"),&pending);layout.addWidget(&label);
+    QDialogButtonBox buttons(QDialogButtonBox::Cancel,&pending);layout.addWidget(&buttons);
+    quint64 token=0;QVariantMap report;bool received=false;
+    QObject::connect(&buttons,&QDialogButtonBox::rejected,&pending,[&](){if(token)worker->cancelLegacySignalRead(token);buttons.setEnabled(false);});
+    QObject::connect(worker,&MEMSInterface::legacyOutputTestFinished,&pending,[&](quint64 t,const QString &path,QVariantMap result){
+        if(!token||t!=token||path!=origin||result.value("output").toInt()!=output)return;
+        received=true;report=result;pending.accept();
+    },Qt::QueuedConnection);
+    token=worker->requestLegacyOutputTest(output,origin);
+    if(!token){QMessageBox::information(parent,title,tbIncomplete());return;}
+    QTimer deadline;deadline.setSingleShot(true);
+    QObject::connect(&deadline,&QTimer::timeout,&pending,&QDialog::reject);
+    deadline.start(20000);pending.exec();deadline.stop();
+    if(!received)worker->cancelLegacySignalRead(token);
+    const auto value=[&](const char *key){const auto k=QString::fromLatin1(key);return report.contains(k)?QString::number(report.value(k).toInt()):QStringLiteral("--");};
+    const auto details=choice+QStringLiteral("\n80/10: %1 → %2 | Δ=%3\nRPM: %4 → %5 | °C: %6\n").arg(value("before"),value("after"),value("delta"),value("before_rpm"),value("after_rpm"),value("before_coolant_c"))+
+        tb("Réponse brute ECU","Raw ECU reply","ECU-Rohantwort","Risposta grezza ECU","Respuesta bruta ECU","Resposta bruta ECU","Ruw ECU-antwoord","ECU生応答")+QStringLiteral(": ")+value("reply");
+    const auto uncertain=tb("Ne pas répéter ni sauvegarder sans vérifier le réglage.","Do not repeat or save without checking the adjustment.","Nicht wiederholen oder speichern, ohne die Einstellung zu prüfen.","Non ripetere o salvare senza verificare la regolazione.","No repetir ni guardar sin verificar el ajuste.","Não repetir nem guardar sem verificar o ajuste.","Niet herhalen of opslaan zonder afstelling te controleren.","調整を確認せず再送・保存しない。");
+    const bool complete=received&&report.value("received").toBool()&&report.value("readback").toBool()&&!report.value("interrupted").toBool()&&report.value("conditions_after").toBool()&&ready();
+    QString result=tbIncomplete();
+    if(complete){
+        result=report.value("delta").toInt()!=0?
+            tb("Variation de la position à chaud reçue après commande.","Change in received hot position after command.","Änderung der empfangenen Warmposition nach Befehl.","Variazione della posizione a caldo ricevuta dopo comando.","Variación de posición en caliente recibida tras orden.","Variação da posição a quente recebida após comando.","Verandering in ontvangen warme positie na commando.","指令後の受信暖機位置の変化あり。"):
+            tb("Aucune variation reçue.","No change received.","Keine Änderung empfangen.","Nessuna variazione ricevuta.","Sin variación recibida.","Sem variação recebida.","Geen verandering ontvangen.","受信値変化なし。");
+    }
+    result+=QStringLiteral("\n")+uncertain+QStringLiteral("\n\n")+details;
+    if(EcuCommunicationLog::currentPath()==origin)EcuCommunicationLog::note(QStringLiteral("DDBC5921 host adjustment ")+result);
+    QMessageBox::information(parent,title,result);
+}
+template<typename Fresh>
 static void runLegacyOutput(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh,bool currentTest)
 {
     if(!worker||!fresh()||!worker->legacySignalReadAvailable())return;
@@ -2493,7 +2546,8 @@ void DiagnosticPanel::runTestBookSensor()
                 tb("Contrôle du contact et de la réponse ECM","Ignition and ECM response check","Zündungs- und ECM-Antwortprüfung","Controllo quadro e risposta ECM","Control de contacto y respuesta ECM","Controlo da ignição e resposta ECM","Contact- en ECM-antwoordcontrole","点火・ECM応答点検")+QStringLiteral(" — DDBC4702"),
                 tb("Observation du témoin moteur","Engine warning lamp observation","Motorkontrollleuchte beobachten","Osservazione spia motore","Observación del testigo motor","Observação da luz do motor","Motorstoringslamp observeren","エンジン警告灯観察")+QStringLiteral(" — DDBC5922"),
                 tb("Test collectif des injecteurs","Collective injector test","Sammeltest Injektoren","Test collettivo iniettori","Prueba colectiva de inyectores","Teste coletivo de injetores","Gezamenlijke injectortest","インジェクター一括テスト")+QStringLiteral(" — DDBC4101"),
-                tb("Courant des actionneurs (pince externe)","Actuator current (external clamp)","Stellgliedstrom (externe Zange)","Corrente attuatori (pinza esterna)","Corriente de actuadores (pinza externa)","Corrente dos atuadores (pinça externa)","Actuatorstroom (externe tang)","アクチュエータ電流（外部クランプ）")+QStringLiteral(" — DDBC6901")};
+                tb("Courant des actionneurs (pince externe)","Actuator current (external clamp)","Stellgliedstrom (externe Zange)","Corrente attuatori (pinza esterna)","Corriente de actuadores (pinza externa)","Corrente dos atuadores (pinça externa)","Actuatorstroom (externe tang)","アクチュエータ電流（外部クランプ）")+QStringLiteral(" — DDBC6901"),
+                tb("Réglage de la position à chaud","Hot idle position adjustment","Warmleerlaufposition einstellen","Regolazione posizione a caldo","Ajuste de posición en caliente","Ajuste da posição a quente","Warme stationairpositie afstellen","暖機アイドル位置調整")+QStringLiteral(" — DDBC5921")};
             bool chosen=false;
             const auto choice=QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
             if(chosen){
@@ -2510,6 +2564,7 @@ void DiagnosticPanel::runTestBookSensor()
                 else if(choices.indexOf(choice)==11)runLegacyIdle(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
                 else if(choices.indexOf(choice)==12||choices.indexOf(choice)==13)runLegacyContact(this,m_testBookWorker,choice,[this](){return diagnosticFresh();},choices.indexOf(choice)==13);
                 else if(choices.indexOf(choice)==14||choices.indexOf(choice)==15)runLegacyOutput(this,m_testBookWorker,choice,[this](){return diagnosticFresh();},choices.indexOf(choice)==15);
+                else if(choices.indexOf(choice)==16)runLegacyHotAdjustment(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
             }
             return;
         }
