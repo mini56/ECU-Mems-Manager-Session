@@ -623,6 +623,17 @@ inline QList<Ram2JRead> documentedRam2JReads(const QString &identity)
 // Lot 147: a single coherent snapshot of the IAC command mask and the
 // independent manager flags (including referencing, lot 148). Reuse the proven addresses, not another
 // firmware catalogue; no ordinary read or active command is gated by this.
+// Use the existing proven window and masks, not a guessed address.
+inline Ram2JRead documentedSelfTestObservation(const QString &identity){
+    for(const auto &window:documentedRam2JReads(identity)){
+        Ram2JRead read=window;
+        read.fields.clear();
+        for(const auto &field:window.fields)
+            if(MemsStructuredSample::ecuSelfTest2JRamField(field.key))read.fields.append(field);
+        if(read.fields.size()==2)return read;
+    }
+    return {};
+}
 inline Ram2JRead documentedIacControlRead(const QString &identity)
 {
     const auto maskRead=documentedDiscreteOutputRead(identity);
@@ -3719,6 +3730,37 @@ public:
             },stop);
     }
 
+    // Independent T07 startup observations: fresh receipt of stored flags,
+    // never a claim that C8 has rerun the analogue or RAM startup test.
+    QVariantMap readEcuStartupObservations(const std::function<bool()> &cancelled)
+    {
+        QVariantMap out;
+        const auto identity=MemsStructuredSample::ramIdentity2J(m_values);
+        const auto read=documentedSelfTestObservation(identity);
+        if(read.fields.size()!=2||!prepareExplicitMutation(cancelled,true))return out;
+        const auto prior=m_values.value(QStringLiteral("_receipt_sequence")).toULongLong();
+        const auto request=m_ram.beginObservationRead(identity,read,&m_values);
+        if(request.isEmpty())return out;
+        QByteArray packet;bool sent=false;
+        const auto status=exchange(request,QByteArray::fromHex("63"),400,cancelled,&packet,&sent);
+        if(status==Status::Timeout)m_ram.finishTimeout(sent,&m_values);
+        if(status!=Status::Positive||cancelled()||!transportUsable()||
+           identity!=MemsStructuredSample::ramIdentity2J(m_values))return out;
+        const auto seq=m_values.value(QStringLiteral("_receipt_sequence")).toULongLong();
+        if(seq<=prior)return out;
+        const auto fields=m_values.value(QStringLiteral("_measurement_field_sequence")).toMap();
+        const auto available=m_values.value(QStringLiteral("_measurement_available")).toMap();
+        QVariantMap decoded;
+        if(!decodeRam2JRead(read,packet,&decoded))return out;
+        for(const auto &field:read.fields){
+            if(!available.value(field.key).toBool()||fields.value(field.key).toULongLong()!=seq||
+               !decoded.contains(field.key))return QVariantMap{};
+            out.insert(field.key,decoded.value(field.key));
+        }
+        out.insert(QStringLiteral("receipt_sequence"),QVariant::fromValue(seq));
+        out.insert(QStringLiteral("received_at"),QDateTime::currentMSecsSinceEpoch());
+        return out;
+    }
     // Manual ROM integrity request. Never called by background acquisition.
     QVariantMap runEcuRomChecksum(bool confirmed,const std::function<bool()> &cancelled)
     {
@@ -3729,6 +3771,11 @@ public:
                 return exchange(request,positive,timeout,cancelled,response,sent,nullptr,nullptr,true);
             },stop);
         if(report.value(QStringLiteral("ecu_self_test_start_uncertain")).toBool())m_mutationRecoveryRequired=true;
+        if(report.value(QStringLiteral("ecu_self_test_start_acknowledged")).toBool()&&
+           report.value(QStringLiteral("ecu_self_test_read_state")).toString()==QStringLiteral("received")&&!stop()){
+            const auto startup=readEcuStartupObservations(stop);
+            if(!startup.isEmpty())report.insert(QStringLiteral("ecu_self_test_startup_observations"),startup);
+        }
         return report;
     }
 
