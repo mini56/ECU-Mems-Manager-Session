@@ -5906,6 +5906,20 @@ int main(int argc, char **argv)
     }
     {
         using namespace TestBook2JSensors;
+        ok&=require(coilOrder(4)==QList<int>({1,2})&&coilOrder(6)==QList<int>({3,1,2})&&coilOrder(5).isEmpty(),
+            "DDBR5913 two/three coil sequence");
+        QVariantMap coilReport{{"routine_return_confirmed",true}};
+        for(int charge:{-1,0,1299,1300,1301,8399,8400,8401}){
+            coilReport.insert("coil_testbook_result",QVariantMap{{"read_state","received"},{"charge_testbook_us",charge}});
+            int observed=0;
+            ok&=require(coilChargeVerdict(coilReport,&observed)==(charge>=1300&&charge<=8400?Verdict::Within:Verdict::Outside)&&observed==charge,
+                "DDBR5913 exact constructor charge limits");
+        }
+        coilReport.insert("coil_testbook_result",QVariantMap{{"read_state","no_response"},{"charge_testbook_us",3000}});
+        ok&=require(coilChargeVerdict(coilReport)==Verdict::Incomplete,"DDBR5913 missing result cannot pass");
+        coilReport.insert("coil_testbook_result",QVariantMap{{"read_state","received"},{"charge_testbook_us",3000}});
+        coilReport.insert("interrupted",true);
+        ok&=require(coilChargeVerdict(coilReport)==Verdict::Incomplete,"DDBR5913 interrupted result cannot pass");
         Series s;s.begin(10);
         s.add({99,1000,10});
         for(int i=0;i<=10;++i)s.add({40,1000+i*1000,qulonglong(11+i)});

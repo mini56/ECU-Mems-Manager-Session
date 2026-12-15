@@ -6,6 +6,24 @@ namespace TestBook2JSensors {
 enum class Vehicle { Mini, R3R8, R17KV6 };
 enum class Verdict { Incomplete, Within, Outside, Indeterminate };
 enum class MapFault { Unknown, Clear, Present };
+// ISO0008 DIAGTEXT/DDBR5913.TSG v1.15, RESULTS4/RESULTS6.
+// These limits classify the returned charge value, not physical operation
+// or the age of the stored result. Never use live dwell reference limits.
+inline QList<int> coilOrder(int topology){
+    if(topology==4)return {1,2};
+    if(topology==6)return {3,1,2};
+    return {};
+}
+inline Verdict coilChargeVerdict(const QVariantMap &report,int *charge=nullptr){
+    if(report.value("interrupted").toBool()||report.value("recovery_required").toBool()||
+       !report.value("routine_return_confirmed").toBool())return Verdict::Incomplete;
+    const auto read=report.value("coil_testbook_result").toMap();
+    bool ok=false;
+    const int value=read.value("charge_testbook_us").toInt(&ok);
+    if(read.value("read_state").toString()!=QStringLiteral("received")||!ok)return Verdict::Incomplete;
+    if(charge)*charge=value;
+    return value>=1300&&value<=8400?Verdict::Within:Verdict::Outside;
+}
 inline void mapLimits(Vehicle vehicle,double &low,double &high){
     switch(vehicle){
     case Vehicle::Mini: low=32;high=48;break;
