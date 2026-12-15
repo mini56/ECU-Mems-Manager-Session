@@ -634,6 +634,49 @@ inline Ram2JRead documentedSelfTestObservation(const QString &identity){
     }
     return {};
 }
+// T07: compare already received startup flags before/after a manual C8
+// without asking for another RAM read or interpreting a flag as a timestamp.
+inline QVariantMap cachedSelfTestObservation(const QVariantMap &values,const QString &identity,qint64 now){
+    const auto window=documentedSelfTestObservation(identity);
+    if(window.fields.size()!=2||values.value(QStringLiteral("_terminal_receipt")).toBool())return {};
+    QVariantMap snapshot;
+    qulonglong sequence=0;
+    qint64 at=0;
+    const auto available=values.value(QStringLiteral("_measurement_available")).toMap();
+    for(const auto &field:window.fields){
+        const auto key=field.key;
+        const auto seq=MemsStructuredSample::fieldReceiptSequence(values,key);
+        const auto stamp=MemsStructuredSample::receivedAt(values,key);
+        bool ok=false;
+        const auto n=values.value(key).toDouble(&ok);
+        if(!available.value(key).toBool()||!MemsStructuredSample::fieldFresh(values,key,now)||
+           !seq||stamp<=0||!ok||(n!=0.0&&n!=1.0)||(sequence&&seq!=sequence)||(at&&stamp!=at))return {};
+        sequence=seq;at=stamp;
+        snapshot.insert(key,int(n));
+    }
+    snapshot.insert(QStringLiteral("identity"),identity);
+    snapshot.insert(QStringLiteral("receipt_sequence"),QVariant::fromValue(sequence));
+    snapshot.insert(QStringLiteral("received_at"),at);
+    return snapshot;
+}
+inline QString compareSelfTestObservations(const QVariantMap &before,const QVariantMap &after){
+    const auto unavailable=QStringLiteral("unavailable");
+    const auto identity=before.value(QStringLiteral("identity")).toString();
+    const auto window=documentedSelfTestObservation(identity);
+    const auto seq=before.value(QStringLiteral("receipt_sequence")).toULongLong();
+    const auto stamp=before.value(QStringLiteral("received_at")).toLongLong();
+    if(window.fields.size()!=2||identity!=after.value(QStringLiteral("identity")).toString()||
+       !seq||after.value(QStringLiteral("receipt_sequence")).toULongLong()<=seq||
+       stamp<=0||after.value(QStringLiteral("received_at")).toLongLong()<stamp)return unavailable;
+    bool changed=false;
+    for(const auto &field:window.fields){
+        bool a=false,b=false;
+        const auto first=before.value(field.key).toDouble(&a),last=after.value(field.key).toDouble(&b);
+        if(!a||!b||(first!=0.0&&first!=1.0)||(last!=0.0&&last!=1.0))return unavailable;
+        changed=changed||first!=last;
+    }
+    return changed?QStringLiteral("changed"):QStringLiteral("unchanged");
+}
 inline Ram2JRead documentedIacControlRead(const QString &identity)
 {
     const auto maskRead=documentedDiscreteOutputRead(identity);
@@ -3757,8 +3800,11 @@ public:
                !decoded.contains(field.key))return QVariantMap{};
             out.insert(field.key,decoded.value(field.key));
         }
+        const auto snapshot=cachedSelfTestObservation(m_values,identity,QDateTime::currentMSecsSinceEpoch());
+        if(snapshot.value(QStringLiteral("receipt_sequence")).toULongLong()!=seq)return {};
+        out.insert(QStringLiteral("identity"),identity);
         out.insert(QStringLiteral("receipt_sequence"),QVariant::fromValue(seq));
-        out.insert(QStringLiteral("received_at"),QDateTime::currentMSecsSinceEpoch());
+        out.insert(QStringLiteral("received_at"),snapshot.value(QStringLiteral("received_at")));
         return out;
     }
     // Manual ROM integrity request. Never called by background acquisition.
@@ -3766,6 +3812,7 @@ public:
     {
         if(!confirmed||!prepareExplicitMutation(cancelled,true))return QVariantMap{};
         const auto stop=[&](){return cancelled()||!transportUsable()||manualReconnectRequiredAfterActuation();};
+        const auto before=cachedSelfTestObservation(m_values,MemsStructuredSample::ramIdentity2J(m_values),QDateTime::currentMSecsSinceEpoch());
         auto report=runEcuRomChecksum2J(confirmed,
             [&](const QByteArray &request,const QByteArray &positive,int timeout,QByteArray *response,bool *sent){
                 return exchange(request,positive,timeout,cancelled,response,sent,nullptr,nullptr,true);
@@ -3775,6 +3822,11 @@ public:
            report.value(QStringLiteral("ecu_self_test_read_state")).toString()==QStringLiteral("received")&&!stop()){
             const auto startup=readEcuStartupObservations(stop);
             if(!startup.isEmpty())report.insert(QStringLiteral("ecu_self_test_startup_observations"),startup);
+            if(!before.isEmpty())report.insert(QStringLiteral("ecu_self_test_startup_before"),before);
+            report.insert(QStringLiteral("ecu_self_test_startup_comparison"),compareSelfTestObservations(before,startup));
+            // A changed bit proves a changed observation, never which
+            // startup routine executed or whether it has just finished.
+            report.insert(QStringLiteral("ecu_self_test_startup_execution_confirmed"),false);
         }
         return report;
     }

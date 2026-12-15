@@ -1605,6 +1605,30 @@ int main(int argc, char **argv)
                 selfTestWindow.fields.at(1).key==QStringLiteral("ecu_self_test_read_guard"),
                 "T07 independent startup flags only");
         }
+        {
+            const QString identity=QStringLiteral("KSJ3P008");
+            const QString a=QStringLiteral("ecu_self_test_ram_positive_flag"),b=QStringLiteral("ecu_self_test_read_guard");
+            QVariantMap received{{a,0},{b,1},{QStringLiteral("_measurement_available"),QVariantMap{{a,true},{b,true}}},
+                {QStringLiteral("_received_at"),QVariantMap{{a,qint64(1000)},{b,qint64(1000)}}},
+                {QStringLiteral("_measurement_field_sequence"),QVariantMap{{a,QVariant::fromValue(qulonglong(4))},{b,QVariant::fromValue(qulonglong(4))}}}};
+            const auto prior=cachedSelfTestObservation(received,identity,1100);
+            ok&=require(!prior.isEmpty()&&prior.value(a).toInt()==0,"T07 coherent cached zero before C8");
+            QVariantMap after=prior;
+            after.insert(QStringLiteral("receipt_sequence"),QVariant::fromValue(qulonglong(5)));
+            after.insert(QStringLiteral("received_at"),qint64(1200));
+            ok&=require(compareSelfTestObservations(prior,after)==QStringLiteral("unchanged"),"T07 unchanged is not execution proof");
+            after.insert(a,1);
+            ok&=require(compareSelfTestObservations(prior,after)==QStringLiteral("changed"),"T07 actual changed flag, not proof of fresh execution");
+            auto invalid=after;invalid.remove(b);
+            ok&=require(compareSelfTestObservations(prior,invalid)==QStringLiteral("unavailable")&&
+                compareSelfTestObservations(prior,prior)==QStringLiteral("unavailable")&&
+                cachedSelfTestObservation(received,QStringLiteral("UNKNOWN1"),1100).isEmpty()&&
+                cachedSelfTestObservation(received,identity,100000).isEmpty(),"T07 missing, duplicate, stale and unknown evidence rejected");
+            invalid=after;invalid.insert(QStringLiteral("identity"),QStringLiteral("KSJ3P010"));
+            ok&=require(compareSelfTestObservations(prior,invalid)==QStringLiteral("unavailable"),"T07 cross identity comparison rejected");
+            received.insert(QStringLiteral("_measurement_field_sequence"),QVariantMap{{a,4},{b,5}});
+            ok&=require(cachedSelfTestObservation(received,identity,1100).isEmpty(),"T07 mixed receipts rejected");
+        }
         ok&=require(documentedSelfTestObservation(QStringLiteral("UNKNOWN1")).fields.isEmpty()&&
             documentedSelfTestObservation(QString()).fields.isEmpty(),"T07 no invented addresses");
         const auto &ramPositive=backup.fields.at(backup.fields.size()-2);

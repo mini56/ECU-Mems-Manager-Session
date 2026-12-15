@@ -1817,6 +1817,15 @@ void DiagnosticPanel::runTestBookActive(int kind,const QString &title)
                 "Indicadores de arranque relidos (não um novo autoteste):","Opstartflags opnieuw gelezen (geen nieuwe zelftest):","起動時フラグ再読取（新規自己診断ではない）：")+
                 QStringLiteral("\nRAM: %1 | C8 guard: %2").arg(observedFlag("ecu_self_test_ram_positive_flag"),
                     observedFlag("ecu_self_test_read_guard"));
+            const auto comparison=result.value(QStringLiteral("ecu_self_test_startup_comparison")).toString();
+            if(comparison==QStringLiteral("changed")||comparison==QStringLiteral("unchanged")){
+                const auto before=result.value(QStringLiteral("ecu_self_test_startup_before")).toMap();
+                details+=QStringLiteral("\n")+tb("Avant C8","Before C8","Vor C8","Prima di C8","Antes de C8","Antes de C8","Vóór C8","C8 前")+
+                    QStringLiteral(": RAM %1 | C8 guard %2").arg(before.value(QStringLiteral("ecu_self_test_ram_positive_flag")).toInt()).arg(before.value(QStringLiteral("ecu_self_test_read_guard")).toInt())+
+                    QStringLiteral("\n")+(comparison==QStringLiteral("changed")?
+                    tb("Variation observée ; nouvel autotest non prouvé.","Change observed; new self-test not proven.","Änderung beobachtet; neuer Selbsttest nicht bewiesen.","Variazione osservata; nuovo autotest non provato.","Cambio observado; nueva autoprueba no demostrada.","Variação observada; novo autoteste não provado.","Verandering waargenomen; nieuwe zelftest niet bewezen.","変化を観察、新規自己診断は未証明。"):
+                    tb("Indicateurs inchangés ; nouvel autotest non prouvé.","Flags unchanged; new self-test not proven.","Flags unverändert; neuer Selbsttest nicht bewiesen.","Indicatori invariati; nuovo autotest non provato.","Indicadores sin cambios; nueva autoprueba no demostrada.","Indicadores inalterados; novo autoteste não provado.","Vlaggen ongewijzigd; nieuwe zelftest niet bewezen.","フラグ不変、新規自己診断は未証明。"));
+            }
             if(code!=QStringLiteral("TESTPASSED")&&sameSession()){
                 if(QMessageBox::question(this,title,details+QStringLiteral("\n\n")+retryText,
                     QMessageBox::Yes|QMessageBox::No,QMessageBox::No)==QMessageBox::Yes)continue;
