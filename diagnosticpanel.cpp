@@ -2933,7 +2933,10 @@ void DiagnosticPanel::runTestBookSensor()
                 const auto faultSeq=values.value(QStringLiteral("_faults_receipt_sequence")).toULongLong();
                 if(faultSeq<=sensorBaseline||MemsStructuredSample::receivedAt(values,QStringLiteral("faults_raw"))<sensorStarted)return;
                 const auto fault=kind==0?mapFault(values,t):constructorThrottleFault(values,t);
-                if(fault==MapFault::Present){mapRejected=kind==0;interrupted=true;dialog.reject();return;}
+                if(fault==MapFault::Present){
+                    if(kind==1)EcuCommunicationLog::note(QStringLiteral("DDBR5704 FLTFLGSET: consult fault display; throttle sweep not qualified"));
+                    mapRejected=kind==0;interrupted=true;dialog.reject();return;
+                }
                 Reading value;
                 const bool qualified=kind==0?constructorMapCycle(values,t,sensorBaseline,sensorStarted,value):
                     constructorThrottleCycle(values,t,sensorBaseline,sensorStarted,value);
@@ -3047,6 +3050,8 @@ void DiagnosticPanel::runTestBookSensor()
         .arg(series.mean(),0,'f',2).arg(series.count).arg(series.last-series.start).arg(int(verdict)));
     if(kind==1){
         const auto observed=throttleObservation(series,true,t);
+        if(observed==ThrottleObservation::NoMovement)
+            EcuCommunicationLog::note(QStringLiteral("DDBR5704 NOMOVEMENT: LASTPOST general circuit checks; manual verification required (see DDBR5704 help)"));
         const char *observation=observed==ThrottleObservation::NoMovement?"NOMOVEMENT":
             observed==ThrottleObservation::NotFullyOpened?"NOTFULLYOPENED":
             observed==ThrottleObservation::Within?"REFERENCE_WITHIN":"INCOMPLETE";
