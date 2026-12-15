@@ -1406,6 +1406,64 @@ static QString tb(const char *fr,const char *en,const char *de,const char *it,co
 }
 static QString tbTitle(){return tb("Tests guidés TestBook","TestBook guided tests","TestBook-geführte Tests","Test guidati TestBook","Pruebas guiadas TestBook","Testes guiados TestBook","TestBook-geleide tests","TestBook ガイドテスト");}
 static QString tbIncomplete(){return tb("Test incomplet : aucune conclusion.","Incomplete test: no conclusion.","Test unvollständig: keine Schlussfolgerung.","Test incompleto: nessuna conclusione.","Prueba incompleta: sin conclusión.","Teste incompleto: sem conclusão.","Test onvolledig: geen conclusie.","テスト未完了：判定なし。");}
+template<typename Fresh>
+static void runLegacyStepper(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh)
+{
+    if(!worker||!fresh()||!worker->legacySignalReadAvailable())return;
+    const auto origin=EcuCommunicationLog::currentPath();
+    const auto instructions=tb("Confirmer un montage où le pas-à-pas agit sur le papillon (sans dérivation). Véhicule immobilisé, moteur arrêté, contact mis. Ne pas démarrer, ne pas toucher la pédale ni les pièces mobiles. Contrôle actif limité à trois unités de position puis retour et libération. Ce n'est pas le balayage constructeur complet.",
+        "Confirm a layout where the stepper acts on the throttle (non-bypass). Secure vehicle, engine stopped, ignition on. Do not start, touch pedal or moving parts. Active check limited to three position counts, then return and release. Not the full OEM scan.",
+        "Ausführung bestätigen, bei der der Schrittmotor die Drosselklappe betätigt (kein Bypass). Fahrzeug sichern, Motor aus, Zündung ein. Nicht starten, Pedal oder bewegliche Teile nicht berühren. Aktive Prüfung auf drei Positionseinheiten, dann Rückkehr und Freigabe. Kein vollständiger Herstellerscan.",
+        "Confermare configurazione con motorino che agisce sulla farfalla (senza bypass). Veicolo fermo, motore spento, quadro acceso. Non avviare, non toccare pedale o parti mobili. Prova attiva limitata a tre unità di posizione, ritorno e rilascio. Non è la scansione costruttore completa.",
+        "Confirmar montaje donde el motor paso a paso actúa sobre la mariposa (sin derivación). Vehículo inmovilizado, motor parado, contacto puesto. No arrancar ni tocar pedal o partes móviles. Prueba activa limitada a tres unidades de posición, retorno y liberación. No es el barrido completo del fabricante.",
+        "Confirmar montagem em que o motor passo a passo atua na borboleta (sem derivação). Veículo imobilizado, motor parado, ignição ligada. Não arrancar nem tocar no pedal ou partes móveis. Teste ativo limitado a três unidades de posição, retorno e libertação. Não é o varrimento completo do fabricante.",
+        "Bevestig montage waarbij de stappenmotor de gasklep bedient (geen bypass). Voertuig vast, motor uit, contact aan. Niet starten, pedaal of bewegende delen niet aanraken. Actieve test beperkt tot drie positie-eenheden, terugkeer en vrijgave. Geen volledige fabrieksscan.",
+        "ステッパーがスロットルを直接動かす構成（バイパスなし）を確認。車両固定、エンジン停止、イグニッションON。始動せず、ペダルや可動部に触れない。3位置単位までの能動テスト後に復帰・解除。メーカーの全走査ではない。");
+    if(QMessageBox::question(parent,title,instructions,QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes||
+       !fresh()||!worker->legacySignalReadAvailable()||origin!=EcuCommunicationLog::currentPath())return;
+    QDialog pending(parent);pending.setWindowTitle(title);
+    QVBoxLayout layout(&pending);
+    QLabel label(tb("Commande en cours…","Request in progress…","Anfrage läuft…","Richiesta in corso…","Solicitud en curso…","Pedido em curso…","Aanvraag bezig…","要求処理中…"),&pending);layout.addWidget(&label);
+    QDialogButtonBox buttons(QDialogButtonBox::Cancel,&pending);layout.addWidget(&buttons);
+    quint64 token=0;QVariantMap report;bool received=false;
+    QObject::connect(&buttons,&QDialogButtonBox::rejected,&pending,[&](){
+        if(token)worker->cancelLegacySignalRead(token);
+        buttons.setEnabled(false);
+    });
+    QObject::connect(worker,&MEMSInterface::legacyStepperTestFinished,&pending,[&](quint64 id,const QString &path,QVariantMap result){
+        if(!token||id!=token||path!=origin)return;
+        report=result;received=true;pending.accept();
+    },Qt::QueuedConnection);
+    token=worker->requestLegacyStepperTest(origin);
+    if(!token){QMessageBox::information(parent,title,tbIncomplete());return;}
+    QTimer deadline;deadline.setSingleShot(true);
+    QObject::connect(&deadline,&QTimer::timeout,&pending,&QDialog::reject);
+    deadline.start(45000);pending.exec();deadline.stop();
+    if(!received)worker->cancelLegacySignalRead(token);
+    const auto warning=tb("Retour de position ou libération non confirmé : ne pas démarrer. Couper le contact et contrôler la position avant de reprendre.",
+        "Position return or release not confirmed: do not start. Switch off ignition and check position before resuming.",
+        "Positionsrückkehr oder Freigabe nicht bestätigt: nicht starten. Zündung ausschalten und Position vor Wiederaufnahme prüfen.",
+        "Ritorno posizione o rilascio non confermato: non avviare. Spegnere il quadro e controllare la posizione prima di riprendere.",
+        "Retorno de posición o liberación no confirmados: no arrancar. Quitar el contacto y comprobar la posición antes de continuar.",
+        "Retorno de posição ou libertação não confirmados: não arrancar. Desligar a ignição e verificar a posição antes de retomar.",
+        "Positieterugkeer of vrijgave niet bevestigd: niet starten. Contact uit en positie controleren voor hervatten.",
+        "位置復帰または解除未確認：始動しない。イグニッションOFF、再開前に位置を確認。");
+    if(!received||origin!=EcuCommunicationLog::currentPath()){QMessageBox::warning(parent,title,tbIncomplete()+QStringLiteral("\n\n")+warning);return;}
+    QString result=tbIncomplete();
+    if(report.value(QStringLiteral("complete")).toBool())result=tb("Déplacement aller-retour du compteur et libération acquittée. La variation du signal reçue ne certifie pas à elle seule le mouvement mécanique.",
+        "Counter travel and return received, release acknowledged. Received signal variation alone does not certify mechanical movement.",
+        "Zähler-Hin- und Rücklauf empfangen, Freigabe bestätigt. Empfangene Signaländerung allein bestätigt nicht die Mechanik.",
+        "Andata e ritorno del contatore ricevuti, rilascio confermato. La variazione ricevuta non certifica da sola il movimento meccanico.",
+        "Ida y vuelta del contador recibidas, liberación confirmada. La variación recibida no certifica por sí sola el movimiento mecánico.",
+        "Ida e volta do contador recebidas, libertação confirmada. A variação recebida não certifica por si só o movimento mecânico.",
+        "Heen- en terugloop van teller ontvangen, vrijgave bevestigd. Ontvangen signaalvariatie alleen certificeert geen mechanische beweging.",
+        "カウンターの往復を受信し解除確認。信号変化だけでは機械動作を保証しない。");
+    else if(report.value(QStringLiteral("attempted")).toBool()&&(!report.value(QStringLiteral("position_restored")).toBool()||!report.value(QStringLiteral("released")).toBool()))result+=QStringLiteral("\n\n")+warning;
+    const auto value=[&](const char *key){const auto k=QString::fromLatin1(key);return report.contains(k)&&report.value(k).toInt()>=0?QString::number(report.value(k).toInt()):QStringLiteral("--");};
+    const auto details=QStringLiteral("FB: %1 → %2 → %3 | TPS 80/09: %4–%5 | FD/FE: %6/%7")
+        .arg(value("initial"),value("target"),value("last_position"),value("tps_min"),value("tps_max"),value("outward_commands"),value("return_commands"));
+    QMessageBox::information(parent,title,result+QStringLiteral("\n\n")+details);
+}
 void DiagnosticPanel::runTestBookThrottleSweep()
 {
     using namespace Mems222;
@@ -1957,7 +2015,8 @@ void DiagnosticPanel::runTestBookSensor()
                 tb("Test batterie","Battery test","Batterietest","Test batteria","Prueba batería","Teste bateria","Accutest","バッテリーテスト")+QStringLiteral(" — DDBC3907"),
                 tb("Contrôle du contacteur P/N","P/N switch check","P/N-Schalterprüfung","Controllo interruttore P/N","Comprobación del interruptor P/N","Verificação do interruptor P/N","P/N-schakelaarcontrole","P/Nスイッチ点検")+QStringLiteral(" — DDBC5703"),
                 tb("Test sondes de température","Temperature sensor test","Temperatursensortest","Test sensori temperatura","Prueba sensores temperatura","Teste sensores temperatura","Temperatuursensortest","温度センサー点検")+QStringLiteral(" — DDBC5301"),
-                tb("Test MAP","MAP test","MAP-Test","Test MAP","Prueba MAP","Teste MAP","MAP-test","MAP テスト")+QStringLiteral(" — DDBC5101")};
+                tb("Test MAP","MAP test","MAP-Test","Test MAP","Prueba MAP","Teste MAP","MAP-test","MAP テスト")+QStringLiteral(" — DDBC5101"),
+                tb("Contrôle actif du pas-à-pas sans dérivation","Active non-bypass stepper check","Aktive Schrittmotorprüfung ohne Bypass","Controllo attivo motorino senza bypass","Control activo motor paso a paso sin derivación","Controlo ativo motor passo a passo sem derivação","Actieve stappenmotorcontrole zonder bypass","バイパスなしステッパー能動点検")};
             bool chosen=false;
             const auto choice=QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
             if(chosen){
@@ -1965,6 +2024,7 @@ void DiagnosticPanel::runTestBookSensor()
                 else if(choices.indexOf(choice)==1)runTestBookLegacyBattery(choice);
                 else if(choices.indexOf(choice)==2)runLegacyPn(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
                 else if(choices.indexOf(choice)==3||choices.indexOf(choice)==4)runLegacySensorObservation(this,m_testBookWorker,choice,choices.indexOf(choice)==4,[this](){return diagnosticFresh();});
+                else if(choices.indexOf(choice)==5)runLegacyStepper(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
             }
             return;
         }

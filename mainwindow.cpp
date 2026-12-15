@@ -295,6 +295,12 @@ m_mems(0), m_diagnosticPanel(0), m_options(0), m_pleaseWaitBox(0), m_helpViewerD
               EcuCommunicationLog::note(QStringLiteral("MEMS2J actuator b2: ")+
                   QString::fromUtf8(QJsonDocument::fromVariant(result).toJson(QJsonDocument::Compact)));
       },Qt::QueuedConnection);
+  connect(m_mems,&MEMSInterface::legacyStepperTestFinished,m_iac2JLogReceiver,
+      [](quint64 token,const QString &logPath,const QVariantMap &result){
+          if(!logPath.isEmpty()&&logPath==EcuCommunicationLog::currentPath())
+              EcuCommunicationLog::note(QStringLiteral("ROSCO stepper host check token=%1 ").arg(token)+
+                  QString::fromUtf8(QJsonDocument::fromVariant(result).toJson(QJsonDocument::Compact)));
+      },Qt::QueuedConnection);
   // Same drained GUI receiver; never append a late result to a new session.
   connect(m_mems,&MEMSInterface::immobiliser2JJournalReceipt,m_iac2JLogReceiver,
       [](const QString &logPath,const QVariantMap &result){

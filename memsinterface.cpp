@@ -39,6 +39,7 @@ static bool readIndependentOrdinary(mems_info *info,bool kline,bool localEcho,me
 #include "mems19protocol.h"
 #include "mems2jprotocol.h"
 #include "mems3protocol.h"
+#include "mems222_sensor_observation.h"
 
 /**
  * Constructor. Sets the serial device and measurement units.
@@ -1293,6 +1294,20 @@ quint64 MEMSInterface::requestLegacySignalRead()
     if(++m_legacySignalSequence==0)++m_legacySignalSequence;
     m_legacySignalToken=m_legacySignalSequence;
     m_legacySignalCancelled=false;
+    m_legacyStepperRequested=false;
+    m_legacyStepperLogPath.clear();
+    return m_legacySignalToken;
+}
+
+quint64 MEMSInterface::requestLegacyStepperTest(const QString &logPath)
+{
+    QMutexLocker lock(&m_legacySignalMutex);
+    if(m_legacySignalToken||!legacySignalReadAvailable())return 0;
+    if(++m_legacySignalSequence==0)++m_legacySignalSequence;
+    m_legacySignalToken=m_legacySignalSequence;
+    m_legacySignalCancelled=false;
+    m_legacyStepperRequested=true;
+    m_legacyStepperLogPath=logPath;
     return m_legacySignalToken;
 }
 
@@ -1305,9 +1320,13 @@ void MEMSInterface::cancelLegacySignalRead(quint64 token)
 void MEMSInterface::serviceLegacySignalRead(bool engineStopped)
 {
     quint64 token=0;
+    bool stepper=false;
+    QString logPath;
     {
         QMutexLocker lock(&m_legacySignalMutex);
         token=m_legacySignalToken;
+        stepper=m_legacyStepperRequested;
+        logPath=m_legacyStepperLogPath;
     }
     if(!token)return;
     const auto cancelled=[this,token](){
@@ -1317,6 +1336,72 @@ void MEMSInterface::serviceLegacySignalRead(bool engineStopped)
         return m_legacySignalToken!=token||m_legacySignalCancelled;
     };
     const auto family=ecuFamily();
+    if(stepper){
+        Mems222::LegacyStepperCycle result;
+        if(!cancelled()&&engineStopped&&legacySignalReadAvailable()&&!m_stopPolling&&
+           !property("injectionRamTestRunning").toBool()&&!property("mappedInjectionModeActive").toBool()){
+            QElapsedTimer clock;clock.start();
+            const auto stop=[&](){return cancelled()||clock.elapsed()>30000||
+                m_instrumentRequest.loadAcquire()!=0||m_mode4BenchRequest.loadAcquire()!=0||
+                m_mappedInjectionRequested.loadAcquire()!=0||diagnosticMode()!=MemsDiagnosticMode::Normal;};
+            const auto position=[&](unsigned &pos){
+                uint8_t value=0xff;
+                bool ok=false;
+#ifdef MEMS_NATIVE_KLINE_19
+                if(family==MemsEcuFamily::Mems19)ok=::mems_command_kline19(&m_memsinfo,MEMS_GetIACPosition,m_kline19LocalEcho,&value);
+                else
+#endif
+                    ok=::mems_read_iac_position(&m_memsinfo,&value);
+                if(ok)pos=value;
+                return ok;
+            };
+            const auto sample=[&](Mems222::LegacyStepperSample &s){
+                QElapsedTimer age;age.start();
+#ifdef MEMS_NATIVE_KLINE_19
+                mems_raw_frames raw{};
+                const bool kline=family==MemsEcuFamily::Mems19;
+                if(!readIndependentOrdinary(&m_memsinfo,kline,kline&&m_kline19LocalEcho,raw)||raw.frame80[0]<=25)return false;
+                s.stopped=raw.frame80[1]==0&&raw.frame80[2]==0&&raw.frame80[25]==0;
+                s.tps=raw.frame80[9];
+#else
+                mems_data data{};
+                if(!::mems_read(&m_memsinfo,&data))return false;
+                s.stopped=data.engine_rpm==0&&data.uk3==0;
+                s.tps=data.throttle_pot;
+#endif
+                // Same maximum acquisition age as the existing active instrument test.
+                if(age.elapsed()>Mems218::instrumentMaximumSampleMs)s.stopped=false;
+                return true;
+            };
+            result=Mems222::runLegacyStepperCycle(position,sample,
+                [this](bool opening){uint8_t reply=0xff;return guardedMemsTestActuator(opening?MEMS_OpenIAC:MEMS_CloseIAC,&reply);},
+                [this](){uint8_t reply=0xff;return guardedMemsTestActuator(MEMS_AllActuatorsOff,&reply)&&reply==0;},stop);
+        }else result.interrupted=true;
+        const bool uncertain=result.communicationLost||(result.attempted&&(!result.released||!result.positionRestored));
+        if(uncertain){
+            // Do not refresh an unconfirmed actuator state with more polling.
+            m_stopPolling=true;m_connectedState.storeRelease(0);
+            m_naSession.discardPair();
+            QMutexLocker lock(&m_dataMutex);m_naSnapshot.discardPair();m_sampleAvailability.invalidate();
+        }
+        {
+            QMutexLocker lock(&m_legacySignalMutex);
+            if(m_legacySignalCancelled||m_disconnectRequested.loadAcquire()!=0||m_shutdownRequested.loadAcquire()!=0){
+                result.interrupted=true;result.complete=false;
+            }
+            m_legacySignalToken=0;m_legacySignalCancelled=false;
+            m_legacyStepperRequested=false;m_legacyStepperLogPath.clear();
+        }
+        QVariantMap report{{QStringLiteral("attempted"),result.attempted},{QStringLiteral("released"),result.released},
+            {QStringLiteral("position_restored"),result.positionRestored},{QStringLiteral("complete"),result.complete},
+            {QStringLiteral("interrupted"),result.interrupted},{QStringLiteral("communication_lost"),result.communicationLost},
+            {QStringLiteral("initial"),result.initial},{QStringLiteral("target"),result.target},{QStringLiteral("last_position"),result.position},
+            {QStringLiteral("outward_commands"),result.outward},{QStringLiteral("return_commands"),result.returning},
+            {QStringLiteral("tps_count"),result.tps.count}};
+        if(result.tps.count){report.insert(QStringLiteral("tps_min"),result.tps.low);report.insert(QStringLiteral("tps_max"),result.tps.high);}
+        emit legacyStepperTestFinished(token,logPath,report);
+        return;
+    }
     QVariantMap report{{QStringLiteral("legacy_read"),true},
         {QStringLiteral("legacy_family_code"),static_cast<int>(family)},
         {QStringLiteral("legacy_family"),family==MemsEcuFamily::Mems19?QStringLiteral("MEMS 1.9"):QStringLiteral("MEMS 1.3 / 1.6")}};
@@ -1368,12 +1453,17 @@ void MEMSInterface::serviceLegacySignalRead(bool engineStopped)
 void MEMSInterface::discardLegacySignalRead()
 {
     quint64 token=0;
+    bool stepper=false;
+    QString logPath;
     {
         QMutexLocker lock(&m_legacySignalMutex);
         token=m_legacySignalToken;
+        stepper=m_legacyStepperRequested;logPath=m_legacyStepperLogPath;
         m_legacySignalToken=0;
         m_legacySignalCancelled=false;
+        m_legacyStepperRequested=false;m_legacyStepperLogPath.clear();
     }
+    if(token&&stepper){emit legacyStepperTestFinished(token,logPath,QVariantMap{{QStringLiteral("interrupted"),true}});return;}
     if(token)emit legacySignalReadFinished(token,QVariantMap{
         {QStringLiteral("legacy_read"),true},
         {QStringLiteral("legacy_family"),ecuFamily()==MemsEcuFamily::Mems19?QStringLiteral("MEMS 1.9"):QStringLiteral("MEMS 1.3 / 1.6")},

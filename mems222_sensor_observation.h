@@ -280,6 +280,57 @@ struct ThrottleSweep {
         return rising&&falling?SweepResult::RegularObserved:SweepResult::Contradictory;
     }
 };
+// Active host check for the mechanical non-bypass throttle stepper.
+// Existing FB/FD/FE/F4 protocol; three counts is a bounded host choice,
+// not the manufacturer's DAVP0008 scan or a physical end-stop calibration.
+struct LegacyStepperSample {
+    bool stopped=false;
+    unsigned tps=0;
+};
+struct LegacyStepperCycle {
+    bool attempted=false,released=false,positionRestored=false,complete=false,communicationLost=false,interrupted=false;
+    int initial=-1,target=-1,position=-1;
+    Range tps;
+    unsigned outward=0,returning=0;
+};
+template<class ReadPosition,class ReadSample,class Step,class Release,class Cancelled>
+LegacyStepperCycle runLegacyStepperCycle(ReadPosition readPosition,ReadSample readSample,Step step,Release release,Cancelled cancelled){
+    LegacyStepperCycle out;
+    constexpr unsigned travel=3;
+    unsigned position=0;
+    LegacyStepperSample sample;
+    const auto fresh=[&](){
+        if(cancelled()){out.interrupted=true;return false;}
+        if(!readSample(sample)){out.communicationLost=true;return false;}
+        if(cancelled()||!sample.stopped||sample.tps>255){out.interrupted=true;return false;}
+        out.tps.add(int(sample.tps),false);return true;
+    };
+    if(cancelled()){out.interrupted=true;return out;}
+    if(!readPosition(position)){out.communicationLost=true;return out;}
+    if(position>IAC_MAXIMUM||!fresh())return out;
+    out.initial=out.position=int(position);
+    out.target=out.initial<=IAC_MAXIMUM-int(travel)?out.initial+int(travel):out.initial-int(travel);
+    const auto go=[&](int target,unsigned &commands){
+        while(out.position!=target&&commands<travel){
+            if(cancelled()){out.interrupted=true;return false;}
+            const int previous=out.position;const bool opening=target>previous;
+            ++commands;out.attempted=true;
+            if(!step(opening)){out.communicationLost=true;return false;}
+            if(!readPosition(position)){out.communicationLost=true;return false;}
+            out.position=int(position);
+            if(position>IAC_MAXIMUM||(opening?(out.position<=previous||out.position>target):(out.position>=previous||out.position<target)))return false;
+            if(!fresh())return false;
+        }
+        return out.position==target;
+    };
+    if(go(out.target,out.outward)&&go(out.initial,out.returning))out.positionRestored=true;
+    // Do not move again after cancellation, unexpected position or missing reply.
+    // Always try to release our own force, even if a command's receipt was lost.
+    if(out.attempted)out.released=release();
+    if(cancelled())out.interrupted=true;
+    out.complete=out.attempted&&out.positionRestored&&out.released&&!out.interrupted&&!out.communicationLost;
+    return out;
+}
 struct Observation {
     Range air,tps,map;
     bool valid=false,switchKnown=false,lastIdle=false;
