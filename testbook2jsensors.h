@@ -401,12 +401,36 @@ struct LambdaObservation {
 // Apply the documented minimum opening of 85 degrees after observed movement.
 // A fixed signal is an observation, not proof of a defective potentiometer.
 enum class ThrottleObservation { Incomplete, NoMovement, NotFullyOpened, Within };
-inline ThrottleObservation throttleObservation(const Series &s,bool cycleConfirmed,qint64 now){
+// Record the opening and subsequent release from accepted receipts only.
+// No new angle tolerance is imposed; physical completion is still confirmed by the operator.
+struct ThrottleSweep : Series {
+    double previous=0;
+    bool openingObserved=false,releaseObserved=false;
+    void begin(qulonglong baseline){*this=ThrottleSweep{};sequence=baseline;}
+    void add(const Reading &r){
+        const int before=count;
+        const double priorMaximum=maximum;
+        Series::add(r);
+        if(count==before)return;
+        if(before){
+            if(r.value>previous){
+                openingObserved=true;
+                releaseObserved=false;
+            }else if(r.value<previous&&openingObserved){
+                releaseObserved=true;
+            }
+        }
+        if(before&&r.value>priorMaximum)releaseObserved=false;
+        previous=r.value;
+    }
+};
+inline ThrottleObservation throttleObservation(const ThrottleSweep &s,bool cycleConfirmed,qint64 now){
     if(!cycleConfirmed||!s.current(now))return ThrottleObservation::Incomplete;
     if(s.minimum==s.maximum)return ThrottleObservation::NoMovement;
+    if(!s.openingObserved||!s.releaseObserved)return ThrottleObservation::Incomplete;
     return s.maximum>=85.0?ThrottleObservation::Within:ThrottleObservation::NotFullyOpened;
 }
-inline Verdict throttleVerdict(const Series &s,bool cycleConfirmed,qint64 now){
+inline Verdict throttleVerdict(const ThrottleSweep &s,bool cycleConfirmed,qint64 now){
     switch(throttleObservation(s,cycleConfirmed,now)){
     case ThrottleObservation::Within:return Verdict::Within;
     case ThrottleObservation::NoMovement:

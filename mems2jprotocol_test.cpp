@@ -5965,21 +5965,32 @@ int main(int argc, char **argv)
         ok&=require(mapVerdict(s,Vehicle::Mini,MapFault::Present,11000)==Verdict::Incomplete&&mapVerdict(s,Vehicle::Mini,MapFault::Clear,15000)==Verdict::Incomplete,"TestBook MAP: fault or stale result inhibits");
         Series wide;wide.add({46,1000,1});for(int i=1;i<=10;++i)wide.add({46,1000+i*1000,qulonglong(i+1)});
         ok&=require(mapVerdict(wide,Vehicle::Mini,MapFault::Clear,11000)==Verdict::Within&&mapVerdict(wide,Vehicle::R3R8,MapFault::Clear,11000)==Verdict::Outside,"TestBook MAP: vehicle-dependent reference");
-        Series t;t.add({0,1000,1});t.add({84.5,2000,2});
-        ok&=require(throttleVerdict(t,true,2000)==Verdict::Outside&&throttleVerdict(t,false,2000)==Verdict::Incomplete&&
-            throttleObservation(t,true,2000)==ThrottleObservation::NotFullyOpened,"DDBR5704 documented minimum 85 degrees and incomplete cycle");
-        Series fixed;fixed.add({90,1000,1});fixed.add({90,2000,2});
+        ThrottleSweep t;t.add({0,1000,1});t.add({84.5,2000,2});t.add({0,2500,3});
+        ok&=require(throttleVerdict(t,true,2500)==Verdict::Outside&&throttleVerdict(t,false,2500)==Verdict::Incomplete&&
+            throttleObservation(t,true,2500)==ThrottleObservation::NotFullyOpened,"DDBR5704 documented minimum 85 degrees and incomplete cycle");
+        ThrottleSweep fixed;fixed.add({90,1000,1});fixed.add({90,2000,2});
         ok&=require(throttleObservation(fixed,true,2000)==ThrottleObservation::NoMovement&&
             throttleVerdict(fixed,true,2000)==Verdict::Outside,"DDBR5704 fixed high angle cannot pass");
         ok&=require(throttleObservation(fixed,false,2000)==ThrottleObservation::Incomplete&&
             throttleObservation(fixed,true,6000)==ThrottleObservation::Incomplete,"DDBR5704 unconfirmed or stale sweep cannot diagnose no movement");
-        Series fixedLow;fixedLow.add({0,1000,1});fixedLow.add({0,2000,2});
+        ThrottleSweep fixedLow;fixedLow.add({0,1000,1});fixedLow.add({0,2000,2});
         ok&=require(throttleObservation(fixedLow,true,2000)==ThrottleObservation::NoMovement,"DDBR5704 fixed low angle is distinct from limited travel");
-        Series nearLimit;nearLimit.add({0,1000,1});nearLimit.add({84.99,2000,2});
-        ok&=require(throttleObservation(nearLimit,true,2000)==ThrottleObservation::NotFullyOpened,"DDBR5704 84.99 is below documented 85 degree minimum");
-        t.add({85,3000,3});t.add({0,4000,4});
+        ThrottleSweep nearLimit;nearLimit.add({0,1000,1});nearLimit.add({84.99,2000,2});nearLimit.add({0,2500,3});
+        ok&=require(throttleObservation(nearLimit,true,2500)==ThrottleObservation::NotFullyOpened,"DDBR5704 84.99 is below documented 85 degree minimum");
+        t.add({85,3000,4});
+        ok&=require(throttleVerdict(t,true,3000)==Verdict::Incomplete,"DDBR5704 new opening requires subsequent release");
+        t.add({0,4000,5});
         ok&=require(throttleVerdict(t,true,4000)==Verdict::Within,"TestBook TPS: maximum 85 degrees");
-        t.add({90,8000,5});ok&=require(t.interrupted&&throttleVerdict(t,true,8000)==Verdict::Incomplete,"TestBook TPS: acquisition gap rejected");
+        t.add({90,8000,6});ok&=require(t.interrupted&&throttleVerdict(t,true,8000)==Verdict::Incomplete,"TestBook TPS: acquisition gap rejected");
+        ThrottleSweep up;up.begin(10);up.add({0,1000,11});up.add({90,2000,12});
+        up.add({0,2200,12});
+        ok&=require(throttleVerdict(up,true,2200)==Verdict::Incomplete&&!up.releaseObserved,"DDBR5704 opening only and duplicate release cannot pass");
+        up.add({90,2500,13});up.add({0,3000,14});
+        ok&=require(throttleVerdict(up,true,3000)==Verdict::Within,"DDBR5704 opening plateau followed by release");
+        up.begin(14);up.add({90,4000,15});up.add({0,4500,16});
+        ok&=require(throttleVerdict(up,true,4500)==Verdict::Incomplete&&!up.openingObserved,"DDBR5704 reset and release-only capture cannot pass");
+        up.add({90,5000,17});up.add({0,5500,18});
+        ok&=require(throttleVerdict(up,true,5500)==Verdict::Within,"DDBR5704 complete later sweep after initial release");
     }
     {
         QVariantMap v;

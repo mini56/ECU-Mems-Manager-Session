@@ -2894,7 +2894,7 @@ void DiagnosticPanel::runTestBookSensor()
     finish->setEnabled(false);
     connect(finish,&QPushButton::clicked,&dialog,&QDialog::accept);
     connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
-    Series series,primary,secondary,loss;
+    ThrottleSweep series;Series primary,secondary,loss;
     auto *crankWorker=kind==2?m_testBookWorker:nullptr;
     auto *sensorWorker=kind!=2?m_testBookWorker:nullptr;
     const int sensorScope=kind==0?Mems2JAcquisition::WorkshopMap:Mems2JAcquisition::WorkshopThrottle;
@@ -2909,7 +2909,7 @@ void DiagnosticPanel::runTestBookSensor()
     const QString crankOrigin=EcuCommunicationLog::currentPath();
     CrankObservation crankTest;crankTest.begin((crankWorker?crankWorker->mems2jValues():m_mems2jValues).value(QStringLiteral("_receipt_sequence")).toULongLong());
     auto baseline=[&](Series &s,const QString &k){s.begin(MemsStructuredSample::fieldReceiptSequence(m_mems2jValues,k));};
-    baseline(series,key);baseline(primary,QStringLiteral("primary_sync"));baseline(secondary,QStringLiteral("secondary_sync"));baseline(loss,QStringLiteral("sync_loss_logged"));
+    series.begin(MemsStructuredSample::fieldReceiptSequence(m_mems2jValues,key));baseline(primary,QStringLiteral("primary_sync"));baseline(secondary,QStringLiteral("secondary_sync"));baseline(loss,QStringLiteral("sync_loss_logged"));
     const auto sensorStarted=now();
     const auto sensorBaseline=sensorWorker?sensorWorker->mems2jValues().value(QStringLiteral("_receipt_sequence")).toULongLong():0;
     QVariantMap mapLast;
