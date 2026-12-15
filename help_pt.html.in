@@ -157,6 +157,8 @@ small{color:#aebcc5}
 <p>Ignição ligada, motor parado. Pelo menos três leituras em pelo menos 500 ms; média, mínimo e máximo. Referência 11–16 V. Fora do intervalo, verificar alimentação e massas com multímetro; não certifica bateria.</p>
 <h4 id="legacy-pn">Interruptor P/N — DDBC5703</h4>
 <p>Só caixa automática, motor parado, manter travão de serviço. Confirmar P, D e P e aguardar estabilidade em cada posição. Não forçar bloqueio. Voltar a P mesmo após interrupção. Verifica variação, não polaridade nem ajuste mecânico.</p>
+<h4 id="legacy-ac">Interruptor do ar condicionado — DDBC5702</h4>
+<p>Ignição ligada, motor parado, veículo equipado. Confirmar A/C desligado, ligado, desligado; pelo menos três leituras em 500 ms por etapa, com controlo de estabilidade. Observa 80/0C sem forçar compressor nem certificar polaridade. Sem comutação, verificar circuito e condições de funcionamento. Desligar após interrupção.</p>
 <h4 id="legacy-temperature">Temperaturas — DDBC5301</h4>
 <p>Ignição ligada. Ler líquido, ar de admissão, ambiente e combustível quando disponíveis; extremos e falhas interpretáveis separados. Valor plausível não certifica circuito.</p>
 <h4 id="legacy-map">Pressão MAP — DDBC5101</h4>

@@ -159,6 +159,8 @@ small{color:#aebcc5}
 <p>Quadro acceso, motore spento. Almeno tre misure in almeno 500 ms; media, minimo e massimo. Riferimento 11–16 V. Fuori intervallo verificare alimentazione e masse con multimetro; non certifica la batteria.</p>
 <h4 id="legacy-pn">Interruttore P/N — DDBC5703</h4>
 <p>Solo cambio automatico, motore spento, tenere il freno. Confermare P, D e P e attendere stabilità a ogni posizione. Non forzare il blocco. Tornare in P anche dopo interruzione. Verifica la variazione, non polarità o regolazione meccanica.</p>
+<h4 id="legacy-ac">Interruttore climatizzatore — DDBC5702</h4>
+<p>Quadro acceso, motore spento, veicolo equipaggiato. Confermare A/C spento, acceso, spento; almeno tre letture in 500 ms per fase, con controllo di stabilità. Osserva 80/0C senza forzare il compressore né certificare la polarità. Senza commutazione verificare circuito e condizioni operative. Spegnere dopo interruzione.</p>
 <h4 id="legacy-temperature">Temperature — DDBC5301</h4>
 <p>Quadro acceso. Leggere temperature di liquido, aria aspirata, ambiente e carburante se disponibili; estremi e guasti interpretabili separati. Valore plausibile non certifica il circuito.</p>
 <h4 id="legacy-map">Pressione MAP — DDBC5101</h4>

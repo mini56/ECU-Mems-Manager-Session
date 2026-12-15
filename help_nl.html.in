@@ -141,6 +141,8 @@ small{color:#aebcc5}
 <p>Contact aan, motor uit. Minimaal drie metingen over minstens 500 ms; gemiddelde, minimum en maximum. Referentie 11–16 V. Buiten bereik voeding en massa met multimeter controleren; geen bewijs van accustaat.</p>
 <h4 id="legacy-pn">P/N-schakelaar — DDBC5703</h4>
 <p>Alleen automaat, motor uit, rempedaal ingedrukt houden. Bevestig P, D en P en wacht telkens op stabiele waarden. Forceer vergrendeling nooit. Ook bij afbreken terug naar P. Controleert signaalverandering, geen polariteit of mechanische afstelling.</p>
+<h4 id="legacy-ac">Aircoschakelaar — DDBC5702</h4>
+<p>Contact aan, motor uit, uitgerust voertuig. Bevestig airco uit, aan, uit; minstens drie metingen gedurende 500 ms per stap, met stabiliteitscontrole. Observeert 80/0C zonder compressor te forceren of polariteit te bevestigen. Zonder omschakeling circuit en bedrijfsomstandigheden controleren. Uitzetten na afbreken.</p>
 <h4 id="legacy-temperature">Temperaturen — DDBC5301</h4>
 <p>Contact aan. Koelvloeistof-, inlaatlucht-, omgevings- en brandstoftemperatuur indien beschikbaar; extrema en interpreteerbare fouten apart. Aannemelijke waarde bewijst geen goed circuit.</p>
 <h4 id="legacy-map">MAP-druk — DDBC5101</h4>

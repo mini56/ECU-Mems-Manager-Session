@@ -157,6 +157,8 @@ small{color:#aebcc5}
 <p>Zündung ein, Motor aus. Mindestens drei Messungen über mindestens 500 ms; Mittelwert, Minimum und Maximum. Referenz 11–16 V. Außerhalb Versorgung und Masse per Multimeter prüfen; kein Batteriezustandsnachweis.</p>
 <h4 id="legacy-pn">P/N-Schalter — DDBC5703</h4>
 <p>Nur Automatik, Motor aus, Betriebsbremse halten. P, D und P nacheinander bestätigen und stabile Messwerte abwarten. Sperre niemals erzwingen. Auch bei Abbruch nach P zurückkehren. Signalwechsel, nicht Polarität oder mechanische Einstellung.</p>
+<h4 id="legacy-ac">Klimaanlagenschalter — DDBC5702</h4>
+<p>Zündung ein, Motor aus, ausgestattetes Fahrzeug. Klimaanlage aus, ein, aus bestätigen; je Stufe mindestens drei Messungen über 500 ms mit Stabilitätsprüfung. Beobachtet 80/0C ohne Kompressorzwang oder Polaritätsnachweis. Ohne Wechsel Stromkreis und Betriebsbedingungen prüfen. Nach Abbruch ausschalten.</p>
 <h4 id="legacy-temperature">Temperaturen — DDBC5301</h4>
 <p>Zündung ein. Kühlmittel-, Ansaugluft-, Umgebungs- und Kraftstofftemperatur soweit verfügbar; Extremwerte und interpretierbare Fehler getrennt. Plausible Werte bestätigen den Stromkreis nicht.</p>
 <h4 id="legacy-map">MAP-Druck — DDBC5101</h4>

@@ -178,6 +178,8 @@ small{color:#aebcc5}
 <p>Ignition on, engine stopped. At least three readings over at least 500 ms; mean, minimum and maximum. Reference 11–16 V. Outside range, check supply and grounds with a multimeter; this does not certify battery condition.</p>
 <h4 id="legacy-pn">P/N switch — DDBC5703</h4>
 <p>Automatic transmission only, engine stopped, hold service brake. Confirm P, D then P and wait for stable readings at each position. Never force the interlock. Return to P even after interruption. Checks signal change, not polarity or mechanical adjustment.</p>
+<h4 id="legacy-ac">A/C switch — DDBC5702</h4>
+<p>Ignition on, engine stopped, equipped vehicle. Confirm A/C off, on, off in sequence; at least three readings over 500 ms per stage, with stability check. Observes signal 80/0C without forcing the compressor or certifying polarity. If no switching, check circuit and operating conditions. Turn off after interruption.</p>
 <h4 id="legacy-temperature">Temperatures — DDBC5301</h4>
 <p>Ignition on. Read coolant, intake air, ambient and fuel temperatures when available; extrema and interpretable faults are separate. A plausible value does not certify the circuit.</p>
 <h4 id="legacy-map">MAP pressure — DDBC5101</h4>

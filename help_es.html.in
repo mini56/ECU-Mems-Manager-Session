@@ -162,6 +162,8 @@ small{color:#aebcc5}
 <p>Contacto puesto, motor parado. Al menos tres lecturas en 500 ms como mínimo; media, mínimo y máximo. Referencia 11–16 V. Fuera de rango, compruebe alimentación y masas con multímetro; no certifica batería.</p>
 <h4 id="legacy-pn">Interruptor P/N — DDBC5703</h4>
 <p>Solo cambio automático, motor parado, mantener freno de servicio. Confirme P, D y P y espere estabilidad en cada posición. No fuerce el bloqueo. Vuelva a P incluso tras interrupción. Comprueba variación de señal, no polaridad ni ajuste mecánico.</p>
+<h4 id="legacy-ac">Interruptor de aire acondicionado — DDBC5702</h4>
+<p>Contacto puesto, motor parado, vehículo equipado. Confirmar A/C apagado, encendido, apagado; al menos tres lecturas durante 500 ms por etapa, con control de estabilidad. Observa 80/0C sin forzar compresor ni certificar polaridad. Sin conmutación, comprobar circuito y condiciones de funcionamiento. Apagar tras interrupción.</p>
 <h4 id="legacy-temperature">Temperaturas — DDBC5301</h4>
 <p>Contacto puesto. Lea refrigerante, aire de admisión, ambiente y combustible si disponibles; extremos y fallos interpretables separados. Un valor plausible no certifica el circuito.</p>
 <h4 id="legacy-map">Presión MAP — DDBC5101</h4>

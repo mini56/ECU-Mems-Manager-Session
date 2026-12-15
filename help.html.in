@@ -178,6 +178,8 @@ small{color:#aebcc5}
 <p>Contact mis, moteur arrêté. Trois mesures au minimum sur au moins 500 ms ; moyenne, minimum et maximum. Référence 11–16 V. Hors plage, vérifier alimentation et masses au multimètre ; ce test ne certifie pas la batterie.</p>
 <h4 id="legacy-pn">Contacteur P/N — DDBC5703</h4>
 <p>Boîte automatique uniquement, moteur arrêté, frein de service maintenu. Confirmer successivement P, D puis P et attendre la stabilisation à chaque position. Ne jamais forcer le verrouillage. Revenir en P même après interruption. Le test vérifie la variation du signal, pas sa polarité ni le réglage mécanique.</p>
+<h4 id="legacy-ac">Commutateur de climatisation — DDBC5702</h4>
+<p>Contact mis, moteur arrêté, véhicule équipé. Confirmer successivement climatisation arrêt, marche, arrêt ; trois lectures au minimum par étape sur 500 ms, contrôle de stabilité. Le test observe le signal 80/0C sans forcer le compresseur ni garantir la polarité. Absence de commutation : contrôler le circuit et les conditions de fonctionnement. Remettre sur arrêt après interruption.</p>
 <h4 id="legacy-temperature">Températures — DDBC5301</h4>
 <p>Contact mis. Lire liquide, air d’admission, air ambiant et carburant si disponibles ; extrema et défauts interprétables séparés. Une valeur plausible ne certifie pas le circuit.</p>
 <h4 id="legacy-map">Pression MAP — DDBC5101</h4>
