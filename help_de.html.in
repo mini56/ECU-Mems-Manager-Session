@@ -213,7 +213,7 @@ small{color:#aebcc5}
 <h4 id="testbook-ddbr5904">VIS/VVC-Ventilklicktest — DDBR5904</h4>
 <p>Bei tatsächlich vorhandenen beiden Ausgängen die Ventile 1 und 2 nacheinander bei abgestelltem Motor prüfen. Jede Aktivierung bestätigen und auf das Klicken achten. Der vorhandene zeitgesteuerte Ausgangstest mit Rückkehr zum Normalbetrieb wird verwendet. Bei angenommener Freigabe ohne Rücklesen physisch prüfen. Ohne Klick Schaltung und Ventil prüfen. Beobachtungen werden protokolliert. DDBR5905 enthält keine weiteren Anweisungen in der TSG-Datei.</p>
 <h4 id="testbook-ddbr4702">Zündschalterprüfung — DDBR4702</h4>
-<p>Motor aus: Zündung ausschalten, binnen 5 s bestätigen, danach Stellung II. Neue 61/0F-Antworten werden in 1- und 3-s-Fenstern geprüft. Verbindungsverlust macht die Prüfung unvollständig; die TestBook-Neuinitialisierung wird nicht nachgebildet.</p>
+<p>Motor aus: Zündung ausschalten und binnen 5 s bestätigen. Das Programm prüft neue 61/0F-Antworten 1 s lang, schließt die serielle Verbindung und fordert dann Stellung II ohne Starten an. Nach Bestätigung initialisiert es die Kommunikation am selben Port neu und prüft neue Antworten 3 s lang. Kabel und Steuergerät nicht wechseln. Fehlgeschlagene Neuinitialisierung oder unvollständige Erfassung verhindern die Bestätigung. Der Zyklus nutzt die übliche Initialisierung des Programms ohne Rücksetzen der Adaptionswerte.</p>
 <h4 id="testbook-ddbr5702">Klimaanlagenschalterprüfung — DDBR5702</h4>
 <p>Bei vorhandener Klimaanlage: EIN, Gebläse 1 (Rover 800 KV6: LO), danach Klima und Gebläse AUS. Jede neue Zustandsantwort wird gelesen.</p>
 <h4 id="testbook-ddbr6901">Strommessung — DDBR6901</h4>

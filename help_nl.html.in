@@ -197,7 +197,7 @@ small{color:#aebcc5}
 <h4 id="testbook-ddbr5904">VIS/VVC-kleppen kliktest — DDBR5904</h4>
 <p>Bij een voertuig met beide uitgangen de kleppen 1 en 2 achtereenvolgens testen met uitgeschakelde motor. Bevestig elke activering en luister naar de klik. Het programma gebruikt de bestaande getimede uitgangstest en terugkeer naar normaal. Aanvaarde vrijgave zonder uitlezing moet fysiek worden gecontroleerd. Zonder klik: controleer circuit en klep. Waarnemingen worden gelogd. DDBR5905 bevat geen aanvullende instructies in het TSG-bestand.</p>
 <h4 id="testbook-ddbr4702">Contactschakelaartest — DDBR4702</h4>
-<p>Motor uit: contact uit, binnen 5 s bevestigen, daarna stand II. Nieuwe 61/0F-antwoorden in vensters van 1 en 3 s. Verbindingsverlies maakt de test onvolledig; TestBook-herinitialisatie wordt niet nagebootst.</p>
+<p>Motor uit: contact uitzetten en binnen 5 s bevestigen. Het programma controleert nieuwe 61/0F-antwoorden gedurende 1 s, sluit de seriële verbinding en vraagt daarna om contact in stand II zonder te starten. Na bevestiging wordt de communicatie op dezelfde poort opnieuw geïnitialiseerd en worden nieuwe antwoorden gedurende 3 s gecontroleerd. Wissel kabel of ECU niet. Mislukte herinitialisatie of onvolledige meting verhindert validatie. De cyclus gebruikt de gebruikelijke programma-initialisatie zonder ECU-adaptaties te resetten.</p>
 <h4 id="testbook-ddbr5702">Aircoschakelaartest — DDBR5702</h4>
 <p>Indien aanwezig: airco aan, aanjager 1 (Rover 800 KV6: LO), daarna beide uit. Elke nieuwe ontvangen toestand wordt gelezen.</p>
 <h4 id="testbook-ddbr6901">Stroommeting — DDBR6901</h4>

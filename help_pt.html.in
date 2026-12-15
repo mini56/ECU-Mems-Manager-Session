@@ -213,7 +213,7 @@ small{color:#aebcc5}
 <h4 id="testbook-ddbr5904">Teste acústico das válvulas VIS/VVC — DDBR5904</h4>
 <p>Num veículo equipado com ambas as saídas, testar as válvulas 1 e 2 sucessivamente com o motor parado. Confirmar cada ativação e ouvir o clique. O programa usa o teste temporizado e o retorno normal existentes. A libertação aceite sem releitura requer verificação física. Sem clique, verificar circuito e válvula. As observações são registadas. DDBR5905 não contém instruções adicionais no ficheiro TSG.</p>
 <h4 id="testbook-ddbr4702">Teste do interruptor de ignição — DDBR4702</h4>
-<p>Motor parado: desligar ignição, confirmar em 5 s, depois posição II. Novas respostas 61/0F em janelas de 1 e 3 s. Perda de ligação torna o teste incompleto; reinicialização TestBook não reproduzida.</p>
+<p>Motor parado: desligar ignição e confirmar em 5 s. O programa verifica novas respostas 61/0F durante 1 s, fecha a ligação série e pede para ligar a ignição em II sem arrancar. Após confirmação, reinicializa a comunicação na mesma porta e verifica novas respostas durante 3 s. Não trocar o cabo nem a ECU. Falha de reinicialização ou aquisição incompleta impedem a validação. O ciclo utiliza a inicialização habitual do programa sem repor as adaptações da ECU.</p>
 <h4 id="testbook-ddbr5702">Teste do interruptor do ar condicionado — DDBR5702</h4>
 <p>Se equipado, ar condicionado ON, ventilador 1 (Rover 800 KV6: LO), depois ambos OFF. Leitura de cada novo estado recebido.</p>
 <h4 id="testbook-ddbr6901">Medição de corrente — DDBR6901</h4>

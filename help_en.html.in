@@ -234,7 +234,7 @@ small{color:#aebcc5}
 <h4 id="testbook-ddbr5904">VIS/VVC valve click test — DDBR5904</h4>
 <p>On a vehicle actually fitted with both outputs, test valves 1 and 2 in sequence with the engine stopped. Confirm each activation and listen for the click. The program uses its existing timed output test and return-to-normal request. An accepted release without readback requires physical verification. If no click is heard, check the circuit and valve. Observations are logged. DDBR5905 contains no additional instruction in the TSG file.</p>
 <h4 id="testbook-ddbr4702">Ignition switch test — DDBR4702</h4>
-<p>Engine stopped: turn ignition off, confirm within 5 s, then turn to position II. New 61/0F receipts are checked in 1 and 3 s windows. A connection loss makes the test incomplete; TestBook reinitialisation is not reproduced.</p>
+<p>Engine stopped: turn ignition off and confirm within 5 s. The program checks new 61/0F replies for 1 s, closes the serial link, then asks you to turn to position II without starting. After confirmation it reinitialises communication on the same port and checks new replies for 3 s. Do not change the cable or ECU. Failed reinitialisation or incomplete acquisition prevents validation. The cycle uses the program's usual initialisation without resetting ECU adaptations.</p>
 <h4 id="testbook-ddbr5702">A/C switch test — DDBR5702</h4>
 <p>If fitted, A/C ON, blower 1 (Rover 800 KV6: LO), then A/C and blower OFF. The program reads each new received state.</p>
 <h4 id="testbook-ddbr6901">Current measurement — DDBR6901</h4>

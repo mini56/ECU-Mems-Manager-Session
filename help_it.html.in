@@ -215,7 +215,7 @@ small{color:#aebcc5}
 <h4 id="testbook-ddbr5904">Test acustico valvole VIS/VVC — DDBR5904</h4>
 <p>Su un veicolo dotato di entrambe le uscite, provare le valvole 1 e 2 in sequenza a motore spento. Confermare ogni attivazione e ascoltare il clic. Il programma usa il test temporizzato esistente e la richiesta di ritorno normale. Se il rilascio è accettato senza rilettura, verificarlo fisicamente. Se manca il clic, controllare circuito e valvola. Le osservazioni sono registrate. DDBR5905 non contiene ulteriori istruzioni nel file TSG.</p>
 <h4 id="testbook-ddbr4702">Test interruttore accensione — DDBR4702</h4>
-<p>Motore spento: spegnere il quadro, confermare entro 5 s, poi posizione II. Nuove risposte 61/0F in finestre di 1 e 3 s. La perdita di connessione rende il test incompleto; la reinizializzazione TestBook non è riprodotta.</p>
+<p>Motore spento: spegnere il quadro e confermare entro 5 s. Il programma controlla nuove risposte 61/0F per 1 s, chiude il collegamento seriale e chiede di portare il quadro su II senza avviare. Dopo la conferma reinizializza la comunicazione sulla stessa porta e controlla nuove risposte per 3 s. Non cambiare cavo o centralina. Reinizializzazione fallita o acquisizione incompleta impediscono la convalida. Il ciclo usa l’inizializzazione abituale del programma senza azzerare gli adattamenti della centralina.</p>
 <h4 id="testbook-ddbr5702">Test interruttore climatizzatore — DDBR5702</h4>
 <p>Se presente, climatizzatore ON, ventola 1 (Rover 800 KV6: LO), poi climatizzatore e ventola OFF. Lettura di ogni nuovo stato ricevuto.</p>
 <h4 id="testbook-ddbr6901">Misura corrente — DDBR6901</h4>
