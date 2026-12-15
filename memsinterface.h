@@ -106,6 +106,7 @@ public:
     bool legacySignalReadAvailable() const;
     quint64 requestLegacySignalRead();
     quint64 requestLegacyStepperTest(const QString &logPath);
+    quint64 requestLegacyTemperatureTest(const QString &logPath);
     void cancelLegacySignalRead(quint64 token);
     quint64 request2JImmobiliserAssociation(const QString &logPath);
     quint64 request2JInstrumentExperiment(quint8 id,bool highMode,bool physicalPrecautionsConfirmed);
@@ -220,6 +221,7 @@ signals:
     void idleWorkshop2JObserved(quint64 token,QVariantMap sample);
     void legacySignalReadFinished(quint64 token,QVariantMap result);
     void legacyStepperTestFinished(quint64 token,QString logPath,QVariantMap result);
+    void legacyTemperatureTestFinished(quint64 token,QString logPath,QVariantMap result);
     void iac2JJournalReceipt(QString logPath,QVariantMap result);
     void immobiliser2JJournalReceipt(QString logPath,QVariantMap result);
     // Passive B2 readback only, tagged with the existing transaction token.
@@ -333,7 +335,7 @@ private:
     bool m_discrete2JForcedOn=false,m_discrete2JCancelled=false;
     QMutex m_legacySignalMutex;
     quint64 m_legacySignalSequence=0,m_legacySignalToken=0;
-    bool m_legacySignalCancelled=false,m_legacyStepperRequested=false;
+    bool m_legacySignalCancelled=false,m_legacyStepperRequested=false,m_legacyTemperatureRequested=false;
     QString m_legacyStepperLogPath;
     bool m_instrumentActive=false; // worker only
     QElapsedTimer m_instrumentTimer;

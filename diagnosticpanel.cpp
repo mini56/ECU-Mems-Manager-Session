@@ -1465,6 +1465,63 @@ static void runLegacyStepper(QWidget *parent,MEMSInterface *worker,const QString
         .arg(value("initial"),value("target"),value("last_position"),value("tps_min"),value("tps_max"),value("outward_commands"),value("return_commands"));
     QMessageBox::information(parent,title,result+QStringLiteral("\n\n")+details);
 }
+template<typename Fresh>
+static void runLegacyTemperatureCycle(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh)
+{
+    if(!worker||!fresh()||!worker->legacySignalReadAvailable())return;
+    const auto origin=EcuCommunicationLog::currentPath();
+    if(origin.isEmpty())return;
+    const auto warning=tb("Contact mis, moteur arrêté. Ce test efface TOUS les défauts mémorisés après enregistrement de leur état, puis observe leur réapparition pendant 10 secondes. Ne pas démarrer. Autoriser cet effacement ?",
+        "Ignition on, engine stopped. This test clears ALL stored faults after recording them, then checks recurrence for 10 seconds. Do not start. Authorise clearing?",
+        "Zündung ein, Motor aus. Nach Aufzeichnung werden ALLE gespeicherten Fehler gelöscht und 10 Sekunden auf Wiederkehr geprüft. Nicht starten. Löschen erlauben?",
+        "Quadro acceso, motore spento. Registra e cancella TUTTI i guasti memorizzati, poi verifica il ritorno per 10 secondi. Non avviare. Autorizzare?",
+        "Contacto puesto, motor parado. Registra y borra TODOS los fallos memorizados y comprueba su reaparición durante 10 segundos. No arrancar. ¿Autorizar?",
+        "Ignição ligada, motor parado. Regista e apaga TODOS os erros memorizados e observa o retorno por 10 segundos. Não arrancar. Autorizar?",
+        "Contact aan, motor uit. Registreert en wist ALLE opgeslagen fouten en controleert terugkeer gedurende 10 seconden. Niet starten. Wissen toestaan?",
+        "イグニッションON、エンジン停止。全記憶故障を記録後に消去し、10秒間再発を確認します。始動しないでください。消去を許可しますか？");
+    if(QMessageBox::question(parent,title,warning,QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes||
+        !fresh()||!worker->legacySignalReadAvailable()||origin!=EcuCommunicationLog::currentPath())return;
+    QDialog pending(parent);pending.setWindowTitle(title);
+    QVBoxLayout layout(&pending);
+    QLabel label(tb("Commande en cours…","Request in progress…","Anfrage läuft…","Richiesta in corso…","Solicitud en curso…","Pedido em curso…","Aanvraag bezig…","要求処理中…"),&pending);layout.addWidget(&label);
+    QDialogButtonBox buttons(QDialogButtonBox::Cancel,&pending);layout.addWidget(&buttons);
+    quint64 token=0;QVariantMap report;bool received=false;
+    QObject::connect(&buttons,&QDialogButtonBox::rejected,&pending,[&](){
+        if(token)worker->cancelLegacySignalRead(token);
+        buttons.setEnabled(false);
+    });
+    QObject::connect(worker,&MEMSInterface::legacyTemperatureTestFinished,&pending,[&](quint64 id,const QString &path,QVariantMap result){
+        if(!token||id!=token||path!=origin)return;
+        report=result;received=true;pending.accept();
+    },Qt::QueuedConnection);
+    token=worker->requestLegacyTemperatureTest(origin);
+    if(!token){QMessageBox::information(parent,title,tbIncomplete());return;}
+    QTimer deadline;deadline.setSingleShot(true);
+    QObject::connect(&deadline,&QTimer::timeout,&pending,&QDialog::reject);
+    deadline.start(45000);pending.exec();deadline.stop();
+    if(!received)worker->cancelLegacySignalRead(token);
+    if(!received||origin!=EcuCommunicationLog::currentPath()){QMessageBox::warning(parent,title,tbIncomplete()+QStringLiteral("\n\n")+warning);return;}
+    const bool complete=report.value(QStringLiteral("complete")).toBool();
+    const auto state=complete?tb("Observation après effacement terminée. Les bits réapparus sont des observations, pas une preuve de l'origine électrique du défaut.",
+        "Post-clear observation complete. Recurring bits are observations, not proof of the electrical cause.",
+        "Beobachtung nach Löschen abgeschlossen. Wiederkehrende Bits belegen nicht die elektrische Ursache.",
+        "Osservazione dopo cancellazione conclusa. I bit ricomparsi non provano la causa elettrica.",
+        "Observación tras borrado terminada. Los bits reaparecidos no prueban la causa eléctrica.",
+        "Observação após limpeza concluída. Bits reaparecidos não provam a causa elétrica.",
+        "Observatie na wissen voltooid. Teruggekeerde bits bewijzen de elektrische oorzaak niet.",
+        "消去後の観察完了。再発ビットは電気的原因を証明しません。"):tbIncomplete();
+    const auto mask=[&](const char *name){const auto key=QString::fromLatin1(name);return report.contains(key)?QStringLiteral("%1").arg(report.value(key).toUInt(),2,16,QLatin1Char('0')).toUpper():QStringLiteral("--");};
+    const auto detail=QStringLiteral("CC: %1 | 80/0D: %2 → %3 | OR: %4 | n=%5").arg(mask("clear_reply"),mask("before_dtc0"),mask("after_dtc0"),mask("seen_dtc0")).arg(report.value(QStringLiteral("samples")).toUInt());
+    const auto seen=report.value(QStringLiteral("seen_dtc0")).toUInt();
+    QStringList sensors;
+    if(complete){
+        const auto result=[&](unsigned bit){return seen&bit?tb("Défaut réapparu","Fault recurred","Fehler erneut","Guasto ricomparso","Fallo reaparecido","Erro reapareceu","Fout teruggekeerd","故障再発"):
+            tb("Bit non observé","Bit not observed","Bit nicht beobachtet","Bit non osservato","Bit no observado","Bit não observado","Bit niet waargenomen","ビット未観測");};
+        sensors<<tb("Liquide de refroidissement","Coolant","Kühlmittel","Liquido refrigerante","Refrigerante","Líquido de arrefecimento","Koelvloeistof","冷却水")+QStringLiteral(": ")+result(1);
+        sensors<<tb("Air d'admission","Intake air","Ansaugluft","Aria aspirata","Aire de admisión","Ar de admissão","Inlaatlucht","吸気")+QStringLiteral(": ")+result(2);
+    }
+    QMessageBox::information(parent,title,state+QStringLiteral("\n\n")+detail+QStringLiteral("\n")+sensors.join(QLatin1Char('\n')));
+}
 void DiagnosticPanel::runTestBookThrottleSweep()
 {
     using namespace Mems222;
@@ -2017,7 +2074,8 @@ void DiagnosticPanel::runTestBookSensor()
                 tb("Contrôle du contacteur P/N","P/N switch check","P/N-Schalterprüfung","Controllo interruttore P/N","Comprobación del interruptor P/N","Verificação do interruptor P/N","P/N-schakelaarcontrole","P/Nスイッチ点検")+QStringLiteral(" — DDBC5703"),
                 tb("Test sondes de température","Temperature sensor test","Temperatursensortest","Test sensori temperatura","Prueba sensores temperatura","Teste sensores temperatura","Temperatuursensortest","温度センサー点検")+QStringLiteral(" — DDBC5301"),
                 tb("Test MAP","MAP test","MAP-Test","Test MAP","Prueba MAP","Teste MAP","MAP-test","MAP テスト")+QStringLiteral(" — DDBC5101"),
-                tb("Contrôle actif du pas-à-pas sans dérivation","Active non-bypass stepper check","Aktive Schrittmotorprüfung ohne Bypass","Controllo attivo motorino senza bypass","Control activo motor paso a paso sin derivación","Controlo ativo motor passo a passo sem derivação","Actieve stappenmotorcontrole zonder bypass","バイパスなしステッパー能動点検")};
+                tb("Contrôle actif du pas-à-pas sans dérivation","Active non-bypass stepper check","Aktive Schrittmotorprüfung ohne Bypass","Controllo attivo motorino senza bypass","Control activo motor paso a paso sin derivación","Controlo ativo motor passo a passo sem derivação","Actieve stappenmotorcontrole zonder bypass","バイパスなしステッパー能動点検"),
+                tb("Test température après effacement des défauts","Temperature test after fault clearing","Temperaturtest nach Fehlerlöschung","Test temperatura dopo cancellazione guasti","Prueba temperatura tras borrar fallos","Teste temperatura após apagar erros","Temperatuurtest na foutwissen","故障消去後温度テスト")+QStringLiteral(" — DAVP0011")};
             bool chosen=false;
             const auto choice=QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
             if(chosen){
@@ -2026,6 +2084,7 @@ void DiagnosticPanel::runTestBookSensor()
                 else if(choices.indexOf(choice)==2)runLegacyPn(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
                 else if(choices.indexOf(choice)==3||choices.indexOf(choice)==4)runLegacySensorObservation(this,m_testBookWorker,choice,choices.indexOf(choice)==4,[this](){return diagnosticFresh();});
                 else if(choices.indexOf(choice)==5)runLegacyStepper(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
+                else if(choices.indexOf(choice)==6)runLegacyTemperatureCycle(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
             }
             return;
         }
