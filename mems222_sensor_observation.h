@@ -105,22 +105,23 @@ struct PnObservation {
     Range range;
     unsigned stages=0, mask=0;
     int positions[3]={0,0,0};
-    std::int64_t start=0,last=0;
+    std::int64_t start=0,firstAt=0,last=0;
     bool interrupted=false, measuring=false, unstable=false;
     void begin(std::int64_t at){
         if(interrupted||measuring||stages>=3||at<=0)return;
-        range.clear();start=at;last=0;measuring=true;
+        range.clear();start=at;firstAt=last=0;measuring=true;
     }
     void add(bool stopped,bool available,unsigned raw,std::int64_t at){
         if(interrupted||!measuring||at<=start||(last&&at<=last))return;
         if(!stopped||!available||raw>255u||(raw&(raw-1u))!=0u||(last&&at-last>3000)){interrupted=true;return;}
         if(raw&&mask&&raw!=mask){interrupted=true;return;}
         if(raw)mask=raw;
-        if(range.count&&int(raw)!=range.first)unstable=true;
+        if(!range.count)firstAt=at;
+        else if(int(raw)!=range.first)unstable=true;
         range.add(int(raw),false);last=at;
     }
     bool ready(std::int64_t now)const{
-        return measuring&&!interrupted&&range.count>=3&&last-start>=500&&now>=last&&now-last<=3000;
+        return measuring&&!interrupted&&range.count>=3&&last-firstAt>=500&&now>=last&&now-last<=3000;
     }
     bool finish(std::int64_t now){
         if(!ready(now)||stages>=3)return false;
