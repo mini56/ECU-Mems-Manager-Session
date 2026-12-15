@@ -6068,6 +6068,18 @@ int main(int argc, char **argv)
         sample.insert("idle_steps",35.0);ok&=require(throttleStopPosition(sample,30)==StopPosition::InRange,"TestBook 5203 upper bound inclusive");
         sample.insert("idle_steps",35.5);ok&=require(throttleStopPosition(sample,30)==StopPosition::High,"TestBook 5203 half-step high");
         sample.insert("b5_override_confirmed",false);ok&=require(throttleStopPosition(sample,30)==StopPosition::Unknown,"TestBook 5203 no stale unconfirmed position");
+        sample.insert("b5_override_confirmed",true);sample.insert("idle_steps",30.0);
+        QVariantMap adjustment{{"force_submitted",true},{"release_verified",true},{"idle_restored",true},{"reason",QStringLiteral("operator_stop")},{"last_confirmed",sample}};
+        ok&=require(throttleStopFinished(adjustment,30),"TestBook 5203 target and normal idle verified");
+        for(const auto &key:QStringList{"force_submitted","release_verified","idle_restored"}){
+            auto missing=adjustment;missing.remove(key);
+            ok&=require(!throttleStopFinished(missing,30),"TestBook 5203 missing proof cannot complete");
+        }
+        auto recovery=adjustment;recovery.insert("recovery_required",true);
+        ok&=require(!throttleStopFinished(recovery,30),"TestBook 5203 recovery cannot complete");
+        auto timed=adjustment;timed.insert("reason",QStringLiteral("time_limit"));
+        ok&=require(!throttleStopFinished(timed,30),"TestBook 5203 expiration cannot complete");
+        ok&=require(!throttleStopFinished(adjustment,-1)&&!throttleStopFinished(adjustment,20),"TestBook 5203 invalid or wrong target cannot complete");
         ok&=require(measuredCurrentVerdict(1.0,1.7,0.7,10)==Verdict::Within,"TestBook clamp decimal lower boundary");
         const auto scope=Mems2JProtocol::scopedPollPlan(Mems2JAcquisition::WorkshopSwitch,1,true);
         ok&=require(scope.ids.size()==1&&scope.ids.at(0)==0x0f&&!Mems2JAcquisition::ramRequired(Mems2JAcquisition::WorkshopSwitch),"TestBook switch targeted acquisition");
