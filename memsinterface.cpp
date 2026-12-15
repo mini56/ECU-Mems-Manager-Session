@@ -1358,11 +1358,24 @@ void MEMSInterface::serviceLegacySignalRead(bool engineStopped)
             const auto sample=[&](Mems222::LegacyStepperSample &s){
                 QElapsedTimer age;age.start();
 #ifdef MEMS_NATIVE_KLINE_19
-                mems_raw_frames raw{};
+                // The interlock and TPS use only 80. Do not spend the
+                // sample-age budget waiting for an unrelated 7D response.
+                uint8_t raw[255]={0};
                 const bool kline=family==MemsEcuFamily::Mems19;
-                if(!readIndependentOrdinary(&m_memsinfo,kline,kline&&m_kline19LocalEcho,raw)||raw.frame80[0]<=25)return false;
-                s.stopped=raw.frame80[1]==0&&raw.frame80[2]==0&&raw.frame80[25]==0;
-                s.tps=raw.frame80[9];
+                if(!mems_lock(&m_memsinfo))return false;
+                const auto read=[&](uint8_t *p,uint16_t n){return mems_read_serial(&m_memsinfo,p,n);};
+                const auto send=[&](uint8_t command){
+                    if(!kline)return mems_send_command(&m_memsinfo,command);
+                    uint8_t echo=0;
+                    if(mems_write_serial(&m_memsinfo,&command,1)!=1)return false;
+                    if(m_kline19LocalEcho&&(read(&echo,1)!=1||echo!=command))return false;
+                    return read(&echo,1)==1&&echo==command;
+                };
+                const bool ok=MemsIndependent::packet(0x80,raw,send,read);
+                mems_unlock(&m_memsinfo);
+                if(!ok||raw[0]<=25)return false;
+                s.stopped=raw[1]==0&&raw[2]==0&&raw[25]==0;
+                s.tps=raw[9];
 #else
                 mems_data data{};
                 if(!::mems_read(&m_memsinfo,&data))return false;

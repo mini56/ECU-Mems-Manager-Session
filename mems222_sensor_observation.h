@@ -316,6 +316,7 @@ LegacyStepperCycle runLegacyStepperCycle(ReadPosition readPosition,ReadSample re
             const int previous=out.position;const bool opening=target>previous;
             ++commands;out.attempted=true;
             if(!step(opening)){out.communicationLost=true;return false;}
+            if(cancelled()){out.interrupted=true;return false;}
             if(!readPosition(position)){out.communicationLost=true;return false;}
             out.position=int(position);
             if(position>IAC_MAXIMUM||(opening?(out.position<=previous||out.position>target):(out.position>=previous||out.position<target)))return false;

@@ -1460,7 +1460,8 @@ static void runLegacyStepper(QWidget *parent,MEMSInterface *worker,const QString
         "カウンターの往復を受信し解除確認。信号変化だけでは機械動作を保証しない。");
     else if(report.value(QStringLiteral("attempted")).toBool()&&(!report.value(QStringLiteral("position_restored")).toBool()||!report.value(QStringLiteral("released")).toBool()))result+=QStringLiteral("\n\n")+warning;
     const auto value=[&](const char *key){const auto k=QString::fromLatin1(key);return report.contains(k)&&report.value(k).toInt()>=0?QString::number(report.value(k).toInt()):QStringLiteral("--");};
-    const auto details=QStringLiteral("FB: %1 → %2 → %3 | TPS 80/09: %4–%5 | FD/FE: %6/%7")
+    const auto positions=tb("Position initiale / cible / dernière reçue","Initial / target / last received position","Anfangs- / Ziel- / zuletzt empfangene Position","Posizione iniziale / obiettivo / ultima ricevuta","Posición inicial / objetivo / última recibida","Posição inicial / alvo / última recebida","Begin- / doel- / laatst ontvangen positie","初期位置 / 目標 / 最終受信位置");
+    const auto details=positions+QStringLiteral(" (FB): %1 / %2 / %3\nTPS 80/09: %4–%5 | FD/FE: %6/%7")
         .arg(value("initial"),value("target"),value("last_position"),value("tps_min"),value("tps_max"),value("outward_commands"),value("return_commands"));
     QMessageBox::information(parent,title,result+QStringLiteral("\n\n")+details);
 }
