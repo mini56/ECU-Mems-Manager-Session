@@ -290,6 +290,20 @@ inline LambdaPreflight constructorLambdaPreflight(const QVariantMap &v,qint64 no
     if(bits&0x20u)return LambdaPreflight::Bank2Clamped;
     return LambdaPreflight::Clear;
 }
+// DDBR5101 global 4010: DAVP0046 descriptor 10, local ID 07,
+// first unsigned data word, 0.01 kPa. Do not substitute block 06.
+inline bool constructorMapReading(const QVariantMap &v,qint64 now,Reading &out){
+    QByteArray packet;
+    if(!constructorElectricalPacket(v,0x07,now,packet,out)||packet.size()<4)return false;
+    out.value=Mems2JProtocol::u16(packet,2)*0.01;return true;
+}
+inline bool constructorMapQualified(const QVariantMap &v,qint64 now,qulonglong baseline,qint64 startedAt,Reading &out){
+    Reading rpm;
+    return constructorMapReading(v,now,out)&&out.sequence>baseline&&out.at>=startedAt&&
+        reading(v,QStringLiteral("rpm"),now,rpm)&&rpm.value>0&&rpm.sequence>baseline&&rpm.at>=startedAt&&
+        v.value(QStringLiteral("_measurement_sources")).toMap().value(QStringLiteral("rpm")).toUInt()==0x09u&&
+        out.sequence==rpm.sequence+1;
+}
 inline bool constructorBatteryReading(const QVariantMap &v,qint64 now,Reading &out){
     return constructorElectricalWord(v,0x10,4,now,out);
 }

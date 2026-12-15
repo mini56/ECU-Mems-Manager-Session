@@ -6165,6 +6165,29 @@ int main(int argc, char **argv)
         Mems2JProtocol::noteFaultReadSuccess(&lambdaFaults,faultPacket.left(26),false);
         ok&=require(constructorLambdaPreflight(lambdaFaults,QDateTime::currentMSecsSinceEpoch(),faultSeq,faultStart)==LambdaPreflight::Unavailable,
             "DDBR5405 truncated fault packet cannot establish clear status");
+        QVariantMap exactMap;
+        const auto mapStart=QDateTime::currentMSecsSinceEpoch();
+        Reading exactMapValue;
+        Mems2JProtocol::decodeMeasurement(0x06,QByteArray::fromHex("61060fa0"),&exactMap);
+        ok&=require(!constructorMapReading(exactMap,QDateTime::currentMSecsSinceEpoch(),exactMapValue),
+            "DDBR5101 4010 cannot use 61/06 substitute");
+        Mems2JProtocol::decodeMeasurement(0x09,QByteArray::fromHex("61090320"),&exactMap);
+        Mems2JProtocol::decodeMeasurement(0x07,QByteArray::fromHex("61070fa0"),&exactMap);
+        const auto mapNow=QDateTime::currentMSecsSinceEpoch();
+        ok&=require(constructorMapQualified(exactMap,mapNow,0,mapStart,exactMapValue)&&qAbs(exactMapValue.value-40.0)<0.00001,
+            "DDBR5101 4010 first word of 61/07 in kPa with new RPM");
+        ok&=require(!constructorMapQualified(exactMap,mapNow,exactMapValue.sequence,mapStart,exactMapValue),
+            "DDBR5101 reject receipt before test baseline");
+        Mems2JProtocol::decodeMeasurement(0x07,QByteArray::fromHex("6107"),&exactMap);
+        ok&=require(!constructorMapReading(exactMap,QDateTime::currentMSecsSinceEpoch(),exactMapValue),
+            "DDBR5101 truncated MAP response rejected");
+        Mems2JProtocol::decodeMeasurement(0x09,QByteArray::fromHex("61090000"),&exactMap);
+        Mems2JProtocol::decodeMeasurement(0x07,QByteArray::fromHex("61070fa0"),&exactMap);
+        ok&=require(!constructorMapQualified(exactMap,QDateTime::currentMSecsSinceEpoch(),0,mapStart,exactMapValue),
+            "DDBR5101 engine stopped cannot qualify");
+        const auto mapPlan=Mems2JProtocol::scopedPollPlan(Mems2JAcquisition::WorkshopMap,4,true);
+        ok&=require(mapPlan.ids==QList<quint8>({0x19,0x09,0x07})&&mapPlan.scheduled==3&&
+            !Mems2JAcquisition::ramRequired(Mems2JAcquisition::WorkshopMap),"DDBR5101 targeted fault RPM and MAP reads");
         QVariantMap electrical;
         Mems2JProtocol::decodeMeasurement(0x10,QByteArray::fromHex("61102af82ee0"),&electrical);
         Reading actual;
