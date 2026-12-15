@@ -1463,11 +1463,36 @@ void DiagnosticPanel::runTestBookSensor()
     connect(finish,&QPushButton::clicked,&dialog,&QDialog::accept);
     connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
     Series series,primary,secondary,loss;
-    CrankObservation crankTest;crankTest.begin(m_mems2jValues.value(QStringLiteral("_receipt_sequence")).toULongLong());
+    auto *crankWorker=kind==2?m_testBookWorker:nullptr;
+    if(kind==2&&(!crankWorker||!crankWorker->isConnected()||crankWorker->ecuFamily()!=MemsEcuFamily::Mems2J||
+                 crankWorker->diagnosticMode()!=MemsDiagnosticMode::Normal)){
+        QMessageBox::information(this,choice,tbIncomplete());return;
+    }
+    const QString crankOrigin=EcuCommunicationLog::currentPath();
+    CrankObservation crankTest;crankTest.begin((crankWorker?crankWorker->mems2jValues():m_mems2jValues).value(QStringLiteral("_receipt_sequence")).toULongLong());
     auto baseline=[&](Series &s,const QString &k){s.begin(MemsStructuredSample::fieldReceiptSequence(m_mems2jValues,k));};
     baseline(series,key);baseline(primary,QStringLiteral("primary_sync"));baseline(secondary,QStringLiteral("secondary_sync"));baseline(loss,QStringLiteral("sync_loss_logged"));
     QElapsedTimer elapsed;elapsed.start();QTimer timer;timer.setInterval(100);
     bool interrupted=false,automatic=false;
+    const auto crankReady=[&](){return crankWorker&&crankWorker->isConnected()&&
+        crankWorker->ecuFamily()==MemsEcuFamily::Mems2J&&crankWorker->diagnosticMode()==MemsDiagnosticMode::Normal&&
+        EcuCommunicationLog::currentPath()==crankOrigin;};
+    if(crankWorker){
+        // Consume immutable cycle receipts, not only the latest GUI snapshot:
+        // a short crank can produce several complete cycles between timer ticks.
+        connect(crankWorker,&MEMSInterface::structuredDiagnosticReceipt,&dialog,
+            [&](const QVariantMap &values,const QString &family,const QStringList &){
+                if(interrupted||family!=QStringLiteral("MEMS2J")||!crankReady())return;
+                const auto receivedAt=values.value(QStringLiteral("_cycle_received_at")).toLongLong();
+                if(receivedAt<=0||values.value(QStringLiteral("_terminal_receipt")).toBool())return;
+                crankTest.observe(values,receivedAt);
+                const auto collect=[&](Series &s,const char *k){Reading v;if(reading(values,QString::fromLatin1(k),receivedAt,v))s.add(v);};
+                collect(series,"rpm");collect(primary,"primary_sync");collect(secondary,"secondary_sync");collect(loss,"sync_loss_logged");
+            },Qt::QueuedConnection);
+        const auto abort=[&](){interrupted=true;dialog.reject();};
+        connect(crankWorker,&MEMSInterface::readError,&dialog,abort,Qt::QueuedConnection);
+        connect(crankWorker,&MEMSInterface::disconnected,&dialog,abort,Qt::QueuedConnection);
+    }
     connect(&timer,&QTimer::timeout,&dialog,[&](){
         const auto t=now();
         if(!m_showing2J||m_structuredEcuName!=QStringLiteral("MEMS 2J")||!diagnosticFresh()){
@@ -1478,14 +1503,8 @@ void DiagnosticPanel::runTestBookSensor()
         if(kind!=2&&reading(m_mems2jValues,QStringLiteral("rpm"),t,engine)&&(kind==0?engine.value<=0:engine.value!=0)){
             interrupted=true;dialog.reject();return;
         }
-        if(reading(m_mems2jValues,key,t,r)){
-            if(kind==2||reading(m_mems2jValues,QStringLiteral("rpm"),t,engine))series.add(r);
-        }
-        if(kind==2){
-            const auto collect=[&](Series &s,const char *k){Reading v;if(reading(m_mems2jValues,QString::fromLatin1(k),t,v))s.add(v);};
-            collect(primary,"primary_sync");collect(secondary,"secondary_sync");collect(loss,"sync_loss_logged");
-            crankTest.observe(m_mems2jValues,t);
-        }
+        if(kind==2&&!crankReady()){interrupted=true;dialog.reject();return;}
+        if(kind!=2&&reading(m_mems2jValues,key,t,r)&&reading(m_mems2jValues,QStringLiteral("rpm"),t,engine))series.add(r);
         const QString unit=kind==0?QStringLiteral(" kPa"):kind==1?QStringLiteral(" °"):QStringLiteral(" rpm");
         live.setText(QStringLiteral("%1 ms | n=%2 | min=%3 | max=%4%5").arg(elapsed.elapsed()).arg(series.count)
             .arg(series.count?QString::number(series.minimum,'f',2):QStringLiteral("--"))
@@ -1495,11 +1514,15 @@ void DiagnosticPanel::runTestBookSensor()
         if(kind==0&&series.last-series.start>=10000&&series.current(t)){automatic=true;dialog.accept();return;}
         if(elapsed.elapsed()>30000){interrupted=true;dialog.reject();}
     });
-    const int priorScope=m_testBookWorker?m_testBookWorker->acquisitionNeeds2J():0;
-    if(kind==2&&m_testBookWorker)m_testBookWorker->set2JAcquisitionScope(Mems2JAcquisition::WorkshopCrank,false);
+    const int priorScope=crankWorker?crankWorker->acquisitionNeeds2J():0;
+    if(crankWorker)crankWorker->set2JAcquisitionScope(Mems2JAcquisition::WorkshopCrank,false);
     timer.start();const int outcome=dialog.exec();timer.stop();
-    if(kind==2&&m_testBookWorker&&m_testBookWorker->acquisitionNeeds2J()==Mems2JAcquisition::WorkshopCrank)
-        m_testBookWorker->set2JAcquisitionScope(priorScope,false);
+    if(crankWorker){
+        disconnect(crankWorker,nullptr,&dialog,nullptr);
+        if(!crankReady())interrupted=true;
+        if(crankWorker->acquisitionNeeds2J()==Mems2JAcquisition::WorkshopCrank)
+            crankWorker->set2JAcquisitionScope(priorScope,false);
+    }
     if(interrupted){QMessageBox::information(this,choice,tbIncomplete());return;}
     if(outcome!=QDialog::Accepted)return;
     const auto t=now();
@@ -1508,8 +1531,9 @@ void DiagnosticPanel::runTestBookSensor()
         const bool confirmed=QMessageBox::question(this,choice,
             tb("Le moteur a-t-il réellement tourné pendant cet essai ?","Did the engine actually rotate during this attempt?","Hat sich der Motor während des Versuchs tatsächlich gedreht?","Il motore ha realmente girato durante la prova?","¿Giró realmente el motor durante la prueba?","O motor rodou realmente durante o ensaio?","Heeft de motor tijdens deze poging daadwerkelijk gedraaid?","試験中にエンジンは実際に回転しましたか？"),
             QMessageBox::Yes|QMessageBox::No,QMessageBox::No)==QMessageBox::Yes;
-        const auto verdict=crankTest.verdict(confirmed&&diagnosticFresh());
-        const auto original=confirmed&&diagnosticFresh()?constructorCrankVerdict(crankTest.engineStartedObserved,
+        const bool sameAttempt=confirmed&&crankReady()&&diagnosticFresh();
+        const auto verdict=crankTest.verdict(sameAttempt);
+        const auto original=sameAttempt?constructorCrankVerdict(crankTest.engineStartedObserved,
             crankTest.constructorSamples,crankTest.constructorMinimum,crankTest.constructorReceived4052,
             crankTest.constructorLast4052):ConstructorCrankVerdict::Incomplete;
         const QString branch=original==ConstructorCrankVerdict::CrankPassed?QStringLiteral("CRANKPASSED"):
