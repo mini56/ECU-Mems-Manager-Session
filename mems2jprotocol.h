@@ -4206,6 +4206,7 @@ public:
                     const auto final=readIdleWorkshopSnapshot(stop,true);
                     report.insert(QStringLiteral("final"),final);
                     const bool restored=safe(final,1000)&&final.value(QStringLiteral("idle_control_closed_loop")).toBool()&&
+                        final.value(QStringLiteral("idle_target_correction_rpm")).toInt()==0&&
                         qAbs(final.value(QStringLiteral("rpm")).toDouble()-baseline)<=50;
                     report.insert(QStringLiteral("idle_restored"),restored);
                     report.insert(QStringLiteral("complete"),restored&&(rise||(limitObserved&&limit==stepLimit)));
@@ -4225,6 +4226,7 @@ public:
         QVariantMap report;
         report.insert(QStringLiteral("force_submitted"),false);
         report.insert(QStringLiteral("release_verified"),false);
+        report.insert(QStringLiteral("idle_restored"),false);
         report.insert(QStringLiteral("active_samples"),0);
         const auto reason=[&](const char *why){report.insert(QStringLiteral("reason"),QString::fromLatin1(why));};
         const auto stop=[&](){return cancelled()||!transportUsable();};
@@ -4271,7 +4273,7 @@ public:
             const auto status=exchange(QByteArray::fromHex("30b5ff"),QByteArray::fromHex("70b5"),400,
                                         timedStop,&reply,&sent,nullptr,nullptr,true);
             const bool refused=(status==Status::Negative||status==Status::StoppedNegative)&&
-                reply.size()==3&&byte(reply,0)==0x7f&&byte(reply,1)==0x30;
+                reply.size()==3&&byte(reply,0)==0x7f&&byte(reply,1)==0x30&&byte(reply,2)!=0x78;
             possibleForce=possibleForce||(sent&&!refused);
             report.insert(QStringLiteral("force_submitted"),possibleForce);
             if(status!=Status::Positive||reply!=QByteArray::fromHex("70b5")){
@@ -4317,6 +4319,20 @@ public:
             if(!released){
                 m_discreteRecoveryRequired=true;m_ramRecoveryUnsafeAfterActuation=true;
                 report.insert(QStringLiteral("recovery_required"),true);
+            }else{
+                // Finishing the adjustment requests cancellation too. Once
+                // release is proved, perform a bounded read-only verification
+                // independently of that request, never renew the override.
+                QElapsedTimer settle;settle.start();
+                const auto verifyStop=[&](){return !transportUsable()||settle.elapsed()>=6000;};
+                while(!verifyStop()&&settle.elapsed()<2000)QThread::msleep(25);
+                if(!verifyStop()&&prepareExplicitMutation(verifyStop,true)){
+                    const auto final=readIdleWorkshopSnapshot(verifyStop,true);
+                    report.insert(QStringLiteral("final"),final);
+                    const bool restored=safe(final)&&final.value(QStringLiteral("idle_control_closed_loop")).toBool()&&
+                        final.value(QStringLiteral("idle_target_correction_rpm")).toInt()==0;
+                    report.insert(QStringLiteral("idle_restored"),restored);
+                }
             }
         }
         report.insert(QStringLiteral("interrupted"),stop());
