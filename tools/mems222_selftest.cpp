@@ -199,5 +199,26 @@ int main(){
     PnObservation pnDuplicate;pnDuplicate.begin(1000);pnDuplicate.add(true,true,0,1100);pnDuplicate.add(true,true,4,1100);
     assert(pnDuplicate.range.count==1&&!pnDuplicate.unstable&&!pnDuplicate.ready(1100));
     pnDuplicate.add(true,true,0,4101);assert(pnDuplicate.interrupted);
+    Mems16Na::SessionEvidence te;std::vector<std::uint8_t> tf(28);tf[0]=28;tf[3]=75;tf[5]=85;tf[13]=1;
+    te.setExtended80(tf);auto tc=temperatureReading(te,nullptr,true),ta=temperatureReading(te,nullptr,false);
+    assert(tc.received&&tc.plausible&&tc.celsius==20&&tc.faultKnown&&tc.storedFault);
+    assert(ta.received&&ta.plausible&&ta.celsius==30&&ta.faultKnown&&!ta.storedFault);
+    tf[5]=255;te.setExtended80(tf);auto badAir=temperatureReading(te,nullptr,false);assert(badAir.received&&!badAir.plausible);
+    te.discardPair();auto missingTemp=temperatureReading(te,nullptr,true);assert(!missingTemp.received&&!missingTemp.faultKnown);
+    TemperatureObservation temps;temps.add(tc,ta,1000);temps.add(tc,badAir,1250);temps.add(missingTemp,ta,1600);
+    assert(temps.ready(1600)&&temps.coolant.count==2&&temps.coolant.stored&&temps.coolantMissing==1);
+    assert(temps.air.count==2&&temps.airInvalid==1&&temps.airDtc==3&&!temps.air.stored);
+    temps.add(tc,ta,1600);assert(temps.receipts==3&&!temps.ready(4601));
+    TemperatureObservation noTemp;noTemp.add(missingTemp,missingTemp,1000);noTemp.add(missingTemp,missingTemp,1300);noTemp.add(missingTemp,missingTemp,1600);
+    assert(noTemp.ready(1600)&&noTemp.coolant.count==0&&noTemp.airDtc==0&&noTemp.airMissing==3);
+    temps.add(tc,ta,4601);assert(temps.interrupted);
+    MapTransient transient;assert(!transient.start(1000));
+    transient.add(true,35,800,true,true,false,1000);transient.add(true,36,810,true,true,false,1300);transient.add(true,35,800,true,true,false,1600);
+    assert(transient.start(1600));transient.add(true,95,3600,false,true,false,2000);transient.add(true,22,2600,true,true,false,2300);transient.add(true,35,800,true,true,false,2600);
+    assert(transient.ready(2600)&&transient.idle.count==3&&transient.pressure.low==22&&transient.pressure.high==95&&transient.rpm.high==3600);
+    assert(!transient.ready(5601));
+    MapTransient open;open.add(true,35,800,true,true,false,1000);open.add(true,35,800,true,true,false,1300);open.add(true,70,1000,false,true,false,1600);assert(!open.start(1600));
+    MapTransient lost;lost.add(true,35,800,true,true,false,1000);lost.add(false,0,800,true,false,false,1300);assert(lost.interrupted);
+    MapTransient stop;stop.add(true,35,800,true,true,false,1000);stop.add(true,100,0,true,true,false,1300);assert(stop.interrupted);
     std::cout<<"SESSION_222_PASSIVE_SENSOR_OBSERVATIONS_OK\n";
 }
