@@ -658,8 +658,13 @@ int main(int argc,char **argv) {
     };
     panel.showOfflinePresentation(QStringLiteral("MEMS 2J"));
     CHECK(!testBookButton->isHidden()&&!testBookButton->isEnabled());
-    panel.showOfflinePresentation(QStringLiteral("MEMS 3"));
-    CHECK(testBookButton->isHidden()&&!testBookButton->isEnabled());
+    // Guided tests are now available for all supported generations.
+    // Offline presentation exposes the button without permitting a command.
+    for(const QString &family:{QStringLiteral("MEMS 1.3"),QStringLiteral("MEMS 1.6"),
+                               QStringLiteral("MEMS 1.9"),QStringLiteral("MEMS 3")}){
+        panel.showOfflinePresentation(family);
+        CHECK(!testBookButton->isHidden()&&!testBookButton->isEnabled());
+    }
     panel.update2JData(structured(),QStringList(),QStringLiteral("MEMS 2J"));
     CHECK(!testBookButton->isHidden()&&testBookButton->isEnabled());
     CHECK(!report->toPlainText().contains(QStringLiteral("Référence enregistrée le")));
@@ -700,7 +705,11 @@ int main(int argc,char **argv) {
     CHECK(!testBookButton->isHidden()&&testBookButton->isEnabled());
     CHECK(!report->toPlainText().contains(QStringLiteral("Référence enregistrée le")));
     panel.update2JData(structured(),QStringList(),QStringLiteral("MEMS 3"));
-    CHECK(testBookButton->isHidden()&&!testBookButton->isEnabled());
+    CHECK(!testBookButton->isHidden()&&testBookButton->isEnabled());
+    panel.invalidateCoolantTest(false);
+    CHECK(!testBookButton->isEnabled());
+    panel.update2JData(structured(),QStringList(),QStringLiteral("MEMS 3"));
+    CHECK(!testBookButton->isHidden()&&testBookButton->isEnabled());
     CHECK(!report->toPlainText().contains(QStringLiteral("Référence enregistrée le")));
     panel.endNaSession();
     panel.update2JData(structured(),QStringList(),QStringLiteral("MEMS 3"));
