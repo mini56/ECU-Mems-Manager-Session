@@ -155,7 +155,7 @@ small{color:#aebcc5}
 <p>Ilustración anterior: la disposición y los botones actuales pueden ser distintos.</p>
 <p>El informe de diagnóstico presenta primero la identificación, fallos y comprobaciones, seguidos de sensores, inyección, encendido, estados recibidos de los actuadores, arranque y conclusiones. Un asterisco (*) indica una medición no actualizada. El anexo técnico conserva mediciones, fechas, referencias y datos brutos. Los resultados de pruebas activas permanecen en los registros de sesión. Exportar informe guarda el mismo registro en TXT UTF-8 en su carpeta original de sesión. Un nombre repetido recibe un sufijo.</p>
 <h3 id="chapter-testbook-2j">Pruebas guiadas TestBook — MEMS 2J</h3>
-<p>En Diagnóstico automático, seleccione Pruebas guiadas TestBook y la prueba deseada. El botón es visible pero está desactivado en la presentación sin conexión MEMS 2J. Se requieren mediciones recientes; las órdenes activas exigen una conexión normal MEMS 2J. Estas doce pruebas solo se aplican a esta generación.</p>
+<p>En Diagnóstico automático, seleccione Pruebas guiadas TestBook y la prueba deseada. El botón es visible pero está desactivado en la presentación sin conexión MEMS 2J. Se requieren mediciones recientes; las órdenes activas exigen una conexión normal MEMS 2J. Estas quince pruebas solo se aplican a esta generación.</p>
 <p>Vehículo inmóvil, freno de estacionamiento aplicado, punto muerto o P, zona ventilada. No conducir. Prueba incompleta: sin conclusión.</p>
 <h4 id="testbook-ddbr5101">Prueba MAP — DDBR5101</h4>
 <p>Seleccione el vehículo real. Media: Mini 32–48 kPa; R3R8 34–44 kPa; R17KV6 30–50 kPa. Motor al ralentí, mariposa cerrada, climatización y consumidores apagados. Mantener 10 segundos. Prueba MAP inhibida: fallo MAP o estado no confirmado. Medida dentro de referencia del fabricante. Medida fuera de referencia: comprobar circuito y mecánica.</p>
@@ -171,6 +171,12 @@ small{color:#aebcc5}
 <p>Seleccione topología verificada: 4 cilindros (2 bobinas) o 6 cilindros (3 bobinas). Se prueba cada bobina tras confirmar; se muestran tiempos de carga recibidos en µs. Límites TestBook: 1300–8400 µs (DDBR5913 v1.15, RESULTS4/RESULTS6). Fuera de rango: comprobar circuito. Los resultados guardados de antigüedad desconocida no prueban chispa. Motor parado, freno aplicado, punto muerto o P, impedir arranque y combustible, carga adecuada, protección independiente y corte seguro. No tocar circuitos de alta tensión. Confirmar cada repetición.</p>
 <h4 id="testbook-ddbr5904">Prueba acústica de válvulas VIS/VVC — DDBR5904</h4>
 <p>En un vehículo equipado con ambas salidas, probar las válvulas 1 y 2 sucesivamente con el motor parado. Confirmar cada activación y escuchar el clic. El programa utiliza la prueba temporizada y el retorno normal existentes. Si la liberación es aceptada sin lectura, comprobarla físicamente. Si no se oye clic, comprobar circuito y válvula. Se registran las observaciones. DDBR5905 no contiene instrucciones adicionales en el archivo TSG.</p>
+<h4 id="testbook-ddbr4702">Prueba del contacto — DDBR4702</h4>
+<p>Motor parado: quitar contacto, confirmar antes de 5 s, luego posición II. Respuestas nuevas 61/0F en ventanas de 1 y 3 s. Si se pierde la conexión, prueba incompleta; no se reproduce la reinicialización TestBook.</p>
+<h4 id="testbook-ddbr5702">Prueba del interruptor del aire acondicionado — DDBR5702</h4>
+<p>Si está instalado, aire acondicionado ON, ventilador 1 (Rover 800 KV6: LO), luego ambos OFF. Se lee cada nuevo estado recibido.</p>
+<h4 id="testbook-ddbr6901">Medición de corriente — DDBR6901</h4>
+<p>Elegir vehículo y salida. Pinza CC externa de 500 A en un conductor, verificar cero y orientación. Medir antes y durante el impulso temporizado e introducir valores. Comparación orientativa de la diferencia con referencias disponibles: aproximadamente 1 s, no adquisición TestBook a 2 s. Sin conclusión sin medición externa y liberación verificada.</p>
 <h4 id="testbook-ddbr3907">Prueba batería — DDBR3907</h4>
 <p>Contacto puesto, vehículo inmóvil. Leer tensión recibida por ECU. Mínimo fabricante: 11 V. Tensión conforme al mínimo TestBook. Tensión insuficiente: revisar batería, alimentación y masas, repetir prueba.</p>
 <h4 id="testbook-ddbr5405">Prueba sonda lambda — DDBR5405</h4>

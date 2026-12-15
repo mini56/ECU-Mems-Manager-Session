@@ -150,7 +150,7 @@ small{color:#aebcc5}
 <p>Ältere Abbildung: aktuelle Anordnung und Schaltflächen können abweichen.</p>
 <p>Der Diagnosebericht beginnt mit Identifikation, Fehlern und Prüfpunkten; danach folgen Sensoren, Einspritzung, Zündung, empfangene Aktuatorzustände, Start und Schlussfolgerungen. Ein Stern (*) kennzeichnet nicht aktuelle Messwerte. Der technische Anhang enthält Messwerte, Zeitpunkte, Referenzen und Rohdaten. Aktive Testergebnisse bleiben in den Sitzungsprotokollen. Bericht exportieren speichert denselben Datensatz als UTF-8-TXT im ursprünglichen Sitzungsordner. Bereits verwendete Namen erhalten einen Zusatz.</p>
 <h3 id="chapter-testbook-2j">TestBook-geführte Tests — MEMS 2J</h3>
-<p>Unter Automatische Diagnose die TestBook-geführten Tests öffnen und einen Test wählen. In der Offline-Vorschau für MEMS 2J ist die Schaltfläche sichtbar, aber deaktiviert. Aktuelle Messwerte sind erforderlich; aktive Befehle benötigen eine normale MEMS-2J-Verbindung. Diese zwölf Verfahren gelten nur für diese Generation.</p>
+<p>Unter Automatische Diagnose die TestBook-geführten Tests öffnen und einen Test wählen. In der Offline-Vorschau für MEMS 2J ist die Schaltfläche sichtbar, aber deaktiviert. Aktuelle Messwerte sind erforderlich; aktive Befehle benötigen eine normale MEMS-2J-Verbindung. Diese fünfzehn Verfahren gelten nur für diese Generation.</p>
 <p>Fahrzeug steht, Feststellbremse angezogen, Leerlauf oder P, belüfteter Bereich. Nicht fahren. Test unvollständig: keine Schlussfolgerung.</p>
 <h4 id="testbook-ddbr5101">MAP-Test — DDBR5101</h4>
 <p>Tatsächliches Fahrzeug wählen. Mittelwert: Mini 32–48 kPa; R3R8 34–44 kPa; R17KV6 30–50 kPa. Motor im Leerlauf, Drosselklappe geschlossen, Klimaanlage und Verbraucher aus. 10 Sekunden halten. MAP-Test gesperrt: MAP-Fehler oder Fehlerstatus unbestätigt. Messwert im Herstellerreferenzbereich. Messwert außerhalb der Referenz: Stromkreis und Mechanik prüfen.</p>
@@ -166,6 +166,12 @@ small{color:#aebcc5}
 <p>Geprüfte Topologie wählen: 4 Zylinder (2 Spulen) oder 6 Zylinder (3 Spulen). Jede Spule wird nach Bestätigung geprüft; die empfangenen Ladezeiten werden in µs angezeigt. TestBook-Grenzen: 1300–8400 µs (DDBR5913 v1.15, RESULTS4/RESULTS6). Außerhalb: Schaltung prüfen. Gespeicherte Ergebnisse unbekannten Alters beweisen keinen Funken. Motor aus, Feststellbremse, Leerlauf oder P, Start und Kraftstoffzufuhr verhindern, geeignete Last, unabhängiger Schutz und sichere Abschaltung. Hochspannungskreise nicht berühren. Jede Wiederholung bestätigen.</p>
 <h4 id="testbook-ddbr5904">VIS/VVC-Ventilklicktest — DDBR5904</h4>
 <p>Bei tatsächlich vorhandenen beiden Ausgängen die Ventile 1 und 2 nacheinander bei abgestelltem Motor prüfen. Jede Aktivierung bestätigen und auf das Klicken achten. Der vorhandene zeitgesteuerte Ausgangstest mit Rückkehr zum Normalbetrieb wird verwendet. Bei angenommener Freigabe ohne Rücklesen physisch prüfen. Ohne Klick Schaltung und Ventil prüfen. Beobachtungen werden protokolliert. DDBR5905 enthält keine weiteren Anweisungen in der TSG-Datei.</p>
+<h4 id="testbook-ddbr4702">Zündschalterprüfung — DDBR4702</h4>
+<p>Motor aus: Zündung ausschalten, binnen 5 s bestätigen, danach Stellung II. Neue 61/0F-Antworten werden in 1- und 3-s-Fenstern geprüft. Verbindungsverlust macht die Prüfung unvollständig; die TestBook-Neuinitialisierung wird nicht nachgebildet.</p>
+<h4 id="testbook-ddbr5702">Klimaanlagenschalterprüfung — DDBR5702</h4>
+<p>Bei vorhandener Klimaanlage: EIN, Gebläse 1 (Rover 800 KV6: LO), danach Klima und Gebläse AUS. Jede neue Zustandsantwort wird gelesen.</p>
+<h4 id="testbook-ddbr6901">Strommessung — DDBR6901</h4>
+<p>Fahrzeug und Ausgang wählen. Externe 500-A-DC-Zange an einem Leiter, Nullpunkt und Ausrichtung prüfen. Vor und während des zeitgesteuerten Impulses messen und Werte eingeben. Differenz mit vorhandenen Referenzen vergleichen. Orientierender Vergleich: etwa 1 s statt TestBook-Messung nach 2 s. Kein Ergebnis ohne externe Messung und bestätigte Freigabe.</p>
 <h4 id="testbook-ddbr3907">Batterietest — DDBR3907</h4>
 <p>Zündung ein, Fahrzeug steht. Vom Steuergerät gemeldete Spannung lesen. Herstellerminimum: 11 V. Spannung erfüllt TestBook-Mindestwert. Spannung zu niedrig: Batterie, Versorgung und Masse prüfen, dann erneut testen.</p>
 <h4 id="testbook-ddbr5405">Lambdasondentest — DDBR5405</h4>
