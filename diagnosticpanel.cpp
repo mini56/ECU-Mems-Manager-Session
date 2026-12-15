@@ -1510,11 +1510,87 @@ void DiagnosticPanel::runTestBookThrottleSweep()
     }
     QMessageBox::information(this,title,verdict+QStringLiteral("\n\n")+details+QStringLiteral("\n\n")+caution);
 }
+void DiagnosticPanel::runTestBookLegacyBattery(const QString &title)
+{
+    using namespace Mems222;
+    auto *worker=m_testBookWorker;
+    if(!worker||!worker->isConnected()||!diagnosticFresh())return;
+    const auto family=worker->ecuFamily();
+    if(family!=MemsEcuFamily::Rosco13_16&&family!=MemsEcuFamily::Mems19)return;
+    const auto origin=EcuCommunicationLog::currentPath();
+    const auto ready=[&](){return worker->isConnected()&&worker->ecuFamily()==family&&worker->diagnosticMode()==MemsDiagnosticMode::Normal&&EcuCommunicationLog::currentPath()==origin&&diagnosticFresh();};
+    if(!ready())return;
+    const auto instruction=tb("Contact mis, moteur arrêté. Laisser le véhicule immobilisé. Mesure automatique de la tension reçue par le calculateur ; comparaison à la plage de référence 11–16 V.",
+        "Ignition on, engine stopped. Keep the vehicle stationary. Automatic measurement of ECU-reported voltage; comparison with the 11–16 V reference range.",
+        "Zündung ein, Motor aus. Fahrzeug steht. Automatische Messung der vom Steuergerät gemeldeten Spannung; Vergleich mit 11–16 V.",
+        "Quadro acceso, motore spento, veicolo fermo. Misura automatica della tensione ricevuta dalla centralina; confronto con 11–16 V.",
+        "Contacto puesto, motor parado, vehículo inmóvil. Medición automática de la tensión recibida por la ECU; comparación con 11–16 V.",
+        "Ignição ligada, motor parado, veículo imobilizado. Medição automática da tensão recebida pela ECU; comparação com 11–16 V.",
+        "Contact aan, motor uit, voertuig stil. Automatische meting van de ECU-spanning; vergelijking met 11–16 V.",
+        "イグニッションON、エンジン停止、車両停止。ECU受信電圧を自動測定し、11～16 Vの基準範囲と比較。");
+    if(QMessageBox::question(this,title,instruction,QMessageBox::Ok|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Ok||!ready())return;
+    QDialog dialog(this);dialog.setWindowTitle(title);
+    QVBoxLayout layout(&dialog);
+    QLabel instructions(instruction,&dialog);instructions.setWordWrap(true);layout.addWidget(&instructions);
+    QLabel live(QStringLiteral("--"),&dialog);layout.addWidget(&live);
+    QDialogButtonBox buttons(QDialogButtonBox::Cancel,&dialog);layout.addWidget(&buttons);
+    connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+    const auto now=[](){return QDateTime::currentMSecsSinceEpoch();};
+    const auto started=now();
+    BatteryObservation observation;
+    bool active=true;
+    const auto abort=[&](){observation.interrupted=true;dialog.reject();};
+    const auto receive=[&](const OrdinaryDiagnosticReceipt &r,bool complete){
+        if(!active||r.family!=family||r.receivedAt<=started)return;
+        if(!ready()||r.modeAtReceipt!=MemsDiagnosticMode::Normal){abort();return;}
+        const auto data=complete?&r.data:nullptr;
+        unsigned raw=0;const bool available=batteryRaw(r.evidence,data,raw);
+        observation.add(sample(r.evidence,data).stationary,available,raw,r.receivedAt);
+        if(observation.interrupted)abort();
+    };
+    connect(worker,&MEMSInterface::ordinaryDiagnosticReceipt,&dialog,[&](const OrdinaryDiagnosticReceipt &r){receive(r,true);},Qt::QueuedConnection);
+    connect(worker,&MEMSInterface::partialOrdinaryDiagnosticReceipt,&dialog,[&](const OrdinaryDiagnosticReceipt &r){receive(r,false);},Qt::QueuedConnection);
+    connect(worker,&MEMSInterface::readError,&dialog,abort,Qt::QueuedConnection);
+    connect(worker,&MEMSInterface::disconnected,&dialog,abort,Qt::QueuedConnection);
+    QTimer timer;timer.setInterval(100);
+    connect(&timer,&QTimer::timeout,&dialog,[&](){
+        const auto t=now();
+        if(!ready()||t-started>15000||observation.interrupted||(observation.last&&t-observation.last>3000)){abort();return;}
+        if(observation.range.count)live.setText(QStringLiteral("%1 V | n=%2").arg(observation.meanV(),0,'f',2).arg(observation.range.count));
+        if(observation.ready(t))dialog.accept();
+    });
+    timer.start();const int outcome=dialog.exec();active=false;timer.stop();
+    const auto result=outcome==QDialog::Accepted&&ready()?observation.result(now()):BatteryResult::Incomplete;
+    const auto details=observation.range.count?QStringLiteral("n=%1 | avg=%2 V | min=%3 V | max=%4 V").arg(observation.range.count)
+        .arg(observation.meanV(),0,'f',2).arg(observation.range.low/10.0,0,'f',1).arg(observation.range.high/10.0,0,'f',1):QStringLiteral("n=0");
+    EcuCommunicationLog::note(QStringLiteral("DDBC3907 reference observation family=%1 result=%2 ").arg(int(family)).arg(int(result))+details);
+    if(outcome!=QDialog::Accepted&&!observation.interrupted)return;
+    QString verdict=tbIncomplete();
+    switch(result){
+    case BatteryResult::BelowReference:verdict=tb("Tension moyenne inférieure à 11 V : contrôler batterie, alimentation et masses.","Mean voltage below 11 V: check battery, supply and grounds.","Mittlere Spannung unter 11 V: Batterie, Versorgung und Masse prüfen.","Tensione media sotto 11 V: controllare batteria, alimentazione e masse.","Tensión media inferior a 11 V: revisar batería, alimentación y masas.","Tensão média inferior a 11 V: verificar bateria, alimentação e massas.","Gemiddelde spanning onder 11 V: controleer accu, voeding en massa.","平均電圧11 V未満：バッテリー、電源、アースを確認。");break;
+    case BatteryResult::WithinReference:verdict=tb("Tension moyenne dans la plage de référence 11–16 V. Ne certifie pas l'état de la batterie.","Mean voltage within the 11–16 V reference range. Does not certify battery condition.","Mittlere Spannung im Referenzbereich 11–16 V. Kein Nachweis des Batteriezustands.","Tensione media nel riferimento 11–16 V. Non certifica lo stato della batteria.","Tensión media en el rango 11–16 V. No certifica el estado de la batería.","Tensão média na referência 11–16 V. Não certifica o estado da bateria.","Gemiddelde spanning binnen 11–16 V. Geen bewijs van accustaat.","平均電圧は11～16 Vの基準内。バッテリー状態を保証しない。");break;
+    case BatteryResult::AboveReference:verdict=tb("Tension moyenne supérieure à 16 V : vérifier l'alimentation et la mesure au multimètre.","Mean voltage above 16 V: check the supply and measure with a multimeter.","Mittlere Spannung über 16 V: Versorgung und Messung mit Multimeter prüfen.","Tensione media sopra 16 V: verificare alimentazione e misura con multimetro.","Tensión media superior a 16 V: verificar alimentación y medida con multímetro.","Tensão média superior a 16 V: verificar alimentação e medição com multímetro.","Gemiddelde spanning boven 16 V: controleer voeding en meting met multimeter.","平均電圧16 V超：電源を確認し、テスターで測定。");break;
+    default:break;
+    }
+    QMessageBox::information(this,title,verdict+QStringLiteral("\n\n")+details);
+}
 void DiagnosticPanel::runTestBookSensor()
 {
     if(m_testBookWorker){
         const auto family=m_testBookWorker->ecuFamily();
-        if(family==MemsEcuFamily::Rosco13_16||family==MemsEcuFamily::Mems19||family==MemsEcuFamily::Mems3){runTestBookThrottleSweep();return;}
+        if(family==MemsEcuFamily::Mems3){runTestBookThrottleSweep();return;}
+        if(family==MemsEcuFamily::Rosco13_16||family==MemsEcuFamily::Mems19){
+            const QStringList choices={
+                tb("Test potentiomètre papillon","Throttle potentiometer test","Drosselklappenpotentiometer-Test","Test potenziometro farfalla","Prueba potenciómetro mariposa","Teste potenciómetro borboleta","Gaskleppotentiometertest","スロットルポテンショメータテスト"),
+                tb("Test batterie","Battery test","Batterietest","Test batteria","Prueba batería","Teste bateria","Accutest","バッテリーテスト")+QStringLiteral(" — DDBC3907")};
+            bool chosen=false;
+            const auto choice=QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
+            if(chosen){
+                if(choices.indexOf(choice)==0)runTestBookThrottleSweep();
+                else if(choices.indexOf(choice)==1)runTestBookLegacyBattery(choice);
+            }
+            return;
+        }
     }
     using namespace TestBook2JSensors;
     if(!m_showing2J||m_structuredEcuName!=QStringLiteral("MEMS 2J")||!diagnosticFresh())return;

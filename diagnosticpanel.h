@@ -52,6 +52,7 @@ private:
     QPushButton *m_testBook;
     void runTestBookSensor();
     void runTestBookThrottleSweep();
+    void runTestBookLegacyBattery(const QString &title);
     void runTestBookActive(int kind,const QString &title);
     void runTestBookValveClicks(const QString &title);
     void runTestBookSwitch(bool ignition,const QString &title);

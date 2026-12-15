@@ -59,6 +59,38 @@ struct Range {
     }
     bool changed()const{return count>=2&&high>low;}
 };
+// DDBC3907: voltage observation using the received 80/08 byte (0.1 V).
+// Keep the test range distinct from a claim to reproduce the complete OEM tactic.
+inline bool batteryRaw(const Mems16Na::SessionEvidence &s,const mems_data *complete,unsigned &raw){
+    const auto a=Mems217::frame80(s);
+    if(Mems217::present(a,8)){raw=a.bytes[8];return true;}
+    if(complete&&!s.incompleteReceipt()){raw=complete->battery_voltage;return true;}
+    return false;
+}
+enum class BatteryResult { Incomplete, BelowReference, WithinReference, AboveReference };
+struct BatteryObservation {
+    Range range;
+    std::int64_t start=0,last=0;
+    std::uint64_t total=0;
+    bool interrupted=false;
+    void add(bool stopped,bool available,unsigned raw,std::int64_t at){
+        if(interrupted||at<=0||(last&&at<=last))return;
+        if(!stopped||!available||raw>255||(last&&at-last>3000)){interrupted=true;return;}
+        if(!range.count)start=at;
+        if(range.count>=1000000u){interrupted=true;return;}
+        range.add(int(raw),false);total+=raw;last=at;
+    }
+    bool ready(std::int64_t now)const{
+        return !interrupted&&range.count>=3&&last-start>=500&&now>=last&&now-last<=3000;
+    }
+    double meanV()const{return range.count?double(total)/(10.0*range.count):0.0;}
+    BatteryResult result(std::int64_t now)const{
+        if(!ready(now))return BatteryResult::Incomplete;
+        if(total<110ull*range.count)return BatteryResult::BelowReference;
+        if(total>160ull*range.count)return BatteryResult::AboveReference;
+        return BatteryResult::WithinReference;
+    }
+};
 // Operator-confirmed stationary full pedal sweep, independent of ECU identity.
 // DDBC5704 BYPASS: regular, irregular or no signal. This host observer
 // does not invent the vehicle-specific $iThrotPotRange or certify full travel.

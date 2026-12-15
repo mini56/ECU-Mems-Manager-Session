@@ -151,5 +151,23 @@ int main(){
     ThrottleSweep gap;gap.add(true,true,0,1000);gap.add(true,true,20,4001);assert(gap.interrupted);
     ThrottleSweep rising;rising.add(true,true,0,1000);rising.add(true,true,50,1300);rising.add(true,true,100,1700);
     assert(rising.result(SweepChoice::Regular,1700)==SweepResult::Contradictory);
+    // DDBC3907: only received voltage, exact average boundaries and freshness.
+    Mems16Na::SessionEvidence volts;std::vector<std::uint8_t> voltageFrame(28);voltageFrame[0]=28;voltageFrame[8]=125;
+    volts.setExtended80(voltageFrame);unsigned voltage=0;
+    assert(batteryRaw(volts,nullptr,voltage)&&voltage==125);
+    volts.discardPair();assert(!batteryRaw(volts,nullptr,voltage));
+    BatteryObservation battery;battery.add(true,true,109,1000);battery.add(true,true,110,1250);battery.add(true,true,111,1600);
+    assert(battery.meanV()==11.0&&battery.result(1600)==BatteryResult::WithinReference);
+    battery.add(true,true,0,1600);assert(battery.range.count==3);
+    assert(battery.result(4601)==BatteryResult::Incomplete);
+    BatteryObservation low;low.add(true,true,109,1000);low.add(true,true,109,1300);low.add(true,true,109,1700);
+    assert(low.result(1700)==BatteryResult::BelowReference);
+    BatteryObservation high;high.add(true,true,160,1000);high.add(true,true,161,1300);high.add(true,true,162,1700);
+    assert(high.result(1700)==BatteryResult::AboveReference);
+    BatteryObservation upper;upper.add(true,true,160,1000);upper.add(true,true,160,1300);upper.add(true,true,160,1700);
+    assert(upper.result(1700)==BatteryResult::WithinReference);
+    BatteryObservation bad;bad.add(true,false,0,1000);assert(bad.interrupted&&bad.result(1000)==BatteryResult::Incomplete);
+    BatteryObservation motor;motor.add(false,true,125,1000);assert(motor.interrupted);
+    BatteryObservation late;late.add(true,true,125,1000);late.add(true,true,125,4001);assert(late.interrupted);
     std::cout<<"SESSION_222_PASSIVE_SENSOR_OBSERVATIONS_OK\n";
 }
