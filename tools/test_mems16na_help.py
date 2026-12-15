@@ -36,3 +36,19 @@ for lang in ('fr','en','de','es','it','pt'):
     forbidden=r'(?i)(?:\b(?:AANMP002|EKDMF00[023]|MEMS16NA_SCHEMA|32768|8E1|XOR)\b|\b(?:7D|80)/[0-9A-F]{2}\b|\b31 CB\b|\b71 CB\b|\bB8 13 F7\b|\b14 00 00\b|\b54 00 00\b|×\s*\d|/\s*256\b)'
     assert not re.search(forbidden,html),(lang,'technical implementation in help')
 print('MEMS16NA_HELP_OK: six offline guides, 16 measurement rows, four DTC rows, anchors, images and presentation confidentiality')
+
+# The new guided tests must remain documented in all eight embedded guides.
+for lang in ('fr','en','de','it','es','pt','nl','ja'):
+    p=Path('help.html.in' if lang=='fr' else f'help_{lang}.html.in')
+    html=p.read_text(encoding='utf-8')
+    guide=Guide();guide.feed(html)
+    assert len(guide.ids)==len(set(guide.ids)),lang
+    for anchor in ["chapter-testbook-legacy","legacy-tps","legacy-battery","legacy-pn","legacy-temperature","legacy-map","legacy-stepper","legacy-recurrence","legacy-lambda","legacy-crank","chapter-testbook-mems3","chapter-testbook-2j"]:
+        assert guide.ids.count(anchor)==1,(lang,anchor)
+    legacy=html.split('id="chapter-testbook-legacy"',1)[1].split('id="chapter-testbook-mems3"',1)[0]
+    for token in ('DDBC5704','DDBC3907','DDBC5703','DDBC5301','DDBC5101','DAVP0011','11–16 V','R17LTI20_T200PS','37–52','33–38'):
+        assert token in legacy,(lang,token)
+    mems3=html.split('id="chapter-testbook-mems3"',1)[1].split('id="chapter-testbook-2j"',1)[0]
+    for token in ('mV','kPa','µs','%'):
+        assert token in mems3,(lang,token)
+print('GUIDED_TEST_HELP_EIGHT_LANGUAGES_PASS')
