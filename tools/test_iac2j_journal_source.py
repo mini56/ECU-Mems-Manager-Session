@@ -105,7 +105,14 @@ security_admission=section(w,"quint64 MEMSInterface::request2JImmobiliserStatus(
 association_admission=section(w,"quint64 MEMSInterface::request2JImmobiliserAssociation(","void MEMSInterface::cancel2JDiscreteTest(")
 security_service=section(service,"if(id==immobiliserStatusObservationId()||id==immobiliserAssociationId()){","if(id==0){")
 assert "request2JImmobiliserStatus(const QString &logPath);" in h
-assert "m_engine->request2JImmobiliserStatus(EcuCommunicationLog::currentPath())" in other
+# The dialog captures the session path before confirmation and checks it
+# again before dispatch. Assert the stronger same-session contract.
+status_ui=section(other,"void testEngineImmobiliser(int remoteOperation=-1)","void showEngineImmobiliserResult(")
+status_2j=status_ui[status_ui.index("if(!engineImmobiliserConnected())return;"):]
+assert status_2j.count("const QString path=EcuCommunicationLog::currentPath();")==1
+assert status_2j.index("const QString path=EcuCommunicationLog::currentPath();")<status_2j.index("QMessageBox::question(")<status_2j.index("EcuCommunicationLog::currentPath()==path")<status_2j.index("m_engine->request2JImmobiliserStatus(path)")
+assert "if(engineImmobiliserConnected()&&!m_engineImmobiliserToken&&!m_legacySignalToken&&\n            EcuCommunicationLog::currentPath()==path)" in status_2j
+assert status_2j.count("m_engine->request2JImmobiliserStatus(path)")==1
 assert security_admission.index("m_discrete2JToken!=0")<security_admission.index("m_immobiliser2JLogPath=logPath;")
 assert "if(id==Mems2JProtocol::immobiliserStatusObservationId()||id==Mems2JProtocol::immobiliserAssociationId())\n            immobiliserLogPath=m_immobiliser2JLogPath;" in service
 assert security_service.count("emit immobiliser2JJournalReceipt(immobiliserLogPath,report);")==1
