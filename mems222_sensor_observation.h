@@ -220,6 +220,40 @@ struct LegacyIdleObservation {
         return !interrupted&&receipts>=3&&last-first>=5000&&now>=last&&now-last<=3000;
     }
 };
+// Contact observation: no internal self-test or universal polarity inferred.
+struct LegacyContactReading {
+    bool rpmKnown=false,primaryKnown=false,secondaryKnown=false;
+    unsigned rpm=0,primary=0,secondary=0;
+};
+inline LegacyContactReading legacyContactReading(const Mems16Na::SessionEvidence &s,const mems_data *complete=nullptr){
+    const auto a=Mems217::frame80(s),b=Mems217::frame7d(s);
+    if(s.incompleteReceipt())complete=nullptr;
+    LegacyContactReading r;
+    r.rpmKnown=Mems217::present(a,2)||complete;
+    if(r.rpmKnown)r.rpm=Mems217::present(a,2)?Mems16Na::word(a,1):complete->engine_rpm;
+    r.primaryKnown=Mems217::present(b,1)||complete;
+    if(r.primaryKnown)r.primary=Mems217::present(b,1)?b.bytes[1]:complete->ignition_switch;
+    r.secondaryKnown=Mems217::present(a,27)||complete;
+    if(r.secondaryKnown)r.secondary=Mems217::present(a,27)?a.bytes[27]:complete->uk5;
+    return r;
+}
+struct LegacyContactObservation {
+    Range primary,secondary;
+    unsigned receipts=0,primaryMissing=0,secondaryMissing=0;
+    std::int64_t first=0,last=0;
+    bool interrupted=false;
+    void add(const LegacyContactReading &r,std::int64_t at){
+        if(interrupted||at<=0||(last&&at<=last))return;
+        if(!r.rpmKnown||r.rpm!=0||(last&&at-last>3000)){interrupted=true;return;}
+        if(!receipts)first=at;
+        last=at;++receipts;
+        if(r.primaryKnown)primary.add(int(r.primary),false);else ++primaryMissing;
+        if(r.secondaryKnown)secondary.add(int(r.secondary),false);else ++secondaryMissing;
+    }
+    bool ready(std::int64_t now)const{
+        return !interrupted&&receipts>=3&&last-first>=500&&now>=last&&now-last<=3000;
+    }
+};
 // DDBC5301: independent received temperature and historical DTC evidence.
 // A plausible value or a clear historical bit cannot certify a sensor circuit.
 struct TemperatureReading {

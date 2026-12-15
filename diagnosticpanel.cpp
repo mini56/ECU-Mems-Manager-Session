@@ -10,6 +10,7 @@
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QInputDialog>
+#include <QComboBox>
 #include "testbook2jsensors.h"
 #include "mems2jworkshop.h"
 #include "memsinterface.h"
@@ -1959,6 +1960,74 @@ static void runLegacyIdle(QWidget *parent,MEMSInterface *worker,const QString &t
     if(accepted||observation.interrupted)QMessageBox::information(parent,title,verdict+QStringLiteral("\n\n")+details());
 }
 template<typename Fresh>
+static void runLegacyContact(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh,bool lamps)
+{
+    using namespace Mems222;
+    if(!worker||!worker->isConnected()||!fresh())return;
+    const auto family=worker->ecuFamily();
+    if(family!=MemsEcuFamily::Rosco13_16&&family!=MemsEcuFamily::Mems19)return;
+    const auto origin=EcuCommunicationLog::currentPath();
+    const auto ready=[&](){return worker->isConnected()&&worker->ecuFamily()==family&&worker->diagnosticMode()==MemsDiagnosticMode::Normal&&EcuCommunicationLog::currentPath()==origin&&fresh();};
+    const auto instructions=tb("Contact mis, moteur arrêté, véhicule immobilisé. Ne pas démarrer ni couper le contact. Observation des réponses ECM sans déclencher d'autotest interne.","Ignition on, engine stopped, vehicle stationary. Do not start or switch off. Observe ECM responses without triggering internal self-test.","Zündung ein, Motor aus, Fahrzeug steht. Nicht starten oder ausschalten. ECM-Antworten ohne internen Selbsttest beobachten.","Quadro acceso, motore spento, veicolo fermo. Non avviare o spegnere. Osservare risposte ECM senza autotest interno.","Contacto puesto, motor parado, vehículo inmóvil. No arrancar ni quitar contacto. Observar respuestas ECM sin autoprueba interna.","Ignição ligada, motor parado, veículo imobilizado. Não arrancar nem desligar. Observar respostas ECM sem autoteste interno.","Contact aan, motor uit, voertuig stil. Niet starten of uitschakelen. ECM-antwoorden zonder interne zelftest observeren.","イグニッションON、エンジン停止、車両停止。始動・電源OFF禁止。内部自己診断を起動せずECM応答を観察。");
+    if(!ready()||QMessageBox::question(parent,title,instructions,QMessageBox::Ok|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Ok||!ready())return;
+    QDialog dialog(parent);dialog.setWindowTitle(title);
+    QVBoxLayout layout(&dialog);
+    QLabel instruction(instructions,&dialog);instruction.setWordWrap(true);layout.addWidget(&instruction);
+    QLabel live(QStringLiteral("--"),&dialog);live.setWordWrap(true);layout.addWidget(&live);
+    QDialogButtonBox buttons(QDialogButtonBox::Cancel,&dialog);layout.addWidget(&buttons);
+    QObject::connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+    auto *finish=buttons.addButton(tb("Terminer","Finish","Beenden","Termina","Finalizar","Terminar","Voltooien","終了"),QDialogButtonBox::ActionRole);
+    finish->setEnabled(false);
+    const auto now=[](){return QDateTime::currentMSecsSinceEpoch();};
+    const auto started=now();
+    LegacyContactObservation observation;
+    bool active=true;
+    const auto abort=[&](){observation.interrupted=true;dialog.reject();};
+    const auto receive=[&](const OrdinaryDiagnosticReceipt &r,bool complete){
+        if(!active||r.family!=family||r.receivedAt<=started)return;
+        if(!ready()||r.modeAtReceipt!=MemsDiagnosticMode::Normal){abort();return;}
+        observation.add(legacyContactReading(r.evidence,complete?&r.data:nullptr),r.receivedAt);
+        if(observation.interrupted)abort();
+    };
+    QObject::connect(worker,&MEMSInterface::ordinaryDiagnosticReceipt,&dialog,[&](const OrdinaryDiagnosticReceipt &r){receive(r,true);},Qt::QueuedConnection);
+    QObject::connect(worker,&MEMSInterface::partialOrdinaryDiagnosticReceipt,&dialog,[&](const OrdinaryDiagnosticReceipt &r){receive(r,false);},Qt::QueuedConnection);
+    QObject::connect(worker,&MEMSInterface::readError,&dialog,abort,Qt::QueuedConnection);
+    QObject::connect(worker,&MEMSInterface::disconnected,&dialog,abort,Qt::QueuedConnection);
+    const auto missing=tb("Absentes","Missing","Fehlend","Mancanti","Ausentes","Ausentes","Ontbrekend","欠落");
+    const auto details=[&](){
+        const auto range=[](const Range &r){return r.count?QStringLiteral("%1–%2 | n=%3").arg(r.low).arg(r.high).arg(r.count):QStringLiteral("--");};
+        return QStringLiteral("7D/01: ")+range(observation.primary)+QStringLiteral(" | ")+missing+QStringLiteral("=%1\n80/1B: ").arg(observation.primaryMissing)+range(observation.secondary)+QStringLiteral(" | ")+missing+QStringLiteral("=%1\nn=%2").arg(observation.secondaryMissing).arg(observation.receipts);
+    };
+    const auto lampTitle=tb("Témoin moteur (MIL), observation visuelle uniquement","Engine warning lamp (MIL), visual only","Motorkontrollleuchte (MIL), nur Sichtprüfung","Spia motore (MIL), sola osservazione visiva","Testigo motor (MIL), solo observación visual","Luz do motor (MIL), apenas observação visual","Motorstoringslamp (MIL), alleen visueel","エンジン警告灯（MIL）、目視のみ");
+    const QStringList lampStates={
+        tb("Non observé / non équipé","Not observed / not fitted","Nicht beobachtet / nicht vorhanden","Non osservato / non presente","No observado / no equipado","Não observado / não equipado","Niet gezien / niet aanwezig","未観察／未装備"),
+        tb("Allumé","Lit","Leuchtet","Accesa","Encendido","Acesa","Brandt","点灯"),
+        tb("Éteint","Unlit","Aus","Spenta","Apagado","Apagada","Uit","消灯"),
+        tb("Clignotant","Flashing","Blinkt","Lampeggiante","Parpadeante","Intermitente","Knippert","点滅")};
+    QComboBox *lampInput=nullptr;
+    if(lamps){
+        auto *label=new QLabel(lampTitle,&dialog);label->setWordWrap(true);layout.insertWidget(1,label);
+        lampInput=new QComboBox(&dialog);lampInput->addItems(lampStates);layout.insertWidget(2,lampInput);
+    }
+    QObject::connect(finish,&QPushButton::clicked,&dialog,[&](){
+        if(!ready()||!observation.ready(now())){abort();return;}dialog.accept();
+    });
+    QTimer timer;timer.setInterval(100);
+    QObject::connect(&timer,&QTimer::timeout,&dialog,[&](){
+        const auto t=now();
+        if(!ready()||t-started>30000||(observation.last&&t-observation.last>3000)){abort();return;}
+        live.setText(details());finish->setEnabled(observation.ready(t));
+    });
+    timer.start();const int outcome=dialog.exec();active=false;timer.stop();
+    const bool accepted=outcome==QDialog::Accepted&&ready()&&observation.ready(now());
+    const int lampState=lamps&&accepted?lampInput->currentIndex():-1;
+    QString report=details();
+    if(lamps)report+=QStringLiteral("\n")+lampTitle+QStringLiteral(": ")+(lampState>=0?lampStates.at(lampState):QStringLiteral("--"));
+    const auto verdict=accepted?tb("Réponses ECM reçues, moteur arrêté. Aucune polarité universelle, aucun autotest interne ni bon état du témoin certifiés.","ECM responses received, engine stopped. No universal polarity, internal self-test or correct lamp operation certified.","ECM-Antworten bei stehendem Motor empfangen. Keine universelle Polarität, kein interner Selbsttest und keine Leuchtenfunktion bestätigt.","Risposte ECM ricevute a motore spento. Nessuna polarità universale, autotest interno o funzionalità spia certificati.","Respuestas ECM recibidas con motor parado. Sin certificar polaridad universal, autoprueba interna ni funcionamiento del testigo.","Respostas ECM recebidas com motor parado. Sem certificar polaridade universal, autoteste interno ou funcionamento da luz.","ECM-antwoorden ontvangen bij stilstaande motor. Geen universele polariteit, interne zelftest of lampwerking bevestigd.","停止中のECM応答を受信。共通極性、内部自己診断、警告灯の正常動作は未確認。"):tbIncomplete();
+    EcuCommunicationLog::note(QStringLiteral("%1 family=%2 accepted=%3 lamp=%4 ").arg(lamps?QStringLiteral("DDBC5922 visual"):QStringLiteral("DDBC4702 contact observation")).arg(int(family)).arg(accepted?1:0).arg(lampState)+report);
+    if(accepted||observation.interrupted)QMessageBox::information(parent,title,verdict+QStringLiteral("\n\n")+report);
+}
+template<typename Fresh>
 static void runLegacyPn(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh,bool acTest=false)
 {
     using namespace Mems222;
@@ -2350,7 +2419,9 @@ void DiagnosticPanel::runTestBookSensor()
                 tb("Test du signal vilebrequin","Crankshaft signal test","Kurbelwellensignaltest","Test segnale albero motore","Prueba señal cigüeñal","Teste sinal cambota","Krukassignaaltest","クランク信号テスト")+QStringLiteral(" — 80"),
                 tb("Test du commutateur de climatisation","A/C switch test","Klimaanlagenschalterprüfung","Test interruttore climatizzatore","Prueba del interruptor del aire acondicionado","Teste do interruptor do ar condicionado","Aircoschakelaartest","エアコンスイッチテスト")+QStringLiteral(" — DDBC5702"),
                 tb("Contrôle de la régulation lambda","Lambda regulation check","Lambdaregelungsprüfung","Controllo regolazione lambda","Comprobación de regulación lambda","Verificação da regulação lambda","Lambdaregelingscontrole","ラムダ制御点検")+QStringLiteral(" — DDBC5405"),
-                tb("Contrôle du ralenti et du pas-à-pas","Idle and stepper check","Leerlauf- und Schrittmotorprüfung","Controllo minimo e motorino passo-passo","Comprobación de ralentí y motor paso a paso","Verificação do ralenti e motor passo a passo","Stationair- en stappenmotorcontrole","アイドル・ステッパー点検")+QStringLiteral(" — DDBC5201")};
+                tb("Contrôle du ralenti et du pas-à-pas","Idle and stepper check","Leerlauf- und Schrittmotorprüfung","Controllo minimo e motorino passo-passo","Comprobación de ralentí y motor paso a paso","Verificação do ralenti e motor passo a passo","Stationair- en stappenmotorcontrole","アイドル・ステッパー点検")+QStringLiteral(" — DDBC5201"),
+                tb("Contrôle du contact et de la réponse ECM","Ignition and ECM response check","Zündungs- und ECM-Antwortprüfung","Controllo quadro e risposta ECM","Control de contacto y respuesta ECM","Controlo da ignição e resposta ECM","Contact- en ECM-antwoordcontrole","点火・ECM応答点検")+QStringLiteral(" — DDBC4702"),
+                tb("Observation du témoin moteur","Engine warning lamp observation","Motorkontrollleuchte beobachten","Osservazione spia motore","Observación del testigo motor","Observação da luz do motor","Motorstoringslamp observeren","エンジン警告灯観察")+QStringLiteral(" — DDBC5922")};
             bool chosen=false;
             const auto choice=QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
             if(chosen){
@@ -2365,6 +2436,7 @@ void DiagnosticPanel::runTestBookSensor()
                 else if(choices.indexOf(choice)==9)runLegacyPn(this,m_testBookWorker,choice,[this](){return diagnosticFresh();},true);
                 else if(choices.indexOf(choice)==10)runLegacyLambda(this,m_testBookWorker,choice,[this](){return diagnosticFresh();},true);
                 else if(choices.indexOf(choice)==11)runLegacyIdle(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
+                else if(choices.indexOf(choice)==12||choices.indexOf(choice)==13)runLegacyContact(this,m_testBookWorker,choice,[this](){return diagnosticFresh();},choices.indexOf(choice)==13);
             }
             return;
         }
