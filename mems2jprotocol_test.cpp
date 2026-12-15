@@ -1596,6 +1596,17 @@ int main(int argc, char **argv)
             for(int k=0;k<3;++k)ok&=require(decoded.value(QString::fromLatin1(monitorKeys[k])).toBool()==(j==k),"monitor bits independent");
         }
         // T07-D/G: separate result and guard, exact per-map masks and offsets.
+        const auto selfTestWindow=documentedSelfTestObservation(ramNames.at(i));
+        ok&=require(selfTestWindow.address==backup.address&&selfTestWindow.count==backup.count&&
+            selfTestWindow.fields.size()==2&&ram2JReadPayload(selfTestWindow)==ram2JReadPayload(backup),
+            "T07 explicit startup flags use only the existing proven window");
+        if(selfTestWindow.fields.size()==2){
+            ok&=require(selfTestWindow.fields.at(0).key==QStringLiteral("ecu_self_test_ram_positive_flag")&&
+                selfTestWindow.fields.at(1).key==QStringLiteral("ecu_self_test_read_guard"),
+                "T07 independent startup flags only");
+        }
+        ok&=require(documentedSelfTestObservation(QStringLiteral("UNKNOWN1")).fields.isEmpty()&&
+            documentedSelfTestObservation(QString()).fields.isEmpty(),"T07 no invented addresses");
         const auto &ramPositive=backup.fields.at(backup.fields.size()-2);
         const auto &readGuard=backup.fields.last();
         const unsigned ramMask=i<2?0x40u:i<4?0x20u:0x80u;
