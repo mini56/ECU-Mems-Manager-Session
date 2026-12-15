@@ -6114,14 +6114,14 @@ int main(int argc, char **argv)
         ok&=require(!switchWindowContains({0,999,1},1000,1000)&&switchWindowContains({0,1000,2},1000,1000)&&
             switchWindowContains({0,2000,3},1000,1000)&&!switchWindowContains({0,2001,4},1000,1000),
             "TestBook switch receipt window boundaries");
-        Series timed;timed.begin(5);timed.add({0,1100,6});timed.add({0,1200,6});
-        ok&=require(!switchWindowComplete(timed,1000,1000),"TestBook switch duplicate cannot complete window");
-        timed.add({0,1600,7});
-        ok&=require(switchWindowComplete(timed,1000,1000),"TestBook switch fresh receipts span window");
+        Series switchTimed;switchTimed.begin(5);switchTimed.add({0,1100,6});switchTimed.add({0,1200,6});
+        ok&=require(!switchWindowComplete(switchTimed,1000,1000),"TestBook switch duplicate cannot complete window");
+        switchTimed.add({0,1600,7});
+        ok&=require(switchWindowComplete(switchTimed,1000,1000),"TestBook switch fresh receipts span window");
         Series late;late.begin(0);late.add({0,1600,1});late.add({0,1900,2});
         ok&=require(!switchWindowComplete(late,1000,1000),"TestBook switch late start incomplete");
-        timed.interrupted=true;
-        ok&=require(!switchWindowComplete(timed,1000,1000),"TestBook switch interrupted window incomplete");
+        switchTimed.interrupted=true;
+        ok&=require(!switchWindowComplete(switchTimed,1000,1000),"TestBook switch interrupted window incomplete");
         QVariantMap restarted{{"link_closed",true},{"link_reinitialized",true},{"engine_stopped",true},
             {"phase2_complete",true},{"count",2},{"minimum",1},{"maximum",1}};
         Series resumed;
