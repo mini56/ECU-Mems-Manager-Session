@@ -169,5 +169,35 @@ int main(){
     BatteryObservation bad;bad.add(true,false,0,1000);assert(bad.interrupted&&bad.result(1000)==BatteryResult::Incomplete);
     BatteryObservation motor;motor.add(false,true,125,1000);assert(motor.interrupted);
     BatteryObservation late;late.add(true,true,125,1000);late.add(true,true,125,4001);assert(late.interrupted);
+    // Three independently confirmed selector positions, no polarity assumption.
+    Mems16Na::SessionEvidence pn;std::vector<std::uint8_t> pnFrame(28);pnFrame[0]=28;pnFrame[11]=4;
+    pn.setExtended80(pnFrame);unsigned pnState=0;
+    assert(pnRaw(pn,nullptr,pnState)&&pnState==4);
+    pnFrame[11]=3;pn.setExtended80(pnFrame);assert(!pnRaw(pn,nullptr,pnState));
+    pn.discardPair();assert(!pnRaw(pn,nullptr,pnState));
+    auto stage=[](PnObservation &p,unsigned raw,std::int64_t start){
+        p.begin(start);p.add(true,true,raw,start+100);p.add(true,true,raw,start+350);p.add(true,true,raw,start+650);
+        assert(p.finish(start+650));
+    };
+    PnObservation pnGood;stage(pnGood,0,1000);stage(pnGood,4,3000);stage(pnGood,0,5000);
+    assert(pnGood.result()==PnResult::ResponseObserved);
+    PnObservation pnReverse;stage(pnReverse,4,1000);stage(pnReverse,0,3000);stage(pnReverse,4,5000);
+    assert(pnReverse.result()==PnResult::ResponseObserved);
+    PnObservation pnConstant;stage(pnConstant,0,1000);stage(pnConstant,0,3000);stage(pnConstant,0,5000);
+    assert(pnConstant.result()==PnResult::NoChange);
+    PnObservation pnReturn;stage(pnReturn,0,1000);stage(pnReturn,4,3000);stage(pnReturn,4,5000);
+    assert(pnReturn.result()==PnResult::Inconsistent);
+    PnObservation pnNoise;pnNoise.begin(1000);pnNoise.add(true,true,0,1100);pnNoise.add(true,true,4,1350);pnNoise.add(true,true,0,1650);
+    assert(pnNoise.finish(1650));stage(pnNoise,4,3000);stage(pnNoise,0,5000);
+    assert(pnNoise.result()==PnResult::Inconsistent);
+    PnObservation pnShort;pnShort.begin(1000);pnShort.add(true,true,0,1400);pnShort.add(true,true,0,1450);pnShort.add(true,true,0,1500);
+    assert(!pnShort.finish(1500));pnShort.add(true,true,0,1900);assert(pnShort.finish(1900));
+    PnObservation pnMask;stage(pnMask,4,1000);pnMask.begin(3000);pnMask.add(true,true,8,3100);
+    assert(pnMask.interrupted&&pnMask.result()==PnResult::Incomplete);
+    PnObservation pnMotor;pnMotor.begin(1000);pnMotor.add(false,true,0,1100);assert(pnMotor.interrupted);
+    PnObservation pnMissing;pnMissing.begin(1000);pnMissing.add(true,false,0,1100);assert(pnMissing.interrupted);
+    PnObservation pnDuplicate;pnDuplicate.begin(1000);pnDuplicate.add(true,true,0,1100);pnDuplicate.add(true,true,4,1100);
+    assert(pnDuplicate.range.count==1&&!pnDuplicate.unstable&&!pnDuplicate.ready(1100));
+    pnDuplicate.add(true,true,0,4101);assert(pnDuplicate.interrupted);
     std::cout<<"SESSION_222_PASSIVE_SENSOR_OBSERVATIONS_OK\n";
 }
