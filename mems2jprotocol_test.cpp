@@ -6185,6 +6185,22 @@ int main(int argc, char **argv)
         Mems2JProtocol::decodeMeasurement(0x07,QByteArray::fromHex("61070fa0"),&exactMap);
         ok&=require(!constructorMapQualified(exactMap,QDateTime::currentMSecsSinceEpoch(),0,mapStart,exactMapValue),
             "DDBR5101 engine stopped cannot qualify");
+        QVariantMap mapCycle;
+        QByteArray mapDtc(28,char(0));mapDtc[0]=char(0x61);mapDtc[1]=char(0x19);
+        Mems2JProtocol::noteFaultReadSuccess(&mapCycle,mapDtc,true);
+        Mems2JProtocol::decodeMeasurement(0x09,QByteArray::fromHex("61090320"),&mapCycle);
+        Mems2JProtocol::decodeMeasurement(0x07,QByteArray::fromHex("61070fa0"),&mapCycle);
+        ok&=require(constructorMapCycle(mapCycle,QDateTime::currentMSecsSinceEpoch(),0,mapStart,exactMapValue),
+            "DDBR5101 full clear DTC and consecutive RPM and pressure");
+        Mems2JProtocol::decodeMeasurement(0x09,QByteArray::fromHex("61090320"),&mapCycle);
+        Mems2JProtocol::decodeMeasurement(0x07,QByteArray::fromHex("61070fa0"),&mapCycle);
+        ok&=require(!constructorMapCycle(mapCycle,QDateTime::currentMSecsSinceEpoch(),0,mapStart,exactMapValue),
+            "DDBR5101 do not reuse prior cycle DTC");
+        mapDtc[13]=char(1);Mems2JProtocol::noteFaultReadSuccess(&mapCycle,mapDtc,true);
+        Mems2JProtocol::decodeMeasurement(0x09,QByteArray::fromHex("61090320"),&mapCycle);
+        Mems2JProtocol::decodeMeasurement(0x07,QByteArray::fromHex("61070fa0"),&mapCycle);
+        ok&=require(!constructorMapCycle(mapCycle,QDateTime::currentMSecsSinceEpoch(),0,mapStart,exactMapValue),
+            "DDBR5101 active MAP DTC inhibits sample");
         const auto mapPlan=Mems2JProtocol::scopedPollPlan(Mems2JAcquisition::WorkshopMap,4,true);
         ok&=require(mapPlan.ids==QList<quint8>({0x19,0x09,0x07})&&mapPlan.scheduled==3&&
             !Mems2JAcquisition::ramRequired(Mems2JAcquisition::WorkshopMap),"DDBR5101 targeted fault RPM and MAP reads");

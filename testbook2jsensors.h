@@ -304,6 +304,12 @@ inline bool constructorMapQualified(const QVariantMap &v,qint64 now,qulonglong b
         v.value(QStringLiteral("_measurement_sources")).toMap().value(QStringLiteral("rpm")).toUInt()==0x09u&&
         out.sequence==rpm.sequence+1;
 }
+inline bool constructorMapCycle(const QVariantMap &v,qint64 now,qulonglong baseline,qint64 startedAt,Reading &out){
+    const auto faultSeq=v.value(QStringLiteral("_faults_receipt_sequence")).toULongLong();
+    return faultSeq>baseline&&MemsStructuredSample::receivedAt(v,QStringLiteral("faults_raw"))>=startedAt&&
+        mapFault(v,now)==MapFault::Clear&&constructorMapQualified(v,now,baseline,startedAt,out)&&
+        out.sequence>faultSeq&&out.sequence-faultSeq==2;
+}
 inline bool constructorBatteryReading(const QVariantMap &v,qint64 now,Reading &out){
     return constructorElectricalWord(v,0x10,4,now,out);
 }

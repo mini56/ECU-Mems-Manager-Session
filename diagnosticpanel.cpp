@@ -2934,7 +2934,7 @@ void DiagnosticPanel::runTestBookSensor()
                 const auto fault=mapFault(values,t);
                 if(fault==MapFault::Present){mapRejected=true;interrupted=true;dialog.reject();return;}
                 Reading value;
-                if(fault!=MapFault::Clear||!constructorMapQualified(values,t,mapBaseline,mapStarted,value)){
+                if(fault!=MapFault::Clear||!constructorMapCycle(values,t,mapBaseline,mapStarted,value)){
                     if(series.count){interrupted=true;dialog.reject();}
                     return;
                 }
