@@ -188,6 +188,16 @@ static void styleControls(QMainWindow *w)
         // black/orange style, which must not be replaced by global styling.
         if(b->objectName()==QStringLiteral("m_clearFaultsButton") ||
            b->objectName()==QStringLiteral("m_clearRecordedAnomalies")) continue;
+        // MEMS 2J owns a shared fixed height for all 29 controls and the purge
+        // spin box. The generic dark-theme minimum used to undo that constraint.
+        // Keep the existing colours and padding, not a second geometry policy.
+        if(b->parentWidget()&&b->parentWidget()->objectName()==QStringLiteral("actuatorDiscrete2JControls")&&
+           b->property("discreteAction").isValid()&&b->maximumHeight()>=28&&b->maximumHeight()<QWIDGETSIZE_MAX){
+            const int fixedHeight=b->maximumHeight();
+            b->setStyleSheet(button);
+            b->setFixedHeight(fixedHeight);
+            continue;
+        }
         if(b->property("actuatorCompactButton").toBool()){
             QString compact=button;
             compact.replace(QStringLiteral("padding:5px 10px"),QStringLiteral("padding:2px 4px"));
