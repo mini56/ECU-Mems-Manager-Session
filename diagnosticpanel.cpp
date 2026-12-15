@@ -3288,12 +3288,13 @@ void DiagnosticPanel::runTestBookValveClicks(const QString &title,bool purge)
             QVBoxLayout layout(&pending);
             QLabel message(label+QStringLiteral(" — ")+tb("Commande en cours…","Request in progress…","Anfrage läuft…","Richiesta in corso…","Solicitud en curso…","Pedido em curso…","Aanvraag bezig…","要求処理中…"),&pending);layout.addWidget(&message);
             QDialogButtonBox buttons(QDialogButtonBox::Cancel,&pending);layout.addWidget(&buttons);
-            quint64 token=0;QVariantMap report;bool received=false;
+            quint64 token=0;QVariantMap report;bool received=false;bool cancelRequested=false;
             connect(worker,&MEMSInterface::discrete2JTestFinished,&pending,[&](quint64 t,int output,QVariantMap result){
                 if(!token||t!=token||output!=id)return;
                 received=true;report=result;pending.accept();
             },Qt::QueuedConnection);
             connect(&buttons,&QDialogButtonBox::rejected,&pending,[&](){
+                cancelRequested=true;
                 if(token)worker->cancel2JDiscreteTest(token);
                 buttons.setEnabled(false);
             });
@@ -3310,7 +3311,7 @@ void DiagnosticPanel::runTestBookValveClicks(const QString &title,bool purge)
             if(EcuCommunicationLog::currentPath()!=origin){QMessageBox::information(this,title,tbIncomplete());return;}
             EcuCommunicationLog::note(QStringLiteral("TestBook ")+card+(purge?QStringLiteral(" duty_requested=50% "):QStringLiteral(" valve=%1 ").arg(valve))+
                 QString::fromUtf8(QJsonDocument::fromVariant(report).toJson(QJsonDocument::Compact)));
-            if(report.value("interrupted").toBool()||report.value("recovery_required").toBool()||
+            if(cancelRequested||report.value("interrupted").toBool()||report.value("recovery_required").toBool()||
                !report.value("start").toMap().value("acknowledged").toBool()||!report.value("release_accepted").toBool()){
                 QMessageBox::warning(this,title,tbIncomplete());return;
             }
