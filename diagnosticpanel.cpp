@@ -1729,7 +1729,7 @@ static void runLegacySensorObservation(QWidget *parent,MEMSInterface *worker,con
     const auto rangeText=[](const Range &r,const QString &unit){return r.count?QStringLiteral("%1–%2 %3 | n=%4").arg(r.low).arg(r.high).arg(unit).arg(r.count):QStringLiteral("--");};
     QTimer timer;timer.setInterval(100);
     QObject::connect(&timer,&QTimer::timeout,&dialog,[&](){
-        const auto t=now(),last=mapTest?map.last:temperatures.last;
+        const auto t=now();const auto last=mapTest?map.last:temperatures.last;
         if(!ready()||t-began>(mapTest?60000:15000)||(last&&t-last>3000)){abort();return;}
         if(mapTest){
             start->setEnabled(!map.started&&map.idle.count>=3&&closedNow);
