@@ -3337,15 +3337,17 @@ void DiagnosticPanel::runTestBookSwitch(bool ignition,const QString &title)
         if(!ready())return false;
         QDialog pending(this);pending.setWindowTitle(title);
         QVBoxLayout layout(&pending);
-        QLabel label(second,&pending);label.setWordWrap(true);layout.addWidget(&label);
+        QLabel label(QStringLiteral("--"),&pending);label.setWordWrap(true);layout.addWidget(&label);
         QDialogButtonBox buttons(QDialogButtonBox::Ok|QDialogButtonBox::Cancel,&pending);layout.addWidget(&buttons);
         auto *confirm=buttons.button(QDialogButtonBox::Ok);confirm->setEnabled(false);
         quint64 token=0;bool received=false;
         connect(worker,&MEMSInterface::workshopSwitch2JLinkClosed,&pending,[&](quint64 t){
-            if(t==token&&!interrupted&&EcuCommunicationLog::currentPath()==origin)confirm->setEnabled(true);
+            if(t==token&&!interrupted&&EcuCommunicationLog::currentPath()==origin){label.setText(second);confirm->setEnabled(true);}
         },Qt::QueuedConnection);
         connect(&buttons,&QDialogButtonBox::accepted,&pending,[&](){
-            confirm->setEnabled(false);worker->confirm2JWorkshopSwitchRestart(token);
+            confirm->setEnabled(false);
+            label.setText(tb("Lecture en cours…","Reading…","Lesen…","Lettura…","Lectura…","Leitura…","Uitlezen…","読取中…"));
+            worker->confirm2JWorkshopSwitchRestart(token);
         });
         connect(&buttons,&QDialogButtonBox::rejected,&pending,&QDialog::reject);
         connect(worker,&MEMSInterface::discrete2JTestFinished,&pending,[&](quint64 t,int id,QVariantMap result){

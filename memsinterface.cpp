@@ -1177,7 +1177,11 @@ void MEMSInterface::service2JDiscreteTest()
         report.insert(QStringLiteral("link_reinitialized"),reopened);
         report.insert(QStringLiteral("phase2_complete"),complete);
         report.insert(QStringLiteral("count"),after.count);
-        if(after.count){report.insert(QStringLiteral("minimum"),after.minimum);report.insert(QStringLiteral("maximum"),after.maximum);}
+        if(after.count){
+            report.insert(QStringLiteral("minimum"),after.minimum);report.insert(QStringLiteral("maximum"),after.maximum);
+            report.insert(QStringLiteral("first_received_at"),after.start);report.insert(QStringLiteral("last_received_at"),after.last);
+            report.insert(QStringLiteral("last_receipt_sequence"),QVariant::fromValue(after.sequence));
+        }
         emit discrete2JTestFinished(token,int(id),report);
         return;
     }
