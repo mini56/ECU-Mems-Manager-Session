@@ -171,8 +171,10 @@ small{color:#aebcc5}
 <p>MILE1 / MILE2 / MILE3: menos de 16 km (10 millas); entre 16 y 850 km (10 y 500 millas), límites excluidos; más de 850 km (500 millas). Conversiones del CD no exactas; si hay duda o igualdad, elegir referencia desconocida.</p>
 <h4 id="legacy-stepper">Motor paso a paso sin derivación — DDBC5704</h4>
 <p>Solo si actúa directamente sobre la mariposa. Contacto puesto, motor parado, no toque pedal ni piezas móviles. Tres unidades de posición, retorno y liberación. Si no se confirman, no arranque; quite contacto y compruebe posición. No es el barrido completo del fabricante.</p>
+<p>Se muestran por separado las lecturas TPS inicial, en el objetivo y de retorno, y sus diferencias. La ausencia de variación se indica sin diagnosticar una avería mecánica.</p>
 <h4 id="legacy-recurrence">Temperaturas tras borrar fallos — DAVP0011</h4>
 <p>Contacto puesto, motor parado, no arranque. Tras confirmación expresa se registran y borran todos los fallos guardados; observe reaparición durante 10 s. Bit no observado no prueba ausencia de fallo. Borrado irreversible.</p>
+<p>Se detallan los cuatro indicadores del procedimiento antes del borrado y en la última lectura, con número de observaciones y tiempo hasta la primera detección recibida. Se identifican refrigerante y admisión; combustible solo si se demuestra su asignación. Los demás indicadores quedan sin identificar. El tiempo es de recepción, no de detección interna.</p>
 <h4 id="legacy-lambda">Sonda lambda</h4>
 <p>Motor caliente al ralentí, ventilación adecuada. Tensión en mV durante al menos 5 s, extremos, lazo abierto/cerrado y estado de fallo. No aplique umbrales MEMS 2J; variación no certifica sonda.</p>
 <h4 id="legacy-crank">Señal cigüeñal</h4>
