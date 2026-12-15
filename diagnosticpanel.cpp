@@ -1657,6 +1657,107 @@ static void runLegacyPn(QWidget *parent,MEMSInterface *worker,const QString &tit
     }
     QMessageBox::information(parent,title,verdict+QStringLiteral("\n\n")+details+QStringLiteral("\n\n")+safety);
 }
+template<typename Fresh>
+static void runLegacySensorObservation(QWidget *parent,MEMSInterface *worker,const QString &title,bool mapTest,Fresh fresh)
+{
+    using namespace Mems222;
+    if(!worker||!worker->isConnected()||!fresh())return;
+    const auto family=worker->ecuFamily();
+    if(family!=MemsEcuFamily::Rosco13_16&&family!=MemsEcuFamily::Mems19)return;
+    const auto origin=EcuCommunicationLog::currentPath();
+    const auto ready=[&](){return worker->isConnected()&&worker->ecuFamily()==family&&worker->diagnosticMode()==MemsDiagnosticMode::Normal&&EcuCommunicationLog::currentPath()==origin&&fresh();};
+    const auto instructions=mapTest?
+        tb("Véhicule immobilisé, frein serré, point mort ou P, zone ventilée. Moteur au ralenti, pédale relâchée. Après acquisition du ralenti, démarrer la mesure transitoire puis effectuer une brève accélération adaptée au véhicule et relâcher. Ne jamais dépasser le régime autorisé. Le test relève le passage éventuel au-dessus de 3500 tr/min et les pressions reçues, sans commander le moteur.",
+           "Secure vehicle, parking brake, neutral or P, ventilated area. Engine idling, pedal released. After idle acquisition, start transient measurement, briefly accelerate within vehicle limits and release. Never exceed permitted engine speed. The test records any crossing of 3500 rpm and received pressures; no engine control.",
+           "Fahrzeug sichern, Feststellbremse, Leerlauf oder P, belüftet. Motor im Leerlauf, Pedal loslassen. Nach Leerlaufmessung Übergangsmessung starten, kurz im zulässigen Bereich beschleunigen und loslassen. Zulässige Drehzahl nie überschreiten. Erfasst ggf. über 3500 U/min und empfangene Drücke; keine Motorsteuerung.",
+           "Veicolo fermo, freno inserito, folle o P, area ventilata. Motore al minimo, pedale rilasciato. Dopo la misura al minimo avviare il transitorio, accelerare brevemente entro i limiti e rilasciare. Non superare il regime consentito. Rileva eventuali oltre 3500 giri/min e pressioni ricevute, senza comandare il motore.",
+           "Vehículo inmóvil, freno aplicado, punto muerto o P, zona ventilada. Motor al ralentí, pedal suelto. Tras medir el ralentí, iniciar transitorio, acelerar brevemente dentro de los límites y soltar. No superar el régimen permitido. Registra el eventual paso de 3500 rpm y las presiones recibidas, sin mandar el motor.",
+           "Veículo imobilizado, travão aplicado, ponto morto ou P, zona ventilada. Motor ao ralenti, pedal solto. Após a medição ao ralenti, iniciar transiente, acelerar brevemente dentro dos limites e soltar. Não exceder a rotação permitida. Regista eventual passagem de 3500 rpm e pressões recebidas, sem comandar o motor.",
+           "Voertuig stil, parkeerrem, neutraal of P, ventilatie. Motor stationair, pedaal los. Start na stationaire meting de overgangsmeting, accelereer kort binnen de voertuiglimieten en laat los. Overschrijd nooit het toegestane toerental. Registreert eventueel boven 3500 t/min en ontvangen drukken, zonder motorsturing.",
+           "車両を固定し駐車ブレーキ、NまたはP、換気を確保。アイドル・ペダル解放。測定後、過渡測定を開始し許容範囲内で短く加速して戻す。許容回転数を超えない。3500 rpm超の有無と受信圧力を記録し、エンジンは制御しない。"):
+        tb("Contact mis, véhicule immobilisé. Lecture automatique des températures de liquide et d'air ainsi que des défauts mémorisés reçus. Une valeur plausible ne certifie pas le circuit.",
+           "Ignition on, vehicle stationary. Automatic reading of coolant and air temperatures and received stored faults. A plausible value does not certify the circuit.",
+           "Zündung ein, Fahrzeug steht. Automatische Ablesung von Kühlmittel- und Lufttemperatur sowie empfangenen gespeicherten Fehlern. Ein plausibler Wert bestätigt den Stromkreis nicht.",
+           "Quadro acceso, veicolo fermo. Lettura automatica delle temperature liquido e aria e dei guasti memorizzati ricevuti. Un valore plausibile non certifica il circuito.",
+           "Contacto puesto, vehículo inmóvil. Lectura automática de temperaturas de refrigerante y aire y fallos memorizados recibidos. Un valor plausible no certifica el circuito.",
+           "Ignição ligada, veículo imobilizado. Leitura automática das temperaturas do líquido e ar e falhas memorizadas recebidas. Um valor plausível não certifica o circuito.",
+           "Contact aan, voertuig stil. Automatische uitlezing van koelvloeistof- en luchttemperatuur en ontvangen opgeslagen fouten. Een aannemelijke waarde certificeert het circuit niet.",
+           "イグニッションON、車両停止。冷却水・吸気温度と受信した記憶故障を自動測定。妥当な値でも回路を保証しない。");
+    if(!ready()||QMessageBox::question(parent,title,instructions,QMessageBox::Ok|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Ok||!ready())return;
+    QDialog dialog(parent);dialog.setWindowTitle(title);
+    QVBoxLayout layout(&dialog);
+    QLabel instruction(instructions,&dialog);instruction.setWordWrap(true);layout.addWidget(&instruction);
+    QLabel live(QStringLiteral("--"),&dialog);layout.addWidget(&live);
+    QDialogButtonBox buttons(QDialogButtonBox::Cancel,&dialog);layout.addWidget(&buttons);
+    QPushButton *start=nullptr,*finish=nullptr;
+    TemperatureObservation temperatures;MapTransient map;
+    bool active=true,interrupted=false,closedNow=false;
+    const auto now=[](){return QDateTime::currentMSecsSinceEpoch();};
+    const auto began=now();
+    const auto abort=[&](){interrupted=true;dialog.reject();};
+    QObject::connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+    if(mapTest){
+        start=buttons.addButton(tb("Démarrer le transitoire","Start transient","Übergang starten","Avvia transitorio","Iniciar transitorio","Iniciar transiente","Overgang starten","過渡測定開始"),QDialogButtonBox::ActionRole);
+        finish=buttons.addButton(tb("Terminer","Finish","Beenden","Termina","Finalizar","Terminar","Voltooien","終了"),QDialogButtonBox::ActionRole);
+        start->setEnabled(false);finish->setEnabled(false);
+        QObject::connect(start,&QPushButton::clicked,&dialog,[&](){if(!ready()||!map.start(now())){abort();return;}start->setEnabled(false);});
+        QObject::connect(finish,&QPushButton::clicked,&dialog,[&](){if(!ready()||!closedNow||!map.ready(now())){abort();return;}dialog.accept();});
+    }
+    const auto receive=[&](const OrdinaryDiagnosticReceipt &r,bool complete){
+        if(!active||r.family!=family||r.receivedAt<=began)return;
+        if(!ready()||r.modeAtReceipt!=MemsDiagnosticMode::Normal){abort();return;}
+        const auto data=complete&&!r.evidence.incompleteReceipt()?&r.data:nullptr;
+        if(mapTest){
+            const auto a=Mems217::frame80(r.evidence);const auto s=sample(r.evidence,data);
+            const bool rpmKnown=Mems217::present(a,2)||data;
+            const int rpm=Mems217::present(a,2)?Mems16Na::word(a,1):data?data->engine_rpm:0;
+            const bool faultKnown=Mems217::present(a,14)||data;
+            closedNow=s.switchValid&&s.idle;
+            map.add(rpmKnown&&s.mapValid&&s.switchValid,int(s.map),rpm,closedNow,faultKnown,s.mapStored,r.receivedAt);
+            if(map.interrupted)abort();
+        }else{
+            temperatures.add(temperatureReading(r.evidence,data,true),temperatureReading(r.evidence,data,false),r.receivedAt);
+            if(temperatures.interrupted)abort();
+        }
+    };
+    QObject::connect(worker,&MEMSInterface::ordinaryDiagnosticReceipt,&dialog,[&](const OrdinaryDiagnosticReceipt &r){receive(r,true);},Qt::QueuedConnection);
+    QObject::connect(worker,&MEMSInterface::partialOrdinaryDiagnosticReceipt,&dialog,[&](const OrdinaryDiagnosticReceipt &r){receive(r,false);},Qt::QueuedConnection);
+    QObject::connect(worker,&MEMSInterface::readError,&dialog,abort,Qt::QueuedConnection);
+    QObject::connect(worker,&MEMSInterface::disconnected,&dialog,abort,Qt::QueuedConnection);
+    const auto coolantName=tb("Liquide de refroidissement","Coolant","Kühlmittel","Liquido refrigerante","Refrigerante","Líquido de arrefecimento","Koelvloeistof","冷却水");
+    const auto airName=tb("Air d'admission","Intake air","Ansaugluft","Aria aspirata","Aire de admisión","Ar de admissão","Inlaatlucht","吸気");
+    const auto rangeText=[](const Range &r,const QString &unit){return r.count?QStringLiteral("%1–%2 %3 | n=%4").arg(r.low).arg(r.high).arg(unit).arg(r.count):QStringLiteral("--");};
+    QTimer timer;timer.setInterval(100);
+    QObject::connect(&timer,&QTimer::timeout,&dialog,[&](){
+        const auto t=now(),last=mapTest?map.last:temperatures.last;
+        if(!ready()||t-began>(mapTest?60000:15000)||(last&&t-last>3000)){abort();return;}
+        if(mapTest){
+            start->setEnabled(!map.started&&map.idle.count>=3&&closedNow);
+            finish->setEnabled(closedNow&&map.ready(t));
+            live.setText(QStringLiteral("MAP: %1 | %2 | RPM: %3").arg(rangeText(map.idle,QStringLiteral("kPa")),rangeText(map.pressure,QStringLiteral("kPa")),rangeText(map.rpm,QStringLiteral("rpm"))));
+        }else{
+            live.setText(coolantName+QStringLiteral(": ")+rangeText(temperatures.coolant,QStringLiteral("°C"))+QStringLiteral("\n")+airName+QStringLiteral(": ")+rangeText(temperatures.air,QStringLiteral("°C")));
+            if(temperatures.ready(t))dialog.accept();
+        }
+    });
+    timer.start();const int outcome=dialog.exec();active=false;timer.stop();
+    const bool accepted=outcome==QDialog::Accepted&&!interrupted&&ready();
+    QString details,verdict=tbIncomplete();
+    if(mapTest){
+        details=QStringLiteral("MAP idle: %1 | transient: %2 | RPM: %3 | DTC: %4").arg(rangeText(map.idle,QStringLiteral("kPa")),rangeText(map.pressure,QStringLiteral("kPa")),rangeText(map.rpm,QStringLiteral("rpm")),map.storedFault?QStringLiteral("1"):map.faultUnknown?QStringLiteral("--"):QStringLiteral("0"));
+        if(accepted&&closedNow&&map.ready(now()))verdict=tb("Mesures transitoires reçues. Les limites constructeur propres au véhicule et les pointes internes non transmises ne sont pas certifiées.","Transient readings received. Vehicle-specific OEM limits and untransmitted internal peaks are not certified.","Übergangswerte empfangen. Fahrzeugspezifische Herstellergrenzen und nicht übertragene interne Spitzen sind nicht bestätigt.","Misure transitorie ricevute. Limiti specifici del costruttore e picchi interni non trasmessi non certificati.","Medidas transitorias recibidas. Límites específicos del fabricante y picos internos no transmitidos no certificados.","Medições transientes recebidas. Limites específicos do fabricante e picos internos não transmitidos não certificados.","Overgangswaarden ontvangen. Voertuigspecifieke fabrieksgrenzen en niet-verzonden interne pieken niet gecertificeerd.","過渡値受信。車種別基準値と未送信の内部ピークは未確認。");
+    }else{
+        const auto sensorText=[&](const Range &r,unsigned missing,unsigned invalid,unsigned dtc){
+            const auto fault=r.stored?tb("Défaut mémorisé reçu","Stored fault received","Gespeicherter Fehler empfangen","Guasto memorizzato ricevuto","Fallo memorizado recibido","Falha memorizada recebida","Opgeslagen fout ontvangen","記憶故障受信"):
+                dtc==temperatures.receipts?tb("Aucun défaut mémorisé reçu","No stored fault received","Kein gespeicherter Fehler empfangen","Nessun guasto memorizzato ricevuto","Sin fallo memorizado recibido","Sem falha memorizada recebida","Geen opgeslagen fout ontvangen","記憶故障受信なし"):QStringLiteral("DTC --");
+            return rangeText(r,QStringLiteral("°C"))+QStringLiteral(" | ")+fault+QStringLiteral(" | ")+tb("Absentes","Missing","Fehlend","Mancanti","Ausentes","Ausentes","Ontbrekend","欠落")+QStringLiteral("=%1 | ").arg(missing)+tb("Non plausibles","Implausible","Unplausibel","Non plausibili","No plausibles","Não plausíveis","Onaannemelijk","不妥当")+QStringLiteral("=%1").arg(invalid);
+        };
+        details=coolantName+QStringLiteral(": ")+sensorText(temperatures.coolant,temperatures.coolantMissing,temperatures.coolantInvalid,temperatures.coolantDtc)+QStringLiteral("\n")+airName+QStringLiteral(": ")+sensorText(temperatures.air,temperatures.airMissing,temperatures.airInvalid,temperatures.airDtc);
+        if(accepted&&temperatures.ready(now())&&(temperatures.coolant.count||temperatures.air.count||temperatures.coolantDtc||temperatures.airDtc))verdict=tb("Contrôle des données reçues terminé ; le résultat ne certifie pas les circuits.","Received data check complete; result does not certify circuits.","Empfangsdatenprüfung beendet; Ergebnis bestätigt die Stromkreise nicht.","Controllo dati ricevuti terminato; il risultato non certifica i circuiti.","Control de datos recibidos terminado; no certifica los circuitos.","Controlo dos dados recebidos concluído; não certifica os circuitos.","Controle van ontvangen gegevens voltooid; certificeert de circuits niet.","受信データ確認完了。回路を保証しない。");
+    }
+    EcuCommunicationLog::note(QStringLiteral("%1 family=%2 accepted=%3 ").arg(mapTest?QStringLiteral("DDBC5101 observation"):QStringLiteral("DDBC5301 observation")).arg(int(family)).arg(accepted?1:0)+details);
+    if(accepted||interrupted)QMessageBox::information(parent,title,verdict+QStringLiteral("\n\n")+details);
+}
 void DiagnosticPanel::runTestBookSensor()
 {
     if(m_testBookWorker){
@@ -1666,13 +1767,16 @@ void DiagnosticPanel::runTestBookSensor()
             const QStringList choices={
                 tb("Test potentiomètre papillon","Throttle potentiometer test","Drosselklappenpotentiometer-Test","Test potenziometro farfalla","Prueba potenciómetro mariposa","Teste potenciómetro borboleta","Gaskleppotentiometertest","スロットルポテンショメータテスト"),
                 tb("Test batterie","Battery test","Batterietest","Test batteria","Prueba batería","Teste bateria","Accutest","バッテリーテスト")+QStringLiteral(" — DDBC3907"),
-                tb("Contrôle du contacteur P/N","P/N switch check","P/N-Schalterprüfung","Controllo interruttore P/N","Comprobación del interruptor P/N","Verificação do interruptor P/N","P/N-schakelaarcontrole","P/Nスイッチ点検")+QStringLiteral(" — DDBC5703")};
+                tb("Contrôle du contacteur P/N","P/N switch check","P/N-Schalterprüfung","Controllo interruttore P/N","Comprobación del interruptor P/N","Verificação do interruptor P/N","P/N-schakelaarcontrole","P/Nスイッチ点検")+QStringLiteral(" — DDBC5703"),
+                tb("Test sondes de température","Temperature sensor test","Temperatursensortest","Test sensori temperatura","Prueba sensores temperatura","Teste sensores temperatura","Temperatuursensortest","温度センサー点検")+QStringLiteral(" — DDBC5301"),
+                tb("Test MAP","MAP test","MAP-Test","Test MAP","Prueba MAP","Teste MAP","MAP-test","MAP テスト")+QStringLiteral(" — DDBC5101")};
             bool chosen=false;
             const auto choice=QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
             if(chosen){
                 if(choices.indexOf(choice)==0)runTestBookThrottleSweep();
                 else if(choices.indexOf(choice)==1)runTestBookLegacyBattery(choice);
                 else if(choices.indexOf(choice)==2)runLegacyPn(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
+                else if(choices.indexOf(choice)==3||choices.indexOf(choice)==4)runLegacySensorObservation(this,m_testBookWorker,choice,choices.indexOf(choice)==4,[this](){return diagnosticFresh();});
             }
             return;
         }
