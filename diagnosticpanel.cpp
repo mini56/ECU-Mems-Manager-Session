@@ -3045,8 +3045,14 @@ void DiagnosticPanel::runTestBookSensor()
     const auto verdict=kind==0?(automatic?mapVerdict(series,vehicle,mapFault(mapLast,t),t):Verdict::Incomplete):throttleVerdict(series,true,t);
     if(kind==0)EcuCommunicationLog::note(QStringLiteral("DDBR5101 global=4010 61/07 mean=%1 kPa n=%2 duration=%3 verdict=%4")
         .arg(series.mean(),0,'f',2).arg(series.count).arg(series.last-series.start).arg(int(verdict)));
-    if(kind==1)EcuCommunicationLog::note(QStringLiteral("DDBR5704 global=4012 61/08 max=%1 deg n=%2 verdict=%3")
-        .arg(series.maximum,0,'f',2).arg(series.count).arg(int(verdict)));
+    if(kind==1){
+        const auto observed=throttleObservation(series,true,t);
+        const char *observation=observed==ThrottleObservation::NoMovement?"NOMOVEMENT":
+            observed==ThrottleObservation::NotFullyOpened?"NOTFULLYOPENED":
+            observed==ThrottleObservation::Within?"REFERENCE_WITHIN":"INCOMPLETE";
+        EcuCommunicationLog::note(QStringLiteral("DDBR5704 global=4012 61/08 max=%1 deg n=%2 verdict=%3 min=%4 deg observation=%5")
+            .arg(series.maximum,0,'f',2).arg(series.count).arg(int(verdict)).arg(series.minimum,0,'f',2).arg(QString::fromLatin1(observation)));
+    }
     const QString result=verdict==Verdict::Within?
         tb("Mesure dans la référence constructeur.","Measurement within manufacturer reference.","Messwert im Herstellerreferenzbereich.","Misura nel riferimento del costruttore.","Medida dentro de referencia del fabricante.","Medição dentro da referência do fabricante.","Meting binnen fabrieksreferentie.","測定値はメーカー基準内。"):
         verdict==Verdict::Outside?

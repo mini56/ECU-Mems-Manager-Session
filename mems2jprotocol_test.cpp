@@ -5966,7 +5966,17 @@ int main(int argc, char **argv)
         Series wide;wide.add({46,1000,1});for(int i=1;i<=10;++i)wide.add({46,1000+i*1000,qulonglong(i+1)});
         ok&=require(mapVerdict(wide,Vehicle::Mini,MapFault::Clear,11000)==Verdict::Within&&mapVerdict(wide,Vehicle::R3R8,MapFault::Clear,11000)==Verdict::Outside,"TestBook MAP: vehicle-dependent reference");
         Series t;t.add({0,1000,1});t.add({84.5,2000,2});
-        ok&=require(throttleVerdict(t,true,2000)==Verdict::Indeterminate&&throttleVerdict(t,false,2000)==Verdict::Incomplete,"TestBook TPS: ambiguous fractional threshold and incomplete cycle");
+        ok&=require(throttleVerdict(t,true,2000)==Verdict::Outside&&throttleVerdict(t,false,2000)==Verdict::Incomplete&&
+            throttleObservation(t,true,2000)==ThrottleObservation::NotFullyOpened,"DDBR5704 documented minimum 85 degrees and incomplete cycle");
+        Series fixed;fixed.add({90,1000,1});fixed.add({90,2000,2});
+        ok&=require(throttleObservation(fixed,true,2000)==ThrottleObservation::NoMovement&&
+            throttleVerdict(fixed,true,2000)==Verdict::Outside,"DDBR5704 fixed high angle cannot pass");
+        ok&=require(throttleObservation(fixed,false,2000)==ThrottleObservation::Incomplete&&
+            throttleObservation(fixed,true,6000)==ThrottleObservation::Incomplete,"DDBR5704 unconfirmed or stale sweep cannot diagnose no movement");
+        Series fixedLow;fixedLow.add({0,1000,1});fixedLow.add({0,2000,2});
+        ok&=require(throttleObservation(fixedLow,true,2000)==ThrottleObservation::NoMovement,"DDBR5704 fixed low angle is distinct from limited travel");
+        Series nearLimit;nearLimit.add({0,1000,1});nearLimit.add({84.99,2000,2});
+        ok&=require(throttleObservation(nearLimit,true,2000)==ThrottleObservation::NotFullyOpened,"DDBR5704 84.99 is below documented 85 degree minimum");
         t.add({85,3000,3});t.add({0,4000,4});
         ok&=require(throttleVerdict(t,true,4000)==Verdict::Within,"TestBook TPS: maximum 85 degrees");
         t.add({90,8000,5});ok&=require(t.interrupted&&throttleVerdict(t,true,8000)==Verdict::Incomplete,"TestBook TPS: acquisition gap rejected");

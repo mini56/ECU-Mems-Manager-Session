@@ -397,10 +397,21 @@ struct LambdaObservation {
     bool switching(qint64 now)const{return samples.current(now)&&transitions>0;}
     bool stationaryInOpenCircuitBand(qint64 now)const{return samples.current(now)&&samples.minimum==samples.maximum&&samples.minimum>=1.8&&samples.maximum<=2.2;}
 };
+// DDBR5704.TSG v1.14 CHECKTHROTTLE: operator completes the pedal sweep.
+// Apply the documented minimum opening of 85 degrees after observed movement.
+// A fixed signal is an observation, not proof of a defective potentiometer.
+enum class ThrottleObservation { Incomplete, NoMovement, NotFullyOpened, Within };
+inline ThrottleObservation throttleObservation(const Series &s,bool cycleConfirmed,qint64 now){
+    if(!cycleConfirmed||!s.current(now))return ThrottleObservation::Incomplete;
+    if(s.minimum==s.maximum)return ThrottleObservation::NoMovement;
+    return s.maximum>=85.0?ThrottleObservation::Within:ThrottleObservation::NotFullyOpened;
+}
 inline Verdict throttleVerdict(const Series &s,bool cycleConfirmed,qint64 now){
-    if(!cycleConfirmed||!s.current(now))return Verdict::Incomplete;
-    if(s.maximum>=85)return Verdict::Within;
-    if(s.maximum<=84)return Verdict::Outside;
-    return Verdict::Indeterminate;
+    switch(throttleObservation(s,cycleConfirmed,now)){
+    case ThrottleObservation::Within:return Verdict::Within;
+    case ThrottleObservation::NoMovement:
+    case ThrottleObservation::NotFullyOpened:return Verdict::Outside;
+    default:return Verdict::Incomplete;
+    }
 }
 }
