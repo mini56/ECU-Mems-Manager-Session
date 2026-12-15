@@ -256,9 +256,11 @@ struct PnObservation {
 };
 // Operator-confirmed stationary full pedal sweep, independent of ECU identity.
 // DDBC5704 BYPASS: regular, irregular or no signal. This host observer
-// does not invent the vehicle-specific $iThrotPotRange or certify full travel.
+// compares a confirmed vehicle reference only on the documented legacy raw scale.
+// A sampled amplitude is not a certification of full physical travel.
 enum class SweepChoice { Regular, Irregular, NoSignal };
 enum class SweepResult { Incomplete, RegularObserved, IrregularReported, NoVariation, Contradictory };
+enum class SweepReference { Unavailable, Below, Equal, Above };
 struct ThrottleSweep {
     Range range;
     std::int64_t start=0,last=0;
@@ -272,6 +274,14 @@ struct ThrottleSweep {
     }
     bool ready(std::int64_t now)const{
         return !interrupted&&range.count>=3&&last-start>=500&&now>=last&&now-last<=3000;
+    }
+    // DAVP0027 legacy parameter 7: one-byte value, factor 1, range 0..254.
+    // Compare observed extrema only; never compare MEMS3 millivolts or 0xff.
+    SweepReference referenceComparison(bool legacyScale,int threshold,std::int64_t now)const{
+        if(!legacyScale||(threshold!=100&&threshold!=130)||!ready(now)||
+           range.low<0||range.high>254||!rising||!falling)return SweepReference::Unavailable;
+        const int amplitude=range.high-range.low;
+        return amplitude<threshold?SweepReference::Below:amplitude>threshold?SweepReference::Above:SweepReference::Equal;
     }
     SweepResult result(SweepChoice choice,std::int64_t now)const{
         if(!ready(now))return SweepResult::Incomplete;

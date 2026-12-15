@@ -1531,6 +1531,30 @@ void DiagnosticPanel::runTestBookThrottleSweep()
     const bool mems3=family==MemsEcuFamily::Mems3;
     if(!mems3&&family!=MemsEcuFamily::Rosco13_16&&family!=MemsEcuFamily::Mems19)return;
     const auto title=tb("Contrôle du potentiomètre papillon","Throttle potentiometer check","Drosselklappenpotentiometer prüfen","Controllo potenziometro farfalla","Comprobación del potenciómetro","Verificação do potenciómetro","Gaskleppotentiometer controleren","スロットルポテンショメータ点検");
+    const auto origin=EcuCommunicationLog::currentPath();
+    int referenceThreshold=0;
+    if(!mems3){
+        const QStringList references{
+            tb("Référence non établie","Reference not established","Referenz nicht nachgewiesen","Riferimento non stabilito","Referencia no establecida","Referência não estabelecida","Referentie niet vastgesteld","基準未確定"),
+            QStringLiteral("DDBC2906 / DDBC3902 — 100"),
+            QStringLiteral("DDBW3902 — R8GMPI1416 / 1616 / 1616CVT / 1816 — 130")};
+        bool chosen=false;
+        const auto reference=QInputDialog::getItem(this,title,
+            tb("Choisir uniquement la référence TestBook confirmée pour le véhicule et la branche de diagnostic. Sinon conserver la référence non établie.",
+               "Select only the confirmed TestBook reference for the vehicle and diagnostic branch. Otherwise keep the reference unestablished.",
+               "Nur die bestätigte TestBook-Referenz für Fahrzeug und Diagnosezweig wählen. Sonst Referenz unbestätigt lassen.",
+               "Selezionare solo il riferimento TestBook confermato per veicolo e ramo diagnostico. Altrimenti lasciarlo non stabilito.",
+               "Seleccionar solo la referencia TestBook confirmada para el vehículo y la rama diagnóstica. Si no, conservar la referencia no establecida.",
+               "Selecionar apenas a referência TestBook confirmada para o veículo e ramo de diagnóstico. Caso contrário manter referência não estabelecida.",
+               "Kies alleen de bevestigde TestBook-referentie voor voertuig en diagnosetak. Laat anders de referentie onbepaald.",
+               "車両と診断分岐の確認済みTestBook基準のみ選択。不明なら未確定のまま。"),
+            references,0,false,&chosen);
+        if(!chosen||!worker->isConnected()||worker->ecuFamily()!=family||
+           worker->diagnosticMode()!=MemsDiagnosticMode::Normal||!diagnosticFresh()||EcuCommunicationLog::currentPath()!=origin)return;
+        const int index=references.indexOf(reference);
+        if(index<0)return;
+        referenceThreshold=index==1?100:index==2?130:0;
+    }
     const auto instruction=tb("Contact mis, moteur arrêté, véhicule immobilisé. Pédale relâchée au départ : attendre une mesure, enfoncer lentement à fond puis relâcher lentement jusqu'en butée. Observer le signal pendant tout le trajet. Choisir le résultat seulement après le cycle complet.",
         "Ignition on, engine stopped, vehicle stationary. Start with pedal released: wait for a reading, slowly press fully, then slowly release fully. Observe the signal throughout. Select a result only after the complete sweep.",
         "Zündung ein, Motor aus, Fahrzeug steht. Pedal zunächst loslassen, Messwert abwarten, langsam ganz drücken und ganz loslassen. Signal durchgehend beobachten. Ergebnis erst nach vollständigem Weg wählen.",
@@ -1539,7 +1563,14 @@ void DiagnosticPanel::runTestBookThrottleSweep()
         "Ignição ligada, motor parado, veículo imobilizado. Pedal solto: aguardar leitura, pressionar lentamente até ao fundo e soltar lentamente. Observar o sinal durante todo o percurso. Escolher só após o ciclo completo.",
         "Contact aan, motor uit, voertuig stil. Pedaal los: wacht op een meting, trap langzaam volledig in en laat langzaam geheel los. Observeer het signaal gedurende de hele slag. Kies pas na de volledige cyclus.",
         "イグニッションON、エンジン停止、車両停止。ペダルを離して測定を待ち、ゆっくり全開にし、ゆっくり完全に戻す。全行程で信号を観察し、完了後に結果を選ぶ。");
-    const auto caution=tb("Observation du signal uniquement : seuil constructeur de course non établi pour ce véhicule.",
+    const auto caution=referenceThreshold?tb("Comparaison de l'amplitude reçue au seuil TestBook sélectionné. Les extrema non transmis et la course mécanique ne sont pas certifiés.",
+        "Comparison of received amplitude with the selected TestBook threshold. Untransmitted extrema and mechanical travel are not certified.",
+        "Vergleich der empfangenen Amplitude mit der gewählten TestBook-Schwelle. Nicht übertragene Extremwerte und mechanischer Weg sind nicht bestätigt.",
+        "Confronto dell'ampiezza ricevuta con la soglia TestBook selezionata. Estremi non trasmessi e corsa meccanica non certificati.",
+        "Comparación de la amplitud recibida con el umbral TestBook seleccionado. Extremos no transmitidos y recorrido mecánico no certificados.",
+        "Comparação da amplitude recebida com o limiar TestBook selecionado. Extremos não transmitidos e curso mecânico não certificados.",
+        "Vergelijking van ontvangen amplitude met de gekozen TestBook-drempel. Niet-verzonden extrema en mechanische slag niet gecertificeerd.",
+        "受信振幅を選択したTestBook基準と比較。未送信の極値と機械的ストロークは未確認。"):tb("Observation du signal uniquement : seuil constructeur de course non établi pour ce véhicule.",
         "Signal observation only: the manufacturer's travel threshold is not established for this vehicle.",
         "Nur Signalbeobachtung: Herstellergrenzwert für dieses Fahrzeug nicht ermittelt.",
         "Sola osservazione del segnale: soglia costruttore non stabilita per questo veicolo.",
@@ -1559,7 +1590,6 @@ void DiagnosticPanel::runTestBookThrottleSweep()
     connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
     SweepChoice selection=SweepChoice::Regular;
     const auto now=[](){return QDateTime::currentMSecsSinceEpoch();};
-    const auto origin=EcuCommunicationLog::currentPath();
     const auto started=now();
     const auto ready=[&](){return worker->isConnected()&&worker->ecuFamily()==family&&worker->diagnosticMode()==MemsDiagnosticMode::Normal&&EcuCommunicationLog::currentPath()==origin;};
     ThrottleSweep sweep;
@@ -1611,9 +1641,21 @@ void DiagnosticPanel::runTestBookThrottleSweep()
     timer.start();const int outcome=dialog.exec();active=false;timer.stop();
     const bool accepted=outcome==QDialog::Accepted&&ready()&&diagnosticFresh();
     const auto result=accepted?sweep.result(selection,now()):SweepResult::Incomplete;
-    const auto details=QStringLiteral("n=%1 | min=%2 | max=%3 | first=%4 | last=%5 | %6").arg(sweep.range.count)
+    auto details=QStringLiteral("n=%1 | min=%2 | max=%3 | first=%4 | last=%5 | %6").arg(sweep.range.count)
         .arg(sweep.range.count?QString::number(sweep.range.low):QStringLiteral("--")).arg(sweep.range.count?QString::number(sweep.range.high):QStringLiteral("--"))
         .arg(sweep.range.count?QString::number(sweep.range.first):QStringLiteral("--")).arg(sweep.range.count?QString::number(sweep.range.last):QStringLiteral("--")).arg(unit);
+    if(referenceThreshold){
+        const auto comparison=accepted&&result!=SweepResult::Contradictory?
+            sweep.referenceComparison(!mems3,referenceThreshold,now()):SweepReference::Unavailable;
+        const auto amplitude=tb("Amplitude reçue","Received amplitude","Empfangene Amplitude","Ampiezza ricevuta","Amplitud recibida","Amplitude recebida","Ontvangen amplitude","受信振幅");
+        const auto threshold=tb("Seuil TestBook","TestBook threshold","TestBook-Schwelle","Soglia TestBook","Umbral TestBook","Limiar TestBook","TestBook-drempel","TestBook基準");
+        details+=QStringLiteral("\n%1: %2 | %3: %4").arg(amplitude,
+            comparison==SweepReference::Unavailable?QStringLiteral("--"):QString::number(sweep.range.high-sweep.range.low),threshold,QString::number(referenceThreshold));
+        if(comparison==SweepReference::Unavailable)details+=QStringLiteral("\n")+tbIncomplete();
+        else details+=QStringLiteral("\n%1 %2 %3").arg(amplitude,
+            comparison==SweepReference::Below?QStringLiteral("<"):comparison==SweepReference::Above?QStringLiteral(">"):QStringLiteral("="),threshold);
+        details+=QStringLiteral(" | reference_comparison=%1").arg(int(comparison));
+    }
     EcuCommunicationLog::note(QStringLiteral("THROTTLE_SWEEP family=%1 procedure=%2 result=%3 operator=%4 ").arg(int(family)).arg(mems3?QStringLiteral("signal_observation"):QStringLiteral("DDBC5704_BYPASS")).arg(int(result)).arg(accepted?int(selection):-1)+details);
     if(outcome!=QDialog::Accepted&&!sweep.interrupted)return;
     QString verdict=tbIncomplete();

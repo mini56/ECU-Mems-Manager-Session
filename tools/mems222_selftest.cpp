@@ -142,6 +142,17 @@ int main(){
     assert(sweep.result(SweepChoice::NoSignal,1600)==SweepResult::Contradictory);
     sweep.add(true,true,220,1600);assert(sweep.range.high==120&&sweep.range.count==3);
     assert(sweep.result(SweepChoice::Regular,4601)==SweepResult::Incomplete);
+    ThrottleSweep refSweep;
+    refSweep.add(true,true,20,1000);refSweep.add(true,true,120,1300);refSweep.add(true,true,20,1600);
+    assert(refSweep.referenceComparison(true,100,1600)==SweepReference::Equal);
+    assert(refSweep.referenceComparison(true,130,1600)==SweepReference::Below);
+    assert(refSweep.referenceComparison(false,100,1600)==SweepReference::Unavailable);
+    assert(refSweep.referenceComparison(true,0,1600)==SweepReference::Unavailable);
+    assert(refSweep.referenceComparison(true,100,4601)==SweepReference::Unavailable);
+    refSweep.add(true,true,151,1900);refSweep.add(true,true,20,2200);
+    assert(refSweep.referenceComparison(true,130,2200)==SweepReference::Above);
+    refSweep.add(true,true,255,2500);
+    assert(refSweep.referenceComparison(true,130,2500)==SweepReference::Unavailable);
     ThrottleSweep noChange;noChange.add(true,true,0,1000);noChange.add(true,true,0,1300);noChange.add(true,true,0,1700);
     assert(noChange.result(SweepChoice::NoSignal,1700)==SweepResult::NoVariation);
     assert(noChange.result(SweepChoice::Regular,1700)==SweepResult::Contradictory);
