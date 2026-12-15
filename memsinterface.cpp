@@ -1428,8 +1428,11 @@ void MEMSInterface::serviceLegacySignalRead(bool engineStopped)
                         QElapsedTimer clock;clock.start();
                         unsigned previous=before.hot;
                         // Bounded host adaptation, not the original tactic's timing.
-                        while(count<50&&clock.elapsed()<15000&&!stop()){
+                        while(count<50&&clock.elapsed()<15000&&!stop()&&m_mappedInjectionRequested.loadAcquire()==0){
                             attempted=true;++count;readback=false;
+                            // Clear previous step evidence before issuing the next order.
+                            for(const auto *key:{"reply","after","after_rpm","conditions_after","after_position","after_relation","after_gap","delta","stepper_delta","gap_reduction","reply_stepper_gap"})
+                                report.remove(QString::fromLatin1(key));
                             received=guardedMemsTestActuator(static_cast<actuator_cmd>(plan.command),&reply);
                             if(!received){lost=true;break;}
                             report.insert(QStringLiteral("reply"),int(reply));
