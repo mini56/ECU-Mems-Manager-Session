@@ -150,8 +150,10 @@ small{color:#aebcc5}
 <p>MILE1 / MILE2 / MILE3: onder 16 km (10 mijl); tussen 16 en 850 km (10 en 500 mijl), grenzen uitgesloten; boven 850 km (500 mijl). CD-omrekeningen zijn niet exact; bij twijfel of op een grens onbekende referentie kiezen.</p>
 <h4 id="legacy-stepper">Stappenmotor zonder bypass — DDBC5704</h4>
 <p>Alleen als de stappenmotor rechtstreeks op gasklep werkt. Contact aan, motor uit, pedaal en bewegende delen niet aanraken. Drie positie-eenheden, terugkeer en vrijgave. Niet starten als niet bevestigd; contact uit en positie controleren. Geen volledige fabrieksscan.</p>
+<p>De TPS-waarden bij begin, doel en terugkeer en hun verschillen worden afzonderlijk weergegeven. Geen verandering wordt gemeld zonder een mechanische storing vast te stellen.</p>
 <h4 id="legacy-recurrence">Temperaturen na wissen fouten — DAVP0011</h4>
 <p>Contact aan, motor uit, niet starten. Na uitdrukkelijke bevestiging alle opgeslagen fouten registreren en wissen; terugkeer gedurende 10 s observeren. Niet waargenomen bit bewijst geen afwezigheid van fout. Wissen is onomkeerbaar.</p>
+<p>De vier indicatoren van de procedure worden voor het wissen en bij de laatste meting getoond, met aantal waarnemingen en tijd tot de eerste ontvangen detectie. Koelvloeistof en inlaatlucht zijn geïdentificeerd; brandstof alleen bij bewezen toewijzing. Andere indicatoren blijven onbekend. De tijd betreft ontvangst, niet interne detectie.</p>
 <h4 id="legacy-lambda">Lambdasonde</h4>
 <p>Warme motor stationair, voldoende ventilatie. Spanning in mV minstens 5 s, extrema, open/gesloten regelkring en foutstatus. Geen MEMS 2J-grenzen toepassen; variatie bewijst geen goede sensor.</p>
 <h4 id="legacy-crank">Krukassignaal</h4>
