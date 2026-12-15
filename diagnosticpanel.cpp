@@ -2297,6 +2297,39 @@ static void runLegacyContactCycle(QWidget *parent,MEMSInterface *worker,const QS
     QMessageBox::information(parent,title,verdict+QStringLiteral("\n\n")+report);
 }
 template<typename Fresh>
+static void runLegacyTrimExercise(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh)
+{
+    if(!worker||!fresh()||!worker->legacySignalReadAvailable())return;
+    const auto origin=EcuCommunicationLog::currentPath();
+    const auto family=worker->ecuFamily();
+    const auto ready=[&](){return worker->isConnected()&&worker->ecuFamily()==family&&fresh()&&worker->legacySignalReadAvailable()&&EcuCommunicationLog::currentPath()==origin;};
+    const auto prompt=tb("Contrôle actif de la correction d’injection (DAVP0002) ? Moteur arrêté. Une modification et sa commande inverse si la variation est lue. Ne pas couper le contact ni débrancher le câble. La restauration peut échouer ; aucune sauvegarde automatique.","Active fuel-trim check (DAVP0002)? Engine stopped. One change and its inverse if a change is read. Do not switch off or disconnect the cable. Restoration may fail; no automatic save.","Aktive Einspritzkorrekturprüfung (DAVP0002)? Motor aus. Eine Änderung und Gegenbefehl bei gelesener Änderung. Zündung und Kabel nicht trennen. Rückstellung kann scheitern; keine automatische Speicherung.","Controllo attivo correzione iniezione (DAVP0002)? Motore spento. Una modifica e comando inverso se letta la variazione. Non spegnere né scollegare. Ripristino non garantito; nessun salvataggio automatico.","¿Control activo de corrección de inyección (DAVP0002)? Motor parado. Un cambio y orden inversa si se lee la variación. No quitar contacto ni cable. Restauración no garantizada; sin guardado automático.","Teste ativo da correção de injeção (DAVP0002)? Motor parado. Uma alteração e ordem inversa se lida a variação. Não desligar ignição ou cabo. Restauro não garantido; sem gravação automática.","Actieve inspuitcorrectietest (DAVP0002)? Motor uit. Eén wijziging en omkeeropdracht bij gemeten wijziging. Contact en kabel niet losmaken. Herstel kan mislukken; geen automatische opslag.","噴射補正の能動確認（DAVP0002）？エンジン停止。変更を読み取れた場合のみ逆操作。電源やケーブルを切らない。復元失敗の可能性あり。自動保存なし。");
+    if(QMessageBox::question(parent,title,prompt,QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes||!ready())return;
+    QDialog pending(parent);pending.setWindowTitle(title);
+    QVBoxLayout layout(&pending);
+    QLabel label(QStringLiteral("DAVP0002 — 7D/0B: 79 / 7A"),&pending);layout.addWidget(&label);
+    QDialogButtonBox buttons(QDialogButtonBox::Cancel,&pending);layout.addWidget(&buttons);
+    quint64 token=0;QVariantMap report;bool received=false;
+    QObject::connect(&buttons,&QDialogButtonBox::rejected,&pending,[&](){if(token)worker->cancelLegacySignalRead(token);buttons.setEnabled(false);});
+    QObject::connect(worker,&MEMSInterface::legacyOutputTestFinished,&pending,[&](quint64 t,const QString &path,QVariantMap result){
+        if(!token||t!=token||path!=origin||result.value("output").toInt()!=18)return;
+        received=true;report=result;pending.accept();
+    },Qt::QueuedConnection);
+    token=worker->requestLegacyOutputTest(18,origin);
+    if(!token){QMessageBox::information(parent,title,tbIncomplete());return;}
+    QTimer deadline;deadline.setSingleShot(true);
+    QObject::connect(&deadline,&QTimer::timeout,&pending,&QDialog::reject);
+    deadline.start(20000);pending.exec();deadline.stop();
+    if(!received)worker->cancelLegacySignalRead(token);
+    const auto value=[&](const char *key){const auto k=QString::fromLatin1(key);return report.contains(k)?QString::number(report.value(k).toInt()):QStringLiteral("--");};
+    const bool restored=received&&report.value("restored").toBool();
+    const auto verdict=restored?tb("Variation et retour à la valeur initiale relus. Intégrité EEPROM non certifiée.","Change and return to initial value read back. EEPROM integrity not certified.","Änderung und Rückkehr zum Ausgangswert gelesen. EEPROM nicht bestätigt.","Variazione e ritorno al valore iniziale riletti. EEPROM non certificata.","Variación y retorno al valor inicial leídos. EEPROM no certificada.","Variação e retorno ao valor inicial relidos. EEPROM não certificada.","Wijziging en terugkeer naar beginwaarde gelezen. EEPROM niet bevestigd.","変化と初期値への復帰を再読取。EEPROM未証明。"):
+        tb("Test incomplet : restauration non confirmée. Vérifier la correction avant de démarrer ou de répéter.","Incomplete test: restoration unconfirmed. Verify trim before starting or repeating.","Test unvollständig: Rückstellung unbestätigt. Korrektur vor Start oder Wiederholung prüfen.","Test incompleto: ripristino non confermato. Verificare la correzione prima di avviare o ripetere.","Prueba incompleta: restauración sin confirmar. Verificar corrección antes de arrancar o repetir.","Teste incompleto: restauro não confirmado. Verificar correção antes de arrancar ou repetir.","Test onvolledig: herstel onbevestigd. Controleer correctie vóór starten of herhalen.","試験未完了：復元未確認。始動や再試験前に補正値を確認。");
+    const auto details=QStringLiteral("7D/0B: %1 → %2 → %3").arg(value("before"),value("after"),value("restored_value"));
+    if(EcuCommunicationLog::currentPath()==origin)EcuCommunicationLog::note(QStringLiteral("DAVP0002 host reversible exercise restored=%1 ").arg(restored?1:0)+details);
+    QMessageBox::information(parent,title,verdict+QStringLiteral("\n\n")+details);
+}
+template<typename Fresh>
 static void runLegacyContact(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh,bool lamps)
 {
     using namespace Mems222;
@@ -2370,7 +2403,10 @@ static void runLegacyContact(QWidget *parent,MEMSInterface *worker,const QString
     const auto verdict=accepted?tb("Réponses ECM reçues, moteur arrêté. Aucune polarité universelle, aucun autotest interne ni bon état du témoin certifiés.","ECM responses received, engine stopped. No universal polarity, internal self-test or correct lamp operation certified.","ECM-Antworten bei stehendem Motor empfangen. Keine universelle Polarität, kein interner Selbsttest und keine Leuchtenfunktion bestätigt.","Risposte ECM ricevute a motore spento. Nessuna polarità universale, autotest interno o funzionalità spia certificati.","Respuestas ECM recibidas con motor parado. Sin certificar polaridad universal, autoprueba interna ni funcionamiento del testigo.","Respostas ECM recebidas com motor parado. Sem certificar polaridade universal, autoteste interno ou funcionamento da luz.","ECM-antwoorden ontvangen bij stilstaande motor. Geen universele polariteit, interne zelftest of lampwerking bevestigd.","停止中のECM応答を受信。共通極性、内部自己診断、警告灯の正常動作は未確認。"):tbIncomplete();
     EcuCommunicationLog::note(QStringLiteral("%1 family=%2 accepted=%3 lamp=%4 ").arg(lamps?QStringLiteral("DDBC5922 visual"):QStringLiteral("DDBC4702 contact observation")).arg(int(family)).arg(accepted?1:0).arg(lampState)+report);
     if(accepted||observation.interrupted)QMessageBox::information(parent,title,verdict+QStringLiteral("\n\n")+report);
-    if(accepted&&!lamps&&ready())runLegacyContactCycle(parent,worker,title,fresh,family,beforeId,observation);
+    if(accepted&&!lamps&&ready()){
+        runLegacyContactCycle(parent,worker,title,fresh,family,beforeId,observation);
+        if(ready())runLegacyTrimExercise(parent,worker,title,fresh);
+    }
 }
 template<typename Fresh>
 static void runLegacyPn(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh,bool acTest=false)

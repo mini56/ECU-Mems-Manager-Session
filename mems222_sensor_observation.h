@@ -247,6 +247,11 @@ inline unsigned legacyHotCommand(int output){return output==6?0x89u:output==7?0x
 // Local dispatch selector for read-only observation, never an ECU command.
 inline bool legacyHotReadOnly(int output){return output==16;}
 inline bool legacyHotAutomatic(int output){return output==17;}
+// DAVP0002: host selector, never sent to ECU. Direction threshold from original tactic.
+inline bool legacyTrimExercise(int output){return output==18;}
+inline unsigned legacyTrimDirection(unsigned raw){return raw<=119?0x79u:raw<=255?0x7au:0u;}
+inline unsigned legacyTrimInverse(unsigned command){return command==0x79u?0x7au:command==0x7au?0x79u:0u;}
+inline bool legacyTrimRestored(unsigned before,unsigned changed,unsigned restored){return before<=255&&changed<=255&&restored<=255&&before!=changed&&before==restored;}
 struct LegacyHotSample {
     unsigned rpm=0,coolant=0,contact=255,hot=0,dtc0=0,dtc1=0,position=0;
     bool valid=false,positionKnown=false;

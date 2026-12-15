@@ -1325,7 +1325,7 @@ quint64 MEMSInterface::requestLegacyTemperatureTest(const QString &logPath)
 quint64 MEMSInterface::requestLegacyOutputTest(int output,const QString &logPath)
 {
     QMutexLocker lock(&m_legacySignalMutex);
-    if(m_legacySignalToken||logPath.isEmpty()||(!Mems222::legacyOutputCommands(output).on&&!Mems222::legacyHotCommand(output)&&!Mems222::legacyHotReadOnly(output)&&!Mems222::legacyHotAutomatic(output))||!legacySignalReadAvailable())return 0;
+    if(m_legacySignalToken||logPath.isEmpty()||(!Mems222::legacyOutputCommands(output).on&&!Mems222::legacyHotCommand(output)&&!Mems222::legacyHotReadOnly(output)&&!Mems222::legacyHotAutomatic(output)&&!Mems222::legacyTrimExercise(output))||!legacySignalReadAvailable())return 0;
     if(++m_legacySignalSequence==0)++m_legacySignalSequence;
     m_legacySignalToken=m_legacySignalSequence;
     m_legacySignalCancelled=false;m_legacyStepperRequested=false;m_legacyTemperatureRequested=false;m_legacyOutput=0;
@@ -1358,6 +1358,85 @@ void MEMSInterface::serviceLegacySignalRead(bool engineStopped)
         return m_legacySignalToken!=token||m_legacySignalCancelled;
     };
     const auto family=ecuFamily();
+    if(Mems222::legacyTrimExercise(output)){
+        QVariantMap report{{QStringLiteral("output"),output}};
+        bool attempted=false,received=false,changed=false,inverseAttempted=false,inverseReceived=false,restored=false,lost=false;
+        unsigned before=0,after=0,finalValue=0;
+        const auto available=[&](){return !m_stopPolling&&legacySignalReadAvailable()&&ecuFamily()==family&&
+            m_mappedInjectionRequested.loadAcquire()==0&&!property("injectionRamTestRunning").toBool()&&!property("mappedInjectionModeActive").toBool();};
+        const auto read=[&](unsigned &value,bool &stopped){
+#ifdef MEMS_NATIVE_KLINE_19
+            mems_raw_frames raw{};
+            const bool kline=family==MemsEcuFamily::Mems19;
+            if(!readIndependentOrdinary(&m_memsinfo,kline,kline&&m_kline19LocalEcho,raw))return false;
+            if(raw.frame80[0]<=25||raw.frame7d[0]<=11)return false;
+            stopped=raw.frame80[1]==0&&raw.frame80[2]==0&&raw.frame80[25]==0;
+            value=raw.frame7d[11];
+#else
+            mems_data data{};
+            if(!::mems_read(&m_memsinfo,&data))return false;
+            stopped=data.engine_rpm==0&&data.uk3==0;value=data.long_term_fuel_trim;
+#endif
+            return true;
+        };
+        bool stopped=false;
+        if(engineStopped&&!cancelled()&&available()){
+            if(!read(before,stopped))lost=true;
+            else{
+                report.insert(QStringLiteral("before"),before);
+                if(stopped&&!cancelled()&&available()){
+                    const unsigned command=Mems222::legacyTrimDirection(before);
+                    uint8_t reply=0xff;
+                    attempted=true;report.insert(QStringLiteral("command"),command);
+                    received=guardedMemsTestActuator(static_cast<actuator_cmd>(command),&reply);
+                    if(received)report.insert(QStringLiteral("reply"),int(reply));else lost=true;
+                    // If the operator cancels after transmission, still attempt a
+                    // verified rollback while this same safe session remains available.
+                    if(received&&available()){
+                        if(!read(after,stopped))lost=true;
+                        else{
+                            report.insert(QStringLiteral("after"),after);
+                            changed=after!=before;
+                            if(changed&&stopped&&available()){
+                                inverseAttempted=true;
+                                const unsigned inverse=Mems222::legacyTrimInverse(command);
+                                report.insert(QStringLiteral("inverse"),inverse);
+                                uint8_t inverseReply=0xff;
+                                inverseReceived=guardedMemsTestActuator(static_cast<actuator_cmd>(inverse),&inverseReply);
+                                if(inverseReceived)report.insert(QStringLiteral("inverse_reply"),int(inverseReply));else lost=true;
+                                if(inverseReceived&&available()){
+                                    if(!read(finalValue,stopped))lost=true;
+                                    else{
+                                        report.insert(QStringLiteral("restored_value"),finalValue);
+                                        restored=stopped&&Mems222::legacyTrimRestored(before,after,finalValue);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if(lost){
+            m_stopPolling=true;m_connectedState.storeRelease(0);
+            m_naSession.discardPair();
+            QMutexLocker lock(&m_dataMutex);m_naSnapshot.discardPair();m_sampleAvailability.invalidate();
+        }
+        report.insert(QStringLiteral("attempted"),attempted);
+        report.insert(QStringLiteral("received"),received);
+        report.insert(QStringLiteral("changed"),changed);
+        report.insert(QStringLiteral("inverse_attempted"),inverseAttempted);
+        report.insert(QStringLiteral("inverse_received"),inverseReceived);
+        report.insert(QStringLiteral("restored"),restored);
+        report.insert(QStringLiteral("communication_lost"),lost);
+        report.insert(QStringLiteral("interrupted"),cancelled()||!restored);
+        {
+            QMutexLocker lock(&m_legacySignalMutex);
+            m_legacySignalToken=0;m_legacySignalCancelled=false;m_legacyOutput=0;m_legacyStepperLogPath.clear();
+        }
+        emit legacyOutputTestFinished(token,logPath,report);
+        return;
+    }
     if(Mems222::legacyHotCommand(output)||Mems222::legacyHotReadOnly(output)||Mems222::legacyHotAutomatic(output)){
         const bool automatic=Mems222::legacyHotAutomatic(output);
         const bool readOnly=Mems222::legacyHotReadOnly(output);

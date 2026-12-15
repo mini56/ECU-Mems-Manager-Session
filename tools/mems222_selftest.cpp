@@ -433,6 +433,11 @@ int main(){
     assert(legacyContactTrimComparison(trimBefore,trimAbsent,true)==TrimObservation::Unavailable);
     assert(legacyContactTrimComparison(trimBefore,trimAfter,false)==TrimObservation::Unavailable);
     assert(legacyContactTrimComparison(trimBefore,trimBefore,true)==TrimObservation::Unavailable);
+    assert(legacyTrimExercise(18)&&!legacyTrimExercise(17)&&!legacyTrimExercise(0));
+    assert(legacyTrimDirection(0)==0x79&&legacyTrimDirection(119)==0x79&&legacyTrimDirection(120)==0x7a&&legacyTrimDirection(255)==0x7a&&legacyTrimDirection(256)==0);
+    assert(legacyTrimInverse(0x79)==0x7a&&legacyTrimInverse(0x7a)==0x79&&legacyTrimInverse(0)==0);
+    assert(legacyTrimRestored(100,101,100)&&legacyTrimRestored(120,119,120));
+    assert(!legacyTrimRestored(100,100,100)&&!legacyTrimRestored(100,101,99)&&!legacyTrimRestored(256,255,256));
     assert(legacyOutputCommands(1).on==0xf7&&legacyOutputCommands(1).off==0xf4);
     assert(legacyOutputCommands(2).on==0x1d&&legacyOutputCommands(2).off==0x0d);
     assert(legacyOutputCommands(3).on==0x1e&&legacyOutputCommands(3).off==0x0e);
