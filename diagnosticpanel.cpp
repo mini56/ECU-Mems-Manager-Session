@@ -2999,8 +2999,10 @@ void DiagnosticPanel::runTestBookSensor()
             crankWorker->set2JAcquisitionScope(priorScope,false);
     }
     if(sensorWorker){
-        if(!sensorReady())interrupted=true;
-        if(sensorWorker->acquisitionNeeds2J()==sensorScope)
+        // Recheck the acquisition owner and scope at acceptance, not only on timer ticks.
+        const bool sameScope=sensorWorker->acquisitionNeeds2J()==sensorScope;
+        if(!sensorReady()||!sameScope||!diagnosticFresh())interrupted=true;
+        if(sameScope)
             sensorWorker->set2JAcquisitionScope(priorScope,false);
     }
     if(mapRejected){mapInhibited();return;}
