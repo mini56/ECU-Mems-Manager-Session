@@ -1564,11 +1564,16 @@ void DiagnosticPanel::runTestBookThrottleSweep()
     const auto title=tb("Contrôle du potentiomètre papillon","Throttle potentiometer check","Drosselklappenpotentiometer prüfen","Controllo potenziometro farfalla","Comprobación del potenciómetro","Verificação do potenciómetro","Gaskleppotentiometer controleren","スロットルポテンショメータ点検");
     const auto origin=EcuCommunicationLog::currentPath();
     int referenceThreshold=0;
+    QString throttleReference;
+    bool homologousThreshold=false;
     if(!mems3){
         const QStringList references{
             tb("Référence non établie","Reference not established","Referenz nicht nachgewiesen","Riferimento non stabilito","Referencia no establecida","Referência não estabelecida","Referentie niet vastgesteld","基準未確定"),
             QStringLiteral("DDBC2906 / DDBC3902 — 100"),
-            QStringLiteral("DDBW3902 — R8GMPI1416 / 1616 / 1616CVT / 1816 — 130")};
+            QStringLiteral("DDBW3902 — R8GMPI1416 / 1616 / 1616CVT / 1816 — 130"),
+            QStringLiteral("DDBF3902 — R6TBI11_8 / R6TBI14_8 / R6TBI14_8CVT / R6TBI14_16 — 100"),
+            QStringLiteral("DDBG3902 — R6MPC14_16 / R6MPB14_16 — 100"),
+            QStringLiteral("DDBK3902 — SYNCHRO_T2PS — 100")};
         bool chosen=false;
         const auto reference=QInputDialog::getItem(this,title,
             tb("Choisir uniquement la référence TestBook confirmée pour le véhicule et la branche de diagnostic. Sinon conserver la référence non établie.",
@@ -1584,7 +1589,9 @@ void DiagnosticPanel::runTestBookThrottleSweep()
            worker->diagnosticMode()!=MemsDiagnosticMode::Normal||!diagnosticFresh()||EcuCommunicationLog::currentPath()!=origin)return;
         const int index=references.indexOf(reference);
         if(index<0)return;
-        referenceThreshold=index==1?100:index==2?130:0;
+        referenceThreshold=index==0?0:index==2?130:100;
+        if(referenceThreshold)throttleReference=reference;
+        homologousThreshold=index>=3;
     }
     const auto instruction=tb("Contact mis, moteur arrêté, véhicule immobilisé. Pédale relâchée au départ : attendre une mesure, enfoncer lentement à fond puis relâcher lentement jusqu'en butée. Observer le signal pendant tout le trajet. Choisir le résultat seulement après le cycle complet.",
         "Ignition on, engine stopped, vehicle stationary. Start with pedal released: wait for a reading, slowly press fully, then slowly release fully. Observe the signal throughout. Select a result only after the complete sweep.",
@@ -1594,7 +1601,7 @@ void DiagnosticPanel::runTestBookThrottleSweep()
         "Ignição ligada, motor parado, veículo imobilizado. Pedal solto: aguardar leitura, pressionar lentamente até ao fundo e soltar lentamente. Observar o sinal durante todo o percurso. Escolher só após o ciclo completo.",
         "Contact aan, motor uit, voertuig stil. Pedaal los: wacht op een meting, trap langzaam volledig in en laat langzaam geheel los. Observeer het signaal gedurende de hele slag. Kies pas na de volledige cyclus.",
         "イグニッションON、エンジン停止、車両停止。ペダルを離して測定を待ち、ゆっくり全開にし、ゆっくり完全に戻す。全行程で信号を観察し、完了後に結果を選ぶ。");
-    const auto caution=referenceThreshold?tb("Comparaison de l'amplitude reçue au seuil TestBook sélectionné. Les extrema non transmis et la course mécanique ne sont pas certifiés.",
+    auto caution=referenceThreshold?tb("Comparaison de l'amplitude reçue au seuil TestBook sélectionné. Les extrema non transmis et la course mécanique ne sont pas certifiés.",
         "Comparison of received amplitude with the selected TestBook threshold. Untransmitted extrema and mechanical travel are not certified.",
         "Vergleich der empfangenen Amplitude mit der gewählten TestBook-Schwelle. Nicht übertragene Extremwerte und mechanischer Weg sind nicht bestätigt.",
         "Confronto dell'ampiezza ricevuta con la soglia TestBook selezionata. Estremi non trasmessi e corsa meccanica non certificati.",
@@ -1611,6 +1618,7 @@ void DiagnosticPanel::runTestBookThrottleSweep()
         "信号観察のみ：この車両のメーカー基準値は未確定。");
     QDialog dialog(this);dialog.setWindowTitle(title);
     QVBoxLayout layout(&dialog);
+    if(homologousThreshold)caution+=QStringLiteral("\n")+tb("Paramètre SML homologue : interprétation du seuil sur 80/09 indicative, sans verdict constructeur.","Related SML parameter: threshold interpretation on 80/09 is indicative, no OEM verdict.","Verwandter SML-Parameter: Schwelle auf 80/09 nur orientierend, kein Herstellerurteil.","Parametro SML analogo: soglia su 80/09 indicativa, nessun verdetto del costruttore.","Parámetro SML homólogo: umbral en 80/09 orientativo, sin veredicto del fabricante.","Parâmetro SML homólogo: limiar em 80/09 indicativo, sem veredicto do fabricante.","Verwante SML-parameter: drempel op 80/09 indicatief, geen fabrieksoordeel.","同系統SMLパラメータ：80/09の閾値は参考、メーカー判定なし。");
     QLabel instructions(instruction+QStringLiteral("\n\n")+caution,&dialog);instructions.setWordWrap(true);layout.addWidget(&instructions);
     QLabel live(QStringLiteral("--"),&dialog);layout.addWidget(&live);
     QDialogButtonBox buttons(QDialogButtonBox::Cancel,&dialog);layout.addWidget(&buttons);
@@ -1685,7 +1693,8 @@ void DiagnosticPanel::runTestBookThrottleSweep()
         if(comparison==SweepReference::Unavailable)details+=QStringLiteral("\n")+tbIncomplete();
         else details+=QStringLiteral("\n%1 %2 %3").arg(amplitude,
             comparison==SweepReference::Below?QStringLiteral("<"):comparison==SweepReference::Above?QStringLiteral(">"):QStringLiteral("="),threshold);
-        details+=QStringLiteral(" | reference_comparison=%1").arg(int(comparison));
+        details+=QStringLiteral(" | reference_comparison=%1 | ").arg(int(comparison))+throttleReference;
+        if(homologousThreshold)details+=QStringLiteral("\n")+caution;
     }
     EcuCommunicationLog::note(QStringLiteral("THROTTLE_SWEEP family=%1 procedure=%2 result=%3 operator=%4 ").arg(int(family)).arg(mems3?QStringLiteral("signal_observation"):QStringLiteral("DDBC5704_BYPASS")).arg(int(result)).arg(accepted?int(selection):-1)+details);
     if(outcome!=QDialog::Accepted&&!sweep.interrupted)return;
@@ -1954,6 +1963,9 @@ static void runLegacyIdle(QWidget *parent,MEMSInterface *worker,const QString &t
         if(!chosen||!ready())return;
         band=bands.indexOf(bandLabel);
     }
+    // CHECKENGINETYPE, lots 134–135: HotIdleSpeed 875 except DDBK 800.
+    const int nominalRpm=selected>=0&&selected<15?(selected==14?800:875):0;
+    const auto nominalLabel=tb("Régime nominal de ralenti du CD","CD nominal idle speed","CD-Leerlauf-Solldrehzahl","Regime minimo nominale CD","Régimen nominal de ralentí del CD","Regime nominal de ralenti do CD","Nominaal stationair toerental CD","CDのアイドル基準回転数");
     QString referenceDetails;
     if(selected>=0&&selected<15&&band>=0&&band<3){
         const auto &v=refs[selected].limits[band];
@@ -2002,6 +2014,13 @@ static void runLegacyIdle(QWidget *parent,MEMSInterface *worker,const QString &t
     timer.start();const int outcome=dialog.exec();active=false;timer.stop();
     const bool accepted=outcome==QDialog::Accepted&&ready()&&observation.ready(now());
     const auto verdict=accepted?tb("Mesures reçues. La position et le régime ne certifient pas le déplacement mécanique ni le réglage constructeur. Une voie absente reste non contrôlée.","Measurements received. Position and speed do not certify mechanical travel or OEM adjustment. A missing channel remains unchecked.","Messwerte empfangen. Position und Drehzahl bestätigen weder mechanischen Weg noch Herstellereinstellung. Fehlender Kanal bleibt ungeprüft.","Misure ricevute. Posizione e regime non certificano la corsa meccanica né la regolazione costruttore. Un canale assente resta non controllato.","Medidas recibidas. Posición y régimen no certifican recorrido mecánico ni ajuste del fabricante. Canal ausente sin comprobar.","Medições recebidas. Posição e regime não certificam curso mecânico nem ajuste do fabricante. Canal ausente não verificado.","Metingen ontvangen. Positie en toerental bewijzen geen mechanische slag of fabrieksafstelling. Ontbrekend kanaal blijft ongecontroleerd.","測定受信。位置と回転数は機械的ストロークやメーカー調整を保証しない。欠落項目は未確認。"):tbIncomplete();
+    if(nominalRpm){
+        referenceDetails+=QStringLiteral("\n%1 | %2: %3 rpm").arg(profile,nominalLabel).arg(nominalRpm);
+        if(accepted&&observation.rpm.count>=3&&observation.contactMissing==0){
+            referenceDetails+=QStringLiteral("\nΔ RPM min/max: %1 / %2").arg(observation.rpm.low-nominalRpm).arg(observation.rpm.high-nominalRpm);
+        }else referenceDetails+=QStringLiteral("\n")+tbIncomplete();
+        referenceDetails+=QStringLiteral("\n")+tb("Écart indicatif : aucune tolérance constructeur établie pour ce contrôle.","Indicative deviation: no OEM tolerance established for this check.","Orientierende Abweichung: keine Herstellertoleranz für diese Prüfung belegt.","Scarto indicativo: nessuna tolleranza del costruttore stabilita per questo controllo.","Desviación orientativa: tolerancia del fabricante no establecida para esta prueba.","Desvio indicativo: tolerância do fabricante não estabelecida para este teste.","Indicatieve afwijking: geen fabriekstolerantie vastgesteld voor deze test.","参考偏差：この試験のメーカー許容差は未確定。");
+    }
     EcuCommunicationLog::note(QStringLiteral("DDBC5201 idle/stepper observation family=%1 accepted=%2 ").arg(int(family)).arg(accepted?1:0)+details()+referenceDetails);
     if(accepted||observation.interrupted)QMessageBox::information(parent,title,verdict+QStringLiteral("\n\n")+details()+referenceDetails);
 }
@@ -2549,6 +2568,17 @@ static void runLegacySensorObservation(QWidget *parent,MEMSInterface *worker,con
     const auto origin=EcuCommunicationLog::currentPath();
     const auto ready=[&](){return worker->isConnected()&&worker->ecuFamily()==family&&worker->diagnosticMode()==MemsDiagnosticMode::Normal&&EcuCommunicationLog::currentPath()==origin&&fresh();};
     int mapReference=-1,transientReference=-1;
+    QString warmReference;
+    if(!mapTest){
+        const QStringList warmProfiles{
+            tb("Référence non établie","Reference not established","Referenz nicht nachgewiesen","Riferimento non stabilito","Referencia no establecida","Referência não estabelecida","Referentie niet vastgesteld","基準未確定"),
+            QStringLiteral("DDBC3902 — R17LTI20 / AUTO / T / T200PS"),QStringLiteral("DDBF3902 — R6TBI"),QStringLiteral("DDBG3902 — R6MPC / R6MPB"),QStringLiteral("DDBW3902 — R8GMPI"),QStringLiteral("DDBK3902 — SYNCHRO_T2PS")};
+        bool chosen=false;
+        const auto profile=QInputDialog::getItem(parent,title,
+            tb("Référence de mise en température du véhicule réel, si connue","Actual vehicle warm-up reference, if known","Warmlaufreferenz des tatsächlichen Fahrzeugs, falls bekannt","Riferimento riscaldamento del veicolo, se noto","Referencia de calentamiento del vehículo, si se conoce","Referência de aquecimento do veículo, se conhecida","Opwarmreferentie van het voertuig, indien bekend","実車の暖機基準（既知の場合）"),warmProfiles,0,false,&chosen);
+        if(!chosen||!ready())return;
+        if(warmProfiles.indexOf(profile)>0)warmReference=profile;
+    }
     // DDBC3902 SETMILEAGE: menu values 1/2/3 are routed to MILE1/2/3.
     // The original text gives 16 km (10 mi) and 850 km (500 mi);
     // preserve these as printed, not as an exact conversion.
@@ -2733,6 +2763,15 @@ static void runLegacySensorObservation(QWidget *parent,MEMSInterface *worker,con
         details+=QStringLiteral("\n")+ambientName+QStringLiteral(": ")+optionalText(temperatures.ambient,temperatures.ambientRaw,temperatures.ambientMissing,temperatures.ambientInvalid,temperatures.ambientUnused,temperatures.ambientDtc)+
             QStringLiteral("\n")+fuelName+QStringLiteral(": ")+optionalText(temperatures.fuel,temperatures.fuelRaw,temperatures.fuelMissing,temperatures.fuelInvalid,temperatures.fuelUnused,temperatures.fuelDtc);
         if(accepted&&temperatures.ready(now())&&(temperatures.coolant.count||temperatures.air.count||temperatures.ambient.count||temperatures.fuel.count||temperatures.coolantDtc||temperatures.airDtc||temperatures.fuelDtc))verdict=tb("Contrôle des données reçues terminé ; le résultat ne certifie pas les circuits.","Received data check complete; result does not certify circuits.","Empfangsdatenprüfung beendet; Ergebnis bestätigt die Stromkreise nicht.","Controllo dati ricevuti terminato; il risultato non certifica i circuiti.","Control de datos recibidos terminado; no certifica los circuitos.","Controlo dos dados recebidos concluído; não certifica os circuitos.","Controle van ontvangen gegevens voltooid; certificeert de circuits niet.","受信データ確認完了。回路を保証しない。");
+    }
+    if(!mapTest&&!warmReference.isEmpty()){
+        // CHECKENGINETYPE EngineWarm = 88 in all five cards (lots 134–135).
+        details+=QStringLiteral("\n%1 | EngineWarm (SML): 88").arg(warmReference);
+        const auto referenceMessage=tb("Cible indicative de mise en température (88 °C supposés). Ne certifie ni la sonde ni le thermostat.","Indicative warm-up target (88 °C assumed). Does not certify the sensor or thermostat.","Orientierender Warmlaufwert (88 °C angenommen). Bestätigt weder Sensor noch Thermostat.","Obiettivo indicativo di riscaldamento (88 °C presunti). Non certifica sensore o termostato.","Objetivo orientativo de calentamiento (88 °C supuestos). No certifica sensor ni termostato.","Alvo indicativo de aquecimento (88 °C presumidos). Não certifica sensor nem termóstato.","Indicatieve opwarmwaarde (88 °C aangenomen). Bewijst sensor noch thermostaat.","参考暖機目標（88 °Cと仮定）。センサーやサーモスタットの合格は未確認。");
+        details+=QStringLiteral("\n")+referenceMessage;
+        if(accepted&&temperatures.coolant.count>=3&&!temperatures.coolant.stored&&temperatures.coolantMissing==0&&temperatures.coolantInvalid==0&&temperatures.coolantDtc==temperatures.receipts){
+            details+=QStringLiteral("\nΔ coolant min/max: %1 / %2 °C").arg(temperatures.coolant.low-88).arg(temperatures.coolant.high-88);
+        }else details+=QStringLiteral("\n")+tbIncomplete();
     }
     EcuCommunicationLog::note(QStringLiteral("%1 family=%2 accepted=%3 ").arg(mapTest?QStringLiteral("DDBC5101 observation"):QStringLiteral("DDBC5301 observation")).arg(int(family)).arg(accepted?1:0)+details);
     if(accepted||interrupted)QMessageBox::information(parent,title,verdict+QStringLiteral("\n\n")+details);
