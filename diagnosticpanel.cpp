@@ -2852,12 +2852,40 @@ void DiagnosticPanel::runTestBookSensor()
         tb("Réglage temporaire de purge à 50 %","Temporary purge duty at 50%","Spülventil vorübergehend auf 50 %","Comando spurgo temporaneo al 50%","Purga temporal al 50%","Purga temporária a 50%","Tijdelijke spoelklepaansturing op 50%","パージ一時制御50%")+QStringLiteral(" — DDBR5502"),
         tb("Test acoustique de purge","Purge valve click test","Spülventil-Klicktest","Test acustico valvola di spurgo","Prueba acústica de purga","Teste acústico da purga","Spoelklep-kliktest","パージバルブ作動音テスト")+QStringLiteral(" — DDBR5501"),
         tb("Pompe et relais carburant : courant","Fuel pump and relay: current","Kraftstoffpumpe und Relais: Strom","Pompa e relè carburante: corrente","Bomba y relé de combustible: corriente","Bomba e relé de combustível: corrente","Brandstofpomp en relais: stroom","燃料ポンプ・リレー電流")+QStringLiteral(" — DDBR5401"),
-        tb("Chauffage lambda : courant","Oxygen sensor heater: current","Lambdasondenheizung: Strom","Riscaldatore lambda: corrente","Calefactor lambda: corriente","Aquecedor lambda: corrente","Lambdaverwarming: stroom","O2ヒーター電流")+QStringLiteral(" — DDBR5402")};
+        tb("Chauffage lambda : courant","Oxygen sensor heater: current","Lambdasondenheizung: Strom","Riscaldatore lambda: corrente","Calefactor lambda: corriente","Aquecedor lambda: corrente","Lambdaverwarming: stroom","O2ヒーター電流")+QStringLiteral(" — DDBR5402"),
+        tb("Ventilateur 1 : courant","Fan 1: current","Lüfter 1: Strom","Ventola 1: corrente","Ventilador 1: corriente","Ventilador 1: corrente","Ventilator 1: stroom","ファン1電流")+QStringLiteral(" — DDBR5601"),
+        tb("Ventilateur 2 : courant","Fan 2: current","Lüfter 2: Strom","Ventola 2: corrente","Ventilador 2: corriente","Ventilador 2: corrente","Ventilator 2: stroom","ファン2電流")+QStringLiteral(" — DDBR5601"),
+        tb("Embrayage climatisation : courant","A/C clutch: current","Klimakupplung: Strom","Frizione climatizzatore: corrente","Embrague del aire acondicionado: corriente","Embraiagem do ar condicionado: corrente","Aircokoppeling: stroom","エアコンクラッチ電流")+QStringLiteral(" — DDBR5602")};
     bool chosen=false;
     const auto choice=QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
     if(!chosen)return;
     const int kind=choices.indexOf(choice);
     if(kind<0)return;
+    if(kind==19||kind==20){runTestBookCurrent(choice,kind==19?2:3);return;}
+    if(kind==21){
+        const QString session=EcuCommunicationLog::currentPath();
+        const auto start=QMessageBox::question(this,choice,tb(
+            "Véhicule immobilisé, moteur arrêté. Climatisation réellement présente : allumer la climatisation et régler la soufflerie sur 1. Ne pas approcher les pièces mobiles. Confirmer pour continuer.",
+            "Vehicle stationary, engine stopped. If A/C is actually fitted, switch it on and set blower to 1. Keep clear of moving parts. Confirm to continue.",
+            "Fahrzeug steht, Motor aus. Bei vorhandener Klimaanlage einschalten und Gebläse auf 1 stellen. Abstand zu beweglichen Teilen halten. Bestätigen.",
+            "Veicolo fermo, motore spento. Se presente, accendere il climatizzatore e impostare la ventola su 1. Stare lontani dalle parti mobili. Confermare.",
+            "Vehículo inmóvil, motor parado. Si tiene aire acondicionado, encenderlo y poner ventilador en 1. Alejarse de piezas móviles. Confirmar.",
+            "Veículo parado, motor parado. Se equipado, ligar ar condicionado e ventilador na posição 1. Afastar-se de peças móveis. Confirmar.",
+            "Voertuig stil, motor uit. Indien airco aanwezig, inschakelen en aanjager op 1 zetten. Blijf weg van bewegende delen. Bevestig.",
+            "車両停止、エンジン停止。エアコン装備車はON、送風1。可動部から離れる。確認して続行。"),
+            QMessageBox::Ok|QMessageBox::Cancel,QMessageBox::Cancel);
+        if(start==QMessageBox::Ok&&EcuCommunicationLog::currentPath()==session)runTestBookCurrent(choice,1);
+        QMessageBox::information(this,choice,tb(
+            "Couper la climatisation et remettre la soufflerie sur arrêt, même si le test a été annulé.",
+            "Switch A/C and blower off, even if the test was cancelled.",
+            "Klimaanlage und Gebläse ausschalten, auch bei abgebrochener Prüfung.",
+            "Spegnere climatizzatore e ventola, anche se il test è stato annullato.",
+            "Apagar el aire acondicionado y el ventilador, incluso si se canceló la prueba.",
+            "Desligar ar condicionado e ventilador, mesmo após cancelamento.",
+            "Airco en aanjager uitschakelen, ook bij afgebroken test.",
+            "中止した場合もエアコンと送風をOFFにする。"));
+        return;
+    }
     if(kind==17||kind==18){runTestBookCurrent(choice,kind==17?0:4);return;}
     if(kind==16){runTestBookValveClicks(choice,true,true);return;}
     if(kind==15){runTestBookValveClicks(choice,true);return;}
@@ -3635,7 +3663,7 @@ void DiagnosticPanel::runTestBookCurrent(const QString &title,int fixedOutput)
     if(!ok||index<0||!ready())return;
     if(fixedOutput>=0&&(QMessageBox::question(this,title,fitted+QStringLiteral(" : ")+output,
         QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes||!ready()))return;
-    const QString source=fixedOutput==0?QStringLiteral("DDBR5401 "):fixedOutput==4?QStringLiteral("DDBR5402 "):QString();
+    const QString source=fixedOutput==0?QStringLiteral("DDBR5401 "):fixedOutput==4?QStringLiteral("DDBR5402 "):fixedOutput==1?QStringLiteral("DDBR5602 "):(fixedOutput==2||fixedOutput==3)?QStringLiteral("DDBR5601 "):QString();
     const quint8 id=ids[index];
     const QString precaution=tb(
         "Moteur arrêté, véhicule immobilisé, frein serré, point mort ou P. Montage et voie vérifiés, charge adaptée, pièces mobiles dégagées, circuit carburant étanche, aucune source d'ignition, protection et coupure électrique indépendantes. Pince CC externe 500 A orientée, mise à zéro, sur un seul conducteur. Ne pas modifier le câblage sous tension. Préparer l'enregistrement durant l'impulsion d'environ une seconde.",
@@ -3706,6 +3734,10 @@ void DiagnosticPanel::runTestBookCurrent(const QString &title,int fixedOutput)
         tb("Mesure consignée, référence ou conditions insuffisantes pour conclure.","Measurement recorded, reference or conditions insufficient to conclude.","Messung protokolliert, Referenz oder Bedingungen unzureichend.","Misura registrata, riferimento o condizioni insufficienti.","Medición registrada, referencia o condiciones insuficientes.","Medição registada, referência ou condições insuficientes.","Meting geregistreerd, referentie of voorwaarden onvoldoende.","測定を記録、基準または条件不足。");
     EcuCommunicationLog::note(source+QStringLiteral("DDBR6901 manual_clamp_1s output=%1 comparison=%2 ").arg(int(id)).arg(int(verdict))+details);
     QMessageBox::information(this,title,result+QStringLiteral("\n")+details);
+    // DDBR7999 v1.5 is only the original "option unavailable" screen.
+    if((fixedOutput==1||fixedOutput==4)&&verdict==Verdict::Outside&&ready()&&diagnosticFresh()){
+        EcuCommunicationLog::note(source+QStringLiteral("DDBR7999 original_option_unavailable"));
+    }
     if(fixedOutput!=0||verdict!=Verdict::Outside||!ready()||!diagnosticFresh())return;
     const auto heard=QMessageBox::question(this,title,tb(
         "As-tu entendu le clic du relais de pompe pendant le test ?",
@@ -3738,7 +3770,7 @@ void DiagnosticPanel::runTestBookCurrent(const QString &title,int fixedOutput)
         "Clique não ouvido: verificar circuito de comando do relé. A ausência de ruído não prova avaria do relé.",
         "Geen klik gehoord: controleer relaisstuurcircuit. Geen geluid bewijst geen defect relais.",
         "クリック音なし：リレー制御回路を点検。無音だけではリレー故障を証明できない。");
-    if(heard==QMessageBox::Yes){QMessageBox::information(this,title,guidance);return;}
+    if(heard==QMessageBox::Yes){EcuCommunicationLog::note(QStringLiteral("DDBR5401 CSPUMP DDBR7999 original_option_unavailable"));QMessageBox::information(this,title,guidance);return;}
     if(QMessageBox::question(this,title,guidance+QStringLiteral("\n\n")+tb(
         "Ouvrir les contrôles électriques manuels LASTPOST ?","Open manual LASTPOST electrical checks?","Manuelle LASTPOST-Elektrikprüfungen öffnen?","Aprire i controlli elettrici manuali LASTPOST?","¿Abrir las comprobaciones eléctricas manuales LASTPOST?","Abrir os controlos elétricos manuais LASTPOST?","Handmatige elektrische LASTPOST-controles openen?","LASTPOST手動電気点検を開きますか？"),
         QMessageBox::Yes|QMessageBox::No,QMessageBox::No)==QMessageBox::Yes){
