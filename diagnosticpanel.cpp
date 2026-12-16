@@ -3298,7 +3298,9 @@ bool DiagnosticPanel::workshopReady(const QString &group) const
     if(group.isEmpty()||workshopLiveGroup()!=group||!diagnosticFresh()||m_testBookWorker->diagnosticMode()!=MemsDiagnosticMode::Normal)return false;
     if(group==QStringLiteral("2J"))return m_showing2J&&m_structuredEcuName==QStringLiteral("MEMS 2J");
     if(group==QStringLiteral("3"))return m_showing2J&&m_structuredEcuName==QStringLiteral("MEMS 3");
-    return !m_showing2J;
+    // Partial ordinary 80/7D receipts also use the structured display path.
+    // Preserve the established guided-test access for those legacy ECUs.
+    return !m_showing2J||m_structuredEcuName.endsWith(QStringLiteral("80/7D"));
 }
 void DiagnosticPanel::runWorkshopTest(const QString &group,int selected)
 {
@@ -3310,9 +3312,10 @@ void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
 {
     const auto origin=EcuCommunicationLog::currentPath();
     const auto *const owner=m_testBookWorker;
+    const auto originalFamily=m_testBookWorker?m_testBookWorker->ecuFamily():MemsEcuFamily::Unknown;
     const auto group=workshopLiveGroup();
     if(selected>=0&&(expected!=group||!workshopReady(group)))return;
-    const auto sameSession=[&](){return owner==m_testBookWorker&&workshopLiveGroup()==group&&workshopReady(group)&&EcuCommunicationLog::currentPath()==origin;};
+    const auto sameSession=[&](){return owner&&owner==m_testBookWorker&&m_testBookWorker->ecuFamily()==originalFamily&&workshopLiveGroup()==group&&workshopReady(group)&&EcuCommunicationLog::currentPath()==origin;};
     if(m_testBookWorker){
         const auto family=m_testBookWorker->ecuFamily();
         if(family==MemsEcuFamily::Mems3){
