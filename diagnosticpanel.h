@@ -26,6 +26,7 @@ public:
     void setTestBookWorker(MEMSInterface *worker){m_testBookWorker=worker;}
     static QString workshopTitle();
     static QStringList workshopCatalog(const QString &group);
+    static QString workshopEvidenceNote(const QString &group,int selected);
     QString workshopLiveGroup() const;
     bool workshopReady(const QString &group) const;
     enum class WorkshopState { NotTested=0, Running=1, Conform=2, Incomplete=3, Fault=4 };

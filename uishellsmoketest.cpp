@@ -1172,9 +1172,12 @@ bool verifyUi(MainWindow &window)
         for(int i=0;i<catalogue.size();++i)valid=valid&&!catalogue.at(i).isEmpty()&&WorkshopTestPage::category(group,i)>0;
         ok=check(valid,"Workshop catalogue retains every test and a stable category")&&ok;
         if(auto *panel=window.findChild<DiagnosticPanel*>()){
-            const auto outcome=panel->runWorkshopTest(group,0);
-            ok=check(outcome.state==DiagnosticPanel::WorkshopState::Incomplete,
-                     "Offline direct dispatch cannot produce a passed workshop verdict")&&ok;
+            for(int i=0;i<catalogue.size();++i){
+                const auto outcome=panel->runWorkshopTest(group,i);
+                ok=check(outcome.state==DiagnosticPanel::WorkshopState::Incomplete&&!outcome.details.isEmpty()&&
+                         !DiagnosticPanel::workshopEvidenceNote(group,i).isEmpty(),
+                         "Every offline workshop entry must be inconclusive with evidence limits")&&ok;
+            }
         }
     }
     auto *workshopScroll=repair?repair->findChild<QScrollArea*>(QStringLiteral("workshopCardsScroll")):nullptr;

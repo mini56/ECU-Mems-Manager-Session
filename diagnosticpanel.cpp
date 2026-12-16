@@ -3346,6 +3346,33 @@ QStringList DiagnosticPanel::workshopCatalog(const QString &group)
         tb("Synthèse des défauts reçus","Received fault summary","Übersicht empfangener Fehler","Riepilogo guasti ricevuti","Resumen de fallos recibidos","Resumo de falhas recebidas","Overzicht ontvangen storingen","受信故障一覧")+QStringLiteral(" — DDBR3900")};
     return {};
 }
+QString DiagnosticPanel::workshopEvidenceNote(const QString &group,int selected)
+{
+    // Stable per-catalogue evidence policy. These are limits, never synthetic verdicts.
+    enum Evidence { Measured, Physical, Observation, Reference, Guided, Stored, External };
+    static constexpr Evidence legacy[]={Measured,Measured,Measured,Observation,Measured,Measured,Observation,Observation,Measured,Measured,Observation,Observation,Measured,Observation,Physical,External,Measured,Physical,Observation,Physical,Guided,Reference,Measured,Measured,Observation,Measured,Observation};
+    static constexpr Evidence twoJ[]={Measured,Measured,Measured,Stored,Physical,Measured,Measured,Measured,Measured,Measured,Stored,Physical,Measured,Measured,External,Observation,Physical,External,External,External,External,External,External,Measured,External,Measured,Measured,Observation,Guided,Reference,Measured,Guided,Guided,Measured,Observation};
+    static constexpr Evidence three[]={Measured,Observation,Observation,Observation,Observation,Observation};
+    static_assert(sizeof(legacy)/sizeof(*legacy)==27,"legacy evidence coverage");
+    static_assert(sizeof(twoJ)/sizeof(*twoJ)==35,"2J evidence coverage");
+    static_assert(sizeof(three)/sizeof(*three)==6,"MEMS 3 evidence coverage");
+    if(selected<0)return QString();
+    Evidence evidence;
+    if(group==QStringLiteral("legacy")&&selected<27)evidence=legacy[selected];
+    else if(group==QStringLiteral("2J")&&selected<35)evidence=twoJ[selected];
+    else if(group==QStringLiteral("3")&&selected<6)evidence=three[selected];
+    else return QString();
+    switch(evidence){
+    case Measured:return tb("Conclusion uniquement sur les mesures et critères établis pour cette procédure ; données manquantes, interruption ou conditions non réunies : non concluant.","Conclusion only from measurements and established criteria for this procedure; missing data, interruption or unmet conditions: inconclusive.","Ergebnis nur aus Messwerten und belegten Kriterien; fehlende Daten, Abbruch oder fehlende Bedingungen: nicht schlüssig.","Conclusione solo da misure e criteri accertati; dati mancanti, interruzione o condizioni non soddisfatte: inconcludente.","Conclusión solo con medidas y criterios establecidos; datos ausentes, interrupción o condiciones incumplidas: no concluyente.","Conclusão apenas com medições e critérios estabelecidos; dados ausentes, interrupção ou condições não cumpridas: inconclusivo.","Conclusie alleen uit metingen en vastgestelde criteria; ontbrekende gegevens, afbreken of ontbrekende voorwaarden: onbeslist.","確認済み測定値と基準のみで判定。欠落・中断・条件不足は判定不能。");
+    case Physical:return tb("Le logiciel utilise la réponse ECU et l'observation physique demandée ; un clic ou mouvement ne certifie pas tout le circuit.","The software uses the ECU response and requested physical observation; a click or movement does not certify the entire circuit.","ECU-Antwort und angeforderte Beobachtung werden ausgewertet; ein Klick oder eine Bewegung bestätigt nicht den gesamten Stromkreis.","Si usano risposta ECU e osservazione fisica richiesta; uno scatto o movimento non certifica tutto il circuito.","Se usan respuesta ECU y observación física solicitada; un clic o movimiento no certifica todo el circuito.","Usam-se resposta ECU e observação física pedida; um clique ou movimento não certifica todo o circuito.","ECU-antwoord en gevraagde fysieke waarneming worden gebruikt; een klik of beweging bewijst niet de hele kring.","ECU応答と実作動観察を使用。音や動作だけで回路全体は保証されない。");
+    case Observation:return tb("Contrôle d'observation : valeurs ou défauts reçus à consigner. Sans critère validé, pas de certification de fonctionnement.","Observation check: record received values or faults. No functional certification without a validated criterion.","Beobachtung: Messwerte oder Fehler dokumentieren. Ohne belegtes Kriterium kein Funktionsnachweis.","Osservazione: registrare valori o guasti ricevuti. Senza criterio validato nessuna certificazione funzionale.","Observación: registrar valores o fallos recibidos. Sin criterio validado no se certifica el funcionamiento.","Observação: registar valores ou falhas recebidos. Sem critério validado não há certificação funcional.","Observatie: ontvangen waarden of fouten vastleggen. Zonder geldig criterium geen functionele certificering.","観察：受信値や故障を記録。妥当な基準なしに機能を保証しない。");
+    case Reference:return tb("Consultation des références du véhicule, sans mesure ni verdict de conformité.","Vehicle reference lookup, without measurement or pass verdict.","Fahrzeugreferenzen, ohne Messung oder Gut-Bewertung.","Consultazione riferimenti veicolo, senza misura o verdetto.","Consulta de referencias del vehículo, sin medición ni veredicto.","Consulta de referências do veículo, sem medição nem veredito.","Voertuigreferenties raadplegen, zonder meting of goedkeuring.","車両基準の参照のみ。測定・合否判定なし。");
+    case Guided:return tb("Parcours guidé : les résultats concernent les branches réellement exécutées, pas l'ensemble du système.","Guided sequence: results apply to the branches actually executed, not the whole system.","Geführter Ablauf: Ergebnisse gelten für ausgeführte Zweige, nicht das Gesamtsystem.","Percorso guidato: risultati dei rami eseguiti, non dell'intero sistema.","Ruta guiada: resultados de las ramas ejecutadas, no de todo el sistema.","Percurso guiado: resultados dos ramos executados, não do sistema inteiro.","Begeleid traject: resultaten gelden voor uitgevoerde takken, niet het hele systeem.","ガイド手順：実行した分岐の結果のみ。全システムの判定ではない。");
+    case Stored:return tb("Résultat mémorisé par le calculateur : fraîcheur de l'essai non garantie ; absence de défaut mémorisé ne prouve pas un essai réussi.","ECU stored result: test freshness not guaranteed; no stored fault does not prove a successful test.","Gespeichertes ECU-Ergebnis: Aktualität nicht garantiert; kein gespeicherter Fehler beweist keine bestandene Prüfung.","Risultato memorizzato ECU: attualità non garantita; assenza di guasti non prova il superamento.","Resultado almacenado ECU: actualidad no garantizada; ausencia de fallos no demuestra éxito.","Resultado armazenado ECU: atualidade não garantida; ausência de falhas não prova sucesso.","Opgeslagen ECU-resultaat: actualiteit niet gegarandeerd; geen opgeslagen fout bewijst geen geslaagde test.","ECU記録結果：試験時期は未保証。記録故障なしは合格の証明ではない。");
+    case External:return tb("Mesure externe ou contrôle de câblage nécessaire. La comparaison ne vaut que pour la référence et les conditions réellement vérifiées.","External measurement or wiring check required. Comparison applies only to the reference and conditions actually verified.","Externe Messung oder Leitungsprüfung nötig. Vergleich gilt nur für tatsächlich geprüfte Referenz und Bedingungen.","Necessaria misura esterna o verifica cablaggio. Confronto valido solo per riferimento e condizioni verificati.","Se requiere medida externa o revisión de cableado. Comparación solo para referencia y condiciones verificadas.","Necessária medição externa ou verificação de cablagem. Comparação apenas para referência e condições verificadas.","Externe meting of bedradingcontrole nodig. Vergelijking geldt alleen voor gecontroleerde referentie en voorwaarden.","外部測定・配線確認が必要。実際に確認した基準と条件のみ比較する。");
+    }
+    return QString();
+}
 QString DiagnosticPanel::workshopLiveGroup() const
 {
     if(!m_testBookWorker||!m_testBookWorker->isConnected())return {};
@@ -3369,7 +3396,12 @@ DiagnosticPanel::WorkshopResult DiagnosticPanel::runWorkshopTest(const QString &
 {
     WorkshopCapture capture(group,selected);
     const QString origin=EcuCommunicationLog::currentPath();
-    if(workshopCapture||origin.isEmpty()||selected<0||selected>=workshopCatalog(group).size()||!workshopReady(group))return capture.result;
+    const auto evidence=workshopEvidenceNote(group,selected);
+    if(workshopCapture||origin.isEmpty()||selected<0||selected>=workshopCatalog(group).size()||!workshopReady(group)){
+        capture.result.details.append(tbIncomplete());
+        if(!evidence.isEmpty())capture.result.details.append(evidence);
+        return capture.result;
+    }
     {
         WorkshopCaptureScope scope(&capture);
         dispatchWorkshopTest(selected,group);
@@ -3377,6 +3409,7 @@ DiagnosticPanel::WorkshopResult DiagnosticPanel::runWorkshopTest(const QString &
     const bool same=workshopLiveGroup()==group&&EcuCommunicationLog::currentPath()==origin;
     if(!same)capture.result.state=WorkshopState::Incomplete;
     if(capture.result.details.isEmpty())capture.result.details.append(tbIncomplete());
+    if(!evidence.isEmpty())capture.result.details.append(evidence);
     if(same)EcuCommunicationLog::note(QStringLiteral("Workshop automatic result group=%1 index=%2 state=%3").arg(group).arg(selected).arg(int(capture.result.state)));
     return capture.result;
 }
@@ -4380,6 +4413,8 @@ void DiagnosticPanel::runTestBookActive(int kind,const QString &title)
             const auto classification=verdict==TestBook2JSensors::Verdict::Within?
                 tb("Valeur reçue dans la plage","Received value within range","Empfangener Wert im Bereich","Valore ricevuto nell’intervallo","Valor recibido dentro del intervalo","Valor recebido dentro do intervalo","Ontvangen waarde binnen bereik","受信値は範囲内"):
                 tb("Valeur reçue hors plage : contrôler le circuit","Received value outside range: check circuit","Empfangener Wert außerhalb: Schaltung prüfen","Valore ricevuto fuori intervallo: controllare circuito","Valor recibido fuera de rango: comprobar circuito","Valor recebido fora do intervalo: verificar circuito","Ontvangen waarde buiten bereik: controleer circuit","受信値は範囲外：回路を点検");
+            // The ECU value has no proven freshness; preserve the comparison without green.
+            workshopVerdict(QStringLiteral("2J"),10,WorkshopState::Incomplete,QString::number(channel)+QStringLiteral(" : %1 µs — ").arg(charge)+classification);
             coilResults.insert(channel,tb("Bobine ","Coil ","Spule ","Bobina ","Bobina ","Bobina ","Bobine ","コイル")+QString::number(channel)+QStringLiteral(" : %1 µs — ").arg(charge)+classification);
             break;
         }
@@ -4470,6 +4505,7 @@ void DiagnosticPanel::runTestBookActive(int kind,const QString &title)
     for(auto it=coilResults.cbegin();it!=coilResults.cend();++it)summary<<it.value();
     const QString details=summary.join(QLatin1Char('\n'))+QStringLiteral("\n\n")+coilLimits+QStringLiteral("\n")+
         tb("Résultats mémorisés : âge inconnu. Ne certifient ni l’étincelle ni la réussite physique du test.","Stored results: age unknown. They certify neither spark nor physical test success.","Gespeicherte Ergebnisse: Alter unbekannt. Kein Nachweis von Funken oder physischem Testerfolg.","Risultati memorizzati: età ignota. Non certificano scintilla o esito fisico.","Resultados guardados: antigüedad desconocida. No certifican chispa ni éxito físico.","Resultados memorizados: idade desconhecida. Não certificam faísca nem sucesso físico.","Opgeslagen resultaten: ouderdom onbekend. Geen bewijs van vonk of fysieke werking.","保存結果：時期不明。火花や実作動の成功は保証しません。");
+    workshopVerdict(QStringLiteral("2J"),10,WorkshopState::Incomplete,details);
     if(!sameSession()){workshopInformation(this,title,details);return;}
     if(QMessageBox::question(this,title,details+QStringLiteral("\n\n")+retryText,
         QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;
@@ -4949,6 +4985,11 @@ void DiagnosticPanel::runTestBookCurrent(const QString &title,int fixedOutput,in
         tb("Mesure consignée, référence ou conditions insuffisantes pour conclure.","Measurement recorded, reference or conditions insufficient to conclude.","Messung protokolliert, Referenz oder Bedingungen unzureichend.","Misura registrata, riferimento o condizioni insufficienti.","Medición registrada, referencia o condiciones insuficientes.","Medição registada, referência ou condições insuficientes.","Meting geregistreerd, referentie of voorwaarden onvoldoende.","測定を記録、基準または条件不足。");
     if(workshopCapture&&workshopCapture->group==QStringLiteral("2J")){
         const int index=workshopCapture->index;
+        if(index==19&&(fixedOutput==2||fixedOutput==3)){
+            // A second fan may be required: a partial successful comparison is not a full pass.
+            const auto prior=workshopCapture->result.state;
+            workshopVerdict(QStringLiteral("2J"),19,prior==WorkshopState::Fault||verdict==Verdict::Outside?WorkshopState::Fault:WorkshopState::Incomplete,result+QStringLiteral("\n")+details);
+        }
         if((index==14&&fixedOutput<0)||(index==17&&fixedOutput==0)||(index==18&&fixedOutput==4)||
            (index==20&&fixedOutput==3)||(index==21&&fixedOutput==1)||(index==22&&fixedOutput==6))
             workshopComparison(QStringLiteral("2J"),index,verdict,result+QStringLiteral("\n")+details);
@@ -4971,6 +5012,7 @@ void DiagnosticPanel::runTestBookCurrent(const QString &title,int fixedOutput,in
             QMessageBox::Yes|QMessageBox::No|QMessageBox::Cancel,QMessageBox::Cancel);
         if(!ready()||!diagnosticFresh())return;
         EcuCommunicationLog::note(QStringLiteral("DDBR5601 %1 operator_ac_fan=%2").arg(verdict==Verdict::Outside?QStringLiteral("TESTAC1FAILED"):QStringLiteral("TESTAC")).arg(ac==QMessageBox::Yes?QStringLiteral("fitted"):ac==QMessageBox::No?QStringLiteral("absent"):QStringLiteral("unknown_or_cancelled")));
+        if(ac==QMessageBox::No)workshopComparison(QStringLiteral("2J"),19,verdict,result+QStringLiteral("\n")+details);
         if(ac==QMessageBox::Yes)runTestBookCurrent(labels.at(3)+QStringLiteral(" — DDBR5601"),3,profiles.indexOf(profile));
         return;
     }

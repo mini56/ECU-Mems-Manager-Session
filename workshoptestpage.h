@@ -316,7 +316,7 @@ private:
         auto *layout=new QVBoxLayout(&dialog);
         auto *browser=new QTextBrowser(&dialog);
         browser->setHtml(QStringLiteral("<h3>")+full.toHtmlEscaped()+QStringLiteral("</h3>")+
-            (excerpt.isEmpty()?QStringLiteral("<p>")+fallback.toHtmlEscaped()+QStringLiteral("</p>"):excerpt));
+            (excerpt.isEmpty()?QStringLiteral("<p>")+fallback.toHtmlEscaped()+QStringLiteral("</p>"):excerpt)+QStringLiteral("<p>")+DiagnosticPanel::workshopEvidenceNote(m_group,index).toHtmlEscaped()+QStringLiteral("</p>"));
         layout->addWidget(browser);
         auto *buttons=new QDialogButtonBox(QDialogButtonBox::Close,&dialog);connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);layout->addWidget(buttons);dialog.exec();
     }
