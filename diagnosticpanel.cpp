@@ -3646,7 +3646,16 @@ void DiagnosticPanel::runTestBookCurrent(const QString &title,int fixedOutput)
         "Motor parado, veículo parado, travão, ponto morto ou P. Verificar montagem e canal, carga adequada, partes móveis livres, circuito de combustível estanque, sem fontes de ignição, proteção e corte independentes. Pinça CC externa 500 A orientada e a zero num condutor. Não alterar cablagem sob tensão. Preparar registo durante impulso de cerca de um segundo.",
         "Motor uit, voertuig stil, handrem, neutraal of P. Montage en kanaal controleren, geschikte belasting, vrij van bewegende delen, brandstofcircuit lekvrij, geen ontstekingsbronnen, onafhankelijke bescherming en uitschakeling. Externe 500 A DC-stroomtang gericht en genuld om één geleider. Geen bedrading onder spanning wijzigen. Registratie voorbereiden tijdens de puls van circa één seconde.",
         "エンジン停止、車両停止、駐車ブレーキ、NまたはP。取付と出力確認、適切な負荷、可動部から離れ、燃料漏れと着火源なし、独立保護と遮断。外部500A DCクランプをゼロ調整し単一導線に正しい向きで装着。通電中の配線変更禁止。約1秒のパルス中の記録を準備。");
-    if(QMessageBox::question(this,title,precaution,QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes||!ready())return;
+    const QString relayInstruction=fixedOutput==0?QStringLiteral("\n\n")+tb(
+        "Repérer le relais de pompe sans toucher au câblage sous tension. Écouter son clic pendant la commande.",
+        "Locate the pump relay without touching live wiring. Listen for its click during activation.",
+        "Pumpenrelais lokalisieren, ohne spannungsführende Leitungen zu berühren. Beim Ansteuern auf das Klicken achten.",
+        "Individuare il relè pompa senza toccare cablaggi sotto tensione. Ascoltare il clic durante il comando.",
+        "Localizar el relé de la bomba sin tocar cables energizados. Escuchar el clic durante la activación.",
+        "Localizar o relé da bomba sem tocar cablagem sob tensão. Ouvir o clique durante a ativação.",
+        "Lokaliseer het pomprelais zonder bedrading onder spanning aan te raken. Luister tijdens aansturing naar de klik.",
+        "通電配線に触れずポンプリレーを確認。作動中のクリック音を聞く。"):QString();
+    if(QMessageBox::question(this,title,precaution+relayInstruction,QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes||!ready())return;
     const double baseline=QInputDialog::getDouble(this,title,tb("Courant avant activation (A)","Current before activation (A)","Strom vor Aktivierung (A)","Corrente prima dell'attivazione (A)","Corriente antes de activación (A)","Corrente antes da ativação (A)","Stroom vóór activering (A)","作動前電流 (A)"),0,0,500,3,&ok);
     if(!ok||!ready()||!diagnosticFresh())return;
     QDialog pending(this);pending.setWindowTitle(title);
@@ -3697,6 +3706,45 @@ void DiagnosticPanel::runTestBookCurrent(const QString &title,int fixedOutput)
         tb("Mesure consignée, référence ou conditions insuffisantes pour conclure.","Measurement recorded, reference or conditions insufficient to conclude.","Messung protokolliert, Referenz oder Bedingungen unzureichend.","Misura registrata, riferimento o condizioni insufficienti.","Medición registrada, referencia o condiciones insuficientes.","Medição registada, referência ou condições insuficientes.","Meting geregistreerd, referentie of voorwaarden onvoldoende.","測定を記録、基準または条件不足。");
     EcuCommunicationLog::note(source+QStringLiteral("DDBR6901 manual_clamp_1s output=%1 comparison=%2 ").arg(int(id)).arg(int(verdict))+details);
     QMessageBox::information(this,title,result+QStringLiteral("\n")+details);
+    if(fixedOutput!=0||verdict!=Verdict::Outside||!ready()||!diagnosticFresh())return;
+    const auto heard=QMessageBox::question(this,title,tb(
+        "As-tu entendu le clic du relais de pompe pendant le test ?",
+        "Did you hear the fuel pump relay click during the test?",
+        "War das Klicken des Kraftstoffpumpenrelais während der Prüfung hörbar?",
+        "Hai sentito il clic del relè pompa durante il test?",
+        "¿Oíste el clic del relé de la bomba durante la prueba?",
+        "Ouviste o clique do relé da bomba durante o teste?",
+        "Heb je het brandstofpomprelais tijdens de test horen klikken?",
+        "試験中に燃料ポンプリレーのクリック音を確認しましたか？"),
+        QMessageBox::Yes|QMessageBox::No|QMessageBox::Cancel,QMessageBox::Cancel);
+    if(!ready()||!diagnosticFresh()){QMessageBox::information(this,title,tbIncomplete());return;}
+    const QString branch=heard==QMessageBox::Yes?QStringLiteral("CSPUMP"):heard==QMessageBox::No?QStringLiteral("CSRELAY"):QStringLiteral("unknown");
+    EcuCommunicationLog::note(QStringLiteral("DDBR5401 operator_relay_observation=")+branch);
+    if(heard==QMessageBox::Cancel)return;
+    const QString guidance=heard==QMessageBox::Yes?tb(
+        "Clic entendu : contrôler le circuit de puissance de la pompe, son alimentation et sa masse selon le schéma. Le clic ne prouve pas la fermeture des contacts.",
+        "Click heard: check the pump power circuit, supply and ground using the wiring diagram. A click does not prove contact closure.",
+        "Klicken hörbar: Pumpenlastkreis, Versorgung und Masse laut Schaltplan prüfen. Klicken beweist keinen Kontaktschluss.",
+        "Clic udito: controllare circuito di potenza, alimentazione e massa della pompa secondo lo schema. Il clic non prova la chiusura dei contatti.",
+        "Clic oído: comprobar circuito de potencia, alimentación y masa de la bomba según el esquema. El clic no demuestra el cierre de contactos.",
+        "Clique ouvido: verificar circuito de potência, alimentação e massa da bomba segundo o esquema. O clique não prova fecho dos contactos.",
+        "Klik gehoord: controleer vermogenscircuit, voeding en massa van de pomp volgens schema. Een klik bewijst geen gesloten contacten.",
+        "クリック音あり：配線図に従いポンプ電力回路、電源、アースを点検。音だけでは接点閉鎖を証明できない。"):
+        tb("Clic non entendu : contrôler le circuit de commande du relais. L’absence de bruit ne prouve pas que le relais est défectueux.",
+        "No click heard: check the relay control circuit. No sound does not prove a defective relay.",
+        "Kein Klicken hörbar: Relaissteuerkreis prüfen. Fehlendes Geräusch beweist keinen Relaisdefekt.",
+        "Clic non udito: controllare circuito di comando del relè. L'assenza di rumore non prova un relè guasto.",
+        "Clic no oído: comprobar circuito de mando del relé. La ausencia de ruido no demuestra un relé averiado.",
+        "Clique não ouvido: verificar circuito de comando do relé. A ausência de ruído não prova avaria do relé.",
+        "Geen klik gehoord: controleer relaisstuurcircuit. Geen geluid bewijst geen defect relais.",
+        "クリック音なし：リレー制御回路を点検。無音だけではリレー故障を証明できない。");
+    if(heard==QMessageBox::Yes){QMessageBox::information(this,title,guidance);return;}
+    if(QMessageBox::question(this,title,guidance+QStringLiteral("\n\n")+tb(
+        "Ouvrir les contrôles électriques manuels LASTPOST ?","Open manual LASTPOST electrical checks?","Manuelle LASTPOST-Elektrikprüfungen öffnen?","Aprire i controlli elettrici manuali LASTPOST?","¿Abrir las comprobaciones eléctricas manuales LASTPOST?","Abrir os controlos elétricos manuais LASTPOST?","Handmatige elektrische LASTPOST-controles openen?","LASTPOST手動電気点検を開きますか？"),
+        QMessageBox::Yes|QMessageBox::No,QMessageBox::No)==QMessageBox::Yes){
+        if(!ready()||!diagnosticFresh()){QMessageBox::information(this,title,tbIncomplete());return;}
+        testBookLastPost(this,title,origin,QStringLiteral("DDBR5401 CSRELAY"));
+    }
 }
 void DiagnosticPanel::runTestBookElectrical(int kind,const QString &title)
 {
