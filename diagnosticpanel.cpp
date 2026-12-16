@@ -2909,12 +2909,84 @@ void DiagnosticPanel::runTestBookSensor()
         tb("Test du capteur d’arbre à cames","Camshaft sensor test","Nockenwellensensortest","Test sensore albero a camme","Prueba sensor árbol de levas","Teste sensor árvore de cames","Nokkenassensortest","カムシャフトセンサーテスト")+QStringLiteral(" — DDBR5300"),
         tb("Moteur pas-à-pas : circuit électrique","Stepper motor: electrical circuit","Schrittmotor: Stromkreis","Motorino passo-passo: circuito elettrico","Motor paso a paso: circuito eléctrico","Motor passo a passo: circuito elétrico","Stappenmotor: elektrisch circuit","ステッパーモーター：電気回路")+QStringLiteral(" — DDBR9200"),
         tb("Mise en température moteur","Engine warm-up","Motorwarmlauf","Riscaldamento motore","Calentamiento del motor","Aquecimento do motor","Motor opwarmen","エンジン暖機")+QStringLiteral(" — DDBR4301"),
-        tb("Cycle contact OFF 10 secondes","Ignition OFF cycle 10 seconds","Zündung AUS 10 Sekunden","Quadro OFF 10 secondi","Contacto OFF 10 segundos","Ignição OFF 10 segundos","Contact UIT 10 seconden","イグニッションOFF 10秒")+QStringLiteral(" — DDBR3908")};
+        tb("Cycle contact OFF 10 secondes","Ignition OFF cycle 10 seconds","Zündung AUS 10 Sekunden","Quadro OFF 10 secondi","Contacto OFF 10 segundos","Ignição OFF 10 segundos","Contact UIT 10 seconden","イグニッションOFF 10秒")+QStringLiteral(" — DDBR3908"),
+        tb("Orientation des défauts de capteurs","Sensor fault guidance","Sensorfehler-Hilfe","Guida guasti sensori","Orientación de fallos de sensores","Orientação de falhas de sensores","Sensorstoringsadvies","センサー故障案内")+QStringLiteral(" — DDBR3600")};
     bool chosen=false;
     const auto choice=QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
     if(!chosen)return;
     const int kind=choices.indexOf(choice);
     if(kind<0)return;
+    if(kind==27){
+        // DDBR3600 ACTFAULT/INTFAULT/CORRSERV. Use independently established
+        // 61/19 bit roles; the original TestBook branch predicates are not decoded.
+        const QString origin=EcuCommunicationLog::currentPath();
+        const auto ready=[&](){return m_testBookWorker&&m_testBookWorker->isConnected()&&
+            m_testBookWorker->ecuFamily()==MemsEcuFamily::Mems2J&&m_showing2J&&
+            m_structuredEcuName==QStringLiteral("MEMS 2J")&&diagnosticFresh()&&
+            EcuCommunicationLog::currentPath()==origin;};
+        if(!ready())return;
+        const QStringList names{
+            tb("MAP","MAP","MAP","MAP","MAP","MAP","MAP","MAP"),
+            tb("Air admission","Intake air","Ansaugluft","Aria aspirata","Aire admisión","Ar de admissão","Inlaatlucht","吸気温"),
+            tb("Papillon","Throttle","Drosselklappe","Farfalla","Mariposa","Borboleta","Gasklep","スロットル"),
+            tb("Liquide de refroidissement","Coolant","Kühlmittel","Refrigerante","Refrigerante","Líquido de arrefecimento","Koelvloeistof","冷却水"),
+            tb("Lambda banc 1","Oxygen bank 1","Lambda Bank 1","Lambda bancata 1","Lambda banco 1","Lambda banco 1","Lambda bank 1","O2バンク1"),
+            tb("Lambda banc 2","Oxygen bank 2","Lambda Bank 2","Lambda bancata 2","Lambda banco 2","Lambda banco 2","Lambda bank 2","O2バンク2"),
+            tb("Température carburant","Fuel temperature","Kraftstofftemperatur","Temperatura carburante","Temperatura combustible","Temperatura combustível","Brandstoftemperatuur","燃料温"),
+            tb("Température huile","Oil temperature","Öltemperatur","Temperatura olio","Temperatura aceite","Temperatura óleo","Olietemperatuur","油温"),
+            tb("Température extérieure","Ambient air temperature","Außentemperatur","Temperatura esterna","Temperatura exterior","Temperatura exterior","Buitentemperatuur","外気温")};
+        const int low[]={5,5,5,4,5,5,4,4,4};
+        const unsigned masks[]={1,2,4,4,16,32,8,16,64};
+        bool confirmed=false;
+        const QString selected=QInputDialog::getItem(this,choice,
+            tb("Choisir le circuit du défaut","Select fault circuit","Fehlerstromkreis wählen","Selezionare circuito guasto","Elegir circuito del fallo","Selecionar circuito da falha","Kies storingscircuit","故障回路を選択"),names,0,false,&confirmed);
+        const int i=names.indexOf(selected);
+        if(!confirmed||i<0||!ready())return;
+        const auto values=m_mems2jValues;
+        const auto now=QDateTime::currentMSecsSinceEpoch();
+        const auto receipt=Mems2JProtocol::faultReportReceipt(values,now);
+        const auto packet=MemsStructuredSample::diagnosticPayload(values.value(QStringLiteral("faults_raw")));
+        const auto bits=Mems2JProtocol::faultComponents(packet).value(Mems2JProtocol::analogFaultComponent(low[i],masks[i]));
+        bool present=false,historical=false,detected=false,missing=bits.isEmpty();
+        for(const auto &bit:bits){
+            using Role=Mems2JProtocol::FaultBitRole;
+            using State=Mems2JProtocol::FaultBitState;
+            if(bit.state==State::Unavailable){missing=true;continue;}
+            if(bit.state!=State::Set)continue;
+            if(bit.role==Role::Present)present=true;
+            else if(bit.role==Role::Historical)historical=true;
+            else if(bit.role==Role::Detected)detected=true;
+        }
+        const bool current=receipt.current&&receipt.complete&&!missing;
+        const QString state=!current?QStringLiteral("incomplete"):
+            present?QStringLiteral("present"):detected?QStringLiteral("detected_only"):
+            historical?QStringLiteral("historical_only"):QStringLiteral("no_documented_fault");
+        if(!origin.isEmpty()&&EcuCommunicationLog::currentPath()==origin)
+            EcuCommunicationLog::note(QStringLiteral("DDBR3600 host guidance component=%1 state=%2 history=%3 detected=%4")
+                .arg(Mems2JProtocol::analogFaultComponent(low[i],masks[i]),state)
+                .arg(historical?1:0).arg(detected?1:0));
+        if(!current||(!present&&detected)||(!present&&!historical)){
+            QMessageBox::information(this,choice,selected+QStringLiteral("\n\n")+
+                (!current?tb("Lecture DTC actuelle complète requise. Aucun diagnostic conclu.","A current complete DTC read is required. No diagnosis concluded.","Aktuelle vollständige DTC-Lesung erforderlich. Keine Diagnose.","Serve lettura DTC attuale completa. Nessuna diagnosi.","Se requiere lectura DTC actual completa. Sin diagnóstico.","É necessária leitura DTC atual completa. Sem diagnóstico.","Actuele volledige DTC-uitlezing vereist. Geen diagnose.","現在の完全なDTC読取りが必要。診断未確定。"):
+                 detected?tb("Détection mémorisée : état actif ou intermittent non établi.","Latched detection: active or intermittent state not established.","Gespeicherte Erkennung: aktiv oder sporadisch nicht geklärt.","Rilevazione memorizzata: stato attivo o intermittente non accertato.","Detección registrada: estado activo o intermitente no establecido.","Deteção registada: estado ativo ou intermitente não estabelecido.","Opgeslagen detectie: actief of intermitterend niet vastgesteld.","記録済み検出：現在故障か間欠故障か未確定。"):
+                 tb("Aucun défaut documenté reçu pour ce circuit. Cela ne prouve pas son bon fonctionnement.","No documented fault received for this circuit. This does not prove correct operation.","Kein dokumentierter Fehler für diesen Stromkreis empfangen. Kein Funktionsnachweis.","Nessun guasto documentato ricevuto. Non prova il funzionamento.","No se recibió fallo documentado. No demuestra el funcionamiento.","Nenhuma falha documentada recebida. Não comprova funcionamento.","Geen gedocumenteerde storing ontvangen. Geen bewijs van werking.","該当の記録済み故障なし。正常動作の証明ではない。")));
+            return;
+        }
+        if(!present){
+            QMessageBox::information(this,choice,selected+QStringLiteral("\n\n")+
+                tb("Historique seul (orientation INTFAULT) : moteur arrêté, alimentation isolée avant débranchement. Contrôler verrouillage, engagement des contacts, corrosion, saleté, courts-circuits et dommages des connecteurs et du faisceau. L'intermittence n'est pas prouvée par une seule lecture.","History only (INTFAULT guidance): engine stopped, isolate power before unplugging. Inspect connector locking, pin seating, corrosion, dirt, shorts and harness damage. One read does not prove intermittency.","Nur Historie (INTFAULT-Hilfe): Motor aus, Versorgung vor Abstecken trennen. Verriegelung, Kontaktsitz, Korrosion, Schmutz, Kurzschlüsse und Kabelschäden prüfen. Eine Lesung beweist keinen sporadischen Fehler.","Solo storico (guida INTFAULT): motore spento, isolare alimentazione prima di scollegare. Controllare blocchi, contatti, corrosione, sporco, corti e cablaggio. Una lettura non prova intermittenza.","Solo histórico (orientación INTFAULT): motor parado, aislar alimentación antes de desconectar. Revisar cierres, terminales, corrosión, suciedad, cortos y cableado. Una lectura no prueba intermitencia.","Só histórico (orientação INTFAULT): motor parado, isolar alimentação antes de desligar. Verificar travas, contactos, corrosão, sujidade, curtos e cablagem. Uma leitura não prova intermitência.","Alleen historie (INTFAULT-advies): motor uit, voeding isoleren vóór losnemen. Controleer sluiting, contacten, corrosie, vuil, kortsluiting en kabelschade. Eén uitlezing bewijst geen intermitterende storing.","履歴のみ（INTFAULT案内）：エンジン停止、電源を遮断してから外す。ロック、端子、腐食、汚れ、短絡、配線損傷を点検。一度の読取りでは間欠故障を証明しない。"));
+            return;
+        }
+        if(i>=4){
+            QMessageBox::information(this,choice,selected+QStringLiteral("\n\n")+
+                tb("Défaut présent. DDBR7999 : contrôle détaillé non disponible dans ce TestBook.","Present fault. DDBR7999: detailed check unavailable in this TestBook.","Aktiver Fehler. DDBR7999: Detailprüfung in diesem TestBook nicht verfügbar.","Guasto presente. DDBR7999: controllo dettagliato non disponibile in questo TestBook.","Fallo presente. DDBR7999: comprobación detallada no disponible en este TestBook.","Falha presente. DDBR7999: verificação detalhada indisponível neste TestBook.","Actieve storing. DDBR7999: detailcontrole niet beschikbaar in dit TestBook.","現在故障。DDBR7999：このTestBookでは詳細点検不可。"));
+            return;
+        }
+        if(QMessageBox::question(this,choice,selected+QStringLiteral("\n\n")+
+            tb("Défaut présent. Moteur arrêté, véhicule immobilisé. Ouvrir les contrôles électriques manuels LASTPOST pour ce circuit ?","Present fault. Engine stopped, vehicle stationary. Open manual LASTPOST electrical checks for this circuit?","Aktiver Fehler. Motor aus, Fahrzeug steht. Manuelle LASTPOST-Elektrikprüfung für diesen Stromkreis öffnen?","Guasto presente. Motore spento, veicolo fermo. Aprire controlli elettrici manuali LASTPOST per questo circuito?","Fallo presente. Motor parado, vehículo inmóvil. ¿Abrir controles eléctricos manuales LASTPOST para este circuito?","Falha presente. Motor parado, veículo imobilizado. Abrir verificações elétricas manuais LASTPOST deste circuito?","Actieve storing. Motor uit, voertuig stil. Handmatige LASTPOST-elektrische controles voor dit circuit openen?","現在故障。エンジン停止、車両固定。この回路のLASTPOST手動電気点検を開く？"),QMessageBox::Yes|QMessageBox::No,QMessageBox::No)==QMessageBox::Yes&&ready())
+            testBookLastPost(this,selected,origin,QStringLiteral("DDBR3600 ")+Mems2JProtocol::analogFaultComponent(low[i],masks[i]));
+        return;
+    }
     if(kind==26){runTestBookSwitch(true,choice,true);return;}
     if(kind==24){runTestBookStepperCircuit(this,choice,EcuCommunicationLog::currentPath());return;}
     if(kind==25){
