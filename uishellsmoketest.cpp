@@ -13,6 +13,7 @@
 #include "tooltipbubblemanager.h"
 #include "expert/IaMemsService.h"
 #include "diagnosticpanel.h"
+#include "workshoptestpage.h"
 #include "faulttextpresentation.h"
 #include "rawpage.h"
 #include <QTextEdit>
@@ -1141,14 +1142,26 @@ bool verifyUi(MainWindow &window)
     }
 
 
-    // The ECU / ROSCO owner is restored byte-for-byte to SESSION 194.
-    // In particular its single hexadecimal output must remain read-only,
-    // and the misplaced SESSION 195 notepad must no longer be here.
-    QWidget *roscoPage=actualPage(tabs->widget(9));
+    // Phase 1: the former ROSCO rank contains the new presentation and the
+    // original technical controls. No second diagnostic panel or worker.
+    QWidget *workshopPage=actualPage(tabs->widget(9));
+    auto *sections=workshopPage?workshopPage->findChild<QTabWidget*>(QStringLiteral("workshopSections")):nullptr;
+    auto *repair=sections?dynamic_cast<WorkshopTestPage*>(sections->widget(0)):nullptr;
+    QWidget *roscoPage=workshopPage?workshopPage->findChild<QWidget*>(QStringLiteral("workshopRoscoProtocol")):nullptr;
     QTextEdit *roscoOutput=roscoPage?roscoPage->findChild<QTextEdit*>():nullptr;
-    ok=check(roscoPage && roscoOutput && roscoOutput->isReadOnly() &&
-             !roscoPage->findChild<QGroupBox*>(QStringLiteral("ecuRoscoNotesBox")),
-             "ECU ROSCO must retain the read-only SESSION 194 session panel") && ok;
+    ok=check(sections&&sections->count()==2&&repair&&roscoPage&&roscoOutput&&roscoOutput->isReadOnly()&&
+             !roscoPage->findChild<QGroupBox*>(QStringLiteral("ecuRoscoNotesBox"))&&
+             window.findChildren<DiagnosticPanel*>().size()==1,
+             "Workshop and original ROSCO controls share stable navigation and one panel")&&ok;
+    for(const auto &group:{QStringLiteral("legacy"),QStringLiteral("2J"),QStringLiteral("3")}){
+        const auto catalogue=DiagnosticPanel::workshopCatalog(group);
+        const int expected=group==QStringLiteral("legacy")?27:group==QStringLiteral("2J")?35:6;
+        bool valid=catalogue.size()==expected;
+        for(int i=0;i<catalogue.size();++i)valid=valid&&!catalogue.at(i).isEmpty()&&WorkshopTestPage::category(group,i)>0;
+        ok=check(valid,"Workshop catalogue retains every test and a stable category")&&ok;
+    }
+    auto *workshopRun=repair?repair->findChild<QPushButton*>(QStringLiteral("workshopRunTest")):nullptr;
+    ok=check(workshopRun&&!workshopRun->isEnabled(),"Workshop cannot launch ECU tests offline")&&ok;
 
     QWidget *otherPage=window.findChild<QWidget*>(QStringLiteral("other_ecus_tab"));
     QFrame *rc5Panel=window.findChild<QFrame*>(QStringLiteral("otherEcusAirbagRc5"));
@@ -2426,7 +2439,7 @@ bool verifyUi(MainWindow &window)
         for (int i=0;i<17;i++) {
             ok=check(navigation->item(i)->text()==tabs->tabText(i),
                      "Sidebar and page titles disagree in selected language") && ok;
-            ok=check(tabs->tabText(i)==(i==16?QString(I18n::text(19000)).replace(QStringLiteral("1.9"),QStringLiteral("2J")):I18n::text(officialTitleKeys[i])),
+            ok=check(tabs->tabText(i)==(i==9?DiagnosticPanel::workshopTitle():i==16?QString(I18n::text(19000)).replace(QStringLiteral("1.9"),QStringLiteral("2J")):I18n::text(officialTitleKeys[i])),
                      "Page title does not match selected SESSION language") && ok;
         }
         QWidget *adjust = window.findChild<QWidget*>(QStringLiteral("settingsAdjust"));
@@ -3661,7 +3674,7 @@ int runUiShellSmokeTest(QApplication &app)
                     mainTabs->setCurrentIndex(otherIndex);
                     preview=preview&&worker->acquisitionNeeds2J()!=Mems2JAcquisition::Overview;
                     // Real installed pages, not an artificial page index.
-                    for(const char *name:{"database_tab","usb_cable_diagnostic_tab","other_ecus_tab","ecu_rosco_tab","ECU","mems19_test_tab"}){
+                    for(const char *name:{"database_tab","usb_cable_diagnostic_tab","other_ecus_tab","ECU","mems19_test_tab"}){
                         auto *target=window.findChild<QWidget*>(QString::fromLatin1(name));
                         int index=-1;
                         for(int i=0;i<mainTabs->count();++i){
@@ -3672,7 +3685,18 @@ int runUiShellSmokeTest(QApplication &app)
                         if(index>=0){mainTabs->setCurrentIndex(index);
                             preview=preview&&worker->acquisitionNeeds2J()==Mems2JAcquisition::PassivePage;}
                     }
-                    auto *test2J=window.findChild<QWidget*>(QStringLiteral("mems2j_test_tab"));
+                    auto *workshopSections=window.findChild<QTabWidget*>(QStringLiteral("workshopSections"));
+                     preview=preview&&workshopSections&&mainTabs->count()>9;
+                     if(workshopSections&&mainTabs->count()>9){
+                         const int previousSection=workshopSections->currentIndex();
+                         mainTabs->setCurrentIndex(9);
+                         workshopSections->setCurrentIndex(0);
+                         preview=preview&&worker->acquisitionNeeds2J()==Mems2JAcquisition::Workshop;
+                         workshopSections->setCurrentIndex(1);
+                         preview=preview&&worker->acquisitionNeeds2J()==Mems2JAcquisition::PassivePage;
+                         workshopSections->setCurrentIndex(previousSection);
+                     }
+                     auto *test2J=window.findChild<QWidget*>(QStringLiteral("mems2j_test_tab"));
                     int testIndex=-1;
                     for(int i=0;i<mainTabs->count();++i){auto *candidate=mainTabs->widget(i);
                         if(candidate&&test2J&&(candidate==test2J||candidate->isAncestorOf(test2J))){testIndex=i;break;}}
