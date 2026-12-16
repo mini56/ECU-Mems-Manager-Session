@@ -6131,6 +6131,23 @@ int main(int argc, char **argv)
             ok&=require(constructorCrankRaw(sample,QDateTime::currentMSecsSinceEpoch(),a,b,seq)&&
                 a==((raw&2)?1:0)&&b==((raw&4)?1:0),"DDBR5305 4051/4052 exact raw masks");
         }
+        // DDBR5300: global 4050 is the raw bit, not inverted primary_sync.
+        for(int raw=0;raw<8;++raw){
+            QVariantMap sample;
+            const auto start=QDateTime::currentMSecsSinceEpoch();
+            decodeMeasurement(0x14,QByteArray::fromHex("611410"),&sample);
+            decodeMeasurement(0x09,QByteArray::fromHex("61090384"),&sample);
+            QByteArray packet=QByteArray::fromHex("611100");packet[2]=char(raw);
+            decodeMeasurement(0x11,packet,&sample);
+            int cam=-1;double rpm=0;
+            const auto now=QDateTime::currentMSecsSinceEpoch();
+            ok&=require(constructorCamCycle(sample,now,0,start,cam,rpm)&&cam==(raw&1)&&rpm==900,
+                "DDBR5300: fresh 4050 raw bit and running RPM");
+            ok&=require(!constructorCamCycle(sample,now,sample.value("_receipt_sequence").toULongLong(),start,cam,rpm),
+                "DDBR5300: pre-test sample rejected");
+            decodeMeasurement(0x09,QByteArray::fromHex("61090000"),&sample);
+            ok&=require(!constructorCamCycle(sample,now,0,start,cam,rpm),"DDBR5300: stopped or nonconsecutive cycle rejected");
+        }
         for(int raw=0;raw<256;++raw){
             QVariantMap result;QByteArray packet=QByteArray::fromHex("73c800");packet[2]=char(raw);
             const auto expected=raw==0?"TESTPASSED":raw==1?"ROMFAULT":raw==4?"ADCFAULT":raw==5?"BOTHFAULTS":"DISPFAULT";

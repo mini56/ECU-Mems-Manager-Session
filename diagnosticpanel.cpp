@@ -2856,12 +2856,69 @@ void DiagnosticPanel::runTestBookSensor()
         tb("Ventilateur 1 : courant","Fan 1: current","Lüfter 1: Strom","Ventola 1: corrente","Ventilador 1: corriente","Ventilador 1: corrente","Ventilator 1: stroom","ファン1電流")+QStringLiteral(" — DDBR5601"),
         tb("Ventilateur 2 : courant","Fan 2: current","Lüfter 2: Strom","Ventola 2: corrente","Ventilador 2: corriente","Ventilador 2: corrente","Ventilator 2: stroom","ファン2電流")+QStringLiteral(" — DDBR5601"),
         tb("Embrayage climatisation : courant","A/C clutch: current","Klimakupplung: Strom","Frizione climatizzatore: corrente","Embrague del aire acondicionado: corriente","Embraiagem do ar condicionado: corrente","Aircokoppeling: stroom","エアコンクラッチ電流")+QStringLiteral(" — DDBR5602"),
-        tb("Relais régulateur : mesure externe","Cruise relay: external measurement","Tempomatrelais: externe Messung","Relè cruise control: misura esterna","Relé del control de crucero: medida externa","Relé do controlo de cruzeiro: medição externa","Cruiserelais: externe meting","クルーズリレー：外部測定")+QStringLiteral(" — DDBR5604")};
+        tb("Relais régulateur : mesure externe","Cruise relay: external measurement","Tempomatrelais: externe Messung","Relè cruise control: misura esterna","Relé del control de crucero: medida externa","Relé do controlo de cruzeiro: medição externa","Cruiserelais: externe meting","クルーズリレー：外部測定")+QStringLiteral(" — DDBR5604"),
+        tb("Test du capteur d’arbre à cames","Camshaft sensor test","Nockenwellensensortest","Test sensore albero a camme","Prueba sensor árbol de levas","Teste sensor árvore de cames","Nokkenassensortest","カムシャフトセンサーテスト")+QStringLiteral(" — DDBR5300")};
     bool chosen=false;
     const auto choice=QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
     if(!chosen)return;
     const int kind=choices.indexOf(choice);
     if(kind<0)return;
+    if(kind==23){
+        auto *worker=m_testBookWorker;
+        const QString origin=EcuCommunicationLog::currentPath();
+        const auto ready=[&](){return worker&&worker->isConnected()&&worker->ecuFamily()==MemsEcuFamily::Mems2J&&
+            worker->diagnosticMode()==MemsDiagnosticMode::Normal&&m_showing2J&&
+            m_structuredEcuName==QStringLiteral("MEMS 2J")&&EcuCommunicationLog::currentPath()==origin&&diagnosticFresh();};
+        if(!ready())return;
+        const QString instruction=tb(
+            "Véhicule immobilisé, frein serré, point mort ou P, zone ventilée. Faire tourner le moteur au ralenti, sans conduire. Confirmer pour lire le signal du capteur d’arbre à cames.",
+            "Vehicle stationary, parking brake, neutral or P, ventilated area. Run the engine at idle; do not drive. Confirm to read the camshaft sensor signal.",
+            "Fahrzeug steht, Feststellbremse, Leerlauf oder P, belüftet. Motor im Leerlauf laufen lassen, nicht fahren. Zum Lesen des Nockenwellensignals bestätigen.",
+            "Veicolo fermo, freno, folle o P, zona ventilata. Motore al minimo, non guidare. Confermare per leggere il segnale del sensore albero a camme.",
+            "Vehículo inmóvil, freno, punto muerto o P, zona ventilada. Motor al ralentí, no conducir. Confirmar para leer la señal del árbol de levas.",
+            "Veículo parado, travão, ponto morto ou P, zona ventilada. Motor ao ralenti, não conduzir. Confirmar para ler o sinal da árvore de cames.",
+            "Voertuig stil, handrem, neutraal of P, ventilatie. Motor stationair, niet rijden. Bevestig om het nokkenassignaal te lezen.",
+            "車両停止、駐車ブレーキ、NまたはP、換気。アイドル運転、走行禁止。カムシャフト信号を読むには確認。");
+        if(QMessageBox::question(this,choice,instruction,QMessageBox::Ok|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Ok||!ready())return;
+        const auto baseline=worker->mems2jValues().value(QStringLiteral("_receipt_sequence")).toULongLong();
+        const auto startedAt=QDateTime::currentMSecsSinceEpoch();
+        const int scope=Mems2JAcquisition::WorkshopCrank;
+        const int prior=worker->acquisitionNeeds2J();
+        QDialog pending(this);pending.setWindowTitle(choice);
+        QVBoxLayout layout(&pending);
+        QLabel label(instruction,&pending);label.setWordWrap(true);layout.addWidget(&label);
+        QDialogButtonBox buttons(QDialogButtonBox::Cancel,&pending);layout.addWidget(&buttons);
+        connect(&buttons,&QDialogButtonBox::rejected,&pending,&QDialog::reject);
+        int value=-1;double rpm=0;bool captureActive=true;
+        const auto abort=[&](){if(captureActive)pending.reject();};
+        connect(worker,&MEMSInterface::readError,&pending,abort,Qt::QueuedConnection);
+        connect(worker,&MEMSInterface::disconnected,&pending,abort,Qt::QueuedConnection);
+        connect(worker,&MEMSInterface::structuredDiagnosticReceipt,&pending,
+            [&](const QVariantMap &values,const QString &family,const QStringList &){
+                if(!captureActive||value>=0||family!=QStringLiteral("MEMS2J")||!ready()||worker->acquisitionNeeds2J()!=scope)return;
+                const auto t=values.value(QStringLiteral("_cycle_received_at")).toLongLong();
+                if(t<startedAt)return;
+                if(constructorCamCycle(values,QDateTime::currentMSecsSinceEpoch(),baseline,startedAt,value,rpm))pending.accept();
+            },Qt::QueuedConnection);
+        QTimer timer;timer.setInterval(100);QElapsedTimer elapsed;elapsed.start();
+        connect(&timer,&QTimer::timeout,&pending,[&](){
+            if(!ready()||worker->acquisitionNeeds2J()!=scope||elapsed.elapsed()>15000)pending.reject();
+        });
+        worker->set2JAcquisitionScope(scope,false);
+        timer.start();const int outcome=pending.exec();timer.stop();captureActive=false;
+        const bool sameScope=worker->acquisitionNeeds2J()==scope;
+        const bool complete=outcome==QDialog::Accepted&&value>=0&&ready()&&sameScope;
+        if(sameScope)worker->set2JAcquisitionScope(prior,false);
+        if(!complete){QMessageBox::information(this,choice,tbIncomplete());return;}
+        const QString state=value==0?
+            tb("Synchronisation indiquée par l’ECU.","Synchronization indicated by ECU.","Synchronisation vom ECU gemeldet.","Sincronizzazione indicata dalla ECU.","Sincronización indicada por la ECU.","Sincronização indicada pela ECU.","Synchronisatie gemeld door ECU.","ECUは同期を示しています。"):
+            tb("Absence de synchronisation indiquée par l’ECU : contrôler le signal et le circuit.","ECU indicates no synchronization: check signal and circuit.","ECU meldet fehlende Synchronisation: Signal und Stromkreis prüfen.","ECU indica assenza di sincronizzazione: controllare segnale e circuito.","ECU indica falta de sincronización: comprobar señal y circuito.","ECU indica ausência de sincronização: verificar sinal e circuito.","ECU meldt geen synchronisatie: controleer signaal en circuit.","ECUは同期なしを示しています。信号と回路を点検。");
+        const QString limit=tb("Observation du signal uniquement, pas de verdict physique sur le capteur.","Signal observation only, no physical sensor verdict.","Nur Signalbeobachtung, kein physisches Sensorurteil.","Solo osservazione del segnale, nessun verdetto fisico sul sensore.","Solo observación de señal, sin veredicto físico del sensor.","Apenas observação do sinal, sem veredicto físico do sensor.","Alleen signaalobservatie, geen fysiek sensoroordeel.","信号観察のみ。センサー自体の判定ではありません。");
+        const QString details=QStringLiteral("DDBR5300 / DDBR3906 | 4050=%1 | RPM=%2").arg(value).arg(rpm);
+        EcuCommunicationLog::note(details+QStringLiteral(" observation_only"));
+        QMessageBox::information(this,choice,state+QStringLiteral("\n")+limit+QStringLiteral("\n")+details);
+        return;
+    }
     if(kind==22){
         // DDBR5604: retain the independent external comparison, or use the proven
         // AA bounded transaction on an isolated bench. Never a road test.

@@ -94,6 +94,27 @@ inline bool constructorCrankRaw(const QVariantMap &v,qint64 now,int &id4051,int 
     id4051=(quint8(p.at(2))&2u)?1:0;id4052=(quint8(p.at(2))&4u)?1:0;
     return true;
 }
+// DDBR3906 global 4050: DAVP0046 descriptor 49, group 11, data byte
+// zero, mask 01. Use a fresh consecutive stopped/cranking-state, RPM,
+// synchronization cycle. The 600 rpm qualification is a host adaptation.
+inline bool constructorCamCycle(const QVariantMap &v,qint64 now,qulonglong baseline,qint64 startedAt,int &id4050,double &rpmValue){
+    Reading started,rpm,sync;
+    if(!reading(v,QStringLiteral("engine_started"),now,started)||
+       !reading(v,QStringLiteral("rpm"),now,rpm)||
+       !reading(v,QStringLiteral("primary_sync"),now,sync))return false;
+    const auto sources=v.value(QStringLiteral("_measurement_sources")).toMap();
+    if(started.value!=1||rpm.value<600||started.sequence<=baseline||
+       started.at<startedAt||rpm.at<startedAt||sync.at<startedAt||
+       rpm.sequence!=started.sequence+1||sync.sequence!=rpm.sequence+1||
+       sources.value(QStringLiteral("engine_started")).toUInt()!=0x14u||
+       sources.value(QStringLiteral("rpm")).toUInt()!=0x09u||
+       sources.value(QStringLiteral("primary_sync")).toUInt()!=0x11u)return false;
+    const auto packet=v.value(QStringLiteral("_measurement_packets")).toMap().value(QStringLiteral("11")).toByteArray();
+    const auto seq=v.value(QStringLiteral("_measurement_packets_sequence")).toMap().value(QStringLiteral("11")).toULongLong();
+    if(packet.size()<3||quint8(packet.at(0))!=0x61||quint8(packet.at(1))!=0x11||seq!=sync.sequence)return false;
+    id4050=(quint8(packet.at(2))&1u)?1:0;
+    rpmValue=rpm.value;return true;
+}
 // Independent live-signal observation; never equate it with the original
 // constructor branch names.
 enum class CrankVerdict { Incomplete, NoSpeed, NoPrimarySync, SyncLossObserved, SyncObserved, SpeedOnly };
