@@ -3159,7 +3159,8 @@ void DiagnosticPanel::runTestBookSensor()
         tb("Diagnostic guidé : sélection manuelle","Guided diagnostics: manual selection","Geführte Diagnose: manuelle Auswahl","Diagnosi guidata: selezione manuale","Diagnóstico guiado: selección manual","Diagnóstico guiado: seleção manual","Geleide diagnose: handmatige selectie","ガイド診断：手動選択")+QStringLiteral(" — DDBR8002"),
         tb("Références constructeur par motorisation","Manufacturer references by engine","Herstellerreferenzen nach Motor","Riferimenti costruttore per motore","Referencias del fabricante por motor","Referências do fabricante por motor","Fabrieksreferenties per motor","エンジン別メーカー基準")+QStringLiteral(" — DDBR3902"),
         tb("Contrôle moteur tournant et synchronisation","Running engine and synchronization check","Motorlauf und Synchronisation prüfen","Controllo motore in moto e sincronizzazione","Control de motor en marcha y sincronización","Controlo motor em funcionamento e sincronização","Motorloop en synchronisatie controleren","エンジン運転・同期点検")+QStringLiteral(" — DDBR3906"),
-        tb("Diagnostic des sous-systèmes","Subsystem diagnostics","Teilsystemdiagnose","Diagnostica sottosistemi","Diagnóstico de subsistemas","Diagnóstico de subsistemas","Deelsysteemdiagnose","サブシステム診断")+QStringLiteral(" — DDBR2907")};
+        tb("Diagnostic des sous-systèmes","Subsystem diagnostics","Teilsystemdiagnose","Diagnostica sottosistemi","Diagnóstico de subsistemas","Diagnóstico de subsistemas","Deelsysteemdiagnose","サブシステム診断")+QStringLiteral(" — DDBR2907"),
+        tb("Parcours guidé moteur chaud","Guided warm-engine sequence","Geführter Warmlauf-Prüfablauf","Percorso guidato motore caldo","Secuencia guiada motor caliente","Sequência guiada motor quente","Begeleide warmmotorprocedure","暖機ガイド手順")+QStringLiteral(" — DDBR2907 / 3906 / 4301")};
     bool chosen=false;
     auto choice=QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
     if(!chosen)return;
@@ -3297,18 +3298,19 @@ void DiagnosticPanel::runTestBookSensor()
     }
     if(kind==26){runTestBookSwitch(true,choice,true);return;}
     if(kind==24){runTestBookStepperCircuit(this,choice,EcuCommunicationLog::currentPath());return;}
-    if(kind==25){
+    const auto warmup=[&](const QString &choice,int profileIndex)->bool{
         auto *worker=m_testBookWorker;
         const QString origin=EcuCommunicationLog::currentPath();
         const auto ready=[&](){return worker&&worker->isConnected()&&worker->ecuFamily()==MemsEcuFamily::Mems2J&&
             worker->diagnosticMode()==MemsDiagnosticMode::Normal&&m_showing2J&&
             m_structuredEcuName==QStringLiteral("MEMS 2J")&&EcuCommunicationLog::currentPath()==origin&&diagnosticFresh();};
-        if(!ready())return;
+        if(!ready())return false;
         const QStringList profiles{QStringLiteral("Mini"),QStringLiteral("PR3 / R3R8"),QStringLiteral("R17 KV6")};
         bool confirmed=false;
-        const auto vehicle=QInputDialog::getItem(this,choice,tb("Véhicule réel","Actual vehicle","Tatsächliches Fahrzeug","Veicolo effettivo","Vehículo real","Veículo real","Werkelijk voertuig","実車"),profiles,0,false,&confirmed);
+        if(profileIndex>=profiles.size())return false;
+        const auto vehicle=profileIndex>=0?(confirmed=true,profiles.at(profileIndex)):QInputDialog::getItem(this,choice,tb("Véhicule réel","Actual vehicle","Tatsächliches Fahrzeug","Veicolo effettivo","Vehículo real","Veículo real","Werkelijk voertuig","実車"),profiles,0,false,&confirmed);
         int coolantTarget=0,oilTarget=0;
-        if(!confirmed||!ready()||!warmupTargets(profiles.indexOf(vehicle),coolantTarget,oilTarget))return;
+        if(!confirmed||!ready()||!warmupTargets(profiles.indexOf(vehicle),coolantTarget,oilTarget))return false;
         const QString instruction=tb(
             "Véhicule immobilisé, frein serré, point mort ou P, local ventilé. Laisser tourner au ralenti, surveiller la température réelle et arrêter en cas d’anomalie. Aucun forçage ECU. Annuler à tout moment.",
             "Vehicle stationary, parking brake, neutral or P, ventilated area. Let the engine idle, monitor actual temperature and stop if abnormal. No ECU override. Cancel at any time.",
@@ -3318,7 +3320,7 @@ void DiagnosticPanel::runTestBookSensor()
             "Veículo parado, travão, N ou P, zona ventilada. Deixar ao ralenti, vigiar temperatura real e parar se houver anomalia. Sem forçamento ECU. Cancelável.",
             "Voertuig stil, handrem, N of P, ventilatie. Stationair laten draaien, werkelijke temperatuur bewaken en stoppen bij afwijking. Geen ECU-forcering. Annuleerbaar.",
             "車両固定、駐車ブレーキ、NまたはP、換気。アイドル運転し実温度を監視、異常時停止。ECU強制作動なし。いつでも中止可能。");
-        if(QMessageBox::question(this,choice,instruction,QMessageBox::Ok|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Ok||!ready())return;
+        if(QMessageBox::question(this,choice,instruction,QMessageBox::Ok|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Ok||!ready())return false;
         const auto baseline=worker->mems2jValues().value("_receipt_sequence").toULongLong();
         const auto startedAt=QDateTime::currentMSecsSinceEpoch();
         const int scope=Mems2JAcquisition::WorkshopWarmup,prior=worker->acquisitionNeeds2J();
@@ -3390,17 +3392,16 @@ void DiagnosticPanel::runTestBookSensor()
             EcuCommunicationLog::note(QStringLiteral("DDBR4301 warmup ")+QString::fromUtf8(QJsonDocument::fromVariant(report).toJson(QJsonDocument::Compact)));
         const auto result=complete?tb("Cibles ECU atteintes. Observation uniquement, pas de diagnostic des sondes.","ECU targets reached. Observation only, not a sensor diagnosis.","ECU-Zielwerte erreicht. Nur Beobachtung, keine Sensordiagnose.","Obiettivi ECU raggiunti. Solo osservazione, non diagnosi sensori.","Objetivos ECU alcanzados. Solo observación, sin diagnóstico de sensores.","Alvos ECU atingidos. Só observação, sem diagnóstico de sensores.","ECU-doelen bereikt. Alleen observatie, geen sensordiagnose.","ECU目標温度に到達。観察のみ、センサー診断ではありません。"):tbIncomplete();
         QMessageBox::information(this,choice,result+QStringLiteral("\n")+details());
-        return;
-    }
-    if(kind==23||kind==30){
+        return complete&&ready();
+    };
+    const auto running=[&](const QString &choice,bool runningCheck)->bool{
         // DDBR3906 checks running engine and 4050 synchronization.
-        const bool runningCheck=kind==30;
         auto *worker=m_testBookWorker;
         const QString origin=EcuCommunicationLog::currentPath();
         const auto ready=[&](){return worker&&worker->isConnected()&&worker->ecuFamily()==MemsEcuFamily::Mems2J&&
             worker->diagnosticMode()==MemsDiagnosticMode::Normal&&m_showing2J&&
             m_structuredEcuName==QStringLiteral("MEMS 2J")&&EcuCommunicationLog::currentPath()==origin&&diagnosticFresh();};
-        if(!ready())return;
+        if(!ready())return false;
         const QString instruction=tb(
             "Véhicule immobilisé, frein serré, point mort ou P, zone ventilée. Faire tourner le moteur au ralenti, sans conduire. Confirmer pour lire le signal du capteur d’arbre à cames.",
             "Vehicle stationary, parking brake, neutral or P, ventilated area. Run the engine at idle; do not drive. Confirm to read the camshaft sensor signal.",
@@ -3410,7 +3411,7 @@ void DiagnosticPanel::runTestBookSensor()
             "Veículo parado, travão, ponto morto ou P, zona ventilada. Motor ao ralenti, não conduzir. Confirmar para ler o sinal da árvore de cames.",
             "Voertuig stil, handrem, neutraal of P, ventilatie. Motor stationair, niet rijden. Bevestig om het nokkenassignaal te lezen.",
             "車両停止、駐車ブレーキ、NまたはP、換気。アイドル運転、走行禁止。カムシャフト信号を読むには確認。");
-        if(QMessageBox::question(this,choice,instruction,QMessageBox::Ok|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Ok||!ready())return;
+        if(QMessageBox::question(this,choice,instruction,QMessageBox::Ok|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Ok||!ready())return false;
         const auto baseline=worker->mems2jValues().value(QStringLiteral("_receipt_sequence")).toULongLong();
         const auto startedAt=QDateTime::currentMSecsSinceEpoch();
         const int scope=Mems2JAcquisition::WorkshopCrank;
@@ -3440,7 +3441,7 @@ void DiagnosticPanel::runTestBookSensor()
         const bool sameScope=worker->acquisitionNeeds2J()==scope;
         const bool complete=outcome==QDialog::Accepted&&value>=0&&ready()&&sameScope;
         if(sameScope)worker->set2JAcquisitionScope(prior,false);
-        if(!complete){QMessageBox::information(this,choice,tbIncomplete());return;}
+        if(!complete){QMessageBox::information(this,choice,tbIncomplete());return false;}
         const QString state=value==0?
             tb("Synchronisation indiquée par l’ECU.","Synchronization indicated by ECU.","Synchronisation vom ECU gemeldet.","Sincronizzazione indicata dalla ECU.","Sincronización indicada por la ECU.","Sincronização indicada pela ECU.","Synchronisatie gemeld door ECU.","ECUは同期を示しています。"):
             tb("Absence de synchronisation indiquée par l’ECU : contrôler le signal et le circuit.","ECU indicates no synchronization: check signal and circuit.","ECU meldet fehlende Synchronisation: Signal und Stromkreis prüfen.","ECU indica assenza di sincronizzazione: controllare segnale e circuito.","ECU indica falta de sincronización: comprobar señal y circuito.","ECU indica ausência de sincronização: verificar sinal e circuito.","ECU meldt geen synchronisatie: controleer signaal en circuit.","ECUは同期なしを示しています。信号と回路を点検。");
@@ -3448,8 +3449,41 @@ void DiagnosticPanel::runTestBookSensor()
         const QString details=(runningCheck?QStringLiteral("DDBR3906 | 4050=%1 | RPM=%2"):QStringLiteral("DDBR5300 / DDBR3906 | 4050=%1 | RPM=%2")).arg(value).arg(rpm);
         EcuCommunicationLog::note(details+QStringLiteral(" observation_only"));
         QMessageBox::information(this,choice,state+QStringLiteral("\n")+limit+QStringLiteral("\n")+details);
-        return;
+        return value==0&&ready();
+    };
+    int chainProfile=-1;
+    QString chainOrigin;
+    if(kind==32){
+        chainOrigin=EcuCommunicationLog::currentPath();
+        auto *worker=m_testBookWorker;
+        const auto ready=[&](){return worker&&worker==m_testBookWorker&&worker->isConnected()&&worker->ecuFamily()==MemsEcuFamily::Mems2J&&worker->diagnosticMode()==MemsDiagnosticMode::Normal&&diagnosticFresh()&&EcuCommunicationLog::currentPath()==chainOrigin;};
+        if(!ready())return;
+        const QString chainTitle=choice;
+        const QStringList profiles{QStringLiteral("Mini MPI"),QStringLiteral("PR3 / MGF"),QStringLiteral("R17KV6 / Rover 800")};
+        bool confirmed=false;
+        const auto profile=QInputDialog::getItem(this,chainTitle,tb("Véhicule réel pour les trois étapes","Actual vehicle for all three stages","Tatsächliches Fahrzeug für alle drei Schritte","Veicolo reale per le tre fasi","Vehículo real para las tres etapas","Veículo real para as três etapas","Werkelijk voertuig voor alle drie fasen","3段階共通の実車"),profiles,0,false,&confirmed);
+        chainProfile=profiles.indexOf(profile);
+        if(!confirmed||chainProfile<0||!ready())return;
+        QList<int> targets{0,8};if(chainProfile!=2)targets.append(9);
+        QStringList available;for(int id:targets)available.append(choices.at(id));
+        const auto selected=QInputDialog::getItem(this,chainTitle,tb("Test final : contrôle moteur et mise en température exécutés auparavant. Chaque étape reste annulable.","Final test: engine check and warm-up run beforehand. Each stage remains cancellable.","Abschlusstest: Motorprüfung und Warmlauf vorher. Jeder Schritt abbrechbar.","Test finale: controllo motore e riscaldamento prima. Ogni fase annullabile.","Prueba final: control motor y calentamiento previos. Cada etapa cancelable.","Teste final: controlo motor e aquecimento prévios. Cada etapa cancelável.","Eindtest: eerst motorcontrole en opwarming. Elke stap annuleerbaar.","最終試験：先にエンジン確認と暖機。各段階中止可能。"),available,0,false,&confirmed);
+        const int selectedIndex=available.indexOf(selected);
+        if(!confirmed||selectedIndex<0||!ready())return;
+        const int target=targets.at(selectedIndex);
+        EcuCommunicationLog::note(QStringLiteral("DDBR2907 guided start | ")+profile+QStringLiteral(" | ")+selected);
+        if(!running(choices.at(30),true)||!ready()){
+            if(EcuCommunicationLog::currentPath()==chainOrigin)EcuCommunicationLog::note(QStringLiteral("DDBR2907 guided stopped at DDBR3906"));
+            return;
+        }
+        if(!warmup(choices.at(25),chainProfile)||!ready()){
+            if(EcuCommunicationLog::currentPath()==chainOrigin)EcuCommunicationLog::note(QStringLiteral("DDBR2907 guided stopped at DDBR4301"));
+            return;
+        }
+        EcuCommunicationLog::note(QStringLiteral("DDBR2907 guided prerequisites observed; final test offered | ")+selected);
+        kind=target;choice=choices.at(kind);
     }
+    if(kind==25){warmup(choice,-1);return;}
+    if(kind==23||kind==30){running(choice,kind==30);return;}
     if(kind==22){
         // DDBR5604: retain the independent external comparison, or use the proven
         // AA bounded transaction on an isolated bench. Never a road test.
@@ -3536,7 +3570,7 @@ void DiagnosticPanel::runTestBookSensor()
     if(kind==11){runTestBookValveClicks(choice);return;}
     if(kind==10){runTestBookActive(kind,choice);return;}
     if(kind==7){runTestBookIdleCorrection(choice);return;}
-    if(kind==8||kind==9){runTestBookIdleWorkshop(kind==9,choice);return;}
+    if(kind==8||kind==9){runTestBookIdleWorkshop(kind==9,choice,chainProfile);return;}
     if(kind>=5){runTestBookElectrical(kind,choice);return;}
     if(kind>=3){runTestBookActive(kind,choice);return;}
     Vehicle vehicle=Vehicle::Mini;
@@ -3553,7 +3587,11 @@ void DiagnosticPanel::runTestBookSensor()
             QStringLiteral("PR3 / MGF (>500 mi; 30–40 kPa)")};
         mapProfile=QInputDialog::getItem(this,choice,tb("Sélectionner le véhicule réel et le kilométrage applicable","Select actual vehicle and applicable mileage","Tatsächliches Fahrzeug und Laufleistung wählen","Selezionare veicolo effettivo e percorrenza","Seleccionar vehículo real y kilometraje aplicable","Selecionar veículo real e quilometragem aplicável","Kies werkelijk voertuig en kilometerstand","実車と該当走行距離を選択"),profiles,0,false,&chosen);
         if(!chosen)return;
-        switch(profiles.indexOf(mapProfile)){
+        const int mapIndex=profiles.indexOf(mapProfile);
+        if(chainProfile>=0&&(!(chainProfile==0?(mapIndex==0||mapIndex==1):chainProfile==1?(mapIndex>=4&&mapIndex<=6):mapIndex==3)||EcuCommunicationLog::currentPath()!=chainOrigin)){
+            QMessageBox::information(this,choice,tb("Profil ou session différent : parcours interrompu.","Profile or session differs: sequence stopped.","Profil oder Sitzung abweichend: Ablauf beendet.","Profilo o sessione diversi: percorso interrotto.","Perfil o sesión distintos: secuencia interrumpida.","Perfil ou sessão diferentes: sequência interrompida.","Profiel of sessie wijkt af: procedure gestopt.","プロファイルまたはセッション不一致：手順中止。"));return;
+        }
+        switch(mapIndex){
         case 0:break;
         case 1:mapMileage=MileageBand::Over500;break;
         case 2:vehicle=Vehicle::R3R8;break;
@@ -3571,7 +3609,7 @@ void DiagnosticPanel::runTestBookSensor()
         tb("Contact mis, moteur arrêté. Après démarrage du test, enfoncer lentement la pédale à fond puis la relâcher. Terminer après le cycle complet.","Ignition on, engine stopped. After starting test, slowly press pedal fully and release. Finish after complete cycle.","Zündung an, Motor aus. Nach Testbeginn Pedal langsam ganz drücken und loslassen. Nach vollem Zyklus beenden.","Quadro acceso, motore fermo. Dopo avvio test premere lentamente a fondo il pedale e rilasciarlo. Terminare dopo il ciclo completo.","Contacto puesto, motor parado. Tras iniciar, pisar lentamente a fondo y soltar. Terminar tras el ciclo completo.","Ignição ligada, motor parado. Após iniciar, pressionar lentamente o pedal a fundo e soltar. Terminar após o ciclo completo.","Contact aan, motor uit. Na starten test pedaal langzaam volledig indrukken en loslaten. Beëindig na volledige cyclus.","イグニッション ON、エンジン停止。開始後ペダルをゆっくり全開にし、戻す。完了後終了。"):
         tb("Effectuer un démarrage normal. Si le moteur ne part pas, ne pas maintenir le démarreur plus de 3 secondes. Les valeurs constructeur 4051 et 4052 sont lues dans 61/11. Terminer après l'essai.","Perform a normal start. If the engine does not start, do not crank for more than 3 seconds. Manufacturer values 4051 and 4052 are read from 61/11. Finish after the attempt.","Normal starten. Bei Nichtstart höchstens 3 Sekunden anlassen. Herstellerwerte 4051/4052 werden aus 61/11 gelesen. Nach dem Versuch beenden.","Avviare normalmente. Se non parte, non azionare oltre 3 secondi. Valori costruttore 4051/4052 letti da 61/11. Terminare dopo la prova.","Arrancar normalmente. Si no arranca, no accionar más de 3 segundos. Valores del fabricante 4051/4052 leídos de 61/11. Finalizar tras el intento.","Arrancar normalmente. Se não arrancar, não acionar mais de 3 segundos. Valores do fabricante 4051/4052 lidos de 61/11. Terminar após o ensaio.","Normaal starten. Indien motor niet start, maximaal 3 seconden starten. Fabriekswaarden 4051/4052 uit 61/11 gelezen. Na de poging beëindigen.","通常始動。始動しない場合は3秒以内。メーカー値4051/4052を61/11から読取。試験後終了。");
     if(QMessageBox::question(this,choice,safety+QStringLiteral("\n\n")+instruction,QMessageBox::Ok|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Ok)return;
-    if(!m_showing2J||m_structuredEcuName!=QStringLiteral("MEMS 2J")||!diagnosticFresh())return;
+    if(!m_showing2J||m_structuredEcuName!=QStringLiteral("MEMS 2J")||!diagnosticFresh()||(chainProfile>=0&&EcuCommunicationLog::currentPath()!=chainOrigin))return;
     const auto now=[](){return QDateTime::currentMSecsSinceEpoch();};
     const QString key=kind==0?QStringLiteral("map_kpa"):kind==1?QStringLiteral("throttle_deg"):QStringLiteral("rpm");
     const auto mapInhibited=[&](){
@@ -4725,7 +4763,7 @@ void DiagnosticPanel::runTestBookIdleCorrection(const QString &title)
     QMessageBox::information(this,title,message);
 }
 
-void DiagnosticPanel::runTestBookIdleWorkshop(bool adjustment,const QString &title)
+void DiagnosticPanel::runTestBookIdleWorkshop(bool adjustment,const QString &title,int chainProfile)
 {
     auto *worker=m_testBookWorker;
     const QString origin=EcuCommunicationLog::currentPath();
@@ -4756,6 +4794,7 @@ void DiagnosticPanel::runTestBookIdleWorkshop(bool adjustment,const QString &tit
             tb("Véhicule réel","Actual vehicle","Tatsächliches Fahrzeug","Veicolo effettivo","Vehículo real","Veículo real","Werkelijk voertuig","実車"),profiles,0,false,&chosen);
         if(!chosen||!ready())return;
         const int profile=profiles.indexOf(profileLabel);
+        if(chainProfile>=0&&profile!=chainProfile){QMessageBox::information(this,title,tbIncomplete());return;}
         if(profile==2){
             QMessageBox::information(this,title,tb("Le Rover 800 KV6 n'a pas de butée réglable. Utiliser le test du pas à pas.","The Rover 800 KV6 has no adjustable stop. Use the stepper test.","Der Rover 800 KV6 hat keinen verstellbaren Anschlag. Schrittmotortest verwenden.","Il Rover 800 KV6 non ha battuta regolabile. Usare il test motorino.","El Rover 800 KV6 no tiene tope ajustable. Usar la prueba del motor paso a paso.","O Rover 800 KV6 não tem batente ajustável. Usar teste do motor passo a passo.","De Rover 800 KV6 heeft geen verstelbare aanslag. Gebruik de stappenmotortest.","Rover 800 KV6には調整式ストップなし。ステッパーテストを使用。"));return;
         }
@@ -4772,7 +4811,7 @@ void DiagnosticPanel::runTestBookIdleWorkshop(bool adjustment,const QString &tit
             tb("Véhicule réel : limite constructeur en pas","Actual vehicle: manufacturer step limit","Tatsächliches Fahrzeug: Herstellerschrittgrenze","Veicolo reale: limite passi costruttore","Vehículo real: límite de pasos del fabricante","Veículo real: limite de passos do fabricante","Werkelijk voertuig: fabriekslimiet stappen","実車：メーカーのステップ上限"),
             profiles,0,false,&chosen);
         if(!chosen||!ready())return;
-        const int index=profiles.indexOf(profile);if(index<0)return;
+        const int index=profiles.indexOf(profile);if(index<0||(chainProfile>=0&&index!=chainProfile)){QMessageBox::information(this,title,tbIncomplete());return;}
         testSteps=index==0?50:index==1?25:13;
         profileLabel=profile;
         mileageLabel=QInputDialog::getItem(this,title,mileagePrompt,bands,0,false,&chosen);
