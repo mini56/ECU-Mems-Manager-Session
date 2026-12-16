@@ -1914,6 +1914,83 @@ static void runLegacyLambda(QWidget *parent,MEMSInterface *worker,const QString 
     EcuCommunicationLog::note((regulation?QStringLiteral("DDBC5405 LAMBDA REGULATION observation family=%1 accepted=%2 "):QStringLiteral("LEGACY LAMBDA 7D observation family=%1 accepted=%2 ")).arg(int(family)).arg(accepted?1:0)+details());
     if(accepted||observation.interrupted)QMessageBox::information(parent,title,verdict+QStringLiteral("\n\n")+details());
 }
+// DDBC/F/G/W/K4301: passive warm-up observation, not the complete SML tactic.
+template<typename Fresh>
+static void runLegacyWarmup(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh)
+{
+    using namespace Mems222;
+    if(!worker||!worker->isConnected()||!fresh())return;
+    const auto family=worker->ecuFamily();
+    if(family!=MemsEcuFamily::Rosco13_16&&family!=MemsEcuFamily::Mems19)return;
+    const auto origin=EcuCommunicationLog::currentPath();
+    const auto ready=[&](){return worker->isConnected()&&worker->ecuFamily()==family&&worker->diagnosticMode()==MemsDiagnosticMode::Normal&&EcuCommunicationLog::currentPath()==origin&&fresh();};
+    const auto unknown=tb("Référence non établie","Reference not established","Referenz nicht nachgewiesen","Riferimento non stabilito","Referencia no establecida","Referência não estabelecida","Referentie niet vastgesteld","基準未確定");
+    const QStringList profiles{unknown,QStringLiteral("DDBC4301"),QStringLiteral("DDBF4301"),QStringLiteral("DDBG4301"),QStringLiteral("DDBW4301"),QStringLiteral("DDBK4301")};
+    bool chosen=false;
+    const auto profile=QInputDialog::getItem(parent,title,tb("Carte correspondant au véhicule réel","Card matching the actual vehicle","Karte des tatsächlichen Fahrzeugs","Scheda del veicolo reale","Tarjeta del vehículo real","Ficha do veículo real","Kaart van het werkelijke voertuig","実車に対応するカード"),profiles,0,false,&chosen);
+    if(!chosen||!ready())return;
+    const bool referenceKnown=profiles.indexOf(profile)>0;
+    const auto instruction=tb("Véhicule immobilisé, frein serré, point mort ou P, local ventilé. Moteur déjà démarré, laisser chauffer au ralenti. Surveiller la température réelle et les alertes du véhicule. Arrêter en cas de surchauffe ou d'anomalie. Ne pas accélérer pour atteindre la cible.","Secure vehicle, parking brake, neutral or P, ventilated area. With engine already running, let it warm at idle. Monitor actual temperature and vehicle warnings. Stop for overheating or abnormal behaviour. Do not accelerate to reach the target.","Fahrzeug sichern, Feststellbremse, Leerlauf oder P, belüftet. Bei laufendem Motor im Leerlauf warm werden lassen. Temperatur und Fahrzeugwarnungen überwachen. Bei Überhitzung oder Auffälligkeit abstellen. Nicht zum Erreichen des Ziels beschleunigen.","Veicolo fermo, freno inserito, folle o P, area ventilata. Motore già avviato, scaldare al minimo. Controllare temperatura e avvisi del veicolo. Fermare se surriscaldamento o anomalie. Non accelerare per raggiungere il valore.","Vehículo inmóvil, freno aplicado, punto muerto o P, zona ventilada. Motor ya arrancado, calentar al ralentí. Vigilar temperatura y avisos del vehículo. Parar ante sobrecalentamiento o anomalía. No acelerar para alcanzar el objetivo.","Veículo imobilizado, travão aplicado, ponto morto ou P, zona ventilada. Motor já ligado, aquecer ao ralenti. Vigiar temperatura e avisos do veículo. Parar perante sobreaquecimento ou anomalia. Não acelerar para atingir o alvo.","Voertuig stil, parkeerrem, neutraal of P, ventilatie. Motor draait al; stationair opwarmen. Bewaak temperatuur en voertuigmeldingen. Stop bij oververhitting of afwijkingen. Niet accelereren om het doel te bereiken.","車両固定、駐車ブレーキ、NまたはP、換気。始動済みのエンジンをアイドル暖機。実温度と警告を監視。過熱や異常時は停止。目標到達のために加速しない。");
+    const auto targetText=referenceKnown?tb("Cible SML 88 (°C supposés), observation indicative ; ne certifie pas le circuit ni le thermostat.","SML target 88 (°C assumed), indicative observation; does not certify circuit or thermostat.","SML-Ziel 88 (°C angenommen), orientierende Beobachtung; kein Nachweis für Stromkreis oder Thermostat.","Obiettivo SML 88 (°C presunti), osservazione indicativa; non certifica circuito o termostato.","Objetivo SML 88 (°C supuestos), observación orientativa; no certifica circuito ni termostato.","Alvo SML 88 (°C presumidos), observação indicativa; não certifica circuito nem termóstato.","SML-doel 88 (°C aangenomen), indicatieve waarneming; certificeert circuit of thermostaat niet.","SML目標88（°Cと仮定）、参考観察のみ。回路・サーモスタット合格は未確認。"):unknown;
+    if(QMessageBox::question(parent,title,instruction+QStringLiteral("\n\n")+targetText,QMessageBox::Ok|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Ok||!ready())return;
+    QDialog dialog(parent);dialog.setWindowTitle(title);
+    QVBoxLayout layout(&dialog);
+    QLabel guidance(instruction+QStringLiteral("\n\n")+targetText,&dialog);guidance.setWordWrap(true);layout.addWidget(&guidance);
+    QLabel live(QStringLiteral("--"),&dialog);live.setWordWrap(true);layout.addWidget(&live);
+    QDialogButtonBox buttons(QDialogButtonBox::Cancel,&dialog);layout.addWidget(&buttons);
+    auto *finish=buttons.addButton(tb("Terminer l'observation","Finish observation","Beobachtung beenden","Terminare osservazione","Terminar observación","Terminar observação","Waarneming beëindigen","観察終了"),QDialogButtonBox::ActionRole);
+    finish->setEnabled(false);
+    QElapsedTimer elapsed;elapsed.start();
+    const auto started=QDateTime::currentMSecsSinceEpoch();
+    qint64 lastReceipt=0,lastValidMs=-1,streakStartMs=-1;
+    Range coolant,rpm;
+    unsigned consecutive=0,invalid=0;
+    bool interrupted=false,targetReached=false,active=true;
+    const auto abort=[&](){interrupted=true;dialog.reject();};
+    QObject::connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+    QObject::connect(finish,&QPushButton::clicked,&dialog,[&](){
+        if(!ready()||!coolant.count||lastValidMs<0||elapsed.elapsed()-lastValidMs>3000){abort();return;}
+        active=false;dialog.accept();
+    });
+    const auto receive=[&](const OrdinaryDiagnosticReceipt &r,bool complete){
+        if(!active||r.family!=family||r.receivedAt<=started||r.receivedAt<=lastReceipt)return;
+        if(!ready()||r.modeAtReceipt!=MemsDiagnosticMode::Normal){abort();return;}
+        lastReceipt=r.receivedAt;
+        const auto ms=elapsed.elapsed();
+        if(ms>=600000||(lastValidMs<0?ms>15000:ms-lastValidMs>3000)){abort();return;}
+        const auto data=complete?&r.data:nullptr;
+        const auto engine=crankReading(r.evidence,data);
+        const auto temp=temperatureReading(r.evidence,data,true);
+        if((engine.rpmKnown&&engine.rpm==0)||temp.storedFault){abort();return;}
+        if(!engine.rpmKnown||!temp.received||!temp.plausible||!temp.faultKnown){
+            ++invalid;consecutive=0;streakStartMs=-1;finish->setEnabled(false);return;
+        }
+        lastValidMs=ms;coolant.add(temp.celsius,false);rpm.add(int(engine.rpm),false);
+        finish->setEnabled(true);
+        if(referenceKnown&&temp.celsius>=88){
+            if(!consecutive)streakStartMs=ms;
+            ++consecutive;
+            if(consecutive>=3&&ms-streakStartMs>=500){targetReached=true;active=false;dialog.accept();}
+        }else{consecutive=0;streakStartMs=-1;}
+    };
+    QObject::connect(worker,&MEMSInterface::ordinaryDiagnosticReceipt,&dialog,[&](const OrdinaryDiagnosticReceipt &r){receive(r,true);},Qt::QueuedConnection);
+    QObject::connect(worker,&MEMSInterface::partialOrdinaryDiagnosticReceipt,&dialog,[&](const OrdinaryDiagnosticReceipt &r){receive(r,false);},Qt::QueuedConnection);
+    QObject::connect(worker,&MEMSInterface::readError,&dialog,abort,Qt::QueuedConnection);
+    QObject::connect(worker,&MEMSInterface::disconnected,&dialog,abort,Qt::QueuedConnection);
+    QTimer timer;timer.setInterval(100);
+    QObject::connect(&timer,&QTimer::timeout,&dialog,[&](){
+        const auto ms=elapsed.elapsed();
+        if(!ready()||ms>=600000||(lastValidMs<0?ms>15000:ms-lastValidMs>3000)){abort();return;}
+        live.setText(QStringLiteral("LDR / ECT: %1 °C | RPM: %2 | n=%3 | t=%4 s").arg(coolant.count?QString::number(coolant.last):QStringLiteral("--"),rpm.count?QString::number(rpm.last):QStringLiteral("--")).arg(coolant.count).arg(ms/1000));
+    });
+    timer.start();const int outcome=dialog.exec();active=false;timer.stop();
+    const bool accepted=outcome==QDialog::Accepted&&!interrupted&&ready()&&lastValidMs>=0&&elapsed.elapsed()-lastValidMs<=3000;
+    const auto reached=accepted&&targetReached;
+    const auto verdict=reached?tb("Cible thermique indicative observée sur trois réceptions consécutives au minimum.","Indicative thermal target observed on at least three consecutive receipts.","Orientierender Temperaturwert bei mindestens drei aufeinanderfolgenden Empfängen beobachtet.","Obiettivo termico indicativo osservato in almeno tre ricezioni consecutive.","Objetivo térmico orientativo observado en al menos tres recepciones consecutivas.","Alvo térmico indicativo observado em pelo menos três receções consecutivas.","Indicatief temperatuurdoel bij minstens drie opeenvolgende ontvangsten waargenomen.","参考温度目標を3回以上連続受信。"):accepted?tb("Observation terminée sans confirmation de la cible thermique.","Observation ended without thermal target confirmation.","Beobachtung ohne Bestätigung des Temperaturziels beendet.","Osservazione conclusa senza conferma del valore termico.","Observación finalizada sin confirmar el objetivo térmico.","Observação concluída sem confirmar o alvo térmico.","Waarneming beëindigd zonder bevestiging van temperatuurdoel.","温度目標未確認で観察終了。"):tbIncomplete();
+    const auto detail=profile+QStringLiteral("\nECT min/max: %1 / %2 °C | n=%3 | t=%4 s").arg(coolant.count?QString::number(coolant.low):QStringLiteral("--"),coolant.count?QString::number(coolant.high):QStringLiteral("--")).arg(coolant.count).arg(elapsed.elapsed()/1000);
+    if(EcuCommunicationLog::currentPath()==origin)EcuCommunicationLog::note(QStringLiteral("Legacy4301 warmup accepted=%1 reached=%2 invalid=%3 ").arg(accepted?1:0).arg(reached?1:0).arg(invalid)+detail);
+    if(accepted||interrupted)QMessageBox::information(parent,title,verdict+QStringLiteral("\n\n")+detail+QStringLiteral("\n")+targetText);
+}
 template<typename Fresh>
 static void runLegacyIdle(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh)
 {
@@ -1983,13 +2060,30 @@ static void runLegacyIdle(QWidget *parent,MEMSInterface *worker,const QString &t
     const auto now=[](){return QDateTime::currentMSecsSinceEpoch();};
     const auto started=now();
     LegacyIdleObservation observation;
+    Range idleCoolant,pairedHotGap;
+    unsigned unqualifiedWarm=0,invalidPosition=0;
     bool active=true;
     const auto abort=[&](){observation.interrupted=true;dialog.reject();};
     const auto receive=[&](const OrdinaryDiagnosticReceipt &r,bool complete){
         if(!active||r.family!=family||r.receivedAt<=started)return;
         if(!ready()||r.modeAtReceipt!=MemsDiagnosticMode::Normal){abort();return;}
-        observation.add(legacyIdleReading(r.evidence,complete?&r.data:nullptr),r.receivedAt);
-        if(observation.interrupted)abort();
+        const auto data=complete?&r.data:nullptr;
+        auto idle=legacyIdleReading(r.evidence,data);
+        const auto before=observation.receipts;
+        if(idle.positionKnown&&idle.position>254){idle.positionKnown=false;}
+        if(idle.hotKnown&&idle.hot>254){idle.hotKnown=false;}
+        observation.add(idle,r.receivedAt);
+        if(observation.interrupted){abort();return;}
+        if(observation.receipts==before)return;
+        const auto raw=legacyIdleReading(r.evidence,data);
+        if(raw.positionKnown&&!idle.positionKnown)++invalidPosition;
+        if(raw.hotKnown&&!idle.hotKnown)++invalidPosition;
+        const auto temp=temperatureReading(r.evidence,data,true);
+        if(temp.received&&temp.plausible&&temp.faultKnown&&!temp.storedFault)idleCoolant.add(temp.celsius,false);
+        const bool warm=temp.received&&temp.plausible&&temp.faultKnown&&!temp.storedFault&&temp.celsius>=88;
+        if(!warm)++unqualifiedWarm;
+        if(warm&&idle.contactKnown&&idle.closed&&idle.positionKnown&&idle.hotKnown)
+            pairedHotGap.add(int(idle.hot)-int(idle.position),false);
     };
     QObject::connect(worker,&MEMSInterface::ordinaryDiagnosticReceipt,&dialog,[&](const OrdinaryDiagnosticReceipt &r){receive(r,true);},Qt::QueuedConnection);
     QObject::connect(worker,&MEMSInterface::partialOrdinaryDiagnosticReceipt,&dialog,[&](const OrdinaryDiagnosticReceipt &r){receive(r,false);},Qt::QueuedConnection);
@@ -2014,14 +2108,24 @@ static void runLegacyIdle(QWidget *parent,MEMSInterface *worker,const QString &t
     timer.start();const int outcome=dialog.exec();active=false;timer.stop();
     const bool accepted=outcome==QDialog::Accepted&&ready()&&observation.ready(now());
     const auto verdict=accepted?tb("Mesures reçues. La position et le régime ne certifient pas le déplacement mécanique ni le réglage constructeur. Une voie absente reste non contrôlée.","Measurements received. Position and speed do not certify mechanical travel or OEM adjustment. A missing channel remains unchecked.","Messwerte empfangen. Position und Drehzahl bestätigen weder mechanischen Weg noch Herstellereinstellung. Fehlender Kanal bleibt ungeprüft.","Misure ricevute. Posizione e regime non certificano la corsa meccanica né la regolazione costruttore. Un canale assente resta non controllato.","Medidas recibidas. Posición y régimen no certifican recorrido mecánico ni ajuste del fabricante. Canal ausente sin comprobar.","Medições recebidas. Posição e regime não certificam curso mecânico nem ajuste do fabricante. Canal ausente não verificado.","Metingen ontvangen. Positie en toerental bewijzen geen mechanische slag of fabrieksafstelling. Ontbrekend kanaal blijft ongecontroleerd.","測定受信。位置と回転数は機械的ストロークやメーカー調整を保証しない。欠落項目は未確認。"):tbIncomplete();
+    if(selected>=0&&selected<15){
+        const auto warmLabel=tb("Conditions thermiques indicatives (88 °C supposés)","Indicative thermal conditions (88 °C assumed)","Orientierende Temperaturbedingungen (88 °C angenommen)","Condizioni termiche indicative (88 °C presunti)","Condiciones térmicas orientativas (88 °C supuestos)","Condições térmicas indicativas (88 °C presumidos)","Indicatieve temperatuurvoorwaarden (88 °C aangenomen)","参考温度条件（88 °Cと仮定）");
+        referenceDetails+=QStringLiteral("\n")+warmLabel+QStringLiteral("\nECT min/max: %1 / %2 °C | n=%3/%4").arg(idleCoolant.count?QString::number(idleCoolant.low):QStringLiteral("--"),idleCoolant.count?QString::number(idleCoolant.high):QStringLiteral("--")).arg(idleCoolant.count).arg(observation.receipts);
+        const bool qualified=accepted&&unqualifiedWarm==0&&observation.contactMissing==0&&observation.receipts>=3;
+        if(qualified&&pairedHotGap.count==observation.receipts){
+            referenceDetails+=QStringLiteral("\n80/10 − 80/12 | min/max: %1 / %2 | n=%3").arg(pairedHotGap.low).arg(pairedHotGap.high).arg(pairedHotGap.count);
+        }else referenceDetails+=QStringLiteral("\n")+tbIncomplete();
+        referenceDetails+=QStringLiteral("\n")+tb("Paramètre HalfAirBypass du CD : 10 (échelle non établie, aucun forçage).","CD HalfAirBypass parameter: 10 (scale not established, no override).","CD-Parameter HalfAirBypass: 10 (Skala ungeklärt, kein Override).","Parametro CD HalfAirBypass: 10 (scala non stabilita, nessuna forzatura).","Parámetro CD HalfAirBypass: 10 (escala no establecida, sin forzado).","Parâmetro CD HalfAirBypass: 10 (escala não estabelecida, sem forçamento).","CD-parameter HalfAirBypass: 10 (schaal onbevestigd, geen forcering).","CDのHalfAirBypassパラメータ：10（尺度未確定、強制作動なし）。");
+        if(invalidPosition)referenceDetails+=QStringLiteral("\nIAC/HOTDBPOS FF: %1").arg(invalidPosition);
+    }
     if(nominalRpm){
         referenceDetails+=QStringLiteral("\n%1 | %2: %3 rpm").arg(profile,nominalLabel).arg(nominalRpm);
-        if(accepted&&observation.rpm.count>=3&&observation.contactMissing==0){
+        if(accepted&&observation.rpm.count>=3&&observation.contactMissing==0&&unqualifiedWarm==0){
             referenceDetails+=QStringLiteral("\nΔ RPM min/max: %1 / %2").arg(observation.rpm.low-nominalRpm).arg(observation.rpm.high-nominalRpm);
         }else referenceDetails+=QStringLiteral("\n")+tbIncomplete();
         referenceDetails+=QStringLiteral("\n")+tb("Écart indicatif : aucune tolérance constructeur établie pour ce contrôle.","Indicative deviation: no OEM tolerance established for this check.","Orientierende Abweichung: keine Herstellertoleranz für diese Prüfung belegt.","Scarto indicativo: nessuna tolleranza del costruttore stabilita per questo controllo.","Desviación orientativa: tolerancia del fabricante no establecida para esta prueba.","Desvio indicativo: tolerância do fabricante não estabelecida para este teste.","Indicatieve afwijking: geen fabriekstolerantie vastgesteld voor deze test.","参考偏差：この試験のメーカー許容差は未確定。");
     }
-    EcuCommunicationLog::note(QStringLiteral("DDBC5201 idle/stepper observation family=%1 accepted=%2 ").arg(int(family)).arg(accepted?1:0)+details()+referenceDetails);
+    if(EcuCommunicationLog::currentPath()==origin)EcuCommunicationLog::note(QStringLiteral("DDBC5201 idle/stepper observation family=%1 accepted=%2 ").arg(int(family)).arg(accepted?1:0)+details()+referenceDetails);
     if(accepted||observation.interrupted)QMessageBox::information(parent,title,verdict+QStringLiteral("\n\n")+details()+referenceDetails);
 }
 template<typename Fresh>
@@ -2966,7 +3070,8 @@ void DiagnosticPanel::runTestBookSensor()
                 tb("Test collectif des injecteurs","Collective injector test","Sammeltest Injektoren","Test collettivo iniettori","Prueba colectiva de inyectores","Teste coletivo de injetores","Gezamenlijke injectortest","インジェクター一括テスト")+QStringLiteral(" — DDBC4101"),
                 tb("Courant des actionneurs (pince externe)","Actuator current (external clamp)","Stellgliedstrom (externe Zange)","Corrente attuatori (pinza esterna)","Corriente de actuadores (pinza externa)","Corrente dos atuadores (pinça externa)","Actuatorstroom (externe tang)","アクチュエータ電流（外部クランプ）")+QStringLiteral(" — DDBC6901"),
                 tb("Réglage de la position à chaud","Hot idle position adjustment","Warmleerlaufposition einstellen","Regolazione posizione a caldo","Ajuste de posición en caliente","Ajuste da posição a quente","Warme stationairpositie afstellen","暖機アイドル位置調整")+QStringLiteral(" — DDBC5921"),
-                tb("Test actif des témoins","Active warning lamp test","Aktiver Warnleuchtentest","Test attivo spie","Prueba activa de testigos","Teste ativo de luzes","Actieve waarschuwingslamptest","警告灯アクティブテスト")+QStringLiteral(" — DDBC5922")};
+                tb("Test actif des témoins","Active warning lamp test","Aktiver Warnleuchtentest","Test attivo spie","Prueba activa de testigos","Teste ativo de luzes","Actieve waarschuwingslamptest","警告灯アクティブテスト")+QStringLiteral(" — DDBC5922"),
+                tb("Mise en température moteur","Engine warm-up","Motorwarmlauf","Riscaldamento motore","Calentamiento del motor","Aquecimento do motor","Motor opwarmen","エンジン暖機")+QStringLiteral(" — DDBC4301")};
             bool chosen=false;
             const auto choice=QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
             if(chosen){
@@ -2985,6 +3090,7 @@ void DiagnosticPanel::runTestBookSensor()
                 else if(choices.indexOf(choice)==14||choices.indexOf(choice)==15)runLegacyOutput(this,m_testBookWorker,choice,[this](){return diagnosticFresh();},choices.indexOf(choice)==15);
                 else if(choices.indexOf(choice)==16)runLegacyHotAdjustment(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
                 else if(choices.indexOf(choice)==17)runLegacyOutput(this,m_testBookWorker,choice,[this](){return diagnosticFresh();},false,true);
+                else if(choices.indexOf(choice)==18)runLegacyWarmup(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
             }
             return;
         }
