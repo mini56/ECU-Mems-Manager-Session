@@ -3279,6 +3279,7 @@ void DiagnosticPanel::runTestBookValveClicks(const QString &title,bool purge,boo
         "Alleen als het voertuig beide VIS/VVC-uitgangen heeft. Motor uit, handrem, neutraal of P. Controleer installatie en kanalen, blijf uit de buurt van bewegende delen, geschikte belasting, onafhankelijke bescherming en uitschakeling. Luister naar de mogelijk zachte klik. Bevestig elke activering.",
         "実際に両方のVIS/VVC出力を備えた車両のみ。エンジン停止、駐車ブレーキ、ニュートラルまたはP。取り付けとチャンネル確認、可動部から離れ、適切な負荷、独立保護と遮断手段。小さな作動音に注意。各作動を確認。");
     QStringList summary;
+    const QString acousticLabel=QStringLiteral("DDBR5501 — ")+tb("5 cycles","5 cycles","5 Zyklen","5 cicli","5 ciclos","5 ciclos","5 cycli","5サイクル");
     const QString card=acoustic?QStringLiteral("DDBR5501"):purge?QStringLiteral("DDBR5502"):QStringLiteral("DDBR5904");
     for(int valve=1;valve<=(acoustic?5:purge?1:2);++valve){
         const quint8 id=purge?0xb1:valve==1?0xa7:0xa8;
@@ -3351,18 +3352,28 @@ void DiagnosticPanel::runTestBookValveClicks(const QString &title,bool purge,boo
                     "50%要求受理。通常復帰を確認。物理的作動と実デューティ比は未測定。"));
                 return;
             }
-            const auto answer=QMessageBox::question(this,title,label+QStringLiteral(" — ")+tb(
-                "As-tu entendu le clic de la vanne ?","Did you hear the valve click?","War das Ventilklicken hörbar?","Hai sentito il clic della valvola?","¿Se oyó el clic de la válvula?","Ouviu o clique da válvula?","Heb je de klep horen klikken?","バルブの作動音を確認しましたか？"),
+            const QString resultLabel=acoustic?acousticLabel:label;
+            if(!ready()){QMessageBox::information(this,title,tbIncomplete());return;}
+            const auto answer=QMessageBox::question(this,title,resultLabel+QStringLiteral(" — ")+(acoustic?tb(
+                "As-tu entendu les clics pendant les cinq cycles ?","Did you hear the clicks during the five cycles?","Waren die Klicks während der fünf Zyklen hörbar?","Hai sentito i clic durante i cinque cicli?","¿Oíste los clics durante los cinco ciclos?","Ouviste os cliques durante os cinco ciclos?","Heb je de klikken tijdens de vijf cycli gehoord?","5サイクル中に作動音を確認しましたか？"):tb(
+                "As-tu entendu le clic de la vanne ?","Did you hear the valve click?","War das Ventilklicken hörbar?","Hai sentito il clic della valvola?","¿Se oyó el clic de la válvula?","Ouviu o clique da válvula?","Heb je de klep horen klikken?","バルブの作動音を確認しましたか？")),
                 QMessageBox::Yes|QMessageBox::No|QMessageBox::Cancel,QMessageBox::Cancel);
-            if(EcuCommunicationLog::currentPath()!=origin)return;
-            EcuCommunicationLog::note((card+QStringLiteral(" valve=%1 operator_audible=%2")).arg(valve).arg(answer==QMessageBox::Yes?"yes":answer==QMessageBox::No?"no":"unknown"));
+            if(!ready()){QMessageBox::information(this,title,tbIncomplete());return;}
+            const QString audible=answer==QMessageBox::Yes?QStringLiteral("yes"):answer==QMessageBox::No?QStringLiteral("no"):QStringLiteral("unknown");
+            EcuCommunicationLog::note(acoustic?card+QStringLiteral(" cycles_completed=5 operator_audible=")+audible:
+                (card+QStringLiteral(" valve=%1 operator_audible=%2")).arg(valve).arg(audible));
             if(answer==QMessageBox::Cancel)return;
             const auto outcome=answer==QMessageBox::Yes?
                 tb("Clic confirmé par l’opérateur.","Click confirmed by operator.","Klicken vom Bediener bestätigt.","Clic confermato dall’operatore.","Clic confirmado por el operador.","Clique confirmado pelo operador.","Klik door gebruiker bevestigd.","操作者が作動音を確認。"):
                 tb("Clic non confirmé : contrôler le circuit et la vanne.","Click not confirmed: check circuit and valve.","Klicken nicht bestätigt: Schaltung und Ventil prüfen.","Clic non confermato: verificare circuito e valvola.","Clic no confirmado: comprobar circuito y válvula.","Clique não confirmado: verificar circuito e válvula.","Klik niet bevestigd: controleer circuit en klep.","作動音未確認：回路とバルブを点検。");
-            if(ready()&&QMessageBox::question(this,title,label+QStringLiteral(" — ")+outcome+QStringLiteral("\n\n")+tb("Répéter cette voie ?","Repeat this channel?","Diesen Kanal wiederholen?","Ripetere questo canale?","¿Repetir este canal?","Repetir este canal?","Dit kanaal herhalen?","このチャンネルを再試験しますか？"),
-                QMessageBox::Yes|QMessageBox::No,QMessageBox::No)==QMessageBox::Yes){if(acoustic){valve=0;break;}continue;}
-            summary<<label+QStringLiteral(" — ")+outcome;break;
+            const QString repeatPrompt=acoustic?tb("Répéter les cinq cycles ?","Repeat all five cycles?","Alle fünf Zyklen wiederholen?","Ripetere tutti e cinque i cicli?","¿Repetir los cinco ciclos?","Repetir os cinco ciclos?","Alle vijf cycli herhalen?","5サイクルすべてを再実行しますか？"):
+                tb("Répéter cette voie ?","Repeat this channel?","Diesen Kanal wiederholen?","Ripetere questo canale?","¿Repetir este canal?","Repetir este canal?","Dit kanaal herhalen?","このチャンネルを再試験しますか？");
+            if(!ready()){QMessageBox::information(this,title,tbIncomplete());return;}
+            const auto repeat=QMessageBox::question(this,title,resultLabel+QStringLiteral(" — ")+outcome+QStringLiteral("\n\n")+repeatPrompt,
+                QMessageBox::Yes|QMessageBox::No,QMessageBox::No);
+            if(!ready()){QMessageBox::information(this,title,tbIncomplete());return;}
+            if(repeat==QMessageBox::Yes){if(acoustic){valve=0;break;}continue;}
+            summary<<resultLabel+QStringLiteral(" — ")+outcome;break;
         }
     }
     QMessageBox::information(this,title,summary.join(QLatin1Char('\n')));
