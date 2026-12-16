@@ -94,14 +94,14 @@ struct Ram2JRead {
     int count;
     QList<Ram2JField> fields;
 };
-// Lots 132/141: discrete outputs only. The command mapping is common
+// Lots 132/141 and ISO0008 DDBR5604: discrete outputs only. The command mapping is common
 // to the nine examined tables, not an ECU-identity authorization list.
 enum class DiscreteOutputState { Unknown, Normal, ForcedOff, ForcedOn, ForcedParameter };
 inline int discreteOutputBit(quint8 id)
 {
     switch(id){
     case 0xa1: case 0xa3: case 0xa4: case 0xa5:
-    case 0xa6: case 0xa7: case 0xa8: case 0xa9: return int(id)-0xa0;
+    case 0xa6: case 0xa7: case 0xa8: case 0xa9: case 0xaa: return int(id)-0xa0;
     default: return -1; // other services/outputs need their own semantics
     }
 }
@@ -183,8 +183,8 @@ struct DiscreteOutputReadback {
         return value&flag?DiscreteOutputState::ForcedOn:DiscreteOutputState::ForcedOff;
     }
 };
-// Lots 132/133: passive auxiliary override observations only.
-// No new active request is authorized by this readback.
+// Lots 132/133: passive auxiliary override observations.
+// AA also has a separately proven bounded command (DDBR5604); this readback alone never authorizes one.
 inline QVariantMap auxiliaryOverrideObservation(const DiscreteOutputReadback &read)
 {
     QVariantMap report;

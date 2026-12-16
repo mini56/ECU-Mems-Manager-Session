@@ -489,10 +489,10 @@ int main(int argc, char **argv)
         ok&=require(report.current&&report.complete&&!report.faults.isEmpty(),
             "236 a real DTC response restores current evidence");
     }
-    // Lots 132/141: eight common discrete outputs, three distinct states.
+    // Lots 132/141 and ISO0008 DDBR5604: discrete outputs, three distinct states.
     {
         using S=DiscreteOutputState;
-        for(quint8 id:{0xa1,0xa3,0xa4,0xa5,0xa6,0xa7,0xa8,0xa9}){
+        for(quint8 id:{0xa1,0xa3,0xa4,0xa5,0xa6,0xa7,0xa8,0xa9,0xaa}){
             for(auto state:{S::Normal,S::ForcedOff,S::ForcedOn}){
                 const auto request=discreteOutputRequest(id,state);
                 const quint8 argument=state==S::Normal?0:state==S::ForcedOff?0xf0:0xff;
@@ -506,7 +506,7 @@ int main(int argc, char **argv)
                 !discreteOutputAcknowledged(id,ack+QByteArray(1,char(0)))&&
                 !discreteOutputAcknowledged(quint8(id^1),ack),"2J discrete ACK exact ID and size");
         }
-        for(quint8 id:{0xa0,0xa2,0xaa,0xb1,0xb2,0xb7,0xba,0xc1,0xc2})
+        for(quint8 id:{0xa0,0xa2,0xb1,0xb2,0xb7,0xba,0xc1,0xc2})
             ok&=require(discreteOutputRequest(id,S::ForcedOn).isEmpty(),"2J other command not a common discrete output");
         ok&=require(discreteOutputRequest(0xa1,S::Unknown).isEmpty(),"unknown is not a command");
         const auto read=decodeDiscreteOutputReadback(QByteArray::fromHex("630000010a00000112"));
@@ -1069,7 +1069,7 @@ int main(int argc, char **argv)
         ok&=require(decodeDiscreteOutputReadback(QByteArray::fromHex("630000000004800004")).state(0xba)==S::Normal,
             "2J cleared mask, not a physical output confirmation");
     }
-    // Lots 132/133: read-only auxiliary masks never authorize a command.
+    // Lots 132/133: auxiliary masks alone never authorize a command; AA has separate command evidence.
     {
         using S=DiscreteOutputState;
         const struct {const char *name;quint8 id;unsigned bit;} cases[]={
@@ -1094,9 +1094,28 @@ int main(int argc, char **argv)
                     ok&=require(!report.value(QStringLiteral("_test2j_")+QString::fromLatin1(other.name)+
                         QStringLiteral("_override_active")).toBool(),"2J auxiliary bits do not alias");
             }
-            ok&=require(discreteOutputRequest(c.id,S::ForcedOn).isEmpty()&&
-                experimentalOutputRequest(c.id,S::ForcedOn).isEmpty(),
-                "2J passive auxiliary observation does not add active commands");
+            if(c.id==0xaa){
+                ok&=require(discreteOutputRequest(c.id,S::ForcedOn)==QByteArray::fromHex("30aaff")&&
+                    discreteOutputRequest(c.id,S::ForcedOff)==QByteArray::fromHex("30aaf0")&&
+                    discreteOutputRequest(c.id,S::Normal)==QByteArray::fromHex("30aa00")&&
+                    interactiveRequiresConfirmation(discreteOutputRequest(c.id,S::ForcedOn))&&
+                    !interactiveExperimentalRequest(discreteOutputRequest(c.id,S::ForcedOn))&&
+                    !interactiveSupportedRequest(QByteArray::fromHex("30aa01"))&&
+                    !interactiveSupportedRequest(QByteArray::fromHex("30aaff00")),
+                    "DDBR5604 AA exact bounded commands, no raw fallback");
+                for(unsigned mask=0;mask<2;++mask)for(unsigned bit=0;bit<2;++bit){
+                    DiscreteOutputReadback snapshot;
+                    snapshot.valid=true;snapshot.mask=quint32(mask)<<10;snapshot.value=quint32(bit)<<10;
+                    ok&=require(snapshot.state(c.id)==(!mask?S::Normal:bit?S::ForcedOn:S::ForcedOff),
+                        "DDBR5604 AA independent logical readback");
+                }
+                ok&=require(DiscreteOutputReadback{}.state(c.id)==S::Unknown,
+                    "DDBR5604 absent readback is not release");
+            }else{
+                ok&=require(discreteOutputRequest(c.id,S::ForcedOn).isEmpty()&&
+                    experimentalOutputRequest(c.id,S::ForcedOn).isEmpty(),
+                    "2J other passive auxiliary observations do not add active commands");
+            }
         }
     }
     // P10-IAC-P: an observer sees each actually received signed half-step
@@ -6348,6 +6367,14 @@ int main(int argc, char **argv)
         double low=0,high=0;
         ok&=require(currentReference(0,0xa1,low,high)&&low==1&&high==12&&measuredCurrentVerdict(2,3,low,high)==Verdict::Within&&measuredCurrentVerdict(2,14,low,high)==Verdict::Within&&measuredCurrentVerdict(2,14.01,low,high)==Verdict::Outside,"TestBook current inclusive pump limits");
         ok&=require(!currentReference(2,0xa6,low,high)&&!currentReference(0,0xa9,low,high)&&currentReference(1,0xa9,low,high)&&low==0.5&&high==5,"TestBook current profile evidence");
+        for(int profile=0;profile<3;++profile)
+            ok&=require(currentReference(profile,0xaa,low,high)&&low==0.5&&high==5&&
+                measuredCurrentVerdict(1,1.5,low,high)==Verdict::Within&&
+                measuredCurrentVerdict(1,6,low,high)==Verdict::Within&&
+                measuredCurrentVerdict(1,1.49,low,high)==Verdict::Outside&&
+                measuredCurrentVerdict(1,6.01,low,high)==Verdict::Outside,
+                "DDBR5604 current reference and inclusive limits");
+        ok&=require(!currentReference(3,0xaa,low,high),"DDBR5604 unknown vehicle has no invented reference");
         ok&=require(measuredCurrentVerdict(4,3,1,12)==Verdict::Incomplete&&measuredCurrentVerdict(-1,4,1,12)==Verdict::Incomplete,"TestBook current invalid clamp input");
         ok&=require(throttleStopNominal(0,0)==30&&throttleStopNominal(0,1)==30&&throttleStopNominal(0,2)==20&&throttleStopNominal(1,0)==30&&throttleStopNominal(1,1)==25&&throttleStopNominal(1,2)==20&&throttleStopNominal(2,0)==-1,"TestBook 5203 nominal vehicle and mileage");
         QVariantMap sample{{"idle_steps",25.0},{"complete",true},{"b5_override_confirmed",true}};

@@ -2863,8 +2863,20 @@ void DiagnosticPanel::runTestBookSensor()
     const int kind=choices.indexOf(choice);
     if(kind<0)return;
     if(kind==22){
-        // DDBR5604: current reference extracted from DDBR3902. External bench measurement only;
-        // the AA active request/release path is not yet implemented in the diagnostic worker.
+        // DDBR5604: retain the independent external comparison, or use the proven
+        // AA bounded transaction on an isolated bench. Never a road test.
+        const auto activeChoice=QMessageBox::question(this,choice,tb(
+            "Sur banc isolé et protégé uniquement : commander le relais AA par l’ECU, avec mesure externe pendant l’impulsion ? Oui : test actif. Non : comparaison de mesures déjà réalisées. Annuler : quitter.",
+            "Isolated, protected bench only: command relay AA through the ECU, with external measurement during the pulse? Yes: active test. No: compare existing measurements. Cancel: exit.",
+            "Nur am isolierten, geschützten Prüfstand: Relais AA per ECU ansteuern und während des Impulses extern messen? Ja: aktiver Test. Nein: vorhandene Messwerte vergleichen. Abbrechen: Ende.",
+            "Solo su banco isolato e protetto: comandare il relè AA tramite ECU e misurare durante l’impulso? Sì: prova attiva. No: confronto delle misure già effettuate. Annulla: esci.",
+            "Solo en banco aislado y protegido: activar relé AA mediante ECU y medir durante el impulso? Sí: prueba activa. No: comparar mediciones existentes. Cancelar: salir.",
+            "Apenas em bancada isolada e protegida: comandar relé AA pela ECU e medir durante o impulso? Sim: teste ativo. Não: comparar medições existentes. Cancelar: sair.",
+            "Alleen op een geïsoleerde, beveiligde proefbank: relais AA via de ECU aansturen en tijdens de puls extern meten? Ja: actieve test. Nee: bestaande metingen vergelijken. Annuleren: afsluiten.",
+            "保護された独立試験台のみ：ECUでAAリレーを作動しパルス中に外部測定しますか？はい：能動試験。いいえ：既存の測定値を比較。キャンセル：終了。"),
+            QMessageBox::Yes|QMessageBox::No|QMessageBox::Cancel,QMessageBox::Cancel);
+        if(activeChoice==QMessageBox::Cancel)return;
+        if(activeChoice==QMessageBox::Yes){runTestBookCurrent(choice,6);return;}
         auto *worker=m_testBookWorker;
         const QString session=EcuCommunicationLog::currentPath();
         const auto ready=[&](){return worker&&worker->isConnected()&&worker->ecuFamily()==MemsEcuFamily::Mems2J&&
@@ -3693,20 +3705,31 @@ void DiagnosticPanel::runTestBookCurrent(const QString &title,int fixedOutput)
         tb("Ventilateur 1","Fan 1","Lüfter 1","Ventola 1","Ventilador 1","Ventilador 1","Ventilator 1","ファン1"),
         tb("Ventilateur 2","Fan 2","Lüfter 2","Ventola 2","Ventilador 2","Ventilador 2","Ventilator 2","ファン2"),
         tb("Chauffage lambda","Oxygen sensor heater","Lambdasondenheizung","Riscaldatore lambda","Calefactor lambda","Aquecedor lambda","Lambdaverwarming","O2ヒーター"),
-        tb("Ventilateur compartiment moteur","Engine bay fan","Motorraumlüfter","Ventola vano motore","Ventilador compartimento motor","Ventilador compartimento motor","Motorruimteventilator","エンジン室ファン")};
-    const quint8 ids[]={0xa1,0xa3,0xa4,0xa5,0xa6,0xa9};
+        tb("Ventilateur compartiment moteur","Engine bay fan","Motorraumlüfter","Ventola vano motore","Ventilador compartimento motor","Ventilador compartimento motor","Motorruimteventilator","エンジン室ファン"),
+        tb("Relais de désactivation du régulateur","Cruise-disable relay","Tempomatsperrrelais","Relè disattivazione cruise control","Relé de desactivación del control de crucero","Relé de desativação do controlo de cruzeiro","Cruise-uitschakelrelais","クルーズ解除リレー")};
+    const quint8 ids[]={0xa1,0xa3,0xa4,0xa5,0xa6,0xa9,0xaa};
     bool ok=false;
     const QString profile=QInputDialog::getItem(this,title,tb("Véhicule réel","Actual vehicle","Tatsächliches Fahrzeug","Veicolo effettivo","Vehículo real","Veículo real","Werkelijk voertuig","実車"),profiles,0,false,&ok);
     if(!ok||!ready())return;
     if(fixedOutput<-1||fixedOutput>=labels.size())return;
     const QString fitted=tb("Sortie réellement présente","Output actually fitted","Tatsächlich vorhandener Ausgang","Uscita realmente presente","Salida realmente instalada","Saída realmente presente","Werkelijk aanwezige uitgang","実装出力");
-    const QString output=fixedOutput<0?QInputDialog::getItem(this,title,fitted,labels,0,false,&ok):labels.at(fixedOutput);
+    const QString output=fixedOutput<0?QInputDialog::getItem(this,title,fitted,labels.mid(0,6),0,false,&ok):labels.at(fixedOutput);
     const int index=labels.indexOf(output);
     if(!ok||index<0||!ready())return;
     if(fixedOutput>=0&&(QMessageBox::question(this,title,fitted+QStringLiteral(" : ")+output,
         QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes||!ready()))return;
-    const QString source=fixedOutput==0?QStringLiteral("DDBR5401 "):fixedOutput==4?QStringLiteral("DDBR5402 "):fixedOutput==1?QStringLiteral("DDBR5602 "):(fixedOutput==2||fixedOutput==3)?QStringLiteral("DDBR5601 "):QString();
+    const QString source=fixedOutput==6?QStringLiteral("DDBR5604 "):fixedOutput==0?QStringLiteral("DDBR5401 "):fixedOutput==4?QStringLiteral("DDBR5402 "):fixedOutput==1?QStringLiteral("DDBR5602 "):(fixedOutput==2||fixedOutput==3)?QStringLiteral("DDBR5601 "):QString();
     const quint8 id=ids[index];
+    if(id==0xaa&&(QMessageBox::question(this,title,tb(
+        "Confirmer le banc isolé et protégé, le relais identifié, la coupure électrique indépendante et l’absence de liaison à un système de régulation de vitesse en service.",
+        "Confirm isolated protected bench, identified relay, independent electrical cut-off and no connection to an operational cruise-control system.",
+        "Isolierten, geschützten Prüfstand, identifiziertes Relais, unabhängige Abschaltung und keine Verbindung zu einem betriebsbereiten Tempomat bestätigen.",
+        "Confermare banco isolato e protetto, relè identificato, interruzione indipendente e nessun collegamento a un cruise control in servizio.",
+        "Confirmar banco aislado y protegido, relé identificado, corte independiente y sin conexión a un sistema de control de crucero operativo.",
+        "Confirmar bancada isolada e protegida, relé identificado, corte independente e sem ligação a um controlo de cruzeiro operacional.",
+        "Bevestig geïsoleerde, beveiligde proefbank, geïdentificeerd relais, onafhankelijke uitschakeling en geen verbinding met een werkend cruisesysteem.",
+        "保護された独立試験台、特定したリレー、独立遮断、作動可能なクルーズ制御装置との非接続を確認。"),
+        QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes||!ready()))return;
     const QString precaution=tb(
         "Moteur arrêté, véhicule immobilisé, frein serré, point mort ou P. Montage et voie vérifiés, charge adaptée, pièces mobiles dégagées, circuit carburant étanche, aucune source d'ignition, protection et coupure électrique indépendantes. Pince CC externe 500 A orientée, mise à zéro, sur un seul conducteur. Ne pas modifier le câblage sous tension. Préparer l'enregistrement durant l'impulsion d'environ une seconde.",
         "Engine stopped, vehicle stationary, parking brake, neutral or P. Verify installation and channel, suitable load, clear of moving parts, fuel circuit leak-free, no ignition sources, independent protection and electrical isolation. External 500 A DC clamp oriented and zeroed on one conductor. Do not alter live wiring. Prepare recording during the approximately one-second pulse.",
@@ -3796,7 +3819,7 @@ void DiagnosticPanel::runTestBookCurrent(const QString &title,int fixedOutput)
         return;
     }
     // DDBR7999 v1.5 is only the original "option unavailable" screen.
-    if((fixedOutput==1||fixedOutput==4)&&verdict==Verdict::Outside&&ready()&&diagnosticFresh()){
+    if((fixedOutput==1||fixedOutput==4||fixedOutput==6)&&verdict==Verdict::Outside&&ready()&&diagnosticFresh()){
         EcuCommunicationLog::note(source+QStringLiteral("DDBR7999 original_option_unavailable"));
         QMessageBox::information(this,title,unavailable);
     }
