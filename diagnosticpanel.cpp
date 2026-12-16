@@ -2768,11 +2768,11 @@ static void runMems3Observation(QWidget *parent,MEMSInterface *worker,const QStr
 }
 static void testBookLastPost(QWidget *parent,const QString &title,const QString &origin,const QString &card);
 
-static void runTestBookStepperCircuit(QWidget *parent,const QString &choice)
+static void runTestBookStepperCircuit(QWidget *parent,const QString &choice,const QString &origin)
 {
     // DDBR9200 LASTTEST: external measurement only. Disconnection of
     // the ECU is expected; never request a diagnostic command here.
-    const QString origin=EcuCommunicationLog::currentPath();
+    // Keep the initiating session even if a corrective dialogue outlives it.
     if(QMessageBox::question(parent,choice,tb("Moteur arrêté, véhicule immobilisé. Identifier les broches sur le schéma exact du véhicule. Couper et isoler l’alimentation avant de débrancher le calculateur et le moteur pas-à-pas. Ne lancer aucune commande ECU.","Engine stopped, vehicle stationary. Identify pins using the exact vehicle wiring diagram. Switch off and isolate power before unplugging the ECU and stepper. Do not send ECU commands.","Motor aus, Fahrzeug steht. Pins anhand des passenden Schaltplans bestimmen. Vor Abstecken von ECU und Schrittmotor Stromversorgung abschalten und trennen. Keine ECU-Befehle senden.","Motore spento, veicolo fermo. Identificare i pin sullo schema esatto. Isolare l’alimentazione prima di scollegare centralina e motorino. Non inviare comandi ECU.","Motor parado, vehículo inmóvil. Identificar pines según el esquema exacto. Cortar y aislar alimentación antes de desconectar ECU y motor. No enviar órdenes ECU.","Motor parado, veículo imobilizado. Identificar pinos no esquema exato. Isolar alimentação antes de desligar ECU e motor. Não enviar comandos ECU.","Motor uit, voertuig stil. Identificeer pinnen volgens het juiste schema. Isoleer voeding vóór loskoppelen van ECU en stappenmotor. Geen ECU-opdrachten sturen.","エンジン停止、車両固定。正確な配線図で端子を確認。ECUとステッパーを外す前に電源を遮断・分離。ECUコマンドは送信しない。"),QMessageBox::Ok|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Ok)return;
     QVariantMap report;
     bool ok=false,cancelled=false;
@@ -2896,7 +2896,7 @@ void DiagnosticPanel::runTestBookSensor()
     if(!chosen)return;
     const int kind=choices.indexOf(choice);
     if(kind<0)return;
-    if(kind==24){runTestBookStepperCircuit(this,choice);return;}
+    if(kind==24){runTestBookStepperCircuit(this,choice,EcuCommunicationLog::currentPath());return;}
     if(kind==23){
         auto *worker=m_testBookWorker;
         const QString origin=EcuCommunicationLog::currentPath();
@@ -4204,9 +4204,10 @@ void DiagnosticPanel::runTestBookIdleCorrection(const QString &title)
 void DiagnosticPanel::runTestBookIdleWorkshop(bool adjustment,const QString &title)
 {
     auto *worker=m_testBookWorker;
+    const QString origin=EcuCommunicationLog::currentPath();
     const auto ready=[&](){return worker&&worker->isConnected()&&worker->ecuFamily()==MemsEcuFamily::Mems2J&&
         worker->diagnosticMode()==MemsDiagnosticMode::Normal&&m_showing2J&&
-        m_structuredEcuName==QStringLiteral("MEMS 2J")&&diagnosticFresh();};
+        m_structuredEcuName==QStringLiteral("MEMS 2J")&&EcuCommunicationLog::currentPath()==origin&&diagnosticFresh();};
     if(!ready())return;
     const auto common=tb(
         "Véhicule immobilisé, frein serré, point mort ou P, local ventilé. Moteur chaud au ralenti, pédale relâchée, consommateurs et climatisation coupés. Ne pas conduire.",
@@ -4380,7 +4381,8 @@ void DiagnosticPanel::runTestBookIdleWorkshop(bool adjustment,const QString &tit
         QStringLiteral("\n")+report.value(QStringLiteral("reason")).toString());
     // DDBR5201 CORRECTIVESERV -> DDBR9200. Only an observed failure after
     // confirmed release may offer the external circuit check.
-    if(report.value(QStringLiteral("complete")).toBool()&&
+    if(EcuCommunicationLog::currentPath()==origin&&
+       report.value(QStringLiteral("complete")).toBool()&&
        !report.value(QStringLiteral("interrupted")).toBool()&&
        report.value(QStringLiteral("force_submitted")).toBool()&&
        report.value(QStringLiteral("release_verified")).toBool()&&
@@ -4389,6 +4391,6 @@ void DiagnosticPanel::runTestBookIdleWorkshop(bool adjustment,const QString &tit
         const auto circuitTitle=tb("Moteur pas-à-pas : circuit électrique","Stepper motor: electrical circuit","Schrittmotor: Stromkreis","Motorino passo-passo: circuito elettrico","Motor paso a paso: circuito eléctrico","Motor passo a passo: circuito elétrico","Stappenmotor: elektrisch circuit","ステッパーモーター：電気回路")+QStringLiteral(" — DDBR9200");
         const auto prompt=tb("Ouvrir le contrôle électrique DDBR9200 au multimètre ? Arrêter le moteur avant de poursuivre.","Open DDBR9200 electrical multimeter check? Stop the engine before continuing.","Elektrische Multimeterprüfung DDBR9200 öffnen? Vor dem Fortfahren Motor abstellen.","Aprire il controllo elettrico DDBR9200 con multimetro? Spegnere il motore prima di proseguire.","¿Abrir la comprobación eléctrica DDBR9200 con multímetro? Parar el motor antes de continuar.","Abrir a verificação elétrica DDBR9200 com multímetro? Desligar o motor antes de continuar.","Elektrische multimetercontrole DDBR9200 openen? Zet de motor uit voordat u doorgaat.","DDBR9200の電気回路点検を開きますか？続行前にエンジンを停止してください。");
         if(QMessageBox::question(this,circuitTitle,prompt,QMessageBox::Yes|QMessageBox::No,QMessageBox::No)==QMessageBox::Yes)
-            runTestBookStepperCircuit(this,circuitTitle);
+            runTestBookStepperCircuit(this,circuitTitle,origin);
     }
 }
