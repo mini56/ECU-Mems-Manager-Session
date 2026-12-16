@@ -1,3 +1,4 @@
+#include <QStackedWidget>
 #include "uishell.h"
 #include "uishellsmoketest.h"
 
@@ -3822,6 +3823,30 @@ int runUiShellSmokeTest(QApplication &app)
                     }
                     preview=preview&&seen==catalogue.size()&&
                         !workshopView->findChild<QPushButton*>(QStringLiteral("workshopRun_%1").arg(catalogue.size()));
+                    auto *back=workshopView->findChild<QPushButton*>(QStringLiteral("workshopBackToGroups"));
+                    auto *stack=workshopView->findChild<QStackedWidget*>(QStringLiteral("workshopGroupStack"));
+                    preview=preview&&back&&stack;
+                    if(back&&stack){
+                        back->click();
+                        preview=preview&&stack->currentIndex()==0;
+                        for(int cat=1;cat<WorkshopTestPage::categoryLabels().size();++cat){
+                            bool expected=false;
+                            for(int i=0;i<catalogue.size();++i)expected=expected||WorkshopTestPage::category(group,i)==cat;
+                            auto *button=workshopView->findChild<QPushButton*>(QStringLiteral("workshopGroup_%1").arg(cat));
+                            auto *card=workshopView->findChild<QWidget*>(QStringLiteral("workshopCard_%1").arg(cat));
+                            preview=preview&&(bool(button)==expected)&&(bool(card)==expected);
+                            if(button&&card){
+                                button->click();
+                                preview=preview&&stack->currentIndex()==1&&!card->isHidden();
+                                for(int other=1;other<WorkshopTestPage::categoryLabels().size();++other){
+                                    if(other==cat)continue;
+                                    auto *otherCard=workshopView->findChild<QWidget*>(QStringLiteral("workshopCard_%1").arg(other));
+                                    preview=preview&&(!otherCard||otherCard->isHidden());
+                                }
+                                back->click();preview=preview&&stack->currentIndex()==0;
+                            }
+                        }
+                    }
                 }
                 // Both lambda cards use the nominal sensor estimate only for 2J.
                 for(const char *name:{"m_lambda_voltage","e_lambda"}){

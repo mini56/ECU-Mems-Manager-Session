@@ -17,6 +17,8 @@
 #include <QPlainTextEdit>
 #include <QResizeEvent>
 #include <QScrollArea>
+#include <QScrollBar>
+#include <QStackedWidget>
 #include <QVector>
 #include <QLabel>
 #include <QPushButton>
@@ -37,20 +39,27 @@ public:
     static QString technicalTitle(){return text("Tests techniques","Technical tests","Technische Tests","Test tecnici","Pruebas técnicas","Testes técnicos","Technische tests","技術テスト");}
     static QString connectionTitle(){return text("Tests de connexion","Connection tests","Verbindungstests","Test di connessione","Pruebas de conexión","Testes de ligação","Verbindingstests","接続テスト");}
     static QStringList categoryLabels(){
-        return {text("Tous les tests","All tests","Alle Tests","Tutti i test","Todas las pruebas","Todos os testes","Alle tests","全テスト"),
-                text("Alimentation et communication","Power and communication","Versorgung und Kommunikation","Alimentazione e comunicazione","Alimentación y comunicación","Alimentação e comunicação","Voeding en communicatie","電源と通信"),
-                text("Capteurs","Sensors","Sensoren","Sensori","Sensores","Sensores","Sensoren","センサー"),
-                text("Injection et allumage","Injection and ignition","Einspritzung und Zündung","Iniezione e accensione","Inyección y encendido","Injeção e ignição","Injectie en ontsteking","噴射と点火"),
-                text("Ralenti et moteur pas-à-pas","Idle and stepper motor","Leerlauf und Schrittmotor","Minimo e motorino passo-passo","Ralentí y motor paso a paso","Ralenti e motor passo a passo","Stationair en stappenmotor","アイドルとステッパー"),
-                text("Actionneurs et instruments","Actuators and instruments","Stellglieder und Instrumente","Attuatori e strumenti","Actuadores e instrumentos","Atuadores e instrumentos","Actuatoren en instrumenten","アクチュエーターと計器"),
-                text("Diagnostic guidé et références","Guided diagnostics and references","Geführte Diagnose und Referenzen","Diagnosi guidata e riferimenti","Diagnóstico guiado y referencias","Diagnóstico guiado e referências","Begeleide diagnose en referenties","ガイド診断と基準")};
+        return {QString(),
+                text("Alimentation électrique","Electrical supply","Stromversorgung","Alimentazione elettrica","Alimentación eléctrica","Alimentação elétrica","Elektrische voeding","電源"),
+                text("Calculateur et communication","ECU and communication","Steuergerät und Kommunikation","Centralina e comunicazione","ECU y comunicación","ECU e comunicação","ECU en communicatie","ECUと通信"),
+                text("Admission et papillon","Intake and throttle","Ansaugung und Drosselklappe","Aspirazione e farfalla","Admisión y mariposa","Admissão e borboleta","Inlaat en gasklep","吸気とスロットル"),
+                text("Températures","Temperatures","Temperaturen","Temperature","Temperaturas","Temperaturas","Temperaturen","温度"),
+                text("Régime et synchronisation","Speed and synchronization","Drehzahl und Synchronisation","Regime e sincronizzazione","Régimen y sincronización","Rotação e sincronização","Toerental en synchronisatie","回転数と同期"),
+                text("Injection et carburant","Injection and fuel","Einspritzung und Kraftstoff","Iniezione e carburante","Inyección y combustible","Injeção e combustível","Injectie en brandstof","噴射と燃料"),
+                text("Allumage","Ignition","Zündung","Accensione","Encendido","Ignição","Ontsteking","点火"),
+                text("Lambda et antipollution","Lambda and emissions","Lambda und Abgas","Lambda ed emissioni","Lambda y emisiones","Lambda e emissões","Lambda en emissies","ラムダと排出ガス"),
+                text("Ralenti et réglages","Idle and adjustments","Leerlauf und Einstellungen","Minimo e regolazioni","Ralentí y ajustes","Ralenti e ajustes","Stationair en afstellingen","アイドルと調整"),
+                text("Actionneurs et relais","Actuators and relays","Stellglieder und Relais","Attuatori e relè","Actuadores y relés","Atuadores e relés","Actuatoren en relais","アクチュエーターとリレー"),
+                text("Refroidissement et climatisation","Cooling and A/C","Kühlung und Klimaanlage","Raffreddamento e climatizzazione","Refrigeración y climatización","Arrefecimento e climatização","Koeling en airco","冷却と空調"),
+                text("Recherche de défauts","Fault finding","Fehlersuche","Ricerca guasti","Búsqueda de averías","Pesquisa de avarias","Storingen zoeken","故障診断"),
+                text("Diagnostic guidé","Guided diagnostics","Geführte Diagnose","Diagnosi guidata","Diagnóstico guiado","Diagnóstico guiado","Begeleide diagnose","ガイド診断")};
     }
     // Category indices are presentation metadata only; execution uses the
     // stable original catalogue index, never a translated label or filtered row.
     static int category(const QString &group,int index){
-        static const int legacy[]={2,1,2,2,2,4,2,2,2,2,2,4,1,5,3,5,4,5,6,5,6,6,6,1,5,1,4};
-        static const int twoJ[]={2,2,2,1,3,1,2,4,4,4,3,5,1,2,5,5,5,5,5,5,5,5,5,2,4,6,1,6,6,6,6,6,6,6,6};
-        static const int three[]={2,2,2,2,3,2};
+        static const int legacy[]={3,1,10,4,3,9,12,8,5,11,8,9,1,10,6,10,9,10,4,10,13,13,5,2,4,1,9};
+        static const int twoJ[]={3,3,5,2,6,1,8,9,9,9,7,10,1,11,10,8,8,6,8,11,11,11,10,5,9,4,1,12,13,13,5,13,13,5,12};
+        static const int three[]={3,4,3,8,7,5};
         static_assert(sizeof(legacy)/sizeof(legacy[0])==27,"legacy workshop catalogue");
         static_assert(sizeof(twoJ)/sizeof(twoJ[0])==35,"2J workshop catalogue");
         static_assert(sizeof(three)/sizeof(three[0])==6,"3 workshop catalogue");
@@ -67,9 +76,17 @@ public:
         m_scroll=new QScrollArea(this);m_scroll->setObjectName(QStringLiteral("workshopCardsScroll"));
         m_scroll->setWidgetResizable(true);m_scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
         m_scroll->setMinimumSize(0,0);
-        m_cards=new QWidget(m_scroll);m_grid=new QGridLayout(m_cards);
+        m_stack=new QStackedWidget(m_scroll);
+        m_stack->setObjectName(QStringLiteral("workshopGroupStack"));
+        m_home=new QWidget(m_stack);m_grid=new QGridLayout(m_home);
         m_grid->setContentsMargins(0,0,6,0);m_grid->setSpacing(8);m_grid->setAlignment(Qt::AlignTop);
-        m_scroll->setWidget(m_cards);root->addWidget(m_scroll,1);
+        m_cards=new QWidget(m_stack);
+        auto *detail=new QVBoxLayout(m_cards);detail->setContentsMargins(0,0,6,0);detail->setSpacing(8);
+        m_back=new QPushButton(m_cards);m_back->setObjectName(QStringLiteral("workshopBackToGroups"));detail->addWidget(m_back);
+        m_detailLayout=new QVBoxLayout; m_detailLayout->setSpacing(6);detail->addLayout(m_detailLayout);detail->addStretch();
+        m_stack->addWidget(m_home);m_stack->addWidget(m_cards);
+        connect(m_back,&QPushButton::clicked,this,[this](){if(!m_busy)showGroup(0);});
+        m_scroll->setWidget(m_stack);root->addWidget(m_scroll,1);
         m_legend=new QLabel(this);m_legend->setWordWrap(true);root->addWidget(m_legend);
         m_report=new QPushButton(this);m_report->setObjectName(QStringLiteral("workshopReport"));root->addWidget(m_report);
         connect(m_report,&QPushButton::clicked,this,[this](){showReport();});
@@ -88,6 +105,7 @@ public:
         const QString origin=live.isEmpty()?QString():EcuCommunicationLog::currentPath();
         if(!origin.isEmpty()&&(origin!=m_origin||group!=m_resultGroup)){m_states.clear();m_dates.clear();m_details.clear();m_origin=origin;m_resultGroup=group;}
         if(group!=m_group||language!=m_language){
+            if(group!=m_group)m_selectedCategory=0;
             m_group=group;m_language=language;buildCards();
             m_report->setText(text("Rapport des tests atelier","Workshop test report","Werkstatttestbericht","Rapporto test di officina","Informe de pruebas de taller","Relatório de testes de oficina","Werkplaatstestrapport","整備テスト報告"));
             QStringList legend;
@@ -130,17 +148,31 @@ private:
     }
     void arrangeCards(){
         if(!m_grid||!m_scroll)return;
-        const int columns=m_scroll->viewport()->width()>=880?2:1;
+        const int width=m_scroll->viewport()->width();
+        const int columns=width>=1100?3:width>=600?2:1;
         if(columns==m_columns)return;
         m_columns=columns;
-        for(auto *card:m_groups)m_grid->removeWidget(card);
-        for(int i=0;i<m_groups.size();++i)m_grid->addWidget(m_groups.at(i),i/columns,i%columns,Qt::AlignTop);
-        m_grid->setColumnStretch(0,1);m_grid->setColumnStretch(1,columns==2?1:0);
+        for(auto *button:m_groupButtons)m_grid->removeWidget(button);
+        for(int i=0;i<m_groupButtons.size();++i)
+            m_grid->addWidget(m_groupButtons.at(i),i/columns,i%columns);
+        for(int i=0;i<3;++i)m_grid->setColumnStretch(i,i<columns?1:0);
+    }
+    void showGroup(int category){
+        bool exists=false;
+        for(auto *card:m_groups){
+            const bool match=card->property("workshopCategory").toInt()==category;
+            card->setVisible(match);exists=exists||match;
+        }
+        m_selectedCategory=exists?category:0;
+        m_stack->setCurrentIndex(exists?1:0);
+        m_scroll->verticalScrollBar()->setValue(0);
     }
     void buildCards(){
         m_rows.clear();
         while(auto *item=m_grid->takeAt(0)){delete item->widget();delete item;}
-        m_groups.clear();m_columns=0;
+        while(auto *item=m_detailLayout->takeAt(0)){delete item->widget();delete item;}
+        m_groups.clear();m_groupButtons.clear();m_columns=0;
+        m_back->setText(text("← Tous les groupes","← All groups","← Alle Gruppen","← Tutti i gruppi","← Todos los grupos","← Todos os grupos","← Alle groepen","← 全グループ"));
         const auto choices=DiagnosticPanel::workshopCatalog(m_group);
         const auto labels=categoryLabels();
         for(int cat=1;cat<labels.size();++cat){
@@ -151,7 +183,16 @@ private:
                     box=new QGroupBox(labels.at(cat),m_cards);box->setObjectName(QStringLiteral("workshopCard_%1").arg(cat));
                     box->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Maximum);
                     layout=new QVBoxLayout(box);layout->setContentsMargins(8,12,8,8);layout->setSpacing(5);
-                    m_groups.append(box);
+                    box->setProperty("workshopCategory",cat);
+                    m_groups.append(box);m_detailLayout->addWidget(box);
+                    auto *selector=new QPushButton(labels.at(cat),m_home);
+                    selector->setObjectName(QStringLiteral("workshopGroup_%1").arg(cat));
+                    selector->setProperty("workshopCategory",cat);
+                    selector->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Fixed);
+                    selector->setMinimumHeight(54);
+                    selector->setToolTip(labels.at(cat));
+                    connect(selector,&QPushButton::clicked,this,[this,cat](){if(!m_busy)showGroup(cat);});
+                    m_groupButtons.append(selector);
                 }
                 auto *line=new QWidget(box);auto *row=new QHBoxLayout(line);row->setContentsMargins(0,0,0,0);row->setSpacing(5);
                 const auto full=choices.at(index);const int sep=full.indexOf(QStringLiteral(" — "));
@@ -160,9 +201,9 @@ private:
                 auto *help=new QPushButton(QStringLiteral("?"),line);help->setObjectName(QStringLiteral("workshopHelp_%1").arg(index));help->setFixedWidth(26);
                 help->setAccessibleName(full);help->setToolTip(full);row->addWidget(help);
                 connect(help,&QPushButton::clicked,this,[this,index,full](){showHelp(index,full);});
-                auto *result=new QPushButton(QStringLiteral("●"),line);result->setObjectName(QStringLiteral("workshopResult_%1").arg(index));result->setFixedWidth(30);row->addWidget(result);
+                auto *result=new QPushButton(QStringLiteral("●"),line);result->setObjectName(QStringLiteral("workshopResult_%1").arg(index));result->setFixedWidth(26);row->insertWidget(0,result);
                 connect(result,&QPushButton::clicked,this,[this,index](){showDetails(index);});
-                auto *run=new QPushButton(runText(),line);run->setObjectName(QStringLiteral("workshopRun_%1").arg(index));run->setProperty("workshopIndex",index);run->setProperty("workshopCategory",cat);run->setToolTip(full);run->setAccessibleName(name);row->addWidget(run);
+                auto *run=new QPushButton(QStringLiteral("▶"),line);run->setFixedWidth(34);run->setStyleSheet(QStringLiteral("QPushButton:enabled{color:#ff941f;font-weight:bold;}"));run->setObjectName(QStringLiteral("workshopRun_%1").arg(index));run->setProperty("workshopIndex",index);run->setProperty("workshopCategory",cat);run->setToolTip(full);run->setAccessibleName(runText()+QStringLiteral(" — ")+name);row->addWidget(run);
                 connect(run,&QPushButton::clicked,this,[this,index](){
                     const auto group=m_group;const auto origin=EcuCommunicationLog::currentPath();
                     if(m_busy||!m_panel||!m_panel->workshopReady(group))return;
@@ -180,9 +221,11 @@ private:
                 m_rows.append(Row{index,run,result});layout->addWidget(line);
             }
         }
-        arrangeCards();updateEnabled();
+        arrangeCards();showGroup(m_selectedCategory);updateEnabled();
     }
     void updateEnabled(){
+        for(auto *selector:m_groupButtons)selector->setEnabled(!m_busy);
+        m_back->setEnabled(!m_busy);
         const bool ready=!m_busy&&m_panel&&m_panel->workshopReady(m_group)&&sameOrigin(m_group,EcuCommunicationLog::currentPath());
         for(const auto &row:m_rows){
             const int state=stateFor(row.index);
@@ -270,15 +313,18 @@ private:
     DiagnosticPanel *m_panel=nullptr;
     QLabel *m_status=nullptr,*m_legend=nullptr;
     QScrollArea *m_scroll=nullptr;
-    QWidget *m_cards=nullptr;
+    QWidget *m_cards=nullptr,*m_home=nullptr;
+    QStackedWidget *m_stack=nullptr;
     QGridLayout *m_grid=nullptr;
-    QPushButton *m_report=nullptr;
+    QVBoxLayout *m_detailLayout=nullptr;
+    QPushButton *m_report=nullptr,*m_back=nullptr;
     QVector<QGroupBox*> m_groups;
+    QVector<QPushButton*> m_groupButtons;
     QVector<Row> m_rows;
     QHash<int,int> m_states;
     QHash<int,QString> m_dates;
     QHash<int,QStringList> m_details;
     QString m_group,m_language,m_origin,m_resultGroup;
-    int m_columns=0;
+    int m_columns=0,m_selectedCategory=0;
     bool m_busy=false;
 };
