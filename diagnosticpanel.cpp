@@ -3688,7 +3688,7 @@ void DiagnosticPanel::runTestBookSwitch(bool ignition,const QString &title)
 }
 // DDBR6901: external clamp measurement and existing one-second timed test.
 // This is an indicative comparison, not TestBook's original 2 s acquisition.
-void DiagnosticPanel::runTestBookCurrent(const QString &title,int fixedOutput)
+void DiagnosticPanel::runTestBookCurrent(const QString &title,int fixedOutput,int inheritedProfile)
 {
     using namespace TestBook2JSensors;
     auto *worker=m_testBookWorker;
@@ -3708,8 +3708,10 @@ void DiagnosticPanel::runTestBookCurrent(const QString &title,int fixedOutput)
         tb("Ventilateur compartiment moteur","Engine bay fan","Motorraumlüfter","Ventola vano motore","Ventilador compartimento motor","Ventilador compartimento motor","Motorruimteventilator","エンジン室ファン"),
         tb("Relais de désactivation du régulateur","Cruise-disable relay","Tempomatsperrrelais","Relè disattivazione cruise control","Relé de desactivación del control de crucero","Relé de desativação do controlo de cruzeiro","Cruise-uitschakelrelais","クルーズ解除リレー")};
     const quint8 ids[]={0xa1,0xa3,0xa4,0xa5,0xa6,0xa9,0xaa};
-    bool ok=false;
-    const QString profile=QInputDialog::getItem(this,title,tb("Véhicule réel","Actual vehicle","Tatsächliches Fahrzeug","Veicolo effettivo","Vehículo real","Veículo real","Werkelijk voertuig","実車"),profiles,0,false,&ok);
+    // The second fan in DDBR5601 belongs to the same vehicle as the first.
+    if(inheritedProfile<-1||inheritedProfile>=profiles.size()||(inheritedProfile>=0&&fixedOutput!=3))return;
+    bool ok=inheritedProfile>=0;
+    const QString profile=inheritedProfile>=0?profiles.at(inheritedProfile):QInputDialog::getItem(this,title,tb("Véhicule réel","Actual vehicle","Tatsächliches Fahrzeug","Veicolo effettivo","Vehículo real","Veículo real","Werkelijk voertuig","実車"),profiles,0,false,&ok);
     if(!ok||!ready())return;
     if(fixedOutput<-1||fixedOutput>=labels.size())return;
     const QString fitted=tb("Sortie réellement présente","Output actually fitted","Tatsächlich vorhandener Ausgang","Uscita realmente presente","Salida realmente instalada","Saída realmente presente","Werkelijk aanwezige uitgang","実装出力");
@@ -3815,7 +3817,7 @@ void DiagnosticPanel::runTestBookCurrent(const QString &title,int fixedOutput)
             QMessageBox::Yes|QMessageBox::No|QMessageBox::Cancel,QMessageBox::Cancel);
         if(!ready()||!diagnosticFresh())return;
         EcuCommunicationLog::note(QStringLiteral("DDBR5601 %1 operator_ac_fan=%2").arg(verdict==Verdict::Outside?QStringLiteral("TESTAC1FAILED"):QStringLiteral("TESTAC")).arg(ac==QMessageBox::Yes?QStringLiteral("fitted"):ac==QMessageBox::No?QStringLiteral("absent"):QStringLiteral("unknown_or_cancelled")));
-        if(ac==QMessageBox::Yes)runTestBookCurrent(labels.at(3)+QStringLiteral(" — DDBR5601"),3);
+        if(ac==QMessageBox::Yes)runTestBookCurrent(labels.at(3)+QStringLiteral(" — DDBR5601"),3,profiles.indexOf(profile));
         return;
     }
     // DDBR7999 v1.5 is only the original "option unavailable" screen.
